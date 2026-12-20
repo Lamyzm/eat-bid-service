@@ -1,7 +1,7 @@
 /**
  * @module 책임: 직전 릴리스 이후 쌓인 마이그레이션 SQL을 PostgreSQL 파서(libpg_query)의 AST로 읽어, 기계가 자동 반영해도 되는
- * 추가만 하는 변경인지, 사람이 운영 시험 뒤 반영해야 하는 변경(지우기·이름·타입 바꾸기·행 고치기·큰 표 훑기·권한 회수·판정
- * 불가)인지를 결정적으로 가른다.
+ * 추가만 하는 변경인지, 운영 시험이 필요한 변경인지를 결정적으로 판정하고, 시험이 필요한 이유마다 시험이 그 위험을 재는지
+ * (잠금·훑기) 사람이 낼 것인지(지우기·이름·타입 바꾸기·행 고치기·권한 회수·판정 불가)를 표시한다.
  *
  * 왜 허용 목록인가: 잠금 재시도(ADR 0091) 뒤에 남는 위험은 두 가지다. 지운 것을 옛 server가 아직 쓰는 경우(expand–contract의
  * contract 단계)와, 잠금을 잡은 채 표 전체를 훑거나 다시 써서 앱을 몇 분씩 막는 경우다. 안전하다고 증명된 AST 모양만 통과시키고,
@@ -11,6 +11,8 @@
  * 분류 기준은 strong_migrations "Checks"와 GitLab "Avoiding downtime in migrations"의 위험 연산 목록을 따른다.
  */
 import { loadModule, parseSync } from "libpg-query";
+
+import { FINDING_KIND } from "./migration-rehearsal.mjs";
 
 /**
  * 표 전체를 훑거나 쓰는 연산을 자동 반영해도 되는 기존 표. 2026-12-10 운영 `pg_stat_user_tables` 실측에서 이 표들은 모두
@@ -32,6 +34,9 @@ export const SMALL_TABLES = new Set([
   "ingest.source_release_run",
   "mart.build",
 ]);
+
+/** 시험이 재는 이유(`FINDING_KIND.lock`)를 표시한다. 표시 없는 이유(문자열)는 `human`이다 — 모르는 것을 시험으로 풀리는 쪽에 두지 않는다. */
+const lockHeavy = (reason) => ({ reason, kind: FINDING_KIND.lock });
 
 const kindOf = (node) => (node && typeof node === "object" ? Object.keys(node)[0] : undefined);
 const bodyOf = (node) => node[kindOf(node)];
@@ -108,13 +113,13 @@ function laterConstraints(statements, fromIndex) {
 /** 열 하나를 기존 표에 더할 때의 판정. 표를 다시 쓰거나 훑거나 실패할 모양이면 이유를 낸다. */
 function judgeAddColumn(table, column, large) {
   const typeName = stringsOf(column.typeName?.names).at(-1);
-  if (SERIAL_TYPES.has(typeName)) return `기존 표 ${table}에 serial 열을 더한다(표 다시 쓰기)`;
+  if (SERIAL_TYPES.has(typeName)) return lockHeavy(`기존 표 ${table}에 serial 열을 더한다(표 다시 쓰기)`);
   const constraints = (column.constraints ?? []).map((item) => item.Constraint);
   const hasDefault = constraints.some((c) => c.contype === "CONSTR_DEFAULT");
   for (const constraint of constraints) {
     switch (constraint.contype) {
       case "CONSTR_DEFAULT":
-        if (!isStableDefault(constraint.raw_expr)) return `기존 표 ${table}에 휘발성일 수 있는 기본값 열을 더한다(표 다시 쓰기)`;
+        if (!isStableDefault(constraint.raw_expr)) return lockHeavy(`기존 표 ${table}에 휘발성일 수 있는 기본값 열을 더한다(표 다시 쓰기)`);
         break;
       case "CONSTR_NULL":
         break;
@@ -123,12 +128,12 @@ function judgeAddColumn(table, column, large) {
         break;
       case "CONSTR_IDENTITY":
       case "CONSTR_GENERATED":
-        return `기존 표 ${table}에 identity·generated 열을 더한다(표 다시 쓰기)`;
+        return lockHeavy(`기존 표 ${table}에 identity·generated 열을 더한다(표 다시 쓰기)`);
       case "CONSTR_CHECK":
       case "CONSTR_FOREIGN":
       case "CONSTR_UNIQUE":
       case "CONSTR_PRIMARY":
-        if (large) return `큰 표 ${table}에 제약 붙은 열을 더한다(잠금을 쥔 채 표 전체를 확인하거나 색인을 만든다)`;
+        if (large) return lockHeavy(`큰 표 ${table}에 제약 붙은 열을 더한다(잠금을 쥔 채 표 전체를 확인하거나 색인을 만든다)`);
         break;
       default:
         return `기존 표 ${table}에 판정할 수 없는 열 제약(${constraint.contype})을 더한다`;
@@ -155,16 +160,16 @@ function judgeAlterTable(body, context, index) {
       case "AT_DropNotNull":
         break;
       case "AT_SetNotNull":
-        if (large) reasons.push(`큰 표 ${table}에 not null을 건다(잠금을 쥔 채 표 전체를 훑는다)`);
+        if (large) reasons.push(lockHeavy(`큰 표 ${table}에 not null을 건다(잠금을 쥔 채 표 전체를 훑는다)`));
         break;
       case "AT_AddConstraint": {
         const constraint = cmd.def.Constraint;
         const notValid = constraint.skip_validation && ["CONSTR_CHECK", "CONSTR_FOREIGN"].includes(constraint.contype);
-        if (large && !notValid) reasons.push(`큰 표 ${table}에 제약을 더한다(잠금을 쥔 채 표 전체를 확인한다. not valid로 더한 뒤 따로 validate)`);
+        if (large && !notValid) reasons.push(lockHeavy(`큰 표 ${table}에 제약을 더한다(잠금을 쥔 채 표 전체를 확인한다. not valid로 더한 뒤 따로 validate)`));
         break;
       }
       case "AT_ValidateConstraint":
-        if (large) reasons.push(`큰 표 ${table}의 제약을 확인한다(트랜잭션이 끝날 때까지 표 전체를 훑는다)`);
+        if (large) reasons.push(lockHeavy(`큰 표 ${table}의 제약을 확인한다(트랜잭션이 끝날 때까지 표 전체를 훑는다)`));
         break;
       case "AT_DropConstraint": {
         const key = `${table}:${cmd.name}`;
@@ -220,7 +225,7 @@ function judgeInsert(body, context) {
     return [`기존 표 ${target}의 행을 고친다(on conflict do update, 되돌릴 수 없다)`];
   }
   const large = sourceRelations(body.selectStmt).filter((source) => !context.fresh.has(source) && !isSmall(source));
-  if (large.length > 0) return [`큰 표 ${[...new Set(large)].join(", ")}를 읽어 넣는다(backfill은 마이그레이션 밖에서 나눠 한다)`];
+  if (large.length > 0) return [lockHeavy(`큰 표 ${[...new Set(large)].join(", ")}를 읽어 넣는다(backfill은 마이그레이션 밖에서 나눠 한다)`)];
   return [];
 }
 
@@ -230,7 +235,7 @@ function judgeGrant(body) {
   return [];
 }
 
-/** 문장 하나의 이유 목록. 비었으면 자동 반영해도 된다. 새로 만든 표는 `context.fresh`에 더한다. */
+/** 문장 하나의 이유 목록(문자열, 또는 `lockHeavy`로 표시한 이유). 비었으면 자동 반영해도 된다. 새로 만든 표는 `context.fresh`에 더한다. */
 function judgeNode(node, context, index) {
   const kind = kindOf(node);
   const body = bodyOf(node);
@@ -258,7 +263,7 @@ function judgeNode(node, context, index) {
       const table = relationName(body.relation);
       if (body.concurrent) return ["create index concurrently는 트랜잭션 안에서 돌 수 없다"];
       if (context.fresh.has(table) || isSmall(table)) return [];
-      return [`큰 표 ${table}에 색인을 만든다(만드는 동안 쓰기가 막힌다)`];
+      return [lockHeavy(`큰 표 ${table}에 색인을 만든다(만드는 동안 쓰기가 막힌다)`)];
     }
     case "CreateTrigStmt": {
       const table = relationName(body.relation);
@@ -310,26 +315,29 @@ function parseStatements(sql) {
  * 옮겨진 경로, `unreadable`은 목록에는 있는데 내용을 읽지 못한 `migration.sql` 경로다.
  */
 /**
- * 반환의 `findings`는 이유마다 그 이유를 낸 새 마이그레이션 경로를 붙인다(`path`). 경로가 null인 이유(이미 릴리스된
- * 마이그레이션 고치기·읽지 못함)는 운영 되감기 시험으로 풀 수 없다 — 시험한 SQL과 운영에 적용될 SQL이 같다는 보장이 없다.
- * 경로가 있는 이유만 병합 전 운영 시험 증거로 풀린다(ADR 0119 결정 3, `migration-proof.mjs`).
+ * 반환의 `findings`는 이유마다 그 이유를 낸 새 마이그레이션 경로(`path`)와 종류(`kind`, `FINDING_KIND`)를 붙인다. 경로가 null인
+ * 이유(이미 릴리스된 마이그레이션 고치기·읽지 못함)는 운영 되감기 시험으로 풀 수 없다 — 시험한 SQL과 운영에 적용될 SQL이 같다는
+ * 보장이 없다. 경로가 있고 종류가 `lock`인 이유만 저장소의 운영 시험 기록으로 풀린다(ADR 0130, `migration-proof.mjs`).
  */
 export async function judgeMigrationSafety({ migrations, priorSql = [], modifiedExisting = [], unreadable = [] }) {
   await loadModule();
   const findings = [
-    ...modifiedExisting.map((path) => ({ path: null, reason: `이미 릴리스된 마이그레이션을 고쳤다: ${path}` })),
-    ...unreadable.map((path) => ({ path: null, reason: `마이그레이션 SQL을 읽지 못했다: ${path}` })),
+    ...modifiedExisting.map((path) => ({ path: null, kind: FINDING_KIND.human, reason: `이미 릴리스된 마이그레이션을 고쳤다: ${path}` })),
+    ...unreadable.map((path) => ({ path: null, kind: FINDING_KIND.human, reason: `마이그레이션 SQL을 읽지 못했다: ${path}` })),
   ];
   const prior = priorCatalog(priorSql.flatMap((sql) => parseStatements(sql) ?? []));
   const statements = [];
   for (const { path, sql } of migrations) {
     const parsed = parseStatements(sql);
-    if (parsed === null) findings.push({ path, reason: `${path}: PostgreSQL 16 문법으로 읽지 못했다` });
+    if (parsed === null) findings.push({ path, kind: FINDING_KIND.human, reason: `${path}: PostgreSQL 16 문법으로 읽지 못했다` });
     else statements.push(...parsed.map((node) => ({ path, node })));
   }
   const context = { fresh: new Set(), prior, statements: statements.map(({ node }) => node) };
   statements.forEach(({ path, node }, index) => {
-    for (const reason of judgeNode(node, context, index)) findings.push({ path, reason: `${path}: ${reason}` });
+    for (const found of judgeNode(node, context, index)) {
+      const { reason, kind } = typeof found === "string" ? { reason: found, kind: FINDING_KIND.human } : found;
+      findings.push({ path, kind, reason: `${path}: ${reason}` });
+    }
   });
   return { safe: findings.length === 0, reasons: findings.map(({ reason }) => reason), findings };
 }

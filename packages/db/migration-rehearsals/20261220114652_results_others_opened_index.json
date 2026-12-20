@@ -1,0 +1,9 @@
+{
+  "format": "eatbid.migration-rehearsal.v1",
+  "sqlSha256": "d8799914e2dc6ee6fb38b7d16f8402b1b4a2300d1e46389598f586856e494ded",
+  "rehearsedAt": "2026-12-19T12:35:29.527873+00:00",
+  "role": "eatbid_migrator",
+  "statementsMs": 1141.094,
+  "result": "rollback",
+  "note": "#1162 PR 본문의 운영 마이그레이션 시험 절을 옮겼다(#1218). 같은 CREATE INDEX 문장(해시 같음)을 폴더 이름이 20261219110000일 때 psql \\timing으로 시험했고, rehearsedAt은 그 출력의 clock_timestamp(), statementsMs는 CREATE INDEX 한 문장의 시간이다."
+}

@@ -1,10 +1,11 @@
-/** @module 책임: main 병합마다 자동 릴리스를 할지·보류할지 판정하고(마이그레이션은 안전 판정과 병합 전 운영 시험 증거를 거쳐), 하면 다음 patch annotated tag를 만든 뒤 그 태그 ref에서 build.yml을 부르는 절차를 소유한다. */
+/** @module 책임: main 병합마다 자동 릴리스를 할지·보류할지 판정하고(마이그레이션은 안전 판정과 저장소의 운영 시험 기록을 거쳐), 하면 다음 patch annotated tag를 만든 뒤 그 태그 ref에서 build.yml을 부르는 절차를 소유한다. */
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { migrationFolder, waiveProvenFindings } from "./migration-proof.mjs";
+import { waiveProvenFindings } from "./migration-proof.mjs";
 import { judgeMigrationRange } from "./migration-range.mjs";
+import { committedRecord, rehearsalPath } from "./migration-rehearsal.mjs";
 import { composeTagMessage, planTag } from "./tag.mjs";
 import { collectValidationEvidence } from "./validation-evidence.mjs";
 
@@ -35,7 +36,8 @@ export function nextPatchVersion(tagNames) {
  * 판정할 수 없는 문장이 있으면 사람에게 넘긴다(`migration-safety.mjs`). 저장소 변수로 마이그레이션 자동 반영만 끌 수 있다.
  * 직전 태그 이후 누적 변경을 보므로, 사람에게 넘긴 마이그레이션 뒤의 병합들도 사람이 그 릴리스를 낼 때까지 함께 멈춘다.
  * 마이그레이션 없는 코드만 먼저 내보내면 마이그레이션을 전제로 짠 코드가 옛 스키마 위에서 돌 수 있기 때문이다. 그래서 그 시험을
- * 병합 전으로 앞당겼다(ADR 0119 결정 3): `migrationSafety`는 PR 본문의 운영 시험 증거로 풀린 이유를 이미 뺀 판정이다.
+ * 병합 전으로 앞당겼고(ADR 0119 결정 3), 기록은 저장소 파일에 둔다(ADR 0130): `migrationSafety`는 그 커밋의 운영 시험 기록으로
+ * 풀린 잠금·훑기 이유를 이미 뺀 판정이다.
  *
  * 왜 검증 증거를 다시 요구하는가: main ruleset이 PR 초록을 강제하지만, 이 workflow가 태그를 찍는 순간 그 tree를
  * 보증한 회차를 태그 메시지에 남겨야 build의 preflight와 사람이 같은 근거를 본다(ADR 0080).
@@ -52,7 +54,7 @@ export function judgeAutoRelease({
   if (migrationPaths.length > 0 && !migrationsEnabled) {
     reasons.push(`마이그레이션 자동 반영이 꺼져 있습니다(EATBID_AUTO_RELEASE_MIGRATIONS=off): ${migrationPaths.join(", ")}`);
   } else if (migrationPaths.length > 0 && !migrationSafety.safe) {
-    reasons.push("마이그레이션에 사람이 운영 시험 뒤 반영할 문장이 있습니다:", ...migrationSafety.reasons.map((reason) => `  ${reason}`));
+    reasons.push("운영 시험 기록으로 풀리지 않은 마이그레이션 문장이 있습니다:", ...migrationSafety.reasons.map((reason) => `  ${reason}`));
   }
   if (!validation?.ok) {
     const seen = validation?.reasons?.length ? validation.reasons.join("; ") : "회차 없음";
@@ -61,18 +63,22 @@ export function judgeAutoRelease({
   return reasons.length > 0 ? { action: "hold", reasons } : { action: "release", reasons };
 }
 
-/** 보류 issue 본문. 사람이 할 일을 issue 안에서 끝까지 읽을 수 있게 쓴다. */
+/** 보류 issue 본문. 보류를 푸는 길을 issue 안에서 끝까지 읽을 수 있게 쓴다. 기록으로 풀 수 있는 보류와 사람이 낼 보류는 길이 다르다. */
 export function composeHoldNote({ sha, latestTag, reasons, runUrl }) {
   return [
     `main \`${sha.slice(0, 8)}\` 병합은 자동 릴리스하지 않았습니다(직전 릴리스 \`${latestTag}\`).`,
     "",
     ...reasons.map((reason) => `- ${reason}`),
     "",
-    "사람이 릴리스합니다: docs/architecture/runtime-and-deployment.md의 \"사람이 내는 마이그레이션 릴리스\" 절차대로 운영에서",
-    "migrator 역할로 BEGIN…ROLLBACK 시험을 한 뒤 `pnpm workflow:tag -- vX.Y.Z`로 태그합니다. 그 태그 뒤의 병합부터 자동 릴리스가",
-    "다시 돕니다. 릴리스한 뒤 이 issue를 닫습니다.",
+    "푸는 길은 이유마다 다릅니다(ADR 0130).",
+    `- 운영 시험 기록이 없거나 틀린 잠금·훑기 문장: 운영에서 되감기 시험을 하고 기록(\`${rehearsalPath("<폴더>")}\`)을 더하는 PR을 냅니다.`,
+    "  그 PR이 병합되면 자동 릴리스가 다시 판정해 직전 태그 이후 변경을 모두 냅니다. 절차는 docs/operations/main-authority-cutover.md",
+    "  \"운영 시험이 필요한 마이그레이션\" 절입니다.",
+    "- 사람이 낼 문장(지우기·이름이나 타입 바꾸기·행 고치기·판정 불가)이나 문턱을 넘는 실행 시간: 사람이",
+    "  docs/architecture/runtime-and-deployment.md의 \"사람이 내는 마이그레이션 릴리스\" 절차대로 운영에서 migrator 역할로",
+    "  BEGIN…ROLLBACK 시험을 한 뒤 `pnpm workflow:tag -- vX.Y.Z`로 태그합니다. 그 태그 뒤의 병합부터 자동 릴리스가 다시 돕니다.",
     "",
-    "이 보류는 PR CI의 `운영 마이그레이션 시험 증거` 검사가 막아야 할 일입니다(ADR 0119 결정 3). 증거 없이 들어온 까닭을 이 issue에 남깁니다.",
+    "릴리스한 뒤 이 issue를 닫습니다. 기록 없는 잠금·훑기 문장은 PR CI의 `운영 마이그레이션 시험 증거` 검사가 병합 전에 막아야 할 일입니다.",
     "",
     `실행: ${runUrl}`,
   ].join("\n");
@@ -98,31 +104,6 @@ function recordHold(repository, body) {
   else run("gh", ["issue", "create", "--repo", repository, "--title", HOLD_ISSUE_TITLE, "--body", body]);
 }
 
-/**
- * 사람이 운영 시험할 문장이 든 마이그레이션마다 그것을 들여온 병합 PR의 본문을 모은다(경로 → `[{ pullRequest, body }]`).
- * 증거는 PR 본문에만 있으므로 경로 → 그 파일을 더한 커밋 → 그 커밋을 품은 병합 PR 순서로 찾는다. 못 찾은 경로는 빈 목록이라 보류된다.
- */
-function proofSources({ repository, findings, latestCommit, sha }) {
-  const bodies = new Map();
-  const bodyOf = (number) => {
-    if (!bodies.has(number)) bodies.set(number, run("gh", ["api", `repos/${repository}/pulls/${number}`, "--jq", ".body // empty"]));
-    return bodies.get(number);
-  };
-  const sources = new Map();
-  for (const path of new Set(findings.filter((finding) => finding.path !== null).map((finding) => finding.path))) {
-    const commits = run("git", ["log", "--diff-filter=A", "--format=%H", `${latestCommit}..${sha}`, "--", path]).split("\n").filter(Boolean);
-    const numbers = new Set(
-      commits.flatMap((commit) =>
-        run("gh", ["api", `repos/${repository}/commits/${commit}/pulls`, "--jq", "[.[] | select(.merged_at != null) | .number] | join(\" \")"])
-          .split(" ")
-          .filter(Boolean),
-      ),
-    );
-    sources.set(path, [...numbers].map((number) => ({ pullRequest: Number(number), body: bodyOf(number) })));
-  }
-  return sources;
-}
-
 /** workflow 진입점: checkout(전체 이력·태그)에서 GITHUB_SHA를 판정한다. */
 export async function runReleaseOnMerge({ env = process.env } = {}) {
   const repository = env.GITHUB_REPOSITORY;
@@ -134,14 +115,16 @@ export async function runReleaseOnMerge({ env = process.env } = {}) {
   const { latestTag, nextVersion } = nextPatchVersion(tagNames);
   const alreadyTagged = run("git", ["tag", "--points-at", sha, "--list", "release/v*"]).length > 0;
   const latestCommit = run("git", ["rev-parse", `${latestTag}^{commit}`]);
-  const { changes, safety } = await judgeMigrationRange({ base: latestCommit, head: sha, git: (args) => run("git", args) });
-  // ADR 0119 결정 3: 병합 전에 운영 되감기 시험을 끝낸 마이그레이션의 문장은 보류 사유로 세지 않는다. 적용은 그대로 migration Job의
+  const git = (args) => run("git", args);
+  const { changes, safety } = await judgeMigrationRange({ base: latestCommit, head: sha, git });
+  // ADR 0130: 이 커밋의 tree에 든 운영 시험 기록이 푸는 잠금·훑기 문장은 보류 사유로 세지 않는다. 기록은 GitHub API가 아니라 tree에서
+  // 읽으므로 그 마이그레이션이 어떤 커밋(병합 커밋의 충돌 해결 포함)으로 들어왔든 같은 답이 나온다. 적용은 그대로 migration Job의
   // 잠금 재시도(ADR 0091)가 한다.
   const migrationSafety = safety.safe
     ? safety
-    : waiveProvenFindings({ safety, sources: proofSources({ repository, findings: safety.findings, latestCommit, sha }), now: Date.now() });
-  for (const { path, pullRequest } of new Map((migrationSafety.waived ?? []).map((item) => [item.path, item])).values()) {
-    summary(`운영 시험 증거로 보류하지 않음: ${migrationFolder(path)} (#${pullRequest})`);
+    : waiveProvenFindings({ safety, migrations: changes.migrations, recordOf: (folder) => committedRecord(git, sha, folder), now: Date.now() });
+  for (const { folder, statementsMs } of migrationSafety.waived ?? []) {
+    summary(`운영 시험 기록으로 보류하지 않음: ${folder} (문장 실행 ${statementsMs}ms, ${rehearsalPath(folder)})`);
   }
   const validation = alreadyTagged ? undefined : collectValidationEvidence({ repository, sha });
   const verdict = judgeAutoRelease({

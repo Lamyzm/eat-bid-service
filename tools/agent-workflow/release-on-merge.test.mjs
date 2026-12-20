@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 
-import { waiveProvenFindings } from "./migration-proof.mjs";
+import { LOCK_BUDGET_MS, waiveProvenFindings } from "./migration-proof.mjs";
 import { collectMigrationChanges } from "./migration-range.mjs";
+import { composeRecord, rehearsalPath, sqlDigest } from "./migration-rehearsal.mjs";
 import { judgeMigrationSafety } from "./migration-safety.mjs";
 import { composeHoldNote, judgeAutoRelease, nextPatchVersion } from "./release-on-merge.mjs";
 
@@ -114,61 +117,86 @@ test("이미 태그된 커밋은 다시 릴리스하지 않는다 — workflow �
   assert.equal(judgeAutoRelease({ alreadyTagged: true, migrationPaths: ["packages/db/drizzle/x.sql"], migrationSafety: { safe: false, reasons: ["x"] } }).action, "skip");
 });
 
-test("보류 issue 본문은 커밋·직전 릴리스·이유·사람이 할 일·실행 주소를 담는다", () => {
+test("보류 issue 본문은 커밋·직전 릴리스·이유와, 기록으로 푸는 길·사람이 태그하는 길·실행 주소를 담는다", () => {
   const body = composeHoldNote({
     sha: "abcdef0123".padEnd(40, "0"),
     latestTag: "release/v0.1.100",
-    reasons: ["0042_new/migration.sql: 지운다: DROP TABLE core.x"],
+    reasons: ["0042_new/migration.sql: 지운다: DROP TABLE core.x — 사람이 낼 문장입니다"],
     runUrl: "https://github.com/o/r/actions/runs/1",
   });
 
   assert.match(body, /`abcdef01`/u);
   assert.match(body, /release\/v0\.1\.100/u);
   assert.match(body, /DROP TABLE core\.x/u);
+  assert.match(body, /packages\/db\/migration-rehearsals\/<폴더>\.json/u);
+  assert.match(body, /그 PR이 병합되면 자동 릴리스가 다시 판정/u);
   assert.match(body, /BEGIN…ROLLBACK/u);
   assert.match(body, /pnpm workflow:tag -- vX\.Y\.Z/u);
   assert.match(body, /actions\/runs\/1/u);
 });
 
-const DROP_PATH = "packages/db/drizzle/20991231000000_drop_old/migration.sql";
-const PROOF_BODY = [
-  "Closes #1",
-  "",
-  "## 운영 마이그레이션 시험",
-  "",
-  "- 마이그레이션: `20991231000000_drop_old`",
-  "- 시각: 2026-12-11T15:20+09:00",
-  "- 역할: eatbid_migrator",
-  "- 걸린 시간: 3.4초",
-  "- 결과: ROLLBACK 확인, 권한·소유자 오류 없음",
-].join("\n");
-const NOW = Date.parse("2026-12-11T16:00+09:00");
+const NOW = Date.parse("2026-12-21T16:00+09:00");
+const INDEX = { path: "packages/db/drizzle/20991231000300_big_index/migration.sql", sql: `CREATE INDEX "i" ON "core"."auction_revision" ("x");` };
+const NOT_NULL = { path: "packages/db/drizzle/20991231000400_not_null/migration.sql", sql: `ALTER TABLE "core"."auction_revision" ALTER COLUMN "x" SET NOT NULL;` };
+const DROP = { path: "packages/db/drizzle/20991231000000_drop_old/migration.sql", sql: `DROP TABLE "core"."old";` };
+const record = (migration, statementsMs = 850) =>
+  composeRecord({ sqlSha256: sqlDigest(migration.sql), rehearsedAt: "2026-12-21T15:20:00+09:00", statementsMs });
+/** 릴리스 커밋의 tree를 흉내 낸다: 폴더 → 기록 내용. */
+const treeOf = (entries) => {
+  const files = new Map(entries.map(([migration, text]) => [migration.path.split("/").at(-2), text]));
+  return (folder) => files.get(folder) ?? null;
+};
+const releaseOf = async (migrations, recordOf) => {
+  const safety = await judgeMigrationSafety({ migrations });
+  const migrationSafety = waiveProvenFindings({ safety, migrations, recordOf, now: NOW });
+  return { migrationSafety, verdict: judgeAutoRelease({ migrationPaths: migrations.map(({ path }) => path), migrationSafety, validation: GREEN }) };
+};
 
-test("병합 전 운영 시험 증거가 있는 PR의 위험 문장은 보류 사유로 세지 않고 릴리스한다(ADR 0119 결정 3)", async () => {
-  const safety = await judgeMigrationSafety({ migrations: [{ path: DROP_PATH, sql: `DROP TABLE "core"."old"` }] });
-  assert.equal(safety.safe, false);
-
-  const migrationSafety = waiveProvenFindings({ safety, sources: new Map([[DROP_PATH, [{ pullRequest: 851, body: PROOF_BODY }]]]), now: NOW });
-  const verdict = judgeAutoRelease({ migrationPaths: [DROP_PATH], migrationSafety, validation: GREEN });
+test("#1162 마이그레이션은 저장소의 운영 시험 기록으로 풀려 릴리스한다 — 병합 커밋에서 이름이 바뀌어도 tree만 읽으므로 같다(v0.1.340)", async () => {
+  const root = join(import.meta.dirname, "..", "..");
+  const folder = "20261220114652_results_others_opened_index";
+  const migration = { path: `packages/db/drizzle/${folder}/migration.sql`, sql: readFileSync(join(root, "packages/db/drizzle", folder, "migration.sql"), "utf8") };
+  const { migrationSafety, verdict } = await releaseOf([migration], (name) =>
+    name === folder ? readFileSync(join(root, rehearsalPath(folder)), "utf8") : null,
+  );
 
   assert.deepEqual(verdict, { action: "release", reasons: [] });
-  assert.deepEqual(migrationSafety.waived.map(({ pullRequest }) => pullRequest), [851]);
+  assert.deepEqual(migrationSafety.waived, [{ path: migration.path, folder, statementsMs: 1141.094 }]);
 });
 
-test("들여온 PR 본문에 증거가 없거나 다른 마이그레이션을 가리키면 지금처럼 보류한다", async () => {
-  const safety = await judgeMigrationSafety({ migrations: [{ path: DROP_PATH, sql: `DROP TABLE "core"."old"` }] });
-  for (const body of ["Closes #1", PROOF_BODY.replace("20991231000000_drop_old", "20991231000000_other")]) {
-    const migrationSafety = waiveProvenFindings({ safety, sources: new Map([[DROP_PATH, [{ pullRequest: 851, body }]]]), now: NOW });
-    const verdict = judgeAutoRelease({ migrationPaths: [DROP_PATH], migrationSafety, validation: GREEN });
+test("잠금·훑기 문장의 기록이 없거나 SQL 해시가 다르면 보류하고, 이유마다 무엇이 없는지 붙인다", async () => {
+  const missing = await releaseOf([INDEX], treeOf([]));
+  assert.equal(missing.verdict.action, "hold");
+  assert.match(missing.verdict.reasons.join("\n"), /core\.auction_revision에 색인을 만든다.* — 운영 시험 기록이 없습니다: packages\/db\/migration-rehearsals\/20991231000300_big_index\.json/u);
 
-    assert.equal(verdict.action, "hold");
-    assert.match(verdict.reasons.join("\n"), /core\.old/u);
-  }
+  const changed = await releaseOf([INDEX], treeOf([[INDEX, record({ ...INDEX, sql: `${INDEX.sql} -- 옛 SQL` })]]));
+  assert.equal(changed.verdict.action, "hold");
+  assert.match(changed.verdict.reasons.join("\n"), /해시가 다릅니다/u);
 });
 
-test("이미 릴리스된 마이그레이션을 고친 이유는 증거가 있어도 보류한다 — 시험한 SQL과 적용될 SQL이 같다는 보장이 없다", async () => {
+test("사람이 낼 문장(지우기)은 기록이 있어도 보류한다 — 되감기 시험은 옛 server 호환과 되돌릴 수 없음을 재지 못한다", async () => {
+  const { migrationSafety, verdict } = await releaseOf([DROP], treeOf([[DROP, record(DROP)]]));
+
+  assert.equal(verdict.action, "hold");
+  assert.match(verdict.reasons.join("\n"), /core\.old.* — 사람이 낼 문장입니다/u);
+  assert.deepEqual(migrationSafety.waived, []);
+});
+
+test("한 릴리스에서 푸는 기록의 실행 시간 합이 문턱을 넘으면 모두 보류한다 — 대기 마이그레이션은 한 트랜잭션이라 잠금을 끝까지 쥔다", async () => {
+  const half = LOCK_BUDGET_MS / 2 + 1;
+  const { migrationSafety, verdict } = await releaseOf([INDEX, NOT_NULL], treeOf([[INDEX, record(INDEX, half)], [NOT_NULL, record(NOT_NULL, half)]]));
+
+  assert.equal(verdict.action, "hold");
+  assert.equal(migrationSafety.totalMs, half * 2);
+  assert.match(verdict.reasons.join("\n"), /실행 시간 합\(2,002ms\)이 문턱\(2,000ms\)을 넘습니다/u);
+
+  const within = await releaseOf([INDEX, NOT_NULL], treeOf([[INDEX, record(INDEX, 900)], [NOT_NULL, record(NOT_NULL, 900)]]));
+  assert.equal(within.verdict.action, "release");
+});
+
+test("이미 릴리스된 마이그레이션을 고친 이유는 기록이 있어도 보류한다 — 시험한 SQL과 적용될 SQL이 같다는 보장이 없다", async () => {
   const safety = await judgeMigrationSafety({ migrations: [], modifiedExisting: ["packages/db/drizzle/20261209194005_value_check_replay/migration.sql"] });
-  const migrationSafety = waiveProvenFindings({ safety, sources: new Map(), now: NOW });
+  const migrationSafety = waiveProvenFindings({ safety, migrations: [], recordOf: () => null, now: NOW });
 
   assert.equal(judgeAutoRelease({ migrationPaths: ["x"], migrationSafety, validation: GREEN }).action, "hold");
 });

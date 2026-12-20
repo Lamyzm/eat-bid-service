@@ -205,3 +205,34 @@ test("저장소의 지난 마이그레이션 중 운영을 실제로 멈추게 �
     assert.deepEqual(await verdictOf(name), { safe: true, reasons: [], findings: [] }, name);
   }
 });
+
+test("이유마다 종류를 붙인다 — 추가만 하는 잠금·훑기는 lock, 지우기·이름·타입·행 고치기·권한·판정 불가는 human(ADR 0130)", async () => {
+  const kinds = async (sql, extra) => (await judge(sql, extra)).findings.map(({ kind }) => kind);
+  for (const sql of [
+    `CREATE INDEX "i" ON "core"."auction_revision" ("x")`,
+    `ALTER TABLE "core"."auction_revision" ALTER COLUMN "x" SET NOT NULL`,
+    `ALTER TABLE "core"."auction_revision" ADD CONSTRAINT "c" CHECK ("x" > 0)`,
+    `ALTER TABLE "core"."auction_revision" VALIDATE CONSTRAINT "c"`,
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "n" bigserial`,
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "u" uuid DEFAULT gen_random_uuid()`,
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "r" bigint REFERENCES "core"."x"("id")`,
+    `INSERT INTO "app"."seat" SELECT 1 FROM "core"."bid_submission"`,
+  ]) {
+    assert.deepEqual(await kinds(sql), ["lock"], sql);
+  }
+  for (const sql of [
+    `DROP TABLE "core"."old"`,
+    `ALTER TABLE "core"."auction_revision" DROP COLUMN "x"`,
+    `ALTER TABLE "core"."auction_revision" ALTER COLUMN "x" TYPE bigint`,
+    `ALTER TABLE "core"."x" RENAME TO "y"`,
+    `UPDATE "core"."x" SET "a" = 1`,
+    `REVOKE SELECT ON "app"."seat" FROM eatbid_api`,
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "z" text NOT NULL`,
+    `CREATE INDEX CONCURRENTLY "i" ON "core"."auction_revision" ("x")`,
+    `SELEC 1`,
+  ]) {
+    assert.deepEqual(await kinds(sql), ["human"], sql);
+  }
+  const modified = await judgeMigrationSafety({ migrations: [], modifiedExisting: ["packages/db/drizzle/x/migration.sql"] });
+  assert.deepEqual(modified.findings.map(({ kind }) => kind), ["human"]);
+});
