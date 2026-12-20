@@ -68,7 +68,7 @@ describe("결과 확인 커서 PostgreSQL 경계", () => {
                has_table_privilege('eatbid_api', 'app.result_seen_cursor', 'DELETE') as can_delete,
                has_table_privilege('eatbid_api', 'app.result_seen_cursor', 'TRUNCATE') as can_truncate
       `);
-      expect(privileges).toEqual([{ can_select: true, can_insert: true, can_update: true, can_delete: true, can_truncate: false }]);
+      expect(privileges).toEqual<object[]>([{ can_select: true, can_insert: true, can_update: true, can_delete: true, can_truncate: false }]);
       await expectDenied("API 역할의 새 표 TRUNCATE", () => api`truncate app.result_seen_cursor`);
 
       // 권한 하나가 빠지면 서버가 준비 아님이 된다. 표만 만들고 권한을 빠뜨린 배포가 운영 요청에서 처음 터지지 않게 한다.

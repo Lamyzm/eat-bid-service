@@ -39,14 +39,17 @@ export class MarkMyResultsSeen {
     readonly principal: ResolvedPrincipal;
     readonly seenThrough: Temporal.Instant;
   }): Effect.Effect<ResultSeenCursorRecord, ResultSeenCursorDependencyUnavailable> {
-    const now = this.clock.now();
-    return Effect.tryPromise({
-      try: () => this.store.advanceCursor({
-        key: { workspaceId: input.principal.workspace.workspaceId, principalId: input.principal.principalId },
-        seenThrough: clampSeenThrough(input.seenThrough, now),
-        now,
-      }),
-      catch: (cause) => new ResultSeenCursorDependencyUnavailable(cause),
+    // 지금은 Effect를 실행할 때 읽는다. 만들 때 읽으면 늦게 실행된 Effect가 지난 시각으로 자른다.
+    return Effect.suspend(() => {
+      const now = this.clock.now();
+      return Effect.tryPromise({
+        try: () => this.store.advanceCursor({
+          key: { workspaceId: input.principal.workspace.workspaceId, principalId: input.principal.principalId },
+          seenThrough: clampSeenThrough(input.seenThrough, now),
+          now,
+        }),
+        catch: (cause) => new ResultSeenCursorDependencyUnavailable(cause),
+      });
     });
   }
 }
