@@ -1,5 +1,5 @@
 /**
- * @module 책임: 상태 사전의 그림 열쇠를 web의 그림 파일(`public/states`)에 잇고, 전체 화면 그림은 첫 장면(Fluent 3D 정지)을 먼저 보인 뒤
+ * @module 책임: 상태 사전의 그림 열쇠와 숫자 카드의 3D 그림 이름을 web의 그림 파일(`public/states`)에 잇고, 전체 화면 그림은 첫 장면(Fluent 3D 정지)을 먼저 보인 뒤
  * 상태에 들어왔을 때 움직이는 그림(Fluent Animated, 한 번 재생)을 불러온다. OS 움직임 줄이기 설정과 상관없이 같다(#863).
  */
 'use client';
@@ -24,6 +24,27 @@ export const PAGE_ART_FILES: Readonly<Partial<Record<ArtKey, PageArtFiles>>> = {
   failed: { still: '/states/failed.png', animated: '/states/failed.webp' },
   offline: { still: '/states/offline.png', animated: '/states/offline.webp' }
 };
+
+/**
+ * 숫자 카드와 홈 빈 상태에 두는 3D 그림이다(PDR-0035 결정 2, 홈과 공고 상세만). 상태 그림과 같은 Microsoft Fluent Emoji 3D(MIT,
+ * `public/states/LICENSE-fluentui-emoji.txt`)이고 움직이지 않는다. 화면은 가벼운 `webp`(3~8KB)를 쓰고, `png`는 원본(256px)을 그대로 둔
+ * 출처본이다. 그림은 꾸밈이라 쓰는 자리가 대체 글을 비운다(`alt=""`). 그리는 부품은 숫자 카드(#1177)가 소유한다.
+ */
+export const FIGURE_ART_FILES = {
+  calendar: { webp: '/states/calendar.webp', png: '/states/calendar.png' },
+  stopwatch: { webp: '/states/stopwatch.webp', png: '/states/stopwatch.png' },
+  trophy: { webp: '/states/trophy.webp', png: '/states/trophy.png' },
+  sparkles: { webp: '/states/sparkles.webp', png: '/states/sparkles.png' },
+  bullseye: { webp: '/states/bullseye.webp', png: '/states/bullseye.png' },
+  'hot-beverage': { webp: '/states/hot-beverage.webp', png: '/states/hot-beverage.png' },
+  'busts-in-silhouette': {
+    webp: '/states/busts-in-silhouette.webp',
+    png: '/states/busts-in-silhouette.png'
+  },
+  'bar-chart': { webp: '/states/bar-chart.webp', png: '/states/bar-chart.png' }
+} as const;
+
+export type FigureArt = keyof typeof FIGURE_ART_FILES;
 
 const SIZE = 112;
 

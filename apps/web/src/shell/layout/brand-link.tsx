@@ -1,6 +1,6 @@
 /**
  * @module 책임: 위 머리의 로고(소수점 표지와 eatbid 글자)를 업무 셸과 공개 셸이 같은 모양으로 쓰도록 한 곳에 둔다. 크기는 52 머리에
- * 맞춘 표지 20·글자 17이다(토스증권 로고 글자 높이 18 실측, #971).
+ * 맞춘 표지 20·글자 17이다(토스증권 로고 글자 높이 18 실측, #971). 로고 빛은 표지를 감싼 자리에 업무 머리가 CSS로 얹는다.
  */
 import Link from 'next/link';
 
@@ -16,7 +16,10 @@ export function BrandLink() {
       aria-label='eatbid 처음으로'
       className='pressable flex shrink-0 items-center gap-1.5 text-body font-extrabold tracking-tight text-ink-1'
     >
-      <BrandMark className='size-5' />
+      {/* 업무 머리는 이 자리에 로고 빛을 얹는다(workspace-layout.css의 `[data-header-glass]`). 표지 모양은 그대로다. */}
+      <span data-slot='brand-mark' className='inline-flex'>
+        <BrandMark className='size-5' />
+      </span>
       eatbid
     </Link>
   );

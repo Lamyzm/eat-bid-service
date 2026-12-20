@@ -99,6 +99,39 @@ export function formatSharePercent(percent: string): string {
   return `${negative ? MINUS : ''}${groupDigits(digits)}%`;
 }
 
+/**
+ * 숫자가 바뀔 때 자리마다 굴러가며 바뀌는 숫자 부품(`shared/ui/flow-number`)이 쓰는 표기다. 부품은 브라우저의 숫자 표기(Intl)로 자리를 나눠
+ * 그리므로 옵션을 여기서 정해 위 글자 함수와 같은 글자가 나오게 한다 — 소수 셋 반올림은 `formatValuePercent`, 버림은 `formatBidValuePercent`,
+ * 쉼표와 단위는 `formatCount`·`formatWon`과 같다. 같은 값이 굴러가는 숫자와 보통 글자로 따로 보여도 다르게 읽히지 않는다.
+ */
+export type FlowNumberKind =
+  | { readonly kind: 'count'; readonly unit: string }
+  | { readonly kind: 'won' }
+  | { readonly kind: 'value-percent' }
+  | { readonly kind: 'bid-value-percent' };
+
+export interface FlowNumberFormat {
+  readonly locales: 'ko-KR';
+  // 굴러가는 숫자 부품은 표기법(notation)을 받지 않는다 — 자리마다 굴리려면 자리가 그대로 있어야 한다.
+  readonly format: Omit<Intl.NumberFormatOptions, 'notation'>;
+  readonly suffix: string;
+}
+
+const THREE_DECIMALS = { minimumFractionDigits: 3, maximumFractionDigits: 3 } as const;
+
+export function flowNumberFormat(kind: FlowNumberKind): FlowNumberFormat {
+  switch (kind.kind) {
+    case 'count':
+      return { locales: 'ko-KR', format: { maximumFractionDigits: 0 }, suffix: kind.unit };
+    case 'won':
+      return { locales: 'ko-KR', format: { maximumFractionDigits: 0 }, suffix: '원' };
+    case 'value-percent':
+      return { locales: 'ko-KR', format: { ...THREE_DECIMALS, roundingMode: 'halfExpand' }, suffix: '%' };
+    case 'bid-value-percent':
+      return { locales: 'ko-KR', format: { ...THREE_DECIMALS, roundingMode: 'trunc' }, suffix: '%' };
+  }
+}
+
 /** 남은 시간이 이보다 짧으면 호박색으로 보인다(부품판 `--soon`). 색은 화면이 고르고 경계는 여기 하나다. */
 const SOON_MINUTES = 30;
 
