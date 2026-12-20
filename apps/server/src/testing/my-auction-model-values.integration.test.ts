@@ -222,7 +222,8 @@ describe("방식별 지난 값 HTTP(PostgreSQL)", () => {
           expect(refused.body).not.toHaveProperty("businesses");
         }
 
-        const invalid = await request(server).get(valuesPath([myBusiness], ["8101"], ["K2"])).set("cookie", mine);
+        // 방식 id 형식이 틀리면 400이다. 계약 path builder는 틀린 query를 만들지 않으므로 손으로 붙인다.
+        const invalid = await request(server).get(`${valuesPath([myBusiness], ["8101"])}&modelId=K2`).set("cookie", mine);
         expect(invalid.status).toBe(400);
         const anonymous = await request(server).get(valuesPath([myBusiness], ["8101"]));
         expect(anonymous.status).toBe(401);

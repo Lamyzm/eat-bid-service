@@ -64,7 +64,10 @@ export const myAuctionModelSelectionSchema = z.strictObject({
 
 export const myAuctionModelValueBusinessSchema = z.strictObject({
   businessId: positiveBigintTextSchema,
-  /** 원본 업체로 이어졌는지다. 거짓이면 재생 값이 모두 `not-computed`이고 `selections`가 비어 있다 — 값 없음을 낙찰 실력으로 읽지 않게 한다. */
+  /**
+   * 원본 업체로 이어졌는지다. 거짓이면 재생 방식 값과 eatbid 추천 값이 없고(하한 90%가 아니면 `not-offered`, 나머지는 `not-computed`)
+   * `selections`가 비어 있다 — 값 없음을 낙찰 실력으로 읽지 않게 한다. 업체를 보지 않는 전국 규칙 값은 그래도 싣는다.
+   */
   linked: z.boolean(),
   /** 물은 회차의 개찰 달과 응답 산출 달(`asOf`)의 선정이다. 달 순서다. 산출 달 선정이 상세가 처음 켜 두는 방식이다(PDR-0036 결정 8). */
   selections: z.array(myAuctionModelSelectionSchema).max(maxMyAuctionModelValueAuctions + 1),
