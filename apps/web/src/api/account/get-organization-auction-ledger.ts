@@ -11,7 +11,15 @@ export interface OrganizationAuctionLedgerInput {
    * web과 섞인 배포 중에 응답 검증을 깨지 않도록 요청한 쪽에만 오는 opt-in이다.
    */
   readonly include?: 'winner' | 'winner-party';
+  /** 참이면 줄마다 지금 방식으로 다시 계산한 값(`replay`, PDR-0034)을 받는다. 학교 화면 `이 학교에서 내 성적`이 쓴다. */
+  readonly replay?: boolean;
   readonly signal?: AbortSignal;
+}
+
+/** 다시 계산한 값을 묻지 않으면 한 값 꼴 그대로 보낸다 — 옛 server가 받는 꼴이다. 물으면 `include`를 거듭 보낸다. */
+function queryOf(input: OrganizationAuctionLedgerInput) {
+  if (input.replay !== true) return input.include === undefined ? {} : { include: input.include };
+  return { include: [...(input.include === undefined ? [] : [input.include]), 'replay' as const] };
 }
 
 /**
@@ -27,12 +35,15 @@ export async function getOrganizationAuctionLedgerWith(
     const response = await request({
       operation,
       path: { organizationId: input.organizationId },
-      query: input.include === undefined ? {} : { include: input.include },
+      query: queryOf(input),
       signal: input.signal
     });
     return { kind: 'ledger', response };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
+    // 배포 중 `replay`를 모르는 옛 server는 400이다. 먼저 그 칸만 빼고 다시 읽는다.
+    if (request.isProblem(error) && error.status === 400 && input.replay === true)
+      return await getOrganizationAuctionLedgerWith(request, { ...input, replay: false });
     // 배포 중 `winner-party`를 모르는 옛 server는 400이다. 그 몇 분 동안 학교 화면이 실패로 서지 않게 이름만 싣는 `winner`로
     // 다시 읽는다 — 낙찰 업체 판은 업체 id가 없는 줄을 세지 않을 뿐이다(#1119).
     if (request.isProblem(error) && error.status === 400 && input.include === 'winner-party')

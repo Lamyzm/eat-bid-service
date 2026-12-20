@@ -1,6 +1,9 @@
 /**
- * @module 책임: 월별 보고가 셈할 공고의 정의 — 장부 줄 꼴, 낙찰방식 (eaT, 낙찰방식, `003`)과 결과·금액·eatbid 값 조건, 셈 밖 까닭과 그 말 — 를
- * 소유한다(PDR-0018 결정 1·§1.1, #1147). 낙찰방식이 관측되지 않은 공고는 최저가 낙찰이라고 추측하지 않고 따로 센다(AGENTS 3).
+ * @module 책임: 월별 보고가 셈할 공고의 정의 — 장부 줄 꼴, 낙찰방식 (eaT, 낙찰방식, `003`)과 결과 조건, 셈 밖 까닭과 그 말 — 를 소유한다
+ * (PDR-0018 결정 1·§1.1, #1147). 낙찰방식이 관측되지 않은 공고는 최저가 낙찰이라고 추측하지 않고 따로 센다(AGENTS 3).
+ *
+ * eatbid 값이 있는지는 셈 밖 까닭이 아니다(PDR-0034가 PDR-0018 결정 3의 "세 열은 같은 공고 위"를 대체). `실제 낙찰`은 값 유무와 상관없이
+ * 세고, eatbid 값이 없는 공고는 `eatbid 값` 칸에서만 빠진다 — 값이 없다는 까닭으로 사장님이 실제로 딴 공고를 지우지 않는다.
  */
 import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { CODE_SCHEME_NAMES } from '@eatbid/contracts/atoms/code-scheme-names';
@@ -26,10 +29,7 @@ export const EXCLUSION_REASONS = [
   'award-method-unknown',
   'not-lowest-price',
   'result-unknown',
-  'failed',
-  'no-amount',
-  'outside-pass',
-  'no-value'
+  'failed'
 ] as const;
 export type ExclusionReason = (typeof EXCLUSION_REASONS)[number];
 
@@ -37,10 +37,7 @@ export const EXCLUSION_WORD: Record<ExclusionReason, string> = {
   'award-method-unknown': '낙찰방법 모름',
   'not-lowest-price': '최저가 낙찰이 아닌 공고',
   'result-unknown': '결과 모름',
-  failed: '유찰',
-  'no-amount': '금액 없음',
-  'outside-pass': '그때 값을 받을 수 없던 공고',
-  'no-value': '그때 eatbid 값 없음'
+  failed: '유찰'
 };
 
 /** 넣은 공고 하나가 셈에 드는지, 안 들면 그 까닭이다. 넣지 않은 공고는 부르지 않는다. */
@@ -51,8 +48,5 @@ export function exclusionOf(row: ReportRow): ExclusionReason | null {
     return 'not-lowest-price';
   if (row.outcome.state === 'undetermined') return 'result-unknown';
   if (row.outcome.state === 'failed') return 'failed';
-  if (row.own?.value === null || row.own?.value === undefined) return 'no-amount';
-  if (row.eatbid.state === 'none')
-    return row.eatbid.reason === 'outside-pass' ? 'outside-pass' : 'no-value';
   return null;
 }

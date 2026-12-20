@@ -123,7 +123,7 @@ export function MonthTrend({
           </p>
           <p className='flex items-center gap-x-4 text-label text-ink-2 tabular-nums'>
             {/* 두 수는 위 묶음 머리와 같은 바탕(eatbid 값이 있던 공고)에서 센 낙찰이다. 바로 앞 `넣은 공고 N건`의 일부로 읽히지 않게 적는다(#1150). */}
-            <span>eatbid 값이 있던 공고 중 낙찰</span>
+            <span>낙찰</span>
             <span className='inline-flex items-center gap-1.5'>
               <span aria-hidden className='size-2.5 rounded-sm bg-ink-3' />내 값{' '}
               <b className='text-ink-1'>{formatCount(trend.mine)}</b>

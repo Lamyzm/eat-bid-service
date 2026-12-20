@@ -50,13 +50,14 @@ const before = (rate: string) => ({
 });
 
 describe('성적 화면 달별 낙찰', () => {
-  test('고른 달 수만큼 끝난 달을 그리고 넣은 공고가 없거나 값이 없는 달은 끊는다', () => {
+  test('고른 달 수만큼 끝난 달을 그리고 넣은 공고가 없거나 낙찰로 끝난 공고가 없는 달은 끊는다', () => {
     const trend = presentTrend(rows, current, 6);
     expect(trend.rangeText).toBe('2026년 6월부터 11월');
     expect(trend.cells.map((cell) => [cell.monthText, cell.gap?.kind ?? null])).toEqual([
       ['6월', null],
       ['7월', 'no-notice'],
-      ['8월', 'no-value'],
+      // eatbid 값이 없어도 내 값 낙찰은 세므로 끊지 않는다(PDR-0034).
+      ['8월', null],
       ['9월', null],
       ['10월', 'no-result'],
       ['11월', null]
@@ -90,7 +91,7 @@ describe('성적 화면 달별 낙찰', () => {
     ]);
   });
 
-  test('이용권 밖 달도 미리 계산해 둔 값을 eatbid 값으로 옮기면 다른 달과 같이 센다(#1150)', () => {
+  test('이용권 밖 달도 미리 계산해 둔 값을 eatbid 값으로 옮기면 다른 달과 같이 세고, 값이 없는 달도 끊지 않는다(#1150)', () => {
     const outside = { state: 'none', reason: 'outside-pass' } as const;
     const trend = presentTrend(
       [
@@ -99,8 +100,11 @@ describe('성적 화면 달별 낙찰', () => {
           ...ledgerRow({ auctionId: 'p', ...at('2026-10'), eatbid: outside }),
           beforePass: before('89.3000')
         }),
-        // 미리 계산해 둔 값도 없는 달은 이용권 없음이 아니라 계산 전으로 끊긴다.
-        withPastValue({ ...ledgerRow({ auctionId: 'r', ...at('2026-11'), eatbid: outside }), beforePass: null })
+        // 미리 계산해 둔 값도 없는 달은 eatbid 낙찰이 없을 뿐 끊기지 않는다.
+        withPastValue({
+          ...ledgerRow({ auctionId: 'r', ...at('2026-11'), eatbid: outside }),
+          beforePass: null
+        })
       ],
       current,
       3
@@ -108,9 +112,8 @@ describe('성적 화면 달별 낙찰', () => {
     expect(trend.cells.map((cell) => [cell.monthText, cell.gap?.kind ?? null])).toEqual([
       ['9월', 'no-notice'],
       ['10월', null],
-      ['11월', 'no-value']
+      ['11월', null]
     ]);
-    expect(trend.cells[2]?.gap).toEqual({ kind: 'no-value', reason: 'not-computed' });
     expect(trend.ours).toBe(1);
   });
 });

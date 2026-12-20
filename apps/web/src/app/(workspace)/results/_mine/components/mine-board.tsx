@@ -204,18 +204,26 @@ export function MineBoard({
       />
       {!filtered && nothingPut ? (
         // 넣은 공고가 없는 달은 달 이름으로 말하고 앞 달로 건너가게 한다(시안 R3 빈 달). `이번 달`로 말하면 지난달에 틀린다.
+        // 달 초에는 넣은 공고가 없는 날이 많아 첫 화면이 빈 칸으로 끝나지 않게 내 지역 다른 공고로도 이어 준다(2026-12-19 사장님 제보).
         <div className='mt-4'>
           <EmptyState
             title={`${head.monthLabel}에 넣은 공고가 없어요`}
+            description='대신 내 지역 공고가 몇 %에 낙찰됐는지 볼 수 있어요'
             action={
-              head.previous === null ? undefined : (
-                <Link
-                  href={monthHref(head.previous.month, conditions.businessIds)}
-                  className={buttonVariants({ variant: 'secondary' })}
-                >
-                  {head.previous.label} 결과 보기
+              // 설명 문장과 짝인 단추가 주 행동이다. 앞 달 단추는 그 뒤에 한 단계 약하게 둔다.
+              <div className='flex flex-wrap gap-2'>
+                <Link href='/results/others' className={buttonVariants()}>
+                  내 지역 다른 공고 보기
                 </Link>
-              )
+                {head.previous === null ? null : (
+                  <Link
+                    href={monthHref(head.previous.month, conditions.businessIds)}
+                    className={buttonVariants({ variant: 'secondary' })}
+                  >
+                    {head.previous.label} 결과 보기
+                  </Link>
+                )}
+              </div>
             }
           />
         </div>

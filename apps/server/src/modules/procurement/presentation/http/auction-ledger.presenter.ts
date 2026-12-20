@@ -2,13 +2,16 @@
 import {
   moneyCodec,
   type AuctionLedgerBeforePassWire,
+  type AuctionLedgerReplayWire,
   type AuctionLedgerRowWire,
   type AuctionLedgerV1Response,
   type AuctionLedgerValueWire,
 } from "@eatbid/contracts";
+import type { Temporal } from "@eatbid/domain";
 import { z } from "zod";
 
 import { baseRelativeBidRateWire, bidRateWire, bigintText, codeReferenceWire, instantText } from "../../../../platform/http/wire";
+import type { LedgerReplay } from "../../application/auction-ledger-replay";
 import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerRowFacts, LedgerValue, LedgerWinner } from "../../application/auction-ledger-row";
 import type { AuctionLedgerRecord } from "../../application/get-auction-ledger";
 
@@ -19,7 +22,7 @@ export function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | n
 }
 
 /** 사업장·값 칸을 뺀 줄 사실이다. 운영자 업체 장부(#403)도 같은 변환으로 싣는다. */
-export function ledgerRowFactsWire(row: LedgerRowFacts): Omit<AuctionLedgerRowWire, "eatbid" | "businessId" | "winner" | "beforePass"> {
+export function ledgerRowFactsWire(row: LedgerRowFacts): Omit<AuctionLedgerRowWire, "eatbid" | "businessId" | "winner" | "beforePass" | "replay"> {
   const { outcome, own } = row;
   return {
     auctionId: bigintText(row.auctionAttemptId),
@@ -51,6 +54,20 @@ export function beforePassWire(beforePass: LedgerBeforePass | null): AuctionLedg
   };
 }
 
+export function replayWire(replay: LedgerReplay): AuctionLedgerReplayWire {
+  return replay.state === "value"
+    ? { state: "value", value: valueWire(replay.value), modelId: replay.modelId, won: replay.won, inSample: replay.inSample }
+    : { state: "none", reason: replay.reason };
+}
+
+/** 읽은 build 근거다. 물은 요청에만 `basis.replayBuild` key를 싣는다 — 옛 web의 strict 검증이 모르는 key에서 깨지지 않게 한다. */
+export function replayBuildWire(
+  build: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null | undefined,
+): { readonly replayBuild?: { buildId: string; computedAt: string } | null } {
+  if (build === undefined) return {};
+  return { replayBuild: build === null ? null : { buildId: bigintText(build.buildId), computedAt: instantText(build.computedAt) } };
+}
+
 /**
  * 장부 줄 하나의 공개 꼴이다. 계정 단위 장부(#924)도 같은 변환으로 싣는다. 낙찰 업체 id는 `winnerParty`가 참일 때만 싣는다 — 그 key를
  * 모르는 옛 web이 strict 응답 검증으로 장부를 거부하지 않게 `include=winner-party`를 물은 요청에만 낸다(#1119).
@@ -66,6 +83,8 @@ export function rowWire(row: AuctionLedgerRowRecord, winnerParty = false): Aucti
     ...(row.beforePass === undefined ? {} : { beforePass: beforePassWire(row.beforePass) }),
     // `include=report`를 물은 요청에만 싣는다. 옛 web이 모르는 key를 strict 검증으로 거부하지 않게 한다(#1147).
     ...(row.awardMethod === undefined ? {} : { awardMethod: codeReferenceWire(row.awardMethod) }),
+    // `include=replay`를 물은 요청에만 싣는다(PDR-0034).
+    ...(row.replay === undefined ? {} : { replay: replayWire(row.replay) }),
   };
 }
 
@@ -76,7 +95,7 @@ function winnerWire(winner: LedgerWinner | null, winnerParty: boolean): AuctionL
 
 export function toAuctionLedgerResponse(
   record: AuctionLedgerRecord,
-  options: { readonly winnerParty?: boolean } = {},
+  options: { readonly winnerParty?: boolean; readonly replay?: boolean } = {},
 ): AuctionLedgerV1Response {
   const rows = record.rows.map((row) => rowWire(row, options.winnerParty === true));
   const outcomes = (state: AuctionLedgerRowRecord["outcome"]["state"]) => record.rows.filter((row) => row.outcome.state === state).length;
@@ -90,6 +109,7 @@ export function toAuctionLedgerResponse(
         buildId: bigintText(record.learnedValueBuild.buildId),
         computedAt: instantText(record.learnedValueBuild.computedAt),
       },
+      ...replayBuildWire(options.replay === true ? record.replayBuild ?? null : undefined),
     },
     businesses: record.businesses.map((business) => ({ businessId: bigintText(business.registeredBusinessId), linked: business.linked })),
     counts: { rows: rows.length, awarded: outcomes("awarded"), failed: outcomes("failed"), undetermined: outcomes("undetermined") },

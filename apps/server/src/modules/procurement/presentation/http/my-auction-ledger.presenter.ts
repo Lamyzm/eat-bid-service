@@ -4,7 +4,7 @@ import type { MyAuctionLedgerArrivalsV1Response, MyAuctionLedgerV1Response } fro
 import { bigintText, instantText } from "../../../../platform/http/wire";
 import type { MyAuctionLedgerRecord } from "../../application/my-auction-ledger";
 import type { MyAuctionLedgerArrivalsRecord } from "../../application/my-auction-ledger-arrivals";
-import { rowWire } from "./auction-ledger.presenter";
+import { replayBuildWire, rowWire } from "./auction-ledger.presenter";
 
 export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord): MyAuctionLedgerV1Response {
   return {
@@ -40,6 +40,7 @@ export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord): MyAuct
         buildId: bigintText(record.learnedValueBuild.buildId),
         computedAt: instantText(record.learnedValueBuild.computedAt),
       },
+      ...replayBuildWire(record.replayBuild),
     },
   };
 }

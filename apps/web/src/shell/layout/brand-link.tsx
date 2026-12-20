@@ -10,6 +10,9 @@ export function BrandLink() {
   return (
     <Link
       href='/'
+      // 로그인한 사람의 `/`는 게이트가 결과 화면으로 보내므로 미리 불러오기가 화면마다 결과 화면 전체를 서버에서 한 번 더 그렸다(2026-12-19
+      // 운영 측정 1.3초·3.2초짜리 `/?_rsc` 요청). 누를 때만 읽는다.
+      prefetch={false}
       aria-label='eatbid 처음으로'
       className='pressable flex shrink-0 items-center gap-1.5 text-body font-extrabold tracking-tight text-ink-1'
     >

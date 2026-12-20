@@ -1,5 +1,8 @@
 """모듈 책임: 업체 재생 성적 build를 `mart.build` 원장의 멱등 개시·채움(앞 build 줄 옮기기 + 새 대상 줄)·재검증·원자 활성화·실패 내구화로 쓴다.
 
+달 성적(`mart.value_model_score`)과 공고마다의 재생 값(`mart.value_model_score_round`, ADR 0128)은 같은 채움 트랜잭션에 들어가고 같은
+활성화로 함께 공개된다. 화면이 읽는 공고 줄이 달 성적과 다른 build의 것이 되지 않게 하려는 것이다.
+
 학습 맞춤 저장소(`learned_pick/store.py`)를 쓰지 않는 까닭은 표가 다르고 채움이 "앞 활성 build의 다른 대상 줄을 옮기고 한 대상만 새로
 넣는다"이기 때문이다(ADR 0090 결정 8). 상태 전이와 트랜잭션 경계 규칙은 같다(ADR 0034·0059).
 
@@ -86,6 +89,27 @@ select %(build_id)s, supplier_party_id, computed_in_build_id, from_month_kst, to
  where build_id = %(previous)s and supplier_party_id = any(%(keep)s)
 """
 
+# 공고 줄도 달 성적과 같이 계보 열까지 그대로 옮긴다.
+_COPY_ROUNDS_SQL = """
+insert into mart.value_model_score_round
+  (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
+   multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
+   calc_version, computed_at)
+select %(build_id)s, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
+       multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
+       calc_version, computed_at
+  from mart.value_model_score_round
+ where build_id = %(previous)s and supplier_party_id = any(%(keep)s)
+"""
+
+_INSERT_ROUND_SQL = """
+insert into mart.value_model_score_round
+  (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
+   multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
+   calc_version, computed_at)
+values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+"""
+
 _INSERT_SCORE_SQL = """
 insert into mart.value_model_score
   (build_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
@@ -148,6 +172,19 @@ class ScoreRow:
     wins_difference_high: Decimal | None
     amount_difference_low: Decimal | None
     amount_difference_high: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class RoundRow:
+    """`mart.value_model_score_round` 한 줄이다. 모델이 값을 낸 공고만 있다."""
+
+    auction_attempt_id: int
+    auction_revision_id: int
+    award_month: date
+    model_id: ModelId
+    multiple_ten_thousandths: int
+    replay_awarded: bool
+    in_sample: bool
 
 
 class PsycopgValueCheckStore:
@@ -235,6 +272,10 @@ class PsycopgValueCheckStore:
     @staticmethod
     def _delete_rows(cursor: Any, build_id: int) -> None:
         cursor.execute(
+            "delete from mart.value_model_score_round where build_id = %s",
+            (build_id,),
+        )
+        cursor.execute(
             "delete from mart.value_model_score where build_id = %s", (build_id,)
         )
         cursor.execute(
@@ -251,6 +292,7 @@ class PsycopgValueCheckStore:
         keep: Sequence[int],
         compute: ComputeTarget | None,
         rows: Sequence[ScoreRow],
+        rounds: Sequence[RoundRow] = (),
         read_seconds: float,
         compute_seconds: float,
     ) -> int:
@@ -266,6 +308,7 @@ class PsycopgValueCheckStore:
                 }
                 cursor.execute(_COPY_TARGETS_SQL, params)
                 cursor.execute(_COPY_SCORES_SQL, params)
+                cursor.execute(_COPY_ROUNDS_SQL, params)
             if compute is not None:
                 cursor.executemany(
                     _INSERT_SCORE_SQL,
@@ -297,6 +340,28 @@ class PsycopgValueCheckStore:
                             plan.computed_at,
                         )
                         for row in rows
+                    ],
+                )
+                cursor.executemany(
+                    _INSERT_ROUND_SQL,
+                    [
+                        (
+                            build_id,
+                            compute.supplier_party_id,
+                            item.auction_attempt_id,
+                            item.auction_revision_id,
+                            item.award_month,
+                            item.model_id,
+                            item.multiple_ten_thousandths,
+                            item.replay_awarded,
+                            item.in_sample,
+                            build_id,
+                            plan.source_release_id,
+                            plan.publication_id,
+                            plan.calc_version,
+                            plan.computed_at,
+                        )
+                        for item in rounds
                     ],
                 )
                 cursor.execute(

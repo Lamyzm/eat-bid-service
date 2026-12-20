@@ -18,7 +18,17 @@ export interface LedgerScoreRow {
   readonly outcome: AuctionLedgerRowWire['outcome'];
   readonly own: AuctionLedgerRowWire['own'];
   readonly eatbid:
-    | { readonly state: 'value'; readonly value: AuctionLedgerValueWire }
+    | {
+        readonly state: 'value';
+        readonly value: AuctionLedgerValueWire;
+        /**
+         * 다시 계산한 값(`replay`, PDR-0034)에서 옮긴 줄이면 서버 재생이 판정한 낙찰 여부다. 있으면 아래 낙찰 값 비교 대신 이것을 쓴다 —
+         * 재생은 이 업체 줄을 빼고 다른 업체 투찰과 실제 예정가격으로 다시 굴렸으므로 장부의 낙찰 값보다 정확하다.
+         */
+        readonly won?: boolean;
+        /** 다시 계산한 값이 그 모델을 고르거나 학습할 때 본 달의 값이다(표본 안). */
+        readonly inSample?: boolean;
+      }
     | { readonly state: 'none'; readonly reason: 'outside-pass' | 'not-computed' };
   readonly beforePass?: AuctionLedgerRowWire['beforePass'];
 }
@@ -75,14 +85,17 @@ export function ownStateOf(row: LedgerScoreRow): ResultState | null {
  * 있지만 장부에 그 값이 없으므로 하한 위로만 센다. eatbid 값의 낙찰 수는 그만큼 적게 세어질 수 있고 많게 세어지지는 않는다.
  */
 export function eatbidStateOf(row: LedgerScoreRow): ResultState | null {
-  return row.eatbid.state === 'value' ? valueStateOf(row, row.eatbid.value.rate.value) : null;
+  return row.eatbid.state === 'value'
+    ? valueStateOf(row, row.eatbid.value.rate.value, row.eatbid.won)
+    : null;
 }
 
-function valueStateOf(row: LedgerScoreRow, rate: string): ResultState {
+function valueStateOf(row: LedgerScoreRow, rate: string, replayWon?: boolean): ResultState {
   if (row.outcome.state === 'failed') return 'failed';
   if (row.outcome.state === 'undetermined' || row.floor === null) return 'unknown';
   const value = units(rate);
   if (value < units(row.floor.rate.value)) return 'below';
+  if (replayWon !== undefined) return replayWon ? 'won' : 'above';
   const winning = row.outcome.winning;
   if (winning === null) return 'unknown';
   const winningUnits = units(winning.rate.value);

@@ -141,6 +141,11 @@ export const orgRoundSummary = martSchema.table(
     ),
     // 오늘 수집의 결과 칸이 활성 build 안에서 최근에 결과가 들어온 회차부터 읽는다.
     index("org_round_summary_build_result_visible_idx").on(table.buildId, table.resultVisibleAt.desc()),
+    /**
+     * 결과 `내 지역 다른 공고`가 활성 build의 지난 30일 개찰 회차에서 출발하는 색인이다. 없을 때 운영(2026-12-19, 요약 407만 행)에서
+     * 요약 표 전부(9.4만 블록)를 병렬 순차 스캔해 1.5만 행을 골랐고, 찬 캐시에서는 그 읽기 때문에 조회가 5~10초 걸렸다(#1151).
+     */
+    index("org_round_summary_build_opened_idx").on(table.buildId, table.openedAt),
     index("org_round_summary_build_org_announced_idx").on(
       table.buildId,
       table.organizationId,

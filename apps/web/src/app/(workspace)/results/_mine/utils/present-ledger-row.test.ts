@@ -67,7 +67,7 @@ describe('결과 한 줄 표시', () => {
     if (receiving.thenValue.kind === 'value')
       expect(receiving.thenValue.compare).toMatch(/^(같게 넣음|0\.\d{3}%p (높게|낮게) 넣음)$/);
     const outside = view(pick((row) => row.eatbid.state === 'none'));
-    expect(outside.thenValue).toEqual({ kind: 'none', reason: '당시에는 계산된 값이 없어요' });
+    expect(outside.thenValue).toEqual({ kind: 'none', reason: '값을 계산하지 못했어요' });
   });
 
   test('이용권 밖 달이어도 미리 계산해 둔 값을 보이고, 받은 값이 아니라 같게·다르게는 붙이지 않는다(#1150)', () => {
@@ -129,5 +129,33 @@ describe('결과 한 줄 표시', () => {
       rate: '88.585%',
       compare: '0.001%p 낮게 넣음'
     });
+  });
+
+  test('끝난 공고는 다시 계산한 값을 보이고, 받은 값과 다르면 같게·다르게를 붙이지 않는다(PDR-0034)', () => {
+    const base = pick((row) => row.eatbid.state === 'value' && row.own?.value != null);
+    const shown = base.eatbid.state === 'value' ? base.eatbid.value : null;
+    if (shown === null) throw new Error('표본 값이 있어야 한다.');
+    const replayed = view({
+      ...base,
+      replay: {
+        state: 'value',
+        value: { ...shown, rate: { ...shown.rate, value: '89.9000' } },
+        modelId: 'v6',
+        won: false,
+        inSample: false
+      }
+    }).thenValue;
+    expect(replayed).toEqual({
+      kind: 'value',
+      rate: formatBidValuePercent('89.9000'),
+      compare: null
+    });
+    const notOffered = view({
+      ...base,
+      replay: { state: 'none', reason: 'not-offered' }
+    }).thenValue;
+    expect(notOffered).toEqual({ kind: 'none', reason: '이 공고는 값을 드리지 않아요' });
+    const missing = view({ ...base, replay: { state: 'none', reason: 'not-computed' } }).thenValue;
+    expect(missing).toEqual({ kind: 'none', reason: '값을 계산하지 못했어요' });
   });
 });

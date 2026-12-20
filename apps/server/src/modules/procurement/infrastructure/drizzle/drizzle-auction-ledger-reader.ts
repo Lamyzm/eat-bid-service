@@ -78,7 +78,7 @@ export function windowPredicate(column: SQL, window: AuctionLedgerWindow): SQL {
  * 단독입찰 처리 방법을 회차마다 lateral로 읽는 조각이다. 회차가 적은 경로(사업장별·기관별)에 쓴다. 회차가 수백을 넘는 경로는
  * 같은 규칙을 집합으로 읽는 `latestSoloBidCte`를 쓴다 — `auction_attempt_id` 색인이 없어 lateral 한 번이 표를 훑는다.
  */
-function latestSoloBidLateral(): SQL {
+export function latestSoloBidLateral(): SQL {
   return sql`
         -- 단독입찰 처리 방법은 상세 해석의 코드라 명단 revision이 아니라 같은 공고의 최신 상세 해석에서 읽는다(맞춤 시장 목록과
         -- 같은 계보). 관측한 revision이 없으면 null이고 장부는 그것을 모름으로 판정한다.

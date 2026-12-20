@@ -6,9 +6,7 @@
     "apps/web/src/app/(workspace)/results/_mine/utils/present-opening-board.ts"
   ],
   "copy-forbidden-word": [],
-  "copy-internal-word": [
-    "apps/web/src/app/(workspace)/review/_monthly/components/monthly-report.tsx"
-  ],
+  "copy-internal-word": [],
   "copy-question": [],
   "copy-screen-word": []
 }

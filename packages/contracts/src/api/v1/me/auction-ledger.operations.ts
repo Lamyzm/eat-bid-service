@@ -7,27 +7,39 @@ import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../c
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import { auctionLedgerV1ResponseSchema } from "./auction-ledger.response";
 
+/** 덧붙일 칸 목록이다. 한 값도 배열로 편다(계정 장부 `include`와 같은 꼴). 같은 칸을 거듭 보내도 한 번으로 본다. */
+function ledgerIncludeSchema<const Values extends readonly [string, ...string[]]>(values: Values) {
+  return z.preprocess(
+    (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+    z.array(z.enum(values)).min(1).max(values.length),
+  );
+}
+
 /**
  * 창은 개찰 KST 달로 닫는다. 두 달을 모두 포함하며 12달을 넘기면 400이다 — 몇 년치를 한 번에 싣지 않는다.
  *
  * `include=before-pass`면 이용권이 없던 공고에 미리 낸 학습 맞춤 값(`beforePass`)을 싣는다 — 성적 화면이 이용권 전 달을 구분해 그린다
  * (#394). `include=report`는 그 위에 줄마다 낙찰방식(`awardMethod`)을 더한다 — 월별 보고가 셈할 공고를 낙찰방식 코드로 고른다
- * (PDR-0018 결정 1, #1147). 성적 화면이 둘을 함께 쓰므로 `report`가 `before-pass`를 품는다. 늘 실으면 배포 중 옛 web이 응답을
- * 통째로 거부하므로 켤 때만 받는다.
+ * (PDR-0018 결정 1, #1147). 성적 화면이 둘을 함께 쓰므로 `report`가 `before-pass`를 품는다. `include=replay`는 줄마다 지금 방식으로
+ * 다시 계산한 값(`replay`)과 근거 build(`basis.replayBuild`)를 싣는다(PDR-0034). 늘 실으면 배포 중 옛 web이 응답을 통째로 거부하므로
+ * 켤 때만 받는다. 여러 칸을 함께 물으려면 `include`를 거듭 보낸다 — 한 값만 보내는 옛 web도 그대로 받는다.
  */
+export const BUSINESS_AUCTION_LEDGER_INCLUDES = ["before-pass", "report", "replay"] as const;
 export const businessAuctionLedgerQuerySchema = z.strictObject({
   fromMonth: kstMonthTextSchema,
   throughMonth: kstMonthTextSchema,
-  include: z.enum(["before-pass", "report"]).optional(),
+  include: ledgerIncludeSchema(BUSINESS_AUCTION_LEDGER_INCLUDES).optional(),
 }).meta({ id: "BusinessAuctionLedgerQuery" });
 
 /**
  * 기관별 장부의 덧붙일 칸이다. `include=winner`면 줄마다 낙찰 업체 이름(`winner`)을 싣는다 — 학교 화면의 지난 공고가 쓴다(#315).
  * `include=winner-party`면 이름에 업체 id(`winner.supplierPartyId`)까지 싣는다 — 학교 화면 낙찰 업체 판이 지난 공고 조건으로 거른
- * 공고를 업체마다 센다(#1119). 명단을 한 번 더 읽어 무거우므로 켤 때만 받고, 늘 실으면 배포 중 옛 web이 응답을 통째로 거부한다.
+ * 공고를 업체마다 센다(#1119). `include=replay`는 사업장별 장부와 같은 다시 계산한 값이다 — 학교 화면 `이 학교에서 내 성적`이
+ * 쓴다(PDR-0034). 명단을 한 번 더 읽어 무거우므로 켤 때만 받고, 늘 실으면 배포 중 옛 web이 응답을 통째로 거부한다.
  */
+export const ORGANIZATION_AUCTION_LEDGER_INCLUDES = ["winner", "winner-party", "replay"] as const;
 export const organizationAuctionLedgerQuerySchema = z.strictObject({
-  include: z.enum(["winner", "winner-party"]).optional(),
+  include: ledgerIncludeSchema(ORGANIZATION_AUCTION_LEDGER_INCLUDES).optional(),
 }).meta({ id: "OrganizationAuctionLedgerQuery" });
 
 /** 기관별 장부가 싣는 창의 달 수다. 학교·공고 상세·확장 학교 줄이 밝히는 "지난 12달"이다. */
