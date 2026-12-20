@@ -9,6 +9,7 @@ import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
+import { myAuctionReplayValuesV1OperationRegistry } from "./v1/me/auction-replay-values.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
 import { myBusinessBidValueV1OperationRegistry } from "./v1/me/business-bid-value.operations";
@@ -104,6 +105,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myAreasV1OperationRegistry,
   // 공고 상세의 사업장마다 값 칸·결과다(#931). 넣을 공고와 장부의 판정을 공고 하나에 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionV1OperationRegistry,
+  // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(ADR 0129 결정 3, #1175). 계정마다 다른 값이라 공유 명단 캐시가 아니라 `me`에 산다.
+  ...myAuctionReplayValuesV1OperationRegistry,
   // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센 개인 응답이라 `me`에 산다.
   ...myOrganizationV1OperationRegistry,
   // 심화 분석은 참가제한지역 하나의 공고를 내 사업장 기준 장부 줄로 싣는다(#313). 장부와 같은 줄 규칙이라 같은 `me` resource다.
