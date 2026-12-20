@@ -117,6 +117,13 @@ export const CHECKS = Object.freeze([
     scope: [/^apps\/web\/src\/.*\.[cm]?tsx?$/i, /^apps\/extension\/src\/.*\.[cm]?tsx?$/i],
   },
   {
+    id: "screen-guard-baseline",
+    label: "화면 결함 막기 목록(#1166)",
+    script: "tools/architecture/check-screen-guard-baseline.mjs",
+    weight: 1,
+    scope: [/^apps\/web\/e2e\/support\/screen-guard-baseline\.json$/],
+  },
+  {
     id: "decision-vocabulary",
     label: "결정 어휘 금지",
     script: "tools/architecture/check-decision-vocabulary.mjs",

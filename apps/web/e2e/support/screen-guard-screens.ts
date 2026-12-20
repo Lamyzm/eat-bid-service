@@ -1,0 +1,54 @@
+/**
+ * @module 책임: 화면 결함 막기 e2e(#1166)가 도는 핵심 화면 목록과 "다 떴다"의 판정을 소유한다. 화면을 다시 지어도 주소가 같으면
+ * 같은 검사가 걸린다 — 판정은 화면 안의 특정 글이 아니라 뼈대(`data-slot=skeleton`)가 사라지고 네트워크가 멎은 것으로 본다.
+ */
+import { expect, type BrowserContext, type Page } from '@playwright/test';
+
+import { FIXTURE_FIRM_ID } from './firm-fixture';
+import { FIXTURE_SCHOOL_ID } from './organization-ledger-fixture';
+
+const SUCCESS_AUCTION_ID = '9007199254740993';
+
+export type GuardScreen = { readonly name: string; readonly path: string };
+
+/** 사장님이 매일 여는 화면 순서다. 새 화면을 지으면 여기에 한 줄을 더한다. */
+export const GUARD_SCREENS: readonly GuardScreen[] = [
+  { name: '넣을 공고', path: '/work' },
+  { name: '결과', path: '/results' },
+  { name: '결과 다른 공고', path: '/results/others' },
+  { name: '공고 상세', path: `/auctions/${SUCCESS_AUCTION_ID}` },
+  { name: '학교', path: `/organizations/${FIXTURE_SCHOOL_ID}` },
+  { name: '업체', path: `/firms/${FIXTURE_FIRM_ID}` },
+  { name: '심화 분석', path: '/analysis' },
+  { name: '심화 분석 전국', path: '/analysis/national' },
+  { name: '성적', path: '/review' }
+];
+
+/** 위 메뉴 넷의 이름과 주소다. 화면을 옮겨 갈 때의 흔들림은 이 메뉴를 눌러 잰다. */
+export const MAIN_MENU: readonly { readonly label: string; readonly path: RegExp }[] = [
+  { label: '넣을 공고', path: /\/work$/ },
+  { label: '결과', path: /\/results$/ },
+  { label: '심화 분석', path: /\/analysis(?:\/[^/]+)?$/ },
+  { label: '성적', path: /\/review$/ }
+];
+
+/** 뼈대가 다 걷히고 네트워크가 멎을 때까지 기다린다. 화면 안 칸의 뼈대(다시 읽기)는 짧게 지나가므로 함께 기다린다. */
+export async function waitForScreenSettled(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('#main-content [data-slot="skeleton"]:visible')).toHaveCount(0, {
+    timeout: 15_000
+  });
+  await page.waitForLoadState('networkidle');
+}
+
+/**
+ * 프로덕션 build는 `/api` rewrite를 만들지 않는다(운영은 ingress가 Nest로 보낸다 — `config/api-rewrites.ts`). 브라우저가 부르는
+ * `/api/**`를 config의 API origin(fixture 서버 또는 실제 Nest)으로 넘겨 운영과 같은 길을 흉내 낸다. 쿠키·본문은 그대로 실린다.
+ */
+export async function forwardApi(context: BrowserContext, apiOrigin: string): Promise<void> {
+  await context.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const response = await route.fetch({ url: `${apiOrigin}${url.pathname}${url.search}` });
+    await route.fulfill({ response });
+  });
+}
