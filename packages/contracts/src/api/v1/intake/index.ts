@@ -13,6 +13,7 @@ export { intakeV1OperationRegistry, intakeV1Operations } from "./status.operatio
 export {
   intakeRunIdSchema,
   intakeTodayBySidoSchema,
+  intakeTodayEligibilityFilterSchema,
   intakeTodayKindSchema,
   intakeTodayMetaSchema,
   intakeTodayNoticeRowSchema,
@@ -25,6 +26,7 @@ export {
   intakeTodaySidoSchema,
   intakeTodayV1ResponseSchema,
   maxIntakeTodayRuns,
+  type IntakeTodayEligibilityFilter,
   type IntakeTodayKind,
   type IntakeTodayNoticeRow,
   type IntakeTodayResultRow,

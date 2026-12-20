@@ -2,6 +2,8 @@
  * @module 책임: 오늘 수집이 활성 mart build의 오늘 줄(`first_visible_at`·`result_visible_at`)과 `ingest.run` 회차를 잇는 SQL — 갈래 ↔ 모드 대응,
  * 회차 붙이기, 시도별 건수, 회차 묶음 쪽 읽기 — 을 소유한다(05 §5.5).
  *
+ * 오늘 줄(`day_row`)이 무엇인지와 참가제한지역 거름은 `intake-today-day-rows-sql.ts`가 소유한다. 여기서는 그 CTE 위에 회차·시도·쪽을 얹는다.
+ *
  * 색인. 오늘 줄은 `open_auction_snapshot_build_first_visible_idx`·`org_round_summary_build_result_visible_idx`(build, 시각 desc)로 그 날 범위만
  * 읽는다. 회차는 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc nulls last)`를 모드마다 그 날 + 앞 사흘 범위로 짚는다.
  */
@@ -13,6 +15,7 @@ import { SIDO_SHAPE_SCHEME } from "../../../procurement/infrastructure/drizzle/a
 import { organizationLabelSql, supplierPartyLabelSql } from "../../../procurement/infrastructure/drizzle/organization-label-sql";
 import type { IntakeTodayKind, IntakeTodayPageQuery, IntakeTodayScope } from "../../application/intake-today-reader";
 import { INTAKE_LANE_MODES } from "./intake-status-sql";
+import { dayRowCtes, eligibilityJson } from "./intake-today-day-rows-sql";
 
 /** 아침 정리 회차의 모드다. 수집 표지 갈래에는 들지 않지만(한 회차가 수 시간이라 늦음 판정을 흔든다) 오늘 줄을 싣는 실제 회차라 여기에는 든다. */
 const RECONCILE_MODE = "daily-reconcile";
@@ -78,28 +81,14 @@ function shapeKeysJson(codeValueId: SQL, asOf: Temporal.Instant): SQL {
  * - `lane_run`: 이 갈래 모드의 발행 회차다. 회차는 workflow 하나이고(한 예약 실행이 run 둘을 남기는 일이 있다, #391) 대표 id는 가장 늦게
  *   끝난 run이다. 이름 없는 옛 run은 run 하나가 회차 하나다. 관측 시각 뒤에 끝난 회차는 보지 않는다.
  * - `day_row`: 활성 build에서 받은 시각이 그 날인 줄이다. 열린 공고 snapshot은 공고마다 관측이 여럿이라 가장 나중 관측 하나를 고른다.
- *   회차 요약은 격리된 회차를 화면에 내지 않는 규칙(`quarantine_reason is null`)을 따른다.
+ *   회차 요약은 격리된 회차를 화면에 내지 않는 규칙(`quarantine_reason is null`)을 따른다. 참가제한지역 거름을 보냈다면 거른 줄이다.
  * - `arrival_run`: 받은 시각(build 활성화)마다 그 직전에 끝난 회차다. build는 회차가 발행한 뒤에 서므로 "시각을 담은 회차 구간"으로는 어느
  *   회차에도 걸리지 않는다(운영: 회차 끝 뒤 약 10초).
  */
 function baseCtes(scope: IntakeTodayScope): SQL {
   const modes = INTAKE_TODAY_LANE_MODES.filter((entry) => entry.lane === scope.kind);
   const modeValues = sql.join(modes.map((entry) => sql`(${entry.mode}::text, ${entry.reconcile}::boolean)`), sql`, `);
-  const { from, until, asOf } = scope.window;
-  const dayRows = scope.kind === "notices"
-    ? sql`
-      select distinct on (snapshot.auction_attempt_id)
-             snapshot.auction_attempt_id, snapshot.first_visible_at as arrived_at, snapshot.region_sido_code_value_id as sido_id
-        from mart.open_auction_snapshot snapshot
-       where snapshot.build_id = ${scope.buildId}::bigint
-         and snapshot.first_visible_at >= ${instant(from)} and snapshot.first_visible_at < ${instant(until)}
-       order by snapshot.auction_attempt_id, snapshot.observed_at desc`
-    : sql`
-      select summary.auction_attempt_id, summary.result_visible_at as arrived_at, summary.region_sido_code_value_id as sido_id
-        from mart.org_round_summary summary
-       where summary.build_id = ${scope.buildId}::bigint
-         and summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
-         and summary.quarantine_reason is null`;
+  const { from, asOf } = scope.window;
   return sql`
     lane_mode(mode, reconcile) as (values ${modeValues}),
     lane_run as materialized (
@@ -114,7 +103,7 @@ function baseCtes(scope: IntakeTodayScope): SQL {
          and run.ended_at >= ${instant(from)} - interval '${sql.raw(RUN_LOOKBACK)}'
        group by coalesce(run.workflow_name, run.run_id::text)
     ),
-    day_row as materialized (${dayRows}),
+    ${dayRowCtes(scope)},
     arrival_run as materialized (
       select arrival.arrived_at, picked.run_id
         from (select distinct day_row.arrived_at from day_row) arrival
@@ -127,7 +116,10 @@ function baseCtes(scope: IntakeTodayScope): SQL {
     )`;
 }
 
-/** 회차 띠·시도별 건수·지역 모름·표본 수를 한 행으로 낸다. 회차 띠는 그 날 끝난 회차와, 그 날 줄이 붙은 앞날 회차다. */
+/**
+ * 회차 띠·시도별 건수·지역 모름·표본 수를 한 행으로 낸다. 회차 띠는 그 날 끝난 회차와, 그 날 줄이 붙은 앞날 회차다. 참가제한지역 거름을 보냈다면
+ * 회차 건수·시도별 건수·표본 수는 모두 거름을 통과한 줄로 센다 — 한 응답 안에서 줄과 숫자가 다른 집합을 말하지 않게 한다.
+ */
 export function intakeTodayOverviewQuery(scope: IntakeTodayScope): SQL {
   return sql`
     with ${baseCtes(scope)},
@@ -157,7 +149,8 @@ export function intakeTodayOverviewQuery(scope: IntakeTodayScope): SQL {
               ) order by sido_count.count desc, sido_count.sido_id), '[]'::json)
          from sido_count) as sidos,
       (select count(*)::integer from day_row where day_row.sido_id is null) as unknown_region_count,
-      (select count(*)::integer from day_row) as sample_count`;
+      (select count(*)::integer from day_row) as sample_count,
+      ${eligibilityJson(scope)} as eligibility`;
 }
 
 /** 쪽에 고른 줄의 칸이다. 갈래마다 읽는 mart가 달라 칸을 따로 적는다. 라벨·제목은 쪽 줄(최대 21)마다 색인 한 번이다. */

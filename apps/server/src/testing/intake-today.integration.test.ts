@@ -170,7 +170,59 @@ function useCaseOf(api: TestSql, pageSize = 20): ReadIntakeToday {
 }
 
 function input(overrides: Partial<IntakeTodayInput> = {}): IntakeTodayInput {
-  return { kind: "notices", sidoId: null, runId: null, cursor: null, ...overrides };
+  return { kind: "notices", sidoId: null, eligibilityAreaIds: null, runId: null, cursor: null, ...overrides };
+}
+
+/**
+ * 참가제한지역(`eat:eligibility-area`) 코드다. 공고지역 시도(`SIDO`)와 다른 체계라 id도 따로 둔다 — 같은 `15`·`26` 자리가 두 체계에 있어도
+ * 같은 값으로 읽지 않는다(AGENTS 6).
+ */
+const AREA = { gyeongnamAll: 9401, gimhae: 9402, busanAll: 9403 } as const;
+
+/**
+ * 제한지역 줄(`core.auction_revision_code_value`)을 심는다. 개정본 id는 공고 id + 9100(새 공고의 `terms_revision_id`)이고 결과는 회차 요약의
+ * `auction_revision_id`(공고 id + 9100)다. 공고 706·710과 결과 722는 일부러 제한지역을 관측하지 않은 줄이다.
+ *
+ * | 공고 | 공고지역 | 제한지역 | 그 밖 |
+ * | 701 | 경남 | 김해시 | 앞날 저녁 회차(prev) |
+ * | 702 | 경남 | 김해시 | 앞날이라 오늘 줄이 아님 |
+ * | 703 | 경남 | 경남 전체 | |
+ * | 704 | 경남 | 김해시, 부산 전체 | |
+ * | 705 | 경남 | 부산 전체 | |
+ * | 706 | 경남 | (미관측) | |
+ * | 707 | 부산 | 김해시 | 공고지역은 부산이고 제한은 김해 — 두 체계가 다른 사실이다 |
+ * | 708 | 경남 | 경남 전체, 김해시 | |
+ * | 709 | 부산 | 부산 전체 | |
+ * | 710 | 경남 | (미관측) | |
+ * | 711 | (모름) | 김해시 | |
+ * | 712 | 경남 | 부산 전체 | 관측 둘 — 앞 관측의 개정본은 경남 전체·김해시, 가장 나중 관측은 부산 전체 |
+ */
+async function seedEligibility(owner: TestSql, noticeBuild: string): Promise<void> {
+  await owner.unsafe(`
+    insert into core.code_scheme (namespace, owner, version_policy, valid_time_policy)
+    values ('eat:eligibility-area', 'eat', 'immutable', 'open') on conflict (namespace) do nothing;
+    insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value
+    values (${AREA.gyeongnamAll}, (select code_scheme_id from core.code_scheme where namespace = 'eat:eligibility-area'), '15000'),
+           (${AREA.gimhae}, (select code_scheme_id from core.code_scheme where namespace = 'eat:eligibility-area'), '15653'),
+           (${AREA.busanAll}, (select code_scheme_id from core.code_scheme where namespace = 'eat:eligibility-area'), '26000');
+    insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role) values
+      (9801, ${AREA.gimhae}, 'eligibility_area'), (9802, ${AREA.gimhae}, 'eligibility_area'),
+      (9803, ${AREA.gyeongnamAll}, 'eligibility_area'),
+      (9804, ${AREA.gimhae}, 'eligibility_area'), (9804, ${AREA.busanAll}, 'eligibility_area'),
+      (9805, ${AREA.busanAll}, 'eligibility_area'),
+      (9807, ${AREA.gimhae}, 'eligibility_area'),
+      (9808, ${AREA.gyeongnamAll}, 'eligibility_area'), (9808, ${AREA.gimhae}, 'eligibility_area'),
+      (9809, ${AREA.busanAll}, 'eligibility_area'),
+      (9811, ${AREA.gimhae}, 'eligibility_area'),
+      (9812, ${AREA.busanAll}, 'eligibility_area'),
+      (9821, ${AREA.gimhae}, 'eligibility_area'),
+      (9823, ${AREA.gimhae}, 'eligibility_area');
+  `);
+  // 공고 712의 앞 관측은 다른 개정본(708의 것)을 읽는다. 거름은 가장 나중 관측을 고른 뒤에 걸려야 하므로 앞 관측의 지역은 영향이 없어야 한다.
+  await owner`
+    update mart.open_auction_snapshot set terms_revision_id = 9808
+     where build_id = ${noticeBuild}::bigint and auction_attempt_id = 712
+       and observed_at = (select min(observed_at) from mart.open_auction_snapshot where build_id = ${noticeBuild}::bigint and auction_attempt_id = 712)`;
 }
 
 describe("오늘 수집 reader·use case(PostgreSQL)", () => {
@@ -288,6 +340,134 @@ describe("오늘 수집 reader·use case(PostgreSQL)", () => {
       expect(wire.rows.every((row) => !("itemLabel" in row))).toBe(true);
       const withItem = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(results, true));
       expect(withItem.rows.find((row) => row.auctionAttemptId === "721")?.itemLabel).toBe("가금류");
+    });
+  });
+
+  test("참가제한지역 거름은 새 공고의 줄·회차 띠·시도별 건수·표본 수를 같은 줄로 세고 줄의 시도는 공고지역 그대로 둔다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedRuns(owner);
+      const builds = await seedMarts(owner);
+      await seedEligibility(owner, builds.noticeBuild);
+      await activate(owner, builds.noticeBuild);
+      const read = async (overrides: Partial<IntakeTodayInput> = {}, pageSize = 20) =>
+        Effect.runPromise(useCaseOf(api, pageSize).execute(input(overrides)));
+      const ids = (today: Awaited<ReturnType<typeof read>>) => today.rows.map((row) => Number(row.auctionAttemptId));
+      const runCounts = (today: Awaited<ReturnType<typeof read>>) => today.overview.runs.map((entry) => [entry.runId, entry.count]);
+      const sidoCounts = (today: Awaited<ReturnType<typeof read>>) => today.overview.sidos.map((entry) => [Number(entry.sido.codeValueId), entry.count]);
+
+      // 거름 없음: 오늘 줄 11건이고 거름 기준 record가 없다 — 지금 응답과 같다.
+      const all = await read();
+      expect(all.overview.sampleCount).toBe(11);
+      expect(all.overview.eligibility).toBeNull();
+
+      // 손으로 센 값(김해시 하나): 오늘 줄 11건 중 제한지역이 김해시를 포함한 줄은 701·704·707·708·711 다섯이다. 703(경남 전체)·705·709는 다른 코드만 열었고
+      // 712는 가장 나중 관측이 부산 전체라 앞 관측(김해시)은 영향이 없다. 706·710은 제한지역을 관측하지 못했다. 5 + 4 + 2 = 11.
+      const gimhae = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae)] });
+      expect(ids(gimhae)).toEqual([711, 708, 707, 704, 701]);
+      expect(gimhae.overview.sampleCount).toBe(5);
+      expect(gimhae.overview.eligibility).toEqual({ areaCount: 1, unobservedCount: 2 });
+      // 회차 띠 건수도 거른 줄로 센다: prev 701, reconcile 704·707, open1 708, open2 711. 줄의 `이 회차 N건`과 같은 집합이다.
+      expect(gimhae.overview.runs.map((entry) => [entry.runId, entry.count])).toEqual([
+        [RUN.prev, 1], [RUN.reconcile, 2], [RUN.open1, 1], [RUN.open2, 1], [RUN.open3, 0],
+      ]);
+      expect(gimhae.rows.map((row) => [Number(row.auctionAttemptId), row.runRowCount])).toEqual([[711, 1], [708, 1], [707, 2], [704, 2], [701, 1]]);
+      // 시도별 건수는 거른 줄을 공고지역 시도로 센다: 경남 701·704·708, 부산 707(제한은 김해여도 공고지역은 부산), 모름 711.
+      expect(gimhae.overview.sidos.map((entry) => [Number(entry.sido.codeValueId), entry.count])).toEqual([[SIDO.gyeongnam, 3], [SIDO.busan, 1]]);
+      expect(gimhae.overview.unknownRegionCount).toBe(1);
+      // 줄의 시도는 거른 뒤에도 공고지역이다. 707은 공고지역 부산이다.
+      expect(gimhae.rows.find((row) => row.auctionAttemptId === 707n)?.sido).toMatchObject({ code: "26", scheme: "eat:auction-location-sido" });
+
+      // 코드 하나를 시도 전체 코드로 넓히지 않는다: 경남 전체를 고르면 703·708만 잡고 김해시만 연 공고는 빠진다.
+      const gyeongnamAll = await read({ eligibilityAreaIds: [BigInt(AREA.gyeongnamAll)] });
+      expect(ids(gyeongnamAll)).toEqual([708, 703]);
+      // 앞날 회차(prev)는 거른 줄이 하나도 붙지 않으면 띠에서 빠진다 — 그 날 끝난 회차만 0건으로 남는다.
+      expect(runCounts(gyeongnamAll)).toEqual([[RUN.reconcile, 1], [RUN.open1, 1], [RUN.open2, 0], [RUN.open3, 0]]);
+      expect(sidoCounts(gyeongnamAll)).toEqual([[SIDO.gyeongnam, 2]]);
+      // 둘을 함께 고르면 하나라도 포함한 줄이다(합집합). 같은 줄을 두 번 세지 않는다 — 708은 두 코드를 모두 연다.
+      const both = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae), BigInt(AREA.gyeongnamAll)] });
+      expect(ids(both)).toEqual([711, 708, 707, 704, 703, 701]);
+      expect(both.overview.sampleCount).toBe(6);
+      expect(both.overview.eligibility).toEqual({ areaCount: 2, unobservedCount: 2 });
+      expect(runCounts(both)).toEqual([[RUN.prev, 1], [RUN.reconcile, 3], [RUN.open1, 1], [RUN.open2, 1], [RUN.open3, 0]]);
+      expect(sidoCounts(both)).toEqual([[SIDO.gyeongnam, 4], [SIDO.busan, 1]]);
+      expect(both.overview.unknownRegionCount).toBe(1);
+      // 가장 나중 관측이 기준이다. 712의 앞 관측은 김해시를 열었지만 지금 관측은 부산 전체라 부산 전체를 고를 때만 잡힌다.
+      const busanAll = await read({ eligibilityAreaIds: [BigInt(AREA.busanAll)] });
+      expect(ids(busanAll)).toEqual([712, 709, 705, 704]);
+      expect(runCounts(busanAll)).toEqual([[RUN.reconcile, 2], [RUN.open1, 1], [RUN.open2, 1], [RUN.open3, 0]]);
+      expect(sidoCounts(busanAll)).toEqual([[SIDO.gyeongnam, 3], [SIDO.busan, 1]]);
+      expect(busanAll.overview.unknownRegionCount).toBe(0);
+
+      // 다른 체계의 id는 거름에 쓰이지 않는다: 공고지역 시도 id만 보내면 아무 줄도 통과하지 않고 `areaCount`가 0으로 그 사실을 말한다.
+      const wrongScheme = await read({ eligibilityAreaIds: [BigInt(SIDO.gyeongnam)] });
+      expect(wrongScheme.rows).toEqual([]);
+      expect(wrongScheme.overview.sampleCount).toBe(0);
+      expect(wrongScheme.overview.eligibility).toEqual({ areaCount: 0, unobservedCount: 2 });
+      expect(runCounts(wrongScheme)).toEqual([[RUN.reconcile, 0], [RUN.open1, 0], [RUN.open2, 0], [RUN.open3, 0]]);
+      expect(wrongScheme.overview.sidos).toEqual([]);
+      expect(wrongScheme.overview.unknownRegionCount).toBe(0);
+      const mixed = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae), BigInt(SIDO.gyeongnam)] });
+      expect(mixed.overview.eligibility?.areaCount).toBe(1);
+      expect(ids(mixed)).toEqual([711, 708, 707, 704, 701]);
+
+      // 공고지역 시도 거름과 함께: 줄은 둘의 교집합이고 시도별 건수는 시도 거름과 무관한 채 참가제한지역 거름만 따른다.
+      const busanLocated = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae)], sidoId: BigInt(SIDO.busan) });
+      expect(ids(busanLocated)).toEqual([707]);
+      expect(busanLocated.overview.sidos.map((entry) => [Number(entry.sido.codeValueId), entry.count])).toEqual([[SIDO.gyeongnam, 3], [SIDO.busan, 1]]);
+
+      // 쪽 나눔과 쪽 키: 쪽 키는 같은 거름 안의 줄이어야 한다. 오늘 줄이어도 거름 밖이면(703) 400 실패다.
+      const first = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae)] }, 2);
+      expect(ids(first)).toEqual([711, 708]);
+      expect(first.nextCursor).toBe(708n);
+      const second = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae)], cursor: 708n }, 2);
+      expect(ids(second)).toEqual([707, 704]);
+      const outside = await Effect.runPromise(Effect.flip(useCaseOf(api).execute(input({ eligibilityAreaIds: [BigInt(AREA.gimhae)], cursor: 703n }))));
+      expect(outside).toBeInstanceOf(IntakeTodayCursorMissing);
+      // 회차 하나의 줄 전부도 같은 거름 안이다: reconcile 회차의 오늘 줄은 703~707이지만 거름 안은 704·707이다.
+      const reconcile = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae)], runId: RUN.reconcile });
+      expect(ids(reconcile)).toEqual([707, 704]);
+
+      // 공개 응답: 거름 기준이 meta에 실리고 거름 없는 응답에는 그 key가 없다 — 옛 web이 모르는 key를 받지 않는다.
+      const filteredWire = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(gimhae));
+      expect(filteredWire.meta.eligibility).toEqual({ scheme: "eat:eligibility-area", areaCount: 1, unobservedCount: 2 });
+      expect(filteredWire.meta.sampleCount).toBe(5);
+      const plainWire = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(all));
+      expect("eligibility" in plainWire.meta).toBe(false);
+    });
+  });
+
+  test("참가제한지역 거름은 개찰 결과도 회차 요약의 개정본으로 거르고 격리된 회차를 세지 않으며 활성 build 전에도 기준을 낸다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedRuns(owner);
+      const builds = await seedMarts(owner);
+      await seedEligibility(owner, builds.noticeBuild);
+      const read = async (overrides: Partial<IntakeTodayInput> = {}) =>
+        Effect.runPromise(useCaseOf(api).execute(input({ kind: "results", ...overrides })));
+
+      // build 전: 줄은 없지만 거름 기준은 있다. 고른 코드가 이 체계에 속하는지는 build와 무관하게 센다.
+      const before = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae)] });
+      expect(before.rows).toEqual([]);
+      expect(before.overview.eligibility).toEqual({ areaCount: 1, unobservedCount: 0 });
+
+      await activate(owner, builds.resultBuild);
+      // 손으로 센 값: 결과 줄은 721(김해시)·722(제한지역 미관측)이고 723은 격리라 줄이 아니다. 김해시를 고르면 721만 남고 722는 미관측 1건이다.
+      // 723도 김해시를 열었지만 격리 회차라 세지 않는다.
+      const gimhae = await read({ eligibilityAreaIds: [BigInt(AREA.gimhae)] });
+      expect(gimhae.rows.map((row) => Number(row.auctionAttemptId))).toEqual([721]);
+      expect(gimhae.overview.sampleCount).toBe(1);
+      expect(gimhae.overview.eligibility).toEqual({ areaCount: 1, unobservedCount: 1 });
+      // 결과 줄의 시도도 공고지역이다. 721은 공고지역 경남이다.
+      expect(gimhae.rows[0]?.sido).toMatchObject({ code: "48", scheme: "eat:auction-location-sido" });
+      expect(gimhae.overview.sidos.map((entry) => [Number(entry.sido.codeValueId), entry.count])).toEqual([[SIDO.gyeongnam, 1]]);
+      expect(gimhae.overview.runs.map((entry) => [entry.runId, entry.count])).toEqual([
+        [RUN.reconcile, 0], [RUN.open1, 0], [RUN.open2, 1], [RUN.results1, 0], [RUN.open3, 0],
+      ]);
+      const busanAll = await read({ eligibilityAreaIds: [BigInt(AREA.busanAll)] });
+      expect(busanAll.rows).toEqual([]);
+      expect(busanAll.overview.eligibility).toEqual({ areaCount: 1, unobservedCount: 1 });
+      const wire = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(gimhae, true));
+      expect(wire.kind).toBe("results");
+      expect(wire.meta.eligibility).toEqual({ scheme: "eat:eligibility-area", areaCount: 1, unobservedCount: 1 });
     });
   });
 
