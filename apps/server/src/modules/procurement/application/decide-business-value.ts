@@ -168,7 +168,7 @@ function selectedValueOf(
     : null;
 }
 
-function ruleValueOf(rule: BidPositionResult | null): BusinessValueRecord {
+export function ruleValueOf(rule: BidPositionResult | null): BusinessValueRecord {
   if (rule === null) return { kind: "not-computed" };
   if (rule.state !== "applicable") {
     const [first] = rule.reasons;

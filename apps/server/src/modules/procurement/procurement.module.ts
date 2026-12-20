@@ -80,6 +80,9 @@ import { GetMyAuctionBidValues } from "./application/auction-bid-values";
 import { GetMyAuctionOutcome } from "./application/auction-outcome";
 import { GetMyAuctionLedger } from "./application/my-auction-ledger";
 import { GetMyAuctionReplayValues, type ReplayAuctionFactReader } from "./application/my-auction-replay-values";
+import { GetMyAuctionModelValues } from "./application/my-auction-model-values";
+import { DrizzleNationalRuleRoundReader } from "./infrastructure/drizzle/drizzle-national-rule-round-reader";
+import { MyAuctionModelValuesController } from "./presentation/http/my-auction-model-values.controller";
 import { ListMyAuctionLedgerArrivals } from "./application/my-auction-ledger-arrivals";
 import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-reader";
 import { GetMyResultPeriods } from "./application/get-my-result-periods";
@@ -509,6 +512,20 @@ const getMyAuctionReplayValuesProvider = {
   ) => new GetMyAuctionReplayValues(snapshot, businesses, facts, replay, clock),
 };
 
+// 공고 상세의 방식별 지난 값은 위와 같은 소유 판정·회차 사실·재생 reader로 읽고, 전국 규칙 재료는 같은 스냅샷 handle만 받는 reader라
+// 공용 DB 모듈에 토큰을 두지 않고 여기서 만든다(#1197).
+const getMyAuctionModelValuesProvider = {
+  provide: GetMyAuctionModelValues,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, REPLAY_AUCTION_FACT_READER, REPLAY_VALUE_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    facts: ReplayAuctionFactReader,
+    replay: ReplayValueReader,
+    clock: Clock,
+  ) => new GetMyAuctionModelValues(snapshot, businesses, facts, new DrizzleNationalRuleRoundReader(), replay, clock),
+};
+
 // 결과 기간 셈은 결과 장부와 같은 줄 규칙·같은 재생 값 reader로 읽는다(#1174). 회차 사실 reader는 스냅샷 handle만 받으므로 공용 DB 모듈에
 // 토큰을 두지 않고 여기서 만든다. 홈 집계(#1178)도 이 provider를 쓴다.
 const myResultTallyReaderProvider = {
@@ -753,6 +770,7 @@ const findMyBidObservationsProvider = {
     AuctionLedgerController,
     MyAuctionLedgerController,
     MyAuctionReplayValuesController,
+    MyAuctionModelValuesController,
     MyResultPeriodsController,
     MyHomeController,
     MyAreaAwardsController,
@@ -789,6 +807,7 @@ const findMyBidObservationsProvider = {
     getAuctionLedgerProvider,
     getMyAuctionLedgerProvider,
     getMyAuctionReplayValuesProvider,
+    getMyAuctionModelValuesProvider,
     listMyAuctionLedgerArrivalsProvider,
     myResultTallyReaderProvider,
     getMyResultPeriodsProvider,

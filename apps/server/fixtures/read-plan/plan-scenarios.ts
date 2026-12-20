@@ -82,6 +82,7 @@ import {
   replayRoundsQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
 import { DrizzleReplayAuctionFactReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-replay-auction-fact-reader";
+import { DrizzleNationalRuleRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-national-rule-round-reader";
 import {
   businessAreaQuery,
   DrizzleBusinessAreaReader,
@@ -619,6 +620,13 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "상세 eatbid 줄 — 회차 사실",
     // 활성 회차 요약을 PK(build, 회차)로 읽는다. 상세가 이번 회차와 분석판 지난 회차를 함께 묻는 꼴이다(#1175).
     run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleReplayAuctionFactReader().find(snapshot, [samples.auctionAttemptId])),
+  },
+  {
+    reader: procurement("drizzle-national-rule-round-reader.ts"),
+    name: "상세 방식별 지난 값 — 전국 규칙 명단",
+    // 회차 요약 PK(build, 회차)로 개정본을 찾고 그 회차·개찰 시각의 명단 줄을 센다(#1197). 표본에 요약 build가 없으면 첫 번호로 잰다.
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
+      new DrizzleNationalRuleRoundReader().find(snapshot, samples.roundSummaryBuildId ?? 1n, [samples.auctionAttemptId])),
   },
   {
     reader: procurement("drizzle-business-area-reader.ts"),

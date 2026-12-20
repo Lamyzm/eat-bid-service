@@ -75,6 +75,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/auction-ledger",
       "/api/v1/me/auction-ledger/arrivals",
       // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(#1175).
+      "/api/v1/me/auction-model-values",
       "/api/v1/me/auction-replay-values",
       // 공고 상세 오른쪽 칸이다(#931). 열린 공고는 사업장별 값 칸, 개찰된 공고는 사업장별 결과다.
       "/api/v1/me/auctions/{auctionId}/bid-values",
@@ -242,6 +243,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyAreasOverview",
         "getMyAuctionBidValues",
         "getMyAuctionLedger",
+        "getMyAuctionModelValues",
         "getMyAuctionOutcome",
         "getMyAuctionReplayValues",
         "getMyBidBoard",
