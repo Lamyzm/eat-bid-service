@@ -1,15 +1,16 @@
 # 0129 — 홈은 계정 사실을 operation 하나로 받고, '확인함'은 workspace의 사람마다 커서 하나로 `app`에 남기며, 계정 값은 공용 응답에 섞지 않고, 움직임·숫자·조사 라이브러리는 각각 한 곳에서 감싼다
 
-- Status: Proposed
+- Status: Accepted
+- Accepted: 2026-12-20, 사장님 2026-12-17 위임("전부 추천대로", 결제·eaT·큰 운영 쓰기만 예외)과 같은 날 '구현 준비' 승인(조정 세션 전달)
 - Date: 2026-12-20
 - Supersedes: 없음. [ADR 0121](0121-map-merged-and-intake-shown-by-polling.md) 결정 4(수집 표지 폴링)를 홈 현황판에 그대로 쓰고,
   [ADR 0125](0125-operation-performance-budget-declared-and-checked.md)의 operation 기준과 #1166의 첫 접속 예산에 새 화면을 더한다.
   그림 엔진(ADR 0058·0117)은 이 결정이 바꾸지 않는다 — 상세 분석판이 그 경계를 넘으면 그 구현 issue가 착수 전에 따로 ADR을 낸다.
-- 제품 결정: [PDR-0035](../product/decisions/0035-home-results-detail-three-menus.md)(Proposed)
+- 제품 결정: [PDR-0035](../product/decisions/0035-home-results-detail-three-menus.md)(Active)
 - 관련 작업: #1170(이 결정), 구현 에픽 #1169
 - 관련 결정: [ADR 0113](0113-read-latency-caching-by-layer.md)(Proposed, 공개 사실 port만 서버 재사용), [ADR 0128](0128-replay-values-per-auction-in-score-build.md)
   (공고마다의 재생 값, 장부 `include=replay`), [ADR 0068](0068-bid-display-ledger.md)·[ADR 0071](0071-market-seat-and-auction-amount-assignment.md)(화면에 낸 금액의 장부·배정)
-- 승인: 아직 없음. 제품 쪽 승인은 PDR-0035의 승인 줄과 같다.
+- 승인: PDR-0035의 승인 줄과 같다.
 
 ## Context
 
