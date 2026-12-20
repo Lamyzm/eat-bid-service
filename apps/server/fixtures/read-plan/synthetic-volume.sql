@@ -7,6 +7,18 @@
 set session_replication_role = replica;
 select setseed(0.375);
 
+-- autovacuum은 채우기 전에 표마다 끈다(#1199). 이 파일은 트랜잭션 하나로 돌아 커밋 순간 큰 표가 한꺼번에 생기고, 그때 autovacuum이
+-- 끼면 VACUUM이 visibility map을 채운 표만 index-only scan이 싸진다. 끼는지는 시점에 달려 같은 코드에서 계획이 달라진다. 통계는
+-- `applyStatistics`의 ANALYZE 한 번이 만든다.
+do $$
+declare target regclass;
+begin
+  for target in select c.oid::regclass from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                 where c.relkind = 'r' and n.nspname in ('core', 'mart', 'app') loop
+    execute format('alter table %s set (autovacuum_enabled = false)', target);
+  end loop;
+end $$;
+
 -- 코드 체계: 운영과 같은 번호·이름공간이다. reader는 이름공간 문자열로 체계를 찾는다.
 insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy) overriding system value values
   (1, 'eat:auction-location-sido', 'aT', 'source-managed', 'effective-dated'),
