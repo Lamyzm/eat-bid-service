@@ -14,6 +14,7 @@ import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pi
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import { GetMyResultPeriods } from "../../application/get-my-result-periods";
+import { kstMonth } from "../../domain/kst-month";
 import { toMyResultPeriodsResponse } from "./my-result-periods.presenter";
 
 const periods = myResultPeriodsV1Operations.getMyResultPeriods;
@@ -52,6 +53,11 @@ export class MyResultPeriodsController {
         workspaceId: principal.workspace.workspaceId,
         // id는 계약이 양의 10진 문자열로 이미 검증했다. 중복은 한 번으로 접는다.
         businessIds: query.businessId === undefined ? null : [...new Set(query.businessId.map((value) => BigInt(value)))],
+        // 달은 계약이 `YYYY-MM`과 시간순을 이미 검증했다. 기록 밖 달을 기록 구간 안으로 바꾸는 일은 use case가 한다.
+        range: {
+          fromMonth: query.fromMonth === undefined ? null : kstMonth(query.fromMonth),
+          throughMonth: query.throughMonth === undefined ? null : kstMonth(query.throughMonth),
+        },
       })));
     } catch (error) {
       throw httpFailure(error);

@@ -29107,6 +29107,28 @@
               "minItems": 1,
               "type": "array"
             }
+          },
+          {
+            "in": "query",
+            "name": "fromMonth",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "throughMonth",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              ]
+            }
           }
         ],
         "responses": {
@@ -29128,7 +29150,7 @@
                 }
               }
             },
-            "description": "query가 유효하지 않음"
+            "description": "query가 유효하지 않음(시간순이 아니거나 기록 첫 달보다 앞에서 끝나는 달 구간 포함)"
           },
           "401": {
             "content": {
@@ -29171,7 +29193,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "계정의 고른 사업장들이 2017년 12월부터 넣은 공고를 달·해·전체 기간과 사업장마다 결과 갈래와 다시 계산한 값의 낙찰로 센다.",
+        "summary": "계정의 고른 사업장들이 2017년 12월부터(고른 달 구간이 있으면 그 구간만) 넣은 공고를 달·해·구간 전체와 사업장마다 결과 갈래와 다시 계산한 값의 낙찰로 센다.",
         "tags": [
           "내 계정과 조건"
         ]

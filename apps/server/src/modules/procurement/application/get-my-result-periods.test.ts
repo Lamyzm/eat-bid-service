@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, type RegisteredBusinessRecord } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
-import { kstMonth } from "../domain/kst-month";
+import { kstMonth, kstMonthsBetween } from "../domain/kst-month";
 import type { FirmReplayRecord, ReplayValueReader } from "./auction-ledger-replay";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import { GetMyResultPeriods, RESULT_PERIODS_CALCULATION_VERSION, RESULT_PERIODS_FIRST_MONTH } from "./get-my-result-periods";
@@ -193,6 +193,68 @@ describe("결과 기간 집계", () => {
     if (only._tag !== "Right") throw new Error("성공해야 한다");
     expect(only.right.total.figures).toMatchObject({ entered: 2, won: 0, aboveFloor: 1, failed: 1, replay: { kind: "none" } });
     expect(only.right.businesses.map((row) => row.registeredBusinessId)).toEqual([5n]);
+  });
+
+  test("달 구간을 보내면 그 구간만 읽고 같은 달·같은 사업장의 숫자는 전부 셀 때와 같다", async () => {
+    const { periods, windows } = harness();
+    const whole = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null }));
+    const ranged = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null, range: { fromMonth: kstMonth("2026-01"), throughMonth: kstMonth("2026-12") } }));
+    if (whole._tag !== "Right" || ranged._tag !== "Right") throw new Error("성공해야 한다");
+
+    // 창이 구간 첫 달 시작부터다. 2019년 회차(8101)는 읽지 않는다.
+    expect(windows[1]).toBe(`2025-12-31T15:00:00Z~${NOW.toString()}`);
+    expect(`${ranged.right.span.fromMonth}~${ranged.right.span.throughMonth}`).toBe("2026-01~2026-12");
+    expect(ranged.right.months.map((month) => month.month)).toEqual(kstMonthsBetween(kstMonth("2026-01"), kstMonth("2026-12")));
+    expect(ranged.right.reports.map((report) => report.month)).toEqual(ranged.right.months.map((month) => month.month));
+    const sameMonths = <Month extends { readonly month: string }>(record: { readonly months: readonly Month[] }) =>
+      record.months.filter((month) => month.month.startsWith("2026-"));
+    expect(ranged.right.months).toEqual(sameMonths(whole.right));
+    expect(ranged.right.businesses.map((row) => [row.registeredBusinessId, row.months]))
+      .toEqual(whole.right.businesses.map((row) => [row.registeredBusinessId, sameMonths(row)]));
+    // 해와 구간 전체는 구간 안의 해 하나이고, 전부 셀 때의 2026년과 같다.
+    const year2026 = whole.right.years.find((year) => year.fromMonth === "2026-01");
+    expect(ranged.right.years).toEqual([year2026!]);
+    expect(ranged.right.total).toEqual(year2026!);
+    expect(ranged.right.replayBuild).toEqual(whole.right.replayBuild);
+  });
+
+  test("다시 계산한 값이 없는 옛 해만 고르면 그 해만 읽고 실제 낙찰만 세며 값은 없음이다", async () => {
+    const { periods, windows } = harness();
+    const ranged = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: [3n], range: { fromMonth: kstMonth("2019-01"), throughMonth: kstMonth("2019-12") } }));
+    if (ranged._tag !== "Right") throw new Error("성공해야 한다");
+
+    // 창이 지금이 아니라 고른 해의 끝에서 닫힌다. 셈은 구간 밖 칸을 읽지 않으므로 숫자만으로는 창이 넓게 열려도 알 수 없다.
+    expect(windows).toEqual(["2018-12-31T15:00:00Z~2019-12-31T15:00:00Z"]);
+
+    expect(ranged.right.total.figures).toEqual({
+      entered: 1, won: 1, aboveFloor: 0, belowFloor: 0, failed: 0, unknown: 0, rosterPending: 0, replay: { kind: "none" },
+    });
+    expect(ranged.right.businesses.map((row) => row.registeredBusinessId)).toEqual([3n]);
+  });
+
+  test("기록 밖 달은 기록 구간 안의 달로 바꿔 세고 한쪽만 보내면 다른 쪽은 기록 구간의 끝이다", async () => {
+    const { periods } = harness();
+    const span = async (range: { fromMonth: string | null; throughMonth: string | null }) => {
+      const result = await run(periods.execute({
+        workspaceId: WORKSPACE,
+        businessIds: null,
+        range: {
+          fromMonth: range.fromMonth === null ? null : kstMonth(range.fromMonth),
+          throughMonth: range.throughMonth === null ? null : kstMonth(range.throughMonth),
+        },
+      }));
+      if (result._tag !== "Right") throw new Error("성공해야 한다");
+      return `${result.right.span.fromMonth}~${result.right.span.throughMonth}:${result.right.months.length}`;
+    };
+
+    expect(await span({ fromMonth: null, throughMonth: null })).toBe("2017-12~2026-12:109");
+    expect(await span({ fromMonth: "2026-11", throughMonth: null })).toBe("2026-11~2026-12:2");
+    expect(await span({ fromMonth: null, throughMonth: "2018-02" })).toBe("2017-12~2018-02:3");
+    // 이번 달 뒤는 이번 달로 바꾼다. web 시계가 서버보다 먼저 1월이 되어도 오류 대신 이번 달을 받는다.
+    expect(await span({ fromMonth: "2027-01", throughMonth: "2027-12" })).toBe("2026-12~2026-12:1");
+    // 첫 해(2017)를 고르면 화면은 1~12월을 보내고 기록이 있는 12월만 센다.
+    expect(await span({ fromMonth: "2017-01", throughMonth: "2017-12" })).toBe("2017-12~2017-12:1");
+    expect(await span({ fromMonth: "2016-01", throughMonth: "2030-12" })).toBe("2017-12~2026-12:109");
   });
 
   test("남의 사업장을 고르면 읽기 전에 403이다", async () => {
