@@ -14,6 +14,7 @@ import {
   OPERATOR_CUSTOMER_READER,
   OPEN_AUCTION_FILTER_COUNTS_READER,
   REGION_PREFERENCE_REPOSITORY,
+  RESULT_SEEN_CURSOR_STORE,
 } from "../../platform/database/database.tokens";
 import { CLOCK } from "../../platform/clock/clock.module";
 import type { Clock } from "@eatbid/domain";
@@ -57,6 +58,9 @@ import { GetMyRegionPreference, ReplaceMyRegionPreference } from "./application/
 import type { RegionPreferenceRepository } from "./application/region-preference-repository";
 import { MeController } from "./presentation/http/me.controller";
 import { RegionPreferenceController } from "./presentation/http/region-preference.controller";
+import { MarkMyResultsSeen } from "./application/mark-my-results-seen";
+import type { ResultSeenCursorStore } from "./application/result-seen-cursor-repository";
+import { ResultSeenCursorController } from "./presentation/http/result-seen-cursor.controller";
 import { SessionController } from "./presentation/http/session.controller";
 import { BrowseOperatorCustomers } from "./application/browse-operator-customers";
 import { RevokeOperatorCustomerBusiness } from "./application/revoke-operator-customer-business";
@@ -91,6 +95,7 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
   controllers: [
     MeController,
     RegionPreferenceController,
+    ResultSeenCursorController,
     FilterCombinationController,
     SessionController,
     MyContactController,
@@ -113,6 +118,12 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     { provide: RevokeMyBusiness, ...repositoryUseCase((repository) => new RevokeMyBusiness(repository)) },
     { provide: GetMyRegionPreference, ...regionPreferenceUseCase((repository) => new GetMyRegionPreference(repository)) },
     { provide: ReplaceMyRegionPreference, ...regionPreferenceUseCase((repository) => new ReplaceMyRegionPreference(repository)) },
+    {
+      // 결과 '확인함' 커서다(ADR 0129 결정 2). 서버 시각보다 늦은 요청을 자르는 기준이 주입된 Clock이다.
+      provide: MarkMyResultsSeen,
+      inject: [RESULT_SEEN_CURSOR_STORE, CLOCK],
+      useFactory: (store: ResultSeenCursorStore, clock: Clock) => new MarkMyResultsSeen(store, clock),
+    },
     { provide: GetOperatorContactSetting, ...contactUseCase((repository) => new GetOperatorContactSetting(repository)) },
     { provide: ReplaceOperatorContactSetting, ...contactUseCase((repository) => new ReplaceOperatorContactSetting(repository)) },
     { provide: GetMyOperatorContact, ...contactUseCase((repository) => new GetMyOperatorContact(repository)) },

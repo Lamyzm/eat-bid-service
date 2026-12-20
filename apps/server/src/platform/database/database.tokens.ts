@@ -87,6 +87,12 @@ export const ACCOUNT_REPOSITORY = Symbol("ACCOUNT_REPOSITORY");
 /** 운영자 권한 판정만 읽는다. 계정 저장소에 붙이면 guard가 계정 쓰기 표면까지 얻는다. */
 export const OPERATOR_GRANT_READER = Symbol("OPERATOR_GRANT_READER");
 export const REGION_PREFERENCE_REPOSITORY = Symbol("REGION_PREFERENCE_REPOSITORY");
+/**
+ * 결과 '확인함' 커서의 읽기와 쓰기를 다른 토큰으로 준다(ADR 0129 결정 2). 홈 집계는 읽기 토큰만 받아 홈을 그리는 중에 커서를
+ * 옮기는 표면을 얻지 못한다. 쓰기는 사용자가 결과를 본 뒤 보내는 command 하나뿐이다.
+ */
+export const RESULT_SEEN_CURSOR_READER = Symbol("RESULT_SEEN_CURSOR_READER");
+export const RESULT_SEEN_CURSOR_STORE = Symbol("RESULT_SEEN_CURSOR_STORE");
 export const CONTACT_REPOSITORY = Symbol("CONTACT_REPOSITORY");
 /** 고객 준비 상태(사업장별 첫 eaT 관측·이용권 줄)를 한 스냅샷으로 읽는 port다(ADR 0096 결정 1). 쓰기 표면이 없다. */
 export const READINESS_READER = Symbol("READINESS_READER");

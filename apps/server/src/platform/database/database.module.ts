@@ -15,6 +15,8 @@ import { DrizzleOperatorGrantReader } from "../../modules/account/infrastructure
 import type { OperatorGrantReader } from "../auth/operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import type { RegionPreferenceRepository } from "../../modules/account/application/region-preference-repository";
+import type { ResultSeenCursorReader, ResultSeenCursorStore } from "../../modules/account/application/result-seen-cursor-repository";
+import { DrizzleResultSeenCursorStore } from "../../modules/account/infrastructure/drizzle/drizzle-result-seen-cursor-store";
 import type { ContactRepository } from "../../modules/account/application/contact-repository";
 import { DrizzleContactRepository } from "../../modules/account/infrastructure/drizzle/drizzle-contact-repository";
 import type { ReadinessReader } from "../../modules/account/application/readiness-reader";
@@ -147,6 +149,8 @@ import {
   AREA_ANALYSIS_READER,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
+  RESULT_SEEN_CURSOR_READER,
+  RESULT_SEEN_CURSOR_STORE,
   CONTACT_REPOSITORY,
   READINESS_READER,
   REGISTERED_BUSINESS_READER,
@@ -203,6 +207,7 @@ export interface DatabaseModuleOverrides {
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
+  readonly resultSeenCursorStore?: ResultSeenCursorReader & ResultSeenCursorStore;
   readonly contactRepository?: ContactRepository;
   readonly readinessReader?: ReadinessReader;
   readonly filterCombinationRepository?: FilterCombinationRepository;
@@ -474,6 +479,18 @@ export class DatabaseModule {
           overrides.regionPreferenceRepository ?? new DrizzleRegionPreferenceRepository(connection.database),
       },
       {
+        provide: RESULT_SEEN_CURSOR_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ResultSeenCursorReader =>
+          overrides.resultSeenCursorStore ?? new DrizzleResultSeenCursorStore(connection.database),
+      },
+      {
+        provide: RESULT_SEEN_CURSOR_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ResultSeenCursorStore =>
+          overrides.resultSeenCursorStore ?? new DrizzleResultSeenCursorStore(connection.database),
+      },
+      {
         provide: CONTACT_REPOSITORY,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): ContactRepository =>
@@ -682,6 +699,8 @@ export class DatabaseModule {
         INTAKE_TODAY_READER,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
+        RESULT_SEEN_CURSOR_READER,
+        RESULT_SEEN_CURSOR_STORE,
         CONTACT_REPOSITORY,
         READINESS_READER,
         FILTER_COMBINATION_REPOSITORY,
