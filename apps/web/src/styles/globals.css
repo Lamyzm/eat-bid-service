@@ -42,14 +42,22 @@
   /* 스크롤 막대는 화면과 판 안이 한 가지 8px다(불만 30·53, #1171). 문서는 막대 자리를 늘 비워 두어(`scrollbar-gutter: stable`) 화면을
      옮기며 막대가 생기고 사라져도 보이는 폭이 1px도 바뀌지 않는다 — 바뀌면 위 머리와 화면 틀이 막대 폭만큼 흔들린다.
      Chrome 121부터는 `scrollbar-width`를 주면 `::-webkit-scrollbar` 폭을 버리고 제 thin 폭을 쓴다. 그래서 표준 속성은 그 의사 요소가
-     없는 브라우저(Firefox, thin = 8px)에만 주고, Chromium(지원 하한 109 포함)은 아래 의사 요소의 8px를 쓴다. */
-  html {
-    scrollbar-gutter: stable;
+     없는 브라우저(Firefox, thin = 8px)에만 주고, Chromium(지원 하한 109 포함)은 아래 의사 요소의 8px를 쓴다.
+     휴대폰 폭(sm 아래)은 예전처럼 브라우저의 얇은 막대(휴대폰은 내용 위에 겹쳐 그린다)를 쓰고 자리를 비우지 않는다 — 375 화면에서
+     8px는 본문 한 칸이고, 흔들림을 짚은 자리는 PC 화면이다. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
-  @supports not selector(::-webkit-scrollbar) {
-    * {
-      scrollbar-width: thin;
-      scrollbar-color: var(--border) transparent;
+  @variant sm {
+    html {
+      scrollbar-gutter: stable;
+    }
+    @supports selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: auto;
+        scrollbar-color: auto;
+      }
     }
   }
 
@@ -74,8 +82,9 @@
   }
 
   /* 작은 선 아이콘의 굵기는 한 가지다(Lucide 선 1.75, ADR 0129 결정 5). tabler 아이콘은 registry를 거친 것도 shadcn 부품이 직접 부른
-     것도 `tabler-icon` class를 달고 선 굵기를 svg 속성으로 적는다. CSS 속성이 svg 속성을 이기므로 이 한 줄이 모두를 같은 굵기로 맞춘다. */
-  .tabler-icon {
+     것도 `tabler-icon` class를 달고 선 굵기를 svg 속성(기본 2)으로 적는다. CSS 속성이 svg 속성을 이기므로 기본값 2인 것만 1.75로
+     맞춘다 — 체크박스 표시(`stroke={3}`)처럼 부품이 일부러 굵기를 정한 아이콘은 그대로 둔다. */
+  .tabler-icon[stroke-width='2'] {
     stroke-width: var(--eb-icon-stroke);
   }
 }
@@ -138,11 +147,14 @@
 }
 
 /* 누름 문법(#240): 누르는 것은 모두 0.96배로 70ms 안에 줄었다가 돌아온다. OS의 움직임 줄이기 설정과 상관없이 같다
-   (사장님 결정 2026-12-12, #863). Button·누르는 부품은 이 이름만 쓴다. */
+   (사장님 결정 2026-12-12, #863). Button·누르는 부품은 이 이름만 쓴다. 배율은 `scale` 속성이라 전환 목록에 `scale`을 적어야
+   70ms 동안 줄어든다(`transform`만 적으면 바로 바뀐다). 전환 목록은 아래 `lift`와 같아, 둘을 함께 쓴 판에서 어느 이름이 이겨도
+   누름·뜸이 같은 길이로 움직인다. */
 @utility pressable {
-  transition-property: transform, background-color, color, opacity;
+  transition-property: transform, scale, translate, box-shadow, background-color, color, opacity;
   transition-duration:
-    var(--motion-duration-press), var(--motion-duration-state), var(--motion-duration-state),
+    var(--motion-duration-press), var(--motion-duration-press), var(--motion-duration-enter),
+    var(--motion-duration-enter), var(--motion-duration-state), var(--motion-duration-state),
     var(--motion-duration-state);
   transition-timing-function: var(--motion-easing-standard);
   &:active:not(:disabled):not([aria-disabled='true']):not([aria-haspopup]) {
@@ -150,16 +162,20 @@
   }
 }
 
-/* 올리면 1px 뜨는 판(표면 2단 → 올린 판, 시안 마감 패스). 자리 크기는 그대로이고 위치(translate)와 그림자만 바뀐다. 누를 수 있는 판은
-   `pressable`과 함께 쓴다 — 누름 배율은 pressable 하나가 정하고 여기서 따로 정하지 않는다. 전환 목록은 두 이름이 어느 순서로 이겨도
-   뜸·그림자·누름이 함께 움직이도록 둘을 다 담는다. */
+/* 올리면 1px 뜨는 판(표면 2단 → 올린 판, 시안 마감 패스). 자리 크기는 그대로이고 위치(translate)만 바뀐다. 그림자는 이 이름이 쓰지
+   않고 판이 `shadow-panel hover:shadow-lift`로 고른다 — box-shadow를 여기서 쓰면 초점 고리(`focus-visible:ring-*`)를 덮는다. 누를 수 있는
+   판은 `pressable`과 함께 쓴다(누름 배율은 pressable 하나가 정한다). 전환 목록은 pressable과 같다. 마우스가 있는 기기에서만 뜬다 —
+   터치 기기에서는 누른 뒤 뜬 채로 남는다. */
 @utility lift {
-  transition-property: translate, box-shadow, scale, transform, background-color;
-  transition-duration: var(--motion-duration-enter);
+  transition-property: transform, scale, translate, box-shadow, background-color, color, opacity;
+  transition-duration:
+    var(--motion-duration-press), var(--motion-duration-press), var(--motion-duration-enter),
+    var(--motion-duration-enter), var(--motion-duration-state), var(--motion-duration-state),
+    var(--motion-duration-state);
   transition-timing-function: var(--motion-easing-standard);
-  box-shadow: var(--eb-shadow-panel);
-  &:hover {
-    translate: 0 -1px;
-    box-shadow: var(--eb-shadow-lift);
+  @media (hover: hover) {
+    &:hover {
+      translate: 0 -1px;
+    }
   }
 }

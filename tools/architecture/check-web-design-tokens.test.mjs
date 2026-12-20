@@ -274,6 +274,9 @@ test("조사·굴러가는 숫자·움직임 라이브러리는 감싸는 곳 �
       "apps/web/src/app/(workspace)/home/_board/components/old.tsx": "import { motion } from 'framer-motion';\nvoid motion;\n",
       "apps/web/src/app/(workspace)/home/_board/components/lazy.tsx": "export const load = () => import('motion/react-m');\n",
       "apps/web/src/shared/ui/empty-icon.tsx": "import { Inbox } from 'lucide-react';\nvoid Inbox;\n",
+      "apps/web/src/app/(workspace)/home/_board/components/required.tsx": "const flow = require('@number-flow/react');\nvoid flow;\n",
+      "apps/web/src/app/(workspace)/home/_board/components/equals.ts": "import hangul = require('es-hangul');\nvoid hangul;\n",
+      "apps/web/src/app/(workspace)/home/_board/components/typed.ts": "export type V = import('motion/react').Variants;\n",
       // 감싼 입구를 쓰는 화면과 시험 파일은 통과한다.
       "apps/web/src/app/(workspace)/home/_board/components/ok.tsx":
         "import { m } from '@/shared/ui/motion';\nimport { withJosa } from '@/shared/lib/josa';\nvoid m;\nvoid withJosa;\n",
@@ -282,9 +285,12 @@ test("조사·굴러가는 숫자·움직임 라이브러리는 감싸는 곳 �
     (root, sourceRoot) => {
       const findings = designTokenFindings(root, sourceRoot).filter((item) => item.rule === DESIGN_TOKEN_RULES.LIBRARY_OWNER);
       assert.deepEqual(findings.map((item) => item.path).sort(), [
+        "apps/web/src/app/(workspace)/home/_board/components/equals.ts",
         "apps/web/src/app/(workspace)/home/_board/components/lazy.tsx",
         "apps/web/src/app/(workspace)/home/_board/components/old.tsx",
+        "apps/web/src/app/(workspace)/home/_board/components/required.tsx",
         "apps/web/src/app/(workspace)/home/_board/components/rows.tsx",
+        "apps/web/src/app/(workspace)/home/_board/components/typed.ts",
         "apps/web/src/app/(workspace)/home/_head/components/count.tsx",
         "apps/web/src/app/(workspace)/home/_head/components/lite.tsx",
         "apps/web/src/app/(workspace)/home/_head/components/next-close.tsx",

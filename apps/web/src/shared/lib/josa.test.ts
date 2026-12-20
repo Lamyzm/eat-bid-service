@@ -28,14 +28,21 @@ describe('이름 뒤 조사', () => {
     expect(withJosa('신어중학교', '을/를')).toBe('신어중학교를');
   });
 
-  test('영문 대문자 약칭은 마지막 글자 이름으로 읽어 고른다', () => {
+  test('영문으로 끝나는 이름은 끝 영문의 마지막 글자 이름으로 읽어 고른다', () => {
     expect(withJosa('CJ', '은/는')).toBe('CJ는');
     expect(withJosa('SM', '이/가')).toBe('SM이');
+    expect(withJosa('한빛SM', '이/가')).toBe('한빛SM이');
+    expect(withJosa('푸드M', '이/가')).toBe('푸드M이');
+    expect(withJosa('한빛Farm', '을/를')).toBe('한빛Farm을');
+    expect(withJosa('한빛Food', '을/를')).toBe('한빛Food를');
+    expect(withJosa('eatbid', '은/는')).toBe('eatbid는');
+    expect(withJosa('굿Mall', '으로/로')).toBe('굿Mall로');
   });
 
-  test('소문자가 섞인 영문으로 끝나면 받침 없음으로 본다', () => {
-    expect(withJosa('eatbid', '은/는')).toBe('eatbid는');
-    expect(withJosa('한빛Food', '을/를')).toBe('한빛Food를');
+  test('끝의 닫는 괄호 묶음은 걷고 그 안 끝 글자로 고른다', () => {
+    expect(withJosa('오뚜기축산(합)', '이/가')).toBe('오뚜기축산(합)이');
+    expect(withJosa('가야유통(주)', '이/가')).toBe('가야유통(주)가');
+    expect(withJosa('한빛식품(CJ)', '은/는')).toBe('한빛식품(CJ)는');
   });
 
   test('숫자로 끝나는 이름은 숫자를 읽는 소리로 고른다', () => {

@@ -120,6 +120,19 @@ function scanTypeScript(file, text) {
       imports.push(node.arguments[0].text);
       return;
     }
+    // `require('x')`·`import x = require('x')`·타입 자리의 `import('x').T`도 같은 입구다. 감싸는 곳 규칙이 이 길로 새지 않게 함께 모은다.
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "require" && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
+      imports.push(node.arguments[0].text);
+      return;
+    }
+    if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteralLike(node.moduleReference.expression)) {
+      imports.push(node.moduleReference.expression.text);
+      return;
+    }
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      imports.push(node.argument.literal.text);
+      return;
+    }
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) strings.push(node.text);
     ts.forEachChild(node, visit);
   };

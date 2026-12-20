@@ -3,6 +3,7 @@
  * 움직이지 않고, 스크롤하면 유리로 붙는다(유리와 폭의 값은 workspace-layout.css).
  */
 import { BrandLink } from './brand-link';
+import { GlassHeader } from './glass-header';
 import { LinkNav } from './main-menu';
 import {
   mainMenu,
@@ -29,12 +30,12 @@ interface TopBarProps {
 
 /**
  * 머리는 화면을 내려도 위에 붙어 있다. 그 높이는 `--workspace-header-height`가 소유하고, 아래 sticky 자리들이 같은 값을 읽는다
- * (workspace-layout.css). 맨 위에서는 투명해 바탕 위에 서고, 화면을 내리면 유리로 붙는다(`data-header-glass`, PDR-0035). 안쪽 폭은
+ * (workspace-layout.css). 맨 위에서는 투명해 바탕 위에 서고, 화면을 내리면 유리로 붙는다(`GlassHeader`, PDR-0035). 안쪽 폭은
  * 모든 화면에서 한 폭이라 메뉴를 눌러 옮기는 동안 로고·메뉴·계정 자리가 움직이지 않는다(#1171).
  */
 export function TopBar({ account, operatorGate, search }: TopBarProps) {
   return (
-    <header data-slot='workspace-header' data-header-glass className='sticky top-0 z-30'>
+    <GlassHeader>
       {/* 로고와 메뉴 사이 16은 부품판 값(로고 오른쪽 12 + 줄 간격 4)이다. 좌우 여백은 화면 틀(PageFrame)과 같은 셸 여백이라 판 꼴
           화면에서 로고 x와 제목 x가 맞는다(#305). */}
       <div data-slot='workspace-header-inner' className='flex h-full items-center gap-4'>
@@ -56,6 +57,6 @@ export function TopBar({ account, operatorGate, search }: TopBarProps) {
           </div>
         </div>
       </div>
-    </header>
+    </GlassHeader>
   );
 }

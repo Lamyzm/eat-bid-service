@@ -7,24 +7,30 @@ import { josa, numberToHangul } from 'es-hangul';
 /** es-hangul이 고를 수 있는 조사 쌍(`은/는`·`이/가`·`을/를`·`와/과`·`으로/로` …). */
 export type JosaForm = Parameters<typeof josa>[1];
 
-const TRAILING_DIGITS = /(\d+)$/;
+const CLOSING_BRACKETS = /[\s)\]}」』]+$/u;
+const TRAILING_DIGITS = /\d+$/u;
+const TRAILING_LATIN = /[A-Za-z]+$/u;
 
 /**
- * 조사를 고를 때 볼 낱말이다. es-hangul은 숫자로 끝나는 낱말을 받침 없음으로 보아 `3는`이 된다. 숫자는 읽는 소리(삼·십·천)에 받침이
- * 달라지므로 끝 숫자를 es-hangul의 `numberToHangul`로 읽은 소리를 넘긴다. 안전한 정수를 넘는 긴 숫자는 이름에 없어 읽지 않는다.
+ * 조사를 고를 때 es-hangul에 넘길 끝소리 낱말이다. es-hangul은 한글 끝 글자의 받침과, 영문 대문자로만 된 낱말의 끝 글자 이름(`SM` → 엠)을
+ * 읽는다. 업체 이름은 한글 뒤에 영문·숫자·괄호가 붙으므로 끝 묶음만 떼어 es-hangul이 읽을 꼴로 넘긴다.
+ * - 끝의 닫는 괄호는 걷고 그 안 끝 글자로 읽는다(`오뚜기축산(합)` → 합).
+ * - 끝 숫자는 es-hangul `numberToHangul`이 읽은 소리로 넘긴다(`푸드3` → 삼, `1000` → 천). 안전한 정수를 넘는 긴 숫자는 이름에 없어 읽지 않는다.
+ * - 끝 영문은 대문자로 바꿔 넘겨 끝 글자 이름으로 읽게 한다(`한빛SM` → 엠, `Farm` → 엠, `Food` → 디).
  */
 function pronouncedTail(name: string): string {
-  const digits = TRAILING_DIGITS.exec(name)?.[1];
-  if (digits === undefined) return name;
-  const value = Number(digits);
-  if (!Number.isSafeInteger(value)) return name;
-  return numberToHangul(value);
+  const trimmed = name.replace(CLOSING_BRACKETS, '');
+  const digits = TRAILING_DIGITS.exec(trimmed)?.[0];
+  if (digits !== undefined) {
+    const value = Number(digits);
+    return Number.isSafeInteger(value) ? numberToHangul(value) : trimmed;
+  }
+  const latin = TRAILING_LATIN.exec(trimmed)?.[0];
+  if (latin !== undefined) return latin.toUpperCase();
+  return trimmed;
 }
 
-/**
- * 이름 뒤에 붙일 조사만 돌려준다. 이름을 굵게 그리고 조사는 보통 굵기로 잇는 자리에서 쓴다.
- * 영문 대문자 약칭(`CJ`)은 es-hangul이 글자 이름(제이)으로 읽고, 소문자가 섞인 영문은 받침 없음으로 본다.
- */
+/** 이름 뒤에 붙일 조사만 돌려준다. 이름을 굵게 그리고 조사는 보통 굵기로 잇는 자리에서 쓴다. */
 export function pickJosa(name: string, form: JosaForm): string {
   const tail = pronouncedTail(name);
   return josa(tail, form).slice(tail.length);
