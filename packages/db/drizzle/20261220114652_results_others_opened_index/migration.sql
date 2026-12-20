@@ -1,0 +1,1 @@
+CREATE INDEX "org_round_summary_build_opened_idx" ON "mart"."org_round_summary" ("build_id","opened_at");

@@ -79,6 +79,8 @@ async function MineLoader({ searchParams }: Props) {
 }
 
 // searchParams를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다.
+// 첫 읽기 뼈대는 이 Suspense 하나가 맡고 `results/loading.tsx`는 두지 않는다. 그 파일은 `results/others`까지 감싸 다른 공고 탭으로 갈
+// 때도 짧은 내 공고 뼈대를 먼저 띄웠고, 다른 공고 뼈대로 다시 바뀌며 바닥글이 들어왔다 나갔다(CLS 0.14, #1151).
 export default function MyResultsPage(props: Props) {
   return (
     <Suspense fallback={<MineScreenSkeleton />}>
