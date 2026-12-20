@@ -92,7 +92,7 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
-│ ■ eatbid   결과  넣을 공고  성적  심화 분석                (오) 내 계정 │  52px(선 없음)
+│ ■ eatbid   결과  넣을 공고  성적  심화 분석                (오) 내 계정 │  52px(맨 위 투명, 내리면 유리)
 ├────────────────────────────────────────────────────────────────────────┤
 │ 화면 제목 · 기준 시각                                                    │
 │ 화면 본문                                                               │
@@ -103,6 +103,11 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
   높이 52, 아래 선·그림자 없음, 로고 글자 높이 18, 메뉴 14px 굵기 600·누름 칸 36(위아래 8·좌우 12), 검색칸 200×32. 우리는 메뉴
   칸이 이미 같았고 높이 60·로고(표지 26 + 글자 24)·검색칸 36이 두꺼웠다 → 높이 52, 로고 표지 20 + 글자 17, 검색칸 200×32.
   높이는 `--workspace-header-height` 한 곳이 정하고 sticky 자리가 그 값 아래에 붙는다.
+- 맨 위에서는 투명해 바탕 위에 서고, 화면을 내리면 반투명 흰색에 뒤를 흐린 유리로 붙는다(PDR-0035 시안, #1171). 유리는 위 머리 한
+  곳에만 쓴다. 스크롤했는지는 `GlassHeader`가 문서 맨 위 1px 표지(IntersectionObserver)로 읽는다 — 스크롤 이벤트도, 끝나지 않는 스크롤
+  시간축 animation도 쓰지 않는다.
+- 머리 안쪽은 모든 화면에서 한 폭이다(판 꼴 상한 4640, 그보다 좁은 창은 꽉 채움, #1171). 화면마다 머리 폭이 달라 메뉴를 누를 때 머리가
+  0.9초 좁아졌다 늘어나던 일(불만 29·30)을 막는다. 문서는 스크롤 막대 자리를 늘 비워(`scrollbar-gutter: stable`) 보이는 폭이 바뀌지 않는다.
 - 메뉴는 `결과`·`넣을 공고`·`성적`·`심화 분석` 넷이고 첫 화면은 결과다. 옛 메뉴(오늘·복기·하한선 자리·시장 자리)는 두지 않는다.
   결과는 `/results`(`내 공고 | 내 지역 다른 공고`), 심화 분석은 `/analysis`(`내 지역 | 전국 | 오늘 수집`)로 옮긴다(PDR-0032). 화면이 옮겨지기 전까지
   메뉴는 옛 주소(`/today`·`/work`·`/review`·`/floor`)를 가리키고, 옮긴 뒤 옛 주소는 영구 redirect다. 정본은 `apps/web/src/shell/layout/nav-config.ts`다.
@@ -122,9 +127,9 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
 - **꼴은 둘이다.** 글자(13·15·22·32)·줄 높이(40)·간격(12·16·32)은 폭과 상관없이 시안 값이다. 폭이 늘면 내용이 제 폭까지 늘고 →
   곁 칸을 펴고 → 흐름이나 판을 나눠 옆에 세운다. 글 한 줄은 960을 넘지 않는다.
 
-  | 꼴 | `PageFrame width` | 늘어나는 것 | 넓을 때 | 머리 안쪽 |
+  | 꼴 | `PageFrame width` | 늘어나는 것 | 넓을 때 | 바닥글 안쪽 |
   |---|---|---|---|---|
-  | 흐름 | `narrow` 672 / `flow` 1360 | 본문 한 줄이 내용이 실제로 채우는 폭(넣을 공고·결과 한 줄 약 1340)까지 | 줄기를 갖춘 화면(`streams`)은 창 2277부터 목록을 줄기(1080~1360)로 나눈다(3369 셋, 4461 넷, 5553 다섯, 6645 여섯 — 목록 판 경계 + 판 안쪽 24 + 틀 여백 64 + Windows 스크롤바 17). 띠마다 틀이 줄기 k개 덩이(1360×k + 12×(k-1) + 24)까지 펼쳐지고, 목록이 짧으면(줄기당 8자리) 채울 수 있는 줄기 수에서 멈춘다. 곁 칸(360)은 본문이 1360에 닿은 뒤 편다 | 1360 가운데, 줄기로 펼치면 그 덩이 가운데 |
+  | 흐름 | `narrow` 672 / `flow` 1360 | 본문 한 줄이 내용이 실제로 채우는 폭(넣을 공고·결과 한 줄 약 1340)까지 | 줄기를 갖춘 화면(`streams`)은 창 2277부터 목록을 줄기(1080~1360)로 나눈다(3369 셋, 4461 넷, 5553 다섯, 6645 여섯 — 목록 판 경계 + 판 안쪽 24 + 틀 여백 64 + 스크롤 막대 17 — 지금 막대 자리는 늘 비운 8이라 9px 여유). 띠마다 틀이 줄기 k개 덩이(1360×k + 12×(k-1) + 24)까지 펼쳐지고, 목록이 짧으면(줄기당 8자리) 채울 수 있는 줄기 수에서 멈춘다. 곁 칸(360)은 본문이 1360에 닿은 뒤 편다 | 1360 가운데, 줄기로 펼치면 그 덩이 가운데 |
   | 판 | `panels` | 판이 제 최대 폭(그림 2000·표 1600·좁은 목록 640)까지 | 판이 한 줄에 서고, 다 늘면 덩이째 가운데. 없는 판을 지어 채우지 않는다 | 꽉 채움 |
 
 - **폭 단계.**
@@ -154,11 +159,14 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
   | 약관 | 흐름(읽는 글 672) | `narrow` | 바깥 여백 20% 기준의 예외(글을 넓히면 읽기 어렵다) |
   | 내 계정 사업장(`/account`) | 판(줄기 = 준비 순서·사업장 판(머리에 추가 칸), 오른쪽 = 이용권 판) | `panels`(#1065, #317 와이어 내 계정 A안). 준비 순서는 줄기 전체 폭이고 줄마다 행동이 오른쪽 끝. 사업장이 여럿이면 표, 한 곳이면 카드. 판 폭 1700(창 1920)부터 오른쪽 이용권 판 520(상태·만료일·연장·문의) — 그보다 좁으면 준비 순서 이용권 줄이 같은 말을 한다 | 2400부터 줄기 최대 1920 + 이용권 판 640을 덩이째 가운데(3840에서 바깥 빈칸 20% 안). 와이어의 지난 리포트 셋째 칸은 리포트 화면(#1092)이 생길 때 더한다 |
 
-- **#569가 걱정한 "가운데로 보내면 제목과 내용이 두 덩이로 갈라진다"**는 머리만 왼쪽에 두고 본문만 가운데로 보낼 때 생긴다(독립 리뷰
-  2026-12-10, 이용약관 2560에서 690px). 위 머리 안쪽과 바닥글 안쪽은 보이는 틀의 꼴을 따른다 — 흐름은 1360 가운데, 판과 줄기로
-  펼친 흐름은 여백까지 꽉 채움 — 그래서 로고·화면 제목·내용의 왼쪽 끝이 한 세로줄이다(narrow만 안쪽). 흐름 화면과 판 화면 사이를
-  옮기면 넓은 창에서 메뉴가 그 꼴의 자리로 옮겨 간다(사장님 확인). Cache Components가 보관하는 숨은 화면 사본은 머리 꼴을 고르지 않는다.
-- **곁 자리.** 곁 칸은 자기 폭을 `--shell-aside-start`·`--shell-aside-end`에 싣고, 머리·바닥글은 그 폭을 뺀 칸에서 꼴을 계산한다.
+- **위 머리는 꼴을 따르지 않는다(#1171).** 한때(#971) 위 머리 안쪽도 보이는 틀의 꼴을 따라 흐름 화면과 판 화면 사이를 옮기면 넓은 창에서
+  메뉴가 그 꼴의 자리로 옮겨 갔다. 새 화면 뼈대가 다 뜬 화면과 다른 꼴을 쥐는 동안 머리가 좁아졌다 늘어나 사장님이 흔들림으로 짚었고(불만
+  29·30), PDR-0035 시안의 머리는 꽉 찬 한 폭이다. 그래서 로고는 늘 틀 여백 자리에 서고, 판 꼴·줄기로 펼친 흐름은 화면 제목과 한
+  세로줄, 가운데 선 흐름·narrow 화면은 넓은 창에서 제목이 로고보다 안쪽이다(토스증권·Vercel과 같은 꼴, 조사
+  https://claude.ai/artifact/Hysxso7cwbC6rxFT8tDYrY). 바닥글 안쪽은 지금처럼 보이는 틀의 꼴을 따른다 — 흐름은 1360 가운데, 판과 줄기로
+  펼친 흐름은 여백까지 꽉 채움. Cache Components가 보관하는 숨은 화면 사본은 바닥글 꼴을 고르지 않는다.
+- **곁 자리.** 곁 칸은 자기 폭을 `--shell-aside-start`·`--shell-aside-end`에 싣고, 바닥글은 그 폭을 뺀 칸에서 꼴을 계산한다. 위 머리는 곁 칸
+  위까지 걸친 한 폭이라 곁 칸을 열고 닫아도 움직이지 않는다.
   지금 곁 칸은 xl 이상의 오른쪽 보조 패널(320, `--shell-dock-width`) 하나다. 곁 칸은 위에 붙어 함께 내려온다(sticky).
 - **구현.** 숫자는 `eatbid.css` 토큰(`--container-narrow`·`--container-flow`), 꼴·줄기 경계·좌우 여백(`--shell-gutter`)·곁 자리는
   `workspace-layout.css` 한 곳이 정한다. 폭 판정은 틀·목록 container 질의이고 JS로 창 폭을 재지 않아 첫 그림부터 제자리다(CLS 0).
@@ -168,7 +176,7 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
 - **검증.** `e2e/layout-grammar.spec.ts`가 375~7680을 64px 간격으로 훑으며 가로 넘침, 본문 칸 기준 바깥 여백 각 20%(보이는 글·그림·판 면을
   합친 범위), 1024부터 판 안 한 줄의 이웃한 두 글 사이 빈칸 ≤ 판 폭 1/4(값 없는 `–` 줄 제외), 글 문단 960, 줄기 목록 자리 겹침을 잰다.
   아직 규칙을 갖추지 못한 화면은 그 시험 머리의 `PENDING` 목록에 까닭과 함께 있고 줄어들기만 한다. `e2e/layout-width.spec.ts`는
-  1366~3840에서 틀·머리 자리, 내용 폭, 좌우 대칭, 로고와 제목 x, 메뉴 이동 뒤 머리 자리를 잰다.
+  1366~3840에서 틀·머리 자리(모든 화면 한 자리), 내용 폭, 좌우 대칭, 판 꼴·줄기 화면의 로고와 제목 x, 메뉴 이동 뒤 머리 자리를 잰다.
 - **기획 규칙(사장님 2026-12-16 "기획할 때 조사 단계부터 화면 폭과 비율을 항상 다뤄라").** 참고 조사는 사례마다 375~7680(21:9 3440·
   32:9 5120 포함)에서 무엇이 늘고 무엇이 고정인지 실측 숫자로 적고, 새 화면은 흐름·판 꼴을 먼저 정해 회색 구조를 375·1366·2560·7680
   네 폭으로 그리며, 화면 PR은 넓은 폭 스크린샷(2560, 판 꼴이면 3840 이상)과 `꼴` 줄을 남긴다(디자인 리뷰 게이트, #973 뒤 PR부터).
@@ -697,21 +705,31 @@ state로 표현하지 않는다.
 
 | 토대 | 쓰는 것 | 지키는 검사 |
 |---|---|---|
-| 색·면 | `bg-primary`·`text-brand-strong`·`bg-brand-weak`, 글자 `text-ink-1/2/3`(셋 다 판·지면·눌림 회색 위 4.5:1 이상, 더 흐린 회색은 선에만), 판 `bg-card`, 의미색 `text-caution`·`text-danger` | 초록 클래스 금지, 토큰 파일 밖 색 글자값 금지, 테마 파일 하나, 글자 대비 시험(`text-contrast.test.ts`) |
+| 색·면 | `bg-primary`·`text-brand-strong`·`bg-brand-weak`, 글자 `text-ink-1/2/3`(셋 다 판·지면·눌림 회색 위 4.5:1 이상, 더 흐린 회색은 선에만), 틴트 회색 바탕·선·눌림(PDR-0035), 표면 세 단계 — 바탕 `bg-surface` · 판 `bg-card`+`shadow-panel`(1px 틴트 선과 옅은 그림자) · 띄운 판 `shadow-float`, 올리면 1px 뜨는 판 `lift`, 큰 그라데이션 면에만 그레인 `var(--eb-grain)`, 의미색 `text-caution`·`text-danger` | 초록 클래스 금지, 토큰 파일 밖 색 글자값 금지, 테마 파일 하나, 글자 대비 시험(`text-contrast.test.ts`) |
 | 반경 | `rounded-chip`(8)·`rounded-control`(12)·`rounded-panel`(16) | — |
 | 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value`, 랜딩만 `text-headline`·`text-display` | `text-[Npx]` 금지 |
 | 단추·입력 | `Button`(기본 48px·17px·bold, `sm` 40px·14px), `Input`(48px·17px) | — |
-| 누름 | `pressable` — 0.96배·70ms, OS 움직임 줄이기 설정과 상관없이 같음(#863) | 화면의 손수 press 변형 금지, 움직임 줄이기 분기(`prefers-reduced-motion`·`motion-safe:`·`motion-reduce:`) 금지(`reduced-motion-branch`) |
-| 화면 틀 | `PageFrame width`(`narrow` 672·`flow` 1360·`panels` 틀 전부, 기본값 없음, `flow`의 `streams`)·`PageHeader` — 틀은 셸 칸 전부, 꼴 문법(§4)대로 흐름은 가운데·줄기, 판은 꽉 채움, 곁 칸 폭은 머리·바닥글이 뺀다. 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지, 화면 틀 파일(page·layout·`*-frame`)의 손 폭 금지(`frame-hand-width`) |
+| 누름 | `pressable` — 0.96배·70ms, OS 움직임 줄이기 설정과 상관없이 같음(#863). PDR-0035 시안의 판 누름 0.98은 이 값으로 통일한다(#1171) | 화면의 손수 press 변형 금지, 움직임 줄이기 분기(`prefers-reduced-motion`·`motion-safe:`·`motion-reduce:`) 금지(`reduced-motion-branch`) |
+| 화면 틀 | `PageFrame width`(`narrow` 672·`flow` 1360·`panels` 틀 전부, 기본값 없음, `flow`의 `streams`)·`PageHeader` — 틀은 셸 칸 전부, 꼴 문법(§4)대로 흐름은 가운데·줄기, 판은 꽉 채움, 곁 칸 폭은 바닥글이 뺀다(위 머리는 모든 화면 한 폭). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지, 화면 틀 파일(page·layout·`*-frame`)의 손 폭 금지(`frame-hand-width`) |
 | 이동 | 메뉴를 누르면 그 화면의 틀과 뼈대(loading)가 바로 선다. 링크 옆 도는 표시는 두지 않는다(#366) — 틀은 미리 받아 한 시간 쓴다(`staleTimes.static`) | — |
 | 알림 | 누른 자리의 결과는 그 자리가 말하고, 사라지는 결과만 `notifyFailure`(공식 Toast, 실패는 알림 `alert`로 읽히고 4초 머묾, 닫기 단추 없음). 토스트는 창 아래 가운데에 뜬다 — 위 머리·보조 패널·운영 왼쪽 메뉴를 덮지 않는 자리(#569). 루트 layout의 자리(`Toaster`)도 `notify`가 내보낸다(#881) | 공식 Toast(`@/shared/ui/toast`·`@base-ui/react/toast`·`@base-ui/react` 루트)·관리자(`@/shared/ui/toast-manager`)와 `sonner` import는 `shared/ui/notify.ts`·`toast.tsx`·`toast-manager.ts`뿐(`toast-owner`) |
 | 폼 | `@/shared/ui/form`의 `useAppForm`(TanStack Form, ADR 0023) — `form.FormFrame`·`form.SubmitButton`, 칸은 `field.TextField`·`field.TextareaField`(shadcn Field가 이름표·설명·오류·`aria-describedby`·`aria-invalid`를 잇는다). 검증은 계약 Zod를 쓰는 순수 판정 함수를 `validators.onSubmit`에 연결 | 날 `<form>`과 `@tanstack/react-form` import는 `shared/ui/form.tsx`뿐(`form-owner`, #868) |
 | 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 공식 `Empty` 조각 위에 선 판 안 한 덩이(그림 없이 왼쪽 정렬, 그림은 전체 화면 `StatePage`만), 구역·화면 두 크기, "다시 시도" 뒤 초점(#880) | — |
-| 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent` | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지 |
-| 화면 글 | `docs/product/ui-words.md` | `pnpm copy:lint` — 금지 말 사전, 질문형 문구 금지(사장님이 묻는 말의 자리인 펼침 머리 `<summary>`·정의 목록 머리 `<dt>` 안은 제외, #1099) |
+| 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent`, 굴러가는 숫자는 `shared/ui/flow-number`의 `FlowNumber`(표기 옵션 `flowNumberFormat`, 고정 폭·`ko-KR`·큰 숫자 자간 `tracking-number`) | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지, `@number-flow/react`는 `flow-number.tsx`만(`library-owner`) |
+| 움직임 | `shared/ui/motion`의 `MotionProvider`(`LazyMotion`+`m`, 기능 묶음 `animation`·`layout`은 첫 그림 뒤에 받음)·`m`·`AnimatePresence`. provider는 홈·결과·상세 layout이 올리고 셸·루트에는 올리지 않는다(ADR 0129 결정 5) | `motion`은 `motion.tsx`와 기능 묶음 파일만(`library-owner`), 움직임 줄이기 분기 금지 |
+| 이름 뒤 조사 | `shared/lib/josa.ts`의 `withJosa`·`pickJosa`(es-hangul) | 받침 손 판별 금지, `es-hangul`은 `josa.ts`만(`library-owner`) |
+| 아이콘 | `@/shared/ui/icons` registry 하나(tabler, 시안과 모양이 다른 그림만 Lucide 경로). 선 굵기 1.75는 `globals.css`의 `.tabler-icon` 한 줄. 3D 그림(Fluent)은 홈·상세 숫자 카드와 홈 빈 상태에만(`FIGURE_ART_FILES`) | `lucide-react` 금지(`library-owner`) |
+| 스크롤 막대 | 화면과 판 안이 한 가지 8px, 문서는 막대 자리를 늘 비움(`scrollbar-gutter: stable`) | — |
+| 화면 글 | `docs/product/ui-words.md` | `pnpm copy:lint` — 금지 말 사전, 질문형 문구 금지(사장님이 묻는 말의 자리인 펼침 머리 `<summary>`·정의 목록 머리 `<dt>` 안은 제외, #1099), 내부어(`셈 밖`·`못담`, `copy-internal-word`)·건수 단위 `줄`(`copy-count-unit`) 금지(#1166) |
+| 부품 | 모두 shadcn(`apps/web/src/shared/ui`) | 화면의 native `<select>`·`role=radio·tab·option·menuitem…`를 단 손 부품(`hand-made-control`), Base UI·Radix·cmdk 직접 import(`control-primitive-import`), 스스로 화살표를 그리는 트리거 안 두 번째 화살표(`trigger-extra-arrow`) 금지(#1166) |
+| 누를 것의 상태 | 누를 것(`button`·`a`·`role=radio·tab·option·menuitem…`·`data-slot=*-trigger`)은 손 모양 커서, hover와 키보드 초점(`:focus-visible`)에서 모양이 바뀐다 | `test:e2e:guards`의 `screen-guards-pointer` — 프로덕션 build에서 화면마다 꼴별로 계산된 스타일을 잰다(#1166) |
+| 흔들림 | 화면을 옮겨 가는 동안 위 머리 안쪽 x·폭(모든 화면 한 폭, #1171)과 머리띠(틀 첫 칸) x와 보이는 폭이 그대로, 화면 안에서 고를 때 문서 높이가 그대로, CLS 0 | `header-stability`(foundation)이 위 머리 안쪽 x·폭을 프레임마다, `screen-guards-stability` — 1366·2560에서 위 메뉴 넷을 돌고, 심화 분석 전국에서 시도를 바꾼다(#1166) |
+| 누를 때 멈춤 | 한 번 누를 때 100ms 넘는 long task 없음 | `screen-guards-interaction` — 사업장 10곳·긴 목록에서 넣을 공고 `전체 N곳`을 연다(#1166) |
+| 첫 접속 | 캐시 빈 첫 접속의 본문 완료(HTML·뼈대 걷힘·마지막 `/api` 응답·LCP 가운데 늦은 것) | `test:e2e:first-visit` — 합성 운영 규모 DB·갓 띄운 서버, 예산은 `apps/web/e2e/support/first-visit-budgets.ts`(#1166) |
 
 옛 화면의 위반은 ADR 0075처럼 줄어들기만 하는 목록(`tools/architecture/web-boundaries/folder-baseline.json`,
-`tools/architecture/web-copy/baseline.json`)에 있고 그 화면을 지울 때 함께 사라진다.
+`tools/architecture/web-copy/baseline.json`, 브라우저 검사는 `apps/web/e2e/support/screen-guard-baseline.json`)에 있고 그 화면을 지울 때
+함께 사라진다. 브라우저 검사 목록이 늘면 architecture gate의 `screen-guard-baseline`이, 고쳐서 사라진 열쇠는 e2e가 실패로 알린다.
 
 ### 9.5 chart interaction
 

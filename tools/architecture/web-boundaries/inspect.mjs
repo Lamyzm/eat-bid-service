@@ -5,6 +5,7 @@ import path from "node:path";
 import ts from "typescript";
 import { compareBaseline, readBaseline } from "./baseline.mjs";
 import { clientValueExportCrossings } from "./client-value-exports.mjs";
+import { CONTROL_BASELINED_RULES, controlOwnerFindings } from "./control-owner.mjs";
 import { DESIGN_BASELINED_RULES, designTokenFindings } from "./design-tokens.mjs";
 import { exportedManualDtos } from "./dto-provenance.mjs";
 import { kindFolderFindings, kindFolderMismatches } from "./folder-layout.mjs";
@@ -48,7 +49,8 @@ import { applyWaivers } from "./waivers.mjs";
 // 이 모듈은 Web source 전체를 한 TypeScript program으로 검사해 deterministic boundary finding을 만든다.
 // 세부 의미 분석은 전용 모듈에 위임하고, 여기서는 path 소유권·변경 범위·waiver 경계만 조립한다.
 // 폴더 꼴·import 그래프(ADR 0075)와 화면 토대(#240)의 옛 위반은 같은 기준 목록에서 줄어들기만 한다.
-const ALL_BASELINED_RULES = new Set([...BASELINED_RULES, ...DESIGN_BASELINED_RULES]);
+// shadcn 밖 손 부품(#1166)도 옛 위반을 같은 목록에 싣는다.
+const ALL_BASELINED_RULES = new Set([...BASELINED_RULES, ...DESIGN_BASELINED_RULES, ...CONTROL_BASELINED_RULES]);
 const responseBodyMethods = new Set(["json", "text", "arrayBuffer", "blob", "formData", "bytes"]);
 const sha256 = (value) => `sha256:${createHash("sha256").update(value).digest("hex")}`;
 const display = (root, file) => normalizedPath(root, file).replaceAll("\\", "/");
@@ -507,6 +509,7 @@ export async function inspectWebBoundaries({ repoRoot, sourceRoot, changedPaths,
   }
   findings.push(...folderFindings(root, source, edges));
   findings.push(...designTokenFindings(root, source));
+  findings.push(...controlOwnerFindings(root, source));
   findings.push(...layoutShellFindings(root, source));
   findings.push(...metadataOwnerFindings(root, source));
   findings.sort((left, right) => codePointCompare(`${left.rule}\0${left.path}\0${left.kind}\0${left.reason}`, `${right.rule}\0${right.path}\0${right.kind}\0${right.reason}`));
