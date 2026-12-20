@@ -29,6 +29,7 @@ import { headSearchResponse } from './head-search-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { workBoardFixtureResponse } from './work-board-fixture';
 import { operatorAdminFailureResponse } from './operator-admin-failure-fixture';
+import { operatorCustomerResponse } from './operator-customer-fixture';
 import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
 import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
@@ -315,6 +316,11 @@ Bun.serve({
     // 업체 찾기·업체 상세다(#1005). 업체 화면 플래그가 켜진 web만 읽는다.
     const firm = firmResponse(request);
     if (firm) return firm;
+
+    // 운영 고객 한 명(번호 7)은 사업장 표의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 성공으로 답한다(#1176). 다른 번호는
+    // 아래 끊김 응답기가 계속 맡으므로 이 응답기를 그 앞에 둔다.
+    const operatorCustomer = operatorCustomerResponse(request);
+    if (operatorCustomer) return operatorCustomer;
 
     // 운영 화면 셋은 읽기가 끊긴 경우만 검사한다(#450). 오류 경계가 운영 탭과 위 머리를 남기는지 보려는 것이다.
     const operatorAdminFailure = operatorAdminFailureResponse(request);
