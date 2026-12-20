@@ -1,0 +1,127 @@
+/**
+ * @module 책임: 계정의 고른 사업장들이 한 달 구간에 넣은 공고를 결과 장부와 같은 줄·같은 결과 말·같은 다시 계산한 값으로 읽어 달 × 사업장 칸에
+ * 담는 읽기를 소유한다. 결과 화면 기간 집계(`GetMyResultPeriods`)와 홈 머리 집계(#1178)가 이 한 읽기를 부른다(ADR 0129 결정 1).
+ *
+ * 줄은 결과 장부의 줄 규칙(명단 줄과 확장 관측 줄을 (공고, 사업장) 하나로 합침, `mergedLedgerRowsOf`)으로, 결과 말은 장부와 같은
+ * `ledgerResultOf`·`myAuctionLedgerResultOf`로, 다시 계산한 값은 장부 `include=replay`와 같은 `readReplayValues`로 고른다. 그래서 같은 달이면
+ * 장부의 결과 칩과 같은 숫자가 나온다.
+ */
+import { Temporal, type Clock } from "@eatbid/domain";
+
+import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
+import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
+import { kstMonthOf, kstMonthStart, shiftKstMonth, type KstMonth } from "../domain/kst-month";
+import { readReplayValues, REPLAY_NOT_COMPUTED, replayKey, type LedgerReplay, type ReplayValueReader, type ReplayValuesRecord } from "./auction-ledger-replay";
+import type { AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
+import { ledgerResultOf, ledgerRoundRowFacts } from "./auction-ledger-row";
+import { partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
+import { mergedLedgerRowsOf } from "./my-auction-ledger-candidates";
+import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
+import { myAuctionLedgerResultOf, type MyAuctionLedgerResult } from "./my-auction-ledger-result";
+import type { LedgerResultFactRecord, ResultPeriodReader } from "./result-period-reader";
+import { ResultTallies, type ResultSpan } from "./result-period-tally";
+
+export interface MyResultTallyInput {
+  readonly workspaceId: bigint;
+  /** null이면 계정의 활성 등록 사업장 전부다. 하나라도 이 계정의 것이 아니면 읽기 전에 403이다. */
+  readonly businessIds: readonly bigint[] | null;
+  readonly span: ResultSpan;
+  /** 요청이 한 번 읽은 지금이다. 창의 끝을 이 시각으로 자른다 — 아직 개찰하지 않은 회차는 결과가 없다. */
+  readonly asOf: Temporal.Instant;
+}
+
+export interface MyResultTallyRecord {
+  readonly selected: readonly MyLedgerBusiness[];
+  readonly tallies: ResultTallies;
+  /** 회차 요약 활성 build다. 없으면 null이고 칸이 비어 있다. */
+  readonly roundSummaryBuildId: bigint | null;
+  /** 다시 계산한 값을 읽은 재생 성적 활성 build다. 물을 공고가 없었거나 성적 build가 없으면 null이다. */
+  readonly replayBuild: ReplayValuesRecord["build"];
+}
+
+/** 창은 구간 첫 달 시작부터 끝 달 다음 달 시작까지이고 지금에서 자른다 — 결과 장부의 달 창(`monthWindow`)과 같은 경계다. */
+export function resultWindow(span: ResultSpan, asOf: Temporal.Instant): AuctionLedgerWindow {
+  const end = kstMonthStart(shiftKstMonth(span.throughMonth, 1));
+  return { openedFrom: kstMonthStart(span.fromMonth), openedBefore: Temporal.Instant.compare(end, asOf) <= 0 ? end : asOf };
+}
+
+interface SnapshotRead {
+  readonly selected: readonly MyLedgerBusiness[];
+  readonly roundSummaryBuildId: bigint | null;
+  readonly roster: readonly LedgerResultFactRecord[];
+  readonly observed: readonly ObservedLedgerRoundRecord[];
+}
+
+interface ResultRow {
+  readonly month: KstMonth;
+  readonly registeredBusinessId: bigint;
+  readonly result: MyAuctionLedgerResult;
+  /** 다시 계산한 값을 물을 업체 사실이다. 업체로 이어지지 않은 사업장의 확장 관측 줄은 물을 업체가 없다. */
+  readonly partyFact: (Pick<LedgerResultFactRecord, "auctionAttemptId" | "floorRate" | "baseAmount" | "openedAt"> & {
+    readonly supplierPartyId: bigint;
+  }) | null;
+}
+
+export class MyResultTallyReader {
+  constructor(
+    private readonly businesses: RegisteredBusinessReader,
+    private readonly ledger: AuctionLedgerReader,
+    private readonly ledgerRows: MyAuctionLedgerReader,
+    private readonly results: ResultPeriodReader,
+    /** 다시 계산한 값의 재료다. 비운 채 부르면 503이다 — 값이 있는 공고를 없다고 말하지 않는다. */
+    private readonly replay: ReplayValueReader | null,
+  ) {}
+
+  async read(snapshot: UnitOfWork, input: MyResultTallyInput): Promise<MyResultTallyRecord> {
+    const read = await snapshot.run((handle) => this.readSnapshot(handle, input));
+    const rows = mergedLedgerRowsOf<LedgerResultFactRecord, ResultRow>({
+      ...read,
+      rosterRow: (fact, registeredBusinessId) => {
+        const { outcome, own } = ledgerResultOf(fact);
+        return {
+          month: kstMonthOf(fact.openedAt),
+          registeredBusinessId,
+          result: myAuctionLedgerResultOf({ outcome, own }, fact.rosterObserved),
+          partyFact: fact,
+        };
+      },
+      observedRow: ({ registeredBusinessId, round }, party) => ({
+        month: kstMonthOf(round.openedAt),
+        registeredBusinessId,
+        result: myAuctionLedgerResultOf(ledgerRoundRowFacts(round), round.rosterObserved),
+        // 업체로 이어진 사업장이면 그 업체의 값을 묻는다 — 장부 줄의 `partyFact`와 같다.
+        partyFact: party === null ? null : { ...round, supplierPartyId: party },
+      }),
+    });
+    const replay = await readReplayValues(this.replay, rows.flatMap((row) => row.partyFact === null ? [] : [row.partyFact]));
+    const tallies = new ResultTallies();
+    for (const row of rows) tallies.add({ month: row.month, registeredBusinessId: row.registeredBusinessId, result: row.result, replay: replayOf(row, replay.values) });
+    return { selected: read.selected, tallies, roundSummaryBuildId: read.roundSummaryBuildId, replayBuild: replay.build };
+  }
+
+  private async readSnapshot(handle: TransactionHandle, input: MyResultTallyInput): Promise<SnapshotRead> {
+    // 소유 판정을 사실 조회보다 먼저 한다.
+    const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, input.businessIds);
+    const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
+    const window = resultWindow(input.span, input.asOf);
+    if (roundSummaryBuildId === null || selected.length === 0 || Temporal.Instant.compare(window.openedFrom, window.openedBefore) >= 0) {
+      return { selected, roundSummaryBuildId, roster: [], observed: [] };
+    }
+    const supplierPartyIds = partiesOf(selected);
+    const roster = supplierPartyIds.length === 0 ? [] : await this.results.findRosterResultFacts(handle, { ...window, supplierPartyIds });
+    // 확장 관측 줄은 장부와 같은 읽기다. 관측은 확장이 나온 뒤의 공고에만 있어 구간이 길어도 줄이 적다.
+    const observed = await this.ledgerRows.findObservedRounds(handle, { ...window, registeredBusinessIds: selected.map((business) => business.registeredBusinessId) });
+    return { selected, roundSummaryBuildId, roster, observed };
+  }
+}
+
+function replayOf(row: ResultRow, values: ReadonlyMap<string, LedgerReplay>): LedgerReplay {
+  if (row.partyFact === null) return REPLAY_NOT_COMPUTED;
+  return values.get(replayKey(row.partyFact.supplierPartyId, row.partyFact.auctionAttemptId)) ?? REPLAY_NOT_COMPUTED;
+}
+
+/** 지금이 속한 KST 달까지의 구간이다. 아직 오지 않은 달은 싣지 않는다. */
+export function spanThrough(fromMonth: KstMonth, clock: Clock): { readonly asOf: Temporal.Instant; readonly span: ResultSpan } {
+  const asOf = clock.now();
+  return { asOf, span: { fromMonth, throughMonth: kstMonthOf(asOf) } };
+}

@@ -5,6 +5,8 @@ export * from "./auction-ledger.response";
 export * from "./auction-ledger-mine.operations";
 export * from "./auction-ledger-mine.response";
 export * from "./auction-ledger-arrivals.response";
+export * from "./result-periods.operations";
+export * from "./result-periods.response";
 export * from "./area-awards.operations";
 export * from "./area-awards.response";
 export * from "./areas/areas.response";

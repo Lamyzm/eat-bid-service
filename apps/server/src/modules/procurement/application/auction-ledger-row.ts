@@ -177,15 +177,24 @@ export function roundOutcomeOf(fact: LedgerRoundOutcomeFacts): LedgerOutcome {
   return { state: "awarded", winning: valueOf(fact.lowestValidRate, fact) };
 }
 
+/**
+ * 줄 하나의 결과(회차 결과와 이 업체의 투찰)를 정하는 칸이다. 화면 칸(기관·제목·명단 줄 수)은 들지 않는다 — 결과 기간 집계는 이 칸만 읽어
+ * 장부 줄과 같은 판정을 받는다(#1174).
+ */
+export type LedgerResultFacts = LedgerRoundOutcomeFacts & Pick<
+  AuctionLedgerFactRecord,
+  "supplierPartyId" | "ownBidCount" | "ownLowestRate" | "ownLowestValidRate"
+>;
+
 /** 낙찰은 결과 판정과 같은 길로 가린다 — 결과가 낙찰이 아니면 이 업체도 낙찰이 아니다. */
-function wonBy(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): boolean {
+function wonBy(fact: LedgerResultFacts, outcome: LedgerOutcome): boolean {
   if (outcome.state !== "awarded") return false;
   if (fact.awardDecision !== null) return fact.awardDecision.supplierPartyId === fact.supplierPartyId;
   // 한 업체가 여러 줄을 냈으면 가장 낮은 줄이 하한 아래여도 다른 줄이 하한 위 최저일 수 있다. 낙찰은 하한 위 줄로 가린다.
   return fact.ownLowestValidRate !== null && fact.lowestValidRate !== null && sameRate(fact.ownLowestValidRate, fact.lowestValidRate);
 }
 
-function ownOf(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): LedgerOwnBid | null {
+function ownOf(fact: LedgerResultFacts, outcome: LedgerOutcome): LedgerOwnBid | null {
   if (fact.ownBidCount === 0) return null;
   const rate = fact.ownLowestRate;
   return {
@@ -299,8 +308,14 @@ export function beforePassOf(
 export type LedgerRowFacts = Omit<AuctionLedgerRowRecord, "registeredBusinessId" | "eatbid" | "winner" | "beforePass" | "replay">;
 
 export function ledgerRowFacts(fact: AuctionLedgerFactRecord): LedgerRowFacts {
+  const { outcome, own } = ledgerResultOf(fact);
+  return { ...roundRowFacts(fact, outcome), own };
+}
+
+/** 줄 하나의 회차 결과와 이 업체의 투찰이다. 장부 줄(`ledgerRowFacts`)과 결과 기간 집계가 이 한 길로 판정한다. */
+export function ledgerResultOf(fact: LedgerResultFacts): Pick<LedgerRowFacts, "outcome" | "own"> {
   const outcome = roundOutcomeOf(fact);
-  return { ...roundRowFacts(fact, outcome), own: ownOf(fact, outcome) };
+  return { outcome, own: ownOf(fact, outcome) };
 }
 
 /**

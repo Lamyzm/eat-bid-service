@@ -9,6 +9,7 @@ import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
+import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
 import { myBusinessBidValueV1OperationRegistry } from "./v1/me/business-bid-value.operations";
@@ -96,6 +97,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...auctionLedgerV1OperationRegistry,
   // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 같은 장부 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionLedgerV1OperationRegistry,
+  // 결과 화면 기간 단추의 달·해·전체 기간 집계다(#1174). 장부와 같은 줄 규칙을 쓰는 개인 응답이라 `me`에 산다.
+  ...myResultPeriodsV1OperationRegistry,
   ...myAreaAwardsV1OperationRegistry,
   // 심화 분석 내 지역 목록·지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이라 `me`에 산다.
   ...myAreasV1OperationRegistry,

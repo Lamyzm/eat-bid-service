@@ -62,6 +62,7 @@ import {
   DrizzleMyAuctionLedgerReader,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
+import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
@@ -210,6 +211,16 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.organizationExists(snapshot, samples.organizationId);
       await reader.listPassPeriods(snapshot, samples.workspaceId);
     }),
+  },
+  {
+    reader: procurement("drizzle-result-period-reader.ts"),
+    name: "결과 — 2017년 12월부터 기간 집계",
+    // 결과 화면 기간 단추의 전체 기간이다. 표본 업체의 2017년 12월부터 지금까지 넣은 공고를 한 문장으로 센다(#1174).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleResultPeriodReader().findRosterResultFacts(snapshot, {
+      openedFrom: Temporal.Instant.from("2017-11-30T15:00:00Z"),
+      openedBefore: samples.anchor.add({ hours: 24 }),
+      supplierPartyIds: [samples.supplierPartyId],
+    })),
   },
   {
     reader: procurement("drizzle-my-auction-ledger-reader.ts"),

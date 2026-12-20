@@ -13849,6 +13849,311 @@
         ],
         "type": "object"
       },
+      "MyResultBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MyResultMonth"
+            },
+            "maxItems": 240,
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MyResultSpan"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/MyResultSpan"
+            },
+            "maxItems": 21,
+            "type": "array"
+          }
+        },
+        "required": [
+          "businessId",
+          "linked",
+          "months",
+          "years",
+          "total"
+        ],
+        "type": "object"
+      },
+      "MyResultFigures": {
+        "additionalProperties": false,
+        "properties": {
+          "aboveFloor": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "belowFloor": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "entered": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "failed": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "replay": {
+            "$ref": "#/components/schemas/MyResultReplayFigures"
+          },
+          "rosterPending": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "unknown": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "won": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "entered",
+          "won",
+          "aboveFloor",
+          "belowFloor",
+          "failed",
+          "unknown",
+          "rosterPending",
+          "replay"
+        ],
+        "type": "object"
+      },
+      "MyResultMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "figures": {
+            "$ref": "#/components/schemas/MyResultFigures"
+          },
+          "month": {
+            "$ref": "#/components/schemas/KstMonthText"
+          }
+        },
+        "required": [
+          "month",
+          "figures"
+        ],
+        "type": "object"
+      },
+      "MyResultMonthReport": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "issued"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "not-issued"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyResultPeriodsV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/MyResultBusiness"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "fromMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "calculationVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              "replayBuild": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "buildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "computedAt": {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "computedAt"
+                ],
+                "type": "object"
+              },
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "asOf",
+              "calculationVersion",
+              "roundSummaryBuildId",
+              "replayBuild"
+            ],
+            "type": "object"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MyResultMonth"
+            },
+            "maxItems": 240,
+            "type": "array"
+          },
+          "reports": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "month": {
+                  "$ref": "#/components/schemas/KstMonthText"
+                },
+                "report": {
+                  "$ref": "#/components/schemas/MyResultMonthReport"
+                }
+              },
+              "required": [
+                "month",
+                "report"
+              ],
+              "type": "object"
+            },
+            "maxItems": 240,
+            "type": "array"
+          },
+          "throughMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MyResultSpan"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/MyResultSpan"
+            },
+            "maxItems": 21,
+            "type": "array"
+          }
+        },
+        "required": [
+          "fromMonth",
+          "throughMonth",
+          "months",
+          "years",
+          "total",
+          "reports",
+          "businesses",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "MyResultReplayFigures": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "compared": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "inSample": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "kind": {
+                "enum": [
+                  "counted"
+                ],
+                "type": "string"
+              },
+              "won": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "kind",
+              "compared",
+              "won",
+              "inSample"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyResultSpan": {
+        "additionalProperties": false,
+        "properties": {
+          "figures": {
+            "$ref": "#/components/schemas/MyResultFigures"
+          },
+          "fromMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "throughMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          }
+        },
+        "required": [
+          "fromMonth",
+          "throughMonth",
+          "figures"
+        ],
+        "type": "object"
+      },
       "NationalAreaRow": {
         "additionalProperties": false,
         "properties": {
@@ -27199,6 +27504,91 @@
           }
         },
         "summary": "내 워크스페이스의 관심 지역 목록을 통째로 교체하고 확인 시각을 찍는다. owner만 바꿀 수 있고 참가제한지역 체계에 없는 코드는 거절한다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/result-periods": {
+      "get": {
+        "operationId": "getMyResultPeriods",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyResultPeriodsV1Response"
+                }
+              }
+            },
+            "description": "기간 집계 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 고른 사업장들이 2017년 12월부터 넣은 공고를 달·해·전체 기간과 사업장마다 결과 갈래와 다시 계산한 값의 낙찰로 센다.",
         "tags": [
           "내 계정과 조건"
         ]
