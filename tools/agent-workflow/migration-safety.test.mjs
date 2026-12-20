@@ -205,3 +205,78 @@ test("저장소의 지난 마이그레이션 중 운영을 실제로 멈추게 �
     assert.deepEqual(await verdictOf(name), { safe: true, reasons: [], findings: [] }, name);
   }
 });
+
+test("이유마다 종류를 붙인다 — 추가만 하는 잠금·훑기는 lock, 지우기·이름·타입·행 고치기·권한·판정 불가는 human(ADR 0130)", async () => {
+  const kinds = async (sql, extra) => (await judge(sql, extra)).findings.map(({ kind }) => kind);
+  for (const sql of [
+    `CREATE INDEX "i" ON "core"."auction_revision" ("x")`,
+    `ALTER TABLE "core"."auction_revision" ALTER COLUMN "x" SET NOT NULL`,
+    `ALTER TABLE "core"."auction_revision" ADD CONSTRAINT "c" CHECK ("x" > 0)`,
+    `ALTER TABLE "core"."auction_revision" VALIDATE CONSTRAINT "c"`,
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "n" bigserial`,
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "u" uuid DEFAULT gen_random_uuid()`,
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "r" bigint REFERENCES "core"."x"("id")`,
+    `INSERT INTO "app"."seat" SELECT 1 FROM "core"."bid_submission"`,
+  ]) {
+    assert.deepEqual(await kinds(sql), ["lock"], sql);
+  }
+  for (const sql of [
+    `DROP TABLE "core"."old"`,
+    `ALTER TABLE "core"."auction_revision" DROP COLUMN "x"`,
+    `ALTER TABLE "core"."auction_revision" ALTER COLUMN "x" TYPE bigint`,
+    `ALTER TABLE "core"."x" RENAME TO "y"`,
+    `UPDATE "core"."x" SET "a" = 1`,
+    `REVOKE SELECT ON "app"."seat" FROM eatbid_api`,
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "z" text NOT NULL`,
+    `CREATE INDEX CONCURRENTLY "i" ON "core"."auction_revision" ("x")`,
+    `SELEC 1`,
+  ]) {
+    assert.deepEqual(await kinds(sql), ["human"], sql);
+  }
+  const modified = await judgeMigrationSafety({ migrations: [], modifiedExisting: ["packages/db/drizzle/x/migration.sql"] });
+  assert.deepEqual(modified.findings.map(({ kind }) => kind), ["human"]);
+});
+
+test("행 넣기 안에 숨은 지우기·고치기와 마이그레이션 함수 호출은 사람에게 넘긴다 — 겉이 INSERT여도 기존 표를 바꿀 수 있다", async () => {
+  const cases = [
+    `WITH d AS (DELETE FROM "core"."auction_revision" RETURNING id) INSERT INTO "app"."seat" SELECT 1`,
+    `WITH d AS (DELETE FROM "core"."auction_revision" RETURNING id) INSERT INTO "app"."seat" SELECT id FROM d`,
+    `WITH u AS (UPDATE "core"."organization" SET name = 'x' RETURNING id) INSERT INTO "app"."seat" SELECT id FROM u`,
+    `CREATE TABLE "app"."t" ("id" bigint);--> statement-breakpoint\nWITH d AS (DELETE FROM "core"."x" RETURNING 1) UPDATE "app"."t" SET "id" = 1`,
+  ];
+  for (const sql of cases) {
+    const verdict = await judge(sql);
+    assert.deepEqual(verdict.findings.map(({ kind }) => kind), ["human"], sql);
+    assert.match(verdict.reasons.join("\n"), /WITH 절이나 하위 질의에서 행을/u, sql);
+  }
+  const wipe = await judge(`CREATE FUNCTION app.wipe() RETURNS int LANGUAGE sql AS $$ DELETE FROM core.x RETURNING 1 $$;--> statement-breakpoint
+INSERT INTO "app"."seat" SELECT app.wipe()`);
+  assert.match(wipe.reasons.join("\n"), /본문을 읽지 못하는 함수를 부른다\(app\.wipe\)/u);
+  // 이름만 적어 불러도, 직전 릴리스까지 만든 함수면 같다.
+  const prior = await judge(`INSERT INTO "app"."seat" SELECT wipe()`, { priorSql: [`CREATE FUNCTION app.wipe() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$`] });
+  assert.match(prior.reasons.join("\n"), /\(wipe\)/u);
+  // 내장 함수와 SELECT만 하는 WITH 절은 그대로 자동이고, WITH 이름을 큰 표로 잘못 보지 않는다.
+  await auto(`INSERT INTO "app"."seat" SELECT now(), gen_random_uuid()`);
+  await auto(`WITH s AS (SELECT 1 AS id) INSERT INTO "app"."seat" SELECT id FROM s`);
+  assert.deepEqual((await judge(`WITH s AS (SELECT id FROM "core"."bid_submission") INSERT INTO "app"."seat" SELECT id FROM s`)).reasons, [
+    "m: 큰 표 core.bid_submission를 읽어 넣는다(backfill은 마이그레이션 밖에서 나눠 한다)",
+  ]);
+});
+
+test("기존 표의 열 기본값·CHECK·색인 식이 마이그레이션 함수를 부르면 사람에게 넘긴다 — 함수가 행마다 돌아 본문이 지우기일 수 있다", async () => {
+  const fn = `CREATE FUNCTION app.wipe() RETURNS int LANGUAGE sql AS $$ DELETE FROM core.x RETURNING 1 $$;--> statement-breakpoint\n`;
+  for (const sql of [
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "w" int DEFAULT app.wipe()`,
+    `ALTER TABLE "monitoring"."notification" ADD COLUMN "w" int DEFAULT app.wipe()`,
+    `ALTER TABLE "core"."auction_revision" ADD CONSTRAINT "c" CHECK (app.wipe() > 0)`,
+    `ALTER TABLE "monitoring"."notification" ADD CONSTRAINT "c" CHECK (app.wipe() > 0)`,
+    `CREATE INDEX "i" ON "monitoring"."notification" ((app.wipe()))`,
+  ]) {
+    const verdict = await judge(`${fn}${sql}`);
+    assert.deepEqual(verdict.findings.map(({ kind }) => kind), ["human"], sql);
+    assert.match(verdict.reasons.join("\n"), /본문을 읽지 못하는 함수를 부른다\(app\.wipe\)/u, sql);
+  }
+  // 새 표는 비어 있어 기본값·CHECK가 마이그레이션 때 돌지 않는다. 내장 함수 기본값도 그대로다.
+  await auto(`${fn}CREATE TABLE "app"."t" ("w" int DEFAULT app.wipe(), CHECK (app.wipe() > 0))`);
+  await auto(`ALTER TABLE "monitoring"."notification" ADD COLUMN "at" timestamptz DEFAULT now()`);
+});

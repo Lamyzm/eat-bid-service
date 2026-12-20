@@ -133,6 +133,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listMyAuctionLedgerArrivals: (context) => ({ query: { sinceBuildId: id(context.roundSummaryBuildId) } }),
   // 결과 기간 집계는 2017년 12월부터 이번 달까지 사업장 10곳 전부를 센다 — 가장 무거운 요청이다(#1174).
   getMyResultPeriods: () => ({}),
+  // 홈은 사업장 10곳 전부를 고른 꼴이 가장 무겁다(증거 기간 넉 달과 이번 달 줄, #1178).
+  getMyHome: () => ({}),
   listMyAreaAwards: () => ({}),
   getMyAreasOverview: () => ({}),
   getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),

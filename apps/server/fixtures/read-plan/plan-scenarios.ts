@@ -63,6 +63,7 @@ import {
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
+import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
@@ -221,6 +222,15 @@ export const planScenarios: readonly PlanScenario[] = [
     run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleResultPeriodReader().findRosterResultFacts(snapshot, {
       openedFrom: Temporal.Instant.from("2017-11-30T15:00:00Z"),
       openedBefore: samples.anchor.add({ hours: 24 }),
+      supplierPartyIds: [samples.supplierPartyId],
+    })),
+  },
+  {
+    reader: procurement("drizzle-my-home-reader.ts"),
+    name: "홈 — 증거 기간과 이번 달 줄",
+    // 홈이 읽는 창은 이번 달 앞 넉 달 첫날부터 지금까지다. 다섯 달을 넉넉히 잡아 표본 업체의 줄을 한 문장으로 읽는다(#1178).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleMyHomeReader().findRosterFacts(snapshot, {
+      ...windowBefore(samples, 155),
       supplierPartyIds: [samples.supplierPartyId],
     })),
   },

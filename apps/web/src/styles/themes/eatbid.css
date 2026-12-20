@@ -6,8 +6,10 @@
  * 어둡게는 next-themes가 <html>에 다는 `.dark`로 고른다. 이 파일이 둘이 되면 architecture:check가 실패한다.
  *
  * 브랜드 색은 토스식 파랑 하나다(2026-11-18 결정). 초록은 쓰지 않는다 — 성공·낙찰도 파랑이고 의미색은
- * 주의(호박)·위험(빨강) 둘뿐이다. 판 구분은 테두리가 아니라 지면 회색 위의 흰 판으로 하고, 그림자는 떠 있는
- * 판(메뉴·시트·토스트)에만 둔다.
+ * 주의(호박)·위험(빨강) 둘뿐이다.
+ *
+ * 회색은 옅게 푸른 틴트 회색이고, 표면은 세 단계다(PDR-0035, 2026-12-20 시안): 바탕(`bg-surface`) · 판(흰 판에 1px 틴트 선과 옅은
+ * 그림자, `shadow-panel`) · 띄운 판(메뉴·고르기 창·툴팁, `shadow-float`). 판은 올리면 1px 뜨고(`lift`), 유리는 위 머리 한 곳에만 쓴다.
  */
 
 /* ── 원색: 토큰 정본 표 그대로. 역할 이름은 표의 "역할" 열이다. ───────────────────────── */
@@ -21,17 +23,19 @@
   --eb-on-brand: #ffffff; /* 주 색 바탕 위 글자 */
   --eb-ink-1: #191f28; /* 글자 1: 제목·값 */
   --eb-ink-2: #4e5968; /* 글자 2: 본문 */
-  /* 글자 3: 보조·기준 시각. 흰 판(4.97:1)·지면(4.76:1)·눌림 회색(4.51:1) 어디에 놓여도 4.5:1을 넘는다(#305).
+  /* 글자 3: 보조·기준 시각. 흰 판(5.08:1)·바탕(4.69:1)·눌림 회색(4.52:1)·주 색 옅음(4.52:1) 어디에 놓여도 4.5:1을 넘는다(#305).
+     시안의 #667186은 흰 판에서만 4.5:1을 넘고 눌림 회색(찾기 칸 안내 글) 위에서 4.38:1이라, 같은 푸른 틴트에서 한 단 진하게 둔다(#1171).
      옛 #8b95a1은 흰 판 위 3.0:1이었다. 그보다 흐린 회색은 글자가 아니라 선(--eb-line)에만 쓴다. */
-  --eb-ink-3: #66717d;
+  --eb-ink-3: #636f84;
   /* 글자 4·5는 그림 전용이다(부품판 #8b95a1은 흰 판 위 2.9:1, #b0b8c1은 그보다 흐림). 범례 점·축 눈금·그림 모양에만 쓰고
      글자 이름(`text-ink-4`)을 만들지 않는다 — 아래 @utility가 fill·stroke·bg만 연다. */
   --eb-ink-4: #8b95a1;
   --eb-ink-5: #b0b8c1;
-  --eb-line: #e5e8eb; /* 선: 꼭 필요한 구분선만 */
+  --eb-line: #e2e7ef; /* 선: 판 테두리와 꼭 필요한 구분선(틴트 회색) */
   --eb-line-2: #d1d6db; /* 선 2: 막대·그림 기준선 */
-  --eb-press: #f2f4f6; /* 눌림·hover: 바탕 회색 */
-  --eb-surface: #f9fafb; /* 지면: 페이지 바탕 */
+  /* 눌림·hover·고른 칸. 맨 위에서 투명한 머리는 바탕 위에 서므로 고른 메뉴 칸이 바탕과 갈려 보이게 바탕보다 한 단 진하다. */
+  --eb-press: #eef2f8;
+  --eb-surface: #f4f6fa; /* 바탕: 페이지 바탕(표면 1단) */
   --eb-panel: #ffffff; /* 판: 카드·목록 판 */
   /* 의미색 글자도 흰 판·지면·옅은 바탕 위 4.5:1을 넘는다(#305, 시안 결과 v6 값). 옛 #b86e00·#f04452는 3.6~4.0:1이었다. */
   --eb-caution: #8a5300; /* 주의(호박): 하한 88% 칩 */
@@ -48,10 +52,24 @@
   --eb-map-3: #5a9bf2;
   --eb-map-4: #2a74e6;
   --eb-map-5: #1450b8;
-  /* 판 고리(흰 판 가장자리를 잡는 아주 옅은 그림자)와 떠 있는 판 그림자. 값은 부품판(토스 실측) 그대로다. */
-  --eb-shadow-panel:
-    0 0 0 0.75px rgb(7 25 76 / 0.04), 0 0 0.5px 0 rgb(0 0 0 / 0.08), 0 1px 1px 0 rgb(0 0 0 / 0.04);
-  --eb-shadow-float: 0 0 0 1px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.1);
+  /* 표면 2단(판): 1px 틴트 선과 옅은 그림자. 선을 border가 아니라 그림자 고리로 그려 판 크기가 1px도 바뀌지 않는다. 올린 판(`lift`)은
+     그림자만 깊어진다. 표면 3단(띄운 판)은 아래를 밀지 않고 떠 있는 고르기 창·메뉴·툴팁이다. 값은 시안 마감 패스(2026-12-20) 그대로다. */
+  --eb-shadow-panel: 0 0 0 1px var(--eb-line), 0 1px 2px rgb(30 50 90 / 0.05);
+  --eb-shadow-lift:
+    0 0 0 1px var(--eb-line), 0 2px 4px rgb(30 50 90 / 0.05), 0 8px 20px -6px rgb(30 50 90 / 0.12);
+  --eb-shadow-float:
+    0 0 0 1px rgb(20 40 80 / 0.06), 0 12px 32px -8px rgb(20 40 80 / 0.28), 0 2px 6px rgb(20 40 80 / 0.08);
+  /* 위 머리 유리: 맨 위에서는 투명하고 화면을 내리면 이 반투명 흰색에 뒤를 흐려 붙는다. 유리는 여기 한 곳에만 쓴다. */
+  --eb-glass: rgb(255 255 255 / 0.72);
+  --eb-glass-line: rgb(226 231 239 / 0.9);
+  /* 로고 글로우: 표지 아래 파란 빛과 위쪽 반사광. */
+  --eb-logo-glow: rgb(31 111 229 / 0.35);
+  --eb-logo-sheen: rgb(255 255 255 / 0.45);
+  /* 그레인: 큰 그라데이션 면에만 겹쳐 색 띠를 없애는 2% 노이즈다. 판·글자 바탕에는 깔지 않는다. 쓰는 자리는
+     `background: var(--eb-grain), linear-gradient(…)`처럼 그라데이션 위에 겹친다. */
+  --eb-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* 작은 아이콘의 선 굵기(Lucide 선 1.75, ADR 0129 결정 5). globals.css의 `.tabler-icon` 한 줄이 모든 선 아이콘에 준다. */
+  --eb-icon-stroke: 1.75;
 }
 
 .dark {
@@ -82,7 +100,12 @@
   --eb-map-4: #63a0f5;
   --eb-map-5: #9ac5ff;
   --eb-shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.06);
+  --eb-shadow-lift: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 20px -6px rgb(0 0 0 / 0.5);
   --eb-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 24px rgb(0 0 0 / 0.5);
+  --eb-glass: rgb(28 31 37 / 0.72);
+  --eb-glass-line: rgb(43 48 56 / 0.9);
+  --eb-logo-glow: rgb(31 111 229 / 0.45);
+  --eb-logo-sheen: rgb(255 255 255 / 0.3);
 }
 
 /* ── shadcn 별칭: 기존 부품이 읽는 이름을 위 원색에 묶는다. 새 값은 여기서 만들지 않는다. ─────────── */
@@ -188,6 +211,7 @@
   --shadow-2xl: var(--eb-shadow-float);
   --shadow-float: var(--eb-shadow-float);
   --shadow-panel: var(--eb-shadow-panel);
+  --shadow-lift: var(--eb-shadow-lift);
 }
 
 @theme {
@@ -263,6 +287,9 @@
   --text-3xl--line-height: 1.2;
   --text-4xl: 32px;
   --text-4xl--line-height: 1.2;
+
+  /* 큰 숫자 자간(시안 마감 패스): 32·24 숫자와 굴러가는 숫자(`shared/ui/flow-number`)가 쓴다. */
+  --tracking-number: -0.02em;
 
   /* 두께 상한은 800이다. 900(black)은 800으로 접는다. */
   --font-weight-black: 800;

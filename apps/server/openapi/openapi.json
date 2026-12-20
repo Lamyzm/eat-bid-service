@@ -13969,6 +13969,928 @@
         ],
         "type": "object"
       },
+      "MyHomeClosingAuction": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "businessIds": {
+            "items": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "closesAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "closesOn": {
+            "$ref": "#/components/schemas/KstDateText"
+          },
+          "daysLeft": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "label": {
+                "maxLength": 512,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionId",
+          "organization",
+          "title",
+          "itemLabel",
+          "closesAt",
+          "closesOn",
+          "daysLeft",
+          "businessIds"
+        ],
+        "type": "object"
+      },
+      "MyHomeClosingSoon": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "closesBeforeDate": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "kind": {
+                "enum": [
+                  "rows"
+                ],
+                "type": "string"
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/MyHomeClosingAuction"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "total": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "closesBeforeDate",
+              "total",
+              "truncated",
+              "rows"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "closesBeforeDate": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "kind": {
+                "enum": [
+                  "empty"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "closesBeforeDate"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "no-areas"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyHomeEvidence": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "businesses": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "businessId": {
+                      "$ref": "#/components/schemas/PositiveBigintText"
+                    },
+                    "figures": {
+                      "$ref": "#/components/schemas/MyResultFigures"
+                    }
+                  },
+                  "required": [
+                    "businessId",
+                    "figures"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              "figures": {
+                "$ref": "#/components/schemas/MyResultFigures"
+              },
+              "fromMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "kind": {
+                "enum": [
+                  "counted"
+                ],
+                "type": "string"
+              },
+              "throughMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              }
+            },
+            "required": [
+              "kind",
+              "fromMonth",
+              "throughMonth",
+              "figures",
+              "businesses"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "no-rounds"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyHomeMonth": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "days": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "$ref": "#/components/schemas/NonNegativeCount"
+                    },
+                    "day": {
+                      "$ref": "#/components/schemas/KstDateText"
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 31,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "rows"
+                ],
+                "type": "string"
+              },
+              "month": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/MyHomeRow"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              },
+              "total": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "kind",
+              "month",
+              "total",
+              "days",
+              "rows"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "empty"
+                ],
+                "type": "string"
+              },
+              "month": {
+                "$ref": "#/components/schemas/KstMonthText"
+              }
+            },
+            "required": [
+              "kind",
+              "month"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyHomeMonthly": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "counted"
+                ],
+                "type": "string"
+              },
+              "months": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "figures": {
+                      "$ref": "#/components/schemas/MyResultFigures"
+                    },
+                    "month": {
+                      "$ref": "#/components/schemas/KstMonthText"
+                    }
+                  },
+                  "required": [
+                    "month",
+                    "figures"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 5,
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "months"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "no-rounds"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyHomeNextOpening": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "auctionCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "day": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "kind": {
+                "enum": [
+                  "scheduled"
+                ],
+                "type": "string"
+              },
+              "openedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "representative": {
+                "additionalProperties": false,
+                "properties": {
+                  "auctionId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "organization": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "organizationId": {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      }
+                    },
+                    "required": [
+                      "organizationId",
+                      "label"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "auctionId",
+                  "organization"
+                ],
+                "type": "object"
+              },
+              "today": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "openedAt",
+              "day",
+              "today",
+              "auctionCount",
+              "representative"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyHomeOpenedState": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "opened"
+            ],
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AuctionLedgerOutcome"
+          },
+          "own": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerOwnBid"
+              }
+            ],
+            "nullable": true
+          },
+          "publishedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "rank": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "of": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "rank": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "rank",
+              "of"
+            ],
+            "type": "object"
+          },
+          "replay": {
+            "$ref": "#/components/schemas/AuctionLedgerReplay"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MyAuctionLedgerResult"
+          }
+        },
+        "required": [
+          "kind",
+          "result",
+          "own",
+          "rank",
+          "outcome",
+          "replay",
+          "publishedAt"
+        ],
+        "type": "object"
+      },
+      "MyHomeReplayWins": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "closest": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "auctionId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "businessId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "gap": {
+                    "$ref": "#/components/schemas/PercentagePointDifference"
+                  }
+                },
+                "required": [
+                  "auctionId",
+                  "businessId",
+                  "gap"
+                ],
+                "type": "object"
+              },
+              "fromMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "kind": {
+                "enum": [
+                  "rows"
+                ],
+                "type": "string"
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/MyHomeRow"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "throughMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "total": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "kind",
+              "fromMonth",
+              "throughMonth",
+              "total",
+              "closest",
+              "rows"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "fromMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "kind": {
+                "enum": [
+                  "no-replay"
+                ],
+                "type": "string"
+              },
+              "throughMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              }
+            },
+            "required": [
+              "kind",
+              "fromMonth",
+              "throughMonth"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyHomeRow": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 200,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MyHomeOpenedState"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "before-opening"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ],
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionId",
+          "businessId",
+          "openedAt",
+          "organization",
+          "title",
+          "state"
+        ],
+        "type": "object"
+      },
+      "MyHomeSituation": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "new-results"
+                ],
+                "type": "string"
+              },
+              "latestPublishedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/MyHomeRow"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "total": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "kind",
+              "total",
+              "latestPublishedAt",
+              "rows"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "opening-day"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "no-opening"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyHomeToday": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "beforeOpening": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "businesses": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "businessId": {
+                      "$ref": "#/components/schemas/PositiveBigintText"
+                    },
+                    "total": {
+                      "$ref": "#/components/schemas/NonNegativeCount"
+                    }
+                  },
+                  "required": [
+                    "businessId",
+                    "total"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "rows"
+                ],
+                "type": "string"
+              },
+              "resulted": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "rosterPending": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/MyHomeRow"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              },
+              "total": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "kind",
+              "total",
+              "resulted",
+              "rosterPending",
+              "beforeOpening",
+              "businesses",
+              "rows"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "empty"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyHomeV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "calculationVersion": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              "openAuctionBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "replayBuild": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "buildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "computedAt": {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "computedAt"
+                ],
+                "type": "object"
+              },
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "asOf",
+              "calculationVersion",
+              "roundSummaryBuildId",
+              "replayBuild",
+              "openAuctionBuildId"
+            ],
+            "type": "object"
+          },
+          "businesses": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "businessId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "linked": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "businessId",
+                "linked"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "closingSoon": {
+            "$ref": "#/components/schemas/MyHomeClosingSoon"
+          },
+          "eligibilityAreaIds": {
+            "items": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/MyHomeEvidence"
+          },
+          "month": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "monthly": {
+            "$ref": "#/components/schemas/MyHomeMonthly"
+          },
+          "nextOpening": {
+            "$ref": "#/components/schemas/MyHomeNextOpening"
+          },
+          "replayWins": {
+            "$ref": "#/components/schemas/MyHomeReplayWins"
+          },
+          "situation": {
+            "$ref": "#/components/schemas/MyHomeSituation"
+          },
+          "thisMonth": {
+            "$ref": "#/components/schemas/MyHomeMonth"
+          },
+          "today": {
+            "$ref": "#/components/schemas/KstDateText"
+          },
+          "todayOpenings": {
+            "$ref": "#/components/schemas/MyHomeToday"
+          }
+        },
+        "required": [
+          "today",
+          "month",
+          "businesses",
+          "situation",
+          "nextOpening",
+          "todayOpenings",
+          "evidence",
+          "thisMonth",
+          "closingSoon",
+          "replayWins",
+          "monthly",
+          "eligibilityAreaIds",
+          "basis"
+        ],
+        "type": "object"
+      },
       "MyOperatorContactV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -27566,6 +28488,91 @@
           }
         },
         "summary": "기간·하한율 창에서 내 등록 사업자가 투찰한 회차를 공고지역 시군구로 세어 가장 많은 곳을 조회한다. 하한선 자리의 기본 지역이며 운영자 전용이다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/home": {
+      "get": {
+        "operationId": "getMyHome",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyHomeV1Response"
+                }
+              }
+            },
+            "description": "홈 집계 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "홈 한 화면의 계정 사실(다음 개찰·오늘 내 개찰·증거 기간 숫자·이번 달 내 개찰·마감 임박 넣을 공고·eatbid 값이었다면 낙찰된 공고·월별 결과·상황과 새로 나온 결과·내 참가제한지역)을 고른 사업장으로 한 번에 낸다.",
         "tags": [
           "내 계정과 조건"
         ]

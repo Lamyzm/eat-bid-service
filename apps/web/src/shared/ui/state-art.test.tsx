@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ART_SOURCES } from '@eatbid/state-words';
 
-import { PAGE_ART_FILES } from './state-art';
+import { FIGURE_ART_FILES, PAGE_ART_FILES } from './state-art';
 
 const PUBLIC = join(import.meta.dir, '../../../public');
 
@@ -20,5 +20,13 @@ describe('상태 그림 파일', () => {
       expect(existsSync(join(PUBLIC, files!.animated))).toBe(true);
     }
     expect(existsSync(join(PUBLIC, 'states/LICENSE-fluentui-emoji.txt'))).toBe(true);
+  });
+
+  test('숫자 카드 3D 그림 여덟 장은 webp와 원본 png가 public에 실제로 있다', () => {
+    expect(Object.keys(FIGURE_ART_FILES)).toHaveLength(8);
+    for (const files of Object.values(FIGURE_ART_FILES)) {
+      expect(existsSync(join(PUBLIC, files.webp))).toBe(true);
+      expect(existsSync(join(PUBLIC, files.png))).toBe(true);
+    }
   });
 });

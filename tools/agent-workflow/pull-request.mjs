@@ -1,4 +1,4 @@
-/** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하는 절차를 소유한다. 본문 기록 게이트(디자인 리뷰·운영 마이그레이션 시험)는 원격에 닿기 전에 CI와 같은 판정으로 먼저 본다. */
+/** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하는 절차를 소유한다. 기록 게이트(본문의 디자인 리뷰 절, 커밋된 운영 마이그레이션 시험 기록)는 원격에 닿기 전에 CI와 같은 판정으로 먼저 본다. */
 import { spawnSync } from "node:child_process";
 
 import { readFileSync } from "node:fs";
@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describeVerdict, judgeDesignReview } from "./design-review.mjs";
 import { loadLedger } from "./design-sources.mjs";
 import { describeProofVerdict, judgeMigrationProof } from "./migration-proof.mjs";
+import { committedRecord } from "./migration-rehearsal.mjs";
 import { repositoryContext } from "./runtime.mjs";
 
 const BASE_BRANCH = "main";
@@ -72,14 +73,9 @@ export function planPullRequest({ branch, subject, changedPaths = [], extraBody 
     };
   }
 
-  // 사람이 운영 시험할 마이그레이션은 시험 증거 없이 원격에 닿지 않는다(ADR 0119 결정 3). 판정은 부르는 쪽이 git과 본문으로
-  // 미리 낸다(`judgeMigrationProof`) — 이 함수는 원격에 닿는 일을 계획만 하는 순수 함수로 남긴다.
-  if (!migrationProof.ok) {
-    return {
-      ok: false,
-      message: `${describeProofVerdict(migrationProof)}\n절을 담은 파일을 \`pnpm workflow:pr -- --body-file <경로>\`로 넘기세요.`,
-    };
-  }
+  // 운영 시험이 필요한 마이그레이션은 커밋된 시험 기록 없이 원격에 닿지 않는다(ADR 0119 결정 3, ADR 0130). 판정은 부르는 쪽이
+  // git으로 미리 낸다(`judgeMigrationProof`) — 이 함수는 원격에 닿는 일을 계획만 하는 순수 함수로 남긴다.
+  if (!migrationProof.ok) return { ok: false, message: describeProofVerdict(migrationProof) };
 
   return {
     ok: true,
@@ -154,8 +150,15 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
   // 파서(libpg-query)를 쓰는 범위 읽기는 여기서만 부른다. `cli.mjs`가 이 모듈을 정적으로 import하므로, 정적 import면 의존성
   // 설치 없이 도는 `workflow:argo-smoke`까지 깨진다(#858 첫 CI).
   const { judgeMigrationRange } = await import("./migration-range.mjs");
-  const { safety } = await judgeMigrationRange({ base: git(["merge-base", `origin/${BASE_BRANCH}`, "HEAD"]), head: "HEAD", git });
-  const migrationProof = judgeMigrationProof({ safety, body: extraBody, now: Date.now() });
+  const { changes, safety } = await judgeMigrationRange({ base: git(["merge-base", `origin/${BASE_BRANCH}`, "HEAD"]).trim(), head: "HEAD", git });
+  // 기록은 커밋된 것만 센다 — CI도 PR 병합 커밋의 tree에서 읽는다. 작업 폴더에만 있는 기록으로 통과시키면 CI에서야 막힌다.
+  const migrationProof = judgeMigrationProof({
+    safety,
+    migrations: changes.migrations,
+    recordOf: (folder) => committedRecord(git, "HEAD", folder),
+    now: Date.now(),
+  });
+  if (migrationProof.applies && migrationProof.ok) process.stdout.write(`${describeProofVerdict(migrationProof)}\n`);
 
   // 기준 시안 링크는 이 가지의 장부와 대조한다. CI도 PR 병합 커밋의 장부를 읽으므로 같은 판정이 된다.
   const ledger = loadLedger(repository.worktreeRoot);
