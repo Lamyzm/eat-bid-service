@@ -97,7 +97,7 @@ describe("홈 집계 PostgreSQL 읽기", () => {
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8101n)?.resultVisibleAt?.toString()).toBe("2026-09-05T06:00:00Z");
 
       const tallies = new MyResultTallyReader(new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, new DrizzleResultPeriodReader(), replay);
-      const home = new GetMyHome(snapshot, tallies, homeRows, ledgerRows, replay, new DrizzleBusinessAreaReader(database as unknown as AccountDatabase),
+      const home = new GetMyHome(snapshot, tallies, new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), homeRows, ledgerRows, replay, new DrizzleBusinessAreaReader(database as unknown as AccountDatabase),
         new DrizzleOpenAuctionReader(database), new DrizzleResultSeenCursorStore(database as unknown as AccountDatabase), clock);
       const response = myHomeV1ResponseSchema.parse(toMyHomeResponse(await Effect.runPromise(
         home.execute({ workspaceId: workspace.workspaceId, principalId, businessIds: null }),

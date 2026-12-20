@@ -13755,7 +13755,7 @@
             "$ref": "#/components/schemas/NonNegativeCount"
           },
           "itemLabel": {
-            "maxLength": 500,
+            "maxLength": 512,
             "minLength": 1,
             "nullable": true,
             "type": "string"
@@ -13765,7 +13765,7 @@
             "nullable": true,
             "properties": {
               "label": {
-                "maxLength": 200,
+                "maxLength": 512,
                 "minLength": 1,
                 "nullable": true,
                 "type": "string"
@@ -13781,7 +13781,7 @@
             "type": "object"
           },
           "title": {
-            "maxLength": 500,
+            "maxLength": 512,
             "minLength": 1,
             "nullable": true,
             "type": "string"

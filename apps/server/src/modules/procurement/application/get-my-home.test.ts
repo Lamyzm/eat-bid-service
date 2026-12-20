@@ -94,11 +94,21 @@ const round = (record: AuctionLedgerFactRecord): ObservedLedgerRoundRecord["roun
   const { supplierPartyId: _party, ...rest } = record;
   return { ...rest, ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null };
 };
-/** 오늘 14:00 KST에 개찰할 공고 둘(사업장 3·5)과 내일 09:00 공고 하나다. 확장이 넣은 금액을 관측했다. */
+/**
+ * 확장이 넣은 금액을 관측한 공고다(명단 줄이 없다).
+ * - 8112: 오늘 09:30 KST에 개찰했지만 명단 블록이 아직 없다(명단 대기).
+ * - 8120·8121: 오늘 14:00 KST에 개찰할 공고 둘이고, 8120에는 사업장 3·5가 함께 넣었다(줄 셋, 공고 둘).
+ * - 8122: 내일(12-04) 09:00, 8123: 다음 주 월요일(12-07) 09:00.
+ */
+const observed = (registeredBusinessId: bigint, auctionAttemptId: bigint, openedAt: string): ObservedLedgerRoundRecord =>
+  ({ registeredBusinessId, round: { ...round(fact(auctionAttemptId, 0n, openedAt)), rosterObserved: false } });
 const OBSERVED: ObservedLedgerRoundRecord[] = [
-  { registeredBusinessId: 3n, round: { ...round(fact(8120n, 0n, "2026-12-03T05:00:00Z")), rosterObserved: false } },
-  { registeredBusinessId: 5n, round: { ...round(fact(8121n, 0n, "2026-12-03T05:00:00Z")), rosterObserved: false } },
-  { registeredBusinessId: 3n, round: { ...round(fact(8122n, 0n, "2026-12-04T00:00:00Z")), rosterObserved: false } },
+  observed(5n, 8112n, "2026-12-03T00:30:00Z"),
+  observed(3n, 8120n, "2026-12-03T05:00:00Z"),
+  observed(5n, 8120n, "2026-12-03T05:00:00Z"),
+  observed(5n, 8121n, "2026-12-03T05:00:00Z"),
+  observed(3n, 8122n, "2026-12-04T00:00:00Z"),
+  observed(3n, 8123n, "2026-12-07T00:00:00Z"),
 ];
 
 const replayRound = (multipleTenThousandths: number, won: boolean) => new Map([["b0" as const, { modelId: "b0" as const, multipleTenThousandths, won, inSample: false }]]);
@@ -142,6 +152,8 @@ function openAuction(auctionAttemptId: bigint, closesAt: string, areas: readonly
 interface Options {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   readonly roundBuild?: bigint | null;
+  /** 활성 회차 요약 build를 부를 때마다 차례로 낸다(build가 읽기 사이에 바뀌는 경우). */
+  readonly roundBuilds?: readonly bigint[];
   readonly cursor?: Temporal.Instant | null;
   readonly now?: Temporal.Instant;
   readonly areas?: readonly BusinessAreaRecord[];
@@ -151,8 +163,13 @@ interface Options {
 function harness(options: Options = {}) {
   const businesses = options.businesses ?? [business(3n, 7701n), business(5n, 7702n)];
   const registered: RegisteredBusinessReader = { find: async () => { throw new Error("쓰지 않는다"); }, list: async () => businesses };
+  const buildCalls: bigint[] = [];
   const ledger: AuctionLedgerReader = {
-    activeRoundSummaryBuildId: async () => (options.roundBuild === undefined ? 601n : options.roundBuild),
+    activeRoundSummaryBuildId: async () => {
+      const next = options.roundBuilds?.[buildCalls.length] ?? (options.roundBuild === undefined ? 601n : options.roundBuild);
+      if (next !== null) buildCalls.push(next);
+      return next;
+    },
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
@@ -205,9 +222,9 @@ function harness(options: Options = {}) {
   const clock = fixedClock(options.now ?? NOW);
   const replay = options.replay ?? REPLAY;
   const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, replay);
-  const home = new GetMyHome(snapshot, tallies, homeRows, ledgerRows, replay, { read: async () => areas }, openAuctions, cursors, clock);
+  const home = new GetMyHome(snapshot, tallies, registered, ledger, homeRows, ledgerRows, replay, { read: async () => areas }, openAuctions, cursors, clock);
   const periods = new GetMyResultPeriods(snapshot, tallies, clock);
-  return { home, periods, queries, areas };
+  return { home, periods, queries, areas, buildCalls };
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.match(effect, {
@@ -304,7 +321,10 @@ describe("홈 집계 getMyHome", () => {
 
     expect(record.situation).toEqual({ kind: "no-opening" });
     expect(record.todayOpenings).toBeNull();
-    expect(record.nextOpening).toBeNull();
+    expect(record.nextOpening).toMatchObject({
+      openedAt: Temporal.Instant.from("2026-12-07T00:00:00Z"), day: "2026-12-07", today: false, auctionCount: 1,
+      representative: { auctionAttemptId: 8123n },
+    });
   });
 
   test("오늘 내 개찰은 KST 자정으로 자르고 결과 나옴·명단 대기·개찰 전을 나눠 사업장마다 센다", async () => {
@@ -312,15 +332,16 @@ describe("홈 집계 getMyHome", () => {
     const today = record.todayOpenings;
     if (today === null) throw new Error("오늘 개찰이 있어야 한다");
 
-    // 오늘: 8111(00:00), 8110(10:00, 결과 나옴), 8120·8121(14:00, 개찰 전). 12-02 23:59 KST에 개찰한 8109는 오늘이 아니다.
-    expect(today.rows.map((row) => row.auctionAttemptId)).toEqual([8111n, 8110n, 8120n, 8121n]);
-    expect(today).toMatchObject({ total: 4, resulted: 2, rosterPending: 0, beforeOpening: 2 });
-    expect(today.businesses).toEqual([{ registeredBusinessId: 3n, total: 2 }, { registeredBusinessId: 5n, total: 2 }]);
-    const opened = today.rows[1]!.state;
+    // 오늘: 8111(00:00), 8112(09:30, 명단 대기), 8110(10:00, 결과 나옴), 8120 둘·8121(14:00, 개찰 전). 12-02 23:59 KST에 개찰한 8109는 오늘이 아니다.
+    expect(today.rows.map((row) => row.auctionAttemptId)).toEqual([8111n, 8112n, 8110n, 8120n, 8120n, 8121n]);
+    expect(today).toMatchObject({ total: 6, resulted: 2, rosterPending: 1, beforeOpening: 3 });
+    expect(today.businesses).toEqual([{ registeredBusinessId: 3n, total: 2 }, { registeredBusinessId: 5n, total: 4 }]);
+    const opened = today.rows[2]!.state;
     expect(opened.kind === "opened" && opened.rank).toEqual({ rank: 3, of: 9 });
   });
 
   test("다음 개찰은 지금 뒤 가장 이른 시각이고 같은 시각 공고 수를 공고 단위로 센다", async () => {
+    // 14:00 KST 줄은 셋(8120 사업장 3·5, 8121)이지만 공고는 둘이다.
     const record = await homeOf();
 
     expect(record.nextOpening).toMatchObject({
@@ -334,9 +355,10 @@ describe("홈 집계 getMyHome", () => {
     const month = record.thisMonth;
     if (month === null) throw new Error("이번 달 줄이 있어야 한다");
 
-    expect(month.rows.map((row) => row.auctionAttemptId)).toEqual([8122n, 8121n, 8120n, 8110n, 8111n, 8109n, 8106n]);
+    expect(month.rows.map((row) => row.auctionAttemptId)).toEqual([8123n, 8122n, 8121n, 8120n, 8120n, 8110n, 8112n, 8111n, 8109n, 8106n]);
     expect(month.days.map((entry) => ({ day: entry.day as string, count: entry.count }))).toEqual([
-      { day: "2026-12-01", count: 1 }, { day: "2026-12-02", count: 1 }, { day: "2026-12-03", count: 4 }, { day: "2026-12-04", count: 1 },
+      { day: "2026-12-01", count: 1 }, { day: "2026-12-02", count: 1 }, { day: "2026-12-03", count: 6 }, { day: "2026-12-04", count: 1 },
+      { day: "2026-12-07", count: 1 },
     ]);
   });
 
@@ -392,12 +414,31 @@ describe("홈 집계 getMyHome", () => {
     expect(picked.eligibilityAreaIds).toEqual([902n]);
   });
 
+  test("사업장을 골라도 상황과 새 결과는 계정 사업장 전부로 센다", async () => {
+    // 사업장 5만 골랐다. 새 결과 8110은 사업장 3의 결과다 — 고른 사업장만 세면 화면이 그 발행 시각까지 커서를 옮겨 8110이 보이지 않은 채 확인된다.
+    const record = await homeOf({ cursor: Temporal.Instant.from("2026-12-03T01:00:00Z") }, [5n]);
+
+    expect(record.situation.kind === "new-results" && record.situation.rows.map((row) => [row.auctionAttemptId, row.registeredBusinessId])).toEqual([[8110n, 3n]]);
+    expect(record.todayOpenings?.rows.every((row) => row.registeredBusinessId === 5n)).toBe(true);
+    expect(record.thisMonth?.rows.some((row) => row.auctionAttemptId === 8110n)).toBe(false);
+  });
+
   test("이용권 없는 계정도 지난 결과와 다시 계산한 값의 증거를 싣는다", async () => {
     const record = await homeOf();
 
     expect(record.evidence?.figures.replay).toEqual({ kind: "counted", compared: 3, won: 3, inSample: 0 });
     const past = record.thisMonth?.rows.find((row) => row.auctionAttemptId === 8110n);
     expect(past?.state.kind === "opened" && past.state.replay.state).toBe("none");
+  });
+
+  test("숫자와 줄이 서로 다른 회차 요약 build를 보면 한 번 더 읽어 같은 build로 낸다", async () => {
+    // 첫 읽기는 숫자 601·줄 602로 어긋나고, 다시 읽으면 둘 다 602다.
+    const { home, buildCalls } = harness({ roundBuilds: [601n, 602n, 602n, 602n] });
+    const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+
+    expect(buildCalls).toEqual([601n, 602n, 602n, 602n]);
+    expect(result.right.roundSummaryBuildId).toBe(602n);
   });
 
   test("남의 사업장을 고르면 읽기 전에 403이다", async () => {

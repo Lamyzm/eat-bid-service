@@ -8,6 +8,7 @@ import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { percentagePointDifferenceWireSchema } from "../../../values/rate";
 import { auctionLedgerOutcomeSchema, auctionLedgerOwnBidSchema, auctionLedgerReplaySchema } from "./auction-ledger.response";
 import { myAuctionLedgerResultSchema } from "./auction-ledger-mine.response";
@@ -22,8 +23,6 @@ export const maxMyHomeListRows = 20;
 export const maxMyHomeClosingRows = 6;
 /** 월별 결과가 싣는 달 수다. 증거 기간 넉 달과 이번 달이다(PDR-0035 결정 3). */
 export const myHomeResultMonths = 5;
-/** 내 참가제한지역 id 상한이다. 사업장 10곳이 지역 여럿을 받아도 넘지 않게 둔다. */
-export const maxMyHomeEligibilityAreas = 200;
 
 const organizationSchema = z.strictObject({
   organizationId: positiveBigintTextSchema,
@@ -130,6 +129,12 @@ export const myHomeMonthSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("empty"), month: kstMonthTextSchema }),
 ]).meta({ id: "MyHomeMonth" });
 
+/** 열린 공고의 기관이다. 글자 상한은 열린 공고 목록(`openAuctionRowSchema`)과 같다 — 같은 원천 값을 더 좁게 받으면 긴 이름 하나에 홈 전체가 깨진다. */
+const closingOrganizationSchema = z.strictObject({
+  organizationId: positiveBigintTextSchema,
+  label: z.string().min(1).max(512).nullable(),
+});
+
 /**
  * 마감 임박 넣을 공고 하나다. 금액을 싣지 않는다 — 금액을 보이면 화면 장부·공고 배정 대상이 된다(ADR 0068·0071, ADR 0129 결정 1).
  * `closesOn`은 마감 시각의 KST 날짜, `daysLeft`는 오늘부터 그 날짜까지의 날 수(0이면 오늘 마감)다. `businessIds`는 이 공고의 참가제한지역을 받은
@@ -137,9 +142,9 @@ export const myHomeMonthSchema = z.discriminatedUnion("kind", [
  */
 export const myHomeClosingAuctionSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
-  organization: organizationSchema.nullable(),
-  title: z.string().min(1).max(500).nullable(),
-  itemLabel: z.string().min(1).max(500).nullable(),
+  organization: closingOrganizationSchema.nullable(),
+  title: z.string().min(1).max(512).nullable(),
+  itemLabel: z.string().min(1).max(512).nullable(),
   closesAt: instantTextSchema,
   closesOn: kstDateTextSchema,
   daysLeft: nonNegativeCountSchema,
@@ -148,8 +153,8 @@ export const myHomeClosingAuctionSchema = z.strictObject({
 
 /**
  * 마감 임박 넣을 공고다. 대상은 넣을 공고(`getMyBidBoard`, 사업장 지역 기준)와 같은 정의 — 고른 사업장의 참가제한지역에서 마감 전인 하한율 90·88
- * 공고 — 이고, 그중 오늘부터 7일(KST) 안에 마감하는 공고를 마감 이른 순으로 앞에서 몇 건만 싣는다. `total`은 7일 안 공고 수이고, 한 쪽(100건)을
- * 넘으면 `truncated`가 참이다.
+ * 공고 — 이고, 그중 오늘부터 7일(KST) 안에 마감하는 공고를 마감 이른 순으로 앞에서 몇 건만 싣는다. 목록은 넣을 공고와 같은 한 쪽(마감 이른 순
+ * 100건)을 읽는다. `total`은 그 쪽에서 센 수라 100을 넘지 않고, 7일 안 공고가 더 있으면 `truncated`가 참이다(화면은 `100건 넘음`처럼 쓴다).
  *
  * - `empty`: 7일 안에 마감하는 공고가 없다.
  * - `no-areas`: 고른 사업장에 참가제한지역이 하나도 없다(지난 투찰도 운영자 지정도 없음) — 넣을 공고 화면도 빈다.
@@ -207,6 +212,8 @@ export const myHomeMonthlySchema = z.discriminatedUnion("kind", [
  * - `opening-day`(①): 새 결과가 없고 오늘 내 개찰이 있다.
  * - `no-opening`(③): 새 결과가 없고 오늘 내 개찰이 없다.
  *
+ * 상황과 새 결과는 사업장 고르기(`businessId`)와 상관없이 계정의 활성 사업장 전부로 센다. '확인함' 커서가 workspace·사람마다 하나라, 고른 사업장만
+ * 세면 고르지 않은 사업장의 결과가 보이지 않은 채 확인 처리된다. 그래서 `rows`에는 고르지 않은 사업장의 줄도 있다.
  * 새 결과는 홈이 읽는 기간(증거 기간 첫 달부터 지금까지)의 줄에서 센다. 한 번도 확인하지 않은 사람은 오늘(KST) 0시 뒤에 나온 결과를 새 결과로 본다.
  */
 export const myHomeSituationSchema = z.discriminatedUnion("kind", [
@@ -243,7 +250,8 @@ export const myHomeV1ResponseSchema = z.strictObject({
   closingSoon: myHomeClosingSoonSchema,
   replayWins: myHomeReplayWinsSchema,
   monthly: myHomeMonthlySchema,
-  eligibilityAreaIds: z.array(positiveBigintTextSchema).max(maxMyHomeEligibilityAreas),
+  /** 오늘 수집 `eligibilityArea` 거름이 받는 상한과 같다 — 화면이 이 목록을 그대로 보낸다. */
+  eligibilityAreaIds: z.array(positiveBigintTextSchema).max(maxEligibilityAreaSelection),
   basis: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(64),

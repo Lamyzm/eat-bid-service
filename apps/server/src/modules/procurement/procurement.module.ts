@@ -529,19 +529,21 @@ const getMyResultPeriodsProvider = {
 const getMyHomeProvider = {
   provide: GetMyHome,
   inject: [
-    READ_SNAPSHOT, MyResultTallyReader, MY_AUCTION_LEDGER_READER, REPLAY_VALUE_READER, BUSINESS_AREA_READER, OPEN_AUCTION_READER,
-    RESULT_SEEN_CURSOR_READER, CLOCK,
+    READ_SNAPSHOT, MyResultTallyReader, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, REPLAY_VALUE_READER,
+    BUSINESS_AREA_READER, OPEN_AUCTION_READER, RESULT_SEEN_CURSOR_READER, CLOCK,
   ],
   useFactory: (
     snapshot: UnitOfWork,
     tallies: MyResultTallyReader,
+    businesses: RegisteredBusinessReader,
+    ledger: AuctionLedgerReader,
     ledgerRows: MyAuctionLedgerReader,
     replay: ReplayValueReader,
     businessAreas: BusinessAreaReader,
     openAuctions: OpenAuctionReader,
     cursors: ResultSeenCursorReader,
     clock: Clock,
-  ) => new GetMyHome(snapshot, tallies, new DrizzleMyHomeReader(), ledgerRows, replay, businessAreas, openAuctions, cursors, clock),
+  ) => new GetMyHome(snapshot, tallies, businesses, ledger, new DrizzleMyHomeReader(), ledgerRows, replay, businessAreas, openAuctions, cursors, clock),
 };
 
 const listMyAuctionLedgerArrivalsProvider = {
