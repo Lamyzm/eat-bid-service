@@ -48,7 +48,7 @@ const periodSeed = `
      awarded_at, awarded_amount, currency, awarded_rate, runner_up_rate, source_status_code_value_id, observation_id)
   values (9104, 8104, 0, 7801, 7701, null, 43120180.00, 'KRW', 89.001, null, 7202, 6104),
     (9106, 8106, 0, 7802, 7702, null, 43120181.00, 'KRW', 90.500, null, 7202, 6106);
-  insert into core.auction_attempt (auction_attempt_id, source, source_external_id)
+  insert into core.auction_attempt (auction_attempt_id, source_system, external_bid_id)
   overriding system value
   values (8301, 'eat', 'external-8301');
   insert into ingest.raw_observation
