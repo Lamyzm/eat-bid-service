@@ -114,6 +114,7 @@ import { DrizzleAnalysisDistributionReader } from "../../modules/procurement/inf
 import { DrizzleFloorLineReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleValueCheckScoreReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import { DrizzleReplayValueReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
+import { DrizzleReplayAuctionFactReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-replay-auction-fact-reader";
 import { CachedSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/cached-segment-market-reader";
 import { DrizzleSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
 import { DrizzleItemCellReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
@@ -157,6 +158,7 @@ import {
   FLOOR_LINE_READER,
   VALUE_CHECK_SCORE_READER,
   REPLAY_VALUE_READER,
+  REPLAY_AUCTION_FACT_READER,
   COLLECTION_MONITOR_READER,
   INTAKE_STATUS_READER,
   INTAKE_TODAY_READER,
@@ -651,6 +653,11 @@ export class DatabaseModule {
           overrides.replayValueReader ?? new DrizzleReplayValueReader(connection.database, scores),
       },
       {
+        // 공고 상세 eatbid 줄의 회차 사실은 사업장 소유 판정과 같은 스냅샷 handle로 읽는다(#1175).
+        provide: REPLAY_AUCTION_FACT_READER,
+        useValue: new DrizzleReplayAuctionFactReader(),
+      },
+      {
         provide: COLLECTION_MONITOR_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): CollectionMonitorReader =>
@@ -677,6 +684,7 @@ export class DatabaseModule {
         ACCOUNT_REPOSITORY,
         VALUE_CHECK_SCORE_READER,
         REPLAY_VALUE_READER,
+        REPLAY_AUCTION_FACT_READER,
         COLLECTION_MONITOR_READER,
         INTAKE_STATUS_READER,
         INTAKE_TODAY_READER,

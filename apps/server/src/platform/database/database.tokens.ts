@@ -103,6 +103,9 @@ export const VALUE_CHECK_SCORE_READER = Symbol("VALUE_CHECK_SCORE_READER");
 /** 장부의 다시 계산한 값(PDR-0034)은 재생 성적 build의 달 성적과 공고 줄 읽기다. 성적 reader를 거쳐 같은 build를 읽는다(ADR 0128). */
 export const REPLAY_VALUE_READER = Symbol("REPLAY_VALUE_READER");
 
+/** 공고 상세 eatbid 줄의 회차 사실(하한율·기초금액·개찰 시각)은 스냅샷 handle로 활성 회차 요약을 읽는다(#1175). */
+export const REPLAY_AUCTION_FACT_READER = Symbol("REPLAY_AUCTION_FACT_READER");
+
 /** 운영자 수집 관제는 수집·감시 원장 읽기뿐이다. 연결을 이 전역 모듈 밖으로 내보내지 않으므로 reader를 토큰으로 건넨다(ADR 0092, #574). */
 export const COLLECTION_MONITOR_READER = Symbol("COLLECTION_MONITOR_READER");
 
