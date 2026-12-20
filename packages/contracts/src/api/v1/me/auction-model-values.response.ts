@@ -89,12 +89,18 @@ export const myAuctionModelValueBusinessSchema = z.strictObject({
 export const myAuctionModelValuesV1ResponseSchema = z.strictObject({
   asOf: instantTextSchema,
   calculationVersion: z.string().min(1).max(32),
-  /** 답한 방식이다. 모델 목록 순서이고 이 서버가 모르는 방식 id는 빠진다(ADR 0114 결정 1). */
+  /**
+   * 답한 방식이다. 값 모델 목록 칸의 순서(K2·V6·B0) 뒤에 전국 규칙(`national`)이고, 이 서버가 모르는 방식 id는 빠진다(ADR 0114 결정 1).
+   * 이름과 설명은 화면 글 사전이 id로 찾는다.
+   */
   modelIds: z.array(valueModelIdSchema).max(maxMyAuctionModelValueModels),
   basis: z.strictObject({
     /** 하한율·기초금액·개찰 시각을 읽은 회차 요약 활성 build다. */
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
-    /** 재생 방식 값과 선정의 재료를 읽은 재생 성적 활성 build다. 아직 없거나 이어진 사업장이 없으면 null이다. */
+    /**
+     * 재생 방식 값과 선정의 재료를 읽은 재생 성적 활성 build다. 하한 90% 회차가 없어도 선정을 내려고 읽는다. 산출 시각은 고른 사업장 업체들의
+     * 성적 가운데 가장 늦은 계산 시각이다(사업장 여럿 장부와 같은 reader). 아직 없거나 이어진 사업장이 없으면 null이다.
+     */
     replayBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable(),
     replayScope: z.literal("entered-rounds"),
     selectionRuleVersion: z.string().min(1).max(32),

@@ -1,7 +1,7 @@
 // docker PostgreSQL이 필요한 통합 테스트다. `own-bid.fixture.ts`의 회차 위에 개찰 시각·하한율·격리·마감 시각·투찰 시각과 재생 성적 build 하나를
-// 얹고, 실제 서버로 방식별 지난 값 operation(#1197)을 부른다. 여기서만 확인되는 것은 SQL과 HTTP다 — 재생 공고 줄을 사업장 여럿에서 같은
-// build로 읽는지, 전국 규칙이 마감 1시간 전까지 들어온 투찰만 세는지, eatbid 추천 값이 `getMyAuctionReplayValues`와 같은지, 남의 사업장이
-// 하나라도 끼면 403인지, 개인 응답 헤더가 붙는지.
+// 얹고, 실제 서버로 방식별 지난 값 operation(#1197)을 부른다. 여기서만 확인되는 것은 SQL과 HTTP다 — 재생 공고 줄을 회차 요약이 고정한
+// 개정본으로 읽는지, 전국 규칙이 마감 1시간 전까지(같은 시각 포함) 들어온 투찰만 세고 다 들어오지 않은 명단은 세지 않는지, eatbid 추천 값이
+// `getMyAuctionReplayValues`와 같은지, 남의 사업장이 하나라도 끼면 403인지, 개인 응답 헤더가 붙는지.
 import { describe, expect, test } from "bun:test";
 import request from "supertest";
 import { meV1Operations, myAuctionModelValuesV1Operations, myAuctionReplayValuesV1Operations } from "@eatbid/contracts";
@@ -36,20 +36,27 @@ const roundSeed = `
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8105;
   update mart.org_round_summary set opened_at = '2026-09-10T05:00:00Z', quarantine_reason = 'opening-gap-over-45-days'
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8106;
+  update mart.org_round_summary set opened_at = '2026-09-12T05:00:00Z' where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8108;
+  update mart.org_round_summary set opened_at = '2026-09-14T05:00:00Z' where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8200;
 `;
 
 /**
- * 전국 규칙 재료다(core는 회차 요약이 고정한 개정본 9101·9102·9104를 쓴다).
- * - 8101: 마감 06:00, 투찰 04:57·04:58·04:59 → 마감 1시간 전(05:00)까지 3곳 → 대역 2~9곳.
- * - 8102: 마감 05:00, 투찰 01:00·04:30 → 마감 1시간 전(04:00)까지 1곳 → 대역 아래.
- * - 8104: 마감은 있지만 투찰 시각이 관측되지 않았다 → 참여 수를 모른다.
+ * 전국 규칙 재료다(core는 회차 요약이 고정한 개정본을 쓴다).
+ * - 8101: 마감 05:58, 투찰 04:57·04:58·04:59 → 마감 1시간 전(04:58, 같은 시각 포함)까지 2곳 → 대역 2~9곳. 경계를 빼면 1곳이라 값이 없다.
+ * - 8102: 마감 05:00, 투찰 01:00·04:30 → 마감 1시간 전(04:00)까지 1곳 → 대역 아래. 뒤 투찰까지 세면 2곳이라 값이 생긴다.
+ * - 8104: 명단 수는 3인데 발행된 줄은 2줄이다. 두 줄 모두 마감 1시간 전에 들어왔어도 명단이 다 오지 않아 참여 수를 모른다.
+ * - 8108: 두 줄 가운데 하나만 투찰 시각이 있다 → 참여 수를 모른다. 8200: 명단이 관측되지 않았다 → 참여 수를 모른다.
  */
 const ruleSeed = `
-  update core.auction_revision set deadline_at = '2026-09-05T06:00:00Z' where auction_revision_id = 9101;
+  update core.auction_revision set deadline_at = '2026-09-05T05:58:00Z' where auction_revision_id = 9101;
   update core.auction_revision set deadline_at = '2026-09-06T05:00:00Z' where auction_revision_id = 9102;
   update core.auction_revision set deadline_at = '2026-09-08T04:00:00Z' where auction_revision_id = 9104;
+  update core.auction_revision set deadline_at = '2026-09-12T04:00:00Z' where auction_revision_id = 9108;
+  update core.auction_revision set deadline_at = '2026-09-14T04:00:00Z' where auction_revision_id = 9200;
   update core.bid_submission set submitted_at = '2026-09-06T01:00:00Z' where auction_revision_id = 9102 and roster_ordinal = 0;
   update core.bid_submission set submitted_at = '2026-09-06T04:30:00Z' where auction_revision_id = 9102 and roster_ordinal = 1;
+  update core.bid_submission set submitted_at = '2026-09-08T01:00:00Z' where auction_revision_id = 9104;
+  update core.bid_submission set submitted_at = '2026-09-12T01:00:00Z' where auction_revision_id = 9108 and roster_ordinal = 0;
 `;
 
 /** 재생 성적 build다. #1175 통합 시험과 같은 줄이라 9월 선정은 기록 부족으로 전국 1등 K2다(ADR 0124). */
@@ -158,8 +165,8 @@ describe("방식별 지난 값 HTTP(PostgreSQL)", () => {
         expect(business?.businessId).toBe(myBusiness);
         expect(business?.rows.map((row) => row.auctionId)).toEqual(["8101", "8104", "8105", "8106", "8102", "8103", "9999"]);
         expect(business?.rows.map((row) => row.openedMonth)).toEqual(["2026-09", "2026-09", "2026-09", null, "2026-09", null, null]);
-        // 손으로 센 값: 8101은 K2 90 × 0.9937 = 89.4330%, B0 90 × 0.9925 = 89.3250%, V6 줄은 없다. 전국 규칙은 3곳 → 1순위 1.0040 → 90.3600%.
-        // 8104는 B0 0.9940 → 89.4600%만 있고 투찰 시각을 몰라 전국 규칙은 계산 전이다. 8102는 내 업체가 넣지 않아 재생 줄이 없고, 마감
+        // 손으로 센 값: 8101은 K2 90 × 0.9937 = 89.4330%, B0 90 × 0.9925 = 89.3250%, V6 줄은 없다. 전국 규칙은 2곳 → 1순위 1.0040 → 90.3600%.
+        // 8104는 B0 0.9940 → 89.4600%만 있고 명단이 다 오지 않아 전국 규칙은 계산 전이다. 8102는 내 업체가 넣지 않아 재생 줄이 없고, 마감
         // 1시간 전까지 1곳이라 전국 규칙이 값을 내지 않는다. 8105는 88%, 8106은 격리, 8103은 개찰 시각 없음, 9999는 없는 회차다.
         expect(business?.rows.map((row) => row.models)).toEqual([
           [
@@ -203,11 +210,15 @@ describe("방식별 지난 값 HTTP(PostgreSQL)", () => {
           none("not-computed"), none("not-computed"), none("not-offered"), none("not-computed"), none("not-computed"), none("not-computed"), none("not-computed"),
         ]);
 
-        // 방식을 고르면 그 방식만 낸다. 모르는 방식 id는 빠진다.
-        const picked = await request(server).get(valuesPath([myBusiness], ["8101"], ["national", "x9"])).set("cookie", mine);
+        // 방식을 고르면 그 방식만 낸다. 모르는 방식 id는 빠진다. 투찰 시각이 빠진 명단(8108)과 명단 미관측(8200)은 참여 수를 모른다.
+        const picked = await request(server).get(valuesPath([myBusiness], ["8101", "8108", "8200"], ["national", "x9"])).set("cookie", mine);
         expect(picked.status).toBe(200);
         expect(picked.body.modelIds).toEqual(["national"]);
-        expect(picked.body.businesses[0].rows[0].models).toEqual([{ modelId: "national", state: "value", rate: rate("90.3600"), inSample: false }]);
+        expect(picked.body.businesses[0].rows.map((row: Row) => row.models)).toEqual([
+          [{ modelId: "national", state: "value", rate: rate("90.3600"), inSample: false }],
+          [{ modelId: "national", ...none("not-computed") }],
+          [{ modelId: "national", ...none("not-computed") }],
+        ]);
 
         // 남의 사업장 id가 하나라도 끼면 있든 없든 403이고 값을 싣지 않는다 — 그 업체가 우리 고객인지가 새지 않는다(PDR-0032 결정 7).
         const refusals = [

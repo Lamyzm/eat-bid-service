@@ -40,7 +40,7 @@ import {
   type OpenedAuctionFact,
 } from "./auction-model-value-cells";
 import { ProcurementDependencyUnavailable } from "./failures";
-import { selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
+import { partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
 import { unreplayableOf, type ReplayAuctionFactReader, type ReplayAuctionFactRecord } from "./my-auction-replay-values";
 
 /** 이 서버가 값을 내는 방식이다. 모델 목록 칸(`include=value-models`)의 순서(K2·V6·B0) 뒤에 업체를 보지 않는 전국 규칙을 둔다. */
@@ -126,7 +126,7 @@ export class GetMyAuctionModelValues {
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, workspaceId, query, modelIds.includes(NATIONAL_RULE_MODEL_ID)));
     // 업체로 이어진 사업장의 업체만 재생 성적에 묻는다. 묻는 업체가 고른 사업장의 업체뿐이라 다른 업체의 재생 줄은 읽지도 않는다. 달 성적은
     // 하한 90% 회차가 없어도 읽는다 — 선정(상세가 처음 켜는 방식)의 재료다.
-    const parties = [...new Set(read.businesses.flatMap((business) => business.supplierPartyId === null ? [] : [business.supplierPartyId]))];
+    const parties = partiesOf(read.businesses);
     const replay: ReplayValuesRecord = parties.length === 0
       ? { build: null, byParty: new Map() }
       : await this.replay.read({ supplierPartyIds: parties, auctionAttemptIds: query.auctionAttemptIds });

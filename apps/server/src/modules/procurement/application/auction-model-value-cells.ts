@@ -33,8 +33,8 @@ export interface NationalRuleRoundRecord {
   /** 그 회차 개정본의 마감 시각이다. 관측되지 않았으면 null이고 대역을 고를 기준 시각이 없다. */
   readonly deadlineAt: Temporal.Instant | null;
   /**
-   * 마감 1시간 전까지 들어온 투찰 수다. 명단이 관측되지 않았거나 투찰 시각을 모르는 명단 줄이 있으면 null이다 — 모르는 줄을 빼고 세면
-   * 실제보다 낮은 대역을 고른다(AGENTS 3).
+   * 마감 1시간 전까지 들어온 투찰 수다. 명단이 관측되지 않았거나, 발행된 줄이 명단 수와 다르거나, 투찰 시각을 모르는 줄이 있으면 null이다 —
+   * 모르는 줄을 빼고 세면 실제보다 낮은 대역을 고른다(AGENTS 3).
    */
   readonly bidsBeforeCutoff: number | null;
 }
