@@ -3,7 +3,7 @@
 - Status: Active
 - Date: 2026-12-11 (사장님이 기획 §9의 추천 셋을 채택해 Active)
 - Supersedes: 없음
-- Superseded-by: [PDR-0032](0032-results-and-analysis-tabs-no-map-screen.md) ("학교의 업체 표는 낙찰한 업체만" — 학교 상세에 자주 넣는 업체를 더함)
+- Superseded-by: [PDR-0032](0032-results-and-analysis-tabs-no-map-screen.md) ("학교의 업체 표는 낙찰한 업체만" — 학교 상세에 자주 넣는 업체를 더함), [PDR-0035](0035-home-results-detail-three-menus.md)(결정 5 중 지역 분석 화면의 고르개 — 지역 하나는 머리 찾기와 지역 상세가 연다, 2026-12-20)
 - Issue: #652
 - 기획: [`../explore-flow/plan.md`](../explore-flow/plan.md)
 

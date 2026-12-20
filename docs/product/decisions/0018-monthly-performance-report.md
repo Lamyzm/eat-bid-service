@@ -3,7 +3,7 @@
 - Status: Active
 - Date: 2026-12-10
 - Supersedes: 없음
-- Superseded-by: [PDR-0034](0034-eatbid-value-counts-by-replay.md)가 결정 3의 "세 열은 늘 같은 공고 위에서 센다"와 결정 4의 "쓴 뒤의 `eatbid 값`은 실제로 보인 값"을 대체한다(2026-12-20). 나머지는 그대로다.
+- Superseded-by: [PDR-0034](0034-eatbid-value-counts-by-replay.md)가 결정 3의 "세 열은 늘 같은 공고 위에서 센다"와 결정 4의 "쓴 뒤의 `eatbid 값`은 실제로 보인 값"을 대체한다(2026-12-20). [PDR-0035](0035-home-results-detail-three-menus.md)가 결정 2 중 "자리는 `성적` 화면 맨 위"와 결과 머리 `M월 리포트` 줄을 대체한다(2026-12-20 — 자리는 `내 계정` `지난 리포트`, 결과에서 링크). 나머지는 그대로다.
 - Issue: #561
 
 ## 결정
