@@ -1,7 +1,7 @@
 /**
  * @module 책임: 운영 고객 한 명 화면(고객 번호 7)이 서버에서 읽는 고객·이용권·연락받을 번호 세 operation을 재현하는 브라우저 검증 전용
  * fixture 응답기다(#1176). 사업장 표의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 업체와 이어진 사업장 하나와 이어지지 않은
- * 사업장 하나를 둔다. 제품 코드는 import하지 않는다.
+ * 사업장 둘(업체를 못 찾음·같은 번호 고객 있음)을 둔다. 제품 코드는 import하지 않는다.
  *
  * 고객 번호 7만 답한다. 다른 번호는 읽기가 끊긴 경우를 검사하는 `operator-admin-failure-fixture.ts`가 계속 맡는다.
  * 업체와 번호는 합성이다. 실제 납품업체의 사업자등록번호를 쓰지 않는다.
@@ -66,6 +66,18 @@ export function operatorCustomerResponse(request: Request): Response | undefined
             sameNumberWorkspaceIds: [],
             monthBidCount: 0,
             status: 'unobserved'
+          },
+          // 가장 넓은 줄이다 — 긴 상호, 두 자리 공고 수, 같은 번호 고객과 빼기 조치가 한 줄에 겹쳐도 표가 판 안에 드는지 본다.
+          {
+            registeredBusinessId: '703',
+            businessNumber: '9000000511',
+            registeredAt: '2026-09-03T00:00:00Z',
+            label: '대성식자재유통센터',
+            supplierPartyId: null,
+            learned: false,
+            sameNumberWorkspaceIds: ['9', '12'],
+            monthBidCount: 12,
+            status: 'same-number'
           }
         ],
         pass: PASS_SUMMARY,
