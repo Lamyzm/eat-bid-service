@@ -80,7 +80,7 @@ ADR 0113) 홈의 값 없는 마감 목록에 쓸 수 없다.
    - `es-hangul`은 `shared/lib`의 조사 helper 하나만 import한다. 업체·학교·기관 이름 뒤 조사는 모두 이 helper로 붙이고 받침을 손으로 가리지 않는다.
    - 작은 아이콘은 지금 tabler registry에서 선 굵기 1.75로 맞추고, 시안의 Lucide 모양과 다르거나 tabler에 없는 그림만 같은 registry에 Lucide SVG(ISC)로
      더한다. 아이콘 라이브러리가 둘이면 registry가 둘이 되고 web 아이콘 규칙(`@/shared/ui/icons` 하나)이 깨진다.
-   - 3D 그림은 홈에서만 쓰고, Microsoft Fluent Emoji 3D(MIT)를 `apps/web/public/states/`에 지금 상태 그림과 같은 출처·같은 LICENSE로 둔다. 장식 그림이라
+   - 3D 그림(어디에 쓰는지는 PDR-0035 결정 2)은 Microsoft Fluent Emoji 3D(MIT)를 `apps/web/public/states/`에 지금 상태 그림과 같은 출처·같은 LICENSE로 둔다. 장식 그림이라
      대체 글이 없다.
    - 첫 화면 JS가 얼마나 늘었는지 PR이 숫자로 남긴다. Next build 출력이 route별 크기를 주지 않으면 첫 접속 harness가 잰 JS 전송량으로 잰다.
 6. **화면 주소는 `app/` file-system이 소유한다(AGENTS 19).** 새 route는 `/home`이고, 로그인 뒤 첫 화면·로고·계정 주인 첫 화면이 그곳을 연다. 걷는 화면은
