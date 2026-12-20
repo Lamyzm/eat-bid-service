@@ -107,6 +107,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/floor-bids",
       // 하한선 자리의 기본 지역이다. 내 사업자 투찰로 세어 me에 산다(EAT-360).
       "/api/v1/me/floor-region",
+      // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1).
+      "/api/v1/me/home",
       "/api/v1/me/initialization",
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
@@ -247,6 +249,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBidReview",
         "getMyBusinessBidValue",
         "getMyContactPhone",
+        "getMyHome",
         "getMyOperatorContact",
         "getMyOrganizationRecord",
         "getMyReadiness",

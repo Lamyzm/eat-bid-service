@@ -1,0 +1,36 @@
+/**
+ * @module 책임: 홈 집계가 읽는 줄 사실 — 업체들의 명단 투찰 회차마다의 결과 판정 재료에 화면 칸(기관·제목)·개찰 순위·결과가 처음 실린 시각을
+ * 더한 것 — 의 port와 record를 정의한다(#1178).
+ *
+ * 결과 판정 재료와 회차 선택은 결과 기간 집계(`ResultPeriodReader`)와 같다 — 같은 공고가 홈과 결과 화면에서 다른 결과 말이 되지 않게 한다.
+ * 장부 SQL(`MyAuctionLedgerReader.findRosterFacts`)을 쓰지 않는 까닭은 회차마다 명단 전체를 훑기 때문이다. 홈은 증거 기간 넉 달과 이번 달을
+ * 한 번에 읽으므로 그 훑기가 첫 접속 예산(ADR 0129 결정 7)을 잡아먹는다.
+ */
+import type { Temporal } from "@eatbid/domain";
+
+import type { TransactionHandle } from "../../../platform/database/unit-of-work";
+import type { AuctionLedgerWindow } from "./auction-ledger-reader";
+import type { LedgerResultFactRecord } from "./result-period-reader";
+
+/** 회차 하나 × 업체 하나의 홈 줄 사실이다. 판정은 장부 줄과 같은 `ledgerResultOf`가 한다. */
+export type MyHomeRosterFactRecord = LedgerResultFactRecord & {
+  readonly organizationId: bigint;
+  readonly organizationLabel: string | null;
+  readonly title: string | null;
+  /** 그 요약 revision의 정규화 명단 줄 수다. 명단을 관측하지 못했으면 null이다. */
+  readonly rosterSize: number | null;
+  /** eaT가 매긴 개찰 순위(RNK) 중 이 업체의 가장 앞 순위다. 원천이 순위를 주지 않았으면 null이다. 순위는 우리가 세지 않는다. */
+  readonly ownRank: number | null;
+  /** 이 회차의 명단을 우리 수집이 처음 실은 build의 활성화 시각이다(`mart.org_round_summary.result_visible_at`). 모르면 null이다. */
+  readonly resultVisibleAt: Temporal.Instant | null;
+};
+
+export interface MyHomeReader {
+  /**
+   * 업체들이 그 회차의 요약 revision 명단에 줄을 낸 회차 × 업체다. 한 읽기 스냅샷에서 부른다 — 확장 관측 줄과 다른 시점을 보면 같은
+   * (공고, 사업장)이 두 번 서거나 빠진다.
+   */
+  findRosterFacts(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
+    readonly supplierPartyIds: readonly bigint[];
+  }): Promise<readonly MyHomeRosterFactRecord[]>;
+}
