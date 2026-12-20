@@ -65,7 +65,7 @@
   },
   "devDependencies": {
     "libpg-query": "16.8.3",
-    "turbo": "2.10.12",
+    "turbo": "2.11.17",
     "typescript": "5.9.3"
   }
 }
