@@ -48,6 +48,7 @@ export * from "./find-bid-observations.command";
 export * from "./find-bid-observations.response";
 export * from "./operations";
 export * from "./region-preference.operations";
+export * from "./result-seen-cursor.operations";
 // 관심 지역 값 자체는 `me` 응답의 일부라 같은 진입점에서 열린다. 화면이 이 형태를 다시 선언하지 않는다.
 export {
   workspaceRegionPreferenceSchema,

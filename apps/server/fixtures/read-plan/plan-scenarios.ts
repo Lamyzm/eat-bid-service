@@ -798,10 +798,26 @@ export const planScenarios: readonly PlanScenario[] = [
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
       for (const kind of ["notices", "results"] as const) {
         const lineage = await reader.activeBuild(kind);
-        const scope = { kind, buildId: lineage?.buildId ?? 1n, window };
+        const scope = { kind, buildId: lineage?.buildId ?? 1n, window, eligibilityAreaIds: null };
         await reader.overview(scope);
         await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
         await reader.page(scope, { sidoId: null, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });
+      }
+    },
+  },
+  {
+    reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader.ts",
+    name: "오늘 수집 참가제한지역 거름(내 지역 보기, 두 갈래의 회차 띠·시도별 건수·쪽)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleIntakeTodayReader(database);
+      const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
+      for (const kind of ["notices", "results"] as const) {
+        const lineage = await reader.activeBuild(kind);
+        // 화면이 내 사업장 지역으로 보내는 목록이다. 표본 회차의 제한지역 하나로 거름이 실제 개정본을 짚게 한다.
+        const scope = { kind, buildId: lineage?.buildId ?? 1n, window, eligibilityAreaIds: [samples.eligibilityAreaCodeValueId] };
+        await reader.overview(scope);
+        await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
+        await reader.page(scope, { sidoId: samples.sidoCodeValueId, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });
       }
     },
   },

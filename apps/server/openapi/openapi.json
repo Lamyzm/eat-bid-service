@@ -9852,6 +9852,29 @@
         ],
         "type": "object"
       },
+      "IntakeTodayEligibilityFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "areaCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "scheme": {
+            "enum": [
+              "eat:eligibility-area"
+            ],
+            "type": "string"
+          },
+          "unobservedCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "scheme",
+          "areaCount",
+          "unobservedCount"
+        ],
+        "type": "object"
+      },
       "IntakeTodayKind": {
         "enum": [
           "notices",
@@ -9872,6 +9895,13 @@
           },
           "day": {
             "$ref": "#/components/schemas/KstDateText"
+          },
+          "eligibility": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntakeTodayEligibilityFilter"
+              }
+            ]
           },
           "lineage": {
             "additionalProperties": false,
@@ -14213,6 +14243,18 @@
             ],
             "type": "object"
           }
+        ],
+        "type": "object"
+      },
+      "MyResultSeenCursorV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "seenThrough": {
+            "$ref": "#/components/schemas/InstantText"
+          }
+        },
+        "required": [
+          "seenThrough"
         ],
         "type": "object"
       },
@@ -23842,6 +23884,18 @@
           },
           {
             "in": "query",
+            "name": "eligibilityArea",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "runId",
             "schema": {
               "allOf": [
@@ -27765,6 +27819,77 @@
           }
         },
         "summary": "계정의 고른 사업장들이 2017년 12월부터 넣은 공고를 달·해·전체 기간과 사업장마다 결과 갈래와 다시 계산한 값의 낙찰로 센다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/result-seen-cursor": {
+      "post": {
+        "operationId": "markMyResultsSeen",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyResultSeenCursorV1Response"
+                }
+              }
+            },
+            "description": "커서 저장 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 본문이 유효하지 않음(시각 형식이 틀리거나 다른 key를 실음)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "내 결과를 주어진 발행 시각까지 확인했다고 남긴다. 커서는 workspace의 사람마다 하나이고 뒤로 가지 않으며 서버 시각보다 늦은 값은 서버 시각으로 자른다. 저장된 커서를 돌려준다.",
         "tags": [
           "내 계정과 조건"
         ]

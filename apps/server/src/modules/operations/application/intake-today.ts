@@ -3,6 +3,10 @@
  *
  * "오늘"은 서버 시계의 KST 달력일이다. 관측 시각과 build를 여기서 한 번 정해 세 읽기에 같이 넘긴다 — 읽기 사이에 build가 바뀌면 회차 띠의
  * 건수와 줄이 다른 build를 말한다. 캐시는 두지 않는다: 회차와 build가 따로 바뀌어 캐시 키를 잡을 수 없고, 읽기는 색인 범위 한 번이다.
+ *
+ * 참가제한지역 거름(`eligibilityAreaIds`)은 줄과 숫자를 같은 scope에서 함께 거른다. 거르는 줄을 줄 읽기에만 걸고 회차 띠·시도별 건수를 전국
+ * 그대로 두면, `내 지역 N건`이라는 머리 숫자와 아래 줄이 서로 다른 집합을 말한다. 시도(`sidoId`)는 이와 달리 줄만 거른다 — 지도가 시도 하나를
+ * 고른 채로도 나머지 시도 건수를 그려야 하기 때문이다.
  */
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
@@ -45,7 +49,13 @@ export class IntakeTodayCursorMissing extends Error {
 
 export interface IntakeTodayInput {
   readonly kind: IntakeTodayKind;
+  /** eaT 공고지역 시도의 code value id다. 줄만 거르고 회차 띠·시도별 건수는 거르지 않는다. */
   readonly sidoId: bigint | null;
+  /**
+   * eaT 참가제한지역의 code value id 목록이다. 줄과 함께 회차 띠·시도별 건수·표본 수를 거른다. 화면이 보낸 목록이며 서버가 계정에서 읽지
+   * 않는다 — 그래서 결과는 계정과 무관한 공개 사실이고 서버 재사용을 더한다면 키에 이 목록과 활성 build를 넣는다(ADR 0113 결정 3).
+   */
+  readonly eligibilityAreaIds: readonly bigint[] | null;
   readonly runId: string | null;
   readonly cursor: bigint | null;
 }
@@ -89,7 +99,7 @@ export class ReadIntakeToday {
   private async read(input: IntakeTodayInput, day: KstDate, window: IntakeTodayWindow): Promise<IntakeToday | "cursor-missing"> {
     const lineage = await this.reader.activeBuild(input.kind);
     const buildId = lineage?.buildId ?? null;
-    const scope = { kind: input.kind, buildId, window };
+    const scope = { kind: input.kind, buildId, window, eligibilityAreaIds: input.eligibilityAreaIds };
     const overview = await this.reader.overview(scope);
     const base = { kind: input.kind, day, asOf: window.asOf, lineage, overview };
     // 활성 build가 없으면 줄이 없다. run이 끝나도 build 전에는 화면 줄이 생기지 않는다(05 §5.5). 쪽 키를 보냈다면 그 줄도 없다.
