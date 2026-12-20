@@ -1,5 +1,6 @@
 /** @module 책임: 읽은 오늘 수집을 공개 응답 `IntakeTodayV1Response`로 옮기는 presenter다(ADR 0045, 05 §5.5). */
 import {
+  CODE_SCHEME_NAMES,
   moneyCodec,
   type IntakeTodayNoticeRow,
   type IntakeTodayResultRow,
@@ -80,6 +81,16 @@ export function toIntakeTodayResponse(
       lineage: martBuildLineageWire(today.lineage),
       calculationVersion: INTAKE_TODAY_CALCULATION_VERSION,
       sampleCount: today.overview.sampleCount,
+      // 거름 기준은 참가제한지역 거름을 보낸 요청에만 싣는다 — 옛 web이 모르는 key를 받지 않는다(time-and-value-contracts §7).
+      ...(today.overview.eligibility === null
+        ? {}
+        : {
+          eligibility: {
+            scheme: CODE_SCHEME_NAMES.eligibilityArea,
+            areaCount: today.overview.eligibility.areaCount,
+            unobservedCount: today.overview.eligibility.unobservedCount,
+          },
+        }),
     },
   };
   // 줄 갈래는 요청 갈래 하나다. reader가 갈래마다 다른 mart를 읽으므로 다른 갈래 줄이 섞이면 adapter 결함이다.

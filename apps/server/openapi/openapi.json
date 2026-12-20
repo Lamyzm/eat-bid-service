@@ -9852,6 +9852,29 @@
         ],
         "type": "object"
       },
+      "IntakeTodayEligibilityFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "areaCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "scheme": {
+            "enum": [
+              "eat:eligibility-area"
+            ],
+            "type": "string"
+          },
+          "unobservedCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "scheme",
+          "areaCount",
+          "unobservedCount"
+        ],
+        "type": "object"
+      },
       "IntakeTodayKind": {
         "enum": [
           "notices",
@@ -9872,6 +9895,13 @@
           },
           "day": {
             "$ref": "#/components/schemas/KstDateText"
+          },
+          "eligibility": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntakeTodayEligibilityFilter"
+              }
+            ]
           },
           "lineage": {
             "additionalProperties": false,
@@ -23545,6 +23575,18 @@
                   "$ref": "#/components/schemas/PositiveBigintText"
                 }
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "eligibilityArea",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "type": "array"
             }
           },
           {
