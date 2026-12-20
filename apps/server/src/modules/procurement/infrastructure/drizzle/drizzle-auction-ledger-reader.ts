@@ -75,6 +75,19 @@ export function windowPredicate(column: SQL, window: AuctionLedgerWindow): SQL {
 }
 
 /**
+ * 명단 한 회차의 하한 위 최저 투찰률과 하한 위 업체 수다. 장부 회차 사실과 결과 기간 집계가 같은 식으로 센다 — 두 곳이 따로 쓰면 같은
+ * 회차의 낙찰이 두 화면에서 갈린다(#1174).
+ */
+export function validBidColumns(bid: SQL, floorRate: SQL): SQL {
+  return sql`
+                 -- 낙찰자는 개찰 1순위(RNK)가 아니라 하한 이상 투찰 중 가장 낮은 투찰이다. 투찰률 축에서 나눗셈 없이 가린다.
+                 min(${bid}.bid_rate) filter (where ${usableRate(bid)} and ${bid}.bid_rate >= ${floorRate}) as lowest_valid_rate,
+                 -- 단독입찰 판정은 줄이 아니라 업체 수로 한다. 한 업체가 두 줄을 내도 혼자 들어온 공고다.
+                 count(distinct ${bid}.supplier_party_id)
+                   filter (where ${usableRate(bid)} and ${bid}.bid_rate >= ${floorRate})::integer as valid_supplier_count`;
+}
+
+/**
  * 단독입찰 처리 방법을 회차마다 lateral로 읽는 조각이다. 회차가 적은 경로(사업장별·기관별)에 쓴다. 회차가 수백을 넘는 경로는
  * 같은 규칙을 집합으로 읽는 `latestSoloBidCte`를 쓴다 — `auction_attempt_id` 색인이 없어 lateral 한 번이 표를 훑는다.
  */
@@ -174,12 +187,7 @@ export function ledgerRoundsCte(
         from ${selectedRounds}
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
         cross join lateral (
-          select count(*)::integer as bidder_count,
-                 -- 낙찰자는 개찰 1순위(RNK)가 아니라 하한 이상 투찰 중 가장 낮은 투찰이다. 투찰률 축에서 나눗셈 없이 가린다.
-                 min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= summary.floor_rate) as lowest_valid_rate,
-                 -- 단독입찰 판정은 줄이 아니라 업체 수로 한다. 한 업체가 두 줄을 내도 혼자 들어온 공고다.
-                 count(distinct bid.supplier_party_id)
-                   filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= summary.floor_rate)::integer as valid_supplier_count
+          select count(*)::integer as bidder_count, ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
             from core.bid_submission bid
            where bid.auction_revision_id = summary.auction_revision_id
              and bid.opened_at = summary.opened_at
@@ -323,13 +331,13 @@ function winnerPartyOf(row: Omit<FactRow, "supplier_party_id">): AuctionLedgerFa
 }
 
 /** 체계 밖 코드가 오면 모름으로 읽는다. 새 코드의 뜻을 허용함·허용안함 어느 쪽으로도 추측하지 않는다(AGENTS 3). */
-function soloBidOf(code: string | null): AuctionLedgerFactRecord["soloBid"] {
+export function soloBidOf(code: string | null): AuctionLedgerFactRecord["soloBid"] {
   if (code === SOLO_BID_ALLOWED) return "allowed";
   if (code === SOLO_BID_NOT_ALLOWED) return "not-allowed";
   return null;
 }
 
-function awardDecisionOf(row: Omit<FactRow, "supplier_party_id">): AuctionLedgerFactRecord["awardDecision"] {
+export function awardDecisionOf(row: Pick<FactRow, "award_supplier_party_id" | "award_rate">): AuctionLedgerFactRecord["awardDecision"] {
   const rate = observedBidRateValue(row.award_rate);
   if (row.award_supplier_party_id === null || rate === null) return null;
   return { supplierPartyId: bigintValue(row.award_supplier_party_id), awardedRate: rate };

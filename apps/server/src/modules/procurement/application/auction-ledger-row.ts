@@ -148,7 +148,8 @@ export function sameRate(left: string, right: string): boolean {
 /**
  * 결과는 관측을 먼저, 계산을 나중에 읽는다(AGENTS 3).
  *
- * 1. eaT가 낸 낙찰 결정이 이 revision에 관측돼 있으면 그것이 결과다. 하한 위 최저는 최저가(003) 공고의 근사일 뿐이고, 적격심사
+ * 1. eaT가 낸 낙찰 결정이 이 revision에 관측돼 있으면 그것이 결과다. 결과 기간 집계 reader는 이 순서에 기대어 결정이 있는 회차의 명단을
+ *    훑지 않는다(#1174) — 이 단계 앞에 명단 칸을 읽는 판정을 넣으면 그 reader도 함께 고친다. 하한 위 최저는 최저가(003) 공고의 근사일 뿐이고, 적격심사
  *    공고·1순위 포기로 승계된 공고는 명단 열로 낙찰자를 설명하지 못한다(최저가 공고에서도 하한 위 최저가 지고 다른 업체가 낙찰된
  *    회차가 관측됐다, EAT-200). 관측된 결정을 계산으로 덮으면 우리 해석이 원천 사실을 이긴다.
  * 2. 결정이 관측되지 않았으면 계산한다. 하한율을 모르거나 명단을 관측하지 못했으면 하한 위가 무엇인지 모르므로 가리지 않는다.
@@ -177,15 +178,24 @@ export function roundOutcomeOf(fact: LedgerRoundOutcomeFacts): LedgerOutcome {
   return { state: "awarded", winning: valueOf(fact.lowestValidRate, fact) };
 }
 
+/**
+ * 줄 하나의 결과(회차 결과와 이 업체의 투찰)를 정하는 칸이다. 화면 칸(기관·제목·명단 줄 수)은 들지 않는다 — 결과 기간 집계는 이 칸만 읽어
+ * 장부 줄과 같은 판정을 받는다(#1174).
+ */
+export type LedgerResultFacts = LedgerRoundOutcomeFacts & Pick<
+  AuctionLedgerFactRecord,
+  "supplierPartyId" | "ownBidCount" | "ownLowestRate" | "ownLowestValidRate"
+>;
+
 /** 낙찰은 결과 판정과 같은 길로 가린다 — 결과가 낙찰이 아니면 이 업체도 낙찰이 아니다. */
-function wonBy(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): boolean {
+function wonBy(fact: LedgerResultFacts, outcome: LedgerOutcome): boolean {
   if (outcome.state !== "awarded") return false;
   if (fact.awardDecision !== null) return fact.awardDecision.supplierPartyId === fact.supplierPartyId;
   // 한 업체가 여러 줄을 냈으면 가장 낮은 줄이 하한 아래여도 다른 줄이 하한 위 최저일 수 있다. 낙찰은 하한 위 줄로 가린다.
   return fact.ownLowestValidRate !== null && fact.lowestValidRate !== null && sameRate(fact.ownLowestValidRate, fact.lowestValidRate);
 }
 
-function ownOf(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): LedgerOwnBid | null {
+function ownOf(fact: LedgerResultFacts, outcome: LedgerOutcome): LedgerOwnBid | null {
   if (fact.ownBidCount === 0) return null;
   const rate = fact.ownLowestRate;
   return {
@@ -299,8 +309,14 @@ export function beforePassOf(
 export type LedgerRowFacts = Omit<AuctionLedgerRowRecord, "registeredBusinessId" | "eatbid" | "winner" | "beforePass" | "replay">;
 
 export function ledgerRowFacts(fact: AuctionLedgerFactRecord): LedgerRowFacts {
+  const { outcome, own } = ledgerResultOf(fact);
+  return { ...roundRowFacts(fact, outcome), own };
+}
+
+/** 줄 하나의 회차 결과와 이 업체의 투찰이다. 장부 줄(`ledgerRowFacts`)과 결과 기간 집계가 이 한 길로 판정한다. */
+export function ledgerResultOf(fact: LedgerResultFacts): Pick<LedgerRowFacts, "outcome" | "own"> {
   const outcome = roundOutcomeOf(fact);
-  return { ...roundRowFacts(fact, outcome), own: ownOf(fact, outcome) };
+  return { outcome, own: ownOf(fact, outcome) };
 }
 
 /**
