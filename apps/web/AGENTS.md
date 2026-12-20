@@ -19,12 +19,10 @@
 - 목표 모듈 경계와 의존 방향은 [ADR 0023](../../docs/adr/0023-nextjs-web-modular-boundaries.md)과
   [Frontend application foundation](../../docs/architecture/frontend-application-foundation.md)을 따른다.
 - 현재 manifest와 frozen lock은 Next.js `16.4.6`, React/React DOM `19.2.8`, TypeScript `5.9.3`,
-  TanStack Query `5.102.8`, TanStack Form `1.33.5`, Tailwind CSS `4.3.3`을 사용한다. Tailwind v5를
-  가정하지 않고 stable v4 lane을 유지한다.
-- `typedRoutes: true`와 `next typegen && tsc --noEmit`을 사용한다. route 오류를 `as Route`, `as any` 또는
-  `string` widening으로 숨기지 않는다.
-- React Compiler는 annotation mode이며 아직 opt-in source가 없다. 첫 `"use memo"`에는 동작 regression과
-  전후 성능 증거가 필요하다. Rust compiler path는 별도 감사 전까지 활성화하지 않는다.
+  TanStack Query `5.102.8`, TanStack Form `1.33.5`, Tailwind CSS `4.3.3`을 사용한다(Tailwind는 v4 유지).
+- `typedRoutes: true`와 `next typegen && tsc --noEmit`을 쓴다. route 오류를 `as Route`·`as any`·`string` widening으로 숨기지 않는다.
+- React Compiler는 annotation mode이고 opt-in source가 없다. 첫 `"use memo"`에는 regression·전후 성능 증거가 필요하다. Rust
+  compiler path는 감사 전까지 켜지 않는다.
 - Cache Components는 [ADR 0028](../../docs/adr/0028-cache-components-and-self-hosted-cache.md) 조건 아래 켜져
   있다. `cookies()`·`headers()`·`params`·`searchParams`는 Suspense 안 loader에서만 await하고, root layout과
   shell은 static을 유지한다. `export const instant = false`는 legacy `/dashboard` layout과 공개 `/s/[token]`에만 두며
@@ -122,16 +120,16 @@
 
 - `loading.tsx`는 sibling 화면 전용 `ScreenSkeleton` 하나만 반환한다. 실제 화면과 skeleton은 같은 frame과
   section 순서를 공유하며 refetch·mutation을 최초 route loading으로 위장하지 않는다.
-- 403·404·사라진 cursor·연결 안 된 사업장처럼 화면이 할 말이 정해진 실패는 예외가 아니라 union의 한 갈래다. 위 "`use cache`
-  read 함수" 줄의 까닭(경계를 넘은 예외는 class를 잃는다) 때문이다. `notFound()`로 갈 것은 union을 받은 화면이 부른다.
+- 403·404·사라진 cursor·연결 안 된 사업장처럼 화면이 할 말이 정해진 실패는 예외가 아니라 union의 한 갈래다(경계를 넘은 예외는
+  class를 잃는다). `notFound()`로 갈 것은 union을 받은 화면이 부른다.
 - 5xx·시간 초과·계약 위반처럼 화면이 할 말이 없는 실패만 던진다. 던진 오류는 가장 가까운 `error.tsx`가 받으므로 화면 route마다
   `error.tsx`를 두고, 화면과 같은 틀(`XxxFrame` 또는 뼈대와 같은 `PageFrame`·`PageHeader`) 안에 실패 한 덩이만 그린다. route
   group(`(workspace)`·`(admin)`)의 메뉴·탭은 layout에 있으므로 `error.tsx`가 있으면 남고, 없으면 오류가 `global-error.tsx`까지 올라가 셸째 갈린다.
-- 실패·빈 칸의 문장은 `@eatbid/state-words` 상태 사전에서 가져온다. 화면에서 실패 문장을 새로 짓지 않는다.
+- 실패·빈 칸의 문장은 `@eatbid/state-words` 상태 사전에서 가져오고 화면에서 새로 짓지 않는다.
 - 화면 안에서 브라우저가 다시 읽는 값(TanStack Query)은 `isPending`·`isError`를 화면에서 곧장 가르지 않고, hook이 위와 같은
   `{ kind }` union으로 바꿔 돌려준다(본보기 `/work`의 `use-firm-search.ts`).
-- Suspensive(`AsyncBoundary`·`useSuspenseQuery`)와 자체 화면 캐시는 들이지 않는다. 앞의 것은 실패를 던져 경계가 받는 방식이라
-  예상된 실패를 값으로 돌려야 하는 `use cache` 경계와 맞지 않고, 뒤의 것은 Cache Components(ADR 0028)가 다시 연 route를 이미 보존한다.
+- Suspensive(`AsyncBoundary`·`useSuspenseQuery`)와 자체 화면 캐시는 들이지 않는다(실패를 값으로 돌리는 `use cache` 경계와 맞지 않고,
+  다시 연 route는 Cache Components가 보존한다).
 
 ## 화면과 코드
 
@@ -172,6 +170,8 @@
   `text-[Npx]`와 `w-[Npx]`·`max-w-[…]` 같은 임의 값을 새로 쓰지 않는다.
 - 화면은 `PageFrame`·`PageHeader`(`@/shared/ui/page-frame`)로 시작하고 뼈대도 같은 틀을 쓴다. 폭은 `width` 하나로 고른다(screen-system §4). 누르는 것은 `Button` 또는
   `pressable`을 쓰고, 토스트·숫자 표기·폼은 §9.4 표의 주인 파일만 쓴다.
+- 모든 부품은 shadcn(`shared/ui`)이다. 손 부품(native `<select>`·`role=radio` span)·Base UI 직접 import·트리거 안 두 번째 화살표는
+  `lint:web-boundaries`가, 손 커서·hover·초점·흔들림 0·누를 때 100ms 멈춤은 `test:e2e:guards`가, 첫 접속 예산은 `test:e2e:first-visit`이 막는다(#1166).
 - 옛 위반은 폴더 꼴과 같은 기준 목록에서 줄어들기만 한다. 화면 글은 `pnpm copy:lint`가 따로 본다.
 
 ## 화면 글
@@ -245,5 +245,4 @@ pnpm --filter @eatbid/web test:e2e:foundation
 pnpm --filter @eatbid/web build
 ```
 
-빌드가 필요하지 않은 문서·문구 변경에 전체 build를 의례적으로 강제하지 않는다. 실행한 명령과
-실행하지 못한 검증은 PR evidence에 정확히 남긴다.
+문서·문구 변경에 전체 build를 의례로 강제하지 않는다. 실행한·못 한 검증은 PR evidence에 남긴다.
