@@ -53,7 +53,10 @@ describe('업체 장부 표', () => {
       expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('최근 투찰 공고');
       expect(screen.getByRole('alert')).toBeTruthy();
       expect(screen.queryByRole('table')).toBeNull();
-      expect(screen.getByRole('link', { name: '성적 보기' })).toBeTruthy();
+      // 성적 보기는 이 업체의 운영 성적 화면으로 간다. 옛 성적 화면의 `?firm=`으로 가지 않는다.
+      expect(screen.getByRole('link', { name: '성적 보기' }).getAttribute('href')).toBe(
+        '/admin/firms/7/review'
+      );
       screen.unmount();
     }
   });

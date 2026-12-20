@@ -7,53 +7,22 @@
  */
 'use client';
 import { useQueryStates } from 'nuqs';
-import { useId, useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 
 import { recordOperatorRecentFirm } from '@/api/operator';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList
-} from '@/shared/ui/combobox';
-import { controlPillClass } from '@/shared/ui/control-pill';
-import { Icons } from '@/shared/ui/icons';
 import { notifyFailure } from '@/shared/ui/notify';
 import { Spinner } from '@/shared/ui/spinner';
 
-import { firmSearchMaxLength, useFirmSearch } from '../hooks/use-firm-search';
 import { firmSearchParsers } from '../utils/firm-search';
-import { popupEmptyText } from '../utils/firm-search-popup';
-import type { FirmChip, FirmOption } from '../utils/firm-text';
-
-function FirmOptionText({ option }: { readonly option: FirmOption }) {
-  return (
-    <span className='grid min-w-0 gap-0.5'>
-      <span className='truncate text-body font-bold'>
-        {option.name}
-        {option.businessNumber === null ? null : (
-          <span className='ml-2 text-label font-semibold text-muted-foreground tabular-nums'>
-            {option.businessNumber}
-          </span>
-        )}
-      </span>
-      {option.latest === null ? null : (
-        <span className='truncate text-label text-muted-foreground'>{option.latest}</span>
-      )}
-    </span>
-  );
-}
+import type { FirmChip } from '../utils/firm-text';
+import { FirmSearchCombobox } from './firm-search-combobox';
 
 /**
  * 제목 줄 오른쪽에 선다. 따로 한 줄을 차지하면 첫 화면에 드는 공고 줄이 폭마다 한 줄씩 밀린다(#241 정본, 2026-12-05 e2e 측정).
  */
 export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
-  const id = useId();
-  const pill = useRef<HTMLSpanElement>(null);
   const [pending, startTransition] = useTransition();
   const [{ firm }, setSearch] = useQueryStates(firmSearchParsers, {
     shallow: false,
@@ -61,11 +30,7 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
     scroll: false,
     startTransition
   });
-  const [text, setText] = useState('');
   const [recording, setRecording] = useState(false);
-  const search = useFirmSearch(text);
-  const options = search.kind === 'found' ? search.options : [];
-  const emptyText = popupEmptyText(search, text);
 
   // 남긴 뒤에 주소를 바꾼다. 주소가 바뀌면 서버가 칩 줄을 다시 읽으므로, 먼저 남겨야 고른 업체가 칩 맨 앞에 선다. 남기지 못해도
   // 둘러보기는 연다 — 칩은 다시 찾는 편의일 뿐이다.
@@ -74,7 +39,6 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
   // 아닌 쪽으로 간다.
   const choose = async (firmId: string) => {
     if (recording) return;
-    setText('');
     setRecording(true);
     try {
       await recordOperatorRecentFirm(firmId);
@@ -103,58 +67,7 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
       <span className='flex size-4 shrink-0 items-center justify-center'>
         {busy ? <Spinner className='text-muted-foreground' /> : null}
       </span>
-      <Combobox
-        items={options.map((option) => option.firmId)}
-        // 후보는 서버가 이미 골랐다. 화면이 다시 거르면 사업자번호로 찾은 후보가 이름에 그 숫자가 없어 사라진다.
-        filter={null}
-        value={null}
-        inputValue={text}
-        onInputValueChange={(next, details) => {
-          // 항목을 누르면 Base UI가 칸을 그 항목 글로 채우려 한다. 칸은 사람이 적은 글만 따른다.
-          if (details.reason === 'input-change' || details.reason === 'input-clear') setText(next);
-        }}
-        onValueChange={(next: string | null) => {
-          if (next !== null) void choose(next);
-        }}
-      >
-        <span
-          ref={pill}
-          className={cn(
-            controlPillClass,
-            'h-10 w-full min-w-0 gap-2 px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 sm:w-64 sm:shrink-0'
-          )}
-        >
-          <Icons.search aria-hidden className='size-4 shrink-0 text-muted-foreground' />
-          <label
-            htmlFor={`${id}-firm`}
-            className='text-label whitespace-nowrap text-muted-foreground'
-          >
-            업체 검색
-          </label>
-          <ComboboxInput
-            id={`${id}-firm`}
-            placeholder='사업자번호나 이름'
-            maxLength={firmSearchMaxLength}
-            autoComplete='off'
-            className='h-full min-w-0 border-0 bg-transparent px-0 text-body focus-visible:ring-0'
-          />
-        </span>
-        {/* 팝업은 글자 자리가 아니라 알약에 맞춰 선다. 안 그러면 왼쪽 선이 라벨 너비만큼 어긋난다. */}
-        <ComboboxContent anchor={pill} className='w-96'>
-          {/* 후보가 있으면 빈 자리 글을 아예 그리지 않는다. 숨은 채로 두면 팝업 머리에 빈 띠가 남는다. */}
-          {emptyText === null ? null : <ComboboxEmpty>{emptyText}</ComboboxEmpty>}
-          <ComboboxList className='max-h-80 overflow-y-auto'>
-            {(firmId: string) => {
-              const option = options.find((entry) => entry.firmId === firmId);
-              return option === undefined ? null : (
-                <ComboboxItem key={firmId} value={firmId} className='py-2'>
-                  <FirmOptionText option={option} />
-                </ComboboxItem>
-              );
-            }}
-          </ComboboxList>
-        </ComboboxContent>
-      </Combobox>
+      <FirmSearchCombobox onChoose={(firmId) => void choose(firmId)} />
       {recent.length === 0 ? null : (
         <div
           role='group'

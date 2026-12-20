@@ -9,23 +9,29 @@ import type { ReactNode } from 'react';
 
 import { ForbiddenNotice } from '@/capabilities/account';
 import {
+  CheckPanel,
+  hiddenWhilePresenting,
+  PresentationOff,
+  ValueKindChips
+} from '@/capabilities/operator-firm-review';
+import {
+  BusinessReportHead,
+  BusinessReportTable
+} from '@/entities/auction-ledger/components/business-report';
+import { MonthTrend } from '@/entities/auction-ledger/components/month-trend';
+import {
   NoBusinessNotice,
   UnobservedFirmNotice
 } from '@/entities/business/components/business-notices';
 import { cn } from '@/shared/lib/cn';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
-import { CheckPanel } from '../_check/components/check-panel';
+import { CheckCustomRange } from '../_check/components/check-custom-range';
 import { BusinessPicker } from '../_business/components/business-picker';
 import { FirmHeadLine } from '../_firm/components/firm-head';
-import { PresentationOff } from '../_firm/components/presentation';
-import { ValueKindChips } from '../_firm/components/value-kind-chips';
-import { hiddenWhilePresenting } from '../_firm/utils/presenting';
-import { BusinessReportHead, BusinessReportTable } from '../_report/components/business-report';
 import { MonthlyReport } from '../_monthly/components/monthly-report';
 import { ReportMonthPicker } from '../_monthly/components/report-month-picker';
 import { MonthTable } from '../_trend/components/month-table';
-import { MonthTrend } from '../_trend/components/month-trend';
 import type { BusinessBoard, ReviewBoard, ReviewView } from '../load-review-page';
 import { ReviewFrame } from './review-frame';
 import './review-screen.css';
@@ -124,6 +130,7 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
             key={view.focus.head.firmId}
             check={view.focus.check}
             range={view.focus.checkRange}
+            customRange={<CheckCustomRange range={view.focus.checkRange} />}
           />
           <div className={view.focus.check.kind === 'scored' ? hiddenWhilePresenting : undefined}>
             <BusinessCard board={view.focus.board} view={view} />
