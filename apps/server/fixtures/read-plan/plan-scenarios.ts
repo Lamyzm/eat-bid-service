@@ -80,6 +80,7 @@ import {
   DrizzleReplayValueReader,
   replayRoundsQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
+import { DrizzleReplayAuctionFactReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-replay-auction-fact-reader";
 import {
   businessAreaQuery,
   DrizzleBusinessAreaReader,
@@ -602,6 +603,12 @@ export const planScenarios: readonly PlanScenario[] = [
         .read({ supplierPartyIds: [samples.supplierPartyId], auctionAttemptIds: [samples.auctionAttemptId] });
       await database.execute(replayRoundsQuery(1n, [samples.supplierPartyId], [samples.auctionAttemptId]));
     },
+  },
+  {
+    reader: procurement("drizzle-replay-auction-fact-reader.ts"),
+    name: "상세 eatbid 줄 — 회차 사실",
+    // 활성 회차 요약을 PK(build, 회차)로 읽는다. 상세가 이번 회차와 분석판 지난 회차를 함께 묻는 꼴이다(#1175).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleReplayAuctionFactReader().find(snapshot, [samples.auctionAttemptId])),
   },
   {
     reader: procurement("drizzle-business-area-reader.ts"),

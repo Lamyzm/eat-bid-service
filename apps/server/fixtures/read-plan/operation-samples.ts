@@ -139,6 +139,17 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 공고 상세는 값 모델 목록(ADR 0124)까지 받는다.
   getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["value-models"] } }),
   getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  // 상세 eatbid 줄(#1175)이 보내는 가장 무거운 꼴이다: 가장 바쁜 업체에 이번 회차·열린 공고와 분석판 지난 회차를 한 번에 묻는다.
+  getMyAuctionReplayValues: (context) => ({
+    query: {
+      businessId: id(context.businessIds[0] ?? 0n),
+      auctionId: [...new Set([
+        id(context.samples.auctionAttemptId),
+        id(context.openAttemptId),
+        ...context.observationAttempts.map((attempt) => attempt.attemptId),
+      ])].slice(0, 100),
+    },
+  }),
   getMyOrganizationRecord: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   getBusinessAreaAnalysis: (context) => ({
     path: { businessId: id(context.businessIds[0] ?? 0n) },
