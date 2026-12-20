@@ -92,8 +92,9 @@ metadata:
   name: eatbid-monitoring-read-applications
   namespace: argocd
 rules:
+  # appprojects는 sync window를 읽으려고 받는다. 창이 미루는 동안의 OutOfSync를 사고로 읽지 않는다(ADR 0087).
   - apiGroups: [argoproj.io]
-    resources: [applications]
+    resources: [applications, appprojects]
     verbs: [get, list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
