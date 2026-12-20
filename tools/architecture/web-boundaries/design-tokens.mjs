@@ -1,7 +1,7 @@
 /**
  * @module 책임: Web 화면 토대(#240)를 우회하는 글자값을 찾는다 — 초록 계열 클래스, 토큰 파일 밖 색 글자값, 테마 파일 수, 임의 글자
  * 크기·임의 폭, 가운데 정렬로 화면 틀을 손으로 다시 짓는 자리, 토스트·숫자 표기·폼(판정은 `form-owner.mjs`)의 주인 밖 사용, 규칙이 생기지 않는 `aria-current:`
- * 단축 변형, OS 움직임 줄이기에 따른 분기. 옛 화면의 위반은 기준 목록에서
+ * 단축 변형, OS 움직임 줄이기에 따른 분기, 감싸는 곳이 하나인 라이브러리(조사·굴러가는 숫자·움직임)의 직접 import. 옛 화면의 위반은 기준 목록에서
  * 줄어들기만 하고(ADR 0075 방식), 주인이 하나인 규칙과 테마 수는 예외 없이 판정한다.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -22,6 +22,7 @@ export const DESIGN_TOKEN_RULES = Object.freeze({
   NUMBER_FORMAT_OWNER: "number-format-owner",
   ARIA_CURRENT_SHORTHAND: "aria-current-shorthand",
   REDUCED_MOTION: "reduced-motion-branch",
+  LIBRARY_OWNER: "library-owner",
 });
 
 // 옛 화면에 이미 있는 위반은 그 화면을 지울 때 함께 사라진다. 지울 화면을 손보지 않으려고 기준 목록에 싣는다.
@@ -47,6 +48,35 @@ const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/
 // `@base-ui/react` 루트는 Toast를 다시 내보내므로 루트 import도 같은 입구로 본다. shadcn 부품은 모두 하위 경로(`@base-ui/react/dialog` 등)를 쓴다.
 const TOAST_SPECIFIER = /^(?:sonner(?:\/.*)?|@base-ui\/react(?:\/toast)?|@\/shared\/ui\/toast(?:-manager)?|\.\/toast(?:-manager)?)$/;
 const NUMBER_FORMAT_OWNER = "apps/web/src/shared/lib/number-format.ts";
+// 감싸는 곳이 하나인 라이브러리(ADR 0129 결정 5). 화면이 직접 부르면 감싼 곳이 지키는 규칙 — 받침을 손으로 가리지 않음, 숫자 표기의 주인
+// 하나, provider는 화면 layout만 올림 — 을 건너뛴다. 주인 목록이 빈 줄은 들이지 않기로 한 라이브러리다(lucide-react: 아이콘 registry가
+// 둘이 된다). 라이브러리의 하위 경로와 안쪽 패키지(framer-motion·number-flow)도 같은 입구로 본다.
+const LIBRARY_OWNERS = Object.freeze([
+  {
+    specifier: /^es-hangul(?:\/.*)?$/,
+    owners: new Set(["apps/web/src/shared/lib/josa.ts"]),
+    reason: "es-hangul은 shared/lib/josa.ts 하나로만 씁니다. 이름 뒤 조사는 withJosa·pickJosa로 붙입니다.",
+  },
+  {
+    specifier: /^(?:@number-flow\/react|number-flow)(?:\/.*)?$/,
+    owners: new Set(["apps/web/src/shared/ui/flow-number.tsx"]),
+    reason: "굴러가는 숫자는 shared/ui/flow-number.tsx의 FlowNumber 하나로만 그립니다. 표기는 number-format이 정합니다.",
+  },
+  {
+    specifier: /^(?:motion|framer-motion|motion-dom|motion-utils)(?:\/.*)?$/,
+    owners: new Set([
+      "apps/web/src/shared/ui/motion.tsx",
+      "apps/web/src/shared/ui/motion-features-animation.ts",
+      "apps/web/src/shared/ui/motion-features-layout.ts",
+    ]),
+    reason: "움직임은 shared/ui/motion.tsx의 MotionProvider·m·AnimatePresence로만 씁니다. provider는 화면 layout이 올립니다.",
+  },
+  {
+    specifier: /^lucide-react(?:\/.*)?$/,
+    owners: new Set(),
+    reason: "lucide-react는 들이지 않습니다. 아이콘은 @/shared/ui/icons registry 하나이고, 없는 그림만 그 registry에 Lucide 경로로 더합니다.",
+  },
+]);
 
 const GREEN_CLASS = /(?:^|[\s:'"`!(])(?:bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|accent|caret|shadow|placeholder)-(?:green|emerald|lime|teal)-/;
 // 색 글자값: #rgb·#rgba·#rrggbb·#rrggbbaa와 색 함수. 앞뒤가 낱말 글자면 색이 아니라 이름(`#add-button`)이다.
@@ -88,6 +118,19 @@ function scanTypeScript(file, text) {
     }
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
       imports.push(node.arguments[0].text);
+      return;
+    }
+    // `require('x')`·`import x = require('x')`·타입 자리의 `import('x').T`도 같은 입구다. 감싸는 곳 규칙이 이 길로 새지 않게 함께 모은다.
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "require" && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
+      imports.push(node.arguments[0].text);
+      return;
+    }
+    if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteralLike(node.moduleReference.expression)) {
+      imports.push(node.moduleReference.expression.text);
+      return;
+    }
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      imports.push(node.argument.literal.text);
       return;
     }
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) strings.push(node.text);
@@ -142,6 +185,8 @@ export function designTokenFindings(root, sourceRoot) {
     if (scanned.strings.some((value) => ARIA_CURRENT_SHORTHAND.test(value))) add(DESIGN_TOKEN_RULES.ARIA_CURRENT_SHORTHAND, displayPath, "`aria-current:` 단축 변형은 값이 \"true\"일 때만 규칙이 생깁니다. `aria-[current=page]:`처럼 값을 적으십시오(page·date·step에는 단축이 아무것도 칠하지 않습니다).");
     formFiles.push({ displayPath, facts: scanned.form });
     if (!TOAST_OWNERS.has(displayPath) && scanned.imports.some((specifier) => TOAST_SPECIFIER.test(specifier))) add(DESIGN_TOKEN_RULES.TOAST_OWNER, displayPath, "토스트는 shared/ui/notify.ts 하나로만 띄웁니다. 누른 자리에서 보이는 결과(복사됨·저장됨)는 그 자리가 말합니다.");
+    for (const library of LIBRARY_OWNERS)
+      if (!library.owners.has(displayPath) && scanned.imports.some((specifier) => library.specifier.test(specifier))) add(DESIGN_TOKEN_RULES.LIBRARY_OWNER, displayPath, library.reason);
   }
   for (const finding of formOwnerFindings(formFiles)) add(DESIGN_TOKEN_RULES.FORM_OWNER, finding.path, finding.reason);
   return findings.sort((left, right) => codePointCompare(`${left.rule}\0${left.path}`, `${right.rule}\0${right.path}`));

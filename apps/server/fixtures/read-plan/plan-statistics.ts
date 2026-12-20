@@ -52,8 +52,82 @@ function quoted(qualified: string): string {
   return `"${schema}"."${table}"`;
 }
 
+/** PostgreSQL이 허용하는 열 통계 목표의 상한이다. ANALYZE 표본은 300 × 목표 = 300만 행까지 커진다. */
+const wholeTableStatisticsTarget = 10_000;
+const wholeTableSampleRows = 300 * wholeTableStatisticsTarget;
+
 /**
- * 합성 자료를 채운 뒤 owner 연결로 부른다. 열 고정 → ANALYZE → 행 수 교체 순서다. 교체 뒤에는 ANALYZE를 다시 돌리지 않는다
+ * ANALYZE가 표본으로 표 전체를 읽게 한다(#1199). ANALYZE는 300 × (그 표 열들의 통계 목표 중 최대) 행을 무작위로 뽑는다. 기본 목표
+ * 100이면 3만 행이라 그보다 큰 합성 표(개정본 3.9만, 2026 투찰 분할 47만)는 돌릴 때마다 다른 행을 뽑는다. 그러면 MCV와 히스토그램이
+ * 바뀌어, 줄의 0.1%뿐인 가장 바쁜 업체의 예상 행이 크게 흔들린다. 같은 자료에서 ANALYZE만 다시 돌려도 정렬 예상이 4.3만~8.6만 행으로
+ * 움직였고, CI에서는 12만 행이 나와 large-sort 문턱을 넘었다.
+ *
+ * 표본보다 큰 표마다 값이 기본 목표 이하 가짓수인 열(통화·역할 같은) 하나의 목표만 상한으로 올린다. 표본 크기는 열 목표 중 최대로
+ * 정해지지만 MCV·히스토그램의 칸 수는 열마다 자기 목표를 쓴다. 그래서 다른 열은 운영과 같은 기본 목표의 통계를 표 전체에서 셈해 매번
+ * 같다. 고른 열도 가짓수가 목표보다 적어, 목표가 100이든 10000이든 모든 값이 MCV에 들어 통계가 같다. 분할 부모에 걸면 자식 분할에도
+ * 내려가고, 부모의 상속 통계(자식 합산 표본)도 전체를 읽는다.
+ */
+async function sampleWholeTables(
+  owner: ReturnType<typeof postgres>,
+  statistics: ProductionStatistics,
+  presentColumns: ReadonlySet<string>,
+): Promise<void> {
+  const [setting] = await owner<{ target: number }[]>`select current_setting('default_statistics_target')::int as target`;
+  const defaultTarget = Number(setting?.target ?? 100);
+  const tables = await owner<{ relation: string; children: string[] }[]>`
+    select n.nspname || '.' || c.relname as relation,
+           array_remove(array_agg(cn.nspname || '.' || child.relname), null) as children
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      left join pg_inherits i on i.inhparent = c.oid
+      left join pg_class child on child.oid = i.inhrelid
+      left join pg_namespace cn on cn.oid = child.relnamespace
+     where c.relkind in ('r', 'p') and not c.relispartition and n.nspname in ('core', 'mart', 'app')
+     group by 1
+     order by 1`;
+  for (const { relation, children } of tables) {
+    const [counted] = await owner.unsafe<{ rows: number }[]>(`select count(*)::float8 as rows from ${quoted(relation)}`);
+    const rows = Number(counted?.rows ?? 0);
+    // 기본 표본보다 작은 표는 이미 전체를 읽는다.
+    if (rows <= 300 * defaultTarget) continue;
+    // 표본 상한보다 큰 표는 다시 무작위 표본이 된다. 합성 자료가 그만큼 자라면 조용히 흔들리지 않고 여기서 멈춘다.
+    if (rows > wholeTableSampleRows) {
+      throw new Error(`${relation}이 ${rows}행이라 ANALYZE 표본(${wholeTableSampleRows}행)이 표 전체를 못 읽는다 — 합성 자료를 줄인다`);
+    }
+    const known = [relation, ...children].map((name) => statistics.distinct[name] ?? {});
+    const column = await fewValuedColumn(owner, relation, known, presentColumns, defaultTarget);
+    await owner.unsafe(`alter table ${quoted(relation)} alter column "${column}" set statistics ${wholeTableStatisticsTarget}`);
+  }
+}
+
+/**
+ * 가짓수가 목표 이하인 열을 고른다. 후보는 운영 통계에서 서로 다른 값이 적은 열부터 보고(분할 부모는 자식 분할의 통계), 실제 가짓수는
+ * 합성 자료에서 센다. 운영과 합성의 값 분포가 달라도 판정은 합성 자료로 한다.
+ */
+async function fewValuedColumn(
+  owner: ReturnType<typeof postgres>,
+  relation: string,
+  known: readonly Readonly<Record<string, number>>[],
+  presentColumns: ReadonlySet<string>,
+  target: number,
+): Promise<string> {
+  const candidates = new Map<string, number>();
+  for (const columns of known) {
+    for (const [column, value] of Object.entries(columns)) {
+      if (value < 1 || value > target || !presentColumns.has(`${relation}.${column}`)) continue;
+      candidates.set(column, Math.min(value, candidates.get(column) ?? value));
+    }
+  }
+  const ordered = [...candidates].sort(([leftColumn, left], [rightColumn, right]) => left - right || leftColumn.localeCompare(rightColumn));
+  for (const [column] of ordered) {
+    const [counted] = await owner.unsafe<{ values: number }[]>(`select count(distinct "${column}")::int as values from ${quoted(relation)}`);
+    if (Number(counted?.values) <= target) return column;
+  }
+  throw new Error(`${relation}: 값이 ${target}가지 이하인 열이 없어 ANALYZE 표본을 표 전체로 넓힐 열을 고르지 못했다`);
+}
+
+/**
+ * 합성 자료를 채운 뒤 owner 연결로 부른다. 열 고정 → 표 전체 표본 → ANALYZE → 행 수 교체 순서다. 교체 뒤에는 ANALYZE를 다시 돌리지 않는다
  * (autovacuum도 표마다 끈다) — 돌리면 행 수가 축소 값으로 돌아간다.
  */
 export async function applyStatistics(owner: ReturnType<typeof postgres>, statistics: ProductionStatistics): Promise<void> {
@@ -79,6 +153,7 @@ export async function applyStatistics(owner: ReturnType<typeof postgres>, statis
       await owner.unsafe(`alter table ${quoted(relation)} alter column "${column}" set (n_distinct_inherited = ${value})`);
     }
   }
+  await sampleWholeTables(owner, statistics, presentColumns);
   await owner.unsafe("analyze");
   for (const [relation, tuples] of Object.entries(statistics.relations)) {
     if (!present.has(relation) || tuples === 0) continue;

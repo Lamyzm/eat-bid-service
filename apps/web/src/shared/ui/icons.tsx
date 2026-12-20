@@ -1,8 +1,13 @@
-/** @module 책임: 화면이 아이콘을 이름 하나로 고르도록 tabler 아이콘 registry를 한곳에 모은다. */
+/**
+ * @module 책임: 화면이 아이콘을 이름 하나로 고르도록 tabler 아이콘 registry를 한곳에 모은다. 시안(Lucide 선)과 모양이 다른 그림만 같은 registry에
+ * Lucide 경로로 더해 아이콘 가족을 하나로 둔다(ADR 0129 결정 5). 선 굵기 1.75는 `globals.css`의 `.tabler-icon` 한 줄이 모든 아이콘에 준다.
+ */
 import {
+  createReactComponent,
   IconAdjustmentsHorizontal,
   IconAlertCircle,
   IconAlertTriangle,
+  IconArrowLeft,
   IconArrowRight,
   IconBell,
   IconBold,
@@ -34,6 +39,7 @@ import {
   IconDeviceLaptop,
   IconDots,
   IconDotsVertical,
+  IconDownload,
   IconEdit,
   IconExternalLink,
   IconEye,
@@ -47,7 +53,6 @@ import {
   IconFolder,
   IconGripVertical,
   IconHelpCircle,
-  IconInbox,
   IconInfoCircle,
   IconItalic,
   IconLayoutDashboard,
@@ -102,10 +107,29 @@ import {
 
 export type Icon = React.ComponentType<IconProps>;
 
+/*
+ * Lucide 그림(https://lucide.dev). ISC License, Copyright (c) Lucide Icons and Contributors. Feather에서 온 그림은 MIT License,
+ * Copyright (c) 2013-present Cole Bemis. 원문: https://github.com/lucide-icons/lucide/blob/main/LICENSE
+ * tabler의 만드는 함수로 감싸 tabler 아이콘과 같은 속성(size·stroke·className)과 class(`tabler-icon`)를 갖게 한다.
+ */
+
+/** 빈 상태의 받은 편지함(Lucide `inbox`). tabler `inbox`는 네모난 상자라 시안의 쟁반 모양과 다르다. */
+const LucideInbox = createReactComponent('outline', 'lucide-inbox', 'LucideInbox', [
+  ['polyline', { points: '22 12 16 12 14 15 10 15 8 12 2 12', key: 'lucide-inbox-tray' }],
+  [
+    'path',
+    {
+      d: 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11',
+      key: 'lucide-inbox-body'
+    }
+  ]
+]);
+
 export const Icons = {
   // General
   alertCircle: IconAlertCircle,
   warning: IconAlertTriangle,
+  arrowLeft: IconArrowLeft,
   arrowRight: IconArrowRight,
   check: IconCheck,
   copy: IconCopy,
@@ -139,7 +163,7 @@ export const Icons = {
 
   // Layout
   dashboard: IconLayoutDashboard,
-  inbox: IconInbox,
+  inbox: LucideInbox,
   kanban: IconLayoutKanban,
   panelLeft: IconLayoutSidebar,
 
@@ -179,6 +203,7 @@ export const Icons = {
   add: IconPlus,
   edit: IconEdit,
   upload: IconUpload,
+  download: IconDownload,
   share: IconShare,
   login: IconLogin,
   logout: IconLogout,
