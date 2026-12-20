@@ -525,6 +525,12 @@ jobs:
       - name: 공고 상세 화면 검증
         if: matrix.extra == 'foundation-decision'
         run: pnpm --filter @eatbid/web test:e2e:decision
+      - name: 화면 결함 막기(커서·hover·초점·흔들림·누를 때 멈춤)
+        # #1166: 사장님이 12-20 운영에서 찾은 결함(cursor:auto 분절 단추, 화면 이동 때 머리띠 x 123→691px, 시도 바꿀 때 문서 높이
+        # 1307→1453px, `전체 N곳` 열 때 345ms 멈춤)을 프로덕션 build와 운영 규모 fixture(사업장 12곳·긴 목록)에서 잰다. dev 모드는
+        # 즉석 컴파일과 React 개발 검사가 메인 스레드를 잡아 숫자가 배포와 다르다. 옛 위반은 e2e/support/screen-guard-baseline.json.
+        if: matrix.extra == 'foundation-decision'
+        run: pnpm --filter @eatbid/web test:e2e:guards
       - name: 오늘 화면 폭별 밀림 검증
         # EAT-158: foundation·decision과 같은 dev 모드 fixture 서버라 비용이 같다(로컬 실측 8개 22.4초).
         # 화면 묶음 시험 파일에는 serial·beforeAll이 없어 시험 단위로 나눈다(--fully-parallel). 일꾼은 config대로 1이다.
@@ -545,6 +551,12 @@ jobs:
         # 다시 빌드해 가짜 eaT로 확인하므로 별도 job·컨테이너가 없다. 로컬 실측 +25초(55→80초).
         if: matrix.extra == 'cache-auth'
         run: pnpm --filter @eatbid/web test:e2e:auth
+      - name: 첫 접속 속도 예산(합성 운영 규모 DB·갓 띄운 서버)
+        # #1166: warm 측정은 증거가 아니다(#1162가 0.35초로 보고한 화면이 운영 첫 접속 8.8초). 일회용 PostgreSQL에 읽기 계획 검사와 같은
+        # 합성 운영 규모 자료를 채우고 사업장 10곳 계정으로, 갓 띄운 Nest와 프로덕션 build web에서 화면마다 캐시 빈 첫 접속을 한 번씩 잰다.
+        # 예산은 e2e/support/first-visit-budgets.ts가 소유한다. 위 인증 검증과 같은 Docker만 쓴다.
+        if: matrix.extra == 'cache-auth'
+        run: pnpm --filter @eatbid/web test:e2e:first-visit
       # 실패한 브라우저 검증은 locator 한 줄만 남기고 사라졌다. 2026-09-12에 같은 실패를 두고 로컬은
       # 초록이고 CI는 빨간 상태였는데, 화면이 그 순간 무엇이었는지 볼 방법이 없어 코드로 역추적해야 했다.
       # Playwright가 이미 만드는 trace와 화면 맥락을 올려 두면 다음 사람이 추측하지 않는다(EAT-201).

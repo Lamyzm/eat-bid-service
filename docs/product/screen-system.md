@@ -708,10 +708,16 @@ state로 표현하지 않는다.
 | 폼 | `@/shared/ui/form`의 `useAppForm`(TanStack Form, ADR 0023) — `form.FormFrame`·`form.SubmitButton`, 칸은 `field.TextField`·`field.TextareaField`(shadcn Field가 이름표·설명·오류·`aria-describedby`·`aria-invalid`를 잇는다). 검증은 계약 Zod를 쓰는 순수 판정 함수를 `validators.onSubmit`에 연결 | 날 `<form>`과 `@tanstack/react-form` import는 `shared/ui/form.tsx`뿐(`form-owner`, #868) |
 | 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 공식 `Empty` 조각 위에 선 판 안 한 덩이(그림 없이 왼쪽 정렬, 그림은 전체 화면 `StatePage`만), 구역·화면 두 크기, "다시 시도" 뒤 초점(#880) | — |
 | 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent` | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지 |
-| 화면 글 | `docs/product/ui-words.md` | `pnpm copy:lint` — 금지 말 사전, 질문형 문구 금지(사장님이 묻는 말의 자리인 펼침 머리 `<summary>`·정의 목록 머리 `<dt>` 안은 제외, #1099) |
+| 화면 글 | `docs/product/ui-words.md` | `pnpm copy:lint` — 금지 말 사전, 질문형 문구 금지(사장님이 묻는 말의 자리인 펼침 머리 `<summary>`·정의 목록 머리 `<dt>` 안은 제외, #1099), 내부어(`셈 밖`·`못담`, `copy-internal-word`)·건수 단위 `줄`(`copy-count-unit`) 금지(#1166) |
+| 부품 | 모두 shadcn(`apps/web/src/shared/ui`) | 화면의 native `<select>`·`role=radio·tab·option·menuitem…`를 단 손 부품(`hand-made-control`), Base UI·Radix·cmdk 직접 import(`control-primitive-import`), 스스로 화살표를 그리는 트리거 안 두 번째 화살표(`trigger-extra-arrow`) 금지(#1166) |
+| 누를 것의 상태 | 누를 것(`button`·`a`·`role=radio·tab·option·menuitem…`·`data-slot=*-trigger`)은 손 모양 커서, hover와 키보드 초점(`:focus-visible`)에서 모양이 바뀐다 | `test:e2e:guards`의 `screen-guards-pointer` — 프로덕션 build에서 화면마다 꼴별로 계산된 스타일을 잰다(#1166) |
+| 흔들림 | 화면을 옮겨 가는 동안 머리띠(틀 첫 칸) x와 보이는 폭이 그대로, 화면 안에서 고를 때 문서 높이가 그대로, CLS 0 | `screen-guards-stability` — 1366·2560에서 위 메뉴 넷을 돌고, 심화 분석 전국에서 시도를 바꾼다(#1166) |
+| 누를 때 멈춤 | 한 번 누를 때 100ms 넘는 long task 없음 | `screen-guards-interaction` — 사업장 10곳·긴 목록에서 넣을 공고 `전체 N곳`을 연다(#1166) |
+| 첫 접속 | 캐시 빈 첫 접속의 본문 완료(HTML·뼈대 걷힘·마지막 `/api` 응답·LCP 가운데 늦은 것) | `test:e2e:first-visit` — 합성 운영 규모 DB·갓 띄운 서버, 예산은 `apps/web/e2e/support/first-visit-budgets.ts`(#1166) |
 
 옛 화면의 위반은 ADR 0075처럼 줄어들기만 하는 목록(`tools/architecture/web-boundaries/folder-baseline.json`,
-`tools/architecture/web-copy/baseline.json`)에 있고 그 화면을 지울 때 함께 사라진다.
+`tools/architecture/web-copy/baseline.json`, 브라우저 검사는 `apps/web/e2e/support/screen-guard-baseline.json`)에 있고 그 화면을 지울 때
+함께 사라진다. 브라우저 검사 목록이 늘면 architecture gate의 `screen-guard-baseline`이, 고쳐서 사라진 열쇠는 e2e가 실패로 알린다.
 
 ### 9.5 chart interaction
 
