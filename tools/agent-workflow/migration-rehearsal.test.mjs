@@ -5,6 +5,7 @@ import test from "node:test";
 
 import { LOCK_BUDGET_MS } from "./migration-proof.mjs";
 import {
+  assertRehearsable,
   composeRecord,
   parseRehearsalOutput,
   readRehearsalRecord,
@@ -111,6 +112,7 @@ test("오류·다른 역할·끝 표식 없음·ROLLBACK 없음이면 기록으�
     [psqlOutput({ tail: ["ROLLBACK"] }), /ROLLBACK을 확인하지 못했습니다/u],
     [psqlOutput().split("\n").filter((line) => !line.includes("rehearsal end")).join("\n"), /끝 표식이 없습니다/u],
     ["Timing is on.\nBEGIN", /표식 줄을 찾지 못했습니다/u],
+    [psqlOutput({ blocks: [[INDEX, []]] }), /문장 시간 줄\(`Time: … ms`\)을 찾지 못했습니다/u],
   ];
   for (const [output, expected] of cases) assert.match(parseRehearsalOutput(output).problems.join("\n"), expected);
 });
@@ -159,4 +161,14 @@ test("시험의 lock_timeout과 잠금 문턱은 migration Job의 시도당 잠�
 
   assert.equal(seconds * 1000, LOCK_BUDGET_MS);
   assert.match(rehearsalScript([INDEX]), new RegExp(`set local lock_timeout = '${seconds}s';`, "u"));
+});
+
+test("트랜잭션 제어 문장이 든 SQL은 시험 스크립트를 만들지 않는다 — 운영 시험이 중간에 커밋되면 rollback이 되돌리지 못한다", async () => {
+  await assert.rejects(assertRehearsable([{ folder: "c", sql: `CREATE INDEX i ON core.x (a);\nCOMMIT;` }]), /트랜잭션 제어 문장/u);
+  await assert.rejects(assertRehearsable([{ folder: "s", sql: `SAVEPOINT a;` }]), /트랜잭션 제어 문장/u);
+  await assert.rejects(assertRehearsable([{ folder: "p", sql: `CREATE INDEX i ON` }]), /읽지 못해/u);
+  // 함수 본문(`$$`)이나 문자열 안의 COMMIT은 문장이 아니다.
+  await assert.doesNotReject(
+    assertRehearsable([INDEX, { folder: "f", sql: `CREATE FUNCTION app.f() RETURNS text AS $$ SELECT 'COMMIT' $$ LANGUAGE sql;` }]),
+  );
 });

@@ -82,6 +82,27 @@ export function rehearsalScript(migrations) {
   return `${lines.join("\n")}\n`;
 }
 
+/**
+ * 시험할 SQL에 트랜잭션을 끝내거나 여는 문장(`COMMIT`·`BEGIN`·`SAVEPOINT` 등)이 있으면 거부한다. 그런 문장이 있으면 운영 시험이
+ * 중간에 커밋돼 rollback이 되돌리지 못한다. 문자열·`$$` 본문을 속지 않게 운영과 같은 PostgreSQL 16 파서로 읽는다 — 파서는 여기서만
+ * 불러 이 모듈을 정적으로 읽는 `cli.mjs`가 의존성 없이 돌게 한다. 읽지 못한 SQL도 거부한다.
+ */
+export async function assertRehearsable(migrations) {
+  const { loadModule, parseSync } = await import("libpg-query");
+  await loadModule();
+  for (const { folder, sql } of migrations) {
+    let statements;
+    try {
+      statements = (parseSync(lf(sql)).stmts ?? []).map((entry) => Object.keys(entry.stmt)[0]);
+    } catch {
+      throw new Error(`${folder}: PostgreSQL 16 문법으로 읽지 못해 시험 스크립트를 만들지 않습니다.`);
+    }
+    if (statements.includes("TransactionStmt")) {
+      throw new Error(`${folder}: 트랜잭션 제어 문장(COMMIT·BEGIN·SAVEPOINT 등)이 있어 시험이 운영에 커밋될 수 있습니다. 마이그레이션에서 빼세요.`);
+    }
+  }
+}
+
 /** psql 기본 출력의 timestamptz(`2026-12-19 12:35:29.527873+00`)를 ISO 8601로 바꾼다. */
 function isoFromPsql(date, time, hours, minutes) {
   return `${date}T${time}${hours}:${minutes ?? "00"}`;
@@ -112,12 +133,17 @@ export function parseRehearsalOutput(text) {
     const begin = line.match(new RegExp(`^${MARK} begin (\\S+) ([0-9a-f]{64})$`, "u"));
     const end = line.match(new RegExp(`^${MARK} end (\\S+)$`, "u"));
     const time = line.match(/^Time: (\d+(?:\.\d+)?) ms/u);
-    if (begin) open = { folder: begin[1], sqlSha256: begin[2], statementsMs: 0 };
+    if (begin) open = { folder: begin[1], sqlSha256: begin[2], statementsMs: 0, timed: 0 };
     else if (end && open?.folder === end[1]) {
-      migrations.push({ ...open, statementsMs: Math.round(open.statementsMs * 1000) / 1000 });
+      // 시간 줄이 없으면 0ms로 문턱을 넘기게 된다(\timing이 꺼졌거나 psql 메시지가 현지화된 경우). 모르는 시간을 0으로 두지 않는다.
+      if (open.timed === 0) problems.push(`${open.folder}의 문장 시간 줄(\`Time: … ms\`)을 찾지 못했습니다. \\timing을 켠 영어 psql 출력이어야 합니다.`);
+      migrations.push({ folder: open.folder, sqlSha256: open.sqlSha256, statementsMs: Math.round(open.statementsMs * 1000) / 1000 });
       open = null;
       last = index;
-    } else if (time && open) open.statementsMs += Number(time[1]);
+    } else if (time && open) {
+      open.statementsMs += Number(time[1]);
+      open.timed += 1;
+    }
   });
   if (firstMark === -1) problems.push("마이그레이션 표식 줄을 찾지 못했습니다. 생성한 스크립트를 그대로 돌리고 출력 전체를 받으세요.");
   if (open) problems.push(`${open.folder}의 끝 표식이 없습니다. 그 마이그레이션 도중에 멈췄습니다.`);
@@ -190,14 +216,16 @@ function branchMigrationFolders(root) {
  * `pnpm workflow:migration-rehearsal -- record <출력 파일> [--note <글>]`은 그 출력에서 기록 파일을 쓴다.
  * 두 단계 사이의 psql은 부르는 사람이 운영에 직접 친다(docs/operations/main-authority-cutover.md §8).
  */
-export function runMigrationRehearsal({ args = [], cwd = process.cwd(), stdout = process.stdout } = {}) {
+export async function runMigrationRehearsal({ args = [], cwd = process.cwd(), stdout = process.stdout } = {}) {
   const [command, ...rest] = args[0] === "--" ? args.slice(1) : args;
   const root = gitIn(cwd, ["rev-parse", "--show-toplevel"]).trim();
   const sqlOf = (folder) => readFileSync(join(root, migrationSqlPath(folder)), "utf8");
 
   if (command === "script") {
     const folders = rest.length > 0 ? rest : branchMigrationFolders(root);
-    stdout.write(rehearsalScript(folders.map((folder) => ({ folder, sql: sqlOf(folder) }))));
+    const migrations = folders.map((folder) => ({ folder, sql: sqlOf(folder) }));
+    await assertRehearsable(migrations);
+    stdout.write(rehearsalScript(migrations));
     return;
   }
   if (command === "record") {
