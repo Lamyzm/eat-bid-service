@@ -1,6 +1,6 @@
 /**
- * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 틀은 한 자리, 머리는 꼴(가운데·꽉 채움)마다 한 자리, 내용 폭은 세 갈래 이하,
- * 내용 덩이의 좌우 여백이 같고 flow·panels 화면의 제목이 로고와 한 세로줄이며 문서가 옆으로 밀리지 않는지 숫자로 검사한다(#971,
+ * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 틀과 위 머리는 한 자리, 내용 폭은 세 갈래 이하, 내용 덩이의 좌우 여백이 같고
+ * 판 꼴·줄기 화면의 제목이 로고와 한 세로줄이며 문서가 옆으로 밀리지 않는지 숫자로 검사한다(#971, #1171,
  * screen-system §4 꼴 문법). 1366 하나로만 보면 어느 꼴도 상한에 닿지 않아 정렬이 보이지 않는다. panels와 줄기로 펼친 flow는 틀
  * 전부를 쓰고, 틀이 칸 늘리기의 기준 container(`page`)인지도 함께 잰다(#914).
  */
@@ -60,15 +60,15 @@ const SIZES = [
 ] as const;
 
 for (const [width, height] of SIZES) {
-  test(`${width}폭에서 화면을 옮겨도 머리·틀 한 자리·내용 폭 셋 이하·내용 가운데·제목이 로고 줄이고 문서가 옆으로 밀리지 않는다`, async ({
+  test(`${width}폭에서 화면을 옮겨도 머리·틀 한 자리·내용 폭 셋 이하·내용 가운데·꽉 찬 화면 제목이 로고 줄이고 문서가 옆으로 밀리지 않는다`, async ({
     page
   }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height });
     const frameBox = new Set<string>();
     const contentWidth = new Set<number>();
-    // 머리 자리는 가운데 화면(narrow·flow) 하나, 꽉 채움 화면(panels·줄기로 펼친 flow) 하나로 두 갈래다.
-    const headerBox = new Map<string, Set<string>>();
+    // 위 머리 안쪽은 모든 화면에서 한 폭이다(#1171). 화면마다 다르면 메뉴를 눌러 옮기는 동안 머리가 좁아졌다 늘어난다.
+    const headerBox = new Set<string>();
     const titleX = new Map<string, Set<number>>();
     for (const path of ROUTES) {
       await page.goto(path);
@@ -143,10 +143,7 @@ for (const [width, height] of SIZES) {
         1
       );
       frameBox.add(measured.frame);
-      if (measured.header !== null) {
-        const group = measured.kind === 'panels' || spread ? 'full' : 'center';
-        headerBox.set(group, (headerBox.get(group) ?? new Set()).add(measured.header));
-      }
+      if (measured.header !== null) headerBox.add(measured.header);
       if (measured.content !== null) contentWidth.add(measured.content);
       if (measured.titleLeft !== null && measured.kind !== null) {
         // 제목 자리는 꼴과 펼침에 따라 갈린다(narrow 가운데, flow 가운데, panels·줄기 꽉 채움).
@@ -166,24 +163,27 @@ for (const [width, height] of SIZES) {
         Math.abs(measured.sideGap - measured.otherSideGap),
         `${path} 좌우 여백 ${measured.sideGap}·${measured.otherSideGap}`
       ).toBeLessThanOrEqual(1);
-      // flow 화면은 위 머리 안쪽과 같은 폭·같은 가운데, panels·줄기 화면은 머리 안쪽도 꽉 채워 로고·화면 제목의 왼쪽 끝이 한
-      // 세로줄이다(#305, #971). narrow(읽는 글 672)만 가운데 한 줄이라 로고보다 안쪽에 선다.
-      if (measured.kind !== 'narrow') {
+      // 위 머리 안쪽은 늘 꽉 채운 한 폭이라 판 꼴·줄기 화면은 로고·화면 제목의 왼쪽 끝이 한 세로줄이다(#305, #971). 가운데 선
+      // flow·narrow 화면은 내용이 상한에 닿는 넓은 창에서 로고보다 안쪽에 서고, 상한에 닿지 않는 창에서는 같은 줄이다.
+      if (measured.kind === 'panels' || spread) {
         expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
+      } else if (measured.titleLeft !== null && measured.logoLeft !== null) {
+        expect(measured.titleLeft, `${path} 가운데 화면 제목은 로고 줄이거나 안쪽`).toBeGreaterThanOrEqual(
+          measured.logoLeft
+        );
       }
     }
     expect([...frameBox], '틀 자리').toHaveLength(1);
-    // 같은 꼴의 화면끼리 옮기면 위 머리 안쪽(메뉴)이 움직이지 않는다.
-    for (const [group, boxes] of headerBox)
-      expect([...boxes], `${group} 머리 자리`).toHaveLength(1);
+    // 어느 꼴로 옮겨도 위 머리 안쪽(로고·메뉴·계정)이 움직이지 않는다.
+    expect([...headerBox], '머리 자리').toHaveLength(1);
     expect(contentWidth.size, `내용 폭 ${[...contentWidth].join('·')}`).toBeLessThanOrEqual(3);
     for (const [kind, xs] of titleX) expect([...xs], `${kind} 제목 x`).toHaveLength(1);
   });
 }
 
-// 화면 안에서 메뉴로 옮기면 Cache Components가 앞 화면을 숨긴 채 DOM에 보관한다. 숨은 panels 사본이 머리를 꽉 채움으로 끌고 가면
-// 가운데 화면에서 로고가 튄다 — 머리는 보이는 화면만 따라야 한다(#971).
-test('넓은 창에서 꽉 채움 화면에서 가운데 화면으로 메뉴를 눌러 옮기면 머리 안쪽이 가운데 화면 자리로 돌아온다', async ({
+// 화면 안에서 메뉴로 옮기면 Cache Components가 앞 화면을 숨긴 채 DOM에 보관한다. 머리가 화면 꼴을 따르면 숨은 사본이나 새 화면 뼈대가
+// 머리를 끌고 가 로고가 튄다(#971, #1171). 머리는 꼴과 상관없이 한 자리다.
+test('넓은 창에서 꽉 채움 화면과 가운데 화면을 메뉴로 오가도 머리 안쪽이 한 자리다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
@@ -193,12 +193,12 @@ test('넓은 창에서 꽉 채움 화면에서 가운데 화면으로 메뉴를 
       .evaluate((element) => Math.round(element.getBoundingClientRect().left));
   await page.goto('/results');
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
-  const centered = await headerLeft();
+  expect(await headerLeft(), '가운데 화면의 머리').toBe(0);
   await page.goto('/auctions/9105');
   await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
   await page.getByRole('link', { name: '결과', exact: true }).click();
   await expect(page).toHaveURL(/\/results/);
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
-  await expect.poll(headerLeft, { message: '돌아온 가운데 화면의 머리' }).toBe(centered);
+  expect(await headerLeft(), '돌아온 가운데 화면의 머리').toBe(0);
 });

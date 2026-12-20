@@ -4,7 +4,7 @@
  * 토큰 파일 둘뿐이다.
  */
 export const META_THEME_COLORS = {
-  light: '#f9fafb',
+  light: '#f4f6fa',
   dark: '#131519'
 } as const;
 

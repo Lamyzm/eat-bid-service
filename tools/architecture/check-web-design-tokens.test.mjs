@@ -256,6 +256,46 @@ test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", (
   );
 });
 
+test("조사·굴러가는 숫자·움직임 라이브러리는 감싸는 곳 밖에서 import하면 잡고, lucide-react는 어디서도 잡는다", () => {
+  withTree(
+    {
+      [THEME]: themeFile,
+      // 감싸는 곳: 통과해야 한다.
+      "apps/web/src/shared/lib/josa.ts": "import { josa } from 'es-hangul';\nvoid josa;\n",
+      "apps/web/src/shared/ui/flow-number.tsx": "import NumberFlow from '@number-flow/react';\nvoid NumberFlow;\n",
+      "apps/web/src/shared/ui/motion.tsx": "import { LazyMotion } from 'motion/react';\nexport { m } from 'motion/react';\nvoid LazyMotion;\n",
+      "apps/web/src/shared/ui/motion-features-animation.ts": "export { domAnimation as default } from 'motion/react';\n",
+      "apps/web/src/shared/ui/motion-features-layout.ts": "export { domMax as default } from 'motion/react';\n",
+      // 일부러 어긴 자리: 화면이 라이브러리를 직접 부른다.
+      "apps/web/src/app/(workspace)/home/_head/components/next-close.tsx": "import { josa } from 'es-hangul';\nvoid josa;\n",
+      "apps/web/src/app/(workspace)/home/_head/components/count.tsx": "import NumberFlow from '@number-flow/react';\nvoid NumberFlow;\n",
+      "apps/web/src/app/(workspace)/home/_head/components/lite.tsx": "import { define } from 'number-flow/lite';\nvoid define;\n",
+      "apps/web/src/app/(workspace)/home/_board/components/rows.tsx": "import { motion } from 'motion/react';\nvoid motion;\n",
+      "apps/web/src/app/(workspace)/home/_board/components/old.tsx": "import { motion } from 'framer-motion';\nvoid motion;\n",
+      "apps/web/src/app/(workspace)/home/_board/components/lazy.tsx": "export const load = () => import('motion/react-m');\n",
+      "apps/web/src/shared/ui/empty-icon.tsx": "import { Inbox } from 'lucide-react';\nvoid Inbox;\n",
+      // 감싼 입구를 쓰는 화면과 시험 파일은 통과한다.
+      "apps/web/src/app/(workspace)/home/_board/components/ok.tsx":
+        "import { m } from '@/shared/ui/motion';\nimport { withJosa } from '@/shared/lib/josa';\nvoid m;\nvoid withJosa;\n",
+      "apps/web/src/app/(workspace)/home/_board/components/rows.test.tsx": "import { motion } from 'motion/react';\nvoid motion;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = designTokenFindings(root, sourceRoot).filter((item) => item.rule === DESIGN_TOKEN_RULES.LIBRARY_OWNER);
+      assert.deepEqual(findings.map((item) => item.path).sort(), [
+        "apps/web/src/app/(workspace)/home/_board/components/lazy.tsx",
+        "apps/web/src/app/(workspace)/home/_board/components/old.tsx",
+        "apps/web/src/app/(workspace)/home/_board/components/rows.tsx",
+        "apps/web/src/app/(workspace)/home/_head/components/count.tsx",
+        "apps/web/src/app/(workspace)/home/_head/components/lite.tsx",
+        "apps/web/src/app/(workspace)/home/_head/components/next-close.tsx",
+        "apps/web/src/shared/ui/empty-icon.tsx",
+      ]);
+      assert.match(findings.find((item) => item.path.endsWith("next-close.tsx")).reason, /shared\/lib\/josa\.ts/);
+      assert.match(findings.find((item) => item.path.endsWith("empty-icon.tsx")).reason, /들이지 않습니다/);
+    },
+  );
+});
+
 test("aria-current 단축 변형은 group·peer 접두까지 잡고, 값을 적은 변형과 주석은 통과시킨다", () => {
   withTree(
     {
