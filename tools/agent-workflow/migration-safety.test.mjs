@@ -262,3 +262,21 @@ INSERT INTO "app"."seat" SELECT app.wipe()`);
     "m: 큰 표 core.bid_submission를 읽어 넣는다(backfill은 마이그레이션 밖에서 나눠 한다)",
   ]);
 });
+
+test("기존 표의 열 기본값·CHECK·색인 식이 마이그레이션 함수를 부르면 사람에게 넘긴다 — 함수가 행마다 돌아 본문이 지우기일 수 있다", async () => {
+  const fn = `CREATE FUNCTION app.wipe() RETURNS int LANGUAGE sql AS $$ DELETE FROM core.x RETURNING 1 $$;--> statement-breakpoint\n`;
+  for (const sql of [
+    `ALTER TABLE "core"."auction_revision" ADD COLUMN "w" int DEFAULT app.wipe()`,
+    `ALTER TABLE "monitoring"."notification" ADD COLUMN "w" int DEFAULT app.wipe()`,
+    `ALTER TABLE "core"."auction_revision" ADD CONSTRAINT "c" CHECK (app.wipe() > 0)`,
+    `ALTER TABLE "monitoring"."notification" ADD CONSTRAINT "c" CHECK (app.wipe() > 0)`,
+    `CREATE INDEX "i" ON "monitoring"."notification" ((app.wipe()))`,
+  ]) {
+    const verdict = await judge(`${fn}${sql}`);
+    assert.deepEqual(verdict.findings.map(({ kind }) => kind), ["human"], sql);
+    assert.match(verdict.reasons.join("\n"), /본문을 읽지 못하는 함수를 부른다\(app\.wipe\)/u, sql);
+  }
+  // 새 표는 비어 있어 기본값·CHECK가 마이그레이션 때 돌지 않는다. 내장 함수 기본값도 그대로다.
+  await auto(`${fn}CREATE TABLE "app"."t" ("w" int DEFAULT app.wipe(), CHECK (app.wipe() > 0))`);
+  await auto(`ALTER TABLE "monitoring"."notification" ADD COLUMN "at" timestamptz DEFAULT now()`);
+});

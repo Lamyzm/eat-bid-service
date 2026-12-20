@@ -147,6 +147,8 @@ function judgeAlterTable(body, context, index) {
   if (body.objtype !== "OBJECT_TABLE") return [`표가 아닌 객체를 고친다(${body.objtype})`];
   const table = relationName(body.relation);
   if (context.fresh.has(table)) return [];
+  const opaque = opaqueCalls(body, context);
+  if (opaque.length > 0) return opaque.map((reason) => `기존 표 ${table}에서 ${reason}`);
   const large = !isSmall(table);
   const reasons = [];
   for (const { AlterTableCmd: cmd } of body.cmds ?? []) {
@@ -244,6 +246,14 @@ const WRITE_KINDS = ["InsertStmt", "UpdateStmt", "DeleteStmt", "MergeStmt"];
  */
 function hiddenWrites(body, context) {
   if (WRITE_KINDS.some((kind) => nodesOf(body, kind).length > 0)) return ["WITH 절이나 하위 질의에서 행을 넣거나 고치거나 지운다(되돌릴 수 없다)"];
+  return opaqueCalls(body, context);
+}
+
+/**
+ * 마이그레이션이 만든 함수나 pg_catalog 밖 함수를 부르는가. 기존 표에서는 열 기본값(표 다시 쓰기)·CHECK 확인·색인 식이 그 함수를
+ * 행마다 부르므로, 함수 본문이 행을 지우면 되감기 시험이 재는 "시간"과 다른 위험이 된다. 본문은 판정기가 읽지 못해 사람에게 넘긴다.
+ */
+function opaqueCalls(body, context) {
   const called = nodesOf(body, "FuncCall").map((call) => stringsOf(call.funcname));
   const opaque = called.filter((names) => (names.length > 1 && names[0] !== "pg_catalog") || context.functions.has(names.at(-1)));
   return opaque.length > 0 ? [`판정기가 본문을 읽지 못하는 함수를 부른다(${[...new Set(opaque.map((names) => names.join(".")))].join(", ")})`] : [];
@@ -298,7 +308,10 @@ function judgeNode(node, context, index) {
     case "IndexStmt": {
       const table = relationName(body.relation);
       if (body.concurrent) return ["create index concurrently는 트랜잭션 안에서 돌 수 없다"];
-      if (context.fresh.has(table) || isSmall(table)) return [];
+      if (context.fresh.has(table)) return [];
+      const opaque = opaqueCalls(body, context);
+      if (opaque.length > 0) return opaque.map((reason) => `기존 표 ${table}의 색인 식이 ${reason}`);
+      if (isSmall(table)) return [];
       return [lockHeavy(`큰 표 ${table}에 색인을 만든다(만드는 동안 쓰기가 막힌다)`)];
     }
     case "CreateTrigStmt": {
