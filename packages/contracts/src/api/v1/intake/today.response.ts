@@ -4,6 +4,7 @@
 import { z } from "zod";
 
 import { kstDateTextSchema } from "../../../atoms/calendar";
+import { CODE_SCHEME_NAMES } from "../../../atoms/code-scheme-names";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
@@ -35,7 +36,7 @@ export type IntakeTodayKind = z.infer<typeof intakeTodayKindSchema>;
 /**
  * 회차 하나다. 회차는 `ingest.run` 실제 기록만이고(L3 결정) workflow 하나 = 회차 하나로 묶는다. `count`는 이 회차에 붙은 오늘 줄 수이며
  * 0이 정상일 수 있다 — 회차가 끝나도 화면 줄은 build가 활성화돼야 생기고, 개찰 결과는 회차 요약 build가 하루 몇 번만 서기 때문이다.
- * `reconcile`은 아침 정리 회차(`daily-reconcile`)라 화면 띠가 따로 그린다.
+ * `reconcile`은 아침 정리 회차(`daily-reconcile`)라 화면 띠가 따로 그린다. 참가제한지역 거름을 보냈다면 `count`도 거름을 통과한 줄만 센다.
  */
 export const intakeTodayRunSchema = z.strictObject({
   runId: intakeRunIdSchema,
@@ -57,7 +58,10 @@ export const intakeTodaySidoSchema = z.strictObject({
 }).meta({ id: "IntakeTodaySido" });
 export type IntakeTodaySido = z.infer<typeof intakeTodaySidoSchema>;
 
-/** 시도 거름과 무관한 오늘 전체 건수다. 공고지역을 번역하지 못한 줄은 `unknownRegionCount`로 남긴다 — 지도에서 사라지게 두지 않는다(AGENTS 3). */
+/**
+ * 시도(`sido` query) 거름과 무관한 오늘 전체 건수다. 참가제한지역 거름(`eligibilityArea`)을 보냈다면 그 거름을 통과한 줄을 센다 — 거른 뒤에도
+ * 시도는 공고지역 시도 그대로다(AGENTS 6). 공고지역을 번역하지 못한 줄은 `unknownRegionCount`로 남긴다 — 지도에서 사라지게 두지 않는다(AGENTS 3).
+ */
 export const intakeTodayBySidoSchema = z.strictObject({
   sidos: z.array(intakeTodaySidoSchema).max(64),
   unknownRegionCount: nonNegativeCountSchema,
@@ -121,9 +125,27 @@ export const intakeTodayResultRowSchema = intakeTodayRowBaseSchema.safeExtend({
 export type IntakeTodayResultRow = z.infer<typeof intakeTodayResultRowSchema>;
 
 /**
+ * 참가제한지역 거름을 보낸 요청(`eligibilityArea`)에만 싣는 거름 기준이다. 거름은 eaT 참가제한지역 체계 하나로 하고(AGENTS 6) 줄의 시도·`bySido`는
+ * 거른 뒤에도 공고지역 시도다 — 이 값이 두 체계를 한 응답에서 어떻게 쓰는지 말한다.
+ *
+ * - `scheme`: 거름이 쓴 코드 체계다. 공고지역이 아니라 참가제한지역이다.
+ * - `areaCount`: 요청한 id 중 이 체계에 속해 거름에 실제로 쓴 수다. 요청한 수보다 적으면 다른 체계의 id가 섞여 온 것이고, 0이면 아무 줄도
+ *   통과하지 못한다.
+ * - `unobservedCount`: 그 날 줄 중 제한지역을 관측하지 못해 거름 밖에 둔 수다. 제한 없음으로 단정하지도, 내 지역이라고 하지도 않는다(AGENTS 3).
+ *   열린 공고 목록(ADR 0048 결정 3)과 달리 목록에 남기지 않는 까닭은 이 화면이 `내 지역의 공고 N건`을 세기 때문이고, 못 본 줄은 이 수로만 말한다.
+ */
+export const intakeTodayEligibilityFilterSchema = z.strictObject({
+  scheme: z.literal(CODE_SCHEME_NAMES.eligibilityArea),
+  areaCount: nonNegativeCountSchema,
+  unobservedCount: nonNegativeCountSchema,
+}).meta({ id: "IntakeTodayEligibilityFilter" });
+export type IntakeTodayEligibilityFilter = z.infer<typeof intakeTodayEligibilityFilterSchema>;
+
+/**
  * 계보다. `lineage`는 줄을 읽은 활성 build(새 공고는 열린 공고 snapshot, 결과는 회차 요약)이고 활성 build가 없으면 계보 전체가 null이며
- * 줄도 없다 — run이 끝나도 build 전에는 줄이 없다(05 §5.5). `sampleCount`는 시도 거름 없는 그 날 갈래 전체 줄 수, `day`는 서버 시계의 KST
- * 오늘, `calculationVersion`은 회차에 붙이는 규칙의 판이다(AGENTS 7).
+ * 줄도 없다 — run이 끝나도 build 전에는 줄이 없다(05 §5.5). `sampleCount`는 시도 거름 없는 그 날 갈래 전체 줄 수이고, 참가제한지역 거름을
+ * 보냈다면 그 거름을 통과한 줄 수다(`runs[].count`·`bySido`도 같은 줄로 센다). `day`는 서버 시계의 KST 오늘, `calculationVersion`은 회차에
+ * 붙이는 규칙의 판이다(AGENTS 7). `eligibility`는 거름을 보낸 요청에만 있다 — 옛 web이 모르는 key를 받지 않는다(time-and-value-contracts §7).
  */
 export const intakeTodayMetaSchema = z.strictObject({
   asOf: instantTextSchema,
@@ -131,6 +153,7 @@ export const intakeTodayMetaSchema = z.strictObject({
   lineage: martBuildLineageSchema,
   calculationVersion: z.string().min(1).max(32),
   sampleCount: nonNegativeCountSchema,
+  eligibility: intakeTodayEligibilityFilterSchema.optional(),
 }).meta({ id: "IntakeTodayMeta" });
 
 const intakeTodayBaseResponseSchema = z.strictObject({

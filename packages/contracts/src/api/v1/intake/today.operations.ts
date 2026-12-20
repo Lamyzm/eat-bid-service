@@ -4,6 +4,7 @@ import { z } from "zod";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation } from "../../operation";
+import { eligibilityAreaFilterSchema } from "../auctions/list-open-auctions.query";
 import { intakeRunIdSchema, intakeTodayKindSchema, intakeTodayV1ResponseSchema } from "./today.response";
 
 /**
@@ -11,10 +12,17 @@ import { intakeRunIdSchema, intakeTodayKindSchema, intakeTodayV1ResponseSchema }
  * 줄만 받을 때 쓴다. `cursor`는 앞 쪽 마지막 줄의 공고 id이며 그 줄이 오늘 줄에서 사라졌으면 400이다 — 빈 쪽으로 위장하면 "끝"과
  * "목록이 바뀜"을 가르지 못한다. `include=item`이면 줄마다 품목 라벨(`itemLabel`)을 싣는다 — 배포 중 옛 web이 모르는 key를 받지 않게
  * 요청한 쪽에만 싣는다(time-and-value-contracts §7).
+ *
+ * `eligibilityArea`는 **참가제한지역** code value id 목록이며 `sido`(공고지역)와 다른 체계다. 보내면 그 코드를 하나라도 포함한 줄만 읽고
+ * 회차 띠·시도별 건수·표본 수도 그 줄로 센다. 줄의 시도와 `bySido`는 거른 뒤에도 공고지역 시도이고, 거름 기준은 응답 `meta.eligibility`가
+ * 말한다. 목록은 화면이 보낸다 — 서버가 계정에서 지역을 읽지 않으므로 응답은 계정과 무관한 공개 사실로 남는다. 안 보내면 지금과 같은 응답이다.
+ * 코드 하나가 시도 전체 코드로 넓어지지 않는다: 저장된 집합 그대로가 거름이다(ADR 0048 결정 2). 시도 전체 코드를 연 공고를 함께 보려면 그
+ * 코드를 목록에 넣는다.
  */
 export const intakeTodayQuerySchema = z.strictObject({
   kind: intakeTodayKindSchema,
   sido: positiveBigintTextSchema.optional(),
+  eligibilityArea: eligibilityAreaFilterSchema.optional(),
   runId: intakeRunIdSchema.optional(),
   cursor: positiveBigintTextSchema.optional(),
   include: z.literal("item").optional(),

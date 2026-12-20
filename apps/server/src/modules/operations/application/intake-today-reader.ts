@@ -34,11 +34,23 @@ export interface IntakeTodaySidoRecord {
   readonly count: number;
 }
 
+/**
+ * 참가제한지역 거름의 기준이다. 거름 없는 요청에서는 overview가 null을 낸다. `areaCount`는 고른 id 중 참가제한지역 체계에 속해 실제로 쓰인
+ * 수(다른 체계의 id는 조용히 빠지므로 요청 수와 견줘 알 수 있다)이고, `unobservedCount`는 그 날 줄 중 제한지역을 관측하지 못해 거름 밖에
+ * 둔 수다.
+ */
+export interface IntakeTodayEligibilityRecord {
+  readonly areaCount: number;
+  readonly unobservedCount: number;
+}
+
 export interface IntakeTodayOverviewRecord {
   readonly runs: readonly IntakeTodayRunRecord[];
   readonly sidos: readonly IntakeTodaySidoRecord[];
   readonly unknownRegionCount: number;
+  /** 참가제한지역 거름을 보냈다면 거름을 통과한 줄 수이고, 아니면 그 날 갈래 전체 줄 수다. 회차 건수·시도별 건수도 같은 줄로 센다. */
   readonly sampleCount: number;
+  readonly eligibility: IntakeTodayEligibilityRecord | null;
 }
 
 interface IntakeTodayRowBase {
@@ -85,6 +97,11 @@ export interface IntakeTodayScope {
   readonly kind: IntakeTodayKind;
   readonly buildId: bigint | null;
   readonly window: IntakeTodayWindow;
+  /**
+   * eaT 참가제한지역(`eat:eligibility-area`) code value id 목록이다. null이면 거르지 않는다. 고른 코드를 하나라도 포함한 줄만 남기며 코드를
+   * 시도 전체 코드로 넓히지 않는다(ADR 0048 결정 2). 공고지역 시도(`IntakeTodayPageQuery.sidoId`)와 다른 체계다(AGENTS 6).
+   */
+  readonly eligibilityAreaIds: readonly bigint[] | null;
 }
 
 export interface IntakeTodayPageQuery {

@@ -87,6 +87,12 @@ export const ACCOUNT_REPOSITORY = Symbol("ACCOUNT_REPOSITORY");
 /** 운영자 권한 판정만 읽는다. 계정 저장소에 붙이면 guard가 계정 쓰기 표면까지 얻는다. */
 export const OPERATOR_GRANT_READER = Symbol("OPERATOR_GRANT_READER");
 export const REGION_PREFERENCE_REPOSITORY = Symbol("REGION_PREFERENCE_REPOSITORY");
+/**
+ * 결과 '확인함' 커서의 읽기와 쓰기를 다른 토큰으로 준다(ADR 0129 결정 2). 홈 집계는 읽기 토큰만 받아 홈을 그리는 중에 커서를
+ * 옮기는 표면을 얻지 못한다. 쓰기는 사용자가 결과를 본 뒤 보내는 command 하나뿐이다.
+ */
+export const RESULT_SEEN_CURSOR_READER = Symbol("RESULT_SEEN_CURSOR_READER");
+export const RESULT_SEEN_CURSOR_STORE = Symbol("RESULT_SEEN_CURSOR_STORE");
 export const CONTACT_REPOSITORY = Symbol("CONTACT_REPOSITORY");
 /** 고객 준비 상태(사업장별 첫 eaT 관측·이용권 줄)를 한 스냅샷으로 읽는 port다(ADR 0096 결정 1). 쓰기 표면이 없다. */
 export const READINESS_READER = Symbol("READINESS_READER");
@@ -102,6 +108,9 @@ export const VALUE_CHECK_SCORE_READER = Symbol("VALUE_CHECK_SCORE_READER");
 
 /** 장부의 다시 계산한 값(PDR-0034)은 재생 성적 build의 달 성적과 공고 줄 읽기다. 성적 reader를 거쳐 같은 build를 읽는다(ADR 0128). */
 export const REPLAY_VALUE_READER = Symbol("REPLAY_VALUE_READER");
+
+/** 공고 상세 eatbid 줄의 회차 사실(하한율·기초금액·개찰 시각)은 스냅샷 handle로 활성 회차 요약을 읽는다(#1175). */
+export const REPLAY_AUCTION_FACT_READER = Symbol("REPLAY_AUCTION_FACT_READER");
 
 /** 운영자 수집 관제는 수집·감시 원장 읽기뿐이다. 연결을 이 전역 모듈 밖으로 내보내지 않으므로 reader를 토큰으로 건넨다(ADR 0092, #574). */
 export const COLLECTION_MONITOR_READER = Symbol("COLLECTION_MONITOR_READER");

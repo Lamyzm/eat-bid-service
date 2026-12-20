@@ -69,6 +69,51 @@ describe("listTodayIntake operation 계약", () => {
     expect(() => intakeTodayQuerySchema.parse({ kind: "notices", since: "2026-12-14" })).toThrow();
   });
 
+  test("참가제한지역 거름은 선택이고 숫자 id 하나 또는 여럿을 같은 키 반복으로 받으며 공고지역 시도 키와 따로 둔다", () => {
+    // 없으면 지금과 같은 요청이다 — 옛 web이 보내는 요청이 그대로 통과한다.
+    expect(intakeTodayQuerySchema.parse({ kind: "notices" }).eligibilityArea).toBeUndefined();
+    // query string은 값 하나와 여럿을 구분하지 못하므로 하나도 배열로 받는다(열린 공고 목록과 같은 정규화).
+    expect(intakeTodayQuerySchema.parse({ kind: "notices", eligibilityArea: "15653" }).eligibilityArea).toEqual(["15653"]);
+    expect(intakeTodayQuerySchema.parse({ kind: "results", eligibilityArea: ["15653", "15000"], sido: "11" })).toMatchObject({
+      eligibilityArea: ["15653", "15000"],
+      sido: "11",
+    });
+    expect(operation.buildPath({ path: undefined, query: { kind: "notices", eligibilityArea: ["15653", "15000"] } }))
+      .toBe("/api/v1/intake/today?eligibilityArea=15653&eligibilityArea=15000&kind=notices");
+    // 빈 목록은 "거르지 않음"과 "아무것도 통과 못 함"을 가를 수 없어 400이다. 이름·숫자 아닌 값·상한 초과도 400이다.
+    expect(() => intakeTodayQuerySchema.parse({ kind: "notices", eligibilityArea: [] })).toThrow();
+    expect(() => intakeTodayQuerySchema.parse({ kind: "notices", eligibilityArea: ["경남/김해시"] })).toThrow();
+    expect(() => intakeTodayQuerySchema.parse({ kind: "notices", eligibilityArea: ["0"] })).toThrow();
+    expect(() => intakeTodayQuerySchema.parse({ kind: "notices", eligibilityArea: Array.from({ length: 201 }, (_, index) => `${index + 1}`) })).toThrow();
+    expect(intakeTodayQuerySchema.parse({ kind: "notices", eligibilityArea: Array.from({ length: 200 }, (_, index) => `${index + 1}`) }).eligibilityArea)
+      .toHaveLength(200);
+  });
+
+  test("거름 기준 meta.eligibility는 선택이고 참가제한지역 체계만 말하며 거름 없는 응답에는 키가 없다", () => {
+    const filtered = intakeTodayV1ResponseSchema.parse({
+      ...base,
+      kind: "notices",
+      rows: [noticeRow],
+      meta: { ...meta, eligibility: { scheme: "eat:eligibility-area", areaCount: 2, unobservedCount: 3 } },
+    });
+    expect(filtered.meta.eligibility).toEqual({ scheme: "eat:eligibility-area", areaCount: 2, unobservedCount: 3 });
+    // 거름 없는 응답은 키가 없어도 통과한다 — 배포 중 옛 server 응답을 새 web이 받는 경우다.
+    expect(intakeTodayV1ResponseSchema.parse({ ...base, kind: "notices", rows: [noticeRow] }).meta.eligibility).toBeUndefined();
+    // 공고지역 체계를 거름 기준으로 적으면 두 체계가 한 이름으로 섞인 것이다(AGENTS 6).
+    expect(() => intakeTodayV1ResponseSchema.parse({
+      ...base,
+      kind: "notices",
+      rows: [noticeRow],
+      meta: { ...meta, eligibility: { scheme: "eat:auction-location-sido", areaCount: 2, unobservedCount: 0 } },
+    })).toThrow();
+    expect(() => intakeTodayV1ResponseSchema.parse({
+      ...base,
+      kind: "notices",
+      rows: [noticeRow],
+      meta: { ...meta, eligibility: { scheme: "eat:eligibility-area", areaCount: 2, unobservedCount: 0, matchedCount: 1 } },
+    })).toThrow();
+  });
+
   test("새 공고 응답은 회차 띠·시도별 건수·줄·계보를 싣고 줄은 한 쪽 상한을 넘지 못한다", () => {
     const parsed = intakeTodayV1ResponseSchema.parse({ ...base, kind: "notices", rows: [noticeRow] });
     expect(parsed.kind).toBe("notices");

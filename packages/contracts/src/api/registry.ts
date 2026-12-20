@@ -9,6 +9,8 @@ import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
+import { myAuctionReplayValuesV1OperationRegistry } from "./v1/me/auction-replay-values.operations";
+import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
 import { myBusinessBidValueV1OperationRegistry } from "./v1/me/business-bid-value.operations";
@@ -19,6 +21,7 @@ import { myBidObservationV1OperationRegistry } from "./v1/me/bid-observations.op
 import { myFilterCombinationV1OperationRegistry } from "./v1/me/filter-combination.operations";
 import { meV1OperationRegistry } from "./v1/me/operations";
 import { myRegionPreferenceV1OperationRegistry } from "./v1/me/region-preference.operations";
+import { myResultSeenCursorV1OperationRegistry } from "./v1/me/result-seen-cursor.operations";
 import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
 import { areaAwardPointsV1OperationRegistry } from "./v1/analysis/areas/award-points.operations";
@@ -79,6 +82,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.
   ...myRegionPreferenceV1OperationRegistry,
+  // 홈의 '결과가 새로 나옴'을 가리는 '확인함' 커서다(ADR 0129 결정 2). workspace의 사람마다 남기는 개인 상태라 `me`에 산다.
+  ...myResultSeenCursorV1OperationRegistry,
   // 같은 `me` resource라 private 응답 헤더 prefix는 이미 계정 registry가 만든다. OpenAPI와 경계
   // 검사가 이 operation을 보려면 공개 registry에도 함께 있어야 한다.
   ...myBidObservationV1OperationRegistry,
@@ -96,11 +101,15 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...auctionLedgerV1OperationRegistry,
   // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 같은 장부 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionLedgerV1OperationRegistry,
+  // 결과 화면 기간 단추의 달·해·전체 기간 집계다(#1174). 장부와 같은 줄 규칙을 쓰는 개인 응답이라 `me`에 산다.
+  ...myResultPeriodsV1OperationRegistry,
   ...myAreaAwardsV1OperationRegistry,
   // 심화 분석 내 지역 목록·지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이라 `me`에 산다.
   ...myAreasV1OperationRegistry,
   // 공고 상세의 사업장마다 값 칸·결과다(#931). 넣을 공고와 장부의 판정을 공고 하나에 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionV1OperationRegistry,
+  // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(ADR 0129 결정 3, #1175). 계정마다 다른 값이라 공유 명단 캐시가 아니라 `me`에 산다.
+  ...myAuctionReplayValuesV1OperationRegistry,
   // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센 개인 응답이라 `me`에 산다.
   ...myOrganizationV1OperationRegistry,
   // 심화 분석은 참가제한지역 하나의 공고를 내 사업장 기준 장부 줄로 싣는다(#313). 장부와 같은 줄 규칙이라 같은 `me` resource다.
