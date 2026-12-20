@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { inspectWebCopy } from "./web-copy/inspect.mjs";
-import { COPY_BASELINE_PATH, COPY_RULES, forbiddenWord, isQuestion } from "./web-copy/policy.mjs";
+import { COPY_BASELINE_PATH, COPY_RULES, countUnit, forbiddenWord, internalWord, isQuestion } from "./web-copy/policy.mjs";
 
 const cli = fileURLToPath(new URL("./check-web-copy.mjs", import.meta.url));
 
@@ -146,6 +146,46 @@ test("목록에 있는 옛 위반은 통과시키고, 새 위반과 사라진 �
     const written = JSON.parse(readFileSync(path.join(root, COPY_BASELINE_PATH), "utf8"));
     assert.deepEqual(written[COPY_RULES.FORBIDDEN_WORD], ["apps/web/src/app/old.tsx"]);
     assert.equal(run().status, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("내부어 `셈 밖`은 띄어쓰기와 상관없이, `못담`은 붙여 쓴 꼴만 막는다", () => {
+  assert.equal(internalWord("셈 밖 3건은 하한 미달"), "셈 밖");
+  assert.equal(internalWord("셈밖 공고"), "셈밖");
+  assert.equal(internalWord("못담 2곳"), "못담");
+  assert.equal(internalWord("값을 못 담았어요"), undefined);
+  assert.equal(internalWord("셈할 공고"), undefined);
+});
+
+test("건수 단위 `줄`은 숫자·값 뒤에서만 막고 낱말 `줄`은 통과시킨다", () => {
+  assert.equal(countUnit("줄", "text"), "줄");
+  assert.equal(countUnit("사업장 12줄", "text"), "줄");
+  assert.equal(countUnit("줄 중 3건", "after-value"), "줄");
+  assert.equal(countUnit("한 줄로 줄여요", "text"), undefined);
+  assert.equal(countUnit("줄이면 보여요", "after-value"), undefined);
+  assert.equal(countUnit("줄 바꿈", "text"), undefined);
+});
+
+test("화면 소스의 `${n}줄`·`{n}줄`·단위 인자 `'줄'`을 찾고 새 위반이면 copy:lint가 실패한다", () => {
+  const root = tree({
+    "apps/web/src/app/a.tsx": "export const A = ({ n }: { n: number }) => <p>{n}줄</p>;\n",
+    "apps/web/src/app/b.ts": "export const b = (n: number) => `${n}줄 중`;\n",
+    "apps/web/src/app/c.ts": "export const c = (n: number) => formatCount(n, '줄');\n",
+    "apps/web/src/app/d.tsx": "export const D = () => <p>한 줄로 줄여 보여요</p>;\n",
+    "apps/web/src/app/e.tsx": "export const E = () => <p>셈 밖 3건</p>;\n",
+    [COPY_BASELINE_PATH]: JSON.stringify({}),
+  });
+  try {
+    const report = inspectWebCopy({ repoRoot: root, sourceRoot: "apps/web/src" });
+    const byRule = (rule) => report.findings.filter((item) => item.rule === rule).map((item) => item.path).sort();
+    assert.deepEqual(byRule(COPY_RULES.COUNT_UNIT), ["apps/web/src/app/a.tsx", "apps/web/src/app/b.ts", "apps/web/src/app/c.ts"]);
+    assert.deepEqual(byRule(COPY_RULES.INTERNAL_WORD), ["apps/web/src/app/e.tsx"]);
+    const failed = spawnSync(process.execPath, [cli], { env: { ...process.env, WEB_COPY_ROOT: root }, encoding: "utf8" });
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /\[copy-count-unit\]/u);
+    assert.match(failed.stderr, /\[copy-internal-word\] "셈 밖"/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
