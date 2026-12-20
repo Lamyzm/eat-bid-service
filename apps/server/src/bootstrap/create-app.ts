@@ -19,6 +19,7 @@ import type { DatabaseReadiness } from "../platform/health/health.module";
 import type { AccountRepository } from "../modules/account/application/account-repository";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import type { RegionPreferenceRepository } from "../modules/account/application/region-preference-repository";
+import type { ResultSeenCursorReader, ResultSeenCursorStore } from "../modules/account/application/result-seen-cursor-repository";
 import type { ContactRepository } from "../modules/account/application/contact-repository";
 import type { ReadinessReader } from "../modules/account/application/readiness-reader";
 import type { AccountPassReader, AccountPassStore } from "../modules/entitlement/application/account-pass-store";
@@ -83,6 +84,7 @@ export interface CreateAppOptions {
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
+  readonly resultSeenCursorStore?: ResultSeenCursorReader & ResultSeenCursorStore;
   readonly contactRepository?: ContactRepository;
   readonly readinessReader?: ReadinessReader;
   readonly accountPassStore?: AccountPassStore;
@@ -250,6 +252,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         accountRepository: options.accountRepository,
         operatorGrantReader: options.operatorGrantReader,
         regionPreferenceRepository: options.regionPreferenceRepository,
+        resultSeenCursorStore: options.resultSeenCursorStore,
         contactRepository: options.contactRepository,
         readinessReader: options.readinessReader,
         accountPassStore: options.accountPassStore,

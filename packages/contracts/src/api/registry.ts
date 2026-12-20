@@ -20,6 +20,7 @@ import { myBidObservationV1OperationRegistry } from "./v1/me/bid-observations.op
 import { myFilterCombinationV1OperationRegistry } from "./v1/me/filter-combination.operations";
 import { meV1OperationRegistry } from "./v1/me/operations";
 import { myRegionPreferenceV1OperationRegistry } from "./v1/me/region-preference.operations";
+import { myResultSeenCursorV1OperationRegistry } from "./v1/me/result-seen-cursor.operations";
 import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
 import { areaAwardPointsV1OperationRegistry } from "./v1/analysis/areas/award-points.operations";
@@ -80,6 +81,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.
   ...myRegionPreferenceV1OperationRegistry,
+  // 홈의 '결과가 새로 나옴'을 가리는 '확인함' 커서다(ADR 0129 결정 2). workspace의 사람마다 남기는 개인 상태라 `me`에 산다.
+  ...myResultSeenCursorV1OperationRegistry,
   // 같은 `me` resource라 private 응답 헤더 prefix는 이미 계정 registry가 만든다. OpenAPI와 경계
   // 검사가 이 operation을 보려면 공개 registry에도 함께 있어야 한다.
   ...myBidObservationV1OperationRegistry,

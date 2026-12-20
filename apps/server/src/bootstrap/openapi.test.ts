@@ -116,6 +116,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/readiness",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
+      // 홈의 '결과가 새로 나옴'을 가리는 '확인함' 커서를 앞으로 옮기는 command다(ADR 0129 결정 2).
+      "/api/v1/me/result-seen-cursor",
       // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
       "/api/v1/operator/account-pass-extensions",
       "/api/v1/operator/account-passes/{workspaceId}",
@@ -296,6 +298,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOrganizationBidders",
         "listTodayIntake",
         "listValueCheckTargets",
+        "markMyResultsSeen",
         "previewNumberLink",
         "previewRegionCoverage",
         "putMyContactPhone",
