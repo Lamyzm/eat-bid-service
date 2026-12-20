@@ -4,7 +4,7 @@
 - Date: 2026-12-10
 - Supersedes: [PDR-0009](0009-floor-line-place-shows-rule-range-not-prediction.md) 결정 1의 보기 넷 중 '규칙 분포'(점 20개)와
   '달별 산 모양'에 겹치는 규칙 분포 점선. 점 차트, 달별 범위 표, 결정 2~5는 그대로다. Active로 바꿀 때 0009에 `Superseded-by`를 단다.
-- Superseded-by: 없음
+- Superseded-by: [PDR-0035](0035-home-results-detail-three-menus.md)가 결정 4의 넷째 줄(평균·가운데 값 선)을 공고 상세 분석판 시간별 추이의 `월 평균선`에 한해 대체한다(2026-12-20). 나머지는 그대로다.
 - Issue: #563
 
 ## 결정
