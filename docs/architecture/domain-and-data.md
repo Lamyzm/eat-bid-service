@@ -538,6 +538,20 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **검색어는 담지 않는다.** 무엇을 찾았는지의 기록(ADR 0099 결정 6의 90일 검색 기록)은 보관·열람 경계를 먼저 정할 다른 일이다.
 - 지나간 날의 줄은 지워도 잃는 사실이 없다. 화면 편의가 아니라 남용 방지의 셈이다.
 
+#### 결과 확인 커서 (`app.result_seen_cursor`)
+
+홈이 '결과가 새로 나옴'을 판정하려고 workspace의 사람마다 남기는 마지막 확인 시각이다([ADR 0129](../adr/0129-home-aggregate-seen-cursor-and-web-motion.md)
+결정 2). 이 커서보다 늦게 발행된 내 결과가 있으면 새로 나온 것이다.
+
+- **한 줄은 (`workspace_id`, `principal_id`, `seen_through`, `updated_at`)이다.** 키가 `app.workspace_membership`의 쌍을 가리키는 FK라
+  속하지 않은 workspace의 커서는 저장되지 않고, 구성원이 빠지면 함께 지워진다. 사람 단위로만 두면 한 workspace를 본 것이 다른
+  workspace의 결과까지 확인한 것이 되고, workspace 단위로만 두면 다른 구성원이 본 결과가 내게서 사라진다.
+- **`seen_through`는 우리 수집이 결과를 발행한 시각이다.** 홈 응답이 준 "보인 새 결과 중 가장 늦은 발행 시각"을 `markMyResultsSeen`으로
+  받는다. 브라우저 시각도 eaT가 명단을 올린 시각도 아니다.
+- **커서는 뒤로 가지 않고 서버 시각보다 앞서지 않는다.** upsert 한 문장의 조건이 더 늦은 시각만 남기므로 같은 쌍이 동시에 보내도 한 줄이다.
+  요청이 주입된 Clock의 지금보다 늦으면 지금으로 자르고 마이크로초 아래는 버린다. `updated_at`은 커서가 마지막으로 움직인 서버 시각이다.
+- 결과(회차)마다 줄을 두지 않는다. 판정에 쓰는 것은 마지막 확인 시각 하나다. 홈 집계는 읽기 port(`RESULT_SEEN_CURSOR_READER`)만 받는다.
+
 #### 운영자 연락처·고객 전화번호 (`app.operator_contact_setting`, `app.workspace_contact_phone`)
 
 고객 화면의 `입금 확인 전`·만료·`연장 문의` 자리에 보일 운영자 전화번호와 입금 계좌, 그리고 계정마다 남긴 고객 전화번호다

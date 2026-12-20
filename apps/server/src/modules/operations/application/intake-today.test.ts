@@ -34,7 +34,7 @@ class FakeReader implements IntakeTodayReader {
   }
   async overview(scope: IntakeTodayScope) {
     this.scopes.push(scope);
-    return { runs: [], sidos: [], unknownRegionCount: 0, sampleCount: 0 };
+    return { runs: [], sidos: [], unknownRegionCount: 0, sampleCount: 0, eligibility: null };
   }
   async page(_scope: IntakeTodayScope, query: IntakeTodayPageQuery) {
     this.queries.push(query);
@@ -42,7 +42,7 @@ class FakeReader implements IntakeTodayReader {
   }
 }
 
-const input = { kind: "notices", sidoId: null, runId: null, cursor: null } as const;
+const input = { kind: "notices", sidoId: null, eligibilityAreaIds: null, runId: null, cursor: null } as const;
 
 describe("오늘 수집 use case", () => {
   test("오늘은 서버 시계의 KST 달력일이고 그 날 00시부터 다음 날 00시까지 반열림 구간이다", async () => {
@@ -55,6 +55,17 @@ describe("오늘 수집 use case", () => {
     expect(reader.scopes[0]?.window.from.toString()).toBe("2026-12-13T15:00:00Z");
     expect(reader.scopes[0]?.window.until.toString()).toBe("2026-12-14T15:00:00Z");
     expect(reader.queries[0]).toMatchObject({ perRun: 3, limit: 20 });
+  });
+
+  test("참가제한지역 목록은 줄뿐 아니라 회차 띠·시도별 건수를 읽는 scope에도 같이 실린다", async () => {
+    const clock = fixedClock(Temporal.Instant.from("2026-12-14T01:30:00Z"));
+    const reader = new FakeReader(lineage, { kind: "rows", rows: [], hasMore: false });
+    await Effect.runPromise(new ReadIntakeToday(reader, clock, { pageSize: 20, perRun: 3 }).execute({ ...input, eligibilityAreaIds: [15653n, 15000n] }));
+    expect(reader.scopes[0]?.eligibilityAreaIds).toEqual([15653n, 15000n]);
+    // 시도(공고지역)는 scope가 아니라 줄 쪽 query에만 걸린다 — 두 체계가 한 필드에 섞이지 않는다.
+    expect(reader.queries[0]).not.toHaveProperty("eligibilityAreaIds");
+    await Effect.runPromise(new ReadIntakeToday(reader, clock, { pageSize: 20, perRun: 3 }).execute(input));
+    expect(reader.scopes[1]?.eligibilityAreaIds).toBeNull();
   });
 
   test("더 있으면 이 쪽 마지막 줄의 공고 id가 다음 쪽 키이고, 없으면 null이다", async () => {

@@ -74,6 +74,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/areas/{eligibilityAreaId}/record",
       "/api/v1/me/auction-ledger",
       "/api/v1/me/auction-ledger/arrivals",
+      // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(#1175).
+      "/api/v1/me/auction-replay-values",
       // 공고 상세 오른쪽 칸이다(#931). 열린 공고는 사업장별 값 칸, 개찰된 공고는 사업장별 결과다.
       "/api/v1/me/auctions/{auctionId}/bid-values",
       "/api/v1/me/auctions/{auctionId}/outcome",
@@ -114,6 +116,9 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/readiness",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
+      "/api/v1/me/result-periods",
+      // 홈의 '결과가 새로 나옴'을 가리는 '확인함' 커서를 앞으로 옮기는 command다(ADR 0129 결정 2).
+      "/api/v1/me/result-seen-cursor",
       // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
       "/api/v1/operator/account-pass-extensions",
       "/api/v1/operator/account-passes/{workspaceId}",
@@ -236,6 +241,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyAuctionBidValues",
         "getMyAuctionLedger",
         "getMyAuctionOutcome",
+        "getMyAuctionReplayValues",
         "getMyBidBoard",
         "getMyBidBoardFacets",
         "getMyBidReview",
@@ -245,6 +251,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyOrganizationRecord",
         "getMyReadiness",
         "getMyRegionPreference",
+        "getMyResultPeriods",
         "getNationalAreas",
         "getOperatorAccountPass",
         "getOperatorBusinessAreas",
@@ -293,6 +300,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOrganizationBidders",
         "listTodayIntake",
         "listValueCheckTargets",
+        "markMyResultsSeen",
         "previewNumberLink",
         "previewRegionCoverage",
         "putMyContactPhone",
