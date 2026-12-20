@@ -683,6 +683,9 @@ state로 표현하지 않는다.
   토큰 이름은 구현 조각 T0이 `eatbid.css`에 들인다(새 `text-table` 13·`text-heading` 17). T0 전 코드와 아직 다시 짓지 않은 화면은
   옛 네 단(라벨 14·본문 17·제목 24·값 32)을 쓰고, 마지막 옛 화면을 다시 지을 때 17px 본문(`text-body`)을 걷는다. 첫 방문 랜딩(#478)만 그 위에 제목 두 단 — 40px(`text-headline`)·52px(`text-display`) —
   을 더 쓴다. 처음 오는 사람에게 한 문장을 크게 읽히는 자리이고, 업무 화면은 네 단에서 멈춘다.
+  홈·결과·공고 상세 재설계(PDR-0035, 시안 `1797778559-692d`)는 네 단을 더 쓴다 — 단추·고르기·펼침 줄 15px(`text-control`), 날짜 머리·빈 상태
+  제목 16px(`text-subhead`), 판 제목 20/28(`text-section`), 숫자 카드 숫자 36px(`text-stat`, 이름이 서는 칸은 22px `text-stat-name`). 이
+  단은 다시 지은 세 화면의 부품만 쓰고 옛 화면은 위 단을 그대로 쓴다(#1177).
 - 비율의 소수 자릿수는 source precision과 measure contract가 정하며 화면마다 임의 반올림하지 않는다.
 - 금액은 원 단위와 천 단위 구분을 기본으로 하고 복사값의 정밀도를 별도 보존한다.
 - label보다 값만 크게 키우지 않고 단위·기준·시점을 같은 reading group에 둔다.
@@ -707,14 +710,18 @@ state로 표현하지 않는다.
 |---|---|---|
 | 색·면 | `bg-primary`·`text-brand-strong`·`bg-brand-weak`, 글자 `text-ink-1/2/3`(셋 다 판·지면·눌림 회색 위 4.5:1 이상, 더 흐린 회색은 선에만), 틴트 회색 바탕·선·눌림(PDR-0035), 표면 세 단계 — 바탕 `bg-surface` · 판 `bg-card`+`shadow-panel`(1px 틴트 선과 옅은 그림자) · 띄운 판 `shadow-float`, 올리면 1px 뜨는 판 `lift`, 큰 그라데이션 면에만 그레인 `var(--eb-grain)`, 의미색 `text-caution`·`text-danger` | 초록 클래스 금지, 토큰 파일 밖 색 글자값 금지, 테마 파일 하나, 글자 대비 시험(`text-contrast.test.ts`) |
 | 반경 | `rounded-chip`(8)·`rounded-control`(12)·`rounded-panel`(16) | — |
-| 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value`, 랜딩만 `text-headline`·`text-display` | `text-[Npx]` 금지 |
+| 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value`, 랜딩만 `text-headline`·`text-display`, 재설계 세 화면은 `text-control`·`text-subhead`·`text-section`·`text-stat`·`text-stat-name`(§9.3). 새 단은 `shared/lib/cn.ts`의 충돌 해소에도 알린다 | `text-[Npx]` 금지 |
 | 단추·입력 | `Button`(기본 48px·17px·bold, `sm` 40px·14px), `Input`(48px·17px) | — |
 | 누름 | `pressable` — 0.96배·70ms, OS 움직임 줄이기 설정과 상관없이 같음(#863). PDR-0035 시안의 판 누름 0.98은 이 값으로 통일한다(#1171) | 화면의 손수 press 변형 금지, 움직임 줄이기 분기(`prefers-reduced-motion`·`motion-safe:`·`motion-reduce:`) 금지(`reduced-motion-branch`) |
 | 화면 틀 | `PageFrame width`(`narrow` 672·`flow` 1360·`panels` 틀 전부, 기본값 없음, `flow`의 `streams`)·`PageHeader` — 틀은 셸 칸 전부, 꼴 문법(§4)대로 흐름은 가운데·줄기, 판은 꽉 채움, 곁 칸 폭은 바닥글이 뺀다(위 머리는 모든 화면 한 폭). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지, 화면 틀 파일(page·layout·`*-frame`)의 손 폭 금지(`frame-hand-width`) |
 | 이동 | 메뉴를 누르면 그 화면의 틀과 뼈대(loading)가 바로 선다. 링크 옆 도는 표시는 두지 않는다(#366) — 틀은 미리 받아 한 시간 쓴다(`staleTimes.static`) | — |
 | 알림 | 누른 자리의 결과는 그 자리가 말하고, 사라지는 결과만 `notifyFailure`(공식 Toast, 실패는 알림 `alert`로 읽히고 4초 머묾, 닫기 단추 없음). 토스트는 창 아래 가운데에 뜬다 — 위 머리·보조 패널·운영 왼쪽 메뉴를 덮지 않는 자리(#569). 루트 layout의 자리(`Toaster`)도 `notify`가 내보낸다(#881) | 공식 Toast(`@/shared/ui/toast`·`@base-ui/react/toast`·`@base-ui/react` 루트)·관리자(`@/shared/ui/toast-manager`)와 `sonner` import는 `shared/ui/notify.ts`·`toast.tsx`·`toast-manager.ts`뿐(`toast-owner`) |
 | 폼 | `@/shared/ui/form`의 `useAppForm`(TanStack Form, ADR 0023) — `form.FormFrame`·`form.SubmitButton`, 칸은 `field.TextField`·`field.TextareaField`(shadcn Field가 이름표·설명·오류·`aria-describedby`·`aria-invalid`를 잇는다). 검증은 계약 Zod를 쓰는 순수 판정 함수를 `validators.onSubmit`에 연결 | 날 `<form>`과 `@tanstack/react-form` import는 `shared/ui/form.tsx`뿐(`form-owner`, #868) |
-| 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 공식 `Empty` 조각 위에 선 판 안 한 덩이(그림 없이 왼쪽 정렬, 그림은 전체 화면 `StatePage`만), 구역·화면 두 크기, "다시 시도" 뒤 초점(#880) | — |
+| 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 공식 `Empty` 조각 위에 선 판 안 한 덩이(그림 없이 왼쪽 정렬, 그림은 전체 화면 `StatePage`만), 구역·화면 두 크기, "다시 시도" 뒤 초점(#880). 재설계 세 화면은 `art`(결과·상세는 선 아이콘, 홈은 3D 그림)를 주어 가운데 덩이로 쓰고, 대기 상태는 `tone='waiting'`(점선)이다(#1177) | — |
+| 숫자 카드 | `shared/ui/stat-cards`의 `StatCards` — 홈 머리 `layout='joined'`(흰 카드 한 장·세로 구분선·3D 그림 44), 공고 상세 `layout='tiles'`(색조 카드 `stat-tint-*`·높이 150 `h-stat-tile`·3D 그림 76). 숫자는 `FlowNumber`, 사업장별 숫자는 어두운 팁, 갈 곳이 있는 칸만 `pressable`. 읽는 중은 칸마다 `value: { kind: 'loading' }`라 높이가 같다(PDR-0035 결정 2, #1177) | 청록 색조는 화면 검사의 초록 판정을 피해 색상각 176 |
+| 판 머리·날짜 머리 | `shared/ui/panel-heading`(판 제목 20/28·보조 글·`전체 ›`), `shared/ui/day-heading`(날짜 16/700·건수, 목록 위에 따라붙음, 뼈대 같은 높이) | — |
+| 사업장 고르기 | `entities/business-picker`의 `MultiBusinessPicker` — shadcn Popover + Command, 찾기 칸·체크 목록, 홈·결과(`mode='account'`, 맨 위 `전체 사업장`)와 공고 상세(`mode='auction'`, 이 공고에 넣은 곳 먼저·펼침 한 꼴). 고른 값은 주소 `biz`(사업장 숫자 id를 고른 차례로 쉼표로 이음, `shared/lib/business-ids-search`)에 남긴다(PDR-0035 결정 2, PDR-0036 결정 3) | 1곳 계정은 그리지 않음 |
+| 툴팁 | `shared/ui/tooltip`의 기본 꼴이 재설계 어두운 말풍선 하나다(화살표 없음). 아직 다시 짓지 않은 화면은 흰 `kit` 꼴 | — |
 | 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent`, 굴러가는 숫자는 `shared/ui/flow-number`의 `FlowNumber`(표기 옵션 `flowNumberFormat`, 고정 폭·`ko-KR`·큰 숫자 자간 `tracking-number`) | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지, `@number-flow/react`는 `flow-number.tsx`만(`library-owner`) |
 | 움직임 | `shared/ui/motion`의 `MotionProvider`(`LazyMotion`+`m`, 기능 묶음 `animation`·`layout`은 첫 그림 뒤에 받음)·`m`·`AnimatePresence`. provider는 홈·결과·상세 layout이 올리고 셸·루트에는 올리지 않는다(ADR 0129 결정 5) | `motion`은 `motion.tsx`와 기능 묶음 파일만(`library-owner`), 움직임 줄이기 분기 금지 |
 | 이름 뒤 조사 | `shared/lib/josa.ts`의 `withJosa`·`pickJosa`(es-hangul) | 받침 손 판별 금지, `es-hangul`은 `josa.ts`만(`library-owner`) |

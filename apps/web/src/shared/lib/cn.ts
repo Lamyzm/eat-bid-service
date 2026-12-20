@@ -8,7 +8,23 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ['table', 'heading', 'label', 'body', 'title', 'value', 'headline', 'display'],
+      // 재설계(PDR-0035)가 더한 단(`control`·`subhead`·`section`·`stat`·`stat-name`)도 같다 — 모르면 숫자 카드의 `text-stat`이
+      // 뒤의 `text-ink-1`에 지워져 36 숫자가 본문 크기로 그려진다(#1177).
+      text: [
+        'table',
+        'heading',
+        'label',
+        'body',
+        'title',
+        'value',
+        'headline',
+        'display',
+        'control',
+        'subhead',
+        'section',
+        'stat',
+        'stat-name'
+      ],
       radius: ['badge', 'focus', 'chip', 'row', 'nav', 'cta', 'control', 'panel', 'summary'],
       container: ['read', 'notice'],
       // `h-chip`·`px-chip`처럼 @utility로 둔 이름도 같은 묶음으로 알려 크기 갈래가 옛 높이·안쪽을 덮게 한다.
@@ -24,7 +40,8 @@ const twMerge = extendTailwindMerge({
         'panel-edge',
         'chip',
         'nav',
-        'badge'
+        'badge',
+        'stat-tile'
       ]
     }
   }

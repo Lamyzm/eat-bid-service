@@ -70,4 +70,73 @@ describe('빈 상태와 읽기 실패 덩이', () => {
 
     expect(refreshed).toBe(1);
   });
+
+  test('그림을 주면 시안의 가운데 덩이다 — 선 아이콘 40·제목 16/700·설명 글자 3', () => {
+    const screen = render(
+      <EmptyState
+        art={{ kind: 'icon', icon: 'inbox' }}
+        title='고른 결과에 맞는 공고가 없어요'
+        description='다른 기간을 골라 보세요'
+      />
+    );
+    const block = screen.getByRole('status');
+    expect(block.className).toContain('text-center');
+    expect(block.getAttribute('data-tone')).toBe('empty');
+    expect(block.querySelector('svg')?.getAttribute('class')).toContain('size-10');
+    expect(block.querySelector('[data-slot="empty-title"]')?.className).toContain('text-subhead');
+    expect(block.querySelector('[data-slot="empty-description"]')?.className).toContain(
+      'text-label'
+    );
+  });
+
+  test('홈의 빈 상태는 3D 그림이고, 작은 판 안에서는 그림이 96에서 64로 준다', () => {
+    const section = render(
+      <EmptyState art={{ kind: 'figure', figure: 'hot-beverage' }} title='아직 없어요' />
+    );
+    const big = section.container.querySelector('img[data-figure="hot-beverage"]');
+    expect(big?.getAttribute('width')).toBe('96');
+    expect(big?.getAttribute('alt')).toBe('');
+    section.unmount();
+    const compact = render(
+      <EmptyState size='compact' art={{ kind: 'figure', figure: 'hot-beverage' }} title='아직 없어요' />
+    );
+    expect(compact.container.querySelector('img')?.getAttribute('width')).toBe('64');
+  });
+
+  test('대기 상태는 점선 테두리로 빈 상태와 모양을 달리하고 설명이 한 단 작다', () => {
+    const screen = render(
+      <EmptyState
+        tone='waiting'
+        art={{ kind: 'icon', icon: 'inbox' }}
+        title='명단을 기다리는 중이에요'
+        description='명단은 보통 개찰 뒤 21~24분에 나와요.'
+      />
+    );
+    const block = screen.getByRole('status');
+    expect(block.getAttribute('data-tone')).toBe('waiting');
+    expect(block.className).toContain('border-dashed');
+    expect(block.querySelector('[data-slot="empty-description"]')?.className).toContain(
+      'text-table'
+    );
+  });
+
+  test('그림을 준 읽기 실패도 같은 가운데 덩이로 알림으로 읽힌다', () => {
+    const screen = render(
+      <ReadFailure subject='개찰' onRetry={() => {}} art={{ kind: 'icon', icon: 'inbox' }} />
+    );
+    const alert = screen.getByRole('alert');
+    expect(alert.className).toContain('text-center');
+    expect(alert.textContent).toContain('개찰을 불러오지 못했어요');
+  });
+
+  test('업체 10곳: 사업장 이름이 긴 제목도 덩이 폭 안에서 어절 단위로 꺾인다', () => {
+    const screen = render(
+      <EmptyState
+        art={{ kind: 'icon', icon: 'inbox' }}
+        title='청솔푸드 외 9곳은 이번 달 넣은 공고가 없어요'
+      />
+    );
+    const header = screen.getByRole('status').querySelector('[data-slot="empty-header"]');
+    expect(header?.className).toContain('max-w-notice');
+  });
 });

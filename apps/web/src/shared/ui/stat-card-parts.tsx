@@ -1,0 +1,167 @@
+/**
+ * @module 책임: 숫자 카드 한 칸 안의 내용 — 값의 꼴(숫자·이름·없음·읽는 중), 3D 그림, 큰 숫자와 보조 글, 사업장별 숫자 팁 — 을 그린다. 칸을 어떻게
+ * 늘어놓을지(홈 흰 카드 한 장·공고 상세 색조 카드)는 `stat-cards.tsx`가 정한다(#1177).
+ */
+'use client';
+
+import type { Route } from 'next';
+import Image from 'next/image';
+import type { ReactNode } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+import type { FlowNumberKind } from '@/shared/lib/number-format';
+import { FlowNumber } from '@/shared/ui/flow-number';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { FIGURE_ART_FILES, type FigureArt } from '@/shared/ui/state-art';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
+
+/** 숫자 카드 색조다. 홈의 흰 카드는 색조를 쓰지 않고, 공고 상세 카드 넷이 칸마다 하나씩 쓴다(시안 `hue-b·v·a·t`). */
+export type StatHue = 'blue' | 'violet' | 'amber' | 'teal';
+
+/**
+ * 칸의 값이다. 숫자는 굴러가는 숫자 부품(`FlowNumber`)으로 그리고 표기는 `number-format`이 정한다. `name`은 숫자 자리에 이름이 서는 칸
+ * (`직전 낙찰`의 업체 이름)이고, `none`은 값이 없을 때의 `–`, `loading`은 같은 줄 높이의 뼈대다.
+ */
+export type StatValue =
+  | {
+      readonly kind: 'number';
+      readonly value: `${number}` | number;
+      readonly format: FlowNumberKind;
+    }
+  | { readonly kind: 'name'; readonly text: string }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'loading' };
+
+/** 사업장별 숫자 한 줄이다. 값은 화면이 `number-format`으로 맞춘 글이다. */
+export interface StatBreakdownRow {
+  readonly key: string;
+  readonly name: string;
+  readonly value: string;
+}
+
+export interface StatItem {
+  readonly key: string;
+  /** 이름표다. 숫자 바로 위에 선다. eatbid 표지처럼 도메인 표지가 붙는 칸은 화면이 함께 넘긴다. */
+  readonly label: ReactNode;
+  readonly value: StatValue;
+  /** 숫자 아래 보조 글 한 덩이다(두 줄까지). */
+  readonly sub?: string;
+  readonly figure: FigureArt;
+  readonly hue: StatHue;
+  /** 숫자 뜻 색이다. eatbid 값은 파랑이다(홈 `eatbid 값이었다면 낙찰`). 색만으로 뜻을 말하지 않으므로 이름표가 함께 말한다. */
+  readonly tone?: 'plain' | 'eatbid';
+  /** 사업장별 숫자다. 두 곳 이상일 때만 마우스를 올리거나 초점을 두면 팁으로 보인다. */
+  readonly breakdown?: readonly StatBreakdownRow[];
+  /** 누르면 갈 곳이다. 있는 칸만 누를 수 있는 판(`pressable`)이 된다. */
+  readonly href?: Route;
+}
+
+export const FOCUS =
+  'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+
+/** 팁이 열리는 숫자의 점선 밑줄(시안 `.kpi[tabindex] b`). 글 흐름 밖에 그려 팁이 있는 칸과 없는 칸의 줄 높이가 같다. */
+const TIP_HINT =
+  'relative after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-1 after:border-b-2 after:border-dotted after:border-ink-4';
+
+export function hasBreakdown(item: StatItem): boolean {
+  return (item.breakdown?.length ?? 0) > 1;
+}
+
+export function StatFigure({ figure, size }: { readonly figure: FigureArt; readonly size: 44 | 76 }) {
+  return (
+    <Image
+      src={FIGURE_ART_FILES[figure].webp}
+      alt=''
+      aria-hidden
+      width={size}
+      height={size}
+      unoptimized
+      draggable={false}
+      data-figure={figure}
+      className='pointer-events-none select-none'
+    />
+  );
+}
+
+/** 사업장별 숫자 팁(시안 `.kpi .fbk`): 어두운 말풍선에 이름 왼쪽·숫자 오른쪽 줄을 쌓는다. 열두 곳을 넘으면 두 단으로 나눠 화면 밖으로 넘지 않게 한다. */
+export function BreakdownTip({ rows }: { readonly rows: readonly StatBreakdownRow[] }) {
+  const columns = rows.length > 12 ? 2 : 1;
+  return (
+    <TooltipContent
+      side='bottom'
+      align='start'
+      sideOffset={6}
+      className='grid max-w-none min-w-55 grid-flow-col gap-x-6 gap-y-1 rounded-panel px-3.5 py-2.5'
+      style={{ gridTemplateRows: `repeat(${Math.ceil(rows.length / columns)}, auto)` }}
+    >
+      {rows.map((row) => (
+        <span key={row.key} className='flex items-baseline justify-between gap-6'>
+          <span className='font-medium text-background/75'>{row.name}</span>
+          <span className='font-bold tabular-nums'>{row.value}</span>
+        </span>
+      ))}
+    </TooltipContent>
+  );
+}
+
+function ValueText({ item, size }: { readonly item: StatItem; readonly size: 'stat' | 'tile' }) {
+  const { value } = item;
+  const color = item.tone === 'eatbid' ? 'text-brand-strong' : 'text-ink-1';
+  if (value.kind === 'loading')
+    return (
+      <span className='text-stat'>
+        <Skeleton className='inline-block h-[1lh] w-28 rounded-row align-top' />
+      </span>
+    );
+  if (value.kind === 'name')
+    return (
+      <span
+        className={cn(
+          'line-clamp-2 font-bold break-keep text-stat-name',
+          size === 'tile' && 'pr-23',
+          color
+        )}
+      >
+        {value.text}
+      </span>
+    );
+  return (
+    <span className={cn('text-stat font-extrabold tracking-number tabular-nums', color)}>
+      {value.kind === 'none' ? '–' : <FlowNumber value={value.value} kind={value.format} />}
+    </span>
+  );
+}
+
+/**
+ * 숫자 줄이다. 팁이 있고 칸 자체가 링크가 아니면 숫자를 단추로 감싸 팁의 손잡이로 쓴다 — 마우스와 키보드 초점 둘 다로 열려야 하고(#1177 인수
+ * 기준), 링크 안에는 단추를 둘 수 없어 링크인 칸은 칸 전체가 손잡이다.
+ */
+export function ValueLine({ item, size }: { readonly item: StatItem; readonly size: 'stat' | 'tile' }) {
+  const text = <ValueText item={item} size={size} />;
+  if (!hasBreakdown(item) || item.href !== undefined || item.value.kind === 'loading') return text;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        className={cn(
+          '-mx-1 w-fit cursor-pointer rounded-focus px-1 text-start hover:bg-press',
+          TIP_HINT,
+          FOCUS
+        )}
+      >
+        {text}
+        <span className='sr-only'> 사업장별 숫자 보기</span>
+      </TooltipTrigger>
+      <BreakdownTip rows={item.breakdown ?? []} />
+    </Tooltip>
+  );
+}
+
+export function SubText({ item, className }: { readonly item: StatItem; readonly className?: string }) {
+  if (item.value.kind === 'loading')
+    return (
+      <span className={cn('text-table', className)}>
+        <Skeleton className='inline-block h-[1lh] w-36 align-top' />
+      </span>
+    );
+  return <span className={cn('text-table text-ink-3', className)}>{item.sub}</span>;
+}
