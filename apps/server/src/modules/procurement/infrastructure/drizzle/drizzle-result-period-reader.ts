@@ -40,7 +40,7 @@ type ResultFactRow = Readonly<{
   floor_rate: string | null;
   roster_observed: boolean;
   lowest_valid_rate: string | null;
-  valid_supplier_count: number | string | null;
+  valid_supplier_count: number | string;
   solo_bid_code: string | null;
   award_supplier_party_id: string | bigint | null;
   award_rate: string | null;
@@ -126,9 +126,9 @@ function factOf(row: ResultFactRow): LedgerResultFactRecord {
     plannedAmount: moneyValue(row.planned_amount, row.currency, false),
     floorRate: bidRateValue(row.floor_rate),
     rosterObserved: row.roster_observed,
-    // 낙찰 결정이 관측된 회차는 명단을 훑지 않아 비어 있다(null·0). 판정은 결정을 먼저 쓰므로 이 칸을 읽지 않는다.
+    // 낙찰 결정이 관측된 회차는 명단을 훑지 않는다 — 집계가 빈 입력을 세어 null·0이다. 판정은 결정을 먼저 쓰므로 이 칸을 읽지 않는다.
     lowestValidRate: observedBidRateValue(row.lowest_valid_rate),
-    validSupplierCount: row.valid_supplier_count === null ? 0 : Number(row.valid_supplier_count),
+    validSupplierCount: Number(row.valid_supplier_count),
     soloBid: soloBidOf(row.solo_bid_code),
     awardDecision: awardDecisionOf(row),
     ownBidCount: Number(row.own_bid_count),

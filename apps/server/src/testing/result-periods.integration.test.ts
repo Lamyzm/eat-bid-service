@@ -33,8 +33,9 @@ const sha = (character: string) => character.repeat(64);
 
 /**
  * - 요약 개찰 시각을 명단과 맞춘다(픽스처 요약은 개찰 시각이 비어 장부 창 밖이다).
- * - 8104는 eaT 낙찰 결정이 내 업체다(명단 하한 위 최저로는 가릴 수 없는 승계 낙찰 꼴). 8106은 결정이 다른 업체다. 두 회차는 기간 집계가
- *   명단을 훑지 않는다.
+ * - 8104는 eaT 낙찰 결정이 내 업체다(명단 하한 위 최저로는 가릴 수 없는 승계 낙찰 꼴). 다른 업체(7702)의 하한 위 투찰 90.500을 더해 장부 SQL은
+ *   하한 위 최저 90.500·1곳을, 기간 집계 SQL은 명단을 훑지 않아 빈 값을 낸다 — 판정이 결정을 먼저 쓰는 동안에만 둘이 같은 결과(낙찰)다.
+ *   8106은 결정이 다른 업체다.
  * - 8301은 2018-03 회차다. 결정이 없고 하한 위가 내 업체 하나뿐이며 단독입찰 허용(001)이라 내 낙찰이다 — 명단 훑기와 단독입찰 읽기를 탄다.
  */
 const periodSeed = `
@@ -43,6 +44,11 @@ const periodSeed = `
    where mart.org_round_summary.build_id = ${ACTIVE_BUILD_ID}
      and revision.auction_revision_id = mart.org_round_summary.auction_revision_id
      and mart.org_round_summary.auction_attempt_id in (8101, 8104, 8105, 8106, 8108, 8109);
+  insert into core.bid_submission
+    (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal,
+     source_supplier_account_id, supplier_party_id, submitted_at, amount, effective_amount,
+     currency, bid_rate, rank, source_status_code_value_id, observation_id)
+  values (9104, 8104, '2026-09-08T05:00:00Z', 2, 7802, 7702, null, 45250000.00, 45250000.00, 'KRW', 90.500, 3, 7201, 6104);
   insert into core.award_decision
     (auction_revision_id, auction_attempt_id, awarded_roster_ordinal, source_supplier_account_id, supplier_party_id,
      awarded_at, awarded_amount, currency, awarded_rate, runner_up_rate, source_status_code_value_id, observation_id)
@@ -126,6 +132,10 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
       const label = (fact: Parameters<typeof ledgerResultOf>[0] & { auctionAttemptId: bigint }) =>
         `${fact.auctionAttemptId}:${myAuctionLedgerResultOf(ledgerResultOf(fact), fact.rosterObserved)}`;
       expect(resultFacts.map(label).sort()).toEqual(ledgerFacts.map(label).sort());
+      // 결정 회차는 장부 SQL만 명단을 훑는다. 두 SQL의 재료가 실제로 달라야 위 비교가 "판정이 결정을 먼저 쓴다"에 기대는지 지킨다.
+      const decidedRound = (facts: readonly { auctionAttemptId: bigint; lowestValidRate: string | null }[]) =>
+        facts.find((fact) => fact.auctionAttemptId === 8104n)?.lowestValidRate ?? null;
+      expect([decidedRound(ledgerFacts), decidedRound(resultFacts)]).toEqual(["90.500", null]);
       expect(resultFacts.map(label).sort()).toEqual([
         "8101:below-floor", "8104:won", "8105:failed", "8106:below-floor", "8108:failed", "8109:failed", "8301:won",
       ]);

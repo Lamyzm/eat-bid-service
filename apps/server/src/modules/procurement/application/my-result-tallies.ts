@@ -10,11 +10,11 @@ import { Temporal, type Clock } from "@eatbid/domain";
 
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
-import { kstMonthOf, kstMonthStart, shiftKstMonth, type KstMonth } from "../domain/kst-month";
+import { kstMonthOf, kstMonthStart, type KstMonth } from "../domain/kst-month";
 import { readReplayValues, REPLAY_NOT_COMPUTED, replayKey, type LedgerReplay, type ReplayValueReader, type ReplayValuesRecord } from "./auction-ledger-replay";
 import type { AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
 import { ledgerResultOf, ledgerRoundRowFacts } from "./auction-ledger-row";
-import { partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
+import { monthWindow, partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
 import { mergedLedgerRowsOf } from "./my-auction-ledger-candidates";
 import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
 import { myAuctionLedgerResultOf, type MyAuctionLedgerResult } from "./my-auction-ledger-result";
@@ -39,10 +39,9 @@ export interface MyResultTallyRecord {
   readonly replayBuild: ReplayValuesRecord["build"];
 }
 
-/** 창은 구간 첫 달 시작부터 끝 달 다음 달 시작까지이고 지금에서 자른다 — 결과 장부의 달 창(`monthWindow`)과 같은 경계다. */
+/** 창은 구간 첫 달 시작부터 끝 달의 장부 달 창(`monthWindow`, 지금에서 자름) 끝까지다 — 결과 장부와 경계를 한 곳에서 정한다. */
 export function resultWindow(span: ResultSpan, asOf: Temporal.Instant): AuctionLedgerWindow {
-  const end = kstMonthStart(shiftKstMonth(span.throughMonth, 1));
-  return { openedFrom: kstMonthStart(span.fromMonth), openedBefore: Temporal.Instant.compare(end, asOf) <= 0 ? end : asOf };
+  return { openedFrom: kstMonthStart(span.fromMonth), openedBefore: monthWindow(span.throughMonth, asOf).openedBefore };
 }
 
 interface SnapshotRead {
@@ -104,9 +103,10 @@ export class MyResultTallyReader {
     const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, input.businessIds);
     const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
     const window = resultWindow(input.span, input.asOf);
-    if (roundSummaryBuildId === null || selected.length === 0 || Temporal.Instant.compare(window.openedFrom, window.openedBefore) >= 0) {
-      return { selected, roundSummaryBuildId, roster: [], observed: [] };
-    }
+    const noRounds = roundSummaryBuildId === null;
+    const noBusinesses = selected.length === 0;
+    const emptyWindow = Temporal.Instant.compare(window.openedFrom, window.openedBefore) >= 0;
+    if (noRounds || noBusinesses || emptyWindow) return { selected, roundSummaryBuildId, roster: [], observed: [] };
     const supplierPartyIds = partiesOf(selected);
     const roster = supplierPartyIds.length === 0 ? [] : await this.results.findRosterResultFacts(handle, { ...window, supplierPartyIds });
     // 확장 관측 줄은 장부와 같은 읽기다. 관측은 확장이 나온 뒤의 공고에만 있어 구간이 길어도 줄이 적다.

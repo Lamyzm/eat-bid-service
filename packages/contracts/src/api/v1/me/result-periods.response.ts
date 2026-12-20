@@ -59,6 +59,9 @@ export const myResultFiguresSchema = z.strictObject({
 /**
  * 그 달의 확정 월간 리포트(PDR-0018, ADR 0097)가 이 계정에 발행됐는가다. 결과 화면이 그 달을 고르면 `M월 리포트 ›`를 걸지 정한다
  * (PDR-0035 결정 6). 리포트 보관(#743)이 생기기 전에는 모든 달이 `not-issued`다.
+ *
+ * `issued`에 칸이 없는 까닭: 링크는 달 하나로 `내 계정 → 지난 리포트`(#1092)의 그 달을 연다. 발행 시각·고친 판은 그 화면이 보이고 결과 화면은
+ * 보이지 않는다. 나중에 결과 화면이 그 값을 보여야 하면 key를 더하지 말고 opt-in query로 더한다(ADR 0129 결정 1).
  */
 export const myResultMonthReportSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("issued") }),
@@ -77,13 +80,20 @@ export const myResultSpanSchema = z.strictObject({
   figures: myResultFiguresSchema,
 }).meta({ id: "MyResultSpan" });
 
-/** 사업장 하나의 같은 숫자다. 원본 업체로 이어지지 않은 사업장은 명단 줄이 없고 `linked`가 거짓이다 — 0건을 미참여로 읽지 않게 한다. */
-export const myResultBusinessSchema = z.strictObject({
-  businessId: positiveBigintTextSchema,
-  linked: z.boolean(),
+/**
+ * 한 범위(고른 사업장들의 합 또는 사업장 하나)의 달마다·해마다·전체 기간 숫자다. `months`는 기록 첫 달부터 이번 KST 달까지 0건 달도 빠짐없이
+ * 오래된 순이다. 아직 오지 않은 달은 싣지 않고, 이번 달은 지금까지 개찰한 공고만 센다(결과 장부와 같은 창).
+ */
+export const myResultPeriodsSchema = z.strictObject({
   months: z.array(myResultMonthSchema).max(resultPeriodsMaxMonths),
   years: z.array(myResultSpanSchema).max(resultPeriodsMaxYears),
   total: myResultSpanSchema,
+}).meta({ id: "MyResultPeriods" });
+
+/** 사업장 하나의 같은 숫자다. 원본 업체로 이어지지 않은 사업장은 명단 줄이 없고 `linked`가 거짓이다 — 0건을 미참여로 읽지 않게 한다. */
+export const myResultBusinessSchema = myResultPeriodsSchema.safeExtend({
+  businessId: positiveBigintTextSchema,
+  linked: z.boolean(),
 }).meta({ id: "MyResultBusiness" });
 
 /**
@@ -91,17 +101,12 @@ export const myResultBusinessSchema = z.strictObject({
  *
  * - 맨 위 숫자(`months`·`years`·`total`)는 고른 사업장들의 합이고, `businesses`는 같은 숫자를 사업장마다 낸다. 화면은 기간을 다시 합치지 않는다
  *   (ADR 0129 결정 1).
- * - `months`는 기록 첫 달부터 이번 KST 달까지 0건 달도 빠짐없이 오래된 순이다. 아직 오지 않은 달은 싣지 않고, 이번 달은 지금까지 개찰한
- *   공고만 센다(결과 장부와 같은 창).
  * - `reports`는 달마다의 확정 리포트 발행 여부다. 사업장 고르기와 상관없는 계정 사실이라 숫자와 따로 둔다.
  * - 근거(AGENTS 7): 산출 시각, 계산 판, 읽은 회차 요약 build, 다시 계산한 값을 읽은 재생 성적 build. 표본 수는 숫자마다의 `entered`·`compared`다.
  */
-export const myResultPeriodsV1ResponseSchema = z.strictObject({
+export const myResultPeriodsV1ResponseSchema = myResultPeriodsSchema.safeExtend({
   fromMonth: kstMonthTextSchema,
   throughMonth: kstMonthTextSchema,
-  months: z.array(myResultMonthSchema).max(resultPeriodsMaxMonths),
-  years: z.array(myResultSpanSchema).max(resultPeriodsMaxYears),
-  total: myResultSpanSchema,
   reports: z.array(z.strictObject({ month: kstMonthTextSchema, report: myResultMonthReportSchema })).max(resultPeriodsMaxMonths),
   businesses: z.array(myResultBusinessSchema).max(maxRegisteredBusinesses),
   meta: z.strictObject({
@@ -119,5 +124,6 @@ export type MyResultFiguresWire = z.output<typeof myResultFiguresSchema>;
 export type MyResultMonthReportWire = z.output<typeof myResultMonthReportSchema>;
 export type MyResultMonthWire = z.output<typeof myResultMonthSchema>;
 export type MyResultSpanWire = z.output<typeof myResultSpanSchema>;
+export type MyResultPeriodsWire = z.output<typeof myResultPeriodsSchema>;
 export type MyResultBusinessWire = z.output<typeof myResultBusinessSchema>;
 export type MyResultPeriodsV1Response = z.output<typeof myResultPeriodsV1ResponseSchema>;

@@ -13959,11 +13959,11 @@
           }
         },
         "required": [
-          "businessId",
-          "linked",
           "months",
           "years",
-          "total"
+          "total",
+          "businessId",
+          "linked"
         ],
         "type": "object"
       },
@@ -14158,11 +14158,11 @@
           }
         },
         "required": [
-          "fromMonth",
-          "throughMonth",
           "months",
           "years",
           "total",
+          "fromMonth",
+          "throughMonth",
           "reports",
           "businesses",
           "meta"
