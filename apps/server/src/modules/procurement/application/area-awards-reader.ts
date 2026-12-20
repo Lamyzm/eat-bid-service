@@ -11,8 +11,13 @@ import type { AuctionLedgerFactRecord, AuctionLedgerWindow } from "./auction-led
 import type { CodeReferenceRecord } from "./auction-reader";
 
 export interface AreaAwardRoundRecord {
-  /** 업체 칸 없는 회차 사실이다. 낙찰 업체 후보(`winnerParty`)를 함께 읽는다. */
-  readonly round: Omit<AuctionLedgerFactRecord, "supplierPartyId">;
+  /** 업체 칸 없는 회차 사실이다. 낙찰 판정에 드는 칸만 싣고 낙찰 업체 후보는 `findRoundWinners`가 쪽마다 읽는다. */
+  readonly round: Omit<AuctionLedgerFactRecord, "supplierPartyId" | "winnerParty">;
+}
+
+export interface AreaRoundWinnerRecord {
+  /** 장부 규칙이 고른 낙찰 업체 후보다. 같은 값을 둘 이상이 내 가릴 수 없으면 null이다. */
+  readonly winner: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
   /** 명단의 업체 수다(한 업체의 여러 줄은 하나). */
   readonly participantCount: number;
 }
@@ -37,6 +42,14 @@ export interface AreaUseRecord {
  */
 export interface AreaAwardsReader {
   findRounds(snapshot: TransactionHandle, query: AreaAwardRoundQuery): Promise<readonly AreaAwardRoundRecord[]>;
+  /**
+   * 보이는 쪽 회차의 낙찰 업체 후보와 참여 수다. 명단을 회차마다 다시 훑는 칸이라 목록 전부가 아니라 한 쪽만 읽는다. `findRounds`와 같은
+   * 창·스냅샷으로 부른다. 없는 회차는 map에 없다.
+   */
+  findRoundWinners(
+    snapshot: TransactionHandle,
+    query: AreaAwardRoundQuery & { readonly auctionAttemptIds: readonly bigint[] },
+  ): Promise<ReadonlyMap<bigint, AreaRoundWinnerRecord>>;
   /** 회차마다 활성 요약 revision의 참가제한지역 코드 전부다(코드 순). 관측이 없으면 빈 목록이다. */
   findRoundAreas(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, readonly CodeReferenceRecord[]>>;
   /**
