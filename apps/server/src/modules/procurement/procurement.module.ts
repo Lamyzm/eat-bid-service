@@ -48,6 +48,7 @@ import type { AreaAnalysisReader } from "./application/area-analysis-reader";
 import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
 import { MyAuctionLedgerController } from "./presentation/http/my-auction-ledger.controller";
+import { MyAuctionReplayValuesController } from "./presentation/http/my-auction-replay-values.controller";
 import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
 import { AreaMarketController, MyAreasController } from "./presentation/http/area-market.controller";
 import { AreaMarket } from "./application/area-market";
@@ -76,6 +77,7 @@ import type { NationalAwardPointsReader } from "./application/national-award-poi
 import { GetMyAuctionBidValues } from "./application/auction-bid-values";
 import { GetMyAuctionOutcome } from "./application/auction-outcome";
 import { GetMyAuctionLedger } from "./application/my-auction-ledger";
+import { GetMyAuctionReplayValues, type ReplayAuctionFactReader } from "./application/my-auction-replay-values";
 import { ListMyAuctionLedgerArrivals } from "./application/my-auction-ledger-arrivals";
 import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-reader";
 import { ListMyAreaAwards } from "./application/area-awards";
@@ -136,6 +138,7 @@ import {
   AUCTION_READER,
   LEARNED_PICK_READER,
   REPLAY_VALUE_READER,
+  REPLAY_AUCTION_FACT_READER,
   LEARNED_PICK_DESIGNATION_STORE,
   AUCTION_ROSTER_READER,
   BID_DISPLAY_LEDGER,
@@ -484,6 +487,19 @@ const getMyAuctionLedgerProvider = {
   ) => new GetMyAuctionLedger(snapshot, businesses, ledger, reader, learned, clock, replay),
 };
 
+// 공고 상세 eatbid 줄은 기준 사업장 소유 판정과 회차 사실을 한 스냅샷에서 읽고, 값은 장부와 같은 재생 reader로 읽는다(ADR 0129 결정 3, #1175).
+const getMyAuctionReplayValuesProvider = {
+  provide: GetMyAuctionReplayValues,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, REPLAY_AUCTION_FACT_READER, REPLAY_VALUE_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    facts: ReplayAuctionFactReader,
+    replay: ReplayValueReader,
+    clock: Clock,
+  ) => new GetMyAuctionReplayValues(snapshot, businesses, facts, replay, clock),
+};
+
 const listMyAuctionLedgerArrivalsProvider = {
   provide: ListMyAuctionLedgerArrivals,
   inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, MY_AUCTION_LEDGER_READER, CLOCK],
@@ -690,6 +706,7 @@ const findMyBidObservationsProvider = {
     MyBidReviewController,
     AuctionLedgerController,
     MyAuctionLedgerController,
+    MyAuctionReplayValuesController,
     MyAreaAwardsController,
     AwardPointsController,
     NationalAwardPointsController,
@@ -723,6 +740,7 @@ const findMyBidObservationsProvider = {
     getMyBidReviewProvider,
     getAuctionLedgerProvider,
     getMyAuctionLedgerProvider,
+    getMyAuctionReplayValuesProvider,
     listMyAuctionLedgerArrivalsProvider,
     listMyAreaAwardsProvider,
     listAreaAwardPointsProvider,
