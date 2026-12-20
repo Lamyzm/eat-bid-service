@@ -63,6 +63,7 @@ import {
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
+import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
@@ -81,6 +82,7 @@ import {
   replayRoundsQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
 import { DrizzleReplayAuctionFactReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-replay-auction-fact-reader";
+import { DrizzleNationalRuleRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-national-rule-round-reader";
 import {
   businessAreaQuery,
   DrizzleBusinessAreaReader,
@@ -220,6 +222,15 @@ export const planScenarios: readonly PlanScenario[] = [
     run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleResultPeriodReader().findRosterResultFacts(snapshot, {
       openedFrom: Temporal.Instant.from("2017-11-30T15:00:00Z"),
       openedBefore: samples.anchor.add({ hours: 24 }),
+      supplierPartyIds: [samples.supplierPartyId],
+    })),
+  },
+  {
+    reader: procurement("drizzle-my-home-reader.ts"),
+    name: "홈 — 증거 기간과 이번 달 줄",
+    // 홈이 읽는 창은 이번 달 앞 넉 달 첫날부터 지금까지다. 다섯 달을 넉넉히 잡아 표본 업체의 줄을 한 문장으로 읽는다(#1178).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleMyHomeReader().findRosterFacts(snapshot, {
+      ...windowBefore(samples, 155),
       supplierPartyIds: [samples.supplierPartyId],
     })),
   },
@@ -609,6 +620,13 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "상세 eatbid 줄 — 회차 사실",
     // 활성 회차 요약을 PK(build, 회차)로 읽는다. 상세가 이번 회차와 분석판 지난 회차를 함께 묻는 꼴이다(#1175).
     run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleReplayAuctionFactReader().find(snapshot, [samples.auctionAttemptId])),
+  },
+  {
+    reader: procurement("drizzle-national-rule-round-reader.ts"),
+    name: "상세 방식별 지난 값 — 전국 규칙 명단",
+    // 회차 요약 PK(build, 회차)로 개정본을 찾고 그 회차·개찰 시각의 명단 줄을 센다(#1197). 표본에 요약 build가 없으면 첫 번호로 잰다.
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
+      new DrizzleNationalRuleRoundReader().find(snapshot, samples.roundSummaryBuildId ?? 1n, [samples.auctionAttemptId])),
   },
   {
     reader: procurement("drizzle-business-area-reader.ts"),
