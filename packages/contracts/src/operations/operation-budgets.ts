@@ -190,6 +190,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyContactPhone: tier("session"),
   putMyContactPhone: tier("write"),
   getMyReadiness: tier("session"),
+  markMyResultsSeen: tier("write"),
   // 오늘 판·결과·심화 분석(사업장별 계산)
   getMyBidBoard: tier("analysis"),
   getMyBidBoardFacets: tier("list"),
@@ -198,6 +199,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getOrganizationAuctionLedger: tier("analysis"),
   getMyAuctionLedger: tier("analysis"),
   listMyAuctionLedgerArrivals: tier("list"),
+  getMyResultPeriods: tier("analysis"),
   listMyAreaAwards: tier("analysis"),
   getMyAreasOverview: tier("analysis"),
   getMyAreaRecord: tier("analysis"),

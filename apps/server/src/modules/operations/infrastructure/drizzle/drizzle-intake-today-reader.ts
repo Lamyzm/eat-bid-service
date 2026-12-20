@@ -43,6 +43,8 @@ type OverviewRow = Readonly<{
   sidos: readonly Readonly<{ sido: CodeJson | null; shape_keys: readonly string[]; count: number }>[];
   unknown_region_count: number;
   sample_count: number;
+  /** 참가제한지역 거름이 없으면 null이다. */
+  eligibility: Readonly<{ area_count: number; unobserved_count: number }> | null;
 }>;
 
 type RowJson = Readonly<{
@@ -139,6 +141,9 @@ export class DrizzleIntakeTodayReader implements IntakeTodayReader {
       }),
       unknownRegionCount: row.unknown_region_count,
       sampleCount: row.sample_count,
+      eligibility: row.eligibility === null
+        ? null
+        : { areaCount: row.eligibility.area_count, unobservedCount: row.eligibility.unobserved_count },
     };
   }
 

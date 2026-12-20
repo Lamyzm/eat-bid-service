@@ -49,6 +49,8 @@ export class IntakeTodayController {
       const result = await this.runner.run(this.today.execute({
         kind: query.kind,
         sidoId: query.sido === undefined ? null : BigInt(query.sido),
+        // 공고지역 `sido`와 다른 체계(참가제한지역)다. 목록은 화면이 보낸다 — 서버가 계정에서 지역을 읽지 않아 응답은 공개 사실로 남는다.
+        eligibilityAreaIds: query.eligibilityArea === undefined ? null : query.eligibilityArea.map((id) => BigInt(id)),
         runId: query.runId ?? null,
         cursor: query.cursor === undefined ? null : BigInt(query.cursor),
       }));

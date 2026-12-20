@@ -62,6 +62,7 @@ import {
   DrizzleMyAuctionLedgerReader,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
+import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
@@ -211,6 +212,16 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.organizationExists(snapshot, samples.organizationId);
       await reader.listPassPeriods(snapshot, samples.workspaceId);
     }),
+  },
+  {
+    reader: procurement("drizzle-result-period-reader.ts"),
+    name: "결과 — 2017년 12월부터 기간 집계",
+    // 결과 화면 기간 단추의 전체 기간이다. 표본 업체의 2017년 12월부터 지금까지 넣은 공고를 한 문장으로 센다(#1174).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleResultPeriodReader().findRosterResultFacts(snapshot, {
+      openedFrom: Temporal.Instant.from("2017-11-30T15:00:00Z"),
+      openedBefore: samples.anchor.add({ hours: 24 }),
+      supplierPartyIds: [samples.supplierPartyId],
+    })),
   },
   {
     reader: procurement("drizzle-my-auction-ledger-reader.ts"),
@@ -787,10 +798,26 @@ export const planScenarios: readonly PlanScenario[] = [
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
       for (const kind of ["notices", "results"] as const) {
         const lineage = await reader.activeBuild(kind);
-        const scope = { kind, buildId: lineage?.buildId ?? 1n, window };
+        const scope = { kind, buildId: lineage?.buildId ?? 1n, window, eligibilityAreaIds: null };
         await reader.overview(scope);
         await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
         await reader.page(scope, { sidoId: null, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });
+      }
+    },
+  },
+  {
+    reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader.ts",
+    name: "오늘 수집 참가제한지역 거름(내 지역 보기, 두 갈래의 회차 띠·시도별 건수·쪽)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleIntakeTodayReader(database);
+      const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
+      for (const kind of ["notices", "results"] as const) {
+        const lineage = await reader.activeBuild(kind);
+        // 화면이 내 사업장 지역으로 보내는 목록이다. 표본 회차의 제한지역 하나로 거름이 실제 개정본을 짚게 한다.
+        const scope = { kind, buildId: lineage?.buildId ?? 1n, window, eligibilityAreaIds: [samples.eligibilityAreaCodeValueId] };
+        await reader.overview(scope);
+        await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
+        await reader.page(scope, { sidoId: samples.sidoCodeValueId, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });
       }
     },
   },
