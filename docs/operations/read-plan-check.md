@@ -2,7 +2,7 @@
 id: READ-PLAN-CHECK
 status: active
 canonical_for: server-read-plan-check
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-21
 review_trigger: reader-scenario-synthetic-volume-or-production-statistics-change
 ---
 
@@ -33,13 +33,17 @@ ADR 0084 결정 4와 이전 순서 5단계를 구현한 검사다(#375). 화면 
 
 1. 일회용 PostgreSQL 16에 마이그레이션을 적용한다.
 2. `fixtures/read-plan/synthetic-volume.sql`로 운영의 약 1/100 규모 합성 자료를 채운다. 회차 19,700개, 개정본, 코드 연결,
-   명단, 낙찰, mart 요약, 사용자 상태를 넣는다. 코드 체계 ID·연도 비율·상태 분포는 운영을 따른다.
+   명단, 낙찰, mart 요약, 사용자 상태를 넣는다. 코드 체계 ID·연도 비율·상태 분포는 운영을 따른다. 채우기 전에 표마다
+   autovacuum을 끈다. 커밋 직후 autovacuum이 끼면 visibility map이 채워진 표만 index-only scan이 싸진다(#1199).
 3. `fixtures/read-plan/production-statistics.json`의 운영 통계를 주입한다(`plan-statistics.ts`). PostgreSQL 16에는 통계
    주입 함수가 없어 다음 두 손잡이를 쓴다.
    - 열마다 `n_distinct`를 고정한다.
    - 표마다 `pg_class.reltuples`를 운영 행 수로 바꾼다. `relpages`는 실제 page 수로 둔다.
 
    planner는 "실제 page 수 × 밀도"로 행 수를 셈하므로 행 수 추정이 운영과 같아진다.
+
+   ANALYZE는 합성 표 전체를 읽는다. 기본 표본(3만 행)보다 큰 표마다 값 가짓수가 적은 열 하나의 통계 목표를 상한으로 올린다.
+   무작위 표본이면 돌릴 때마다 MCV·히스토그램이 달라져 같은 코드에서 판정이 뒤집혔다(#1199).
 4. `infra/base/app.yaml`의 운영 planner 설정(`effective_cache_size`, `work_mem`)을 연결 설정으로 준다.
 5. `fixtures/read-plan/plan-scenarios.ts`의 시나리오마다 실제 reader 클래스를 api 역할로 부른다. postgres.js `debug`
    훅으로 SQL과 인자를 받아 `EXPLAIN (FORMAT JSON, VERBOSE)`를 뜬다.
