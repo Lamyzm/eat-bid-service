@@ -2,7 +2,7 @@
 id: MAIN-AUTHORITY-CUTOVER
 status: active
 canonical_for: main-branch-authority-and-release-tag-publication
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-21
 review_trigger: build-trigger-argo-source-or-default-branch-change
 ---
 
@@ -165,41 +165,62 @@ rollback은 조회와 dry-run으로 먼저 rehearsal하고, 실제 mutation은 �
 
 ## 8. 운영 시험이 필요한 마이그레이션
 
-ADR 0119 결정 3(#851)에 따라, 사람이 운영 시험할 마이그레이션은 병합 **전에** 시험한다.
-그런 마이그레이션은 지우기, 이름·타입 바꾸기, 행 고치기, 큰 표 훑기, 판정 불가 문장이 든 것이다(`tools/agent-workflow/migration-safety.mjs`).
-병합 뒤에 시험하던 때에는 그 문장이 main에 들어오면 자동 릴리스([ADR 0091](../adr/0091-migrations-retry-locks-and-release-automatically.md))가
-사람이 태그할 때까지 뒤 병합을 모두 묶었다. 2026-12-11에는 #634의 색인 마이그레이션 때문에 #827이 반나절 넘게 운영에 나가지 못했다.
+운영 시험이 필요한 마이그레이션은 병합 **전에** 운영에서 되감기 시험을 하고, 그 기록을 저장소 파일
+`packages/db/migration-rehearsals/<마이그레이션 폴더>.json`으로 같은 PR에 담는다([ADR 0130](../adr/0130-release-migrations-from-rehearsal-records.md),
+ADR 0119 결정 3). 병합 뒤 자동 릴리스([ADR 0091](../adr/0091-migrations-retry-locks-and-release-automatically.md))는 그 커밋의 tree에 든
+기록을 읽어, 잠금·훑기 문장을 사람 태그 없이 낸다.
 
-1. **CI가 알려 준다.** PR의 `운영 마이그레이션 시험 증거` job이 그 PR에서 새로 더한 마이그레이션을 판정한다. 위험 문장이 있으면 그 이유와
-   채울 꼴을 로그에 남기고 실패한다. `pnpm workflow:pr`도 같은 판정으로 원격에 닿기 전에 멈춘다.
-2. **운영에서 되감기 시험을 한다.** 절차는 [runtime-and-deployment.md](../architecture/runtime-and-deployment.md)
-   "사람이 내는 마이그레이션 릴리스" 절을 따른다. `begin; set local lock_timeout = …; set local role eatbid_migrator;`
-   다음에 그 마이그레이션 SQL을 돌리고 `rollback;`으로 끝낸다. 운영 DB에 닿는 명령이라 hook이 사람에게 묻는다.
-   권한·소유자 오류가 없는지 보고, `begin`부터 `rollback`까지 걸린 시간을 잰다.
-3. **본문에 증거 절을 남긴다.** 칸은 `- 라벨: 값` 꼴이고 `<…>` 빈칸이나 예시를 그대로 두면 판정이 받지 않는다.
+시험이 필요한 문장은 판정기(`tools/agent-workflow/migration-safety.mjs`)가 정하고 종류를 붙인다.
 
-   ```markdown
-   ## 운영 마이그레이션 시험
+| 종류 | 문장 | 기록이 맞으면 |
+|---|---|---|
+| 잠금·훑기 | 큰 표의 색인·제약 추가·제약 확인·`SET NOT NULL`·제약 붙은 열, 표를 다시 쓰는 열(serial·identity·generated·휘발성 기본값), 큰 표를 읽어 넣기 | 한 릴리스에서 푸는 기록의 문장 실행 시간 합이 2초 이하면 자동 릴리스 |
+| 사람 | 지우기, 이름·타입 바꾸기, 행 고치기·지우기(WITH 절·하위 질의에 숨은 것 포함), 마이그레이션 함수를 부르는 행 쓰기·기존 표의 기본값·CHECK·색인 식, 권한 회수, 함수 교체, 기존 표 트리거, 새 extension, 판정 불가 | 병합은 되지만 자동 릴리스가 멈추고 사람이 `workflow:tag`로 낸다 |
 
-   - 마이그레이션: `20261211072400_auction_revision_code_value_eligibility_area_index`
-   - 시각: 2026-12-11T15:20+09:00
-   - 역할: eatbid_migrator
-   - 걸린 시간: 3.4초
-   - 결과: ROLLBACK 확인, 권한·소유자 오류 없음
+한 마이그레이션에 두 종류가 섞이면 그 마이그레이션은 사람이 낸다.
+
+1. **CI가 알려 준다.** PR의 `운영 마이그레이션 시험 증거` job이 그 PR에서 새로 더한 마이그레이션을 판정한다. 시험이 필요한 문장이 있는데
+   커밋된 기록이 없거나 틀리면, 이유와 만들 명령을 로그에 남기고 실패한다. `pnpm workflow:pr`도 같은 판정으로 원격에 닿기 전에 멈춘다.
+2. **시험 스크립트를 만든다.** 앞 마이그레이션이 아직 운영에 없고 뒤 것이 그것에 기대면 둘 다 적는다. 적은 순서와 무관하게 적용
+   순서(폴더 이름순)로 돌린다. 폴더를 빼면 이 가지가 새로 더한 마이그레이션 전부다. 스크립트와 출력은 저장소 밖 임시 폴더에 둔다
+   (저장소 안에 두면 커밋될 수 있다).
+
+   ```bash
+   T="$(mktemp -d)"
+   pnpm workflow:migration-rehearsal -- script 20261220114652_results_others_opened_index > "$T/rehearsal.sql"
    ```
 
-   - `마이그레이션`: 위험 문장이 든 폴더 이름을 **모두** 적는다(쉼표로 구분).
-   - `시각`: 시험을 마친 시각을 시간대와 함께 쓴다. 지금보다 뒤의 시각은 받지 않는다.
-   - `역할`: 운영 migration Job과 같은 `eatbid_migrator`만 받는다.
-   - `걸린 시간`: 단위가 붙은 수(초·ms·분)다. 큰 표 훑기가 앱을 오래 막으면 이 수를 근거로 나눠 낸다(`NOT VALID` 뒤 `VALIDATE`, backfill은 밖에서).
-   - `결과`: `ROLLBACK`이 들어가야 한다.
+   스크립트는 한 트랜잭션에서 `lock_timeout` 2초, `statement_timeout` 10초, `set local role eatbid_migrator`로 마이그레이션 SQL을 차례로
+   돌리고 `rollback`으로 끝난다. `ON_ERROR_STOP`이라 오류가 나면 그 자리에서 멈추고 연결이 끊기며 되감긴다. 운영 DB에 남는 것은 없다.
+   SQL에 `COMMIT`·`BEGIN`·`SAVEPOINT`가 있으면 시험이 커밋될 수 있어 스크립트를 만들지 않는다. 시험도 운영 표에 같은 잠금을 쥐므로
+   문장 하나를 10초로 묶는다. 사람이 낼 긴 문장(표 다시 쓰기)을 재야 하면 `--statement-timeout 5min`처럼 늘리고 사용자가 적은 시각에 돌린다.
+3. **운영에서 돌린다.** 운영 DB에 닿는 명령이라 운영 명령 hook이 사람에게 묻는다. 출력은 stderr까지 모두 받고, `psql -q`는 쓰지 않는다
+   (ROLLBACK 줄이 사라진다).
 
-   본문을 고친 뒤 실패한 job만 다시 돌린다(`gh run rerun <run id> --failed`). 마이그레이션 SQL을 다시 만들었으면(폴더 이름이 바뀌거나 내용이
-   바뀌면) 다시 시험하고 절을 고친다.
-4. **병합 뒤에는 기다리지 않는다.** `release-on-merge.mjs`는 보류 사유를 낸 마이그레이션마다 그 파일을 더한 병합 PR의 본문을 읽는다.
-   증거 절이 그 폴더를 가리키고 칸이 모두 맞으면 그 문장은 보류 사유로 세지 않고, 릴리스 요약에 `운영 시험 증거로 보류하지 않음`을 남긴다.
-   적용은 지금처럼 migration Job이 잠금 재시도로 한다.
+   ```bash
+   kubectl --context eatbid-prod -n eatbid exec -i deployment/postgres -- psql -U eatbid -d eatbid -f - < "$T/rehearsal.sql" > "$T/rehearsal.out" 2>&1
+   ```
 
-시험으로 풀 수 없는 것도 있다. 이미 main에 있는(릴리스된) 마이그레이션을 고친 것과 SQL을 읽지 못한 것이다. 이때는 시험한 SQL과 운영에
-적용될 SQL이 같다는 보장이 없어 PR이 늘 실패한다. 마이그레이션을 고치지 말고 새 마이그레이션을 더한다. 증거 없이 main에 들어온 위험 문장
-(이 게이트 전에 병합된 것)은 지금처럼 보류 issue가 열리고 사람이 `workflow:tag`로 낸다.
+4. **출력에서 기록을 쓴다.** 역할이 `eatbid_migrator`인지, BEGIN으로 시작했는지, 오류나 도중에 끝난 트랜잭션이 없는지, 마이그레이션마다
+   끝 표식과 문장 시간 줄(`Time: … ms`)이 있는지, 같은 마이그레이션이 두 번 나오지 않는지, 마지막이 ROLLBACK인지, 시험한 SQL이 지금
+   파일과 같은지를 확인하고 나서 기록 파일을 쓴다. 하나라도 어긋나면 쓰지 않고 까닭을 보인다.
+
+   ```bash
+   pnpm workflow:migration-rehearsal -- record "$T/rehearsal.out"
+   ```
+
+   기록의 `statementsMs`는 그 마이그레이션 문장들의 실행 시간 합이다. 이번 릴리스의 잠금·훑기 기록을 모두 더해 2초를 넘으면 자동 릴리스가
+   멈춘다. 그럴 때는 나눠 낸다(제약은 `NOT VALID`로 더하고 `VALIDATE CONSTRAINT`를 따로, backfill은 마이그레이션 밖에서).
+5. **기록을 커밋한다.** 기록 파일을 마이그레이션과 같은 PR에 커밋해 push하면 CI가 다시 돈다. 시험한 뒤 SQL을 고치면 해시가 달라 CI가
+   막는다. 다시 시험한다. 폴더 이름만 바뀌었으면(`drizzle-kit generate`로 다시 만들어 시각만 바뀐 경우) 해시가 같으므로 기록 파일 이름만
+   따라 바꾼다.
+6. **병합 뒤에는 기다리지 않는다.** `release-on-merge.mjs`가 그 커밋의 tree에서 기록을 읽어 잠금·훑기 문장을 보류 사유에서 빼고, 릴리스 요약에
+   `운영 시험 기록으로 보류하지 않음`을 남긴다. 적용은 지금처럼 migration Job이 잠금 재시도로 한다.
+
+**보류됐을 때.** 기록 없이 main에 들어온 잠금·훑기 문장이 보류 issue를 열었으면, 위 2~5를 하고 기록 파일만 더하는 PR을 낸다. 그 PR의 병합이
+자동 릴리스를 다시 돌려 직전 태그 이후 변경을 모두 낸다. 사람 태그도 workflow 수동 실행도 필요 없다. 릴리스가 나가면 자동 릴리스가 열린
+보류 issue에 그 태그를 남기고 닫는다. 사람이 낼 문장이나 문턱 초과로
+보류됐으면 runtime-and-deployment "사람이 내는 마이그레이션 릴리스" 절차대로 사람이 `pnpm workflow:tag`로 낸다.
+
+시험으로 풀 수 없는 것도 있다. 이미 main에 있는(릴리스된) 마이그레이션을 고친 것과 SQL을 읽지 못한 것이다. 시험한 SQL과 운영에 적용될
+SQL이 같다는 보장이 없어 PR이 늘 실패한다. 마이그레이션을 고치지 말고 새 마이그레이션을 더한다.

@@ -5,6 +5,9 @@
 - Date: 2026-12-11
 - Supersedes: 없음.
 - 관련 작업: #834
+- 부분 대체: 결정 3의 증거 자리(PR 본문)와 그 증거가 푸는 범위(사람이 시험할 문장 전부)는 [ADR 0130](0130-release-migrations-from-rehearsal-records.md)이
+  대체한다 — 증거는 저장소 파일 `packages/db/migration-rehearsals/<폴더>.json`이고, 잠금·훑기 문장만 문턱(2초) 아래에서 푼다. 병합 전 시험과
+  `merged-not-released` 기대는 그대로다.
 - 근거 문서: [`operations/pipeline-reliability.md`](../operations/pipeline-reliability.md) — 2026-09 이후 장애 38건, 유형 9개, 흐름도, 후보 비교
 - 보충(바꾸지 않고 더함): [ADR 0115](0115-auction-event-drives-collection-and-values.md) 결정 9의 기대 목록에 기대 넷을 더한다.
   [ADR 0118](0118-every-registered-business-gets-its-own-value.md)을 "값 받을 자격"의 유일한 권위로 둔다(결정 2).
