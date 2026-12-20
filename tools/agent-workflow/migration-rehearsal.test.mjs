@@ -52,7 +52,7 @@ test("시험 스크립트는 한 트랜잭션에서 migrator 역할로 돌고 ro
 
   assert.match(script, /^\\set ON_ERROR_STOP on$/mu);
   assert.match(script, /^\\timing on$/mu);
-  assert.match(script, /^begin;\nset local lock_timeout = '2s';\nset local role eatbid_migrator;$/mu);
+  assert.match(script, /^begin;\nset local lock_timeout = '2s';\nset local statement_timeout = '10s';\nset local role eatbid_migrator;$/mu);
   assert.ok(script.indexOf(INDEX.folder) < script.indexOf(TWO.folder), "적용 순서대로 돌린다");
   assert.match(script, new RegExp(`^\\\\echo eatbid-rehearsal begin ${TWO.folder} ${sqlDigest(TWO.sql)}$`, "mu"));
   assert.match(script, /^rollback;\n\\echo eatbid-rehearsal done\n$/mu);
@@ -171,4 +171,19 @@ test("트랜잭션 제어 문장이 든 SQL은 시험 스크립트를 만들지 
   await assert.doesNotReject(
     assertRehearsable([INDEX, { folder: "f", sql: `CREATE FUNCTION app.f() RETURNS text AS $$ SELECT 'COMMIT' $$ LANGUAGE sql;` }]),
   );
+});
+
+test("시험 문장 하나의 시간은 기본 10초로 묶고, 사람이 낼 긴 문장은 단위를 붙여 늘린다", () => {
+  assert.match(rehearsalScript([INDEX], { statementTimeout: "5min" }), /^set local statement_timeout = '5min';$/mu);
+  assert.throws(() => rehearsalScript([INDEX], { statementTimeout: "300" }), /단위를 붙인 수/u);
+});
+
+test("같은 마이그레이션이 두 번 나오거나 도중에 트랜잭션이 끝나거나 BEGIN 없이 시작한 출력은 기록으로 쓰지 않는다", () => {
+  const twice = psqlOutput({ blocks: [[INDEX, ["1900"]], [INDEX, ["5"]]] });
+  assert.match(parseRehearsalOutput(twice).problems.join("\n"), /표식이 두 번 나옵니다/u);
+
+  const committed = psqlOutput().replace("CREATE INDEX", "CREATE INDEX\nCOMMIT\nWARNING:  there is no transaction in progress");
+  assert.match(parseRehearsalOutput(committed).problems.join("\n"), /no transaction in progress/u);
+
+  assert.match(parseRehearsalOutput(psqlOutput().replace("BEGIN\n", "")).problems.join("\n"), /BEGIN으로 시작하지 않았습니다/u);
 });

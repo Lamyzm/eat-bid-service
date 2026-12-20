@@ -43,7 +43,7 @@ test("운영 시험이 필요한 마이그레이션에 기록이 없으면 실�
   const text = describeProofVerdict(verdict);
   assert.match(text, /core\.auction_revision에 색인/u);
   assert.match(text, /운영 시험 기록이 없습니다: packages\/db\/migration-rehearsals\/20991231000300_big_index\.json/u);
-  assert.match(text, /pnpm workflow:migration-rehearsal -- script 20991231000300_big_index > rehearsal\.sql/u);
+  assert.match(text, /pnpm workflow:migration-rehearsal -- script 20991231000300_big_index > <저장소 밖 폴더>\/rehearsal\.sql/u);
   assert.match(text, /main-authority-cutover\.md/u);
 });
 
@@ -111,4 +111,11 @@ test("PR 검사는 base와 병합 커밋 사이에 새로 더한 마이그레이
   const judge = (recordOf) => judgeMigrationProof({ safety, migrations: changes.migrations, recordOf, now: NOW });
   assert.equal(judge(() => null).ok, false);
   assert.equal(judge((folder) => records.get(folder) ?? null).ok, true);
+});
+
+test("시험으로 풀 수 없는 이유만 있으면 만들 명령을 내지 않는다 — 기록이 빠진 마이그레이션이 없다", async () => {
+  const verdict = await verdictOf([], new Map(), { modifiedExisting: ["packages/db/drizzle/20261209194005_value_check_replay/migration.sql"] });
+
+  assert.equal(verdict.ok, false);
+  assert.doesNotMatch(describeProofVerdict(verdict), /workflow:migration-rehearsal/u);
 });

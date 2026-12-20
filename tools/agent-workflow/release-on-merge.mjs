@@ -10,7 +10,12 @@ import { composeTagMessage, planTag } from "./tag.mjs";
 import { collectValidationEvidence } from "./validation-evidence.mjs";
 
 const RELEASE_TAG = /^release\/v(\d+)\.(\d+)\.(\d+)$/u;
-export const HOLD_ISSUE_TITLE = "자동 릴리스 보류: 사람이 릴리스할 병합이 있다";
+export const HOLD_ISSUE_TITLE = "자동 릴리스 보류: 운영에 나가지 못한 병합이 있다";
+/** ADR 0130 전의 보류 issue 제목. 그때 연 issue(#805)에도 댓글을 달고, 릴리스가 나가면 함께 닫는다. */
+const EARLIER_HOLD_ISSUE_TITLES = ["자동 릴리스 보류: 사람이 릴리스할 병합이 있다"];
+
+/** 이 제목이 보류 issue인가. */
+export const isHoldIssue = (title) => title === HOLD_ISSUE_TITLE || EARLIER_HOLD_ISSUE_TITLES.includes(title);
 const BOT = { name: "github-actions[bot]", email: "41898282+github-actions[bot]@users.noreply.github.com" };
 
 /** 릴리스 태그 이름 목록에서 semver가 가장 큰 것을 고르고 다음 patch 버전을 낸다. */
@@ -78,7 +83,8 @@ export function composeHoldNote({ sha, latestTag, reasons, runUrl }) {
     "  docs/architecture/runtime-and-deployment.md의 \"사람이 내는 마이그레이션 릴리스\" 절차대로 운영에서 migrator 역할로",
     "  BEGIN…ROLLBACK 시험을 한 뒤 `pnpm workflow:tag -- vX.Y.Z`로 태그합니다. 그 태그 뒤의 병합부터 자동 릴리스가 다시 돕니다.",
     "",
-    "릴리스한 뒤 이 issue를 닫습니다. 기록 없는 잠금·훑기 문장은 PR CI의 `운영 마이그레이션 시험 증거` 검사가 병합 전에 막아야 할 일입니다.",
+    "다음 자동 릴리스가 나가면 이 issue에 그 태그를 남기고 스스로 닫습니다. 기록 없는 잠금·훑기 문장은 PR CI의 `운영 마이그레이션 시험 증거`",
+    "검사가 병합 전에 막아야 할 일입니다.",
     "",
     `실행: ${runUrl}`,
   ].join("\n");
@@ -95,13 +101,34 @@ function summary(text) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
 }
 
-/** 같은 제목의 열린 보류 issue가 있으면 댓글을 달고, 없으면 연다. 병합마다 issue가 쌓이지 않게 한다. */
+/** 보류가 풀린 뒤 보류 issue에 남기는 글. 릴리스는 직전 태그 이후 누적 변경을 내므로 그 앞의 보류는 모두 풀렸다. */
+export function composeReleasedNote({ tag, sha, runUrl }) {
+  return `\`${tag}\`(main \`${sha.slice(0, 8)}\`) 자동 릴리스가 이 보류 뒤의 병합을 모두 냈습니다. 보류가 풀려 닫습니다.\n\n실행: ${runUrl}`;
+}
+
+function openHoldIssues(repository) {
+  return JSON.parse(
+    run("gh", ["issue", "list", "--repo", repository, "--state", "open", "--search", "\"자동 릴리스 보류\" in:title", "--json", "number,title"]),
+  ).filter((issue) => isHoldIssue(issue.title));
+}
+
+/** 열린 보류 issue가 있으면 댓글을 달고, 없으면 연다. 병합마다 issue가 쌓이지 않게 한다. */
 function recordHold(repository, body) {
-  const open = JSON.parse(
-    run("gh", ["issue", "list", "--repo", repository, "--state", "open", "--search", `"${HOLD_ISSUE_TITLE}" in:title`, "--json", "number,title"]),
-  ).find((issue) => issue.title === HOLD_ISSUE_TITLE);
+  const [open] = openHoldIssues(repository);
   if (open) run("gh", ["issue", "comment", String(open.number), "--repo", repository, "--body", body]);
   else run("gh", ["issue", "create", "--repo", repository, "--title", HOLD_ISSUE_TITLE, "--body", body]);
+}
+
+/** 릴리스가 나가면 열린 보류 issue를 닫는다. 닫기에 실패해도 릴리스는 이미 나갔으므로 실패로 올리지 않고 요약에 남긴다. */
+function closeHolds(repository, note) {
+  try {
+    for (const { number } of openHoldIssues(repository)) {
+      run("gh", ["issue", "close", String(number), "--repo", repository, "--comment", note]);
+      summary(`보류 issue #${number}를 닫았습니다.`);
+    }
+  } catch (error) {
+    summary(`보류 issue를 닫지 못했습니다(릴리스는 나갔습니다): ${error?.message ?? String(error)}`);
+  }
 }
 
 /** workflow 진입점: checkout(전체 이력·태그)에서 GITHUB_SHA를 판정한다. */
@@ -154,6 +181,7 @@ export async function runReleaseOnMerge({ env = process.env } = {}) {
   // GITHUB_TOKEN이 만든 tag push는 workflow를 띄우지 않는다(재귀 방지). workflow_dispatch는 그 예외라 태그 ref에서
   // build.yml을 직접 부른다. github.ref·workflow_ref가 태그를 가리키므로 서명 identity는 사람이 태그했을 때와 같다.
   run("gh", ["workflow", "run", "build.yml", "--repo", repository, "--ref", plan.tag]);
+  closeHolds(repository, composeReleasedNote({ tag: plan.tag, sha, runUrl }));
   const withMigrations = changes.migrations.length > 0 ? ` 마이그레이션 ${changes.migrations.length}개를 잠금 재시도로 적용합니다.` : "";
   summary(`릴리스: ${plan.tag} → ${sha.slice(0, 8)} (${subject}), build.yml을 불렀습니다.${withMigrations}`);
 }

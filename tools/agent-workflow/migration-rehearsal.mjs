@@ -20,9 +20,10 @@ const MIGRATION_PATH = "packages/db/drizzle";
 export const REHEARSAL_DIR = "packages/db/migration-rehearsals";
 /**
  * 운영 시험이 필요한 이유의 종류(`migration-safety.mjs`가 붙인다). `lock`은 추가만 하면서 잠금을 쥔 채 표를 훑거나 다시 쓰거나
- * 색인을 만드는 문장이다 — 위험이 "앱을 몇 초 막는가" 하나라 되감기 시험이 그 시간을 재고, 기록이 그 이유를 푼다. `human`은
- * 지우기·이름이나 타입 바꾸기·행 고치기·권한·판정 불가처럼 옛 server와의 호환이나 되돌릴 수 없음이 위험인 문장이라 시험이 재지
- * 못하므로 기록이 있어도 사람이 낸다(ADR 0130 결정 2). 판정기를 부르지 않는 모듈도 이 어휘를 쓰도록 파서 없는 이 모듈이 소유한다.
+ * 색인을 만드는 문장이다 — 작은 표에서는 자동으로 내는 문장이라 큰 표에서 더해지는 위험은 "잠금을 몇 초 쥐는가"이고, 되감기
+ * 시험이 그 시간을 재고 기록이 그 이유를 푼다. `human`은 지우기·이름이나 타입 바꾸기·행 고치기·권한·판정 불가처럼 옛 server와의
+ * 호환이나 되돌릴 수 없음이 위험인 문장이라 시험이 재지 못하므로 기록이 있어도 사람이 낸다(ADR 0130 결정 2). 판정기를 부르지 않는
+ * 모듈도 이 어휘를 쓰도록 파서 없는 이 모듈이 소유한다.
  */
 export const FINDING_KIND = Object.freeze({ lock: "lock", human: "human" });
 export const REHEARSAL_FORMAT = "eatbid.migration-rehearsal.v1";
@@ -33,6 +34,13 @@ export const REHEARSAL_FORMAT = "eatbid.migration-rehearsal.v1";
 export const MIGRATOR_ROLE = "eatbid_migrator";
 /** 운영 migration Job의 시도당 `lock_timeout`(`packages/db/src/lock-retry.ts`의 `attemptLockTimeout`)과 같게 시험한다. */
 const LOCK_TIMEOUT = "2s";
+/**
+ * 시험 문장 하나의 상한. 표를 다시 쓰는 문장은 시험하는 동안에도 운영 표를 막으므로, 모르고 몇 분씩 막지 않게 묶는다. 잠금 문턱
+ * (2초)을 넘는 문장은 어차피 자동으로 나가지 않으므로 기본 10초면 잠금·훑기 문장의 시간을 재기에 넉넉하다. 사람이 낼 긴 문장을 재야
+ * 하면 `--statement-timeout`으로 늘리고, 운영 명령 hook이 묻는 psql 명령을 사용자가 적은 시각에 친다.
+ */
+export const DEFAULT_STATEMENT_TIMEOUT = "10s";
+const TIMEOUT_PATTERN = /^\d+(ms|s|min)$/u;
 /** 시각이 미래면 미리 써 둔 기록이다. CI 시계와 운영 DB 시계의 차이만 봐준다. */
 const CLOCK_SKEW_MS = 10 * 60 * 1000;
 const MARK = "eatbid-rehearsal";
@@ -62,8 +70,9 @@ function endsWithSemicolon(sql) {
  * 운영에서 돌릴 psql 스크립트. `migrations`는 적용 순서대로 `{ folder, sql }`이다. migration Job처럼 한 트랜잭션에서 차례로 돌리고
  * `rollback`으로 끝난다. 마이그레이션마다 표식 줄을 남겨 출력에서 그 마이그레이션의 문장 시간만 더할 수 있게 한다.
  */
-export function rehearsalScript(migrations) {
+export function rehearsalScript(migrations, { statementTimeout = DEFAULT_STATEMENT_TIMEOUT } = {}) {
   if (migrations.length === 0) throw new Error("시험할 마이그레이션이 없습니다.");
+  if (!TIMEOUT_PATTERN.test(statementTimeout)) throw new Error(`statement_timeout은 단위를 붙인 수(예: 10s, 500ms, 5min)여야 합니다: ${statementTimeout}`);
   const lines = [
     "-- 운영 마이그레이션 시험(ADR 0130). rollback으로 끝나 운영 DB에 남는 것이 없다.",
     "-- 출력 전체(2>&1)를 파일로 받아 `pnpm workflow:migration-rehearsal -- record <출력 파일>`에 넘긴다. psql -q는 ROLLBACK 줄을 지우므로 쓰지 않는다.",
@@ -71,6 +80,7 @@ export function rehearsalScript(migrations) {
     "\\timing on",
     "begin;",
     `set local lock_timeout = '${LOCK_TIMEOUT}';`,
+    `set local statement_timeout = '${statementTimeout}';`,
     `set local role ${MIGRATOR_ROLE};`,
     "select current_user as rehearsal_role, now() as rehearsal_at;",
   ];
@@ -125,6 +135,9 @@ export function parseRehearsalOutput(text) {
   if (role !== MIGRATOR_ROLE) problems.push(`시험 역할이 ${MIGRATOR_ROLE}이 아닙니다(${role ?? "읽지 못함"}). 생성한 스크립트를 그대로 돌리세요.`);
 
   for (const line of lines.filter((candidate) => /\bERROR:/u.test(candidate))) problems.push(`psql이 오류를 냈습니다: ${line.trim()}`);
+  // 시험 도중 트랜잭션이 끝났다는 뜻이다(마이그레이션 안의 COMMIT 등). 그 뒤 문장은 한 트랜잭션 밖에서 돌았다.
+  if (lines.some((line) => /no transaction in progress/u.test(line))) problems.push("시험 도중 트랜잭션이 끝났습니다(no transaction in progress). 한 트랜잭션 안에서 rollback까지 가야 합니다.");
+  if (!lines.slice(0, firstMark === -1 ? lines.length : firstMark).some((line) => line.trim() === "BEGIN")) problems.push("시험이 BEGIN으로 시작하지 않았습니다.");
 
   const migrations = [];
   let open = null;
@@ -133,6 +146,7 @@ export function parseRehearsalOutput(text) {
     const begin = line.match(new RegExp(`^${MARK} begin (\\S+) ([0-9a-f]{64})$`, "u"));
     const end = line.match(new RegExp(`^${MARK} end (\\S+)$`, "u"));
     const time = line.match(/^Time: (\d+(?:\.\d+)?) ms/u);
+    if (begin && migrations.some(({ folder }) => folder === begin[1])) problems.push(`${begin[1]}의 표식이 두 번 나옵니다. 한 번 돌린 출력만 넘기세요.`);
     if (begin) open = { folder: begin[1], sqlSha256: begin[2], statementsMs: 0, timed: 0 };
     else if (end && open?.folder === end[1]) {
       // 시간 줄이 없으면 0ms로 문턱을 넘기게 된다(\timing이 꺼졌거나 psql 메시지가 현지화된 경우). 모르는 시간을 0으로 두지 않는다.
@@ -212,7 +226,7 @@ function branchMigrationFolders(root) {
 }
 
 /**
- * `pnpm workflow:migration-rehearsal -- script [폴더…]`는 운영 시험 스크립트를 stdout에 쓰고,
+ * `pnpm workflow:migration-rehearsal -- script [--statement-timeout 10s] [폴더…]`는 운영 시험 스크립트를 stdout에 쓰고,
  * `pnpm workflow:migration-rehearsal -- record <출력 파일> [--note <글>]`은 그 출력에서 기록 파일을 쓴다.
  * 두 단계 사이의 psql은 부르는 사람이 운영에 직접 친다(docs/operations/main-authority-cutover.md §8).
  */
@@ -222,10 +236,14 @@ export async function runMigrationRehearsal({ args = [], cwd = process.cwd(), st
   const sqlOf = (folder) => readFileSync(join(root, migrationSqlPath(folder)), "utf8");
 
   if (command === "script") {
-    const folders = rest.length > 0 ? rest : branchMigrationFolders(root);
+    const timeoutIndex = rest.indexOf("--statement-timeout");
+    const statementTimeout = timeoutIndex === -1 ? DEFAULT_STATEMENT_TIMEOUT : rest[timeoutIndex + 1];
+    const named = rest.filter((arg, index) => !arg.startsWith("--") && (timeoutIndex === -1 || index !== timeoutIndex + 1));
+    // 적은 순서가 아니라 적용 순서(폴더 이름 = 시각)로 돌린다. migration Job도 그 순서로 적용한다.
+    const folders = (named.length > 0 ? named : branchMigrationFolders(root)).toSorted();
     const migrations = folders.map((folder) => ({ folder, sql: sqlOf(folder) }));
     await assertRehearsable(migrations);
-    stdout.write(rehearsalScript(migrations));
+    stdout.write(rehearsalScript(migrations, { statementTimeout }));
     return;
   }
   if (command === "record") {
@@ -246,5 +264,5 @@ export async function runMigrationRehearsal({ args = [], cwd = process.cwd(), st
     }
     return;
   }
-  throw new Error("명령은 script 또는 record입니다: pnpm workflow:migration-rehearsal -- script [폴더…] | record <psql 출력 파일>");
+  throw new Error("명령은 script 또는 record입니다: pnpm workflow:migration-rehearsal -- script [--statement-timeout 10s] [폴더…] | record <psql 출력 파일>");
 }

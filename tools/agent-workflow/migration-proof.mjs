@@ -14,8 +14,8 @@ import { committedRecord, FINDING_KIND, readRehearsalRecord, rehearsalPath } fro
 
 /**
  * 한 릴리스가 큰 표 잠금을 쥐어도 되는 시간(문장 실행 시간 합, ms). migration Job의 시도당 `lock_timeout`(2초)과 같은 값이다 —
- * ADR 0091은 마이그레이션이 같은 표의 화면 읽기를 막는 시간을 웹 예산 3초 안에 두려고 이 값을 골랐다. API 문장 시한
- * (`apiStatementTimeout`, 16초)의 8분의 1이라, 운영 부하나 찬 캐시로 시험보다 몇 배 길어져도 API 쓰기가 시한에 닿지 않는다.
+ * ADR 0091이 잠금을 기다리는 시간을 묶은 값으로 쥐는 시간도 묶어, 앱 질의가 마이그레이션 때문에 기다리는 시간을 최악 약 4초(대기 2초 +
+ * 보유 2초)로 둔다. API 문장 시한(`apiStatementTimeout`, 16초) 안이라 실패하지 않고 늦어진다(ADR 0130 결정 2).
  * Drizzle은 대기 마이그레이션을 한 트랜잭션으로 적용해 잠금을 끝까지 쥐므로, 한 릴리스에서 푸는 기록의 시간을 모두 더해 비교한다.
  */
 export const LOCK_BUDGET_MS = 2000;
@@ -57,11 +57,15 @@ export function judgeMigrationProof({ safety, migrations = [], recordOf = () => 
   const problems = findings.filter(({ path }) => path === null).map(({ reason }) => `운영 시험으로 풀 수 없습니다: ${reason}`);
   const records = readRecords({ findings, migrations, recordOf, now });
   const notes = [];
+  const unrecorded = [];
   let lockMs = 0;
   for (const [path, list] of byMigration(findings)) {
     const { folder, record, problems: recordProblems } = records.get(path);
     problems.push(...recordProblems);
-    if (!record) continue;
+    if (!record) {
+      unrecorded.push(folder);
+      continue;
+    }
     if (list.some(({ kind }) => kind !== FINDING_KIND.lock)) notes.push(`${folder}: 사람이 낼 문장이 있어 병합하면 자동 릴리스가 멈추고 사람이 태그합니다.`);
     else lockMs += record.statementsMs;
   }
@@ -69,7 +73,7 @@ export function judgeMigrationProof({ safety, migrations = [], recordOf = () => 
     notes.push(`잠금·훑기 문장의 실행 시간 합(${formatMs(lockMs)})이 문턱(${formatMs(LOCK_BUDGET_MS)})을 넘어 병합하면 자동 릴리스가 멈춥니다. 나눠 내면(NOT VALID 뒤 VALIDATE, backfill은 밖에서) 자동으로 나갑니다.`);
   }
   const folders = [...byMigration(findings).keys()].map(migrationFolder);
-  return { applies: true, ok: problems.length === 0, folders, problems, notes, reasons: safety.reasons };
+  return { applies: true, ok: problems.length === 0, folders, unrecorded, problems, notes, reasons: safety.reasons };
 }
 
 /**
@@ -79,13 +83,19 @@ export function judgeMigrationProof({ safety, migrations = [], recordOf = () => 
 export function waiveProvenFindings({ safety, migrations = [], recordOf = () => null, now }) {
   const findings = safety.findings ?? [];
   const records = readRecords({ findings, migrations, recordOf, now });
-  const provable = (finding) => finding.path !== null && finding.kind === FINDING_KIND.lock && records.get(finding.path).record !== null;
+  // 한 마이그레이션에 사람이 낼 문장이 섞이면 그 마이그레이션 때문에 어차피 보류된다. 잠금·훑기 이유만 빼면 요약에 "보류하지 않음"이
+  // 찍히면서 같은 마이그레이션으로 보류되고, 시간 합도 PR 검사(`judgeMigrationProof`)와 달라진다. 그래서 마이그레이션 단위로 푼다.
+  const allLock = new Set(
+    [...byMigration(findings)].filter(([, list]) => list.every(({ kind }) => kind === FINDING_KIND.lock)).map(([path]) => path),
+  );
+  const provable = (finding) => finding.path !== null && allLock.has(finding.path) && records.get(finding.path).record !== null;
   const waivedPaths = [...new Set(findings.filter(provable).map(({ path }) => path))];
   const totalMs = waivedPaths.reduce((sum, path) => sum + records.get(path).record.statementsMs, 0);
   const overBudget = totalMs > LOCK_BUDGET_MS;
 
   const why = (finding) => {
     if (finding.path === null || finding.kind !== FINDING_KIND.lock) return "사람이 낼 문장입니다";
+    if (!allLock.has(finding.path)) return "같은 마이그레이션에 사람이 낼 문장이 있습니다";
     const { record, problems } = records.get(finding.path);
     if (!record) return problems.join(" ");
     return `이번 릴리스의 잠금·훑기 실행 시간 합(${formatMs(totalMs)})이 문턱(${formatMs(LOCK_BUDGET_MS)})을 넘습니다`;
@@ -116,11 +126,15 @@ export function describeProofVerdict(verdict) {
     "병합 전에 운영에서 되감기 시험을 하고 그 기록을 커밋하세요. 절차와 명령은 docs/operations/main-authority-cutover.md",
     "\"운영 시험이 필요한 마이그레이션\" 절(ADR 0130)입니다.",
     ...verdict.problems.map((problem) => `- ${problem}`),
-    "",
-    `  pnpm workflow:migration-rehearsal -- script ${verdict.folders.join(" ")} > rehearsal.sql`,
-    "  (운영 psql로 rehearsal.sql을 돌려 출력 전체를 rehearsal.out에 받는다)",
-    "  pnpm workflow:migration-rehearsal -- record rehearsal.out",
-    `  → ${verdict.folders.map(rehearsalPath).join(", ")}를 커밋한다`,
+    ...(verdict.unrecorded.length > 0
+      ? [
+          "",
+          `  pnpm workflow:migration-rehearsal -- script ${verdict.unrecorded.join(" ")} > <저장소 밖 폴더>/rehearsal.sql`,
+          "  (운영 psql로 rehearsal.sql을 돌려 출력 전체를 rehearsal.out에 받는다)",
+          "  pnpm workflow:migration-rehearsal -- record <저장소 밖 폴더>/rehearsal.out",
+          `  → ${verdict.unrecorded.map(rehearsalPath).join(", ")}를 커밋한다`,
+        ]
+      : []),
   ].join("\n");
 }
 

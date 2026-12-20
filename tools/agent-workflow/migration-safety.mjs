@@ -90,7 +90,7 @@ function priorCatalog(priorStatements) {
       extensions.add(body.extname);
     }
   }
-  return { constraints, extensions };
+  return { constraints, extensions, functions: functionNames(priorStatements) };
 }
 
 /**
@@ -219,12 +219,48 @@ function sourceRelations(node, found = []) {
   return found;
 }
 
+/** 마이그레이션이 `CREATE FUNCTION`으로 만든 함수의 이름(스키마 없이). 부르는 곳에서 이름만 적어도 알아보려고 마지막 이름만 쓴다. */
+function functionNames(statements) {
+  return new Set(statements.filter((node) => kindOf(node) === "CreateFunctionStmt").map((node) => stringsOf(node.CreateFunctionStmt.funcname).at(-1)));
+}
+
+/** 이 노드 안 어딘가의 같은 종류 노드를 모은다. */
+function nodesOf(node, kind, found = []) {
+  if (Array.isArray(node)) {
+    for (const item of node) nodesOf(item, kind, found);
+  } else if (node && typeof node === "object") {
+    if (node[kind]) found.push(node[kind]);
+    for (const value of Object.values(node)) nodesOf(value, kind, found);
+  }
+  return found;
+}
+
+const WRITE_KINDS = ["InsertStmt", "UpdateStmt", "DeleteStmt", "MergeStmt"];
+
+/**
+ * 행 쓰기 문장 안에 숨은 위험. 겉이 행 넣기여도 `WITH d AS (DELETE …) INSERT …`는 기존 표를 지우고, 마이그레이션이 만든 함수나
+ * pg_catalog 밖 함수를 부르면 그 본문이 무엇을 쓰는지 판정기가 읽지 못한다. 둘 다 되돌릴 수 없을 수 있어 사람에게 넘긴다.
+ * `body`는 문장 노드의 안쪽이라 문장 자신은 세지 않는다.
+ */
+function hiddenWrites(body, context) {
+  if (WRITE_KINDS.some((kind) => nodesOf(body, kind).length > 0)) return ["WITH 절이나 하위 질의에서 행을 넣거나 고치거나 지운다(되돌릴 수 없다)"];
+  const called = nodesOf(body, "FuncCall").map((call) => stringsOf(call.funcname));
+  const opaque = called.filter((names) => (names.length > 1 && names[0] !== "pg_catalog") || context.functions.has(names.at(-1)));
+  return opaque.length > 0 ? [`판정기가 본문을 읽지 못하는 함수를 부른다(${[...new Set(opaque.map((names) => names.join(".")))].join(", ")})`] : [];
+}
+
 function judgeInsert(body, context) {
   const target = relationName(body.relation);
+  const hidden = hiddenWrites(body, context);
+  if (hidden.length > 0) return hidden;
   if (body.onConflictClause?.action === "ONCONFLICT_UPDATE" && !context.fresh.has(target)) {
     return [`기존 표 ${target}의 행을 고친다(on conflict do update, 되돌릴 수 없다)`];
   }
-  const large = sourceRelations(body.selectStmt).filter((source) => !context.fresh.has(source) && !isSmall(source));
+  // WITH 절의 이름(`WITH s AS (…) … FROM s`)은 표가 아니다. 그 안에서 읽는 표는 아래에서 따로 센다.
+  const ctes = new Set(nodesOf(body, "CommonTableExpr").map((cte) => `public.${cte.ctename}`));
+  const large = sourceRelations(body.selectStmt)
+    .concat(sourceRelations(body.withClause))
+    .filter((source) => !ctes.has(source) && !context.fresh.has(source) && !isSmall(source));
   if (large.length > 0) return [lockHeavy(`큰 표 ${[...new Set(large)].join(", ")}를 읽어 넣는다(backfill은 마이그레이션 밖에서 나눠 한다)`)];
   return [];
 }
@@ -286,7 +322,7 @@ function judgeNode(node, context, index) {
     case "UpdateStmt":
     case "DeleteStmt": {
       const target = relationName(body.relation);
-      return context.fresh.has(target) ? [] : [`기존 표 ${target}의 행을 고치거나 지운다(되돌릴 수 없다)`];
+      return context.fresh.has(target) ? hiddenWrites(body, context) : [`기존 표 ${target}의 행을 고치거나 지운다(되돌릴 수 없다)`];
     }
     case "DropStmt":
       if (isRecreatedView(body, context, index)) return [];
@@ -332,7 +368,8 @@ export async function judgeMigrationSafety({ migrations, priorSql = [], modified
     if (parsed === null) findings.push({ path, kind: FINDING_KIND.human, reason: `${path}: PostgreSQL 16 문법으로 읽지 못했다` });
     else statements.push(...parsed.map((node) => ({ path, node })));
   }
-  const context = { fresh: new Set(), prior, statements: statements.map(({ node }) => node) };
+  const nodes = statements.map(({ node }) => node);
+  const context = { fresh: new Set(), prior, statements: nodes, functions: new Set([...prior.functions, ...functionNames(nodes)]) };
   statements.forEach(({ path, node }, index) => {
     for (const found of judgeNode(node, context, index)) {
       const { reason, kind } = typeof found === "string" ? { reason: found, kind: FINDING_KIND.human } : found;

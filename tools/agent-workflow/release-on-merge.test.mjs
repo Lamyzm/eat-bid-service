@@ -7,7 +7,7 @@ import { LOCK_BUDGET_MS, waiveProvenFindings } from "./migration-proof.mjs";
 import { collectMigrationChanges } from "./migration-range.mjs";
 import { composeRecord, rehearsalPath, sqlDigest } from "./migration-rehearsal.mjs";
 import { judgeMigrationSafety } from "./migration-safety.mjs";
-import { composeHoldNote, judgeAutoRelease, nextPatchVersion } from "./release-on-merge.mjs";
+import { composeHoldNote, composeReleasedNote, HOLD_ISSUE_TITLE, isHoldIssue, judgeAutoRelease, nextPatchVersion } from "./release-on-merge.mjs";
 
 const GREEN = { ok: true, evidence: { runId: 1, event: "pull_request", headSha: "b".repeat(40) }, reasons: [] };
 
@@ -132,7 +132,18 @@ test("보류 issue 본문은 커밋·직전 릴리스·이유와, 기록으로 �
   assert.match(body, /그 PR이 병합되면 자동 릴리스가 다시 판정/u);
   assert.match(body, /BEGIN…ROLLBACK/u);
   assert.match(body, /pnpm workflow:tag -- vX\.Y\.Z/u);
+  assert.match(body, /다음 자동 릴리스가 나가면 이 issue에 그 태그를 남기고 스스로 닫습니다/u);
   assert.match(body, /actions\/runs\/1/u);
+});
+
+test("릴리스가 나가면 보류 issue를 닫는다 — 이전 제목(#805)의 보류 issue도 알아보고, 닫는 글에 태그와 커밋을 남긴다", () => {
+  assert.equal(isHoldIssue(HOLD_ISSUE_TITLE), true);
+  assert.equal(isHoldIssue("자동 릴리스 보류: 사람이 릴리스할 병합이 있다"), true);
+  assert.equal(isHoldIssue("자동 릴리스 보류: 다른 이야기"), false);
+
+  const note = composeReleasedNote({ tag: "release/v0.1.340", sha: "abcdef0123".padEnd(40, "0"), runUrl: "https://github.com/o/r/actions/runs/2" });
+  assert.match(note, /`release\/v0\.1\.340`\(main `abcdef01`\)/u);
+  assert.match(note, /actions\/runs\/2/u);
 });
 
 const NOW = Date.parse("2026-12-21T16:00+09:00");
@@ -199,4 +210,14 @@ test("이미 릴리스된 마이그레이션을 고친 이유는 기록이 있�
   const migrationSafety = waiveProvenFindings({ safety, migrations: [], recordOf: () => null, now: NOW });
 
   assert.equal(judgeAutoRelease({ migrationPaths: ["x"], migrationSafety, validation: GREEN }).action, "hold");
+});
+
+test("한 마이그레이션에 사람이 낼 문장이 섞이면 그 마이그레이션의 잠금·훑기도 풀었다고 세지 않는다 — 요약과 시간 합이 판정과 맞는다", async () => {
+  const mixed = { path: "packages/db/drizzle/20991231000500_mixed/migration.sql", sql: `CREATE INDEX "i" ON "core"."auction_revision" ("x");\nDROP TABLE "core"."old";` };
+  const { migrationSafety, verdict } = await releaseOf([mixed], treeOf([[mixed, record(mixed)]]));
+
+  assert.equal(verdict.action, "hold");
+  assert.deepEqual(migrationSafety.waived, []);
+  assert.equal(migrationSafety.totalMs, 0);
+  assert.match(verdict.reasons.join("\n"), /색인을 만든다.* — 같은 마이그레이션에 사람이 낼 문장이 있습니다/u);
 });

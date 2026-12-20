@@ -671,7 +671,8 @@ main 병합
 - **사람이 내는 마이그레이션 릴리스.** 기록이 재지 못하는 위험이 있는 문장(지우기·이름이나 타입 바꾸기·행 고치기·권한 회수·판정
   불가·이미 릴리스된 마이그레이션 고치기)과 문턱을 넘는 잠금·훑기는 기록이 있어도 사람이 낸다(ADR 0130 결정 2).
   - 태그 전에 대기 마이그레이션 SQL을 운영 DB에서 `begin; set local lock_timeout = '2s'; set local role eatbid_migrator; …;
-    rollback;`으로 돌려 본다(`pnpm workflow:migration-rehearsal -- script <폴더…>`가 이 스크립트를 만든다). 권한·소유자 오류가
+    rollback;`으로 돌려 본다(`pnpm workflow:migration-rehearsal -- script <폴더…>`가 이 스크립트를 만들고, 시험이 운영 표를 오래 막지
+    않게 문장마다 `statement_timeout` 10초를 건다. 긴 문장을 재려면 `--statement-timeout`으로 늘려 사용자가 적은 시각에 돌린다). 권한·소유자 오류가
     없는지, 큰 표 훑기가 몇 초 걸리는지 잰다. CI의 일회용 DB는 운영의 소유자·크기·잠금을 재현하지 못한다. 레거시 public 표는
     소유자가 database 소유자 `eatbid`여서 migrator가 지울 수 없었는데, CI에는 그 표가 없었다.
   - 큰 표 훑기가 앱을 오래 막으면 나눠 낸다. 제약은 `NOT VALID`로 더하고 `VALIDATE CONSTRAINT`를 따로 낸다. backfill은

@@ -236,3 +236,29 @@ test("이유마다 종류를 붙인다 — 추가만 하는 잠금·훑기는 lo
   const modified = await judgeMigrationSafety({ migrations: [], modifiedExisting: ["packages/db/drizzle/x/migration.sql"] });
   assert.deepEqual(modified.findings.map(({ kind }) => kind), ["human"]);
 });
+
+test("행 넣기 안에 숨은 지우기·고치기와 마이그레이션 함수 호출은 사람에게 넘긴다 — 겉이 INSERT여도 기존 표를 바꿀 수 있다", async () => {
+  const cases = [
+    `WITH d AS (DELETE FROM "core"."auction_revision" RETURNING id) INSERT INTO "app"."seat" SELECT 1`,
+    `WITH d AS (DELETE FROM "core"."auction_revision" RETURNING id) INSERT INTO "app"."seat" SELECT id FROM d`,
+    `WITH u AS (UPDATE "core"."organization" SET name = 'x' RETURNING id) INSERT INTO "app"."seat" SELECT id FROM u`,
+    `CREATE TABLE "app"."t" ("id" bigint);--> statement-breakpoint\nWITH d AS (DELETE FROM "core"."x" RETURNING 1) UPDATE "app"."t" SET "id" = 1`,
+  ];
+  for (const sql of cases) {
+    const verdict = await judge(sql);
+    assert.deepEqual(verdict.findings.map(({ kind }) => kind), ["human"], sql);
+    assert.match(verdict.reasons.join("\n"), /WITH 절이나 하위 질의에서 행을/u, sql);
+  }
+  const wipe = await judge(`CREATE FUNCTION app.wipe() RETURNS int LANGUAGE sql AS $$ DELETE FROM core.x RETURNING 1 $$;--> statement-breakpoint
+INSERT INTO "app"."seat" SELECT app.wipe()`);
+  assert.match(wipe.reasons.join("\n"), /본문을 읽지 못하는 함수를 부른다\(app\.wipe\)/u);
+  // 이름만 적어 불러도, 직전 릴리스까지 만든 함수면 같다.
+  const prior = await judge(`INSERT INTO "app"."seat" SELECT wipe()`, { priorSql: [`CREATE FUNCTION app.wipe() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$`] });
+  assert.match(prior.reasons.join("\n"), /\(wipe\)/u);
+  // 내장 함수와 SELECT만 하는 WITH 절은 그대로 자동이고, WITH 이름을 큰 표로 잘못 보지 않는다.
+  await auto(`INSERT INTO "app"."seat" SELECT now(), gen_random_uuid()`);
+  await auto(`WITH s AS (SELECT 1 AS id) INSERT INTO "app"."seat" SELECT id FROM s`);
+  assert.deepEqual((await judge(`WITH s AS (SELECT id FROM "core"."bid_submission") INSERT INTO "app"."seat" SELECT id FROM s`)).reasons, [
+    "m: 큰 표 core.bid_submission를 읽어 넣는다(backfill은 마이그레이션 밖에서 나눠 한다)",
+  ]);
+});
