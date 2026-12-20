@@ -1,0 +1,92 @@
+import { describe, expect, test } from "bun:test";
+import { canonicalDecimal, krw } from "@eatbid/domain";
+
+import { kstMonth } from "../domain/kst-month";
+import type { LedgerReplay } from "./auction-ledger-replay";
+import { ResultTallies, resultPeriodsOf, yearSpansOf, type ResultTallyRow } from "./result-period-tally";
+
+const valued = (won: boolean, inSample = false): LedgerReplay => ({
+  state: "value",
+  value: { rate: "88.6410" as never, amount: krw(canonicalDecimal("886410.00", 2)) },
+  modelId: "k2",
+  won,
+  inSample,
+});
+const notOffered: LedgerReplay = { state: "none", reason: "not-offered" };
+const notComputed: LedgerReplay = { state: "none", reason: "not-computed" };
+
+function row(month: string, registeredBusinessId: bigint, result: ResultTallyRow["result"], replay: LedgerReplay = notComputed): ResultTallyRow {
+  return { month: kstMonth(month), registeredBusinessId, result, replay };
+}
+
+describe("결과 기간 셈", () => {
+  test("한 달의 여섯 결과 갈래 합이 넣은 공고와 같다", () => {
+    const tallies = new ResultTallies();
+    for (const result of ["won", "above-floor", "below-floor", "below-floor", "failed", "unknown", "roster-pending"] as const) {
+      tallies.add(row("2026-11", 3n, result));
+    }
+
+    const figures = tallies.figures({ fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11") });
+
+    expect(figures).toEqual({
+      entered: 7, won: 1, aboveFloor: 1, belowFloor: 2, failed: 1, unknown: 1, rosterPending: 1, replay: { kind: "none" },
+    });
+  });
+
+  test("실제 낙찰은 값과 상관없이 세고 eatbid 낙찰은 다시 계산한 값이 있는 공고만 센다", () => {
+    const tallies = new ResultTallies();
+    tallies.add(row("2026-11", 3n, "won", notOffered));
+    tallies.add(row("2026-11", 3n, "below-floor", valued(true, true)));
+    tallies.add(row("2026-11", 3n, "above-floor", valued(false)));
+
+    const figures = tallies.figures({ fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11") });
+
+    expect(figures.won).toBe(1);
+    expect(figures.replay).toEqual({ kind: "counted", compared: 2, won: 1, inSample: 1 });
+  });
+
+  test("다시 계산한 값이 하나도 없는 달은 0건이 아니라 없음이다", () => {
+    const tallies = new ResultTallies();
+    tallies.add(row("2019-03", 3n, "won", notComputed));
+    tallies.add(row("2026-11", 3n, "above-floor", valued(false)));
+
+    expect(tallies.figures({ fromMonth: kstMonth("2019-03"), throughMonth: kstMonth("2019-03") }).replay).toEqual({ kind: "none" });
+    expect(tallies.figures({ fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11") }).replay)
+      .toEqual({ kind: "counted", compared: 1, won: 0, inSample: 0 });
+  });
+
+  test("고른 사업장들의 합이고 사업장 하나만 고르면 그 사업장만 센다", () => {
+    const tallies = new ResultTallies();
+    tallies.add(row("2026-10", 3n, "won"));
+    tallies.add(row("2026-10", 4n, "below-floor"));
+    tallies.add(row("2026-11", 4n, "won"));
+    const span = { fromMonth: kstMonth("2026-08"), throughMonth: kstMonth("2026-11") };
+
+    expect(tallies.figures(span)).toMatchObject({ entered: 3, won: 2 });
+    expect(tallies.figures(span, [4n])).toMatchObject({ entered: 2, won: 1, belowFloor: 1 });
+    expect(tallies.figures(span, [9n])).toMatchObject({ entered: 0, won: 0, replay: { kind: "none" } });
+  });
+
+  test("기록 구간을 첫 해는 첫 달부터 마지막 해는 끝 달까지 해로 나눈다", () => {
+    expect(yearSpansOf({ fromMonth: kstMonth("2017-12"), throughMonth: kstMonth("2019-04") }).map((year) => `${year.fromMonth}~${year.throughMonth}`))
+      .toEqual(["2017-12~2017-12", "2018-01~2018-12", "2019-01~2019-04"]);
+  });
+
+  test("달마다·해마다·전체 기간 숫자가 같은 줄에서 나와 서로 합이 맞는다", () => {
+    const tallies = new ResultTallies();
+    tallies.add(row("2017-12", 3n, "won"));
+    tallies.add(row("2018-05", 3n, "below-floor"));
+    tallies.add(row("2018-05", 4n, "above-floor", valued(true)));
+    tallies.add(row("2019-01", 4n, "failed"));
+
+    const periods = resultPeriodsOf(tallies, { fromMonth: kstMonth("2017-12"), throughMonth: kstMonth("2019-02") });
+
+    expect(periods.months.map((month) => month.month)).toHaveLength(15);
+    expect(periods.months.find((month) => month.month === "2018-06")?.figures.entered).toBe(0);
+    expect(periods.years.map((year) => `${year.fromMonth}:${year.figures.entered}`)).toEqual(["2017-12:1", "2018-01:2", "2019-01:1"]);
+    const monthSum = periods.months.reduce((sum, month) => sum + month.figures.entered, 0);
+    const yearSum = periods.years.reduce((sum, year) => sum + year.figures.entered, 0);
+    expect([monthSum, yearSum, periods.total.figures.entered]).toEqual([4, 4, 4]);
+    expect(periods.total.figures.replay).toEqual({ kind: "counted", compared: 1, won: 1, inSample: 0 });
+  });
+});

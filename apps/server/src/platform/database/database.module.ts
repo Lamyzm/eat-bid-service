@@ -15,6 +15,8 @@ import { DrizzleOperatorGrantReader } from "../../modules/account/infrastructure
 import type { OperatorGrantReader } from "../auth/operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import type { RegionPreferenceRepository } from "../../modules/account/application/region-preference-repository";
+import type { ResultSeenCursorReader, ResultSeenCursorStore } from "../../modules/account/application/result-seen-cursor-repository";
+import { DrizzleResultSeenCursorStore } from "../../modules/account/infrastructure/drizzle/drizzle-result-seen-cursor-store";
 import type { ContactRepository } from "../../modules/account/application/contact-repository";
 import { DrizzleContactRepository } from "../../modules/account/infrastructure/drizzle/drizzle-contact-repository";
 import type { ReadinessReader } from "../../modules/account/application/readiness-reader";
@@ -114,6 +116,7 @@ import { DrizzleAnalysisDistributionReader } from "../../modules/procurement/inf
 import { DrizzleFloorLineReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleValueCheckScoreReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import { DrizzleReplayValueReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
+import { DrizzleReplayAuctionFactReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-replay-auction-fact-reader";
 import { CachedSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/cached-segment-market-reader";
 import { DrizzleSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
 import { DrizzleItemCellReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
@@ -147,6 +150,8 @@ import {
   AREA_ANALYSIS_READER,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
+  RESULT_SEEN_CURSOR_READER,
+  RESULT_SEEN_CURSOR_STORE,
   CONTACT_REPOSITORY,
   READINESS_READER,
   REGISTERED_BUSINESS_READER,
@@ -157,6 +162,7 @@ import {
   FLOOR_LINE_READER,
   VALUE_CHECK_SCORE_READER,
   REPLAY_VALUE_READER,
+  REPLAY_AUCTION_FACT_READER,
   COLLECTION_MONITOR_READER,
   INTAKE_STATUS_READER,
   INTAKE_TODAY_READER,
@@ -203,6 +209,7 @@ export interface DatabaseModuleOverrides {
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
+  readonly resultSeenCursorStore?: ResultSeenCursorReader & ResultSeenCursorStore;
   readonly contactRepository?: ContactRepository;
   readonly readinessReader?: ReadinessReader;
   readonly filterCombinationRepository?: FilterCombinationRepository;
@@ -474,6 +481,18 @@ export class DatabaseModule {
           overrides.regionPreferenceRepository ?? new DrizzleRegionPreferenceRepository(connection.database),
       },
       {
+        provide: RESULT_SEEN_CURSOR_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ResultSeenCursorReader =>
+          overrides.resultSeenCursorStore ?? new DrizzleResultSeenCursorStore(connection.database),
+      },
+      {
+        provide: RESULT_SEEN_CURSOR_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ResultSeenCursorStore =>
+          overrides.resultSeenCursorStore ?? new DrizzleResultSeenCursorStore(connection.database),
+      },
+      {
         provide: CONTACT_REPOSITORY,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): ContactRepository =>
@@ -651,6 +670,11 @@ export class DatabaseModule {
           overrides.replayValueReader ?? new DrizzleReplayValueReader(connection.database, scores),
       },
       {
+        // 공고 상세 eatbid 줄의 회차 사실은 사업장 소유 판정과 같은 스냅샷 handle로 읽는다(#1175).
+        provide: REPLAY_AUCTION_FACT_READER,
+        useValue: new DrizzleReplayAuctionFactReader(),
+      },
+      {
         provide: COLLECTION_MONITOR_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): CollectionMonitorReader =>
@@ -677,11 +701,14 @@ export class DatabaseModule {
         ACCOUNT_REPOSITORY,
         VALUE_CHECK_SCORE_READER,
         REPLAY_VALUE_READER,
+        REPLAY_AUCTION_FACT_READER,
         COLLECTION_MONITOR_READER,
         INTAKE_STATUS_READER,
         INTAKE_TODAY_READER,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
+        RESULT_SEEN_CURSOR_READER,
+        RESULT_SEEN_CURSOR_STORE,
         CONTACT_REPOSITORY,
         READINESS_READER,
         FILTER_COMBINATION_REPOSITORY,
