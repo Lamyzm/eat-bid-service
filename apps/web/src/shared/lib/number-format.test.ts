@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
 import {
+  flowNumberFormat,
   formatCount,
   formatPercent,
   formatPercentPointDelta,
@@ -90,5 +91,31 @@ describe('숫자 표기 주인(number-format)', () => {
   test('30분 안이면 곧 마감이다', () => {
     expect(isTimeLeftSoon(Temporal.Duration.from({ minutes: 29, seconds: 59 }))).toBe(true);
     expect(isTimeLeftSoon(Temporal.Duration.from({ minutes: 30 }))).toBe(false);
+  });
+});
+
+/** 굴러가는 숫자 부품이 그리는 글자다. 부품은 Intl 자리 나눔에 같은 옵션을 넘기므로 여기서 같은 길로 이어 붙인다. */
+function flowText(value: string | number, kind: Parameters<typeof flowNumberFormat>[0]): string {
+  const { locales, format, suffix } = flowNumberFormat(kind);
+  // Intl은 십진 문자열을 그대로 받는다(Chrome 106+). 시험 실행기의 타입이 number만 받아 단언한다.
+  const text = new Intl.NumberFormat(locales, format).format(value as number);
+  return `${text}${suffix}`;
+}
+
+describe('굴러가는 숫자 표기', () => {
+  test('기초금액 대비 %는 글자 표기와 같이 소수 셋에서 반올림한다', () => {
+    for (const value of ['88.6419', '88.6415', '89.078', '90', '100.0004'])
+      expect(flowText(value, { kind: 'value-percent' })).toBe(formatValuePercent(value));
+  });
+
+  test('eatbid 값의 %는 글자 표기와 같이 소수 셋에서 버린다', () => {
+    for (const value of ['88.5859', '88.641', '88.4', '89.9999'])
+      expect(flowText(value, { kind: 'bid-value-percent' })).toBe(formatBidValuePercent(value));
+  });
+
+  test('건수와 원은 세 자리 쉼표와 단위가 글자 표기와 같다', () => {
+    expect(flowText(1234, { kind: 'count', unit: '건' })).toBe(formatCount(1234));
+    expect(flowText(67, { kind: 'count', unit: '곳' })).toBe(formatCount(67, '곳'));
+    expect(flowText('7761885', { kind: 'won' })).toBe(formatWon('7761885'));
   });
 });
