@@ -1,6 +1,6 @@
 /**
  * @module 책임: 계정 장부 한 줄(공고 × 사업장)을 결과 목록 한 줄의 표시 모델 — 줄 앞 모양·개찰 시각·학교·사업장·내 값·결과 말과 그 곁
- * 차이·낙찰 값·낙찰 업체·그때 보인 eatbid 값 — 로 옮긴다.
+ * 차이·낙찰 값·낙찰 업체·eatbid 추천값 — 로 옮긴다.
  *
  * 결과 말은 서버 union(`result`) 하나만 읽는다(AGENTS 3). `개찰 전` 줄은 서버가 결과 말 없이 따로 싣는 줄(`beforeOpening`, #1113)이라
  * 줄 종류로 받는다 — 화면이 시각을 견주어 결과 말을 다시 판정하지 않는다.
@@ -47,7 +47,7 @@ export interface LedgerRowView {
   readonly beforeOpening: boolean;
 }
 
-/** 그때 보인 eatbid 값 칸이다. 값이 없으면 `–`와 까닭(마우스·낭독)만 둔다. */
+/** eatbid 추천값 칸이다. 값이 없으면 `–`와 까닭(마우스·낭독)만 둔다. */
 export type ThenValueView =
   | {
       readonly kind: 'value';
@@ -85,7 +85,12 @@ function compared(left: string, right: string, high: string, low: string): strin
 }
 
 function markOf(row: MyAuctionLedgerRowWire): RowMarkKind {
-  switch (row.result) {
+  return resultMarkOf(row.result);
+}
+
+/** 결과 말의 줄 앞 모양이다. 목록 줄과 머리 개표판이 같은 모양을 쓰게 한 곳에서 정한다. */
+export function resultMarkOf(result: MyAuctionLedgerRowWire['result']): RowMarkKind {
+  switch (result) {
     case 'won':
       return 'my-win';
     case 'above-floor':
@@ -135,13 +140,36 @@ function resultOf(row: MyAuctionLedgerRowWire): LedgerRowView['result'] {
   }
 }
 
-const NONE_REASON = {
-  'outside-pass': '그때는 이용권이 없어서 값이 없어요',
-  'not-computed': '그때는 계산된 값이 없어요'
-} as const;
+/**
+ * eatbid 추천값이 없는 까닭이다. 끝난 공고의 값은 이용권과 상관없이 지금 방식으로 다시 계산해 보이므로(아래 `thenRateOf`, PDR-0034), 값이
+ * 없는 줄은 "계산한 값이 없다" 하나다(하한 88% 공고, 아직 다시 계산하지 않은 공고). 이용권 이야기는 앞으로 넣을 공고의 값 칸만 한다(#1150).
+ */
+const NO_VALUE_REASON = '값을 계산하지 못했어요';
+/** 하한 90%가 아닌 공고는 지난 공고여도 값을 드리지 않는다(ADR 0089 결정 7). 공고 상세의 같은 상태 글과 같다. */
+const NOT_OFFERED_REASON = '이 공고는 값을 드리지 않아요';
 
 /**
- * eaT 칸 옆 투찰률처럼 셋째 자리에서 버린 값이다(#1058). 그때 eatbid 값은 넷째 자리까지 올 수 있고 넣은 투찰률은 셋째 자리까지라, 넷째
+ * eatbid 추천값이다. 지금 방식으로 다시 계산한 값(`replay`)이 먼저다 — 성적의 `eatbid 값이었다면`과 같은 값이어야 같은 공고가 두 화면에서
+ * 다르게 보이지 않는다. 다시 계산한 값을 싣지 않은 응답(배포 중 옛 server)이면 받은 값, 그다음 이용권 전 값이다. `received`는 사장님이 그때
+ * 실제로 받은 값과 보인 값이 같은가다 — 받지 않은 값에 `같게 넣음`을 붙이면 그 값을 따라 넣은 것처럼 읽힌다.
+ */
+function thenRateOf(
+  row: AuctionLedgerRowWire
+): { readonly rate: string; readonly received: boolean } | null {
+  const received = row.eatbid.state === 'value' ? row.eatbid.value.rate.value : null;
+  const replay = row.replay;
+  if (replay !== undefined) {
+    if (replay.state !== 'value') return null;
+    const rate = replay.value.rate.value;
+    return { rate, received: received !== null && units(received) === units(rate) };
+  }
+  if (received !== null) return { rate: received, received: true };
+  const prior = row.beforePass?.value.rate.value ?? null;
+  return prior === null ? null : { rate: prior, received: false };
+}
+
+/**
+ * eaT 칸 옆 투찰률처럼 셋째 자리에서 버린 값이다(#1058). eatbid 추천값은 넷째 자리까지 올 수 있고 넣은 투찰률은 셋째 자리까지라, 넷째
  * 자리를 남긴 채 견주면 그 값을 그대로 넣어도 `0.001%p 낮게 넣음`이 된다. 견주기는 eaT에 보이는 값끼리 한다.
  */
 function eatShown(rate: string): string {
@@ -150,8 +178,17 @@ function eatShown(rate: string): string {
 }
 
 function thenOf(row: AuctionLedgerRowWire): ThenValueView {
-  if (row.eatbid.state === 'none') return { kind: 'none', reason: NONE_REASON[row.eatbid.reason] };
-  const rate = row.eatbid.value.rate.value;
+  const then = thenRateOf(row);
+  if (then === null)
+    return {
+      kind: 'none',
+      reason:
+        row.replay?.state === 'none' && row.replay.reason === 'not-offered'
+          ? NOT_OFFERED_REASON
+          : NO_VALUE_REASON
+    };
+  const { rate } = then;
+  if (!then.received) return { kind: 'value', rate: formatBidValuePercent(rate), compare: null };
   const own = row.own?.value ?? null;
   const ownShown = own === null ? null : eatShown(own.rate.value);
   const rateShown = eatShown(rate);

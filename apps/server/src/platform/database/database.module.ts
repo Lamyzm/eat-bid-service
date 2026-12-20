@@ -96,6 +96,7 @@ import type { AnalysisHistoryReader } from "../../modules/procurement/applicatio
 import type { AnalysisDistributionReader } from "../../modules/procurement/application/analysis-distribution-reader";
 import type { FloorLineReader } from "../../modules/procurement/application/floor-line-reader";
 import type { ValueCheckScoreReader } from "../../modules/procurement/application/value-check-score-reader";
+import type { ReplayValueReader } from "../../modules/procurement/application/auction-ledger-replay";
 import type { CollectionMonitorReader } from "../../modules/operations/application/collection-monitor-reader";
 import { DrizzleCollectionMonitorReader } from "../../modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import type { IntakeStatusReader } from "../../modules/operations/application/intake-status-reader";
@@ -112,6 +113,7 @@ import { DrizzleAnalysisHistoryReader } from "../../modules/procurement/infrastr
 import { DrizzleAnalysisDistributionReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-distribution-reader";
 import { DrizzleFloorLineReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleValueCheckScoreReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
+import { DrizzleReplayValueReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
 import { CachedSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/cached-segment-market-reader";
 import { DrizzleSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
 import { DrizzleItemCellReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
@@ -154,6 +156,7 @@ import {
   ANALYSIS_HISTORY_READER,
   FLOOR_LINE_READER,
   VALUE_CHECK_SCORE_READER,
+  REPLAY_VALUE_READER,
   COLLECTION_MONITOR_READER,
   INTAKE_STATUS_READER,
   INTAKE_TODAY_READER,
@@ -219,6 +222,7 @@ export interface DatabaseModuleOverrides {
   readonly analysisDistributionReader?: AnalysisDistributionReader;
   readonly floorLineReader?: FloorLineReader;
   readonly valueCheckScoreReader?: ValueCheckScoreReader;
+  readonly replayValueReader?: ReplayValueReader;
   readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly intakeStatusReader?: IntakeStatusReader;
   readonly itemCellReader?: ItemCellReader;
@@ -641,6 +645,12 @@ export class DatabaseModule {
           overrides.valueCheckScoreReader ?? new DrizzleValueCheckScoreReader(connection.database),
       },
       {
+        provide: REPLAY_VALUE_READER,
+        inject: [DATABASE_CONNECTION, VALUE_CHECK_SCORE_READER],
+        useFactory: (connection: ManagedDatabase, scores: ValueCheckScoreReader): ReplayValueReader =>
+          overrides.replayValueReader ?? new DrizzleReplayValueReader(connection.database, scores),
+      },
+      {
         provide: COLLECTION_MONITOR_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): CollectionMonitorReader =>
@@ -666,6 +676,7 @@ export class DatabaseModule {
       exports: [
         ACCOUNT_REPOSITORY,
         VALUE_CHECK_SCORE_READER,
+        REPLAY_VALUE_READER,
         COLLECTION_MONITOR_READER,
         INTAKE_STATUS_READER,
         INTAKE_TODAY_READER,

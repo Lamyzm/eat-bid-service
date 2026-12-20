@@ -98,6 +98,8 @@ describe("합성 표본 자료 파일", () => {
       "40-mart.sql",
       // 비교 집단은 활성 build에 행을 더할 수 없어 mart 상태 전이(49)보다 앞에 심는다(EAT-285).
       "45-comparison.sql",
+      // 다시 계산한 값 표본은 자기 build를 스스로 닫는다(#1165).
+      "46-replay.sql",
       "49-mart-activate.sql",
       "50-workspace.sql",
     ]);

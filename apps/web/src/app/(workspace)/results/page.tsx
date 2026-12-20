@@ -5,6 +5,7 @@
 import { HydrationBoundary } from '@tanstack/react-query';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { createLoader } from 'nuqs/server';
+import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
 import type { PrivateWorkspaceScope } from '@/api/account';
@@ -16,11 +17,13 @@ import {
   myResultsQueryKeys,
   type MyLedgerConditions
 } from '@/api/account/server';
+import { buildResultsRoute } from '@/routing/results';
 import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
 
 import { MineScreen } from './_mine/components/mine-screen';
 import { MineScreenSkeleton } from './_mine/components/mine-skeleton';
+import { landingMonthOf } from './_utils/landing-month';
 import { scopeOfSession } from './_utils/results-scope';
 import { ledgerConditionsOf, resultsSearchParsers } from './_utils/results-search';
 import { loadMyResults, type MyResultsView } from './load-my-results';
@@ -62,6 +65,9 @@ async function MineLoader({ searchParams }: Props) {
     readBusinesses: listMyBusinessesFromServer
   });
   const [view, session] = await Promise.all([page, getCurrentSessionFromServer()]);
+  // 빈 이번 달 대신 넣은 공고가 있는 지난달을 첫 화면으로 연다(#1157). 주소에 달을 실어 브라우저 캐시 key와 달 칩이 그 달을 가리키게 한다.
+  const landing = view.kind === 'ready' ? landingMonthOf(conditions, view.reads.ledger) : null;
+  if (landing !== null) redirect(buildResultsRoute({ businessId: null, month: landing }));
   const scope = scopeOfSession(session);
   return (
     <NuqsAdapter>

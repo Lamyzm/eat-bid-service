@@ -23,7 +23,21 @@ export interface BusinessAuctionLedgerInput {
   readonly throughMonth: string;
   /** 참이면 입금 확인 전 줄에 미리 낸 값(`beforePass`)을 함께 받는다. 그 칸을 그리는 화면만 켠다(#394). */
   readonly includeBeforePass?: boolean;
+  /** 참이면 이용권 전 값에 더해 줄마다 낙찰방식(`awardMethod`)을 받는다. 월별 보고가 셈할 공고를 고른다(#1147). */
+  readonly includeReport?: boolean;
+  /** 참이면 줄마다 지금 방식으로 다시 계산한 값(`replay`, PDR-0034)을 받는다. 성적 화면의 `eatbid 값이었다면`이 쓴다. */
+  readonly includeReplay?: boolean;
   readonly signal?: AbortSignal;
+}
+
+function includeOf(input: BusinessAuctionLedgerInput): ('before-pass' | 'report' | 'replay')[] {
+  const base =
+    input.includeReport === true
+      ? (['report'] as const)
+      : input.includeBeforePass === true
+        ? (['before-pass'] as const)
+        : [];
+  return [...base, ...(input.includeReplay === true ? (['replay'] as const) : [])];
 }
 
 export async function getBusinessAuctionLedgerWith(
@@ -38,7 +52,7 @@ export async function getBusinessAuctionLedgerWith(
       query: {
         fromMonth: input.fromMonth,
         throughMonth: input.throughMonth,
-        ...(input.includeBeforePass === true ? { include: 'before-pass' as const } : {})
+        ...(includeOf(input).length === 0 ? {} : { include: includeOf(input) })
       },
       signal: input.signal
     });
@@ -46,6 +60,10 @@ export async function getBusinessAuctionLedgerWith(
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
     if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
+    // 배포 중 `replay`·거듭 보낸 `include`를 모르는 옛 server는 400이다. 그 몇 분 동안 화면이 실패로 서지 않게 그 칸 없이 다시 읽는다
+    // — 줄이 이용권 전 값 길로 그려질 뿐이다(#1119와 같은 길).
+    if (request.isProblem(error) && error.status === 400 && input.includeReplay === true)
+      return await getBusinessAuctionLedgerWith(request, { ...input, includeReplay: false });
     throw error;
   }
 }

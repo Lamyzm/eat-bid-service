@@ -39,17 +39,23 @@ export type MyAuctionOutcomeRead =
 
 export async function getMyAuctionOutcomeWith(
   request: ContractRequest,
-  input: MyAuctionInput
+  input: MyAuctionInput & { readonly beforePass?: boolean }
 ): Promise<MyAuctionOutcomeRead> {
+  const beforePass = input.beforePass !== false;
   try {
     const response = await request({
       operation: myAuctionV1Operations.getMyAuctionOutcome,
       path: { auctionId: input.auctionId },
+      // 이용권이 없던 달의 지난 공고에도 그때 미리 계산해 둔 eatbid 값을 받는다(12-14 결정, #1150).
+      query: beforePass ? { include: ['before-pass'] } : undefined,
       signal: input.signal
     });
     return { kind: 'outcome', response };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
+    // 배포 중 `before-pass`를 모르는 옛 server는 400이다. 결과 칸이 실패로 서지 않게 그 칸 없이 다시 읽는다(#1150, #1119와 같은 길).
+    if (request.isProblem(error) && error.status === 400 && beforePass)
+      return await getMyAuctionOutcomeWith(request, { ...input, beforePass: false });
     throw error;
   }
 }

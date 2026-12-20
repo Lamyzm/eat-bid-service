@@ -21,7 +21,9 @@ import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKst
 import { LEARNED_PICK_FLOOR_RATE, learnedPickVersion } from "../domain/learned-pick-table";
 import { multipleText } from "../domain/market-position-pick";
 import { plannedComparableToBase } from "../domain/planned-base-comparable";
+import type { LedgerReplay } from "./auction-ledger-replay";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
+import type { CodeReferenceRecord } from "./auction-reader";
 import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-reader";
 
 /**
@@ -89,6 +91,10 @@ export interface AuctionLedgerRowRecord {
   readonly winner?: LedgerWinner | null;
   /** 이용권 전 값을 물었을 때만 있다. 이용권 안이거나 미리 낸 값이 없으면 null이다. */
   readonly beforePass?: LedgerBeforePass | null;
+  /** 월별 보고 칸(`include=report`)을 물었을 때만 있다. 회차 요약에 낙찰방식이 관측되지 않았으면 null이다. */
+  readonly awardMethod?: CodeReferenceRecord | null;
+  /** 다시 계산한 값(`include=replay`, PDR-0034)을 물었을 때만 있다. 이용권과 상관없는 지난 공고의 값이다. */
+  readonly replay?: LedgerReplay;
 }
 
 /** 소수점을 떼어 정수 계수로 만든다. 자리수가 scale보다 길면 던진다 — 조용히 자르면 비교가 틀린다. */
@@ -237,9 +243,9 @@ export function ledgerShareOf(periods: readonly AccountPassPeriod[], openedAt: T
 }
 
 /**
- * eatbid 값은 개찰 달보다 먼저 계산해 둔 학습 맞춤 값만이다(ADR 0076). 오늘 화면이 물러설 때 내는 지금 계산식 값은 장부에 넣지 않는다
- * — 그 값은 지금 시각의 맞춤 창으로 다시 고른 것이라 "그때 계산해 둔 값"이 아니다. 이용권 판정이 먼저다: 이용권 밖 공고는 값이 있어도
- * 내지 않는다.
+ * eatbid 칸은 그 공고 마감 전에 이 계정에 실제로 나갈 수 있던 학습 맞춤 값만이다(ADR 0076). 이용권 판정이 먼저다: 이용권 밖 공고는 값이
+ * 있어도 내지 않는다. 이 칸은 "그때 받은 값"의 기록이고, 성적·결과·학교 화면의 `eatbid 값이었다면`은 이 칸이 아니라 지금 방식으로 다시
+ * 계산한 값(`replay`, PDR-0034)으로 센다 — 끝난 공고는 활성 값 build에 없어 이 칸이 거의 늘 비기 때문이다.
  */
 export function eatbidOf(
   fact: AuctionLedgerFactRecord,
@@ -290,7 +296,7 @@ export function beforePassOf(
 }
 
 /** 사업장·값 칸을 뺀 줄 사실이다. 운영자 업체 장부(#403)도 이 한 길로 하한·결과·넣은 값을 만든다. */
-export type LedgerRowFacts = Omit<AuctionLedgerRowRecord, "registeredBusinessId" | "eatbid" | "winner" | "beforePass">;
+export type LedgerRowFacts = Omit<AuctionLedgerRowRecord, "registeredBusinessId" | "eatbid" | "winner" | "beforePass" | "replay">;
 
 export function ledgerRowFacts(fact: AuctionLedgerFactRecord): LedgerRowFacts {
   const outcome = roundOutcomeOf(fact);

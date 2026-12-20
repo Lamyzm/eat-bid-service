@@ -1,6 +1,6 @@
 /**
- * @module 책임: 성적 화면(#311·#366)이 PC 폭에서 사업장이 여럿이면 전체 요약 표를, 줄을 누르면 그 사업장 판 하나를 문서를 밀지 않고
- * 그리는지, 고른 사업장과 기간이 주소에 남는지, 결과 화면 띠의 `성적 보기`가 그 사업장 판으로 오는지 검사한다. 장부는 fixture 서버가 응답 시각의 오늘에서 거꾸로 깐
+ * @module 책임: 성적 화면(#311·#366·#1147)이 PC 폭에서 사업장이 여럿이면 월별 보고의 사업장 요약 표를 먼저 그리고 폭에 따라 펼침을
+ * 표 안 아래·옆 판으로 바꾸는지, 지난 리포트·고른 사업장·기간이 주소에 남는지, 운영자 업체 판이 그대로인지 검사한다. 장부는 fixture 서버가 응답 시각의 오늘에서 거꾸로 깐
  * 합성 표본이다.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -15,57 +15,105 @@ async function documentOverflow(page: Page): Promise<number> {
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
 for (const width of [1366, 1920]) {
-  test(`${width}폭에서 사업장이 여럿이면 전체 요약 표를 먼저 그리고 문서를 옆으로 밀지 않는다`, async ({
+  test(`${width}폭에서 사업장이 여럿이면 월별 보고의 사업장 요약 표를 먼저 그리고 문서를 옆으로 밀지 않는다`, async ({
     page
   }) => {
     await page.setViewportSize({ width, height: 768 });
     await page.goto('/review');
-    await expect(page.getByRole('heading', { name: '성적', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /월 리포트$/, level: 1 })).toBeVisible();
     const picker = page.getByRole('navigation', { name: '사업장' });
     await expect(picker.getByRole('link')).toHaveCount(3);
-    await expect(picker.getByRole('link', { name: '전체' })).toHaveAttribute(
-      'aria-current',
+    await expect(page.locator('[data-slot="monthly-verdict"]')).toContainText('비교한 공고');
+    await expect(page.locator('[data-slot="monthly-business-row"]')).toHaveCount(2);
+    // 첫 사업장이 펼쳐져 있고, 사업장 판을 아래로 쌓지 않는다.
+    await expect(page.locator('[data-slot="monthly-business-row"]').first()).toHaveAttribute(
+      'data-open',
       'true'
     );
-    await expect(page.locator('[data-slot="review-summary-row"]')).toHaveCount(2);
-    await expect(page.locator('[data-slot="score-verdict"]')).toHaveCount(2);
-    // 사업장 판을 아래로 쌓지 않는다.
     await expect(page.locator('[data-slot="review-business"]')).toHaveCount(0);
-    // 뜻 풀이는 맨 아래 접기가 아니라 말 옆 `?`다(#981).
-    await expect(page.locator('[data-slot="term-help"]')).toHaveCount(2);
     expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
   });
 }
 
-test('요약 표의 줄을 누르면 그 사업장 판 하나만 그리고 고른 사업장이 주소에 남는다', async ({
+for (const width of [1366, 1920]) {
+  test(`${width}폭에서 리포트 머리 줄(제목·지난 리포트·사업장 고르기)과 운영자 업체 막대가 겹치지 않는다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 768 });
+    await page.goto('/review');
+    await expect(page.getByRole('heading', { name: /월 리포트$/, level: 1 })).toBeVisible();
+    const boxes = await Promise.all(
+      [
+        page.getByRole('heading', { level: 1 }),
+        page.getByRole('button', { name: '지난 리포트' }),
+        page.getByRole('navigation', { name: '사업장' }),
+        page.getByRole('group', { name: '업체 둘러보기' })
+      ].map(async (locator) => {
+        const box = await locator.boundingBox();
+        if (box === null) throw new Error('머리 줄 요소가 화면에 없다');
+        return box;
+      })
+    );
+    const overlaps = (a: (typeof boxes)[number], b: (typeof boxes)[number]) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    for (let i = 0; i < boxes.length; i += 1)
+      for (let j = i + 1; j < boxes.length; j += 1)
+        expect(overlaps(boxes[i]!, boxes[j]!), `${i}·${j} 겹침`).toBe(false);
+    // 위 머리(sticky)와도 겹치지 않는다.
+    const header = await page.locator('[data-slot="workspace-header"]').boundingBox();
+    if (header !== null)
+      for (const box of boxes) expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+  });
+}
+
+test('1366폭에서 요약 표의 펼치기를 누르면 그 줄 아래에 달별 표가 펼쳐지고 다시 누르면 접힌다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/review');
-  await page.locator('[data-slot="review-summary-row"]').first().getByRole('link').click();
-  await expect(page).toHaveURL(/\/review\?business=\d+$/);
-  await expect(page.locator('[data-slot="review-business"]')).toHaveCount(1);
-  await expect(page.locator('[data-slot="report-ours"]')).toContainText('eatbid 값');
-  await expect(page.locator('[data-slot="report-mine"]')).toContainText('내 값');
-  await expect(page.locator('[data-slot="report-floor"]')).toContainText('하한 위 비율');
-  // 새로고침해도 같은 사업장이다.
-  const url = page.url();
-  await page.reload();
-  await expect(page).toHaveURL(url);
-  await expect(page.locator('[data-slot="review-business"]')).toHaveCount(1);
-  await expect(
-    page.getByRole('navigation', { name: '사업장' }).locator('[aria-current="true"]')
-  ).not.toHaveText('전체');
+  const second = page.locator('[data-slot="monthly-business-row"]').nth(1);
+  const toggle = second.getByRole('button');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const panel = page.locator(`#${await toggle.getAttribute('aria-controls')}`);
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('table')).toContainText('eatbid 값');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+});
+
+test('2560폭에서는 요약 표 옆에 펼친 사업장의 달별 표와 그 달 비교한 공고가 함께 선다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 2560, height: 1080 });
+  await page.goto('/review');
+  await expect(page.locator('.monthly-months')).toBeVisible();
+  await expect(page.locator('.monthly-notices')).toBeVisible();
+  // 표 안 펼침 줄은 감추고 옆 판이 같은 표를 맡는다.
+  await expect(page.locator('.monthly-inline')).toBeHidden();
+  expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+});
+
+test('지난 리포트를 고르면 그 달이 주소에 남고 제목이 그 달 리포트로 바뀐다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review');
+  await page.getByRole('button', { name: '지난 리포트' }).click();
+  const items = page.getByRole('menuitem');
+  const label = (await items.nth(1).textContent()) ?? '';
+  await items.nth(1).click();
+  await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(label.trim());
 });
 
 test('말 옆 물음표를 누르면 그 말의 뜻이 뜨고 Esc로 닫히며 초점이 단추로 돌아온다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/review');
-  await page.locator('[data-slot="review-summary-row"]').first().getByRole('link').click();
-  await expect(page.locator('[data-slot="term-help"]')).toHaveCount(3);
+  // 말 풀이는 업체 판(위 석 달 칸)에 남는다. 내 사업장 성적은 월별 보고가 맡는다(#1147).
+  await page.goto('/review?firm=7702');
+  await expect(page.locator('[data-slot="term-help"]').first()).toBeVisible();
   const terms = [
     ['eatbid 값', '그달이 시작되기 전에 계산해 둔 값이에요.'],
     ['낙찰', 'eatbid 값이 있는 공고 가운데 낙찰로 끝난 공고 수예요.'],
@@ -84,12 +132,11 @@ test('말 옆 물음표를 누르면 그 말의 뜻이 뜨고 Esc로 닫히며 �
   }
 });
 
-test('표 머리의 말 풀이는 숫자를 가리지 않게 위로 열리고, 위가 좁으면 옆으로 열린다', async ({
-  page
-}) => {
+test('표 머리의 말 풀이는 숫자를 가리지 않게 위로 열린다', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/review');
-  for (const term of ['eatbid 값', '낙찰']) {
+  await page.goto('/review?firm=7702');
+  // 업체 판에서 표 머리에 선 말은 `낙찰`이다(#1147 전에는 사업장 요약 표의 `eatbid 값`도 표 머리였다).
+  for (const term of ['낙찰']) {
     const name = `${term} 풀이`;
     const trigger = page.getByRole('button', { name, exact: true });
     const panel = page.getByRole('dialog', { name, exact: true });
@@ -104,50 +151,17 @@ test('표 머리의 말 풀이는 숫자를 가리지 않게 위로 열리고, �
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
   }
-
-  await page.setViewportSize({ width: 1366, height: 260 });
-  const trigger = page.getByRole('button', { name: 'eatbid 값 풀이', exact: true });
-  await trigger.evaluate((node) =>
-    window.scrollBy({ top: node.getBoundingClientRect().top - 40, behavior: 'instant' })
-  );
-  await trigger.click();
-  const panel = page.getByRole('dialog', { name: 'eatbid 값 풀이', exact: true });
-  await expect
-    .poll(async () => {
-      const [button, box] = [await trigger.boundingBox(), await panel.boundingBox()];
-      return (
-        button !== null &&
-        box !== null &&
-        (box.x >= button.x + button.width || box.x + box.width <= button.x)
-      );
-    })
-    .toBe(true);
-});
-
-test('요약 표는 사업장 이름이 아닌 줄의 빈 곳을 눌러도 그 사업장으로 들어간다', async ({
-  page
-}) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/review');
-  // 결론 칸은 링크 글자 밖이다. 줄에 펼친 링크 덮개가 받아야 한다.
-  const cell = page.locator('[data-slot="review-summary-row"]').first().locator('td').last();
-  const box = await cell.boundingBox();
-  if (box === null) throw new Error('결론 칸이 화면에 없다');
-  await page.mouse.click(box.x + 8, box.y + box.height / 2);
-  await expect(page).toHaveURL(/\/review\?business=\d+$/);
-  await expect(page.locator('[data-slot="review-business"]')).toHaveCount(1);
 });
 
 test('기간 고르개는 고른 사업장을 지키며 고른 달 수를 주소에 남기고 그만큼 달을 그린다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/review');
-  await page.locator('[data-slot="review-summary-row"]').first().getByRole('link').click();
+  await page.goto('/review?business=20');
   const trend = page.locator('[data-slot="month-trend"]');
   await expect(trend.locator('li')).toHaveCount(6);
   await trend.getByRole('link', { name: '12달' }).click();
-  await expect(page).toHaveURL(/business=\d+&months=12/);
+  await expect(page).toHaveURL(/business=20&months=12/);
   await expect(page.locator('[data-slot="month-trend"]').locator('li')).toHaveCount(12);
 });
 
@@ -257,7 +271,10 @@ test('운영자가 3년을 고르면 아직 계산하지 않은 기간이라 3�
   await page.goto('/review?firm=7701');
   const check = page.locator('[data-slot="firm-check"]');
   const periods = check.getByRole('navigation', { name: '다시 계산한 성적 기간' });
-  await expect(periods.getByRole('link', { name: '지난 1년' })).toHaveAttribute('aria-current', 'page');
+  await expect(periods.getByRole('link', { name: '지난 1년' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
   await periods.getByRole('link', { name: '3년' }).click();
   await expect(page).toHaveURL(/checkFrom=/);
   await expect(check).toContainText('3년 성적은 아직 계산하지 않았어요.');
@@ -267,8 +284,14 @@ test('운영자가 3년을 고르면 아직 계산하지 않은 기간이라 3�
   await expect(check.locator('[data-slot="check-line"]')).toHaveCount(4);
   // 직접 고르기를 열면 앞 기간 선택이 풀리고, 조회하기 전까지 앞 기간의 성적을 숨긴다.
   await check.getByRole('button', { name: '직접 고르기' }).click();
-  await expect(check.getByRole('button', { name: '직접 고르기' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(periods.getByRole('link', { name: '지난 1년' })).not.toHaveAttribute('aria-current', 'page');
+  await expect(check.getByRole('button', { name: '직접 고르기' })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  );
+  await expect(periods.getByRole('link', { name: '지난 1년' })).not.toHaveAttribute(
+    'aria-current',
+    'page'
+  );
   await expect(check.locator('[data-slot="check-line"]')).toHaveCount(0);
   // 2025년 6월부터면 2년을 계산해야 그 범위가 선다.
   await check.getByLabel('시작 월').selectOption('2025-06');

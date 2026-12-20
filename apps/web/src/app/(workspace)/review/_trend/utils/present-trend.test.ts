@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
 import { ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
+import { withPastValue } from '@/entities/auction-ledger/utils/past-values';
 
 import { presentReport, reportPeriod } from '@/app/(workspace)/review/_report/utils/present-report';
 import { presentTrend } from './present-trend';
@@ -49,13 +50,14 @@ const before = (rate: string) => ({
 });
 
 describe('성적 화면 달별 낙찰', () => {
-  test('고른 달 수만큼 끝난 달을 그리고 넣은 공고가 없거나 값이 없는 달은 끊는다', () => {
+  test('고른 달 수만큼 끝난 달을 그리고 넣은 공고가 없거나 낙찰로 끝난 공고가 없는 달은 끊는다', () => {
     const trend = presentTrend(rows, current, 6);
     expect(trend.rangeText).toBe('2026년 6월부터 11월');
     expect(trend.cells.map((cell) => [cell.monthText, cell.gap?.kind ?? null])).toEqual([
       ['6월', null],
       ['7월', 'no-notice'],
-      ['8월', 'no-value'],
+      // eatbid 값이 없어도 내 값 낙찰은 세므로 끊지 않는다(PDR-0034).
+      ['8월', null],
       ['9월', null],
       ['10월', 'no-result'],
       ['11월', null]
@@ -89,33 +91,29 @@ describe('성적 화면 달별 낙찰', () => {
     ]);
   });
 
-  test('입금 확인 전 달에 미리 계산해 둔 값이 있으면 그 값으로 따로 견주고 기간 합계에는 넣지 않는다', () => {
+  test('이용권 밖 달도 미리 계산해 둔 값을 eatbid 값으로 옮기면 다른 달과 같이 세고, 값이 없는 달도 끊지 않는다(#1150)', () => {
     const outside = { state: 'none', reason: 'outside-pass' } as const;
     const trend = presentTrend(
       [
         // 미리 계산해 둔 값(89.300)이 낙찰(89.400)보다 낮아 딴다.
-        {
+        withPastValue({
           ...ledgerRow({ auctionId: 'p', ...at('2026-10'), eatbid: outside }),
           beforePass: before('89.3000')
-        },
-        // 미리 계산해 둔 값이 없는 줄은 셈에 들지 않는다.
-        { ...ledgerRow({ auctionId: 'q', ...at('2026-10'), eatbid: outside }), beforePass: null },
-        // 미리 계산해 둔 값도 없는 입금 확인 전 달은 그대로 끊긴다.
-        { ...ledgerRow({ auctionId: 'r', ...at('2026-11'), eatbid: outside }), beforePass: null }
+        }),
+        // 미리 계산해 둔 값도 없는 달은 eatbid 낙찰이 없을 뿐 끊기지 않는다.
+        withPastValue({
+          ...ledgerRow({ auctionId: 'r', ...at('2026-11'), eatbid: outside }),
+          beforePass: null
+        })
       ],
       current,
       3
     );
     expect(trend.cells.map((cell) => [cell.monthText, cell.gap?.kind ?? null])).toEqual([
       ['9월', 'no-notice'],
-      ['10월', 'no-value'],
-      ['11월', 'no-value']
+      ['10월', null],
+      ['11월', null]
     ]);
-    expect(trend.cells[1]?.beforePass).toEqual({
-      mine: { count: 0, amountText: '0원' },
-      ours: { count: 1, amountText: '89만 원' }
-    });
-    expect(trend.cells[2]?.beforePass).toBeNull();
-    expect(trend.ours).toBe(0);
+    expect(trend.ours).toBe(1);
   });
 });

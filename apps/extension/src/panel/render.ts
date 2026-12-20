@@ -107,7 +107,9 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
       // 학교·하한율은 바로 아래 확인표에 있어 사실 줄로 되풀이하지 않는다. 만료일처럼 확인표에 없는 사실만 남긴다.
       const copy = noValueCopy(state.state, view.today);
       const repeated = state.state.code === 'value.not-yet' || state.state.code === 'value.not-offered';
-      return stateCard(document, copy, { ...base, ...(repeated && view.notice !== null ? { detail: [] } : {}) });
+      // 이용권이 없거나 끝난 계정은 값 자리를 흐리게 가려 보인다(12-14 결정, #1150). 넣기 단추는 값이 없으니 그리지 않는다.
+      const locked = state.state.code === 'value.pass-waiting' || state.state.code === 'value.pass-ended';
+      return stateCard(document, copy, { ...base, locked, ...(repeated && view.notice !== null ? { detail: [] } : {}) });
     }
     case 'value':
       return valueCard(document, view, state, act);

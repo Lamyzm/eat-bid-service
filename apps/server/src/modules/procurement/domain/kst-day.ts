@@ -37,3 +37,8 @@ export function kstDayStart(date: KstDate): Temporal.Instant {
 export function kstDayAfter(date: KstDate): Temporal.Instant {
   return Temporal.PlainDate.from(date).add({ days: 1 }).toZonedDateTime(KST_TIME_ZONE).toInstant();
 }
+
+/** 시각이 속한 KST 달력일이다. 개찰 시각을 그날로 묶을 때 쓴다 — UTC 날짜로 묶으면 09시 앞 개찰이 전날로 간다. */
+export function kstDateOf(instant: Temporal.Instant): KstDate {
+  return kstDate(instant.toZonedDateTimeISO(KST_TIME_ZONE).toPlainDate().toString());
+}

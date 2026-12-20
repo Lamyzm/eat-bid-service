@@ -21,6 +21,7 @@ import {
   searchOperatorFirmsFromServer
 } from '@/api/operator/server';
 import { FirmBar, presentFirmChip, type FirmChip } from '@/capabilities/operator-firm-browse';
+import { withReplayValue } from '@/entities/auction-ledger/utils/replay-values';
 
 import { ReviewScreen } from './_components/review-screen';
 import { ReviewScreenSkeleton } from './_components/review-screen-skeleton';
@@ -56,9 +57,21 @@ async function ReviewLoader({ searchParams }: Props) {
       // 오늘(KST)은 요청 시각의 함수다. 컴포넌트 안에서 시계를 부르지 않고 여기서 한 번 정한다.
       today: systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString(),
       readBusinesses: listMyBusinessesFromServer,
-      // 성적 화면만 이용권 전 달을 그리므로 여기서만 그 값을 함께 받는다(#394).
-      readLedger: (input) =>
-        getBusinessAuctionLedgerFromServer({ ...input, includeBeforePass: true }),
+      // `eatbid 값이었다면`은 지금 방식으로 지난 공고를 다시 계산한 값이다(PDR-0034, 12-20 사장님 확정). 이용권과 상관없이 보이며
+      // 그때 화면에 보인 값만 세지 않는다. report는 월별 보고의 낙찰방식(#1147)을 더한다.
+      readLedger: async (input) => {
+        const read = await getBusinessAuctionLedgerFromServer({
+          ...input,
+          includeReport: true,
+          includeReplay: true
+        });
+        return read.kind !== 'ledger'
+          ? read
+          : {
+              ...read,
+              response: { ...read.response, rows: read.response.rows.map(withReplayValue) }
+            };
+      },
       // 운영자가 아니면 업체 조회를 보내지 않는다. 권한의 권위는 서버 guard다.
       operator: operator
         ? {

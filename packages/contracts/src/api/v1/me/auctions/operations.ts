@@ -32,6 +32,18 @@ export const myAuctionBidValuesQuerySchema = z.strictObject({
 }).optional().meta({ id: "MyAuctionBidValuesQuery" });
 
 /**
+ * 개찰된 공고의 내 결과에 더 실을 것이다. `before-pass`는 개찰 달에 이용권이 없던 사업장 줄의 이용권 전 값(줄의 `beforePass`)이다 — 지난 공고의
+ * eatbid 값은 이용권과 상관없이 보인다(12-14 결정, #1150). 보내지 않는 옛 web은 query 없이 그대로 받고, 이 값을 모르는 옛 server는 400을
+ * 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
+ */
+export const myAuctionOutcomeQuerySchema = z.strictObject({
+  include: z.preprocess(
+    (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+    z.array(z.enum(["before-pass"])).min(1).max(1),
+  ).optional(),
+}).optional().meta({ id: "MyAuctionOutcomeQuery" });
+
+/**
  * 공고 상세는 공개 사실 칸을 server에서 그리고 내 사업장 칸만 이 둘로 겹친다(06 §6.1). 사업장 하나씩 묻는 `getMyBusinessBidValue`를 업체
  * 10곳 계정이 열 번 부르지 않게 공고 하나에 계정의 사업장 전부를 한 번에 싣는다.
  */
@@ -63,7 +75,7 @@ export const myAuctionV1Operations = {
       + " 개찰 20분 전·명단을 받기 전에는 결과를 싣지 않는다.",
     tags: ["내 계정과 조건"],
     pathSchema: auctionPathSchema,
-    querySchema: z.undefined(),
+    querySchema: myAuctionOutcomeQuerySchema,
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "조회 성공. 개찰 전·명단 대기면 그 상태를 싣는다", schema: myAuctionOutcomeV1ResponseSchema },
@@ -81,3 +93,4 @@ export const myAuctionV1OperationRegistry = createOperationRegistry([
 ] as const);
 
 export type MyAuctionBidValuesQuery = z.infer<typeof myAuctionBidValuesQuerySchema>;
+export type MyAuctionOutcomeQuery = z.infer<typeof myAuctionOutcomeQuerySchema>;

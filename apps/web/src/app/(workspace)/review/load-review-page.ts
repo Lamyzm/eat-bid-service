@@ -26,7 +26,19 @@ import {
   type TrendMonths,
   type TrendOption
 } from './_utils/review-search';
+import {
+  choicesOf,
+  linkedBusinesses,
+  selectionOf,
+  type BusinessChoice
+} from './_business/utils/business-choices';
 import { loadFirmReview, type FirmReviewInput } from './load-firm-review';
+import {
+  monthlyReportBlockOf,
+  reportMonthOf,
+  scopedRows,
+  type MonthlyReportBlock
+} from './_monthly/utils/monthly-report-block';
 
 /** 장부 창의 달 수다. 계약이 한 번에 싣는 최대(12달)이고, 12달 보기가 이만큼을 쓴다. */
 const LEDGER_MONTHS = 12;
@@ -38,22 +50,9 @@ export interface BusinessBoard {
   readonly valueKinds?: FirmValueKinds;
 }
 
-/** 사업장 고르개의 칸 하나다. 첫 칸이 전체(`businessId` null)다. */
-export interface BusinessChoice {
-  readonly businessId: string | null;
-  readonly label: string;
-  readonly href: ReviewRoute;
-  readonly selected: boolean;
-}
-
-/** 전체 요약 표의 한 줄이다. 누르면 그 사업장으로 들어간다. */
-export interface SummaryRow {
-  readonly report: BusinessReport;
-  readonly href: ReviewRoute;
-}
-
 export type ReviewFocus =
-  | { readonly kind: 'all'; readonly rows: readonly SummaryRow[] }
+  /** 사업장 여럿의 월별 보고 요약 표다. 숫자는 `ReviewBoard.report`가 싣는다. */
+  | { readonly kind: 'all' }
   | { readonly kind: 'business'; readonly board: BusinessBoard }
   /** 주소의 사업장이 내 사업장 목록에 없다(지웠거나 잘못 옮겨 적은 주소). */
   | { readonly kind: 'missing'; readonly allHref: ReviewRoute }
@@ -79,6 +78,8 @@ export interface ReviewBoard {
   readonly focus: ReviewFocus;
   /** 제목 옆 "오늘 2026년 12월 7일 월요일"이다. */
   readonly todayText: string;
+  /** 내 사업장 성적일 때 맨 위 월별 보고다(PDR-0018, #1147). 운영자 업체 판·찾지 못함에는 없다. */
+  readonly report?: MonthlyReportBlock;
 }
 
 export type ReviewView =
@@ -108,32 +109,6 @@ interface Dependencies {
   > | null;
 }
 
-interface LinkedBusiness {
-  readonly businessId: string;
-  readonly name: string;
-}
-
-type Selection =
-  | { readonly kind: 'all' }
-  | { readonly kind: 'business'; readonly business: LinkedBusiness }
-  | { readonly kind: 'missing' };
-
-/** 원본 업체로 이어진 사업장만 장부가 있다. 이름이 관측되지 않았으면 등록 순번으로 부른다(결과 화면과 같은 규칙). */
-function linkedBusinesses(
-  read: Extract<MyBusinessesRead, { kind: 'businesses' }>
-): readonly LinkedBusiness[] {
-  return read.response.businesses.flatMap((business, index) =>
-    business.supplier.kind === 'linked'
-      ? [
-          {
-            businessId: business.businessId,
-            name: business.supplierLabel ?? `${index + 1}번 사업장`
-          }
-        ]
-      : []
-  );
-}
-
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
 
 function todayText(today: Temporal.PlainDate): string {
@@ -150,41 +125,6 @@ export function reviewLedgerWindow(current: Temporal.PlainYearMonth): {
     fromMonth: (months[0] ?? current).toString(),
     throughMonth: (months[months.length - 1] ?? current).toString()
   };
-}
-
-/**
- * 주소에 사업장이 없으면 사업장이 여럿일 때 전체, 하나뿐이면 그 사업장이다 — 하나뿐인데 전체 표를 먼저 보이면 같은 숫자를 한 번 더
- * 눌러야 본다. 주소의 id가 목록에 없으면 `missing`이다. 목록과 정확히 같은 id만 받으므로 형식이 틀린 값이 서버로 가지 않는다.
- */
-function selectionOf(businesses: readonly LinkedBusiness[], asked: string | null): Selection {
-  const only = businesses.length === 1 ? businesses[0] : undefined;
-  if (asked === null)
-    return only === undefined ? { kind: 'all' } : { kind: 'business', business: only };
-  const found = businesses.find((business) => business.businessId === asked);
-  return found === undefined ? { kind: 'missing' } : { kind: 'business', business: found };
-}
-
-function choicesOf(
-  businesses: readonly LinkedBusiness[],
-  selection: Selection,
-  months: TrendMonths
-): readonly BusinessChoice[] {
-  if (businesses.length < 2) return [];
-  const selectedId = selection.kind === 'business' ? selection.business.businessId : null;
-  return [
-    {
-      businessId: null,
-      label: '전체',
-      href: buildReviewRoute({ months, business: null }),
-      selected: selection.kind === 'all'
-    },
-    ...businesses.map((business) => ({
-      businessId: business.businessId,
-      label: business.name,
-      href: buildReviewRoute({ months, business: business.businessId }),
-      selected: business.businessId === selectedId
-    }))
-  ];
 }
 
 export async function loadReviewPage(dependencies: Dependencies): Promise<ReviewView> {
@@ -213,7 +153,10 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
         period,
         todayText: todayText(today),
         window: reviewLedgerWindow(current),
-        checkSearch: { checkFrom: dependencies.search.checkFrom, checkTo: dependencies.search.checkTo }
+        checkSearch: {
+          checkFrom: dependencies.search.checkFrom,
+          checkTo: dependencies.search.checkTo
+        }
       });
     }
     const listed = await dependencies.readBusinesses();
@@ -244,6 +187,7 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
     } satisfies ReviewBoard;
     if (selection.kind === 'missing') return missing;
     const window = reviewLedgerWindow(current);
+    const reportMonth = reportMonthOf(dependencies.search.month ?? null, window);
     const targets = selection.kind === 'all' ? businesses : [selection.business];
     const reads = await Promise.all(
       targets.map(async (business) => ({
@@ -261,24 +205,33 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
       if (ledgers.length === 0) return { kind: 'unlinked' };
       return {
         ...base,
-        focus: {
-          kind: 'all',
-          rows: ledgers.map((ledger) => ({
-            report: presentReport(ledger, period, current),
-            href: buildReviewRoute({ months, business: ledger.businessId })
-          }))
-        }
+        report: monthlyReportBlockOf({
+          ledgers: reads,
+          month: reportMonth,
+          window,
+          months,
+          business: null
+        }),
+        focus: { kind: 'all' }
       };
     }
     const ledger = ledgers[0];
     if (ledger === undefined) return businesses.length === 1 ? { kind: 'unlinked' } : missing;
     return {
       ...base,
+      report: monthlyReportBlockOf({
+        ledgers: reads,
+        month: reportMonth,
+        window,
+        months,
+        business: asked
+      }),
       focus: {
         kind: 'business',
         board: {
           report: presentReport(ledger, period, current),
-          trend: presentTrend(ledger.rows, current, months)
+          // 달별 그림도 월별 보고와 같은 공고(최저가 낙찰)만 센다. 같은 화면에 같은 달을 다른 정의로 센 숫자 둘을 두지 않는다(PDR-0018 결정 2).
+          trend: presentTrend(scopedRows(ledger.rows), current, months)
         }
       }
     };

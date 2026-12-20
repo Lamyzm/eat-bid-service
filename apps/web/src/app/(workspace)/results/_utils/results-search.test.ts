@@ -8,8 +8,9 @@ describe('결과 주소 조건', () => {
     expect(ledgerConditionsOf({ m: '2026-11', biz: '22', result: 'won' })).toEqual({ month: '2026-11', businessIds: ['22'], result: 'won' });
   });
 
-  test('이번 달 탭은 달을 싣지 않고 고른 사업장은 이어 간다', () => {
-    expect(monthHref('2026-12', '2026-12', [])).toBe('/results');
-    expect(monthHref('2026-11', '2026-12', ['22'])).toBe('/results?m=2026-11&biz=22');
+  test('이번 달 탭도 달을 실어 눌렀을 때 이번 달에 머물고, 고른 사업장은 이어 간다(#1157)', () => {
+    // 달 없는 `/results`는 첫 화면이라 이번 달이 비면 지난달로 옮겨 간다. 탭은 달을 실어야 그 달이 열린다.
+    expect(monthHref('2026-12', [])).toBe('/results?m=2026-12');
+    expect(monthHref('2026-11', ['22'])).toBe('/results?m=2026-11&biz=22');
   });
 });

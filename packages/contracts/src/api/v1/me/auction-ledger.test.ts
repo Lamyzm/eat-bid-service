@@ -74,7 +74,7 @@ describe("공고 장부 계약", () => {
 
   test("기관별 장부는 include=winner로만 낙찰 업체 칸을 받고 그 칸이 없는 옛 응답도 그대로 읽는다", () => {
     expect(organizationAuctionLedgerQuerySchema.parse({})).toEqual({});
-    expect(organizationAuctionLedgerQuerySchema.parse({ include: "winner" })).toEqual({ include: "winner" });
+    expect(organizationAuctionLedgerQuerySchema.parse({ include: "winner" })).toEqual({ include: ["winner"] });
     expect(() => organizationAuctionLedgerQuerySchema.parse({ include: "roster" })).toThrow();
     const withRow = (patch: Record<string, unknown>) => ({ ...response, rows: [{ ...row, ...patch }] });
     expect(auctionLedgerV1ResponseSchema.parse(response).rows[0]?.winner).toBeUndefined();
@@ -84,7 +84,7 @@ describe("공고 장부 계약", () => {
   });
 
   test("기관별 장부는 include=winner-party로 낙찰 업체 id를 받고 id는 선행 0 없는 양의 정수 글만 읽는다", () => {
-    expect(organizationAuctionLedgerQuerySchema.parse({ include: "winner-party" })).toEqual({ include: "winner-party" });
+    expect(organizationAuctionLedgerQuerySchema.parse({ include: "winner-party" })).toEqual({ include: ["winner-party"] });
     const withWinner = (winner: Record<string, unknown>) => ({ ...response, rows: [{ ...row, winner }] });
     expect(auctionLedgerV1ResponseSchema.parse(withWinner({ name: "외부 업체", supplierPartyId: "42" })).rows[0]?.winner)
       .toEqual({ name: "외부 업체", supplierPartyId: "42" });
@@ -92,5 +92,29 @@ describe("공고 장부 계약", () => {
       .toEqual({ name: null, supplierPartyId: "42" });
     expect(() => auctionLedgerV1ResponseSchema.parse(withWinner({ name: "외부 업체", supplierPartyId: "042" }))).toThrow();
     expect(() => auctionLedgerV1ResponseSchema.parse(withWinner({ name: "외부 업체", supplierPartyId: 42 }))).toThrow();
+  });
+  test("사업장별 장부는 include=report로 줄마다 낙찰방식 참조를 받고 그 칸이 없는 옛 응답도 그대로 읽는다", () => {
+    expect(businessAuctionLedgerQuerySchema.parse({ fromMonth: "2026-09", throughMonth: "2026-11", include: "report" }).include)
+      .toEqual(["report"]);
+    expect(() => businessAuctionLedgerQuerySchema.parse({ fromMonth: "2026-09", throughMonth: "2026-11", include: "winner" })).toThrow();
+    const withRow = (patch: Record<string, unknown>) => ({ ...response, rows: [{ ...row, ...patch }] });
+    const lowest = { codeValueId: "71", code: "003", scheme: "eat:award-method", label: "예정가격의 90% 이상 입찰가 중 최저가 낙찰" };
+    expect(auctionLedgerV1ResponseSchema.parse(response).rows[0]?.awardMethod).toBeUndefined();
+    expect(auctionLedgerV1ResponseSchema.parse(withRow({ awardMethod: lowest })).rows[0]?.awardMethod?.code).toBe("003");
+    expect(auctionLedgerV1ResponseSchema.parse(withRow({ awardMethod: null })).rows[0]?.awardMethod).toBeNull();
+    expect(() => auctionLedgerV1ResponseSchema.parse(withRow({ awardMethod: { code: "003" } }))).toThrow();
+  });
+
+  test("include는 한 값도 거듭 보낸 값도 받고 replay는 다시 계산한 값 칸을 옛 응답 없이도 읽는다(PDR-0034)", () => {
+    expect(businessAuctionLedgerQuerySchema.parse({ fromMonth: "2026-09", throughMonth: "2026-11", include: ["report", "replay"] }).include)
+      .toEqual(["report", "replay"]);
+    expect(organizationAuctionLedgerQuerySchema.parse({ include: ["winner-party", "replay"] })).toEqual({ include: ["winner-party", "replay"] });
+    const withRow = (patch: Record<string, unknown>) => ({ ...response, rows: [{ ...row, ...patch }] });
+    expect(auctionLedgerV1ResponseSchema.parse(response).rows[0]?.replay).toBeUndefined();
+    const replayed = { state: "value", value: row.floor, modelId: "k2", won: true, inSample: false };
+    expect(auctionLedgerV1ResponseSchema.parse(withRow({ replay: replayed })).rows[0]?.replay?.state).toBe("value");
+    expect(auctionLedgerV1ResponseSchema.parse(withRow({ replay: { state: "none", reason: "not-offered" } })).rows[0]?.replay)
+      .toEqual({ state: "none", reason: "not-offered" });
+    expect(() => auctionLedgerV1ResponseSchema.parse(withRow({ replay: { ...replayed, modelId: "m5" } }))).toThrow();
   });
 });

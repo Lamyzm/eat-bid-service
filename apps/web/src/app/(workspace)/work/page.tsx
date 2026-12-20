@@ -18,6 +18,7 @@ import {
   type CurrentSessionRead
 } from '@/api/account/server';
 import { listOperatorRecentFirmsFromServer } from '@/api/operator/server';
+import { PassMissingLine, readPassMissing } from '@/capabilities/account/server';
 import {
   FirmBar,
   firmSearchParsers,
@@ -103,9 +104,10 @@ async function WorkLoader({ searchParams }: Props) {
   const session = await getCurrentSessionFromServer();
   const operator = isOperator(session);
   const scope = scopeOf(session);
-  const [view, recent] = await Promise.all([
+  const [view, recent, noPass] = await Promise.all([
     page,
-    operator ? readRecentChips() : Promise.resolve([])
+    operator ? readRecentChips() : Promise.resolve([]),
+    readPassMissing()
   ]);
   return (
     <NuqsAdapter>
@@ -114,6 +116,7 @@ async function WorkLoader({ searchParams }: Props) {
           view={view}
           scope={scope}
           tools={operator ? <FirmBar recent={recent} /> : null}
+          passLine={noPass ? <PassMissingLine /> : null}
         />
       </HydrationBoundary>
     </NuqsAdapter>

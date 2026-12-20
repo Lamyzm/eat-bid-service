@@ -3,7 +3,7 @@
  */
 import { z } from "zod";
 
-import { kstMonthTextSchema } from "../../../atoms/calendar";
+import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
@@ -60,11 +60,45 @@ export const myAuctionLedgerBeforeOpeningSchema = z.strictObject({
   rows: z.array(auctionLedgerRowSchema).max(myAuctionLedgerBeforeOpeningMaxRows),
 }).meta({ id: "MyAuctionLedgerBeforeOpening" });
 
+/** 개표판 하루에 싣는 줄 상한이다. 성수기 하루 계정 10곳 × 공고 수십이 수백 줄이라 넉넉히 두고, 넘으면 `total`로 잘린 것을 알린다. */
+export const myAuctionLedgerOpeningDayMaxRows = 1000;
+
+/**
+ * 개표판 줄 하나(공고 × 사업장)의 자리다. 결과가 난 줄은 장부와 같은 결과 말을 싣고, 아직 개찰하지 않은 줄은 결과 말 없이 `before-opening`이다 —
+ * 개찰 전 줄을 결과 union에 섞지 않는 규칙(#1113)을 그대로 지킨다.
+ */
+export const myAuctionLedgerOpeningDayRowSchema = z.strictObject({
+  auctionId: positiveBigintTextSchema,
+  businessId: positiveBigintTextSchema,
+  openedAt: instantTextSchema,
+  state: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("opened"), result: myAuctionLedgerResultSchema }),
+    z.strictObject({ kind: z.literal("before-opening") }),
+  ]),
+}).meta({ id: "MyAuctionLedgerOpeningDayRow" });
+
+/**
+ * 결과 `내 공고` 머리 개표판의 하루다(`include=opening-day`, #1143). 고른 달이 이번 달이고 오늘 개찰하는(했거나 할) 내 줄이 있으면 오늘,
+ * 아니면 고른 달에서 내 줄이 마지막으로 개찰한 날이다.
+ *
+ * - 사업장·찾기 조건은 따르고 결과 조건은 따르지 않는다(결과 칩과 같다). 그날 줄은 쪽과 상관없이 다 센다 — 쪽 줄로 세면 쪽 밖 줄이 빠진다.
+ * - `rows`는 개찰 이른 순이다. `total`이 `rows` 수보다 크면 상한에서 잘렸다.
+ * - 고른 달에 내 줄이 하나도 없으면 null이다.
+ */
+export const myAuctionLedgerOpeningDaySchema = z.strictObject({
+  day: kstDateTextSchema,
+  /** 그날이 서버 시계의 오늘인가다. 오늘이면 화면이 지금 선을 긋는다. */
+  today: z.boolean(),
+  total: nonNegativeCountSchema,
+  rows: z.array(myAuctionLedgerOpeningDayRowSchema).max(myAuctionLedgerOpeningDayMaxRows),
+}).meta({ id: "MyAuctionLedgerOpeningDay" });
+
 /**
  * 계정의 고른 사업장들이 고른 개찰 달에 넣은 공고 장부 한 쪽이다.
  *
  * - `months`는 달 칩이다. 사업장 조건만 따르고 찾기·결과 조건은 따르지 않는다. 0건 달도 싣는다.
- * - `pass`는 고른 달이 계정 이용권 안인지다. 밖이어도 장부는 다 싣는다(줄의 eatbid 칸이 `outside-pass`) — 화면은 표를 흐리게 그린다.
+ * - `pass`는 고른 달이 계정 이용권 안인지다. 밖이어도 장부는 다 싣는다(줄의 eatbid 칸이 `outside-pass`) — 지난 값은 이용권과 상관없이
+ *   보이므로 화면은 `include=before-pass`의 이용권 전 값을 그때 값으로 보인다(#1150).
  * - `rows`는 개찰 늦은 순 쪽이고 `nextCursor`는 다음 쪽 첫 줄 앞 줄의 키다. `ids` 다시 읽기에는 쪽이 없다(`nextCursor` null).
  * - 근거(AGENTS 7): 산출 시각, 장부 계산 판, 읽은 회차 요약 build, 학습 값 build.
  */
@@ -79,6 +113,8 @@ export const myAuctionLedgerV1ResponseSchema = z.strictObject({
   nextCursor: z.string().min(3).max(64).nullable(),
   /** `include=before-opening`을 보낸 첫 쪽에만 싣는다. */
   beforeOpening: myAuctionLedgerBeforeOpeningSchema.optional(),
+  /** `include=opening-day`를 보낸 첫 쪽에만 싣는다. 고른 달에 내 줄이 없으면 null이다. */
+  openingDay: myAuctionLedgerOpeningDaySchema.nullable().optional(),
   meta: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(32),
@@ -86,10 +122,14 @@ export const myAuctionLedgerV1ResponseSchema = z.strictObject({
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
     /** 학습 맞춤 값 활성 build다. 쪽 줄에 값을 물은 적이 없거나 아직 계산한 적이 없으면 null이다. */
     learnedValueBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable(),
+    /** 다시 계산한 값을 읽은 재생 성적 활성 build다. `include=replay`로 부를 때만 싣고, 성적 build가 없으면 null이다. */
+    replayBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable().optional(),
   }),
 }).meta({ id: "MyAuctionLedgerV1Response" });
 
 export type MyAuctionLedgerResult = z.infer<typeof myAuctionLedgerResultSchema>;
 export type MyAuctionLedgerRowWire = z.output<typeof myAuctionLedgerRowSchema>;
 export type MyAuctionLedgerBeforeOpeningWire = z.output<typeof myAuctionLedgerBeforeOpeningSchema>;
+export type MyAuctionLedgerOpeningDayWire = z.output<typeof myAuctionLedgerOpeningDaySchema>;
+export type MyAuctionLedgerOpeningDayRowWire = z.output<typeof myAuctionLedgerOpeningDayRowSchema>;
 export type MyAuctionLedgerV1Response = z.output<typeof myAuctionLedgerV1ResponseSchema>;

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 장부 한 줄을 결과 화면의 상태 다섯(낙찰·하한 위·하한미달·유찰·결과 모름)으로 가르는 규칙 — 내 값과 eatbid 값
- * (이용권 전 값 포함) 칸에 같은 규칙 — 과 기초금액 대비 % 문자열의 정확한 비교·차이·표시 자리 맞춤을 소유한다.
+ * 칸에 같은 규칙 — 과 기초금액 대비 % 문자열의 정확한 비교·차이·표시 자리 맞춤을 소유한다.
  *
  * 결과 화면의 띠·사업장 칸·공고 줄과 공고 상세의 사업장 값 칸이 모두 이 규칙으로 센다. 칸마다 따로 세면 위 숫자와 아래 줄 수가 어긋나고,
  * 같은 공고가 두 화면에서 다른 상태로 보인다(#310·#314 인수 기준).
@@ -18,7 +18,17 @@ export interface LedgerScoreRow {
   readonly outcome: AuctionLedgerRowWire['outcome'];
   readonly own: AuctionLedgerRowWire['own'];
   readonly eatbid:
-    | { readonly state: 'value'; readonly value: AuctionLedgerValueWire }
+    | {
+        readonly state: 'value';
+        readonly value: AuctionLedgerValueWire;
+        /**
+         * 다시 계산한 값(`replay`, PDR-0034)에서 옮긴 줄이면 서버 재생이 판정한 낙찰 여부다. 있으면 아래 낙찰 값 비교 대신 이것을 쓴다 —
+         * 재생은 이 업체 줄을 빼고 다른 업체 투찰과 실제 예정가격으로 다시 굴렸으므로 장부의 낙찰 값보다 정확하다.
+         */
+        readonly won?: boolean;
+        /** 다시 계산한 값이 그 모델을 고르거나 학습할 때 본 달의 값이다(표본 안). */
+        readonly inSample?: boolean;
+      }
     | { readonly state: 'none'; readonly reason: 'outside-pass' | 'not-computed' };
   readonly beforePass?: AuctionLedgerRowWire['beforePass'];
 }
@@ -75,25 +85,17 @@ export function ownStateOf(row: LedgerScoreRow): ResultState | null {
  * 있지만 장부에 그 값이 없으므로 하한 위로만 센다. eatbid 값의 낙찰 수는 그만큼 적게 세어질 수 있고 많게 세어지지는 않는다.
  */
 export function eatbidStateOf(row: LedgerScoreRow): ResultState | null {
-  return row.eatbid.state === 'value' ? valueStateOf(row, row.eatbid.value.rate.value) : null;
+  return row.eatbid.state === 'value'
+    ? valueStateOf(row, row.eatbid.value.rate.value, row.eatbid.won)
+    : null;
 }
 
-/**
- * 이용권 전 값(입금 확인 전 달에 미리 계산해 둔 값)을 넣었다면의 결과다. 값이 없으면 null이다. eatbid 값과 같은 규칙으로 가린다 —
- * 칸만 다르고 판정이 다르면 같은 공고가 두 칸에서 다른 상태로 보인다(#394).
- */
-export function beforePassStateOf(row: LedgerScoreRow): ResultState | null {
-  const beforePass = row.beforePass;
-  return beforePass === null || beforePass === undefined
-    ? null
-    : valueStateOf(row, beforePass.value.rate.value);
-}
-
-function valueStateOf(row: LedgerScoreRow, rate: string): ResultState {
+function valueStateOf(row: LedgerScoreRow, rate: string, replayWon?: boolean): ResultState {
   if (row.outcome.state === 'failed') return 'failed';
   if (row.outcome.state === 'undetermined' || row.floor === null) return 'unknown';
   const value = units(rate);
   if (value < units(row.floor.rate.value)) return 'below';
+  if (replayWon !== undefined) return replayWon ? 'won' : 'above';
   const winning = row.outcome.winning;
   if (winning === null) return 'unknown';
   const winningUnits = units(winning.rate.value);

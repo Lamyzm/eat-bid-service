@@ -15,6 +15,7 @@ import { kstMonthOf, kstMonthsBetween, kstMonthStart, shiftKstMonth, type KstMon
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
 import { AUCTION_LEDGER_CALCULATION_VERSION, insidePass, type AuctionLedgerRowRecord } from "./auction-ledger-row";
+import { readReplayValues, REPLAY_NOT_COMPUTED, replayKey, type ReplayValueReader } from "./auction-ledger-replay";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import {
@@ -29,6 +30,7 @@ import {
   summaryOf,
   type Candidate,
 } from "./my-auction-ledger-candidates";
+import { openingDayOf, type MyAuctionLedgerOpeningDayRecord } from "./my-auction-ledger-opening-day";
 import type { LedgerMonthKeyRecord, MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
 import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
 
@@ -58,6 +60,15 @@ export interface MyAuctionLedgerQuery {
   readonly ids: readonly bigint[] | null;
   /** 이번 달 아직 개찰하지 않은 내 투찰을 함께 읽는다(`include=before-opening`, #1113). 첫 쪽에서만 읽는다. */
   readonly includeBeforeOpening: boolean;
+  /**
+   * 이용권 밖 달 줄에 이용권 전 값(`beforePass`)을 싣는다(`include=before-pass`, #1150). 묻지 않으면 줄에 칸 자체가 없다 — 옛 web의 strict
+   * parse가 모르는 key에서 깨진다. 지난 공고만 대상이며 개찰 전 줄에는 싣지 않는다(앞으로 넣을 값은 이용권이 있어야 보인다).
+   */
+  readonly includeBeforePass: boolean;
+  /** 결과 머리 개표판의 하루를 함께 낸다(`include=opening-day`, #1143). 첫 쪽에서만 낸다. */
+  readonly includeOpeningDay: boolean;
+  /** 개찰한 쪽 줄마다 지금 방식으로 다시 계산한 값을 싣는다(`include=replay`, PDR-0034). 개찰 전 줄에는 싣지 않는다. */
+  readonly includeReplay?: boolean;
 }
 
 export type MyAuctionLedgerRowRecord = AuctionLedgerRowRecord & { readonly result: MyAuctionLedgerResult };
@@ -84,8 +95,12 @@ export interface MyAuctionLedgerRecord {
   readonly nextCursor: { readonly auctionAttemptId: bigint; readonly registeredBusinessId: bigint } | null;
   /** 개찰 전 줄이다. 묻지 않았거나 쪽 키·다시 읽기 요청이면 null이다. 줄은 결과 말이 없다 — 결과 union과 섞지 않는다. */
   readonly beforeOpening: { readonly total: number; readonly rows: readonly AuctionLedgerRowRecord[] } | null;
+  /** 개표판 하루다. 묻지 않았거나 첫 쪽이 아니면 `not-asked`, 고른 달에 줄이 없으면 null이다. */
+  readonly openingDay: MyAuctionLedgerOpeningDayRecord | null | "not-asked";
   readonly roundSummaryBuildId: bigint | null;
   readonly learnedValueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
+  /** 다시 계산한 값을 물었을 때만 있다. 읽은 재생 성적 활성 build이고, 아직 없으면 null이다(AGENTS 7). */
+  readonly replayBuild?: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
 }
 
 /** `cursor`와 `ids`를 함께 보냈거나 `cursor`의 줄이 장부에 없다. 입력 오류라 400이다. */
@@ -167,6 +182,8 @@ export class GetMyAuctionLedger {
     private readonly reader: MyAuctionLedgerReader,
     private readonly learned: LearnedPickReader,
     private readonly clock: Clock,
+    /** 다시 계산한 값의 재료다. 비운 채 `includeReplay`로 물으면 503이다(값을 없다고 말하지 않는다). */
+    private readonly replay: ReplayValueReader | null = null,
   ) {}
 
   execute(input: { readonly workspaceId: bigint; readonly query: MyAuctionLedgerQuery }): Effect.Effect<MyAuctionLedgerRecord, MyAuctionLedgerFailure> {
@@ -194,8 +211,12 @@ export class GetMyAuctionLedger {
       : observedCandidatesOf(read.upcoming, read.selected, new Set())
         .filter((candidate) => matchesSearch(candidate.facts, query.searchText))
         .sort(soonestFirst);
-    const before = upcoming?.slice(0, MY_AUCTION_LEDGER_BEFORE_OPENING_ROWS) ?? [];
-    const lookups = await this.lookups([...page.rows, ...before], read.passPeriods);
+    const before = query.includeBeforeOpening ? upcoming?.slice(0, MY_AUCTION_LEDGER_BEFORE_OPENING_ROWS) ?? [] : [];
+    const lookups = await this.lookups(page.rows, before, read.passPeriods, query.includeBeforePass);
+    // 업체로 이어지지 않은 관측 줄은 물을 업체가 없어 `계산 전`이다.
+    const replay = query.includeReplay === true
+      ? await readReplayValues(this.replay, page.rows.flatMap((row) => row.partyFact === null ? [] : [row.partyFact]))
+      : undefined;
     return {
       asOf,
       calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
@@ -204,9 +225,15 @@ export class GetMyAuctionLedger {
       insidePass: insidePass(read.passPeriods, kstMonthStart(month)),
       businesses: read.selected.map((business) => ({ registeredBusinessId: business.registeredBusinessId, linked: business.supplierPartyId !== null })),
       summary,
-      rows: page.rows.map((candidate) => rowOf(candidate, read.passPeriods, lookups.byParty)),
+      rows: page.rows.map((candidate) => {
+        const row = rowOf(candidate, read.passPeriods, lookups.byParty, query.includeBeforePass);
+        if (replay === undefined) return row;
+        const { partyFact } = candidate;
+        const value = partyFact === null ? undefined : replay.values.get(replayKey(partyFact.supplierPartyId, partyFact.auctionAttemptId));
+        return { ...row, replay: value ?? REPLAY_NOT_COMPUTED };
+      }),
       nextCursor: page.nextCursor,
-      beforeOpening: upcoming === null ? null : {
+      beforeOpening: upcoming === null || !query.includeBeforeOpening ? null : {
         total: upcoming.length,
         // 결과 말을 떼어 낸 장부 줄이다. 개찰 전 줄에는 결과가 없다.
         rows: before.map((candidate) => {
@@ -214,8 +241,11 @@ export class GetMyAuctionLedger {
           return row;
         }),
       },
+      // 개표판은 결과 조건을 따르지 않는 그날 줄 전부다 — 결과 칩과 같은 `all`에서 센다.
+      openingDay: upcoming === null || !query.includeOpeningDay ? "not-asked" : openingDayOf({ opened: all, upcoming, month, asOf }),
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,
+      ...(replay === undefined ? {} : { replayBuild: replay.build }),
     };
   }
 
@@ -234,7 +264,8 @@ export class GetMyAuctionLedger {
     const supplierPartyIds = partiesOf(selected);
     const registeredBusinessIds = selected.map((business) => business.registeredBusinessId);
     // 개찰 전 줄은 첫 쪽에만 싣는다. 쪽 키·다시 읽기 요청까지 실으면 쪽마다 같은 줄을 다시 읽는다.
-    const wantsUpcoming = query.includeBeforeOpening && query.cursor === null && query.ids === null;
+    // 개표판의 오늘도 개찰 전 줄을 쓰므로 둘 중 하나만 물어도 읽는다. 무엇을 실을지는 `read`가 가른다.
+    const wantsUpcoming = (query.includeBeforeOpening || query.includeOpeningDay) && query.cursor === null && query.ids === null;
     const empty = { selected, roundSummaryBuildId, roster: [], observed: [], monthKeys: [], passPeriods, upcoming: wantsUpcoming ? [] : null };
     if (roundSummaryBuildId === null || selected.length === 0) return empty;
     const throughMonth = kstMonthOf(asOf);
@@ -255,16 +286,24 @@ export class GetMyAuctionLedger {
   }
 
   /**
-   * 학습 값은 쪽 줄 중 하한율 90이고 이용권 안인 회차만 묻는다 — 장부 한 달 전체가 아니라 보일 줄만이다. 값 읽기가 실패하면 503이다.
-   * "계산 안 됨"으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
+   * 학습 값은 쪽 줄 중 하한율 90이고 이용권 안인 회차만 묻는다 — 장부 한 달 전체가 아니라 보일 줄만이다. 이용권 전 값을 물었으면 지난 줄의
+   * 이용권 밖 회차도 묻는다. 개찰 전 줄은 이용권 밖이면 묻지 않는다 — 앞으로 넣을 값을 이용권 없이 내보내지 않는다. 값 읽기가 실패하면
+   * 503이다. "계산 안 됨"으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
    */
-  private async lookups(rows: readonly Candidate[], passPeriods: readonly AccountPassPeriod[]): Promise<{
+  private async lookups(
+    rows: readonly Candidate[],
+    upcoming: readonly Candidate[],
+    passPeriods: readonly AccountPassPeriod[],
+    withBeforePass: boolean,
+  ): Promise<{
     readonly byParty: ReadonlyMap<bigint, ReadonlyMap<bigint, LearnedPickLookup>>;
     readonly valueBuild: MyAuctionLedgerRecord["learnedValueBuild"];
   }> {
     const wanted = new Map<bigint, Set<bigint>>();
-    for (const { partyFact } of rows) {
-      if (partyFact === null || partyFact.floorRate !== LEARNED_PICK_FLOOR_RATE || !insidePass(passPeriods, partyFact.openedAt)) continue;
+    const asked = [...rows.map((row) => ({ row, past: true })), ...upcoming.map((row) => ({ row, past: false }))];
+    for (const { row: { partyFact }, past } of asked) {
+      if (partyFact === null || partyFact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
+      if (!insidePass(passPeriods, partyFact.openedAt) && !(past && withBeforePass)) continue;
       wanted.set(partyFact.supplierPartyId, (wanted.get(partyFact.supplierPartyId) ?? new Set()).add(partyFact.auctionAttemptId));
     }
     const byParty = new Map<bigint, ReadonlyMap<bigint, LearnedPickLookup>>();

@@ -7,11 +7,14 @@ import type { ReactNode } from 'react';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 
 export function ReviewFrame({
+  title = '성적',
   aside = null,
   tools = null,
   line = null,
   children
 }: {
+  /** 제목이다. 월별 보고가 서면 그 달 리포트 이름("11월 리포트")이 제목이다(#1147). */
+  readonly title?: string;
   readonly aside?: ReactNode;
   /** 운영자 업체 막대다. 제목 줄 오른쪽에 선다. 운영자가 아니면 없다(#403). */
   readonly tools?: ReactNode;
@@ -19,7 +22,7 @@ export function ReviewFrame({
   readonly line?: ReactNode;
   readonly children: ReactNode;
 }) {
-  const header = <PageHeader id='review-title' title='성적' aside={aside} />;
+  const header = <PageHeader id='review-title' title={title} aside={aside} />;
   return (
     <PageFrame width='panels' labelledBy='review-title' slot='review-screen' className='gap-5'>
       {tools === null ? (

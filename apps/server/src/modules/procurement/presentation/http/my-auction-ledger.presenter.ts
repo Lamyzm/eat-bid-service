@@ -4,7 +4,7 @@ import type { MyAuctionLedgerArrivalsV1Response, MyAuctionLedgerV1Response } fro
 import { bigintText, instantText } from "../../../../platform/http/wire";
 import type { MyAuctionLedgerRecord } from "../../application/my-auction-ledger";
 import type { MyAuctionLedgerArrivalsRecord } from "../../application/my-auction-ledger-arrivals";
-import { rowWire } from "./auction-ledger.presenter";
+import { replayBuildWire, rowWire } from "./auction-ledger.presenter";
 
 export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord): MyAuctionLedgerV1Response {
   return {
@@ -19,6 +19,19 @@ export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord): MyAuct
     ...(record.beforeOpening === null ? {} : {
       beforeOpening: { total: record.beforeOpening.total, rows: record.beforeOpening.rows.map((row) => rowWire(row)) },
     }),
+    ...(record.openingDay === "not-asked" ? {} : {
+      openingDay: record.openingDay === null ? null : {
+        day: record.openingDay.day,
+        today: record.openingDay.today,
+        total: record.openingDay.total,
+        rows: record.openingDay.rows.map((row) => ({
+          auctionId: bigintText(row.auctionAttemptId),
+          businessId: bigintText(row.registeredBusinessId),
+          openedAt: instantText(row.openedAt),
+          state: row.state.kind === "opened" ? { kind: "opened", result: row.state.result } : { kind: "before-opening" },
+        })),
+      },
+    }),
     meta: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,
@@ -27,6 +40,7 @@ export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord): MyAuct
         buildId: bigintText(record.learnedValueBuild.buildId),
         computedAt: instantText(record.learnedValueBuild.computedAt),
       },
+      ...replayBuildWire(record.replayBuild),
     },
   };
 }

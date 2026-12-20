@@ -69,6 +69,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | 넣을 공고 | `/work` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Work` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html` | 2026-12-14 | #921, PR #960, PDR-0032·0030 | 확정 |
 | 값 모델 이번 달 선정 표시 | `/work` 값 칸, `/auctions/[auctionId]` 값 판 | — | https://claude.ai/artifact/7bV9X2t47uKbZMzYjzL33j 방향 A | 2026-12-16 | 사장님 "추천대로", #1004, PR #1056 | 확정 |
 | 결과 | `/results`, `/results/others` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Result` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `result.html` | 2026-12-14 | #925, PR #991, PDR-0032. core9에 없는 상태(들어옴·멈춤 등)는 R3를 참고한다(§4, 총괄 12-18). 명단을 기다리는 줄·칩 글은 core9 `명단 대기` 대신 `명단 나오기 전`(12-19 사장님, #1136) | 확정 |
+| 결과 머리 개표판 | `/results` 내 공고 머리 | — | https://claude.ai/artifact/8PJbtFnzNXT73j3tj6K6wt — 눈에 띄는 특징 세 방향 가운데 **A · 아침 개표판만 기준**(B 내 지역 판도·C 어제 되감기는 기각) | 2026-12-19 | 사장님 12-19 A안 선택(총괄 전달), PDR-0032 결정 15, #1143. 판 밖 조건 줄·목록은 core9 `result.html`을 따른다 | 확정 |
 | 심화 분석 내 지역 · 전국 | `/analysis`, `/analysis/national` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` | 2026-12-14 | #928, PR #989, PDR-0032 | 확정 |
 | 심화 분석 오늘 수집 | `/analysis/today` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` 오늘 수집 탭(부품판의 `l3.html` 바탕) | 2026-12-14 | #929, PR #1075 | 확정 |
 | 지역 상세 | `/analysis/areas/[eligibilityAreaId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Region` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `region.html` | 2026-12-14 | #930, PR #1080 | 확정 |
@@ -81,7 +82,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | 상태판 · 404 · 공통 대화창 | 모든 화면의 칸 경계·전체 화면 상태·`not-found`·대화창 | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `States` · `NotFound` · `Modal` | — | 2026-12-13 | 01 §1.3·1.4, `Modal`은 사장님 12-13 확인, #915·#916, PR #942·#944 | 확정 |
 | 성적 — 다시 계산한 성적의 모델별 줄 · 기간 고르기 | `/review` | — | https://claude.ai/artifact/N7Tfu7XK9X4LfvNACyGeXy A안 | 2026-12-16 | 사장님 "추천대로 해", #1041·#1049, PR #1043·#1059·#1070 | 확정 |
 | 성적 — 말 옆 물음표 풀이(아래 도움말 접기 대신) | `/review` | — | https://claude.ai/artifact/6NYEYG3qTeNebUKS77Teor A안 | 2026-12-17 | 위임(추천 A), #981, PR #993 | 확정 |
-| 성적 — 월간 리포트(사업장 10곳 이상 꼴) | `/review` 맨 위(R) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 월간 리포트 A안 | — (#561 시안은 §4 `확인 필요`) | 2026-12-18 | PDR-0018, 10 §10.2, #744 | 확정 |
+| 성적 — 월간 리포트(사업장 10곳 이상 꼴) | `/review` 맨 위(R) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 월간 리포트 A안 | https://claude.ai/artifact/LGgeQhSfcXLVKSwoGTbGfs `A · 사업장 요약 표 먼저` 칸(B·C는 기각) | 2026-12-18 · 고해상도 2026-12-19 | PDR-0018, 10 §10.2, #744, 사장님 12-19 A안 고름, #1147 | 확정 |
 | 도움말 | `/help` | — | https://claude.ai/artifact/CkCNL9XkeHLc1X5Da1m3PK B안 '패널에 뜬 표지로 찾기' | 2026-12-19 | 사장님이 세 방향(A 목차·B 표지·C 순서)에서 B안을 고름, PDR-0017 결정 7, #1145 | 확정 |
 | 약관 · 개인정보 처리방침 | `/terms`, `/privacy` | — | — | — | 글 화면. 문구 권위는 `docs/product/legal/` | 시안 없음 |
 | 로그인 뒤 계정 갈림 · 옛 주소 redirect | `/setup`·`/today`·`/floor` → 새 주소 | — | — | — | 화면이 없는 주소 이동 | 시안 없음 |
@@ -128,7 +129,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | https://claude.ai/artifact/AQjUKqTP29v92Poe9QydNQ | 값 계산 방법 고르기 시안(#609) | 표시는 값 모델 선정 표시(§3.1)가 맡음. 고르기 화면은 아직 기획 대상이 아님 | 후보 |
 | https://claude.ai/artifact/3FHRUaj5HQLXeQj3JmiQ2e | 공고 상세 지도 시안 A·B·C(12-17) | 사장님 "이거 말고, 예전의 실시간 공고·지도 뷰"라고 답한 뒤 새 버전이 올라옴. 고른 안 기록이 없다 | 확인 필요 |
 | https://claude.ai/artifact/X2MVTDq5KJxqyJChKhb9o7 | #561 월간 성적 리포트 시안(PDR-0018 명세의 시안) | 결정(PDR-0018)은 Active지만 이 시안 자체의 확정 기록과, 다음 묶음 와이어 A안과의 관계가 불분명 | 확인 필요 |
-| https://claude.ai/artifact/X5icvVUcXX6med6NA4Aqmd | 눈에 띄는 기능 회색 시안(#975). `v.html#a3` 오늘 개찰 띠가 결과 PR #991에 들어감 | 방향 여섯 가운데 무엇을 확정했는지 기록이 없다 | 확인 필요 |
+| https://claude.ai/artifact/X5icvVUcXX6med6NA4Aqmd | 눈에 띄는 기능 회색 시안(#975). `v.html#a3` 오늘 개찰 띠가 결과 PR #991에 들어감 | 고해상도 세 방향(§3.1 결과 머리 개표판, 12-19 A안)이 대신한다. 띠는 #1103에서 걷힘 | 폐기 |
 
 ## 5. 확인 필요 목록
 
@@ -136,7 +137,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 
 1. 공고 상세 지도 시안(§4 `3FHRUa…`) — 어느 안으로 가는가, 아니면 폐기인가.
 2. #561 월간 리포트 시안(§4 `X2MVTD…`) — 리포트 화면의 고해상도 기준으로 쓰는가, 다음 묶음 와이어 A안만 기준인가.
-3. 눈에 띄는 기능 회색 시안(§4 `X5icvV…`) — 오늘 개찰 띠(a3) 말고 확정한 방향이 있는가.
+3. ~~눈에 띄는 기능 회색 시안(§4 `X5icvV…`)~~ — 12-19 답: 고해상도 세 방향의 A안 아침 개표판(§3.1). 회색 시안은 폐기.
 4. ~~공개 도움말 `/help`(§3.1)~~ — 2026-12-19 B안으로 확정(§3.1).
 5. 운영 화면 셋(§3.3: 운영 영역 3판, 어드민 정보 구조, 자리 지도) — 확정 시안으로 볼 것인가. 할 일 첫 화면은 2026-12-19 A안으로 확정했다.
 

@@ -13,7 +13,13 @@ import pytest
 from eatbid.learned_pick.grid import cumulative
 from eatbid.learned_pick.market import AuctionInput, BidInput, PastMarket
 from eatbid.learned_pick.model_import import model_row
-from eatbid.value_check.job import month_chunks, replay_month_range, score_calc_version
+from eatbid.value_check.job import (
+    in_sample,
+    month_chunks,
+    replay_month_range,
+    score_calc_version,
+    score_firm,
+)
 from eatbid.value_check.model_archive import archived_models
 from eatbid.value_check.reader import (
     CheckState,
@@ -385,3 +391,66 @@ def test_이미지에_실린_달별_모형은_모두_메타와_맞고_달이_이
         row = model_row(model)
         assert row.trained_by == "research-freeze"
         assert row.validation_month_kst < row.award_month_kst
+
+
+def _parity_market_with_month(
+    month_rounds: list[tuple[str, list[str], str]],
+) -> tuple[PastMarket, int, int, dict[int, Decimal], dict[int, Decimal]]:
+    """대조 공고(기억 석 달)에 재생할 달의 공고(업체 값, 경쟁 값, 예정 ÷ 기초)를 더한 시장이다."""
+    parity = json.loads(PARITY.read_text(encoding="utf-8"))
+    firm = int(parity["firm"])
+    month = int(parity["award_month_index"])
+    auctions: list[AuctionInput] = []
+    bids: list[BidInput] = []
+    attempt = 0
+    for round_ in parity["rounds"]:
+        attempt += 1
+        auctions.append(_auction(attempt, int(round_["month_index"])))
+        bids.append(BidInput(attempt, firm, Decimal(round_["firm"])))
+        for party, text in enumerate(round_["competitors"], start=firm + 1):
+            bids.append(BidInput(attempt, party, Decimal(text)))
+    planned: dict[int, Decimal] = {}
+    bases: dict[int, Decimal] = {}
+    for own, competitors, ratio in month_rounds:
+        attempt += 1
+        auctions.append(_auction(attempt, month))
+        bids.append(BidInput(attempt, firm, Decimal(own)))
+        for party, text in enumerate(competitors, start=firm + 1):
+            bids.append(BidInput(attempt, party, Decimal(text)))
+        planned[attempt] = Decimal(ratio)
+        bases[attempt] = Decimal(10000000)
+    return PastMarket(auctions, bids), firm, month, planned, bases
+
+
+def test_공고_줄은_달_성적과_같은_판정으로_세어_재생_낙찰_합이_달_성적과_같다() -> None:
+    """왜: 화면의 `eatbid 값이었다면`은 공고 줄을 세고 선정은 달 성적을 센다. 둘이 다르면 같은 달이 두 숫자로 보인다(ADR 0128)."""
+    market, firm, month, planned, bases = _parity_market_with_month(
+        [
+            # 예정 0.990이 B0 배수 0.9925 아래이고 그 사이에 경쟁이 없어 B0 값이면 딴다.
+            ("1.00100000", ["1.00500000"], "0.990"),
+            # 예정 1.000이 B0 배수보다 높아 하한 아래라 못 딴다.
+            ("1.00100000", ["1.00500000"], "1.000"),
+            # 경쟁 0.9910이 예정 0.990과 값 사이에 있어 그 경쟁이 딴다.
+            ("1.00100000", ["0.99100000", "1.00200000"], "0.990"),
+        ]
+    )
+    scored = score_firm(market, firm, [month], {}, {}, planned, bases)
+
+    b0 = next(row for row in scored.rows if row.model_id == "b0")
+    b0_rounds = [r for r in scored.rounds if r.model_id == "b0"]
+    assert b0.outcome == "computed" and len(b0_rounds) == b0.auction_count == 3
+    assert [r.replay_awarded for r in b0_rounds] == [True, False, False]
+    assert sum(1 for r in b0_rounds if r.replay_awarded) == b0.replay_wins == 1
+    assert {r.multiple_ten_thousandths for r in b0_rounds} == {9925}
+    # K2는 그 달 모형이 없어 공고 줄도 없다. 달 성적에는 `no-model`이 남는다.
+    assert not [r for r in scored.rounds if r.model_id == "k2"]
+    assert all(r.auction_revision_id == r.auction_attempt_id for r in scored.rounds)
+
+
+def test_모델을_고를_때_본_개발_달까지는_표본_안이고_B0와_확인_달은_표본_밖이다() -> (
+    None
+):
+    april = 2026 * 12 + 3
+    assert in_sample("k2", april) and in_sample("v6", april)
+    assert not in_sample("k2", april + 1) and not in_sample("v6", april + 1)
+    assert not in_sample("b0", april - 6)

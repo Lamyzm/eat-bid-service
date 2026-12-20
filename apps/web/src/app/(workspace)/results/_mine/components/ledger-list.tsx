@@ -7,6 +7,7 @@
 import type { CSSProperties } from 'react';
 
 import { LiveList, streamCountOf } from '@/capabilities/live-intake';
+import { PAST_VALUE_LABEL } from '@/entities/auction-ledger/utils/ledger-score-words';
 import { cn } from '@/shared/lib/cn';
 
 import type { LedgerGroupView, LedgerListItem } from '../utils/present-ledger-groups';
@@ -35,7 +36,7 @@ const COLUMNS = [
   { label: '결과', business: false, right: false },
   { label: '낙찰 값', business: false, right: true },
   { label: '낙찰 업체', business: false, right: false },
-  { label: '그때 보인 eatbid 값', business: false, right: false }
+  { label: PAST_VALUE_LABEL, business: false, right: false }
 ] as const;
 
 function ColumnHead({

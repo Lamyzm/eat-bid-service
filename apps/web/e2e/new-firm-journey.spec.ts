@@ -16,6 +16,11 @@ import {
   type BidValueCellView
 } from '../src/entities/bid-value-cell/utils/present-bid-value';
 import {
+  meV1Operations,
+  myBidBoardV1Operations,
+  myBusinessBidValueV1Operations
+} from '@eatbid/contracts/api/v1/me';
+import {
   operatorAccountPassV1Operations,
   operatorBusinessAreaV1Operations,
   operatorCustomerV1Operations
@@ -144,16 +149,67 @@ test.describe('새 업체 한 바퀴', () => {
     }
   });
 
-  test('이용권이 없는 동안 사이트는 내 계정만 열린다', async () => {
-    // ADR 0089 사용자 결정 F(#317). 넣을 공고 주소를 직접 쳐도 업무 게이트가 내 계정으로 돌리고, 위 메뉴는 `내 계정` 하나다.
-    for (const firm of FIRMS) {
+  test('이용권이 없어도 업무 메뉴가 모두 열리고 넣을 공고의 값은 흐리게 가려진다', async () => {
+    // 2026-12-19 사장님 결정 A안(#1157 — ADR 0089 사용자 결정 F를 뒤집음). 지역이 정해진 두 업체는 넣을 공고 목록이 보이고 값 칸만 가려진다.
+    for (const firm of ['many', 'few'] as const) {
       const page = pages.get(firm)!;
       await page.goto('/work');
-      await expect(page).toHaveURL(`${WEB_ORIGIN}/account`);
-      await expect(page.getByText('이용권 없음').first()).toBeVisible();
+      await expect(page).toHaveURL(`${WEB_ORIGIN}/work`);
       const menu = page.getByRole('navigation', { name: '주 메뉴' });
-      await expect(menu.getByRole('link')).toHaveText(['내 계정']);
+      await expect(menu.getByRole('link')).toHaveText(['결과', '넣을 공고', '성적', '심화 분석']);
+      await expect(page.locator('[data-value-locked]').first()).toBeVisible();
+      await expect(page.locator('[data-slot="pass-missing"]')).toBeVisible();
     }
+  });
+
+  test('값 비전송(#1150): 이용권이 없는 동안 웹·확장 API 본문과 화면 HTML 어디에도 앞으로 넣을 값이 없다', async () => {
+    // 기록 많은 업체는 이용권을 받으면 하한 90% 공고에 학습 값(journey.learnedPercent)을 받는다. 그 숫자가 이용권 전에는 어디에도 실리면 안
+    // 된다 — 블러는 가짜 자리값 위에만 씌운다. 판정은 서버의 계정 이용권이라 요청에 무엇을 붙여도 열리지 않는다.
+    const page = pages.get('many')!;
+    const learned = journey.learnedPercent.replace('%', '');
+    const bodies: string[] = [];
+    const board = await page.request.get(
+      `${WEB_ORIGIN}${myBidBoardV1Operations.getMyBidBoard.buildPath({
+        path: undefined,
+        query: { areaBasis: 'business', include: ['morning-habit', 'business-values', 'value-models'] }
+      })}`
+    );
+    expect(board.status()).toBe(200);
+    bodies.push(await board.text());
+    const listed = await page.request.get(
+      `${WEB_ORIGIN}${meV1Operations.listMyBusinesses.buildPath({ path: undefined })}`
+    );
+    expect(listed.status()).toBe(200);
+    const businesses = meV1Operations.listMyBusinesses.successResponses[200].schema.parse(
+      await listed.json()
+    );
+    for (const business of businesses.businesses) {
+      const value = await page.request.get(
+        `${WEB_ORIGIN}${myBusinessBidValueV1Operations.getMyBusinessBidValue.buildPath({
+          path: { businessId: business.businessId },
+          query: {
+            bidNo: journey.auctions.floor90.bidNo,
+            include: ['business-value', 'auction-context', 'value-models']
+          }
+        })}`
+      );
+      expect(value.status()).toBe(200);
+      bodies.push(await value.text());
+    }
+    // 사이트가 여는 화면의 HTML(hydration JSON 포함)도 본다. 이용권이 없어도 열리는 화면이다(#1157).
+    await page.goto('/work');
+    await expect(page.locator('[data-value-locked]').first()).toBeVisible();
+    bodies.push(await page.content());
+    // 하한 90% 공고의 상세 화면(개찰 전 값 칸·모델별 값)도 본다.
+    await page
+      .locator('#main-content')
+      .getByRole('link', { name: journey.auctions.floor90.organization })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/auctions\//u);
+    await expect(page.locator('[data-value-locked]').first()).toBeVisible();
+    bodies.push(await page.content());
+    for (const body of bodies) expect(body.includes(learned)).toBe(false);
   });
 
   test('운영자가 세 고객에게 이용권을 준다', async () => {

@@ -11,9 +11,11 @@ import {
 import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonth } from "../domain/kst-month";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
+import type { CodeReferenceRecord } from "./auction-reader";
 import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope } from "./get-auction-ledger";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
+import type { ReplayValueReader } from "./auction-ledger-replay";
 
 const WORKSPACE = 4n;
 const NOW = Temporal.Instant.from("2026-12-08T03:00:00Z");
@@ -60,6 +62,7 @@ interface Calls {
   bySupplier: { supplierPartyId: bigint; openedFrom: string; openedBefore: string }[];
   byOrganization: { organizationId: bigint; supplierPartyIds: readonly bigint[] }[];
   learned: { supplierPartyId: bigint; auctionAttemptIds: readonly bigint[] }[];
+  codes: (readonly bigint[])[];
 }
 
 function harness(options: {
@@ -70,8 +73,12 @@ function harness(options: {
   readonly organizationExists?: boolean;
   /** 학습 값이 있는 업체다. 주지 않으면 모든 공고가 값 없음이다. */
   readonly valuedParties?: readonly bigint[];
+  /** 코드 값 id → 공개 참조다. 주지 않으면 아무 코드도 찾지 못한다. */
+  readonly codes?: ReadonlyMap<bigint, CodeReferenceRecord>;
+  /** 다시 계산한 값 reader다. 주지 않으면 조립에 없다. */
+  readonly replay?: ReplayValueReader;
 }) {
-  const calls: Calls = { bySupplier: [], byOrganization: [], learned: [] };
+  const calls: Calls = { bySupplier: [], byOrganization: [], learned: [], codes: [] };
   const businesses: RegisteredBusinessReader = {
     find: async () => options.lookup ?? { kind: "found", business: options.businesses?.[0] ?? linked(3n, 7701n) },
     list: async () => options.businesses ?? [linked(3n, 7701n)],
@@ -92,6 +99,10 @@ function harness(options: {
       return facts.filter((row) => input.supplierPartyIds.includes(row.supplierPartyId));
     },
     organizationExists: async () => options.organizationExists ?? true,
+    findCodeReferences: async (_snapshot, ids) => {
+      calls.codes.push(ids);
+      return options.codes ?? new Map();
+    },
     listPassPeriods: async () => options.passPeriods ?? [],
   };
   const learned: LearnedPickReader = {
@@ -107,7 +118,7 @@ function harness(options: {
     },
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, fixedClock(NOW));
+  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, fixedClock(NOW), options.replay ?? null);
   const run = (scope: AuctionLedgerScope) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, scope }), {
     onFailure: (left) => ({ _tag: "Left" as const, left }),
     onSuccess: (right) => ({ _tag: "Right" as const, right }),
@@ -283,5 +294,64 @@ describe("이용권 전 값", () => {
     expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid, row.beforePass?.trainingThroughMonth])).toEqual([
       [5n, { state: "none", reason: "outside-pass" }, kstMonth("2026-08")],
     ]);
+  });
+  test("월별 보고 칸을 물으면 서로 다른 낙찰방식 코드만 한 번 읽어 줄마다 싣고, 관측되지 않은 낙찰방식은 null이다(#1147)", async () => {
+    const lowest: CodeReferenceRecord = { codeValueId: 71n, code: "003", scheme: "eat:award-method", label: "최저가" };
+    const { calls, run } = harness({
+      facts: [
+        fact(9001n, 7701n, { awardMethodCodeValueId: 71n }),
+        fact(9002n, 7701n, { awardMethodCodeValueId: 71n }),
+        fact(9003n, 7701n, { awardMethodCodeValueId: null }),
+        fact(9004n, 7701n, { awardMethodCodeValueId: 99n }),
+      ],
+      codes: new Map([[71n, lowest]]),
+    });
+    const result = await run(businessScope({ withReport: true, withBeforePass: true }));
+    if (result._tag !== "Right") throw new Error("장부를 읽지 못했다");
+    expect(calls.codes).toEqual([[71n, 99n]]);
+    expect(result.right.rows.map((row) => row.awardMethod?.code ?? row.awardMethod)).toEqual(["003", "003", null, null]);
+  });
+
+  test("월별 보고 칸을 묻지 않으면 코드를 읽지 않고 줄에 낙찰방식 칸도 없다", async () => {
+    const { calls, run } = harness({ facts: [fact(9001n, 7701n, { awardMethodCodeValueId: 71n })] });
+    const result = await run(businessScope());
+    if (result._tag !== "Right") throw new Error("장부를 읽지 못했다");
+    expect(calls.codes).toEqual([]);
+    expect("awardMethod" in (result.right.rows[0] ?? {})).toBe(false);
+  });
+});
+
+
+describe("다시 계산한 값(include=replay)", () => {
+  const replay: ReplayValueReader = {
+    read: async () => ({
+      build: { buildId: 5441n, computedAt: Temporal.Instant.from("2026-12-17T02:17:06Z") },
+      byParty: new Map([[7701n, {
+        months: [],
+        rounds: new Map([[1n, new Map([["k2", { modelId: "k2", multipleTenThousandths: 9913, won: true, inSample: false }] as const])]]),
+      }]]),
+    }),
+  };
+
+  test("이용권 밖 달이어도 지난 줄마다 다시 계산한 값을 싣고 근거 build를 함께 낸다", async () => {
+    const { run } = harness({ facts: [fact(1n, 7701n), fact(2n, 7701n)], replay });
+
+    const result = await run({ kind: "business", registeredBusinessId: 3n, fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11"), withBeforePass: false, withReplay: true });
+
+    if (result._tag !== "Right") throw new Error("장부를 읽지 못했다");
+    expect(result.right.replayBuild?.buildId).toBe(5441n);
+    expect(result.right.rows.map((row) => row.replay?.state)).toEqual(["value", "none"]);
+    // 이용권이 없는 계정이라 받은 값 칸은 그대로 이용권 밖이다 — 두 칸을 섞지 않는다.
+    expect(result.right.rows[0]?.eatbid).toEqual({ state: "none", reason: "outside-pass" });
+  });
+
+  test("묻지 않으면 줄에 칸 자체가 없다(옛 web의 strict 검증)", async () => {
+    const { run } = harness({ facts: [fact(1n, 7701n)], replay });
+
+    const result = await run({ kind: "business", registeredBusinessId: 3n, fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11"), withBeforePass: false });
+
+    if (result._tag !== "Right") throw new Error("장부를 읽지 못했다");
+    expect("replay" in (result.right.rows[0] ?? {})).toBe(false);
+    expect("replayBuild" in result.right).toBe(false);
   });
 });

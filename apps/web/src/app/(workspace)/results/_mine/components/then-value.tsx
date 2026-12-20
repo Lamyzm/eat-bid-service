@@ -1,5 +1,5 @@
 /**
- * @module 책임: 그때 보인 eatbid 값 칸 — 파랑 값과 `같게 넣음`·`다르게 ±N%p`, 값이 없으면 `–`와 마우스·낭독 까닭 — 을 그린다.
+ * @module 책임: eatbid 추천값 칸 — 파랑 값과 `같게 넣음`·`다르게 ±N%p`, 값이 없으면 `–`와 마우스·낭독 까닭 — 을 그린다.
  */
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 

@@ -49,18 +49,30 @@ export async function getMyLedgerWith(
     readonly cursor?: string;
     readonly ids?: readonly string[];
     readonly signal?: AbortSignal;
+    /** 지난 줄의 이용권 전 값을 묻는가. 기본은 묻는다 — 옛 server의 400에서만 끄고 다시 읽는다. */
+    readonly beforePass?: boolean;
+    /** 지난 줄의 다시 계산한 값(PDR-0034)을 묻는가. 기본은 묻는다 — 옛 server의 400에서만 끄고 다시 읽는다. */
+    readonly replay?: boolean;
   }
 ): Promise<MyLedgerRead> {
   const operation = myAuctionLedgerV1Operations.getMyAuctionLedger;
   const { result } = input.conditions;
   const firstPage = input.cursor === undefined && input.ids === undefined;
+  const beforePass = input.beforePass !== false;
+  const replay = input.replay !== false;
+  const include = [
+    ...(firstPage ? (['before-opening', 'opening-day'] as const) : []),
+    ...(beforePass ? (['before-pass'] as const) : []),
+    ...(replay ? (['replay'] as const) : [])
+  ];
   const query = operation.querySchema.parse({
     ...ledgerConditionQuery(input.conditions),
     ...(result === null || result === 'before-opening' ? {} : { result }),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
     ...(input.ids === undefined ? {} : { ids: [...input.ids] }),
-    // 개찰 전 줄은 첫 쪽에서만 묻는다. 서버도 쪽 키·다시 읽기 요청에는 싣지 않는다.
-    ...(firstPage ? { include: ['before-opening'] } : {})
+    // 개찰 전 줄과 머리 개표판 하루(#1143)는 첫 쪽에서만 묻는다. 서버도 쪽 키·다시 읽기 요청에는 싣지 않는다. 지난 줄의 이용권 전
+    // 값은 쪽마다 묻는다 — 지난 공고의 eatbid 값은 이용권과 상관없이 보인다(12-14 결정, #1150).
+    ...(include.length === 0 ? {} : { include })
   });
   try {
     return {
@@ -69,6 +81,13 @@ export async function getMyLedgerWith(
     };
   } catch (error) {
     if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
+    // 배포 중 `before-pass`를 모르는 옛 server는 400이다. 그 몇 분 동안 결과 화면이 실패로 서지 않게 그 칸 없이 다시 읽는다 — 지난
+    // 줄의 eatbid 값이 `–`로 보일 뿐이다(#1150, #1119와 같은 길).
+    // `replay`를 모르는 옛 server면 그 칸부터 빼고, 그래도 400이면 이용권 전 값도 뺀다.
+    if (request.isProblem(error) && error.status === 400 && replay)
+      return await getMyLedgerWith(request, { ...input, replay: false });
+    if (request.isProblem(error) && error.status === 400 && beforePass)
+      return await getMyLedgerWith(request, { ...input, beforePass: false });
     throw error;
   }
 }

@@ -8,7 +8,12 @@ import { nonNegativeCountSchema } from "../../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../../atoms/identifier";
 import { instantTextSchema } from "../../../../atoms/instant";
 import { percentagePointDifferenceWireSchema } from "../../../../values/rate";
-import { auctionLedgerEatbidSchema, auctionLedgerOutcomeSchema, auctionLedgerValueSchema } from "../auction-ledger.response";
+import {
+  auctionLedgerBeforePassSchema,
+  auctionLedgerEatbidSchema,
+  auctionLedgerOutcomeSchema,
+  auctionLedgerValueSchema,
+} from "../auction-ledger.response";
 import { MY_AUCTION_LEDGER_RESULTS } from "../auction-ledger-mine.response";
 import { maxRegisteredBusinesses } from "../business.resource";
 
@@ -27,6 +32,8 @@ export const myAuctionOutcomeResultSchema = z.enum([...MY_AUCTION_LEDGER_RESULTS
  * - `gapPp`: 내 값 − 낙찰 값(%p)이다. 둘 중 하나라도 없으면 null이다.
  * - `shownValue`: 그 공고의 개찰 달에 이 사업장이 받은 eatbid 값(장부의 eatbid 칸)이다. `sameAsShown`은 넣은 원 금액이 그 값의 원 금액과
  *   같은지이고, 둘 중 하나라도 없으면 null이다.
+ * - `beforePass`: `include=before-pass`로 부를 때만 싣는다. 개찰 달에 이용권이 없던 줄의 이용권 전 값(장부의 같은 칸)이고, 이용권 안이거나
+ *   미리 낸 값이 없으면 null이다. `sameAsShown`은 받은 값끼리만 견주므로 이 값과는 견주지 않는다.
  */
 export const myAuctionOutcomeRowSchema = z.strictObject({
   businessId: positiveBigintTextSchema,
@@ -36,6 +43,7 @@ export const myAuctionOutcomeRowSchema = z.strictObject({
   gapPp: percentagePointDifferenceWireSchema.nullable(),
   shownValue: auctionLedgerEatbidSchema,
   sameAsShown: z.boolean().nullable(),
+  beforePass: auctionLedgerBeforePassSchema.nullable().optional(),
 }).meta({ id: "MyAuctionOutcomeRow" });
 
 /**

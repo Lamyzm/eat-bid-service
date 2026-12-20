@@ -50,16 +50,16 @@ export function ledgerConditionsOf(search: ResultsSearch): MyLedgerConditions {
 }
 
 /**
- * 달 칩의 주소다. 이번 달은 달을 싣지 않는다 — 같은 화면이 두 주소(`/results`·`/results?m=2026-12`)를 가지면 뒤로 가기와 캐시
- * key가 갈린다. 고른 사업장은 이어 가고 결과 칩은 푼다(달마다 칩 건수가 달라 0건 칩에 갇힐 수 있다).
+ * 달 칩의 주소다. 이번 달 칩도 달을 싣는다 — 달 없는 `/results`는 첫 화면이라 이번 달이 비면 넣은 공고가 있는 지난달로 옮겨 가므로
+ * (#1157 `landingMonthOf`), 달을 빼면 이번 달 칩을 눌러도 이번 달에 머물지 못한다. 고른 사업장은 이어 가고 결과 칩은 푼다(달마다 칩
+ * 건수가 달라 0건 칩에 갇힐 수 있다).
  */
 export function monthHref(
   month: string,
-  latest: string,
   businessIds: readonly string[]
 ): `/results` | `/results?${string}` {
   const query = new URLSearchParams();
-  if (month !== latest) query.set('m', month);
+  query.set('m', month);
   const [business] = businessIds;
   if (business !== undefined) query.set('biz', business);
   const text = query.toString();

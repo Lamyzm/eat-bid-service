@@ -60,6 +60,7 @@ function harness(options: {
   readonly roster?: readonly AuctionLedgerFactRecord[];
   readonly observed?: readonly ObservedLedgerRoundRecord[];
   readonly arrivals?: MyLedgerArrivals;
+  readonly learned?: LearnedPickReader;
 }) {
   const reads: string[] = [];
   const businesses: RegisteredBusinessReader = {
@@ -71,6 +72,7 @@ function harness(options: {
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
+    findCodeReferences: async () => new Map(),
     listPassPeriods: async () => [],
   };
   const reader: MyAuctionLedgerReader = {
@@ -94,7 +96,7 @@ function harness(options: {
     },
     listChangedKeys: async () => options.arrivals ?? { kind: "rows", keys: [], throughBuildId: 602n },
   };
-  const learned: LearnedPickReader = {
+  const learned: LearnedPickReader = options.learned ?? {
     read: async () => ({ valueBuild: null, byAuction: new Map() }),
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
@@ -106,7 +108,8 @@ function harness(options: {
     searchText: null,
     cursor: null,
     ids: null,
-    includeBeforeOpening: false,
+    includeBeforeOpening: false, includeBeforePass: false,
+    includeOpeningDay: false,
     ...overrides,
   });
   const run = (overrides: Partial<MyAuctionLedgerQuery> = {}) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, query: query(overrides) }), {
@@ -133,6 +136,67 @@ describe("결과 말 판정", () => {
     expect(myAuctionLedgerResultOf({ outcome: outcomeAwarded, own: own(false, true) }, true)).toBe("below-floor");
     expect(myAuctionLedgerResultOf({ outcome: outcomeAwarded, own: own(false, false) }, true)).toBe("above-floor");
     expect(myAuctionLedgerResultOf({ outcome: { state: "undetermined" }, own: own(false, false) }, true)).toBe("unknown");
+  });
+});
+
+/** 11월 공고에 9월까지 배운 모형이 미리 낸 값이다. 물은 회차를 남겨 개찰 전 줄을 묻지 않는지 본다. */
+function priorValues(asked: bigint[]): LearnedPickReader {
+  return {
+    read: async (input) => {
+      asked.push(...input.auctionAttemptIds);
+      return {
+        valueBuild: { buildId: 900n, computedAt: Temporal.Instant.from("2026-11-01T00:00:00Z") },
+        byAuction: new Map(input.auctionAttemptIds.map((id) => [id, {
+          kind: "value" as const,
+          multipleTenThousandths: 10000,
+          memoryRounds: 300,
+          model: {
+            modelBuildId: 77n,
+            sha256: "0123456789abcdef".repeat(4),
+            trainedBy: "operational" as const,
+            codeVersion: "learned-pick-2026.12.0",
+            openedMonth: kstMonth("2026-11"),
+            trainingFromMonth: kstMonth("2023-10"),
+            trainingThroughMonth: kstMonth("2026-09"),
+            validationMonth: kstMonth("2026-10"),
+            validationRatioToB0: canonicalDecimal("1.065600", 6),
+          },
+        }])),
+      };
+    },
+  };
+}
+
+describe("이용권 없는 계정의 지난 값(include=before-pass, #1150)", () => {
+  test("물으면 이용권 밖 지난 줄에 미리 낸 값을 싣고 eatbid 칸은 그대로 이용권 밖이다", async () => {
+    const asked: bigint[] = [];
+    const { run } = harness({ roster: [fact(8101n, 7701n)], learned: priorValues(asked) });
+    const result = await run({ includeBeforePass: true });
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+    const row = result.right.rows[0];
+    expect(row?.eatbid).toEqual({ state: "none", reason: "outside-pass" });
+    expect(row?.beforePass?.modelVersion).toBe("0123456789ab");
+    expect(asked).toEqual([8101n]);
+  });
+
+  test("묻지 않으면 줄에 칸이 없고 학습 값도 읽지 않는다", async () => {
+    const asked: bigint[] = [];
+    const { run } = harness({ roster: [fact(8101n, 7701n)], learned: priorValues(asked) });
+    const result = await run();
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+    expect(result.right.rows[0] !== undefined && "beforePass" in result.right.rows[0]).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  test("개찰 전 줄은 물어도 이용권 없이 값을 읽지 않는다", async () => {
+    const asked: bigint[] = [];
+    const upcoming = { registeredBusinessId: 3n, round: round(8301n, { openedAt: Temporal.Instant.from("2026-11-25T05:00:00Z") }) };
+    const { run } = harness({ observed: [upcoming], learned: priorValues(asked) });
+    const result = await run({ includeBeforeOpening: true, includeBeforePass: true });
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+    expect(result.right.beforeOpening?.rows).toHaveLength(1);
+    expect(result.right.beforeOpening?.rows[0]?.beforePass).toBeUndefined();
+    expect(asked).toEqual([]);
   });
 });
 
@@ -259,6 +323,50 @@ describe("계정 단위 장부의 개찰 전 줄(#1113)", () => {
     const reread = await run({ includeBeforeOpening: true, ids: [8201n] });
     if (reread._tag !== "Right") throw new Error("장부 읽기가 실패했다");
     expect(reread.right.beforeOpening).toBeNull();
+  });
+});
+
+describe("결과 머리 개표판의 하루(#1143)", () => {
+  const at = (text: string) => Temporal.Instant.from(text);
+  // 지금은 2026-11-20 12:00 KST다.
+  const observed: readonly ObservedLedgerRoundRecord[] = [
+    { registeredBusinessId: 3n, round: round(8301n, { rosterObserved: false, openedAt: at("2026-11-20T01:00:00Z") }) },
+    { registeredBusinessId: 3n, round: round(8302n, { rosterObserved: false, openedAt: at("2026-11-20T05:00:00Z") }) },
+    { registeredBusinessId: 3n, round: round(8303n, { rosterObserved: false, openedAt: at("2026-11-21T02:00:00Z") }) },
+  ];
+  const roster = [
+    fact(8401n, 7701n, { openedAt: at("2026-11-19T02:00:00Z"), awardDecision: null }),
+    // KST 11월 20일 08:30은 UTC로 19일이다 — 날은 KST로 묶는다.
+    fact(8402n, 7701n, { openedAt: at("2026-11-19T23:30:00Z") }),
+  ];
+
+  test("오늘 열렸거나 열릴 줄이 있으면 오늘이고, 결과 칩과 같은 결과 말과 개찰 전 표지를 이른 순으로 싣는다", async () => {
+    const { run } = harness({ observed, roster });
+    const result = await run({ includeOpeningDay: true, result: "won" });
+    if (result._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    const day = result.right.openingDay;
+    if (day === "not-asked" || day === null) throw new Error("개표판이 없다");
+    expect(day).toMatchObject({ day: "2026-11-20", today: true, total: 3 });
+    expect(day.rows.map((row) => [row.auctionAttemptId, row.state.kind])).toEqual([[8402n, "opened"], [8301n, "opened"], [8302n, "before-opening"]]);
+    expect(day.rows[1]?.state).toEqual({ kind: "opened", result: "roster-pending" });
+    // 개표판만 물으면 개찰 전 줄 칸은 싣지 않는다.
+    expect(result.right.beforeOpening).toBeNull();
+  });
+
+  test("지난달은 그 달 마지막 개찰 날이고, 줄이 없으면 null, 묻지 않거나 쪽 키 요청이면 싣지 않는다", async () => {
+    const { run } = harness({ roster: [fact(8501n, 7701n, { openedAt: at("2026-10-28T02:00:00Z") }), fact(8502n, 7701n, { openedAt: at("2026-10-14T02:00:00Z") })] });
+    const past = await run({ includeOpeningDay: true, month: kstMonth("2026-10") });
+    if (past._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(past.right.openingDay).toMatchObject({ day: "2026-10-28", today: false, total: 1 });
+    const empty = await harness({}).run({ includeOpeningDay: true });
+    if (empty._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(empty.right.openingDay).toBeNull();
+    const plain = await run();
+    if (plain._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(plain.right.openingDay).toBe("not-asked");
+    const reread = await run({ includeOpeningDay: true, ids: [8501n] });
+    if (reread._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(reread.right.openingDay).toBe("not-asked");
   });
 });
 

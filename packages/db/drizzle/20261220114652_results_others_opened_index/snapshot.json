@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "3128e37d-a08d-4f76-b44d-1f87b0f697f5",
+  "id": "86085e80-fd10-4009-8875-3f375c8311e0",
   "prevIds": [
-    "245f599b-06b9-4188-90a1-48819955987f"
+    "5d1f299d-64d7-4f90-a17b-8d9c02528407"
   ],
   "ddl": [
     {
@@ -593,6 +593,12 @@
     {
       "isRlsEnabled": false,
       "name": "value_model_score_target",
+      "entityType": "tables",
+      "schema": "mart"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "value_model_score_round",
       "entityType": "tables",
       "schema": "mart"
     },
@@ -10851,6 +10857,188 @@
       "name": "build_id",
       "entityType": "columns",
       "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "supplier_party_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "auction_attempt_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "auction_revision_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "award_month_kst",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "varchar(8)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "model_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "multiple_ten_thousandths",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "replay_awarded",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "in_sample",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "computed_in_build_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "source_release_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "publication_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "varchar(32)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "calc_version",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "computed_at",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "build_id",
+      "entityType": "columns",
+      "schema": "mart",
       "table": "eligibility_area_period_summary"
     },
     {
@@ -17189,6 +17377,23 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
+      "name": "value_model_score_round_build_id_build_build_id_fkey",
+      "entityType": "fks",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "build_id"
+      ],
+      "schemaTo": "mart",
+      "tableTo": "build",
+      "columnsTo": [
+        "build_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
       "name": "eligibility_area_period_summary_build_id_build_build_id_fkey",
       "entityType": "fks",
       "schema": "mart",
@@ -17571,6 +17776,19 @@
       "entityType": "pks",
       "schema": "mart",
       "table": "value_model_score_target"
+    },
+    {
+      "columns": [
+        "build_id",
+        "supplier_party_id",
+        "auction_attempt_id",
+        "model_id"
+      ],
+      "nameExplicit": true,
+      "name": "value_model_score_round_pkey",
+      "entityType": "pks",
+      "schema": "mart",
+      "table": "value_model_score_round"
     },
     {
       "columns": [
@@ -20113,6 +20331,27 @@
       "entityType": "checks",
       "schema": "mart",
       "table": "value_model_score_target"
+    },
+    {
+      "value": "\"model_id\" in ('b0', 'k2', 'v6')",
+      "name": "value_model_score_round_model_known",
+      "entityType": "checks",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "value": "extract(day from \"award_month_kst\") = 1",
+      "name": "value_model_score_round_month_first_day",
+      "entityType": "checks",
+      "schema": "mart",
+      "table": "value_model_score_round"
+    },
+    {
+      "value": "\"multiple_ten_thousandths\" > 0",
+      "name": "value_model_score_round_multiple_positive",
+      "entityType": "checks",
+      "schema": "mart",
+      "table": "value_model_score_round"
     },
     {
       "value": "\"period\" in ('12m', '6m')",

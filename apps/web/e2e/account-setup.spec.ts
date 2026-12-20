@@ -286,10 +286,10 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await replay.close();
   });
 
-  test('이용권이 없는 계정은 결과 대신 내 계정으로 가고 계정 메뉴의 사업장도 같은 곳이다', async () => {
-    // 이 스위트의 계정은 이용권이 없다. 사이트는 `내 계정`만 연다(ADR 0089 사용자 결정 F, #317).
+  test('이용권이 없는 계정도 결과가 열리고 계정 메뉴의 사업장은 내 계정으로 간다', async () => {
+    // 이 스위트의 계정은 이용권이 없다. 2026-12-19 사장님 결정(A안, #1157)으로 업무 화면이 모두 열린다 — 앞으로 넣을 값만 가린다.
     await firstPage.goto('/results');
-    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/account`);
+    await expect(firstPage).toHaveURL(new RegExp(`^${WEB_ORIGIN}/results(\\?|$)`));
     await firstPage.getByRole('button', { name: '계정 메뉴' }).click();
     await firstPage.getByRole('menuitem', { name: '사업장' }).click();
     await expect(firstPage).toHaveURL(new RegExp(`^${WEB_ORIGIN}/account(\\?|$)`));
