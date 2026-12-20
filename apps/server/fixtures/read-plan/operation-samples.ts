@@ -150,6 +150,17 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       ])].slice(0, 100),
     },
   }),
+  // 상세 방식별 지난 값(#1197)이 보내는 가장 무거운 꼴이다: 사업장 10곳 전부에 같은 공고 묶음을 모든 방식으로 한 번에 묻는다.
+  getMyAuctionModelValues: (context) => ({
+    query: {
+      businessId: context.businessIds.slice(0, 10).map(id),
+      auctionId: [...new Set([
+        id(context.samples.auctionAttemptId),
+        id(context.openAttemptId),
+        ...context.observationAttempts.map((attempt) => attempt.attemptId),
+      ])].slice(0, 100),
+    },
+  }),
   getMyOrganizationRecord: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   getBusinessAreaAnalysis: (context) => ({
     path: { businessId: id(context.businessIds[0] ?? 0n) },

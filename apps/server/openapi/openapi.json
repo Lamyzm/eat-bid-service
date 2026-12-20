@@ -12596,6 +12596,243 @@
         ],
         "type": "object"
       },
+      "MyAuctionModelSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "modelId": {
+            "$ref": "#/components/schemas/ValueModelId"
+          },
+          "month": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ValueModelSelectionReason"
+          }
+        },
+        "required": [
+          "month",
+          "modelId",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "MyAuctionModelValue": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "inSample": {
+                "type": "boolean"
+              },
+              "modelId": {
+                "$ref": "#/components/schemas/ValueModelId"
+              },
+              "rate": {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              },
+              "state": {
+                "enum": [
+                  "value"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "modelId",
+              "state",
+              "rate",
+              "inSample"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "modelId": {
+                "$ref": "#/components/schemas/ValueModelId"
+              },
+              "reason": {
+                "enum": [
+                  "not-offered",
+                  "not-computed"
+                ],
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "modelId",
+              "state",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyAuctionModelValueBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "replayedAuctions": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MyAuctionModelValueRow"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "selections": {
+            "items": {
+              "$ref": "#/components/schemas/MyAuctionModelSelection"
+            },
+            "maxItems": 101,
+            "type": "array"
+          }
+        },
+        "required": [
+          "businessId",
+          "linked",
+          "selections",
+          "replayedAuctions",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "MyAuctionModelValueRow": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/MyAuctionModelValue"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "openedMonth": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KstMonthText"
+              }
+            ],
+            "nullable": true
+          },
+          "replay": {
+            "$ref": "#/components/schemas/AuctionLedgerReplay"
+          }
+        },
+        "required": [
+          "auctionId",
+          "openedMonth",
+          "replay",
+          "models"
+        ],
+        "type": "object"
+      },
+      "MyAuctionModelValuesV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "basis": {
+            "additionalProperties": false,
+            "properties": {
+              "nationalRuleVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              "replayBuild": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "buildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "computedAt": {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "computedAt"
+                ],
+                "type": "object"
+              },
+              "replayScope": {
+                "enum": [
+                  "entered-rounds"
+                ],
+                "type": "string"
+              },
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "selectionRuleVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "roundSummaryBuildId",
+              "replayBuild",
+              "replayScope",
+              "selectionRuleVersion",
+              "nationalRuleVersion"
+            ],
+            "type": "object"
+          },
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/MyAuctionModelValueBusiness"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "calculationVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "modelIds": {
+            "items": {
+              "$ref": "#/components/schemas/ValueModelId"
+            },
+            "maxItems": 8,
+            "type": "array"
+          }
+        },
+        "required": [
+          "asOf",
+          "calculationVersion",
+          "modelIds",
+          "basis",
+          "businesses"
+        ],
+        "type": "object"
+      },
       "MyAuctionOutcomeResult": {
         "enum": [
           "won",
@@ -24557,6 +24794,115 @@
           }
         },
         "summary": "보낸 회차 요약 build 뒤에 결과(명단 revision·결과 발행)가 바뀐, 고른 달·사업장의 장부 줄 키를 조회한다. 비교할 수 없으면 다시 읽기를 낸다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/auction-model-values": {
+      "get": {
+        "operationId": "getMyAuctionModelValues",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 10,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "auctionId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modelId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/ValueModelId"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAuctionModelValuesV1Response"
+                }
+              }
+            },
+            "description": "조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음(사업장·공고 id가 없거나 상한을 넘음, 방식 id 형식이 틀림)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId`가 있음 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고른 사업장들의 공고마다 값 방식별 지난 값(기초금액 대비 %)과 eatbid 추천 값, 그 달의 이번 달 선정 방식을 조회한다. 하한 90%가 아닌 공고는 `not-offered`, 값이 없으면 `not-computed`다.",
         "tags": [
           "내 계정과 조건"
         ]

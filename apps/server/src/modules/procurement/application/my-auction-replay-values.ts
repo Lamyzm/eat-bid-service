@@ -120,7 +120,7 @@ export class GetMyAuctionReplayValues {
  * 재생 성적에 묻지 못한 회차(요약에 없음·격리, 업체로 잇지 못한 사업장, 개찰 시각 없음)의 말이다. 하한율을 관측했는데 90%가 아니면 그래도
  * 드리지 않는 공고다(ADR 0089 결정 7) — 88% 공고에 값을 주지 않는 정책은 사업장과 상관없다. 나머지는 계산 전이다(AGENTS 3).
  */
-function unreplayableOf(round: ReplayAuctionFactRecord | undefined): LedgerReplay {
+export function unreplayableOf(round: ReplayAuctionFactRecord | undefined): LedgerReplay {
   if (round?.floorRate !== undefined && round.floorRate !== null && round.floorRate !== LEARNED_PICK_FLOOR_RATE) return REPLAY_NOT_OFFERED;
   return REPLAY_NOT_COMPUTED;
 }
