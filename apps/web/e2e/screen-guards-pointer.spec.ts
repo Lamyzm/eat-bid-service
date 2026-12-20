@@ -35,6 +35,7 @@ type Candidate = {
   readonly index: number;
   readonly label: string;
   readonly name: string;
+  readonly slot: boolean;
   readonly cursor: string;
 };
 
@@ -45,7 +46,7 @@ async function collectCandidates(page: Page): Promise<readonly Candidate[]> {
       const nodes = [...document.querySelectorAll<HTMLElement>(selector)];
       const shapes = new Map<
         string,
-        { index: number; label: string; name: string; cursor: string }
+        { index: number; label: string; name: string; slot: boolean; cursor: string }
       >();
       nodes.forEach((node, index) => {
         if (node.closest('[inert], [aria-hidden="true"]')) return;
@@ -67,7 +68,7 @@ async function collectCandidates(page: Page): Promise<readonly Candidate[]> {
         if (shapes.has(shape)) return;
         const name = (node.getAttribute('aria-label') ?? node.textContent ?? '').trim();
         const label = `${node.tagName.toLowerCase()}${role ? `[role=${role}]` : ''}${slot ? `[${slot}]` : ''}`;
-        shapes.set(shape, { index, label, name, cursor: style.cursor });
+        shapes.set(shape, { index, label, name, slot: slot !== '', cursor: style.cursor });
       });
       return [...shapes.values()].slice(0, max);
     },
@@ -152,8 +153,11 @@ for (const screen of GUARD_SCREENS) {
     const scope = `${screen.path}|`;
     let focusChecked = 0;
     for (const candidate of candidates) {
-      // 역할·data-slot은 다 남기고 사람이 읽는 이름만 접는다 — 같은 부품의 다른 단추가 한 열쇠로 뭉치지 않게.
-      const key = `${scope}${candidate.label} "${guardKeyText(candidate.name)}"`;
+      // shadcn 부품(data-slot 있음)의 상태는 부품이 정하므로 열쇠는 화면과 부품뿐이다 — 화면 글을 바꿔도 같은 결함이 새 위반으로
+      // 바뀌지 않는다(#1168이 툴팁 글을 바꾸자 글로 맨 열쇠가 새 위반·사라진 열쇠로 갈렸다). 손 요소만 이름으로 가른다.
+      const key = candidate.slot
+        ? `${scope}${candidate.label}`
+        : `${scope}${candidate.label} "${guardKeyText(candidate.name)}"`;
       if (candidate.cursor !== 'pointer') found['pointer-cursor'].push(key);
 
       const center = await reachableCenter(page, candidate.index);
