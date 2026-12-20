@@ -33,6 +33,16 @@ interface StatCardsProps {
   readonly className?: string;
 }
 
+/**
+ * 숫자 줄 높이다. 숫자 줄은 늘 큰 숫자 글자 한 줄(36 × 1.1)이다. 굴러가는 숫자(`FlowNumber`)는 자리 위아래에 투명한 가림 여백을 둬 56 높이를
+ * 차지하는데, 그 여백은 줄 위아래로 넘치게 두고 줄은 글자 한 줄만 잡는다 — 시안의 숫자는 보통 글자라 이름표·숫자·보조 글 사이가 이만큼이다.
+ * `–`·뼈대도 같은 한 줄이라 읽는 중에서 다 읽음으로 바뀌거나 값이 없다가 생겨도 카드 높이와 보조 글 자리가 움직이지 않는다(CLS 0). 이름이 서는
+ * 칸(`직전 낙찰`)만 두 줄까지 자란다 — 그 카드는 높이가 고정이다.
+ */
+function valueRowClass(item: StatItem): string {
+  return cn('flex items-center text-stat', item.value.kind === 'name' ? 'min-h-[1lh]' : 'h-[1lh]');
+}
+
 const HUE: Record<StatHue, string> = {
   blue: 'stat-tint-blue',
   violet: 'stat-tint-violet',
@@ -123,7 +133,9 @@ function Tile({ item }: { readonly item: StatItem }) {
       </span>
       <span className='relative grid content-start gap-1'>
         <span className='pr-22 text-label font-medium text-ink-2'>{item.label}</span>
-        <ValueLine item={item} size='tile' />
+        <span className={valueRowClass(item)}>
+          <ValueLine item={item} size='tile' />
+        </span>
         <SubText item={item} className='line-clamp-2' />
       </span>
     </CellShell>
@@ -149,7 +161,7 @@ function JoinedCell({ item, index }: { readonly item: StatItem; readonly index: 
         <StatFigure figure={item.figure} size={44} />
       </span>
       <span className='col-start-2 text-control font-medium text-ink-2 md:self-end'>{item.label}</span>
-      <span className='col-start-2'>
+      <span className={cn('col-start-2', valueRowClass(item))}>
         <ValueLine item={item} size='stat' />
       </span>
       <SubText item={item} className='col-start-2 line-clamp-2 min-h-[2lh]' />

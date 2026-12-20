@@ -72,8 +72,12 @@ describe('숫자 카드(stat-cards)', () => {
     expect(cells[0]?.className).not.toContain('pressable');
     expect(cells[0]?.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(cells[0]?.querySelector('[data-figure="calendar"]')).toBeTruthy();
-    expect(cells[1]?.querySelector('.text-stat')?.className).toContain('text-brand-strong');
-    expect(screen.container.querySelector('.text-stat')?.className).toContain('tabular-nums');
+    expect(cells[1]?.querySelector('.text-stat.font-extrabold')?.className).toContain(
+      'text-brand-strong'
+    );
+    expect(screen.container.querySelector('.text-stat.font-extrabold')?.className).toContain(
+      'tabular-nums'
+    );
     // 보조 글은 두 줄 자리를 늘 잡아 읽는 중과 높이가 같다.
     expect(cells[0]?.lastElementChild?.className).toContain('min-h-[2lh]');
   });
@@ -87,11 +91,15 @@ describe('숫자 카드(stat-cards)', () => {
     expect(bones).toHaveLength(2);
     expect(bones[0]?.className).toContain('h-[1lh]');
     expect(bones[0]?.parentElement?.className).toContain('text-stat');
+    // 숫자 줄은 늘 큰 숫자 글자 한 줄 높이라 읽는 중에서 다 읽음으로 바뀌어도 카드가 자라지 않는다.
+    expect(bones[0]?.closest('.h-\\[1lh\\]')).toBeTruthy();
   });
 
   test('빈 칸: 값이 없으면 숫자 자리에 –를 두고 보조 글은 그대로다', () => {
     const screen = render(<StatCards layout='joined' items={homeItems({ kind: 'none' })} />);
-    expect(screen.container.querySelector('.text-stat')?.textContent).toBe('–');
+    const dash = screen.container.querySelector('.text-stat.font-extrabold');
+    expect(dash?.textContent).toBe('–');
+    expect(dash?.closest('.h-\\[1lh\\]')).toBeTruthy();
     expect(screen.getAllByText('개찰 완료 14 · 대기 중 40')).toHaveLength(1);
   });
 
