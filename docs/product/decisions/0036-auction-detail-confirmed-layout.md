@@ -4,7 +4,7 @@
 - Date: 2026-12-20
 - Supersedes: [PDR-0035](0035-home-results-detail-three-menus.md)의 일부만 대체한다 — 결정 2 중 "상세의 `기준 사업장`은 한 곳만 고른다", 결정 7 전부(이 문서가
   상세를 다시 적는다), 결정 8 중 공고 상세 안의 값 이름. PDR-0035의 나머지는 그대로다.
-- Superseded-by: 없음
+- Superseded-by: [PDR-0038](0038-expand-board-screens.md)이 결정 1~7·9~11·13(상세의 판 짜임)을 펼침판으로 대체한다(2026-12-23). 결정 8의 원칙과 결정 12는 그대로다.
 - Issue: #1191, 구현 에픽 #1169
 - 관계: 값 모델 장부(`docs/architecture/value-model-registry.md`)의 사장님 결정(2026-12-15) — 모델은 모두 이름과 성적을 공개하고, 조언 문구는 넣지 않으며,
   사용자가 모델을 직접 고르는 기능은 없고 목록은 보기만 한다. [PDR-0007](0007-item-condition-applies-to-every-population.md)의 품목 조건(여러 개, `품목 미확인`도
