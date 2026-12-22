@@ -11,6 +11,8 @@ on:
 concurrency:
   # 저장소 전체에서 한 번에 하나만 돈다. promote가 "deploy/prod보다 새것"을 보는 순간과 force-push 사이에 다른
   # 빌드가 끼지 않게 한다. 대기 중인 옛 빌드는 새 빌드로 바뀌며, 새 릴리스가 옛 릴리스를 품으므로 잃는 변경은 없다.
+  # 다만 먼저 불린 옛 빌드가 바뀌지 않고 새 빌드 뒤에 돌기도 한다(2026-12-20 v0.1.340은 17:23에 불렸지만 17:42에 불린
+  # 341이 먼저 돌아 승격까지 마쳤고, 340은 promote에서 거절됐다). 그런 빌드는 preflight가 superseded로 판정해 나머지를 건너뛴다.
   group: build-release
   # publication을 중간에 끊으면 서명은 됐지만 promote되지 않은 image가 남는다.
   cancel-in-progress: false
@@ -41,6 +43,8 @@ jobs:
     outputs:
       release_commit: ${{ steps.resolve-release-commit.outputs.release_commit }}
       release_tag_object: ${{ steps.resolve-release-commit.outputs.release_tag_object }}
+      superseded: ${{ steps.superseded.outputs.superseded }}
+      deployed_release: ${{ steps.superseded.outputs.deployed_release }}
       validated_run: ${{ steps.validation-evidence.outputs.validated_run }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -86,6 +90,32 @@ jobs:
           fi
           echo "release_commit=$release_commit" >> "$GITHUB_OUTPUT"
           echo "release_tag_object=$release_tag_object" >> "$GITHUB_OUTPUT"
+      - id: superseded
+        name: Read the deployed release and skip one that it already contains
+        # #1226: 이 릴리스를 품은 더 새 릴리스가 이미 운영에 있으면 빌드·확장 게시·승격을 건너뛴다. 끝까지 돌리면
+        # promote의 "deploy/prod보다 옛 릴리스" 거절과 확장 스토어의 버전 역행 거절로 빨갛게 끝나 경보가 사실과 어긋난다.
+        # 빌드는 저장소 전체에서 한 번에 하나라(위 concurrency) 이 판정과 promote 사이에 다른 승격이 끼지 않는다.
+        # 조회가 실패하면 건너뛰지 않는다 — 판정은 promote의 거절이 그대로 맡는다.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EATBID_RELEASE_COMMIT: ${{ steps.resolve-release-commit.outputs.release_commit }}
+        run: |
+          set -euo pipefail
+          # deploy/prod의 digest 커밋은 승격한 릴리스 커밋 위에 얹으므로 첫 부모가 운영의 릴리스 커밋이다(promote와 같다).
+          deployed="$(gh api "repos/${GITHUB_REPOSITORY}/commits/deploy/prod" --jq '.parents[0].sha' || true)"
+          superseded=false
+          if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]]; then
+            # verify-production이 이 승격 직전 운영 릴리스와 비교해 마이그레이션이 들었는지 본다(아래 rollout).
+            echo "deployed_release=$deployed" >> "$GITHUB_OUTPUT"
+            order="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${EATBID_RELEASE_COMMIT}...${deployed}" --jq .status || true)"
+            if [[ "$order" == "ahead" ]]; then
+              superseded=true
+              message="운영 릴리스(${deployed})가 이 릴리스(${EATBID_RELEASE_COMMIT})를 품은 더 새 릴리스라 빌드·확장 게시·승격을 건너뛴다."
+              echo "::notice::${message}"
+              echo "${message}" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "superseded=$superseded" >> "$GITHUB_OUTPUT"
       - id: validation-evidence
         name: Find a green validate run for the same tree
         # ADR 0080: 같은 tree를 초록으로 본 validate 회차(main push 또는 병합된 PR)가 있으면 test job은 validate와
@@ -96,6 +126,9 @@ jobs:
 
   test:
     needs: preflight
+    # 운영에 이미 더 새 릴리스가 있으면 건너뛴다. 뒤 job(build·extension-release·promote·verify-production)은 needs로
+    # 이 job이나 contract-portability에 매여 있어 함께 건너뛰고, 회차는 성공으로 끝난다(#1226).
+    if: needs.preflight.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     # 최근 성공 20회 최장 11.2분 → 3배(EAT-292). 매달린 job이 병합을 360분 막지 않게 한다.
     timeout-minutes: 35
@@ -243,6 +276,7 @@ jobs:
 
   contract-portability:
     needs: preflight
+    if: needs.preflight.outputs.superseded != 'true'
     runs-on: windows-latest
     # 최근 성공 20회 최장 3.3분 → 3배는 최소값 아래라 하한 15분(EAT-292).
     timeout-minutes: 15
@@ -377,9 +411,16 @@ jobs:
         name: Push the exact scanned tag and resolve its registry digest
         env:
           IMAGE_REF: ${{ env.REGISTRY }}/eatbid-${{ matrix.app }}:${{ needs.preflight.outputs.release_commit }}
+        # ghcr.io가 blob 확인 중 연결을 끊는 일이 있다(v0.1.342: `Head …/blobs/sha256:…: EOF`). 같은 tag에 같은 image를
+        # 다시 올리는 것이라 결과가 같으므로, cosign처럼 세 번까지 20초 간격으로 다시 시도한다(#1226).
         run: |
           set -euo pipefail
-          docker push "$IMAGE_REF"
+          for attempt in 1 2 3; do
+            if docker push "$IMAGE_REF"; then break; fi
+            echo "docker push 실패 (시도 $attempt/3)" >&2
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 20
+          done
           manifest_json="$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Manifest}}')"
           digest="$(jq -er '.digest' <<<"$manifest_json")"
           if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
@@ -530,6 +571,13 @@ jobs:
             | grep -E '^release/v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "$GITHUB_REF_NAME" | sort -V | tail -1 || true)"
           if [[ -z "$previous" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 더 높은 태그가 이미 이 job을 돌았으면(빌드가 순서를 바꿔 돈 경우) 스토어는 버전을 거꾸로 받지 않는다. 릴리스는
+          # 누적이라 이 태그의 확장 변경은 더 높은 태그가 이미 냈거나 낸다. zip 자산은 그대로 이 태그의 Release에 붙는다(#1226).
+          if [[ "$(printf '%s\n%s\n' "$previous" "$GITHUB_REF_NAME" | sort -V | tail -1)" != "$GITHUB_REF_NAME" ]]; then
+            echo "::notice::더 높은 릴리스(${previous})가 이미 확장을 처리했다. 스토어는 버전을 거꾸로 받지 않으므로 제출을 건너뛴다."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           paths=(apps/extension packages/contracts packages/domain pnpm-lock.yaml)
@@ -697,18 +745,23 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.preflight.outputs.release_commit }}
-          # 직전 릴리스 태그와 비교해 마이그레이션이 들었는지 본다.
+          # 이 승격 직전 운영 릴리스(main의 옛 커밋)와 비교해 마이그레이션이 들었는지 본다.
           fetch-depth: 0
-          fetch-tags: true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24.20.0"
       - name: Choose the rollout deadline
         id: rollout
+        # 비교 대상은 직전 태그가 아니라 이 승격 직전 운영에 있던 릴리스다. 연달아 나온 태그는 운영에 나가지 않은 채 건너뛸 수
+        # 있다 — 2026-12-20 v0.1.341은 마이그레이션 둘을 처음 운영에 냈는데, 직전 태그 340(운영에 안 나감)과만 비교해
+        # 마감이 25분이었다(#1226). 운영 릴리스를 모르면 긴 마감을 쓴다.
+        env:
+          EATBID_DEPLOYED_RELEASE: ${{ needs.preflight.outputs.deployed_release }}
         run: |
           set -euo pipefail
-          previous="$(git describe --tags --abbrev=0 --match 'release/v*' HEAD^ 2>/dev/null || true)"
-          if [ -n "$previous" ] && git diff --quiet "$previous" HEAD -- packages/db/drizzle; then
+          previous="$EATBID_DEPLOYED_RELEASE"
+          if [[ "$previous" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "${previous}^{commit}" 2>/dev/null &&
+            git diff --quiet "$previous" HEAD -- packages/db/drizzle; then
             echo "minutes=25" >> "$GITHUB_OUTPUT"
           else
             echo "minutes=85" >> "$GITHUB_OUTPUT"
