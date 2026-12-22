@@ -1,6 +1,6 @@
 /**
  * @module 책임: 업체 한 곳 화면 왼쪽의 업체 장부 표 — 최근 개찰 공고 한 줄씩, 넣은 값과 낙찰 값은 기초금액 대비 % — 와 머리의 `성적 보기`
- * 링크를 그린다(admin-ia spec §1.4). 사장님 화면 부품은 들이지 않고 성적 화면으로 보낸다(README §5.4).
+ * 링크를 그린다(admin-ia spec §1.4). 사장님 화면 부품은 들이지 않고 이 업체의 운영 성적 화면(`…/review`)으로 보낸다(README §5.4, #1176).
  */
 import type { Temporal } from '@eatbid/domain';
 import Link from 'next/link';

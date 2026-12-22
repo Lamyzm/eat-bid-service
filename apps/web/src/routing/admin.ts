@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면·업체 한 곳 화면·수집 관제 모드 상세·`이용 중` 고객 목록과 운영자 업체 둘러보기(넣을 공고·성적의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
+ * @module 책임: 운영 고객 한 명 화면·업체 한 곳 화면·업체 성적 화면·수집 관제 모드 상세·`이용 중` 고객 목록과 운영자 업체 둘러보기(넣을 공고의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
  *
  * 주소의 식별자는 계정의 내부 숫자 ID다. 고객 이름은 표시용이라 주소에 넣지 않는다(AGENTS 2, admin-area §3.1).
  */
@@ -36,11 +36,17 @@ export function buildFirmBrowseRoute(supplierPartyId: string): FirmBrowseRoute {
   return `/work?${new URLSearchParams({ firm: supplierPartyId }).toString()}`;
 }
 
-export type FirmReviewRoute = `/review?${string}`;
+/** 업체 성적 화면이다. 기간 같은 검색 값은 그 화면의 `_utils/review-search`가 이 주소 뒤에 붙인다. */
+export type FirmReviewRoute =
+  | `/admin/firms/${string}/review`
+  | `/admin/firms/${string}/review?${string}`;
 
-/** 운영자는 이용권·학습 지정·연결 계정과 상관없이 어느 업체 성적이든 성적 화면 업체 모드로 본다(#403). */
+/**
+ * 운영자가 어느 업체의 지난 투찰과 그때의 eatbid 값을 보는 업체 성적 화면이다(#1176). 옛 성적 화면의 업체 모드(`/review?firm=`, #403)를
+ * 운영 업체 화면 아래로 옮겼다. 이용권·학습 지정·연결 계정과 상관없이 어느 업체든 연다. 주소의 식별자는 업체의 내부 숫자 ID다(AGENTS 2).
+ */
 export function buildFirmReviewRoute(supplierPartyId: string): FirmReviewRoute {
-  return `/review?${new URLSearchParams({ firm: supplierPartyId }).toString()}`;
+  return `${buildFirmRoute(supplierPartyId)}/review`;
 }
 
 export type CollectionSourceRoute = `/admin/collection/${string}`;

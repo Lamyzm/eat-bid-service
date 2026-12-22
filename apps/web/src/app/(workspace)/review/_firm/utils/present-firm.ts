@@ -11,6 +11,7 @@ import type {
   OperatorFirmLedgerV1Response
 } from '@/api/operator';
 import { firmName, presentFirmOption } from '@/capabilities/operator-firm-browse';
+import type { ValueKindTally } from '@/capabilities/operator-firm-review';
 import { comparedRows } from '@/entities/auction-ledger/utils/ledger-score';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
@@ -42,12 +43,6 @@ export interface FirmHead {
    * 확인하지 못했다는 것을 따로 든다.
    */
   readonly sameNumberUnchecked: boolean;
-}
-
-/** eatbid 값이 선 공고를 값 종류로 나눈 수다. 운영자 판만 학습 값과 계산식 값을 가른다(ADR 0089 결정 7). */
-export interface ValueKindTally {
-  readonly learned: number;
-  readonly formula: number;
 }
 
 export interface FirmValueKinds {
