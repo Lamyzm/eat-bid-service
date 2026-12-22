@@ -3,5 +3,13 @@
 # 만료가 지나면 Trivy가 다시 막으므로 그때 기반 이미지 digest를 올리거나 다시 판단한다.
 # 규칙과 기록은 docs/architecture/stack/delivery-and-operations.md가 소유하고,
 # infra/tests/test_build_contract.py가 만료일·이유 누락과 31일을 넘는 만료를 막는다.
-# 2026-11-17: CVE-2026-76844는 distroless digest 상향(zlib1g deb13u1)으로 고쳐져 항목을 지웠다(#230). 지금 예외는 없다.
-vulnerabilities: []
+# 2026-11-17: CVE-2026-76844는 distroless digest 상향(zlib1g deb13u1)으로 고쳐져 항목을 지웠다(#230).
+# 2026-12-23: CVE-2026-146838 하나를 사장님 승인으로 둔다(#1229). 만료 전에 #1229가 남긴 재검토 issue에서 다시 본다.
+vulnerabilities:
+  - id: CVE-2026-146838
+    statement: >-
+      distroless debian13(nodejs24·cc)의 libc6 2.41-12+deb13u6. Debian trixie·trixie-security 모두 vulnerable이고
+      `<no-dsa>`(Minor issue)라 고친 판이 없으며(수정은 forky/sid 2.44-6), 최신 distroless digest도 같은 판이다.
+      취약점은 wcrtomb·wcsrtombs가 CP1255(yi_US locale) 문자 집합일 때만 나는데, 네 이미지에는 컴파일된 locale
+      자료(/usr/lib/locale, locale-archive, /usr/share/i18n)가 없고 LANG·LC_*를 정하지 않아 C locale로만 돈다.
+    expired_at: 2027-01-20
