@@ -770,6 +770,9 @@ def test_스토어_제출은_직전_릴리스_이후_확장이_바뀐_때만_한
         assert path in command
     # 비교할 릴리스가 없으면 낸다 — 판단이 어긋날 때 제출을 빠뜨리는 쪽으로 닫히지 않게.
     assert 'if [[ -z "$previous" ]]; then\n  echo "changed=true"' in command
+    # #1226: 더 높은 태그가 이미 이 job을 돌았으면 스토어 버전 역행이라 제출하지 않는다(changed=false). 비교는 semver다.
+    assert "sort -V | tail -1)\" != \"$GITHUB_REF_NAME\" ]]" in command
+    assert command.index("sort -V | tail -1)") < command.index("git diff --quiet")
     # GitHub Release 자산(zip)은 확장이 그대로여도 언제나 붙는다.
     assert not any("if" in step for step in steps[:submit] if "gh release upload" in str(step.get("run", "")))
 
@@ -869,7 +872,7 @@ def test_마이그레이션이_든_릴리스는_잠금_재시도를_기다릴_�
 
 
 def test_운영에_더_새_릴리스가_있으면_preflight가_superseded로_판정해_나머지를_건너뛴다() -> None:
-    """#1226: 2026-12-20 v0.1.340이 runner를 기다리는 동안 341이 먼저 승격돼, 340은 promote와 확장 게시에서 빨갛게 끝났다."""
+    """#1226: 2026-12-20 v0.1.340은 17:23에 불렸지만 회차가 늦게 시작해 17:42에 불린 341이 먼저 승격됐고, 340은 promote와 확장 게시에서 빨갛게 끝났다."""
     steps = _steps("preflight")
     resolve_index = _step_index(steps, "resolve-release-commit")
     superseded_index = _step_index(steps, "superseded")

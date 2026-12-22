@@ -91,7 +91,7 @@ jobs:
           echo "release_commit=$release_commit" >> "$GITHUB_OUTPUT"
           echo "release_tag_object=$release_tag_object" >> "$GITHUB_OUTPUT"
       - id: superseded
-        name: Skip a release that a newer deployed release already contains
+        name: Read the deployed release and skip one that it already contains
         # #1226: 이 릴리스를 품은 더 새 릴리스가 이미 운영에 있으면 빌드·확장 게시·승격을 건너뛴다. 끝까지 돌리면
         # promote의 "deploy/prod보다 옛 릴리스" 거절과 확장 스토어의 버전 역행 거절로 빨갛게 끝나 경보가 사실과 어긋난다.
         # 빌드는 저장소 전체에서 한 번에 하나라(위 concurrency) 이 판정과 promote 사이에 다른 승격이 끼지 않는다.
@@ -573,6 +573,13 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # 더 높은 태그가 이미 이 job을 돌았으면(빌드가 순서를 바꿔 돈 경우) 스토어는 버전을 거꾸로 받지 않는다. 릴리스는
+          # 누적이라 이 태그의 확장 변경은 더 높은 태그가 이미 냈거나 낸다. zip 자산은 그대로 이 태그의 Release에 붙는다(#1226).
+          if [[ "$(printf '%s\n%s\n' "$previous" "$GITHUB_REF_NAME" | sort -V | tail -1)" != "$GITHUB_REF_NAME" ]]; then
+            echo "::notice::더 높은 릴리스(${previous})가 이미 확장을 처리했다. 스토어는 버전을 거꾸로 받지 않으므로 제출을 건너뛴다."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           paths=(apps/extension packages/contracts packages/domain pnpm-lock.yaml)
           if git diff --quiet "${previous}^{commit}" "$EATBID_RELEASE_COMMIT" -- "${paths[@]}"; then
             echo "확장이 ${previous} 이후 그대로라 스토어 제출을 건너뛴다."
@@ -738,9 +745,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.preflight.outputs.release_commit }}
-          # 이 승격 직전 운영 릴리스와 비교해 마이그레이션이 들었는지 본다.
+          # 이 승격 직전 운영 릴리스(main의 옛 커밋)와 비교해 마이그레이션이 들었는지 본다.
           fetch-depth: 0
-          fetch-tags: true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24.20.0"
