@@ -42,7 +42,7 @@ function homeItems(value: StatItem['value'], businesses = 1): readonly StatItem[
       value,
       sub: '개찰 완료 14 · 대기 중 40',
       figure: 'calendar',
-      hue: 'blue',
+      meaning: 'mine',
       breakdown: breakdown(businesses)
     },
     {
@@ -51,8 +51,7 @@ function homeItems(value: StatItem['value'], businesses = 1): readonly StatItem[
       value,
       sub: '같은 공고에 지금의 eatbid 값을 넣었다면',
       figure: 'sparkles',
-      hue: 'teal',
-      tone: 'eatbid',
+      meaning: 'eatbid',
       breakdown: breakdown(businesses),
       href: '/results'
     }
@@ -62,7 +61,7 @@ function homeItems(value: StatItem['value'], businesses = 1): readonly StatItem[
 const COUNT = { kind: 'number', value: 54, format: { kind: 'count', unit: '건' } } as const;
 
 describe('숫자 카드(stat-cards)', () => {
-  test('다 읽은 홈 머리: 칸마다 3D 그림·이름표·숫자·보조 글이 서고, eatbid 숫자는 파랑, 갈 곳이 있는 칸만 누르는 링크다', () => {
+  test('다 읽은 홈 머리: 칸마다 3D 그림·이름표·숫자·보조 글이 서고, eatbid 숫자는 청록, 갈 곳이 있는 칸만 누르는 링크다', () => {
     const screen = render(<StatCards layout='joined' items={homeItems(COUNT)} />);
     const cells = screen.container.querySelectorAll('[data-slot="stat-card"]');
     expect(cells).toHaveLength(2);
@@ -73,7 +72,7 @@ describe('숫자 카드(stat-cards)', () => {
     expect(cells[0]?.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(cells[0]?.querySelector('[data-figure="calendar"]')).toBeTruthy();
     expect(cells[1]?.querySelector('.text-stat.font-extrabold')?.className).toContain(
-      'text-brand-strong'
+      'text-eatbid'
     );
     expect(screen.container.querySelector('.text-stat.font-extrabold')?.className).toContain(
       'tabular-nums'
@@ -105,7 +104,12 @@ describe('숫자 카드(stat-cards)', () => {
 
   test('읽기 실패(색조 카드): 보이지 않는 읽는 중 칸이 높이를 잡고 그 위에 읽기 실패 한 덩이와 다시 시도를 둔다', () => {
     const screen = render(
-      <StatCards layout='tiles' items={homeItems(COUNT)} failure={{ subject: '숫자' }} />
+      <StatCards
+        layout='tiles'
+        items={homeItems(COUNT)}
+        failure={{ subject: '숫자' }}
+        cellClassName='h-37.5'
+      />
     );
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('숫자를 불러오지 못했어요');
@@ -115,7 +119,7 @@ describe('숫자 카드(stat-cards)', () => {
     expect(ghosts).toHaveLength(2);
     for (const ghost of ghosts) {
       expect(ghost.className).toContain('invisible');
-      expect(ghost.className).toContain('h-stat-tile');
+      expect(ghost.className).toContain('h-37.5');
       expect(ghost.querySelector('a, button')).toBeNull();
     }
     expect(screen.queryByRole('link')).toBeNull();
@@ -132,12 +136,14 @@ describe('숫자 카드(stat-cards)', () => {
     expect(screen.queryByRole('button', { name: /사업장별/ })).toBeNull();
   });
 
-  test('읽는 중(색조 카드): 칸 높이 150은 그대로이고 숫자 자리만 뼈대다', () => {
-    const screen = render(<StatCards layout='tiles' items={homeItems({ kind: 'loading' })} />);
+  test('읽는 중(색조 카드): 자리가 준 높이는 그대로이고 숫자 자리만 뼈대다', () => {
+    const screen = render(
+      <StatCards layout='tiles' items={homeItems({ kind: 'loading' })} cellClassName='h-34' />
+    );
     const cells = screen.container.querySelectorAll('[data-slot="stat-card"]');
     expect(cells).toHaveLength(2);
     for (const cell of cells) {
-      expect(cell.className).toContain('h-stat-tile');
+      expect(cell.className).toContain('h-34');
       expect(cell.querySelector('[data-slot="skeleton"]')).toBeTruthy();
     }
   });
@@ -176,25 +182,62 @@ describe('숫자 카드(stat-cards)', () => {
     );
   });
 
-  test('공고 상세 색조 카드: 높이 150 고정·칸마다 색조, 이름 값은 두 줄까지 줄인 글로 선다', () => {
+  test('공고 상세 색조 카드: 높이는 자리가 정하고 색조는 뜻을 따르며, 이름 값은 두 줄까지 줄인 글로 선다', () => {
     const tiles: readonly StatItem[] = [
-      { ...homeItems(COUNT)[0]!, hue: 'violet', breakdown: undefined },
+      { ...homeItems(COUNT)[0]!, meaning: 'others', breakdown: undefined },
       {
         key: 'last',
         label: '직전 낙찰',
         value: { kind: 'name', text: '주식회사다올푸드' },
         sub: '10월 26일 · 90.622%',
         figure: 'trophy',
-        hue: 'amber'
-      }
+        meaning: 'won'
+      },
+      { ...homeItems(COUNT)[1]!, key: 'eb', href: undefined, breakdown: undefined },
+      { ...homeItems(COUNT)[0]!, key: 'plain', meaning: undefined, breakdown: undefined }
     ];
-    const screen = render(<StatCards layout='tiles' items={tiles} />);
+    const screen = render(<StatCards layout='tiles' items={tiles} cellClassName='h-34' />);
     const cells = screen.container.querySelectorAll('[data-slot="stat-card"]');
-    expect(cells[0]?.className).toContain('h-stat-tile');
-    expect(cells[0]?.className).toContain('stat-tint-violet');
-    expect(cells[1]?.className).toContain('stat-tint-amber');
+    expect(cells[0]?.className).toContain('h-34');
+    expect(cells[0]?.className).not.toContain('h-37.5');
+    expect(cells[0]?.className).toContain('stat-tint-others');
+    expect(cells[1]?.className).toContain('stat-tint-won');
+    expect(cells[2]?.className).toContain('stat-tint-eatbid');
+    expect(cells[3]?.className).toContain('bg-panel');
     const name = within(cells[1] as HTMLElement).getByText('주식회사다올푸드');
     expect(name.className).toContain('text-stat-name');
     expect(name.className).toContain('line-clamp-2');
+  });
+
+  test('이름표가 두 줄이어도 숫자 기준선이 옆 칸과 맞도록 숫자·보조 글은 카드 바닥에, 이름표는 위에 붙는다', () => {
+    const screen = render(
+      <StatCards
+        layout='tiles'
+        items={homeItems(COUNT).map((item) => ({ ...item, href: undefined, breakdown: undefined }))}
+      />
+    );
+    const body = screen.container.querySelector('[data-slot="stat-card"] > span.relative');
+    expect(body?.className).toContain('grid-rows-[minmax(0,1fr)_auto_auto]');
+    expect(body?.className).toContain('h-full');
+    expect(body?.firstElementChild?.className).toContain('self-start');
+  });
+
+  test('3D 그림은 고를 수 있다: 없으면 그림 자리도 이름표의 오른쪽 비움도 없다', () => {
+    const items = homeItems(COUNT).map((item) => ({
+      ...item,
+      figure: undefined,
+      href: undefined,
+      breakdown: undefined
+    }));
+    const tiles = render(<StatCards layout='tiles' items={items} />);
+    expect(tiles.container.querySelector('img')).toBeNull();
+    const label = tiles.getAllByText('오늘 내 개찰')[0];
+    expect(label?.className).not.toContain('pr-22');
+    tiles.unmount();
+    const joined = render(<StatCards layout='joined' items={items} />);
+    expect(joined.container.querySelector('img')).toBeNull();
+    expect(joined.container.querySelector('[data-slot="stat-card"]')?.className).toContain(
+      'grid-cols-1'
+    );
   });
 });

@@ -26,7 +26,7 @@ function item(key: string, breakdown: StatItem['breakdown']): StatItem {
     value: { kind: 'number', value: 54, format: { kind: 'count', unit: '건' } },
     sub: '개찰 완료 14 · 대기 중 40',
     figure: 'calendar',
-    hue: 'blue',
+    meaning: 'mine',
     breakdown
   };
 }

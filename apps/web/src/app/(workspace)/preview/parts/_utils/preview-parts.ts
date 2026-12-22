@@ -4,7 +4,7 @@
  */
 import type { Route } from 'next';
 
-export type PreviewSwitchKey = 'nf' | 'state' | 'long';
+export type PreviewSwitchKey = 'nf' | 'state' | 'long' | 'fig' | 'tile';
 
 export interface PreviewPart {
   readonly href: Route;
@@ -19,9 +19,9 @@ export const PREVIEW_PARTS = [
   {
     href: '/preview/parts/stat-cards',
     title: '숫자 카드',
-    summary: '홈 머리(흰 카드 한 장·숫자 셋)와 공고 상세(색조 카드 넷·높이 150)',
+    summary: '홈 머리(흰 카드 한 장·숫자 셋)와 공고 상세(뜻 색조 카드 넷·높이는 자리가 정함)',
     screens: '홈 · 공고 상세',
-    switches: ['state', 'nf', 'long']
+    switches: ['state', 'nf', 'long', 'fig', 'tile']
   },
   {
     href: '/preview/parts/business-picker',
@@ -56,6 +56,14 @@ export const PREVIEW_PARTS = [
     title: '툴팁',
     summary: '어두운 말풍선 하나, 사업장별 숫자 1·3·12·13곳',
     screens: '홈 · 결과 · 공고 상세',
+    switches: ['nf', 'long']
+  },
+  {
+    href: '/preview/parts/chip-select',
+    title: '칩 펼침',
+    summary:
+      '지금 값을 보이는 칩과 펼침 한 꼴 — 하나 고르기(누르면 바로)와 여러 개 고르기(초기화 · 적용)',
+    screens: '공고 상세 · 결과',
     switches: ['nf', 'long']
   }
 ] as const satisfies readonly PreviewPart[];

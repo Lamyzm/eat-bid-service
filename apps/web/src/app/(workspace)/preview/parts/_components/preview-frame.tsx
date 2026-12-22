@@ -13,12 +13,8 @@ import { Icons } from '@/shared/ui/icons';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 
 import { PREVIEW_BUSINESS_COUNTS } from '../_utils/preview-samples';
-import type { PreviewPart } from '../_utils/preview-parts';
-import {
-  PREVIEW_STATE_LABEL,
-  PREVIEW_STATES,
-  previewSearchParsers
-} from '../_utils/preview-search';
+import type { PreviewPart, PreviewSwitchKey } from '../_utils/preview-parts';
+import { PREVIEW_CHOICE_SWITCHES, previewSearchParsers } from '../_utils/preview-search';
 
 function CountSwitch() {
   const [count, setCount] = useQueryState('nf', previewSearchParsers.nf);
@@ -41,42 +37,85 @@ function CountSwitch() {
   );
 }
 
-function StateSwitch() {
-  const [state, setState] = useQueryState('state', previewSearchParsers.state);
+/** 주소 값 하나를 고르는 줄이다. 값은 주소에 남아 같은 주소를 보내면 같은 상태가 열린다. */
+function SwitchRow<Value extends string>({
+  id,
+  label,
+  choices,
+  value,
+  onValueChange
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly choices: readonly { readonly value: Value; readonly label: string }[];
+  readonly value: Value;
+  readonly onValueChange: (next: Value) => void;
+}) {
   return (
     <div className='flex items-center gap-3'>
-      <span id='preview-state' className='text-label font-semibold text-ink-2'>
-        상태
+      <span id={id} className='text-label font-semibold text-ink-2'>
+        {label}
       </span>
-      <ChoiceChips
-        labelledBy='preview-state'
-        choices={PREVIEW_STATES.map((value) => ({ value, label: PREVIEW_STATE_LABEL[value] }))}
-        value={state}
-        onValueChange={(next) => void setState(next)}
-      />
+      <ChoiceChips labelledBy={id} choices={choices} value={value} onValueChange={onValueChange} />
     </div>
   );
 }
 
-function LongSwitch() {
-  const [long, setLong] = useQueryState('long', previewSearchParsers.long);
+function StateSwitch() {
+  const [value, setValue] = useQueryState('state', previewSearchParsers.state);
   return (
-    <div className='flex items-center gap-3'>
-      <span id='preview-long' className='text-label font-semibold text-ink-2'>
-        이름
-      </span>
-      <ChoiceChips
-        labelledBy='preview-long'
-        choices={[
-          { value: '0', label: '보통' },
-          { value: '1', label: '긴 이름' }
-        ]}
-        value={long}
-        onValueChange={(next) => void setLong(next)}
-      />
-    </div>
+    <SwitchRow
+      id='preview-state'
+      {...PREVIEW_CHOICE_SWITCHES.state}
+      value={value}
+      onValueChange={(next) => void setValue(next)}
+    />
   );
 }
+
+function LongSwitch() {
+  const [value, setValue] = useQueryState('long', previewSearchParsers.long);
+  return (
+    <SwitchRow
+      id='preview-long'
+      {...PREVIEW_CHOICE_SWITCHES.long}
+      value={value}
+      onValueChange={(next) => void setValue(next)}
+    />
+  );
+}
+
+function FigureSwitch() {
+  const [value, setValue] = useQueryState('fig', previewSearchParsers.fig);
+  return (
+    <SwitchRow
+      id='preview-fig'
+      {...PREVIEW_CHOICE_SWITCHES.fig}
+      value={value}
+      onValueChange={(next) => void setValue(next)}
+    />
+  );
+}
+
+function TileSwitch() {
+  const [value, setValue] = useQueryState('tile', previewSearchParsers.tile);
+  return (
+    <SwitchRow
+      id='preview-tile'
+      {...PREVIEW_CHOICE_SWITCHES.tile}
+      value={value}
+      onValueChange={(next) => void setValue(next)}
+    />
+  );
+}
+
+const SWITCH: Readonly<Record<PreviewSwitchKey, () => ReactNode>> = {
+  nf: CountSwitch,
+  state: StateSwitch,
+  long: LongSwitch,
+  fig: FigureSwitch,
+  tile: TileSwitch
+};
 
 export function PreviewFrame({
   part,
@@ -101,9 +140,10 @@ export function PreviewFrame({
         }
       />
       <div className='flex flex-wrap items-center gap-x-8 gap-y-3'>
-        {part.switches.includes('state') ? <StateSwitch /> : null}
-        {part.switches.includes('nf') ? <CountSwitch /> : null}
-        {part.switches.includes('long') ? <LongSwitch /> : null}
+        {part.switches.map((name) => {
+          const Switch = SWITCH[name];
+          return <Switch key={name} />;
+        })}
       </div>
       {children}
     </PageFrame>

@@ -14,7 +14,10 @@ import { PreviewFrame } from '@/app/(workspace)/preview/parts/_components/previe
 import { usePreviewSearch } from '@/app/(workspace)/preview/parts/_hooks/use-preview-search';
 import { previewBreakdown } from '@/app/(workspace)/preview/parts/_utils/preview-samples';
 import { PREVIEW_PARTS } from '@/app/(workspace)/preview/parts/_utils/preview-parts';
-import type { PreviewState } from '@/app/(workspace)/preview/parts/_utils/preview-search';
+import type {
+  PreviewState,
+  PreviewTileHeight
+} from '@/app/(workspace)/preview/parts/_utils/preview-search';
 
 // 시안 홈 머리의 실제 세 곳 값(오늘 내 개찰 54 · 실제 낙찰 8 · eatbid 14 · 넣은 공고 790)을 사업장마다 나눈 표본이다. 예시 아홉 곳은 0이다.
 const TODAY = [30, 14, 10];
@@ -56,7 +59,7 @@ function homeItems(
       value: countValue(state, sum(TODAY)),
       sub: state === 'empty' ? '오늘은 개찰이 없어요' : '개찰 완료 14 · 대기 중 40',
       figure: 'calendar',
-      hue: 'blue',
+      meaning: 'mine',
       breakdown: breakdown(TODAY),
       href: '/results'
     },
@@ -66,7 +69,7 @@ function homeItems(
       value: countValue(state, sum(AWARDED)),
       sub: `넣은 공고 ${formatCount(sum(BID))}`,
       figure: 'trophy',
-      hue: 'amber',
+      meaning: 'won',
       breakdown: breakdown(AWARDED),
       href: '/results'
     },
@@ -76,8 +79,7 @@ function homeItems(
       value: countValue(state, sum(EATBID)),
       sub: '같은 공고에 지금의 eatbid 값을 넣었다면',
       figure: 'sparkles',
-      hue: 'teal',
-      tone: 'eatbid',
+      meaning: 'eatbid',
       breakdown: breakdown(EATBID),
       href: '/results'
     }
@@ -101,11 +103,12 @@ function detailItems(state: PreviewState, long: boolean): readonly StatItem[] {
       }),
       sub: '명단 공개 · 같은 품목 보통 82곳',
       figure: 'busts-in-silhouette',
-      hue: 'blue'
+      meaning: 'others'
     },
     {
       key: 'median',
-      label: '이 기관 낙찰률 중앙값',
+      // 긴 이름이면 이름표가 두 줄로 꺾여도 옆 카드와 숫자 기준선이 맞는지 본다.
+      label: long ? '이 기관 같은 품목 낙찰률 중앙값(지난 1년)' : '이 기관 낙찰률 중앙값',
       value: detailValue(state, {
         kind: 'number',
         value: '89.078',
@@ -113,7 +116,7 @@ function detailItems(state: PreviewState, long: boolean): readonly StatItem[] {
       }),
       sub: '같은 품목 지난 12건(기초금액 대비)',
       figure: 'bar-chart',
-      hue: 'violet'
+      meaning: 'others'
     },
     {
       key: 'last',
@@ -124,7 +127,7 @@ function detailItems(state: PreviewState, long: boolean): readonly StatItem[] {
       }),
       sub: '10월 26일 · 90.622%',
       figure: 'trophy',
-      hue: 'amber'
+      meaning: 'won'
     },
     {
       key: 'eatbid',
@@ -140,13 +143,26 @@ function detailItems(state: PreviewState, long: boolean): readonly StatItem[] {
       }),
       sub: '명단 기준 2등 자리',
       figure: 'sparkles',
-      hue: 'teal'
+      meaning: 'eatbid'
     }
   ];
 }
 
+/** 그림 없음을 고르면 칸마다 그림을 뗀다(3D 그림은 고를 수 있다). */
+function withFigure(items: readonly StatItem[], figure: boolean): readonly StatItem[] {
+  return figure ? items : items.map((item) => ({ ...item, figure: undefined }));
+}
+
+// 칸 높이는 놓는 자리가 정한다(`cellClassName`). 136 = h-34, 150 = h-37.5(spacing 4px 눈금).
+const TILE_HEIGHT: Readonly<Record<PreviewTileHeight, string | undefined>> = {
+  '150': 'h-37.5',
+  '136': 'h-34',
+  auto: undefined
+};
+
 export function StatCardsPreview() {
-  const { state, long, businesses, known, pickedBusinesses, pick } = usePreviewSearch();
+  const { state, long, figure, tile, businesses, known, pickedBusinesses, pick } =
+    usePreviewSearch();
   const failure = state === 'failed' ? { subject: '숫자' } : undefined;
   return (
     <PreviewFrame part={PREVIEW_PARTS[0]}>
@@ -166,16 +182,21 @@ export function StatCardsPreview() {
           </p>
           <StatCards
             layout='joined'
-            items={homeItems(state, businesses, pickedBusinesses)}
+            items={withFigure(homeItems(state, businesses, pickedBusinesses), figure)}
             failure={failure}
           />
         </div>
       </section>
       <section aria-label='공고 상세' className='grid gap-3'>
         <h2 className='text-section font-extrabold text-ink-1'>
-          공고 상세 · 색조 카드 넷(높이 150)
+          공고 상세 · 뜻 색조 카드 넷(칸 높이 {tile === 'auto' ? '내용대로' : tile})
         </h2>
-        <StatCards layout='tiles' items={detailItems(state, long)} failure={failure} />
+        <StatCards
+          layout='tiles'
+          items={withFigure(detailItems(state, long), figure)}
+          failure={failure}
+          cellClassName={TILE_HEIGHT[tile]}
+        />
       </section>
     </PreviewFrame>
   );

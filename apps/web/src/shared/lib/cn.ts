@@ -40,8 +40,7 @@ const twMerge = extendTailwindMerge({
         'panel-edge',
         'chip',
         'nav',
-        'badge',
-        'stat-tile'
+        'badge'
       ]
     }
   }

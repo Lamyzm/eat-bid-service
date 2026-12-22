@@ -155,7 +155,6 @@ function renderAuction(value: readonly string[], businesses = TWELVE) {
 }
 
 describe('여러 곳 사업장 고르기(공고 상세)', () => {
-
   test('한 곳이면 기준 사업장 이름표와 이름이고, 펼치면 이 공고에 넣은 곳이 앞에 서며 전체 줄이 없다', async () => {
     const { screen } = renderAuction(['101']);
     const trigger = screen.getByRole('button', { name: /기준 사업장\s*청솔푸드/ });

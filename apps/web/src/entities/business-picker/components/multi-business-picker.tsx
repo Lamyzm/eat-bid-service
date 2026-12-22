@@ -8,6 +8,7 @@ import { useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { PICK_PANEL } from '@/shared/ui/pick-panel';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import {
@@ -45,12 +46,13 @@ const TRIGGER_WIDTH = {
   auction: 'w-full min-w-0'
 } as const;
 
-// 펼침(시안 홈·결과 `.fpk-p` 폭 300, 공고 상세 펼침 한 꼴 `.pp` 224~320 내용 폭). 펼친 판은 떠 있어 아래를 밀지 않는다.
-// 판 높이는 화면에 남은 높이까지이고, 모자라면 목록만 줄어 머리·찾기 칸·`적용` 줄은 늘 보인다(부품판 판의 420 상한은 펼침 한 꼴의 머리·안내·
-// 찾기·목록 328·아래 줄을 다 담지 못한다).
+// 펼침(시안 홈·결과 `.fpk-p` 폭 300, 공고 상세 펼침 한 꼴 `.pp`). 펼친 판은 떠 있어 아래를 밀지 않는다. 홈·결과도 300을 바닥으로 두고 긴 상호만큼
+// 늘어나 1366 폭에서 이름이 잘리지 않는다(화면에 남은 폭까지). 판 높이는 화면에 남은 높이까지이고, 모자라면 목록만 줄어 머리·찾기 칸·`적용` 줄은
+// 늘 보인다(부품판 판의 420 상한은 펼침 한 꼴의 머리·안내·찾기·목록 328·아래 줄을 다 담지 못한다).
 const CONTENT = {
-  account: 'flex max-h-(--available-height) w-75 flex-col overflow-hidden p-0',
-  auction: 'flex max-h-(--available-height) w-max max-w-80 min-w-56 flex-col overflow-hidden p-0'
+  account:
+    'flex max-h-(--available-height) w-max max-w-(--available-width) min-w-75 flex-col overflow-hidden p-0',
+  auction: PICK_PANEL
 } as const;
 
 /**

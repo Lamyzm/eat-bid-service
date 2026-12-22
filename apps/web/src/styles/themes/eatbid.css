@@ -71,25 +71,28 @@
   --eb-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   /* 작은 아이콘의 선 굵기(Lucide 선 1.75, ADR 0129 결정 5). globals.css의 `.tabler-icon` 한 줄이 모든 선 아이콘에 준다. */
   --eb-icon-stroke: 1.75;
-  /* 숫자 카드 색조(PDR-0035 결정 2, 시안 `1797778559-692d`의 `.kpi.hue-*`): 바탕 그라데이션의 시작·가운데 색, 테두리, 3D 그림 그림자.
-     넷 모두 시안 값이고 청록만 다르다 — 시안 청록(색상각 160)은 화면 검사의 초록 판정(75~170, `e2e/support/screen-checks.ts`)에 걸려
-     같은 밝기에서 색상각만 176으로 옮겼다(#1177). 쓰는 자리는 아래 `stat-tint-*` 이름 하나다. */
-  --eb-stat-blue-from: #e2ecff;
-  --eb-stat-blue-mid: #f4f8ff;
-  --eb-stat-blue-line: #d6e3fb;
-  --eb-stat-blue-glow: rgb(49 130 246 / 0.25);
-  --eb-stat-violet-from: #ebe4ff;
-  --eb-stat-violet-mid: #f6f2ff;
-  --eb-stat-violet-line: #e2daf9;
-  --eb-stat-violet-glow: rgb(123 92 240 / 0.25);
-  --eb-stat-amber-from: #fff0d6;
-  --eb-stat-amber-mid: #fff8ea;
-  --eb-stat-amber-line: #f5e3c2;
-  --eb-stat-amber-glow: rgb(226 150 40 / 0.25);
-  --eb-stat-teal-from: #dcf4f2;
-  --eb-stat-teal-mid: #effaf9;
-  --eb-stat-teal-line: #cdebe9;
-  --eb-stat-teal-glow: rgb(18 163 153 / 0.25);
+  /* 뜻 색(2026-12-23 사장님 확정, #1177): 청록 = eatbid, 호박 = 실제 낙찰, 파랑 = 내 사업장과 누르는 것, 회색 = 다른 업체. 파랑은 위 주 색이 맡는다.
+     eatbid 글자색은 흰 판 5.5:1·청록 색조 바탕 4.8:1이고, 색상각 177이라 화면 검사의 초록 판정(75~170, `e2e/support/screen-checks.ts`) 밖이다. */
+  --eb-eatbid: #0b7570;
+  /* 숫자 카드 색조(PDR-0035 결정 2): 바탕 그라데이션의 시작·가운데 색, 테두리, 3D 그림 그림자. 이름이 뜻이다 — 쓰는 자리는 아래
+     `stat-tint-*` 이름 하나다. 파랑·호박은 시안 `1797778559-692d`의 `.kpi.hue-b·a` 값이다. 청록은 시안(색상각 160)이 초록 판정에 걸려 같은 밝기에서
+     색상각만 176으로 옮겼고, 회색은 뜻이 정해진 뒤 더한 색이다. */
+  --eb-stat-mine-from: #e2ecff;
+  --eb-stat-mine-mid: #f4f8ff;
+  --eb-stat-mine-line: #d6e3fb;
+  --eb-stat-mine-glow: rgb(49 130 246 / 0.25);
+  --eb-stat-won-from: #fff0d6;
+  --eb-stat-won-mid: #fff8ea;
+  --eb-stat-won-line: #f5e3c2;
+  --eb-stat-won-glow: rgb(226 150 40 / 0.25);
+  --eb-stat-eatbid-from: #dcf4f2;
+  --eb-stat-eatbid-mid: #effaf9;
+  --eb-stat-eatbid-line: #cdebe9;
+  --eb-stat-eatbid-glow: rgb(18 163 153 / 0.25);
+  --eb-stat-others-from: #eceff3;
+  --eb-stat-others-mid: #f6f7f9;
+  --eb-stat-others-line: #e1e5ea;
+  --eb-stat-others-glow: rgb(80 90 105 / 0.2);
   /* 흰 판 위 작은 3D 그림(홈 머리 숫자 셋, 44px)의 그림자다. 색조 바탕 위 큰 그림은 위 색조 그림자를 쓴다. */
   --eb-figure-shade: rgb(25 31 40 / 0.14);
 }
@@ -128,23 +131,24 @@
   --eb-glass-line: rgb(43 48 56 / 0.9);
   --eb-logo-glow: rgb(31 111 229 / 0.45);
   --eb-logo-sheen: rgb(255 255 255 / 0.3);
+  --eb-eatbid: #3cc8c0;
   /* 어둡게의 숫자 카드 색조는 판 색에 색조를 옅게 섞은 값이다. 청록은 밝게와 같은 색상각(176)이다. */
-  --eb-stat-blue-from: #1b2a44;
-  --eb-stat-blue-mid: #1d2432;
-  --eb-stat-blue-line: #26344d;
-  --eb-stat-blue-glow: rgb(49 130 246 / 0.2);
-  --eb-stat-violet-from: #2a2344;
-  --eb-stat-violet-mid: #221f30;
-  --eb-stat-violet-line: #332b4d;
-  --eb-stat-violet-glow: rgb(123 92 240 / 0.2);
-  --eb-stat-amber-from: #3a2c14;
-  --eb-stat-amber-mid: #2a251b;
-  --eb-stat-amber-line: #4a3a1e;
-  --eb-stat-amber-glow: rgb(226 150 40 / 0.2);
-  --eb-stat-teal-from: #12302f;
-  --eb-stat-teal-mid: #172726;
-  --eb-stat-teal-line: #1f403e;
-  --eb-stat-teal-glow: rgb(18 163 153 / 0.2);
+  --eb-stat-mine-from: #1b2a44;
+  --eb-stat-mine-mid: #1d2432;
+  --eb-stat-mine-line: #26344d;
+  --eb-stat-mine-glow: rgb(49 130 246 / 0.2);
+  --eb-stat-won-from: #3a2c14;
+  --eb-stat-won-mid: #2a251b;
+  --eb-stat-won-line: #4a3a1e;
+  --eb-stat-won-glow: rgb(226 150 40 / 0.2);
+  --eb-stat-eatbid-from: #12302f;
+  --eb-stat-eatbid-mid: #172726;
+  --eb-stat-eatbid-line: #1f403e;
+  --eb-stat-eatbid-glow: rgb(18 163 153 / 0.2);
+  --eb-stat-others-from: #262a31;
+  --eb-stat-others-mid: #21242a;
+  --eb-stat-others-line: #323740;
+  --eb-stat-others-glow: rgb(0 0 0 / 0.3);
   --eb-figure-shade: rgb(0 0 0 / 0.4);
 }
 
@@ -359,8 +363,6 @@
   --spacing-cell-first: 12px; /* 첫 칸 왼쪽 */
   --spacing-panel: 12px; /* 판 사이 */
   --spacing-panel-edge: 12px; /* 화면 끝 */
-  /* 공고 상세 숫자 카드 높이다. 시안 CSS는 136이지만 같은 칸의 `min-height: 150px`이 이겨 사장님이 본 카드는 150이다(#1177). */
-  --spacing-stat-tile: 150px;
 
   --container-read: 720px; /* 글을 읽는 칸 */
   --container-notice: 560px; /* 알림·빈 상태 한 덩이 */
@@ -473,53 +475,57 @@
 
 /* ── 숫자 카드 색조(`shared/ui/stat-cards.tsx`, PDR-0035 결정 2): 그레인을 깐 135° 그라데이션 바탕과 같은 색조의 테두리, 3D 그림의
    그림자 색(`--stat-glow`)을 한 이름으로 준다. 마우스를 따라가는 옅은 빛(`stat-spot`)은 시안 마감 패스의 숫자 칸 손맛이다. ── */
-@utility stat-tint-blue {
+@utility stat-tint-eatbid {
   background-image:
     var(--eb-grain),
     linear-gradient(
       135deg,
-      var(--eb-stat-blue-from) 0%,
-      var(--eb-stat-blue-mid) 60%,
+      var(--eb-stat-eatbid-from) 0%,
+      var(--eb-stat-eatbid-mid) 60%,
       var(--eb-panel) 100%
     );
-  border-color: var(--eb-stat-blue-line);
-  --stat-glow: var(--eb-stat-blue-glow);
+  border-color: var(--eb-stat-eatbid-line);
+  --stat-glow: var(--eb-stat-eatbid-glow);
 }
-@utility stat-tint-violet {
+@utility stat-tint-won {
   background-image:
     var(--eb-grain),
     linear-gradient(
       135deg,
-      var(--eb-stat-violet-from) 0%,
-      var(--eb-stat-violet-mid) 60%,
+      var(--eb-stat-won-from) 0%,
+      var(--eb-stat-won-mid) 60%,
       var(--eb-panel) 100%
     );
-  border-color: var(--eb-stat-violet-line);
-  --stat-glow: var(--eb-stat-violet-glow);
+  border-color: var(--eb-stat-won-line);
+  --stat-glow: var(--eb-stat-won-glow);
 }
-@utility stat-tint-amber {
+@utility stat-tint-mine {
   background-image:
     var(--eb-grain),
     linear-gradient(
       135deg,
-      var(--eb-stat-amber-from) 0%,
-      var(--eb-stat-amber-mid) 60%,
+      var(--eb-stat-mine-from) 0%,
+      var(--eb-stat-mine-mid) 60%,
       var(--eb-panel) 100%
     );
-  border-color: var(--eb-stat-amber-line);
-  --stat-glow: var(--eb-stat-amber-glow);
+  border-color: var(--eb-stat-mine-line);
+  --stat-glow: var(--eb-stat-mine-glow);
 }
-@utility stat-tint-teal {
+@utility stat-tint-others {
   background-image:
     var(--eb-grain),
     linear-gradient(
       135deg,
-      var(--eb-stat-teal-from) 0%,
-      var(--eb-stat-teal-mid) 60%,
+      var(--eb-stat-others-from) 0%,
+      var(--eb-stat-others-mid) 60%,
       var(--eb-panel) 100%
     );
-  border-color: var(--eb-stat-teal-line);
-  --stat-glow: var(--eb-stat-teal-glow);
+  border-color: var(--eb-stat-others-line);
+  --stat-glow: var(--eb-stat-others-glow);
+}
+/* eatbid 값 글자(숫자 카드의 eatbid 숫자). 색만으로 뜻을 말하지 않으므로 이름표가 함께 말한다. */
+@utility text-eatbid {
+  color: var(--eb-eatbid);
 }
 @utility stat-figure-glow {
   filter: drop-shadow(0 8px 12px var(--stat-glow, transparent));

@@ -15,6 +15,8 @@ export function usePreviewSearch() {
   const [count] = useQueryState('nf', previewSearchParsers.nf);
   const [state] = useQueryState('state', previewSearchParsers.state);
   const [long] = useQueryState('long', previewSearchParsers.long);
+  const [fig] = useQueryState('fig', previewSearchParsers.fig);
+  const [tile] = useQueryState('tile', previewSearchParsers.tile);
   const [picked, setPicked] = useQueryState(
     BUSINESS_IDS_SEARCH_KEY,
     businessIdsParser.withDefault([]).withOptions({ history: 'replace' })
@@ -29,6 +31,8 @@ export function usePreviewSearch() {
   return {
     state,
     long: long === '1',
+    figure: fig === '1',
+    tile,
     businesses,
     known,
     pickedBusinesses,

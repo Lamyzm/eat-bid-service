@@ -14,8 +14,11 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { FigureImage, type FigureArt } from '@/shared/ui/state-art';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
-/** 숫자 카드 색조다. 홈의 흰 카드는 색조를 쓰지 않고, 공고 상세 카드 넷이 칸마다 하나씩 쓴다(시안 `hue-b·v·a·t`). */
-export type StatHue = 'blue' | 'violet' | 'amber' | 'teal';
+/**
+ * 숫자의 뜻이다(2026-12-23 확정): `eatbid` 청록, `won` 실제 낙찰 호박, `mine` 내 사업장 파랑, `others` 다른 업체 회색. 공고 상세 색조 카드는 이 뜻의
+ * 색조를 깔고, eatbid 숫자는 어느 꼴에서나 청록 글자다. 뜻이 없는 칸은 흰 카드·글자 1이다. 색만으로 뜻을 말하지 않으므로 이름표가 함께 말한다.
+ */
+export type StatMeaning = 'eatbid' | 'won' | 'mine' | 'others';
 
 /**
  * 칸의 값이다. 숫자는 굴러가는 숫자 부품(`FlowNumber`)으로 그리고 표기는 `number-format`이 정한다. `name`은 숫자 자리에 이름이 서는 칸
@@ -45,10 +48,9 @@ export interface StatItem {
   readonly value: StatValue;
   /** 숫자 아래 보조 글 한 덩이다(두 줄까지). */
   readonly sub?: string;
-  readonly figure: FigureArt;
-  readonly hue: StatHue;
-  /** 숫자 뜻 색이다. eatbid 값은 파랑이다(홈 `eatbid 값이었다면 낙찰`). 색만으로 뜻을 말하지 않으므로 이름표가 함께 말한다. */
-  readonly tone?: 'plain' | 'eatbid';
+  /** 3D 그림이다. 없으면 그림 자리 없이 글이 칸 폭을 다 쓴다. */
+  readonly figure?: FigureArt;
+  readonly meaning?: StatMeaning;
   /** 사업장별 숫자다. 두 곳 이상일 때만 마우스를 올리거나 초점을 두면 팁으로 보인다. */
   readonly breakdown?: readonly StatBreakdownRow[];
   /** 누르면 갈 곳이다. 있는 칸만 누를 수 있는 판(`pressable`)이 된다. */
@@ -108,7 +110,7 @@ export function BreakdownTip({ rows }: { readonly rows: readonly StatBreakdownRo
 
 function ValueText({ item, size }: { readonly item: StatItem; readonly size: 'stat' | 'tile' }) {
   const { value } = item;
-  const color = item.tone === 'eatbid' ? 'text-brand-strong' : 'text-ink-1';
+  const color = item.meaning === 'eatbid' ? 'text-eatbid' : 'text-ink-1';
   if (value.kind === 'loading')
     return (
       <span className='text-stat'>
