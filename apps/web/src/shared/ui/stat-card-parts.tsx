@@ -58,7 +58,7 @@ export interface StatItem {
 }
 
 export const FOCUS =
-  'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+  'outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand';
 
 /** 팁이 열리는 숫자의 점선 밑줄(시안 `.kpi[tabindex] b`). 글 흐름 밖에 그려 팁이 있는 칸과 없는 칸의 줄 높이가 같다. */
 const TIP_HINT =
@@ -125,10 +125,12 @@ function ValueText({ item, size }: { readonly item: StatItem; readonly size: 'st
     );
   if (value.kind === 'name')
     return (
+      // 두 줄을 넘는 이름은 줄여 보이고, 마우스를 올리면 전체 이름이 뜬다(낭독기는 줄이지 않은 글을 읽는다). 그림이 없으면 오른쪽을 비우지 않는다.
       <span
+        title={value.text}
         className={cn(
           'line-clamp-2 font-bold break-keep text-stat-name',
-          size === 'tile' && 'pr-23',
+          size === 'tile' && item.figure !== undefined && 'pr-23',
           color
         )}
       >

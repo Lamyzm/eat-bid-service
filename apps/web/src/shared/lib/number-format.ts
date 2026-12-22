@@ -126,9 +126,17 @@ export function flowNumberFormat(kind: FlowNumberKind): FlowNumberFormat {
     case 'won':
       return { locales: 'ko-KR', format: { maximumFractionDigits: 0 }, suffix: '원' };
     case 'value-percent':
-      return { locales: 'ko-KR', format: { ...THREE_DECIMALS, roundingMode: 'halfExpand' }, suffix: '%' };
+      return {
+        locales: 'ko-KR',
+        format: { ...THREE_DECIMALS, roundingMode: 'halfExpand' },
+        suffix: '%'
+      };
     case 'bid-value-percent':
-      return { locales: 'ko-KR', format: { ...THREE_DECIMALS, roundingMode: 'trunc' }, suffix: '%' };
+      return {
+        locales: 'ko-KR',
+        format: { ...THREE_DECIMALS, roundingMode: 'trunc' },
+        suffix: '%'
+      };
   }
 }
 

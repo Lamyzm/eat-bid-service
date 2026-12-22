@@ -60,7 +60,7 @@ export function PanelHeading({
         <Link
           href={more.href}
           aria-label={`${title} ${moreLabel} 보기`}
-          className='pressable inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-0.5 rounded-focus px-1 text-label font-semibold text-brand-strong outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
+          className='pressable inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-0.5 rounded-focus px-1 text-label font-semibold text-brand-strong outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand'
         >
           {moreLabel}
           <Icons.chevronRight aria-hidden className='size-4' />

@@ -132,7 +132,7 @@ export function PreviewFrame({
         aside={
           <Link
             href='/preview/parts'
-            className='inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-focus text-brand-strong outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
+            className='inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-focus text-brand-strong outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand'
           >
             <Icons.chevronLeft aria-hidden className='size-4' />
             부품 목록

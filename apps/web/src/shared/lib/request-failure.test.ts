@@ -22,9 +22,9 @@ describe('요청 실패 갈래', () => {
   });
 
   test('감싸지 않은 TypeError는 우리 코드 결함이라 끊김이 아니라 모름이다', () => {
-    expect(classifyRequestFailure(new TypeError("Cannot read properties of undefined (reading 'x')"))).toBe(
-      'unknown'
-    );
+    expect(
+      classifyRequestFailure(new TypeError("Cannot read properties of undefined (reading 'x')"))
+    ).toBe('unknown');
   });
 
   test('status로 세션 없음·잠시 뒤·상류 장애·거절을 가른다', () => {

@@ -3,6 +3,7 @@
  * PDR-0036 결정 3, #1177). 화면 글은 여기서 한 번 짓고 부품은 그리기만 한다.
  */
 import { formatCount } from '@/shared/lib/number-format';
+import { togglePick } from '@/shared/lib/pick-order';
 
 /**
  * 고르기의 두 쓰임이다. `account`는 홈·결과 — 계정의 사업장을 좁혀 보며 맨 위 `전체 사업장`이 기본값이다. `auction`은 공고 상세 — 이 공고에
@@ -91,9 +92,7 @@ export function pendingOnOpen(
 
 /** 줄 하나를 누른 뒤의 체크다. 새로 고른 곳은 끝에 붙어 고른 차례가 남는다. */
 export function togglePending(pending: readonly string[], businessId: string): readonly string[] {
-  return pending.includes(businessId)
-    ? pending.filter((id) => id !== businessId)
-    : [...pending, businessId];
+  return togglePick(pending, businessId);
 }
 
 /** `전체 사업장` 줄을 누른 뒤의 체크다. 모두 체크돼 있으면 모두 풀고, 아니면 목록 차례로 모두 고른다. */

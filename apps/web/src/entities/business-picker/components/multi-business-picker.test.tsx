@@ -51,7 +51,7 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     expect(rows).toHaveLength(13);
     expect(rows[0]?.textContent).toBe('전체 사업장12곳');
     expect(rows.every((row) => row.getAttribute('aria-checked') === 'true')).toBe(true);
-    expect(within(dialog).getAllByText('기록 없음')).toHaveLength(9);
+    expect(within(within(dialog).getByRole('listbox')).getAllByText('기록 없음')).toHaveLength(9);
     expect(within(dialog).getByText('12곳 선택')).toBeTruthy();
   });
 
@@ -60,7 +60,7 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     await userEvent.click(screen.getByRole('button', { name: /전체 사업장/ }));
     await userEvent.keyboard('축산');
     const dialog = screen.getByRole('dialog');
-    expect(options(dialog).map((row) => row.textContent?.replace('기록 없음', ''))).toEqual([
+    expect(options(dialog).map((row) => row.textContent?.replace(', 기록 없음', ''))).toEqual([
       '동원축산',
       '오뚜기축산',
       '부경축산'
@@ -164,8 +164,8 @@ describe('여러 곳 사업장 고르기(공고 상세)', () => {
     expect(within(dialog).getByText('1곳 선택')).toBeTruthy();
     const names = options(dialog).map((row) => row.textContent);
     expect(names.slice(0, 3)).toEqual([
-      '청솔푸드이 공고에 넣음',
-      '오뚜기축산이 공고에 넣음',
+      '청솔푸드, 이 공고에 넣음',
+      '오뚜기축산, 이 공고에 넣음',
       '동원축산'
     ]);
     expect(names.some((name) => name?.includes('전체 사업장'))).toBe(false);

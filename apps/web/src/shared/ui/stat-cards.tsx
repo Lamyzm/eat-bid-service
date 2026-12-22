@@ -37,7 +37,8 @@ function ghostOf(item: StatItem): StatItem {
 }
 
 /**
- * 실패 덩이다. 카드 높이(색조 150·홈 약 175)에는 그림 있는 가운데 덩이(약 186)가 들지 않아 그림 없는 덩이(제목·`다시 시도`)를 카드 가운데에 둔다.
+ * 실패 덩이다. 숫자 카드 높이(색조 카드는 자리가 정하는 136~150, 홈 약 175)에는 그림 있는 가운데 덩이(약 186)가 들지 않아 그림 없는 덩이(제목·
+ * `다시 시도`)를 카드 가운데에 둔다.
  */
 function FailureOverlay({ failure }: { readonly failure: NonNullable<StatCardsProps['failure']> }) {
   return (

@@ -60,6 +60,7 @@ export function ChipSelectPreview() {
           <div className='flex flex-wrap items-center gap-2'>
             <ChipSelect
               label='품목'
+              noun='품목'
               triggerText={`품목 ${labelOf(ITEMS, item)}`}
               options={ITEMS}
               value={item}
@@ -68,6 +69,7 @@ export function ChipSelectPreview() {
             />
             <ChipSelect
               label='업체 수'
+              noun='항목'
               triggerText={
                 firmCount === 'all' ? '업체 수' : `업체 ${labelOf(FIRM_COUNTS, firmCount)}`
               }
@@ -87,6 +89,7 @@ export function ChipSelectPreview() {
               multiple
               align='end'
               label='업체'
+              noun='업체'
               triggerText={firmText}
               options={firmOptions}
               value={

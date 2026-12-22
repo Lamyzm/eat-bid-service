@@ -33,6 +33,7 @@ function renderSingle(value = 'gn', changed = false) {
   const screen = render(
     <ChipSelect
       label='비교 지역'
+      noun='지역'
       triggerText={`비교 ${REGIONS.find((option) => option.value === value)?.label ?? ''}`}
       options={REGIONS}
       value={value}
@@ -49,6 +50,7 @@ function renderMulti(value: readonly string[] = ['101'], options = TWELVE) {
     <ChipSelect
       multiple
       label='업체'
+      noun='업체'
       triggerText={`업체 ${value.length}곳`}
       options={options}
       value={value}
@@ -116,7 +118,12 @@ describe('칩 펼침(여러 개 고르기)', () => {
     const dialog = screen.getByRole('dialog', { name: '업체' });
     expect(rows(dialog)).toHaveLength(12);
     expect(within(dialog).getByText('1곳 선택')).toBeTruthy();
-    expect(within(dialog).getByRole('listbox').getAttribute('aria-multiselectable')).toBe('true');
+    // 고름은 줄의 aria-checked가 말한다. cmdk의 aria-selected(가리킨 줄)와 부딪히지 않게 목록에 aria-multiselectable을 두지 않는다.
+    const listbox = within(dialog).getByRole('listbox');
+    expect(listbox.getAttribute('aria-multiselectable')).toBeNull();
+    expect(listbox.getAttribute('aria-label')).toBe('업체');
+    expect(rows(dialog)[0]?.getAttribute('aria-checked')).toBe('true');
+    expect(rows(dialog)[1]?.getAttribute('aria-checked')).toBe('false');
     for (const row of rows(dialog)) {
       expect(row.querySelector('.invisible')).toBeNull();
     }
@@ -168,7 +175,7 @@ describe('칩 펼침(여러 개 고르기)', () => {
       '부경축산'
     ]);
     await userEvent.keyboard('{Backspace}{Backspace}없는이름');
-    expect(within(dialog).getByRole('status').textContent).toBe('검색 결과가 없어요');
+    expect(within(dialog).getByRole('status').textContent).toBe('맞는 업체가 없어요');
   });
 
   test('업체 1곳: 줄 하나로 열리고, 고를 것이 없으면 칩을 그리지 않는다', async () => {

@@ -2,7 +2,6 @@
  * @module 책임: 칩·고르기 단추 아래에 뜨는 펼침 한 꼴(시안 `.pp`)의 조각 — 제목 줄, 줄 꼴, 끝 동그라미 체크, `초기화 · 적용` 줄 — 을 한 곳에 두어
  * 칩 펼침(`ChipSelect`)과 공고 상세 사업장 고르기가 같은 모양으로 그리게 한다(#1177).
  */
-import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
@@ -22,9 +21,20 @@ export const PICK_PANEL =
 export const PICK_ROW =
   'h-10 cursor-pointer gap-2 rounded-row px-2 py-0 text-control font-medium text-ink-1 active:bg-line! data-[selected=false]:bg-transparent!';
 
-/** 펼침 목록 판(시안 `.pp-b`: 안쪽 8, 최대 328에서 스크롤). 스크롤 막대는 아래 줄이 더 있다는 유일한 표시라 선 2 색으로 한 단 진하다. */
+/**
+ * 펼침 목록 판(시안 `.pp-b`: 안쪽 8, 최대 400에서 스크롤 — 같은 파일 뒤 줄의 400이 앞 줄 328을 덮는다). 스크롤 막대는 아래 줄이 더 있다는 유일한
+ * 표시라 선 2 색으로 한 단 진하다.
+ */
 export const PICK_LIST =
-  'max-h-82 min-h-0 overscroll-contain p-2 [&::-webkit-scrollbar-thumb]:bg-line-2';
+  'max-h-100 min-h-0 overscroll-contain p-2 [scrollbar-gutter:stable] [&::-webkit-scrollbar-thumb]:bg-line-2';
+
+/**
+ * 펼침 폭 받침이다. 고를 것 전부를 같은 줄 꼴로 보이지 않게(높이 0) 그려 판 폭(`w-max`)이 늘 가장 긴 줄에 맞는다 — 판 폭이 지금 보이는 줄로만
+ * 정해지면 찾기 칸에 글자를 넣을 때마다 판이 줄어 찾기 칸이 손 밑에서 움직인다(2회차 리뷰, 화면 고정 규칙). 크기를 JS로 재지 않는다. 목록과 같은
+ * 스크롤 막대 자리(`scrollbar-gutter`)를 잡아 막대가 생기고 사라져도 폭이 같다.
+ */
+export const PICK_SIZER =
+  'pointer-events-none invisible h-0 shrink-0 overflow-y-hidden [scrollbar-gutter:stable]';
 
 /** 끝 동그라미 체크(시안 `.ci`). 줄의 `aria-checked`가 뜻을 말하므로 꾸밈이다. `hidden`은 하나 고르기에서 고르지 않은 줄의 빈 자리다. */
 export function PickCheck({
@@ -61,17 +71,12 @@ export function PickHead({ title, count }: { readonly title: string; readonly co
   );
 }
 
-/** 목록 안 묶음 머리(시안 `.pp-g`: 32·13/600, 글이 바닥에 붙는다). */
-export function PickGroup({ children }: { readonly children: ReactNode }) {
-  return (
-    <div
-      role='presentation'
-      className='flex h-8 items-end px-2 pb-1 text-table font-semibold text-ink-3'
-    >
-      {children}
-    </div>
-  );
-}
+/**
+ * 목록 안 묶음(시안 `.pp-g`: 머리 32·13/600, 글이 바닥에 붙는다). `CommandGroup`에 준다 — cmdk 묶음은 머리를 묶음 이름으로 읽혀
+ * 목록 안에 역할 없는 글을 두지 않는다(2회차 리뷰).
+ */
+export const PICK_GROUP =
+  'p-0 **:[[cmdk-group-heading]]:flex **:[[cmdk-group-heading]]:h-8 **:[[cmdk-group-heading]]:items-end **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:pt-0 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-table **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:text-ink-3';
 
 /** 여러 개 고르기의 아래 줄(시안 `.pp-f`): 왼쪽 `초기화`(없을 수 있다), 오른쪽 `적용`. 고른 것이 없으면 `적용`을 막는다. */
 export function PickFoot({

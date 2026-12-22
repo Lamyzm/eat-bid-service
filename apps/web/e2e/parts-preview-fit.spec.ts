@@ -93,6 +93,13 @@ async function overflows(page: Page): Promise<readonly Overflow[]> {
 async function open(page: Page, path: string) {
   await page.goto(path);
   await page.waitForLoadState('networkidle');
+  // 글꼴이 늦게 들어오면 글 폭·줄 수가 바뀐다. 다 들어온 뒤에 잰다.
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+}
+
+/** 같은 줄 값끼리 1px 안에 있는지 본다(소수 반올림 경계에서 흔들리지 않게). */
+function withinOnePixel(values: readonly number[]): boolean {
+  return Math.max(...values) - Math.min(...values) <= TOLERANCE_PIXELS;
 }
 
 test.use({ viewport: VIEWPORT });
@@ -145,16 +152,91 @@ test('숫자 카드: 이름표가 두 줄로 꺾인 카드가 있어도 같은 �
     await open(page, `/preview/parts/stat-cards?long=1&nf=12&tile=${tile}`);
     const bottoms = await page
       .locator('[data-slot="stat-cards"][data-layout="tiles"] .text-stat.font-extrabold')
-      .evaluateAll((elements) =>
-        elements.map((element) => Math.round(element.getBoundingClientRect().bottom))
-      );
+      .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().bottom));
     expect(bottoms.length).toBeGreaterThan(1);
-    expect(new Set(bottoms).size).toBe(1);
+    expect(withinOnePixel(bottoms)).toBe(true);
   }
   const joined = await page
     .locator('[data-slot="stat-cards"][data-layout="joined"] .text-stat.font-extrabold')
-    .evaluateAll((elements) =>
-      elements.map((element) => Math.round(element.getBoundingClientRect().bottom))
+    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().bottom));
+  expect(withinOnePixel(joined)).toBe(true);
+});
+
+test('숫자 카드: 그림이 없으면 1366에서 긴 업체 이름이 두 줄 안에 다 보인다', async ({ page }) => {
+  await open(page, '/preview/parts/stat-cards?long=1&nf=12&fig=0&tile=150');
+  const clipped = await page
+    .locator('.text-stat-name')
+    .evaluateAll(
+      (elements) =>
+        elements.filter((element) => element.scrollHeight > element.clientHeight + 1).length
     );
-  expect(new Set(joined).size).toBe(1);
+  expect(clipped).toBe(0);
+});
+
+test('숫자 카드: 읽는 중·다 읽음·빈 칸·실패의 카드 높이가 같다(흔들림 0)', async ({ page }) => {
+  for (const tile of ['150', '136'] as const) {
+    const heights: Record<string, number[]> = {};
+    for (const state of ['loading', 'ready', 'empty', 'failed'] as const) {
+      await open(page, `/preview/parts/stat-cards?nf=12&tile=${tile}&state=${state}`);
+      heights[state] = await page
+        .locator('[data-slot="stat-cards"]')
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getBoundingClientRect().height)
+        );
+    }
+    const [joined, tiles] = [0, 1].map((index) =>
+      Object.values(heights).map((values) => values[index] ?? 0)
+    );
+    expect(withinOnePixel(joined ?? [])).toBe(true);
+    expect(withinOnePixel(tiles ?? [])).toBe(true);
+  }
+});
+
+test('펼침 판 폭은 찾는 동안 그대로다(찾기 칸이 손 밑에서 움직이지 않는다)', async ({ page }) => {
+  const cases = [
+    ['/preview/parts/chip-select?long=1&nf=12', /^업체:/, '동원'],
+    ['/preview/parts/business-picker?long=1&nf=12', /사업장 고르기, 전체 사업장/, '농']
+  ] as const;
+  for (const [path, trigger, query] of cases) {
+    await open(page, path);
+    await page.getByRole('button', { name: trigger }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const before = await dialog.evaluate((element) => element.getBoundingClientRect().width);
+    await page.keyboard.type(query);
+    await expect(page.getByRole('option').first()).toBeVisible();
+    const after = await dialog.evaluate((element) => element.getBoundingClientRect().width);
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(TOLERANCE_PIXELS);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test('키보드 초점: 칩·고르기 단추·숫자 칸 링크·판 머리 링크에 초점 고리가 그려진다', async ({
+  page
+}) => {
+  const cases = [
+    ['/preview/parts/chip-select?nf=12', page.getByRole('button', { name: /^품목:/ })],
+    ['/preview/parts/business-picker?nf=12', page.getByRole('button', { name: /사업장 고르기, / })],
+    [
+      '/preview/parts/stat-cards?nf=12',
+      page.locator('[data-slot="stat-cards"][data-layout="joined"] a').first()
+    ],
+    ['/preview/parts/panel-heading', page.locator('[data-slot="panel-heading"] a').first()]
+  ] as const;
+  for (const [path, target] of cases) {
+    await open(page, path);
+    await target.focus();
+    const ring = await target.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        visible: element.matches(':focus-visible'),
+        style: style.outlineStyle,
+        width: style.outlineWidth
+      };
+    });
+    expect(ring.visible, path).toBe(true);
+    expect(ring.style, path).not.toBe('none');
+    expect(ring.width, path).not.toBe('0px');
+  }
 });

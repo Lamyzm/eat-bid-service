@@ -4,9 +4,10 @@
  */
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { usePendingPick } from '@/shared/lib/use-pending-pick';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { PICK_PANEL } from '@/shared/ui/pick-panel';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -39,7 +40,7 @@ export interface MultiBusinessPickerProps {
 
 // 단추(시안 `.fpk-b`): 40·선 1px·반경 10·15/700. 펼쳤을 때 글자 1 색 테두리 2겹(선 1px + 고리 1px)으로 열린 단추를 보인다.
 const TRIGGER =
-  'flex h-10 cursor-pointer items-center gap-2 rounded-cta border border-line bg-panel pr-3 pl-3.5 text-control font-bold text-ink-1 outline-none transition-colors hover:border-line-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-expanded:border-ink-1 aria-expanded:ring-1 aria-expanded:ring-ink-1 [&>svg:last-child]:size-4 [&>svg:last-child]:text-ink-2';
+  'flex h-10 cursor-pointer items-center gap-2 rounded-cta border border-line bg-panel pr-3 pl-3.5 text-control font-bold text-ink-1 outline-hidden transition-colors hover:border-line-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand aria-expanded:border-ink-1 aria-expanded:ring-1 aria-expanded:ring-ink-1 [&>svg:last-child]:size-4 [&>svg:last-child]:text-ink-2';
 
 const TRIGGER_WIDTH = {
   account: 'min-w-49 max-w-70',
@@ -70,11 +71,18 @@ export function MultiBusinessPicker({
   marker,
   className
 }: MultiBusinessPickerProps) {
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState<readonly string[]>([]);
-  const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const ordered = orderPickerBusinesses(mode, businesses);
+  const pick = usePendingPick<readonly string[]>({
+    start: () => pendingOnOpen(mode, value, ordered),
+    commit: (next) => {
+      const applied = appliedOnClose(mode, next, ordered);
+      const changed =
+        applied !== null &&
+        (applied.length !== value.length || applied.some((id, index) => id !== value[index]));
+      if (changed) onChange(applied);
+    }
+  });
   const [only] = businesses;
 
   if (only === undefined || (mode === 'account' && businesses.length === 1)) return null;
@@ -82,27 +90,8 @@ export function MultiBusinessPicker({
 
   const trigger = pickerTriggerText(mode, value, ordered);
 
-  function commit(next: readonly string[]) {
-    const applied = appliedOnClose(mode, next, ordered);
-    const changed =
-      applied !== null &&
-      (applied.length !== value.length || applied.some((id, index) => id !== value[index]));
-    if (changed) onChange(applied);
-  }
-
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next, details) => {
-        if (next) {
-          setPending(pendingOnOpen(mode, value, ordered));
-          setQuery('');
-        } else if (details.reason !== 'escape-key') {
-          commit(pending);
-        }
-        setOpen(next);
-      }}
-    >
+    <Popover open={pick.open} onOpenChange={pick.onOpenChange}>
       <PopoverTrigger appearance='bare' className={cn(TRIGGER, TRIGGER_WIDTH[mode], className)}>
         {mode === 'account' ? <span className='sr-only'>사업장 고르기, </span> : null}
         {trigger.lead === null ? null : (
@@ -127,18 +116,17 @@ export function MultiBusinessPicker({
         <BusinessPickList
           mode={mode}
           businesses={ordered}
-          pending={pending}
-          query={query}
-          onQueryChange={setQuery}
-          onToggle={(businessId) => setPending((current) => togglePending(current, businessId))}
-          onToggleAll={() => setPending((current) => toggleAllPending(current, ordered))}
-          onApply={() => {
-            commit(pending);
-            setOpen(false);
-          }}
+          pending={pick.pending}
+          query={pick.query}
+          onQueryChange={pick.setQuery}
+          onToggle={(businessId) =>
+            pick.setPending((current) => togglePending(current, businessId))
+          }
+          onToggleAll={() => pick.setPending((current) => toggleAllPending(current, ordered))}
+          onApply={pick.apply}
           onReset={
             mode === 'auction' && resetValue !== undefined
-              ? () => setPending(resetValue)
+              ? () => pick.setPending(resetValue)
               : undefined
           }
           marker={marker}

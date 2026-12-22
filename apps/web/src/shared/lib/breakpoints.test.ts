@@ -4,9 +4,15 @@ import { readFileSync } from 'node:fs';
 import { atLeastQuery, belowQuery, BREAKPOINT_PX } from './breakpoints';
 
 // CSS를 파싱하지 않고 `--breakpoint-<이름>: <숫자>px` 줄만 뽑는다. 목적은 두 원천의 drift 검출이다.
-const themeSource = readFileSync(new URL('../../styles/tokens/breakpoints.css', import.meta.url), 'utf8');
+const themeSource = readFileSync(
+  new URL('../../styles/tokens/breakpoints.css', import.meta.url),
+  'utf8'
+);
 const cssBreakpointPx = Object.fromEntries(
-  [...themeSource.matchAll(/--breakpoint-([a-z0-9]+):\s*(\d+)px/g)].map(([, name, px]) => [name, Number(px)])
+  [...themeSource.matchAll(/--breakpoint-([a-z0-9]+):\s*(\d+)px/g)].map(([, name, px]) => [
+    name,
+    Number(px)
+  ])
 );
 
 describe('화면 폭 경계의 원천 일치', () => {

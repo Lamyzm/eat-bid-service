@@ -22,7 +22,7 @@ export default function PartsPreviewIndexPage() {
             <Card variant='kit' className='h-full'>
               <Link
                 href={part.href}
-                className='flex h-full cursor-pointer items-center gap-4 px-5 py-4 outline-none pressable hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand'
+                className='flex h-full cursor-pointer items-center gap-4 px-5 py-4 outline-hidden pressable hover:bg-press focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-brand'
               >
                 <span className='grid min-w-0 flex-1 gap-1'>
                   <span className='text-heading font-bold text-ink-1'>{part.title}</span>

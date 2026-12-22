@@ -11,7 +11,14 @@ import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { Command, CommandInput, CommandItem, CommandList } from '@/shared/ui/command';
 import { Icons } from '@/shared/ui/icons';
-import { PICK_LIST, PICK_ROW, PickCheck, PickFoot, PickHead } from '@/shared/ui/pick-panel';
+import {
+  PICK_LIST,
+  PICK_ROW,
+  PICK_SIZER,
+  PickCheck,
+  PickFoot,
+  PickHead
+} from '@/shared/ui/pick-panel';
 
 import {
   pendingCountText,
@@ -73,6 +80,36 @@ const ROW = {
 // 제 얇은 막대를 그리므로 의사 요소 바탕만 바꾼다.
 const LIST_SCROLL = '[&::-webkit-scrollbar-thumb]:bg-line-2';
 
+/** 줄 안의 체크·표지·이름·짧은 말이다. 목록 줄과 폭 받침이 같은 꼴로 그린다. `order`는 고른 차례이고 고르지 않았으면 -1이다. */
+function RowBody({
+  mode,
+  business,
+  order,
+  marker
+}: {
+  readonly mode: PickerMode;
+  readonly business: PickerBusiness;
+  readonly order: number;
+  readonly marker?: (order: number | null) => ReactNode;
+}) {
+  const checked = order >= 0;
+  const tag = pickerTag(mode, business);
+  return (
+    <>
+      {mode === 'account' ? <SquareCheck state={checked ? 'on' : 'off'} /> : null}
+      {marker?.(checked ? order : null)}
+      <span className='min-w-0 flex-1 truncate'>{business.name}</span>
+      {tag === null ? null : (
+        <span className='shrink-0 text-table font-medium text-ink-3'>
+          <span className='sr-only'>, </span>
+          {tag}
+        </span>
+      )}
+      {mode === 'account' ? null : <PickCheck on={checked} />}
+    </>
+  );
+}
+
 export function BusinessPickList({
   mode,
   businesses,
@@ -114,9 +151,14 @@ export function BusinessPickList({
           onValueChange={onQueryChange}
         />
         <CommandList
-          aria-multiselectable
+          label='사업장'
           className={cn(
-            account ? cn('max-h-80 min-h-0 overscroll-contain p-1.5', LIST_SCROLL) : PICK_LIST
+            account
+              ? cn(
+                  'max-h-80 min-h-0 overscroll-contain p-1.5 [scrollbar-gutter:stable]',
+                  LIST_SCROLL
+                )
+              : PICK_LIST
           )}
         >
           {account && query.trim() === '' ? (
@@ -134,25 +176,17 @@ export function BusinessPickList({
           ) : null}
           {shown.map((business) => {
             const order = pending.indexOf(business.businessId);
-            const checked = order >= 0;
-            const tag = pickerTag(mode, business);
             return (
               <CommandItem
                 key={business.businessId}
                 value={business.businessId}
                 indicator={false}
-                aria-checked={checked}
-                data-checked={checked}
+                aria-checked={order >= 0}
+                data-checked={order >= 0}
                 onSelect={() => onToggle(business.businessId)}
                 className={ROW[mode]}
               >
-                {account ? <SquareCheck state={checked ? 'on' : 'off'} /> : null}
-                {marker?.(checked ? order : null)}
-                <span className='min-w-0 flex-1 truncate'>{business.name}</span>
-                {tag === null ? null : (
-                  <span className='shrink-0 text-table font-medium text-ink-3'>{tag}</span>
-                )}
-                {account ? null : <PickCheck on={checked} />}
+                <RowBody mode={mode} business={business} order={order} marker={marker} />
               </CommandItem>
             );
           })}
@@ -167,6 +201,21 @@ export function BusinessPickList({
           {shown.length === 0 ? '맞는 사업장이 없어요' : ''}
         </p>
       </Command>
+      {/* 펼침 폭 받침: 모든 줄을 보이지 않게 그려 찾는 동안 판 폭이 줄지 않는다(`PICK_SIZER`). */}
+      <div aria-hidden className={cn(PICK_SIZER, account ? 'px-1.5' : 'px-2')}>
+        {account ? (
+          <div className={cn('flex items-center font-bold', ROW.account)}>
+            <SquareCheck state='on' />
+            <span>전체 사업장</span>
+            <span className='text-table'>{formatCount(businesses.length, '곳')}</span>
+          </div>
+        ) : null}
+        {businesses.map((business) => (
+          <div key={business.businessId} className={cn('flex items-center', ROW[mode])}>
+            <RowBody mode={mode} business={business} order={0} marker={marker} />
+          </div>
+        ))}
+      </div>
       {account ? (
         <div className='flex shrink-0 items-center justify-between gap-2 border-t border-line pt-2 pr-2.5 pb-2.5 pl-3.5'>
           <span className='text-table text-ink-3'>{countText}</span>

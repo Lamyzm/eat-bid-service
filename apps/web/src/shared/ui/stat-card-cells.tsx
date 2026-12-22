@@ -173,7 +173,7 @@ export function Tile({ item, ghost = false, className }: CellProps) {
         <SubText
           item={item}
           tinted={item.meaning !== undefined}
-          className='row-start-4 mt-1 truncate'
+          className='row-start-4 mt-1 min-h-[1lh] truncate'
         />
       </span>
     </CellShell>
