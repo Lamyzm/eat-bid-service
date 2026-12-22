@@ -74,7 +74,7 @@
        - 구조 변경: 없음 — 까닭
      아니면 구현하지 않은 새 서브에이전트가 .agents/skills/eatbid-component-design/SKILL.md "구조 리뷰"대로 보고 채운다.
      칸마다 통과·고침·해당 없음 — 까닭으로 시작하고, 지적에는 근거 카드 ID(FF-…)를 함께 적는다.
-     폴더를 지울 때 고칠 바깥 파일: 바꾼 일 폴더를 바깥에서 가져다 쓰는 파일 수를 `N곳`으로. `pnpm report:web-complexity -- --folders <폴더>`가 센다.
+     폴더를 지울 때 고칠 바깥 파일: 바꾼 일 폴더를 바깥에서 가져다 쓰는 파일 수(조립 포함)를 `N곳`으로. `pnpm report:web-complexity -- --folders <폴더>`가 센다.
      읽은 것: eatbid-component-design, ext-toss-frontend-fundamentals, vercel-composition-patterns 셋 모두. -->
 
 - 리뷰어:

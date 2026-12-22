@@ -50,8 +50,14 @@ const STRUCTURE_SKILLS = ["eatbid-component-design", "ext-toss-frontend-fundamen
 const BRIEF_LABEL = "구조 변경";
 const BRIEF_NONE = /^없음/u;
 
-/** `git diff`에 넘기는 인자. 줄마다 어느 파일의 더한 줄인지만 알면 되므로 문맥 줄 없이 받고, 옮긴 파일도 새 파일로 센다. */
-export const STRUCTURE_DIFF_ARGS = ["-c", "core.quotepath=off", "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff"];
+/**
+ * `git diff`에 넘기는 인자. 줄마다 어느 파일의 더한 줄인지만 알면 되므로 문맥 줄 없이 받고, 옮긴 파일도 새 파일로 센다. 경로 머리 `a/`·`b/`를
+ * 못 박는 것은 개인 git 설정(`diff.noprefix`)이 머리를 없애면 바뀐 파일을 하나도 못 찾아 한 줄 기록이 늘 통과하기 때문이다.
+ */
+export const STRUCTURE_DIFF_ARGS = [
+  ...["-c", "core.quotepath=off", "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff"],
+  ...["--src-prefix=a/", "--dst-prefix=b/"],
+];
 export const STRUCTURE_DIFF_PATHS = ["--", "apps/web/src", "apps/extension/src"];
 
 export function isStructurePath(path) {
@@ -63,21 +69,25 @@ export function isStructurePath(path) {
 const NOT_STRUCTURE_LINE = /^\s*(\/\/|\/\*|\*|\{\/\*)|^import \{ cn \} from /u;
 
 /**
- * 부품의 짜임을 바꾸는 줄의 꼴. 글자·클래스·속성 값만 바꾼 줄은 어디에도 걸리지 않아야 한다. 맞은 글자(`match[0]`)가 그 줄의 정체라서,
- * 같은 글자를 지우고 다시 더한 줄은 바뀐 것으로 보지 않는다 — 훅은 이름까지, 상수는 `=` 앞까지만 맞춰 인자나 값만 바꾼 줄을 넘긴다.
+ * 부품의 짜임을 바꾸는 줄의 꼴. 맞은 글자(`match[0]`)로 줄을 구분해, 같은 글자를 지우고 다시 더한 줄은 바뀐 것으로 보지 않는다 — 훅은
+ * 이름까지, 상수는 `=` 앞까지만 맞춰 인자나 값만 바꾼 줄을 넘긴다.
+ *
+ * 줄 하나씩 글자로만 보므로 완전하지 않다. 한 줄짜리 화살표 함수 안의 글자나 prop 기본값을 고치면 구조를 안 바꿨어도 걸리고(칸을 채우면
+ * 된다), 한 파일 안에서 훅을 다른 부품으로 옮긴 것은 놓친다(리뷰어가 본다).
  */
 const STRUCTURE_LINES = [
   { why: "client 경계", pattern: /^["']use (client|server)["']/u },
   { why: "import·export", pattern: /^export\s+const\s+\w+(?=[^=]*=(?!.*=>))|^(import|export)\b.*$/u },
-  { why: "import·export", pattern: /^(type\s+)?([A-Z]\w*|use[A-Z]\w*),$/u },
+  { why: "import·export", pattern: /^(type\s+)?([A-Z]\w*|use[A-Z]\w*),$|^\}\s*from\s.*$|\bimport\([^)]*\)/u },
   { why: "훅 호출", pattern: /\buse([A-Z]\w*)?(?=\s*(<[^()]*>)?\()/u },
   { why: "context", pattern: /\bcreateContext\b/u },
   { why: "함수·부품 선언", pattern: /^(async\s+)?function\s+\w.*$|^const\s+\w+[^=]*=\s*(async\s*)?(\([^)]*\)[^=]*=>|\w+\s*=>|\(\{$).*$/u },
+  { why: "함수·부품 선언", pattern: /^(export\s+)?const\s+\w+[^=]*=\s*(?!use[A-Z])\w+(<.*>)?\((async\s+)?(function\b|\().*$/u },
   { why: "자료형 선언", pattern: /^(type|interface)\s+[A-Z].*$/u },
   { why: "props", pattern: /^(readonly\s+)?(?!(case|default)\b)\w+\??\s*:\s*[^;]+;$/u },
 ];
 
-/** diff 조각에서 `sign`(`+`·`-`)으로 시작하는 줄 가운데 짜임에 관한 것만 까닭과 정체로 옮긴다. */
+/** diff 조각에서 `sign`(`+`·`-`)으로 시작하는 줄 가운데 짜임에 관한 것만 까닭과 그 줄을 구분하는 글자로 옮긴다. */
 function structureLines(hunks, sign) {
   return hunks
     .split("\n")
@@ -118,9 +128,14 @@ export function structuralSignals(diff) {
   return signals;
 }
 
-/** GitHub이 화면에 그리지 않는 주석을 걷는다. 템플릿 설명 안의 스킬 이름과 칸 이름을 답으로 읽지 않게 한다. */
+/**
+ * GitHub이 화면에 그리지 않는 주석을 걷는다. 템플릿 설명 안의 스킬 이름과 칸 이름을 답으로 읽지 않게 한다. 코드로 적은 `<!--`는 화면에
+ * 보이는 글이라 주석의 시작으로 읽지 않는다 — 읽으면 그 뒤의 절이 통째로 사라진다.
+ */
 function withoutComments(body) {
-  return String(body ?? "").replace(/<!--[\s\S]*?-->/gu, "").replace(/^ {0,3}<!--[\s\S]*/mu, "");
+  return String(body ?? "")
+    .replace(/<!--[\s\S]*?-->|```[\s\S]*?```|`[^`\n]*`/gu, (found) => (found.startsWith("<!--") ? "" : found.replaceAll("<!--", "")))
+    .replace(/^ {0,3}<!--[\s\S]*/mu, "");
 }
 
 /** `- 라벨:` 줄부터 다음 최상위 목록·머리 앞까지의 글. 목록을 안으로 접어 적은 값도 읽는다. */
@@ -144,12 +159,23 @@ function briefProblems({ brief, diff }) {
   );
 }
 
-function fullProblems({ section, fields }) {
+/** 일곱 칸을 모두 `해당 없음`으로 적은 기록은 `구조 변경: 없음`과 같은 말이라 같은 diff로 대조한다. 안 그러면 한 줄이 막혔을 때의 샛길이 된다. */
+function allSkippedProblems({ fields, diff }) {
+  if (!STRUCTURE_LABELS.every((label) => /^해당 없음/u.test(fields.get(label) ?? ""))) return [];
+  if (diff === null) return ["diff를 읽지 못해 일곱 칸이 모두 `해당 없음`인 기록이 맞는지 볼 수 없습니다."];
+  return structuralSignals(diff).map(
+    ({ path, why }) =>
+      `일곱 칸이 모두 \`해당 없음\`이지만 ${path}에 구조가 바뀐 줄이 있습니다(${why}). 그 변경을 본 칸에는 \`통과\`나 \`고침\`을 적으세요.`,
+  );
+}
+
+function fullProblems({ section, fields, diff }) {
   const problems = reviewerProblems({ fields, section, roundsLabel: "회차" });
   for (const label of STRUCTURE_LABELS) {
     const problem = verdictProblem(label, fields.get(label));
     if (problem) problems.push(problem);
   }
+  problems.push(...allSkippedProblems({ fields, diff }));
 
   const outside = String(fields.get(OUTSIDE_FILES_LABEL) ?? "");
   if (/^(통과|고침)/u.test(outside) && !/\d+\s*곳/u.test(outside)) {
@@ -185,7 +211,7 @@ export function judgeStructureReview({ changedPaths = [], body = "", diff = null
   const fields = readFields(section);
   const brief = fields.get(BRIEF_LABEL);
   const onlyBrief = brief !== undefined && !STRUCTURE_LABELS.some((label) => meaningful(fields.get(label)));
-  const problems = onlyBrief ? briefProblems({ brief, diff }) : fullProblems({ section, fields });
+  const problems = onlyBrief ? briefProblems({ brief, diff }) : fullProblems({ section, fields, diff });
   return { applies: true, ok: problems.length === 0, structurePaths, problems };
 }
 
@@ -219,6 +245,14 @@ function main() {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
   const number = event.pull_request.number;
 
+  const range = ["HEAD^1", "HEAD"];
+  const changedPaths = git(["-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", ...range]).split(/\r?\n/u).filter(Boolean);
+  // 부품을 안 바꾼 PR은 여기서 끝낸다. 게이트 시각을 읽는 GitHub 호출이 실패해도 상관없는 PR까지 막히지 않는다.
+  if (!changedPaths.some(isStructurePath)) {
+    process.stdout.write(`${describeStructureVerdict(judgeStructureReview({ changedPaths }))}\n`);
+    return;
+  }
+
   const gateMergedAt = gh(["api", `repos/${repository}/pulls/${STRUCTURE_GATE_PULL_REQUEST}`, "--jq", ".merged_at // empty"]);
   const applies = appliesByOpenedTime({
     pullRequestNumber: number,
@@ -231,8 +265,6 @@ function main() {
     return;
   }
 
-  const range = ["HEAD^1", "HEAD"];
-  const changedPaths = git(["-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", ...range]).split(/\r?\n/u).filter(Boolean);
   const diff = git([...STRUCTURE_DIFF_ARGS, ...range, ...STRUCTURE_DIFF_PATHS]);
   const body = gh(["api", `repos/${repository}/pulls/${number}`, "--jq", ".body // empty"]);
   const verdict = judgeStructureReview({ changedPaths, body, diff });

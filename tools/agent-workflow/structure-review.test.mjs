@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  STRUCTURE_DIFF_ARGS,
   STRUCTURE_GATE_PULL_REQUEST,
   STRUCTURE_HEADING,
   STRUCTURE_LABELS,
@@ -165,6 +167,13 @@ test("설명 주석 안의 스킬 이름과 칸은 값으로 읽지 않는다", 
   assert.equal(judgeStructureReview({ changedPaths: CHANGED, body: hidden }).ok, false);
 });
 
+test("코드로 적은 주석 표시는 뒤의 절을 가리지 않는다", () => {
+  for (const note of ["```html\n<!-- 닫지 않은 주석\n```", "`<!--`로 열고 다음 문단에서 `-->`로 닫는다"]) {
+    const verdict = judgeStructureReview({ changedPaths: CHANGED, body: `${note}\n\n${filledBody()}` });
+    assert.deepEqual(verdict.problems, [], note);
+  }
+});
+
 test("회차가 0이거나 숫자가 아니거나 리뷰어가 비면 막는다", () => {
   for (const rounds of ["0", "<회차>", "", null]) assert.match(judge({ 회차: rounds }).problems.join("\n"), /회차/u);
   assert.match(judge({ 리뷰어: "" }).problems.join("\n"), /리뷰어/u);
@@ -234,6 +243,31 @@ test("구조 변경 없음에는 까닭이 있어야 하고 diff를 읽지 못�
   assert.equal(judgeStructureReview({ changedPaths: CHANGED, body: ONE_LINE }).ok, false);
 });
 
+test("일곱 칸을 모두 해당 없음으로 적으면 한 줄 기록처럼 diff와 대조한다", () => {
+  const body = filledBody(Object.fromEntries(STRUCTURE_LABELS.map((label) => [label, "해당 없음 — 구조와 무관"])));
+  const judgeAll = (diff) => judgeStructureReview({ changedPaths: CHANGED, body, diff });
+
+  assert.equal(judgeAll(fileDiff(PART, ["<p>글</p>"])).ok, true);
+  const hidden = judgeAll(fileDiff(PART, ["  const [open, setOpen] = useState(false);"]));
+  assert.equal(hidden.ok, false);
+  assert.match(hidden.problems.join("\n"), /모두 `해당 없음`.*mine-table\.tsx.*훅 호출/u);
+  assert.equal(judgeAll(null).ok, false);
+
+  const answered = filledBody({ "책임 분리(네 층)": "해당 없음 — 문구만 고침" });
+  const diff = fileDiff(PART, ["  const [open, setOpen] = useState(false);"]);
+  assert.equal(judgeStructureReview({ changedPaths: CHANGED, body: answered, diff }).ok, true);
+});
+
+test("개인 git 설정이 경로 머리를 바꿔도 diff에서 파일을 찾는다", () => {
+  const config = ["-c", "diff.noprefix=true", "-c", "diff.mnemonicPrefix=true"];
+  const result = spawnSync("git", [...config, ...STRUCTURE_DIFF_ARGS, "--no-index", "package.json", "AGENTS.md"], {
+    cwd: new URL("../../", import.meta.url),
+    encoding: "utf8",
+  });
+
+  assert.match(result.stdout, /^\+\+\+ b\/AGENTS\.md$/mu);
+});
+
 test("구조 신호는 대상 파일의 더한 코드만 보고 주석·시험·대상 밖 파일은 보지 않는다", () => {
   assert.deepEqual(structuralSignals(fileDiff(PART, ["  // useState로 바꾸지 않는다", "   * import 순서는 그대로 둔다"])), []);
   assert.deepEqual(structuralSignals(fileDiff(PART.replace(".tsx", ".test.tsx"), ["import { test } from 'bun:test';"])), []);
@@ -247,6 +281,7 @@ test("값·인자·들여쓰기만 바꾼 줄과 클래스를 합치는 cn impor
   for (const [name, added, removed] of [
     ["상수 값", ["export const HELP_PAGE_PUBLISHED = true;"], ["export const HELP_PAGE_PUBLISHED = false;"]],
     ["훅 인자", ["  const [open, setOpen] = useState(true);"], ["  const [open, setOpen] = useState(false);"]],
+    ["useMemo 안쪽 값", ["  const value = useMemo(() => rows.length + 1, [rows]);"], ["  const value = useMemo(() => rows.length, [rows]);"]],
     ["들여쓰기", ["    readonly school: string;"], ["  readonly school: string;"]],
     ["cn import", ["import { cn } from '@/shared/lib/cn';", "className={cn('flex', gap)}"], []],
   ]) {
@@ -261,6 +296,10 @@ test("같은 훅을 하나 더 부르거나 props·함수 선언 줄을 고치�
     ["한 줄 props", ["function Row({ row, dense }: { row: Row; dense: boolean }) {"], ["function Row({ row }: { row: Row }) {"]],
     ["여러 줄 import", ["  CardFooter,"], []],
     ["client 경계", ["'use client';"], []],
+    ["늦게 불러오기", ["  () => import('./rate-chart'),"], []],
+    ["여러 줄 import의 출처", ["} from '../../_awards/utils/rows';"], ["} from './rows';"]],
+    ["memo 부품", ["const Row = memo(function Row({ row }: Props) {"], []],
+    ["forwardRef 부품", ["export const Field = forwardRef<HTMLInputElement, Props>((props, ref) => {"], []],
   ]) {
     assert.equal(structuralSignals(fileDiff(PART, added, { removed })).length, 1, name);
   }
