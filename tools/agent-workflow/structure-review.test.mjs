@@ -208,10 +208,18 @@ test("지적마다 처리를 적지 않으면 몇 번째 지적인지 짚어 막
   assert.match(judge({}, ["### 지적과 처리", "", "| 회차 | 지적 |", "|---|---|", "| 1 | 훅 하나가 둘을 함 |"]).problems.join("\n"), /`처리` 열/u);
 });
 
+test("지적 없음 뒤에 다른 지적을 이어 적거나 칸 안 세로줄 때문에 칸이 밀린 줄도 막는다", () => {
+  const joined = judge({}, [...FINDINGS, "| 2 | 전체 | 막는 지적 없음. NIT 2건: 훅 이름, 중복 prop | 아니오 |  |"]);
+  assert.match(joined.problems.join("\n"), /2번째 지적.*`처리`가 비었습니다/u);
+
+  const shifted = judge({}, [...FINDINGS, "| 2 | FF-P2 | 반환형이 `Row | null` | 예 |  |"]);
+  assert.match(shifted.problems.join("\n"), /2번째 지적.*칸이 머리보다 많습니다/u);
+});
+
 test("지적이 없던 회차를 표 줄로 적거나 칸 안에 세로줄을 적은 표는 통과한다", () => {
   const table = (...rows) => [...FINDINGS, ...rows];
 
-  assert.deepEqual(judge({}, table("| 2 | 전체 | 지적 없음 | — | — |", "| 3 | 전체 | 막는 지적 없음 | 아니오 | — |")).problems, []);
+  assert.deepEqual(judge({}, table("| 2 | 전체 | 지적 없음 | — | — |", "| 3 | 전체 | **막는 지적 없음.** | 아니오 | — |")).problems, []);
   assert.deepEqual(judge({}, table("| 2 | FF-P2 | 반환형이 `Row \\| null`과 섞임 | 아니오 | 한 꼴로 맞춤 |")).problems, []);
   assert.deepEqual(judge({}, table("|  |  |  |  |  |")).problems, []);
   assert.deepEqual(judge({}, ["### 지적과 처리", "", "| 지적 | 처리 |", "| :--- | ---: |", "| 훅 하나가 둘을 함 | 나눔 |"]).problems, []);

@@ -89,8 +89,8 @@ function hasFindingsRecord(section) {
   return tableRows(block).some((cells) => cells.some((cell) => meaningful(cell)));
 }
 
-/** 지적이 없던 회차를 표의 한 줄로 적은 꼴. 처리할 것이 없으므로 지적으로 세지 않는다. */
-const NO_FINDING = /^(막는\s*)?지적\s*없음/u;
+/** 지적이 없던 회차를 표의 한 줄로 적은 꼴. 칸 전체가 이 말일 때만 뺀다 — 뒤에 다른 지적을 이어 적은 줄은 처리가 있어야 한다. */
+const NO_FINDING = /^[*`\s]*(막는\s*)?지적\s*없음[*`.\s]*$/u;
 
 /** 칸 안에 적은 `\|`는 GitHub이 글자로 그리므로 칸을 나누지 않는다. */
 function tableCells(line) {
@@ -112,9 +112,12 @@ export function unhandledFindings(section) {
   if (handling === -1) return [`\`${FINDINGS_HEADING}\` 표에 \`처리\` 열이 없습니다.`];
   return findings.flatMap((cells, index) => {
     const finding = (cells[column("지적")] ?? "").trim();
+    const where = `\`${FINDINGS_HEADING}\` 표의 ${index + 1}번째 지적(${finding.slice(0, 40)})`;
+    // 칸이 밀리면 앞 칸의 글을 처리로 읽는다. GitHub도 넘친 칸을 그리지 않아 처리가 화면에서 사라진다.
+    if (cells.length > header.length) return [`${where}은 칸이 머리보다 많습니다. 칸 안의 세로줄은 \`\\|\`로 적으세요.`];
     if (meaningful(cells[handling]) || NO_FINDING.test(finding)) return [];
     return [
-      `\`${FINDINGS_HEADING}\` 표의 ${index + 1}번째 지적(${finding.slice(0, 40)})에 \`처리\`가 비었습니다. 고친 내용이나 고치지 않은 까닭을 적으세요. 지적이 없던 회차면 지적 칸을 \`지적 없음\`으로 시작합니다.`,
+      `${where}에 \`처리\`가 비었습니다. 고친 내용이나 고치지 않은 까닭을 적으세요. 지적이 없던 회차면 지적 칸에 \`지적 없음\`만 적습니다.`,
     ];
   });
 }
