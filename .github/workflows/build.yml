@@ -44,6 +44,7 @@ jobs:
       release_commit: ${{ steps.resolve-release-commit.outputs.release_commit }}
       release_tag_object: ${{ steps.resolve-release-commit.outputs.release_tag_object }}
       superseded: ${{ steps.superseded.outputs.superseded }}
+      deployed_release: ${{ steps.superseded.outputs.deployed_release }}
       validated_run: ${{ steps.validation-evidence.outputs.validated_run }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -104,6 +105,8 @@ jobs:
           deployed="$(gh api "repos/${GITHUB_REPOSITORY}/commits/deploy/prod" --jq '.parents[0].sha' || true)"
           superseded=false
           if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]]; then
+            # verify-production이 이 승격 직전 운영 릴리스와 비교해 마이그레이션이 들었는지 본다(아래 rollout).
+            echo "deployed_release=$deployed" >> "$GITHUB_OUTPUT"
             order="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${EATBID_RELEASE_COMMIT}...${deployed}" --jq .status || true)"
             if [[ "$order" == "ahead" ]]; then
               superseded=true
@@ -735,7 +738,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.preflight.outputs.release_commit }}
-          # 직전 릴리스 태그와 비교해 마이그레이션이 들었는지 본다.
+          # 이 승격 직전 운영 릴리스와 비교해 마이그레이션이 들었는지 본다.
           fetch-depth: 0
           fetch-tags: true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -743,10 +746,16 @@ jobs:
           node-version: "24.20.0"
       - name: Choose the rollout deadline
         id: rollout
+        # 비교 대상은 직전 태그가 아니라 이 승격 직전 운영에 있던 릴리스다. 연달아 나온 태그는 운영에 나가지 않은 채 건너뛸 수
+        # 있다 — 2026-12-20 v0.1.341은 마이그레이션 둘을 처음 운영에 냈는데, 직전 태그 340(운영에 안 나감)과만 비교해
+        # 마감이 25분이었다(#1226). 운영 릴리스를 모르면 긴 마감을 쓴다.
+        env:
+          EATBID_DEPLOYED_RELEASE: ${{ needs.preflight.outputs.deployed_release }}
         run: |
           set -euo pipefail
-          previous="$(git describe --tags --abbrev=0 --match 'release/v*' HEAD^ 2>/dev/null || true)"
-          if [ -n "$previous" ] && git diff --quiet "$previous" HEAD -- packages/db/drizzle; then
+          previous="$EATBID_DEPLOYED_RELEASE"
+          if [[ "$previous" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "${previous}^{commit}" 2>/dev/null &&
+            git diff --quiet "$previous" HEAD -- packages/db/drizzle; then
             echo "minutes=25" >> "$GITHUB_OUTPUT"
           else
             echo "minutes=85" >> "$GITHUB_OUTPUT"

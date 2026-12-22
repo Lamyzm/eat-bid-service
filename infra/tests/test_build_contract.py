@@ -527,6 +527,7 @@ def test_publication_preflight는_annotated_tag와_main이_품는_커밋을_요�
         "release_commit": "${{ steps.resolve-release-commit.outputs.release_commit }}",
         "release_tag_object": "${{ steps.resolve-release-commit.outputs.release_tag_object }}",
         "superseded": "${{ steps.superseded.outputs.superseded }}",
+        "deployed_release": "${{ steps.superseded.outputs.deployed_release }}",
         "validated_run": "${{ steps.validation-evidence.outputs.validated_run }}",
     }
     assert RELEASE_TAG_PATTERN in command
@@ -856,6 +857,11 @@ def test_마이그레이션이_든_릴리스는_잠금_재시도를_기다릴_�
     command = str(rollout["run"])
     assert "packages/db/drizzle" in command
     assert "minutes=25" in command and "minutes=85" in command
+    # #1226: 비교 대상은 직전 태그가 아니라 이 승격 직전 운영 릴리스다. 연달아 나온 태그는 운영에 안 나간 채 지나갈 수 있다.
+    assert _mapping(rollout["env"])["EATBID_DEPLOYED_RELEASE"] == "${{ needs.preflight.outputs.deployed_release }}"
+    assert 'git diff --quiet "$previous" HEAD -- packages/db/drizzle' in command
+    assert "git describe" not in command
+    assert _mapping(_job("preflight")["outputs"])["deployed_release"] == "${{ steps.superseded.outputs.deployed_release }}"
     probe = steps[-1]
     assert _mapping(probe["env"])["EATBID_ROLLOUT_DEADLINE_MINUTES"] == "${{ steps.rollout.outputs.minutes }}"
     # 마감 85분을 기다린 뒤 화면을 잴 시간이 job 시한 안에 있어야 한다.
