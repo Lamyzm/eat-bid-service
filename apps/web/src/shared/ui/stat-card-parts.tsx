@@ -5,14 +5,13 @@
 'use client';
 
 import type { Route } from 'next';
-import Image from 'next/image';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import type { FlowNumberKind } from '@/shared/lib/number-format';
 import { FlowNumber } from '@/shared/ui/flow-number';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { FIGURE_ART_FILES, type FigureArt } from '@/shared/ui/state-art';
+import { FigureImage, type FigureArt } from '@/shared/ui/state-art';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 /** 숫자 카드 색조다. 홈의 흰 카드는 색조를 쓰지 않고, 공고 상세 카드 넷이 칸마다 하나씩 쓴다(시안 `hue-b·v·a·t`). */
@@ -68,20 +67,23 @@ export function hasBreakdown(item: StatItem): boolean {
 }
 
 export function StatFigure({ figure, size }: { readonly figure: FigureArt; readonly size: 44 | 76 }) {
+  return <FigureImage figure={figure} size={size} />;
+}
+
+/**
+ * 사업장별 숫자를 낭독기에 늘 읽히는 숨은 글로 둔다. Base UI 팁은 손잡이에 설명 관계(`aria-describedby`)를 걸지 않아, 팁만으로는 화면 읽기
+ * 사용자가 사업장별 숫자를 듣지 못한다 — 팁은 눈으로 보는 사람을 위한 같은 글이다(#1177 접근성 리뷰).
+ */
+export function BreakdownText({ rows }: { readonly rows: readonly StatBreakdownRow[] }) {
   return (
-    <Image
-      src={FIGURE_ART_FILES[figure].webp}
-      alt=''
-      aria-hidden
-      width={size}
-      height={size}
-      unoptimized
-      draggable={false}
-      data-figure={figure}
-      className='pointer-events-none select-none'
-    />
+    <span className='sr-only'>
+      {`, 사업장별 ${rows.map((row) => `${row.name} ${row.value}`).join(', ')}`}
+    </span>
   );
 }
+
+/** 팁 손잡이의 동작이다. 시안의 팁은 올리면 바로 뜨고(`.kpi:hover .fbk`), 손잡이를 눌러도 닫히지 않는다(누르는 것이 팁을 여는 사람도 있다). */
+export const TIP_TRIGGER_PROPS = { delay: 0, closeOnClick: false } as const;
 
 /** 사업장별 숫자 팁(시안 `.kpi .fbk`): 어두운 말풍선에 이름 왼쪽·숫자 오른쪽 줄을 쌓는다. 열두 곳을 넘으면 두 단으로 나눠 화면 밖으로 넘지 않게 한다. */
 export function BreakdownTip({ rows }: { readonly rows: readonly StatBreakdownRow[] }) {
@@ -142,6 +144,7 @@ export function ValueLine({ item, size }: { readonly item: StatItem; readonly si
   return (
     <Tooltip>
       <TooltipTrigger
+        {...TIP_TRIGGER_PROPS}
         className={cn(
           '-mx-1 w-fit cursor-pointer rounded-focus px-1 text-start hover:bg-press',
           TIP_HINT,
@@ -149,19 +152,35 @@ export function ValueLine({ item, size }: { readonly item: StatItem; readonly si
         )}
       >
         {text}
-        <span className='sr-only'> 사업장별 숫자 보기</span>
+        <BreakdownText rows={item.breakdown ?? []} />
       </TooltipTrigger>
       <BreakdownTip rows={item.breakdown ?? []} />
     </Tooltip>
   );
 }
 
-export function SubText({ item, className }: { readonly item: StatItem; readonly className?: string }) {
+/**
+ * 보조 글이다. 흰 카드 위는 글자 3이고, 색조 카드 위는 글자 2다 — 그라데이션 바탕 위 13px 글자 3은 그려진 픽셀로 4.3~4.5:1이라 4.5:1에 못 미친다
+ * (#1177 시각 리뷰, screen-system §11). 시안의 `#6b7684`는 더 흐렸다.
+ */
+export function SubText({
+  item,
+  tinted = false,
+  className
+}: {
+  readonly item: StatItem;
+  readonly tinted?: boolean;
+  readonly className?: string;
+}) {
   if (item.value.kind === 'loading')
     return (
       <span className={cn('text-table', className)}>
         <Skeleton className='inline-block h-[1lh] w-36 align-top' />
       </span>
     );
-  return <span className={cn('text-table text-ink-3', className)}>{item.sub}</span>;
+  return (
+    <span className={cn('text-table', tinted ? 'text-ink-2' : 'text-ink-3', className)}>
+      {item.sub}
+    </span>
+  );
 }

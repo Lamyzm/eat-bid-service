@@ -54,15 +54,18 @@ describe('여러 곳 사업장 고르기 규칙', () => {
   test('홈·결과 단추 글은 전체·한 곳·처음 고른 곳 외 N곳이다', () => {
     expect(pickerTriggerText('account', [], TWELVE)).toEqual({
       lead: null,
-      text: '전체 사업장 · 12곳'
+      text: '전체 사업장 · 12곳',
+      rest: null
     });
     expect(pickerTriggerText('account', ['103'], TWELVE)).toEqual({
       lead: null,
-      text: '오뚜기축산'
+      text: '오뚜기축산',
+      rest: null
     });
     expect(pickerTriggerText('account', ['103', '101', '112'], TWELVE)).toEqual({
       lead: null,
-      text: '오뚜기축산 외 2곳'
+      text: '오뚜기축산',
+      rest: '외 2곳'
     });
     expect(
       pickerTriggerText(
@@ -76,11 +79,13 @@ describe('여러 곳 사업장 고르기 규칙', () => {
   test('공고 상세 단추 글은 한 곳이면 기준 사업장 이름표와 이름, 여럿이면 사업장 N곳이다', () => {
     expect(pickerTriggerText('auction', ['101'], TWELVE)).toEqual({
       lead: '기준 사업장',
-      text: '청솔푸드'
+      text: '청솔푸드',
+      rest: null
     });
     expect(pickerTriggerText('auction', ['101', '103', '105'], TWELVE)).toEqual({
       lead: null,
-      text: '사업장 3곳'
+      text: '사업장 3곳',
+      rest: null
     });
   });
 

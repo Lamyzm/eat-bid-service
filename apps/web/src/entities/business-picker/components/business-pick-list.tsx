@@ -76,13 +76,18 @@ function CircleCheck({ on }: { readonly on: boolean }) {
 }
 
 // cmdk는 가리키지 않은 줄에도 `data-selected="false"`를 달아 Command 기본 꼴(`data-selected:bg-muted`)이 모든 줄을 칠한다. 가리킨 줄(방향키·마우스)만
-// 눌림 회색이 되도록 `false`인 줄의 바탕을 지운다.
+// 눌림 회색이 되도록 `false`인 줄의 바탕을 지운다. 누르는 동안은 선 색으로 한 단 진해져 눌렀다는 것이 보인다.
 const ROW = {
   account:
-    'min-h-10 cursor-pointer gap-2.5 rounded-row px-2.5 py-0 text-control text-ink-1 data-[selected=false]:bg-transparent!',
+    'min-h-10 cursor-pointer gap-2.5 rounded-row px-2.5 py-0 text-control text-ink-1 active:bg-line! data-[selected=false]:bg-transparent!',
   auction:
-    'h-10 cursor-pointer gap-2 rounded-row px-2 py-0 text-control font-medium text-ink-1 data-[selected=false]:bg-transparent!'
+    'h-10 cursor-pointer gap-2 rounded-row px-2 py-0 text-control font-medium text-ink-1 active:bg-line! data-[selected=false]:bg-transparent!'
 } as const;
+
+// 목록이 펼침 높이를 넘으면 스크롤 막대가 아래에 줄이 더 있다는 유일한 표시다. 전역 막대 색(--border)은 흰 펼침 위에서 거의 보이지 않아,
+// 이 목록만 막대를 선 2 색으로 한 단 진하게 둔다(폭 8px는 전역 그대로, #1177 리뷰). 표준 `scrollbar-color`를 주면 Chromium이 아래 의사 요소를 버리고
+// 제 얇은 막대를 그리므로 의사 요소 바탕만 바꾼다.
+const LIST_SCROLL = '[&::-webkit-scrollbar-thumb]:bg-line-2';
 
 export function BusinessPickList({
   mode,
@@ -129,7 +134,14 @@ export function BusinessPickList({
           value={query}
           onValueChange={onQueryChange}
         />
-        <CommandList className={cn('max-h-80 min-h-0', account ? 'p-1.5' : 'p-2')}>
+        <CommandList
+          aria-multiselectable
+          className={cn(
+            'min-h-0 overscroll-contain',
+            LIST_SCROLL,
+            account ? 'max-h-80 p-1.5' : 'max-h-82 p-2'
+          )}
+        >
           {account && query.trim() === '' ? (
             <CommandItem
               value={ALL_VALUE}
@@ -140,7 +152,7 @@ export function BusinessPickList({
             >
               <SquareCheck state={allState} />
               <span className='min-w-0 flex-1 truncate'>전체 사업장</span>
-              <span className='text-table font-normal text-ink-3'>
+              <span className='text-table text-ink-3'>
                 {formatCount(businesses.length, '곳')}
               </span>
             </CommandItem>
@@ -170,14 +182,20 @@ export function BusinessPickList({
             );
           })}
           {shown.length === 0 ? (
-            <p className='px-2.5 py-3.5 text-label text-ink-3'>맞는 사업장이 없어요</p>
+            <p aria-hidden className='px-2.5 py-3.5 text-label text-ink-3'>
+              맞는 사업장이 없어요
+            </p>
           ) : null}
         </CommandList>
+        {/* 찾기 결과가 0곳이 된 것을 화면 읽기에 알린다. 목록(listbox) 안의 글은 읽히지 않아 목록 밖에 늘 있는 알림 자리를 둔다. */}
+        <p role='status' className='sr-only'>
+          {shown.length === 0 ? '맞는 사업장이 없어요' : ''}
+        </p>
       </Command>
       <div
         className={cn(
           'flex shrink-0 items-center gap-2 border-t border-line',
-          account ? 'justify-between py-2 pr-2.5 pl-3.5' : 'p-2'
+          account ? 'justify-between pt-2 pr-2.5 pb-2.5 pl-3.5' : 'p-2'
         )}
       >
         {account ? <span className='text-table text-ink-3'>{countText}</span> : null}

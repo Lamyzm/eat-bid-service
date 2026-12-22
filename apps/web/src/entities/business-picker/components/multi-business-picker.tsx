@@ -106,7 +106,12 @@ export function MultiBusinessPicker({
         {trigger.lead === null ? null : (
           <span className='shrink-0 text-label font-medium text-ink-3'>{trigger.lead}</span>
         )}
-        <span className='min-w-0 flex-1 truncate text-start'>{trigger.text}</span>
+        <span className='flex min-w-0 flex-1 text-start'>
+          <span className='min-w-0 truncate'>{trigger.text}</span>
+          {trigger.rest === null ? null : (
+            <span className='shrink-0 whitespace-pre'> {trigger.rest}</span>
+          )}
+        </span>
       </PopoverTrigger>
       <PopoverContent
         variant='kit'

@@ -1,37 +1,40 @@
 /**
- * @module 책임: 재설계 공용 부품 미리보기 route(`/preview/parts`)에서 미리보기 플래그를 보고(닫혔으면 없는 화면), 주소 상태를 읽는 부품 판을
- * 화면 안 nuqs 경계와 함께 올린다(#1177). 운영 배포에는 플래그가 없어 늘 없는 화면이다.
+ * @module 책임: 부품 미리보기 첫 화면(`/preview/parts`) — 부품마다 한 장인 미리보기 화면으로 가는 목록 — 을 그린다(#1177). 문은 layout이 맡는다.
  */
-import { NuqsAdapter } from 'nuqs/adapters/next/app';
-import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import Link from 'next/link';
 
-import { partsPreviewOpen } from '@/shared/lib/parts-preview';
-import { MotionProvider } from '@/shared/ui/motion';
+import { Card } from '@/shared/ui/card';
+import { Icons } from '@/shared/ui/icons';
+import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { constructMetadata } from '@/shell/site/metadata';
 
-import { PartsGallery } from './_gallery/components/parts-gallery';
+import { PREVIEW_PARTS } from './_utils/preview-parts';
 
 export const metadata = constructMetadata({ title: '부품 미리보기' });
 
-async function PartsPreviewGate({ searchParams }: PageProps<'/preview/parts'>) {
-  // 플래그는 searchParams를 기다린 뒤(요청 시점)에 읽는다 — build 때 굳지 않고 서버 설정만으로 열고 닫는다(`firms/page.tsx`와 같은 꼴).
-  await searchParams;
-  if (!partsPreviewOpen()) notFound();
+export default function PartsPreviewIndexPage() {
   return (
-    <NuqsAdapter>
-      <MotionProvider>
-        <PartsGallery />
-      </MotionProvider>
-    </NuqsAdapter>
-  );
-}
-
-// searchParams를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다.
-export default function PartsPreviewPage(props: PageProps<'/preview/parts'>) {
-  return (
-    <Suspense fallback={null}>
-      <PartsPreviewGate {...props} />
-    </Suspense>
+    <PageFrame labelledBy='parts-preview-title' width='flow' slot='parts-preview'>
+      <PageHeader id='parts-preview-title' title='부품 미리보기' aside='시안 1797778559-692d' />
+      <ul className='grid gap-3 md:grid-cols-2'>
+        {PREVIEW_PARTS.map((part) => (
+          <li key={part.href}>
+            <Card variant='kit' className='h-full'>
+              <Link
+                href={part.href}
+                className='flex h-full cursor-pointer items-center gap-4 px-5 py-4 outline-none pressable hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand'
+              >
+                <span className='grid min-w-0 flex-1 gap-1'>
+                  <span className='text-heading font-bold text-ink-1'>{part.title}</span>
+                  <span className='text-label text-ink-2'>{part.summary}</span>
+                  <span className='text-table text-ink-3'>쓰는 화면: {part.screens}</span>
+                </span>
+                <Icons.chevronRight aria-hidden className='size-4 shrink-0 text-ink-3' />
+              </Link>
+            </Card>
+          </li>
+        ))}
+      </ul>
+    </PageFrame>
   );
 }

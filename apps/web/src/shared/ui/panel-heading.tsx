@@ -14,7 +14,7 @@ interface PanelHeadingProps {
   /** 화면 제목(h1) 아래의 판 제목이라 기본은 h2다. 판 안의 판은 h3을 쓴다. */
   readonly as?: 'h2' | 'h3';
   readonly id?: string;
-  /** 제목 옆 보조 글 한 덩이(건수·기준 시각·고른 사업장)다. 길면 줄 끝에서 말줄임으로 끊고 제목은 끊지 않는다. */
+  /** 제목 옆 보조 글 한 덩이(건수·기준 시각·고른 사업장)다. 줄이 모자라면 보조 글이 먼저 말줄임으로 줄고, 제목은 줄이 제목보다 좁을 때만 줄인다(시안 `.ph h2` 말줄임). */
   readonly note?: ReactNode;
   /** 제목 줄 오른쪽의 조작(보기 바꾸기·고르기)이다. `전체 ›`보다 앞에 선다. */
   readonly actions?: ReactNode;
@@ -60,7 +60,7 @@ export function PanelHeading({
         <Link
           href={more.href}
           aria-label={`${title} ${moreLabel} 보기`}
-          className='inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-0.5 rounded-focus px-1 text-label font-semibold text-brand-strong outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
+          className='pressable inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-0.5 rounded-focus px-1 text-label font-semibold text-brand-strong outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
         >
           {moreLabel}
           <Icons.chevronRight aria-hidden className='size-4' />

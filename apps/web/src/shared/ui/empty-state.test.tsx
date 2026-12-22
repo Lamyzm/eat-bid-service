@@ -120,6 +120,17 @@ describe('빈 상태와 읽기 실패 덩이', () => {
     );
   });
 
+  test('대기 상태의 3D 그림은 판 크기와 상관없이 56이다', () => {
+    const screen = render(
+      <EmptyState
+        tone='waiting'
+        art={{ kind: 'figure', figure: 'trophy' }}
+        title='명단을 기다리는 중이에요'
+      />
+    );
+    expect(screen.container.querySelector('img')?.getAttribute('width')).toBe('56');
+  });
+
   test('그림을 준 읽기 실패도 같은 가운데 덩이로 알림으로 읽힌다', () => {
     const screen = render(
       <ReadFailure subject='개찰' onRetry={() => {}} art={{ kind: 'icon', icon: 'inbox' }} />

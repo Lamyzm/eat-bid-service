@@ -41,7 +41,7 @@ describe('판 머리(panel-heading)', () => {
     expect(screen.getByText('청솔푸드')).toBeTruthy();
   });
 
-  test('업체 10곳: 긴 보조 글은 말줄임으로 끊고 제목과 전체 링크는 줄지 않는다', () => {
+  test('업체 10곳: 긴 보조 글이 먼저 말줄임으로 줄고 전체 링크는 줄지 않는다', () => {
     const screen = render(
       <PanelHeading
         as='h3'

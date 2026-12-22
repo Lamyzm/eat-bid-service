@@ -66,7 +66,8 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
       '부경축산'
     ]);
     await userEvent.keyboard('{Backspace}{Backspace}없는이름');
-    expect(within(dialog).getByText('맞는 사업장이 없어요')).toBeTruthy();
+    // 보이는 안내는 목록 안에, 화면 읽기에 알리는 같은 글은 목록 밖 알림 자리에 선다.
+    expect(within(dialog).getByRole('status').textContent).toBe('맞는 사업장이 없어요');
   });
 
   test('전체를 풀고 두 곳을 고른 뒤 적용하면 고른 차례대로 알린다', async () => {
@@ -114,11 +115,12 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     expect(changes).toEqual([[]]);
   });
 
-  test('여럿을 고른 단추 글은 처음 고른 곳 외 N곳이라 열두 곳을 골라도 단추 폭을 넘지 않는다', () => {
+  test('여럿을 고른 단추 글은 처음 고른 곳 외 N곳이고, 폭이 모자라면 이름만 줄고 외 N곳은 남는다', () => {
     const { screen } = renderAccount(['112', '101', '102']);
     const trigger = screen.getByRole('button', { name: /다온식자재 외 2곳/ });
     expect(trigger.className).toContain('max-w-70');
-    expect(trigger.querySelector('.truncate')?.textContent).toBe('다온식자재 외 2곳');
+    expect(trigger.querySelector('.truncate')?.textContent).toBe('다온식자재');
+    expect(trigger.querySelector('.shrink-0.whitespace-pre')?.textContent).toBe(' 외 2곳');
   });
 
   test('업체 1곳 계정과 사업장을 읽지 못한 계정에는 고르기를 그리지 않는다', () => {

@@ -6,7 +6,6 @@
 'use client';
 
 import { customerStateCopy } from '@eatbid/state-words';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useRef, useTransition, type ReactNode } from 'react';
 
@@ -22,7 +21,7 @@ import {
   EmptyTitle
 } from '@/shared/ui/empty';
 import { Icons } from '@/shared/ui/icons';
-import { FIGURE_ART_FILES, type FigureArt } from '@/shared/ui/state-art';
+import { FigureImage, type FigureArt } from '@/shared/ui/state-art';
 
 /** `compact`는 그림 덩이를 작은 판(목록 판 한 칸) 안에 둘 때다 — 3D 그림이 96에서 64로 줄고, 그림 없는 덩이는 `section`과 같다. */
 type Size = 'section' | 'compact' | 'page';
@@ -129,26 +128,25 @@ export function EmptyState({
 }
 
 const FIGURE_SIZE = { section: 96, compact: 64, page: 96 } as const;
+/** 기다림 덩이(시안 `.wait`)의 3D 그림은 덩이 크기와 상관없이 56이다 — 점선 안의 작은 알림이라 빈 상태보다 한 단 작다. */
+const WAITING_FIGURE_SIZE = 56;
 
 /** 가운데 덩이의 그림 자리다. 선 아이콘은 40(글자 4 색 선), 3D 그림은 덩이 크기를 따른다. */
-function EmptyArt({ art, size }: { readonly art: EmptyStateArt; readonly size: Size }) {
+function EmptyArt({
+  art,
+  size,
+  waiting
+}: {
+  readonly art: EmptyStateArt;
+  readonly size: Size;
+  readonly waiting: boolean;
+}) {
   if (art.kind === 'icon') {
     const Icon = Icons[art.icon];
     return <Icon aria-hidden className='size-10 stroke-ink-4' />;
   }
-  const pixels = FIGURE_SIZE[size];
   return (
-    <Image
-      src={FIGURE_ART_FILES[art.figure].webp}
-      alt=''
-      aria-hidden
-      width={pixels}
-      height={pixels}
-      unoptimized
-      draggable={false}
-      data-figure={art.figure}
-      className='select-none'
-    />
+    <FigureImage figure={art.figure} size={waiting ? WAITING_FIGURE_SIZE : FIGURE_SIZE[size]} />
   );
 }
 
@@ -176,13 +174,13 @@ function CenteredEmptyState({
       data-size={size}
       data-tone={tone}
       className={cn(
-        'w-full flex-initial gap-1.5 rounded-panel text-wrap',
+        'w-full flex-initial gap-1.5 rounded-panel',
         waiting ? 'border border-dashed border-line-2 px-4 py-6' : 'border-0 px-4 py-8'
       )}
     >
       <EmptyHeader className='max-w-notice gap-1.5'>
         <EmptyMedia className={cn('mb-0', art.kind === 'icon' && 'mb-1')}>
-          <EmptyArt art={art} size={size} />
+          <EmptyArt art={art} size={size} waiting={waiting} />
         </EmptyMedia>
         <EmptyTitle
           ref={titleRef}
@@ -195,7 +193,9 @@ function CenteredEmptyState({
           )}
         </EmptyTitle>
         {description === undefined ? null : (
-          <EmptyDescription className={cn('text-ink-3', waiting ? 'text-table' : 'text-label')}>
+          <EmptyDescription
+            className={cn('text-pretty text-ink-3', waiting ? 'text-table' : 'text-label')}
+          >
             {description}
           </EmptyDescription>
         )}

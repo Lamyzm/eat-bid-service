@@ -36,10 +36,14 @@ export function pickerTag(mode: PickerMode, business: PickerBusiness): string | 
   return business.hasRecord === false ? '기록 없음' : null;
 }
 
-/** 단추 글이다. `lead`는 이름 앞의 흐린 이름표(공고 상세 한 곳 고름의 `기준 사업장`)다. */
+/**
+ * 단추 글이다. `lead`는 이름 앞의 흐린 이름표(공고 상세 한 곳 고름의 `기준 사업장`)다. `rest`는 이름 뒤의 `외 N곳`이다 — 긴 이름이 폭을 넘으면
+ * 이름만 줄이고 `외 N곳`은 남겨, 몇 곳을 골랐는지가 잘리지 않게 한다(#1177 인수 기준 "단추 글이 잘리지 않는다").
+ */
 export interface PickerTriggerText {
   readonly lead: string | null;
   readonly text: string;
+  readonly rest: string | null;
 }
 
 /**
@@ -56,13 +60,18 @@ export function pickerTriggerText(
     .filter((name): name is string => name !== undefined);
   const [first] = names;
   if (mode === 'auction') {
-    if (names.length > 1) return { lead: null, text: `사업장 ${formatCount(names.length, '곳')}` };
-    return { lead: '기준 사업장', text: first ?? '' };
+    if (names.length > 1)
+      return { lead: null, text: `사업장 ${formatCount(names.length, '곳')}`, rest: null };
+    return { lead: '기준 사업장', text: first ?? '', rest: null };
   }
   if (first === undefined || names.length === businesses.length)
-    return { lead: null, text: `전체 사업장 · ${formatCount(businesses.length, '곳')}` };
-  if (names.length === 1) return { lead: null, text: first };
-  return { lead: null, text: `${first} 외 ${formatCount(names.length - 1, '곳')}` };
+    return {
+      lead: null,
+      text: `전체 사업장 · ${formatCount(businesses.length, '곳')}`,
+      rest: null
+    };
+  if (names.length === 1) return { lead: null, text: first, rest: null };
+  return { lead: null, text: first, rest: `외 ${formatCount(names.length - 1, '곳')}` };
 }
 
 /**

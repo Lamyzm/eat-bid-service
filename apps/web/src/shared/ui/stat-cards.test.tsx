@@ -103,16 +103,43 @@ describe('숫자 카드(stat-cards)', () => {
     expect(screen.getAllByText('개찰 완료 14 · 대기 중 40')).toHaveLength(1);
   });
 
-  test('읽기 실패: 칸 자리에 상태 사전의 읽기 실패 한 덩이와 다시 시도를 둔다', () => {
+  test('읽기 실패(색조 카드): 보이지 않는 읽는 중 칸이 높이를 잡고 그 위에 읽기 실패 한 덩이와 다시 시도를 둔다', () => {
     const screen = render(
       <StatCards layout='tiles' items={homeItems(COUNT)} failure={{ subject: '숫자' }} />
     );
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('숫자를 불러오지 못했어요');
     expect(within(alert).getByRole('button', { name: '다시 시도' })).toBeTruthy();
-    // 색조 카드 줄과 같은 높이(150)의 판 안에 선다.
-    expect(alert.parentElement?.className).toContain('h-stat-tile');
-    expect(screen.container.querySelectorAll('[data-slot="stat-card"]')).toHaveLength(0);
+    // 읽는 중과 같은 칸(높이 150)이 보이지 않게 깔려 줄 높이가 읽는 중과 같다. 숨은 칸에는 링크·팁이 없다.
+    const ghosts = screen.container.querySelectorAll('[data-slot="stat-card"]');
+    expect(ghosts).toHaveLength(2);
+    for (const ghost of ghosts) {
+      expect(ghost.className).toContain('invisible');
+      expect(ghost.className).toContain('h-stat-tile');
+      expect(ghost.querySelector('a, button')).toBeNull();
+    }
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  test('읽기 실패(홈 머리): 같은 카드 안에 읽는 중 칸을 숨겨 깔고 가운데에 실패 덩이를 겹친다', () => {
+    const screen = render(
+      <StatCards layout='joined' items={homeItems(COUNT, 10)} failure={{ subject: '숫자' }} />
+    );
+    const card = screen.container.querySelector('[data-slot="stat-cards"]');
+    expect(card?.className).toContain('relative');
+    expect(card?.querySelectorAll(':scope > .invisible')).toHaveLength(2);
+    expect(screen.getByRole('alert').closest('.absolute.inset-0')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /사업장별/ })).toBeNull();
+  });
+
+  test('읽는 중(색조 카드): 칸 높이 150은 그대로이고 숫자 자리만 뼈대다', () => {
+    const screen = render(<StatCards layout='tiles' items={homeItems({ kind: 'loading' })} />);
+    const cells = screen.container.querySelectorAll('[data-slot="stat-card"]');
+    expect(cells).toHaveLength(2);
+    for (const cell of cells) {
+      expect(cell.className).toContain('h-stat-tile');
+      expect(cell.querySelector('[data-slot="skeleton"]')).toBeTruthy();
+    }
   });
 
   test('업체 1곳: 사업장별 숫자가 한 곳뿐이면 팁 손잡이를 두지 않는다', () => {
@@ -122,8 +149,10 @@ describe('숫자 카드(stat-cards)', () => {
 
   test('업체 10곳: 숫자에 초점을 두면 사업장별 숫자 열 줄이 어두운 말풍선 하나에 모두 보인다', async () => {
     const screen = render(<StatCards layout='joined' items={homeItems(COUNT, 10)} />);
-    const handle = screen.getByRole('button', { name: /사업장별 숫자 보기/ });
+    const handle = screen.getByRole('button', { name: /사업장별/ });
     expect(handle.className).toContain('cursor-pointer');
+    // 팁은 화면 읽기에 이어지지 않아, 사업장별 숫자를 손잡이 안의 숨은 글로 늘 읽힌다.
+    expect(handle.querySelector('.sr-only')?.textContent).toContain('사업장별 청솔푸드 0건');
     await userEvent.tab();
     expect(document.activeElement).toBe(handle);
     await screen.findByText('우리농산');
@@ -140,7 +169,7 @@ describe('숫자 카드(stat-cards)', () => {
       breakdown: [...breakdown(12), { key: 'x', name: '열세째상회', value: '0건' }]
     }));
     const screen = render(<StatCards layout='joined' items={items} />);
-    await userEvent.hover(screen.getByRole('button', { name: /사업장별 숫자 보기/ }));
+    await userEvent.hover(screen.getByRole('button', { name: /사업장별/ }));
     const bubble = await screen.findByText('열세째상회');
     expect(bubble.closest('[data-slot="tooltip-content"]')?.getAttribute('style')).toContain(
       'repeat(7, auto)'
