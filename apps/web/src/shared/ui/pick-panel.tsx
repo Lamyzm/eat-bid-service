@@ -36,25 +36,34 @@ export const PICK_LIST =
 export const PICK_SIZER =
   'pointer-events-none invisible h-0 shrink-0 overflow-y-hidden [scrollbar-gutter:stable]';
 
-/** 끝 동그라미 체크(시안 `.ci`). 줄의 `aria-checked`가 뜻을 말하므로 꾸밈이다. `hidden`은 하나 고르기에서 고르지 않은 줄의 빈 자리다. */
+/**
+ * 끝 동그라미 체크(시안 `.ci`). 줄의 `aria-checked`가 뜻을 말하므로 꾸밈이다. `mixed`는 `전체` 줄의 일부 고름(가로줄), `hidden`은 하나 고르기에서
+ * 고르지 않은 줄의 빈 자리다.
+ */
 export function PickCheck({
   on,
+  mixed = false,
   hidden = false
 }: {
   readonly on: boolean;
+  readonly mixed?: boolean;
   readonly hidden?: boolean;
 }) {
+  const state = on ? 'on' : mixed ? 'mixed' : 'off';
   return (
     <span
       aria-hidden
-      data-state={on ? 'on' : 'off'}
+      data-state={state}
       className={cn(
         'ml-2 grid size-5 shrink-0 place-items-center rounded-full border-[1.5px]',
-        on ? 'border-brand bg-brand text-on-brand' : 'border-ink-4',
+        state === 'on' && 'border-brand bg-brand text-on-brand',
+        state === 'mixed' && 'border-brand bg-panel',
+        state === 'off' && 'border-ink-4',
         hidden && 'invisible'
       )}
     >
-      {on ? <Icons.check className='size-3 [stroke-width:2.5]' /> : null}
+      {state === 'on' ? <Icons.check className='size-3 [stroke-width:2.5]' /> : null}
+      {state === 'mixed' ? <span className='h-0.5 w-2 rounded-full bg-brand' /> : null}
     </span>
   );
 }

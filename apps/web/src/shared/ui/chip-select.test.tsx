@@ -187,3 +187,47 @@ describe('칩 펼침(여러 개 고르기)', () => {
     expect(none.screen.container.innerHTML).toBe('');
   });
 });
+
+describe('칩 펼침(칩 둘)', () => {
+  function renderPair() {
+    return render(
+      <div>
+        <ChipSelect
+          label='품목'
+          noun='품목'
+          triggerText='품목 육류'
+          options={REGIONS}
+          value='gn'
+          onChange={() => {}}
+        />
+        <ChipSelect
+          multiple
+          label='업체'
+          noun='업체'
+          triggerText='전체 업체'
+          options={TWELVE}
+          value={['101']}
+          onChange={() => {}}
+        />
+      </div>
+    );
+  }
+
+  test('한 칩을 Esc로 닫은 직후 다른 칩을 한 번 누르면 바로 열린다', async () => {
+    const screen = renderPair();
+    await userEvent.click(screen.getByRole('button', { name: /^품목:/ }));
+    expect(screen.getByRole('dialog', { name: '품목' })).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: /^업체:/ }));
+    expect(screen.getByRole('dialog', { name: '업체' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: '품목' })).toBeNull();
+  });
+
+  test('한 칩이 열린 채로 다른 칩을 한 번 누르면 앞 펼침은 닫히고 새 펼침이 열린다', async () => {
+    const screen = renderPair();
+    await userEvent.click(screen.getByRole('button', { name: /^품목:/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^업체:/ }));
+    expect(screen.getByRole('dialog', { name: '업체' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: '품목' })).toBeNull();
+  });
+});

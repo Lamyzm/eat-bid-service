@@ -49,8 +49,12 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     const dialog = screen.getByRole('dialog', { name: '사업장 고르기' });
     const rows = options(dialog);
     expect(rows).toHaveLength(13);
-    expect(rows[0]?.textContent).toBe('전체 사업장12곳');
+    expect(rows[0]?.textContent).toBe('전체 사업장, 12곳');
     expect(rows.every((row) => row.getAttribute('aria-checked') === 'true')).toBe(true);
+    // 세 화면 모두 펼침 한 꼴이다 — 줄 끝 동그라미 체크, 제목 줄, `초기화 · 적용`.
+    expect(rows.every((row) => row.lastElementChild?.getAttribute('data-state') === 'on')).toBe(true);
+    expect(within(dialog).getByRole('button', { name: '초기화' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '적용' })).toBeTruthy();
     expect(within(within(dialog).getByRole('listbox')).getAllByText('기록 없음')).toHaveLength(9);
     expect(within(dialog).getByText('12곳 선택')).toBeTruthy();
   });
@@ -121,6 +125,16 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     expect(trigger.className).toContain('max-w-70');
     expect(trigger.querySelector('.truncate')?.textContent).toBe('다온식자재');
     expect(trigger.querySelector('.shrink-0.whitespace-pre')?.textContent).toBe(' 외 2곳');
+  });
+
+  test('홈·결과 초기화는 전체 사업장으로 되돌린다', async () => {
+    const { screen } = renderAccount(['101', '102']);
+    await userEvent.click(screen.getByRole('button', { name: /사업장 고르기, / }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('2곳 선택')).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: '초기화' }));
+    expect(within(dialog).getByText('12곳 선택')).toBeTruthy();
+    expect(options(dialog)[0]?.getAttribute('aria-checked')).toBe('true');
   });
 
   test('업체 1곳 계정과 사업장을 읽지 못한 계정에는 고르기를 그리지 않는다', () => {

@@ -31,7 +31,7 @@ export interface MultiBusinessPickerProps {
   /** 적용된 값이다. 고른 차례대로의 사업장 id이고, 홈·결과의 빈 목록은 `전체 사업장`이다. */
   readonly value: readonly string[];
   readonly onChange: (next: readonly string[]) => void;
-  /** 공고 상세 `초기화`가 돌아갈 값(대개 이 공고에 처음 넣은 내 사업장)이다. 홈·결과에는 `초기화`가 없다. */
+  /** 공고 상세 `초기화`가 돌아갈 값(대개 이 공고에 처음 넣은 내 사업장)이다. 없으면 적용된 값으로 돌아간다. 홈·결과의 `초기화`는 전체 사업장이다. */
   readonly resetValue?: readonly string[];
   /** 줄 앞 표지다. 공고 상세는 고른 차례(0부터)마다 그림의 사업장 색 점을 그린다. 고르지 않은 줄은 null을 받는다. */
   readonly marker?: (order: number | null) => ReactNode;
@@ -47,14 +47,8 @@ const TRIGGER_WIDTH = {
   auction: 'w-full min-w-0'
 } as const;
 
-// 펼침(시안 홈·결과 `.fpk-p` 폭 300, 공고 상세 펼침 한 꼴 `.pp`). 펼친 판은 떠 있어 아래를 밀지 않는다. 홈·결과도 300을 바닥으로 두고 긴 상호만큼
-// 늘어나 1366 폭에서 이름이 잘리지 않는다(화면에 남은 폭까지). 판 높이는 화면에 남은 높이까지이고, 모자라면 목록만 줄어 머리·찾기 칸·`적용` 줄은
-// 늘 보인다(부품판 판의 420 상한은 펼침 한 꼴의 머리·안내·찾기·목록 328·아래 줄을 다 담지 못한다).
-const CONTENT = {
-  account:
-    'flex max-h-(--available-height) w-max max-w-(--available-width) min-w-75 flex-col overflow-hidden p-0',
-  auction: PICK_PANEL
-} as const;
+// 펼침은 세 화면 모두 펼침 한 꼴(시안 `.pp`)이다 — 최소 224, 긴 상호만큼 늘어나 1366에서 이름이 잘리지 않고, 화면에 남은 폭·높이까지만 큰다.
+// 펼친 판은 떠 있어 아래를 밀지 않는다(조정 세션 2026-12-23 "펼침 모두 한 꼴").
 
 /**
  * 여러 곳 사업장 고르기다. 1곳 계정은 고를 것이 없어 그리지 않는다 — 공고 상세만 기준 사업장 이름을 단추 자리에 그대로 둔다(시안 `.bf1`).
@@ -111,7 +105,7 @@ export function MultiBusinessPicker({
         initialFocus={inputRef}
         collisionAvoidance={{ fallbackAxisSide: 'none' }}
         aria-label='사업장 고르기'
-        className={CONTENT[mode]}
+        className={PICK_PANEL}
       >
         <BusinessPickList
           mode={mode}
@@ -124,10 +118,12 @@ export function MultiBusinessPicker({
           }
           onToggleAll={() => pick.setPending((current) => toggleAllPending(current, ordered))}
           onApply={pick.apply}
-          onReset={
-            mode === 'auction' && resetValue !== undefined
-              ? () => pick.setPending(resetValue)
-              : undefined
+          onReset={() =>
+            pick.setPending(
+              mode === 'account'
+                ? ordered.map((business) => business.businessId)
+                : (resetValue ?? pendingOnOpen(mode, value, ordered))
+            )
           }
           marker={marker}
           inputRef={inputRef}

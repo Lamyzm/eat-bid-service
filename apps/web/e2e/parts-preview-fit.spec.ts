@@ -240,3 +240,27 @@ test('키보드 초점: 칩·고르기 단추·숫자 칸 링크·판 머리 링
     expect(ring.width, path).not.toBe('0px');
   }
 });
+
+test('칩 펼침: Esc로 닫은 직후나 열린 채로 다른 칩을 한 번 누르면 그 칩이 바로 열린다', async ({
+  page
+}) => {
+  // 부품 목록에서 링크로 들어오는 길(조정 세션이 누른 길)과 같게 연다.
+  await open(page, '/preview/parts');
+  await page.getByRole('link', { name: /칩 펼침/ }).click();
+  await page.waitForURL(/\/preview\/parts\/chip-select/);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  const item = page.getByRole('button', { name: /^품목:/ });
+  const firms = page.getByRole('button', { name: /^업체:/ });
+  const openDialog = (name: string) =>
+    page.locator(`[role="dialog"][data-open][aria-label="${name}"]`);
+
+  await item.click();
+  await expect(openDialog('품목')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await firms.click();
+  await expect(openDialog('업체')).toBeVisible();
+
+  await item.click();
+  await expect(openDialog('품목')).toBeVisible();
+  await expect(openDialog('업체')).toHaveCount(0);
+});
