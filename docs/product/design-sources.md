@@ -2,7 +2,7 @@
 id: PRODUCT-DESIGN-SOURCES
 status: active
 canonical_for: confirmed-screen-design-sources
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-23
 review_trigger: owner-confirms-or-retires-a-screen-design
 ---
 
@@ -54,6 +54,11 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 
 `확정 와이어`·`확정 고해상도` 칸이 `—`이면 그 층의 시안이 없다는 뜻이다. 고해상도가 없으면 와이어가 기준이다.
 
+펼침판 시안(PDR-0038)의 원본은 `F:/eatbid-local/design/home-expand-2026-12-23/p2`, 창 크기 도구는 같은 폴더의 `tools/`, 로컬 주소는
+`http://127.0.0.1:4872/`다. 주소 옵션 `?pass=0`은 이용권 없음, `?ext=0|1|2`는 확장 `연결 전`·`추가함`·`연결됨`이다. 화면 줄의 `#…`는 펼친 칸의
+주소이고, 칸은 하나씩 눌러 펼친 상태까지 대조한다. 빈 상황(개찰 전 상세, 기록 없는 계정, 수집 늦음, 개찰 없는 날)과 사업장 10곳 상태는 조정 세션이
+같은 시안에 채우는 중이며 같은 버전 기준이 아니면 조정 세션이 이 줄의 버전을 고친다.
+
 ### 3.1 고객 화면 (Web)
 
 | 화면 | route | 확정 와이어 | 확정 고해상도 | 확정 날짜 | 근거 | 상태 |
@@ -62,27 +67,31 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | 로그인 | `/login` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Login` | — | 2026-12-12 | 01 §1.2 | 확정 |
 | 가입·약관 | `/signup`(아직 없음, G2) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 가입·약관 A안(한 장 가입) | — | 2026-12-18 | 10 §10.2, #698. 와이어플로우의 `Signup` 상자는 이 A안이 대신한다 | 확정 |
 | 첫 화면 | `/welcome`(아직 없음, W1) | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Welcome` | — | 2026-12-12 | 01 §1.2, #1091 | 확정 |
-| 내 계정 · 사업장 탭 · 이용권 대기 | `/account` | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 내 계정 A안 · 이용권 대기 A안 | — | 2026-12-18 | 10 §10.2·10.5, #317, PR #1101. 요금 탭·가격 줄은 보류 | 확정 |
-| 지난 리포트 탭 | `/account/reports`(아직 없음, K3) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 내 계정 A안 | — | 2026-12-18 | #1092 | 확정 |
-| 연락·알림 탭 | `/account/contact`(아직 없음, K4) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 알림 A안 · 내 계정 A안 | — | 2026-12-18 | #1093 | 확정 |
-| 결과 머리 알림 줄 · 만료 칩 | `/results` 머리, 위 머리 계정 자리(K5) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 알림 A안 | — | 2026-12-18 | #1094 | 확정 |
-| 넣을 공고 | `/work` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Work` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html` | 2026-12-14 | #921, PR #960, PDR-0032·0030 | 확정 |
-| 값 모델 이번 달 선정 표시 | `/work` 값 칸, `/auctions/[auctionId]` 값 판 | — | https://claude.ai/artifact/7bV9X2t47uKbZMzYjzL33j 방향 A | 2026-12-16 | 사장님 "추천대로", #1004, PR #1056 | 확정 |
-| 결과 | `/results`, `/results/others` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Result` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `result.html` | 2026-12-14 | #925, PR #991, PDR-0032. core9에 없는 상태(들어옴·멈춤 등)는 R3를 참고한다(§4, 총괄 12-18). 명단을 기다리는 줄·칩 글은 core9 `명단 대기` 대신 `명단 나오기 전`(12-19 사장님, #1136). 새 결과(성적 통합)는 PDR-0035 `결과 (성적 통합)` 줄이 대신한다 — 이 줄은 #1180 병합 전 운영 화면 고침에만 쓴다 | 확정 |
+| 내 계정 · 사업장 탭 · 이용권 대기 | `/account` | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 내 계정 A안 · 이용권 대기 A안 | — | 2026-12-18 | 10 §10.2·10.5, #317, PR #1101. 요금 탭·가격 줄은 보류. 새 내 계정은 아래 `내 계정 (펼침판)` 줄이 대신한다 — 이 줄은 새 화면 병합 전 운영 화면 고침에만 쓴다 | 확정 |
+| 지난 리포트 탭 | `/account/reports`(아직 없음, K3) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 내 계정 A안 | — | 2026-12-18 | #1092. 펼침판 내 계정 시안에는 이 탭의 자리가 없다 — #1235 옛 기능 표가 다룬다 | 확정 |
+| 연락·알림 탭 | `/account/contact`(아직 없음, K4) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 알림 A안 · 내 계정 A안 | — | 2026-12-18 | #1093. 펼침판 내 계정은 `로그인과 연락처` 칸이 연락받을 번호를 잇고, 알림 설정의 자리는 #1235 옛 기능 표가 다룬다 | 확정 |
+| 결과 머리 알림 줄 · 만료 칩 | `/results` 머리, 위 머리 계정 자리(K5) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 알림 A안 | — | 2026-12-18 | #1094. 펼침판 시안에는 이 줄의 자리가 없다 — #1235 옛 기능 표가 다룬다 | 확정 |
+| 넣을 공고 | `/work` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Work` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html` | 2026-12-14 | #921, PR #960, PDR-0032·0030. 새 넣을 공고는 아래 `넣을 공고 (펼침판)` 줄이 대신한다 — 이 줄은 새 화면 병합 전 운영 화면 고침에만 쓴다 | 확정 |
+| 값 모델 이번 달 선정 표시 | `/work` 값 칸, `/auctions/[auctionId]` 값 판 | — | https://claude.ai/artifact/7bV9X2t47uKbZMzYjzL33j 방향 A | 2026-12-16 | 사장님 "추천대로", #1004, PR #1056. 펼침판의 넣을 공고 `eatbid 추천` 칸이 표에 보일 값을 고르게 하는 것은 값 모델 장부 결정 4와 부딪혀 사장님 확인 전이다(PDR-0038 `관계`) | 확정 |
+| 결과 | `/results`, `/results/others` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Result` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `result.html` | 2026-12-14 | #925, PR #991, PDR-0032. core9에 없는 상태(들어옴·멈춤 등)는 R3를 참고한다(§4, 총괄 12-18). 명단을 기다리는 줄·칩 글은 core9 `명단 대기` 대신 `명단 나오기 전`(12-19 사장님, #1136). 새 결과는 아래 `결과 (펼침판)` 줄이 대신한다 — 이 줄은 #1180 병합 전 운영 화면 고침에만 쓴다 | 확정 |
 | 결과 머리 개표판 | `/results` 내 공고 머리 | — | https://claude.ai/artifact/8PJbtFnzNXT73j3tj6K6wt — 눈에 띄는 특징 세 방향 가운데 **A · 아침 개표판만 기준**(B 내 지역 판도·C 어제 되감기는 기각) | 2026-12-19 | 사장님 12-19 A안 선택(총괄 전달), PDR-0032 결정 15, #1143. 판 밖 조건 줄·목록은 core9 `result.html`을 따른다. PDR-0035가 PDR-0032 결정 15를 대신해 새 결과에는 이 판이 없다 — 지금 운영 화면 고침에만 쓴다 | 확정 |
 | 심화 분석 내 지역 · 전국 | `/analysis`, `/analysis/national` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` | 2026-12-14 | #928, PR #989, PDR-0032 | 확정 |
 | 심화 분석 오늘 수집 | `/analysis/today` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` 오늘 수집 탭(부품판의 `l3.html` 바탕) | 2026-12-14 | #929, PR #1075 | 확정 |
 | 지역 상세 | `/analysis/areas/[eligibilityAreaId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Region` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `region.html` | 2026-12-14 | #930, PR #1080 | 확정 |
-| 공고 상세 (개찰 전·뒤·명단 대기) | `/auctions/[auctionId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `DetailPre` · `DetailPost` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `notice-pre.html` · `notice-post.html` | 2026-12-14 · 문장 2026-12-19 | #932, PR #962. 문장 다섯(그림 위 넘침 안내·같은 날 공고 품목과 사실 줄·첫 판 제목·`명단 나오기 전`)은 core9 글 대신 사장님이 12-19 고른 추천안을 따른다(#1136). 새 상세는 아래 `공고 상세 A안(확정판)` 줄(PDR-0036)이 대신한다 — 이 줄은 #1181 병합 전 운영 화면 고침에만 쓴다 | 확정 |
+| 공고 상세 (개찰 전·뒤·명단 대기) | `/auctions/[auctionId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `DetailPre` · `DetailPost` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `notice-pre.html` · `notice-post.html` | 2026-12-14 · 문장 2026-12-19 | #932, PR #962. 문장 다섯(그림 위 넘침 안내·같은 날 공고 품목과 사실 줄·첫 판 제목·`명단 나오기 전`)은 core9 글 대신 사장님이 12-19 고른 추천안을 따른다(#1136). 새 상세는 아래 `공고 상세 (펼침판)` 줄(PDR-0038)이 대신한다 — 이 줄은 #1181 병합 전 운영 화면 고침에만 쓴다 | 확정 |
 | 학교 상세 | `/organizations/[organizationId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `School` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `school.html` | 2026-12-14 · 문장 2026-12-19 | #934, PR #985. 그림 위 넘침 안내 문장은 공고 상세와 같은 12-19 추천안을 따른다(#1136) | 확정 |
 | 분석 그림 보기 탭 · 전국 배경 점 · 품목별 달 선 | 학교 상세·심화 분석의 그림 칸 | — | https://claude.ai/artifact/1KrwDUR44PjH5DVm1woXA1 — 새 차트 후보 시안(누적 곡선, 내 값↔낙찰 값, 전국 배경, 축 고정) | 2026-12-16 | 사장님 "모든 아이디어 다 채용, 탭이나 옵션으로", #998·#1044, PR #999·#1048 | 확정 |
-| 업체 찾기 | `/firms` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `FirmSearch` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `firm-search.html` | 2026-12-14 | #938·#1005, PR #1078 | 확정 |
-| 업체 상세 | `/firms/[supplierPartyId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Firm` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `firm.html` | 2026-12-14 | #938·#1005, PR #1078 | 확정 |
-| 앱 껍데기 — 위 머리 · 메뉴 · 화면 안 탭 · 찾기 칸 | 모든 `(workspace)` 화면 | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Main` | https://claude.ai/artifact/FxZMgXGfJTuKrgE6hFKjTU — 메뉴 안 1+2 고해상도(위 메뉴·화면 안 탭·찾기 칸). 위 머리 겉모양은 https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D 의 `header.top` | 2026-12-16 | 사장님 "추천대로 안 1+2로 해"(비교 캔버스에서 고름), 위임, #997·#1019, PR #946·#1018·#1024. 위 머리·메뉴의 겉모양과 메뉴 셋은 PDR-0035 시안(아래 `재설계 앱 껍데기` 줄)이 대신한다(2026-12-20). 화면 안 탭·찾기 칸 문법은 이 줄이 남는다 | 확정 |
-| 재설계 앱 껍데기 — 위 머리 · 메뉴 셋 · 토큰 · 아이콘 · 3D 그림 | 모든 `(workspace)` 화면(메뉴 셋은 #1185 전환 뒤) | — | https://claude.ai/artifact/BoqhJbg5gD5sX51WmKhJbG 버전 `1797772702-640a` — 세 화면(`index.html`·`results.html`·`detail.html`)의 `header.top`과 공통 마감 패스(틴트 회색·표면 세 단계·아이콘 선 1.75·3D 그림) | 2026-12-20 | 사장님 2026-12-20 확정(조정 세션 전달), PDR-0035 결정 1·2·10, 에픽 #1169·#1171 | 확정 |
-| 홈 | `/home`(아직 없음, #1179·#1182) | — | https://claude.ai/artifact/BoqhJbg5gD5sX51WmKhJbG 버전 `1797772702-640a` `index.html`(`1797768887-6565` 이후 바뀌지 않음). 인계 요약은 공유 노트 `home-handoff-summary.md` | 2026-12-20 | 사장님 2026-12-20 확정(조정 세션 전달), PDR-0035 결정 3~5, #1179·#1182 | 확정 |
-| 결과 (성적 통합) | `/results`(#1180) | — | https://claude.ai/artifact/BoqhJbg5gD5sX51WmKhJbG 버전 `1797772702-640a` `results.html`(`1797768887-6565` 이후 바뀌지 않음) | 2026-12-20 | 사장님 2026-12-20 확정(조정 세션 전달), PDR-0035 결정 6, #1180 | 확정 |
-| 공고 상세 A안(확정판) | `/auctions/[auctionId]`(#1181·#1183·#1186·#1187) | — | https://claude.ai/artifact/BoqhJbg5gD5sX51WmKhJbG 최종 `1797778559-692d` `detail.html`. 인계 요약은 공유 노트 `home-handoff-summary.md`의 상세 항목 | 2026-12-20 | 사장님 2026-12-20 공고 상세 확정(조정 세션 전달), PDR-0036, PDR-0035 결정 2 | 확정 |
+| 업체 찾기 | `/firms` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `FirmSearch` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `firm-search.html` | 2026-12-14 | #938·#1005, PR #1078. 새 업체 찾기는 아래 `업체 찾기 (펼침판)` 줄이 대신한다 — 이 줄은 새 화면 병합 전 운영 화면 고침에만 쓴다 | 확정 |
+| 업체 상세 | `/firms/[supplierPartyId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Firm` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `firm.html` | 2026-12-14 | #938·#1005, PR #1078. 새 업체 상세는 아래 `업체 상세 (펼침판)` 줄이 대신한다 — 이 줄은 새 화면 병합 전 운영 화면 고침에만 쓴다 | 확정 |
+| 앱 껍데기 — 위 머리 · 메뉴 · 화면 안 탭 · 찾기 칸 | 모든 `(workspace)` 화면 | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Main` | https://claude.ai/artifact/FxZMgXGfJTuKrgE6hFKjTU — 메뉴 안 1+2 고해상도(위 메뉴·화면 안 탭·찾기 칸). 위 머리 겉모양은 https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D 의 `header.top` | 2026-12-16 | 사장님 "추천대로 안 1+2로 해"(비교 캔버스에서 고름), 위임, #997·#1019, PR #946·#1018·#1024. 위 머리·메뉴의 겉모양과 메뉴 셋은 펼침판 시안(아래 `펼침판 앱 껍데기` 줄)이 대신한다(2026-12-23). 화면 안 탭·찾기 칸 문법은 이 줄이 남는다 | 확정 |
+| 펼침판 앱 껍데기 — 위 머리 · 메뉴 셋 · 머리 찾기 · 사업장 고르기 · 계정 단추 · 펼침판 · 칸 색 | 모든 `(workspace)` 화면(메뉴 셋은 #1185 전환 뒤) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797979165-a2d2` — 일곱 파일이 함께 쓰는 머리(`shell.css`·`shell.js`·`search.js`)와 판·칸·펼침·창 크기 규칙(`core.js`·`app.css`·`more.css`·`fit.css`) | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·2·5·8, 에픽 #1169, 부품 #1236 | 확정 |
+| 홈 | `/home`(아직 없음, #1179·#1182) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797979165-a2d2` `index.html` — 칸 `#clock`·`#results`·`#map`·`#what`·`#rank`·`#notices` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·6·7, #1179·#1182. 홈을 먼저 완성해 사장님이 눌러 본 뒤 다른 화면을 시작한다 | 확정 |
+| 결과 | `/results`(#1180) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797979165-a2d2` `results.html` — 칸 `#wins`·`#trend`·`#near`·`#model`·`#taker`·`#mylist` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1, #1180 | 확정 |
+| 공고 상세 | `/auctions/[auctionId]`(#1181) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797979165-a2d2` `detail.html` — 칸 `#roster`·`#past`·`#region`·`#rec`·`#firms` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1, #1181. 개찰 전 상세는 조정 세션이 같은 시안에 채우는 중이다 | 확정 |
+| 넣을 공고 | `/work` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797979165-a2d2` `notices.html` — 칸 `#list`(처음부터 펼침)·`#due`·`#area`·`#food`·`#value` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·4, PDR-0037 결정 2·3 | 확정 |
+| 업체 찾기 | `/firms` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797979165-a2d2` `firms.html` — 칸 `#list`·`#area`·`#food`·`#last` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·3·4 | 확정 |
+| 업체 상세 | `/firms/[supplierPartyId]` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797979165-a2d2` `firm.html?id=` — 칸 `#score`·`#bids`·`#area`·`#meet`·`#taker`·`#list`. 내 사업장(`id=1946`)과 다른 업체(`id=1976`)를 함께 본다 | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·3·4 | 확정 |
+| 내 계정 | `/account` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797979165-a2d2` `account.html` — 칸 `#biz`·`#ext`·`#pass`·`#me`·`#help`. 확장 사진 안내는 `guide.js`·`guide/` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·4·6, #1202 | 확정 |
 | 상태판 · 404 · 공통 대화창 | 모든 화면의 칸 경계·전체 화면 상태·`not-found`·대화창 | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `States` · `NotFound` · `Modal` | — | 2026-12-13 | 01 §1.3·1.4, `Modal`은 사장님 12-13 확인, #915·#916, PR #942·#944 | 확정 |
 | 성적 — 다시 계산한 성적의 모델별 줄 · 기간 고르기 | `/review` | — | https://claude.ai/artifact/N7Tfu7XK9X4LfvNACyGeXy A안 | 2026-12-16 | 사장님 "추천대로 해", #1041·#1049, PR #1043·#1059·#1070 | 확정 |
 | 성적 — 말 옆 물음표 풀이(아래 도움말 접기 대신) | `/review` | — | https://claude.ai/artifact/6NYEYG3qTeNebUKS77Teor A안 | 2026-12-17 | 위임(추천 A), #981, PR #993 | 확정 |
@@ -113,6 +122,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 
 | 링크 | 담은 것 | 대신하는 것 / 까닭 | 상태 |
 |---|---|---|---|
+| https://claude.ai/artifact/BoqhJbg5gD5sX51WmKhJbG | 재설계 시안 — 홈·결과 `1797772702-640a`(`index.html`·`results.html`), 공고 상세 최종 `1797778559-692d`(`detail.html`), 세 화면의 `header.top`과 공통 마감 패스. 인계 요약은 공유 노트 `home-handoff-summary.md` | 펼침판 시안 `1797979165-a2d2`(§3.1, PDR-0038, 2026-12-23). PDR-0035·0036 가운데 대체되지 않은 결정은 그대로다 | 폐기 |
 | https://claude.ai/artifact/QjuAQMvkutxsLhrUx4ZkzX | 랜딩 L1 시안 셋(A·B·C, 12-17). PR #1097이 이 A안으로 지어졌다 | 확정 고해상도 L1(§3.1 랜딩)을 보지 않고 새로 지은 것. 사장님 12-17 "저거 아닌 거 아니야?" | 폐기 |
 | https://claude.ai/artifact/DWXmZugScuysGhGK7b8biM | 랜딩 11차 캔버스(PC·휴대폰, 가입 길 다섯, 12-09) | 랜딩 L1, 가입은 다음 묶음 와이어 A안 | 폐기 |
 | https://claude.ai/artifact/JPbzmdZL5ySiBBw7Zb9ypc | #560 처음 쓰는 길 — 가입부터 eaT 첫 값·문의까지 | 다음 묶음 와이어 가입·내 계정 A안 | 폐기 |
