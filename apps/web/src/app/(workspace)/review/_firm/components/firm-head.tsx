@@ -4,12 +4,11 @@
  */
 import Link from 'next/link';
 
+import { hiddenWhilePresenting, PresentButton } from '@/capabilities/operator-firm-review';
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 
 import type { FirmHead } from '../utils/present-firm';
-import { hiddenWhilePresenting } from '../utils/presenting';
-import { PresentButton } from './presentation';
 
 export function FirmHeadLine({ head }: { readonly head: FirmHead }) {
   return (

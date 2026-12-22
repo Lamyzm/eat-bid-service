@@ -5,7 +5,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { TableCell } from '@/shared/ui/table';
 
-import type { WinTally } from '@/app/(workspace)/review/_utils/report-numbers';
+import type { WinTally } from '@/entities/auction-ledger/utils/report-numbers';
 
 export function WinCell({
   tally,
