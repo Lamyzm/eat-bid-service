@@ -194,6 +194,29 @@ test("지적이 없으면 지적 없음 한 줄로 표를 대신한다", () => {
   assert.equal(judge({}, []).ok, false);
 });
 
+test("지적마다 처리를 적지 않으면 몇 번째 지적인지 짚어 막는다", () => {
+  const table = (...rows) => [...FINDINGS.slice(0, 4), ...rows];
+  const done = "| 1 | FF-R1 | 표가 상태 판정까지 함 | 막음 | utils로 뺌 |";
+
+  for (const open of ["| 1 | FF-K1 | 훅 하나가 둘을 함 | 예 |  |", "| 1 | FF-K1 | 훅 하나가 둘을 함 | 예 | — |", "| 1 | FF-K1 | 훅 하나가 둘을 함 | 예 |"]) {
+    const verdict = judge({}, table(done, open));
+    assert.equal(verdict.ok, false, open);
+    assert.equal(verdict.problems.length, 1, open);
+    assert.match(verdict.problems[0], /2번째 지적.*훅 하나가 둘을 함.*처리/u);
+  }
+  assert.equal(judge({}, table("| 1 | FF-K1 | 훅 하나가 둘을 함 | 예 |  |", "| 2 | FF-K2 | 규칙이 두 벌 | 아니오 |  |")).problems.length, 2);
+  assert.match(judge({}, ["### 지적과 처리", "", "| 회차 | 지적 |", "|---|---|", "| 1 | 훅 하나가 둘을 함 |"]).problems.join("\n"), /`처리` 열/u);
+});
+
+test("지적이 없던 회차를 표 줄로 적거나 칸 안에 세로줄을 적은 표는 통과한다", () => {
+  const table = (...rows) => [...FINDINGS, ...rows];
+
+  assert.deepEqual(judge({}, table("| 2 | 전체 | 지적 없음 | — | — |", "| 3 | 전체 | 막는 지적 없음 | 아니오 | — |")).problems, []);
+  assert.deepEqual(judge({}, table("| 2 | FF-P2 | 반환형이 `Row \\| null`과 섞임 | 아니오 | 한 꼴로 맞춤 |")).problems, []);
+  assert.deepEqual(judge({}, table("|  |  |  |  |  |")).problems, []);
+  assert.deepEqual(judge({}, ["### 지적과 처리", "", "| 지적 | 처리 |", "| :--- | ---: |", "| 훅 하나가 둘을 함 | 나눔 |"]).problems, []);
+});
+
 const ONE_LINE = ["Closes #1", "", STRUCTURE_HEADING, "", "- 구조 변경: 없음 — 표 머리 문구만 고침"].join("\n");
 
 test("글자와 클래스만 바꾼 PR은 구조 변경 없음 한 줄로 통과한다", () => {

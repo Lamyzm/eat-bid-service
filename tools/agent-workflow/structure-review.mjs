@@ -11,6 +11,7 @@ import {
   meaningful,
   readFields,
   reviewerProblems,
+  unhandledFindings,
   verdictProblem,
 } from "./review-record.mjs";
 
@@ -171,7 +172,7 @@ function allSkippedProblems({ fields, diff }) {
 }
 
 function fullProblems({ section, fields, diff }) {
-  const problems = reviewerProblems({ fields, section, roundsLabel: "회차" });
+  const problems = [...reviewerProblems({ fields, section, roundsLabel: "회차" }), ...unhandledFindings(section)];
   for (const label of STRUCTURE_LABELS) {
     const problem = verdictProblem(label, fields.get(label));
     if (problem) problems.push(problem);

@@ -89,6 +89,36 @@ function hasFindingsRecord(section) {
   return tableRows(block).some((cells) => cells.some((cell) => meaningful(cell)));
 }
 
+/** 지적이 없던 회차를 표의 한 줄로 적은 꼴. 처리할 것이 없으므로 지적으로 세지 않는다. */
+const NO_FINDING = /^(막는\s*)?지적\s*없음/u;
+
+/** 칸 안에 적은 `\|`는 GitHub이 글자로 그리므로 칸을 나누지 않는다. */
+function tableCells(line) {
+  return line.trim().replace(/^\|/u, "").replace(/(?<!\\)\|$/u, "").split(/(?<!\\)\|/u);
+}
+
+/**
+ * `### 지적과 처리` 표에서 `처리`가 빈 지적을 짚는다. 구조 리뷰만 부른다 — 디자인 리뷰는 표에 기록이 있는지만 보던 규칙을 그대로 둔다.
+ * 처리가 옳은지는 보지 않는다. 고쳤거나 고치지 않은 까닭이 적혀 있기만 하면 된다.
+ */
+export function unhandledFindings(section) {
+  const lines = (subsection(section, FINDINGS_HEADING) ?? []).filter((line) => /^\s*\|/u.test(line));
+  const [header = [], , ...rows] = lines.map(tableCells);
+  const findings = rows.filter((cells) => cells.some((cell) => meaningful(cell)));
+  if (findings.length === 0) return [];
+
+  const column = (name) => header.findIndex((cell) => cell.replace(/[`*\s]/gu, "").startsWith(name));
+  const handling = column("처리");
+  if (handling === -1) return [`\`${FINDINGS_HEADING}\` 표에 \`처리\` 열이 없습니다.`];
+  return findings.flatMap((cells, index) => {
+    const finding = (cells[column("지적")] ?? "").trim();
+    if (meaningful(cells[handling]) || NO_FINDING.test(finding)) return [];
+    return [
+      `\`${FINDINGS_HEADING}\` 표의 ${index + 1}번째 지적(${finding.slice(0, 40)})에 \`처리\`가 비었습니다. 고친 내용이나 고치지 않은 까닭을 적으세요. 지적이 없던 회차면 지적 칸을 \`지적 없음\`으로 시작합니다.`,
+    ];
+  });
+}
+
 /**
  * 적용 시점. 게이트가 병합되기 전에 연 PR은 이미 다른 규칙 아래에서 리뷰를 받고 있으므로 건너뛴다.
  * 게이트를 들여온 PR 자신과, 그 위에 쌓아 아직 병합 시각이 없는 PR은 적용한다.
