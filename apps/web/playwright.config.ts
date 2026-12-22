@@ -55,7 +55,9 @@ export default defineConfig({
         API_URL: FIXTURE_ORIGIN,
         NEXT_PUBLIC_SENTRY_DISABLED: 'true',
         // 업체 화면(#1005)을 연 web이다. 닫힌 web(운영 기본)은 프로덕션 build 스위트(playwright.cache.config.ts)가 본다.
-        EATBID_FIRM_PAGES: 'on'
+        EATBID_FIRM_PAGES: 'on',
+        // 재설계 부품 미리보기(#1177)를 연 web이다. 개발 서버에서만 열리고 프로덕션 build는 값이 있어도 404다(`parts-preview.ts`).
+        EATBID_PARTS_PREVIEW: 'on'
       },
       reuseExistingServer: false,
       timeout: WEB_START_TIMEOUT_MILLISECONDS

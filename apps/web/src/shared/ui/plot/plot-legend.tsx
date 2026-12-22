@@ -134,7 +134,11 @@ export function PlotLegend({
   // 자리만 잡아 둔 빈 칸(`reserve`)은 낭독기에서 뺀다 — 이름만 남은 빈 범례 무리를 읽지 않게.
   const empty = rows.length === 0 && axis === undefined;
   return (
-    <div data-slot='plot-legend' className='@container/plot-legend' aria-hidden={empty || undefined}>
+    <div
+      data-slot='plot-legend'
+      className='@container/plot-legend'
+      aria-hidden={empty || undefined}
+    >
       <div
         role={empty ? undefined : 'group'}
         aria-label={empty ? undefined : label}
@@ -146,7 +150,10 @@ export function PlotLegend({
       >
         {rows.map((row) =>
           row.toggle === undefined ? (
-            <div key={row.id} className='flex h-6 items-center gap-1.5 text-table whitespace-nowrap'>
+            <div
+              key={row.id}
+              className='flex h-6 items-center gap-1.5 text-table whitespace-nowrap'
+            >
               <RowBody row={row} />
             </div>
           ) : (

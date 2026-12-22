@@ -27,9 +27,27 @@ export type PlotSwatch =
  * 검정 `4 4` 점선)이 늘 가장 진하도록 셋은 글자 2·3 회색이고, 둘째는 그 점선과 헷갈리지 않게 긴 줄·점(`9 3 2 3`)이다.
  */
 export const PLOT_SERIES_LINES = [
-  { swatch: 'series-1', className: 'stroke-ink-2', fillClassName: 'fill-ink-2', width: 1.5, dash: undefined },
-  { swatch: 'series-2', className: 'stroke-ink-2', fillClassName: 'fill-ink-2', width: 1.5, dash: '9 3 2 3' },
-  { swatch: 'series-3', className: 'stroke-ink-3', fillClassName: 'fill-ink-3', width: 2, dash: '1 3' }
+  {
+    swatch: 'series-1',
+    className: 'stroke-ink-2',
+    fillClassName: 'fill-ink-2',
+    width: 1.5,
+    dash: undefined
+  },
+  {
+    swatch: 'series-2',
+    className: 'stroke-ink-2',
+    fillClassName: 'fill-ink-2',
+    width: 1.5,
+    dash: '9 3 2 3'
+  },
+  {
+    swatch: 'series-3',
+    className: 'stroke-ink-3',
+    fillClassName: 'fill-ink-3',
+    width: 2,
+    dash: '1 3'
+  }
 ] as const satisfies readonly {
   readonly swatch: PlotSwatch;
   readonly className: string;

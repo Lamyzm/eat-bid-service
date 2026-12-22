@@ -92,9 +92,7 @@ export function PlotFrame({
     <div
       ref={attach}
       className={fill ? `relative w-full ${FILL_PLOT_CLASS}` : 'relative w-full'}
-      style={
-        fill ? { minHeight } : grow ? growingPlotStyle(minHeight) : { height: minHeight }
-      }
+      style={fill ? { minHeight } : grow ? growingPlotStyle(minHeight) : { height: minHeight }}
     >
       {width > 0 && renderBackground !== undefined ? renderBackground(width, height) : null}
       {/* 바탕 층(절대 위치) 위에 서도록 SVG도 자리 잡은 요소로 둔다 — 그리기 순서상 뒤에 와야 점·하한선이 바탕을 덮는다. */}

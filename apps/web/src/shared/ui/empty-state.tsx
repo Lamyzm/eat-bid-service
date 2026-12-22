@@ -1,7 +1,7 @@
 /**
- * @module 책임: 빈 상태와 읽기 실패를 같은 꼴 두 크기(구역 안·화면 전체)로 공식 `Empty` 조각 위에 그린다. 읽기 실패는 상태 사전의
- * `block.read-failed` 한 모양이고, "다시 시도"는 누른 뒤 초점을 이 덩이의 제목으로 돌려 다시 불러온 결과를 화면 읽기 사용자도 같은
- * 자리에서 듣게 한다(#240·#880).
+ * @module 책임: 빈 상태·대기 상태와 읽기 실패를 공식 `Empty` 조각 위에 그린다. 그림이 없으면 판 안 왼쪽 정렬 덩이(구역 안·화면 전체)이고,
+ * 그림(선 아이콘·3D 그림)을 받으면 재설계 시안의 가운데 덩이다(PDR-0035, #1177). 읽기 실패는 상태 사전의 `block.read-failed` 한 모양이고,
+ * "다시 시도"는 누른 뒤 초점을 이 덩이의 제목으로 돌려 다시 불러온 결과를 화면 읽기 사용자도 같은 자리에서 듣게 한다(#240·#880).
  */
 'use client';
 
@@ -12,9 +12,27 @@ import { useRef, useTransition, type ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/shared/ui/empty';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle
+} from '@/shared/ui/empty';
+import { Icons } from '@/shared/ui/icons';
+import { FigureImage, type FigureArt } from '@/shared/ui/state-art';
 
-type Size = 'section' | 'page';
+/** `compact`는 그림 덩이를 작은 판(목록 판 한 칸) 안에 둘 때다 — 3D 그림이 96에서 64로 줄고, 그림 없는 덩이는 `section`과 같다. */
+type Size = 'section' | 'compact' | 'page';
+
+/**
+ * 가운데 덩이의 그림이다. 결과·공고 상세의 빈 상태·대기 상태는 선 아이콘(Lucide 꼴 1.75), 홈은 3D 그림이다(인계 요약 §1 공통). 그림은
+ * 꾸밈이라 대체 글을 비우고 제목이 뜻을 말한다.
+ */
+export type EmptyStateArt =
+  | { readonly kind: 'icon'; readonly icon: keyof typeof Icons }
+  | { readonly kind: 'figure'; readonly figure: FigureArt };
 
 type EmptyStateProps = {
   readonly title: string;
@@ -27,6 +45,13 @@ type EmptyStateProps = {
   readonly size?: Size;
   readonly role?: 'status' | 'alert';
   readonly titleRef?: React.Ref<HTMLDivElement>;
+  /** 주면 가운데 덩이로 그린다. */
+  readonly art?: EmptyStateArt;
+  /**
+   * `waiting`은 아직 오지 않은 것을 기다리는 대기 상태(명단 나오기 전·개찰 전)다. 점선 테두리로 빈 상태와 모양을 달리해, 없는 것이 아니라
+   * 곧 올 것이라는 뜻을 글과 함께 전한다(시안 `.wait`).
+   */
+  readonly tone?: 'empty' | 'waiting';
 };
 
 /**
@@ -48,8 +73,24 @@ export function EmptyState({
   action,
   size = 'section',
   role = 'status',
-  titleRef
+  titleRef,
+  art,
+  tone = 'empty'
 }: EmptyStateProps) {
+  if (art !== undefined)
+    return (
+      <CenteredEmptyState
+        art={art}
+        tone={tone}
+        size={size}
+        role={role}
+        title={title}
+        status={status}
+        description={description}
+        action={action}
+        titleRef={titleRef}
+      />
+    );
   return (
     <Empty
       role={role}
@@ -86,18 +127,100 @@ export function EmptyState({
   );
 }
 
+const FIGURE_SIZE = { section: 96, compact: 64, page: 96 } as const;
+/** 기다림 덩이(시안 `.wait`)의 3D 그림은 덩이 크기와 상관없이 56이다 — 점선 안의 작은 알림이라 빈 상태보다 한 단 작다. */
+const WAITING_FIGURE_SIZE = 56;
+
+/** 가운데 덩이의 그림 자리다. 선 아이콘은 40(글자 4 색 선), 3D 그림은 덩이 크기를 따른다. */
+function EmptyArt({
+  art,
+  size,
+  waiting
+}: {
+  readonly art: EmptyStateArt;
+  readonly size: Size;
+  readonly waiting: boolean;
+}) {
+  if (art.kind === 'icon') {
+    const Icon = Icons[art.icon];
+    return <Icon aria-hidden className='size-10 stroke-ink-4' />;
+  }
+  return (
+    <FigureImage figure={art.figure} size={waiting ? WAITING_FIGURE_SIZE : FIGURE_SIZE[size]} />
+  );
+}
+
+/**
+ * 시안 `.empt`·`.wait`: 그림·제목 16/700·설명이 가운데 한 줄로 서고 사이는 6이다. 대기 상태는 점선 테두리 안에 들고 설명이 한 단 작다.
+ * 덩이는 놓인 판을 채우지 않고 내용 높이만 차지한다 — 같은 자리의 뼈대·목록과 높이를 맞추는 것은 놓는 판의 몫이다.
+ */
+function CenteredEmptyState({
+  art,
+  tone,
+  size,
+  role,
+  title,
+  status,
+  description,
+  action,
+  titleRef
+}: Required<Pick<EmptyStateProps, 'art' | 'tone' | 'size' | 'role' | 'title'>> &
+  Pick<EmptyStateProps, 'status' | 'description' | 'action' | 'titleRef'>) {
+  const waiting = tone === 'waiting';
+  return (
+    <Empty
+      role={role}
+      data-slot='empty-state'
+      data-size={size}
+      data-tone={tone}
+      className={cn(
+        'w-full flex-initial gap-1.5 rounded-panel',
+        waiting ? 'border border-dashed border-line-2 px-4 py-6' : 'border-0 px-4 py-8'
+      )}
+    >
+      <EmptyHeader className='max-w-notice gap-1.5'>
+        <EmptyMedia className={cn('mb-0', art.kind === 'icon' && 'mb-1')}>
+          <EmptyArt art={art} size={size} waiting={waiting} />
+        </EmptyMedia>
+        <EmptyTitle
+          ref={titleRef}
+          tabIndex={-1}
+          className='text-subhead font-bold tracking-normal text-ink-1 outline-none'
+        >
+          {title}
+          {status === undefined ? null : (
+            <span className='ml-2 text-label font-semibold text-ink-3'>{status}</span>
+          )}
+        </EmptyTitle>
+        {description === undefined ? null : (
+          <EmptyDescription
+            className={cn('text-pretty text-ink-3', waiting ? 'text-table' : 'text-label')}
+          >
+            {description}
+          </EmptyDescription>
+        )}
+      </EmptyHeader>
+      {action === undefined ? null : (
+        <EmptyContent className='mt-2 text-label'>{action}</EmptyContent>
+      )}
+    </Empty>
+  );
+}
+
 type ReadFailureProps = {
   /** 무엇을 못 불러왔는지다(`결과`, `명단`). 제목은 사전이 `{무엇}을 불러오지 못했어요`로 만든다. */
   readonly subject: string;
   /** 없으면 서버 화면을 다시 받는다(`router.refresh`). RSC가 그린 실패에는 다시 부를 query가 없어서다. */
   readonly onRetry?: () => void;
   readonly size?: Size;
+  /** 주면 빈 상태와 같은 가운데 덩이로 그린다(재설계 화면의 판 안 실패). */
+  readonly art?: EmptyStateArt;
 };
 
 const RETRY_LABEL = stateActionLabel('block.read-failed', 'retry');
 
 /** 읽기 실패 한 덩이. 빈 상태와 같은 꼴이며 "다시 시도" 하나를 가진다. 설명 줄은 두지 않는다(state-words §1 결정 4). */
-export function ReadFailure({ subject, onRetry, size = 'section' }: ReadFailureProps) {
+export function ReadFailure({ subject, onRetry, size = 'section', art }: ReadFailureProps) {
   const titleRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -106,6 +229,7 @@ export function ReadFailure({ subject, onRetry, size = 'section' }: ReadFailureP
     <EmptyState
       role='alert'
       size={size}
+      art={art}
       title={title}
       titleRef={titleRef}
       action={

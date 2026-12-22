@@ -68,9 +68,13 @@ function PopoverContent({
   sideOffset = 6,
   align = 'start',
   variant = 'default',
+  collisionAvoidance,
   ...props
 }: PopoverPrimitive.Popup.Props &
-  Pick<PopoverPrimitive.Positioner.Props, 'align' | 'side' | 'sideOffset'> & {
+  Pick<
+    PopoverPrimitive.Positioner.Props,
+    'align' | 'side' | 'sideOffset' | 'collisionAvoidance'
+  > & {
     readonly variant?: 'default' | 'kit';
   }) {
   return (
@@ -79,6 +83,9 @@ function PopoverContent({
         side={side}
         sideOffset={sideOffset}
         align={align}
+        // 목록처럼 `--available-height`로 키를 줄이는 펼침은 위·아래만 오가게 `{ fallbackAxisSide: 'none' }`을 준다(Base UI의 드롭다운 기본값).
+        // 주지 않으면 위·아래 모두 모자랄 때 옆으로 비켜 열려 단추와 떨어진다.
+        collisionAvoidance={collisionAvoidance}
         className='isolate z-50'
       >
         <PopoverPrimitive.Popup

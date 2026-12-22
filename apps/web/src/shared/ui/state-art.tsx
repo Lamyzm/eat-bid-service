@@ -46,6 +46,33 @@ export const FIGURE_ART_FILES = {
 
 export type FigureArt = keyof typeof FIGURE_ART_FILES;
 
+/**
+ * 3D 그림 한 장이다. 숫자 카드(44·76)와 빈 상태(64·96)가 같은 꼴로 쓴다 — 꾸밈이라 대체 글을 비우고, 끌거나 고를 수 없게 둔다.
+ */
+export function FigureImage({
+  figure,
+  size,
+  className
+}: {
+  readonly figure: FigureArt;
+  readonly size: number;
+  readonly className?: string;
+}) {
+  return (
+    <Image
+      src={FIGURE_ART_FILES[figure].webp}
+      alt=''
+      aria-hidden
+      width={size}
+      height={size}
+      unoptimized
+      draggable={false}
+      data-figure={figure}
+      className={cn('pointer-events-none select-none', className)}
+    />
+  );
+}
+
 const SIZE = 112;
 
 /**

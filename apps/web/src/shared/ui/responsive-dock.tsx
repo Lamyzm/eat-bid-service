@@ -40,9 +40,7 @@ export function ResponsiveDock({
             <Button variant='ghost' size='icon' aria-label='보조 패널 닫기' onClick={onClose}>
               <IconX />
             </Button>
-            <SheetDescription className='sr-only'>
-              닫으면 보던 화면으로 돌아가요.
-            </SheetDescription>
+            <SheetDescription className='sr-only'>닫으면 보던 화면으로 돌아가요.</SheetDescription>
           </SheetHeader>
           {children}
         </SheetContent>

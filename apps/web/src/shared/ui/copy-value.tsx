@@ -39,7 +39,10 @@ export function CopyValue({
       type='button'
       onClick={copy}
       onBlur={() => setCopied(false)}
-      className={className ?? 'inline-flex items-baseline gap-1 rounded tabular-nums hover:text-foreground hover:underline'}
+      className={
+        className ??
+        'inline-flex items-baseline gap-1 rounded tabular-nums hover:text-foreground hover:underline'
+      }
     >
       {/* 이름은 "무엇을 하는 버튼인가"와 "어느 값인가"다. 값만 읽어 주면 복사 손잡이인지 모르고, 동사만 읽어 주면 어느
           값인지 모른다. 눈에는 값만 보인다. */}

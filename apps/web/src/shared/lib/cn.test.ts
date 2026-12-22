@@ -33,3 +33,16 @@ describe('부품판 이름(#913)', () => {
     expect(cn('p-2', 'px-cell')).toBe('p-2 px-cell');
   });
 });
+
+describe('재설계 글자 단(#1177)', () => {
+  test('숫자 카드·판 제목·단추 글자 단은 글자 색을 지우지 않고 지워지지도 않는다', () => {
+    expect(cn('text-stat font-extrabold', 'text-ink-1')).toBe(
+      'text-stat font-extrabold text-ink-1'
+    );
+    expect(cn('text-stat-name', 'text-brand-strong')).toBe('text-stat-name text-brand-strong');
+    expect(cn('text-stat', 'text-ink-1', 'text-eatbid')).toBe('text-stat text-eatbid');
+    expect(cn('text-section text-ink-1')).toBe('text-section text-ink-1');
+    expect(cn('text-label', 'text-control')).toBe('text-control');
+    expect(cn('text-body', 'text-subhead')).toBe('text-subhead');
+  });
+});
