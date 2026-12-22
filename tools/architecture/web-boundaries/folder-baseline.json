@@ -14,6 +14,23 @@
     "apps/web/src/app/(auth)/login/_ui/login-screen-skeleton.tsx",
     "apps/web/src/app/(auth)/login/_ui/login-screen.tsx"
   ],
+  "hand-made-button": [
+    "apps/web/src/app/(admin)/admin/_notes/components/follow-up-field.tsx",
+    "apps/web/src/app/(admin)/admin/customers/[workspaceId]/_customer/components/pass-form.tsx",
+    "apps/web/src/app/(admin)/admin/customers/_list/components/customer-filters.tsx",
+    "apps/web/src/app/(landing)/_components/landing-motion.tsx",
+    "apps/web/src/app/(landing)/_faq/components/faq-tabs.tsx",
+    "apps/web/src/app/(workspace)/analysis/(tabs)/_national/components/sido-table.tsx",
+    "apps/web/src/app/(workspace)/analysis/(tabs)/_today/components/sido-filter-panel.tsx",
+    "apps/web/src/app/(workspace)/auctions/[auctionId]/_past/components/past-awards-table.tsx",
+    "apps/web/src/app/(workspace)/auctions/[auctionId]/_post/components/my-results-rail.tsx",
+    "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_bids/components/firm-bids-table.tsx",
+    "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_rail/components/frequent-schools.tsx",
+    "apps/web/src/app/(workspace)/review/_monthly/components/business-lines.tsx",
+    "apps/web/src/capabilities/head-search/components/head-search.tsx",
+    "apps/web/src/capabilities/operator-firm-browse/components/firm-bar.tsx",
+    "apps/web/src/capabilities/operator-firm-review/components/check-range-picker.tsx"
+  ],
   "hand-made-control": [
     "apps/web/src/app/(landing)/_faq/components/faq-tabs.tsx",
     "apps/web/src/app/(workspace)/review/_check/components/check-custom-range.tsx"

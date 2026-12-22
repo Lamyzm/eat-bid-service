@@ -49,7 +49,8 @@ description: Eatbid 작업을 Claude 또는 다른 AI에 위임하거나, 구현
    리뷰어가 `ext-interfaces`·`ext-ui-ux-pro-max`·`web-design-guidelines`·`eatbid-web-accessibility`·
    `ext-korean-humanizer` 다섯과 독립 반증 리뷰를 돌리고, 막는 지적을 고치고, PC 1366×768 실기동 스크린샷과
    시안 Artifact 링크를 남긴다. 장부의 기준 시안과 구현을 같은 폭(1366과 넓은 폭)에서 나란히 찍어 `기준 시안`·`대조 사진` 줄에 적는다. 회차·지적·처리는 PR 본문 `## 디자인 리뷰` 절에 적어 `pnpm workflow:pr -- --body-file <파일>`로
-   넘긴다. 절이 비면 `workflow:pr`과 CI가 막는다(#435). 문구만 바꾼 변경도 같다.
+   넘긴다. 절이 비면 `workflow:pr`과 CI가 막는다(#435). 문구만 바꾼 변경도 같다. 부품·훅을 바꿨으면 구현하지 않은 새 서브에이전트가
+   `eatbid-component-design` 9절의 일곱 칸을 보고, 답을 `## 컴포넌트 구조 리뷰` 절에 적는다(#1233).
 6. 인계는 commit·변경 경로·검사 결과·증거 위치·잔여 차이·결정 필요 사항만 간결히 제출한다.
    인계는 해당 issue의 댓글로 남긴다.
 
