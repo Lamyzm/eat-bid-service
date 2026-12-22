@@ -16,6 +16,9 @@ PRODUCT_KUSTOMIZATION = ROOT / "infra" / "envs" / "prod" / "kustomization.yaml"
 RELEASE_COMMIT = "${{ needs.preflight.outputs.release_commit }}"
 RELEASE_TAG_OBJECT = "${{ needs.preflight.outputs.release_tag_object }}"
 RELEASE_TAG_PATTERN = r"^refs/tags/release/v[0-9]+\.[0-9]+\.[0-9]+$"
+# needs가 preflight 하나뿐인 입구 job. 운영에 더 새 릴리스가 있으면 여기서 건너뛰고, 나머지 job은 needs로 따라 건너뛴다(#1226).
+ENTRY_JOBS = ("test", "contract-portability")
+SKIP_WHEN_SUPERSEDED = "needs.preflight.outputs.superseded != 'true'"
 COSIGN_IDENTITY_REGEXP = (
     r"^https://github\.com/Lamyzm/eat-bid-service/"
     r"\.github/workflows/build\.yml@refs/tags/release/v[0-9]+\.[0-9]+\.[0-9]+$"
@@ -171,9 +174,13 @@ def test_publication은_release_tag_push와_태그_ref_위의_dispatch에서만_
     assert "branches:" not in workflow
     assert "inputs:" not in workflow
 
-    # publication을 시작할 수 있는 job은 preflight 하나뿐이고 나머지는 needs로만 열린다.
+    # publication을 시작할 수 있는 job은 preflight 하나뿐이고 나머지는 needs로만 열린다. preflight 밖의 `if`는 입구
+    # job의 superseded 건너뛰기 하나뿐이다 — 상태 함수가 없는 `if`는 GitHub이 success()를 덧붙이므로 더 막기만 한다(#1226).
     jobs = _mapping(_workflow()["jobs"])
-    assert [name for name, job in jobs.items() if "if" in _mapping(job)] == ["preflight"]
+    guarded = {name: _mapping(job)["if"] for name, job in jobs.items() if "if" in _mapping(job)}
+    assert set(guarded) == {"preflight", *ENTRY_JOBS}
+    for name in ENTRY_JOBS:
+        assert guarded[name] == SKIP_WHEN_SUPERSEDED, name
     for name, job in jobs.items():
         if name != "preflight":
             assert "preflight" in _mapping(job)["needs"], name
@@ -519,6 +526,8 @@ def test_publication_preflight는_annotated_tag와_main이_품는_커밋을_요�
     assert _mapping(job["outputs"]) == {
         "release_commit": "${{ steps.resolve-release-commit.outputs.release_commit }}",
         "release_tag_object": "${{ steps.resolve-release-commit.outputs.release_tag_object }}",
+        "superseded": "${{ steps.superseded.outputs.superseded }}",
+        "deployed_release": "${{ steps.superseded.outputs.deployed_release }}",
         "validated_run": "${{ steps.validation-evidence.outputs.validated_run }}",
     }
     assert RELEASE_TAG_PATTERN in command
@@ -761,6 +770,9 @@ def test_스토어_제출은_직전_릴리스_이후_확장이_바뀐_때만_한
         assert path in command
     # 비교할 릴리스가 없으면 낸다 — 판단이 어긋날 때 제출을 빠뜨리는 쪽으로 닫히지 않게.
     assert 'if [[ -z "$previous" ]]; then\n  echo "changed=true"' in command
+    # #1226: 더 높은 태그가 이미 이 job을 돌았으면 스토어 버전 역행이라 제출하지 않는다(changed=false). 비교는 semver다.
+    assert "sort -V | tail -1)\" != \"$GITHUB_REF_NAME\" ]]" in command
+    assert command.index("sort -V | tail -1)") < command.index("git diff --quiet")
     # GitHub Release 자산(zip)은 확장이 그대로여도 언제나 붙는다.
     assert not any("if" in step for step in steps[:submit] if "gh release upload" in str(step.get("run", "")))
 
@@ -848,7 +860,56 @@ def test_마이그레이션이_든_릴리스는_잠금_재시도를_기다릴_�
     command = str(rollout["run"])
     assert "packages/db/drizzle" in command
     assert "minutes=25" in command and "minutes=85" in command
+    # #1226: 비교 대상은 직전 태그가 아니라 이 승격 직전 운영 릴리스다. 연달아 나온 태그는 운영에 안 나간 채 지나갈 수 있다.
+    assert _mapping(rollout["env"])["EATBID_DEPLOYED_RELEASE"] == "${{ needs.preflight.outputs.deployed_release }}"
+    assert 'git diff --quiet "$previous" HEAD -- packages/db/drizzle' in command
+    assert "git describe" not in command
+    assert _mapping(_job("preflight")["outputs"])["deployed_release"] == "${{ steps.superseded.outputs.deployed_release }}"
     probe = steps[-1]
     assert _mapping(probe["env"])["EATBID_ROLLOUT_DEADLINE_MINUTES"] == "${{ steps.rollout.outputs.minutes }}"
     # 마감 85분을 기다린 뒤 화면을 잴 시간이 job 시한 안에 있어야 한다.
     assert int(str(job["timeout-minutes"])) >= 85 + 5
+
+
+def test_운영에_더_새_릴리스가_있으면_preflight가_superseded로_판정해_나머지를_건너뛴다() -> None:
+    """#1226: 2026-12-20 v0.1.340은 17:23에 불렸지만 회차가 늦게 시작해 17:42에 불린 341이 먼저 승격됐고, 340은 promote와 확장 게시에서 빨갛게 끝났다."""
+    steps = _steps("preflight")
+    resolve_index = _step_index(steps, "resolve-release-commit")
+    superseded_index = _step_index(steps, "superseded")
+    assert superseded_index == resolve_index + 1
+    step = steps[superseded_index]
+    command = str(step["run"])
+
+    assert _mapping(step["env"])["EATBID_RELEASE_COMMIT"] == "${{ steps.resolve-release-commit.outputs.release_commit }}"
+    # promote와 같은 판정: deploy/prod digest 커밋의 첫 부모가 운영 릴리스이고, 운영 릴리스가 이 릴리스보다 앞서 있으면(ahead)
+    # 이 릴리스를 품은 더 새 릴리스다. 같은 커밋(identical) 재빌드는 건너뛰지 않는다.
+    assert "commits/deploy/prod\" --jq '.parents[0].sha'" in command
+    assert "compare/${EATBID_RELEASE_COMMIT}...${deployed}" in command
+    assert '[[ "$order" == "ahead" ]]' in command
+    assert "identical" not in command
+    # 조회가 실패하면 건너뛰지 않고 promote의 거절에 맡긴다.
+    assert command.count("|| true") == 2
+    assert 'echo "superseded=$superseded" >> "$GITHUB_OUTPUT"' in command
+
+    # 입구 job 밖의 모든 job은 needs 사슬로 입구 job에 매여 있어야 함께 건너뛴다.
+    jobs = _mapping(_workflow()["jobs"])
+
+    def reaches_entry(name: str) -> bool:
+        needs = _mapping(jobs[name]).get("needs")
+        listed = [needs] if isinstance(needs, str) else list(needs or [])
+        return any(need in ENTRY_JOBS or (need != "preflight" and reaches_entry(need)) for need in listed)
+
+    for name in jobs:
+        if name not in ("preflight", *ENTRY_JOBS):
+            assert reaches_entry(name), name
+
+
+def test_image_push는_레지스트리_일시_오류에_세_번까지_다시_시도한다() -> None:
+    """#1226: v0.1.342 web push가 ghcr.io의 `Head …/blobs/…: EOF`로 실패했다. 같은 tag의 같은 image라 다시 올려도 같다."""
+    steps = _steps("build")
+    publish = str(steps[_step_index(steps, "publish")]["run"])
+
+    assert "for attempt in 1 2 3; do" in publish
+    assert 'if docker push "$IMAGE_REF"; then break; fi' in publish
+    assert 'if [ "$attempt" -eq 3 ]; then exit 1; fi' in publish
+    assert publish.index("for attempt") < publish.index("docker buildx imagetools inspect")
