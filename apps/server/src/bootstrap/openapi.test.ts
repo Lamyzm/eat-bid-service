@@ -75,6 +75,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/auction-ledger",
       "/api/v1/me/auction-ledger/arrivals",
       // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(#1175).
+      "/api/v1/me/auction-model-values",
       "/api/v1/me/auction-replay-values",
       // 공고 상세 오른쪽 칸이다(#931). 열린 공고는 사업장별 값 칸, 개찰된 공고는 사업장별 결과다.
       "/api/v1/me/auctions/{auctionId}/bid-values",
@@ -107,6 +108,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/floor-bids",
       // 하한선 자리의 기본 지역이다. 내 사업자 투찰로 세어 me에 산다(EAT-360).
       "/api/v1/me/floor-region",
+      // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1).
+      "/api/v1/me/home",
       "/api/v1/me/initialization",
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
@@ -240,6 +243,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyAreasOverview",
         "getMyAuctionBidValues",
         "getMyAuctionLedger",
+        "getMyAuctionModelValues",
         "getMyAuctionOutcome",
         "getMyAuctionReplayValues",
         "getMyBidBoard",
@@ -247,6 +251,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBidReview",
         "getMyBusinessBidValue",
         "getMyContactPhone",
+        "getMyHome",
         "getMyOperatorContact",
         "getMyOrganizationRecord",
         "getMyReadiness",

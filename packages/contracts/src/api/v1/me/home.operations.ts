@@ -1,0 +1,49 @@
+/**
+ * @module 책임: 홈 집계(`getMyHome`) operation의 semantic route·query·상태별 schema를 소유한다(ADR 0129 결정 1).
+ */
+import { z } from "zod";
+
+import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
+import { createOperationRegistry, defineOperation } from "../../operation";
+import { bidBoardBusinessFilterSchema } from "./bid-board-conditions.query";
+import { myHomeV1ResponseSchema } from "./home.response";
+
+/** 사업장 조건이다. 보내지 않으면 계정의 활성 등록 사업장 전부이고, 하나라도 요청 계정의 것이 아니면 403이다(결과 기간 집계와 같다). */
+export const myHomeQuerySchema = z.strictObject({
+  businessId: bidBoardBusinessFilterSchema.optional(),
+}).meta({ id: "MyHomeQuery" });
+
+/**
+ * 홈이 화면마다 있는 operation(장부·넣을 공고·기간 집계)을 하나씩 부르면 앞 응답을 기다리는 폭포가 생기고 첫 접속 예산(본문 완료 3초)을
+ * 요청 수가 잡아먹는다. 그래서 계정 사실은 이 하나로 받는다. 공개 사실(전국 현황판)은 싣지 않는다 — 계정 응답은 서버 재사용을 할 수 없어
+ * 사람마다 다시 계산하게 된다(ADR 0113 결정 3).
+ */
+export const myHomeV1Operations = {
+  getMyHome: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "me", segments: ["home"] },
+    operationId: "getMyHome",
+    implementationOwner: "server",
+    summary: "홈 한 화면의 계정 사실(다음 개찰·오늘 내 개찰·증거 기간 숫자·이번 달 내 개찰·마감 임박 넣을 공고·eatbid 값이었다면 낙찰된 공고·"
+      + "월별 결과·상황과 새로 나온 결과·내 참가제한지역)을 고른 사업장으로 한 번에 낸다.",
+    tags: ["내 계정과 조건"],
+    pathSchema: z.undefined(),
+    querySchema: myHomeQuerySchema.default({}),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "홈 집계 조회 성공", schema: myHomeV1ResponseSchema },
+    },
+    problemResponses: {
+      400: { description: "query가 유효하지 않음", schema: problemDetailsSchema },
+      ...unauthenticatedProblemResponse,
+      403: { description: "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료", schema: problemDetailsSchema },
+      500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
+      503: { description: "데이터베이스 또는 인증 의존성을 사용할 수 없음", schema: problemDetailsSchema },
+    },
+  }),
+} as const;
+
+export const myHomeV1OperationRegistry = createOperationRegistry([myHomeV1Operations.getMyHome] as const);
+
+export type MyHomeQuery = z.output<typeof myHomeQuerySchema>;

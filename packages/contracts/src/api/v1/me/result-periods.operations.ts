@@ -3,15 +3,45 @@
  */
 import { z } from "zod";
 
+import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation } from "../../operation";
 import { bidBoardBusinessFilterSchema } from "./bid-board-conditions.query";
-import { myResultPeriodsV1ResponseSchema } from "./result-periods.response";
+import { myResultPeriodsV1ResponseSchema, resultPeriodsFirstMonth } from "./result-periods.response";
 
-/** 사업장 조건이다. 보내지 않으면 계정의 활성 등록 사업장 전부이고, 하나라도 요청 계정의 것이 아니면 403이다(결과 장부와 같다). */
+type ResultPeriodsRangeQuery = { fromMonth?: string; throughMonth?: string };
+
+/**
+ * 두 끝을 함께 보내면 시간순이어야 하고, 구간 전체가 기록 첫 달보다 앞이면 셀 달이 없다 — 둘 다 화면의 결함이라 400으로 알린다. 이번 달보다
+ * 뒤인 구간은 서버 시계가 있어야 가릴 수 있어 여기서 막지 않는다(서버가 이번 달로 바꿔 센다). `YYYY-MM`은 자릿수가 고정이라 글자 순서가 시간
+ * 순서다(`kstMonthTextSchema`).
+ */
+function resultPeriodsRangeRule<Query extends ResultPeriodsRangeQuery>(ctx: z.core.ParsePayload<Query>): void {
+  const { fromMonth, throughMonth } = ctx.value;
+  if (fromMonth !== undefined && throughMonth !== undefined && fromMonth > throughMonth) {
+    ctx.issues.push({ code: "custom", message: "기간은 시간순이어야 합니다.", input: ctx.value, path: ["throughMonth"] });
+  } else if (throughMonth !== undefined && throughMonth < resultPeriodsFirstMonth) {
+    ctx.issues.push({ code: "custom", message: `결과 기록은 ${resultPeriodsFirstMonth}부터입니다.`, input: ctx.value, path: ["throughMonth"] });
+  }
+}
+
+/**
+ * 사업장 조건과 셀 달 구간이다.
+ *
+ * - `businessId`: 보내지 않으면 계정의 활성 등록 사업장 전부이고, 하나라도 요청 계정의 것이 아니면 403이다(결과 장부와 같다).
+ * - `fromMonth`·`throughMonth`: 양끝 달을 포함하는 opt-in 구간이다. `fromMonth`를 빼면 기록 첫 달(`resultPeriodsFirstMonth`)부터,
+ *   `throughMonth`를 빼면 서버 시계의 이번 KST 달까지다. 기록 첫 달보다 이른 달은 기록 첫 달로, 이번 달보다 늦은 달은 이번 달로 바꿔 센다 —
+ *   응답의 `fromMonth`·`throughMonth`가 실제로 센 구간이다. 둘 다 보내지 않으면 응답은 구간이 생기기 전과 같다(옛 web 보호,
+ *   `time-and-value-contracts.md` §7 응답 key 호환).
+ *
+ * 구간을 둔 까닭(#1223): 구간 없이 세면 2017년 12월부터 사업장마다 모든 회차를 읽는다. 결과 첫 화면은 고른 해만 읽고, 연도 목록과 전체 기간은
+ * 사용자가 기간 단추에서 고를 때 구간 없이 읽는다 — 그래야 첫 접속 본문(ADR 0129 결정 7, 3초)에 9년 창 읽기가 들지 않는다.
+ */
 export const myResultPeriodsQuerySchema = z.strictObject({
   businessId: bidBoardBusinessFilterSchema.optional(),
-}).meta({ id: "MyResultPeriodsQuery" });
+  fromMonth: kstMonthTextSchema.optional(),
+  throughMonth: kstMonthTextSchema.optional(),
+}).check(resultPeriodsRangeRule).meta({ id: "MyResultPeriodsQuery" });
 
 /**
  * 결과 장부(`getMyAuctionLedger`)는 한 달씩 쪽으로 읽는다. 기간 단추의 달 격자·연도 목록·전체 기간 합계를 장부로 세면 100여 달을 따로 불러
@@ -24,7 +54,7 @@ export const myResultPeriodsV1Operations = {
     route: { resource: "me", segments: ["result-periods"] },
     operationId: "getMyResultPeriods",
     implementationOwner: "server",
-    summary: "계정의 고른 사업장들이 2017년 12월부터 넣은 공고를 달·해·전체 기간과 사업장마다 결과 갈래와 다시 계산한 값의 낙찰로 센다.",
+    summary: "계정의 고른 사업장들이 2017년 12월부터(고른 달 구간이 있으면 그 구간만) 넣은 공고를 달·해·구간 전체와 사업장마다 결과 갈래와 다시 계산한 값의 낙찰로 센다.",
     tags: ["내 계정과 조건"],
     pathSchema: z.undefined(),
     querySchema: myResultPeriodsQuerySchema.default({}),
@@ -33,7 +63,7 @@ export const myResultPeriodsV1Operations = {
       200: { description: "기간 집계 조회 성공", schema: myResultPeriodsV1ResponseSchema },
     },
     problemResponses: {
-      400: { description: "query가 유효하지 않음", schema: problemDetailsSchema },
+      400: { description: "query가 유효하지 않음(시간순이 아니거나 기록 첫 달보다 앞에서 끝나는 달 구간 포함)", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
       403: { description: "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료", schema: problemDetailsSchema },
       500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },

@@ -50,6 +50,7 @@ import { AuctionLedgerController } from "./presentation/http/auction-ledger.cont
 import { MyAuctionLedgerController } from "./presentation/http/my-auction-ledger.controller";
 import { MyAuctionReplayValuesController } from "./presentation/http/my-auction-replay-values.controller";
 import { MyResultPeriodsController } from "./presentation/http/my-result-periods.controller";
+import { MyHomeController } from "./presentation/http/my-home.controller";
 import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
 import { AreaMarketController, MyAreasController } from "./presentation/http/area-market.controller";
 import { AreaMarket } from "./application/area-market";
@@ -79,11 +80,17 @@ import { GetMyAuctionBidValues } from "./application/auction-bid-values";
 import { GetMyAuctionOutcome } from "./application/auction-outcome";
 import { GetMyAuctionLedger } from "./application/my-auction-ledger";
 import { GetMyAuctionReplayValues, type ReplayAuctionFactReader } from "./application/my-auction-replay-values";
+import { GetMyAuctionModelValues } from "./application/my-auction-model-values";
+import { DrizzleNationalRuleRoundReader } from "./infrastructure/drizzle/drizzle-national-rule-round-reader";
+import { MyAuctionModelValuesController } from "./presentation/http/my-auction-model-values.controller";
 import { ListMyAuctionLedgerArrivals } from "./application/my-auction-ledger-arrivals";
 import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-reader";
 import { GetMyResultPeriods } from "./application/get-my-result-periods";
 import { MyResultTallyReader } from "./application/my-result-tallies";
 import { DrizzleResultPeriodReader } from "./infrastructure/drizzle/drizzle-result-period-reader";
+import { GetMyHome } from "./application/get-my-home";
+import { DrizzleMyHomeReader } from "./infrastructure/drizzle/drizzle-my-home-reader";
+import type { ResultSeenCursorReader } from "../account/application/result-seen-cursor-repository";
 import { ListMyAreaAwards } from "./application/area-awards";
 import type { AreaAwardsReader } from "./application/area-awards-reader";
 import { OperatorFirmLedgerController } from "./presentation/http/operator-firm-ledger.controller";
@@ -175,6 +182,7 @@ import {
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
   REGISTERED_BUSINESS_READER,
+  RESULT_SEEN_CURSOR_READER,
 } from "../../platform/database/database.tokens";
 import type { Clock } from "@eatbid/domain";
 import { CLOCK } from "../../platform/clock/clock.module";
@@ -504,6 +512,20 @@ const getMyAuctionReplayValuesProvider = {
   ) => new GetMyAuctionReplayValues(snapshot, businesses, facts, replay, clock),
 };
 
+// 공고 상세의 방식별 지난 값은 위와 같은 소유 판정·회차 사실·재생 reader로 읽고, 전국 규칙 재료는 같은 스냅샷 handle만 받는 reader라
+// 공용 DB 모듈에 토큰을 두지 않고 여기서 만든다(#1197).
+const getMyAuctionModelValuesProvider = {
+  provide: GetMyAuctionModelValues,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, REPLAY_AUCTION_FACT_READER, REPLAY_VALUE_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    facts: ReplayAuctionFactReader,
+    replay: ReplayValueReader,
+    clock: Clock,
+  ) => new GetMyAuctionModelValues(snapshot, businesses, facts, new DrizzleNationalRuleRoundReader(), replay, clock),
+};
+
 // 결과 기간 셈은 결과 장부와 같은 줄 규칙·같은 재생 값 reader로 읽는다(#1174). 회차 사실 reader는 스냅샷 handle만 받으므로 공용 DB 모듈에
 // 토큰을 두지 않고 여기서 만든다. 홈 집계(#1178)도 이 provider를 쓴다.
 const myResultTallyReaderProvider = {
@@ -517,6 +539,28 @@ const getMyResultPeriodsProvider = {
   provide: GetMyResultPeriods,
   inject: [READ_SNAPSHOT, MyResultTallyReader, CLOCK],
   useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, clock: Clock) => new GetMyResultPeriods(snapshot, tallies, clock),
+};
+
+// 홈 집계는 숫자를 결과 기간 셈 읽기로, 줄을 홈 줄 reader와 장부 확장 관측 읽기로, 마감 임박을 넣을 공고와 같은 목록 읽기로 받고, '확인함'
+// 커서는 읽기 토큰만 받는다(ADR 0129 결정 1·2, #1178). 홈 줄 reader는 스냅샷 handle만 받으므로 기간 셈 reader처럼 여기서 만든다.
+const getMyHomeProvider = {
+  provide: GetMyHome,
+  inject: [
+    READ_SNAPSHOT, MyResultTallyReader, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, REPLAY_VALUE_READER,
+    BUSINESS_AREA_READER, OPEN_AUCTION_READER, RESULT_SEEN_CURSOR_READER, CLOCK,
+  ],
+  useFactory: (
+    snapshot: UnitOfWork,
+    tallies: MyResultTallyReader,
+    businesses: RegisteredBusinessReader,
+    ledger: AuctionLedgerReader,
+    ledgerRows: MyAuctionLedgerReader,
+    replay: ReplayValueReader,
+    businessAreas: BusinessAreaReader,
+    openAuctions: OpenAuctionReader,
+    cursors: ResultSeenCursorReader,
+    clock: Clock,
+  ) => new GetMyHome(snapshot, tallies, businesses, ledger, new DrizzleMyHomeReader(), ledgerRows, replay, businessAreas, openAuctions, cursors, clock),
 };
 
 const listMyAuctionLedgerArrivalsProvider = {
@@ -726,7 +770,9 @@ const findMyBidObservationsProvider = {
     AuctionLedgerController,
     MyAuctionLedgerController,
     MyAuctionReplayValuesController,
+    MyAuctionModelValuesController,
     MyResultPeriodsController,
+    MyHomeController,
     MyAreaAwardsController,
     AwardPointsController,
     NationalAwardPointsController,
@@ -761,9 +807,11 @@ const findMyBidObservationsProvider = {
     getAuctionLedgerProvider,
     getMyAuctionLedgerProvider,
     getMyAuctionReplayValuesProvider,
+    getMyAuctionModelValuesProvider,
     listMyAuctionLedgerArrivalsProvider,
     myResultTallyReaderProvider,
     getMyResultPeriodsProvider,
+    getMyHomeProvider,
     listMyAreaAwardsProvider,
     listAreaAwardPointsProvider,
     listNationalAwardPointsProvider,

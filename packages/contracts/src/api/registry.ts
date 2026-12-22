@@ -10,7 +10,9 @@ import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
 import { myAuctionReplayValuesV1OperationRegistry } from "./v1/me/auction-replay-values.operations";
+import { myAuctionModelValuesV1OperationRegistry } from "./v1/me/auction-model-values.operations";
 import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.operations";
+import { myHomeV1OperationRegistry } from "./v1/me/home.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
 import { myBusinessBidValueV1OperationRegistry } from "./v1/me/business-bid-value.operations";
@@ -103,6 +105,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myAuctionLedgerV1OperationRegistry,
   // 결과 화면 기간 단추의 달·해·전체 기간 집계다(#1174). 장부와 같은 줄 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myResultPeriodsV1OperationRegistry,
+  // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1, #1178). 내 사업장 범위의 개인 응답이라 `me`에 산다.
+  ...myHomeV1OperationRegistry,
   ...myAreaAwardsV1OperationRegistry,
   // 심화 분석 내 지역 목록·지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이라 `me`에 산다.
   ...myAreasV1OperationRegistry,
@@ -110,6 +114,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myAuctionV1OperationRegistry,
   // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(ADR 0129 결정 3, #1175). 계정마다 다른 값이라 공유 명단 캐시가 아니라 `me`에 산다.
   ...myAuctionReplayValuesV1OperationRegistry,
+  // 공고 상세의 `eatbid 추천 ▾` 겹쳐 보기와 고른 사업장마다의 eatbid 줄이 읽는 방식별 지난 값이다(PDR-0036 결정 8·10, #1197). 계정 값이라 `me`에 산다.
+  ...myAuctionModelValuesV1OperationRegistry,
   // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센 개인 응답이라 `me`에 산다.
   ...myOrganizationV1OperationRegistry,
   // 심화 분석은 참가제한지역 하나의 공고를 내 사업장 기준 장부 줄로 싣는다(#313). 장부와 같은 줄 규칙이라 같은 `me` resource다.
