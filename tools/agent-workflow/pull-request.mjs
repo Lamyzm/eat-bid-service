@@ -1,4 +1,4 @@
-/** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하는 절차를 소유한다. 기록 게이트(본문의 디자인 리뷰 절, 커밋된 운영 마이그레이션 시험 기록)는 원격에 닿기 전에 CI와 같은 판정으로 먼저 본다. */
+/** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하는 절차를 소유한다. 기록 게이트(본문의 디자인 리뷰·컴포넌트 구조 리뷰 절, 커밋된 운영 마이그레이션 시험 기록)는 원격에 닿기 전에 CI와 같은 판정으로 먼저 본다. */
 import { spawnSync } from "node:child_process";
 
 import { readFileSync } from "node:fs";
@@ -7,7 +7,16 @@ import { describeVerdict, judgeDesignReview } from "./design-review.mjs";
 import { loadLedger } from "./design-sources.mjs";
 import { describeProofVerdict, judgeMigrationProof } from "./migration-proof.mjs";
 import { committedRecord } from "./migration-rehearsal.mjs";
+import { appliesByOpenedTime } from "./review-record.mjs";
 import { repositoryContext } from "./runtime.mjs";
+import {
+  STRUCTURE_DIFF_ARGS,
+  STRUCTURE_DIFF_PATHS,
+  STRUCTURE_GATE_PULL_REQUEST,
+  describeStructureVerdict,
+  isStructurePath,
+  judgeStructureReview,
+} from "./structure-review.mjs";
 
 const BASE_BRANCH = "main";
 
@@ -36,8 +45,19 @@ export function issueFromBranch(branch) {
  * 판정과 실행을 한 덩어리로 두면 어떤 조건에서 무엇이 일어나는지 테스트가 못 본다.
  *
  * `main`을 직접 올리는 경로는 여기에 없다. 병합은 pull request의 CI가 정한다(ADR 0050 결정 1).
+ *
+ * `structureReview`가 false면 구조 리뷰 절을 보지 않는다 — 그 게이트가 병합되기 전에 연 PR의 본문을 고칠 때다.
  */
-export function planPullRequest({ branch, subject, changedPaths = [], extraBody = "", migrationProof = { ok: true }, ledger = null }) {
+export function planPullRequest({
+  branch,
+  subject,
+  changedPaths = [],
+  extraBody = "",
+  migrationProof = { ok: true },
+  ledger = null,
+  structureReview = true,
+  structureDiff = null,
+}) {
   if (!branch || branch === BASE_BRANCH) {
     return { ok: false, message: `${BASE_BRANCH}에서는 pull request를 열 수 없습니다. issue branch로 옮기세요.` };
   }
@@ -63,13 +83,19 @@ export function planPullRequest({ branch, subject, changedPaths = [], extraBody 
     "CI가 초록이면 자동으로 병합됩니다. 병합 판정은 pull request의 `변경 검증` 하나가 합니다(ADR 0050).",
   ].join("\n");
 
-  // 화면을 바꾼 가지는 디자인 리뷰 기록 없이 원격에 닿지 않는다. CI도 같은 함수로 다시 본다(design-review.mjs).
-  // 여기서 먼저 막는 이유는 push 뒤 CI에서야 알면 그동안 자동 병합 대기에 걸린 PR이 하나 더 생기기 때문이다.
+  // 화면을 바꾼 가지는 디자인 리뷰와 컴포넌트 구조 리뷰 기록 없이 원격에 닿지 않는다. CI도 같은 함수로 다시 본다
+  // (design-review.mjs·structure-review.mjs). 여기서 먼저 막는 이유는 push 뒤 CI에서야 알면 그동안 자동 병합 대기에 걸린
+  // PR이 하나 더 생기기 때문이다. 둘 다 모자라면 한 번에 알려 본문을 두 번 고치지 않게 한다.
   const designReview = judgeDesignReview({ changedPaths, body, ledger });
-  if (!designReview.ok) {
+  const missing = designReview.ok ? [] : [describeVerdict(designReview)];
+  if (structureReview) {
+    const verdict = judgeStructureReview({ changedPaths, body, diff: structureDiff });
+    if (!verdict.ok) missing.push(describeStructureVerdict(verdict));
+  }
+  if (missing.length > 0) {
     return {
       ok: false,
-      message: `${describeVerdict(designReview)}\n절을 담은 파일을 \`pnpm workflow:pr -- --body-file <경로>\`로 넘기세요.`,
+      message: `${missing.join("\n\n")}\n절을 담은 파일을 \`pnpm workflow:pr -- --body-file <경로>\`로 넘기세요.`,
     };
   }
 
@@ -106,6 +132,8 @@ function run(worktreeRoot, command, args, { capture = false } = {}) {
     shell: false,
     stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
     windowsHide: true,
+    // 큰 화면 PR의 diff가 기본 한도(1MB)를 넘는다.
+    maxBuffer: 256 * 1024 * 1024,
   });
   if (result.error?.code === "ENOENT") {
     throw new Error(`${command}을(를) 찾을 수 없습니다. GitHub CLI가 설치돼 있어야 합니다.`);
@@ -116,6 +144,26 @@ function run(worktreeRoot, command, args, { capture = false } = {}) {
 
 function pullRequestExists(worktreeRoot, branch) {
   return run(worktreeRoot, "gh", ["pr", "view", branch, "--json", "url"], { capture: true }).status === 0;
+}
+
+/** 이 가지의 PR이 구조 리뷰 절을 갖춰야 하는지 본다. 아직 PR이 없으면 이제 여는 것이라 갖춰야 한다. */
+function structureReviewApplies(worktreeRoot, branch) {
+  const opened = run(worktreeRoot, "gh", ["pr", "view", branch, "--json", "number,createdAt"], { capture: true });
+  if (opened.status !== 0) return true;
+  const { number, createdAt } = JSON.parse(opened.stdout);
+  const gate = run(
+    worktreeRoot,
+    "gh",
+    ["api", `repos/{owner}/{repo}/pulls/${STRUCTURE_GATE_PULL_REQUEST}`, "--jq", ".merged_at // empty"],
+    { capture: true },
+  );
+  if (gate.status !== 0) throw new Error(`구조 리뷰 게이트 PR #${STRUCTURE_GATE_PULL_REQUEST}의 병합 시각을 GitHub에서 읽지 못했습니다.`);
+  return appliesByOpenedTime({
+    pullRequestNumber: number,
+    createdAt,
+    gateMergedAt: gate.stdout,
+    gatePullRequest: STRUCTURE_GATE_PULL_REQUEST,
+  });
 }
 
 /** `--body-file <경로>`를 읽는다. 없으면 null이다. */
@@ -162,7 +210,17 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
 
   // 기준 시안 링크는 이 가지의 장부와 대조한다. CI도 PR 병합 커밋의 장부를 읽으므로 같은 판정이 된다.
   const ledger = loadLedger(repository.worktreeRoot);
-  const plan = planPullRequest({ branch: repository.branch, subject, changedPaths, extraBody, migrationProof, ledger });
+  const touchesParts = changedPaths.some(isStructurePath);
+  const plan = planPullRequest({
+    branch: repository.branch,
+    subject,
+    changedPaths,
+    extraBody,
+    migrationProof,
+    ledger,
+    structureReview: !touchesParts || structureReviewApplies(repository.worktreeRoot, repository.branch),
+    structureDiff: touchesParts ? git([...STRUCTURE_DIFF_ARGS, `origin/${BASE_BRANCH}...HEAD`, ...STRUCTURE_DIFF_PATHS]) : null,
+  });
   if (!plan.ok) throw new Error(plan.message);
 
   const exists = () => pullRequestExists(repository.worktreeRoot, repository.branch);

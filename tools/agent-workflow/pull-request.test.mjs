@@ -74,41 +74,83 @@ test("화면 파일을 바꾼 가지는 디자인 리뷰 절 없이 원격에 �
   assert.match(plan.message, /--body-file/u);
 });
 
-test("본문 파일에 디자인 리뷰 절을 채우면 열고, 이미 연 PR이면 본문을 바꾸는 단계를 더한다", () => {
-  const extraBody = [
-    "## 디자인 리뷰",
-    "",
-    "- 참고 조사: 해당 없음 — 기존 화면의 간격만 고침",
-    "- 리뷰어: 새 서브에이전트",
-    "- 독립 리뷰 회차: 1",
-    "- `ext-interfaces`: 통과",
-    "- `ext-ui-ux-pro-max`: 통과",
-    "- `web-design-guidelines`: 통과",
-    "- `eatbid-web-accessibility`: 통과",
-    "- `ext-korean-humanizer`: 해당 없음 — 글을 바꾸지 않음",
-    "- 소리 내 읽기: 해당 없음 — 글을 바꾸지 않음",
-    "- 스크린샷(PC 1366×768): shots/work-1366.png",
-    "- 스크린샷(넓은 폭): shots/work-2560.png",
-    "- 꼴: 흐름 — 기존 목록 화면, 넓으면 줄기",
-    "- 기준 시안: https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html`",
-    "- 대조 사진: shots/work-compare-1366.png · shots/work-compare-2560.png",
-    "- 시안: 없음 — 기존 화면의 간격만 고침",
-    "",
-    "### 문장 근거",
-    "",
-    "새 문장 없음 — 간격만 고침",
-    "",
-    "### 지적과 처리",
-    "",
-    "지적 없음",
-  ].join("\n");
-  const plan = planPullRequest({ branch: "feat/50-work-row", subject: "제목", changedPaths: SCREEN_CHANGE, extraBody });
+const DESIGN_REVIEW = [
+  "## 디자인 리뷰",
+  "",
+  "- 참고 조사: 해당 없음 — 기존 화면의 간격만 고침",
+  "- 리뷰어: 새 서브에이전트",
+  "- 독립 리뷰 회차: 1",
+  "- `ext-interfaces`: 통과",
+  "- `ext-ui-ux-pro-max`: 통과",
+  "- `web-design-guidelines`: 통과",
+  "- `eatbid-web-accessibility`: 통과",
+  "- `ext-korean-humanizer`: 해당 없음 — 글을 바꾸지 않음",
+  "- 소리 내 읽기: 해당 없음 — 글을 바꾸지 않음",
+  "- 스크린샷(PC 1366×768): shots/work-1366.png",
+  "- 스크린샷(넓은 폭): shots/work-2560.png",
+  "- 꼴: 흐름 — 기존 목록 화면, 넓으면 줄기",
+  "- 기준 시안: https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html`",
+  "- 대조 사진: shots/work-compare-1366.png · shots/work-compare-2560.png",
+  "- 시안: 없음 — 기존 화면의 간격만 고침",
+  "",
+  "### 문장 근거",
+  "",
+  "새 문장 없음 — 간격만 고침",
+  "",
+  "### 지적과 처리",
+  "",
+  "지적 없음",
+].join("\n");
+
+const STRUCTURE_REVIEW = ["## 컴포넌트 구조 리뷰", "", "- 구조 변경: 없음 — 줄 간격만 고침"].join("\n");
+const SPACING_DIFF = [
+  `diff --git a/${SCREEN_CHANGE[0]} b/${SCREEN_CHANGE[0]}`,
+  `--- a/${SCREEN_CHANGE[0]}`,
+  `+++ b/${SCREEN_CHANGE[0]}`,
+  "@@ -9 +9 @@",
+  "-    <li className='gap-2'>",
+  "+    <li className='gap-3'>",
+].join("\n");
+
+test("본문 파일에 디자인 리뷰와 구조 리뷰 절을 채우면 열고, 이미 연 PR이면 본문을 바꾸는 단계를 더한다", () => {
+  const extraBody = `${DESIGN_REVIEW}\n\n${STRUCTURE_REVIEW}`;
+  const plan = planPullRequest({
+    branch: "feat/50-work-row",
+    subject: "제목",
+    changedPaths: SCREEN_CHANGE,
+    extraBody,
+    structureDiff: SPACING_DIFF,
+  });
 
   assert.equal(plan.ok, true);
   assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "edit-body", "auto-merge"]);
   const body = plan.steps[1].args.at(-1);
   assert.match(body, /^Closes #50$/mu);
   assert.match(body, /## 디자인 리뷰/u);
+});
+
+test("부품을 바꾼 가지는 구조 리뷰 절이 없으면 멈추고, 디자인 리뷰도 모자라면 둘을 한 번에 알린다", () => {
+  const base = { branch: "feat/50-work-row", subject: "제목", changedPaths: SCREEN_CHANGE, structureDiff: SPACING_DIFF };
+  const onlyDesign = planPullRequest({ ...base, extraBody: DESIGN_REVIEW });
+  assert.equal(onlyDesign.ok, false);
+  assert.match(onlyDesign.message, /컴포넌트 구조 리뷰/u);
+  assert.match(onlyDesign.message, /--body-file/u);
+
+  const neither = planPullRequest(base);
+  assert.match(neither.message, /## 디자인 리뷰/u);
+  assert.match(neither.message, /## 컴포넌트 구조 리뷰/u);
+});
+
+test("구조 리뷰 게이트가 병합되기 전에 연 PR은 구조 리뷰 절 없이도 본문을 고칠 수 있다", () => {
+  const plan = planPullRequest({
+    branch: "feat/50-work-row",
+    subject: "제목",
+    changedPaths: SCREEN_CHANGE,
+    extraBody: DESIGN_REVIEW,
+    structureReview: false,
+  });
+
+  assert.equal(plan.ok, true);
 });
 
 test("화면을 안 바꾼 가지는 본문 파일 없이 연다", () => {
@@ -136,7 +178,7 @@ test("운영 시험이 필요한 마이그레이션의 커밋된 기록이 없�
 
 test("cli.mjs가 정적으로 닿는 모듈은 파서(libpg-query) 사슬을 정적으로 import하지 않는다 — 의존성 없이 도는 workflow:argo-smoke가 깨진다", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const file of ["cli.mjs", "pull-request.mjs", "migration-proof.mjs", "migration-rehearsal.mjs", "design-review.mjs"]) {
+  for (const file of ["cli.mjs", "pull-request.mjs", "migration-proof.mjs", "migration-rehearsal.mjs", "design-review.mjs", "structure-review.mjs", "review-record.mjs"]) {
     const source = readFileSync(join(here, file), "utf8");
     assert.doesNotMatch(source, /^import [^;]*from "(\.\/migration-(range|safety)\.mjs|libpg-query)";/mu, file);
   }

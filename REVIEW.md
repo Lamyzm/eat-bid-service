@@ -13,7 +13,7 @@
 | 바뀐 것 | 열 것 |
 | --- | --- |
 | 모든 가지 | 루트 `AGENTS.md`, 이 파일, 바뀐 폴더의 `AGENTS.md`, GitHub issue의 범위·acceptance, [`reuse-review`](.agents/skills/reuse-review/SKILL.md) "찾을 것" |
-| Web 컴포넌트·훅 — `apps/web/src/**`의 `.tsx`·`use-*`·화면 model | [`eatbid-component-design`](.agents/skills/eatbid-component-design/SKILL.md), [`ext-toss-frontend-fundamentals`](.agents/skills/ext-toss-frontend-fundamentals/SKILL.md)(냄새에 맞는 예시 원문), `apps/web/.agents/skills`의 `vercel-composition-patterns`·`vercel-react-best-practices`, [`frontend-application-foundation`](docs/architecture/frontend-application-foundation.md). 새 화면이거나 화면 구조를 바꾸면 [`screen-system`](docs/product/screen-system.md)과 [`ext-ui-ux-pro-max`](.agents/skills/ext-ui-ux-pro-max/SKILL.md)의 `--domain ux` 검색. 화면의 꼴(반경·그림자·아이콘·움직임·색·간격)을 바꾸면 [`ext-interfaces`](.agents/skills/ext-interfaces/SKILL.md) 머리의 판정 표 → 닿는 `better-*`의 "Before you finish" |
+| Web 컴포넌트·훅 — `apps/web/src/**`의 `.tsx`·`use-*`·화면 model | [`eatbid-component-design`](.agents/skills/eatbid-component-design/SKILL.md), [`ext-toss-frontend-fundamentals`](.agents/skills/ext-toss-frontend-fundamentals/SKILL.md)(냄새에 맞는 예시 원문), `apps/web/.agents/skills`의 `vercel-composition-patterns`·`vercel-react-best-practices`, PR 본문의 `## 컴포넌트 구조 리뷰`(2절 3), [`frontend-application-foundation`](docs/architecture/frontend-application-foundation.md). 새 화면이거나 화면 구조를 바꾸면 [`screen-system`](docs/product/screen-system.md)과 [`ext-ui-ux-pro-max`](.agents/skills/ext-ui-ux-pro-max/SKILL.md)의 `--domain ux` 검색. 화면의 꼴(반경·그림자·아이콘·움직임·색·간격)을 바꾸면 [`ext-interfaces`](.agents/skills/ext-interfaces/SKILL.md) 머리의 판정 표 → 닿는 `better-*`의 "Before you finish" |
 | page·layout·route·Server Action·서버/클라이언트 경계 | `apps/web/.agents/skills/next-best-practices`, `apps/web/AGENTS.md` "현재 기술 계약" |
 | 화면 문구·접근성 | [`docs/product/ui-words.md`](docs/product/ui-words.md)(낱말·원칙), `apps/web/AGENTS.md` "화면 글", [`eatbid-web-accessibility`](.agents/skills/eatbid-web-accessibility/SKILL.md) → `apps/web/.agents/skills/web-design-guidelines` → `ext-interfaces`의 `better-accessibility`. 화면 글은 [`ext-korean-humanizer`](.agents/skills/ext-korean-humanizer/SKILL.md)로도 짚는다(지적만, NIT) |
 | 계약·의미 값 — `packages/contracts`, `packages/domain`, 공개 API operation | [`eatbid-contract-change`](.agents/skills/eatbid-contract-change/SKILL.md), [`time-and-value-contracts`](docs/architecture/time-and-value-contracts.md), ADR 0042 |
@@ -35,7 +35,8 @@
    섞기(6), 재현 가능한 지표(7), 자동 투찰 금지(8), 값의 단위(15).
 3. **화면 코드** — 바꾼 코드가 그 토스 예시의 개선 코드처럼 위에서 아래로 읽히는가(`FF-R1` 꼴 카드 ID). 겹친 조건, 배타적
    모드를 가르는 boolean, 전달만 하는 props, effect로 만든 파생 상태는 지적 **후보** — 반례(시점 이동이 늘어남, 같은 크기의 훅)로
-   걸러 유지 까닭이 서면 유지한다.
+   걸러 유지 까닭이 서면 유지한다. 부품·훅을 바꿨으면 [`eatbid-component-design`](.agents/skills/eatbid-component-design/SKILL.md) 9절의
+   일곱 칸에 모두 답한다. 답은 PR 본문 `## 컴포넌트 구조 리뷰` 절이 되고, 절이 비면 CI가 막는다(#1233).
 4. **조건에 이름(FF-R4)** — 이 diff가 더한 boolean 식에서 조각이 셋 이상이거나 `&&`·`||`가 섞였으면 조각마다 뜻 있는 이름을
    붙였는지 본다. 붙이지 않았으면 NIT.
 5. **화면 글** — 바뀐 글을 `ui-words.md`의 원칙·낱말과 대어 본다. 우리 연구 말(검증·회차·무작위·…판·방법 이름)이 사용자 화면에
@@ -65,4 +66,5 @@
 - 지적마다: 분류(회귀 / 구조 개선 / 정책 질문 / 성능 가설 / 규칙 재검토 / 전부터 / NIT) · `파일:줄` · 발생 조건 · 영향 · 근거(카드
   ID·규칙 파일·우리 문서) · 상태(정적 확인 / 재현됨 / 추가 확인 필요) · 고침 제안(지금 → 바꾼 뒤). NIT는 한 줄.
 - 재사용 한 줄. 끝에 판정 한 줄 `변경 요청` / `지적 없음` / `증거 부족`, 그리고 `읽은 것:` 목록(1절 표에서 연 자료).
-- 구현자는 pull request 본문에 리뷰 차수와 `읽은 것:` 목록을 옮긴다.
+- 구현자는 pull request 본문에 리뷰 차수와 `읽은 것:` 목록을 옮긴다. 부품·훅을 바꿨으면 구조 리뷰 일곱 칸의 답과 지적 처리를
+  `## 컴포넌트 구조 리뷰` 절에 옮긴다. 칸의 꼴은 [PR 템플릿](.github/PULL_REQUEST_TEMPLATE.md)이 소유한다.

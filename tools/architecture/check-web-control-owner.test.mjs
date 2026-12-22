@@ -68,6 +68,41 @@ test("shared/ui 안의 shadcn 부품과 구조 역할(button·table·group)은 �
   );
 });
 
+test("화면과 capability의 native button을 잡고, 부품에 render로 넘긴 것도 잡는다", () => {
+  withTree(
+    {
+      "apps/web/src/app/(workspace)/a/_x/components/plain.tsx": "export const A = () => <button type='button'>지우기</button>;\n",
+      "apps/web/src/capabilities/c/components/given.tsx": "export const B = () => <TableRow render={<button type='button' />}>줄</TableRow>;\n",
+      "apps/web/src/app/(workspace)/a/_x/components/part.tsx": "export const C = () => <Button variant='ghost'>지우기</Button>;\n",
+      "apps/web/src/shared/ui/button.tsx": "export const Button = () => <button data-slot='button' />;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = controlOwnerFindings(root, sourceRoot);
+      assert.deepEqual(
+        findings.map((item) => [item.rule, item.path]),
+        [
+          [CONTROL_OWNER_RULES.HAND_MADE_BUTTON, "apps/web/src/app/(workspace)/a/_x/components/plain.tsx"],
+          [CONTROL_OWNER_RULES.HAND_MADE_BUTTON, "apps/web/src/capabilities/c/components/given.tsx"],
+        ],
+      );
+      assert.match(findings[0].reason, /Button/u);
+    },
+  );
+});
+
+test("전역 css가 실리지 않는 global-error만 native button을 쓸 수 있고, 같은 이름이라도 다른 자리는 잡는다", () => {
+  const source = "export default function GlobalError() { return <button type='button'>다시 시도</button>; }\n";
+  withTree(
+    { "apps/web/src/app/global-error.tsx": source, "apps/web/src/app/(workspace)/a/_components/global-error.tsx": source, "apps/web/src/app/(workspace)/error.tsx": source },
+    (root, sourceRoot) => {
+      assert.deepEqual(
+        controlOwnerFindings(root, sourceRoot).map((item) => item.path),
+        ["apps/web/src/app/(workspace)/a/_components/global-error.tsx", "apps/web/src/app/(workspace)/error.tsx"],
+      );
+    },
+  );
+});
+
 test("화면이 Base UI·cmdk 원재료를 직접 import하면 잡는다", () => {
   withTree(
     {

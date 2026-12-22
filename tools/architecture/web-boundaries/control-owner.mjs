@@ -1,6 +1,6 @@
 /**
- * @module 책임: 누르고 고르는 부품(라디오·드롭다운·팝오버·탭·셀렉트·툴팁 …)이 shadcn 부품(`apps/web/src/shared/ui`) 밖에서 손으로
- * 다시 지어지거나, 부품이 이미 그리는 펼침 화살표를 부르는 쪽이 한 번 더 그리는 자리를 찾는다. 옛 위반은 기준 목록에서 줄어들기만 한다(#1166).
+ * @module 책임: 누르고 고르는 부품(단추·라디오·드롭다운·팝오버·탭·셀렉트·툴팁 …)이 shadcn 부품(`apps/web/src/shared/ui`) 밖에서 손으로
+ * 다시 지어지거나, 부품이 이미 그리는 펼침 화살표를 부르는 쪽이 한 번 더 그리는 자리를 찾는다. 옛 위반은 기준 목록에서 줄어들기만 한다(#1166·#1233).
  *
  * 사장님 규칙은 "모든 부품은 shadcn"이다(2026-12-20). 손 부품은 커서·hover·초점·키보드·흔들림을 부품마다 다시 맞춰야 해서, 운영에서
  * 화살표 두 개(조건 칩)·`cursor:auto` 분절 단추가 나왔다. 판정은 렌더된 화면이 아니라 소스의 JSX와 import를 본다 — 같은 꼴의 새 화면이
@@ -13,6 +13,8 @@ import { codePointCompare, isTestOrFixture, normalizedPath } from "./policy.mjs"
 
 export const CONTROL_OWNER_RULES = Object.freeze({
   HAND_MADE_CONTROL: "hand-made-control",
+  // 손 부품과 뜻은 같지만 이름을 나눈다. 기준 목록은 이미 있는 규칙에 열쇠를 더할 수 없어(`grownKeys`) 지금 있는 native 단추를 실으려면 새 규칙이어야 한다.
+  HAND_MADE_BUTTON: "hand-made-button",
   PRIMITIVE_IMPORT: "control-primitive-import",
   TRIGGER_EXTRA_ARROW: "trigger-extra-arrow",
 });
@@ -54,6 +56,12 @@ const PRIMITIVE_SPECIFIER = /^(?:@base-ui\/react(?:\/.*)?|@radix-ui\/.+|radix-ui
 // PopoverTrigger는 `appearance='plain'`일 때만 화살표를 그리지 않는다(`shared/ui/popover.tsx`).
 const ARROW_TRIGGERS = new Set(["PopoverTrigger", "SelectTrigger", "ComboboxTrigger", "NavigationMenuTrigger", "NativeSelect"]);
 const ARROW_ICON = /(?:chevron|selector|caret|arrowDown|arrowsUpDown|ArrowDown|Selector|Chevron|Caret)/;
+
+/**
+ * native `<button>`을 쓸 수밖에 없는 파일. 루트 레이아웃이 깨졌을 때 Next가 그 레이아웃 대신 그리는 화면이라 `globals.css`와 토큰이 실리지
+ * 않는다. 공용 `Button`은 클래스만 붙은 맨 단추로 나온다. 다른 오류 화면(`error.tsx`)은 레이아웃 안에서 그려지므로 `Button`을 쓴다.
+ */
+const UNSTYLED_FILES = new Set(["apps/web/src/app/global-error.tsx"]);
 
 function walkFiles(directory) {
   const out = [];
@@ -138,6 +146,9 @@ export function controlOwnerFindings(root, sourceRoot) {
         }
         if (name === "input" && attributeLiterals(opening.attributes, "type").some((type) => CONTROL_INPUT_TYPES.has(type))) {
           once(CONTROL_OWNER_RULES.HAND_MADE_CONTROL, "native radio·checkbox·range input을 화면에서 직접 쓰지 않습니다. shared/ui의 RadioGroup·Checkbox·Slider를 씁니다(#1166).");
+        }
+        if (name === "button" && !UNSTYLED_FILES.has(displayPath)) {
+          once(CONTROL_OWNER_RULES.HAND_MADE_BUTTON, "native <button>을 화면에서 직접 쓰지 않습니다. shared/ui의 Button(글자만 있으면 variant='link'·'ghost')이나 그 자리의 부품(Toggle·Tabs …)을 씁니다(#1233).");
         }
         const role = attributeLiterals(opening.attributes, "role").find((value) => CONTROL_ROLES.has(value));
         if (isIntrinsic(name) && role !== undefined) {
