@@ -55,7 +55,12 @@ export function SameNumberCell({
       ))}
       {asking ? (
         // 그대로 두기를 앞에 둔다 — 처음 단추와 같은 자리에 빼기가 오면 두 번 누름 한 번으로 빠진다.
-        <span role='group' aria-label={businessLabel} className='inline-flex items-center gap-1'>
+        // 두 단추가 한 줄이면 확인 단계에서만 지금 칸이 넓어져 표가 판을 넘으므로, 칸이 모자라면 아래 줄로 내린다(#1176).
+        <span
+          role='group'
+          aria-label={businessLabel}
+          className='inline-flex flex-wrap items-center gap-1'
+        >
           <Button
             ref={keepRef}
             size='sm'

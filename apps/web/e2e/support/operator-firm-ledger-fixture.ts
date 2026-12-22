@@ -72,7 +72,16 @@ export function operatorFirmLedgerResponse(request: Request): Response | undefin
   const id = decodeURIComponent(match[1] ?? '');
   const firm = [BROWSE_FIRM, OTHER_FIRM].find((each) => each.supplierPartyId === id);
   if (firm === undefined)
-    return Response.json({ title: '업체가 없음', status: 404 }, { status: 404 });
+    return Response.json(
+      {
+        type: 'https://eatbid.local/problems/not-found',
+        title: 'Not Found',
+        status: 404,
+        code: 'NOT_FOUND',
+        requestId: 'fixture-firm-not-found'
+      },
+      { status: 404, headers: { 'content-type': 'application/problem+json' } }
+    );
   const fromMonth = url.searchParams.get('fromMonth') ?? '2026-01';
   const throughMonth = url.searchParams.get('throughMonth') ?? '2026-11';
   const rows = monthsBetween(fromMonth, throughMonth).flatMap((month) =>

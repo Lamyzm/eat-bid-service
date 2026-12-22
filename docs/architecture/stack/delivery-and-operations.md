@@ -133,3 +133,24 @@ distroless debian13 기반의 `libc6` 2.41-12+deb13u5에 걸린 CVE-2026-136270�
 cc-debian13(`sha256:14722696…`)이 이미 deb13u6을 싣고 있었다(레지스트리에서 amd64 층의 `status.d/libc6`를 직접 읽어 확인).
 그래서 예외 없이 네 Dockerfile의 digest만 올렸다. 교훈: 예외를 쓰기 직전에 최신 digest를 한 번 더 확인한다.
 몇 시간 사이에 조건 (1)이 깨질 수 있다.
+
+### 2026-12-23 — glibc CP1255 취약점, 고칠 판이 없어 만료 있는 예외를 두었다 (#1229)
+
+모든 PR의 이미지 스캔 넷(web·server·migration·dataplane-learn)이 distroless debian13의 `libc6` 2.41-12+deb13u6에 걸린
+CVE-2026-146838(HIGH)로 막혔다. Trivy가 잡은 것은 이 하나뿐이다. `MB_CUR_MAX`가 CP1255 문자 집합에서 1로 잘못 잡혀,
+`wcrtomb`·`wcsrtombs`의 출력 버퍼를 `MB_CUR_MAX`로 잡는 프로그램이 넘침을 낼 수 있다. 이 문자 집합을 쓰는 locale은
+yi_US 하나다.
+
+- 조건 (1): Debian tracker에서 trixie·trixie-security 모두 vulnerable이고 `[trixie] - glibc <no-dsa> (Minor issue)`다.
+  첫 수정은 unstable 2.43-10이고 지금 forky/sid는 2.44-6이다. trixie-proposed-updates도 deb13u6이다. 예외를 쓰기 직전 레지스트리의 최신 nodejs24-debian13·cc-debian13 digest를 다시 봤고,
+  지금 쓰는 `sha256:5fdb66b6…`·`sha256:14722696…`와 같으며 libc6도 deb13u6이었다.
+- 조건 (2): 결함은 locale 자료(`localedata/charmaps/CP1255`의 `<mb_cur_max>`)에 있다. upstream 수정 커밋 `622b721b`도
+  그 한 줄만 바꾸고 libc 바이너리와 gconv 모듈은 건드리지 않는다. 두 바탕 이미지와 dataplane-learn 운영 이미지
+  (`sha256:9200e4f7…`, v0.1.343)를 받아 `docker export`로 직접 봤다. 컴파일된 locale 자료(`/usr/lib/locale`,
+  `locale-archive`, `/usr/share/i18n`)가 없고 이미지 설정에 `LANG`·`LC_*`가 없어 C locale로만 돈다. iconv용
+  `gconv/CP1255.so`는 있지만 locale 자료 없이는 yi_US를 고를 수 없어 이 결함에 닿지 않는다.
+  web·server·migration은 비공개 패키지라 같은 바탕 digest와 Dockerfile 런타임 단계(바탕 위에 `/app`만 더하고
+  `LANG`·`LC_*`를 정하지 않음)로 확인했다.
+- 조건 (3): `.trivyignore.yaml`에 이 CVE 하나만, 만료 2027-01-20으로 두었다. severity·`ignore-unfixed`는 그대로다.
+  만료 전에 trixie 수정판이나 그 판을 실은 distroless digest가 나오면 digest를 올리고 항목을 지운다(재검토 #1230).
+  이 PR CI에서 이미지 스캔 다섯이 모두 통과해, 이 예외 밖에 HIGH·CRITICAL이 없음을 확인했다.

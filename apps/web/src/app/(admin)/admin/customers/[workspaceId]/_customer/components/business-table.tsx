@@ -19,7 +19,10 @@ import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 import { SharedCustomerRow } from '@/app/(admin)/admin/customers/[workspaceId]/_shared-customers/components/shared-customer-row';
 import { SameNumberCell } from './same-number-cell';
 
-const HEAD = 'px-3 text-label font-medium text-ink-3';
+// 칸 좌우 안쪽을 8로 줄인다. 1366 폭에서 이 표가 왼쪽 칸 안에 다 들어와야 가장 오른쪽 `성적 보기`가 가로 스크롤 뒤로 잘리지 않는다(#1176).
+// 첫 칸만 12로 둬 위 제목(`사업장`)의 왼쪽 선과 맞춘다.
+const CELL_X = 'px-2 first:pl-3';
+const HEAD = `${CELL_X} text-label font-medium text-ink-3`;
 const COLUMN_COUNT = 6;
 
 function supplierText(business: OperatorCustomerBusiness): string {
@@ -79,20 +82,29 @@ export function BusinessTable({
                 <Fragment key={business.registeredBusinessId}>
                   <TableRow className='h-14 border-0'>
                     {/* 상호는 길이가 제각각이라 접히게 둔다 — 접지 않으면 긴 상호 하나가 표를 넓혀 오른쪽 링크가 가로로 밀린다(#885). */}
-                    <TableCell className='min-w-24 px-3 break-keep whitespace-normal'>
+                    <TableCell className={`min-w-24 ${CELL_X} break-keep whitespace-normal`}>
                       {/* 띄어쓰기 없는 긴 상호만 글자에서 꺾는다. 칸 전체에 걸면 칸 최소 폭이 무너져 등록일이 두 줄로 갈린다(#885). */}
                       <b className='wrap-anywhere'>{label}</b>
                       <span className='block text-label whitespace-nowrap text-ink-3 tabular-nums'>
                         {dateText(kstDateOfText(business.registeredAt), today)} 등록
                       </span>
                     </TableCell>
-                    <TableCell className='px-3 text-ink-2 tabular-nums'>
+                    <TableCell className={`${CELL_X} text-ink-2 tabular-nums`}>
                       {businessNumberText(business.businessNumber)}
                     </TableCell>
-                    <TableCell className='px-3'>{supplierText(business)}</TableCell>
-                    <TableCell className='px-3'>
+                    {/* `eaT 업체가 둘`처럼 긴 말이 오면 칸이 그만큼 넓어져 표가 판을 넘으므로 띄어 쓴 자리에서 접는다. */}
+                    <TableCell className={`${CELL_X} whitespace-normal`}>
+                      {supplierText(business)}
+                    </TableCell>
+                    <TableCell className={CELL_X}>
                       <span className='flex flex-col items-start gap-1'>
-                        <ToneTag tone={status.tone}>{status.text}</ToneTag>
+                        {/* `투찰 기록에서 아직 못 찾음`은 한 줄로 두면 칸이 가장 넓어진다. 칸이 모자랄 때만 두 줄로 접는다. */}
+                        <ToneTag
+                          tone={status.tone}
+                          className='text-left text-balance whitespace-normal'
+                        >
+                          {status.text}
+                        </ToneTag>
                         <SameNumberCell
                           workspaceId={workspaceId}
                           registeredBusinessId={business.registeredBusinessId}
@@ -102,10 +114,10 @@ export function BusinessTable({
                         />
                       </span>
                     </TableCell>
-                    <TableCell className='px-3 text-right tabular-nums'>
+                    <TableCell className={`${CELL_X} text-right tabular-nums`}>
                       {business.monthBidCount}
                     </TableCell>
-                    <TableCell className='px-3'>
+                    <TableCell className={CELL_X}>
                       {business.supplierPartyId === null ||
                       business.status === 'conflict' ? null : (
                         // 링크 둘을 위아래로 쌓아 칸 폭을 줄인다 — 나란히 두면 1366 폭에서 표가 판보다 넓어져 가로로 밀린다(#885).

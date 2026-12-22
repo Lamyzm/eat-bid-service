@@ -15,7 +15,7 @@ import { eatbidStateOf } from '@/entities/auction-ledger/utils/ledger-result';
 import { inSampleOf } from '@/entities/auction-ledger/utils/replay-values';
 import { sumAtScale } from '@/shared/lib/decimal-sum';
 
-import { amountText, type WinTally } from '@/app/(workspace)/review/_utils/report-numbers';
+import { amountText, type WinTally } from '@/entities/auction-ledger/utils/report-numbers';
 
 import { noticeOf, type CountedNotice } from './counted-notice';
 import {

@@ -9,10 +9,15 @@
 import { parseAsNumberLiteral, parseAsString } from 'nuqs/server';
 
 import { firmSearchParsers } from '@/capabilities/operator-firm-browse';
+import {
+  DEFAULT_TREND_MONTHS,
+  TREND_MONTHS,
+  type TrendMonths,
+  type TrendOption
+} from '@/entities/auction-ledger/utils/present-trend';
 
-export const TREND_MONTHS = [3, 6, 12] as const;
-export type TrendMonths = (typeof TREND_MONTHS)[number];
-export const DEFAULT_TREND_MONTHS: TrendMonths = 6;
+// 기간 값(3·6·12달)과 기간 고르개 칸의 꼴은 달별 추이를 만드는 장부 entity가 소유한다. 주소 쪽에서 쓰는 자리를 지키려고 다시 내보낸다.
+export { DEFAULT_TREND_MONTHS, TREND_MONTHS, type TrendMonths, type TrendOption };
 
 export const reviewSearchParsers = {
   months: parseAsNumberLiteral(TREND_MONTHS),
@@ -40,13 +45,6 @@ export interface ReviewSearch {
 }
 
 export type ReviewRoute = '/review' | `/review?${string}`;
-
-/** 기간 고르개의 칸 하나다. */
-export interface TrendOption {
-  readonly months: TrendMonths;
-  readonly href: ReviewRoute;
-  readonly selected: boolean;
-}
 
 export function buildReviewRoute(search: {
   readonly months: TrendMonths;

@@ -1,13 +1,13 @@
 /**
- * @module 책임: 결과 화면 기간 집계 — 요청 계정의 고른 사업장들이 2017년 12월부터 이번 달까지 넣은 공고의 달마다·해마다·전체 기간 숫자와
- * 사업장마다의 같은 숫자, 달마다 확정 리포트 발행 여부, 근거 — 를 모으는 use case를 소유한다(PDR-0035 결정 6, #1174).
+ * @module 책임: 결과 화면 기간 집계 — 요청 계정의 고른 사업장들이 고른 달 구간(기본은 2017년 12월부터 이번 달까지)에 넣은 공고의 달마다·해마다·
+ * 구간 전체 숫자와 사업장마다의 같은 숫자, 달마다 확정 리포트 발행 여부, 근거 — 를 모으는 use case를 소유한다(PDR-0035 결정 6, #1174, #1223).
  */
 import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
-import { kstMonth, kstMonthsBetween, type KstMonth } from "../domain/kst-month";
+import { kstMonth, kstMonthSpan, kstMonthsBetween, type KstMonth } from "../domain/kst-month";
 import { AUCTION_LEDGER_CALCULATION_VERSION } from "./auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { spanThrough, type MyResultTallyReader } from "./my-result-tallies";
@@ -29,6 +29,7 @@ export type MyResultMonthReport = "issued" | "not-issued";
 export interface MyResultPeriodsRecord extends ResultPeriods {
   readonly asOf: Temporal.Instant;
   readonly calculationVersion: string;
+  /** 실제로 센 구간이다. 요청 구간을 기록 구간 안으로 바꾼 값이다(`servedSpan`). */
   readonly span: ResultSpan;
   readonly reports: readonly { readonly month: KstMonth; readonly report: MyResultMonthReport }[];
   readonly businesses: readonly (ResultPeriods & { readonly registeredBusinessId: bigint; readonly linked: boolean })[];
@@ -38,6 +39,34 @@ export interface MyResultPeriodsRecord extends ResultPeriods {
 
 export type MyResultPeriodsFailure = ProcurementDependencyUnavailable | RegisteredBusinessForbidden;
 
+/** 요청이 고른 달 구간이다. null인 쪽은 기록 구간의 끝(기록 첫 달·이번 달)이다. 시간순인지는 계약이 이미 검사했다. */
+export interface ResultPeriodsRange {
+  readonly fromMonth: KstMonth | null;
+  readonly throughMonth: KstMonth | null;
+}
+
+export const WHOLE_RECORD: ResultPeriodsRange = { fromMonth: null, throughMonth: null };
+
+/**
+ * 요청 구간을 기록 구간(기록 첫 달 ~ 이번 달) 안의 구간으로 바꾼다. 응답에 센 구간이 있어 화면은 무엇을 받았는지 안다. 양끝을 같은 규칙으로
+ * 바꾸므로 시간순인 요청은 시간순인 구간이 된다.
+ * - 이른 달은 기록 첫 달로 바꾼다. 연도 목록의 첫 해(2017)를 고르면 화면은 그해 1~12월을 보내고, 기록은 12월부터라 12월만 센다. 구간 전체가
+ *   기록 앞인 요청은 계약이 400으로 막는다.
+ * - 늦은 달은 이번 달로 바꾼다. web과 서버의 시계가 달 경계에서 몇 초 어긋나도(web은 1월, 서버는 아직 12월) 화면이 오류 대신 숫자를 받게
+ *   하려는 것이다.
+ */
+export function servedSpan(record: ResultSpan, range: ResultPeriodsRange): ResultSpan {
+  const within = (month: KstMonth): KstMonth => {
+    if (kstMonthSpan(record.fromMonth, month) < 1) return record.fromMonth;
+    if (kstMonthSpan(month, record.throughMonth) < 1) return record.throughMonth;
+    return month;
+  };
+  return {
+    fromMonth: range.fromMonth === null ? record.fromMonth : within(range.fromMonth),
+    throughMonth: range.throughMonth === null ? record.throughMonth : within(range.throughMonth),
+  };
+}
+
 export class GetMyResultPeriods {
   constructor(
     private readonly snapshot: UnitOfWork,
@@ -45,16 +74,23 @@ export class GetMyResultPeriods {
     private readonly clock: Clock,
   ) {}
 
-  execute(input: { readonly workspaceId: bigint; readonly businessIds: readonly bigint[] | null }): Effect.Effect<MyResultPeriodsRecord, MyResultPeriodsFailure> {
+  execute(input: {
+    readonly workspaceId: bigint;
+    readonly businessIds: readonly bigint[] | null;
+    /** 보내지 않으면 기록 구간 전부다. */
+    readonly range?: ResultPeriodsRange;
+  }): Effect.Effect<MyResultPeriodsRecord, MyResultPeriodsFailure> {
     return Effect.tryPromise({
-      try: () => this.read(input.workspaceId, input.businessIds),
+      try: () => this.read(input.workspaceId, input.businessIds, input.range ?? WHOLE_RECORD),
       catch: (cause) => cause instanceof RegisteredBusinessForbidden ? cause : new ProcurementDependencyUnavailable(cause),
     });
   }
 
-  private async read(workspaceId: bigint, businessIds: readonly bigint[] | null): Promise<MyResultPeriodsRecord> {
+  private async read(workspaceId: bigint, businessIds: readonly bigint[] | null, range: ResultPeriodsRange): Promise<MyResultPeriodsRecord> {
     // 요청당 한 번 읽는다. 창의 끝과 이번 달이 같은 시각을 쓴다(AGENTS 17).
-    const { asOf, span } = spanThrough(RESULT_PERIODS_FIRST_MONTH, this.clock);
+    const { asOf, span: record } = spanThrough(RESULT_PERIODS_FIRST_MONTH, this.clock);
+    // 읽는 창이 센 구간과 같다. 줄은 개찰 달 하나에만 속하고 셈은 줄마다 따로라, 구간을 좁혀도 남은 달의 숫자는 그대로다.
+    const span = servedSpan(record, range);
     const read = await this.tallies.read(this.snapshot, { workspaceId, businessIds, span, asOf });
     return {
       asOf,

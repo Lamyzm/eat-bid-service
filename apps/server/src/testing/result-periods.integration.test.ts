@@ -1,7 +1,7 @@
 // docker PostgreSQL이 필요한 통합 테스트다. `own-bid.fixture.ts`의 회차 위에 개찰 시각·eaT 낙찰 결정·2018년 회차·확장 관측을 얹는다.
 // 여기서만 확인되는 것은 SQL이다 — 결과 기간 집계의 회차 사실 SQL(`resultFactsQuery`)이 결과 장부 SQL(`rosterFactsQuery`)과 같은 줄·같은
-// 결과 말을 내는지, 그래서 같은 달이면 기간 집계의 숫자가 결과 장부 결과 칩과 같은지(#1174). 낙찰 결정이 관측된 회차는 기간 집계가 명단을
-// 훑지 않으므로 결정이 있는 회차와 없는 회차를 함께 둔다.
+// 결과 말을 내는지, 그래서 같은 달이면 기간 집계의 숫자가 결과 장부 결과 칩과 같은지(#1174), 달 구간을 좁혀도 같은 달의 숫자가 같은지(#1223).
+// 낙찰 결정이 관측된 회차는 기간 집계가 명단을 훑지 않으므로 결정이 있는 회차와 없는 회차를 함께 둔다.
 import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { myResultPeriodsV1ResponseSchema } from "@eatbid/contracts";
@@ -163,6 +163,29 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
       expect(response.years.find((year) => year.fromMonth === "2018-01")?.figures).toMatchObject({ entered: 1, won: 1 });
       expect(response.total.figures).toMatchObject({ entered: 7, won: 2, belowFloor: 2, failed: 3, replay: { kind: "none" } });
       expect(response.businesses).toEqual([expect.objectContaining({ businessId: businessId.toString(), linked: true })]);
+
+      // 구간을 좁혀도 같은 달의 숫자는 전부 셀 때와 같다(#1223). 2018년은 명단을 훑는 회차(8301), 2026-08~09는 결정 회차(8104)와 그
+      // 확장 관측 줄을 담는다.
+      const ranged = async (fromMonth: string, throughMonth: string) => myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(
+        await Effect.runPromise(periods.execute({
+          workspaceId: workspace.workspaceId,
+          businessIds: null,
+          range: { fromMonth: kstMonth(fromMonth), throughMonth: kstMonth(throughMonth) },
+        })),
+      ));
+      for (const [fromMonth, throughMonth] of [["2018-01", "2018-12"], ["2026-08", "2026-09"]] as const) {
+        const read = await ranged(fromMonth, throughMonth);
+        const inRange = <Row extends { readonly month: string }>(rows: readonly Row[]) =>
+          rows.filter((row) => row.month >= fromMonth && row.month <= throughMonth);
+        expect([read.fromMonth, read.throughMonth]).toEqual([fromMonth, throughMonth]);
+        expect(read.months).toEqual(inRange(response.months));
+        expect(read.businesses.map((row) => row.months)).toEqual(response.businesses.map((row) => inRange(row.months)));
+        expect(read.reports).toEqual(inRange(response.reports));
+      }
+      // 한 해를 고르면 해와 구간 전체가 전부 셀 때의 그 해다.
+      const year2018 = await ranged("2018-01", "2018-12");
+      expect(year2018.years).toEqual(response.years.filter((year) => year.fromMonth === "2018-01"));
+      expect(year2018.total).toEqual(year2018.years[0]!);
     });
   }, 240_000);
 });

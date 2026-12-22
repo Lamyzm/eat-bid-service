@@ -1,0 +1,114 @@
+/**
+ * @module 책임: 운영 고객 한 명 화면(고객 번호 7)이 서버에서 읽는 고객·이용권·연락받을 번호 세 operation을 재현하는 브라우저 검증 전용
+ * fixture 응답기다(#1176). 사업장 표의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 업체와 이어진 사업장 하나와 이어지지 않은
+ * 사업장 둘(업체를 못 찾음·같은 번호 고객 있음)을 둔다. 제품 코드는 import하지 않는다.
+ *
+ * 고객 번호 7만 답한다. 다른 번호는 읽기가 끊긴 경우를 검사하는 `operator-admin-failure-fixture.ts`가 계속 맡는다.
+ * 업체와 번호는 합성이다. 실제 납품업체의 사업자등록번호를 쓰지 않는다.
+ */
+import {
+  operatorAccountPassV1Operations,
+  operatorCustomerV1Operations
+} from '@eatbid/contracts/api/v1/operator';
+
+import { BROWSE_FIRM } from './operator-firms-fixture';
+
+export const CUSTOMER_WORKSPACE_ID = '7';
+
+const PASS_ENDS_AT = '2027-03-20T15:00:00Z';
+const AS_OF = '2026-12-20T03:00:00Z';
+
+const customerOperation = operatorCustomerV1Operations.getOperatorCustomer;
+const contactPhoneOperation = operatorCustomerV1Operations.getOperatorCustomerContactPhone;
+const passOperation = operatorAccountPassV1Operations.getOperatorAccountPass;
+
+function pathOf(openApiPath: string): string {
+  return openApiPath.replace('{workspaceId}', CUSTOMER_WORKSPACE_ID);
+}
+
+const PASS_SUMMARY = {
+  state: 'active',
+  endsAt: PASS_ENDS_AT,
+  lastPass: { accountPassId: '71', months: 3, reason: 'payment', payerName: '검사 입금자' },
+  latestEvent: null
+} as const;
+
+export function operatorCustomerResponse(request: Request): Response | undefined {
+  if (request.method !== 'GET') return undefined;
+  const { pathname } = new URL(request.url);
+  if (pathname === pathOf(customerOperation.openApiPath))
+    return Response.json(
+      customerOperation.successResponses[200].schema.parse({
+        workspaceId: CUSTOMER_WORKSPACE_ID,
+        name: { kind: 'operator', text: '검사 고객' },
+        operatorName: '검사 고객',
+        createdAt: '2026-09-01T00:00:00Z',
+        members: [{ email: 'owner@example.com', joinedAt: '2026-09-01T00:00:00Z' }],
+        businesses: [
+          {
+            registeredBusinessId: '701',
+            businessNumber: BROWSE_FIRM.businessNumber,
+            registeredAt: '2026-09-01T00:00:00Z',
+            label: BROWSE_FIRM.supplierLabel,
+            supplierPartyId: BROWSE_FIRM.supplierPartyId,
+            learned: true,
+            sameNumberWorkspaceIds: [],
+            monthBidCount: 3,
+            status: 'learned'
+          },
+          {
+            registeredBusinessId: '702',
+            businessNumber: '9000000035',
+            registeredAt: '2026-09-02T00:00:00Z',
+            label: null,
+            supplierPartyId: null,
+            learned: false,
+            sameNumberWorkspaceIds: [],
+            monthBidCount: 0,
+            status: 'unobserved'
+          },
+          // 가장 넓은 줄이다 — 긴 상호, 두 자리 공고 수, 같은 번호 고객과 빼기 조치가 한 줄에 겹쳐도 표가 판 안에 드는지 본다.
+          {
+            registeredBusinessId: '703',
+            businessNumber: '9000000511',
+            registeredAt: '2026-09-03T00:00:00Z',
+            label: '대성식자재유통센터',
+            supplierPartyId: null,
+            learned: false,
+            sameNumberWorkspaceIds: ['9', '12'],
+            monthBidCount: 12,
+            status: 'same-number'
+          }
+        ],
+        pass: PASS_SUMMARY,
+        asOf: AS_OF
+      })
+    );
+  if (pathname === pathOf(contactPhoneOperation.openApiPath))
+    return Response.json(
+      contactPhoneOperation.successResponses[200].schema.parse({ phoneNumber: null })
+    );
+  if (pathname === pathOf(passOperation.openApiPath))
+    return Response.json(
+      passOperation.successResponses[200].schema.parse({
+        workspaceId: CUSTOMER_WORKSPACE_ID,
+        passes: [
+          {
+            accountPassId: '71',
+            startsAt: '2026-12-20T15:00:00Z',
+            endsAt: PASS_ENDS_AT,
+            reason: 'payment',
+            payerName: '검사 입금자',
+            memo: null,
+            createdAt: '2026-12-20T03:00:00Z',
+            createdByPrincipalId: '1',
+            canceledAt: null,
+            cancelableUntil: null
+          }
+        ],
+        events: [],
+        asOf: AS_OF
+      })
+    );
+  return undefined;
+}

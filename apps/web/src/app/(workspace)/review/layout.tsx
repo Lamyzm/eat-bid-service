@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 
-import { PresentationScope } from './_firm/components/presentation';
+import { PresentationScope } from '@/capabilities/operator-firm-review';
 
 export default function ReviewLayout({ children }: { readonly children: ReactNode }) {
   return <PresentationScope>{children}</PresentationScope>;

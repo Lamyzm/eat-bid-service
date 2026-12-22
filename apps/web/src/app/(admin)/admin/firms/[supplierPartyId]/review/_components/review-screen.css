@@ -1,0 +1,64 @@
+/*
+ * 업체 성적 화면의 판 배치다(판 꼴, screen-system §4, #1073). 틀은 셸 칸 전부를 쓰고 안쪽 판이 폭을 나눠 쓴다 — 틀만 가운데에 두고 안쪽을
+ * 비우지 않는다(사장님 2026-12-16).
+ * - 판 폭이 1800px부터 다시 계산한 성적 칸(넓은 표)과 업체 판을 3:2로 나란히 세운다.
+ * - 보여 주기에서 업체 판이 빠지면(성적이 선 때, `data-solo`) 다시 계산한 성적 칸 하나가 125rem까지 늘고 가운데에 선다.
+ */
+/* container query는 container 자신을 꾸미지 못한다. 그래서 바깥 틀이 container이고 판은 그 안의 grid다. */
+.review-body {
+  container: review-board / inline-size;
+}
+.review-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@container review-board (width >= 1800px) {
+  .review-board[data-board='firm'] {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  /* 보여 주기에서 업체 판이 빠지면(성적이 선 때만, `data-solo`) 남은 칸 하나가 125rem까지 늘고 가운데에 선다 — 한 칸이 판 폭을
+     다 쓰면 3840에서 막대와 표 칸 사이가 크게 빈다. */
+  [data-presenting='true'] .review-board[data-board='firm'][data-solo='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 125rem;
+    margin-inline: auto;
+  }
+}
+
+/*
+ * 운영자가 업체 성적을 그 업체에 보여 주는 동안(#444) 운영 틀의 왼쪽 메뉴와 위 머리(찾기·계정)를 숨긴다. 화면은 틀을 모르고 표시
+ * (`data-presenting`)만 세운다 — 업무 틀(workspace-layout.css)이 같은 표시로 운영 메뉴를 숨기는 것과 같은 방식이다. 운영 틀의 위 머리는
+ * 이름표가 없어 왼쪽 메뉴를 여닫는 단추(`aria-controls`)로 찾는다. 인쇄에서는 이 화면일 때만 틀째 뺀다: 종이에는 메뉴가 쓸모없다.
+ *
+ * Cache Components가 떠난 화면을 숨은 사본(Activity, 인라인 `display: none`)으로 DOM에 보관한다. 보여 주기를 켠 채 뒤로 가면 그 사본의
+ * `data-presenting='true'`가 남아, 거르지 않으면 도착한 다른 운영 화면의 메뉴와 머리까지 숨은 채 남는다(Esc도 숨은 동안 죽어 있다).
+ * 그래서 숨은 사본 안의 표시는 고르지 않는다 — workspace-layout.css의 같은 처리(`display: none` 거르기)에 기댄다.
+ */
+[data-admin-shell]:has(
+    [data-presenting='true']:not([style*='display: none'], [style*='display: none'] *)
+  )
+  #admin-sidebar,
+[data-admin-shell]:has(
+    [data-presenting='true']:not([style*='display: none'], [style*='display: none'] *)
+  )
+  header:has(> [aria-controls='admin-sidebar']) {
+  display: none;
+}
+@media print {
+  [data-admin-shell]:has(
+      [data-slot='review-screen']:not([style*='display: none'], [style*='display: none'] *)
+    )
+    #admin-sidebar,
+  [data-admin-shell]:has(
+      [data-slot='review-screen']:not([style*='display: none'], [style*='display: none'] *)
+    )
+    header:has(> [aria-controls='admin-sidebar']) {
+    display: none;
+  }
+  .review-board[data-board='firm'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -65,7 +65,9 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
             : ` · 로그인 ${customer.members.map((member) => member.email).join(', ')}`}
         </p>
       </div>
-      <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]'>
+      {/* 오른쪽 `이 고객` 칸은 23rem이다. 1366 폭에서 사업장 표가 왼쪽 칸 안에 다 들어와 가장 오른쪽 `성적 보기`가 가로 스크롤 뒤로 잘리지
+          않게 한다(#1176). 스켈레톤(`customer-screen-skeleton.tsx`)도 같은 값이다. */}
+      <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_23rem]'>
         {/* 열을 minmax(0,1fr) 하나로 못 박는다(grid-cols-1). 기본 auto 열은 가장 넓은 표의 최소 폭만큼 커져 판들이 이 고객 칸
             밑으로 깔리고 이용권 판의 해지 단추가 가려졌다(#885). */}
         <div className='grid min-w-0 grid-cols-1 content-start gap-4'>

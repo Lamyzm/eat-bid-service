@@ -9,8 +9,12 @@ import type { ReactNode } from 'react';
 import { buildResultsRoute } from '@/routing/results';
 import { formatCount } from '@/shared/lib/number-format';
 
-import type { WinTally } from '@/app/(workspace)/review/_utils/report-numbers';
-import { gapText, type TrendMonth, type TrendView } from '../utils/present-trend';
+import type { WinTally } from '@/entities/auction-ledger/utils/report-numbers';
+import {
+  gapText,
+  type TrendMonth,
+  type TrendView
+} from '@/entities/auction-ledger/utils/present-trend';
 
 function Tally({ tally }: { readonly tally: WinTally }) {
   return (
