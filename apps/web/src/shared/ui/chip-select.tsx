@@ -102,6 +102,9 @@ export function ChipSelect(props: ChipSelectProps) {
   const shown = options.filter((option) => matches(option, query));
   const picked = props.multiple === true ? pending : [props.value];
 
+  // 고를 것이 없으면 칩을 그리지 않는다(사업장 고르기가 1곳 계정에 그리지 않는 것과 같다). 훅 뒤에서 돌려 훅 차례를 지킨다.
+  if (options.length === 0) return null;
+
   function commit(next: readonly string[]) {
     if (props.multiple !== true || next.length === 0 || sameOrder(next, props.value)) return;
     props.onChange(next);
@@ -196,12 +199,12 @@ export function ChipSelect(props: ChipSelectProps) {
             })}
             {shown.length === 0 ? (
               <p aria-hidden className='px-2 py-3.5 text-label text-ink-3'>
-                맞는 항목이 없어요
+                검색 결과가 없어요
               </p>
             ) : null}
           </CommandList>
           <p role='status' className='sr-only'>
-            {shown.length === 0 ? '맞는 항목이 없어요' : ''}
+            {shown.length === 0 ? '검색 결과가 없어요' : ''}
           </p>
         </Command>
         {props.multiple === true ? (

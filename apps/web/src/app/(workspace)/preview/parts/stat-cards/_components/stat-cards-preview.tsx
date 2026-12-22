@@ -153,10 +153,10 @@ function withFigure(items: readonly StatItem[], figure: boolean): readonly StatI
   return figure ? items : items.map((item) => ({ ...item, figure: undefined }));
 }
 
-// 칸 높이는 놓는 자리가 정한다(`cellClassName`). 136 = h-34, 150 = h-37.5(spacing 4px 눈금).
+// 칸 높이는 놓는 자리가 정한다(`cellClassName`). 최소 높이 136 = min-h-34, 150 = min-h-37.5(spacing 4px 눈금) — 더 긴 카드가 있으면 줄째 늘어난다.
 const TILE_HEIGHT: Readonly<Record<PreviewTileHeight, string | undefined>> = {
-  '150': 'h-37.5',
-  '136': 'h-34',
+  '150': 'min-h-37.5',
+  '136': 'min-h-34',
   auto: undefined
 };
 

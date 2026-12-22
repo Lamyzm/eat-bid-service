@@ -127,10 +127,11 @@ interface CellProps {
 
 /**
  * 공고 상세 색조 카드(시안 `.dv .kpi`): 안쪽 24, 3D 그림 76은 오른쪽 위에 떠 있고 이름표는 그림을 피해 오른쪽을 비운다. 올리면 1px 뜨고 마우스를
- * 따라 옅은 빛이 돈다. 높이는 놓는 자리가 정한다(`cellClassName`) — 주지 않으면 같은 줄 카드 중 가장 긴 내용에 맞춰 늘어난다.
+ * 따라 옅은 빛이 돈다. 높이는 놓는 자리가 정한다(`cellClassName`) — 같은 줄 카드는 가장 긴 카드에 맞춰 함께 늘어난다.
  *
- * 이름표는 위에 붙고 숫자·보조 글은 아래에 붙는다(줄 셋 `1fr · auto · auto`). 그래서 이름표가 두 줄로 꺾인 카드가 있어도 같은 줄 카드의 숫자
- * 기준선이 한 줄에 선다(홈 머리 셋째 칸이 두 줄이라 숫자가 내려앉던 결함, #1177).
+ * 줄은 넷이다 — 이름표(내용만큼)·빈 칸(남는 높이)·숫자·보조 글. 이름표는 위에, 숫자·보조 글은 바닥에 붙어 이름표가 두 줄로 꺾인 카드가 있어도
+ * 같은 줄 카드의 숫자 기준선이 한 줄에 선다(홈 머리 셋째 칸이 두 줄이라 숫자가 내려앉던 결함, #1177). 이름표 줄은 내용보다 줄지 않아 숫자와
+ * 겹치지 않는다.
  */
 export function Tile({ item, ghost = false, className }: CellProps) {
   return (
@@ -156,7 +157,7 @@ export function Tile({ item, ghost = false, className }: CellProps) {
           <StatFigure figure={item.figure} size={76} />
         </span>
       )}
-      <span className='relative grid h-full grid-rows-[minmax(0,1fr)_auto_auto] gap-1'>
+      <span className='relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto_auto]'>
         <span
           className={cn(
             'self-start text-label font-medium text-ink-2',
@@ -165,11 +166,15 @@ export function Tile({ item, ghost = false, className }: CellProps) {
         >
           {item.label}
         </span>
-        <span className={valueRowClass(item)}>
+        <span className={cn('row-start-3 mt-1', valueRowClass(item))}>
           <ValueLine item={item} size='tile' />
         </span>
         {/* 보조 글은 한 줄이다 — 자리가 높이를 정하는 카드라 두 줄이면 이름표·숫자와 합쳐 넘친 아래가 잘린다. */}
-        <SubText item={item} tinted={item.meaning !== undefined} className='truncate' />
+        <SubText
+          item={item}
+          tinted={item.meaning !== undefined}
+          className='row-start-4 mt-1 truncate'
+        />
       </span>
     </CellShell>
   );

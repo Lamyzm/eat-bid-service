@@ -217,7 +217,7 @@ describe('숫자 카드(stat-cards)', () => {
       />
     );
     const body = screen.container.querySelector('[data-slot="stat-card"] > span.relative');
-    expect(body?.className).toContain('grid-rows-[minmax(0,1fr)_auto_auto]');
+    expect(body?.className).toContain('grid-rows-[auto_minmax(0,1fr)_auto_auto]');
     expect(body?.className).toContain('h-full');
     expect(body?.firstElementChild?.className).toContain('self-start');
   });

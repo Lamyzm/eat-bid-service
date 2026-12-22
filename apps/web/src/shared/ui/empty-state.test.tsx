@@ -98,7 +98,11 @@ describe('빈 상태와 읽기 실패 덩이', () => {
     expect(big?.getAttribute('alt')).toBe('');
     section.unmount();
     const compact = render(
-      <EmptyState size='compact' art={{ kind: 'figure', figure: 'hot-beverage' }} title='아직 없어요' />
+      <EmptyState
+        size='compact'
+        art={{ kind: 'figure', figure: 'hot-beverage' }}
+        title='아직 없어요'
+      />
     );
     expect(compact.container.querySelector('img')?.getAttribute('width')).toBe('64');
   });

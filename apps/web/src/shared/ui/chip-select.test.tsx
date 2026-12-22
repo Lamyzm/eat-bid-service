@@ -168,18 +168,15 @@ describe('칩 펼침(여러 개 고르기)', () => {
       '부경축산'
     ]);
     await userEvent.keyboard('{Backspace}{Backspace}없는이름');
-    expect(within(dialog).getByRole('status').textContent).toBe('맞는 항목이 없어요');
+    expect(within(dialog).getByRole('status').textContent).toBe('검색 결과가 없어요');
   });
 
-  test('업체 1곳: 줄 하나로 열리고, 고를 것이 없으면 빈 목록 안내만 선다', async () => {
+  test('업체 1곳: 줄 하나로 열리고, 고를 것이 없으면 칩을 그리지 않는다', async () => {
     const one = renderMulti(['101'], TWELVE.slice(0, 1));
     await userEvent.click(one.screen.getByRole('button', { name: /업체/ }));
     expect(rows(one.screen.getByRole('dialog'))).toHaveLength(1);
     one.screen.unmount();
     const none = renderMulti([], []);
-    await userEvent.click(none.screen.getByRole('button', { name: /업체/ }));
-    expect(within(none.screen.getByRole('dialog')).getByRole('status').textContent).toBe(
-      '맞는 항목이 없어요'
-    );
+    expect(none.screen.container.innerHTML).toBe('');
   });
 });

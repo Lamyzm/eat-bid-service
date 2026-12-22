@@ -134,7 +134,9 @@ describe('칸 경계', () => {
     expect(view.queryByRole('alert')).toBeNull();
     expect(view.queryByText('명단을 불러오지 못했어요')).toBeNull();
     expect(signInRequiredSnapshot()).toBe(window.location.pathname);
-    expect(view.container.querySelector('[data-failed="sign-in"] > [aria-hidden]')?.textContent).toBe('뼈대');
+    expect(
+      view.container.querySelector('[data-failed="sign-in"] > [aria-hidden]')?.textContent
+    ).toBe('뼈대');
     view.unmount();
   });
 

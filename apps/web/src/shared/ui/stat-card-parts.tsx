@@ -68,7 +68,13 @@ export function hasBreakdown(item: StatItem): boolean {
   return (item.breakdown?.length ?? 0) > 1;
 }
 
-export function StatFigure({ figure, size }: { readonly figure: FigureArt; readonly size: 44 | 76 }) {
+export function StatFigure({
+  figure,
+  size
+}: {
+  readonly figure: FigureArt;
+  readonly size: 44 | 76;
+}) {
   return <FigureImage figure={figure} size={size} />;
 }
 
@@ -140,7 +146,13 @@ function ValueText({ item, size }: { readonly item: StatItem; readonly size: 'st
  * 숫자 줄이다. 팁이 있고 칸 자체가 링크가 아니면 숫자를 단추로 감싸 팁의 손잡이로 쓴다 — 마우스와 키보드 초점 둘 다로 열려야 하고(#1177 인수
  * 기준), 링크 안에는 단추를 둘 수 없어 링크인 칸은 칸 전체가 손잡이다.
  */
-export function ValueLine({ item, size }: { readonly item: StatItem; readonly size: 'stat' | 'tile' }) {
+export function ValueLine({
+  item,
+  size
+}: {
+  readonly item: StatItem;
+  readonly size: 'stat' | 'tile';
+}) {
   const text = <ValueText item={item} size={size} />;
   if (!hasBreakdown(item) || item.href !== undefined || item.value.kind === 'loading') return text;
   return (

@@ -72,7 +72,8 @@ const KIT_INPUT_LOOK = {
   },
   box: {
     wrapper: 'px-2 pt-2',
-    group: 'h-10 rounded-cta border border-line px-3 has-[[data-slot=command-input]:focus-visible]:border-brand'
+    group:
+      'h-10 rounded-cta border border-line px-3 has-[[data-slot=command-input]:focus-visible]:border-brand'
   }
 } as const;
 

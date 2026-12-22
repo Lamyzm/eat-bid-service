@@ -59,6 +59,31 @@ async function overflows(page: Page): Promise<readonly Overflow[]> {
       };
       check('panel', panels);
       check('name', names);
+      // 숫자 카드는 자리가 높이를 정하므로 아래로 넘쳐 잘리거나 이름표가 숫자 위에 겹치면 안 된다.
+      for (const card of document.querySelectorAll<HTMLElement>('[data-slot="stat-card"]')) {
+        if (card.clientHeight === 0) continue;
+        if (card.scrollHeight > card.clientHeight + tolerance)
+          found.push({
+            kind: 'panel',
+            what: `stat-card 세로 ${(card.textContent ?? '').trim().slice(0, 30)}`,
+            scrollWidth: card.scrollHeight,
+            clientWidth: card.clientHeight
+          });
+        const body = card.querySelector(':scope > span.relative');
+        const label = body?.firstElementChild;
+        const value = body?.children.item(1);
+        if (
+          label &&
+          value &&
+          label.getBoundingClientRect().bottom > value.getBoundingClientRect().top + tolerance
+        )
+          found.push({
+            kind: 'panel',
+            what: `stat-card 겹침 ${(label.textContent ?? '').trim().slice(0, 30)}`,
+            scrollWidth: Math.round(label.getBoundingClientRect().bottom),
+            clientWidth: Math.round(value.getBoundingClientRect().top)
+          });
+      }
       return found;
     },
     { panels: PANEL_SELECTOR, names: NAME_SELECTOR, tolerance: TOLERANCE_PIXELS }
@@ -76,6 +101,7 @@ const PAGES = [
   '/preview/parts/stat-cards?long=1&nf=12',
   '/preview/parts/stat-cards?long=1&nf=12&state=failed',
   '/preview/parts/stat-cards?long=1&nf=12&fig=0&tile=auto',
+  '/preview/parts/stat-cards?long=1&nf=12&tile=136',
   '/preview/parts/panel-heading?long=1',
   '/preview/parts/day-heading?long=1',
   '/preview/parts/empty-state?long=1',

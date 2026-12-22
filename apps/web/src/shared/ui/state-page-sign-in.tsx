@@ -47,7 +47,8 @@ export function SignInRequiredPage({ onSignIn }: SignInRequiredPageProps) {
     };
     for (const element of document.body.children) block(element);
     const observer = new MutationObserver((records) => {
-      for (const record of records) for (const node of record.addedNodes) if (node instanceof Element) block(node);
+      for (const record of records)
+        for (const node of record.addedNodes) if (node instanceof Element) block(node);
     });
     observer.observe(document.body, { childList: true });
     titleRef.current?.focus();
@@ -93,7 +94,9 @@ export function SignInRequiredGate({ onSignIn }: SignInRequiredPageProps) {
     signInRequiredSnapshot,
     signInRequiredServerSnapshot
   );
-  return requiredOn === null ? null : <SignInRequiredOnPath requiredOn={requiredOn} onSignIn={onSignIn} />;
+  return requiredOn === null ? null : (
+    <SignInRequiredOnPath requiredOn={requiredOn} onSignIn={onSignIn} />
+  );
 }
 
 /**
