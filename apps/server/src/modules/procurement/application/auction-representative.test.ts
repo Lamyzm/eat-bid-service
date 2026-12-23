@@ -5,10 +5,8 @@ import type { LedgerOwnBid, LedgerValue } from "./auction-ledger-row";
 import { auctionResultOf, belowFloorOf, isNearMiss, nearMissGapOf, representativeOf, representativeOwnOf } from "./auction-representative";
 import { percentagePointDifference } from "../domain/percentage-point-difference";
 
-const value = (rate: string): LedgerValue => ({
-  rate: baseRelativeBidRate(canonicalDecimal(rate, 4)),
-  amount: krw(canonicalDecimal("1000.00", 2)),
-});
+const rate = (text: string) => baseRelativeBidRate(canonicalDecimal(text, 4));
+const value = (text: string): LedgerValue => ({ rate: rate(text), amount: krw(canonicalDecimal("1000.00", 2)) });
 const ranked = (rate: string, won: boolean, belowFloor: boolean | null) => ({ value: value(rate), won, belowFloor });
 const own = (rate: string, won: boolean, belowFloor: boolean): LedgerOwnBid => ({ value: value(rate), won, belowFloor });
 
@@ -23,26 +21,26 @@ describe("공고 하나를 대표하는 규칙(#1244)", () => {
   test("하한 위 값이 따로 있으면 낙찰값에 더 가까운 하한미달 값이 있어도 하한 위 값이 대표다", () => {
     // 낙찰값 88.9000이라 하한미달 88.8990이 더 가깝지만, 대표로 뽑히면 그 공고가 `하한미달`로 보인다.
     const picked = representativeOf([ranked("88.8990", false, true), ranked("89.4000", false, false), ranked("89.1000", false, false)]);
-    expect(picked?.value.rate).toBe(baseRelativeBidRate("89.1000"));
+    expect(picked?.value.rate).toBe(rate("89.1000"));
     expect(picked?.belowFloor).toBe(false);
   });
 
   test("낙찰인 값이 있으면 그중 가장 낮은 값이고, 하한미달 값만 있으면 그중 가장 높은 값이다", () => {
     expect(representativeOf([ranked("89.5000", true, false), ranked("89.2000", true, false), ranked("89.0000", false, false)])?.value.rate)
-      .toBe(baseRelativeBidRate("89.2000"));
-    expect(representativeOf([ranked("87.1000", false, true), ranked("87.9000", false, true)])?.value.rate).toBe(baseRelativeBidRate("87.9000"));
+      .toBe(rate("89.2000"));
+    expect(representativeOf([ranked("87.1000", false, true), ranked("87.9000", false, true)])?.value.rate).toBe(rate("87.9000"));
   });
 
   test("하한을 몰라 견줄 수 없는 값만 있으면 그중 가장 낮은 값이고 값이 없으면 대표가 없다", () => {
-    expect(representativeOf([ranked("89.5000", false, null), ranked("89.2000", false, null)])?.value.rate).toBe(baseRelativeBidRate("89.2000"));
+    expect(representativeOf([ranked("89.5000", false, null), ranked("89.2000", false, null)])?.value.rate).toBe(rate("89.2000"));
     expect(representativeOf([])).toBeNull();
     // 견줄 수 있는 값이 하나라도 있으면 그 값이 앞선다.
-    expect(representativeOf([ranked("80.0000", false, null), ranked("87.9000", false, true)])?.value.rate).toBe(baseRelativeBidRate("87.9000"));
+    expect(representativeOf([ranked("80.0000", false, null), ranked("87.9000", false, true)])?.value.rate).toBe(rate("87.9000"));
   });
 
   test("사업장 투찰의 대표 값은 투찰 값이 없는 줄을 빼고 같은 규칙으로 고른다", () => {
     expect(representativeOwnOf([null, { value: null, won: false, belowFloor: null }, own("89.3000", false, false), own("88.9500", false, true)])?.rate)
-      .toBe(baseRelativeBidRate("89.3000"));
+      .toBe(rate("89.3000"));
     expect(representativeOwnOf([null])).toBeNull();
   });
 
