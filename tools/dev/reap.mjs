@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 import { docker, queryValue, removeContainer } from "./container.mjs";
+import { processExists } from "./process-table.mjs";
 
 export const DEV_DATABASE_LABEL = "eatbid.layer=dev-database";
 export const WORKTREE_LABEL_KEY = "eatbid.worktree";
@@ -24,7 +25,7 @@ export function normalizePath(value, platform = process.platform) {
 }
 
 function git(cwd, args) {
-  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
+  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", windowsHide: true });
   if (result.error || result.status !== 0) {
     throw new Error(`git ${args[0]} 실패: ${(result.stderr ?? result.error?.message ?? "").trim()}`);
   }
@@ -127,16 +128,19 @@ const TEST_DATABASE_NAME = /^eatbid-.+-(\d+)-(\d{13})$/u;
 const PID_REUSE_SLACK_MS = 2_000;
 
 /**
- * 시험 DB마다 이름에 든 주인 프로세스가 죽었는지 본다. `startedAtOf(pid)`는 없으면 undefined, 있는데 시각을 모르면 null이다.
- * 시험은 자기 컨테이너를 스스로 지우므로, 남은 것은 세션이나 시간 초과가 강제로 끊은 시험의 것이다.
+ * 시험 DB마다 이름에 든 주인 프로세스가 죽었는지 본다. 시험은 자기 컨테이너를 스스로 지우므로, 남은 것은 세션이나 시간 초과가
+ * 강제로 끊은 시험의 것이다.
+ *
+ * 죽었는지는 `exists`로 지금 다시 묻는다. `startedAtOf`가 읽는 프로세스 표는 컨테이너 목록보다 먼저 만들어져, 그 사이에 시작한
+ * 시험이 표에 없다. 표에 없다는 이유로 지우면 도는 시험의 DB를 지운다. 표는 PID가 재사용됐는지 볼 때만 쓴다.
  */
-export function judgeTestContainers(names, startedAtOf) {
+export function judgeTestContainers(names, startedAtOf, { exists = processExists } = {}) {
   return names.map((name) => {
     const [, pid, createdAt] = TEST_DATABASE_NAME.exec(name) ?? [];
     if (!pid) return { name, action: "keep", reason: "이름에 주인이 없음" };
+    if (!exists(Number(pid))) return { name, action: "remove", reason: `주인 프로세스가 끝남(PID ${pid})` };
     const startedAt = startedAtOf(Number(pid));
-    if (startedAt === undefined) return { name, action: "remove", reason: `주인 프로세스가 끝남(PID ${pid})` };
-    if (startedAt !== null && startedAt > Number(createdAt) + PID_REUSE_SLACK_MS) {
+    if (Number.isFinite(startedAt) && startedAt > Number(createdAt) + PID_REUSE_SLACK_MS) {
       return { name, action: "remove", reason: `주인 PID ${pid}를 다른 프로세스가 다시 씀` };
     }
     return { name, action: "keep", reason: `주인 프로세스가 살아 있음(PID ${pid})` };

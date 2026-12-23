@@ -5,6 +5,7 @@
  * 빌드 진행·main 검증을 확인한 뒤 만든다. 손으로 움직이면 이 확인을 건너뛰어 운영이 검증 안 된 커밋으로 간다.
  * 판정은 명령 글만 본다 — `pnpm workflow:pr`·`workflow:tag`처럼 안에서 push하는 정해진 길은 글에 `git push`가 없어 지나간다.
  */
+import { unwrapHeavyCommand } from './heavy-wrapper.mjs';
 
 const PROTECTED_BRANCHES = ['main', 'deploy/prod'];
 
@@ -45,7 +46,7 @@ function refDestination(spec) {
  * @param {string | null} currentBranch 지금 가지(모르면 null) — 인자 없는 `git push`가 어디로 가는지 판정한다
  */
 export function productionPushReason(command, currentBranch) {
-  for (const segment of segments(command)) {
+  for (const segment of segments(unwrapHeavyCommand(command))) {
     if (/\bgh\s+api\b/.test(segment) && /git\/refs/.test(segment) && /refs\/tags\/release\//.test(segment)) {
       return 'release 태그를 gh api로 직접 만들려 했어요';
     }

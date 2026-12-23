@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, describe, test } from "node:test";
+import { after, describe, mock, test } from "node:test";
 
 import { HeavyLockTimeout, acquireHeavyLock, createOwnerProbe, describeOwner, heavyLockPath, readHeavyLock } from "./heavy-lock.mjs";
 
@@ -40,7 +40,7 @@ describe("무거운 명령 잠금", () => {
     const seen = [];
     let polls = 0;
     const lock = await acquireHeavyLock({
-      file, description, deadline: soon(), isAlive: () => true,
+      file, description, deadline: soon(), holdersOf: async () => [4242],
       onWait: (owner) => seen.push(owner.branch),
       sleep: async () => { if ((polls += 1) === 3) rmSync(file); },
     });
@@ -52,7 +52,7 @@ describe("무거운 명령 잠금", () => {
   test("마감 시각까지 풀리지 않으면 마지막으로 본 주인을 들고 실패하고 남의 잠금은 그대로 둔다", async () => {
     const file = lockFile(OWNER);
     await assert.rejects(
-      acquireHeavyLock({ file, description, deadline: Date.now(), isAlive: () => true }),
+      acquireHeavyLock({ file, description, deadline: Date.now(), holdersOf: async () => [4242] }),
       (error) => error instanceof HeavyLockTimeout && error.owner.token === "앞선-주인",
     );
     assert.equal(readHeavyLock(file).owner.token, "앞선-주인");
@@ -61,7 +61,7 @@ describe("무거운 명령 잠금", () => {
   test("죽은 주인의 잠금은 넘겨받고 누구 것이었는지 알린다", async () => {
     const file = lockFile(OWNER);
     const reclaimed = [];
-    const lock = await acquireHeavyLock({ file, description, deadline: soon(), isAlive: () => false, onReclaim: (owner) => reclaimed.push(owner.pid) });
+    const lock = await acquireHeavyLock({ file, description, deadline: soon(), holdersOf: async () => [], onReclaim: (owner) => reclaimed.push(owner.pid) });
     assert.deepEqual(reclaimed, [4242]);
     assert.equal(readHeavyLock(file).owner.token, lock.token);
     assert.equal(existsSync(`${file}.reclaim`), false);
@@ -90,39 +90,81 @@ describe("무거운 명령 잠금", () => {
   });
 });
 
+describe("잠금 폴더에 쓸 수 없을 때", () => {
+  const blocked = async (create) => {
+    mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    let polls = 0;
+    try {
+      await acquireHeavyLock({ file: lockFile(), description, deadline: Date.now() + 1_800_000, create, sleep: async (ms) => { polls += 1; mock.timers.tick(ms); } });
+      return { polls };
+    } catch (error) {
+      return { polls, error };
+    } finally {
+      mock.timers.reset();
+    }
+  };
+
+  test("30분을 기다리지 않고 몇 초 안에 이유와 자리를 말하고 끝난다", async () => {
+    const { error, polls } = await blocked(() => "EPERM");
+    assert.match(error.message, /만들 수 없습니다\(EPERM\).*heavy-lock\.json/u);
+    assert.ok(polls < 200, String(polls));
+  });
+
+  test("지우는 중인 파일처럼 잠깐 막힌 것은 기다렸다가 잡는다", async () => {
+    let attempts = 0;
+    const { error } = await blocked(() => ((attempts += 1) < 20 ? "EBUSY" : null));
+    assert.equal(error, undefined);
+  });
+});
+
 describe("잠금 주인의 생존 판정", () => {
-  const probe = (overrides) => createOwnerProbe({ exists: () => true, startedAt: () => 1_000, ...overrides });
+  const probe = (overrides) => createOwnerProbe({ exists: () => true, startedAt: () => 1_000, readTable: async () => [], ...overrides });
 
-  test("PID가 없으면 죽었고, 같은 PID라도 생성 시각이 다르면 재사용된 번호라 죽었다", () => {
-    assert.equal(probe({ exists: () => false })(OWNER), false);
-    assert.equal(probe({ startedAt: () => 900_000 })(OWNER), false);
-    assert.equal(probe()(OWNER), true);
+  test("PID가 없으면 죽었고, 같은 PID라도 생성 시각이 다르면 재사용된 번호라 죽었다", async () => {
+    assert.deepEqual(await probe({ exists: () => false })(OWNER), []);
+    assert.deepEqual(await probe({ startedAt: () => 900_000 })(OWNER), []);
+    assert.deepEqual(await probe()(OWNER), [4242]);
   });
 
-  test("생성 시각을 읽지 못하면 살아 있는 것으로 보고 기다린다", () => {
-    assert.equal(probe({ startedAt: () => null })(OWNER), true);
+  test("감싸개가 죽었어도 잠금의 토큰을 물려받은 명령이 돌면 산 주인이고, 그 명령이 끝나야 죽은 주인이다", async () => {
+    let rows = [{ pid: 5151, heavyToken: OWNER.token }, { pid: 6161, heavyToken: "다른-잠금" }];
+    let reads = 0;
+    const holdersOf = probe({ exists: (pid) => rows.some((row) => row.pid === pid), readTable: async () => { reads += 1; return rows; } });
+    assert.deepEqual([await holdersOf(OWNER), await holdersOf(OWNER)], [[5151], [5151]]);
+    assert.equal(reads, 1, "찾은 명령이 남아 있는 동안은 표를 다시 읽지 않는다");
+    rows = rows.slice(1);
+    assert.deepEqual(await holdersOf(OWNER), []);
   });
 
-  test("기다리는 동안 생성 시각은 1분에 한 번만 묻는다", () => {
+  test("감싸개가 죽었는데 프로세스 표를 읽지 못하면 죽은 주인으로 본다", async () => {
+    assert.deepEqual(await probe({ exists: () => false, readTable: async () => { throw new Error("못 읽음"); } })(OWNER), []);
+  });
+
+  test("생성 시각을 읽지 못하면 살아 있는 것으로 보고 기다린다", async () => {
+    assert.deepEqual(await probe({ startedAt: () => null })(OWNER), [4242]);
+  });
+
+  test("기다리는 동안 생성 시각은 1분에 한 번만 묻는다", async () => {
     let asked = 0;
     let clock = 0;
-    const alive = probe({ startedAt: () => { asked += 1; return 1_000; }, now: () => clock });
-    for (clock = 0; clock < 60_000; clock += 5_000) alive(OWNER);
+    const holdersOf = probe({ startedAt: () => { asked += 1; return 1_000; }, now: () => clock });
+    for (clock = 0; clock < 60_000; clock += 5_000) await holdersOf(OWNER);
     assert.equal(asked, 1);
     clock = 60_000;
-    alive(OWNER);
+    await holdersOf(OWNER);
     assert.equal(asked, 2);
   });
 
-  test("이 프로세스를 실제 표로 읽어도 살아 있다고 답한다", () => {
+  test("이 프로세스를 실제 표로 읽어도 살아 있다고 답한다", async () => {
     const self = { token: "나", pid: process.pid, processStartedAt: Math.round(Date.now() - process.uptime() * 1000) };
-    assert.equal(createOwnerProbe()(self), true);
-    assert.equal(createOwnerProbe()({ ...self, processStartedAt: self.processStartedAt - 3_600_000 }), process.platform === "darwin");
+    assert.deepEqual(await createOwnerProbe()(self), [process.pid]);
+    assert.deepEqual(await createOwnerProbe()({ ...self, processStartedAt: self.processStartedAt - 3_600_000 }), process.platform === "darwin" ? [process.pid] : []);
   });
 });
 
 test("주인 설명은 가지·명령·PID·몇 분째인지를 말한다", () => {
   const text = describeOwner({ ...OWNER, acquiredAt: 0 }, 12 * 60_000);
   assert.match(text, /feat\/1-a에서 `pnpm test` 실행 중 — PID 4242, \d{2}:\d{2}부터 12분째/u);
+  assert.match(describeOwner({ ...OWNER, pids: [1, 2, 3, 4, 5] }), /PID 1·2·3 외 2, /u);
   assert.match(describeOwner(null), /읽을 수 없/u);
 });

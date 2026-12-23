@@ -5,7 +5,7 @@ import os from 'node:os';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { blockedReason, sessionBrief } from './session-brief.mjs';
+import { blockedReason, inTime, sessionBrief } from './session-brief.mjs';
 
 const pull = (number, overrides = {}) => ({
   number, isDraft: false, headRefName: `feat/${number}-a`, authorAssociation: 'OWNER', mergeStateStatus: 'CLEAN', reviewDecision: null, autoMergeRequest: null,
@@ -15,6 +15,11 @@ const checks = (state) => ({ commits: { nodes: [{ commit: { statusCheckRollup: {
 const card = (number, title = '제목', authorAssociation = 'OWNER') => ({ number, title, authorAssociation });
 const cards = (...issues) => ({ total: issues.length, issues });
 const server = (pid, overrides = {}) => ({ row: { pid, parentPid: 1 }, kind: '개발 서버', checkout: 'f:/repo/.claude/worktrees/1-a', action: 'keep', ...overrides });
+
+test('마감까지 오지 않거나 실패한 조회는 빼고, 제때 온 값만 쓴다', async () => {
+  const never = new Promise(() => {});
+  assert.deepEqual(await Promise.all([inTime(never, 20), inTime(Promise.reject(new Error('gh 없음')), 20), inTime(Promise.resolve('값'), 20)]), [undefined, undefined, '값']);
+});
 
 describe('PR이 막힌 이유', () => {
   test('먼저 풀어야 하는 이유 하나를 말한다', () => {

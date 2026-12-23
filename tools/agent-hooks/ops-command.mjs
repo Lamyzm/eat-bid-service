@@ -4,6 +4,7 @@
  * 이 PC의 kubectl 기본 문맥이 운영이라 `--context`를 빼도 운영에 닿는다. 읽기(get·describe·logs, 읽기 전용 psql)는 조사에
  * 늘 쓰므로 묻지 않고, 쓰기·실행·동기화만 묻는다. 막지 않는다 — 사용자가 시킨 운영 작업은 허락 한 번으로 지나간다.
  */
+import { unwrapHeavyCommand } from './heavy-wrapper.mjs';
 
 const PROD_CONTEXT = 'eatbid-prod';
 const KUBECTL_READ = new Set(['get', 'describe', 'logs', 'top', 'explain', 'api-resources', 'api-versions', 'version', 'config', 'auth', 'port-forward', 'cluster-info', 'events', 'wait', 'diff']);
@@ -66,7 +67,7 @@ function psqlWrites(segment) {
  * @param {string | null} currentContext kubectl 기본 문맥(모르면 null — 운영으로 보지 않는다)
  */
 export function opsConfirmReason(command, currentContext) {
-  for (const segment of segments(command)) {
+  for (const segment of segments(unwrapHeavyCommand(command))) {
     if (/\bkubectl(\.exe)?\b/.test(segment)) {
       if (contextOf(segment, currentContext) !== PROD_CONTEXT) continue;
       const { verb, rest } = verbAfter(segment, segment.match(/\bkubectl(\.exe)?\b/)[0]);

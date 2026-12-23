@@ -25,6 +25,11 @@ const PULLS_QUERY = `query($repositoryOwner:String!,$repositoryName:String!){
   }}
 }`;
 
+/** 마감(ms) 안에 온 값만 쓴다. 늦거나 실패하면 undefined다. 부른 요청을 끊지는 않는다. */
+export function inTime(promise, deadline) {
+  return Promise.race([promise.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, deadline, undefined))]);
+}
+
 export async function readBoard(options) {
   const { doing, review } = BOARD.status;
   const data = await graphql(BOARD_QUERY, {

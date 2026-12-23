@@ -157,6 +157,16 @@ function run(worktreeRoot, command, args, { capture = false } = {}) {
   return { status: result.status ?? 1, stdout: String(result.stdout ?? "").trim() };
 }
 
+/**
+ * 가지 이름의 번호가 이 저장소의 issue가 아니면 멈출 이유를 말한다. 없는 번호나 PR 번호를 적은 `Closes #N`은 아무것도 닫지
+ * 않는다. `gh issue view`는 PR 번호에도 답하므로 주소로 구분한다.
+ */
+export function issueProblem(number, { status, stdout }) {
+  const next = "issue를 먼저 만들고 가지 이름에 그 번호를 적으세요.";
+  if (status !== 0) return `issue #${number}을 GitHub에서 읽지 못했습니다. 없는 번호라면 ${next}`;
+  return stdout.includes("/issues/") ? null : `#${number}은 issue가 아니라 pull request입니다. ${next}`;
+}
+
 function pullRequestExists(worktreeRoot, branch) {
   return run(worktreeRoot, "gh", ["pr", "view", branch, "--json", "url"], { capture: true }).status === 0;
 }
@@ -246,6 +256,11 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
     autoMerge,
   });
   if (!plan.ok) throw new Error(plan.message);
+  if (plan.issue.kind === "github") {
+    const { number } = plan.issue;
+    const problem = issueProblem(number, run(repository.worktreeRoot, "gh", ["issue", "view", String(number), "--json", "url", "--jq", ".url"], { capture: true }));
+    if (problem) throw new Error(problem);
+  }
 
   const exists = () => pullRequestExists(repository.worktreeRoot, repository.branch);
   for (const step of plan.steps) {

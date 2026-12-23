@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { judgeMigrationProof } from "./migration-proof.mjs";
 import { judgeMigrationSafety } from "./migration-safety.mjs";
-import { STRUCTURE_GATES, issueFromBranch, moveCardOrWarn, optionsFromArgs, planPullRequest } from "./pull-request.mjs";
+import { STRUCTURE_GATES, issueFromBranch, issueProblem, moveCardOrWarn, optionsFromArgs, planPullRequest } from "./pull-request.mjs";
 
 test("issue branch는 push·생성·보드 옮기기·자동 병합을 순서대로 계획한다", () => {
   const plan = planPullRequest({ branch: "chore/216-remove-linear", subject: "chore: Linear를 걷는다 (#216)" });
@@ -50,6 +50,12 @@ test("issue 번호가 없는 가지는 원격에 닿기 전에 모양을 알려 
     assert.equal(plan.ok, false, branch);
     assert.match(plan.message, /<type>\/<issue 번호>-<slug>/u);
   }
+});
+
+test("가지 이름의 번호가 없는 issue이거나 PR 번호면 원격에 닿기 전에 멈출 이유를 말한다", () => {
+  assert.equal(issueProblem(216, { status: 0, stdout: "https://github.com/a/b/issues/216" }), null);
+  assert.match(issueProblem(216, { status: 0, stdout: "https://github.com/a/b/pull/216" }), /#216은 issue가 아니라 pull request/u);
+  assert.match(issueProblem(999999, { status: 1, stdout: "" }), /issue #999999을 GitHub에서 읽지 못했습니다/u);
 });
 
 test("커밋이 없으면 push하지 않는다", () => {

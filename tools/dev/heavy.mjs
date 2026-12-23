@@ -12,13 +12,12 @@ import { pathToFileURL } from "node:url";
 
 import { locateRepository, repositoryContext } from "../agent-workflow/runtime.mjs";
 import { HeavyLockTimeout, acquireHeavyLock, clockTime, createOwnerProbe, describeOwner, heavyLockPath, readHeavyLock } from "./heavy-lock.mjs";
+import { HEAVY_TOKEN_VARIABLE } from "./process-table.mjs";
 
 const DEFAULT_WAIT_MINUTES = 30;
 /** 기다리다 못 잡은 것은 명령의 실패가 아니다. sysexits의 EX_TEMPFAIL(나중에 다시)로 구분한다. */
 const EXIT_LOCK_TIMEOUT = 75;
 const EXIT_USAGE = 64;
-/** 감싼 명령이 다시 `pnpm heavy`를 부를 때 자기 잠금을 기다리며 멈추지 않게 넘긴다. */
-const TOKEN_VARIABLE = "EATBID_HEAVY_LOCK";
 
 const USAGE = `쓰는 법: pnpm heavy [--wait <분>] -- <명령> [인자...]
   이 컴퓨터에서 무거운 명령을 한 번에 하나만, 낮은 우선순위로 돌립니다. 앞선 명령이 있으면 ${DEFAULT_WAIT_MINUTES}분까지 기다립니다.
@@ -88,8 +87,8 @@ async function main(args) {
     process.exitCode = EXIT_USAGE;
     return;
   }
-  // CI는 작업마다 컴퓨터가 따로라 기다릴 상대가 없다.
-  if (options.mode === "run" && process.env.CI) {
+  // GitHub Actions는 작업마다 컴퓨터가 따로라 기다릴 상대가 없다. `CI`로 보면 설치 창을 피하려고 로컬에서 붙인 `CI=1`도 잠금을 건너뛴다.
+  if (options.mode === "run" && process.env.GITHUB_ACTIONS) {
     process.exitCode = await runChild(options.command, process.env);
     return;
   }
@@ -99,13 +98,13 @@ async function main(args) {
   const file = heavyLockPath(commonDirectory);
   const current = readHeavyLock(file);
   if (options.mode === "status") {
-    const alive = current.state === "held" && createOwnerProbe()(current.owner);
-    process.stdout.write(`${alive ? describeOwner(current.owner) : "무거운 명령을 쓰는 곳이 없습니다."}\n`);
+    const pids = current.state === "held" ? await createOwnerProbe()(current.owner) : [];
+    process.stdout.write(`${pids.length > 0 ? describeOwner({ ...current.owner, pids }) : "무거운 명령을 쓰는 곳이 없습니다."}\n`);
     return;
   }
 
   os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
-  if (current.state === "held" && current.owner.token === process.env[TOKEN_VARIABLE]) {
+  if (current.state === "held" && current.owner.token === process.env[HEAVY_TOKEN_VARIABLE]) {
     process.exitCode = await runChild(options.command, process.env);
     return;
   }
@@ -127,7 +126,7 @@ async function main(args) {
   });
   process.on("exit", lock.release);
   say(`잠금을 잡고 낮은 우선순위로 실행합니다: ${options.command.join(" ")}`);
-  process.exitCode = await runChild(options.command, { ...process.env, [TOKEN_VARIABLE]: lock.token });
+  process.exitCode = await runChild(options.command, { ...process.env, [HEAVY_TOKEN_VARIABLE]: lock.token });
   lock.release();
 }
 

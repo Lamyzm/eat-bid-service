@@ -21,8 +21,8 @@ function repository() {
   return { root, file: heavyLockPath(path.join(root, ".git")) };
 }
 
-/** 이 시험은 CI에서도 돈다. CI 환경에서 잠금을 건너뛰는 동작이 다른 시험을 가리지 않게 `CI`를 비운다. */
-const environment = (extra = {}) => ({ ...process.env, CI: "", EATBID_HEAVY_LOCK: "", ...extra });
+/** 이 시험은 GitHub Actions에서도 돈다. 거기서 잠금을 건너뛰는 동작이 다른 시험을 가리지 않게 `GITHUB_ACTIONS`를 비운다. */
+const environment = (extra = {}) => ({ ...process.env, GITHUB_ACTIONS: "", EATBID_HEAVY_LOCK: "", ...extra });
 
 const heavy = (root, args, extra) => spawnSync(process.execPath, [CLI, ...args], { cwd: root, encoding: "utf8", env: environment(extra) });
 
@@ -92,13 +92,40 @@ describe("pnpm heavy 실행", () => {
     assert.match(heavy(root, ["--status"]).stdout, /feat\/1-a/u);
   });
 
-  test("CI와 이미 잠금을 쥔 명령의 안쪽에서는 기다리지 않고 돌린다", () => {
+  test("GitHub Actions와 이미 잠금을 쥔 명령의 안쪽에서는 기다리지 않고 돌리고, 로컬에서 CI=1을 붙인 것은 기다린다", () => {
     const { root, file } = repository();
     plantLock(file, liveOwner());
     const job = script(root, "job.mjs", "process.exit(4);");
-    assert.equal(heavy(root, ["--wait", "0", "--", "node", job], { CI: "true" }).status, 4);
+    assert.equal(heavy(root, ["--wait", "0", "--", "node", job], { GITHUB_ACTIONS: "true" }).status, 4);
+    assert.equal(heavy(root, ["--wait", "0", "--", "node", job], { CI: "1" }).status, 75);
     assert.equal(heavy(root, ["--wait", "0", "--", "node", job], { EATBID_HEAVY_LOCK: "산-주인" }).status, 4);
     assert.equal(readHeavyLock(file).owner.token, "산-주인");
+  });
+
+  test("감싸개만 강제로 끊겨도 명령이 도는 동안은 다음 명령이 잠금을 넘겨받지 않는다", { skip: process.platform === "darwin" }, async () => {
+    const { root, file } = repository();
+    const stop = path.join(root, "그만");
+    const job = script(root, "job.mjs", `
+      import { existsSync, writeFileSync } from "node:fs";
+      writeFileSync("시작", ""); while (!existsSync("그만")) await new Promise((done) => setTimeout(done, 50)); writeFileSync("끝", "");`);
+    const until = async (ready) => {
+      for (const deadline = Date.now() + 20_000; !ready(); await new Promise((done) => setTimeout(done, 50))) assert.ok(Date.now() < deadline, String(ready));
+    };
+    const wrapper = spawn(process.execPath, [CLI, "--", "node", job], { cwd: root, env: environment(), stdio: "ignore" });
+    try {
+      await until(() => existsSync(path.join(root, "시작")));
+      wrapper.kill("SIGKILL");
+      await until(() => wrapper.exitCode !== null || wrapper.signalCode !== null);
+      const { token } = readHeavyLock(file).owner;
+      assert.equal(heavy(root, ["--wait", "0", "--", "node", "-v"]).status, 75);
+      assert.equal(readHeavyLock(file).owner?.token, token, "도는 명령의 잠금을 치우면 안 된다");
+    } finally {
+      writeFileSync(stop, "");
+    }
+    await until(() => existsSync(path.join(root, "끝")));
+    const next = heavy(root, ["--wait", "1", "--", "node", "-v"]);
+    assert.equal(next.status, 0, next.stderr);
+    assert.match(next.stderr, /주인 프로세스가 죽은 잠금을 넘겨받습니다/u);
   });
 
   test("죽은 주인의 잠금 앞에 셋이 몰려도 한 번에 하나씩만 돈다", async () => {

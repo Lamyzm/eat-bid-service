@@ -24,17 +24,19 @@ const BUILD_WORKSPACES = new Set(['web', 'server', 'extension']);
 
 /** 뒤에 값을 하나 받는 옵션이다. 값을 시험 파일로 잘못 읽지 않게 도구마다 적는다. */
 const VALUE_OPTIONS = {
-  pnpm: ['--filter', '-F', '--dir', '-C', '--workspace-concurrency', '--reporter', '--loglevel'],
+  pnpm: ['--filter', '-F', '--dir', '-C', '--prefix', '--workspace-concurrency', '--reporter', '--loglevel'],
   npx: ['-p', '--package', '-c', '--call'],
   uv: ['--project', '--directory', '--with', '--python', '-p', '--extra', '--group', '--env-file', '--with-requirements', '--index'],
-  bun: ['--cwd', '--timeout', '-t', '--test-name-pattern', '--preload', '-r', '--reporter', '--reporter-outfile', '--rerun-each', '--env-file', '--config', '-c', '--max-concurrency', '--seed', '--conditions'],
+  bun: ['--cwd', '--filter', '-F', '--timeout', '-t', '--test-name-pattern', '--preload', '-r', '--reporter', '--reporter-outfile', '--rerun-each', '--env-file', '--config', '-c', '--max-concurrency', '--seed', '--conditions'],
   node: ['--import', '--require', '-r', '--loader', '--experimental-loader', '--test-name-pattern', '--test-skip-pattern', '--test-reporter', '--test-reporter-destination', '--env-file', '--conditions', '-C'],
   pytest: ['-k', '-m', '-c', '-p', '-n', '-o', '-W', '--rootdir', '--maxfail', '--tb', '--durations', '--ignore', '--deselect', '--basetemp', '--confcutdir'],
   turbo: ['--filter', '-F', '--concurrency'],
   docker: ['--context', '-H', '--host', '-c', '--config', '-l', '--log-level', '-f', '--file', '-p', '--project-name']
 };
 
-const toolName = (word) => word.replaceAll('\\', '/').split('/').at(-1).toLowerCase().replace(/\.(exe|cmd|ps1)$/, '');
+/** 패키지 이름이 실행 파일 이름과 다른 도구다(`npx @playwright/test test`). */
+const PACKAGE_TOOLS = { '@playwright/test': 'playwright' };
+const toolName = (word) => PACKAGE_TOOLS[word] ?? word.replaceAll('\\', '/').split('/').at(-1).toLowerCase().replace(/\.(exe|cmd|ps1)$/, '');
 const hasFlag = (args, ...flags) => args.some((arg) => flags.includes(arg.split('=')[0]));
 
 /** 옵션과 그 값을 걷고 남은 인자다. `stopAtFirst`면 첫 인자 뒤는 그대로 둔다(뒤는 안쪽 명령의 것). */
@@ -94,6 +96,7 @@ function scriptReason(script, workspaces, args) {
   const heavyOf = (workspace) => {
     if (/^test:e2e(?::|$)/.test(script)) return workspace === 'server' ? CONTAINER_TEST : hasFlag(args, '--list') ? null : BROWSER_TEST;
     if (script === 'test:integration') return CONTAINER_TEST;
+    if (script === 'build:store') return BUILD;
     return taskReason(script, workspace);
   };
   return workspaces.map(heavyOf).find(Boolean) ?? null;
@@ -112,7 +115,7 @@ function packageManagerReason(args, context) {
   const rest = positionals('pnpm', args, { stopAtFirst: true });
   const options = args.slice(0, args.length - rest.length);
   const filters = optionValues(options, '--filter', '-F').filter((value) => !value.startsWith('!'));
-  const folders = optionValues(options, '--dir', '-C');
+  const folders = optionValues(options, '--dir', '-C', '--prefix');
   const recursive = hasFlag(options, '-r', '--recursive') || rest[0] === 'recursive';
   // 폴더가 패키지 안이 아니면(다른 worktree의 뿌리) 루트 script를 부른 것이다.
   const named = [...filters.map(filterTarget), ...folders.map(workspaceOf).filter(Boolean)];
@@ -130,12 +133,12 @@ function packageManagerReason(args, context) {
 
 function bunReason(args, context) {
   const [first, ...tail] = positionals('bun', args, { stopAtFirst: true });
-  const workspace = workspaceOf(optionValues(args, '--cwd')[0]) ?? context.workspace;
+  const workspace = workspaceOf(optionValues(args, '--cwd', '--filter', '-F')[0]) ?? context.workspace;
   if (first === 'test') return testRunReason(positionals('bun', tail), workspace);
   if (first === 'x') return commandReason(positionals('npx', tail, { stopAtFirst: true }), { ...context, workspace });
-  const target = first === 'run' ? tail[0] : first;
+  const [target, ...rest] = first === 'run' ? positionals('bun', tail, { stopAtFirst: true }) : [first];
   if (/-e2e\.ts$/.test(target ?? '')) return BROWSER_TEST;
-  return first === 'run' && target ? scriptReason(target, workspace === null ? [] : [workspace], tail) : null;
+  return first === 'run' && target ? scriptReason(target, workspace === null ? [] : [workspace], rest) : null;
 }
 
 function nodeReason(args, context) {
@@ -159,7 +162,10 @@ const TOOLS = {
     return first === 'run' ? commandReason(positionals('uv', tail, { stopAtFirst: true }), { ...context, workspace: 'dataplane' }) : null;
   },
   uvx: (args, context) => commandReason(positionals('uv', args, { stopAtFirst: true }), context),
-  python: (args, context) => (args[0] === '-m' && args[1] === 'pytest' ? TOOLS.pytest(args.slice(2), context) : null),
+  python: (args, context) => {
+    const [first, second, ...tail] = args.slice(args.findIndex((arg, index) => arg === '-m' || (!arg.startsWith('-') && !['-X', '-W'].includes(args[index - 1]))));
+    return first === '-m' && second === 'pytest' ? TOOLS.pytest(tail, context) : null;
+  },
   pytest: (args) => (hasFlag(args, '--collect-only', '--co', '--fixtures', '--markers') ? null : testRunReason(positionals('pytest', args), 'dataplane')),
   playwright: (args) => (args[0] === 'test' && !hasFlag(args, '--list') ? BROWSER_TEST : null),
   next: (args) => (args[0] === 'build' ? BUILD : null),
@@ -228,7 +234,9 @@ export function heavyCommandReason(command, context = {}) {
   for (const { words, starts, end } of commands) {
     const kind = commandReason(words, { ...context, workspace: context.workspace ?? workspaceOf(context.cwd) });
     if (!kind) continue;
-    const at = toolIndex(words);
+    // 시간 제한 안에 넣으면 앞선 명령을 기다린 시간까지 제한에 들어간다. `timeout`이 있으면 그 앞에 끼운다.
+    const limit = words.findIndex((word, index) => index < toolIndex(words) && toolName(word) === 'timeout');
+    const at = limit < 0 ? toolIndex(words) : limit;
     const from = words.findIndex((word) => !SYNTAX.has(word));
     const suggestion = end < 0 ? null : `${source.slice(starts[from], starts[at])}${wrapper} ${source.slice(starts[at], end).trim()}`;
     return { kind, suggestion };

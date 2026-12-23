@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { moveIssueOnBoard, runBoardSync, syncClosedCards } from "./board.mjs";
+import { ghFailure, moveIssueOnBoard, runBoardSync, syncClosedCards } from "./board.mjs";
 
 const PROJECT = { id: "보드", field: { id: "상태칸", options: [{ id: "가", name: "진행 중" }, { id: "나", name: "리뷰" }] } };
 
@@ -54,7 +54,7 @@ function fakeBoard(cards, { pageSize = 100, stale = [] } = {}) {
     }
     assert.equal(variables.closed, 'is:closed,merged -status:"끝"');
     assert.equal(variables.reopened, 'is:open status:"끝"');
-    const node = ({ id, number, state }) => ({ id, content: { number, state } });
+    const node = ({ id, number, state, status }) => ({ id, fieldValueByName: status === null ? null : { name: status === "끝번호" ? "끝" : "할 일" }, content: { number, state } });
     const left = cards.filter((card) => (["CLOSED", "MERGED"].includes(card.state) && card.status !== "끝번호") || stale.includes(card.number));
     const from = Number(variables.after ?? 0);
     return { user: { projectV2: {
@@ -66,6 +66,13 @@ function fakeBoard(cards, { pageSize = 100, stale = [] } = {}) {
   return { call, requests };
 }
 const card = (number, state, status = "할일번호") => ({ id: `카드${number}`, number, state, status });
+
+test("gh가 실패하면 부른 명령이 아니라 gh가 말한 이유를 보여 준다", () => {
+  const failure = (fields) => ghFailure(Object.assign(new Error("Command failed: gh api graphql -F repositoryOwner={owner} -f query=query("), fields)).message;
+  assert.equal(failure({ stderr: "gh: Your token has not been granted the required scopes\n자세한 줄\n" }), "gh: Your token has not been granted the required scopes");
+  assert.match(failure({ stderr: "", killed: true }), /시간 안에 답하지/u);
+  assert.equal(ghFailure(new Error("spawn gh ENOENT")).message, "spawn gh ENOENT");
+});
 
 describe("닫힌 일의 카드 맞추기", () => {
   test("닫힌 issue와 병합된 PR만 끝으로 옮기고, 다시 열린 일은 옮기지 않고 번호만 말한다", async () => {
@@ -85,10 +92,10 @@ describe("닫힌 일의 카드 맞추기", () => {
     assert.deepEqual(requests, [], "옮길 것이 없으면 보드에 쓰지 않는다");
   });
 
-  test("색인이 늦어 열린 일이 걸려 오면 옮기지 않는다", async () => {
-    const cards = [card(1, "CLOSED"), card(2, "OPEN")];
-    const { call } = fakeBoard(cards, { stale: [2] });
-    assert.deepEqual((await syncClosedCards({ call })).moved, [1]);
+  test("색인이 늦어 열린 일이나 이미 옮긴 카드가 걸려 오면 옮겼다고 하지 않는다", async () => {
+    const cards = [card(1, "CLOSED"), card(2, "OPEN"), card(3, "CLOSED", "끝번호"), card(4, "CLOSED", null)];
+    const { call } = fakeBoard(cards, { stale: [2, 3] });
+    assert.deepEqual((await syncClosedCards({ call })).moved, [1, 4]);
     assert.equal(cards[1].status, "할일번호");
   });
 

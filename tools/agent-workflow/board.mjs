@@ -17,6 +17,13 @@ export const BOARD = {
 
 const run = promisify(execFile);
 
+/** execFile 오류의 글은 부른 명령 전체라 이유가 보이지 않는다. gh가 stderr에 적은 첫 줄을 이유로 쓴다. */
+export function ghFailure(error) {
+  if (error.killed) return new Error("GitHub이 시간 안에 답하지 않았습니다", { cause: error });
+  const [reason] = (String(error.stderr ?? "").trim() || error.message).split(/\r?\n/u);
+  return new Error(reason, { cause: error });
+}
+
 /**
  * GraphQL을 `gh`로 부른다. 값은 명령 글에 끼우지 않고 변수로 넘긴다. `{owner}`·`{repo}`는 gh가 지금 저장소로 채운다.
  */
@@ -24,7 +31,7 @@ export async function graphql(query, variables = {}, { cwd, timeout = 20_000 } =
   const fields = Object.entries(variables).flatMap(([name, value]) => [typeof value === "number" ? "-F" : "-f", `${name}=${value}`]);
   const { stdout } = await run("gh", ["api", "graphql", "-F", "repositoryOwner={owner}", "-F", "repositoryName={repo}", ...fields, "-f", `query=${query}`], {
     cwd, timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024,
-  });
+  }).catch((error) => { throw ghFailure(error); });
   return JSON.parse(stdout).data;
 }
 
@@ -36,7 +43,7 @@ const FIND = `query($repositoryOwner:String!,$repositoryName:String!,$issue:Int!
 const CARD_FIELDS = "content{... on Issue{number state} ... on PullRequest{number state}}";
 const CLOSED = `query($owner:String!,$board:Int!,$field:String!,$closed:String!,$reopened:String!,$after:String){
   user(login:$owner){projectV2(number:$board){id field(name:$field){... on ProjectV2SingleSelectField{id options{id name}}}
-    closed:items(first:100,after:$after,query:$closed){pageInfo{hasNextPage endCursor} nodes{id ${CARD_FIELDS}}}
+    closed:items(first:100,after:$after,query:$closed){pageInfo{hasNextPage endCursor} nodes{id fieldValueByName(name:$field){... on ProjectV2ItemFieldSingleSelectValue{name}} ${CARD_FIELDS}}}
     reopened:items(first:100,query:$reopened){nodes{${CARD_FIELDS}}}
   }}
 }`;
@@ -77,7 +84,7 @@ function moveManyQuery(count) {
  * 구분하지 않는다. 다시 열린 일이 `끝`에 있으면 어디로 돌릴지 알 수 없으므로 옮기지 않고 번호만 돌려준다.
  *
  * 같은 카드를 같은 상태로 옮기는 일이라 여러 세션이 함께 불러도 결과가 같다. 필터가 쓰는 색인은 늦게 바뀔 수 있어, 옮기기 전에
- * 카드가 가리키는 일의 실제 상태를 다시 본다.
+ * 카드의 상태와 카드가 가리키는 일의 상태를 다시 본다.
  */
 export async function syncClosedCards({ cwd, timeout, dryRun = false, call = graphql }) {
   const { done } = BOARD.status;
@@ -87,7 +94,7 @@ export async function syncClosedCards({ cwd, timeout, dryRun = false, call = gra
   for (let after = ""; after !== null; ) {
     project = (await call(CLOSED, { ...variables, ...(after ? { after } : {}) }, { cwd, timeout })).user?.projectV2;
     if (!project) throw new Error(`보드 ${BOARD.owner}/${BOARD.number}을 찾지 못했습니다`);
-    cards.push(...project.closed.nodes.filter(({ content }) => content?.state === "CLOSED" || content?.state === "MERGED"));
+    cards.push(...project.closed.nodes.filter(({ content, fieldValueByName }) => ["CLOSED", "MERGED"].includes(content?.state) && fieldValueByName?.name !== done));
     after = project.closed.pageInfo.hasNextPage ? project.closed.pageInfo.endCursor : null;
   }
   const target = statusTarget(project, done);

@@ -4,13 +4,19 @@
  *
  * 띄운 세션은 환경 변수로 안다. Claude Code는 Bash·PowerShell 도구와 hook이 띄운 프로세스에 `CLAUDE_PID`를 넣고 자식이
  * 물려받는다. Windows는 중간 셸이 끝나면 부모 사슬이 끊겨 부모 PID만으로는 주인을 찾지 못한다. MCP 서버와 사용자가 터미널에서
- * 띄운 것에는 이 값이 없다.
+ * 띄운 것에는 이 값이 없다. 값이 없는 것과 환경 변수를 읽지 못한 것은 `environmentRead`로 구분한다.
  */
 import { execFile, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, readlinkSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+
+/**
+ * `pnpm heavy`가 감싼 명령에 넘기는 잠금 토큰이다. 안에서 다시 `pnpm heavy`를 불러도 자기 잠금을 기다리지 않게 하고, 감싸개가 끊긴 뒤
+ * 남은 명령을 찾는 데 쓴다. process-table.ps1도 같은 이름을 읽는다.
+ */
+export const HEAVY_TOKEN_VARIABLE = "EATBID_HEAVY_LOCK";
 
 const SCRIPT = fileURLToPath(new URL("./process-table.ps1", import.meta.url));
 
@@ -49,9 +55,9 @@ function linuxProcess(pid, bootTime) {
   if (!stat) return null;
   // 이름에 빈칸과 괄호가 들 수 있어 마지막 `)` 뒤부터 나눈다. 생성 시각의 단위는 모든 Linux 구조에서 1/100초다.
   const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-  const environment = quietly(() => readFileSync(`/proc/${pid}/environ`, "utf8"))?.split("\0") ?? [];
+  const environment = quietly(() => readFileSync(`/proc/${pid}/environ`, "utf8"))?.split("\0") ?? null;
   const executablePath = quietly(() => readlinkSync(`/proc/${pid}/exe`));
-  const variable = (key) => environment.find((pair) => pair.startsWith(`${key}=`))?.slice(key.length + 1) ?? null;
+  const variable = (key) => environment?.find((pair) => pair.startsWith(`${key}=`))?.slice(key.length + 1) ?? null;
   return {
     pid,
     parentPid: Number(fields[1]),
@@ -61,8 +67,10 @@ function linuxProcess(pid, bootTime) {
     commandLine: quietly(() => readFileSync(`/proc/${pid}/cmdline`, "utf8"))?.split("\0").join(" ").trim() || null,
     executablePath,
     cwd: quietly(() => readlinkSync(`/proc/${pid}/cwd`)),
+    environmentRead: environment !== null,
     sessionId: variable("CLAUDE_CODE_SESSION_ID"),
     claudePid: Number(variable("CLAUDE_PID")) || null,
+    heavyToken: variable(HEAVY_TOKEN_VARIABLE) || null,
   };
 }
 

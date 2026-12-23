@@ -32,13 +32,16 @@ export function processKind(row) {
   return KINDS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 }
 
-/** 부모·자식을 PID와 생성 시각으로 잇는다. 부모가 자식보다 늦게 태어났으면 재사용된 번호다. */
+/**
+ * 부모·자식을 PID와 생성 시각으로 잇는다. 부모가 자식보다 늦게 태어났으면 재사용된 번호다. 시각을 읽지 못하면 그 부모가
+ * 진짜인지 알 수 없다 — "부모 없음"과 구분하려고 undefined를 낸다.
+ */
 export function processTree(rows) {
   const byPid = new Map(rows.map((row) => [row.pid, row]));
   const parentOf = (row) => {
     const parent = byPid.get(row.parentPid);
     if (!parent || parent === row || parent.pid === 1 || ORPHAN_KEEPERS.has(imageName(parent.name))) return null;
-    if (parent.startedAt === null || row.startedAt === null) return null;
+    if (parent.startedAt === null || row.startedAt === null) return undefined;
     return parent.startedAt <= row.startedAt + START_SLACK_MS ? parent : null;
   };
   const children = new Map();
@@ -51,7 +54,8 @@ export function processTree(rows) {
     for (let parent = parentOf(row); parent && !list.includes(parent); parent = parentOf(parent)) list.push(parent);
     return list;
   };
-  return { byPid, ancestorsOf, childrenOf: (row) => children.get(row.pid) ?? [] };
+  const isLineageKnown = (row) => parentOf([row, ...ancestorsOf(row)].at(-1)) !== undefined;
+  return { byPid, ancestorsOf, isLineageKnown, childrenOf: (row) => children.get(row.pid) ?? [] };
 }
 
 /** 명령을 받아 끝나는 셸이 아니라 사람이 앉아 있는 셸인가. 인자가 없거나 `/k`·`-NoExit`면 그렇다. */
@@ -75,15 +79,18 @@ export function checkoutOf(folder, { main, worktrees }) {
 }
 
 /**
- * 띄운 세션이 살아 있는지다. 세션을 이어 열면 PID는 바뀌고 세션 ID는 그대로라 둘 다 본다. 살아 있는 세션 목록을 읽지
- * 못했으면(`liveSessions`가 null) 살아 있는 것으로 본다.
+ * 띄운 세션으로 끌지 남길지를 정한다. 세션을 이어 열면 PID는 바뀌고 세션 ID는 그대로라 둘 다 본다. 세션 목록이나 환경 변수를
+ * 읽지 못한 것은 "세션이 없다"가 아니라 "모른다"이므로 남긴다.
  */
-function ownerState(row, byPid, liveSessions) {
-  if (!row.claudePid) return "unknown";
+function judgeOwner(row, { byPid, liveSessions, registered }) {
+  const keep = (reason) => ({ action: "keep", reason });
+  if (liveSessions === null) return keep("살아 있는 세션 목록을 읽지 못함");
+  if (!row.environmentRead) return keep("띄운 세션을 읽지 못함");
+  if (!row.claudePid) return registered ? keep("Claude 세션이 띄운 표시가 없음") : { action: "stop", reason: "worktree가 사라짐" };
   const owner = byPid.get(row.claudePid);
-  if (owner && (owner.startedAt === null || row.startedAt === null || owner.startedAt <= row.startedAt + START_SLACK_MS)) return "alive";
-  if (liveSessions === null || (row.sessionId && liveSessions.has(row.sessionId))) return "alive";
-  return "dead";
+  const isSameOwner = owner && (owner.startedAt === null || row.startedAt === null || owner.startedAt <= row.startedAt + START_SLACK_MS);
+  if (isSameOwner || (row.sessionId && liveSessions.has(row.sessionId))) return keep("띄운 세션이 살아 있음");
+  return { action: "stop", reason: `띄운 세션이 끝남(PID ${row.claudePid})` };
 }
 
 /**
@@ -99,12 +106,12 @@ export function judgeSessionProcesses(rows, { main, worktrees, liveSessions, sel
     const checkout = kind && !own.has(row.pid) ? checkoutOf(row.cwd, { main, worktrees }) : null;
     if (!checkout) return [];
     const verdict = (action, reason) => [{ row, kind, checkout: checkout.root, action, reason }];
-    const owner = ownerState(row, tree.byPid, liveSessions);
-    if (owner === "alive") return verdict("keep", "띄운 세션이 살아 있음");
-    if (owner === "unknown" && checkout.registered) return verdict("keep", "Claude 세션이 띄운 표시가 없음");
+    const { action, reason } = judgeOwner(row, { byPid: tree.byPid, liveSessions, registered: checkout.registered });
+    if (action === "keep") return verdict(action, reason);
     const outsider = tree.ancestorsOf(row).find((parent) => !HELPER_IMAGES.has(imageName(parent.name)) || isInteractiveShell(parent));
     if (outsider) return verdict("keep", `다른 프로그램 아래에서 실행 중(${imageName(outsider.name)})`);
-    return verdict("stop", owner === "dead" ? `띄운 세션이 끝남(PID ${row.claudePid})` : "worktree가 사라짐");
+    if (!tree.isLineageKnown(row)) return verdict("keep", "부모 프로세스를 확인하지 못함");
+    return verdict(action, reason);
   });
 }
 

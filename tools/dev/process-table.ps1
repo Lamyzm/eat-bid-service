@@ -1,8 +1,8 @@
 # 이 PC의 프로세스 목록을 한 번에 JSON으로 낸다(process-table.mjs만 부른다).
 #
 # CIM은 PID·부모·생성 시각·명령줄까지만 준다. 개발 서버의 명령줄은 `bun --watch e2e/support/...`처럼 상대 경로라
-# 어느 worktree 것인지 모르므로, 실행기 이미지(ReadImages)만 프로세스 메모리에서 작업 폴더와 환경 변수 둘
-# (CLAUDE_CODE_SESSION_ID, CLAUDE_PID)을 읽는다. 다른 환경 변수의 값은 꺼내지 않는다 — 비밀값이 섞여 있다.
+# 어느 worktree 것인지 모르므로, 실행기 이미지(ReadImages)만 프로세스 메모리에서 작업 폴더와 환경 변수 셋
+# (CLAUDE_CODE_SESSION_ID, CLAUDE_PID, EATBID_HEAVY_LOCK)을 읽는다. 다른 환경 변수의 값은 꺼내지 않는다 — 비밀값이 섞여 있다.
 param([string]$ReadImages = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -34,17 +34,19 @@ public static class EatbidProcess {
       var folder = Read(handle, parameters + CurrentDirectory, 16);
       if (folder == null) return null;
       var folderText = Read(handle, BitConverter.ToInt64(folder, 8), BitConverter.ToUInt16(folder, 0));
-      string cwd = folderText == null ? null : Encoding.Unicode.GetString(folderText), session = null, claude = null;
+      string cwd = folderText == null ? null : Encoding.Unicode.GetString(folderText), session = null, claude = null, readable = null, heavy = null;
       var block = Read(handle, parameters + Environment, 8); var blockSize = Read(handle, parameters + EnvironmentSize, 8);
       long size = blockSize == null ? 0 : BitConverter.ToInt64(blockSize, 0);
       if (block != null && size > 0 && size < 4194304) {
         var text = Read(handle, BitConverter.ToInt64(block, 0), (int)size);
+        if (text != null) readable = "1";
         if (text != null) foreach (var pair in Encoding.Unicode.GetString(text).Split('\0')) {
           if (pair.StartsWith("CLAUDE_CODE_SESSION_ID=")) session = pair.Substring(23);
           else if (pair.StartsWith("CLAUDE_PID=")) claude = pair.Substring(11);
+          else if (pair.StartsWith("EATBID_HEAVY_LOCK=")) heavy = pair.Substring(18);
         }
       }
-      return new[] { cwd, session, claude };
+      return new[] { cwd, session, claude, readable, heavy };
     } finally { CloseHandle(handle); }
   }
 }
@@ -61,8 +63,10 @@ $rows = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name
     commandLine = $_.CommandLine
     executablePath = $_.ExecutablePath
     cwd = if ($found) { $found[0] } else { $null }
+    environmentRead = [bool]($found -and $found[3])
     sessionId = if ($found) { $found[1] } else { $null }
     claudePid = if ($found -and $found[2]) { [int]$found[2] } else { $null }
+    heavyToken = if ($found -and $found[4]) { $found[4] } else { $null }
   }
 }
 ConvertTo-Json -InputObject @($rows) -Compress -Depth 3

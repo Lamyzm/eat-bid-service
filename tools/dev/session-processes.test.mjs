@@ -18,7 +18,7 @@ const DEAD_SESSION = 900;
 let nextPid = 1000;
 const row = (overrides) => ({
   pid: (nextPid += 1), parentPid: 0, name: "bun", startedAt: 5_000, commandLine: "bun --watch e2e/support/auction-contract-fixture-server.ts",
-  executablePath: null, cwd: `${LIVE_TREE}/apps/web`, sessionId: "끝난-세션", claudePid: DEAD_SESSION, ...overrides,
+  executablePath: null, cwd: `${LIVE_TREE}/apps/web`, environmentRead: true, sessionId: "끝난-세션", claudePid: DEAD_SESSION, ...overrides,
 });
 const claude = (pid, startedAt = 1_000) => row({ pid, name: "claude", commandLine: "claude", cwd: LIVE_TREE, startedAt, claudePid: null, sessionId: null });
 
@@ -44,6 +44,20 @@ describe("끌 프로세스 고르기", () => {
 
   test("살아 있는 세션 목록을 읽지 못하면 아무것도 고르지 않는다", () => {
     assert.equal(actionOf(row(), [], { liveSessions: null }), "keep");
+    const unmarked = row({ claudePid: null, sessionId: null, cwd: `${GONE_TREE}/apps/web` });
+    assert.equal(actionOf(unmarked, [], { liveSessions: null }), "keep", "표시가 없고 worktree가 사라진 것도 남긴다");
+  });
+
+  test("환경 변수를 읽지 못한 것은 표시가 없는 것과 달리 worktree가 사라졌어도 남긴다", () => {
+    assert.equal(actionOf(row({ environmentRead: false, claudePid: null, sessionId: null, cwd: `${GONE_TREE}/apps/web` })), "keep");
+  });
+
+  test("부모의 생성 시각을 읽지 못해 누구 아래에서 도는지 모르면 남긴다", () => {
+    const parent = row({ name: "bash.exe", commandLine: 'bash.exe -c "pnpm dev"' });
+    const hidden = row({ name: "Code.exe", commandLine: "Code.exe", startedAt: null });
+    assert.equal(actionOf(row({ parentPid: hidden.pid }), [hidden]), "keep");
+    assert.equal(actionOf(row({ parentPid: parent.pid }), [{ ...parent, parentPid: hidden.pid }, hidden]), "keep", "중간의 셸 위가 가려진 때");
+    assert.equal(actionOf(row({ parentPid: 4_194_305 })), "stop", "부모가 이미 끝난 것은 아는 것이다");
   });
 
   test("세션이 띄운 표시가 없으면 남기고, 그 worktree가 사라졌을 때만 고른다", () => {

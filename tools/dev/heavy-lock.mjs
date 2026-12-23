@@ -9,12 +9,14 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { processExists, processStartedAt } from "./process-table.mjs";
+import { processExists, processStartedAt, readProcessTable } from "./process-table.mjs";
 
 /** 잠금 파일을 만든 직후에는 내용이 비어 보일 수 있다. 이보다 오래 읽히지 않으면 쓰다가 죽은 것이다. */
 const UNREADABLE_GRACE_MS = 10_000;
 /** 같은 프로세스의 생성 시각을 두 방법으로 읽을 때 생기는 차이를 허용한다(실측 0.05초). */
 const START_TOLERANCE_MS = 5_000;
+/** 파일이 없는데도 만들지 못하는 상태가 이만큼 이어지면 쓸 수 없는 폴더다. 지우는 중인 파일은 이보다 빨리 사라진다. */
+const UNWRITABLE_AFTER_MS = 5_000;
 /** 생성 시각 조회는 PowerShell을 띄워 0.5초쯤 든다. 기다리는 동안 매번 묻지 않는다. */
 const START_RECHECK_MS = 60_000;
 
@@ -43,29 +45,44 @@ export function readHeavyLock(file) {
 }
 
 /**
- * 잠금 주인이 살아 있는지 답하는 함수를 만든다. 생성 시각을 모르면 살아 있다고 본다. 잘못 넘겨받으면 무거운 명령 둘이
- * 함께 돌지만, 잘못 기다리면 마감 시각에 이유를 말하고 끝난다.
+ * 잠금을 아직 쓰고 있는 PID를 답하는 함수를 만든다. 비어 있으면 주인이 죽었다. 생성 시각을 모르면 살아 있다고 본다. 잘못
+ * 넘겨받으면 무거운 명령 둘이 함께 돌지만, 잘못 기다리면 마감 시각에 이유를 말하고 끝난다.
+ *
+ * 감싸개만 강제로 끊기면 명령은 계속 돈다. 그래서 감싸개가 죽었으면 잠금의 토큰을 물려받은 프로세스가 남아 있는지도 본다.
+ * 자식 PID를 적어 두는 것으로는 모자라다 — Windows는 감싸개가 끊길 때 중간의 cmd.exe만 함께 끝내고 그 아래는 남긴다.
  */
-export function createOwnerProbe({ exists = processExists, startedAt = processStartedAt, now = Date.now } = {}) {
+export function createOwnerProbe({ exists = processExists, startedAt = processStartedAt, readTable = readProcessTable, now = Date.now } = {}) {
   const checked = new Map();
-  return (owner) => {
+  const survivors = new Map();
+  const isRecent = (at) => at !== undefined && now() - at < START_RECHECK_MS;
+  const isWrapperAlive = (owner) => {
     if (!exists(owner.pid)) return false;
-    const last = checked.get(owner.token);
-    if (last !== undefined && now() - last < START_RECHECK_MS) return true;
+    if (isRecent(checked.get(owner.token))) return true;
     const actual = startedAt(owner.pid);
     if (actual !== null && Number.isFinite(owner.processStartedAt) && Math.abs(actual - owner.processStartedAt) > START_TOLERANCE_MS) return false;
     checked.set(owner.token, now());
     return true;
   };
+  return async (owner) => {
+    if (isWrapperAlive(owner)) return [owner.pid];
+    // 표를 읽는 데 몇 초가 들어, 찾은 PID가 남아 있는 동안은 다시 읽지 않는다.
+    const known = survivors.get(owner.token);
+    const remaining = isRecent(known?.at) ? known.pids.filter((pid) => exists(pid)) : [];
+    if (remaining.length > 0) return remaining;
+    const rows = await readTable().catch(() => []);
+    const pids = rows.filter(({ heavyToken }) => heavyToken === owner.token).map(({ pid }) => pid);
+    survivors.set(owner.token, { at: now(), pids });
+    return pids;
+  };
 }
 
-/** 배타 생성이다. 이미 있으면 false다. Windows는 지우는 중인 파일에 EPERM·EBUSY를 내므로 그것도 "아직 있음"으로 본다. */
+/** 배타 생성이다. 만들었으면 null, 못 만들었으면 오류 코드다. Windows는 지우는 중인 파일에도 EPERM·EBUSY를 낸다. */
 function createExclusively(file, content) {
   try {
     writeFileSync(file, content, { flag: "wx" });
-    return true;
+    return null;
   } catch (error) {
-    if (["EEXIST", "EPERM", "EACCES", "EBUSY"].includes(error.code)) return false;
+    if (["EEXIST", "EPERM", "EACCES", "EBUSY"].includes(error.code)) return error.code;
     throw error;
   }
 }
@@ -84,7 +101,7 @@ function removeQuietly(file) {
  */
 function removeAbandoned(file, raw) {
   const guard = `${file}.reclaim`;
-  if (!createExclusively(guard, String(process.pid))) {
+  if (createExclusively(guard, String(process.pid)) !== null) {
     try {
       if (Date.now() - statSync(guard).mtimeMs > 30_000) removeQuietly(guard);
     } catch {
@@ -110,7 +127,8 @@ export class HeavyLockTimeout extends Error {
 }
 
 /**
- * 잠금을 잡는다. 살아 있는 주인이 있으면 `onWait(owner)`로 알리고 `deadline`(epoch ms)까지 기다린다.
+ * 잠금을 잡는다. 살아 있는 주인이 있으면 `onWait(owner)`로 알리고 `deadline`(epoch ms)까지 기다린다. 알리는 주인의 `pids`는
+ * 지금 잠금을 쓰고 있는 프로세스다.
  * 돌려준 `release`는 자기 잠금일 때만 지우므로 여러 번 불러도 된다.
  */
 export async function acquireHeavyLock({
@@ -120,11 +138,13 @@ export async function acquireHeavyLock({
   pollMs = 1_000,
   onWait = () => {},
   onReclaim = () => {},
-  isAlive = createOwnerProbe(),
+  holdersOf = createOwnerProbe(),
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  create = createExclusively,
 }) {
   mkdirSync(path.dirname(file), { recursive: true });
   const token = randomUUID();
+  let blockedSince = null;
   for (;;) {
     const content = `${JSON.stringify({
       token,
@@ -133,7 +153,8 @@ export async function acquireHeavyLock({
       acquiredAt: Date.now(),
       ...description,
     })}\n`;
-    if (createExclusively(file, content)) {
+    const failure = create(file, content);
+    if (failure === null) {
       return {
         token,
         release() {
@@ -144,8 +165,10 @@ export async function acquireHeavyLock({
     }
 
     const current = readHeavyLock(file);
-    const owner = current.state === "held" ? current.owner : null;
-    const abandoned = owner ? !isAlive(owner) : current.state === "unreadable" && current.raw !== null && current.ageMs > UNREADABLE_GRACE_MS;
+    if (failure === "EEXIST" || current.state !== "free") blockedSince = null;
+    else if (Date.now() - (blockedSince ??= Date.now()) >= UNWRITABLE_AFTER_MS) throw new Error(`잠금 파일을 만들 수 없습니다(${failure}): ${file}`);
+    const owner = current.state === "held" ? { ...current.owner, pids: await holdersOf(current.owner) } : null;
+    const abandoned = owner ? owner.pids.length === 0 : current.state === "unreadable" && current.raw !== null && current.ageMs > UNREADABLE_GRACE_MS;
     if (abandoned) {
       onReclaim(owner);
       removeAbandoned(file, current.raw);
@@ -164,5 +187,6 @@ export const clockTime = (at) => new Date(at).toLocaleTimeString("ko-KR", { hour
 export function describeOwner(owner, now = Date.now()) {
   if (!owner) return "주인을 아직 읽을 수 없습니다";
   const minutes = Math.max(0, Math.round((now - owner.acquiredAt) / 60_000));
-  return `${owner.branch || owner.worktree || "알 수 없는 가지"}에서 \`${owner.command}\` 실행 중 — PID ${owner.pid}, ${clockTime(owner.acquiredAt)}부터 ${minutes}분째`;
+  const pids = owner.pids?.length > 0 ? owner.pids : [owner.pid];
+  return `${owner.branch || owner.worktree || "알 수 없는 가지"}에서 \`${owner.command}\` 실행 중 — PID ${pids.slice(0, 3).join("·")}${pids.length > 3 ? ` 외 ${pids.length - 3}` : ""}, ${clockTime(owner.acquiredAt)}부터 ${minutes}분째`;
 }

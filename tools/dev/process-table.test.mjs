@@ -13,6 +13,7 @@ describe("프로세스 표", { skip: process.platform === "darwin" }, () => {
     assert.equal(imageName(self.name), "node");
     assert.ok(Math.abs(self.startedAt - SELF_STARTED_AT) < 3_000, String(self.startedAt - SELF_STARTED_AT));
     assert.equal(realpathSync.native(self.cwd), realpathSync.native(process.cwd()));
+    assert.equal(self.environmentRead, true);
     assert.equal(self.claudePid, Number(process.env.CLAUDE_PID) || null);
     assert.equal(self.sessionId, process.env.CLAUDE_CODE_SESSION_ID ?? null);
   });
