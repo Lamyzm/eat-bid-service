@@ -90,10 +90,10 @@ def _발행_회차(
             status,
             "c" * 40,
             started_at,
-            started_at + timedelta(minutes=1),
+            started_at + timedelta(minutes=1) if status == "published" else None,
             count,
             count,
-            count,
+            count if status == "published" else 0,
         ),
     )
     return run_id
@@ -196,6 +196,11 @@ def _판정(connection, key: str) -> list[str]:
             return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
     return [violation.key for violation in evaluate(run_query, (expectation,))]
+
+
+def _공고가_안_나온다고_알리나(connection, *, mode: str) -> bool:
+    """모드 하나의 생산 신선도만 본다. 회차가 없는 시험 DB에서는 창이 없는 daily-reconcile이 늘 열려 있어 전체 목록과 견줄 수 없다."""
+    return f"productive-freshness:{mode}" in _판정(connection, "productive-freshness")
 
 
 def test_수집_신선도_기대는_회차가_시작하면_공고가_0건이어도_침묵한다(
@@ -421,7 +426,7 @@ def test_정시_수집은_상세가_0건이어도_목록이_움직이면_살아_
                 count=0,
                 pages=(f"투찰 {회차}", "둘째 쪽"),
             )
-        assert _판정(connection, "productive-freshness") == []
+        assert not _공고가_안_나온다고_알리나(connection, mode="poll-open")
 
 
 def test_정시_수집은_목록까지_45분_넘게_그대로면_알리고_목록이_움직이면_닫는다(
@@ -445,7 +450,7 @@ def test_정시_수집은_목록까지_45분_넘게_그대로면_알리고_목�
                 pages=쪽,
             )
         # 목록이 마지막으로 움직인 것은 70분 전이고, 그 뒤 그대로인 회차 둘은 아직 문턱 밑이다.
-        assert _판정(connection, "productive-freshness") == []
+        assert not _공고가_안_나온다고_알리나(connection, mode="poll-open")
 
         _목록_회차(
             cursor,
@@ -454,9 +459,7 @@ def test_정시_수집은_목록까지_45분_넘게_그대로면_알리고_목�
             count=0,
             pages=("투찰 1", "둘째 쪽"),
         )
-        assert _판정(connection, "productive-freshness") == [
-            "productive-freshness:poll-open"
-        ]
+        assert _공고가_안_나온다고_알리나(connection, mode="poll-open")
 
         _목록_회차(
             cursor,
@@ -465,7 +468,7 @@ def test_정시_수집은_목록까지_45분_넘게_그대로면_알리고_목�
             count=0,
             pages=("투찰 2", "둘째 쪽"),
         )
-        assert _판정(connection, "productive-freshness") == []
+        assert not _공고가_안_나온다고_알리나(connection, mode="poll-open")
 
 
 def test_정시_수집은_판정_창_밖에서는_목록이_밤새_그대로여도_알리지_않는다(
@@ -485,17 +488,17 @@ def test_정시_수집은_판정_창_밖에서는_목록이_밤새_그대로여�
                 pages=("밤새 그대로",),
             )
 
-        def 창을(시: int) -> list[str]:
+        def 창을_옮기면_알리나(시: int) -> bool:
             cursor.execute(
                 "update ingest.collection_source"
                 " set judge_weekdays_only = false, judge_start_hour = %s, judge_end_hour = %s"
                 " where source = 'eat' and mode = 'poll-open'",
                 (시, 시),
             )
-            return _판정(connection, "productive-freshness")
+            return _공고가_안_나온다고_알리나(connection, mode="poll-open")
 
-        assert 창을((현재_시 + 12) % 24) == []
-        assert 창을(현재_시) == ["productive-freshness:poll-open"]
+        assert not 창을_옮기면_알리나((현재_시 + 12) % 24)
+        assert 창을_옮기면_알리나(현재_시)
 
 
 def test_전량을_부르는_밤_대조는_목록이_움직여도_0건이면_알린다(
@@ -512,9 +515,7 @@ def test_전량을_부르는_밤_대조는_목록이_움직여도_0건이면_알
                 count=상세,
                 pages=(f"{일}일 전 목록",),
             )
-        assert "productive-freshness:daily-reconcile" in _판정(
-            connection, "productive-freshness"
-        )
+        assert _공고가_안_나온다고_알리나(connection, mode="daily-reconcile")
 
 
 def test_시드는_모드마다_0건과_신선도_판정_여부를_실측대로_나눈다(
