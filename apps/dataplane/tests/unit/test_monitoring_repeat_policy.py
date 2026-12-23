@@ -30,9 +30,13 @@ def _열린_위반(
 
 
 def _다시_알릴_key(
-    *items: OpenViolation, now: datetime, opened: tuple[str, ...] = ()
+    *items: OpenViolation,
+    now: datetime,
+    opened: tuple[str, ...] = (),
+    resolved: tuple[str, ...] = (),
 ) -> list[str]:
-    return [item.key for item in due_repeats(items, opened_keys=opened, now=now)]
+    due = due_repeats(items, opened_keys=opened, resolved_keys=resolved, now=now)
+    return [item.key for item in due]
 
 
 @pytest.mark.parametrize(
@@ -60,6 +64,14 @@ def test_정시_수집_회차_실패는_보류가_함께_열린_밤에만_쉰다
     assert _다시_알릴_key(실패, _열린_위반("source-hold", now=now), now=now) == []
     # 보류 없이 실패하는 회차는 스스로 풀리지 않는다.
     assert _다시_알릴_key(실패, now=now) == ["cron-workflow:eatbid-poll-open"]
+
+
+def test_보류가_막_풀린_검사에서는_남은_회차_실패를_밤에_다시_알리지_않는다() -> None:
+    """실패 위반은 다음 회차가 성공해야 닫힌다. 보류가 풀리고 그 회차가 돌기 전에 검사가 들 수 있다."""
+    실패_key = "cron-workflow:eatbid-poll-open"
+    for now, expected in ((_kst(2, 3), []), (_kst(13, 3), [실패_key])):
+        실패 = _열린_위반(실패_key, now=now)
+        assert _다시_알릴_key(실패, now=now, resolved=("source-hold",)) == expected
 
 
 @pytest.mark.parametrize("key", ["capture-freshness", "node-ready:prod", "backup:r2"])

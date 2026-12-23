@@ -4,8 +4,8 @@
 다시 지으면 열린 공고 전체가 하루 144번 새 행으로 쌓인다(성수기 build 하나가 1만5천 행 안팎, 보존 7일). 발행은 건너뛰지
 않는다 — 재호출 기준과 수집 늦음 판정이 발행된 회차를 읽는다. 건너뛰는 것은 같은 내용의 파생 행뿐이다.
 
-판정은 새 build가 실을 재료를 견준다. 목록 줄의 값, 공고마다의 최신 개정본, 발행에서 제외된 관측이 활성 build 때와 같으면
-같은 내용이다. 견주지 않는 재료(기관 이름, 지역 번역, 품목 어휘)는 `REUSE_WITHIN`이 덮는다.
+판정은 새 build가 실을 재료를 견준다. 목록 줄의 값, 공고마다의 최신 개정본, 발행에서 제외된 공고 사실이 활성 build에 실린
+것과 같으면 같은 내용이다. 견주지 않는 재료(기관 연결과 이름, 지역 번역, 품목 어휘)는 `REUSE_WITHIN`이 덮는다.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from eatbid.mart.build_exclusion import has_same_exclusions
 from eatbid.mart.latest_revision import latest_revision_order
 from eatbid.mart.listed_auctions import (
     ListedAuction,
@@ -24,11 +25,12 @@ from eatbid.mart.models import MartBuildPlan, OpenedMartBuild
 from eatbid.storage.object_store import RawObjectStore
 
 # 활성 build를 이보다 오래 다시 쓰지 않는다. 10분 주기에서 아무것도 바뀌지 않아도 세 회차에 한 번은 새로 짓는 값이다.
-# 화면의 "○○까지 반영"은 활성 build가 담은 마지막 회차라서 더 길게 잡으면 수집이 도는데도 그 시각이 멈춰 보인다.
+# 화면의 "○○까지 반영"은 활성 build가 담은 마지막 회차라서, 다음 회차가 새 build를 올릴 때까지 30분 남짓 멈춰 있을 수 있다.
+# 더 길게 잡으면 수집이 도는데도 그 시각이 그만큼 더 오래 멈춘다.
 REUSE_WITHIN = timedelta(minutes=25)
 
-# 세 `not exists`는 활성 build를 지은 뒤에 core와 제외 원장이 움직였는지를 묻는다. 목록이 그대로여도 상세 개정본은
-# 바뀔 수 있다 — 마감 뒤 재호출과 재처리는 목록 신호 없이 개정본을 만든다.
+# `not exists`는 활성 build를 지은 뒤에 개정본이 생겼는지를 묻는다. 목록이 그대로여도 상세 개정본은 바뀔 수 있다 — 마감 뒤
+# 재호출과 재처리는 목록 신호 없이 개정본을 만든다.
 _REUSABLE_BUILD_SQL = f"""
 select build.build_id, build.row_count
   from mart.build as build
@@ -39,14 +41,6 @@ select build.build_id, build.row_count
    and build.region_scheme is not distinct from %(region_scheme)s
    and build.computed_at between %(computed_at)s - %(reuse_within)s::interval
                              and %(computed_at)s
-   and not exists (
-         select 1
-           from ingest.publication as publication
-           join ingest.publication_exclusion as exclusion
-             on exclusion.publication_id = publication.publication_id
-          where publication.status = 'published'
-            and publication.activated_at >= build.started_at
-       )
    and not exists (
          select 1
            from mart.open_auction_snapshot as snapshot
@@ -78,7 +72,9 @@ def reusable_open_snapshot(
     """이 계획으로 지어도 활성 build와 같은 내용이면 그 build를, 하나라도 다르면 None을 돌려준다. 쓰지 않는다."""
     with connection.transaction():
         candidate = _reusable_build(connection, plan)
-        if candidate is None:
+        if candidate is None or not has_same_exclusions(
+            connection, plan=plan, build_id=candidate.build_id
+        ):
             return None
         stored = _stored_rows(connection, candidate.build_id)
         observations = read_list_observations(

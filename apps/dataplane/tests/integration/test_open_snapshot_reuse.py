@@ -23,7 +23,12 @@ from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
 from .conftest import MigratedDatabase, PipelineServices
 from .mart_seed import seed_evidence, seed_organization, seed_round
 from .mart_support import build_mart, create_source_release, mart_plan
-from .test_mart_build_exclusion import _관측을_받는다, _제외를_적는다, _창을_연다
+from .test_mart_build_exclusion import (
+    _revision을_만든다,
+    _관측을_받는다,
+    _제외를_적는다,
+    _창을_연다,
+)
 from .test_normalize_validate import capture_detail, start_run
 
 LIST_BODY = (
@@ -33,7 +38,7 @@ LIST_BODY = (
 )
 SNAPSHOT = "open_auction_snapshot"
 CALC_VERSION = "mart-reuse"
-# 판정은 활성 build를 지은 뒤에 활성화된 발행의 제외를 본다. 같은 DB를 쓰는 다른 시험의 발행보다 늦은 시각에 짓는다.
+# 같은 DB를 쓰는 다른 시험이 활성으로 남긴 build를 대체할 수 있게 그보다 늦은 시각에 짓는다.
 BUILT_AT = datetime(2028, 3, 1, 3, 0, tzinfo=UTC)
 NEXT_TICK = BUILT_AT + timedelta(minutes=10)
 
@@ -222,10 +227,14 @@ def test_build_뒤에_개정본이_생긴_공고가_있으면_새로_짓는다(
     assert _다시_쓸_build(스냅샷_시험, plan) is None
 
 
-def test_build_뒤의_발행이_관측을_제외했으면_새로_짓는다(
+def test_제외가_늘면_발행_시각이_build보다_앞서도_새로_짓는다(
     스냅샷_시험: PipelineServices,
 ) -> None:
-    """제외 사실은 build의 부속 행이다(ADR 0061 결정 6). 목록이 같아도 화면의 제외 표시가 달라진다."""
+    """제외 사실은 build의 부속 행이다(ADR 0061 결정 6). 목록이 같아도 화면의 제외 표시가 달라진다.
+
+    `_제외를_적는다`의 발행 시각은 build보다 앞선다. 활성화 시각은 투영 파드가 시작한 시각이라, build보다 먼저 시작해 나중에
+    커밋한 발행이 이 꼴이다. 시각으로 견주면 놓친다.
+    """
     _활성_build(스냅샷_시험, LIST_BODY)
     plan = _계획(_목록_회차(스냅샷_시험, LIST_BODY))
     connection = 스냅샷_시험.connection
@@ -235,11 +244,22 @@ def test_build_뒤의_발행이_관측을_제외했으면_새로_짓는다(
         창 = _창을_연다(cursor, start="19910501", end="19910531")
         관측 = _관측을_받는다(cursor, 창, bid_id="reuse-excluded", fetched_at=BUILT_AT)
         _제외를_적는다(cursor, 관측)
-        cursor.execute(
-            "update ingest.publication set activated_at = %s where publication_id in "
-            "(select publication_id from ingest.publication_exclusion where observation_id = %s)",
-            (BUILT_AT + timedelta(minutes=1), 관측),
-        )
-        assert cursor.rowcount == 1
     # 커밋하지 않은 채 같은 연결로 판정하고, 정리 단계가 되돌린다.
+    assert _다시_쓸_build(스냅샷_시험, plan) is None
+
+
+def test_이미_실린_제외는_다시_쓰고_해소되면_새로_짓는다(
+    스냅샷_시험: PipelineServices,
+) -> None:
+    connection = 스냅샷_시험.connection
+    with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
+        창 = _창을_연다(cursor, start="19910601", end="19910630")
+        관측 = _관측을_받는다(cursor, 창, bid_id="reuse-resolved", fetched_at=BUILT_AT)
+        _제외를_적는다(cursor, 관측)
+    build_id = _활성_build(스냅샷_시험, LIST_BODY)
+    plan = _계획(_목록_회차(스냅샷_시험, LIST_BODY))
+    assert _다시_쓸_build(스냅샷_시험, plan) == build_id
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        _revision을_만든다(cursor, 관측, bid_id="reuse-resolved")
     assert _다시_쓸_build(스냅샷_시험, plan) is None

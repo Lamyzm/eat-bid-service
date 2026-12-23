@@ -302,7 +302,7 @@ def test_새_위반_문구는_사람_말을_앞세우고_내부_key와_detail은
         key="capture-freshness",
         title="열린 공고 수집이 멈추지 않았다",
         runbook="docs/r.md",
-        detail="last_poll_open_at=2026-09-29 09:00",
+        detail="last_started_at=2026-09-29 09:00",
         severity="critical",
         explanation=Explanation(what="수집이 멈췄다", impact="오늘 공고가 안 보인다", urgency="지금"),
     )
@@ -314,7 +314,7 @@ def test_새_위반_문구는_사람_말을_앞세우고_내부_key와_detail은
         "영향: 오늘 공고가 안 보인다",
         "급함: 지금",
         "대응: docs/r.md",
-        "내부: capture-freshness · last_poll_open_at=2026-09-29 09:00",
+        "내부: capture-freshness · last_started_at=2026-09-29 09:00",
     ]
 
 

@@ -172,6 +172,7 @@ def run_expectation_check(
     due = due_repeats(
         applied.still_open,
         opened_keys={violation.key for violation in difference.opened},
+        resolved_keys=difference.resolved,
         now=observed_at,
         after=repeat_after,
     )

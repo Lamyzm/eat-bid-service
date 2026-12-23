@@ -151,6 +151,33 @@ def test_수집_신선도_기대는_회차가_시작하면_공고가_0건이어�
         assert _판정(connection, "capture-freshness") == []
 
 
+def test_결과_수집이_멈추면_정시_수집이_돌아도_따로_알린다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """회차가 만들어지지 않으면 실패도 남지 않는다. 정시 수집의 회차로 결과 수집이 도는 것으로 보면 멈춘 것을 모른다."""
+    지금 = datetime.now(SEOUL)
+    with _되돌리는_연결(migrated_db) as connection:
+        with connection.cursor() as cursor:
+            for mode, 분 in (("poll-open", 5), ("poll-results", 50)):
+                _발행_회차(
+                    cursor,
+                    mode=mode,
+                    started_at=지금 - timedelta(minutes=분),
+                    count=0,
+                )
+        assert _판정(connection, "capture-freshness") == []
+        assert _판정(connection, "results-freshness") == ["results-freshness"]
+
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="poll-results",
+                started_at=지금 - timedelta(minutes=5),
+                count=0,
+            )
+        assert _판정(connection, "results-freshness") == []
+
+
 def _보류(
     cursor, *, held_at: datetime, release_after: datetime, released_at: datetime | None
 ) -> None:

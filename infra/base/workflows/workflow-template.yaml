@@ -1429,7 +1429,7 @@ spec:
     # 예약 entrypoint다(EAT-254). `retain_until`이 지난 superseded build의 mart 행을 회수한다 — ADR 0034가
     # 허용한 유일한 공개 mart 행 삭제이며 build 원장 행은 남긴다. `eatbid-mart-build` mutex를 잡지 않는
     # 이유: superseded는 종착 상태라 활성화와 같은 행을 다투지 않고, 잡으면 첫 회수(수천만 행)가 그동안
-    # 화면의 build 전환을 막는다. 대신 CronWorkflow가 수집이 없는 새벽에 부른다(mart-reap.yaml).
+    # 화면의 build 전환을 막는다. 부르는 시각은 mart-reap.yaml이 갖는다.
     - name: reap-marts
       outputs:
         parameters:
@@ -1462,8 +1462,8 @@ spec:
 
     # 예약 entrypoint다(EAT-300, ADR 0060). 과거 기록 mart(회차 요약·낙찰률 분포·참가제한지역 회차 #922)를 최신 발행까지 반영해 다시
     # 만든다. 입력 release·발행은 CLI가 원장에서 고르고, 최신 발행을 이미 반영한 활성 build가 있으면 아무것도 하지
-    # 않고 성공한다. 발행 DAG의 marts와 같은 mutex를 잡는다 — 두 build가 같은 mart의 활성 포인터를 동시에 옮기면
-    # 한쪽이 partial unique index에 끊기고, 같은 core를 동시에 전량 읽으면 단일 노드 DB가 두 배로 눌린다.
+    # 않고 성공한다. 업체 mart·학습·값 계산과 같은 mutex를 잡는다 — 같은 core를 동시에 전량 읽으면 단일 노드 DB가 두 배로
+    # 눌린다. 발행 DAG의 스냅샷 단계는 전량 읽기가 아니라서 따로 잡는다(ADR 0133 결정 3).
     - name: history-marts
       synchronization:
         mutexes:

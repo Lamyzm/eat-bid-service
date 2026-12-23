@@ -108,6 +108,26 @@ def _row_key(expectation: Expectation, row: Mapping[str, Any]) -> str:
     return ":".join([expectation.key, *parts])
 
 
+# 그 모드의 회차가 정한 시간 안에 **시작했는가**만 본다. 매일 24시간 도는 수집(ADR 0133)에 쓰므로 요일과 시각을 묻지 않고,
+# 공고가 0건이어도 회차는 시작하므로 밤과 주말에 새 공고가 없는 것은 위반이 아니다.
+#
+# 소스 보류 중에는 회차가 소스를 부르기 전에 끝나 run을 남기지 않는다(ADR 0055 결정 3). 그 사고는 `source-hold`가 이미
+# 알리므로, 보류가 풀린 시각까지는 돌고 있던 것으로 본다. 보류가 풀린 뒤에도 정한 시간 동안 돌지 않으면 연다.
+#
+# 조건이 where가 아니라 having에 있는 이유: 표가 비어도 한 행을 내야 "한 번도 안 돌았다"가 위반이 된다.
+RUN_NOT_STARTED_SQL = """
+    select max(r.started_at) as last_started_at
+      from ingest.run r
+     where r.mode = %(mode)s
+    having coalesce(
+             greatest(
+               max(r.started_at),
+               (select max(coalesce(h.released_at, h.release_after)) from ingest.source_hold h)
+             ),
+             '-infinity'::timestamptz
+           ) < now() - %(stall_after)s::interval
+"""
+
 # 2026-09-10 사고 여섯 중 다섯이 예외가 아니라 조용한 멈춤이었다. 그 다섯을 이 목록이 직접 겨눈다.
 # 임계는 넉넉하게 잡는다. 좁게 잡으면 정상 변동에도 울려 사람이 알림을 무시하게 된다.
 EXPECTATIONS: tuple[Expectation, ...] = (
@@ -163,32 +183,26 @@ EXPECTATIONS: tuple[Expectation, ...] = (
     Expectation(
         key="capture-freshness",
         title="열린 공고 수집이 멈추지 않았다",
-        what="정시 수집(poll-open)이 45분 넘게 돌지 않았습니다",
+        what="정시 수집(poll-open)이 45분 넘게 새로 시작하지 않았습니다",
         impact="새로 올라온 공고와 변경 내용이 화면에 나타나지 않습니다",
         # 정시 수집이 멈추면 새 공고가 화면에 없다. 사람이 지금 움직여야 하는 일이라 긴급이다.
         severity="critical",
         runbook="docs/operations/collection-runbook.md#44-재부팅컨트롤러-재시작이-남긴-semaphore-교착-풀기-2026-09-10-eat-129",
-        # poll-open은 매일 24시간 10분마다 돈다(ADR 0133). 마지막 run이 45분보다 오래됐다면 회차 네 번이 통째로
-        # 건너뛰어졌다는 뜻이다(2026-09-10 여섯 회차 누락). 보는 것은 회차가 **시작했는가**뿐이라 밤과 주말에 새 공고가
-        # 없는 것은 여기서 울리지 않는다 — 공고가 0건이어도 회차는 시작한다.
-        #
-        # 소스 보류 중에는 회차가 소스를 부르기 전에 끝나 run을 남기지 않는다(ADR 0055 결정 3). 그 사고는 `source-hold`가
-        # 이미 알리므로, 보류가 풀린 시각까지는 돌고 있던 것으로 본다. 보류가 풀린 뒤에도 45분 동안 돌지 않으면 연다.
-        #
-        # 조건이 where가 아니라 having에 있는 이유: 표가 비어도 한 행을 내야 "한 번도 안 돌았다"가 위반이 된다.
-        sql="""
-            select max(r.started_at) as last_poll_open_at
-              from ingest.run r
-             where r.mode = 'poll-open'
-            having coalesce(
-                     greatest(
-                       max(r.started_at),
-                       (select max(coalesce(h.released_at, h.release_after)) from ingest.source_hold h)
-                     ),
-                     '-infinity'::timestamptz
-                   ) < now() - %(stall_after)s::interval
-        """,
-        parameters={"stall_after": "45 minutes"},
+        # poll-open은 매일 24시간 10분마다 돈다(ADR 0133). 마지막 run이 45분보다 오래됐다면 회차 네 번이 통째로 건너뛰어졌다는
+        # 뜻이다(2026-09-10 여섯 회차 누락). 성수기에 회차 하나가 45분을 넘겨 도는 동안에도 열린다(#907).
+        sql=RUN_NOT_STARTED_SQL,
+        parameters={"mode": "poll-open", "stall_after": "45 minutes"},
+    ),
+    Expectation(
+        key="results-freshness",
+        title="개찰 결과 수집이 멈추지 않았다",
+        what="개찰 결과 수집(poll-results)이 45분 넘게 새로 시작하지 않았습니다",
+        impact="낙찰 업체와 투찰 명단이 늦게 나타납니다. 새 공고 수집도 상태가 바뀐 공고를 다시 부르므로 결과가 아예 빠지지는 않습니다",
+        # 회차가 실패하면 `cron-workflow`가 알리지만, 회차가 아예 만들어지지 않으면(앞 회차가 매달린 Forbid, 멈춘 예약) 실패도
+        # 없다. poll-open이 결과를 늦게라도 받으므로 긴급이 아니다. 회차 하나는 성수기에도 1분 안팎이라(#907) 45분은 여유가 크다.
+        runbook="docs/operations/collection-runbook.md#44-재부팅컨트롤러-재시작이-남긴-semaphore-교착-풀기-2026-09-10-eat-129",
+        sql=RUN_NOT_STARTED_SQL,
+        parameters={"mode": "poll-results", "stall_after": "45 minutes"},
     ),
     Expectation(
         key="productive-freshness",

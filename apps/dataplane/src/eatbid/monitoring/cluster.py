@@ -131,7 +131,7 @@ def judge_cron_workflows(
             message = str(status.get("message") or "")
         # 정시 수집 회차만 critical이고, 요일과 시각을 가리지 않는다(ADR 0133 결정 4). poll-open이 멈추면 새 공고가 화면에
         # 없다(ADR 0054 결정 1). 개찰 결과 줄의 실패는 normal이다 — poll-open도 상태가 바뀐 공고를 다시 부르므로 명단은
-        # 10분 안에 들어온다. 전진·백업·감시 회차의 실패는 다음 회차나 다른 기대가 받는다.
+        # 평시 10분 안에, 성수기에는 그 회차가 끝날 때 들어온다. 전진·백업·감시 회차의 실패는 다음 회차나 다른 기대가 받는다.
         severity = "critical" if cron == LIVE_CRON else "normal"
         violations.append(
             Violation(

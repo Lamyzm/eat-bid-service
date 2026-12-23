@@ -43,7 +43,7 @@ mutex는 전용 **`eatbid-open-snapshot-build`**다([ADR 0133](../adr/0133-colle
 
 **새로 지어도 같은 내용이면 활성 스냅샷 build를 그대로 쓴다(ADR 0133 결정 2).** 목록에서 온 값, 공고마다의 최신 개정본, 제외 기록, 계산 버전과
 이미지가 활성 build 때와 같을 때이고 상한은 25분이다. 발행은 건너뛰지 않으며, 활성 포인터가 움직이지 않으므로 web 캐시도 비우지 않는다.
-그동안 화면의 `○○까지 반영`은 최대 25분 앞 회차의 시각에 머문다. 규칙은 `mart/open_snapshot_reuse.py`가 소유한다.
+그동안 화면의 `○○까지 반영`은 다음 build가 올라올 때까지 30분 남짓 앞 회차의 시각에 머물 수 있다. 규칙은 `mart/open_snapshot_reuse.py`가 소유한다.
 
 **`marts`는 열린 공고 스냅샷만 만든다(2026-09-29, EAT-300, [ADR 0060](../adr/0060-history-marts-on-schedule.md)).**
 열린 공고를 읽는 `scheduled-pipeline`(poll-open)·`reconcile-pipeline`(daily-reconcile)에만 붙고, backfill·replay DAG는
@@ -257,7 +257,7 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 
 - **밤과 저녁의 다른 예약과 다투지 않는다.** 백필은 소스 semaphore key가 다르고, 과거 기록·업체·학습·값 계산은 mart mutex가 다르다(ADR 0133 결정 3).
   재대조(07:00)는 스냅샷 단계에서만 정시 수집과 순서를 지킨다. 겹침을 시간대를 막아서 풀지 않는다.
-- **밤과 주말의 0건은 정상이다.** 감시는 회차가 시작했는지(`capture-freshness`, 45분)를 요일과 시각 없이 보고, 0건이 이어지는 것은 평일 9~16시에만 본다.
+- **밤과 주말의 0건은 정상이다.** 감시는 회차가 시작했는지(`capture-freshness`, 결과 수집은 `results-freshness`, 45분)를 요일과 시각 없이 보고, 0건이 이어지는 것은 평일 9~16시에만 본다.
 
 - **SLO: 신규 공고가 eaT에 뜬 뒤 15분 안에 우리 화면에 보인다.** 근거는 주기 10분(공고가 tick 직후에 떠도
   다음 tick까지 10분) + 회차 실행 최대 5분(discover→marts, 2026-09-10 실측 3~5분) = 15분이다. 발행·mart

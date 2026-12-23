@@ -494,7 +494,7 @@ kubectl -n eatbid rollout status deployment/argo-workflows-workflow-controller
 - 전진 CronWorkflow의 `decide`는 `has-window=false`를 내고 `run`을 건너뛴다. Workflow는 성공으로 끝난다.
 - poll-open·daily-reconcile의 `discover`는 소스를 부르기 전에 exit 75로 끝난다. run·release는 만들지 않는다.
   Workflow는 실패로 남고 `cron-workflow:eatbid-poll-open` 위반이 critical로 열린다.
-- `source-hold` 기대(critical)가 보류 자체를 위반으로 든다. 풀리면 해소된다. 밤 23~07시에는 처음 한 번만 알리고, 보류와 그 때문에 실패한
+- `source-hold` 기대(critical)가 보류 자체를 위반으로 든다. 풀리면 해소된다. 밤 23~07시에는 보류가 걸릴 때 한 번만 알리고, 보류와 그 때문에 실패한
   poll-open 회차를 아침 7시 뒤 첫 회차에 다시 알린다(ADR 0133 결정 4).
 
 할 일은 재시도가 아니다:
