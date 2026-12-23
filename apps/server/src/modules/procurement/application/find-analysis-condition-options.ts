@@ -14,8 +14,10 @@ import type {
   AnalysisConditionOptionsReading,
 } from "./analysis-condition-options-reader";
 import type {
+  AnalysisBaseAmountRange,
   AnalysisComparisonScope,
   AnalysisItemFilter,
+  AnalysisRateBasis,
   AnalysisTimeSeriesReader,
 } from "./analysis-time-series-reader";
 import { rateTextMilli } from "./distribution-statistics";
@@ -36,6 +38,9 @@ export interface FindAnalysisConditionOptionsInput {
   readonly listCountMin: number | null;
   readonly listCountMax: number | null;
   readonly itemFilter: AnalysisItemFilter;
+  /** 건수만 내므로 값 축을 받는다. 기초금액 축 분포 옆의 건수가 같은 모집단을 세게 한다. */
+  readonly rateBasis: AnalysisRateBasis;
+  readonly baseAmountRange: AnalysisBaseAmountRange | null;
   /** 이 시도의 시군구를 함께 달라는 요청이다. null이면 시군구를 세지 않는다. */
   readonly sido: bigint | null;
   readonly organizationQuery: string | null;
@@ -85,6 +90,8 @@ export class FindAnalysisConditionOptions {
           // "이 조회는 그 축을 보지 않는다"는 뜻이다(PDR-0007).
           overlayOrganizationIds: [],
           comparisonScope: input.comparisonScope,
+          rateBasis: input.rateBasis,
+          baseAmountRange: input.baseAmountRange,
           sido: input.sido,
           organizationQuery: input.organizationQuery,
           organizationLimit: ORGANIZATION_LIMIT,

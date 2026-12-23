@@ -82,3 +82,18 @@ export const analysisExtraSeed = `
      normalized_count, quarantined_count, coverage)
   values (501, 48, '2026-09-01', 10, 10, 10, 0, 'complete');
 `;
+
+/**
+ * 기초금액 대비 축의 표본이다(#1245). `analysisExtraSeed` 위에 얹는다. 205는 예정가격 대비 값만 있고 기초금액 대비 값이 없는 회차로 두어,
+ * 축을 바꾸면 모집단에서 빠지는 모양을 만든다. 203의 기초금액을 범위 윗끝(기준 100만 원의 2배)에 두어 양끝 포함을 확인하고, 204는 범위
+ * 밖(500만 원)에 둔다. 칸 경계는 하한 90.000의 1.6%p 아래(88.400)부터 0.1%p다 — 200·201·203은 7번, 204는 8번, 202는 9번 칸이다.
+ */
+export const analysisBaseRateSeed = `
+  update mart.org_round_summary
+     set awarded_bid_rate = case auction_attempt_id
+           when 200 then 89.1000 when 201 then 89.1495 when 202 then 89.3070
+           when 203 then 89.1990 when 204 then 89.2188 end
+   where build_id = 501 and auction_attempt_id between 200 and 204;
+  update mart.org_round_summary set base_amount = 2000000.00 where build_id = 501 and auction_attempt_id = 203;
+  update mart.org_round_summary set base_amount = 5000000.00 where build_id = 501 and auction_attempt_id = 204;
+`;

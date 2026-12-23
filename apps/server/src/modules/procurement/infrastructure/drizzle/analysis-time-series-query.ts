@@ -9,12 +9,15 @@ import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../platform/database/sql-values";
 import { rateMilliText } from "../../application/distribution-statistics";
 import type {
+  AnalysisAxisRate,
   AnalysisCohortQuery,
   AnalysisItemFilter,
+  AnalysisRateBasis,
   AnalysisTimeSeriesQuery,
 } from "../../application/analysis-time-series-reader";
 import { KST_TIME_ZONE } from "../../domain/kst-month";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, worstCoverageOrder } from "./drizzle-mart-build-reader";
+import { baseRelativeBidRateValue, observedBidRateValue } from "./postgres-row-values";
 
 /** 밀도 칸 상한이다. 계약의 32,768을 넘기지 않으며 넘으면 잘렸다고 말한다. */
 export const DENSITY_CELL_LIMIT = 32_768;
@@ -24,6 +27,29 @@ const ACTIVE_BUILD = activeMartBuildId(ORG_ROUND_SUMMARY);
 /** X축이 쓰는 시각 열이다. 기간도 축도 같은 열을 써야 점이 자기 구간 밖에 서지 않는다. */
 export function dateColumn(dateBasis: "opened" | "announced"): SQL {
   return dateBasis === "opened" ? sql`summary.opened_at` : sql`summary.announced_at`;
+}
+
+/**
+ * 값 축의 열이다. 분포의 칸과 달마다 요약이 이 열을 센다. 사정률 축의 시간축·이력은 이 함수를 거치지 않고 사정률 열을 직접
+ * 읽는다 — 그 응답은 값 이름이 사정률로 박혀 있어 축을 바꿀 수 없다.
+ */
+export function analysisRateValue(basis: AnalysisRateBasis): SQL {
+  return basis === "base" ? sql`summary.awarded_bid_rate` : sql`summary.awarded_assessment_rate`;
+}
+
+/** 값 축의 소수 자릿수다. 평균처럼 관측이 아닌 값을 그 축의 자릿수로 반올림할 때 쓴다(열의 scale과 같다). */
+export function analysisRateScale(basis: AnalysisRateBasis): number {
+  return basis === "base" ? 4 : 3;
+}
+
+/** 축 열에서 읽은 십진 문자열을 그 축의 값으로 옮긴다. 자릿수가 열과 다르면 어댑터 경계에서 실패한다. */
+export function analysisAxisRateOf(basis: AnalysisRateBasis, value: string | null): AnalysisAxisRate | null {
+  if (basis === "base") {
+    const rate = baseRelativeBidRateValue(value);
+    return rate === null ? null : { basis, rate };
+  }
+  const rate = observedBidRateValue(value);
+  return rate === null ? null : { basis, rate };
 }
 
 /**
@@ -48,6 +74,13 @@ export function analysisBasePredicate(query: AnalysisCohortQuery, build: SQL = A
     sql`and ${date} >= ${query.from.toString()}::timestamptz`,
     sql`and ${date} < ${query.before.toString()}::timestamptz`,
   ];
+  // 기초금액 축은 사정률이 있는 회차 가운데 예정가격을 아는 회차다. 사정률 술어를 그대로 두는 이유는 분석 코호트 부분 인덱스가
+  // 그 술어로 만들어졌기 때문이다 — 빼면 planner가 인덱스를 못 쓰고 요약 표를 훑는다.
+  if (query.rateBasis === "base") parts.push(sql`and summary.awarded_bid_rate is not null`);
+  // 기초금액은 양끝 포함이다. 범위를 셈한 함수가 참가제한지역 낙찰 점과 같아 두 판이 같은 공고를 센다.
+  if (query.baseAmountRange !== null) {
+    parts.push(sql`and summary.base_amount between ${query.baseAmountRange.min.amount}::numeric and ${query.baseAmountRange.max.amount}::numeric`);
+  }
   if (query.listCountMin !== null) parts.push(sql`and summary.list_count >= ${query.listCountMin}`);
   if (query.listCountMax !== null) parts.push(sql`and summary.list_count <= ${query.listCountMax}`);
   // 지금 보고 있는 회차는 두 집단 모두에서 뺀다. 자기 자신이 자기 분포를 만들면 안 된다(PDR-0006).

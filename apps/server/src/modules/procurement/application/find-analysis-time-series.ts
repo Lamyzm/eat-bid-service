@@ -13,6 +13,7 @@ import { ProcurementDependencyUnavailable } from "./failures";
 import { OrganizationNotFound } from "./organization-not-found";
 import type { MartBuildLineage } from "./mart-build-lineage";
 import type {
+  AnalysisBaseAmountRange,
   AnalysisComparisonScope,
   AnalysisComparisonSeriesRecord,
   AnalysisItemFilter,
@@ -87,6 +88,8 @@ export interface FindAnalysisTimeSeriesInput {
   readonly listCountMax: number | null;
   readonly itemFilter: AnalysisItemFilter;
   readonly overlayOrganizationIds: readonly bigint[];
+  /** 기초금액 비슷한 공고 범위다. 요청이 기준 기초금액을 보냈을 때만 있고 응답이 그대로 되돌린다. */
+  readonly baseAmountRange: AnalysisBaseAmountRange | null;
 }
 
 /** 서버가 실제로 적용한 눈금이다. 요청이 준 희망값이 아니라 상한까지 반영한 결과다. */
@@ -226,6 +229,9 @@ export class FindAnalysisTimeSeries {
           itemFilter: input.itemFilter,
           overlayOrganizationIds: input.overlayOrganizationIds,
           comparisonScope: input.comparisonScope,
+          // 점·칸의 값 이름이 사정률이라 시간축은 축을 바꾸지 않는다.
+          rateBasis: "assessment",
+          baseAmountRange: input.baseAmountRange,
           timeResolution,
           rateBinWidthMilli: RATE_BIN_WIDTH_MILLI,
           targetPointLimit: TARGET_POINT_LIMIT,

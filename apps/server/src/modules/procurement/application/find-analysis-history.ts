@@ -8,7 +8,12 @@ import { Effect } from "effect";
 import type { BidRate } from "@eatbid/domain";
 import { assertAnalysisAxesExist, type AnalysisRegionNotFound } from "./analysis-axes";
 import type { AnalysisHistoryPageReading, AnalysisHistoryReader } from "./analysis-history-reader";
-import type { AnalysisComparisonScope, AnalysisItemFilter, AnalysisTimeSeriesReader } from "./analysis-time-series-reader";
+import type {
+  AnalysisBaseAmountRange,
+  AnalysisComparisonScope,
+  AnalysisItemFilter,
+  AnalysisTimeSeriesReader,
+} from "./analysis-time-series-reader";
 import { rateTextMilli } from "./distribution-statistics";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { AnalysisPeriodInput } from "./find-analysis-time-series";
@@ -28,6 +33,7 @@ export interface FindAnalysisHistoryInput {
   readonly listCountMin: number | null;
   readonly listCountMax: number | null;
   readonly itemFilter: AnalysisItemFilter;
+  readonly baseAmountRange: AnalysisBaseAmountRange | null;
   readonly population: "target" | "comparison";
   readonly cursorAttemptId: bigint | null;
   readonly limit: number;
@@ -105,6 +111,9 @@ export class FindAnalysisHistory {
           // 겹쳐 찍을 기관은 표시 축이라 이력의 집합을 바꾸지 않는다(PDR-0007).
           overlayOrganizationIds: [],
           comparisonScope: input.comparisonScope,
+          // 줄의 값 이름이 사정률이라 이력은 축을 바꾸지 않는다.
+          rateBasis: "assessment",
+          baseAmountRange: input.baseAmountRange,
           population: input.population,
           buildId: lineage.buildId,
           cursorAttemptId: input.cursorAttemptId,

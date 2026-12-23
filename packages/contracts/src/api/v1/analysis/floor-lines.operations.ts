@@ -8,7 +8,7 @@ import { CODE_SCHEME_NAMES } from "../../../atoms/code-scheme-names";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation } from "../../operation";
 import { floorLineRegionsV1ResponseSchema, floorLinesV1ResponseSchema } from "./find-floor-lines.response";
-import { analysisPeriodDayCount } from "./operations";
+import { analysisPeriodDayCount } from "./condition-query";
 
 /**
  * 기간 상한이다. 화면이 2024년부터를 보이므로 3년을 조금 넘게 닫는다. 상한이 있어야 시군구 하나의 점 수와

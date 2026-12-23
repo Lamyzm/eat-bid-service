@@ -18,7 +18,7 @@ import {
   type AnalysisDistributionV1Response,
   type AnalysisTimeSeriesV1Response,
 } from "@eatbid/contracts";
-import { bidRate, canonicalDecimal } from "@eatbid/domain";
+import { baseRelativeBidRate, canonicalDecimal, observedBidRate } from "@eatbid/domain";
 import type { z } from "zod";
 import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
@@ -45,9 +45,7 @@ import {
   type FindAnalysisDistributionInput,
 } from "../../application/find-analysis-distribution";
 import { OrganizationNotFound } from "../../application/organization-not-found";
-import { kstDate } from "../../domain/kst-day";
-import { organizationId } from "../../domain/organization-id";
-import { itemFilterOf } from "../../shared/item-filter/presentation/http/analysis-item-filter";
+import { analysisConditionInputOf } from "../../analysis/presentation/http/analysis-condition-input";
 import { toAnalysisConditionOptionsResponse } from "./analysis-condition-options.presenter";
 import { toAnalysisTimeSeriesResponse } from "./analysis.presenter";
 import { toAnalysisHistoryResponse } from "./analysis-history.presenter";
@@ -61,45 +59,31 @@ const distributionOperation = analysisV1Operations.findDistribution;
 type TimeSeriesQuery = z.output<typeof operation.querySchema>;
 type ConditionOptionsQuery = z.output<typeof optionsOperation.querySchema>;
 type HistoryQuery = z.output<typeof historyOperation.querySchema>;
+type DistributionQuery = z.output<typeof distributionOperation.querySchema>;
 
-/**
- * 계약의 `.check()`가 이미 모집단과 지역 축의 짝을 강제했지만 타입은 그 사실을 모른다. 여기서 판별
- * union으로 좁혀야 "지역인데 체계가 없는" 값이 어댑터까지 내려갈 수 없다는 것이 타입으로도 닫힌다.
- */
-function comparisonScopeOf(
-  query: Pick<TimeSeriesQuery, "comparisonScope" | "comparisonRegionScheme" | "comparisonRegionCodeValueId">,
-): FindAnalysisTimeSeriesInput["comparisonScope"] {
-  if (query.comparisonScope === "national") return { kind: "national" };
-  if (query.comparisonRegionScheme === undefined || query.comparisonRegionCodeValueId === undefined) {
-    throw new BadRequestException({ code: "VALIDATION_ERROR" });
-  }
+/** 시간축은 공통 조건에 겹쳐 찍을 기관만 더한다. 조건 변환은 다른 분석 조회와 같은 함수다. */
+function inputOf(query: TimeSeriesQuery): FindAnalysisTimeSeriesInput {
   return {
-    kind: "region",
-    scheme: query.comparisonRegionScheme,
-    codeValueId: BigInt(query.comparisonRegionCodeValueId),
+    ...analysisConditionInputOf(query),
+    overlayOrganizationIds: (query.overlayOrganizationIds ?? []).map((value) => BigInt(value)),
   };
 }
 
 /**
- * 평평한 query 두 칸을 품목 조건 하나로 접는다. 계약의 `.check()`가 이미 `only`와 원자가 함께 오지
- * 못하게 막았지만 타입은 그 사실을 모르므로, 여기서 판별 union으로 좁혀야 두 뜻이 섞인 값이 어댑터까지
- * 내려갈 수 없다는 것이 타입으로도 닫힌다.
+ * 분포는 공통 조건에 값 축과 요약 요청을 더한다. `below`는 계약이 축과 자릿수를 맞췄으므로 그 축의 값으로 옮긴다 — 다른 축의 값으로
+ * 기준을 세우면 분모가 다른 두 수를 비교하게 된다.
  */
-function inputOf(query: TimeSeriesQuery): FindAnalysisTimeSeriesInput {
+function distributionInputOf(query: DistributionQuery): FindAnalysisDistributionInput {
+  const rateBasis = query.rateBasis ?? "assessment";
+  const below = query.below === undefined
+    ? null
+    : rateBasis === "base"
+      ? { basis: "base" as const, rate: baseRelativeBidRate(canonicalDecimal(query.below, 4)) }
+      : { basis: "assessment" as const, rate: observedBidRate(query.below) };
   return {
-    targetOrganizationId: organizationId(BigInt(query.organizationId)),
-    excludeAttemptId: query.excludeAttemptId === undefined ? null : BigInt(query.excludeAttemptId),
-    period: { from: kstDate(query.from), to: kstDate(query.to) },
-    dateBasis: query.dateBasis,
-    comparisonScope: comparisonScopeOf(query),
-    // scale 불변식은 domain factory가 확인한다. 계약이 3자리를 이미 강제했으므로 여기서 실패하면 계약과
-    // 도메인이 갈라진 것이고, 그것은 조용히 넘길 수 없는 결함이다.
-    floorRate: bidRate(canonicalDecimal(query.floorRate, 3)),
-    awardMethodCodeValueId: BigInt(query.awardMethodCodeValueId),
-    listCountMin: query.listCountMin ?? null,
-    listCountMax: query.listCountMax ?? null,
-    itemFilter: itemFilterOf(query),
-    overlayOrganizationIds: (query.overlayOrganizationIds ?? []).map((value) => BigInt(value)),
+    ...analysisConditionInputOf(query),
+    rateBasis,
+    summary: query.include === "summary" ? { below } : null,
   };
 }
 
@@ -218,37 +202,31 @@ export class AnalysisController {
   @ApiResponse({ status: 503, description: distributionOperation.problemResponses[503].description })
   @ResponseSchema(distributionOperation.successResponses[200].schema)
   async findDistributionHandler(
-    @Query(new StandardSchemaPipe(distributionOperation.querySchema)) query: TimeSeriesQuery,
+    @Query(new StandardSchemaPipe(distributionOperation.querySchema)) query: DistributionQuery,
   ): Promise<AnalysisDistributionV1Response> {
     let input: FindAnalysisDistributionInput;
     try {
-      // 조건은 시간축과 같은 query다. 같은 변환을 써야 두 그림이 같은 코호트를 말한다.
-      const { overlayOrganizationIds: _overlay, ...condition } = inputOf(query);
-      input = condition;
+      // 조건은 시간축과 같은 변환을 쓴다. 같은 변환이어야 두 그림이 같은 코호트를 말한다.
+      input = distributionInputOf(query);
     } catch {
       throw new BadRequestException({ code: "VALIDATION_ERROR" });
     }
     try {
-      return toAnalysisDistributionResponse(await this.effectRunner.run(this.findDistribution.execute(input)));
+      // 값 축은 요청이 보냈을 때만 되돌린다. 보내지 않은 요청의 응답은 옛 모양 그대로다(응답 key 호환).
+      return toAnalysisDistributionResponse(
+        await this.effectRunner.run(this.findDistribution.execute(input)),
+        { echoRateBasis: query.rateBasis !== undefined },
+      );
     } catch (error) {
       throw translate(error);
     }
   }
 }
 
-/** 이력 요청을 application 입력으로 옮긴다. 조건은 다른 두 조회와 같은 변환을 쓴다. */
+/** 이력 요청을 application 입력으로 옮긴다. 조건은 다른 조회와 같은 변환을 쓴다. */
 function historyInputOf(query: HistoryQuery): FindAnalysisHistoryInput {
   return {
-    targetOrganizationId: organizationId(BigInt(query.organizationId)),
-    excludeAttemptId: query.excludeAttemptId === undefined ? null : BigInt(query.excludeAttemptId),
-    period: { from: kstDate(query.from), to: kstDate(query.to) },
-    dateBasis: query.dateBasis,
-    comparisonScope: comparisonScopeOf(query),
-    floorRate: bidRate(canonicalDecimal(query.floorRate, 3)),
-    awardMethodCodeValueId: BigInt(query.awardMethodCodeValueId),
-    listCountMin: query.listCountMin ?? null,
-    listCountMax: query.listCountMax ?? null,
-    itemFilter: itemFilterOf(query),
+    ...analysisConditionInputOf(query),
     population: query.population,
     cursorAttemptId: query.cursor === undefined ? null : BigInt(query.cursor),
     limit: query.limit,
@@ -275,16 +253,8 @@ function translate(error: unknown): unknown {
 
 function optionsInputOf(query: ConditionOptionsQuery): FindAnalysisConditionOptionsInput {
   return {
-    targetOrganizationId: organizationId(BigInt(query.organizationId)),
-    excludeAttemptId: query.excludeAttemptId === undefined ? null : BigInt(query.excludeAttemptId),
-    period: { from: kstDate(query.from), to: kstDate(query.to) },
-    dateBasis: query.dateBasis,
-    comparisonScope: comparisonScopeOf(query),
-    floorRate: bidRate(canonicalDecimal(query.floorRate, 3)),
-    awardMethodCodeValueId: BigInt(query.awardMethodCodeValueId),
-    listCountMin: query.listCountMin ?? null,
-    listCountMax: query.listCountMax ?? null,
-    itemFilter: itemFilterOf(query),
+    ...analysisConditionInputOf(query),
+    rateBasis: query.rateBasis ?? "assessment",
     sido: query.sido === undefined ? null : BigInt(query.sido),
     organizationQuery: query.organizationQuery ?? null,
   };
