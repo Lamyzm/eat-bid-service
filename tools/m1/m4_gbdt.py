@@ -6,16 +6,19 @@
 features() 가 금지 열에 **접근 자체를 안 한다** — 실현 R · 경쟁자 벡터 · nbid_live · wd · rnk
 M1 의 decide()/score() 분리를 그대로 가져온다
 ```
-🔴 누출 차단: 학습에서 **아버지 두 사업자의 행 전부 제외** (§2).
+🔴 누출 차단: 학습에서 **기준 사용자 두 사업자의 행 전부 제외** (§2).
 """
 from __future__ import annotations
+
+import os
 
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 import fx_kernel as K
 
-FATHER = ('3118152843', '7175001228')
+# 사업자번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_BIZ_NOS=번호,번호 로 넘긴다.
+BASE_USER = tuple(os.environ["M1_BASE_BIZ_NOS"].split(","))
 _AS = K.AS
 _ai = {b: i for i, b in enumerate(_AS['bid_id'])}
 _k = np.array([_ai.get(b, -1) for b in K.bid_id])
@@ -44,7 +47,7 @@ def features(rows, xv):
 
 CAT = [3, 4]                                    # item · sido (기관은 5,350 범주라 수치 요약으로)
 ITEM = K.BL['item'].astype(np.int16)
-IS_F = np.isin(K.BL['biz_no'], FATHER)
+IS_BASE = np.isin(K.BL['biz_no'], BASE_USER)
 
 # 🔴 기관 요약은 **학습기에서만** 만든다. 승패 라벨을 안 쓴다 (목표 인코딩 아님)
 _tra = K.TRAIN & _ok
@@ -57,7 +60,7 @@ INST_C = np.log1p(_cnt[PURR])
 
 
 def fit(seed=0, max_iter=300, sub=1500000):
-    tr = K.TRAIN[K.aid] & ~IS_F & _ok[K.aid]    # 🔴 아버지 행 제외
+    tr = K.TRAIN[K.aid] & ~IS_BASE & _ok[K.aid]    # 🔴 기준 사용자 행 제외
     idx = np.flatnonzero(tr)
     rng = np.random.default_rng(seed)
     if len(idx) > sub:
@@ -68,7 +71,7 @@ def fit(seed=0, max_iter=300, sub=1500000):
         max_iter=max_iter, learning_rate=0.08, max_leaf_nodes=63,
         categorical_features=CAT, random_state=seed)
     m.fit(X, y)
-    print('M4 적합: 표본 %d (아버지 행 제외) · 양성률 %.5f' % (len(idx), y.mean()))
+    print('M4 적합: 표본 %d (기준 사용자 행 제외) · 양성률 %.5f' % (len(idx), y.mean()))
     return m
 
 

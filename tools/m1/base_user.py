@@ -2,7 +2,7 @@
 """모듈 책임: 기준 사용자 대결 — 표 하나.
 
 ```
-아버지 실제      그가 넣은 자리에서 그가 이긴 비율
+기준 사용자 실제      그가 넣은 자리에서 그가 이긴 비율
 제비뽑기         같은 자리에서 무작위였다면      Σ 1/Nᵢ / 투찰수
 우리 모형        같은 자리에 우리를 넣었다면
 낙찰 시 평균 x   그가 이길 때 vs 우리가 이길 때   ← "싸게 이긴 것 아니냐"를 닫는다
@@ -18,14 +18,17 @@
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 import fx_kernel as K
 import headtohead as HH
 
-FATHER = ('3118152843', '7175001228')
+# 사업자번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_BIZ_NOS=번호,번호 로 넘긴다.
+BASE_USER = tuple(os.environ["M1_BASE_BIZ_NOS"].split(","))
 BIZ = K.BL['biz_no']
-IS_F = np.isin(BIZ, FATHER)
+IS_BASE = np.isin(BIZ, BASE_USER)
 
 
 def table(mask_bid, label, note=''):
@@ -63,12 +66,12 @@ def table(mask_bid, label, note=''):
 
     print('  %-22s 투찰 %5d · 회차 %5d%s'
           % (label, len(idx), len(np.unique(ai)), note))
-    print('    아버지 실제   %6.2f%%   (낙찰 %d)' % (100 * act.mean(), int(act.sum())))
+    print('    기준 사용자 실제   %6.2f%%   (낙찰 %d)' % (100 * act.mean(), int(act.sum())))
     print('    제비뽑기      %6.2f%%' % (100 * lottery))
     print('    우리 모형     %6.2f%%   (낙찰 %d)' % (100 * win_m.mean(), int(win_m.sum())))
     hw = xi[act > 0]
     mw = xm[win_m]
-    print('    낙찰 시 평균 x   아버지 %.5f  vs  모형 %.5f   차 %+.2f%%'
+    print('    낙찰 시 평균 x   기준 사용자 %.5f  vs  모형 %.5f   차 %+.2f%%'
           % (hw.mean() if len(hw) else np.nan, mw.mean() if len(mw) else np.nan,
              100 * (mw.mean() / hw.mean() - 1) if len(hw) and len(mw) else np.nan))
     print()
@@ -76,9 +79,9 @@ def table(mask_bid, label, note=''):
 
 
 if __name__ == '__main__':
-    base = IS_F & K.USABLE[K.aid] & (K.nbid[K.aid] >= 3)
+    base = IS_BASE & K.USABLE[K.aid] & (K.nbid[K.aid] >= 3)
     ym = K.ym[K.aid]
-    print('=== 기준 사용자 대결 — 오뚜기축산 3118152843 · 신성유통 7175001228 ===')
+    print('=== 기준 사용자 대결 — 업체 나 · 업체 다 ===')
     print('같은 회차 · 같은 실현 R · 같은 실현 경쟁자.  그의 투찰 하나씩 대체.')
     print('🔴 가격 제약 없음 — 모형이 자기 최적을 고른다\n')
     table(base, '전체')

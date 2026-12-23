@@ -1,5 +1,5 @@
 """모듈 책임: 업체별 1/N z 분포와 기간 간 지속성을 내며, 메커니즘 귀무로 철회된 실력 주장의 재현본이다."""
-import numpy as np, sys, io
+import numpy as np, os, sys, io
 sys.stdout=io.TextIOWrapper(sys.stdout.buffer,encoding='utf-8')
 from scipy.stats import spearmanr
 b=r"F:/Project/eat-bid/data/mechanism"
@@ -24,7 +24,8 @@ print(f"업체 {int(sel.sum()):,}개 (투찰 100건 이상)")
 print(f"z 분포:  평균 {Z.mean():+.3f}   sd {Z.std():.3f}   ← 순수 운이면 sd=1.0")
 print(f"   문서 주장 sd=2.41")
 for q in [1,5,25,50,75,95,99]: print(f"   {q:2d}%분위 {np.percentile(Z,q):+6.2f}")
-F=['3118152843','7175001228']
+# 사업자번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_BIZ_NOS=번호,번호 로 넘긴다.
+F=os.environ["M1_BASE_BIZ_NOS"].split(",")
 for f in F:
     i=np.where(ub==f)[0]
     if len(i) and sel[i[0]]:

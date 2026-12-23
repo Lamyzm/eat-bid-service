@@ -1,13 +1,15 @@
 """모듈 책임: sql/10 출력(2026-06~09 두 업체 공고의 모든 투찰)으로 매달 다시 고르기의 9월 봉인 채점(6~8월로 고름)과 10월 배수(7~9월로 고름)를 낸다. 운영 DB에 투찰 시각이 없어 전국 규칙의 대역은 최종 투찰 수로 고른다."""
 import collections
 import io
+import os
 import sys
 
 import numpy as np
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 rows = [l.rstrip("\n").split("|") for l in open(sys.argv[1], encoding="utf-8") if l.count("|") == 5]
-OWN = {1947, 1954}
+# 업체 번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_PARTY_IDS=번호,번호 로 넘긴다.
+OWN = {int(v) for v in os.environ["M1_BASE_PARTY_IDS"].split(",")}
 R = {}; YM = {}; B = collections.defaultdict(list)
 for ext, ym, base, plan, sp, xv in rows:
     R[ext] = float(plan) / float(base); YM[ext] = int(ym); B[ext].append((int(sp), float(xv)))
