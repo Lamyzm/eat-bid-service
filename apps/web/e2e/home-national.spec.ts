@@ -557,19 +557,31 @@ test.describe('수집 늦음과 빈 상황', () => {
     await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
   });
 
-  test('머리의 늦음 표지는 날짜 자리에 서고, 고르기 하나만 들어가는 폭에서도 고르기와 겹치지 않는다', async ({
-    page
-  }) => {
-    await openHome(page, { account: '10-usual-late' });
+  test('늦음 표지는 메뉴와 찾기 사이의 빈자리에 서서 찾기 칸을 밀지 않는다', async ({ page }) => {
     const head = page.getByRole('banner');
+    const search = head.locator('[data-slot="workspace-search"]');
     const mark = head.locator('[data-slot="late-mark"]');
-    const picker = head.getByRole('button', { name: /사업장 고르기/ });
-    for (const width of [1366, 1180, 1024]) {
+    const searchAt = async (account: string) => {
+      await openHome(page, { account });
+      await expect(head.getByText('내 계정')).toBeVisible();
+      const places = [];
+      for (const width of [1366, 1180, 1024]) {
+        await page.setViewportSize({ width, height: 750 });
+        places.push(await search.boundingBox());
+      }
+      return places;
+    };
+    const usual = await searchAt('10-usual');
+    expect(await searchAt('10-usual-late')).toEqual(usual);
+    for (const [index, width] of [1366, 1180, 1024].entries()) {
       await page.setViewportSize({ width, height: 750 });
       await expect(mark).toContainText('수집 늦음');
-      await expect(head.getByText(/수요일/)).toHaveCount(0);
-      const [left, right] = await Promise.all([mark.boundingBox(), picker.boundingBox()]);
-      expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+      const [menu, late] = await Promise.all([
+        head.getByRole('link', { name: '심화 분석' }).boundingBox(),
+        mark.boundingBox()
+      ]);
+      expect(late!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width);
+      expect(late!.x + late!.width).toBeLessThanOrEqual(usual[index]!.x);
     }
   });
 

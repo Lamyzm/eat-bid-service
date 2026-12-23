@@ -171,11 +171,12 @@ test.describe('사업장 고르기', () => {
     await expect(page).toHaveURL(/biz=304,310/);
   });
 
-  test('사업장이 한 곳이면 고르기가 없고, 이 계정의 것이 아닌 사업장이면 칸을 그리지 않는다', async ({
+  test('사업장이 한 곳이면 고르기 대신 그 이름이 서고, 이 계정의 것이 아닌 사업장이면 칸을 그리지 않는다', async ({
     page
   }) => {
     await openHome(page, { account: '1' });
     await expect(page.getByRole('button', { name: /사업장 고르기/ })).toHaveCount(0);
+    await expect(page.getByRole('banner').getByText('해오름푸드')).toBeVisible();
     await page.goto('/home?biz=999');
     await expect(page.locator('[data-slot="board-tile"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '다른 계정으로 로그인' })).toBeVisible();
@@ -183,13 +184,12 @@ test.describe('사업장 고르기', () => {
 });
 
 test.describe('머리 자리', () => {
-  test('날짜와 고르기는 머리에 서고 판이 머리 바로 아래에서 시작하며, 좁아지면 날짜부터 빠지고 더 좁으면 판 위로 내려온다', async ({
+  test('고르기는 머리에 글자만 서고 판이 머리 바로 아래에서 시작하며, 좁은 창에서는 고르기가 판 위로 내려온다', async ({
     page
   }) => {
     await openHome(page);
     const head = page.getByRole('banner');
     const main = page.getByRole('main');
-    const now = '12월 23일 수요일 11:24';
     const picker = { name: /사업장 고르기, 전체 사업장 10곳/ };
     const gap = async () => {
       const board = await page.locator('[data-slot="expand-board"]').boundingBox();
@@ -197,20 +197,18 @@ test.describe('머리 자리', () => {
       return board!.y - (bar!.y + bar!.height);
     };
 
-    await expect(head.getByText(now)).toBeVisible();
-    await expect(head.getByRole('button', picker)).toBeVisible();
-    await expect(main.getByRole('button', picker)).toHaveCount(0);
-    expect(await gap()).toBeLessThanOrEqual(4);
-
-    await page.setViewportSize({ width: 1180, height: 750 });
-    await expect(head.getByRole('button', picker)).toBeVisible();
-    await expect(head.getByText(now)).toBeHidden();
-    expect(await gap()).toBeLessThanOrEqual(4);
+    for (const width of [1366, 1180, 1024]) {
+      await page.setViewportSize({ width, height: 750 });
+      await expect(head.getByRole('button', picker)).toHaveText('전체 사업장 10곳');
+      await expect(main.getByRole('button', picker)).toHaveCount(0);
+      expect(await gap()).toBeLessThanOrEqual(4);
+    }
+    await expect(head.getByRole('button', picker)).toHaveCSS('border-top-width', '0px');
+    await expect(head).not.toContainText(/요일/);
 
     await page.setViewportSize({ width: 820, height: 1100 });
     await expect(head.getByRole('button', picker)).toHaveCount(0);
     await expect(main.getByRole('button', picker)).toBeVisible();
-    await expect(main.getByText(now)).toBeVisible();
   });
 
   test('업체를 골라 단추의 글이 바뀌어도 머리의 찾기 칸은 움직이지 않는다', async ({ page }) => {

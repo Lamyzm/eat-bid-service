@@ -136,7 +136,7 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
   test('여럿을 고른 단추 글은 처음 고른 곳 외 N곳이고, 폭이 모자라면 이름만 줄고 외 N곳은 남는다', () => {
     const { screen } = renderAccount(['112', '101', '102']);
     const trigger = screen.getByRole('button', { name: /다온식자재 외 2곳/ });
-    expect(trigger.className).toContain('max-w-70');
+    expect(trigger.className).toContain('max-w-full');
     expect(trigger.querySelector('.truncate')?.textContent).toBe('다온식자재');
     expect(trigger.querySelector('.shrink-0.whitespace-pre')?.textContent).toBe(' 외 2곳');
   });
@@ -159,11 +159,11 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     expect(none.screen.container.innerHTML).toBe('');
   });
 
-  test('읽는 중에는 같은 크기의 뼈대가 단추 자리를 잡는다', () => {
+  test('읽는 중에는 단추 글만 한 뼈대가 자리를 잡는다', () => {
     const screen = render(<MultiBusinessPickerSkeleton mode='account' />);
     const skeleton = screen.container.querySelector('[data-slot="business-picker-skeleton"]');
-    expect(skeleton?.className).toContain('h-10');
-    expect(skeleton?.className).toContain('w-49');
+    expect(skeleton?.className).toContain('h-6');
+    expect(skeleton?.className).toContain('w-32');
   });
 });
 

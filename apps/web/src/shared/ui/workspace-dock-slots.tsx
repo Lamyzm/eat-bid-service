@@ -11,8 +11,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-/** `panel`은 본문 옆 보조 패널, `header`는 위 머리의 찾기와 계정 사이다. */
-type DockSlotName = 'panel' | 'header';
+/** `panel`은 본문 옆 보조 패널, `header`는 위 머리의 찾기와 계정 사이, `header-notice`는 찾기 왼쪽의 빈자리다. */
+type DockSlotName = 'panel' | 'header' | 'header-notice';
 type Hosts = Record<DockSlotName, HTMLElement | null>;
 type Slots = {
   hosts: Hosts;
@@ -21,7 +21,11 @@ type Slots = {
 const Context = createContext<Slots | null>(null);
 
 export function DockSlotsProvider({ children }: { readonly children: ReactNode }) {
-  const [hosts, setHosts] = useState<Hosts>({ panel: null, header: null });
+  const [hosts, setHosts] = useState<Hosts>({
+    panel: null,
+    header: null,
+    'header-notice': null
+  });
   const register = useCallback((slot: DockSlotName, host: HTMLElement | null) => {
     setHosts((current) => (current[slot] === host ? current : { ...current, [slot]: host }));
   }, []);
