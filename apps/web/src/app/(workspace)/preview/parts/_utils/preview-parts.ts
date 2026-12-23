@@ -17,6 +17,27 @@ export interface PreviewPart {
 
 export const PREVIEW_PARTS = [
   {
+    href: '/preview/parts/expand-board',
+    title: '펼침판',
+    summary: '칸 여섯. 칸을 누르면 그 자리에서 커지고 나머지는 옆으로 밀린다',
+    screens: '홈 · 결과 · 넣을 공고',
+    switches: []
+  },
+  {
+    href: '/preview/parts/expand-board/detail',
+    title: '펼침판 · 상세',
+    summary: '화면 머리가 있고 칸이 다섯인 판',
+    screens: '공고 상세',
+    switches: []
+  },
+  {
+    href: '/preview/parts/expand-board/states',
+    title: '펼침판 · 상태',
+    summary: '늦게 오는 칸, 불러오지 못한 칸, 빈 칸, 긴 이름',
+    screens: '홈 · 결과 · 공고 상세 · 넣을 공고',
+    switches: []
+  },
+  {
     href: '/preview/parts/stat-cards',
     title: '숫자 카드',
     summary: '홈 머리(흰 카드 한 장·숫자 셋)와 공고 상세(뜻 색조 카드 넷·높이는 자리가 정함)',
