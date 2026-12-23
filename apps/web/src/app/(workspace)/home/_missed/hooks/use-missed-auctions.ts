@@ -1,8 +1,11 @@
-/** @module 책임: 놓쳤지만 `eatbid 추천`이면 낙찰인 공고 목록을 쪽을 이어 읽는다. 사업장을 바꾸는 동안에는 앞 목록이 그대로 있고 새로 읽는 중이라고 알린다. */
+/** @module 책임: 놓쳤지만 `eatbid 추천`이면 낙찰인 공고 목록을 쪽을 이어 읽고, 같은 응답의 값 방식마다 숫자를 함께 낸다. 사업장을 바꾸는 동안에는 앞 목록이 그대로 있고 새로 읽는 중이라고 알린다. */
 'use client';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
+import type {
+  MyValueMethodWinsV1Response,
+  ValueMethodMissedAuctionWire
+} from '@eatbid/contracts/api/v1/me';
 import { useCallback, useMemo } from 'react';
 
 import { myHomeQueries } from '@/api/account';
@@ -12,6 +15,8 @@ import { usePickedBusinesses } from '@/app/(workspace)/home/_hooks/use-picked-bu
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 
 export interface MissedAuctions {
+  /** 값 방식마다의 숫자다. 목록을 어디까지 읽었든 최근 1년 전체에서 센 것이다. */
+  readonly methods: MyValueMethodWinsV1Response['methods'];
   readonly total: number;
   readonly auctions: readonly ValueMethodMissedAuctionWire[];
   /** 다음 쪽이 없으면 null이다. */
@@ -34,12 +39,16 @@ export function useMissedAuctions(): ReadState<MissedAuctions> {
   const query = useInfiniteQuery(useMissedOptions());
   const { data } = query;
   const read = useMemo(() => {
-    const pages = (data?.pages ?? []).flatMap((page) =>
-      page.kind === 'methods' && page.response.missed !== undefined ? [page.response.missed] : []
+    const responses = (data?.pages ?? []).flatMap((page) =>
+      page.kind === 'methods' ? [page.response] : []
     );
-    const [first] = pages;
-    if (first === undefined) return null;
-    return { total: first.total, auctions: pages.flatMap((page) => page.rows) };
+    const [first] = responses;
+    if (first?.missed === undefined) return null;
+    return {
+      methods: first.methods,
+      total: first.missed.total,
+      auctions: responses.flatMap(({ missed }) => missed?.rows ?? [])
+    };
   }, [data]);
   if (read === null) {
     return query.isError || data !== undefined

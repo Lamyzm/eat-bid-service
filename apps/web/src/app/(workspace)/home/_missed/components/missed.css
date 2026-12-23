@@ -1,5 +1,5 @@
 /* 펼친 `놓쳤지만` 칸의 왼쪽 설명이 남은 자리에 맞춰 크기를 바꾼다(#1179). 설명 자리는 스크롤하지 않으므로 큰 숫자와 아래 한 줄을 뺀 나머지 높이를 막대가
-   다 쓴다. */
+   다 쓴다. 높은 창(모니터)에서는 막대와 아래 한 줄 사이에 값 방식 표가 선다. */
 @layer components {
   [data-slot='missed-total'] {
     gap: 1.125rem;
@@ -72,6 +72,17 @@
       [data-slot='pair-over'] {
         display: flex;
       }
+    }
+  }
+  /* 노트북에서는 표가 서면 막대가 낮아져 달끼리 견주기 어렵다. 표의 내용은 `자세히 보기`로 간 화면에서 본다. */
+  [data-slot='method-table'] {
+    display: none;
+    flex-shrink: 0;
+    margin-block: 0.75rem 0.375rem;
+  }
+  @container tile-side (height >= 44rem) and (width >= 28rem) {
+    [data-slot='method-table'] {
+      display: block;
     }
   }
   /* 휴대폰과 크롬을 크게 확대한 노트북이다. 글을 줄여 한 줄에 세우고 막대에 높이를 준다. */
