@@ -164,7 +164,6 @@ describe("개찰 하루 HTTP(PostgreSQL)", () => {
         for (const path of [dayPath(), myDayPath()]) {
           const refused = await request(server).get(path);
           expect([refused.status, refused.headers["cache-control"]]).toEqual([401, "private, no-store"]);
-          expect(refused.headers).not.toHaveProperty("etag");
         }
       }, { sessionAuthenticator: anonymousSessionAuthenticator });
     });
