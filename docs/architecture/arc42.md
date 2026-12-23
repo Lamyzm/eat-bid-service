@@ -153,6 +153,8 @@ Nest가 HTTP/DI/resource lifecycle을 소유하고 Effect는 application use cas
 제한한다. Controller→application→domain/infrastructure 의존 방향, Drizzle repository/Unit of Work,
 guard/pipe/interceptor/filter의 책임은
 [backend-application-foundation.md](backend-application-foundation.md)와 ADR 0016을 따른다.
+모듈 안은 기능 폴더 하나가 자기 계층, 시험과 Nest 배선을 함께 갖도록 옮기는 중이다
+([ADR 0131](../adr/0131-server-feature-folders-own-their-wiring.md)).
 
 ### 5.4 Dataplane 내부
 

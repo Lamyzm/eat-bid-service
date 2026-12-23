@@ -32,7 +32,7 @@ review_trigger: external-skill-added-updated-or-removed
 
 | 스킬 | 원문 | 라이선스 | 쓰는 때 |
 | --- | --- | --- | --- |
-| [`ext-toss-frontend-fundamentals`](../../.agents/skills/ext-toss-frontend-fundamentals/SKILL.md) | toss/frontend-fundamentals | MIT | 화면 코드(컴포넌트·훅)를 짜거나 리뷰할 때 — 예시 17개(FF 카드) |
+| [`ext-toss-frontend-fundamentals`](../../.agents/skills/ext-toss-frontend-fundamentals/SKILL.md) | toss/frontend-fundamentals | MIT | 화면 코드(컴포넌트·훅)를 짜거나 리뷰할 때, 서버·dataplane의 서버 구조 리뷰를 할 때(ADR 0131) — 예시 17개(FF 카드) |
 | [`ext-interfaces`](../../.agents/skills/ext-interfaces/SKILL.md) | jakubkrehel/skills·oklch-skill | MIT | 화면 시각 마감(반경·그림자·숫자 폭·움직임·색·레이아웃) |
 | [`ext-ui-ux-pro-max`](../../.agents/skills/ext-ui-ux-pro-max/SKILL.md) | nextlevelbuilder/ui-ux-pro-max-skill | MIT | 새 화면 시안·화면 구조 리뷰의 UX 질문거리, 차트 고르기 검색 |
 | [`ext-korean-humanizer`](../../.agents/skills/ext-korean-humanizer/SKILL.md) | DaleSeo/korean-skills humanizer | MIT | 화면 글·사장용 글의 번역투·AI 말투 짚기 |
