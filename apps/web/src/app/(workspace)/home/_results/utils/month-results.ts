@@ -8,7 +8,11 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
-import { resultSummary, type NoticeResult } from '@/app/(workspace)/home/_utils/notices';
+import {
+  resultParts,
+  type NoticeResult,
+  type ResultPart
+} from '@/app/(workspace)/home/_utils/notices';
 
 export type ResultFigures = MyResultDaysOfMonthWire['days'][number]['figures'];
 export type MonthDays = MyResultDaysOfMonthWire['days'];
@@ -44,7 +48,7 @@ export function resultsView(home: MyHomeV2Response): ResultsView {
     : { kind: 'no-entries' };
 }
 
-export function figuresSummary(figures: ResultFigures): string {
+export function figuresParts(figures: ResultFigures): readonly ResultPart[] {
   const counts: Readonly<Record<NoticeResult, number>> = {
     won: figures.won,
     'above-floor': figures.aboveFloor,
@@ -53,7 +57,14 @@ export function figuresSummary(figures: ResultFigures): string {
     'roster-pending': figures.rosterPending,
     unknown: figures.unknown
   };
-  return resultSummary((result) => counts[result]);
+  return resultParts((result) => counts[result]);
+}
+
+/** `낙찰 1건, 하한 위 3건, 유찰 1건`. */
+export function figuresSummary(figures: ResultFigures): string {
+  return figuresParts(figures)
+    .map(({ text }) => text)
+    .join(', ');
 }
 
 /** 칸의 숫자 아래 글이다. 개찰했지만 결과가 정해진 공고가 아직 없으면 어떤 상태인지 말한다. */

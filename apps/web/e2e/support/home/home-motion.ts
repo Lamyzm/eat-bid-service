@@ -63,7 +63,7 @@ function looksSoFar() {
 }
 
 /** 브라우저의 재생 속도를 낮춰 놓고 `run`을 한다. 바쁜 기계에서는 0.24초짜리 움직임이 프레임 두셋에 끝나 바로 바뀐 것과 구별되지 않는다. */
-async function slowly<T>(page: Page, run: () => Promise<T>): Promise<T> {
+export async function slowly<T>(page: Page, run: () => Promise<T>): Promise<T> {
   const client = await page.context().newCDPSession(page);
   await client.send('Animation.enable');
   await client.send('Animation.setPlaybackRate', { playbackRate: SLOW_RATE });

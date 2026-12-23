@@ -433,6 +433,16 @@
     }
   }
 
+  /* ── 점이 나는 동안: 떠난 그림과 내려앉을 그림을 함께 감추고 맨 위의 canvas 한 장이 점을 그린다(`tile-dots.tsx`). 자리는 그대로 남는다. ── */
+  [data-slot='board-tile'][data-dots-flying] [data-dots] {
+    visibility: hidden;
+  }
+  [data-slot='dot-flight'] {
+    position: fixed;
+    z-index: 51;
+    pointer-events: none;
+  }
+
   /* ── 휴대폰·좁은 창: 두 칸 폭 목록. 칸은 제 자리(`board-cell`) 위에 떠 있어, 화면을 다 덮어도 자리와 문서 높이가 남는다. ── */
   [data-slot='board-screen'] {
     padding: 0.25rem 1rem 1rem;

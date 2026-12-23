@@ -16,6 +16,7 @@ import { SectionBoundary } from '@/shared/ui/section-boundary';
 
 import { useBoard } from './expand-board';
 import { FullPlace } from './full-place';
+import { TileDots, type TileDotPlaces } from './tile-dots';
 import { FaceSkeleton } from './tile-skeleton';
 import { useCoverFocus } from './use-cover-focus';
 
@@ -59,6 +60,8 @@ export interface BoardTileProps {
   readonly full?: ReactElement | null;
   /** 칸에 마우스를 올리거나 초점이 오면 부른다. 펼친 내용을 미리 받는 자리다. */
   readonly onIntent?: () => void;
+  /** 기본 모습의 점이 펼친 내용의 자기 자리로 옮겨 가는 칸이 준다. 자료가 그대로인 동안 같은 값이어야 한다(`useMemo`). */
+  readonly dots?: TileDotPlaces;
   /** 기본 모습이다(`TileNumber`·`TileCaption`·`TileFigure`). */
   readonly children: ReactNode;
 }
@@ -71,6 +74,7 @@ export function BoardTile({
   wideSheet = false,
   full,
   onIntent,
+  dots,
   children
 }: BoardTileProps) {
   const board = useBoard();
@@ -95,6 +99,7 @@ export function BoardTile({
       data-expanded={isOpen || undefined}
       data-wide-sheet={wideSheet || undefined}
     >
+      {dots === undefined ? null : <TileDots tile={tile} isOpen={isOpen} places={dots} />}
       {/* 크기가 바뀌는 바탕 안에서 글자가 늘어나지 않게, 내용은 자리만 따라가는 층에 둔다. */}
       <m.div
         layout='position'

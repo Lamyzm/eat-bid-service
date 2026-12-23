@@ -35,7 +35,12 @@ function gridVariables(count: number): CSSProperties {
 export function Waffle({ marks }: { readonly marks: readonly (WaffleMark | 'ghost')[] }) {
   return (
     <div aria-hidden data-slot='waffle-area'>
-      <div data-slot='waffle' data-dense={marks.length > DENSE} style={gridVariables(marks.length)}>
+      <div
+        data-slot='waffle'
+        data-dots
+        data-dense={marks.length > DENSE}
+        style={gridVariables(marks.length)}
+      >
         {marks.map((mark, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- 칸은 몇 번째인지가 전부인 그림이다.
           <span key={index} className={cn('rounded-[18%]', MARK[mark])} />

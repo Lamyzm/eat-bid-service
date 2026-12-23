@@ -10,6 +10,7 @@ import { PickedMark, useMarkTrail, type MarkTrail } from '@/shared/ui/picked-mar
 import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import type { CalendarDay, CalendarMonth } from '../utils/calendar';
+import type { DotGrid } from '../utils/dots';
 import { figuresSummary, openedCount, type ResultFigures } from '../utils/month-results';
 import {
   newCountText,
@@ -17,17 +18,21 @@ import {
   type NewCount,
   type NewResults
 } from '../utils/new-results';
+import { DayMix } from './day-mix';
 import { NewDot } from './new-badge';
 import './results.css';
 
 export function MonthCalendar({
   calendar,
+  grid,
   read,
   picked,
   fresh,
   onPick
 }: {
   readonly calendar: CalendarMonth;
+  /** 날마다의 점 묶음이 함께 쓰는 격자다. 점으로 그리기에 많은 달이면 null이다. */
+  readonly grid: DotGrid | null;
   readonly read: ReadState<unknown>['kind'];
   readonly picked: string | null;
   readonly fresh: NewResults | null;
@@ -67,6 +72,7 @@ export function MonthCalendar({
             <DayCell
               key={entry.day}
               entry={entry}
+              grid={grid}
               picked={entry.day === picked}
               mark={mark}
               news={newResultsOfDay(fresh, entry.day)}
@@ -107,12 +113,14 @@ function dayName(day: string, figures: ResultFigures | null, news: NewCount | nu
 
 function DayCell({
   entry: { day, date, figures },
+  grid,
   picked,
   mark,
   news,
   onPick
 }: {
   readonly entry: CalendarDay;
+  readonly grid: DotGrid | null;
   readonly picked: boolean;
   /** 고른 날의 테두리가 날 사이를 미끄러질 때 이어받는 앞자리다. */
   readonly mark: MarkTrail;
@@ -122,6 +130,7 @@ function DayCell({
   return (
     <Button
       data-slot='calendar-day'
+      data-day={day}
       variant='ghost'
       interaction='quiet'
       aria-pressed={picked}
@@ -149,7 +158,9 @@ function DayCell({
             </span>
           )}
         </span>
-        {figures === null ? null : <DayFigures figures={figures} fresh={news !== null} />}
+        {figures === null ? null : (
+          <DayFigures figures={figures} grid={grid} fresh={news !== null} />
+        )}
       </span>
     </Button>
   );
@@ -158,9 +169,11 @@ function DayCell({
 /** 그날의 건수와 결과 비율이다. 결과가 정해진 공고가 하나도 없으면 넣은 공고 수를 흐리게 쓰고, 자리가 넉넉할 때 어떤 상태인지 글로 말한다. */
 function DayFigures({
   figures,
+  grid,
   fresh
 }: {
   readonly figures: ResultFigures;
+  readonly grid: DotGrid | null;
   readonly fresh: boolean;
 }) {
   const opened = openedCount(figures);
@@ -181,26 +194,8 @@ function DayFigures({
           {figuresSummary(figures)}
         </span>
       ) : (
-        <ResultMix figures={figures} />
+        <DayMix figures={figures} grid={grid} />
       )}
     </>
-  );
-}
-
-/** 그날 결과의 비율이다. 건수는 이름표와 오른쪽 자료 판이 말한다. */
-function ResultMix({ figures }: { readonly figures: ResultFigures }) {
-  const parts = [
-    { key: 'won', count: figures.won, className: 'bg-tile-won' },
-    { key: 'above', count: figures.aboveFloor, className: 'bg-tile-mark' },
-    { key: 'below', count: figures.belowFloor, className: 'bg-tile-track' }
-  ];
-  return (
-    <span data-slot='calendar-day-mix'>
-      {parts.map(({ key, count, className }) =>
-        count === 0 ? null : (
-          <span key={key} className={cn('rounded-full', className)} style={{ flex: count }} />
-        )
-      )}
-    </span>
   );
 }

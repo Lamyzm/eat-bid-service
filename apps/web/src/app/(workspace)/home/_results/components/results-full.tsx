@@ -13,6 +13,7 @@ import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useMonthDays } from '../hooks/use-month-days';
 import { useSeenResults } from '../hooks/use-seen-results';
 import { calendarMonth } from '../utils/calendar';
+import { dayGrid } from '../utils/dots';
 import { landingDay, type MonthDays } from '../utils/month-results';
 import type { NewResults } from '../utils/new-results';
 import { figuresOfDay, firstLanding, type Landing } from '../utils/result-days';
@@ -51,6 +52,7 @@ export default function ResultsFull({
           </div>
           <MonthCalendar
             calendar={calendarMonth(month, days)}
+            grid={dayGrid(days)}
             read={state.kind}
             picked={day}
             fresh={fresh}
