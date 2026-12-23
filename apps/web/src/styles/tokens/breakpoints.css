@@ -25,3 +25,10 @@
     @slot;
   }
 }
+
+/* 그보다 높은 모니터다. 낮은 창과 휴대폰에만 있는 것을 감출 때 `tall:`로 쓴다. */
+@custom-variant tall {
+  @media (width >= 1024px) and (height > 800px) {
+    @slot;
+  }
+}

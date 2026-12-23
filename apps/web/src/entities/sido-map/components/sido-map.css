@@ -26,6 +26,15 @@
   stroke-width: 1;
   pointer-events: none;
 }
+/* 고르지 않은 시도에 두르는 테두리다. 색은 부르는 화면의 글자색을 따른다. */
+.sido-map .sido-map-outline {
+  pointer-events: none;
+}
+.sido-map .sido-map-outline use {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
 .sido-map .sido-map-focus {
   display: none;
   pointer-events: none;

@@ -1,0 +1,138 @@
+import { describe, expect, test } from 'bun:test';
+
+import { countsOf, regionsResponse, sidoWire } from '@/app/(workspace)/home/__fixtures__/national';
+import { sidoId, sigunguId } from '@/app/(workspace)/home/__fixtures__/national-regions';
+
+import { NEWS_KINDS, newsCount } from './news';
+import {
+  openingLook,
+  openingProgress,
+  pickedName,
+  sidoViews,
+  sigunguBoard
+} from './present-regions';
+import { openingPick, pickSido, pickSigungus } from './region-pick';
+
+const GYEONGNAM = sidoId('15');
+const GIMHAE = sigunguId('653');
+const CHANGWON = sigunguId('714');
+const YANGSAN = sigunguId('659');
+
+const board = regionsResponse(
+  [
+    sidoWire('부산', { 해운대구: { notices: 40, results: 20, openings: 80, opened: 18 } }),
+    sidoWire(
+      '경남',
+      {
+        김해시: { notices: 9, results: 4, openings: 12, opened: 4 },
+        창원시: { notices: 16, results: 0, openings: 20, opened: 0 },
+        양산시: { notices: 1, results: 1, openings: 3, opened: 1 }
+      },
+      { notices: 2, results: 1, openings: 1, opened: 0 }
+    ),
+    sidoWire('세종')
+  ],
+  { unknown: { notices: 3, results: 2, openings: 4, opened: 1 } }
+);
+
+describe('지도와 타일의 건수', () => {
+  test('볼 소식 단추의 수는 시도의 합에 지역 미표시를 더한 수다', () => {
+    for (const kind of NEWS_KINDS) {
+      const sidos = sidoViews(board, kind).reduce((sum, { count }) => sum + count, 0);
+      expect(newsCount(board.totals, kind)).toBe(sidos + newsCount(board.unknownRegion, kind));
+    }
+  });
+
+  test('시도의 수는 시군구 타일의 합에 시군구 미표시를 더한 수다', () => {
+    for (const kind of NEWS_KINDS) {
+      const { tiles, unknown } = sigunguBoard(board, GYEONGNAM, kind);
+      const sido = sidoViews(board, kind).find(({ id }) => id === GYEONGNAM);
+      expect(sido?.count).toBe(tiles.reduce((sum, { count }) => sum + count, 0) + unknown);
+    }
+  });
+
+  test('소식이 없는 시군구도 타일에 0건으로 서고, 이름은 짧게 부른다', () => {
+    const { tiles, sidoName } = sigunguBoard(board, GYEONGNAM, 'results');
+    expect(sidoName).toBe('경남');
+    expect(tiles).toHaveLength(18);
+    expect(tiles.find(({ name }) => name === '창원시')).toMatchObject({
+      shortName: '창원',
+      count: 0,
+      heat: { full: false, strength: 0 }
+    });
+  });
+
+  test('두 글자 이름은 끝 글자를 떼지 않는다', () => {
+    const busan = regionsResponse([sidoWire('부산')]);
+    const names = sigunguBoard(busan, sidoId('2'), 'all').tiles.map(({ shortName }) => shortName);
+    expect(names).toContain('중구');
+    expect(names).toContain('부산진');
+  });
+
+  test('응답에 없는 시도를 보고 있으면 타일은 빈 채로 선다', () => {
+    expect(sigunguBoard(board, '', 'all')).toMatchObject({ tiles: [], unknown: 0 });
+  });
+});
+
+describe('처음 타일에 보일 시도', () => {
+  test('내가 가장 많이 넣은 시도이고, 모르면 오늘 소식이 가장 많은 시도다', () => {
+    expect(openingLook(board, GYEONGNAM)).toBe(GYEONGNAM);
+    expect(openingLook(board, null)).toBe(sidoId('2'));
+    expect(openingLook(board, '1')).toBe(sidoId('2'));
+    expect(openingLook(regionsResponse(), GYEONGNAM)).toBe('');
+  });
+});
+
+describe('고른 지역의 이름', () => {
+  test('전국, 시도 전체, 시군구 둘까지, 그 뒤는 몇 곳인지로 부른다', () => {
+    const pick = pickSido(GYEONGNAM);
+    const named = (sigungus: readonly string[]) => pickedName(board, pickSigungus(pick, sigungus));
+    expect(pickedName(board, openingPick(GYEONGNAM))).toBe('전국');
+    expect(pickedName(board, pick)).toBe('경남 전체');
+    expect(named([GIMHAE])).toBe('경남 김해시');
+    expect(named([GIMHAE, CHANGWON])).toBe('경남 김해시, 창원시');
+    expect(named([GIMHAE, CHANGWON, YANGSAN])).toBe('경남 김해시, 창원시 외 1곳');
+  });
+});
+
+describe('오늘 개찰 진행', () => {
+  test('전국은 지역 미표시까지, 시도는 시군구 미표시까지 센다', () => {
+    expect(openingProgress(board, openingPick(GYEONGNAM))).toEqual({
+      kind: 'openings',
+      openings: 120,
+      opened: 24
+    });
+    expect(openingProgress(board, pickSido(GYEONGNAM))).toEqual({
+      kind: 'openings',
+      openings: 36,
+      opened: 5
+    });
+  });
+
+  test('고른 시군구가 여럿이면 더한다', () => {
+    const pick = pickSigungus(pickSido(GYEONGNAM), [GIMHAE, YANGSAN]);
+    expect(openingProgress(board, pick)).toEqual({ kind: 'openings', openings: 15, opened: 5 });
+  });
+
+  test('오늘 개찰이 없으면 전국에서만 다음 개찰일을 말한다', () => {
+    const resting = regionsResponse([sidoWire('경남')], {
+      nextOpening: { day: '2026-11-24', openings: 1_204 }
+    });
+    expect(openingProgress(resting, openingPick(GYEONGNAM))).toEqual({
+      kind: 'none',
+      next: '다음 개찰은 내일 1,204건이에요'
+    });
+    expect(openingProgress(resting, pickSido(GYEONGNAM))).toEqual({ kind: 'none', next: null });
+    expect(openingProgress(regionsResponse(), openingPick(''))).toEqual({
+      kind: 'none',
+      next: null
+    });
+  });
+});
+
+describe('갈래의 건수', () => {
+  test('개찰 수는 어느 갈래에도 세지 않는다', () => {
+    const counts = countsOf({ notices: 3, results: 4, openings: 50, opened: 9 });
+    expect(NEWS_KINDS.map((kind) => newsCount(counts, kind))).toEqual([7, 3, 4]);
+  });
+});

@@ -1,0 +1,72 @@
+import { describe, expect, test } from 'bun:test';
+
+import { noticeWire, regionWire, resultWire } from '@/app/(workspace)/home/__fixtures__/national';
+
+import {
+  awardedText,
+  baseAmountText,
+  closingText,
+  entrantsText,
+  firstRowsOf,
+  groupKey,
+  rowRegion
+} from './present-feed';
+
+const TODAY = '2026-11-23';
+
+describe('묶음', () => {
+  test('같은 시각의 새 공고와 결과는 다른 묶음이다', () => {
+    const arrivedAt = '2026-11-23T01:40:00Z';
+    expect(groupKey({ kind: 'notices', arrivedAt })).not.toBe(
+      groupKey({ kind: 'results', arrivedAt })
+    );
+  });
+
+  test('하나만 남으면 더 보기 대신 그 줄까지 보인다', () => {
+    expect(firstRowsOf(3)).toEqual({ low: 3, tall: 3 });
+    expect(firstRowsOf(5)).toEqual({ low: 5, tall: 5 });
+    expect(firstRowsOf(6)).toEqual({ low: 4, tall: 6 });
+    expect(firstRowsOf(7)).toEqual({ low: 4, tall: 7 });
+    expect(firstRowsOf(40)).toEqual({ low: 4, tall: 6 });
+  });
+});
+
+describe('한 줄의 지역', () => {
+  const gimhae = regionWire('경남', '김해시');
+
+  test('이미 고른 만큼은 되풀이하지 않는다', () => {
+    expect(rowRegion(gimhae, { sido: null, sigungus: [] })).toBe('경남 김해시');
+    expect(rowRegion(gimhae, { sido: '9015', sigungus: [] })).toBe('김해시');
+    expect(rowRegion(gimhae, { sido: '9015', sigungus: ['80653', '80714'] })).toBe('김해시');
+    expect(rowRegion(gimhae, { sido: '9015', sigungus: ['80653'] })).toBeNull();
+  });
+
+  test('읽지 못한 지역은 아는 만큼만 쓰고, 세종은 한 번만 부른다', () => {
+    const whole = { sido: null, sigungus: [] };
+    expect(rowRegion(regionWire('경남', null), whole)).toBe('경남');
+    expect(rowRegion({ sido: null, sigungu: null }, whole)).toBe('지역 미표시');
+    expect(rowRegion(regionWire('세종', '세종시'), whole)).toBe('세종시');
+  });
+});
+
+describe('한 줄의 값', () => {
+  test('기초금액은 원까지, 낙찰값은 소수 셋째 자리까지 쓴다', () => {
+    expect(baseAmountText(noticeWire())).toBe('4,326,580원');
+    expect(awardedText(resultWire())).toBe('88.127%');
+    expect(entrantsText(resultWire())).toBe('167곳');
+  });
+
+  test('마감은 오늘과 내일을 말로, 그 뒤는 날짜로 쓴다', () => {
+    const closing = (closesAt: string | null) => closingText(noticeWire({ closesAt }), TODAY);
+    expect(closing('2026-11-23T05:00:00Z')).toBe('오늘 14:00 마감');
+    expect(closing('2026-11-24T01:00:00Z')).toBe('내일 10:00 마감');
+    expect(closing('2026-11-28T01:00:00Z')).toBe('28일 10:00 마감');
+  });
+
+  test('원천이 비운 값은 지어내지 않는다', () => {
+    expect(baseAmountText(noticeWire({ baseAmount: null }))).toBe('기초금액 모름');
+    expect(closingText(noticeWire({ closesAt: null }), TODAY)).toBe('마감 시각 모름');
+    expect(awardedText(resultWire({ awardedBidRate: null }))).toBe('낙찰률 모름');
+    expect(entrantsText(resultWire({ listCount: null }))).toBeNull();
+  });
+});

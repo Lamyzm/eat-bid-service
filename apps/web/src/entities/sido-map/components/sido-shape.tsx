@@ -32,10 +32,13 @@ export function SidoCanvas({
 /** 칠과 선은 `className`이 정한다. 도형 파일은 색을 갖지 않아 부르는 쪽의 값을 물려받는다. */
 export function SidoShape({
   shapeKey,
-  className
+  className,
+  fillOpacity
 }: {
   readonly shapeKey: string;
   readonly className?: string;
+  /** 칠의 짙기(0~1)다. 건수에 따라 이어지는 짙기를 쓰는 지도가 준다. */
+  readonly fillOpacity?: number;
 }) {
-  return <use href={`${SHEET_URL}#${shapeKey}`} className={className} />;
+  return <use href={`${SHEET_URL}#${shapeKey}`} className={className} fillOpacity={fillOpacity} />;
 }

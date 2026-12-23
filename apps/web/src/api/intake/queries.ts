@@ -3,20 +3,20 @@
  * (ADR 0121·0129, web redesign 02 §2.2·05 §5.5).
  */
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
-import type { IntakeTodayKind } from '@eatbid/contracts/api/v1/intake';
+import { intakeFeedGroupRows, type IntakeTodayKind } from '@eatbid/contracts/api/v1/intake';
 
 import { intakePoll, queryFreshness, queryKeep } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
-import { getIntakeOpeningsWith } from './get-intake-openings';
 import { getIntakeMarksWith, getIntakeStatusWith } from './get-intake-status';
 import { listTodayIntakeWith } from './list-today-intake';
 import {
-  countTodayItemsWith,
-  listRecentNoticesWith,
-  listRecentResultsWith,
-  rankTodayWinnersWith,
-  type RecentNoticesInput
-} from './read-today-intake';
+  getIntakeRegionCountsWith,
+  listIntakeFeedGroupWith,
+  listIntakeFeedWith,
+  type IntakeFeedGroupInput,
+  type IntakeFeedInput
+} from './read-national-board';
+import { rankTodayWinnersWith } from './read-today-winners';
 
 const ALL_SIDOS = 'all';
 
@@ -32,12 +32,11 @@ export const intakeQueryKeys = {
     [...intakeQueryKeys.today(kind, sido), 'run', runId, cursor ?? 'first'] as const,
   /** 홈의 전국 칸이다. 표지는 묻는 칸이 달라 `status`와 key를 나눈다. */
   marks: () => [...intakeQueryKeys.all(), 'marks'] as const,
-  openings: () => [...intakeQueryKeys.all(), 'openings'] as const,
-  recentNotices: ({ sido, item, q }: RecentNoticesInput) =>
-    [...intakeQueryKeys.all(), 'recent', 'notices', sido ?? ALL_SIDOS, item, q.trim()] as const,
-  recentResults: (sido: string | null) =>
-    [...intakeQueryKeys.all(), 'recent', 'results', sido ?? ALL_SIDOS] as const,
-  itemCounts: () => [...intakeQueryKeys.all(), 'item-counts'] as const,
+  regions: () => [...intakeQueryKeys.all(), 'regions'] as const,
+  feed: ({ kind, sido, sigungus }: IntakeFeedInput) =>
+    [...intakeQueryKeys.all(), 'feed', kind, sido ?? ALL_SIDOS, sigungus] as const,
+  feedGroup: ({ arrivedAt, ...input }: IntakeFeedGroupInput, after: string) =>
+    [...intakeQueryKeys.feed(input), 'group', arrivedAt, after] as const,
   winners: () => [...intakeQueryKeys.all(), 'winners'] as const
 };
 
@@ -57,34 +56,38 @@ function createNationalQueries(request: ContractRequest) {
         refetchOnWindowFocus: 'always'
       });
     },
-    openings() {
+    regions() {
       return queryOptions({
-        queryKey: intakeQueryKeys.openings(),
-        queryFn: ({ signal }) => getIntakeOpeningsWith(request, { signal }),
+        queryKey: intakeQueryKeys.regions(),
+        queryFn: ({ signal }) => getIntakeRegionCountsWith(request, { signal }),
         staleTime: queryFreshness.intakeToday
       });
     },
-    /** 거름을 바꾸는 동안 앞 목록을 둔다. 빈 판으로 깜빡이지 않는다. */
-    recentNotices(input: RecentNoticesInput) {
-      return queryOptions({
-        queryKey: intakeQueryKeys.recentNotices(input),
-        queryFn: ({ signal }) => listRecentNoticesWith(request, { ...input, signal }),
+    /** 들어온 시각이 늦은 묶음부터 쪽마다 잇는다. 조건을 바꾸는 동안 앞 목록을 둔다. 빈 판으로 깜빡이지 않는다. */
+    feed(input: IntakeFeedInput) {
+      return infiniteQueryOptions({
+        queryKey: intakeQueryKeys.feed(input),
+        queryFn: ({ pageParam, signal }) =>
+          listIntakeFeedWith(request, input, { before: pageParam, signal }),
+        initialPageParam: null as string | null,
+        getNextPageParam: (last) => last.before,
         placeholderData: keepPreviousData,
         staleTime: queryFreshness.intakeToday
       });
     },
-    recentResults(sido: string | null) {
-      return queryOptions({
-        queryKey: intakeQueryKeys.recentResults(sido),
-        queryFn: ({ signal }) => listRecentResultsWith(request, { sido, signal }),
-        placeholderData: keepPreviousData,
-        staleTime: queryFreshness.intakeToday
-      });
-    },
-    itemCounts() {
-      return queryOptions({
-        queryKey: intakeQueryKeys.itemCounts(),
-        queryFn: ({ signal }) => countTodayItemsWith(request, { signal }),
+    /** 묶음 하나의 나머지 줄이다. `더 보기`를 눌렀을 때만 읽는다. */
+    feedGroup(input: IntakeFeedGroupInput, after: string) {
+      return infiniteQueryOptions({
+        queryKey: intakeQueryKeys.feedGroup(input, after),
+        queryFn: ({ pageParam, signal }) =>
+          listIntakeFeedGroupWith(request, input, { after: pageParam, signal }),
+        initialPageParam: after,
+        getNextPageParam: (last) => {
+          const lastRow = last?.rows.at(-1);
+          return last === null || last.rows.length < intakeFeedGroupRows
+            ? null
+            : (lastRow?.auctionAttemptId ?? null);
+        },
         staleTime: queryFreshness.intakeToday
       });
     },

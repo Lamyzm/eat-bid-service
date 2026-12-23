@@ -1,0 +1,97 @@
+/** @module 책임: 새 공고와 결과가 섞인 목록을 고른 조건으로 읽고, 끝에 닿으면 더 이른 묶음을 잇는다. 읽은 갈래의 build가 바뀌면 다시 읽는다. */
+'use client';
+
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+
+import {
+  intakeQueries,
+  WHOLE_FEED,
+  type IntakeFeedGroup,
+  type IntakeFeedInput,
+  type IntakeFeedPage
+} from '@/api/intake';
+
+import { useRereadWhenBehind } from '@/app/(workspace)/home/_hooks/use-build-read';
+import type { BuiltRead } from '@/app/(workspace)/home/_utils/intake-mark';
+import { kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
+import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
+
+export interface FeedRead {
+  /** 이 묶음들이 걸린 조건이다. 조건을 바꾸는 동안에는 앞 조건이다. */
+  readonly asked: IntakeFeedInput;
+  /** 늦게 들어온 묶음부터다. 섞인 차례는 서버가 정한다. */
+  readonly groups: readonly IntakeFeedGroup[];
+  readonly today: string;
+}
+
+/** 더 이른 묶음을 받는 자리다. */
+export interface EarlierGroups {
+  readonly state: 'idle' | 'loading' | 'failed';
+  readonly load: () => void;
+}
+
+export interface FeedState {
+  readonly read: ReadState<FeedRead>;
+  /** 더 이른 묶음이 없으면 null이다. */
+  readonly earlier: EarlierGroups | null;
+}
+
+function builtOf({ asked, meta }: IntakeFeedPage): BuiltRead {
+  const notices = meta.lineage.notices.buildId;
+  const results = meta.lineage.results.buildId;
+  switch (asked.kind) {
+    case null:
+      return { asOf: meta.asOf, builds: { notices, results } };
+    case 'notices':
+      return { asOf: meta.asOf, builds: { notices } };
+    case 'results':
+      return { asOf: meta.asOf, builds: { results } };
+  }
+}
+
+export function useFeed(input: IntakeFeedInput): FeedState {
+  const options = intakeQueries.feed(input);
+  const query = useInfiniteQuery(options);
+  const { data, isError, isPlaceholderData, refetch, fetchNextPage } = query;
+  const first = data?.pages[0];
+  useRereadWhenBehind(
+    options.queryKey,
+    first === undefined || isPlaceholderData ? null : builtOf(first),
+    refetch
+  );
+  const load = useCallback(() => void fetchNextPage({ cancelRefetch: false }), [fetchNextPage]);
+  if (first === undefined)
+    return {
+      read: isError ? { kind: 'failed', retry: () => void refetch() } : { kind: 'pending' },
+      earlier: null
+    };
+  return {
+    read: {
+      kind: 'ready',
+      value: {
+        asked: first.asked,
+        groups: data?.pages.flatMap(({ groups }) => groups) ?? [],
+        today: kstDayOf(first.meta.asOf)
+      },
+      refreshing: isPlaceholderData
+    },
+    earlier:
+      query.hasNextPage && !isPlaceholderData
+        ? {
+            state: query.isFetchingNextPage
+              ? 'loading'
+              : query.isFetchNextPageError
+                ? 'failed'
+                : 'idle',
+            load
+          }
+        : null
+  };
+}
+
+/** 칸에 손이 가면 펼친 첫 목록을 미리 읽는다. */
+export function usePrepareFeed(): () => void {
+  const client = useQueryClient();
+  return () => void client.prefetchInfiniteQuery(intakeQueries.feed(WHOLE_FEED));
+}

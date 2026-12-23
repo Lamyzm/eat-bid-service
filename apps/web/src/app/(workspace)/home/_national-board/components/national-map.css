@@ -1,0 +1,112 @@
+/* 전국 현황판의 시도 지도와 이름표다(#1182). 접힌 칸과 펼친 판이 같은 틀을 쓴다. 틀은 자리 안에서 가장 크게 서고, 이름표 글자는 지도 폭을 따르되 12px보다 작아지지
+   않는다. 색은 칸 색(`--tile-*`)만 쓴다. */
+@layer components {
+  [data-slot='sido-area'] {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    place-items: center;
+    container: sido-area / size;
+    /* 섬만 있는 양옆은 판의 여백에 걸쳐도 된다. 좁은 창에서 그만큼 지도가 커진다. */
+    margin-inline: -0.75rem -0.5rem;
+  }
+  [data-slot='sido-frame'] {
+    position: relative;
+    width: min(100cqw, 100cqh * 384 / 631);
+  }
+  /* 좌표판 왼쪽의 빈 바다를 틀 밖으로 밀어낸다(`sido-spots.ts`의 `MAP_FRAME`). 남해의 섬이 틀을 조금 넘어도 자르지 않는다. */
+  [data-slot='sido-frame'] > .sido-map {
+    position: absolute;
+    top: 0;
+    left: var(--canvas-left);
+    width: var(--canvas-width);
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    overflow: visible;
+  }
+  /* 빈 바다를 눌러도 아무 일이 없다. 도형과 이름표만 누름을 받는다. */
+  [data-slot='sido-labels'] {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    container: sido-labels / inline-size;
+  }
+  /* 짙은 시도 위에서도 읽히게 글자에 판 색 테두리를 두른다. 그림자로 그린다 — 크롬 109(ADR 0126)는 글자 테두리(`-webkit-text-stroke`)를 글자 위에 그려 글이
+     묻힌다. */
+  [data-slot='sido-labels'] > span {
+    position: absolute;
+    translate: -50% -50%;
+    color: var(--tile-ink);
+    font-size: max(0.75rem, 4.05cqw);
+    line-height: 1.12;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-align: center;
+    text-shadow:
+      0.11em 0 var(--eb-panel),
+      -0.11em 0 var(--eb-panel),
+      0 0.11em var(--eb-panel),
+      0 -0.11em var(--eb-panel),
+      0.08em 0.08em var(--eb-panel),
+      0.08em -0.08em var(--eb-panel),
+      -0.08em 0.08em var(--eb-panel),
+      -0.08em -0.08em var(--eb-panel);
+    white-space: nowrap;
+  }
+  [data-slot='sido-labels'] b {
+    display: block;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  /* 좁은 지도에서 옆 이름표와 겹치는 시도는 타일에 보일 때와 초점이 있을 때만 이름이 선다. */
+  @container sido-labels (width < 14.5rem) {
+    [data-slot='sido-labels'] > span[data-crowded]:not([data-look], [data-focused]) {
+      display: none;
+    }
+    [data-slot='sido-labels'] > span[data-crowded] {
+      z-index: 1;
+    }
+  }
+  /* 더 좁으면 두 줄 이름표가 위아래로 닿는다. 건수는 빼고 이름만 세운다. */
+  @container sido-labels (width < 11.75rem) {
+    [data-slot='sido-labels'] > span > b {
+      display: none;
+    }
+  }
+  /* 고르는 지도에서는 이름표도 누른다. 이름표가 덮은 자리의 도형은 옆 시도일 수 있다(서울 이름표 아래는 대부분 경기다). */
+  [data-slot='sido-labels'][data-pickable] > span {
+    cursor: pointer;
+    pointer-events: auto;
+    transition: opacity 150ms;
+  }
+  [data-slot='sido-labels'][data-pickable] > span:hover:not([data-picked]) {
+    opacity: 0.8;
+  }
+  /* 고른 시도의 이름표는 짙은 판에 흰 글자다. 세종처럼 이름표보다 작은 시도는 테두리만으로 고른 것이 보이지 않는다. */
+  [data-slot='sido-labels'] > span[data-picked] {
+    z-index: 1;
+    border-radius: 0.2em;
+    background-color: var(--tile-ink);
+    box-shadow: 0 0 0 0.15em var(--tile-ink);
+    color: var(--eb-panel);
+    text-shadow: none;
+  }
+  [data-slot='sido-labels'] > span[data-focused] {
+    z-index: 1;
+    border-radius: 0.25rem;
+    outline: 2px solid var(--eb-ink-1);
+    outline-offset: 1px;
+  }
+  [data-slot='sido-labels'] > span[data-focused]:not([data-picked]) {
+    background-color: var(--eb-panel);
+  }
+  /* 고른 판과 초점 고리는 둘 다 짙어 붙으면 하나로 보인다. 사이에 바탕색 테를 둔다. */
+  [data-slot='sido-labels'] > span[data-focused][data-picked] {
+    box-shadow:
+      0 0 0 0.15em var(--tile-ink),
+      0 0 0 calc(0.15em + 2px) var(--eb-panel);
+    outline-offset: calc(0.15em + 2px);
+  }
+}

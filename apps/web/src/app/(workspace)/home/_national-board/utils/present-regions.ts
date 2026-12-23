@@ -1,0 +1,185 @@
+/**
+ * @module 책임: 공고지역별 건수 응답을 지도의 시도, 시군구 타일, 고른 지역의 이름과 개찰 진행으로 바꾼다. 수는 서버가 센 것을 더하기만 하고, 번역하지 못한 지역의
+ * 건수는 `지역 미표시`로 남긴다. 지역은 학교가 있는 공고지역이다(참가제한지역이 아니다, AGENTS 6).
+ */
+import type { IntakeRegionCounts, IntakeRegionsV1Response } from '@/api/intake';
+
+import { comingDayName, kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
+import { formatCount } from '@/shared/lib/number-format';
+
+import { heatOf, tileHeatOf, type TileHeat } from './heat';
+import { newsCount, type NewsKind } from './news';
+import type { RegionPick } from './region-pick';
+import { seatSigungus, type Seat } from './sigungu-seats';
+
+type SidoWire = IntakeRegionsV1Response['sidos'][number];
+
+const UNKNOWN_REGION = '지역 미표시';
+
+/** 원천의 시군구 이름에는 앞뒤 빈칸이 섞여 있다. */
+function nameOf(reference: { readonly label: string | null }): string {
+  return reference.label?.trim() ?? UNKNOWN_REGION;
+}
+
+export interface SidoView {
+  /** 공고지역 시도의 code value id다. 목록을 거를 때 그대로 쓴다. */
+  readonly id: string;
+  readonly name: string;
+  readonly count: number;
+  readonly shapeKeys: readonly string[];
+  /** 지도 도형의 짙기다. */
+  readonly heat: number;
+}
+
+export function sidoViews({ sidos }: IntakeRegionsV1Response, kind: NewsKind): readonly SidoView[] {
+  const most = Math.max(0, ...sidos.map(({ counts }) => newsCount(counts, kind)));
+  return sidos.map(({ sido, shapeKeys, counts }) => {
+    const count = newsCount(counts, kind);
+    return {
+      id: sido.codeValueId,
+      name: nameOf(sido),
+      count,
+      shapeKeys,
+      heat: heatOf(count, most)
+    };
+  });
+}
+
+/**
+ * 처음 타일에 보일 시도다. 내가 넣은 공고가 가장 많은 시도이고, 넣은 기록이 없으면 오늘 소식이 가장 많은 시도다. 시도가 하나도 없으면 빈 글이라 타일이 비어
+ * 선다.
+ */
+export function openingLook(response: IntakeRegionsV1Response, home: string | null): string {
+  const views = sidoViews(response, 'all');
+  if (home !== null && views.some(({ id }) => id === home)) return home;
+  return views.toSorted((left, right) => right.count - left.count)[0]?.id ?? '';
+}
+
+export interface SigunguTile {
+  readonly id: string;
+  readonly name: string;
+  /** 타일에 쓰는 짧은 이름이다: `창원시` → `창원`. 두 글자 이름(`중구`)은 그대로다. */
+  readonly shortName: string;
+  readonly count: number;
+  readonly seat: Seat;
+  readonly heat: TileHeat;
+}
+
+export interface SigunguBoard {
+  readonly sidoName: string;
+  readonly columns: number;
+  readonly rows: number;
+  readonly tiles: readonly SigunguTile[];
+  /** 시군구를 읽지 못한 건수다. 타일의 합과 시도의 수가 다른 까닭이다. */
+  readonly unknown: number;
+}
+
+function shortNameOf(name: string): string {
+  return name.length > 2 ? name.replace(/[시군구]$/u, '') : name;
+}
+
+const EMPTY_BOARD: SigunguBoard = {
+  sidoName: UNKNOWN_REGION,
+  columns: 1,
+  rows: 1,
+  tiles: [],
+  unknown: 0
+};
+
+export function sigunguBoard(
+  response: IntakeRegionsV1Response,
+  look: string,
+  kind: NewsKind
+): SigunguBoard {
+  const found = sidoOf(response, look);
+  if (found === null) return EMPTY_BOARD;
+  const { columns, rows, seats } = seatSigungus(found.sigungus.map(({ sigungu }) => sigungu.code));
+  const most = Math.max(0, ...found.sigungus.map(({ counts }) => newsCount(counts, kind)));
+  return {
+    sidoName: nameOf(found.sido),
+    columns,
+    rows,
+    unknown: newsCount(found.unknownSigungu, kind),
+    tiles: found.sigungus.flatMap(({ sigungu, counts }) => {
+      const seat = seats.get(sigungu.code);
+      if (seat === undefined) return [];
+      const count = newsCount(counts, kind);
+      const name = nameOf(sigungu);
+      return [
+        {
+          id: sigungu.codeValueId,
+          name,
+          shortName: shortNameOf(name),
+          count,
+          seat,
+          heat: tileHeatOf(count, most)
+        }
+      ];
+    })
+  };
+}
+
+function sidoOf({ sidos }: IntakeRegionsV1Response, id: string): SidoWire | null {
+  return sidos.find(({ sido }) => sido.codeValueId === id) ?? null;
+}
+
+const NAMED_SIGUNGUS = 2;
+
+/** 고른 지역의 이름이다: `전국`, `경남 전체`, `경남 김해시`, `경남 김해시, 창원시 외 2곳`. */
+export function pickedName(
+  response: IntakeRegionsV1Response,
+  { look, scope, sigungus }: RegionPick
+): string {
+  if (scope === 'nation') return '전국';
+  const found = sidoOf(response, look);
+  if (found === null) return UNKNOWN_REGION;
+  const sido = nameOf(found.sido);
+  if (sigungus.length === 0) return `${sido} 전체`;
+  const named = sigungus
+    .slice(0, NAMED_SIGUNGUS)
+    .map((id) => found.sigungus.find(({ sigungu }) => sigungu.codeValueId === id))
+    .map((held) => (held === undefined ? UNKNOWN_REGION : nameOf(held.sigungu)))
+    .join(', ');
+  const rest = sigungus.length - NAMED_SIGUNGUS;
+  return `${sido} ${named}${rest > 0 ? ` 외 ${formatCount(rest, '곳')}` : ''}`;
+}
+
+export type OpeningProgress =
+  | {
+      readonly kind: 'openings';
+      readonly openings: number;
+      /** 오늘 개찰 가운데 결과가 나온 수다. */
+      readonly opened: number;
+    }
+  /** 오늘 개찰이 없다. `next`는 다음 개찰일을 말하는 글이고, 두 주 안에 없거나 한 지역만 보고 있으면 null이다. */
+  | { readonly kind: 'none'; readonly next: string | null };
+
+export function openingProgress(
+  response: IntakeRegionsV1Response,
+  { look, scope, sigungus }: RegionPick
+): OpeningProgress {
+  const { totals, nextOpening, meta } = response;
+  if (scope === 'nation') {
+    if (totals.openings > 0) return progressOf([totals]);
+    const next =
+      nextOpening === null
+        ? null
+        : `다음 개찰은 ${comingDayName(nextOpening.day, kstDayOf(meta.asOf))} ${formatCount(nextOpening.openings)}이에요`;
+    return { kind: 'none', next };
+  }
+  const found = sidoOf(response, look);
+  if (found === null) return { kind: 'none', next: null };
+  return progressOf(
+    sigungus.length === 0
+      ? [found.counts]
+      : found.sigungus
+          .filter(({ sigungu }) => sigungus.includes(sigungu.codeValueId))
+          .map(({ counts }) => counts)
+  );
+}
+
+function progressOf(counts: readonly IntakeRegionCounts[]): OpeningProgress {
+  const openings = counts.reduce((sum, count) => sum + count.openings, 0);
+  const opened = counts.reduce((sum, count) => sum + count.opened, 0);
+  return openings === 0 ? { kind: 'none', next: null } : { kind: 'openings', openings, opened };
+}

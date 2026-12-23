@@ -1,0 +1,154 @@
+/* 전국 현황판의 배치다(#1182, 시안 2026-12-24 `전국 현황판`). 지도와 타일 자체의 모습은 `national-map.css`·`sigungu-tiles.css`가, 오른쪽 목록은 `feed.css`가
+   갖는다. 창이 아니라 놓인 자리를 재므로 휴대폰과 낮은 창에서도 같은 규칙이다. */
+/* 이 파일은 globals.css와 따로 컴파일되므로 `short`를 토큰에서 읽는다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ── 접힌 칸: 숫자 둘이 나란히 서고, 옆으로 밀려나도 그대로 남는다. ── */
+  [data-slot='national-counts'] {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+    margin-top: 0.5rem;
+  }
+  [data-slot='national-counts'] [data-slot='tile-number'] {
+    margin-top: 0;
+  }
+  /* 휴대폰에서는 이름을 숫자 옆에 놓아 지도에 높이를 준다. 지도 폭이 190px은 되어야 두 줄 이름표가 서로 닿지 않는다. */
+  @variant max-lg {
+    [data-slot='national-counts'] {
+      margin-top: 0;
+    }
+    [data-slot='national-counts'] > div {
+      display: flex;
+      align-items: baseline;
+      gap: 0.375rem;
+    }
+    [data-slot='national-counts'] [data-slot='tile-number'] {
+      font-size: 2.125rem;
+    }
+  }
+
+  /* ── 펼친 판: 왼쪽 지도, 오른쪽 목록. 받는 동안의 뼈대도 같은 폭에 선다. ── */
+  @media (width >= 1024px), ((width >= 640px) and (height < 576px)) {
+    [data-tile='national'] [data-slot='tile-full'] {
+      grid-template-columns: minmax(0, 1fr) min(36.25rem, 44%);
+    }
+  }
+  @variant short {
+    [data-tile='national'] [data-slot='tile-full'] {
+      grid-template-columns: minmax(0, 1fr) min(27.75rem, 44%);
+    }
+  }
+  /* 휴대폰은 지도 대신 고르기와 한 줄 타일이라 왼쪽 판의 높이가 정해져 있다. */
+  @variant max-lg {
+    @media (width < 640px), (height >= 576px) {
+      [data-tile='national'] [data-slot='tile-full'] {
+        grid-template-rows: 17rem minmax(0, 1fr);
+      }
+    }
+  }
+  [data-tile='national'] [data-slot='tile-sheet-head'] {
+    border-bottom: 1px solid var(--eb-line);
+  }
+  [data-tile='national'] [data-slot='tile-sheet-head'] > h3 {
+    font-size: 1.25rem;
+  }
+
+  [data-slot='national-maps'] {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+  }
+  [data-slot='sido-picker'] {
+    display: none;
+  }
+  [data-slot='sigungu-picker'] {
+    display: contents;
+  }
+  [data-slot='sigungu-tiles'][data-slot] {
+    grid-column: 1 / -1;
+    align-self: start;
+  }
+  [data-slot='map-head'] {
+    display: flex;
+    min-width: 0;
+    flex: none;
+    align-items: center;
+    gap: 0.625rem;
+  }
+  [data-slot='collected-note'] {
+    flex: none;
+    line-height: 1.5rem;
+  }
+
+  /* 지도와 타일이 나란히 설 만한 자리다. 볼 소식 단추는 칸 제목과 한 줄에 선다. */
+  @container tile-side (width >= 24rem) and (height >= 24rem) {
+    [data-slot='national-maps'] {
+      grid-template: minmax(0, 1fr) / minmax(0, 45fr) minmax(0, 55fr);
+      align-items: stretch;
+      gap: 0.625rem;
+    }
+    [data-slot='sigungu-tiles'][data-slot] {
+      align-self: stretch;
+    }
+    [data-slot='sido-picker'],
+    [data-slot='sigungu-picker'] {
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    [data-slot='map-head'] {
+      height: 2.25rem;
+    }
+  }
+}
+
+/* 큰 창에서는 제목 줄의 여백을 줄여 지도에 높이를 준다. 제목은 볼 소식 단추와 가운데를 맞춘다. 공용 틀의 여백이 창마다 달라 이름을 하나 더 적어 이긴다. */
+@layer components {
+  @variant lg {
+    [data-tile='national'][data-expanded] [data-slot='tile-full'] > [data-slot='tile-side'] {
+      --tile-side-end: 0.375rem;
+      gap: 0.375rem;
+      padding: 0.625rem 0.5rem var(--tile-side-end) 1.375rem;
+    }
+    [data-slot='board-tile'][data-tile='national'][data-expanded] [data-slot='tile-title'] {
+      top: 1.375rem;
+      left: 1.375rem;
+    }
+  }
+}
+
+/* 공용 부품(ToggleGroup·Select)이 스스로 거는 배치를 바꾸는 규칙이다. 같은 층에서 이름을 한 번 더 적어 이긴다. */
+@layer utilities {
+  div[data-slot='news-picker'][data-slot] {
+    width: auto;
+    flex: none;
+    gap: 0.125rem;
+    border-radius: 0.875rem;
+    background-color: var(--eb-tile-open);
+    padding: 0.25rem;
+  }
+  @container tile-side (width >= 24rem) and (height >= 24rem) {
+    div[data-slot='news-picker'][data-slot] {
+      align-self: flex-end;
+    }
+    [data-slot='national-maps'] > [data-slot='select-trigger'] {
+      display: none;
+    }
+  }
+  /* 1024 폭에서는 단추의 양옆 여백을 줄여 칸 제목과 한 줄에 서게 한다. */
+  @container tile-side (width < 30rem) and (height >= 24rem) {
+    [data-slot='news-picker'] > button {
+      padding-inline: 0.625rem;
+    }
+  }
+}

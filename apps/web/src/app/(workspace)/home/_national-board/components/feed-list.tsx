@@ -1,0 +1,131 @@
+/**
+ * @module 책임: 새 공고와 결과가 섞인 목록 하나를 그린다. 맨 위를 보고 있으면 새 묶음이 위에 붙고, 읽는 중이면 `새로 들어온 N건 보기` 단추 뒤에서 기다려 보던 줄이
+ * 밀리지 않는다.
+ */
+'use client';
+
+import { useLayoutEffect, useRef } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+import { formatCount } from '@/shared/lib/number-format';
+import { Button } from '@/shared/ui/button';
+import { ReadFailure } from '@/shared/ui/empty-state';
+import { Skeleton } from '@/shared/ui/skeleton';
+
+import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
+import type { EarlierGroups, FeedRead, FeedState } from '../hooks/use-feed';
+import { useHeldGroups } from '../hooks/use-held-groups';
+import { groupKey } from '../utils/present-feed';
+import { FeedEnd } from './feed-end';
+import { FeedGroup } from './feed-group';
+import './feed.css';
+
+const SCROLL = '[data-slot=tile-sheet-scroll]';
+
+export function FeedList({ read, earlier }: FeedState) {
+  const area = useRef<HTMLDivElement>(null);
+  const scope = scopeOf(read);
+  useTopOnNewScope(area, scope);
+  return (
+    <div ref={area} data-slot='feed'>
+      {read.kind === 'pending' ? (
+        <FeedSkeleton />
+      ) : read.kind === 'failed' ? (
+        <ReadFailure subject='오늘 소식' onRetry={read.retry} />
+      ) : (
+        <HeldFeed key={scope} read={read.value} refreshing={read.refreshing} earlier={earlier} />
+      )}
+    </div>
+  );
+}
+
+function scopeOf(read: ReadState<FeedRead>): string | null {
+  if (read.kind !== 'ready') return null;
+  const { kind, sido, sigungus } = read.value.asked;
+  return [kind, sido, ...sigungus].join('/');
+}
+
+/** 조건을 바꾼 목록은 맨 위부터 보인다. 공고에 다녀왔을 때는 같은 목록이라 보던 자리에 그대로 둔다. */
+function useTopOnNewScope(
+  area: { readonly current: HTMLElement | null },
+  scope: string | null
+): void {
+  const last = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (scope === null || scope === last.current) return;
+    if (last.current !== null) area.current?.closest(SCROLL)?.scrollTo({ top: 0 });
+    last.current = scope;
+  }, [area, scope]);
+}
+
+function HeldFeed({
+  read: { asked, groups, today },
+  refreshing,
+  earlier
+}: {
+  readonly read: FeedRead;
+  /** 조건을 바꿔 새 목록을 받는 중이다. */
+  readonly refreshing: boolean;
+  readonly earlier: EarlierGroups | null;
+}) {
+  const { shown, waiting, added, showWaiting, topRef, listRef, hover } = useHeldGroups(groups);
+  const arrived = waiting > 0 ? waiting : added;
+  return (
+    <div
+      ref={listRef}
+      data-live-region
+      aria-busy={refreshing}
+      className={cn('transition-opacity', refreshing && 'opacity-60')}
+      {...hover}
+    >
+      <div ref={topRef} aria-hidden className='h-px' />
+      {/* 알림 자리는 그대로 두고 글만 새로 만든다. 자리째 새로 생기면 읽기 도구가 처음부터 든 글을 읽지 않는다. */}
+      <p role='status' className='sr-only'>
+        <span key={groups[0]?.arrivedAt}>
+          {arrived === 0 ? '' : `새로 들어온 ${formatCount(arrived)}`}
+        </span>
+      </p>
+      {waiting > 0 ? (
+        <div data-slot='feed-waiting'>
+          <Button
+            variant='default'
+            size='md'
+            className='rounded-full shadow-md'
+            onClick={(event) => {
+              showWaiting();
+              const scroll = event.currentTarget.closest<HTMLElement>(SCROLL);
+              scroll?.scrollTo({ top: 0 });
+              scroll?.focus({ preventScroll: true });
+            }}
+          >
+            새로 들어온 {formatCount(waiting)} 보기
+          </Button>
+        </div>
+      ) : null}
+      {shown.length === 0 ? (
+        <p className='px-5 py-6 text-control text-ink-3'>아직 없어요</p>
+      ) : (
+        shown.map((group) => (
+          <FeedGroup key={groupKey(group)} group={group} asked={asked} today={today} />
+        ))
+      )}
+      {earlier === null ? null : <FeedEnd {...earlier} />}
+    </div>
+  );
+}
+
+function FeedSkeleton() {
+  return (
+    <div aria-busy='true' data-slot='feed-group'>
+      <div data-slot='feed-group-head'>
+        <Skeleton className='h-6 w-32' />
+      </div>
+      {[0, 1, 2, 3, 4, 5].map((row) => (
+        <div key={row} data-slot='feed-row'>
+          <Skeleton className='h-5 w-3/5' />
+          <Skeleton className='mt-1.5 h-4 w-2/5' />
+        </div>
+      ))}
+    </div>
+  );
+}
