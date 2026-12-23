@@ -1,11 +1,12 @@
 /**
  * @module 책임: 집계 화면이 고른 공고 몇 건을 장부와 같은 값으로 펼치는 일 — 고른 공고 id만 장부 사실로 읽고, 장부 합치기(`candidatesOf`)로
- * 사업장 줄을 만든 뒤 공고마다 묶기 — 을 소유한다. 낙찰 업체 순위의 `고른 업체의 낙찰 공고`(#1242)와 값 방식 집계의 `놓친 공고`(#1241)가 쓴다.
+ * 사업장 줄을 만든 뒤 공고마다 묶기 — 을 소유한다. 낙찰 업체 순위의 `고른 업체의 낙찰 공고`(#1242), 값 방식 집계의 `놓친 공고`(#1241), 결과
+ * 공고 목록의 줄과 찾기(#1244)가 쓴다.
  *
  * 집계는 결과 기간 셈 칸에서 공고를 고르고, 표의 값(하한·낙찰 값·낙찰 업체·내 값·결과)은 여기서 장부 읽기로 낸다 — 표와 장부가 같은 공고에서
  * 다른 값을 보이지 않게 한다.
  */
-import type { Money, Temporal } from "@eatbid/domain";
+import type { BidRate, Money, Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
 import type { AuctionLedgerFactRecord, AuctionLedgerWindow } from "./auction-ledger-reader";
@@ -21,10 +22,15 @@ export interface LedgerAuctionRecord {
   readonly openedAt: Temporal.Instant;
   readonly organizationId: bigint;
   readonly organizationLabel: string | null;
+  /** 공고 제목·공고번호다. 결과 공고 목록의 찾기가 읽는다. */
+  readonly title: string | null;
+  readonly displayBidNo: string | null;
   readonly itemLabel: string | null;
   /** 명단 줄 수다. 명단을 관측하지 못했으면 0이 아니라 null이다. */
   readonly bidderCount: number | null;
   readonly baseAmount: Money;
+  /** 하한율(예정가격 대비 %)이다. 관측하지 못했으면 null이다. */
+  readonly floorRate: BidRate | null;
   readonly floor: LedgerValue | null;
   /** 낙찰 값이다. 결과가 낙찰이 아니면 null이다. */
   readonly winning: LedgerValue | null;
@@ -73,9 +79,12 @@ function ledgerAuctionsOf(
       openedAt: row.openedAt,
       organizationId: row.organizationId,
       organizationLabel: row.organizationLabel,
+      title: row.title,
+      displayBidNo: row.displayBidNo,
       itemLabel: fact?.itemLabel ?? null,
       bidderCount: fact?.rosterObserved === true ? row.bidderCount : null,
       baseAmount: row.baseAmount,
+      floorRate: row.floorRate,
       floor: row.floor,
       winning: row.outcome.state === "awarded" ? row.outcome.winning : null,
       winner: roundWinnerOf({ winnerParty: first.winnerOf }, row.outcome) ?? null,

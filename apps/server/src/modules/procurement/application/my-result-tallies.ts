@@ -5,6 +5,9 @@
  * 줄은 결과 장부의 줄 규칙(명단 줄과 확장 관측 줄을 (공고, 사업장) 하나로 합침, `mergedLedgerRowsOf`)으로, 결과 말은 장부와 같은
  * `ledgerResultOf`·`myAuctionLedgerResultOf`로, 다시 계산한 값은 장부 `include=replay`와 같은 `readReplayValues`로 고른다. 그래서 같은 달이면
  * 장부의 결과 칩과 같은 숫자가 나온다.
+ *
+ * 읽기는 두 단계다(#1244). 사실과 줄(`readRows`)을 먼저 읽고, 다시 계산한 값은 칸을 만들 때(`readTallies`) 읽는다 — 결과 공고 목록은 거름이 없으면
+ * 쪽에 든 공고의 값만 묻는다. 한 번에 다 읽는 `read`는 두 단계를 잇기만 한다.
  */
 import { Temporal, type Clock, type Money } from "@eatbid/domain";
 
@@ -23,7 +26,7 @@ import {
   type ReplayValuesRecord,
 } from "./auction-ledger-replay";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
-import { ledgerResultOf, ledgerRoundRowFacts, roundWinnerOf, type LedgerOwnBid } from "./auction-ledger-row";
+import { ledgerFloorOf, ledgerResultOf, ledgerRoundRowFacts, roundWinnerOf, type LedgerOutcome, type LedgerOwnBid, type LedgerValue } from "./auction-ledger-row";
 import { monthWindow, partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
 import { mergedLedgerRowsOf } from "./my-auction-ledger-candidates";
 import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
@@ -65,12 +68,19 @@ interface SnapshotRead {
   readonly observed: readonly ObservedLedgerRoundRecord[];
 }
 
-interface ResultRow {
+/** 사실에서 편 줄 하나다. 다시 계산한 값은 아직 없다 — `readTallies`가 고른 공고만 묻는다. */
+export interface ResultRow {
   readonly month: KstMonth;
   readonly day: KstDate;
+  readonly openedAt: Temporal.Instant;
   readonly auctionAttemptId: bigint;
   readonly registeredBusinessId: bigint;
   readonly result: MyAuctionLedgerResult;
+  /** 이 사업장의 투찰이다(장부 `own`). 확장 관측 줄은 명단에 이 업체 줄이 없어 null이다. */
+  readonly own: LedgerOwnBid | null;
+  /** 이 공고 하한과 낙찰 값이다(장부 `floor`·`outcome.winning`). 회차의 사실이라 같은 공고의 줄은 모두 같다. */
+  readonly floor: LedgerValue | null;
+  readonly winning: LedgerValue | null;
   /** 실제로 낙찰했을 때 낸 금액이다. 홈의 낙찰 금액 합이 쓴다. */
   readonly wonAmount: Money | null;
   readonly winnerPartyId: bigint | null;
@@ -78,6 +88,13 @@ interface ResultRow {
   readonly partyFact: (Pick<LedgerResultFactRecord, "auctionAttemptId" | "floorRate" | "baseAmount" | "openedAt"> & {
     readonly supplierPartyId: bigint;
   }) | null;
+}
+
+/** 사실 읽기 한 번의 결과다. 칸은 `readTallies`가 만든다. */
+export interface MyResultRowsRecord {
+  readonly selected: readonly MyLedgerBusiness[];
+  readonly roundSummaryBuildId: bigint | null;
+  readonly rows: readonly ResultRow[];
 }
 
 export class MyResultTallyReader {
@@ -91,6 +108,11 @@ export class MyResultTallyReader {
   ) {}
 
   async read(snapshot: UnitOfWork, input: MyResultTallyInput): Promise<MyResultTallyRecord> {
+    return this.readTallies(await this.readRows(snapshot, input), { withModels: input.withModels === true, replayFor: "all" });
+  }
+
+  /** 사실과 줄만 읽는다. 다시 계산한 값은 읽지 않는다. 소유 판정(403)은 여기서 먼저 한다. */
+  async readRows(snapshot: UnitOfWork, input: MyResultTallyInput): Promise<MyResultRowsRecord> {
     const read = await snapshot.run((handle) => this.readSnapshot(handle, input));
     const rows = mergedLedgerRowsOf<LedgerResultFactRecord, ResultRow>({
       ...read,
@@ -99,9 +121,13 @@ export class MyResultTallyReader {
         return {
           month: kstMonthOf(fact.openedAt),
           day: kstDateOf(fact.openedAt),
+          openedAt: fact.openedAt,
           auctionAttemptId: fact.auctionAttemptId,
           registeredBusinessId,
           result: myAuctionLedgerResultOf({ outcome, own }, fact.rosterObserved),
+          own,
+          floor: ledgerFloorOf(fact),
+          winning: winningOf(outcome),
           wonAmount: wonAmountOf(own),
           // 명단 줄의 낙찰 업체 후보는 결과가 낙찰일 때만 낙찰 업체다 — 장부 줄과 같은 판정이다.
           winnerPartyId: roundWinnerOf({ winnerParty: partyOf(fact.winnerPartyId) }, outcome)?.supplierPartyId ?? null,
@@ -111,9 +137,13 @@ export class MyResultTallyReader {
       observedRow: ({ registeredBusinessId, round }, party) => ({
         month: kstMonthOf(round.openedAt),
         day: kstDateOf(round.openedAt),
+        openedAt: round.openedAt,
         auctionAttemptId: round.auctionAttemptId,
         registeredBusinessId,
         result: myAuctionLedgerResultOf(ledgerRoundRowFacts(round), round.rosterObserved),
+        own: null,
+        floor: ledgerFloorOf(round),
+        winning: winningOf(ledgerRoundRowFacts(round).outcome),
         // 관측 줄은 명단에 이 업체 줄이 없어 내 값이 없다(`ledgerRoundRowFacts`의 `own`은 늘 null).
         wonAmount: null,
         winnerPartyId: roundWinnerOf({ winnerParty: round.winnerParty }, ledgerRoundRowFacts(round).outcome)?.supplierPartyId ?? null,
@@ -121,19 +151,38 @@ export class MyResultTallyReader {
         partyFact: party === null ? null : { ...round, supplierPartyId: party },
       }),
     });
-    const replay = await readReplayValues(this.replay, rows.flatMap((row) => row.partyFact === null ? [] : [row.partyFact]));
+    return { selected: read.selected, roundSummaryBuildId: read.roundSummaryBuildId, rows };
+  }
+
+  /**
+   * 다시 계산한 값을 읽어(재생 성적 SQL) 줄을 칸에 담는다. `replayFor`가 `"all"`이면 모든 공고, 공고 집합이면 그 공고만 묻는다. 묻지 않은 공고의
+   * 값은 계산 전으로 남는다 — 그래서 집합으로 부른 칸의 재생 숫자(`figures().replay`, 방식 비교)는 물은 공고만 센 것이고, 부르는 쪽은 그 칸에서
+   * 물은 공고만 읽는다(결과 공고 목록). `withModels`면 방식마다의 값도 담는다(같은 읽기에서 고른다).
+   */
+  async readTallies(
+    read: MyResultRowsRecord,
+    options: { readonly withModels?: boolean; readonly replayFor: "all" | ReadonlySet<bigint> },
+  ): Promise<MyResultTallyRecord> {
+    const { replayFor } = options;
+    const asked = (row: ResultRow) => replayFor === "all" || replayFor.has(row.auctionAttemptId);
+    const replay = await readReplayValues(this.replay, read.rows.flatMap((row) => row.partyFact !== null && asked(row) ? [row.partyFact] : []));
     const tallies = new ResultTallies();
-    for (const row of rows) {
+    for (const row of read.rows) {
+      const valued = row.partyFact !== null && asked(row);
       tallies.add({
         month: row.month,
         day: row.day,
+        openedAt: row.openedAt,
         auctionAttemptId: row.auctionAttemptId,
         registeredBusinessId: row.registeredBusinessId,
         result: row.result,
-        replay: replayOf(row, replay.values),
+        own: row.own,
+        floor: row.floor,
+        winning: row.winning,
+        replay: valued ? replayOf(row, replay.values) : REPLAY_NOT_COMPUTED,
         wonAmount: row.wonAmount,
         winnerPartyId: row.winnerPartyId,
-        ...(input.withModels === true && row.partyFact !== null ? { models: modelsOf(row.partyFact, replay.read) } : {}),
+        ...(options.withModels === true && row.partyFact !== null ? { models: valued ? modelsOf(row.partyFact, replay.read) : NO_MODELS } : {}),
       });
     }
     return { selected: read.selected, tallies, roundSummaryBuildId: read.roundSummaryBuildId, replayBuild: replay.build };
@@ -163,6 +212,14 @@ function partyOf(winnerPartyId: bigint | null | undefined): AuctionLedgerFactRec
   if (winnerPartyId === undefined) return undefined;
   return winnerPartyId === null ? null : { supplierPartyId: winnerPartyId, label: null };
 }
+
+/** 결과가 낙찰일 때의 낙찰 값이다. 유찰·판정 불가는 null이다. */
+function winningOf(outcome: LedgerOutcome): LedgerValue | null {
+  return outcome.state === "awarded" ? outcome.winning : null;
+}
+
+/** 값을 묻지 않은 줄의 방식 값이다. 방식마다 계산 전이다. */
+const NO_MODELS: ReadonlyMap<SelectableValueModel, LedgerReplay> = new Map(SELECTABLE_VALUE_MODELS.map((model) => [model, REPLAY_NOT_COMPUTED]));
 
 /** 낙찰한 명단 줄의 금액이다. */
 function wonAmountOf(own: LedgerOwnBid | null): Money | null {

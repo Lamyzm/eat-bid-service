@@ -7,6 +7,9 @@ import type { Page } from '@playwright/test';
 /**
  * 콘솔 `error`와 잡히지 않은 페이지 오류를 모은다. 화면을 띄우기 **전에** 부르고, 다 본 뒤 `expectNone()`으로 단언한다.
  * 경고는 세지 않는다 — React 개발 경고까지 막으면 화면과 상관없는 라이브러리 경고로 시험이 깨진다.
+ *
+ * 단언하기 전에 화면을 찍으면 `page.screenshot`에 `caret: 'initial'`을 준다. 기본값은 찍는 동안 모든 입력칸에 `caret-color`를 넣고,
+ * 그 사이에 React가 붙으면 서버 HTML과 다르다는 콘솔 오류가 나 화면과 상관없이 시험이 실패한다(#1261).
  */
 export function collectConsoleErrors(page: Page): {
   readonly errors: readonly string[];

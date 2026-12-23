@@ -52,6 +52,7 @@ import { MyAuctionReplayValuesController } from "./presentation/http/my-auction-
 import { MyResultPeriodsController } from "./presentation/http/my-result-periods.controller";
 import { MyWinnerRankingController } from "./presentation/http/my-winner-ranking.controller";
 import { MyValueMethodWinsController } from "./presentation/http/my-value-method-wins.controller";
+import { MyResultAuctionsController } from "./result-auctions/presentation/http/my-result-auctions.controller";
 import { MyHomeController } from "./presentation/http/my-home.controller";
 import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
 import { AreaMarketController, MyAreasController } from "./presentation/http/area-market.controller";
@@ -90,6 +91,8 @@ import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-read
 import { GetMyResultPeriods } from "./application/get-my-result-periods";
 import { GetMyWinnerRanking } from "./application/get-my-winner-ranking";
 import { GetMyValueMethodWins } from "./application/get-my-value-method-wins";
+import { ListMyResultAuctions } from "./result-auctions/application/list-my-result-auctions";
+import { DrizzleResultAuctionLabelReader } from "./result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
 import { DrizzleSupplierPartyLabelReader } from "./infrastructure/drizzle/drizzle-supplier-party-label-reader";
 import { MyResultTallyReader } from "./application/my-result-tallies";
 import { DrizzleResultPeriodReader } from "./infrastructure/drizzle/drizzle-result-period-reader";
@@ -538,8 +541,8 @@ const myResultTallyReaderProvider = {
 
 const getMyResultPeriodsProvider = {
   provide: GetMyResultPeriods,
-  inject: [READ_SNAPSHOT, MyResultTallyReader, CLOCK],
-  useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, clock: Clock) => new GetMyResultPeriods(snapshot, tallies, clock),
+  inject: [READ_SNAPSHOT, MyResultTallyReader, MY_AUCTION_LEDGER_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, rows: MyAuctionLedgerReader, clock: Clock) => new GetMyResultPeriods(snapshot, tallies, rows, clock),
 };
 
 // 낙찰 업체 순위는 결과 기간 집계와 같은 셈 읽기로 공고를 고르고, 이름과 고른 업체의 공고는 같은 스냅샷 토큰으로 읽는다(#1242). 라벨
@@ -557,6 +560,16 @@ const getMyValueMethodWinsProvider = {
   inject: [READ_SNAPSHOT, MyResultTallyReader, MY_AUCTION_LEDGER_READER, CLOCK],
   useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, ledgerRows: MyAuctionLedgerReader, clock: Clock) =>
     new GetMyValueMethodWins(snapshot, tallies, ledgerRows, clock),
+};
+
+// 결과 공고 목록(#1244)은 기간 셈 칸과 장부 읽기를 함께 쓴다. 기간 셈 읽기가 이 모듈에만 등록돼 있어 `result-auctions` 폴더는 아직 자기 모듈을
+// 두지 않고 여기서 잇는다(ADR 0131 결정 5, 옮기는 중 폴더). `shared/result-tally`가 생기면 그 폴더의 모듈로 옮긴다. 찾기의 이름 reader는 이
+// 기능만 쓰고 스냅샷 handle만 받으므로 토큰 없이 여기서 만든다(ADR 0131 결정 3).
+const listMyResultAuctionsProvider = {
+  provide: ListMyResultAuctions,
+  inject: [READ_SNAPSHOT, MyResultTallyReader, MY_AUCTION_LEDGER_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, ledgerRows: MyAuctionLedgerReader, clock: Clock) =>
+    new ListMyResultAuctions(snapshot, tallies, ledgerRows, new DrizzleResultAuctionLabelReader(), clock),
 };
 
 // 홈 집계는 숫자를 결과 기간 셈 읽기로, 줄을 홈 줄 reader와 장부 확장 관측 읽기로 받고, '확인함'
@@ -813,6 +826,7 @@ const findMyBidObservationsProvider = {
     MyResultPeriodsController,
     MyWinnerRankingController,
     MyValueMethodWinsController,
+    MyResultAuctionsController,
     MyHomeController,
     MyAreaAwardsController,
     AwardPointsController,
@@ -855,6 +869,7 @@ const findMyBidObservationsProvider = {
     getMyResultPeriodsProvider,
     getMyWinnerRankingProvider,
     getMyValueMethodWinsProvider,
+    listMyResultAuctionsProvider,
     getMyHomeProvider,
     listMyAreaAwardsProvider,
     listAreaAwardPointsProvider,

@@ -150,7 +150,11 @@ for (const width of [1366, 1920, 2560, 3840, 400, 375] as const) {
       'aria-current',
       'page'
     );
-    await page.screenshot({ path: `${SHOTS}/today-fresh-${width}.png`, fullPage: true });
+    await page.screenshot({
+      path: `${SHOTS}/today-fresh-${width}.png`,
+      fullPage: true,
+      caret: 'initial'
+    });
     expect(console.errors).toEqual([]);
   });
 }

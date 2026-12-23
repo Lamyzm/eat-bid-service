@@ -6,11 +6,14 @@ import { z } from "zod";
 import { bigintText, instantText } from "../../../../platform/http/wire";
 import type { MyHomeRecord } from "../../application/get-my-home";
 import type { MyHomeRowRecord } from "../../application/my-home-rows";
-import type { ResultFigures, ResultReplayComparison } from "../../application/result-period-tally";
+import type { ResultReplayComparison } from "../../application/replay-comparison";
+import type { ResultFigures } from "../../application/result-period-tally";
 import { replayWire, valueWire } from "./auction-ledger.presenter";
 
+/** 홈은 낙찰 금액을 묻지 않는다. 셈이 금액을 실어도 응답에 내지 않는다 — 원시 금액 객체가 wire로 새지 않게 한다. */
 function figuresWire(figures: ResultFigures): MyResultFiguresWire {
-  return { ...figures, replay: { ...figures.replay } };
+  const { wonAmount: _wonAmount, ...counts } = figures;
+  return { ...counts, replay: { ...figures.replay } };
 }
 
 const ZERO_WON = krw(canonicalDecimal("0.00", 2));
