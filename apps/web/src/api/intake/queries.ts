@@ -1,14 +1,22 @@
 /**
- * @module 책임: 수집 표지·오늘 수집 query key와 queryOptions(표지는 보일 때만 30초마다, 오늘 수집은 쪽·회차·표지 시점별)를 소유한다
- * (ADR 0121, web redesign 02 §2.2·05 §5.5).
+ * @module 책임: 수집 표지·오늘 수집·홈 전국 칸의 query key와 queryOptions(표지는 보일 때만 30초마다, 오늘 수집은 쪽·회차·표지 시점별)를 소유한다
+ * (ADR 0121·0129, web redesign 02 §2.2·05 §5.5).
  */
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type { IntakeTodayKind } from '@eatbid/contracts/api/v1/intake';
 
 import { intakePoll, queryFreshness, queryKeep } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
-import { getIntakeStatusWith } from './get-intake-status';
+import { getIntakeOpeningsWith } from './get-intake-openings';
+import { getIntakeMarksWith, getIntakeStatusWith } from './get-intake-status';
 import { listTodayIntakeWith } from './list-today-intake';
+import {
+  countTodayItemsWith,
+  listRecentNoticesWith,
+  listRecentResultsWith,
+  rankTodayWinnersWith,
+  type RecentNoticesInput
+} from './read-today-intake';
 
 const ALL_SIDOS = 'all';
 
@@ -21,11 +29,78 @@ export const intakeQueryKeys = {
   todayAt: (kind: IntakeTodayKind, sido: string | null, mark: string) =>
     [...intakeQueryKeys.today(kind, sido), 'at', mark] as const,
   todayRun: (kind: IntakeTodayKind, sido: string | null, runId: string, cursor: string | null) =>
-    [...intakeQueryKeys.today(kind, sido), 'run', runId, cursor ?? 'first'] as const
+    [...intakeQueryKeys.today(kind, sido), 'run', runId, cursor ?? 'first'] as const,
+  /** 홈의 전국 칸이다. 표지는 묻는 칸이 달라 `status`와 key를 나눈다. */
+  marks: () => [...intakeQueryKeys.all(), 'marks'] as const,
+  openings: () => [...intakeQueryKeys.all(), 'openings'] as const,
+  recentNotices: ({ sido, item, q }: RecentNoticesInput) =>
+    [...intakeQueryKeys.all(), 'recent', 'notices', sido ?? ALL_SIDOS, item, q.trim()] as const,
+  recentResults: (sido: string | null) =>
+    [...intakeQueryKeys.all(), 'recent', 'results', sido ?? ALL_SIDOS] as const,
+  itemCounts: () => [...intakeQueryKeys.all(), 'item-counts'] as const,
+  winners: () => [...intakeQueryKeys.all(), 'winners'] as const
 };
+
+/**
+ * 홈의 전국 칸이 읽는 조회다. 표지만 30초마다 읽고 나머지는 스스로 다시 읽지 않는다. 응답이 자기를 만든 build를 말하므로, 표지의 build와 달라졌을 때
+ * 화면이 그 조회만 다시 부른다(ADR 0129 결정 4).
+ */
+function createNationalQueries(request: ContractRequest) {
+  return {
+    marks() {
+      return queryOptions({
+        queryKey: intakeQueryKeys.marks(),
+        queryFn: ({ signal }) => getIntakeMarksWith(request, { signal }),
+        staleTime: queryFreshness.intake,
+        refetchInterval: intakePoll.interval,
+        refetchIntervalInBackground: false,
+        refetchOnWindowFocus: 'always'
+      });
+    },
+    openings() {
+      return queryOptions({
+        queryKey: intakeQueryKeys.openings(),
+        queryFn: ({ signal }) => getIntakeOpeningsWith(request, { signal }),
+        staleTime: queryFreshness.intakeToday
+      });
+    },
+    /** 거름을 바꾸는 동안 앞 목록을 둔다. 빈 판으로 깜빡이지 않는다. */
+    recentNotices(input: RecentNoticesInput) {
+      return queryOptions({
+        queryKey: intakeQueryKeys.recentNotices(input),
+        queryFn: ({ signal }) => listRecentNoticesWith(request, { ...input, signal }),
+        placeholderData: keepPreviousData,
+        staleTime: queryFreshness.intakeToday
+      });
+    },
+    recentResults(sido: string | null) {
+      return queryOptions({
+        queryKey: intakeQueryKeys.recentResults(sido),
+        queryFn: ({ signal }) => listRecentResultsWith(request, { sido, signal }),
+        placeholderData: keepPreviousData,
+        staleTime: queryFreshness.intakeToday
+      });
+    },
+    itemCounts() {
+      return queryOptions({
+        queryKey: intakeQueryKeys.itemCounts(),
+        queryFn: ({ signal }) => countTodayItemsWith(request, { signal }),
+        staleTime: queryFreshness.intakeToday
+      });
+    },
+    winners() {
+      return queryOptions({
+        queryKey: intakeQueryKeys.winners(),
+        queryFn: ({ signal }) => rankTodayWinnersWith(request, { signal }),
+        staleTime: queryFreshness.intakeToday
+      });
+    }
+  };
+}
 
 export function createIntakeQueries(request: ContractRequest) {
   return {
+    ...createNationalQueries(request),
     /**
      * 탭이 숨으면 멈추고 다시 보이면 곧바로 한 번 읽는다. 신선도는 `time-policy`의 `queryFreshness.intake`(늘 다시 읽음)다.
      */
@@ -69,7 +144,8 @@ export function createIntakeQueries(request: ContractRequest) {
     todayRunPage(kind: IntakeTodayKind, sido: string | null, runId: string, cursor: string | null) {
       return queryOptions({
         queryKey: intakeQueryKeys.todayRun(kind, sido, runId, cursor),
-        queryFn: ({ signal }) => listTodayIntakeWith(request, { kind, sido, runId, cursor, signal }),
+        queryFn: ({ signal }) =>
+          listTodayIntakeWith(request, { kind, sido, runId, cursor, signal }),
         staleTime: queryFreshness.intakeToday
       });
     }

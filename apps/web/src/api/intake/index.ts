@@ -4,6 +4,7 @@ import { createIntakeQueries } from './queries';
 
 export type {
   IntakeLaneStatus,
+  IntakeOpeningsV1Response,
   IntakeState,
   IntakeStatusV1Response,
   IntakeTodayKind,
@@ -15,5 +16,15 @@ export type {
   IntakeVisibleBuilds
 } from '@eatbid/contracts/api/v1/intake';
 export { intakeQueryKeys } from './queries';
+export {
+  ALL_NOTICES,
+  type IntakeTodayItem,
+  type NoticeItemFilter,
+  type RecentNoticesInput,
+  type RecentNoticesRead,
+  type RecentResultsRead,
+  type TodayItemCountsRead,
+  type TodayWinnersRead
+} from './read-today-intake';
 
 export const intakeQueries = createIntakeQueries(browserRequest);
