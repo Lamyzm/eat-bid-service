@@ -8,6 +8,7 @@ import { Effect } from "effect";
 
 import { organizationId as toOrganizationId } from "../domain/organization-id";
 import type { KstMonth } from "../domain/kst-month";
+import type { AnalysisItemFilter } from "./analysis-time-series-reader";
 import { readAwardPoints, type AreaAwardPointsRecord, type AwardPointsConditionInput } from "./award-points";
 import type { AwardPointsReader } from "./award-points-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
@@ -24,7 +25,22 @@ export interface OrganizationWindowRecord {
 }
 
 export type OrganizationProfileRecord = OrganizationProfileRead & OrganizationWindowRecord;
-export type OrganizationBiddersRecord = OrganizationBiddersRead & OrganizationWindowRecord;
+export type OrganizationBiddersRecord = OrganizationBiddersRead & OrganizationWindowRecord & {
+  /** 거른 품목이다. 거르지 않았으면 전체(`all`)다. presenter가 거른 요청에만 되돌려 싣는다. */
+  readonly itemFilter: AnalysisItemFilter;
+};
+
+/** 자주 넣는 업체의 opt-in이다(#1245). 보내지 않으면 지난 12달·품목 전체·하한 나눔 없음이다. */
+export interface OrganizationBiddersOptions {
+  readonly months: 12 | 24;
+  readonly itemFilter: AnalysisItemFilter;
+  readonly floorSplit: boolean;
+}
+
+/** 자주 넣는 업체의 기본 기간(달)이다. 기관 장부·학교 머리와 같은 "지난 12달"이다. */
+export const BIDDERS_DEFAULT_MONTHS = organizationAuctionLedgerMonths;
+
+const DEFAULT_BIDDERS_OPTIONS: OrganizationBiddersOptions = { months: BIDDERS_DEFAULT_MONTHS, itemFilter: { kind: "all" }, floorSplit: false };
 
 function attempt<Value>(read: () => Promise<Value>): Effect.Effect<Value, OrganizationNotFound | ProcurementDependencyUnavailable> {
   return Effect.tryPromise({
@@ -53,17 +69,26 @@ export class GetOrganizationDetail {
     });
   }
 
-  bidders(organizationId: bigint): Effect.Effect<OrganizationBiddersRecord, OrganizationNotFound | ProcurementDependencyUnavailable> {
+  bidders(
+    organizationId: bigint,
+    options: OrganizationBiddersOptions = DEFAULT_BIDDERS_OPTIONS,
+  ): Effect.Effect<OrganizationBiddersRecord, OrganizationNotFound | ProcurementDependencyUnavailable> {
     return attempt(async () => {
-      const { asOf, window, range } = this.window();
-      const read = found(organizationId, await this.reader.readBidders({ organizationId, range, limit: ORGANIZATION_BIDDERS_LIMIT }));
-      return { ...read, asOf, window };
+      const { asOf, window, range } = this.window(options.months);
+      const read = found(organizationId, await this.reader.readBidders({
+        organizationId,
+        range,
+        limit: ORGANIZATION_BIDDERS_LIMIT,
+        itemFilter: options.itemFilter,
+        floorSplit: options.floorSplit,
+      }));
+      return { ...read, asOf, window, itemFilter: options.itemFilter };
     });
   }
 
-  private window() {
+  private window(months: number = organizationAuctionLedgerMonths) {
     const asOf = this.clock.now();
-    const window = organizationLedgerWindow(organizationAuctionLedgerMonths, asOf);
+    const window = organizationLedgerWindow(months, asOf);
     return { asOf, window, range: ledgerOpenedRange(window, asOf) };
   }
 }
