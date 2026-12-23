@@ -15,7 +15,7 @@ const row = (id: number, name: string, auctionCount: number) => ({
 
 const base: HeadSearchV1Response = {
   areas: [],
-  organizations: [{ organizationId: '41', name: '동원초등학교', area: null }],
+  organizations: [{ organizationId: '41', name: '도란초등학교', area: null }],
   auctions: [],
   meta: { asOf: '2026-12-16T09:00:00Z' }
 };
