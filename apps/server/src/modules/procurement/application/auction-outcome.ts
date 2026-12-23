@@ -28,7 +28,12 @@ import {
   type LedgerRowFacts,
   type LedgerValue,
 } from "./auction-ledger-row";
-import type { AuctionReader } from "./auction-reader";
+import type { AuctionReader, AuctionRecord } from "./auction-reader";
+import {
+  BEFORE_OPENING_CALCULATION_VERSION,
+  type BeforeOpeningRowRecord,
+  type DecideBeforeOpeningValues,
+} from "../auction-detail/application/before-opening-values";
 import type { AuctionRosterReader } from "./auction-roster-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { AuctionNotFound } from "./find-auction";
@@ -70,14 +75,30 @@ export interface MyAuctionOutcomeRowRecord {
   readonly beforePass?: LedgerBeforePass | null;
 }
 
+/**
+ * 개찰 전 칸이다(`include=before-opening`, #1245). 물었을 때만 있다 — 묻지 않은 옛 화면의 응답은 옛 모양 그대로다. 사업장마다(등록 순) 넣은 금액과 eatbid
+ * 값 한 칸이다.
+ */
+export interface BeforeOpeningRecord {
+  readonly rows: readonly BeforeOpeningRowRecord[];
+  readonly calculationVersion: string;
+}
+
 export type MyAuctionOutcomeRecord =
-  | { readonly state: "not-opened"; readonly asOf: Temporal.Instant }
+  | {
+    readonly state: "not-opened";
+    readonly asOf: Temporal.Instant;
+    /** 개찰 시각을 알면 명단 공개 경계(개찰 + 20분), 모르면 null이다. 개찰 전 칸을 물었을 때만 있다. */
+    readonly rosterExpectedAt?: Temporal.Instant | null;
+    readonly beforeOpening?: BeforeOpeningRecord;
+  }
   | {
     readonly state: "roster-pending";
     readonly asOf: Temporal.Instant;
     readonly openedAt: Temporal.Instant;
     readonly rosterExpectedAt: Temporal.Instant;
     readonly businessIds: readonly bigint[];
+    readonly beforeOpening?: BeforeOpeningRecord;
   }
   | {
     readonly state: "opened";
@@ -114,25 +135,47 @@ export class GetMyAuctionOutcome {
     private readonly roster: AuctionRosterReader,
     private readonly learned: LearnedPickReader,
     private readonly clock: Clock,
+    private readonly beforeOpening: Pick<DecideBeforeOpeningValues, "rowsFor">,
   ) {}
 
-  execute(input: { readonly workspaceId: bigint; readonly auctionAttemptId: bigint; readonly withBeforePass?: boolean }): Effect.Effect<
+  execute(input: {
+    readonly workspaceId: bigint;
+    readonly auctionAttemptId: bigint;
+    readonly withBeforePass?: boolean;
+    /** 개찰 전·명단 대기 상태에 사업장마다 넣은 금액과 eatbid 값을 싣는다(#1245). */
+    readonly withBeforeOpening?: boolean;
+  }): Effect.Effect<
     MyAuctionOutcomeRecord,
     AuctionNotFound | ProcurementDependencyUnavailable
   > {
     return Effect.tryPromise({
-      try: () => this.read(input.workspaceId, input.auctionAttemptId, input.withBeforePass === true),
+      try: () => this.read(input.workspaceId, input.auctionAttemptId, input.withBeforePass === true, input.withBeforeOpening === true),
       catch: (cause) => cause instanceof AuctionNotFound ? cause : new ProcurementDependencyUnavailable(cause),
     });
   }
 
-  private async read(workspaceId: bigint, auctionAttemptId: bigint, withBeforePass: boolean): Promise<MyAuctionOutcomeRecord> {
+  private async read(
+    workspaceId: bigint,
+    auctionAttemptId: bigint,
+    withBeforePass: boolean,
+    withBeforeOpening: boolean,
+  ): Promise<MyAuctionOutcomeRecord> {
     // 요청당 한 번 읽는다. 개찰·명단 공개 경계와 이용권 달이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     const auction = await this.auctions.findById(auctionId(auctionAttemptId));
     if (auction === null) throw new AuctionNotFound(auctionId(auctionAttemptId));
     const { openedAt } = auction;
-    if (openedAt === null || Temporal.Instant.compare(asOf, openedAt) < 0) return { state: "not-opened", asOf };
+    if (openedAt === null || Temporal.Instant.compare(asOf, openedAt) < 0) {
+      if (!withBeforeOpening) return { state: "not-opened", asOf };
+      // 소유 판정은 결과 경로와 같다 — 사업장은 계정의 활성 등록 전부다.
+      const selected = await this.snapshot.run((handle) => selectMyLedgerBusinesses(this.businesses, handle, workspaceId, null));
+      return {
+        state: "not-opened",
+        asOf,
+        rosterExpectedAt: openedAt === null ? null : openedAt.add(ROSTER_PUBLISH_DELAY),
+        beforeOpening: await this.beforeOpeningOf(workspaceId, auction, asOf, selected),
+      };
+    }
     const rosterExpectedAt = openedAt.add(ROSTER_PUBLISH_DELAY);
     const published = Temporal.Instant.compare(asOf, rosterExpectedAt) >= 0;
     const organizationId = auction.organization?.organizationId ?? null;
@@ -145,7 +188,10 @@ export class GetMyAuctionOutcome {
     } as const;
     const round = read.facts[0];
     // 명단 공개 전, 회차가 아직 활성 요약에 없음, 요약 개정본이 명단을 관측하지 못함 — 셋 다 넣었는지조차 모르는 상태다.
-    if (!published || round === undefined || !round.rosterObserved || read.roundSummaryBuildId === null) return pending;
+    if (!published || round === undefined || !round.rosterObserved || read.roundSummaryBuildId === null) {
+      if (!withBeforeOpening) return pending;
+      return { ...pending, beforeOpening: await this.beforeOpeningOf(workspaceId, auction, asOf, read.selected) };
+    }
     const roundFacts = ledgerRoundRowFacts(round);
     const [ranks, lookups] = await Promise.all([this.ranks(auctionAttemptId, read, roundFacts.bidderCount), this.lookups(read, withBeforePass)]);
     return {
@@ -160,6 +206,16 @@ export class GetMyAuctionOutcome {
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,
     };
+  }
+
+  private async beforeOpeningOf(
+    workspaceId: bigint,
+    auction: AuctionRecord,
+    asOf: Temporal.Instant,
+    businesses: readonly MyLedgerBusiness[],
+  ): Promise<BeforeOpeningRecord> {
+    const rows = await this.beforeOpening.rowsFor({ workspaceId, auction, asOf, businesses });
+    return { rows, calculationVersion: BEFORE_OPENING_CALCULATION_VERSION };
   }
 
   private async readRound(handle: TransactionHandle, input: {

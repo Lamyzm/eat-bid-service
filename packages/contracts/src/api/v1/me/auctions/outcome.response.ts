@@ -8,6 +8,7 @@ import { nonNegativeCountSchema } from "../../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../../atoms/identifier";
 import { instantTextSchema } from "../../../../atoms/instant";
 import { percentagePointDifferenceWireSchema } from "../../../../values/rate";
+import { bidBoardNationalReasonSchema, learnedPositionSchema } from "../bid-board.response";
 import {
   auctionLedgerBeforePassSchema,
   auctionLedgerEatbidSchema,
@@ -47,6 +48,47 @@ export const myAuctionOutcomeRowSchema = z.strictObject({
 }).meta({ id: "MyAuctionOutcomeRow" });
 
 /**
+ * 개찰 전 칸의 eatbid 값이다(`include=before-opening`, #1245 D2). 값이면 방식(`modelId`: 학습 K2·구간 V6·업체 맞춤 B0·전국 규칙)과 자리, 전국 규칙이면
+ * 물러선 까닭(모르면 null), 그리고 값이 어디서 왔는지(`basis`)를 싣는다.
+ *
+ * - `live`: 마감 전이라 넣을 공고와 같은 값 고르기로 지금 고른 값이다. 화면 장부에 남는다.
+ * - `served-before-close`: 마감 뒤라 다시 고르지 않고, 화면 장부에 마감 전 이 계정에 보인 마지막 값을 낸다. 장부에서 되살린 값은 물러선 까닭을 모른다.
+ * - `at-close`: 장부에 없어 마감 시각 기준(그 달의 학습 값·마감 전 마지막 참여 수)으로 고른 값이다. 그때 보인 값이 아니라 장부에 남기지 않는다.
+ *
+ * 값이 없는 까닭은 넣을 공고 값 칸과 같은 넷이다(`floor-rate-excluded`는 하한 88% 공고, `no-pass`는 계정 이용권 없음, `not-computed`는 재료가 없음,
+ * `not-offered`는 참여 수가 규칙 아래). 전국 규칙 값은 화면의 `eatbid 추천`·방식별 낙찰 건수에 섞지 않는다(화면 규칙).
+ */
+export const myAuctionBeforeOpeningEatbidSchema = z.discriminatedUnion("state", [
+  z.strictObject({
+    state: z.literal("value"),
+    modelId: z.enum(["k2", "v6", "b0", "national"]),
+    position: learnedPositionSchema,
+    nationalReason: bidBoardNationalReasonSchema.nullable(),
+    basis: z.enum(["live", "served-before-close", "at-close"]),
+  }),
+  z.strictObject({ state: z.literal("floor-rate-excluded") }),
+  z.strictObject({ state: z.literal("no-pass") }),
+  z.strictObject({ state: z.literal("not-computed") }),
+  z.strictObject({ state: z.literal("not-offered") }),
+]).meta({ id: "MyAuctionBeforeOpeningEatbid" });
+
+/**
+ * 개찰 전 칸의 사업장 한 줄이다(등록 순). `bid`는 확장이 이 사업장의 eaT 화면에서 본 마지막 넣은 금액(기초금액 대비 %와 원)이고 본 적 없으면 null이다.
+ * 명단이 나오기 전이라 넣었는지는 이 관측으로만 말한다.
+ */
+export const myAuctionBeforeOpeningRowSchema = z.strictObject({
+  businessId: positiveBigintTextSchema,
+  bid: auctionLedgerValueSchema.nullable(),
+  eatbid: myAuctionBeforeOpeningEatbidSchema,
+}).meta({ id: "MyAuctionBeforeOpeningRow" });
+
+/** 개찰 전 칸이다. `include=before-opening`을 보냈을 때만 싣는다 — 보내지 않은 옛 화면의 응답은 옛 모양 그대로다. */
+export const myAuctionBeforeOpeningSchema = z.strictObject({
+  rows: z.array(myAuctionBeforeOpeningRowSchema).max(maxRegisteredBusinesses),
+  calculationVersion: z.string().min(1).max(32),
+}).meta({ id: "MyAuctionBeforeOpening" });
+
+/**
  * 공고 하나의 내 결과다. 셋으로 가른다.
  *
  * - `not-opened`: 아직 개찰 시각 전이거나 개찰 시각을 관측하지 못했다.
@@ -56,15 +98,24 @@ export const myAuctionOutcomeRowSchema = z.strictObject({
  * - `opened`: 명단을 관측한 회차다. 결과(`outcome`)·이 공고 하한·명단 줄 수와 사업장마다 한 칸(등록 순)이다.
  *
  * 다른 계정의 사업장·고객 배정은 싣지 않는다 — 칸은 이 계정의 등록 사업장뿐이다.
+ *
+ * `include=before-opening`이면 `not-opened`·`roster-pending`에 개찰 전 칸(`beforeOpening`)을 싣고, `not-opened`에는 명단 공개 경계(`rosterExpectedAt`,
+ * 개찰 시각을 모르면 null)를 더한다. 화면 말은 `보통 HH:MM 이후`다. 개찰 + 20분 전에 결과를 숨기는 규칙은 그대로다.
  */
 export const myAuctionOutcomeV1ResponseSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("not-opened"), asOf: instantTextSchema }),
+  z.strictObject({
+    state: z.literal("not-opened"),
+    asOf: instantTextSchema,
+    rosterExpectedAt: instantTextSchema.nullable().optional(),
+    beforeOpening: myAuctionBeforeOpeningSchema.optional(),
+  }),
   z.strictObject({
     state: z.literal("roster-pending"),
     asOf: instantTextSchema,
     openedAt: instantTextSchema,
     rosterExpectedAt: instantTextSchema,
     businessIds: z.array(positiveBigintTextSchema).max(maxRegisteredBusinesses),
+    beforeOpening: myAuctionBeforeOpeningSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("opened"),
@@ -84,5 +135,6 @@ export const myAuctionOutcomeV1ResponseSchema = z.discriminatedUnion("state", [
 ]).meta({ id: "MyAuctionOutcomeV1Response" });
 
 export type MyAuctionOutcomeResult = z.infer<typeof myAuctionOutcomeResultSchema>;
+export type MyAuctionBeforeOpeningWire = z.output<typeof myAuctionBeforeOpeningSchema>;
 export type MyAuctionOutcomeRowWire = z.output<typeof myAuctionOutcomeRowSchema>;
 export type MyAuctionOutcomeV1Response = z.output<typeof myAuctionOutcomeV1ResponseSchema>;

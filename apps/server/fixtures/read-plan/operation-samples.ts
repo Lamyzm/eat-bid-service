@@ -75,7 +75,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       facetAreas: [id(context.samples.eligibilityAreaCodeValueId)],
     },
   }),
-  findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  // 공고 상세 머리가 재공고까지 묻는 꼴이다(#1245).
+  findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) }, query: { include: "rebid" } }),
   getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   // 공고 비교·최다 낙찰이 한 번에 읽는 최대 12건이다. 표본 기관의 최근 회차로 채운다(#1245).
   listAuctionRosters: (context) => ({
@@ -185,7 +186,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   }),
   listMyRecentBidAreas: () => ({ query: {} }),
   getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["value-models"] } }),
-  getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  // 개찰 전 칸까지 묻는 열린 공고다(#1245). 넣을 공고와 같은 값 고르기·장부 쓰기를 타는 가장 무거운 꼴이고, 개찰 뒤 결과 경로는 읽기 시나리오가 잰다.
+  getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["before-pass", "before-opening"] } }),
   // 상세 eatbid 줄(#1175)이 보내는 가장 무거운 꼴이다: 가장 바쁜 업체에 이번 회차·열린 공고와 분석판 지난 회차를 한 번에 묻는다.
   getMyAuctionReplayValues: (context) => ({
     query: {

@@ -1,0 +1,98 @@
+// docker PostgreSQL이 필요한 통합 테스트다. API 역할로 화면 장부와 확장 관측을 쓰고 같은 역할로 개찰 전 칸의 사실을 읽는다 — 운영에서 서버가
+// 쓰는 역할의 권한(GRANT)과 "마감 전 보인 마지막 값" 고르기, 고쳐 넣은 금액은 실제 질의를 돌려야 닫힌다.
+import { describe, expect, test } from "bun:test";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
+
+import {
+  DrizzleAccountRepository,
+  type AccountDatabase,
+} from "../../../account/infrastructure/drizzle/drizzle-account-repository";
+import type { BidDisplayEntry } from "../../application/bid-display-ledger";
+import { DrizzleBidDisplayLedger, type BidDisplayLedgerDatabase } from "../../infrastructure/drizzle/drizzle-bid-display-ledger";
+import {
+  DrizzleBusinessEatObservationStore,
+  type BusinessEatObservationDatabase,
+} from "../../infrastructure/drizzle/drizzle-business-eat-observation-store";
+import type { AuctionReadDatabase } from "../../infrastructure/drizzle/drizzle-auction-reader";
+import { DrizzleBeforeOpeningFactReader } from "../infrastructure/drizzle/drizzle-before-opening-fact-reader";
+import { withAccountDatabase } from "../../../../../fixtures/account.fixture";
+
+const AUCTION = 9301n;
+const CLOSES_AT = Temporal.Instant.from("2026-11-30T15:00:00Z");
+const at = (time: string) => Temporal.Instant.from(`2026-11-30T${time}:00Z`);
+const rate = (text: string) => baseRelativeBidRate(canonicalDecimal(text, 4));
+
+function entry(supplierPartyId: bigint | null, method: BidDisplayEntry["method"], text: string): BidDisplayEntry {
+  return {
+    auctionAttemptId: AUCTION,
+    supplierPartyId,
+    method,
+    methodVersion: "test-1",
+    floorRate: bidRate(canonicalDecimal("90.000", 3)),
+    baseRelativeRates: [rate(text)],
+    singleBaseRelativeRate: null,
+    basisPeriod: null,
+    basisObservedThrough: null,
+    basisCount: null,
+  };
+}
+
+describe("공고 상세 개찰 전 칸의 계정 사실(#1245)", () => {
+  test("마감 전 보인 값은 업체마다·전국 규칙마다 가장 나중 줄 하나이고, 마감 뒤 처음 보인 줄과 아침 갱신 줄은 읽지 않는다", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const account = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
+      const initialized = await account.initializeAccount({ subject: "before-opening-1", workspaceName: "내 워크스페이스" });
+      const workspaceId = initialized.workspace.workspaceId;
+      const ledger = new DrizzleBidDisplayLedger(drizzle({ client: api }) as unknown as BidDisplayLedgerDatabase);
+      await ledger.record({ workspaceId, servedAt: at("09:00"), entries: [entry(7701n, "learned", "88.1000"), entry(null, "national-rule", "88.0500")] });
+      // 같은 업체가 마감 전에 다른 값을 받았다 — 나중 값이 이긴다.
+      await ledger.record({ workspaceId, servedAt: at("12:00"), entries: [entry(7701n, "segment-pick", "88.2000")] });
+      // 물은 적 없는 업체, 아침 갱신 줄, 마감 뒤에 처음 보인 줄은 읽지 않는다.
+      await ledger.record({ workspaceId, servedAt: at("12:30"), entries: [entry(7799n, "learned", "88.9000"), entry(null, "morning-habit", "88.7000")] });
+      await ledger.record({ workspaceId, servedAt: at("16:00"), entries: [entry(7701n, "market-pick", "88.4000"), entry(null, "national-rule", "88.6000")] });
+
+      const reader = new DrizzleBeforeOpeningFactReader(drizzle({ client: api }) as unknown as AuctionReadDatabase);
+      const served = await reader.lastServedBefore({ workspaceId, auctionAttemptId: AUCTION, before: CLOSES_AT, supplierPartyIds: [7701n, 7702n] });
+      expect(served.map((row) => `${row.supplierPartyId ?? "계정"} ${row.method} ${row.baseRelativeRate} ${row.lastServedAt.toString()}`).sort()).toEqual([
+        "7701 segment-pick 88.2000 2026-11-30T12:00:00Z",
+        "계정 national-rule 88.0500 2026-11-30T09:00:00Z",
+      ]);
+      // 다른 계정의 장부는 읽지 않는다.
+      const other = await account.initializeAccount({ subject: "before-opening-2", workspaceName: "다른 워크스페이스" });
+      expect(await reader.lastServedBefore({ workspaceId: other.workspace.workspaceId, auctionAttemptId: AUCTION, before: CLOSES_AT, supplierPartyIds: [7701n] })).toEqual([]);
+    });
+  }, 180_000);
+
+  test("넣은 금액은 사업장마다 가장 나중 관측의 금액이고, 금액 없는 관측과 본 적 없는 사업장은 없다", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const account = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
+      const initialized = await account.initializeAccount({ subject: "before-opening-3", workspaceName: "내 워크스페이스" });
+      const register = async (businessNumber: string) => {
+        const registered = await account.registerBusiness({ workspaceId: initialized.workspace.workspaceId, principalId: initialized.principalId, businessNumber });
+        if (registered.kind !== "registered") throw new Error("등록이 되지 않았다");
+        return registered.business.registeredBusinessId;
+      };
+      const first = await register("9000000016");
+      const second = await register("9000000020");
+      const store = new DrizzleBusinessEatObservationStore(drizzle({ client: api }) as unknown as BusinessEatObservationDatabase);
+      const observe = (registeredBusinessId: bigint, amount: string | null, time: string) => store.record({
+        workspaceId: initialized.workspace.workspaceId,
+        registeredBusinessId,
+        auctionAttemptId: AUCTION,
+        ability: { able: true },
+        submittedAmount: amount === null ? null : krw(canonicalDecimal(amount, 2)),
+        observedAt: at(time),
+      });
+      await observe(first, "881000.00", "10:00");
+      // 고쳐 넣었다 — 나중 금액이 남는다.
+      await observe(first, "882500.00", "11:00");
+      await observe(second, null, "11:30");
+
+      const reader = new DrizzleBeforeOpeningFactReader(drizzle({ client: api }) as unknown as AuctionReadDatabase);
+      const amounts = await reader.submittedAmounts({ registeredBusinessIds: [first, second], auctionAttemptId: AUCTION });
+      expect([...amounts.entries()].map(([id, money]) => `${id === first ? "첫째" : "둘째"} ${money.amount}`)).toEqual(["첫째 882500.00"]);
+      expect((await reader.submittedAmounts({ registeredBusinessIds: [], auctionAttemptId: AUCTION })).size).toBe(0);
+    });
+  }, 180_000);
+});

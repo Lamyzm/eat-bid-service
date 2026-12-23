@@ -70,6 +70,8 @@ import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-ite
 import { DrizzleOrganizationRoundReader } from "../../src/modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
 import { DrizzleAuctionRosterBundleReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
 import { DrizzleAnalysisMonthlyReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
+import { DrizzleBeforeOpeningFactReader } from "../../src/modules/procurement/auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
+import { DrizzleAuctionRebidReader } from "../../src/modules/procurement/open-auctions/infrastructure/drizzle/drizzle-auction-rebid-reader";
 import { DrizzleResultAuctionLabelReader } from "../../src/modules/procurement/result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
@@ -575,6 +577,25 @@ export const planScenarios: readonly PlanScenario[] = [
       binCount: 64,
       summary: { below: { basis: "base", rate: baseRelativeBidRate(canonicalDecimal("88.0000", 4)) } },
     }),
+  },
+  {
+    reader: procurementFeature("auction-detail", "drizzle-before-opening-fact-reader.ts"),
+    name: "공고 상세 — 개찰 전 칸의 마감 전 마지막 값과 넣은 금액",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleBeforeOpeningFactReader(database);
+      await reader.lastServedBefore({
+        workspaceId: samples.workspaceId,
+        auctionAttemptId: samples.auctionAttemptId,
+        before: samples.anchor,
+        supplierPartyIds: [samples.supplierPartyId],
+      });
+      await reader.submittedAmounts({ registeredBusinessIds: [1n, 2n, 3n], auctionAttemptId: samples.auctionAttemptId });
+    },
+  },
+  {
+    reader: procurementFeature("open-auctions", "drizzle-auction-rebid-reader.ts"),
+    name: "공고 상세 — 재공고",
+    run: ({ database, samples }) => new DrizzleAuctionRebidReader(database).findRebid(samples.auctionAttemptId),
   },
   {
     reader: procurementFeature("analysis", "drizzle-analysis-monthly-reader.ts"),

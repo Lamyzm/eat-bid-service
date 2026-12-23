@@ -68,6 +68,8 @@ function harness(options: {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   readonly noPass?: boolean;
   readonly withBeforePass?: boolean;
+  readonly withBeforeOpening?: boolean;
+  readonly beforeOpeningCalls?: { readonly businesses: readonly bigint[]; readonly asOf: Temporal.Instant }[];
 }) {
   const reads = options.reads ?? [];
   const businesses: RegisteredBusinessReader = { find: async () => { throw new Error("쓰지 않는다"); }, list: async () => options.businesses ?? BUSINESSES };
@@ -131,10 +133,22 @@ function harness(options: {
     }),
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
+  // 개찰 전 칸의 값 고르기는 자기 시험(`before-opening-values.test.ts`)이 맡는다. 여기서는 언제 부르고 무엇을 넘기는지만 본다.
+  const beforeOpening = {
+    rowsFor: async (input: { readonly businesses: readonly { readonly registeredBusinessId: bigint }[]; readonly asOf: Temporal.Instant }) => {
+      options.beforeOpeningCalls?.push({ businesses: input.businesses.map((entry) => entry.registeredBusinessId), asOf: input.asOf });
+      return input.businesses.map((entry) => ({ registeredBusinessId: entry.registeredBusinessId, bid: null, eatbid: { kind: "not-computed" as const } }));
+    },
+  };
   const subject = new GetMyAuctionOutcome(
-    snapshot, businesses, auctions, ledger, myLedger, roster, learned, fixedClock(Temporal.Instant.from(options.now)),
+    snapshot, businesses, auctions, ledger, myLedger, roster, learned, fixedClock(Temporal.Instant.from(options.now)), beforeOpening,
   );
-  return Effect.runPromise(Effect.match(subject.execute({ workspaceId: WORKSPACE, auctionAttemptId: AUCTION, withBeforePass: options.withBeforePass }), {
+  return Effect.runPromise(Effect.match(subject.execute({
+    workspaceId: WORKSPACE,
+    auctionAttemptId: AUCTION,
+    withBeforePass: options.withBeforePass,
+    withBeforeOpening: options.withBeforeOpening,
+  }), {
     onFailure: (left) => ({ _tag: "Left" as const, left }),
     onSuccess: (right) => ({ _tag: "Right" as const, right }),
   }));
@@ -208,6 +222,27 @@ describe("공고 상세 사업장별 결과(getMyAuctionOutcome, #931)", () => {
     const plain = await right(harness({ now: "2026-11-05T06:00:00Z", noPass: true }));
     if (plain.state !== "opened") throw new Error("개찰 결과여야 한다");
     expect(plain.rows.some((row) => "beforePass" in row)).toBe(false);
+  });
+
+  test("개찰 전 칸을 물으면 개찰 전·명단 대기에 사업장마다 한 줄과 명단 공개 경계를 싣고, 묻지 않으면 옛 모양 그대로다(#1245)", async () => {
+    const calls: { readonly businesses: readonly bigint[]; readonly asOf: Temporal.Instant }[] = [];
+    const before = await right(harness({ now: "2026-11-05T04:59:59Z", withBeforeOpening: true, beforeOpeningCalls: calls }));
+    if (before.state !== "not-opened") throw new Error("개찰 전이어야 한다");
+    expect(before.rosterExpectedAt).toEqual(Temporal.Instant.from("2026-11-05T05:20:00Z"));
+    expect(before.beforeOpening?.rows.map((row) => row.registeredBusinessId)).toEqual([1n, 2n, 3n, 4n, 5n]);
+    expect(before.beforeOpening?.calculationVersion).toBe("before-opening-1");
+    // 개찰 시각을 모르면 경계도 모른다.
+    const unknownOpening = await right(harness({ now: "2026-11-05T04:59:59Z", auction: { openedAt: null }, withBeforeOpening: true }));
+    expect(unknownOpening.state === "not-opened" && unknownOpening.rosterExpectedAt).toBeNull();
+    const pending = await right(harness({ now: "2026-11-05T05:19:59Z", withBeforeOpening: true, beforeOpeningCalls: calls }));
+    expect(pending.state === "roster-pending" && pending.beforeOpening?.rows).toHaveLength(5);
+    expect(calls.map((call) => call.asOf.toString())).toEqual(["2026-11-05T04:59:59Z", "2026-11-05T05:19:59Z"]);
+    // 묻지 않으면 key 자체가 없다 — 옛 web의 strict parse가 모르는 key에서 깨진다.
+    expect(await right(harness({ now: "2026-11-05T04:59:59Z" }))).toEqual({ state: "not-opened", asOf: Temporal.Instant.from("2026-11-05T04:59:59Z") });
+    // 명단이 나온 회차는 개찰 전 칸을 부르지 않는다.
+    const opened = await right(harness({ now: "2026-11-05T05:20:00Z", withBeforeOpening: true, beforeOpeningCalls: calls }));
+    expect(opened.state).toBe("opened");
+    expect(calls).toHaveLength(2);
   });
 
   test("개찰 전 공고는 아직 열리지 않음이고, 없는 공고는 404 실패다", async () => {
