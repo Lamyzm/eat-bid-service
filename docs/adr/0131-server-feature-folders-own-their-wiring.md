@@ -1,6 +1,6 @@
 # 0131 — 서버 기능을 폴더 하나에 모으고, 그 기능의 Nest 배선도 그 폴더가 소유한다
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 - Supersedes: [ADR 0045](0045-server-module-presentation-seam.md)의 기각 대안 "모듈 안 슬라이스로 재편" 한 항목. 0045의 결정 1~7(presenter,
   공용 wire 도우미, 행 값 도우미, 기술 장식자, 모듈 공통 실패, 경계 숫자, use case 파일)은 그대로다.
@@ -125,6 +125,15 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
 | `operator-business-area` | 운영자 사업장 지역 셋 | 4 | 2 |
 | `value-check` | 확인 대상 셋, getValueCheckScore | 9 | 1 |
 
+홈 서버 작업이 더하는 operation의 자리는 이렇다. 셋 다 강제 검사를 켜기 전에 병합되므로 옛 자리에 만들어도 되고, 옮길 때 아래 폴더로 간다.
+
+| 기능 폴더 | operation | 까닭 |
+| --- | --- | --- |
+| `winner-ranking` | getMyWinnerRanking (#1242) | 홈과 결과가 함께 부른다. `home`이나 `result`에 넣으면 한 화면의 기능을 지울 때 다른 화면이 쓰는 endpoint까지 지워진다 |
+| `value-method-wins` | getMyValueMethodWins (#1241) | 홈, 결과, 넣을 공고, 공고 상세가 함께 부른다 |
+| `modules/operations`의 `intake-today` | listTodayIntake에 더하는 전국 결과·품목 수(#1243) | 계정과 상관없이 수집 원장을 읽는 사실이라 procurement가 아니라 operations의 기능이다 |
+| `modules/operations`의 새 기능 폴더 | 시도별 개찰 예정 공고 수(#1243) | 새 operation이라 자기 폴더를 갖는다. 이름은 #1243이 정한다 |
+
 Web과 확장에 부르는 코드가 없는 endpoint는 16개다(계약 객체 이름으로 찾은 결과, 시험과 fixture 제외). 그중 넷은 새 화면이 쓸 것이라 위 표대로 옮긴다.
 `home`의 getMyHome과 `result`의 getMyResultPeriods는 홈 재설계가, `auction-past-values`의 getMyAuctionModelValues와 getMyAuctionReplayValues는 공고 상세
 펼침판(#1181)이 쓴다. 나머지 12개가 결정 7에 해당한다.
@@ -139,7 +148,10 @@ Web과 확장에 부르는 코드가 없는 endpoint는 16개다(계약 객체 �
 
 두 기능 이상이 쓰는 파일은 154개이고 개념으로 묶으면 `shared/value`(값 고르기와 표시 장부, 62), `shared/area`(24), `shared/auction-ledger`(18),
 `shared/firm`(15), `shared/auction`(11), `shared/open-auction`(9), `shared/organization`(3)이다. 남은 12개는 `platform/`이나 `packages/domain`으로 갈
-도우미다. 값 계산 안의 순환 때문에 실제보다 넓게 잡힌 수라서, 옮길 때 import를 보고 한 기능의 것으로 내려보낸다.
+도우미다. 값 계산 안의 순환 때문에 실제보다 넓게 잡힌 수라서, 한 기능만 쓰는 파일은 옮길 때 import를 보고 그 기능으로 내린다.
+
+**`shared/value` 62개를 폴더 하나에 평평하게 옮기지 않는다.** `shared/value`는 이 문서에서 부르는 묶음 이름이다. 옮길 때는 값 방식(시장 자리, 아침 습관, 학습 모델,
+구간)마다, 그리고 방식 고르기와 표시 장부를 각각 `shared/<개념>` 폴더와 모듈로 나눈다. 폴더 이름과 나누는 선은 옮기는 issue가 import 방향을 보고 정한다.
 
 ### `procurement.module.ts`를 나누는 차례
 
@@ -153,12 +165,12 @@ adapter 토큰은 전역 `DatabaseModule`에 있어 어느 기능 모듈에서�
 | `shared/auction-roster` | 캐시한 명단 reader | `auction-roster` |
 | `shared/firm` | `SearchFirms` | `firm-detail`, `head-search` |
 | `shared/auction-ledger` | 캐시한 장부 reader, `GetAuctionLedger` | `auction-ledger`, `organization-detail` |
-| `shared/value` | `DecideMarketPick`, `DecideMorningHabitPick`, `DecideLearnedPick`, `DecideFirmValueModels`, `QuietBidDisplayLedger` | `auction-bid-position`, `business-bid-value`, `operator-firm`, `bid-board`. `auction-detail`은 `shared/auction-roster`도 필요하다 |
-| `shared/result-tally` | `MyResultTallyReader` | `home`, `result`. 홈 서버 작업이 끝난 뒤에 옮긴다 |
+| `shared/value` 묶음(개념마다 모듈) | `DecideMarketPick`, `DecideMorningHabitPick`, `DecideLearnedPick`, `DecideFirmValueModels`, `QuietBidDisplayLedger` | `auction-bid-position`, `business-bid-value`, `operator-firm`, `bid-board`. `auction-detail`은 `shared/auction-roster`도 필요하다 |
+| `shared/result-tally` | `MyResultTallyReader` | `home`, `result`, `winner-ranking`, `value-method-wins`. 홈 서버 작업이 끝난 뒤에 옮긴다 |
 
 - 첫 행의 기능은 서로 상관없이 옮길 수 있다. `analysis`가 floor-line과 함께 쓰는 `analysis-axes`는 floor-line을 어떻게 할지 정할 때까지 옛 자리에 둔다.
-- 기동 때 구간 집계를 미리 읽는 `WarmSegmentParticipation`은 `DecideFirmValueModels`와 같은 `SEGMENT_MARKET_READER`(캐시)를 써야 하므로 `shared/value`에 함께
-  둔다. 순환도 이때 푼다.
+- 기동 때 구간 집계를 미리 읽는 `WarmSegmentParticipation`은 `DecideFirmValueModels`와 같은 `SEGMENT_MARKET_READER`(캐시)를 써야 하므로 그 reader를 등록하는
+  `shared` 모듈에 함께 둔다. 값 계산 안의 순환도 이때 푼다.
 - `bid-board`와 `operator-firm`은 자기만 쓰는 port에 e2e 대역이 있어 결정 3의 대역 목록이 먼저 필요하다.
 - `organization-detail`이 `shared/auction-ledger`를 기다리는 까닭은 부르는 화면이 없는 getMyOrganizationRecord 하나다. 그 endpoint를 빼고 옮기면 첫 행에 든다.
 - `account`가 주입받는 procurement adapter 둘(`OPEN_AUCTION_FILTER_COUNTS_READER`, `SHARED_CUSTOMER_READER`)과 procurement 대부분이 주입받는 account의
