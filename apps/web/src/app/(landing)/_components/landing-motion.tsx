@@ -25,10 +25,11 @@ export function LandingMotion() {
           <i key={index} />
         ))}
       </div>
-      {/* 이름은 고정하고 눌림 상태만 바꾼다. 기호는 낭독기에서 뺀다. */}
+      {/* 이름은 고정하고 눌림 상태만 바꾼다. 기호는 낭독기에서 뺀다. 좁은 창에서 글까지 보이면 단추가 화면 폭의
+          1/3을 덮으므로 기호만 보인다. */}
       <button className='pause' type='button' aria-pressed={paused} onClick={toggle}>
         <span aria-hidden='true'>{paused ? '▶ ' : '❚❚ '}</span>
-        화면 움직임 멈춤
+        <span className='max-nav:sr-only'>화면 움직임 멈춤</span>
       </button>
     </>
   );

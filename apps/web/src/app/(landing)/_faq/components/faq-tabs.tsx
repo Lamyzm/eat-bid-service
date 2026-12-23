@@ -13,7 +13,8 @@ export type FaqGroup = {
   readonly panel: ReactNode;
 };
 
-/** 묶음 이름은 넓은 창에서 세로로, 좁은 창에서 가로로 선다(`landing-narrow.css`). 어느 쪽이든 보이는 방향의 화살표로 옮겨 가게 둘 다 받는다. */
+/** 묶음 이름은 넓은 창에서 세로로, 좁은 창에서 가로로 선다(`landing-narrow.css`). 어느 쪽이든 보이는 방향의 화살표로 옮겨 가게 둘 다 받는다.
+ * 서버에서 그릴 때는 창 폭을 모르므로 `aria-orientation`은 PC 배치인 세로로 둔다. */
 function targetOf(key: string, index: number, count: number): number | null {
   switch (key) {
     case 'ArrowDown':

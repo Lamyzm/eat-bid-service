@@ -18,10 +18,11 @@
   --g0: var(--l1-f9fafb);
   --nav: var(--workspace-header-height);
 }
-/* 랜딩은 어둡게를 골라도 밝은 판 하나다. 공개 셸이 그리는 바닥글·건너뛰기 링크도 밝은 판의 색으로 선다 — 어두운 판의 글자색을 그대로 쓰면
-   흰 바탕 위에서 2.8:1밖에 안 된다(#1272). 글자 3은 바닥글 끝 바탕 위에서도 4.5:1을 넘는 값이다. */
+/* 랜딩은 어둡게를 골라도 밝은 판 하나다. 공개 셸이 그리는 바닥글·건너뛰기 링크가 어두운 판의 글자색을 쓰면 흰 바탕 위에서
+   2.8:1밖에 안 되므로 랜딩 색 표에서 밝은 판에 가까운 값을 준다(#1272). 글자 3은 바닥글 끝 바탕 위에서도 4.5:1을 넘는다. */
 .dark [data-shell-width='landing'] {
   --eb-panel: var(--l1-ffffff);
+  --eb-ink-1: var(--l1-191f28);
   --eb-ink-2: var(--l1-4e5968);
   --eb-ink-3: var(--l1-5d6977);
   --eb-line: var(--l1-e5e8eb);
@@ -924,6 +925,7 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
   letter-spacing: -0.02em;
 }
 [data-shell-width='landing'] .seats {
+  --pill-height: min(620px, calc(100dvh / var(--landing-zoom) - 140px));
   height: calc(300dvh / var(--landing-zoom));
 }
 [data-shell-width='landing'] .seats .pin {
@@ -960,7 +962,7 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
   left: 50%;
   top: 50%;
   width: min(1100px, (92vw / var(--landing-zoom)));
-  height: min(620px, calc(100dvh / var(--landing-zoom) - 140px));
+  height: var(--pill-height);
   transform: translate(-50%, -50%);
   background: var(--l1-191f28);
   clip-path: inset(
@@ -1871,16 +1873,17 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
     flex-direction: column;
     align-items: center;
     height: auto;
+    padding-top: 48px;
   }
-  /* 제목·카드 묶음·신청 글을 겹치지 않게 차례로 세운다. */
+  /* 제목·카드 묶음·신청 글을 겹치지 않게 차례로 세운다. 제목 위 여백은 자리(`top`)가 아니라 안쪽 여백으로 줘야 아래가 함께 내려온다. */
   [data-shell-width='landing'] .dh,
   [data-shell-width='landing'] .cluster {
     position: relative;
+    top: 0;
     left: auto;
     transform: none;
   }
   [data-shell-width='landing'] .cluster {
-    top: 0;
     flex: none;
     margin-top: 80px;
   }
@@ -1914,19 +1917,11 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
 [data-shell-width='landing'] main {
   overflow-x: clip;
 }
-/* 좁은 창: 머리 메뉴는 nav 폭부터, 왼쪽 눈금은 본문과 겹치지 않는 폭부터 선다. */
+/* 머리 메뉴는 nav 폭부터 선다. */
 @variant nav {
   /* 아래 머리 규칙(display: none)보다 뒤에 와도 이기도록 요소 이름을 붙인다. */
   [data-shell-width='landing'] nav.l1-nav {
     display: flex;
-  }
-}
-@media (max-width: 1100px) {
-  [data-shell-width='landing'] .rail {
-    display: none;
-  }
-  [data-shell-width='landing'] .stories {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 /* 시안은 제목 굵기를 브라우저 기본(굵게)에 맡겼다. 앱의 기본 스타일이 그것을 지우므로 여기서 되돌린다. */

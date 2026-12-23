@@ -10,6 +10,7 @@ import { PublicShell } from '@/shell/layout/public-shell';
 import type { LandingVisitor } from '../_utils/landing-entry';
 import { LandingHeader } from './landing-header';
 import './landing.css';
+// 좁은 판은 같은 선택자를 뒤에서 덮는다. 두 줄의 순서를 바꾸면 좁은 창이 무너진다.
 import './landing-narrow.css';
 
 interface LandingShellProps {

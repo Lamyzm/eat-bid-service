@@ -1,5 +1,5 @@
 /**
- * @module 책임: 랜딩을 휴대폰 폭으로 볼 때 읽는 글이 화면이나 칸 밖으로 잘리지 않고, 단추 글이 한 줄이며, 묶음 탭이 보이는 방향의 화살표로 옮겨 가고,
+ * @module 책임: 랜딩을 휴대폰 폭으로 볼 때 읽는 글이 화면이나 칸 밖으로 잘리거나 그림에 덮이지 않고, 단추 글이 한 줄이며, 묶음 탭이 보이는 방향의 화살표로 옮겨 가고,
  * 어둡게를 고른 사람에게도 바닥글이 읽히는지 검사한다(#1272). 화면이 정적이라 `landing-static.spec.ts`와 같은 프로덕션 build에서 돈다.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -12,6 +12,28 @@ const VISITORS = [
   { name: '로그인한 사람', cookies: signedInStorageState('127.0.0.1').cookies }
 ] as const;
 
+/**
+ * 낮은 창이다. 붙는 구역은 창 높이만큼만 그려서 좁은 폭보다 낮은 높이에서 먼저 무너진다. 주소 막대가 펴진 휴대폰, 노트북에서 반으로 접은 창,
+ * 가로로 든 휴대폰을 하나씩 둔다.
+ */
+const LOW_WINDOWS = [
+  { width: 360, height: 640 },
+  { width: 390, height: 664 },
+  { width: 683, height: 641 },
+  { width: 844, height: 390 }
+] as const;
+
+/** 붙는 구역에서 움직임이 멎어 글을 읽는 자리다. `at`은 구역이 붙어 있는 동안의 진행(0~1)이다. */
+const RESTING_PLACES = [
+  { name: '여는 칸', section: '.open', at: 0 },
+  { name: '세 단계의 첫째', section: '.stage', at: 0.12 },
+  { name: '세 단계의 둘째', section: '.stage', at: 0.5 },
+  { name: '세 단계의 셋째', section: '.stage', at: 0.86 },
+  { name: '여러 사업장', section: '.seats', at: 0.95 },
+  { name: '바뀌는 아침', section: '.daily', at: 0.46 },
+  { name: '끝 구역', section: '.daily', at: 0.98 }
+] as const;
+
 /** 지금 화면에 보이는 글 가운데 창이나 칸(넘친 내용을 자르는 조상) 밖으로 나간 것과 두 줄이 된 단추 글을 적는다. */
 async function brokenTexts(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -21,7 +43,8 @@ async function brokenTexts(page: Page): Promise<string[]> {
       const text = walker.currentNode as Text;
       const parent = text.parentElement;
       const words = text.data.trim();
-      if (!parent || !words || parent.closest('[aria-hidden="true"], .sr-only, .vh')) continue;
+      if (!parent || !words || parent.closest('[aria-hidden="true"], [class*="sr-only"], .vh'))
+        continue;
       if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
@@ -45,6 +68,48 @@ async function brokenTexts(page: Page): Promise<string[]> {
       }
     }
     return broken;
+  });
+}
+
+/** 움직임이 멎은 자리에서 위아래로 잘렸거나 다른 그림이 덮은 글을 적는다. 장식 그림 안 글과 떠 있는 멈춤 단추는 보지 않는다. */
+async function hiddenTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const hidden: string[] = [];
+    const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode as Text;
+      const parent = text.parentElement;
+      const words = text.data.trim();
+      if (!parent || !words || parent.closest('[aria-hidden="true"], [class*="sr-only"], .vh'))
+        continue;
+      if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      let top = -Infinity;
+      let bottom = Infinity;
+      for (let box: Element | null = parent; box?.closest('main'); box = box.parentElement) {
+        const style = getComputedStyle(box);
+        if (style.overflowY === 'visible' && style.clipPath === 'none') continue;
+        const edge = box.getBoundingClientRect();
+        top = Math.max(top, edge.top);
+        bottom = Math.min(bottom, edge.bottom);
+      }
+      for (const line of range.getClientRects()) {
+        if (line.width <= 1 || line.bottom <= 0 || line.top >= innerHeight) continue;
+        if (line.top < top - 1 || line.bottom > bottom + 1) hidden.push(`위아래 잘림: ${words}`);
+        const covered = [0.1, 0.5, 0.9].some((part) => {
+          const hit = document.elementFromPoint(
+            line.left + line.width * part,
+            (line.top + line.bottom) / 2
+          );
+          return (
+            hit !== null && !hit.contains(parent) && !parent.contains(hit) && !hit.closest('.pause')
+          );
+        });
+        if (covered) hidden.push(`덮임: ${words}`);
+      }
+    }
+    return [...new Set(hidden)];
   });
 }
 
@@ -76,6 +141,7 @@ for (const visitor of VISITORS) {
         length: document.documentElement.scrollHeight,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
       }));
+      // 본문은 넘친 것을 잘라 늘 0이다. 이 단언은 머리와 바닥글이 창보다 넓어지는 것을 막는다.
       expect([width, '가로 넘침', overflow]).toEqual([width, '가로 넘침', 0]);
       for (let top = 0; top < length; top += 400) {
         await scrollTo(page, top);
@@ -83,6 +149,25 @@ for (const visitor of VISITORS) {
       }
     }
     await context.close();
+  });
+}
+
+for (const { width, height } of LOW_WINDOWS) {
+  test(`${width}×${height}처럼 낮은 창에서도 붙는 구역의 글이 위아래로 잘리거나 그림에 덮이지 않는다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    for (const { name, section, at } of RESTING_PLACES) {
+      const top = await page.locator(section).evaluate((element, progress) => {
+        const header = document.querySelector('header')!.getBoundingClientRect().height;
+        const box = element.getBoundingClientRect();
+        return box.top + scrollY - header + progress * (box.height - (innerHeight - header));
+      }, at);
+      await scrollTo(page, top);
+      expect([name, await hiddenTexts(page)]).toEqual([name, []]);
+    }
   });
 }
 
