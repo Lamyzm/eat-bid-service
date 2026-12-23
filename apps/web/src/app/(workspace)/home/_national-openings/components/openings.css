@@ -112,7 +112,8 @@
     font-weight: inherit;
     font-variant-numeric: tabular-nums;
   }
-  /* 고르는 지도에서는 이름표도 누른다. 이름표가 덮은 자리의 도형은 옆 시도일 수 있다(서울 이름표 아래는 대부분 경기다). */
+  /* 고르는 지도에서는 이름표도 누른다. 이름표가 덮은 자리의 도형은 옆 시도일 수 있다(서울 이름표 아래는 대부분 경기다). 그 도형이 작은 시도면 도형이 이긴다
+     (`citySidoAt`). */
   [data-slot='openings-map-labels'][data-pickable] > span {
     cursor: pointer;
     pointer-events: auto;
@@ -121,13 +122,13 @@
   [data-slot='openings-map-labels'][data-pickable] > span:hover:not([data-picked]) {
     opacity: 0.8;
   }
-  /* 고른 시도의 이름표는 고른 도형과 같은 색 판이 된다. 세종처럼 이름표보다 작은 시도는 도형만 칠하면 고른 것이 보이지 않는다. */
+  /* 고른 시도의 이름표는 고른 도형과 같은 색 판에 흰 글자다. 세종처럼 이름표보다 작은 시도는 도형만 칠하면 고른 것이 보이지 않는다. */
   [data-slot='openings-map-labels'] > span[data-picked] {
     z-index: 1;
     border-radius: 0.2em;
     background-color: var(--tile-ink);
     box-shadow: 0 0 0 0.15em var(--tile-ink);
-    color: var(--tile-ground);
+    color: var(--eb-panel);
     text-shadow: none;
   }
   [data-slot='openings-map-labels'] > span[data-focused] {

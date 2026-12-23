@@ -103,6 +103,50 @@ test.describe('오늘 전국 개찰', () => {
     }
   });
 
+  test('옆 시도의 이름표가 덮은 자리라도 작은 시도의 도형을 누르면 그 시도가 골라진다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 585 });
+    await openHome(page, { search: '?open=openings' });
+    const map = mapOf(page);
+    for (const name of ['세종', '대전', '대구', '서울']) {
+      const box = (await map.getByRole('button', { name: new RegExp(`^${name} `) }).boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(title(page)).toHaveText(`${name} 개찰 결과`);
+    }
+    // 이름표에 덮인 자리는 도형 가운데가 아니라 가장자리라 화면에 물어 찾는다.
+    const daegu = map.getByRole('button', { name: /^대구 / });
+    const covered = await daegu.evaluate((shape) => {
+      const box = shape.getBoundingClientRect();
+      for (let y = box.bottom; y > box.top; y -= 1)
+        for (let x = box.left; x < box.right; x += 1) {
+          const [top, ...under] = document.elementsFromPoint(x, y);
+          const label = top?.closest('[data-slot="openings-map-labels"] > span');
+          if (!label || label.textContent!.startsWith('대구')) continue;
+          if (under.some((element) => shape.contains(element)))
+            return { x, y, label: label.textContent! };
+        }
+      return null;
+    });
+    expect(covered?.label).toMatch(/^경남/);
+    await page.mouse.click(covered!.x, covered!.y);
+    // 앞에서 서울을 골라 두었으므로 이름표가 이기면 경남이 된다.
+    await expect(title(page)).toHaveText('대구 개찰 결과');
+  });
+
+  test('방금 고른 시도의 이름표는 마우스가 위에 있어도 흐려지지 않는다', async ({ page }) => {
+    await openHome(page, { search: '?open=openings' });
+    const labels = frame(page, 'openings').locator('[data-slot="openings-map-labels"] > span');
+    for (const name of ['대구', '세종']) {
+      const label = labels.filter({ hasText: name });
+      await label.click();
+      await expect(label).toHaveAttribute('data-picked', '');
+      expect(await label.evaluate((element) => element.matches(':hover'))).toBe(true);
+      await expect(label).toHaveCSS('opacity', '1');
+      await expect(label).toHaveCSS('color', 'rgb(255, 255, 255)');
+    }
+  });
+
   test('지도에서 시도를 누르면 그 지역 결과만 나오고, 다시 누르면 전국으로 돌아온다', async ({
     page
   }) => {

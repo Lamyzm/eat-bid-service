@@ -7,7 +7,7 @@ import {
 } from '@/app/(workspace)/home/__fixtures__/national';
 import { SIDO_MAP_SIZE } from '@/entities/sido-map/utils/sido-map-size';
 import { openingsView } from './present-openings';
-import { sidoLabels, type SidoLabel } from './sido-labels';
+import { citySidoAt, sidoLabels, type SidoLabel } from './sido-labels';
 
 function sidosOf(rows = [...NATIONAL_SIDOS]) {
   const view = openingsView(openingsResponse({ bySido: { sidos: rows, unknownRegionCount: 0 } }));
@@ -36,6 +36,24 @@ function overlapping(labels: readonly SidoLabel[], fit: 'narrow' | 'wide'): read
     })
   );
 }
+
+describe('이름표를 누른 자리의 도형', () => {
+  const sidos = sidosOf();
+  const nameAt = (shapes: readonly string[]) =>
+    sidos.find(({ id }) => id === citySidoAt(sidos, shapes))?.name ?? null;
+
+  test('작은 시도의 도형이면 그 시도이고, 도(道)의 도형이거나 빈 바다면 이름표에 맡긴다', () => {
+    expect(nameAt(['daegu'])).toBe('대구');
+    expect(nameAt(['sejong'])).toBe('세종');
+    expect(nameAt(['gyeonggi'])).toBeNull();
+    expect(nameAt([])).toBeNull();
+  });
+
+  test('오늘 개찰이 없는 작은 시도의 도형은 고를 수 없어 이름표에 맡긴다', () => {
+    const without = sidos.filter(({ name }) => name !== '대구');
+    expect(citySidoAt(without, ['daegu'])).toBeNull();
+  });
+});
 
 describe('지도 위의 시도 이름표', () => {
   test('시안의 하루에서는 많은 여섯 시도가 크게 붙고 넓은 지도에서는 모든 시도가 붙는다', () => {

@@ -47,6 +47,28 @@ const MINOR_WIDE = SIDO_MAP_SIZE.width / 41;
 /** 이름표를 크게 붙이는 비율이다. 시안이 이름을 붙인 여섯 시도가 여기에 든다. */
 const MAJOR_SHARE = 0.45;
 
+/** 도(道) 안이나 옆에 있는 작은 시도의 도형이다. */
+const CITY_SHAPES: ReadonlySet<string> = new Set([
+  'busan',
+  'daegu',
+  'daejeon',
+  'gwangju',
+  'incheon',
+  'sejong',
+  'seoul',
+  'ulsan'
+]);
+
+/**
+ * 이름표를 누른 자리에 작은 시도의 도형이 있으면 그 시도다. 옆 시도의 이름표가 덮은 자리를 눌러도 눈에 보이는 도형이 골라진다. 도(道)의 도형은 이름표에
+ * 양보한다 — 서울 이름표 아래는 대부분 경기다. `shapes`는 누른 자리의 도형 id다.
+ */
+export function citySidoAt(sidos: readonly SidoCount[], shapes: readonly string[]): string | null {
+  const city = shapes.find((shape) => CITY_SHAPES.has(shape));
+  if (city === undefined) return null;
+  return sidos.find(({ shapeKeys }) => shapeKeys.includes(city))?.id ?? null;
+}
+
 export interface SidoLabel {
   readonly id: string;
   readonly name: string;

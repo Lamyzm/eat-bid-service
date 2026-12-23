@@ -2,8 +2,17 @@
  * @module 책임: 큰 지도 위에 시도 이름과 건수를 붙인다. 이름표가 작은 시도의 도형을 가리므로, 고르는 지도에서는 이름표를 눌러도 그 시도가 골라지고 고른 표시도 이름표에
  * 함께 선다.
  */
+import type { MouseEvent } from 'react';
+
 import type { SidoCount } from '../utils/present-openings';
-import { sidoLabels } from '../utils/sido-labels';
+import { citySidoAt, sidoLabels } from '../utils/sido-labels';
+
+/** 누른 자리에 있는 도형의 id다. 위에 그린 것부터다. */
+function shapesAt({ clientX, clientY }: MouseEvent): readonly string[] {
+  return document
+    .elementsFromPoint(clientX, clientY)
+    .flatMap((element) => element.getAttribute('data-shape') ?? []);
+}
 
 export function SidoLabels({
   sidos,
@@ -31,7 +40,7 @@ export function SidoLabels({
           data-focused={id === focused || undefined}
           data-fits={fits.join(' ')}
           style={{ left: `${left}%`, top: `${top}%` }}
-          onClick={onPress && (() => onPress(id))}
+          onClick={onPress && ((event) => onPress(citySidoAt(sidos, shapesAt(event)) ?? id))}
         >
           {name}
           <b>{count}</b>
