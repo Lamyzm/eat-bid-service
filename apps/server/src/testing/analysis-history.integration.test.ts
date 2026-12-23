@@ -82,7 +82,7 @@ test("이력 줄의 낙찰 업체 이름은 그 업체의 가장 최근 명단 �
     const byId = new Map(page.rows.map((row) => [row.attemptId, row]));
     // 운영처럼 canonical_name은 비어 있고 이름 관측 표에도 업체 라벨이 없다(EAT-314). 이름은 투찰 행에만 있다(#303).
     // 개찰 시각이 없는 줄은 더 늦게 쌓였어도 가장 최근 이름이 아니다.
-    expect(byId.get(200n)?.winner).toEqual({ supplierPartyId: 77n, name: "(주)오뚜기축산" });
+    expect(byId.get(200n)?.winner).toEqual({ supplierPartyId: 77n, name: "(주)여우비축산" });
     // 명단에 한 번도 오르지 않은 업체는 이름이 없다고 낸다.
     expect(byId.get(201n)?.winner).toEqual({ supplierPartyId: 78n, name: null });
   }, async (client) => {
@@ -102,8 +102,8 @@ test("이력 줄의 낙찰 업체 이름은 그 업체의 가장 최근 명단 �
         (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id,
          supplier_party_id, amount, currency, bid_rate, source_status_code_value_id, observation_id, supplier_label)
       values
-        (208, 102, '2026-08-01T05:00:00Z', 0, 81, 77, 900000.00, 'KRW', 90.000, 71, 203, '오뚜기축산(옛 이름)'),
-        (208, 102, '2026-09-04T05:00:00Z', 1, 81, 77, 900000.00, 'KRW', 90.000, 71, 203, '(주)오뚜기축산'),
+        (208, 102, '2026-08-01T05:00:00Z', 0, 81, 77, 900000.00, 'KRW', 90.000, 71, 203, '여우비축산(옛 이름)'),
+        (208, 102, '2026-09-04T05:00:00Z', 1, 81, 77, 900000.00, 'KRW', 90.000, 71, 203, '(주)여우비축산'),
         (208, 102, '2026-09-04T05:00:00Z', 2, 81, 77, 900000.00, 'KRW', 90.000, 71, 203, null),
         (208, 102, null, 3, 81, 77, 900000.00, 'KRW', 90.000, 71, 203, '개찰 시각 없는 줄');
       update mart.org_round_summary set winner_supplier_party_id = case auction_attempt_id when 200 then 77 else 78 end

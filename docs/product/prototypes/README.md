@@ -11,6 +11,5 @@
 3. [`../mockups/analysis-detail-v1.png`](../mockups/analysis-detail-v1.png) — 리뷰 가능한 정적 화면
 4. [`../mockups/analysis-detail-v1.svg`](../mockups/analysis-detail-v1.svg) — 편집 가능한 정적 원본
 
-현재 공개된 검토 링크는
-[eatbid analysis workbench](https://eatbid-analysis-workbench-v1.huntington59.chatgpt.site)다. 이 링크의
+검토용 공개 링크는 저장소에 두지 않는다. 그 화면의
 fixture 값과 가용성은 제품 효능, production API 또는 데이터 계약의 근거가 아니다.

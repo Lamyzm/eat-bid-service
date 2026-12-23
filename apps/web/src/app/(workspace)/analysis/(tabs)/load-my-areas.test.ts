@@ -186,7 +186,7 @@ describe('분포 그림 모델(presentAreaDistribution)', () => {
 
 describe('주어 조사(subjectParticle)', () => {
   test('끝 글자 받침으로 이·가를 고른다', () => {
-    expect(subjectParticle('오뚜기축산')).toBe('이');
+    expect(subjectParticle('여우비축산')).toBe('이');
     expect(subjectParticle('한빛미트')).toBe('가');
     expect(subjectParticle('ABC')).toBe('이');
   });

@@ -58,9 +58,9 @@ describe('낙찰 업체 판 줄', () => {
 
   test('내 사업장이 딴 공고는 계정이 부르는 이름과 표지로 낸다', () => {
     const lines = winnerLines([
-      row({ at: 1, winnerKey: '7701', winnerName: '오뚜기축산', winnerMine: true }),
-      row({ at: 2, winnerKey: '7701', winnerName: '오뚜기축산', winnerMine: true })
+      row({ at: 1, winnerKey: '7701', winnerName: '여우비축산', winnerMine: true }),
+      row({ at: 2, winnerKey: '7701', winnerName: '여우비축산', winnerMine: true })
     ]);
-    expect(lines).toEqual([{ key: '7701', name: '오뚜기축산', mine: true, wonCount: 2 }]);
+    expect(lines).toEqual([{ key: '7701', name: '여우비축산', mine: true, wonCount: 2 }]);
   });
 });

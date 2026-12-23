@@ -34,7 +34,7 @@ const BUSINESSES = myBusinessesV1ResponseSchema.parse({
 });
 
 // 넣을 공고 시안 D의 다섯 업체다. 번호는 합성이고 이름은 eaT 명단에서 관측한 업체명 자리다.
-const OWNER_LABELS = ['오뚜기축산', '신성유통', '한빛정육', '대성미트', '청솔식품'] as const;
+const OWNER_LABELS = ['여우비축산', '솔향유통', '한빛정육', '대성미트', '해들식품'] as const;
 const OWNER_NUMBERS = [
   '9000000108',
   '9000000113',

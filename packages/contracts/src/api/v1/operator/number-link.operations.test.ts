@@ -8,8 +8,8 @@ import {
   numberLinkCommandResultSchema,
 } from "./number-link.resource";
 
-const cheongsol = { supplierPartyId: "1946", supplierLabel: "청솔푸드", businessNumber: "1234567890" };
-const ottogi = { supplierPartyId: "1947", supplierLabel: "오뚜기축산", businessNumber: "2234567890" };
+const haedeul = { supplierPartyId: "8001", supplierLabel: "해들푸드", businessNumber: "1234567890" };
+const yeoubi = { supplierPartyId: "8002", supplierLabel: "여우비축산", businessNumber: "2234567890" };
 const decision = {
   businessNumberLinkId: "3",
   businessNumber: "9000000016",
@@ -22,10 +22,10 @@ const decision = {
 
 describe("운영자 학습 업체·연결 계정 공개 계약", () => {
   test("학습 업체 정하기는 계정과 업체의 숫자 id만 받는다 — 행위자는 세션에서 온다", () => {
-    expect(designateLearnedFirmCommandSchema.parse({ workspaceId: "1", supplierPartyId: "1946" }))
-      .toEqual({ workspaceId: "1", supplierPartyId: "1946" });
-    expect(designateLearnedFirmCommandSchema.safeParse({ workspaceId: "1", supplierPartyId: "청솔푸드" }).success).toBe(false);
-    expect(designateLearnedFirmCommandSchema.safeParse({ workspaceId: "1", supplierPartyId: "1946", actorPrincipalId: "1" }).success)
+    expect(designateLearnedFirmCommandSchema.parse({ workspaceId: "1", supplierPartyId: "8001" }))
+      .toEqual({ workspaceId: "1", supplierPartyId: "8001" });
+    expect(designateLearnedFirmCommandSchema.safeParse({ workspaceId: "1", supplierPartyId: "해들푸드" }).success).toBe(false);
+    expect(designateLearnedFirmCommandSchema.safeParse({ workspaceId: "1", supplierPartyId: "8001", actorPrincipalId: "1" }).success)
       .toBe(false);
   });
 
@@ -46,11 +46,11 @@ describe("운영자 학습 업체·연결 계정 공개 계약", () => {
         effects: [{
           workspace: { workspaceId: "1", name: "고객 1" },
           registeredBusinessId: "10",
-          firm: cheongsol,
+          firm: haedeul,
           holdsBefore: true,
           holdsAfter: false,
-          learnedFirmBefore: cheongsol,
-          learnedFirmAfter: ottogi,
+          learnedFirmBefore: haedeul,
+          learnedFirmAfter: yeoubi,
         }],
       },
     };

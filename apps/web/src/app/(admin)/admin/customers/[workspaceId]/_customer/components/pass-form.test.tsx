@@ -53,14 +53,14 @@ describe('이용권 발급·연장 폼', () => {
     expect(submitButton(screen).disabled).toBe(true);
     await user.click(screen.getByRole('radio', { name: '입금' }));
     expect(submitButton(screen).textContent).toBe('1달 이용권 발급 · 만료일 2027-01-11');
-    await user.type(screen.getByLabelText('입금자 (선택)'), '  김청솔 ');
+    await user.type(screen.getByLabelText('입금자 (선택)'), '  김해들 ');
     await user.click(submitButton(screen));
 
     await waitFor(() => expect(sent.length).toBe(1));
     expect(sent[0]).toEqual({
       length: { kind: 'months', months: 1 },
       reason: 'payment',
-      payerName: '김청솔'
+      payerName: '김해들'
     });
   });
 
@@ -68,12 +68,12 @@ describe('이용권 발급·연장 폼', () => {
     const { screen } = renderForm({
       mode: 'extend',
       liveEndsAt: '2027-01-31T15:00:00Z',
-      initial: { months: 3, reason: 'pilot', payerName: '김청솔' }
+      initial: { months: 3, reason: 'pilot', payerName: '김해들' }
     });
 
     expect(submitButton(screen).textContent).toBe('3달 연장 · 만료일 2027-04-30');
     expect(submitButton(screen).disabled).toBe(false);
-    expect((screen.getByLabelText('입금자 (선택)') as HTMLInputElement).value).toBe('김청솔');
+    expect((screen.getByLabelText('입금자 (선택)') as HTMLInputElement).value).toBe('김해들');
   });
 
   test('직접을 고르고 날을 고르기 전에는 단추가 꺼져 있다', async () => {
@@ -107,7 +107,7 @@ describe('이용권 발급·연장 폼', () => {
   test('사유를 고르지 않았거나 막힌 폼이면 입금자 칸에서 Enter를 눌러도 넘기지 않는다', async () => {
     const user = userEvent.setup();
     const unchosen = renderForm({ initial: { months: 1, reason: null, payerName: null } });
-    await user.type(unchosen.screen.getByLabelText('입금자 (선택)'), '김청솔{Enter}');
+    await user.type(unchosen.screen.getByLabelText('입금자 (선택)'), '김해들{Enter}');
     unchosen.screen.unmount();
 
     const blocked = renderForm({

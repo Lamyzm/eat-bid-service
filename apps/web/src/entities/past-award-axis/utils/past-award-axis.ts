@@ -59,7 +59,7 @@ export function pastOverflowText(input: PastOverflowInput): string | null {
 }
 
 /**
- * 이름 끝소리에 받침이 있으면 `이`, 없으면 `가`다(`오뚜기축산이`·`장유푸드가`). 끝의 닫는 괄호 묶음(`(합)`)은 그 안 끝 글자로 보고, 영문·숫자는
+ * 이름 끝소리에 받침이 있으면 `이`, 없으면 `가`다(`여우비축산이`·`장유푸드가`). 끝의 닫는 괄호 묶음(`(합)`)은 그 안 끝 글자로 보고, 영문·숫자는
  * 읽는 소리로 가른다(L·M·N·R과 0·1·3·6·7·8은 받침 소리).
  */
 function subjectParticle(name: string): '이' | '가' {

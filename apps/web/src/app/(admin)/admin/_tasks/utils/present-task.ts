@@ -52,7 +52,7 @@ export interface TaskRow {
   /** 줄을 구분하는 열쇠다. 한 고객이 여러 묶음에 있어도 묶음 안에서는 겹치지 않는다. */
   readonly key: string;
   readonly name: string;
-  /** 이름 뒤의 작은 글(`고객 12`·`청솔푸드 · 고객 12`·`업체 · 고객 12의 사업장`)이다. */
+  /** 이름 뒤의 작은 글(`고객 12`·`해들푸드 · 고객 12`·`업체 · 고객 12의 사업장`)이다. */
   readonly who: string;
   readonly content: string;
   readonly lastContact: string;

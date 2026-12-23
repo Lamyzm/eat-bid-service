@@ -9,8 +9,8 @@ describe('지난 낙찰 그림 위 끝', () => {
   });
 
   test('넘게 낙찰된 공고와 사업장이 넣은 값을 기호 없이 한 문장으로 말한다', () => {
-    expect(pastOverflowText({ awards: 4, own: { name: '오뚜기축산', count: 2 } })).toBe(
-      '하한선보다 0.3%p 넘게 낙찰된 4건과 오뚜기축산이 넣은 값 2건은 그림에 나오지 않아요'
+    expect(pastOverflowText({ awards: 4, own: { name: '여우비축산', count: 2 } })).toBe(
+      '하한선보다 0.3%p 넘게 낙찰된 4건과 여우비축산이 넣은 값 2건은 그림에 나오지 않아요'
     );
   });
 
@@ -18,8 +18,8 @@ describe('지난 낙찰 그림 위 끝', () => {
     expect(pastOverflowText({ awards: 2 })).toBe(
       '하한선보다 0.3%p 넘게 낙찰된 2건은 그림에 나오지 않아요'
     );
-    expect(pastOverflowText({ awards: 0, own: { name: '오뚜기축산', count: 1 } })).toBe(
-      '오뚜기축산이 넣은 값 1건은 하한선보다 0.3%p 넘게 높아 그림에 나오지 않아요'
+    expect(pastOverflowText({ awards: 0, own: { name: '여우비축산', count: 1 } })).toBe(
+      '여우비축산이 넣은 값 1건은 하한선보다 0.3%p 넘게 높아 그림에 나오지 않아요'
     );
   });
 
@@ -32,7 +32,7 @@ describe('지난 낙찰 그림 위 끝', () => {
   test('괄호·영문·숫자로 끝나는 업체 이름은 끝소리로 이와 가를 가른다', () => {
     const own = (name: string) =>
       pastOverflowText({ awards: 0, own: { name, count: 1 } })?.split(' 넣은 값')[0];
-    expect(own('청솔푸드(합)')).toBe('청솔푸드(합)이');
+    expect(own('해들푸드(합)')).toBe('해들푸드(합)이');
     expect(own('(주)ABC')).toBe('(주)ABC가');
     expect(own('HACCP푸드')).toBe('HACCP푸드가');
     expect(own('푸드TEAM')).toBe('푸드TEAM이');
@@ -41,7 +41,7 @@ describe('지난 낙찰 그림 위 끝', () => {
 
   test('넘는 것이 없으면 문장을 내지 않는다', () => {
     expect(pastOverflowText({ awards: 0 })).toBeNull();
-    expect(pastOverflowText({ awards: 0, own: { name: '오뚜기축산', count: 0 } })).toBeNull();
+    expect(pastOverflowText({ awards: 0, own: { name: '여우비축산', count: 0 } })).toBeNull();
   });
 
   test('크게 보기에서 위 끝이 바뀌면 그 값으로 센다', () => {

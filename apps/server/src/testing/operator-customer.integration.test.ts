@@ -84,14 +84,14 @@ describe("운영자 고객 조회", () => {
       const operatorId = await operator(sql);
 
       // 고객 셋: 이용 중(값 받음), 만료 7일 전(같은 번호 사업장 있음), 이용권 없음(새 고객).
-      const household = await customer(sql, { subject: "s-household", email: "father@example.com", createdAt: "2026-10-01T00:00:00Z" });
+      const household = await customer(sql, { subject: "s-household", email: "user-a@example.com", createdAt: "2026-10-01T00:00:00Z" });
       const ending = await customer(sql, { subject: "s-ending", email: "ending@example.com", createdAt: "2026-11-01T00:00:00Z" });
-      const fresh = await customer(sql, { subject: "s-fresh", email: "grandpa@example.com", createdAt: "2026-12-08T00:00:00Z" });
+      const fresh = await customer(sql, { subject: "s-fresh", email: "user-b@example.com", createdAt: "2026-12-08T00:00:00Z" });
       await register(sql, household, observedBusinessNumber);
       await register(sql, ending, unobservedBusinessNumber);
       await register(sql, fresh, unobservedBusinessNumber);
 
-      await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: household, length: { kind: "months", months: 3 }, reason: "payment", payerName: "김오뚜기", memo: null }));
+      await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: household, length: { kind: "months", months: 3 }, reason: "payment", payerName: "김여우비", memo: null }));
       await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: ending, length: { kind: "until", expiresOn: Temporal.PlainDate.from("2026-12-12") }, reason: "pilot", payerName: null, memo: "시범 첫 주" }));
 
       const all = await run(browse.list(listing));
@@ -103,8 +103,8 @@ describe("운영자 고객 조회", () => {
         [fresh, "none", true],
       ]);
       const first = all.items[0]!;
-      expect(first.loginEmails).toEqual(["father@example.com"]);
-      expect(first.pass.payerName).toBe("김오뚜기");
+      expect(first.loginEmails).toEqual(["user-a@example.com"]);
+      expect(first.pass.payerName).toBe("김여우비");
       expect(first.pass.lastPass).toMatchObject({ months: 3, reason: "payment" });
       expect(first.pass.latestEvent?.kind).toBe("granted");
       // 오늘 발급한 줄은 오늘 안에 무를 수 있다(admin-area §7.1).
@@ -116,9 +116,9 @@ describe("운영자 고객 조회", () => {
 
       // 검색: 입금자·메모·메일·사업자번호 앞자리·고객 번호.
       const ids = async (q: string) => (await run(browse.list({ ...listing, q }))).items.map((item) => item.workspaceId);
-      expect(await ids("오뚜기")).toEqual([household]);
+      expect(await ids("여우비")).toEqual([household]);
       expect(await ids("첫 주")).toEqual([ending]);
-      expect(await ids("GRANDPA@")).toEqual([fresh]);
+      expect(await ids("USER-B@")).toEqual([fresh]);
       expect(await ids(`${unobservedBusinessNumber.slice(0, 3)}-${unobservedBusinessNumber.slice(3, 5)}`)).toEqual([ending, fresh]);
       expect(await ids(String(fresh))).toEqual([fresh]);
       expect(await ids("100%")).toEqual([]);
@@ -139,14 +139,14 @@ describe("운영자 고객 조회", () => {
       expect((await run(browse.list({ ...listing, changed: "week" }))).items.map((item) => item.workspaceId)).toEqual([household, ending, fresh]);
 
       // 이름 규칙: 운영자 이름 → (상호 없음) 이름 없음. 공백만 넣으면 지운다.
-      const named = await run(browse.rename(fresh, "  청솔푸드 할아버님  "));
-      expect(named.name).toEqual({ kind: "operator", text: "청솔푸드 할아버님" });
+      const named = await run(browse.rename(fresh, "  해들푸드 사용자 B  "));
+      expect(named.name).toEqual({ kind: "operator", text: "해들푸드 사용자 B" });
       expect((await run(browse.list({ ...listing, sort: "name" }))).items[0]!.workspaceId).toBe(fresh);
       expect((await run(browse.rename(fresh, "   "))).name).toEqual({ kind: "unnamed" });
 
       // 고객 한 명: 같은 번호는 다른 고객 번호를 싣고 상태는 값 상태 그대로다, 이용권 없는 고객의 대조된 사업장은 이용권 상태가 원인이다.
       const freshView = await run(browse.get(fresh));
-      expect(freshView.members.map((member) => member.email)).toEqual(["grandpa@example.com"]);
+      expect(freshView.members.map((member) => member.email)).toEqual(["user-b@example.com"]);
       expect(freshView.businesses.map((business) => [business.status, business.sameNumberWorkspaceIds])).toEqual([["unobserved", [ending]]]);
       const householdView = await run(browse.get(household));
       // 지정이 없으면 대표 사업장의 업체가 학습 업체다(ADR 0089 결정 4).
@@ -196,7 +196,7 @@ describe("운영자 고객 조회", () => {
       const paid = await customer(sql, { subject: "s-paid", email: "paid@example.com", createdAt: "2026-12-03T00:00:00Z" });
       const undone = await customer(sql, { subject: "s-undone", email: "undone@example.com", createdAt: "2026-12-04T00:00:00Z" });
       await register(sql, withdrawn, unobservedBusinessNumber);
-      await register(sql, undone, "1948112343");
+      await register(sql, undone, "9000000603");
       await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: undone, length: { kind: "months", months: 1 }, reason: "pilot", payerName: null, memo: null }));
       const [undonePass] = await sql.unsafe(`select account_pass_id::text as id from app.account_pass where workspace_id = ${undone}`);
       const undoneOutcome = await run(passes.cancel({ actorPrincipalId: operatorId, workspaceId: undone, accountPassId: BigInt(String(undonePass!.id)) }));

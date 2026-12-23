@@ -26,7 +26,7 @@ const accountRepository = {
 
 const seat: MarketSeatRecord = {
   marketSeatId: 9_007_199_254_740_993n,
-  workspace: { workspaceId: 1n, name: "오뚜기축산", businessNumbers: ["1248100998"] },
+  workspace: { workspaceId: 1n, name: "여우비축산", businessNumbers: ["1248100998"] },
   region: { codeValueId: 9_007_199_254_740_995n, code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" },
   item: { kind: "no-main-item-restriction" },
   state: "active",
@@ -47,7 +47,7 @@ function fakeStore(calls: unknown[]): MarketSeatAdminStore {
       calls.push(input);
       return {
         kind: "rejected",
-        rejection: { reason: "period-overlap", holder: { workspaceId: 1n, name: "오뚜기축산" }, holderEndsAt: seat.endsAt },
+        rejection: { reason: "period-overlap", holder: { workspaceId: 1n, name: "여우비축산" }, holderEndsAt: seat.endsAt },
       };
     },
     extend: async () => null,
@@ -100,7 +100,7 @@ describe("운영자 시장 자리 HTTP 경계", () => {
       expect(response.status).toBe(200);
       expect(response.body.seats[0]).toMatchObject({
         marketSeatId: "9007199254740993",
-        workspace: { workspaceId: "1", name: "오뚜기축산", businessNumbers: ["1248100998"] },
+        workspace: { workspaceId: "1", name: "여우비축산", businessNumbers: ["1248100998"] },
         region: { codeValueId: "9007199254740995", label: "경남/김해시" },
         item: { kind: "no-main-item-restriction" },
         endsAt: "2027-02-04T15:00:00Z",
@@ -119,7 +119,7 @@ describe("운영자 시장 자리 HTTP 경계", () => {
       expect(response.status).toBe(200);
       expect(response.body).toEqual({
         kind: "rejected",
-        rejection: { reason: "period-overlap", holder: { workspaceId: "1", name: "오뚜기축산" }, holderEndsAt: "2027-02-04T15:00:00Z" },
+        rejection: { reason: "period-overlap", holder: { workspaceId: "1", name: "여우비축산" }, holderEndsAt: "2027-02-04T15:00:00Z" },
       });
       expect(calls[0]?.note.actorPrincipalId).toBe(11n);
       // 계약 밖 개월 수와 모르는 사유는 400이다.

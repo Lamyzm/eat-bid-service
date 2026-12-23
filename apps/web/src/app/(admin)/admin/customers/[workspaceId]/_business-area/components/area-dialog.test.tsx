@@ -45,13 +45,13 @@ async function open(current: readonly ReturnType<typeof area>[] = []) {
       <AreaDialog
         workspaceId='7'
         registeredBusinessId='3'
-        businessName='청솔푸드'
+        businessName='해들푸드'
         current={current}
         trigger='지역 정하기'
       />
     </QueryClientProvider>
   );
-  await user.click(screen.getByRole('button', { name: '청솔푸드 지역 정하기' }));
+  await user.click(screen.getByRole('button', { name: '해들푸드 지역 정하기' }));
   await screen.findByRole('dialog');
   return { user, screen };
 }

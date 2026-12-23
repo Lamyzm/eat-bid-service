@@ -170,7 +170,7 @@ test.describe('업체 상세', () => {
     await expect(winners.getByRole('listitem')).toHaveCount(5);
     await expect(winners.getByRole('listitem').nth(1)).toContainText('사업장 1');
     await expect(winners.getByRole('listitem').nth(1)).toContainText('내 사업장');
-    await expect(winners.getByText('청솔식품')).toHaveCount(0);
+    await expect(winners.getByText('해들식품')).toHaveCount(0);
   });
 
   test('보는 범위 칩은 주소를 바꾸고 고른 칩을 현재로 알린다', async ({ page }) => {

@@ -130,10 +130,10 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await open(page, 1366);
     const record = page.locator('[data-slot="school-record"]');
     await record.getByRole('button', { name: /사업장/ }).click();
-    await page.getByRole('radio', { name: /신성유통/ }).click();
+    await page.getByRole('radio', { name: /솔향유통/ }).click();
     await expect(page).toHaveURL(/firm=21/);
     await expect(record).toContainText('넣은 공고 5건 중');
-    await expect(page.locator('[data-slot="school-table"] thead')).toContainText('신성유통');
+    await expect(page.locator('[data-slot="school-table"] thead')).toContainText('솔향유통');
   });
 
   test('내 값과 낙찰 값 단추는 주소에 보기를 싣고 넣은 공고마다 차이를 %p로 적는다', async ({
