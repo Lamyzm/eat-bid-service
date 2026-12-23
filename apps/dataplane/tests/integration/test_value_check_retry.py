@@ -271,6 +271,7 @@ def test_이어진_일시_오류는_성공이_끼면_새로_세고_결과를_못
 ) -> None:
     party = _published_firm(pipeline_services)
     target = _add(pipeline_services, party)
+    companion = _add(pipeline_services, party + 930_000)
     as_of = AS_OF + timedelta(days=304)
 
     def attempts() -> int:
@@ -289,8 +290,9 @@ def test_이어진_일시_오류는_성공이_끼면_새로_세고_결과를_못
     fail()
     fail()
     assert attempts() == 2
-    assert _run(pipeline_services, store, as_of).status == "active"
+    assert _run(pipeline_services, store, as_of).supplier_party_id == party
     assert attempts() == 0
+    assert _run(pipeline_services, store, as_of).supplier_party_id == party + 930_000
 
     with pipeline_services.connection.transaction():
         pipeline_services.connection.execute(
@@ -298,12 +300,13 @@ def test_이어진_일시_오류는_성공이_끼면_새로_세고_결과를_못
             (target,),
         )
     fail()
-    # DB가 내려가 실패를 적지 못하면 build가 `building`으로 남는다. 그 사이 발행이 바뀌면 다음 회차는 그 build를 이어받지 않는다.
+    # DB가 내려가 실패를 적지 못하면 build가 `building`으로 남는다. 그 사이 다른 업체가 빠져 키가 바뀌면 다음 회차는 그
+    # build를 이어받지 않는다.
     with monkeypatch.context() as patch:
         patch.setattr(store, "fail_build", lambda *_: None)
         dead = fail()
     assert _last_build(pipeline_services) == (dead, "building", None)
-    assert _published_firm(pipeline_services) == party
+    _remove(pipeline_services, companion)
     assert fail() > dead
     assert attempts() == 2
 
