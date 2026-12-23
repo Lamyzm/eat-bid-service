@@ -246,13 +246,28 @@ test.describe('수집 늦음과 빈 상황', () => {
     page
   }) => {
     await openHome(page, { account: '3-usual-late', search: '?open=openings' });
-    await expect(page.locator('[data-slot="late-mark"]')).toHaveText(
-      '수집 늦음10:30까지 반영했어요'
-    );
+    const mark = page.getByRole('banner').locator('[data-slot="late-mark"]');
+    await expect(mark).toHaveText('수집 늦음10:30까지 반영했어요');
     await expect(sheet(page)).toContainText('수집이 늦어 10:30 뒤 결과는 아직 없어요');
     await expect(rows(page)).toHaveCount(intakeTodayRecentRows);
     await openHome(page);
     await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
+  });
+
+  test('머리의 늦음 표지는 날짜 자리에 서고, 고르기 하나만 들어가는 폭에서도 고르기와 겹치지 않는다', async ({
+    page
+  }) => {
+    await openHome(page, { account: '10-usual-late' });
+    const head = page.getByRole('banner');
+    const mark = head.locator('[data-slot="late-mark"]');
+    const picker = head.getByRole('button', { name: /사업장 고르기/ });
+    for (const width of [1366, 1180, 1024]) {
+      await page.setViewportSize({ width, height: 750 });
+      await expect(mark).toContainText('수집 늦음');
+      await expect(head.getByText(/수요일/)).toHaveCount(0);
+      const [left, right] = await Promise.all([mark.boundingBox(), picker.boundingBox()]);
+      expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+    }
   });
 
   test('쉬는 날에는 다음 개찰일의 건수와 새 공고가 없는 까닭을 말한다', async ({ page }) => {

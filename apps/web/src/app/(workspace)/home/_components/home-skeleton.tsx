@@ -13,14 +13,7 @@ import { HomeHeaderRow } from './home-header-row';
 
 export function HomeSkeleton({ children }: { readonly children: ReactNode }) {
   return (
-    <BoardScreen
-      header={
-        <HomeHeaderRow>
-          <span />
-          <MultiBusinessPickerSkeleton mode='account' />
-        </HomeHeaderRow>
-      }
-    >
+    <BoardScreen header={<HomeHeaderRow picker={<MultiBusinessPickerSkeleton mode='account' />} />}>
       <div data-slot='expand-board' aria-busy='true'>
         {children}
       </div>
