@@ -13,13 +13,14 @@ import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-ful
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
-import { useMethods, usePrepareMethod } from '../hooks/use-methods';
+import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
+import { useMethods, usePrepareMethod, type MethodAuctions } from '../hooks/use-methods';
 import {
   countedFrom,
-  figuresOf,
   methodRows,
   pairBars,
-  type ReplayFigures
+  shownFigures,
+  type ShownFigures
 } from '../utils/present-methods';
 import { AuctionsSheet } from './auctions-sheet';
 import { MethodTable, MethodTableSkeleton } from './method-table';
@@ -31,80 +32,54 @@ type ReplayWins = Extract<MyHomeV2Response['replayWins'], { kind: 'counted' }>;
 export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
   const [method, setMethod] = useState<ValueMethod>('selected');
   const prepare = usePrepareMethod();
-  const state = useMethods(method);
-  switch (state.kind) {
+  const { response, listed } = useMethods(method);
+  const shown = shownFigures(wins, response, method);
+  return (
+    <TileFull>
+      <Refreshing active={listed.kind === 'ready' && listed.refreshing}>
+        <TileSide description={<HowCounted shown={shown} />}>
+          <MissedTotal figures={shown.figures} />
+          <PairBars bars={pairBars(shown.months)} method={shown.method} />
+          {response === null ? null : (
+            <MethodTable
+              rows={methodRows(response)}
+              picked={method}
+              onPick={setMethod}
+              onIntent={prepare}
+            />
+          )}
+          {response === null && listed.kind === 'pending' ? (
+            <MethodTableSkeleton figures={wins.figures} />
+          ) : null}
+        </TileSide>
+        <MethodSheet listed={listed} />
+      </Refreshing>
+    </TileFull>
+  );
+}
+
+function MethodSheet({ listed }: { readonly listed: ReadState<MethodAuctions> }) {
+  switch (listed.kind) {
     case 'pending':
       return (
-        <TileFull>
-          <TileSide
-            description={
-              <HowCounted from={wins.fromMonth} method={method} figures={wins.figures} />
-            }
-          >
-            <MissedTotal figures={wins.figures} />
-            <PairBars bars={pairBars(wins.months)} method={method} />
-            <MethodTableSkeleton figures={wins.figures} />
-          </TileSide>
-          <TileSheet title={<Skeleton className='h-7 w-40' />}>
-            <Skeleton className='h-80 w-full' />
-          </TileSheet>
-        </TileFull>
+        <TileSheet title={<Skeleton className='h-7 w-40' />}>
+          <Skeleton className='h-80 w-full' />
+        </TileSheet>
       );
     case 'failed':
       return (
-        <TileFull>
-          <TileSide
-            description={
-              <HowCounted from={wins.fromMonth} method={method} figures={wins.figures} />
-            }
-          >
-            <MissedTotal figures={wins.figures} />
-            <PairBars bars={pairBars(wins.months)} method={method} />
-          </TileSide>
-          <TileSheet title='낙찰인 공고'>
-            <ReadFailure subject='공고' onRetry={state.retry} />
-          </TileSheet>
-        </TileFull>
+        <TileSheet title='낙찰인 공고'>
+          <ReadFailure subject='공고' onRetry={listed.retry} />
+        </TileSheet>
       );
-    case 'ready': {
-      const { response, listed } = state.value;
-      const { figures, months } = figuresOf(response, method);
-      return (
-        <TileFull>
-          <Refreshing active={state.refreshing}>
-            <TileSide
-              description={
-                <HowCounted from={response.fromMonth} method={method} figures={figures} />
-              }
-            >
-              <MissedTotal figures={figures} />
-              <PairBars bars={pairBars(months)} method={method} />
-              <MethodTable
-                rows={methodRows(response)}
-                picked={method}
-                onPick={setMethod}
-                onIntent={prepare}
-              />
-            </TileSide>
-            <AuctionsSheet key={listed.method} listed={listed} />
-          </Refreshing>
-        </TileFull>
-      );
-    }
+    case 'ready':
+      return <AuctionsSheet key={listed.value.method} listed={listed.value} />;
   }
 }
 
 /** 어느 공고에서 셌는지는 늘 보인다. 방식 이름과 어떻게 셌는지는 자리가 넉넉할 때 함께 쓴다 — 낮은 자리(휴대폰)에서는 방식 표가 이름과 공고 수를 말한다. */
-function HowCounted({
-  from,
-  method,
-  figures
-}: {
-  readonly from: string;
-  readonly method: ValueMethod;
-  readonly figures: ReplayFigures;
-}) {
-  const { short, full } = countedFrom(from, method, figures);
+function HowCounted({ shown: { fromMonth, method, figures } }: { readonly shown: ShownFigures }) {
+  const { short, full } = countedFrom(fromMonth, method, figures);
   return (
     <>
       <p data-slot='counted-short'>{short}</p>

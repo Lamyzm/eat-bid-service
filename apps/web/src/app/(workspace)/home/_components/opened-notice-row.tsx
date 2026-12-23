@@ -74,12 +74,16 @@ export function OpenedNoticeRow({
         {eatbid.kind === 'one' ? (
           <NamedValue name='eatbid' value={eatbidText(eatbid.rate)} className={EATBID} />
         ) : null}
-        {notice.result === 'won' || notice.winner === null ? null : (
+        {notice.result === 'won' || (notice.winner ?? notice.winningRate) === null ? null : (
           <NamedValue
-            name={<FirmName {...notice.winner} />}
+            name={notice.winner === null ? '실제 낙찰' : <FirmName {...notice.winner} />}
             value={valueText(notice.winningRate)}
             className='text-caution'
           />
+        )}
+        {/* 하한은 자의 회색 끝이 보인다. 자는 읽기 도구에 없어 글로만 남긴다. */}
+        {notice.floorRate === null ? null : (
+          <span className='sr-only'>하한 {formatValuePercent(notice.floorRate)}</span>
         )}
       </p>
       {track === null ? null : <ValueTrackLine marks={track} />}

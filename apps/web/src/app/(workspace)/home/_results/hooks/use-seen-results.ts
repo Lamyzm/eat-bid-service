@@ -23,12 +23,17 @@ export function useNewResults(home: MyHomeV2Response): NewResults | null {
   return useMemo(() => newResultsOf(home, picked, seenThrough), [home, picked, seenThrough]);
 }
 
-export function useSeenResults(home: MyHomeV2Response): NewResults | null {
+/** @param refreshing 사업장을 바꾸는 중이라 `home`이 아직 앞 사업장의 답이다. */
+export function useSeenResults(home: MyHomeV2Response, refreshing: boolean): NewResults | null {
   const { scope } = useHomeScope();
   const { picked } = usePickedBusinesses();
   const client = useQueryClient();
   const unseen = useNewResults(home);
-  const [fresh] = useState(unseen);
+  // 전체 사업장이 처음 보인 순간의 새 결과다. 좁힌 채 펼쳤으면 전체로 넓힐 때 잡는다.
+  const whole = picked.length === 0 && !refreshing;
+  const [first, setFirst] = useState(whole ? { unseen } : null);
+  if (first === null && whole) setFirst({ unseen });
+  const fresh = first?.unseen ?? null;
   const sent = useRef(false);
   const { mutate } = useMutation({
     mutationFn: (seenThrough: string) => markMyResultsSeen({ seenThrough }),

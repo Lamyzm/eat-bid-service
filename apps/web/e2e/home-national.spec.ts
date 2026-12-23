@@ -7,11 +7,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { intakeTodayRecentRows } from '@eatbid/contracts/api/v1/intake';
 
 import { NATIONAL_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national';
+import { lookAgain } from './support/home/home-intake';
 import {
   documentHeight,
   frame,
   homeReady,
-  lookAgain,
   openHome,
   settled,
   sheet,
@@ -314,9 +314,7 @@ test.describe('새 줄이 들어올 때', () => {
     await first;
     const reads = watchIntakeReads(page);
 
-    const again = page.waitForResponse('**/api/v1/intake/status*');
     await lookAgain(page);
-    await again;
     await settled(page);
     expect(reads).toEqual(['status?include=visible-through']);
 

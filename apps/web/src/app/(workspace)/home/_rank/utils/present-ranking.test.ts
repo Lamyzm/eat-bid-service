@@ -89,11 +89,12 @@ describe('낙찰 1위 업체 칸', () => {
     );
   });
 
-  test('사업장이 없거나 낙찰 기록이 없으면 내 순위가 없다', () => {
+  test('사업장이 없는 계정, 넣은 적이 없는 계정, 낙찰 업체가 아직 나오지 않은 계정에는 내 순위가 없다', () => {
     expect(rankView(ranking({}), nameOf).kind).toBe('unranked');
     const businesses = [
       { businessId: '1', rank: null, auctionCount: 0 }
     ] as unknown as MyWinnerRankingV1Response['businesses'];
-    expect(rankView(ranking({ businesses }), nameOf).kind).toBe('unranked');
+    expect(rankView(ranking({ businesses, entered: 0 }), nameOf).kind).toBe('unranked');
+    expect(rankView(ranking({ businesses, entered: 3 }), nameOf).kind).toBe('unranked');
   });
 });

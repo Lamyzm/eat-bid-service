@@ -1,11 +1,12 @@
 import type {
+  MyWinnerRankingV1Response,
   WinnerRankingBusinessWire,
   WinnerRankingCumulativeWire
 } from '@eatbid/contracts/api/v1/me';
 import { describe, expect, test } from 'bun:test';
 
 import type { HomeBusiness } from '@/app/(workspace)/home/_utils/home-businesses';
-import { ownRanks, raceBars, raceLines } from './present-race';
+import { ownRanks, pickedFirm, raceBars, raceLines } from './present-race';
 
 const top = (entries: readonly (readonly [id: string, rank: number, count: number])[]) =>
   entries.map(([supplierPartyId, rank, auctionCount]) => ({
@@ -123,5 +124,14 @@ describe('순위 펼침', () => {
       ['3', null]
     ]);
     expect(own.rest.map((entry) => entry.businessId)).toEqual(['4', '6']);
+  });
+
+  test('고른 업체가 사업장을 바꾼 뒤의 순위에 없으면 1위를 고른 것으로 본다', () => {
+    const response = { top: top([['81', 1, 8]]) } as unknown as MyWinnerRankingV1Response;
+    expect(pickedFirm({ response, cumulative }, null)).toBe('81');
+    expect(pickedFirm({ response, cumulative }, '72')).toBe('72');
+    expect(pickedFirm({ response, cumulative }, '99')).toBe('81');
+    const nobody = { ...response, top: [] };
+    expect(pickedFirm({ response: nobody, cumulative }, '99')).toBeNull();
   });
 });

@@ -33,7 +33,7 @@ export interface RankedView {
   readonly rows: readonly RankRow[];
 }
 
-/** 사업장이 없거나 넣은 기록이 없으면 `unranked`다. 둘 다 같은 자리에 전국 순위가 서므로 나누지 않는다. */
+/** 사업장이나 넣은 기록이 없거나 낙찰 업체가 아직 나오지 않았으면 `unranked`다. 셋 다 같은 자리에 전국 순위가 서므로 나누지 않는다. */
 export type RankView = { readonly kind: 'unranked' } | RankedView;
 
 /** 기본 칸이 1위 아래에 보이는 순위 수다. 자리가 좁으면 아래 줄부터 가려진다. */

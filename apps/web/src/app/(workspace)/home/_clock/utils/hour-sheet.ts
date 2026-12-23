@@ -2,8 +2,6 @@
  * @module 책임: 시계 펼침에서 바늘이 가리킨 시간대의 자료 — 머리 글, 보조 글, 정확한 개찰 시각마다 묶은 공고 — 를 만든다. 결과가 나온 공고와 기다리는 공고는
  * 보일 것이 달라 나눠 담는다.
  */
-import type { MyHomeOpeningDayWire } from '@eatbid/contracts/api/v2/me';
-
 import { instantMilliseconds, kstDateTextOf, kstTimeOf } from '@/shared/lib/instant-clock';
 import { formatCount } from '@/shared/lib/number-format';
 
@@ -15,9 +13,7 @@ import {
   type OpenedNotice,
   type WaitingNotice
 } from '@/app/(workspace)/home/_utils/notices';
-import { nextOpening } from './opening-clock';
-
-type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
+import { nextOpening, type OpeningDay } from './opening-clock';
 
 /** 정확한 개찰 시각 하나의 공고다. 10:00과 10:30은 같은 `10시` 구슬에 들어가고 여기서 나뉜다. */
 export interface TimeGroup {

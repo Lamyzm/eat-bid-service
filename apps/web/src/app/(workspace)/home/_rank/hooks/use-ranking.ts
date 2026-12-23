@@ -5,10 +5,7 @@
 'use client';
 
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import type {
-  MyWinnerRankingV1Response,
-  WinnerRankingCumulativeWire
-} from '@eatbid/contracts/api/v1/me';
+import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 import { useCallback } from 'react';
 
 import { myHomeQueries, type MyWinnerRankingRead } from '@/api/account';
@@ -16,11 +13,7 @@ import { myHomeQueries, type MyWinnerRankingRead } from '@/api/account';
 import { useHomeScope } from '@/app/(workspace)/home/_hooks/use-home-scope';
 import { usePickedBusinesses } from '@/app/(workspace)/home/_hooks/use-picked-businesses';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
-
-export interface RaceRanking {
-  readonly response: MyWinnerRankingV1Response;
-  readonly cumulative: WinnerRankingCumulativeWire;
-}
+import type { RaceRanking } from '../utils/present-race';
 
 function stateOf(query: UseQueryResult<MyWinnerRankingRead>): ReadState<MyWinnerRankingV1Response> {
   if (query.data?.kind === 'ranking')

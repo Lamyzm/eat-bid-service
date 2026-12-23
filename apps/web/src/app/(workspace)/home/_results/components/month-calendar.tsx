@@ -1,4 +1,4 @@
-/** @module 책임: 한 달의 개찰 날을 달력으로 그리고 하루를 고르게 한다. 새 결과가 있는 날에는 닫을 때까지 점을 찍는다. 개찰이 없던 날은 테두리만 남고 눌리지 않는다. */
+/** @module 책임: 한 달의 개찰 날을 달력으로 그리고 하루를 고르게 한다. 새 결과가 있는 날에는 닫을 때까지 점을 찍는다. 개찰이 없던 날은 테두리만 남고 눌리지 않으며, 못 읽은 날은 날짜만 선다. */
 'use client';
 
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 
 import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
+import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import type { CalendarDay, CalendarMonth } from '../utils/calendar';
 import { figuresSummary, openedCount, type ResultFigures } from '../utils/month-results';
 import {
@@ -19,26 +20,27 @@ import './results.css';
 
 export function MonthCalendar({
   calendar,
-  loading,
+  read,
   picked,
   fresh,
   onPick
 }: {
   readonly calendar: CalendarMonth;
-  readonly loading: boolean;
+  readonly read: ReadState<unknown>['kind'];
   readonly picked: string | null;
   readonly fresh: NewResults | null;
   readonly onPick: (day: string) => void;
 }) {
-  // 개찰이 없던 주는 낮게 선다(높이는 `results.css`). 읽는 동안에는 모든 주를 넉넉하게 둔다 — 지난달은 거의 모든 주에 개찰이 있어, 다 읽은 뒤에도 줄이
+  const known = read === 'ready';
+  // 개찰이 없던 주는 낮게 선다(높이는 `results.css`). 다 읽기 전에는 모든 주를 넉넉하게 둔다 — 지난달은 거의 모든 주에 개찰이 있어, 다 읽은 뒤에도 줄이
   // 움직이지 않는다.
   const rows = calendar.weeks.map((week) =>
-    loading || week.busy ? 'var(--busy-row)' : 'var(--quiet-row)'
+    !known || week.busy ? 'var(--busy-row)' : 'var(--quiet-row)'
   );
   return (
     <div
       data-slot='month-calendar'
-      aria-busy={loading}
+      aria-busy={read === 'pending'}
       className='grid min-h-0 flex-1 gap-1 lg:gap-1.75'
       style={{
         gridTemplateColumns: `repeat(${calendar.heads.length}, minmax(0, 1fr))`,
@@ -54,11 +56,11 @@ export function MonthCalendar({
         </span>
       ))}
       {calendar.weeks.flatMap((week, row) =>
-        week.days.map((entry, column) =>
-          entry === null ? (
-            // oxlint-disable-next-line react/no-array-index-key -- 이 달이 아닌 빈칸은 자리 말고 이름이 없다.
-            <span key={`${row}-${column}`} />
-          ) : (
+        week.days.map((entry, column) => {
+          // oxlint-disable-next-line react/no-array-index-key -- 이 달이 아닌 빈칸은 자리 말고 이름이 없다.
+          if (entry === null) return <span key={`${row}-${column}`} />;
+          if (!known) return <UnreadDay key={entry.day} date={entry.date} />;
+          return (
             <DayCell
               key={entry.day}
               entry={entry}
@@ -66,9 +68,22 @@ export function MonthCalendar({
               news={newResultsOfDay(fresh, entry.day)}
               onPick={onPick}
             />
-          )
-        )
+          );
+        })
       )}
+    </div>
+  );
+}
+
+/** 아직 못 읽은 날이다. 개찰이 없던 날의 테두리도 그리지 않는다 — 있었는지 없었는지 모른다. */
+function UnreadDay({ date }: Pick<CalendarDay, 'date'>) {
+  return (
+    <div data-slot='calendar-day' className='min-w-0'>
+      <div data-slot='calendar-day-body'>
+        <span data-slot='calendar-day-date' className='font-semibold text-tile-sub tabular-nums'>
+          {date}
+        </span>
+      </div>
     </div>
   );
 }

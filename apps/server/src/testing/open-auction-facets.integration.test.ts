@@ -1,0 +1,210 @@
+// docker PostgreSQL이 필요한 통합 테스트이며 공용 `disposable-database.fixture.ts` harness를 그대로 쓴다. 운영 최소 권한 역할(`api`)로 읽는다.
+import { describe, expect, test } from "bun:test";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { Temporal } from "@eatbid/domain";
+
+import type {
+  OpenAuctionListing,
+  OpenAuctionPage,
+  OpenAuctionQuery,
+} from "../modules/procurement/application/open-auction-reader";
+import type { OpenAuctionFacetsRecord, OpenAuctionSummaryQuery } from "../modules/procurement/application/open-auction-summary-reader";
+import { DrizzleOpenAuctionReader } from "../modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
+import { DrizzleOpenAuctionSummaryReader } from "../modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
+import {
+  CHANGWON,
+  FACETS_NOW,
+  FACETS_TODAY,
+  GIMHAE,
+  GYEONGBUK_ALL,
+  GYEONGNAM_ALL,
+  OPEN_FACET_IDS,
+  OPENS_AT_8001,
+  POHANG,
+  openAuctionFacetsDatabase,
+} from "../../fixtures/open-auction-facets.fixture";
+
+const NOW = Temporal.Instant.from(FACETS_NOW);
+const { withDatabase, expectOwnedContainersCleanedUp } = openAuctionFacetsDatabase;
+
+/** 칩·막대·단추가 거는 거름이다. 목록과 요약이 같은 이름으로 받는다. */
+type Narrowing = Partial<Pick<OpenAuctionQuery,
+  | "floorRateFilter"
+  | "changeKindFilter"
+  | "announcedOnKst"
+  | "closesOnKst"
+  | "closesHourKst"
+  | "eligibilityAreaCodeValueIds"
+  | "excludeUnknownEligibility"
+  | "itemAtoms"
+  | "includeUnknownItem"
+  | "searchText"
+  | "searchWords"
+>>;
+
+const listBase: OpenAuctionQuery = {
+  asOf: NOW,
+  sidoCodeValueId: null,
+  sigunguCodeValueIds: null,
+  includeUnknownRegion: false,
+  eligibilityAreaCodeValueIds: null,
+  itemAtoms: null,
+  includeUnknownItem: false,
+  searchText: null,
+  onlyWithoutBids: false,
+  closesWithinHours: null,
+  closesOnKst: null,
+  announcedOnKst: null,
+  baseAmountMin: null,
+  baseAmountMax: null,
+  cursor: null,
+  limit: 50,
+};
+
+function summaryQuery(narrowing: Narrowing, areaSet: readonly bigint[] | null = null): OpenAuctionSummaryQuery {
+  return {
+    asOf: NOW,
+    sidoCodeValueId: null,
+    sigunguCodeValueIds: null,
+    includeUnknownRegion: false,
+    eligibilityAreaCodeValueIds: null,
+    itemAtoms: null,
+    includeUnknownItem: false,
+    searchText: null,
+    baseAmountMin: null,
+    baseAmountMax: null,
+    calendarFrom: FACETS_TODAY,
+    calendarTo: FACETS_TODAY,
+    ...narrowing,
+    facets: { day: FACETS_TODAY, areaCodeValueIds: areaSet },
+  };
+}
+
+function pageOf(listing: OpenAuctionListing): OpenAuctionPage {
+  if (listing.kind !== "page") throw new Error(`expected a page but got ${listing.kind}`);
+  return listing.page;
+}
+
+/**
+ * 지금 화면 상태(`current`)에서 facet 하나하나를 눌렀을 때의 목록 수를 facet 수와 맞댄다. 칸 하나를 누르면 그 칸의 거름만 바뀌고 나머지는 그대로다
+ * — facet 수가 "자기 칸만 뺀 집합"에서 센 수인 이유다.
+ */
+async function expectFacetsMatchList(
+  lists: DrizzleOpenAuctionReader,
+  summaries: DrizzleOpenAuctionSummaryReader,
+  current: Narrowing,
+  areaSet: readonly bigint[],
+): Promise<OpenAuctionFacetsRecord> {
+  const facets = (await summaries.summarizeOpen(summaryQuery(current, areaSet))).facets;
+  if (facets === undefined) throw new Error("facets를 물었는데 없다");
+  const count = async (narrowing: Narrowing) => pageOf(await lists.listOpen({ ...listBase, ...current, ...narrowing })).sampleCount;
+  const checks: [string, number, number][] = [];
+  const check = async (label: string, facet: number, narrowing: Narrowing) => { checks.push([label, facet, await count(narrowing)]); };
+
+  for (const entry of facets.floorRates) await check(`하한율 ${entry.floorRate}`, entry.count, { floorRateFilter: entry.floorRate });
+  for (const entry of facets.changeKinds) await check(`게시 ${entry.changeKind}`, entry.count, { changeKindFilter: entry.changeKind });
+  await check("오늘 올라온", facets.announcedToday, { announcedOnKst: FACETS_TODAY });
+  for (const entry of facets.closingDays) await check(`마감 ${entry.day}`, entry.count, { closesOnKst: entry.day, closesHourKst: null });
+  for (const [hour, value] of facets.closingHours.counts.entries()) {
+    await check(`마감 ${facets.closingHours.day} ${hour}시`, value, { closesOnKst: facets.closingHours.day, closesHourKst: hour });
+  }
+  // 지역 칩은 그 지역을 잡은 서로 다른 공고 수다. 지역 모름 공고는 따로 세므로 `지역 모름 빼기`를 켠 목록과 같다.
+  for (const entry of facets.eligibilityAreas) {
+    await check(`지역 ${entry.area.label}`, entry.count, { eligibilityAreaCodeValueIds: [entry.area.codeValueId], excludeUnknownEligibility: true });
+  }
+  // 시도 칩을 누르면 화면은 그 시도의 지역 코드를 모두 보낸다 — 서버는 코드를 넓히지 않는다(ADR 0048 결정 2).
+  for (const entry of facets.eligibilitySidos) {
+    const prefix = entry.sido.code.slice(0, 2);
+    const codes = facets.eligibilityAreas.filter((area) => area.area.code.startsWith(prefix)).map((area) => area.area.codeValueId);
+    await check(`시도 ${entry.sido.label}`, entry.count, { eligibilityAreaCodeValueIds: codes, excludeUnknownEligibility: true });
+  }
+  await check("고른 지역 묶음", facets.areaSetCount ?? -1, { eligibilityAreaCodeValueIds: areaSet });
+  for (const entry of facets.items) await check(`품목 ${entry.item}`, entry.count, { itemAtoms: [entry.item], includeUnknownItem: false });
+
+  expect(checks.filter(([, facet, list]) => facet !== list)).toEqual([]);
+  return facets;
+}
+
+describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () => {
+  test("거름이 없을 때와 여러 거름이 함께 걸렸을 때 모두 칩·막대·단추 수가 눌렀을 때의 목록 수와 같다", async () => {
+    await withDatabase(async ({ api }) => {
+      const database = drizzle({ client: api });
+      const lists = new DrizzleOpenAuctionReader(database);
+      const summaries = new DrizzleOpenAuctionSummaryReader(database);
+
+      const all = pageOf(await lists.listOpen(listBase));
+      expect([...all.auctions.map((auction) => auction.auctionAttemptId)].sort()).toEqual([...OPEN_FACET_IDS].sort());
+
+      const free = await expectFacetsMatchList(lists, summaries, {}, [GIMHAE, GYEONGNAM_ALL]);
+      expect(free.floorRates).toEqual([{ floorRate: "90", count: 5 }, { floorRate: "88", count: 3 }]);
+      // 하한율을 모르는 공고(8004)는 두 칩에 모두 들고 따로도 센다. 거름이 그 공고를 남기기 때문이다(AGENTS 3).
+      expect(free.floorRateUnobserved).toBe(1);
+      expect(free.changeKinds).toEqual([{ changeKind: "rebid", count: 2 }, { changeKind: "amended", count: 1 }]);
+      expect(free.announcedToday).toBe(3);
+      expect(free.closingDays).toEqual([
+        { day: "2026-12-23", count: 4 },
+        { day: "2026-12-24", count: 1 },
+        { day: "2026-12-26", count: 1 },
+      ]);
+      // 마감을 모르는 공고(8005)는 날 막대에 들지 않고 따로 센다. 날을 고르면 목록에서 빠진다.
+      expect(free.closingUnobserved).toBe(1);
+      expect(free.closingHours.counts[11]).toBe(2);
+      expect(free.closingHours.counts[14]).toBe(2);
+      // 많은 순이고 같으면 코드 순이다(포항 14111이 김해 15653보다 앞).
+      expect(free.eligibilityAreas.map((entry) => [entry.area.codeValueId, entry.count])).toEqual([
+        [POHANG, 2],
+        [GIMHAE, 2],
+        [GYEONGBUK_ALL, 1],
+        [GYEONGNAM_ALL, 1],
+        [CHANGWON, 1],
+      ]);
+      // 경남은 8001·8002·8003, 경북은 8005·8006이다. 지역이 둘인 8002·8006을 시도마다 한 번만 센다 — 지역 수를 더하면 4와 3이 된다.
+      expect(free.eligibilitySidos.map((entry) => [entry.sido.code, entry.count, entry.shapeKeys])).toEqual([
+        ["14000", 2, []],
+        ["15000", 3, ["south-gyeongsang"]],
+      ]);
+      expect(free.eligibilityUnobserved).toBe(2);
+      // 김해·경남 전체 묶음은 8001·8002 둘과 지역 모름 둘이다(기본은 모름을 남긴다).
+      expect(free.areaSetCount).toBe(4);
+      expect(free.itemUnobserved).toBe(1);
+
+      const narrowed = await expectFacetsMatchList(lists, summaries, {
+        floorRateFilter: "90",
+        closesOnKst: FACETS_TODAY,
+        eligibilityAreaCodeValueIds: [GIMHAE, GYEONGNAM_ALL],
+        excludeUnknownEligibility: true,
+        itemAtoms: ["육류"],
+      }, [GIMHAE, GYEONGNAM_ALL]);
+      // 지역 모름 빼기를 켜면 묶음 수도 모름을 뺀다.
+      expect(narrowed.areaSetCount).toBe(2);
+
+      await expectFacetsMatchList(lists, summaries, { changeKindFilter: "rebid", announcedOnKst: null, closesOnKst: "2026-12-26", closesHourKst: 15 }, [POHANG]);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 240_000);
+
+  test("지역 모름 빼기·낱말 찾기·개찰 예정 시각은 물었을 때만 걸리고 실린다", async () => {
+    await withDatabase(async ({ api }) => {
+      const lists = new DrizzleOpenAuctionReader(drizzle({ client: api }));
+      const ids = async (narrowing: Narrowing & { includeOpensAt?: boolean }) =>
+        pageOf(await lists.listOpen({ ...listBase, ...narrowing })).auctions.map((auction) => auction.auctionAttemptId);
+
+      // 기본은 고른 지역과 지역 모름(8004·8007)을 함께 낸다(ADR 0048 결정 3). 빼기를 켜면 고른 지역만이다.
+      expect((await ids({ eligibilityAreaCodeValueIds: [GIMHAE] })).sort()).toEqual([8001n, 8002n, 8004n, 8007n]);
+      expect((await ids({ eligibilityAreaCodeValueIds: [GIMHAE], excludeUnknownEligibility: true })).sort()).toEqual([8001n, 8002n]);
+      // 서버는 코드를 넓히지 않는다 — 김해를 골라도 경남 전체로만 열린 공고를 끌어오지 않는다(ADR 0048 결정 2).
+      expect((await ids({ eligibilityAreaCodeValueIds: [GYEONGNAM_ALL], excludeUnknownEligibility: true }))).toEqual([8002n]);
+
+      // 낱말 찾기는 낱말이 모두 들어 있어야 맞고 순서를 보지 않는다. 옛 찾기는 붙은 글 그대로 찾는다.
+      expect((await ids({ searchText: "육류 급식", searchWords: true })).sort()).toEqual([8001n, 8007n]);
+      expect(await ids({ searchText: "육류 급식" })).toEqual([]);
+
+      const withOpening = pageOf(await lists.listOpen({ ...listBase, includeOpensAt: true }));
+      expect(withOpening.auctions.find((auction) => auction.auctionAttemptId === 8001n)?.opensAt?.toString()).toBe(OPENS_AT_8001);
+      expect(withOpening.auctions.find((auction) => auction.auctionAttemptId === 8005n)?.opensAt).toBeNull();
+      const plain = pageOf(await lists.listOpen(listBase));
+      expect(plain.auctions.every((auction) => auction.opensAt === undefined)).toBe(true);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 240_000);
+});

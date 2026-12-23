@@ -102,4 +102,30 @@ describe("화면 장부 저장", () => {
       ]);
     });
   });
+
+  test("넣을 공고 보이는 쪽 100건 × 사업장 12곳이 한 번에 내는 값은 공고마다 업체 12줄과 계정 1줄이고 다시 보면 줄이 늘지 않는다(#1246)", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const account = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
+      const { workspace } = await account.initializeAccount({ subject: "ledger-1246", workspaceName: "내 워크스페이스" });
+      const ledger = new DrizzleBidDisplayLedger(drizzle({ client: api }) as unknown as BidDisplayLedgerDatabase);
+      const auctions = Array.from({ length: 100 }, (_, index) => 10_001n + BigInt(index));
+      const firms = Array.from({ length: 12 }, (_, index) => 70_001n + BigInt(index));
+      // 보이는 쪽 응답이 장부에 넘기는 꼴 그대로다 — 사업장 칸마다 그 업체 줄, 전국 값은 업체 없는 계정 줄이다.
+      const entries = auctions.flatMap((auctionAttemptId): BidDisplayEntry[] => [
+        ...firms.map((supplierPartyId) => ({ ...market("88.6410", "89.0280"), auctionAttemptId, supplierPartyId, method: "learned" as const })),
+        { ...market("88.7010", "89.1020"), auctionAttemptId, method: "national-rule" },
+      ]);
+      const timed = async (servedAt: string) => {
+        const started = performance.now();
+        await ledger.record({ workspaceId: workspace.workspaceId, servedAt: Temporal.Instant.from(servedAt), entries });
+        return Math.round(performance.now() - started);
+      };
+      const firstMs = await timed("2026-12-23T01:00:00Z");
+      const againMs = await timed("2026-12-23T01:05:00Z");
+      const counted = await owner.unsafe(`select count(*)::int as rows, sum(served_count)::int as served from app.bid_display_record`);
+      expect(counted.map((row) => ({ ...row }))).toEqual<object[]>([{ rows: 1_300, served: 2_600 }]);
+      // 시간은 기계마다 달라 단언하지 않는다. PR에 적을 실측을 남긴다(#1246 필수 5).
+      console.info(`bid_display_record 1,300줄: 처음 쓰기 ${firstMs}ms, 다시 쓰기 ${againMs}ms`);
+    });
+  }, 120_000);
 });

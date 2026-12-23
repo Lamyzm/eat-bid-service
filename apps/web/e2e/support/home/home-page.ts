@@ -110,7 +110,3 @@ export const tileBoxes = (page: Page) =>
     .evaluateAll((all) =>
       all.map((tile) => Object.values(tile.getBoundingClientRect().toJSON()).join())
     );
-
-/** 탭을 떠났다 돌아온 것처럼 알린다. 수집 표지를 곧바로 한 번 다시 읽는다. */
-export const lookAgain = (page: Page) =>
-  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));

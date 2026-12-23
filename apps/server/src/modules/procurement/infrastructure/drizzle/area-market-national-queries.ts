@@ -13,11 +13,11 @@ import type { AreaConditions, AreaPeriod } from "../../application/area-market-r
 import { AWARDED, codeLabel, conditionPredicate, exactMedian, PARTICIPANT_SAMPLE, PP_SAMPLE } from "./area-market-queries";
 import { boundsCte, inPeriod } from "./drizzle-award-points-reader";
 import { activeMartBuildId } from "./drizzle-mart-build-reader";
-import { ELIGIBILITY_AREA_ROLE } from "./eligibility-area-sql";
+import { ELIGIBILITY_AREA_ROLE, SIDO_SHAPE_SCHEME, sidoShapeKeysCte } from "./eligibility-area-sql";
 import { OPEN_AUCTION_SNAPSHOT, openScopePredicate } from "./open-auction-queries";
 
-/** 시도 지도 도형 체계다. `packages/db` 시드 `SIDO_SHAPE_SCHEME`과 같은 글이다(ADR 0121 결정 3). */
-export const SIDO_SHAPE_SCHEME = "svg-maps:south-korea-sido";
+/** 운영 수집 화면(`intake-today-sql.ts`)이 이 이름으로 가져다 쓴다. 정의는 참가제한지역 SQL이 소유한다. */
+export { SIDO_SHAPE_SCHEME };
 
 /**
  * 전국 줄이다. 지역 줄은 지역마다, 시도 줄은 시도 접두사(이 체계의 소스 형식 사실 `앞 두 자리`)마다 공고를 한 번씩 센다 — 한 공고가 시도 안
@@ -73,18 +73,7 @@ export function areaCatalogQuery(asOf: string): SQL {
   // 도형 매핑은 시도마다 부분질의로 찾지 않고 한 번 모아 붙인다. 부분질의는 지역 코드(약 1,800)마다 매핑 표를 훑는 계획으로 읽혀
   // operation 성능 검사의 추정 행을 부풀리고, 모아 붙여도 결과는 같다(#1012, ADR 0125).
   return sql`
-    with shape as (
-      select mapping.from_code_value_id, json_agg(shape.code order by shape.code) as shape_keys
-        from core.code_mapping mapping
-        join core.code_value shape on shape.code_value_id = mapping.to_code_value_id
-        join core.code_scheme shape_scheme on shape_scheme.code_scheme_id = shape.code_scheme_id
-       where shape_scheme.namespace = ${SIDO_SHAPE_SCHEME}
-         and mapping.status = 'reviewed'
-         and mapping.relation in ('exact', 'overlaps')
-         and (mapping.valid_from is null or mapping.valid_from <= ${asOf}::timestamptz)
-         and (mapping.valid_to is null or mapping.valid_to > ${asOf}::timestamptz)
-       group by mapping.from_code_value_id
-    )
+    with ${sidoShapeKeysCte("shape", asOf)}
     select code.code_value_id::text, code.code, scheme.namespace as scheme, left(code.code, 2) as prefix,
            code.code = left(code.code, 2) || '000' as whole,
            ${codeLabel(sql`code.code_value_id`)} as label,

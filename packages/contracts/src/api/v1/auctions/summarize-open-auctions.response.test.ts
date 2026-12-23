@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { AUCTION_ITEM_ATOMS } from "../../../values/auction-item";
 import { openAuctionItemCountSchema, openAuctionRegionCountSchema, openAuctionSummaryV1ResponseSchema } from "./summarize-open-auctions.response";
+import { openAuctionSummaryQuerySchema } from "./summarize-open-auctions.query";
 
 const region = { codeValueId: "41", code: "48", scheme: "eat:auction-location-sido", label: "경상남도" };
 
@@ -47,3 +48,44 @@ describe("열린 공고 요약 응답 계약의 조건 기둥 배지", () => {
     expect(openAuctionItemCountSchema.safeParse({ item: "육류", count: -1 }).success).toBe(false);
   });
 });
+
+describe("열린 공고 요약의 facet 수(#1246)", () => {
+  const area = { codeValueId: "7001", code: "15653", scheme: "eat:eligibility-area", label: "김해시" };
+  const whole = { codeValueId: "7000", code: "15000", scheme: "eat:eligibility-area", label: "경남 전체" };
+  const facets = {
+    floorRates: [{ floorRate: "90", count: 5 }, { floorRate: "88", count: 3 }],
+    floorRateUnobserved: 1,
+    changeKinds: [{ changeKind: "rebid", count: 2 }, { changeKind: "amended", count: 0 }],
+    announcedToday: 4,
+    closingDays: [{ day: "2026-12-24", count: 6 }],
+    closingUnobserved: 0,
+    closingHours: { day: "2026-12-24", counts: Array.from({ length: 24 }, (_, hour) => (hour === 10 ? 6 : 0)) },
+    eligibilitySidos: [{ sido: whole, shapeKeys: ["gyeongnam"], count: 4 }],
+    eligibilityAreas: [{ area, count: 3 }, { area: whole, count: 2 }],
+    eligibilityUnobserved: 1,
+    areaSetCount: 4,
+    items: AUCTION_ITEM_ATOMS.map((item) => ({ item, count: item === "육류" ? 3 : 0 })),
+    itemUnobserved: 2,
+  };
+
+  test("facets는 opt-in이고 칸마다 자리가 고정이다", () => {
+    expect(openAuctionSummaryV1ResponseSchema.parse({ ...response, facets })).toEqual({ ...response, facets });
+    expect(openAuctionSummaryV1ResponseSchema.safeParse({ ...response, facets: { ...facets, floorRates: facets.floorRates.slice(1) } }).success).toBe(false);
+    expect(openAuctionSummaryV1ResponseSchema.safeParse({
+      ...response,
+      facets: { ...facets, closingHours: { day: "2026-12-24", counts: facets.closingHours.counts.slice(1) } },
+    }).success).toBe(false);
+  });
+
+  test("facet 입력은 include=facets와 함께만 받고 새 거름은 목록과 같은 짝 규칙이다", () => {
+    const base = { calendarFrom: "2026-12-23", calendarTo: "2026-12-30" };
+    expect(openAuctionSummaryQuerySchema.parse({ ...base, include: "facets", facetDay: "2026-12-24", facetAreas: ["7001", "7000"] }))
+      .toMatchObject({ include: ["facets"], facetAreas: ["7001", "7000"] });
+    const orphan = openAuctionSummaryQuerySchema.safeParse({ ...base, facetAreas: "7001" });
+    expect(orphan.error?.issues.map((issue) => issue.path.join("."))).toEqual(["facetAreas"]);
+    expect(openAuctionSummaryQuerySchema.safeParse({ ...base, closesHour: "9" }).success).toBe(false);
+    expect(openAuctionSummaryQuerySchema.parse({ ...base, closesOn: "2026-12-24", closesHour: "9", floorRate: "90" }))
+      .toMatchObject({ closesHour: 9, floorRate: "90" });
+  });
+});
+

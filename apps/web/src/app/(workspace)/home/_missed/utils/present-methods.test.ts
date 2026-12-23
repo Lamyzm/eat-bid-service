@@ -8,7 +8,8 @@ import {
   missedMonthBars,
   missedView,
   pairBars,
-  pairDigits
+  pairDigits,
+  shownFigures
 } from './present-methods';
 
 const wins = {
@@ -45,6 +46,22 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
   test('낙찰 기록이 하나도 없는 해에도 막대 높이가 숫자가 된다', () => {
     const zero = { ...wins, months: [{ month: '2026-11', figures: replayFigures({}) }] };
     expect(missedMonthBars(zero)[0]?.share).toBe(0);
+  });
+
+  test('방식 숫자를 못 읽었으면 무엇을 골랐든 홈이 센 eatbid 추천의 숫자를 그 이름으로 낸다', () => {
+    expect(shownFigures(wins, null, 'k2')).toEqual({
+      method: 'selected',
+      fromMonth: '2026-10',
+      figures: wins.figures,
+      months: wins.months
+    });
+    const response = { fromMonth: '2026-01', methods } as unknown as MyValueMethodWinsV1Response;
+    expect(shownFigures(wins, response, 'k2')).toEqual({
+      method: 'k2',
+      fromMonth: '2026-01',
+      figures: methods[1]!.figures,
+      months: []
+    });
   });
 
   test('짝 막대의 자릿수는 두 막대 가운데 가장 긴 숫자를 따른다', () => {

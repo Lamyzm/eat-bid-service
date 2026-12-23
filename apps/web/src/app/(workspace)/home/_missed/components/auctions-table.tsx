@@ -22,7 +22,6 @@ import {
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import {
-  Table,
   TableBody,
   TableCell,
   TableCellSub,
@@ -31,14 +30,12 @@ import {
   TableRow
 } from '@/shared/ui/table';
 
+import { SheetTable } from '@/app/(workspace)/home/_components/sheet-table';
 import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 import { organizationNameOf, RESULT_LABEL } from '@/app/(workspace)/home/_utils/notices';
 import type { MethodAuctions } from '../hooks/use-methods';
 import { namedBid, valueGaps } from '../utils/value-gauge';
 
-/** 표가 스스로 만드는 가로 스크롤 상자를 풀어야 머리가 자료 판의 스크롤에 붙는다. 좁으면 열을 빼므로 옆으로 넘치지 않는다. */
-const STICKY_HEAD =
-  '[&_[data-slot=table-container]]:overflow-visible [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-1 [&_thead]:bg-panel';
 const WIDE_ONLY = '@max-lg/table:hidden';
 /** 휴대폰에서는 개찰일을 학교 아래 줄로 내려 그 폭을 학교 이름에 준다. */
 const NOT_PHONE = '@max-sm/table:hidden';
@@ -182,60 +179,58 @@ export function AuctionsTable({
   const rows = useRef<HTMLTableSectionElement>(null);
   const drawn = useDeferredValue(auctions, auctions.slice(0, FIRST_ROWS));
 
-  /** 위아래 화살표로 줄을 옮기면 초점과 고른 공고가 함께 간다. */
+  /** 위아래 화살표로 줄을 옮기면 초점과 고른 공고가 함께 간다. 아직 그리지 않은 줄로는 가지 않는다 — 초점을 둘 줄이 없다. */
   function move(event: KeyboardEvent) {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step === 0) return;
-    const at = auctions.findIndex((auction) => auction.auctionId === picked) + step;
-    const next = auctions[at];
-    if (next === undefined) return;
+    const from = drawn.findIndex((auction) => auction.auctionId === picked);
+    const next = drawn[from + step];
+    if (from === -1 || next === undefined) return;
     event.preventDefault();
     onPick(next.auctionId);
-    rows.current?.querySelectorAll('button')[at]?.focus();
+    rows.current?.querySelectorAll('button')[from + step]?.focus();
   }
 
   return (
     <>
-      <div className={STICKY_HEAD}>
-        {/* 열 폭을 머리에서 정한다. 줄이 이어 그려지거나 `더 보기`로 늘어도 열이 움직이지 않고, 남는 폭은 모두 학교 이름이 갖는다. */}
-        <Table density='kit' className='table-fixed'>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope='col' className={cn('w-14.25', NOT_PHONE)}>
-                개찰일
-              </TableHead>
-              <TableHead scope='col' className='text-left'>
-                학교
-              </TableHead>
-              <TableHead scope='col' className={cn('w-15.75', WIDE_ONLY)}>
-                하한
-              </TableHead>
-              <TableHead scope='col' className='w-21.5'>
-                eatbid
-              </TableHead>
-              <TableHead scope='col' className='w-21'>
-                실제 낙찰
-              </TableHead>
-              <TableHead scope='col' className='w-15.75'>
-                내 값
-              </TableHead>
-              <TableHead scope='col' className={cn('w-20', WIDE_ONLY)}>
-                eatbid 금액
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody ref={rows} onKeyDown={move}>
-            {drawn.map((auction) => (
-              <AuctionRow
-                key={auction.auctionId}
-                auction={auction}
-                picked={auction.auctionId === picked}
-                onPick={() => onPick(auction.auctionId)}
-              />
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      {/* 열 폭을 머리에서 정한다. 줄이 이어 그려지거나 `더 보기`로 늘어도 열이 움직이지 않고, 남는 폭은 모두 학교 이름이 갖는다. */}
+      <SheetTable className='table-fixed'>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope='col' className={cn('w-14.25', NOT_PHONE)}>
+              개찰일
+            </TableHead>
+            <TableHead scope='col' className='text-left'>
+              학교
+            </TableHead>
+            <TableHead scope='col' className={cn('w-15.75', WIDE_ONLY)}>
+              하한
+            </TableHead>
+            <TableHead scope='col' className='w-21.5'>
+              eatbid
+            </TableHead>
+            <TableHead scope='col' className='w-21'>
+              실제 낙찰
+            </TableHead>
+            <TableHead scope='col' className='w-15.75'>
+              내 값
+            </TableHead>
+            <TableHead scope='col' className={cn('w-20', WIDE_ONLY)}>
+              eatbid 금액
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody ref={rows} onKeyDown={move}>
+          {drawn.map((auction) => (
+            <AuctionRow
+              key={auction.auctionId}
+              auction={auction}
+              picked={auction.auctionId === picked}
+              onPick={() => onPick(auction.auctionId)}
+            />
+          ))}
+        </TableBody>
+      </SheetTable>
       {more === null ? null : (
         <div className='grid justify-items-center gap-2 pt-3'>
           {more.failed ? (
