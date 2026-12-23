@@ -160,9 +160,7 @@ export function FitSection() {
         <p className='eyebrow' style={{ marginTop: '110px' }}>
           가입 전 확인
         </p>
-        <h2 className='t' style={{ fontSize: '36px' }}>
-          가입 전에 이것만 확인하세요
-        </h2>
+        <h2 className='t sub'>가입 전에 이것만 확인하세요</h2>
         <div className='check'>
           <div className='ck'>
             <span className='ci'>
