@@ -146,6 +146,9 @@ import { OrganizationRoundsController } from "./organization-detail/presentation
 import { ListAuctionRosters } from "./auction-roster/application/list-auction-rosters";
 import { DrizzleAuctionRosterBundleReader } from "./auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
 import { AuctionRostersController } from "./auction-roster/presentation/http/auction-rosters.controller";
+import { FindAnalysisMonthly } from "./analysis/application/find-analysis-monthly";
+import { DrizzleAnalysisMonthlyReader } from "./analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
+import { AnalysisMonthlyController } from "./analysis/presentation/http/analysis-monthly.controller";
 import { MyBidObservationsController } from "./presentation/http/my-bid-observations.controller";
 import { AnalysisController } from "./presentation/http/analysis.controller";
 import { FindMyBidObservations } from "./application/find-my-bid-observations";
@@ -744,6 +747,15 @@ const listAuctionRostersProvider = {
   useFactory: (database: Database, clock: Clock) => new ListAuctionRosters(new DrizzleAuctionRosterBundleReader(database), clock),
 };
 
+// 분석 달마다 값이다(#1245). `analysis/` 기능 폴더는 옛 자리의 분석 조회 넷과 함께 옮기는 중이라 이 모듈에 둔다(ADR 0131 결정 5).
+// 기관·지역 축의 존재는 다른 분석 조회와 같은 시간축 port로 확인한다 — 같은 질문에 두 곳이 다른 답을 내지 않게 한다.
+const findAnalysisMonthlyProvider = {
+  provide: FindAnalysisMonthly,
+  inject: [DATABASE, ANALYSIS_TIME_SERIES_READER],
+  useFactory: (database: Database, axes: AnalysisTimeSeriesReader) =>
+    new FindAnalysisMonthly(new DrizzleAnalysisMonthlyReader(database), axes),
+};
+
 const listMyRecentBidAreasProvider = {
   provide: ListMyRecentBidAreas,
   inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK],
@@ -866,6 +878,7 @@ const findMyBidObservationsProvider = {
     NoticeBoardController,
     OrganizationRoundsController,
     AuctionRostersController,
+    AnalysisMonthlyController,
   ],
   providers: [
     cachedAuctionRosterReaderProvider,
@@ -926,6 +939,7 @@ const findMyBidObservationsProvider = {
     getMyNoticeValuesProvider,
     listOrganizationRoundsProvider,
     listAuctionRostersProvider,
+    findAnalysisMonthlyProvider,
     listMyRecentBidAreasProvider,
   ],
 })

@@ -6,7 +6,7 @@
  * 새 reader를 만들면 여기에 한 줄을 더해야 하고, 더하지 않으면 적용 범위 시험이 실패한다.
  */
 import type { drizzle } from "drizzle-orm/postgres-js";
-import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
 import { DrizzleAccountRepository } from "../../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
@@ -69,6 +69,7 @@ import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastruc
 import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-item-cells/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleOrganizationRoundReader } from "../../src/modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
 import { DrizzleAuctionRosterBundleReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
+import { DrizzleAnalysisMonthlyReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
 import { DrizzleResultAuctionLabelReader } from "../../src/modules/procurement/result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
@@ -151,6 +152,8 @@ function cohort(samples: PlanSamples) {
     itemFilter: { kind: "all" },
     overlayOrganizationIds: [],
     comparisonScope: { kind: "national" },
+    rateBasis: "assessment",
+    baseAmountRange: null,
   } as const;
 }
 
@@ -562,11 +565,25 @@ export const planScenarios: readonly PlanScenario[] = [
   {
     reader: procurement("drizzle-analysis-distribution-reader.ts"),
     name: "분석 — 분포",
+    // 공고 상세 첫 화면의 꼴이다 — 기초금액 대비 축 예순네 칸, 기초금액 비슷한 공고, 집단 요약(가운데 값·기준보다 낮은 수)(#1245).
     run: ({ database, samples }) => new DrizzleAnalysisDistributionReader(database).readDistribution({
       ...cohort(samples),
-      binFromMilli: floorRateMilli(samples),
+      rateBasis: "base",
+      baseAmountRange: { min: krw(canonicalDecimal("10000000.00", 2)), max: krw(canonicalDecimal("40000000.00", 2)) },
+      binFromMilli: floorRateMilli(samples) - 2_200n,
       binWidthMilli: 100n,
-      binCount: 10,
+      binCount: 64,
+      summary: { below: { basis: "base", rate: baseRelativeBidRate(canonicalDecimal("88.0000", 4)) } },
+    }),
+  },
+  {
+    reader: procurementFeature("analysis", "drizzle-analysis-monthly-reader.ts"),
+    name: "분석 — 달마다 값",
+    // 공고 상세 지역 낙찰률을 펼친 꼴이다 — 기초금액 대비 축과 기초금액 비슷한 공고(#1245).
+    run: ({ database, samples }) => new DrizzleAnalysisMonthlyReader(database).readMonthly({
+      ...cohort(samples),
+      rateBasis: "base",
+      baseAmountRange: { min: krw(canonicalDecimal("10000000.00", 2)), max: krw(canonicalDecimal("40000000.00", 2)) },
     }),
   },
   {

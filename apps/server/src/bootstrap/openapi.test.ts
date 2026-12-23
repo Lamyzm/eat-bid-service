@@ -41,6 +41,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/analysis/floor-lines",
       "/api/v1/analysis/floor-lines/regions",
       "/api/v1/analysis/history",
+      "/api/v1/analysis/monthly",
       "/api/v1/analysis/time-series",
       // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
       "/api/v1/auction-rosters",
@@ -235,6 +236,7 @@ describe("canonical OpenAPI 산출물", () => {
         "findAnalysisConditionOptions",
         "findAnalysisDistribution",
         "findAnalysisHistory",
+        "findAnalysisMonthly",
         "findAnalysisTimeSeries",
         "findAuction",
         "findFloorLineRegions",

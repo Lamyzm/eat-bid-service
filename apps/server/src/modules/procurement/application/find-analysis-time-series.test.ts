@@ -41,6 +41,7 @@ const input: FindAnalysisTimeSeriesInput = {
   listCountMax: 24,
   itemFilter: { kind: "all" as const },
   overlayOrganizationIds: [],
+  baseAmountRange: null,
 };
 
 const emptyReading = {

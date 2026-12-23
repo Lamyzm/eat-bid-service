@@ -23,6 +23,8 @@ const baseQuery = {
   itemFilter: { kind: "all" },
   overlayOrganizationIds: [],
   comparisonScope: { kind: "national" },
+  rateBasis: "assessment",
+  baseAmountRange: null,
   population: "target",
   buildId: 501n,
   cursorAttemptId: null,
