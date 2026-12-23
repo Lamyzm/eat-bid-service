@@ -47,7 +47,7 @@ type OpenAuctionQuery = z.output<typeof listOperation.querySchema>;
 type OpenAuctionSummaryQueryInput = z.output<typeof summaryOperation.querySchema>;
 
 /**
- * 목록·요약의 opt-in 거름(넣을 공고 펼침판 #1246, 읽어 낸 품목 ADR 0135)을 use case 입력으로 옮긴다. 목록과 요약이 같은 규칙으로 옮겨야 칩의 수와 목록 수가 같다. 건 거름만
+ * 목록·요약의 opt-in 거름(넣을 공고 펼침판 #1246, 읽어 낸 품목 ADR 0138)을 use case 입력으로 옮긴다. 목록과 요약이 같은 규칙으로 옮겨야 칩의 수와 목록 수가 같다. 건 거름만
  * 싣는다 — 안 건 요청의 use case 입력은 옛 꼴 그대로다.
  */
 function narrowingInput(

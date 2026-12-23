@@ -33,7 +33,7 @@ export const analysisHistoryRowSchema = z.strictObject({
   openedAt: instantTextSchema.nullable(),
   /** 품목 원자다. 공고가 품목을 말하지 않았으면 null이다 — 빈 배열로 뭉개지 않는다(PDR-0007). */
   items: z.array(auctionItemAtomSchema).max(16).nullable(),
-  /** 공고 글에서 읽어 낸 품목이다(`itemReading=include`를 보낸 요청에만, ADR 0135). 읽어 낸 것이 없으면 null이다. `items`는 eaT 품목 그대로다. */
+  /** 공고 글에서 읽어 낸 품목이다(`itemReading=include`를 보낸 요청에만, ADR 0138). 읽어 낸 것이 없으면 null이다. `items`는 eaT 품목 그대로다. */
   itemReading: itemReadingSchema.nullable().optional(),
   assessmentRate: observedBidRateWireSchema,
   /** 원천 `RNK=2` 행의 사정률이다. 낙찰보다 낮을 수 있고 그대로 싣는다. */

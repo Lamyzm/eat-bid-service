@@ -1,4 +1,4 @@
-/** @module 책임: 공고 하나의 품목 읽기 port를 활성 스냅샷 줄과 활성 회차 요약 줄의 읽기 표 한 문장으로 구현한다(ADR 0135). */
+/** @module 책임: 공고 하나의 품목 읽기 port를 활성 스냅샷 줄과 활성 회차 요약 줄의 읽기 표 한 문장으로 구현한다(ADR 0138). */
 import { sql } from "drizzle-orm";
 
 import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";

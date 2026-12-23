@@ -113,7 +113,7 @@ export const bidStateFilterSchema = z.literal("none");
 export const itemUnknownFilterSchema = z.literal("include");
 
 /**
- * 공고 글에서 읽어 낸 품목(ADR 0135)도 품목 거름과 칩 수에 쓸지다. eaT 품목 칸이 빈 공고가 전체의 3분의 1이라 보내지 않으면 그 공고들은 품목을
+ * 공고 글에서 읽어 낸 품목(ADR 0138)도 품목 거름과 칩 수에 쓸지다. eaT 품목 칸이 빈 공고가 전체의 3분의 1이라 보내지 않으면 그 공고들은 품목을
  * 고르는 순간 `품목 미상`으로 빠진다. 보내면 `possible`로 읽은 품목도 걸리고, `품목 미상`은 eaT 품목도 읽어 낸 품목도 없는 공고가 된다. 줄마다 무엇을
  * 어디서 읽었는지는 `include=item-reading`이 싣는다. 참가 자격과는 무관하다.
  */

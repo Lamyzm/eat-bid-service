@@ -182,7 +182,7 @@ describe("열린 공고 목록 presenter", () => {
     });
   });
 
-  test("읽어 낸 품목은 물은 요청의 줄과 meta에만 있고 eaT 품목 칸을 바꾸지 않는다(ADR 0135)", () => {
+  test("읽어 낸 품목은 물은 요청의 줄과 meta에만 있고 eaT 품목 칸을 바꾸지 않는다(ADR 0138)", () => {
     const itemReading = {
       source: "title",
       wordsVersion: "item-words-1",

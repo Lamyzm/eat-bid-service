@@ -4,7 +4,7 @@
 것인지 되짚을 수 없다(AGENTS 7). 버전과 표의 짝은 `tests/unit/test_item_words.py`의 지문이 지킨다.
 
 낱말을 고른 근거는 2023-09~2026-09 개찰 원문 238,308건 가운데 폴더 6개마다 하나(39,923건)이고, 정확도는 표를 만들 때
-보지 않은 나머지 198,385건에서 쟀다(ADR 0135). 표본을 다시 재는 명령은 `scripts/measure_item_reading.py`다.
+보지 않은 나머지 198,385건에서 쟀다(ADR 0138). 표본을 다시 재는 명령은 `scripts/measure_item_reading.py`다.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def _possible(atom: str, words: str) -> dict[str, tuple[WordClaim, ...]]:
 
 # `축산물`이라고만 적은 공고의 99%가 육류를 포함하고 41~50%가 가금류도 포함한다. `육류`라고만 적은 제목도 33%가
 # 가금류를 포함하며 경남에서는 63%다. 가금류를 빼면 닭·오리를 파는 업체의 목록에서 그 공고가 사라지므로 "섞일 수
-# 있음"으로 남긴다(ADR 0135 결정 4). `돼지고기`처럼 고기 이름을 댄 낱말은 육류만이다.
+# 있음"으로 남긴다(ADR 0138 결정 4). `돼지고기`처럼 고기 이름을 댄 낱말은 육류만이다.
 _LIVESTOCK: Final = (WordClaim("육류", "named"), WordClaim("가금류", "possible"))
 
 LIVESTOCK_GROUP_WORDS: Final = frozenset(_words("축산물 축산품 축산 측산물 측산품 축 육류 식육 정육 육"))

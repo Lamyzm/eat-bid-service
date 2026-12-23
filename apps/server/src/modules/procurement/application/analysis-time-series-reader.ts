@@ -25,7 +25,7 @@ export type AnalysisComparisonScope =
  * `unknown`은 다리 행이 아예 없는 회차다 — 공고가 품목을 말하지 않은 것이며 우리가 못 읽은 것이
  * 아니다(2026-09-18 운영 실측 33.4%, `build_vocabulary_gap` 0행).
  *
- * `withReadings`면 공고 글에서 읽어 낸 품목도 본다(ADR 0135). 이때 `unknown`은 읽어 낸 품목도 없는 회차다. 전체(`all`)에서도 뜻이 있다 — 품목별
+ * `withReadings`면 공고 글에서 읽어 낸 품목도 본다(ADR 0138). 이때 `unknown`은 읽어 낸 품목도 없는 회차다. 전체(`all`)에서도 뜻이 있다 — 품목별
  * 건수가 읽어 낸 품목까지 센다.
  */
 export type AnalysisItemFilter =

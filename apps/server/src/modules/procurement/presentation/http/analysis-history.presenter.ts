@@ -25,7 +25,7 @@ export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): Analys
       announcedAt: instantText(row.announcedAt),
       openedAt: instantText(row.openedAt),
       items: row.items === null ? null : [...row.items],
-      // 읽어 낸 품목도 보는 요청에만 싣는다(ADR 0135). 늘 실으면 옛 web이 모르는 key로 응답을 거부한다.
+      // 읽어 낸 품목도 보는 요청에만 싣는다(ADR 0138). 늘 실으면 옛 web이 모르는 key로 응답을 거부한다.
       ...(row.itemReading === undefined ? {} : { itemReading: itemReadingWire(row.itemReading) }),
       assessmentRate: observedBidRateWire(row.assessmentRate),
       secondRate: observedBidRateWire(row.secondRate),

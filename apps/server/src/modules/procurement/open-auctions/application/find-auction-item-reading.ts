@@ -1,4 +1,4 @@
-/** @module 책임: 공고 하나가 `include=item-reading`으로 묻는 "글에서 읽어 낸 품목"을 읽고, 의존성 장애를 결함과 나눠 typed 실패로 돌려주는 use case를 소유한다(ADR 0135). */
+/** @module 책임: 공고 하나가 `include=item-reading`으로 묻는 "글에서 읽어 낸 품목"을 읽고, 의존성 장애를 결함과 나눠 typed 실패로 돌려주는 use case를 소유한다(ADR 0138). */
 import { Effect } from "effect";
 
 import { AuctionDependencyUnavailable } from "../../application/find-auction";

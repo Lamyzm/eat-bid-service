@@ -765,7 +765,7 @@ export const planScenarios: readonly PlanScenario[] = [
         calendarFrom: today,
         calendarTo: today,
         floorRateFilter: "90",
-        // 화면이 읽어 낸 품목까지 세는 꼴이 더 무겁다(ADR 0135).
+        // 화면이 읽어 낸 품목까지 세는 꼴이 더 무겁다(ADR 0138).
         matchItemReadings: true,
         facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId] },
       });

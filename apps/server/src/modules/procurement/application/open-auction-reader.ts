@@ -69,7 +69,7 @@ export interface OpenAuctionRecord {
   readonly orgSummary: OpenAuctionOrgSummaryRecord | null;
   /** 개찰 예정 시각이다. 물은 조회(`includeOpensAt`)에만 있고, 개정본이 그 칸을 관측하지 못했으면 null이다. */
   readonly opensAt?: Temporal.Instant | null;
-  /** 공고 글에서 읽어 낸 품목이다. 물은 조회(`includeItemReading`)에만 있고, 읽어 낸 것이 없으면 null이다. eaT 품목은 `itemLabel`이다(ADR 0135). */
+  /** 공고 글에서 읽어 낸 품목이다. 물은 조회(`includeItemReading`)에만 있고, 읽어 낸 것이 없으면 null이다. eaT 품목은 `itemLabel`이다(ADR 0138). */
   readonly itemReading?: ItemReadingRecord | null;
 }
 
@@ -79,7 +79,7 @@ export type OpenAuctionFloorRateFilter = "90" | "88";
 export type AnnouncementChangeKindFilter = "rebid" | "amended";
 
 /**
- * 목록·요약에 함께 거는 opt-in 거름이다(넣을 공고 펼침판 #1246, 읽어 낸 품목 ADR 0135). use case 입력과 reader query가 같은 이름을 써서 HTTP에서 reader까지 타입으로
+ * 목록·요약에 함께 거는 opt-in 거름이다(넣을 공고 펼침판 #1246, 읽어 낸 품목 ADR 0138). use case 입력과 reader query가 같은 이름을 써서 HTTP에서 reader까지 타입으로
  * 잇는다 — spread로만 넘기면 한쪽 이름이 바뀌어도 컴파일이 잡지 못하고 거름이 조용히 빠진다.
  */
 export type OpenAuctionNarrowing = Pick<
@@ -147,7 +147,7 @@ export interface OpenAuctionQuery {
   /** 참이면 줄마다 개찰 예정 시각(`opensAt`)을 붙인다. */
   readonly includeOpensAt?: boolean;
   /**
-   * 참이면 품목 축이 공고 글에서 읽어 낸 품목도 본다(ADR 0135). 이때 품목 미관측은 eaT 품목도 읽어 낸 품목도 없는 행이다. 없으면 eaT 품목만 본다.
+   * 참이면 품목 축이 공고 글에서 읽어 낸 품목도 본다(ADR 0138). 이때 품목 미관측은 eaT 품목도 읽어 낸 품목도 없는 행이다. 없으면 eaT 품목만 본다.
    */
   readonly matchItemReadings?: boolean;
   /** 참이면 줄마다 읽어 낸 품목(`itemReading`)을 붙인다. 거름과 따로 켠다 — 거르지 않고 보이기만 하는 화면이 있다. */
@@ -166,7 +166,7 @@ export interface OpenAuctionPage {
   /** 표본 안에서 고른 지역이 실제로 잡은 행 수와, 제한지역을 관측하지 못해 남긴 행 수다. 합이 표본 수다. */
   readonly eligibilityMatchedCount: number;
   readonly eligibilityUnobservedCount: number;
-  /** 품목 거름만 뺀 같은 조건에서 eaT 품목도 읽어 낸 품목도 없는 행 수다. `matchItemReadings`를 켠 조회만 센다(ADR 0135). */
+  /** 품목 거름만 뺀 같은 조건에서 eaT 품목도 읽어 낸 품목도 없는 행 수다. `matchItemReadings`를 켠 조회만 센다(ADR 0138). */
   readonly itemUnobservedCount?: number;
   readonly snapshotLineage: MartBuildLineage | null;
   readonly orgSummaryLineage: MartBuildLineage | null;

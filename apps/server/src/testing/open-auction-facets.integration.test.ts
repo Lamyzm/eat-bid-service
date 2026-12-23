@@ -210,7 +210,7 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
     await expectOwnedContainersCleanedUp();
   }, 240_000);
 
-  test("읽어 낸 품목은 켠 요청에서만 거르기·칩 수·줄에 들고, 끄면 품목 칸이 빈 공고로 남는다(ADR 0135)", async () => {
+  test("읽어 낸 품목은 켠 요청에서만 거르기·칩 수·줄에 들고, 끄면 품목 칸이 빈 공고로 남는다(ADR 0138)", async () => {
     await itemReadingFacetsDatabase.withDatabase(async ({ api }) => {
       const database = drizzle({ client: api });
       const lists = new DrizzleOpenAuctionReader(database);
@@ -218,7 +218,7 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
       const ids = async (narrowing: Narrowing) =>
         pageOf(await lists.listOpen({ ...listBase, ...narrowing })).auctions.map((auction) => auction.auctionAttemptId).toSorted();
 
-      // 8004는 제목의 `축산물`에서 육류와 가금류를 읽었다. 가금류는 섞였을 수 있다는 뜻(`possible`)이지만 거르기에서는 남긴다(ADR 0135 결정 4).
+      // 8004는 제목의 `축산물`에서 육류와 가금류를 읽었다. 가금류는 섞였을 수 있다는 뜻(`possible`)이지만 거르기에서는 남긴다(ADR 0138 결정 4).
       expect(await ids({ itemAtoms: ["가금류"] })).toEqual([8002n]);
       expect(await ids({ itemAtoms: ["가금류"], matchItemReadings: true })).toEqual([8002n, 8004n]);
       // 품목 미상은 켠 요청에서 "eaT 품목도 읽어 낸 품목도 없는 공고"다.

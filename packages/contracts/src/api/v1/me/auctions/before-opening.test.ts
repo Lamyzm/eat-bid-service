@@ -63,7 +63,7 @@ describe("공고 상세 개찰 전 칸 계약(#1245)", () => {
     expect(auctionV1Operations.find.querySchema.safeParse({ include: "rebid" }).success).toBe(true);
     expect(auctionV1Operations.find.querySchema.safeParse({ include: "roster" }).success).toBe(false);
     expect(auctionV1Operations.find.buildPath({ path: { auctionId: "9101" }, query: { include: "rebid" } })).toContain("include=rebid");
-    // 덧붙임 칸은 여럿을 함께 물을 수 있다. 한 값으로 보내는 옛 web도 같은 배열로 읽는다(ADR 0135).
+    // 덧붙임 칸은 여럿을 함께 물을 수 있다. 한 값으로 보내는 옛 web도 같은 배열로 읽는다(ADR 0138).
     expect(auctionV1Operations.find.querySchema.parse({ include: "rebid" })).toEqual({ include: ["rebid"] });
     expect(auctionV1Operations.find.buildPath({ path: { auctionId: "9101" }, query: { include: ["rebid", "item-reading"] } }))
       .toBe("/api/v1/auctions/9101?include=rebid&include=item-reading");

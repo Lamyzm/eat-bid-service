@@ -64,7 +64,7 @@ export type OpenAuctionRow = Readonly<
     last_round_below_day_floor_count: number | null;
     /** 개찰 예정 시각이다. `includeOpensAt`가 없으면 SQL이 null을 싣는다(#1246). */
     opens_at?: PostgresTimestamp;
-    /** 읽어 낸 품목이다. `includeItemReading`이 없으면 SQL이 null을 싣는다(ADR 0135). */
+    /** 읽어 낸 품목이다. `includeItemReading`이 없으면 SQL이 null을 싣는다(ADR 0138). */
     item_reading?: ItemReadingJson | null;
   }
   & RegionColumns<"region_sido">

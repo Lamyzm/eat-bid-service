@@ -107,7 +107,7 @@ export function regionPredicate(
  * 원자가 하나도 없는 행(라벨 미관측 또는 어휘 밖 낱말뿐)은 어느 원자로도 안 걸린다. 미관측을 "안 맞음"과
  * 합치는 것이 아니라, 이 축으로 물으면 답할 수 없는 행이라 빠지는 것이다(AGENTS 3). `alias`는
  * `open_auction_snapshot_id`를 가진 CTE 이름이고 `item_atom` CTE가 `with` 목록에 있어야 한다. `withReadings`면 공고 글에서 읽어 낸 품목으로도
- * 걸린다(ADR 0135) — 묶음 이름이라 섞였을 수 있는 품목(`possible`)도 남긴다.
+ * 걸린다(ADR 0138) — 묶음 이름이라 섞였을 수 있는 품목(`possible`)도 남긴다.
  */
 export function itemAtomPredicate(
   alias: SQL,
@@ -316,7 +316,7 @@ export function sampleCountQuery(query: OpenAuctionQuery): SQL {
 
 /**
  * 품목으로 걸러서 빠진 공고 가운데 품목을 모르는 것의 수다. 품목 거름만 풀고 나머지 조건은 목록과 같은 CTE로 건다 — 요약의 `품목 미상`
- * 배지와 정의가 같아야 두 수가 갈리지 않는다(ADR 0135).
+ * 배지와 정의가 같아야 두 수가 갈리지 않는다(ADR 0138).
  */
 export function itemUnobservedCountQuery(query: OpenAuctionQuery): SQL {
   return sql`

@@ -97,7 +97,7 @@ export function analysisBasePredicate(query: AnalysisCohortQuery, build: SQL = A
 /**
  * 품목 술어다. **기본 술어에 있으므로 기관 점·비교 구름·겹침·밀도 전부에 같게 걸린다**(PDR-0007).
  *
- * 원자는 OR이다 — 하나라도 붙어 있으면 걸린다. 어느 품목 줄을 보는지와 `품목 미확인`의 정의는 `shared/item-reading`이 소유한다(ADR 0135).
+ * 원자는 OR이다 — 하나라도 붙어 있으면 걸린다. 어느 품목 줄을 보는지와 `품목 미확인`의 정의는 `shared/item-reading`이 소유한다(ADR 0138).
  */
 export function itemPredicate(filter: AnalysisItemFilter): SQL | null {
   if (filter.kind === "all") return null;

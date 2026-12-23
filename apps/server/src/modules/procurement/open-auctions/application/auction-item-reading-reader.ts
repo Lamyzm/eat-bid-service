@@ -1,4 +1,4 @@
-/** @module 책임: 공고 회차 하나에서 글로 읽어 낸 품목을 읽는 port를 소유한다(ADR 0135). */
+/** @module 책임: 공고 회차 하나에서 글로 읽어 낸 품목을 읽는 port를 소유한다(ADR 0138). */
 import type { ItemReadingRecord } from "../../shared/item-reading/application/item-reading-record";
 
 export interface AuctionItemReadingReader {

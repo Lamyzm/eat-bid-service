@@ -130,7 +130,7 @@ select snapshot.open_auction_snapshot_id, atom.code_value_id
     on scheme.code_scheme_id = atom.code_scheme_id and scheme.namespace = 'eatbid:auction-item'
  where snapshot.build_id in (995001, 995002);
 
--- 품목 칸이 빈 공고 가운데 제목이 `축산물`을 말하는 것은 낱말 표가 읽어 낸 품목을 갖는다. eaT 품목과 다른 표다(ADR 0135).
+-- 품목 칸이 빈 공고 가운데 제목이 `축산물`을 말하는 것은 낱말 표가 읽어 낸 품목을 갖는다. eaT 품목과 다른 표다(ADR 0138).
 insert into mart.open_auction_snapshot_item_reading
   (open_auction_snapshot_id, item_code_value_id, source, certainty, word, words_version)
 select snapshot.open_auction_snapshot_id, atom.code_value_id, 'title', reading.certainty, '축산물', 'item-words-1'

@@ -28,7 +28,7 @@ export interface AnalysisHistoryRowRecord {
   readonly openedAt: Temporal.Instant | null;
   /** 품목 원자다. 다리 행이 없으면 null — 공고가 품목을 말하지 않은 것이다. */
   readonly items: readonly AuctionItemAtom[] | null;
-  /** 공고 글에서 읽어 낸 품목이다. 읽어 낸 품목도 보는 조회에만 있고, 읽어 낸 것이 없으면 null이다(ADR 0135). */
+  /** 공고 글에서 읽어 낸 품목이다. 읽어 낸 품목도 보는 조회에만 있고, 읽어 낸 것이 없으면 null이다(ADR 0138). */
   readonly itemReading?: ItemReadingRecord | null;
   readonly assessmentRate: ObservedBidRate;
   readonly secondRate: ObservedBidRate | null;

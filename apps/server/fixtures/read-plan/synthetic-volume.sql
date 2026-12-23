@@ -253,7 +253,7 @@ select distinct 9001, r.auction_attempt_id, item.code_value_id
   join synthetic_revision s on s.revision_id = r.auction_revision_id and s.latest
   join core.auction_revision_code_value item on item.auction_revision_id = r.auction_revision_id and item.role = 'item';
 
--- 품목 칸이 빈 회차에서 읽어 낸 품목이다(ADR 0135). 한두 개씩 읽는다(실측 평균 1.35개).
+-- 품목 칸이 빈 회차에서 읽어 낸 품목이다(ADR 0138). 한두 개씩 읽는다(실측 평균 1.35개).
 insert into mart.org_round_summary_item_reading (build_id, auction_attempt_id, item_code_value_id, source, certainty, word, words_version)
 select summary.build_id, summary.auction_attempt_id, 1401 + ((summary.auction_attempt_id + atom) % 8)::int, 'title', 'named', '합성 낱말', 'item-words-1'
   from mart.org_round_summary summary
@@ -298,7 +298,7 @@ select 9200 + snap, row_number() over (), r.auction_attempt_id, timestamptz '202
  where r.opened_at >= timestamptz '2026-11-29 00:00+09';
 insert into mart.open_auction_snapshot_item (open_auction_snapshot_id, item_code_value_id)
 select snapshot.open_auction_snapshot_id, 1401 + (snapshot.open_auction_snapshot_id % 8)::int from mart.open_auction_snapshot snapshot;
--- 품목 글이 없는 줄에서 읽어 낸 품목이다(ADR 0135). 위 품목과 겹치지 않는 다음 코드를 쓴다.
+-- 품목 글이 없는 줄에서 읽어 낸 품목이다(ADR 0138). 위 품목과 겹치지 않는 다음 코드를 쓴다.
 insert into mart.open_auction_snapshot_item_reading (open_auction_snapshot_id, item_code_value_id, source, certainty, word, words_version)
 select snapshot.open_auction_snapshot_id, 1401 + ((snapshot.open_auction_snapshot_id + 1) % 8)::int, 'title', 'named', '합성 낱말', 'item-words-1'
   from mart.open_auction_snapshot snapshot where snapshot.item_label is null;

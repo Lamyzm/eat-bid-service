@@ -1,4 +1,4 @@
-/** @module 책임: 공고 글에서 읽어 낸 품목(ADR 0135)의 application record를 소유한다 — 목록·공고 하나·분석 이력이 같은 꼴을 싣는다. */
+/** @module 책임: 공고 글에서 읽어 낸 품목(ADR 0138)의 application record를 소유한다 — 목록·공고 하나·분석 이력이 같은 꼴을 싣는다. */
 import type { AuctionItemAtom, ItemReading } from "@eatbid/contracts";
 
 /** 읽어 낸 품목 하나다. `word`는 원문에서 품목으로 읽은 글자 그대로다. */

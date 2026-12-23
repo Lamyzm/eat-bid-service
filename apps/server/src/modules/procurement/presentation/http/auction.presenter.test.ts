@@ -130,7 +130,7 @@ describe("공고 조회 presenter", () => {
     expect(auctionV1ResponseSchema.safeParse(response).success).toBe(true);
   });
 
-  test("읽어 낸 품목은 물었을 때만 싣고, 재공고와 따로 묻는다(ADR 0135)", () => {
+  test("읽어 낸 품목은 물었을 때만 싣고, 재공고와 따로 묻는다(ADR 0138)", () => {
     const itemReading = {
       source: "title",
       wordsVersion: "item-words-1",

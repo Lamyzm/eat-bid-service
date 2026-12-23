@@ -1,4 +1,4 @@
-// docker PostgreSQL이 필요한 통합 테스트이며 `organization-attempts.fixture.ts`의 build 501과 분석 코호트 표본을 쓴다. 읽어 낸 품목(ADR 0135)을 켠 분석
+// docker PostgreSQL이 필요한 통합 테스트이며 `organization-attempts.fixture.ts`의 build 501과 분석 코호트 표본을 쓴다. 읽어 낸 품목(ADR 0138)을 켠 분석
 // 조건이 이력의 줄과 품목 선택지의 건수에서 같은 회차를 가리키는지를 실제 질의로 본다. 한쪽만 읽기 표를 보면 "이걸 누르면 몇 건"이 어긋난다.
 import { expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";

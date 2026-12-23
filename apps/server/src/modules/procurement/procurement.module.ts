@@ -813,7 +813,7 @@ const findAuctionRebidProvider = {
   useFactory: (database: Database) => new FindAuctionRebid(new DrizzleAuctionRebidReader(database)),
 };
 
-// 공고 하나의 읽어 낸 품목이다(ADR 0135). 재공고와 같은 이유로 이 모듈에 둔다.
+// 공고 하나의 읽어 낸 품목이다(ADR 0138). 재공고와 같은 이유로 이 모듈에 둔다.
 const findAuctionItemReadingProvider = {
   provide: FindAuctionItemReading,
   inject: [DATABASE],

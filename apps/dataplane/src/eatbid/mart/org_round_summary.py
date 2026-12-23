@@ -251,7 +251,7 @@ def fill_org_round_summary(
 def _fill_items(cursor: Any, *, build_id: int) -> None:
     """라벨 한 문자열을 원자 코드 여러 행으로 옮겨 다리표를 채우고, 라벨이 비었거나 옛 낱말인 회차는 낱말 표로 읽는다.
 
-    두 규칙 모두 스냅샷 빌더와 같은 함수다(EAT-256, ADR 0135).
+    두 규칙 모두 스냅샷 빌더와 같은 함수다(EAT-256, ADR 0138).
     """
     cursor.execute(_ITEM_LABEL_ROWS_SQL, {"build_id": build_id})
     rows = [(int(attempt_id), label) for attempt_id, label in cursor.fetchall()]

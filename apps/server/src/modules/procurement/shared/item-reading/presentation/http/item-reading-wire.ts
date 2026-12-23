@@ -1,4 +1,4 @@
-/** @module 책임: 읽어 낸 품목 record를 공개 wire 꼴로 옮기는 한 규칙을 소유한다 — 목록·공고 하나·분석 이력 presenter가 함께 쓴다(ADR 0135). */
+/** @module 책임: 읽어 낸 품목 record를 공개 wire 꼴로 옮기는 한 규칙을 소유한다 — 목록·공고 하나·분석 이력 presenter가 함께 쓴다(ADR 0138). */
 import type { ItemReading } from "@eatbid/contracts";
 
 import type { ItemReadingRecord } from "../../application/item-reading-record";

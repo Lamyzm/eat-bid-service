@@ -71,7 +71,7 @@ export const openAuctionSummaryQuerySchema = z.strictObject({
   // 목록이 받는 축이면 요약도 받는다. 빠지면 `품목 미상 포함`을 켰을 때 표의 행과 탭·달력·배지 수가
   // 서로 다른 집합을 말한다(2026-09-16 EAT-241에서 발견).
   itemUnknown: itemUnknownFilterSchema.optional(),
-  // 목록이 읽어 낸 품목으로 거르면 요약과 칩 수도 같은 품목을 센다(ADR 0135).
+  // 목록이 읽어 낸 품목으로 거르면 요약과 칩 수도 같은 품목을 센다(ADR 0138).
   itemReading: itemReadingFilterSchema.optional(),
   // 검색도 목록이 받는 축이다. 요약이 안 받으면 검색 중에 탭·달력·배지가 검색 전 집합을 센다(EAT-247).
   q: searchTextSchema.optional(),

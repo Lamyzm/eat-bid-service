@@ -8,7 +8,7 @@ import type { AnalysisItemFilter } from "../../../../application/analysis-time-s
 
 /**
  * `only`는 품목 모름만, 원자는 OR, `include`는 원자와 품목 모름을 함께다. `only`와 원자를 함께 보내는 요청은 계약이 400으로 막는다. `itemReading`은 읽어
- * 낸 품목(ADR 0135)도 본다는 뜻이고, 이 칸이 없는 조회(학교 지난 회차, 자주 넣는 업체)는 eaT 품목만 본다.
+ * 낸 품목(ADR 0138)도 본다는 뜻이고, 이 칸이 없는 조회(학교 지난 회차, 자주 넣는 업체)는 eaT 품목만 본다.
  */
 export function itemFilterOf(query: {
   readonly items?: readonly AuctionItemAtom[];

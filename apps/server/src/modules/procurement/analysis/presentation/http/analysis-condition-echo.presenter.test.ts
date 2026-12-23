@@ -34,7 +34,7 @@ describe("분석 응답의 조건 되돌림", () => {
     expect(timeSeries({ ...condition, baseAmountRange: range, overlayOrganizationIds: [] }).baseAmountRange).toEqual(wireRange);
   });
 
-  test("시간축은 읽어 낸 품목으로도 거른 요청에만 그 사실을 되돌리고, 거름 값 안에는 새 key를 섞지 않는다(ADR 0135)", () => {
+  test("시간축은 읽어 낸 품목으로도 거른 요청에만 그 사실을 되돌리고, 거름 값 안에는 새 key를 섞지 않는다(ADR 0138)", () => {
     const timeSeries = (itemFilter: FindAnalysisTimeSeriesInput["itemFilter"]) => {
       const response = toAnalysisTimeSeriesResponse({
         state: "unavailable",

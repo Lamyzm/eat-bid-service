@@ -1,6 +1,6 @@
 /**
  * @module 책임: 품목으로 거르고 세는 SQL이 볼 품목 줄(eaT 품목 다리표만, 또는 읽어 낸 품목까지)을 고르고, 읽어 낸 품목을 줄에 붙이는 조각과 그 JSON을
- * record로 옮기는 변환을 소유한다(ADR 0135).
+ * record로 옮기는 변환을 소유한다(ADR 0138).
  *
  * 목록·요약·칩 수·분석이 이 조각 하나를 쓴다. 자리마다 읽기 표를 따로 붙이면 한 곳만 빠졌을 때 칩의 수와 그 칩을 누른 목록의 수가 갈린다.
  */
@@ -45,7 +45,7 @@ export function roundItemRows(withReadings: boolean | undefined, round: SQL): SQ
  * 고른 품목이 하나라도 붙은 회차인지 묻는 술어다. `round`는 바깥 회차 줄의 별칭이다. 코드 문자열은 다른 체계에도 있을 수 있어 체계로 닫는다(AGENTS 2·6).
  *
  * 읽어 낸 품목도 볼 때는 회차 조건과 품목 조건을 두 갈래 안에 두고, 품목 코드값은 문장에서 한 번만 찾아 배열로 견준다. 그래야 갈래마다 PK(build, 회차,
- * 품목) 한 칸만 읽는다. 이어 붙인 뒤에 회차를 맞추면 planner가 build 하나의 품목 줄을 모두 해시해 합성 197만 회차에서 2~4초가 걸렸다(ADR 0135).
+ * 품목) 한 칸만 읽는다. 이어 붙인 뒤에 회차를 맞추면 planner가 build 하나의 품목 줄을 모두 해시해 합성 197만 회차에서 2~4초가 걸렸다(ADR 0138).
  */
 export function roundNamesItems(atoms: readonly string[], withReadings: boolean | undefined, round: SQL): SQL {
   const chosen = sql`scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}
