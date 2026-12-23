@@ -115,12 +115,13 @@ function closedCardLines(closedCards) {
 
 /**
  * 현황 글을 만든다. 읽지 못한 값(undefined·null)은 줄째 뺀다. 아무것도 읽지 못했으면 빈 글이다. `closedCards`만은 null이면
- * 옮기는 일을 마치지 못했다고 말한다 — 읽기가 아니라 하려던 일이라 조용히 빠지면 안 된다.
- * @param {{ branch?: string, board?: object, closedCards?: { moved: number[], reopened: number[] } | null, pullRequests?: object, lock?: string, processes?: object[] }} facts
+ * 옮기는 일을 마치지 못했다고 말한다 — 읽기가 아니라 하려던 일이라 조용히 빠지면 안 된다. 우선순위를 낮추지 못한 것도 그렇다.
+ * @param {{ branch?: string, board?: object, closedCards?: { moved: number[], reopened: number[] } | null, pullRequests?: object, lock?: string, processes?: object[], priorityLowered?: boolean }} facts
  */
-export function sessionBrief({ branch, board, closedCards, pullRequests, lock, processes }) {
+export function sessionBrief({ branch, board, closedCards, pullRequests, lock, processes, priorityLowered }) {
   const leftovers = (processes ?? []).filter(({ action }) => action === 'stop').length;
   const lines = [
+    ...(priorityLowered === false ? ['- 이 세션의 CPU 우선순위를 낮추지 못했습니다. 오래 도는 계산은 사용자의 프로그램을 느리게 할 수 있습니다'] : []),
     ...(board ? [cardLine(BOARD.status.doing, board.doing, 5), cardLine(BOARD.status.review, board.review, 3)] : []),
     ...(closedCards === undefined ? [] : closedCardLines(closedCards)),
     ...(pullRequests ? pullLines(pullRequests, branch) : []),

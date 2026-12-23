@@ -1,3 +1,6 @@
 #!/bin/sh
 # 커밋 직전에 merge-base 대비 변경 경로의 architecture 검사만 병렬로 실행한다. 전체 gate는 pull request의 CI가 맡는다.
-exec node tools/architecture/run-checks.mjs --changed
+# 앱이 만든 worktree는 이 파일을 메인 checkout에서 읽고 검사 실행기는 자기 가지의 것을 쓴다. 함께 도는 커밋과 몫을 나누지
+# 못하는 옛 실행기에는 적은 수를 직접 넘긴다(#1297). 그런 가지가 남지 않으면 이 줄을 지운다.
+grep -q concurrent-runs tools/architecture/run-checks.mjs || set -- --jobs 2
+exec node tools/architecture/run-checks.mjs --changed "$@"
