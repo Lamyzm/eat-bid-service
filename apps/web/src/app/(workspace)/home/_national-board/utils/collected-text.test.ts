@@ -74,7 +74,7 @@ describe('현황판의 수집 글', () => {
     expect(collectedText(marks({ ...both, resultsThrough: '2026-11-22T23:30:00Z' }))).toEqual(
       late('수집이 늦어 공고는 09:10, 결과는 08:30까지만 반영했어요')
     );
-    expect(collectedText(marks({ ...both, resultsThrough: '2026-11-23T00:10:00Z' }))).toEqual(
+    expect(collectedText(marks({ ...both, resultsThrough: '2026-11-23T00:10:42Z' }))).toEqual(
       late('수집이 늦어 공고와 결과는 09:10까지만 반영했어요')
     );
   });

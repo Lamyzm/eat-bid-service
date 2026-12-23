@@ -33,14 +33,18 @@ export function collectedText(marks: IntakeStatusV1Response | null): CollectedTe
 function lateSentence(late: readonly LateLane[], asOf: string): string {
   const unknown = late.filter(({ through }) => through === null);
   if (unknown.length > 0) return `수집이 늦어 새 ${nounsOf(unknown)}가 아직 반영되지 않았어요`;
-  const instants = [...new Set(late.map(({ through }) => through))].filter((at) => at !== null);
   const today = kstDayOf(asOf);
   // `어제 18:30` 옆에 `10:30`만 쓰면 그것도 어제로 들린다. 다른 날이 섞이면 오늘도 적는다.
-  const isMixed = instants.some((at) => kstDayOf(at) !== today);
-  const nameOf = (at: string) =>
-    isMixed && kstDayOf(at) === today ? `오늘 ${timeText(at)}` : sinceText(at, asOf);
-  const reach = instants.map(
-    (at) => `${nounsOf(late.filter(({ through }) => through === at))}는 ${nameOf(at)}`
+  const isMixed = late.some(({ through }) => through !== null && kstDayOf(through) !== today);
+  const nameOf = ({ through }: LateLane) => {
+    if (through === null) return '';
+    return isMixed && kstDayOf(through) === today
+      ? `오늘 ${timeText(through)}`
+      : sinceText(through, asOf);
+  };
+  // 초만 다른 두 시각은 화면에서 같은 글이다. 글로 견줘 한 번만 쓴다.
+  const reach = [...new Set(late.map(nameOf))].map(
+    (at) => `${nounsOf(late.filter((lane) => nameOf(lane) === at))}는 ${at}`
   );
   return `수집이 늦어 ${reach.join(', ')}까지만 반영했어요`;
 }

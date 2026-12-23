@@ -112,7 +112,10 @@ function HeldFeed({
         </div>
       ) : null}
       {shown.length === 0 ? (
-        <p className='px-5 py-6 text-control text-ink-3'>{EMPTY_NEWS[asked.kind ?? 'all']}</p>
+        // 새 지역을 받는 동안에는 앞 지역이 비었다는 글을 숨긴다. 자리는 그대로 둔다.
+        <p className={cn('px-5 py-6 text-control text-ink-3', refreshing && 'invisible')}>
+          {EMPTY_NEWS[asked.kind ?? 'all']}
+        </p>
       ) : (
         shown.map((group) => (
           <FeedGroup key={groupKey(group)} group={group} asked={asked} today={today} />
