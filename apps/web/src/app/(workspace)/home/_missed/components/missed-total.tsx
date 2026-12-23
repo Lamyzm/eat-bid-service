@@ -14,7 +14,7 @@ export function MissedTotal({ figures }: { readonly figures: ReplayFigures }) {
       <p className='pb-1 text-label @max-[19rem]/tile-side:text-table @max-[19rem]/tile-side:tracking-tight'>
         <span className='block'>낙찰받지 못한 공고 {formatCount(figures.missed)} 중</span>
         낙찰 금액{' '}
-        <b className='text-subhead font-bold tabular-nums @max-[19rem]/tile-side:text-label'>
+        <b className='text-subhead font-bold whitespace-nowrap tabular-nums @max-[19rem]/tile-side:text-label'>
           {formatEokWon(figures.replayAmountMissed.amount)}
         </b>
       </p>

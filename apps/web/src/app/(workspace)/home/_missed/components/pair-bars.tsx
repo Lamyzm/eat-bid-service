@@ -26,8 +26,8 @@ function Bar({ count, share, mark }: PairBar['mine'] & { readonly mark: string }
 
 function StackedCount({ count, mark }: { readonly count: number; readonly mark: string }) {
   return (
-    <span className='flex items-center justify-center gap-0.5'>
-      <span className={`size-1.5 rounded-xs ${mark}`} />
+    <span className='flex items-center justify-center gap-(--pair-dot-gap)'>
+      <span className={`size-(--pair-dot) rounded-xs ${mark}`} />
       {count}
     </span>
   );
@@ -66,6 +66,7 @@ export function PairBars({
             </span>
             <span
               aria-hidden
+              data-slot='pair-month'
               className='pt-0.5 font-medium tracking-tight whitespace-nowrap text-tile-sub'
             >
               {label}

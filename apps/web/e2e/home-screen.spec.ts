@@ -75,6 +75,10 @@ test.describe('화면 숫자', () => {
     await openHome(page, { search: '?open=missed' });
     const row = (name: string) => frame(page, 'missed').getByRole('row', { name });
     const selected = recountMethod(auctions, 'selected');
+    // 홈의 `이번 달 낙찰`과 여기 12월의 수는 기준이 다르다. 기간과 견준 공고 수를 제목 아래에 적는다.
+    await expect(frame(page, 'missed').locator('[data-slot="tile-side"]')).toContainText(
+      `2026년 1월부터 내가 넣은 공고 ${items(selected.compared)} 기준이에요`
+    );
     await expect(row('내가 넣은 값')).toContainText(exactly(items(selected.compared)));
     await expect(row('내가 넣은 값')).toContainText(exactly(items(selected.mine)));
     for (const [name, method] of [

@@ -127,7 +127,7 @@
     --quiet-row: minmax(0, 2.125rem);
     gap: 0.25rem;
   }
-  @media (width >= 64rem) {
+  @media (width >= 1024px) {
     [data-slot='month-calendar'] {
       gap: 0.4375rem;
     }
@@ -268,6 +268,12 @@
     [data-slot='calendar-day-won'] {
       display: none;
     }
+    /* 날짜와 건수 사이에 점까지 서면 건수가 칸 밖으로 나간다. */
+    [data-slot='calendar-day-dot'] {
+      position: absolute;
+      top: 0.125rem;
+      left: 0.125rem;
+    }
     [data-slot='calendar-day-count'] {
       margin: 0;
       font-size: 0.8125rem;
@@ -288,6 +294,27 @@
       letter-spacing: -0.02em;
     }
   }
+  /* 더 좁으면 `14 28건`이 `1428건`으로 읽힌다. 날짜를 위에, 건수를 아래에 둔다. */
+  @container calendar-day (height < 3rem) and (width < 3.25rem) {
+    [data-slot='calendar-day-body'] {
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 0;
+      padding-block: 0.125rem 0;
+      line-height: 1;
+    }
+    [data-slot='calendar-day-date'],
+    [data-slot='calendar-day-count'] {
+      line-height: 1;
+    }
+    [data-slot='calendar-day-dot'] {
+      position: static;
+    }
+    [data-slot='calendar-day-mix'] {
+      bottom: 0.125rem;
+    }
+  }
   /* 좁은 칸은 좌우 여백과 글을 줄여, 두 자리 날짜 옆에 `낙찰 12`까지 들어간다. 그보다 더 좁으면 낙찰은 날짜 아래 줄에 서고, 그럴 높이도 없으면 아래 비율
      막대와 오른쪽 자료 판이 말한다. */
   @container calendar-day (width < 5.5rem) and (height >= 3rem) {
@@ -304,6 +331,23 @@
     }
     [data-slot='calendar-day-count'] {
       font-size: 1.125rem;
+    }
+  }
+  @container calendar-day (width < 3.25rem) and (height >= 3rem) {
+    [data-slot='calendar-day-body'] {
+      padding-inline: 0.25rem;
+    }
+    [data-slot='calendar-day-count'] {
+      font-size: 1rem;
+    }
+  }
+  /* 이 폭에서는 날짜가 한 줄을 혼자 쓴다. 건수 옆에 두면 `27건`에 닿는 점을 날짜 옆으로 옮긴다. */
+  @container calendar-day (width < 4.5rem) and (height >= 3rem) {
+    [data-slot='calendar-day-dot'] {
+      display: block;
+    }
+    [data-slot='calendar-day-count-dot'] {
+      display: none;
     }
   }
   @container calendar-day (width < 4.5rem) and (height < 5.5rem) {

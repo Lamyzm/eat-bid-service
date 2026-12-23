@@ -19,11 +19,11 @@ export function MonthSummary({
   return (
     <div className='grid min-w-0 justify-items-end text-right text-table leading-snug font-medium text-tile-sub tabular-nums'>
       <p>
-        개찰 {formatCount(opened)} 중{' '}
-        <b className='font-bold text-tile-ink'>낙찰 {formatCount(won)}</b>
+        <span className='whitespace-nowrap'>개찰 {formatCount(opened)} 중</span>{' '}
+        <b className='font-bold whitespace-nowrap text-tile-ink'>낙찰 {formatCount(won)}</b>
       </p>
       {news === null ? null : (
-        <p className='inline-flex items-center gap-1.5'>
+        <p className='inline-flex items-center gap-1.5 whitespace-nowrap'>
           <NewDot />
           {newCountText(news)}
         </p>

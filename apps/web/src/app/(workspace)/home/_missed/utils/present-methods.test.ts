@@ -57,6 +57,9 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
         .filter((bar) => bar[kept])
         .map(({ label }) => label);
     expect(labels([1, 2, 3, 4, 5], 'everyOther')).toEqual(['1', '3', '5']);
+    // 가장 높은 달은 빠질 차례여도 남고, 붙지 않게 양옆이 빠진다.
+    expect(labels([1, 9, 3, 4, 5], 'everyOther')).toEqual(['2', '5']);
+    expect(labels([1, 2, 3, 9, 5], 'everyOther')).toEqual(['1', '4']);
     expect(labels([9, 2, 3, 4, 5], 'landmark')).toEqual(['1', '5']);
     // 가장 높은 달이 이번 달과 두 달 안쪽이면 세 자리 수 둘이 붙는다.
     expect(labels([1, 2, 9, 4, 5], 'landmark')).toEqual(['3']);
