@@ -1,12 +1,14 @@
 /**
  * @module 책임: 서버 경계 규칙을 CLI 실패로 지킨다 — application 계층의 공개 wire 타입 import(ADR 0045)와, HTTP 예외에 실은
- * 오류 code를 전역 필터가 덮어쓰는 자리(#571), Nest 조립 파일 밖에서 query builder 토큰을 쓰는 자리(ADR 0131).
+ * 오류 code를 전역 필터가 덮어쓰는 자리(#571), Nest 조립 파일 밖에서 query builder 토큰을 쓰는 자리와 기능 폴더 밖에 만든 파일(ADR 0131).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { judgeWithList } from "./old-violation-list.mjs";
 import { inspectDatabaseHandles } from "./server-boundaries/database-handle.mjs";
+import { LISTED_RULES, inspectFeatureFolders } from "./server-boundaries/feature-folders.mjs";
 import { inspectProblemCodes } from "./server-boundaries/problem-codes.mjs";
 
 const repoRoot = process.env.SERVER_BOUNDARIES_ROOT
@@ -99,15 +101,31 @@ function main() {
   const report = inspectServerBoundaries({ repoRoot });
   const problems = inspectProblemCodes({ repoRoot });
   const handles = inspectDatabaseHandles({ repoRoot });
-  const findings = [...report.findings, ...problems.findings, ...handles.findings];
-  if (findings.length) {
+  const features = inspectFeatureFolders({ repoRoot });
+  if (process.argv.includes("--folders")) {
+    for (const [folder, users] of features.folders) console.log([`${folder}: ${users.length}곳`, ...users].join("\n  "));
+    return;
+  }
+
+  const listed = judgeWithList({
+    repoRoot,
+    listPath: "tools/architecture/server-boundaries/folder-baseline.json",
+    comment: "서버 기능 폴더(ADR 0131)의 옛 파일과 옛 import.",
+    pruneCommand: "node tools/architecture/check-server-boundaries.mjs --prune-baseline",
+    rules: LISTED_RULES,
+    findings: features.findings,
+    prune: process.argv.includes("--prune-baseline"),
+  });
+  const findings = [...report.findings, ...problems.findings, ...handles.findings, ...listed.fresh];
+  if (findings.length || listed.failures.length) {
     console.error("Server module 경계 검사가 실패했습니다:");
     for (const item of findings) console.error(`- ${item.path}:${item.line} [${item.rule}] ${item.reason}`);
+    for (const failure of listed.failures) console.error(`- ${failure}`);
     process.exitCode = 1;
     return;
   }
   console.log(
-    `Server module 경계 검사가 통과했습니다. application 모듈 ${report.inspectedCount}개, 오류 code를 본 서버 파일 ${problems.inspectedCount}개`,
+    `Server module 경계 검사가 통과했습니다. application 모듈 ${report.inspectedCount}개, 오류 code를 본 서버 파일 ${problems.inspectedCount}개, 기능 폴더 옛 목록 ${listed.listCount}개`,
   );
 }
 
