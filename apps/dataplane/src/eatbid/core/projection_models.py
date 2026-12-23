@@ -134,7 +134,7 @@ class AuctionV2Projection(AuctionProjection):
 
     roster: RosterProjection
     award: AwardProjection | None
-    # 관측한 추첨 후보다. 마감 전에 받은 응답과 추첨 블록이 없는 공고는 None이다.
+    # 관측한 추첨 후보다. 응답에 후보가 없는 공고는 None이다. 개찰 전 응답에 후보가 오는지는 아직 확인하지 못했다.
     reserve_price_draw: ReservePriceDrawProjection | None
     attempt_links: tuple[AttemptLinkProjection, ...]
     # 원천의 초 단위 등록 시각(`schedule.postedAt`)이다. eat-v7 전의 payload에는 키가 없어 None이고 그것은 미관측이다.

@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from typing import LiteralString
 
@@ -73,7 +76,9 @@ def _project(services: PipelineServices, publication_id):
     )
 
 
-def _execute(services: PipelineServices, sql: LiteralString, parameters: tuple = ()) -> None:
+def _execute(
+    services: PipelineServices, sql: LiteralString, parameters: tuple = ()
+) -> None:
     with services.connection.transaction(), services.connection.cursor() as cursor:
         cursor.execute(sql, parameters)
 
@@ -161,7 +166,7 @@ def test_옮기기는_투영과_같은_줄을_만들고_다시_돌리면_아무�
         forgotten.connection.info.transaction_status
         is psycopg.pq.TransactionStatus.IDLE
     )
-    # 다른 연결에서도 보여야 묶음마다 커밋한 것이다.
+    # 다른 연결에서도 보여야 커밋한 것이다. 묶음마다 나눠 커밋하는지는 아래 중간에 멈추는 시험이 본다.
     with migrated_db.connect() as other, other.cursor() as cursor:
         cursor.execute("select count(*) from core.reserve_price_draw")
         assert cursor.fetchone() == (total,)
@@ -175,7 +180,9 @@ def test_옮기기는_투영과_같은_줄을_만들고_다시_돌리면_아무�
 
 def test_옮기기는_이미_있는_줄을_고치지_않는다(forgotten: PipelineServices) -> None:
     revision_id = _publish(forgotten)
-    version = "select xmin::text from core.reserve_price_draw where auction_revision_id = %s"
+    version = (
+        "select xmin::text from core.reserve_price_draw where auction_revision_id = %s"
+    )
     before = fetch_all(forgotten, version, (revision_id,))
 
     backfill_reserve_price_draws(forgotten.connection)
@@ -183,40 +190,127 @@ def test_옮기기는_이미_있는_줄을_고치지_않는다(forgotten: Pipeli
     assert fetch_all(forgotten, version, (revision_id,)) == before
 
 
-def test_모르는_뽑힘_표시가_있으면_그_묶음에서_멈추고_앞_묶음은_남는다(
-    forgotten: PipelineServices,
-) -> None:
-    """모르는 값을 뽑히지 않음으로 메우지 않는다. 다시 돌리면 멈춘 자리부터 이어 간다."""
-    kept = _publish(forgotten)
-    broken = _publish(forgotten)
-    _execute(forgotten, "delete from core.reserve_price_draw")
-    replace_flag = """
+@contextmanager
+def _first_candidate_changed(
+    services: PipelineServices, revision_id: int, *, field: str, value: str | None
+) -> Iterator[None]:
+    """그 개정본이 가리키는 정규화 기록의 첫 후보 한 칸을 바꿔 두고 끝나면 되돌린다."""
+    path = ["reservePriceDraw", "candidates", "0", *field.split(".")]
+    ((original,),) = fetch_all(
+        services,
+        """
+        select record.normalized_payload #>> %s
+          from ingest.normalized_record record join core.auction_revision revision
+         using (normalized_record_id) where revision.auction_revision_id = %s
+        """,
+        (path, revision_id),
+    )
+    change = """
         update ingest.normalized_record record
            set normalized_payload = jsonb_set(
-             normalized_payload, '{reservePriceDraw,candidates,0,chosen,code}', to_jsonb(%s::text))
+             normalized_payload, %s, coalesce(to_jsonb(%s::text), 'null'::jsonb))
           from core.auction_revision revision
          where revision.normalized_record_id = record.normalized_record_id
            and revision.auction_revision_id = %s
     """
-    ((original,),) = fetch_all(
-        forgotten,
-        """
-        select record.normalized_payload #>> '{reservePriceDraw,candidates,0,chosen,code}'
-          from ingest.normalized_record record join core.auction_revision revision
-         using (normalized_record_id) where revision.auction_revision_id = %s
-        """,
-        (broken,),
-    )
-    _execute(forgotten, replace_flag, ("Z", broken))
+    _execute(services, change, (path, value, revision_id))
     try:
+        yield
+    finally:
+        _execute(services, change, (path, original, revision_id))
+
+
+def test_모르는_뽑힘_표시도_투영처럼_코드값으로_남기고_멈추지_않는다(
+    forgotten: PipelineServices,
+) -> None:
+    """뽑히지 않음으로 메우지도, 그 묶음에서 멈추지도 않는다. 투영도 처음 보는 코드를 코드값으로 남긴다."""
+    revision_id = _publish(forgotten)
+    _execute(
+        forgotten,
+        "delete from core.reserve_price_draw where auction_revision_id = %s",
+        (revision_id,),
+    )
+    with _first_candidate_changed(
+        forgotten, revision_id, field="chosen.code", value="Z"
+    ):
+        backfill_reserve_price_draws(forgotten.connection)
+
+        rows = fetch_all(forgotten, _CANDIDATES_AND_RECORD, (revision_id,))
+        assert [row[4] for row in rows] == [row[8] for row in rows]
+        assert rows[0][4] == "Z"
+    _execute(
+        forgotten,
+        "delete from core.reserve_price_draw where auction_revision_id = %s",
+        (revision_id,),
+    )
+
+
+def test_금액이_빈_후보가_있으면_그_묶음에서_멈추고_고친_뒤_다시_돌리면_남은_것만_채운다(
+    forgotten: PipelineServices,
+) -> None:
+    kept = _publish(forgotten)
+    broken = _publish(forgotten)
+    _execute(forgotten, "delete from core.reserve_price_draw")
+    version = (
+        "select xmin::text from core.reserve_price_draw where auction_revision_id = %s"
+    )
+    with _first_candidate_changed(forgotten, broken, field="amount.amount", value=None):
         with pytest.raises(
             psycopg.errors.CheckViolation, match="reserve_price_draw_candidates_present"
         ):
             backfill_reserve_price_draws(forgotten.connection, batch_revisions=1)
-        assert len(fetch_all(forgotten, _DRAW, (kept,))) == 1
+        kept_version = fetch_all(forgotten, version, (kept,))
+        assert len(kept_version) == 1
         assert fetch_all(forgotten, _DRAW, (broken,)) == []
-    finally:
-        _execute(forgotten, replace_flag, (original, broken))
+
+    resumed = backfill_reserve_price_draws(forgotten.connection, batch_revisions=1)
+
+    assert resumed.draws_inserted == 1
+    assert len(fetch_all(forgotten, _DRAW, (broken,))) == 1
+    assert fetch_all(forgotten, version, (kept,)) == kept_version
+
+
+def test_재처리가_먼저_넣은_줄은_커밋을_기다렸다가_그대로_둔다(
+    forgotten: PipelineServices, migrated_db: MigratedDatabase
+) -> None:
+    """같은 개정본을 다시 투영하는 트랜잭션과 겹치는 경우다. 두 줄이 되거나 실패하지 않아야 한다."""
+    revision_id = _publish(forgotten)
+    projected = fetch_all(forgotten, _DRAW, (revision_id,))
+    _execute(
+        forgotten,
+        "delete from core.reserve_price_draw where auction_revision_id = %s",
+        (revision_id,),
+    )
+    with (
+        migrated_db.connect() as projector,
+        ThreadPoolExecutor(max_workers=1) as executor,
+    ):
+        # 투영이 넣고 아직 커밋하지 않은 상태다.
+        projector.execute(
+            "insert into core.reserve_price_draw values (%s, %s, %s, %s, %s, %s, %s, %s)",
+            projected[0],
+        )
+        running = executor.submit(backfill_reserve_price_draws, forgotten.connection)
+        _wait_until_blocked_by(projector)
+        assert not running.done()
+        projector.commit()
+        report = running.result(timeout=30)
+
+    assert report.draws_inserted == 0
+    assert fetch_all(forgotten, _DRAW, (revision_id,)) == projected
+
+
+def _wait_until_blocked_by(holder: psycopg.Connection) -> None:
+    """다른 연결이 `holder`의 트랜잭션을 기다리기 시작할 때까지 본다. 정한 시간을 넘기면 시험을 실패시킨다."""
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        row = holder.execute(
+            "select count(*) from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))"
+        ).fetchone()
+        if row is not None and row[0] == 1:
+            return
+        time.sleep(0.05)
+    raise AssertionError("옮기기가 투영의 커밋을 기다리지 않았다")
 
 
 def test_배열_길이가_어긋난_줄은_DB가_거절한다(

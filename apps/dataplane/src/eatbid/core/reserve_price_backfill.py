@@ -20,17 +20,26 @@ from eatbid.transaction_scope import require_idle
 # 묶음 하나가 훑을 개정본 id 수다. 후보는 공고마다 늘 15개라 업체명 이행과 달리 묶음 크기가 출렁이지 않아 고정한다.
 DEFAULT_BATCH_REVISIONS = 5_000
 
-# 원천 전수에서 `CHC_YN`은 이 둘뿐이다(`source/eat/code_schemes.py`). 셋째 값이 있으면 코드값을 찾지 못한 자리가
-# null이 되어 표의 check 제약이 그 묶음을 거절한다. 모르는 값을 "뽑히지 않음"으로 메우지 않는다(AGENTS 3).
-_SELECTION_CODES = ("Y", "N")
+_REVISION_RANGE_SQL = "select min(auction_revision_id), max(auction_revision_id) from core.auction_revision"
 
-_REVISION_RANGE_SQL = (
-    "select min(auction_revision_id), max(auction_revision_id) from core.auction_revision"
-)
+# 옮길 묶음에 나온 뽑힘 표시다. 투영은 처음 보는 코드도 코드값으로 남기므로 옮기기도 같은 함수로 먼저 앉힌다. Y와 N만
+# 아는 것으로 두면 셋째 값이 나온 묶음에서 옮기기만 멈춘다. 본문은 이 조회가 이미 읽어 두어 아래 복사가 다시 읽지 않는다.
+_SELECTION_CODES_SQL = """
+select distinct candidate.value #>> '{chosen,code}'
+  from core.auction_revision revision
+  join ingest.normalized_record record using (normalized_record_id)
+  cross join lateral jsonb_array_elements(record.normalized_payload #> '{reservePriceDraw,candidates}') candidate
+ where revision.auction_revision_id between %(first)s and %(last)s
+   and not exists (
+     select 1 from core.reserve_price_draw draw
+      where draw.auction_revision_id = revision.auction_revision_id
+   )
+"""
 
 # 투영(`postgres_reserve_price_writer.py`)과 같은 줄을 만든다. 원문을 다시 해석하지 않고 봉인된 정규화 본문만 읽는다.
 # 본문 전체를 계약으로 다시 읽지 않는 이유는 속도다 — 후보 배열만 꺼내면 명단 수십 줄을 파이썬 객체로 만들지 않는다.
-# 두 길이 같은 줄을 낸다는 것은 통합 시험이 지킨다.
+# 두 길이 같은 줄을 낸다는 것은 통합 시험이 지킨다. id 순서로 넣는 이유는 같은 개정본을 다시 투영하는 재처리와 겹칠 때
+# 서로 엇갈려 기다리는 일을 줄이기 위해서다.
 _COPY_SQL = """
 with selection as materialized (
   select value.code, value.code_value_id
@@ -65,10 +74,11 @@ select pending.auction_revision_id, pending.auction_attempt_id, draw.sequences, 
       left join selection on selection.code = candidate.value #>> '{chosen,code}'
   ) draw
  where jsonb_array_length(pending.candidates) > 0
+ order by pending.auction_revision_id
 on conflict (auction_revision_id) do nothing
 """
 
-# 끝난 뒤에도 줄이 없는 개정본이다. 마감 전에 받은 응답과 추첨 블록이 없는 공고라 0이 아니어도 실패가 아니다.
+# 끝난 뒤에도 줄이 없는 개정본이다. 정규화 기록에 추첨 후보가 없는 공고라 0이 아니어도 실패가 아니다.
 _WITHOUT_DRAW_SQL = """
 select count(*) from core.auction_revision revision
  where not exists (
@@ -110,7 +120,9 @@ def backfill_reserve_price_draws(
 ) -> ReservePriceBackfillReport:
     """시작할 때 있던 개정본을 id 순서로 훑어 후보를 옮긴다. 묶음마다 커밋한다.
 
-    시작한 뒤 생긴 개정본은 보지 않는다. 그 줄은 투영이 같은 트랜잭션에서 직접 넣는다.
+    시작한 뒤 생긴 개정본은 보지 않는다. 그 줄은 투영이 같은 트랜잭션에서 직접 넣는다. 같은 개정본을 재처리하는 투영과
+    겹치면 먼저 넣은 쪽의 커밋을 기다렸다가 그 줄을 그대로 둔다. 순서가 엇갈려 교착이 나면 이 묶음만 되돌아가고 명령은
+    다시 할 수 있는 실패(exit 69)로 끝난다.
     """
     if batch_revisions < 1:
         raise ValueError("batch_revisions must be positive")
@@ -121,14 +133,6 @@ def backfill_reserve_price_draws(
         error_type=ProjectionTransactionScopeError,
     )
     with connection.transaction(), connection.cursor() as cursor:
-        # 아직 새 공고를 투영하지 않은 DB에는 뽑힘 표시의 코드값이 없다. 옮기기가 먼저 돌아도 되게 여기서 만든다.
-        for code in _SELECTION_CODES:
-            resolve_code_value(
-                cursor,
-                namespace=RESERVE_PRICE_SELECTION_FLAG.namespace,
-                code=code,
-                allow_insert=True,
-            )
         cursor.execute(_REVISION_RANGE_SQL)
         first_id, max_id = cursor.fetchone()
 
@@ -139,13 +143,18 @@ def backfill_reserve_price_draws(
         last_id = min(position + batch_revisions - 1, max_id)
         # 묶음 하나가 한 단위다. 블록을 나가며 커밋하므로 뒤 묶음에서 죽어도 여기까지는 남는다.
         with connection.transaction(), connection.cursor() as cursor:
+            revisions = {"first": position, "last": last_id}
+            cursor.execute(_SELECTION_CODES_SQL, revisions)
+            for (code,) in cursor.fetchall():
+                resolve_code_value(
+                    cursor,
+                    namespace=RESERVE_PRICE_SELECTION_FLAG.namespace,
+                    code=code,
+                    allow_insert=True,
+                )
             cursor.execute(
                 _COPY_SQL,
-                {
-                    "namespace": RESERVE_PRICE_SELECTION_FLAG.namespace,
-                    "first": position,
-                    "last": last_id,
-                },
+                {**revisions, "namespace": RESERVE_PRICE_SELECTION_FLAG.namespace},
             )
             draws_inserted += int(cursor.rowcount)
         batches += 1

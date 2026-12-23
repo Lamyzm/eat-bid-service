@@ -1457,7 +1457,7 @@ spec:
 
     # 운영자 entrypoint다(#1293, ADR 0134). 추첨 후보 표가 생기기 전에 공개한 개정본의 후보를 정규화 기록에서 옮기는
     # 일회성 이행이다. 운영 DB 쓰기라 예약하지 않고, 디스크 여유를 확인한 사람이 승인을 받아 한 번 제출한다(runbook §4.15).
-    # entrypoint를 비우면 scheduled-pipeline이 불리므로 반드시 적는다.
+    # entrypoint를 비우면 entrypoint-required가 exit 64로 끝나고 아무것도 옮기지 않는다.
     #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws
     # 개정본 id 범위마다 커밋하고 이미 있는 줄은 건드리지 않으므로 중간에 멈춰도 다시 제출하면 남은 것부터 채운다. 쥐는
     # 자원이 없어 멈춘 뒤 풀 자물쇠도 없다. 계산은 PostgreSQL 안에서 돌고 이 pod는 결과를 기다린다.

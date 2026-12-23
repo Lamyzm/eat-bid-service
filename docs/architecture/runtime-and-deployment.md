@@ -116,6 +116,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
 | `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115(Accepted)를 구현하면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
+| `backfill-reserve-price-draws` | 지난 공고의 예비가격 후보를 정규화 기록에서 `core.reserve_price_draw`로 옮김(한 번, [ADR 0134](../adr/0134-reserve-price-draw-and-opening-day.md)) | 승인받아 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
 `daily-reconcile`)이 ad hoc `backfill`에 밀리지 않는 보장은 `workflowSpec.priority`가 아니라 source

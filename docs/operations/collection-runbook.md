@@ -769,7 +769,9 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 1.4GB를 쓰므로 사장님 승인을 받은 뒤 사람이 제출한다.** 예약하지 않는다. 옮기지 않아도 화면은 열리고, 지난 공고의 다시 보기에서 번호
 단계만 빠진다.
 
-1. 릴리스를 확인한다. 표를 만든 마이그레이션과 투영이 함께 나가 있어야 한다. 새 공고의 줄이 생기고 있으면 된다.
+1. 릴리스를 확인한다. 표를 만든 마이그레이션과 투영이 함께 나가 있어야 한다. 새 공고의 줄이 생기고 있으면 된다. 배포 전에 시작한
+   재처리(`replay`)가 남아 있으면 끝난 뒤에 제출한다. 옛 이미지는 줄을 만들지 않으므로 옮기기가 지나간 범위에 줄 없는 개정본을 늦게
+   남길 수 있다.
 
    ```sql
    select count(*) as draws, max(auction_revision_id) as last_revision_id from core.reserve_price_draw;
@@ -783,7 +785,7 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
    select pg_size_pretty(pg_total_relation_size('core.reserve_price_draw')) as draw_size;
    ```
 
-3. 제출한다. entrypoint를 비우면 정시 수집이 돌므로 반드시 적는다.
+3. 제출한다. entrypoint를 비우면 `entrypoint-required`가 exit 64로 끝나고 아무것도 옮기지 않는다.
 
    ```powershell
    argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws
@@ -791,9 +793,11 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 
    개정본 id 5,000개마다 커밋하고 로그에 `revision=<지금>/<끝> batches=… draws_inserted=…` 한 줄을 남긴다. 발행 mutex를 잡지 않으므로
    정시 수집은 그대로 돈다. 처음 몇 줄의 간격으로 끝나는 시각을 어림한다.
-4. 끊기면 같은 명령을 다시 제출한다. 이미 있는 줄은 건너뛰고 빠진 줄만 채운다. 풀어야 할 자물쇠는 없다.
-5. 끝나면 결과 `revisions-without-draw`를 본다. 마감 전에 받은 응답과 추첨 블록이 없는 공고라 0이 아닌 것이 정상이다. 아래 조회는 0이어야
-   한다. 정규화 기록에는 후보가 있는데 줄이 없는 개정본을 최근 것부터 1만 개만 센다.
+4. 끊기면 같은 명령을 다시 제출한다. 이미 있는 줄은 건너뛰고 빠진 줄만 채운다. 풀어야 할 자물쇠는 없다. exit 69는 같은 개정본을 다시
+   투영하는 재처리와 부딪혔다는 뜻이다. 고칠 것 없이 다시 제출하면 된다.
+5. 끝나면 결과 `revisions-without-draw`를 본다. 정규화 기록에 후보가 없는 공고라 0이 아닌 것이 정상이다. **같은 명령을 한 번 더 제출해
+   `draws-inserted`가 0인지 확인한다.** 빠진 개정본이 있으면 이때 채워진다. 결과를 바로 보고 싶으면 아래 조회로 최근 1만 개만 센다.
+   정규화 기록에는 후보가 있는데 줄이 없는 개정본이라 0이어야 한다.
 
    ```sql
    select count(*)
@@ -805,6 +809,14 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
                        where draw.auction_revision_id = revision.auction_revision_id);
    ```
 
-- `reserve_price_draw_candidates_present` 위반으로 멈추면 원천이 `CHC_YN`에 Y·N이 아닌 값을 보낸 공고가 있다는 뜻이다. 그 묶음만 되돌아가고
-  앞 묶음은 남는다. 값을 임의로 바꾸지 말고 새 코드의 뜻부터 확인한다.
+- 뽑힘 표시(`CHC_YN`)가 Y·N이 아닌 후보도 투영과 똑같이 새 코드값으로 옮긴다. 응답에서는 뽑힘 여부가 null로 나간다. 아래 조회에 Y·N 말고 다른 코드가
+  있으면 뜻부터 확인한다.
+
+  ```sql
+  select value.code, value.code_value_id from core.code_value value join core.code_scheme scheme using (code_scheme_id)
+   where scheme.namespace = 'eat:reserve-price-selection-flag';
+  ```
+
+- `reserve_price_draw_candidates_present` 위반으로 멈추면 번호·배율·금액 가운데 빈 칸이 있는 정규화 기록이 있다는 뜻이다. 그 묶음만 취소되고
+  앞 묶음은 남는다. 값을 채워 넣지 말고 그 기록부터 확인한다.
 - 잘못 옮겼으면 `core.reserve_price_draw`에서 그 개정본의 줄을 지우고 다시 제출한다. 원본은 정규화 기록에 그대로 있다.

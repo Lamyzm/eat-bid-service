@@ -740,8 +740,8 @@ class Application:
     def backfill_reserve_price_draws(self, args: argparse.Namespace) -> Any:
         """운영자 entrypoint다. 표가 생기기 전에 공개한 개정본의 추첨 후보를 정규화 기록에서 옮긴다(#1293).
 
-        발행 mutex를 잡지 않는다. 잡으면 옮기는 동안 수집 발행이 멈춘다. 투영과 겹치는 것은 같은 개정본의 줄
-        하나뿐이고, 둘 다 `on conflict do nothing`이라 먼저 넣은 쪽이 남는다(ADR 0134 결정 2).
+        발행 mutex를 잡지 않는다. 잡으면 옮기는 동안 수집 발행이 멈춘다. 투영과 겹치는 것은 같은 개정본을 다시
+        투영하는 재처리뿐이다. 그때는 한쪽이 다른 쪽의 커밋을 기다리고 먼저 넣은 줄이 남는다(ADR 0134 결정 2).
         """
         return backfill_reserve_price_draws(
             self._connection,
@@ -749,6 +749,7 @@ class Application:
             on_progress=lambda progress: print(
                 f"revision={progress.last_revision_id}/{progress.max_revision_id}"
                 f" batches={progress.batches} draws_inserted={progress.draws_inserted}",
+                file=sys.stderr,
                 flush=True,
             ),
         )
