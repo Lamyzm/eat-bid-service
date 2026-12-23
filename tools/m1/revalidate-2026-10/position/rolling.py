@@ -1,6 +1,7 @@
-"""모듈 책임: 오뚜기축산·신성유통이 넣은 하한율 90 공고(김해 시장)에서 '직전 W개월 경쟁 배치로 매달 다시 고르기'를 걸어가며 채점한다. W는 2025년 걸어가기로만 고르고 2026-01~08은 한 번만 채점한다(실험 기록 §14, 제품 최근 3개월 맞춤의 근거)."""
+"""모듈 책임: 업체 나·업체 다가 넣은 하한율 90 공고(김해 시장)에서 '직전 W개월 경쟁 배치로 매달 다시 고르기'를 걸어가며 채점한다. W는 2025년 걸어가기로만 고르고 2026-01~08은 한 번만 채점한다(실험 기록 §14, 제품 최근 3개월 맞춤의 근거)."""
 import io
 import json
+import os
 import sys
 
 import numpy as np
@@ -9,7 +10,8 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 z = np.load("F:/Project/eat-bid/data/mechanism/xcap2.npz", allow_pickle=True)
 cnt = z["off"]; x = z["x"]; R = z["R"]; Rs = z["R_suspect"]; ym = z["ym"]; floor = z["floor"]; biz = z["biz_no"]; t = z["t"]
 starts = np.concatenate([[0], np.cumsum(cnt)[:-1]]); rounds = np.repeat(np.arange(len(cnt)), cnt)
-OWN = ["3118152843", "7175001228"]
+# 사업자번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_BIZ_NOS=번호,번호 로 넘긴다.
+OWN = os.environ["M1_BASE_BIZ_NOS"].split(",")
 market = [r for r in np.unique(rounds[np.isin(biz, OWN)]).tolist() if not Rs[r] and floor[r] == 90.0 and 202401 <= ym[r] <= 202608]
 NAS = np.bincount(rounds[t >= 1.0], minlength=len(cnt))  # 마감 1시간 전 참여 수(전국 규칙의 대역 기준)
 

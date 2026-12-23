@@ -25,7 +25,7 @@ OUTFIT = K.USABLE & np.isin(split, ['TUNE', 'HOLD_A', 'HOLD_B'])
 rng = np.random.default_rng(7)
 pool = np.flatnonzero(OUTFIT[K.aid] & M4._ok[K.aid])
 EV = np.sort(rng.choice(pool, 200000, replace=False))
-TRPOOL = np.flatnonzero(K.TRAIN[K.aid] & M4._ok[K.aid] & ~M4.IS_F)
+TRPOOL = np.flatnonzero(K.TRAIN[K.aid] & M4._ok[K.aid] & ~M4.IS_BASE)
 CSEL = np.sort(rng.choice(TRPOOL, 300000, replace=False))
 log('평가 %d 투찰 (적합 밖) · 상수 선택용 학습기 %d' % (len(EV), len(CSEL)))
 

@@ -1,5 +1,6 @@
 -- 목적: 2026-09(선택 절차가 본 적 없는 달) 하한율 90 회차에서 대역별 1~3장 규칙(새 값·현행 값)의 낙찰을 같은 장수 제비뽑기 기대와 비교한다.
--- 참여 수는 실격 포함 최종 투찰 수(운영 DB에 투찰 시각이 없어 as-of를 만들 수 없다). 아버지 두 사업자(1947·1954)의 투찰은 경쟁자에서 뺀다.
+-- 참여 수는 실격 포함 최종 투찰 수(운영 DB에 투찰 시각이 없어 as-of를 만들 수 없다). 기준 사용자 두 사업자의 투찰은 경쟁자에서 뺀다.
+-- 실행: psql -v base_parties=<업체 번호,업체 번호>. 업체 번호는 저장소에 두지 않는다.
 set max_parallel_workers_per_gather = 0;
 with r as (
   select distinct on (auction_attempt_id) auction_attempt_id, auction_revision_id, base_amount, planned_amount, floor_rate
@@ -15,7 +16,7 @@ b as (
   where b.bid_rate > 0 and b.bid_rate < 200),
 agg as (
   select auction_attempt_id, max(rr) rr, count(*) n,
-         min(x) filter (where x >= rr and supplier_party_id not in (1947, 1954)) m_oth
+         min(x) filter (where x >= rr and supplier_party_id not in (:base_parties)) m_oth
   from b group by 1),
 rules(version, lo, hi, pos, v) as (values
   ('new',10,19,1,0.9925),('new',10,19,2,1.0000),('new',10,19,3,0.9960),

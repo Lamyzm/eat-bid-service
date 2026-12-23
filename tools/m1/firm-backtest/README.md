@@ -36,7 +36,7 @@ uv run --project apps/dataplane pytest tools/m1/firm-backtest -q
 세션으로 읽는다. 운영 클러스터에 닿으므로 사람이 정한 때에만 돌린다.
 
 ```
-uv run --project apps/dataplane python tools/m1/firm-backtest/pull.py --parties 1946,1947,1954,3450 --from 2026-08 --through 2026-11
+uv run --project apps/dataplane python tools/m1/firm-backtest/pull.py --parties <업체 번호를 쉼표로> --from 2026-08 --through 2026-11
 ```
 
 - 채점 첫 달보다 창(3개월)만큼 앞에서부터 받는다. 위 명령은 2026-05~2026-11 개찰 공고를 받는다.
@@ -49,7 +49,7 @@ uv run --project apps/dataplane python tools/m1/firm-backtest/pull.py --parties 
 DB에 붙지 않는다. 받은 행 파일만 읽는다.
 
 ```
-uv run --project apps/dataplane python tools/m1/firm-backtest/report.py --rows F:/Project/eat-bid/data/mechanism/firm-backtest/rows-2026-08-2026-11.csv --firm 1946 --firm 1947 --firm 1954 --firm 3450 --household 1947,1954 --from 2026-08 --through 2026-11
+uv run --project apps/dataplane python tools/m1/firm-backtest/report.py --rows F:/Project/eat-bid/data/mechanism/firm-backtest/rows-2026-08-2026-11.csv --firm <업체 번호> --firm <업체 번호> --household <번호,번호> --from 2026-08 --through 2026-11
 ```
 
 - `--firm`은 한 장으로 채점할 업체다. 반복해서 줄 수 있다.
@@ -98,12 +98,12 @@ uv run --project apps/dataplane python tools/m1/firm-backtest/report.py --rows F
 
 ## 한계
 
-- **같은 공고에 넣는 업체를 각자 혼자로 센다.** 한 장 채점에서 오뚜기와 신성은 서로의 *실제* 투찰을 경쟁으로 본다. 둘에 같은
+- **같은 공고에 넣는 업체를 각자 혼자로 센다.** 한 장 채점에서 업체 나와 업체 다는 서로의 *실제* 투찰을 경쟁으로 본다. 둘에 같은
   값을 줬을 때 생기는 충돌은 세지 않는다. 그래서 업체 표의 합계는 집 단위 성적이 아니다. 집 단위는 두 장 표로 본다.
 - **개찰월 기준이다.** 서버는 보는 달(KST)의 직전 3개월로 값을 고르는데, 이 도구는 공고의 개찰월을 보는 달로 놓는다. 월말에 넣고
   다음 달 초에 개찰한 공고는 실제로는 앞 달 값을 봤을 수 있다. `core`에는 업체가 언제 투찰했는지가 없다.
 - **하한 90%만 다룬다.** 서버 맞춤 값이 하한 90 공고만 다루므로 다른 하한율 공고는 행에서 아예 빠진다. 실제 성적과 운 기대도
   같이 빠진다.
-- **화면 장부는 계정 단위다.** `app.bid_display_record`는 계정(workspace)마다 남아서 업체별 값을 셀 수 없다. 계정 밖 업체(청솔푸드)는
+- **화면 장부는 계정 단위다.** `app.bid_display_record`는 계정(workspace)마다 남아서 업체별 값을 셀 수 없다. 계정 밖 업체(업체 가)는
   아예 없고, 2026-11-17 밤 뒤로는 기록이 없다. 그래서 이 도구는 장부를 읽지 않고 서버 계산을 다시 한다. 장부는 고른 값이 화면과
   같은지 대조하는 데만 썼다.

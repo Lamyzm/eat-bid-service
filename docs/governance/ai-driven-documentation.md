@@ -2,7 +2,7 @@
 id: DOC-GOVERNANCE
 status: active
 canonical_for: cross-agent-knowledge-and-delivery-workflow
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-23
 review_trigger: workflow-tool-or-document-authority-change
 ---
 
@@ -256,6 +256,10 @@ Claude CLI에는 관련 원문과 작은 작업 묶음만 전달한다. 관련 �
 | implementation plan | 실행 당시 기록이다. 완료 후 현재 상태를 설명하는 문서로 사용하지 않는다. |
 | research/audit | 관측 시점의 evidence다. 결정으로 승격되면 권위 문서를 링크한다. |
 | generated reference | code/schema에서 재생성하며 수기 편집하지 않는다. |
+
+저장소가 공개이므로 새 문서·issue·PR에 실제 사용자의 업체 이름·사업자번호·가족 관계·업체별 성적을 적지 않는다.
+예시의 업체는 `업체 가`·`가나푸드` 같은 지어낸 이름으로, 사람은 `실사용자`·`사용자 A`로 쓰고, 업체 번호가
+필요한 도구는 실행할 때 받는다.
 
 다음 신호가 반복되면 문장을 더 쓰지 말고 기계적 장치로 승격한다.
 
