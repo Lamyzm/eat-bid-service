@@ -13,7 +13,7 @@ export const POSTGRES_IMAGE =
   "postgres:16-alpine@sha256:20edbde7749f822887a1a022ad526fde0a47d6b2be9a8364433605cf65099416";
 
 export function docker(args, { input, allowFailure = false } = {}) {
-  const result = spawnSync("docker", args, { input, encoding: "utf8" });
+  const result = spawnSync("docker", args, { input, encoding: "utf8", windowsHide: true });
   if (result.error) throw new Error(`docker를 실행하지 못했습니다: ${result.error.message}`);
   if (!allowFailure && result.status !== 0) {
     throw new Error(`docker ${args[0]} 실패(exit ${result.status}): ${result.stderr.trim()}`);

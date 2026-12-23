@@ -14,7 +14,8 @@
       "next": "16.4.6",
       "esbuild": "0.28.2",
       "proxy-addr": "^2.0.8",
-      "source-map-js": "^1.2.2"
+      "source-map-js": "^1.2.2",
+      "es-toolkit": "1.53.1"
     }
   },
   "scripts": {
@@ -50,9 +51,12 @@
     "workflow:load-test": "node tools/agent-workflow/cli.mjs load-test",
     "workflow:tag": "node tools/agent-workflow/cli.mjs tag",
     "workflow:train": "node tools/agent-workflow/cli.mjs train",
+    "workflow:board-sync": "node tools/agent-workflow/cli.mjs board-sync",
     "workflow:migration-rehearsal": "node tools/agent-workflow/cli.mjs migration-rehearsal",
     "dev:db": "node tools/dev/db.mjs",
     "dev:local": "node tools/dev/serve.mjs",
+    "dev:reap": "node tools/dev/leftovers.mjs",
+    "heavy": "node tools/dev/heavy.mjs",
     "db:generate": "pnpm --filter @eatbid/db db:generate",
     "db:check": "pnpm --filter @eatbid/db db:check",
     "db:migrate": "pnpm --filter @eatbid/db db:migrate",

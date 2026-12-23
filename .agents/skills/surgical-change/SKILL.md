@@ -72,4 +72,4 @@ Required와 Optional을 구분해 표시한다. 표시를 안 하면 minor한 �
 
 ## 이 저장소에서
 
-`AGENTS.md` 정언명령 20의 "하나의 work item에는 한 명의 writing owner만 둔다"와 `.agents/skills/eatbid-supervised-delivery`의 위임·인계 절차는 이 스킬의 "변경 크기"·"파급" 판단을 소유권 단위로 강제한다. 변경 절차의 "테스트 이름만 바꿀 때 assertion·fixture·실행 순서를 함께 고치지 마라"는 "리팩터링과 기능 작업을 분리한다"를 명세 번역 대 동작 변경의 구체적 사례로 못 박은 것이다. 커밋마다 도는 `pnpm architecture:check -- --changed`는 병합 전 검사를 변경된 경로로 좁혀 이 스킬의 "외과적" 원칙과 같은 방향을 향하지만, 최종 판정은 pull request의 전체 CI가 한다.
+`AGENTS.md` 정언명령 20의 "세션 하나 = issue 하나 = PR 하나"와 `.agents/skills/eatbid-supervised-delivery`의 위임·인계 절차는 이 스킬의 "변경 크기"·"파급" 판단을 소유권 단위로 강제한다. 변경 절차의 "테스트 이름만 바꿀 때 assertion·fixture·실행 순서를 함께 고치지 마라"는 "리팩터링과 기능 작업을 분리한다"를 명세 번역 대 동작 변경의 구체적 사례로 못 박은 것이다. 커밋마다 도는 `pnpm architecture:check -- --changed`는 병합 전 검사를 변경된 경로로 좁혀 이 스킬의 "외과적" 원칙과 같은 방향을 향하지만, 최종 판정은 pull request의 전체 CI가 한다.

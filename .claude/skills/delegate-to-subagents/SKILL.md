@@ -88,8 +88,8 @@ BLOCKED 보고에는 같은 지시로 재시도하지 않는다 — 구체적 �
 
 - 이 세션의 Agent 도구(새 디스패치)와 SendMessage(이름 있는 에이전트에 이어서 말 걸기)가
   "브리핑하는 법"과 "이미 돌고 있는 에이전트에게 말 걸기"를 구현한 실제 도구다.
-- "같은 파일을 두 위임이 동시에 편집하지 않는다"는 정언명령 20(work item당 writing owner 한 명,
-  owned path가 겹치지 않는 별도 issue·worktree에서만 병렬 허용)이 이미 강제한다.
+- "같은 파일을 두 위임이 동시에 편집하지 않는다"는 정언명령 20(한 issue·가지·worktree는 한 세션만,
+  고칠 경로가 겹치지 않을 때만 병렬 허용)이 이미 정해 두었다.
 - 완료 보고 검증 절차는 `.agents/skills/eatbid-supervised-delivery`의 "총괄: 다른 AI의 완료
   문장을 검증하기" 절이 이 저장소 기준으로 구체화해 두었다.
 - 정언명령 22에 따라 `pnpm review:ai`의 finding은 결정적 gate 뒤 읽기 전용 advisory다 —
