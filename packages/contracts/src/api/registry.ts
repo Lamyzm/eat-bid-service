@@ -7,6 +7,8 @@ import { extensionV1OperationRegistry } from "./v1/extension/compatibility.opera
 import { intakeV1OperationRegistry } from "./v1/intake/status.operations";
 import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
 import { intakeOpeningsV1OperationRegistry } from "./v1/intake/openings.operations";
+import { intakeRegionsV1OperationRegistry } from "./v1/intake/regions.operations";
+import { intakeFeedV1OperationRegistry } from "./v1/intake/feed.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
@@ -91,6 +93,9 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...intakeTodayV1OperationRegistry,
   // 전국 개찰 예정 수다(#1243). 같은 `intake` resource의 공개 사실이다.
   ...intakeOpeningsV1OperationRegistry,
+  // 홈 전국 현황판의 지역별 건수와 새 공고·결과를 섞은 목록이다(#1182). 같은 `intake` resource의 공개 사실이다.
+  ...intakeRegionsV1OperationRegistry,
+  ...intakeFeedV1OperationRegistry,
   ...meV1OperationRegistry,
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.

@@ -8,9 +8,23 @@ import { createOperationRegistry, defineOperation } from "../../operation";
 import { bidBoardBusinessFilterSchema } from "../../v1/me/bid-board-conditions.query";
 import { myHomeV2ResponseSchema } from "./home.response";
 
-/** 사업장 조건이다. 보내지 않으면 계정의 활성 등록 사업장 전부이고, 하나라도 요청 계정의 것이 아니면 403이다(결과 기간 집계와 같다). */
+/**
+ * 홈 집계에 덧붙일 칸이다(#1182). 보낸 요청에만 싣는다. 한 값도 배열로 편다.
+ * - `region` 고른 사업장이 넣은 공고가 가장 많은 공고지역 시도(`region`). 화면은 전국 현황판의 시군구 타일을 이 시도로 연다.
+ */
+export const MY_HOME_INCLUDES = ["region"] as const;
+export const myHomeIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(MY_HOME_INCLUDES)).min(1).max(MY_HOME_INCLUDES.length),
+);
+
+/**
+ * 사업장 조건과 덧붙일 칸이다. `businessId`를 보내지 않으면 계정의 활성 등록 사업장 전부이고, 하나라도 요청 계정의 것이 아니면 403이다(결과 기간
+ * 집계와 같다). `include`를 보내지 않으면 응답에 그 key가 없다.
+ */
 export const myHomeQuerySchema = z.strictObject({
   businessId: bidBoardBusinessFilterSchema.optional(),
+  include: myHomeIncludeSchema.optional(),
 }).meta({ id: "MyHomeQuery" });
 
 /**

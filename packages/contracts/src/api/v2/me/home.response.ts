@@ -1,6 +1,6 @@
 /**
  * @module 책임: 홈 한 화면이 읽는 계정 사실(`getMyHome`)의 공개 응답 — 사업장과 확장 연결, 새로 나온 결과, 개찰 날(오늘 또는 다음 개찰일)의
- * 시간대와 줄, 이번 달 내 개찰, 놓쳤지만 eatbid면 낙찰, 근거 — 를 소유한다(ADR 0129 결정 1, PDR-0038 결정 1·9). 펼침판 홈 여섯 칸 가운데 계정
+ * 시간대와 줄, 이번 달 내 개찰, 놓쳤지만 eatbid면 낙찰, 근거 — 를 소유한다(ADR 0129 결정 1, PDR-0038 결정 1·9). 펼침판 홈 다섯 칸 가운데 계정
  * 칸 넷의 기본 모습만 싣는다 — 펼친 칸의 자료와 전국 칸은 다른 operation이 낸다.
  *
  * v2인 까닭: 펼침판(PDR-0038)이 v1 응답의 칸(다음 개찰·오늘 내 개찰·증거 숫자)을 개찰 날·공고 단위 숫자로 바꿨다. 이미 있던 operation의 필수 key를
@@ -12,6 +12,7 @@ import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { codeReferenceSchema } from "../../../values/code-reference";
 import { moneyWireSchema } from "../../../values/money";
 import { auctionLedgerOutcomeSchema, auctionLedgerOwnBidSchema, auctionLedgerReplaySchema, auctionLedgerValueSchema } from "../../v1/me/auction-ledger.response";
 import { myAuctionLedgerResultSchema } from "../../v1/me/auction-ledger-mine.response";
@@ -205,7 +206,18 @@ export const myHomeSituationSchema = z.discriminatedUnion("kind", [
 ]).meta({ id: "MyHomeSituation" });
 
 /**
- * 홈 한 화면의 계정 사실이다. 전국 칸(공개 사실)은 싣지 않는다 — 화면이 `listTodayIntake`·`getIntakeStatus`로 따로 읽는다(ADR 0129 결정 1).
+ * 고른 사업장이 넣은 공고가 가장 많은 공고지역 시도다(#1182). 홈이 읽는 기간의 줄에서 공고 단위로 세고, 수가 같으면 시도 코드값 id가 작은 쪽이다.
+ * eaT **공고지역**(학교 소재지) 체계이고 참가제한지역이 아니다(AGENTS 6). `auctionCount`는 그 시도의 공고 수, `countedAuctions`는 시도를 읽은
+ * 공고 전체 수다(표본, AGENTS 7).
+ */
+export const myHomeRegionSchema = z.strictObject({
+  sido: codeReferenceSchema,
+  auctionCount: nonNegativeCountSchema,
+  countedAuctions: nonNegativeCountSchema,
+}).meta({ id: "MyHomeRegion" });
+
+/**
+ * 홈 한 화면의 계정 사실이다. 전국 칸(공개 사실)은 싣지 않는다 — 화면이 `getIntakeRegionCounts`·`listIntakeFeed`·`getIntakeStatus`로 따로 읽는다(ADR 0129 결정 1).
  * 마감 임박 넣을 공고는 넣을 공고 화면의 `오늘 마감`으로, 월별 결과는 결과 화면으로 옮겨 v2에서 뺐다.
  *
  * - 칸마다 `kind`가 있다. 한 칸의 원천이 비면 그 칸만 빈 상태이고 나머지 칸은 그대로다. 요청 자체의 실패는 Problem 하나다.
@@ -231,6 +243,8 @@ export const myHomeV2ResponseSchema = z.strictObject({
   openingDay: myHomeOpeningDaySchema,
   thisMonth: myHomeMonthSchema,
   replayWins: myHomeReplayWinsSchema,
+  /** `include=region`을 보낸 요청에만 있다. 넣은 공고의 시도를 하나도 읽지 못했으면 null이다. */
+  region: myHomeRegionSchema.nullable().optional(),
   basis: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(64),
@@ -249,5 +263,6 @@ export type MyHomeOpeningDayWire = z.output<typeof myHomeOpeningDaySchema>;
 export type MyHomeMonthWire = z.output<typeof myHomeMonthSchema>;
 export type MyHomeReplayFiguresWire = z.output<typeof myHomeReplayFiguresSchema>;
 export type MyHomeReplayWinsWire = z.output<typeof myHomeReplayWinsSchema>;
+export type MyHomeRegionWire = z.output<typeof myHomeRegionSchema>;
 export type MyHomeSituationWire = z.output<typeof myHomeSituationSchema>;
 export type MyHomeV2Response = z.output<typeof myHomeV2ResponseSchema>;
