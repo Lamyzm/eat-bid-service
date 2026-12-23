@@ -5,7 +5,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { lookAgain, watchBuild } from './support/home/home-intake';
-import { movementFromStart, movementOf, MOVING, type Seen } from './support/home/home-motion';
+import {
+  looksDuring,
+  movementFromStart,
+  movementOf,
+  MOVING,
+  type Seen
+} from './support/home/home-motion';
 import {
   frame,
   homeReady,
@@ -98,8 +104,7 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
     await settled(page);
     expectAllMoved(await movementOf(page, probes, () => toggle(page, 'results').click()));
     await homeReady(page);
-    const { 칸 } = await movementOf(page, probes, () => page.keyboard.press('Escape'));
-    expect(칸).toBeGreaterThanOrEqual(MOVING);
+    expectAllMoved(await movementOf(page, { 칸: probes.칸 }, () => page.keyboard.press('Escape')));
   });
 
   test('시각을 고르면 바늘이 돌고 가운데 숫자가 굴러 바뀐다', async ({ page }) => {
@@ -220,7 +225,9 @@ test('숫자가 구르는 동안에도 글자는 앞 값과 새 값뿐이고 칸
   page
 }) => {
   await open(page);
-  const seen = await movementOf(
+  const number = frame(page, 'results').locator('[data-slot="tile-number"]');
+  const before = await number.textContent();
+  const seen = await looksDuring(
     page,
     {
       글자: { selector: '[data-slot="tile-number"]', read: 'text' },
@@ -229,7 +236,10 @@ test('숫자가 구르는 동안에도 글자는 앞 값과 새 값뿐이고 칸
       '숫자 자리': { selector: '[data-slot="tile-number"]', read: 'box' },
       '숫자 아래 글': { selector: '[data-slot="tile-caption"]', read: 'box' }
     },
-    () => pickBusiness(page, /온누리미트/)
+    async () => {
+      await pickBusiness(page, /온누리미트/);
+      await expect(number).not.toHaveText(before ?? '');
+    }
   );
   expect(seen.글자).toBe(2);
   expect(seen.칸).toBe(1);

@@ -17,7 +17,9 @@ export type Seen<P extends Probes> = Readonly<Record<keyof P, number>>;
 
 /** 앞과 뒤 사이에 둘은 더 보여야 움직인 것이다. 하나로 두면 값이 두 번에 나뉘어 바뀐 것을 움직임으로 센다. */
 export const MOVING = 4;
-const WATCH_MILLISECONDS = 1_000;
+const SLOW_RATE = 0.2;
+const LONGEST_WATCH = 6_000;
+const SETTLED_MILLISECONDS = 1_000;
 
 /** 브라우저 안에서 돈다. 프레임마다 모든 자리를 읽어 요소마다 지나간 모습을 모은다. */
 function record(probes: Probes) {
@@ -32,7 +34,6 @@ function record(probes: Probes) {
     if (how === 'box') return Object.values(element.getBoundingClientRect().toJSON()).join();
     return getComputedStyle(element, pseudo).getPropertyValue(how);
   };
-  let frame = 0;
   const look = () => {
     for (const [name, { selector, read: how }] of Object.entries(probes)) {
       const [target = '', pseudo] = selector.split(/(?=::)/);
@@ -43,45 +44,86 @@ function record(probes: Probes) {
         elements.set(element, looks.add(read(element, how, pseudo)));
       }
     }
-    frame = requestAnimationFrame(look);
+    requestAnimationFrame(look);
   };
   look();
   Object.assign(window, {
-    homeMotion: () => {
-      cancelAnimationFrame(frame);
-      return Object.fromEntries(
+    homeMotion: () =>
+      Object.fromEntries(
         Object.keys(probes).map((name) => [
           name,
           Math.max(0, ...[...(seen.get(name)?.values() ?? [])].map((looks) => looks.size))
         ])
-      );
-    }
+      )
   });
 }
 
-async function collect<P extends Probes>(page: Page): Promise<Seen<P>> {
-  await page.waitForTimeout(WATCH_MILLISECONDS);
-  return await page.evaluate(() => (window as unknown as { homeMotion: () => never }).homeMotion());
+function looksSoFar() {
+  return (window as unknown as { homeMotion: () => Record<string, number> }).homeMotion();
 }
 
-/** `act`를 하는 동안과 그 뒤 1초 동안 본다. */
+/** 브라우저의 재생 속도를 낮춰 놓고 `run`을 한다. 바쁜 기계에서는 0.24초짜리 움직임이 프레임 두셋에 끝나 바로 바뀐 것과 구별되지 않는다. */
+async function slowly<T>(page: Page, run: () => Promise<T>): Promise<T> {
+  const client = await page.context().newCDPSession(page);
+  await client.send('Animation.enable');
+  await client.send('Animation.setPlaybackRate', { playbackRate: SLOW_RATE });
+  try {
+    return await run();
+  } finally {
+    await client.send('Animation.setPlaybackRate', { playbackRate: 1 });
+    await client.detach();
+  }
+}
+
+/** 잰 것이 모두 움직일 때까지 본다. 움직이지 않는 것이 있으면 시간을 다 쓰고 그때까지 본 모습의 수를 돌려준다. */
+async function untilAllMoved<P extends Probes>(page: Page): Promise<Seen<P>> {
+  await page
+    .waitForFunction(
+      (moving) =>
+        Object.values(
+          (window as unknown as { homeMotion: () => Record<string, number> }).homeMotion()
+        ).every((looks) => looks >= moving),
+      MOVING,
+      { timeout: LONGEST_WATCH }
+    )
+    .catch(() => undefined);
+  return (await page.evaluate(looksSoFar)) as Seen<P>;
+}
+
+/** `act`를 하는 동안과 그 뒤에 움직인 것을 느린 재생으로 본다. */
 export async function movementOf<const P extends Probes>(
+  page: Page,
+  probes: P,
+  act: () => Promise<unknown>
+): Promise<Seen<P>> {
+  return await slowly(page, async () => {
+    await page.evaluate(record, probes as Probes);
+    await act();
+    return await untilAllMoved<P>(page);
+  });
+}
+
+/** 화면을 여는 처음부터 느린 재생으로 본다. */
+export async function movementFromStart<const P extends Probes>(
+  page: Page,
+  probes: P,
+  open: () => Promise<unknown>
+): Promise<Seen<P>> {
+  return await slowly(page, async () => {
+    await page.addInitScript(record, probes as Probes);
+    await open();
+    return await untilAllMoved<P>(page);
+  });
+}
+
+/** 움직이지 않아야 하는 것을 본다. 제 속도로 두고 `act`가 끝난 뒤에도 움직임이 다 끝날 때까지 지켜본다. */
+export async function looksDuring<const P extends Probes>(
   page: Page,
   probes: P,
   act: () => Promise<unknown>
 ): Promise<Seen<P>> {
   await page.evaluate(record, probes as Probes);
   await act();
-  return await collect<P>(page);
-}
-
-/** 화면을 여는 처음부터 본다. */
-export async function movementFromStart<const P extends Probes>(
-  page: Page,
-  probes: P,
-  open: () => Promise<unknown>
-): Promise<Seen<P>> {
-  await page.addInitScript(record, probes as Probes);
-  await open();
-  return await collect<P>(page);
+  await page.waitForTimeout(SETTLED_MILLISECONDS);
+  return (await page.evaluate(looksSoFar)) as Seen<P>;
 }
