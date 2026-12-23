@@ -46,7 +46,7 @@ export function HourDial({
             data-hour={entry.hour}
             aria-label={`${entry.hour}시 ${formatCount(entry.count)}, ${HOUR_STATE_LABEL[entry.state]}`}
             aria-pressed={entry.hour === hour}
-            className='absolute size-11 -translate-1/2 rounded-full p-0 hover:bg-tile-ink/10 focus-visible:outline-3 focus-visible:outline-tile-ink focus-visible:outline-solid'
+            className='absolute size-11 -translate-1/2 rounded-full p-0 hover:bg-(--eb-tile-blue-hover) focus-visible:outline-3 focus-visible:outline-tile-ink focus-visible:outline-solid'
             style={dialPlace(dialPoint(dialAngle(entry.hour, range), RING_RADIUS))}
             onClick={() => onPick(entry.hour)}
           />
