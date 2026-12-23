@@ -125,7 +125,18 @@ test("운영 파일은 testing·표본·시험 파일을 거쳐 돌아가지 못
   ]);
 });
 
-test("조립 파일은 다른 조립 파일만 import할 수 있어 기능 내부를 건네는 자리가 되지 못한다", (t) => {
+test("기능과 shared의 module 파일은 다른 모듈의 provider를 받으려고 그 모듈의 조립 파일을 import할 수 있다", (t) => {
+  const report = inspect(t, {
+    ...FINISHED,
+    "apps/server/src/modules/entitlement/entitlement.module.ts": "",
+    [`${MODULE}/beta/beta.module.ts`]: 'import { EntitlementModule } from "../../entitlement/entitlement.module";',
+    [`${MODULE}/shared/firm/firm.module.ts`]: 'import { EntitlementModule } from "../../../entitlement/entitlement.module";',
+    [`${MODULE}/beta/application/find-beta.ts`]: 'import { EntitlementModule } from "../../../entitlement/entitlement.module";',
+  });
+  assert.deepEqual(broken(report), ["imports-assembly beta/application/find-beta.ts"]);
+});
+
+test("그 밖의 파일은 조립 파일을 import하지 못해 조립 파일이 기능 내부를 건네는 자리가 되지 못한다", (t) => {
   const report = inspect(t, {
     ...FINISHED,
     "apps/server/src/app.module.ts": 'import { P } from "./modules/procurement/procurement.module";',

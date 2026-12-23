@@ -29,7 +29,7 @@ export const LISTED_RULES = new Set(["file-outside-feature", "platform-imports-m
 const REASONS = {
   "production-imports-testing": "운영 파일은 `testing/`, `__fixtures__/`와 시험 파일을 import하지 않는다. 운영에서 쓰는 코드면 기능 폴더의 계층에 둔다(ADR 0131 결정 6).",
   "imports-assembly":
-    "조립 파일(`main.ts`, `app.module.ts`, `bootstrap/`, `<모듈>/<모듈>.module.ts`)은 기능을 싣기만 한다. 다른 파일이 import하면 기능 내부를 건네는 길이 된다(ADR 0131 결정 5).",
+    "조립 파일(`main.ts`, `app.module.ts`, `bootstrap/`, `<모듈>/<모듈>.module.ts`)은 기능을 싣기만 한다. 조립 파일과, 다른 모듈의 provider를 받는 `*.module.ts`만 import한다(ADR 0131 결정 5).",
   "file-outside-feature":
     "새 운영 파일은 `modules/<모듈>/<기능>/<계층>/`이나 `modules/<모듈>/shared/<개념>/<계층>/`에 만든다. 기능 모듈은 `<기능>/<기능>.module.ts`다(ADR 0131 결정 1).",
   "feature-imports-feature": "기능끼리 import하지 않는다. 두 기능이 함께 쓰면 `shared/<개념>/`으로 옮긴다(ADR 0131 결정 5).",
@@ -47,7 +47,7 @@ export function placeOf(file) {
   if (ASSEMBLY.test(file)) return { kind: "assembly" };
   if (root !== "modules" || rest.length === 0) return { kind: "outside" };
   if (SINGLE_FEATURE_MODULES.has(moduleName)) return inFolder("feature", moduleName, rest);
-  if (rest.length === 1 && rest[0] === `${moduleName}.module.ts`) return { kind: "assembly" };
+  if (rest.length === 1 && rest[0] === `${moduleName}.module.ts`) return { kind: "assembly", assembles: moduleName };
   if (rest.length === 1 || LAYERS.has(rest[0])) return { kind: "outside" };
   if (rest[0] === "shared") return inFolder("shared", `${moduleName}/shared/${rest[1]}`, rest.slice(2));
   return inFolder("feature", `${moduleName}/${rest[0]}`, rest.slice(1));
@@ -81,11 +81,19 @@ function sourceGraph(directory) {
   return { files, edges };
 }
 
+/**
+ * 기능 모듈이 다른 모듈의 조립 파일을 import하는지. 자식 모듈은 부모의 provider를 받지 못하므로, 다른 모듈이 export한 것(이용권 판정 같은)을
+ * 주입받으려면 그 모듈을 직접 import해야 한다. 자기 모듈의 조립 파일은 자기를 싣는 파일이라 해당하지 않는다.
+ */
+function wiresOtherModule(from, to) {
+  return from.file.endsWith(".module.ts") && to.assembles !== undefined && from.file.split("/")[1] !== to.assembles;
+}
+
 /** 이 import가 어기는 규칙 이름. 어기지 않으면 null이다. */
 function brokenDirection(from, to, finished) {
   if (to.kind === "testing") return "production-imports-testing";
   if (from.kind === "platform") return to.kind === "platform" ? null : "platform-imports-module";
-  if (to.kind === "assembly") return from.kind === "assembly" ? null : "imports-assembly";
+  if (to.kind === "assembly") return from.kind === "assembly" || wiresOtherModule(from, to) ? null : "imports-assembly";
   if (to.kind !== "feature" || from.kind === "assembly") return null;
   if (from.kind === "shared") return "shared-imports-feature";
   if (from.kind === "feature") return from.folder === to.folder ? null : "feature-imports-feature";
@@ -102,7 +110,7 @@ export function inspectFeatureFolders({ repoRoot }) {
     .filter((file) => places.get(file).kind === "outside")
     .map((file) => finding({ rule: "file-outside-feature", file, line: 1 }));
   for (const { from, to, line } of edges) {
-    const rule = brokenDirection(places.get(from), places.get(to), finished);
+    const rule = brokenDirection({ file: from, ...places.get(from) }, places.get(to), finished);
     if (rule) findings.push(finding({ rule, file: from, line, target: to }));
   }
   return { findings, folders: outsideUsers(places, edges) };

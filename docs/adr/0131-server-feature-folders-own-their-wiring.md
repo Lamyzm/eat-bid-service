@@ -69,8 +69,9 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
    둘 이상이 쓰면 `platform/`이나 `packages/domain`이 갖는다. 모양만 비슷한 코드 두 벌은 함께 고치지 않으면 틀리는 사이가 아닌 한 합치지 않는다(FF-K2).
 
 5. **import 방향은 기능 → `shared` → `platform`이다.** 기능끼리 import하지 않고, `shared`는 기능을 import하지 않고, `platform`은 `modules`를 import하지
-   않는다. 다른 모듈의 내부를 import하지 않는 규칙은 그대로다. 조립 파일(`main.ts`, `app.module.ts`, `bootstrap/`, `<모듈>/<모듈>.module.ts`)은 다른 조립
-   파일만 import한다. 옮기는 동안에는 이렇게 한다.
+   않는다. 다른 모듈의 내부를 import하지 않는 규칙은 그대로다. 조립 파일(`main.ts`, `app.module.ts`, `bootstrap/`, `<모듈>/<모듈>.module.ts`)을
+   import할 수 있는 것은 조립 파일뿐이다. 다만 `*.module.ts`는 다른 모듈이 export한 provider(이용권 판정 등)를 받으려고 그 모듈의 `<모듈>.module.ts`를
+   import할 수 있다. 옮기는 동안에는 이렇게 한다.
    - 기능 폴더와 `shared`는 아직 옮기지 않은 파일을 쓸 수 있다. 옮기지 않은 파일도 `shared`를 쓸 수 있다.
    - 자기 `*.module.ts`가 있는 기능 폴더는 다 옮긴 것으로 보고, 조립 파일(`procurement.module.ts`)과 시험만 import한다.
    - `*.module.ts`가 아직 없는 기능 폴더는 옮기는 중이라, 옮기지 않은 파일도 쓸 수 있다. 덜 옮긴 기능에 파일을 더할 때 나머지까지 함께 옮기지 않아도 된다.
