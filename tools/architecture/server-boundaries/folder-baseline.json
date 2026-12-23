@@ -243,8 +243,6 @@
     "apps/server/src/modules/procurement/application/warm-segment-participation.ts",
     "apps/server/src/modules/procurement/business-area.module.ts",
     "apps/server/src/modules/procurement/business-eat-observation.module.ts",
-    "apps/server/src/modules/procurement/domain/__fixtures__/market-position-pick.ts",
-    "apps/server/src/modules/procurement/domain/__fixtures__/morning-habit.ts",
     "apps/server/src/modules/procurement/domain/auction-id.ts",
     "apps/server/src/modules/procurement/domain/bid-position-growth-table.ts",
     "apps/server/src/modules/procurement/domain/bid-position-rule-table.ts",

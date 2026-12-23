@@ -58,6 +58,16 @@ function rules(projectPath: string): string[] {
 }
 
 describe("TypeScript resolution 기반 server architecture", () => {
+  test("기능 폴더의 testing 아래 파일은 운영 코드가 아니라서 어느 운영체제에서도 보지 않는다", () => {
+    const upward = 'import { reader } from "../infrastructure/reader";\nexport const value = reader;';
+    const files = {
+      "src/modules/alpha/infrastructure/reader.ts": "export const reader = 1;\n",
+      "src/modules/alpha/testing/application/harness.ts": upward.replace("../", "../../"),
+    };
+    expect(rules(fixture(files))).toEqual([]);
+    expect(rules(fixture({ ...files, "src/modules/alpha/application/use-case.ts": upward }))).not.toEqual([]);
+  });
+
   test("import-only 조립 원칙을 지킨 fixture는 허용한다", () => {
     expect(checkArchitecture({ projectPath: fixture({}) })).toEqual([]);
   });

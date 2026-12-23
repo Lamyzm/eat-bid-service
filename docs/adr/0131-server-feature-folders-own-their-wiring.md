@@ -168,6 +168,9 @@ adapter 토큰은 전역 `DatabaseModule`에 있어 어느 기능 모듈에서�
 | `shared/value` 묶음(개념마다 모듈) | `DecideMarketPick`, `DecideMorningHabitPick`, `DecideLearnedPick`, `DecideFirmValueModels`, `QuietBidDisplayLedger` | `auction-bid-position`, `business-bid-value`, `operator-firm`, `bid-board`. `auction-detail`은 `shared/auction-roster`도 필요하다 |
 | `shared/result-tally` | `MyResultTallyReader` | `home`, `result`, `winner-ranking`, `value-method-wins`. 홈 서버 작업이 끝난 뒤에 옮긴다 |
 
+- **`account-sql.ts`를 먼저 `platform/database/`로 옮긴다.** 모듈 사이 내부 import 37건 가운데 26건이 이 파일을 가리킨다. 행 값과 driver 오류를 읽는 도우미라
+  결정 4에 따라 platform의 것이다. 옛 위반 목록은 파일 경로로 적으므로, 이 import를 가진 파일은 그대로 옮겨도 새 위반이 된다. `award-points`, `area-market`,
+  `operator-business-area`, `value-check`가 여기에 걸린다.
 - 첫 행의 기능은 서로 상관없이 옮길 수 있다. `analysis`가 floor-line과 함께 쓰는 `analysis-axes`는 floor-line을 어떻게 할지 정할 때까지 옛 자리에 둔다.
 - 기동 때 구간 집계를 미리 읽는 `WarmSegmentParticipation`은 `DecideFirmValueModels`와 같은 `SEGMENT_MARKET_READER`(캐시)를 써야 하므로 그 reader를 등록하는
   `shared` 모듈에 함께 둔다. 값 계산 안의 순환도 이때 푼다.

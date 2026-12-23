@@ -10,8 +10,14 @@ const SOURCE_ROOT = "apps/server/src";
 const LAYERS = new Set(["domain", "application", "infrastructure", "presentation"]);
 /** 기능이 하나뿐이라 모듈 폴더가 곧 기능 폴더인 모듈(ADR 0131 결정 1). 기능이 둘이 되면 여기서 빼고 폴더를 나눈다. */
 const SINGLE_FEATURE_MODULES = new Set(["reference"]);
-/** 시험은 기능을 따라가거나 여러 기능을 함께 띄운다. 폴더를 지울 때 고칠 운영 파일이 아니므로 보지 않는다. */
-const TEST_PATH = /\.(?:test|spec)\.[cm]?ts$|(?:^|\/)testing\//u;
+/** 시험과 표본은 기능을 따라가거나 여러 기능을 함께 띄운다. 폴더를 지울 때 고칠 운영 파일이 아니므로 보지 않는다. */
+const TEST_PATH = /\.(?:test|spec)\.[cm]?tsx?$|(?:^|\/)(?:testing|__fixtures__)\//u;
+const SOURCE_FILE = /\.[cm]?tsx?$/u;
+/**
+ * 기능들을 싣기만 하는 파일(`<모듈>/<모듈>.module.ts`도 같다). 이름을 못 박는 까닭은 새 최상위 폴더(`src/common/` 같은)가 조립으로 읽히면 자리와
+ * import 규칙을 모두 비껴가는 길이 되기 때문이다.
+ */
+const ASSEMBLY = /^(?:main\.ts|app\.module\.ts|bootstrap\/.+)$/u;
 
 /** 옛 위반을 줄어들기만 하는 목록에 적을 수 있는 규칙. 나머지 규칙은 옛 위반이 없어 목록을 두지 않는다. */
 export const LISTED_RULES = new Set(["file-outside-feature", "platform-imports-module"]);
@@ -30,7 +36,8 @@ const REASONS = {
 export function placeOf(file) {
   const [root, moduleName, ...rest] = file.split("/");
   if (root === "platform") return { kind: "platform" };
-  if (root !== "modules" || rest.length === 0) return { kind: "assembly" };
+  if (ASSEMBLY.test(file)) return { kind: "assembly" };
+  if (root !== "modules" || rest.length === 0) return { kind: "outside" };
   if (SINGLE_FEATURE_MODULES.has(moduleName)) return inFolder("feature", moduleName, rest);
   if (rest.length === 1 && rest[0] === `${moduleName}.module.ts`) return { kind: "assembly" };
   if (rest.length === 1 || LAYERS.has(rest[0])) return { kind: "outside" };
@@ -47,15 +54,17 @@ function inFolder(kind, folder, inside) {
 function sourceGraph(directory) {
   const files = readdirSync(directory, { recursive: true })
     .map((entry) => entry.toString().replaceAll("\\", "/"))
-    .filter((entry) => entry.endsWith(".ts") && !TEST_PATH.test(entry))
+    .filter((entry) => SOURCE_FILE.test(entry) && !TEST_PATH.test(entry))
     .sort();
-  const known = new Set(files);
+  const byStem = new Map(files.map((file) => [file.replace(SOURCE_FILE, ""), file]));
   const edges = files.flatMap((from) => {
     const source = readFileSync(path.join(directory, from), "utf8");
     return ts.preProcessFile(source, true, true).importedFiles.flatMap(({ fileName, pos }) => {
-      if (!fileName.startsWith(".")) return [];
-      const base = path.posix.join(path.posix.dirname(from), fileName).replace(/\.js$/u, "");
-      const to = [`${base}.ts`, `${base}/index.ts`, base].find((candidate) => known.has(candidate));
+      // `src/…`는 tsconfig의 baseUrl로 풀린다. type import면 실행 때 사라져 그대로 돌아가므로 상대 경로와 같이 본다.
+      if (!fileName.startsWith(".") && !fileName.startsWith("src/")) return [];
+      const target = fileName.startsWith("src/") ? fileName.slice("src/".length) : path.posix.join(path.posix.dirname(from), fileName);
+      const stem = target.replace(/\.[cm]?[jt]sx?$/u, "");
+      const to = byStem.get(stem) ?? byStem.get(`${stem}/index`);
       return to === undefined ? [] : [{ from, to, line: source.slice(0, pos).split("\n").length }];
     });
   });
@@ -64,7 +73,7 @@ function sourceGraph(directory) {
 
 /** 이 import가 어기는 규칙 이름. 어기지 않으면 null이다. */
 function brokenDirection(from, to, finished) {
-  if (from.kind === "platform") return to.kind === "platform" || to.kind === "assembly" ? null : "platform-imports-module";
+  if (from.kind === "platform") return to.kind === "platform" ? null : "platform-imports-module";
   if (to.kind !== "feature" || from.kind === "assembly") return null;
   if (from.kind === "shared") return "shared-imports-feature";
   if (from.kind === "feature") return from.folder === to.folder ? null : "feature-imports-feature";

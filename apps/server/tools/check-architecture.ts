@@ -3,7 +3,7 @@
  * 무엇을 실패로 볼지와 옛 위반 목록은 `tools/architecture/check-server-layers.mjs`가 갖는다.
  */
 import { existsSync } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -62,7 +62,8 @@ interface ReachableDependency {
 }
 
 const productionFile = (fileName: string): boolean =>
-  !/\.(?:test|spec)\.tsx?$/.test(fileName) && !fileName.includes(`${sep}testing${sep}`);
+  // TypeScript는 Windows에서도 경로를 `/`로 준다. `path.sep`으로 견주면 이 PC와 CI의 판정이 갈린다.
+  !/\.(?:test|spec)\.tsx?$/.test(fileName) && !/[\\/]testing[\\/]/.test(fileName);
 
 const normalize = (path: string): string => resolve(path).replaceAll("\\", "/");
 

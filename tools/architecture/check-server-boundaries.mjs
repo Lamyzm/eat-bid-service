@@ -125,7 +125,7 @@ function main() {
     return;
   }
   console.log(
-    `Server module 경계 검사가 통과했습니다. application 모듈 ${report.inspectedCount}개, 오류 code를 본 서버 파일 ${problems.inspectedCount}개, 기능 폴더 옛 목록 ${listed.keptCount}개`,
+    `Server module 경계 검사가 통과했습니다. application 모듈 ${report.inspectedCount}개, 오류 code를 본 서버 파일 ${problems.inspectedCount}개, 기능 폴더 옛 목록 ${listed.listCount}개`,
   );
 }
 

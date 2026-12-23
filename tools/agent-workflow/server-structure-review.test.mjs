@@ -107,6 +107,8 @@ test("한 줄로 적었는데 새 파일·import·함수·port·주입이 바뀌
     ["method", READER, ["  private async readAreas(noticeId: bigint): Promise<readonly Area[]> {"]],
     ["port", READER, ["  readonly find: (noticeId: bigint) => Effect.Effect<Cells, ReadFailed>;"]],
     ["주입", READER, ["    private readonly reader: AuctionItemCellsReader,"]],
+    ["한 줄 생성자의 주입", READER, ["  constructor(private readonly reader: AuctionItemCellsReader, private readonly clock: Clock) {}"]],
+    ["장식자 붙은 주입", READER, ["    @Inject(CLOCK) private readonly clock: Clock,"]],
     ["provider", READER, ["      provide: AUCTION_ITEM_CELLS_READER,"]],
     ["Python 함수", DATAPLANE, ["def project_items(rows: Sequence[Row]) -> Projection:"]],
     ["Python class", DATAPLANE, ["class ItemProjector:"]],

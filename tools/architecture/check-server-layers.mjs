@@ -10,7 +10,7 @@ const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 const { checkArchitecture } = await import(pathToFileURL(path.join(repoRoot, "apps/server/tools/check-architecture.ts")).href);
 const violations = checkArchitecture({ projectPath: path.join(repoRoot, "apps/server/tsconfig.json") });
 
-const { fresh, failures, keptCount } = judgeWithList({
+const { fresh, failures, listCount } = judgeWithList({
   repoRoot,
   listPath: "tools/architecture/server-boundaries/layer-baseline.json",
   comment: "서버 계층 검사(ADR 0131 결정 9)의 옛 위반.",
@@ -27,5 +27,5 @@ if (fresh.length || failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`서버 계층 검사가 통과했습니다. 옛 위반 목록 ${keptCount}개`);
+  console.log(`서버 계층 검사가 통과했습니다. 옛 위반 목록 ${listCount}개`);
 }

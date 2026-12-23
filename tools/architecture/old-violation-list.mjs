@@ -5,13 +5,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { CHANGED_BASE_ENV, resolveChangedBase } from "../git/changed-paths.mjs";
+import { CHANGED_BASE_ENV, baseRefFromEnvironment, resolveChangedBase } from "../git/changed-paths.mjs";
 import { compareBaseline, grownKeys, parseBaseline, pruneBaseline } from "./web-boundaries/baseline.mjs";
 
 export function judgeWithList({ repoRoot, listPath, comment, pruneCommand, rules, findings, prune }) {
   const file = path.join(repoRoot, listPath);
   let list = parseBaseline(existsSync(file) ? readFileSync(file, "utf8") : "");
-  const { kept, fresh, stale, foreign } = compareBaseline(findings, list, rules);
+  const { fresh, stale, foreign } = compareBaseline(findings, list, rules);
   if (prune) {
     list = pruneBaseline(list, stale);
     writeFileSync(file, formatList(list, `${comment} 줄어들기만 한다. 고쳐서 사라진 항목은 \`${pruneCommand}\`로 지운다.`));
@@ -22,7 +22,7 @@ export function judgeWithList({ repoRoot, listPath, comment, pruneCommand, rules
     ...(prune ? [] : stale.map(({ rule, key }) => `${listPath}: ${rule} '${key}'는 이제 위반이 아닙니다. \`${pruneCommand}\`로 지우십시오.`)),
     ...grownKeys(list, listAtBase(repoRoot, listPath)).map(({ rule, key }) => `${listPath}: ${rule} '${key}'가 늘었습니다. 새 위반은 목록에 적지 않고 고칩니다.`),
   ];
-  return { fresh, failures, keptCount: kept.length };
+  return { fresh, failures, listCount: [...list.values()].reduce((sum, keys) => sum + keys.size, 0) };
 }
 
 export function formatList(list, comment) {
@@ -31,12 +31,14 @@ export function formatList(list, comment) {
   return `${JSON.stringify(body, null, 2)}\n`;
 }
 
-/** 기준 commit의 목록. 기준을 못 찾거나 그 commit에 목록이 없으면 undefined이고, 늘었는지는 판정하지 않는다. */
+/**
+ * 기준 commit의 목록. 그 commit에 목록 파일이 없으면 처음 싣는 목록이라 undefined다. 기준 commit을 못 찾은 것은 다르다 — 목록이 늘었는지 모르는
+ * 채 통과시키지 않으려고 던진다.
+ */
 function listAtBase(repoRoot, listPath) {
-  try {
-    const { commit } = resolveChangedBase({ repoRoot, base: process.env[CHANGED_BASE_ENV] || undefined });
-    return parseBaseline(execFileSync("git", ["show", `${commit}:${listPath}`], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
-  } catch {
-    return undefined;
-  }
+  const base = resolveChangedBase({ repoRoot, base: baseRefFromEnvironment(process.env[CHANGED_BASE_ENV]) });
+  if (base.kind === "unresolved") throw new Error(`${listPath}이 늘었는지 볼 수 없습니다. ${base.reason}`);
+  const git = (...args) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" });
+  if (git("ls-tree", "--name-only", base.commit, "--", listPath) === "") return undefined;
+  return parseBaseline(git("show", `${base.commit}:${listPath}`));
 }

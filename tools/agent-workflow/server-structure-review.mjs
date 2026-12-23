@@ -26,7 +26,7 @@ const STRUCTURE_LINES = [
   { why: "함수·class 선언", pattern: /^(async\s+)?(def|function)\s+\w.*$|^(abstract\s+)?class\s+\w.*$|^const\s+\w+[^=]*=\s*(async\s*)?\([^)]*\)[^=]*=>.*$/u },
   { why: "함수·class 선언", pattern: /^((private|protected|public|static|async|override)\s+)*(?!(if|for|while|switch|catch|return)\b)\w+(<[^()]*>)?\([^)]*\)\s*:\s*[^{]+\{$/u },
   { why: "자료형·port 선언", pattern: /^(type|interface)\s+[A-Z].*$|^(readonly\s+)?(?!(case|default)\b)\w+\??\s*(\([^)]*\))?\s*:\s*[^;]+;$/u },
-  { why: "주입", pattern: /^(private|protected|public)\s+readonly\s+\w+.*$|^(provide|inject)\s*:.*$/u },
+  { why: "주입", pattern: /\b(private|protected|public)\s+readonly\s+\w+.*$|^(provide|inject)\s*:.*$/u },
 ];
 
 export const serverStructureGate = createStructureGate({
