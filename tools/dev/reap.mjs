@@ -1,6 +1,7 @@
 /**
  * @module 책임: 개발 DB 컨테이너(`eatbid.layer=dev-database`)마다 만든 worktree를 label로 남기고, 그 worktree가
- * 저장소에서 사라졌으며 아무도 붙어 있지 않은 컨테이너를 버리는 회수 규칙을 소유한다(#857).
+ * 저장소에서 사라졌으며 아무도 붙어 있지 않은 컨테이너와, 주인 프로세스가 죽은 시험 DB 컨테이너를 버리는 회수 규칙을
+ * 소유한다(#857, #1283). 프로세스 회수는 session-processes.mjs가, 둘을 함께 부르는 명령은 leftovers.mjs가 맡는다.
  *
  * 이름(`eatbid-dev-<N>`)의 N으로 worktree를 찾지 않는다. 2026-12-11에 `eatbid-dev-712`는 712 가지의 worktree가
  * 없는데도 다른 worktree의 세션이 쓰고 있었다 — 이름은 사람이 붙인 별명이지 주인 기록이 아니다. 그래서 주인은
@@ -96,9 +97,9 @@ function connectedClients(name) {
 
 /**
  * 주인 worktree가 사라진 개발 DB를 버리고 지운 이름을 `say`로 남긴다. `reportKept`를 끄면 남긴 것의 이유는 말하지
- * 않는다(`up`이 매번 목록을 늘어놓지 않게). 지운 이름 목록을 돌려준다.
+ * 않는다(`up`이 매번 목록을 늘어놓지 않게). `apply`를 끄면 지우지 않고 말만 한다. 지운 이름 목록을 돌려준다.
  */
-export function reapAbandonedDevContainers(repoRoot, { say = (message) => process.stdout.write(`${message}\n`), reportKept = true } = {}) {
+export function reapAbandonedDevContainers(repoRoot, { say = (message) => process.stdout.write(`${message}\n`), reportKept = true, apply = true } = {}) {
   const verdicts = judgeDevContainers(listDevContainers(), {
     repository: repositoryIdentity(repoRoot),
     worktrees: registeredWorktrees(repoRoot),
@@ -107,12 +108,48 @@ export function reapAbandonedDevContainers(repoRoot, { say = (message) => proces
   const removed = [];
   for (const { container, action, reason } of verdicts) {
     if (action === "remove") {
-      removeContainer(container.name);
+      if (apply) removeContainer(container.name);
       removed.push(container.name);
-      say(`[reap] 개발 DB를 버렸습니다: ${container.name} — ${reason}`);
+      say(`[reap] 개발 DB를 ${apply ? "버렸습니다" : "버릴 예정입니다"}: ${container.name} — ${reason}`);
     } else if (reportKept) {
       say(`[reap] 남김: ${container.name} — ${reason}`);
     }
   }
   return removed;
+}
+
+/**
+ * 시험 DB의 이름과 label이다. 원본은 `apps/server/fixtures/test-container-reaper.fixture.ts`인데 Bun 전용이라 Node에서
+ * import할 수 없어 옮겨 적는다. 어긋나면 reap.test.mjs의 대조 시험이 실패한다.
+ */
+export const TEST_DATABASE_LABEL = "eatbid.reap=owner-pid";
+const TEST_DATABASE_NAME = /^eatbid-.+-(\d+)-(\d{13})$/u;
+const PID_REUSE_SLACK_MS = 2_000;
+
+/**
+ * 시험 DB마다 이름에 든 주인 프로세스가 죽었는지 본다. `startedAtOf(pid)`는 없으면 undefined, 있는데 시각을 모르면 null이다.
+ * 시험은 자기 컨테이너를 스스로 지우므로, 남은 것은 세션이나 시간 초과가 강제로 끊은 시험의 것이다.
+ */
+export function judgeTestContainers(names, startedAtOf) {
+  return names.map((name) => {
+    const [, pid, createdAt] = TEST_DATABASE_NAME.exec(name) ?? [];
+    if (!pid) return { name, action: "keep", reason: "이름에 주인이 없음" };
+    const startedAt = startedAtOf(Number(pid));
+    if (startedAt === undefined) return { name, action: "remove", reason: `주인 프로세스가 끝남(PID ${pid})` };
+    if (startedAt !== null && startedAt > Number(createdAt) + PID_REUSE_SLACK_MS) {
+      return { name, action: "remove", reason: `주인 PID ${pid}를 다른 프로세스가 다시 씀` };
+    }
+    return { name, action: "keep", reason: `주인 프로세스가 살아 있음(PID ${pid})` };
+  });
+}
+
+/** 주인이 죽은 시험 DB를 버린다. 다른 저장소의 컨테이너는 이 label이 없어 목록에 오르지 않는다. */
+export function reapAbandonedTestContainers(startedAtOf, { say, apply }) {
+  const output = docker(["ps", "--all", "--filter", `label=${TEST_DATABASE_LABEL}`, "--format", "{{.Names}}"]).stdout.trim();
+  const verdicts = judgeTestContainers(output ? output.split(/\r?\n/u) : [], startedAtOf);
+  for (const { name, action, reason } of verdicts) {
+    if (action === "remove" && apply) removeContainer(name);
+    say(`[reap] ${action === "keep" ? "남김" : apply ? "시험 DB를 버렸습니다" : "시험 DB를 버릴 예정입니다"}: ${name} — ${reason}`);
+  }
+  return verdicts;
 }

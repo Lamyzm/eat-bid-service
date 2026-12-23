@@ -6,37 +6,34 @@
  * 물려받는다. Windows는 중간 셸이 끝나면 부모 사슬이 끊겨 부모 PID만으로는 주인을 찾지 못한다. MCP 서버와 사용자가 터미널에서
  * 띄운 것에는 이 값이 없다.
  */
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, readlinkSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 const SCRIPT = fileURLToPath(new URL("./process-table.ps1", import.meta.url));
 
 /** 개발 서버·시험·브라우저를 띄우는 실행기다. 이 밖의 프로그램은 작업 폴더도 환경 변수도 읽지 않는다. */
-export const RUNNER_IMAGES = ["node", "bun", "bunx", "pnpm", "python", "python3", "uv", "cmd", "bash", "sh", "chrome", "chrome-headless-shell", "headless_shell"];
+export const RUNNER_IMAGES = ["node", "bun", "bunx", "pnpm", "python", "uv", "cmd", "bash", "sh", "dash", "chrome", "chrome-headless-shell", "headless_shell"];
 
-/** 이미지 이름에서 `.exe`를 떼고 소문자로 맞춘다. */
+/** 이미지 이름에서 `.exe`와 python의 판 번호를 떼고 소문자로 맞춘다. */
 export function imageName(name) {
-  return String(name ?? "").toLowerCase().replace(/\.exe$/u, "");
+  return String(name ?? "").toLowerCase().replace(/\.exe$/u, "").replace(/^python[\d.]+$/u, "python");
 }
 
-function powershell(args, timeout) {
-  return spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", ...args], {
+const POWERSHELL_FLAGS = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"];
+
+async function windowsTable(timeout) {
+  // 사용자의 Chrome은 chrome.exe라는 이름이 시험 브라우저와 같다. 이름으로는 읽지 않고 ps1이 ms-playwright 경로만 더한다.
+  const images = RUNNER_IMAGES.filter((image) => image !== "chrome").map((image) => `${image}.exe`).join(",");
+  const { stdout } = await promisify(execFile)("powershell.exe", [...POWERSHELL_FLAGS, "-File", SCRIPT, "-ReadImages", images], {
     encoding: "utf8",
     windowsHide: true,
     timeout,
     maxBuffer: 64 * 1024 * 1024,
   });
-}
-
-function windowsTable(timeout) {
-  // 사용자의 Chrome은 chrome.exe라는 이름이 시험 브라우저와 같다. 이름으로는 읽지 않고 ps1이 ms-playwright 경로만 더한다.
-  const images = RUNNER_IMAGES.filter((image) => image !== "chrome").map((image) => `${image}.exe`).join(",");
-  const result = powershell(["-File", SCRIPT, "-ReadImages", images], timeout);
-  if (result.error || result.status !== 0) {
-    throw new Error(`프로세스 목록을 읽지 못했습니다: ${(result.error?.message ?? result.stderr ?? "").trim().slice(0, 300)}`);
-  }
-  return JSON.parse(result.stdout);
+  return JSON.parse(stdout);
 }
 
 const quietly = (read) => {
@@ -53,14 +50,16 @@ function linuxProcess(pid, bootTime) {
   // 이름에 빈칸과 괄호가 들 수 있어 마지막 `)` 뒤부터 나눈다. 생성 시각의 단위는 모든 Linux 구조에서 1/100초다.
   const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
   const environment = quietly(() => readFileSync(`/proc/${pid}/environ`, "utf8"))?.split("\0") ?? [];
+  const executablePath = quietly(() => readlinkSync(`/proc/${pid}/exe`));
   const variable = (key) => environment.find((pair) => pair.startsWith(`${key}=`))?.slice(key.length + 1) ?? null;
   return {
     pid,
     parentPid: Number(fields[1]),
-    name: stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")")),
+    // stat의 이름은 스레드 이름이라 Node가 `MainThread`로 바꿔 놓는다. 실행 파일 이름을 먼저 쓴다.
+    name: executablePath ? path.posix.basename(executablePath) : stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")")),
     startedAt: bootTime + Number(fields[19]) * 10,
     commandLine: quietly(() => readFileSync(`/proc/${pid}/cmdline`, "utf8"))?.split("\0").join(" ").trim() || null,
-    executablePath: quietly(() => readlinkSync(`/proc/${pid}/exe`)),
+    executablePath,
     cwd: quietly(() => readlinkSync(`/proc/${pid}/cwd`)),
     sessionId: variable("CLAUDE_CODE_SESSION_ID"),
     claudePid: Number(variable("CLAUDE_PID")) || null,
@@ -75,7 +74,7 @@ function linuxTable() {
 }
 
 /** 모든 프로세스다. 읽을 줄 모르는 운영체제(macOS)에서는 던지고, 부르는 쪽은 아무것도 끄지 않는다. */
-export function readProcessTable({ platform = process.platform, timeout = 30_000 } = {}) {
+export async function readProcessTable({ platform = process.platform, timeout = 30_000 } = {}) {
   if (platform === "win32") return windowsTable(timeout);
   if (platform === "linux") return linuxTable();
   throw new Error(`${platform}의 프로세스 목록은 읽지 않습니다`);
@@ -86,7 +85,7 @@ export function processStartedAt(pid, { platform = process.platform } = {}) {
   if (platform === "linux") return quietly(() => linuxProcess(pid, linuxBootTime()))?.startedAt ?? null;
   if (platform !== "win32") return null;
   const script = `[long]((Get-Process -Id ${Number(pid)}).StartTime.ToUniversalTime() - [DateTime]::new(1970,1,1,0,0,0,[DateTimeKind]::Utc)).TotalMilliseconds`;
-  const result = powershell(["-Command", script], 15_000);
+  const result = spawnSync("powershell.exe", [...POWERSHELL_FLAGS, "-Command", script], { encoding: "utf8", windowsHide: true, timeout: 15_000 });
   const value = Number(String(result.stdout ?? "").trim());
   return result.status === 0 && value > 0 ? value : null;
 }
