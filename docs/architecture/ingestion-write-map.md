@@ -98,7 +98,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | build-marts, build-history-marts | `mart/item_bridge.py` | `mart.build_vocabulary_gap` (스냅샷·회차 요약 빌더가 넘긴 다리표 insert를 실행하고 어휘 밖 조각을 센다, EAT-256) |
 | build-marts, build-history-marts | `mart/win_rate_distribution.py` | `mart.win_rate_distribution_monthly` |
 | build-marts | `mart/open_auction_snapshot.py` | `mart.open_auction_snapshot`, `mart.open_auction_snapshot_item`, `core.auction_attempt` |
-| build-marts | `mart/visible_since.py` | `mart.open_auction_snapshot` (채우는 build 안에서 처음 보인 시각을 앞 활성 build에서 이어 받는다) |
+| build-marts | `mart/visible_since.py` | `mart.open_auction_snapshot` (채우는 build 안에서 처음 보인 시각을 앞 활성 build에서, 거기 없으면 물린 build에서 이어 받는다) |
 | reap-marts | `mart/reaper.py` | `mart.org_round_summary`, `mart.win_rate_distribution_monthly`, `mart.open_auction_snapshot`, `mart.learned_pick_value`, `mart.eligibility_round`, `mart.eligibility_area_period_summary`, `mart.firm_round_entry`, `mart.build_coverage`, `mart.build_exclusion_month`, `mart.build_stale_auction` (시한이 지난 superseded build의 행 회수. 원장 build 행은 쓰지 않는다, EAT-254) |
 | learned-pick-values, learned-pick-model-import, value-check-model-archive | `learned_pick/store.py` | `mart.build`, `mart.learned_pick_model`, `mart.learned_pick_value`, `mart.learned_pick_value_firm` (재개할 때 그 build의 이전 행을 지운다. 학습 맞춤 build는 일반 mart 부속 표를 쓰지 않는다, ADR 0076) |
 | value-check-replay | `value_check/store.py` | `mart.build`, `mart.value_model_score`, `mart.value_model_score_target`, `mart.value_model_score_round` (재개할 때 그 build의 이전 행을 지운다. 앞 활성 build의 다른 대상 줄을 옮겨 쓴다, ADR 0090. 공고마다의 재생 값은 달 성적과 같은 채움에 든다, ADR 0128) |
