@@ -112,8 +112,7 @@
     font-weight: inherit;
     font-variant-numeric: tabular-nums;
   }
-  /* 고르는 지도에서는 이름표도 누른다. 이름표가 덮은 자리의 도형은 옆 시도일 수 있다(서울 이름표 아래는 대부분 경기다). 그 도형이 작은 시도면 도형이 이긴다
-     (`citySidoAt`). */
+  /* 고르는 지도에서는 이름표도 누른다. 이름표가 덮은 자리의 도형은 옆 시도일 수 있다(서울 이름표 아래는 대부분 경기다). */
   [data-slot='openings-map-labels'][data-pickable] > span {
     cursor: pointer;
     pointer-events: auto;
@@ -183,6 +182,32 @@
       right: auto;
       left: 0;
       text-align: left;
+    }
+  }
+  /* 목록 다섯 줄(10rem)과 기준 글(두 줄 3rem, 한 줄 1.75rem)이 함께 서지 못하는 높이다(320×568 휴대폰). 가운데에 선 목록은 위 안내와의 틈으로 조금 넘쳐도 되어
+     0.75rem을 뺀 값이 문턱이다. 목록이 글을 덮지 않게 두 줄이면 첫 줄을, 더 낮으면 글을 모두 뺀다. 목록이 없는 날에는 그대로 둔다. */
+  @container openings-map (height < 12.25rem) {
+    [data-slot='openings-map-row']:has(> [data-slot='openings-top']):has(
+        + [data-slot='openings-map-basis'] > p + p
+      ) {
+      --basis: 1.75rem;
+    }
+    [data-slot='openings-map-row']:has(> [data-slot='openings-top'])
+      + [data-slot='openings-map-basis']
+      > p:not(:last-child) {
+      display: none;
+    }
+  }
+  @container openings-map (height < 11rem) {
+    [data-slot='openings-map-row']:has(> [data-slot='openings-top']),
+    [data-slot='openings-map-row']:has(> [data-slot='openings-top']):has(
+        + [data-slot='openings-map-basis'] > p + p
+      ) {
+      --basis: 0rem;
+    }
+    [data-slot='openings-map-row']:has(> [data-slot='openings-top'])
+      + [data-slot='openings-map-basis'] {
+      display: none;
     }
   }
   /* 작은 이름표는 12px의 41배(30.75rem)부터 지도를 따라 작아진다. */

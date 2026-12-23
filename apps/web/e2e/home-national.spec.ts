@@ -90,6 +90,26 @@ test.describe('오늘 전국 개찰', () => {
     ).toBeVisible();
   });
 
+  test('작은 휴대폰에서 많은 시도 목록이 위의 안내와 아래의 기준 글을 덮지 않는다', async ({
+    page
+  }) => {
+    for (const [width, height] of [
+      [320, 568],
+      [360, 640],
+      [390, 664]
+    ] as const)
+      for (const account of ['3-usual', '3-usual-unplaced']) {
+        await page.setViewportSize({ width, height });
+        await openHome(page, { account, search: '?open=openings' });
+        const tile = frame(page, 'openings');
+        const list = (await tile.getByRole('group', { name: '지역 목록' }).boundingBox())!;
+        const note = (await tile.locator('[data-slot="tile-side-note"]').boundingBox())!;
+        const basis = await tile.locator('[data-slot="openings-map-basis"]').boundingBox();
+        expect(list.y).toBeGreaterThanOrEqual(note.y + note.height);
+        if (basis !== null) expect(list.y + list.height).toBeLessThanOrEqual(basis.y);
+      }
+  });
+
   test('어느 시도를 골라도 다른 시도의 이름표가 사라지지 않고, 고른 이름표만 뒤집혀 보인다', async ({
     page
   }) => {
@@ -103,35 +123,32 @@ test.describe('오늘 전국 개찰', () => {
     }
   });
 
-  test('옆 시도의 이름표가 덮은 자리라도 작은 시도의 도형을 누르면 그 시도가 골라진다', async ({
+  test('작은 시도의 도형을 누르면 그 시도가 골라지고, 도(道)의 이름표가 그 도형을 덮지 않는다', async ({
     page
   }) => {
+    // 이름표가 붙는 지도 가운데 가장 작은 쪽이라 이름표가 도형을 가장 많이 가린다.
     await page.setViewportSize({ width: 1280, height: 585 });
     await openHome(page, { search: '?open=openings' });
-    const map = mapOf(page);
-    for (const name of ['세종', '대전', '대구', '서울']) {
-      const box = (await map.getByRole('button', { name: new RegExp(`^${name} `) }).boundingBox())!;
+    const cities = ['서울', '인천', '세종', '대전', '대구', '울산', '부산'];
+    for (const name of cities) {
+      const shape = mapOf(page).getByRole('button', { name: new RegExp(`^${name} `) });
+      const labels = await shape.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const over = new Set<string>();
+        for (let y = box.top; y < box.bottom; y += 1)
+          for (let x = box.left; x < box.right; x += 1) {
+            const [top, ...under] = document.elementsFromPoint(x, y);
+            const label = top?.closest('[data-slot="openings-map-labels"] > span');
+            if (label && under.some((other) => element.contains(other)))
+              over.add(label.firstChild!.textContent!);
+          }
+        return [...over];
+      });
+      expect(labels.filter((label) => !cities.includes(label))).toEqual([]);
+      const box = (await shape.boundingBox())!;
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await expect(title(page)).toHaveText(`${name} 개찰 결과`);
     }
-    // 이름표에 덮인 자리는 도형 가운데가 아니라 가장자리라 화면에 물어 찾는다.
-    const daegu = map.getByRole('button', { name: /^대구 / });
-    const covered = await daegu.evaluate((shape) => {
-      const box = shape.getBoundingClientRect();
-      for (let y = box.bottom; y > box.top; y -= 1)
-        for (let x = box.left; x < box.right; x += 1) {
-          const [top, ...under] = document.elementsFromPoint(x, y);
-          const label = top?.closest('[data-slot="openings-map-labels"] > span');
-          if (!label || label.textContent!.startsWith('대구')) continue;
-          if (under.some((element) => shape.contains(element)))
-            return { x, y, label: label.textContent! };
-        }
-      return null;
-    });
-    expect(covered?.label).toMatch(/^경남/);
-    await page.mouse.click(covered!.x, covered!.y);
-    // 앞에서 서울을 골라 두었으므로 이름표가 이기면 경남이 된다.
-    await expect(title(page)).toHaveText('대구 개찰 결과');
   });
 
   test('방금 고른 시도의 이름표는 마우스가 위에 있어도 흐려지지 않는다', async ({ page }) => {
@@ -140,7 +157,7 @@ test.describe('오늘 전국 개찰', () => {
     for (const name of ['대구', '세종']) {
       const label = labels.filter({ hasText: name });
       await label.click();
-      await expect(label).toHaveAttribute('data-picked', '');
+      await expect(label).toHaveAttribute('data-picked', 'true');
       expect(await label.evaluate((element) => element.matches(':hover'))).toBe(true);
       await expect(label).toHaveCSS('opacity', '1');
       await expect(label).toHaveCSS('color', 'rgb(255, 255, 255)');
@@ -170,7 +187,7 @@ test.describe('오늘 전국 개찰', () => {
     const opened = NATIONAL_SIDOS.reduce((sum, { count }) => sum + count, 0);
     await openHome(page, { search: '?open=openings' });
     await expect(sheet(page)).toContainText(
-      `오늘 개찰은 ${items(opened)}이고, 결과는 ${items(RESULT_SOURCE.length)} 나왔어요`
+      `오늘 개찰은 ${items(opened)}이고, 오늘 나온 결과는 ${items(RESULT_SOURCE.length)}이에요`
     );
     await mapOf(page)
       .getByRole('button', { name: /^대구 / })
@@ -178,7 +195,7 @@ test.describe('오늘 전국 개찰', () => {
     await expect(title(page)).toHaveText('대구 개찰 결과');
     const daegu = NATIONAL_SIDOS.find(({ sido }) => sido.label === '대구')!;
     await expect(sheet(page)).toContainText(
-      `오늘 개찰은 ${items(daegu.count)}이고, 결과는 ${items(RESULT_SOURCE.filter(inSido('대구')).length)} 나왔어요`
+      `오늘 개찰은 ${items(daegu.count)}이고, 오늘 나온 결과는 ${items(RESULT_SOURCE.filter(inSido('대구')).length)}이에요`
     );
   });
 
@@ -256,6 +273,16 @@ test.describe('오늘 전국 개찰', () => {
     await expect(sheet(page).getByRole('link', { name: '내 지역 최근 30일 낙찰' })).toHaveAttribute(
       'href',
       '/results/others'
+    );
+    // 어제 저녁에 개찰해 오늘 결과가 들어온 공고는 결과 수에 들므로 날을 함께 말한다.
+    const yesterday = RESULT_SOURCE.filter(inSido('대전')).find(
+      ({ openedAt }) => openedAt! < '2026-12-22T15:00:00Z'
+    )!;
+    await mapOf(page)
+      .getByRole('button', { name: /^대전 / })
+      .press('Enter');
+    await expect(rows(page).filter({ hasText: yesterday.organization!.label! })).toContainText(
+      '22일 17:00'
     );
   });
 });

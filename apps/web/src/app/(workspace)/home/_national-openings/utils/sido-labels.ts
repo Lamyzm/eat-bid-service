@@ -13,7 +13,7 @@ type Box = readonly [left: number, top: number, right: number, bottom: number];
 
 /**
  * 도형마다 이름표 가운데가 설 자리다. 지리 좌표가 아니라 도형 파일(`sido-shapes.svg`) 좌표판 위의 점이다. 도형 둘레의 가운데에서 시작해, 섬과 만이 둘레를
- * 늘리거나 안에 다른 시도를 품은 곳만 눈에 보이는 땅의 가운데로 옮겼고, 대전은 바로 위 세종의 이름표와 닿지 않게 아래로 내렸다. 도(道)를
+ * 늘리거나 안에 다른 시도를 품은 곳만 눈에 보이는 땅의 가운데로 옮겼다. 대전은 바로 위 세종의 이름표와 닿지 않게, 경남은 위의 대구 도형을 덮지 않게 내렸다. 도(道)를
  * 광역시보다 앞에 적는다 — 도형이 여럿인 시도(전남광주)는 앞에 적힌 도형의 자리에 선다.
  */
 const LABEL_POINTS: readonly { readonly shape: string; readonly x: number; readonly y: number }[] =
@@ -24,7 +24,7 @@ const LABEL_POINTS: readonly { readonly shape: string; readonly x: number; reado
     { shape: 'north-gyeongsang', x: 316, y: 273.5 },
     { shape: 'north-jeolla', x: 170, y: 342.5 },
     { shape: 'south-chungcheong', x: 126, y: 256.5 },
-    { shape: 'south-gyeongsang', x: 279.5, y: 373.5 },
+    { shape: 'south-gyeongsang', x: 279.5, y: 381 },
     { shape: 'south-jeolla', x: 132, y: 439.5 },
     { shape: 'jeju', x: 112.5, y: 609.5 },
     { shape: 'busan', x: 355.5, y: 407.5 },
@@ -46,28 +46,6 @@ const MINOR_WIDE = SIDO_MAP_SIZE.width / 41;
 
 /** 이름표를 크게 붙이는 비율이다. 시안이 이름을 붙인 여섯 시도가 여기에 든다. */
 const MAJOR_SHARE = 0.45;
-
-/** 도(道) 안이나 옆에 있는 작은 시도의 도형이다. */
-const CITY_SHAPES: ReadonlySet<string> = new Set([
-  'busan',
-  'daegu',
-  'daejeon',
-  'gwangju',
-  'incheon',
-  'sejong',
-  'seoul',
-  'ulsan'
-]);
-
-/**
- * 이름표를 누른 자리에 작은 시도의 도형이 있으면 그 시도다. 옆 시도의 이름표가 덮은 자리를 눌러도 눈에 보이는 도형이 골라진다. 도(道)의 도형은 이름표에
- * 양보한다 — 서울 이름표 아래는 대부분 경기다. `shapes`는 누른 자리의 도형 id다.
- */
-export function citySidoAt(sidos: readonly SidoCount[], shapes: readonly string[]): string | null {
-  const city = shapes.find((shape) => CITY_SHAPES.has(shape));
-  if (city === undefined) return null;
-  return sidos.find(({ shapeKeys }) => shapeKeys.includes(city))?.id ?? null;
-}
 
 export interface SidoLabel {
   readonly id: string;

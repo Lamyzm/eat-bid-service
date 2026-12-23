@@ -29,7 +29,7 @@ export function SidoCanvas({
   );
 }
 
-/** 칠과 선은 `className`이 정한다. 도형 파일은 색을 갖지 않아 부르는 쪽의 값을 물려받는다. `data-shape`는 누른 자리에 어느 도형이 있는지 묻는 화면이 읽는다. */
+/** 칠과 선은 `className`이 정한다. 도형 파일은 색을 갖지 않아 부르는 쪽의 값을 물려받는다. */
 export function SidoShape({
   shapeKey,
   className
@@ -37,5 +37,5 @@ export function SidoShape({
   readonly shapeKey: string;
   readonly className?: string;
 }) {
-  return <use href={`${SHEET_URL}#${shapeKey}`} data-shape={shapeKey} className={className} />;
+  return <use href={`${SHEET_URL}#${shapeKey}`} className={className} />;
 }

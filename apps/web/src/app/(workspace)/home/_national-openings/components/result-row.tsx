@@ -3,14 +3,20 @@ import { FeedRow } from '@/app/(workspace)/home/_components/feed-row';
 import { FirmName } from '@/app/(workspace)/home/_components/firm-name';
 import { awardedText, resultDetails, type ResultWire } from '../utils/present-results';
 
-export function ResultRow({ result }: { readonly result: ResultWire }) {
+export function ResultRow({
+  result,
+  today
+}: {
+  readonly result: ResultWire;
+  readonly today: string;
+}) {
   const { auctionAttemptId, organization, winner } = result;
   return (
     <FeedRow
       auctionId={auctionAttemptId}
       organization={organization?.label ?? null}
       value={awardedText(result)}
-      details={resultDetails(result)}
+      details={resultDetails(result, today)}
       aside={
         winner === null ? (
           <span>낙찰 업체 모름</span>

@@ -147,7 +147,15 @@ function latestFirst(
 }
 
 export const NOTICE_SOURCE = noticeSource();
-export const RESULT_SOURCE = resultSource(1244, RESULTS, 870_000).toSorted(latestFirst);
+/** 어제 저녁에 개찰해 오늘 아침 첫 수집에 결과가 들어온 공고 수다. 결과 수에는 들고 오늘 개찰 수에는 들지 않는다. */
+const OPENED_YESTERDAY = 6;
+export const RESULT_SOURCE = resultSource(1244, RESULTS, 870_000)
+  .map((row, index) =>
+    index < OPENED_YESTERDAY
+      ? { ...row, openedAt: instant(today(17 - 24)), arrivedAt: instant(today(8, 35)) }
+      : row
+  )
+  .toSorted(latestFirst);
 
 /** `live`에서 뒤늦게 붙는 결과다. 받은 시각이 모두 지금 줄보다 늦다. */
 export const ARRIVING_RESULTS = resultSource(77, ARRIVALS, 875_000).map((row, index) => ({
