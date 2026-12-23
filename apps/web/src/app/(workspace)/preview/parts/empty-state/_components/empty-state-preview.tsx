@@ -18,7 +18,7 @@ export function EmptyStatePreview() {
   const { long, businesses } = usePreviewSearch();
   const who = long
     ? `${businesses[0]?.name ?? ''} 외 ${Math.max(0, businesses.length - 1)}곳은`
-    : '청솔푸드는';
+    : '해들푸드는';
   return (
     <PreviewFrame part={PREVIEW_PARTS[4]}>
       <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>

@@ -185,7 +185,7 @@ def _customer_line(customer: NewCustomer) -> str:
 
 
 def format_new_customer(customer: NewCustomer, *, origin: str | None) -> str:
-    """`새 고객 · 고객 12 · 청솔푸드 · 194-** · 같은 사업자번호: 고객 1` 뒤에 고객 화면 링크(`docs/product/admin-area.md` §9.2)."""
+    """`새 고객 · 고객 12 · 해들푸드 · 900-** · 같은 사업자번호: 고객 1` 뒤에 고객 화면 링크(`docs/product/admin-area.md` §9.2)."""
     text = f"새 고객 · {_customer_line(customer)}"
     link = _customer_link(origin, customer.workspace_id)
     return text if link is None else f"{text}\n{link}"

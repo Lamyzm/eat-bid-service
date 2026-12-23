@@ -13,9 +13,9 @@ import {
 } from './present-business-picker';
 
 const TWELVE: readonly PickerBusiness[] = [
-  { businessId: '101', name: '청솔푸드', hasRecord: true, placed: true },
-  { businessId: '102', name: '동원축산', hasRecord: true },
-  { businessId: '103', name: '오뚜기축산', hasRecord: true, placed: true },
+  { businessId: '101', name: '해들푸드', hasRecord: true, placed: true },
+  { businessId: '102', name: '도란축산', hasRecord: true },
+  { businessId: '103', name: '여우비축산', hasRecord: true, placed: true },
   ...[
     '부경축산',
     '한빛푸드',
@@ -35,12 +35,12 @@ describe('여러 곳 사업장 고르기 규칙', () => {
       orderPickerBusinesses('account', TWELVE)
         .map((business) => business.name)
         .slice(0, 3)
-    ).toEqual(['청솔푸드', '동원축산', '오뚜기축산']);
+    ).toEqual(['해들푸드', '도란축산', '여우비축산']);
     expect(
       orderPickerBusinesses('auction', TWELVE)
         .map((business) => business.name)
         .slice(0, 3)
-    ).toEqual(['청솔푸드', '오뚜기축산', '동원축산']);
+    ).toEqual(['해들푸드', '여우비축산', '도란축산']);
   });
 
   test('줄 표지는 홈·결과의 기록 없음과 공고 상세의 이 공고에 넣음이고, 모르는 기록은 지어내지 않는다', () => {
@@ -59,12 +59,12 @@ describe('여러 곳 사업장 고르기 규칙', () => {
     });
     expect(pickerTriggerText('account', ['103'], TWELVE)).toEqual({
       lead: null,
-      text: '오뚜기축산',
+      text: '여우비축산',
       rest: null
     });
     expect(pickerTriggerText('account', ['103', '101', '112'], TWELVE)).toEqual({
       lead: null,
-      text: '오뚜기축산',
+      text: '여우비축산',
       rest: '외 2곳'
     });
     expect(
@@ -79,7 +79,7 @@ describe('여러 곳 사업장 고르기 규칙', () => {
   test('공고 상세 단추 글은 한 곳이면 기준 사업장 이름표와 이름, 여럿이면 사업장 N곳이다', () => {
     expect(pickerTriggerText('auction', ['101'], TWELVE)).toEqual({
       lead: '기준 사업장',
-      text: '청솔푸드',
+      text: '해들푸드',
       rest: null
     });
     expect(pickerTriggerText('auction', ['101', '103', '105'], TWELVE)).toEqual({

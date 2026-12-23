@@ -41,7 +41,7 @@ function show() {
     <QueryClientProvider client={new QueryClient()}>
       <BulkBand
         selected={[customer]}
-        nameOf={() => '청솔푸드'}
+        nameOf={() => '해들푸드'}
         today={Temporal.PlainDate.from('2026-12-12')}
         onDone={() => {}}
       />

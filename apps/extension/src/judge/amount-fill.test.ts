@@ -10,7 +10,7 @@ const FIELD: EatAmountField = { contract: 'total', editable: true, value: '0', t
 const READING: EatPageReading = {
   screen: 'bid',
   bidNo: 'E261204-702470-0',
-  firm: { businessNumber: '9000000016', name: '청솔푸드' },
+  firm: { businessNumber: '9000000016', name: '해들푸드' },
   ability: { able: true },
   amount: { baseAmount: '3960000', field: FIELD },
   submission: { kind: 'none' },

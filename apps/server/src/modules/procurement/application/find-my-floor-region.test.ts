@@ -50,10 +50,10 @@ describe("내 업체 주 공고지역 use case", () => {
     };
     const result = await runner.run(new FindMyFloorRegion(
       스냅샷,
-      사업자들([등록({ kind: "linked", supplierPartyId: 1947n }), 등록({ kind: "linked", supplierPartyId: 1954n }), 등록({ kind: "unobserved" })]),
+      사업자들([등록({ kind: "linked", supplierPartyId: 8002n }), 등록({ kind: "linked", supplierPartyId: 8003n }), 등록({ kind: "unobserved" })]),
       reader,
     ).execute(입력));
-    expect(asked).toEqual([{ from: "2025-09-30T15:00:00Z", before: "2026-10-15T15:00:00Z", floorRateMilli: 90_000n, parties: [1947n, 1954n] }]);
+    expect(asked).toEqual([{ from: "2025-09-30T15:00:00Z", before: "2026-10-15T15:00:00Z", floorRateMilli: 90_000n, parties: [8002n, 8003n] }]);
     expect(result.region?.sigunguLabel).toBe("김해시");
     expect([result.linkedBusinessCount, result.unlinkedBusinessCount]).toEqual([2, 1]);
   });
@@ -69,7 +69,7 @@ describe("내 업체 주 공고지역 use case", () => {
 
   test("저장소를 읽지 못하면 의존성 실패로 낸다", async () => {
     const reader: MyFloorRegionReader = { readTopRegion: async () => { throw new Error("연결 끊김"); } };
-    const outcome = runner.run(new FindMyFloorRegion(스냅샷, 사업자들([등록({ kind: "linked", supplierPartyId: 1947n })]), reader).execute(입력));
+    const outcome = runner.run(new FindMyFloorRegion(스냅샷, 사업자들([등록({ kind: "linked", supplierPartyId: 8002n })]), reader).execute(입력));
     await expect(outcome).rejects.toBeInstanceOf(ProcurementDependencyUnavailable);
   });
 });

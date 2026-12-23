@@ -30,8 +30,8 @@ def _customer(workspace_id: int, **overrides: object) -> NewCustomer:
         "operator_event_id": workspace_id * 10,
         "workspace_id": workspace_id,
         "occurred_at": 아침 - timedelta(hours=3),
-        "business_number_prefix": "194",
-        "eat_firm_name": "청솔푸드",
+        "business_number_prefix": "900",
+        "eat_firm_name": "해들푸드",
         "same_number_workspace_ids": (1,),
     }
     values.update(overrides)
@@ -78,14 +78,14 @@ class FakeLedger:
 
 def test_새_고객_글은_고객_번호_상호_번호_앞자리_같은_번호와_고객_화면_링크다() -> None:
     assert format_new_customer(_customer(12), origin=ORIGIN) == (
-        "새 고객 · 고객 12 · 청솔푸드 · 194-** · 같은 사업자번호: 고객 1\n"
+        "새 고객 · 고객 12 · 해들푸드 · 900-** · 같은 사업자번호: 고객 1\n"
         "https://eatbid.net/admin/customers/12"
     )
 
 
 def test_상호를_모르고_같은_번호가_없으면_그_자리를_비운다() -> None:
     customer = _customer(12, eat_firm_name=None, same_number_workspace_ids=())
-    assert format_new_customer(customer, origin=None) == "새 고객 · 고객 12 · 194-**"
+    assert format_new_customer(customer, origin=None) == "새 고객 · 고객 12 · 900-**"
 
 
 def test_만료일은_끝_전날이고_오늘부터_7일_안만_든다() -> None:
@@ -116,7 +116,7 @@ def test_아침_한_통은_만료_목록과_처리_안_한_새_고객을_묶는�
         "https://eatbid.net/admin/customers\n"
         "\n"
         "처리 안 한 새 고객 1곳\n"
-        "고객 12 · 청솔푸드 · 194-** · 같은 사업자번호: 고객 1\n"
+        "고객 12 · 해들푸드 · 900-** · 같은 사업자번호: 고객 1\n"
         "https://eatbid.net/admin/customers/12"
     )
 

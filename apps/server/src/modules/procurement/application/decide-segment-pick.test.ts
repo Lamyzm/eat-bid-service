@@ -21,7 +21,7 @@ const traitsOf = (row: { baseAmount: string | null; organization: string; eligib
   baseAmount: row.baseAmount === null ? null : krw(canonicalDecimal(row.baseAmount, 2)),
   participation: { organization: row.organization, eligibilityArea: row.eligibilityArea, location: row.location },
 });
-const firm = labFixture.firms.find((one) => one.supplierPartyId === 1946)!;
+const firm = labFixture.firms.find((one) => one.supplierPartyId === 8001)!;
 const rounds: SegmentRound[] = firm.rounds.map((round) => ({
   competitorRatios: round.competitorRatios.map((ratio) => floorRelativeRatio(canonicalDecimal(ratio, 8))),
   traits: traitsOf(round),
@@ -45,19 +45,19 @@ const subject = new DecideSegmentPick(
 const ids = targets.map((target) => target.auctionAttemptId);
 
 describe("업체 묶음 V6(B0 회차 함께 쓰기)", () => {
-  test("B0가 읽은 회차로 고른 V6는 자기 공고를 따로 읽어 고른 V6와 공고마다 같다(실험실 청솔 40공고)", async () => {
-    const own = await subject.decide({ supplierPartyId: BigInt(1946), auctionAttemptIds: ids });
+  test("B0가 읽은 회차로 고른 V6는 자기 공고를 따로 읽어 고른 V6와 공고마다 같다(실험실 해들 40공고)", async () => {
+    const own = await subject.decide({ supplierPartyId: BigInt(8001), auctionAttemptIds: ids });
     // 받은 순서가 뒤섞여도(여기서는 거꾸로) (개찰 달, 공고 번호) 순으로 다시 세워 자기 공고 읽기와 같은 순서로 더해야 한다.
     const reused: FirmMarketRound[] = rounds.map((round, index) => ({
       ...round,
       auctionAttemptId: BigInt(index + 1),
       openedMonthKst: `2026-${String(9 + Math.floor((index * 3) / rounds.length)).padStart(2, "0")}`,
     })).reverse();
-    const batch = await subject.decideFromRounds({ roundsByFirm: new Map([[BigInt(1946), reused]]), auctionAttemptIds: ids });
+    const batch = await subject.decideFromRounds({ roundsByFirm: new Map([[BigInt(8001), reused]]), auctionAttemptIds: ids });
 
     const picks = (decision: Awaited<ReturnType<DecideSegmentPick["decide"]>> | undefined) =>
       decision?.kind === "picked" ? decision.values.map((value) => value.state === "picked" ? value.pick.multiple : value.reason) : decision?.kind;
     expect(own.kind).toBe("picked");
-    expect(picks(batch.get(BigInt(1946)))).toEqual(picks(own));
+    expect(picks(batch.get(BigInt(8001)))).toEqual(picks(own));
   });
 });

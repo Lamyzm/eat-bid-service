@@ -45,10 +45,10 @@ async function observations(page: Page): Promise<FakeServerRequest[]> {
   return (await fakeServerRequests(page, siteOrigin)).filter((request) => OBSERVATION_PATH.test(request.path));
 }
 
-const CHEONGSOL = { firm: '청솔푸드', brno: '900-00-00016' };
+const HAEDEUL = { firm: '해들푸드', brno: '900-00-00016' };
 
 test('입찰 화면을 열면 판정과 안 넣음을 고정 확장 origin과 사이트 세션으로 한 번 남기고 사업자번호는 싣지 않는다', async () => {
-  const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
+  const eat = await openEat({ ...HAEDEUL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
   await expect(panel.getByTestId('panel-percent')).toBeVisible();
 
@@ -70,7 +70,7 @@ test('입찰 화면을 열면 판정과 안 넣음을 고정 확장 origin과 �
 });
 
 test('투찰 뒤 eaT가 넣은 금액을 보이면 그 금액으로 새 관측을 남긴다', async () => {
-  const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
+  const eat = await openEat({ ...HAEDEUL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
   await expect.poll(async () => (await observations(panel)).length).toBe(1);
 
@@ -87,7 +87,7 @@ test('투찰 뒤 eaT가 넣은 금액을 보이면 그 금액으로 새 관측�
 });
 
 test('넣을 수 없는 공고는 eaT 사유 글과 함께 남기고, 값이 없는 업체여도 남긴다', async () => {
-  const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702471-0', able: 'N', reason: '입찰 참여 대상이 아닙니다.' });
+  const eat = await openEat({ ...HAEDEUL, bidNo: 'E261204-702471-0', able: 'N', reason: '입찰 참여 대상이 아닙니다.' });
   const panel = await openPanelFor(browser, eat);
   await expect.poll(async () => (await observations(panel)).length).toBe(1);
   expect((await observations(panel))[0]?.body).toEqual({
@@ -100,7 +100,7 @@ test('넣을 수 없는 공고는 eaT 사유 글과 함께 남기고, 값이 없
 });
 
 test('공고 목록이나 등록 안 된 업체에서는 관측을 보내지 않는다', async () => {
-  const list = await openEat({ ...CHEONGSOL, screen: 'list' });
+  const list = await openEat({ ...HAEDEUL, screen: 'list' });
   const listPanel = await openPanelFor(browser, list);
   await expect(listPanel.getByTestId('panel-message')).toBeVisible();
   const stranger = await openEat({ firm: '모르는 업체', brno: '900-00-00099', bidNo: 'E261204-702470-0' });

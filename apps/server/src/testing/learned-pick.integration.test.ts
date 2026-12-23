@@ -192,7 +192,7 @@ describe("화면 장부 PostgreSQL 저장", () => {
     await learnedDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
-      const { workspace, principalId } = await account.initializeAccount({ subject: "learned-257", workspaceName: "아버님 워크스페이스" });
+      const { workspace, principalId } = await account.initializeAccount({ subject: "learned-257", workspaceName: "실사용자 워크스페이스" });
       await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
       const at = Temporal.Instant.from("2026-12-06T01:00:00Z");
       const workspaceId = workspace.workspaceId;

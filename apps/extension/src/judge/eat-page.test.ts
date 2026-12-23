@@ -8,8 +8,8 @@ const BID_SCREEN: EatPageState = {
   screenUrl: 'ep::tm/EPTM300M02.xfdl',
   bidNumber: ' E261204-702470-0 ',
   signedInFirmCode: '900016',
-  signedInFirmName: '청솔푸드',
-  detailFirmName: ' 청솔푸드 ',
+  signedInFirmName: '해들푸드',
+  detailFirmName: ' 해들푸드 ',
   businessNumber: '9000000016',
   bidAbleYn: 'Y',
   bidLimitReason: '',
@@ -29,7 +29,7 @@ describe('eaT 페이지 상태 읽기', () => {
     expect(readingFromState(BID_SCREEN)).toEqual({
       screen: 'bid',
       bidNo: 'E261204-702470-0',
-      firm: { businessNumber: '9000000016', name: '청솔푸드' },
+      firm: { businessNumber: '9000000016', name: '해들푸드' },
       ability: { able: true },
       amount: { baseAmount: null, field: null },
       submission: { kind: 'none' },
@@ -44,10 +44,10 @@ describe('eaT 페이지 상태 읽기', () => {
   });
 
   test('목록 화면에서는 로그인 업체 이름만 읽고 상세 칸의 값은 믿지 않는다', () => {
-    expect(readingFromState({ ...BID_SCREEN, screenUrl: 'ep::tm/EPTM300M01.xfdl', signedInFirmName: '청솔푸드(전역)' })).toEqual({
+    expect(readingFromState({ ...BID_SCREEN, screenUrl: 'ep::tm/EPTM300M01.xfdl', signedInFirmName: '해들푸드(전역)' })).toEqual({
       screen: null,
       bidNo: null,
-      firm: { businessNumber: null, name: '청솔푸드(전역)' },
+      firm: { businessNumber: null, name: '해들푸드(전역)' },
       ability: null,
       amount: null,
       submission: null,
@@ -62,7 +62,7 @@ describe('eaT 페이지 상태 읽기', () => {
   test('꼴이 어긋나면 고쳐 맞추지 않고 못 읽은 것으로 둔다', () => {
     const reading = readingFromState({ ...BID_SCREEN, bidNumber: '공고번호-차수', businessNumber: '900000001' });
     expect(reading.bidNo).toBeNull();
-    expect(reading.firm).toEqual({ businessNumber: null, name: '청솔푸드' });
+    expect(reading.firm).toEqual({ businessNumber: null, name: '해들푸드' });
   });
 
   test('페이지에서 건너온 상태는 모든 칸이 문자열이나 null일 때만 받는다', () => {
@@ -95,7 +95,7 @@ describe('content script에서 건너온 읽기 확인', () => {
   test('모양이 맞으면 그대로 받는다', () => {
     const reading = readingFromState(BID_SCREEN);
     expect(parseEatPageReading(reading)).toEqual(reading);
-    const listed = { screen: null, bidNo: null, firm: { businessNumber: null, name: '청솔푸드' }, ability: null, amount: null, submission: null };
+    const listed = { screen: null, bidNo: null, firm: { businessNumber: null, name: '해들푸드' }, ability: null, amount: null, submission: null };
     expect(parseEatPageReading(listed)).toEqual(listed);
     const closed = { ...reading, ability: { able: false, reason: null } };
     expect(parseEatPageReading(closed)).toEqual(closed);

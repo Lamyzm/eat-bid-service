@@ -9,7 +9,7 @@ torch 환경에서 업체마다 한 프로세스로 부른다(동결 지문 검�
 
 사용(이 저장소의 dataplane 환경, torch 없음):
   uv run --project apps/dataplane python tools/learned-pick/compare_research.py --model <k2-2026-12.npz> --out <폴더>
-    [--firms 1946,1947,1954] [--top-firms 4] [--target-month 2026-11] [--limit 0]
+    (--firms <업체 번호,…> | --top-firms 4) [--target-month 2026-11] [--limit 0]
     [--reuse-research <앞서 받은 research-K2-<업체>.json 폴더>]
 """
 
@@ -227,7 +227,8 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--month", default="2026-12")
     parser.add_argument("--target-month", default="2026-11")
-    parser.add_argument("--firms", default="1946,1947,1954,3450")
+    # 대상 업체 번호는 저장소에 두지 않는다. 실행할 때 --firms 로 넘긴다.
+    parser.add_argument("--firms", default="")
     parser.add_argument("--top-firms", type=int, default=0)
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--skip-research", action="store_true")
@@ -235,6 +236,8 @@ def main() -> None:
     # 아래에서 공고 번호 순서를 그대로 대조한다.
     parser.add_argument("--reuse-research", type=Path)
     args = parser.parse_args()
+    if not args.firms and not args.top_firms:
+        parser.error("--firms 또는 --top-firms 로 대상 업체를 넘겨 주세요.")
     freeze = json.loads(
         (FORWARD / args.month / "FREEZE.json").read_text(encoding="utf-8")
     )

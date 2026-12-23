@@ -57,10 +57,10 @@ describe("운영자 시장 자리 관리", () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await owner.unsafe(seed);
       const operator = await principal(api);
-      const odd = await workspace(api, "오뚜기축산", [observedBusinessNumber], operator);
-      const dongwon = await workspace(api, "동원축산", [unobservedBusinessNumber], operator);
-      // 아버지 계정처럼 같은 번호를 다른 워크스페이스에도 등록해 둔 경우다(ADR 0071 Consequences).
-      const twin = await workspace(api, "오뚜기축산(아버지 계정)", [observedBusinessNumber], operator);
+      const odd = await workspace(api, "여우비축산", [observedBusinessNumber], operator);
+      const doran = await workspace(api, "도란축산", [unobservedBusinessNumber], operator);
+      // 실사용자 계정처럼 같은 번호를 다른 워크스페이스에도 등록해 둔 경우다(ADR 0071 Consequences).
+      const twin = await workspace(api, "여우비축산(실사용자 계정)", [observedBusinessNumber], operator);
       const empty = await workspace(api, "번호 없는 업체", [], operator);
 
       // KST 2026-11-05 12:00
@@ -87,17 +87,17 @@ describe("운영자 시장 자리 관리", () => {
 
       // 같은 시장을 겹치는 기간에 다른 업체에 주면 누가 언제까지 쓰는지와 함께 거절한다.
       expect(await run(admin.grant({
-        ...base, workspaceId: dongwon, regionCodeValueId: GIMHAE, item: meat, startDate: Temporal.PlainDate.from("2026-12-01"), months: 1,
+        ...base, workspaceId: doran, regionCodeValueId: GIMHAE, item: meat, startDate: Temporal.PlainDate.from("2026-12-01"), months: 1,
       }))).toEqual({
         kind: "rejected",
-        rejection: { reason: "period-overlap", holder: { workspaceId: odd, name: "오뚜기축산" }, holderEndsAt: Temporal.Instant.from("2027-02-04T15:00:00Z") },
+        rejection: { reason: "period-overlap", holder: { workspaceId: odd, name: "여우비축산" }, holderEndsAt: Temporal.Instant.from("2027-02-04T15:00:00Z") },
       });
       // 같은 번호를 쓰는 다른 계정에는 다른 시장도 주지 않는다. 거절되면 자리 행도 남지 않는다.
       expect(await run(admin.grant({
         ...base, workspaceId: twin, regionCodeValueId: YANGSAN, item: meat, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,
       }))).toEqual({
         kind: "rejected",
-        rejection: { reason: "business-claimed-elsewhere", businessNumber: observedBusinessNumber, holder: { workspaceId: odd, name: "오뚜기축산" } },
+        rejection: { reason: "business-claimed-elsewhere", businessNumber: observedBusinessNumber, holder: { workspaceId: odd, name: "여우비축산" } },
       });
       expect(await api.unsafe(`select count(*)::int as count from app.market_seat where workspace_id = ${twin}`)).toEqual<object[]>([{ count: 0 }]);
 
@@ -105,14 +105,14 @@ describe("운영자 시장 자리 관리", () => {
         ...base, workspaceId: empty, regionCodeValueId: YANGSAN, item: meat, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,
       }))).kind === "rejected").toBe(true);
       expect(await run(admin.grant({
-        ...base, workspaceId: dongwon, regionCodeValueId: NOT_AN_AREA, item: meat, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,
+        ...base, workspaceId: doran, regionCodeValueId: NOT_AN_AREA, item: meat, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,
       }))).toEqual({ kind: "rejected", rejection: { reason: "region-not-eligibility-area" } });
       // "품목 제한 없음" 코드는 수집이 관측하기 전에는 없다.
       expect(await run(admin.grant({
-        ...base, workspaceId: dongwon, regionCodeValueId: YANGSAN, item: { kind: "no-main-item-restriction" }, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,
+        ...base, workspaceId: doran, regionCodeValueId: YANGSAN, item: { kind: "no-main-item-restriction" }, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,
       }))).toEqual({ kind: "rejected", rejection: { reason: "item-not-observed" } });
       expect(await run(admin.grant({
-        ...base, reason: "other", workspaceId: dongwon, regionCodeValueId: YANGSAN, item: meat, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,
+        ...base, reason: "other", workspaceId: doran, regionCodeValueId: YANGSAN, item: meat, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,
       }))).toEqual({ kind: "rejected", rejection: { reason: "memo-required" } });
       // `expect(...).rejects`로 받으면 이 파일에서 BEGIN 뒤 첫 쿼리가 전송되지 않고 멈췄다(2026-11-05). 결과를 직접 받아 본다.
       const missing = await run(admin.grant({
@@ -143,8 +143,8 @@ describe("운영자 시장 자리 관리", () => {
 
       const listed = await run(admin.listSeats());
       expect(listed.seats.map((seat) => [seat.workspace.name, seat.endsAt.toString()])).toEqual([
-        ["오뚜기축산", "2026-11-10T03:00:00Z"],
-        ["오뚜기축산(아버지 계정)", "2026-12-09T15:00:00Z"],
+        ["여우비축산", "2026-11-10T03:00:00Z"],
+        ["여우비축산(실사용자 계정)", "2026-12-09T15:00:00Z"],
       ]);
       const workspaces = await run(admin.listWorkspaces());
       expect(workspaces.find((entry) => entry.workspaceId === empty)?.businessNumbers).toEqual([]);

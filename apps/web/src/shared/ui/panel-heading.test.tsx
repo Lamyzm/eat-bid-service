@@ -37,8 +37,8 @@ describe('판 머리(panel-heading)', () => {
   });
 
   test('업체 1곳: 보조 글이 사업장 이름 하나면 그대로 보인다', () => {
-    const screen = render(<PanelHeading title='월별 결과' note='청솔푸드' />);
-    expect(screen.getByText('청솔푸드')).toBeTruthy();
+    const screen = render(<PanelHeading title='월별 결과' note='해들푸드' />);
+    expect(screen.getByText('해들푸드')).toBeTruthy();
   });
 
   test('업체 10곳: 긴 보조 글이 먼저 말줄임으로 줄고 전체 링크는 줄지 않는다', () => {
@@ -46,12 +46,12 @@ describe('판 머리(panel-heading)', () => {
       <PanelHeading
         as='h3'
         title='eatbid 값이었다면 낙찰된 공고'
-        note='청솔푸드 외 9곳 · 2026년 11월 1일부터 11월 30일까지'
+        note='해들푸드 외 9곳 · 2026년 11월 1일부터 11월 30일까지'
         more={{ href: '/results' }}
       />
     );
     expect(screen.getByRole('heading', { level: 3 })).toBeTruthy();
-    expect(screen.getByText(/청솔푸드 외 9곳/).className).toContain('truncate');
+    expect(screen.getByText(/해들푸드 외 9곳/).className).toContain('truncate');
     expect(screen.getByRole('link').className).toContain('shrink-0');
   });
 });

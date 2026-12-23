@@ -5,7 +5,7 @@ import { bidValueFact, compatibilityFact, matchBusiness, passFact, sessionFact }
 const ACCOUNT = { displayName: '시험 계정', maskedEmail: 't***@example.com' };
 const BUSINESSES = {
   businesses: [
-    { businessId: '41', businessNumber: '9000000016', registeredAt: '2026-12-01T00:00:00Z', supplier: { kind: 'linked', supplierPartyId: '4101' }, location: null, supplierLabel: '청솔푸드' },
+    { businessId: '41', businessNumber: '9000000016', registeredAt: '2026-12-01T00:00:00Z', supplier: { kind: 'linked', supplierPartyId: '4101' }, location: null, supplierLabel: '해들푸드' },
     { businessId: '42', businessNumber: '9000000035', registeredAt: '2026-12-01T00:00:00Z', supplier: { kind: 'unobserved' }, location: null },
   ],
 };
@@ -26,7 +26,7 @@ describe('세션 사실', () => {
 
 describe('등록 사업장 맞추기', () => {
   test('사업자번호 열 자리가 정확히 같은 등록 하나와 맞추고 우리 숫자 id만 낸다', () => {
-    expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000016')).toEqual({ kind: 'matched', businessId: '41', label: '청솔푸드' });
+    expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000016')).toEqual({ kind: 'matched', businessId: '41', label: '해들푸드' });
     expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000035')).toEqual({ kind: 'matched', businessId: '42', label: null });
     expect(matchBusiness({ status: 200, body: BUSINESSES }, '1234567890')).toEqual({ kind: 'unregistered' });
   });

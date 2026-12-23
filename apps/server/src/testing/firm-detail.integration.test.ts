@@ -23,12 +23,12 @@ const NOW = Temporal.Instant.from("2026-12-15T03:00:00Z");
 const PASS = { holdsPass: async () => true };
 
 /**
- * 명단 상호다. 7701·7702는 상호가 똑같은 두 업체(`동원축산`)이고 7702가 더 늦게 넣었다(09-06 > 09-05). 7703은 상호에 검색어를 담은
- * `동원축산유통`이고 셋 가운데 가장 늦게(09-13) 넣었다 — 그래도 이름 같은 두 업체 뒤에 와야 한다.
+ * 명단 상호다. 7701·7702는 상호가 똑같은 두 업체(`도란축산`)이고 7702가 더 늦게 넣었다(09-06 > 09-05). 7703은 상호에 검색어를 담은
+ * `도란축산유통`이고 셋 가운데 가장 늦게(09-13) 넣었다 — 그래도 이름 같은 두 업체 뒤에 와야 한다.
  */
 const labelSeed = `
   update core.bid_submission set supplier_label = null;
-  update core.bid_submission set supplier_label = '동원축산' where auction_revision_id in (9101, 9102);
+  update core.bid_submission set supplier_label = '도란축산' where auction_revision_id in (9101, 9102);
   insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values (7304, 7300, 'SHIPPER-4');
   insert into core.source_supplier_account
     (source_supplier_account_id, supplier_party_id, source_system, account_code_value_id, observation_id)
@@ -37,13 +37,13 @@ const labelSeed = `
     (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id, supplier_party_id, submitted_at,
      amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observation_id, supplier_label)
   select auction_revision_id, auction_attempt_id, opened_at, 50, 7804, 7703, submitted_at,
-         amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observation_id, '동원축산유통'
+         amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observation_id, '도란축산유통'
     from core.bid_submission where auction_revision_id = 9109 and roster_ordinal = 0;
 `;
 
 /**
  * 업체 7702의 회차 mart 줄이다. 12달 안 다섯 공고 가운데 넷이 (최저가, 88%) 묶음이고 하나(8106)가 90% 묶음이다. 2025-03 줄은 2년 안이고 그때
- * 상호가 `동원식품`이었다. 7703은 2025-06 한 줄뿐이라 12달이 비어 2년으로 열린다. 다섯 공고 모두 같은 시군구 제한이라 주로 낸 지역이 정해진다.
+ * 상호가 `도란식품`이었다. 7703은 2025-06 한 줄뿐이라 12달이 비어 2년으로 열린다. 다섯 공고 모두 같은 시군구 제한이라 주로 낸 지역이 정해진다.
  */
 const martSeed = `
   insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy)
@@ -63,13 +63,13 @@ const martSeed = `
     (build_id, supplier_party_id, opened_at, auction_attempt_id, organization_id, award_method_code_value_id, floor_rate,
      roster_size, submission_count, bid_base_rate, awarded_bid_rate, result, winner_supplier_party_id, supplier_label)
   values
-    (936, 7702, '2026-09-05T05:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 3, 1, 88.1000, 88.1000, 'awarded', 7702, '동원축산'),
-    (936, 7702, '2026-09-06T05:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 4, 1, 88.0500, 88.0200, 'above-floor', 7701, '동원축산'),
-    (936, 7702, '2026-09-08T05:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 5, 2, 87.9000, 87.9500, 'below-floor', 7701, '동원축산'),
-    (936, 7702, '2026-09-09T05:00:00Z', 8105, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 6, 1, 88.3000, 88.3000, 'awarded', 7702, '동원축산'),
-    (936, 7702, '2026-09-10T05:00:00Z', 8106, 43, ${METHOD}, 90.000, 2, 1, null, null, 'not-awarded', null, '동원축산'),
-    (936, 7702, '2025-03-01T05:00:00Z', 8109, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 2, 1, 88.2000, 88.2000, 'awarded', 7702, '동원식품'),
-    (936, 7703, '2025-06-01T05:00:00Z', 8110, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 2, 1, 88.4000, 88.4000, 'awarded', 7703, '동원축산유통');
+    (936, 7702, '2026-09-05T05:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 3, 1, 88.1000, 88.1000, 'awarded', 7702, '도란축산'),
+    (936, 7702, '2026-09-06T05:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 4, 1, 88.0500, 88.0200, 'above-floor', 7701, '도란축산'),
+    (936, 7702, '2026-09-08T05:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 5, 2, 87.9000, 87.9500, 'below-floor', 7701, '도란축산'),
+    (936, 7702, '2026-09-09T05:00:00Z', 8105, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 6, 1, 88.3000, 88.3000, 'awarded', 7702, '도란축산'),
+    (936, 7702, '2026-09-10T05:00:00Z', 8106, 43, ${METHOD}, 90.000, 2, 1, null, null, 'not-awarded', null, '도란축산'),
+    (936, 7702, '2025-03-01T05:00:00Z', 8109, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 2, 1, 88.2000, 88.2000, 'awarded', 7702, '도란식품'),
+    (936, 7703, '2025-06-01T05:00:00Z', 8110, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 2, 1, 88.4000, 88.4000, 'awarded', 7703, '도란축산유통');
   insert into mart.eligibility_round
     (build_id, auction_attempt_id, eligibility_area_code_value_id, opened_at, organization_id, result, joint_area, whole_sido)
   select 937, attempt, ${AREA}, '2026-09-05T05:00:00Z', ${TARGET_ORGANIZATION_ID}, 'awarded', false, false
@@ -102,8 +102,8 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
       })), { includeTopDetails: false }));
       if (profile.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
 
-      expect(profile.firm.name).toBe("동원축산");
-      expect(profile.firm.previousNames.map((previous) => previous.name)).toEqual(["동원식품"]);
+      expect(profile.firm.name).toBe("도란축산");
+      expect(profile.firm.previousNames.map((previous) => previous.name)).toEqual(["도란식품"]);
       expect(profile.firm.mainArea?.codeValueId).toBe(AREA.toString());
       expect(profile.firm.lastBidAt).toBe("2026-09-10T05:00:00Z");
       expect(profile.scope).toMatchObject({ period: "12m", floorRate: { value: "88.000" }, widened: false });
@@ -116,7 +116,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
       expect(profile.months).toHaveLength(12);
       expect(profile.months.find((month) => month.month === "2026-09")).toEqual({ month: "2026-09", auctionCount: 4, wonCount: 2 });
       expect(profile.topOrganizations.map((top) => [top.organization.organizationId, top.auctionCount, top.wonCount])).toEqual([["41", 4, 2]]);
-      expect(profile.topWinners).toEqual([{ supplierPartyId: "7701", name: "동원축산", auctionCount: 2 }]);
+      expect(profile.topWinners).toEqual([{ supplierPartyId: "7701", name: "도란축산", auctionCount: 2 }]);
       expect(JSON.stringify(profile)).not.toContain("isCustomer");
     });
   });
@@ -173,7 +173,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
       expect(first.rows.map((row) => row.auctionId)).toEqual(["8105", "8104", "8102"]);
       expect(first.totalCount).toBe(4);
       expect(first.nextCursor).toBe("8102");
-      expect(first.rows[1]).toMatchObject({ result: "below-floor", winner: { supplierPartyId: "7701", name: "동원축산" }, submissionCount: 2 });
+      expect(first.rows[1]).toMatchObject({ result: "below-floor", winner: { supplierPartyId: "7701", name: "도란축산" }, submissionCount: 2 });
 
       const second = toFirmBidsResponse(await Effect.runPromise(detail.bids({ ...base, cursor: { auctionAttemptId: 8102n, buildId: 936n } })));
       if (second.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
@@ -202,7 +202,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
         fixedClock(NOW),
         2,
       );
-      const input = { workspaceId: 1n, principalId, text: "동원축산", afterSupplierPartyId: null, limit: 2, includeMainArea: false };
+      const input = { workspaceId: 1n, principalId, text: "도란축산", afterSupplierPartyId: null, limit: 2, includeMainArea: false };
 
       const first = firmSearchV1ResponseSchema.parse(toFirmSearchResponse(
         await Effect.runPromise(searchFirms.execute({ ...input, includeMainArea: true })),
@@ -221,7 +221,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
       // 같은 검색의 다음 쪽은 횟수를 쓰지 않는다.
       const next = toFirmSearchResponse(await Effect.runPromise(searchFirms.execute({ ...input, afterSupplierPartyId: 7701n })));
       if (next.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
-      expect(next.rows.map((row) => [row.supplierPartyId, row.name, row.sameName])).toEqual([["7703", "동원축산유통", false]]);
+      expect(next.rows.map((row) => [row.supplierPartyId, row.name, row.sameName])).toEqual([["7703", "도란축산유통", false]]);
       // 원하지 않은 응답에는 주로 낸 지역 key가 없다 — 그 key를 모르는 옛 web이 그대로 읽는다.
       expect(Object.hasOwn(next.rows[0] ?? {}, "mainArea")).toBe(false);
       expect(Object.hasOwn(next.meta, "mainAreaLineage")).toBe(false);

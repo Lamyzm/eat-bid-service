@@ -24,8 +24,8 @@ describe('업체 화면 주소', () => {
   });
 
   test('업체 찾기는 앞뒤 공백을 걷은 검색어를 query로 싣고, 빈 검색어는 빈 찾기 화면이다', () => {
-    expect(buildFirmSearchRoute({ q: ' 동원 축산 ' })).toBe(
-      '/firms?q=%EB%8F%99%EC%9B%90+%EC%B6%95%EC%82%B0'
+    expect(buildFirmSearchRoute({ q: ' 도란 축산 ' })).toBe(
+      '/firms?q=%EB%8F%84%EB%9E%80+%EC%B6%95%EC%82%B0'
     );
     expect(buildFirmSearchRoute({ q: '  ' })).toBe('/firms');
     expect(buildFirmSearchRoute({ q: '푸드', cursor: '77' })).toBe(

@@ -34,7 +34,7 @@ describe("운영 할 일 공개 계약", () => {
         }] },
         { kind: "follow-up", count: 1, items: [{
           kind: "follow-up",
-          target: { kind: "firm", firm: { supplierPartyId: "9", label: "오뚜기축산", ourCustomers: [{ workspaceId: "12", name: { kind: "unnamed" } }], ourCustomerCount: 1, lastContact: { writtenAt: "2026-12-09T01:00:00Z", channel: "phone" } } },
+          target: { kind: "firm", firm: { supplierPartyId: "9", label: "여우비축산", ourCustomers: [{ workspaceId: "12", name: { kind: "unnamed" } }], ourCustomerCount: 1, lastContact: { writtenAt: "2026-12-09T01:00:00Z", channel: "phone" } } },
           nextContactOn: "2026-12-09",
         }] },
       ],

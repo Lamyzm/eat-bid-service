@@ -34,7 +34,7 @@ function renderDismiss(overrides: Partial<Parameters<typeof DismissNewCustomer>[
   return render(
     <DismissNewCustomer
       workspaceId='42'
-      customerName='청솔푸드'
+      customerName='해들푸드'
       dismissedAt={null}
       today={today}
       align='end'
@@ -55,14 +55,14 @@ describe('새 고객에서 빼기 자리', () => {
     const user = userEvent.setup();
     const screen = renderDismiss();
 
-    await user.click(screen.getByRole('button', { name: '청솔푸드 새 고객에서 빼기' }));
+    await user.click(screen.getByRole('button', { name: '해들푸드 새 고객에서 빼기' }));
     const keep = screen.getByRole('button', { name: '그대로 두기' });
     expect(document.activeElement).toBe(keep);
-    expect(screen.getByRole('group', { name: '청솔푸드' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '해들푸드' })).toBeTruthy();
 
     await user.click(keep);
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: '청솔푸드 새 고객에서 빼기' })
+      screen.getByRole('button', { name: '해들푸드 새 고객에서 빼기' })
     );
     expect(sent).toBe(0);
   });
@@ -71,17 +71,17 @@ describe('새 고객에서 빼기 자리', () => {
     const user = userEvent.setup();
     const screen = renderDismiss();
 
-    await user.click(screen.getByRole('button', { name: '청솔푸드 새 고객에서 빼기' }));
+    await user.click(screen.getByRole('button', { name: '해들푸드 새 고객에서 빼기' }));
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name: '청솔푸드 새 고객에서 빼기' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '해들푸드 새 고객에서 빼기' })).toBeTruthy();
   });
 
   test('빼기 확인을 누르면 명령을 보내고 답이 오면 결과 글로 초점을 옮긴다', async () => {
     const user = userEvent.setup();
     const screen = renderDismiss();
 
-    await user.click(screen.getByRole('button', { name: '청솔푸드 새 고객에서 빼기' }));
-    await user.click(screen.getByRole('button', { name: '빼기 확인 — 청솔푸드' }));
+    await user.click(screen.getByRole('button', { name: '해들푸드 새 고객에서 빼기' }));
+    await user.click(screen.getByRole('button', { name: '빼기 확인 — 해들푸드' }));
     expect(sent).toBe(1);
 
     mutation = {
@@ -94,7 +94,7 @@ describe('새 고객에서 빼기 자리', () => {
     screen.rerender(
       <DismissNewCustomer
         workspaceId='42'
-        customerName='청솔푸드'
+        customerName='해들푸드'
         dismissedAt={null}
         today={today}
         align='end'

@@ -71,9 +71,9 @@ describe("계정 presenter", () => {
 
   test("업체명을 요청하면 원본과 이어진 등록은 관측된 이름을, 이어지지 않은 등록은 null을 싣는다", () => {
     const unobserved = { ...business, registeredBusinessId: 78n, supplier: { kind: "unobserved" as const } };
-    const list = toMyBusinessesResponse({ businesses: [business, unobserved], labels: new Map([[30n, "(주)오뚜기축산"]]) });
+    const list = toMyBusinessesResponse({ businesses: [business, unobserved], labels: new Map([[30n, "(주)여우비축산"]]) });
     expect(businessesSchema.parse(list)).toEqual(list);
-    expect(list.businesses.map((entry) => entry.supplierLabel)).toEqual(["(주)오뚜기축산", null]);
+    expect(list.businesses.map((entry) => entry.supplierLabel)).toEqual(["(주)여우비축산", null]);
     const unnamed = toMyBusinessesResponse({ businesses: [business], labels: new Map() });
     expect(unnamed.businesses[0]?.supplierLabel).toBeNull();
   });

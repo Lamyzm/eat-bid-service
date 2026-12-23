@@ -12,7 +12,7 @@ const BID_SCREEN: EatPageState = {
   screenUrl: 'ep::tm/EPTM300M02.xfdl',
   bidNumber: 'E261204-702470-0',
   signedInFirmCode: '900016',
-  signedInFirmName: '청솔푸드',
+  signedInFirmName: '해들푸드',
   businessNumber: '9000000016',
   bidAbleYn: 'Y',
 };

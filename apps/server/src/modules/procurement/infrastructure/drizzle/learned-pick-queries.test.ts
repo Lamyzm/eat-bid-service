@@ -18,9 +18,9 @@ describe("학습 맞춤 입력 열 비교", () => {
   });
 
   test("값 줄 조회는 한 문장에서 값 mart의 활성 build와 업체 묶음·공고를 묶고 열마다 비교식을 넣는다", () => {
-    const rendered = new PgDialect().sqlToQuery(learnedPickValuesQuery({ supplierPartyIds: [1946n, 1947n], auctionAttemptIds: [11n, 12n] }));
+    const rendered = new PgDialect().sqlToQuery(learnedPickValuesQuery({ supplierPartyIds: [8001n, 8002n], auctionAttemptIds: [11n, 12n] }));
     expect(rendered.params).toContain(LEARNED_PICK_VALUE_MART);
-    expect(rendered.params).toContain("{1946,1947}");
+    expect(rendered.params).toContain("{8001,8002}");
     for (const role of ["eligibility_area", "item", "main_item_restriction", "certification_kind", "announcement_change_kind"]) {
       expect(rendered.params).toContain(role);
     }
