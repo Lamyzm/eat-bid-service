@@ -10,7 +10,7 @@ export interface GroupRest {
   readonly parts: readonly IntakeFeedGroup[];
   /** `done`은 서버에 남은 줄이 없는 것이다. */
   readonly state: 'idle' | 'loading' | 'failed' | 'done';
-  /** 다음 조각을 받는다. 앞에서 실패했으면 그 조각을 다시 받는다. */
+  /** 다음 조각을 받는다. 앞에서 실패했으면 실패한 것부터 다시 받는다. */
   readonly load: () => void;
 }
 
@@ -30,7 +30,10 @@ export function useGroupRest(
     // 묶음이 줄어 이어 읽을 것이 없어지면 앞에 받은 조각도 버린다. 꺼진 조회는 다시 읽지 않아, 빠진 공고가 그대로 남는다.
     parts: opened ? (query.data?.pages.filter((part) => part !== null) ?? []) : [],
     state: stateOf(query),
-    load: () => void (query.data === undefined ? query.refetch() : query.fetchNextPage())
+    load: () =>
+      void (query.data === undefined || query.isRefetchError
+        ? query.refetch()
+        : query.fetchNextPage())
   };
 }
 
