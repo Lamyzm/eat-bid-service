@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
+
 import {
   DEFAULT_RETURN_PATH,
   isAuctionReturn,
@@ -54,8 +56,22 @@ describe('로그인 복귀 경로 검증', () => {
     expect(safeReturnPath('/account')).toBe('/account');
   });
 
+  test('돌아갈 곳이 없으면 대시보드 첫 주소로 간다', () => {
+    expect(DEFAULT_RETURN_PATH).toBe(DASHBOARD_HOME_PATH);
+    expect(returnRoute(undefined)).toBe(DASHBOARD_HOME_PATH);
+  });
+
+  test('랜딩은 로그인 뒤 돌아갈 곳이 아니라서 대시보드 첫 주소로 바꾼다', () => {
+    for (const landing of ['/', '/?utm_source=naver', '/#s-faq', '/.']) {
+      expect([landing, isSameAppReturnPath(landing)]).toEqual([landing, false]);
+      expect([landing, safeReturnPath(landing)]).toEqual([landing, DASHBOARD_HOME_PATH]);
+      expect([landing, returnRoute(landing)]).toEqual([landing, DASHBOARD_HOME_PATH]);
+    }
+  });
+
   test('redirect 대상은 실제 화면으로 좁히고 query는 보존한다', () => {
     expect(returnRoute('/account')).toBe('/account');
+    expect(returnRoute('/results?business=1')).toBe('/results?business=1');
     expect(returnRoute('/today?region=1')).toBe('/today?region=1');
     // 오늘 투찰은 주소의 품목 조건이 곧 즐겨찾기라 로그인 뒤 그 조건 그대로 돌아온다.
     expect(returnRoute('/work?items=육류,가금류')).toBe('/work?items=육류,가금류');
@@ -82,7 +98,9 @@ describe('로그인 복귀 경로 검증', () => {
 
   test('로그인 링크는 검증한 경로만 담는다', () => {
     expect(loginRouteWithReturn('/account')).toBe('/login?next=%2Faccount');
-    expect(loginRouteWithReturn('//evil.example')).toBe('/login?next=%2Ftoday');
+    expect(loginRouteWithReturn('//evil.example')).toBe(
+      `/login?${new URLSearchParams({ next: DASHBOARD_HOME_PATH })}`
+    );
   });
 
   test('설정 링크는 보던 화면을 그대로 이어 나르고 없으면 만들지 않는다', () => {
