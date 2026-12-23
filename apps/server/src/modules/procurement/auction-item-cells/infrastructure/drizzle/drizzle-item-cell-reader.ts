@@ -8,7 +8,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { bidRate, canonicalDecimal, krw, type BidRate, type Money } from "@eatbid/domain";
 
-import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
+import type { EligibilityAreaRecord } from "../../../application/area-analysis-reader";
 import type {
   ItemCellAnchorRecord,
   ItemCellCountsRecord,
@@ -20,13 +20,13 @@ import type {
   OrganizationCountsRecord,
   OrganizationWindow,
 } from "../../application/item-cell-reader";
-import type { MartBuildLineage } from "../../application/mart-build-lineage";
-import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
-import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
-import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte } from "./eligibility-area-sql";
-import { itemAtomCte } from "./open-auction-queries";
-import { observedLabel } from "./postgres-row-values";
+import type { MartBuildLineage } from "../../../application/mart-build-lineage";
+import { latestRevisionOrder } from "../../../../../platform/database/latest-revision-order";
+import { postgresInstant, type AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
+import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
+import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte } from "../../../infrastructure/drizzle/eligibility-area-sql";
+import { itemAtomCte } from "../../../infrastructure/drizzle/open-auction-queries";
+import { observedLabel } from "../../../infrastructure/drizzle/postgres-row-values";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 

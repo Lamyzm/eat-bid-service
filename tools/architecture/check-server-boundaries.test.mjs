@@ -6,22 +6,33 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { inspectServerBoundaries } from "./check-server-boundaries.mjs";
+import { inspectDatabaseHandles } from "./server-boundaries/database-handle.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 const cli = path.join(repositoryRoot, "tools", "architecture", "check-server-boundaries.mjs");
 
-function inspect(files) {
+function withServerSource(files, run) {
   const root = mkdtempSync(path.join(tmpdir(), "eatbid-server-boundaries-"));
   try {
     for (const [relativePath, contents] of Object.entries(files)) {
-      const target = path.join(root, "apps", "server", "src", "modules", relativePath);
+      const target = path.join(root, "apps", "server", "src", relativePath);
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, contents, "utf8");
     }
-    return inspectServerBoundaries({ repoRoot: root });
+    return run(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+/** `files`의 열쇠는 `modules/` 아래 경로다. */
+function inspect(files) {
+  const underModules = Object.fromEntries(Object.entries(files).map(([file, contents]) => [`modules/${file}`, contents]));
+  return withServerSource(underModules, (root) => inspectServerBoundaries({ repoRoot: root }));
+}
+
+function inspectHandles(files) {
+  return withServerSource(files, (root) => inspectDatabaseHandles({ repoRoot: root }).findings);
 }
 
 test("application이 계약의 V1 응답 타입을 import하면 거부한다", () => {
@@ -63,6 +74,38 @@ test("presentation과 테스트 파일은 wire 타입을 당연히 쓰므로 대
   });
   assert.equal(report.inspectedCount, 0);
   assert.deepEqual(report.findings, []);
+});
+
+test("기능 폴더와 shared 개념 폴더의 application도 wire 타입 import를 거부한다", () => {
+  const { findings, inspectedCount } = inspect({
+    "procurement/auction-item-cells/application/a.ts": 'import type { AuctionV1Response } from "@eatbid/contracts";\nexport const x = 1;\n',
+    "procurement/shared/value/application/b.ts": 'import type { AuctionV1Response } from "@eatbid/contracts";\nexport const y = 1;\n',
+    "procurement/auction-item-cells/presentation/http/a.presenter.ts": 'import type { AuctionV1Response } from "@eatbid/contracts";\nexport const z = 1;\n',
+  });
+  assert.equal(inspectedCount, 2);
+  assert.deepEqual(findings.map((item) => item.path), [
+    "apps/server/src/modules/procurement/auction-item-cells/application/a.ts",
+    "apps/server/src/modules/procurement/shared/value/application/b.ts",
+  ]);
+});
+
+test("query builder 토큰은 Nest 모듈 파일만 import한다", () => {
+  const findings = inspectHandles({
+    "modules/procurement/cells/cells.module.ts": 'import { DATABASE } from "../../../platform/database/database.tokens";\nexport const a = DATABASE;\n',
+    "modules/procurement/cells/application/find.ts": 'import { DATABASE } from "../../../../platform/database/database.tokens";\nexport const b = DATABASE;\n',
+    "modules/procurement/cells/presentation/http/cells.controller.ts":
+      'import { CLOCK, DATABASE as db } from "../../../../../platform/database/database.tokens";\nexport const c = [CLOCK, db];\n',
+    "modules/procurement/cells/application/all.ts": 'import * as tokens from "../../../../platform/database/database.tokens";\nexport const d = tokens;\n',
+    "modules/procurement/cells/application/again.ts": 'export { DATABASE } from "../../../../platform/database/database.tokens";\n',
+    "modules/procurement/cells/application/other.ts": 'import { READ_SNAPSHOT } from "../../../../platform/database/database.tokens";\nexport const e = READ_SNAPSHOT;\n',
+    "modules/procurement/cells/application/find.test.ts": 'import { DATABASE } from "../../../../platform/database/database.tokens";\nexport const f = DATABASE;\n',
+  });
+  assert.deepEqual(findings.map((item) => `${item.path}:${item.line}`), [
+    "apps/server/src/modules/procurement/cells/application/again.ts:1",
+    "apps/server/src/modules/procurement/cells/application/all.ts:1",
+    "apps/server/src/modules/procurement/cells/application/find.ts:1",
+    "apps/server/src/modules/procurement/cells/presentation/http/cells.controller.ts:1",
+  ]);
 });
 
 test("저장소 전체에서 Server module 경계 검사가 통과한다", () => {

@@ -116,7 +116,7 @@ describe("DDL package 권한 경계", () => {
       /from\s+["'](?:@eatbid\/db|drizzle-orm|postgres)(?:\/[^"']*)?["']/.test(text(relativePath)));
     expect(databaseImports.every((relativePath) =>
       relativePath.startsWith("apps/server/src/platform/database/")
-      || /^apps\/server\/src\/modules\/[^/]+\/infrastructure\/drizzle\//.test(relativePath)))
+      || /^apps\/server\/src\/modules\/[^/]+\/(?:[^/]+\/){0,2}infrastructure\/drizzle\//.test(relativePath)))
       .toBe(true);
   });
 
