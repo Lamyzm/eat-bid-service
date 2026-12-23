@@ -13,14 +13,16 @@ const VISITORS = [
 ] as const;
 
 /**
- * 낮은 창이다. 붙는 구역은 창 높이만큼만 그려서 좁은 폭보다 낮은 높이에서 먼저 무너진다. 주소 막대가 펴진 휴대폰 셋, 노트북에서 반으로 접은 창,
- * 가로로 든 휴대폰을 둔다.
+ * 낮은 창이다. 붙는 구역은 창 높이만큼만 그려서 좁은 폭보다 낮은 높이에서 먼저 무너진다. 주소 막대가 펴진 휴대폰 셋, 노트북에서 반으로 접은 창과
+ * 아래위로 줄인 창, 가로로 든 휴대폰 둘을 둔다.
  */
 const LOW_WINDOWS = [
   { width: 375, height: 553 },
   { width: 360, height: 640 },
   { width: 390, height: 664 },
   { width: 683, height: 641 },
+  { width: 1024, height: 600 },
+  { width: 667, height: 375 },
   { width: 844, height: 390 }
 ] as const;
 
@@ -222,10 +224,11 @@ for (const { width, height } of LOW_WINDOWS) {
           name,
           expect.arrayContaining([reads])
         ]);
-        // 그림은 단계가 바뀔 때 미끄러져 들어온다. 멎을 때까지 다시 잰다.
-        await expect
-          .poll(async () => [visitor.name, name, await cutDrawings(page, draws)])
-          .toEqual([visitor.name, name, []]);
+        expect([visitor.name, name, await cutDrawings(page, draws)]).toEqual([
+          visitor.name,
+          name,
+          []
+        ]);
       }
       await page.context().close();
     }
