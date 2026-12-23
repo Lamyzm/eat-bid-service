@@ -22,6 +22,10 @@ export function toMyResultPeriodsResponse(record: MyResultPeriodsRecord): MyResu
     fromMonth: record.span.fromMonth,
     throughMonth: record.span.throughMonth,
     ...periodsWire(record),
+    // 달을 고르지 않은 요청이면 key를 싣지 않는다 — 옛 화면이 받던 응답과 같다.
+    ...(record.daysOfMonth === null
+      ? {}
+      : { daysOfMonth: { month: record.daysOfMonth.month, days: record.daysOfMonth.days.map(({ day, figures }) => ({ day, figures: figuresWire(figures) })) } }),
     reports: record.reports.map(({ month, report }) => ({ month, report: { kind: report } })),
     businesses: record.businesses.map((business) => ({
       businessId: bigintText(business.registeredBusinessId),

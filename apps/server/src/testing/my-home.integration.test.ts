@@ -1,13 +1,14 @@
 // docker PostgreSQL이 필요한 통합 테스트다. `own-bid.fixture.ts`의 9월 회차 위에 개찰 시각·eaT 낙찰 결정·결과가 처음 실린 시각을 얹는다.
 // 여기서만 확인되는 것은 SQL이다 — 홈 줄 SQL(`homeRosterFactsQuery`)이 결과 장부 SQL과 같은 줄·같은 결과 말을 내고, 순위·명단 줄 수·결과가
-// 처음 실린 시각을 읽는지, 그리고 홈 머리 증거 숫자가 같은 기간 결과 화면 기간 집계와 같은지(#1178).
+// 처음 실린 시각·품목·낙찰 업체·하한을 읽는지, 그리고 홈 이번 달 숫자가 같은 달 결과 화면 기간 집계와 같은지(#1178, #1240).
 import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
-import { myHomeV1ResponseSchema, myResultPeriodsV1ResponseSchema } from "@eatbid/contracts";
+import { myHomeV2ResponseSchema, myResultPeriodsV1ResponseSchema } from "@eatbid/contracts";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
+import { DrizzleReadinessReader } from "../modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzleResultSeenCursorStore } from "../modules/account/infrastructure/drizzle/drizzle-result-seen-cursor-store";
 import { ledgerResultOf } from "../modules/procurement/application/auction-ledger-row";
@@ -16,20 +17,19 @@ import { GetMyResultPeriods } from "../modules/procurement/application/get-my-re
 import { myAuctionLedgerResultOf } from "../modules/procurement/application/my-auction-ledger-result";
 import { MyResultTallyReader } from "../modules/procurement/application/my-result-tallies";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
-import { DrizzleBusinessAreaReader } from "../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { DrizzleMyAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleMyHomeReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
-import { DrizzleOpenAuctionReader } from "../modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleReplayValueReader } from "../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
 import { DrizzleResultPeriodReader } from "../modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
 import { DrizzleValueCheckScoreReader } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import { toMyHomeResponse } from "../modules/procurement/presentation/http/my-home.presenter";
 import { toMyResultPeriodsResponse } from "../modules/procurement/presentation/http/my-result-periods.presenter";
+import { kstMonth } from "../modules/procurement/domain/kst-month";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { ACTIVE_BUILD_ID, MY_SUPPLIER_PARTY_ID, myBusinessNumber, seedOwnBid } from "../../fixtures/own-bid.fixture";
 
-/** 2026-10-05 12:00 KST다. 증거 기간은 6~9월이라 픽스처의 9월 회차가 모두 들어간다. */
+/** 2026-10-05 12:00 KST다. 놓쳤지만 eatbid면 낙찰은 2025-11~2026-10이라 픽스처의 9월 회차가 모두 들어간다. */
 const NOW = Temporal.Instant.from("2026-10-05T03:00:00Z");
 
 /**
@@ -94,29 +94,37 @@ describe("홈 집계 PostgreSQL 읽기", () => {
         expect(fact.rosterSize !== null).toBe(ledger.rosterObserved);
       }
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8104n)?.ownRank).not.toBeNull();
+      // 낙찰 업체는 eaT 낙찰 결정의 업체다. 8106은 다른 업체(7702)가 결정됐다.
+      expect(homeFacts.find((fact) => fact.auctionAttemptId === 8104n)?.winner?.supplierPartyId).toBe(7701n);
+      expect(homeFacts.find((fact) => fact.auctionAttemptId === 8106n)?.winner?.supplierPartyId).toBe(7702n);
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8101n)?.resultVisibleAt?.toString()).toBe("2026-09-05T06:00:00Z");
 
       const tallies = new MyResultTallyReader(new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, new DrizzleResultPeriodReader(), replay);
-      const home = new GetMyHome(snapshot, tallies, new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), homeRows, ledgerRows, replay, new DrizzleBusinessAreaReader(database as unknown as AccountDatabase),
-        new DrizzleOpenAuctionReader(database), new DrizzleResultSeenCursorStore(database as unknown as AccountDatabase), clock);
-      const response = myHomeV1ResponseSchema.parse(toMyHomeResponse(await Effect.runPromise(
+      const home = new GetMyHome(snapshot, tallies, new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), homeRows, ledgerRows, replay,
+        new DrizzleResultSeenCursorStore(database as unknown as AccountDatabase), new DrizzleReadinessReader(database as unknown as AccountDatabase), clock);
+      const response = myHomeV2ResponseSchema.parse(toMyHomeResponse(await Effect.runPromise(
         home.execute({ workspaceId: workspace.workspaceId, principalId, businessIds: null }),
       )));
       const periods = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(await Effect.runPromise(
-        new GetMyResultPeriods(snapshot, tallies, clock).execute({ workspaceId: workspace.workspaceId, businessIds: null }),
+        new GetMyResultPeriods(snapshot, tallies, clock).execute({ workspaceId: workspace.workspaceId, businessIds: null, daysOfMonth: kstMonth("2026-09") }),
       )));
 
-      if (response.evidence.kind !== "counted" || response.monthly.kind !== "counted") throw new Error("숫자가 있어야 한다");
-      expect(`${response.evidence.fromMonth}~${response.evidence.throughMonth}`).toBe("2026-06~2026-09");
-      // 6~8월은 0건이라 증거 숫자는 결과 화면 9월 숫자와 같다.
-      const september = periods.months.find((row) => row.month === "2026-09")!.figures;
-      expect(response.evidence.figures).toEqual(september);
-      for (const row of response.monthly.months) expect(row.figures).toEqual(periods.months.find((each) => each.month === row.month)!.figures);
       // 손으로 다시 센 9월: 8104 낙찰(결정), 8101·8106 하한 미달, 8105·8108·8109 유찰. 재생 성적 build가 없어 eatbid 값은 없음이다.
-      expect(response.evidence.figures).toEqual({
-        entered: 6, won: 1, aboveFloor: 0, belowFloor: 2, failed: 3, unknown: 0, rosterPending: 0, replay: { kind: "none" },
-      });
-      expect(response.replayWins).toEqual({ kind: "no-replay", fromMonth: "2026-06", throughMonth: "2026-09" });
+      const september = periods.months.find((row) => row.month === "2026-09")!.figures;
+      expect(september).toEqual({ entered: 6, won: 1, aboveFloor: 0, belowFloor: 2, failed: 3, unknown: 0, rosterPending: 0, replay: { kind: "none" } });
+      // 날짜별 숫자를 더하면 그 달 숫자다 — 홈 `이번 달 낙찰`의 날짜 머리를 지난달로 넘길 때 같은 셈이다.
+      const days = periods.daysOfMonth?.days ?? [];
+      expect(days.reduce((sum, day) => sum + day.figures.entered, 0)).toBe(6);
+      expect(days.reduce((sum, day) => sum + day.figures.won, 0)).toBe(1);
+      // 10월은 아직 개찰한 공고가 없어 홈 이번 달 칸이 비고, 결과 화면 10월도 0건이다.
+      expect(response.thisMonth).toEqual({ kind: "empty", month: "2026-10" });
+      expect(periods.months.find((row) => row.month === "2026-10")!.figures.entered).toBe(0);
+      // 홈 줄의 하한은 장부 SQL이 읽은 하한율·예정가격에서 옮긴다.
+      const floored = homeFacts.find((fact) => fact.auctionAttemptId === 8104n)!;
+      expect(floored.floorRate).not.toBeNull();
+      expect(response.replayWins).toEqual({ kind: "no-replay", fromMonth: "2025-11", throughMonth: "2026-10" });
+      // 확장 관측이 없는 계정이라 사업장은 연결 전이다.
+      expect(response.businesses.map((business) => business.extensionConnectedAt)).toEqual([null]);
       // 한 번도 확인하지 않은 사람이고 오늘 나온 결과가 없어 개찰 없는 날이다.
       expect(response.situation).toEqual({ kind: "no-opening" });
       expect(response.basis.roundSummaryBuildId).toBe(ACTIVE_BUILD_ID.toString());

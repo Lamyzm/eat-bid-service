@@ -51,6 +51,8 @@ export type FactRow = Readonly<{
   award_rate: string | null;
   winner_party_id: string | bigint | null;
   winner_label: string | null;
+  /** 회차 요약을 읽는 장부 SQL만 싣는다. */
+  item_label?: string | null;
   /** 장부 사실 SQL만 싣는다. 같은 회차 조각을 쓰는 지도·심화 분석 SQL에는 없다. */
   award_method_code_value_id?: string | bigint | null;
 }>;
@@ -177,7 +179,7 @@ export function ledgerRoundsCte(
              ${organizationLabelSql(sql`summary.organization_id`)} as organization_label,
              revision.display_bid_no, revision.title,
              summary.base_amount, summary.planned_amount, summary.currency, summary.floor_rate,
-             summary.award_method_code_value_id,
+             summary.award_method_code_value_id, summary.item_label,
              -- 명단 블록을 관측하지 못한 revision은 줄 수가 null이다. 0곳과 모름을 가른다.
              revision.roster_submission_count is not null as roster_observed,
              roster.bidder_count, roster.lowest_valid_rate, roster.valid_supplier_count,
@@ -322,6 +324,7 @@ export function roundFactOf(
     soloBid: soloBidOf(row.solo_bid_code),
     awardDecision: awardDecisionOf(row),
     ...(withWinner ? { winnerParty: winnerPartyOf(row) } : {}),
+    ...(row.item_label === undefined ? {} : { itemLabel: observedLabel(row.item_label) }),
   };
 }
 
