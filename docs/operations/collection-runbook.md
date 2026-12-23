@@ -780,52 +780,92 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 
 1. **배포와 기본값.** `eat-v8`을 아는 이미지와 마이그레이션이 나간 것을 §2.1의 1번 명령으로 확인한다. 그 뒤 별도 커밋으로
    `infra/base/workflows/workflow-template.yaml`의 `parser-version`을 `eat-v8`로 올리고 `infra/tests/test_workflow_contract.py`의 assert를 함께
-   고친다. 이미지보다 먼저 올리면 `unknown-parser-version`으로 멈춘다(EAT-95).
-2. **새 공고 확인(읽기 전용).** 기본값을 바꾼 다음 날, 개찰이 끝난 공고에서 채움률과 늦은 정도를 본다. 원천 전수에서는 100% 채워져 있었다. 낙찰까지 난
+   고친다. 이미지보다 먼저 올리면 `unknown-parser-version`으로 멈춘다(EAT-95). 마이그레이션은 이미지보다 늦게 끝날 수 있다. 이미지가 먼저 나가고
+   마이그레이션 Job이 그 뒤에 돌며, 그 사이에는 새 열에 쓰는 투영이 실패한다. 아래가 두 줄을 돌려줄 때만 기본값을 올린다.
+
+   ```sql
+   select table_name, column_name from information_schema.columns
+    where table_schema = 'core' and table_name = 'auction_revision' and column_name in ('posted_at', 'actual_opened_at');
+   ```
+
+   **기본값을 올리면 `replay-advance`(§4.9)도 `eat-v8`로 돈다.** 막힌 창이 있으면 네 시간 안에 그 창의 관측이 승인 없이 `eat-v8`로 한 번 다시
+   읽힌다. 3번의 승인과 별개로 일어나는 정상 동작이고, 그렇게 읽힌 공고는 4번의 수에서 빠진다.
+2. **새 공고 확인(읽기 전용).** 기본값을 바꾼 다음 날, `eat-v8`로 읽은 공고에서 채움률과 늦은 정도를 본다. 원천 전수에서는 100% 채워져 있었다. 낙찰까지 난
    공고의 채움률이 99%보다 낮으면 정규화 로그에서 `tolerated-out-of-contract-field`와 `RL_OPNG_HR`을 찾아 어떤 꼴이 왔는지 먼저 본다.
+   `parser_version`으로 거르지 않으면 `eat-v7`로 읽은 공고가 섞여 채움률이 낮게 나온다.
 
    ```sql
    begin read only;
    set local statement_timeout = '60s';
    with latest as (
-     select distinct on (r.auction_attempt_id) r.auction_attempt_id, r.opened_at, r.actual_opened_at, r.source_status
+     select distinct on (r.auction_attempt_id) r.auction_attempt_id, r.normalized_record_id, r.opened_at, r.actual_opened_at, r.source_status
        from core.auction_revision r
-      where r.opened_at >= now() - interval '2 days' and r.opened_at < now() - interval '3 hours'
+      where r.opened_at >= now() - interval '2 days' and r.opened_at < now() + interval '7 days'
       order by r.auction_attempt_id, r.observation_id desc, r.auction_revision_id desc
    )
-   select source_status, count(*) as notices, count(actual_opened_at) as observed,
-          percentile_cont(0.5) within group (order by actual_opened_at - opened_at) as median_delay,
-          count(*) filter (where actual_opened_at < opened_at) as earlier_than_scheduled
-     from latest group by 1 order by 2 desc;
+   select latest.opened_at < now() - interval '3 hours' as opened, source_status, count(*) as notices,
+          count(actual_opened_at) as observed,
+          percentile_cont(0.5) within group (order by actual_opened_at - latest.opened_at) as median_delay,
+          count(*) filter (where actual_opened_at < latest.opened_at) as earlier_than_scheduled
+     from latest join ingest.normalized_record n using (normalized_record_id)
+    where n.parser_version = 'eat-v8'
+    group by 1, 2 order by 1 desc, 3 desc;
    rollback;
    ```
 
-   개찰 전 공고에도 값이 있으면 그 값의 뜻부터 확인한다. 우리가 가진 원문 전수는 모두 끝난 공고라 개찰 전의 꼴은 이때 처음 본다. 개찰 전 값을 화면에
-   쓰지 않는다.
+   `opened`가 거짓인 줄이 개찰 전 공고다. 여기에 값이 있으면 그 값의 뜻부터 확인한다. 우리가 가진 원문 전수는 모두 끝난 공고라 개찰 전의 꼴은 이때
+   처음 본다. 뜻을 확인하기 전에는 개찰 전 값을 화면에 쓰지 않는다.
 3. **다시 읽기는 제품 소유자가 승인한 뒤에만 낸다.** #496은 2026-12-10에 보류됐고(DB 약 3.2GB 증가, 12~16시간) 이 절이 그 보류를 풀지 않는다.
    승인을 받으면 [#496 댓글의 계획](https://github.com/Lamyzm/eat-bid-service/issues/496#issuecomment-7572458482)을 그대로 쓰되 제출 함수의
    `parser-version` 값만 `eat-v6`에서 **`eat-v8`**로 바꾼다. release 13개, 밤 00:37 시작, 동시 3개, 시험 release `d3c541c1` 먼저라는 순서는 같다.
-4. **나머지 구간은 공고마다 최신 상세 관측 하나로 묶는다.** #496의 13개 release가 덮는 공고는 `posted_at`과 `actual_opened_at`도 함께 채워지므로 다시
-   내지 않는다. 그 밖의 공고 가운데 어디까지 다시 읽을지는 승인할 때 정한다. 개찰 다시 보기가 보여 줄 가장 이른 날짜부터면 충분하고, 그 전 공고는 실제
-   개찰 시각을 비워 둔다. 낼 공고 수와 관측 id는 아래로 센다. 가장 이른 날짜만 바꾼다.
+4. **나머지 구간은 공고마다 최신 상세 관측 하나를 release별로 묶는다.** #496의 13개 release가 덮는 공고는 `posted_at`과 `actual_opened_at`도 함께
+   채워지므로 다시 내지 않는다. 그 밖의 공고 가운데 어디까지 다시 읽을지는 승인할 때 정한다. 개찰 다시 보기가 보여 줄 가장 이른 날짜부터면 충분하고,
+   그 전 공고는 실제 개찰 시각을 비워 둔다. `replay-pipeline`은 workflow 하나에 `source-release-id` 하나만 받으므로 release 수가 곧 workflow 수다.
+   먼저 아래로 달마다 낼 공고와 release를 센다. 가장 이른 날짜만 바꾼다.
 
    ```sql
    begin read only;
    set local statement_timeout = '300s';
    with latest as (
-     select distinct on (r.auction_attempt_id) r.auction_attempt_id, r.observation_id, r.opened_at, r.actual_opened_at
+     select distinct on (r.auction_attempt_id) r.auction_attempt_id, r.observation_id, r.normalized_record_id, r.opened_at
        from core.auction_revision r
       where r.opened_at >= '2026-08-31 15:00:00+00' and r.opened_at < now()
       order by r.auction_attempt_id, r.observation_id desc, r.auction_revision_id desc
+   ), pending as (
+     select latest.opened_at, latest.observation_id
+       from latest join ingest.normalized_record n using (normalized_record_id)
+      where n.parser_version <> 'eat-v8'
+   ), placed as (
+     select distinct on (pending.observation_id) pending.observation_id, member.source_release_id
+       from pending
+       join ingest.source_release_observation member using (observation_id)
+       join ingest.source_release release using (source_release_id)
+      where release.status = 'sealed'
+      order by pending.observation_id, release.sealed_at, member.source_release_id
    )
-   select to_char(opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as month, count(*) as notices,
-          count(*) filter (where actual_opened_at is null) as to_replay
-     from latest group by 1 order by 1;
+   select to_char(pending.opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as month, count(*) as to_replay,
+          count(placed.source_release_id) as in_sealed_release, count(distinct placed.source_release_id) as workflows
+     from pending left join placed using (observation_id)
+    group by 1 order by 1;
    rollback;
    ```
 
+   **정시 수집 구간은 이 방법으로 내지 못할 수 있다.** 백필은 한 달이 release 하나지만 정시 수집은 회차마다 release가 하나다. 그래서 2026-09 이후 달은
+   공고 수에 비해 `workflows`가 훨씬 클 것으로 본다(2026-12-24에 운영 DB에 연결되지 않아 세지 못했다). 한 밤에 손으로 낼 수 있는 수가 아니면 내지
+   말고, 여러 release의 관측을 한 번에 받는 재처리 진입점을 먼저 만든다.
+
+   낼 수 있는 수면 위 SQL의 마지막 `select`만 아래로 바꿔 release마다 `observation-ids-json`에 넣을 값을 만든다. workflow 파라미터 하나는 128KiB를
+   넘지 못한다. `bytes`가 120,000을 넘는 release는 목록을 비워 release 전체로 내고(EAT-274), 나머지는 나온 목록을 그대로 넣는다.
+
+   ```sql
+   select source_release_id, count(*) as to_replay, octet_length(json_agg(observation_id)::text) as bytes,
+          json_agg(observation_id order by observation_id) as observation_ids_json
+     from placed group by 1 order by 2 desc;
+   ```
+
 5. **잠금과 순서.** `replay-pipeline`은 발행 mutex와 수집 semaphore를 잡지 않아 정시 수집은 그대로 돈다(ADR 0070). 배포나 Argo sync 중에는 내지
-   않는다. 예비가격 후보 옮기기(§4.15)는 다시 읽기가 끝난 뒤에 낸다. 다시 읽은 개정본의 후보는 투영이 바로 넣으므로 옮길 것이 없고, 두 일이 같은
-   개정본에서 부딪히지도 않는다.
-6. **다시 읽은 뒤 확인.** 4번의 SQL에서 다시 낸 달의 `to_replay`가 0에 가까운지 보고, #496 댓글의 월별 채움률 SQL로 품목 코드도 함께 확인한다. mart는
-   따로 부르지 않는다. 다음 `history-marts`가 최신 해석을 따른다.
+   않는다. 예비가격 후보를 옮기는 일(#1293)이 남아 있으면 다시 읽기가 끝난 뒤에 낸다. 다시 읽은 개정본의 후보는 투영이 바로 넣으므로 옮길 것이 없고, 두
+   일이 같은 개정본에서 부딪히지도 않는다.
+6. **다시 읽은 뒤 확인.** 4번의 첫 SQL에서 다시 낸 달의 `to_replay`가 0에 가까운지 보고, #496 댓글의 월별 채움률 SQL로 품목 코드도 함께 확인한다. 0이 되지
+   않은 공고는 격리되었거나 발행에서 제외된 것이다(§4.10). `actual_opened_at`이 빈 공고 수로 세지 않는다. `eat-v8`로 읽었는데 원문에 값이 없는 공고도
+   비어 있기 때문이다. mart는 따로 부르지 않는다. 다음 `history-marts`가 최신 해석을 따른다.

@@ -76,6 +76,9 @@ _POSTED_AT_PARSER_VERSIONS = frozenset({"eat-v7", "eat-v8"})
 # 묶는다. eat-v7은 이미 배포돼 정시 수집이 그 이름으로 payload를 봉인하고 있어 고칠 수 없다(#1311).
 _ACTUAL_OPENING_PARSER_VERSIONS = frozenset({"eat-v8"})
 _ITEM_WORDING_PARSER_VERSIONS = frozenset({"eat-v8"})
+# 실제 개찰 시각으로 받아들이는 연도다. 원천이 시각 없음을 `00010101…`이나 `99991231…` 같은 채움 값으로 적으면 꼴은 맞아서 그대로
+# 저장되고, 화면은 그것을 실제로 연 순간으로 그린다. eaT가 돌아간 기간보다 넉넉하게 잡는다.
+_ACTUAL_OPENING_YEARS = range(2000, 2100)
 
 
 class EatDetailValidationError(ValueError):
@@ -213,12 +216,19 @@ def _actual_opened_at(info: Mapping[str, str], *, notes: list[str]) -> str | Non
     정상이라면 공고마다 경고가 쌓이기 때문이다. 꼴이 다른 값은 null로 두고 사유를 남긴다. 예정 시각 `OPNG_DT`와 달리 공고의
     정체성·마감·정산 어디에도 쓰지 않는 값이라, 이 칸 하나로 회차 전체의 발행을 멈출 이유가 없다(ADR 0056 결정 3).
     예정 시각으로 대신 채우지도 않는다. 그러면 "예정대로 열렸다"는 없는 관측이 생긴다(AGENTS 3).
+
+    `OverflowError`도 잡는다. `0001-01-01 00:00`은 UTC로 옮기면 표현할 수 있는 날짜 밖이고, 이 예외는 `ValueError`가 아니라서
+    격리로도 처리되지 않고 정규화 전체를 멈춘다.
     """
     try:
-        return canonical_instant_text(info, "RL_OPNG_HR", "%Y%m%d%H%M%S", exact=True)
-    except ValueError as error:
-        notes.append(f"actual opening time was not carried: {error}")
+        text = canonical_instant_text(info, "RL_OPNG_HR", "%Y%m%d%H%M%S", exact=True)
+    except (ValueError, OverflowError) as error:
+        notes.append(f"RL_OPNG_HR was not carried: {error}")
         return None
+    if text is not None and int(text[:4]) not in _ACTUAL_OPENING_YEARS:
+        notes.append(f"RL_OPNG_HR was not carried: placeholder year {text[:4]}")
+        return None
+    return text
 
 
 def _money_fields(row: Mapping[str, str], field: str) -> dict[str, str] | None:

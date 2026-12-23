@@ -906,6 +906,7 @@ replay_candidate_parameters(args.as_of),
                 projection_repository=self._projection,
                 store=self._store,
             ),
+            on_tolerated=_log_tolerated,
         )
 
     def capture_reference(self, args: argparse.Namespace) -> Any:

@@ -335,8 +335,9 @@ _EAT_V7_BID_LIST_PAGE = replace(_EAT_V1_BID_LIST, parser_version="eat-v7")
 # eat-v8은 eat-v7과 같은 응답을 읽되 `ds_info.RL_OPNG_HR`(실제 개찰 시각, 17자리)를 `auction.v2` 계약의 가산 optional 필드
 # `schedule.actualOpenedAt`에, 품목 내역 `ds_itemList.MLFD_CLASS_NM`과 공동구매 학교 줄 `ds_schList.ITEM_GB_NM`의 글자를 가산
 # optional 블록 `itemWording`에 싣는다(#1311, ADR 0135 결정 7). eat-v7은 이미 배포돼 정시 수집이 그 이름으로 payload를 봉인하고
-# 있으므로 고치지 않고 이름을 더한다. 두 dataset은 파서가 읽는 열만 적는다. 품의가 없는 공고(3.7%)와 공동구매가 아닌
-# 공고(96.3%)에는 dataset 자체가 없고 개찰 전 공고에는 실제 개찰 시각이 없을 수 있으므로 `required`는 그대로다.
+# 있으므로 고치지 않고 이름을 더한다. 두 dataset은 파서가 읽는 열만 적는다. 품목 내역은 공고의 3.7%에 dataset
+# 자체가 없고 43.2%에는 dataset만 있고 줄이 없다. 학교 줄은 공동구매가 아닌 96.3%에 없다. 개찰 전 공고에는 실제 개찰 시각이 없을 수 있다. 그래서
+# `required`는 그대로다.
 _EAT_V8_BID_DETAIL = replace(
     _EAT_V7_BID_DETAIL,
     parser_version="eat-v8",

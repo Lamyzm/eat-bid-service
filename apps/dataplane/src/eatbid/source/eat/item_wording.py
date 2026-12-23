@@ -8,8 +8,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Final
+from typing import Final
 
+from eatbid.generated.ingestion_v2 import (
+    GroupPurchaseItemLabel,
+    NormalizedItemWording,
+    PurchaseLineLabel,
+)
 from eatbid.source.eat.xml import ParsedNexacro
 
 # 정규화 계약(`NormalizedItemWording`)이 정한 글자 길이와 개수의 상한이다.
@@ -17,12 +22,20 @@ _MAX_LABEL_LENGTH: Final = 512
 _MAX_LABELS: Final = 512
 
 
-def parse_item_wording(parsed: ParsedNexacro, *, notes: list[str]) -> dict[str, Any]:
+def parse_item_wording(
+    parsed: ParsedNexacro, *, notes: list[str]
+) -> NormalizedItemWording:
     """두 칸의 글자를 계약 모양으로 싣는다. dataset이 없거나 칸이 비면 빈 목록이며 그것은 "보았으나 없음"이다."""
-    return {
-        "purchase_line_labels": _distinct_labels(parsed, "ds_itemList", "MLFD_CLASS_NM", notes),
-        "group_purchase_item_labels": _distinct_labels(parsed, "ds_schList", "ITEM_GB_NM", notes),
-    }
+    return NormalizedItemWording(
+        purchase_line_labels=[
+            PurchaseLineLabel(label)
+            for label in _distinct_labels(parsed, "ds_itemList", "MLFD_CLASS_NM", notes)
+        ],
+        group_purchase_item_labels=[
+            GroupPurchaseItemLabel(label)
+            for label in _distinct_labels(parsed, "ds_schList", "ITEM_GB_NM", notes)
+        ],
+    )
 
 
 def _distinct_labels(
