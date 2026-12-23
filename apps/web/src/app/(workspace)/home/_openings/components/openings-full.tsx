@@ -34,14 +34,13 @@ function TodayFull({
   const [pickedId, setPickedId] = useState<string | null>(null);
   // 펼친 채로 하루가 바뀌면 고른 시도에 개찰이 없을 수 있다. 그때는 전국으로 돌아간다.
   const picked = sidos.find(({ id }) => id === pickedId) ?? null;
-  const pick = (id: string) => setPickedId(id === picked?.id ? null : id);
   return (
     <TileFull>
       <MapSide hint={mapHint(picked?.name ?? null)} unknownRegionCount={unknownRegionCount}>
         <div data-slot='openings-top'>
-          <TopSidoPicker sidos={sidos} picked={picked?.id ?? null} onPick={pick} />
+          <TopSidoPicker sidos={sidos} picked={picked?.id ?? null} onPick={setPickedId} />
         </div>
-        <SidoPicker sidos={sidos} picked={picked?.id ?? null} onPick={pick} />
+        <SidoPicker sidos={sidos} picked={picked?.id ?? null} onPick={setPickedId} />
       </MapSide>
       <ResultsSheet sidos={sidos} picked={picked} onPick={setPickedId} />
     </TileFull>

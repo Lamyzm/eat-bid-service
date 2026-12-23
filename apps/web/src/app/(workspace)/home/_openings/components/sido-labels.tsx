@@ -6,18 +6,18 @@ export function SidoLabels({
   sidos,
   picked = null,
   focused = null,
-  onPick
+  onPress
 }: {
   readonly sidos: readonly SidoCount[];
   readonly picked?: string | null;
   /** 키보드 초점이 있는 시도다. 도형의 초점 고리는 이름표에 가릴 수 있어 이름표에도 그린다. */
   readonly focused?: string | null;
   /** 고르는 지도일 때만 준다. */
-  readonly onPick?: (sido: string) => void;
+  readonly onPress?: (sido: string) => void;
 }) {
   return (
     // 이름과 건수는 지도 단추나 옆의 목록이 이미 말한다. 이름표를 누르는 것은 마우스와 손가락의 지름길이고 키보드는 지도 단추를 쓴다.
-    <div aria-hidden data-slot='openings-map-labels' data-pickable={onPick ? '' : undefined}>
+    <div aria-hidden data-slot='openings-map-labels' data-pickable={onPress ? '' : undefined}>
       {sidoLabels(sidos, picked).map(({ id, name, count, left, top, major, fits }) => (
         <span
           key={id}
@@ -26,7 +26,7 @@ export function SidoLabels({
           data-focused={id === focused || undefined}
           data-fits={fits.join(' ')}
           style={{ left: `${left}%`, top: `${top}%` }}
-          onClick={onPick && (() => onPick(id))}
+          onClick={onPress && (() => onPress(id))}
         >
           {name}
           <b>{count}</b>

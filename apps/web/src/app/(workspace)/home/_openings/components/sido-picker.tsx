@@ -17,15 +17,17 @@ export function SidoPicker({
 }: {
   readonly sidos: readonly SidoCount[];
   readonly picked: string | null;
-  readonly onPick: (sido: string) => void;
+  /** 이미 고른 시도를 다시 누르면 `null`이다. */
+  readonly onPick: (sido: string | null) => void;
 }) {
   const [focused, setFocused] = useState<string | null>(null);
+  const press = (sido: string) => onPick(sido === picked ? null : sido);
   return (
     <div data-slot='openings-map-frame'>
       <SidoMap
         label='지역 고르기'
         selected={picked}
-        onSelect={onPick}
+        onSelect={press}
         onKeyboardFocus={setFocused}
         restClassName={REST_FILL}
         items={sidos.map(({ id, name, count, shapeKeys, step }) => ({
@@ -35,7 +37,7 @@ export function SidoPicker({
           label: `${name} ${formatCount(count)}`
         }))}
       />
-      <SidoLabels sidos={sidos} picked={picked} focused={focused} onPick={onPick} />
+      <SidoLabels sidos={sidos} picked={picked} focused={focused} onPress={press} />
     </div>
   );
 }

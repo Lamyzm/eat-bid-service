@@ -13,7 +13,8 @@ export function TopSidoPicker({
 }: {
   readonly sidos: readonly SidoCount[];
   readonly picked: string | null;
-  readonly onPick: (sido: string) => void;
+  /** 이미 고른 시도를 다시 누르면 `null`이다. */
+  readonly onPick: (sido: string | null) => void;
 }) {
   return (
     <ToggleGroup
@@ -21,10 +22,7 @@ export function TopSidoPicker({
       aria-label='공고가 많은 지역'
       className='w-full gap-0.5'
       value={picked === null ? [] : [picked]}
-      onValueChange={([next]) => {
-        const sido = next ?? picked;
-        if (sido !== null) onPick(sido);
-      }}
+      onValueChange={([next]) => onPick(next ?? null)}
     >
       {topSidos(sidos).map(({ id, name, count }) => (
         <ToggleGroupItem
