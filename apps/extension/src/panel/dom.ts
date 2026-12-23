@@ -17,7 +17,7 @@ export function element<Tag extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * 단추다. `testId`는 시험만 쓰는 이름이 아니다 — 다시 그린 뒤 초점을 돌려줄 단추를 이 이름으로 찾으므로(`render.ts`의 `giveFocusBack`) 빼면
+ * 단추다. `testId`는 시험만 쓰는 이름이 아니다 — 다시 그린 뒤 초점을 돌려줄 단추를 이 이름으로 찾으므로(`focus.ts`의 `giveFocusBack`) 빼면
  * 키보드 초점이 사라진다.
  */
 export function button(document: Document, children: Children, onClick: () => void, className: string, testId: string): HTMLButtonElement {

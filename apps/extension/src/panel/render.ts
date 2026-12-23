@@ -7,6 +7,7 @@ import { CUSTOMER_STATES, customerStateCopy, type HelpAnchor } from '@eatbid/sta
 
 import type { FillOrder, PanelBody, PanelView, UpdateProgress } from '../judge/panel-view';
 import { button, element, outIcon, type Children } from './dom';
+import { giveFocusBack, rememberFocus } from './focus';
 import { modelsCard } from './models-card';
 import { goLink, noticeCard } from './notice-card';
 import { toParticle } from './particle';
@@ -158,36 +159,6 @@ function foot(document: Document, view: PanelView, act: PanelActions): HTMLEleme
   ]);
 }
 
-/** 초점이 있거나 돌려받기로 한 부품의 이름이다. 사용자가 다른 부품으로 옮겼으면 그쪽을 따른다. */
-function wantedFocus(root: HTMLElement): string | undefined {
-  const active = root.ownerDocument.activeElement;
-  if (active === null || active === root.ownerDocument.body) return root.dataset.focusWanted;
-  return root.contains(active) ? (active as HTMLElement).dataset.testid : undefined;
-}
-
-/**
- * 다시 그리며 사라진 초점을 새로 그린 같은 부품에 돌려준다. 부품이 잠깐 없는 화면(불러오는 중)이면 다시 생길 때까지 기억만 한다. 패널이
- * 초점을 갖지 않은 동안에도 기억만 한다 — 사장님이 eaT 칸에 치는 사이 패널이 다시 그려져도 초점을 가져오지 않는다.
- */
-export function giveFocusBack(root: Element): void {
-  const { dataset, ownerDocument } = root as HTMLElement;
-  if (dataset.focusWanted === undefined || !ownerDocument.hasFocus()) return;
-  const target = root.querySelector<HTMLElement>(`[data-testid="${dataset.focusWanted}"]:not(:disabled)`);
-  if (target === null) return;
-  delete dataset.focusWanted;
-  target.focus({ preventScroll: true });
-}
-
-const VALUE_BUTTONS: ReadonlySet<string | undefined> = new Set(['panel-fill', 'panel-copy']);
-
-/** 공고가 바뀌면 앞 공고의 넣기·복사에 있던 초점은 버린다. 돌려주면 누르지 않은 공고의 넣기가 Enter 한 번 앞에 놓인다. */
-export function dropValueFocus(root: Element): void {
-  const element = root as HTMLElement;
-  if (!VALUE_BUTTONS.has(wantedFocus(element))) return;
-  delete element.dataset.focusWanted;
-  (element.ownerDocument.activeElement as HTMLElement | null)?.blur();
-}
-
 export function renderPanel(root: Element, view: PanelView, act: PanelActions): void {
   const document = root.ownerDocument;
   // 사실이 바뀔 때마다 통째로 다시 그린다. 사장님이 펼쳐 둔 모델 목록은 펼친 채로 남긴다 — 사업장이 바뀌는 사이 목록 없는 상태(불러오는
@@ -204,9 +175,7 @@ export function renderPanel(root: Element, view: PanelView, act: PanelActions): 
   ];
   const main = element(document, 'main', { testId: 'panel-body' }, parts);
   main.dataset.state = view.body.kind;
-  const wanted = wantedFocus(rootElement);
-  if (wanted === undefined) delete rootElement.dataset.focusWanted;
-  else rootElement.dataset.focusWanted = wanted;
+  rememberFocus(root);
   root.replaceChildren(...[main, foot(document, view, act)].filter((node): node is HTMLElement => node !== null));
   giveFocusBack(root);
 }

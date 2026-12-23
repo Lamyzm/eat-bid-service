@@ -230,6 +230,54 @@ test('다른 공고로 옮기면 앞 공고의 넣기에 있던 초점을 새 �
   await eat.close();
 });
 
+test('같은 공고라도 사업장이 바뀌면 앞 사업장의 넣은 결과와 넣기 초점을 새 사업장에 붙이지 않는다', async () => {
+  const { eat, panel } = await openPair();
+  await panel.getByTestId('panel-fill').focus();
+  await panel.keyboard.press('Enter');
+  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
+  await eat.goto(`${fakeEatOrigin}/eat/detail?${new URLSearchParams({ ...HAEDEUL, firm: '(주)여우비축산', brno: '900-00-00035' }).toString()}`);
+  await expect(panel.getByTestId('panel-fill')).toHaveText('(주)여우비축산 금액 칸에 넣기');
+  await expect(panel.getByTestId('panel-compare')).toHaveCount(0);
+  await expect(panel.getByTestId('panel-fill')).not.toBeFocused();
+  await panel.close();
+  await eat.close();
+});
+
+test('로그인 표지에서 창으로 돌아와도 로그인 단추를 새로 그리지 않고 로그인했으면 값을 보인다', async () => {
+  const { eat, panel } = await openPair();
+  // 크롬 창 신호는 시험에서 울릴 수 없어 패널이 붙인 귀를 받아 두었다가 직접 부른다.
+  await panel.addInitScript(() => {
+    const ears: ((windowId: number) => void)[] = [];
+    Object.assign(globalThis, { windowEars: ears });
+    chrome.windows.onFocusChanged.addListener = ((ear: (windowId: number) => void) => void ears.push(ear)) as never;
+  });
+  const comeBack = () => panel.evaluate(async () => {
+    const { id } = await chrome.windows.getCurrent();
+    const { windowEars } = globalThis as unknown as { windowEars: ((windowId: number) => void)[] };
+    for (const ear of windowEars) ear(id ?? -1);
+    return windowEars.length;
+  });
+  await panel.request.get(`${siteOrigin}/__reset`);
+  await browser.context.clearCookies();
+  await panel.reload();
+  const signIn = panel.getByTestId('panel-sign-in');
+  await expect(signIn).toBeVisible();
+  await signIn.evaluate((node) => { node.dataset.same = 'yes'; });
+  const asked = (await fakeServerRequests(panel, siteOrigin)).length;
+  expect(await comeBack()).toBe(1);
+  await expect.poll(async () => (await fakeServerRequests(panel, siteOrigin)).length).toBeGreaterThan(asked);
+  await panel.waitForTimeout(500);
+  await expect(signIn).toHaveAttribute('data-same', 'yes');
+
+  const site = await browser.context.newPage();
+  await site.goto(`${siteOrigin}/login`);
+  await comeBack();
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
+  await site.close();
+  await panel.close();
+  await eat.close();
+});
+
 test('복사 뒤 다른 단추로 옮긴 초점은 복사됨이 돌아올 때도 그 단추에 남는다', async () => {
   const { eat, panel } = await openPair();
   await fakeClipboard(panel, true);

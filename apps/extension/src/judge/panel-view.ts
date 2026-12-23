@@ -284,3 +284,10 @@ function floorRateOf(wire: { readonly value: string } | null): FloorRate | null 
   if (wire === null) return null;
   return floorRate(canonicalDecimal(wire.value, wire.value.split('.')[1]?.length ?? 0));
 }
+
+const WAITS_FOR_SITE: ReadonlySet<PanelBody['kind']> = new Set(['eatbid-sign-in', 'eatbid-setup', 'unregistered', 'forbidden']);
+
+/** 사이트에서 로그인이나 등록을 마쳐야 풀리는 화면인지다. */
+export function waitsForSite(facts: PanelFacts): boolean {
+  return WAITS_FOR_SITE.has(panelView(facts).body.kind);
+}
