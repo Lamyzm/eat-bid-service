@@ -84,7 +84,9 @@ def _목록_회차(services: PipelineServices, *bodies: bytes) -> UUID:
     return source_release_id
 
 
-def _계획(source_release_id: UUID, *, computed_at: datetime = NEXT_TICK) -> MartBuildPlan:
+def _계획(
+    source_release_id: UUID, *, computed_at: datetime = NEXT_TICK
+) -> MartBuildPlan:
     return replace(
         mart_plan(
             source_release_id,
@@ -181,9 +183,7 @@ def test_활성_build가_25분을_넘으면_목록이_같아도_새로_짓는다
     release_id = _목록_회차(스냅샷_시험, LIST_BODY)
 
     한계 = BUILT_AT + REUSE_WITHIN
-    assert (
-        _다시_쓸_build(스냅샷_시험, _계획(release_id, computed_at=한계)) == build_id
-    )
+    assert _다시_쓸_build(스냅샷_시험, _계획(release_id, computed_at=한계)) == build_id
     assert (
         _다시_쓸_build(
             스냅샷_시험, _계획(release_id, computed_at=한계 + timedelta(seconds=1))
@@ -241,7 +241,7 @@ def test_제외가_늘면_발행_시각이_build보다_앞서도_새로_짓는�
     assert _다시_쓸_build(스냅샷_시험, plan) is not None
 
     with connection.cursor(row_factory=dict_row) as cursor:
-        창 = _창을_연다(cursor, start="19910501", end="19910531")
+        창 = _창을_연다(cursor, start="19890501", end="19890531")
         관측 = _관측을_받는다(cursor, 창, bid_id="reuse-excluded", fetched_at=BUILT_AT)
         _제외를_적는다(cursor, 관측)
     # 커밋하지 않은 채 같은 연결로 판정하고, 정리 단계가 되돌린다.
@@ -252,8 +252,9 @@ def test_이미_실린_제외는_다시_쓰고_해소되면_새로_짓는다(
     스냅샷_시험: PipelineServices,
 ) -> None:
     connection = 스냅샷_시험.connection
+    # build가 읽으려면 커밋해야 한다. 1991년 전체를 정확히 견주는 제외 시험이 있어 다른 해의 달을 쓴다.
     with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
-        창 = _창을_연다(cursor, start="19910601", end="19910630")
+        창 = _창을_연다(cursor, start="19890601", end="19890630")
         관측 = _관측을_받는다(cursor, 창, bid_id="reuse-resolved", fetched_at=BUILT_AT)
         _제외를_적는다(cursor, 관측)
     build_id = _활성_build(스냅샷_시험, LIST_BODY)

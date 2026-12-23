@@ -4,7 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from eatbid.monitoring.repeat_policy import due_repeats
+from eatbid.monitoring.expectations import EXPECTATIONS
+from eatbid.monitoring.repeat_policy import SOURCE_HOLD, due_repeats
 from eatbid.monitoring.report_schedule import SEOUL
 from eatbid.monitoring.state import OpenViolation
 
@@ -55,6 +56,11 @@ def test_소스_보류는_밤_11시부터_아침_7시_앞까지_다시_알리지
     now: datetime, expected: list[str]
 ) -> None:
     assert _다시_알릴_key(_열린_위반("source-hold", now=now), now=now) == expected
+
+
+def test_밤_예외가_보는_보류_이름은_선언된_기대의_이름이다() -> None:
+    """기대 이름만 바꾸면 밤 예외가 조용히 꺼져 밤새 60분마다 알린다."""
+    assert SOURCE_HOLD in {expectation.key for expectation in EXPECTATIONS}
 
 
 def test_정시_수집_회차_실패는_보류가_함께_열린_밤에만_쉰다() -> None:
