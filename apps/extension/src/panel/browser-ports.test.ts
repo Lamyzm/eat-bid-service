@@ -1,0 +1,75 @@
+import { describe, expect, test } from 'bun:test';
+
+import { EAT_AMOUNT_CHANGED, EAT_PAGE_CHANGED } from '../judge/eat-page-messages';
+import { browserPanelPorts, type PanelBrowserHost } from './browser-ports';
+
+type Updated = Parameters<PanelBrowserHost['tabs']['onUpdated']['addListener']>[0];
+type Message = (message: unknown, sender: { readonly tab?: { readonly id?: number } }) => void;
+
+/** 패널이 듣는 크롬 신호를 시험이 직접 울린다. `active`는 패널 창에서 지금 보고 있는 탭이다. */
+function panelHost(options: { readonly search?: string; readonly active?: number } = {}) {
+  const updated: Updated[] = [];
+  const activated: (() => void)[] = [];
+  const messages: Message[] = [];
+  const visibility: (() => void)[] = [];
+  const host: PanelBrowserHost = {
+    runtime: { sendMessage: async () => undefined, onMessage: { addListener: (listener: Message) => void messages.push(listener) } },
+    tabs: {
+      query: async () => (options.active === undefined ? [] : [{ id: options.active }]),
+      sendMessage: async () => null,
+      onActivated: { addListener: (listener) => void activated.push(listener) },
+      onUpdated: { addListener: (listener) => void updated.push(listener) },
+    },
+  };
+  const document = {
+    location: { search: options.search ?? '' },
+    visibilityState: 'visible',
+    addEventListener: (_type: string, listener: () => void) => void visibility.push(listener),
+  } as unknown as Document;
+  const ports = browserPanelPorts(host, document, { writeText: async () => undefined });
+  const heard = { refresh: 0, amount: 0 };
+  ports.onRefresh(() => { heard.refresh += 1; });
+  ports.onAmountChange(() => { heard.amount += 1; });
+  /** 신호를 울리고 탭을 물어보는 비동기 확인이 끝날 때까지 기다린다. */
+  const settle = async (ring: () => void) => {
+    ring();
+    await Bun.sleep(0);
+    return { ...heard };
+  };
+  return {
+    load: (tabId: number, status = 'complete') => settle(() => updated.forEach((listener) => listener(tabId, { status }))),
+    activate: () => settle(() => activated.forEach((listener) => listener())),
+    show: () => settle(() => visibility.forEach((listener) => listener())),
+    say: (type: string, tabId?: number) =>
+      settle(() => messages.forEach((listener) => listener({ type }, tabId === undefined ? {} : { tab: { id: tabId } }))),
+  };
+}
+
+describe('패널이 다시 모을 때의 신호', () => {
+  test('다른 탭이 로딩을 마쳐도 다시 모으지 않고 보고 있는 탭이 마치면 다시 모은다', async () => {
+    const panel = panelHost({ active: 7 });
+    expect((await panel.load(8)).refresh).toBe(0);
+    expect((await panel.load(7, 'loading')).refresh).toBe(0);
+    expect((await panel.load(7)).refresh).toBe(1);
+  });
+
+  test('읽을 탭을 주소로 정한 패널은 그 탭의 로딩만 따른다', async () => {
+    const panel = panelHost({ search: '?tab=7', active: 9 });
+    expect((await panel.load(9)).refresh).toBe(0);
+    expect((await panel.load(7)).refresh).toBe(1);
+  });
+
+  test('다른 eaT 탭의 바뀜 알림은 버리고 보고 있는 탭의 알림만 따른다', async () => {
+    const panel = panelHost({ active: 7 });
+    expect(await panel.say(EAT_PAGE_CHANGED, 8)).toEqual({ refresh: 0, amount: 0 });
+    expect(await panel.say(EAT_AMOUNT_CHANGED, 8)).toEqual({ refresh: 0, amount: 0 });
+    expect(await panel.say(EAT_PAGE_CHANGED, 7)).toEqual({ refresh: 1, amount: 0 });
+    expect(await panel.say(EAT_AMOUNT_CHANGED, 7)).toEqual({ refresh: 1, amount: 1 });
+  });
+
+  test('탭을 바꾸거나 로그인하고 돌아와 패널이 다시 보이면 다시 모은다', async () => {
+    const panel = panelHost({ active: 7 });
+    expect((await panel.activate()).refresh).toBe(1);
+    expect((await panel.show()).refresh).toBe(2);
+  });
+});

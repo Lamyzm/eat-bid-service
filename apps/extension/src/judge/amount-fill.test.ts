@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { baseAgrees, displayRate, fillReady, fillResult, serverWonDigits, type OurValue } from './amount-fill';
+import { attemptResult, baseAgrees, displayRate, fillReady, fillResult, serverWonDigits, type OurValue } from './amount-fill';
 import { bidRateOf, eatBidRate, truncatedRate, wonDigits } from './eat-amount';
 import type { EatAmountField } from './eat-amount';
 import type { EatPageReading } from './eat-page';
@@ -86,6 +86,36 @@ describe('금액 넣기 단추를 켤지(ADR 0077 조건 2·5)', () => {
     expect(fillReady({ ...READING, amount: { baseAmount: '3970000', field: FIELD } }, OURS)).toBe(false);
     expect(fillReady({ ...READING, amount: { baseAmount: null, field: FIELD } }, OURS)).toBe(false);
     expect(fillReady(null, OURS)).toBe(false);
+  });
+});
+
+describe('누른 넣기를 무엇으로 보일지(#1309)', () => {
+  const attempt = (outcome: 'done' | 'refused' | 'unknown') => ({ bidNo: OURS.bidNo, amount: OURS.amount, outcome });
+  const entered = withField({ value: '3532994', text: '3532994', bidRate: '89.217' });
+  const filled = { state: 'filled', fieldAmount: '3532994', fieldRate: '89.217' } as const;
+
+  test('누르지 않았거나 다른 공고에서 눌렀으면 아무것도 보이지 않는다', () => {
+    expect(attemptResult(entered, OURS, undefined)).toBeNull();
+    expect(attemptResult(entered, OURS, { ...attempt('done'), bidNo: 'E261204-702471-0' })).toBeNull();
+  });
+
+  test('끝낸 넣기만 칸과 대조하고 거절되면 칸의 금액과 상관없이 넣지 못한 것이다', () => {
+    expect(attemptResult(entered, OURS, attempt('done'))).toEqual(filled);
+    expect(attemptResult(READING, OURS, attempt('done'))).toEqual({ state: 'differs', fieldAmount: '0', fieldRate: '0' });
+    expect(attemptResult(withField({ value: '3541000', text: '3541000', bidRate: '89.419' }), OURS, attempt('refused'))).toEqual({ state: 'failed' });
+    expect(attemptResult(entered, OURS, attempt('refused'))).toEqual({ state: 'failed' });
+  });
+
+  test('답을 모르는 넣기는 칸 값이 부탁한 금액일 때만 들어간 것이다', () => {
+    expect(attemptResult(entered, OURS, attempt('unknown'))).toEqual(filled);
+    // 칸 값은 들어갔는데 투찰률 표시가 안 바뀌었다. 못 넣은 것이 아니라 다르게 들어간 것이다.
+    expect(attemptResult(withField({ value: '3532994', text: '3532994' }), OURS, attempt('unknown'))?.state).toBe('differs');
+    expect(attemptResult(READING, OURS, attempt('unknown'))).toEqual({ state: 'failed' });
+    expect(attemptResult(null, OURS, attempt('unknown'))).toEqual({ state: 'failed' });
+  });
+
+  test('같은 공고라도 사업장이 바뀌어 금액이 다르면 앞의 실패를 붙이지 않는다', () => {
+    expect(attemptResult(READING, { ...OURS, amount: '3489830' }, attempt('refused'))).toBeNull();
   });
 });
 

@@ -25,7 +25,7 @@ type BackgroundRequest =
 export interface PanelBrowserHost {
   readonly runtime: {
     sendMessage(message: unknown): Promise<unknown>;
-    onMessage: { addListener(listener: (message: unknown) => void): void };
+    onMessage: { addListener(listener: (message: unknown, sender: { readonly tab?: { readonly id?: number } }) => void): void };
   };
   readonly tabs: {
     query(filter: { active: true; currentWindow: true }): Promise<readonly { readonly id?: number }[]>;
@@ -57,10 +57,22 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
   const named = Number.parseInt(new URLSearchParams(document.location.search).get('tab') ?? '', 10);
   const namedTab = Number.isSafeInteger(named) && named > 0 ? named : undefined;
   const ask = (request: BackgroundRequest) => host.runtime.sendMessage(request).then(serverResult, () => serverResult(null));
+  /** 패널이 보고 있는 탭이다. 사이드 패널은 창마다 하나라 그 창의 앞 탭이다. */
+  const viewedTab = async () => namedTab ?? (await host.tabs.query({ active: true, currentWindow: true }))[0]?.id;
   const toEatTab = async (message: unknown) => {
-    const tabId = namedTab ?? (await host.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+    const tabId = await viewedTab();
     if (tabId === undefined) return null;
     return host.tabs.sendMessage(tabId, message).catch(() => null);
+  };
+  /**
+   * 크롬은 모든 탭의 로딩과 모든 eaT 탭의 알림을 패널에 보낸다. 보고 있는 탭의 것만 따른다 — 뒤에서 연 탭 때문에 값이 불러오는 중으로
+   * 돌아가고 Server에 다시 묻지 않게 한다. 확인하는 사이 탭을 옮기면 `onActivated`가 따로 다시 모은다.
+   */
+  const whenViewed = (tabId: number | undefined, listener: () => void) => {
+    if (tabId === undefined) return;
+    void viewedTab().then((viewed) => {
+      if (viewed === tabId) listener();
+    }, () => undefined);
   };
   return {
     // eaT가 아닌 탭에는 content script가 없어 sendMessage가 실패한다. 그것은 "eaT에 로그인 안 됨"과 같은 화면이다.
@@ -88,12 +100,12 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
       void host.runtime.sendMessage({ type: 'eatbid:open-help', anchor } satisfies BackgroundRequest).catch(() => undefined);
     },
     onRefresh(listener) {
-      host.runtime.onMessage.addListener((message) => {
-        if (messageType(message) === EAT_PAGE_CHANGED) listener();
+      host.runtime.onMessage.addListener((message, sender) => {
+        if (messageType(message) === EAT_PAGE_CHANGED) whenViewed(sender.tab?.id, listener);
       });
       host.tabs.onActivated.addListener(listener);
-      host.tabs.onUpdated.addListener((_tabId, change) => {
-        if (change.status === 'complete') listener();
+      host.tabs.onUpdated.addListener((tabId, change) => {
+        if (change.status === 'complete') whenViewed(tabId, listener);
       });
       // 사이트에서 로그인하고 돌아오면 패널이 다시 보인다. 그때 세션부터 다시 묻는다.
       document.addEventListener('visibilitychange', () => {
@@ -101,8 +113,8 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
       });
     },
     onAmountChange(listener) {
-      host.runtime.onMessage.addListener((message) => {
-        if (messageType(message) === EAT_AMOUNT_CHANGED) listener();
+      host.runtime.onMessage.addListener((message, sender) => {
+        if (messageType(message) === EAT_AMOUNT_CHANGED) whenViewed(sender.tab?.id, listener);
       });
     },
   };

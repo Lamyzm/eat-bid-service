@@ -4,6 +4,7 @@
  */
 import { eatBidRate, truncatedRate } from './eat-amount';
 import type { EatPageReading } from './eat-page';
+import type { FillOutcome } from './eat-page-messages';
 
 /** 패널이 받은 우리 값이다. 금액은 쉼표 없는 원 단위 숫자 글자, %는 기초금액 대비 %(소수 넷째 자리까지)다. */
 export interface OurValue {
@@ -60,17 +61,27 @@ export function fillReady(reading: EatPageReading | null, ours: OurValue): boole
  * 넣은 뒤 칸에서 다시 읽은 결과다. `fieldAmount`는 eaT가 투찰 때 쓸 칸 값이고, `fieldRate`는 그 값을 eaT 기초가격으로 eaT처럼 셈한
  * 기초금액 대비 %다(패널의 주 표시가 %라 대조도 %로 한다). 칸 옆 eaT 표시 글자는 합성 키를 eaT가 무시하면 비므로 쓰지 않는다.
  */
-export interface FillResult {
+export interface FieldComparison {
   readonly state: 'filled' | 'differs';
   readonly fieldAmount: string | null;
   readonly fieldRate: string | null;
+}
+
+/** 넣기를 누른 결과다. 들어갔으면 칸과 대조한 것이고, `failed`는 넣지 못한 것이라 칸의 금액을 우리가 넣은 것처럼 보이지 않는다. */
+export type FillResult = FieldComparison | { readonly state: 'failed' };
+
+/** 사용자가 마지막으로 누른 넣기 하나다. 어느 공고에 얼마를 부탁했고 어떤 답을 받았는지만 적는다. */
+export interface FillAttempt {
+  readonly bidNo: string;
+  readonly amount: string;
+  readonly outcome: FillOutcome;
 }
 
 /**
  * 칸 값(eaT가 쓰는 것), 화면 글자(사용자가 보는 것), 칸 옆 투찰률(사장님이 맞추는 것)이 모두 우리 값과 같아야 들어간 것이다. 하나라도
  * 다르면 다르다고 보인다(조건 4) — 글자만 바뀌고 칸 값이 그대로면 eaT는 옛 금액으로 투찰한다.
  */
-export function fillResult(reading: EatPageReading | null, ours: OurValue): FillResult {
+export function fillResult(reading: EatPageReading | null, ours: OurValue): FieldComparison {
   const field = reading?.bidNo === ours.bidNo ? reading.amount?.field ?? null : null;
   const base = reading?.amount?.baseAmount ?? null;
   const expectedRate = base === null ? null : eatBidRate(ours.amount, base);
@@ -82,4 +93,19 @@ export function fillResult(reading: EatPageReading | null, ours: OurValue): Fill
   const fieldAmount = field?.value ?? null;
   const fieldRate = fieldAmount === null || base === null ? null : eatBidRate(fieldAmount, base);
   return { state: same ? 'filled' : 'differs', fieldAmount, fieldRate };
+}
+
+/**
+ * 누른 넣기를 패널에 무엇으로 보일지다. 끝낸 넣기는 칸과 대조하고, 거절된 넣기는 못 넣은 것이다. 답을 모르는 넣기는 지금 칸 값이
+ * 부탁한 금액이면 들어간 것이다 — 답만 잃었거나 늦게 들어간 경우를 못 넣었다고 하면 사장님이 다시 누르거나 칸을 의심한다.
+ *
+ * 못 넣은 결과는 같은 금액에만 붙인다. 같은 공고라도 사업장이 바뀌면 금액이 달라져, 앞 사업장의 실패를 새 값에 붙이지 않는다.
+ */
+export function attemptResult(reading: EatPageReading | null, ours: OurValue, attempt: FillAttempt | undefined): FillResult | null {
+  if (attempt === undefined || attempt.bidNo !== ours.bidNo) return null;
+  const compared = fillResult(reading, ours);
+  if (attempt.outcome === 'done') return compared;
+  if (attempt.amount !== ours.amount) return null;
+  const entered = attempt.outcome === 'unknown' && compared.fieldAmount === ours.amount;
+  return entered ? compared : { state: 'failed' };
 }

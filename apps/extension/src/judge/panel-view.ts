@@ -11,7 +11,7 @@
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 import { canonicalDecimal, floorRate, Temporal, type FloorRate } from '@eatbid/domain';
 
-import { displayRate, fillReady, fillResult, serverWonDigits, type FillResult, type OurValue } from './amount-fill';
+import { attemptResult, displayRate, fillReady, serverWonDigits, type FillAttempt, type FillResult, type OurValue } from './amount-fill';
 import type { EatBidAbility, EatPageReading, EatScreen } from './eat-page';
 import { noticeFacts, type NoticeFacts } from './notice-facts';
 import type { BidValueFact, BusinessMatch, CompatibilityFact, PassFact, SessionFact } from './server-facts';
@@ -82,6 +82,8 @@ export type PanelBody =
     readonly percent: string;
     readonly won: string;
     readonly copy: string | null;
+    /** 이 금액을 복사한 결과다. 누르지 않았거나 다른 금액을 복사했으면 null이다. */
+    readonly copied: CopyAttempt['outcome'] | null;
     readonly fill: FillOrder | null;
     readonly result: FillResult | null;
     /** 이용권 만료일이 7일 안이면 그 날이다(`value.pass-ending` 칩). 값과 넣기 단추 아래에 붙는다. */
@@ -141,8 +143,9 @@ export interface PanelFacts {
   readonly session: SessionFact | undefined;
   readonly match?: BusinessMatch;
   readonly value?: BidValueFact;
-  /** 사용자가 금액 넣기를 누른 공고번호다. 다른 공고로 옮기면 패널이 지운다. */
-  readonly filledBidNo?: string;
+  /** 사용자가 마지막으로 누른 금액 넣기다. 다른 공고로 옮기면 패널이 지운다. */
+  readonly fillAttempt?: FillAttempt;
+  readonly copyAttempt?: CopyAttempt;
   /** 업데이트 단추를 누른 뒤의 진행이다. 누르지 않았으면 없다. */
   readonly update?: UpdateProgress;
   /** 계정 이용권의 기간이다. 값을 받은 뒤 이용권 글이 필요할 때만 묻는다. */
@@ -150,6 +153,12 @@ export interface PanelFacts {
   /** 불러오는 중이 상태 사전의 마감(`LOADING_GIVES_UP_AFTER`)을 넘겼다. 계속 도는 표지가 실패를 숨기지 않게 실패로 그린다. */
   readonly stalled?: boolean;
   readonly today: Temporal.PlainDate;
+}
+
+/** 사용자가 마지막으로 누른 복사 하나다. 실패하면 클립보드에 옛 값이 남아 있어 그대로 붙여 넣을 수 있으므로 성공과 갈라 보인다. */
+export interface CopyAttempt {
+  readonly text: string;
+  readonly outcome: 'done' | 'failed';
 }
 
 /** 다음에 Server에 물을 것이다. 순서 규칙을 패널 코드가 다시 쓰지 않게 판단이 정한다. */
@@ -256,8 +265,9 @@ function answeredBody(response: BusinessBidValueV1Response, bidNo: string, facts
     percent: ours === null ? formatPercent(cell.position.baseRelativeRate.value) : displayRate(ours, reading),
     won: formatWon(cell.position.amount.amount),
     copy: amount,
+    copied: amount !== null && facts.copyAttempt?.text === amount ? facts.copyAttempt.outcome : null,
     fill: ours !== null && fillReady(reading, ours) ? { bidNo: ours.bidNo, amount: ours.amount } : null,
-    result: ours !== null && facts.filledBidNo === ours.bidNo ? fillResult(reading, ours) : null,
+    result: ours === null ? null : attemptResult(reading, ours, facts.fillAttempt),
     passEnding: facts.pass?.state === 'active' && facts.pass.endingSoon
       ? Temporal.PlainDate.from(facts.pass.expiresOn)
       : null,

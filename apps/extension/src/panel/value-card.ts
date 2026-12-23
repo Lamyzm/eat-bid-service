@@ -3,7 +3,7 @@
  * 그린다.
  * 넣기를 켤지와 넣은 뒤 판정은 judge(`amount-fill`·`panel-view`)가 정하고, 여기서는 그 결과를 부품판 꼴로 옮긴다(#967 B안).
  */
-import type { FillResult } from '../judge/amount-fill';
+import type { FieldComparison, FillResult } from '../judge/amount-fill';
 import { formatWon, type FillOrder, type PanelBody, type PanelView } from '../judge/panel-view';
 import { button, element, type Children } from './dom';
 import { selectionBox } from './models-card';
@@ -62,10 +62,10 @@ function enteredGlyph(document: Document): SVGElement {
  * 같게 넣었으면 판정 말 하나만 둔다 — 칸의 %·원은 바로 위 값과 같아 되풀이일 뿐이다(총괄 판단). 다르게 넣었을 때만 eaT 칸의 %·원을
  * 함께 보인다.
  */
-function done(document: Document, result: FillResult): HTMLElement | null {
+function compared(document: Document, result: FieldComparison): HTMLElement | null {
   if (result.fieldAmount === null) return null;
   const filled = result.state === 'filled';
-  const node = element(document, 'p', { className: 'cmp', testId: 'panel-compare' }, [
+  return element(document, 'p', { className: 'cmp', testId: 'panel-compare' }, [
     enteredGlyph(document),
     element(document, 'span', { className: 'tag', testId: 'panel-fill-tag' }, [filled ? 'eatbid 값과 같게 넣음' : 'eatbid 값과 다르게 넣음']),
     // %와 원은 한 묶음으로 줄바꿈한다. 원만 혼자 다음 줄로 떨어지면 어느 %의 금액인지 끊겨 읽힌다.
@@ -75,9 +75,29 @@ function done(document: Document, result: FillResult): HTMLElement | null {
       element(document, 'span', { testId: 'panel-field' }, [`${formatWon(result.fieldAmount)}원`]),
     ]),
   ]);
-  node.setAttribute('role', 'status');
-  return node;
 }
+
+/** 넣기 단추와 결과 글을 잇는 id다. 다시 그린 뒤 초점이 단추로 돌아올 때 결과가 함께 읽힌다. */
+const FILL_NOTE_ID = 'panel-fill-note';
+
+/**
+ * 넣기 결과의 자리다. 누르기 전에도 같은 높이로 비워 두고 단추 아래에 둔다 — 결과가 뜰 때 누르던 단추와 아래 확인표가 밀리지 않는다.
+ */
+function fillNote(document: Document, result: FillResult | null): HTMLElement {
+  const text = result === null
+    ? null
+    : result.state === 'failed'
+      ? element(document, 'p', { className: 'cmp', testId: 'panel-fill-failed' }, [
+        element(document, 'span', { className: 'tag' }, ['넣지 못했어요. eaT 금액 칸을 확인해 주세요']),
+      ])
+      : compared(document, result);
+  const note = element(document, 'div', { className: 'note' }, [text]);
+  note.id = FILL_NOTE_ID;
+  note.setAttribute('role', 'status');
+  return note;
+}
+
+const COPY_LABEL = { done: '복사됨', failed: '복사 실패' } as const;
 
 /**
  * 금액 칸에 넣기와 복사다. 넣기를 켤 조건(ADR 0077 조건 2·5)이 안 맞으면(금액 칸 없는 화면·마감·단가계약·기초가격 다름) 넣기 단추를
@@ -88,16 +108,22 @@ function actions(document: Document, firmName: string | null, state: ValueBody, 
   const copy = state.copy;
   const buttons: HTMLButtonElement[] = [];
   if (fill !== null) {
-    const again = state.result !== null;
-    buttons.push(button(
+    const again = state.result !== null && state.result.state !== 'failed';
+    const press = button(
       document,
       labelled(document, firmName, again ? '다시 넣기' : '금액 칸에 넣기'),
       () => act.fill(fill),
       again ? 'grow' : 'pri grow',
       'panel-fill',
-    ));
+    );
+    if (state.result !== null) press.setAttribute('aria-describedby', FILL_NOTE_ID);
+    buttons.push(press);
   }
-  if (copy !== null) buttons.push(button(document, ['복사'], () => act.copy(copy), fill === null ? 'pri grow' : '', 'panel-copy'));
+  if (copy !== null) {
+    // 결과는 누른 단추의 글로 알린다. 단추 폭은 가장 긴 글에 맞춰 두어(panel.css) 옆 넣기 단추가 밀리지 않는다.
+    const label = state.copied === null ? '복사' : COPY_LABEL[state.copied];
+    buttons.push(button(document, [label], () => act.copy(copy), fill === null ? 'pri grow' : 'copy', 'panel-copy'));
+  }
   if (buttons.length === 0) return null;
   // 업체 이름이 여섯 글자를 넘으면 복사를 아래 줄로 내려 넣기 단추가 폭 전체를 쓴다(시안 19 줄임 규칙).
   const long = (firmName?.length ?? 0) > 6 && fill !== null;
@@ -117,8 +143,8 @@ export function valueCard(document: Document, view: PanelView, state: ValueBody,
       element(document, 'span', { testId: 'panel-won' }, [`${state.won}원`]),
     ]),
     state.models === null ? null : selectionBox(document, state.models),
-    state.result === null ? null : done(document, state.result),
     actions(document, view.firmName, state, act),
     state.passEnding === null ? null : passEnding(document, state.passEnding, view.today, act.openHelp),
+    state.fill === null && state.result === null ? null : fillNote(document, state.result),
   ]);
 }

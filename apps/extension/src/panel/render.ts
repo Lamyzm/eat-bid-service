@@ -157,29 +157,41 @@ function foot(document: Document, view: PanelView, act: PanelActions): HTMLEleme
   ]);
 }
 
+/**
+ * 통째로 다시 그리면 초점이 사라진다. 그리기 전에 초점이 있던 부품을 이름으로 기억했다가 새로 그린 같은 부품에 돌려준다. 부품이 잠깐
+ * 없는 화면(불러오는 중)을 지나면 기억을 뿌리에 남겨 다시 생길 때 돌려주고, 그 사이 사용자가 다른 부품으로 옮겼으면 그쪽을 따른다.
+ */
+function focusKeeper(root: HTMLElement): () => void {
+  const active = root.ownerDocument.activeElement;
+  const nowhere = active === null || active === root.ownerDocument.body;
+  const inside = !nowhere && root.contains(active) ? (active as HTMLElement).dataset.testid : undefined;
+  const wanted = nowhere ? root.dataset.focusWanted : inside;
+  delete root.dataset.focusWanted;
+  return () => {
+    if (wanted === undefined) return;
+    const target = root.querySelector<HTMLElement>(`[data-testid="${wanted}"]:not(:disabled)`);
+    if (target === null) root.dataset.focusWanted = wanted;
+    else target.focus({ preventScroll: true });
+  };
+}
+
 export function renderPanel(root: Element, view: PanelView, act: PanelActions): void {
   const document = root.ownerDocument;
   // 사실이 바뀔 때마다 통째로 다시 그린다. 사장님이 펼쳐 둔 모델 목록은 펼친 채로 남긴다 — 사업장이 바뀌는 사이 목록 없는 상태(불러오는
   // 중)를 지나도 잃지 않게 판이 아니라 뿌리에 적어 둔다.
   const rootElement = root as HTMLElement;
-  // 통째로 다시 그리면 초점이 사라진다. 여는 줄에 초점이 있었으면 새 여는 줄로 돌려준다. 기억은 여는 줄의 focus·blur가 적고, 다시
-  // 그리는 동안 떼어 내며 생긴 blur는 무시한다 — 사장님이 다른 곳을 눌러 생긴 blur만 기억을 지운다.
   const remember = (open: boolean) => { rootElement.dataset.modelsOpen = String(open); };
-  const focusMemory = (focused: boolean) => {
-    if (rootElement.dataset.rendering !== 'true') rootElement.dataset.modelsFocus = String(focused);
-  };
   const parts: Children = [
     topCard(document, view, view.body, act),
     view.notice === null ? null : noticeCard(document, view.notice),
     view.body.kind === 'value' && view.body.models !== null
-      ? modelsCard(document, view.body.models, rootElement.dataset.modelsOpen === 'true', remember, focusMemory)
+      ? modelsCard(document, view.body.models, rootElement.dataset.modelsOpen === 'true', remember)
       : null,
     siteLink(document, view, act),
   ];
   const main = element(document, 'main', { testId: 'panel-body' }, parts);
   main.dataset.state = view.body.kind;
-  rootElement.dataset.rendering = 'true';
+  const focusBack = focusKeeper(rootElement);
   root.replaceChildren(...[main, foot(document, view, act)].filter((node): node is HTMLElement => node !== null));
-  delete rootElement.dataset.rendering;
-  if (rootElement.dataset.modelsFocus === 'true') root.querySelector<HTMLElement>('[data-testid="panel-models-summary"]')?.focus();
+  focusBack();
 }
