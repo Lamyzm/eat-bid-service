@@ -19,6 +19,13 @@ import {
   matchedEligibilityAreaCte,
 } from "./eligibility-area-sql";
 import {
+  changeKindPredicate,
+  closesHourPredicate,
+  eligibilityFilterPredicate,
+  floorRateFilterValues,
+  wordSearchPredicate,
+} from "../../notice-board/infrastructure/drizzle/open-auction-narrowing-sql";
+import {
   itemAtomCte,
   itemAtomPredicate,
   itemUnobservedPredicate,
@@ -77,13 +84,24 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
   const eligibility = query.eligibilityAreaCodeValueIds;
   const eligibilityFilter: SQL = eligibility === null
     ? sql``
-    : sql` and (scope.eligibility_matched or not scope.eligibility_observed)`;
+    : sql` and ${eligibilityFilterPredicate(sql`scope`, true, query.excludeUnknownEligibility === true)}`;
+  const search = query.searchWords === true && query.searchText !== null
+    ? wordSearchPredicate(sql`scope`, query.searchText)
+    : searchPredicate(sql`scope`, query.searchText);
+  const floorRates = floorRateFilterValues(query.floorRateFilter);
   // 검색은 금액과 같은 자리의 축이다 — 기둥의 지역·품목 배지가 "그 축 하나만 푼 수"를 지키려면 검색은
   // 어느 배지에서도 풀리지 않아야 한다. 검색을 풀고 세면 배지가 검색 전 집합을 말한다.
+  // 넣을 공고 펼침판 거름(#1246)도 금액·검색과 같은 자리다 — 어느 배지에서도 풀리지 않는다. 칸마다 그 칸만 푼 수는 facet 조회가 센다.
   const amountFilter: SQL = sql`
         (${query.baseAmountMin}::numeric is null or scope.base_amount >= ${query.baseAmountMin}::numeric)
         and (${query.baseAmountMax}::numeric is null or scope.base_amount <= ${query.baseAmountMax}::numeric)
-        and ${searchPredicate(sql`scope`, query.searchText)}`;
+        and ${search}
+        and (${floorRates === null ? null : textArrayLiteral(floorRates)}::text is null or scope.floor_rate is null
+             or scope.floor_rate = any(${floorRates === null ? null : textArrayLiteral(floorRates)}::numeric[]))
+        and ${changeKindPredicate(sql`scope`, query.changeKindFilter)}
+        and (${query.closesOnKst ?? null}::date is null or scope.closes_on_kst = ${query.closesOnKst ?? null}::date)
+        and ${closesHourPredicate(sql`scope`, query.closesHourKst)}
+        and (${query.announcedOnKst ?? null}::date is null or scope.announced_on_kst = ${query.announcedOnKst ?? null}::date)`;
   // 여덟 원자를 어휘 순서대로 세운다. 0건인 원자도 항목으로 남아야 화면이 "오늘 없다"와 "어휘에 없다"를
   // 가른다. 수는 목록 필터와 같은 다리표(`open_auction_snapshot_item`)에서 코드로 센다(EAT-230).
   const atoms = textArrayLiteral([...AUCTION_ITEM_ATOMS]);
@@ -101,6 +119,7 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
         snapshot.item_label,
         snapshot.title,
         snapshot.display_bid_no,
+        snapshot.announcement_change_kind_code_value_id,
         snapshot.floor_rate,
         snapshot.region_sido_code_value_id,
         snapshot.region_sigungu_code_value_id,

@@ -112,12 +112,16 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/floor-region",
       // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1).
       "/api/v1/me/initialization",
+      // 넣을 공고 보이는 쪽(최대 100건)의 값이다. 목록(공개 사실)과 나눈다(#1246).
+      "/api/v1/me/notice-values",
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
       // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센다.
       "/api/v1/me/organizations/{organizationId}/record",
       "/api/v1/me/readiness",
+      // 넣을 공고 `최근 넣은` 칩·`참가 제한 지역` 칸의 지역별 넣은 공고 수다(#1246).
+      "/api/v1/me/recent-bid-areas",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
       "/api/v1/me/result-periods",
@@ -259,6 +263,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBusinessBidValue",
         "getMyContactPhone",
         "getMyHome",
+        "getMyNoticeValues",
         "getMyOperatorContact",
         "getMyOrganizationRecord",
         "getMyReadiness",
@@ -294,6 +299,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
+        "listMyRecentBidAreas",
         "listNationalAwardPoints",
         "listOpenAuctions",
         "listOperatorCustomerChanges",

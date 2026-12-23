@@ -61,8 +61,20 @@ function floorQuery(context: OperationSampleContext): Record<string, unknown> {
 
 export const operationSamples: Readonly<Record<string, Sample>> = {
   // 공고
-  listOpenAuctions: () => ({ query: { state: "open", limit: 50 } }),
-  summarizeOpenAuctions: (context) => ({ query: { state: "open", calendarFrom: context.today, calendarTo: context.today } }),
+  // 넣을 공고 한 쪽(100줄)이다. 전국 범위에 하한율·지역 모름 빼기와 개찰 시각을 묻는 꼴이 가장 무겁다(#1246).
+  listOpenAuctions: () => ({
+    query: { state: "open", limit: 100, floorRate: "90", eligibilityUnknown: "exclude", include: ["opens-at"] },
+  }),
+  // 넣을 공고 칩·막대 수다. 지역을 고르지 않은 전국 범위에서 고른 지역 묶음 수까지 묻는 꼴이 가장 무겁다(#1246).
+  summarizeOpenAuctions: (context) => ({
+    query: {
+      state: "open",
+      calendarFrom: context.today,
+      calendarTo: context.today,
+      include: ["facets"],
+      facetAreas: [id(context.samples.eligibilityAreaCodeValueId)],
+    },
+  }),
   findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getAuctionItemCells: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
@@ -147,6 +159,11 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   getMyAreasOverview: () => ({}),
   getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   // 공고 상세는 값 모델 목록(ADR 0124)까지 받는다.
+  // 보이는 쪽 100건이다. 표본에 열린 공고가 하나뿐이라 표본 기관의 최근 회차로 채운다 — 열리지 않은 id는 응답에서 빠지지만 SQL은 100건을 묻는다.
+  getMyNoticeValues: (context) => ({
+    query: { ids: [id(context.openAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 100) },
+  }),
+  listMyRecentBidAreas: () => ({ query: {} }),
   getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["value-models"] } }),
   getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   // 상세 eatbid 줄(#1175)이 보내는 가장 무거운 꼴이다: 가장 바쁜 업체에 이번 회차·열린 공고와 분석판 지난 회차를 한 번에 묻는다.

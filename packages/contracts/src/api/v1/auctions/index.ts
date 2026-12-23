@@ -24,8 +24,14 @@ export {
   type AuctionParticipationObservation,
 } from "./participation.resource";
 export {
+  announcementChangeKindFilterSchema,
   bidStateFilterSchema,
+  closesHourSchema,
   DEFAULT_OPEN_AUCTION_LIMIT,
+  eligibilityUnknownFilterSchema,
+  OPEN_AUCTION_LIST_INCLUDES,
+  openAuctionFloorRateFilterSchema,
+  searchMatchSchema,
   itemsFilterSchema,
   itemUnknownFilterSchema,
   MAX_OPEN_AUCTION_LIMIT,
@@ -49,12 +55,15 @@ export {
 } from "./open-auction.resource";
 export {
   MAX_CALENDAR_WINDOW_DAYS,
+  OPEN_AUCTION_SUMMARY_INCLUDES,
   openAuctionSummaryQuerySchema,
   type OpenAuctionSummaryQuery,
 } from "./summarize-open-auctions.query";
 export {
+  openAuctionFacetsSchema,
   openAuctionSummaryV1ResponseSchema,
   type OpenAuctionCalendarDay,
+  type OpenAuctionFacets,
   type OpenAuctionFloorShare,
   type OpenAuctionItemCount,
   type OpenAuctionRegionCount,

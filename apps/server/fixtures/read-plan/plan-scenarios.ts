@@ -75,6 +75,7 @@ import { DrizzleMyFloorBidReader } from "../../src/modules/procurement/infrastru
 import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-filter-counts-reader";
 import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
+import { recentBidAreasQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
@@ -582,6 +583,57 @@ export const planScenarios: readonly PlanScenario[] = [
     }),
   },
   {
+    reader: procurement("drizzle-open-auction-reader.ts"),
+    name: "열린 공고 목록 — 넣을 공고 좁히기(하한율·재입찰·마감 시·지역 모름 빼기·낱말 찾기·개찰 시각)",
+    run: ({ database, samples }) => {
+      const asOf = openAsOf(samples);
+      return new DrizzleOpenAuctionReader(database).listOpen({
+        asOf,
+        ...openFilters(samples),
+        sidoCodeValueId: null,
+        sigunguCodeValueIds: null,
+        searchText: "급식 식재료",
+        searchWords: true,
+        includeUnknownRegion: false,
+        eligibilityAreaCodeValueIds: [samples.eligibilityAreaCodeValueId],
+        excludeUnknownEligibility: true,
+        includeUnknownItem: false,
+        onlyWithoutBids: false,
+        closesWithinHours: null,
+        closesOnKst: asOf.toZonedDateTimeISO("Asia/Seoul").toPlainDate().toString(),
+        closesHourKst: 10,
+        announcedOnKst: null,
+        floorRateFilter: "90",
+        changeKindFilter: "rebid",
+        includeOpensAt: true,
+        cursor: null,
+        limit: 100,
+      });
+    },
+  },
+  {
+    reader: procurement("drizzle-open-auction-summary-reader.ts"),
+    name: "열린 공고 요약 — 넣을 공고 칩·막대 수(facets, 전국 범위)",
+    run: ({ database, samples }) => {
+      const asOf = openAsOf(samples);
+      const today = asOf.toZonedDateTimeISO("Asia/Seoul").toPlainDate().toString();
+      return new DrizzleOpenAuctionSummaryReader(database).summarizeOpen({
+        asOf,
+        ...openFilters(samples),
+        sidoCodeValueId: null,
+        sigunguCodeValueIds: null,
+        includeUnknownRegion: false,
+        eligibilityAreaCodeValueIds: null,
+        excludeUnknownEligibility: true,
+        includeUnknownItem: false,
+        calendarFrom: today,
+        calendarTo: today,
+        floorRateFilter: "90",
+        facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId] },
+      });
+    },
+  },
+  {
     reader: procurement("drizzle-open-auction-filter-counts-reader.ts"),
     name: "열린 공고 필터 수",
     run: ({ database, samples }) => new DrizzleOpenAuctionFilterCountsReader(database).countForFilters({
@@ -656,6 +708,12 @@ export const planScenarios: readonly PlanScenario[] = [
       await new DrizzleBusinessAreaReader(database).read(samples.workspaceId, windowBefore(samples, 365));
       await database.execute(businessAreaQuery([1n], [samples.supplierPartyId], windowBefore(samples, 365)));
     },
+  },
+  {
+    reader: procurementFeature("notice-board", "drizzle-recent-bid-area-reader.ts"),
+    name: "넣을 공고 — 최근 넣은 지역(석 달)",
+    run: ({ database, samples }) =>
+      database.execute(recentBidAreasQuery({ supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 90), limit: 6 })),
   },
   {
     reader: procurement("drizzle-bid-board-facet-reader.ts"),

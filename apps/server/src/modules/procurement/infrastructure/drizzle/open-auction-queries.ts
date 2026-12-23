@@ -18,6 +18,14 @@ import {
   eligibilityObservedExpression,
   matchedEligibilityAreaCte,
 } from "./eligibility-area-sql";
+import {
+  changeKindPredicate,
+  closesHourPredicate,
+  eligibilityFilterPredicate,
+  floorRateFilterValues,
+  opensAtJoin,
+  wordSearchPredicate,
+} from "../../notice-board/infrastructure/drizzle/open-auction-narrowing-sql";
 
 export const OPEN_AUCTION_SNAPSHOT = "open_auction_snapshot";
 export const ORG_ROUND_SUMMARY = "org_round_summary";
@@ -166,7 +174,9 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
   // 술어의 `is null` 가지가 필터 없음을 뜻한다.
   const sigungu = query.sigunguCodeValueIds === null ? null : bigintArrayLiteral(query.sigunguCodeValueIds);
   const eligibility = query.eligibilityAreaCodeValueIds;
-  const floorRates = query.floorRates === undefined || query.floorRates === null ? null : textArrayLiteral(query.floorRates);
+  // 하한율 거름 둘(넣을 공고의 내부 `floorRates`, 펼침판의 공개 `floorRate`)은 같은 술어다. 둘 다 오는 경로는 없다.
+  const floorRateValues = query.floorRates ?? floorRateFilterValues(query.floorRateFilter);
+  const floorRates = floorRateValues === null ? null : textArrayLiteral(floorRateValues);
   const attemptIds = query.auctionAttemptIds === undefined || query.auctionAttemptIds === null
     ? null
     : bigintArrayLiteral(query.auctionAttemptIds);
@@ -175,7 +185,11 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
   // 조건부로 생기면 세 조회가 서로 다른 CTE 모양을 보게 된다.
   const eligibilityFilter: SQL = eligibility === null
     ? sql``
-    : sql` and (open_scope.eligibility_matched or not open_scope.eligibility_observed)`;
+    : sql` and ${eligibilityFilterPredicate(sql`open_scope`, true, query.excludeUnknownEligibility === true)}`;
+  // 낱말로 나눠 찾기(#1246)는 opt-in이다. 보내지 않으면 다섯 화면이 함께 쓰는 옛 통째 찾기 그대로다.
+  const search = query.searchWords === true && query.searchText !== null
+    ? wordSearchPredicate(sql`open_scope`, query.searchText)
+    : searchPredicate(sql`open_scope`, query.searchText);
   return sql`
     with ${eligibilityAreaCodeCte()},
     ${matchedEligibilityAreaCte(eligibility ?? [])},
@@ -231,7 +245,9 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
              or (open_scope.announced_at at time zone ${KST_TIME_ZONE})::date = ${query.announcedOnKst}::date)
         and ${regionPredicate(sql`open_scope`, query.sidoCodeValueId, sigungu, query.includeUnknownRegion)}
         and ${itemAtomPredicate(sql`open_scope`, query.itemAtoms, query.includeUnknownItem)}
-        and ${searchPredicate(sql`open_scope`, query.searchText)}
+        and ${search}
+        and ${changeKindPredicate(sql`open_scope`, query.changeKindFilter)}
+        and ${closesHourPredicate(sql`open_scope`, query.closesHourKst)}
         and (not ${query.onlyWithoutBids}::boolean or open_scope.bid_count = 0)${eligibilityFilter}
         and (${floorRates}::text is null or open_scope.floor_rate is null or open_scope.floor_rate = any(${floorRates}::numeric[]))
         and (${attemptIds}::text is null or open_scope.auction_attempt_id = any(${attemptIds}::bigint[]))
@@ -312,6 +328,7 @@ function regionReferenceJoin(column: SQL, alias: string): SQL {
 export function pageQuery(query: OpenAuctionQuery): SQL {
   const asOf = instantParameter(query.asOf);
   const orgBuild = activeMartBuildId(ORG_ROUND_SUMMARY);
+  const opensAt = opensAtJoin(sql`page_rows.terms_revision_id`, query.includeOpensAt === true);
   return sql`
     ${openRowsCte(query, pageRowsCte(query))}
     select
@@ -355,9 +372,11 @@ export function pageQuery(query: OpenAuctionQuery): SQL {
       last_round.awarded_bid_rate as last_round_awarded_bid_rate,
       last_round.day_floor_bid_rate as last_round_day_floor_bid_rate,
       last_round.list_count as last_round_list_count,
-      last_round.below_day_floor_count as last_round_below_day_floor_count
+      last_round.below_day_floor_count as last_round_below_day_floor_count,
+      ${opensAt.column} as opens_at
     from page_rows
     left join core.organization organization on organization.organization_id = page_rows.organization_id
+    ${opensAt.join}
     ${regionReferenceJoin(sql`page_rows.region_sido_code_value_id`, "region_sido")}
     ${regionReferenceJoin(sql`page_rows.region_sigungu_code_value_id`, "region_sigungu")}
     -- 단독입찰 처리 방법도 코드 참조 하나라 지역과 같은 lateral로 닫는다(라벨은 최신 관측 하나, EAT-249).

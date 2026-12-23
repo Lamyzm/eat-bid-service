@@ -133,6 +133,10 @@ import type { BusinessAreaReader } from "./application/business-area-reader";
 import { OperatorFirmModule } from "./operator-firm.module";
 import { BusinessEatObservationModule } from "./business-eat-observation.module";
 import { AuctionController } from "./presentation/http/auction.controller";
+import { GetMyNoticeValues } from "./notice-board/application/get-my-notice-values";
+import { ListMyRecentBidAreas } from "./notice-board/application/list-my-recent-bid-areas";
+import { DrizzleRecentBidAreaReader } from "./notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
+import { NoticeBoardController } from "./notice-board/presentation/http/notice-board.controller";
 import { MyBidObservationsController } from "./presentation/http/my-bid-observations.controller";
 import { AnalysisController } from "./presentation/http/analysis.controller";
 import { FindMyBidObservations } from "./application/find-my-bid-observations";
@@ -690,6 +694,28 @@ const getMyAuctionBidValuesProvider = {
   ) => new GetMyAuctionBidValues(reader, decideLearnedPick, amountAccess, businessAreas, itemHistory, ledger, clock),
 };
 
+// 넣을 공고 보이는 쪽 값은 확장과 같은 값 고르기·같은 장부를 쓰고 지역으로 막지 않는다(#1246 E4). 기능 폴더 `notice-board/`는 아직
+// 모듈 없이 들어오는 중이라 값 고르기 provider가 있는 이 모듈에 둔다(ADR 0131).
+const getMyNoticeValuesProvider = {
+  provide: GetMyNoticeValues,
+  inject: [OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger, CLOCK],
+  useFactory: (
+    reader: OpenAuctionReader,
+    decideLearnedPick: DecideLearnedPick,
+    amountAccess: CheckAuctionAmountAccess,
+    itemHistory: BidBoardItemHistoryReader,
+    ledger: QuietBidDisplayLedger,
+    clock: Clock,
+  ) => new GetMyNoticeValues(reader, decideLearnedPick, amountAccess, itemHistory, ledger, clock),
+};
+
+const listMyRecentBidAreasProvider = {
+  provide: ListMyRecentBidAreas,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, businesses: RegisteredBusinessReader, clock: Clock) =>
+    new ListMyRecentBidAreas(snapshot, businesses, new DrizzleRecentBidAreaReader(), clock),
+};
+
 // 공고 상세 결과 칸은 결과 화면 장부와 같은 회차 사실·같은 결과 말을 읽는다. 순위만 명단(캐시)에서 더한다(#931).
 const getMyAuctionOutcomeProvider = {
   provide: GetMyAuctionOutcome,
@@ -801,6 +827,7 @@ const findMyBidObservationsProvider = {
     OperatorFirmLedgerController,
     AreaAnalysisController,
     MyBidObservationsController,
+    NoticeBoardController,
   ],
   providers: [
     cachedAuctionRosterReaderProvider,
@@ -857,6 +884,8 @@ const findMyBidObservationsProvider = {
     listEligibilityAreasProvider,
     previewRegionCoverageProvider,
     findMyBidObservationsProvider,
+    getMyNoticeValuesProvider,
+    listMyRecentBidAreasProvider,
   ],
 })
 export class ProcurementModule {}

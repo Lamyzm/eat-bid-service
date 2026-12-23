@@ -66,7 +66,14 @@ export interface OpenAuctionRecord {
   readonly observedAt: Temporal.Instant;
   readonly sourceLastChangedAt: Temporal.Instant | null;
   readonly orgSummary: OpenAuctionOrgSummaryRecord | null;
+  /** 개찰 예정 시각이다. 물은 조회(`includeOpensAt`)에만 있고, 개정본이 그 칸을 관측하지 못했으면 null이다. */
+  readonly opensAt?: Temporal.Instant | null;
 }
+
+/** 하한율 거름 값이다. 공개 계약 `openAuctionFloorRateFilterSchema`와 같다. */
+export type OpenAuctionFloorRateFilter = "90" | "88";
+/** 게시 종류 거름 값이다. 공개 계약 `announcementChangeKindFilterSchema`와 같다. */
+export type AnnouncementChangeKindFilter = "rebid" | "amended";
 
 export interface OpenAuctionQuery {
   /**
@@ -116,6 +123,17 @@ export interface OpenAuctionQuery {
   readonly auctionAttemptIds?: readonly bigint[] | null;
   /** 이 구매기관의 공고만이다(학교 상세의 지금 열린 공고, #933). 없거나 null이면 거르지 않는다. */
   readonly organizationId?: bigint | null;
+  /**
+   * 넣을 공고 펼침판의 opt-in 거름과 칸이다(#1246). 하한율 거름은 `floorRates`와 같은 규칙(미관측 행은 남김)으로 걸린다. 게시 종류는 관측된
+   * 코드만, 마감 시는 KST 시(마감 날짜와 함께), 참가제한지역 미관측 제외, 낱말로 나눠 찾기다. 없으면 옛 동작이다.
+   */
+  readonly floorRateFilter?: OpenAuctionFloorRateFilter | null;
+  readonly changeKindFilter?: AnnouncementChangeKindFilter | null;
+  readonly closesHourKst?: number | null;
+  readonly excludeUnknownEligibility?: boolean;
+  readonly searchWords?: boolean;
+  /** 참이면 줄마다 개찰 예정 시각(`opensAt`)을 붙인다. */
+  readonly includeOpensAt?: boolean;
 }
 
 /**

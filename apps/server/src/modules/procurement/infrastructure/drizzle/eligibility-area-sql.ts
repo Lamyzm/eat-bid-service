@@ -99,6 +99,20 @@ export function eligibilityAreaCodeCte(): SQL {
 }
 
 /**
+ * 시도 `전체` 코드(같은 체계의 `앞 두 자리 + '000'`)마다 한 줄이다. 넣을 공고 facet의 시도 수가 공고를 시도 접두사로 묶고 이 코드로 돌려준다
+ * (#1246). `eligibility_area_code` CTE가 `with` 목록에 있어야 한다. 자릿수를 읽는 규칙은 이 파일에 둔다(ADR 0048 결정 2).
+ */
+export function eligibilitySidoCte(): SQL {
+  return sql`
+    eligibility_sido as (
+      select code.code_value_id, code.code, code.scheme, code.label, code.sido_prefix
+        from eligibility_area_code code
+       where code.code = code.sido_prefix || '000'
+    )
+  `;
+}
+
+/**
  * 행마다 실린 제한지역 코드 목록이다. 관측이 없으면 `json_agg`가 null을 돌려주고 그 null이 그대로
  * `제한지역 미관측`이 된다 — 빈 배열로 바꾸면 "제한이 없는 공고"와 구분이 사라진다.
  *

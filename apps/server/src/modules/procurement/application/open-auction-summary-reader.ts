@@ -8,7 +8,9 @@
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { BidRate, Temporal } from "@eatbid/domain";
 
+import type { CodeReferenceRecord } from "./auction-reader";
 import type { MartBuildLineage } from "./mart-build-lineage";
+import type { AnnouncementChangeKindFilter, OpenAuctionFloorRateFilter } from "./open-auction-reader";
 
 export interface OpenAuctionSummaryQuery {
   /** "열림"의 기준 시각이다. use case가 주입된 clock에서 한 번 읽어 넘긴다(AGENTS 15·17). */
@@ -29,6 +31,33 @@ export interface OpenAuctionSummaryQuery {
   /** 달력 창의 양끝이다. KST 달력일이며 창 밖 마감은 전체 수에는 들어가도 달력에는 없다. */
   readonly calendarFrom: string;
   readonly calendarTo: string;
+  /** 넣을 공고 펼침판 거름(#1246)이다. 목록 port의 같은 이름 칸과 같은 규칙이다. 없으면 옛 동작이다. */
+  readonly floorRateFilter?: OpenAuctionFloorRateFilter | null;
+  readonly changeKindFilter?: AnnouncementChangeKindFilter | null;
+  readonly closesOnKst?: string | null;
+  readonly closesHourKst?: number | null;
+  readonly announcedOnKst?: string | null;
+  readonly excludeUnknownEligibility?: boolean;
+  readonly searchWords?: boolean;
+  /** facet 수를 함께 센다(`include=facets`). `day`가 null이면 오늘이다. */
+  readonly facets?: { readonly day: string | null; readonly areaCodeValueIds: readonly bigint[] | null };
+}
+
+/** facet 수다(`include=facets`). 칸마다 그 칸의 거름만 뺀 집합에서 센다. 지역 수는 서로 다른 공고 수다. */
+export interface OpenAuctionFacetsRecord {
+  readonly floorRates: readonly { readonly floorRate: OpenAuctionFloorRateFilter; readonly count: number }[];
+  readonly floorRateUnobserved: number;
+  readonly changeKinds: readonly { readonly changeKind: AnnouncementChangeKindFilter; readonly count: number }[];
+  readonly announcedToday: number;
+  readonly closingDays: readonly { readonly day: string; readonly count: number }[];
+  readonly closingUnobserved: number;
+  readonly closingHours: { readonly day: string; readonly counts: readonly number[] };
+  readonly eligibilitySidos: readonly { readonly sido: CodeReferenceRecord; readonly shapeKeys: readonly string[]; readonly count: number }[];
+  readonly eligibilityAreas: readonly { readonly area: CodeReferenceRecord; readonly count: number }[];
+  readonly eligibilityUnobserved: number;
+  readonly areaSetCount: number | null;
+  readonly items: readonly OpenAuctionItemCountRecord[];
+  readonly itemUnobserved: number;
 }
 
 /**
@@ -97,6 +126,8 @@ export interface OpenAuctionSummaryRecord {
   readonly latestObservedAt: Temporal.Instant | null;
   readonly nextClosingDay: OpenAuctionDayMarkRecord | null;
   readonly snapshotLineage: MartBuildLineage | null;
+  /** `facets`를 물은 조회에만 있다. */
+  readonly facets?: OpenAuctionFacetsRecord;
 }
 
 export interface OpenAuctionSummaryReader {

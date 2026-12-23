@@ -60,6 +60,8 @@ export type OpenAuctionRow = Readonly<
     last_round_day_floor_bid_rate: string | null;
     last_round_list_count: number | null;
     last_round_below_day_floor_count: number | null;
+    /** 개찰 예정 시각이다. `includeOpensAt`가 없으면 SQL이 null을 싣는다(#1246). */
+    opens_at?: PostgresTimestamp;
   }
   & RegionColumns<"region_sido">
   & RegionColumns<"region_sigungu">
@@ -89,7 +91,7 @@ function orgSummary(row: OpenAuctionRow, hasOrgBuild: boolean): OpenAuctionOrgSu
   };
 }
 
-export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean): OpenAuctionRecord {
+export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean, withOpensAt = false): OpenAuctionRecord {
   const observedAt = postgresInstant(row.observed_at);
   if (observedAt === null) throw new TypeError("Database observed timestamp is required");
   const region = {
@@ -136,6 +138,8 @@ export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean): Op
     observedAt,
     sourceLastChangedAt: postgresInstant(row.source_last_changed_at),
     orgSummary: orgSummary(row, hasOrgBuild),
+    // 물은 조회에만 칸을 둔다 — 묻지 않은 응답의 줄 꼴은 그대로다.
+    ...(withOpensAt ? { opensAt: postgresInstant(row.opens_at ?? null) } : {}),
   };
 }
 
@@ -168,7 +172,7 @@ export class DrizzleOpenAuctionReader implements OpenAuctionReader {
     // 한 행을 더 읽어 다음 페이지 유무를 판단한다. 별도 count로는 keyset 경계를 알 수 없다.
     const hasMore = rows.length > query.limit;
     const auctions = (hasMore ? rows.slice(0, query.limit) : rows)
-      .map((row) => mapOpenAuctionRow(row, orgSummaryLineage !== null));
+      .map((row) => mapOpenAuctionRow(row, orgSummaryLineage !== null, query.includeOpensAt === true));
     return {
       kind: "page",
       page: {

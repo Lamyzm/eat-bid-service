@@ -49,6 +49,20 @@ type OpenAuctionSummaryQueryInput = z.output<typeof summaryOperation.querySchema
  * `Date`로 밀리초를 빼지 않는다. 달력일 뺄셈은 시간대가 없는 계산인데 `Date`를 거치면 순간이 되어
  * 경계마다 시간대를 다시 정해야 하고, 그 순간 값의 의미가 타입에서 사라진다(AGENTS 15).
  */
+/**
+ * 넣을 공고 펼침판의 opt-in 거름(#1246)을 use case 입력으로 옮긴다. 목록과 요약이 같은 규칙으로 옮겨야 칩의 수와 목록 수가 같다. 건 거름만
+ * 싣는다 — 안 건 요청의 use case 입력은 옛 꼴 그대로다.
+ */
+function narrowingInput(query: Pick<OpenAuctionQuery, "floorRate" | "changeKind" | "closesHour" | "eligibilityUnknown" | "qMatch">) {
+  return {
+    ...(query.floorRate === undefined ? {} : { floorRateFilter: query.floorRate }),
+    ...(query.changeKind === undefined ? {} : { changeKindFilter: query.changeKind }),
+    ...(query.closesHour === undefined ? {} : { closesHourKst: query.closesHour }),
+    ...(query.eligibilityUnknown === undefined ? {} : { excludeUnknownEligibility: true }),
+    ...(query.qMatch === undefined ? {} : { searchWords: true }),
+  };
+}
+
 function calendarWindowDays(query: OpenAuctionSummaryQueryInput): number {
   const from = Temporal.PlainDate.from(query.calendarFrom);
   const to = Temporal.PlainDate.from(query.calendarTo);
@@ -130,6 +144,9 @@ export class AuctionController {
         limit: query.limit,
         // 계약이 양의 bigint 문자열을 강제했다(학교 상세의 지금 열린 공고, #933). 건 요청에만 싣는다 — 안 건 요청의 use case 입력은 그대로다.
         ...(query.organization === undefined ? {} : { organizationId: BigInt(query.organization) }),
+        // 넣을 공고 펼침판 거름과 칸(#1246)도 건 요청에만 싣는다. 짝 규칙(시는 날짜와, 낱말 찾기는 검색어와)은 계약이 검사했다.
+        ...narrowingInput(query),
+        ...(query.include?.includes("opens-at") === true ? { includeOpensAt: true } : {}),
       })));
     } catch (error) {
       // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.
@@ -191,6 +208,12 @@ export class AuctionController {
         baseAmountMax: query.baseAmountMax ?? null,
         calendarFrom: query.calendarFrom,
         calendarTo: query.calendarTo,
+        ...narrowingInput(query),
+        ...(query.closesOn === undefined ? {} : { closesOnKst: query.closesOn }),
+        ...(query.announcedOn === undefined ? {} : { announcedOnKst: query.announcedOn }),
+        ...(query.include?.includes("facets") === true
+          ? { facets: { day: query.facetDay ?? null, areaCodeValueIds: query.facetAreas?.map((value) => BigInt(value)) ?? null } }
+          : {}),
       })));
     } catch (error) {
       if (error instanceof ProcurementDependencyUnavailable) {
