@@ -4,13 +4,13 @@
  */
 'use client';
 
-import { useLayoutEffect, useRef, type ComponentProps } from 'react';
+import { useLayoutEffect, useRef, type ComponentPropsWithoutRef } from 'react';
 
 /**
  * Cache Components는 떠난 화면을 지우지 않고 숨겨 둔다(Activity). 표지가 남으면 옛 화면까지 커지므로 숨을 때 불리는 effect 정리에서 끈다. 숨긴 사본을
  * CSS가 `[style*=…]`로 가리게 두지 않는다 — `:has()`가 문서의 모든 인라인 style 바뀜마다 다시 계산된다.
  */
-export function WindowScale(props: ComponentProps<'div'>) {
+export function WindowScale(props: ComponentPropsWithoutRef<'div'>) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const frame = ref.current;

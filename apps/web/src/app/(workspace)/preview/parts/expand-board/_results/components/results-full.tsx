@@ -4,7 +4,7 @@
 import { useState } from 'react';
 
 import { formatValuePercent } from '@/shared/lib/number-format';
-import { TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
+import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { ToneTag, type Tone } from '@/shared/ui/tone-tag';
 
 import { SheetRow } from '@/app/(workspace)/preview/parts/expand-board/_components/sheet-row';
@@ -35,7 +35,7 @@ export default function ResultsFull() {
           .filter((part) => part !== null)
           .join(', ');
   return (
-    <>
+    <TileFull>
       <TileSide>
         <ResultCalendar day={day} onPick={setDay} />
       </TileSide>
@@ -62,6 +62,6 @@ export default function ResultsFull() {
           ))}
         </ul>
       </TileSheet>
-    </>
+    </TileFull>
   );
 }

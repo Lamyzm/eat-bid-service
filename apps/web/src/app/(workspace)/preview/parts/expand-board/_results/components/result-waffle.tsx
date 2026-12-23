@@ -10,29 +10,31 @@ import { MONTH_TOTAL } from '../utils/results-sample';
 const COLUMNS = 15;
 const FLAT_COLUMNS = 22;
 
+const TOTAL = MONTH_TOTAL.won + MONTH_TOTAL.above + MONTH_TOTAL.below;
+
+/** 낙찰, 하한 위, 하한미달 차례로 채운다. */
+function squareColor(index: number): string {
+  if (index < MONTH_TOTAL.won) return 'bg-tile-won';
+  if (index < MONTH_TOTAL.won + MONTH_TOTAL.above) return 'bg-tile-mark';
+  return 'bg-tile-track';
+}
+
 export function ResultWaffle() {
-  const { won, above, below } = MONTH_TOTAL;
-  const total = won + above + below;
   return (
     <div
       aria-hidden
       className='flex min-h-0 w-full flex-1 items-end [container-type:size]'
       style={
         {
-          '--rows': Math.ceil(total / COLUMNS),
-          '--flat-rows': Math.ceil(total / FLAT_COLUMNS)
+          '--rows': Math.ceil(TOTAL / COLUMNS),
+          '--flat-rows': Math.ceil(TOTAL / FLAT_COLUMNS)
         } as CSSProperties
       }
     >
       <div className='grid w-[min(100cqw,100cqh*15/var(--rows))] grid-cols-15 [@container(aspect-ratio>5)]:w-[min(100cqw,100cqh*22/var(--flat-rows))] [@container(aspect-ratio>5)]:grid-cols-22'>
-        {Array.from({ length: total }, (_, index) => (
+        {Array.from({ length: TOTAL }, (_, index) => (
           <span key={index} className='aspect-square p-[5%]'>
-            <span
-              className={cn(
-                'block size-full rounded-[18%]',
-                index < won ? 'bg-tile-won' : index < won + above ? 'bg-tile-mark' : 'bg-tile-track'
-              )}
-            />
+            <span className={cn('block size-full rounded-[18%]', squareColor(index))} />
           </span>
         ))}
       </div>

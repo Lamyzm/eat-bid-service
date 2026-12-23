@@ -4,7 +4,7 @@
 import { useState } from 'react';
 
 import { formatValuePercent } from '@/shared/lib/number-format';
-import { TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
+import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { SheetRow } from '@/app/(workspace)/preview/parts/expand-board/_components/sheet-row';
 import { openedNotices } from '../utils/regions';
@@ -13,7 +13,7 @@ import { RegionPicker } from './region-grid';
 export default function MapFull() {
   const [region, setRegion] = useState<string | null>(null);
   return (
-    <>
+    <TileFull>
       <TileSide>
         <RegionPicker picked={region} onPick={setRegion} />
       </TileSide>
@@ -35,6 +35,6 @@ export default function MapFull() {
           ))}
         </ul>
       </TileSheet>
-    </>
+    </TileFull>
   );
 }

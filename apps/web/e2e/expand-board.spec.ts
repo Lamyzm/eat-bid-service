@@ -133,6 +133,50 @@ test.describe('여닫기', () => {
     await expectWindowFit(page, '모르는 칸 이름');
   });
 
+  test('새로고침하거나 다른 화면에 다녀온 뒤에 닫아도 뒤로 가기 한 번이면 앞 화면으로 돌아간다', async ({
+    page
+  }) => {
+    await openBoard(page, DETAIL);
+    await openBoard(page, HOME);
+    await tile(page, '이번 달 낙찰').click();
+    await expect(page).toHaveURL(/\?open=results$/);
+    await page.reload();
+    await settled(page);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(new RegExp(`${HOME}$`));
+
+    await page.goForward();
+    await expect(tile(page, '이번 달 낙찰')).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(new RegExp(`${HOME}$`));
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${DETAIL}$`));
+  });
+
+  test('여닫는 동안 옆 칸의 숫자는 사라지지 않고 자리만 옮긴다', async ({ page }) => {
+    await openBoard(page, HOME);
+    for (const act of ['연다', '닫는다'])
+      expect(
+        await page.evaluate(async () => {
+          const button = document.querySelector<HTMLElement>('[data-tile="map"] button');
+          button?.click();
+          let faintest = 1;
+          for (let frame = 0; frame < 30; frame += 1) {
+            await new Promise(requestAnimationFrame);
+            for (const number of document.querySelectorAll('[data-slot="tile-number"]')) {
+              if (number.closest('[data-tile="map"], [data-aside-only]') !== null) continue;
+              let shown = 1;
+              for (let node: Element | null = number; node !== null; node = node.parentElement)
+                shown *= Number(getComputedStyle(node).opacity);
+              faintest = Math.min(faintest, shown);
+            }
+          }
+          return faintest;
+        }),
+        act
+      ).toBe(1);
+  });
+
   test('키보드로 칸을 옮겨 열면 다음 Tab이 펼친 내용으로 들어가고, 안에서 Esc를 누르면 그 칸으로 돌아온다', async ({
     page
   }) => {
@@ -167,7 +211,7 @@ test('펼친 내용은 처음 화면에 실리지 않고, 칸에 손이 갈 때 
 test.describe('늦음과 실패', () => {
   test('한 칸의 기본 내용이 늦거나 실패해도 다른 칸은 열린다', async ({ page }) => {
     await openBoard(page, STATES);
-    await expect(tile(page, '불러오지 못한 칸')).toBeVisible();
+    await expect(tile(page, '놓쳤지만 eatbid면 낙찰')).toBeVisible();
     await expect(
       page.locator('[data-tile="failed-face"]').getByRole('button', { name: '다시 시도' })
     ).toBeVisible();
@@ -198,6 +242,44 @@ test.describe('늦음과 실패', () => {
     expect(await documentHeight(page)).toBe(height);
     await expect(expanded(page).getByRole('heading', { name: '공고' })).toBeVisible();
     expect(await documentHeight(page)).toBe(height);
+  });
+});
+
+test.describe('휴대폰', () => {
+  test('펼친 칸이 화면을 덮은 동안 Tab은 그 칸 안에만 머물고, 닫으면 다시 밖으로 나간다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await openBoard(page, HOME);
+    await tile(page, '낙찰 1위 업체').click();
+    await expect(expanded(page).getByRole('heading', { level: 3 })).toBeVisible();
+    const behind = () =>
+      page.evaluate(() => {
+        const focused = document.activeElement;
+        return focused !== document.body && focused?.closest('[data-expanded]') === null;
+      });
+    for (let press = 0; press < 6; press += 1) {
+      await page.keyboard.press('Tab');
+      expect(await behind(), `Tab ${press + 1}번`).toBe(false);
+    }
+    await tile(page, '낙찰 1위 업체').click();
+    await expect(expanded(page)).toHaveCount(0);
+    await expect(page.locator('[inert]')).toHaveCount(0);
+  });
+
+  test('반 폭 칸이 실패해도 다시 시도 단추가 칸 안에 다 보인다', async ({ page }) => {
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 664 });
+      await openBoard(page, STATES);
+      const failed = page.locator('[data-tile="failed-face"]');
+      const retry = failed.getByRole('button', { name: '다시 시도' });
+      await expect(retry).toBeVisible();
+      const [tileBox, retryBox] = [await failed.boundingBox(), await retry.boundingBox()];
+      expect(
+        (tileBox?.y ?? 0) + (tileBox?.height ?? 0) - (retryBox?.y ?? 0) - (retryBox?.height ?? 0),
+        `${width} 폭에서 단추 아래 남은 자리`
+      ).toBeGreaterThanOrEqual(8);
+    }
   });
 });
 

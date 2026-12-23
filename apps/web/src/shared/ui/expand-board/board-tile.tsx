@@ -1,10 +1,10 @@
 /**
- * @module 책임: 펼침판의 칸 하나 — 색 바탕, 제목, 칸 전체를 덮는 누름 단추(열리면 `✕`), 기본 내용과 펼친 내용의 자리, 불러오는 중과 실패 — 를 그리고
- * 여닫을 때의 움직임과 초점을 맡는다. 무엇을 보일지는 칸 폴더가 `children`과 `full`로 준다(#1236).
+ * @module 책임: 펼침판의 칸 하나 — 색 바탕, 제목, 칸 전체를 덮는 누름 단추(열리면 `✕`), 기본 내용과 펼친 내용의 자리 — 를 그리고 여닫을 때의
+ * 움직임과 초점을 맡는다. 무엇을 보일지는 칸 폴더가 `children`과 `full`로 준다. 펼친 내용을 열 때 받는 칸은 `LazyTile`로 그린다(#1236).
  */
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
@@ -13,7 +13,9 @@ import { m, type Transition } from '@/shared/ui/motion';
 import { SectionBoundary } from '@/shared/ui/section-boundary';
 
 import { useBoard } from './expand-board';
-import { FaceSkeleton, FullSkeleton } from './tile-skeleton';
+import { FullPlace } from './full-place';
+import { FaceSkeleton } from './tile-skeleton';
+import { useCoverFocus } from './use-cover-focus';
 
 /** 칸 바탕이다. 색의 뜻은 부르는 화면이 정한다 — 청록 eatbid, 호박 실제 낙찰, 파랑 내 사업장, 회색 그 밖(screen-system). */
 export type TileTone = 'blue' | 'sky' | 'teal' | 'amber' | 'grey';
@@ -21,7 +23,10 @@ export type TileTone = 'blue' | 'sky' | 'teal' | 'amber' | 'grey';
 /** 자리와 크기가 함께 바뀌는 시간이다. 처음에 빠르고 끝에 천천히 선다(시안 곡선). */
 const MOVE: Transition = { layout: { type: 'tween', duration: 0.32, ease: [0.25, 0.95, 0.25, 1] } };
 
-/** 크기가 바뀌는 동안 Motion이 모서리를 되돌려 그리려면 반경을 px 숫자로 인라인 style에 줘야 한다. 클래스로 주면 늘어난 모서리가 보인다. */
+/**
+ * 크기가 바뀌는 동안 Motion이 모서리를 되돌려 그리려면 반경을 px 숫자로 인라인 style에 줘야 한다. 클래스나 rem으로 주면 늘어난 모서리가 보인다. 그래서 이
+ * 반경은 창 크기 규칙을 따르지 않고, 안쪽 자료 판의 반경도 함께 px다(`expand-board.css`). 칸 안의 것은 `inherit`으로 이 값을 받는다.
+ */
 const CORNER = { borderRadius: 24 } as const;
 
 /**
@@ -31,11 +36,14 @@ const CORNER = { borderRadius: 24 } as const;
 const TOGGLE =
   'absolute border-0 bg-transparent p-0 text-inherit hover:bg-transparent hover:text-inherit focus-visible:ring-0 focus-visible:outline-solid aria-expanded:bg-transparent aria-expanded:text-inherit';
 const TOGGLE_WHOLE =
-  'inset-0 z-1 block h-auto w-auto rounded-[1.5rem] focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-tile-ink';
+  'inset-0 z-1 block h-auto w-auto rounded-[inherit] focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-tile-ink';
 const TOGGLE_CLOSE =
   'top-4.5 right-4.5 z-3 size-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:top-5.5 lg:right-5.5';
 
-interface BoardTileProps {
+/** 실패했을 때 `{무엇}을 불러오지 못했어요`의 무엇이다. 바로 위에 칸 제목이 있어 제목을 되풀이하지 않는다 — 좁은 칸에서 단추까지 다 보이는 길이다. */
+const SUBJECT = '내용';
+
+export interface BoardTileProps {
   /** 주소(`?open=`)에 적히는 이름이다. 한 판에서 겹치지 않는 영문 소문자로 짓는다. */
   readonly id: string;
   /** 칸 제목이자 읽기 도구가 읽는 이름이다. */
@@ -43,17 +51,13 @@ interface BoardTileProps {
   /** 펼쳤을 때의 제목이다(`이번 달 낙찰` → `날짜별 내 결과`). 없으면 같은 제목이 남는다. 읽기 도구의 칸 이름은 늘 `title`이다. */
   readonly fullTitle?: string;
   readonly tone: TileTone;
-  /** 펼친 내용이다. `lazyFull`로 만들어 넘기면 칸을 열 때 받는다. */
+  /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. */
   readonly full: ReactNode;
-  /** 칸에 마우스를 올리거나 초점이 오면 부른다. `lazyFull`의 `preload`를 준다. */
+  /** 칸에 마우스를 올리거나 초점이 오면 부른다. 펼친 내용을 미리 받는 자리다. */
   readonly onIntent?: () => void;
-  /** 읽기에 실패한 뒤 `다시 시도`가 할 일이다. 없으면 기본 내용은 화면을 다시 받고, 펼친 내용은 다시 그린다. */
-  readonly onRetry?: () => void;
   /** 기본 모습이다(`TileNumber`·`TileCaption`·`TileFigure`). */
   readonly children: ReactNode;
 }
-
-const redraw = () => undefined;
 
 export function BoardTile({
   id,
@@ -62,16 +66,18 @@ export function BoardTile({
   tone,
   full,
   onIntent,
-  onRetry,
   children
 }: BoardTileProps) {
   const board = useBoard();
   const isOpen = board.openId === id;
   const contentId = useId();
+  const tile = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  useCoverFocus(isOpen, tile);
   useFocusReturn(isOpen, toggle);
   return (
     <m.section
+      ref={tile}
       layout
       layoutDependency={board.openId}
       transition={MOVE}
@@ -117,23 +123,11 @@ export function BoardTile({
             )}
           </span>
         </Button>
-        <div id={contentId} data-slot={isOpen ? 'tile-full' : 'tile-face'}>
+        <div id={contentId} data-slot={isOpen ? 'tile-stage' : 'tile-face'}>
           {isOpen ? (
-            <SectionBoundary
-              key='full'
-              subject={title}
-              skeleton={<FullSkeleton />}
-              onRetry={onRetry ?? redraw}
-            >
-              {full}
-            </SectionBoundary>
+            <FullPlace subject={SUBJECT}>{full}</FullPlace>
           ) : (
-            <SectionBoundary
-              key='face'
-              subject={title}
-              skeleton={<FaceSkeleton />}
-              onRetry={onRetry}
-            >
+            <SectionBoundary subject={SUBJECT} skeleton={<FaceSkeleton />}>
               {children}
             </SectionBoundary>
           )}
@@ -147,7 +141,7 @@ export function BoardTile({
  * 칸을 닫으면 초점이 그 칸으로 돌아온다. 단추는 여닫아도 같은 요소라 단추를 눌러 닫으면 초점이 그대로다. 펼친 내용 안에 초점이 있었거나 빈 바탕을 눌러
  * 닫으면 초점이 이 칸을 감싼 요소(body나 본문)로 떨어지므로 그때만 옮긴다 — 다른 칸이나 메뉴로 간 초점은 빼앗지 않는다.
  */
-function useFocusReturn(isOpen: boolean, toggle: React.RefObject<HTMLButtonElement | null>) {
+function useFocusReturn(isOpen: boolean, toggle: RefObject<HTMLButtonElement | null>) {
   const wasOpen = useRef(isOpen);
   useEffect(() => {
     const button = toggle.current;

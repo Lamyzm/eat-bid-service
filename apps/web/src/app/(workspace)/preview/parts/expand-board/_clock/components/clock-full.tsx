@@ -1,6 +1,6 @@
 /** @module 책임: `다음 개찰까지`의 펼친 모습 — 큰 다이얼과 다음 개찰을 기다리는 공고 목록 — 을 그린다. */
 import { formatValuePercent } from '@/shared/lib/number-format';
-import { TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
+import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { SheetRow } from '@/app/(workspace)/preview/parts/expand-board/_components/sheet-row';
 import { WAITING_NOTICES } from '../utils/openings';
@@ -10,11 +10,11 @@ const BUSINESSES = ['청솔푸드', '오뚜기축산'] as const;
 
 export default function ClockFull() {
   return (
-    <>
+    <TileFull>
       <TileSide>
         <OpeningDial />
       </TileSide>
-      <TileSheet title='11:00 개찰 23건' description='18분 뒤에 열려요'>
+      <TileSheet title='11:00 개찰 23건' description='18분 뒤에 개찰해요'>
         <ul>
           {WAITING_NOTICES.map(({ school, item, firms, bids }) => (
             <SheetRow
@@ -32,6 +32,6 @@ export default function ClockFull() {
           ))}
         </ul>
       </TileSheet>
-    </>
+    </TileFull>
   );
 }

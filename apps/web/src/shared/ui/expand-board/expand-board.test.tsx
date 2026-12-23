@@ -4,11 +4,9 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 
-import { MotionProvider } from '@/shared/ui/motion';
-
 import { BoardCell, BoardColumn, BoardRow, BoardScreen } from './board-layout';
 import { TileCaption, TileNumber } from './tile-face';
-import { TileSheet, TileSide } from './tile-full';
+import { TileFull, TileSheet, TileSide } from './tile-full';
 
 /** 실패한 칸의 `다시 시도`가 Next 라우터를 부른다. `mock.module`은 되돌려지지 않아 다른 시험(section-boundary)과 같은 꼴의 대역을 쓴다. */
 const real = await import('next/navigation');
@@ -24,44 +22,42 @@ const { ExpandBoard } = await import('./expand-board');
 function Page({ address, broken }: { readonly address: string; readonly broken?: ReactNode }) {
   return (
     <NuqsTestingAdapter searchParams={address}>
-      <MotionProvider features='layout'>
-        <BoardScreen>
-          <ExpandBoard label='시험 판'>
-            <BoardColumn share={1}>
-              <BoardRow share={1}>
-                <BoardCell
-                  share={1}
-                  tile={
-                    <BoardTile
-                      id='won'
-                      title='이번 달 낙찰'
-                      fullTitle='날짜별 내 결과'
-                      tone='grey'
-                      full={
-                        <>
-                          <TileSide>왼쪽 설명</TileSide>
-                          <TileSheet title='11월 17일'>공고 목록</TileSheet>
-                        </>
-                      }
-                    >
-                      <TileNumber unit='건'>4</TileNumber>
-                      <TileCaption>개찰 42건 중</TileCaption>
-                    </BoardTile>
-                  }
-                />
-                <BoardCell
-                  share={1}
-                  tile={
-                    <BoardTile id='map' title='오늘 전국 개찰' tone='sky' full='지역 목록'>
-                      {broken ?? <TileNumber unit='건'>85</TileNumber>}
-                    </BoardTile>
-                  }
-                />
-              </BoardRow>
-            </BoardColumn>
-          </ExpandBoard>
-        </BoardScreen>
-      </MotionProvider>
+      <BoardScreen>
+        <ExpandBoard label='시험 판'>
+          <BoardColumn share={1}>
+            <BoardRow share={1}>
+              <BoardCell
+                share={1}
+                tile={
+                  <BoardTile
+                    id='won'
+                    title='이번 달 낙찰'
+                    fullTitle='날짜별 내 결과'
+                    tone='grey'
+                    full={
+                      <TileFull>
+                        <TileSide>왼쪽 설명</TileSide>
+                        <TileSheet title='11월 17일'>공고 목록</TileSheet>
+                      </TileFull>
+                    }
+                  >
+                    <TileNumber unit='건'>4</TileNumber>
+                    <TileCaption>개찰 42건 중</TileCaption>
+                  </BoardTile>
+                }
+              />
+              <BoardCell
+                share={1}
+                tile={
+                  <BoardTile id='map' title='오늘 전국 개찰' tone='sky' full='지역 목록'>
+                    {broken ?? <TileNumber unit='건'>85</TileNumber>}
+                  </BoardTile>
+                }
+              />
+            </BoardRow>
+          </BoardColumn>
+        </ExpandBoard>
+      </BoardScreen>
     </NuqsTestingAdapter>
   );
 }

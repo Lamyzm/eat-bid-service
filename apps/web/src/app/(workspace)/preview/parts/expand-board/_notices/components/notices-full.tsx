@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { formatWon } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
-import { TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
+import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { SheetRow } from '@/app/(workspace)/preview/parts/expand-board/_components/sheet-row';
 import { ITEM_COUNTS, MOST_ITEM_COUNT, NEW_NOTICES } from '../utils/new-notices';
@@ -15,8 +15,8 @@ export default function NoticesFull() {
   const [item, setItem] = useState<string | null>(null);
   const notices = NEW_NOTICES.filter((notice) => item === null || notice.item === item);
   return (
-    <>
-      <TileSide description='품목을 누르면 그 공고만 나와요'>
+    <TileFull>
+      <TileSide description='품목을 누르면 그 품목 공고만 나와요'>
         <div role='group' aria-label='품목 고르기' className='flex min-h-0 flex-1 flex-col gap-1.5'>
           {ITEM_COUNTS.map(({ item: name, count }) => (
             <ItemButton
@@ -47,7 +47,7 @@ export default function NoticesFull() {
           ))}
         </ul>
       </TileSheet>
-    </>
+    </TileFull>
   );
 }
 

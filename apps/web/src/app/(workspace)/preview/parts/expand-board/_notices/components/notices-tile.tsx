@@ -1,24 +1,17 @@
-/** @module 책임: `오늘 올라온 공고` 칸의 기본 모습(건수, 들어가는 만큼의 최근 공고)을 그리고 펼친 모습을 누를 때 받게 한다. */
-'use client';
-
+/** @module 책임: `오늘 올라온 공고` 칸의 기본 모습(건수, 들어가는 만큼의 최근 공고)을 그린다. */
 import { groupDigits } from '@/shared/lib/number-format';
-import { BoardTile } from '@/shared/ui/expand-board/board-tile';
-import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { NEW_NOTICES, NOTICE_TOTAL } from '../utils/new-notices';
-
-const NoticesFull = lazyFull(() => import('./notices-full'));
+import { NoticesFrame } from './notices-frame';
 
 export function NoticesTile() {
   return (
-    <BoardTile
+    <NoticesFrame
       id='notices'
       title='오늘 올라온 공고'
       fullTitle={`오늘 올라온 공고 ${groupDigits(NOTICE_TOTAL)}건`}
       tone='grey'
-      onIntent={NoticesFull.preload}
-      full={<NoticesFull />}
     >
       <TileNumber unit='건'>{groupDigits(NOTICE_TOTAL)}</TileNumber>
       <TileFigure>
@@ -33,6 +26,6 @@ export function NoticesTile() {
           ))}
         </TileList>
       </TileFigure>
-    </BoardTile>
+    </NoticesFrame>
   );
 }

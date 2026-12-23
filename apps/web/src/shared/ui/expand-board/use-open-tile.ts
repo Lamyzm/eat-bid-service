@@ -6,16 +6,31 @@
 
 import type { ElapsedMilliseconds } from '@eatbid/domain';
 import { parseAsString, useQueryState } from 'nuqs';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { historyBackWait } from '@/shared/lib/time-policy';
 
-import { createTileHistory } from './tile-history';
+import { createTileHistory, isClosedBehind } from './tile-history';
 
 /** 칸 id를 싣는 주소 값의 이름이다. 한 화면에 판은 하나다. */
 export const OPEN_TILE_SEARCH_KEY = 'open';
 
 const POP_STATE_WAIT: ElapsedMilliseconds = historyBackWait.popState;
+
+/** TypeScript 5.9의 DOM 타입에 Navigation API가 아직 없어 쓰는 만큼만 적는다. */
+interface NavigationWindow {
+  readonly navigation?: {
+    readonly currentEntry: { readonly index: number } | null;
+    readonly entries: () => readonly { readonly url: string | null }[];
+  };
+}
+
+/** 바로 앞 방문 기록의 주소다. 다른 사이트이거나 이 기능이 없는 브라우저면 없다 — 그때 닫기는 주소만 비운다. */
+function urlBehind(): string | null | undefined {
+  const { navigation } = window as NavigationWindow;
+  const index = navigation?.currentEntry?.index ?? 0;
+  return navigation?.entries()[index - 1]?.url;
+}
 
 /** 뒤로 가기가 끝나기를 기다린다. 사건이 오지 않아도 한도가 지나면 넘어간다 — 닫기가 멈춰 서지 않게. */
 function historyBack(): Promise<void> {
@@ -33,18 +48,14 @@ function historyBack(): Promise<void> {
 
 export function useOpenTile() {
   const [openId, setOpenId] = useQueryState(OPEN_TILE_SEARCH_KEY, parseAsString);
-  // `setOpenId`는 열쇠와 parser가 그대로면 바뀌지 않는다(nuqs). 판이 사는 동안 규칙 하나가 쌓은 칸을 기억한다.
+  // `setOpenId`는 열쇠와 parser가 그대로면 바뀌지 않는다(nuqs). 판이 사는 동안 규칙 하나가 누른 차례를 세운다.
   const [history] = useState(() =>
     createTileHistory({
       write: (tileId, mode) => setOpenId(tileId, { history: mode }),
       back: historyBack,
-      current: () => new URLSearchParams(window.location.search).get(OPEN_TILE_SEARCH_KEY)
+      current: () => new URLSearchParams(window.location.search).get(OPEN_TILE_SEARCH_KEY),
+      closedBehind: () => isClosedBehind(urlBehind(), window.location.href, OPEN_TILE_SEARCH_KEY)
     })
   );
-  // 뒤로 가기로 닫혔거나 화면을 떠났으면(숨은 사본으로 남는 것 포함) 쌓은 칸 기억을 버린다.
-  useEffect(() => {
-    if (openId === null) history.forget();
-  }, [openId, history]);
-  useEffect(() => () => history.forget(), [history]);
   return { openId, open: history.open, close: history.close };
 }

@@ -1,6 +1,6 @@
 /** @module 책임: 내 순위 칸의 펼친 모습 — 큰 돋보기와 순위 차례의 명단 — 을 그린다. */
 import { formatValuePercent } from '@/shared/lib/number-format';
-import { TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
+import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { SheetRow } from '@/app/(workspace)/preview/parts/expand-board/_components/sheet-row';
 import { ROSTER } from '../utils/roster-sample';
@@ -8,7 +8,7 @@ import { NearLens } from './near-lens';
 
 export default function RosterFull() {
   return (
-    <>
+    <TileFull>
       <TileSide>
         <NearLens />
       </TileSide>
@@ -24,6 +24,6 @@ export default function RosterFull() {
           ))}
         </ol>
       </TileSheet>
-    </>
+    </TileFull>
   );
 }
