@@ -1,15 +1,14 @@
 /**
- * @module 책임: 공고 하나의 하한·실제 낙찰·eatbid·내 값을 가로 자 위에 이름과 숫자로 세운다. 하한부터 낙찰값 바로 앞까지가 낙찰받는 자리라 옅게 칠한다.
- * 내 사업장이 둘 이상 넣은 공고는 낙찰값에 가까운 곳의 이름과 값을 첫 줄에 늘어놓고, 자 위의 점은 짚으면 이름과 값을 말한다(`mark-tips.tsx`).
+ * @module 책임: 공고 하나의 하한·실제 낙찰·eatbid·내 값을 가로 자 위에 이름과 숫자로 세운다. 하한부터 낙찰값 바로 앞까지가 낙찰받는 자리라 칠한다. 이름표가
+ * 없는 내 사업장의 점은 짚으면 이름과 값을 말한다(`mark-tips.tsx`).
  */
 import type { CSSProperties } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
 
 import { Mark, MarkTips } from '@/app/(workspace)/home/_components/mark-tips';
 import type {
-  GaugeBid,
   GaugeLabel,
   GaugeSide,
   GaugeTone,
@@ -38,6 +37,13 @@ function placed(place: number): CSSProperties {
   return { left: `calc(var(--edge) + ${TRACK} * ${place})` };
 }
 
+/** 점은 자 밖의 값이어도 자 끝 안쪽에 선다. */
+function dotted(place: number): CSSProperties {
+  return {
+    left: `clamp(1rem, var(--edge) + ${TRACK} * ${place}, 100% - 1rem)`
+  };
+}
+
 /** 이름표가 자 밖이나 이웃 이름표에 닿지 않고 쓸 수 있는 폭이다. 긴 상호는 이 폭까지 다 쓰고 나서야 줄인다. */
 function roomOf({ side, place, gap }: GaugeLabel): string {
   const before = `(var(--edge) + ${TRACK} * ${place} - 0.25rem)`;
@@ -58,74 +64,23 @@ function rateText(tone: GaugeTone, rate: string): string {
   return tone === 'eatbid' ? formatBidValuePercent(rate) : formatValuePercent(rate);
 }
 
-/** 이름 아래에 값이 선다. 첫 줄을 내 값들이 쓰는 공고(`inline`)는 낙찰 이름표가 둘째 줄에 이름과 값을 나란히 쓴다. */
-function Label({
-  label,
-  name,
-  inline
-}: {
-  readonly label: GaugeLabel;
-  readonly name: string;
-  readonly inline: boolean;
-}) {
+/** 이름 아래에 값이 선다. */
+function Label({ label, name }: { readonly label: GaugeLabel; readonly name: string }) {
   return (
     <span
       className={cn(
-        'absolute text-table leading-tight font-semibold whitespace-nowrap',
-        UPPER.has(label.tone) ? 'top-0' : 'bottom-0 lg:bottom-7',
-        inline && 'top-5 flex items-baseline gap-1 lg:top-5.5',
+        'absolute text-table leading-tight font-semibold whitespace-nowrap lg:text-label lg:leading-tight',
+        UPPER.has(label.tone) ? 'top-0' : 'bottom-0',
         TONE[label.tone],
         SIDE[label.side]
       )}
       style={{ ...placed(label.place), maxWidth: roomOf(label) }}
     >
       <span className='block truncate'>{name}</span>
-      <b className={cn('block leading-tight font-bold', inline ? 'text-label' : 'text-subhead')}>
+      <b className='block text-subhead leading-tight font-bold lg:text-heading lg:leading-tight'>
         {rateText(label.tone, label.rate)}
       </b>
     </span>
-  );
-}
-
-/** 자 위 첫 줄에 이름과 값을 쓰는 내 사업장 수다. 좁은 화면은 하나 적다. */
-const NAMED = 3;
-
-/** 내 사업장이 둘 이상 넣은 공고의 이름과 값이다. 자리가 모자란 곳은 수로 말하고, 자 위의 점을 짚으면 나온다. */
-function MineLine({
-  mine,
-  nameOf
-}: {
-  readonly mine: readonly GaugeBid[];
-  readonly nameOf: NameOfTone;
-}) {
-  const others = mine.length - NAMED;
-  return (
-    <p className='absolute inset-x-0 top-0 flex items-baseline gap-x-3 text-table leading-tight font-semibold whitespace-nowrap text-brand-strong lg:gap-x-4'>
-      {mine
-        .filter(({ nearness }) => nearness < NAMED)
-        .map(({ businessId, rate, nearness }) => (
-          <span
-            key={businessId}
-            className={cn(
-              'flex min-w-0 items-baseline gap-1',
-              nearness === NAMED - 1 && 'max-lg:hidden'
-            )}
-          >
-            <span className='truncate'>{nameOf('mine', businessId)}</span>
-            <b className='text-label leading-tight font-bold'>{formatValuePercent(rate)}</b>
-          </span>
-        ))}
-      {others < 0 ? null : (
-        <span className='shrink-0 font-medium text-ink-2 lg:hidden'>
-          외 {formatCount(others + 1, '곳')}
-        </span>
-      )}
-      {others < 1 ? null : (
-        <span className='shrink-0 font-medium text-ink-2 max-lg:hidden'>
-          외 {formatCount(others, '곳')}
-        </span>
-      )}
-    </p>
   );
 }
 
@@ -136,14 +91,13 @@ export function ValueGauge({
   readonly gauge: Gauge;
   readonly nameOf: NameOfTone;
 }) {
-  const { floor, winning, eatbid, mine, labels, ticks } = gauge;
+  const { floor, winning, eatbid, mine, labels } = gauge;
   const tip = (tone: GaugeTone, rate: string, businessId: string | null = null) =>
     `${nameOf(tone, businessId)} ${rateText(tone, rate)}`;
-  const listed = mine.length > 1;
   return (
-    <div className='relative h-29 [--edge-end:5rem] [--edge:5.75rem] tabular-nums lg:h-40 lg:[--edge-end:5.75rem] lg:[--edge:6.5rem]'>
+    <div className='relative h-29 [--edge-end:5rem] [--edge:5.75rem] tabular-nums lg:h-34 lg:[--edge-end:5.75rem] lg:[--edge:6.5rem]'>
       <MarkTips className='absolute inset-0'>
-        <div className='absolute inset-x-0 top-10.5 h-8 overflow-hidden rounded-control bg-brand-weak lg:top-11.5 lg:h-10'>
+        <div className='absolute inset-x-0 top-10.5 h-8 overflow-hidden rounded-control bg-brand-weak lg:top-11.5 lg:h-11'>
           {floor === null ? null : (
             <span
               className='absolute inset-y-0 left-0 -translate-x-full bg-line-2'
@@ -164,23 +118,24 @@ export function ValueGauge({
         {floor === null ? null : (
           <Mark
             tip={tip('floor', floor.rate)}
-            className='top-10.5 h-8 w-px lg:top-11.5 lg:h-10'
+            className='top-10.5 h-8 w-px lg:top-11.5 lg:h-11'
             style={placed(floor.place)}
           />
         )}
         {winning === null ? null : (
           <Mark
             tip={tip('winning', winning.rate)}
-            className='top-9.5 h-10 w-1 -translate-x-1/2 rounded-full bg-tile-won lg:top-10.5 lg:h-12'
+            className='top-9.5 h-10 w-1 -translate-x-1/2 rounded-full bg-tile-won lg:top-10.5 lg:h-13'
             style={placed(winning.place)}
           />
         )}
-        {mine.map(({ businessId, rate, place }) => (
+        {/* 이름표가 붙은 점이 다른 내 값의 점 위에 선다. */}
+        {mine.toReversed().map(({ businessId, rate, place }) => (
           <Mark
             key={businessId}
             tip={tip('mine', rate, businessId)}
             className={cn(DOT, 'bg-brand-strong')}
-            style={placed(place)}
+            style={dotted(place)}
           />
         ))}
         <Mark
@@ -189,29 +144,13 @@ export function ValueGauge({
           className={cn(DOT, 'bg-tile-mark')}
           style={placed(eatbid.place)}
         />
-        <div className='absolute inset-x-0 bottom-0 h-5.5 border-t border-line text-table leading-6 text-ink-3 max-lg:hidden'>
-          {ticks.map(({ place, text }) => (
-            <span
-              key={text}
-              className='absolute -translate-x-1/2 before:absolute before:-top-px before:left-1/2 before:h-1.25 before:border-l before:border-ink-3'
-              style={placed(place)}
-            >
-              {text}
-            </span>
-          ))}
-        </div>
       </MarkTips>
-      {listed ? <MineLine mine={mine} nameOf={nameOf} /> : null}
       {labels.map((label) => (
-        <Label
-          key={label.tone}
-          label={label}
-          name={nameOf(label.tone, label.businessId)}
-          inline={listed && label.tone === 'winning'}
-        />
+        <Label key={label.tone} label={label} name={nameOf(label.tone, label.businessId)} />
       ))}
     </div>
   );
 }
 
-const DOT = 'top-14.5 size-5.5 -translate-1/2 rounded-full border-3 border-panel lg:top-16.5';
+const DOT =
+  'top-14.5 size-5.5 -translate-1/2 rounded-full border-3 border-panel lg:top-17 lg:size-6';

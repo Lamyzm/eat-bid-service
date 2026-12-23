@@ -3,7 +3,7 @@ import { formatCount, formatEokWon, groupDigits } from '@/shared/lib/number-form
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
-import { missedMonthBars, type MissedView } from '../utils/present-methods';
+import { missedMonthBars, type MissedView } from '../utils/present-missed';
 import { GhostBars, MonthBars } from './month-bars';
 
 export function MissedFace({ view }: { readonly view: MissedView }) {

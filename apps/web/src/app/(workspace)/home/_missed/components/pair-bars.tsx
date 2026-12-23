@@ -1,79 +1,116 @@
 /**
- * @module 책임: 달마다 실제 낙찰과 고른 방식 값이면 낙찰을 두 막대로 나란히 그린다. 숫자가 막대 폭보다 길면 막대 위 두 줄로 옮기고, 자리가 낮으면(휴대폰) 표에
- * 자리를 내주고 사라진다(`missed.css`).
+ * @module 책임: 펼친 놓쳤지만 칸의 그림 — 달마다 내 낙찰과 eatbid 추천이면 낙찰을 두 막대로 나란히 — 을 그린다. 달을 짚거나 누르면 범례의 두 건수가 그달 것으로
+ * 바뀌고 나머지 달은 옅어진다. 막대 위의 숫자는 자리가 넉넉할 때만 선다(`missed.css`).
  */
-import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
+'use client';
 
+import { useState } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+import { formatCount } from '@/shared/lib/number-format';
 import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
-import { METHOD_COPY, pairDigits, type PairBar } from '../utils/present-methods';
+import {
+  EATBID_NAME,
+  pairBars,
+  pairDigits,
+  type PairBar,
+  type ReplayWins
+} from '../utils/present-missed';
 import './missed.css';
 
 const MINE = 'bg-tile-won';
-const REPLAY = 'bg-tile-mark';
+const EATBID = 'bg-tile-mark';
 
-function Bar({ count, share, mark }: PairBar['mine'] & { readonly mark: string }) {
-  return (
-    <span className='flex h-full min-w-0 flex-1 flex-col justify-end'>
-      <span data-slot='pair-over'>{count}</span>
-      <span
-        className={`min-h-0.5 rounded-t-badge ${mark}`}
-        style={{ height: `calc((100% - var(--pair-over)) * ${share})` }}
-      />
-    </span>
-  );
-}
-
-function StackedCount({ count, mark }: { readonly count: number; readonly mark: string }) {
-  return (
-    <span className='flex items-center justify-center gap-(--pair-dot-gap)'>
-      <span className={`size-(--pair-dot) rounded-xs ${mark}`} />
-      {count}
-    </span>
-  );
-}
-
-export function PairBars({
-  bars,
-  method
-}: {
-  readonly bars: readonly PairBar[];
-  readonly method: ValueMethod;
-}) {
-  const { name, note } = METHOD_COPY[method];
+export function PairBars({ wins: { figures, months } }: { readonly wins: ReplayWins }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
+  const bars = pairBars(months);
+  const shown = bars.find(({ month }) => month === (pointed ?? picked));
   return (
     <div data-slot='pair-bars' data-digits={pairDigits(bars)}>
       <TileLegend>
-        <LegendMark className={MINE}>내 낙찰</LegendMark>
-        <LegendMark className={REPLAY}>{name} 값이면</LegendMark>
-        <span data-slot='picked-note' className='font-medium text-tile-sub'>
-          {note}
-        </span>
+        <LegendMark className={MINE}>
+          내 낙찰 <b>{formatCount(shown?.mine.count ?? figures.won)}</b>
+        </LegendMark>
+        <LegendMark className={EATBID}>
+          {EATBID_NAME} <b>{formatCount(shown?.eatbid.count ?? figures.replayWon)}</b>
+        </LegendMark>
+        <span data-slot='pair-period'>{shown?.label ?? '최근 1년'}</span>
       </TileLegend>
-      <ol className='flex min-h-0 flex-1 gap-1 text-center text-table leading-tight font-bold tabular-nums'>
-        {bars.map(({ month, label, mine, method: replay }) => (
-          <li key={month} className='flex min-w-0 flex-1 flex-col'>
-            <span className='sr-only'>
-              {label} 내 낙찰 {mine.count}건, {name} 값이면 {replay.count}건
-            </span>
-            <span aria-hidden data-slot='pair-stack'>
-              <StackedCount count={mine.count} mark={MINE} />
-              <StackedCount count={replay.count} mark={REPLAY} />
-            </span>
-            <span aria-hidden className='flex min-h-0 flex-1 gap-0.5'>
-              <Bar {...mine} mark={MINE} />
-              <Bar {...replay} mark={REPLAY} />
-            </span>
-            <span
-              aria-hidden
-              data-slot='pair-month'
-              className='pt-0.5 font-medium tracking-tight whitespace-nowrap text-tile-sub'
-            >
-              {label}
-            </span>
-          </li>
+      <ToggleGroup
+        aria-label='달마다 낙찰 건수'
+        spacing={1}
+        className='min-h-0 w-full flex-1 items-stretch'
+        value={picked === null ? [] : [picked]}
+        onValueChange={([next]) => setPicked(next ?? null)}
+        onPointerLeave={() => setPointed(null)}
+      >
+        {bars.map((bar) => (
+          <MonthPair
+            key={bar.month}
+            bar={bar}
+            look={shown === undefined ? 'plain' : shown === bar ? 'shown' : 'faded'}
+            onPoint={() => setPointed(bar.month)}
+          />
         ))}
-      </ol>
+      </ToggleGroup>
     </div>
+  );
+}
+
+function MonthPair({
+  bar: { month, label, mine, eatbid },
+  look,
+  onPoint
+}: {
+  readonly bar: PairBar;
+  /** 한 달을 보고 있으면 그달은 `shown`, 나머지는 `faded`다. */
+  readonly look: 'plain' | 'shown' | 'faded';
+  readonly onPoint: () => void;
+}) {
+  return (
+    <ToggleGroupItem
+      value={month}
+      data-shown={look === 'shown' || undefined}
+      data-faded={look === 'faded' || undefined}
+      aria-label={`${label} 내 낙찰 ${formatCount(mine.count)}, ${EATBID_NAME} ${formatCount(eatbid.count)}`}
+      // 손가락은 누르면 고른 달이 남는다. 짚은 달은 마우스만 만든다 — 손을 뗀 뒤에도 남지 않게.
+      onPointerEnter={({ pointerType }) => {
+        if (pointerType === 'mouse') onPoint();
+      }}
+      className='h-auto min-w-0 flex-1 shrink cursor-pointer flex-col items-stretch gap-0 rounded-badge px-0 text-table leading-tight text-tile-ink tabular-nums hover:bg-transparent hover:text-tile-ink focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-transparent'
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'flex min-h-0 flex-1 justify-center gap-0.75',
+          look === 'faded' && 'opacity-35'
+        )}
+      >
+        <Bar {...mine} mark={MINE} />
+        <Bar {...eatbid} mark={EATBID} />
+      </span>
+      <span
+        aria-hidden
+        data-slot='pair-month'
+        className='pt-1 font-medium tracking-tight text-tile-sub'
+      >
+        {label}
+      </span>
+    </ToggleGroupItem>
+  );
+}
+
+function Bar({ count, share, mark }: PairBar['mine'] & { readonly mark: string }) {
+  return (
+    <span className='flex h-full w-[42%] max-w-6.5 min-w-0 flex-col justify-end'>
+      <span data-slot='pair-over'>{count}</span>
+      <span
+        className={cn('min-h-0.5 rounded-t-badge', mark)}
+        style={{ height: `calc((100% - var(--pair-over)) * ${share})` }}
+      />
+    </span>
   );
 }

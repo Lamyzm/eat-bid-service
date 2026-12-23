@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 
-import { instantMilliseconds } from '@/shared/lib/instant-clock';
-
 import {
   dayTitle,
   daysOfMonth,

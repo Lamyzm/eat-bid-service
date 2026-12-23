@@ -137,8 +137,8 @@ test('휴대폰을 세워 들면 그림 아래에 자료 판이 선다', async (
   }
 });
 
-/** 방식 표의 열이나 막대 아래 달 이름이 가장 빠듯한 창이다. 앞의 넷에는 달마다 막대가 서고, 뒤의 넷은 낮아서 표만 선다. */
-const BAR_WINDOWS = [
+/** 막대 아래 달 이름과 그 아래 한 줄이 가장 빠듯한 창이다. */
+const TIGHT_WINDOWS = [
   { width: 1280, height: 700 },
   { width: 1024, height: 750 },
   { width: 1000, height: 560 },
@@ -150,57 +150,83 @@ const LOW_WINDOWS = [
   { width: 667, height: 331 },
   { width: 640, height: 360 }
 ] as const;
+/** 막대 위에 건수까지 서는 창이다. */
+const ROOMY_WINDOWS = [
+  { width: 1920, height: 945 },
+  { width: 2560, height: 1305 }
+] as const;
 
-test('놓쳤지만 칸의 방식 표는 창이 좁거나 낮아도 열이 잘리지 않고, 첫 방식부터 마지막 방식까지 눌러 고른다', async ({
+test('펼친 놓쳤지만 칸의 막대는 창이 좁거나 낮아도 서고, 달 이름은 이웃과 닿지 않고, 아래 단추는 다 보인다', async ({
   page
 }) => {
   await openHome(page, { search: '?open=missed' });
   const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
-  for (const size of [...BAR_WINDOWS, ...LOW_WINDOWS]) {
+  for (const size of [...TIGHT_WINDOWS, ...LOW_WINDOWS, { width: 390, height: 664 }]) {
     const window = `${size.width}×${size.height}`;
     await page.setViewportSize(size);
     await settled(page);
-    const hidden = await side
-      .getByRole('table')
-      .evaluate(({ parentElement }) => parentElement!.scrollWidth - parentElement!.clientWidth);
-    expect(hidden, window).toBeLessThanOrEqual(1);
-    for (const name of ['eatbid V6', 'eatbid 추천']) {
-      const row = side.getByRole('row', { name });
-      await row.getByRole('button').click();
-      await expect(row.getByRole('button'), `${window} ${name}`).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      );
-      const [line, area] = [await row.boundingBox(), await side.boundingBox()];
-      expect(line!.y + line!.height, `${window} ${name}`).toBeLessThanOrEqual(
-        area!.y + area!.height
-      );
-    }
-    // 설명 자리는 스크롤하지 않는다. 누르느라 밀렸다면 위의 제목이 가려진 것이다.
-    expect(await side.evaluate(({ scrollTop }) => scrollTop), window).toBe(0);
+    const read = await side.evaluate((node) => {
+      const range = document.createRange();
+      const months = [...node.querySelectorAll('[data-slot="pair-month"]')]
+        .filter((text) => text.checkVisibility({ visibilityProperty: true }))
+        .map((text) => {
+          range.selectNodeContents(text);
+          return range.getBoundingClientRect();
+        });
+      return {
+        gap: Math.min(...months.slice(1).map(({ left }, index) => left - months[index]!.right)),
+        tallest: Math.max(
+          ...[...node.querySelectorAll('[data-slot="toggle-group-item"] .bg-tile-mark')].map(
+            (bar) => bar.getBoundingClientRect().height
+          )
+        ),
+        wide: node.scrollWidth - node.clientWidth,
+        below:
+          node.querySelector('[data-slot="missed-basis"]')!.getBoundingClientRect().bottom -
+          node.getBoundingClientRect().bottom,
+        lines: node.querySelector('[data-slot="tile-legend"]')!.getBoundingClientRect().height
+      };
+    });
+    expect(read.gap, window).toBeGreaterThanOrEqual(1.5);
+    expect(read.tallest, window).toBeGreaterThanOrEqual(24);
+    expect(read.wide, window).toBeLessThanOrEqual(0);
+    expect(read.below, window).toBeLessThanOrEqual(0);
+    // 범례가 두 줄로 꺾이면 막대가 그만큼 낮아진다.
+    expect(read.lines, window).toBeLessThan(36);
   }
 });
 
-test('펼친 놓쳤지만 칸의 막대 위 숫자와 아래 달 이름은 이웃과 닿지 않는다', async ({ page }) => {
+test('모니터에서는 막대 위에 건수가 서고, 세 자리가 되어도 이웃한 수와 닿지 않는다', async ({
+  page
+}) => {
   await openHome(page, { search: '?open=missed' });
   const bars = frame(page, 'missed').locator('[data-slot="pair-bars"]');
-  for (const size of BAR_WINDOWS) {
+  for (const size of ROOMY_WINDOWS) {
     await page.setViewportSize(size);
     await settled(page);
-    await expect(bars).toBeVisible();
-    const gaps = await bars.evaluate((node) =>
-      ['pair-stack', 'pair-month'].map((slot) => {
+    for (const hundred of [false, true]) {
+      const { seen, gap } = await bars.evaluate((node, more) => {
         const range = document.createRange();
-        const texts = [...node.querySelectorAll(`[data-slot="${slot}"]`)]
-          .filter((text) => text.checkVisibility({ visibilityProperty: true }))
-          .map((text) => {
-            range.selectNodeContents(text);
+        const counts = [...node.querySelectorAll<HTMLElement>('[data-slot="pair-over"]')];
+        if (more) {
+          (node as HTMLElement).dataset.digits = '3';
+          for (const [index, count] of counts.entries()) count.textContent = String(120 + index);
+        }
+        const boxes = counts
+          .filter((count) => count.checkVisibility())
+          .map((count) => {
+            range.selectNodeContents(count);
             return range.getBoundingClientRect();
           });
-        return Math.min(...texts.slice(1).map(({ left }, index) => left - texts[index]!.right));
-      })
-    );
-    for (const gap of gaps) expect(gap, `${size.width}×${size.height}`).toBeGreaterThanOrEqual(1.5);
+        return {
+          seen: boxes.length,
+          gap: Math.min(...boxes.slice(1).map(({ left }, index) => left - boxes[index]!.right))
+        };
+      }, hundred);
+      const window = `${size.width} ${hundred ? '세 자리' : '두 자리'}`;
+      if (!hundred) expect(seen, window).toBe(24);
+      if (seen > 0) expect(gap, window).toBeGreaterThanOrEqual(1.5);
+    }
   }
 });
 

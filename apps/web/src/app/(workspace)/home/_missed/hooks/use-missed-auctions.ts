@@ -1,0 +1,70 @@
+/** @module 책임: 놓쳤지만 `eatbid 추천`이면 낙찰인 공고 목록을 쪽을 이어 읽는다. 사업장을 바꾸는 동안에는 앞 목록이 그대로 있고 새로 읽는 중이라고 알린다. */
+'use client';
+
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
+import { useCallback, useMemo } from 'react';
+
+import { myHomeQueries } from '@/api/account';
+
+import { useHomeScope } from '@/app/(workspace)/home/_hooks/use-home-scope';
+import { usePickedBusinesses } from '@/app/(workspace)/home/_hooks/use-picked-businesses';
+import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
+
+export interface MissedAuctions {
+  readonly total: number;
+  readonly auctions: readonly ValueMethodMissedAuctionWire[];
+  /** 다음 쪽이 없으면 null이다. */
+  readonly more: {
+    readonly load: () => void;
+    readonly loading: boolean;
+    /** 다음 쪽을 못 읽었다. 읽은 목록은 그대로 두고 단추 위에서 말한다. */
+    readonly failed: boolean;
+  } | null;
+}
+
+/** 칸의 숫자와 막대가 `eatbid 추천`의 것이라 목록도 같은 값의 것을 읽는다. */
+function useMissedQuery() {
+  const { scope } = useHomeScope();
+  const { picked } = usePickedBusinesses();
+  return useMemo(() => myHomeQueries.methods(scope, picked, 'selected'), [picked, scope]);
+}
+
+export function useMissedAuctions(): ReadState<MissedAuctions> {
+  const query = useInfiniteQuery(useMissedQuery());
+  const { data } = query;
+  const read = useMemo(() => {
+    const pages = (data?.pages ?? []).flatMap((page) =>
+      page.kind === 'methods' && page.response.missed !== undefined ? [page.response.missed] : []
+    );
+    const [first] = pages;
+    if (first === undefined) return null;
+    return { total: first.total, auctions: pages.flatMap((page) => page.rows) };
+  }, [data]);
+  if (read === null) {
+    return query.isError || data !== undefined
+      ? { kind: 'failed', retry: () => void query.refetch() }
+      : { kind: 'pending' };
+  }
+  return {
+    kind: 'ready',
+    refreshing: query.isPlaceholderData,
+    value: {
+      ...read,
+      more: query.hasNextPage
+        ? {
+            load: () => void query.fetchNextPage(),
+            loading: query.isFetchingNextPage,
+            failed: query.isFetchNextPageError
+          }
+        : null
+    }
+  };
+}
+
+/** 칸에 손이 가면 미리 읽는다. */
+export function usePrepareMissedAuctions(): () => void {
+  const client = useQueryClient();
+  const query = useMissedQuery();
+  return useCallback(() => void client.prefetchInfiniteQuery(query), [client, query]);
+}

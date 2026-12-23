@@ -243,25 +243,19 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(percent(rate));
   });
 
-  test('놓쳤지만 칸에서 방식을 바꾸면 공고 목록이 바뀌고, 공고를 누르면 값 자가 그 공고로 바뀐다', async ({
+  test('놓쳤지만 칸에서 공고를 누르면 값 자가 그 공고로 바뀌고, 아래 방향키로 다음 공고로 간다', async ({
     page
   }) => {
     await openHome(page, { search: '?open=missed' });
-    const left = frame(page, 'missed');
-    await left
-      .getByRole('row', { name: /eatbid B0/ })
-      .getByRole('button')
-      .click();
-    await expect(left.getByRole('row', { name: /eatbid B0/ }).getByRole('button')).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-    await homeReady(page);
-    await expect(sheet(page)).toContainText('eatbid B0');
-    const second = sheet(page).getByRole('row').nth(2).getByRole('button');
-    const school = (await second.textContent())?.trim() ?? '';
-    await second.click();
-    await expect(sheet(page).getByRole('heading')).toContainText(school);
+    const notice = (order: number) => sheet(page).getByRole('row').nth(order).getByRole('button');
+    const heading = sheet(page).getByRole('heading');
+    const schools = await Promise.all([2, 3].map((order) => notice(order).textContent()));
+    await notice(2).click();
+    await expect(heading).toHaveText(schools[0]!);
+    await page.keyboard.press('ArrowDown');
+    await expect(notice(3)).toBeFocused();
+    await expect(notice(3)).toHaveAttribute('aria-pressed', 'true');
+    await expect(heading).toHaveText(schools[1]!);
   });
 
   test('순위 칸에서 달을 누르면 그달까지의 누적으로, 업체를 누르면 그 업체 단추로 바뀐다', async ({

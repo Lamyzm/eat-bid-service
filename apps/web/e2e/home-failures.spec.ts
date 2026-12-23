@@ -6,15 +6,7 @@ import { valueMethodMissedPageSize } from '@eatbid/contracts/api/v1/me';
 import { expect, test, type Page } from '@playwright/test';
 
 import { watchBuild } from './support/home/home-intake';
-import {
-  frame,
-  homeReady,
-  openHome,
-  pickBusiness,
-  sheet,
-  signInHome,
-  toggle
-} from './support/home/home-page';
+import { frame, openHome, pickBusiness, sheet, signInHome, toggle } from './support/home/home-page';
 import {
   enteredBy,
   exactly,
@@ -43,8 +35,6 @@ async function cutOff(page: Page, path: string, when: (url: URL) => boolean): Pr
 }
 
 const METHODS = '**/api/v1/me/value-method-wins*';
-const pickMethod = (page: Page, name: string) =>
-  frame(page, 'missed').getByRole('row', { name }).getByRole('button').click();
 
 test('홈 집계만 끊기면 그 칸들만 다시 시도를 내고 순위 칸은 그대로 선다', async ({ page }) => {
   await signInHome(page, '10-down');
@@ -53,30 +43,23 @@ test('홈 집계만 끊기면 그 칸들만 다시 시도를 내고 순위 칸�
   await expect(frame(page, 'rank')).toContainText('가나푸드');
 });
 
-test('놓쳤지만 칸에서 고른 방식의 공고를 못 읽어도 그 방식의 숫자가 이름과 함께 서고, 다른 방식으로 돌아갈 수 있다', async ({
+test('놓쳤지만 칸의 공고 목록을 못 읽어도 왼쪽은 새로 고른 사업장의 숫자로 서고, 다시 시도하면 목록이 선다', async ({
   page
 }) => {
-  const k2 = recountMethod(sourceOf(10), 'k2');
-  const restore = await cutOff(
-    page,
-    METHODS,
-    (url) => url.searchParams.get('missedMethod') === 'k2'
-  );
+  const restore = await cutOff(page, METHODS, (url) => url.searchParams.has('businessId'));
   await openHome(page, { search: '?open=missed' });
-  const left = frame(page, 'missed');
-  await pickMethod(page, 'eatbid K2');
+  await pickBusiness(page, '온누리미트');
   await expect(sheet(page).getByRole('button', RETRY)).toBeVisible(GIVEN_UP);
-  await expect(left).toContainText(`eatbid K2 값이 있는 ${items(k2.compared)} 기준`);
-  await expect(left.locator('[data-slot="missed-total"]')).toContainText(exactly(k2.missedWon));
-
-  await pickMethod(page, 'eatbid 추천');
-  await expect(sheet(page).getByRole('button', RETRY)).toHaveCount(0);
-  await expect(sheet(page)).toContainText('eatbid 추천');
+  await expect(sheet(page).getByRole('heading')).toHaveText('eatbid 추천 값이면 낙찰인 공고');
+  const theirs = recountMethod(enteredBy(sourceOf(10), ['304']), 'selected');
+  const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
+  await expect(side.locator('[data-slot="missed-total"]')).toContainText(exactly(theirs.missedWon));
+  await expect(side).toContainText(`내가 넣은 공고 ${items(theirs.compared)} 기준`);
 
   restore();
-  await pickMethod(page, 'eatbid K2');
-  await homeReady(page);
-  await expect(sheet(page)).toContainText('eatbid K2');
+  await sheet(page).getByRole('button', RETRY).click();
+  await expect(sheet(page).getByRole('row').nth(1)).toBeVisible();
+  await expect(sheet(page).getByRole('button', RETRY)).toHaveCount(0);
 });
 
 test('공고를 더 불러오지 못하면 받은 줄을 둔 채 같은 자리에서 다시 시도하고, 이어지면 다음 줄을 받는다', async ({
@@ -98,46 +81,6 @@ test('공고를 더 불러오지 못하면 받은 줄을 둔 채 같은 자리�
   await sheet(page).getByRole('button', RETRY).click();
   await expect(sheet(page).getByRole('button', RETRY)).toHaveCount(0);
   await expect(rows).toHaveCount(1 + 2 * valueMethodMissedPageSize);
-});
-
-test('다른 방식을 고른 채 사업장을 바꿨는데 방식 숫자를 못 읽으면, 홈이 센 숫자를 eatbid 추천의 것이라고 말한다', async ({
-  page
-}) => {
-  await cutOff(page, METHODS, (url) => url.searchParams.has('businessId'));
-  await openHome(page, { search: '?open=missed' });
-  await pickMethod(page, 'eatbid B0');
-  await homeReady(page);
-  await pickBusiness(page, '온누리미트');
-  await expect(sheet(page).getByRole('button', RETRY)).toBeVisible(GIVEN_UP);
-  const selected = recountMethod(enteredBy(sourceOf(10), ['304']), 'selected');
-  await expect(frame(page, 'missed')).toContainText(
-    `eatbid 추천 값이 있는 ${items(selected.compared)} 기준`
-  );
-});
-
-test('사업장을 바꾼 숫자가 오기 전에 방식을 바꿔도, 앞 사업장의 숫자를 새 사업장의 것처럼 진하게 보이지 않는다', async ({
-  page
-}) => {
-  await openHome(page, { search: '?open=missed' });
-  const { promise: arrival, resolve: arrive } = Promise.withResolvers<void>();
-  await page.route(METHODS, async (route) => {
-    await arrival;
-    await route.fallback();
-  });
-  const figures = frame(page, 'missed').locator('[aria-busy]').first();
-  await pickBusiness(page, '온누리미트');
-  await expect(figures).toHaveAttribute('aria-busy', 'true');
-  await pickMethod(page, 'eatbid K2');
-  await expect(figures.getByRole('row', { name: 'eatbid K2' })).toHaveAttribute(
-    'data-line',
-    'picked'
-  );
-  await expect(figures).toHaveAttribute('aria-busy', 'true');
-
-  arrive();
-  await expect(figures).toHaveAttribute('aria-busy', 'false');
-  const k2 = recountMethod(enteredBy(sourceOf(10), ['304']), 'k2');
-  await expect(figures.locator('[data-slot="missed-total"]')).toContainText(exactly(k2.missedWon));
 });
 
 test('사업장을 바꾼 숫자가 오기 전에 놓쳤지만 칸을 펼쳐도, 앞 사업장의 숫자를 확정된 것처럼 보이지 않는다', async ({

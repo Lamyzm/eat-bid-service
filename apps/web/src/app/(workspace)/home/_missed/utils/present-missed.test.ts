@@ -1,16 +1,7 @@
-import type { MyValueMethodWinsV1Response } from '@eatbid/contracts/api/v1/me';
 import { describe, expect, test } from 'bun:test';
 
 import { homeResponse, replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
-import {
-  countedFrom,
-  methodRows,
-  missedMonthBars,
-  missedView,
-  pairBars,
-  pairDigits,
-  shownFigures
-} from './present-methods';
+import { missedMonthBars, missedView, pairBars, pairDigits } from './present-missed';
 
 const wins = {
   kind: 'counted' as const,
@@ -22,18 +13,6 @@ const wins = {
     { month: '2026-11', figures: replayFigures({ compared: 10, won: 1, replayWonMissed: 2 }) }
   ]
 };
-
-const methods = (['selected', 'k2', 'b0', 'v6'] as const).map((method, index) => ({
-  method,
-  figures: replayFigures({
-    compared: 30 - index,
-    won: 4,
-    replayWon: 9 - index,
-    replayWonMissed: 6 - index,
-    amount: '183191234.00'
-  }),
-  months: []
-}));
 
 describe('놓쳤지만 eatbid면 낙찰 칸', () => {
   test('막대 높이는 가장 큰 달에 견주고 숫자는 응답 그대로다', () => {
@@ -71,22 +50,6 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
     expect(missedMonthBars(zero)[0]?.share).toBe(0);
   });
 
-  test('방식 숫자를 못 읽었으면 무엇을 골랐든 홈이 센 eatbid 추천의 숫자를 그 이름으로 낸다', () => {
-    expect(shownFigures(wins, null, 'k2')).toEqual({
-      method: 'selected',
-      fromMonth: '2026-10',
-      figures: wins.figures,
-      months: wins.months
-    });
-    const response = { fromMonth: '2026-01', methods } as unknown as MyValueMethodWinsV1Response;
-    expect(shownFigures(wins, response, 'k2')).toEqual({
-      method: 'k2',
-      fromMonth: '2026-01',
-      figures: methods[1]!.figures,
-      months: []
-    });
-  });
-
   test('짝 막대의 자릿수는 두 막대 가운데 가장 긴 숫자를 따른다', () => {
     const digits = [
       [3, 9],
@@ -107,31 +70,12 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
     expect(missedView(homeResponse({ replayWins: wins })).kind).toBe('counted');
   });
 
-  test('어디서 셌는지는 첫 달과 고른 방식의 이름, 그 방식 값이 있던 공고 수로 말한다', () => {
-    expect(countedFrom('2026-01', 'k2', replayFigures({ compared: 4951 }))).toEqual({
-      full: '2026년 1월부터 내가 넣은 공고 중 eatbid K2 값이 있는 4,951건 기준이에요',
-      short: '2026년 1월부터 내가 넣은 공고 4,951건 기준이에요'
-    });
-  });
-
-  test('표의 첫 줄은 내가 넣은 값의 실제 결과이고 방식마다 견준 공고 수가 다르다', () => {
-    const rows = methodRows({ methods } as unknown as MyValueMethodWinsV1Response);
-    expect(rows.map((row) => [row.name, row.won, row.wonMissed, row.compared])).toEqual([
-      ['내가 넣은 값', '4건', null, '30건'],
-      ['eatbid 추천', '9건', '6건', '30건'],
-      ['eatbid K2', '8건', '5건', '29건'],
-      ['eatbid B0', '7건', '4건', '28건'],
-      ['eatbid V6', '6건', '3건', '27건']
-    ]);
-    expect(rows[1]?.amount).toBe('1억 8,319만 원');
-  });
-
   test('짝 막대 둘은 같은 눈금을 쓴다', () => {
     const [bar] = pairBars([
       { month: '2026-11', figures: replayFigures({ compared: 9, won: 2, replayWon: 8 }) }
     ]);
     expect(bar?.label).toBe('11월');
     expect(bar?.mine).toEqual({ count: 2, share: 0.25 });
-    expect(bar?.method).toEqual({ count: 8, share: 1 });
+    expect(bar?.eatbid).toEqual({ count: 8, share: 1 });
   });
 });

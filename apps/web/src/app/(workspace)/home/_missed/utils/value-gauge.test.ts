@@ -2,7 +2,7 @@ import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
 import { describe, expect, test } from 'bun:test';
 
 import { value } from '@/app/(workspace)/home/__fixtures__/home';
-import { valueGaps, valueGauge } from './value-gauge';
+import { valueGauge } from './value-gauge';
 
 function missed(input: Partial<ValueMethodMissedAuctionWire> = {}): ValueMethodMissedAuctionWire {
   return {
@@ -52,7 +52,7 @@ describe('값 자', () => {
     expect(below.winning).toBe('right');
   });
 
-  test('사업장이 여럿이면 내 값을 낮은 값부터 늘어놓고 낙찰값에 가까운 차례를 함께 낸다', () => {
+  test('사업장이 여럿이면 낙찰값에 가장 가까운 곳에만 이름표를 붙이고 나머지는 점만 둔다', () => {
     const gauge = valueGauge(
       missed({
         mine: [
@@ -63,55 +63,27 @@ describe('값 자', () => {
         ]
       })
     );
+    expect(gauge.mine.map(({ businessId, rate }) => [businessId, rate])).toEqual([
+      ['2', '90.1000'],
+      ['4', '89.4000'],
+      ['1', '91.5000']
+    ]);
     expect(
-      gauge.mine.map(({ businessId, rate, nearness }) => [businessId, rate, nearness])
-    ).toEqual([
-      ['4', '89.4000', 1],
-      ['2', '90.1000', 0],
-      ['1', '91.5000', 2]
-    ]);
-    // 자 위에는 낙찰 이름표만 남아 내 값의 이름과 겹치지 않는다.
-    expect(gauge.labels.map((label) => label.tone).toSorted()).toEqual([
-      'eatbid',
-      'floor',
-      'winning'
-    ]);
+      gauge.labels.filter(({ tone }) => tone === 'mine').map(({ businessId }) => businessId)
+    ).toEqual(['2']);
+    // 먼 두 값은 자를 넓히지 않고 자 밖에 남는다. 이름표가 붙은 값과 하한·낙찰값은 자 안이다.
+    const [near, below, above] = gauge.mine;
+    expect(near?.place).toBeLessThanOrEqual(1);
+    expect(below?.place).toBeLessThan(0);
+    expect(above?.place).toBeGreaterThan(1);
   });
 
-  test('하한과 낙찰값을 모르면 아는 값만 세우고 차이를 지어내지 않는다', () => {
+  test('하한과 낙찰값을 모르면 아는 값만 세운다', () => {
     const bare = missed({ floor: null, winning: null });
     const gauge = valueGauge(bare);
     expect(gauge.floor).toBeNull();
     expect(gauge.winning).toBeNull();
     expect(gauge.labels.map((label) => label.tone).toSorted()).toEqual(['eatbid', 'mine']);
-    expect(valueGaps(bare)).toEqual({ aboveFloor: null, belowWinning: null });
-  });
-
-  test('차이는 십진 그대로 뺀다', () => {
-    expect(valueGaps(missed())).toEqual({ aboveFloor: '0.191', belowWinning: '0.424' });
-  });
-
-  test('차이는 화면에 보이는 셋째 자리까지의 값끼리 뺀 것과 같다', () => {
-    // 화면에는 `90.869%`와 `90.876%`로 선다. 원래 값끼리 빼면 0.0061이라 0.006으로 보인다.
-    const near = missed({ methodValue: value('90.8699'), winning: value('90.8760') });
-    expect(valueGaps(near).belowWinning).toBe('0.007');
-  });
-
-  test('하한과 거의 같은 값은 보이는 자리에서 하한보다 낮아져도 하한과의 차이가 0이다', () => {
-    // 화면에는 `하한 89.240%`와 `eatbid 값 89.239%`로 선다. 부호를 떼면 `하한보다 0.001%p 높고`가 된다.
-    const close = missed({ methodValue: value('89.2399'), floor: value('89.2396') });
-    expect(valueGaps(close).aboveFloor).toBe('0');
-  });
-
-  test('눈금은 세 개에서 열 개 사이이고 자 안에 있다', () => {
-    for (const rate of ['89.4500', '90.5310', '92.0000', '95.0000', '100.0000']) {
-      const { ticks } = valueGauge(
-        missed({ mine: [{ businessId: '1', value: value(rate), result: 'above-floor' }] })
-      );
-      expect(ticks.length).toBeGreaterThanOrEqual(3);
-      expect(ticks.length).toBeLessThanOrEqual(8);
-      expect(ticks.every((tick) => tick.place >= -1e-6 && tick.place <= 1 + 1e-6)).toBe(true);
-    }
   });
 
   test('자릿수가 빠진 투찰이 하나 있어도 하한·eatbid·낙찰값의 간격이 뭉개지지 않는다', () => {

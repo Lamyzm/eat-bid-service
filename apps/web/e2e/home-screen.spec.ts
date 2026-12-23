@@ -68,29 +68,39 @@ test.describe('화면 숫자', () => {
     await expect(rank.getByRole('listitem').first()).toContainText(exactly(second!.count));
   });
 
-  test('놓쳤지만 칸을 펼친 표의 방식마다 낙찰·견준 공고·놓친 가운데 낙찰이 원천과 같다', async ({
+  test('놓쳤지만 칸을 펼치면 건수와 금액과 두 막대의 합이 원천과 같고, 달을 누르면 그달의 건수로 바뀐다', async ({
     page
   }) => {
     const auctions = sourceOf(10);
     await openHome(page, { search: '?open=missed' });
-    const row = (name: string) => frame(page, 'missed').getByRole('row', { name });
-    const selected = recountMethod(auctions, 'selected');
-    // 홈의 `이번 달 낙찰`과 여기 12월의 수는 기준이 다르다. 기간과 견준 공고 수를 제목 아래에 적는다.
-    await expect(frame(page, 'missed').locator('[data-slot="tile-side"]')).toContainText(
-      `2026년 1월부터 내가 넣은 공고 ${items(selected.compared)} 기준이에요`
+    const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
+    const year = recountMethod(auctions, 'selected');
+    await expect(side).toContainText(exactly(items(year.missedWon)));
+    await expect(side).toContainText(`낙찰 금액${roughWon(year.missedAmount)}`);
+    await expect(side).toContainText(`내 낙찰 ${items(year.mine)}`);
+    await expect(side).toContainText(`eatbid 추천 ${items(year.won)}`);
+    await expect(side).toContainText(`내가 넣은 공고 ${items(year.compared)} 기준`);
+    await expect(side.getByRole('link', { name: '성적 자세히 보기' })).toHaveAttribute(
+      'href',
+      '/review'
     );
-    await expect(row('내가 넣은 값')).toContainText(exactly(items(selected.compared)));
-    await expect(row('내가 넣은 값')).toContainText(exactly(items(selected.mine)));
-    for (const [name, method] of [
-      ['eatbid 추천', 'selected'],
-      ['eatbid K2', 'k2'],
-      ['eatbid B0', 'b0'],
-      ['eatbid V6', 'v6']
-    ] as const) {
-      const counted = recountMethod(auctions, method);
-      for (const text of [items(counted.compared), items(counted.won), items(counted.missedWon)])
-        await expect(row(name), `${name} ${text}`).toContainText(exactly(text));
-    }
+
+    const october = recountMethod(
+      auctions.filter(({ day }) => day.startsWith('2026-10')),
+      'selected'
+    );
+    const month = side.getByRole('button', {
+      name: `10월 내 낙찰 ${items(october.mine)}, eatbid 추천 ${items(october.won)}`
+    });
+    await month.click();
+    await page.mouse.move(0, 0);
+    await expect(month).toHaveAttribute('aria-pressed', 'true');
+    await expect(side.locator('[data-slot="tile-legend"]')).toHaveText(
+      `내 낙찰 ${items(october.mine)}eatbid 추천 ${items(october.won)}10월`
+    );
+    await month.click();
+    await page.mouse.move(0, 0);
+    await expect(side.locator('[data-slot="tile-legend"]')).toContainText('최근 1년');
   });
 
   test('한 곳만 고르면 네 칸이 모두 그 사업장의 숫자로 바뀐다', async ({ page }) => {
