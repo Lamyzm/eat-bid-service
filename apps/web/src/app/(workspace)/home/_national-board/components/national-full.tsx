@@ -12,7 +12,7 @@ import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-ful
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { useFeed } from '../hooks/use-feed';
 import { regionsBuilt } from '../hooks/use-regions';
-import { useSameBuild } from '../hooks/use-same-build';
+import { useRereadMarksWhenApart } from '../hooks/use-reread-marks';
 import { newsCount, type NewsKind } from '../utils/news';
 import {
   openingLook,
@@ -24,7 +24,6 @@ import {
 import { filterOf, openingPick, pickNation, pickSido, pickSigungus } from '../utils/region-pick';
 import { CollectedNote } from './collected-note';
 import { FeedList } from './feed-list';
-import { UnplacedCount } from './map-head';
 import { NewsPicker } from './news-picker';
 import { OpeningLine } from './opening-line';
 import { SidoPicker } from './sido-picker';
@@ -45,8 +44,7 @@ export default function NationalFull({
   const [kind, setKind] = useState<NewsKind>('all');
   const [pick, setPick] = useState(() => openingPick(openingLook(regions, homeSido)));
   const feed = useFeed({ kind: kind === 'all' ? null : kind, ...filterOf(pick) });
-  const listed = feed.read.kind === 'ready' && !feed.read.refreshing ? feed.read.value.built : null;
-  useSameBuild(regionsBuilt(regions), listed);
+  useRereadMarksWhenApart(regionsBuilt(regions), feed.built);
   const news = { kind, late };
   const sidos = sidoViews(regions, news);
   const unplaced = newsCount(regions.unknownRegion, kind);
@@ -74,14 +72,13 @@ export default function NationalFull({
           <SigunguPicker
             board={sigunguBoard(regions, pick.look, news)}
             pick={pick}
+            unplacedSido={unplaced}
             onSido={() => setPick(pickSido(pick.look))}
             onSigungus={(sigungus) => setPick(pickSigungus(pick, sigungus))}
           />
         </div>
         <div data-slot='national-foot'>
           <CollectedNote />
-          {/* 지도를 접은 좁은 자리에서만 보인다. 지도가 있으면 지도 머리가 같은 말을 한다. */}
-          <UnplacedCount count={unplaced} noun='지역' />
         </div>
       </TileSide>
       <TileSheet

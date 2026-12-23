@@ -1,6 +1,6 @@
 /**
  * @module 책임: 새 공고와 결과가 섞인 목록 하나를 그린다. 맨 위를 보고 있으면 새 묶음이 위에 붙고, 읽는 중이면 `새로 들어온 N건 보기` 단추 뒤에서 기다려 보던 줄이
- * 밀리지 않는다.
+ * 밀리지 않는다. 지난 날의 목록이면 그 날짜가 맨 위에 붙어 있다.
  */
 'use client';
 
@@ -43,7 +43,7 @@ function FeedBody({ read, earlier }: FeedState) {
       return (
         <HeldFeed
           key={scopeOf(read.value)}
-          read={read.value}
+          latest={read.value}
           refreshing={read.refreshing}
           earlier={earlier}
         />
@@ -69,16 +69,18 @@ function useTopOnNewScope(
 }
 
 function HeldFeed({
-  read: { asked, groups, listedDay, today },
+  latest,
   refreshing,
   earlier
 }: {
-  readonly read: FeedRead;
+  readonly latest: FeedRead;
   /** 조건을 바꿔 새 목록을 받는 중이다. */
   readonly refreshing: boolean;
   readonly earlier: EarlierGroups | null;
 }) {
-  const { shown, waiting, added, showWaiting, topRef, listRef, hover } = useHeldGroups(groups);
+  const { drawn, shown, waiting, added, showWaiting, topRef, listRef, hover } =
+    useHeldGroups(latest);
+  const { asked, groups, listedDay, today } = drawn;
   const arrived = waiting > 0 ? waiting : added;
   const isPast = listedDay !== today;
   return (
@@ -113,11 +115,11 @@ function HeldFeed({
           </Button>
         </div>
       ) : null}
-      {/* 오늘 들어온 소식이 하나도 없는 아침이다. 어느 날의 소식인지 먼저 말한다. */}
+      {/* 오늘 들어온 소식이 하나도 없는 날이다. 어느 날의 소식인지 먼저 말한다. */}
       {isPast ? (
-        <p data-slot='feed-day' className='text-subhead font-bold text-ink-1'>
+        <h4 data-slot='feed-day' className='text-subhead font-bold text-ink-1'>
           {dayTitle(listedDay)}
-        </p>
+        </h4>
       ) : null}
       {shown.length === 0 ? (
         // 새 지역을 받는 동안에는 앞 지역이 비었다는 글을 숨긴다. 자리는 그대로 둔다.
@@ -134,7 +136,8 @@ function HeldFeed({
           />
         ))
       )}
-      {earlier === null ? null : <FeedEnd {...earlier} />}
+      {/* 보던 날의 목록을 그대로 두는 동안에는 새 목록의 뒤를 잇지 않는다. */}
+      {earlier === null || drawn !== latest ? null : <FeedEnd {...earlier} />}
     </div>
   );
 }

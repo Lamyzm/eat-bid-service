@@ -125,27 +125,35 @@ describe('고른 지역의 이름', () => {
 describe('오늘 개찰 진행', () => {
   test('전국은 지역 미표시까지, 시도는 시군구 미표시까지 센다', () => {
     expect(openingProgress(board, openingPick(GYEONGNAM), [])).toEqual({
-      kind: 'openings',
+      kind: 'left',
       openings: 120,
-      opened: 24
+      left: 96
     });
     expect(openingProgress(board, pickSido(GYEONGNAM), [])).toEqual({
-      kind: 'openings',
+      kind: 'left',
       openings: 36,
-      opened: 5
+      left: 31
     });
   });
 
   test('고른 시군구가 여럿이면 더한다', () => {
     const pick = pickSigungus(pickSido(GYEONGNAM), [GIMHAE, YANGSAN]);
-    expect(openingProgress(board, pick, [])).toEqual({ kind: 'openings', openings: 15, opened: 5 });
+    expect(openingProgress(board, pick, [])).toEqual({ kind: 'left', openings: 15, left: 10 });
+  });
+
+  test('결과가 모두 나왔으면 남은 건수 없이 다 나왔다고 한다', () => {
+    const ended = regionsResponse([sidoWire('경남', {}, { openings: 9, opened: 9 })]);
+    expect(openingProgress(ended, pickSido(GYEONGNAM), [])).toEqual({ kind: 'done', openings: 9 });
   });
 
   test('결과 수집이 늦어 하나도 읽지 못했으면 결과를 0건으로 세지 않는다', () => {
     const changwon = pickSigungus(pickSido(GYEONGNAM), [CHANGWON]);
-    expect(openingProgress(board, changwon, ['results'])).toMatchObject({ opened: null });
-    expect(openingProgress(board, changwon, ['notices'])).toMatchObject({ opened: 0 });
-    expect(openingProgress(board, pickSido(GYEONGNAM), ['results'])).toMatchObject({ opened: 5 });
+    expect(openingProgress(board, changwon, ['results'])).toMatchObject({ kind: 'unread' });
+    expect(openingProgress(board, changwon, ['notices'])).toMatchObject({ kind: 'left', left: 20 });
+    expect(openingProgress(board, pickSido(GYEONGNAM), ['results'])).toMatchObject({
+      kind: 'left',
+      left: 31
+    });
   });
 
   test('오늘 개찰이 없으면 전국에서만 다음 개찰일을 말한다', () => {

@@ -104,7 +104,9 @@ function FeedRow({
             </span>
           ))}
         </p>
-        <div className='max-w-[46%] min-w-0 shrink-0 truncate tabular-nums'>{aside}</div>
+        <div className='flex max-w-[46%] min-w-0 shrink-0 whitespace-nowrap tabular-nums'>
+          {aside}
+        </div>
       </div>
     </>
   );

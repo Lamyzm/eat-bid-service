@@ -2,16 +2,31 @@
 @layer components {
   [data-slot='feed'] {
     --feed-inset: 0.625rem;
+    /* 묶음의 머리가 붙을 자리다. 지난 날의 목록에서는 날짜 아래다. */
+    --feed-top: 0rem;
     /* 자료 판의 양옆 여백까지 쓴다. 묶음 사이의 띠가 판 끝에 닿아야 묶음이 나뉘어 보인다. */
     margin-inline: -0.75rem;
   }
-  /* 묶음의 머리와 글자를 맞춘다. */
-  [data-slot='feed-day'] {
-    padding: 0.875rem calc(var(--feed-inset) * 2) 0.25rem;
+  [data-slot='feed']:has([data-slot='feed-day']) {
+    --feed-top: 2.5rem;
   }
-  /* 키보드로 거슬러 올라갈 때 초점 받은 줄이 붙어 있는 묶음 머리 아래에 가리지 않게 한다. */
+  /* 지난 날의 날짜다. 내려 읽는 동안에도 위에 남아 오늘 소식으로 읽히지 않게 한다. 묶음의 머리와 글자를 맞춘다. */
+  [data-slot='feed-day'] {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    display: flex;
+    height: var(--feed-top);
+    align-items: center;
+    background-color: var(--eb-panel);
+    padding-inline: calc(var(--feed-inset) * 2);
+  }
+  /* 키보드로 거슬러 올라갈 때 초점 받은 줄이 붙어 있는 머리 아래에 가리지 않게 한다. */
   [data-slot='tile-sheet-scroll']:has(> [data-slot='feed']) {
     scroll-padding-top: 3.25rem;
+  }
+  [data-slot='tile-sheet-scroll']:has([data-slot='feed-day']) {
+    scroll-padding-top: 5.75rem;
   }
   [data-slot='feed-group'] {
     padding-inline: var(--feed-inset);
@@ -22,7 +37,7 @@
   [data-slot='feed-group-head'] {
     position: sticky;
     z-index: 2;
-    top: 0;
+    top: var(--feed-top);
     display: flex;
     align-items: center;
     gap: 0.5625rem;
@@ -49,7 +64,7 @@
   [data-slot='feed-waiting'] {
     position: sticky;
     z-index: 3;
-    top: 3rem;
+    top: calc(var(--feed-top) + 3rem);
     display: flex;
     height: 0;
     justify-content: center;

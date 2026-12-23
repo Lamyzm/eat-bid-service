@@ -26,7 +26,7 @@ const SPOTS: readonly { readonly shape: string; readonly x: number; readonly y: 
   { shape: 'north-gyeongsang', x: 316, y: 273.5 },
   { shape: 'north-jeolla', x: 170, y: 342.5 },
   { shape: 'south-chungcheong', x: 126, y: 256.5 },
-  { shape: 'south-gyeongsang', x: 279.5, y: 381 },
+  { shape: 'south-gyeongsang', x: 279.5, y: 384 },
   { shape: 'south-jeolla', x: 132, y: 439.5 },
   { shape: 'jeju', x: 112.5, y: 609.5 },
   { shape: 'busan', x: 355.5, y: 407.5 },

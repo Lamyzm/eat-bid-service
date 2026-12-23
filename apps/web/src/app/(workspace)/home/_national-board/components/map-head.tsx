@@ -8,35 +8,38 @@ import { Button } from '@/shared/ui/button';
 import { TILE_FOCUS } from '../utils/tile-focus';
 
 export function MapHead({
-  unknown,
-  noun,
+  unplaced,
   children
 }: {
-  readonly unknown: number;
-  /** 무엇을 읽지 못했는가다. */
-  readonly noun: '지역' | '시군구';
+  /** 무엇을 읽지 못한 건수인가다. */
+  readonly unplaced: Readonly<Partial<Record<UnplacedNoun, number>>>;
   /** 전체로 돌아가는 단추다. */
   readonly children: ReactNode;
 }) {
   return (
     <div data-slot='map-head'>
       {children}
-      <UnplacedCount count={unknown} noun={noun} />
+      <div className='min-w-0'>
+        {UNPLACED_NOUNS.map((noun) => (
+          <UnplacedCount key={noun} count={unplaced[noun] ?? 0} noun={noun} />
+        ))}
+      </div>
     </div>
   );
 }
 
+const UNPLACED_NOUNS = ['지역', '시군구'] as const;
+type UnplacedNoun = (typeof UNPLACED_NOUNS)[number];
+
 /** 지도나 타일에 놓지 못한 건수다. 없으면 그리지 않는다. */
-export function UnplacedCount({
-  count,
-  noun
-}: {
-  readonly count: number;
-  readonly noun: '지역' | '시군구';
-}) {
+function UnplacedCount({ count, noun }: { readonly count: number; readonly noun: UnplacedNoun }) {
   if (count === 0) return null;
   return (
-    <p data-slot='unplaced-count' className='min-w-0 text-label text-tile-sub tabular-nums'>
+    <p
+      data-slot='unplaced-count'
+      data-noun={noun}
+      className='min-w-0 text-label text-tile-sub tabular-nums'
+    >
       {/* 자리가 모자라면 이름을 줄이고 건수는 남긴다. */}
       <span className='min-w-0 truncate'>{noun} 미표시</span>{' '}
       <span className='shrink-0'>{formatCount(count)}</span>

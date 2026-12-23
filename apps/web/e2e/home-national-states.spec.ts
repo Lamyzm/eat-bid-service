@@ -84,7 +84,9 @@ test.describe('수집 늦음', () => {
     for (const name of ['모두', '새 공고', '결과'])
       await expect(newsButton(page, name)).toHaveAccessibleName(`${name} 건수 모름`);
     // 몇 건이 남았는지 모르므로 오늘 개찰 수만 말하고 막대를 그리지 않는다.
-    await expect(sheet(page).getByText(/^오늘 개찰 [\d,]+건$/)).toBeAttached();
+    await expect(
+      sheet(page).locator('.sr-only', { hasText: /^오늘 개찰 [\d,]+건$/ })
+    ).toBeAttached();
     await expect(sheet(page).getByRole('progressbar', { includeHidden: true })).toHaveCount(0);
     await expect(sidoMap(page).getByRole('button', { name: /^경남 / })).toHaveAccessibleName(
       '경남 건수 모름'
@@ -124,7 +126,11 @@ test('공고와 결과를 반영한 시각이 다르면 따로 말하고, 휴대
   );
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 700 });
-    await expect(foot).toContainText(/지역 미표시 \d+건/);
+    await expect(
+      board(page)
+        .locator('[data-slot="unplaced-count"]')
+        .filter({ visible: true, hasText: /^지역 미표시 \d+건$/ })
+    ).toHaveCount(1);
     await settled(page);
     const [text, tile, head] = await Promise.all([
       foot.boundingBox(),

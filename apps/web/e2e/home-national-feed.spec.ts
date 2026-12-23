@@ -309,6 +309,51 @@ test.describe('새 소식이 들어올 때', () => {
     await expect(shownRows(group)).toHaveCount(5);
   });
 
+  test('지난 날의 목록을 읽는 중에 오늘 첫 소식이 들어와도 보던 목록과 날짜가 남고, 단추를 누르면 오늘 목록을 보인다', async ({
+    page
+  }) => {
+    let isTurned = false;
+    await page.route('**/api/v1/intake/status*', async (route) => {
+      const response = await route.fetch();
+      const status = await response.json();
+      if (isTurned) status.visible.openAuctionBuildId = '7002';
+      await route.fulfill({ response, json: status });
+    });
+    await page.route('**/api/v1/intake/feed*', async (route) => {
+      const response = await route.fetch();
+      const feed = await response.json();
+      if (isTurned) {
+        const [group] = feed.groups;
+        feed.listedDay = HOME_TODAY;
+        feed.meta.lineage.notices.buildId = '7002';
+        feed.groups = [{ ...group, arrivedAt: '2026-12-23T02:20:00Z', count: group.rows.length }];
+        feed.before = null;
+      }
+      await route.fulfill({ response, json: feed });
+    });
+    await openHome(page, { account: '3-off-holiday', search: OPEN });
+    const day = sheet(page).getByRole('heading', { name: '12월 22일 화요일' });
+    const waiting = sheet(page).getByRole('button', { name: /^새로 들어온 \d건 보기$/ });
+    await expect(day).toBeVisible();
+    await listScroll(page).evaluate((node) => node.scrollTo({ top: 400 }));
+    await settled(page);
+    await expect(day).toBeInViewport();
+    const [count, name] = [await groups(page).count(), await rows(page).nth(9).textContent()];
+
+    isTurned = true;
+    await lookAgain(page);
+    await expect(waiting).toBeVisible();
+    await expect(day).toBeInViewport();
+    await expect(groups(page)).toHaveCount(count);
+    await expect(rows(page).nth(9)).toHaveText(name!);
+    expect(await listScroll(page).evaluate((node) => node.scrollTop)).toBe(400);
+
+    await waiting.click();
+    await expect(day).toHaveCount(0);
+    await expect(groups(page)).toHaveCount(1);
+    await expect(waiting).toHaveCount(0);
+  });
+
   test('수집 build가 그대로면 표지만 다시 읽고, 바뀌면 그 갈래를 쓰는 읽기만 한 번 다시 부른다', async ({
     page
   }) => {

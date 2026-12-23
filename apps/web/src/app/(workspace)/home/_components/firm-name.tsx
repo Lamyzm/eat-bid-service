@@ -20,11 +20,13 @@ export function FirmName({
 }) {
   const { firmPages } = useHomeScope();
   const text = firmNameOf(name);
-  if (!firmPages || supplierPartyId === null) return <span>{text}</span>;
+  if (!firmPages || supplierPartyId === null)
+    return <span className='min-w-0 truncate'>{text}</span>;
   return (
     <Link
       href={buildFirmRoute({ supplierPartyId })}
-      // 글줄은 그대로 두고 누름 자리만 넓힌다. 마우스를 쓰는 넓은 창은 32px, 손가락으로 누르는 창은 44px이다.
+      // 글줄은 그대로 두고 누름 자리만 넓힌다. 마우스를 쓰는 넓은 창은 32px, 손가락으로 누르는 창은 44px쯤이다. 감싸는 쪽이 넘침을 자르면
+      // 넓힌 자리도 잘린다.
       className='relative inline-flex max-w-full min-w-0 items-center rounded-focus underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-1.5 hover:underline max-lg:after:-inset-y-3'
     >
       <span className='min-w-0 truncate'>{text}</span>

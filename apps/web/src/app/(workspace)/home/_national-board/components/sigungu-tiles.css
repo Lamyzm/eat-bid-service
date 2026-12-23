@@ -104,8 +104,8 @@
       min-height: 0;
     }
   }
-  /* 1024 폭의 타일은 33px쯤이다. 세 글자 이름이 들어가게 글자와 틈을 줄인다. */
-  @container tile-side (width < 30rem) and (height >= 24rem) {
+  /* 좁은 노트북과 태블릿의 타일은 32~40px이다. 세 글자 이름이 들어가게 글자와 틈을 줄인다. */
+  @container tile-side (width < 33rem) and (height >= 24rem) {
     div[data-slot='sigungu-tiles'][data-slot] {
       gap: 0.125rem;
     }

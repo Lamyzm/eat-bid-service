@@ -13,12 +13,12 @@ import { useIntakeMarks } from '@/app/(workspace)/home/_hooks/use-intake-marks';
 import { buildsApart, isAhead, type BuiltRead } from '@/app/(workspace)/home/_utils/intake-mark';
 
 /** `list`는 목록을 아직 받지 못했거나 앞 조건의 목록을 보이는 중이면 null이다. */
-export function useSameBuild(counts: BuiltRead, list: BuiltRead | null): void {
+export function useRereadMarksWhenApart(counts: BuiltRead, list: BuiltRead | null): void {
   const client = useQueryClient();
   const marks = useIntakeMarks();
   // 표지가 새 build를 이미 알렸으면 뒤처진 쪽이 다시 읽는 중이라 기다린다.
-  const stale = list !== null && (isAhead(counts, marks) || isAhead(list, marks));
-  const apart = stale ? buildsApart(counts, list) : null;
+  const marksAreOld = list !== null && (isAhead(counts, marks) || isAhead(list, marks));
+  const apart = marksAreOld ? buildsApart(counts, list) : null;
   // 표지가 여전히 앞 build를 답해도 같은 어긋남으로는 한 번만 읽는다. 그 뒤는 30초마다의 읽기에 맡긴다.
   const asked = useRef<string | null>(null);
   useEffect(() => {

@@ -23,64 +23,58 @@ function ProgressText({ progress }: { readonly progress: OpeningProgress }) {
           {progress.next === null ? null : <p className='whitespace-nowrap'>{progress.next}</p>}
         </div>
       );
-    case 'openings': {
-      const { openings, opened } = progress;
+    case 'unread':
+      return <OpeningText parts={['오늘 개찰 ', progress.openings]} />;
+    case 'done':
       return (
         <>
-          <p className='text-control whitespace-nowrap'>
-            <span className='sr-only'>{openingText(openings, opened)}</span>
-            <span aria-hidden>
-              오늘 개찰 <Count value={openings} />
-              <LeftText openings={openings} opened={opened} />
-            </span>
-          </p>
-          {opened === null ? null : (
-            <Progress
-              aria-hidden
-              value={opened}
-              max={openings}
-              className='mt-2 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-line'
-            />
-          )}
+          <OpeningText parts={['오늘 개찰 ', progress.openings, ' 모두 결과가 나왔어요']} />
+          <OpeningBar openings={progress.openings} left={0} />
         </>
       );
-    }
+    case 'left':
+      return (
+        <>
+          <OpeningText parts={['오늘 개찰 ', progress.openings, ' 중 ', progress.left, ' 남음']} />
+          <OpeningBar openings={progress.openings} left={progress.left} />
+        </>
+      );
   }
 }
 
-/** 읽어 줄 글이다. 화면의 글은 숫자만 따로 그려 여기와 같은 말을 한다. */
-function openingText(openings: number, opened: number | null): string {
-  const whole = `오늘 개찰 ${formatCount(openings)}`;
-  if (opened === null) return whole;
-  return opened === openings
-    ? `${whole} 모두 결과가 나왔어요`
-    : `${whole} 중 ${formatCount(openings - opened)} 남음`;
-}
-
-/** `중 3,233건 남음`이다. 결과를 아직 하나도 읽지 못했으면 몇 건이 남았는지 모르므로 쓰지 않는다. */
-function LeftText({
-  openings,
-  opened
-}: {
-  readonly openings: number;
-  readonly opened: number | null;
-}) {
-  if (opened === null) return null;
-  if (opened === openings) return ' 모두 결과가 나왔어요';
+/** 글과 건수를 차례로 잇는다. 숫자를 굴리는 부품은 읽어 줄 글이 못 되어, 읽어 줄 글을 같은 조각으로 따로 쓴다. */
+function OpeningText({ parts }: { readonly parts: readonly (string | number)[] }) {
   return (
-    <>
-      {' '}
-      중 <Count value={openings - opened} /> 남음
-    </>
+    <p className='text-control whitespace-nowrap'>
+      <span className='sr-only'>
+        {parts.map((part) => (typeof part === 'number' ? formatCount(part) : part)).join('')}
+      </span>
+      <span aria-hidden>
+        {parts.map((part, index) =>
+          typeof part === 'number' ? (
+            <FlowNumber
+              key={index}
+              value={part}
+              kind={{ kind: 'count', unit: '건' }}
+              className='font-bold text-ink-1'
+            />
+          ) : (
+            part
+          )
+        )}
+      </span>
+    </p>
   );
 }
 
-function Count({ value }: { readonly value: number }) {
+/** 결과가 나온 비율이다. 글이 같은 것을 말하므로 읽기 도구에는 감춘다. */
+function OpeningBar({ openings, left }: { readonly openings: number; readonly left: number }) {
   return (
-    <FlowNumber
-      value={value}
-      kind={{ kind: 'count', unit: '건' }}
-      className='font-bold text-ink-1'
+    <Progress
+      aria-hidden
+      value={openings - left}
+      max={openings}
+      className='mt-2 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-line'
     />
   );
 }

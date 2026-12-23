@@ -177,12 +177,12 @@ export function pickedName(
 }
 
 export type OpeningProgress =
-  | {
-      readonly kind: 'openings';
-      readonly openings: number;
-      /** 오늘 개찰 가운데 결과가 나온 수다. 유찰도 결과가 나온 것이다. 수집이 늦어 아직 하나도 읽지 못했으면 null이다. */
-      readonly opened: number | null;
-    }
+  /** 결과가 아직 나오지 않은 공고가 `left`건이다. 유찰은 결과가 나온 것이다. */
+  | { readonly kind: 'left'; readonly openings: number; readonly left: number }
+  /** 모두 결과가 나왔다. */
+  | { readonly kind: 'done'; readonly openings: number }
+  /** 수집이 늦어 결과를 아직 하나도 읽지 못했다. 몇 건이 남았는지 모른다. */
+  | { readonly kind: 'unread'; readonly openings: number }
   /** 오늘 개찰이 없다. `next`는 다음 개찰일을 말하는 글이고, 두 주 안에 없거나 한 지역만 보고 있으면 null이다. */
   | { readonly kind: 'none'; readonly next: string | null };
 
@@ -219,5 +219,7 @@ function progressOf(
   const openings = counts.reduce((sum, count) => sum + count.openings, 0);
   const opened = counts.reduce((sum, count) => sum + count.opened, 0);
   if (openings === 0) return { kind: 'none', next: null };
-  return { kind: 'openings', openings, opened: isUnread(opened, 'results', late) ? null : opened };
+  if (isUnread(opened, 'results', late)) return { kind: 'unread', openings };
+  if (opened === openings) return { kind: 'done', openings };
+  return { kind: 'left', openings, left: openings - opened };
 }

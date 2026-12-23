@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { groupWire } from '@/app/(workspace)/home/__fixtures__/national';
 
-import { seenAll, settleSeen, splitHeld } from './held-groups';
+import { listToDraw, seenAll, settleSeen, splitHeld } from './held-groups';
 
 const first = groupWire('results', '2026-11-23T01:30:00Z', 7);
 const older = groupWire('notices', '2026-11-23T01:10:00Z', 31);
@@ -41,7 +41,16 @@ describe('읽는 동안 들어온 묶음', () => {
     expect(splitHeld(groups, settled)).toEqual({ shown: [first, older], waiting: 12 });
   });
 
-  test('빈 목록에 첫 소식이 오거나 날이 바뀌어 보던 묶음이 모두 사라지면 읽는 중에도 새 목록을 보인다', () => {
+  test('목록의 날이 바뀌면 읽는 동안에는 보던 목록을 그리고, 다 읽었거나 보던 목록이 비었으면 새 목록을 그린다', () => {
+    const past = { listedDay: '2026-11-22', groups: [first] };
+    const today = { listedDay: '2026-11-23', groups: [newNotices] };
+    expect(listToDraw(today, past, true)).toBe(past);
+    expect(listToDraw(today, past, false)).toBe(today);
+    expect(listToDraw(today, { ...past, groups: [] }, true)).toEqual(today);
+    expect(listToDraw({ ...past, groups: [newNotices, first] }, past, true).groups).toHaveLength(2);
+  });
+
+  test('보던 묶음이 하나도 없는 목록을 그리면 모두 새로 들어온 소식으로 센다', () => {
     for (const before of [seenAll([]), seen]) {
       const settled = settleSeen([newNotices, slowResults], before, true);
       expect(settled.added).toBe(97);

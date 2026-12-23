@@ -71,14 +71,15 @@ export function buildsApart(one: BuiltRead, other: BuiltRead): string | null {
   return apart.length === 0 ? null : apart.join(', ');
 }
 
-/** 응답이 읽은 갈래의 build를 표지와 견준다. 활성 build를 모르는 갈래는 견줄 수 없고, 견줄 갈래가 하나도 없으면 null이다. */
-function hasOtherBuild(
+/** 응답이 읽은 갈래의 build가 표지와 같은가다. 활성 build를 모르는 갈래는 견줄 수 없고, 견줄 갈래가 하나도 없으면 `unknown`이다. */
+function buildAgainst(
   { builds }: BuiltRead,
   { visible: { openAuctionBuildId, roundSummaryBuildId } }: IntakeStatusV1Response
-): boolean | null {
+): 'same' | 'other' | 'unknown' {
   const visible = { notices: openAuctionBuildId, results: roundSummaryBuildId };
   const known = LANES.filter((lane) => builds[lane] !== undefined && visible[lane] !== null);
-  return known.length === 0 ? null : known.some((lane) => builds[lane] !== visible[lane]);
+  if (known.length === 0) return 'unknown';
+  return known.some((lane) => builds[lane] !== visible[lane]) ? 'other' : 'same';
 }
 
 /**
@@ -87,15 +88,21 @@ function hasOtherBuild(
  */
 export function isBehind(read: BuiltRead, marks: IntakeStatusV1Response | null): boolean {
   if (marks === null || compareInstants(read.asOf, marks.asOf) > 0) return false;
-  const other = hasOtherBuild(read, marks);
-  return other !== null && (other || kstDayOf(read.asOf) !== kstDayOf(marks.asOf));
+  switch (buildAgainst(read, marks)) {
+    case 'unknown':
+      return false;
+    case 'other':
+      return true;
+    case 'same':
+      return kstDayOf(read.asOf) !== kstDayOf(marks.asOf);
+  }
 }
 
-/** 표지가 아직 모르는 build를 읽은 응답인가다. */
+/** 표지보다 나중에 나왔고 build도 다른 응답인가다. 그때는 표지가 낡았다. */
 export function isAhead(read: BuiltRead, marks: IntakeStatusV1Response | null): boolean {
   return (
     marks !== null &&
     compareInstants(read.asOf, marks.asOf) > 0 &&
-    hasOtherBuild(read, marks) === true
+    buildAgainst(read, marks) === 'other'
   );
 }

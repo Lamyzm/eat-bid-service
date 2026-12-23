@@ -2,7 +2,7 @@
 'use client';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import {
   intakeQueries,
@@ -26,8 +26,6 @@ export interface FeedRead {
   /** 이 묶음들이 들어온 날이다. 오늘 전국에 들어온 소식이 하나도 없으면 지난 날이다. */
   readonly listedDay: string;
   readonly today: string;
-  /** 첫 쪽이 나온 build다. */
-  readonly built: BuiltRead;
 }
 
 /** 더 이른 묶음을 받는 자리다. */
@@ -40,6 +38,8 @@ export interface FeedState {
   readonly read: ReadState<FeedRead>;
   /** 더 이른 묶음이 없으면 null이다. */
   readonly earlier: EarlierGroups | null;
+  /** 고른 조건의 목록이 나온 build다. 아직 받지 못했거나 앞 조건의 목록을 보이는 중이면 null이다. */
+  readonly built: BuiltRead | null;
 }
 
 function builtOf({ asked, meta }: IntakeFeedPage): BuiltRead {
@@ -59,28 +59,34 @@ export function useFeed(input: IntakeFeedInput): FeedState {
   const options = intakeQueries.feed(input);
   const query = useInfiniteQuery(options);
   const { data, isError, isPlaceholderData, refetch, fetchNextPage } = query;
+  // 받은 것이 같으면 같은 목록을 준다. 목록을 그리는 쪽이 앞 목록과 견준다.
+  const value = useMemo(() => feedReadOf(data?.pages ?? []), [data]);
   const first = data?.pages[0];
-  const built = first === undefined ? null : builtOf(first);
-  useRereadWhenBehind(options.queryKey, isPlaceholderData ? null : built, useRereadAll(refetch));
+  const built = first === undefined || isPlaceholderData ? null : builtOf(first);
+  useRereadWhenBehind(options.queryKey, built, useRereadAll(refetch));
   const load = useCallback(() => void fetchNextPage({ cancelRefetch: false }), [fetchNextPage]);
-  if (first === undefined || built === null)
+  if (value === null)
     return {
       read: isError ? { kind: 'failed', retry: () => void refetch() } : { kind: 'pending' },
-      earlier: null
+      earlier: null,
+      built
     };
   return {
-    read: {
-      kind: 'ready',
-      value: {
-        asked: first.asked,
-        groups: data?.pages.flatMap(({ groups }) => groups) ?? [],
-        listedDay: first.listedDay,
-        today: kstDayOf(first.meta.asOf),
-        built
-      },
-      refreshing: isPlaceholderData
-    },
-    earlier: query.hasNextPage && !isPlaceholderData ? { state: earlierStateOf(query), load } : null
+    read: { kind: 'ready', value, refreshing: isPlaceholderData },
+    earlier:
+      query.hasNextPage && !isPlaceholderData ? { state: earlierStateOf(query), load } : null,
+    built
+  };
+}
+
+function feedReadOf(pages: readonly IntakeFeedPage[]): FeedRead | null {
+  const [first] = pages;
+  if (first === undefined) return null;
+  return {
+    asked: first.asked,
+    groups: pages.flatMap(({ groups }) => groups),
+    listedDay: first.listedDay,
+    today: kstDayOf(first.meta.asOf)
   };
 }
 

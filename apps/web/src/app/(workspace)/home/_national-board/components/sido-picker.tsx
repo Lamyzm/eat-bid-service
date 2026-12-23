@@ -31,7 +31,7 @@ export function SidoPicker({
   const lookShapes = sidos.find(({ id }) => id === look)?.shapeKeys ?? [];
   return (
     <div data-slot='sido-picker'>
-      <MapHead unknown={unknown} noun='지역'>
+      <MapHead unplaced={{ 지역: unknown }}>
         <WholeButton pressed={scope === 'nation'} onClick={onNation}>
           전국
         </WholeButton>

@@ -14,17 +14,20 @@ import './sigungu-tiles.css';
 export function SigunguPicker({
   board: { sidoName, columns, rows, tiles, unknown },
   pick: { scope, sigungus },
+  unplacedSido,
   onSido,
   onSigungus
 }: {
   readonly board: SigunguBoard;
   readonly pick: RegionPick;
+  /** 공고지역 시도를 읽지 못한 건수다. 지도를 접은 좁은 자리에서만 여기에 보인다. 지도가 있으면 지도 머리가 같은 말을 한다. */
+  readonly unplacedSido: number;
   readonly onSido: () => void;
   readonly onSigungus: (sigungus: readonly string[]) => void;
 }) {
   return (
     <div data-slot='sigungu-picker'>
-      <MapHead unknown={unknown} noun='시군구'>
+      <MapHead unplaced={{ 지역: unplacedSido, 시군구: unknown }}>
         <WholeButton pressed={scope === 'sido' && sigungus.length === 0} onClick={onSido}>
           {sidoName} 전체
         </WholeButton>

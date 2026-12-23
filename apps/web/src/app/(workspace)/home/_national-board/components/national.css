@@ -28,6 +28,22 @@
   [data-slot='national-counts'] [data-slot='tile-number'] {
     margin-top: 0;
   }
+  /* 휴대폰에서는 지역 미표시를 지도 옆 빈 바다에 두 줄로 놓는다. 한 줄을 따로 차지하면 지도가 작아져 시도마다의 건수가 사라진다. */
+  @variant max-lg {
+    [data-slot='national-counts'] {
+      position: relative;
+    }
+    [data-slot='national-counts'] > [data-slot='tile-caption'] {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      width: 4.75rem;
+      margin: 0.25rem 0 0;
+      text-align: right;
+      white-space: normal;
+      word-break: keep-all;
+    }
+  }
   /* 휴대폰에서는 이름을 숫자 옆에 놓아 지도에 높이를 준다. 지도 폭이 190px은 되어야 두 줄 이름표가 서로 닿지 않는다. */
   @variant max-lg {
     [data-slot='national-counts'] {
@@ -54,8 +70,8 @@
       grid-template-columns: minmax(0, 1fr) min(27.75rem, 44%);
     }
   }
-  /* 1024 폭에서는 목록을 조금 줄여 타일에 준다. 일곱 칸짜리 시도(경기)에서도 세 글자 이름이 잘리지 않는다. */
-  @media (1024px <= width < 1180px) {
+  /* 좁은 노트북과 태블릿에서는 목록을 조금 줄여 타일에 준다. 일곱 칸짜리 시도(경기)에서도 세 글자 이름이 잘리지 않는다. */
+  @media (1024px <= width < 1340px) {
     [data-tile='national'] [data-slot='tile-full'] {
       grid-template-columns: minmax(0, 1fr) 40%;
     }
@@ -108,12 +124,6 @@
     gap: 0.25rem;
   }
   [data-slot='national-foot'] {
-    display: flex;
-    flex: none;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-  [data-slot='national-foot'] > [data-slot='unplaced-count'] {
     flex: none;
   }
   /* 휴대폰은 왼쪽 판의 높이가 정해져 있다. 수집이 늦을 때의 긴 문장이 두 줄이 되어도 위의 타일과 겹치지 않게 두 줄 자리를 비워 둔다. */
@@ -133,7 +143,7 @@
     [data-slot='sigungu-tiles'][data-slot] {
       align-self: stretch;
     }
-    [data-slot='national-foot'] > [data-slot='unplaced-count'] {
+    [data-slot='sigungu-picker'] [data-slot='unplaced-count'][data-noun='지역'] {
       display: none;
     }
     [data-slot='sido-picker'],
