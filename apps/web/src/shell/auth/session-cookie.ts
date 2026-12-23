@@ -11,14 +11,17 @@
 export const SESSION_TOKEN_COOKIE_NAME = 'better-auth.session_token';
 const SECURE_COOKIE_PREFIX = '__Secure-';
 
+/** 배포에 따라 둘 중 하나가 온다. 랜딩 rewrite(`config/landing-rewrites.ts`)도 이 목록으로 조건을 만든다. */
+export const PROVIDER_SESSION_COOKIE_NAMES = [
+  SESSION_TOKEN_COOKIE_NAME,
+  `${SECURE_COOKIE_PREFIX}${SESSION_TOKEN_COOKIE_NAME}`
+] as const;
+
 /**
  * 게이트는 쿠키가 있는지만 본다. 값을 해석하거나 검증하지 않는 이유는 두 가지다. 첫째, 검증 열쇠는
  * 서버에 있고 요청마다 그것을 부르면 게이트 자체가 왕복 하나가 된다. 둘째, 이 판정은 인가가 아니라
  * 화면 안내이며 권위는 Nest guard다(ADR 0032 §1). 위조한 쿠키로 얻을 수 있는 것은 401을 받는 화면뿐이다.
  */
 export function hasProviderSessionCookie(cookies: { has(name: string): boolean }): boolean {
-  return (
-    cookies.has(SESSION_TOKEN_COOKIE_NAME) ||
-    cookies.has(`${SECURE_COOKIE_PREFIX}${SESSION_TOKEN_COOKIE_NAME}`)
-  );
+  return PROVIDER_SESSION_COOKIE_NAMES.some((name) => cookies.has(name));
 }

@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
 import { createApiRewrites } from './config/api-rewrites';
+import { createLandingRewrites } from './config/landing-rewrites';
 import { createSecurityHeaders } from './config/security-headers';
 import { DEVELOPMENT_API_ORIGIN } from './src/api/_transport/api-origin';
 
@@ -12,11 +13,15 @@ const baseConfig: NextConfig = {
   reactCompiler: {
     compilationMode: 'annotation'
   },
-  rewrites: async () =>
-    createApiRewrites({
+  rewrites: async () => ({
+    // `/`에는 화면이 있으므로 화면을 찾기 전에 넘겨야 한다.
+    beforeFiles: createLandingRewrites(),
+    afterFiles: createApiRewrites({
       nodeEnv: process.env.NODE_ENV,
       apiUrl: process.env.API_URL ?? DEVELOPMENT_API_ORIGIN
     }),
+    fallback: []
+  }),
   // 보안 머리는 화면·정적 파일·metadata 응답 모두에 붙인다(#486). `/api/**`는 Nest가 자기 머리를 붙인다.
   headers: async () => [
     { source: '/:path*', headers: createSecurityHeaders({ nodeEnv: process.env.NODE_ENV }) }

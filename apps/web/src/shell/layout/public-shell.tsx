@@ -16,6 +16,7 @@ export function PublicShell({
   children,
   headerExtra,
   footerNote,
+  introLink = true,
   width = 'page'
 }: {
   readonly children: ReactNode;
@@ -23,6 +24,8 @@ export function PublicShell({
   readonly headerExtra?: ReactNode;
   /** 바닥글 마지막 줄 앞에 둘 한 줄이다. */
   readonly footerNote?: ReactNode;
+  /** 바닥글에 랜딩으로 가는 `eatbid 소개`를 둘지다. 랜딩만 끈다(#1269). */
+  readonly introLink?: boolean;
   /**
    * 머리·화면 틀·바닥글이 멈추는 폭이다. `page`는 업무 화면과 같은 규칙(머리 안쪽은 한 폭이고 틀은 꼴대로 선다)이고,
    * `landing`은 구역마다 창 폭 바탕 띠가 있는 랜딩만 쓰는 더 좁은 한 폭(1280)이다(screen-system §4).
@@ -50,7 +53,7 @@ export function PublicShell({
           data-slot='workspace-header-inner'
           className='flex h-full items-center gap-6 lg:gap-10'
         >
-          <BrandLink />
+          <BrandLink to='landing' />
           {headerExtra}
         </div>
       </header>
@@ -61,7 +64,7 @@ export function PublicShell({
       >
         {children}
       </main>
-      <SiteFooter note={footerNote} />
+      <SiteFooter note={footerNote} introLink={introLink} />
     </div>
   );
 }

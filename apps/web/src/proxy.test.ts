@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { NextRequest } from 'next/server';
 
 import { proxy } from './proxy';
+import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
 import { RETURN_PATH_HEADER } from '@/shell/auth/return-path';
 import { SESSION_TOKEN_COOKIE_NAME } from '@/shell/auth/session-cookie';
 
@@ -70,8 +71,39 @@ describe('로그인 게이트 proxy', () => {
     expect(proxy(requestFor('/')).headers.get('x-robots-tag')).toBeNull();
   });
 
-  it('로그인한 사람이 랜딩에 오면 결과 화면으로 보낸다', () => {
-    expect(redirectTarget('/', { signedIn: true })).toBe('/today');
+  it('세션 쿠키가 있어도 루트를 다른 주소로 보내지 않고 색인 거부도 붙이지 않는다', () => {
+    expect(redirectTarget('/?utm_source=naver', { signedIn: true })).toBeNull();
+    expect(proxy(requestFor('/', { signedIn: true })).headers.get('x-robots-tag')).toBeNull();
+  });
+
+  it('같은 주소에 화면이 둘이므로 루트 응답을 공유 캐시가 보관하지 못하게 한다', () => {
+    for (const signedIn of [true, false]) {
+      expect(proxy(requestFor('/', { signedIn })).headers.get('cache-control')).toBe(
+        'private, no-cache'
+      );
+    }
+  });
+
+  it('대시보드 입구와 그 아래 주소는 첫 주소로 임시 이동하고 색인 거부를 붙인다', () => {
+    for (const path of ['/dashboard', '/dashboard/overview', '/dashboard?tab=1']) {
+      for (const signedIn of [true, false]) {
+        const response = proxy(requestFor(path, { signedIn }));
+        // 308이면 브라우저가 옛 목적지를 기억한다. 첫 주소가 바뀔 예정이라 307이어야 한다.
+        expect([path, response.status]).toEqual([path, 307]);
+        expect([path, redirectTarget(path, { signedIn })]).toEqual([path, DASHBOARD_HOME_PATH]);
+        expect([path, response.headers.get('x-robots-tag')]).toEqual([path, 'noindex, nofollow']);
+      }
+    }
+    expect(redirectTarget('/dashboards')).toBe('/login?next=%2Fdashboards');
+  });
+
+  it('안에서만 쓰는 랜딩 주소를 직접 열면 루트로 보내고 색인 거부를 붙인다', () => {
+    for (const signedIn of [true, false]) {
+      expect(redirectTarget('/landing-signed-in', { signedIn })).toBe('/');
+      expect(
+        proxy(requestFor('/landing-signed-in', { signedIn })).headers.get('x-robots-tag')
+      ).toBe('noindex, nofollow');
+    }
   });
 
   it('세션 쿠키가 있으면 업무 화면을 그대로 통과시킨다', () => {

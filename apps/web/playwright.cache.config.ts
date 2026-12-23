@@ -27,6 +27,8 @@ export default defineConfig({
     '**/cache-invalidation.spec.ts',
     '**/server-read-reuse.spec.ts',
     '**/menu-instant.spec.ts',
+    // 랜딩 두 벌이 정적 화면인지는 프로덕션 build만 말해 준다(#1269).
+    '**/landing-static.spec.ts',
     // 업체 화면 플래그를 켜지 않은 web(운영 기본)에서 업체 화면과 그리로 가는 길이 닫혀 있는지 본다(#1005).
     '**/firm-pages-closed.spec.ts'
   ],
