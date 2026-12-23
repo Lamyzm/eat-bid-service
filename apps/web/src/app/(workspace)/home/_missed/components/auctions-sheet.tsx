@@ -103,7 +103,7 @@ function GapSentence({ auction }: { readonly auction: ValueMethodMissedAuctionWi
       {aboveFloor === null || belowWinning === null ? null : (
         <span className='max-lg:hidden'>
           하한보다 <b className={strong}>{formatPercentPointGap(aboveFloor)}</b> 높고 실제 낙찰
-          값보다 <b className={strong}>{formatPercentPointGap(belowWinning)}</b> 낮은 값,{' '}
+          값보다 <b className={strong}>{formatPercentPointGap(belowWinning)}</b> 낮아요.{' '}
         </span>
       )}
       eatbid 금액 <b className={strong}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>

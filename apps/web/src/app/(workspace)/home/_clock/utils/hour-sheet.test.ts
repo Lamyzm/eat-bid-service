@@ -86,7 +86,11 @@ describe('바늘이 가리킨 시간대의 자료', () => {
       kind: 'text',
       text: '1건 낙찰됐어요'
     });
-    expect(noteOf([openedRow({})], 10)).toEqual({ kind: 'text', text: '모두 결과가 나왔어요' });
+    expect(noteOf([openedRow({})], 10)).toEqual({ kind: 'text', text: '결과가 나왔어요' });
+    expect(noteOf([openedRow({ auctionId: '1' }), openedRow({ auctionId: '2' })], 10)).toEqual({
+      kind: 'text',
+      text: '2건 모두 결과가 나왔어요'
+    });
   });
 
   test('개찰한 공고 가운데 일부만 결과가 나왔으면 몇 건이 나왔는지 말한다', () => {

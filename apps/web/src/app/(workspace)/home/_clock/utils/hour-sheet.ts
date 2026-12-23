@@ -52,10 +52,9 @@ function sheetNote(
   const all = opened.length + waiting.length;
   if (resulted === all) {
     const won = opened.filter((notice) => notice.result === 'won').length;
-    return {
-      kind: 'text',
-      text: won > 0 ? `${formatCount(won)} 낙찰됐어요` : '모두 결과가 나왔어요'
-    };
+    if (won > 0) return { kind: 'text', text: `${formatCount(won)} 낙찰됐어요` };
+    const text = all === 1 ? '결과가 나왔어요' : `${formatCount(all)} 모두 결과가 나왔어요`;
+    return { kind: 'text', text };
   }
   const before = waiting.filter((notice) => instantMilliseconds(notice.openedAt) > now);
   if (before.length === 0) {

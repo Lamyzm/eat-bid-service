@@ -65,7 +65,7 @@ export const METHOD_COPY: Readonly<Record<ValueMethod, MethodCopy>> = {
   selected: { name: 'eatbid 추천', note: '달마다 고른 방식' },
   k2: { name: 'eatbid K2', note: '신경망이 공고마다 고른 값' },
   b0: { name: 'eatbid B0', note: '지난 석 달 기록으로 정한 값' },
-  v6: { name: 'eatbid V6', note: '금액과 참여 수로 나눠 정한 값' }
+  v6: { name: 'eatbid V6', note: '금액과 참여 수에 맞춰 정한 값' }
 };
 
 /** 펼친 칸의 숫자를 어디서 셌는지다. 값이 있던 공고가 방식마다 달라 고른 방식의 이름과 공고 수를 함께 쓴다. */
