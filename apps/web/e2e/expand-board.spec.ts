@@ -282,14 +282,17 @@ test.describe('휴대폰', () => {
     await openBoard(page, HOME);
     await tile(page, '낙찰 1위 업체').click();
     await expect(expanded(page).getByRole('heading', { level: 3 })).toBeVisible();
+    // 개발 서버에만 있는 조회 도구(TanStack Query)는 늦게 붙어 막히지 않을 수 있다. 제품에는 없으므로 세지 않는다.
     const behind = () =>
       page.evaluate(() => {
         const focused = document.activeElement;
-        return focused !== document.body && focused?.closest('[data-expanded]') === null;
+        if (focused === null || focused === document.body) return null;
+        if (focused.closest('[data-expanded], .tsqd-parent-container') !== null) return null;
+        return focused.outerHTML.slice(0, 120);
       });
     for (let press = 0; press < 6; press += 1) {
       await page.keyboard.press('Tab');
-      expect(await behind(), `Tab ${press + 1}번`).toBe(false);
+      expect(await behind(), `Tab ${press + 1}번`).toBeNull();
     }
     await tile(page, '낙찰 1위 업체').click();
     await expect(expanded(page)).toHaveCount(0);
