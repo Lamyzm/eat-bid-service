@@ -2,7 +2,7 @@
  * @module 책임: 새 홈의 전국 칸 둘(`오늘 전국 개찰`·`오늘 올라온 공고`, #1182)을 실제 브라우저에서 열어, 숫자가 원천 줄과 맞는지와 거르기·새 줄이 붙는
  * 모습·수집 늦음·빈 상황을 확인한다. 여닫기와 창 열한 가지는 여섯 칸을 함께 보는 `home-screen.spec.ts`가 본다.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 
 import { intakeTodayRecentRows } from '@eatbid/contracts/api/v1/intake';
 
@@ -38,14 +38,24 @@ const rows = (page: Page) => sheet(page).locator('[data-slot="feed-row"]');
 const title = (page: Page) => sheet(page).getByRole('heading');
 const mapOf = (page: Page) => frame(page, 'openings').getByRole('group', { name: '지역 고르기' });
 
-/** 이 뒤로 나간 수집 읽기의 주소를 모은다. */
-function watchIntakeReads(page: Page): readonly string[] {
-  const seen: string[] = [];
-  page.on('request', (request) => {
-    const { pathname, search } = new URL(request.url());
-    if (pathname.startsWith('/api/v1/intake/')) seen.push(pathname.split('/').at(-1) + search);
-  });
-  return seen;
+const keepIntake = (into: string[]) => (request: Request) => {
+  const { pathname, search } = new URL(request.url());
+  if (pathname.startsWith('/api/v1/intake/')) into.push(pathname.split('/').at(-1) + search);
+};
+
+/**
+ * 이 뒤의 수집 읽기를 주소로 모은다. `sent`는 나간 것이고 `done`은 답까지 받은 것이다. 개발 서버의 StrictMode는 칸이 붙을 때 가던 요청을 끊고 다시 부르므로 몇
+ * 번 읽었는지는 `done`으로 센다.
+ */
+function watchIntakeReads(page: Page): {
+  readonly sent: readonly string[];
+  readonly done: readonly string[];
+} {
+  const sent: string[] = [];
+  const done: string[] = [];
+  page.on('request', keepIntake(sent));
+  page.on('requestfinished', keepIntake(done));
+  return { sent, done };
 }
 
 test.use({ viewport: { width: 1366, height: 633 } });
@@ -187,7 +197,7 @@ test.describe('오늘 전국 개찰', () => {
     const opened = NATIONAL_SIDOS.reduce((sum, { count }) => sum + count, 0);
     await openHome(page, { search: '?open=openings' });
     await expect(sheet(page)).toContainText(
-      `오늘 개찰은 ${items(opened)}이고, 오늘 나온 결과는 ${items(RESULT_SOURCE.length)}이에요`
+      `오늘 개찰은 ${items(opened)}, 오늘 나온 결과는 ${items(RESULT_SOURCE.length)}이에요`
     );
     await mapOf(page)
       .getByRole('button', { name: /^대구 / })
@@ -195,7 +205,7 @@ test.describe('오늘 전국 개찰', () => {
     await expect(title(page)).toHaveText('대구 개찰 결과');
     const daegu = NATIONAL_SIDOS.find(({ sido }) => sido.label === '대구')!;
     await expect(sheet(page)).toContainText(
-      `오늘 개찰은 ${items(daegu.count)}이고, 오늘 나온 결과는 ${items(RESULT_SOURCE.filter(inSido('대구')).length)}이에요`
+      `대구 오늘 개찰은 ${items(daegu.count)}, 오늘 나온 결과는 ${items(RESULT_SOURCE.filter(inSido('대구')).length)}이에요`
     );
   });
 
@@ -442,7 +452,7 @@ test.describe('새 줄이 들어올 때', () => {
 
     await lookAgain(page);
     await settled(page);
-    expect(reads).toEqual(['status?include=visible-through']);
+    expect(reads.sent).toEqual(['status?include=visible-through']);
 
     noticeBuild = '7002';
     const noticesRead = page.waitForResponse(
@@ -451,7 +461,7 @@ test.describe('새 줄이 들어올 때', () => {
     await lookAgain(page);
     await noticesRead;
     await settled(page);
-    const later = reads.slice(1).filter((read) => !read.startsWith('status'));
+    const later = reads.sent.slice(1).filter((read) => !read.startsWith('status'));
     expect(later).toHaveLength(1);
     expect(later[0]).toContain('kind=notices');
   });
@@ -459,11 +469,12 @@ test.describe('새 줄이 들어올 때', () => {
   test('접힌 칸은 펼친 자료를 읽지 않고, 펼치면 그때 한 번 읽는다', async ({ page }) => {
     const reads = watchIntakeReads(page);
     await openHome(page);
-    expect(reads.filter((read) => /item-counts|kind=results/.test(read))).toEqual([]);
+    expect(reads.sent.filter((read) => /item-counts|kind=results/.test(read))).toEqual([]);
     await toggle(page, 'openings').click();
-    await homeReady(page);
-    expect(reads.filter((read) => read.includes('kind=results'))).toHaveLength(1);
-    expect(reads.filter((read) => read.includes('item-counts'))).toEqual([]);
+    await expect(rows(page)).toHaveCount(intakeTodayRecentRows);
+    await settled(page);
+    expect(reads.done.filter((read) => read.includes('kind=results'))).toHaveLength(1);
+    expect(reads.sent.filter((read) => read.includes('item-counts'))).toEqual([]);
   });
 });
 

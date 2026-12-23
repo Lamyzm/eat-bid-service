@@ -42,21 +42,27 @@ describe('오늘 개찰 수와 나온 결과 수', () => {
 
   test('줄이 걸린 지역의 개찰 수와 결과 수를 한 문장으로 말한다', () => {
     expect(countsSentence({ sido: null, arrived: 1204 }, day)).toBe(
-      '오늘 개찰은 3,567건이고, 오늘 나온 결과는 1,204건이에요'
+      '오늘 개찰은 3,567건, 오늘 나온 결과는 1,204건이에요'
     );
     expect(countsSentence({ sido: '48', arrived: 88 }, day)).toBe(
-      '오늘 개찰은 327건이고, 오늘 나온 결과는 88건이에요'
+      '경남 오늘 개찰은 327건, 오늘 나온 결과는 88건이에요'
     );
   });
 
-  test('아직 못 읽었거나 나온 결과가 없으면 개찰 수만 말한다', () => {
-    expect(countsSentence({ sido: null, arrived: 0 }, day)).toBe('오늘 개찰은 3,567건이에요');
-    expect(countsSentence({ sido: '48', arrived: 0 }, day)).toBe('오늘 개찰은 327건이에요');
+  test('나온 결과가 없으면 없다고 하고, 아직 못 읽었으면 개찰 수만 말한다', () => {
+    expect(countsSentence({ sido: null, arrived: 0 }, day)).toBe(
+      '오늘 개찰은 3,567건, 아직 나온 결과가 없어요'
+    );
+    expect(countsSentence({ sido: '48', arrived: 0 }, day)).toBe(
+      '경남 오늘 개찰은 327건, 아직 나온 결과가 없어요'
+    );
+    expect(countsSentence({ sido: null, arrived: null }, day)).toBe('오늘 개찰은 3,567건이에요');
+    expect(countsSentence({ sido: '48', arrived: null }, day)).toBe('경남 오늘 개찰은 327건이에요');
   });
 
   test('어제 개찰한 공고의 결과만 들어온 지역은 개찰 0건이다', () => {
     expect(countsSentence({ sido: '36', arrived: 1 }, day)).toBe(
-      '오늘 개찰은 0건이고, 오늘 나온 결과는 1건이에요'
+      '고른 지역 오늘 개찰은 0건, 오늘 나온 결과는 1건이에요'
     );
   });
 });

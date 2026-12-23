@@ -36,7 +36,7 @@ export function ResultsSheet({
       description={
         <>
           <p className='text-ink-2 tabular-nums'>
-            {countsSentence({ sido, arrived: read?.recent.total ?? 0 }, openingDay)}
+            {countsSentence({ sido, arrived: read?.recent.total ?? null }, openingDay)}
           </p>
           <div className='flex flex-wrap items-center gap-x-4'>
             <CollectedLine lane='results' brief />
