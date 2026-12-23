@@ -68,7 +68,8 @@ export interface PanelRequestHost {
  * 남지 않는다(ADR 0032 §9: 사업자번호를 query로 옮기지 않는다).
  */
 export function sitePageUrl(siteOrigin: string, request: Extract<PanelRequest, { type: 'eatbid:open-site' }>): string {
-  const path = request.page === 'login' ? '/login' : request.page === 'setup' ? '/setup' : '/';
+  // `home`은 패널의 `사이트에서 로그아웃`만 부른다. `/`는 누구에게나 랜딩이라 로그아웃 단추가 없어, 계정 메뉴가 있는 `/account`를 연다(#1269).
+  const path = request.page === 'login' ? '/login' : request.page === 'setup' ? '/setup' : '/account';
   const url = new URL(path, siteOrigin);
   if (request.page === 'setup' && request.businessNumber !== undefined) url.hash = `business-number=${request.businessNumber}`;
   return url.toString();
