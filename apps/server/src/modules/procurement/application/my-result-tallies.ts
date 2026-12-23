@@ -6,14 +6,15 @@
  * `ledgerResultOf`·`myAuctionLedgerResultOf`로, 다시 계산한 값은 장부 `include=replay`와 같은 `readReplayValues`로 고른다. 그래서 같은 달이면
  * 장부의 결과 칩과 같은 숫자가 나온다.
  */
-import { Temporal, type Clock } from "@eatbid/domain";
+import { Temporal, type Clock, type Money } from "@eatbid/domain";
 
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
+import { kstDateOf, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthStart, type KstMonth } from "../domain/kst-month";
 import { readReplayValues, REPLAY_NOT_COMPUTED, replayKey, type LedgerReplay, type ReplayValueReader, type ReplayValuesRecord } from "./auction-ledger-replay";
 import type { AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
-import { ledgerResultOf, ledgerRoundRowFacts } from "./auction-ledger-row";
+import { ledgerResultOf, ledgerRoundRowFacts, type LedgerOwnBid } from "./auction-ledger-row";
 import { monthWindow, partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
 import { mergedLedgerRowsOf } from "./my-auction-ledger-candidates";
 import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
@@ -53,8 +54,12 @@ interface SnapshotRead {
 
 interface ResultRow {
   readonly month: KstMonth;
+  readonly day: KstDate;
+  readonly auctionAttemptId: bigint;
   readonly registeredBusinessId: bigint;
   readonly result: MyAuctionLedgerResult;
+  /** 실제로 낙찰했을 때 낸 금액이다. 홈의 낙찰 금액 합이 쓴다. */
+  readonly wonAmount: Money | null;
   /** 다시 계산한 값을 물을 업체 사실이다. 업체로 이어지지 않은 사업장의 확장 관측 줄은 물을 업체가 없다. */
   readonly partyFact: (Pick<LedgerResultFactRecord, "auctionAttemptId" | "floorRate" | "baseAmount" | "openedAt"> & {
     readonly supplierPartyId: bigint;
@@ -79,22 +84,39 @@ export class MyResultTallyReader {
         const { outcome, own } = ledgerResultOf(fact);
         return {
           month: kstMonthOf(fact.openedAt),
+          day: kstDateOf(fact.openedAt),
+          auctionAttemptId: fact.auctionAttemptId,
           registeredBusinessId,
           result: myAuctionLedgerResultOf({ outcome, own }, fact.rosterObserved),
+          wonAmount: wonAmountOf(own),
           partyFact: fact,
         };
       },
       observedRow: ({ registeredBusinessId, round }, party) => ({
         month: kstMonthOf(round.openedAt),
+        day: kstDateOf(round.openedAt),
+        auctionAttemptId: round.auctionAttemptId,
         registeredBusinessId,
         result: myAuctionLedgerResultOf(ledgerRoundRowFacts(round), round.rosterObserved),
+        // 관측 줄은 명단에 이 업체 줄이 없어 내 값이 없다(`ledgerRoundRowFacts`의 `own`은 늘 null).
+        wonAmount: null,
         // 업체로 이어진 사업장이면 그 업체의 값을 묻는다 — 장부 줄의 `partyFact`와 같다.
         partyFact: party === null ? null : { ...round, supplierPartyId: party },
       }),
     });
     const replay = await readReplayValues(this.replay, rows.flatMap((row) => row.partyFact === null ? [] : [row.partyFact]));
     const tallies = new ResultTallies();
-    for (const row of rows) tallies.add({ month: row.month, registeredBusinessId: row.registeredBusinessId, result: row.result, replay: replayOf(row, replay.values) });
+    for (const row of rows) {
+      tallies.add({
+        month: row.month,
+        day: row.day,
+        auctionAttemptId: row.auctionAttemptId,
+        registeredBusinessId: row.registeredBusinessId,
+        result: row.result,
+        replay: replayOf(row, replay.values),
+        wonAmount: row.wonAmount,
+      });
+    }
     return { selected: read.selected, tallies, roundSummaryBuildId: read.roundSummaryBuildId, replayBuild: replay.build };
   }
 
@@ -113,6 +135,11 @@ export class MyResultTallyReader {
     const observed = await this.ledgerRows.findObservedRounds(handle, { ...window, registeredBusinessIds: selected.map((business) => business.registeredBusinessId) });
     return { selected, roundSummaryBuildId, roster, observed };
   }
+}
+
+/** 낙찰한 명단 줄의 금액이다. */
+function wonAmountOf(own: LedgerOwnBid | null): Money | null {
+  return own !== null && own.won && own.value !== null ? own.value.amount : null;
 }
 
 function replayOf(row: ResultRow, values: ReadonlyMap<string, LedgerReplay>): LedgerReplay {

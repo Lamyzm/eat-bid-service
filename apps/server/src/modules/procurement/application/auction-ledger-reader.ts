@@ -57,6 +57,8 @@ export interface AuctionLedgerFactRecord {
    * 못하므로 null이다. 이름은 그 업체의 가장 최근 명단 줄 라벨이다. 기관별 장부에 낙찰 업체를 물을 때만 읽고 그 밖에는 undefined다.
    */
   readonly winnerParty?: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
+  /** 공고가 적은 품목 라벨 관측이다. 회차 요약을 읽는 장부 SQL만 싣는다(홈 줄이 보인다). 코드가 아니다. */
+  readonly itemLabel?: string | null;
   /**
    * 회차 요약의 낙찰방식 코드 값 id다. 관측되지 않았으면 null이다. 장부 사실(`findBySupplier`·`findByOrganization`)은 늘 싣고, 같은 SQL
    * 조각을 쓰는 지도·심화 분석 회차 사실에는 없다(undefined). 월별 보고가 셈할 공고를 이 코드로 고른다(PDR-0018 결정 1, #1147).

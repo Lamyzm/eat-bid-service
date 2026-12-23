@@ -30,7 +30,7 @@ import {
 } from "./drizzle-auction-ledger-reader";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
-import { bigintValue } from "./postgres-row-values";
+import { bigintValue, moneyValue } from "./postgres-row-values";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 
@@ -48,7 +48,7 @@ const roundColumns = sql`
   rounds.lowest_valid_rate::text as lowest_valid_rate,
   rounds.valid_supplier_count, rounds.solo_bid_code,
   rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
-  rounds.winner_party_id, rounds.winner_label`;
+  rounds.winner_party_id, rounds.winner_label, rounds.item_label`;
 
 /**
  * 업체들의 투찰(업체·개찰 시각 색인)에서 출발해 활성 요약의 그 revision에 붙인다. 투찰이 그 요약 revision 명단에 있어야 그 업체의 공고다
@@ -94,13 +94,34 @@ export function rosterFactsQuery(input: AuctionLedgerWindow & { readonly supplie
  * 확장이 사업장의 eaT 투찰 금액을 관측한 회차다. 금액이 없는 관측(아직 안 넣음)은 넣은 공고가 아니다. 요약 revision은 회차의 최신이라 명단이
  * 아직 없으면 `roster_observed`가 거짓이다 — 결과 화면의 `명단 대기`다.
  */
-export function observedRoundsQuery(input: AuctionLedgerWindow & { readonly registeredBusinessIds: readonly bigint[] }): SQL {
+export function observedRoundsQuery(input: AuctionLedgerWindow & {
+  readonly registeredBusinessIds: readonly bigint[];
+  readonly withListedBidCount?: boolean;
+}): SQL {
+  // 스냅숏은 마감 전 공고만 싣는다 — 가장 나중 관측이 곧 마감 전 마지막 관측이다. 색인 (공고, 관측 시각 내림)을 타고 회차마다 한 줄만 본다.
+  const listed = input.withListedBidCount === true
+    ? sql`
+      left join lateral (
+        select snapshot.bid_count, snapshot.observed_at
+          from mart.open_auction_snapshot snapshot
+         where snapshot.auction_attempt_id = rounds.auction_attempt_id
+           and snapshot.bid_count is not null
+         order by snapshot.observed_at desc
+         limit 1
+      ) listed on true`
+    : sql``;
+  const listedColumns = input.withListedBidCount === true
+    ? sql`listed.bid_count as listed_bid_count, listed.observed_at as listed_observed_at`
+    : sql`null::integer as listed_bid_count, null::timestamptz as listed_observed_at`;
   return sql`
     with observed as materialized (
-      select distinct observation.registered_business_id, observation.auction_attempt_id
+      -- 같은 (사업장, 공고) 관측이 여럿이면 가장 나중 관측의 넣은 금액이다 — 사장님이 금액을 고쳐 다시 넣었으면 고친 금액이 남는다.
+      select distinct on (observation.registered_business_id, observation.auction_attempt_id)
+             observation.registered_business_id, observation.auction_attempt_id, observation.submitted_amount
         from app.business_eat_observation observation
        where observation.registered_business_id = any(${ids(input.registeredBusinessIds)})
          and observation.submitted_amount is not null
+       order by observation.registered_business_id, observation.auction_attempt_id, observation.last_observed_at desc
     ), picked as materialized (
       select distinct auction_attempt_id from observed
     ), ${latestSoloBidCte(sql`select auction_attempt_id from picked`)},
@@ -110,10 +131,11 @@ export function observedRoundsQuery(input: AuctionLedgerWindow & { readonly regi
       soloJoin,
       true,
     )}
-    select ${roundColumns}, observed.registered_business_id,
+    select ${roundColumns}, observed.registered_business_id, observed.submitted_amount::text as submitted_amount, ${listedColumns},
            0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_valid_rate
       from rounds
       join observed on observed.auction_attempt_id = rounds.auction_attempt_id
+      ${listed}
      order by rounds.opened_at, rounds.auction_attempt_id, observed.registered_business_id
   `;
 }
@@ -208,7 +230,12 @@ export function changedKeysQuery(input: AuctionLedgerWindow & MyLedgerParties & 
   `;
 }
 
-type ObservedRow = Omit<FactRow, "supplier_party_id"> & Readonly<{ registered_business_id: string | bigint }>;
+type ObservedRow = Omit<FactRow, "supplier_party_id"> & Readonly<{
+  registered_business_id: string | bigint;
+  submitted_amount: string | null;
+  listed_bid_count: number | string | null;
+  listed_observed_at: Parameters<typeof postgresInstant>[0];
+}>;
 type MonthKeyRow = Readonly<{
   source: "roster" | "observation";
   auction_attempt_id: string | bigint;
@@ -244,13 +271,20 @@ export class DrizzleMyAuctionLedgerReader implements MyAuctionLedgerReader {
 
   async findObservedRounds(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly registeredBusinessIds: readonly bigint[] },
+    input: AuctionLedgerWindow & { readonly registeredBusinessIds: readonly bigint[]; readonly withListedBidCount?: boolean },
   ): Promise<readonly ObservedLedgerRoundRecord[]> {
     if (input.registeredBusinessIds.length === 0) return [];
-    return (await rowsOf<ObservedRow>(snapshot, observedRoundsQuery(input))).map((row) => ({
-      registeredBusinessId: bigintValue(row.registered_business_id),
-      round: roundFactOf(row, true),
-    }));
+    return (await rowsOf<ObservedRow>(snapshot, observedRoundsQuery(input))).map((row) => {
+      const listedAt = postgresInstant(row.listed_observed_at);
+      return {
+        registeredBusinessId: bigintValue(row.registered_business_id),
+        round: roundFactOf(row, true),
+        submittedAmount: moneyValue(row.submitted_amount, row.currency, false),
+        ...(input.withListedBidCount === true
+          ? { listedBidCount: row.listed_bid_count === null || listedAt === null ? null : { count: Number(row.listed_bid_count), observedAt: listedAt } }
+          : {}),
+      };
+    });
   }
 
   async listMonthKeys(snapshot: TransactionHandle, input: AuctionLedgerWindow & MyLedgerParties): Promise<readonly LedgerMonthKeyRecord[]> {

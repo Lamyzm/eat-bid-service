@@ -96,6 +96,23 @@ const areaSeed = `
 `;
 
 /**
+ * 열린 공고 스냅숏의 8259 관측 셋이다(#1240). 마지막 관측(00:50)은 eaT 목록이 참여 수를 비워 보냈고, 그 앞(00:30)이 수가 있는 가장 나중
+ * 관측이다. 스냅숏은 마감 전 공고만 싣고 build 상태와 상관없이 관측을 읽으므로 build는 만들기만 한다.
+ */
+const listedSeed = `
+  insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
+  values ('00000000-0000-4000-9000-000000001240', 'eat-1240', 'release-1240', 'planned', '2026-09-16T00:00:00Z');
+  insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at)
+  overriding system value
+  values (1240, 'open_auction_snapshot', '00000000-0000-4000-9000-000000001240', 'open-1', '${"c".repeat(40)}', null, 'building',
+    '2026-09-16T00:00:00Z', '2026-09-16T00:00:00Z');
+  insert into mart.open_auction_snapshot (build_id, auction_attempt_id, observed_at, observation_id, bid_count)
+  values (1240, 8259, '2026-09-16T00:00:00Z', 6001, 40),
+    (1240, 8259, '2026-09-17T00:30:00Z', 6001, 47),
+    (1240, 8259, '2026-09-17T00:50:00Z', 6001, null);
+`;
+
+/**
  * 다음 build(602)는 8103을 명단이 생긴 새 해석 9113으로 요약한다. 내 업체 92.000, 다른 업체 91.000이라 낙찰은 다른 업체이고 내 줄은 하한 위다.
  * 결과가 보인 시각은 602의 활성화 시각이다.
  */
@@ -219,6 +236,21 @@ describe("결과 화면 PostgreSQL 읽기", () => {
       expect(ahead.beforeOpening?.rows.map((row) => [row.auctionId, row.businessId])).toEqual([["8259", businessId.toString()]]);
       expect(ahead.rows.map((row) => row.auctionId)).not.toContain("8259");
       expect(ahead.rows.map((row) => row.auctionId)).toEqual(["8103", "8101"]);
+
+      // 홈 개찰 전 줄의 참여 수(#1240)는 부를 때만 싣고, 참여 수가 있는 가장 나중 스냅숏 관측이다.
+      await owner.unsafe(listedSeed);
+      const listedWindow = {
+        openedFrom: Temporal.Instant.from("2026-09-17T00:00:00Z"),
+        openedBefore: Temporal.Instant.from("2026-09-18T00:00:00Z"),
+        registeredBusinessIds: [businessId],
+      };
+      const [listed, unlisted] = await snapshot.run(async (handle) => [
+        await reader.findObservedRounds(handle, { ...listedWindow, withListedBidCount: true }),
+        await reader.findObservedRounds(handle, listedWindow),
+      ] as const);
+      expect(listed.map((record) => [record.round.auctionAttemptId, record.listedBidCount]))
+        .toEqual([[8259n, { count: 47, observedAt: Temporal.Instant.from("2026-09-17T00:30:00Z") }]]);
+      expect(unlisted.map((record) => "listedBidCount" in record)).toEqual([false]);
 
       await publishNextBuild(owner);
       const changed = await Effect.runPromise(arrivals.execute({

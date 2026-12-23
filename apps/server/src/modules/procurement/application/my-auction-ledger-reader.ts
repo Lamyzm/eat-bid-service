@@ -4,7 +4,7 @@
  *
  * 회차 하나의 사실은 사업장별·기관별 장부와 같은 SQL 조각(`ledgerRoundsCte`)이 센다 — 같은 공고가 화면마다 다른 값이 되지 않게(#307).
  */
-import type { Temporal } from "@eatbid/domain";
+import type { Money, Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
 import type { AuctionLedgerFactRecord, AuctionLedgerWindow } from "./auction-ledger-reader";
@@ -13,6 +13,13 @@ import type { AuctionLedgerFactRecord, AuctionLedgerWindow } from "./auction-led
 export interface ObservedLedgerRoundRecord {
   readonly registeredBusinessId: bigint;
   readonly round: Omit<AuctionLedgerFactRecord, "supplierPartyId">;
+  /** 확장이 이 사업장의 eaT 화면에서 본 넣은 금액(가장 나중 관측)이다. 내 기록이라 이용권과 상관없다(PDR-0038 결정 4). 홈이 읽는다. */
+  readonly submittedAmount?: Money | null;
+  /**
+   * eaT 목록이 보인 참여 수(`BID_CNT`)의 마감 전 마지막 관측과 그 시각이다. 열린 공고 스냅숏(7일 보관)에서 찾고, 없으면 null이다. 우리가 세지
+   * 않는다. `withListedBidCount`로 부를 때만 싣는다.
+   */
+  readonly listedBidCount?: { readonly count: number; readonly observedAt: Temporal.Instant } | null;
 }
 
 /**
@@ -56,6 +63,8 @@ export interface MyAuctionLedgerReader {
   /** 확장이 사업장의 eaT 투찰 금액(넣은 뒤)을 관측한 회차 × 사업장이다. */
   findObservedRounds(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly registeredBusinessIds: readonly bigint[];
+    /** 참이면 회차마다 eaT 목록 참여 수의 마지막 관측을 함께 읽는다. 홈의 개찰 전 줄만 켠다 — 스냅숏을 회차마다 한 번 더 찾는다. */
+    readonly withListedBidCount?: boolean;
   }): Promise<readonly ObservedLedgerRoundRecord[]>;
   /** 달 칩을 셀 열쇠다. 위 두 읽기와 같은 회차 선택 규칙이다. */
   listMonthKeys(snapshot: TransactionHandle, input: AuctionLedgerWindow & MyLedgerParties): Promise<readonly LedgerMonthKeyRecord[]>;
