@@ -33,7 +33,7 @@ describe("머리 찾기 계약(#938)", () => {
   test("업체 묶음은 다섯 줄과 전체 수 또는 이용권 없음으로만 싣는다(#1005)", () => {
     const row = {
       supplierPartyId: "3234",
-      name: "동원축산",
+      name: "도란축산",
       sameName: true,
       lastBidAt: "2026-12-11T01:00:00Z",
       recent: { auctionCount: 249, wonCount: 3, topOrganization: null },
@@ -47,8 +47,8 @@ describe("머리 찾기 계약(#938)", () => {
   });
 
   test("업체 묶음은 include=firms 한 값으로만 청한다", () => {
-    expect(headSearchQuerySchema.parse({ q: "동원", include: "firms" })).toEqual({ q: "동원", include: "firms" });
-    expect(headSearchQuerySchema.safeParse({ q: "동원", include: "schools" }).success).toBe(false);
+    expect(headSearchQuerySchema.parse({ q: "도란", include: "firms" })).toEqual({ q: "도란", include: "firms" });
+    expect(headSearchQuerySchema.safeParse({ q: "도란", include: "schools" }).success).toBe(false);
   });
 
   test("고객 표지는 받지 않는다", () => {

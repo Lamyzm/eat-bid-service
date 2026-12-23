@@ -85,7 +85,7 @@ async function readLedger(input: {
 }
 
 const readBusinesses = async () =>
-  listed(business('3', true, '(주)오뚜기축산'), business('4', true, '신성유통'));
+  listed(business('3', true, '(주)여우비축산'), business('4', true, '솔향유통'));
 
 describe('성적 화면 조립', () => {
   test('사업장을 고르면 그 사업장 장부만 진행 중인 달을 뺀 앞 12달로 읽고, 기간을 고르지 않으면 달별 낙찰은 6달이다', async () => {
@@ -101,7 +101,7 @@ describe('성적 화면 조립', () => {
     });
     expect(asked).toEqual([{ businessId: '4', fromMonth: '2025-12', throughMonth: '2026-11' }]);
     const board = single(view);
-    expect(board.report.name).toBe('신성유통');
+    expect(board.report.name).toBe('솔향유통');
     expect(board.trend.cells.length).toBe(6);
     // 값 종류(학습 값·계산식 값)는 운영자 업체 판에만 선다(ADR 0089 결정 7).
     expect(board.valueKinds).toBeUndefined();
@@ -125,15 +125,15 @@ describe('성적 화면 조립', () => {
       { businessId: null, label: '전체', href: '/review?months=12', selected: true },
       {
         businessId: '3',
-        label: '(주)오뚜기축산',
+        label: '(주)여우비축산',
         href: '/review?business=3&months=12',
         selected: false
       },
-      { businessId: '4', label: '신성유통', href: '/review?business=4&months=12', selected: false }
+      { businessId: '4', label: '솔향유통', href: '/review?business=4&months=12', selected: false }
     ]);
     // 월별 보고는 사업장을 등록 순서로 한 줄씩 세우고, 지난 리포트 고르기는 지난달을 주소에서 뺀다.
     const report = summary(view);
-    expect(report.view.businesses.map((line) => line.name)).toEqual(['(주)오뚜기축산', '신성유통']);
+    expect(report.view.businesses.map((line) => line.name)).toEqual(['(주)여우비축산', '솔향유통']);
     expect(report.view.title).toBe('11월 리포트');
     expect(report.monthChoices.slice(0, 2)).toEqual([
       { month: '2026-11', label: '11월 리포트', href: '/review?months=12', selected: true },
@@ -163,7 +163,7 @@ describe('성적 화면 조립', () => {
     const view = await loadReviewPage({
       search: { months: null, business: null },
       today: '2026-12-07',
-      readBusinesses: async () => listed(business('3', true, '(주)오뚜기축산')),
+      readBusinesses: async () => listed(business('3', true, '(주)여우비축산')),
       readLedger
     });
     expect(ready(view).choices).toEqual([]);
@@ -222,7 +222,7 @@ describe('성적 화면 조립', () => {
       await loadReviewPage({
         search,
         today: '2026-12-07',
-        readBusinesses: async () => listed(business('3', true, '오뚜기축산')),
+        readBusinesses: async () => listed(business('3', true, '여우비축산')),
         readLedger: async () => ({ kind: 'forbidden' })
       })
     ).toEqual({ kind: 'forbidden' });

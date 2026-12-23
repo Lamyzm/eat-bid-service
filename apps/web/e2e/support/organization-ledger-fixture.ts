@@ -136,7 +136,7 @@ function own(value: string | null, floor: string, won: boolean) {
  * `5100 + 차례`이고, 첫 사업장이 딴 공고는 그 사업장의 업체 id다.
  */
 function winnerOf(winner: number, firstParty: string | undefined, withParty: boolean) {
-  const name = winner === -1 ? '오뚜기축산' : (WINNERS[winner] ?? null);
+  const name = winner === -1 ? '여우비축산' : (WINNERS[winner] ?? null);
   const supplierPartyId = winner === -1 ? firstParty : String(5100 + winner);
   return withParty && supplierPartyId !== undefined ? { name, supplierPartyId } : { name };
 }
@@ -310,7 +310,7 @@ function bidders(request: Request, empty: boolean): Response {
   const mine =
     first === undefined
       ? []
-      : [{ supplierPartyId: first.supplierPartyId, name: '오뚜기축산', bidCount: 7, wonCount: 1 }];
+      : [{ supplierPartyId: first.supplierPartyId, name: '여우비축산', bidCount: 7, wonCount: 1 }];
   const all = [...lines.slice(0, 3), ...mine, ...lines.slice(3)];
   return Response.json(
     organizationBiddersV1ResponseSchema.parse({

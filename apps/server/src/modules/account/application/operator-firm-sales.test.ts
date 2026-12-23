@@ -17,7 +17,7 @@ const clock: Clock = { now: () => now };
 function row(partial: Partial<OperatorFirmSalesRow> = {}): OperatorFirmSalesRow {
   return {
     supplierPartyId: 900n,
-    label: "청솔푸드",
+    label: "해들푸드",
     businessNumber: "1248100031",
     region: "김해시",
     declineChanges: [],
@@ -60,7 +60,7 @@ describe("업체 한 곳 운영 판", () => {
   test("판은 업체 사실에 우리 고객과 기준 시각을 붙이고, 이력은 50줄·우리 고객은 20명까지 읽는다", async () => {
     const { sales, calls } = setup(row());
     const view = await Effect.runPromise(sales.read(900n));
-    expect(view).toMatchObject({ asOf: now, label: "청솔푸드", ourCustomerCount: 3 });
+    expect(view).toMatchObject({ asOf: now, label: "해들푸드", ourCustomerCount: 3 });
     expect(view.ourCustomers.map((customer) => customer.workspaceId)).toEqual([12n]);
     expect(calls).toEqual(["read:50", `customers:${now.toString()}:20`]);
   });

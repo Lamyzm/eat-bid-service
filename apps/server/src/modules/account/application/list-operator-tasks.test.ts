@@ -36,7 +36,7 @@ function fakes(calls: string[]) {
     },
     describeFirms: async (ids, counted, limit) => {
       calls.push(`firms:${ids.join(",")}:${counted.join(",")}:${limit}`);
-      return new Map([[9n, { label: "오뚜기축산", ourCustomers: [], ourCustomerCount: 0, lastContact: null }]]);
+      return new Map([[9n, { label: "여우비축산", ourCustomers: [], ourCustomerCount: 0, lastContact: null }]]);
     },
   };
   const passes: PassTaskReader = {

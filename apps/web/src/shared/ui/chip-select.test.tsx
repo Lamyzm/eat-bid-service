@@ -14,9 +14,9 @@ const REGIONS: readonly ChipOption[] = [
 ];
 
 const TWELVE: readonly ChipOption[] = [
-  '청솔푸드',
-  '동원축산',
-  '오뚜기축산',
+  '해들푸드',
+  '도란축산',
+  '여우비축산',
   '부경축산',
   '한빛푸드',
   '대동유통',
@@ -135,7 +135,7 @@ describe('칩 펼침(여러 개 고르기)', () => {
     await userEvent.click(screen.getByRole('button', { name: /업체/ }));
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('option', { name: /명가식품/ }));
-    await userEvent.click(within(dialog).getByRole('option', { name: /동원축산/ }));
+    await userEvent.click(within(dialog).getByRole('option', { name: /도란축산/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
     expect(changes).toEqual([['101', '111', '102']]);
     await userEvent.click(screen.getByRole('button', { name: /업체/ }));
@@ -155,8 +155,8 @@ describe('칩 펼침(여러 개 고르기)', () => {
     expect(changes).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: /업체/ }));
     dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('option', { name: /청솔푸드/ }));
-    await userEvent.click(within(dialog).getByRole('option', { name: /동원축산/ }));
+    await userEvent.click(within(dialog).getByRole('option', { name: /해들푸드/ }));
+    await userEvent.click(within(dialog).getByRole('option', { name: /도란축산/ }));
     expect(within(dialog).getByRole('button', { name: '적용' }).hasAttribute('disabled')).toBe(
       true
     );
@@ -170,8 +170,8 @@ describe('칩 펼침(여러 개 고르기)', () => {
     await userEvent.keyboard('축산');
     const dialog = screen.getByRole('dialog');
     expect(rows(dialog).map((row) => row.textContent)).toEqual([
-      '동원축산',
-      '오뚜기축산',
+      '도란축산',
+      '여우비축산',
       '부경축산'
     ]);
     await userEvent.keyboard('{Backspace}{Backspace}없는이름');

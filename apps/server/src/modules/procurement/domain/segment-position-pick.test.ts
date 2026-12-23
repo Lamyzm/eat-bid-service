@@ -100,8 +100,8 @@ describe("V6 묶음별 B0 계산", () => {
       expect(labFixture.source.window).toEqual(["2026-09", "2026-10", "2026-11"]);
     });
 
-    test("청솔·동원의 대상 공고 403건 배수와 기대가 실험실과 같다", () => {
-      expect(labFixture.firms.map((firm) => firm.supplierPartyId)).toEqual([1946, 3450]);
+    test("해들·도란의 대상 공고 403건 배수와 기대가 실험실과 같다", () => {
+      expect(labFixture.firms.map((firm) => firm.supplierPartyId)).toEqual([8001, 8004]);
       for (const firm of labFixture.firms) {
         const rounds = firm.rounds.map((row) => round(row.competitorRatios, traitsOf(row)));
         expect(rounds.length).toBeGreaterThanOrEqual(MARKET_POSITION_PICK.minimumRounds);
@@ -113,8 +113,8 @@ describe("V6 묶음별 B0 계산", () => {
       }
     });
 
-    test("청솔 12-07 실험실 값 목록 두 공고는 9843·9945다(values-20261207-0239.csv)", () => {
-      const firm = labFixture.firms.find((one) => one.supplierPartyId === 1946)!;
+    test("해들 12-07 실험실 값 목록 두 공고는 9843·9945다(values-20261207-0239.csv)", () => {
+      const firm = labFixture.firms.find((one) => one.supplierPartyId === 8001)!;
       const rounds = firm.rounds.map((row) => round(row.competitorRatios, traitsOf(row)));
       const [first, second] = pick(rounds, labFixture.targets.slice(0, 2).map(traitsOf));
       expect([labFixture.targets[0]!.attemptId, labFixture.targets[1]!.attemptId]).toEqual([9919436, 9923786]);

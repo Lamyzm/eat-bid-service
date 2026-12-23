@@ -11,6 +11,7 @@ import { Effect } from "effect";
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
+import { kstDayAfter, kstDayStart, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthsBetween, kstMonthStart, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
@@ -50,8 +51,13 @@ export interface MyLedgerBusiness {
 }
 
 export interface MyAuctionLedgerQuery {
-  /** null이면 서버 시계의 이번 KST 달이다. */
+  /** null이면 `day`의 달, 그것도 없으면 서버 시계의 이번 KST 달이다. */
   readonly month: KstMonth | null;
+  /**
+   * 주면 그 KST 하루의 줄만 읽는다(#1242, 홈 `이번 달 낙찰` 펼침의 지난달 날짜). 줄·결과 칩 건수·개찰 전 줄이 그 하루로 좁혀지고 달 칩은
+   * 그대로다. 달과 같은 달인지는 계약이 검사했다. 없으면(옛 호출) 달 전체다.
+   */
+  readonly day?: KstDate | null;
   /** null이면 계정의 활성 등록 사업장 전부다. */
   readonly businessIds: readonly bigint[] | null;
   readonly result: MyAuctionLedgerResult | null;
@@ -159,6 +165,17 @@ export function monthWindow(month: KstMonth, asOf: Temporal.Instant): AuctionLed
 
 const isEmpty = (window: AuctionLedgerWindow) => Temporal.Instant.compare(window.openedFrom, window.openedBefore) >= 0;
 
+/** 창을 그 KST 하루로 좁힌다. 하루가 창 밖이면 빈 창이다(`isEmpty`). */
+function withinDay(window: AuctionLedgerWindow, day: KstDate | null): AuctionLedgerWindow {
+  if (day === null) return window;
+  const start = kstDayStart(day);
+  const end = kstDayAfter(day);
+  return {
+    openedFrom: Temporal.Instant.compare(start, window.openedFrom) > 0 ? start : window.openedFrom,
+    openedBefore: Temporal.Instant.compare(end, window.openedBefore) < 0 ? end : window.openedBefore,
+  };
+}
+
 interface SnapshotRead {
   readonly selected: readonly MyLedgerBusiness[];
   readonly roundSummaryBuildId: bigint | null;
@@ -197,7 +214,8 @@ export class GetMyAuctionLedger {
     if (query.cursor !== null && query.ids !== null) throw new MyAuctionLedgerQueryInvalid("cursor-with-ids");
     // 요청당 한 번 읽는다. 창의 끝과 이용권 달, 달 칩의 끝 달이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
-    const month = query.month ?? kstMonthOf(asOf);
+    const day = query.day ?? null;
+    const month = query.month ?? (day === null ? kstMonthOf(asOf) : kstMonthOf(kstDayStart(day)));
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, workspaceId, query, month, asOf));
     const all = candidatesOf(read).filter((candidate) => matchesSearch(candidate.facts, query.searchText));
     const summary = summaryOf(all);
@@ -275,10 +293,10 @@ export class GetMyAuctionLedger {
       supplierPartyIds,
       registeredBusinessIds,
     });
-    const ahead = beforeOpeningWindow(month, asOf);
+    const ahead = withinDay(beforeOpeningWindow(month, asOf), query.day ?? null);
     // 개찰 전 회차는 명단이 없어 확장 관측에서만 온다 — 넣은 금액을 관측한 회차만 넣은 공고다.
     const upcoming = !wantsUpcoming ? null : isEmpty(ahead) ? [] : await this.reader.findObservedRounds(handle, { ...ahead, registeredBusinessIds });
-    const window = monthWindow(month, asOf);
+    const window = withinDay(monthWindow(month, asOf), query.day ?? null);
     if (isEmpty(window)) return { ...empty, monthKeys, upcoming };
     const roster = await this.reader.findRosterFacts(handle, { ...window, supplierPartyIds });
     const observed = await this.reader.findObservedRounds(handle, { ...window, registeredBusinessIds });

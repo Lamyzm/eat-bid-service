@@ -53,7 +53,7 @@ const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
 describe("운영자 학습 업체·연결 계정 HTTP 경계", () => {
   test("운영자 권한이 없으면 다섯 operation 모두 403이다", async () => {
     await withServer({ hasActiveGrant: async () => false }, async (server) => {
-      expect((await request(server).post(designatePath).set("origin", origin).send({ workspaceId: "1", supplierPartyId: "1946" })).status)
+      expect((await request(server).post(designatePath).set("origin", origin).send({ workspaceId: "1", supplierPartyId: "8001" })).status)
         .toBe(403);
       expect((await request(server).get(previewPath)).status).toBe(403);
       for (const path of [linkPath, relinkPath, cancelPath]) {
@@ -66,7 +66,7 @@ describe("운영자 학습 업체·연결 계정 HTTP 경계", () => {
     await withServer(granted, async (server) => {
       expect((await request(server).post(designatePath).set("origin", origin).send({ workspaceId: "1" })).status).toBe(400);
       expect((await request(server).post(designatePath).set("origin", origin)
-        .send({ workspaceId: "1", supplierPartyId: "1946", actorPrincipalId: "11" })).status).toBe(400);
+        .send({ workspaceId: "1", supplierPartyId: "8001", actorPrincipalId: "11" })).status).toBe(400);
       // 경로 빌더는 틀린 번호를 만들지 않으므로 손으로 쓴 경로로 보낸다. 사업자번호 모양도 경로 값이 되지 않는다.
       expect((await request(server).get("/api/v1/operator/registered-businesses/0/number-link-preview")).status).toBe(400);
       expect((await request(server).post("/api/v1/operator/number-links/abc/cancellation").set("origin", origin).send()).status)
@@ -77,7 +77,7 @@ describe("운영자 학습 업체·연결 계정 HTTP 경계", () => {
   test("쓰기 transaction을 열지 못하면 503 Problem이고 내부 오류를 흘리지 않는다", async () => {
     await withServer(granted, async (server) => {
       for (const response of [
-        await request(server).post(designatePath).set("origin", origin).send({ workspaceId: "1", supplierPartyId: "1946" }),
+        await request(server).post(designatePath).set("origin", origin).send({ workspaceId: "1", supplierPartyId: "8001" }),
         await request(server).get(previewPath),
         await request(server).post(linkPath).set("origin", origin).send(),
         await request(server).post(relinkPath).set("origin", origin).send(),

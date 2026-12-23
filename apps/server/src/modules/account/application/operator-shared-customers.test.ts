@@ -76,7 +76,7 @@ describe("함께 넣은 고객 묶기", () => {
     const { shared } = setup({
       businesses: [
         business(31n, 12n, { attemptCount: 212 }),
-        business(51n, 5n, { attemptCount: 60, label: "오뚜기축산" }),
+        business(51n, 5n, { attemptCount: 60, label: "여우비축산" }),
         business(41n, 4n, { attemptCount: 40 }),
         business(71n, 7n, { basis: null, attemptCount: 0 }),
       ],
@@ -92,7 +92,7 @@ describe("함께 넣은 고객 묶기", () => {
     expect(summary.top).toMatchObject({
       workspaceId: 5n,
       standing: "active",
-      label: "오뚜기축산",
+      label: "여우비축산",
       sharedCount: 41,
       ownAttemptCount: 212,
       counterpartAttemptCount: 60,

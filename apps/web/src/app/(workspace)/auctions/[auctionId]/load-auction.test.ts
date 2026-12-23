@@ -12,7 +12,7 @@ const BUSINESS = {
   registeredAt: '2026-09-01T00:00:00Z',
   supplier: { kind: 'linked', supplierPartyId: '4200' },
   location: null,
-  supplierLabel: '오뚜기축산'
+  supplierLabel: '여우비축산'
 } as const;
 
 const value = (rate: string) =>
@@ -88,8 +88,8 @@ function dependencies(
       kind: 'roster',
       response: detailRoster(
         [
-          { rate: '89.350', supplierPartyId: '4200', name: '오뚜기축산' },
-          { rate: '89.600', supplierPartyId: '9101', name: '청솔식품' }
+          { rate: '89.350', supplierPartyId: '4200', name: '여우비축산' },
+          { rate: '89.600', supplierPartyId: '9101', name: '해들식품' }
         ],
         { award: 0 }
       )

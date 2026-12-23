@@ -97,7 +97,7 @@ def _add(services: PipelineServices, party: int) -> int:
             """
             insert into app.value_check_target
               (business_number, supplier_party_id, reason, added_at, added_by_principal_id)
-            values ('2482400480', %s, '영업 상담', %s, %s)
+            values ('9000000506', %s, '영업 상담', %s, %s)
             returning value_check_target_id
             """,
             # 넣은 시각은 재생 시계(AS_OF) 앞이다. 실패 뒤 다시 집기는 "실패 시작보다 늦게 넣었나"로 가르므로 같은 시계여야 한다.

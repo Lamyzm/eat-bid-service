@@ -8,9 +8,9 @@ import { MultiBusinessPicker, MultiBusinessPickerSkeleton } from './multi-busine
 afterEach(cleanup);
 
 const TWELVE: readonly PickerBusiness[] = [
-  { businessId: '101', name: '청솔푸드', hasRecord: true, placed: true },
-  { businessId: '102', name: '동원축산', hasRecord: true },
-  { businessId: '103', name: '오뚜기축산', hasRecord: true, placed: true },
+  { businessId: '101', name: '해들푸드', hasRecord: true, placed: true },
+  { businessId: '102', name: '도란축산', hasRecord: true },
+  { businessId: '103', name: '여우비축산', hasRecord: true, placed: true },
   ...[
     '부경축산',
     '한빛푸드',
@@ -65,8 +65,8 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     await userEvent.keyboard('축산');
     const dialog = screen.getByRole('dialog');
     expect(options(dialog).map((row) => row.textContent?.replace(', 기록 없음', ''))).toEqual([
-      '동원축산',
-      '오뚜기축산',
+      '도란축산',
+      '여우비축산',
       '부경축산'
     ]);
     await userEvent.keyboard('{Backspace}{Backspace}없는이름');
@@ -83,8 +83,8 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     expect(within(dialog).getByRole('button', { name: '적용' }).hasAttribute('disabled')).toBe(
       true
     );
-    await userEvent.click(within(dialog).getByRole('option', { name: /오뚜기축산/ }));
-    await userEvent.click(within(dialog).getByRole('option', { name: /청솔푸드/ }));
+    await userEvent.click(within(dialog).getByRole('option', { name: /여우비축산/ }));
+    await userEvent.click(within(dialog).getByRole('option', { name: /해들푸드/ }));
     expect(
       within(dialog)
         .getByRole('option', { name: /전체 사업장/ })
@@ -102,7 +102,7 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     const dialog = screen.getByRole('dialog');
     expect(
       within(dialog)
-        .getByRole('option', { name: /청솔푸드/ })
+        .getByRole('option', { name: /해들푸드/ })
         .getAttribute('aria-checked')
     ).toBe('false');
     await userEvent.keyboard('{Escape}');
@@ -112,9 +112,9 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
 
   test('하나도 고르지 않고 바깥을 누르면 전체 사업장으로 돌아간다', async () => {
     const { screen, changes } = renderAccount(['103']);
-    await userEvent.click(screen.getByRole('button', { name: /오뚜기축산/ }));
+    await userEvent.click(screen.getByRole('button', { name: /여우비축산/ }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('option', { name: /오뚜기축산/ }));
+    await userEvent.click(within(dialog).getByRole('option', { name: /여우비축산/ }));
     await userEvent.click(document.body);
     expect(changes).toEqual([[]]);
   });
@@ -171,28 +171,28 @@ function renderAuction(value: readonly string[], businesses = TWELVE) {
 describe('여러 곳 사업장 고르기(공고 상세)', () => {
   test('한 곳이면 기준 사업장 이름표와 이름이고, 펼치면 이 공고에 넣은 곳이 앞에 서며 전체 줄이 없다', async () => {
     const { screen } = renderAuction(['101']);
-    const trigger = screen.getByRole('button', { name: /기준 사업장\s*청솔푸드/ });
+    const trigger = screen.getByRole('button', { name: /기준 사업장\s*해들푸드/ });
     await userEvent.click(trigger);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('결론은 처음 고른 사업장 기준이에요')).toBeTruthy();
     expect(within(dialog).getByText('1곳 선택')).toBeTruthy();
     const names = options(dialog).map((row) => row.textContent);
     expect(names.slice(0, 3)).toEqual([
-      '청솔푸드, 이 공고에 넣음',
-      '오뚜기축산, 이 공고에 넣음',
-      '동원축산'
+      '해들푸드, 이 공고에 넣음',
+      '여우비축산, 이 공고에 넣음',
+      '도란축산'
     ]);
     expect(names.some((name) => name?.includes('전체 사업장'))).toBe(false);
   });
 
   test('고른 차례가 줄 앞 표지의 차례가 되고, 적용하면 그 차례대로 알린다', async () => {
     const { screen, changes } = renderAuction(['101']);
-    await userEvent.click(screen.getByRole('button', { name: /청솔푸드/ }));
+    await userEvent.click(screen.getByRole('button', { name: /해들푸드/ }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('option', { name: /동원축산/ }));
+    await userEvent.click(within(dialog).getByRole('option', { name: /도란축산/ }));
     expect(
       within(dialog)
-        .getByRole('option', { name: /동원축산/ })
+        .getByRole('option', { name: /도란축산/ })
         .querySelector('i')?.dataset.order
     ).toBe('1');
     await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
@@ -209,9 +209,9 @@ describe('여러 곳 사업장 고르기(공고 상세)', () => {
 
   test('하나도 고르지 않고 바깥을 누르면 적용하지 않는다', async () => {
     const { screen, changes } = renderAuction(['101']);
-    await userEvent.click(screen.getByRole('button', { name: /청솔푸드/ }));
+    await userEvent.click(screen.getByRole('button', { name: /해들푸드/ }));
     await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('option', { name: /청솔푸드/ })
+      within(screen.getByRole('dialog')).getByRole('option', { name: /해들푸드/ })
     );
     await userEvent.click(document.body);
     expect(changes).toEqual([]);
@@ -220,6 +220,6 @@ describe('여러 곳 사업장 고르기(공고 상세)', () => {
   test('업체 1곳 계정은 고르기 대신 기준 사업장 이름만 둔다', () => {
     const { screen } = renderAuction(['101'], TWELVE.slice(0, 1));
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.container.textContent).toBe('기준 사업장청솔푸드');
+    expect(screen.container.textContent).toBe('기준 사업장해들푸드');
   });
 });

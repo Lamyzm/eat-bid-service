@@ -104,7 +104,6 @@ import { DrizzleCollectionMonitorReader } from "../../modules/operations/infrast
 import type { IntakeStatusReader } from "../../modules/operations/application/intake-status-reader";
 import { DrizzleIntakeStatusReader } from "../../modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
 import { DrizzleIntakeTodayReader } from "../../modules/operations/infrastructure/drizzle/drizzle-intake-today-reader";
-import type { ItemCellReader } from "../../modules/procurement/application/item-cell-reader";
 import type { AnalysisTimeSeriesReader } from "../../modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "../../modules/reference/application/code-reader";
 import { DrizzleAuctionReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-auction-reader";
@@ -119,20 +118,20 @@ import { DrizzleReplayValueReader } from "../../modules/procurement/infrastructu
 import { DrizzleReplayAuctionFactReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-replay-auction-fact-reader";
 import { CachedSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/cached-segment-market-reader";
 import { DrizzleSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
-import { DrizzleItemCellReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleMyFloorBidReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-my-floor-bid-reader";
 import { DrizzleAnalysisTimeSeriesReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-time-series-reader";
 import { DrizzleCodeReader } from "../../modules/reference/infrastructure/drizzle/drizzle-code-reader";
 import type { Environment } from "../config/environment";
 import type { DatabaseReadiness } from "../health/readiness-state";
 import { createDatabaseReadiness } from "./database-readiness";
-import { createManagedDatabase, ManagedDatabase } from "./managed-database";
+import { createManagedDatabase, ManagedDatabase, type Database } from "./managed-database";
 import {
   ACCOUNT_REPOSITORY,
   OPERATOR_GRANT_READER,
   AUCTION_READER,
   AUCTION_ROSTER_READER,
   CODE_READER,
+  DATABASE,
   DATABASE_CONNECTION,
   DATABASE_READINESS,
   ELIGIBILITY_AREA_READER,
@@ -166,7 +165,6 @@ import {
   COLLECTION_MONITOR_READER,
   INTAKE_STATUS_READER,
   INTAKE_TODAY_READER,
-  ITEM_CELL_READER,
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
   ACCOUNT_PASS_READER,
@@ -232,7 +230,6 @@ export interface DatabaseModuleOverrides {
   readonly replayValueReader?: ReplayValueReader;
   readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly intakeStatusReader?: IntakeStatusReader;
-  readonly itemCellReader?: ItemCellReader;
   readonly codeReader?: CodeReader;
   readonly bidDisplayLedger?: BidDisplayLedger;
   readonly operatorFirmReader?: OperatorFirmReader;
@@ -266,6 +263,11 @@ export class DatabaseModule {
       {
         provide: DATABASE_CONNECTION,
         useFactory: () => overrides.connection ?? createManagedDatabase(environment.databaseUrl),
+      },
+      {
+        provide: DATABASE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): Database => connection.database,
       },
       {
         provide: DATABASE_READINESS,
@@ -449,12 +451,6 @@ export class DatabaseModule {
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): FloorLineReader =>
           overrides.floorLineReader ?? new DrizzleFloorLineReader(connection.database),
-      },
-      {
-        provide: ITEM_CELL_READER,
-        inject: [DATABASE_CONNECTION],
-        useFactory: (connection: ManagedDatabase): ItemCellReader =>
-          overrides.itemCellReader ?? new DrizzleItemCellReader(connection.database),
       },
       {
         provide: CODE_READER,
@@ -698,6 +694,7 @@ export class DatabaseModule {
       module: DatabaseModule,
       providers,
       exports: [
+        DATABASE,
         ACCOUNT_REPOSITORY,
         VALUE_CHECK_SCORE_READER,
         REPLAY_VALUE_READER,
@@ -765,7 +762,6 @@ export class DatabaseModule {
         ANALYSIS_HISTORY_READER,
         ANALYSIS_DISTRIBUTION_READER,
         FLOOR_LINE_READER,
-        ITEM_CELL_READER,
         MY_FLOOR_BID_READER,
         CODE_READER,
       ],

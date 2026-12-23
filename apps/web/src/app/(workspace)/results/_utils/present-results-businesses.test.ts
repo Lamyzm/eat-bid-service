@@ -6,7 +6,7 @@ import { presentResultsBusinesses, shortFirmName } from './present-results-busin
 
 const listed = {
   businesses: [
-    { businessId: '7', supplierLabel: '오뚜기축산', supplier: { kind: 'linked', supplierPartyId: '1' } },
+    { businessId: '7', supplierLabel: '여우비축산', supplier: { kind: 'linked', supplierPartyId: '1' } },
     { businessId: '8', supplierLabel: null, supplier: { kind: 'unobserved' } },
     { businessId: '9', supplierLabel: null, supplier: { kind: 'linked', supplierPartyId: '2' } }
   ]
@@ -15,7 +15,7 @@ const listed = {
 describe('결과 사업장 차례', () => {
   test('원본 업체로 이어진 사업장만 남기고 이름이 없으면 등록 순번으로 부른다', () => {
     expect(presentResultsBusinesses(listed, [])).toEqual([
-      { id: '7', name: '오뚜기축산' },
+      { id: '7', name: '여우비축산' },
       { id: '9', name: '3번 사업장' }
     ]);
   });

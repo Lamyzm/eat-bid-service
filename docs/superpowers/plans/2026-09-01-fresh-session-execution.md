@@ -92,7 +92,7 @@ Expected: workflow 네 파일만 반영되고 사용자 변경과 충돌하지 �
 
 `analysis-hybrid-v1`은 Sites가 만든 로컬 검증 작업공간이며 545MB embedded Git repository라 제품 SSOT가 아니다.
 권위는 `../screen-system.md`, `../decision-support.md`, `../mockups/analysis-detail-v1.png`에 있다.
-공개된 검토 링크는 `https://eatbid-analysis-workbench-v1.huntington59.chatgpt.site`다.
+검토용 공개 링크는 저장소에 두지 않는다.
 ```
 
 - [ ] **Step 2: screen-system의 prototype 링크를 README로 바꾼다**

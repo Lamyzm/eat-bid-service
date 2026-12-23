@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 
-import { kstMonthTextSchema } from "../../../atoms/calendar";
+import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation } from "../../operation";
@@ -33,8 +33,10 @@ export const myAuctionLedgerRereadIdsSchema = z.preprocess(
  * - `opening-day` 결과 머리 개표판의 하루(`openingDay`, #1143). 같은 첫 쪽 규칙이다.
  * - `replay` 개찰한 줄마다 지금 방식으로 다시 계산한 값(줄의 `replay`, 사업장별 장부와 같은 칸, PDR-0034). 결과 화면 eatbid 추천값 칸이
  *   끝난 공고에 쓴다. 개찰 전 줄에는 싣지 않는다.
+ * - `winner-party` 줄의 낙찰 업체에 업체 id를 더한다(기관 장부와 같은 칸, #1242). 화면이 낙찰 업체 이름을 업체 상세로 잇고 순위의 업체와
+ *   맞춘다. 묻지 않으면 낙찰 업체는 이름만이다.
  */
-export const MY_AUCTION_LEDGER_INCLUDES = ["before-opening", "before-pass", "opening-day", "replay"] as const;
+export const MY_AUCTION_LEDGER_INCLUDES = ["before-opening", "before-pass", "opening-day", "replay", "winner-party"] as const;
 export const myAuctionLedgerIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_AUCTION_LEDGER_INCLUDES)).min(1).max(MY_AUCTION_LEDGER_INCLUDES.length),
@@ -43,19 +45,34 @@ export const myAuctionLedgerIncludeSchema = z.preprocess(
 /**
  * 장부 조건이다. 달을 보내지 않으면 서버 시계의 이번 KST 달이다. 사업장은 요청 계정의 활성 등록 사업장이어야 하며 하나라도 아니면 403이다.
  * `cursor`와 `ids`는 함께 오지 못한다(400).
+ *
+ * `day`(장부 읽기만, #1242)는 그 KST 하루의 줄만 낸다 — 홈 `이번 달 낙찰` 펼침에서 지난달 날짜를 고를 때 쓴다. 줄·결과 칩 건수(`summary`)·
+ * 개찰 전 줄이 그 하루로 좁혀지고 달 칩은 그대로다. 달을 보내지 않으면 그 날짜의 달이고, 함께 보낸 달과 다르면 400이다. 그날 공고 단위 숫자는
+ * 결과 기간 집계의 `daysOfMonth`가 낸다.
  */
 export const myAuctionLedgerConditionQuerySchema = z.strictObject({
   month: kstMonthTextSchema.optional(),
   businessId: bidBoardBusinessFilterSchema.optional(),
 }).meta({ id: "MyAuctionLedgerConditionQuery" });
 
+type LedgerDayQuery = { month?: string; day?: string };
+
+/** 하루와 달이 함께 오면 같은 달이어야 한다. `YYYY-MM-DD`의 앞 일곱 글자가 그 날짜의 달이다(`kstDateTextSchema`). */
+function ledgerDayRule<Query extends LedgerDayQuery>(ctx: z.core.ParsePayload<Query>): void {
+  const { month, day } = ctx.value;
+  if (month !== undefined && day !== undefined && day.slice(0, 7) !== month) {
+    ctx.issues.push({ code: "custom", message: "날짜는 고른 달 안이어야 합니다.", input: ctx.value, path: ["day"] });
+  }
+}
+
 export const myAuctionLedgerQuerySchema = myAuctionLedgerConditionQuerySchema.safeExtend({
+  day: kstDateTextSchema.optional(),
   result: myAuctionLedgerResultSchema.optional(),
   q: bidBoardSearchSchema.optional(),
   cursor: myAuctionLedgerCursorSchema.optional(),
   ids: myAuctionLedgerRereadIdsSchema.optional(),
   include: myAuctionLedgerIncludeSchema.optional(),
-}).meta({ id: "MyAuctionLedgerQuery" });
+}).check(ledgerDayRule).meta({ id: "MyAuctionLedgerQuery" });
 
 /** `sinceBuildId`는 화면이 마지막으로 맞춘 활성 회차 요약 build다(수집 표지의 `visible.roundSummaryBuildId`). */
 export const myAuctionLedgerArrivalsQuerySchema = myAuctionLedgerConditionQuerySchema.safeExtend({

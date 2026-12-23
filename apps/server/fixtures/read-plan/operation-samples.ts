@@ -99,8 +99,12 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 세션·수집 표지·확장 호환
   getCurrentSession: () => ({ query: { include: "operator" } }),
   getExtensionCompatibility: () => ({ query: { version: "1.0.0" } }),
-  getIntakeStatus: () => ({}),
-  listTodayIntake: () => ({ query: { kind: "notices" } }),
+  // 홈이 `○○까지 반영` 시각까지 함께 묻는 꼴이 가장 무겁다(#1243).
+  getIntakeStatus: () => ({ query: { include: ["visible-through"] } }),
+  // 홈 전국 칸의 새 공고 펼침이 보내는 꼴이 가장 무겁다 — 회차 묶음 쪽에 최근 목록(품목 거름)과 품목 수를 함께 센다(#1243).
+  listTodayIntake: () => ({ query: { kind: "notices", include: ["item", "recent", "item-counts"], items: ["육류"] } }),
+  // 개찰 예정 수는 입력이 없다. 회차 요약 (build, 개찰 시각) 색인 범위 두 번이다(#1243).
+  getIntakeOpenings: () => ({}),
   // 내 계정
   listMyBusinesses: () => ({ query: { include: "supplier-label" } }),
   getMyRegionPreference: () => ({}),
@@ -131,8 +135,15 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   getOrganizationAuctionLedger: (context) => ({ path: { organizationId: id(context.samples.organizationId) }, query: { include: "winner" } }),
   getMyAuctionLedger: () => ({}),
   listMyAuctionLedgerArrivals: (context) => ({ query: { sinceBuildId: id(context.roundSummaryBuildId) } }),
-  // 결과 기간 집계는 2017년 12월부터 이번 달까지 사업장 10곳 전부를 센다 — 가장 무거운 요청이다(#1174).
-  getMyResultPeriods: () => ({}),
+  // 결과 기간 집계는 2017년 12월부터 이번 달까지 사업장 10곳 전부를 센다 — 가장 무거운 요청이다(#1174). 덧붙일 칸을 모두 고르면 가장
+  // 가까운 공고의 장부 읽기와 점의 방식 값까지 더한다(#1244).
+  getMyResultPeriods: () => ({ query: { include: ["won-amount", "near-miss", "points", "point-methods"] } }),
+  // 낙찰 업체 순위는 홈 펼침이 보내는 꼴이 가장 무겁다 — 사업장 10곳 12달에 달마다 누적 순위까지 센다(#1242).
+  getMyWinnerRanking: () => ({ query: { include: ["cumulative"] } }),
+  // 값 방식 집계는 홈 펼침이 놓친 공고 첫 쪽까지 함께 보내는 꼴이 가장 무겁다 — 방식 넷의 12달 셈과 장부 읽기 한 번이다(#1241).
+  getMyValueMethodWins: () => ({ query: { missedMethod: "selected", include: ["businesses", "years"] } }),
+  // 결과 공고 목록은 `전체` 기간에 찾기와 비교 거름, 건수를 함께 쓴 꼴이 가장 무겁다 — 구간 전체의 기관 이름과 방식 넷의 재생 값을 읽는다(#1244).
+  listMyResultAuctions: () => ({ query: { q: "학교", compare: "differs", method: "k2", include: "counts" } }),
   // 홈은 사업장 10곳 전부를 고른 꼴이 가장 무겁다(놓쳤지만 eatbid면 낙찰 12달 셈과 지난달 첫날부터의 줄·개찰 전 참여 수, #1240).
   getMyHome: () => ({}),
   listMyAreaAwards: () => ({}),

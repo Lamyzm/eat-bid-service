@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { myResultPeriodsV1ResponseSchema } from "@eatbid/contracts";
 import { bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -6,6 +7,7 @@ import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, type RegisteredBusinessRecord } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonth, kstMonthsBetween } from "../domain/kst-month";
+import { toMyResultPeriodsResponse } from "../presentation/http/my-result-periods.presenter";
 import type { FirmReplayRecord, ReplayValueReader } from "./auction-ledger-replay";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import { GetMyResultPeriods, RESULT_PERIODS_CALCULATION_VERSION, RESULT_PERIODS_FIRST_MONTH } from "./get-my-result-periods";
@@ -120,7 +122,7 @@ function harness(businesses: readonly RegisteredBusinessRecord[] = [business(3n,
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   const clock = fixedClock(NOW);
-  const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(registered, ledger, rows, results, REPLAY), clock);
+  const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(registered, ledger, rows, results, REPLAY), rows, clock);
   const monthLedger = new GetMyAuctionLedger(snapshot, registered, ledger, rows, { read: async () => ({ valueBuild: null, byAuction: new Map() }) }, clock, REPLAY);
   return { periods, monthLedger, windows };
 }
@@ -271,5 +273,28 @@ describe("결과 기간 집계", () => {
 
     expect(result._tag === "Left" && result.left).toBeInstanceOf(RegisteredBusinessForbidden);
     expect(windows).toEqual([]);
+  });
+
+  test("덧붙일 칸은 고른 요청에만 싣고 공개 계약을 통과한다(#1244)", async () => {
+    const { periods } = harness();
+    const november = { fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11") };
+    const plain = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null, range: november }));
+    if (plain._tag !== "Right") throw new Error("성공해야 한다");
+    const plainWire = toMyResultPeriodsResponse(plain.right);
+    expect("nearMiss" in plainWire || "points" in plainWire || "wonAmount" in plainWire.total.figures).toBe(false);
+
+    const include = { wonAmount: true, nearMiss: true, points: true, pointMethods: true };
+    const full = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null, range: november, include }));
+    if (full._tag !== "Right") throw new Error("성공해야 한다");
+    const wire = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(full.right));
+    // 11월 낙찰은 8103(89.1020% → 891,020원)·8104(89.5950% → 895,950원) 둘이고 금액은 낙찰한 사업장이 낸 금액의 합이다. 사업장 5는 낙찰이
+    // 없어 0원이다.
+    expect(wire.total.figures).toMatchObject({ won: 2, wonAmount: { amount: "1786970.00", currency: "KRW" } });
+    expect(wire.businesses.find((row) => row.businessId === "5")?.total.figures.wonAmount?.amount).toBe("0.00");
+    // 하한 위인데 놓친 공고가 없어 0건이고 가장 가까운 공고가 없다.
+    expect(wire.nearMiss?.total).toMatchObject({ within: 0, closest: null });
+    expect(wire.points?.total).toBe(full.right.total.figures.entered);
+    expect(wire.points?.rows.find((point) => point.auctionId === "8104")?.result).toBe("won");
+    expect(wire.points?.rows.every((point) => point.mine.every((own) => own.methods !== undefined))).toBe(true);
   });
 });

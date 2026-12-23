@@ -75,7 +75,7 @@ describe('지역 낙찰 점 그림 좌표(award-dots)', () => {
         {
           key: 'a',
           businessId: '20',
-          businessName: '오뚜기축산',
+          businessName: '여우비축산',
           at: 86_400_000,
           gapPp: '-0.0400',
           dateText: '11.24',

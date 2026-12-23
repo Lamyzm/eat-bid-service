@@ -63,6 +63,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/firms",
       "/api/v1/firms/{supplierPartyId}",
       "/api/v1/firms/{supplierPartyId}/bids",
+      // 홈 `오늘 전국 개찰`의 개찰 예정 수다(#1243). 오늘 나온 결과가 아니라 오늘 개찰할 공고를 센다.
+      "/api/v1/intake/openings",
       // 화면 머리가 30초마다 읽는 수집 표지다. 계정과 무관한 사실이라 `me` 밖의 자기 resource다(ADR 0121).
       "/api/v1/intake/status",
       // 오늘 수집이다(#927). 회차 띠·시도별 건수·회차 묶음 줄을 한 응답으로 싣는다.
@@ -118,9 +120,15 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/readiness",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
+      // 결과 화면의 공고 단위 목록이다(#1244). 계정 장부는 한 줄이 공고 × 사업장이라 공고 단위 거름·건수를 따로 낸다.
+      "/api/v1/me/result-auctions",
       "/api/v1/me/result-periods",
       // 홈의 '결과가 새로 나옴'을 가리는 '확인함' 커서를 앞으로 옮기는 command다(ADR 0129 결정 2).
       "/api/v1/me/result-seen-cursor",
+      // 값 방식(그 달 선정·K2·B0·V6)마다 견준 공고·낙찰·놓친 공고 중 낙찰을 센다(#1241). 홈·결과 펼침이 쓴다.
+      "/api/v1/me/value-method-wins",
+      // 내가 넣은 공고의 낙찰 업체 순위다(#1242). 홈 `낙찰 1위 업체`와 결과 `가장 많이 낙찰받은 업체`가 함께 쓴다.
+      "/api/v1/me/winner-ranking",
       // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
       "/api/v1/operator/account-pass-extensions",
       "/api/v1/operator/account-passes/{workspaceId}",
@@ -238,6 +246,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getCurrentSession",
         "getExtensionCompatibility",
         "getFirmProfile",
+        "getIntakeOpenings",
         "getIntakeStatus",
         "getMyAreaRecord",
         "getMyAreasOverview",
@@ -257,6 +266,8 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyReadiness",
         "getMyRegionPreference",
         "getMyResultPeriods",
+        "getMyValueMethodWins",
+        "getMyWinnerRanking",
         "getNationalAreas",
         "getOperatorAccountPass",
         "getOperatorBusinessAreas",
@@ -285,6 +296,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
+        "listMyResultAuctions",
         "listNationalAwardPoints",
         "listOpenAuctions",
         "listOperatorCustomerChanges",

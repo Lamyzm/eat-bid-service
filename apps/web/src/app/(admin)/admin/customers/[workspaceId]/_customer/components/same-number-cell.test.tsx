@@ -39,7 +39,7 @@ function renderCell(sameNumberWorkspaceIds: readonly string[]) {
       <SameNumberCell
         workspaceId='42'
         registeredBusinessId='7'
-        businessLabel='청솔푸드'
+        businessLabel='해들푸드'
         headingId='business-heading'
         sameNumberWorkspaceIds={sameNumberWorkspaceIds}
       />
@@ -68,11 +68,11 @@ describe('같은 사업자번호 칸', () => {
     const user = userEvent.setup();
     const screen = renderCell(['8']);
 
-    await user.click(screen.getByRole('button', { name: '이 고객에서 빼기 — 청솔푸드' }));
+    await user.click(screen.getByRole('button', { name: '이 고객에서 빼기 — 해들푸드' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '그대로 두기' }));
     await user.keyboard('{Escape}');
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: '이 고객에서 빼기 — 청솔푸드' })
+      screen.getByRole('button', { name: '이 고객에서 빼기 — 해들푸드' })
     );
     expect(revoked).toEqual([]);
   });
@@ -81,8 +81,8 @@ describe('같은 사업자번호 칸', () => {
     const user = userEvent.setup();
     const screen = renderCell(['8']);
 
-    await user.click(screen.getByRole('button', { name: '이 고객에서 빼기 — 청솔푸드' }));
-    await user.click(screen.getByRole('button', { name: '빼기 확인 — 청솔푸드' }));
+    await user.click(screen.getByRole('button', { name: '이 고객에서 빼기 — 해들푸드' }));
+    await user.click(screen.getByRole('button', { name: '빼기 확인 — 해들푸드' }));
 
     await waitFor(() => expect(refreshed).toBe(1));
     expect(revoked).toEqual([['42', '7']]);
