@@ -1,5 +1,10 @@
 /** @module 책임: 목적이 제한된 데이터베이스 port 주입 토큰을 소유한다. */
 export const DATABASE_CONNECTION = Symbol("DATABASE_CONNECTION");
+/**
+ * 기능 모듈이 자기 adapter를 만들 때 받는 query builder다. `*.module.ts`만 import한다 — controller나 use case가 받으면 port를 거치지 않고
+ * SQL을 쓰는 길이 생긴다(ADR 0131 결정 2, `check-server-boundaries.mjs`가 막는다).
+ */
+export const DATABASE = Symbol("DATABASE");
 export const DATABASE_READINESS = Symbol("DATABASE_READINESS");
 export const UNIT_OF_WORK = Symbol("UNIT_OF_WORK");
 /**
@@ -26,8 +31,6 @@ export const ANALYSIS_CONDITION_OPTIONS_READER = Symbol("ANALYSIS_CONDITION_OPTI
 export const ANALYSIS_HISTORY_READER = Symbol("ANALYSIS_HISTORY_READER");
 export const ANALYSIS_DISTRIBUTION_READER = Symbol("ANALYSIS_DISTRIBUTION_READER");
 export const FLOOR_LINE_READER = Symbol("FLOOR_LINE_READER");
-/** 공고 상세 칸 요약(#499)이 공고 기준과 칸 집계를 읽는 port다. */
-export const ITEM_CELL_READER = Symbol("ITEM_CELL_READER");
 /** 운영자가 계정 이용권을 발급·연장·취소·해지하는 port다(ADR 0089 결정 2). */
 export const ACCOUNT_PASS_STORE = Symbol("ACCOUNT_PASS_STORE");
 /** 값을 줄지 정하는 판정이 계정 이용권을 읽는 port다(ADR 0089 결정 1). 운영자 쓰기 port와 토큰을 나눈다. */

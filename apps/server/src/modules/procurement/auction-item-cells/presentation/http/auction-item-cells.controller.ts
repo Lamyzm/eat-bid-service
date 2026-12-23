@@ -13,14 +13,14 @@ import {
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { auctionV1Operations, type AuctionItemCellsQuery, type AuctionItemCellsV1Response } from "@eatbid/contracts";
 
-import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
-import { EffectRunner } from "../../../../platform/effect/effect-runner";
-import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
-import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
-import { ProcurementDependencyUnavailable } from "../../application/failures";
-import { AuctionNotFound } from "../../application/find-auction";
+import { ProviderSessionGuard } from "../../../../../platform/auth/session.guard";
+import { EffectRunner } from "../../../../../platform/effect/effect-runner";
+import { ResponseSchema } from "../../../../../platform/http/response-schema.interceptor";
+import { StandardSchemaPipe } from "../../../../../platform/http/standard-schema.pipe";
+import { ProcurementDependencyUnavailable } from "../../../application/failures";
+import { AuctionNotFound } from "../../../application/find-auction";
 import { FindAuctionItemCells, ItemCellAreaNotOnAuction } from "../../application/find-auction-item-cells";
-import { auctionId } from "../../domain/auction-id";
+import { auctionId } from "../../../domain/auction-id";
 import { toAuctionItemCellsResponse } from "./auction-item-cells.presenter";
 
 const operation = auctionV1Operations.itemCells;
