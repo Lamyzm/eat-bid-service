@@ -127,7 +127,7 @@ const listCountQuerySchema = z.coerce.number().int().nonnegative().max(2_147_483
  * 품목 원자 목록이다. query string은 값 하나와 값 여럿을 구분하지 못하므로 파싱 직전에 한 번만 배열로
  * 편다 — 오늘 화면의 `itemsFilterSchema`와 같은 이유, 같은 형태다.
  */
-const analysisItemsQuerySchema = z.preprocess(
+export const analysisItemsQuerySchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(auctionItemAtomSchema).min(1).max(AUCTION_ITEM_ATOMS.length),
 );

@@ -140,6 +140,12 @@ import { GetMyNoticeValues } from "./notice-board/application/get-my-notice-valu
 import { ListMyRecentBidAreas } from "./notice-board/application/list-my-recent-bid-areas";
 import { DrizzleRecentBidAreaReader } from "./notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
 import { NoticeBoardController } from "./notice-board/presentation/http/notice-board.controller";
+import { ListOrganizationRounds } from "./organization-detail/application/list-organization-rounds";
+import { DrizzleOrganizationRoundReader } from "./organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
+import { OrganizationRoundsController } from "./organization-detail/presentation/http/organization-rounds.controller";
+import { ListAuctionRosters } from "./auction-roster/application/list-auction-rosters";
+import { DrizzleAuctionRosterBundleReader } from "./auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
+import { AuctionRostersController } from "./auction-roster/presentation/http/auction-rosters.controller";
 import { MyBidObservationsController } from "./presentation/http/my-bid-observations.controller";
 import { AnalysisController } from "./presentation/http/analysis.controller";
 import { FindMyBidObservations } from "./application/find-my-bid-observations";
@@ -194,7 +200,9 @@ import {
   REGISTERED_BUSINESS_READER,
   RESULT_SEEN_CURSOR_READER,
   READINESS_READER,
+  DATABASE,
 } from "../../platform/database/database.tokens";
+import type { Database } from "../../platform/database/managed-database";
 import type { Clock } from "@eatbid/domain";
 import { CLOCK } from "../../platform/clock/clock.module";
 
@@ -722,6 +730,20 @@ const getMyNoticeValuesProvider = {
   ) => new GetMyNoticeValues(reader, decideLearnedPick, amountAccess, itemHistory, ledger, clock),
 };
 
+// 공고 상세의 학교 회차와 여러 공고 명단이다(#1245). 두 기능 폴더(`organization-detail/`·`auction-roster/`)는 아직 옛 자리 파일과 함께 옮기는
+// 중이라 이 모듈에 둔다(ADR 0131 결정 5). adapter는 여기서 만든다 — platform이 모듈 adapter를 만들지 않는다(ADR 0131 결정 2).
+const listOrganizationRoundsProvider = {
+  provide: ListOrganizationRounds,
+  inject: [DATABASE, CLOCK],
+  useFactory: (database: Database, clock: Clock) => new ListOrganizationRounds(new DrizzleOrganizationRoundReader(database), clock),
+};
+
+const listAuctionRostersProvider = {
+  provide: ListAuctionRosters,
+  inject: [DATABASE, CLOCK],
+  useFactory: (database: Database, clock: Clock) => new ListAuctionRosters(new DrizzleAuctionRosterBundleReader(database), clock),
+};
+
 const listMyRecentBidAreasProvider = {
   provide: ListMyRecentBidAreas,
   inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK],
@@ -842,6 +864,8 @@ const findMyBidObservationsProvider = {
     AreaAnalysisController,
     MyBidObservationsController,
     NoticeBoardController,
+    OrganizationRoundsController,
+    AuctionRostersController,
   ],
   providers: [
     cachedAuctionRosterReaderProvider,
@@ -900,6 +924,8 @@ const findMyBidObservationsProvider = {
     previewRegionCoverageProvider,
     findMyBidObservationsProvider,
     getMyNoticeValuesProvider,
+    listOrganizationRoundsProvider,
+    listAuctionRostersProvider,
     listMyRecentBidAreasProvider,
   ],
 })

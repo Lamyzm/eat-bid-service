@@ -3,6 +3,7 @@
  */
 import type { Money, Temporal } from "@eatbid/domain";
 
+import type { AnalysisItemFilter } from "./analysis-time-series-reader";
 import type { CodeReferenceRecord } from "./auction-reader";
 import type { MartBuildLineage } from "./mart-build-lineage";
 
@@ -45,11 +46,15 @@ export interface OrganizationBidderRecord {
   readonly name: string | null;
   readonly bidCount: number;
   readonly wonCount: number;
+  /** 하한 이상(낙찰 + 하한 위)·하한 미달·판정 불가 공고 수다. `floorSplit`을 물었을 때만 있다(#1245). */
+  readonly floorSplit?: { readonly above: number; readonly below: number; readonly undetermined: number };
 }
 
 export interface OrganizationBiddersRead {
   /** 업체 회차 mart 활성 build다. 없으면 null이고 줄이 없다. */
   readonly lineage: MartBuildLineage | null;
+  /** 품목을 거른 요청에만 있다. 품목을 가른 회차 요약 활성 build이고, 없으면 null이고 줄이 없다. */
+  readonly roundSummaryLineage?: MartBuildLineage | null;
   /** 넣은 공고 많은 순·낙찰 많은 순·업체 id 순으로 `limit`까지다. */
   readonly bidders: readonly OrganizationBidderRecord[];
   readonly bidderCount: number;
@@ -64,5 +69,8 @@ export interface OrganizationDetailReader {
     readonly organizationId: bigint;
     readonly range: OrganizationOpenedRange;
     readonly limit: number;
+    /** 품목 거름이다. 회차 요약의 품목 다리표로 가른다(분석 조건과 같은 뜻). */
+    readonly itemFilter: AnalysisItemFilter;
+    readonly floorSplit: boolean;
   }): Promise<OrganizationBiddersRead | null>;
 }

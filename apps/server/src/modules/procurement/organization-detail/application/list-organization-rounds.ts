@@ -1,0 +1,151 @@
+/**
+ * @module 책임: 학교의 지난 회차(`listOrganizationRounds`) use case — 기간·`before`·명단 공개 전 회차를 뺀 창을 정하고, 장부와 같은 판정으로 회차마다
+ * 결과·하한·낙찰 업체를 매기며 최근 회차의 명단 투찰을 기초금액 대비 % 점으로 옮긴다 — 를 소유한다(#1245).
+ */
+import type { AuctionItemAtom } from "@eatbid/contracts";
+import type { Clock, Temporal } from "@eatbid/domain";
+import { Effect } from "effect";
+
+import { organizationId as toOrganizationId } from "../../domain/organization-id";
+import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
+import { ROSTER_PUBLISH_DELAY } from "../../application/auction-outcome";
+import {
+  baseRelativeOf,
+  ledgerFloorOf,
+  roundOutcomeOf,
+  roundWinnerOf,
+  type LedgerOutcome,
+  type LedgerValue,
+  type LedgerWinner,
+} from "../../application/auction-ledger-row";
+import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { ledgerOpenedRange, organizationLedgerWindow } from "../../application/get-auction-ledger";
+import type { MartBuildLineage } from "../../application/mart-build-lineage";
+import { OrganizationNotFound } from "../../application/organization-not-found";
+import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
+import type { OrganizationRoundReader, OrganizationRoundRead } from "./organization-round-reader";
+
+/** 한 응답의 회차 상한이다. 공개 계약 `maxOrganizationRounds`와 같다. */
+export const ORGANIZATION_ROUNDS_LIMIT = 200;
+/** 점을 싣는 최근 회차 수의 기본값이다. 공고 상세 첫 화면이 그리는 같은 품목 최근 12건이다. */
+export const DEFAULT_ROUND_POINTS = 12;
+
+export interface ListOrganizationRoundsInput {
+  readonly organizationId: bigint;
+  readonly months: 12 | 24;
+  readonly itemFilter: AnalysisItemFilter;
+  readonly floorRate: string | null;
+  readonly before: Temporal.Instant | null;
+  /** 0이면 점을 싣지 않는다. */
+  readonly pointsLimit: number;
+}
+
+export interface OrganizationRoundPointRecord {
+  readonly supplierPartyId: bigint;
+  readonly rate: BaseRelativeBidRate;
+}
+
+export interface OrganizationRoundRecord {
+  readonly auctionAttemptId: bigint;
+  readonly openedAt: Temporal.Instant;
+  readonly displayBidNo: string | null;
+  readonly items: readonly AuctionItemAtom[];
+  readonly floorRate: BidRate | null;
+  readonly baseAmount: Money;
+  readonly floor: LedgerValue | null;
+  readonly outcome: LedgerOutcome;
+  readonly winner: LedgerWinner | null;
+  readonly bidderCount: number;
+  /** 점을 물은 최근 회차에만 있다. 예정가격을 몰라 %로 옮길 수 없으면 null이다. */
+  readonly points?: readonly OrganizationRoundPointRecord[] | null;
+}
+
+export interface OrganizationRoundsRecord {
+  readonly asOf: Temporal.Instant;
+  readonly window: { readonly openedFrom: Temporal.Instant; readonly openedBefore: Temporal.Instant };
+  readonly rounds: readonly OrganizationRoundRecord[];
+  readonly sampleCount: number;
+  readonly itemCounts: ReadonlyMap<AuctionItemAtom, number>;
+  readonly itemUnobserved: number;
+  readonly lineage: MartBuildLineage | null;
+}
+
+function earlier(left: Temporal.Instant, right: Temporal.Instant): Temporal.Instant {
+  return left.epochNanoseconds <= right.epochNanoseconds ? left : right;
+}
+
+/**
+ * 명단 투찰을 점으로 옮긴다. 셈은 장부의 내 값·명단과 같은 `baseRelativeOf`(투찰률 × 예정가격 ÷ 기초금액, 반올림)다 — 같은 투찰이 두 화면에서 다른 %가
+ * 되지 않는다. 예정가격을 모르거나 기초금액과 같은 축의 금액이 아니면 한 줄도 옮길 수 없으므로 null이다.
+ */
+function pointsOf(read: OrganizationRoundRead): readonly OrganizationRoundPointRecord[] | null | undefined {
+  if (read.bids === undefined) return undefined;
+  const { plannedAmount, baseAmount } = read.fact;
+  if (plannedAmount === null) return null;
+  const points: OrganizationRoundPointRecord[] = [];
+  for (const bid of read.bids) {
+    const rate = baseRelativeOf(bid.bidRate, plannedAmount, baseAmount);
+    if (rate === null) return null;
+    points.push({ supplierPartyId: bid.supplierPartyId, rate });
+  }
+  return points;
+}
+
+function roundOf(read: OrganizationRoundRead): OrganizationRoundRecord {
+  const { fact } = read;
+  const outcome = roundOutcomeOf(fact);
+  const record: OrganizationRoundRecord = {
+    auctionAttemptId: fact.auctionAttemptId,
+    openedAt: fact.openedAt,
+    displayBidNo: fact.displayBidNo,
+    items: read.items,
+    floorRate: fact.floorRate,
+    baseAmount: fact.baseAmount,
+    floor: ledgerFloorOf(fact),
+    outcome,
+    winner: roundWinnerOf(fact, outcome) ?? null,
+    bidderCount: fact.bidderCount,
+  };
+  const points = pointsOf(read);
+  return points === undefined ? record : { ...record, points };
+}
+
+/**
+ * 학교의 공개 사실이라 계정을 묻지 않는다. 요청당 시각을 한 번 읽어(AGENTS 17) 창의 끝을 "지금 − 20분"으로도 자른다 — 개찰 + 20분 전 회차의 결과를
+ * 보이지 않는 결과 화면 규칙(12-14 결정 9)과 같고, 그 뒤에 관측한 명단이 몇 분 사이 보였다 숨었다 하지 않는다.
+ */
+export class ListOrganizationRounds {
+  constructor(private readonly reader: OrganizationRoundReader, private readonly clock: Clock) {}
+
+  execute(input: ListOrganizationRoundsInput): Effect.Effect<OrganizationRoundsRecord, OrganizationNotFound | ProcurementDependencyUnavailable> {
+    return Effect.tryPromise({
+      try: () => this.read(input),
+      catch: (cause) => cause instanceof OrganizationNotFound ? cause : new ProcurementDependencyUnavailable(cause),
+    });
+  }
+
+  private async read(input: ListOrganizationRoundsInput): Promise<OrganizationRoundsRecord> {
+    const asOf = this.clock.now();
+    const range = ledgerOpenedRange(organizationLedgerWindow(input.months, asOf), asOf);
+    const published = earlier(range.openedBefore, asOf.subtract(ROSTER_PUBLISH_DELAY));
+    const window = { openedFrom: range.openedFrom, openedBefore: input.before === null ? published : earlier(published, input.before) };
+    const read = await this.reader.readRounds({
+      organizationId: input.organizationId,
+      ...window,
+      itemFilter: input.itemFilter,
+      floorRate: input.floorRate,
+      limit: ORGANIZATION_ROUNDS_LIMIT,
+      pointsLimit: input.pointsLimit,
+    });
+    if (read === null) throw new OrganizationNotFound(toOrganizationId(input.organizationId));
+    return {
+      asOf,
+      window,
+      rounds: read.rounds.map(roundOf),
+      sampleCount: read.sampleCount,
+      itemCounts: read.itemCounts,
+      itemUnobserved: read.itemUnobserved,
+      lineage: read.lineage,
+    };
+  }
+}
