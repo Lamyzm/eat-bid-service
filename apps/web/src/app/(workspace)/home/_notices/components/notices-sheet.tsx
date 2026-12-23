@@ -39,6 +39,12 @@ export function NoticesSheet({ item }: { readonly item: NoticeItemFilter }) {
               maxLength={MAX_QUERY}
               value={q}
               onChange={(event) => setQ(event.target.value)}
+              onKeyDown={(event) => {
+                // 찾는 글이 있으면 첫 Esc는 글만 지운다. 칸까지 닫히면 고른 품목과 지역이 함께 사라진다.
+                if (event.key !== 'Escape' || q === '' || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                setQ('');
+              }}
               className='h-10 flex-1 text-label max-lg:text-body'
             />
             <SidoSelect

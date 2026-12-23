@@ -74,9 +74,13 @@ export function openingsTitle(view: OpeningsView | null): string {
   return `${view?.kind === 'day' ? view.dayName : '오늘'} 전국 개찰`;
 }
 
-/** 펼친 지도의 안내다. 지역을 고르면 누르는 일이 달라져 글도 바뀐다. `picked`는 고른 지역 이름이다. */
-export function mapHint({ today }: OpeningDay, picked: string | null): string {
-  if (!today) return '지역별 개찰 예정 공고 수예요';
+/** 지도 옆 목록에 드는 많은 시도 다섯이다. */
+export function topSidos(sidos: readonly SidoCount[]): readonly SidoCount[] {
+  return sidos.slice(0, 5);
+}
+
+/** 고르는 지도의 안내다. 지역을 고르면 누르는 일이 달라져 글도 바뀐다. `picked`는 고른 지역 이름이다. */
+export function mapHint(picked: string | null): string {
   return picked === null
     ? '지역을 누르면 그 지역 결과만 나와요'
     : `${withJosa(picked, '을/를')} 다시 누르면 전국 결과가 나와요`;

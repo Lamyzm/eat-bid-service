@@ -48,7 +48,9 @@ describe('전국 칸의 수집 늦음', () => {
     expect(lateSentence({ through: '08:30' }, 'results')).toBe(
       '수집이 늦어 08:30 뒤 결과는 아직 없어요'
     );
-    expect(lateSentence({ through: null }, 'notices')).toBe('수집이 늦어 새 공고가 아직 없어요');
+    expect(lateSentence({ through: null }, 'notices')).toBe(
+      '수집이 늦어 새 공고가 아직 반영되지 않았어요'
+    );
   });
 });
 

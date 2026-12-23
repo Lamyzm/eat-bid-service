@@ -1,7 +1,7 @@
 /*
  * 시도 지도의 크기와 윤곽이다. 크기는 `components` 층에 두어 부르는 화면이 utility로 바꾼다. 처음 값은 판 폭에 맞추되 세로는 창 높이의 70%에서
- * 멈춘다. 시도 사이 선은 판 바탕 색이고, 고른 시도는 검정 윤곽, 키보드 초점은 파랑 굵은 윤곽이다 — 색만으로 고름을 말하지 않고 `aria-pressed`가
- * 함께 말한다.
+ * 멈춘다. 시도 사이 선은 판 바탕 색이고, 고른 시도는 검정 윤곽이다 — 색만으로 고름을 말하지 않고 `aria-pressed`가 함께 말한다. 키보드 초점은 판 바탕
+ * 색을 두른 굵은 글자색 고리다. 칠이 파랑이라 파랑 고리는 짙은 시도에서 보이지 않고, 고른 시도의 짙은 칠 위에서도 바탕색 테가 고리를 떼어 놓는다.
  */
 @layer components {
   .sido-map {
@@ -26,7 +26,19 @@
   stroke-width: 1;
   pointer-events: none;
 }
-.sido-map g:focus-visible use {
-  stroke: var(--color-brand);
-  stroke-width: 2.5;
+.sido-map .sido-map-focus {
+  display: none;
+  pointer-events: none;
+}
+.sido-map:has([role='button']:focus-visible) .sido-map-focus {
+  display: inline;
+}
+.sido-map .sido-map-focus use {
+  fill: none;
+  stroke: var(--color-ink-1);
+  stroke-width: 3;
+}
+.sido-map .sido-map-focus .sido-map-focus-halo {
+  stroke: var(--color-panel);
+  stroke-width: 8;
 }

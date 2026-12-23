@@ -63,7 +63,7 @@ test.describe('오늘 전국 개찰', () => {
       );
     await toggle(page, 'openings').click();
     await homeReady(page);
-    await expect(tile).toContainText('학교가 있는 공고지역으로 셌어요');
+    await expect(tile).toContainText('학교가 있는 지역 기준이에요');
     for (const { sido, count } of NATIONAL_SIDOS)
       await expect(
         tile.getByRole('button', { name: `${sido.label} ${items(count)}`, exact: true })
@@ -80,11 +80,47 @@ test.describe('오늘 전국 개찰', () => {
     await seoul.focus();
     await page.keyboard.press('Enter');
     const count = RESULT_SOURCE.filter(inSido('서울')).length;
-    await expect(title(page)).toHaveText(`서울 개찰 결과 ${items(count)}`);
+    await expect(title(page)).toHaveText('서울 개찰 결과');
     await expect(rows(page)).toHaveCount(Math.min(count, intakeTodayRecentRows));
     await expect(rows(page).filter({ hasNotText: '서울' })).toHaveCount(0);
     await seoul.press('Enter');
     await expect(title(page)).toHaveText('방금 나온 결과');
+  });
+
+  test('이름표를 눌러도 그 시도가 골라지고, 이름표가 없는 작은 지도에서는 옆의 많은 시도 목록이 눌린다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=openings' });
+    const labels = frame(page, 'openings').locator('[data-slot="openings-map-labels"] > span');
+    // 서울 이름표 아래의 도형은 대부분 경기다.
+    for (const name of ['서울', '인천', '부산']) {
+      await labels.filter({ hasText: name }).click();
+      await expect(title(page)).toHaveText(`${name} 개찰 결과`);
+    }
+    await page.setViewportSize({ width: 390, height: 664 });
+    await settled(page);
+    const list = frame(page, 'openings').getByRole('group', { name: '공고가 많은 지역' });
+    await list.getByRole('button', { name: /^서울/ }).click();
+    await expect(title(page)).toHaveText('서울 개찰 결과');
+    await list.getByRole('button', { name: /^서울/ }).click();
+    await expect(title(page)).toHaveText('방금 나온 결과');
+  });
+
+  test('키보드로 지도를 옮기면 초점 고리가 맨 위에 그려지고 이름표에도 초점이 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=openings' });
+    const ring = mapOf(page).locator('.sido-map-focus');
+    await expect(ring).toBeHidden();
+    await mapOf(page)
+      .getByRole('button', { name: /^경기 / })
+      .focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(mapOf(page).getByRole('button', { name: /^서울 / })).toBeFocused();
+    await expect(ring).toBeVisible();
+    await expect(
+      frame(page, 'openings').locator('[data-slot="openings-map-labels"] > [data-focused]')
+    ).toHaveText('서울511');
   });
 
   test('결과 한 줄이 학교·낙찰률·개찰 시각·시도·참여 업체 수·낙찰 업체를 원천대로 보인다', async ({
@@ -106,7 +142,7 @@ test.describe('오늘 전국 개찰', () => {
       'href',
       new RegExp(`/auctions/${latest.auctionAttemptId}`)
     );
-    await expect(sheet(page).getByRole('link', { name: '지난 30일 낙찰' })).toHaveAttribute(
+    await expect(sheet(page).getByRole('link', { name: '내 지역 최근 30일 낙찰' })).toHaveAttribute(
       'href',
       '/results/others'
     );
@@ -145,6 +181,13 @@ test.describe('오늘 올라온 공고', () => {
     await expect(title(page)).toHaveText(/^최근 공고/);
     await sheet(page).getByRole('searchbox', { name: '학교 이름' }).fill('없는 학교');
     await expect(sheet(page)).toContainText('조건에 맞는 공고가 없어요');
+
+    // 첫 Esc는 찾는 글만 지우고, 고른 지역과 펼친 칸은 그대로다.
+    await page.keyboard.press('Escape');
+    await expect(sheet(page).getByRole('searchbox', { name: '학교 이름' })).toHaveValue('');
+    await expect(sheet(page).getByRole('combobox', { name: '지역' })).toContainText('경기');
+    await page.keyboard.press('Escape');
+    await expect(toggle(page, 'notices')).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('공고를 누르면 공고 상세로 간다', async ({ page }) => {
@@ -270,6 +313,14 @@ test.describe('수집 늦음과 빈 상황', () => {
     }
   });
 
+  test('공고 수집이 늦어 하나도 못 본 날에는 0건이라고 하지 않는다', async ({ page }) => {
+    await openHome(page, { account: '3-usual-stalled' });
+    const tile = frame(page, 'notices');
+    await expect(tile.locator('[data-slot="tile-number"]')).toContainText('–');
+    await expect(tile).toContainText('수집이 늦어');
+    await expect(tile).not.toContainText('0건');
+  });
+
   test('쉬는 날에는 다음 개찰일의 건수와 새 공고가 없는 까닭을 말한다', async ({ page }) => {
     await openHome(page, { account: '3-tomorrow' });
     await expect(frame(page, 'openings')).toContainText('내일 전국 개찰');
@@ -278,6 +329,8 @@ test.describe('수집 늦음과 빈 상황', () => {
     await toggle(page, 'openings').click();
     await homeReady(page);
     await expect(title(page)).toHaveText('지역별 공고 수');
+    // 거를 결과가 아직 없는 날이라 지도는 그림이다.
+    await expect(mapOf(page)).toHaveCount(0);
     await expect(sheet(page).getByRole('listitem')).toHaveCount(NATIONAL_SIDOS.length);
   });
 

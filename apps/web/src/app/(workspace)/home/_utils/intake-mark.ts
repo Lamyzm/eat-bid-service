@@ -61,7 +61,7 @@ export function lateReach(
 /** `수집이 늦어 08:30 뒤 결과는 아직 없어요`. */
 export function lateSentence({ through }: LateIntake, lane: IntakeLane): string {
   return through === null
-    ? `수집이 늦어 새 ${LANE_NOUN[lane]}가 아직 없어요`
+    ? `수집이 늦어 새 ${LANE_NOUN[lane]}가 아직 반영되지 않았어요`
     : `수집이 늦어 ${through} 뒤 ${LANE_NOUN[lane]}는 아직 없어요`;
 }
 

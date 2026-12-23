@@ -24,8 +24,8 @@ describe('방금 나온 결과 한 줄', () => {
 describe('방금 나온 결과의 제목', () => {
   const sidos = [{ id: '48', name: '경남' }];
 
-  test('지역을 고르면 그 지역 이름과 건수를 말하고, 고르지 않았거나 아직 못 읽었으면 방금 나온 결과다', () => {
-    expect(resultsTitle(resultsRead({ total: 88 }, '48'), sidos)).toBe('경남 개찰 결과 88건');
+  test('지역을 고르면 그 지역 이름을 말하고, 고르지 않았거나 아직 못 읽었으면 방금 나온 결과다', () => {
+    expect(resultsTitle(resultsRead({ total: 88 }, '48'), sidos)).toBe('경남 개찰 결과');
     expect(resultsTitle(resultsRead({ total: 1204 }, null), sidos)).toBe('방금 나온 결과');
     expect(resultsTitle(null, sidos)).toBe('방금 나온 결과');
   });

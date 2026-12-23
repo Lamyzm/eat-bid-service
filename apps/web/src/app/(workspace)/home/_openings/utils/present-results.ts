@@ -11,7 +11,8 @@ export function resultKey({ auctionAttemptId }: ResultWire): string {
 }
 
 /**
- * 목록 제목이다. 지역과 건수는 지금 보이는 줄이 걸린 것이라, 지역을 바꾸는 동안에는 앞 제목과 앞 줄이 함께 남는다. 아직 못 읽었으면 `read`가 null이다.
+ * 목록 제목이다. 지역은 지금 보이는 줄이 걸린 것이라, 지역을 바꾸는 동안에는 앞 제목과 앞 줄이 함께 남는다. 아직 못 읽었으면 `read`가 null이다. 지금까지 나온
+ * 결과 수는 쓰지 않는다 — 옆 지도가 같은 지역에 오늘 개찰할 공고 수를 쓰고 있어 어느 것이 맞는지 헷갈린다.
  */
 export function resultsTitle(
   read: RecentResultsRead | null,
@@ -19,7 +20,7 @@ export function resultsTitle(
 ): string {
   if (read === null || read.asked.sido === null) return '방금 나온 결과';
   const name = sidos.find(({ id }) => id === read.asked.sido)?.name ?? '고른 지역';
-  return `${name} 개찰 결과 ${formatCount(read.recent.total)}`;
+  return `${name} 개찰 결과`;
 }
 
 /** 기초금액 대비 낙찰률이다. */

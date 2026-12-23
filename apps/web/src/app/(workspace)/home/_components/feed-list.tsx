@@ -58,12 +58,15 @@ export function FeedList<Row>({
       aria-busy={refreshing}
       className={cn('transition-opacity', refreshing && 'opacity-60')}
     >
-      <p key={flash?.id} role='status' className='sr-only'>
-        {arrivedSentence(
-          noun,
-          flash === null ? null : { id: flash.id, count: flash.keys.length, asOf: flash.asOf },
-          marks?.asOf ?? null
-        )}
+      {/* 알림 자리는 그대로 두고 글만 새로 만든다. 자리째 새로 생기면 읽기 도구가 처음부터 든 글을 읽지 않는다. */}
+      <p role='status' className='sr-only'>
+        <span key={flash?.id}>
+          {arrivedSentence(
+            noun,
+            flash === null ? null : { id: flash.id, count: flash.keys.length, asOf: flash.asOf },
+            marks?.asOf ?? null
+          )}
+        </span>
       </p>
       {held.waiting > 0 ? (
         <div className='sticky top-2 z-10 flex h-0 justify-center'>

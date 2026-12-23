@@ -27,7 +27,8 @@ export function SidoMap({
   selected,
   onSelect,
   label,
-  restClassName
+  restClassName,
+  onKeyboardFocus
 }: {
   readonly items: readonly SidoMapItem[];
   readonly selected: string | null;
@@ -36,6 +37,8 @@ export function SidoMap({
   readonly label: string;
   /** 어느 시도도 쓰지 않은 도형의 칠이다. 주지 않으면 그 자리를 비운다. */
   readonly restClassName?: string;
+  /** 키보드로 옮겨 간 시도다. 초점이 떠나면 null이다. 도형을 가리는 이름표를 얹는 화면이 이름표에도 초점을 그릴 때 쓴다. */
+  readonly onKeyboardFocus?: (id: string | null) => void;
 }) {
   const drawn = items.filter((item) => drawableShapeKeys(item.shapeKeys).length > 0);
   const rest =
@@ -43,6 +46,7 @@ export function SidoMap({
   const [focused, setFocused] = useState<string | null>(null);
   const refs = useRef(new Map<string, SVGGElement>());
   const stop = focused ?? selected ?? drawn[0]?.id ?? null;
+  const ring = drawableShapeKeys(drawn.find(({ id }) => id === stop)?.shapeKeys ?? []);
 
   const move = (event: KeyboardEvent<SVGGElement>, index: number) => {
     const last = drawn.length - 1;
@@ -89,7 +93,11 @@ export function SidoMap({
           tabIndex={item.id === stop ? 0 : -1}
           onClick={() => onSelect(item.id)}
           onKeyDown={(event) => move(event, index)}
-          onFocus={() => setFocused(item.id)}
+          onFocus={({ currentTarget }) => {
+            setFocused(item.id);
+            onKeyboardFocus?.(currentTarget.matches(':focus-visible') ? item.id : null);
+          }}
+          onBlur={() => onKeyboardFocus?.(null)}
           className='cursor-pointer outline-none'
         >
           {drawableShapeKeys(item.shapeKeys).map((key) => (
@@ -101,6 +109,15 @@ export function SidoMap({
           ))}
         </g>
       ))}
+      {/* 초점 고리는 맨 위에 다시 그린다. 제자리에 그리면 나중에 그린 이웃 시도가 덮는다. 키보드 초점이 있을 때만 보인다(`sido-map.css`). */}
+      <g aria-hidden className='sido-map-focus'>
+        {ring.map((key) => (
+          <SidoShape key={key} shapeKey={key} className='sido-map-focus-halo' />
+        ))}
+        {ring.map((key) => (
+          <SidoShape key={key} shapeKey={key} />
+        ))}
+      </g>
       {/* 본토 가까이 옮겨 그린 울릉도를 둘러 "따로 넣은 섬"임을 말한다. */}
       <rect x='415' y='121' width='25' height='24' rx='3' className='sido-map-inset' />
     </SidoCanvas>

@@ -1,6 +1,7 @@
 /** @module 책임: 전국과 시도 가운데 하나를 고르는 목록을 그린다. 지역은 학교가 있는 공고지역 시도다. */
 'use client';
 
+import { cn } from '@/shared/lib/cn';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 
 export interface SidoOption {
@@ -33,7 +34,11 @@ export function SidoSelect({
       value={value ?? NATIONWIDE}
       onValueChange={(next) => onChange(next === NATIONWIDE ? null : next)}
     >
-      <SelectTrigger size='sm' aria-label='지역' className={className}>
+      <SelectTrigger
+        size='sm'
+        aria-label='지역'
+        className={cn('font-semibold text-ink-1', className)}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

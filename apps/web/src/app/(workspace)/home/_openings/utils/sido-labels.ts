@@ -27,7 +27,7 @@ const LABEL_POINTS: readonly { readonly shape: string; readonly x: number; reado
     { shape: 'south-jeolla', x: 132, y: 439.5 },
     { shape: 'jeju', x: 112.5, y: 609.5 },
     { shape: 'busan', x: 355.5, y: 407.5 },
-    { shape: 'daegu', x: 300.5, y: 335.5 },
+    { shape: 'daegu', x: 303, y: 327 },
     { shape: 'daejeon', x: 192, y: 274 },
     { shape: 'gwangju', x: 140.5, y: 408 },
     { shape: 'incheon', x: 97, y: 138 },

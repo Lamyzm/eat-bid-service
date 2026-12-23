@@ -35,22 +35,22 @@ export function ResultsSheet({
       title={resultsTitle(state.kind === 'ready' ? state.value : null, sidos)}
       description={
         <>
-          <CollectedLine lane='results' />
-          <div className='mt-2 flex items-center justify-between gap-3'>
-            <SidoSelect
-              className='lg:hidden'
-              options={sidos}
-              value={picked?.id ?? null}
-              onChange={onPick}
-            />
+          <div className='flex flex-wrap items-center gap-x-4'>
+            <CollectedLine lane='results' />
             <Link
               href='/results/others'
-              className='ml-auto inline-flex items-center gap-0.5 rounded-focus font-semibold text-ink-2 underline-offset-4 hover:underline lg:ml-0'
+              className='inline-flex items-center gap-0.5 rounded-focus font-semibold text-ink-2 underline-offset-4 hover:underline'
             >
-              지난 30일 낙찰
+              내 지역 최근 30일 낙찰
               <Icons.chevronRight aria-hidden className='size-4 text-ink-3' />
             </Link>
           </div>
+          <SidoSelect
+            className='mt-2 lg:hidden'
+            options={sidos}
+            value={picked?.id ?? null}
+            onChange={onPick}
+          />
         </>
       }
     >

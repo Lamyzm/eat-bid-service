@@ -12,7 +12,7 @@ export function IntakeLateMark({ reach }: { readonly reach: string | null }) {
     >
       <Badge
         variant='caution'
-        className='lg:max-xl:group-not-only/late:w-min lg:max-xl:group-not-only/late:px-1 lg:max-xl:group-not-only/late:text-center lg:max-xl:group-not-only/late:whitespace-normal'
+        className='lg:max-xl:group-not-only/late:w-min lg:max-xl:group-not-only/late:px-1.5 lg:max-xl:group-not-only/late:text-center lg:max-xl:group-not-only/late:leading-4 lg:max-xl:group-not-only/late:whitespace-normal'
       >
         수집 늦음
       </Badge>

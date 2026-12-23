@@ -70,6 +70,12 @@ describe('지도 위의 시도 이름표', () => {
     }
   });
 
+  test('시안의 하루에서는 가장 작은 지도에서도 더 많은 시도가 이름표를 양보하지 않는다', () => {
+    const narrow = sidoLabels(sidosOf(), null).filter(({ fits }) => fits.includes('narrow'));
+    const missing = sidosOf().filter(({ id }) => !narrow.some((label) => label.id === id));
+    expect(missing.map(({ name }) => name)).toEqual(['세종']);
+  });
+
   test('도형이 여럿인 시도의 이름표는 매핑 차례와 상관없이 넓은 도형에 선다', () => {
     const jeonnam = sidoRow('13', '전남', 10, ['south-jeolla']);
     const [expected] = sidoLabels(sidosOf([jeonnam]), null);

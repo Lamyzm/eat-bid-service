@@ -16,13 +16,15 @@ export type TodayWinnersView =
     };
 
 export function todayWinnersView({ winners }: TodayWinnersRead): TodayWinnersView {
-  const [first, ...others] = winners.top;
+  const [first, second] = winners.top;
   if (first === undefined) return { kind: 'no-results' };
+  // 큰 이름이 1위 한 곳을 말하므로 막대는 그다음부터다. 1위가 여럿이면 큰 이름의 업체도 막대에 함께 둬야 나란한 1위로 읽힌다.
+  const bars = second?.rank === first.rank ? winners.top : winners.top.slice(1);
   return {
     kind: 'ranked',
     first: { name: firmNameOf(first.name), count: first.auctionCount },
     results: winners.results,
-    rows: others.map(({ supplierPartyId, rank, name, auctionCount }) => ({
+    rows: bars.map(({ supplierPartyId, rank, name, auctionCount }) => ({
       key: supplierPartyId,
       rank,
       name: firmNameOf(name),
