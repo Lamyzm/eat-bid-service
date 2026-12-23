@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import path from 'node:path';
 
 import { act, cleanup, render } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 
 import { flowNumberTime } from '@/shared/lib/time-policy';
 
@@ -76,6 +77,22 @@ describe('글이 바뀔 때(FlowText)', () => {
     const { container } = render(<FlowText arrive>377건</FlowText>);
     expect(shown(container)).toEqual({ text: '377건', phase: 'step' });
     expect(steps(container)).toEqual([['', '377건', 'up']]);
+  });
+
+  test('서버가 먼저 보인 주인공 숫자는 방금 보였을 때만 움직이고, 이미 읽고 있던 숫자는 그대로 둔다', () => {
+    const takeOver = (running: readonly string[]) => {
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(<FlowText arrive>377건</FlowText>);
+      const place = container.querySelector('[data-slot="flow-number"]')!;
+      Object.assign(place, {
+        getAnimations: () => running.map((animationName) => ({ animationName }))
+      });
+      document.body.append(container);
+      render(<FlowText arrive>377건</FlowText>, { container, hydrate: true });
+      return shown(container);
+    };
+    expect(takeOver(['flow-fresh'])).toEqual({ text: '377건', phase: 'step' });
+    expect(takeOver([])).toEqual({ text: '377건', phase: 'still' });
   });
 
   test('움직이는 도중에 다시 바뀌면 방금 보이던 값에서 마지막 값으로 간다', () => {

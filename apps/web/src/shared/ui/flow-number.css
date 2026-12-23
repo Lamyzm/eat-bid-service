@@ -2,6 +2,10 @@
 @layer theme, base, components, utilities;
 
 @layer components {
+  /* 아무것도 바꾸지 않는다. 서버가 그린 숫자가 방금 보이기 시작했는지를 화면이 이어받을 때 알려 주는 시계다. 이보다 오래 보인 숫자는 굴리지 않는다. */
+  [data-slot='flow-number'][data-arrive] {
+    animation: flow-fresh 120ms;
+  }
   /* 글줄 안의 글자로 남긴다. 상자(`inline-block`)로 바꾸면 굴러가는 동안에만 줄바꿈 자리가 하나 더 생긴다. */
   [data-slot='flow-run'] {
     position: relative;
@@ -66,6 +70,11 @@
   }
 }
 
+@keyframes flow-fresh {
+  to {
+    --flow-fresh: 1;
+  }
+}
 @keyframes flow-step-in {
   from {
     opacity: 0;

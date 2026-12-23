@@ -9,7 +9,14 @@
 
 import type { ElapsedMilliseconds } from '@eatbid/domain';
 import NumberFlow, { useIsSupported, type NumberFlowProps } from '@number-flow/react';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject
+} from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import {
@@ -54,7 +61,17 @@ const useIsHydrated = () =>
     () => false
   );
 
-function useFlow(text: string, arrive: boolean, roll: Roll): Flow {
+/** `flow-number.css`의 `flow-fresh`다. 숫자가 화면에 보이기 시작할 때부터 잠깐만 돌고 아무것도 바꾸지 않는다. */
+const isJustShown = (place: Element | null) =>
+  place?.getAnimations().some((it) => 'animationName' in it && it.animationName === 'flow-fresh') ??
+  false;
+
+function useFlow(
+  place: RefObject<HTMLElement | null>,
+  text: string,
+  arrive: boolean,
+  roll: Roll
+): Flow {
   const canRoll = useIsSupported() && roll === 'digits';
   const isHydrated = useIsHydrated();
   const moved = (from: string | null): Flow =>
@@ -83,12 +100,14 @@ function useFlow(text: string, arrive: boolean, roll: Roll): Flow {
     return () => window.clearTimeout(timer);
   }, [flow]);
 
-  // 서버가 그린 숫자는 이어받은 뒤에 굴린다. 굴릴 수 있는 브라우저인지도 그때 알므로 여기서 바로 정하지 않고 다음 그림에서 정한다.
+  // 서버가 그린 숫자는 이어받은 뒤에 굴린다. 굴릴 수 있는 브라우저인지도 그때 알므로 여기서 바로 정하지 않고 다음 그림에서 정한다. 이어받기가 늦어 이미
+  // 읽고 있는 숫자는 굴리지 않는다. 값이 그대로인데 뒤늦게 돌면 숫자가 바뀐 것으로 읽힌다.
   useEffect(() => {
     if (!arrive || arrived.current) return;
     arrived.current = true;
-    setDue(true);
-  }, [arrive]);
+    // oxlint-disable-next-line react/set-state-in-effect -- 화면에 언제 보였는지는 이어받은 뒤에 문서에서만 알 수 있다.
+    if (isJustShown(place.current)) setDue(true);
+  }, [arrive, place]);
 
   return flow;
 }
@@ -110,9 +129,16 @@ interface FlowTextProps {
 
 /** 글 속 숫자만 움직인다. `2시간 5분`·`1억 8,319만 원`처럼 단위가 여럿인 글도 숫자끼리 이어진다. */
 export function FlowText({ children, arrive = false, roll = 'step', className }: FlowTextProps) {
-  const flow = useFlow(children, arrive, roll);
+  const place = useRef<HTMLSpanElement>(null);
+  const flow = useFlow(place, children, arrive, roll);
   return (
-    <span data-slot='flow-number' data-flow={flow.phase} className={className}>
+    <span
+      ref={place}
+      data-slot='flow-number'
+      data-flow={flow.phase}
+      data-arrive={arrive || undefined}
+      className={className}
+    >
       {flow.phase === 'still' ? flow.text : <Runs flow={flow} />}
     </span>
   );
