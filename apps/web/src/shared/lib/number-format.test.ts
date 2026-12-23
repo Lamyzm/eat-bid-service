@@ -8,6 +8,7 @@ import {
   formatEokWon,
   formatPercent,
   formatPercentPointDelta,
+  formatPercentPointGap,
   formatSharePercent,
   formatTimeLeft,
   formatBidValuePercent,
@@ -43,6 +44,11 @@ describe('숫자 표기 주인(number-format)', () => {
     expect(formatEokWon('18354999')).toBe('1,835만 원');
     expect(formatEokWon('9999')).toBe('9,999원');
     expect(formatEokWon('0.00')).toBe('0원');
+  });
+
+  test('높고 낮음을 문장이 말하는 자리의 %p는 부호 없이 소수 셋이다', () => {
+    expect(formatPercentPointGap('0.1910')).toBe('0.191%p');
+    expect(formatPercentPointGap('-0.4239')).toBe('0.424%p');
   });
 
   test('값의 %는 소수 셋으로 맞추고 Number를 거치지 않는다', () => {

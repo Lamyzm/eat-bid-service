@@ -1,0 +1,20 @@
+/* 펼친 `놓쳤지만` 칸의 왼쪽 설명이 남은 높이에 맞춰 내용을 덜어 낸다(#1179). 설명 자리는 스크롤하지 않으므로 낮은 자리에서는 방식 표가 먼저 서고, 넉넉해지면
+   달마다 막대와 방식의 한 줄 설명이 차례로 나온다. */
+@layer components {
+  [data-slot='pair-bars'] {
+    display: none;
+  }
+  [data-slot='method-note'] {
+    display: none;
+  }
+  @container tile-side (height >= 20rem) {
+    [data-slot='pair-bars'] {
+      display: flex;
+    }
+  }
+  @container tile-side (height >= 25rem) {
+    [data-slot='method-note'] {
+      display: block;
+    }
+  }
+}

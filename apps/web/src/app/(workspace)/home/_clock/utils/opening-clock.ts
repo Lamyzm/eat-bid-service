@@ -9,7 +9,7 @@ import { formatCount } from '@/shared/lib/number-format';
 
 import { leftMinutesText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
 
-type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
+export type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
 
 /** 시간대의 상태다. 모두 결과가 나왔거나, 개찰은 끝났고 결과를 기다리거나, 아직 개찰 전이다. */
 export type HourState = 'resulted' | 'awaiting' | 'before';
@@ -56,6 +56,16 @@ export function clockTitle(view: ClockView): string {
     case 'opening-day':
       return '다음 개찰까지';
   }
+}
+
+/** 펼쳤을 때의 제목이다. 하루의 공고 수를 함께 말한다. */
+export function clockFullTitle(view: ClockView, now: number): string {
+  if (!('openingDay' in view) || view.openingDay === null) return clockTitle(view);
+  const { day, auctionCount } = view.openingDay;
+  const when = relativeDay(day, kstDateTextOf(now));
+  return view.kind === 'results-only'
+    ? `${when} 나온 내 결과 ${formatCount(auctionCount)}`
+    : `${when} 내 공고 ${formatCount(auctionCount)}`;
 }
 
 function hourOf(instant: string): number {
@@ -136,9 +146,20 @@ export function clockFace(view: ClockView, now: number): ClockFace {
   };
 }
 
-/** 바늘이 처음 가리킬 시간대다. 다음 개찰이 이 날에 없으면(오늘 개찰이 끝났으면) 가장 늦은 시간대다. */
-export function firstHour(openingDay: OpeningDay, now: number): number | null {
+/** 다음 개찰의 시간대다. 다음 개찰이 이 날에 없으면(오늘 개찰이 끝났으면) null이고 바늘도 없다. */
+export function nextHour(openingDay: OpeningDay, now: number): number | null {
   const next = nextOpening(openingDay, now);
-  if (next !== null && next.day === openingDay.day) return hourOf(next.openedAt);
-  return openingDay.hours.at(-1)?.hour ?? null;
+  return next !== null && next.day === openingDay.day ? hourOf(next.openedAt) : null;
+}
+
+/** 펼쳤을 때 바늘이 처음 가리킬 시간대다. 다음 개찰이 없으면 가장 늦은 시간대다. */
+export function firstHour(openingDay: OpeningDay, now: number): number | null {
+  return nextHour(openingDay, now) ?? openingDay.hours.at(-1)?.hour ?? null;
+}
+
+/** 고리를 채울 지금 시각(시, 분은 소수)이다. 오늘이 아닌 날은 아직 하나도 지나지 않아 null이다. */
+export function hourOfNow(openingDay: OpeningDay | null, now: number): number | null {
+  if (openingDay === null || openingDay.day !== kstDateTextOf(now)) return null;
+  const { hour, minute } = kstTimeOf(now);
+  return hour + minute / 60;
 }

@@ -1,0 +1,33 @@
+/**
+ * @module 책임: 업체 이름을 그린다. 업체 화면이 열려 있고 어느 업체인지 알 때만 업체 상세로 가는 링크이고, 아니면 이름만 둔다(PDR-0032 결정 12).
+ */
+'use client';
+
+import Link from 'next/link';
+
+import { buildFirmRoute } from '@/routing/firm';
+import { Icons } from '@/shared/ui/icons';
+
+import { useHomeScope } from '../_hooks/use-home-scope';
+import { firmNameOf } from '../_utils/firm-name';
+
+export function FirmName({
+  supplierPartyId,
+  name
+}: {
+  readonly supplierPartyId: string | null;
+  readonly name: string | null;
+}) {
+  const { firmPages } = useHomeScope();
+  const text = firmNameOf(name);
+  if (!firmPages || supplierPartyId === null) return <span>{text}</span>;
+  return (
+    <Link
+      href={buildFirmRoute({ supplierPartyId })}
+      className='inline-flex items-center rounded-focus underline-offset-4 hover:underline'
+    >
+      {text}
+      <Icons.chevronRight aria-hidden className='size-3.5 shrink-0' />
+    </Link>
+  );
+}

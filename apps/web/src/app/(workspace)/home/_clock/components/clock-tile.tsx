@@ -1,0 +1,44 @@
+/** @module 책임: `다음 개찰까지` 칸을 판에 놓는다 — 갈래에 맞는 제목, 펼칠 것이 있는지, 펼친 내용을 미리 받기. */
+'use client';
+
+import { instantMilliseconds } from '@/shared/lib/instant-clock';
+import { BoardTile } from '@/shared/ui/expand-board/board-tile';
+import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
+
+import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
+import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
+import { clockFullTitle, clockTitle, clockView } from '../utils/opening-clock';
+import { ClockFace } from './clock-face';
+
+const ClockFull = lazyFull(() => import('./clock-full'));
+
+export function ClockTile() {
+  const state = useHome();
+  const home = state.kind === 'ready' ? state.value : null;
+  const view = home === null ? null : clockView(home);
+  const openingDay = view !== null && 'openingDay' in view ? view.openingDay : null;
+  return (
+    <BoardTile
+      id='clock'
+      title={view === null ? '다음 개찰까지' : clockTitle(view)}
+      fullTitle={
+        home === null || view === null
+          ? undefined
+          : clockFullTitle(view, instantMilliseconds(home.basis.asOf))
+      }
+      tone='blue'
+      onIntent={ClockFull.preload}
+      full={
+        home === null || openingDay === null ? null : (
+          <ClockFull
+            openingDay={openingDay}
+            connected={view?.kind === 'opening-day'}
+            asOf={home.basis.asOf}
+          />
+        )
+      }
+    >
+      <ReadFace state={state}>{(value) => <ClockFace home={value} />}</ReadFace>
+    </BoardTile>
+  );
+}

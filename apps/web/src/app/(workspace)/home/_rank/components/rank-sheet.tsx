@@ -1,0 +1,166 @@
+/** @module 책임: 고른 달까지의 순위 판 — 상위 업체 막대, 고른 업체의 상세 링크, 순위 밖 내 사업장 — 을 그린다. */
+'use client';
+
+import Link from 'next/link';
+
+import { buildFirmRoute } from '@/routing/firm';
+import { buildResultsRoute } from '@/routing/results';
+import { cn } from '@/shared/lib/cn';
+import { formatCount, groupDigits } from '@/shared/lib/number-format';
+import { Button, buttonVariants } from '@/shared/ui/button';
+import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { Icons } from '@/shared/ui/icons';
+import { m, type Transition } from '@/shared/ui/motion';
+
+import { useHomeScope } from '@/app/(workspace)/home/_hooks/use-home-scope';
+import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
+import type { OwnRanks, RaceBar } from '../utils/present-race';
+
+/** 달을 넘기면 앞지른 업체가 제자리로 올라간다. */
+const MOVE: Transition = { layout: { type: 'tween', duration: 0.62, ease: [0.25, 0.95, 0.25, 1] } };
+
+export function RankSheet({
+  month,
+  bars,
+  picked,
+  onPick,
+  own
+}: {
+  readonly month: string;
+  readonly bars: readonly RaceBar[];
+  readonly picked: string | null;
+  readonly onPick: (supplierPartyId: string) => void;
+  readonly own: OwnRanks;
+}) {
+  const chosen = bars.find((bar) => bar.supplierPartyId === picked);
+  return (
+    <TileSheet
+      title={`${monthTitle(month)}까지 누적`}
+      description={
+        <>
+          <p>업체를 누르면 선이 진해져요</p>
+          <FirmLink chosen={chosen} />
+        </>
+      }
+    >
+      <div className='flex min-h-full flex-col px-2.5'>
+        {bars.length === 0 ? (
+          <p className='py-6 text-control text-ink-3'>이때까지 낙찰된 공고가 없어요</p>
+        ) : (
+          <ol data-tile-tone='amber' className='grid gap-1.5'>
+            {bars.map((bar) => (
+              <m.li
+                key={bar.supplierPartyId}
+                layout='position'
+                layoutDependency={month}
+                transition={MOVE}
+              >
+                <RankLine bar={bar} picked={bar.supplierPartyId === picked} onPick={onPick} />
+              </m.li>
+            ))}
+          </ol>
+        )}
+        <OwnRankList own={own} />
+      </div>
+    </TileSheet>
+  );
+}
+
+/** 고른 업체의 상세로 가는 단추다. 업체 화면이 닫혀 있거나 그 달 상위에 없으면 자리만 지켜 아래 줄이 뛰지 않는다. */
+function FirmLink({ chosen }: { readonly chosen: RaceBar | undefined }) {
+  const { firmPages } = useHomeScope();
+  if (!firmPages) return null;
+  return (
+    <div className='mt-1.5 h-8'>
+      {chosen === undefined ? null : (
+        <Link
+          href={buildFirmRoute({ supplierPartyId: chosen.supplierPartyId })}
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+        >
+          <span className='max-w-40 truncate'>{chosen.name}</span> 보기
+          <Icons.chevronRight aria-hidden />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function RankLine({
+  bar: { supplierPartyId, rank, name, count, share, mine },
+  picked,
+  onPick
+}: {
+  readonly bar: RaceBar;
+  readonly picked: boolean;
+  readonly onPick: (supplierPartyId: string) => void;
+}) {
+  return (
+    <Button
+      variant='ghost'
+      interaction='quiet'
+      aria-pressed={picked}
+      className='flex h-8 w-full justify-start gap-2.5 rounded-row p-0 text-label font-bold text-ink-1 hover:bg-transparent'
+      onClick={() => onPick(supplierPartyId)}
+    >
+      <span className='w-7 shrink-0 text-center font-semibold text-ink-3 tabular-nums'>
+        {rank}
+        <span className='sr-only'>위</span>
+      </span>
+      <span
+        data-tile-tone={mine ? 'sky' : undefined}
+        className={cn(
+          'relative isolate flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-row bg-tile-ground/45 px-3 text-tile-ink',
+          picked && 'ring-2 ring-tile-ink ring-inset'
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'absolute inset-y-0 left-0 -z-1 rounded-row transition-[width] duration-(--motion-duration-panel)',
+            mine ? 'bg-tile-track' : 'bg-tile-mark'
+          )}
+          style={{ width: `${share * 100}%` }}
+        />
+        <span className='truncate'>{name}</span>
+        {mine ? <span className='shrink-0 font-medium'>내 사업장</span> : null}
+      </span>
+      <span className='w-9 shrink-0 text-right text-subhead tabular-nums'>
+        {groupDigits(count)}
+        <span className='sr-only'>건</span>
+      </span>
+    </Button>
+  );
+}
+
+function OwnRankList({ own: { shown, hidden } }: { readonly own: OwnRanks }) {
+  if (shown.length === 0) return null;
+  return (
+    <div className='mt-auto pt-3'>
+      <ul
+        aria-label='내 사업장 순위'
+        className='flex flex-wrap gap-x-7 gap-y-1 border-t border-line pt-3 text-label'
+      >
+        {shown.map(({ businessId, name, rank, count }) => (
+          <li key={businessId} className='flex min-w-0 items-baseline gap-1.5'>
+            <span className='truncate font-semibold text-brand-strong'>{name}</span>
+            {rank === null ? null : (
+              <b className='text-subhead font-bold text-brand-strong tabular-nums'>{rank}위</b>
+            )}
+            <span className='text-ink-3 tabular-nums'>{formatCount(count)}</span>
+          </li>
+        ))}
+        {hidden === 0 ? null : (
+          <li>
+            <Link
+              href={buildResultsRoute({ businessId: null })}
+              className='inline-flex items-center rounded-focus text-ink-2 underline-offset-4 hover:underline'
+            >
+              내 사업장 {formatCount(hidden, '곳')} 더 보기
+              <Icons.chevronRight aria-hidden className='size-3.5' />
+            </Link>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}

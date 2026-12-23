@@ -1,0 +1,195 @@
+/**
+ * @module 책임: 고른 방식의 값이면 낙찰인 공고를 표로 그리고, 누르거나 방향키로 옮긴 줄을 위의 값 자리로 올린다. 좁은 판에서는 위가 이미 말하는 하한과
+ * 금액 열부터 뺀다.
+ */
+'use client';
+
+import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
+import {
+  formatBidValuePercent,
+  formatCount,
+  formatEokWon,
+  formatPercentPointGap,
+  formatValuePercent
+} from '@/shared/lib/number-format';
+import { Button } from '@/shared/ui/button';
+import { LoadingButton } from '@/shared/ui/loading-button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableCellSub,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/shared/ui/table';
+
+import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
+import { organizationNameOf, RESULT_LABEL } from '@/app/(workspace)/home/_utils/notices';
+import type { MethodAuctions } from '../hooks/use-methods';
+import { namedBid, valueGaps } from '../utils/value-gauge';
+
+/** 표가 스스로 만드는 가로 스크롤 상자를 풀어야 머리가 자료 판의 스크롤에 붙는다. 좁으면 열을 빼므로 옆으로 넘치지 않는다. */
+const STICKY_HEAD =
+  '[&_[data-slot=table-container]]:overflow-visible [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-1 [&_thead]:bg-panel';
+const WIDE_ONLY = '@max-lg/table:hidden';
+const PAGE = 50;
+
+/** 숫자와 그 아래 작은 글이다. */
+function ValueCell({
+  tone,
+  value,
+  note,
+  className
+}: {
+  readonly tone?: string;
+  readonly value: ReactNode;
+  readonly note?: string | null;
+  readonly className?: string;
+}) {
+  return (
+    <TableCell className={cn('h-auto py-1.5', className)}>
+      <span className={cn('font-bold', tone)}>{value}</span>
+      <TableCellSub className='ml-auto max-w-20 truncate whitespace-nowrap'>{note}</TableCellSub>
+    </TableCell>
+  );
+}
+
+function openedDay(openedAt: string): string {
+  const day = kstDateTextOf(instantMilliseconds(openedAt));
+  return `${Number(day.slice(5, 7))}.${Number(day.slice(8))}`;
+}
+
+function AuctionRow({
+  auction,
+  picked,
+  onPick
+}: {
+  readonly auction: ValueMethodMissedAuctionWire;
+  readonly picked: boolean;
+  readonly onPick: () => void;
+}) {
+  const own = namedBid(auction);
+  const { aboveFloor } = valueGaps(auction);
+  return (
+    <TableRow
+      data-picked={picked}
+      className='relative data-[picked=true]:[&>*]:bg-tile-ground/40'
+      data-tile-tone='teal'
+    >
+      <TableCell className='h-auto py-1.5'>{openedDay(auction.openedAt)}</TableCell>
+      <TableHead scope='row' className='h-auto w-full max-w-0 py-1.5 text-left'>
+        <Button
+          variant='ghost'
+          interaction='quiet'
+          aria-pressed={picked}
+          className='static flex h-auto w-full min-w-0 justify-start rounded-focus p-0 text-label font-bold text-ink-1 after:absolute after:inset-0 hover:bg-transparent focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand'
+          onClick={onPick}
+        >
+          <span className='truncate'>{organizationNameOf(auction.organization.label)}</span>
+        </Button>
+        <TableCellSub className='truncate whitespace-nowrap'>
+          {auction.bidderCount === null
+            ? '참여 수 모름'
+            : `${formatCount(auction.bidderCount, '곳')} 참여`}
+        </TableCellSub>
+      </TableHead>
+      <ValueCell
+        className={WIDE_ONLY}
+        value={auction.floor === null ? '–' : formatValuePercent(auction.floor.rate.value)}
+      />
+      <ValueCell
+        tone='text-eatbid'
+        value={formatBidValuePercent(auction.methodValue.rate.value)}
+        note={aboveFloor === null ? null : `하한 +${formatPercentPointGap(aboveFloor)}`}
+      />
+      <ValueCell
+        tone='text-caution'
+        value={auction.winning === null ? '–' : formatValuePercent(auction.winning.rate.value)}
+        note={auction.winner === null ? null : firmNameOf(auction.winner.name)}
+      />
+      <ValueCell
+        tone='text-brand-strong'
+        value={own === undefined ? '–' : formatValuePercent(own.rate)}
+        note={own === undefined ? null : RESULT_LABEL[own.result]}
+      />
+      <ValueCell className={WIDE_ONLY} value={formatEokWon(auction.methodValue.amount.amount)} />
+    </TableRow>
+  );
+}
+
+export function AuctionsTable({
+  auctions,
+  picked,
+  onPick,
+  rest,
+  more
+}: {
+  readonly auctions: readonly ValueMethodMissedAuctionWire[];
+  readonly picked: string;
+  readonly onPick: (auctionId: string) => void;
+  /** 아직 읽지 않은 공고 수다. */
+  readonly rest: number;
+  readonly more: MethodAuctions['more'];
+}) {
+  const rows = useRef<HTMLTableSectionElement>(null);
+
+  /** 위아래 화살표로 줄을 옮기면 초점과 고른 공고가 함께 간다. */
+  function move(event: KeyboardEvent) {
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (step === 0) return;
+    const at = auctions.findIndex((auction) => auction.auctionId === picked) + step;
+    const next = auctions[at];
+    if (next === undefined) return;
+    event.preventDefault();
+    onPick(next.auctionId);
+    rows.current?.querySelectorAll('button')[at]?.focus();
+  }
+
+  return (
+    <>
+      <div className={STICKY_HEAD}>
+        <Table density='kit'>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope='col'>개찰일</TableHead>
+              <TableHead scope='col' className='text-left'>
+                학교
+              </TableHead>
+              <TableHead scope='col' className={WIDE_ONLY}>
+                하한
+              </TableHead>
+              <TableHead scope='col'>eatbid</TableHead>
+              <TableHead scope='col'>실제 낙찰</TableHead>
+              <TableHead scope='col'>내 값</TableHead>
+              <TableHead scope='col' className={WIDE_ONLY}>
+                낙찰 금액
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody ref={rows} onKeyDown={move}>
+            {auctions.map((auction) => (
+              <AuctionRow
+                key={auction.auctionId}
+                auction={auction}
+                picked={auction.auctionId === picked}
+                onPick={() => onPick(auction.auctionId)}
+              />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {more === null ? null : (
+        <div className='flex justify-center pt-3'>
+          <LoadingButton variant='secondary' loading={more.loading} onClick={more.load}>
+            {formatCount(Math.min(PAGE, rest))} 더 보기
+          </LoadingButton>
+        </div>
+      )}
+    </>
+  );
+}

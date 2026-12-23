@@ -15,7 +15,9 @@ import {
   clockView,
   dialHours,
   firstHour,
-  nextOpening
+  nextOpening,
+  clockFullTitle,
+  hourOfNow
 } from './opening-clock';
 
 type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
@@ -116,6 +118,25 @@ describe('시간대 구슬', () => {
   test('바늘은 다음 개찰 시간대를, 개찰이 끝났으면 가장 늦은 시간대를 가리킨다', () => {
     expect(firstHour(openingDay, NOW)).toBe(11);
     expect(firstHour({ ...openingDay, next: null, rows: [] }, NOW)).toBe(11);
+  });
+});
+
+describe('펼친 시계의 제목과 고리', () => {
+  test('오늘과 내일을 나눠 하루의 공고 수를 말한다', () => {
+    const view = { kind: 'opening-day', openingDay } as const;
+    expect(clockFullTitle(view, NOW)).toBe('오늘 내 공고 3건');
+    expect(clockFullTitle(view, at('2026-11-22T01:42:00Z'))).toBe('내일 내 공고 3건');
+  });
+
+  test('확장을 연결하지 않았으면 나온 결과라고 말한다', () => {
+    expect(clockFullTitle({ kind: 'results-only', openingDay }, NOW)).toBe('오늘 나온 내 결과 3건');
+    expect(clockFullTitle({ kind: 'results-only', openingDay: null }, NOW)).toBe('오늘 내 결과');
+  });
+
+  test('고리는 그날에만 지금 시각까지 찬다', () => {
+    expect(hourOfNow(openingDay, NOW)).toBe(10.7);
+    expect(hourOfNow(openingDay, at('2026-11-22T01:42:00Z'))).toBeNull();
+    expect(hourOfNow(null, NOW)).toBeNull();
   });
 });
 

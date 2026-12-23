@@ -1,0 +1,118 @@
+/**
+ * @module 책임: 시계 칸의 기본 모습 — 가운데 남은 시간(또는 건수)과 시간대 구슬 — 을 그린다. 사업장이 없으면 그 자리에서 사업자번호를 받고, 넣은 공고가
+ * 없으면 넣을 공고로 보낸다.
+ */
+'use client';
+
+import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
+import Link from 'next/link';
+
+import { buildWorkRoute } from '@/routing/work';
+import { buttonVariants } from '@/shared/ui/button';
+import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
+
+import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
+import {
+  clockFace,
+  clockView,
+  dialHours,
+  hourOfNow,
+  nextHour,
+  type ClockFace as Face
+} from '../utils/opening-clock';
+import { BusinessForm } from './business-form';
+import { DialText, OpeningDial, type OpeningDialProps } from './opening-dial';
+
+export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
+  const now = useServerNow(home.basis.asOf, 'minute');
+  const view = clockView(home);
+  const face = clockFace(view, now);
+  switch (view.kind) {
+    case 'no-business':
+      return (
+        <TileActions layout='form'>
+          <BusinessForm />
+        </TileActions>
+      );
+    case 'no-entries':
+      return (
+        <>
+          <FaceDial face={face} hours={[]} hour={null} nowHour={null} />
+          <TileActions>
+            <Link
+              href={buildWorkRoute({ areaIds: [] })}
+              className={buttonVariants({
+                size: 'sm',
+                className: 'bg-panel text-ink-1 hover:bg-press'
+              })}
+            >
+              넣을 공고 보기
+            </Link>
+          </TileActions>
+        </>
+      );
+    case 'results-only':
+      return (
+        <FaceDial
+          face={face}
+          hours={view.openingDay === null ? [] : dialHours(view.openingDay, now)}
+          hour={null}
+          nowHour={hourOfNow(view.openingDay, now)}
+        >
+          <DialText x={200} y={329} units={15}>
+            개찰 전 공고는 크롬 확장을
+          </DialText>
+          <DialText x={200} y={349} units={15}>
+            연결하면 나와요
+          </DialText>
+        </FaceDial>
+      );
+    case 'opening-day':
+      return (
+        <FaceDial
+          face={face}
+          hours={dialHours(view.openingDay, now)}
+          hour={nextHour(view.openingDay, now)}
+          nowHour={hourOfNow(view.openingDay, now)}
+        />
+      );
+  }
+}
+
+/** 글이 길수록 작게 써서 고리 안에 든다(`18분`, `내일 9시`, `2시간 5분`). */
+function mainUnits(text: string): number {
+  if (text.length <= 3) return 66;
+  return text.length <= 6 ? 54 : 46;
+}
+
+/** 숫자를 그림 안에 품은 모습이다. 칸이 옆으로 비켜 그림이 사라지면 큰 글이 대신 선다. */
+function FaceDial({
+  face,
+  children,
+  ...dial
+}: Omit<OpeningDialProps, 'children' | 'ref'> & {
+  readonly face: Face;
+  readonly children?: OpeningDialProps['children'];
+}) {
+  return (
+    <>
+      <TileNumber asideOnly>{face.main}</TileNumber>
+      <TileFigure>
+        <OpeningDial {...dial}>
+          <DialText
+            x={200}
+            y={185}
+            units={mainUnits(face.main)}
+            className='font-extrabold tracking-tighter'
+          >
+            {face.main}
+          </DialText>
+          <DialText x={200} y={234} units={17} className='text-tile-sub'>
+            {face.sub}
+          </DialText>
+          {children}
+        </OpeningDial>
+      </TileFigure>
+    </>
+  );
+}

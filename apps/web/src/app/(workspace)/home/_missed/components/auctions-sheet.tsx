@@ -1,0 +1,109 @@
+/**
+ * @module 책임: 고른 방식의 값이면 낙찰인 공고 판을 그린다. 위에는 고른 공고 하나의 값 자리와 차이가 그대로 있고, 아래 표에서 줄을 바꾸면 위가 따라 바뀐다.
+ */
+'use client';
+
+import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
+import { useState } from 'react';
+
+import { formatCount, formatPercentPointGap, formatWon } from '@/shared/lib/number-format';
+import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
+import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+
+import { NoticeName } from '@/app/(workspace)/home/_components/notice-name';
+import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
+import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
+import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
+import { organizationNameOf } from '@/app/(workspace)/home/_utils/notices';
+import type { MethodAuctions } from '../hooks/use-methods';
+import { METHOD_COPY } from '../utils/present-methods';
+import { valueGaps, valueGauge, wholeWon, type GaugeLabel } from '../utils/value-gauge';
+import { AuctionsTable } from './auctions-table';
+import { ValueGauge } from './value-gauge';
+
+export function AuctionsSheet({ listed }: { readonly listed: MethodAuctions }) {
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const picked =
+    listed.auctions.find((auction) => auction.auctionId === pickedId) ?? listed.auctions[0];
+  const { name } = METHOD_COPY[listed.method];
+  if (picked === undefined)
+    return (
+      <TileSheet title={`${name} 값이면 낙찰인 공고`} description='해당하는 공고가 없어요'>
+        {null}
+      </TileSheet>
+    );
+  return (
+    <TileSheet
+      title={
+        <NoticeName
+          auctionId={picked.auctionId}
+          organization={organizationNameOf(picked.organization.label)}
+          className='text-section'
+        />
+      }
+      description={<PickedAuction auction={picked} methodName={name} />}
+    >
+      <AuctionsTable
+        auctions={listed.auctions}
+        picked={picked.auctionId}
+        onPick={setPickedId}
+        rest={listed.total - listed.auctions.length}
+        more={listed.more}
+      />
+    </TileSheet>
+  );
+}
+
+function PickedAuction({
+  auction,
+  methodName
+}: {
+  readonly auction: ValueMethodMissedAuctionWire;
+  readonly methodName: string;
+}) {
+  const { businesses, nameOf } = useHomeBusinesses();
+  const nameOfLabel = ({ tone, businessId }: GaugeLabel): string => {
+    switch (tone) {
+      case 'winning':
+        return auction.winner === null ? '실제 낙찰' : `${firmNameOf(auction.winner.name)} 낙찰`;
+      case 'floor':
+        return '하한';
+      case 'eatbid':
+        return methodName;
+      case 'mine':
+        return businesses.length === 1 || businessId === null ? '내 값' : nameOf(businessId);
+    }
+  };
+  return (
+    <div className='grid gap-2 tabular-nums'>
+      <p className='flex flex-wrap gap-x-3'>
+        <span>{dayTitle(kstDateTextOf(instantMilliseconds(auction.openedAt)))}</span>
+        {auction.bidderCount === null ? null : (
+          <span>{formatCount(auction.bidderCount, '곳')} 참여</span>
+        )}
+        {auction.mine.length === 1 ? null : (
+          <span>내 사업장 {formatCount(auction.mine.length, '곳')}</span>
+        )}
+        <span>기초금액 {formatWon(wholeWon(auction.baseAmount.amount))}</span>
+      </p>
+      <ValueGauge gauge={valueGauge(auction)} nameOf={nameOfLabel} />
+      <GapSentence auction={auction} />
+    </div>
+  );
+}
+
+function GapSentence({ auction }: { readonly auction: ValueMethodMissedAuctionWire }) {
+  const { aboveFloor, belowWinning } = valueGaps(auction);
+  const strong = 'font-semibold text-ink-1';
+  return (
+    <p className='text-ink-2'>
+      {aboveFloor === null || belowWinning === null ? null : (
+        <span className='max-lg:hidden'>
+          하한보다 <b className={strong}>{formatPercentPointGap(aboveFloor)}</b> 높고 실제
+          낙찰값보다 <b className={strong}>{formatPercentPointGap(belowWinning)}</b> 낮은 값,{' '}
+        </span>
+      )}
+      낙찰 금액 <b className={strong}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>
+    </p>
+  );
+}
