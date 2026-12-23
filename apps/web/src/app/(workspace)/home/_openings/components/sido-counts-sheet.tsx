@@ -13,7 +13,7 @@ export function SidoCountsSheet({
   readonly picked: string | null;
 }) {
   return (
-    <TileSheet title='지역별 공고 수' description={`결과는 ${dayName} 개찰하면 나와요`}>
+    <TileSheet title='지역별 공고 수' description={`결과는 ${dayName} 개찰이 끝나면 나와요`}>
       <ul data-tile-tone='sky' className='text-ink-1'>
         {sidos.map(({ id, name, count, share }) => (
           <SidoBar key={id} name={name} count={count} share={share} picked={id === picked} />

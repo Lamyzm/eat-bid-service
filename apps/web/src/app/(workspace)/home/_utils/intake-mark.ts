@@ -50,7 +50,7 @@ export function lateReach(
     instantMilliseconds(left) <= instantMilliseconds(right) ? left : right
   );
   const which = second === undefined ? `${NOUN[first.lane]} ` : '';
-  return { reach: `${which}${sinceText(earliest, marks.asOf)}까지 반영` };
+  return { reach: `${which}${sinceText(earliest, marks.asOf)}까지 반영했어요` };
 }
 
 /** `수집이 늦어 08:30 뒤 결과는 아직 없어요`. */

@@ -54,17 +54,17 @@ describe('전국 칸의 수집 늦음', () => {
 
 describe('머리 줄의 늦음 표지', () => {
   test('두 갈래가 다 늦으면 더 이른 시각까지만 반영했다고 말한다', () => {
-    expect(lateReach(marks('late'))).toEqual({ reach: '08:30까지 반영' });
+    expect(lateReach(marks('late'))).toEqual({ reach: '08:30까지 반영했어요' });
   });
 
   test('한 갈래만 늦으면 어느 쪽인지 함께 말한다', () => {
     const fresh = marks('fresh');
     const late = marks('late');
     expect(lateReach({ ...fresh, notices: late.notices })).toEqual({
-      reach: '공고 09:10까지 반영'
+      reach: '공고 09:10까지 반영했어요'
     });
     expect(lateReach({ ...fresh, results: late.results })).toEqual({
-      reach: '결과 08:30까지 반영'
+      reach: '결과 08:30까지 반영했어요'
     });
   });
 

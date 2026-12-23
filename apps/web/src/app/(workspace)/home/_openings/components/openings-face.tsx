@@ -13,7 +13,7 @@ export function OpeningsFace({ view }: { readonly view: OpeningsView }) {
       return (
         <>
           <TileNumber unit='건'>0</TileNumber>
-          <TileCaption>2주 안에 잡힌 개찰이 없어요</TileCaption>
+          <TileCaption>2주 안에 예정된 개찰이 없어요</TileCaption>
           <TileFigure>
             <div data-slot='openings-figure'>
               <SidoPicture sidos={[]} />

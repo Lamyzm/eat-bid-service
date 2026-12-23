@@ -14,7 +14,7 @@ import { SidoPicker } from './sido-picker';
 import { TopSidos } from './top-sidos';
 
 function hintOf({ today }: OpeningDay, picked: string | null): string {
-  if (!today) return '지역마다 개찰하는 공고 수예요';
+  if (!today) return '지역별 개찰 예정 공고 수예요';
   return picked === null
     ? '지역을 누르면 그 지역 결과만 나와요'
     : `${withJosa(picked, '을/를')} 다시 누르면 전국 결과가 나와요`;
@@ -38,9 +38,9 @@ export default function OpeningsFull({ openingDay }: { readonly openingDay: Open
             />
           </div>
           <div data-slot='openings-map-basis' className='text-label text-tile-sub'>
-            <p>학교가 있는 공고지역으로 셌어요</p>
+            <p>학교가 있는 지역 기준이에요</p>
             {unknownRegionCount === 0 ? null : (
-              <p>지역을 모르는 공고는 {formatCount(unknownRegionCount)}이에요</p>
+              <p>지역이 표시되지 않은 공고는 {formatCount(unknownRegionCount)}이에요</p>
             )}
           </div>
         </div>

@@ -28,13 +28,13 @@ export function TodayWinnersTile() {
 function TodayWinnersFace({ view }: { readonly view: TodayWinnersView }) {
   switch (view.kind) {
     case 'no-results':
-      return <EmptyRank>공고가 개찰되면 나와요</EmptyRank>;
+      return <EmptyRank>개찰이 끝나면 나와요</EmptyRank>;
     case 'ranked':
       return (
         <>
           <TileNumber size='name'>{view.first.name}</TileNumber>
           <TileCaption>
-            나온 결과 {formatCount(view.results)}에서 {formatCount(view.first.count)}
+            개찰 결과 {formatCount(view.results)} 중 {formatCount(view.first.count)} 낙찰
           </TileCaption>
           <TileFigure>
             <RankLines>

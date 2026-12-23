@@ -7,8 +7,8 @@ import { useIntakeMarks } from '../_hooks/use-intake-marks';
 import { lateIntake, lateSentence, type IntakeLane } from '../_utils/intake-mark';
 
 const NEW_ON_TOP: Readonly<Record<IntakeLane, string>> = {
-  notices: '새 공고는 맨 위에 붙어요',
-  results: '새 결과는 맨 위에 붙어요'
+  notices: '새 공고는 맨 위에 올라와요',
+  results: '새 결과는 맨 위에 올라와요'
 };
 
 export function CollectedLine({ lane }: { readonly lane: IntakeLane }) {

@@ -80,7 +80,7 @@ test.describe('오늘 전국 개찰', () => {
     await seoul.focus();
     await page.keyboard.press('Enter');
     const count = RESULT_SOURCE.filter(inSido('서울')).length;
-    await expect(title(page)).toHaveText(`서울에서 나온 결과 ${items(count)}`);
+    await expect(title(page)).toHaveText(`서울 개찰 결과 ${items(count)}`);
     await expect(rows(page)).toHaveCount(Math.min(count, intakeTodayRecentRows));
     await expect(rows(page).filter({ hasNotText: '서울' })).toHaveCount(0);
     await seoul.press('Enter');
@@ -126,7 +126,7 @@ test.describe('오늘 올라온 공고', () => {
 
     const fish = NOTICE_SOURCE.filter(hasItem('수산물'));
     const picker = tile.getByRole('group', { name: '품목 고르기' });
-    await picker.getByRole('button', { name: `수산물 ${items(fish.length)}` }).click();
+    await picker.getByRole('button', { name: new RegExp(`^수산물 ${fish.length} ?건$`) }).click();
     await expect(title(page)).toHaveText(`수산물 공고 ${items(fish.length)}`);
 
     const fishInGyeonggi = fish.filter(inSido('경기'));
@@ -152,7 +152,10 @@ test.describe('오늘 올라온 공고', () => {
     const latest = NOTICE_SOURCE[0]!;
     await expect(rows(page).first()).toContainText(latest.organization!.label!);
     await rows(page).first().getByRole('link').click();
-    await expect(page).toHaveURL(new RegExp(`/auctions/${latest.auctionAttemptId}`));
+    // 개발 서버는 공고 상세를 처음 열 때 화면을 짓느라 몇 초 걸린다.
+    await expect(page).toHaveURL(new RegExp(`/auctions/${latest.auctionAttemptId}`), {
+      timeout: 20_000
+    });
   });
 });
 
@@ -216,7 +219,9 @@ test.describe('새 줄이 들어올 때', () => {
     expect(reads).toEqual(['status?include=visible-through']);
 
     noticeBuild = '7002';
-    const noticesRead = page.waitForResponse('**/api/v1/intake/today?kind=notices*');
+    const noticesRead = page.waitForResponse(
+      (response) => new URL(response.url()).searchParams.get('kind') === 'notices'
+    );
     await lookAgain(page);
     await noticesRead;
     await settled(page);
@@ -241,7 +246,9 @@ test.describe('수집 늦음과 빈 상황', () => {
     page
   }) => {
     await openHome(page, { account: '3-usual-late', search: '?open=openings' });
-    await expect(page.locator('[data-slot="late-mark"]')).toHaveText('수집 늦음10:30까지 반영');
+    await expect(page.locator('[data-slot="late-mark"]')).toHaveText(
+      '수집 늦음10:30까지 반영했어요'
+    );
     await expect(sheet(page)).toContainText('수집이 늦어 10:30 뒤 결과는 아직 없어요');
     await expect(rows(page)).toHaveCount(intakeTodayRecentRows);
     await openHome(page);
@@ -275,7 +282,7 @@ test.describe('수집 늦음과 빈 상황', () => {
           wins.set(winner.supplierPartyId, (wins.get(winner.supplierPartyId) ?? 0) + 1);
       await expect(frame(page, 'rank')).toContainText('오늘 전국 낙찰 1위');
       await expect(frame(page, 'rank')).toContainText(
-        `나온 결과 ${items(RESULT_SOURCE.length)}에서 ${items(Math.max(...wins.values()))}`
+        `개찰 결과 ${items(RESULT_SOURCE.length)} 중 ${items(Math.max(...wins.values()))} 낙찰`
       );
     });
 

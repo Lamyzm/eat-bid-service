@@ -67,7 +67,7 @@ function resultsTitle(state: ResultsState, sidos: readonly SidoCount[]): string 
   if (state.kind !== 'ready' || state.value.asked.sido === null) return '방금 나온 결과';
   const { asked, recent } = state.value;
   const name = sidos.find(({ id }) => id === asked.sido)?.name ?? '고른 지역';
-  return `${name}에서 나온 결과 ${formatCount(recent.total)}`;
+  return `${name} 개찰 결과 ${formatCount(recent.total)}`;
 }
 
 function ResultList({ state }: { readonly state: ResultsState }) {
