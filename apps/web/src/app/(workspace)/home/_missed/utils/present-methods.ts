@@ -113,6 +113,31 @@ export function figuresOf(
   return row;
 }
 
+/** 펼친 칸 왼쪽이 보일 숫자다. 이름과 숫자는 늘 같은 방식의 것이다. */
+export interface ShownFigures {
+  readonly method: ValueMethod;
+  readonly fromMonth: string;
+  readonly figures: ReplayFigures;
+  readonly months: ReplayWins['months'];
+}
+
+/** 방식 숫자가 없는 동안에는 홈이 이미 센 숫자를 보인다. 그것은 `eatbid 추천`의 숫자라 무엇을 골랐든 그 이름으로 낸다. */
+export function shownFigures(
+  wins: ReplayWins,
+  response: MyValueMethodWinsV1Response | null,
+  method: ValueMethod
+): ShownFigures {
+  if (response === null)
+    return {
+      method: 'selected',
+      fromMonth: wins.fromMonth,
+      figures: wins.figures,
+      months: wins.months
+    };
+  const { figures, months } = figuresOf(response, method);
+  return { method, fromMonth: response.fromMonth, figures, months };
+}
+
 function actualRow(figures: ReplayFigures): MethodRow {
   return {
     name: '내가 넣은 값',

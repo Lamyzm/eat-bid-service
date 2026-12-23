@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { lookAgain, watchBuild } from './support/home/home-intake';
 import {
   frame,
   homeReady,
@@ -15,6 +16,7 @@ import {
   watchShifts
 } from './support/home/home-page';
 import {
+  exactly,
   items,
   percent,
   recountMonth,
@@ -34,36 +36,6 @@ const calendarDay = (page: Page, day: string) =>
   page.getByRole('button', {
     name: new RegExp(`^${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 `)
   });
-
-/** 수집 표지와 홈 응답이 가리키는 build를 시험이 정한다. 홈은 앞 build보다 낙찰을 한 건 더 센다. */
-async function watchBuild(page: Page) {
-  /** 가짜 홈 응답이 센 build다. */
-  const state = { buildId: '40', homeReads: 0 };
-  await page.route('**/api/v1/intake/status*', async (route) => {
-    const response = await route.fetch();
-    const status = await response.json();
-    const visible = { ...status.visible, roundSummaryBuildId: state.buildId };
-    await route.fulfill({ response, json: { ...status, visible } });
-  });
-  await page.route('**/api/v2/me/home*', async (route) => {
-    state.homeReads += 1;
-    const response = await route.fetch();
-    const home = await response.json();
-    home.basis.roundSummaryBuildId = state.buildId;
-    home.thisMonth.figures.won += 1;
-    await route.fulfill({ response, json: home });
-  });
-  return state;
-}
-
-/** 탭으로 돌아온 것처럼 해 수집 표지를 바로 다시 읽게 한다. */
-async function lookAgain(page: Page): Promise<void> {
-  const status = page.waitForResponse('**/api/v1/intake/status*');
-  await page.evaluate(() =>
-    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
-  );
-  await status;
-}
 
 test.describe('새 결과', () => {
   test('다른 칸을 펼치는 것은 확인이 아니고, 이번 달 칸을 펼쳤다 닫으면 사라지며 칸은 움직이지 않는다', async ({
@@ -145,6 +117,25 @@ test.describe('새 결과', () => {
     await homeReady(page);
     await expect(badge).toBeVisible();
   });
+
+  test('좁혀 펼친 채 전체 사업장으로 넓히면 그때부터 새 결과가 보이고, 닫으면 확인한 것이 된다', async ({
+    page
+  }) => {
+    await openHome(page, { account: freshAccount(), search: '?biz=304&open=results' });
+    const [day, count] = [...recountNews(sourceOf(10), LAST_SEEN)].at(-1)!;
+    await page.getByRole('button', { name: /사업장 고르기, 온누리미트/ }).click();
+    const picker = page.getByRole('dialog', { name: '사업장 고르기' });
+    await picker.getByRole('option', { name: /전체/ }).click();
+    const saved = page.waitForResponse((response) => response.request().method() === 'POST');
+    await picker.getByRole('button', { name: '적용' }).click();
+    await saved;
+    await expect(calendarDay(page, day)).toHaveAccessibleName(
+      new RegExp(`새 결과 ${items(count)}$`)
+    );
+    await page.keyboard.press('Escape');
+    await settled(page);
+    await expect(frame(page, 'results').getByText(/^새 결과 \d+건$/)).toHaveCount(0);
+  });
 });
 
 test.describe('보는 동안 들어온 결과', () => {
@@ -156,7 +147,7 @@ test.describe('보는 동안 들어온 결과', () => {
     await openHome(page, { account: freshAccount() });
     await firstStatus;
     const { won } = recountMonth(sourceOf(10));
-    await expect(frame(page, 'results')).toContainText(items(won));
+    await expect(frame(page, 'results')).toContainText(exactly(items(won)));
     const before = await tileBoxes(page);
     await lookAgain(page);
     await settled(page);
@@ -165,7 +156,7 @@ test.describe('보는 동안 들어온 결과', () => {
     build.buildId = '41';
     const shifts = await watchShifts(page);
     await lookAgain(page);
-    await expect(frame(page, 'results')).toContainText(items(won + 1));
+    await expect(frame(page, 'results')).toContainText(exactly(items(won + 1)));
     expect(build.homeReads).toBe(1);
     expect(await tileBoxes(page)).toEqual(before);
     expect(await shifts()).toEqual(0);

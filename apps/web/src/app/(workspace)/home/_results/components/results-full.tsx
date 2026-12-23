@@ -29,7 +29,7 @@ export default function ResultsFull({
   readonly home: MyHomeV2Response;
   readonly refreshing: boolean;
 }) {
-  const fresh = useSeenResults(home);
+  const fresh = useSeenResults(home, refreshing);
   const [picked, setPicked] = useState(() => firstLanding(home, fresh));
   const { month } = picked;
   const { state, prepare } = useMonthDays(home, month);
@@ -53,7 +53,7 @@ export default function ResultsFull({
           </div>
           <MonthCalendar
             calendar={calendarMonth(month, days)}
-            loading={state.kind === 'pending'}
+            read={state.kind}
             picked={day}
             fresh={fresh}
             onPick={(next) => setPicked({ month, day: next })}

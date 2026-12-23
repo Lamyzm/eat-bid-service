@@ -15,6 +15,11 @@ export const sourceOf = (count: number, scene: HomeAccountScene = 'usual') =>
   homeAccountSource({ key: 'recount', count, scene }).auctions;
 export const grouped = (count: number) => count.toLocaleString('ko-KR');
 export const items = (count: number) => `${grouped(count)}건`;
+/** 글 속의 바로 그 수다. `1건`을 찾을 때 `11건`이나 `1,001건`에, `12`를 찾을 때 `120`에 맞지 않는다. */
+export const exactly = (text: string | number) =>
+  typeof text === 'number'
+    ? new RegExp(`(?<![\\d,.])${grouped(text)}(?![\\d,.])`)
+    : new RegExp(`(?<![\\d,.])${text}`);
 
 const FIRST_MONTH = '2026-01';
 export type RecountMethod = Method | 'selected';

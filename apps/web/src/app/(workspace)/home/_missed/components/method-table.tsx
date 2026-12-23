@@ -92,6 +92,11 @@ export function MethodTableSkeleton({ figures }: { readonly figures: ReplayFigur
   );
 }
 
+function lineOf(method: MethodRow['method'], picked: boolean): 'actual' | 'picked' | 'choice' {
+  if (method === null) return 'actual';
+  return picked ? 'picked' : 'choice';
+}
+
 function MethodLine({
   row: { method, name, note, won, wonMissed, amount, compared },
   picked,
@@ -105,7 +110,7 @@ function MethodLine({
 }) {
   return (
     <TableRow
-      data-line={method === null ? 'actual' : picked ? 'picked' : 'choice'}
+      data-line={lineOf(method, picked)}
       className='group/method relative border-0 hover:bg-transparent'
     >
       <TableHead

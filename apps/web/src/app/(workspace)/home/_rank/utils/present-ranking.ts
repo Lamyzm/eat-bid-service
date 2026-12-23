@@ -22,7 +22,10 @@ export interface RankRow {
 
 export type RankView =
   | { readonly kind: 'no-business' }
+  /** 넣은 공고가 없다. */
   | { readonly kind: 'no-entries' }
+  /** 넣은 공고는 있지만 낙찰 업체를 아는 공고가 없다. */
+  | { readonly kind: 'no-winners' }
   | {
       readonly kind: 'ranked';
       readonly first: {
@@ -57,7 +60,7 @@ export function rankView(
 ): RankView {
   if (ranking.businesses.length === 0) return { kind: 'no-business' };
   const [first, ...others] = ranking.top;
-  if (first === undefined) return { kind: 'no-entries' };
+  if (first === undefined) return { kind: ranking.entered === 0 ? 'no-entries' : 'no-winners' };
   const listed = others.slice(0, FACE_RANKS);
   const best = ranking.businesses
     .flatMap(({ businessId, rank, auctionCount }) =>

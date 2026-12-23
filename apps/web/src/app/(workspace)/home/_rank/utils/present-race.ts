@@ -3,12 +3,18 @@
  * 센 것이고 여기서는 자리와 차례만 정한다.
  */
 import type {
+  MyWinnerRankingV1Response,
   WinnerRankingBusinessWire,
   WinnerRankingCumulativeWire
 } from '@eatbid/contracts/api/v1/me';
 
 import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 import type { HomeBusiness } from '@/app/(workspace)/home/_utils/home-businesses';
+
+export interface RaceRanking {
+  readonly response: MyWinnerRankingV1Response;
+  readonly cumulative: WinnerRankingCumulativeWire;
+}
 
 export interface RaceBar {
   readonly supplierPartyId: string;
@@ -72,6 +78,15 @@ export function raceLines(
       };
     })
     .toSorted((left, right) => order[left.role] - order[right.role]);
+}
+
+/** 고른 업체다. 사업장을 바꾼 뒤의 순위에 그 업체가 없으면 1위로 돌아간다 — 굵은 선과 업체 단추가 함께 사라지지 않는다. */
+export function pickedFirm(
+  { cumulative, response }: RaceRanking,
+  pickedId: string | null
+): string | null {
+  const drawn = cumulative.series.some((entry) => entry.supplierPartyId === pickedId);
+  return drawn ? pickedId : (response.top[0]?.supplierPartyId ?? null);
 }
 
 export interface OwnRank {

@@ -1,18 +1,20 @@
 /**
  * @module 책임: 값 방식 집계와 고른 방식의 공고 목록을 쪽을 이어 읽는다. 방식을 바꾸는 동안에는 앞 방식의 목록이 그대로 있고, 어느 방식의 목록인지는 응답이
- * 말한다 — 화면이 고른 이름을 앞 목록에 붙이지 않는다.
+ * 말한다 — 화면이 고른 이름을 앞 목록에 붙이지 않는다. 고른 방식을 못 읽어도 이미 받은 네 방식의
+ * 숫자는 버리지 않는다.
  */
 'use client';
 
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  MyValueMethodWinsV1Response,
-  ValueMethod,
-  ValueMethodMissedAuctionWire
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import {
+  VALUE_METHODS,
+  type MyValueMethodWinsV1Response,
+  type ValueMethod,
+  type ValueMethodMissedAuctionWire
 } from '@eatbid/contracts/api/v1/me';
 import { useCallback, useMemo } from 'react';
 
-import { myHomeQueries } from '@/api/account';
+import { myHomeQueries, type MyValueMethodWinsRead } from '@/api/account';
 
 import { useHomeScope } from '@/app/(workspace)/home/_hooks/use-home-scope';
 import { usePickedBusinesses } from '@/app/(workspace)/home/_hooks/use-picked-businesses';
@@ -31,20 +33,30 @@ export interface MethodAuctions {
   } | null;
 }
 
-export interface MethodsValue {
-  readonly response: MyValueMethodWinsV1Response;
-  readonly listed: MethodAuctions;
+type MethodPages = InfiniteData<MyValueMethodWinsRead>;
+
+function responsesOf(data: MethodPages | undefined): readonly MyValueMethodWinsV1Response[] {
+  return (data?.pages ?? []).flatMap((page) => (page.kind === 'methods' ? [page.response] : []));
 }
 
-export function useMethods(method: ValueMethod): ReadState<MethodsValue> {
+export interface MethodsRead {
+  /**
+   * 네 방식의 숫자다. 어느 방식의 목록을 물어도 같은 숫자가 오므로, 고른 방식을 못 읽어도 다른 방식을 읽으며 받은 것을 준다. 지금 사업장으로 읽은 것이
+   * 하나도 없으면 null이다.
+   */
+  readonly response: MyValueMethodWinsV1Response | null;
+  /** 고른 방식의 값이면 낙찰인 공고다. */
+  readonly listed: ReadState<MethodAuctions>;
+}
+
+export function useMethods(method: ValueMethod): MethodsRead {
   const { scope } = useHomeScope();
   const { picked } = usePickedBusinesses();
+  const client = useQueryClient();
   const query = useInfiniteQuery(myHomeQueries.methods(scope, picked, method));
-  const pages = query.data?.pages;
+  const { data } = query;
   const read = useMemo(() => {
-    const responses = (pages ?? []).flatMap((page) =>
-      page.kind === 'methods' ? [page.response] : []
-    );
+    const responses = responsesOf(data);
     const [response] = responses;
     if (response?.missed === undefined) return null;
     return {
@@ -53,18 +65,26 @@ export function useMethods(method: ValueMethod): ReadState<MethodsValue> {
       total: response.missed.total,
       auctions: responses.flatMap((entry) => entry.missed?.rows ?? [])
     };
-  }, [pages]);
-  if (read === null)
-    return query.isError || pages !== undefined
-      ? { kind: 'failed', retry: () => void query.refetch() }
-      : { kind: 'pending' };
+  }, [data]);
+  if (read === null) {
+    const [response = null] = VALUE_METHODS.flatMap((each) =>
+      responsesOf(client.getQueryData(myHomeQueries.methods(scope, picked, each).queryKey))
+    );
+    return {
+      response,
+      listed:
+        query.isError || data !== undefined
+          ? { kind: 'failed', retry: () => void query.refetch() }
+          : { kind: 'pending' }
+    };
+  }
   return {
-    kind: 'ready',
-    // 방식만 바꾸는 동안에는 흐리지 않는다. 왼쪽 숫자는 네 방식이 한 응답에 있어 이미 맞고, 오른쪽 목록은 제목이 어느 방식인지 말한다.
-    refreshing: query.isPlaceholderData && read.method === method,
-    value: {
-      response: read.response,
-      listed: {
+    response: read.response,
+    listed: {
+      kind: 'ready',
+      // 방식만 바꾸는 동안에는 흐리지 않는다. 왼쪽 숫자는 네 방식이 한 응답에 있어 이미 맞고, 오른쪽 목록은 제목이 어느 방식인지 말한다.
+      refreshing: query.isPlaceholderData && read.method === method,
+      value: {
         method: read.method,
         total: read.total,
         auctions: read.auctions,

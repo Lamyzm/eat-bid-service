@@ -11,6 +11,8 @@ export function RankFace({ view }: { readonly view: RankView }) {
       return <EmptyRank>사업장을 추가하면 나와요</EmptyRank>;
     case 'no-entries':
       return <EmptyRank>넣은 공고가 개찰되면 나와요</EmptyRank>;
+    case 'no-winners':
+      return <EmptyRank>낙찰 업체가 나온 공고가 아직 없어요</EmptyRank>;
     case 'ranked':
       return (
         <>

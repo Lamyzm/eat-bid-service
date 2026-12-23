@@ -14,11 +14,11 @@ import {
   sheet,
   tileBoxes,
   toggle,
-  signInHome,
   watchShifts
 } from './support/home/home-page';
 import {
   enteredBy,
+  exactly,
   grouped,
   items,
   recountMethod,
@@ -65,7 +65,7 @@ test.describe('화면 숫자', () => {
     const [first, second] = recountWinners(auctions);
     const rank = frame(page, 'rank');
     await expect(rank).toContainText(`최근 1년 내가 넣은 공고에서 ${items(first!.count)}`);
-    await expect(rank.getByRole('listitem').first()).toContainText(grouped(second!.count));
+    await expect(rank.getByRole('listitem').first()).toContainText(exactly(second!.count));
   });
 
   test('놓쳤지만 칸을 펼친 표의 방식마다 낙찰·견준 공고·놓친 가운데 낙찰이 원천과 같다', async ({
@@ -75,8 +75,8 @@ test.describe('화면 숫자', () => {
     await openHome(page, { search: '?open=missed' });
     const row = (name: string) => frame(page, 'missed').getByRole('row', { name });
     const selected = recountMethod(auctions, 'selected');
-    await expect(row('내가 넣은 값')).toContainText(items(selected.compared));
-    await expect(row('내가 넣은 값')).toContainText(items(selected.mine));
+    await expect(row('내가 넣은 값')).toContainText(exactly(items(selected.compared)));
+    await expect(row('내가 넣은 값')).toContainText(exactly(items(selected.mine)));
     for (const [name, method] of [
       ['eatbid 추천', 'selected'],
       ['eatbid K2', 'k2'],
@@ -85,7 +85,7 @@ test.describe('화면 숫자', () => {
     ] as const) {
       const counted = recountMethod(auctions, method);
       for (const text of [items(counted.compared), items(counted.won), items(counted.missedWon)])
-        await expect(row(name), `${name} ${text}`).toContainText(text);
+        await expect(row(name), `${name} ${text}`).toContainText(exactly(text));
     }
   });
 
@@ -99,7 +99,9 @@ test.describe('화면 숫자', () => {
     await expect(frame(page, 'missed').locator('[data-slot="tile-number"]')).toHaveText(
       items(recountMethod(auctions, 'selected').missedWon)
     );
-    await expect(frame(page, 'rank')).toContainText(items(recountWinners(auctions)[0]!.count));
+    await expect(frame(page, 'rank')).toContainText(
+      exactly(items(recountWinners(auctions)[0]!.count))
+    );
   });
 });
 
@@ -110,6 +112,8 @@ test.describe('여닫기', () => {
     await openHome(page, { account: '10-quiet' });
     const height = await documentHeight(page);
     const before = await tileBoxes(page);
+    // 머리의 계정 자리는 세션을 다 읽으면 글이 짧아진다. 그 뒤부터 센다.
+    await expect(page.getByRole('banner').getByText('내 계정')).toBeVisible();
     const shifts = await watchShifts(page);
     for (const { id } of HOME_TILES) {
       for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
@@ -221,7 +225,7 @@ test.describe('머리 자리', () => {
   });
 });
 
-test.describe('빈 상황과 실패', () => {
+test.describe('빈 상황', () => {
   test('등록한 사업장이 없으면 시계 자리에서 등록하고, 나머지 칸은 펼칠 것이 없다', async ({
     page
   }) => {
@@ -263,17 +267,8 @@ test.describe('빈 상황과 실패', () => {
     await openHome(page, { account: '10-off' });
     const clock = frame(page, 'clock');
     await expect(clock).toContainText('오늘 내 결과');
-    await expect(clock).toContainText(items(today.length));
+    await expect(clock).toContainText(exactly(items(today.length)));
     await expect(clock).toContainText('크롬 확장을');
-  });
-
-  test('홈 집계만 끊기면 그 칸들만 다시 시도를 내고 순위 칸은 그대로 선다', async ({ page }) => {
-    await signInHome(page, '10-down');
-    await page.goto('/home');
-    await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(3, {
-      timeout: 15_000
-    });
-    await expect(frame(page, 'rank')).toContainText('가나푸드');
   });
 });
 

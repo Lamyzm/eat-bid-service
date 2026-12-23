@@ -11,8 +11,8 @@ import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import { useRace } from '../hooks/use-race';
-import { useRaceRanking, type RaceRanking } from '../hooks/use-ranking';
-import { ownRanks, raceBars, raceLines } from '../utils/present-race';
+import { useRaceRanking } from '../hooks/use-ranking';
+import { ownRanks, pickedFirm, raceBars, raceLines, type RaceRanking } from '../utils/present-race';
 import { RaceChart } from './race-chart';
 import { RaceControls } from './race-controls';
 import { RankSheet } from './rank-sheet';
@@ -46,16 +46,17 @@ export default function RankFull() {
 }
 
 function RaceBoard({
-  ranking: { response, cumulative },
+  ranking,
   refreshing
 }: {
   readonly ranking: RaceRanking;
   readonly refreshing: boolean;
 }) {
+  const { response, cumulative } = ranking;
   const { businesses } = useHomeBusinesses();
   const race = useRace(cumulative.months.length);
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const picked = pickedId ?? response.top[0]?.supplierPartyId ?? null;
+  const picked = pickedFirm(ranking, pickedId);
   const mine = useMemo(
     () =>
       new Set(
