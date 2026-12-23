@@ -235,6 +235,9 @@ test.describe('펼칠 수 없는 칸과 칸 안의 단추', () => {
     await expect(frame(page, 'start').getByText('미리 보기라')).toBeVisible();
     // 알림이 뒤늦게 끼어들어 적던 입력칸을 밀면 안 된다.
     expect(await number.boundingBox()).toEqual(before);
+    // 번호를 고치면 앞서 보낸 번호의 알림은 사라진다.
+    await number.fill('12345');
+    await expect(frame(page, 'start').getByText('미리 보기라')).toHaveCount(0);
     await expect(expanded(page)).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`${STATES}$`));
   });

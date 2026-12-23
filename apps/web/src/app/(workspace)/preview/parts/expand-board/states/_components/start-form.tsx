@@ -9,10 +9,10 @@ import { useAppForm } from '@/shared/ui/form';
 const NUMBER_ERROR = '숫자 열 자리 사업자등록번호를 확인해 주세요.';
 
 export function StartForm() {
-  const [isSent, setIsSent] = useState(false);
+  const [sentNumber, setSentNumber] = useState<string | null>(null);
   const form = useAppForm({
     defaultValues: { number: '' },
-    onSubmit: () => setIsSent(true)
+    onSubmit: ({ value }) => setSentNumber(value.number)
   });
   return (
     <form.AppForm>
@@ -46,7 +46,10 @@ export function StartForm() {
         </form.SubmitButton>
         {/* 한 줄 높이를 미리 비워 두고, 오류 글이 뜨면 그 자리를 내준다. 어느 글이 생겨도 적던 입력칸이 밀리지 않는다. */}
         <p role='status' className='min-h-lh text-label peer-data-[invalid=true]:hidden'>
-          {isSent ? '미리 보기라 실제로 추가되지는 않아요' : null}
+          {/* 알림은 보낸 번호가 칸에 그대로 있을 때만 보인다. 고친 번호 옆에 앞서 보낸 결과가 남지 않는다. */}
+          <form.Subscribe selector={(state) => state.values.number === sentNumber}>
+            {(isSent) => (isSent ? '미리 보기라 실제로 추가되지는 않아요' : null)}
+          </form.Subscribe>
         </p>
       </form.FormFrame>
     </form.AppForm>
