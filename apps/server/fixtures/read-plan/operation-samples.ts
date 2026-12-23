@@ -99,8 +99,12 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 세션·수집 표지·확장 호환
   getCurrentSession: () => ({ query: { include: "operator" } }),
   getExtensionCompatibility: () => ({ query: { version: "1.0.0" } }),
-  getIntakeStatus: () => ({}),
-  listTodayIntake: () => ({ query: { kind: "notices" } }),
+  // 홈이 `○○까지 반영` 시각까지 함께 묻는 꼴이 가장 무겁다(#1243).
+  getIntakeStatus: () => ({ query: { include: ["visible-through"] } }),
+  // 홈 전국 칸의 새 공고 펼침이 보내는 꼴이 가장 무겁다 — 회차 묶음 쪽에 최근 목록(품목 거름)과 품목 수를 함께 센다(#1243).
+  listTodayIntake: () => ({ query: { kind: "notices", include: ["item", "recent", "item-counts"], items: ["육류"] } }),
+  // 개찰 예정 수는 입력이 없다. 회차 요약 (build, 개찰 시각) 색인 범위 두 번이다(#1243).
+  getIntakeOpenings: () => ({}),
   // 내 계정
   listMyBusinesses: () => ({ query: { include: "supplier-label" } }),
   getMyRegionPreference: () => ({}),

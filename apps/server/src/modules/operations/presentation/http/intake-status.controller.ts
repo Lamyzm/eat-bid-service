@@ -1,11 +1,12 @@
 /** @module 책임: 수집 표지 HTTP 계약(`getIntakeStatus`)을 로그인 인가·use case·공개 응답으로 잇는다(ADR 0121 결정 4). */
-import { Controller, Get, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
+import { Controller, Get, Query, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
-import { intakeV1Operations, type IntakeStatusV1Response } from "@eatbid/contracts";
+import { intakeV1Operations, type IntakeStatusQuery, type IntakeStatusV1Response } from "@eatbid/contracts";
 
 import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
+import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { IntakeStatusUnavailable, ReadIntakeStatus } from "../../application/intake-status";
 import { toIntakeStatusResponse } from "./intake-status.presenter";
 
@@ -24,13 +25,15 @@ export class IntakeStatusController {
   @Get(operation.handlerPath)
   @ApiOperation({ operationId: operation.operationId, summary: operation.summary })
   @ApiResponse({ status: 200, description: operation.successResponses[200].description })
+  @ApiResponse({ status: 400, description: operation.problemResponses[400].description })
   @ApiResponse({ status: 401, description: operation.problemResponses[401].description })
   @ApiResponse({ status: 500, description: operation.problemResponses[500].description })
   @ApiResponse({ status: 503, description: operation.problemResponses[503].description })
   @ResponseSchema(operation.successResponses[200].schema)
-  async read(): Promise<IntakeStatusV1Response> {
+  async read(@Query(new StandardSchemaPipe(operation.querySchema)) query: IntakeStatusQuery): Promise<IntakeStatusV1Response> {
     try {
-      return toIntakeStatusResponse(await this.runner.run(this.intake.execute()));
+      // `○○까지 반영` 시각은 물은 요청에만 싣는다(time-and-value-contracts §7). 셈은 늘 같은 읽기에서 한다 — 색인 몇 번이라 싸다.
+      return toIntakeStatusResponse(await this.runner.run(this.intake.execute()), { visibleThrough: query.include?.includes("visible-through") === true });
     } catch (error) {
       if (error instanceof IntakeStatusUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
       throw error;
