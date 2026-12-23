@@ -116,7 +116,7 @@ test.describe('새 결과', () => {
     const total = days.reduce((sum, [, count]) => sum + count, 0);
     await openHome(page, { account: freshAccount('1-away') });
     const results = frame(page, 'results');
-    await expect(results).toContainText('이번 달은 아직 개찰한 공고가 없어요');
+    await expect(results).toContainText('이번 달은 아직 개찰된 공고가 없어요');
     await expect(results).toContainText(`새 결과 ${items(total)}`);
     await toggle(page, 'results').click();
     await homeReady(page);

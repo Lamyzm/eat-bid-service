@@ -64,7 +64,7 @@ export function figuresSummary(figures: ResultFigures): string {
 export function monthCaption(figures: ResultFigures): string {
   const opened = openedCount(figures);
   if (opened > 0) return `개찰 ${formatCount(opened)} 중`;
-  return hasNotices(figures) ? figuresSummary(figures) : '이번 달은 아직 개찰한 공고가 없어요';
+  return hasNotices(figures) ? figuresSummary(figures) : '이번 달은 아직 개찰된 공고가 없어요';
 }
 
 /** 달력 위의 달 합계다: `개찰 394건 중`, `낙찰 27건`. 날짜마다의 숫자를 더하므로 달력과 어긋나지 않는다. */

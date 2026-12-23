@@ -110,7 +110,7 @@ function HowCounted({
       <p data-slot='counted-short'>{short}</p>
       <div data-slot='how-counted'>
         <p>{full}</p>
-        <p>다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 등수를 다시 매겼어요</p>
+        <p>다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 순위를 다시 계산했어요</p>
       </div>
     </>
   );

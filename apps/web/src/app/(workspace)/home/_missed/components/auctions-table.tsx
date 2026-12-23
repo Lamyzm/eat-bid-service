@@ -8,7 +8,7 @@ import {
   valueMethodMissedPageSize,
   type ValueMethodMissedAuctionWire
 } from '@eatbid/contracts/api/v1/me';
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useDeferredValue, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
@@ -43,6 +43,8 @@ const WIDE_ONLY = '@max-lg/table:hidden';
 /** 휴대폰에서는 개찰일을 학교 아래 줄로 내려 그 폭을 학교 이름에 준다. */
 const NOT_PHONE = '@max-sm/table:hidden';
 const PHONE_ONLY = '@sm/table:hidden';
+/** 칸을 펼치는 순간에 그릴 줄 수다. 2560×1305 창에서 처음 보이는 줄이 13줄이다. 나머지는 바로 이어 그려, 누른 뒤 50줄을 기다리지 않는다. */
+const FIRST_ROWS = 14;
 
 /** 표 안의 %다. 네 열이 모두 %라 기호는 읽기 도구에만 남기고 그 폭을 학교 이름에 준다. 위의 값 자리가 같은 값을 %와 함께 보인다. */
 function Rate({ text }: { readonly text: string }) {
@@ -101,7 +103,7 @@ function AuctionRow({
       <TableCell className={cn('h-auto py-1.5', NOT_PHONE)}>
         {openedDay(auction.openedAt)}
       </TableCell>
-      <TableHead scope='row' className='h-auto w-full max-w-0 py-1.5 text-left'>
+      <TableHead scope='row' className='h-auto py-1.5 text-left'>
         <Button
           variant='ghost'
           interaction='quiet'
@@ -155,7 +157,10 @@ function AuctionRow({
         value={own === undefined ? '–' : <Rate text={formatValuePercent(own.rate)} />}
         note={own === undefined ? null : RESULT_LABEL[own.result]}
       />
-      <ValueCell className={WIDE_ONLY} value={formatEokWon(auction.methodValue.amount.amount)} />
+      <ValueCell
+        className={cn(WIDE_ONLY, 'break-keep whitespace-normal')}
+        value={formatEokWon(auction.methodValue.amount.amount)}
+      />
     </TableRow>
   );
 }
@@ -175,6 +180,7 @@ export function AuctionsTable({
   readonly more: MethodAuctions['more'];
 }) {
   const rows = useRef<HTMLTableSectionElement>(null);
+  const drawn = useDeferredValue(auctions, auctions.slice(0, FIRST_ROWS));
 
   /** 위아래 화살표로 줄을 옮기면 초점과 고른 공고가 함께 간다. */
   function move(event: KeyboardEvent) {
@@ -191,28 +197,35 @@ export function AuctionsTable({
   return (
     <>
       <div className={STICKY_HEAD}>
-        <Table density='kit'>
+        {/* 열 폭을 머리에서 정한다. 줄이 이어 그려지거나 `더 보기`로 늘어도 열이 움직이지 않고, 남는 폭은 모두 학교 이름이 갖는다. */}
+        <Table density='kit' className='table-fixed'>
           <TableHeader>
             <TableRow>
-              <TableHead scope='col' className={NOT_PHONE}>
+              <TableHead scope='col' className={cn('w-14.25', NOT_PHONE)}>
                 개찰일
               </TableHead>
               <TableHead scope='col' className='text-left'>
                 학교
               </TableHead>
-              <TableHead scope='col' className={WIDE_ONLY}>
+              <TableHead scope='col' className={cn('w-15.75', WIDE_ONLY)}>
                 하한
               </TableHead>
-              <TableHead scope='col'>eatbid</TableHead>
-              <TableHead scope='col'>실제 낙찰</TableHead>
-              <TableHead scope='col'>내 값</TableHead>
-              <TableHead scope='col' className={WIDE_ONLY}>
+              <TableHead scope='col' className='w-21.5'>
+                eatbid
+              </TableHead>
+              <TableHead scope='col' className='w-21'>
+                실제 낙찰
+              </TableHead>
+              <TableHead scope='col' className='w-15.75'>
+                내 값
+              </TableHead>
+              <TableHead scope='col' className={cn('w-20', WIDE_ONLY)}>
                 eatbid 금액
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody ref={rows} onKeyDown={move}>
-            {auctions.map((auction) => (
+            {drawn.map((auction) => (
               <AuctionRow
                 key={auction.auctionId}
                 auction={auction}
@@ -227,7 +240,7 @@ export function AuctionsTable({
         <div className='grid justify-items-center gap-2 pt-3'>
           {more.failed ? (
             <p role='alert' className='text-label text-ink-2'>
-              공고를 더 불러오지 못했어요. 다시 눌러 주세요
+              공고를 더 불러오지 못했어요. 다시 시도해 주세요
             </p>
           ) : null}
           <LoadingButton variant='secondary' loading={more.loading} onClick={more.load}>
