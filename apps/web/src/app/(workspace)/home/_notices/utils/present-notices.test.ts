@@ -1,0 +1,64 @@
+import { describe, expect, test } from 'bun:test';
+
+import { noticesRead, noticeWire } from '@/app/(workspace)/home/__fixtures__/national';
+import {
+  baseAmountText,
+  itemText,
+  noNewNoticeText,
+  noticesTitle,
+  openingDayText,
+  regionName,
+  schoolName
+} from './present-notices';
+
+const TODAY = '2026-11-23';
+
+describe('오늘 올라온 공고의 글', () => {
+  test('기초금액은 원 아래를 떼고 개찰일은 오늘을 기준으로 부른다', () => {
+    expect(baseAmountText(noticeWire())).toBe('4,326,580원');
+    expect(openingDayText(noticeWire(), TODAY)).toBe('내일 개찰');
+    expect(openingDayText(noticeWire({ opensAt: '2026-11-29T15:00:00Z' }), TODAY)).toBe(
+      '30일 개찰'
+    );
+  });
+
+  test('품목이 여럿이면 첫 품목과 나머지 수로 접고, 못 읽으면 품목 미표시다', () => {
+    expect(itemText(noticeWire({ itemLabel: '농산물 , 수산물 , 곡류' }))).toBe('농산물 외 2');
+    expect(itemText(noticeWire({ itemLabel: null }))).toBe('품목 미표시');
+  });
+
+  test('못 본 값은 모른다고 쓴다', () => {
+    const unseen = noticeWire({
+      organization: null,
+      region: { sido: null, sigungu: null },
+      baseAmount: null,
+      opensAt: null
+    });
+    expect([
+      schoolName(unseen),
+      regionName(unseen),
+      baseAmountText(unseen),
+      openingDayText(unseen, TODAY)
+    ]).toEqual(['기관 이름 모름', '지역 모름', '기초금액 모름', '개찰일 모름']);
+  });
+
+  test('목록 제목은 고른 품목과 거름을 통과한 수를 말한다', () => {
+    expect(noticesTitle(noticesRead({ total: 894 }))).toBe('최근 공고 894건');
+    expect(noticesTitle(noticesRead({ total: 148 }, { item: '육류' }))).toBe('육류 공고 148건');
+    expect(noticesTitle(noticesRead({ total: 329 }, { item: 'unknown' }))).toBe(
+      '품목 미표시 공고 329건'
+    );
+  });
+
+  test('새 공고가 없는 날은 언제부터 없는지 말하고, 어제 올라왔으면 오늘만 말한다', () => {
+    expect(noNewNoticeText(noticesRead({ lastNoticeDay: '2026-11-20' }))).toBe(
+      '지난 금요일 뒤로 새 공고가 없어요'
+    );
+    expect(noNewNoticeText(noticesRead({ lastNoticeDay: '2026-11-13' }))).toBe(
+      '11월 13일 뒤로 새 공고가 없어요'
+    );
+    for (const lastNoticeDay of ['2026-11-22', null]) {
+      expect(noNewNoticeText(noticesRead({ lastNoticeDay }))).toBe('오늘은 아직 새 공고가 없어요');
+    }
+  });
+});

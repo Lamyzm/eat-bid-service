@@ -16,15 +16,17 @@ type Results = Extract<IntakeTodayV1Response, { kind: 'results' }>;
 /** 품목 원자 이름(`육류`)이다. 이름의 권위는 계약이라 화면이 목록을 다시 적지 않는다. */
 export type IntakeTodayItem = NonNullable<IntakeTodayQuery['items']>[number];
 
-interface RecentRead {
+interface RecentRead<Asked> {
+  /** 이 답이 걸린 조건이다. 조건을 바꾸는 동안에는 앞 답이 남아 있어, 화면이 고른 조건과 줄이 걸린 조건이 다를 수 있다. */
+  readonly asked: Asked;
   /** 시도 거름과 상관없는 오늘 전체의 시도별 건수다. */
   readonly bySido: IntakeTodayV1Response['bySido'];
   readonly meta: IntakeTodayV1Response['meta'];
 }
-export interface RecentNoticesRead extends RecentRead {
+export interface RecentNoticesRead extends RecentRead<RecentNoticesInput> {
   readonly recent: NonNullable<Notices['recent']>;
 }
-export interface RecentResultsRead extends RecentRead {
+export interface RecentResultsRead extends RecentRead<{ readonly sido: string | null }> {
   readonly recent: NonNullable<Results['recent']>;
 }
 export interface TodayItemCountsRead {
@@ -51,7 +53,7 @@ export interface RecentNoticesInput {
 export const ALL_NOTICES: RecentNoticesInput = Object.freeze({ sido: null, item: null, q: '' });
 
 /** 물은 칸이 응답에 없으면 계약을 어긴 답이다. 빈 목록으로 꾸미지 않고 실패로 둔다. */
-function asked<Value>(value: Value | undefined, name: string): Value {
+function requested<Value>(value: Value | undefined, name: string): Value {
   if (value === undefined) throw new Error(`오늘 수집 응답에 물은 칸(${name})이 없습니다.`);
   return value;
 }
@@ -93,7 +95,8 @@ export async function listRecentNoticesWith(
   );
   const { bySido, meta } = response;
   return {
-    recent: asked(response.kind === 'notices' ? response.recent : undefined, 'recent'),
+    asked: { sido, item, q: text },
+    recent: requested(response.kind === 'notices' ? response.recent : undefined, 'recent'),
     bySido,
     meta
   };
@@ -110,7 +113,8 @@ export async function listRecentResultsWith(
   );
   const { bySido, meta } = response;
   return {
-    recent: asked(response.kind === 'results' ? response.recent : undefined, 'recent'),
+    asked: { sido },
+    recent: requested(response.kind === 'results' ? response.recent : undefined, 'recent'),
     bySido,
     meta
   };
@@ -122,7 +126,10 @@ export async function countTodayItemsWith(
 ): Promise<TodayItemCountsRead> {
   const response = await readToday(request, { kind: 'notices', include: ['item-counts'] }, signal);
   return {
-    itemCounts: asked(response.kind === 'notices' ? response.itemCounts : undefined, 'item-counts'),
+    itemCounts: requested(
+      response.kind === 'notices' ? response.itemCounts : undefined,
+      'item-counts'
+    ),
     meta: response.meta
   };
 }
@@ -133,7 +140,7 @@ export async function rankTodayWinnersWith(
 ): Promise<TodayWinnersRead> {
   const response = await readToday(request, { kind: 'results', include: ['winners'] }, signal);
   return {
-    winners: asked(response.kind === 'results' ? response.winners : undefined, 'winners'),
+    winners: requested(response.kind === 'results' ? response.winners : undefined, 'winners'),
     meta: response.meta
   };
 }

@@ -31,12 +31,13 @@ describe('홈 전국 칸의 오늘 수집 읽기', () => {
     const { request, queries } = requestDouble({ kind: 'notices', recent, bySido, meta });
     const read = await listRecentNoticesWith(request, ALL_NOTICES);
     expect(queries).toEqual([{ kind: 'notices', include: ['recent', 'item'] }]);
-    expect(read).toEqual({ recent, bySido, meta } as never);
+    expect(read).toEqual({ asked: ALL_NOTICES, recent, bySido, meta } as never);
   });
 
   test('품목·시도·찾기 글을 고르면 함께 묻고 찾기 글의 앞뒤 빈칸은 뺀다', async () => {
     const { request, queries } = requestDouble({ kind: 'notices', recent, bySido, meta });
-    await listRecentNoticesWith(request, { sido: '612', item: '육류', q: ' 해솔 ' });
+    const read = await listRecentNoticesWith(request, { sido: '612', item: '육류', q: ' 해솔 ' });
+    expect(read.asked).toEqual({ sido: '612', item: '육류', q: '해솔' });
     expect(queries).toEqual([
       { kind: 'notices', include: ['recent', 'item'], sido: '612', items: ['육류'], q: '해솔' }
     ]);

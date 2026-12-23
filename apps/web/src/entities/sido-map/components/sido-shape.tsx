@@ -4,12 +4,10 @@
  */
 import type { ReactNode, SVGProps } from 'react';
 
+import { SIDO_MAP_SIZE } from '../utils/sido-map-size';
 import sheet from './sido-shapes.svg';
 
 const SHEET_URL = (sheet as { readonly src: string }).src;
-
-/** 도형 파일의 좌표판 크기다. 이름표를 지도 위에 놓는 쪽이 같은 값으로 자리를 셈한다. */
-export const SIDO_MAP_SIZE = Object.freeze({ width: 452, height: 631 });
 
 export function SidoCanvas({
   children,

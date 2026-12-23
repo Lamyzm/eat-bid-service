@@ -1,0 +1,90 @@
+/** @module 책임: 최근 공고의 자료 판 — 학교 이름 찾기, 지역 고르기, 새 공고가 맨 위에 붙는 목록 — 을 그리고 찾는 글과 고른 지역을 든다. */
+'use client';
+
+import { useState } from 'react';
+
+import type { NoticeItemFilter, RecentNoticesRead } from '@/api/intake';
+import { ReadFailure } from '@/shared/ui/empty-state';
+import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { Input } from '@/shared/ui/input';
+
+import { CollectedLine } from '@/app/(workspace)/home/_components/collected-line';
+import { FeedList } from '@/app/(workspace)/home/_components/feed-list';
+import { FeedRowsSkeleton } from '@/app/(workspace)/home/_components/feed-row';
+import { SidoSelect } from '@/app/(workspace)/home/_components/sido-select';
+import { kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
+import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
+import { useNewNotices } from '../hooks/use-new-notices';
+import { noticeKey, noticesTitle, type NoticeWire } from '../utils/present-notices';
+import { NoticeRow } from './notice-row';
+
+/** 서버가 받는 찾기 글의 길이다(`listTodayIntake`의 `q`). */
+const MAX_QUERY = 64;
+
+export function NoticesSheet({ item }: { readonly item: NoticeItemFilter }) {
+  const [sido, setSido] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const state = useNewNotices({ sido, item, q });
+  return (
+    <TileSheet
+      title={state.kind === 'ready' ? noticesTitle(state.value) : '최근 공고'}
+      description={
+        <>
+          <CollectedLine lane='notices' />
+          <div className='mt-2 flex items-center gap-2'>
+            <Input
+              type='search'
+              aria-label='학교 이름'
+              placeholder='학교 이름'
+              maxLength={MAX_QUERY}
+              value={q}
+              onChange={(event) => setQ(event.target.value)}
+              className='h-10 flex-1 text-label max-lg:text-body'
+            />
+            <SidoSelect
+              options={state.kind === 'ready' ? sidoOptions(state.value) : []}
+              value={sido}
+              onChange={setSido}
+            />
+          </div>
+        </>
+      }
+    >
+      <NoticeList state={state} />
+    </TileSheet>
+  );
+}
+
+/** 오늘 새 공고가 있는 시도만 많은 차례로 고르게 한다. */
+function sidoOptions({ bySido }: RecentNoticesRead) {
+  return bySido.sidos.map(({ sido }) => ({
+    id: sido.codeValueId,
+    name: sido.label ?? '지역 모름'
+  }));
+}
+
+function NoticeList({ state }: { readonly state: ReadState<RecentNoticesRead> }) {
+  switch (state.kind) {
+    case 'pending':
+      return <FeedRowsSkeleton />;
+    case 'failed':
+      return <ReadFailure subject='최근 공고' onRetry={state.retry} />;
+    case 'ready': {
+      const { asked, recent, meta } = state.value;
+      const today = kstDayOf(meta.asOf);
+      return (
+        <FeedList
+          lane='notices'
+          label='최근 공고'
+          scope={[asked.item, asked.sido, asked.q].join('/')}
+          rows={recent.rows}
+          total={recent.total}
+          refreshing={state.refreshing}
+          rowKey={noticeKey}
+          renderRow={(notice: NoticeWire) => <NoticeRow notice={notice} today={today} />}
+          empty='조건에 맞는 공고가 없어요'
+        />
+      );
+    }
+  }
+}

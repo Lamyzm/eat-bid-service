@@ -16,6 +16,13 @@ import {
   myBusinessesCacheKey,
   myHomeQueryKeys
 } from '@/api/account/server';
+import {
+  ALL_NOTICES,
+  getIntakeMarksFromServer,
+  getIntakeOpeningsFromServer,
+  intakeQueryKeys,
+  listNewNoticesFromServer
+} from '@/api/intake/server';
 import { ForbiddenNotice } from '@/capabilities/account';
 import { firmPagesOpen } from '@/shared/lib/firm-pages';
 import { ReadFailure } from '@/shared/ui/empty-state';
@@ -34,10 +41,13 @@ import { HomeHeaderRow } from './_components/home-header-row';
 import { HomeProvider } from './_components/home-provider';
 import { HomeSkeleton, HomeTileSkeleton } from './_components/home-skeleton';
 import { MissedTile } from './_missed/components/missed-tile';
+import { NoticesTile } from './_notices/components/notices-tile';
+import { OpeningsTile } from './_openings/components/openings-tile';
 import { RankTile } from './_rank/components/rank-tile';
 import { ResultsTile } from './_results/components/results-tile';
 import { homeSearchParsers } from './_utils/home-search';
 import { loadHome, type HomeFirstReads } from './load-home';
+import { loadNational, type NationalFirstReads } from './load-national';
 
 export const metadata = constructMetadata({ title: '홈' });
 
@@ -48,19 +58,23 @@ const loadSearch = createLoader(homeSearchParsers);
 function HomeTiles({
   clock,
   results,
+  openings,
   missed,
-  rank
-}: Readonly<Record<'clock' | 'results' | 'missed' | 'rank', ReactNode>>) {
+  rank,
+  notices
+}: Readonly<Record<'clock' | 'results' | 'openings' | 'missed' | 'rank' | 'notices', ReactNode>>) {
   return (
     <>
       <BoardCell share={9} phone='tall' tile={clock} />
       <BoardColumn share={15}>
         <BoardRow share={53}>
-          <BoardCell share={15} phone='full' tile={results} />
+          <BoardCell share={8} phone='full' tile={results} />
+          <BoardCell share={7} phone='full' tile={openings} />
         </BoardRow>
         <BoardRow share={47}>
           <BoardCell share={5} tile={missed} />
           <BoardCell share={5} tile={rank} />
+          <BoardCell share={5} phone='full' tile={notices} />
         </BoardRow>
       </BoardColumn>
     </>
@@ -73,8 +87,10 @@ function HomeFallback() {
       <HomeTiles
         clock={<HomeTileSkeleton title='다음 개찰까지' tone='blue' />}
         results={<HomeTileSkeleton title='이번 달 낙찰' tone='grey' />}
+        openings={<HomeTileSkeleton title='오늘 전국 개찰' tone='sky' />}
         missed={<HomeTileSkeleton title='놓쳤지만 eatbid면 낙찰' tone='teal' />}
         rank={<HomeTileSkeleton title='낙찰 1위 업체' tone='amber' />}
+        notices={<HomeTileSkeleton title='오늘 올라온 공고' tone='grey' />}
       />
     </HomeSkeleton>
   );
@@ -84,26 +100,37 @@ function HomeFallback() {
 function hydrationOf(
   scope: PrivateWorkspaceScope,
   businessIds: readonly string[],
-  { home, ranking, businesses }: HomeFirstReads
+  { home, ranking, businesses }: HomeFirstReads,
+  national: NationalFirstReads
 ) {
   return dehydrateServerReads(
     [
       { queryKey: myHomeQueryKeys.home(scope, businessIds), data: home },
       { queryKey: myHomeQueryKeys.ranking(scope, businessIds, false), data: ranking },
-      { queryKey: myBusinessesCacheKey(scope), data: businesses }
+      { queryKey: myBusinessesCacheKey(scope), data: businesses },
+      { queryKey: intakeQueryKeys.openings(), data: national.openings },
+      { queryKey: intakeQueryKeys.recentNotices(ALL_NOTICES), data: national.notices },
+      { queryKey: intakeQueryKeys.marks(), data: national.marks }
     ].filter((entry) => entry.data !== null)
   );
 }
 
 async function HomeLoader({ searchParams }: Props) {
   const { biz } = await loadSearch(searchParams);
-  const load = await loadHome({
-    businessIds: biz,
-    readHome: getMyHomeFromServer,
-    readRanking: getMyWinnerRankingFromServer,
-    readBusinesses: listMyBusinessesFromServer,
-    readSession: getCurrentSessionFromServer
-  });
+  const [load, national] = await Promise.all([
+    loadHome({
+      businessIds: biz,
+      readHome: getMyHomeFromServer,
+      readRanking: getMyWinnerRankingFromServer,
+      readBusinesses: listMyBusinessesFromServer,
+      readSession: getCurrentSessionFromServer
+    }),
+    loadNational({
+      readOpenings: getIntakeOpeningsFromServer,
+      readNotices: listNewNoticesFromServer,
+      readMarks: getIntakeMarksFromServer
+    })
+  ]);
   switch (load.kind) {
     case 'forbidden':
       return (
@@ -119,15 +146,17 @@ async function HomeLoader({ searchParams }: Props) {
       );
     case 'ready':
       return (
-        <HydrationBoundary state={hydrationOf(load.scope, biz, load.reads)}>
+        <HydrationBoundary state={hydrationOf(load.scope, biz, load.reads, national)}>
           <NuqsAdapter>
             <HomeProvider value={{ scope: load.scope, firmPages: firmPagesOpen() }}>
               <HomeBoard>
                 <HomeTiles
                   clock={<ClockTile />}
                   results={<ResultsTile />}
+                  openings={<OpeningsTile />}
                   missed={<MissedTile />}
                   rank={<RankTile />}
+                  notices={<NoticesTile />}
                 />
               </HomeBoard>
             </HomeProvider>
