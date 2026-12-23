@@ -4,14 +4,13 @@ import { Effect } from "effect";
 
 import { judgeIntakeLane } from "./intake-status-judge";
 import { IntakeStatusUnavailable, ReadIntakeStatus } from "./intake-status";
-import type { IntakeJudgeWindowRecord, IntakeLaneRecord, IntakeStatusRecord } from "./intake-status-reader";
+import type { IntakeLaneRecord, IntakeStatusRecord } from "./intake-status-reader";
 
-// 2026-12-14(월) 10:30 KST. 업무 시간과 poll-open 판정 창(평일 9~16시) 안이다.
+// 2026-12-14(월) 10:30 KST. 업무 시간(07~21시) 안이다.
 const mondayMorning = Temporal.Instant.from("2026-12-14T01:30:00Z");
-const pollOpen: IntakeJudgeWindowRecord = { mode: "poll-open", judgeWeekdaysOnly: true, judgeStartHour: 9, judgeEndHour: 16 };
 
 function lane(input: Partial<IntakeLaneRecord> = {}): IntakeLaneRecord {
-  return { lane: "notices", modes: [pollOpen], lastPublishedAt: null, runningSince: null, ...input };
+  return { lane: "notices", modes: ["poll-open"], lastPublishedAt: null, runningSince: null, ...input };
 }
 
 function minutesBefore(now: Temporal.Instant, minutes: number): Temporal.Instant {
@@ -52,31 +51,23 @@ describe("수집 상태 판정 표(시계 주입)", () => {
   });
 
   test("업무 시간(07~21시 KST) 밖에는 오래 멈춰도 late를 내지 않는다", () => {
-    const always: IntakeJudgeWindowRecord = { mode: "poll-open", judgeWeekdaysOnly: false, judgeStartHour: null, judgeEndHour: null };
     // 2026-12-14(월) 06:59 KST와 21:00 KST.
     const early = Temporal.Instant.from("2026-12-13T21:59:00Z");
     const night = Temporal.Instant.from("2026-12-14T12:00:00Z");
-    const stale = lane({ modes: [always], lastPublishedAt: Temporal.Instant.from("2026-12-12T00:00:00Z") });
+    const stale = lane({ lastPublishedAt: Temporal.Instant.from("2026-12-12T00:00:00Z") });
     expect(judgeIntakeLane(stale, early)).toBe("fresh");
     expect(judgeIntakeLane(stale, night)).toBe("fresh");
     // 07:00 KST는 업무 시간 안이다.
     expect(judgeIntakeLane(stale, Temporal.Instant.from("2026-12-13T22:00:00Z"))).toBe("late");
   });
 
-  test("수집 기준 행의 판정 창 밖(주말·첫 예약 전 아침)에는 late를 내지 않는다", () => {
+  test("수집은 매일 돌므로 주말 낮과 이른 아침에 멈춘 회차도 late다", () => {
     const stale = lane({ lastPublishedAt: Temporal.Instant.from("2026-12-11T10:50:00Z") });
-    // 2026-12-12(토) 12:00 KST: 평일만 보는 poll-open은 창 밖이다.
-    expect(judgeIntakeLane(stale, Temporal.Instant.from("2026-12-12T03:00:00Z"))).toBe("fresh");
-    // 2026-12-14(월) 08:30 KST: 업무 시간 안이지만 판정 창(9시~) 전이다.
-    expect(judgeIntakeLane(stale, Temporal.Instant.from("2026-12-13T23:30:00Z"))).toBe("fresh");
-    // 개찰 결과 갈래처럼 모드가 둘이면 하나라도 창 안일 때 낸다.
-    const results = lane({
-      lane: "results",
-      modes: [{ mode: "poll-results", judgeWeekdaysOnly: true, judgeStartHour: 9, judgeEndHour: 12 }, pollOpen],
-      lastPublishedAt: Temporal.Instant.from("2026-12-14T04:00:00Z"),
-    });
-    // 2026-12-14(월) 14:00 KST: poll-results 창은 지났고 poll-open 창 안이다.
-    expect(judgeIntakeLane(results, Temporal.Instant.from("2026-12-14T05:00:00Z"))).toBe("late");
+    // 2026-12-12(토) 12:00 KST와 2026-12-13(일) 20:59 KST.
+    expect(judgeIntakeLane(stale, Temporal.Instant.from("2026-12-12T03:00:00Z"))).toBe("late");
+    expect(judgeIntakeLane(stale, Temporal.Instant.from("2026-12-13T11:59:00Z"))).toBe("late");
+    // 2026-12-14(월) 08:30 KST.
+    expect(judgeIntakeLane(stale, Temporal.Instant.from("2026-12-13T23:30:00Z"))).toBe("late");
   });
 });
 

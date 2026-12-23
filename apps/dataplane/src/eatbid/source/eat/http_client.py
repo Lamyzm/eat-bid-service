@@ -10,7 +10,11 @@ from typing import Self
 
 import httpx
 
-from eatbid.failures.errors import SourceContractError, SourceUnavailableError
+from eatbid.failures.errors import (
+    SourceContractError,
+    SourceThrottledError,
+    SourceUnavailableError,
+)
 from eatbid.ingest.models import CaptureRequest
 from eatbid.source.client import SourceResponse
 from eatbid.source.eat.exchange import EatExchange
@@ -29,6 +33,7 @@ from eatbid.source.retry import (
     DEFAULT_TRANSIENT_RETRY_POLICY,
     Sleeper,
     TransientRetryPolicy,
+    is_throttled_status,
     is_transient_status,
     sleep_between_attempts,
 )
@@ -157,6 +162,10 @@ class EatHttpClient:
                 f"attempts={outcome.attempts}]",
                 attempts=outcome.attempts,
             ) from None
+        if is_throttled_status(outcome.status_code):
+            # 왜: 회차의 첫 요청이라 IP가 막히면 여기서 먼저 막힌다. 계약 위반으로 닫으면 보류가 걸리지 않아
+            # 다음 회차가 막힌 소스를 다시 두드린다(ADR 0055).
+            raise SourceThrottledError(outcome.status_code, phase="warmup")
         if not 200 <= outcome.status_code < 300:
             raise SourceContractError(
                 f"eaT request failed [endpoint={endpoint} category=warmup-status]",

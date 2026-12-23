@@ -5,7 +5,7 @@
  */
 import { Temporal } from "@eatbid/domain";
 
-import type { IntakeJudgeWindowRecord, IntakeLaneRecord } from "./intake-status-reader";
+import type { IntakeLaneRecord } from "./intake-status-reader";
 
 export type IntakeStateValue = "fresh" | "collecting" | "late" | "unknown";
 
@@ -16,28 +16,18 @@ export const INTAKE_PUBLISHED_STALE_AFTER = Temporal.Duration.from({ minutes: 30
  * 정상 수집이 `수집 늦음`으로 뜬다 — 그래서 도는 회차가 있으면 이 문턱까지 기다린다.
  */
 export const INTAKE_RUNNING_OVERDUE_AFTER = Temporal.Duration.from({ minutes: 90 });
-/** 늦음을 내는 업무 시간(서울, 시작 포함·끝 제외). 이 밖에는 회차가 원래 드물어 늦음과 쉼을 가를 수 없다(ADR 0121 결정 5). */
+/**
+ * 늦음을 내는 업무 시간(서울, 시작 포함·끝 제외)이다(ADR 0121 결정 5). 수집은 매일 24시간 돌므로(ADR 0133) 요일은 가리지 않는다 — 주말
+ * 낮에 회차가 멈춘 것도 늦음이다. 밤에는 새 공고와 결과가 거의 없어 화면에 늦음을 내지 않고, 멈춤은 감시(`capture-freshness`)가 알린다.
+ */
 export const INTAKE_BUSINESS_START_HOUR = 7;
 export const INTAKE_BUSINESS_END_HOUR = 21;
 
 const SEOUL = "Asia/Seoul";
 
-/** 감시 평가기·운영자 관제와 같은 판정 창 정의다: 평일만 보는 모드는 월~금, 시각 범위는 양끝 포함. */
-function inJudgeWindow(window: IntakeJudgeWindowRecord, local: Temporal.ZonedDateTime): boolean {
-  if (window.judgeWeekdaysOnly && local.dayOfWeek > 5) return false;
-  if (window.judgeStartHour === null || window.judgeEndHour === null) return true;
-  return local.hour >= window.judgeStartHour && local.hour <= window.judgeEndHour;
-}
-
-/**
- * 늦음은 업무 시간 안이면서 갈래의 모드 하나라도 예약상 돌아야 하는 때에만 낸다. ADR이 정한 07~21시는 "이 밖에는 내지 않는다"는
- * 상한이고, 수집 기준 행의 판정 창(예약 시각표와 같이 관리됨)으로 더 좁힌다 — 주말과 첫 예약 전 아침(07~08시)에 정상인 쉼을
- * 늦음으로 그리지 않기 위해서다.
- */
-function lateMayShow(lane: IntakeLaneRecord, now: Temporal.Instant): boolean {
-  const local = now.toZonedDateTimeISO(SEOUL);
-  if (local.hour < INTAKE_BUSINESS_START_HOUR || local.hour >= INTAKE_BUSINESS_END_HOUR) return false;
-  return lane.modes.some((window) => inJudgeWindow(window, local));
+function lateMayShow(now: Temporal.Instant): boolean {
+  const { hour } = now.toZonedDateTimeISO(SEOUL);
+  return hour >= INTAKE_BUSINESS_START_HOUR && hour < INTAKE_BUSINESS_END_HOUR;
 }
 
 function stillAhead(instant: Temporal.Instant, now: Temporal.Instant): boolean {
@@ -51,5 +41,5 @@ export function judgeIntakeLane(lane: IntakeLaneRecord, now: Temporal.Instant): 
   const published = lane.lastPublishedAt !== null && stillAhead(lane.lastPublishedAt.add(INTAKE_PUBLISHED_STALE_AFTER), now);
   if (published) return "fresh";
   // 여기 닿았으면 끝난 회차가 30분 넘게 없고, 도는 회차가 없거나 90분을 넘었다.
-  return lateMayShow(lane, now) ? "late" : "fresh";
+  return lateMayShow(now) ? "late" : "fresh";
 }
