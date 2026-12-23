@@ -6,6 +6,7 @@ import { useCallback } from 'react';
 
 import {
   intakeQueries,
+  intakeQueryKeys,
   WHOLE_FEED,
   type IntakeFeedGroup,
   type IntakeFeedInput,
@@ -58,7 +59,7 @@ export function useFeed(input: IntakeFeedInput): FeedState {
   useRereadWhenBehind(
     options.queryKey,
     first === undefined || isPlaceholderData ? null : builtOf(first),
-    refetch
+    useRereadAll(refetch)
   );
   const load = useCallback(() => void fetchNextPage({ cancelRefetch: false }), [fetchNextPage]);
   if (first === undefined)
@@ -78,6 +79,21 @@ export function useFeed(input: IntakeFeedInput): FeedState {
     },
     earlier: query.hasNextPage && !isPlaceholderData ? { state: earlierStateOf(query), load } : null
   };
+}
+
+type Refetch = Parameters<typeof useRereadWhenBehind>[2];
+
+/** 목록을 다시 읽을 때 펴 둔 묶음의 나머지 줄도 다시 읽는다. 한쪽만 읽으면 한 묶음 안에 두 build의 줄이 섞인다. */
+function useRereadAll(refetch: Refetch): Refetch {
+  const client = useQueryClient();
+  return useCallback(
+    (options) =>
+      Promise.all([
+        refetch(options),
+        client.invalidateQueries({ queryKey: intakeQueryKeys.feedGroups() }, options)
+      ]),
+    [client, refetch]
+  );
 }
 
 function earlierStateOf({

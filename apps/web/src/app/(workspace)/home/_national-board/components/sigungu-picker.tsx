@@ -45,16 +45,19 @@ export function SigunguPicker({
   );
 }
 
-function Tile({
-  tile: { id, name, shortName, count, countText, seat, heat }
-}: {
-  readonly tile: SigunguTile;
-}) {
+/** 0건은 옅은 흰 바탕이다. 나머지는 글자가 읽히게 짙은 바탕과 옅은 바탕 둘로 나눈다. */
+function groundOf({ count, heat }: SigunguTile): 'none' | 'full' | 'soft' {
+  if (count === 0) return 'none';
+  return heat.full ? 'full' : 'soft';
+}
+
+function Tile({ tile }: { readonly tile: SigunguTile }) {
+  const { id, name, shortName, count, countText, seat, heat } = tile;
   return (
     <ToggleGroupItem
       value={id}
       data-slot='sigungu-tile'
-      data-heat={count === 0 ? 'none' : heat.full ? 'full' : 'soft'}
+      data-heat={groundOf(tile)}
       aria-label={`${name} ${countText}`}
       style={
         { gridRow: seat.row, gridColumn: seat.column, '--strength': heat.strength } as CSSProperties

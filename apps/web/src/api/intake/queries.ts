@@ -20,14 +20,6 @@ import { rankTodayWinnersWith } from './read-today-winners';
 
 const ALL_SIDOS = 'all';
 
-/** 묶음 하나에서 이어 읽을 자리다. */
-export interface FeedGroupPart {
-  /** 보이는 마지막 줄의 공고 id다. */
-  readonly after: string;
-  /** 묶음의 건수다. 새 build에서 줄이 빠지면 달라져 나머지도 다시 읽는다. */
-  readonly count: number;
-}
-
 /** 계정과 무관한 공개 사실이라 개인 하위 트리 밖에 둔다. 세 화면(넣을 공고·결과·오늘 수집)이 같은 key 하나를 나눠 읽는다. */
 export const intakeQueryKeys = {
   all: () => ['intake'] as const,
@@ -43,8 +35,9 @@ export const intakeQueryKeys = {
   regions: () => [...intakeQueryKeys.all(), 'regions'] as const,
   feed: ({ kind, sido, sigungus }: IntakeFeedInput) =>
     [...intakeQueryKeys.all(), 'feed', kind, sido ?? ALL_SIDOS, sigungus] as const,
-  feedGroup: ({ arrivedAt, ...input }: IntakeFeedGroupInput, { after, count }: FeedGroupPart) =>
-    [...intakeQueryKeys.feed(input), 'group', arrivedAt, count, after] as const,
+  feedGroups: () => [...intakeQueryKeys.all(), 'feed-group'] as const,
+  feedGroup: ({ kind, sido, sigungus, arrivedAt }: IntakeFeedGroupInput, after: string) =>
+    [...intakeQueryKeys.feedGroups(), kind, sido ?? ALL_SIDOS, sigungus, arrivedAt, after] as const,
   winners: () => [...intakeQueryKeys.all(), 'winners'] as const
 };
 
@@ -85,13 +78,16 @@ function createNationalQueries(request: ContractRequest) {
         gcTime: queryKeep.openTile
       });
     },
-    /** 묶음 하나의 나머지 줄이다. `더 보기`를 눌렀을 때만 읽는다. 다시 읽는 동안 앞 줄을 두어 펴 둔 묶음이 접혔다 펴지지 않게 한다. */
-    feedGroup(input: IntakeFeedGroupInput, part: FeedGroupPart) {
+    /**
+     * 묶음 하나에서 `after`(보이는 마지막 공고의 id) 다음 줄이다. `더 보기`를 눌렀을 때만 읽는다. 응답이 자기 build를 말하지 않으므로 목록이 다시 읽힐 때 함께
+     * 다시 읽는다. 그때는 받아 둔 쪽 수만큼 읽어, 펴 둔 줄이 줄지 않는다.
+     */
+    feedGroup(input: IntakeFeedGroupInput, after: string) {
       return infiniteQueryOptions({
-        queryKey: intakeQueryKeys.feedGroup(input, part),
+        queryKey: intakeQueryKeys.feedGroup(input, after),
         queryFn: ({ pageParam, signal }) =>
           listIntakeFeedGroupWith(request, input, { after: pageParam, signal }),
-        initialPageParam: part.after,
+        initialPageParam: after,
         getNextPageParam: (last) => {
           const lastRow = last?.rows.at(-1);
           return last === null || last.rows.length < intakeFeedGroupRows
@@ -99,7 +95,8 @@ function createNationalQueries(request: ContractRequest) {
             : (lastRow?.auctionAttemptId ?? null);
         },
         placeholderData: keepPreviousData,
-        staleTime: queryFreshness.intakeToday
+        staleTime: queryFreshness.intakeToday,
+        gcTime: queryKeep.openTile
       });
     },
     winners() {

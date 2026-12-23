@@ -15,19 +15,20 @@ export interface GroupRest {
 }
 
 export function useGroupRest(
-  { kind, arrivedAt, count, rows }: IntakeFeedGroup,
+  { kind, arrivedAt, rows }: IntakeFeedGroup,
   { sido, sigungus }: IntakeFeedInput,
   opened: boolean
 ): GroupRest {
   const query = useInfiniteQuery({
     ...intakeQueries.feedGroup(
       { kind, arrivedAt, sido, sigungus },
-      { after: rows.at(-1)?.auctionAttemptId ?? '', count }
+      rows.at(-1)?.auctionAttemptId ?? ''
     ),
     enabled: opened
   });
   return {
-    parts: query.data?.pages.filter((part) => part !== null) ?? [],
+    // 묶음이 줄어 이어 읽을 것이 없어지면 앞에 받은 조각도 버린다. 꺼진 조회는 다시 읽지 않아, 빠진 공고가 그대로 남는다.
+    parts: opened ? (query.data?.pages.filter((part) => part !== null) ?? []) : [],
     state: stateOf(query),
     load: () => void (query.data === undefined ? query.refetch() : query.fetchNextPage())
   };

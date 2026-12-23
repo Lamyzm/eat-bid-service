@@ -263,6 +263,46 @@ test.describe('새 소식이 들어올 때', () => {
     await expect(sheet(page).getByRole('button', { name: /^새로 들어온/ })).toHaveCount(0);
   });
 
+  test('펴 둔 묶음에서 공고가 빠지면 이어 받은 줄에서도 빠지고, 몇 건만 남아도 빠진 공고가 남지 않는다', async ({
+    page
+  }) => {
+    const ids = latestNotices.map(({ auctionAttemptId }) => auctionAttemptId);
+    let [build, gone] = [null as string | null, new Set<string>()];
+    await page.route('**/api/v1/intake/status*', async (route) => {
+      const response = await route.fetch();
+      const status = await response.json();
+      if (build !== null) status.visible.openAuctionBuildId = build;
+      await route.fulfill({ response, json: status });
+    });
+    await page.route('**/api/v1/intake/feed*', async (route) => {
+      const response = await route.fetch();
+      const feed = await response.json();
+      if (build !== null) feed.meta.lineage.notices.buildId = build;
+      for (const group of feed.groups) {
+        if (group.kind !== 'notices' || group.arrivedAt !== latestNotices[0]!.arrivedAt) continue;
+        group.count -= gone.size;
+        group.rows = group.rows.filter(
+          (row: { readonly auctionAttemptId: string }) => !gone.has(row.auctionAttemptId)
+        );
+      }
+      await route.fulfill({ response, json: feed });
+    });
+    await openHome(page, { search: OPEN });
+    const group = groups(page).first();
+    await more(group).click();
+    await expect(shownRows(group)).toHaveCount(ids.length);
+
+    [build, gone] = ['7002', new Set(ids.slice(-1))];
+    await lookAgain(page);
+    await expect(group).toHaveAccessibleName(new RegExp(`새 공고 ${items(ids.length - 1)}$`));
+    await expect(shownRows(group)).toHaveCount(ids.length - 1);
+
+    [build, gone] = ['7003', new Set(ids.slice(5))];
+    await lookAgain(page);
+    await expect(group).toHaveAccessibleName(/새 공고 5건$/);
+    await expect(shownRows(group)).toHaveCount(5);
+  });
+
   test('수집 build가 그대로면 표지만 다시 읽고, 바뀌면 그 갈래를 쓰는 읽기만 한 번 다시 부른다', async ({
     page
   }) => {
