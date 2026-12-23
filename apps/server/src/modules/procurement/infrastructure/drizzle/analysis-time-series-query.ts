@@ -18,6 +18,7 @@ import type {
 import { KST_TIME_ZONE } from "../../domain/kst-month";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, worstCoverageOrder } from "./drizzle-mart-build-reader";
 import { baseRelativeBidRateValue, observedBidRateValue } from "./postgres-row-values";
+import type { BaseAmountRange } from "../../shared/base-amount-near/application/base-amount-range";
 import { baseAmountWithin } from "../../shared/base-amount-near/infrastructure/drizzle/base-amount-range-sql";
 
 /** 밀도 칸 상한이다. 계약의 32,768을 넘기지 않으며 넘으면 잘렸다고 말한다. */
@@ -63,27 +64,31 @@ export function analysisAxisRateOf(basis: AnalysisRateBasis, value: string | nul
  * 명단 범위를 걸면 `list_count`가 null인 회차는 빠진다. 명단 크기를 모르는 판을 "범위 안"으로 세면
  * 미확인을 관측으로 바꾸는 것이다(AGENTS 3).
  */
-export function analysisBasePredicate(query: AnalysisCohortQuery, build: SQL = ACTIVE_BUILD): SQL {
+export function analysisBasePredicate(
+  query: AnalysisCohortQuery,
+  build: SQL = ACTIVE_BUILD,
+  released: ReadonlySet<AnalysisReleasableAxis> = NO_RELEASE,
+): SQL {
   const date = dateColumn(query.dateBasis);
   const parts: SQL[] = [
     // 기본은 그 순간의 활성 build다. 여러 페이지로 나눠 읽는 이력은 첫 페이지의 build를 받아 고정한다.
     sql`summary.build_id = ${build}`,
     sql`and summary.quarantine_reason is null`,
     sql`and summary.awarded_assessment_rate is not null`,
-    sql`and summary.floor_rate = ${rateMilliText(query.floorRateMilli)}::numeric`,
     sql`and summary.award_method_code_value_id = ${query.awardMethodCodeValueId}::bigint`,
     sql`and ${date} >= ${query.from.toString()}::timestamptz`,
     sql`and ${date} < ${query.before.toString()}::timestamptz`,
   ];
+  if (!released.has("floor-rate")) parts.push(sql`and ${analysisFloorRateCondition(query.floorRateMilli)}`);
   // 기초금액 축은 사정률이 있는 회차 가운데 예정가격을 아는 회차다. 사정률 술어를 그대로 두는 이유는 분석 코호트 부분 인덱스가
   // 그 술어로 만들어졌기 때문이다 — 빼면 planner가 인덱스를 못 쓰고 요약 표를 훑는다.
   if (query.rateBasis === "base") parts.push(sql`and summary.awarded_bid_rate is not null`);
-  // 기초금액은 양끝 포함이다. 범위를 셈한 함수가 참가제한지역 낙찰 점과 같아 두 판이 같은 공고를 센다.
-  if (query.baseAmountRange !== null) {
-    parts.push(sql`and ${baseAmountWithin(sql`summary.base_amount`, query.baseAmountRange)}`);
+  if (!released.has("base-amount") && query.baseAmountRange !== null) {
+    parts.push(sql`and ${analysisBaseAmountCondition(query.baseAmountRange)}`);
   }
-  if (query.listCountMin !== null) parts.push(sql`and summary.list_count >= ${query.listCountMin}`);
-  if (query.listCountMax !== null) parts.push(sql`and summary.list_count <= ${query.listCountMax}`);
+  if (!released.has("list-count") && (query.listCountMin !== null || query.listCountMax !== null)) {
+    parts.push(sql`and ${analysisListCountCondition(query.listCountMin, query.listCountMax)}`);
+  }
   // 지금 보고 있는 회차는 두 집단 모두에서 뺀다. 자기 자신이 자기 분포를 만들면 안 된다(PDR-0006).
   if (query.excludeAttemptId !== null) {
     parts.push(sql`and summary.auction_attempt_id <> ${query.excludeAttemptId}::bigint`);
@@ -91,6 +96,35 @@ export function analysisBasePredicate(query: AnalysisCohortQuery, build: SQL = A
   const item = itemPredicate(query.itemFilter);
   if (item !== null) parts.push(item);
   return sql.join(parts, sql` `);
+}
+
+/**
+ * 조건 사전이 "그 축 하나만 푼 집합"을 세려고 기본 술어에서 뺄 수 있는 축이다. 푼 축의 조건은 건수 쪽에서 선택지마다 다시 건다 — 술어를 두 벌로
+ * 쓰지 않도록 아래 조건 조각을 함께 쓴다.
+ */
+export type AnalysisReleasableAxis = "floor-rate" | "list-count" | "base-amount";
+const NO_RELEASE: ReadonlySet<AnalysisReleasableAxis> = new Set();
+
+/** 하한율 조건이다. 하한율은 소수 셋째 자리 관측이라 milli 정수에서 만든 같은 자릿수로 견준다. */
+export function analysisFloorRateCondition(floorRateMilli: bigint): SQL {
+  return sql`summary.floor_rate = ${rateMilliText(floorRateMilli)}::numeric`;
+}
+
+/**
+ * 명단 범위 조건이다(양끝 포함, null 경계는 그쪽 제한 없음). 범위를 걸면 `list_count`가 null인 회차는 빠진다 — 명단 크기를 모르는 판을 "범위 안"으로
+ * 세면 미확인을 관측으로 바꾸는 것이다(AGENTS 3). 둘 다 null이면 조건이 없다.
+ */
+export function analysisListCountCondition(min: number | null, max: number | null): SQL {
+  if (min === null && max === null) return sql`true`;
+  const parts: SQL[] = [];
+  if (min !== null) parts.push(sql`summary.list_count >= ${min}`);
+  if (max !== null) parts.push(sql`summary.list_count <= ${max}`);
+  return sql.join(parts, sql` and `);
+}
+
+/** 기초금액 조건이다. 양끝 포함이며 범위를 셈한 함수가 참가제한지역 낙찰 점과 같아 두 판이 같은 공고를 센다. null이면 조건이 없다. */
+export function analysisBaseAmountCondition(range: BaseAmountRange | null): SQL {
+  return range === null ? sql`true` : baseAmountWithin(sql`summary.base_amount`, range);
 }
 
 /** 이 회차에 품목 다리 행이 하나도 없다는 술어다. `품목 미확인`의 정의가 여기 한 곳에만 있다. */

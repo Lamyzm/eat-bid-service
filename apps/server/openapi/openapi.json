@@ -488,6 +488,113 @@
         ],
         "type": "object"
       },
+      "AnalysisAxisCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "baseAmount": {
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "near": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "count": {
+                    "$ref": "#/components/schemas/NonNegativeCount"
+                  },
+                  "max": {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "min": {
+                    "$ref": "#/components/schemas/Money"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max",
+                  "count"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "all",
+              "near"
+            ],
+            "type": "object"
+          },
+          "floorRates": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "floorRate": {
+                  "$ref": "#/components/schemas/BidRate"
+                }
+              },
+              "required": [
+                "floorRate",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "listCount": {
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "bands": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "$ref": "#/components/schemas/NonNegativeCount"
+                    },
+                    "max": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/NonNegativeCount"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "min": {
+                      "$ref": "#/components/schemas/NonNegativeCount"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 8,
+                "type": "array"
+              }
+            },
+            "required": [
+              "all",
+              "bands"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "floorRates",
+          "listCount",
+          "baseAmount"
+        ],
+        "type": "object"
+      },
       "AnalysisBaseAmountRange": {
         "additionalProperties": false,
         "properties": {
@@ -7615,6 +7722,13 @@
       "EatbidApiV1AnalysisConditionOptions": {
         "additionalProperties": false,
         "properties": {
+          "axisCounts": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisAxisCounts"
+              }
+            ]
+          },
           "itemCounts": {
             "items": {
               "$ref": "#/components/schemas/AnalysisItemCount"
@@ -26219,6 +26333,27 @@
               "maxLength": 64,
               "minLength": 1,
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "axis-counts"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "baseAmountReference",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/CanonicalMoneyAmount"
+                }
+              ]
             }
           }
         ],

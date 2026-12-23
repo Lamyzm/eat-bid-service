@@ -6,6 +6,8 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
 import { codeReferenceSchema } from "../../../values/code-reference";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { moneyWireSchema } from "../../../values/money";
+import { bidRateWireSchema } from "../../../values/rate";
 
 /**
  * 지역 하나와 그 건수다. **지역 축을 푼 집합**에서 세므로 "이 지역으로 바꾸면 몇 건이 되나"를 말한다.
@@ -47,6 +49,31 @@ export const analysisSelectedRegionSchema = z.strictObject({
   parentSidoCodeValueId: positiveBigintTextSchema.nullable(),
 }).meta({ id: "AnalysisSelectedRegion" });
 
+/**
+ * 하한율·참여 업체 수·기초금액 선택지마다 "바꾸면 몇 건"이다(`include=axis-counts`, #1245). 지역·품목처럼 **그 축 하나만 푼 집합**에서 세므로, 다른
+ * 조건은 지금 그대로다.
+ *
+ * - `floorRates`: 값을 내는 하한율 선택지(90%·88%)마다 건수다.
+ * - `listCount`: 명단 범위를 푼 전체(`all`, 명단 크기를 모르는 회차 포함)와 구간마다 건수다. 구간은 양끝 포함이고 `max`가 null이면 위로 끝이 없다.
+ *   서버가 구간을 정해 함께 싣는다 — 화면이 경계를 다시 선언하지 않는다.
+ * - `baseAmount`: 기초금액 거름을 푼 전체와, 기준 기초금액의 0.5배~2배(양끝 포함) 건수와 범위다. 기준이 없으면 `near`가 null이다.
+ */
+export const analysisAxisCountsSchema = z.strictObject({
+  floorRates: z.array(z.strictObject({ floorRate: bidRateWireSchema, count: nonNegativeCountSchema })).max(4),
+  listCount: z.strictObject({
+    all: nonNegativeCountSchema,
+    bands: z.array(z.strictObject({
+      min: nonNegativeCountSchema,
+      max: nonNegativeCountSchema.nullable(),
+      count: nonNegativeCountSchema,
+    })).max(8),
+  }),
+  baseAmount: z.strictObject({
+    all: nonNegativeCountSchema,
+    near: z.strictObject({ min: moneyWireSchema, max: moneyWireSchema, count: nonNegativeCountSchema }).nullable(),
+  }),
+}).meta({ id: "AnalysisAxisCounts" });
+
 export const analysisConditionOptionsV1ResponseSchema = z.strictObject({
   selectedRegion: analysisSelectedRegionSchema.nullable(),
   /**
@@ -66,6 +93,8 @@ export const analysisConditionOptionsV1ResponseSchema = z.strictObject({
   organizations: z.array(analysisOrganizationOptionSchema).max(50),
   /** 상한에 걸려 잘렸다는 사실이다. 잘라 놓고 전부인 척하지 않는다 — 화면은 검색어를 더 적으라고 말한다. */
   organizationsTruncated: z.boolean(),
+  /** `include=axis-counts`를 보냈을 때만 있다. 활성 build가 없으면 모든 수가 0이다(다른 건수와 같다). */
+  axisCounts: analysisAxisCountsSchema.optional(),
   meta: z.strictObject({
     /** 이 건수를 만든 mart build다. 건수도 지표이므로 어느 실행에서 나왔는지 없이 내보내지 않는다(AGENTS 7). */
     observationBuild: martBuildLineageSchema,
@@ -77,3 +106,4 @@ export type AnalysisRegionCount = z.infer<typeof analysisRegionCountSchema>;
 export type AnalysisSelectedRegion = z.infer<typeof analysisSelectedRegionSchema>;
 export type AnalysisOrganizationOption = z.infer<typeof analysisOrganizationOptionSchema>;
 export type AnalysisItemCount = z.infer<typeof analysisItemCountSchema>;
+export type AnalysisAxisCounts = z.infer<typeof analysisAxisCountsSchema>;

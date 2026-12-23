@@ -192,17 +192,37 @@ const analysisTimeSeriesQuerySchema = z.strictObject(analysisConditionFields)
  * `organizationQuery`는 고른 지역 안에서 기관 이름을 좁히는 말이다. 검색어가 `strpos`인 이유는 오늘
  * 화면과 같다 — 사용자 입력에 `like` 메타문자를 열지 않는다.
  */
+type AnalysisAxisCountsQuery = { include?: "axis-counts"; baseAmountReference?: string };
+
+/** 기초금액 기준 값(`baseAmountReference`)은 축별 건수를 셀 때만 뜻이 있다. 건수를 묻지 않은 요청에 받으면 아무것도 바꾸지 않는 칸이 된다. */
+function axisCountsRule<Query extends AnalysisAxisCountsQuery>(ctx: z.core.ParsePayload<Query>): void {
+  if (ctx.value.baseAmountReference !== undefined && ctx.value.include !== "axis-counts") {
+    ctx.issues.push({ code: "custom", message: "baseAmountReference는 include=axis-counts와 함께 지정해야 합니다.", input: ctx.value, path: ["baseAmountReference"] });
+  }
+}
+
 const analysisConditionOptionsQuerySchema = z.strictObject({
   ...analysisConditionFields,
   // 건수만 내는 조회라 값 축을 받아도 이름이 거짓말하지 않는다. 기초금액 축 분포 옆의 "바꾸면 몇 건"이 같은 모집단을 센다.
   ...analysisRateBasisFields,
   sido: positiveBigintTextSchema.optional(),
   organizationQuery: z.string().trim().min(1).max(64).optional(),
+  /**
+   * 하한율·참여 업체 수·기초금액 선택지마다 "바꾸면 몇 건"을 함께 센다(#1245). 지역·품목과 같은 규칙으로 그 축 하나만 푼 집합에서 센다. 보내지
+   * 않으면 응답은 옛 모양 그대로다.
+   */
+  include: z.literal("axis-counts").optional(),
+  /**
+   * 기초금액 선택지 `이 공고의 0.5~2배`의 기준 기초금액이다. 거름을 걸지 않고 건수의 기준으로만 쓴다 — 거름까지 걸려면 `baseAmountNear`를 보낸다.
+   * 없으면 `baseAmountNear`를 기준으로 쓰고, 둘 다 없으면 그 선택지의 건수를 세지 않는다.
+   */
+  baseAmountReference: canonicalMoneyAmountSchema.optional(),
 })
   .check(comparisonAxisRule)
   .check(periodRule)
   .check(listCountRule)
-  .check(itemRule);
+  .check(itemRule)
+  .check(axisCountsRule);
 
 /** 이력 한 페이지의 기본·상한 행 수다. 상한은 점 조회 관례(`limit ≤ 200`)와 같다. */
 const HISTORY_DEFAULT_LIMIT = 50;

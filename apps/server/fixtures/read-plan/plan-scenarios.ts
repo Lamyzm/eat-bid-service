@@ -603,6 +603,12 @@ export const planScenarios: readonly PlanScenario[] = [
       sido: samples.sidoCodeValueId,
       organizationQuery: null,
       organizationLimit: 50,
+      // 공고 상세 지역 낙찰률 조건 판이 축별 건수까지 묻는 꼴이다(#1245).
+      axisCounts: {
+        floorRatesMilli: [90_000n, 88_000n],
+        listCountBands: [{ min: 0, max: 29 }, { min: 30, max: 59 }, { min: 60, max: null }],
+        baseAmountNear: { min: krw(canonicalDecimal("10000000.00", 2)), max: krw(canonicalDecimal("40000000.00", 2)) },
+      },
     }),
   },
   {

@@ -184,6 +184,7 @@ test("조건 사전은 축 하나만 푼 집합에서 지역·품목·기관을 
         sido: null,
         organizationQuery: null,
         organizationLimit: 50,
+        axisCounts: null,
       } as const;
 
       const all = await reader.readConditionOptions(baseOptions);

@@ -1,17 +1,37 @@
 /** @module 책임: 조건 사전 읽기 결과를 공개 V1 응답 봉투로 직렬화한다. */
-import type {
-  AnalysisConditionOptionsV1Response,
-  AnalysisOrganizationOption,
-  AnalysisRegionCount,
-  CodeReference,
+import {
+  moneyCodec,
+  type AnalysisAxisCounts,
+  type AnalysisConditionOptionsV1Response,
+  type AnalysisOrganizationOption,
+  type AnalysisRegionCount,
+  type CodeReference,
 } from "@eatbid/contracts";
+import { z } from "zod";
 import { bigintText, instantText } from "../../../../platform/http/wire";
+import { rateMilliText } from "../../application/distribution-statistics";
 import type {
+  AnalysisAxisCountsRecord,
   AnalysisConditionOptionsReading,
   AnalysisOrganizationOptionRecord,
   AnalysisRegionCountRecord,
 } from "../../application/analysis-condition-options-reader";
 import type { AnalysisConditionOptionsResult } from "../../application/find-analysis-condition-options";
+
+function axisCountsWire(counts: AnalysisAxisCountsRecord): AnalysisAxisCounts {
+  return {
+    floorRates: counts.floorRates.map((entry) => ({ floorRate: { value: rateMilliText(entry.floorRateMilli), unit: "percentage-points" }, count: entry.count })),
+    listCount: { all: counts.listCount.all, bands: counts.listCount.bands.map((band) => ({ min: band.min, max: band.max, count: band.count })) },
+    baseAmount: {
+      all: counts.baseAmount.all,
+      near: counts.baseAmount.near === null ? null : {
+        min: z.encode(moneyCodec, counts.baseAmount.near.range.min),
+        max: z.encode(moneyCodec, counts.baseAmount.near.range.max),
+        count: counts.baseAmount.near.count,
+      },
+    },
+  };
+}
 
 function regionReference(record: Omit<AnalysisRegionCountRecord, "count">): CodeReference {
   return {
@@ -79,6 +99,8 @@ export function toAnalysisConditionOptionsResponse(
     itemUnknownCount: reading.itemUnknownCount,
     organizations: reading.organizations.map(organizationOption),
     organizationsTruncated: reading.organizationsTruncated,
+    // 축별 건수는 물었을 때만 key를 싣는다 — 옛 web의 strict parse가 모르는 key에서 깨진다.
+    ...(reading.axisCounts === null ? {} : { axisCounts: axisCountsWire(reading.axisCounts) }),
     meta: { observationBuild: lineageWire(reading) },
   };
 }

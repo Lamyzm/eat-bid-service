@@ -8,7 +8,7 @@ import {
   type AnalysisDistributionV1Response,
   type AnalysisTimeSeriesV1Response,
 } from "@eatbid/contracts";
-import { baseRelativeBidRate, canonicalDecimal, observedBidRate } from "@eatbid/domain";
+import { baseRelativeBidRate, canonicalDecimal, krw, observedBidRate } from "@eatbid/domain";
 import type { z } from "zod";
 import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
@@ -26,6 +26,7 @@ import {
 } from "../../application/find-analysis-distribution";
 import { analysisConditionInputOf } from "../../analysis/presentation/http/analysis-condition-input";
 import { analysisFailureOf } from "../../analysis/presentation/http/analysis-failure";
+import { baseAmountRange } from "../../shared/base-amount-near/application/base-amount-range";
 import { toAnalysisConditionOptionsResponse } from "./analysis-condition-options.presenter";
 import { toAnalysisTimeSeriesResponse } from "./analysis.presenter";
 import { toAnalysisHistoryResponse } from "./analysis-history.presenter";
@@ -210,5 +211,11 @@ function optionsInputOf(query: ConditionOptionsQuery): FindAnalysisConditionOpti
     rateBasis: query.rateBasis ?? "assessment",
     sido: query.sido === undefined ? null : BigInt(query.sido),
     organizationQuery: query.organizationQuery ?? null,
+    // 기초금액 기준 값은 건수의 기준일 뿐 거름이 아니다. 범위는 거름과 같은 함수(0.5배~2배)로 셈한다.
+    axisCounts: query.include !== "axis-counts" ? null : {
+      baseAmountReference: query.baseAmountReference === undefined
+        ? null
+        : baseAmountRange(krw(canonicalDecimal(query.baseAmountReference, 2))),
+    },
   };
 }

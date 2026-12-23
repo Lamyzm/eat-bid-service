@@ -18,6 +18,9 @@ import type {
 } from "./analysis-time-series-reader";
 import { analysisCohortOf, type AnalysisConditionInput } from "../analysis/application/analysis-condition";
 import { assertAnalysisAxesExist, type AnalysisRegionNotFound } from "./analysis-axes";
+import { rateTextMilli } from "./distribution-statistics";
+import { BOARD_FLOOR_RATES } from "./open-board-listing";
+import type { BaseAmountRange } from "../shared/base-amount-near/application/base-amount-range";
 
 /** 조건 사전 요청이다. 코호트 조건은 시간축과 같고 화면이 지금 펼친 자리만 두 값으로 더 말한다. */
 export interface FindAnalysisConditionOptionsInput extends AnalysisConditionInput {
@@ -26,6 +29,11 @@ export interface FindAnalysisConditionOptionsInput extends AnalysisConditionInpu
   /** 이 시도의 시군구를 함께 달라는 요청이다. null이면 시군구를 세지 않는다. */
   readonly sido: bigint | null;
   readonly organizationQuery: string | null;
+  /**
+   * 하한율·참여 업체 수·기초금액 선택지마다 건수를 함께 센다(#1245). null이면 세지 않는다. `baseAmountReference`는 기초금액 선택지의 기준 범위이고,
+   * 없으면 거름으로 건 기초금액 범위를 기준으로 쓴다.
+   */
+  readonly axisCounts: { readonly baseAmountReference: BaseAmountRange | null } | null;
 }
 
 export interface AnalysisConditionOptionsResult {
@@ -38,6 +46,16 @@ export interface AnalysisConditionOptionsResult {
  * 잘렸다고 말해 검색어를 더 적게 한다. 무한 목록을 내려보내면 전국 기관 수만 명이 브라우저로 간다.
  */
 const ORGANIZATION_LIMIT = 50;
+
+/**
+ * 참여 업체 수 칩의 구간이다(공고 상세 시안의 `30곳 미만`·`30~59곳`·`60곳 이상`, 양끝 포함). 서버가 경계를 응답에 실으므로 화면은 숫자를 다시
+ * 선언하지 않는다. 하한율 선택지는 넣을 공고가 다루는 하한율(`BOARD_FLOOR_RATES`)과 같다.
+ */
+const LIST_COUNT_BANDS: readonly { readonly min: number; readonly max: number | null }[] = [
+  { min: 0, max: 29 },
+  { min: 30, max: 59 },
+  { min: 60, max: null },
+];
 
 export class FindAnalysisConditionOptions {
   /**
@@ -64,6 +82,11 @@ export class FindAnalysisConditionOptions {
           sido: input.sido,
           organizationQuery: input.organizationQuery,
           organizationLimit: ORGANIZATION_LIMIT,
+          axisCounts: input.axisCounts === null ? null : {
+            floorRatesMilli: BOARD_FLOOR_RATES.map(rateTextMilli),
+            listCountBands: LIST_COUNT_BANDS,
+            baseAmountNear: input.axisCounts.baseAmountReference ?? input.baseAmountRange,
+          },
         }),
         catch: (cause) => new ProcurementDependencyUnavailable(cause),
       })),

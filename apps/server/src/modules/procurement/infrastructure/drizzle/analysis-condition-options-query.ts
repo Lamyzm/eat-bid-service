@@ -6,9 +6,18 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
-import type { AnalysisConditionOptionsQuery } from "../../application/analysis-condition-options-reader";
+import { textArrayLiteral } from "../../../../platform/database/sql-values";
+import type { AnalysisAxisCountsRequest, AnalysisConditionOptionsQuery } from "../../application/analysis-condition-options-reader";
 import type { AnalysisCohortQuery } from "../../application/analysis-time-series-reader";
-import { analysisBasePredicate, analysisComparisonPredicate } from "./analysis-time-series-query";
+import { rateMilliText } from "../../application/distribution-statistics";
+import {
+  analysisBaseAmountCondition,
+  analysisBasePredicate,
+  analysisComparisonPredicate,
+  analysisFloorRateCondition,
+  analysisListCountCondition,
+  type AnalysisReleasableAxis,
+} from "./analysis-time-series-query";
 import { organizationLabelSql } from "./organization-label-sql";
 
 /** 기관 이름 검색의 상한이다. 넘으면 잘렸다고 말하고 화면이 검색어를 더 적으라고 안내한다. */
@@ -116,6 +125,35 @@ export function analysisItemCountSql(query: AnalysisConditionOptionsQuery): SQL 
       ) atom on true
      where ${analysisBasePredicate(released)} ${analysisComparisonPredicate(released)}
      group by 1`;
+}
+
+const AXIS_COUNT_RELEASE: ReadonlySet<AnalysisReleasableAxis> = new Set(["floor-rate", "list-count", "base-amount"]);
+
+/**
+ * 하한율·명단 크기·기초금액 선택지마다 건수를 **한 번의 훑기**로 센다(#1245). 세 축을 함께 푼 집합(하한율은 지금 값과 선택지만)을 읽고, 선택지마다
+ * `count(*) filter`에 그 축의 선택지 조건과 다른 두 축의 지금 조건을 건다 — 그러면 각 수가 "그 축 하나만 푼 집합"과 같고, 축마다 따로 훑지 않는다.
+ * 비교 집단(지금 고른 지역)에서 세는 것은 품목 건수와 같다.
+ */
+export function analysisAxisCountSql(query: AnalysisConditionOptionsQuery, request: AnalysisAxisCountsRequest): SQL {
+  const floor = analysisFloorRateCondition(query.floorRateMilli);
+  const list = analysisListCountCondition(query.listCountMin, query.listCountMax);
+  const base = analysisBaseAmountCondition(query.baseAmountRange);
+  const scannedFloors = [...new Set([query.floorRateMilli, ...request.floorRatesMilli])].map(rateMilliText);
+  const floorCounts = request.floorRatesMilli.map((milli, index) =>
+    sql`count(*) filter (where ${analysisFloorRateCondition(milli)} and ${list} and ${base})::int as ${sql.raw(`floor_${index}`)}`);
+  const bandCounts = request.listCountBands.map((band, index) =>
+    sql`count(*) filter (where ${floor} and ${base} and ${analysisListCountCondition(band.min, band.max)})::int as ${sql.raw(`band_${index}`)}`);
+  const near = request.baseAmountNear === null
+    ? sql`null::int`
+    : sql`(count(*) filter (where ${floor} and ${list} and ${analysisBaseAmountCondition(request.baseAmountNear)}))::int`;
+  return sql`
+    select ${sql.join([...floorCounts, ...bandCounts], sql`, `)},
+           count(*) filter (where ${floor} and ${base})::int as list_all,
+           count(*) filter (where ${floor} and ${list})::int as base_all,
+           ${near} as base_near
+      from mart.org_round_summary summary
+     where ${analysisBasePredicate(query, undefined, AXIS_COUNT_RELEASE)} ${analysisComparisonPredicate(query)}
+       and summary.floor_rate = any(${textArrayLiteral(scannedFloors)}::numeric[])`;
 }
 
 /**

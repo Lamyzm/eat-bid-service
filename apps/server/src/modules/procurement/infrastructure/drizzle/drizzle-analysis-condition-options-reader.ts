@@ -6,6 +6,8 @@
  */
 import { AUCTION_ITEM_ATOMS, CODE_SCHEME_NAMES, type AuctionItemAtom } from "@eatbid/contracts";
 import type {
+  AnalysisAxisCountsRecord,
+  AnalysisAxisCountsRequest,
   AnalysisConditionOptionsQuery,
   AnalysisConditionOptionsReader,
   AnalysisConditionOptionsReading,
@@ -16,6 +18,7 @@ import type {
 } from "../../application/analysis-condition-options-reader";
 import type { AnalysisRegionScheme } from "../../application/analysis-time-series-reader";
 import {
+  analysisAxisCountSql,
   analysisItemCountSql,
   analysisOrganizationOptionSql,
   analysisRegionUnobservedSql,
@@ -51,6 +54,24 @@ type OrganizationRow = Readonly<{
   region_code: string | null;
   region_label: string | null;
 }>;
+
+type AxisCountRow = Readonly<Record<string, string | number | bigint | null>>;
+
+/** 축별 건수 한 줄을 선택지 순서대로 옮긴다. 열 이름은 SQL이 선택지 번호로 붙였다(`floor_0`·`band_0`…). */
+function mapAxisCounts(row: AxisCountRow | undefined, request: AnalysisAxisCountsRequest): AnalysisAxisCountsRecord {
+  const count = (column: string) => countOf(row?.[column] ?? 0);
+  return {
+    floorRates: request.floorRatesMilli.map((floorRateMilli, index) => ({ floorRateMilli, count: count(`floor_${index}`) })),
+    listCount: {
+      all: count("list_all"),
+      bands: request.listCountBands.map((band, index) => ({ ...band, count: count(`band_${index}`) })),
+    },
+    baseAmount: {
+      all: count("base_all"),
+      near: request.baseAmountNear === null ? null : { range: request.baseAmountNear, count: count("base_near") },
+    },
+  };
+}
 
 function countOf(value: string | number | bigint): number {
   const count = Number(value);
@@ -158,7 +179,7 @@ export class DrizzleAnalysisConditionOptionsReader implements AnalysisConditionO
     query: AnalysisConditionOptionsQuery,
   ): Promise<AnalysisConditionOptionsReading> {
     const scope = query.comparisonScope;
-    const [sido, sigungu, unobserved, items, organizations, selected, lineage] = await Promise.all([
+    const [sido, sigungu, unobserved, items, organizations, selected, lineage, axis] = await Promise.all([
       this.database.execute(analysisSidoCountSql(query)),
       query.sido === null
         ? Promise.resolve([])
@@ -170,6 +191,7 @@ export class DrizzleAnalysisConditionOptionsReader implements AnalysisConditionO
         ? Promise.resolve([])
         : this.database.execute(analysisSelectedRegionSql(scope.scheme, scope.codeValueId)),
       readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
+      query.axisCounts === null ? Promise.resolve(null) : this.database.execute(analysisAxisCountSql(query, query.axisCounts)),
     ]);
     const sidoCounts = mapRegionRows(rows<RegionRow>(sido), CODE_SCHEME_NAMES.auctionLocationSido);
     const sigunguCounts = mapRegionRows(
@@ -192,6 +214,7 @@ export class DrizzleAnalysisConditionOptionsReader implements AnalysisConditionO
       itemUnknownCount: itemCounts.unknown,
       organizations: organizationRows.slice(0, query.organizationLimit).map(mapOrganizationRow),
       organizationsTruncated: organizationRows.length > query.organizationLimit,
+      axisCounts: query.axisCounts === null || axis === null ? null : mapAxisCounts(rows<AxisCountRow>(axis)[0], query.axisCounts),
       lineage,
     };
   }

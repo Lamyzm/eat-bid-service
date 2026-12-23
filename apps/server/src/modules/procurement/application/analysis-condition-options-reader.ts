@@ -2,6 +2,7 @@
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { AnalysisCohortQuery, AnalysisRegionScheme } from "./analysis-time-series-reader";
 import type { MartBuildLineage } from "./mart-build-lineage";
+import type { BaseAmountRange } from "../shared/base-amount-near/application/base-amount-range";
 
 /**
  * 조건 사전 조회다. 코호트 조건은 시간축과 **같은 것**을 쓰고 두 가지만 더 받는다.
@@ -14,6 +15,30 @@ export interface AnalysisConditionOptionsQuery extends AnalysisCohortQuery {
   readonly sido: bigint | null;
   readonly organizationQuery: string | null;
   readonly organizationLimit: number;
+  /** 하한율·명단 크기·기초금액 선택지마다 건수를 함께 셀 때의 선택지다(#1245). null이면 세지 않는다. */
+  readonly axisCounts: AnalysisAxisCountsRequest | null;
+}
+
+/** 축별 건수의 선택지다. 선택지는 use case가 정한다 — 화면의 약속(칩)이지 호출자가 고를 값이 아니다. */
+export interface AnalysisAxisCountsRequest {
+  readonly floorRatesMilli: readonly bigint[];
+  /** 양끝 포함, `max`가 null이면 위로 끝이 없다. */
+  readonly listCountBands: readonly { readonly min: number; readonly max: number | null }[];
+  /** 기초금액 선택지의 범위다. 기준이 없으면 null이고 그 선택지는 세지 않는다. */
+  readonly baseAmountNear: BaseAmountRange | null;
+}
+
+/** 축별 건수다. 각 축은 그 축 하나만 푼 집합에서 세고 다른 조건은 지금 그대로다. */
+export interface AnalysisAxisCountsRecord {
+  readonly floorRates: readonly { readonly floorRateMilli: bigint; readonly count: number }[];
+  readonly listCount: {
+    readonly all: number;
+    readonly bands: readonly { readonly min: number; readonly max: number | null; readonly count: number }[];
+  };
+  readonly baseAmount: {
+    readonly all: number;
+    readonly near: { readonly range: BaseAmountRange; readonly count: number } | null;
+  };
 }
 
 /** 지역 하나와 그 건수다. 라벨은 관측이라 없을 수 있고, 없다고 항목을 빼지 않는다(AGENTS 3). */
@@ -60,6 +85,8 @@ export interface AnalysisConditionOptionsReading {
   readonly itemUnknownCount: number;
   readonly organizations: readonly AnalysisOrganizationOptionRecord[];
   readonly organizationsTruncated: boolean;
+  /** 축별 건수를 묻지 않았으면 null이다. */
+  readonly axisCounts: AnalysisAxisCountsRecord | null;
   readonly lineage: MartBuildLineage | null;
 }
 
