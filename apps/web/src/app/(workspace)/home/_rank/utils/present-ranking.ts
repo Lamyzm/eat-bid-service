@@ -18,15 +18,17 @@ export interface RankRow {
   readonly pinned: boolean;
 }
 
+export interface RankedView {
+  readonly kind: 'ranked';
+  readonly first: { readonly name: string; readonly count: number; readonly mine: boolean };
+  /** 2위부터 순위 차례다. 내 사업장이 이보다 뒤에 있으면 맨 끝에 붙는다. */
+  readonly rows: readonly RankRow[];
+}
+
 export type RankView =
   | { readonly kind: 'no-business' }
   | { readonly kind: 'no-entries' }
-  | {
-      readonly kind: 'ranked';
-      readonly first: { readonly name: string; readonly count: number; readonly mine: boolean };
-      /** 2위부터 순위 차례다. 내 사업장이 이보다 뒤에 있으면 맨 끝에 붙는다. */
-      readonly rows: readonly RankRow[];
-    };
+  | RankedView;
 
 /** 기본 칸이 1위 아래에 보이는 순위 수다. 자리가 좁으면 아래 줄부터 가려진다. */
 const FACE_RANKS = 7;

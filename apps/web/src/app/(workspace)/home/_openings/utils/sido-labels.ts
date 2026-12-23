@@ -36,8 +36,11 @@ const LABEL_POINTS: readonly { readonly shape: string; readonly x: number; reado
     { shape: 'ulsan', x: 379.5, y: 359 }
   ];
 
-/** 글자 크기다(좌표판 단위). 큰 이름표는 지도 폭의 1/27, 작은 이름표는 넓은 지도에서 1/41이다. `openings-map.css`의 글자 크기와 짝이다. */
-const MAJOR = SIDO_MAP_SIZE.width / 27;
+/**
+ * 겹침을 셈할 글자 크기다(좌표판 단위). 이름표가 붙는 가장 작은 지도(18rem)에서 12px 글자가 지도 폭의 1/24이다. 지도가 커지면 큰 이름표는 1/27까지,
+ * 작은 이름표는 1/41까지 상대 크기가 줄어드므로 여기서 겹치지 않으면 어느 크기에서도 겹치지 않는다. `openings.css`의 글자 크기·문턱과 짝이다.
+ */
+const MAJOR = SIDO_MAP_SIZE.width / 24;
 const MINOR_WIDE = SIDO_MAP_SIZE.width / 41;
 
 /** 이름표를 크게 붙이는 비율이다. 시안이 이름을 붙인 여섯 시도가 여기에 든다. */

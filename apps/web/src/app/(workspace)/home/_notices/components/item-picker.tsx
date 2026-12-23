@@ -1,4 +1,4 @@
-/** @module 책임: 품목마다 오늘 공고 수를 막대 단추로 그린다. 큰 창은 세로로 쌓은 막대, 휴대폰은 줄을 바꾸는 단추다. 고른 품목을 다시 누르면 풀린다. */
+/** @module 책임: 품목마다 오늘 공고 수를 막대 단추로 그린다. 자리가 높으면 세로로 쌓은 막대, 낮으면 줄을 바꾸는 단추다(`item-picker.css`). 고른 품목을 다시 누르면 풀린다. */
 'use client';
 
 import type { NoticeItemFilter } from '@/api/intake';
@@ -70,7 +70,8 @@ function ItemButton({
     >
       <span
         aria-hidden
-        className='absolute inset-y-0 left-0 -z-1 rounded-nav bg-tile-track/70 max-lg:hidden'
+        data-slot='item-share'
+        className='absolute inset-y-0 left-0 -z-1 rounded-nav bg-tile-track/70'
         style={{ width: `${share * 100}%` }}
       />
       <span className='font-semibold'>{name}</span>

@@ -14,6 +14,11 @@ export function OpeningsFace({ view }: { readonly view: OpeningsView }) {
         <>
           <TileNumber unit='건'>0</TileNumber>
           <TileCaption>2주 안에 잡힌 개찰이 없어요</TileCaption>
+          <TileFigure>
+            <div data-slot='openings-figure'>
+              <SidoPicture sidos={[]} />
+            </div>
+          </TileFigure>
         </>
       );
     case 'day':

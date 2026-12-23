@@ -37,13 +37,13 @@ export default function OpeningsFull({ openingDay }: { readonly openingDay: Open
               onPick={(id) => setPickedId(id === picked?.id ? null : id)}
             />
           </div>
+          <div data-slot='openings-map-basis' className='text-label text-tile-sub'>
+            <p>학교가 있는 공고지역으로 셌어요</p>
+            {unknownRegionCount === 0 ? null : (
+              <p>지역을 모르는 공고는 {formatCount(unknownRegionCount)}이에요</p>
+            )}
+          </div>
         </div>
-        <p className='shrink-0 text-label text-tile-sub'>
-          학교가 있는 공고지역으로 셌어요
-          {unknownRegionCount === 0
-            ? null
-            : `. 지역을 모르는 공고는 ${formatCount(unknownRegionCount)}이에요`}
-        </p>
       </TileSide>
       {today ? (
         <ResultsSheet sidos={sidos} picked={picked} onPick={setPickedId} />

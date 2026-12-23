@@ -15,9 +15,9 @@ function sidosOf(rows = [...NATIONAL_SIDOS]) {
   return view.sidos;
 }
 
-/** 화면의 글자 크기(큰 것은 지도 폭의 1/27, 작은 것은 좁으면 1/27, 넓으면 1/41)로 잰 상자다. */
-function boxOf({ name, count, left, top, major }: SidoLabel, minor: number) {
-  const size = SIDO_MAP_SIZE.width / (major ? 27 : minor);
+/** 화면에서 가장 크게 보이는 글자(좁은 지도는 폭의 1/24, 넓은 지도는 큰 것 1/27·작은 것 1/41)로 잰 상자다. */
+function boxOf({ name, count, left, top, major }: SidoLabel, fit: 'narrow' | 'wide') {
+  const size = SIDO_MAP_SIZE.width / (fit === 'narrow' ? 24 : major ? 27 : 41);
   const half = (Math.max(name.length, count.length * 0.6) * size) / 2;
   const x = (left / 100) * SIDO_MAP_SIZE.width;
   const y = (top / 100) * SIDO_MAP_SIZE.height;
@@ -28,8 +28,8 @@ function overlapping(labels: readonly SidoLabel[], fit: 'narrow' | 'wide'): read
   const shown = labels.filter(({ fits }) => fits.includes(fit));
   return shown.flatMap((one, index) =>
     shown.slice(index + 1).flatMap((other) => {
-      const a = boxOf(one, fit === 'narrow' ? 27 : 41);
-      const b = boxOf(other, fit === 'narrow' ? 27 : 41);
+      const a = boxOf(one, fit);
+      const b = boxOf(other, fit);
       const apart =
         a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
       return apart ? [] : [`${one.name}-${other.name}`];

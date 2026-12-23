@@ -1,7 +1,7 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import { describe, expect, test } from 'bun:test';
 
-import { isBehind, lateIntake, lateSentence } from './intake-mark';
+import { isBehind, lateIntake, lateReach, lateSentence } from './intake-mark';
 
 /** 2026-11-23(월) 10:42 KST다. */
 const AS_OF = '2026-11-23T01:42:00Z';
@@ -49,6 +49,29 @@ describe('전국 칸의 수집 늦음', () => {
       '수집이 늦어 08:30 뒤 결과는 아직 없어요'
     );
     expect(lateSentence({ through: null }, 'notices')).toBe('수집이 늦어 새 공고가 아직 없어요');
+  });
+});
+
+describe('머리 줄의 늦음 표지', () => {
+  test('두 갈래가 다 늦으면 더 이른 시각까지만 반영했다고 말한다', () => {
+    expect(lateReach(marks('late'))).toEqual({ reach: '08:30까지 반영' });
+  });
+
+  test('한 갈래만 늦으면 어느 쪽인지 함께 말한다', () => {
+    const fresh = marks('fresh');
+    const late = marks('late');
+    expect(lateReach({ ...fresh, notices: late.notices })).toEqual({
+      reach: '공고 09:10까지 반영'
+    });
+    expect(lateReach({ ...fresh, results: late.results })).toEqual({
+      reach: '결과 08:30까지 반영'
+    });
+  });
+
+  test('반영한 시각을 모르면 표지만 남기고, 늦지 않았거나 못 읽었으면 표지도 없다', () => {
+    expect(lateReach(marks('late', { resultsThrough: null }))).toEqual({ reach: null });
+    expect(lateReach(marks('fresh'))).toBeNull();
+    expect(lateReach(null)).toBeNull();
   });
 });
 

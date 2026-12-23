@@ -28,6 +28,31 @@ export function lateIntake(
   return { through: through === null ? null : sinceText(through, marks.asOf) };
 }
 
+/**
+ * 머리 줄의 늦음 표지다. 두 갈래가 다 늦으면 더 이른 시각까지만 온전히 반영된 것이고, 한 갈래만 늦으면 어느 쪽인지 함께 말한다. 반영한 회차 기록이
+ * 없으면 `reach`가 null이라 표지만 남는다.
+ */
+export function lateReach(
+  marks: IntakeStatusV1Response | null
+): { readonly reach: string | null } | null {
+  if (marks === null) return null;
+  const { noticesThrough = null, resultsThrough = null } = marks.visible;
+  const lanes = [
+    { lane: 'results', through: resultsThrough },
+    { lane: 'notices', through: noticesThrough }
+  ] as const;
+  const late = lanes.filter(({ lane }) => marks[lane].state === 'late');
+  const [first, second] = late;
+  if (first === undefined) return null;
+  const instants = late.flatMap(({ through }) => (through === null ? [] : [through]));
+  if (instants.length < late.length) return { reach: null };
+  const earliest = instants.reduce((left, right) =>
+    instantMilliseconds(left) <= instantMilliseconds(right) ? left : right
+  );
+  const which = second === undefined ? `${NOUN[first.lane]} ` : '';
+  return { reach: `${which}${sinceText(earliest, marks.asOf)}까지 반영` };
+}
+
 /** `수집이 늦어 08:30 뒤 결과는 아직 없어요`. */
 export function lateSentence({ through }: LateIntake, lane: IntakeLane): string {
   return through === null

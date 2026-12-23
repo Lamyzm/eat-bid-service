@@ -36,6 +36,7 @@ import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myHomeResponse, resetHomeSeen } from './my-home-fixture';
+import { nationalHomeResponse, resetNationalArrivals } from './home-national-fixture';
 import { myResultsFixtureResponse } from './my-results-fixture';
 import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
@@ -290,6 +291,7 @@ Bun.serve({
       resetObservations();
       resetValueChecks();
       resetHomeSeen();
+      resetNationalArrivals();
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
@@ -375,6 +377,9 @@ Bun.serve({
 
     // 넣을 공고(W2)는 사업장 지역 기준 목록·조건 건수·바뀐 줄·수집 표지를 읽는다. 둘러보기(`firm`)만 아래 옛 응답기가 답한다.
     // 오늘 수집(A4)은 새 공고·개찰 결과 두 갈래를 읽는다. 수집 표지는 넣을 공고 응답기가 답한다.
+    // 새 홈 계정이 읽는 같은 조회는 전국 칸 응답기가 먼저 답한다(#1182).
+    const nationalHome = await nationalHomeResponse(request);
+    if (nationalHome) return nationalHome;
     const todayIntake = todayIntakeFixtureResponse(request);
     if (todayIntake) return todayIntake;
     const workBoard = workBoardFixtureResponse(request);

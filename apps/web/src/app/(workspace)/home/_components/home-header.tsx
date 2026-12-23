@@ -12,6 +12,7 @@ import { usePickedBusinesses } from '../_hooks/use-picked-businesses';
 import { useServerNow } from '../_hooks/use-server-now';
 import { nowTitle } from '../_utils/kst-text';
 import { HomeHeaderRow } from './home-header-row';
+import { IntakeLateMark } from './intake-late-mark';
 
 export function HomeHeader() {
   const state = useHome();
@@ -19,7 +20,10 @@ export function HomeHeader() {
   const { picked, pick } = usePickedBusinesses();
   return (
     <HomeHeaderRow>
-      {state.kind === 'ready' ? <Now asOf={state.value.basis.asOf} /> : <span />}
+      <div className='flex min-w-0 items-center gap-3'>
+        <IntakeLateMark />
+        {state.kind === 'ready' ? <Now asOf={state.value.basis.asOf} /> : null}
+      </div>
       <MultiBusinessPicker
         mode='account'
         businesses={businesses.map(({ businessId, shortName, supplierPartyId }) => ({
@@ -36,7 +40,7 @@ export function HomeHeader() {
 
 function Now({ asOf }: { readonly asOf: string }) {
   return (
-    <p className='truncate text-control text-ink-2 tabular-nums max-sm:text-table'>
+    <p className='truncate text-control text-ink-2 tabular-nums max-sm:text-table max-sm:peer-data-[slot=late-mark]:hidden'>
       {nowTitle(useServerNow(asOf, 'minute'))}
     </p>
   );
