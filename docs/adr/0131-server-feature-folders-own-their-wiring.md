@@ -127,14 +127,16 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
 | `operator-business-area` | 운영자 사업장 지역 셋 | 4 | 2 |
 | `value-check` | 확인 대상 셋, getValueCheckScore | 9 | 1 |
 
-홈 서버 작업이 더하는 operation의 자리는 이렇다. 셋 다 강제 검사를 켜기 전에 병합되므로 옛 자리에 만들어도 되고, 옮길 때 아래 폴더로 간다.
+홈 서버 작업이 더한 operation의 자리는 이렇다. 강제 검사를 켜기 전에 병합돼 `result-auctions`를 뺀 나머지 파일은 옛 자리에 있고 옛 위반 목록에 적혀
+있다. 옮길 때 아래 폴더로 간다.
 
 | 기능 폴더 | operation | 까닭 |
 | --- | --- | --- |
 | `winner-ranking` | getMyWinnerRanking (#1242) | 홈과 결과가 함께 부른다. `home`이나 `result`에 넣으면 한 화면의 기능을 지울 때 다른 화면이 쓰는 endpoint까지 지워진다 |
 | `value-method-wins` | getMyValueMethodWins (#1241) | 홈, 결과, 넣을 공고, 공고 상세가 함께 부른다 |
 | `modules/operations`의 `intake-today` | listTodayIntake에 더하는 전국 결과·품목 수(#1243) | 계정과 상관없이 수집 원장을 읽는 사실이라 procurement가 아니라 operations의 기능이다 |
-| `modules/operations`의 새 기능 폴더 | 시도별 개찰 예정 공고 수(#1243) | 새 operation이라 자기 폴더를 갖는다. 이름은 #1243이 정한다 |
+| `modules/operations`의 `intake-openings` | getIntakeOpenings, 시도별 개찰 예정 공고 수 (#1243) | 새 operation이라 자기 폴더를 갖는다 |
+| `result-auctions` | listMyResultAuctions (#1244) | 처음부터 기능 폴더에 만들었다. `MyResultTallyReader`를 주입받으므로 배선은 `shared/result-tally`가 생긴 뒤 이 폴더로 옮긴다 |
 
 Web과 확장에 부르는 코드가 없는 endpoint는 16개다(계약 객체 이름으로 찾은 결과, 시험과 fixture 제외). 그중 넷은 새 화면이 쓸 것이라 위 표대로 옮긴다.
 `home`의 getMyHome과 `result`의 getMyResultPeriods는 홈 재설계가, `auction-past-values`의 getMyAuctionModelValues와 getMyAuctionReplayValues는 공고 상세
@@ -168,9 +170,9 @@ adapter 토큰은 전역 `DatabaseModule`에 있어 어느 기능 모듈에서�
 | `shared/firm` | `SearchFirms` | `firm-detail`, `head-search` |
 | `shared/auction-ledger` | 캐시한 장부 reader, `GetAuctionLedger` | `auction-ledger`, `organization-detail` |
 | `shared/value` 묶음(개념마다 모듈) | `DecideMarketPick`, `DecideMorningHabitPick`, `DecideLearnedPick`, `DecideFirmValueModels`, `QuietBidDisplayLedger` | `auction-bid-position`, `business-bid-value`, `operator-firm`, `bid-board`. `auction-detail`은 `shared/auction-roster`도 필요하다 |
-| `shared/result-tally` | `MyResultTallyReader` | `home`, `result`, `winner-ranking`, `value-method-wins`. 홈 서버 작업이 끝난 뒤에 옮긴다 |
+| `shared/result-tally` | `MyResultTallyReader` | `home`, `result`, `winner-ranking`, `value-method-wins`, `result-auctions`의 배선 |
 
-- **`account-sql.ts`를 먼저 `platform/database/`로 옮긴다.** 모듈 사이 내부 import 37건 가운데 26건이 이 파일을 가리킨다. 행 값과 driver 오류를 읽는 도우미라
+- **`account-sql.ts`를 먼저 `platform/database/`로 옮긴다.** 모듈 사이 내부 import 41건 가운데 27건이 이 파일을 가리킨다. 행 값과 driver 오류를 읽는 도우미라
   결정 4에 따라 platform의 것이다. 옛 위반 목록은 파일 경로로 적으므로, 이 import를 가진 파일은 그대로 옮겨도 새 위반이 된다. `award-points`, `area-market`,
   `operator-business-area`, `value-check`가 여기에 걸린다.
 - **다른 모듈과 함께 쓰는 자리가 둘에 더 있다.** `operator-business-area`는 `account/operator-task.module.ts`가 이 기능의 use case를 import하고 이 기능의
