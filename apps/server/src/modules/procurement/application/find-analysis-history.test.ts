@@ -33,6 +33,7 @@ const input: FindAnalysisHistoryInput = {
   listCountMin: null,
   listCountMax: null,
   itemFilter: { kind: "all" },
+  baseAmountRange: null,
   population: "target",
   cursorAttemptId: null,
   limit: 50,
