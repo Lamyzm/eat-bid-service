@@ -501,14 +501,14 @@ def test_상세를_받다_끊긴_회차는_다음_회차의_검증이_닫고_더
     끊긴_시각 = T0 - timedelta(days=30)
     다음_시각 = 끊긴_시각 + timedelta(days=1)
     끊긴_회차 = _발견(
-        pipeline_services, round_number=21, mode="daily-reconcile", list_body=listed, as_of=끊긴_시각
+        pipeline_services, round_number=24, mode="daily-reconcile", list_body=listed, as_of=끊긴_시각
     )
     다음_회차 = _발견(
-        pipeline_services, round_number=22, mode="daily-reconcile", list_body=listed, as_of=다음_시각
+        pipeline_services, round_number=25, mode="daily-reconcile", list_body=listed, as_of=다음_시각
     )
     capsys.readouterr()
 
-    _상세까지_발행한다(pipeline_services, 다음_회차, round_number=22, at=다음_시각)
+    _상세까지_발행한다(pipeline_services, 다음_회차, round_number=25, at=다음_시각)
 
     assert _release_상태(pipeline_services, 다음_회차.source_release_id)[0] == "sealed"
     assert _release_상태(pipeline_services, 끊긴_회차.source_release_id)[0] == "failed"
@@ -521,7 +521,7 @@ def test_상세를_받다_끊긴_회차는_다음_회차의_검증이_닫고_더
         _애플리케이션(pipeline_services, fetched_at=다음_시각).capture(
             SimpleNamespace(
                 source_release_id=끊긴_회차.source_release_id,
-                run_id=_정체성(21)["detail_run_id"],
+                run_id=_정체성(24)["detail_run_id"],
                 external_bid_id="5610615",
             )
         )
