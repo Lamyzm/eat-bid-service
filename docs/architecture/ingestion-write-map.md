@@ -88,7 +88,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | project-reference | `core/code_release_projection.py` | `core.code_release`, `core.code_release_member` |
 | project-reference, project-code-vocabulary | `ingest/postgres_run_closure.py` | `ingest.run` (발행 단계가 없는 두 lane의 run을 투영이 끝난 자리에서 published로 닫는다, EAT-234) |
 | project-code-vocabulary | `core/code_vocabulary_projection.py` | `core.code_value`, `core.code_mapping` (소스가 코드목록에서 말한 상위 코드를 parent 관계로. 시군구 → 시도, EAT-260) |
-| build-marts, build-history-marts | `mart/postgres_repository.py` | `mart.build`, `mart.build_coverage`, `mart.build_exclusion_month`, `mart.build_stale_auction`, `mart.eligibility_area_period_summary` (재개할 때 이전 부속 행·함께 채운 표의 행을 지운다) |
+| build-marts, build-history-marts | `mart/postgres_repository.py` | `mart.build`, `mart.build_coverage`, `mart.build_exclusion_month`, `mart.build_stale_auction`, `mart.build_vocabulary_gap`, `mart.eligibility_area_period_summary` (재개할 때 이전 부속 행·함께 채운 표의 행을 지운다) |
 | build-marts, build-history-marts | `mart/build_coverage.py` | `mart.build_coverage` |
 | build-marts, build-history-marts | `mart/build_exclusion.py` | `mart.build_exclusion_month`, `mart.build_stale_auction` (발행 제외 원장 전체에서 파생한 달별 제외 수와 최신 관측 미반영 공고, EAT-295, ADR 0061) |
 | build-marts, build-history-marts | `mart/org_round_summary.py` | `mart.org_round_summary`, `mart.org_round_summary_item` |
@@ -100,7 +100,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | build-marts, build-history-marts | `mart/win_rate_distribution.py` | `mart.win_rate_distribution_monthly` |
 | build-marts | `mart/open_auction_snapshot.py` | `mart.open_auction_snapshot`, `mart.open_auction_snapshot_item`, `core.auction_attempt` |
 | build-marts | `mart/visible_since.py` | `mart.open_auction_snapshot` (채우는 build 안에서 처음 보인 시각을 앞 활성 build에서 이어 받는다) |
-| reap-marts | `mart/reaper.py` | `mart.org_round_summary`, `mart.win_rate_distribution_monthly`, `mart.open_auction_snapshot`, `mart.learned_pick_value`, `mart.eligibility_round`, `mart.eligibility_area_period_summary`, `mart.firm_round_entry`, `mart.build_coverage`, `mart.build_exclusion_month`, `mart.build_stale_auction` (시한이 지난 superseded build의 행 회수. 원장 build 행은 쓰지 않는다, EAT-254) |
+| reap-marts | `mart/reaper.py` | `mart.org_round_summary`, `mart.win_rate_distribution_monthly`, `mart.open_auction_snapshot`, `mart.learned_pick_value`, `mart.eligibility_round`, `mart.eligibility_area_period_summary`, `mart.firm_round_entry`, `mart.build_coverage`, `mart.build_exclusion_month`, `mart.build_stale_auction`, `mart.build_vocabulary_gap` (시한이 지난 superseded build의 행 회수. 원장 build 행은 쓰지 않는다, EAT-254) |
 | learned-pick-values, learned-pick-model-import, value-check-model-archive | `learned_pick/store.py` | `mart.build`, `mart.learned_pick_model`, `mart.learned_pick_value`, `mart.learned_pick_value_firm` (재개할 때 그 build의 이전 행을 지운다. 학습 맞춤 build는 일반 mart 부속 표를 쓰지 않는다, ADR 0076) |
 | value-check-replay | `value_check/store.py` | `mart.build`, `mart.value_model_score`, `mart.value_model_score_target`, `mart.value_model_score_round` (재개할 때 그 build의 이전 행을 지운다. 앞 활성 build의 다른 대상 줄을 옮겨 쓴다, ADR 0090. 공고마다의 재생 값은 달 성적과 같은 채움에 든다, ADR 0128) |
 

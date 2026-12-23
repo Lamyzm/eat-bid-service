@@ -27,7 +27,7 @@ export function snapshotItemRows(withReadings: boolean | undefined): SQL {
  * `lateral` 안에서만 쓴다.
  *
  * 켤 때는 회차 조건을 두 갈래 안에 둔다. 이어 붙인 뒤에 맞추면 planner가 두 표를 처음부터 끝까지 읽는다(읽기 계획 검사가 잡은 꼴이다).
- * 품목 이름으로 거르기만 하는 자리는 이 묶음 대신 `roundsNamingItems`를 쓴다.
+ * 회차를 품목으로 거르기만 하는 자리는 이 묶음 대신 `roundNamesItems`를 쓴다.
  */
 export function roundItemRows(withReadings: boolean | undefined, round: SQL): SQL {
   if (withReadings !== true) return sql`mart.org_round_summary_item`;
@@ -42,23 +42,45 @@ export function roundItemRows(withReadings: boolean | undefined, round: SQL): SQ
 }
 
 /**
- * 고른 품목이 하나라도 붙은 회차다(`auction_attempt_id`). eaT 품목과 읽어 낸 품목을 함께 본다.
+ * 고른 품목이 하나라도 붙은 회차인지 묻는 술어다. `round`는 바깥 회차 줄의 별칭이다. 코드 문자열은 다른 체계에도 있을 수 있어 체계로 닫는다(AGENTS 2·6).
  *
- * 품목 조건을 두 갈래 안에 둔다. 이어 붙인 뒤에 걸면 planner가 `(build, 품목)` 색인을 타지 못해 두 표를 처음부터 끝까지 읽는다(읽기 계획 검사가 잡은
- * 꼴이다). 코드 문자열은 다른 체계에도 있을 수 있어 체계로 닫는다(AGENTS 2·6).
+ * 읽어 낸 품목도 볼 때는 회차 조건과 품목 조건을 두 갈래 안에 두고, 품목 코드값은 문장에서 한 번만 찾아 배열로 견준다. 그래야 갈래마다 PK(build, 회차,
+ * 품목) 한 칸만 읽는다. 이어 붙인 뒤에 회차를 맞추면 planner가 build 하나의 품목 줄을 모두 해시해 합성 197만 회차에서 2~4초가 걸렸다(ADR 0135).
  */
-export function roundsNamingItems(atoms: readonly string[], build: SQL): SQL {
-  const naming = (table: SQL): SQL => sql`select item.auction_attempt_id
-      from ${table} item
-      join core.code_value value on value.code_value_id = item.item_code_value_id
-      join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
-     where item.build_id = ${build}
-       and scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}
+export function roundNamesItems(atoms: readonly string[], withReadings: boolean | undefined, round: SQL): SQL {
+  const chosen = sql`scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}
        and value.code = any(${textArrayLiteral(atoms)}::text[])`;
-  return sql`(
+  if (withReadings !== true) return sql`exists (
+    select 1
+      from mart.org_round_summary_item bridge
+      join core.code_value value on value.code_value_id = bridge.item_code_value_id
+      join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
+     where bridge.build_id = ${round}.build_id
+       and bridge.auction_attempt_id = ${round}.auction_attempt_id
+       and ${chosen})`;
+  const naming = (table: SQL): SQL => sql`select 1
+      from ${table} bridge
+     where bridge.build_id = ${round}.build_id
+       and bridge.auction_attempt_id = ${round}.auction_attempt_id
+       and bridge.item_code_value_id = any(array(
+         select value.code_value_id
+           from core.code_value value
+           join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
+          where ${chosen}))`;
+  return sql`exists (
     ${naming(sql`mart.org_round_summary_item`)}
     union all
     ${naming(sql`mart.org_round_summary_item_reading`)})`;
+}
+
+/** 이 회차에 품목 줄이 하나도 없다는 술어다. `품목 미확인`의 정의가 여기 한 곳에만 있다. 읽어 낸 품목도 보는 요청이면 그것도 없는 회차다. */
+export function roundHasNoItem(withReadings: boolean | undefined, round: SQL): SQL {
+  const absent = (table: SQL): SQL => sql`not exists (
+    select 1 from ${table} bridge
+     where bridge.build_id = ${round}.build_id
+       and bridge.auction_attempt_id = ${round}.auction_attempt_id)`;
+  const eatItem = absent(sql`mart.org_round_summary_item`);
+  return withReadings === true ? sql`(${eatItem} and ${absent(sql`mart.org_round_summary_item_reading`)})` : eatItem;
 }
 
 /**

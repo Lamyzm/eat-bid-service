@@ -10,7 +10,7 @@ from eatbid.source.eat.code_schemes import AUCTION_ITEM_ATOMS
 
 # 표를 고치면 이 지문이 달라진다. 지문만 고치지 말고 `ITEM_WORDS_VERSION`을 올리고 정확도를 다시 잰 뒤
 # (scripts/measure_item_reading.py) 새 버전 줄을 더한다. 이미 공개된 build의 품목이 어느 표에서 나왔는지는 버전만 말한다.
-_FINGERPRINTS = {"item-words-1": "edcad4855e383f6fb45a947c0f2f7b337599db01803c2525672f8e1826a73b01"}
+_FINGERPRINTS = {"item-words-1": "d6c219aed18dbd4376322b047bda4d5bdb8ab6dd8f5de411b86694daf207b530"}
 
 
 def _fingerprint() -> str:
@@ -31,6 +31,7 @@ def _fingerprint() -> str:
                 "NEUTRAL_WORDS",
                 "EXCLUSION_WORDS",
                 "INSTITUTION_SUFFIXES",
+                "NAME_WORDS",
                 "INSTITUTION_HEADS",
                 "LETTER_COMPANIONS",
             )

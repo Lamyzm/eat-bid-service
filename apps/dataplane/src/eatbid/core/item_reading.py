@@ -16,6 +16,7 @@ from eatbid.core.item_words import (
     ITEMLESS_WORDS,
     LETTER_COMPANIONS,
     LIVESTOCK_GROUP_WORDS,
+    NAME_WORDS,
     NEUTRAL_WORDS,
     STANDALONE_ONLY_LETTERS,
     Certainty,
@@ -240,12 +241,12 @@ def read_item_text(text: str | None) -> ItemTextReading:
     words = [reading.words for reading in readings]
     for index, token in enumerate(tokens):
         following = tokens[index + 1] if index + 1 < len(tokens) else None
-        # 학교 이름을 띄어 쓴 `공산 초등학교`의 `공산`은 이름이다.
+        # 학교 이름을 띄어 쓴 `공산 초등학교`의 `공산`은 이름이다. `농산물 초등학교`처럼 이름일 수 없는 낱말은 품목으로 둔다.
         if (
-            following is not None
+            token.text in NAME_WORDS
+            and following is not None
             and following.joined
             and following.text in INSTITUTION_HEADS
-            and any(word.claims for word in words[index])
         ):
             words[index] = ()
     for index, reading in enumerate(readings):

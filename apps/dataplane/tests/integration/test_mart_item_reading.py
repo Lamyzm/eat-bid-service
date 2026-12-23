@@ -7,17 +7,25 @@ build를 회수할 때 함께 지워지는지다. 기관 이름과 공고 제목
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 from eatbid.core.item_words import ITEM_WORDS_VERSION
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
 from eatbid.mart.org_round_summary import fill_org_round_summary
+from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
+from eatbid.mart.reaper import reap_expired_builds
 
-from .conftest import PipelineServices
+from .conftest import MigratedDatabase, PipelineServices
 from .mart_seed import seed_evidence, seed_organization, seed_round
-from .mart_support import build_mart, create_source_release, fetch_all, mart_plan
+from .mart_support import (
+    MART_COMPUTED_AT,
+    build_mart,
+    create_source_release,
+    fetch_all,
+    mart_plan,
+)
 from .test_mart_open_auction import _item_rows, _plan, _seed_list_observation
 
 type Reading = tuple[str, str, str, str]
@@ -161,3 +169,41 @@ def test_같은_release로_다시_만든_build도_읽은_품목이_같고_줄을
     pipeline_services.connection.commit()
     assert _summary_readings(pipeline_services, first_build) == {}
     assert _summary_readings(pipeline_services, second_build) == first
+
+
+def test_채운_뒤에_실패한_build도_같은_입력으로_다시_열_수_있다(
+    pipeline_services: PipelineServices, migrated_db: MigratedDatabase
+) -> None:
+    """모르는 낱말 줄이 남으면 그 FK가 실패한 build의 삭제를 막아, 새 발행이 올 때까지 재시도가 계속 실패한다."""
+    _seed_notice(pipeline_services, title="가온중학교 꿀단지 구매")
+    plan = mart_plan(create_source_release(pipeline_services))
+    repository = PsycopgMartBuildRepository(
+        pipeline_services.connection,
+        migrated_db.connect,
+        {"org_round_summary": fill_org_round_summary},
+    )
+    failed = repository.open_build(plan)
+    repository.fill_build(plan, failed.build_id)
+    assert ("eatbid:item-words", "꿀단지") in _word_gap(pipeline_services, failed.build_id)
+    repository.fail_build(failed.build_id, "CONFIGURATION")
+
+    reopened = repository.open_build(plan)
+
+    assert reopened.status == "building"
+    assert reopened.build_id != failed.build_id
+    assert _word_gap(pipeline_services, failed.build_id) == {}
+
+
+def test_회수한_build는_모르는_낱말_줄도_남기지_않는다(pipeline_services: PipelineServices) -> None:
+    _seed_notice(pipeline_services, title="가온중학교 꿀단지 구매")
+    plan = mart_plan(create_source_release(pipeline_services))
+    previous, _ = build_mart(pipeline_services, plan, fill_org_round_summary)
+    latest, _ = build_mart(
+        pipeline_services, replace(plan, calc_version="mart-r1-again"), fill_org_round_summary
+    )
+
+    # `build_mart`는 물린 build를 7일 보존으로 둔다.
+    reap_expired_builds(pipeline_services.connection, as_of=MART_COMPUTED_AT + timedelta(days=8))
+
+    assert _word_gap(pipeline_services, previous) == {}
+    assert ("eatbid:item-words", "꿀단지") in _word_gap(pipeline_services, latest)
