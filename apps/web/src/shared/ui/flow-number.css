@@ -10,11 +10,20 @@
   [data-slot='flow-place'] {
     opacity: 0;
   }
-  /* 글자 상자의 위 끝에서 시작하고 줄 높이도 글자 상자와 같아, 보통 글자와 기준선이 맞는다. */
+  /* 글자 상자의 위 끝에서 시작하고 줄 높이도 글자 상자와 같아, 보통 글자와 기준선이 맞는다. 굴러 나가고 들어오는 숫자는 이 상자 안에서만 보인다 — 밖까지
+     보이면 큰 숫자가 위의 제목과 아래 글에 겹친다. 위는 숫자 머리까지 흐리고, 아래는 쉼표 끝이 흐려지지 않게 조금만 흐린다. 좌우 0.5em은 자릿수가 바뀌며
+     들고 나는 숫자가 잘리지 않게 두는 자리다. 가림의 `black`은 색이 아니라 다 보인다는 뜻이다. */
   [data-slot='flow-roll'] {
     position: absolute;
     top: 0;
-    left: 0;
+    left: -0.5em;
+    padding-inline: 0.5em;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black 0.2em calc(100% - 0.06em),
+      transparent
+    );
     line-height: normal;
     white-space: nowrap;
     pointer-events: none;
@@ -22,7 +31,7 @@
   }
   [data-slot='flow-roll'][data-edge='end'] {
     left: auto;
-    right: 0;
+    right: -0.5em;
   }
   /* 굴러 나가는 숫자를 흐리는 위아래 여백이 줄 높이를 키우지 않게 그만큼 당긴다. 여백이 기본값(0.25em)이면 아래로 내려오는 쉼표 끝까지 흐려진다. */
   [data-slot='flow-roll'] > * {
@@ -32,10 +41,10 @@
   /* 한 칸 밀기: 나가는 앞 숫자(::after)와 들어오는 새 숫자(::before)를 보이지 않는 글자 위에 겹친다. transform·opacity만 써서 화면 합성으로만 돈다. */
   [data-slot='flow-step'] {
     position: relative;
-    --step: 0.6em;
+    --step: 0.4em;
   }
   [data-slot='flow-step'][data-trend='down'] {
-    --step: -0.6em;
+    --step: -0.4em;
   }
   [data-slot='flow-step']::before,
   [data-slot='flow-step']::after {
