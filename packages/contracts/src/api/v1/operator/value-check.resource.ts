@@ -14,7 +14,8 @@ export const valueCheckReasonMaxLength = 200;
 /**
  * 재생 성적의 계산 상태다. 상태는 확인 대상 줄이 아니라 mart의 build 원장에서 파생한다 — dataplane은 `app`에 쓰지 않는다.
  * `pending`은 5분 예약이 아직 집지 않은 줄, `computing`은 계산 중인 build가 있는 줄, `done`은 활성 성적에 그 업체 줄이 있는 줄,
- * `failed`는 마지막 계산이 실패한 줄이다. 실패한 줄은 다시 집지 않는다 — 운영자가 빼고 다시 넣으면 새 줄로 다시 계산한다.
+ * `failed`는 마지막 계산이 실패한 줄이다. DB 일시 오류로 실패한 줄은 몇 회차 안에 저절로 다시 계산되고, 그 밖의 실패는
+ * 운영자가 빼고 다시 넣으면 새 줄로 다시 계산한다.
  */
 export const valueCheckStatusSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("pending") }),

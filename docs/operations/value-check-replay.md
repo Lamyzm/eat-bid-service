@@ -2,7 +2,7 @@
 id: OPS-VALUE-CHECK-REPLAY
 status: active
 canonical_for: value-check-replay-model-archive-and-waiting-target-response
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-24
 review_trigger: value-check-replay-job-or-score-mart-change
 ---
 
@@ -61,13 +61,27 @@ argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint valu
 
 ## 3. 대기 줄이 30분 넘게 남을 때
 
-감시 기대 `value-check-target-waiting`이 울린다. 위반 행의 `last_run_status`로 가른다.
+감시 기대 `value-check-target-waiting`이 울린다. 확인 대상과 값을 받는 등록 업체를 모두 본다. 활성 성적이 있어도 그 뒤의 다시 계산이 실패한 채
+30분이 지났거나 달이 넘어간 지 하루가 지나도 새 달 성적이 없으면 울린다(`scored_to_month`가 지금 활성 성적의 끝 달이다). 위반 행의
+`last_run_status`와 `last_failure_category`로 가른다.
 
 | `last_run_status` | 뜻 | 할 일 |
 |---|---|---|
 | `never-picked` | 회차가 그 줄을 아직 집지 못했다 | `eatbid-value-check-replay` 최근 회차가 도는지 본다. 모두 `Pending`이면 `eatbid-mart-build` mutex를 오래 쥔 단계가 있다 — [수집 runbook](collection-runbook.md)의 자물쇠 절과 `eatbid-lock-release` 결과를 본다. 앞 줄이 여럿이면 5분에 하나씩 밀린다 |
 | `building`·`verified` | 집었는데 끝나지 않았다 | 그 회차 로그를 본다. 회차가 죽었으면 다음 회차가 같은 줄을 다시 집는다(죽은 `building`은 대기로 본다) |
-| `failed` | 계산이 실패했다 | `mart.build.failure_category`와 회차 로그를 본다. 같은 달에는 다시 집지 않는다 — 원인을 고친 뒤 운영자가 빼고 다시 넣거나 다음 달을 기다린다 |
+| `failed`, `TRANSIENT_NETWORK` | DB 연결 끊김 같은 일시 오류가 처음 실행까지 세 번 이어져 멈췄다 | PostgreSQL이 그 시각에 재시작했거나 연결이 끊겼는지 본다. DB가 정상이면 확인 대상을 빼고 다시 넣는다 |
+| `failed`, `CONFIGURATION` | 계산 오류나 계약 위반이다 | 회차 로그에서 원인을 찾는다. 같은 달에는 다시 집지 않는다 |
+| `active`·`superseded` | 앞 계산은 성공했는데 새 달 성적이 하루 넘게 없다 | `never-picked`와 같은 순서로 예약과 자물쇠를 본다 |
+
+원인을 고친 뒤 같은 달에 다시 계산하려면 그 업체를 확인 대상으로 넣는다(이미 있으면 빼고 다시 넣는다). 값을 받는 등록 업체도 같다 — 넣은 시각이
+실패보다 뒤면 다음 회차가 집는다. 그러지 않으면 다음 달에 다시 집는다.
+
+일시 오류로 볼 것은 `failures/categories.py`의 `is_transient_database_error`가 정한다. 이 분류는 `mart.build.failure_category`에만 남고 pod
+종료 코드는 원인과 관계없이 교착·잠금 충돌이 아니면 64다. DB가 완전히 내려가 실패 기록도 못 쓴 회차는 build가 `building`으로 남고 다음 회차가
+이어받는다. 이 경우와 메모리 부족으로 강제 종료된 회차는 횟수에 들지 않는다.
+
+`value-check-drop-stuck`이 울리면 대상에서 뺀 업체를 성적에서 빼는 회차가 실패해 멈춘 것이다(회차 결과의 `reason`이 `drop-failed`). 회차 로그에서
+원인을 고친다. 어떤 업체든 새로 계산한 회차가 성공하면 함께 빠진다.
 
 ```sql
 -- 업체마다 마지막 계산 build와 끝 달·걸린 초

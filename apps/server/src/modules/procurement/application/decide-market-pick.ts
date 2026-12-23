@@ -24,6 +24,7 @@ import {
 import { MARKET_POSITION_PICK, type MarketPositionPickMethod } from "../domain/market-position-pick-table";
 import { PLANNED_RATIO_DISTRIBUTION } from "../domain/planned-ratio-distribution-table";
 import type { FirmMarketRound, MarketRoundReader } from "./market-round-reader";
+import type { ValueReads } from "../shared/value-reads/application/value-reads";
 
 /** 예비 순위 수와 서로 떨어뜨릴 간격(0.0001 단위)이다. 화면이 1~5순위를 보이므로 두 장 뒤 셋이다(PDR-0008). */
 const SPARE_COUNT = 3;
@@ -98,10 +99,12 @@ export class DecideMarketPick {
     private readonly businesses: RegisteredBusinessReader,
     private readonly marketRounds: MarketRoundReader,
     private readonly clock: Clock,
+    private readonly reads: ValueReads,
   ) {}
 
   /**
-   * 실패는 던지지 않고 `market-data-unavailable` 결정으로 닫는다 — 맞춤 장애로 전국 규칙 금액까지 잃지 않게 한다.
+   * 실패는 던지지 않고 `market-data-unavailable` 결정으로 닫는다 — 맞춤 장애로 공고 목록까지 잃지 않게 한다. 그 업체 값이 이 맞춤이어야 하는
+   * 칸은 전국 규칙으로 메우지 않고 읽지 못함으로 닫힌다(`businessValueFor`, #1308).
    *
    * 공고 하나만 볼 때는 그 공고의 하한율을 함께 넘긴다. 맞춤 밖 하한율이면 시장을 읽을 이유가 없어 읽지 않고 닫는다.
    * 목록은 하한율이 섞여 있으므로 넘기지 않고 한 번 읽는다.
@@ -122,27 +125,23 @@ export class DecideMarketPick {
     if (input.floorRate !== undefined && input.floorRate !== method.floorRate) {
       return closed(["floor-rate-outside-market-pick"], null);
     }
-    try {
-      const market = await this.snapshot.run(async (snapshot) => {
-        const supplierPartyIds = input.supplierPartyIds !== undefined
-          ? input.supplierPartyIds
-          : input.supplierPartyId === undefined
-            ? await this.linkedParties(snapshot, input.workspaceId)
-            : [input.supplierPartyId];
-        if (supplierPartyIds.length === 0) return null;
-        const rounds = await this.marketRounds.findRounds(snapshot, {
-          supplierPartyIds,
-          // 걸어가기 채점은 하한율 90 회차에서만 했다. 다른 하한율은 경쟁 배치의 축이 달라 근거가 없다.
-          floorRate: method.floorRate as BidRate,
-          ...marketPickOpenedRange(window),
-        });
-        return { linkedBusinesses: supplierPartyIds.length, rounds };
+    const market = await this.reads.read("market", () => this.snapshot.run(async (snapshot) => {
+      const supplierPartyIds = input.supplierPartyIds !== undefined
+        ? input.supplierPartyIds
+        : input.supplierPartyId === undefined
+          ? await this.linkedParties(snapshot, input.workspaceId)
+          : [input.supplierPartyId];
+      if (supplierPartyIds.length === 0) return null;
+      const rounds = await this.marketRounds.findRounds(snapshot, {
+        supplierPartyIds,
+        // 걸어가기 채점은 하한율 90 회차에서만 했다. 다른 하한율은 경쟁 배치의 축이 달라 근거가 없다.
+        floorRate: method.floorRate as BidRate,
+        ...marketPickOpenedRange(window),
       });
-      if (market === null) return closed(["no-linked-business"], null);
-      return decisionOf(window, market.rounds, market.linkedBusinesses);
-    } catch {
-      return closed(["market-data-unavailable"], null);
-    }
+      return decisionOf(window, rounds, supplierPartyIds.length);
+    }));
+    if (!market.ok) return closed(["market-data-unavailable"], null);
+    return market.value ?? closed(["no-linked-business"], null);
   }
 
   /**
@@ -164,7 +163,7 @@ export class DecideMarketPick {
     const method = MARKET_POSITION_PICK;
     const window = marketPickWindowOf(input.month);
     if (input.supplierPartyIds.length === 0) return { decisions: new Map(), rounds: new Map() };
-    try {
+    const market = await this.reads.read("market", async () => {
       const byFirm = await this.snapshot.run((snapshot) => this.marketRounds.findRoundsByFirm(snapshot, {
         supplierPartyIds: input.supplierPartyIds,
         floorRate: method.floorRate as BidRate,
@@ -174,10 +173,10 @@ export class DecideMarketPick {
         decisions: new Map(input.supplierPartyIds.map((id) => [id, decisionOf(window, byFirm.get(id) ?? [], 1)] as const)),
         rounds: byFirm,
       };
-    } catch {
-      const unavailable: MarketPickDecision = { kind: "not-applicable", method, window, reasons: ["market-data-unavailable"], marketRounds: null };
-      return { decisions: new Map(input.supplierPartyIds.map((id) => [id, unavailable] as const)), rounds: null };
-    }
+    });
+    if (market.ok) return market.value;
+    const unavailable: MarketPickDecision = { kind: "not-applicable", method, window, reasons: ["market-data-unavailable"], marketRounds: null };
+    return { decisions: new Map(input.supplierPartyIds.map((id) => [id, unavailable] as const)), rounds: null };
   }
 
   private async linkedParties(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly bigint[]> {

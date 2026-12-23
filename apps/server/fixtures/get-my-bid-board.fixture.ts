@@ -28,6 +28,7 @@ import type { FirmMarketWindow, OperatorFirmMarketRecord, OperatorFirmReader } f
 import { amountAccessGate, type AmountAccessGate } from "./amount-access.fixture";
 import { accountLearnedFirm } from "./learned-firm.fixture";
 import { marketRoundsOf, learnedReaderOf } from "./per-firm-readers";
+import { valueReads } from "./value-reads.fixture";
 
 export const principal = {
   principalId: 4n,
@@ -141,7 +142,7 @@ export function board(options: {
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const market = options.market ?? { findRounds: async () => rounds };
-  const decide = new DecideMarketPick(snapshot, businesses, marketRoundsOf(market), clock);
+  const decide = new DecideMarketPick(snapshot, businesses, marketRoundsOf(market), clock, valueReads());
   const habitReader: MorningHabitReader = options.habit ?? { findMarketRounds: async () => [], findFirmBids: async () => [] };
   const habit = new DecideMorningHabitPick(snapshot, businesses, habitReader, clock);
   const firms: OperatorFirmReader = {
@@ -161,7 +162,7 @@ export function board(options: {
       return options.learnedValues ?? { valueBuild: null, byAuction: new Map() };
     },
   };
-  const learned = new DecideLearnedPick(snapshot, accounts, learnedReaderOf(learnedReader), decide);
+  const learned = new DecideLearnedPick(snapshot, accounts, learnedReaderOf(learnedReader), decide, valueReads());
   const businessAreas: BusinessAreaReader = {
     read: async (_workspaceId, window) => {
       options.businessAreaWindows?.push(window);
