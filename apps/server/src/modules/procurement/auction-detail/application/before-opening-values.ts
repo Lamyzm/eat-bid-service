@@ -42,7 +42,7 @@ export type BeforeOpeningEatbidRecord =
     readonly kind: "value";
     readonly modelId: BeforeOpeningModelId;
     readonly position: { readonly amount: Money; readonly baseRelativeRate: BaseRelativeBidRate };
-    /** 전국 규칙 값이면 물러선 까닭이다. 장부에서 되살린 값은 까닭을 모르므로 null이다. */
+    /** 전국 규칙 값이면 물러선 까닭이다. 장부는 까닭을 남기지 않아, 장부 값에는 마감 시각 기준으로 고른 결과의 까닭을 붙이고 없으면 null이다. */
     readonly nationalReason: BidBoardNationalReason | null;
     readonly basis: BeforeOpeningBasis;
   }
@@ -140,7 +140,15 @@ export class DecideBeforeOpeningValues {
     return cellsOf(computed.rows[0]?.businesses ?? [], "live");
   }
 
-  /** 마감 뒤: 장부의 마감 전 마지막 값, 장부에 없는 사업장만 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 장부에는 남기지 않는다. */
+  /**
+   * 마감 뒤: 다시 고르지 않고 장부의 마감 전 값을 낸다. 계정 장부의 전국 규칙 줄은 계정 안 어느 사업장이 전국 값을 봤다는 사실일 뿐 이 사업장이 봤다는
+   * 뜻이 아니다 — 확장은 로그인한 사업장 하나의 줄만 남기고, 넣을 공고는 사업장 하나만 골라도 전국 값을 남긴다. 그래서 사업장마다 이렇게 정한다.
+   * 1. 업체 줄(학습·구간·업체 맞춤)이 있으면 그 값(`served-before-close`).
+   * 2. 업체로 이어지지 않은 사업장은 자기 값이 있을 수 없어 전국 줄이 있으면 그 값.
+   * 3. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
+   *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다.
+   * 장부에는 남기지 않는다.
+   */
   private async afterCloseOf(input: BeforeOpeningInput, auctionAttemptId: bigint, closesAt: Temporal.Instant): Promise<EatbidByBusiness> {
     const { auction, businesses, workspaceId } = input;
     const served = await this.facts.lastServedBefore({
@@ -149,53 +157,64 @@ export class DecideBeforeOpeningValues {
       before: closesAt,
       supplierPartyIds: businesses.flatMap((business) => (business.supplierPartyId === null ? [] : [business.supplierPartyId])),
     });
+    const national = served.find((record) => record.supplierPartyId === null);
     const result = new Map<bigint, BeforeOpeningEatbidRecord>();
-    const unserved: MyLedgerBusiness[] = [];
+    const toChoose: MyLedgerBusiness[] = [];
     for (const business of businesses) {
-      const record = servedFor(business, served);
-      if (record === undefined) unserved.push(business);
-      else result.set(business.registeredBusinessId, servedValueOf(record, auction.baseAmount));
+      const own = business.supplierPartyId === null ? undefined : served.find((record) => record.supplierPartyId === business.supplierPartyId);
+      if (own !== undefined) result.set(business.registeredBusinessId, servedValueOf(own, auction.baseAmount, null));
+      else if (business.supplierPartyId === null && national !== undefined) {
+        result.set(business.registeredBusinessId, servedValueOf(national, auction.baseAmount, null));
+      } else toChoose.push(business);
     }
-    if (unserved.length === 0) return result;
+    if (toChoose.length === 0) return result;
+    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, toChoose);
+    for (const business of toChoose) {
+      const cell = chosen.get(business.registeredBusinessId) ?? NOT_COMPUTED;
+      const ownValue = cell.kind === "value" && cell.modelId !== "national";
+      if (ownValue || national === undefined) result.set(business.registeredBusinessId, cell);
+      else result.set(business.registeredBusinessId, servedValueOf(national, auction.baseAmount, cell.kind === "value" ? cell.nationalReason : null));
+    }
+    return result;
+  }
+
+  /** 마감 시각 기준으로 고른다: 마감 시각의 KST 달 학습 값과 마감 전에 관측한 가장 나중 참여 수다. 마감 뒤 관측은 그때 화면이 알 수 없었다. */
+  private async chooseAtClose(
+    input: BeforeOpeningInput,
+    auctionAttemptId: bigint,
+    closesAt: Temporal.Instant,
+    businesses: readonly MyLedgerBusiness[],
+  ): Promise<EatbidByBusiness> {
+    const participation = await this.facts.participationBefore({ auctionAttemptId, before: closesAt });
+    const auction: NoticeValueAuction = {
+      auctionAttemptId,
+      baseAmount: input.auction.baseAmount,
+      floorRate: input.auction.terms?.floorRate ?? null,
+      participation,
+      closesAt,
+    };
     const computed = await this.rows.compute({
-      workspaceId,
+      workspaceId: input.workspaceId,
       month: kstMonthOf(closesAt),
       asOf: closesAt,
-      auctions: [atCloseAuctionOf(auction, auctionAttemptId, closesAt)],
-      businessIds: unserved.map((business) => business.registeredBusinessId),
+      auctions: [auction],
+      businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
     });
-    for (const [id, cell] of cellsOf(computed.rows[0]?.businesses ?? [], "at-close")) result.set(id, cell);
-    return result;
+    return cellsOf(computed.rows[0]?.businesses ?? [], "at-close");
   }
 }
 
-/**
- * 사업장 하나가 마감 전에 본 값이다. 업체로 이어진 사업장은 그 업체 줄(학습·구간·업체 맞춤)이 앞서고, 없으면 전국 규칙 계정 줄이다 — 자기 값이 없는
- * 사업장이 받는 값이 전국 규칙 1순위라서다. 업체로 이어지지 않은 사업장은 전국 규칙 줄만 본다.
- */
-function servedFor(business: MyLedgerBusiness, served: readonly ServedValueRecord[]): ServedValueRecord | undefined {
-  const own = business.supplierPartyId === null ? undefined : served.find((record) => record.supplierPartyId === business.supplierPartyId);
-  return own ?? served.find((record) => record.supplierPartyId === null);
-}
-
-/** 장부의 %에서 금액을 다시 셈한다 — 화면이 보인 금액과 같은 올림 규칙(`ledgerAmount`)이다. */
-function servedValueOf(record: ServedValueRecord, baseAmount: Money): BeforeOpeningEatbidRecord {
+/** 장부의 %에서 금액을 다시 셈한다 — 화면이 보인 금액과 같은 올림 규칙(`ledgerAmount`)이다. 장부는 물러선 까닭을 남기지 않아 부르는 쪽이 넘긴다. */
+function servedValueOf(record: ServedValueRecord, baseAmount: Money, nationalReason: BidBoardNationalReason | null): BeforeOpeningEatbidRecord {
   return {
     kind: "value",
     modelId: METHOD_MODEL[record.method],
     position: { amount: ledgerAmount(baseAmount, record.baseRelativeRate), baseRelativeRate: record.baseRelativeRate },
-    nationalReason: null,
+    nationalReason,
     basis: "served-before-close",
   };
-}
-
-/** 마감 시각의 재료다. 참여 수는 마감 전에 관측한 마지막 값만 쓴다 — 마감 뒤 관측은 그때 화면이 알 수 없었다. */
-function atCloseAuctionOf(auction: AuctionRecord, auctionAttemptId: bigint, closesAt: Temporal.Instant): NoticeValueAuction {
-  const latest = auction.participation?.latest ?? null;
-  const participation = latest !== null && Temporal.Instant.compare(latest.observedAt, closesAt) < 0 ? latest : null;
-  return { auctionAttemptId, baseAmount: auction.baseAmount, floorRate: auction.terms?.floorRate ?? null, participation, closesAt };
 }
 
 function cellsOf(

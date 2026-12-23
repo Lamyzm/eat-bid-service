@@ -1,4 +1,7 @@
-/** @module 책임: 공고 상세 개찰 전 칸이 읽는 계정 사실 둘 — 화면 장부에 마감 전 보인 마지막 값, 확장이 본 사업장마다의 넣은 금액 — 의 port를 소유한다. */
+/**
+ * @module 책임: 공고 상세 개찰 전 칸이 읽는 사실 셋 — 화면 장부에 마감 전 보인 마지막 값, 확장이 본 사업장마다의 넣은 금액, 마감 전 마지막 참여 수
+ * 관측 — 의 port를 소유한다.
+ */
 import type { BaseRelativeBidRate, Money, Temporal } from "@eatbid/domain";
 
 /** 장부가 남긴 방법 가운데 개찰 전 칸이 되살리는 넷이다. 아침 갱신(`morning-habit`)은 사업장 값 칸이 낸 값이 아니라 읽지 않는다. */
@@ -31,4 +34,9 @@ export interface BeforeOpeningFactReader {
     readonly registeredBusinessIds: readonly bigint[];
     readonly auctionAttemptId: bigint;
   }): Promise<ReadonlyMap<bigint, Money>>;
+  /** `before` 전에 관측한 가장 나중 참여 수다. 관측이 없으면 null이다(그 공고의 전국 규칙은 계산 전이다). */
+  participationBefore(input: {
+    readonly auctionAttemptId: bigint;
+    readonly before: Temporal.Instant;
+  }): Promise<{ readonly bidCount: number; readonly observedAt: Temporal.Instant } | null>;
 }

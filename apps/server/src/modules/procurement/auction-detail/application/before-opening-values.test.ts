@@ -44,15 +44,17 @@ function harness(options: {
   readonly open?: boolean;
   readonly served?: readonly ServedValueRecord[];
   readonly deadlineAt?: Temporal.Instant | null;
-  readonly participation?: AuctionRecord["participation"];
+  /** 마감 시각 기준으로 고를 때 사업장마다 나올 칸이다. 없으면 1 학습·2 구간·3 전국 규칙이다. */
+  readonly cells?: Readonly<Record<string, NoticeValueCellRecord>>;
 }) {
+  const participationAsks: Temporal.Instant[] = [];
   const computeCalls: NoticeValueRowsInput[] = [];
   const recorded: (readonly BidDisplayEntry[])[] = [];
   const ledgerEntry = { auctionAttemptId: AUCTION } as unknown as BidDisplayEntry;
   const rows = {
     compute: async (input: NoticeValueRowsInput) => {
       computeCalls.push(input);
-      const cells: Record<string, NoticeValueCellRecord> = {
+      const cells: Readonly<Record<string, NoticeValueCellRecord>> = options.cells ?? {
         "1": valueCell("learned", "88.1234"),
         "2": valueCell("segment-pick", "88.2000"),
         "3": valueCell("national-rule", "88.0500"),
@@ -83,6 +85,10 @@ function harness(options: {
   const facts: BeforeOpeningFactReader = {
     lastServedBefore: async () => options.served ?? [],
     submittedAmounts: async () => new Map([[2n, krw(canonicalDecimal("881000.00", 2))]]),
+    participationBefore: async (input) => {
+      participationAsks.push(input.before);
+      return { bidCount: 12, observedAt: Temporal.Instant.from("2026-11-30T14:00:00Z") };
+    },
   };
   const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input.entries); } };
   const subject = new DecideBeforeOpeningValues(openAuctions, rows, facts, ledger);
@@ -91,12 +97,11 @@ function harness(options: {
     auction: {
       ...auction,
       ...(options.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt }),
-      ...(options.participation === undefined ? {} : { participation: options.participation }),
     } as AuctionRecord,
     asOf: Temporal.Instant.from(options.now),
     businesses: BUSINESSES,
   })).rows;
-  return { read, computeCalls, recorded };
+  return { read, computeCalls, recorded, participationAsks };
 }
 
 describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
@@ -120,46 +125,58 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     expect(rows.map((row) => row.bid === null ? null : `${row.bid.rate} ${row.bid.amount.amount}`)).toEqual([null, "88.1000 881000.00", null]);
   });
 
-  test("마감 뒤에는 다시 고르지 않고 장부의 마감 전 마지막 값을 낸다 — 업체 줄이 앞서고 없으면 전국 규칙 계정 줄이다", async () => {
+  test("마감 뒤에는 다시 고르지 않는다 — 업체 줄이 있으면 그 값, 업체 없는 사업장은 전국 줄을 고르지 않고 쓴다", async () => {
     const served: ServedValueRecord[] = [
       { supplierPartyId: 7702n, method: "market-pick", baseRelativeRate: rate("88.3000"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },
       { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
     const { read, computeCalls, recorded } = harness({ now: "2026-12-01T01:00:00Z", served });
     const rows = await read();
-    // 1은 자기 업체 줄이 없어 전국 규칙 줄, 2는 업체 맞춤 줄, 3은 업체가 없어 전국 규칙 줄이다.
+    // 1은 업체 줄이 없어 마감 시각 기준으로 고르고 자기 값(K2)이 나왔다. 2는 업체 맞춤 줄, 3은 업체가 없어 전국 줄을 그대로 쓴다.
     expect(rows.map((row) => row.eatbid.kind === "value" ? `${row.eatbid.modelId} ${row.eatbid.basis} ${row.eatbid.position.amount.amount}` : row.eatbid.kind)).toEqual([
-      "national served-before-close 880500.00",
+      "k2 at-close 881234.00",
       "b0 served-before-close 883000.00",
       "national served-before-close 880500.00",
     ]);
-    expect(rows.every((row) => row.eatbid.kind !== "value" || row.eatbid.nationalReason === null)).toBe(true);
-    expect(computeCalls).toHaveLength(0);
+    expect(computeCalls.map((call) => call.businessIds)).toEqual([[1n]]);
     expect(recorded).toHaveLength(0);
   });
 
-  test("장부에 없는 사업장만 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고르고 장부에는 남기지 않는다", async () => {
+  test("계정 장부에 전국 줄만 있으면 K2 사업장은 마감 시각 기준 자기 값, 기록 적은 사업장과 업체 없는 사업장은 전국 줄이다", async () => {
     const served: ServedValueRecord[] = [
-      { supplierPartyId: 7701n, method: "learned", baseRelativeRate: rate("88.1234"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },
+      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
-    const { read, computeCalls, recorded } = harness({ now: "2026-12-01T01:00:00Z", served });
+    // 2는 기록이 적어 마감 시각 기준으로도 전국 규칙으로 물러선다(참여 3곳). 그 까닭은 장부 값에 붙는다.
+    const cells = { "1": valueCell("learned", "88.1234"), "2": valueCell("national-rule", "88.0700") };
+    const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", served, cells });
+    const rows = await read();
+    expect(rows.map((row) => row.eatbid.kind === "value" ? `${row.eatbid.modelId} ${row.eatbid.basis} ${row.eatbid.position.baseRelativeRate}` : row.eatbid.kind)).toEqual([
+      "k2 at-close 88.1234",
+      "national served-before-close 88.0500",
+      "national served-before-close 88.0500",
+    ]);
+    const second = rows[1]?.eatbid;
+    expect(second?.kind === "value" && second.nationalReason).toEqual({ kind: "few-bids", bidCount: 3 });
+    const third = rows[2]?.eatbid;
+    expect(third?.kind === "value" && third.nationalReason).toBeNull();
+    // 업체 없는 사업장은 고르지 않는다.
+    expect(computeCalls.map((call) => call.businessIds)).toEqual([[1n, 2n]]);
+  });
+
+  test("장부에 아무 줄도 없으면 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고르고 장부에는 남기지 않는다", async () => {
+    const { read, computeCalls, recorded, participationAsks } = harness({ now: "2026-12-01T01:00:00Z" });
     const rows = await read();
     expect(computeCalls).toHaveLength(1);
     // 마감 시각(11월 30일 15시 UTC = 12월 1일 0시 KST)의 KST 달이다.
-    expect(computeCalls[0]).toMatchObject({ month: "2026-12", businessIds: [2n, 3n] });
+    expect(computeCalls[0]).toMatchObject({ month: "2026-12", businessIds: [1n, 2n, 3n], shownNational: false });
     expect(computeCalls[0]?.asOf.toString()).toBe(CLOSES_AT.toString());
+    // 참여 수는 공고 머리의 최신 관측이 아니라 마감 전 가장 나중 관측을 따로 묻는다.
+    expect(participationAsks.map((before) => before.toString())).toEqual([CLOSES_AT.toString()]);
     expect(computeCalls[0]?.auctions[0]?.participation).toEqual({ bidCount: 12, observedAt: Temporal.Instant.from("2026-11-30T14:00:00Z") });
-    expect(rows.map((row) => row.eatbid.kind === "value" ? [row.eatbid.modelId, row.eatbid.basis] : row.eatbid.kind)).toEqual([
-      ["k2", "served-before-close"], ["v6", "at-close"], ["national", "at-close"],
+    expect(rows.map((row) => row.eatbid.kind === "value" ? `${row.eatbid.modelId} ${row.eatbid.basis}` : row.eatbid.kind)).toEqual([
+      "k2 at-close", "v6 at-close", "national at-close",
     ]);
     expect(recorded).toHaveLength(0);
-  });
-
-  test("마감 뒤에 관측한 참여 수는 마감 시각의 재료로 쓰지 않는다", async () => {
-    const participation = { latest: { bidCount: 20, observedAt: Temporal.Instant.from("2026-11-30T16:00:00Z") }, dayEarlier: null };
-    const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", participation });
-    await read();
-    expect(computeCalls[0]?.auctions[0]?.participation).toBeNull();
   });
 
   test("마감 전인데 열린 공고 스냅숏에 없으면 값을 내지 않는다 — 앞으로 올 마감 시각으로 고르지 않고 장부도 읽지 않는다", async () => {

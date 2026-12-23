@@ -3,9 +3,10 @@
  * 읽기로 구현한다.
  */
 import { sql } from "drizzle-orm";
-import type { Money } from "@eatbid/domain";
+import type { Money, Temporal } from "@eatbid/domain";
 
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
+import { participationBeforeQuery } from "../../../infrastructure/drizzle/auction-participation-queries";
 import { postgresInstant, type AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { baseRelativeBidRateValue, bigintValue, moneyValue } from "../../../infrastructure/drizzle/postgres-row-values";
 import type {
@@ -21,6 +22,11 @@ interface ServedRow {
   readonly method: ServedValueMethod;
   readonly rate: string;
   readonly last_served_at: PostgresTimestamp;
+}
+
+interface ParticipationRow {
+  readonly bid_count: number | string;
+  readonly observed_at: PostgresTimestamp;
 }
 
 interface SubmittedRow {
@@ -87,5 +93,11 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
       bigintValue(row.registered_business_id),
       moneyValue(row.submitted_amount, "KRW", true),
     ]));
+  }
+
+  async participationBefore(input: Parameters<BeforeOpeningFactReader["participationBefore"]>[0]): Promise<{ readonly bidCount: number; readonly observedAt: Temporal.Instant } | null> {
+    const row = rowsOf<ParticipationRow>(await this.database.execute(participationBeforeQuery(input.auctionAttemptId, input.before)))[0];
+    const observedAt = row === undefined ? null : postgresInstant(row.observed_at);
+    return row === undefined || observedAt === null ? null : { bidCount: Number(row.bid_count), observedAt };
   }
 }

@@ -1,5 +1,6 @@
 // docker PostgreSQL이 필요한 통합 테스트다. API 역할로 화면 장부와 확장 관측을 쓰고 같은 역할로 개찰 전 칸의 사실을 읽는다 — 운영에서 서버가
-// 쓰는 역할의 권한(GRANT)과 "마감 전 보인 마지막 값" 고르기, 고쳐 넣은 금액은 실제 질의를 돌려야 닫힌다.
+// 쓰는 역할의 권한(GRANT)과 "마감 전 보인 마지막 값" 고르기, 고쳐 넣은 금액은 실제 질의를 돌려야 닫힌다. 마감 전 마지막 참여 수는
+// `organization-attempts.fixture`의 회차 위에 목록 스냅숏 시계열을 심어 본다.
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
@@ -17,6 +18,7 @@ import {
 import type { AuctionReadDatabase } from "../../infrastructure/drizzle/drizzle-auction-reader";
 import { DrizzleBeforeOpeningFactReader } from "../infrastructure/drizzle/drizzle-before-opening-fact-reader";
 import { withAccountDatabase } from "../../../../../fixtures/account.fixture";
+import { withSeededDatabase } from "../../../../../fixtures/organization-attempts.fixture";
 
 const AUCTION = 9301n;
 const CLOSES_AT = Temporal.Instant.from("2026-11-30T15:00:00Z");
@@ -96,3 +98,35 @@ describe("공고 상세 개찰 전 칸의 계정 사실(#1245)", () => {
     });
   }, 180_000);
 });
+
+/**
+ * 참여 수 시계열이다. 102 회차를 마감 전 12곳, 마감 뒤 20곳으로 관측했고 참여 수가 빈 관측이 하나 섞였다. 읽을 수 있는 build(대체된 build 포함)의 관측만
+ * 시계열의 점이다.
+ */
+const participationSeed = `
+  with snapshot_build as (
+    insert into mart.build
+      (mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at,
+       computed_at, row_count, activated_at, superseded_at)
+    select 'open_auction_snapshot', source_release_id, 'open-1245', builder_version, null, 'superseded', as_of, started_at,
+           as_of, 3, as_of, as_of
+      from mart.build where build_id = 501
+    returning build_id
+  )
+  insert into mart.open_auction_snapshot (build_id, auction_attempt_id, observed_at, observation_id, bid_count)
+  select snapshot_build.build_id, 102, observed.at::timestamptz, 203, observed.count
+    from snapshot_build,
+         (values ('2026-11-30T10:00:00Z', 8), ('2026-11-30T14:00:00Z', 12), ('2026-11-30T14:30:00Z', null), ('2026-11-30T16:00:00Z', 20))
+           as observed(at, count);
+`;
+
+test("마감 전 마지막 참여 수는 마감 뒤 관측과 참여 수가 빈 관측을 건너뛴 가장 나중 관측이다", async () => {
+  await withSeededDatabase(async ({ client }) => {
+    const reader = new DrizzleBeforeOpeningFactReader(drizzle({ client }) as unknown as AuctionReadDatabase);
+    const before = await reader.participationBefore({ auctionAttemptId: 102n, before: CLOSES_AT });
+    expect(before === null ? null : `${before.bidCount} ${before.observedAt.toString()}`).toBe("12 2026-11-30T14:00:00Z");
+    expect(await reader.participationBefore({ auctionAttemptId: 102n, before: Temporal.Instant.from("2026-11-30T09:00:00Z") })).toBeNull();
+  }, async (client) => {
+    await client.unsafe(participationSeed);
+  });
+}, 180_000);
