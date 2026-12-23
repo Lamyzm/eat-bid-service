@@ -119,4 +119,12 @@ describe("공고 조회 presenter", () => {
     expect(auctionV1ResponseSchema.parse(response)).toEqual(response);
     expect(response).toMatchObject({ organization: null, terms: null, location: null, classification: null, participation: null });
   });
+
+  test("재공고는 물었을 때만 싣는다 — 묻지 않으면 key가 없고, 없으면 null, 있으면 회차 id와 공고번호다(#1245)", () => {
+    expect(toAuctionResponse(auction)).not.toHaveProperty("rebid");
+    expect(toAuctionResponse(auction, null).rebid).toBeNull();
+    const response = toAuctionResponse(auction, { auctionAttemptId: 9_007_199_254_741_001n, displayBidNo: "R26BK01234567-01" });
+    expect(response.rebid).toEqual({ auctionId: "9007199254741001", displayBidNo: "R26BK01234567-01" });
+    expect(auctionV1ResponseSchema.safeParse(response).success).toBe(true);
+  });
 });

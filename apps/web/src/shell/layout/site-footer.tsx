@@ -1,10 +1,11 @@
 /**
- * @module 책임: 모든 화면 아래에 서는 바닥글(약관·방침 링크와 사업자 정보)의 모양과 칸 순서를 소유한다. 값은 사업자 정보 한 자리
+ * @module 책임: 모든 화면 아래에 서는 바닥글(소개·약관·방침 링크와 사업자 정보)의 모양과 칸 순서를 소유한다. 값은 사업자 정보 한 자리
  * (`shell/site/business-info`)에서만 읽어 바닥글·약관·방침이 같은 연락처를 보인다. 값이 없는 칸은 그리지 않는다 — 빈칸은
  * 사업자 정보 모듈의 `PENDING_LEGAL_FIELDS`가 기다리는 일과 함께 지킨다(#709).
  */
 import Link from 'next/link';
 
+import { LANDING_PATH } from '@/routing/landing';
 import { businessInfo, ftcBusinessInfoUrl } from '@/shell/site/business-info';
 import type { BusinessField } from '@/shell/site/business-info';
 import { MailLink } from '@/shell/site/mail-link';
@@ -29,13 +30,31 @@ const HAS_BUSINESS_ROWS = FILLED_ROWS.length > 0 || businessInfo.contactEmail !=
 
 const FTC_URL = ftcBusinessInfoUrl(businessInfo.registrationNumber);
 
-/** `note`는 바닥글 마지막 줄 앞에 서는 한 줄이다. 처음 오는 사람만 보는 화면(랜딩)이 넘기고 업무 화면은 넘기지 않는다. */
-export function SiteFooter({ note }: { readonly note?: React.ReactNode } = {}) {
+interface SiteFooterProps {
+  /** 바닥글 마지막 줄 앞에 서는 한 줄이다. 처음 오는 사람만 보는 화면(랜딩)이 넘기고 업무 화면은 넘기지 않는다. */
+  readonly note?: React.ReactNode;
+  /** 랜딩으로 가는 `eatbid 소개`를 둘지다. 랜딩만 끈다 — 지금 보는 화면으로 가는 링크가 되기 때문이다(#1269). */
+  readonly introLink?: boolean;
+}
+
+export function SiteFooter({ note, introLink = true }: SiteFooterProps) {
   return (
     <footer data-slot='site-footer' className='border-t border-line bg-panel'>
       <div data-slot='site-footer-inner' className='grid gap-4 pt-8 pb-12 text-label text-ink-3'>
-        <nav aria-label='약관과 방침'>
+        <nav aria-label='eatbid 안내'>
           <ul className='flex flex-wrap gap-x-5 gap-y-2'>
+            {introLink ? (
+              <li>
+                {/* 바닥글은 모든 화면에 있어 미리 불러오면 화면마다 랜딩을 한 번씩 받는다. 누를 때만 읽는다. */}
+                <Link
+                  href={LANDING_PATH}
+                  prefetch={false}
+                  className='inline-block py-1 text-ink-2 underline-offset-4 hover:underline'
+                >
+                  eatbid 소개
+                </Link>
+              </li>
+            ) : null}
             <li>
               <Link
                 href='/terms'

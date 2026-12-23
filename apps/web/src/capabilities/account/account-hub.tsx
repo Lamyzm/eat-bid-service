@@ -1,4 +1,4 @@
-/** @module 책임: 위 머리의 내 계정 자리에서 세션 상태를 그대로 보여 주고 로그인·사업장·화면 모드·로그아웃 진입만 제공한다. */
+/** @module 책임: 위 머리의 내 계정 자리에서 세션 상태를 그대로 보여 주고 로그인·사업장·화면 모드·eatbid 소개·로그아웃 진입만 제공한다. */
 'use client';
 
 import { customerStateCopy } from '@eatbid/state-words';
@@ -20,10 +20,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/shared/ui/dropdown-menu';
+import { Icons } from '@/shared/ui/icons';
 import { IconLogin, IconLogout, IconSettings } from '@/shared/ui/workspace-icons';
 import { isProviderAuthError, signInWithGoogle } from '@/shell/auth/auth-client';
 import { setupRouteWithReturn } from '@/shell/auth/return-path';
 import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
+import { LANDING_PATH } from '@/routing/landing';
 import { ACCOUNT_TRIGGER, AccountSlotFace } from './account-slot-face';
 import { ThemeModeItem } from './components/theme-mode-item';
 import { useAccountSession, signOutAndDiscardAccountCache } from './use-account-session';
@@ -147,6 +149,12 @@ function AccountMenu({
             <IconSettings /> 사업장
           </DropdownMenuLinkItem>
           <ThemeModeItem />
+          <DropdownMenuLinkItem
+            closeOnClick
+            render={<Link href={LANDING_PATH} prefetch={false} aria-label='eatbid 소개' />}
+          >
+            <Icons.info /> eatbid 소개
+          </DropdownMenuLinkItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>

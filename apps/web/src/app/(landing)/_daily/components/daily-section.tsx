@@ -1,10 +1,11 @@
 /**
  * @module 책임: 랜딩 "바뀌는 아침" — 위젯이 차례로 뜨고 낱말이 바뀐 뒤, 식판 카드가 화면 가득 커지며 이용 신청 글이 서는 칸이다(확정 시안 L1 ⑧). 사진 자리(A1·D1·F1·A2)는 에셋이 생길 때까지 그라데이션만 둔다.
  */
-import Link from 'next/link';
+import { LandingEntryLink } from '@/app/(landing)/_components/landing-entry-link';
+import type { LandingVisitor } from '@/app/(landing)/_utils/landing-entry';
 import { cssVars } from '@/shared/lib/css-vars';
 
-export function DailySection() {
+export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) {
   return (
     <section className='daily' data-rail='7' data-z=''>
       <div className='pin'>
@@ -23,7 +24,10 @@ export function DailySection() {
           </p>
         </div>
         <div className='cluster' aria-hidden='true'>
-          <div className='ph' style={{ left: '30px', top: '130px' }}>
+          <div
+            className='ph'
+            style={cssVars({ '--x': '30px', '--y': '130px', '--nx': '212px', '--ny': '72px' })}
+          >
             <div
               className='pic'
               style={{ background: 'linear-gradient(160deg,var(--l1-e9d6bb),var(--l1-b99368))' }}
@@ -44,7 +48,10 @@ export function DailySection() {
               </svg>
             </div>
           </div>
-          <div className='ph' style={{ left: '270px', top: '170px' }}>
+          <div
+            className='ph'
+            style={cssVars({ '--x': '270px', '--y': '170px', '--nx': '212px', '--ny': '143px' })}
+          >
             <div
               className='pic'
               style={{ background: 'linear-gradient(160deg,var(--l1-7d8da0),var(--l1-3b4552))' }}
@@ -66,7 +73,11 @@ export function DailySection() {
               </svg>
             </div>
           </div>
-          <div className='ph hero' id='hero' style={{ left: '510px', top: '150px' }}>
+          <div
+            className='ph hero'
+            id='hero'
+            style={cssVars({ '--x': '510px', '--y': '150px', '--nx': '0px', '--ny': '72px' })}
+          >
             <div
               className='pic'
               style={{ background: 'linear-gradient(160deg,var(--l1-f1e4d1),var(--l1-c6a57f))' }}
@@ -90,7 +101,10 @@ export function DailySection() {
             </div>
             <div className='shade'></div>
           </div>
-          <div className='ph' style={{ left: '836px', top: '120px' }}>
+          <div
+            className='ph'
+            style={cssVars({ '--x': '836px', '--y': '120px', '--nx': '165px', '--ny': '286px' })}
+          >
             <div
               className='pic'
               style={{ background: 'linear-gradient(160deg,var(--l1-a9b6c4),var(--l1-5d6977))' }}
@@ -116,8 +130,10 @@ export function DailySection() {
             className='wd'
             style={cssVars({
               '--a': 'var(--a1,0)',
-              left: '430px',
-              top: '-44px',
+              '--x': '430px',
+              '--y': '-44px',
+              '--nx': '0px',
+              '--ny': '0px',
               background: 'linear-gradient(160deg,var(--l1-e6f0ff),var(--l1-f7faff) 70%)'
             })}
           >
@@ -155,8 +171,10 @@ export function DailySection() {
             className='wd'
             style={cssVars({
               '--a': 'var(--a2,0)',
-              left: '215px',
-              top: '-12px',
+              '--x': '215px',
+              '--y': '-12px',
+              '--nx': '165px',
+              '--ny': '0px',
               background: 'linear-gradient(160deg,var(--l1-eceeff),var(--l1-f8f8ff) 70%)'
             })}
           >
@@ -173,8 +191,10 @@ export function DailySection() {
             className='wd'
             style={cssVars({
               '--a': 'var(--a3,0)',
-              left: '645px',
-              top: '-22px',
+              '--x': '645px',
+              '--y': '-22px',
+              '--nx': '0px',
+              '--ny': '214px',
               background: 'linear-gradient(160deg,var(--l1-fff0e3),var(--l1-fffaf5) 70%)'
             })}
           >
@@ -196,8 +216,10 @@ export function DailySection() {
             className='wd'
             style={cssVars({
               '--a': 'var(--a4,0)',
-              left: '0px',
-              top: '-28px',
+              '--x': '0px',
+              '--y': '-28px',
+              '--nx': '0px',
+              '--ny': '286px',
               background: 'linear-gradient(160deg,var(--l1-ffeaf0),var(--l1-fff8fa) 70%)'
             })}
           >
@@ -215,8 +237,10 @@ export function DailySection() {
             className='wd'
             style={cssVars({
               '--a': 'var(--a5,0)',
-              left: '850px',
-              top: '-6px',
+              '--x': '850px',
+              '--y': '-6px',
+              '--nx': '165px',
+              '--ny': '214px',
               background: 'linear-gradient(160deg,var(--l1-fff6d6),var(--l1-fffdf3) 70%)'
             })}
           >
@@ -234,10 +258,9 @@ export function DailySection() {
             <br />
             AI 추천 값으로 넣어 보세요
           </h2>
-          <p>신청하면 담당자가 확인한 뒤 이용권을 드려요.</p>
-          <Link className='btn p' href='/login'>
-            이용 신청하기
-          </Link>
+          {/* 로그인한 사람의 단추는 신청이 아니라 `내 홈으로`라서 신청 안내를 그리지 않는다. 빈 높이는 `landing.css`가 단추 위 여백으로 메운다(#1269). */}
+          {visitor === 'guest' ? <p>신청하면 담당자가 확인한 뒤 이용권을 드려요.</p> : null}
+          <LandingEntryLink visitor={visitor} className='btn p' />
         </div>
       </div>
     </section>

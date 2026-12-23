@@ -80,7 +80,7 @@ function outOfArea(auction: OpenAuctionRecord, area: Pick<BusinessAreaRecord, "a
  * 맞춤이 직전 석 달 공고 수 문턱에 못 미쳤을 때 그 수를 낸다 — 학습 값(K2)도 같은 기억 창이라 문턱 아래면 둘 다 없다(#502). 다른 까닭으로
  * 물러섰으면 null이다.
  */
-function fewBidsOf(business: Pick<WorkspaceBusinessRecord, "supplierPartyId">, learned: LearnedPickDecision): BidBoardNationalReason | null {
+export function fewBidsOf(business: Pick<WorkspaceBusinessRecord, "supplierPartyId">, learned: LearnedPickDecision): BidBoardNationalReason | null {
   if (business.supplierPartyId === null) return { kind: "few-bids", bidCount: 0 };
   if (learned.kind !== "on") return null;
   const fallback = learned.fallback;

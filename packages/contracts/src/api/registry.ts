@@ -15,6 +15,8 @@ import { myAuctionModelValuesV1OperationRegistry } from "./v1/me/auction-model-v
 import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.operations";
 import { myWinnerRankingV1OperationRegistry } from "./v1/me/winner-ranking.operations";
 import { myValueMethodWinsV1OperationRegistry } from "./v1/me/value-method-wins.operations";
+import { myNoticeValuesV1OperationRegistry } from "./v1/me/notice-values.operations";
+import { myRecentBidAreasV1OperationRegistry } from "./v1/me/recent-bid-areas.operations";
 import { myResultAuctionsV1OperationRegistry } from "./v1/me/result-auctions.operations";
 import { myHomeV2OperationRegistry } from "./v2/me/home.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
@@ -36,6 +38,7 @@ import { areaMarketV1OperationRegistry } from "./v1/analysis/areas/area-market.o
 import { myAreasV1OperationRegistry } from "./v1/me/areas/operations";
 import { myAuctionV1OperationRegistry } from "./v1/me/auctions/operations";
 import { myOrganizationV1OperationRegistry, organizationDetailV1OperationRegistry } from "./v1/organizations/operations";
+import { auctionRostersV1OperationRegistry } from "./v1/auctions/list-auction-rosters.operations";
 import { firmV1OperationRegistry } from "./v1/firms/operations";
 import { searchV1OperationRegistry } from "./v1/search/operations";
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
@@ -60,6 +63,8 @@ import { createOperationRegistry } from "./operation";
 // OpenAPI와 architecture 검사는 검토된 공개 operation registry 하나만 순회한다.
 export const publicHttpOperationRegistry = createOperationRegistry([
   ...auctionV1OperationRegistry,
+  // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
+  ...auctionRostersV1OperationRegistry,
   ...codeSchemeV1OperationRegistry,
   ...eligibilityAreaV1OperationRegistry,
   // 상세 분석 조회다. 기관 점과 비교군을 한 응답으로 내며 유료 인가가 붙는다(EAT-216).
@@ -113,6 +118,9 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myResultPeriodsV1OperationRegistry,
   ...myWinnerRankingV1OperationRegistry,
   ...myValueMethodWinsV1OperationRegistry,
+  // 넣을 공고 펼침판의 보이는 쪽 값과 최근 넣은 지역이다(#1246). 목록은 공개 사실(`listOpenAuctions`)이고 이 둘은 계정 응답이다.
+  ...myNoticeValuesV1OperationRegistry,
+  ...myRecentBidAreasV1OperationRegistry,
   ...myResultAuctionsV1OperationRegistry,
   // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1, #1178). 내 사업장 범위의 개인 응답이라 `me`에 산다.
   ...myHomeV2OperationRegistry,

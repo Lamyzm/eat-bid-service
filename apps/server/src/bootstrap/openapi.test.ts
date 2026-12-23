@@ -24,7 +24,6 @@ describe("canonical OpenAPI 산출물", () => {
     const document = JSON.parse(first) as any;
     expect(document.openapi).toBe("3.0.3");
     expect(Object.keys(document.paths).sort()).toEqual([
-      // 조건 사전 조회다. 비교 지역·품목·기관 여닫이 셋이 같은 조건을 세 번 묻지 않도록 한 응답을 나눠 쓴다.
       // 심화 분석 전국 탭이다(#926). 시도마다 도형 키와 시군구 지역 숫자를 한 응답으로 싣는다.
       "/api/v1/analysis/areas",
       // 공고 상세 `이 지역 낙찰 점`이다(#931). 조건 칸마다 켜고 끈 건수를 같은 build에서 센다.
@@ -35,13 +34,19 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/analysis/areas/{eligibilityAreaId}/summary",
       "/api/v1/analysis/areas/{eligibilityAreaId}/winners",
       "/api/v1/analysis/award-points",
-      "/api/v1/analysis/condition-options",
       "/api/v1/analysis/distribution",
       // 하한선 자리(PDR-0009)다. 지역 목록을 고정 경로로 먼저 두어 같은 prefix의 조회와 겹치지 않게 한다.
       "/api/v1/analysis/floor-lines",
       "/api/v1/analysis/floor-lines/regions",
       "/api/v1/analysis/history",
+      // 분석 조건 막대의 판 셋(품목·기관·지역)이다(#1011). 판 하나를 열 때 그 판의 건수만 묻는다.
+      "/api/v1/analysis/item-options",
+      "/api/v1/analysis/monthly",
+      "/api/v1/analysis/organization-options",
+      "/api/v1/analysis/region-options",
       "/api/v1/analysis/time-series",
+      // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
+      "/api/v1/auction-rosters",
       "/api/v1/auctions",
       "/api/v1/auctions/summary",
       "/api/v1/auctions/{auctionId}",
@@ -112,12 +117,16 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/floor-region",
       // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1).
       "/api/v1/me/initialization",
+      // 넣을 공고 보이는 쪽(최대 100건)의 값이다. 목록(공개 사실)과 나눈다(#1246).
+      "/api/v1/me/notice-values",
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
       // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센다.
       "/api/v1/me/organizations/{organizationId}/record",
       "/api/v1/me/readiness",
+      // 넣을 공고 `최근 넣은` 칩·`참가 제한 지역` 칸의 지역별 넣은 공고 수다(#1246).
+      "/api/v1/me/recent-bid-areas",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
       // 결과 화면의 공고 단위 목록이다(#1244). 계정 장부는 한 줄이 공고 × 사업장이라 공고 단위 거름·건수를 따로 낸다.
@@ -198,6 +207,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/organizations/{organizationId}",
       "/api/v1/organizations/{organizationId}/award-points",
       "/api/v1/organizations/{organizationId}/bidders",
+      // 공고 상세 `이 학교 지난 낙찰`의 학교 회차와 최근 회차 명단 점이다(#1245).
+      "/api/v1/organizations/{organizationId}/rounds",
       // 모든 화면 위 머리 찾기 칸이다(#938). 지역·학교·공고번호를 묶음마다 다섯 줄까지 낸다.
       "/api/v1/search",
       "/api/v1/session",
@@ -224,9 +235,12 @@ describe("canonical OpenAPI 산출물", () => {
         "dismissOperatorNewCustomer",
         "extendAccountPass",
         "extendMarketSeat",
-        "findAnalysisConditionOptions",
         "findAnalysisDistribution",
         "findAnalysisHistory",
+        "findAnalysisItemOptions",
+        "findAnalysisMonthly",
+        "findAnalysisOrganizationOptions",
+        "findAnalysisRegionOptions",
         "findAnalysisTimeSeries",
         "findAuction",
         "findFloorLineRegions",
@@ -261,6 +275,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBusinessBidValue",
         "getMyContactPhone",
         "getMyHome",
+        "getMyNoticeValues",
         "getMyOperatorContact",
         "getMyOrganizationRecord",
         "getMyReadiness",
@@ -288,6 +303,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listAreaAwardPoints",
         "listAreaOrganizations",
         "listAreaWinners",
+        "listAuctionRosters",
         "listCodes",
         "listEligibilityAreas",
         "listFirmBids",
@@ -296,6 +312,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
+        "listMyRecentBidAreas",
         "listMyResultAuctions",
         "listNationalAwardPoints",
         "listOpenAuctions",
@@ -315,6 +332,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorWorkspaces",
         "listOrganizationAwardPoints",
         "listOrganizationBidders",
+        "listOrganizationRounds",
         "listTodayIntake",
         "listValueCheckTargets",
         "markMyResultsSeen",

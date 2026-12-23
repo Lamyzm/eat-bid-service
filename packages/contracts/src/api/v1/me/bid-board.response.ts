@@ -62,7 +62,8 @@ export const learnedPickFallbackReasonSchema = z.enum([
   "learned-data-unavailable",
 ]).meta({ id: "LearnedPickFallbackReason" });
 
-const learnedPositionSchema = bidPositionSchema.pick({ amount: true, baseRelativeRate: true });
+/** 값 한 칸의 금액과 기초금액 대비 %다. 넣을 공고 값 칸·확장·보이는 쪽 값(#1246)이 같은 꼴을 쓴다. */
+export const learnedPositionSchema = bidPositionSchema.pick({ amount: true, baseRelativeRate: true });
 
 /**
  * 학습 맞춤 업체 한 곳이 이 공고에 넣을 한 장이다. 학습 값이거나, 물러선 까닭과 함께 그 업체 혼자의 이번 달 맞춤 값이거나, 그것도

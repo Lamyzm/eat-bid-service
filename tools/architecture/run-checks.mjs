@@ -59,6 +59,14 @@ export const CHECKS = Object.freeze([
     scope: [/^apps\/server\/src\/(?!.*\.(?:test|spec)\.[cm]?ts$)/u, /^tools\/architecture\/server-boundaries\//],
   },
   {
+    id: "server-layers",
+    label: "Server 계층 방향·순환",
+    // 자료형 검사기를 함께 쓰는 TypeScript 도구라 bun으로 돌린다.
+    command: "bun tools/architecture/check-server-layers.mjs",
+    weight: 8,
+    scope: [/^apps\/server\/src\/(?!.*\.(?:test|spec)\.[cm]?ts$)/u, /^apps\/server\/(?:tools\/check-architecture\.ts|tsconfig\.json)$/u],
+  },
+  {
     id: "extension-boundaries",
     label: "확장 칸 경계",
     script: "tools/architecture/check-extension-boundaries.mjs",
@@ -241,6 +249,19 @@ export function parseArguments(argv) {
   return options;
 }
 
+/**
+ * 로컬에서 커밋 검사가 한 번에 돌리는 검사 수의 상한이다. 커밋 하나가 논리 코어를 전부 쓰면, 이 PC에서 함께 도는 다른 세션과
+ * 사람이 쓰는 프로그램이 멈춘다(#1283).
+ */
+export const LOCAL_JOBS_LIMIT = 4;
+
+/** 동시에 돌릴 검사 수다. `--jobs`가 늘 이기고, CI는 그 runner를 혼자 쓰므로 코어를 다 쓴다. */
+export function resolveJobs({ requested, checkCount, parallelism, ci }) {
+  if (requested !== undefined) return requested;
+  const limit = ci ? parallelism : Math.min(parallelism, LOCAL_JOBS_LIMIT);
+  return Math.max(1, Math.min(checkCount, limit));
+}
+
 /** 변경 경로가 어떤 검사의 scope에도 닿지 않으면 그 검사는 건너뛴다. 검사 도구 자체가 바뀌면 전부 고른다. */
 export function selectChecks({ checks = CHECKS, changedPaths }) {
   const paths = [...changedPaths];
@@ -383,7 +404,12 @@ async function main() {
       return;
     }
   }
-  const jobs = options.jobs ?? Math.max(1, Math.min(checks.length, availableParallelism()));
+  const jobs = resolveJobs({
+    requested: options.jobs,
+    checkCount: checks.length,
+    parallelism: availableParallelism(),
+    ci: Boolean(process.env.CI),
+  });
   console.log(`${heading}: 검사 ${checks.length}개를 동시 ${jobs}개로 실행합니다.`);
   const started = performance.now();
   const results = await runChecks({ checks, env, jobs, onResult: printResult });

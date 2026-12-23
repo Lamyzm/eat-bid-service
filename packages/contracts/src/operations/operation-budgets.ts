@@ -144,12 +144,15 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   previewRegionCoverage: tier("list"),
   // 공용 분석(mart)
   findAnalysisTimeSeries: tier("detail"),
-  findAnalysisConditionOptions: {
+  findAnalysisRegionOptions: tier("detail"),
+  findAnalysisItemOptions: {
     tier: "detail",
-    exceeds: { estimatedRowsRead: estimatedRowCount(1_300_000), owner: "#1011", reason: "품목 건수를 활성 회차 요약 build 전체에서 세어 약 130만 행을 읽는다" },
+    exceeds: { estimatedRowsRead: estimatedRowCount(1_200_000), owner: "#1011", reason: "품목 건수가 활성 회차 요약 build의 품목 다리표를 한 번 순차로 훑는다" },
   },
+  findAnalysisOrganizationOptions: tier("detail"),
   findAnalysisHistory: tier("detail"),
   findAnalysisDistribution: tier("detail"),
+  findAnalysisMonthly: tier("detail"),
   findFloorLineRegions: tier("detail"),
   findFloorLines: tier("detail"),
   listAreaAwardPoints: tier("detail"),
@@ -162,6 +165,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getOrganizationProfile: tier("detail"),
   listOrganizationBidders: tier("detail"),
   listOrganizationAwardPoints: tier("detail"),
+  listOrganizationRounds: tier("detail"),
+  listAuctionRosters: tier("detail"),
   searchFirms: tier("list"),
   // 머리 찾기 칸(#938). 지역·학교는 메모리 목록에서, 열린 공고 번호는 오늘 목록 build 하나에서 찾는다.
   search: tier("list"),
@@ -203,6 +208,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyResultPeriods: tier("analysis"),
   getMyWinnerRanking: tier("analysis"),
   getMyValueMethodWins: tier("analysis"),
+  getMyNoticeValues: tier("analysis"),
+  listMyRecentBidAreas: tier("list"),
   listMyResultAuctions: tier("analysis"),
   getMyHome: tier("analysis"),
   listMyAreaAwards: tier("analysis"),

@@ -13,9 +13,9 @@ node tools/ops/third-party-licenses.mjs
 플랫폼별 바이너리 패키지(`*-win32-x64`·`*-linux-x64` 등)는 생성한 PC의 것이 실린다. 라이선스는 같은 묶음의 다른 플랫폼과 같다.
 dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리고 개발 PC에는 깔지 않아 이 표에 없다.
 
-## JavaScript (pnpm, 440개)
+## JavaScript (pnpm, 444개)
 
-요약: MIT 357, Apache-2.0 31, ISC 16, BSD-2-Clause 11, BSD-3-Clause 9, BlueOak-1.0.0 5, 0BSD 2, FSL-1.1-MIT 2, Hippocratic-2.1 2, (MIT OR CC0-1.0) 1, Apache-2.0 AND LGPL-3.0-or-later 1, CC-BY-4.0 1, Python-2.0 1, Unlicense 1
+요약: MIT 364, Apache-2.0 31, ISC 16, BSD-2-Clause 10, BSD-3-Clause 9, BlueOak-1.0.0 5, 0BSD 2, FSL-1.1-MIT 2, (MIT OR CC0-1.0) 1, Apache-2.0 AND LGPL-3.0-or-later 1, CC-BY-4.0 1, Python-2.0 1, Unlicense 1
 
 | 패키지 | 판 | 라이선스 |
 |---|---|---|
@@ -41,17 +41,15 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | @babel/types | 7.29.8 | MIT |
 | @base-ui/react | 1.7.0 | MIT |
 | @base-ui/utils | 0.3.2 | MIT |
-| @better-auth/core | 1.7.7 | MIT |
-| @better-auth/drizzle-adapter | 1.7.7 | MIT |
-| @better-auth/kysely-adapter | 1.7.7 | MIT |
-| @better-auth/memory-adapter | 1.7.7 | MIT |
-| @better-auth/mongo-adapter | 1.7.7 | MIT |
-| @better-auth/prisma-adapter | 1.7.7 | MIT |
-| @better-auth/telemetry | 1.7.7 | MIT |
-| @better-auth/utils | 0.4.2 | MIT |
-| @better-auth/utils | 0.5.0 | MIT |
-| @better-fetch/fetch | 1.3.1 | MIT |
-| @better-fetch/fetch | 1.3.2 | MIT |
+| @better-auth/core | 1.7.16 | MIT |
+| @better-auth/drizzle-adapter | 1.7.16 | MIT |
+| @better-auth/kysely-adapter | 1.7.16 | MIT |
+| @better-auth/memory-adapter | 1.7.16 | MIT |
+| @better-auth/mongo-adapter | 1.7.16 | MIT |
+| @better-auth/prisma-adapter | 1.7.16 | MIT |
+| @better-auth/telemetry | 1.7.16 | MIT |
+| @better-auth/utils | 0.5.1 | MIT |
+| @better-fetch/fetch | 1.3.3 | MIT |
 | @borewit/text-codec | 0.2.2 | MIT |
 | @date-fns/tz | 1.5.0 | MIT |
 | @drizzle-team/brocli | 0.12.0 | Apache-2.0 |
@@ -82,6 +80,7 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | @next/swc-win32-x64-msvc | 16.4.6 | MIT |
 | @noble/ciphers | 2.4.0 | MIT |
 | @noble/hashes | 2.4.0 | MIT |
+| @number-flow/react | 0.6.2 | MIT |
 | @opentelemetry/api | 1.9.1 | Apache-2.0 |
 | @opentelemetry/api-logs | 0.220.0 | Apache-2.0 |
 | @opentelemetry/core | 2.10.0 | Apache-2.0 |
@@ -107,7 +106,6 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | @radix-ui/react-use-controllable-state | 1.2.6 | MIT |
 | @radix-ui/react-use-effect-event | 0.0.5 | MIT |
 | @radix-ui/react-use-layout-effect | 1.1.4 | MIT |
-| @react-leaflet/core | 3.0.0 | Hippocratic-2.1 |
 | @rollup/plugin-commonjs | 28.0.1 | MIT |
 | @rollup/pluginutils | 5.4.0 | MIT |
 | @rollup/rollup-win32-x64-gnu | 4.63.0 | MIT |
@@ -193,8 +191,8 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | babel-plugin-react-compiler | 1.0.0 | MIT |
 | balanced-match | 4.0.4 | MIT |
 | baseline-browser-mapping | 2.11.19 | Apache-2.0 |
-| better-auth | 1.7.7 | MIT |
-| better-call | 1.4.0 | MIT |
+| better-auth | 1.7.16 | MIT |
+| better-call | 1.4.5 | MIT |
 | body-parser | 2.4.0 | MIT |
 | brace-expansion | 5.0.9 | MIT |
 | browserslist | 4.28.8 | MIT |
@@ -219,6 +217,7 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | convert-source-map | 2.0.0 | MIT |
 | cookie | 0.7.2 | MIT |
 | cookie-signature | 1.2.2 | MIT |
+| core-js | 3.51.0 | MIT |
 | cors | 2.8.6 | MIT |
 | csstype | 3.2.3 | MIT |
 | date-fns | 4.4.0 | MIT |
@@ -244,13 +243,15 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | enhanced-resolve | 5.24.5 | MIT |
 | es-define-property | 1.0.1 | MIT |
 | es-errors | 1.3.0 | MIT |
+| es-hangul | 2.4.0 | MIT |
 | es-module-lexer | 2.3.2 | MIT |
 | es-object-atoms | 1.1.2 | MIT |
-| es-toolkit | 1.51.0 | MIT |
+| es-toolkit | 1.53.1 | MIT |
 | esbuild | 0.28.2 | MIT |
 | escalade | 3.2.0 | MIT |
 | escape-html | 1.0.3 | MIT |
 | eslint-scope | 5.1.1 | BSD-2-Clause |
+| esm-env | 1.2.2 | MIT |
 | esquery | 1.7.0 | BSD-3-Clause |
 | esrecurse | 4.3.0 | BSD-2-Clause |
 | estraverse | 4.3.0 | BSD-2-Clause |
@@ -269,6 +270,7 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | finalhandler | 2.1.1 | MIT |
 | find-up | 5.0.0 | MIT |
 | forwarded | 0.2.0 | MIT |
+| framer-motion | 15.0.3 | MIT |
 | fresh | 2.0.0 | MIT |
 | function-bind | 1.1.2 | MIT |
 | gensync | 1.0.0-beta.2 | MIT |
@@ -308,7 +310,6 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | json5 | 2.2.3 | MIT |
 | ky | 2.1.0 | MIT |
 | kysely | 0.29.5 | MIT |
-| leaflet | 1.9.4 | BSD-2-Clause |
 | load-esm | 1.0.3 | MIT |
 | loader-runner | 4.3.2 | MIT |
 | locate-path | 6.0.0 | MIT |
@@ -330,6 +331,9 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | minimatch | 10.2.6 | BlueOak-1.0.0 |
 | minipass | 7.1.3 | BlueOak-1.0.0 |
 | module-details-from-path | 1.0.4 | MIT |
+| motion | 15.0.3 | MIT |
+| motion-dom | 15.0.3 | MIT |
+| motion-utils | 15.0.0 | MIT |
 | ms | 2.1.3 | MIT |
 | msgpackr | 2.1.0 | MIT |
 | msgpackr-extract | 3.0.4 | MIT |
@@ -346,6 +350,7 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | node-gyp-build-optional-packages | 5.2.2 | MIT |
 | node-releases | 2.0.53 | MIT |
 | nprogress | 0.2.0 | MIT |
+| number-flow | 0.6.2 | MIT |
 | nuqs | 2.10.1 | MIT |
 | object-assign | 4.1.1 | MIT |
 | object-inspect | 1.13.4 | MIT |
@@ -378,7 +383,6 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | react-dom | 19.2.8 | MIT |
 | react-dropzone | 14.4.1 | MIT |
 | react-is | 16.13.1 | MIT |
-| react-leaflet | 5.0.0 | Hippocratic-2.1 |
 | react-remove-scroll | 2.7.2 | MIT |
 | react-remove-scroll-bar | 2.3.8 | MIT |
 | react-resizable-panels | 4.12.3 | MIT |

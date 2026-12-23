@@ -6,7 +6,7 @@ export type {
   OperationSuccess,
   PublicHttpOperation,
 } from "../../operation";
-export { auctionResourceSchema, type AuctionResource } from "./resource";
+export { auctionRebidSchema, auctionResourceSchema, type AuctionResource } from "./resource";
 export { auctionClassificationSchema, type AuctionClassification } from "../../../resources/procurement/classification";
 export { auctionLocationSchema, type AuctionLocation } from "../../../resources/procurement/location";
 export { auctionTermsSchema, type AuctionTerms } from "../../../resources/procurement/terms";
@@ -24,8 +24,14 @@ export {
   type AuctionParticipationObservation,
 } from "./participation.resource";
 export {
+  announcementChangeKindFilterSchema,
   bidStateFilterSchema,
+  closesHourSchema,
   DEFAULT_OPEN_AUCTION_LIMIT,
+  eligibilityUnknownFilterSchema,
+  OPEN_AUCTION_LIST_INCLUDES,
+  openAuctionFloorRateFilterSchema,
+  searchMatchSchema,
   itemsFilterSchema,
   itemUnknownFilterSchema,
   MAX_OPEN_AUCTION_LIMIT,
@@ -49,12 +55,16 @@ export {
 } from "./open-auction.resource";
 export {
   MAX_CALENDAR_WINDOW_DAYS,
+  OPEN_AUCTION_SUMMARY_INCLUDES,
   openAuctionSummaryQuerySchema,
   type OpenAuctionSummaryQuery,
 } from "./summarize-open-auctions.query";
 export {
+  MAX_FACET_CLOSING_DAYS,
+  openAuctionFacetsSchema,
   openAuctionSummaryV1ResponseSchema,
   type OpenAuctionCalendarDay,
+  type OpenAuctionFacets,
   type OpenAuctionFloorShare,
   type OpenAuctionItemCount,
   type OpenAuctionRegionCount,
@@ -70,3 +80,5 @@ export * from "./get-auction-bid-position.query";
 export * from "./get-auction-item-cells.query";
 export * from "./get-auction-item-cells.response";
 export * from "./item-cells.resource";
+export * from "./list-auction-rosters.operations";
+export * from "./list-auction-rosters.response";

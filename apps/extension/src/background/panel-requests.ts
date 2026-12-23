@@ -35,7 +35,7 @@ const panelRequestSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({
     type: z.literal('eatbid:open-site'),
-    page: z.enum(['login', 'setup', 'home']),
+    page: z.enum(['login', 'setup', 'account']),
     businessNumber: z.string().regex(/^[0-9]{10}$/u).optional(),
   }),
   // 사이트의 공고 상세와 넣을 공고 목록이다(#982). 공고는 우리 숫자 id로만 가리킨다 — 공고번호 글자를 주소에 싣지 않는다(AGENTS 2).
@@ -62,14 +62,19 @@ export interface PanelRequestHost {
   readonly tabs: { create(properties: { url: string }): Promise<unknown> };
 }
 
+/** `account`는 패널의 `사이트에서 로그아웃`이 연다. `/`는 누구에게나 랜딩이라 로그아웃 단추가 없어, 계정 메뉴가 있는 화면으로 보낸다(#1269). */
+const SITE_PAGE_PATHS = { login: '/login', setup: '/setup', account: '/account' } as const satisfies Record<
+  Extract<PanelRequest, { type: 'eatbid:open-site' }>['page'],
+  string
+>;
+
 /**
  * 사이트에서 여는 화면이다. 로그인은 사이트 로그인(Google)을 그대로 쓰고, 등록은 사이트 설정 화면에서만 한다 — 확장에는 등록 화면이
  * 없다(#270 결정). 등록 화면에 넘기는 사업자번호는 주소의 `#` 뒤에 둔다. `#` 뒤는 서버로 가지 않아 서버 로그·복귀 경로(`next`)에
  * 남지 않는다(ADR 0032 §9: 사업자번호를 query로 옮기지 않는다).
  */
 export function sitePageUrl(siteOrigin: string, request: Extract<PanelRequest, { type: 'eatbid:open-site' }>): string {
-  const path = request.page === 'login' ? '/login' : request.page === 'setup' ? '/setup' : '/';
-  const url = new URL(path, siteOrigin);
+  const url = new URL(SITE_PAGE_PATHS[request.page], siteOrigin);
   if (request.page === 'setup' && request.businessNumber !== undefined) url.hash = `business-number=${request.businessNumber}`;
   return url.toString();
 }

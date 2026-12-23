@@ -78,12 +78,11 @@
     소유한다. `/api/**`는 Nest ingress이며 Web-owned public handler는 별도 owner contract, non-`/api`
     prefix와 ingress rule 없이는 만들지 않는다. 이 경계를 검사하는 repository endpoint lint를 새 canonical operation과 같은 변경에서
     추가하고, baseline 예외를 넓혀 우회하지 않는다.
-20. **하나의 work item에는 한 명의 writing owner만 둔다.** 일의 원천은 이 저장소의 GitHub issue 하나다.
-    굵은 일은 issue를 먼저 만들고 가지를 `<type>/<N>-<slug>`(N은 issue 번호)로 만들며, 커밋에 `#N`을
-    남기고 `pnpm workflow:pr`이 PR 본문에 `Closes #N`을 넣는다. 한 issue·한 가지·한 worktree는 한 세션만
-    쓰고, 의도한 owned path는 issue에 남긴다. 다른 세션이 쓰는 worktree와 다른 writer의 issue는 read-only로
-    조사·review만 한다. 병렬 구현은 별도 issue·worktree에서 owned path가 겹치지 않을 때만 허용한다. 이 규칙은
-    잠금이 아니라 세션을 나누는 사람이 지킨다(ADR 0073).
+20. **세션 하나 = issue 하나 = PR 하나다.** 일의 원천은 GitHub issue 하나다. issue를 먼저 만들고 가지를
+    `<type>/<N>-<slug>`로, 커밋에는 `#N`을 적는다(N은 issue 번호). `pnpm workflow:pr`이 PR 본문에 `Closes #N`을 넣고
+    보드 카드를 `리뷰`로 옮긴다. 한 issue·가지·worktree는 한 세션만 쓰고 다른 세션의 것은 읽기만 한다. 병렬 구현은 고칠 경로를
+    issue에 적고 겹치지 않을 때만 하며, 같은 화면은 나누지 않는다. 로컬은 고친 부분만 시험하고 전체는 CI가 돌린다.
+    무거운 명령은 `pnpm heavy -- <명령>`으로, 개발 서버는 화면 하나에 하나만 띄운다(ADR 0073·0132).
 21. **이 저장소는 한국어 프로젝트이며 사람이 읽는 기본 언어는 한국어다.** 에이전트의 작업 계획·진행 보고와
     아키텍처·ADR·spec·plan·README, 이슈·PR·worklog, 코드의 이유 주석, 테스트명과 커밋 메시지는 한국어로
     작성한다. 코드 식별자, 라이브러리·프로토콜
@@ -125,8 +124,8 @@
   완료하며 check mode는 추적된 생성물을 다시 쓰지 않는다.
 - 커밋마다 pre-commit hook이 `pnpm architecture:check -- --changed`로 merge-base 대비 변경 경로에 해당하는
   검사만 병렬 실행한다. 전체 gate는 pull request의 CI가 실행하며 `--no-verify`로 건너뛴 커밋도 거기서 같은
-  판정을 받는다. 예외 ledger는 없고 기준 결정 규칙은 ADR 0042가 소유한다. 하나의 예외는 web 폴더 꼴·import 그래프·화면 토대·화면 글의
-  옛 위반 목록이다 — 지울 옛 화면을 옮기지 않으려고 두며, 줄어들기만 하고 새 항목을 더할 길이 없다(ADR 0075, #240).
+  판정을 받는다. 예외 ledger는 없고 기준 결정 규칙은 ADR 0042가 소유한다. 예외는 web 폴더 꼴·import 그래프·화면 토대·화면 글과 서버 기능 폴더·계층의
+  옛 위반 목록이다 — 줄어들기만 하고 새 항목을 더할 길이 없다(ADR 0075·0131, #240).
 - **`main`에 직접 push하지 않는다.** 서버가 거절한다. 작업이 끝나면 그 worktree에서 `pnpm workflow:pr`을
   실행해 pull request를 열고, CI가 초록이면 자동으로 병합된다. 병합 판정은 CI 하나가 하며 로컬 push
   게이트는 판정자가 아니다(ADR 0050).

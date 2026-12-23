@@ -71,7 +71,7 @@ export function tableRows(block) {
 export function reviewerProblems({ fields, section, roundsLabel }) {
   const problems = [];
   if (!meaningful(fields.get("리뷰어"))) {
-    problems.push("`리뷰어` 줄이 비었습니다. 화면을 만든 쪽이 아닌 새 세션·서브에이전트를 적으세요.");
+    problems.push("`리뷰어` 줄이 비었습니다. 이 변경을 구현하지 않은 새 세션·서브에이전트를 적으세요.");
   }
   const rounds = Number.parseInt(String(fields.get(roundsLabel) ?? "").match(/\d+/u)?.[0] ?? "", 10);
   if (!(rounds >= 1)) problems.push(`\`${roundsLabel}\` 줄에 1 이상의 회차를 적으세요.`);

@@ -5,7 +5,7 @@ import path from "node:path";
 
 function git(cwd, args, fallback = "") {
   try {
-    return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
+    return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", windowsHide: true }).trim();
   } catch {
     return fallback;
   }

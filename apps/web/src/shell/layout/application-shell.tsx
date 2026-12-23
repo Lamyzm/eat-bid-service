@@ -1,4 +1,5 @@
 /** @module 책임: 위 머리·화면이 주입하는 보조 패널 자리·바닥글을 단일 main landmark의 공통 workspace shell로 조립한다. */
+import type { BrandDestination } from './brand-link';
 import type { NavGroup } from './nav-config';
 import { SiteFooter } from './site-footer';
 import { TopBar } from './top-bar';
@@ -7,6 +8,8 @@ import './workspace-layout.css';
 
 interface ApplicationShellProps {
   readonly children: React.ReactNode;
+  /** 로고가 여는 곳이다. 넘기지 않으면 대시보드다. */
+  readonly brandTo?: BrandDestination;
   /** session store를 읽는 계정 자리는 shell이 아니라 상위 layout이 위 머리 오른쪽에 주입한다(ADR 0023, ADR 0032 §1). */
   readonly account?: React.ReactNode;
   /** 운영자 메뉴를 그릴지는 세션이 답하므로, 그 판정을 하는 문을 같은 방식으로 주입받는다. */
@@ -21,6 +24,7 @@ interface ApplicationShellProps {
  */
 export function ApplicationShell({
   children,
+  brandTo,
   account,
   operatorGate,
   search
@@ -34,7 +38,7 @@ export function ApplicationShell({
         본문으로 건너뛰기
       </a>
       <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
-        <TopBar account={account} operatorGate={operatorGate} search={search} />
+        <TopBar brandTo={brandTo} account={account} operatorGate={operatorGate} search={search} />
         <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-15 outline-none'>
           <div data-slot='workspace-columns'>
             <div data-slot='workspace-page'>{children}</div>

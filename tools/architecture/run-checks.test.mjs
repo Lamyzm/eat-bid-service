@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CHECKS, parseArguments, runChecks, selectChecks } from "./run-checks.mjs";
+import { CHECKS, LOCAL_JOBS_LIMIT, parseArguments, resolveJobs, runChecks, selectChecks } from "./run-checks.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 const driver = path.join(repositoryRoot, "tools", "architecture", "run-checks.mjs");
@@ -44,6 +44,19 @@ test("인자 해석은 pnpm이 넘기는 리터럴 --를 무시하고 알 수 �
   assert.throws(() => parseArguments(["--changed", "--base"]), /--base 옵션에는 값이 필요/u);
   assert.throws(() => parseArguments(["--base", "--changed"]), /--base 옵션에는 값이 필요/u);
   assert.throws(() => parseArguments(["--only"]), /--only 옵션에는 값이 필요/u);
+});
+
+test("동시 실행 수는 로컬에서 4개로 막고 CI에서는 코어를 다 쓰며 --jobs가 늘 이긴다", () => {
+  const machine = { requested: undefined, checkCount: 28, parallelism: 12 };
+  assert.equal(LOCAL_JOBS_LIMIT, 4);
+  assert.equal(resolveJobs({ ...machine, ci: false }), 4);
+  assert.equal(resolveJobs({ ...machine, ci: true }), 12);
+  assert.equal(resolveJobs({ ...machine, requested: 8, ci: false }), 8);
+  assert.equal(resolveJobs({ ...machine, requested: 1, ci: true }), 1);
+  // 검사 수나 코어 수가 상한보다 적으면 그만큼만 쓰고, 고른 검사가 없어도 0이 되지 않는다.
+  assert.equal(resolveJobs({ ...machine, checkCount: 2, ci: false }), 2);
+  assert.equal(resolveJobs({ ...machine, parallelism: 2, ci: false }), 2);
+  assert.equal(resolveJobs({ ...machine, checkCount: 0, ci: false }), 1);
 });
 
 test("변경 경로는 scope가 닿는 검사만 고르고 검사 도구가 바뀌면 전부 고른다", () => {
@@ -94,6 +107,7 @@ test("변경 경로는 scope가 닿는 검사만 고르고 검사 도구가 바�
     "region-vocabulary",
     "semantic-values",
     "server-boundaries",
+    "server-layers",
   ]);
   // 저장소 루트 README.md는 문서 지도의 대상이 아니라 어떤 검사도 고르지 않는다.
   // 계약 생성물이 바뀌면 생성물 drift와 응답 key 배포 호환을 함께 본다.

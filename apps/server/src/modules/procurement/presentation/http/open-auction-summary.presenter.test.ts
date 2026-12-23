@@ -193,4 +193,34 @@ describe("열린 공고 요약 presenter", () => {
     expect(response.tabs.openedToday).toBe(3);
     expect(response.announcedUnobservedCount).toBe(4);
   });
+
+  test("칩·막대 수(facets)는 물은 요청에만 싣고 묻지 않으면 key가 없다(#1246)", () => {
+    expect(Object.keys(toOpenAuctionSummaryResponse({ query, summary }))).not.toContain("facets");
+    const area = { codeValueId: 9101n, code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" };
+    const sido = { codeValueId: 9100n, code: "15000", scheme: "eat:eligibility-area", label: "경남/전체" };
+    const response = toOpenAuctionSummaryResponse({
+      query: { ...query, floorRateFilter: "90", facets: { day: "2026-09-14", areaCodeValueIds: [9101n] } },
+      summary: {
+        ...summary,
+        facets: {
+          floorRates: [{ floorRate: "90", count: 9 }, { floorRate: "88", count: 2 }],
+          floorRateUnobserved: 0,
+          changeKinds: [{ changeKind: "rebid", count: 1 }, { changeKind: "amended", count: 0 }],
+          announcedToday: 3,
+          closingDays: [{ day: "2026-09-14", count: 2 }],
+          closingUnobserved: 1,
+          closingHours: { day: "2026-09-14", counts: Array.from({ length: 24 }, (_, hour) => (hour === 11 ? 2 : 0)) },
+          eligibilitySidos: [{ sido, shapeKeys: ["south-gyeongsang"], count: 4 }],
+          eligibilityAreas: [{ area, count: 3 }],
+          eligibilityUnobserved: 2,
+          areaSetCount: 5,
+          items: summary.itemCounts,
+          itemUnobserved: 2,
+        },
+      },
+    });
+    expect(openAuctionSummaryV1ResponseSchema.parse(response)).toEqual(response);
+    expect(response.facets?.eligibilityAreas).toEqual([{ area: { ...area, codeValueId: "9101" }, count: 3 }]);
+    expect(response.facets?.closingHours.counts).toHaveLength(24);
+  });
 });
