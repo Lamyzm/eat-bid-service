@@ -143,7 +143,7 @@ Web과 확장에 부르는 코드가 없는 endpoint는 16개다(계약 객체 �
 | `floor-line` | 4 | 13 | 2026-12-16 #928이 `/floor`를 걷었다 |
 | `bid-review` | 1 | 8 | 2026-12-08 #311이 성적 화면을 공고 장부 위에 새로 지었다 |
 | `area-analysis` | 1 | 4 | 2026-12-16 #928 |
-| `operator-number-link` | 5 | 5 | 처음부터 화면이 없다(#399). 운영자가 직접 부르는 명령인지 확인이 필요하다 |
+| `operator-number-link` | 5 | 5 | 처음부터 화면이 없는 운영 명령이다(#399). 같은 사업자번호를 여러 계정이 등록했을 때 값을 받을 계정을 정한다. #473부터 값 판정이 읽지 않고, ADR 0089가 다시 막을 때의 설계로 남겼다 |
 | getMyOrganizationRecord | 1 | `organization-detail`에 포함 | 화면이 붙은 적이 없다 |
 
 두 기능 이상이 쓰는 파일은 154개이고 개념으로 묶으면 `shared/value`(값 고르기와 표시 장부, 62), `shared/area`(24), `shared/auction-ledger`(18),

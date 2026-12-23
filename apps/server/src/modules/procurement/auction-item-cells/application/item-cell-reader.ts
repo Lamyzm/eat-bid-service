@@ -6,8 +6,8 @@
  */
 import type { BidRate, Money, Temporal } from "@eatbid/domain";
 
-import type { EligibilityAreaRecord } from "./area-analysis-reader";
-import type { MartBuildLineage } from "./mart-build-lineage";
+import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
+import type { MartBuildLineage } from "../../application/mart-build-lineage";
 
 /**
  * 품목 원자 집합이다. `codeValueIds`는 오름차순 정렬된 정체성이고 `atoms`는 같은 순서의 원자 글자(코드)다. 원자 글자는 표시와 wire

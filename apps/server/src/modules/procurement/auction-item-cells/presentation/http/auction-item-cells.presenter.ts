@@ -7,8 +7,8 @@ import {
   type ItemCellItems,
 } from "@eatbid/contracts";
 
-import { bidRateWire, bigintText, martBuildLineageWire } from "../../../../platform/http/wire";
-import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
+import { bidRateWire, bigintText, martBuildLineageWire } from "../../../../../platform/http/wire";
+import type { EligibilityAreaRecord } from "../../../application/area-analysis-reader";
 import type { AuctionItemCellsResult } from "../../application/find-auction-item-cells";
 import type { ItemCellCountsRecord, ItemSetRecord } from "../../application/item-cell-reader";
 
