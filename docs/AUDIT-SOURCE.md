@@ -399,7 +399,7 @@ ds_pList ds_compList ds_areaList ds_schList ds_eftInfo ds_agreFee ds_elsgnCn ds_
 | | `SHIPPER_NM` (ds_bidList) | 5,176 | — | — | **가장 거칠다** | O |
 | | `FRST_RGTR_ID` (ds_bidList) | 6,281 | 0 | 648 | **투찰자 로그인 계정**이지 업체가 아니다. 업체보다 많다 | X |
 | | `SPLR_CNPT_CD` (ds_compList) | 560 | 0 | 33 | `SHIPPER_CD`와 같은 값 공간(95.0% 존재) | X |
-| | `BRNO` (ds_compList) | 556 | 0 | 29 | **⚠ 하이픈 있음(`435-81-02014`).** `ds_bidList.BIZ_NO`는 하이픈 없음 → **문자열 그대로 조인하면 0% 매칭** | X |
+| | `BRNO` (ds_compList) | 556 | 0 | 29 | **⚠ 하이픈 있음(`900-00-00054`).** `ds_bidList.BIZ_NO`는 하이픈 없음 → **문자열 그대로 조인하면 0% 매칭** | X |
 | **품목** | `MAIN_ITEM_NM` (ds_mainItemlist) / `MAIN_ITEMS` (ds_info) | 98 조합 → **원자 8종** | — | — | **코드가 없다.** §10.3 | O |
 | | `ITEM_GB_NM` (schList·공동구매) | 114 / 72 조합 → **같은 원자 8종** | — | — | 같은 어휘, 코드 없음 | X |
 | | `MLFD_CLASS_CD` (ds_itemList) | 78 | **65** | **266** | **양방향 깨진다. 코드가 아니다** | O ⚠ |
