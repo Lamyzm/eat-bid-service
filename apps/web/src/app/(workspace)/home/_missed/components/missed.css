@@ -31,7 +31,7 @@
     [data-slot='method-table'] {
       min-height: 0;
       flex-shrink: 1;
-      margin-bottom: -0.75rem;
+      margin-block: -0.5rem -1rem;
       overflow-y: auto;
       overscroll-behavior: contain;
     }
@@ -44,7 +44,7 @@
       display: block;
     }
   }
-  @container tile-side (height >= 22rem) {
+  @container tile-side (height >= 25rem) {
     [data-slot='pair-bars'] {
       display: flex;
     }
@@ -68,8 +68,8 @@
       gap: 0.125rem;
     }
   }
-  /* 방식마다 설명이 서지만 막대 자리가 모자란 높이(노트북)다. 큰 숫자를 조금 줄여 막대에 준다. */
-  @container tile-side (28.5rem <= height < 34rem) {
+  /* 막대 자리가 모자란 높이(노트북)다. 큰 숫자를 조금 줄여 막대에 준다. */
+  @container tile-side (16rem <= height < 34rem) {
     [data-slot='missed-total'] [data-slot='tile-number'] {
       font-size: 3.25rem;
     }

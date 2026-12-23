@@ -266,7 +266,9 @@ test.describe('빈 상황', () => {
   test('크롬 확장을 연결하지 않은 계정은 오늘 나온 결과를 세고 확장을 연결하라고 안내한다', async ({
     page
   }) => {
-    const today = sourceOf(10, 'off').filter((auction) => auction.day === '2026-12-23');
+    const today = sourceOf(10, 'off').filter(
+      ({ day, stage }) => day === '2026-12-23' && stage !== 'roster-pending'
+    );
     await openHome(page, { account: '10-off' });
     const clock = frame(page, 'clock');
     await expect(clock).toContainText('오늘 내 결과');

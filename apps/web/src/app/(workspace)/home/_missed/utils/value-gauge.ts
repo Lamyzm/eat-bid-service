@@ -6,6 +6,7 @@
 import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
 
 import { compareDecimals, decimalDifference } from '@/shared/lib/decimal-sum';
+import { shownBidValue, shownValue } from '@/shared/lib/number-format';
 
 export type GaugeTone = 'winning' | 'mine' | 'floor' | 'eatbid';
 /** 이름표가 표지에서 어느 쪽으로 펼쳐지는가다. */
@@ -205,17 +206,25 @@ export function wholeWon(amount: string): string {
   return amount.split('.')[0] ?? amount;
 }
 
-/** 하한보다 얼마나 높고 낙찰값보다 얼마나 낮은 값인가다(%p, 부호 없음). 견줄 값을 모르면 null이다. */
+/**
+ * 하한보다 얼마나 높고 낙찰값보다 얼마나 낮은 값인가다(%p, 부호 없음). 견줄 값을 모르면 null이다. eatbid 값은 셋째 자리에서 버리고 나머지는 반올림해
+ * 보이므로, 화면에 보이는 값끼리 뺀다 — 원래 값끼리 빼면 `90.876`과 `90.869` 옆에 `0.006%p`가 선다.
+ */
 export interface ValueGaps {
   readonly aboveFloor: string | null;
   readonly belowWinning: string | null;
 }
 
 export function valueGaps(auction: ValueMethodMissedAuctionWire): ValueGaps {
-  const value = auction.methodValue.rate.value;
+  const value = shownBidValue(auction.methodValue.rate.value);
   return {
-    aboveFloor: auction.floor === null ? null : decimalDifference(value, auction.floor.rate.value),
+    aboveFloor:
+      auction.floor === null
+        ? null
+        : decimalDifference(value, shownValue(auction.floor.rate.value)),
     belowWinning:
-      auction.winning === null ? null : decimalDifference(auction.winning.rate.value, value)
+      auction.winning === null
+        ? null
+        : decimalDifference(shownValue(auction.winning.rate.value), value)
   };
 }

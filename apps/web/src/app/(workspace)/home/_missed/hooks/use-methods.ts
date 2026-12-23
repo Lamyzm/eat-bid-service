@@ -45,7 +45,9 @@ export interface MethodsRead {
    * 하나도 없으면 null이다.
    */
   readonly response: MyValueMethodWinsV1Response | null;
-  /** 고른 방식의 값이면 낙찰인 공고다. */
+  /** 사업장을 바꿔 네 방식의 숫자를 새로 읽는 중이다. 방식만 바꿀 때는 숫자가 이미 맞아 거짓이다. */
+  readonly refreshing: boolean;
+  /** 고른 방식의 값이면 낙찰인 공고다. 새로 읽는 동안에는 앞의 목록이 남고 `refreshing`이 참이다. */
   readonly listed: ReadState<MethodAuctions>;
 }
 
@@ -72,6 +74,7 @@ export function useMethods(method: ValueMethod): MethodsRead {
     );
     return {
       response,
+      refreshing: false,
       listed:
         query.isError || data !== undefined
           ? { kind: 'failed', retry: () => void query.refetch() }
@@ -80,10 +83,10 @@ export function useMethods(method: ValueMethod): MethodsRead {
   }
   return {
     response: read.response,
+    refreshing: query.isPlaceholderData && read.method === method,
     listed: {
       kind: 'ready',
-      // 방식만 바꾸는 동안에는 흐리지 않는다. 왼쪽 숫자는 네 방식이 한 응답에 있어 이미 맞고, 오른쪽 목록은 제목이 어느 방식인지 말한다.
-      refreshing: query.isPlaceholderData && read.method === method,
+      refreshing: query.isPlaceholderData,
       value: {
         method: read.method,
         total: read.total,

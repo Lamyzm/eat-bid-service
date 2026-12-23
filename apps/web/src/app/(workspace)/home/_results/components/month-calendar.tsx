@@ -132,7 +132,7 @@ function DayCell({
             {date}
             {news === null ? null : (
               <>
-                <NewDot />
+                <NewDot slot='calendar-day-dot' />
                 <span data-slot='calendar-day-news' className='text-brand-strong'>
                   {newCountText(news)}
                 </span>
@@ -145,22 +145,32 @@ function DayCell({
             </span>
           )}
         </span>
-        {figures === null ? null : <DayFigures figures={figures} />}
+        {figures === null ? null : <DayFigures figures={figures} fresh={news !== null} />}
       </span>
     </Button>
   );
 }
 
 /** 그날의 건수와 결과 비율이다. 결과가 정해진 공고가 하나도 없으면 넣은 공고 수를 흐리게 쓰고, 자리가 넉넉할 때 어떤 상태인지 글로 말한다. */
-function DayFigures({ figures }: { readonly figures: ResultFigures }) {
+function DayFigures({
+  figures,
+  fresh
+}: {
+  readonly figures: ResultFigures;
+  readonly fresh: boolean;
+}) {
   const opened = openedCount(figures);
   return (
     <>
       <span
         data-slot='calendar-day-count'
-        className={cn('font-extrabold tracking-tight', opened === 0 && 'text-ink-3')}
+        className={cn(
+          'flex items-center justify-between font-extrabold tracking-tight',
+          opened === 0 && 'text-ink-3'
+        )}
       >
         {formatCount(opened === 0 ? figures.entered : opened)}
+        {fresh ? <NewDot slot='calendar-day-count-dot' /> : null}
       </span>
       {opened === 0 ? (
         <span data-slot='calendar-day-state' className='truncate text-table font-medium text-ink-3'>

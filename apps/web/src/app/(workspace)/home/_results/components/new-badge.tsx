@@ -10,7 +10,9 @@ export function NewBadge({ news = { count: null } }: { readonly news?: NewCount 
   );
 }
 
-/** 점의 뜻은 달력 위의 `새 결과 N건`이 말한다. */
-export function NewDot() {
-  return <span aria-hidden className='size-2 shrink-0 rounded-full bg-brand-strong' />;
+/** 점의 뜻은 달력 위의 `새 결과 N건`이 말한다. `slot`은 달력 칸의 폭에 따라 어느 줄의 점을 보일지 css가 고르는 이름이라, 보이는 방식(display)을 여기서 정하지 않는다. */
+export function NewDot({ slot }: { readonly slot?: string }) {
+  return (
+    <span aria-hidden data-slot={slot} className='size-2 shrink-0 rounded-full bg-brand-strong' />
+  );
 }

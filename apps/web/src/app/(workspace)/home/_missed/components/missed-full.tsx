@@ -32,11 +32,11 @@ type ReplayWins = Extract<MyHomeV2Response['replayWins'], { kind: 'counted' }>;
 export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
   const [method, setMethod] = useState<ValueMethod>('selected');
   const prepare = usePrepareMethod();
-  const { response, listed } = useMethods(method);
+  const { response, refreshing, listed } = useMethods(method);
   const shown = shownFigures(wins, response, method);
   return (
     <TileFull>
-      <Refreshing active={listed.kind === 'ready' && listed.refreshing}>
+      <Refreshing active={refreshing}>
         <TileSide description={<HowCounted shown={shown} />}>
           <MissedTotal figures={shown.figures} />
           <PairBars bars={pairBars(shown.months)} method={shown.method} />
@@ -52,6 +52,8 @@ export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
             <MethodTableSkeleton figures={wins.figures} />
           ) : null}
         </TileSide>
+      </Refreshing>
+      <Refreshing active={listed.kind === 'ready' && listed.refreshing}>
         <MethodSheet listed={listed} />
       </Refreshing>
     </TileFull>

@@ -234,7 +234,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       .filter({ has: page.locator(`a[href="/auctions/${notice.auctionId}"]`) });
     for (const { rate, values } of notice.bids)
       await expect(line).toContainText(
-        new RegExp(`${percent(rate)}eatbid ${percent(values.k2!).slice(0, -2)}\\d%`)
+        new RegExp(`${percent(rate)}eatbid 값 ${percent(values.k2!).slice(0, -2)}\\d%`)
       );
 
     await line.scrollIntoViewIfNeeded();
@@ -285,9 +285,12 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       3
     );
     await page.getByRole('button', { name: '내 사업장 7곳 더 보기' }).click();
-    await expect(rest.getByRole('listitem')).toHaveCount(7);
+    await expect(rest.getByText(/^\d+건$/)).toHaveCount(7);
     await expect(rest).toBeInViewport();
-    await page.getByRole('button', { name: '접기' }).click();
+    const fold = rest.getByRole('button', { name: '접기' });
+    await expect(fold).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(rest).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '내 사업장 7곳 더 보기' })).toBeFocused();
   });
 });
