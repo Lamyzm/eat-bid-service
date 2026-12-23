@@ -7,7 +7,7 @@
 export const LANDING_PATH = '/';
 
 /**
- * 글과 구역은 `/`와 같고 단추만 `내 홈으로`인 화면이다. 주소창에는 나오지 않는다 — `next.config`가 `/` 요청을 이 화면으로 넘기고, 직접 열면
+ * `/`와 같은 랜딩인데 시작 단추가 `내 홈으로`이고 끝 구역에 신청 안내가 없는 화면이다. 주소창에는 나오지 않는다 — `next.config`가 `/` 요청을 이 화면으로 넘기고, 직접 열면
  * 게이트가 `/`로 보낸다.
  */
 export const SIGNED_IN_LANDING_PATH = '/landing-signed-in';

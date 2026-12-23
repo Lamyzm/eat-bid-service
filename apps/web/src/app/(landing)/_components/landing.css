@@ -1243,6 +1243,11 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
   font-size: 19px;
   margin: 16px 0 30px;
 }
+/* 시안에 없는 규칙. 로그인한 사람의 끝 구역에는 위 신청 안내가 없다(#1269). 안내가 한 줄일 때의 위 여백 + 줄 높이(상속 1.5) + 아래 여백만큼
+   단추를 내려, 제목과 단추가 처음 온 사람의 랜딩과 같은 자리에 선다. 위 수치를 바꾸면 여기도 바꾼다. */
+[data-shell-width='landing'] .daily .end h2 + .btn {
+  margin-top: calc(16px + 19px * 1.5 + 30px);
+}
 [data-shell-width='landing'] .three {
   position: relative;
   display: grid;
@@ -1912,12 +1917,6 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
 [data-shell-width='landing'] .otx h1,
 [data-shell-width='landing'] .otx .ln {
   white-space: nowrap;
-}
-
-/* 로그인한 사람의 끝 구역에는 신청 안내 한 줄이 없다(#1269). 그 줄의 위 여백 + 줄 높이 + 아래 여백만큼 단추를 내려, 제목과 단추가 처음 온
-   사람의 랜딩과 같은 자리에 선다. */
-[data-shell-width='landing'] .daily .end h2 + .btn {
-  margin-top: calc(16px + 19px * 1.5 + 30px);
 }
 
 /* 그림·글 묶음 안 숫자 */

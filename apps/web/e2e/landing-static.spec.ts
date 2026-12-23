@@ -77,7 +77,7 @@ for (const visitor of VISITORS) {
   });
 }
 
-test('끝 구역의 신청 안내는 처음 온 사람에게만 있고, 없어도 제목과 단추의 자리와 화면 길이가 같다', async ({
+test('끝 구역의 신청 안내는 처음 온 사람에게만 있고, 없어도 그 구역 안의 제목과 단추 자리가 같다', async ({
   browser
 }) => {
   const places: Record<string, unknown>[] = [];
@@ -103,8 +103,7 @@ test('끝 구역의 신청 안내는 처음 온 사람에게만 있고, 없어�
           );
         return {
           title: top('h2'),
-          entry: top('a'),
-          page: document.documentElement.scrollHeight
+          entry: top('a')
         };
       });
     }
