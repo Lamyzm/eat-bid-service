@@ -18,7 +18,7 @@ from .conftest import MigratedDatabase, PipelineServices
 
 BUILD_SHA = "3" * 64
 FINGERPRINT = "4" * 64
-# 봉인한 회차의 관측 시각이다. 끊긴 회차는 이보다 앞선 시각으로 만든다.
+# 봉인한 회차가 만들어진 시각이다. 끊긴 회차는 이보다 앞선 시각으로 만든다.
 SEALED_AS_OF = datetime(2026, 9, 1, 12, tzinfo=UTC)
 NOW = SEALED_AS_OF + timedelta(minutes=5)
 
@@ -43,29 +43,20 @@ class _회차표:
     ) -> tuple[UUID, UUID]:
         release_id, discovery_run_id, detail_run_id = uuid4(), uuid4(), uuid4()
         as_of = SEALED_AS_OF - ago
-        sealed = release_status == "sealed"
         with self._connection.transaction(), self._connection.cursor() as cursor:
+            # DB trigger가 release를 `planned`로만 받는다. 봉인할 회차도 구성원을 모두 적은 뒤에 봉인한다.
             cursor.execute(
                 """
                 insert into ingest.source_release
-                  (source_release_id, source, release_name, status, as_of, manifest_sha256, sealed_at)
-                values (%s, %s, %s, %s, %s, %s, %s)
+                  (source_release_id, source, release_name, status, as_of)
+                values (%s, %s, %s, 'planned', %s)
                 """,
-                (
-                    release_id,
-                    source or self.source,
-                    f"회차 {release_id}",
-                    release_status,
-                    as_of,
-                    uuid4().hex * 2 if sealed else None,
-                    NOW if sealed else None,
-                ),
+                (release_id, source or self.source, f"회차 {release_id}", as_of),
             )
             for run_id, status, category in (
                 (discovery_run_id, "validated", None),
                 (detail_run_id, run_status, run_category),
             ):
-                ended = status in ("failed", "validated")
                 cursor.execute(
                     """
                     insert into ingest.run
@@ -79,7 +70,7 @@ class _회차표:
                         status,
                         BUILD_SHA,
                         as_of,
-                        as_of if ended else None,
+                        as_of if status == "failed" else None,
                         category,
                     ),
                 )
@@ -87,7 +78,29 @@ class _회차표:
                     "insert into ingest.source_release_run (source_release_id, run_id) values (%s, %s)",
                     (release_id, run_id),
                 )
+            if release_status == "sealed":
+                self._봉인한다(cursor, release_id)
         return release_id, detail_run_id
+
+    @staticmethod
+    def _봉인한다(cursor: psycopg.Cursor[tuple[object, ...]], release_id: UUID) -> None:
+        cursor.execute(
+            """
+            insert into ingest.source_release_dataset
+              (source_release_id, endpoint, dataset, record_type, parser_version, schema_fingerprint,
+               expected_count, observed_count, normalized_count, quarantined_count, required)
+            values (%s, 'bid-detail', 'eat-bid-detail', 'auction.v1', 'eat-v1', %s, 0, 0, 0, 0, true)
+            """,
+            (release_id, FINGERPRINT),
+        )
+        cursor.execute(
+            """
+            update ingest.source_release
+               set status = 'sealed', manifest_sha256 = %s, sealed_at = %s
+             where source_release_id = %s
+            """,
+            (uuid4().hex * 2, NOW, release_id),
+        )
 
     def 관측을_적는다(
         self, release_id: UUID, run_id: UUID, *, fetched_at: datetime
@@ -146,8 +159,15 @@ class _회차표:
                 (run_id, observation_id, attempted_at, FINGERPRINT),
             )
 
-    def 닫는다(self, sealed_release_id: UUID) -> tuple[UUID, ...]:
-        return self.repository.close_superseded_releases(sealed_release_id, now=NOW)
+    def 닫는다(
+        self, sealed_release_id: UUID, *, now: datetime = NOW
+    ) -> tuple[UUID, ...]:
+        return self.repository.close_superseded_releases(sealed_release_id, now=now)
+
+    def 잠금을_오래_기다리지_않는다(self) -> None:
+        """`skip locked`가 빠지면 시험이 끝없이 멈추지 않고 실패하게 한다. 연결은 시험마다 새로 연다."""
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            cursor.execute("set lock_timeout = '2s'")
 
     def 상태(self, release_id: UUID, run_id: UUID) -> tuple[object, ...]:
         with self._connection.transaction(), self._connection.cursor() as cursor:
@@ -211,6 +231,7 @@ def test_run이_이미_실패로_끝난_회차는_그_원인을_release에_옮�
 
 
 def test_다른_모드와_다른_소스와_더_늦은_회차는_닫지_않는다(회차표: _회차표) -> None:
+    """모든 회차가 30분 넘게 멎은 뒤에 닫는다. 그래야 모드, 소스, 시각 조건을 유휴 조건이 대신 막아 주지 않는다."""
     남는_회차 = [
         회차표.적는다("daily-reconcile", ago=timedelta(hours=1)),
         회차표.적는다("poll-results", ago=timedelta(hours=1)),
@@ -224,7 +245,7 @@ def test_다른_모드와_다른_소스와_더_늦은_회차는_닫지_않는다
         "poll-open", ago=timedelta(0), release_status="sealed", run_status="validated"
     )
 
-    assert 회차표.닫는다(봉인) == ()
+    assert 회차표.닫는다(봉인, now=NOW + timedelta(hours=6)) == ()
 
     assert [회차표.상태(*회차) for 회차 in 남는_회차] == [
         ("planned", None, "running", None)
@@ -285,6 +306,7 @@ def test_다른_연결이_잠근_회차는_기다리지_않고_다음_봉인에_
     봉인, _ = 회차표.적는다(
         "poll-open", ago=timedelta(0), release_status="sealed", run_status="validated"
     )
+    회차표.잠금을_오래_기다리지_않는다()
     with (
         migrated_db.connect() as 이어_가는_연결,
         이어_가는_연결.transaction(),

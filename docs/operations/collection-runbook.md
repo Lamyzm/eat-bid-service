@@ -233,8 +233,9 @@ mois:administrative-region`)을 한다.
 아무것도 발행되지 않았으므로 데이터가 깨진 상태는 아니다. 무엇을 할지는 죽은 pod의 exit code가 정한다.
 
 **정시 회차(`poll-open`, `poll-results`, `daily-reconcile`)는 대개 손대지 않아도 된다.** 같은 모드의 더 늦은 회차가 봉인되면
-그 `validate`가 30분 넘게 멎은 앞 회차를 닫는다(ADR 0135). 새 회차가 앞 회차의 변화를 모두 다시 받았기 때문이다. 원인이
-코드나 설정이면 닫힌 뒤에도 다음 회차가 같은 자리에서 죽으므로 아래 표의 원인 조치는 그대로 한다. 백필은 스스로 닫히지 않는다.
+그 `validate`가 30분 넘게 멎은 앞 회차를 닫는다(ADR 0135). 앞 회차가 받으려던 새 공고와 신호 변경을 새 회차가 다시 고르기
+때문이다. 원인이 코드나 설정이면 닫힌 뒤에도 다음 회차가 같은 자리에서 죽으므로 아래 표의 원인 조치는 그대로 한다. 닫힌 회차의
+`INTERRUPTED`에는 표의 exit 69와 64로 죽은 `capture`도 섞이므로, 원인은 범주가 아니라 pod의 exit code로 본다. 백필은 스스로 닫히지 않는다.
 닫힌 회차는 `validate` 로그의 `superseded-release-closed`나 다음 질의로 본다.
 
 ```sql
@@ -466,8 +467,8 @@ controller가 그 workflow를 처리하지도 않는다. annotation을 덮어써
 kubectl -n eatbid annotate wf <waiting-workflow> "eatbid.dev/nudge=$(Get-Date -Format o)" --overwrite
 `
 
-Pending이던 노드가 Running으로 바뀌고 파드가 뜨는지 확인한다. 남은 `planned` release는 §4.1로 확인하고
-§4.2 또는 §4.3으로 정리한다.
+Pending이던 노드가 Running으로 바뀌고 파드가 뜨는지 확인한다. 남은 `planned` release는 §4.1로 확인한다. 백필이면 §4.2 또는
+§4.3으로 정리하고, 정시 회차는 다음 회차가 닫으므로 그대로 둔다(§4, ADR 0135).
 
 **2단계로 안 풀리면 — 자물쇠 주인을 지우고 controller를 재시작한다 (2026-09-20 실측).**
 

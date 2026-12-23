@@ -501,7 +501,7 @@ exit category와 exit code:
 | `SOURCE_CONTRACT` | 76 | 재시도 금지 | 예 | schema/TOT_CNT/불변식 위반, 소진 후에도 남은 endpoint 5xx |
 | `DATA_QUARANTINED` | 65 | normalize chunk는 0으로 끝나고 `validate`가 이 category로 닫음 | 예 | 파싱 불가/미지원 코드 |
 | `CONFIGURATION` | 64 | 재시도 금지 | 아니오 | secret/endpoint/argument 오류 |
-| `INTERRUPTED` | 없음 | 운영자가 `fail-release`로 닫거나 다음 회차가 끊긴 정시 회차를 닫을 때(ADR 0135) | 예(받은 관측만) | OOM·중단·노드 유실로 결론 없이 끝난 실행 |
+| `INTERRUPTED` | 없음 | 운영자가 `fail-release`로 닫거나 다음 회차가 끊긴 정시 회차를 닫을 때(ADR 0135) | 예(받은 관측만) | OOM·중단·노드 유실로 결론 없이 끝난 실행. 다음 회차가 닫은 정시 회차에는 run이 열린 채 exit 69·64로 끝난 `capture`도 섞인다 |
 
 이 표의 category 이름은 프로세스 exit code와 `ingest.run.failure_category`·
 `ingest.source_release.failure_category`에 같은 문자열로 남으며, 권위는

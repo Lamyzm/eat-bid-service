@@ -11,7 +11,7 @@ import pytest
 from eatbid.composition import Application
 from eatbid.ingest.postgres_first_seen import PsycopgFirstSeenRecorder
 from eatbid.ingest.postgres_release_repository import PsycopgSourceReleaseRepository
-from eatbid.ingest.release_repository import ReleaseSealedError
+from eatbid.ingest.release_repository import ReleaseObservationMembershipError
 from eatbid.mart.eligibility_round import fill_eligibility_round
 from eatbid.mart.models import DEFAULT_REGION_SCHEME
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
@@ -417,7 +417,7 @@ def test_상세를_받다_끊긴_회차는_다음_회차의_검증이_닫고_더
         for event in map(json.loads, capsys.readouterr().err.splitlines())
     }
     assert ("superseded-release-closed", str(끊긴_회차.source_release_id)) in 닫힘
-    with pytest.raises(ReleaseSealedError):
+    with pytest.raises(ReleaseObservationMembershipError):
         _애플리케이션(pipeline_services, fetched_at=다음_시각).capture(
             SimpleNamespace(
                 source_release_id=끊긴_회차.source_release_id,
