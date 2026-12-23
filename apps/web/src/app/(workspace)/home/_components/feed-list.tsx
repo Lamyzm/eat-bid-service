@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useDeferredValue, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { arrivedSentence, LiveList, queuedText } from '@/capabilities/live-intake';
 import { formatCount } from '@/shared/lib/number-format';
@@ -16,6 +16,9 @@ import { useHeldRows } from '../_hooks/use-held-rows';
 import { useIntakeMarks } from '../_hooks/use-intake-marks';
 import { LANE_NOUN, type IntakeLane } from '../_utils/intake-mark';
 import './feed.css';
+
+/** 새 목록을 열 때 먼저 그리는 줄 수다. 2560×1305 창에서 처음 보이는 줄이 열다섯이다. */
+const FIRST_ROWS = 16;
 
 interface FeedListProps<Row> {
   readonly lane: IntakeLane;
@@ -79,32 +82,46 @@ export function FeedList<Row>({
       {held.shown.length === 0 ? (
         <p className='px-2.5 py-8 text-control text-ink-3'>{empty}</p>
       ) : (
-        <FromTop key={held.latest.scope}>
-          <LiveList
-            groups={[{ key: 'recent', hasHead: false, rows: held.shown }]}
-            rowKey={rowKey}
-            renderRow={renderRow}
-            label={label}
-            flash={flash}
-            focus={held.focus}
-            onReadingChange={onReadingChange}
-          />
-          {total > held.shown.length ? (
-            <p className='px-2.5 pt-4 pb-2 text-center text-label text-ink-3'>
-              최근 {formatCount(held.shown.length)}까지 보여요
-            </p>
-          ) : null}
-        </FromTop>
+        <NewList key={held.latest.scope} rows={held.shown}>
+          {(drawn) => (
+            <>
+              <LiveList
+                groups={[{ key: 'recent', hasHead: false, rows: drawn }]}
+                rowKey={rowKey}
+                renderRow={renderRow}
+                label={label}
+                flash={flash}
+                focus={held.focus}
+                onReadingChange={onReadingChange}
+              />
+              {drawn.length === held.shown.length && total > drawn.length ? (
+                <p className='px-2.5 pt-4 pb-2 text-center text-label text-ink-3'>
+                  최근 {formatCount(drawn.length)}까지 보여요
+                </p>
+              ) : null}
+            </>
+          )}
+        </NewList>
       )}
     </div>
   );
 }
 
-/** 새 목록은 자료 판의 맨 위부터 보인다. 앞 목록을 내려 둔 자리에서 시작하면 첫 줄을 놓친다. */
-function FromTop({ children }: { readonly children: ReactNode }) {
+/**
+ * 새 목록은 자료 판의 맨 위부터 보인다. 앞 목록을 내려 둔 자리에서 시작하면 첫 줄을 놓친다. 처음에는 눈에 보이는 줄만 그리고 나머지는 바로 이어 그려, 누른 뒤
+ * 60줄을 기다리지 않는다. 그 뒤에 온 새 줄은 미루지 않는다. 강조와 초점이 그 줄을 바로 찾는다.
+ */
+function NewList<Row>({
+  rows,
+  children
+}: {
+  readonly rows: readonly Row[];
+  readonly children: (drawn: readonly Row[]) => ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  const all = useDeferredValue(true, false);
   useLayoutEffect(() => {
     ref.current?.closest('[data-slot=tile-sheet-scroll]')?.scrollTo({ top: 0 });
   }, []);
-  return <div ref={ref}>{children}</div>;
+  return <div ref={ref}>{children(all ? rows : rows.slice(0, FIRST_ROWS))}</div>;
 }
