@@ -8,7 +8,6 @@ import { formatCount } from '@/shared/lib/number-format';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
 
 import { OpenedNoticeRow } from '@/app/(workspace)/home/_components/opened-notice-row';
-import { ValueTrackLegend } from '@/app/(workspace)/home/_components/value-track';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { WaitingNotice } from '@/app/(workspace)/home/_utils/notices';
 import { waitingColumns, type HourNote, type HourSheet as Sheet } from '../utils/hour-sheet';
@@ -22,17 +21,8 @@ export function HourSheet({ sheet, asOf }: { readonly sheet: Sheet; readonly asO
     sheet.groups.flatMap((group) => group.waiting),
     businesses.map((business) => business.businessId)
   );
-  const hasOpened = sheet.groups.some((group) => group.opened.length > 0);
   return (
-    <TileSheet
-      title={sheet.title}
-      description={
-        <>
-          <NoteText note={sheet.note} asOf={asOf} />
-          {hasOpened ? <ValueTrackLegend /> : null}
-        </>
-      }
-    >
+    <TileSheet title={sheet.title} description={<NoteText note={sheet.note} asOf={asOf} />}>
       {sheet.groups.map(({ time, count, opened, waiting }) => (
         <section key={time} aria-label={`${time} 개찰`}>
           {sheet.groups.length === 1 ? null : (

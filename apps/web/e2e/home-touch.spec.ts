@@ -131,6 +131,21 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
   });
 }
 
+test.describe('휴대폰에서 공고 줄 펴기', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
+  test('손가락으로 막대를 눌러도 줄이 펴지고 말풍선은 뜨지 않는다', async ({ page }) => {
+    await openHome(page, { search: '?open=results' });
+    const line = sheet(page)
+      .getByRole('listitem')
+      .filter({ has: page.locator('[data-tip]') })
+      .first();
+    await line.locator('[data-tip]').last().tap({ force: true });
+    await expect(line.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    await expect(line.getByRole('table')).toBeVisible();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
+  });
+});
+
 test('좁은 창에서도 달력의 날에 낙찰 건수가 보인다', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 750 });
   await openHome(page, { search: '?open=results' });

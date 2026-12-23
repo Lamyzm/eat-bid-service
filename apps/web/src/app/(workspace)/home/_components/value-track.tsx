@@ -1,9 +1,7 @@
 /**
- * @module 책임: 공고 하나의 하한·실제 낙찰·내 값·eatbid 값을 짧은 가로 줄 위에 점과 선으로 놓고, 그 색이 무엇인지 말하는 범례를 그린다. 값의 숫자는 줄
- * 위의 글이 말한다.
+ * @module 책임: 공고 하나의 하한·실제 낙찰·내 값·eatbid 값을 짧은 가로 줄 위에 점과 선으로 놓는다. 색마다의 뜻과 숫자는 줄 아래에서 같은 색 글이
+ * 말하므로 범례를 두지 않는다.
  */
-import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
-
 import type { TrackMark, TrackTone } from '../_utils/value-track';
 import { Mark, MarkTips } from './mark-tips';
 
@@ -19,7 +17,7 @@ const MARK: Readonly<Record<TrackTone, string>> = {
 export function ValueTrackLine({ marks }: { readonly marks: readonly TrackMark[] }) {
   const floor = marks.find((mark) => mark.tone === 'floor');
   return (
-    <MarkTips className='relative mt-1.5 h-6.5 overflow-hidden rounded-row bg-brand-weak'>
+    <MarkTips mouseOnly className='relative h-6.5 overflow-hidden rounded-row bg-brand-weak'>
       {floor === undefined ? null : (
         <span
           className='absolute inset-y-0 left-0 bg-line-2'
@@ -36,18 +34,5 @@ export function ValueTrackLine({ marks }: { readonly marks: readonly TrackMark[]
         />
       ))}
     </MarkTips>
-  );
-}
-
-export function ValueTrackLegend() {
-  return (
-    <TileLegend>
-      <LegendMark className='bg-line-2'>하한미달</LegendMark>
-      <LegendMark className='bg-tile-won'>실제 낙찰</LegendMark>
-      <LegendMark className='rounded-full bg-brand-strong'>내 값</LegendMark>
-      <LegendMark tone='teal' className='rounded-full bg-tile-mark'>
-        eatbid 값
-      </LegendMark>
-    </TileLegend>
   );
 }

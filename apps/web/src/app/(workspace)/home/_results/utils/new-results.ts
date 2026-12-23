@@ -51,27 +51,18 @@ export function newResultsOf(
   };
 }
 
-/** 하루나 한 달의 새 결과다. 수를 다 셀 수 없으면 `새 결과`라고만 한다. */
+/** 하루의 새 결과다. 수를 다 셀 수 없으면 `새 결과`라고만 한다. */
 export interface NewCount {
   readonly count: number | null;
 }
 
 export function newResultsOfDay(fresh: NewResults | null, day: string): NewCount | null {
-  return newCount(fresh, (each) => each === day);
-}
-
-export function newResultsOfMonth(fresh: NewResults | null, month: string): NewCount | null {
-  return newCount(fresh, (each) => each.startsWith(month));
+  const count = fresh?.days.get(day) ?? 0;
+  if (fresh === null || count === 0) return null;
+  return { count: fresh.complete ? count : null };
 }
 
 /** `새 결과 2건`, 수를 다 셀 수 없으면 `새 결과`다. */
 export function newCountText({ count }: NewCount): string {
   return count === null ? '새 결과' : `새 결과 ${formatCount(count)}`;
-}
-
-function newCount(fresh: NewResults | null, has: (day: string) => boolean): NewCount | null {
-  if (fresh === null) return null;
-  const count = [...fresh.days].reduce((sum, [day, each]) => (has(day) ? sum + each : sum), 0);
-  if (count === 0) return null;
-  return { count: fresh.complete ? count : null };
 }

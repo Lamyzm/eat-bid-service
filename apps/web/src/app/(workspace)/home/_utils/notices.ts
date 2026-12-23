@@ -39,7 +39,7 @@ export interface NoticeBid {
 export interface OpenedBid extends NoticeBid {
   /** 다시 계산한 eatbid 값이다. 값을 낼 수 없던 공고면 null이다. */
   readonly eatbidRate: string | null;
-  readonly won: boolean;
+  readonly result: NoticeResult;
 }
 
 export interface NoticeWinner {
@@ -121,7 +121,7 @@ export function openedNotices(rows: readonly OpenedRow[]): readonly OpenedNotice
           businessId,
           rate: own?.value?.rate.value ?? null,
           eatbidRate: replay?.state === 'value' ? replay.value.rate.value : null,
-          won: result === 'won'
+          result
         }))
         .toSorted(byRate),
       floorRate: group.flatMap((row) => row.floor?.rate.value ?? [])[0] ?? null,
@@ -176,6 +176,19 @@ export function eatbidOf(bids: readonly OpenedBid[]): NoticeEatbid {
   const [first, ...rest] = new Set(bids.map((bid) => bid.eatbidRate));
   if (rest.length > 0) return { kind: 'each' };
   return first == null ? { kind: 'none' } : { kind: 'one', rate: first };
+}
+
+/**
+ * 접은 줄에 보일 내 값 하나다. 사업장 여럿이 넣었으면 공고의 결과를 받은 사업장 가운데 낙찰값에 가장 가까운 값이라, 줄의 결과 표지와 값이 늘 같은 사업장의
+ * 것이다. 낙찰값을 모르면 가장 낮은 값이다.
+ */
+export function shownBidOf({ bids, result, winningRate }: OpenedNotice): OpenedBid | null {
+  const rated = bids.filter((bid) => bid.rate !== null);
+  const best = rated.filter((bid) => bid.result === result);
+  const candidates = [best, rated, bids].find((each) => each.length > 0) ?? [];
+  if (winningRate === null) return candidates[0] ?? null;
+  const distance = ({ rate }: OpenedBid) => Math.abs(Number(rate) - Number(winningRate));
+  return candidates.toSorted((left, right) => distance(left) - distance(right))[0] ?? null;
 }
 
 /** 결과가 좋은 공고부터, 같으면 개찰이 이른 공고부터다. */

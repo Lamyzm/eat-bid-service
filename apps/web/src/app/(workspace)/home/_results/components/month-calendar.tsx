@@ -130,14 +130,7 @@ function DayCell({
         <span data-slot='calendar-day-date' className='font-semibold text-tile-sub'>
           <span className='inline-flex items-center gap-1'>
             {date}
-            {news === null ? null : (
-              <>
-                <NewDot slot='calendar-day-dot' />
-                <span data-slot='calendar-day-news' className='text-brand-strong'>
-                  {newCountText(news)}
-                </span>
-              </>
-            )}
+            {news === null ? null : <NewDot slot='calendar-day-dot' />}
           </span>
           {figures === null || figures.won === 0 ? null : (
             <span data-slot='calendar-day-won' className='font-bold text-caution'>

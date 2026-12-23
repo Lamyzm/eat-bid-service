@@ -37,6 +37,9 @@ const calendarDay = (page: Page, day: string) =>
     name: new RegExp(`^${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 `)
   });
 
+/** 새 결과인 공고 옆의 점이다. 읽기 도구에는 `새 결과`로 읽힌다. */
+const newMarks = (page: Page) => sheet(page).getByText('새 결과', { exact: true });
+
 test.describe('새 결과', () => {
   test('다른 칸을 펼치는 것은 확인이 아니고, 이번 달 칸을 펼쳤다 닫으면 사라지며 칸은 움직이지 않는다', async ({
     page
@@ -53,7 +56,7 @@ test.describe('새 결과', () => {
 
     await toggle(page, 'results').click();
     await homeReady(page);
-    await expect(sheet(page).getByText(/^새 결과 \d+건$/)).toBeVisible();
+    await expect(newMarks(page)).not.toHaveCount(0);
     await page.keyboard.press('Escape');
     await settled(page);
     await expect(badge).toHaveCount(0);
@@ -63,21 +66,20 @@ test.describe('새 결과', () => {
     await expect(badge).toHaveCount(0);
   });
 
-  test('새 결과가 여러 날이면 가장 최근 날을 먼저 열고, 다른 날도 닫을 때까지 달력에 건수와 함께 남는다', async ({
+  test('새 결과가 여러 날이면 가장 최근 날을 먼저 열고, 다른 날도 닫을 때까지 달력과 공고 줄에 점으로 남는다', async ({
     page
   }) => {
     const days = [...recountNews(sourceOf(10), LAST_SEEN)];
     expect(days.length).toBeGreaterThan(1);
     await openHome(page, { account: freshAccount(), search: '?open=results' });
-    await expect(sheet(page).getByRole('heading')).toHaveText(
-      `12월 23일 수요일새 결과 ${items(days.at(-1)![1])}`
-    );
+    await expect(sheet(page).getByRole('heading')).toHaveText('12월 23일 수요일');
+    await expect(newMarks(page)).toHaveCount(days.at(-1)![1]);
     for (const [day, count] of days)
       await expect(calendarDay(page, day)).toHaveAccessibleName(
         new RegExp(`새 결과 ${items(count)}$`)
       );
     await calendarDay(page, days[0]![0]).click();
-    await expect(sheet(page).getByRole('heading')).toContainText(`새 결과 ${items(days[0]![1])}`);
+    await expect(newMarks(page)).toHaveCount(days[0]![1]);
     await expect(calendarDay(page, days.at(-1)![0])).toHaveAccessibleName(/새 결과 \d+건$/);
   });
 
@@ -92,8 +94,8 @@ test.describe('새 결과', () => {
     await expect(results).toContainText(`새 결과 ${items(total)}`);
     await toggle(page, 'results').click();
     await homeReady(page);
-    await expect(sheet(page).getByRole('heading')).toContainText(/^11월 30일/);
-    await expect(results).toContainText(`새 결과 ${items(total)}`);
+    await expect(sheet(page).getByRole('heading')).toHaveText(/^11월 30일/);
+    await expect(newMarks(page)).toHaveCount(days.at(-1)![1]);
     await page.getByRole('button', { name: '다음 달' }).click();
     await homeReady(page);
     await expect(sheet(page)).toContainText('이 달에는 넣은 공고가 없어요');
@@ -216,7 +218,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(sheet(page).getByRole('listitem')).toHaveCount(count);
   });
 
-  test('사업장 여럿이 넣은 공고는 사업장마다 넣은 값과 eatbid 값이 짝으로 서고, 줄 위의 점을 짚으면 이름과 값이 나온다', async ({
+  test('사업장 여럿이 넣은 공고는 내 값 하나만 보이고, 누르면 사업장마다 넣은 값과 eatbid 값, 공고로 가는 링크가 펴진다', async ({
     page
   }) => {
     const notice = sourceOf(10).find(
@@ -229,18 +231,37 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await openHome(page, { account: '10-quiet', search: '?open=results' });
     await calendarDay(page, notice.day).click();
     await homeReady(page);
+    const dot = ({ rate }: (typeof notice.bids)[number]) =>
+      page.locator(`[data-tip$=" ${percent(rate)}"]`);
+    const [first, second] = notice.bids as [
+      (typeof notice.bids)[number],
+      (typeof notice.bids)[number]
+    ];
     const line = sheet(page)
       .getByRole('listitem')
-      .filter({ has: page.locator(`a[href="/auctions/${notice.auctionId}"]`) });
-    for (const { rate, values } of notice.bids)
-      await expect(line).toContainText(
-        new RegExp(`${percent(rate)}eatbid 값 ${percent(values.k2!).slice(0, -2)}\\d%`)
-      );
+      .filter({ has: dot(first) })
+      .filter({ has: dot(second) });
+    const press = line.getByRole('button', {
+      name: new RegExp(`^${notice.school}.*내 사업장 2곳`)
+    });
+    await expect(press).toHaveAttribute('aria-expanded', 'false');
+    await expect(line).not.toContainText('eatbid');
+    await line.locator('[data-tip]').first().scrollIntoViewIfNeeded();
+    await line.locator(`[data-tip$=" ${percent(first.rate)}"]`).hover({ force: true });
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(percent(first.rate));
 
-    await line.scrollIntoViewIfNeeded();
-    const [{ rate }] = notice.bids as [(typeof notice.bids)[number]];
-    await line.locator(`[data-tip$=" ${percent(rate)}"]`).hover({ force: true });
-    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(percent(rate));
+    await press.click();
+    await expect(press).toHaveAttribute('aria-expanded', 'true');
+    for (const { rate, values } of notice.bids)
+      await expect(
+        line.getByRole('row', {
+          name: new RegExp(`${percent(rate)} ${percent(values.k2!).slice(0, -2)}\\d%$`)
+        })
+      ).toHaveCount(1);
+    await expect(line.getByRole('link', { name: `${notice.school} 공고 보기` })).toHaveAttribute(
+      'href',
+      `/auctions/${notice.auctionId}`
+    );
   });
 
   test('놓쳤지만 칸에서 공고를 누르면 값 자가 그 공고로 바뀌고, 아래 방향키로 다음 공고로 간다', async ({

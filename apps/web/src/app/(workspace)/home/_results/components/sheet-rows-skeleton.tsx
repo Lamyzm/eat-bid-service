@@ -5,10 +5,10 @@ export function SheetRowsSkeleton() {
   return (
     <div aria-busy='true' className='px-2.5'>
       {[0, 1, 2, 3, 4].map((row) => (
-        <div key={row} className='grid gap-1.5 border-b border-line py-2.75 last:border-0'>
+        <div key={row} className='grid gap-2 border-b border-line py-3 last:border-0'>
           <Skeleton className='h-6 w-2/5' />
-          <Skeleton className='h-5 w-3/5' />
           <Skeleton className='h-6.5 w-full' />
+          <Skeleton className='h-5 w-3/5' />
         </div>
       ))}
     </div>

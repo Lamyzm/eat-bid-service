@@ -197,8 +197,7 @@
     gap: 0.125rem;
     margin-top: 0.3125rem;
   }
-  [data-slot='calendar-day-state'],
-  [data-slot='calendar-day-news'] {
+  [data-slot='calendar-day-state'] {
     display: none;
   }
   /* 새 결과의 점은 날짜 옆에 선다. 날짜 줄에 `낙찰 N`까지 서지 못하는 폭이면 건수 줄 끝으로 간다. */
@@ -225,14 +224,6 @@
     }
     [data-slot='calendar-day-date'] {
       font-size: 1rem;
-    }
-    /* 날짜 줄에는 `낙찰 N`이 있어 새 결과 글은 그 아래 줄에 선다. */
-    [data-slot='calendar-day-news'] {
-      display: block;
-      position: absolute;
-      top: 2.25rem;
-      left: 0.875rem;
-      font-size: 0.875rem;
     }
     [data-slot='calendar-day-count'] {
       font-size: 1.875rem;

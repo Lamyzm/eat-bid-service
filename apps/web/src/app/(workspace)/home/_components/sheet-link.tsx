@@ -1,15 +1,15 @@
-/** @module 책임: 전국 칸의 자료 판에서 이어 볼 화면으로 가는 글 링크의 모습을 정한다. */
+/** @module 책임: 자료 판에서 이어 볼 화면으로 가는 글 링크의 모습을 정한다. */
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Icons } from '@/shared/ui/icons';
 
-export function SheetLink({
+export function SheetLink<Path extends string>({
   href,
   children
 }: {
-  readonly href: Route;
+  readonly href: Route<Path>;
   readonly children: ReactNode;
 }) {
   return (

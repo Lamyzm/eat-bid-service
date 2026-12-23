@@ -41,22 +41,27 @@ function pointedAt(ruler: Element, x: number): Pointed | null {
 }
 
 export function MarkTips({
+  mouseOnly = false,
   className,
   children
 }: {
+  /** 자를 품은 줄이 누르면 펴지는 단추다. 손가락으로 누른 것은 줄이 받고 말풍선은 마우스에만 띄운다. */
+  readonly mouseOnly?: boolean;
   readonly className: string;
   readonly children: ReactNode;
 }) {
   const [pointed, setPointed] = useState<Pointed | null>(null);
   const point = (event: PointerEvent<HTMLElement>) => {
+    if (mouseOnly && event.pointerType !== 'mouse') return;
     const next = pointedAt(event.currentTarget, event.clientX);
     setPointed((now) => (now?.anchor === next?.anchor ? now : next));
   };
   const close = () => setPointed(null);
   return (
-    <div
+    // 줄 단추 안에도 서므로 글 요소(`span`)로 둔다.
+    <span
       aria-hidden
-      className={className}
+      className={cn('block', className)}
       onPointerMove={point}
       onPointerDown={point}
       onPointerCancel={close}
@@ -80,7 +85,7 @@ export function MarkTips({
           </TooltipContent>
         </Tooltip>
       )}
-    </div>
+    </span>
   );
 }
 
