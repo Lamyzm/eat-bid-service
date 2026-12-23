@@ -9,6 +9,7 @@ import { relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
 import {
   byResultThenTime,
   openedNoticesOfHome,
+  resultSummary,
   waitingNoticesOfHome,
   type OpenedNotice,
   type WaitingNotice
@@ -50,19 +51,21 @@ function byTime<Notice extends { readonly openedAt: string }>(
   }));
 }
 
-function resultText({ auctionCount, resulted }: OpeningDay): string {
+/** 결과가 다 나왔으면 달력의 하루와 같은 요약을 쓴다. 확장을 연결하지 않은 계정은 결과가 나온 공고만 보이므로 늘 이 글이다. */
+function resultText(
+  { auctionCount, resulted }: OpeningDay,
+  opened: readonly OpenedNotice[]
+): string {
   if (resulted === 0) return '개찰은 끝났고 결과를 기다리고 있어요';
   if (resulted < auctionCount)
     return `${formatCount(auctionCount)} 중 ${formatCount(resulted)} 결과가 나왔어요`;
-  return auctionCount === 1
-    ? '결과가 나왔어요'
-    : `${formatCount(auctionCount)} 모두 결과가 나왔어요`;
+  return resultSummary((result) => opened.filter((notice) => notice.result === result).length);
 }
 
-/** 보이는 날에 남은 개찰이 있으면 그 시각을, 없으면 결과가 얼마나 나왔는지를 제목으로 쓴다. */
-function listHead(openingDay: OpeningDay, now: number): ListHead {
+/** 보이는 날에 남은 개찰이 있으면 그 시각을, 없으면 결과가 어떻게 나왔는지를 제목으로 쓴다. */
+function listHead(openingDay: OpeningDay, opened: readonly OpenedNotice[], now: number): ListHead {
   const next = nextOpening(openingDay, now);
-  if (next === null) return { title: resultText(openingDay), note: null };
+  if (next === null) return { title: resultText(openingDay, opened), note: null };
   const today = kstDateTextOf(now);
   const time = timeText(next.openedAt);
   if (next.day === today)
@@ -73,13 +76,14 @@ function listHead(openingDay: OpeningDay, now: number): ListHead {
   const later = `다음 개찰 ${relativeDay(next.day, today)} ${time}`;
   return next.day === openingDay.day
     ? { title: later, note: null }
-    : { title: resultText(openingDay), note: { kind: 'text', text: later } };
+    : { title: resultText(openingDay, opened), note: { kind: 'text', text: later } };
 }
 
 export function openingList(openingDay: OpeningDay, now: number): OpeningList {
+  const opened = openedNoticesOfHome(openingDay.rows);
   return {
-    head: listHead(openingDay, now),
-    opened: byTime(openedNoticesOfHome(openingDay.rows).toSorted(byResultThenTime)),
+    head: listHead(openingDay, opened, now),
+    opened: byTime(opened.toSorted(byResultThenTime)),
     waiting: byTime(waitingNoticesOfHome(openingDay.rows))
   };
 }

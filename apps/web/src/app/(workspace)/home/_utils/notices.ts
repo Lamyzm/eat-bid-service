@@ -7,6 +7,7 @@ import type { MyHomeRowWire } from '@eatbid/contracts/api/v2/me';
 
 import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { compareInstants } from '@/shared/lib/instant-clock';
+import { formatCount } from '@/shared/lib/number-format';
 
 export type NoticeResult = MyAuctionLedgerRowWire['result'];
 
@@ -28,6 +29,14 @@ export const RESULT_LABEL: Readonly<Record<NoticeResult, string>> = {
   unknown: '결과 모름',
   'roster-pending': '명단 나오기 전'
 };
+
+/** `낙찰 1건, 하한 위 3건, 하한미달 6건`. 좋은 결과부터 쓰고 0건인 결과는 뺀다. */
+export function resultSummary(countOf: (result: NoticeResult) => number): string {
+  return RESULT_ORDER.map((result) => [RESULT_LABEL[result], countOf(result)] as const)
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => `${label} ${formatCount(count)}`)
+    .join(', ');
+}
 
 export interface NoticeBid {
   readonly businessId: string;

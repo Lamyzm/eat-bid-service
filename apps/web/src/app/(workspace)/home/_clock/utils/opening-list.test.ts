@@ -92,13 +92,16 @@ describe('시계 펼침의 하루치 목록', () => {
     });
   });
 
-  test('오늘 개찰이 끝났으면 결과가 몇 건 나왔는지를 말하고, 다음 개찰은 날과 함께 아래에 쓴다', () => {
-    const titleOf = (auctionCount: number, resulted: number) =>
-      openingList(dayOf([], { auctionCount, resulted }), NOW).head.title;
-    expect(titleOf(3, 0)).toBe('개찰은 끝났고 결과를 기다리고 있어요');
-    expect(titleOf(3, 1)).toBe('3건 중 1건 결과가 나왔어요');
-    expect(titleOf(3, 3)).toBe('3건 모두 결과가 나왔어요');
-    expect(titleOf(1, 1)).toBe('결과가 나왔어요');
+  test('오늘 개찰이 끝났으면 결과가 몇 건 나왔는지, 다 나왔으면 어떤 결과인지 말하고 다음 개찰은 날과 함께 아래에 쓴다', () => {
+    const rows = [
+      openedRow({ auctionId: '1', state: { result: 'above-floor' } }),
+      openedRow({ auctionId: '2', state: { result: 'won' } }),
+      openedRow({ auctionId: '3', state: { result: 'above-floor' } })
+    ];
+    const titleOf = (resulted: number) => openingList(dayOf(rows, { resulted }), NOW).head.title;
+    expect(titleOf(0)).toBe('개찰은 끝났고 결과를 기다리고 있어요');
+    expect(titleOf(1)).toBe('3건 중 1건 결과가 나왔어요');
+    expect(titleOf(3)).toBe('낙찰 1건, 하한 위 2건');
     const tomorrow = { openedAt: '2026-11-24T00:00:00Z', day: '2026-11-24', auctionCount: 2 };
     expect(
       openingList({ ...dayOf([], { auctionCount: 1, resulted: 1 }), next: tomorrow }, NOW).head.note
