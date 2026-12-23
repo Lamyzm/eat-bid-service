@@ -338,6 +338,72 @@ test.describe('오늘 올라온 공고', () => {
     await expect(toggle(page, 'notices')).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('지역을 고른 뒤 목록을 못 읽어도 지역 고르기가 고른 이름을 말하고, 전국으로 돌아갈 수 있다', async ({
+    page
+  }) => {
+    await page.route('**/api/v1/intake/today*', async (route) => {
+      if (new URL(route.request().url()).searchParams.has('sido'))
+        await route.fulfill({ status: 503 });
+      else await route.fallback();
+    });
+    await openHome(page, { search: '?open=notices' });
+    const picker = sheet(page).getByRole('combobox', { name: '지역' });
+    await picker.click();
+    await page.getByRole('option', { name: '경기' }).click();
+    await expect(sheet(page).getByRole('button', { name: '다시 시도' })).toBeVisible({
+      timeout: 15_000
+    });
+    await expect(picker).toContainText('경기');
+
+    await picker.click();
+    await expect(page.getByRole('option', { name: '서울' })).toBeVisible();
+    await page.getByRole('option', { name: '전국' }).click();
+    await expect(title(page)).toHaveText(`최근 공고 ${items(NOTICE_SOURCE.length)}`);
+  });
+
+  test('보는 동안 고른 지역이 새 선택지에서 빠져도 그 이름이 남고, 이어서 고른 지역의 공고가 나온다', async ({
+    page
+  }) => {
+    let noticeBuild: string | null = null;
+    await page.route('**/api/v1/intake/status*', async (route) => {
+      const response = await route.fetch();
+      const status = await response.json();
+      if (noticeBuild !== null) status.visible.openAuctionBuildId = noticeBuild;
+      await route.fulfill({ response, json: status });
+    });
+    await page.route('**/api/v1/intake/today*', async (route) => {
+      if (noticeBuild === null) return await route.fallback();
+      const response = await route.fetch();
+      const today = await response.json();
+      today.bySido.sidos = today.bySido.sidos.filter(
+        ({ sido }: { readonly sido: { readonly label: string } }) => sido.label !== '경기'
+      );
+      await route.fulfill({ response, json: today });
+    });
+    const first = page.waitForResponse('**/api/v1/intake/status*');
+    await openHome(page, { search: '?open=notices' });
+    await first;
+    const picker = sheet(page).getByRole('combobox', { name: '지역' });
+    await picker.click();
+    await page.getByRole('option', { name: '경기' }).click();
+    await expect(title(page)).toHaveText(
+      `최근 공고 ${items(NOTICE_SOURCE.filter(inSido('경기')).length)}`
+    );
+
+    noticeBuild = '7002';
+    await lookAgain(page);
+    await picker.click();
+    // 새로 읽은 선택지에는 경기가 없다. 고른 이름이라 목록 끝에 남는다.
+    await expect(page.getByRole('option').last()).toHaveText('경기');
+    await expect(picker).toContainText('경기');
+
+    await page.getByRole('option', { name: '서울' }).click();
+    await expect(title(page)).toHaveText(
+      `최근 공고 ${items(NOTICE_SOURCE.filter(inSido('서울')).length)}`
+    );
+    await expect(picker).toContainText('서울');
+  });
+
   test('품목을 고르면 품목이 여럿인 줄도 고른 품목을 앞에 쓰고, 목록 끝에서 넣을 공고로 갈 수 있다', async ({
     page
   }) => {

@@ -15,8 +15,10 @@ export function buildWorkRoute({
   /** 품목 이름이다. */
   readonly items?: readonly string[];
 }): WorkRoute {
-  const query = new URLSearchParams();
-  if (areaIds.length > 0) query.set('area', areaIds.join(','));
-  if (items.length > 0) query.set('item', items.join(','));
-  return query.size === 0 ? '/work' : `/work?${query.toString()}`;
+  const params = new URLSearchParams();
+  if (areaIds.length > 0) params.set('area', areaIds.join(','));
+  if (items.length > 0) params.set('item', items.join(','));
+  // `URLSearchParams.size`는 지원 하한 Chrome 109에 없다(ADR 0126).
+  const query = params.toString();
+  return query === '' ? '/work' : `/work?${query}`;
 }

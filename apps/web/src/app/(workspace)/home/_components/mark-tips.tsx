@@ -73,8 +73,9 @@ export function MarkTips({
             sideOffset={8}
             className='pointer-events-none grid gap-0.5 tabular-nums'
           >
-            {pointed.tips.map((tip) => (
-              <span key={tip}>{tip}</span>
+            {/* 같은 자리의 두 공고가 같은 글을 가질 수 있어 차례를 섞는다. */}
+            {pointed.tips.map((tip, order) => (
+              <span key={`${order} ${tip}`}>{tip}</span>
             ))}
           </TooltipContent>
         </Tooltip>

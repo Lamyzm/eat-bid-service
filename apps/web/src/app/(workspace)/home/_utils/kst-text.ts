@@ -17,9 +17,13 @@ export function weekdayOf(day: string): number {
   return (kstDateDays(day) + 4) % 7;
 }
 
+export function weekdayName(day: string): string {
+  return `${WEEKDAYS[weekdayOf(day)]}요일`;
+}
+
 /** `2026-11-23` → `11월 23일 월요일`. */
 export function dayTitle(day: string): string {
-  return `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 ${WEEKDAYS[weekdayOf(day)]}요일`;
+  return `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 ${weekdayName(day)}`;
 }
 
 /** 개찰 시각 글 `11:00`이다. */

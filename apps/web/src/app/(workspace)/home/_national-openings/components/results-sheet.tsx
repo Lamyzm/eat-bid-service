@@ -45,8 +45,8 @@ export function ResultsSheet({
           <SidoSelect
             className='mt-2 lg:hidden'
             options={openingDay.sidos}
-            value={picked?.id ?? null}
-            onChange={onPick}
+            value={picked}
+            onChange={(next) => onPick(next?.id ?? null)}
           />
         </>
       }

@@ -3,16 +3,10 @@
  */
 import { instantMilliseconds, kstDateDays, kstDateTextOf } from '@/shared/lib/instant-clock';
 
-import { timeText, weekdayOf } from './kst-text';
-
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
+import { timeText, weekdayName } from './kst-text';
 
 /** 요일만으로 어느 날인지 아는 거리다. 7일이면 오늘과 요일이 같아 날짜로 쓴다. */
 const WEEKDAY_REACH = 6;
-
-function weekdayName(day: string): string {
-  return `${WEEKDAYS[weekdayOf(day)]}요일`;
-}
 
 function dateName(day: string): string {
   return `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;

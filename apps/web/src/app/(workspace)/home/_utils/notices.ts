@@ -79,7 +79,7 @@ type OpenedRow = Pick<
 
 /** 공고를 부르는 학교 이름이다. 원천에 이름이 없으면 지어내지 않고 같은 말로 부른다. */
 export function organizationNameOf(label: string | null): string {
-  return label ?? '학교 이름 없음';
+  return label ?? '기관 이름 모름';
 }
 
 function byRate(left: NoticeBid, right: NoticeBid): number {

@@ -606,9 +606,6 @@
       padding-right: 0;
       font-size: 0.875rem;
     }
-    [data-slot='expand-board']:has([data-expanded]) [data-expanded] [data-slot='tile-title'] {
-      font-size: 1.25rem;
-    }
     [data-slot='expand-board']:has([data-expanded]) [data-slot='tile-face'] {
       flex: none;
     }

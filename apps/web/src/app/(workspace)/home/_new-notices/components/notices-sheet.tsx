@@ -12,7 +12,7 @@ import { CollectedLine } from '@/app/(workspace)/home/_components/collected-line
 import { FeedList } from '@/app/(workspace)/home/_components/feed-list';
 import { FeedRowsSkeleton } from '@/app/(workspace)/home/_components/feed-row';
 import { SheetLink } from '@/app/(workspace)/home/_components/sheet-link';
-import { SidoSelect } from '@/app/(workspace)/home/_components/sido-select';
+import { SidoSelect, type SidoOption } from '@/app/(workspace)/home/_components/sido-select';
 import { kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useRecentNotices } from '../hooks/use-recent-notices';
@@ -29,9 +29,11 @@ import { NoticeRow } from './notice-row';
 const MAX_QUERY = 64;
 
 export function NoticesSheet({ item }: { readonly item: NoticeItemFilter }) {
-  const [sido, setSido] = useState<string | null>(null);
+  const [sido, setSido] = useState<SidoOption | null>(null);
   const [q, setQ] = useState('');
-  const state = useRecentNotices({ sido, item, q });
+  const state = useRecentNotices({ sido: sido?.id ?? null, item, q });
+  // 지역의 선택지는 거름과 상관없이 오늘 전체다. 거른 목록을 못 읽어도 다른 지역으로 갈 수 있게 기본 칸이 읽은 목록에서 가져온다.
+  const today = useRecentNotices();
   return (
     <TileSheet
       title={state.kind === 'ready' ? noticesTitle(state.value) : '최근 공고'}
@@ -55,7 +57,7 @@ export function NoticesSheet({ item }: { readonly item: NoticeItemFilter }) {
               className='h-10 flex-1 text-label max-lg:text-body'
             />
             <SidoSelect
-              options={state.kind === 'ready' ? sidoOptions(state.value) : []}
+              options={today.kind === 'ready' ? sidoOptions(today.value) : []}
               value={sido}
               onChange={setSido}
             />

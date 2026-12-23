@@ -45,7 +45,9 @@ export function SidoMap({
     restClassName === undefined ? [] : unusedShapeKeys(drawn.flatMap((item) => item.shapeKeys));
   const [focused, setFocused] = useState<string | null>(null);
   const refs = useRef(new Map<string, SVGGElement>());
-  const stop = focused ?? selected ?? drawn[0]?.id ?? null;
+  // 초점이 있던 시도나 고른 시도가 새 자료에서 빠져도 Tab으로 지도에 들어갈 자리가 있어야 한다.
+  const stop =
+    [focused, selected].find((held) => drawn.some(({ id }) => id === held)) ?? drawn[0]?.id ?? null;
   const ring = drawableShapeKeys(drawn.find(({ id }) => id === stop)?.shapeKeys ?? []);
 
   const move = (event: KeyboardEvent<SVGGElement>, index: number) => {
