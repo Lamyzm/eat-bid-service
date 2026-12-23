@@ -174,7 +174,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 낙찰 업체 순위는 홈 펼침이 보내는 꼴이 가장 무겁다 — 사업장 10곳 12달에 달마다 누적 순위까지 센다(#1242).
   getMyWinnerRanking: () => ({ query: { include: ["cumulative"] } }),
   // 값 방식 집계는 홈 펼침이 놓친 공고 첫 쪽까지 함께 보내는 꼴이 가장 무겁다 — 방식 넷의 12달 셈과 장부 읽기 한 번이다(#1241).
-  getMyValueMethodWins: () => ({ query: { missedMethod: "selected", include: ["businesses", "years"] } }),
+  getMyValueMethodWins: () => ({ query: { missedMethod: "selected", include: ["businesses", "years", "title"] } }),
   // 결과 공고 목록은 `전체` 기간에 찾기와 비교 거름, 건수를 함께 쓴 꼴이 가장 무겁다 — 구간 전체의 기관 이름과 방식 넷의 재생 값을 읽는다(#1244).
   listMyResultAuctions: () => ({ query: { q: "학교", compare: "differs", method: "k2", include: "counts" } }),
   // 홈은 사업장 10곳 전부를 고른 꼴이 가장 무겁다(놓쳤지만 eatbid면 낙찰 12달 셈과 지난달 첫날부터의 줄·개찰 전 참여 수, #1240).

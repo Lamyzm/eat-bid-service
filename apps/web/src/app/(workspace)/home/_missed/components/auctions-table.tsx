@@ -23,6 +23,8 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { SheetTable } from '@/app/(workspace)/home/_components/sheet-table';
+import { SubjectText } from '@/app/(workspace)/home/_components/subject-text';
+import { noticeSubject } from '@/app/(workspace)/home/_utils/notice-subject';
 import { organizationNameOf } from '@/app/(workspace)/home/_utils/notices';
 import type { MissedAuctions } from '../hooks/use-missed-auctions';
 import { namedBid } from '../utils/value-gauge';
@@ -66,8 +68,16 @@ function AuctionRow({
           >
             {organizationNameOf(auction.organization.label)}
           </Button>
-          <span className='shrink-0 text-label font-medium text-ink-3 @max-sm/table:text-table'>
-            {openedDay(auction.openedAt)}
+          <span className='contents text-label font-medium text-ink-3 @max-sm/table:flex @max-sm/table:max-w-full @max-sm/table:gap-2 @max-sm/table:text-table'>
+            <span className='shrink-0'>{openedDay(auction.openedAt)}</span>
+            <SubjectText
+              className='flex-1'
+              subject={noticeSubject({
+                organization: auction.organization.label,
+                itemLabel: auction.itemLabel,
+                title: auction.title
+              })}
+            />
           </span>
         </span>
       </TableHead>

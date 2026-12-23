@@ -66,7 +66,7 @@ export function homeRow(auction: SourceAuction, bid: SourceBid, nameOf: NameOf):
     businessId: bid.businessId,
     openedAt: auction.openedAt,
     organization: organizationOf(auction),
-    title: `${auction.school} ${auction.itemLabel} 구매`,
+    title: auction.title,
     itemLabel: auction.itemLabel
   };
   if (auction.stage === 'before-opening')
@@ -101,7 +101,8 @@ export function ledgerRow(
     openedMonth: auction.day.slice(0, 7),
     organization: organizationOf(auction),
     displayBidNo: null,
-    title: `${auction.school} ${auction.itemLabel} 구매`,
+    title: auction.title,
+    itemLabel: auction.itemLabel,
     baseAmount: { amount: `${auction.base}.00`, currency: 'KRW' },
     floorRate: { value: '90.000', unit: 'percentage-points' },
     bidderCount: auction.bidderCount,

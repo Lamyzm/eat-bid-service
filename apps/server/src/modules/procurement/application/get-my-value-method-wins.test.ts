@@ -190,6 +190,14 @@ describe("값 방식 집계 getMyValueMethodWins", () => {
     expect(response.missed?.rows[1]?.mine.map((row) => [row.businessId, row.result])).toEqual([["3", "below-floor"], ["5", "above-floor"]]);
   });
 
+  test("놓친 공고의 제목은 include=title을 물은 응답에만 싣는다", async () => {
+    const record = await recordOf({ missedMethod: "selected" });
+    const titles = (wire?: { readonly title: boolean }) =>
+      myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record, wire)).missed?.rows.map((row) => row.title);
+    expect(titles({ title: true })).toEqual(["축산물 구매", "축산물 구매", "축산물 구매"]);
+    expect(titles()).toEqual([undefined, undefined, undefined]);
+  });
+
   test("쪽 키 다음 공고부터 내고, 목록에 없는 쪽 키는 입력 오류다", async () => {
     const next = await recordOf({ missedMethod: "selected", cursor: 8002n });
     expect(next.missed?.rows.map((row) => row.auctionAttemptId)).toEqual([8001n]);

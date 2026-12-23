@@ -80,6 +80,8 @@ export interface AuctionLedgerRowRecord {
   readonly organizationLabel: string | null;
   readonly displayBidNo: string | null;
   readonly title: string | null;
+  /** 공고가 적은 품목 라벨이다. 사실을 읽은 길이 품목을 함께 읽었을 때만 있고, 응답에는 `include=item`을 물었을 때만 싣는다. */
+  readonly itemLabel?: string | null;
   readonly baseAmount: Money;
   readonly floorRate: BidRate | null;
   readonly floor: LedgerValue | null;
@@ -355,6 +357,7 @@ function roundRowFacts(fact: Omit<AuctionLedgerFactRecord, "supplierPartyId">, o
     organizationLabel: fact.organizationLabel,
     displayBidNo: fact.displayBidNo,
     title: fact.title,
+    ...(fact.itemLabel === undefined ? {} : { itemLabel: fact.itemLabel }),
     baseAmount: fact.baseAmount,
     floorRate,
     floor: valueOf(floorRate, fact),

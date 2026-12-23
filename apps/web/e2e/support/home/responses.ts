@@ -261,6 +261,7 @@ export function methodsResponse(
           openedAt: auction.openedAt,
           organization: organizationOf(auction),
           itemLabel: auction.itemLabel,
+          title: auction.title,
           bidderCount: auction.bidderCount,
           baseAmount: { amount: `${auction.base}.00`, currency: 'KRW' },
           floor: rateValue(auction, auction.floor),

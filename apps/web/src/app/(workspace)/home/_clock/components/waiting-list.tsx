@@ -9,8 +9,9 @@ import { formatValuePercent } from '@/shared/lib/number-format';
 import { NoticeName } from '@/app/(workspace)/home/_components/notice-name';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { WaitingNotice } from '@/app/(workspace)/home/_utils/notices';
-import { waitingDetail, type TimeGroup } from '../utils/opening-list';
+import type { TimeGroup } from '../utils/opening-list';
 import { TimeSection } from './time-section';
+import { WaitingDetail } from './waiting-detail';
 
 export function WaitingList({
   groups,
@@ -37,6 +38,7 @@ function WaitingNotices({ notices }: { readonly notices: readonly WaitingNotice[
       {notices.map((notice) => (
         <li
           key={notice.auctionId}
+          data-waiting=''
           className='border-b border-line px-2.5 py-2.75 last:border-0 short:py-2 @2xl:grid @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @2xl:gap-x-8'
         >
           <div className='flex min-w-0 items-baseline gap-x-2 @2xl:flex-wrap'>
@@ -45,7 +47,7 @@ function WaitingNotices({ notices }: { readonly notices: readonly WaitingNotice[
               organization={notice.organization}
               className='shrink-0'
             />
-            <span className='truncate text-label text-ink-3'>{waitingDetail(notice)}</span>
+            <WaitingDetail notice={notice} className='truncate' />
           </div>
           {/* 공고마다 넣은 사업장이 달라도 이름과 값이 같은 열에 서서 값끼리 위아래로 견준다. */}
           <ul

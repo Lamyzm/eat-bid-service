@@ -9,6 +9,8 @@ import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { compareInstants } from '@/shared/lib/instant-clock';
 import { formatCount } from '@/shared/lib/number-format';
 
+import { noticeSubject, type NoticeSubject } from './notice-subject';
+
 export type NoticeResult = MyAuctionLedgerRowWire['result'];
 
 /** 좋은 결과부터다. 서버가 공고의 대표 결과를 고르는 차례와 같다. 앞의 셋이 화면이 세는 결과이고, 뒤의 셋은 아직 세지 못하는 공고다. */
@@ -60,6 +62,7 @@ export interface OpenedNotice {
   readonly auctionId: string;
   readonly openedAt: string;
   readonly organization: string;
+  readonly subject: NoticeSubject;
   readonly result: NoticeResult;
   /** 낮은 값부터다. 값을 모르는 사업장은 끝에 선다. */
   readonly bids: readonly OpenedBid[];
@@ -72,7 +75,7 @@ export interface WaitingNotice {
   readonly auctionId: string;
   readonly openedAt: string;
   readonly organization: string;
-  readonly itemLabel: string | null;
+  readonly subject: NoticeSubject;
   /** eaT 목록이 보인 참여 수다. 관측이 없으면 null이다. */
   readonly bidderCount: number | null;
   readonly bids: readonly NoticeBid[];
@@ -80,7 +83,16 @@ export interface WaitingNotice {
 
 type OpenedRow = Pick<
   MyAuctionLedgerRowWire,
-  'auctionId' | 'businessId' | 'openedAt' | 'organization' | 'result' | 'own' | 'outcome' | 'floor'
+  | 'auctionId'
+  | 'businessId'
+  | 'openedAt'
+  | 'organization'
+  | 'title'
+  | 'itemLabel'
+  | 'result'
+  | 'own'
+  | 'outcome'
+  | 'floor'
 > & {
   readonly winner?: { readonly supplierPartyId?: string; readonly name: string | null } | null;
   readonly replay?: MyAuctionLedgerRowWire['replay'];
@@ -89,6 +101,14 @@ type OpenedRow = Pick<
 /** 공고를 부르는 학교 이름이다. 원천에 이름이 없으면 지어내지 않고 같은 말로 부른다. */
 export function organizationNameOf(label: string | null): string {
   return label ?? '기관 이름 모름';
+}
+
+function subjectOf({
+  organization,
+  itemLabel,
+  title
+}: Pick<OpenedRow, 'organization' | 'itemLabel' | 'title'>): NoticeSubject {
+  return noticeSubject({ organization: organization.label, itemLabel, title });
 }
 
 function byRate(left: NoticeBid, right: NoticeBid): number {
@@ -124,6 +144,7 @@ export function openedNotices(rows: readonly OpenedRow[]): readonly OpenedNotice
       auctionId: first.auctionId,
       openedAt: first.openedAt,
       organization: organizationNameOf(first.organization.label),
+      subject: subjectOf(first),
       result: bestResult(group),
       bids: group
         .map(({ businessId, own, replay, result }) => ({
@@ -163,7 +184,7 @@ export function waitingNoticesOfHome(rows: readonly MyHomeRowWire[]): readonly W
       auctionId: first.auctionId,
       openedAt: first.openedAt,
       organization: organizationNameOf(first.organization.label),
-      itemLabel: first.itemLabel,
+      subject: subjectOf(first),
       bidderCount: group.flatMap((row) => row.listedBidCount?.count ?? [])[0] ?? null,
       bids: group
         .map(({ businessId, submitted }) => ({ businessId, rate: submitted?.rate.value ?? null }))

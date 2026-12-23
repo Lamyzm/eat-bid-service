@@ -121,6 +121,8 @@ export const auctionLedgerRowSchema = z.strictObject({
   }),
   displayBidNo: z.string().min(1).max(64).nullable(),
   title: z.string().min(1).max(500).nullable(),
+  /** 공고가 적은 품목 라벨 관측이고 품목 코드가 아니다. 계정 장부를 `include=item`으로 부를 때만 싣고, 관측이 없으면 null이다(#1182). */
+  itemLabel: z.string().min(1).max(512).nullable().optional(),
   baseAmount: moneyWireSchema,
   floorRate: bidRateWireSchema.nullable(),
   /** 이 공고 하한(개찰 때 예정가격으로 정해짐)이다. 하한율이나 예정가격을 모르면 null이다. */

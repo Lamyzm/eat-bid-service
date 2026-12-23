@@ -2272,6 +2272,12 @@
             ],
             "nullable": true
           },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
           "openedAt": {
             "$ref": "#/components/schemas/InstantText"
           },
@@ -3738,6 +3744,12 @@
               }
             ],
             "nullable": true
+          },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
           "openedAt": {
             "$ref": "#/components/schemas/InstantText"
@@ -13702,6 +13714,12 @@
             ],
             "nullable": true
           },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
           "openedAt": {
             "$ref": "#/components/schemas/InstantText"
           },
@@ -20928,6 +20946,12 @@
             ],
             "nullable": true
           },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
           "openedAt": {
             "$ref": "#/components/schemas/InstantText"
           },
@@ -24895,6 +24919,12 @@
               "label"
             ],
             "type": "object"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
           "winner": {
             "additionalProperties": false,
@@ -31010,11 +31040,12 @@
                   "before-pass",
                   "opening-day",
                   "replay",
-                  "winner-party"
+                  "winner-party",
+                  "item"
                 ],
                 "type": "string"
               },
-              "maxItems": 5,
+              "maxItems": 6,
               "minItems": 1,
               "type": "array"
             }
@@ -35154,11 +35185,12 @@
               "items": {
                 "enum": [
                   "businesses",
-                  "years"
+                  "years",
+                  "title"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }

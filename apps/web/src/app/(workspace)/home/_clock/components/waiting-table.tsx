@@ -11,8 +11,9 @@ import { NoticeName } from '@/app/(workspace)/home/_components/notice-name';
 import { SheetTable } from '@/app/(workspace)/home/_components/sheet-table';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { WaitingNotice } from '@/app/(workspace)/home/_utils/notices';
-import { waitingDetail, type TimeGroup } from '../utils/opening-list';
+import type { TimeGroup } from '../utils/opening-list';
 import { TimeLabel } from './time-section';
+import { WaitingDetail } from './waiting-detail';
 
 export function WaitingTable({
   groups,
@@ -67,15 +68,16 @@ export function WaitingTable({
             </TableHead>
           </TableRow>
           {group.notices.map((notice) => (
-            <TableRow key={notice.auctionId}>
+            <TableRow key={notice.auctionId} data-waiting=''>
               <TableHead
                 scope='row'
                 className='h-auto w-full max-w-0 py-2.75 first:pl-2.5 short:py-2'
               >
                 <NoticeName auctionId={notice.auctionId} organization={notice.organization} />
-                <span className='block text-label font-medium whitespace-normal text-ink-3 @lg/table:truncate'>
-                  {waitingDetail(notice)}
-                </span>
+                <WaitingDetail
+                  notice={notice}
+                  className='block whitespace-normal @lg/table:truncate'
+                />
               </TableHead>
               {columns.map((businessId) => {
                 const rate = notice.bids.find((bid) => bid.businessId === businessId)?.rate ?? null;

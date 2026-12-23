@@ -5,13 +5,7 @@ import { instantMilliseconds } from '@/shared/lib/instant-clock';
 
 import { openedRow, value, waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import { waitingNoticesOfHome } from '@/app/(workspace)/home/_utils/notices';
-import {
-  openingList,
-  timeOfHour,
-  waitingColumns,
-  waitingDetail,
-  type TimeGroup
-} from './opening-list';
+import { openingList, timeOfHour, waitingColumns, type TimeGroup } from './opening-list';
 
 type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
 
@@ -135,14 +129,6 @@ describe('시계 펼침의 하루치 목록', () => {
       next: { openedAt: at, day: '2026-11-24', auctionCount: 1 }
     };
     expect(openingList(tomorrow, NOW).head).toEqual({ title: '다음 개찰 내일 09:00', note: null });
-  });
-
-  test('품목 여럿은 쉼표를 붙여 쓰고, 모르는 품목과 투찰 업체 수는 지어내지 않는다', () => {
-    const [notice] = notices(1);
-    expect(waitingDetail({ ...notice!, itemLabel: '농산물 , 수산물', bidderCount: 44 })).toBe(
-      '농산물, 수산물, 44곳 참여'
-    );
-    expect(waitingDetail({ ...notice!, itemLabel: null, bidderCount: null })).toBe('품목 미표시');
   });
 
   test('네 곳까지는 등록 차례의 열로 세우고 다섯 곳부터는 열로 세우지 않는다', () => {
