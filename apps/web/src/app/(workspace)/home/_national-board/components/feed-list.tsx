@@ -1,6 +1,6 @@
 /**
  * @module 책임: 새 공고와 결과가 섞인 목록 하나를 그린다. 맨 위를 보고 있으면 새 묶음이 위에 붙고, 읽는 중이면 `새로 들어온 N건 보기` 단추 뒤에서 기다려 보던 줄이
- * 밀리지 않는다. 지난 날의 목록이면 그 날짜가 맨 위에 붙어 있다.
+ * 밀리지 않는다. 지난 날의 목록이면 그 날짜가 맨 위에 붙어 있고, 오늘 소식이 들어오면 고른 조건에 한 건도 없어도 단추로 알린다.
  */
 'use client';
 
@@ -78,7 +78,7 @@ function HeldFeed({
   readonly refreshing: boolean;
   readonly earlier: EarlierGroups | null;
 }) {
-  const { drawn, shown, waiting, added, showWaiting, topRef, listRef, hover } =
+  const { drawn, isTurned, shown, waiting, added, showWaiting, topRef, listRef, hover } =
     useHeldGroups(latest);
   const { asked, groups, listedDay, today } = drawn;
   const arrived = waiting > 0 ? waiting : added;
@@ -98,7 +98,7 @@ function HeldFeed({
           {arrived === 0 ? '' : `새로 들어온 ${formatCount(arrived)}`}
         </span>
       </p>
-      {waiting > 0 ? (
+      {waiting > 0 || isTurned ? (
         <div data-slot='feed-waiting'>
           <Button
             variant='default'
@@ -111,7 +111,7 @@ function HeldFeed({
               scroll?.focus({ preventScroll: true });
             }}
           >
-            새로 들어온 {formatCount(waiting)} 보기
+            {waiting > 0 ? `새로 들어온 ${formatCount(waiting)} 보기` : '오늘 소식 보기'}
           </Button>
         </div>
       ) : null}
@@ -137,7 +137,7 @@ function HeldFeed({
         ))
       )}
       {/* 보던 날의 목록을 그대로 두는 동안에는 새 목록의 뒤를 잇지 않는다. */}
-      {earlier === null || drawn !== latest ? null : <FeedEnd {...earlier} />}
+      {earlier === null || isTurned ? null : <FeedEnd {...earlier} />}
     </div>
   );
 }

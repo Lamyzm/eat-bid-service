@@ -45,6 +45,44 @@ const more = (scope: Page | Locator) => scope.getByRole('button', { name: /더 �
 const latestNotices = NOTICE_SOURCE.filter(
   ({ arrivedAt }) => arrivedAt === NOTICE_SOURCE[0]!.arrivedAt
 );
+/** 오늘 들어온 소식이 없어 어제의 목록을 보이는 계정이다. */
+const PAST_LIST = '3-off-holiday';
+const pastDay = (page: Page) => sheet(page).getByRole('heading', { name: '12월 22일 화요일' });
+
+/** 지난 날의 목록을 주다가, 돌려준 함수를 부른 뒤부터는 오늘 첫 소식(새 공고 한 묶음)이 들어온 답을 준다. */
+async function serveTodayOnceTurned(page: Page): Promise<() => void> {
+  let isTurned = false;
+  await page.route('**/api/v1/intake/status*', async (route) => {
+    const response = await route.fetch();
+    const status = await response.json();
+    if (isTurned) {
+      status.visible.openAuctionBuildId = '7002';
+      status.visible.roundSummaryBuildId = '7003';
+    }
+    await route.fulfill({ response, json: status });
+  });
+  await page.route('**/api/v1/intake/feed*', async (route) => {
+    const response = await route.fetch();
+    const feed = await response.json();
+    if (isTurned) {
+      const first = feed.groups.find(
+        (group: { readonly kind: string }) => group.kind === 'notices'
+      );
+      feed.listedDay = HOME_TODAY;
+      feed.meta.lineage.notices.buildId = '7002';
+      feed.meta.lineage.results.buildId = '7003';
+      feed.groups =
+        first === undefined
+          ? []
+          : [{ ...first, arrivedAt: '2026-12-23T02:20:00Z', count: first.rows.length }];
+      feed.before = null;
+    }
+    await route.fulfill({ response, json: feed });
+  });
+  return () => {
+    isTurned = true;
+  };
+}
 const startsWithSchool = ({ title, organization }: NoticeSource) =>
   title!.startsWith(organization!.label!);
 const liveAccount = () => `3-usual-live-${crypto.randomUUID().slice(0, 8)}`;
@@ -167,28 +205,30 @@ test.describe('목록', () => {
   });
 });
 
-for (const [width, height] of [
-  [1366, 633],
-  [390, 664]
+for (const [width, height, low] of [
+  [1366, 633, 32],
+  [390, 664, 44]
 ] as const)
-  test(`${width}×${height}에서 목록의 링크마다 누를 높이가 32px 이상이다`, async ({ page }) => {
+  test(`${width}×${height}에서 목록의 링크마다 누를 높이가 ${low}px 이상이다`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openHome(page, { search: OPEN });
     await expect(rows(page).nth(20)).toBeAttached();
-    const low = await sheet(page)
+    const short = await sheet(page)
       .getByRole('link')
-      .evaluateAll((links) =>
-        links.flatMap((link) => {
-          link.scrollIntoView({ block: 'center' });
-          const { left, top, width, height } = link.getBoundingClientRect();
-          // 글자 뒤에 깔린 누름 자리까지 세려고 가운데 세로줄을 1px씩 눌러 본다.
-          const hits = [...Array(Math.round(height) + 40).keys()].filter((step) =>
-            link.contains(document.elementFromPoint(left + width / 2, top - 20 + step))
-          );
-          return hits.length < 32 ? [`${link.textContent} ${hits.length}px`] : [];
-        })
+      .evaluateAll(
+        (links, low) =>
+          links.flatMap((link) => {
+            link.scrollIntoView({ block: 'center' });
+            const { left, top, width, height } = link.getBoundingClientRect();
+            // 글자 뒤에 깔린 누름 자리까지 세려고 가운데 세로줄을 1px씩 눌러 본다.
+            const hits = [...Array(Math.round(height) + 40).keys()].filter((step) =>
+              link.contains(document.elementFromPoint(left + width / 2, top - 20 + step))
+            );
+            return hits.length < low ? [`${link.textContent} ${hits.length}px`] : [];
+          }),
+        low
       );
-    expect(low).toEqual([]);
+    expect(short).toEqual([]);
   });
 
 test.describe('새 소식이 들어올 때', () => {
@@ -312,27 +352,9 @@ test.describe('새 소식이 들어올 때', () => {
   test('지난 날의 목록을 읽는 중에 오늘 첫 소식이 들어와도 보던 목록과 날짜가 남고, 단추를 누르면 오늘 목록을 보인다', async ({
     page
   }) => {
-    let isTurned = false;
-    await page.route('**/api/v1/intake/status*', async (route) => {
-      const response = await route.fetch();
-      const status = await response.json();
-      if (isTurned) status.visible.openAuctionBuildId = '7002';
-      await route.fulfill({ response, json: status });
-    });
-    await page.route('**/api/v1/intake/feed*', async (route) => {
-      const response = await route.fetch();
-      const feed = await response.json();
-      if (isTurned) {
-        const [group] = feed.groups;
-        feed.listedDay = HOME_TODAY;
-        feed.meta.lineage.notices.buildId = '7002';
-        feed.groups = [{ ...group, arrivedAt: '2026-12-23T02:20:00Z', count: group.rows.length }];
-        feed.before = null;
-      }
-      await route.fulfill({ response, json: feed });
-    });
-    await openHome(page, { account: '3-off-holiday', search: OPEN });
-    const day = sheet(page).getByRole('heading', { name: '12월 22일 화요일' });
+    const turnDay = await serveTodayOnceTurned(page);
+    await openHome(page, { account: PAST_LIST, search: OPEN });
+    const day = pastDay(page);
     const waiting = sheet(page).getByRole('button', { name: /^새로 들어온 \d건 보기$/ });
     await expect(day).toBeVisible();
     await listScroll(page).evaluate((node) => node.scrollTo({ top: 400 }));
@@ -340,7 +362,7 @@ test.describe('새 소식이 들어올 때', () => {
     await expect(day).toBeInViewport();
     const [count, name] = [await groups(page).count(), await rows(page).nth(9).textContent()];
 
-    isTurned = true;
+    turnDay();
     await lookAgain(page);
     await expect(waiting).toBeVisible();
     await expect(day).toBeInViewport();
@@ -352,6 +374,45 @@ test.describe('새 소식이 들어올 때', () => {
     await expect(day).toHaveCount(0);
     await expect(groups(page)).toHaveCount(1);
     await expect(waiting).toHaveCount(0);
+  });
+
+  test('지난 날의 결과를 읽는 중에 오늘 첫 소식이 새 공고이면, 보던 목록을 두고 오늘 소식을 볼 단추를 보인다', async ({
+    page
+  }) => {
+    const turnDay = await serveTodayOnceTurned(page);
+    await openHome(page, { account: PAST_LIST, search: OPEN });
+    await newsButton(page, '결과').click();
+    await expect(groups(page).first()).toHaveAccessibleName(/ 결과 \d+건$/);
+    await listScroll(page).evaluate((node) => node.scrollTo({ top: 200 }));
+    await settled(page);
+    const count = await groups(page).count();
+
+    turnDay();
+    await lookAgain(page);
+    const today = sheet(page).getByRole('button', { name: '오늘 소식 보기' });
+    await expect(today).toBeVisible();
+    await expect(pastDay(page)).toBeInViewport();
+    await expect(groups(page)).toHaveCount(count);
+
+    await today.click();
+    await expect(sheet(page).getByText('들어온 결과가 아직 없어요')).toBeVisible();
+    await expect(today).toHaveCount(0);
+  });
+
+  test('지난 날의 목록을 내려 읽는 동안 날짜가 묶음의 머리에 가리지 않는다', async ({ page }) => {
+    await openHome(page, { account: PAST_LIST, search: OPEN });
+    await expect(pastDay(page)).toBeVisible();
+    // 첫 묶음의 끝이 날짜 바로 아래에 오게 내린다. 묶음의 머리는 이때 날짜 자리로 밀려 올라온다.
+    await listScroll(page).evaluate((node) => {
+      const end = node.querySelector('[data-slot="feed-group"]')!.getBoundingClientRect().bottom;
+      node.scrollTop += end - node.getBoundingClientRect().top - 50;
+    });
+    await settled(page);
+    const isOnTop = await pastDay(page).evaluate((node) => {
+      const { left, top, height } = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(left + 40, top + height / 2));
+    });
+    expect(isOnTop).toBe(true);
   });
 
   test('수집 build가 그대로면 표지만 다시 읽고, 바뀌면 그 갈래를 쓰는 읽기만 한 번 다시 부른다', async ({

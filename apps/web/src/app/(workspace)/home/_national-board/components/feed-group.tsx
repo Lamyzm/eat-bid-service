@@ -195,7 +195,8 @@ function useFocusOnNext(list: { readonly current: HTMLUListElement | null }): ()
     if (pressed.current === null) return;
     const { next, button } = pressed.current;
     const row = list.current?.children[next];
-    if (row === undefined) return;
+    // 아직 감춰진 줄이면 다음 그리기에서 옮긴다. 앞 그리기의 effect가 누른 뒤에 돌 수 있고, 감춰진 줄은 초점을 받지 못한다.
+    if (row === undefined || row.getClientRects().length === 0) return;
     pressed.current = null;
     // 누른 단추가 사라지면 초점은 문서로 돌아간다.
     const { activeElement, body } = document;

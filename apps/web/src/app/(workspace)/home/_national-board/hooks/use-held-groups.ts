@@ -28,6 +28,8 @@ interface MouseOver {
 export interface HeldGroupsControl extends HeldGroups<IntakeFeedGroup>, ReadingProbe {
   /** 지금 그릴 목록이다. 읽는 동안 목록의 날이 바뀌었으면 받은 목록이 아니라 보던 목록이다. */
   readonly drawn: FeedRead;
+  /** 받은 목록의 날이 바뀌었는데 읽는 중이라 보던 목록을 그리고 있다. 바뀐 목록이 비었으면 `waiting`은 0이다. */
+  readonly isTurned: boolean;
   /** 방금 목록에 붙은 건수다. 처음 그린 목록이면 0이다. */
   readonly added: number;
   /** 기다리던 묶음을 보인다. */
@@ -48,9 +50,11 @@ export function useHeldGroups(latest: FeedRead): HeldGroupsControl {
   const seen = settleSeen(drawn.groups, stored, reading);
   if (seen !== stored) setSeen(seen);
   const held = splitHeld(drawn.groups, seen);
-  const waiting = drawn === latest ? held.waiting : countOf(latest.groups);
+  const isTurned = drawn !== latest;
+  const waiting = isTurned ? countOf(latest.groups) : held.waiting;
   return {
     drawn,
+    isTurned,
     shown: held.shown,
     waiting,
     added: seen.added,
