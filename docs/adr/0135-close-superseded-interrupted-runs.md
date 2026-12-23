@@ -57,8 +57,8 @@
 - 배포한 뒤 처음 봉인되는 회차는 그때까지 `planned`로 남아 있던 같은 모드의 회차를 한꺼번에 닫는다.
 - 끊긴 회차의 수는 `ingest.source_release`의 `failed`와 `failure_category`로 센다. 스스로 닫히므로 경보만 보아서는 끊김이 잦아진 것을 알 수 없다. 회차의 실패 자체는
   `cron-workflow` 기대가 전처럼 알린다.
-- `INTERRUPTED`로 닫은 run의 `ended_at`은 멎은 시각이 아니라 닫은 시각이다. 상태 보고의 회차 소요는 이 run을 빼고 세고, 관리자 수집 화면은 걸린
-  시간을 `–`로 적는다. 닫힌 회차는 보고에서 "끝맺지 못함"이 아니라 "실패"로 센다.
+- `INTERRUPTED`로 닫은 run의 `ended_at`은 멎은 시각이 아니라 닫은 시각이다. 상태 보고의 회차 소요는 이 run을 빼고 센다. 관리자 수집 화면의 걸린
+  시간에는 닫은 때까지의 시간이 나온다([#1324](https://github.com/Lamyzm/eat-bid-service/issues/1324)). 닫힌 회차는 보고에서 "끝맺지 못함"이 아니라 "실패"로 센다.
 
 ## Rejected alternatives
 
