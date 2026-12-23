@@ -238,6 +238,18 @@ test('공고 목록 화면이면 로그인 업체와 공고 상세를 열라는 
   await eat.close();
 });
 
+test('사이트에서 로그아웃을 누르면 랜딩이 아니라 계정 메뉴가 있는 내 계정이 새 탭에 열린다', async () => {
+  const eat = await openEat({ ...HAEDEUL, bidNo: 'E261204-702470-0' });
+  const panel = await openPanelFor(browser, eat);
+
+  const [account] = await Promise.all([
+    browser.context.waitForEvent('page'),
+    panel.getByRole('button', { name: '사이트에서 로그아웃' }).click(),
+  ]);
+  await expect(account).toHaveURL(`${siteOrigin}/account`);
+  await Promise.all([account.close(), panel.close(), eat.close()]);
+});
+
 test('등록되지 않은 사업자번호면 등록 안 된 사업장과 사업자번호를 보이고 값 요청을 보내지 않는다', async () => {
   const eat = await openEat({ firm: '없는상회', brno: '123-45-67890', bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);

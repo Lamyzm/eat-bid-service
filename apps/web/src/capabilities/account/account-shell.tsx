@@ -18,10 +18,17 @@ function gateSearch(menu: readonly HeadSearchMenuGroup[], operator: HeadSearchMe
   return <HeadSearchGate menu={menu} operator={operator} />;
 }
 
+interface AccountShellProps {
+  readonly children: React.ReactNode;
+  /** 로고가 여는 곳이다. 로그인하지 않은 사람이 보는 화면은 랜딩을 넘긴다 — 대시보드로 보내면 게이트가 다시 로그인 화면으로 돌린다. */
+  readonly brandTo?: React.ComponentProps<typeof ApplicationShell>['brandTo'];
+}
+
 /** 세션을 읽는 계정 자리는 자기 Suspense 안에 있어 shell의 static 부분을 dynamic 경계로 끌어들이지 않는다(ADR 0028 2항). */
-export function AccountShell({ children }: { readonly children: React.ReactNode }) {
+export function AccountShell({ children, brandTo }: AccountShellProps) {
   return (
     <ApplicationShell
+      brandTo={brandTo}
       account={<AccountHubSlot />}
       operatorGate={gateOperatorMenu}
       search={gateSearch}

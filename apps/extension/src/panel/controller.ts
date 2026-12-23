@@ -32,7 +32,7 @@ export interface PanelPorts {
    * 확장이 다시 떠 패널이 닫혔다 열린다.
    */
   updateExtension(): Promise<unknown>;
-  openSite(page: 'login' | 'setup' | 'home', businessNumber?: string): void;
+  openSite(page: 'login' | 'setup' | 'account', businessNumber?: string): void;
   /** 사이트의 공고 상세(`auction`)나 넣을 공고 목록(`work`)을 사이트 탭 하나에 연다(#982). */
   openWork(target: { readonly page: 'auction'; readonly auctionId: string } | { readonly page: 'work' }): void;
   /** 사이트의 공개 도움말에서 그 표지의 글을 연다(ADR 0096 결정 3). */
@@ -75,7 +75,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     signIn: () => ports.openSite('login'),
     openSetup: () => ports.openSite('setup'),
     register: (businessNumber) => ports.openSite('setup', businessNumber),
-    signOutOnSite: () => ports.openSite('home'),
+    signOutOnSite: () => ports.openSite('account'),
     openAuction: (auctionId) => ports.openWork({ page: 'auction', auctionId }),
     openWork: () => ports.openWork({ page: 'work' }),
     openHelp: (anchor) => ports.openHelp(anchor),

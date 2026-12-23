@@ -17,7 +17,7 @@ type BackgroundRequest =
   | { readonly type: 'eatbid:bid-value'; readonly businessId: string; readonly bidNo: string }
   | { readonly type: 'eatbid:readiness' }
   | { readonly type: 'eatbid:eat-observation'; readonly businessId: string; readonly observation: unknown }
-  | { readonly type: 'eatbid:open-site'; readonly page: 'login' | 'setup' | 'home'; readonly businessNumber?: string }
+  | { readonly type: 'eatbid:open-site'; readonly page: 'login' | 'setup' | 'account'; readonly businessNumber?: string }
   | { readonly type: 'eatbid:open-help'; readonly anchor: string }
   | ({ readonly type: 'eatbid:open-work' } & ({ readonly page: 'auction'; readonly auctionId: string } | { readonly page: 'work' }));
 

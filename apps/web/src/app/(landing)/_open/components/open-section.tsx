@@ -1,11 +1,11 @@
 /**
  * @module 책임: 랜딩 여는 칸 — 화면 가득 펼쳐지는 그라데이션 판 위에 "AI가 알려드려요" 제목·이용 신청 입구와 내려서 보기 표시를 둔다(확정 시안 L1 ①). 판이 펼쳐지는 움직임은 `landing.css`의 스크롤 타임라인이 맡는다.
  */
-import Link from 'next/link';
-
+import { LandingEntryLink } from '@/app/(landing)/_components/landing-entry-link';
+import type { LandingVisitor } from '@/app/(landing)/_utils/landing-entry';
 import { LEARNED_NOTICES_MAN } from '@/app/(landing)/_utils/landing-facts';
 
-export function OpenSection() {
+export function OpenSection({ visitor }: { readonly visitor: LandingVisitor }) {
   return (
     <section className='open' id='s-open' data-rail='1'>
       <div className='pin'>
@@ -31,9 +31,7 @@ export function OpenSection() {
               <span className='ln'>사업장마다 따로 알려드려요.</span>
             </p>
             <div className='cta'>
-              <Link className='btn p' href='/login'>
-                이용 신청하기
-              </Link>
+              <LandingEntryLink visitor={visitor} className='btn p' />
               <a className='btn s w' href='#s-stories'>
                 업체 사례 보기
               </a>
