@@ -1,0 +1,160 @@
+import type { MyHomeOpeningDayWire } from '@eatbid/contracts/api/v2/me';
+import { describe, expect, test } from 'bun:test';
+
+import { instantMilliseconds } from '@/shared/lib/instant-clock';
+
+import {
+  homeResponse,
+  openedRow,
+  replayFigures,
+  waitingRow
+} from '@/app/(workspace)/home/__fixtures__/home';
+import {
+  clockFace,
+  clockTitle,
+  clockView,
+  dialHours,
+  firstHour,
+  nextOpening
+} from './opening-clock';
+
+type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
+
+const NOW = instantMilliseconds('2026-11-23T01:42:00Z');
+const ELEVEN = '2026-11-23T02:00:00Z';
+const HALF_PAST = '2026-11-23T02:30:00Z';
+
+/** 10시 결과 1건, 11시 2건(11:00 1건·11:30 1건)이다. */
+const openingDay: OpeningDay = {
+  kind: 'rows',
+  day: '2026-11-23',
+  today: true,
+  auctionCount: 3,
+  resulted: 1,
+  rosterPending: 0,
+  beforeOpening: 2,
+  hours: [
+    { hour: 10, auctionCount: 1, resulted: 1, rosterPending: 0, beforeOpening: 0 },
+    { hour: 11, auctionCount: 2, resulted: 0, rosterPending: 0, beforeOpening: 2 }
+  ],
+  next: { openedAt: ELEVEN, day: '2026-11-23', auctionCount: 1 },
+  rows: [
+    openedRow({ auctionId: '1', openedAt: '2026-11-23T01:00:00Z' }),
+    waitingRow({ auctionId: '2', openedAt: ELEVEN }),
+    waitingRow({ auctionId: '3', openedAt: HALF_PAST, businessId: '1' }),
+    waitingRow({ auctionId: '3', openedAt: HALF_PAST, businessId: '2' })
+  ]
+};
+const view = { kind: 'opening-day', openingDay } as const;
+const at = (text: string) => instantMilliseconds(text);
+
+describe('다음 개찰까지 칸의 말', () => {
+  test('10시 42분에 11시 개찰이면 18분과 그 시각 공고 수를 보인다', () => {
+    expect(clockFace(view, NOW)).toEqual({ main: '18분', sub: '11:00에 1건' });
+  });
+
+  test('응답을 받은 뒤 11시가 지나면 받은 줄에서 11시 30분을 다음으로 고른다', () => {
+    const later = at('2026-11-23T02:00:01Z');
+    expect(nextOpening(openingDay, later)).toEqual({
+      openedAt: HALF_PAST,
+      day: '2026-11-23',
+      auctionCount: 1
+    });
+    expect(clockFace(view, later).main).toBe('30분');
+  });
+
+  test('오늘 개찰이 모두 끝나고 앞으로 개찰도 없으면 오늘은 끝이라고 한다', () => {
+    expect(clockFace(view, at('2026-11-23T03:00:00Z'))).toEqual({
+      main: '오늘은 끝',
+      sub: '오늘 3건'
+    });
+  });
+
+  test('다음 개찰이 내일이면 시까지만 쓰고 그날 공고를 모두 센다', () => {
+    const tomorrow: OpeningDay = {
+      ...openingDay,
+      day: '2026-11-24',
+      today: false,
+      auctionCount: 34,
+      next: { openedAt: '2026-11-24T00:30:00Z', day: '2026-11-24', auctionCount: 5 }
+    };
+    expect(clockFace({ kind: 'opening-day', openingDay: tomorrow }, NOW)).toEqual({
+      main: '내일 9시',
+      sub: '34건'
+    });
+  });
+
+  test('오늘 결과를 보는 동안 다음 개찰이 다른 날이면 그 시각 공고만 센다', () => {
+    const over: OpeningDay = {
+      ...openingDay,
+      rows: [],
+      next: { openedAt: '2026-11-27T00:30:00Z', day: '2026-11-27', auctionCount: 5 }
+    };
+    expect(clockFace({ kind: 'opening-day', openingDay: over }, NOW)).toEqual({
+      main: '27일 9시',
+      sub: '09:30에 5건'
+    });
+  });
+});
+
+describe('시간대 구슬', () => {
+  test('개찰 전·결과 대기·결과 나옴을 나누고 개찰 시각이 지난 공고는 대기로 본다', () => {
+    const states = (now: number) => dialHours(openingDay, now).map((entry) => entry.state);
+    expect(states(NOW)).toEqual(['resulted', 'before']);
+    expect(states(at('2026-11-23T02:10:00Z'))).toEqual(['resulted', 'before']);
+    expect(states(at('2026-11-23T02:31:00Z'))).toEqual(['resulted', 'awaiting']);
+  });
+
+  test('명단이 아직 없는 시간대는 결과 대기다', () => {
+    const pending: OpeningDay = {
+      ...openingDay,
+      hours: [{ hour: 10, auctionCount: 2, resulted: 1, rosterPending: 1, beforeOpening: 0 }]
+    };
+    expect(dialHours(pending, NOW)[0]?.state).toBe('awaiting');
+  });
+
+  test('바늘은 다음 개찰 시간대를, 개찰이 끝났으면 가장 늦은 시간대를 가리킨다', () => {
+    expect(firstHour(openingDay, NOW)).toBe(11);
+    expect(firstHour({ ...openingDay, next: null, rows: [] }, NOW)).toBe(11);
+  });
+});
+
+describe('다음 개찰까지 칸의 갈래', () => {
+  const disconnected = [{ businessId: '1', linked: true, extensionConnectedAt: null }];
+
+  test('사업장이 없으면 사업장을 넣는 칸이 된다', () => {
+    const empty = clockView(homeResponse({ businesses: [] }));
+    expect(empty.kind).toBe('no-business');
+    expect(clockTitle(empty)).toBe('내 사업장');
+  });
+
+  test('확장을 연결하지 않았으면 나온 결과만 센다', () => {
+    const results = clockView(homeResponse({ businesses: disconnected, openingDay }));
+    expect(clockTitle(results)).toBe('오늘 내 결과');
+    expect(clockFace(results, NOW)).toEqual({ main: '3건', sub: '오늘 나온 결과' });
+  });
+
+  test('확장을 연결하지 않았고 오늘 결과가 없어도 지난 기록이 있으면 오늘 내 결과 0건이다', () => {
+    const quiet = clockView(
+      homeResponse({
+        businesses: disconnected,
+        replayWins: {
+          kind: 'counted',
+          fromMonth: '2025-12',
+          throughMonth: '2026-11',
+          figures: replayFigures({ compared: 3 }),
+          months: []
+        }
+      })
+    );
+    expect(quiet).toEqual({ kind: 'results-only', openingDay: null });
+    expect(clockFace(quiet, NOW).main).toBe('0건');
+  });
+
+  test('넣은 공고가 하나도 없으면 연결과 상관없이 오늘 내 공고 0건이다', () => {
+    expect(clockView(homeResponse({ businesses: disconnected })).kind).toBe('no-entries');
+    const connected = clockView(homeResponse());
+    expect(clockTitle(connected)).toBe('오늘 내 공고');
+    expect(clockFace(connected, NOW)).toEqual({ main: '0건', sub: '넣은 공고' });
+  });
+});

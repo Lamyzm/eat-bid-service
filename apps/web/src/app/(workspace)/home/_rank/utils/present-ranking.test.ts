@@ -1,0 +1,60 @@
+import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
+import { describe, expect, test } from 'bun:test';
+
+import { rankView } from './present-ranking';
+
+const firm = (rank: number, auctionCount: number, businessId: string | null = null) => ({
+  supplierPartyId: String(7000 + rank),
+  name: `주식회사 업체 ${rank}`,
+  businessId,
+  rank,
+  auctionCount
+});
+
+const ranking = (input: Partial<MyWinnerRankingV1Response>) =>
+  ({ businesses: [], top: [], ...input }) as unknown as MyWinnerRankingV1Response;
+
+const nameOf = (businessId: string) => `사업장 ${businessId}`;
+
+describe('낙찰 1위 업체 칸', () => {
+  test('1위 아래로 일곱 줄을 보이고 순위 밖의 내 사업장 가운데 가장 앞선 곳을 끝에 세운다', () => {
+    const view = rankView(
+      ranking({
+        top: Array.from({ length: 12 }, (_, index) => firm(index + 1, 24 - index)),
+        businesses: [
+          { businessId: '1', rank: 40, auctionCount: 3 },
+          { businessId: '2', rank: 24, auctionCount: 12 },
+          { businessId: '3', rank: null, auctionCount: 0 }
+        ] as unknown as MyWinnerRankingV1Response['businesses']
+      }),
+      nameOf
+    );
+    if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
+    expect(view.first).toEqual({ name: '업체 1', count: 24, mine: false });
+    expect(view.rows.map((row) => row.rank)).toEqual([2, 3, 4, 5, 6, 7, 8, 24]);
+    expect(view.rows.at(-1)).toMatchObject({ name: '사업장 2', count: 12, share: 0.5, mine: true });
+  });
+
+  test('내 사업장이 보이는 순위 안에 있으면 끝에 다시 세우지 않는다', () => {
+    const view = rankView(
+      ranking({
+        top: [firm(1, 5, '1'), firm(2, 4)],
+        businesses: [
+          { businessId: '1', rank: 1, auctionCount: 5 }
+        ] as unknown as MyWinnerRankingV1Response['businesses']
+      }),
+      nameOf
+    );
+    if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
+    expect(view.first.mine).toBe(true);
+    expect(view.rows).toHaveLength(1);
+  });
+
+  test('사업장이 없는 계정과 낙찰 기록이 없는 계정을 나눈다', () => {
+    expect(rankView(ranking({}), nameOf).kind).toBe('no-business');
+    const businesses = [
+      { businessId: '1', rank: null, auctionCount: 0 }
+    ] as unknown as MyWinnerRankingV1Response['businesses'];
+    expect(rankView(ranking({ businesses }), nameOf).kind).toBe('no-entries');
+  });
+});

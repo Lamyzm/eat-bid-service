@@ -1,0 +1,94 @@
+import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
+import { describe, expect, test } from 'bun:test';
+
+import { value } from '@/app/(workspace)/home/__fixtures__/home';
+import { valueGaps, valueGauge } from './value-gauge';
+
+function missed(input: Partial<ValueMethodMissedAuctionWire> = {}): ValueMethodMissedAuctionWire {
+  return {
+    auctionId: '100',
+    openedAt: '2026-10-27T01:00:00Z',
+    organization: { organizationId: '900', label: '새봄초등학교' },
+    itemLabel: '육류',
+    bidderCount: 36,
+    baseAmount: { amount: '6825160.00', currency: 'KRW' },
+    floor: value('89.4100'),
+    methodValue: value('89.6010'),
+    winning: value('90.0250'),
+    winner: { supplierPartyId: '7001', name: '주식회사 가나푸드' },
+    mine: [{ businessId: '1', value: value('90.5310'), result: 'above-floor' }],
+    ...input
+  } as ValueMethodMissedAuctionWire;
+}
+
+const sides = (auction: ValueMethodMissedAuctionWire) =>
+  Object.fromEntries(valueGauge(auction).labels.map((label) => [label.tone, label.side]));
+
+describe('값 자', () => {
+  test('가장 낮은 값이 왼쪽 끝, 가장 높은 값이 오른쪽 끝이다', () => {
+    const gauge = valueGauge(missed());
+    expect(gauge.floor).toBe(0);
+    expect(gauge.mine[0]?.place).toBeCloseTo(1);
+    expect(gauge.eatbid).toBeLessThan(gauge.winning ?? 0);
+  });
+
+  test('가까운 두 이름표는 서로 바깥으로 펼치고 멀면 표지 가운데에 세운다', () => {
+    const close = sides(missed());
+    expect(close.floor).toBe('left');
+    expect(close.eatbid).toBe('right');
+    expect(close.winning).toBe('center');
+    const near = sides(
+      missed({ mine: [{ businessId: '1', value: value('90.1000'), result: 'above-floor' }] })
+    );
+    expect(near.winning).toBe('left');
+    expect(near.mine).toBe('right');
+  });
+
+  test('내 값이 낙찰값보다 낮으면(하한미달) 내 값 이름표가 왼쪽이다', () => {
+    const below = sides(
+      missed({ mine: [{ businessId: '1', value: value('89.9000'), result: 'below-floor' }] })
+    );
+    expect(below.mine).toBe('left');
+    expect(below.winning).toBe('right');
+  });
+
+  test('사업장이 여럿이면 낙찰값에 가장 가까운 내 값에만 이름을 붙이고 점은 모두 찍는다', () => {
+    const gauge = valueGauge(
+      missed({
+        mine: [
+          { businessId: '1', value: value('91.5000'), result: 'above-floor' },
+          { businessId: '2', value: value('90.1000'), result: 'above-floor' },
+          { businessId: '3', value: null, result: 'unknown' }
+        ]
+      })
+    );
+    expect(gauge.mine).toHaveLength(2);
+    expect(gauge.labels.filter((label) => label.tone === 'mine')).toEqual([
+      expect.objectContaining({ businessId: '2', rate: '90.1000' })
+    ]);
+  });
+
+  test('하한과 낙찰값을 모르면 아는 값만 세우고 차이를 지어내지 않는다', () => {
+    const bare = missed({ floor: null, winning: null });
+    const gauge = valueGauge(bare);
+    expect(gauge.floor).toBeNull();
+    expect(gauge.winning).toBeNull();
+    expect(gauge.labels.map((label) => label.tone).toSorted()).toEqual(['eatbid', 'mine']);
+    expect(valueGaps(bare)).toEqual({ aboveFloor: null, belowWinning: null });
+  });
+
+  test('차이는 십진 그대로 뺀다', () => {
+    expect(valueGaps(missed())).toEqual({ aboveFloor: '0.1910', belowWinning: '0.4240' });
+  });
+
+  test('눈금은 세 개에서 열 개 사이이고 자 안에 있다', () => {
+    for (const rate of ['89.4500', '90.5310', '92.0000', '95.0000', '100.0000']) {
+      const { ticks } = valueGauge(
+        missed({ mine: [{ businessId: '1', value: value(rate), result: 'above-floor' }] })
+      );
+      expect(ticks.length).toBeGreaterThanOrEqual(3);
+      expect(ticks.length).toBeLessThanOrEqual(12);
+      expect(ticks.every((tick) => tick.place >= -1e-6 && tick.place <= 1 + 1e-6)).toBe(true);
+    }
+  });
+});

@@ -1,0 +1,144 @@
+/**
+ * @module 책임: `다음 개찰까지` 칸이 보일 말과 시간대 구슬을 정한다 — 남은 시간, 다음 개찰 시각의 공고 수, 시간대마다 결과가 나왔는지. 응답을 받은 뒤 지금이
+ * 개찰 시각을 지나면 서버를 다시 부르지 않고 받은 줄에서 다음 개찰을 고른다.
+ */
+import type { MyHomeOpeningDayWire, MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
+
+import { instantMilliseconds, kstDateTextOf, kstTimeOf } from '@/shared/lib/instant-clock';
+import { formatCount } from '@/shared/lib/number-format';
+
+import { leftMinutesText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
+
+type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
+
+/** 시간대의 상태다. 모두 결과가 나왔거나, 개찰은 끝났고 결과를 기다리거나, 아직 개찰 전이다. */
+export type HourState = 'resulted' | 'awaiting' | 'before';
+
+export interface DialHour {
+  readonly hour: number;
+  readonly count: number;
+  readonly state: HourState;
+}
+
+/**
+ * 칸의 갈래다. 갈래마다 제목과 할 일이 다르다.
+ * - `no-business`: 등록한 사업장이 없다.
+ * - `no-entries`: 넣은 공고가 없다.
+ * - `results-only`: 크롬 확장을 연결하지 않아 개찰 전 공고를 모른다.
+ * - `opening-day`: 오늘 또는 다음 개찰일에 내 공고가 있다.
+ */
+export type ClockView =
+  | { readonly kind: 'no-business' }
+  | { readonly kind: 'no-entries' }
+  | { readonly kind: 'results-only'; readonly openingDay: OpeningDay | null }
+  | { readonly kind: 'opening-day'; readonly openingDay: OpeningDay };
+
+export function clockView(home: MyHomeV2Response): ClockView {
+  if (home.businesses.length === 0) return { kind: 'no-business' };
+  const openingDay = home.openingDay.kind === 'rows' ? home.openingDay : null;
+  const connected = home.businesses.some((business) => business.extensionConnectedAt !== null);
+  if (openingDay !== null)
+    return connected ? { kind: 'opening-day', openingDay } : { kind: 'results-only', openingDay };
+  const entered = home.thisMonth.kind === 'rows' || home.replayWins.kind === 'counted';
+  return !connected && entered
+    ? { kind: 'results-only', openingDay: null }
+    : { kind: 'no-entries' };
+}
+
+export function clockTitle(view: ClockView): string {
+  switch (view.kind) {
+    case 'no-business':
+      return '내 사업장';
+    case 'no-entries':
+      return '오늘 내 공고';
+    case 'results-only':
+      return '오늘 내 결과';
+    case 'opening-day':
+      return '다음 개찰까지';
+  }
+}
+
+function hourOf(instant: string): number {
+  return kstTimeOf(instantMilliseconds(instant)).hour;
+}
+
+/** 다음 개찰이다. 응답이 준 시각이 지났으면 받은 줄에서 그다음 시각을 고른다. 남은 것이 없으면 null이다. */
+export interface NextOpening {
+  readonly openedAt: string;
+  readonly day: string;
+  readonly auctionCount: number;
+}
+
+export function nextOpening(openingDay: OpeningDay, now: number): NextOpening | null {
+  const { next, rows } = openingDay;
+  if (next !== null && instantMilliseconds(next.openedAt) > now) return next;
+  const upcoming = rows.filter(
+    (row) => row.state.kind === 'before-opening' && instantMilliseconds(row.openedAt) > now
+  );
+  const openedAt = upcoming
+    .map((row) => row.openedAt)
+    .toSorted((left, right) => instantMilliseconds(left) - instantMilliseconds(right))[0];
+  if (openedAt === undefined) return null;
+  const auctions = new Set(
+    upcoming.filter((row) => row.openedAt === openedAt).map((row) => row.auctionId)
+  );
+  return { openedAt, day: openingDay.day, auctionCount: auctions.size };
+}
+
+/** 시간대 구슬이다. 응답을 받은 뒤 개찰 시각이 지난 공고는 결과를 기다리는 공고로 본다. */
+export function dialHours(openingDay: OpeningDay, now: number): readonly DialHour[] {
+  return openingDay.hours.map((entry) => {
+    const waiting = openingDay.rows.filter(
+      (row) => row.state.kind === 'before-opening' && hourOf(row.openedAt) === entry.hour
+    );
+    // 줄이 상한에서 잘려 이 시간대 줄이 없으면 응답이 센 수를 그대로 믿는다.
+    const before =
+      waiting.length === 0
+        ? entry.beforeOpening > 0
+        : waiting.some((row) => instantMilliseconds(row.openedAt) > now);
+    const awaiting = entry.rosterPending > 0 || entry.beforeOpening > 0;
+    return {
+      hour: entry.hour,
+      count: entry.auctionCount,
+      state: before ? 'before' : awaiting ? 'awaiting' : 'resulted'
+    };
+  });
+}
+
+/** 기본 칸 가운데의 큰 글과 그 아래 한 줄이다. */
+export interface ClockFace {
+  readonly main: string;
+  readonly sub: string;
+}
+
+export function clockFace(view: ClockView, now: number): ClockFace {
+  if (view.kind === 'no-business' || view.kind === 'no-entries')
+    return { main: formatCount(0), sub: '넣은 공고' };
+  if (view.kind === 'results-only')
+    return { main: formatCount(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
+  const { openingDay } = view;
+  const next = nextOpening(openingDay, now);
+  if (next === null)
+    return { main: '오늘은 끝', sub: `오늘 ${formatCount(openingDay.auctionCount)}` };
+  const today = kstDateTextOf(now);
+  if (next.day === today)
+    return {
+      main: leftMinutesText(instantMilliseconds(next.openedAt) - now),
+      sub: `${timeText(next.openedAt)}에 ${formatCount(next.auctionCount)}`
+    };
+  return {
+    main: `${relativeDay(next.day, today)} ${hourOf(next.openedAt)}시`,
+    // 다음 개찰일을 펼쳐 볼 수 있으면 그날 모든 공고를, 오늘 결과를 보는 중이면 그 시각 공고만 센다.
+    sub:
+      next.day === openingDay.day
+        ? formatCount(openingDay.auctionCount)
+        : `${timeText(next.openedAt)}에 ${formatCount(next.auctionCount)}`
+  };
+}
+
+/** 바늘이 처음 가리킬 시간대다. 다음 개찰이 이 날에 없으면(오늘 개찰이 끝났으면) 가장 늦은 시간대다. */
+export function firstHour(openingDay: OpeningDay, now: number): number | null {
+  const next = nextOpening(openingDay, now);
+  if (next !== null && next.day === openingDay.day) return hourOf(next.openedAt);
+  return openingDay.hours.at(-1)?.hour ?? null;
+}

@@ -3,9 +3,13 @@ import { Temporal } from '@eatbid/domain';
 
 import {
   instantMilliseconds,
+  kstDateDays,
+  kstDateTextOf,
+  kstDateTextOfDays,
   kstMonthDayOf,
   kstMonthMiddleMilliseconds,
-  kstMonthTextOf
+  kstMonthTextOf,
+  kstTimeOf
 } from './instant-clock';
 
 describe('instant 글을 밀리초와 KST 날짜로 옮김', () => {
@@ -38,5 +42,27 @@ describe('instant 글을 밀리초와 KST 날짜로 옮김', () => {
     expect(kstMonthTextOf(instantMilliseconds('2026-12-31T15:00:00Z'))).toBe('2027-01');
     expect(kstMonthTextOf(instantMilliseconds('2024-02-29T03:00:00Z'))).toBe('2024-02');
     expect(kstMonthTextOf(kstMonthMiddleMilliseconds('2026-11'))).toBe('2026-11');
+  });
+
+  test('KST 날짜 글은 Temporal과 같은 날 수이고 되돌려도 같은 날이다', () => {
+    const epoch = Temporal.PlainDate.from('1970-01-01');
+    for (const date of ['1970-01-01', '2024-02-29', '2026-11-23', '2027-01-01']) {
+      expect(kstDateDays(date)).toBe(epoch.until(date, { largestUnit: 'day' }).days);
+      expect(kstDateTextOfDays(kstDateDays(date))).toBe(date);
+    }
+    expect(() => kstDateDays('2026-11')).toThrow();
+  });
+
+  test('밀리초 시각의 KST 날짜와 시·분은 자정을 넘기며 함께 바뀐다', () => {
+    const before = instantMilliseconds('2026-11-22T14:59:59Z');
+    const after = instantMilliseconds('2026-11-22T15:00:00Z');
+    expect([kstDateTextOf(before), kstTimeOf(before)]).toEqual([
+      '2026-11-22',
+      { hour: 23, minute: 59 }
+    ]);
+    expect([kstDateTextOf(after), kstTimeOf(after)]).toEqual([
+      '2026-11-23',
+      { hour: 0, minute: 0 }
+    ]);
   });
 });

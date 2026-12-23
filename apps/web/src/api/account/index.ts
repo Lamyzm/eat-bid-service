@@ -31,6 +31,8 @@ import { putMyContactPhoneWith } from './contact';
 import { createWorkBoardQueries } from './work-board-queries';
 import { createMyAuctionQueries } from './my-auction-queries';
 import { createMyResultsQueries } from './my-results-queries';
+import { markMyResultsSeenWith } from './home';
+import { createMyHomeQueries } from './home-queries';
 
 export type { AccountLabel, CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 export type {
@@ -61,6 +63,8 @@ export type {
   MyLedgerResultFilter
 } from './my-results';
 export type { MyBidObservationsInput } from './find-my-bid-observations';
+export type { MyHomeRead, MyWinnerRankingRead } from './home';
+export { myHomeQueryKeys } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type {
   FilterCombinationCountsInput,
@@ -159,6 +163,13 @@ export const myAuctionQueries = createMyAuctionQueries(browserRequest);
 
 /** 결과 화면 읽기다. 조건을 바꿀 때·다음 쪽을 펼칠 때·바뀐 줄을 받을 때 브라우저가 부른다. */
 export const myResultsQueries = createMyResultsQueries(browserRequest);
+
+/** 홈 펼침판 읽기다. 사업장을 바꿀 때와 칸을 펼칠 때 브라우저가 부른다. */
+export const myHomeQueries = createMyHomeQueries(browserRequest);
+
+export function markMyResultsSeen(input: { readonly seenThrough: string }) {
+  return markMyResultsSeenWith(browserRequest, input);
+}
 
 /**
  * 조합 저장과 삭제다. 상한 초과와 이름 중복은 409로 오며 화면이 둘을 다른 문구로 안내한다 — 둘 다
