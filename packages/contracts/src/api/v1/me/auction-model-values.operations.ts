@@ -26,10 +26,18 @@ const repeated = <Item extends z.ZodType>(item: Item, max: number) => z.preproce
  * 아니면 있는지 없는지와 상관없이 403이다 — 남의 사업장 id로 그 업체의 재생 값이나 우리 고객인지가 새지 않게 한다(PDR-0032 결정 7).
  * 방식 id는 형식만 본다. 모델이 늘거나 빠져도 옛 web이 400을 받지 않게 하려는 것이고, 모르는 id는 응답 `modelIds`에서 빠진다(ADR 0114 결정 1).
  */
+/**
+ * 응답에 덧붙일 칸이다. 이미 있던 응답에 key를 바로 더하면 배포 중 옛 web·새 server가 섞일 때 한쪽이 응답을 거부하므로 묻는 요청에만 싣는다
+ * (`time-and-value-contracts.md` §7).
+ * - `replay-outcome` 방식 값마다 재생 낙찰(`won`)과 실제 하한 아래 여부(`belowFloor`)(#1241, 상세 `eatbid 값이었다면` 펼침).
+ */
+export const MY_AUCTION_MODEL_VALUE_INCLUDES = ["replay-outcome"] as const;
+
 export const myAuctionModelValuesQuerySchema = z.strictObject({
   businessId: repeated(positiveBigintTextSchema, maxMyAuctionModelValueBusinesses),
   auctionId: repeated(positiveBigintTextSchema, maxMyAuctionModelValueAuctions),
   modelId: repeated(valueModelIdSchema, maxMyAuctionModelValueModels).optional(),
+  include: repeated(z.enum(MY_AUCTION_MODEL_VALUE_INCLUDES), MY_AUCTION_MODEL_VALUE_INCLUDES.length).optional(),
 }).meta({ id: "MyAuctionModelValuesQuery" });
 
 /**

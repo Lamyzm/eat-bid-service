@@ -61,7 +61,7 @@ export class MyAuctionModelValuesController {
           auctionAttemptIds: [...new Set(query.auctionId.map((id) => BigInt(id)))],
           modelIds: query.modelId === undefined ? null : [...new Set(query.modelId)],
         },
-      })));
+      })), { replayOutcome: query.include?.includes("replay-outcome") === true });
     } catch (error) {
       throw httpFailure(error);
     }

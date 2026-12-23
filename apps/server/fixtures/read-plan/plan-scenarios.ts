@@ -63,9 +63,11 @@ import {
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
+import { DrizzleSupplierPartyLabelReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-supplier-party-label-reader";
 import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-item-cells/infrastructure/drizzle/drizzle-item-cell-reader";
+import { DrizzleResultAuctionLabelReader } from "../../src/modules/procurement/result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
 import { DrizzleSegmentMarketReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
@@ -227,6 +229,35 @@ export const planScenarios: readonly PlanScenario[] = [
       openedBefore: samples.anchor.add({ hours: 24 }),
       supplierPartyIds: [samples.supplierPartyId],
     })),
+  },
+  {
+    reader: procurement("drizzle-result-period-reader.ts"),
+    name: "낙찰 업체 순위 — 12달 낙찰 업체 후보",
+    // 홈 `낙찰 1위 업체`가 읽는 창이다. 결정 없는 회차만 명단을 한 번 더 찾는 낙찰 업체 후보 lateral을 함께 잰다(#1242).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleResultPeriodReader().findRosterResultFacts(snapshot, {
+      ...windowBefore(samples, 365),
+      supplierPartyIds: [samples.supplierPartyId],
+      withWinner: true,
+    })),
+  },
+  {
+    reader: procurementFeature("result-auctions", "drizzle-result-auction-label-reader.ts"),
+    name: "결과 공고 목록 — 찾기의 이름 칸",
+    // 찾기는 기간 전체 공고의 이름 칸을 읽는다. 표본 업체가 2017년 12월부터 넣은 공고 id 전부로 잰다(#1244).
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const facts = await new DrizzleResultPeriodReader().findRosterResultFacts(snapshot, {
+        openedFrom: Temporal.Instant.from("2017-11-30T15:00:00Z"),
+        openedBefore: samples.anchor.add({ hours: 24 }),
+        supplierPartyIds: [samples.supplierPartyId],
+      });
+      return new DrizzleResultAuctionLabelReader().findLabels(snapshot, [...new Set(facts.map((fact) => fact.auctionAttemptId))]);
+    }),
+  },
+  {
+    reader: procurement("drizzle-supplier-party-label-reader.ts"),
+    name: "낙찰 업체 순위 — 업체 이름",
+    // 순위가 보일 업체의 이름만 읽는다. 표본 업체 하나로 업체 이름 SQL(가장 나중 관측 라벨)을 잰다(#1242).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleSupplierPartyLabelReader().findLabels(snapshot, [samples.supplierPartyId])),
   },
   {
     reader: procurement("drizzle-my-home-reader.ts"),
@@ -824,6 +855,27 @@ export const planScenarios: readonly PlanScenario[] = [
         await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
         await reader.page(scope, { sidoId: null, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });
       }
+    },
+  },
+  {
+    reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader.ts",
+    name: "홈 전국 칸(최근 목록 거름·품목 수·낙찰 업체 순위·앞날 마지막 공고·개찰 예정 수)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleIntakeTodayReader(database);
+      const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
+      const notices = { kind: "notices" as const, buildId: (await reader.activeBuild("notices"))?.buildId ?? 1n, window, eligibilityAreaIds: null };
+      const resultBuild = (await reader.activeBuild("results"))?.buildId ?? 1n;
+      const results = { kind: "results" as const, buildId: resultBuild, window, eligibilityAreaIds: null };
+      // 홈 새 공고 펼침의 가장 무거운 꼴이다 — 품목(미표시 포함)과 찾기를 함께 건 최근 60줄.
+      await reader.page(notices, {
+        sidoId: null, runId: null, cursor: null, perRun: null, limit: 60,
+        filter: { items: ["육류"], itemUnknown: "include", searchText: "초등학교" },
+      });
+      await reader.itemCounts(notices);
+      await reader.lastArrivalBefore(notices);
+      await reader.page(results, { sidoId: null, runId: null, cursor: null, perRun: null, limit: 60 });
+      await reader.winners(results, 10);
+      await reader.openings({ buildId: resultBuild, from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
     },
   },
   {

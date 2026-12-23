@@ -4,6 +4,7 @@
 
 @import './tokens/motion.css';
 @import './tokens/breakpoints.css';
+@import './tokens/window-scale.css';
 
 @custom-variant dark (&:is(.dark *));
 
