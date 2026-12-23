@@ -17,9 +17,9 @@
 | page·layout·route·Server Action·서버/클라이언트 경계 | `apps/web/.agents/skills/next-best-practices`, `apps/web/AGENTS.md` "현재 기술 계약" |
 | 화면 문구·접근성 | [`docs/product/ui-words.md`](docs/product/ui-words.md)(낱말·원칙), `apps/web/AGENTS.md` "화면 글", [`eatbid-web-accessibility`](.agents/skills/eatbid-web-accessibility/SKILL.md) → `apps/web/.agents/skills/web-design-guidelines` → `ext-interfaces`의 `better-accessibility`. 화면 글은 [`ext-korean-humanizer`](.agents/skills/ext-korean-humanizer/SKILL.md)로도 짚는다(지적만, NIT) |
 | 계약·의미 값 — `packages/contracts`, `packages/domain`, 공개 API operation | [`eatbid-contract-change`](.agents/skills/eatbid-contract-change/SKILL.md), [`time-and-value-contracts`](docs/architecture/time-and-value-contracts.md), ADR 0042 |
-| 서버 — `apps/server/src/**` | [`backend-application-foundation`](docs/architecture/backend-application-foundation.md), [`eatbid-vertical-slice`](.agents/skills/eatbid-vertical-slice/SKILL.md) |
+| 서버 — `apps/server/src/**` | [`backend-application-foundation`](docs/architecture/backend-application-foundation.md), [`eatbid-vertical-slice`](.agents/skills/eatbid-vertical-slice/SKILL.md)의 "서버 구조 리뷰", [`ext-toss-frontend-fundamentals`](.agents/skills/ext-toss-frontend-fundamentals/SKILL.md)(냄새에 맞는 예시 원문), [ADR 0131](docs/adr/0131-server-feature-folders-own-their-wiring.md) |
 | DB — `packages/db/**`, 서버·mart SQL | [`domain-and-data`](docs/architecture/domain-and-data.md), [`ext-postgres-best-practices`](.agents/skills/ext-postgres-best-practices/SKILL.md) |
-| 수집·재처리·발행 — `apps/dataplane/**`, Argo WorkflowTemplate | [`eatbid-dataplane-invariants`](.agents/skills/eatbid-dataplane-invariants/SKILL.md), [`ingestion-write-map`](docs/architecture/ingestion-write-map.md), [`runtime-and-deployment`](docs/architecture/runtime-and-deployment.md) |
+| 수집·재처리·발행 — `apps/dataplane/**`, Argo WorkflowTemplate | [`eatbid-dataplane-invariants`](.agents/skills/eatbid-dataplane-invariants/SKILL.md), [`ingestion-write-map`](docs/architecture/ingestion-write-map.md), [`runtime-and-deployment`](docs/architecture/runtime-and-deployment.md). Python 운영 코드를 바꿨으면 `eatbid-vertical-slice`의 "서버 구조 리뷰" |
 | 보안 경계 — 로그인·세션·운영자 권한·workspace 경계, DB 역할·마이그레이션 권한, 비밀·`.github/workflows/**`·의존성·이미지, `infra/**` | [`ext-security-audit`](.agents/skills/ext-security-audit/SKILL.md)의 "안내 모드" 표 → 닿는 원문 갈래 파일 |
 | 규칙·도구 — `AGENTS.md`·이 파일·`.agents/**`·`tools/**`·`.githooks/**`·`docs/adr/**` | 관련 ADR, 바뀐 검사기의 시험, 옮기거나 이름을 바꾼 절을 가리키는 곳(grep) |
 
@@ -44,6 +44,9 @@
 6. **데이터·보안** — workspace·사업자 경계, 운영자 전용 값의 노출, 비밀·개인정보, 공개 저장소에 올라가는 글(issue·PR·문서)의 사업자 정보.
 7. **재사용** — 새 도우미가 공용 모듈·선언된 라이브러리에 이미 있는가(`reuse-review`).
 8. **손댄 파일의 옛 냄새** — 이 diff가 만들지 않은 냄새도 "다음 거리"로 짚는다(막지 않고 보고에 남긴다).
+9. **서버·dataplane 코드** — 운영 코드를 바꿨으면 [`eatbid-vertical-slice`](.agents/skills/eatbid-vertical-slice/SKILL.md) "서버 구조 리뷰"의
+   여섯 칸에 답하고 PR 본문 `## 서버 구조 리뷰` 절에 적는다. #1255의 강제 검사가 켜지기 전에는 이 절을 CI가 요구하지 않고, 새 파일을 옛 평평한
+   자리(`modules/<모듈>/application/` 등)에 만든 것도 지적하지 않는다(ADR 0131 결정 9).
 
 ## 3. 무엇이 막나
 

@@ -113,10 +113,24 @@ packages/contracts/src/<bounded-context>/
 packages/db/src/schema/{ingest,core,app,mart}/
 ```
 
+모듈 안은 기능 폴더로 옮기는 중이다. 함께 지울 수 있는 endpoint 묶음마다 폴더를 두고 그 안에 계층을 둔다
+([ADR 0131](../adr/0131-server-feature-folders-own-their-wiring.md)). 기능이 하나뿐인 모듈은 모듈 폴더가 곧 기능 폴더다. 옮긴 뒤의 모양은 이렇다.
+
+```text
+modules/procurement/
+├─ procurement.module.ts        # 기능 모듈의 imports 목록
+├─ <feature>/                   # 폴더를 지우면 기능이 지워진다
+└─ shared/<concept>/            # 두 기능 이상이 쓰는 개념. 안은 기능 폴더와 같은 계층이다
+```
+
+import 방향은 기능 → `shared` → `platform`이다. 기능끼리는 import하지 않는다. 아직 옮기지 않은 파일은 모듈 바로 아래 계층 폴더에 평평하게 있다. 옮기는
+차례와 그동안 옛 파일과 기능 폴더가 서로 import해도 되는 범위는 ADR 0131이 소유한다.
+
 각 feature는 실제 복잡도에 따라 다음 일부 또는 전부를 가진다.
 
 ```text
 <feature>/
+├─ <feature>.module.ts   # controller, use case와 자기 adapter를 등록하는 Nest 조립
 ├─ presentation/http/    # controller, route schema mapping, <resource>.presenter.ts(record→wire 순수 직렬화)
 ├─ application/          # use case, port, 내부 record, failures.ts(모듈 공통 typed failure)
 ├─ domain/               # entity/value/policy/경계 상수; framework-free
