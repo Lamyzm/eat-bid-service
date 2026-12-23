@@ -143,6 +143,11 @@ function sidoOf({ sidos }: IntakeRegionsV1Response, id: string): SidoWire | null
   return sidos.find(({ sido }) => sido.codeValueId === id) ?? null;
 }
 
+/** 시도와 시군구를 이은 이름이다. 세종은 시군구가 `세종시` 하나이고 제주에는 `제주시`가 있어, 이을 때 같은 말이 겹치면 시군구만 쓴다. */
+export function placeName(sido: string, sigungu: string): string {
+  return sigungu.startsWith(sido) && sigungu.endsWith('시') ? sigungu : `${sido} ${sigungu}`;
+}
+
 const NAMED_SIGUNGUS = 2;
 
 /** 고른 지역의 이름이다: `전국`, `경남 전체`, `경남 김해시`, `경남 김해시, 창원시 외 2곳`. */
@@ -161,7 +166,7 @@ export function pickedName(
     .map((held) => (held === undefined ? UNKNOWN_REGION : nameOf(held.sigungu)))
     .join(', ');
   const rest = sigungus.length - NAMED_SIGUNGUS;
-  return `${sido} ${named}${rest > 0 ? ` 외 ${formatCount(rest, '곳')}` : ''}`;
+  return `${placeName(sido, named)}${rest > 0 ? ` 외 ${formatCount(rest, '곳')}` : ''}`;
 }
 
 export type OpeningProgress =
@@ -185,7 +190,7 @@ export function openingProgress(
     const next =
       nextOpening === null
         ? null
-        : `다음 개찰은 ${comingDayName(nextOpening.day, kstDayOf(meta.asOf))} ${formatCount(nextOpening.openings)}이에요`;
+        : `다음 개찰은 ${comingDayName(nextOpening.day, kstDayOf(meta.asOf))}이고 ${formatCount(nextOpening.openings)}이에요`;
     return { kind: 'none', next };
   }
   const found = sidoOf(response, look);

@@ -33,7 +33,7 @@ export function FeedEnd({ state, load }: EarlierGroups) {
         loadingLabel='불러오는 중이에요'
         onClick={load}
       >
-        {state === 'failed' ? '다시 시도' : '더 이른 소식 보기'}
+        {state === 'failed' ? '다시 시도' : '이전 소식 더 보기'}
       </LoadingButton>
     </div>
   );

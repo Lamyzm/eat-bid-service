@@ -8,6 +8,7 @@ import {
   openingLook,
   openingProgress,
   pickedName,
+  placeName,
   sidoViews,
   sigunguBoard
 } from './present-regions';
@@ -60,10 +61,7 @@ describe('지도와 타일의 건수', () => {
       ];
     };
     expect(texts([])).toEqual([['부산 20건', '경남 6건', '세종 0건'], '0건']);
-    expect(texts(['results'])).toEqual([
-      ['부산 20건', '경남 6건', '세종 아직 없어요'],
-      '아직 없어요'
-    ]);
+    expect(texts(['results'])).toEqual([['부산 20건', '경남 6건', '세종 건수 모름'], '건수 모름']);
   });
 
   test('소식이 없는 시군구도 타일에 0건으로 서고, 이름은 짧게 부른다', () => {
@@ -113,6 +111,13 @@ describe('고른 지역의 이름', () => {
     expect(named([GIMHAE, CHANGWON])).toBe('경남 김해시, 창원시');
     expect(named([GIMHAE, CHANGWON, YANGSAN])).toBe('경남 김해시, 창원시 외 1곳');
   });
+
+  test('시도 이름이 시군구에 이미 들어 있으면 한 번만 부른다', () => {
+    expect(placeName('세종', '세종시')).toBe('세종시');
+    expect(placeName('제주', '제주시')).toBe('제주시');
+    expect(placeName('제주', '서귀포시')).toBe('제주 서귀포시');
+    expect(placeName('부산', '부산진구')).toBe('부산 부산진구');
+  });
 });
 
 describe('오늘 개찰 진행', () => {
@@ -147,7 +152,7 @@ describe('오늘 개찰 진행', () => {
     });
     expect(openingProgress(resting, openingPick(GYEONGNAM), [])).toEqual({
       kind: 'none',
-      next: '다음 개찰은 내일 1,204건이에요'
+      next: '다음 개찰은 내일이고 1,204건이에요'
     });
     expect(openingProgress(resting, pickSido(GYEONGNAM), [])).toEqual({ kind: 'none', next: null });
     expect(openingProgress(regionsResponse(), openingPick(''), [])).toEqual({

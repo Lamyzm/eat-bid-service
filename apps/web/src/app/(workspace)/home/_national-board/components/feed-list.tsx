@@ -21,17 +21,22 @@ import './feed.css';
 
 const SCROLL = '[data-slot=tile-sheet-scroll]';
 
-export function FeedList(state: FeedState) {
+interface FeedListProps extends FeedState {
+  /** 한 건도 없을 때의 글이다. */
+  readonly emptyText: string;
+}
+
+export function FeedList(props: FeedListProps) {
   const area = useRef<HTMLDivElement>(null);
-  useTopOnNewScope(area, state.read.kind === 'ready' ? scopeOf(state.read.value) : null);
+  useTopOnNewScope(area, props.read.kind === 'ready' ? scopeOf(props.read.value) : null);
   return (
     <div ref={area} data-slot='feed'>
-      <FeedBody {...state} />
+      <FeedBody {...props} />
     </div>
   );
 }
 
-function FeedBody({ read, earlier }: FeedState) {
+function FeedBody({ read, earlier, emptyText }: FeedListProps) {
   switch (read.kind) {
     case 'pending':
       return <FeedSkeleton />;
@@ -44,6 +49,7 @@ function FeedBody({ read, earlier }: FeedState) {
           read={read.value}
           refreshing={read.refreshing}
           earlier={earlier}
+          emptyText={emptyText}
         />
       );
   }
@@ -69,12 +75,14 @@ function useTopOnNewScope(
 function HeldFeed({
   read: { asked, groups, today },
   refreshing,
-  earlier
+  earlier,
+  emptyText
 }: {
   readonly read: FeedRead;
   /** 조건을 바꿔 새 목록을 받는 중이다. */
   readonly refreshing: boolean;
   readonly earlier: EarlierGroups | null;
+  readonly emptyText: string;
 }) {
   const { shown, waiting, added, showWaiting, topRef, listRef, hover } = useHeldGroups(groups);
   const arrived = waiting > 0 ? waiting : added;
@@ -111,7 +119,7 @@ function HeldFeed({
         </div>
       ) : null}
       {shown.length === 0 ? (
-        <p className='px-5 py-6 text-control text-ink-3'>아직 없어요</p>
+        <p className='px-5 py-6 text-control text-ink-3'>{emptyText}</p>
       ) : (
         shown.map((group) => (
           <FeedGroup key={groupKey(group)} group={group} asked={asked} today={today} />

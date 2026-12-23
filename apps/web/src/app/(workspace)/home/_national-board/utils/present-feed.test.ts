@@ -9,6 +9,7 @@ import {
   entrantsText,
   firstRowsOf,
   groupKey,
+  pastOpeningText,
   rowRegion
 } from './present-feed';
 
@@ -49,18 +50,29 @@ describe('한 줄의 지역', () => {
   });
 });
 
+const closing = (closesAt: string, today = TODAY) => closingText(noticeWire({ closesAt }), today);
+
 describe('한 줄의 값', () => {
   test('기초금액은 원까지, 낙찰값은 소수 셋째 자리까지 쓴다', () => {
     expect(baseAmountText(noticeWire())).toBe('4,326,580원');
     expect(awardedText(resultWire())).toBe('88.127%');
-    expect(entrantsText(resultWire())).toBe('167곳');
+    expect(entrantsText(resultWire())).toBe('167곳 참여');
   });
 
-  test('마감은 오늘과 내일을 말로, 그 뒤는 날짜로 쓴다', () => {
-    const closing = (closesAt: string | null) => closingText(noticeWire({ closesAt }), TODAY);
+  test('마감은 오늘과 내일을 말로, 그 뒤는 날짜로 쓰고 다음 달이면 달도 쓴다', () => {
     expect(closing('2026-11-23T05:00:00Z')).toBe('오늘 14:00 마감');
     expect(closing('2026-11-24T01:00:00Z')).toBe('내일 10:00 마감');
     expect(closing('2026-11-28T01:00:00Z')).toBe('28일 10:00 마감');
+    expect(closing('2026-12-05T01:00:00Z')).toBe('12월 5일 10:00 마감');
+    expect(closing('2026-12-01T01:00:00Z', '2026-11-30')).toBe('내일 10:00 마감');
+  });
+
+  test('오늘보다 앞서 개찰한 결과에만 개찰 시각을 붙인다', () => {
+    const opening = (openedAt: string | null) => pastOpeningText(resultWire({ openedAt }), TODAY);
+    expect(opening('2026-11-22T08:00:00Z')).toBe('어제 17:00 개찰');
+    expect(opening('2026-11-20T08:00:00Z')).toBe('지난 금요일 17:00 개찰');
+    expect(opening('2026-11-23T01:00:00Z')).toBeNull();
+    expect(opening(null)).toBeNull();
   });
 
   test('원천이 비운 값은 지어내지 않는다', () => {

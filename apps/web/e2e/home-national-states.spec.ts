@@ -29,7 +29,7 @@ test.describe('수집 늦음', () => {
     await openHome(page, { account: '3-usual-late', search: OPEN });
     const mark = page.getByRole('banner').locator('[data-slot="late-mark"]');
     await expect(mark).toHaveText('수집 늦음10:30까지 반영했어요');
-    await expect(board(page)).toContainText('수집이 늦어 10:30 뒤 공고와 결과는 아직 없어요');
+    await expect(board(page)).toContainText('수집이 늦어 공고와 결과는 10:30까지만 반영했어요');
     await expect(board(page)).not.toContainText('마지막 수집');
     await expect(rows(page).first()).toBeVisible();
 
@@ -71,18 +71,21 @@ test.describe('수집 늦음', () => {
   test('수집이 늦어 오늘 소식을 하나도 못 읽은 날에는 0건이라고 하지 않는다', async ({ page }) => {
     await openHome(page, { account: '3-usual-stalled' });
     const counts = board(page).locator('[data-slot="national-counts"]');
-    await expect(counts.locator('dd')).toHaveText(['아직 없어요–', '아직 없어요–']);
+    await expect(counts.locator('dd')).toHaveText(['건수 모름–', '건수 모름–']);
     await expect(sidoLabels(page).filter({ hasText: /\d/ })).toHaveCount(0);
     await toggle(page, 'national').click();
     await homeReady(page);
     for (const name of ['모두', '새 공고', '결과'])
-      await expect(newsButton(page, name)).toHaveAccessibleName(`${name} 아직 없어요`);
-    await expect(sheet(page).getByText(/^오늘 개찰 [\d,]+건, 결과는 아직 없어요$/)).toBeAttached();
+      await expect(newsButton(page, name)).toHaveAccessibleName(`${name} 건수 모름`);
+    await expect(sheet(page).getByText(/^오늘 개찰 [\d,]+건, 결과 건수 모름$/)).toBeAttached();
     await expect(sheet(page)).not.toContainText(/결과 0/);
     await expect(sidoMap(page).getByRole('button', { name: /^경남 / })).toHaveAccessibleName(
-      '경남 아직 없어요'
+      '경남 건수 모름'
     );
-    await expect(board(page)).toContainText('수집이 늦어 어제 18:30 뒤 공고와 결과는 아직 없어요');
+    await expect(sheet(page)).toContainText('새 공고와 결과가 아직 반영되지 않았어요');
+    await expect(board(page)).toContainText(
+      '수집이 늦어 공고와 결과는 어제 18:30까지만 반영했어요'
+    );
   });
 });
 
@@ -95,10 +98,12 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
     ]);
     await toggle(page, 'national').click();
     await homeReady(page);
-    await expect(sheet(page)).toContainText(
-      `오늘은 개찰이 없고 다음 개찰은 내일 ${items(OPENING_SOURCE.length)}이에요`
-    );
-    await expect(sheet(page)).toContainText('아직 없어요');
+    for (const text of [
+      '오늘은 개찰이 없어요',
+      `다음 개찰은 내일이고 ${items(OPENING_SOURCE.length)}이에요`
+    ])
+      await expect(sheet(page).getByText(text, { exact: true })).toBeVisible();
+    await expect(sheet(page)).toContainText('새 공고와 결과가 아직 없어요');
     await expect(sidoLabels(page)).toHaveCount(FIXTURE_SIDOS.length);
   });
 

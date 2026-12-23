@@ -1,7 +1,7 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import { describe, expect, test } from 'bun:test';
 
-import { isBehind, lateIntake, lateReach } from './intake-mark';
+import { isBehind, lateLanes, lateReach } from './intake-mark';
 
 /** 2026-11-23(월) 10:42 KST다. */
 const AS_OF = '2026-11-23T01:42:00Z';
@@ -26,40 +26,33 @@ function marks(
 }
 
 describe('수집 늦음', () => {
-  test('서버가 늦다고 한 갈래만 늦고, 그 갈래가 반영한 시각을 말한다', () => {
+  const lateNotices = { lane: 'notices', through: '2026-11-23T00:10:00Z' } as const;
+  const lateResults = { lane: 'results', through: '2026-11-22T23:30:00Z' } as const;
+
+  test('서버가 늦다고 한 갈래만 늦고, 갈래마다 자기가 반영한 시각을 갖는다', () => {
     const fresh = marks('fresh');
     const late = marks('late');
-    expect(lateIntake(fresh)).toBeNull();
-    expect(lateIntake(marks('collecting'))).toBeNull();
-    expect(lateIntake({ ...fresh, results: late.results })).toEqual({
-      lanes: ['results'],
-      through: '08:30'
-    });
-    expect(lateIntake({ ...fresh, notices: late.notices })).toEqual({
-      lanes: ['notices'],
-      through: '09:10'
-    });
-  });
-
-  test('두 갈래가 다 늦으면 더 이른 시각까지만 반영됐다고 본다', () => {
-    expect(lateIntake(marks('late'))).toEqual({ lanes: ['notices', 'results'], through: '08:30' });
-  });
-
-  test('반영이 어제나 더 앞에서 멈췄으면 날을 함께 말한다', () => {
-    const yesterday = marks('late', { resultsThrough: '2026-11-22T09:30:00Z' });
-    const friday = marks('late', { resultsThrough: '2026-11-20T09:30:00Z' });
-    expect(lateIntake(yesterday)?.through).toBe('어제 18:30');
-    expect(lateIntake(friday)?.through).toBe('지난 금요일 18:30');
+    expect(lateLanes(fresh)).toEqual([]);
+    expect(lateLanes(marks('collecting'))).toEqual([]);
+    expect(lateLanes({ ...fresh, results: late.results })).toEqual([lateResults]);
+    expect(lateLanes({ ...fresh, notices: late.notices })).toEqual([lateNotices]);
+    expect(lateLanes(late)).toEqual([lateNotices, lateResults]);
   });
 
   test('표지를 못 읽었으면 늦었다고 하지 않는다', () => {
-    expect(lateIntake(null)).toBeNull();
+    expect(lateLanes(null)).toEqual([]);
   });
 });
 
 describe('머리 줄의 늦음 표지', () => {
   test('두 갈래가 다 늦으면 더 이른 시각까지만 반영했다고 말한다', () => {
     expect(lateReach(marks('late'))).toEqual({ reach: '08:30까지 반영했어요' });
+  });
+
+  test('반영이 어제나 더 앞에서 멈췄으면 날을 함께 말한다', () => {
+    const since = (resultsThrough: string) => lateReach(marks('late', { resultsThrough }));
+    expect(since('2026-11-22T09:30:00Z')).toEqual({ reach: '어제 18:30까지 반영했어요' });
+    expect(since('2026-11-20T09:30:00Z')).toEqual({ reach: '지난 금요일 18:30까지 반영했어요' });
   });
 
   test('한 갈래만 늦으면 어느 쪽인지 함께 말한다', () => {

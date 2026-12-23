@@ -29,6 +29,7 @@ import {
   sidoMap,
   watchIntakeReads
 } from './support/home/national-board';
+import { HOME_TODAY } from './support/home/source';
 import { NOTICE_SOURCE, RESULT_SOURCE, type NoticeSource } from './support/national/source';
 
 const OPEN = '?open=national';
@@ -93,10 +94,14 @@ test.describe('목록', () => {
     for (const text of [
       `${Number(result.awardedBidRate!.value).toFixed(3)}%`,
       `${result.region.sido!.label} ${result.region.sigungu!.label}`,
-      `${result.listCount}곳`,
+      `${result.listCount}곳 참여`,
       result.winner!.label!.replace('주식회사 ', '')
     ])
       await expect(rowOf(page, result)).toContainText(text);
+
+    const openedYesterday = RESULT_SOURCE.find(({ openedAt }) => openedAt! < HOME_TODAY)!;
+    await expect(rowOf(page, openedYesterday)).toContainText('어제 17:00 개찰');
+    await expect(rowOf(page, result)).not.toContainText(/\d 개찰/);
   });
 
   test('품목이 없는 공고는 둘째 줄에 공고 제목을 보이고, 제목 앞의 학교 이름은 뺀다', async ({

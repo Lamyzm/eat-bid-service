@@ -4,7 +4,7 @@
  */
 import type { IntakeStatusV1Response } from '@/api/intake';
 
-import { LANE_NOUN, lateIntake } from '@/app/(workspace)/home/_utils/intake-mark';
+import { LANE_NOUN, lateLanes, type LateLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { sinceText } from '@/app/(workspace)/home/_utils/national-days';
 import { compareInstants } from '@/shared/lib/instant-clock';
 
@@ -20,17 +20,27 @@ function lastCollected({ notices, results }: IntakeStatusV1Response): string | n
 
 export function collectedText(marks: IntakeStatusV1Response | null): CollectedText {
   if (marks === null) return { kind: 'collected', at: '–' };
-  const late = lateIntake(marks);
-  if (late === null) {
-    const last = lastCollected(marks);
-    return { kind: 'collected', at: last === null ? '–' : sinceText(last, marks.asOf) };
-  }
-  const nouns = late.lanes.map((lane) => LANE_NOUN[lane]).join('와 ');
-  return {
-    kind: 'late',
-    sentence:
-      late.through === null
-        ? `수집이 늦어 새 ${nouns}가 아직 반영되지 않았어요`
-        : `수집이 늦어 ${late.through} 뒤 ${nouns}는 아직 없어요`
-  };
+  const late = lateLanes(marks);
+  if (late.length > 0) return { kind: 'late', sentence: lateSentence(late, marks.asOf) };
+  const last = lastCollected(marks);
+  return { kind: 'collected', at: last === null ? '–' : sinceText(last, marks.asOf) };
+}
+
+/**
+ * 늦은 갈래마다 어느 시각까지 반영했는지다. 두 갈래의 시각이 다르면 따로 말한다 — 이른 쪽으로 묶으면 이미 보이는 소식을 반영하지 않았다고 하게 된다.
+ */
+function lateSentence(late: readonly LateLane[], asOf: string): string {
+  const reached = late.map(({ lane, through }) => ({
+    noun: LANE_NOUN[lane],
+    at: through === null ? null : sinceText(through, asOf)
+  }));
+  const nouns = reached.map(({ noun }) => noun).join('와 ');
+  if (reached.some(({ at }) => at === null))
+    return `수집이 늦어 새 ${nouns}가 아직 반영되지 않았어요`;
+  const [first] = reached;
+  const together = reached.every(({ at }) => at === first?.at);
+  const reach = together
+    ? `${nouns}는 ${first?.at}`
+    : reached.map(({ noun, at }) => `${noun}는 ${at}`).join(', ');
+  return `수집이 늦어 ${reach}까지만 반영했어요`;
 }

@@ -11,7 +11,7 @@ import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-ful
 
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { useFeed } from '../hooks/use-feed';
-import { newsCount, type NewsKind } from '../utils/news';
+import { emptyNewsText, newsCount, type NewsKind } from '../utils/news';
 import {
   openingLook,
   openingProgress,
@@ -73,10 +73,12 @@ export default function NationalFull({
             onSido={() => setPick(pickSido(pick.look))}
             onSigungus={(sigungus) => setPick(pickSigungus(pick, sigungus))}
           />
+        </div>
+        <div data-slot='national-foot'>
+          <CollectedNote />
           {/* 지도를 접은 좁은 자리에서만 보인다. 지도가 있으면 지도 머리가 같은 말을 한다. */}
           <UnplacedCount count={unplaced} noun='지역' />
         </div>
-        <CollectedNote />
       </TileSide>
       <TileSheet
         title={
@@ -86,7 +88,7 @@ export default function NationalFull({
         }
         description={<OpeningLine progress={openingProgress(regions, pick, late)} />}
       >
-        <FeedList {...feed} />
+        <FeedList {...feed} emptyText={emptyNewsText(kind, late)} />
       </TileSheet>
     </TileFull>
   );

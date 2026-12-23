@@ -47,8 +47,11 @@
   @variant max-lg {
     @media (width < 640px), (height >= 576px) {
       [data-tile='national'] [data-slot='tile-full'] {
-        grid-template-rows: 17rem minmax(0, 1fr);
+        grid-template-rows: 17.5rem minmax(0, 1fr);
       }
+    }
+    [data-tile='national'] [data-slot='tile-side'] {
+      --tile-side-end: 0.75rem;
     }
   }
   [data-tile='national'] [data-slot='tile-sheet-head'] {
@@ -76,9 +79,6 @@
     grid-column: 1 / -1;
     align-self: start;
   }
-  [data-slot='national-maps'] > [data-slot='unplaced-count'] {
-    grid-column: 1 / -1;
-  }
   [data-slot='map-head'] {
     display: flex;
     min-width: 0;
@@ -86,9 +86,20 @@
     align-items: center;
     gap: 0.625rem;
   }
-  [data-slot='collected-note'] {
+  [data-slot='national-foot'] {
+    display: flex;
     flex: none;
-    line-height: 1.5rem;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  [data-slot='national-foot'] > [data-slot='unplaced-count'] {
+    flex: none;
+  }
+  /* 휴대폰은 왼쪽 판의 높이가 정해져 있다. 수집이 늦을 때의 긴 문장이 두 줄이 되어도 위의 타일과 겹치지 않게 두 줄 자리를 비워 둔다. */
+  @variant max-lg {
+    [data-slot='national-foot'] {
+      min-height: 2.5rem;
+    }
   }
 
   /* 지도와 타일이 나란히 설 만한 자리다. 볼 소식 단추는 칸 제목과 한 줄에 선다. */
@@ -101,7 +112,7 @@
     [data-slot='sigungu-tiles'][data-slot] {
       align-self: stretch;
     }
-    [data-slot='national-maps'] > [data-slot='unplaced-count'] {
+    [data-slot='national-foot'] > [data-slot='unplaced-count'] {
       display: none;
     }
     [data-slot='sido-picker'],

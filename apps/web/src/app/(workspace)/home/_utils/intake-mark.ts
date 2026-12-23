@@ -18,36 +18,39 @@ export const LANE_NOUN = { notices: '공고', results: '결과' } as const satis
   IntakeNoun
 >;
 
-/** 늦은 갈래와, 그 갈래들이 모두 반영된 시각이다. */
-export interface LateIntake {
-  readonly lanes: readonly IntakeLane[];
-  /** `08:30`, `어제 18:30`이다. 두 갈래가 다 늦으면 더 이른 시각까지만 온전히 반영된 것이다. 반영한 회차 기록이 없으면 null이다. */
+/** 수집이 늦은 갈래 하나다. */
+export interface LateLane {
+  readonly lane: IntakeLane;
+  /** 이 갈래를 반영한 시각이다. 반영한 회차 기록이 없으면 null이다. */
   readonly through: string | null;
 }
 
-/** 늦지 않았거나 표지를 못 읽었으면 null이다 — 모르는 늦음을 지어내지 않는다. */
-export function lateIntake(marks: IntakeStatusV1Response | null): LateIntake | null {
-  if (marks === null) return null;
-  const lanes = LANES.filter((lane) => marks[lane].state === 'late');
-  if (lanes.length === 0) return null;
+/** 늦은 갈래들이다. 늦지 않았거나 표지를 못 읽었으면 비어 있다 — 모르는 늦음을 지어내지 않는다. */
+export function lateLanes(marks: IntakeStatusV1Response | null): readonly LateLane[] {
+  if (marks === null) return [];
   const { noticesThrough = null, resultsThrough = null } = marks.visible;
   const reached = { notices: noticesThrough, results: resultsThrough };
-  const instants = lanes.map((lane) => reached[lane]).filter((through) => through !== null);
-  const earliest =
-    instants.length < lanes.length ? null : (instants.toSorted(compareInstants)[0] ?? null);
-  return { lanes, through: earliest === null ? null : sinceText(earliest, marks.asOf) };
+  return LANES.filter((lane) => marks[lane].state === 'late').map((lane) => ({
+    lane,
+    through: reached[lane]
+  }));
 }
 
-/** 머리 줄의 늦음 표지다. 한 갈래만 늦으면 어느 쪽인지 함께 말한다. 반영한 시각을 모르면 `reach`가 null이라 표지만 남는다. */
+/**
+ * 머리 줄의 늦음 표지다. 한 갈래만 늦으면 어느 쪽인지 함께 말한다. 두 갈래가 다 늦으면 둘 다 반영한 더 이른 시각을 쓴다 — 자리가 좁아 시각을 하나만 쓰고, 갈래마다의
+ * 시각은 전국 현황판이 말한다. 반영한 시각을 모르면 `reach`가 null이라 표지만 남는다.
+ */
 export function lateReach(
   marks: IntakeStatusV1Response | null
 ): { readonly reach: string | null } | null {
-  const late = lateIntake(marks);
-  if (late === null) return null;
-  if (late.through === null) return { reach: null };
-  const [only, other] = late.lanes;
-  const which = only !== undefined && other === undefined ? `${LANE_NOUN[only]} ` : '';
-  return { reach: `${which}${late.through}까지 반영했어요` };
+  const late = lateLanes(marks);
+  const [only, other] = late;
+  if (marks === null || only === undefined) return null;
+  const reached = late.map(({ through }) => through).filter((through) => through !== null);
+  const [earliest] = reached.toSorted(compareInstants);
+  if (earliest === undefined || reached.length < late.length) return { reach: null };
+  const which = other === undefined ? `${LANE_NOUN[only.lane]} ` : '';
+  return { reach: `${which}${sinceText(earliest, marks.asOf)}까지 반영했어요` };
 }
 
 /** 응답이 읽은 시각과, 갈래마다 어느 build에서 나왔는지다. 그 응답이 읽는 갈래만 적는다. */

@@ -3,10 +3,12 @@
  */
 import type { IntakeFeedGroup, IntakeFeedNoticeRow, IntakeFeedResultRow } from '@/api/intake';
 
-import { relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
-import { kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
+import { dateText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
+import { kstDayOf, pastDayName } from '@/app/(workspace)/home/_utils/national-days';
+import { kstDateDays } from '@/shared/lib/instant-clock';
 import { formatCount, formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
+import { placeName } from './present-regions';
 import type { RegionFilter } from './region-pick';
 
 /** 갈래와 들어온 시각이 묶음 하나를 가리킨다. 같은 시각에 들어온 새 공고와 결과는 다른 묶음이다. */
@@ -39,9 +41,7 @@ export function rowRegion(
   const wide = sido?.label?.trim() ?? null;
   const narrow = sigungu?.label?.trim() ?? null;
   if (narrow === null) return wide ?? '지역 미표시';
-  // 세종은 시군구가 `세종시` 하나라 시도를 앞에 붙이면 같은 말이 겹친다.
-  if (wide === null || pickedSido !== null || narrow.startsWith(wide)) return narrow;
-  return `${wide} ${narrow}`;
+  return wide === null || pickedSido !== null ? narrow : placeName(wide, narrow);
 }
 
 /** 원 아래 자리는 쓰지 않는다. */
@@ -50,14 +50,31 @@ export function baseAmountText({ baseAmount }: Pick<IntakeFeedNoticeRow, 'baseAm
   return won === undefined ? '기초금액 모름' : formatWon(won);
 }
 
-/** `28일 10:00 마감`이다. */
+/** 마감일이다. 다음 달로 넘어가면 달까지 쓴다. `5일`만 쓰면 지난 날로 읽힌다. */
+function closingDayName(day: string, today: string): string {
+  const isSoon = kstDateDays(day) - kstDateDays(today) <= 1;
+  const isThisMonth = day.slice(0, 7) === today.slice(0, 7);
+  return isSoon || isThisMonth ? relativeDay(day, today) : dateText(day);
+}
+
+/** `내일 10:00 마감`, `28일 10:00 마감`, `1월 5일 10:00 마감`이다. */
 export function closingText(
   { closesAt }: Pick<IntakeFeedNoticeRow, 'closesAt'>,
   today: string
 ): string {
   return closesAt === null
     ? '마감 시각 모름'
-    : `${relativeDay(kstDayOf(closesAt), today)} ${timeText(closesAt)} 마감`;
+    : `${closingDayName(kstDayOf(closesAt), today)} ${timeText(closesAt)} 마감`;
+}
+
+/** 오늘보다 앞서 개찰하고 결과가 오늘 들어온 공고의 개찰 시각이다: `어제 17:00 개찰`. 오늘 개찰했거나 시각을 모르면 쓰지 않는다. */
+export function pastOpeningText(
+  { openedAt }: Pick<IntakeFeedResultRow, 'openedAt'>,
+  today: string
+): string | null {
+  if (openedAt === null) return null;
+  const day = kstDayOf(openedAt);
+  return day < today ? `${pastDayName(day, today)} ${timeText(openedAt)} 개찰` : null;
 }
 
 /** 기초금액 대비 낙찰률이다. */
@@ -69,5 +86,5 @@ export function awardedText({
 
 /** 참여한 업체 수다. */
 export function entrantsText({ listCount }: Pick<IntakeFeedResultRow, 'listCount'>): string | null {
-  return listCount === null ? null : formatCount(listCount, '곳');
+  return listCount === null ? null : `${formatCount(listCount, '곳')} 참여`;
 }

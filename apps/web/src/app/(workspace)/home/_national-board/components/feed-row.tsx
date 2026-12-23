@@ -15,6 +15,7 @@ import {
   baseAmountText,
   closingText,
   entrantsText,
+  pastOpeningText,
   rowRegion
 } from '../utils/present-feed';
 
@@ -34,17 +35,19 @@ export function NoticeRow({
 
 export function ResultRow({
   row,
-  asked
+  asked,
+  today
 }: {
   readonly row: IntakeFeedResultRow;
   readonly asked: IntakeFeedInput;
+  readonly today: string;
 }) {
   return (
     <FeedRow
       row={row}
       asked={asked}
       value={<span className='text-caution'>{awardedText(row)}</span>}
-      entrants={entrantsText(row)}
+      facts={[entrantsText(row), pastOpeningText(row, today)]}
       aside={
         row.winner === null ? (
           '낙찰 업체 모름'
@@ -60,15 +63,15 @@ function FeedRow({
   row: { auctionAttemptId, organization, title, itemLabel, region },
   asked,
   value,
-  entrants = null,
+  facts = [],
   aside
 }: {
   readonly row: IntakeFeedNoticeRow | IntakeFeedResultRow;
   /** 이 목록에 걸린 조건이다. 이미 고른 지역은 줄마다 되풀이하지 않는다. */
   readonly asked: IntakeFeedInput;
   readonly value: ReactNode;
-  /** 참여한 업체 수다. */
-  readonly entrants?: string | null;
+  /** 지역과 품목 뒤에 잇는 글이다. 모르는 것은 null이다. */
+  readonly facts?: readonly (string | null)[];
   readonly aside: ReactNode;
 }) {
   const school = organization?.label ?? null;
@@ -76,7 +79,7 @@ function FeedRow({
   const details = [
     rowRegion(region, asked),
     subject.kind === 'title' ? null : subject.text,
-    entrants
+    ...facts
   ].filter((detail) => detail !== null);
   return (
     <>
@@ -95,9 +98,9 @@ function FeedRow({
         </p>
       ) : null}
       <div className='mt-0.5 flex items-baseline justify-between gap-3 text-label text-ink-3'>
-        <p className='flex min-w-0 gap-x-2.5 tabular-nums'>
+        <p className='flex min-w-0 flex-wrap gap-x-2.5 tabular-nums'>
           {details.map((detail, index) => (
-            <span key={index} className='shrink-0 last:shrink last:truncate'>
+            <span key={index} className='max-w-full truncate'>
               {detail}
             </span>
           ))}

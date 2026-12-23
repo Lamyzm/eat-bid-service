@@ -149,7 +149,7 @@ function rowsOf(part: IntakeFeedGroup, asked: IntakeFeedInput, today: string): r
     case 'results':
       return part.rows.map((row) => ({
         id: row.auctionAttemptId,
-        row: <ResultRow row={row} asked={asked} />
+        row: <ResultRow row={row} asked={asked} today={today} />
       }));
   }
 }

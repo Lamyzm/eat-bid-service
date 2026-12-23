@@ -33,5 +33,19 @@ export function isUnread(count: number, kind: NewsKind, late: readonly IntakeLan
 
 /** 읽어 줄 건수다. */
 export function newsCountText(count: number, kind: NewsKind, late: readonly IntakeLane[]): string {
-  return isUnread(count, kind, late) ? '아직 없어요' : formatCount(count);
+  return isUnread(count, kind, late) ? '건수 모름' : formatCount(count);
+}
+
+const NEWS_SUBJECT: Readonly<Record<NewsKind, string>> = {
+  all: '새 공고와 결과가',
+  notices: '새 공고가',
+  results: '결과가'
+};
+
+/** 빈 목록의 글이다. 수집이 늦은 갈래가 있으면 없다고 하지 않고 그 갈래가 아직 반영되지 않았다고 한다. */
+export function emptyNewsText(kind: NewsKind, late: readonly IntakeLane[]): string {
+  if (!isUnread(0, kind, late)) return `${NEWS_SUBJECT[kind]} 아직 없어요`;
+  const [only, other] = late;
+  const unread = kind === 'all' && only !== undefined && other === undefined ? only : kind;
+  return `${NEWS_SUBJECT[unread]} 아직 반영되지 않았어요`;
 }

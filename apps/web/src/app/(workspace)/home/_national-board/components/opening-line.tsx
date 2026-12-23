@@ -5,13 +5,23 @@ import { Progress } from '@/shared/ui/progress';
 
 import type { OpeningProgress } from '../utils/present-regions';
 
+/** 두 줄 높이를 늘 비워 둔다. 지역을 바꿔 막대가 사라지거나 다음 개찰일이 붙어도 아래 목록이 움직이지 않는다. */
 export function OpeningLine({ progress }: { readonly progress: OpeningProgress }) {
+  return (
+    <div className='min-h-10.5'>
+      <ProgressText progress={progress} />
+    </div>
+  );
+}
+
+function ProgressText({ progress }: { readonly progress: OpeningProgress }) {
   switch (progress.kind) {
     case 'none':
       return (
-        <p className='text-control tabular-nums'>
-          {progress.next === null ? '오늘은 개찰이 없어요' : `오늘은 개찰이 없고 ${progress.next}`}
-        </p>
+        <div className='text-control tabular-nums'>
+          <p>오늘은 개찰이 없어요</p>
+          {progress.next === null ? null : <p>{progress.next}</p>}
+        </div>
       );
     case 'openings': {
       const { openings, opened } = progress;
@@ -20,7 +30,7 @@ export function OpeningLine({ progress }: { readonly progress: OpeningProgress }
           <p className='text-control whitespace-nowrap'>
             <span className='sr-only'>
               {opened === null
-                ? `오늘 개찰 ${formatCount(openings)}, 결과는 아직 없어요`
+                ? `오늘 개찰 ${formatCount(openings)}, 결과 건수 모름`
                 : `오늘 개찰 ${formatCount(openings)} 중 결과 ${formatCount(opened)}`}
             </span>
             <span aria-hidden>

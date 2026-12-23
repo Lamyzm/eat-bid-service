@@ -186,7 +186,7 @@ test.describe('고르기', () => {
     await newsButton(page, '결과').click();
     await tile(page, quiet[1]).click();
     await expect(listTitle(page)).toHaveText(`경남 ${quiet[1]}`);
-    await expect(sheet(page)).toContainText('아직 없어요');
+    await expect(sheet(page)).toContainText('결과가 아직 없어요');
     await expect(rows(page)).toHaveCount(0);
     await board(page).getByRole('button', { name: '전국', exact: true }).click();
     await expect(rows(page).first()).toBeVisible();
