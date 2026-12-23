@@ -22,8 +22,8 @@ const BUSINESSES = [
 ] as const;
 
 /**
- * - `off` 확장을 연결하지 않음, `tomorrow` 오늘 개찰 없음, `zero` 기록 없음, `quiet` 새 결과 없음
- * - `down` 홈 집계만 끊김, `slow` 읽기마다 늦음
+ * - `off` 확장을 연결하지 않음, `tomorrow` 오늘 개찰 없음, `zero` 넣은 적 없음, `quiet` 새 결과 없음
+ * - `away` 지난달 26일 뒤로 넣지도 들어와 보지도 않음, `down` 홈 집계만 끊김, `slow` 읽기마다 늦음
  */
 export const HOME_ACCOUNT_SCENES = [
   'usual',
@@ -31,6 +31,7 @@ export const HOME_ACCOUNT_SCENES = [
   'tomorrow',
   'zero',
   'quiet',
+  'away',
   'down',
   'slow'
 ] as const;
@@ -55,13 +56,17 @@ export function homeAccountOf(request: Request): HomeAccount | undefined {
   };
 }
 
-export function homeBusinesses(count: number) {
+/** 넣은 적이 없는 계정(`zero`)의 사업장은 eaT 명단에서 아직 찾지 못했다. */
+export function homeBusinesses(count: number, scene: HomeAccountScene = 'usual') {
   return myBusinessesV1ResponseSchema.parse({
     businesses: BUSINESSES.slice(0, count).map(([supplierLabel, businessNumber], index) => ({
       businessId: String(301 + index),
       businessNumber,
       registeredAt: '2026-10-02T01:00:00Z',
-      supplier: { kind: 'linked', supplierPartyId: String(8_301 + index) },
+      supplier:
+        scene === 'zero'
+          ? { kind: 'unobserved' }
+          : { kind: 'linked', supplierPartyId: String(8_301 + index) },
       location: null,
       supplierLabel
     }))

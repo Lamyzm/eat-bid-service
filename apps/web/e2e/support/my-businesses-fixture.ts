@@ -60,7 +60,7 @@ function ownerBusinesses(count: number) {
 /** 요청 쿠키가 고른 계정의 등록 사업장이다. 결과 화면 fixture도 같은 계정의 사업장으로 장부를 깐다. */
 export function businessesFor(request: Request) {
   const home = homeAccountOf(request);
-  if (home !== undefined) return homeBusinesses(home.count);
+  if (home !== undefined) return homeBusinesses(home.count, home.scene);
   const owner = new RegExp(`${SESSION_COOKIE_NAME}=${OWNER_SESSION_COOKIE_PREFIX}(\\d+)`).exec(
     request.headers.get('cookie') ?? ''
   );

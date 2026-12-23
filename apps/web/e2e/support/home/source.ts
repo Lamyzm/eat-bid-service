@@ -131,7 +131,9 @@ function workDays(): readonly string[] {
   return days;
 }
 
-export type HomeScene = 'usual' | 'off' | 'tomorrow' | 'zero';
+/** 원천 줄이 달라지는 장면이다. */
+export const HOME_SCENES = ['usual', 'off', 'tomorrow', 'zero', 'away'] as const;
+export type HomeScene = (typeof HOME_SCENES)[number];
 
 /** 사업장 수에 맞춰 하루 공고 수를 늘린다. 개찰 전 공고는 확장이 본 것만 있어 사흘 뒤부터는 드물다. */
 function auctionsOn(day: string, businesses: number, random: () => number): number {
@@ -230,7 +232,8 @@ export function homeSource(
       };
       const hidden =
         (scene === 'off' && stage === 'before-opening') ||
-        (scene === 'tomorrow' && day === HOME_TODAY);
+        (scene === 'tomorrow' && day === HOME_TODAY) ||
+        (scene === 'away' && day >= HOME_MONTH);
       if (!hidden) auctions.push(auction);
     }
   }

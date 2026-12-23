@@ -20,11 +20,19 @@ import {
   monthResponse,
   rankingResponse
 } from './home/responses';
-import { HOME_NOW, homeSource, linkedBusinesses, type SourceAuction } from './home/source';
+import {
+  HOME_NOW,
+  HOME_SCENES,
+  homeSource,
+  linkedBusinesses,
+  type SourceAuction
+} from './home/source';
 import type { NameOf } from './home/tally';
 
 /** 어제 오후 3시(KST)에 마지막으로 확인한 사람이다. 어제 늦은 결과와 오늘 결과가 새 결과로 남는다. */
-const LAST_SEEN = '2026-12-22T06:00:00Z';
+export const LAST_SEEN = '2026-12-22T06:00:00Z';
+/** `away` 계정이 마지막으로 확인한 시각이다. 11월 26일 오후 3시(KST)라 그날 늦은 결과부터 11월 말까지가 새 결과다. */
+export const AWAY_SEEN = '2026-11-26T06:00:00Z';
 const SLOW_MILLISECONDS = 1_800;
 
 const sources = new Map<string, readonly SourceAuction[]>();
@@ -37,14 +45,16 @@ export function resetHomeSeen(): void {
 /** 화면 숫자를 원천에서 다시 세는 시험도 같은 줄을 읽는다. */
 export function homeAccountSource(account: HomeAccount) {
   const linked = linkedBusinesses(homeBusinesses(account.count).businesses);
-  const scene =
-    account.scene === 'off' || account.scene === 'tomorrow' || account.scene === 'zero'
-      ? account.scene
-      : 'usual';
+  const scene = HOME_SCENES.find((each) => each === account.scene) ?? 'usual';
   const key = `${account.count}-${scene}`;
   const auctions = sources.get(key) ?? homeSource(linked, scene);
   sources.set(key, auctions);
   return { linked, auctions };
+}
+
+function firstSeen(scene: HomeAccount['scene']): string {
+  if (scene === 'quiet') return HOME_NOW;
+  return scene === 'away' ? AWAY_SEEN : LAST_SEEN;
 }
 
 function nameOfAccount(account: HomeAccount, auctions: readonly SourceAuction[]): NameOf {
@@ -125,7 +135,12 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
     );
     return bids.length === 0 ? [] : [narrowed(auction, bids)];
   });
-  const input = { auctions: picked, businesses, nameOf: nameOfAccount(account, auctions) };
+  const input = {
+    auctions: picked,
+    businesses,
+    linked: account.scene !== 'zero',
+    nameOf: nameOfAccount(account, auctions)
+  };
 
   if (operation === myHomeV2Operations.getMyHome) {
     if (account.scene === 'down') return unavailable();
@@ -134,7 +149,7 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
         ...input,
         all: auctions,
         connected: account.scene !== 'off',
-        seenThrough: seen.get(account.key) ?? (account.scene === 'quiet' ? HOME_NOW : LAST_SEEN)
+        seenThrough: seen.get(account.key) ?? firstSeen(account.scene)
       })
     );
   }
