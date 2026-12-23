@@ -5,6 +5,7 @@
  * (`mart.build.publication_id → ingest.publication.run_id`)이 더 직접적이지만 API 역할이 `ingest.publication`을 읽지 못하고, 권한을 열면
  * 배포 중 옛 서버 readiness가 떨어진다. 2026-12-16 운영 30일 실측에서 열린 공고 build 1,222개 중 1,217개가 두 규칙에서 같은 회차였다.
  */
+import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { BaseRelativeBidRate, BidRate, Money, Temporal } from "@eatbid/domain";
 
 import type { MartBuildLineage } from "../../procurement/application/mart-build-lineage";
@@ -104,23 +105,77 @@ export interface IntakeTodayScope {
   readonly eligibilityAreaIds: readonly bigint[] | null;
 }
 
+/**
+ * 새 공고 최근 목록의 거름이다(#1243). 품목은 원자 코드로만 거르고(열린 공고 목록과 같은 원자 다리표), 찾기는 제목·기관 이름·공고번호에서
+ * 글자를 찾는다(열린 공고 목록의 `searchPredicate`와 같다). 결과 갈래에는 없다(계약이 막는다).
+ */
+export interface IntakeTodayRowFilter {
+  readonly items: readonly AuctionItemAtom[] | null;
+  /** `include`는 고른 품목과 함께 품목 미표시도, `only`는 품목 미표시만이다. */
+  readonly itemUnknown: "include" | "only" | null;
+  readonly searchText: string | null;
+}
+
+export const NO_INTAKE_TODAY_ROW_FILTER: IntakeTodayRowFilter = { items: null, itemUnknown: null, searchText: null };
+
 export interface IntakeTodayPageQuery {
   readonly sidoId: bigint | null;
   readonly runId: string | null;
   /** 앞 쪽 마지막 줄의 공고 id다. */
   readonly cursor: bigint | null;
-  /** 기본 읽기에서 회차마다 낼 줄 수다. `runId`가 있으면 쓰지 않는다. */
-  readonly perRun: number;
+  /** 기본 읽기에서 회차마다 낼 줄 수다. `runId`가 있으면 쓰지 않는다. null이면 회차로 자르지 않는다(최근 목록). */
+  readonly perRun: number | null;
   readonly limit: number;
+  /** 새 공고 최근 목록의 거름이다. 회차 묶음 읽기는 거르지 않는다. */
+  readonly filter?: IntakeTodayRowFilter;
 }
 
 export type IntakeTodayPage =
-  | { readonly kind: "rows"; readonly rows: readonly IntakeTodayRowRecord[]; readonly hasMore: boolean }
+  | {
+    readonly kind: "rows";
+    readonly rows: readonly IntakeTodayRowRecord[];
+    readonly hasMore: boolean;
+    /** 쪽 크기와 상관없이 같은 거름(시도·회차·품목·찾기)을 통과한 줄 수다. */
+    readonly total: number;
+  }
   | { readonly kind: "cursor-missing" };
+
+/** 오늘 나온 결과의 낙찰 업체 순위다. 결과 줄의 `winner`와 같은 열(eaT 낙찰 결정)로 센다. */
+export interface IntakeTodayWinnersRecord {
+  readonly results: number;
+  readonly awarded: number;
+  readonly top: readonly { readonly rank: number; readonly supplierPartyId: bigint; readonly label: string | null; readonly auctionCount: number }[];
+}
+
+/** 오늘 새 공고의 품목 원자별 수다. 원자 여덟 개를 모두 싣는다(0건 포함). */
+export interface IntakeTodayItemCountsRecord {
+  readonly items: readonly { readonly item: AuctionItemAtom; readonly count: number }[];
+  readonly unknownItemCount: number;
+}
+
+/** 개찰 예정 수다. 그 날 공고가 없으면 `day`가 null이다. */
+export interface IntakeOpeningsRecord {
+  /** 고른 개찰일 0시(KST)다. 오늘 또는 창 안의 가장 이른 개찰일이다. */
+  readonly dayStart: Temporal.Instant | null;
+  readonly total: number;
+  readonly sidos: readonly IntakeTodaySidoRecord[];
+  readonly unknownRegionCount: number;
+}
 
 export interface IntakeTodayReader {
   /** 갈래가 읽는 mart의 활성 build 계보다. 없으면 null — 그때 줄은 없고 회차 띠만 있다. */
   activeBuild(kind: IntakeTodayKind): Promise<MartBuildLineage | null>;
   overview(scope: IntakeTodayScope): Promise<IntakeTodayOverviewRecord>;
   page(scope: IntakeTodayScope & { readonly buildId: bigint }, query: IntakeTodayPageQuery): Promise<IntakeTodayPage>;
+  /** 오늘 결과 줄(참가제한지역 거름 포함, 시도 거름 없음)의 낙찰 업체 순위 앞 `limit`곳이다. */
+  winners(scope: IntakeTodayScope & { readonly buildId: bigint }, limit: number): Promise<IntakeTodayWinnersRecord>;
+  /** 오늘 새 공고 줄(참가제한지역 거름 포함, 시도·품목·찾기 거름 없음)의 품목 원자별 수다. */
+  itemCounts(scope: IntakeTodayScope & { readonly buildId: bigint }): Promise<IntakeTodayItemCountsRecord>;
+  /** 활성 새 공고 build에서 그 날 앞에 처음 보인 공고 가운데 가장 늦은 받은 시각이다. 없으면 null이다. */
+  lastArrivalBefore(scope: IntakeTodayScope & { readonly buildId: bigint }): Promise<Temporal.Instant | null>;
+  /**
+   * 회차 요약 활성 build에서 `[from, until)`에 개찰하는 공고 가운데 가장 이른 KST 개찰일의 공고 수와 공고지역 시도별 수다. 격리된 회차와 최신
+   * 개정본의 eaT 상태 이름이 `공고취소`인 공고는 세지 않는다.
+   */
+  openings(input: { readonly buildId: bigint; readonly from: Temporal.Instant; readonly until: Temporal.Instant; readonly asOf: Temporal.Instant }): Promise<IntakeOpeningsRecord>;
 }

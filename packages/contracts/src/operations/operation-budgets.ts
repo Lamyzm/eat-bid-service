@@ -170,6 +170,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   // 세션·수집 표지·확장 호환
   getCurrentSession: tier("session"),
   getExtensionCompatibility: tier("session"),
+  getIntakeOpenings: tier("list"),
   getIntakeStatus: tier("session"),
   listTodayIntake: tier("list"),
   // 내 계정

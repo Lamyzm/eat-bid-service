@@ -84,7 +84,7 @@ describe("수집 표지 use case", () => {
   const record: IntakeStatusRecord = {
     notices: lane({ lastPublishedAt: minutesBefore(mondayMorning, 10) }),
     results: lane({ lane: "results", runningSince: minutesBefore(mondayMorning, 5) }),
-    visible: { openAuctionBuildId: 7n, roundSummaryBuildId: null },
+    visible: { openAuctionBuildId: 7n, roundSummaryBuildId: null, noticesThrough: null, resultsThrough: null },
   };
 
   test("주입된 시계 한 시각으로 원장을 읽고 같은 시각으로 갈래를 판정한다", async () => {

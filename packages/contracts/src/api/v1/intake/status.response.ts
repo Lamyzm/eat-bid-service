@@ -31,6 +31,15 @@ export type IntakeLaneStatus = z.infer<typeof intakeLaneStatusSchema>;
 export const intakeVisibleBuildsSchema = z.strictObject({
   openAuctionBuildId: positiveBigintTextSchema.nullable(),
   roundSummaryBuildId: positiveBigintTextSchema.nullable(),
+  /**
+   * 활성 build가 담은 마지막 수집 회차가 끝난 시각이다(`include=visible-through`, 화면 `○○까지 반영`, #1243). 갈래의 수집 회차(정리 회차 포함)
+   * 가운데 그 build를 **계산하기 시작한 시각** 앞에 발행을 끝낸 가장 늦은 회차다. `lastPublishedAt`(마지막으로 끝난 회차)과 다르다 — 회차가
+   * 끝나도 build가 서기 전에는 화면에 없다. build의 `as_of`를 쓰지 않는 까닭은 그 값이 build를 촉발한 회차의 계획 시각이라 그 회차 자신을 빼고,
+   * 다른 갈래의 회차나 재처리로 build가 서도 앞으로 가지 않아야 하는데 시작 시각과 갈래 회차로 고르면 그 갈래가 멈춘 동안 이 값도 멈춘다.
+   * 활성 build나 그런 회차가 없으면 null이다.
+   */
+  noticesThrough: instantTextSchema.nullable().optional(),
+  resultsThrough: instantTextSchema.nullable().optional(),
 }).meta({ id: "EatbidApiV1IntakeVisibleBuilds" });
 export type IntakeVisibleBuilds = z.infer<typeof intakeVisibleBuildsSchema>;
 

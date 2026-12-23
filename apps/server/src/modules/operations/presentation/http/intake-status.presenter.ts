@@ -11,7 +11,8 @@ function lane(record: JudgedIntakeLane): IntakeLaneStatus {
   };
 }
 
-export function toIntakeStatusResponse(status: IntakeStatus): IntakeStatusV1Response {
+/** `visibleThrough`가 참이면(`include=visible-through`) 활성 build가 담은 마지막 수집 회차 시각을 싣는다 — 옛 web이 모르는 key를 받지 않게 한다. */
+export function toIntakeStatusResponse(status: IntakeStatus, wire: { readonly visibleThrough?: boolean } = {}): IntakeStatusV1Response {
   return {
     notices: lane(status.notices),
     results: lane(status.results),
@@ -19,6 +20,12 @@ export function toIntakeStatusResponse(status: IntakeStatus): IntakeStatusV1Resp
       // build id는 PostgreSQL bigint라 10진 문자열로만 나간다(ADR 0018).
       openAuctionBuildId: status.visible.openAuctionBuildId === null ? null : status.visible.openAuctionBuildId.toString(),
       roundSummaryBuildId: status.visible.roundSummaryBuildId === null ? null : status.visible.roundSummaryBuildId.toString(),
+      ...(wire.visibleThrough === true
+        ? {
+          noticesThrough: status.visible.noticesThrough === null ? null : status.visible.noticesThrough.toString(),
+          resultsThrough: status.visible.resultsThrough === null ? null : status.visible.resultsThrough.toString(),
+        }
+        : {}),
     },
     asOf: status.asOf.toString(),
   };
