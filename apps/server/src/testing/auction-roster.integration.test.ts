@@ -3,8 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import request from "supertest";
 import { auctionV1Operations } from "@eatbid/contracts";
+import { fixedClock, Temporal } from "@eatbid/domain";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
+import { DrizzleAuctionDrawReader } from "../modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-draw-reader";
 import { DrizzleAuctionReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-reader";
 import { DrizzleAuctionRosterReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
 import { auctionId } from "../modules/procurement/domain/auction-id";
@@ -173,10 +175,28 @@ const seed = `
      89.001, 89.002, 7202, 6003);
 `;
 
+/**
+ * 공고 8001의 최신 개정본(9003)에만 관측한 추첨을 둔다(ADR 0134). 후보 넷이면 배열을 펴는 순서와 표시 셋(뽑힘·안 뽑힘·모르는 표시)을 모두 본다. 순번을
+ * 뒤섞어 둔 것은 원천이 준 순서를 우리가 다시 정렬하지 않음을 보려는 것이다.
+ */
+const drawSeed = `
+  insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy) overriding system value
+  values (7500, 'eat:reserve-price-selection-flag', 'aT', 'source-managed', 'effective-dated');
+  insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values (7501, 7500, 'Y'), (7502, 7500, 'N'), (7503, 7500, 'X');
+  insert into core.reserve_price_draw
+    (auction_revision_id, auction_attempt_id, candidate_sequences, candidate_ratios, candidate_amounts, currency, selection_code_value_ids, observation_id)
+  values (9003, 8001, array['2', '1', '15', '3'], array[1.012345, 0.970000, 1.030000, 0.988888],
+    array[1012345.00, 970000.00, 1030000.00, 988888.00], 'KRW', array[7501, 7502, 7503, 7501], 6003);
+  update core.bid_submission set draw_numbers = array['2', '15'] where auction_revision_id = 9003 and roster_ordinal = 0;
+`;
+
 const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
   task: "eat114-roster-provenance",
   migrationApplyCount: 1,
-  seed: async (owner) => { await owner.unsafe(seed); },
+  seed: async (owner) => {
+    await owner.unsafe(seed);
+    await owner.unsafe(drawSeed);
+  },
 });
 
 describe("실제 API 역할의 회차 명단 관측 시각", () => {
@@ -247,6 +267,57 @@ describe("실제 API 역할의 회차 명단 관측 시각", () => {
       const auction = await new DrizzleAuctionReader(drizzle({ client: api })).findById(auctionId(8005n));
       expect(auction?.revisionId).toBe(9007n);
       expect(auction?.status).toBe("낙찰");
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 180_000);
+
+  test("추첨은 관측한 개정본에서만 원천 순서 그대로 읽고, 모르는 뽑힘 표시를 안 뽑힘으로 바꾸지 않는다", async () => {
+    await withDatabase(async ({ owner, api, apiUrl }) => {
+      const draws = new DrizzleAuctionDrawReader(drizzle({ client: api }));
+      const observed = await draws.findByRevision(9003n);
+      expect(observed?.map((candidate) => [candidate.sequence, String(candidate.baseRatio), candidate.selected])).toEqual([
+        ["2", "1.012345", true], ["1", "0.970000", false], ["15", "1.030000", null], ["3", "0.988888", true],
+      ]);
+      // 후보가 없는 개정본은 빈 목록이 아니라 관측 없음이다.
+      expect(await draws.findByRevision(9002n)).toBeNull();
+
+      const runtime = await createApp({
+        environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: apiUrl }),
+        clock: fixedClock(Temporal.Instant.from("2026-09-05T05:20:00Z")),
+        logWriter: () => undefined,
+        sessionAuthenticator: signedInSessionAuthenticator,
+      });
+      const server = await runtime.listen(0, "127.0.0.1");
+      const ask = async (query: Parameters<typeof auctionV1Operations.roster.buildPath>[0]["query"]) =>
+        (await request(server).get(auctionV1Operations.roster.buildPath({ path: { auctionId: "8001" }, query }))).body;
+      try {
+        const latest = await ask({ include: ["draw"] });
+        expect(latest.draw.state).toBe("observed");
+        expect(latest.draw.candidates.map((candidate: { sequence: string; selected: boolean | null }) => [candidate.sequence, candidate.selected]))
+          .toEqual([["2", true], ["1", false], ["15", null], ["3", true]]);
+        expect(latest.rows.map((row: { drawNumbers: string[] }) => row.drawNumbers)).toEqual([["2", "15"], []]);
+        // 같은 공고의 옛 해석에는 추첨이 없다. 최신 개정본의 후보를 옮겨 붙이지 않는다.
+        expect((await ask({ revisionId: "9002", include: ["draw"] })).draw).toEqual({ state: "not-observed" });
+        // 묻지 않으면 응답의 key가 지금과 같다(옛 web이 깨지지 않는다).
+        const plain = await ask({});
+        expect(plain).not.toHaveProperty("draw");
+        expect(plain.rows[0]).not.toHaveProperty("drawNumbers");
+
+        // 최신 개정본의 개찰 예정 시각이 뒤로 밀리면 옛 개정본 id로 물어도 번호와 후보가 닫힌다.
+        await owner.begin(async (transaction) => {
+          await transaction.unsafe("set local session_replication_role = replica");
+          await transaction.unsafe(`
+            insert into core.auction_revision
+              (auction_revision_id, auction_attempt_id, normalized_record_id, observation_id, content_sha256, source_status, title, announced_at, opened_at,
+               base_amount, currency, lineage_observed) overriding system value
+            values (9099, 8001, 5099, 6099, '${"9".repeat(64)}', 'OPEN', '농산물 구매', '2026-09-01T00:00:00Z', '2026-09-05T06:00:00Z', 1000000.00, 'KRW', false)`);
+        });
+        const moved = await ask({ revisionId: "9003", include: ["draw"] });
+        expect(moved.draw).toEqual({ state: "pending" });
+        expect(JSON.stringify(moved)).not.toContain('"15"');
+      } finally {
+        await runtime.shutdown();
+      }
     });
     await expectOwnedContainersCleanedUp();
   }, 180_000);

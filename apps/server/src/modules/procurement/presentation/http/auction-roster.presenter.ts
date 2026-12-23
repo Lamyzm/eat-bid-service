@@ -2,9 +2,22 @@
 import { moneyCodec, type AuctionRosterV1Response } from "@eatbid/contracts";
 import { z } from "zod";
 import { bigintText, codeReferenceWire, instantText, observedBidRateWire } from "../../../../platform/http/wire";
-import type { AuctionRosterRecord } from "../../application/auction-roster-reader";
+import type { AuctionDrawView, AuctionRosterView } from "../../application/get-auction-roster";
 
-export function toAuctionRosterResponse(record: AuctionRosterRecord): AuctionRosterV1Response {
+function drawWire(draw: AuctionDrawView): NonNullable<AuctionRosterV1Response["draw"]> {
+  if (draw.state !== "observed") return { state: draw.state };
+  return {
+    state: "observed",
+    candidates: draw.candidates.map((candidate) => ({
+      sequence: candidate.sequence,
+      ratio: { value: candidate.baseRatio, unit: "ratio" },
+      amount: z.encode(moneyCodec, candidate.amount),
+      selected: candidate.selected,
+    })),
+  };
+}
+
+export function toAuctionRosterResponse({ roster: record, draw }: AuctionRosterView): AuctionRosterV1Response {
   return {
     auctionId: bigintText(record.auctionId),
     revisionId: bigintText(record.revisionId),
@@ -24,6 +37,8 @@ export function toAuctionRosterResponse(record: AuctionRosterRecord): AuctionRos
       submittedAt: instantText(row.submittedAt),
       sourceStatus: codeReferenceWire(row.sourceStatus),
       withdrawal: codeReferenceWire(row.withdrawal),
+      // 번호는 후보와 같은 순간에 연다. 개찰은 됐지만 공개 대기 중인 명단의 줄은 싣고 번호만 비운다.
+      ...(draw === undefined ? {} : { drawNumbers: draw.state === "pending" ? null : [...row.drawNumbers] }),
     })),
     award: record.award === null ? null : {
       rosterOrdinal: record.award.rosterOrdinal,
@@ -31,6 +46,7 @@ export function toAuctionRosterResponse(record: AuctionRosterRecord): AuctionRos
       bidRate: observedBidRateWire(record.award.bidRate),
       secondRate: observedBidRateWire(record.award.secondRate),
     },
+    ...(draw === undefined ? {} : { draw: drawWire(draw) }),
     meta: {
       rowCount: record.rows.length,
       sourceRosterSize: record.sourceRosterSize,

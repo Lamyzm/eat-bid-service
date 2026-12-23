@@ -33,6 +33,7 @@ import {
 } from "./auction-ledger-row";
 import type { AuctionReader } from "./auction-reader";
 import type { BeforeOpeningRecord, DecideBeforeOpeningValues } from "../auction-detail/application/before-opening-values";
+import { ROSTER_PUBLISH_DELAY, rosterPublished } from "../shared/roster-publication/application/roster-publication";
 import type { AuctionRosterReader } from "./auction-roster-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { AuctionNotFound } from "./find-auction";
@@ -40,12 +41,6 @@ import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader
 import { partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { myAuctionLedgerResultOf, type MyAuctionLedgerResult } from "./my-auction-ledger-result";
-
-/**
- * eaT가 개찰 뒤 명단을 공개하기까지 기다리는 시간이다. 실측은 21~24분이고(공유 노트 eaT 명단 공개 시각), 그보다 이르게 받은 사실은
- * 되감기·재처리처럼 그 시각에 화면이 알 수 없었던 사실이다. 12-14 결정 9가 이 경계 전에는 결과를 보이지 않기로 했다.
- */
-export const ROSTER_PUBLISH_DELAY = Temporal.Duration.from({ minutes: 20 });
 
 /**
  * 공고 하나의 회차 사실을 찾을 개찰 시각 창이다. 장부 회차는 활성 요약 build가 고정한 개정본의 개찰 시각을 쓰고, 공고 머리는 가장 새
@@ -171,7 +166,7 @@ export class GetMyAuctionOutcome {
       };
     }
     const rosterExpectedAt = openedAt.add(ROSTER_PUBLISH_DELAY);
-    const published = Temporal.Instant.compare(asOf, rosterExpectedAt) >= 0;
+    const published = rosterPublished(openedAt, asOf);
     const organizationId = auction.organization?.organizationId ?? null;
     const read = await this.snapshot.run((handle) => this.readRound(handle, {
       workspaceId, auctionAttemptId, openedAt, organizationId: published ? organizationId : null,

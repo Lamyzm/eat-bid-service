@@ -9,6 +9,8 @@ export * from "./auction-replay-values.operations";
 export * from "./auction-replay-values.response";
 export * from "./auction-model-values.operations";
 export * from "./auction-model-values.response";
+export * from "./opening-days.operations";
+export * from "./opening-days.response";
 export * from "./result-periods.operations";
 export * from "./result-periods.response";
 export * from "./winner-ranking.operations";

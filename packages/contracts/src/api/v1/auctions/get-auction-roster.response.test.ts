@@ -41,4 +41,18 @@ describe("회차 참여 명단 공개 계약", () => {
     expect(operation.buildPath({ path: { auctionId: "5270" }, query: {} })).toBe("/api/v1/auctions/5270/roster");
     expect(operation.querySchema.safeParse({ revisionId: "0" }).success).toBe(false);
   });
+  test("추첨은 물을 때만 싣는 칸이라 기본 응답은 key 없이 통과한다", () => {
+    const query = auctionV1Operations.roster.querySchema;
+    expect(query.parse({ include: "draw" })).toEqual({ include: ["draw"] });
+    expect(query.safeParse({ include: "values" }).success).toBe(false);
+    const data = rosterFixture();
+    const row = data.rows[0]!;
+    const candidate = { sequence: "3", ratio: { value: "1.003000", unit: "ratio" }, amount: { amount: "10030000.00", currency: "KRW" }, selected: true };
+    const drawn = { ...data, rows: [{ ...row, drawNumbers: ["3", "11"] }], draw: { state: "observed", candidates: [candidate] } };
+    expect(auctionRosterV1ResponseSchema.parse(drawn)).toEqual(drawn as never);
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "pending" } }).success).toBe(true);
+    // 공개 전 상태에 후보를 실을 자리가 없고, 관측했다면서 후보가 비면 거절한다.
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "pending", candidates: [candidate] } }).success).toBe(false);
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "observed", candidates: [] } }).success).toBe(false);
+  });
 });

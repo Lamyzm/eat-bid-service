@@ -8,7 +8,6 @@ import { Effect } from "effect";
 
 import { organizationId as toOrganizationId } from "../../domain/organization-id";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
-import { ROSTER_PUBLISH_DELAY } from "../../application/auction-outcome";
 import {
   baseRelativeOf,
   ledgerFloorOf,
@@ -23,6 +22,7 @@ import { ledgerOpenedRange, organizationLedgerWindow } from "../../application/g
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import { OrganizationNotFound } from "../../application/organization-not-found";
 import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
+import { ROSTER_PUBLISH_DELAY } from "../../shared/roster-publication/application/roster-publication";
 import type { OrganizationRoundReader, OrganizationRoundRead } from "./organization-round-reader";
 
 /** 한 응답의 회차 상한이다. 공개 계약 `maxOrganizationRounds`와 같다. */

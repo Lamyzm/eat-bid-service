@@ -8,6 +8,8 @@ import { toAuctionRosterResponse } from "./auction-roster.presenter";
 const record: AuctionRosterRecord = {
   auctionId: auctionId(9_007_199_254_740_993n),
   revisionId: 99n,
+  openedAt: Temporal.Instant.from("2026-09-06T16:00:00Z"),
+  latestOpenedAt: Temporal.Instant.from("2026-09-06T16:00:00Z"),
   rows: [{
     submissionId: 9_007_199_254_740_994n,
     rosterOrdinal: 0,
@@ -21,6 +23,7 @@ const record: AuctionRosterRecord = {
     submittedAt: Temporal.Instant.from("2026-09-06T17:00:00Z"),
     sourceStatus: { codeValueId: 5n, code: "005", scheme: "eat:bid-status", label: "낙찰실패" },
     withdrawal: null,
+    drawNumbers: ["3", "11"],
   }],
   sourceRosterSize: 2,
   observedAt: Temporal.Instant.from("2026-09-06T17:18:17.785575Z"),
@@ -35,7 +38,7 @@ const record: AuctionRosterRecord = {
 
 describe("회차 명단 presenter", () => {
   test("큰 식별자·정확한 금액·관측률을 손실 없이 직렬화하고 명단 수와 원천 명단 크기를 구분한다", () => {
-    const response = toAuctionRosterResponse(record);
+    const response = toAuctionRosterResponse({ roster: record });
     expect(auctionRosterV1ResponseSchema.parse(response)).toEqual(response);
     expect(response).toEqual({
       auctionId: "9007199254740993",
@@ -69,8 +72,39 @@ describe("회차 명단 presenter", () => {
   });
 
   test("빈 명단은 참여 업체 0명의 확정 사실이 아니라 미관측 상태로 내보낸다", () => {
-    const response = toAuctionRosterResponse({ ...record, rows: [], sourceRosterSize: null, award: null });
+    const response = toAuctionRosterResponse({ roster: { ...record, rows: [], sourceRosterSize: null, award: null } });
     expect(auctionRosterV1ResponseSchema.parse(response)).toEqual(response);
     expect(response).toMatchObject({ state: "not-observed", rows: [], award: null, meta: { rowCount: 0, sourceRosterSize: null } });
+  });
+
+  test("추첨을 물으면 줄의 고른 번호와 후보를 원천 순번·배율 그대로 싣고 모르는 뽑힘은 null로 둔다", () => {
+    const response = toAuctionRosterResponse({
+      roster: record,
+      draw: {
+        state: "observed",
+        candidates: [
+          { sequence: "3", baseRatio: canonicalDecimal("1.003000", 6), amount: krw(canonicalDecimal("10030000.00", 2)), selected: true },
+          { sequence: "11", baseRatio: canonicalDecimal("0.971230", 6), amount: krw(canonicalDecimal("9712300.00", 2)), selected: null },
+        ],
+      },
+    });
+    expect(auctionRosterV1ResponseSchema.parse(response)).toEqual(response);
+    expect(response.rows[0]?.drawNumbers).toEqual(["3", "11"]);
+    expect(response.draw).toEqual({
+      state: "observed",
+      candidates: [
+        { sequence: "3", ratio: { value: "1.003000", unit: "ratio" }, amount: { amount: "10030000.00", currency: "KRW" }, selected: true },
+        { sequence: "11", ratio: { value: "0.971230", unit: "ratio" }, amount: { amount: "9712300.00", currency: "KRW" }, selected: null },
+      ],
+    });
+  });
+
+  test("명단 공개 전에는 줄의 고른 번호를 null로 비우고, 후보 미관측은 관측한 번호를 숨기지 않는다", () => {
+    const pending = toAuctionRosterResponse({ roster: record, draw: { state: "pending" } });
+    expect(auctionRosterV1ResponseSchema.parse(pending)).toEqual(pending);
+    expect(pending).toMatchObject({ draw: { state: "pending" }, rows: [{ drawNumbers: null }] });
+    const unobserved = toAuctionRosterResponse({ roster: record, draw: { state: "not-observed" } });
+    expect(auctionRosterV1ResponseSchema.parse(unobserved)).toEqual(unobserved);
+    expect(unobserved).toMatchObject({ draw: { state: "not-observed" }, rows: [{ drawNumbers: ["3", "11"] }] });
   });
 });
