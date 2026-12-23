@@ -261,7 +261,7 @@
 
   /* ── 펼친 칸: 제목은 왼쪽 위에 그대로 서고, 설명과 자료 판이 나란히 선다. ── */
   [data-slot='board-tile'][data-expanded] {
-    --tile-close: var(--tile-ink);
+    --tile-close-ring: var(--tile-ink);
     z-index: 2;
   }
   [data-slot='board-tile'][data-expanded] > [data-slot='tile-body'] {
@@ -343,17 +343,16 @@
     outline: 2px solid var(--eb-brand);
     outline-offset: -4px;
   }
-  /* `✕`는 칸 색 위에도(휴대폰, 펼친 내용이 실패한 칸) 흰 자료 판 위에도(큰 창) 선다. 선 바탕의 글자색을 쓰고, 그 색을 엷게 겹쳐 동그라미를 만든다. */
+  /* `✕`가 칸 색 위에 서면(휴대폰, 펼친 내용이 실패한 칸) 흰 동그라미, 흰 자료 판 위에 서면(큰 창, 아래 `lg`) 엷은 회색 동그라미다. */
   [data-slot='tile-toggle'][aria-expanded='true'] > [data-slot='tile-mark'] {
     inset: 0;
     width: auto;
     height: auto;
-    background-color: color-mix(in srgb, currentcolor 8%, transparent);
-    color: var(--tile-close);
+    background-color: var(--eb-panel);
   }
   @media (hover: hover) {
     [data-slot='tile-toggle'][aria-expanded='true']:hover > [data-slot='tile-mark'] {
-      background-color: color-mix(in srgb, currentcolor 14%, transparent);
+      background-color: color-mix(in srgb, var(--eb-ink-1) 8%, var(--eb-panel));
     }
   }
 
@@ -472,7 +471,19 @@
       grid-template-columns: 17rem minmax(0, 1fr);
     }
     [data-slot='board-tile'][data-expanded]:has([data-slot='tile-sheet']) {
-      --tile-close: var(--eb-ink-1);
+      --tile-close-ring: var(--eb-ink-1);
+    }
+    [data-expanded]:has([data-slot='tile-sheet'])
+      [data-slot='tile-toggle']
+      > [data-slot='tile-mark'] {
+      background-color: color-mix(in srgb, var(--eb-ink-1) 8%, transparent);
+    }
+    @media (hover: hover) {
+      [data-expanded]:has([data-slot='tile-sheet'])
+        [data-slot='tile-toggle']:hover
+        > [data-slot='tile-mark'] {
+        background-color: color-mix(in srgb, var(--eb-ink-1) 14%, transparent);
+      }
     }
     /* 펼친 제목은 왼쪽 설명의 폭 안에 선다. */
     [data-slot='board-tile'][data-expanded] [data-slot='tile-title'] {

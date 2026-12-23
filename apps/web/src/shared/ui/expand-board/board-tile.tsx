@@ -38,7 +38,7 @@ const TOGGLE =
 const TOGGLE_WHOLE =
   'inset-0 z-1 block h-auto w-auto rounded-[inherit] focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-tile-ink';
 const TOGGLE_CLOSE =
-  'top-4.5 right-4.5 z-3 size-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tile-close) lg:top-5.5 lg:right-5.5';
+  'top-4.5 right-4.5 z-3 size-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tile-close-ring) lg:top-5.5 lg:right-5.5';
 
 /** 실패했을 때 `{무엇}을 불러오지 못했어요`의 무엇이다. 바로 위에 칸 제목이 있어 제목을 되풀이하지 않는다 — 좁은 칸에서 단추까지 다 보이는 길이다. */
 const SUBJECT = '내용';
