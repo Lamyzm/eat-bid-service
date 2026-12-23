@@ -8,9 +8,19 @@ import { auctionOrganizationSchema } from "../../../resources/procurement/organi
 import { auctionPricingSchema } from "../../../resources/procurement/pricing";
 import { auctionScheduleSchema } from "../../../resources/procurement/schedule";
 import { auctionTermsSchema } from "../../../resources/procurement/terms";
+import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { auctionProvenanceSchema } from "../../../values/provenance";
 import { auctionLatestObservationSchema } from "./latest-observation.resource";
 import { auctionParticipationSchema } from "./participation.resource";
+
+/**
+ * 이 공고 회차를 잇는 재공고다(#1245 D7). 같은 기관의 회차 요약에서 이 회차를 앞 회차로 적은(`supersedes_attempt_id`) 회차를 찾는다. 공고번호는
+ * 원천이 보인 꼴 그대로이고 관측하지 못했으면 null이다.
+ */
+export const auctionRebidSchema = z.strictObject({
+  auctionId: positiveBigintTextSchema,
+  displayBidNo: z.string().min(1).max(64).nullable(),
+}).meta({ id: "AuctionRebid" });
 
 // 공개 응답은 수명주기별 resource를 닫아 내부 source payload나 저장소 열이 우발적으로 노출되지 않게 한다.
 export const auctionResourceSchema = z.strictObject({
@@ -30,6 +40,8 @@ export const auctionResourceSchema = z.strictObject({
   // 보여 주는 revision 뒤에 받은 관측이 발행에서 빠졌는지다. 판정은 core가 아니라 발행 원장에서 파생한 mart가
   // 하므로 계보가 core 블록들과 다르다(ADR 0061 결정 5).
   latestObservation: auctionLatestObservationSchema,
+  // `include=rebid`로 물었을 때만 있다. 재공고가 없으면 null이고 화면은 재공고 단계를 그리지 않는다. 묻지 않은 응답은 이 key가 없는 옛 모양이다.
+  rebid: auctionRebidSchema.nullable().optional(),
 }).meta({ id: "EatbidApiV1Auction" });
 
 export type AuctionResource = z.infer<typeof auctionResourceSchema>;

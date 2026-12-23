@@ -4247,6 +4247,25 @@
         ],
         "type": "object"
       },
+      "AuctionRebid": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "displayBidNo": {
+            "maxLength": 64,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionId",
+          "displayBidNo"
+        ],
+        "type": "object"
+      },
       "AuctionRosterAward": {
         "additionalProperties": false,
         "properties": {
@@ -8052,6 +8071,14 @@
           },
           "provenance": {
             "$ref": "#/components/schemas/AuctionProvenance"
+          },
+          "rebid": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionRebid"
+              }
+            ],
+            "nullable": true
           },
           "schedule": {
             "$ref": "#/components/schemas/AuctionSchedule"
@@ -13146,6 +13173,178 @@
         ],
         "type": "object"
       },
+      "MyAuctionBeforeOpening": {
+        "additionalProperties": false,
+        "properties": {
+          "calculationVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MyAuctionBeforeOpeningRow"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "calculationVersion"
+        ],
+        "type": "object"
+      },
+      "MyAuctionBeforeOpeningEatbid": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "enum": [
+                  "live",
+                  "served-before-close",
+                  "at-close"
+                ],
+                "type": "string"
+              },
+              "modelId": {
+                "enum": [
+                  "k2",
+                  "v6",
+                  "b0",
+                  "national"
+                ],
+                "type": "string"
+              },
+              "nationalReason": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BidBoardNationalReason"
+                  }
+                ],
+                "nullable": true
+              },
+              "position": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "baseRelativeRate": {
+                    "$ref": "#/components/schemas/BaseRelativeBidRate"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "baseRelativeRate"
+                ],
+                "type": "object"
+              },
+              "state": {
+                "enum": [
+                  "value"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "modelId",
+              "position",
+              "nationalReason",
+              "basis"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "floor-rate-excluded"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "no-pass"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-computed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-offered"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyAuctionBeforeOpeningRow": {
+        "additionalProperties": false,
+        "properties": {
+          "bid": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "eatbid": {
+            "$ref": "#/components/schemas/MyAuctionBeforeOpeningEatbid"
+          }
+        },
+        "required": [
+          "businessId",
+          "bid",
+          "eatbid"
+        ],
+        "type": "object"
+      },
       "MyAuctionBidValuesV1Response": {
         "oneOf": [
           {
@@ -14079,6 +14278,21 @@
               "asOf": {
                 "$ref": "#/components/schemas/InstantText"
               },
+              "beforeOpening": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MyAuctionBeforeOpening"
+                  }
+                ]
+              },
+              "rosterExpectedAt": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              },
               "state": {
                 "enum": [
                   "not-opened"
@@ -14097,6 +14311,13 @@
             "properties": {
               "asOf": {
                 "$ref": "#/components/schemas/InstantText"
+              },
+              "beforeOpening": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MyAuctionBeforeOpening"
+                  }
+                ]
               },
               "businessIds": {
                 "items": {
@@ -28170,6 +28391,16 @@
             "schema": {
               "$ref": "#/components/schemas/AuctionId"
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "rebid"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -28234,7 +28465,7 @@
             "description": "데이터베이스를 사용할 수 없음"
           }
         },
-        "summary": "정규화된 공고를 조회한다",
+        "summary": "정규화된 공고를 조회한다. include=rebid면 이 회차를 잇는 재공고(없으면 null)를 함께 싣는다.",
         "tags": [
           "공고와 분석"
         ]
@@ -30755,11 +30986,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "before-pass"
+                  "before-pass",
+                  "before-opening"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
