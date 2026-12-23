@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-09-16
 - Supersedes: 없음. [ADR 0052](0052-backfill-progress-recovery-and-advance.md) 결정 2(진도는 저장하지 않고 파생한다)를 대체하지 않고 경계 하나를 더한다 — **진도는 파생, 결정은 저장**. [ADR 0053](0053-negative-observed-bid-rates-and-failed-window-advance.md) 결정 3(발행 실패 창은 전진이 건너뛴다)은 그대로다.
+- 부분 대체: 결정 2의 "`SOURCE_THROTTLED`를 본 capture가 적는다"는 [ADR 0133](0133-collect-all-day-every-day.md) 결정 5가 넓혔다(2026-12-24).
+  준비 요청과 목록이 막혀도 적고, 열린 보류가 있으면 새로 적지 않는다.
 - 관련 작업: EAT-244(R3), 설계 `docs/superpowers/plans/2026-09-16-ops-signal-design.md` D4
 
 ## Context
