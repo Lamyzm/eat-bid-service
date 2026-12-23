@@ -9,7 +9,7 @@ const TODAY = '2026-11-23';
 describe('방금 나온 결과 한 줄', () => {
   test('낙찰률은 소수 셋째 자리까지, 개찰 시각은 한국 시각으로 쓴다', () => {
     expect(awardedText(resultWire())).toBe('88.127%');
-    expect(resultDetails(resultWire(), TODAY)).toEqual(['09:00', '경남', '참여 167곳']);
+    expect(resultDetails(resultWire(), TODAY)).toEqual(['09:00', '경남', '167곳 참여']);
   });
 
   test('오늘 개찰한 공고가 아니면 시각 앞에 날을 붙인다', () => {

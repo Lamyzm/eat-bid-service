@@ -120,6 +120,10 @@ describe('공고×사업장 줄을 공고로 묶음', () => {
     expect(
       shown({ ...own('89.6000'), outcome }, { ...own('89.5000'), outcome, result: 'won' })
     ).toBe('2');
+    // 낙찰받은 2의 값을 모르면 떨어진 1의 값을 `낙찰` 옆에 대신 쓰지 않는다.
+    expect(shown({ ...own('89.6000'), outcome }, { ...own(null), outcome, result: 'won' })).toBe(
+      '2'
+    );
   });
 
   test('낙찰값을 모르면 가장 낮은 내 값을, 넣은 값을 하나도 모르면 첫 사업장을 보인다', () => {

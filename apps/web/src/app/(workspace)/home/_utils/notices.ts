@@ -192,12 +192,11 @@ export function eatbidOf(bids: readonly OpenedBid[]): NoticeEatbid {
  * 것이다. 낙찰값을 모르면 가장 낮은 값이다.
  */
 export function shownBidOf({ bids, result, winningRate }: OpenedNotice): OpenedBid | null {
-  const rated = bids.filter((bid) => bid.rate !== null);
-  const best = rated.filter((bid) => bid.result === result);
-  const candidates = [best, rated, bids].find((each) => each.length > 0) ?? [];
-  if (winningRate === null) return candidates[0] ?? null;
+  const best = bids.filter((bid) => bid.result === result);
+  const rated = best.filter((bid) => bid.rate !== null);
+  if (winningRate === null || rated.length === 0) return rated[0] ?? best[0] ?? null;
   const distance = ({ rate }: OpenedBid) => Math.abs(Number(rate) - Number(winningRate));
-  return candidates.toSorted((left, right) => distance(left) - distance(right))[0] ?? null;
+  return rated.toSorted((left, right) => distance(left) - distance(right))[0] ?? null;
 }
 
 /** 결과가 좋은 공고부터, 같으면 개찰이 이른 공고부터다. */

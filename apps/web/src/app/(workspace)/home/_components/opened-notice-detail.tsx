@@ -67,15 +67,13 @@ function NoticeLinks({
   readonly notice: OpenedNotice;
 }) {
   const { firmPages } = useHomeScope();
+  // 내가 낙찰받은 공고의 낙찰 업체는 내 사업장이라 업체 화면으로 잇지 않는다.
+  const rival = firmPages && result !== 'won' ? winner : null;
   return (
     <>
-      {/* 내가 낙찰받은 공고의 낙찰 업체는 내 사업장이다. */}
-      {!firmPages ||
-      result === 'won' ||
-      winner === null ||
-      winner.supplierPartyId === null ? null : (
-        <SheetLink href={buildFirmRoute({ supplierPartyId: winner.supplierPartyId })}>
-          {firmNameOf(winner.name)} 보기
+      {rival === null || rival.supplierPartyId === null ? null : (
+        <SheetLink href={buildFirmRoute({ supplierPartyId: rival.supplierPartyId })}>
+          {firmNameOf(rival.name)} 보기
         </SheetLink>
       )}
       <SheetLink href={buildAuctionRoute({ auctionId })}>

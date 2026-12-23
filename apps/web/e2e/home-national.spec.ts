@@ -282,7 +282,7 @@ test.describe('오늘 전국 개찰', () => {
       latest.organization!.label!,
       `${Number(latest.awardedBidRate!.value).toFixed(3)}%`,
       latest.region.sido!.label!,
-      `참여 ${latest.listCount}곳`,
+      `${latest.listCount}곳 참여`,
       latest.winner!.label!.replace('주식회사 ', '')
     ])
       await expect(first).toContainText(text);

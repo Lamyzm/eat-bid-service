@@ -48,7 +48,7 @@ function openedText(openedAt: string, today: string): string {
   return day === today ? time : `${relativeDay(day, today)} ${time}`;
 }
 
-/** `09:00`, `전남광주`, `참여 167곳`이다. */
+/** `09:00`, `전남광주`, `167곳 참여`다. */
 export function resultDetails(
   { openedAt, region, listCount }: ResultWire,
   today: string
@@ -56,6 +56,6 @@ export function resultDetails(
   return [
     openedAt === null ? null : openedText(openedAt, today),
     region.sido?.label ?? '지역 모름',
-    listCount === null ? null : `참여 ${formatCount(listCount, '곳')}`
+    listCount === null ? null : `${formatCount(listCount, '곳')} 참여`
   ].filter((part) => part !== null);
 }
