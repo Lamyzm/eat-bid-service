@@ -8,7 +8,7 @@ import { createContext, use, type ComponentType, type ReactPromise } from 'react
 
 type FullModule<Props> = { readonly default: ComponentType<Props> };
 
-export type LoadFull<Props> = () => Promise<FullModule<Props>>;
+type LoadFull<Props> = () => Promise<FullModule<Props>>;
 export type LazyFull<Props> = ComponentType<Props> & { readonly preload: () => void };
 
 /** 칸을 열거나 `다시 시도`를 누를 때마다 바뀌는 표다. 펼친 자리(`FullPlace`)가 준다. */

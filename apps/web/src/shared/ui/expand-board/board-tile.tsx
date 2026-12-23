@@ -51,6 +51,8 @@ export interface BoardTileProps {
   /** 펼쳤을 때의 제목이다(`이번 달 낙찰` → `날짜별 내 결과`). 없으면 같은 제목이 남는다. 읽기 도구의 칸 이름은 늘 `title`이다. */
   readonly fullTitle?: string;
   readonly tone: TileTone;
+  /** 펼쳤을 때 왼쪽 설명을 좁히고 자료 판을 넓힌다(큰 그림·표처럼 자료가 주인공일 때). */
+  readonly narrow?: boolean;
   /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. */
   readonly full: ReactNode;
   /** 칸에 마우스를 올리거나 초점이 오면 부른다. 펼친 내용을 미리 받는 자리다. */
@@ -64,6 +66,7 @@ export function BoardTile({
   title,
   fullTitle = title,
   tone,
+  narrow = false,
   full,
   onIntent,
   children
@@ -87,6 +90,7 @@ export function BoardTile({
       data-tile={id}
       data-tile-tone={tone}
       data-expanded={isOpen || undefined}
+      data-narrow={narrow || undefined}
     >
       {/* 크기가 바뀌는 바탕 안에서 글자가 늘어나지 않게, 내용은 자리만 따라가는 층에 둔다. */}
       <m.div

@@ -4,8 +4,6 @@
  */
 import type { ReactNode } from 'react';
 
-import { cn } from '@/shared/lib/cn';
-
 import type { TileTone } from './board-tile';
 
 interface TileNumberProps {
@@ -18,23 +16,16 @@ interface TileNumberProps {
   readonly unit?: string;
   /** 그림이 숫자를 이미 품은 칸(개찰 다이얼)에서 쓴다. 옆으로 밀려나 그림이 사라질 때만 보인다. */
   readonly asideOnly?: boolean;
-  readonly className?: string;
   readonly children: ReactNode;
 }
 
-export function TileNumber({
-  size = 'lead',
-  unit,
-  asideOnly = false,
-  className,
-  children
-}: TileNumberProps) {
+export function TileNumber({ size = 'lead', unit, asideOnly = false, children }: TileNumberProps) {
   return (
     <p
       data-slot='tile-number'
       data-size={size}
       data-aside-only={asideOnly || undefined}
-      className={cn('tabular-nums', className)}
+      className='tabular-nums'
     >
       {children}
       {unit === undefined ? null : <small>{unit}</small>}
@@ -50,18 +41,8 @@ export function TileCaption({ children }: { readonly children: ReactNode }) {
  * 그림 자리다. 숫자와 설명을 뺀 남은 높이를 모두 쓰고 그림은 바닥에 붙는다. 안의 그림은 `cqw`·`cqh`나 SVG `viewBox`로 이 자리에 맞춘다 — JS로 재서
  * 자르지 않는다. 읽기 도구에는 숫자와 설명이 이미 말한 것이라 숨기지 않고, 그림이 뜻을 더하면 부르는 쪽이 이름을 단다.
  */
-export function TileFigure({
-  className,
-  children
-}: {
-  readonly className?: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div data-slot='tile-figure' className={className}>
-      {children}
-    </div>
-  );
+export function TileFigure({ children }: { readonly children: ReactNode }) {
+  return <div data-slot='tile-figure'>{children}</div>;
 }
 
 /** 그림의 범례다. `head`는 제목 줄 오른쪽 끝(그림이 칸 폭을 다 쓰는 선 그림), 없으면 놓인 자리에 선다. 좁은 칸의 `head`는 설명 아래로 내려온다. */
@@ -99,16 +80,6 @@ export function LegendMark({
 }
 
 /** 그림 자리에 서는 목록이다. `li`를 넉넉히 넘기면 자리에 다 들어가는 줄까지만 보인다. */
-export function TileList({
-  className,
-  children
-}: {
-  readonly className?: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <ul data-slot='tile-list' className={className}>
-      {children}
-    </ul>
-  );
+export function TileList({ children }: { readonly children: ReactNode }) {
+  return <ul data-slot='tile-list'>{children}</ul>;
 }

@@ -5,21 +5,11 @@
 import { useId, type ReactNode } from 'react';
 
 /**
- * 펼친 내용의 맨 바깥이다. 바로 아래에 `TileSide`와 `TileSheet`를 하나씩 둔다. 칸을 스스로 채우므로 이 틀을 무엇으로 감싸도 배치가 같다. `narrow`면 설명이
- * 좁아지고 자료 판이 넓어진다(표·지도처럼 자료가 주인공일 때).
+ * 펼친 내용의 맨 바깥이다. 바로 아래에 `TileSide`와 `TileSheet`를 하나씩 둔다. 칸을 스스로 채우므로 이 틀을 무엇으로 감싸도 배치가 같다. 두 자리의
+ * 비율은 받는 동안의 뼈대도 알아야 해서 칸이 정한다(`BoardTile narrow`).
  */
-export function TileFull({
-  narrow = false,
-  children
-}: {
-  readonly narrow?: boolean;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div data-slot='tile-full' data-narrow={narrow || undefined}>
-      {children}
-    </div>
-  );
+export function TileFull({ children }: { readonly children: ReactNode }) {
+  return <div data-slot='tile-full'>{children}</div>;
 }
 
 /**

@@ -9,7 +9,7 @@ import { PastChart, PastLegend } from './past-chart';
 
 export default function PastFull() {
   return (
-    <TileFull narrow>
+    <TileFull>
       <TileSide>
         <TileNumber size='fact'>88.619%</TileNumber>
         <p className='text-control text-tile-sub'>11월 20일 샘터유통 낙찰</p>

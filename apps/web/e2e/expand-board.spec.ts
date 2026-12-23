@@ -243,6 +243,26 @@ test.describe('늦음과 실패', () => {
     await expect(expanded(page).getByRole('heading', { name: '공고' })).toBeVisible();
     expect(await documentHeight(page)).toBe(height);
   });
+
+  test('자료 판이 넓은 칸도 받는 동안의 뼈대와 받은 내용의 자리가 같다', async ({ page }) => {
+    await openBoard(page, DETAIL);
+    await page.waitForLoadState('networkidle');
+    const arrival = Promise.withResolvers<void>();
+    await page.route('**/*.js*', async (route) => {
+      await arrival.promise;
+      await route.continue();
+    });
+    const skeleton = expanded(page).locator('[data-slot="full-skeleton"]');
+    const sheet = expanded(page).locator('[data-slot="tile-sheet"]');
+    await tile(page, '이 학교 지난 낙찰').click();
+    await settled(page);
+    await expect(skeleton).toHaveCount(1);
+    const waiting = await sheet.boundingBox();
+    arrival.resolve();
+    await expect(skeleton).toHaveCount(0);
+    expect(waiting).not.toBeNull();
+    expect(await sheet.boundingBox()).toEqual(waiting);
+  });
 });
 
 test.describe('휴대폰', () => {

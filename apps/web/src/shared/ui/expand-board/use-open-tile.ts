@@ -13,7 +13,7 @@ import { historyBackWait } from '@/shared/lib/time-policy';
 import { createTileHistory, isClosedBehind } from './tile-history';
 
 /** 칸 id를 싣는 주소 값의 이름이다. 한 화면에 판은 하나다. */
-export const OPEN_TILE_SEARCH_KEY = 'open';
+const OPEN_TILE_SEARCH_KEY = 'open';
 
 const POP_STATE_WAIT: ElapsedMilliseconds = historyBackWait.popState;
 
