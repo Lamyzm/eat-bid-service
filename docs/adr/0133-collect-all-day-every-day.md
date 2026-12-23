@@ -13,7 +13,7 @@
   - [ADR 0055](0055-source-hold-across-scheduled-runs.md) 결정 2의 "보류는 capture가 적는다". 준비 요청과 목록이 막혀도 적고, 열린 보류가 있으면 새로 적지 않는다.
     보류 길이, 읽는 쪽, 알림은 그대로다.
 - 관련 작업: [#637](https://github.com/Lamyzm/eat-bid-service/issues/637), [#639](https://github.com/Lamyzm/eat-bid-service/issues/639)
-- 승인: 사용자(제품 소유자), 2026-12-10(ADR 0115)과 2026-12-24. "모든 요일 다 해야 하기로 했었고, 밤에도 제한 시간 없이 계속 두들겨야 한다."
+- 승인: 사용자(제품 소유자), 2026-12-10(ADR 0115)과 2026-12-24.
 
 ## Context
 
