@@ -6,7 +6,7 @@ export type {
   OperationSuccess,
   PublicHttpOperation,
 } from "../../operation";
-export { auctionResourceSchema, type AuctionResource } from "./resource";
+export { auctionRebidSchema, auctionResourceSchema, type AuctionResource } from "./resource";
 export { auctionClassificationSchema, type AuctionClassification } from "../../../resources/procurement/classification";
 export { auctionLocationSchema, type AuctionLocation } from "../../../resources/procurement/location";
 export { auctionTermsSchema, type AuctionTerms } from "../../../resources/procurement/terms";

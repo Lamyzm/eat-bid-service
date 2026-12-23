@@ -100,6 +100,7 @@ export class AuctionDetailController {
         workspaceId: principal.workspace.workspaceId,
         auctionAttemptId: BigInt(auctionId),
         withBeforePass: query?.include?.includes("before-pass") ?? false,
+        withBeforeOpening: query?.include?.includes("before-opening") ?? false,
       })));
     } catch (error) {
       throw httpFailure(error);

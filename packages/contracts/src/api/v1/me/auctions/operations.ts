@@ -39,7 +39,7 @@ export const myAuctionBidValuesQuerySchema = z.strictObject({
 export const myAuctionOutcomeQuerySchema = z.strictObject({
   include: z.preprocess(
     (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-    z.array(z.enum(["before-pass"])).min(1).max(1),
+    z.array(z.enum(["before-pass", "before-opening"])).min(1).max(2),
   ).optional(),
 }).optional().meta({ id: "MyAuctionOutcomeQuery" });
 
