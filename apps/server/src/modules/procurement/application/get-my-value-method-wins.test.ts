@@ -195,9 +195,12 @@ describe("값 방식 집계 getMyValueMethodWins", () => {
     const asked = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record, { title: true }));
     if (!asked.missed) throw new Error("놓친 공고가 있어야 한다");
     expect(asked.missed.rows.map((row) => row.title)).toEqual(["축산물 구매", "축산물 구매", "축산물 구매"]);
-    // 묻지 않은 응답은 제목 칸이 생기기 전과 글자까지 같다.
-    const before = { ...asked, missed: { ...asked.missed, rows: asked.missed.rows.map(({ title: _title, ...row }) => row) } };
     const plain = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record));
+    // 묻지 않은 응답의 줄은 배포된 Web이 받던 칸 그대로다. 두 응답을 서로 견주기만 하면 둘 다 바뀐 것을 놓치므로 손으로 적는다.
+    expect(plain.missed?.rows.map((row) => Object.keys(row).sort())).toEqual(Array.from({ length: 3 }, () => [
+      "auctionId", "baseAmount", "bidderCount", "floor", "itemLabel", "methodValue", "mine", "openedAt", "organization", "winner", "winning",
+    ]));
+    const before = { ...asked, missed: { ...asked.missed, rows: asked.missed.rows.map(({ title: _title, ...row }) => row) } };
     expect(JSON.stringify(plain)).toBe(JSON.stringify(before));
   });
 

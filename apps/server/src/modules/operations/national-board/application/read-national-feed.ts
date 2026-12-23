@@ -32,8 +32,13 @@ export interface NationalFeedPaging extends Omit<FeedPagePick, "before"> {
   readonly groupRows: number;
 }
 
-/** 오늘 들어온 소식이 없을 때 거슬러 찾는 날 수다. 긴 연휴를 넘기되 수집이 오래 멈춘 옛 소식까지 가지는 않는다. */
+/**
+ * 오늘 들어온 소식이 없을 때 거슬러 찾는 날 수다. 긴 연휴를 넘기되 수집이 오래 멈춘 옛 소식까지 가지는 않는다. 새 공고는 지금 eaT 목록에 있는 공고의
+ * 스냅숏에서 읽으므로, 지난 날의 목록에는 그 사이 마감해 목록에서 빠진 공고가 없다.
+ */
 const LOOKBACK_DAYS = 7;
+/** 이어 읽기를 받는 날 수다. 가장 먼 날의 목록을 보던 화면이 자정을 넘겨 이어 읽어도 같은 날을 읽게 하루 더 둔다. */
+const CONTINUED_DAYS = LOOKBACK_DAYS + 1;
 
 /** 이어 읽을 자리의 시각이다. 첫 쪽이면 null이다. */
 function continuedFrom(pick: NationalFeedPick): Temporal.Instant | null {
@@ -73,7 +78,7 @@ export class ReadNationalFeed {
    * 않는다. 이어 읽을 때는 이어 읽는 묶음이 들어온 날이다. 그 사이 새 소식이 들어와도 읽던 날을 끝까지 읽는다.
    */
   private async listedDay(snapshot: NationalBoardSnapshot, { day, window }: NationalDay, continued: Temporal.Instant | null): Promise<KstDate> {
-    const earliest = window.from.subtract({ hours: 24 * LOOKBACK_DAYS });
+    const earliest = window.from.subtract({ hours: 24 * (continued === null ? LOOKBACK_DAYS : CONTINUED_DAYS) });
     const arrival = continued ?? await snapshot.latestArrival(earliest, window.until);
     if (arrival === null) return day;
     const known = Temporal.Instant.compare(arrival, earliest) >= 0 && Temporal.Instant.compare(arrival, window.until) < 0;

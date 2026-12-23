@@ -126,13 +126,14 @@ describe("홈 집계 PostgreSQL 읽기", () => {
         sido: { codeValueId: "98001", code: "48", scheme: "eat:auction-location-sido", label: null }, auctionCount: 3, countedAuctions: 4,
       });
       // 두 업체가 함께 넣은 공고(8101·8104)와 한 업체가 두 줄을 낸 공고(8101)도 한 건이다. 창 밖의 공고는 세지 않고, 수가 같으면 코드값 id가 작은 쪽이다.
-      const topSido = (from: string, before: string) => snapshot.run((handle) => homeRows.findTopSido(handle, {
-        openedFrom: Temporal.Instant.from(from), openedBefore: Temporal.Instant.from(before), supplierPartyIds: [MY_SUPPLIER_PARTY_ID, 7702n],
-      }));
+      const topSido = (from: string, before: string, supplierPartyIds: readonly bigint[] = [MY_SUPPLIER_PARTY_ID, 7702n]) => snapshot.run((handle) =>
+        homeRows.findTopSido(handle, { openedFrom: Temporal.Instant.from(from), openedBefore: Temporal.Instant.from(before), supplierPartyIds }));
       expect(await topSido("2026-09-01T00:00:00Z", "2026-10-01T00:00:00Z")).toEqual({ sidoId: 98001n, auctionCount: 3, countedAuctions: 4 });
       expect(await topSido("2026-09-09T00:00:00Z", "2026-10-01T00:00:00Z")).toEqual({ sidoId: 98001n, auctionCount: 1, countedAuctions: 2 });
       expect(await topSido("2026-09-10T00:00:00Z", "2026-10-01T00:00:00Z")).toEqual({ sidoId: 98002n, auctionCount: 1, countedAuctions: 1 });
       expect(await topSido("2026-09-20T00:00:00Z", "2026-10-01T00:00:00Z")).toBeNull();
+      // 업체 하나만 고르면 그 업체가 넣은 공고만 센다.
+      expect(await topSido("2026-09-01T00:00:00Z", "2026-10-01T00:00:00Z", [7702n])).toEqual({ sidoId: 98001n, auctionCount: 2, countedAuctions: 2 });
       // 손으로 다시 센 9월: 8104 낙찰(결정), 8101·8106 하한 미달, 8105·8108·8109 유찰. 재생 성적 build가 없어 eatbid 값은 없음이다.
       const september = periods.months.find((row) => row.month === "2026-09")!.figures;
       expect(september).toEqual({ entered: 6, won: 1, aboveFloor: 0, belowFloor: 2, failed: 3, unknown: 0, rosterPending: 0, replay: { kind: "none" } });

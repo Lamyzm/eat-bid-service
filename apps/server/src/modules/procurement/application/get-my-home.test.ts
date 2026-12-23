@@ -247,7 +247,7 @@ describe("홈 집계 getMyHome", () => {
     expect((await withRegion([5n])).topSidoCalls).toEqual([{ ...year, supplierPartyIds: [7702n] }]);
   });
 
-  test("내 지역은 물어본 요청에만 싣고, 묻지 않은 응답은 그 칸이 생기기 전과 글자까지 같다", async () => {
+  test("내 지역은 물어본 요청에만 싣고, 묻지 않은 응답의 칸은 내 지역이 생기기 전과 같다", async () => {
     const { home, topSidoCalls } = harness();
     const plain = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
     if (plain._tag !== "Right") throw new Error("성공해야 한다");
@@ -255,7 +255,10 @@ describe("홈 집계 getMyHome", () => {
 
     const { region, ...rest } = (await withRegion(null)).response;
     expect(region).not.toBeUndefined();
-    expect(JSON.stringify(myHomeV2ResponseSchema.parse(toMyHomeResponse(plain.right)))).toBe(JSON.stringify(rest));
+    const response = myHomeV2ResponseSchema.parse(toMyHomeResponse(plain.right));
+    // 배포된 Web이 받던 칸을 손으로 적는다. 두 응답을 서로 견주기만 하면 둘 다 바뀐 것을 놓친다.
+    expect(Object.keys(response).sort()).toEqual(["basis", "businesses", "month", "openingDay", "replayWins", "situation", "thisMonth", "today"]);
+    expect(JSON.stringify(response)).toBe(JSON.stringify(rest));
   });
 
   test("넣은 공고의 시도를 하나도 읽지 못했거나 회차 요약 build가 없으면 내 지역은 null이다", async () => {

@@ -29,19 +29,19 @@ function regionPredicate({ sidoId, sigunguIds }: FeedFilter): SQL {
 
 /**
  * 갈래마다 구간 안에서 가장 늦게 들어온 줄 하나를 (build, 처음 보인 시각) 색인에서 읽고 멈춘다. 하루의 줄(`dayRowsSql`)과 같은 열과 같은 격리 거름을 쓰므로, 찾은
- * 시각이 든 날에는 줄이 하나 이상 있다.
+ * 시각이 든 날에는 줄이 하나 이상 있다. 정렬을 `desc nulls last`로 색인과 같게 적어야 한 줄에서 멈춘다. 그냥 `desc`는 nulls first라 구간의 줄을 모두 읽어 정렬한다.
  */
 export function latestArrivalQuery(lanes: readonly ActiveLane[], from: Temporal.Instant, until: Temporal.Instant): SQL {
   const latest = lanes.map(({ kind, buildId }) => kind === "notices"
     ? sql`(select snapshot.first_visible_at as arrived_at from mart.open_auction_snapshot snapshot
             where snapshot.build_id = ${buildId}::bigint
               and snapshot.first_visible_at >= ${instant(from)} and snapshot.first_visible_at < ${instant(until)}
-            order by snapshot.first_visible_at desc limit 1)`
+            order by snapshot.first_visible_at desc nulls last limit 1)`
     : sql`(select summary.result_visible_at as arrived_at from mart.org_round_summary summary
             where summary.build_id = ${buildId}::bigint
               and summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
               and summary.quarantine_reason is null
-            order by summary.result_visible_at desc limit 1)`);
+            order by summary.result_visible_at desc nulls last limit 1)`);
   return sql`select ${utc(sql`max(lane.arrived_at)`)} as arrived_at from (${sql.join(latest, sql` union all `)}) lane`;
 }
 

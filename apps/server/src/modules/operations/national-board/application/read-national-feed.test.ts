@@ -78,11 +78,11 @@ describe("전국 현황판 목록 읽기", () => {
     expect(await listed(null)).toBe(kstDate("2026-12-24"));
   });
 
-  test("이어 읽을 때는 최근 소식을 다시 찾지 않고 이어 읽는 묶음이 들어온 날을 읽으며, 7일보다 앞선 시각이면 오늘을 읽는다", async () => {
+  test("이어 읽을 때는 최근 소식을 다시 찾지 않고 이어 읽는 묶음이 들어온 날을 읽는다. 자정을 넘긴 화면을 위해 8일까지 받고, 더 앞선 시각이면 오늘을 읽는다", async () => {
     const page = (before: Temporal.Instant) => execute({ feedPage: async () => NO_MORE }, { kind: "page", before });
     expect((await page(YESTERDAY)).listedDay).toBe(kstDate("2026-12-23"));
-    expect((await page(TODAY_START.subtract({ hours: 24 * 7 }))).listedDay).toBe(kstDate("2026-12-17"));
-    expect((await page(TODAY_START.subtract({ hours: 24 * 7, seconds: 1 }))).listedDay).toBe(kstDate("2026-12-24"));
+    expect((await page(TODAY_START.subtract({ hours: 24 * 8 }))).listedDay).toBe(kstDate("2026-12-16"));
+    expect((await page(TODAY_START.subtract({ hours: 24 * 8, seconds: 1 }))).listedDay).toBe(kstDate("2026-12-24"));
 
     const group = { kind: "results" as const, arrivedAt: YESTERDAY, after: null };
     expect((await execute({ feedGroup: async () => NO_MORE }, { kind: "group", group })).listedDay).toBe(kstDate("2026-12-23"));

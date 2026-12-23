@@ -17,7 +17,7 @@ import { codeJson, shapeKeysJson } from "./intake-today-sql";
 
 /** eaT 공고 상태 이름 가운데 취소다. 열린 공고 목록이 같은 글자로 취소를 가린다(`open-auction-queries.ts`). */
 export const CANCELLED_STATUS_NAME = "공고취소";
-/** eaT 공고 상태 이름 가운데 유찰이다. 아무도 넣지 않은 유찰은 명단이 오지 않아, 결과가 나왔는지를 이 상태로만 알 수 있다. */
+/** eaT 공고 상태 이름 가운데 유찰이다. 유찰은 넣은 업체가 있어도 명단이 오지 않아, 결과가 나왔는지를 이 상태로만 알 수 있다. */
 const FAILED_STATUS_NAME = "유찰";
 
 function instant(value: Temporal.Instant): SQL {

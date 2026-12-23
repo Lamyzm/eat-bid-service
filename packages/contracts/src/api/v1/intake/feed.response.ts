@@ -50,6 +50,7 @@ export type IntakeFeedGroup = z.infer<typeof intakeFeedGroupSchema>;
 /**
  * - `listedDay`는 이 목록의 소식이 들어온 날(KST)이다. 오늘(`meta.day`) 전국에 들어온 소식이 하나라도 있으면 오늘이고, 하나도 없으면 7일 안에서 가장
  *   최근에 들어온 날이다. 거름과 상관없이 정하며 7일 안에도 없으면 오늘이다. 이어 읽는 요청(`before`·`group`)은 그 시각의 날을 읽는다.
+ *   지난 날의 새 공고는 아직 eaT 목록에 있는 공고만이다. 그 사이 마감해 목록에서 빠진 공고는 싣지 않는다.
  * - `groups`는 늦게 들어온 묶음부터다. 같은 시각이면 새 공고, 결과 차례다.
  * - `total`은 쪽과 상관없이 거름(`kind`·`sido`·`sigungu`)을 통과한 `listedDay`의 줄 수이며 모든 묶음 `count`의 합이다. `listedDay`가 오늘이면
  *   계보(`meta.lineage`)가 같은 `getIntakeRegionCounts` 응답의 같은 지역 수와 같다.
