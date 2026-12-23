@@ -195,7 +195,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
   test('시계의 시각을 누르면 그 시간대 공고가 나온다', async ({ page }) => {
     const at = recountToday(sourceOf(10)).at;
     await openHome(page, { search: '?open=clock' });
-    await page.getByRole('button', { name: `11시 ${at(11)}건, 결과 나오기 전` }).click();
+    await page.getByRole('button', { name: `11시 ${at(11)}건, 결과 대기` }).click();
     await expect(sheet(page).getByRole('heading')).toHaveText(`11:00 개찰 ${at(11)}건`);
     await page.getByRole('button', { name: `9시 ${at(9)}건, 결과 나옴` }).focus();
     await page.keyboard.press('Enter');

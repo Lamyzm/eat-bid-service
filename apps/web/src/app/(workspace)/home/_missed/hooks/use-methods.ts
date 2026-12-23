@@ -5,7 +5,12 @@
  */
 'use client';
 
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient
+} from '@tanstack/react-query';
 import {
   VALUE_METHODS,
   type MyValueMethodWinsV1Response,
@@ -39,13 +44,23 @@ function responsesOf(data: MethodPages | undefined): readonly MyValueMethodWinsV
   return (data?.pages ?? []).flatMap((page) => (page.kind === 'methods' ? [page.response] : []));
 }
 
+/**
+ * 이 사업장들로 읽은 네 방식의 숫자다. 어느 방식의 목록을 물었든 같은 숫자가 오므로 가장 나중에 받은 것을 쓴다. 하나도 읽지 않았으면 null이다.
+ */
+function latestOf(
+  client: QueryClient,
+  keyOf: (method: ValueMethod) => ReturnType<typeof myHomeQueries.methods>['queryKey']
+): MyValueMethodWinsV1Response | null {
+  const [latest = null] = VALUE_METHODS.map((each) => client.getQueryState(keyOf(each)))
+    .toSorted((left, right) => (right?.dataUpdatedAt ?? 0) - (left?.dataUpdatedAt ?? 0))
+    .flatMap((state) => responsesOf(state?.data));
+  return latest;
+}
+
 export interface MethodsRead {
-  /**
-   * 네 방식의 숫자다. 어느 방식의 목록을 물어도 같은 숫자가 오므로, 고른 방식을 못 읽어도 다른 방식을 읽으며 받은 것을 준다. 지금 사업장으로 읽은 것이
-   * 하나도 없으면 null이다.
-   */
+  /** 네 방식의 숫자다. 고른 방식을 못 읽어도 다른 방식을 읽으며 받은 것을 준다. 지금 사업장으로 읽은 것이 없으면 앞 사업장의 것이고 `refreshing`이 참이다. */
   readonly response: MyValueMethodWinsV1Response | null;
-  /** 사업장을 바꿔 네 방식의 숫자를 새로 읽는 중이다. 방식만 바꿀 때는 숫자가 이미 맞아 거짓이다. */
+  /** 숫자가 아직 앞 사업장의 것이다. 방식만 바꿀 때는 숫자가 이미 맞아 거짓이다. */
   readonly refreshing: boolean;
   /** 고른 방식의 값이면 낙찰인 공고다. 새로 읽는 동안에는 앞의 목록이 남고 `refreshing`이 참이다. */
   readonly listed: ReadState<MethodAuctions>;
@@ -68,12 +83,10 @@ export function useMethods(method: ValueMethod): MethodsRead {
       auctions: responses.flatMap((entry) => entry.missed?.rows ?? [])
     };
   }, [data]);
+  const current = latestOf(client, (each) => myHomeQueries.methods(scope, picked, each).queryKey);
   if (read === null) {
-    const [response = null] = VALUE_METHODS.flatMap((each) =>
-      responsesOf(client.getQueryData(myHomeQueries.methods(scope, picked, each).queryKey))
-    );
     return {
-      response,
+      response: current,
       refreshing: false,
       listed:
         query.isError || data !== undefined
@@ -82,8 +95,8 @@ export function useMethods(method: ValueMethod): MethodsRead {
     };
   }
   return {
-    response: read.response,
-    refreshing: query.isPlaceholderData && read.method === method,
+    response: current ?? read.response,
+    refreshing: current === null,
     listed: {
       kind: 'ready',
       refreshing: query.isPlaceholderData,

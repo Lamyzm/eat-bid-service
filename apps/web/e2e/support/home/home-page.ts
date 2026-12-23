@@ -40,6 +40,14 @@ export async function settled(page: Page): Promise<void> {
   );
 }
 
+/** 사업장 고르기에서 하나를 눌러 적용한다. 전체일 때 업체를 누르면 그 업체만 남는다. */
+export async function pickBusiness(page: Page, name: string | RegExp): Promise<void> {
+  await page.getByRole('button', { name: /사업장 고르기/ }).click();
+  const picker = page.getByRole('dialog', { name: '사업장 고르기' });
+  await picker.getByRole('option', { name }).click();
+  await picker.getByRole('button', { name: '적용' }).click();
+}
+
 /** 읽는 중인 자리가 없고 누를 수 있을 때까지 기다린다. */
 export async function homeReady(page: Page): Promise<void> {
   // 서버가 이어 보낸 판이 뼈대와 바뀌는 순간에는 숨은 사본이 하나 더 있다.

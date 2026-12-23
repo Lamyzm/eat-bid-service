@@ -20,15 +20,16 @@ import {
 import type { DialHour, HourState } from '../utils/opening-clock';
 
 /** 결과가 나온 시간대는 바탕 쪽으로 물러나고, 결과를 기다리는 시간대는 테두리만 밝고, 개찰 전은 가장 밝다. */
+const PAST = 'text-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]';
 const BEAD: Readonly<Record<HourState, string>> = {
-  resulted: 'fill-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))] stroke-tile-ground',
-  awaiting: 'fill-tile-ground stroke-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]',
+  resulted: `${PAST} fill-current stroke-tile-ground`,
+  awaiting: `${PAST} fill-tile-ground stroke-current`,
   before: 'fill-tile-mark stroke-tile-ground'
 };
 /** 범례의 점이다. 구슬과 같은 색을 쓴다. */
 export const LEGEND_BEAD: Readonly<Record<HourState, string>> = {
-  resulted: 'bg-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]',
-  awaiting: 'border-2 border-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]',
+  resulted: `${PAST} bg-current`,
+  awaiting: `${PAST} border-2 border-current`,
   before: 'bg-tile-mark'
 };
 const PICKED_BEAD = 'fill-tile-won stroke-tile-ground';

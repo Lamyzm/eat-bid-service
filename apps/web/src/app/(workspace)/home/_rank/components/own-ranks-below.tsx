@@ -17,11 +17,6 @@ import type { OwnRank, OwnRanks } from '../utils/present-race';
 const LIST = 'flex flex-wrap items-center gap-x-7 text-label';
 const TOGGLE = '-ml-2 gap-1 px-2 text-ink-2';
 
-/** 편 목록 끝의 `접기`로 초점을 옮긴다. 초점이 가면 판도 그 자리까지 내려가 나온 줄이 보인다. */
-function focusOn(button: HTMLButtonElement | null) {
-  button?.focus();
-}
-
 export function OwnRanksBelow({
   own,
   children
@@ -32,11 +27,15 @@ export function OwnRanksBelow({
 }) {
   const [opened, setOpened] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
+  const fold = useRef<HTMLButtonElement>(null);
 
-  function close() {
-    // 숨어 있던 `더 보기`가 다시 보인 뒤라야 초점을 받는다.
-    flushSync(() => setOpened(false));
-    more.current?.focus();
+  /**
+   * 초점은 누를 때만 옮긴다. 단추가 그려질 때마다 옮기면 사업장을 바꾸거나 달을 넘기는 동안 다른 곳의 초점을 빼앗는다. 옮겨 갈 단추가 보인 뒤라야 초점을 받고,
+   * 폈을 때는 판도 그 자리까지 내려가 나온 줄이 보인다.
+   */
+  function toggle(next: boolean) {
+    flushSync(() => setOpened(next));
+    (next ? fold : more).current?.focus();
   }
 
   return (
@@ -57,7 +56,7 @@ export function OwnRanksBelow({
                   size='sm'
                   aria-expanded={opened}
                   className={cn(TOGGLE, opened && 'invisible')}
-                  onClick={() => setOpened(true)}
+                  onClick={() => toggle(true)}
                 >
                   내 사업장 {formatCount(own.rest.length, '곳')} 더 보기
                   <Icons.chevronDown aria-hidden />
@@ -74,12 +73,12 @@ export function OwnRanksBelow({
           ))}
           <li>
             <Button
-              ref={focusOn}
+              ref={fold}
               variant='ghost'
               size='sm'
               aria-expanded
               className={TOGGLE}
-              onClick={close}
+              onClick={() => toggle(false)}
             >
               접기
               <Icons.chevronUp aria-hidden />

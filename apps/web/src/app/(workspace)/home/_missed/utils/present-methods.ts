@@ -68,6 +68,11 @@ export const METHOD_COPY: Readonly<Record<ValueMethod, MethodCopy>> = {
   v6: { name: 'eatbid V6', note: '금액과 참여 수에 맞춰 정한 값' }
 };
 
+/** 고른 방식의 값이면 낙찰인 공고 판의 제목이다. 공고를 못 읽었을 때도 같은 제목이 선다. */
+export function wouldWinTitle(method: ValueMethod): string {
+  return `${METHOD_COPY[method].name} 값이면 낙찰인 공고`;
+}
+
 /** 펼친 칸의 숫자를 어디서 셌는지다. 값이 있던 공고가 방식마다 달라 고른 방식의 이름과 공고 수를 함께 쓴다. */
 export function countedFrom(
   fromMonth: string,

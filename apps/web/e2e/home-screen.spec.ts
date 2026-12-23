@@ -271,6 +271,16 @@ test.describe('빈 상황', () => {
     await expect(clock).toContainText('오늘 내 결과');
     await expect(clock).toContainText(exactly(items(today.length)));
     await expect(clock).toContainText('크롬 확장을');
+    await toggle(page, 'clock').click();
+    await expect(clock.getByRole('heading', { level: 2 })).toHaveText(
+      `오늘 나온 내 결과 ${items(today.length)}`
+    );
+    const beads = clock.getByRole('button', { name: /^\d+시 \d+건, 결과 나옴$/ });
+    await expect(beads.first()).toBeVisible();
+    const counts = await beads.evaluateAll((all) =>
+      all.map((bead) => Number(/시 (\d+)건/.exec(bead.getAttribute('aria-label') ?? '')?.[1]))
+    );
+    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(today.length);
   });
 });
 

@@ -123,8 +123,11 @@ describe('펼친 시계의 제목과 고리', () => {
     expect(clockFullTitle(view, at('2026-11-22T01:42:00Z'))).toBe('내일 내 공고 3건');
   });
 
-  test('확장을 연결하지 않았으면 결과가 나온 공고만 센다', () => {
-    expect(clockFullTitle({ kind: 'results-only', openingDay }, NOW)).toBe('오늘 나온 내 결과 1건');
+  test('확장을 연결하지 않았으면 결과를 말한다', () => {
+    const day = { ...openingDay, auctionCount: 1 };
+    expect(clockFullTitle({ kind: 'results-only', openingDay: day }, NOW)).toBe(
+      '오늘 나온 내 결과 1건'
+    );
     expect(clockFullTitle({ kind: 'results-only', openingDay: null }, NOW)).toBe('오늘 내 결과');
   });
 
@@ -148,6 +151,35 @@ describe('다음 개찰까지 칸의 갈래', () => {
     const results = clockView(homeResponse({ businesses: disconnected, openingDay }));
     expect(clockTitle(results)).toBe('오늘 내 결과');
     expect(clockFace(results, NOW)).toEqual({ main: '1건', sub: '오늘 나온 결과' });
+  });
+
+  test('확장을 연결하지 않았으면 명단을 기다리는 공고를 구슬과 목록에서도 뺀다', () => {
+    const pending = { state: { result: 'roster-pending' as const } };
+    const day: OpeningDay = {
+      ...openingDay,
+      rosterPending: 2,
+      beforeOpening: 0,
+      hours: [
+        { hour: 10, auctionCount: 2, resulted: 1, rosterPending: 1, beforeOpening: 0 },
+        { hour: 11, auctionCount: 1, resulted: 0, rosterPending: 1, beforeOpening: 0 }
+      ],
+      rows: [
+        openedRow({ auctionId: '1', openedAt: '2026-11-23T01:00:00Z' }),
+        openedRow({ auctionId: '2', openedAt: '2026-11-23T01:00:00Z', ...pending }),
+        openedRow({ auctionId: '3', openedAt: ELEVEN, ...pending })
+      ]
+    };
+    const results = clockView(homeResponse({ businesses: disconnected, openingDay: day }));
+    if (results.kind !== 'results-only' || results.openingDay === null) throw new Error('결과 칸');
+    expect(clockFace(results, NOW).main).toBe('1건');
+    expect(dialHours(results.openingDay, NOW)).toEqual([{ hour: 10, count: 1, state: 'resulted' }]);
+    expect(results.openingDay.rows.map((row) => row.auctionId)).toEqual(['1']);
+
+    const waiting = { ...day, resulted: 0 };
+    expect(clockView(homeResponse({ businesses: disconnected, openingDay: waiting }))).toEqual({
+      kind: 'results-only',
+      openingDay: null
+    });
   });
 
   test('확장을 연결하지 않았고 오늘 결과가 없어도 넣은 적이 있으면 오늘 내 결과 0건이다', () => {

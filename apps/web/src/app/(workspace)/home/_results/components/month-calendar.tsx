@@ -41,7 +41,7 @@ export function MonthCalendar({
     <div
       data-slot='month-calendar'
       aria-busy={read === 'pending'}
-      className='grid min-h-0 flex-1 gap-1 lg:gap-1.75'
+      className='grid min-h-0 flex-1'
       style={{
         gridTemplateColumns: `repeat(${calendar.heads.length}, minmax(0, 1fr))`,
         gridTemplateRows: `var(--head-row) ${rows.join(' ')}`
