@@ -4,6 +4,8 @@
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { FlowText } from '@/shared/ui/flow-number';
+import { PickedMark, useMarkTrail, type MarkTrail } from '@/shared/ui/picked-mark';
 
 import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
@@ -32,6 +34,7 @@ export function MonthCalendar({
   readonly onPick: (day: string) => void;
 }) {
   const known = read === 'ready';
+  const mark = useMarkTrail();
   // 개찰이 없던 주는 낮게 선다(높이는 `results.css`). 다 읽기 전에는 모든 주를 넉넉하게 둔다 — 지난달은 거의 모든 주에 개찰이 있어, 다 읽은 뒤에도 줄이
   // 움직이지 않는다.
   const rows = calendar.weeks.map((week) =>
@@ -65,6 +68,7 @@ export function MonthCalendar({
               key={entry.day}
               entry={entry}
               picked={entry.day === picked}
+              mark={mark}
               news={newResultsOfDay(fresh, entry.day)}
               onPick={onPick}
             />
@@ -104,11 +108,14 @@ function dayName(day: string, figures: ResultFigures | null, news: NewCount | nu
 function DayCell({
   entry: { day, date, figures },
   picked,
+  mark,
   news,
   onPick
 }: {
   readonly entry: CalendarDay;
   readonly picked: boolean;
+  /** 고른 날의 테두리가 날 사이를 미끄러질 때 이어받는 앞자리다. */
+  readonly mark: MarkTrail;
   readonly news: NewCount | null;
   readonly onPick: (day: string) => void;
 }) {
@@ -123,9 +130,13 @@ function DayCell({
       onClick={() => onPick(day)}
       className={cn(
         'relative block h-auto w-auto min-w-0 border-0 bg-panel p-0 text-ink-1 tabular-nums hover:bg-panel hover:ring-2 hover:ring-tile-line hover:ring-inset focus-visible:ring-0 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-brand focus-visible:outline-solid disabled:bg-transparent disabled:opacity-100 disabled:ring-1 disabled:ring-tile-line disabled:ring-inset',
-        picked && 'ring-3 ring-ink-1 ring-inset hover:ring-3 hover:ring-ink-1'
+        // 테두리가 미끄러져 오는 동안 이웃 날에 가리지 않게 고른 날을 위에 둔다.
+        picked && 'z-1 hover:ring-0'
       )}
     >
+      {picked ? (
+        <PickedMark trail={mark} className='rounded-[inherit] ring-3 ring-ink-1 ring-inset' />
+      ) : null}
       <span data-slot='calendar-day-body'>
         <span data-slot='calendar-day-date' className='font-semibold text-tile-sub'>
           <span className='inline-flex items-center gap-1'>
@@ -141,7 +152,7 @@ function DayCell({
           </span>
           {figures === null || figures.won === 0 ? null : (
             <span data-slot='calendar-day-won' className='font-bold text-caution'>
-              낙찰 {groupDigits(figures.won)}
+              <FlowText>{`낙찰 ${groupDigits(figures.won)}`}</FlowText>
             </span>
           )}
         </span>
@@ -169,7 +180,7 @@ function DayFigures({
           opened === 0 && 'text-ink-3'
         )}
       >
-        {formatCount(opened === 0 ? figures.entered : opened)}
+        <FlowText>{formatCount(opened === 0 ? figures.entered : opened)}</FlowText>
         {fresh ? <NewDot slot='calendar-day-count-dot' /> : null}
       </span>
       {opened === 0 ? (

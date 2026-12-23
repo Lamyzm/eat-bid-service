@@ -1,0 +1,60 @@
+/**
+ * @module 책임: 여럿 가운데 고른 하나의 표시(바탕이나 테두리)를 그리고, 다른 것을 고르면 앞자리에서 새 자리로 미끄러져 옮긴다.
+ *
+ * Motion의 `layoutId`를 쓰지 않는다. 그쪽은 프레임마다 인라인 `style`을 고쳐 써서, 고른 것이 바뀌며 판이 새로 그려지는 동안 함께 끊긴다. 브라우저 기본
+ * 애니메이션은 한 번 걸면 합성기가 혼자 옮긴다(#1289).
+ */
+'use client';
+
+import { useLayoutEffect, useRef, type RefObject } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+import { pickedMarkTime } from '@/shared/lib/time-policy';
+
+/** 방금 떼어 낸 표시의 자리다. 같은 무리의 표시가 함께 쥔다. */
+export type MarkTrail = RefObject<DOMRect | null>;
+
+/** 무리마다 하나씩 만들어 그 무리의 `PickedMark`에 넘긴다. */
+export function useMarkTrail(): MarkTrail {
+  return useRef<DOMRect | null>(null);
+}
+
+const SETTLE = 'cubic-bezier(0.25, 0.95, 0.25, 1)';
+
+/** 고른 것 안에만 둔다. 고른 것이 바뀌면 앞 표시가 떨어지고 새 표시가 붙는다. */
+export function PickedMark({
+  trail,
+  className
+}: {
+  readonly trail: MarkTrail;
+  readonly className: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const mark = ref.current;
+    if (mark === null) return;
+    const from = trail.current;
+    if (from !== null) {
+      const to = mark.getBoundingClientRect();
+      mark.animate(
+        { translate: [`${from.left - to.left}px ${from.top - to.top}px`, '0 0'] },
+        { duration: pickedMarkTime, easing: SETTLE }
+      );
+    }
+    return () => {
+      // 같은 그림에서 바로 이어 붙은 표시만 이어받는다. 달을 새로 받는 동안처럼 표시가 한동안 없었으면 옛 자리에서 미끄러지지 않는다.
+      trail.current = mark.getBoundingClientRect();
+      queueMicrotask(() => {
+        trail.current = null;
+      });
+    };
+  }, [trail]);
+  return (
+    <span
+      ref={ref}
+      aria-hidden
+      data-slot='picked-mark'
+      className={cn('pointer-events-none absolute inset-0', className)}
+    />
+  );
+}

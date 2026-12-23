@@ -49,8 +49,7 @@ export default function ClockFull({
           />
           <DialLegend hours={hours} />
         </TileSide>
-        {/* 시간대를 바꾸면 목록을 맨 위부터 보인다. */}
-        <HourSheet key={hour} sheet={hourSheet(openingDay, hour, now)} asOf={asOf} />
+        <HourSheet hour={hour} sheet={hourSheet(openingDay, hour, now)} asOf={asOf} />
       </Refreshing>
     </TileFull>
   );

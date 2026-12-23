@@ -6,6 +6,7 @@
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
@@ -40,7 +41,9 @@ function TodayWinnersFace({ view }: { readonly view: TodayWinnersView }) {
       return (
         <>
           <TileNumber size='name'>{view.first}</TileNumber>
-          <TileCaption>{view.caption}</TileCaption>
+          <TileCaption>
+            <FlowText>{view.caption}</FlowText>
+          </TileCaption>
           <TileFigure>
             <RankLines>
               {view.rows.map((row) => (

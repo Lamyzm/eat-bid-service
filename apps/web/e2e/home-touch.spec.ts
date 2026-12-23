@@ -242,12 +242,14 @@ test.describe('그림', () => {
     await openHome(page);
     const broken = await frame(page, 'missed')
       .getByRole('listitem')
-      .locator('span:not(.sr-only)')
+      .locator('[data-slot="month-count"], [data-slot="month-label"]')
       .evaluateAll((all) =>
         all.flatMap((part) => {
           const range = document.createRange();
           range.selectNodeContents(part);
-          return range.getClientRects().length > 1 ? [part.textContent] : [];
+          // 글을 감싼 상자도 네모 하나로 나오므로 네모가 아니라 줄의 자리를 센다.
+          const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
+          return new Set(tops).size > 1 ? [part.textContent] : [];
         })
       );
     expect(broken).toEqual([]);

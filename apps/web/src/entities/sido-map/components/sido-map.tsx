@@ -106,7 +106,10 @@ export function SidoMap({
             <SidoShape
               key={key}
               shapeKey={key}
-              className={cn(item.className, 'transition-opacity hover:opacity-80')}
+              className={cn(
+                item.className,
+                'transition-[opacity,fill,fill-opacity] duration-(--motion-duration-enter) hover:opacity-80'
+              )}
             />
           ))}
         </g>

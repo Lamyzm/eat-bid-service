@@ -11,6 +11,7 @@ import { buildWorkRoute } from '@/routing/work';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import {
@@ -112,10 +113,12 @@ function FaceDial({
             units={mainUnits(face.main)}
             className='font-extrabold tracking-tighter'
           >
-            {face.main}
+            <FlowText roll='digits' arrive>
+              {face.main}
+            </FlowText>
           </DialText>
           <DialText x={200} y={234} units={17} className='text-tile-sub'>
-            {face.sub}
+            <FlowText>{face.sub}</FlowText>
           </DialText>
           {children}
         </OpeningDial>

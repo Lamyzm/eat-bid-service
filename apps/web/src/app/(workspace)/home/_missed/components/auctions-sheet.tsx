@@ -3,13 +3,14 @@
  */
 'use client';
 
-import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
+import type { ValueMethod, ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
 import { useState } from 'react';
 
 import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { formatCount, formatPercentPointGap, formatWon } from '@/shared/lib/number-format';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { NoticeName } from '@/app/(workspace)/home/_components/notice-name';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
@@ -22,8 +23,15 @@ import { valueGaps, valueGauge, wholeWon, type NameOfTone } from '../utils/value
 import { AuctionsTable } from './auctions-table';
 import { ValueGauge } from './value-gauge';
 
+interface Choice {
+  readonly method: ValueMethod;
+  readonly auctionId: string;
+}
+
 export function AuctionsSheet({ listed }: { readonly listed: MethodAuctions }) {
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [choice, setChoice] = useState<Choice | null>(null);
+  // 방식을 바꾸면 그 방식의 첫 공고부터 보인다. 판은 그대로 남아 값 자의 점과 숫자가 새 자리로 이어진다.
+  const pickedId = choice?.method === listed.method ? choice.auctionId : null;
   const picked =
     listed.auctions.find((auction) => auction.auctionId === pickedId) ?? listed.auctions[0];
   const { name } = METHOD_COPY[listed.method];
@@ -42,12 +50,13 @@ export function AuctionsSheet({ listed }: { readonly listed: MethodAuctions }) {
           className='text-section'
         />
       }
+      resetKey={listed.method}
       description={<PickedAuction auction={picked} methodName={name} />}
     >
       <AuctionsTable
         auctions={listed.auctions}
         picked={picked.auctionId}
-        onPick={setPickedId}
+        onPick={(auctionId) => setChoice({ method: listed.method, auctionId })}
         rest={listed.total - listed.auctions.length}
         more={listed.more}
       />
@@ -78,14 +87,22 @@ function PickedAuction({
   return (
     <div className='grid gap-2 tabular-nums'>
       <p data-slot='picked-facts' className='flex-wrap gap-x-3'>
-        <span>{dayTitle(kstDateTextOf(instantMilliseconds(auction.openedAt)))}</span>
+        <span>
+          <FlowText>{dayTitle(kstDateTextOf(instantMilliseconds(auction.openedAt)))}</FlowText>
+        </span>
         {auction.bidderCount === null ? null : (
-          <span>{formatCount(auction.bidderCount, '곳')} 참여</span>
+          <span>
+            <FlowText>{`${formatCount(auction.bidderCount, '곳')} 참여`}</FlowText>
+          </span>
         )}
         {auction.mine.length === 1 ? null : (
-          <span>내 사업장 {formatCount(auction.mine.length, '곳')}</span>
+          <span>
+            <FlowText>{`내 사업장 ${formatCount(auction.mine.length, '곳')}`}</FlowText>
+          </span>
         )}
-        <span>기초금액 {formatWon(wholeWon(auction.baseAmount.amount))}</span>
+        <span>
+          <FlowText>{`기초금액 ${formatWon(wholeWon(auction.baseAmount.amount))}`}</FlowText>
+        </span>
       </p>
       {/* 판 머리는 `✕` 자리만큼 오른쪽을 비운다. 자는 그 아래에 서므로 판 폭을 다 쓴다. */}
       <div className='grid gap-2 lg:-mr-10.5'>
@@ -113,7 +130,11 @@ function Gap({
   if (compareDecimals(gap, '0') === 0) return same;
   return (
     <>
-      {from} <b className={STRONG}>{formatPercentPointGap(gap)}</b> {toward}
+      {from}{' '}
+      <b className={STRONG}>
+        <FlowText>{formatPercentPointGap(gap)}</FlowText>
+      </b>{' '}
+      {toward}
     </>
   );
 }
@@ -135,7 +156,9 @@ function GapSentence({ auction }: { readonly auction: ValueMethodMissedAuctionWi
       )}
       <span className='whitespace-nowrap'>
         eatbid 금액{' '}
-        <b className={STRONG}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>
+        <b className={STRONG}>
+          <FlowText>{formatWon(wholeWon(auction.methodValue.amount.amount))}</FlowText>
+        </b>
       </span>
     </p>
   );

@@ -2,10 +2,11 @@
  * @module 책임: 공고 하나의 하한·실제 낙찰·eatbid·내 값을 가로 자 위에 이름과 숫자로 세운다. 하한부터 낙찰값 바로 앞까지가 낙찰받는 자리라 옅게 칠한다.
  * 내 사업장이 둘 이상 넣은 공고는 낙찰값에 가까운 곳의 이름과 값을 첫 줄에 늘어놓고, 자 위의 점은 짚으면 이름과 값을 말한다(`mark-tips.tsx`).
  */
-import type { CSSProperties } from 'react';
+import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { Mark, MarkTips } from '@/app/(workspace)/home/_components/mark-tips';
 import type {
@@ -31,11 +32,26 @@ const SIDE: Readonly<Record<GaugeSide, string>> = {
   right: 'ml-1 text-left'
 };
 
-/** 양 끝에 이름표가 바깥으로 펼쳐질 자리를 남긴 뒤의 가로 자리다. */
-const TRACK = '(100% - var(--edge) - var(--edge-end))';
+/** 양 끝에 이름표가 바깥으로 펼쳐질 자리를 남긴 뒤의 가로 자리다. `cqw`는 자 전체 폭(`@container`)이다. */
+const TRACK = '(100cqw - var(--edge) - var(--edge-end))';
+const SLIDE = 'duration-(--motion-duration-grow) ease-(--motion-easing-settle)';
 
-function placed(place: number): CSSProperties {
-  return { left: `calc(var(--edge) + ${TRACK} * ${place})` };
+/**
+ * 자 위의 한 자리다. 다른 공고를 고르면 그 위의 점과 이름표가 새 자리로 미끄러진다. 자 폭만 한 틀을 제 폭의 몫만큼 밀므로, 창 크기가 바뀔 때는
+ * 미끄러지지 않고 바로 따라간다.
+ */
+function At({ place, children }: { readonly place: number; readonly children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        'pointer-events-none absolute inset-y-0 right-(--edge-end) left-(--edge) transition-[translate]',
+        SLIDE
+      )}
+      style={{ translate: `${(place * 100).toFixed(3)}%` }}
+    >
+      {children}
+    </span>
+  );
 }
 
 /** 이름표가 자 밖이나 이웃 이름표에 닿지 않고 쓸 수 있는 폭이다. 긴 상호는 이 폭까지 다 쓰고 나서야 줄인다. */
@@ -48,7 +64,7 @@ function roomOf({ side, place, gap }: GaugeLabel): string {
     case 'right':
       return `calc(${after})`;
     case 'center': {
-      const between = gap === null ? '100%' : `${TRACK} * ${gap} - 0.5rem`;
+      const between = gap === null ? '100cqw' : `${TRACK} * ${gap} - 0.5rem`;
       return `min(${between}, 2 * ${before}, 2 * ${after})`;
     }
   }
@@ -71,17 +87,17 @@ function Label({
   return (
     <span
       className={cn(
-        'absolute text-table leading-tight font-semibold whitespace-nowrap',
+        'absolute left-0 text-table leading-tight font-semibold whitespace-nowrap',
         UPPER.has(label.tone) ? 'top-0' : 'bottom-0 lg:bottom-7',
         inline && 'top-5 flex items-baseline gap-1 lg:top-5.5',
         TONE[label.tone],
         SIDE[label.side]
       )}
-      style={{ ...placed(label.place), maxWidth: roomOf(label) }}
+      style={{ maxWidth: roomOf(label) }}
     >
       <span className='block truncate'>{name}</span>
       <b className={cn('block leading-tight font-bold', inline ? 'text-label' : 'text-subhead')}>
-        {rateText(label.tone, label.rate)}
+        <FlowText roll='digits'>{rateText(label.tone, label.rate)}</FlowText>
       </b>
     </span>
   );
@@ -141,60 +157,57 @@ export function ValueGauge({
     `${nameOf(tone, businessId)} ${rateText(tone, rate)}`;
   const listed = mine.length > 1;
   return (
-    <div className='relative h-29 [--edge-end:5rem] [--edge:5.75rem] tabular-nums lg:h-40 lg:[--edge-end:5.75rem] lg:[--edge:6.5rem]'>
+    <div className='@container relative h-29 [--edge-end:5rem] [--edge:5.75rem] tabular-nums lg:h-40 lg:[--edge-end:5.75rem] lg:[--edge:6.5rem]'>
       <MarkTips className='absolute inset-0'>
         <div className='absolute inset-x-0 top-10.5 h-8 overflow-hidden rounded-control bg-brand-weak lg:top-11.5 lg:h-10'>
           {floor === null ? null : (
-            <span
-              className='absolute inset-y-0 left-0 -translate-x-full bg-line-2'
-              style={{ ...placed(floor.place), width: '100%' }}
-            />
+            <At place={floor.place}>
+              <span className='absolute inset-y-0 right-full w-[100cqw] bg-line-2' />
+            </At>
           )}
           {floor === null || winning === null ? null : (
-            <span
-              data-tile-tone='amber'
-              className='absolute inset-y-0 bg-tile-track'
-              style={{
-                ...placed(floor.place),
-                width: `calc(${TRACK} * ${winning.place - floor.place})`
-              }}
-            />
+            <At place={floor.place}>
+              <span
+                data-tile-tone='amber'
+                className={cn(
+                  'absolute inset-0 origin-left bg-tile-track transition-[scale]',
+                  SLIDE
+                )}
+                style={{ scale: `${(winning.place - floor.place).toFixed(5)} 1` }}
+              />
+            </At>
           )}
         </div>
         {floor === null ? null : (
-          <Mark
-            tip={tip('floor', floor.rate)}
-            className='top-10.5 h-8 w-px lg:top-11.5 lg:h-10'
-            style={placed(floor.place)}
-          />
+          <At place={floor.place}>
+            <Mark
+              tip={tip('floor', floor.rate)}
+              className='top-10.5 left-0 h-8 w-px lg:top-11.5 lg:h-10'
+            />
+          </At>
         )}
         {winning === null ? null : (
-          <Mark
-            tip={tip('winning', winning.rate)}
-            className='top-9.5 h-10 w-1 -translate-x-1/2 rounded-full bg-tile-won lg:top-10.5 lg:h-12'
-            style={placed(winning.place)}
-          />
+          <At place={winning.place}>
+            <Mark
+              tip={tip('winning', winning.rate)}
+              className='top-9.5 left-0 h-10 w-1 -translate-x-1/2 rounded-full bg-tile-won lg:top-10.5 lg:h-12'
+            />
+          </At>
         )}
         {mine.map(({ businessId, rate, place }) => (
-          <Mark
-            key={businessId}
-            tip={tip('mine', rate, businessId)}
-            className={cn(DOT, 'bg-brand-strong')}
-            style={placed(place)}
-          />
+          <At key={businessId} place={place}>
+            <Mark tip={tip('mine', rate, businessId)} className={cn(DOT, 'bg-brand-strong')} />
+          </At>
         ))}
-        <Mark
-          tip={tip('eatbid', eatbid.rate)}
-          tone='teal'
-          className={cn(DOT, 'bg-tile-mark')}
-          style={placed(eatbid.place)}
-        />
+        <At place={eatbid.place}>
+          <Mark tip={tip('eatbid', eatbid.rate)} tone='teal' className={cn(DOT, 'bg-tile-mark')} />
+        </At>
         <div className='absolute inset-x-0 bottom-0 h-5.5 border-t border-line text-table leading-6 text-ink-3 max-lg:hidden'>
           {ticks.map(({ place, text }) => (
             <span
               key={text}
               className='absolute -translate-x-1/2 before:absolute before:-top-px before:left-1/2 before:h-1.25 before:border-l before:border-ink-3'
-              style={placed(place)}
+              style={{ left: `calc(var(--edge) + ${TRACK} * ${place})` }}
             >
               {text}
             </span>
@@ -203,15 +216,17 @@ export function ValueGauge({
       </MarkTips>
       {listed ? <MineLine mine={mine} nameOf={nameOf} /> : null}
       {labels.map((label) => (
-        <Label
-          key={label.tone}
-          label={label}
-          name={nameOf(label.tone, label.businessId)}
-          inline={listed && label.tone === 'winning'}
-        />
+        <At key={label.tone} place={label.place}>
+          <Label
+            label={label}
+            name={nameOf(label.tone, label.businessId)}
+            inline={listed && label.tone === 'winning'}
+          />
+        </At>
       ))}
     </div>
   );
 }
 
-const DOT = 'top-14.5 size-5.5 -translate-1/2 rounded-full border-3 border-panel lg:top-16.5';
+const DOT =
+  'top-14.5 left-0 size-5.5 -translate-1/2 rounded-full border-3 border-panel lg:top-16.5';

@@ -71,6 +71,19 @@ export const homeBeat = Object.freeze({
   raceMonth: elapsedSeconds(0.95)
 });
 
+/**
+ * 굴러가는 숫자(`shared/ui/flow-number`)의 시간이다. 초마다 바뀌는 남은 시간이 다음 초 전에 멎고, 누른 결과를 읽기까지 기다리게 하지 않을 만큼 짧다(#1289).
+ * `settle`은 다 선 뒤 보통 글자로 돌아가기까지다. 움직임이 끝나기 전에 바꾸면 마지막 자리가 튄다.
+ */
+export const flowNumberTime = Object.freeze({
+  roll: elapsedSeconds(0.45),
+  fade: elapsedSeconds(0.2),
+  settle: elapsedSeconds(0.5)
+});
+
+/** 고른 표시가 옆 것으로 미끄러지는 시간이다. 누른 반응이 늦어 보이지 않게 펼침판이 옮겨 가는 시간(0.32초)보다 짧다. */
+export const pickedMarkTime = elapsedSeconds(0.24);
+
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
 export const retryWait = Object.freeze({
   first: elapsedSeconds(1),

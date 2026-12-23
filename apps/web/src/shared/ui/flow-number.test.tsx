@@ -1,5 +1,13 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import path from 'node:path';
+
+import { act, cleanup, render } from '@testing-library/react';
+
+import { flowNumberTime } from '@/shared/lib/time-policy';
+
+import { FlowText } from './flow-number';
+
+afterEach(cleanup);
 
 // 서버가 그린 첫 그림은 DOM이 없는 따로 띄운 bun 프로세스에서 본다. 같은 시험 프로세스에서는 앞서 돈 다른 시험(숫자 카드 등)이 happy-dom 위에서
 // `@number-flow/react`를 먼저 불러 두면 그 모듈의 브라우저 판정(`esm-env`)이 굳어, 뒤에서 판정을 바꿔도 서버 그림이 빈 채로 나온다 — 시험 차례에
@@ -25,5 +33,56 @@ describe('굴러가는 숫자(flow-number)', () => {
   test('eatbid 값은 소수 셋에서 버리고 건수는 쉼표와 단위를 붙인다', () => {
     expect(html.bid).toContain('88.585%');
     expect(html.count).toContain('1,234건');
+  });
+});
+
+// 시험의 DOM(happy-dom)은 자리마다 굴리는 데 필요한 CSS를 모르므로 여기서는 늘 한 칸 밀기다. 자리마다 굴러가는 모습은 `home-motion.spec.ts`가 본다.
+describe('글이 바뀔 때(FlowText)', () => {
+  const shown = (container: HTMLElement) => {
+    const flow = container.querySelector('[data-slot="flow-number"]');
+    return { text: flow?.textContent, phase: flow?.getAttribute('data-flow') };
+  };
+  const steps = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-slot="flow-step"]')].map((step) =>
+      ['data-out', 'data-in', 'data-trend'].map((name) => step.getAttribute(name))
+    );
+  const settle = () => act(() => Bun.sleep(flowNumberTime.settle + 100));
+
+  test('처음에는 글자 그대로이고, 바뀌면 바뀐 숫자만 밀리며 문서의 글자는 곧바로 새 값이다', async () => {
+    const { container, rerender } = render(<FlowText>개찰 394건 중 낙찰 27건</FlowText>);
+    expect(shown(container)).toEqual({ text: '개찰 394건 중 낙찰 27건', phase: 'still' });
+
+    rerender(<FlowText>개찰 394건 중 낙찰 31건</FlowText>);
+    expect(shown(container)).toEqual({ text: '개찰 394건 중 낙찰 31건', phase: 'step' });
+    expect(steps(container)).toEqual([['27건', '31건', 'up']]);
+
+    await settle();
+    rerender(<FlowText>개찰 394건 중 낙찰 31건</FlowText>);
+    expect(shown(container)).toEqual({ text: '개찰 394건 중 낙찰 31건', phase: 'still' });
+    expect(steps(container)).toEqual([]);
+  });
+
+  test('작아지면 위에서 들어오고, 앞 글에 없던 숫자는 나가는 숫자 없이 들어온다', () => {
+    const { container, rerender } = render(<FlowText>하한 위 7건, 하한미달 3건</FlowText>);
+    rerender(<FlowText>낙찰 5건, 하한 위 22건, 하한미달 1건</FlowText>);
+    expect(steps(container)).toEqual([
+      ['', '5건', 'up'],
+      ['7건', '22건', 'up'],
+      ['3건', '1건', 'down']
+    ]);
+  });
+
+  test('새로 붙는 주인공 숫자(arrive)는 첫 그림부터 움직이고, 움직이는 동안에도 글자는 최종 값이다', () => {
+    const { container } = render(<FlowText arrive>377건</FlowText>);
+    expect(shown(container)).toEqual({ text: '377건', phase: 'step' });
+    expect(steps(container)).toEqual([['', '377건', 'up']]);
+  });
+
+  test('움직이는 도중에 다시 바뀌면 방금 보이던 값에서 마지막 값으로 간다', () => {
+    const { container, rerender } = render(<FlowText>1건</FlowText>);
+    rerender(<FlowText>2건</FlowText>);
+    rerender(<FlowText>9건</FlowText>);
+    expect(shown(container)).toEqual({ text: '9건', phase: 'step' });
+    expect(steps(container)).toEqual([['2건', '9건', 'up']]);
   });
 });

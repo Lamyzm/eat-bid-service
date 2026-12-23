@@ -97,7 +97,7 @@ function ResultsSheet({
             {null}
           </TileSheet>
         );
-      return <DaySheet key={day} home={home} day={day} figures={figures} fresh={fresh} />;
+      return <DaySheet home={home} day={day} figures={figures} fresh={fresh} />;
     }
   }
 }

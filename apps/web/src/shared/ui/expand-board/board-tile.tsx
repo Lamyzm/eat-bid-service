@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, type ReactElement, type ReactNode, type RefOb
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { FlowText } from '@/shared/ui/flow-number';
 import { Icons } from '@/shared/ui/icons';
 import { m, type Transition } from '@/shared/ui/motion';
 import { SectionBoundary } from '@/shared/ui/section-boundary';
@@ -101,7 +102,9 @@ export function BoardTile({
         transition={MOVE}
         data-slot='tile-body'
       >
-        <h2 data-slot='tile-title'>{isOpen ? fullTitle : title}</h2>
+        <h2 data-slot='tile-title'>
+          <FlowText roll='digits'>{isOpen ? fullTitle : title}</FlowText>
+        </h2>
         {/* 단추가 내용보다 앞에 있어야 펼친 뒤 Tab이 펼친 내용으로 들어간다. */}
         {canExpand ? (
           <Button

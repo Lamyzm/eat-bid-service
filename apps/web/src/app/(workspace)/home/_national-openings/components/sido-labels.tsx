@@ -2,6 +2,8 @@
  * @module 책임: 큰 지도 위에 시도 이름과 건수를 붙인다. 이름표가 작은 시도의 도형을 가리므로, 고르는 지도에서는 이름표를 눌러도 그 시도가 골라지고 고른 표시도 이름표에
  * 함께 선다.
  */
+import { FlowText } from '@/shared/ui/flow-number';
+
 import type { SidoCount } from '../utils/present-openings';
 import { sidoLabels } from '../utils/sido-labels';
 
@@ -34,7 +36,9 @@ export function SidoLabels({
           onClick={onPress && (() => onPress(id))}
         >
           {name}
-          <b>{count}</b>
+          <b>
+            <FlowText>{String(count)}</FlowText>
+          </b>
         </span>
       ))}
     </div>

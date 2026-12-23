@@ -1,6 +1,8 @@
 /** @module 책임: 오늘 개찰이 없는 날의 자료 판 — 다음 개찰일의 시도마다 공고 수 막대 — 를 그린다. */
 import { formatCount } from '@/shared/lib/number-format';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
+import { RowFill } from '@/shared/ui/grow-bar';
 
 import type { OpeningDay } from '../utils/present-openings';
 
@@ -36,15 +38,16 @@ function SidoBar({
   return (
     <li className='grid grid-cols-[5rem_minmax(0,1fr)_4.5rem] items-center gap-3 border-b border-line px-2.5 py-2.5 text-control last:border-0'>
       <span className='truncate font-bold'>{name}</span>
-      <span aria-hidden>
-        {share === null ? null : (
-          <span
-            className='block h-3.5 rounded-badge bg-tile-mark/45'
-            style={{ width: `${share * 100}%` }}
-          />
-        )}
+      {share === null ? (
+        <span />
+      ) : (
+        <span className='relative h-3.5 overflow-hidden rounded-badge'>
+          <RowFill share={share} className='rounded-badge bg-tile-mark/45' />
+        </span>
+      )}
+      <span className='text-right font-bold tabular-nums'>
+        <FlowText>{formatCount(count)}</FlowText>
       </span>
-      <span className='text-right font-bold tabular-nums'>{formatCount(count)}</span>
     </li>
   );
 }

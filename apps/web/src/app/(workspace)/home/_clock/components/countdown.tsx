@@ -2,6 +2,7 @@
 'use client';
 
 import { instantMilliseconds } from '@/shared/lib/instant-clock';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import { leftSecondsText } from '@/app/(workspace)/home/_utils/kst-text';
@@ -16,7 +17,7 @@ export function Countdown({
   const now = useServerNow(asOf, 'second');
   return (
     <b className='font-semibold tabular-nums'>
-      {leftSecondsText(instantMilliseconds(openedAt) - now)}
+      <FlowText roll='digits'>{leftSecondsText(instantMilliseconds(openedAt) - now)}</FlowText>
     </b>
   );
 }

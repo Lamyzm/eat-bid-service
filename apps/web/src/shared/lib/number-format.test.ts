@@ -3,9 +3,10 @@ import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
 import {
-  flowNumberFormat,
+  flowRuns,
   formatCount,
   formatEokWon,
+  formatFlowNumber,
   formatPercent,
   formatPercentPointDelta,
   formatPercentPointGap,
@@ -125,27 +126,63 @@ describe('숫자 표기 주인(number-format)', () => {
 });
 
 /** 굴러가는 숫자 부품이 그리는 글자다. 부품은 Intl 자리 나눔에 같은 옵션을 넘기므로 여기서 같은 길로 이어 붙인다. */
-function flowText(value: string | number, kind: Parameters<typeof flowNumberFormat>[0]): string {
-  const { locales, format, suffix } = flowNumberFormat(kind);
-  // Intl은 십진 문자열을 그대로 받는다(Chrome 106+). 시험 실행기의 타입이 number만 받아 단언한다.
-  const text = new Intl.NumberFormat(locales, format).format(value as number);
-  return `${text}${suffix}`;
+/** 굴러가는 숫자 부품이 그리는 글자다. 부품은 Intl이 나눈 자리를 그린다. */
+function rolledText(text: string): string {
+  return flowRuns(text)
+    .map((run) => {
+      if (run.kind === 'text') return run.text;
+      // Intl은 십진 문자열을 그대로 받는다(Chrome 106+). 시험 실행기의 타입이 number만 받아 단언한다.
+      const digits = new Intl.NumberFormat('ko-KR', run.format).format(
+        run.value as unknown as number
+      );
+      return `${run.prefix}${digits}${run.suffix}`;
+    })
+    .join('');
 }
 
 describe('굴러가는 숫자 표기', () => {
-  test('기초금액 대비 %는 글자 표기와 같이 소수 셋에서 반올림한다', () => {
-    for (const value of ['88.6419', '88.6415', '89.078', '90', '100.0004'])
-      expect(flowText(value, { kind: 'value-percent' })).toBe(formatValuePercent(value));
+  test('값 하나는 글자 표기 함수와 같은 글자다', () => {
+    expect(formatFlowNumber('88.6419', { kind: 'value-percent' })).toBe('88.642%');
+    expect(formatFlowNumber('88.5859', { kind: 'bid-value-percent' })).toBe('88.585%');
+    expect(formatFlowNumber(1234, { kind: 'count', unit: '건' })).toBe('1,234건');
+    expect(formatFlowNumber('7761885', { kind: 'won' })).toBe('7,761,885원');
   });
 
-  test('eatbid 값의 %는 글자 표기와 같이 소수 셋에서 버린다', () => {
-    for (const value of ['88.5859', '88.641', '88.4', '89.9999'])
-      expect(flowText(value, { kind: 'bid-value-percent' })).toBe(formatBidValuePercent(value));
+  test('굴러가는 자리를 이으면 보통 글자와 같다', () => {
+    for (const text of [
+      '0',
+      '164',
+      '1,234건',
+      '7,761,885원',
+      '1억 8,319만 원',
+      '3억 원',
+      '88.400%',
+      '\u22120.190%p',
+      '+0.025%p',
+      '2시간 5분',
+      '17분 09초',
+      '11:00에 23건',
+      '2026년 12월',
+      '개찰 57건 중 낙찰 9건',
+      '오늘은 끝',
+      ''
+    ]) {
+      expect(rolledText(text)).toBe(text);
+      expect(
+        flowRuns(text)
+          .map((run) => run.text)
+          .join('')
+      ).toBe(text);
+    }
   });
 
-  test('건수와 원은 세 자리 쉼표와 단위가 글자 표기와 같다', () => {
-    expect(flowText(1234, { kind: 'count', unit: '건' })).toBe(formatCount(1234));
-    expect(flowText(67, { kind: 'count', unit: '곳' })).toBe(formatCount(67, '곳'));
-    expect(flowText('7761885', { kind: 'won' })).toBe(formatWon('7761885'));
+  test('글이 바뀌어도 앞말과 단위가 같은 숫자끼리 이어진다', () => {
+    const keys = (text: string) =>
+      flowRuns(text).flatMap((run) => (run.kind === 'number' ? [run.key] : []));
+    expect(keys('2시간 5분')).toEqual(['/시간/0', '/분/0']);
+    expect(keys('59분')).toEqual(['/분/0']);
+    expect(keys('하한 위 7건, 하한미달 1건')).toEqual(['하한 위/건/0', '하한미달/건/0']);
+    expect(keys('낙찰 5건, 하한 위 22건')).toEqual(['낙찰/건/0', '하한 위/건/0']);
+    expect(keys('3건 7건')).toEqual(['/건/0', '/건/1']);
   });
 });

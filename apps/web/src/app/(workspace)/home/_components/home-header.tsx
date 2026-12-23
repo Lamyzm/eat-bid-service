@@ -7,6 +7,7 @@
 import { MultiBusinessPicker } from '@/entities/business-picker/components/multi-business-picker';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { useHome } from '../_hooks/use-home';
 import { useHomeBusinesses } from '../_hooks/use-home-businesses';
@@ -59,7 +60,7 @@ function Picker({ isLate }: { readonly isLate: boolean }) {
 function Now({ asOf }: { readonly asOf: string }) {
   return (
     <p className='truncate text-control text-ink-2 tabular-nums max-sm:text-table'>
-      {nowTitle(useServerNow(asOf, 'minute'))}
+      <FlowText roll='digits'>{nowTitle(useServerNow(asOf, 'minute'))}</FlowText>
     </p>
   );
 }

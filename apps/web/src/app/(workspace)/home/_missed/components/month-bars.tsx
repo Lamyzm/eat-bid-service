@@ -3,6 +3,8 @@
  * 폭에서는 `missed-face.css`가 몇 달만 남긴다.
  */
 import { cn } from '@/shared/lib/cn';
+import { FlowText } from '@/shared/ui/flow-number';
+import { ColumnBar } from '@/shared/ui/grow-bar';
 
 import { widestDigits, type MonthBar } from '../utils/present-methods';
 import './missed-face.css';
@@ -21,24 +23,26 @@ export function MonthBars({ bars }: { readonly bars: readonly MonthBar[] }) {
       className={cn(BARS, 'font-bold tabular-nums')}
     >
       {bars.map(({ month, label, count, share, everyOther, landmark }) => (
-        <li key={month} className='flex min-w-0 flex-1 flex-col justify-end'>
+        <li key={month} className='flex min-w-0 flex-1 flex-col'>
           <span className='sr-only'>
             {label}월 {count}
           </span>
-          <span
-            aria-hidden
-            data-slot='month-count'
-            data-every-other={everyOther || undefined}
-            data-landmark={landmark || undefined}
-            className={TEXT}
+          {/* 막대 위 건수 한 줄과 아래 달 이름 한 줄을 뺀 높이에 막대가 선다. */}
+          <ColumnBar
+            share={share}
+            className='leading-tight [--over:calc(2.0625rem-1lh)]'
+            barClassName='bg-tile-mark'
           >
-            {count === 0 ? null : count}
-          </span>
-          <span
-            aria-hidden
-            className='min-h-0.5 rounded-t-badge bg-tile-mark'
-            style={{ height: `calc((100% - 2.0625rem) * ${share})` }}
-          />
+            <span
+              aria-hidden
+              data-slot='month-count'
+              data-every-other={everyOther || undefined}
+              data-landmark={landmark || undefined}
+              className={TEXT}
+            >
+              {count === 0 ? null : <FlowText>{String(count)}</FlowText>}
+            </span>
+          </ColumnBar>
           <span
             aria-hidden
             data-slot='month-label'

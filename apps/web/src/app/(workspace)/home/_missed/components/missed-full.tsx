@@ -91,7 +91,7 @@ function MethodSheet({
         </TileSheet>
       );
     case 'ready':
-      return <AuctionsSheet key={listed.value.method} listed={listed.value} />;
+      return <AuctionsSheet listed={listed.value} />;
   }
 }
 

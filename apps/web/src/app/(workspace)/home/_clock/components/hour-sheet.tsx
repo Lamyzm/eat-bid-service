@@ -6,6 +6,7 @@
 
 import { formatCount } from '@/shared/lib/number-format';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { OpenedNoticeRow } from '@/app/(workspace)/home/_components/opened-notice-row';
 import { ValueTrackLegend } from '@/app/(workspace)/home/_components/value-track';
@@ -16,7 +17,15 @@ import { Countdown } from './countdown';
 import { WaitingList } from './waiting-list';
 import { WaitingTable } from './waiting-table';
 
-export function HourSheet({ sheet, asOf }: { readonly sheet: Sheet; readonly asOf: string }) {
+export function HourSheet({
+  hour,
+  sheet,
+  asOf
+}: {
+  readonly hour: number;
+  readonly sheet: Sheet;
+  readonly asOf: string;
+}) {
   const { businesses } = useHomeBusinesses();
   const columns = waitingColumns(
     sheet.groups.flatMap((group) => group.waiting),
@@ -25,7 +34,8 @@ export function HourSheet({ sheet, asOf }: { readonly sheet: Sheet; readonly asO
   const hasOpened = sheet.groups.some((group) => group.opened.length > 0);
   return (
     <TileSheet
-      title={sheet.title}
+      title={<FlowText roll='digits'>{sheet.title}</FlowText>}
+      resetKey={hour}
       description={
         <>
           <NoteText note={sheet.note} asOf={asOf} />
@@ -68,7 +78,12 @@ function WaitingNotices({
 }
 
 function NoteText({ note, asOf }: { readonly note: HourNote; readonly asOf: string }) {
-  if (note.kind === 'text') return <p>{note.text}</p>;
+  if (note.kind === 'text')
+    return (
+      <p>
+        <FlowText>{note.text}</FlowText>
+      </p>
+    );
   return (
     <p>
       <Countdown openedAt={note.openedAt} asOf={asOf} /> 뒤에 개찰해요

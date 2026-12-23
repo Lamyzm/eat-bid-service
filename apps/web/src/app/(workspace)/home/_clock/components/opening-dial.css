@@ -1,0 +1,31 @@
+/* 다이얼이 처음 보일 때 아침부터 지금까지 고리가 차고 바늘이 다음 개찰로 돌아간다(#1289). 시각이 바뀌면 지금 자리에서 이어 움직인다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* 고리는 선을 그리는 길이만 바뀐다. 다시 칠할 뿐 자리는 그대로다. */
+  [data-slot='dial-fill'] {
+    transition: stroke-dashoffset var(--motion-duration-grow) var(--motion-easing-settle);
+    animation: dial-fill var(--motion-duration-grow) var(--motion-easing-settle) backwards;
+  }
+  [data-slot='dial-hand'] {
+    transition: rotate var(--motion-duration-panel) ease-out;
+    animation: dial-hand var(--motion-duration-grow) var(--motion-easing-settle) backwards;
+  }
+  [data-slot='dial-bead'] {
+    transition:
+      fill var(--motion-duration-state) ease-out,
+      stroke var(--motion-duration-state) ease-out;
+  }
+}
+
+@keyframes dial-fill {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes dial-hand {
+  from {
+    rotate: var(--dial-start);
+  }
+}

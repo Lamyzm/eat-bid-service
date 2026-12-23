@@ -5,6 +5,8 @@
 import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
 
 import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
+import { ColumnBar } from '@/shared/ui/grow-bar';
 
 import { METHOD_COPY, pairDigits, type PairBar } from '../utils/present-methods';
 import './missed.css';
@@ -14,13 +16,15 @@ const REPLAY = 'bg-tile-mark';
 
 function Bar({ count, share, mark }: PairBar['mine'] & { readonly mark: string }) {
   return (
-    <span className='flex h-full min-w-0 flex-1 flex-col justify-end'>
-      <span data-slot='pair-over'>{count}</span>
-      <span
-        className={`min-h-0.5 rounded-t-badge ${mark}`}
-        style={{ height: `calc((100% - var(--pair-over)) * ${share})` }}
-      />
-    </span>
+    <ColumnBar
+      share={share}
+      className='h-full min-w-0 [--over:var(--pair-over)]'
+      barClassName={mark}
+    >
+      <span data-slot='pair-over'>
+        <FlowText>{String(count)}</FlowText>
+      </span>
+    </ColumnBar>
   );
 }
 
@@ -28,7 +32,7 @@ function StackedCount({ count, mark }: { readonly count: number; readonly mark: 
   return (
     <span className='flex items-center justify-center gap-(--pair-dot-gap)'>
       <span className={`size-(--pair-dot) rounded-xs ${mark}`} />
-      {count}
+      <FlowText>{String(count)}</FlowText>
     </span>
   );
 }

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
+import { FlowText } from '@/shared/ui/flow-number';
+import { RowFill } from '@/shared/ui/grow-bar';
 
 import type { RankRow } from '../utils/present-ranking';
 import './rank.css';
@@ -31,20 +33,16 @@ export function RankBar({
           mine ? 'bg-tile-ground' : 'bg-tile-track'
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            'absolute inset-y-0 left-0 -z-1 rounded-nav',
-            mine ? 'bg-tile-track' : 'bg-tile-mark'
-          )}
-          style={{ width: `${share * 100}%` }}
+        <RowFill
+          share={share}
+          className={cn('-z-1 rounded-nav', mine ? 'bg-tile-track' : 'bg-tile-mark')}
         />
         <span className='truncate'>
           {rank}위 {name}
           {mine ? <span className='sr-only'> 내 사업장</span> : null}
         </span>
         <span>
-          {groupDigits(count)}
+          <FlowText>{groupDigits(count)}</FlowText>
           <span className='sr-only'>건</span>
         </span>
       </span>

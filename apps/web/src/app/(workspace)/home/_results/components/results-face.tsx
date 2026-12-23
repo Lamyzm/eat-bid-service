@@ -11,6 +11,7 @@ import {
   TileLegend,
   TileNumber
 } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { useNewResults } from '../hooks/use-seen-results';
@@ -55,7 +56,7 @@ function MonthFace({
     <>
       <TileNumber unit='건'>{groupDigits(figures.won)}</TileNumber>
       <TileCaption>
-        {monthCaption(figures)}
+        <FlowText>{monthCaption(figures)}</FlowText>
         {news === null ? null : <NewBadge news={news} />}
       </TileCaption>
       <TileFigure>
@@ -65,12 +66,14 @@ function MonthFace({
           <>
             <Waffle marks={waffleMarks(figures)} />
             <TileLegend>
-              <LegendMark className='bg-tile-won'>낙찰 {groupDigits(figures.won)}</LegendMark>
+              <LegendMark className='bg-tile-won'>
+                <FlowText>{`낙찰 ${groupDigits(figures.won)}`}</FlowText>
+              </LegendMark>
               <LegendMark className='bg-tile-mark'>
-                하한 위 {groupDigits(figures.aboveFloor)}
+                <FlowText>{`하한 위 ${groupDigits(figures.aboveFloor)}`}</FlowText>
               </LegendMark>
               <LegendMark className='bg-tile-track'>
-                하한미달 {groupDigits(figures.belowFloor)}
+                <FlowText>{`하한미달 ${groupDigits(figures.belowFloor)}`}</FlowText>
               </LegendMark>
             </TileLegend>
           </>

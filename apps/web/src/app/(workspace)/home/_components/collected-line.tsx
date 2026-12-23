@@ -2,6 +2,7 @@
 'use client';
 
 import { presentIntakeLane } from '@/capabilities/live-intake';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { useIntakeMarks } from '../_hooks/use-intake-marks';
 import { LANE_NOUN, lateIntake, lateSentence, type IntakeLane } from '../_utils/intake-mark';
@@ -22,7 +23,9 @@ export function CollectedLine({
   });
   return (
     <p className='tabular-nums'>
-      {brief ? collected.text : `${collected.text}, 새 ${LANE_NOUN[lane]}는 맨 위에 올라와요`}
+      <FlowText>
+        {brief ? collected.text : `${collected.text}, 새 ${LANE_NOUN[lane]}는 맨 위에 올라와요`}
+      </FlowText>
     </p>
   );
 }

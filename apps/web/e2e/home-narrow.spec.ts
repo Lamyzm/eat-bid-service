@@ -51,7 +51,9 @@ const readBars = (
           .map((text) => {
             range.selectNodeContents(text);
             const { left, right } = range.getBoundingClientRect();
-            return { left, right, lines: range.getClientRects().length };
+            // 글을 감싼 상자도 네모 하나로 나오므로 네모가 아니라 줄의 자리를 센다.
+            const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
+            return { left, right, lines: new Set(tops).size };
           });
       const texts = [seen('month-count'), seen('month-label')];
       return {

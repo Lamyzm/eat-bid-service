@@ -1,0 +1,71 @@
+/* 굴러가는 숫자의 겹침만 소유한다(#1289). 자리와 줄바꿈은 보이지 않는 보통 글자가 정하고 NumberFlow는 그 위에 놓인다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* 글줄 안의 글자로 남긴다. 상자(`inline-block`)로 바꾸면 굴러가는 동안에만 줄바꿈 자리가 하나 더 생긴다. */
+  [data-slot='flow-run'] {
+    position: relative;
+  }
+  /* 투명하게만 한다. `visibility`로 감추면 읽기 도구가 굴러가는 동안 숫자를 읽지 못한다. */
+  [data-slot='flow-place'] {
+    opacity: 0;
+  }
+  /* 글자 상자의 위 끝에서 시작하고 줄 높이도 글자 상자와 같아, 보통 글자와 기준선이 맞는다. */
+  [data-slot='flow-roll'] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    line-height: normal;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
+  [data-slot='flow-roll'][data-edge='end'] {
+    left: auto;
+    right: 0;
+  }
+  /* 굴러 나가는 숫자를 흐리는 위아래 여백이 줄 높이를 키우지 않게 그만큼 당긴다. 여백이 기본값(0.25em)이면 아래로 내려오는 쉼표 끝까지 흐려진다. */
+  [data-slot='flow-roll'] > * {
+    --number-flow-mask-height: 0.36em;
+    margin-block: -0.36em;
+  }
+  /* 한 칸 밀기: 나가는 앞 숫자(::after)와 들어오는 새 숫자(::before)를 보이지 않는 글자 위에 겹친다. transform·opacity만 써서 화면 합성으로만 돈다. */
+  [data-slot='flow-step'] {
+    position: relative;
+    --step: 0.6em;
+  }
+  [data-slot='flow-step'][data-trend='down'] {
+    --step: -0.6em;
+  }
+  [data-slot='flow-step']::before,
+  [data-slot='flow-step']::after {
+    position: absolute;
+    top: 0;
+    right: 0;
+    line-height: normal;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  /* 빈 대체 글은 읽기 도구가 겹친 글을 다시 읽지 않게 한다. */
+  [data-slot='flow-step']::before {
+    content: attr(data-in) / '';
+    animation: flow-step-in 320ms var(--motion-easing-settle) both;
+  }
+  [data-slot='flow-step']::after {
+    content: attr(data-out) / '';
+    animation: flow-step-out 180ms var(--motion-easing-settle) both;
+  }
+}
+
+@keyframes flow-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--step));
+  }
+}
+@keyframes flow-step-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--step)));
+  }
+}

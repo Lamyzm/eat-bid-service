@@ -379,6 +379,10 @@
     overscroll-behavior: contain;
     padding: 0 0.75rem 0.875rem;
   }
+  /* 고른 것이 바뀌어 새로 선 목록이다. 줄이 비슷하게 생겨 바로 갈아 끼우면 바뀐 줄 모른다. */
+  [data-slot='tile-sheet-scroll'][data-renewed] {
+    animation: tile-appear var(--motion-duration-panel) ease-out;
+  }
   [data-slot='tile-sheet-scroll']:focus-visible {
     outline: 2px solid var(--eb-brand);
     outline-offset: -4px;

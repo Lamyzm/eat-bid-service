@@ -4,6 +4,7 @@
 import type { RecentResultsRead } from '@/api/intake';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { CollectedLine } from '@/app/(workspace)/home/_components/collected-line';
 import { FeedRowsSkeleton } from '@/app/(workspace)/home/_components/feed-row';
@@ -36,7 +37,9 @@ export function ResultsSheet({
       description={
         <>
           <p className='text-ink-2 tabular-nums'>
-            {countsSentence({ sido, arrived: read?.recent.total ?? null }, openingDay)}
+            <FlowText>
+              {countsSentence({ sido, arrived: read?.recent.total ?? null }, openingDay)}
+            </FlowText>
           </p>
           <div className='flex flex-wrap items-center gap-x-4'>
             <CollectedLine lane='results' brief />

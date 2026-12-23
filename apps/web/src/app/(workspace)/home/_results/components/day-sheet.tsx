@@ -5,6 +5,7 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { OpenedNoticeRow } from '@/app/(workspace)/home/_components/opened-notice-row';
 import { ValueTrackLegend } from '@/app/(workspace)/home/_components/value-track';
@@ -34,13 +35,16 @@ export function DaySheet({
     <TileSheet
       title={
         <>
-          {dayTitle(day)}
+          <FlowText roll='digits'>{dayTitle(day)}</FlowText>
           {news === null ? null : <NewBadge news={news} />}
         </>
       }
+      resetKey={day}
       description={
         <>
-          <p className='tabular-nums'>{figuresSummary(figures)}</p>
+          <p className='tabular-nums'>
+            <FlowText>{figuresSummary(figures)}</FlowText>
+          </p>
           <ValueTrackLegend />
         </>
       }

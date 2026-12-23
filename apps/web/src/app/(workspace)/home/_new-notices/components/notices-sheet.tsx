@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { NoticeItemFilter, RecentNoticesRead } from '@/api/intake';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
 import { Input } from '@/shared/ui/input';
 
 import { CollectedLine } from '@/app/(workspace)/home/_components/collected-line';
@@ -36,7 +37,11 @@ export function NoticesSheet({ item }: { readonly item: NoticeItemFilter }) {
   const today = useRecentNotices();
   return (
     <TileSheet
-      title={state.kind === 'ready' ? noticesTitle(state.value) : '최근 공고'}
+      title={
+        <FlowText roll='digits'>
+          {state.kind === 'ready' ? noticesTitle(state.value) : '최근 공고'}
+        </FlowText>
+      }
       description={
         <>
           <CollectedLine lane='notices' />

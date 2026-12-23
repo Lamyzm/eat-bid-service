@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import {
   beadRadius,
@@ -14,10 +15,12 @@ import {
   dialArc,
   dialPoint,
   dialRange,
+  dialShare,
   LABEL_RADIUS,
   RING_RADIUS
 } from '../utils/dial-geometry';
 import type { DialHour, HourState } from '../utils/opening-clock';
+import './opening-dial.css';
 
 /** 결과가 나온 시간대는 바탕 쪽으로 물러나고, 결과를 기다리는 시간대는 테두리만 밝고, 개찰 전은 가장 밝다. */
 const PAST = 'text-(--eb-tile-blue-past)';
@@ -112,7 +115,14 @@ export function OpeningDial({ hours, hour, nowHour, children, ref }: OpeningDial
           <g fill='none' strokeWidth='8' strokeLinecap='round'>
             <path d={dialArc(start, -start)} className='stroke-tile-track' />
             {nowHour === null || nowHour <= range.from ? null : (
-              <path d={dialArc(start, dialAngle(nowHour, range))} className='stroke-tile-mark' />
+              <path
+                data-slot='dial-fill'
+                d={dialArc(start, -start)}
+                pathLength={1}
+                strokeDasharray='1 1'
+                className='stroke-tile-mark'
+                style={{ strokeDashoffset: (1 - dialShare(nowHour, range)).toFixed(4) }}
+              />
             )}
           </g>
           {hour === null ? null : (
@@ -121,8 +131,13 @@ export function OpeningDial({ hours, hour, nowHour, children, ref }: OpeningDial
               d='M200 92V58'
               strokeWidth='10'
               strokeLinecap='round'
-              className='origin-[200px_200px] stroke-tile-won transition-[rotate] duration-(--motion-duration-panel) ease-out'
-              style={{ rotate: `${dialAngle(hour, range).toFixed(2)}deg` }}
+              className='origin-[200px_200px] stroke-tile-won'
+              style={
+                {
+                  rotate: `${dialAngle(hour, range).toFixed(2)}deg`,
+                  '--dial-start': `${start}deg`
+                } as CSSProperties
+              }
             />
           )}
           {hours.map((entry) => {
@@ -134,6 +149,7 @@ export function OpeningDial({ hours, hour, nowHour, children, ref }: OpeningDial
                 cy={y}
                 r={beadRadius(entry.count)}
                 strokeWidth='5'
+                data-slot='dial-bead'
                 className={entry.hour === hour ? PICKED_BEAD : BEAD[entry.state]}
               />
             );
@@ -158,7 +174,7 @@ export function OpeningDial({ hours, hour, nowHour, children, ref }: OpeningDial
             units={entry.count > 9 ? 18 : 15}
             className={entry.hour === hour ? 'text-tile-on-won' : COUNT_INK[entry.state]}
           >
-            {groupDigits(entry.count)}
+            <FlowText>{groupDigits(entry.count)}</FlowText>
           </DialText>
         ))}
         {children}

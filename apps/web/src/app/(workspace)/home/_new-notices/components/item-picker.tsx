@@ -4,6 +4,9 @@
 import type { NoticeItemFilter } from '@/api/intake';
 import { groupDigits } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
+import { FlowText } from '@/shared/ui/flow-number';
+import { RowFill } from '@/shared/ui/grow-bar';
+import { PickedMark, useMarkTrail, type MarkTrail } from '@/shared/ui/picked-mark';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
@@ -19,6 +22,7 @@ export function ItemPicker({
   readonly onPick: (item: NoticeItemFilter) => void;
 }) {
   const state = useItemCounts();
+  const mark = useMarkTrail();
   switch (state.kind) {
     case 'pending':
       return (
@@ -46,6 +50,7 @@ export function ItemPicker({
             <ItemButton
               key={option.item}
               option={option}
+              mark={option.item === picked ? mark : null}
               disabled={option.count === 0 && option.item !== picked}
             />
           ))}
@@ -57,9 +62,12 @@ export function ItemPicker({
 
 function ItemButton({
   option: { item, name, count, share },
+  mark,
   disabled
 }: {
   readonly option: ItemOption;
+  /** 고른 품목의 테두리가 품목 사이를 미끄러질 때 이어받는 앞자리다. 고르지 않은 품목은 null이다. */
+  readonly mark: MarkTrail | null;
   readonly disabled: boolean;
 }) {
   return (
@@ -67,17 +75,17 @@ function ItemButton({
       data-slot='item-option'
       value={item}
       disabled={disabled}
-      className='pressable relative isolate cursor-pointer justify-between gap-2 overflow-hidden rounded-nav bg-tile-line/60 px-3 text-control text-ink-1 tabular-nums hover:bg-tile-line hover:text-ink-1 focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 aria-pressed:bg-tile-line/60 aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-ink-1 aria-pressed:outline-solid'
+      className='pressable relative isolate aria-pressed:z-1 cursor-pointer justify-between gap-2 overflow-hidden rounded-nav bg-tile-line/60 px-3 text-control text-ink-1 tabular-nums hover:bg-tile-line hover:text-ink-1 focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 aria-pressed:bg-tile-line/60'
     >
-      <span
-        aria-hidden
-        data-slot='item-share'
-        className='absolute inset-y-0 left-0 -z-1 rounded-nav bg-tile-track/70'
-        style={{ width: `${share * 100}%` }}
-      />
+      <span aria-hidden data-slot='item-share' className='absolute inset-0 -z-1'>
+        <RowFill share={share} className='rounded-nav bg-tile-track/70' />
+      </span>
+      {mark === null ? null : (
+        <PickedMark trail={mark} className='rounded-[inherit] inset-ring-2 inset-ring-ink-1' />
+      )}
       <span className='font-semibold'>{name}</span>
       <span className='font-bold'>
-        {groupDigits(count)}
+        <FlowText>{groupDigits(count)}</FlowText>
         <span className='sr-only'>건</span>
       </span>
     </ToggleGroupItem>
