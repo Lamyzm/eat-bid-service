@@ -286,33 +286,26 @@ def test_이어진_일시_오류는_성공이_끼면_새로_세고_결과를_못
                 _run(pipeline_services, store, as_of)
         return _last_build(pipeline_services)[0]
 
-    def write(sql: str, params: tuple[Any, ...]) -> None:
-        with pipeline_services.connection.transaction():
-            pipeline_services.connection.execute(sql, params)
-
     fail()
-    second = fail()
+    fail()
     assert attempts() == 2
     assert _run(pipeline_services, store, as_of).status == "active"
     assert attempts() == 0
 
-    write(
-        "update app.value_check_target set period_months = 24 where value_check_target_id = %s",
-        (target,),
-    )
+    with pipeline_services.connection.transaction():
+        pipeline_services.connection.execute(
+            "update app.value_check_target set period_months = 24 where value_check_target_id = %s",
+            (target,),
+        )
     fail()
-    dead = fail()
-    fail()
-    assert attempts() == 3
-    write(
-        "update mart.build set status = 'building', failure_category = null where build_id = %s",
-        (dead,),
-    )
-    assert dead > second and attempts() == 2
-    write(
-        "update mart.build set status = 'failed', failure_category = 'INTERRUPTED' where build_id = %s",
-        (dead,),
-    )
+    # DB가 내려가 실패를 적지 못하면 build가 `building`으로 남는다. 그 사이 발행이 바뀌면 다음 회차는 그 build를 이어받지 않는다.
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "fail_build", lambda *_: None)
+        dead = fail()
+    assert _last_build(pipeline_services) == (dead, "building", None)
+    assert _published_firm(pipeline_services) == party
+    assert fail() > dead
+    assert attempts() == 2
 
 
 def test_값을_받는_등록_업체의_성적_계산이_실패해도_감시에_걸린다(
