@@ -109,7 +109,7 @@ describe("홈 집계 PostgreSQL 읽기", () => {
         home.execute({ workspaceId: workspace.workspaceId, principalId, businessIds: null }),
       )));
       const periods = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(await Effect.runPromise(
-        new GetMyResultPeriods(snapshot, tallies, clock).execute({ workspaceId: workspace.workspaceId, businessIds: null, daysOfMonth: kstMonth("2026-09") }),
+        new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock).execute({ workspaceId: workspace.workspaceId, businessIds: null, daysOfMonth: kstMonth("2026-09") }),
       )));
 
       // 손으로 다시 센 9월: 8104 낙찰(결정), 8101·8106 하한 미달, 8105·8108·8109 유찰. 재생 성적 build가 없어 eatbid 값은 없음이다.

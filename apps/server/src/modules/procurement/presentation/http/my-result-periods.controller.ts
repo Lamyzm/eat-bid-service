@@ -59,6 +59,13 @@ export class MyResultPeriodsController {
           throughMonth: query.throughMonth === undefined ? null : kstMonth(query.throughMonth),
         },
         daysOfMonth: query.daysOfMonth === undefined ? null : kstMonth(query.daysOfMonth),
+        // 점의 방식 값이 점과 함께인지는 계약이 이미 검사했다.
+        include: {
+          wonAmount: query.include?.includes("won-amount") === true,
+          nearMiss: query.include?.includes("near-miss") === true,
+          points: query.include?.includes("points") === true,
+          pointMethods: query.include?.includes("point-methods") === true,
+        },
       })));
     } catch (error) {
       throw httpFailure(error);

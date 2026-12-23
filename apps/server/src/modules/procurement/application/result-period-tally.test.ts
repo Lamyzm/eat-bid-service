@@ -4,7 +4,12 @@ import { canonicalDecimal, krw } from "@eatbid/domain";
 import { kstDate } from "../domain/kst-day";
 import { kstMonth } from "../domain/kst-month";
 import type { LedgerReplay } from "./auction-ledger-replay";
-import { ResultTallies, resultPeriodsOf, yearSpansOf, type ResultTallyRow } from "./result-period-tally";
+import { replayComparisonOf } from "./replay-comparison";
+import { ResultTallies, resultPeriodsOf, yearSpansOf, type ResultSpan, type ResultTallyRow } from "./result-period-tally";
+
+/** 홈 `놓쳤지만 eatbid면 낙찰`과 같은 셈이다 — 그 달 선정 값으로 견준다. */
+const replayOfSelected = (tallies: ResultTallies, span: ResultSpan, businessIds?: readonly bigint[]) =>
+  replayComparisonOf(tallies.auctions(span, businessIds), "selected");
 
 const valued = (won: boolean, inSample = false, amount = "886410.00"): LedgerReplay => ({
   state: "value",
@@ -133,7 +138,7 @@ describe("결과 기간 셈", () => {
     tallies.add(row("2026-11", 3n, "below-floor", notOffered, 3n));
     const span = { fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11") };
 
-    expect(tallies.replayComparison(span)).toEqual({
+    expect(replayOfSelected(tallies, span)).toEqual({
       compared: 2,
       won: 1,
       wonAmount: won,
@@ -143,7 +148,7 @@ describe("결과 기간 셈", () => {
       replayWonMissed: 1,
       replayAmountMissed: krw(canonicalDecimal("886410.00", 2)),
     });
-    expect(tallies.replayComparison({ fromMonth: kstMonth("2026-10"), throughMonth: kstMonth("2026-10") })).toBeNull();
+    expect(replayOfSelected(tallies, { fromMonth: kstMonth("2026-10"), throughMonth: kstMonth("2026-10") })).toBeNull();
   });
 
   test("놓친 공고에서 두 사업장의 eatbid 값이 모두 낙찰이면 공고 1건이고 금액은 가장 낮은 값 하나다", () => {
@@ -152,7 +157,7 @@ describe("결과 기간 셈", () => {
     tallies.add(row("2026-11", 4n, "above-floor", valued(true, false, "886410.00"), 1n));
     const span = { fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11") };
 
-    expect(tallies.replayComparison(span)).toMatchObject({
+    expect(replayOfSelected(tallies, span)).toMatchObject({
       compared: 1,
       missed: 1,
       replayWon: 1,
@@ -168,8 +173,8 @@ describe("결과 기간 셈", () => {
     tallies.add(row("2026-11", 4n, "won", notComputed, 1n, krw(canonicalDecimal("900000.00", 2))));
     const span = { fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11") };
 
-    expect(tallies.replayComparison(span)).toMatchObject({ compared: 1, won: 1, missed: 0, replayWonMissed: 0 });
-    expect(tallies.replayComparison(span, [3n])).toMatchObject({ compared: 1, won: 0, missed: 1, replayWonMissed: 1 });
+    expect(replayOfSelected(tallies, span)).toMatchObject({ compared: 1, won: 1, missed: 0, replayWonMissed: 0 });
+    expect(replayOfSelected(tallies, span, [3n])).toMatchObject({ compared: 1, won: 0, missed: 1, replayWonMissed: 1 });
     expect(tallies.figures(span, [3n])).toMatchObject({ entered: 1, won: 0, aboveFloor: 1 });
   });
 
