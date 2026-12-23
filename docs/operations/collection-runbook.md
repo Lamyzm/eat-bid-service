@@ -768,49 +768,43 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 
 ### 4.15 지난 공고의 예비가격 후보 옮기기 — `backfill-reserve-price-draws` (2026-12-24, #1293, ADR 0134)
 
-`core.reserve_price_draw`는 새로 투영하는 공고부터 채워진다. 그 전에 공개한 개정본은 이 명령이 한 번 옮긴다. **운영 DB에 약
-1.4GB를 쓰므로 사장님 승인을 받은 뒤 사람이 제출한다.** 예약하지 않는다. 옮기지 않아도 화면은 열리고, 지난 공고의 다시 보기에서 번호
-단계만 빠진다.
+`core.reserve_price_draw`는 새로 투영하는 공고부터 채워진다. 그 전에 공개한 공고는 이 명령이 공고마다 가장 새 개정본 하나씩 옮긴다. **옮기기는
+운영 DB 쓰기라 사장님 승인을 받은 뒤 사람이 제출한다.** 예약하지 않는다. 옮기지 않아도 화면은 열리고, 지난 공고의 다시 보기에서 번호 단계만
+빠진다.
+
+| 인자 | 값 | 비우면 |
+| --- | --- | --- |
+| `draw-mode` | `count`(옮길 양만 셈, 쓰지 않음), `copy`(옮김) | `count` |
+| `opened-from` | 개찰 예정일의 시작(한국 시간, `YYYY-MM-DD`). 그날부터 열린 공고만 다룬다 | 모든 공고 |
 
 1. 릴리스를 확인한다. 표를 만든 마이그레이션과 투영이 함께 나가 있어야 한다. 새 공고의 줄이 생기고 있으면 된다. 배포 전에 시작한
-   재처리(`replay`)가 남아 있으면 끝난 뒤에 제출한다. 옛 이미지는 줄을 만들지 않으므로 옮기기가 지나간 범위에 줄 없는 개정본을 늦게
-   남길 수 있다.
+   재처리(`replay`)가 남아 있으면 끝난 뒤에 제출한다. 옛 이미지는 줄을 만들지 않으므로 옮기기가 지나간 범위에 줄 없는 공고를 늦게 남길 수 있다.
 
    ```sql
    select count(*) as draws, max(auction_revision_id) as last_revision_id from core.reserve_price_draw;
    ```
 
-2. 옮길 양과 디스크 여유를 본다. 개정본 한 줄이 약 0.77KB이고(합성 10만 줄 실측) WAL도 비슷한 크기로 쌓인다. 노드 여유가 5GB보다
-   적으면 시작하지 않는다.
-
-   ```sql
-   select count(*) as revisions from core.auction_revision;
-   select pg_size_pretty(pg_total_relation_size('core.reserve_price_draw')) as draw_size;
-   ```
-
-3. 제출한다. entrypoint를 비우면 `entrypoint-required`가 exit 64로 끝나고 아무것도 옮기지 않는다.
+2. 옮길 양을 센다. 아무것도 쓰지 않는다. 날짜는 화면이 여는 최근 1년(366일)의 첫날로 바꾼다.
 
    ```powershell
-   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws
+   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws -p draw-mode=count -p opened-from=2025-12-24
    ```
 
-   개정본 id 5,000개마다 커밋하고 로그에 `revision=<지금>/<끝> batches=… draws_inserted=…` 한 줄을 남긴다. 발행 mutex를 잡지 않으므로
-   정시 수집은 그대로 돈다. 처음 몇 줄의 간격으로 끝나는 시각을 어림한다.
+   결과의 `draws`가 옮길 줄 수이고 `estimated-bytes`가 표와 색인의 예상 크기다. 한 줄은 768바이트로 어림한다(합성 10만 줄 실측). WAL도 비슷한
+   크기로 쌓인다. 노드 여유가 `estimated-bytes`의 세 배에 5GB를 더한 것보다 적으면 시작하지 않는다.
+   `auctions-without-candidates`는 정규화 기록에 후보가 없는 공고다. 유찰과 개찰 전 공고가 여기에 들어가므로 0이 아닌 것이 정상이다.
+3. 승인을 받고 최근 1년을 옮긴다. 날짜는 2번과 같게 적는다.
+
+   ```powershell
+   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws -p draw-mode=copy -p opened-from=2025-12-24
+   ```
+
+   공고 id 5,000개마다 커밋하고 로그에 `mode=copy auction=<지금>/<끝> draws=…` 한 줄을 남긴다. 발행 mutex를 잡지 않으므로 정시 수집은 그대로
+   돈다. 앞쪽 id에는 옛 공고가 많아 `draws`가 늦게 늘 수 있다. 진행은 `auction`으로 본다.
 4. 끊기면 같은 명령을 다시 제출한다. 이미 있는 줄은 건너뛰고 빠진 줄만 채운다. 풀어야 할 자물쇠는 없다. exit 69는 같은 개정본을 다시
    투영하는 재처리와 부딪혔다는 뜻이다. 고칠 것 없이 다시 제출하면 된다.
-5. 끝나면 결과 `revisions-without-draw`를 본다. 정규화 기록에 후보가 없는 공고라 0이 아닌 것이 정상이다. **같은 명령을 한 번 더 제출해
-   `draws-inserted`가 0인지 확인한다.** 빠진 개정본이 있으면 이때 채워진다. 결과를 바로 보고 싶으면 아래 조회로 최근 1만 개만 센다.
-   정규화 기록에는 후보가 있는데 줄이 없는 개정본이라 0이어야 한다.
-
-   ```sql
-   select count(*)
-     from (select auction_revision_id, normalized_record_id from core.auction_revision
-            order by auction_revision_id desc limit 10000) revision
-     join ingest.normalized_record record using (normalized_record_id)
-    where jsonb_array_length(record.normalized_payload #> '{reservePriceDraw,candidates}') > 0
-      and not exists (select 1 from core.reserve_price_draw draw
-                       where draw.auction_revision_id = revision.auction_revision_id);
-   ```
+5. 끝나면 2번을 다시 제출해 `draws`가 0인지 확인한다. 0이 아니면 3번을 한 번 더 제출한다.
+6. 옛 공고까지 옮기기로 하면 `opened-from`을 비우고 2~5번을 되풀이한다. 이미 옮긴 최근 1년은 건너뛴다.
 
 - 뽑힘 표시(`CHC_YN`)가 Y·N이 아닌 후보도 투영과 똑같이 새 코드값으로 옮긴다. 응답에서는 뽑힘 여부가 null로 나간다. 아래 조회에 Y·N 말고 다른 코드가
   있으면 뜻부터 확인한다.

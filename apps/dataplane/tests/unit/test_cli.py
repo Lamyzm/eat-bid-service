@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from argparse import Namespace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Self
 from uuid import UUID
@@ -155,7 +155,7 @@ class _기록애플리케이션:
             raise self.error
         self.calls.append(("backfill-reserve-price-draws", None))
         return ReservePriceBackfillReport(
-            batches=0, draws_inserted=0, revisions_without_draw=0
+            mode=args.mode, draws=0, auctions_without_candidates=0
         )
 
     def learned_pick_values(self, args: Namespace) -> LearnedPickValuesResult:
@@ -285,7 +285,7 @@ RELEASE_FREE_COMMANDS = frozenset(
         "next-backfill-window",
         "scan-contract",
         "reap-marts",
-        # 추첨 후보 옮기기는 아직 줄이 없는 개정본만 본다(#1293, ADR 0134).
+        # 추첨 후보 옮기기는 아직 줄이 없는 공고만 본다(#1293, ADR 0134).
         "backfill-reserve-price-draws",
         # 과거 기록 mart 예약은 원장의 최신 발행을 입력으로 스스로 고른다(ADR 0060).
         "build-history-marts",
@@ -321,7 +321,7 @@ def _명령(command: str) -> list[str]:
     if command == "reap-marts":
         return [command, "--as-of", "2026-09-01T00:06:00Z"]
     if command == "backfill-reserve-price-draws":
-        return [command]
+        return [command, "--mode", "count"]
     if command == "build-history-marts":
         return [
             command,
@@ -1308,3 +1308,32 @@ def test_discover의_workflow_이름은_선택_인자라_밖에서_돌릴_때_�
         ).workflow_name
         == "eatbid-poll-open-1789504380"
     )
+
+
+def test_추첨_후보_옮기기는_모드를_꼭_적고_빈_개찰일은_처음부터로_읽는다() -> None:
+    parser = build_parser()
+    command = "backfill-reserve-price-draws"
+
+    parsed = parser.parse_args([command, "--mode", "copy", "--opened-from", ""])
+    dated = parser.parse_args(
+        [command, "--mode", "count", "--opened-from", "2025-12-24"]
+    )
+
+    assert (parsed.mode, parsed.opened_from) == ("copy", None)
+    assert (dated.mode, dated.opened_from) == ("count", date(2025, 12, 24))
+    with pytest.raises(SystemExit):
+        parser.parse_args([command])
+
+
+@pytest.mark.parametrize("value", ["20251224", "2025-13-01", "2025-W52-3", "어제"])
+def test_추첨_후보_옮기기의_개찰일은_연월일_한_가지_표기만_받는다(value: str) -> None:
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(
+            [
+                "backfill-reserve-price-draws",
+                "--mode",
+                "count",
+                "--opened-from",
+                value,
+            ]
+        )

@@ -1,4 +1,4 @@
-"""추첨 후보가 개정본당 한 줄로 앉고, 그 표가 생기기 전 개정본은 옮기기가 투영과 같은 줄을 만드는지 실제 PostgreSQL에서
+"""추첨 후보가 개정본당 한 줄로 앉고, 그 표가 생기기 전 공고는 옮기기가 투영과 같은 줄을 만드는지 실제 PostgreSQL에서
 확인한다(#1293, ADR 0134)."""
 
 from __future__ import annotations
@@ -7,8 +7,10 @@ import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from typing import LiteralString
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -18,6 +20,7 @@ from eatbid.core.repository import (
     ProjectionTransactionScopeError,
 )
 from eatbid.core.reserve_price_backfill import (
+    ESTIMATED_BYTES_PER_DRAW,
     ReservePriceBackfillProgress,
     backfill_reserve_price_draws,
 )
@@ -58,8 +61,13 @@ def _publish(services: PipelineServices, fixture: Path = ROSTER_FIXTURE) -> int:
     return revision_id
 
 
-def _publish_with_publication(services: PipelineServices, fixture: Path):
-    publication_id, _ = publish_v2_observation(services, fixture.read_bytes())
+def _publish_with_publication(
+    services: PipelineServices, fixture: Path, *, external_bid_id: str | None = None
+):
+    """`external_bid_id`를 주지 않으면 부를 때마다 새 공고다. 같은 값을 주면 그 공고의 새 개정본이 된다."""
+    publication_id, _ = publish_v2_observation(
+        services, fixture.read_bytes(), external_bid_id=external_bid_id
+    )
     _project(services, publication_id)
     ((revision_id,),) = fetch_all(
         services, "select max(auction_revision_id) from core.auction_revision"
@@ -85,9 +93,33 @@ def _execute(
 
 @pytest.fixture
 def forgotten(pipeline_services: PipelineServices) -> Iterator[PipelineServices]:
-    """표가 생기기 전에 공개한 DB를 흉내 낸다. 시험 DB는 세션이 함께 쓰므로 끝나면 다른 시험의 줄까지 다시 채운다."""
+    """표가 생기기 전에 공개한 DB를 흉내 낸다. 시험 DB는 세션이 함께 쓰므로 지운 줄은 끝날 때 그대로 돌려놓는다."""
+    saved = fetch_all(pipeline_services, "select * from core.reserve_price_draw")
     yield pipeline_services
-    backfill_reserve_price_draws(pipeline_services.connection)
+    for row in saved:
+        _execute(
+            pipeline_services,
+            "insert into core.reserve_price_draw values (%s, %s, %s, %s, %s, %s, %s, %s)"
+            " on conflict (auction_revision_id) do nothing",
+            row,
+        )
+
+
+def _copy(services: PipelineServices, **options):
+    return backfill_reserve_price_draws(services.connection, mode="copy", **options)
+
+
+# 옮기기가 채워야 할 공고다. 가장 새 개정본의 정규화 기록에 후보가 있는 공고를 옮기기와 따로 센다.
+_AUCTIONS_WITH_CANDIDATES = """
+select count(*) from core.auction_attempt attempt
+  cross join lateral (
+    select revision.normalized_record_id from core.auction_revision revision
+     where revision.auction_attempt_id = attempt.auction_attempt_id
+     order by revision.observation_id desc, revision.auction_revision_id desc limit 1
+  ) latest
+  join ingest.normalized_record record using (normalized_record_id)
+ where jsonb_array_length(record.normalized_payload #> '{reservePriceDraw,candidates}') > 0
+"""
 
 
 def test_발행은_추첨_후보를_정규화_기록과_같은_순서와_값으로_한_줄에_남긴다(
@@ -124,7 +156,7 @@ def test_옮기기_전_개정본을_재검증하면_줄이_없어도_충돌이_�
     assert _project(forgotten, publication_id).reserve_price_draws_inserted == 0
     assert fetch_all(forgotten, _DRAW, (revision_id,)) == []
 
-    backfill_reserve_price_draws(forgotten.connection)
+    _copy(forgotten)
     _project(forgotten, publication_id)
     _execute(
         forgotten,
@@ -146,22 +178,20 @@ def test_옮기기는_투영과_같은_줄을_만들고_다시_돌리면_아무�
     revision_id = _publish(forgotten)
     without_draw = _publish(forgotten, NO_DRAW_FIXTURE)
     projected = fetch_all(forgotten, _DRAW, (revision_id,))
-    ((total,),) = fetch_all(forgotten, "select count(*) from core.reserve_price_draw")
     _execute(forgotten, "delete from core.reserve_price_draw")
+    ((total,),) = fetch_all(forgotten, _AUCTIONS_WITH_CANDIDATES)
     progress: list[ReservePriceBackfillProgress] = []
 
-    first = backfill_reserve_price_draws(
-        forgotten.connection, batch_revisions=1, on_progress=progress.append
-    )
+    first = _copy(forgotten, batch_auctions=1, on_progress=progress.append)
 
     assert len(projected) == 1
     assert fetch_all(forgotten, _DRAW, (revision_id,)) == projected
     assert fetch_all(forgotten, _DRAW, (without_draw,)) == []
-    assert first.draws_inserted == total
-    assert first.revisions_without_draw >= 1
-    assert progress[-1].draws_inserted == total
-    assert progress[-1].last_revision_id == progress[-1].max_revision_id
-    assert len(progress) == first.batches
+    assert first.draws == total
+    assert first.auctions_without_candidates >= 1
+    assert progress[-1].draws == total
+    assert progress[-1].last_auction_id == progress[-1].max_auction_id
+    assert len(progress) > 1
     assert (
         forgotten.connection.info.transaction_status
         is psycopg.pq.TransactionStatus.IDLE
@@ -171,11 +201,105 @@ def test_옮기기는_투영과_같은_줄을_만들고_다시_돌리면_아무�
         cursor.execute("select count(*) from core.reserve_price_draw")
         assert cursor.fetchone() == (total,)
 
-    second = backfill_reserve_price_draws(forgotten.connection)
+    second = _copy(forgotten)
 
-    assert second.draws_inserted == 0
-    assert second.revisions_without_draw == first.revisions_without_draw
+    assert second.draws == 0
+    assert second.auctions_without_candidates == first.auctions_without_candidates
     assert fetch_all(forgotten, _DRAW, (revision_id,)) == projected
+
+
+def test_옮기기는_공고마다_가장_새_개정본만_채우고_되풀이해_받은_옛_개정본은_두고_간다(
+    forgotten: PipelineServices,
+) -> None:
+    """같은 공고를 다시 수집할 때마다 개정본이 생긴다. 화면은 가장 새 것만 읽으므로 나머지까지 옮기면 같은 추첨만 는다."""
+    external_bid_id = uuid4().hex
+    older, _ = _publish_with_publication(
+        forgotten, ROSTER_FIXTURE, external_bid_id=external_bid_id
+    )
+    newest, _ = _publish_with_publication(
+        forgotten, ROSTER_FIXTURE, external_bid_id=external_bid_id
+    )
+    _execute(forgotten, "delete from core.reserve_price_draw")
+
+    _copy(forgotten)
+
+    assert fetch_all(forgotten, _DRAW, (older,)) == []
+    assert len(fetch_all(forgotten, _DRAW, (newest,))) == 1
+
+
+def test_세어_보기는_옮길_줄_수와_크기만_답하고_아무것도_쓰지_않는다(
+    forgotten: PipelineServices,
+) -> None:
+    _publish(forgotten)
+    _publish(forgotten, NO_DRAW_FIXTURE)
+    _execute(forgotten, "delete from core.reserve_price_draw")
+
+    counted = backfill_reserve_price_draws(forgotten.connection, mode="count")
+
+    assert fetch_all(forgotten, "select count(*) from core.reserve_price_draw") == [
+        (0,)
+    ]
+    copied = _copy(forgotten)
+    assert counted.draws == copied.draws > 0
+    assert counted.auctions_without_candidates == copied.auctions_without_candidates
+    assert (
+        counted.to_document()["estimated_bytes"]
+        == copied.draws * ESTIMATED_BYTES_PER_DRAW
+    )
+    assert backfill_reserve_price_draws(forgotten.connection, mode="count").draws == 0
+
+
+def test_개찰일을_주면_한국_시간으로_그날_0시부터_열리는_공고만_옮기고_비워서_다시_부르면_나머지를_채운다(
+    forgotten: PipelineServices,
+) -> None:
+    midnight = _publish(forgotten)
+    just_before = _publish(forgotten)
+    unknown = _publish(forgotten)
+    _execute(forgotten, "delete from core.reserve_price_draw")
+    since = date(2031, 5, 2)
+
+    with _opened_at(
+        forgotten,
+        {
+            midnight: "2031-05-02T00:00:00+09:00",
+            just_before: "2031-05-01T23:59:59+09:00",
+            unknown: None,
+        },
+    ):
+        counted = backfill_reserve_price_draws(
+            forgotten.connection, mode="count", opened_from=since
+        )
+        recent = _copy(forgotten, opened_from=since)
+
+        assert counted.draws == recent.draws == 1
+        assert len(fetch_all(forgotten, _DRAW, (midnight,))) == 1
+        assert fetch_all(forgotten, _DRAW, (just_before,)) == []
+        _copy(forgotten)
+        assert len(fetch_all(forgotten, _DRAW, (just_before,))) == 1
+        assert len(fetch_all(forgotten, _DRAW, (unknown,))) == 1
+
+
+@contextmanager
+def _opened_at(
+    services: PipelineServices, opened: dict[int, str | None]
+) -> Iterator[None]:
+    """개정본들의 개찰 예정 시각을 바꿔 두고 끝나면 원래 값으로 돌려놓는다. 이 DB는 다른 시험도 읽는다."""
+    change = (
+        "update core.auction_revision set opened_at = %s where auction_revision_id = %s"
+    )
+    original = fetch_all(
+        services,
+        "select opened_at, auction_revision_id from core.auction_revision"
+        " where auction_revision_id = any(%s)",
+        (list(opened),),
+    )
+    for revision_id, value in opened.items():
+        _execute(services, change, (value, revision_id))
+    try:
+        yield
+    finally:
+        for row in original:
+            _execute(services, change, row)
 
 
 def test_옮기기는_이미_있는_줄을_고치지_않는다(forgotten: PipelineServices) -> None:
@@ -185,7 +309,7 @@ def test_옮기기는_이미_있는_줄을_고치지_않는다(forgotten: Pipeli
     )
     before = fetch_all(forgotten, version, (revision_id,))
 
-    backfill_reserve_price_draws(forgotten.connection)
+    _copy(forgotten)
 
     assert fetch_all(forgotten, version, (revision_id,)) == before
 
@@ -233,7 +357,7 @@ def test_모르는_뽑힘_표시도_투영처럼_코드값으로_남기고_멈�
     with _first_candidate_changed(
         forgotten, revision_id, field="chosen.code", value="Z"
     ):
-        backfill_reserve_price_draws(forgotten.connection)
+        _copy(forgotten)
 
         rows = fetch_all(forgotten, _CANDIDATES_AND_RECORD, (revision_id,))
         assert [row[4] for row in rows] == [row[8] for row in rows]
@@ -258,14 +382,14 @@ def test_금액이_빈_후보가_있으면_그_묶음에서_멈추고_고친_뒤
         with pytest.raises(
             psycopg.errors.CheckViolation, match="reserve_price_draw_candidates_present"
         ):
-            backfill_reserve_price_draws(forgotten.connection, batch_revisions=1)
+            _copy(forgotten, batch_auctions=1)
         kept_version = fetch_all(forgotten, version, (kept,))
         assert len(kept_version) == 1
         assert fetch_all(forgotten, _DRAW, (broken,)) == []
 
-    resumed = backfill_reserve_price_draws(forgotten.connection, batch_revisions=1)
+    resumed = _copy(forgotten, batch_auctions=1)
 
-    assert resumed.draws_inserted == 1
+    assert resumed.draws == 1
     assert len(fetch_all(forgotten, _DRAW, (broken,))) == 1
     assert fetch_all(forgotten, version, (kept,)) == kept_version
 
@@ -290,13 +414,13 @@ def test_재처리가_먼저_넣은_줄은_커밋을_기다렸다가_그대로_�
             "insert into core.reserve_price_draw values (%s, %s, %s, %s, %s, %s, %s, %s)",
             projected[0],
         )
-        running = executor.submit(backfill_reserve_price_draws, forgotten.connection)
+        running = executor.submit(_copy, forgotten)
         _wait_until_blocked_by(projector)
         assert not running.done()
         projector.commit()
         report = running.result(timeout=30)
 
-    assert report.draws_inserted == 0
+    assert report.draws == 0
     assert fetch_all(forgotten, _DRAW, (revision_id,)) == projected
 
 
@@ -338,4 +462,4 @@ def test_남의_트랜잭션_위에서는_옮기기를_시작하지_않는다(
         connection.transaction(),
         pytest.raises(ProjectionTransactionScopeError, match="reserve price backfill"),
     ):
-        backfill_reserve_price_draws(connection)
+        backfill_reserve_price_draws(connection, mode="copy")

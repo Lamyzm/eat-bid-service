@@ -1460,19 +1460,29 @@ spec:
           - *env-r2-access-key
           - *env-r2-secret-key
 
-    # 운영자 entrypoint다(#1293, ADR 0134). 추첨 후보 표가 생기기 전에 공개한 개정본의 후보를 정규화 기록에서 옮기는
-    # 일회성 이행이다. 운영 DB 쓰기라 예약하지 않고, 디스크 여유를 확인한 사람이 승인을 받아 한 번 제출한다(runbook §4.15).
-    # entrypoint를 비우면 entrypoint-required가 exit 64로 끝나고 아무것도 옮기지 않는다.
+    # 운영자 entrypoint다(#1293, ADR 0134). 추첨 후보 표가 생기기 전에 공개한 공고의 후보를 정규화 기록에서 옮기는 일회성
+    # 이행이다. 운영 DB 쓰기라 예약하지 않는다. `draw-mode`를 주지 않으면 옮길 양만 세고 아무것도 쓰지 않는다. 옮기려면
+    # 그 수와 디스크 여유를 본 사람이 승인을 받아 `copy`를 직접 적는다(runbook §4.15).
     #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws
-    # 개정본 id 범위마다 커밋하고 이미 있는 줄은 건드리지 않으므로 중간에 멈춰도 다시 제출하면 남은 것부터 채운다. 쥐는
+    #     -p draw-mode=copy -p opened-from=<YYYY-MM-DD>
+    # 공고 id 범위마다 커밋하고 이미 있는 줄은 건드리지 않으므로 중간에 멈춰도 다시 제출하면 남은 것부터 채운다. 쥐는
     # 자원이 없어 멈춘 뒤 풀 자물쇠도 없다. 계산은 PostgreSQL 안에서 돌고 이 pod는 결과를 기다린다.
     - name: backfill-reserve-price-draws
+      inputs:
+        parameters:
+          # 이름이 `mode`가 아닌 것은 수집 모드가 workflow 인자 `mode`를 이미 쓰기 때문이다.
+          - name: draw-mode
+            value: count
+          - name: opened-from
+            value: ""
       outputs:
         parameters:
-          - name: draws-inserted
-            valueFrom: { path: /tmp/eatbid/draws_inserted }
-          - name: revisions-without-draw
-            valueFrom: { path: /tmp/eatbid/revisions_without_draw }
+          - name: draws
+            valueFrom: { path: /tmp/eatbid/draws }
+          - name: auctions-without-candidates
+            valueFrom: { path: /tmp/eatbid/auctions_without_candidates }
+          - name: estimated-bytes
+            valueFrom: { path: /tmp/eatbid/estimated_bytes }
       container:
         image: eatbid-dataplane
         imagePullPolicy: IfNotPresent
@@ -1480,6 +1490,7 @@ spec:
         args:
           - >-
             exec eatbid backfill-reserve-price-draws
+            --mode "$EATBID_DRAW_MODE" --opened-from "$EATBID_OPENED_FROM"
             --result-dir "$EATBID_RESULT_DIR"
         resources:
           requests:
@@ -1487,6 +1498,10 @@ spec:
           limits:
             memory: 512Mi
         env:
+          - name: EATBID_DRAW_MODE
+            value: "{{inputs.parameters.draw-mode}}"
+          - name: EATBID_OPENED_FROM
+            value: "{{inputs.parameters.opened-from}}"
           - *env-result-dir
           - *env-database-url
           # R2는 쓰지 않지만 프로세스 설정은 명령별이 아니라 다섯이 다 있어야 뜬다(next-backfill-window 주석).
