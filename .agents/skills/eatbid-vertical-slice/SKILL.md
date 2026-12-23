@@ -49,7 +49,10 @@ description: versioned API, 서버 module, database adapter와 선택적 Next.js
 | port의 값 | 새 port나 DI 토큰이 구현 하나를 그대로 감싸기만 하나. 지우고 바로 불러도 계층 방향과 시험이 그대로면 필요 없는 것이다 | ADR 0016, ADR 0131 결정 3 |
 
 - 칸은 `통과`, `고침`, `해당 없음 — 까닭` 가운데 하나로 시작하고, 지적은 `파일:줄`과 카드 ID(`FF-…`)를 함께 적는다.
-- 바깥 파일 칸은 `N곳`으로 적는다. 기능 폴더를 새로 만들거나 옮겼으면 전과 뒤를 나란히 적는다: `고침 — auction-item-cells 3곳에서 1곳`.
+- 바깥 파일 칸은 `N곳`으로 적는다. 서버는 `node tools/architecture/check-server-boundaries.mjs --folders`가 기능 폴더마다 세어 준다. 기능 폴더를 새로
+  만들거나 옮겼으면 전과 뒤를 나란히 적는다: `고침 — auction-item-cells 3곳에서 1곳`.
+- SQL, 조건, 함수 본문만 바꾼 PR은 `- 구조 변경: 없음 — 까닭` 한 줄이면 된다. diff에 새 파일, import, 함수, port, 주입이 있으면
+  게이트(`tools/agent-workflow/server-structure-review.mjs`)가 그 한 줄을 받지 않는다. 게이트는 기록이 있는지만 보고, 구조는 리뷰어가 판정한다.
 - 네 기준은 서로 부딪힌다. 카드 ID만으로 고칠 까닭을 입증하지 않는다. 고친 뒤 오가는 파일이 늘면 그대로 두고 까닭을 적는다.
 - dataplane은 `기능 폴더`를 `패키지`로, `controller`를 `CLI 단계`로, `조립 파일`을 `composition.py`와 `cli/main.py`로 바꿔 읽는다. `ingest`, `source`처럼
   모든 수집이 지나는 단계 패키지는 지우는 단위가 아니므로 첫 칸에 `해당 없음 — 단계 패키지`라고 적는다.

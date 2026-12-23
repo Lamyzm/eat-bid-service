@@ -222,6 +222,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node tools/agent-workflow/structure-review.mjs
+      # #1255·ADR 0131: 서버·dataplane 운영 코드를 바꾼 PR은 `## 서버 구조 리뷰` 절도 있어야 한다. 읽는 것은 위 단계와 같다.
+      - name: 바뀐 서버·dataplane 코드와 본문으로 구조 리뷰 판정
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/agent-workflow/server-structure-review.mjs
 
   # ADR 0119 결정 3(#851)·ADR 0130(#1218): 운영 시험이 필요한 마이그레이션 문장(migration-safety.mjs가 판정한다)이 든 PR은 그
   # 마이그레이션마다 운영 시험 기록(packages/db/migration-rehearsals/<폴더>.json, 역할 eatbid_migrator·SQL 해시·문장 실행 시간·

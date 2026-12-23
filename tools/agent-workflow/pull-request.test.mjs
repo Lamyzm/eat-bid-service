@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { judgeMigrationProof } from "./migration-proof.mjs";
 import { judgeMigrationSafety } from "./migration-safety.mjs";
-import { bodyFileFromArgs, issueFromBranch, planPullRequest } from "./pull-request.mjs";
+import { STRUCTURE_GATES, bodyFileFromArgs, issueFromBranch, planPullRequest } from "./pull-request.mjs";
 
 test("issue branch는 push·생성·자동 병합 셋을 순서대로 계획한다", () => {
   const plan = planPullRequest({ branch: "chore/216-remove-linear", subject: "chore: Linear를 걷는다 (#216)" });
@@ -111,6 +111,7 @@ const SPACING_DIFF = [
   "-    <li className='gap-2'>",
   "+    <li className='gap-3'>",
 ].join("\n");
+const withDiff = (diff) => STRUCTURE_GATES.map((gate) => ({ gate, diff }));
 
 test("본문 파일에 디자인 리뷰와 구조 리뷰 절을 채우면 열고, 이미 연 PR이면 본문을 바꾸는 단계를 더한다", () => {
   const extraBody = `${DESIGN_REVIEW}\n\n${STRUCTURE_REVIEW}`;
@@ -119,7 +120,7 @@ test("본문 파일에 디자인 리뷰와 구조 리뷰 절을 채우면 열고
     subject: "제목",
     changedPaths: SCREEN_CHANGE,
     extraBody,
-    structureDiff: SPACING_DIFF,
+    structureReviews: withDiff(SPACING_DIFF),
   });
 
   assert.equal(plan.ok, true);
@@ -130,7 +131,7 @@ test("본문 파일에 디자인 리뷰와 구조 리뷰 절을 채우면 열고
 });
 
 test("부품을 바꾼 가지는 구조 리뷰 절이 없으면 멈추고, 디자인 리뷰도 모자라면 둘을 한 번에 알린다", () => {
-  const base = { branch: "feat/50-work-row", subject: "제목", changedPaths: SCREEN_CHANGE, structureDiff: SPACING_DIFF };
+  const base = { branch: "feat/50-work-row", subject: "제목", changedPaths: SCREEN_CHANGE, structureReviews: withDiff(SPACING_DIFF) };
   const onlyDesign = planPullRequest({ ...base, extraBody: DESIGN_REVIEW });
   assert.equal(onlyDesign.ok, false);
   assert.match(onlyDesign.message, /컴포넌트 구조 리뷰/u);
@@ -147,10 +148,22 @@ test("구조 리뷰 게이트가 병합되기 전에 연 PR은 구조 리뷰 절
     subject: "제목",
     changedPaths: SCREEN_CHANGE,
     extraBody: DESIGN_REVIEW,
-    structureReview: false,
+    structureReviews: [],
   });
 
   assert.equal(plan.ok, true);
+});
+
+test("서버 운영 파일을 바꾼 가지는 서버 구조 리뷰 절이 없으면 멈추고, 화면까지 바꿨으면 모자란 절을 한 번에 알린다", () => {
+  const server = "apps/server/src/modules/procurement/auction-item-cells/auction-item-cells.module.ts";
+  const onlyServer = planPullRequest({ branch: "feat/50-item-cells", subject: "제목", changedPaths: [server] });
+  assert.equal(onlyServer.ok, false);
+  assert.match(onlyServer.message, /## 서버 구조 리뷰/u);
+  assert.doesNotMatch(onlyServer.message, /컴포넌트 구조 리뷰/u);
+
+  const both = planPullRequest({ branch: "feat/50-item-cells", subject: "제목", changedPaths: [server, ...SCREEN_CHANGE] });
+  assert.match(both.message, /## 서버 구조 리뷰/u);
+  assert.match(both.message, /## 컴포넌트 구조 리뷰/u);
 });
 
 test("화면을 안 바꾼 가지는 본문 파일 없이 연다", () => {
@@ -178,7 +191,7 @@ test("운영 시험이 필요한 마이그레이션의 커밋된 기록이 없�
 
 test("cli.mjs가 정적으로 닿는 모듈은 파서(libpg-query) 사슬을 정적으로 import하지 않는다 — 의존성 없이 도는 workflow:argo-smoke가 깨진다", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const file of ["cli.mjs", "pull-request.mjs", "migration-proof.mjs", "migration-rehearsal.mjs", "design-review.mjs", "structure-review.mjs", "review-record.mjs"]) {
+  for (const file of ["cli.mjs", "pull-request.mjs", "migration-proof.mjs", "migration-rehearsal.mjs", "design-review.mjs", "structure-review.mjs", "server-structure-review.mjs", "structure-gate.mjs", "review-record.mjs"]) {
     const source = readFileSync(join(here, file), "utf8");
     assert.doesNotMatch(source, /^import [^;]*from "(\.\/migration-(range|safety)\.mjs|libpg-query)";/mu, file);
   }
