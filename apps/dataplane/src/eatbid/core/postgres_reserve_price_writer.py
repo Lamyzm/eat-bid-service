@@ -42,9 +42,9 @@ class ReservePriceProjectionWriter:
                 )
             return AppliedProjectionCounts()
         if not allow_insert and self._find(cursor, revision_id=revision_id) is None:
-            # 넣을 수 없는 재검증에서 줄이 없는 것은 충돌이 아니다. 이 표가 생기기 전에 공개한 개정본은
-            # `backfill-reserve-price-draws`가 옮길 때까지 줄이 없다(ADR 0134 결정 2). 뽑힘 표시의 코드값도
-            # 그때까지 없을 수 있으므로 코드를 찾기 전에 끝낸다.
+            # 넣을 수 없는 재검증에서 줄이 없는 것은 충돌이 아니다. 이 표가 생기기 전에 공개한 개정본은 줄이 없고,
+            # `backfill-reserve-price-draws`는 공고마다 가장 새 개정본만 옮기므로 옛 개정본은 끝까지 없다(ADR 0134
+            # 결정 2). 뽑힘 표시의 코드값도 없을 수 있으므로 코드를 찾기 전에 끝낸다.
             return AppliedProjectionCounts()
         selections, code_values = self._resolve_selections(
             cursor, draw, allow_insert=allow_insert

@@ -1462,7 +1462,8 @@ spec:
 
     # 운영자 entrypoint다(#1293, ADR 0134). 추첨 후보 표가 생기기 전에 공개한 공고의 후보를 정규화 기록에서 옮기는 일회성
     # 이행이다. 운영 DB 쓰기라 예약하지 않는다. `draw-mode`를 주지 않으면 옮길 양만 세고 아무것도 쓰지 않는다. 옮기려면
-    # 그 수와 디스크 여유를 본 사람이 승인을 받아 `copy`를 직접 적는다(runbook §4.15).
+    # 그 수와 디스크 여유를 본 사람이 승인을 받아 `copy`를 직접 적는다(runbook §4.15). `opened-from`은 꼭 적는다. 비우면
+    # CLI가 거절하고, 모든 공고를 다룰 때만 `all`을 적는다.
     #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws
     #     -p draw-mode=copy -p opened-from=<YYYY-MM-DD>
     # 공고 id 범위마다 커밋하고 이미 있는 줄은 건드리지 않으므로 중간에 멈춰도 다시 제출하면 남은 것부터 채운다. 쥐는
@@ -1477,6 +1478,8 @@ spec:
             value: ""
       outputs:
         parameters:
+          - name: opened-from
+            valueFrom: { path: /tmp/eatbid/opened_from }
           - name: draws
             valueFrom: { path: /tmp/eatbid/draws }
           - name: auctions-without-candidates

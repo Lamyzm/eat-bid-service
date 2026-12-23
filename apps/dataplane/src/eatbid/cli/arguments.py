@@ -14,7 +14,7 @@ from pathlib import Path
 from uuid import UUID
 
 from eatbid.core.build_identity import validate_build_sha
-from eatbid.core.reserve_price_backfill import BACKFILL_MODES
+from eatbid.core.reserve_price_backfill import ALL_AUCTIONS, BACKFILL_MODES
 from eatbid.failures.categories import INTERRUPTED, OPERATOR_CLOSE_CATEGORIES
 from eatbid.mart.models import DEFAULT_REGION_SCHEME, MART_NAMES
 from eatbid.pipeline.collection_window import COLLECTION_MODES
@@ -64,8 +64,9 @@ def award_month(value: str) -> str | None:
 
 
 def opened_from_date(value: str) -> date | None:
-    """`YYYY-MM-DD` 개찰 예정일(한국 시간). 빈 값은 "처음부터"다 — 템플릿은 빈 매개변수를 인자에서 뺄 수 없다."""
-    if value == "":
+    """`YYYY-MM-DD` 개찰 예정일(한국 시간)이나 모든 공고를 뜻하는 `all`. 빈 값은 거절한다 — 날짜를 빠뜨린 제출이 전체를
+    옮기지 않게 한다."""
+    if value == ALL_AUCTIONS:
         return None
     try:
         parsed = date.fromisoformat(value)
@@ -73,7 +74,7 @@ def opened_from_date(value: str) -> date | None:
         parsed = None
     # `fromisoformat`은 20261224와 2026-W52-4도 받는다. 표기가 여럿이면 제출 기록에서 같은 날을 찾기 어렵다.
     if parsed is None or parsed.isoformat() != value:
-        raise argparse.ArgumentTypeError("opened-from must be YYYY-MM-DD")
+        raise argparse.ArgumentTypeError("opened-from must be YYYY-MM-DD or all")
     return parsed
 
 
@@ -287,11 +288,11 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     reap_marts.add_argument("--result-dir", type=Path, default=None)
 
     # 운영자 entrypoint다(#1293, ADR 0134). 표가 생기기 전에 공개한 공고의 추첨 후보를 세거나 옮긴다. 쓰는지 아닌지가
-    # 걸린 인자라 기본값이 없다. 이미 있는 줄은 건드리지 않으므로 끝 날짜는 받지 않는다 — 최근 것을 옮긴 뒤 날짜를 비워
-    # 다시 부르면 남은 옛 공고만 채운다.
+    # 걸린 인자와 다룰 범위라 기본값이 없다. 이미 있는 줄은 건드리지 않으므로 끝 날짜는 받지 않는다 — 최근 것을 옮긴 뒤
+    # `all`로 다시 부르면 남은 옛 공고만 채운다.
     backfill_draws = commands["backfill-reserve-price-draws"]
     backfill_draws.add_argument("--mode", required=True, choices=BACKFILL_MODES)
-    backfill_draws.add_argument("--opened-from", default=None, type=opened_from_date)
+    backfill_draws.add_argument("--opened-from", required=True, type=opened_from_date)
     backfill_draws.add_argument("--result-dir", type=Path, default=None)
 
     # 예약 entrypoint다(EAT-274). 발행이 실패한 창 중 지금 이미지와 다른 이미지가 실패시킨 것 하나를
