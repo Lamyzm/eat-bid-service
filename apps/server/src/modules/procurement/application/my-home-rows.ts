@@ -9,7 +9,16 @@ import { Temporal } from "@eatbid/domain";
 
 import { REPLAY_NOT_COMPUTED, replayKey, type LedgerReplay } from "./auction-ledger-replay";
 import type { AuctionLedgerFactRecord } from "./auction-ledger-reader";
-import { ledgerResultOf, ledgerRoundRowFacts, type LedgerOutcome, type LedgerOwnBid } from "./auction-ledger-row";
+import {
+  ledgerFloorOf,
+  ledgerResultOf,
+  ledgerRoundRowFacts,
+  submittedValueOf,
+  type LedgerOutcome,
+  type LedgerOwnBid,
+  type LedgerValue,
+  type LedgerWinner,
+} from "./auction-ledger-row";
 import type { MyLedgerBusiness } from "./my-auction-ledger";
 import { keyText, mergedLedgerRowsOf } from "./my-auction-ledger-candidates";
 import type { ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
@@ -22,9 +31,20 @@ export interface MyHomeOpenedState {
   readonly own: LedgerOwnBid | null;
   readonly rank: { readonly rank: number; readonly of: number } | null;
   readonly outcome: LedgerOutcome;
+  /** 이 공고 하한 값이다. 장부 줄의 `floor`와 같은 셈이고 옮길 수 없으면 null이다. */
+  readonly floor: LedgerValue | null;
+  /** 낙찰 업체다. 확인하지 못했으면 null이다. */
+  readonly winner: LedgerWinner | null;
   readonly replay: LedgerReplay;
   /** 우리 수집이 이 결과(명단)를 처음 실은 시각이다. 명단이 아직 없거나 모르면 null이다. */
   readonly publishedAt: Temporal.Instant | null;
+}
+
+/** 아직 개찰하지 않은 줄이다. 확장이 본 내가 넣은 값과 eaT 목록 참여 수의 마감 전 마지막 관측이다(없으면 null). */
+export interface MyHomeBeforeOpeningState {
+  readonly kind: "before-opening";
+  readonly submitted: LedgerValue | null;
+  readonly listedBidCount: { readonly count: number; readonly observedAt: Temporal.Instant } | null;
 }
 
 export interface MyHomeRowRecord {
@@ -34,7 +54,9 @@ export interface MyHomeRowRecord {
   readonly organizationId: bigint;
   readonly organizationLabel: string | null;
   readonly title: string | null;
-  readonly state: MyHomeOpenedState | { readonly kind: "before-opening" };
+  /** 공고가 적은 품목 라벨 관측이다. */
+  readonly itemLabel: string | null;
+  readonly state: MyHomeOpenedState | MyHomeBeforeOpeningState;
 }
 
 /** 다시 계산한 값을 물을 업체 사실이다. 업체로 이어지지 않은 사업장의 확장 관측 줄은 물을 업체가 없다. */
@@ -69,6 +91,7 @@ export function openedCandidatesOf(read: {
           organizationId: fact.organizationId,
           organizationLabel: fact.organizationLabel,
           title: fact.title,
+          itemLabel: fact.itemLabel,
           state: {
             kind: "opened",
             result: myAuctionLedgerResultOf({ outcome, own }, fact.rosterObserved),
@@ -76,6 +99,8 @@ export function openedCandidatesOf(read: {
             // 순위와 명단 줄 수가 같은 revision에서 와야 `n등 / m곳`이 같은 명단을 말한다. 둘 다 그 요약 revision의 값이다.
             rank: fact.ownRank === null || fact.rosterSize === null ? null : { rank: fact.ownRank, of: fact.rosterSize },
             outcome,
+            floor: ledgerFloorOf(fact),
+            winner: outcome.state === "awarded" ? fact.winner : null,
             replay: REPLAY_NOT_COMPUTED,
             publishedAt: fact.resultVisibleAt,
           },
@@ -93,12 +118,15 @@ export function openedCandidatesOf(read: {
           organizationId: round.organizationId,
           organizationLabel: round.organizationLabel,
           title: round.title,
+          itemLabel: round.itemLabel ?? null,
           state: {
             kind: "opened",
             result: myAuctionLedgerResultOf(facts, round.rosterObserved),
             own: facts.own,
             rank: null,
             outcome: facts.outcome,
+            floor: facts.floor,
+            winner: facts.outcome.state === "awarded" ? round.winnerParty ?? null : null,
             replay: REPLAY_NOT_COMPUTED,
             publishedAt: null,
           },
@@ -126,7 +154,7 @@ export function withReplay(candidates: readonly MyHomeCandidate[], values: Reado
 export function upcomingRowsOf(upcoming: readonly ObservedLedgerRoundRecord[]): MyHomeRowRecord[] {
   const seen = new Set<string>();
   const rows: MyHomeRowRecord[] = [];
-  for (const { registeredBusinessId, round } of upcoming) {
+  for (const { registeredBusinessId, round, submittedAmount, listedBidCount } of upcoming) {
     const key = keyText(round.auctionAttemptId, registeredBusinessId);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -137,7 +165,12 @@ export function upcomingRowsOf(upcoming: readonly ObservedLedgerRoundRecord[]): 
       organizationId: round.organizationId,
       organizationLabel: round.organizationLabel,
       title: round.title,
-      state: { kind: "before-opening" },
+      itemLabel: round.itemLabel ?? null,
+      state: {
+        kind: "before-opening",
+        submitted: submittedAmount === undefined || submittedAmount === null ? null : submittedValueOf(submittedAmount, round.baseAmount),
+        listedBidCount: listedBidCount ?? null,
+      },
     });
   }
   return rows;

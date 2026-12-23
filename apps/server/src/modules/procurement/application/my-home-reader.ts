@@ -17,6 +17,10 @@ export type MyHomeRosterFactRecord = LedgerResultFactRecord & {
   readonly organizationId: bigint;
   readonly organizationLabel: string | null;
   readonly title: string | null;
+  /** 공고가 적은 품목 라벨 관측이다(`mart.org_round_summary.item_label`). 코드가 아니다. */
+  readonly itemLabel: string | null;
+  /** eaT 낙찰 결정의 업체와 그 관측 라벨이다. 결정을 아직 관측하지 못했으면 null이다. 우리 고객인지는 싣지 않는다(PDR-0020 결정 2). */
+  readonly winner: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
   /** 그 요약 revision의 정규화 명단 줄 수다. 명단을 관측하지 못했으면 null이다. */
   readonly rosterSize: number | null;
   /** eaT가 매긴 개찰 순위(RNK) 중 이 업체의 가장 앞 순위다. 원천이 순위를 주지 않았으면 null이다. 순위는 우리가 세지 않는다. */

@@ -58,6 +58,7 @@ export class MyResultPeriodsController {
           fromMonth: query.fromMonth === undefined ? null : kstMonth(query.fromMonth),
           throughMonth: query.throughMonth === undefined ? null : kstMonth(query.throughMonth),
         },
+        daysOfMonth: query.daysOfMonth === undefined ? null : kstMonth(query.daysOfMonth),
       })));
     } catch (error) {
       throw httpFailure(error);

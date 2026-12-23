@@ -3,7 +3,7 @@
  */
 import { Controller, ForbiddenException, Get, Query, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
-import { myHomeV1Operations, type MyHomeQuery, type MyHomeV1Response } from "@eatbid/contracts";
+import { myHomeV2Operations, type MyHomeQuery, type MyHomeV2Response } from "@eatbid/contracts";
 
 import { CurrentPrincipal } from "../../../../platform/auth/principal.decorator";
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
@@ -16,7 +16,7 @@ import { ProcurementDependencyUnavailable } from "../../application/failures";
 import { GetMyHome } from "../../application/get-my-home";
 import { toMyHomeResponse } from "./my-home.presenter";
 
-const home = myHomeV1Operations.getMyHome;
+const home = myHomeV2Operations.getMyHome;
 
 /** 남의 사업장은 403이다. 사업장이 있는지 없는지를 404로 가르지 않는다 — 남의 사업장 id가 있는지 알아낼 길이 된다. */
 function httpFailure(error: unknown): unknown {
@@ -49,7 +49,7 @@ export class MyHomeController {
   async home(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Query(new StandardSchemaPipe(home.querySchema)) query: MyHomeQuery,
-  ): Promise<MyHomeV1Response> {
+  ): Promise<MyHomeV2Response> {
     try {
       return toMyHomeResponse(await this.runner.run(this.getHome.execute({
         workspaceId: principal.workspace.workspaceId,

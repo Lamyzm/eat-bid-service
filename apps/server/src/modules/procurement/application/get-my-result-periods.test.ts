@@ -146,20 +146,26 @@ describe("결과 기간 집계", () => {
     expect(record.reports.every((report) => report.report === "not-issued")).toBe(true);
   });
 
-  test("같은 달이면 결과 장부 결과 칩과 같은 숫자를 낸다", async () => {
+  test("같은 달·같은 사업장이면 그 사업장 결과 장부의 결과 칩과 같은 숫자를 낸다", async () => {
     const { periods, monthLedger } = harness();
     const result = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null }));
     if (result._tag !== "Right") throw new Error("성공해야 한다");
 
-    for (const month of ["2019-03", "2026-11", "2026-12"]) {
-      const ledger = await run(monthLedger.execute({
-        workspaceId: WORKSPACE,
-        query: { month: kstMonth(month), businessIds: null, result: null, searchText: null, cursor: null, ids: null, includeBeforeOpening: false, includeBeforePass: false, includeOpeningDay: false },
-      }));
-      if (ledger._tag !== "Right") throw new Error("장부가 성공해야 한다");
-      const figures = result.right.months.find((row) => row.month === month)?.figures;
-      const { replay: _replay, entered, ...results } = figures!;
-      expect({ total: entered, ...results }).toEqual(ledger.right.summary);
+    // 맨 위 숫자는 공고 단위라 장부 줄(공고 × 사업장)과 다를 수 있다. 사업장 하나의 숫자는 그 사업장 장부와 같다.
+    for (const business of result.right.businesses) {
+      for (const month of ["2019-03", "2026-11", "2026-12"]) {
+        const ledger = await run(monthLedger.execute({
+          workspaceId: WORKSPACE,
+          query: {
+            month: kstMonth(month), businessIds: [business.registeredBusinessId], result: null, searchText: null, cursor: null, ids: null,
+            includeBeforeOpening: false, includeBeforePass: false, includeOpeningDay: false,
+          },
+        }));
+        if (ledger._tag !== "Right") throw new Error("장부가 성공해야 한다");
+        const figures = business.months.find((row) => row.month === month)?.figures;
+        const { replay: _replay, entered, ...results } = figures!;
+        expect({ total: entered, ...results }).toEqual(ledger.right.summary);
+      }
     }
   });
 
@@ -169,25 +175,27 @@ describe("결과 기간 집계", () => {
     if (result._tag !== "Right") throw new Error("성공해야 한다");
     const month = (text: string) => result.right.months.find((row) => row.month === text)!.figures;
 
-    // 11월: 8102 하한 미달, 8103(88%) 낙찰, 8104 사업장 3 낙찰·사업장 5 하한 위, 8108 관측만(명단 줄 없음).
+    // 11월: 8102 하한 미달, 8103(88%) 낙찰, 8104 사업장 3 낙찰·사업장 5 하한 위(공고 하나의 낙찰), 8108 관측만(명단 줄 없음).
     expect(month("2026-11")).toEqual({
-      entered: 5, won: 2, aboveFloor: 1, belowFloor: 1, failed: 0, unknown: 1, rosterPending: 0,
+      entered: 4, won: 2, aboveFloor: 0, belowFloor: 1, failed: 0, unknown: 1, rosterPending: 0,
       replay: { kind: "counted", compared: 2, won: 1, inSample: 1 },
     });
     expect(month("2019-03")).toMatchObject({ entered: 1, won: 1, replay: { kind: "none" } });
     // 12월은 지금 앞에 개찰한 8106(유찰)만이다. 8105는 아직 개찰 전이다.
     expect(month("2026-12")).toMatchObject({ entered: 1, failed: 1 });
-    expect(result.right.years.map((year) => `${year.fromMonth}:${year.figures.entered}`)).toContain("2026-01:6");
-    expect(result.right.total.figures).toMatchObject({ entered: 7, won: 3, replay: { kind: "counted", compared: 2, won: 1 } });
+    expect(result.right.years.map((year) => `${year.fromMonth}:${year.figures.entered}`)).toContain("2026-01:5");
+    expect(result.right.total.figures).toMatchObject({ entered: 6, won: 3, replay: { kind: "counted", compared: 2, won: 1 } });
   });
 
-  test("사업장마다 같은 숫자를 내고 그 합이 고른 사업장들의 숫자다", async () => {
+  test("사업장마다 그 사업장 줄로 세고 맨 위 숫자는 공고 단위라 사업장 합보다 작을 수 있다", async () => {
     const { periods } = harness();
     const result = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null }));
     if (result._tag !== "Right") throw new Error("성공해야 한다");
 
     const totals = result.right.businesses.map((row) => [row.registeredBusinessId, row.total.figures.entered, row.linked]);
     expect(totals).toEqual([[3n, 5, true], [5n, 2, true]]);
+    // 8104는 사업장 둘이 넣은 공고 하나다 — 사업장 합 7, 공고 6이다.
+    expect(result.right.total.figures.entered).toBe(6);
     expect(result.right.businesses.reduce((sum, row) => sum + row.total.figures.won, 0)).toBe(result.right.total.figures.won);
     const only = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: [5n] }));
     if (only._tag !== "Right") throw new Error("성공해야 한다");
