@@ -1,4 +1,4 @@
-"""모듈 책임: source 호출의 일시 실패를 판정하고 상한이 걸린 재시도 대기 간격을 만든다."""
+"""모듈 책임: source 응답 상태가 일시 실패인지 차단인지 판정하고 상한이 걸린 재시도 대기 간격을 만든다."""
 
 from __future__ import annotations
 
@@ -41,6 +41,11 @@ _NO_DELAY = timedelta(0)
 def is_transient_status(status_code: int) -> bool:
     """5xx는 소스가 지금 처리하지 못한다는 뜻이므로 계약 위반과 구분해 다시 시도한다."""
     return 500 <= status_code <= 599
+
+
+def is_throttled_status(status_code: int) -> bool:
+    """403·429는 소스가 우리를 막았다는 뜻이다. 다시 시도하지 않고 보류의 근거로 올린다(ADR 0055)."""
+    return status_code in {403, 429}
 
 
 def sleep_between_attempts(delay: timedelta) -> None:

@@ -27,6 +27,9 @@ ALLOWED_OUTSIDE_TRANSACTION: dict[str, str] = {
     "mart/build_exclusion.py::fill_build_exclusions": (
         "호출자(PsycopgMartBuildRepository.fill_build)가 트랜잭션을 연다 — 제외 부속 행은 빌더 행과 같은 원자 단위다"
     ),
+    "mart/build_exclusion.py::has_same_exclusions": (
+        "호출자(reusable_open_snapshot)가 트랜잭션을 연다 — 후보 build와 제외 원장을 같은 시점에서 견줘야 한다(ADR 0133)"
+    ),
     "mart/region_axis.py::assert_build_region_scheme": (
         "호출자(PsycopgMartBuildRepository.verify_build)가 트랜잭션을 연다 — 체계 검사 실패는 검증 전이와 함께 되감긴다"
     ),
@@ -47,6 +50,15 @@ ALLOWED_OUTSIDE_TRANSACTION: dict[str, str] = {
     ),
     "mart/open_auction_snapshot.py::_fill_terms": (
         "스냅샷 빌더(fill_open_auction_snapshot)의 한 단계라 호출자(fill_build)의 트랜잭션 안에서 돈다"
+    ),
+    "mart/listed_auctions.py::read_list_observations": (
+        "스냅샷 빌더(fill_build의 트랜잭션)와 재사용 판정(reusable_open_snapshot이 여는 트랜잭션)이 함께 쓰는 읽기다"
+    ),
+    "mart/open_snapshot_reuse.py::_reusable_build": (
+        "호출자(reusable_open_snapshot)가 트랜잭션을 연다 — 후보 build와 그 행을 같은 시점에서 읽어야 한다(ADR 0133)"
+    ),
+    "mart/open_snapshot_reuse.py::_stored_rows": (
+        "호출자(reusable_open_snapshot)가 트랜잭션을 연다 — 후보 build와 그 행을 같은 시점에서 읽어야 한다(ADR 0133)"
     ),
     "composition.py::_MonitoringRunner._execute": (
         "감시 회차 지표는 문장마다 commit한다 — 회차가 중간에 죽어도 그때까지의 기록을 남긴다(ADR 0054)"

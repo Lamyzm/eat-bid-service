@@ -364,10 +364,18 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
     for name in ("project", "replay"):
         assert "synchronization" not in templates[name], name
 
-    # mart 빌드가 core 발행과 같은 mutex를 쓰면 다음 수집의 발행이 빌드를 기다려 소스 관측이 늦어진다.
+    # mart 빌드가 core 발행과 같은 mutex를 쓰면 다음 수집의 발행이 빌드를 기다려 소스 관측이 늦어진다. 과거 기록 mart·학습의
+    # `eatbid-mart-build`와도 다르다 — 24시간 도는 정시 수집이 한 시간 가까운 밤 계산 뒤에 서면 회차를 잃는다(ADR 0133 결정 3).
     marts_sync = _mapping(templates["marts"]["synchronization"])
     marts_mutexes = [_mapping(item) for item in _sequence(marts_sync["mutexes"])]
-    assert marts_mutexes == [{"name": "eatbid-mart-build"}]
+    assert marts_mutexes == [{"name": "eatbid-open-snapshot-build"}]
+    # 스냅샷을 활성화하는 단계는 이 템플릿 하나다. 다른 템플릿이 같은 mutex를 잡으면 정시 수집이 다시 남의 뒤에 선다.
+    holders = {
+        name
+        for name, template in templates.items()
+        if "eatbid-open-snapshot-build" in str(template.get("synchronization", ""))
+    }
+    assert holders == {"marts"}
     assert "semaphores" not in marts_sync
     # mart 빌드는 fan-out하지 않는다. 한 mart를 한 build로 통째로 다시 만드는 것이 원자 단위다.
     assert "withParam" not in next(task for task in tasks if task["name"] == "marts")
@@ -466,16 +474,16 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
 
     expected_schedules = {
         # 10분은 신규 공고 노출 SLO 15분(주기 10 + 회차 실행 최대 5, runtime §2.5, EAT-151)의 항이다.
-        # 주기를 바꾸는 커밋은 manifest·이 단언·SLO 문서를 함께 바꾼다.
-        "eatbid-poll-open": ["*/10 8-19 * * 1-5"],
-        # 오전 마감이 9~11시에 몰리고 명단은 개찰 뒤 21~24분에 공개된다. 5분이면 공개 뒤 몇 분 안에 받는다(ADR 0064).
-        # 11시대 마감분의 명단은 12시 25분까지 공개된다.
-        "eatbid-poll-results": ["*/5 9-11 * * 1-5", "0-25/5 12 * * 1-5"],
+        # 주기를 바꾸는 커밋은 manifest·이 단언·SLO 문서를 함께 바꾼다. 요일과 시각은 거르지 않는다(ADR 0133).
+        "eatbid-poll-open": ["*/10 * * * *"],
+        # 명단은 개찰 뒤 21~24분에 공개된다. 5분이면 공개 뒤 몇 분 안에 받는다(ADR 0064). 오후·주말에 공개되는 명단도
+        # 같은 속도로 받으려고 요일과 시각을 걷었다(ADR 0133).
+        "eatbid-poll-results": ["*/5 * * * *"],
         "eatbid-daily-reconcile": ["0 7 * * *"],
         "eatbid-reference-refresh": ["0 5 1 * *"],
         # 창 하나가 실측 15분이라 시간당 한 번이면 넉넉하다. Forbid가 겹침을 막으므로 도는 중의
         # 회차는 아무것도 하지 않는다(EAT-209). 평일 08~11시 정각은 개찰 결과가 들어오는 시간이라
-        # poll-open에 소스를 비켜 준다(runtime §2.6, EAT-329). 주말은 poll-open이 없어 매시다. 발행 mutex가 없어져
+        # poll-open에 소스를 비켜 준다(runtime §2.6, EAT-329). 주말은 오전 마감이 없어 매시다. 발행 mutex가 없어져
         # (ADR 0070) 그 밖의 낮 시간은 비울 이유가 없다.
         "eatbid-backfill-advance": ["0 0-7,12-23 * * 1-5", "0 * * * 0,6"],
         # 홀수 분 2분이다. 정시 수집(:00/:10…)과 같은 순간에 같은 공고를 함께 부르지 않게 한다(ADR 0115 결정 3).
@@ -549,10 +557,10 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
 def test_정시_수집과_아침_재대조는_같은_source_semaphore_key를_쓰지_않는다(
     manifests: ManifestSet,
 ) -> None:
-    """왜: 두 CronWorkflow는 재대조 07:00, 정시 수집 08:00부터 10분마다라 매일 겹친다. 같은 key를
+    """왜: 정시 수집은 24시간 10분마다 돌고 재대조는 07:00에 시작해 몇 시간을 돌아 매일 겹친다(ADR 0133). 같은 key를
     쓰면 재대조의 capture chunk 수백 개가 자리를 차지하는 동안 정시 수집이 대기열에 서고,
     concurrencyPolicy가 Forbid라 그 사이 예정 회차가 실행되지 못한 채 통째로 사라진다.
-    2026-09-18 영업시간 네 시간 이상 신규 공고 수집이 0건이었다(EAT-275). capacity를 올리는 것으로는
+    2026-09-18 낮에 네 시간 넘게 신규 공고 수집이 0건이었다(EAT-275). capacity를 올리는 것으로는
     막지 못한다 — 아직 Pending인 chunk가 pod를 기다리는 동안 이미 semaphore를 쥐므로 대기열이 긴 쪽이
     자리를 계속 가져간다. 그래서 이 단언은 capacity가 아니라 key가 갈렸는지를 본다.
     """
@@ -1552,8 +1560,8 @@ def test_DAG는_discover_output으로_capture와_normalize를_fan_out한다(
 def test_replay_DAG는_core만_다시_앉히고_mart는_예약에_맡긴다(
     manifests: ManifestSet,
 ) -> None:
-    """왜: 과거 기록 mart를 발행마다 만들면 그 사이 mart mutex를 쥐어 정시 수집의 스냅샷 단계가 기다린다. replay가
-    다시 앉힌 core는 다음 history-marts 예약이 최신 발행을 따라 반영한다(ADR 0060)."""
+    """왜: 과거 기록 mart는 core 전량을 읽어 몇 분이 걸린다. replay마다 만들면 재처리가 그만큼 밀리고 같은 계산을
+    되풀이한다. replay가 다시 앉힌 core는 다음 history-marts 예약이 최신 발행을 따라 반영한다(ADR 0060)."""
     workflow_template = manifests.workflow_template("eatbid-dataplane")
     templates = _templates(workflow_template)
     dag = _mapping(templates["replay-pipeline"]["dag"])
@@ -1587,7 +1595,7 @@ def test_marts_단계는_열린_공고를_읽는_발행_DAG에만_붙는다(
     manifests: ManifestSet,
 ) -> None:
     """왜: 발행 뒤 mart 단계는 열린 공고 스냅샷만 만든다(CLI가 run mode로 고른다). backfill·replay DAG에 남아 있으면
-    할 일 없는 pod가 mart mutex를 잡고 줄을 서서 정시 수집의 스냅샷을 늦춘다(ADR 0060)."""
+    할 일 없는 pod가 스냅샷 mutex를 잡아 정시 수집의 스냅샷을 늦춘다(ADR 0060)."""
     templates = _templates(manifests.workflow_template("eatbid-dataplane"))
     with_marts = {
         name
@@ -1605,8 +1613,9 @@ def test_과거_기록_mart_예약은_하루_네_번_같은_mutex로_템플릿�
     manifests: ManifestSet,
 ) -> None:
     """왜: 회차 요약·낙찰률 분포를 발행마다 만들던 때 poll-open 한 회차가 36~46분이 되어 하루 72회 계획 중 5~24회만
-    돌았다(2026-09-29 운영 실측). 예약으로 옮기되 발행 DAG의 스냅샷과 같은 mutex를 잡아야 두 build가 같은 활성
-    포인터를 동시에 옮기지 않는다(ADR 0060). 시각의 근거는 history-marts.yaml 주석이 소유한다."""
+    돌았다(2026-09-29 운영 실측). 예약으로 옮기되 같은 mart를 짓거나 읽는 업체 회차·우리 값·학습 예약과 한 mutex를
+    잡아야 두 build가 같은 활성 포인터를 동시에 옮기지 않는다(ADR 0060). 열린 공고 스냅샷은 다른 mart라 따로 잠근다
+    (ADR 0133 결정 3). 시각의 근거는 history-marts.yaml 주석이 소유한다."""
     cron = manifests.named("CronWorkflow", "eatbid-history-marts")
     spec = _spec(cron)
     assert spec["schedules"] == ["40 7,12,16,20 * * *"]
@@ -1616,7 +1625,7 @@ def test_과거_기록_mart_예약은_하루_네_번_같은_mutex로_템플릿�
     workflow_spec = _mapping(spec["workflowSpec"])
     assert _mapping(workflow_spec["workflowTemplateRef"])["name"] == "eatbid-dataplane"
     assert workflow_spec["entrypoint"] == "history-marts"
-    # 정시 수집(100)보다 낮아야 같은 mutex를 기다릴 때 사용자가 보는 스냅샷이 먼저다.
+    # 정시 수집(100)보다 낮아야 pod 자리가 모자랄 때 사용자가 보는 새 공고가 먼저다.
     priorities = {
         str(_metadata(item)["name"]): _mapping(_spec(item)["workflowSpec"]).get("priority")
         for item in manifests.of_kind("CronWorkflow")
@@ -1668,7 +1677,7 @@ def test_업체_회차_mart_예약은_밤에_한_번_같은_mutex를_학습_맞�
     assert isinstance(workflow_spec["priority"], int)
     assert workflow_spec["priority"] < priorities["eatbid-learned-pick-values"]
 
-    # 다른 예약과 같은 분에 시작하지 않는다. 정시 수집은 19시에 끝나 21시와 겹치지 않는다.
+    # 다른 예약과 같은 분에 시작하지 않는다. 정시 수집은 10분마다라 분으로는 겹치지 않지만 어느 예약과도 가까워 뺀다.
     minutes = {
         str(_metadata(item)["name"]): {
             minute
@@ -1715,12 +1724,13 @@ def test_mart_실행_시각은_다른_예약과_같은_분에_겹치지_않는�
         minutes[str(_metadata(cron)["name"])] = {
             minute
             for schedule in _sequence(_spec(cron)["schedules"])
-            for minute in str(schedule).split()[0].split(",")
+            for minute in _cron_minutes(str(schedule).split()[0])
         }
     history = minutes.pop("eatbid-history-marts")
-    # 정시 수집은 10분 간격이라 어느 분과도 같은 10분 칸에 든다. 겹침은 그 회차의 스냅샷 단계가 mutex를 한 번
-    # 기다리는 것으로 받아들였다(history-marts.yaml 주석).
+    # 수집 둘은 10분·5분 간격이라 :40에도 시작한다. 스냅샷 단계의 mutex를 나눠(ADR 0133 결정 3) 서로 기다리지 않고,
+    # 한 회차가 읽고 쓰는 양이 적어 같은 분에 시작해도 된다(history-marts.yaml 주석).
     minutes.pop("eatbid-poll-open")
+    minutes.pop("eatbid-poll-results")
     for name, other in minutes.items():
         assert history.isdisjoint(other), name
 
@@ -2422,7 +2432,7 @@ def test_DAG_task는_부르는_template의_input을_하나도_빠뜨리지_않�
 def test_개찰_결과_줄은_자기_key로_수집하고_목록_스냅샷을_만들지_않는다(
     manifests: ManifestSet,
 ) -> None:
-    """왜: 결과 줄은 평일 오전 5분마다 돈다(ADR 0064). live key를 쓰면 몇 시간짜리 poll-open 회차 뒤에 줄 서서
+    """왜: 결과 줄은 매일 5분마다 돈다(ADR 0064·0133). live key를 쓰면 몇 시간짜리 poll-open 회차 뒤에 줄 서서
     존재 이유가 사라지고, marts를 이으면 open_auction_snapshot 활성화가 "마지막에 올린 build가 이긴다"라서 그보다
     오래된 목록으로 끝난 poll-open build가 나중에 올라와 화면이 뒤로 간다. 명단은 core에 앉으면 충분하다.
     """
