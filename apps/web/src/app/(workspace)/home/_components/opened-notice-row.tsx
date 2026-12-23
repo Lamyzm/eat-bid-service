@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { formatValuePercent } from '@/shared/lib/number-format';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
@@ -27,6 +27,11 @@ export function OpenedNoticeRow({
 }) {
   // 줄마다 따로 편다. 하나를 펼 때 위의 줄이 접히면 방금 누른 줄이 손 밑에서 밀려 올라간다.
   const [open, setOpen] = useState(false);
+  const line = useRef<HTMLLIElement>(null);
+  // 판 아래쪽 줄은 편 내용이 판 밖에 선다. 넘친 만큼만 올리고, 다 보이는 줄은 움직이지 않는다.
+  useEffect(() => {
+    if (open) line.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [open]);
   const { businesses, nameOf } = useHomeBusinesses();
   const ownName = (businessId: string) => (businesses.length === 1 ? '내 값' : nameOf(businessId));
   const track = valueTrack(notice, ownName);
@@ -34,8 +39,8 @@ export function OpenedNoticeRow({
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      render={<li />}
-      className='border-b border-line last:border-0 data-open:bg-surface'
+      render={<li ref={line} />}
+      className='@container border-b border-line last:border-0 data-open:bg-surface'
     >
       <CollapsibleTrigger className='grid w-full cursor-pointer gap-1.5 rounded-row px-2.5 py-3 text-left short:py-2.5 hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand'>
         <span className='flex items-center justify-between gap-3'>
@@ -72,9 +77,10 @@ function OwnValue({
   if (bid === null) return null;
   return (
     <span className='text-brand-strong'>
-      {ownName(bid.businessId)} {bid.rate === null ? '–' : formatValuePercent(bid.rate)}
+      {ownName(bid.businessId)} {bid.rate === null ? '–' : formatValuePercent(bid.rate)}{' '}
       {notice.bids.length === 1 ? null : (
-        <span className='ml-2 text-table font-medium whitespace-nowrap text-ink-3'>
+        // 좁은 판에서는 이 글 때문에 낙찰 값이 줄마다 다른 자리로 밀린다. 몇 곳인지는 줄을 펴면 보인다.
+        <span className='ml-1 hidden text-table font-medium whitespace-nowrap text-ink-3 @md:inline'>
           내 사업장 {notice.bids.length}곳
         </span>
       )}

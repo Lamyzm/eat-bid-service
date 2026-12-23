@@ -78,7 +78,7 @@ function Basis({ compared }: { readonly compared: number }) {
         className={buttonVariants({
           size: 'sm',
           className:
-            'gap-0.5 bg-tile-ink pr-3 text-control text-tile-ground hover:bg-tile-ink/90 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tile-ink'
+            'gap-0.5 bg-tile-ink pr-3 text-control text-tile-ground hover:bg-tile-ink/90 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tile-ink focus-visible:outline-solid'
         })}
       >
         <span className='sr-only'>성적 </span>자세히 보기

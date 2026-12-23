@@ -1,4 +1,7 @@
-/** @module 책임: 개찰한 공고 줄을 폈을 때의 내용 — 사업장마다 넣은 값과 eatbid 값의 표, 하한, 공고와 낙찰 업체로 가는 링크 — 을 그린다. */
+/**
+ * @module 책임: 개찰한 공고 줄을 폈을 때의 내용 — 사업장마다 넣은 값과 eatbid 값의 표, 하한, 공고와 낙찰 업체로 가는 링크 — 을 그린다. 한 곳만 넣은 공고는 내
+ * 값이 접은 줄에 이미 있어 표 없이 eatbid 값만 더한다.
+ */
 'use client';
 
 import { buildAuctionRoute } from '@/routing/auction';
@@ -12,52 +15,67 @@ import { firmNameOf } from '../_utils/firm-name';
 import type { OpenedNotice } from '../_utils/notices';
 import { SheetLink } from './sheet-link';
 
-const HEAD = 'h-7 border-0 font-medium text-ink-3';
-const CELL = 'h-7 border-0 text-label font-semibold';
+// 표의 양 끝을 접은 줄의 학교 이름과 값에 맞춘다.
+const EDGES = 'first:pl-0 last:pr-0';
+const HEAD = `h-7 border-0 font-medium text-ink-3 ${EDGES}`;
+const CELL = `h-7 border-0 text-label font-semibold ${EDGES}`;
 
 export function OpenedNoticeDetail({ notice }: { readonly notice: OpenedNotice }) {
-  const { nameOf } = useHomeBusinesses();
+  const { bids, floorRate } = notice;
+  const eatbidRate = bids.length === 1 ? (bids[0]?.eatbidRate ?? null) : null;
   return (
-    <div className='px-2.5 pb-3'>
-      <Table density='kit' aria-label={`${notice.organization} 사업장별 값`}>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope='col' className={HEAD}>
-              사업장
-            </TableHead>
-            <TableHead scope='col' className={HEAD}>
-              내 값
-            </TableHead>
-            <TableHead scope='col' className={HEAD}>
-              eatbid 값
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {notice.bids.map(({ businessId, rate, eatbidRate }) => (
-            <TableRow key={businessId}>
-              <TableHead scope='row' className={`${CELL} w-full max-w-0 truncate text-ink-1`}>
-                {nameOf(businessId)}
-              </TableHead>
-              <TableCell className={`${CELL} text-brand-strong`}>
-                {rate === null ? '–' : formatValuePercent(rate)}
-              </TableCell>
-              <TableCell className={`${CELL} text-eatbid`}>
-                {eatbidRate === null ? '–' : formatBidValuePercent(eatbidRate)}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <div className='mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 px-2 text-label'>
-        {notice.floorRate === null ? null : (
-          <span className='mr-auto text-ink-3 tabular-nums'>
-            하한 {formatValuePercent(notice.floorRate)}
+    <div className='grid gap-3 px-2.5 pb-3'>
+      {bids.length === 1 ? null : <BidTable notice={notice} />}
+      <div className='flex flex-wrap items-center gap-x-5 gap-y-3 text-label tabular-nums'>
+        {eatbidRate === null ? null : (
+          <span className='font-semibold text-eatbid'>
+            eatbid 값 {formatBidValuePercent(eatbidRate)}
           </span>
         )}
-        <NoticeLinks notice={notice} />
+        {floorRate === null ? null : (
+          <span className='text-ink-3'>하한 {formatValuePercent(floorRate)}</span>
+        )}
+        <div className='ml-auto flex flex-wrap gap-x-5 gap-y-3'>
+          <NoticeLinks notice={notice} />
+        </div>
       </div>
     </div>
+  );
+}
+
+function BidTable({ notice: { bids, organization } }: { readonly notice: OpenedNotice }) {
+  const { nameOf } = useHomeBusinesses();
+  return (
+    <Table density='kit' aria-label={`${organization} 사업장별 값`}>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope='col' className={HEAD}>
+            사업장
+          </TableHead>
+          <TableHead scope='col' className={HEAD}>
+            내 값
+          </TableHead>
+          <TableHead scope='col' className={HEAD}>
+            eatbid 값
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {bids.map(({ businessId, rate, eatbidRate }) => (
+          <TableRow key={businessId}>
+            <TableHead scope='row' className={`${CELL} w-full max-w-0 truncate text-ink-1`}>
+              {nameOf(businessId)}
+            </TableHead>
+            <TableCell className={`${CELL} text-brand-strong`}>
+              {rate === null ? '–' : formatValuePercent(rate)}
+            </TableCell>
+            <TableCell className={`${CELL} text-eatbid`}>
+              {eatbidRate === null ? '–' : formatBidValuePercent(eatbidRate)}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
