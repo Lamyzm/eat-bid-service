@@ -940,6 +940,13 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 않던 죽은 코호트 축이라 같은 판에서 지웠다 — 품목 코호트가 필요해지면 새 calc_version에서 명시 축으로 다시 세운다
 (PDR-0004: 품목은 코호트를 좁히지 않는다).
 
+**읽어 낸 품목은 다리표와 다른 표에 있다([ADR 0135](../adr/0135-item-reading-from-word-table.md)).** eaT 품목 칸이 빈 공고(약 1/3)와 품목 칸에 옛 낱말(`축산물`)이
+남은 공고는 빌더가 품목 칸의 옛 낱말, 제목 순서로 낱말 표(`core/item_words.py`)를 적용해 읽는다. 제목은 이미 core에 있어 원문을 다시 파싱하지 않는다. 결과는 `mart.open_auction_snapshot_item_reading`과
+`mart.org_round_summary_item_reading`에 품목마다 한 줄로 두고, 줄은 출처(`source`), 확실성(`certainty`: `named`는 글이 그 품목을 말함, `possible`은 묶음 이름이라
+섞일 수 있음), 읽은 낱말(`word`), 표 버전(`words_version`)을 갖는다. 다리표는 eaT의 관측이고 이 표는 우리의 해석이라 섞지 않는다. 자리 배정과 K2는 이 표를
+읽지 않는다. 표에 없는 낱말은 `build_vocabulary_gap`에 체계 이름 `eatbid:item-words`로 세며 `item-vocabulary-gap` 경보와 무관하다. API는
+요청이 `include=item-reading`이나 `itemReading=include`를 보낼 때만 이 표를 쓴다.
+
 **학습 맞춤 mart 둘([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 연구 실험실의 학습 모형 K2를 옮긴 것이고 core 사실과 계산 대상 view에서
 만든다. 값 build마다 대상 업체의 결과를 부속 표 하나에 남긴다.
 

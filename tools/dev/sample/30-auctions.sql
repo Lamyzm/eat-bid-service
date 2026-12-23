@@ -35,6 +35,7 @@ select attempt.auction_attempt_id, 990003, 'auction.v5', attempt.external_bid_id
  *   하한율     : 여섯 값을 돌린다. 코호트가 하나로 뭉치면 `이 값이면 몇 등`이 시험되지 않는다.
  *   마감       : o % 20 = 0이면 미관측(null), o % 17 = 0이면 이미 지난 시각, 나머지는 오늘부터 이레.
  *   품목 라벨  : 여섯째는 null이다. 품목 미상은 라벨 없음과 같은 취급이다(AGENTS 3).
+ *                그중 o % 12 = 5는 제목이 `축산물`을 말해 낱말 표가 읽고(40-mart.sql), 나머지는 제목도 품목을 말하지 않는다(ADR 0135).
  *   상태 라벨  : o % 19 = 0이면 공고취소다. 취소는 목록에서 빠지지만 자료에는 남는다(EAT-203).
  * 마감 기준시각을 KST 자정 + 23시간에 두는 이유: 심는 시각이 언제든 `오늘 마감`이 미래로 남는다.
  */
@@ -54,7 +55,7 @@ select
   -- 운영 source_status는 코드가 아니라 원천 한글 라벨이다. 영문 코드를 심으면 화면이 운영과 다른 분기를 탄다(EAT-279).
   case when spec.o % 19 = 0 then '공고취소' else '진행중' end,
   coalesce(organization.canonical_name, '이름 미관측 기관') || ' '
-    || coalesce(spec.item_label, '품목 미상') || ' 구매',
+    || coalesce(spec.item_label, case when spec.o % 12 = 5 then '축산물' else '급식 식재료' end) || ' 구매',
   spec.kst0 - (spec.o % 5) * interval '1 day' + interval '9 hours',
   spec.closes_at,
   case when spec.closes_at is null then null else spec.closes_at + interval '3 hours' end,

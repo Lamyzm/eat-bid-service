@@ -130,6 +130,19 @@ select snapshot.open_auction_snapshot_id, atom.code_value_id
     on scheme.code_scheme_id = atom.code_scheme_id and scheme.namespace = 'eatbid:auction-item'
  where snapshot.build_id in (995001, 995002);
 
+-- 품목 칸이 빈 공고 가운데 제목이 `축산물`을 말하는 것은 낱말 표가 읽어 낸 품목을 갖는다. eaT 품목과 다른 표다(ADR 0135).
+insert into mart.open_auction_snapshot_item_reading
+  (open_auction_snapshot_id, item_code_value_id, source, certainty, word, words_version)
+select snapshot.open_auction_snapshot_id, atom.code_value_id, 'title', reading.certainty, '축산물', 'item-words-1'
+  from mart.open_auction_snapshot snapshot
+  cross join (values ('육류', 'named'), ('가금류', 'possible')) as reading(item, certainty)
+  join core.code_value atom on atom.code = reading.item
+  join core.code_scheme scheme
+    on scheme.code_scheme_id = atom.code_scheme_id and scheme.namespace = 'eatbid:auction-item'
+ where snapshot.build_id in (995001, 995002)
+   and snapshot.item_label is null
+   and snapshot.title like '%축산물%';
+
 /*
  * 회차 요약이다. 명단·낙찰을 집계해 만들고, 관측하지 못한 자리는 0이 아니라 null로 남긴다.
  *   명단 미관측(p % 4 = 0)  : `list_count`·`below_day_floor_count`·`withdrawn_count`가 전부 null이다.
