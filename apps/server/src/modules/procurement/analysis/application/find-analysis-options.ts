@@ -5,6 +5,7 @@
  * 다리표를 훑고 기관 목록을 접는다(#1011). 세 조회는 존재 확인과 코호트 변환을 함께 쓰므로 한 자리에 둔다 — 한 조회만 규칙이
  * 바뀌면 같은 조건의 세 판이 서로 다른 모집단을 센다.
  */
+import { ANALYSIS_ORGANIZATION_OPTION_LIMIT } from "@eatbid/contracts";
 import { Effect } from "effect";
 import { assertAnalysisAxesExist, type AnalysisRegionNotFound } from "../../application/analysis-axes";
 import type {
@@ -37,12 +38,6 @@ export interface FindAnalysisOrganizationOptionsInput extends FindAnalysisOption
 }
 
 type OptionsFailure = ProcurementDependencyUnavailable | OrganizationNotFound | AnalysisRegionNotFound;
-
-/**
- * 기관 목록 상한이다. 화면이 여섯을 고르게 하므로 목록은 고를 것을 찾을 만큼만 있으면 되고, 넘으면 잘렸다고 말해 검색어를 더
- * 적게 한다. 무한 목록을 내려보내면 전국 기관 수만 곳이 브라우저로 간다.
- */
-const ORGANIZATION_LIMIT = 50;
 
 /**
  * 존재 확인을 먼저 끝내야 "그 축이 없음"과 "조건에 맞는 회차가 없음"이 같은 빈 목록으로 뭉개지지 않는다. 겹쳐 찍을 기관은 표시
@@ -97,7 +92,8 @@ export class FindAnalysisOrganizationOptions {
     return readChecked(this.axes, input, (cohort) => this.reader.readOrganizationOptions({
       ...cohort,
       organizationQuery: input.organizationQuery,
-      organizationLimit: ORGANIZATION_LIMIT,
+      // 상한은 요청이 고르지 않는다. 화면의 약속(더 적으라고 말하는 자리)이라 계약의 응답 상한과 같은 값을 쓴다.
+      organizationLimit: ANALYSIS_ORGANIZATION_OPTION_LIMIT,
     }));
   }
 }

@@ -128,9 +128,9 @@ export const analysisItemsQuerySchema = z.preprocess(
 );
 
 /**
- * 시간축 조회와 조건 사전 조회가 **같은 코호트**를 말하려면 같은 조건을 받아야 한다. 한쪽에만 있는
+ * 시간축 조회와 조건 선택지 조회가 **같은 코호트**를 말하려면 같은 조건을 받아야 한다. 한쪽에만 있는
  * 축이 생기는 순간 조건 막대의 건수와 그림의 표본 수가 서로 다른 집합을 세게 된다. 그래서 공통 필드는
- * 여기 한 번만 선언하고 두 schema가 나눠 쓴다.
+ * 여기 한 번만 선언하고 분석 조회의 schema가 나눠 쓴다.
  */
 const analysisConditionFields = {
   organizationId: positiveBigintTextSchema,
@@ -167,7 +167,7 @@ const analysisConditionFields = {
    * 기초금액 비슷한 공고만 본다. 값은 조건의 **기준 기초금액**이고(공고 상세면 그 공고의 기초금액) 범위는 그 0.5배~2배, 양끝
    * 포함이다 — 참가제한지역 낙찰 점(`listAreaAwardPoints`)과 같은 계산 함수로 셈해, 두 판이 같은 말에 같은 공고를 세게 한다. 기관과
    * 비교군에 같게 걸리고 모든 분석 조회의 건수가 이 범위를 지난다. 적용한 범위는 보낸 경우에만 시간축(`meta.effectiveFilter`)과
-   * 분포·달마다 값(`meta.baseAmountRange`)이 되돌린다. 조건 사전과 이력은 응답에 조건을 싣지 않으므로 되돌리지 않는다.
+   * 분포·달마다 값(`meta.baseAmountRange`)이 되돌린다. 조건 선택지와 이력은 응답에 조건을 싣지 않으므로 되돌리지 않는다.
    */
   baseAmountNear: canonicalMoneyAmountSchema.optional(),
 } as const;

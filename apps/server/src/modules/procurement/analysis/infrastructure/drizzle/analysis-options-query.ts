@@ -1,8 +1,9 @@
 /**
  * @module 책임: 분석 조건 막대의 판 셋(지역·품목·기관) 건수를 세는 SQL을 소유한다.
  *
- * 건수는 **그 축 하나만 푼 집합**에서 센다. 축을 푼다는 것은 그 조건을 `전체`로 바꿔 같은 술어 생성기에
- * 다시 넣는 것이고, 그래서 "이것으로 바꾸면 몇 건이 되나"라는 약속이 술어 한 벌에서 나온다(EAT-241).
+ * 지역·품목 건수는 **그 축 하나만 푼 집합**에서 센다. 축을 푼다는 것은 그 조건을 `전체`로 바꿔 같은 술어 생성기에 다시 넣는
+ * 것이고, 그래서 "이것으로 바꾸면 몇 건이 되나"라는 약속이 술어 한 벌에서 나온다(EAT-241). 기관은 걸린 조건 그대로 센다 — 고른
+ * 조건의 회차가 있는 기관만 겹쳐 찍을 수 있다.
  */
 import { sql, type SQL } from "drizzle-orm";
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
@@ -10,9 +11,6 @@ import type { AnalysisCohortQuery } from "../../../application/analysis-time-ser
 import { analysisBasePredicate, analysisComparisonPredicate } from "../../../infrastructure/drizzle/analysis-time-series-query";
 import { organizationLabelSql } from "../../../infrastructure/drizzle/organization-label-sql";
 import type { AnalysisOrganizationOptionsQuery } from "../../application/analysis-option-reader";
-
-/** 기관 이름 검색의 상한이다. 넘으면 잘렸다고 말하고 화면이 검색어를 더 적으라고 안내한다. */
-export const ORGANIZATION_OPTION_LIMIT = 50;
 
 /** 지역 축을 푼다. 비교 지역을 전국으로 되돌린 질의가 곧 "지역을 안 건 집합"이다. */
 function withoutRegionAxis(query: AnalysisCohortQuery): AnalysisCohortQuery {

@@ -24,7 +24,6 @@ describe("canonical OpenAPI 산출물", () => {
     const document = JSON.parse(first) as any;
     expect(document.openapi).toBe("3.0.3");
     expect(Object.keys(document.paths).sort()).toEqual([
-      // 조건 사전 조회다. 비교 지역·품목·기관 여닫이 셋이 같은 조건을 세 번 묻지 않도록 한 응답을 나눠 쓴다.
       // 심화 분석 전국 탭이다(#926). 시도마다 도형 키와 시군구 지역 숫자를 한 응답으로 싣는다.
       "/api/v1/analysis/areas",
       // 공고 상세 `이 지역 낙찰 점`이다(#931). 조건 칸마다 켜고 끈 건수를 같은 build에서 센다.
@@ -40,6 +39,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/analysis/floor-lines",
       "/api/v1/analysis/floor-lines/regions",
       "/api/v1/analysis/history",
+      // 분석 조건 막대의 판 셋(품목·기관·지역)이다(#1011). 판 하나를 열 때 그 판의 건수만 묻는다.
       "/api/v1/analysis/item-options",
       "/api/v1/analysis/monthly",
       "/api/v1/analysis/organization-options",

@@ -115,6 +115,24 @@ test("품목 선택지는 품목 축만 푼 집합에서 원자·미확인·전�
   });
 }, 180_000);
 
+test("원자 여럿을 가진 회차도 품목 전체에서는 한 번만 센다", async () => {
+  await withSeededDatabase(async ({ client }) => {
+    const reader = new DrizzleAnalysisOptionReader(drizzle({ client }));
+    const all = await reader.readItemOptions(cohort);
+    // 200은 육류와 농산물을 함께 가진다. 원자별로는 두 번 서지만 회차는 하나다.
+    expect(all.items.filter((item) => item.count > 0).map((item) => [item.atom, item.count]))
+      .toEqual([["육류", 2], ["농산물", 2]]);
+    expect(all.unknownCount).toBe(3);
+    const atomSum = all.items.reduce((sum, item) => sum + item.count, 0);
+    // 원자별 합과 미확인을 더하면 7이지만 회차는 여섯이다. 합으로 전체를 만들면 한 회차를 두 번 센다.
+    expect(atomSum + all.unknownCount).toBe(7);
+    expect(all.totalCount).toBe(6);
+  }, async (client) => {
+    await client.unsafe(analysisExtraSeed);
+    await client.unsafe("insert into mart.org_round_summary_item (build_id, auction_attempt_id, item_code_value_id) values (501, 200, 9)");
+  });
+}, 180_000);
+
 test("기관 선택지는 걸린 조건 그대로 고른 지역 안의 기관을 세고 이름으로 좁힌다", async () => {
   await withSeededDatabase(async ({ client }) => {
     const reader = new DrizzleAnalysisOptionReader(drizzle({ client }));

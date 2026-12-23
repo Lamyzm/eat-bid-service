@@ -11,6 +11,12 @@ import { codeReferenceSchema } from "../../../values/code-reference";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
 
 /**
+ * 기관 선택지 목록의 상한이다. 화면이 여섯을 고르게 하므로 목록은 고를 것을 찾을 만큼만 있으면 되고, 넘으면 잘렸다고 말해 검색어를
+ * 더 적게 한다. 응답 schema와 서버 use case가 같은 값을 읽어야 한쪽만 바꿨을 때 응답 검증이 500을 내지 않는다.
+ */
+export const ANALYSIS_ORGANIZATION_OPTION_LIMIT = 50;
+
+/**
  * 지역 하나와 그 건수다. **지역 축을 푼 집합**에서 세므로 "이 지역으로 바꾸면 몇 건이 되나"를 말한다.
  * 라벨은 관측이라 없을 수 있고, 이름이 없다고 항목을 빼지 않는다 — 빼면 그 지역의 회차가 조건에서
  * 사라진다(AGENTS 3).
@@ -84,7 +90,7 @@ export const analysisItemOptionsV1ResponseSchema = z.strictObject({
 
 export const analysisOrganizationOptionsV1ResponseSchema = z.strictObject({
   /** 고른 비교 지역 안에서 회차가 있는 기관이다. 검색어가 있으면 그 안에서 좁힌다. */
-  organizations: z.array(analysisOrganizationOptionSchema).max(50),
+  organizations: z.array(analysisOrganizationOptionSchema).max(ANALYSIS_ORGANIZATION_OPTION_LIMIT),
   /** 상한에 걸려 잘렸다는 사실이다. 잘라 놓고 전부인 척하지 않는다 — 화면은 검색어를 더 적으라고 말한다. */
   organizationsTruncated: z.boolean(),
   meta: analysisOptionsMetaSchema,
