@@ -143,9 +143,10 @@ test.describe('새 업체 한 바퀴', () => {
       const page = pages.get(firm)!;
       await page.goto('/account');
       await page.getByRole('button', { name: '시작하기' }).click();
-      await page.getByLabel('사업자등록번호').fill(journey.firms[firm]);
+      const businessNumber = page.locator('#main-content').getByLabel('사업자등록번호');
+      await businessNumber.fill(journey.firms[firm]);
       await page.getByRole('button', { name: '사업장 추가', exact: true }).click();
-      await expect(page.getByLabel('사업자등록번호')).toHaveValue('');
+      await expect(businessNumber).toHaveValue('');
     }
   });
 
@@ -157,8 +158,11 @@ test.describe('새 업체 한 바퀴', () => {
       await expect(page).toHaveURL(`${WEB_ORIGIN}/work`);
       const menu = page.getByRole('navigation', { name: '주 메뉴' });
       await expect(menu.getByRole('link')).toHaveText(['결과', '넣을 공고', '성적', '심화 분석']);
-      await expect(page.locator('[data-value-locked]').first()).toBeVisible();
-      await expect(page.locator('[data-slot="pass-missing"]')).toBeVisible();
+      // 서버가 나눠 보낸 조각은 본문에 옮겨지기 전후로 잠깐 `body` 아래 숨은 칸에 남는다. 본문 안에서만 찾되, 본문에 둘이면 실패해야 하므로
+      // 안내는 `.first()`로 고르지 않는다(#1304).
+      const main = page.locator('#main-content');
+      await expect(main.locator('[data-value-locked]').first()).toBeVisible();
+      await expect(main.locator('[data-slot="pass-missing"]')).toBeVisible();
     }
   });
 
