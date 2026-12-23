@@ -756,17 +756,18 @@ class Application:
         return reap_expired_builds(self._connection, as_of=args.as_of)
 
     def backfill_reserve_price_draws(self, args: argparse.Namespace) -> Any:
-        """운영자 entrypoint다. 표가 생기기 전에 공개한 개정본의 추첨 후보를 정규화 기록에서 옮긴다(#1293).
+        """운영자 entrypoint다. 표가 생기기 전에 공개한 공고의 추첨 후보를 정규화 기록에서 세거나 옮긴다(#1293).
 
         발행 mutex를 잡지 않는다. 잡으면 옮기는 동안 수집 발행이 멈춘다. 투영과 겹치는 것은 같은 개정본을 다시
         투영하는 재처리뿐이다. 그때는 한쪽이 다른 쪽의 커밋을 기다리고 먼저 넣은 줄이 남는다(ADR 0134 결정 2).
         """
         return backfill_reserve_price_draws(
             self._connection,
-            batch_revisions=args.batch_revisions,
+            mode=args.mode,
+            opened_from=args.opened_from,
             on_progress=lambda progress: print(
-                f"revision={progress.last_revision_id}/{progress.max_revision_id}"
-                f" batches={progress.batches} draws_inserted={progress.draws_inserted}",
+                f"mode={args.mode} auction={progress.last_auction_id}/{progress.max_auction_id}"
+                f" draws={progress.draws}",
                 file=sys.stderr,
                 flush=True,
             ),
