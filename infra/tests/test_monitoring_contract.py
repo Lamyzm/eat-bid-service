@@ -11,8 +11,6 @@ from eatbid.monitoring.cluster_explanations import CRON_IMPACTS
 from eatbid.monitoring.expectations import EXPECTATIONS, REPLAY_DEADLINE
 from eatbid.monitoring.report_schedule import (
     POLL_OPEN_EVERY_MINUTES,
-    POLL_OPEN_HOURS,
-    POLL_OPEN_ISO_WEEKDAYS,
     POLL_OPEN_SCHEDULE,
     WATCH_SCHEDULE,
 )
@@ -86,12 +84,8 @@ def test_정시_수집_계획_수는_manifest의_schedule과_같은_규칙으로
     poll_open = manifests.named("CronWorkflow", "eatbid-poll-open")
     assert poll_open["spec"]["schedules"] == [POLL_OPEN_SCHEDULE]
     assert poll_open["spec"]["timezone"] == "Asia/Seoul"
-    minute, hour, _, _, weekday = POLL_OPEN_SCHEDULE.split()
-    assert minute == f"*/{POLL_OPEN_EVERY_MINUTES}"
-    first_hour, last_hour = (int(part) for part in hour.split("-"))
-    assert range(first_hour, last_hour + 1) == POLL_OPEN_HOURS
-    first_day, last_day = (int(part) for part in weekday.split("-"))
-    assert range(first_day, last_day + 1) == POLL_OPEN_ISO_WEEKDAYS
+    # 계획 수는 요일과 시각을 가리지 않고 센다. 예약이 다시 좁아지면 이 줄이 먼저 깨진다(ADR 0133).
+    assert POLL_OPEN_SCHEDULE == f"*/{POLL_OPEN_EVERY_MINUTES} * * * *"
 
 
 def test_감시_줄_계획_수는_manifest의_schedule과_같은_규칙으로_센다(

@@ -300,7 +300,7 @@ def test_새_위반_문구는_사람_말을_앞세우고_내부_key와_detail은
     """EAT-299: key=value를 그대로 실으면 받는 사람이 화면에 무슨 뜻인지 다시 해석해야 했다."""
     위반 = Violation(
         key="capture-freshness",
-        title="영업시간에 열린 공고 수집이 멈추지 않았다",
+        title="열린 공고 수집이 멈추지 않았다",
         runbook="docs/r.md",
         detail="last_poll_open_at=2026-09-29 09:00",
         severity="critical",

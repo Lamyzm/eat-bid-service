@@ -60,8 +60,14 @@ from eatbid.mart.history_schedule import (
     history_marts_to_build,
     read_history_schedule,
 )
-from eatbid.mart.models import MartBuildPlan, MartName, region_scheme_for
+from eatbid.mart.models import (
+    MartBuildPlan,
+    MartBuildResult,
+    MartName,
+    region_scheme_for,
+)
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
+from eatbid.mart.open_snapshot_reuse import reusable_open_snapshot
 from eatbid.mart.org_round_summary import fill_org_round_summary
 from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
 from eatbid.mart.reaper import reap_expired_builds
@@ -989,6 +995,8 @@ replay_candidate_parameters(args.as_of),
             args,
             source_release_id=args.source_release_id,
             publication_id=args.publication_id,
+            # 사람이 mart 이름을 대고 부르면 늘 새로 짓는다. 다시 지으려고 부른 것이기 때문이다.
+            reuse_unchanged=not args.mart,
         )
 
     def build_history_marts(self, args: argparse.Namespace) -> Any:
@@ -1020,6 +1028,7 @@ replay_candidate_parameters(args.as_of),
         *,
         source_release_id: Any,
         publication_id: Any,
+        reuse_unchanged: bool = False,
     ) -> Any:
         def plan_for(mart_name: MartName) -> MartBuildPlan:
             return MartBuildPlan(
@@ -1035,10 +1044,29 @@ replay_candidate_parameters(args.as_of),
                 computed_at=args.built_at,
             )
 
-        results = build_marts(marts=marts, plan_for=plan_for, repository=self._mart)
+        # 새로 지어도 같은 내용인 mart는 활성 build를 그대로 결과로 낸다(ADR 0133 결정 2). 활성 포인터가 움직이지 않으므로
+        # 웹 캐시도 비우지 않는다.
+        reused: tuple[MartBuildResult, ...] = ()
+        if reuse_unchanged:
+            reused = tuple(
+                MartBuildResult(
+                    mart_name=mart_name,
+                    build_id=found.build_id,
+                    row_count=found.row_count or 0,
+                    status=found.status,
+                )
+                for mart_name in marts
+                if (found := self._mart.reusable_build(plan_for(mart_name))) is not None
+            )
+        kept = {result.mart_name for result in reused}
+        results = build_marts(
+            marts=[name for name in marts if name not in kept],
+            plan_for=plan_for,
+            repository=self._mart,
+        )
         # 활성 포인터가 이미 움직인 뒤다. 여기서 실패해도 전환을 되돌리지 않는다(ADR 0034·0036-3).
         self._revalidate_web_cache(mart_scope([result.mart_name for result in results]))
-        return results
+        return (*reused, *results)
 
     def _revalidate_web_cache(self, scope: Any) -> None:
         if self._notify_cache is not None:
@@ -1373,6 +1401,9 @@ def build_application(config: ApplicationSettings) -> Application:
                 "open_auction_snapshot": open_auction_snapshot_filler(store),
                 "eligibility_round": fill_eligibility_round,
                 "firm_round_entry": fill_firm_round_entry,
+            },
+            reusable={
+                "open_auction_snapshot": partial(reusable_open_snapshot, store=store)
             },
         ),
         reference_http_client=reference_client,

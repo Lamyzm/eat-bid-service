@@ -5,7 +5,7 @@
 
 왜 재알림과 상태 보고가 여기 있는가: "한 회차의 위반을 한 통으로 묶는다"와 "미해결이어도 다시 보내지 않는다"는
 서로 다른 결정인데 한 문장에 묶여 5일 방치를 만들었다(ADR 0054 결정 1). 묶기는 그대로 두고, critical은
-간격마다, 나머지는 하루 두 번 상태 보고로 다시 든다. 상태 보고는 옛 아침 요약을 대체하며 위반이 없어도
+간격마다(밤 예외는 `repeat_policy`), 나머지는 하루 두 번 상태 보고로 다시 든다. 상태 보고는 옛 아침 요약을 대체하며 위반이 없어도
 구획마다 지금 괜찮은지를 말한다(EAT-299) — 위반 목록만으로는 "괜찮다"와 "감시가 눈멀었다"가 구분되지 않았다.
 """
 
@@ -23,8 +23,8 @@ from .notify import (
     format_message,
     format_repeat,
     format_resolution,
-    parse_instant,
 )
+from .repeat_policy import REPEAT_AFTER, due_repeats
 from .report_schedule import report_slot
 from .round import RoundMetrics, collect_round_metrics
 from .state import OpenViolation, ViolationDiff, diff_violations
@@ -40,9 +40,6 @@ ViolationProbe = Callable[[], Sequence[Violation]]
 왜 같은 회차에 합치는가: 억제와 해소 판정이 한 상태에서 돌아야 하기 때문이다. 원천마다 감시를 따로
 두면 같은 사고가 여러 알림으로 쪼개지고, 그 사고가 하나인지 셋인지 받는 사람이 알 수 없다(ADR 0046 결정 6).
 """
-
-CRITICAL = "critical"
-REPEAT_AFTER = timedelta(hours=1)
 
 STATUS_REPORT_KIND = "digest"
 """상태 보고를 원장에 적는 kind. 옛 아침 요약의 자리를 그대로 잇는다 — 새 kind를 만들면 check 제약을 바꾸는
@@ -117,14 +114,6 @@ def _send(
     )
 
 
-def _repeat_due(item: OpenViolation, *, now: datetime, after: timedelta) -> bool:
-    if item.severity != CRITICAL:
-        return False
-    if item.last_notified_at is None:
-        return True
-    return now - parse_instant(item.last_notified_at) >= after
-
-
 def run_expectation_check(
     *,
     run_query: QueryRunner,
@@ -180,12 +169,11 @@ def run_expectation_check(
             at=observed_at,
         )
 
-    opened_keys = {violation.key for violation in difference.opened}
-    due = tuple(
-        item
-        for item in applied.still_open
-        if item.key not in opened_keys
-        and _repeat_due(item, now=observed_at, after=repeat_after)
+    due = due_repeats(
+        applied.still_open,
+        opened_keys={violation.key for violation in difference.opened},
+        now=observed_at,
+        after=repeat_after,
     )
     if due:
         due_ids = [item.violation_id for item in due]

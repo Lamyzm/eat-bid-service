@@ -9,7 +9,6 @@ import type { SQL } from "drizzle-orm";
 
 import { identifier, instantOf, rows } from "../../../account/infrastructure/drizzle/account-sql";
 import type {
-  IntakeJudgeWindowRecord,
   IntakeLane,
   IntakeLaneRecord,
   IntakeStatusReader,
@@ -21,16 +20,9 @@ export interface IntakeStatusDatabase {
   execute(query: SQL): Promise<unknown>;
 }
 
-type WindowJson = Readonly<{
-  mode: string;
-  judge_weekdays_only: boolean;
-  judge_start_hour: number | null;
-  judge_end_hour: number | null;
-}>;
-
 type LaneRow = Readonly<{
   lane: string;
-  modes: readonly WindowJson[];
+  modes: readonly string[];
   last_published_at: string | null;
   running_since: string | null;
   open_auction_build_id: string | null;
@@ -39,21 +31,12 @@ type LaneRow = Readonly<{
   results_through: string | null;
 }>;
 
-function windowOf(json: WindowJson): IntakeJudgeWindowRecord {
-  return {
-    mode: json.mode,
-    judgeWeekdaysOnly: json.judge_weekdays_only,
-    judgeStartHour: json.judge_start_hour,
-    judgeEndHour: json.judge_end_hour,
-  };
-}
-
 function laneOf(found: readonly LaneRow[], lane: IntakeLane): IntakeLaneRecord {
   const row = found.find((candidate) => candidate.lane === lane);
   if (row === undefined) throw new TypeError(`Intake lane ${lane} is missing`);
   return {
     lane,
-    modes: row.modes.map(windowOf),
+    modes: row.modes,
     lastPublishedAt: row.last_published_at === null ? null : instantOf(row.last_published_at),
     runningSince: row.running_since === null ? null : instantOf(row.running_since),
   };
