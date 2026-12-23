@@ -1,0 +1,122 @@
+/**
+ * @module 책임: 값 방식 집계(`getMyValueMethodWins`)의 공개 응답 — 센 달 구간, 방식(그 달 선정·K2·B0·V6)마다 견준 공고에서 센 실제 낙찰과 그
+ * 방식 값이었다면의 낙찰·금액과 달마다 숫자, 고른 방식의 놓친 공고 목록(opt-in), 근거 — 를 소유한다(PDR-0038 결정 9, #1241).
+ *
+ * 홈 `놓쳤지만 eatbid면 낙찰` 펼침과 결과 `월별 낙찰`·`eatbid 값이었다면 낙찰`이 이 응답으로 방식별 표를 그린다. 표는 보기만 한다 — 방식을
+ * 고르는 계약은 없다(값 모델 장부 사장님 결정 4).
+ */
+import { z } from "zod";
+
+import { kstMonthTextSchema } from "../../../atoms/calendar";
+import { nonNegativeCountSchema } from "../../../atoms/count";
+import { positiveBigintTextSchema } from "../../../atoms/identifier";
+import { instantTextSchema } from "../../../atoms/instant";
+import { moneyWireSchema } from "../../../values/money";
+import { auctionLedgerValueSchema } from "./auction-ledger.response";
+import { myAuctionLedgerResultSchema } from "./auction-ledger-mine.response";
+import { maxRegisteredBusinesses } from "./business.resource";
+
+/**
+ * 방식이다. `selected`는 그 달 업체마다 고른 방식의 값(장부 `include=replay`·홈 `replayWins`와 같음)이고, `k2`·`b0`·`v6`는 그 방식 줄만 본
+ * 값이다 — 줄이 없으면 B0로 물러서지 않는다.
+ */
+export const VALUE_METHODS = ["selected", "k2", "b0", "v6"] as const;
+export const valueMethodSchema = z.enum(VALUE_METHODS).meta({ id: "ValueMethod" });
+
+/** 달마다 숫자가 싣는 달 수의 상한이다. 결과 화면 `연`(12달)과 홈(12달)보다 넉넉히 둔다 — 구간이 더 길면 마지막 24달만 싣는다. */
+export const maxValueMethodMonths = 24;
+/** 놓친 공고 한 쪽의 줄 수다. */
+export const valueMethodMissedPageSize = 50;
+
+/**
+ * 견준 공고에서 센 실제 낙찰과 그 방식 값이었다면의 낙찰이다. 모두 공고 단위다. 홈 `MyHomeReplayFigures`와 같은 뜻·같은 모양이다.
+ *
+ * - `compared`: 내 사업장 줄 가운데 하나라도 그 방식 값이 있는 공고다.
+ * - `won`·`wonAmount`: 그 가운데 실제로 낙찰한 공고와 낸 금액의 합이다. `missed` = `compared` − `won`.
+ * - `replayWon`·`replayAmount`: 그 방식 값이었다면 낙찰인 공고와 그 값 금액(기초금액 × 값)의 합이다. 실제 결과와 상관없이 센다. 한 공고에서
+ *   여러 사업장의 값이 낙찰이면 가장 낮은 값 하나만 센다.
+ * - `replayWonMissed`·`replayAmountMissed`: 놓친 공고 가운데 그 값이었다면 낙찰인 공고와 금액이다.
+ */
+export const valueMethodFiguresSchema = z.strictObject({
+  compared: nonNegativeCountSchema,
+  won: nonNegativeCountSchema,
+  wonAmount: moneyWireSchema,
+  replayWon: nonNegativeCountSchema,
+  replayAmount: moneyWireSchema,
+  missed: nonNegativeCountSchema,
+  replayWonMissed: nonNegativeCountSchema,
+  replayAmountMissed: moneyWireSchema,
+}).meta({ id: "ValueMethodFigures" });
+
+/** 방식 하나의 구간 숫자와 달마다 숫자다(오래된 달부터). 견준 공고가 없는 달은 0건·0원이다 — 화면은 `compared` 0으로 그 달 막대를 그리지 않는다. */
+export const valueMethodRowSchema = z.strictObject({
+  method: valueMethodSchema,
+  figures: valueMethodFiguresSchema,
+  months: z.array(z.strictObject({ month: kstMonthTextSchema, figures: valueMethodFiguresSchema })).max(maxValueMethodMonths),
+}).meta({ id: "ValueMethodRow" });
+
+/**
+ * 고른 방식의 놓친 공고 하나다 — 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다. 값은 결과 장부와 같은 규칙이다.
+ *
+ * - `methodValue`: 그 방식 값(기초금액 대비 %·원)이다. 사업장마다 다르면 낙찰인 값 가운데 가장 낮은 값이다(숫자의 금액과 같다).
+ * - `winner`: 실제 낙찰 업체다(장부 `winner`와 같은 규칙). 가리지 못했으면 null이다.
+ * - `mine`: 이 공고에 넣은 고른 사업장마다 내 값과 결과다.
+ */
+export const valueMethodMissedAuctionSchema = z.strictObject({
+  auctionId: positiveBigintTextSchema,
+  openedAt: instantTextSchema,
+  organization: z.strictObject({
+    organizationId: positiveBigintTextSchema,
+    label: z.string().min(1).max(200).nullable(),
+  }),
+  itemLabel: z.string().min(1).max(512).nullable(),
+  bidderCount: nonNegativeCountSchema.nullable(),
+  baseAmount: moneyWireSchema,
+  floor: auctionLedgerValueSchema.nullable(),
+  methodValue: auctionLedgerValueSchema,
+  winning: auctionLedgerValueSchema.nullable(),
+  winner: z.strictObject({ supplierPartyId: positiveBigintTextSchema, name: z.string().min(1).max(512).nullable() }).nullable(),
+  mine: z.array(z.strictObject({
+    businessId: positiveBigintTextSchema,
+    value: auctionLedgerValueSchema.nullable(),
+    result: myAuctionLedgerResultSchema,
+  })).min(1).max(maxRegisteredBusinesses),
+}).meta({ id: "ValueMethodMissedAuction" });
+
+/** 고른 방식의 놓친 공고 한 쪽이다. 개찰 날짜 늦은 순이고 같은 날이면 공고 id 큰 순이다. `total`은 그 방식의 `replayWonMissed`와 같다. */
+export const valueMethodMissedSchema = z.strictObject({
+  method: valueMethodSchema,
+  total: nonNegativeCountSchema,
+  rows: z.array(valueMethodMissedAuctionSchema).max(valueMethodMissedPageSize),
+  /** 다음 쪽 키다. 마지막 쪽이면 null이다. */
+  nextCursor: positiveBigintTextSchema.nullable(),
+}).meta({ id: "ValueMethodMissed" });
+
+/**
+ * 고른 사업장들(없으면 계정 전부)이 센 달 구간에 넣은 공고의 값 방식 집계다.
+ *
+ * - `methods`는 늘 `selected`·`k2`·`b0`·`v6` 순서다. `selected`는 홈 `놓쳤지만 eatbid면 낙찰`과 같은 숫자라 기본 칸과 펼친 표가 맞는다.
+ *   방식마다 견준 공고가 다를 수 있다 — 그 방식 값이 없는 공고는 그 방식의 `compared`에 들지 않는다.
+ * - 근거(AGENTS 7): 산출 시각, 계산 판, 회차 요약 build, 재생 성적 build. 표본 수는 방식마다의 `compared`다.
+ */
+export const myValueMethodWinsV1ResponseSchema = z.strictObject({
+  fromMonth: kstMonthTextSchema,
+  throughMonth: kstMonthTextSchema,
+  methods: z.array(valueMethodRowSchema).length(VALUE_METHODS.length),
+  missed: valueMethodMissedSchema.optional(),
+  basis: z.strictObject({
+    asOf: instantTextSchema,
+    calculationVersion: z.string().min(1).max(64),
+    /** 회차 요약 활성 build다. 없으면 null이고 숫자는 모두 0이다. */
+    roundSummaryBuildId: positiveBigintTextSchema.nullable(),
+    /** 다시 계산한 값을 읽은 재생 성적 활성 build다. 성적 build가 없거나 값을 물을 공고가 없으면 null이다. */
+    replayBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable(),
+  }),
+}).meta({ id: "MyValueMethodWinsV1Response" });
+
+export type ValueMethod = z.output<typeof valueMethodSchema>;
+export type ValueMethodFiguresWire = z.output<typeof valueMethodFiguresSchema>;
+export type ValueMethodRowWire = z.output<typeof valueMethodRowSchema>;
+export type ValueMethodMissedAuctionWire = z.output<typeof valueMethodMissedAuctionSchema>;
+export type ValueMethodMissedWire = z.output<typeof valueMethodMissedSchema>;
+export type MyValueMethodWinsV1Response = z.output<typeof myValueMethodWinsV1ResponseSchema>;

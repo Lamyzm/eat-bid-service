@@ -14,17 +14,44 @@ import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { multipleText } from "../domain/market-position-pick";
 import type { SelectableValueModel } from "../domain/value-model-selection";
 import type { FirmReplayRecord } from "./auction-ledger-replay";
+import { baseRelativeOf } from "./auction-ledger-row";
 import { ruleValueOf } from "./decide-business-value";
 import type { ReplayAuctionFactRecord } from "./my-auction-replay-values";
 
 /** 전국 규칙의 방식 id다. 값 모델 장부의 `전국 규칙` 줄이며 id는 형식만 보는 불투명 문자열이다(ADR 0114 결정 1). */
 export const NATIONAL_RULE_MODEL_ID = "national";
 
+/**
+ * 방식 하나의 값이다. `won`·`belowFloor`는 재생 성적이 그 값으로 낸 결과(재생 낙찰)와 그 값이 하한 아래인지다 — 재생 결과가 없는 방식(전국
+ * 규칙)은 null이다. 명단과 견주지 않은 값을 낙찰·하한미달로 추측하지 않는다(AGENTS 3).
+ */
 export type ModelValueRecord =
-  | { readonly state: "value"; readonly rate: BaseRelativeBidRate; readonly inSample: boolean }
+  | {
+    readonly state: "value";
+    readonly rate: BaseRelativeBidRate;
+    readonly inSample: boolean;
+    readonly won: boolean | null;
+    readonly belowFloor: boolean | null;
+  }
   | { readonly state: "none"; readonly reason: "not-offered" | "not-computed" };
 
 const NOT_OFFERED: ModelValueRecord = { state: "none", reason: "not-offered" };
+
+/**
+ * 값이 실제 하한 아래인가다. 실제 하한은 하한율 × 예정가격을 기초금액 대비로 옮긴 값이라(장부 `floor`와 같은 식) 예정가격을 모르면(개찰 전·
+ * 추첨 전) null이다. 배수(하한율 × 기초금액 기준)만 보고 정하지 않는다 — 예정가격이 기초금액과 달라 같은 배수도 하한 위·아래가 갈린다.
+ */
+function belowFloorOf(rate: BaseRelativeBidRate, fact: OpenedAuctionFact): boolean | null {
+  if (fact.floorRate === null || fact.plannedAmount === undefined || fact.plannedAmount === null) return null;
+  const floor = baseRelativeOf(fact.floorRate, fact.plannedAmount, fact.baseAmount);
+  return floor === null ? null : scaledRate(rate) < scaledRate(floor);
+}
+
+/** 기초금액 대비 %(소수 넷째) 글을 정수로 옮겨 견준다. */
+function scaledRate(rate: BaseRelativeBidRate): bigint {
+  const [whole, fraction = ""] = rate.split(".");
+  return BigInt(`${whole}${fraction.padEnd(4, "0").slice(0, 4)}`);
+}
 const NOT_COMPUTED: ModelValueRecord = { state: "none", reason: "not-computed" };
 
 /** 활성 회차 요약에 든 개찰 회차 하나의 전국 규칙 재료다. */
@@ -60,7 +87,14 @@ export function replayModelValueOf(fact: OpenedAuctionFact | undefined, firm: Fi
   if (fact === undefined || fact.floorRate === null) return NOT_COMPUTED;
   const round = firm?.rounds.get(fact.auctionAttemptId)?.get(modelId);
   if (round === undefined) return NOT_COMPUTED;
-  return { state: "value", rate: positionBaseRelativeRate(fact.floorRate, multipleText(round.multipleTenThousandths)), inSample: round.inSample };
+  const rate = positionBaseRelativeRate(fact.floorRate, multipleText(round.multipleTenThousandths));
+  return {
+    state: "value",
+    rate,
+    inSample: round.inSample,
+    won: round.won,
+    belowFloor: belowFloorOf(rate, fact),
+  };
 }
 
 /**
@@ -81,7 +115,13 @@ export function nationalRuleValueOf(fact: OpenedAuctionFact | undefined, round: 
     deadlineAt: round.deadlineAt,
   }));
   if (value.kind === "value") {
-    return { state: "value", rate: value.position.baseRelativeRate, inSample: kstMonthOf(fact.openedAt) <= BID_POSITION_RULE.trainedThrough };
+    return {
+      state: "value",
+      rate: value.position.baseRelativeRate,
+      inSample: kstMonthOf(fact.openedAt) <= BID_POSITION_RULE.trainedThrough,
+      won: null,
+      belowFloor: null,
+    };
   }
   return value.kind === "not-offered" ? NOT_OFFERED : NOT_COMPUTED;
 }

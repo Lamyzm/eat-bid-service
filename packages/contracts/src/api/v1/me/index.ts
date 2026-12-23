@@ -13,6 +13,8 @@ export * from "./result-periods.operations";
 export * from "./result-periods.response";
 export * from "./winner-ranking.operations";
 export * from "./winner-ranking.response";
+export * from "./value-method-wins.operations";
+export * from "./value-method-wins.response";
 export * from "./area-awards.operations";
 export * from "./area-awards.response";
 export * from "./areas/areas.response";

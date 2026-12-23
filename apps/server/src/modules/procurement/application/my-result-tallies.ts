@@ -12,7 +12,16 @@ import type { TransactionHandle, UnitOfWork } from "../../../platform/database/u
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstDateOf, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthStart, type KstMonth } from "../domain/kst-month";
-import { readReplayValues, REPLAY_NOT_COMPUTED, replayKey, type LedgerReplay, type ReplayValueReader, type ReplayValuesRecord } from "./auction-ledger-replay";
+import { SELECTABLE_VALUE_MODELS, type SelectableValueModel } from "../domain/value-model-selection";
+import {
+  readReplayValues,
+  REPLAY_NOT_COMPUTED,
+  replayKey,
+  replayModelOf,
+  type LedgerReplay,
+  type ReplayValueReader,
+  type ReplayValuesRecord,
+} from "./auction-ledger-replay";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
 import { ledgerResultOf, ledgerRoundRowFacts, roundWinnerOf, type LedgerOwnBid } from "./auction-ledger-row";
 import { monthWindow, partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
@@ -31,6 +40,8 @@ export interface MyResultTallyInput {
   readonly asOf: Temporal.Instant;
   /** 참이면 공고마다 낙찰 업체를 함께 읽어 칸에 담는다(낙찰 업체 순위, #1242). 결정 없는 회차의 명단을 한 번 더 찾는다. */
   readonly withWinner?: boolean;
+  /** 참이면 줄마다 방식(K2·V6·B0)별 다시 계산한 값을 칸에 담는다(값 방식 집계, #1241). 같은 재생 성적 읽기에서 고르므로 읽기가 늘지 않는다. */
+  readonly withModels?: boolean;
 }
 
 export interface MyResultTallyRecord {
@@ -122,6 +133,7 @@ export class MyResultTallyReader {
         replay: replayOf(row, replay.values),
         wonAmount: row.wonAmount,
         winnerPartyId: row.winnerPartyId,
+        ...(input.withModels === true && row.partyFact !== null ? { models: modelsOf(row.partyFact, replay.read) } : {}),
       });
     }
     return { selected: read.selected, tallies, roundSummaryBuildId: read.roundSummaryBuildId, replayBuild: replay.build };
@@ -155,6 +167,12 @@ function partyOf(winnerPartyId: bigint | null | undefined): AuctionLedgerFactRec
 /** 낙찰한 명단 줄의 금액이다. */
 function wonAmountOf(own: LedgerOwnBid | null): Money | null {
   return own !== null && own.won && own.value !== null ? own.value.amount : null;
+}
+
+/** 업체 사실 하나의 방식별 다시 계산한 값이다. 방식 줄이 없으면 그 방식은 계산 전이고 B0로 물러서지 않는다(`replayModelOf`). */
+function modelsOf(fact: NonNullable<ResultRow["partyFact"]>, read: ReplayValuesRecord): ReadonlyMap<SelectableValueModel, LedgerReplay> {
+  const firm = read.byParty.get(fact.supplierPartyId);
+  return new Map(SELECTABLE_VALUE_MODELS.map((model) => [model, replayModelOf(fact, firm, model)]));
 }
 
 function replayOf(row: ResultRow, values: ReadonlyMap<string, LedgerReplay>): LedgerReplay {

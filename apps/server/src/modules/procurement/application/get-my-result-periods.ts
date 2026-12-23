@@ -8,7 +8,7 @@ import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
-import { kstMonth, kstMonthSpan, kstMonthsBetween, type KstMonth } from "../domain/kst-month";
+import { kstMonth, kstMonthSpan, kstMonthsBetween, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { AUCTION_LEDGER_CALCULATION_VERSION } from "./auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { spanThrough, type MyResultTallyReader } from "./my-result-tallies";
@@ -69,6 +69,17 @@ export function servedSpan(record: ResultSpan, range: ResultPeriodsRange): Resul
     fromMonth: range.fromMonth === null ? record.fromMonth : within(range.fromMonth),
     throughMonth: range.throughMonth === null ? record.throughMonth : within(range.throughMonth),
   };
+}
+
+/**
+ * 첫 달을 고르지 않으면 끝 달까지 `months`달인 구간이다(홈 펼침 칸의 기본 12달 — 낙찰 업체 순위·값 방식 집계). 끝 달은 `servedSpan`과 같은
+ * 규칙으로 기록 구간 안에 넣고, 첫 달이 기록 첫 달보다 앞이면 기록 첫 달이다.
+ */
+export function trailingSpan(record: ResultSpan, range: ResultPeriodsRange, months: number): ResultSpan {
+  const served = servedSpan(record, range);
+  if (range.fromMonth !== null) return served;
+  const first = shiftKstMonth(served.throughMonth, 1 - months);
+  return { fromMonth: kstMonthSpan(record.fromMonth, first) < 1 ? record.fromMonth : first, throughMonth: served.throughMonth };
 }
 
 export class GetMyResultPeriods {

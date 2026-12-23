@@ -27,6 +27,9 @@ export const maxMyAuctionModelValueModels = 8;
 /**
  * 방식 하나가 공고 하나에 냈을 값이다.
  * - `value`: 그 방식의 값(기초금액 대비 %)과 표본 안 여부다. 표본 안은 그 달이 방식을 고르거나 학습할 때 본 달이라는 뜻이다(ADR 0128 결정 2).
+ *   `won`은 그 값이었다면 낙찰인지(재생 성적의 재생 낙찰), `belowFloor`는 그 값이 실제 하한(예정가격 기준) 아래인지다 — `include=replay-outcome`을
+ *   물은 요청에만 싣는다(#1241, 상세 `eatbid 값이었다면` 펼침). 재생 결과가 없는 방식(전국 규칙)의 `won`과 예정가격을 모르는 회차의
+ *   `belowFloor`는 null이다 — 명단과 견주지 않은 값을 낙찰·하한미달로 추측하지 않는다(AGENTS 3).
  * - `not-offered`: 하한 90%가 아니거나 규칙이 값을 내지 않는 공고다. 기다려도 오지 않는다.
  * - `not-computed`: 값이 없다 — 재생 줄이 없는 회차(그 업체가 넣지 않은 회차, 기억 문턱 미달), 개찰 전, 참여 수를 셀 명단이 없음.
  *
@@ -38,6 +41,8 @@ export const myAuctionModelValueSchema = z.discriminatedUnion("state", [
     state: z.literal("value"),
     rate: baseRelativeBidRateWireSchema,
     inSample: z.boolean(),
+    won: z.boolean().nullable().optional(),
+    belowFloor: z.boolean().nullable().optional(),
   }),
   z.strictObject({ modelId: valueModelIdSchema, state: z.literal("none"), reason: z.enum(["not-offered", "not-computed"]) }),
 ]).meta({ id: "MyAuctionModelValue" });

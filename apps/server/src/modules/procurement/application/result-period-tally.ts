@@ -12,8 +12,9 @@ import type { Money } from "@eatbid/domain";
 
 import type { KstDate } from "../domain/kst-day";
 import { kstMonthsBetween, kstMonth, type KstMonth } from "../domain/kst-month";
-import { sumKrw } from "../domain/krw-sum";
+import type { SelectableValueModel } from "../domain/value-model-selection";
 import type { LedgerReplay } from "./auction-ledger-replay";
+import { replayComparisonOf } from "./replay-comparison";
 import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
 
 /** 장부 줄 하나다. 결과 말과 다시 계산한 값은 결과 장부가 같은 줄에 내는 값 그대로다. */
@@ -32,6 +33,11 @@ export interface ResultTallyRow {
    * 회차의 사실이라 같은 공고의 줄은 모두 같은 값이다.
    */
   readonly winnerPartyId?: bigint | null;
+  /**
+   * 방식마다 그 방식만 본 다시 계산한 값이다(값 방식 집계, #1241). 선정 값(`replay`)과 달리 B0로 물러서지 않는다. 방식 값을 읽지 않은 셈이면
+   * 없다.
+   */
+  readonly models?: ReadonlyMap<SelectableValueModel, LedgerReplay>;
 }
 
 /**
@@ -114,7 +120,16 @@ function figuresOf(tally: Tally): ResultFigures {
   };
 }
 
-type Entry = Pick<ResultTallyRow, "day" | "registeredBusinessId" | "result" | "replay" | "wonAmount" | "winnerPartyId">;
+/** 칸에 담긴 줄 하나다. 공고·달은 칸의 열쇠다. */
+export type ResultTallyEntry = Pick<ResultTallyRow, "day" | "registeredBusinessId" | "result" | "replay" | "wonAmount" | "winnerPartyId" | "models">;
+type Entry = ResultTallyEntry;
+
+/** 고른 기간·사업장의 공고 하나와 그 사업장들의 줄이다. */
+export interface ResultTallyAuction {
+  readonly month: KstMonth;
+  readonly auctionAttemptId: bigint;
+  readonly entries: readonly ResultTallyEntry[];
+}
 
 /** 고른 기간·사업장의 공고 하나다. 낙찰 업체 순위가 달 순서로 더한다. */
 export interface ResultAuctionWinner {
@@ -176,6 +191,7 @@ export class ResultTallies {
       replay: row.replay,
       wonAmount: row.wonAmount,
       winnerPartyId: row.winnerPartyId ?? null,
+      ...(row.models === undefined ? {} : { models: row.models }),
     });
     byAuction.set(row.auctionAttemptId, entries);
     this.#cells.set(row.month, byAuction);
@@ -183,14 +199,11 @@ export class ResultTallies {
 
   /** 고른 기간·사업장의 공고마다 그 사업장들의 줄이다. 사업장을 주지 않으면 칸에 있는 사업장 전부다. 오래된 달부터다. */
   *#auctions(span: ResultSpan, businessIds?: readonly bigint[]): Generator<readonly Entry[]> {
-    for (const auction of this.#auctionsByMonth(span, businessIds)) yield auction.entries;
+    for (const auction of this.auctions(span, businessIds)) yield auction.entries;
   }
 
-  *#auctionsByMonth(span: ResultSpan, businessIds?: readonly bigint[]): Generator<{
-    readonly month: KstMonth;
-    readonly auctionAttemptId: bigint;
-    readonly entries: readonly Entry[];
-  }> {
+  /** 고른 기간·사업장의 공고와 그 줄이다(오래된 달부터). 칸을 다른 셈(eatbid 값 비교, `replay-comparison`)이 읽는 길이다. */
+  *auctions(span: ResultSpan, businessIds?: readonly bigint[]): Generator<ResultTallyAuction> {
     const wanted = businessIds === undefined ? null : new Set(businessIds);
     for (const month of kstMonthsBetween(span.fromMonth, span.throughMonth)) {
       for (const [auctionAttemptId, entries] of this.#cells.get(month) ?? []) {
@@ -205,7 +218,7 @@ export class ResultTallies {
    * 구간이면 공고 수가 결과 기간 집계의 `entered`와 같다. 낙찰 업체를 읽지 않은 셈(`withWinner` 없이)이면 모두 null이다.
    */
   auctionWinners(span: ResultSpan, businessIds?: readonly bigint[]): ResultAuctionWinner[] {
-    return [...this.#auctionsByMonth(span, businessIds)].map(({ month, auctionAttemptId, entries }) => ({
+    return [...this.auctions(span, businessIds)].map(({ month, auctionAttemptId, entries }) => ({
       month,
       auctionAttemptId,
       winnerPartyId: entries.find((entry) => entry.winnerPartyId !== null && entry.winnerPartyId !== undefined)?.winnerPartyId ?? null,
@@ -237,64 +250,11 @@ export class ResultTallies {
 
   /**
    * 견준 공고에서 센 실제 낙찰과 eatbid 값이었다면의 낙찰이다(홈 `놓쳤지만 eatbid면 낙찰`). 견준 공고가 없으면 null이다 — 0건과 다르다.
-   *
-   * 낙찰 금액은 낙찰한 사업장의 금액, eatbid 금액은 낙찰인 다시 계산한 값의 금액이다. 한 공고의 다시 계산한 값은 사업장마다 다를 수 있어(사업장별
-   * 선정 방식) 낙찰인 값 가운데 가장 낮은 금액을 쓴다 — 같은 공고에서 그 값이면 낙찰이라는 말에 가장 보수적인 금액이다.
+   * 셈 규칙은 `replay-comparison`이 소유한다. 방식을 주지 않으면 그 달 선정 값이다.
    */
   replayComparison(span: ResultSpan, businessIds?: readonly bigint[]): ResultReplayComparison | null {
-    let compared = 0;
-    let won = 0;
-    let replayWon = 0;
-    let missed = 0;
-    let replayWonMissed = 0;
-    const wonAmounts: Money[] = [];
-    const replayAmounts: Money[] = [];
-    const missedAmounts: Money[] = [];
-    for (const entries of this.#auctions(span, businessIds)) {
-      const valued = entries.flatMap((entry) => entry.replay.state === "value" ? [entry.replay] : []);
-      if (valued.length === 0) continue;
-      compared += 1;
-      const winner = entries.find((entry) => entry.result === "won");
-      if (winner === undefined) missed += 1;
-      else {
-        won += 1;
-        if (winner.wonAmount !== null) wonAmounts.push(winner.wonAmount);
-      }
-      const replayAmount = lowestAmount(valued.filter((replay) => replay.won).map((replay) => replay.value.amount));
-      if (replayAmount === null) continue;
-      replayWon += 1;
-      replayAmounts.push(replayAmount);
-      if (winner === undefined) {
-        replayWonMissed += 1;
-        missedAmounts.push(replayAmount);
-      }
-    }
-    if (compared === 0) return null;
-    return {
-      compared,
-      won,
-      wonAmount: sumKrw(wonAmounts),
-      replayWon,
-      replayAmount: sumKrw(replayAmounts),
-      missed,
-      replayWonMissed,
-      replayAmountMissed: sumKrw(missedAmounts),
-    };
+    return replayComparisonOf(this.auctions(span, businessIds), "selected");
   }
-}
-
-/** 금액 가운데 가장 낮은 것이다. 소수 둘째까지의 글을 정수 계수로 견준다. */
-function lowestAmount(amounts: readonly Money[]): Money | null {
-  let lowest: Money | null = null;
-  for (const amount of amounts) {
-    if (lowest === null || cents(amount) < cents(lowest)) lowest = amount;
-  }
-  return lowest;
-}
-
-function cents(money: Money): bigint {
-  const [whole, fraction = ""] = money.amount.split(".");
-  return BigInt(`${whole}${fraction.padEnd(2, "0")}`);
 }
 
 /** 기록 구간을 해로 나눈다. 첫 해는 기록 첫 달부터, 마지막 해는 끝 달까지다. 오래된 순이다. */

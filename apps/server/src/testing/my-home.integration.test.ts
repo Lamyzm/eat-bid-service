@@ -14,6 +14,7 @@ import { DrizzleResultSeenCursorStore } from "../modules/account/infrastructure/
 import { ledgerResultOf, roundWinnerOf } from "../modules/procurement/application/auction-ledger-row";
 import { GetMyHome } from "../modules/procurement/application/get-my-home";
 import { GetMyResultPeriods } from "../modules/procurement/application/get-my-result-periods";
+import { GetMyValueMethodWins } from "../modules/procurement/application/get-my-value-method-wins";
 import { GetMyWinnerRanking } from "../modules/procurement/application/get-my-winner-ranking";
 import { myAuctionLedgerResultOf } from "../modules/procurement/application/my-auction-ledger-result";
 import { MyResultTallyReader } from "../modules/procurement/application/my-result-tallies";
@@ -151,6 +152,13 @@ describe("홈 집계 PostgreSQL 읽기", () => {
       // 고른 업체(7702)의 공고는 그 업체가 딴 공고만 장부 SQL로 읽는다.
       expect(ranked.winner?.auctions.map((auction) => auction.auctionAttemptId)).toEqual([8106n]);
       expect(ranked.winner?.auctions[0]?.mine.map((row) => row.result)).toEqual(["below-floor"]);
+
+      // 값 방식 집계(#1241): 재생 성적 build가 없는 픽스처라 방식 넷 모두 견준 공고가 없고(0건이 아니라 null), 놓친 공고도 없다.
+      const methodWins = await Effect.runPromise(new GetMyValueMethodWins(snapshot, tallies, ledgerRows, clock).execute({
+        workspaceId: workspace.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, missed: "selected", cursor: null,
+      }));
+      expect(methodWins.methods.map((row) => [row.method, row.comparison])).toEqual([["selected", null], ["k2", null], ["b0", null], ["v6", null]]);
+      expect(methodWins.missed).toEqual({ method: "selected", total: 0, rows: [], nextCursor: null });
     });
   }, 240_000);
 });

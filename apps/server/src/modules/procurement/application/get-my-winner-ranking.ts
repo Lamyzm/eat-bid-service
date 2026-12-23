@@ -8,15 +8,12 @@ import { Effect } from "effect";
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
-import { kstMonthsBetween, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
-import type { AuctionLedgerFactRecord } from "./auction-ledger-reader";
-import type { LedgerValue } from "./auction-ledger-row";
+import { kstMonthsBetween, type KstMonth } from "../domain/kst-month";
 import { ProcurementDependencyUnavailable } from "./failures";
-import { RESULT_PERIODS_CALCULATION_VERSION, RESULT_PERIODS_FIRST_MONTH, servedSpan, type ResultPeriodsRange } from "./get-my-result-periods";
+import { RESULT_PERIODS_CALCULATION_VERSION, RESULT_PERIODS_FIRST_MONTH, trailingSpan, type ResultPeriodsRange } from "./get-my-result-periods";
 import { partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
-import { candidatesOf, type Candidate } from "./my-auction-ledger-candidates";
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
-import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
+import { readLedgerAuctions, type LedgerAuctionRecord } from "./my-ledger-auctions";
 import { resultWindow, spanThrough, type MyResultTallyReader } from "./my-result-tallies";
 import type { ResultSpan } from "./result-period-tally";
 import type { SupplierPartyLabelReader } from "./supplier-party-label-reader";
@@ -45,17 +42,8 @@ export interface LabeledWinnerRank extends WinnerRankRecord {
   readonly registeredBusinessId: bigint | null;
 }
 
-export interface WinnerRankingAuctionRecord {
-  readonly auctionAttemptId: bigint;
-  readonly openedAt: Temporal.Instant;
-  readonly organizationId: bigint;
-  readonly organizationLabel: string | null;
-  readonly itemLabel: string | null;
-  readonly bidderCount: number | null;
-  readonly floor: LedgerValue | null;
-  readonly winning: LedgerValue | null;
-  readonly mine: readonly { readonly registeredBusinessId: bigint; readonly value: LedgerValue | null; readonly result: MyAuctionLedgerResult }[];
-}
+/** 고른 업체가 낙찰한 내 공고 하나다. 장부 값으로 편 공고(`readLedgerAuctions`)다. */
+export type WinnerRankingAuctionRecord = LedgerAuctionRecord;
 
 export interface MyWinnerRankingRecord {
   readonly asOf: Temporal.Instant;
@@ -104,10 +92,7 @@ export type MyWinnerRankingFailure = ProcurementDependencyUnavailable | Register
  * 기록 첫 달이다.
  */
 export function winnerRankingSpan(record: ResultSpan, range: ResultPeriodsRange): ResultSpan {
-  const served = servedSpan(record, range);
-  if (range.fromMonth !== null) return served;
-  const twelve = shiftKstMonth(served.throughMonth, 1 - WINNER_RANKING_DEFAULT_MONTHS);
-  return { fromMonth: kstMonthSpan(record.fromMonth, twelve) < 1 ? record.fromMonth : twelve, throughMonth: served.throughMonth };
+  return trailingSpan(record, range, WINNER_RANKING_DEFAULT_MONTHS);
 }
 
 export class GetMyWinnerRanking {
@@ -143,14 +128,8 @@ export class GetMyWinnerRanking {
     const read = await this.snapshot.run(async (handle) => {
       const account = input.businessIds === null ? tally.selected : await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, null);
       const labels = await this.labels.findLabels(handle, [...counts.keys(), ...selectedParties, ...input.winnerId === null ? [] : [input.winnerId]]);
-      if (wonByWinner.length === 0) return { account, labels, roster: [], observed: [] };
-      const window = { ...resultWindow(span, asOf), auctionAttemptIds: wonByWinner };
-      const roster = selectedParties.length === 0 ? [] : await this.ledgerRows.findRosterFacts(handle, { ...window, supplierPartyIds: selectedParties });
-      const observed = await this.ledgerRows.findObservedRounds(handle, {
-        ...window,
-        registeredBusinessIds: tally.selected.map((business) => business.registeredBusinessId),
-      });
-      return { account, labels, roster, observed };
+      const auctions = await readLedgerAuctions(handle, this.ledgerRows, { window: resultWindow(span, asOf), auctionAttemptIds: wonByWinner, selected: tally.selected });
+      return { account, labels, auctions };
     });
     const ranked = rankedWinners(counts, read.labels);
     const labeled = labelerOf(read.labels, read.account);
@@ -159,7 +138,9 @@ export class GetMyWinnerRanking {
       ? cumulativeRanking({ months: kstMonthsBetween(span.fromMonth, span.throughMonth), auctions, labels: read.labels, alsoParties: selectedParties })
       : null;
     const winnerRank = input.winnerId === null ? undefined : rankOf.get(input.winnerId);
-    const winnerAuctions = input.winnerId === null ? [] : winnerAuctionsOf(read, tally.selected, new Set(wonByWinner));
+    // 개찰 늦은 순이고 같은 시각이면 공고 id 큰 순이다.
+    const winnerAuctions = [...read.auctions].sort((left, right) =>
+      Temporal.Instant.compare(right.openedAt, left.openedAt) || (left.auctionAttemptId < right.auctionAttemptId ? 1 : -1));
     return {
       asOf,
       calculationVersion: WINNER_RANKING_CALCULATION_VERSION,
@@ -201,43 +182,4 @@ function labelerOf(labels: WinnerLabels, account: readonly MyLedgerBusiness[]): 
     if (business.supplierPartyId !== null && !businessOf.has(business.supplierPartyId)) businessOf.set(business.supplierPartyId, business.registeredBusinessId);
   }
   return (rank) => ({ ...rank, label: labels.get(rank.supplierPartyId) ?? null, registeredBusinessId: businessOf.get(rank.supplierPartyId) ?? null });
-}
-
-/**
- * 고른 업체가 낙찰한 내 공고다. 줄은 장부와 같은 합치기(`candidatesOf`)로 만들고 공고마다 묶는다 — 내 값과 결과는 사업장마다다. 개찰 늦은
- * 순이고 같은 시각이면 공고 id 큰 순이다.
- */
-function winnerAuctionsOf(
-  read: { readonly roster: readonly AuctionLedgerFactRecord[]; readonly observed: Parameters<typeof candidatesOf>[0]["observed"] },
-  selected: readonly MyLedgerBusiness[],
-  wanted: ReadonlySet<bigint>,
-): WinnerRankingAuctionRecord[] {
-  const facts = new Map<bigint, Pick<AuctionLedgerFactRecord, "rosterObserved" | "itemLabel">>();
-  for (const fact of read.roster) facts.set(fact.auctionAttemptId, fact);
-  for (const { round } of read.observed) if (!facts.has(round.auctionAttemptId)) facts.set(round.auctionAttemptId, round);
-  const byAuction = new Map<bigint, Candidate[]>();
-  for (const candidate of candidatesOf({ selected, roster: read.roster, observed: read.observed })) {
-    const id = candidate.facts.auctionAttemptId;
-    if (wanted.has(id)) byAuction.set(id, [...byAuction.get(id) ?? [], candidate]);
-  }
-  return [...byAuction].flatMap(([auctionAttemptId, candidates]) => {
-    const first = candidates[0];
-    if (first === undefined) return [];
-    const { facts: row } = first;
-    const fact = facts.get(auctionAttemptId);
-    return [{
-      auctionAttemptId,
-      openedAt: row.openedAt,
-      organizationId: row.organizationId,
-      organizationLabel: row.organizationLabel,
-      itemLabel: fact?.itemLabel ?? null,
-      // 명단을 관측하지 못한 회차는 줄 수가 0이 아니라 모름이다.
-      bidderCount: fact?.rosterObserved === true ? row.bidderCount : null,
-      floor: row.floor,
-      winning: row.outcome.state === "awarded" ? row.outcome.winning : null,
-      mine: [...candidates]
-        .sort((left, right) => (left.registeredBusinessId < right.registeredBusinessId ? -1 : 1))
-        .map((candidate) => ({ registeredBusinessId: candidate.registeredBusinessId, value: candidate.facts.own?.value ?? null, result: candidate.result })),
-    }];
-  }).sort((left, right) => Temporal.Instant.compare(right.openedAt, left.openedAt) || (left.auctionAttemptId < right.auctionAttemptId ? 1 : -1));
 }
