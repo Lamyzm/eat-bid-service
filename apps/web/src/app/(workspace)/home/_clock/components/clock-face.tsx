@@ -39,17 +39,19 @@ export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
       return (
         <>
           <FaceDial face={face} hours={[]} hour={null} nowHour={null} />
-          <TileActions>
-            <Link
-              href={buildWorkRoute({ areaIds: [] })}
-              className={cn(
-                buttonVariants({ size: 'sm' }),
-                'bg-panel text-ink-1 hover:bg-press hover:text-ink-1'
-              )}
-            >
-              넣을 공고 보기
-            </Link>
-          </TileActions>
+          <div className='flex justify-center'>
+            <TileActions>
+              <Link
+                href={buildWorkRoute({ areaIds: [] })}
+                className={cn(
+                  buttonVariants(),
+                  'bg-panel text-ink-1 hover:bg-press hover:text-ink-1'
+                )}
+              >
+                넣을 공고 보기
+              </Link>
+            </TileActions>
+          </div>
         </>
       );
     case 'results-only':

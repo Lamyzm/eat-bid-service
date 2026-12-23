@@ -20,7 +20,7 @@ import {
 import type { DialHour, HourState } from '../utils/opening-clock';
 
 /** 결과가 나온 시간대는 바탕 쪽으로 물러나고, 결과를 기다리는 시간대는 테두리만 밝고, 개찰 전은 가장 밝다. */
-const PAST = 'text-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]';
+const PAST = 'text-(--eb-tile-blue-past)';
 const BEAD: Readonly<Record<HourState, string>> = {
   resulted: `${PAST} fill-current stroke-tile-ground`,
   awaiting: `${PAST} fill-tile-ground stroke-current`,
@@ -36,7 +36,7 @@ const PICKED_BEAD = 'fill-tile-won stroke-tile-ground';
 
 /** 구슬 위 건수의 글자색이다. 결과가 나온 구슬은 바탕이 옅은 파랑이라 칸 바탕색으로는 흐려, 더 짙은 남색을 쓴다. */
 const COUNT_INK: Readonly<Record<HourState, string>> = {
-  resulted: 'text-[color-mix(in_srgb,var(--tile-ground)_50%,black)]',
+  resulted: 'text-(--eb-tile-blue-on-past)',
   awaiting: 'text-tile-ink',
   before: 'text-tile-ground'
 };

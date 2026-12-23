@@ -17,8 +17,9 @@ export function NoticeName({
   return (
     <Link
       href={buildAuctionRoute({ auctionId })}
+      // 글줄은 그대로 두고 누름 자리만 32px로 넓힌다. 바로 아래 줄에 업체 링크가 서므로 위로만 넓힌다.
       className={cn(
-        'group/name inline-flex max-w-full min-w-0 items-center gap-0.5 rounded-focus text-subhead font-bold tracking-tight underline-offset-4 hover:underline',
+        'group/name relative inline-flex max-w-full min-w-0 items-center gap-0.5 rounded-focus text-subhead font-bold tracking-tight underline-offset-4 after:absolute after:-inset-x-1 after:-top-2 after:bottom-0 hover:underline',
         className
       )}
     >
