@@ -100,24 +100,21 @@ describe("공고 상세 개찰 전 칸의 계정 사실(#1245)", () => {
 });
 
 /**
- * 참여 수 시계열이다. 102 회차를 마감 전 12곳, 마감 뒤 20곳으로 관측했고 참여 수가 빈 관측이 하나 섞였다. 읽을 수 있는 build(대체된 build 포함)의 관측만
- * 시계열의 점이다.
+ * 참여 수 시계열이다. 102 회차를 마감 전 12곳, 마감 뒤 20곳으로 관측했고 참여 수가 빈 관측이 하나 섞였다. build는 만드는 중 상태로 시작해
+ * 검증·활성 차례를 밟아야 읽힌다(만드는 중인 build의 관측은 시계열의 점이 아니다).
  */
 const participationSeed = `
-  with snapshot_build as (
-    insert into mart.build
-      (mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at,
-       computed_at, row_count, activated_at, superseded_at)
-    select 'open_auction_snapshot', source_release_id, 'open-1245', builder_version, null, 'superseded', as_of, started_at,
-           as_of, 3, as_of, as_of
-      from mart.build where build_id = 501
-    returning build_id
-  )
+  insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at)
+  overriding system value
+  select 1245, 'open_auction_snapshot', source_release_id, 'open-1245', builder_version, null, 'building', as_of, started_at
+    from mart.build where build_id = 501;
   insert into mart.open_auction_snapshot (build_id, auction_attempt_id, observed_at, observation_id, bid_count)
-  select snapshot_build.build_id, 102, observed.at::timestamptz, 203, observed.count
-    from snapshot_build,
-         (values ('2026-11-30T10:00:00Z', 8), ('2026-11-30T14:00:00Z', 12), ('2026-11-30T14:30:00Z', null), ('2026-11-30T16:00:00Z', 20))
-           as observed(at, count);
+  values (1245, 102, '2026-11-30T10:00:00Z', 203, 8),
+         (1245, 102, '2026-11-30T14:00:00Z', 203, 12),
+         (1245, 102, '2026-11-30T14:30:00Z', 203, null),
+         (1245, 102, '2026-11-30T16:00:00Z', 203, 20);
+  update mart.build set status = 'verified', computed_at = as_of, row_count = 4 where build_id = 1245;
+  update mart.build set status = 'active', activated_at = as_of where build_id = 1245;
 `;
 
 test("마감 전 마지막 참여 수는 마감 뒤 관측과 참여 수가 빈 관측을 건너뛴 가장 나중 관측이다", async () => {
