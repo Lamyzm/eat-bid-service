@@ -64,8 +64,21 @@ export function replayOf(fact: ReplayFacts, firm: FirmReplayRecord | undefined, 
   const rounds = firm?.rounds.get(fact.auctionAttemptId);
   if (fact.floorRate === null || firm === undefined || rounds === undefined) return { state: "none", reason: "not-computed" };
   const modelId = selected ?? selectValueModel(firm.months, kstMonthOf(fact.openedAt)).modelId;
-  const round = rounds.get(modelId) ?? rounds.get("b0");
-  if (round === undefined) return { state: "none", reason: "not-computed" };
+  return replayValueOf(fact, rounds.get(modelId) ?? rounds.get("b0"));
+}
+
+/**
+ * 방식 하나만 본 다시 계산한 값이다(값 방식 집계, #1241). 선정 값(`replayOf`)과 달리 그 방식 줄이 없으면 B0로 물러서지 않고 계산 전이다 —
+ * 방식마다의 숫자가 다른 방식의 값을 섞지 않게 한다. 하한율 규칙은 같다.
+ */
+export function replayModelOf(fact: ReplayFacts, firm: FirmReplayRecord | undefined, modelId: SelectableValueModel): LedgerReplay {
+  if (fact.floorRate !== null && fact.floorRate !== LEARNED_PICK_FLOOR_RATE) return { state: "none", reason: "not-offered" };
+  if (fact.floorRate === null) return { state: "none", reason: "not-computed" };
+  return replayValueOf(fact, firm?.rounds.get(fact.auctionAttemptId)?.get(modelId));
+}
+
+function replayValueOf(fact: ReplayFacts, round: ReplayRoundRecord | undefined): LedgerReplay {
+  if (round === undefined || fact.floorRate === null) return { state: "none", reason: "not-computed" };
   const rate = positionBaseRelativeRate(fact.floorRate, multipleText(round.multipleTenThousandths));
   return {
     state: "value",
@@ -116,7 +129,7 @@ export const REPLAY_NOT_COMPUTED: LedgerReplay = { state: "none", reason: "not-c
 export async function readReplayValues(
   reader: ReplayValueReader | null,
   facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
-): Promise<{ readonly build: ReplayValuesRecord["build"]; readonly values: ReadonlyMap<string, LedgerReplay> }> {
+): Promise<{ readonly build: ReplayValuesRecord["build"]; readonly values: ReadonlyMap<string, LedgerReplay>; readonly read: ReplayValuesRecord }> {
   if (reader === null) throw new ProcurementDependencyUnavailable(new Error("replay value reader is not wired"));
   const offered = facts.filter((fact) => fact.floorRate === LEARNED_PICK_FLOOR_RATE);
   const read: ReplayValuesRecord = offered.length === 0
@@ -125,5 +138,5 @@ export async function readReplayValues(
       supplierPartyIds: [...new Set(offered.map((fact) => fact.supplierPartyId))],
       auctionAttemptIds: [...new Set(offered.map((fact) => fact.auctionAttemptId))],
     });
-  return { build: read.build, values: replayValues(facts, read) };
+  return { build: read.build, values: replayValues(facts, read), read };
 }

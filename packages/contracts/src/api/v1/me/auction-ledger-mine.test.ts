@@ -55,6 +55,18 @@ describe("계정 단위 장부 query(#924)", () => {
     expect(myAuctionLedgerQuerySchema.parse({ include: ["before-opening", "opening-day"] })).toEqual({ include: ["before-opening", "opening-day"] });
   });
 
+  test("하루 조건은 YYYY-MM-DD이고 함께 보낸 달과 같은 달이어야 하며 낙찰 업체 id는 include=winner-party로 부른다(#1242)", () => {
+    expect(myAuctionLedgerQuerySchema.parse({ day: "2026-11-05" })).toEqual({ day: "2026-11-05" });
+    expect(myAuctionLedgerQuerySchema.parse({ month: "2026-11", day: "2026-11-30" })).toEqual({ month: "2026-11", day: "2026-11-30" });
+    const outside = myAuctionLedgerQuerySchema.safeParse({ month: "2026-11", day: "2026-12-01" });
+    expect(outside.success).toBe(false);
+    expect(outside.error?.issues.map((issue) => issue.path.join("."))).toEqual(["day"]);
+    expect(myAuctionLedgerQuerySchema.safeParse({ day: "2026-11" }).success).toBe(false);
+    expect(myAuctionLedgerQuerySchema.parse({ include: ["replay", "winner-party"] })).toEqual({ include: ["replay", "winner-party"] });
+    expect(myAuctionLedgerV1Operations.getMyAuctionLedger.buildPath({ path: undefined, query: { day: "2026-11-05" } }))
+      .toBe("/api/v1/me/auction-ledger?day=2026-11-05");
+  });
+
   test("바뀐 줄은 보낸 회차 요약 build가 있어야 한다", () => {
     expect(myAuctionLedgerArrivalsQuerySchema.safeParse({ month: "2026-11" }).success).toBe(false);
     expect(myAuctionLedgerArrivalsQuerySchema.parse({ sinceBuildId: "40", businessId: "101" })).toEqual({ sinceBuildId: "40", businessId: ["101"] });

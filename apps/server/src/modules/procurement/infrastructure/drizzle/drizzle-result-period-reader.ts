@@ -3,7 +3,8 @@
  *
  * 회차 선택은 결과 장부(`rosterFactsQuery`)와 같다: 업체 투찰이 그 회차 요약 revision 명단에 있고, 격리되지 않았고, 개찰 시각이 창 안이며,
  * 명단을 요약 개찰 시각 등호로 붙인다. 하한 위 최저·업체 수는 같은 식(`validBidColumns`)으로 센다. 다른 점은 셋이다.
- * - 기관 이름·공고 제목·명단 줄 수·낙찰 업체를 읽지 않는다 — 결과 말을 정하는 데 쓰지 않는 화면 칸이다.
+ * - 기관 이름·공고 제목·명단 줄 수를 읽지 않는다 — 결과 말을 정하는 데 쓰지 않는 화면 칸이다. 낙찰 업체 후보는 순위가 물을 때만 읽는다
+ *   (`withWinner`).
  * - 업체 몫(줄 수·최저·하한 위 최저)은 출발점인 업체 투찰 줄에서 바로 센다. 장부는 회차 명단을 다시 훑지만 같은 줄이다(같은 revision·같은
  *   개찰 시각·같은 업체).
  * - eaT 낙찰 결정이 관측된 회차는 명단 전체를 훑지 않는다. 판정이 결정을 먼저 쓰므로(`roundOutcomeOf` 1단계) 하한 위 최저·업체 수를 읽지
@@ -47,13 +48,37 @@ type ResultFactRow = Readonly<{
   own_bid_count: number | string;
   own_lowest_rate: string | null;
   own_lowest_valid_rate: string | null;
+  winner_party_id: string | bigint | null;
 }>;
 
 /** 낙찰 결정이 판정에 쓰일 만큼 관측됐는가다. 행 매핑(`awardDecisionOf`)이 결정으로 읽는 조건과 같아야 한다 — 업체와 낙찰률이 둘 다 있어야 한다. */
 const decided = (award: SQL) => sql`(${award}.supplier_party_id is not null and ${award}.awarded_rate is not null)`;
 
-export function resultFactsQuery(input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] }): SQL {
+/**
+ * 낙찰 업체 후보다 — 장부의 `winnerLateral`과 같은 규칙이다: 관측된 결정의 업체가 먼저이고, 없으면 하한 위 최저를 낸 업체가 하나일 때만이다.
+ * 결정 업체가 있는 회차는 lateral 조건이 바깥 줄만 보고 거짓이 되어 명단을 다시 찾지 않는다. 하한 위 최저(`roster.lowest_valid_rate`)는
+ * 결정이 판정에 쓰일 만큼 관측되지 않은 회차에서만 셌으므로(위 `roster`) 결정 업체가 없는 회차에는 늘 있다.
+ */
+function winnerColumns(withWinner: boolean): { readonly join: SQL; readonly column: SQL } {
+  if (!withWinner) return { join: sql``, column: sql`null::bigint as winner_party_id` };
+  return {
+    join: sql`
+      left join lateral (
+        select case when min(lowest.supplier_party_id) = max(lowest.supplier_party_id) then min(lowest.supplier_party_id) end as supplier_party_id
+          from core.bid_submission lowest
+         where award.supplier_party_id is null
+           and lowest.auction_revision_id = own.auction_revision_id
+           and lowest.opened_at = own.opened_at
+           and ${usableRate(sql`lowest`)}
+           and lowest.bid_rate = roster.lowest_valid_rate
+      ) lowest_winner on true`,
+    column: sql`coalesce(award.supplier_party_id, lowest_winner.supplier_party_id) as winner_party_id`,
+  };
+}
+
+export function resultFactsQuery(input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly withWinner?: boolean }): SQL {
   const parties = sql`${bigintArrayLiteral(input.supplierPartyIds)}::bigint[]`;
+  const winner = winnerColumns(input.withWinner === true);
   return sql`
     with mine as materialized (
       select own_bid.auction_attempt_id, own_bid.auction_revision_id, own_bid.opened_at, own_bid.supplier_party_id, own_bid.bid_rate
@@ -95,7 +120,8 @@ export function resultFactsQuery(input: AuctionLedgerWindow & { readonly supplie
            revision.roster_submission_count is not null as roster_observed,
            roster.lowest_valid_rate::text as lowest_valid_rate, roster.valid_supplier_count, solo_bid.code as solo_bid_code,
            award.supplier_party_id as award_supplier_party_id, award.awarded_rate::text as award_rate,
-           own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate
+           own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate,
+           ${winner.column}
       from own
       join mart.org_round_summary summary
         on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
@@ -111,11 +137,12 @@ export function resultFactsQuery(input: AuctionLedgerWindow & { readonly supplie
            and bid.auction_revision_id = own.auction_revision_id
            and bid.opened_at = own.opened_at
       ) roster on true
+      ${winner.join}
       ${latestSoloBidLateral()}
   `;
 }
 
-function factOf(row: ResultFactRow): LedgerResultFactRecord {
+function factOf(row: ResultFactRow, withWinner: boolean): LedgerResultFactRecord {
   const openedAt = postgresInstant(row.opened_at);
   if (openedAt === null) throw new TypeError("결과 기간 집계의 opened_at이 비어 있다");
   return {
@@ -134,15 +161,17 @@ function factOf(row: ResultFactRow): LedgerResultFactRecord {
     ownBidCount: Number(row.own_bid_count),
     ownLowestRate: observedBidRateValue(row.own_lowest_rate),
     ownLowestValidRate: observedBidRateValue(row.own_lowest_valid_rate),
+    ...(withWinner ? { winnerPartyId: row.winner_party_id === null ? null : bigintValue(row.winner_party_id) } : {}),
   };
 }
 
 export class DrizzleResultPeriodReader implements ResultPeriodReader {
   async findRosterResultFacts(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] },
+    input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly withWinner?: boolean },
   ): Promise<readonly LedgerResultFactRecord[]> {
     if (input.supplierPartyIds.length === 0) return [];
-    return (await rowsOf<ResultFactRow>(snapshot, resultFactsQuery(input))).map(factOf);
+    const withWinner = input.withWinner === true;
+    return (await rowsOf<ResultFactRow>(snapshot, resultFactsQuery(input))).map((row) => factOf(row, withWinner));
   }
 }
