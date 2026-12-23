@@ -48,7 +48,7 @@ export function readerOf(snapshot: Partial<NationalBoardSnapshot>): NationalBoar
       builds: { notices: null, results: null },
       regionCodes: unexpected("regionCodes"),
       regionCounts: unexpected("regionCounts"),
-      firstOpeningDay: unexpected("firstOpeningDay"),
+      nextOpening: unexpected("nextOpening"),
       feedPage: unexpected("feedPage"),
       feedGroup: unexpected("feedGroup"),
       ...snapshot,

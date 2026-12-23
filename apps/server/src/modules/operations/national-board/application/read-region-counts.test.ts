@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { fixedClock, type Temporal } from "@eatbid/domain";
+import { fixedClock } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import { NOW, TODAY_START, TOMORROW_START, counts, readerOf, sido, sigungu } from "../testing/national-board-records";
-import type { RegionCountRecord } from "./national-board-reader";
+import type { NationalBoardSnapshot, RegionCountRecord } from "./national-board-reader";
 import { NationalBoardUnavailable } from "./national-day";
 import { ReadNationalRegionCounts, regionCountTable } from "./read-region-counts";
 
@@ -47,14 +47,14 @@ describe("전국 현황판 지역 건수 표", () => {
 });
 
 describe("전국 현황판 지역 건수 읽기", () => {
-  const execute = (rows: readonly RegionCountRecord[], firstOpeningDay?: (from: Temporal.Instant, until: Temporal.Instant) => Promise<{ dayStart: Temporal.Instant; openings: number } | null>) =>
+  const execute = (rows: readonly RegionCountRecord[], nextOpening?: NationalBoardSnapshot["nextOpening"]) =>
     Effect.runPromise(new ReadNationalRegionCounts(readerOf({
       regionCodes: async () => CODES,
       regionCounts: async (window) => {
         expect([window.from.toString(), window.until.toString()]).toEqual([TODAY_START.toString(), TOMORROW_START.toString()]);
         return rows;
       },
-      ...(firstOpeningDay === undefined ? {} : { firstOpeningDay }),
+      ...(nextOpening === undefined ? {} : { nextOpening }),
     }), fixedClock(NOW)).execute());
 
   test("오늘 개찰이 있으면 다음 개찰일을 찾지 않는다", async () => {
@@ -64,18 +64,15 @@ describe("전국 현황판 지역 건수 읽기", () => {
     expect(regions.nextOpening).toBeNull();
   });
 
-  test("오늘 개찰이 없으면 내일부터 14일 안에서 다음 개찰일을 찾고, 취소 공고만 있는 날은 다음 개찰일로 말하지 않는다", async () => {
+  test("오늘 개찰이 없으면 내일부터 14일 안에서 다음 개찰일을 찾는다", async () => {
     const asked: string[][] = [];
-    const firstDay = (openings: number) => async (from: Temporal.Instant, until: Temporal.Instant) => {
+    const next = (await execute([row(1, 1001, counts(1, 1))], async (from, until) => {
       asked.push([from.toString(), until.toString()]);
-      return { dayStart: TOMORROW_START, openings };
-    };
-
-    const next = (await execute([row(1, 1001, counts(1, 1))], firstDay(7))).nextOpening;
+      return { dayStart: TOMORROW_START, openings: 7 };
+    })).nextOpening;
     expect([String(next?.day), next?.openings]).toEqual(["2026-12-25", 7]);
-    expect((await execute([], firstDay(0))).nextOpening).toBeNull();
     expect((await execute([], async () => null)).nextOpening).toBeNull();
-    expect(asked[0]).toEqual(["2026-12-24T15:00:00Z", "2027-01-07T15:00:00Z"]);
+    expect(asked).toEqual([["2026-12-24T15:00:00Z", "2027-01-07T15:00:00Z"]]);
   });
 
   test("저장소를 읽지 못하면 빈 건수로 답하지 않고 503 실패다", async () => {

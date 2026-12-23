@@ -20,7 +20,7 @@ interface NoticeSeed {
 }
 
 /**
- * 오늘 새 공고 8건이다. 709는 어제 보인 공고라 오늘 줄이 아니다. 708은 공고지역 시도가 부산인데 시군구는 창원이다 — 원천의 부모 관계로는 부산에 속하지
+ * 오늘 새 공고 8건이다. 709는 어제 보인 공고라 오늘 줄이 아니다. 708은 공고지역 시도가 부산인데 시군구는 창원이다 — 지금의 부모 관계로는 부산에 속하지
  * 않는다.
  */
 const NOTICES: readonly NoticeSeed[] = [
@@ -38,7 +38,9 @@ const NOTICES: readonly NoticeSeed[] = [
 interface RoundSeed {
   readonly id: number;
   readonly openedAt: string;
+  /** 명단이 처음 보인 시각이다. 명단이 있어도 모를 수 있다. */
   readonly arrivedAt: string | null;
+  readonly listCount: number | null;
   readonly sido: number;
   readonly sigungu: number;
   readonly status?: string;
@@ -46,14 +48,16 @@ interface RoundSeed {
 }
 
 /**
- * 결과는 721(오늘 개찰)과 722(어제 개찰, 결과는 오늘) 둘이다. 오늘 개찰은 721과 723(오후, 결과 전) 둘이고, 724는 격리, 725는 취소라 세지 않는다.
+ * 결과는 721(오늘 개찰)과 722(어제 개찰, 결과는 오늘) 둘이다. 오늘 개찰은 721, 723(오후, 결과 전), 726 셋이고, 724는 격리, 725는 취소라 세지 않는다.
+ * 726은 명단을 가진 채 mart에 처음 들어와 처음 보인 시각을 모르는 회차다. 결과가 나온 개찰로는 세고, 오늘 들어온 결과로는 세지 않는다.
  */
 const ROUNDS: readonly RoundSeed[] = [
-  { id: 721, openedAt: "2026-12-14T01:00:00Z", arrivedAt: ARRIVED.both, sido: REGION.gyeongnam, sigungu: REGION.gimhae },
-  { id: 722, openedAt: "2026-12-13T05:00:00Z", arrivedAt: ARRIVED.last, sido: REGION.busan, sigungu: REGION.busanjin },
-  { id: 723, openedAt: "2026-12-14T05:00:00Z", arrivedAt: null, sido: REGION.gyeongnam, sigungu: REGION.changwon },
-  { id: 724, openedAt: "2026-12-14T01:00:00Z", arrivedAt: ARRIVED.last, sido: REGION.gyeongnam, sigungu: REGION.changwon, quarantine: "opening-gap-over-45-days" },
-  { id: 725, openedAt: "2026-12-14T01:00:00Z", arrivedAt: null, sido: REGION.gyeongnam, sigungu: REGION.gimhae, status: "공고취소" },
+  { id: 721, openedAt: "2026-12-14T01:00:00Z", arrivedAt: ARRIVED.both, listCount: 39, sido: REGION.gyeongnam, sigungu: REGION.gimhae },
+  { id: 722, openedAt: "2026-12-13T05:00:00Z", arrivedAt: ARRIVED.last, listCount: 39, sido: REGION.busan, sigungu: REGION.busanjin },
+  { id: 723, openedAt: "2026-12-14T05:00:00Z", arrivedAt: null, listCount: null, sido: REGION.gyeongnam, sigungu: REGION.changwon },
+  { id: 724, openedAt: "2026-12-14T01:00:00Z", arrivedAt: ARRIVED.last, listCount: 39, sido: REGION.gyeongnam, sigungu: REGION.changwon, quarantine: "opening-gap-over-45-days" },
+  { id: 725, openedAt: "2026-12-14T01:00:00Z", arrivedAt: null, listCount: null, sido: REGION.gyeongnam, sigungu: REGION.gimhae, status: "공고취소" },
+  { id: 726, openedAt: "2026-12-14T02:00:00Z", arrivedAt: null, listCount: 12, sido: REGION.busan, sigungu: REGION.busanjin },
 ];
 
 const RUN_ID = "00000000-0000-4000-8000-000000000001";
@@ -108,12 +112,13 @@ async function seedRegions(owner: TestSql): Promise<void> {
     values (${REGION.gyeongnam}, '경남', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID}), (${REGION.busan}, '부산', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID}),
            (${REGION.gimhae}, '김해시', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID}), (${REGION.changwon}, '창원시', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID}),
            (${REGION.busanjin}, '부산진구', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID});
-    -- 김해의 부모 관계는 두 번 관측했다. 타일은 하나여야 한다.
+    -- 김해의 부모 관계는 두 번 관측했고, 창원은 부산에서 경남으로 옮긴 것으로 심었다. 타일은 지금 시도에 하나씩이어야 한다.
     insert into core.code_mapping (from_code_value_id, to_code_value_id, relation, valid_from, evidence_observation_id, status)
     values ${[
     parent(REGION.gimhae, REGION.gyeongnam, "2012-06-30T15:00:00Z"),
     parent(REGION.gimhae, REGION.gyeongnam, "2020-06-30T15:00:00Z"),
-    parent(REGION.changwon, REGION.gyeongnam, "2012-06-30T15:00:00Z"),
+    parent(REGION.changwon, REGION.busan, "2012-06-30T15:00:00Z"),
+    parent(REGION.changwon, REGION.gyeongnam, "2020-06-30T15:00:00Z"),
     parent(REGION.retired, REGION.gyeongnam, "2012-06-30T15:00:00Z"),
     parent(REGION.busanjin, REGION.busan, "2012-06-30T15:00:00Z"),
   ].join(", ")},
@@ -152,7 +157,7 @@ export async function seedNationalBoard(owner: TestSql): Promise<{ readonly noti
          awarded_bid_rate, list_count, winner_supplier_party_id, lineage_status, region_sido_code_value_id, region_sigungu_code_value_id,
          result_visible_at, quarantine_reason)
       values (${results}::bigint, ${round.id}, ${round.id + 9100}, 41, '2026-12-10T00:00:00Z', ${round.openedAt}::timestamptz, 90.000, 6924920.00, 'KRW',
-        ${round.arrivedAt === null ? null : "90.0520"}, ${round.arrivedAt === null ? null : 39}, ${round.arrivedAt === null ? null : 77}, 'observed',
+        ${round.listCount === null ? null : "90.0520"}, ${round.listCount}, ${round.listCount === null ? null : 77}, 'observed',
         ${round.sido}, ${round.sigungu}, ${round.arrivedAt}::timestamptz, ${round.quarantine ?? null})`;
   }
   return { notices, results };

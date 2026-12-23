@@ -16,7 +16,7 @@ import { dayRowCtes } from "./intake-today-day-rows-sql";
 import { codeJson, shapeKeysJson } from "./intake-today-sql";
 
 /** eaT 공고 상태 이름 가운데 취소다. 열린 공고 목록이 같은 글자로 취소를 가린다(`open-auction-queries.ts`). */
-const CANCELLED_STATUS_NAME = "공고취소";
+export const CANCELLED_STATUS_NAME = "공고취소";
 
 function instant(value: Temporal.Instant): SQL {
   return sql`${value.toString()}::timestamptz`;
@@ -109,12 +109,15 @@ export function intakeFirstOpeningDayQuery(input: { readonly buildId: bigint; re
 
 /**
  * 하루(`[dayStart, dayEnd)`) 개찰하는 공고 줄이다. 공고마다 최신 개정본 한 줄이고, 취소 공고(최신 개정본의 eaT 상태 이름이 `공고취소`)와 격리된
- * 회차는 뺀다. `opened`는 결과(명단)가 화면에 나온 공고다. 개찰 예정 수와 전국 현황판이 같은 줄을 센다.
+ * 회차는 뺀다. 개찰 예정 수와 전국 현황판이 같은 줄을 센다.
+ *
+ * `opened`는 명단이 있는 공고다. 처음 보인 시각(`result_visible_at`)으로 판정하지 않는다 — 명단을 가진 채 mart에 처음 들어온 회차는 그 시각을 몰라
+ * null이다. 아무도 넣지 않은 유찰은 명단이 없어 들지 않는다.
  */
 export function openingRowsSql(input: { readonly buildId: bigint; readonly dayStart: Temporal.Instant; readonly dayEnd: Temporal.Instant }): SQL {
   return sql`
       select summary.region_sido_code_value_id as sido_id, summary.region_sigungu_code_value_id as sigungu_id,
-             summary.result_visible_at is not null as opened
+             summary.list_count is not null as opened
         from mart.org_round_summary summary
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
        where summary.build_id = ${input.buildId}::bigint

@@ -89,14 +89,13 @@ export class ReadNationalRegionCounts {
       const table = regionCountTable(await snapshot.regionCodes(window.asOf), await snapshot.regionCounts(window));
       // 전국 개찰 예정 수(`getIntakeOpenings`)와 같은 창이다. 오늘은 이미 세었으므로 내일부터 본다.
       const lookahead = window.from.add({ hours: 24 * (INTAKE_OPENINGS_LOOKAHEAD_DAYS + 1) });
-      const next = table.totals.openings > 0 ? null : await snapshot.firstOpeningDay(window.until, lookahead);
+      const next = table.totals.openings > 0 ? null : await snapshot.nextOpening(window.until, lookahead);
       return {
         ...table,
         day,
         window,
         builds: snapshot.builds,
-        // 취소 공고만 있는 날은 0건으로 온다. 0건인 개찰일을 다음 개찰일이라 부르지 않는다.
-        nextOpening: next === null || next.openings === 0 ? null : { day: kstDateOf(next.dayStart), openings: next.openings },
+        nextOpening: next === null ? null : { day: kstDateOf(next.dayStart), openings: next.openings },
       };
     }));
   }

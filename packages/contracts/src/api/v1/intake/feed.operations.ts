@@ -5,9 +5,15 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation } from "../../operation";
-import { sigunguFilterSchema } from "../auctions/list-open-auctions.query";
 import { intakeFeedV1ResponseSchema } from "./feed.response";
+import { intakeRegionMaxSigungus } from "./regions.response";
 import { intakeTodayKindSchema } from "./today.response";
+
+/** query string은 값 하나와 여럿을 구분하지 못해 파싱 직전에 배열로 편다. 지역 건수 응답이 싣는 시군구는 모두 고를 수 있다. */
+const intakeFeedSigunguSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(positiveBigintTextSchema).min(1).max(intakeRegionMaxSigungus),
+);
 
 type IntakeFeedRuleQuery = { kind?: string; sido?: string; sigungu?: readonly string[]; before?: string; group?: string; after?: string };
 
@@ -32,7 +38,7 @@ function intakeFeedRule<Query extends IntakeFeedRuleQuery>(ctx: z.core.ParsePayl
 export const intakeFeedQuerySchema = z.strictObject({
   kind: intakeTodayKindSchema.optional(),
   sido: positiveBigintTextSchema.optional(),
-  sigungu: sigunguFilterSchema.optional(),
+  sigungu: intakeFeedSigunguSchema.optional(),
   before: instantTextSchema.optional(),
   group: instantTextSchema.optional(),
   after: positiveBigintTextSchema.optional(),

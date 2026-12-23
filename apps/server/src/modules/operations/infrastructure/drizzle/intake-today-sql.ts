@@ -199,7 +199,7 @@ export function pageDetailSql(kind: IntakeTodayKind, buildId: bigint, page: SQL)
         ${detailColumns(kind, buildId)}`;
 }
 
-/** `pageDetailSql` 한 줄의 공고 사실을 `json_build_object`에 넣을 이름·값 쌍으로 낸다. 읽는 쪽은 `intakeFactsOf`다. */
+/** `pageDetailSql` 한 줄의 공고 사실을 `json_build_object`에 넣을 이름·값 쌍으로 낸다. 읽는 쪽은 `intakeNoticeFactsOf`·`intakeResultFactsOf`다. */
 export function rowFactsJsonEntries(row: SQL): SQL {
   return sql`
                       'auction_attempt_id', ${row}.auction_attempt_id::text,

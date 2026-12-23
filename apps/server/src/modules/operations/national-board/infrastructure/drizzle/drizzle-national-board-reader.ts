@@ -6,17 +6,17 @@
 import { Temporal } from "@eatbid/domain";
 import type { SQL } from "drizzle-orm";
 
-import type { IntakeNoticeFacts, IntakeResultFacts, IntakeTodayWindow } from "../../../application/intake-today-reader";
+import type { IntakeTodayWindow } from "../../../application/intake-today-reader";
 import {
   activeIntakeBuild,
   intakeCodeOf,
-  intakeFactsOf,
+  intakeNoticeFactsOf,
+  intakeResultFactsOf,
   singleRow,
   type IntakeCodeJson,
   type IntakeFactsJson,
   type IntakeTodayDatabase,
 } from "../../../infrastructure/drizzle/drizzle-intake-today-reader";
-import { intakeFirstOpeningDayQuery } from "../../../infrastructure/drizzle/intake-national-sql";
 import type {
   FeedFilter,
   FeedGroupPick,
@@ -31,7 +31,7 @@ import type {
   SidoCodeRecord,
 } from "../../application/national-board-reader";
 import { feedGroupQuery, feedPageQuery } from "./national-feed-sql";
-import { openingCountQuery, regionCodesQuery, regionCountsQuery, type ActiveLane } from "./region-counts-sql";
+import { nextOpeningDayQuery, openingCountQuery, regionCodesQuery, regionCountsQuery, type ActiveLane } from "./region-counts-sql";
 
 type Execute = Pick<IntakeTodayDatabase, "execute">;
 
@@ -69,10 +69,12 @@ function regionCount(row: CountRow): RegionCountRecord {
 
 function feedGroup(json: FeedRow["groups"][number]): FeedGroupRecord {
   const base = { arrivedAt: Temporal.Instant.from(json.arrived_at), count: json.count };
-  const facts = json.rows.map((row) => intakeFactsOf(json.kind, row));
-  return json.kind === "notices"
-    ? { ...base, kind: "notices", rows: facts.filter((row): row is IntakeNoticeFacts => row.kind === "notices") }
-    : { ...base, kind: "results", rows: facts.filter((row): row is IntakeResultFacts => row.kind === "results") };
+  switch (json.kind) {
+    case "notices":
+      return { ...base, kind: json.kind, rows: json.rows.map(intakeNoticeFactsOf) };
+    case "results":
+      return { ...base, kind: json.kind, rows: json.rows.map(intakeResultFactsOf) };
+  }
 }
 
 class DrizzleNationalBoardSnapshot implements NationalBoardSnapshot {
@@ -88,10 +90,10 @@ class DrizzleNationalBoardSnapshot implements NationalBoardSnapshot {
     return lanes.length === 0 ? [] : (await this.read<CountRow>(regionCountsQuery(lanes, window))).map(regionCount);
   }
 
-  async firstOpeningDay(from: Temporal.Instant, until: Temporal.Instant) {
+  async nextOpening(from: Temporal.Instant, until: Temporal.Instant) {
     const buildId = this.builds.results?.buildId;
     if (buildId === undefined) return null;
-    const [first] = await this.read<{ day_start: string }>(intakeFirstOpeningDayQuery({ buildId, from, until }));
+    const [first] = await this.read<{ day_start: string }>(nextOpeningDayQuery({ buildId, from, until }));
     if (first === undefined) return null;
     const dayStart = Temporal.Instant.from(first.day_start);
     // KST에는 일광 절약 시간이 없어 하루는 늘 24시간이다.

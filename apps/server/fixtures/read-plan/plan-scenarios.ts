@@ -1021,7 +1021,7 @@ export const planScenarios: readonly PlanScenario[] = [
       const picked = { kind: null, sidoId: samples.sidoCodeValueId, sigunguIds: [samples.sigunguCodeValueId] };
       await snapshot.regionCodes(samples.anchor);
       await snapshot.regionCounts(window);
-      await snapshot.firstOpeningDay(window.from, window.from.add({ hours: 24 * 15 }));
+      await snapshot.nextOpening(window.from, window.from.add({ hours: 24 * 15 }));
       await snapshot.feedPage(window, everything, page);
       await snapshot.feedPage(window, picked, { ...page, before: samples.anchor });
       await snapshot.feedGroup(window, { ...everything, kind: "results" }, { kind: "results", arrivedAt: samples.anchor, after: samples.auctionAttemptId, rows: 200 });

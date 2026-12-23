@@ -14,10 +14,11 @@ import { sidoShapeKeySchema } from "../analysis/areas/area-national.response";
 /**
  * 한 지역의 오늘(KST) 건수 넷이다. 갈래마다 세는 대상이 다르다.
  *
- * - `notices`: 오늘 처음 보인 공고다. 오늘 수집의 새 공고 갈래(`listTodayIntake kind=notices`)와 같은 줄이다.
+ * - `notices`: 오늘 처음 보인 공고다. 오늘 수집의 새 공고 갈래(`listTodayIntake kind=notices`)와 같은 줄이라, 그 뒤 취소된 공고도 센다.
  * - `results`: 명단이 오늘 처음 보인 결과다(`listTodayIntake kind=results`와 같은 줄). 어제 개찰했어도 오늘 나왔으면 센다.
  * - `openings`: 오늘 개찰하는 공고다(`getIntakeOpenings`와 같은 줄, 취소 공고 제외).
- * - `opened`: `openings` 가운데 결과가 나온 공고다. `results`와 다른 수다 — 진행 막대는 `opened / openings`다.
+ * - `opened`: `openings` 가운데 명단이 있는 공고다. 아무도 넣지 않은 유찰은 명단이 없어 들지 않는다. `results`와 다른 수다 — 진행 막대는
+ *   `opened / openings`다.
  */
 export const intakeRegionCountsSchema = z.strictObject({
   notices: nonNegativeCountSchema,
@@ -26,6 +27,9 @@ export const intakeRegionCountsSchema = z.strictObject({
   opened: nonNegativeCountSchema,
 }).meta({ id: "IntakeRegionCounts" });
 export type IntakeRegionCounts = z.infer<typeof intakeRegionCountsSchema>;
+
+/** 시도 하나에 싣는 시군구 수의 상한이다. 목록에서 고를 수 있는 시군구 수도 같다. */
+export const intakeRegionMaxSigungus = 64;
 
 /** 시군구 하나다. 오늘 소식이 0건인 시군구도 싣는다 — 타일은 자리를 비우지 않고 0건으로 그린다. */
 export const intakeRegionSigunguSchema = z.strictObject({
@@ -42,7 +46,7 @@ export const intakeRegionSidoSchema = z.strictObject({
   sido: codeReferenceSchema,
   shapeKeys: z.array(sidoShapeKeySchema).max(4),
   counts: intakeRegionCountsSchema,
-  sigungus: z.array(intakeRegionSigunguSchema).max(64),
+  sigungus: z.array(intakeRegionSigunguSchema).max(intakeRegionMaxSigungus),
   unknownSigungu: intakeRegionCountsSchema,
 }).meta({ id: "IntakeRegionSido" });
 export type IntakeRegionSido = z.infer<typeof intakeRegionSidoSchema>;
@@ -63,7 +67,8 @@ export const intakeNationalMetaSchema = z.strictObject({
  *   `unknownRegion`으로 남긴다(화면 `지역 미표시`, AGENTS 3).
  * - `sidos`는 활성 시도 전부다(0건 포함). eaT가 그만 쓴다고 말한 시도·시군구 코드는 오늘 소식이 있을 때만 싣는다. 순서는 시도 코드값
  *   id다 — 화면이 건수로 차례를 다시 정한다.
- * - `nextOpening`은 오늘 개찰이 없을 때만 있는 다음 개찰일과 그날 공고 수다(14일 안, `getIntakeOpenings`와 같은 창). 없으면 null이다.
+ * - `nextOpening`은 오늘 개찰이 없을 때만 있는 다음 개찰일과 그날 공고 수다(14일 안, `getIntakeOpenings`와 같은 창). 취소 공고만 있는 날은
+ *   건너뛴다. 없으면 null이다.
  */
 export const intakeRegionsV1ResponseSchema = z.strictObject({
   totals: intakeRegionCountsSchema,

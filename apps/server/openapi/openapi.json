@@ -30933,7 +30933,7 @@
               "items": {
                 "$ref": "#/components/schemas/PositiveBigintText"
               },
-              "maxItems": 31,
+              "maxItems": 64,
               "minItems": 1,
               "type": "array"
             }

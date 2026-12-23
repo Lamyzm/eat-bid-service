@@ -84,8 +84,8 @@ export interface NationalBoardSnapshot {
   readonly builds: NationalBuilds;
   regionCodes(asOf: Temporal.Instant): Promise<readonly SidoCodeRecord[]>;
   regionCounts(window: IntakeTodayWindow): Promise<readonly RegionCountRecord[]>;
-  /** `[from, until)`에서 개찰이 있는 첫 KST 날의 0시와 그날 공고 수다. 없으면 null이다. */
-  firstOpeningDay(from: Temporal.Instant, until: Temporal.Instant): Promise<{ readonly dayStart: Temporal.Instant; readonly openings: number } | null>;
+  /** `[from, until)`에서 취소되지 않은 개찰이 있는 첫 KST 날의 0시와 그날 공고 수다. 없으면 null이다. */
+  nextOpening(from: Temporal.Instant, until: Temporal.Instant): Promise<{ readonly dayStart: Temporal.Instant; readonly openings: number } | null>;
   feedPage(window: IntakeTodayWindow, filter: FeedFilter, pick: FeedPagePick): Promise<FeedRecord>;
   /** 묶음이 사라졌으면 `groups`가 빈다. */
   feedGroup(window: IntakeTodayWindow, filter: FeedFilter, pick: FeedGroupPick): Promise<FeedRecord>;

@@ -4,6 +4,7 @@ import { operationBudgets } from "../../../operations/operation-budgets";
 import { publicHttpOperationRegistry } from "../../registry";
 import { intakeFeedQuerySchema, intakeFeedV1Operations } from "./feed.operations";
 import { intakeFeedV1ResponseSchema } from "./feed.response";
+import { intakeRegionMaxSigungus } from "./regions.response";
 
 const operation = intakeFeedV1Operations.listIntakeFeed;
 const lineage = {
@@ -54,6 +55,10 @@ describe("listIntakeFeed operation 계약(#1182)", () => {
     expect(intakeFeedQuerySchema.parse({ sido: "11", sigungu: "531" }).sigungu).toEqual(["531"]);
     expect(intakeFeedQuerySchema.parse({ sido: "11", sigungu: ["531", "532"] }).sigungu).toEqual(["531", "532"]);
     expect(messagesOf({ sigungu: ["531"] })).toEqual(["시군구는 시도와 함께 고릅니다."]);
+    // 지역 건수 응답이 한 시도에 싣는 시군구는 모두 고를 수 있다.
+    const codes = Array.from({ length: intakeRegionMaxSigungus + 1 }, (_, index) => String(index + 1));
+    expect(intakeFeedQuerySchema.safeParse({ sido: "11", sigungu: codes.slice(1) }).success).toBe(true);
+    expect(intakeFeedQuerySchema.safeParse({ sido: "11", sigungu: codes }).success).toBe(false);
   });
 
   test("묶음 하나를 읽을 때는 갈래가 있어야 하고 다음 쪽 읽기와 섞지 않는다", () => {

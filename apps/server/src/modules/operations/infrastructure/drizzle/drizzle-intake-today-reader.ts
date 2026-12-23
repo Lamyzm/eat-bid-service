@@ -130,9 +130,9 @@ function optionalInstant(value: string | null) {
   return value === null ? null : instantOf(value);
 }
 
-/** 공고 사실 한 줄을 도메인 값으로 닫는다. 어느 회차·묶음에 붙는지는 부르는 쪽이 덧붙인다. */
-export function intakeFactsOf(kind: IntakeTodayKind, json: IntakeFactsJson): IntakeNoticeFacts | IntakeResultFacts {
-  const base = {
+/** 두 갈래가 함께 갖는 공고 사실이다. */
+function sharedFactsOf(json: IntakeFactsJson) {
+  return {
     auctionAttemptId: identifier(json.auction_attempt_id),
     organization: json.organization_id === null
       ? null
@@ -146,12 +146,18 @@ export function intakeFactsOf(kind: IntakeTodayKind, json: IntakeFactsJson): Int
     floorRate: bidRateValue(json.floor_rate),
     itemLabel: observedLabel(json.item_label),
   };
-  if (kind === "notices") {
-    return { ...base, kind, closesAt: optionalInstant(json.closes_at), opensAt: optionalInstant(json.opens_at) };
-  }
+}
+
+/** 새 공고 한 줄의 사실을 도메인 값으로 닫는다. 어느 회차·묶음에 붙는지는 부르는 쪽이 덧붙인다. */
+export function intakeNoticeFactsOf(json: IntakeFactsJson): IntakeNoticeFacts {
+  return { ...sharedFactsOf(json), kind: "notices", closesAt: optionalInstant(json.closes_at), opensAt: optionalInstant(json.opens_at) };
+}
+
+/** 결과 한 줄의 사실이다. */
+export function intakeResultFactsOf(json: IntakeFactsJson): IntakeResultFacts {
   return {
-    ...base,
-    kind,
+    ...sharedFactsOf(json),
+    kind: "results",
     openedAt: optionalInstant(json.opened_at),
     winner: json.winner_party_id === null
       ? null
@@ -162,7 +168,8 @@ export function intakeFactsOf(kind: IntakeTodayKind, json: IntakeFactsJson): Int
 }
 
 function rowOf(kind: IntakeTodayKind, json: RowJson): IntakeTodayRowRecord {
-  return { ...intakeFactsOf(kind, json), runId: json.run_id, runRowCount: json.run_row_count, arrivedAt: instantOf(json.arrived_at) };
+  const facts = kind === "notices" ? intakeNoticeFactsOf(json) : intakeResultFactsOf(json);
+  return { ...facts, runId: json.run_id, runRowCount: json.run_row_count, arrivedAt: instantOf(json.arrived_at) };
 }
 
 /** 갈래가 읽는 mart의 활성 build 계보다. 전국 현황판도 같은 build를 읽는다. */
