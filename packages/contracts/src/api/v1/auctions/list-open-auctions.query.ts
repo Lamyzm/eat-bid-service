@@ -84,8 +84,10 @@ export const itemsFilterSchema = z.preprocess(
  *
  * `eligibilityArea`는 **참가제한지역**이며 위와 다른 체계다. 학교가 어디 있는지가 아니라 공고가 누구의
  * 참가를 허용하는지를 보는 축이라, 두 필터는 서로를 대체하지 않고 같은 요청에서 함께 걸릴 수 있다
- * (PDR-0001, ADR 0048). 고른 코드 하나가 만드는 매칭 집합은 `{그 코드, 그 코드의 시도 전체 코드}`이며
- * 그 확장은 서버가 한다 — 화면이 전국을 받아 client에서 자르지 않는다.
+ * (PDR-0001, ADR 0048). **서버는 고른 코드를 넓히지 않는다** — 보낸 코드 집합이 곧 매칭 집합이다. `김해시`를 고르면
+ * `경남 전체`가 함께 켜지는 계층은 화면이 선택 시점에 보이게 하고 사용자가 뺄 수 있다(ADR 0048 결정 2, 질의 시점 확장은 기각).
+ * 거르는 일은 서버가 한다 — 화면이 전국을 받아 client에서 자르지 않는다. 참가제한지역을 관측하지 못한 공고는 기본으로 남고
+ * `eligibilityUnknown=exclude`를 보낸 요청에서만 빠진다(ADR 0048 결정 3).
  *
  * 품목은 아직 code scheme이 없어 관측 라벨 완전일치다(EAT-39 판정 B). 조각 여럿을 term으로 바꾸는
  * 것은 EAT-66이 소유하므로 여기서 배열로 넓히지 않는다.
@@ -133,6 +135,51 @@ export const searchTextSchema = z.string().trim().min(1).max(64);
  */
 export const organizationFilterSchema = positiveBigintTextSchema;
 
+/**
+ * 하한율 거름이다(넣을 공고 펼침판, #1246). 값은 eatbid가 다루는 두 하한율뿐이라 enum이다. 하한율을 관측하지 못한 공고는 어느 쪽을 골라도
+ * 남는다 — 하한율은 상세 수집에서만 오므로 수집이 밀린 날 공고가 흔적 없이 사라지지 않게 한다(넣을 공고의 하한율 거름과 같은 규칙). 요약의
+ * `facets.floorRates` 수도 같은 규칙으로 센다.
+ */
+export const openAuctionFloorRateFilterSchema = z.enum(["90", "88"]);
+
+/**
+ * 게시 종류 거름이다(`eat:announcement-change-kind`). `rebid`는 재입찰(`ANNOUNCEMENT_REBID_CODE`), `amended`는 변경공고
+ * (`ANNOUNCEMENT_AMENDED_CODE`)다. 게시 종류를 관측하지 못한 공고는 어느 쪽에도 들지 않는다(AGENTS 3).
+ */
+export const announcementChangeKindFilterSchema = z.enum(["rebid", "amended"]);
+
+/** 마감 시각의 KST 시(0~23)다. `closesOn`과 함께만 뜻이 있다 — 날짜 없이 시만 고르면 어느 날의 시인지 말하지 않는다. */
+export const closesHourSchema = z.coerce.number().int().min(0).max(23);
+
+/** 참가제한지역을 관측하지 못한 공고를 뺀다(ADR 0048 결정 3 갱신, #1246). 참가제한지역 거름이 없으면 아무 일도 하지 않는다. */
+export const eligibilityUnknownFilterSchema = z.literal("exclude");
+
+/**
+ * 찾기 방식이다. `words`면 검색어를 빈칸으로 나눈 낱말이 **모두** 제목·기관 이름·공고번호 가운데 어딘가에 들어 있어야 맞는다(`김해 제일`로
+ * `김해제일고`). 보내지 않으면 지금처럼 검색어 통째 부분일치다.
+ */
+export const searchMatchSchema = z.literal("words");
+
+/** 줄에 덧붙일 칸이다. `opens-at`은 개찰 예정 시각(`opensAt`)이다. 한 값도 배열로 편다. */
+export const OPEN_AUCTION_LIST_INCLUDES = ["opens-at"] as const;
+export const openAuctionListIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(OPEN_AUCTION_LIST_INCLUDES)).min(1).max(OPEN_AUCTION_LIST_INCLUDES.length),
+);
+
+type OpenAuctionNarrowingQuery = { closesOn?: string; closesHour?: number; q?: string; qMatch?: string };
+
+/** 시는 날짜와 함께, 낱말 찾기는 검색어와 함께만 보낸다. 짝 없이 오면 무엇을 골랐는지 응답이 말하지 못해 400이다. */
+export function openAuctionNarrowingRule<Query extends OpenAuctionNarrowingQuery>(ctx: z.core.ParsePayload<Query>): void {
+  const { closesOn, closesHour, q, qMatch } = ctx.value;
+  if (closesHour !== undefined && closesOn === undefined) {
+    ctx.issues.push({ code: "custom", message: "마감 시는 마감 날짜와 함께 고릅니다.", input: ctx.value, path: ["closesHour"] });
+  }
+  if (qMatch !== undefined && q === undefined) {
+    ctx.issues.push({ code: "custom", message: "찾기 방식은 검색어와 함께 보냅니다.", input: ctx.value, path: ["qMatch"] });
+  }
+}
+
 export const openAuctionListQuerySchema = z.strictObject({
   state: openAuctionStateSchema.default("open"),
   organization: organizationFilterSchema.optional(),
@@ -150,11 +197,18 @@ export const openAuctionListQuerySchema = z.strictObject({
   // 통화는 계약이 KRW 하나이므로 봉투 없이 금액 문자열만 받고 서버가 numeric 비교로 닫는다.
   baseAmountMin: canonicalMoneyAmountSchema.optional(),
   baseAmountMax: canonicalMoneyAmountSchema.optional(),
+  // 넣을 공고 펼침판의 opt-in 거름과 칸이다(#1246). 보내지 않으면 응답은 그대로다.
+  floorRate: openAuctionFloorRateFilterSchema.optional(),
+  changeKind: announcementChangeKindFilterSchema.optional(),
+  closesHour: closesHourSchema.optional(),
+  eligibilityUnknown: eligibilityUnknownFilterSchema.optional(),
+  qMatch: searchMatchSchema.optional(),
+  include: openAuctionListIncludeSchema.optional(),
   cursor: positiveBigintTextSchema.optional(),
   // 상한 200은 성수기 실측에서 나왔다. 시도 하나가 1,932행이라 한 응답에 다 실을 수 없고, 사용자의
   // 기본 조건(김해 축산)은 성수기에도 62행이라 한 판에 들어간다. 더보기를 두지 않으므로 화면은 넘는
   // 수를 `N건 중 200건`으로 적고 날짜·지역·검색이 좁히는 길이 된다.
   limit: z.coerce.number().int().min(1).max(MAX_OPEN_AUCTION_LIMIT).default(DEFAULT_OPEN_AUCTION_LIMIT),
-});
+}).check(openAuctionNarrowingRule);
 
 export type OpenAuctionListQuery = z.output<typeof openAuctionListQuerySchema>;

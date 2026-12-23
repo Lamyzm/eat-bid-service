@@ -63,6 +63,8 @@ function openAuctionResource(record: OpenAuctionRecord): OpenAuction {
     observedAt: instantText(record.observedAt),
     sourceLastChangedAt: instantText(record.sourceLastChangedAt),
     orgSummary: record.orgSummary === null ? null : orgSummaryResource(record.orgSummary),
+    // 물은 요청(`include=opens-at`)에만 칸을 싣는다. 늘 실으면 옛 web이 모르는 key로 응답을 거부한다(#1246).
+    ...(record.opensAt === undefined ? {} : { opensAt: instantText(record.opensAt) }),
   };
 }
 
@@ -98,6 +100,12 @@ export function toOpenAuctionListResponse(result: OpenAuctionListResult): OpenAu
       baseAmountMax: query.baseAmountMax,
       // 기관 필터를 건 요청에만 되돌린다. 늘 실으면 배포 중 옛 web이 모르는 key로 응답을 거부한다(#933).
       ...(query.organizationId === undefined || query.organizationId === null ? {} : { organization: bigintText(query.organizationId) }),
+      // 넣을 공고 펼침판 거름(#1246)도 건 요청에만 되돌린다.
+      ...(query.floorRateFilter === undefined || query.floorRateFilter === null ? {} : { floorRate: query.floorRateFilter }),
+      ...(query.changeKindFilter === undefined || query.changeKindFilter === null ? {} : { changeKind: query.changeKindFilter }),
+      ...(query.closesHourKst === undefined || query.closesHourKst === null ? {} : { closesHour: query.closesHourKst }),
+      ...(query.excludeUnknownEligibility === true ? { eligibilityUnknown: "exclude" as const } : {}),
+      ...(query.searchWords === true ? { qMatch: "words" as const } : {}),
       openAuctionSnapshotBuild: martBuildLineageWire(page.snapshotLineage),
       orgRoundSummaryBuild: martBuildLineageWire(page.orgSummaryLineage),
     },

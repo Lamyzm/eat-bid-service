@@ -14,6 +14,7 @@ import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
 import { bidRateValue } from "./postgres-row-values";
 import { OPEN_AUCTION_SNAPSHOT } from "./open-auction-queries";
 import { openAuctionSummaryQuerySql } from "./open-auction-summary-query";
+import { readOpenAuctionFacets } from "../../open-auctions/infrastructure/drizzle/open-auction-facets-query";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 
@@ -52,9 +53,10 @@ export class DrizzleOpenAuctionSummaryReader implements OpenAuctionSummaryReader
   constructor(private readonly database: AuctionReadDatabase) {}
 
   async summarizeOpen(query: OpenAuctionSummaryQuery): Promise<OpenAuctionSummaryRecord> {
-    const [rows, snapshotLineage] = await Promise.all([
+    const [rows, snapshotLineage, facets] = await Promise.all([
       this.database.execute(openAuctionSummaryQuerySql(query)),
       readActiveMartBuildLineage(this.database, OPEN_AUCTION_SNAPSHOT),
+      query.facets === undefined ? Promise.resolve(null) : readOpenAuctionFacets(this.database, query, query.facets),
     ]);
     const row = (Array.isArray(rows) ? rows[0] as SummaryRow | undefined : undefined);
     if (row === undefined) {
@@ -77,6 +79,7 @@ export class DrizzleOpenAuctionSummaryReader implements OpenAuctionSummaryReader
       latestObservedAt: row.latest_observed_at === null ? null : postgresInstant(row.latest_observed_at),
       nextClosingDay: dayMark(row.next_closing_day),
       snapshotLineage,
+      ...(facets === null ? {} : { facets }),
     };
   }
 }
