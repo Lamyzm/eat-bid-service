@@ -1,15 +1,5 @@
 /** @module 책임: 분석 시간축 HTTP 계약을 application Effect와 상태별 공개 응답으로 연결한다. */
-import {
-  BadRequestException,
-  ConflictException,
-  Controller,
-  Get,
-  NotFoundException,
-  Query,
-  ServiceUnavailableException,
-  UseGuards,
-  VERSION_NEUTRAL,
-} from "@nestjs/common";
+import { BadRequestException, Controller, Get, Query, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   analysisV1Operations,
@@ -18,36 +8,24 @@ import {
   type AnalysisDistributionV1Response,
   type AnalysisTimeSeriesV1Response,
 } from "@eatbid/contracts";
-import { bidRate, canonicalDecimal } from "@eatbid/domain";
+import { baseRelativeBidRate, canonicalDecimal, observedBidRate } from "@eatbid/domain";
 import type { z } from "zod";
 import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
-import { ProcurementDependencyUnavailable } from "../../application/failures";
-import {
-  AnalysisRegionNotFound,
-  FindAnalysisTimeSeries,
-  type FindAnalysisTimeSeriesInput,
-} from "../../application/find-analysis-time-series";
+import { FindAnalysisTimeSeries, type FindAnalysisTimeSeriesInput } from "../../application/find-analysis-time-series";
 import {
   FindAnalysisConditionOptions,
   type FindAnalysisConditionOptionsInput,
 } from "../../application/find-analysis-condition-options";
-import {
-  AnalysisHistoryBuildChanged,
-  AnalysisHistoryCursorInvalid,
-  FindAnalysisHistory,
-  type FindAnalysisHistoryInput,
-} from "../../application/find-analysis-history";
+import { FindAnalysisHistory, type FindAnalysisHistoryInput } from "../../application/find-analysis-history";
 import {
   FindAnalysisDistribution,
   type FindAnalysisDistributionInput,
 } from "../../application/find-analysis-distribution";
-import { OrganizationNotFound } from "../../application/organization-not-found";
-import { kstDate } from "../../domain/kst-day";
-import { organizationId } from "../../domain/organization-id";
-import { itemFilterOf } from "../../shared/item-filter/presentation/http/analysis-item-filter";
+import { analysisConditionInputOf } from "../../analysis/presentation/http/analysis-condition-input";
+import { analysisFailureOf } from "../../analysis/presentation/http/analysis-failure";
 import { toAnalysisConditionOptionsResponse } from "./analysis-condition-options.presenter";
 import { toAnalysisTimeSeriesResponse } from "./analysis.presenter";
 import { toAnalysisHistoryResponse } from "./analysis-history.presenter";
@@ -61,45 +39,31 @@ const distributionOperation = analysisV1Operations.findDistribution;
 type TimeSeriesQuery = z.output<typeof operation.querySchema>;
 type ConditionOptionsQuery = z.output<typeof optionsOperation.querySchema>;
 type HistoryQuery = z.output<typeof historyOperation.querySchema>;
+type DistributionQuery = z.output<typeof distributionOperation.querySchema>;
 
-/**
- * 계약의 `.check()`가 이미 모집단과 지역 축의 짝을 강제했지만 타입은 그 사실을 모른다. 여기서 판별
- * union으로 좁혀야 "지역인데 체계가 없는" 값이 어댑터까지 내려갈 수 없다는 것이 타입으로도 닫힌다.
- */
-function comparisonScopeOf(
-  query: Pick<TimeSeriesQuery, "comparisonScope" | "comparisonRegionScheme" | "comparisonRegionCodeValueId">,
-): FindAnalysisTimeSeriesInput["comparisonScope"] {
-  if (query.comparisonScope === "national") return { kind: "national" };
-  if (query.comparisonRegionScheme === undefined || query.comparisonRegionCodeValueId === undefined) {
-    throw new BadRequestException({ code: "VALIDATION_ERROR" });
-  }
+/** 시간축은 공통 조건에 겹쳐 찍을 기관만 더한다. 조건 변환은 다른 분석 조회와 같은 함수다. */
+function inputOf(query: TimeSeriesQuery): FindAnalysisTimeSeriesInput {
   return {
-    kind: "region",
-    scheme: query.comparisonRegionScheme,
-    codeValueId: BigInt(query.comparisonRegionCodeValueId),
+    ...analysisConditionInputOf(query),
+    overlayOrganizationIds: (query.overlayOrganizationIds ?? []).map((value) => BigInt(value)),
   };
 }
 
 /**
- * 평평한 query 두 칸을 품목 조건 하나로 접는다. 계약의 `.check()`가 이미 `only`와 원자가 함께 오지
- * 못하게 막았지만 타입은 그 사실을 모르므로, 여기서 판별 union으로 좁혀야 두 뜻이 섞인 값이 어댑터까지
- * 내려갈 수 없다는 것이 타입으로도 닫힌다.
+ * 분포는 공통 조건에 값 축과 요약 요청을 더한다. `below`는 계약이 축과 자릿수를 맞췄으므로 그 축의 값으로 옮긴다 — 다른 축의 값으로
+ * 기준을 세우면 분모가 다른 두 수를 비교하게 된다.
  */
-function inputOf(query: TimeSeriesQuery): FindAnalysisTimeSeriesInput {
+function distributionInputOf(query: DistributionQuery): FindAnalysisDistributionInput {
+  const rateBasis = query.rateBasis ?? "assessment";
+  const below = query.below === undefined
+    ? null
+    : rateBasis === "base"
+      ? { basis: "base" as const, rate: baseRelativeBidRate(canonicalDecimal(query.below, 4)) }
+      : { basis: "assessment" as const, rate: observedBidRate(query.below) };
   return {
-    targetOrganizationId: organizationId(BigInt(query.organizationId)),
-    excludeAttemptId: query.excludeAttemptId === undefined ? null : BigInt(query.excludeAttemptId),
-    period: { from: kstDate(query.from), to: kstDate(query.to) },
-    dateBasis: query.dateBasis,
-    comparisonScope: comparisonScopeOf(query),
-    // scale 불변식은 domain factory가 확인한다. 계약이 3자리를 이미 강제했으므로 여기서 실패하면 계약과
-    // 도메인이 갈라진 것이고, 그것은 조용히 넘길 수 없는 결함이다.
-    floorRate: bidRate(canonicalDecimal(query.floorRate, 3)),
-    awardMethodCodeValueId: BigInt(query.awardMethodCodeValueId),
-    listCountMin: query.listCountMin ?? null,
-    listCountMax: query.listCountMax ?? null,
-    itemFilter: itemFilterOf(query),
-    overlayOrganizationIds: (query.overlayOrganizationIds ?? []).map((value) => BigInt(value)),
+    ...analysisConditionInputOf(query),
+    rateBasis,
+    summary: query.include === "summary" ? { below } : null,
   };
 }
 
@@ -143,18 +107,8 @@ export class AnalysisController {
       // use case는 내부 record를 돌려주고 wire 직렬화는 presenter가 한다(ADR 0045 결정 1).
       return toAnalysisTimeSeriesResponse(await this.effectRunner.run(this.findTimeSeries.execute(input)));
     } catch (error) {
-      // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.
-      if (error instanceof OrganizationNotFound) {
-        throw new NotFoundException({ code: "ORGANIZATION_NOT_FOUND" });
-      }
-      // 지역 코드값은 자원별 404 allowlist에 없다. 없는 지역은 일반 NOT_FOUND로 닫는다.
-      if (error instanceof AnalysisRegionNotFound) {
-        throw new NotFoundException({ code: "NOT_FOUND" });
-      }
-      if (error instanceof ProcurementDependencyUnavailable) {
-        throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
-      }
-      throw error;
+      // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다(분석 조회 공통 규칙).
+      throw analysisFailureOf(error);
     }
   }
 
@@ -180,7 +134,7 @@ export class AnalysisController {
         await this.effectRunner.run(this.findConditionOptions.execute(input)),
       );
     } catch (error) {
-      throw translate(error);
+      throw analysisFailureOf(error);
     }
   }
 
@@ -205,7 +159,7 @@ export class AnalysisController {
     try {
       return toAnalysisHistoryResponse(await this.effectRunner.run(this.findHistory.execute(input)));
     } catch (error) {
-      throw translate(error);
+      throw analysisFailureOf(error);
     }
   }
 
@@ -218,37 +172,31 @@ export class AnalysisController {
   @ApiResponse({ status: 503, description: distributionOperation.problemResponses[503].description })
   @ResponseSchema(distributionOperation.successResponses[200].schema)
   async findDistributionHandler(
-    @Query(new StandardSchemaPipe(distributionOperation.querySchema)) query: TimeSeriesQuery,
+    @Query(new StandardSchemaPipe(distributionOperation.querySchema)) query: DistributionQuery,
   ): Promise<AnalysisDistributionV1Response> {
     let input: FindAnalysisDistributionInput;
     try {
-      // 조건은 시간축과 같은 query다. 같은 변환을 써야 두 그림이 같은 코호트를 말한다.
-      const { overlayOrganizationIds: _overlay, ...condition } = inputOf(query);
-      input = condition;
+      // 조건은 시간축과 같은 변환을 쓴다. 같은 변환이어야 두 그림이 같은 코호트를 말한다.
+      input = distributionInputOf(query);
     } catch {
       throw new BadRequestException({ code: "VALIDATION_ERROR" });
     }
     try {
-      return toAnalysisDistributionResponse(await this.effectRunner.run(this.findDistribution.execute(input)));
+      // 값 축은 요청이 보냈을 때만 되돌린다. 보내지 않은 요청의 응답은 옛 모양 그대로다(응답 key 호환).
+      return toAnalysisDistributionResponse(
+        await this.effectRunner.run(this.findDistribution.execute(input)),
+        { echoRateBasis: query.rateBasis !== undefined },
+      );
     } catch (error) {
-      throw translate(error);
+      throw analysisFailureOf(error);
     }
   }
 }
 
-/** 이력 요청을 application 입력으로 옮긴다. 조건은 다른 두 조회와 같은 변환을 쓴다. */
+/** 이력 요청을 application 입력으로 옮긴다. 조건은 다른 조회와 같은 변환을 쓴다. */
 function historyInputOf(query: HistoryQuery): FindAnalysisHistoryInput {
   return {
-    targetOrganizationId: organizationId(BigInt(query.organizationId)),
-    excludeAttemptId: query.excludeAttemptId === undefined ? null : BigInt(query.excludeAttemptId),
-    period: { from: kstDate(query.from), to: kstDate(query.to) },
-    dateBasis: query.dateBasis,
-    comparisonScope: comparisonScopeOf(query),
-    floorRate: bidRate(canonicalDecimal(query.floorRate, 3)),
-    awardMethodCodeValueId: BigInt(query.awardMethodCodeValueId),
-    listCountMin: query.listCountMin ?? null,
-    listCountMax: query.listCountMax ?? null,
-    itemFilter: itemFilterOf(query),
+    ...analysisConditionInputOf(query),
     population: query.population,
     cursorAttemptId: query.cursor === undefined ? null : BigInt(query.cursor),
     limit: query.limit,
@@ -256,35 +204,10 @@ function historyInputOf(query: HistoryQuery): FindAnalysisHistoryInput {
   };
 }
 
-/**
- * use case의 예상 실패만 공개 taxonomy로 번역하고 알 수 없는 결함은 전역 필터에 맡긴다. 두 handler가
- * 같은 실패를 내므로 번역도 한 곳에서 한다 — 두 벌이면 한쪽만 고쳐져 같은 실패가 다른 상태로 나간다.
- */
-function translate(error: unknown): unknown {
-  if (error instanceof OrganizationNotFound) return new NotFoundException({ code: "ORGANIZATION_NOT_FOUND" });
-  // 지역 코드값은 자원별 404 allowlist에 없다. 없는 지역은 일반 NOT_FOUND로 닫는다.
-  if (error instanceof AnalysisRegionNotFound) return new NotFoundException({ code: "NOT_FOUND" });
-  if (error instanceof ProcurementDependencyUnavailable) {
-    return new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
-  }
-  // 요청 오류(다른 목록의 커서)와 기준이 사라진 것(build 교체)을 나눠야 화면이 고칠지 처음부터 다시 읽을지 안다.
-  if (error instanceof AnalysisHistoryCursorInvalid) return new BadRequestException({ code: "VALIDATION_ERROR" });
-  if (error instanceof AnalysisHistoryBuildChanged) return new ConflictException({ code: "CONFLICT" });
-  return error;
-}
-
 function optionsInputOf(query: ConditionOptionsQuery): FindAnalysisConditionOptionsInput {
   return {
-    targetOrganizationId: organizationId(BigInt(query.organizationId)),
-    excludeAttemptId: query.excludeAttemptId === undefined ? null : BigInt(query.excludeAttemptId),
-    period: { from: kstDate(query.from), to: kstDate(query.to) },
-    dateBasis: query.dateBasis,
-    comparisonScope: comparisonScopeOf(query),
-    floorRate: bidRate(canonicalDecimal(query.floorRate, 3)),
-    awardMethodCodeValueId: BigInt(query.awardMethodCodeValueId),
-    listCountMin: query.listCountMin ?? null,
-    listCountMax: query.listCountMax ?? null,
-    itemFilter: itemFilterOf(query),
+    ...analysisConditionInputOf(query),
+    rateBasis: query.rateBasis ?? "assessment",
     sido: query.sido === undefined ? null : BigInt(query.sido),
     organizationQuery: query.organizationQuery ?? null,
   };

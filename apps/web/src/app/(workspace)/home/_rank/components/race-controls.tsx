@@ -33,8 +33,8 @@ export function RaceControls({
             aria-label={monthTitle(month)}
             aria-pressed={index === race.at}
             className={cn(
-              // 단추 사이의 틈도 눌린다. 한 해 끝 휴대폰에서는 단추 하나의 폭이 24px밖에 되지 않는다.
-              'relative h-11 min-w-0 rounded-cta px-0 text-table font-bold tracking-tight after:absolute after:-inset-x-0.5 after:inset-y-0',
+              // 단추 사이의 틈도 눌린다. 한 해 끝 휴대폰에서는 단추 하나의 폭이 24px밖에 되지 않는다. 틈의 절반(2px)에 단추의 투명 테두리 1px을 더한 만큼 넓힌다.
+              'relative h-11 min-w-0 rounded-cta px-0 text-table font-bold tracking-tight after:absolute after:-inset-x-0.75 after:inset-y-0',
               index === race.at
                 ? 'bg-tile-ink text-tile-ground hover:bg-tile-ink hover:text-tile-ground'
                 : 'bg-tile-track text-tile-ink hover:bg-tile-mark hover:text-tile-ink',

@@ -5,17 +5,15 @@
  * 같은 질문이 어댑터마다 다른 칸을 내고, 화면이 정하면 창 크기가 코호트를 바꾼다(EAT-216 범위).
  */
 import type { MartCoverage } from "@eatbid/contracts";
-import type { BidRate, Clock, Temporal } from "@eatbid/domain";
+import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
+import { analysisCohortOf, type AnalysisConditionInput, type AnalysisPeriodInput } from "../analysis/application/analysis-condition";
 import { assertAnalysisAxesExist, type AnalysisRegionNotFound } from "./analysis-axes";
-import { rateTextMilli } from "./distribution-statistics";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { OrganizationNotFound } from "./organization-not-found";
 import type { MartBuildLineage } from "./mart-build-lineage";
 import type {
-  AnalysisComparisonScope,
   AnalysisComparisonSeriesRecord,
-  AnalysisItemFilter,
   AnalysisOverlaySeriesRecord,
   AnalysisMonthCoverage,
   AnalysisMonthExclusions,
@@ -31,7 +29,6 @@ import {
   kstMonthsBetween,
   type KstMonth,
 } from "../domain/kst-month";
-import type { OrganizationId } from "../domain/organization-id";
 
 /**
  * 시간 눈금의 경계다. 하루 눈금을 넓은 기간까지 끌고 가면 칸 수가 기간에 비례해 늘고, 달 눈금을 좁은
@@ -70,22 +67,8 @@ export const OBSERVATION_POLICY_VERSION = "awarded-attempt-v1";
 // 존재하지 않는 비교 지역의 실패는 세 분석 조회가 함께 쓴다. 기존 import 경로를 지키려 여기서 다시 내보낸다.
 export { AnalysisRegionNotFound } from "./analysis-axes";
 
-export interface AnalysisPeriodInput {
-  readonly from: KstDate;
-  readonly to: KstDate;
-}
-
-export interface FindAnalysisTimeSeriesInput {
-  readonly targetOrganizationId: OrganizationId;
-  readonly excludeAttemptId: bigint | null;
-  readonly period: AnalysisPeriodInput;
-  readonly dateBasis: "opened" | "announced";
-  readonly comparisonScope: AnalysisComparisonScope;
-  readonly floorRate: BidRate;
-  readonly awardMethodCodeValueId: bigint;
-  readonly listCountMin: number | null;
-  readonly listCountMax: number | null;
-  readonly itemFilter: AnalysisItemFilter;
+/** 시간축은 공통 조건에 겹쳐 찍을 기관만 더한다. 기초금액 범위는 응답의 `effectiveFilter`가 그대로 되돌린다. */
+export interface FindAnalysisTimeSeriesInput extends AnalysisConditionInput {
   readonly overlayOrganizationIds: readonly bigint[];
 }
 
@@ -214,18 +197,8 @@ export class FindAnalysisTimeSeries {
     return assertAnalysisAxesExist(this.reader, input.targetOrganizationId, input.comparisonScope).pipe(
       Effect.flatMap(() => Effect.tryPromise({
         try: () => this.reader.readTimeSeries({
-          targetOrganizationId: input.targetOrganizationId,
-          excludeAttemptId: input.excludeAttemptId,
-          from,
-          before,
-          dateBasis: input.dateBasis,
-          floorRateMilli: rateTextMilli(input.floorRate),
-          awardMethodCodeValueId: input.awardMethodCodeValueId,
-          listCountMin: input.listCountMin,
-          listCountMax: input.listCountMax,
-          itemFilter: input.itemFilter,
-          overlayOrganizationIds: input.overlayOrganizationIds,
-          comparisonScope: input.comparisonScope,
+          // 점·칸의 값 이름이 사정률이라 시간축은 축을 바꾸지 않는다.
+          ...analysisCohortOf(input, { rateBasis: "assessment", overlayOrganizationIds: input.overlayOrganizationIds }),
           timeResolution,
           rateBinWidthMilli: RATE_BIN_WIDTH_MILLI,
           targetPointLimit: TARGET_POINT_LIMIT,

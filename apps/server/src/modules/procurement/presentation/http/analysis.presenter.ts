@@ -24,6 +24,7 @@ import type {
   FindAnalysisTimeSeriesInput,
 } from "../../application/find-analysis-time-series";
 import { KST_TIME_ZONE } from "../../domain/kst-month";
+import { baseAmountRangeWire } from "../../analysis/presentation/http/analysis-axis-wire";
 
 // 사정률 봉투는 milli 정수에서 만든 십진 문자열이라 축별 wire helper를 거치지 않는다.
 function rateWire(milli: bigint) {
@@ -121,6 +122,8 @@ function filterResource(input: FindAnalysisTimeSeriesInput): AnalysisFilterValue
       ? { kind: "atoms", atoms: [...input.itemFilter.atoms], unknown: input.itemFilter.unknown }
       : input.itemFilter,
     overlayOrganizationIds: input.overlayOrganizationIds.map((value) => bigintText(value)),
+    // 요청이 기준 기초금액을 보냈을 때만 싣는다. 보내지 않은 요청의 응답은 옛 모양 그대로다(응답 key 호환).
+    ...(input.baseAmountRange === null ? {} : { baseAmountRange: baseAmountRangeWire(input.baseAmountRange) }),
   };
 }
 

@@ -90,7 +90,11 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   findAnalysisTimeSeries: (context) => ({ query: analysisQuery(context) }),
   findAnalysisConditionOptions: (context) => ({ query: analysisQuery(context) }),
   findAnalysisHistory: (context) => ({ query: { ...analysisQuery(context), population: "comparison" } }),
-  findAnalysisDistribution: (context) => ({ query: analysisQuery(context) }),
+  // 공고 상세 첫 화면의 꼴이다 — 기초금액 대비 축과 요약(가운데 값·기준보다 낮은 수)(#1245).
+  findAnalysisDistribution: (context) => ({
+    query: { ...analysisQuery(context), rateBasis: "base", include: "summary", below: "88.0000" },
+  }),
+  findAnalysisMonthly: (context) => ({ query: { ...analysisQuery(context), rateBasis: "base" } }),
   findFloorLineRegions: (context) => ({ query: floorQuery(context) }),
   findFloorLines: (context) => ({
     query: { ...floorQuery(context), regionScheme: "eat:auction-location-sigungu", regionCodeValueId: id(context.samples.sigunguCodeValueId), include: "ranks" },

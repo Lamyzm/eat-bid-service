@@ -326,13 +326,15 @@
     grid-template-rows: minmax(0, 46fr) minmax(0, 54fr);
   }
   [data-slot='tile-side'] {
+    /* 아래 여백이다. 달력처럼 여백까지 써야 다 서는 그림은 이 값만큼 아래로 내려간다. */
+    --tile-side-end: 1.5rem;
     display: flex;
     min-width: 0;
     min-height: 0;
     flex-direction: column;
     gap: 0.5rem;
     overflow: hidden;
-    padding: 4.25rem 1.625rem 1.5rem;
+    padding: 4.25rem 1.625rem var(--tile-side-end);
     container: tile-side / size;
   }
   /* 제목(칸이 그린다) 바로 아래에 붙는 한 줄이다. */
@@ -480,6 +482,51 @@
     }
   }
 
+  /* ── 설명과 자료 판이 좌우로 서는 창: 큰 창과, 크롬을 크게 확대한 노트북처럼 폭은 있고 높이가 모자란 창(#1179). 낮은 창을 위아래로 나누면 설명이 한두 줄만
+     남는다. 휴대폰 세로는 위 규칙대로 위아래다. ── */
+  @media (width >= 64rem), ((width >= 40rem) and (height < 32rem)) {
+    [data-slot='tile-full'] {
+      grid-template: minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 6fr);
+    }
+    [data-wide-sheet] [data-slot='tile-full'] {
+      grid-template: minmax(0, 1fr) / min(17rem, 36%) minmax(0, 1fr);
+    }
+    /* `✕`가 흰 자료 판 위에 서는 자리다. 펼친 내용을 받지 못한 칸은 판이 없어 뺀다 — 숨긴 뼈대가 자리를 지키므로 `tile-sheet`가 있는지로는 가릴 수 없다. */
+    [data-slot='board-tile'][data-expanded]:not(
+        :has([data-slot='tile-stage'] > [data-slot='section-boundary'] > [data-failed])
+      ) {
+      --tile-close-ground: color-mix(in srgb, var(--eb-ink-1) 8%, transparent);
+      --tile-close-hover: color-mix(in srgb, var(--eb-ink-1) 14%, transparent);
+      --tile-close-ring: var(--eb-ink-1);
+    }
+    /* 칸의 반경(24px)이 창 크기를 따르지 않으므로 안쪽도 px로 둔다. rem이면 아주 큰 창에서 안쪽이 바깥보다 둥글어진다. */
+    [data-slot='tile-sheet'] {
+      margin: 0.625rem;
+      border-radius: 18px;
+    }
+    /* 보조 글이 없어도 자료 첫 줄은 `✕` 아래에서 시작한다. */
+    [data-slot='tile-sheet-head'] {
+      min-height: 4rem;
+      padding-right: 4rem;
+    }
+  }
+  /* 그 가운데 낮은 창이다. 설명의 여백과 제목을 줄여 그림에 높이를 준다. 제목은 왼쪽 설명의 폭 안에 선다. */
+  @media (40rem <= width < 64rem) and (height < 32rem) {
+    [data-slot='tile-side'] {
+      --tile-side-end: 0.75rem;
+      padding: 3.25rem 1.125rem var(--tile-side-end);
+    }
+    [data-slot='board-tile'][data-expanded] [data-slot='tile-title'] {
+      top: 1rem;
+      left: 1.125rem;
+      max-width: calc(45% - 1.5rem);
+      font-size: 1.125rem;
+    }
+    [data-slot='board-tile'][data-expanded][data-wide-sheet] [data-slot='tile-title'] {
+      max-width: calc(min(17rem, 36%) - 2.25rem);
+    }
+  }
+
   /* ── 큰 창: 판 전체가 창 하나에 들어간다. ── */
   @variant lg {
     [data-slot='board-screen'] {
@@ -511,36 +558,12 @@
       min-height: 0;
       flex: var(--share) 1 0;
     }
-    [data-slot='tile-full'] {
-      grid-template: minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 6fr);
-    }
-    [data-wide-sheet] [data-slot='tile-full'] {
-      grid-template-columns: 17rem minmax(0, 1fr);
-    }
-    /* `✕`가 흰 자료 판 위에 서는 자리다. 펼친 내용을 받지 못한 칸은 판이 없어 뺀다 — 숨긴 뼈대가 자리를 지키므로 `tile-sheet`가 있는지로는 가릴 수 없다. */
-    [data-slot='board-tile'][data-expanded]:not(
-        :has([data-slot='tile-stage'] > [data-slot='section-boundary'] > [data-failed])
-      ) {
-      --tile-close-ground: color-mix(in srgb, var(--eb-ink-1) 8%, transparent);
-      --tile-close-hover: color-mix(in srgb, var(--eb-ink-1) 14%, transparent);
-      --tile-close-ring: var(--eb-ink-1);
-    }
     /* 펼친 제목은 왼쪽 설명의 폭 안에 선다. */
     [data-slot='board-tile'][data-expanded] [data-slot='tile-title'] {
       max-width: calc(45% - 3rem);
     }
     [data-slot='board-tile'][data-expanded][data-wide-sheet] [data-slot='tile-title'] {
       max-width: 14rem;
-    }
-    /* 칸의 반경(24px)이 창 크기를 따르지 않으므로 안쪽도 px로 둔다. rem이면 아주 큰 창에서 안쪽이 바깥보다 둥글어진다. */
-    [data-slot='tile-sheet'] {
-      margin: 0.625rem;
-      border-radius: 18px;
-    }
-    /* 보조 글이 없어도 자료 첫 줄은 `✕` 아래에서 시작한다. */
-    [data-slot='tile-sheet-head'] {
-      min-height: 4rem;
-      padding-right: 4rem;
     }
 
     /* 펼침: 줄·열·자리가 사라지고(`contents`) 모든 칸이 판에 바로 선다. 열린 칸은 왼쪽 5/6 전체 높이, 나머지는 오른쪽 1/6에 원래 차례대로 같은 높이로

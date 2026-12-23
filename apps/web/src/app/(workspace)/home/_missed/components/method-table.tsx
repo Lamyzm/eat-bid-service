@@ -140,7 +140,9 @@ function MethodLine({
       </TableHead>
       <TableCell className={CELL}>
         <span data-slot='method-won'>
-          <span className={SOFT}>{compared} 중</span>
+          <span data-slot='method-compared' className={SOFT}>
+            {compared} 중
+          </span>
           <b className='text-subhead leading-none font-bold'>{won}</b>
         </span>
       </TableCell>

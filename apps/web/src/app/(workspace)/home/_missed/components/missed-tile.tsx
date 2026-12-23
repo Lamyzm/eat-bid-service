@@ -25,7 +25,11 @@ export function MissedTile() {
         MissedFull.preload();
         if (view?.kind === 'counted') prepare('selected');
       }}
-      full={view?.kind === 'counted' ? <MissedFull wins={view.wins} /> : null}
+      full={
+        state.kind === 'ready' && view?.kind === 'counted' ? (
+          <MissedFull wins={view.wins} winsRefreshing={state.refreshing} />
+        ) : null
+      }
     >
       <ReadFace state={state}>{(home) => <MissedFace view={missedView(home)} />}</ReadFace>
     </BoardTile>

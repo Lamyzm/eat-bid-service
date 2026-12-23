@@ -6,6 +6,7 @@
 import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
 import { useState } from 'react';
 
+import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { formatCount, formatPercentPointGap, formatWon } from '@/shared/lib/number-format';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
@@ -95,20 +96,46 @@ function PickedAuction({
   );
 }
 
+const STRONG = 'font-semibold text-ink-1';
+
+/** 두 값의 거리 한 마디다. 소수 셋째 자리까지 같으면 `0.000%p 높고`가 아니라 같다고 말한다. */
+function Gap({
+  gap,
+  from,
+  toward,
+  same
+}: {
+  readonly gap: string;
+  readonly from: string;
+  readonly toward: string;
+  readonly same: string;
+}) {
+  if (compareDecimals(gap, '0') === 0) return same;
+  return (
+    <>
+      {from} <b className={STRONG}>{formatPercentPointGap(gap)}</b> {toward}
+    </>
+  );
+}
+
 function GapSentence({ auction }: { readonly auction: ValueMethodMissedAuctionWire }) {
   const { aboveFloor, belowWinning } = valueGaps(auction);
-  const strong = 'font-semibold text-ink-1';
   return (
     <p className='text-ink-2'>
       {aboveFloor === null || belowWinning === null ? null : (
         <span className='max-lg:hidden'>
-          하한보다 <b className={strong}>{formatPercentPointGap(aboveFloor)}</b> 높고 실제 낙찰
-          값보다 <b className={strong}>{formatPercentPointGap(belowWinning)}</b> 낮아요.{' '}
+          <Gap gap={aboveFloor} from='하한보다' toward='높고' same='하한과 같고' />{' '}
+          <Gap
+            gap={belowWinning}
+            from='실제 낙찰 값보다'
+            toward='낮아요.'
+            same='실제 낙찰 값과 같아요.'
+          />{' '}
         </span>
       )}
       <span className='whitespace-nowrap'>
         eatbid 금액{' '}
-        <b className={strong}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>
+        <b className={STRONG}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>
       </span>
     </p>
   );

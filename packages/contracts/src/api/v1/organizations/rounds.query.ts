@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { bidRateTextSchema } from "../../../atoms/decimal";
 import { instantTextSchema } from "../../../atoms/instant";
-import { analysisItemsQuerySchema } from "../analysis/operations";
+import { analysisItemsQuerySchema } from "../analysis/condition-query";
 import { maxOrganizationRoundPoints } from "./rounds.response";
 
 /** 고를 수 있는 기간이다. 업체 회차 mart가 24달을 담으므로 그 안의 두 기간만 받는다. 이번 KST 달을 포함한 달 단위 창이다. */

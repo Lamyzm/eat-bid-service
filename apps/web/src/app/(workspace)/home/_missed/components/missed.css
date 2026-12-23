@@ -11,9 +11,11 @@
     flex-direction: column;
     gap: 0.25rem;
   }
-  /* 좁은 화면에서 제목 아래 한 줄이 오른쪽 위 `✕` 밑으로 들어가지 않는다. */
-  [data-slot='counted-short'] {
-    padding-right: 2.25rem;
+  /* 휴대폰에서 제목 아래 한 줄이 오른쪽 위 `✕` 밑으로 들어가지 않는다. */
+  @media (width < 40rem) {
+    [data-slot='counted-short'] {
+      padding-right: 2.25rem;
+    }
   }
   [data-slot='pair-bars'] > [data-slot='tile-legend'] {
     margin-top: 0;
@@ -32,9 +34,19 @@
     [data-slot='method-table'] {
       min-height: 0;
       flex-shrink: 1;
-      margin-block: -0.875rem -1rem;
+      margin-block: -0.5rem calc(0.5rem - var(--tile-side-end));
       overflow-y: auto;
       overscroll-behavior: contain;
+    }
+  }
+  /* 확대한 노트북의 왼쪽 반처럼 좁으면 방식마다의 전체 건수를 뺀다. 위 한 줄이 기준 건수를 말한다. */
+  @container tile-side (width < 19rem) {
+    [data-slot='method-compared'] {
+      display: none;
+    }
+    [data-slot='counted-short'] {
+      font-size: 0.8125rem;
+      letter-spacing: -0.02em;
     }
   }
   @container tile-side (height >= 16rem) {

@@ -1,7 +1,8 @@
 /** @module 책임: 분석 시간축 조회 port와 기관 실제 점·비교군 밀도·달별 보유율의 application record를 소유한다. */
 import { CODE_SCHEME_NAMES, type AuctionItemAtom, type MartCoverage } from "@eatbid/contracts";
-import type { Temporal } from "@eatbid/domain";
+import type { BaseRelativeBidRate, ObservedBidRate, Temporal } from "@eatbid/domain";
 import type { KstMonth } from "../domain/kst-month";
+import type { BaseAmountRange } from "../shared/base-amount-near/application/base-amount-range";
 import type { MartBuildLineage } from "./mart-build-lineage";
 
 /**
@@ -30,6 +31,21 @@ export type AnalysisItemFilter =
   | { readonly kind: "unknown" };
 
 /**
+ * 값 축이다. `assessment`는 예정가격 대비 낙찰 사정률(`awarded_assessment_rate`), `base`는 기초금액 대비 낙찰률(`awarded_bid_rate`)이다.
+ * 기초금액 축은 예정가격을 아는 회차만 값이 있으므로 그 축을 고르면 모집단이 그만큼 준다.
+ */
+export type AnalysisRateBasis = "assessment" | "base";
+
+/**
+ * 값 하나와 그 축이다. 축을 값에 붙여 나르는 이유는 두 축의 분모가 달라서다 — 축 없는 수 하나로 나르면 사정률과 기초금액 대비 값이
+ * 같은 칸에서 비교된다. 사정률은 소수 셋째(`numeric(15,3)`), 기초금액 대비는 넷째(`numeric(9,4)`)다.
+ */
+export type AnalysisAxisRate =
+  | { readonly basis: "assessment"; readonly rate: ObservedBidRate }
+  | { readonly basis: "base"; readonly rate: BaseRelativeBidRate };
+
+
+/**
  * 두 집단에 **똑같이** 적용되는 조건이다. 기관 쪽에만 걸리는 것은 `targetOrganizationId` 하나다 —
  * 품목까지 공통으로 옮긴 것이 PDR-0007이며, 조건 막대가 말하는 품목과 그린 구름이 어긋나지 않게 한다.
  *
@@ -55,6 +71,13 @@ export interface AnalysisCohortQuery {
   readonly listCountMax: number | null;
   readonly itemFilter: AnalysisItemFilter;
   readonly comparisonScope: AnalysisComparisonScope;
+  /**
+   * 값 축이다. 축은 모집단도 바꾼다 — 기초금액 축은 그 값이 없는 회차를 뺀다. 행마다 값 이름이 사정률로 박힌 시간축·이력은 늘
+   * `assessment`를 보낸다.
+   */
+  readonly rateBasis: AnalysisRateBasis;
+  /** 기초금액 범위다(양끝 포함, 셈은 참가제한지역 낙찰 점과 같은 `baseAmountRange`). null이면 걸지 않는다. 두 집단에 같게 걸린다. */
+  readonly baseAmountRange: BaseAmountRange | null;
   /**
    * 같은 그림에 겹쳐 찍을 다른 기관이다. 코호트 조건에 들어 있지만 **모집단을 좁히지 않는다** — 이
    * 값이 바뀌어도 기관 점과 비교 구름의 수는 그대로다(PDR-0007).

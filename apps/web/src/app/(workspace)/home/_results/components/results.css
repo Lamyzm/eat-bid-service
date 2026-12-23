@@ -139,10 +139,16 @@
       --busy-row: minmax(2rem, 6.75rem);
       --quiet-row: minmax(2rem, 2.125rem);
       row-gap: 0.125rem;
-      margin: -0.5rem -0.25rem -1.25rem;
+      margin: -0.5rem -0.25rem calc(0.25rem - var(--tile-side-end));
       overflow-y: auto;
       overscroll-behavior: contain;
       padding: 0.25rem;
+    }
+  }
+  @container tile-side (height < 16rem) and (width < 19rem) {
+    [data-slot='month-calendar'] {
+      column-gap: 0.125rem;
+      margin-inline: -0.375rem;
     }
   }
   @container tile-side (height >= 24rem) {
@@ -157,6 +163,10 @@
     }
   }
 
+  /* 줄 사이가 좁아 초점 테두리가 다음 줄 날짜 밑으로 들어가지 않게 앞에 세운다. */
+  [data-slot='calendar-day']:focus-visible {
+    z-index: 1;
+  }
   /* 달력의 한 칸이다. 넉넉하면 날짜 위·건수 아래로 쌓고, 낮으면(휴대폰, 낮은 노트북) 날짜와 건수를 한 줄에 둔다. 어느 쪽이든 둘 다 보인다. */
   [data-slot='calendar-day'] {
     container: calendar-day / size;
@@ -264,8 +274,18 @@
     }
     [data-slot='calendar-day-mix'] {
       position: absolute;
-      inset: auto 0.375rem 0.125rem;
+      inset: auto 0.5rem 0.25rem;
       height: 0.1875rem;
+    }
+  }
+  /* 많이 확대한 노트북의 칸은 50px 남짓이다. 두 자리 날짜와 건수가 붙거나 칸 끝에 닿지 않게 여백과 글을 더 줄인다. */
+  @container calendar-day (height < 3rem) and (width < 3.75rem) {
+    [data-slot='calendar-day-body'] {
+      padding-inline: 0.25rem;
+    }
+    [data-slot='calendar-day-count'] {
+      font-size: 0.75rem;
+      letter-spacing: -0.02em;
     }
   }
   /* 좁은 칸은 좌우 여백과 글을 줄여, 두 자리 날짜 옆에 `낙찰 12`까지 들어간다. 그보다 더 좁으면 낙찰은 날짜 아래 줄에 서고, 그럴 높이도 없으면 아래 비율

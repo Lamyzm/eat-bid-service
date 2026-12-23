@@ -1,9 +1,11 @@
 /**
- * @module 책임: 새 홈(`/home`, #1179)의 칸이 좁고 낮아질 때를 확인한다 — 여섯 칸을 함께 놓은 창의 칸 크기에서 막대 위 건수가 붙거나 갈라지지 않는지.
+ * @module 책임: 새 홈(`/home`, #1179)의 칸이 좁고 낮아질 때를 확인한다 — 여섯 칸을 함께 놓은 창의 칸 크기에서 막대 위 건수가 붙거나 갈라지지 않는지, 크롬을 크게 확대한
+ * 노트북의 낮은 창에서 펼친 칸이 좌우로 나뉘어 다 보이는지.
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { frame, openHome } from './support/home/home-page';
+import { frame, HOME_TILES, openHome, sheet, toggle } from './support/home/home-page';
+import { expectWindowFit } from './support/window-fit';
 
 test.use({ viewport: { width: 1366, height: 700 } });
 
@@ -86,3 +88,51 @@ for (const { window, ...size } of TILE_SIZES) {
     }
   });
 }
+
+/** 1366×633 창을 크롬에서 150%와 200%로 확대한 크기다. */
+const ZOOMED_LAPTOPS = [
+  { width: 911, height: 422 },
+  { width: 683, height: 316 }
+] as const;
+
+/** 펼친 칸의 왼쪽과 자료 판이 차지한 네모다. */
+async function halves(page: Page) {
+  const side = await page.locator('[data-expanded] [data-slot="tile-side"]').boundingBox();
+  const data = await sheet(page).boundingBox();
+  return { side: side!, data: data! };
+}
+
+for (const viewport of ZOOMED_LAPTOPS) {
+  test.describe(`확대한 노트북 ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport });
+
+    for (const { id, name } of HOME_TILES) {
+      test(`${name} 칸을 펼치면 그림과 자료 판이 좌우로 나란히 창 안에 들고, 닫기로 닫힌다`, async ({
+        page
+      }) => {
+        await openHome(page, { search: `?open=${id}` });
+        await expectWindowFit(page, id);
+        const { side, data } = await halves(page);
+        expect(side.x + side.width).toBeLessThanOrEqual(data.x + 0.5);
+        for (const half of [side, data]) {
+          expect(half.y).toBeGreaterThanOrEqual(0);
+          expect(half.y + half.height).toBeLessThanOrEqual(viewport.height);
+          expect(half.height).toBeGreaterThan(viewport.height * 0.85);
+        }
+        await toggle(page, id).click();
+        await expect(page.locator('[data-expanded]')).toHaveCount(0);
+        await expect(toggle(page, id)).toBeFocused();
+      });
+    }
+  });
+}
+
+test('휴대폰을 세워 들면 그림 아래에 자료 판이 선다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  for (const { id } of HOME_TILES) {
+    await openHome(page, { search: `?open=${id}` });
+    const { side, data } = await halves(page);
+    expect(data.y, id).toBeGreaterThanOrEqual(side.y + side.height - 0.5);
+    expect(data.width, id).toBeGreaterThanOrEqual(side.width - 0.5);
+  }
+});

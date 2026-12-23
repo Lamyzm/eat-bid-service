@@ -69,6 +69,20 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
       expect(own!.y).toBeGreaterThanOrEqual(last!.y + last!.height);
     });
 
+    test('순위 칸의 달 단추는 단추 사이의 틈을 눌러도 가까운 달을 고른다', async ({ page }) => {
+      await openHome(page, { search: '?open=rank' });
+      const missed = await frame(page, 'rank')
+        .getByRole('group', { name: '어느 달까지 볼지' })
+        .evaluate((group) => {
+          const { left, width, top, height } = group.getBoundingClientRect();
+          const points = Array.from({ length: Math.floor(width) }, (_, x) => x + 0.5);
+          return points.filter(
+            (x) => !document.elementFromPoint(left + x, top + height / 2)?.closest('button')
+          );
+        });
+      expect(missed).toEqual([]);
+    });
+
     test('달력의 날마다 글이 칸 안에 들고, 새 결과가 있는 날에는 점이 하나만 선다', async ({
       page
     }) => {
@@ -87,6 +101,7 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
           );
           return {
             name: day.getAttribute('aria-label') ?? '',
+            height: cell.height,
             outside: shown
               .filter((part) => {
                 const box = part.getBoundingClientRect();
@@ -103,12 +118,21 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
         })
       );
       expect(days.flatMap(({ outside }) => outside)).toEqual([]);
+      for (const { name, height } of days) expect(height, name).toBeGreaterThanOrEqual(TOUCH);
       const fresh = days.filter(({ name }) => name.includes('새 결과'));
       expect(fresh.length).toBeGreaterThan(0);
       for (const day of days) expect(day.dots, day.name).toBe(fresh.includes(day) ? 1 : 0);
     });
   });
 }
+
+test('좁은 창에서도 달력의 날에 낙찰 건수가 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 750 });
+  await openHome(page, { search: '?open=results' });
+  await expect(
+    frame(page, 'results').locator('[data-slot="calendar-day-won"]').first()
+  ).toBeVisible();
+});
 
 test('내 사업장 순위를 편 채 사업장을 바꿨다 되돌려도 초점은 사업장 고르기에 남는다', async ({
   page

@@ -6,12 +6,15 @@ import type { ReplayFigures } from '../utils/present-methods';
 
 export function MissedTotal({ figures }: { readonly figures: ReplayFigures }) {
   return (
-    <div data-slot='missed-total' className='flex shrink-0 items-end gap-3.5'>
+    <div
+      data-slot='missed-total'
+      className='flex shrink-0 items-end gap-3.5 @max-[19rem]/tile-side:gap-2'
+    >
       <TileNumber unit='건'>{groupDigits(figures.replayWonMissed)}</TileNumber>
-      <p className='pb-1 text-label'>
+      <p className='pb-1 text-label @max-[19rem]/tile-side:text-table @max-[19rem]/tile-side:tracking-tight'>
         <span className='block'>낙찰받지 못한 공고 {formatCount(figures.missed)} 중</span>
         낙찰 금액{' '}
-        <b className='text-subhead font-bold tabular-nums'>
+        <b className='text-subhead font-bold tabular-nums @max-[19rem]/tile-side:text-label'>
           {formatEokWon(figures.replayAmountMissed.amount)}
         </b>
       </p>
