@@ -22,7 +22,7 @@ export const ingestCollectionSource = ingestSchema.table(
     // 원천 시스템과 실행 모드. mode는 `ingest.run.mode`와 같은 값이다 — run 쪽이 varchar라 FK 대신 같은 값으로 잇는다.
     source: varchar("source", { length: 32 }).notNull(),
     mode: varchar("mode", { length: 32 }).notNull(),
-    // 예약 주기. 관제 화면의 "경과÷주기" 색과 회차 이력 읽기의 기준이다. 판정 창 밖의 쉼은 주기로 세지 않는다.
+    // 예약 주기. 관제 화면의 "경과÷주기" 색과 회차 이력 읽기의 기준이다. 정시 수집 둘은 매일 24시간 돈다(ADR 0133).
     expectedIntervalMinutes: integer("expected_interval_minutes").notNull(),
     // 방법론 R1(0건 성공). 마지막 발행 회차의 건수가 이보다 작으면 연다. 0이면 0건이 정상인 모드라 보지 않는다
     // (바뀐 공고만 가져오는 poll-open·poll-results).
@@ -33,7 +33,7 @@ export const ingestCollectionSource = ingestSchema.table(
     // 그 사이 빈 발행 회차가 이만큼 돌았을 때만 연다. 회차 자체가 없는 공백은 시작 시각을 보는 다른 기대의 몫이라,
     // 같은 사고로 두 기대가 겹쳐 울리지 않게 한다. 0이면 회차 수를 보지 않는다.
     productiveStaleMinRuns: smallint("productive_stale_min_runs").notNull().default(0),
-    // 판정 창(서울 시각). 이 창 밖에서는 신선도를 판정하지 않는다 — 예약이 쉬는 시간과 0건이 정상인 시간대.
+    // 판정 창(서울 시각). 이 창 밖에서는 신선도를 판정하지 않는다 — 회차는 돌아도 0건이 정상인 시간대(밤·주말)다.
     judgeWeekdaysOnly: boolean("judge_weekdays_only").notNull().default(false),
     judgeStartHour: smallint("judge_start_hour"),
     judgeEndHour: smallint("judge_end_hour"),

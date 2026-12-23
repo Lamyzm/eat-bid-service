@@ -11,7 +11,7 @@ import { canonicalDecimalTextSchema } from "../../../atoms/decimal";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 
-/** 회차 이력 한 번에 돌려주는 상한이다. poll-open이 하루 70회 돌아 이틀 남짓이다. 더 옛 회차는 Grafana 몫이다. */
+/** 회차 이력 한 번에 돌려주는 상한이다. 하루에 poll-open이 144회, poll-results가 288회 돌아 각각 하루와 반나절 남짓이다. 더 옛 회차는 Grafana 몫이다. */
 export const maxCollectionTicks = 150;
 /** 열린 위반을 싣는 상한이다. 넘으면 critical·최근 것부터 싣고 전체 수는 따로 준다. 2026-12-10 운영 17건이다. */
 export const maxOpenViolations = 200;

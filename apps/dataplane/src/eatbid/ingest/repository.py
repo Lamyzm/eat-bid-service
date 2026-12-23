@@ -18,7 +18,7 @@ from eatbid.source.client import SourceResponse
 from eatbid.storage.object_store import StoredRawObject
 
 # eaT 목록 조회의 날짜 창으로 번역되는 모드다. `discover --mode`가 받는 값이 정확히 이 셋이다.
-# `poll-results`는 평일 오전 개찰 결과만 빨리 받는 정시 실행이다(ADR 0064). 목록은 poll-open과 같은 창으로 다 읽고 상세는
+# `poll-results`는 개찰 결과만 빨리 받는 정시 실행이다(ADR 0064·0133). 목록은 poll-open과 같은 창으로 다 읽고 상세는
 # 상태가 바뀐 공고만 부른다.
 CollectionRunMode = Literal["poll-open", "daily-reconcile", "backfill", "poll-results"]
 # `reference`는 창이 없는 실행이다. 정부 공개 파일 한 벌이 곧 관측 하나여서 번역할 기간이 없다.
