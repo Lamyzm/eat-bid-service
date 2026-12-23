@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from eatbid.cli import COMMAND_HANDLERS, build_parser, main
 from eatbid.composition import Application, build_application
 from eatbid.config import ApplicationSettings
+from eatbid.core.reserve_price_backfill import ReservePriceBackfillReport
 from eatbid.failures.errors import SourceContractError, SourceUnavailableError
 from eatbid.ingest.models import CapturedObservation
 from eatbid.ingest.postgres_watch import WatchTick
@@ -146,6 +147,17 @@ class _기록애플리케이션:
         self.calls.append(("reap-marts", None))
         return ReapReport(as_of=args.as_of, reaped=())
 
+    def backfill_reserve_price_draws(
+        self, args: Namespace
+    ) -> ReservePriceBackfillReport:
+        # 추첨 후보 옮기기도 release에 매이지 않는다(#1293, ADR 0134).
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("backfill-reserve-price-draws", None))
+        return ReservePriceBackfillReport(
+            batches=0, draws_inserted=0, revisions_without_draw=0
+        )
+
     def learned_pick_values(self, args: Namespace) -> LearnedPickValuesResult:
         # 학습 맞춤 값은 원장의 최신 발행과 활성 모형을 스스로 고른다(ADR 0076 결정 4).
         if self.error is not None:
@@ -273,6 +285,8 @@ RELEASE_FREE_COMMANDS = frozenset(
         "next-backfill-window",
         "scan-contract",
         "reap-marts",
+        # 추첨 후보 옮기기는 아직 줄이 없는 개정본만 본다(#1293, ADR 0134).
+        "backfill-reserve-price-draws",
         # 과거 기록 mart 예약은 원장의 최신 발행을 입력으로 스스로 고른다(ADR 0060).
         "build-history-marts",
         "next-replay-target",
@@ -306,6 +320,8 @@ def _명령(command: str) -> list[str]:
         return [command, "--floor-date", "20250901", "--as-of", "2026-09-01T00:06:00Z"]
     if command == "reap-marts":
         return [command, "--as-of", "2026-09-01T00:06:00Z"]
+    if command == "backfill-reserve-price-draws":
+        return [command]
     if command == "build-history-marts":
         return [
             command,

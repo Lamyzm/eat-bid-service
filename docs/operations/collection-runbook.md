@@ -2,7 +2,7 @@
 id: COLLECTION-RUNBOOK
 status: active
 canonical_for: collection-workflow-recovery-procedures
-last_reviewed: 2026-09-18
+last_reviewed: 2026-12-24
 review_trigger: workflow-template-stage-or-publication-lineage-change
 ---
 
@@ -762,3 +762,49 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
   보임(`first_visible_at`) → 값(`first_valued_at`) 가운데 어디서 벌어졌는지가 원인이다. 감지가 늦으면 수집 회차가 돌지 않은 것이고
   (§4.4, `cron-workflow`), 발행 뒤 보임이 늦으면 `marts` 단계(`eatbid-mart-build` mutex)를 본다.
 - 처음 본 시각은 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover만 적는다. 백필은 적지 않는다.
+
+### 4.15 지난 공고의 예비가격 후보 옮기기 — `backfill-reserve-price-draws` (2026-12-24, #1293, ADR 0134)
+
+`core.reserve_price_draw`는 새로 투영하는 공고부터 채워진다. 그 전에 공개한 개정본은 이 명령이 한 번 옮긴다. **운영 DB에 약
+1.4GB를 쓰므로 사장님 승인을 받은 뒤 사람이 제출한다.** 예약하지 않는다. 옮기지 않아도 화면은 열리고, 지난 공고의 다시 보기에서 번호
+단계만 빠진다.
+
+1. 릴리스를 확인한다. 표를 만든 마이그레이션과 투영이 함께 나가 있어야 한다. 새 공고의 줄이 생기고 있으면 된다.
+
+   ```sql
+   select count(*) as draws, max(auction_revision_id) as last_revision_id from core.reserve_price_draw;
+   ```
+
+2. 옮길 양과 디스크 여유를 본다. 개정본 한 줄이 약 0.77KB이고(합성 10만 줄 실측) WAL도 비슷한 크기로 쌓인다. 노드 여유가 5GB보다
+   적으면 시작하지 않는다.
+
+   ```sql
+   select count(*) as revisions from core.auction_revision;
+   select pg_size_pretty(pg_total_relation_size('core.reserve_price_draw')) as draw_size;
+   ```
+
+3. 제출한다. entrypoint를 비우면 정시 수집이 돌므로 반드시 적는다.
+
+   ```powershell
+   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws
+   ```
+
+   개정본 id 5,000개마다 커밋하고 로그에 `revision=<지금>/<끝> batches=… draws_inserted=…` 한 줄을 남긴다. 발행 mutex를 잡지 않으므로
+   정시 수집은 그대로 돈다. 처음 몇 줄의 간격으로 끝나는 시각을 어림한다.
+4. 끊기면 같은 명령을 다시 제출한다. 이미 있는 줄은 건너뛰고 빠진 줄만 채운다. 풀어야 할 자물쇠는 없다.
+5. 끝나면 결과 `revisions-without-draw`를 본다. 마감 전에 받은 응답과 추첨 블록이 없는 공고라 0이 아닌 것이 정상이다. 아래 조회는 0이어야
+   한다. 정규화 기록에는 후보가 있는데 줄이 없는 개정본을 최근 것부터 1만 개만 센다.
+
+   ```sql
+   select count(*)
+     from (select auction_revision_id, normalized_record_id from core.auction_revision
+            order by auction_revision_id desc limit 10000) revision
+     join ingest.normalized_record record using (normalized_record_id)
+    where jsonb_array_length(record.normalized_payload #> '{reservePriceDraw,candidates}') > 0
+      and not exists (select 1 from core.reserve_price_draw draw
+                       where draw.auction_revision_id = revision.auction_revision_id);
+   ```
+
+- `reserve_price_draw_candidates_present` 위반으로 멈추면 원천이 `CHC_YN`에 Y·N이 아닌 값을 보낸 공고가 있다는 뜻이다. 그 묶음만 되돌아가고
+  앞 묶음은 남는다. 값을 임의로 바꾸지 말고 새 코드의 뜻부터 확인한다.
+- 잘못 옮겼으면 `core.reserve_price_draw`에서 그 개정본의 줄을 지우고 다시 제출한다. 원본은 정규화 기록에 그대로 있다.

@@ -554,6 +554,7 @@ class PsycopgCanonicalProjectionRepository:
             bid_submissions_inserted=applied.bid_submissions,
             award_decisions_inserted=applied.award_decisions,
             attempt_links_inserted=applied.attempt_links,
+            reserve_price_draws_inserted=applied.reserve_price_draws,
         )
 
     def _require_projectable(

@@ -15,6 +15,7 @@ from eatbid.cli.chunks import CHUNK_COMMANDS, chunk_payload, run_chunk_command
 from eatbid.config import ApplicationSettings
 from eatbid.core.code_release_projection import CodeReleaseProjectionResult
 from eatbid.core.code_vocabulary_projection import CodeVocabularyProjectionResult
+from eatbid.core.reserve_price_backfill import ReservePriceBackfillReport
 from eatbid.failures.categories import (
     CONFIGURATION,
     DATA_QUARANTINED,
@@ -82,6 +83,7 @@ class CliApplication(Protocol):
     def next_backfill_window(self, args: argparse.Namespace) -> object: ...
     def next_replay_target(self, args: argparse.Namespace) -> object: ...
     def reap_marts(self, args: argparse.Namespace) -> object: ...
+    def backfill_reserve_price_draws(self, args: argparse.Namespace) -> object: ...
     def learned_pick_values(self, args: argparse.Namespace) -> object: ...
     def learned_pick_model_import(self, args: argparse.Namespace) -> object: ...
     def learned_pick_train(self, args: argparse.Namespace) -> object: ...
@@ -227,6 +229,10 @@ def _machine_result(method_name: str, result: object) -> dict[str, object] | Non
     if method_name == "reap_marts":
         if not isinstance(result, ReapReport):
             raise TypeError("reap-marts returned an invalid result")
+        return result.to_document()
+    if method_name == "backfill_reserve_price_draws":
+        if not isinstance(result, ReservePriceBackfillReport):
+            raise TypeError("backfill-reserve-price-draws returned an invalid result")
         return result.to_document()
     if method_name == "learned_pick_values":
         if not isinstance(result, LearnedPickValuesResult):
@@ -392,6 +398,9 @@ COMMAND_METHODS: Mapping[str, str] = {
     "scan-contract": "scan_contract",
     # 예약 entrypoint다. `retain_until`이 지난 superseded build의 mart 행을 회수한다(EAT-254, ADR 0034).
     "reap-marts": "reap_marts",
+    # 운영자 entrypoint다. 추첨 후보 표가 생기기 전에 공개한 개정본의 후보를 옮기는 일회성 이행이다. 있는 줄은
+    # 건드리지 않으므로 다시 불러도 같은 결과다(#1293, ADR 0134).
+    "backfill-reserve-price-draws": "backfill_reserve_price_draws",
     # 예약 entrypoint다. 최신 발행을 아직 반영하지 않은 과거 기록 mart만 다시 만든다. 새 발행이 없으면 빈 결과로
     # 성공한다(EAT-300, ADR 0060).
     "build-history-marts": "build_history_marts",

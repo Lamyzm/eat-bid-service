@@ -1,4 +1,4 @@
-"""모듈 책임: eat-v2 발행이 core로 옮기는 명단·낙찰·업체·사슬 투영 값의 모양과 그 값이 계약
+"""모듈 책임: eat-v2 발행이 core로 옮기는 명단·낙찰·업체·추첨 후보·사슬 투영 값의 모양과 그 값이 계약
 경계를 넘을 때 쓰는 단위 변환을 소유한다.
 
 `models.py`가 가진 `AuctionProjection`은 v1과 v2가 함께 쓰는 공고 한 건의 투영이고, 여기 있는
@@ -89,6 +89,26 @@ class AwardProjection:
 
 
 @dataclass(frozen=True, slots=True)
+class ReservePriceCandidateProjection:
+    """추첨 후보 하나. `sequence`는 명단의 `draw_numbers`가 가리키는 원천 번호 코드다."""
+
+    sequence: str
+    # 기초금액 대비 배율(ratio)이다. percentage-point인 사정률과 단위가 다르다.
+    ratio: Decimal
+    amount: Decimal
+    # 원천이 말한 뽑힘 표시다. 업체가 고른 표 수로 다시 세면 약 4%가 원천과 달라 코드 그대로 둔다(ADR 0134).
+    selection: CodeObservation
+
+
+@dataclass(frozen=True, slots=True)
+class ReservePriceDrawProjection:
+    """revision 하나에서 관측한 추첨 후보 전부. 후보가 하나도 없으면 이 값 자체가 없다."""
+
+    candidates: tuple[ReservePriceCandidateProjection, ...]
+    currency: str
+
+
+@dataclass(frozen=True, slots=True)
 class AttemptLinkProjection:
     """재입찰 사슬 관계 하나. 상대는 외부 문자열로 받아 writer가 내부 attempt id로 바꾼다."""
 
@@ -105,7 +125,7 @@ class AttemptLinkProjection:
 
 @dataclass(frozen=True, slots=True)
 class AuctionV2Projection(AuctionProjection):
-    """v1 투영에 명단·낙찰·사슬을 더한 것이다.
+    """v1 투영에 명단·낙찰·추첨 후보·사슬을 더한 것이다.
 
     왜 상속인가. 발행 잠금과 지문 검증(`postgres_repository`)은 record type과 무관하게 공고 한 건의
     lineage 필드만 본다. 별도 타입으로 감싸면 그 경로가 두 모양을 각각 알아야 하고, 그때부터
@@ -114,6 +134,8 @@ class AuctionV2Projection(AuctionProjection):
 
     roster: RosterProjection
     award: AwardProjection | None
+    # 관측한 추첨 후보다. 마감 전에 받은 응답과 추첨 블록이 없는 공고는 None이다.
+    reserve_price_draw: ReservePriceDrawProjection | None
     attempt_links: tuple[AttemptLinkProjection, ...]
     # 원천의 초 단위 등록 시각(`schedule.postedAt`)이다. eat-v7 전의 payload에는 키가 없어 None이고 그것은 미관측이다.
     # 끝에서 끝까지 지연의 시작점 후보라(ADR 0115 결정 2) 날짜뿐인 `announced_at`과 따로 둔다.
@@ -138,6 +160,7 @@ class AppliedProjectionCounts:
     bid_submissions: int = 0
     award_decisions: int = 0
     attempt_links: int = 0
+    reserve_price_draws: int = 0
 
     def __add__(self, other: AppliedProjectionCounts) -> AppliedProjectionCounts:
         return AppliedProjectionCounts(
@@ -152,6 +175,7 @@ class AppliedProjectionCounts:
             bid_submissions=self.bid_submissions + other.bid_submissions,
             award_decisions=self.award_decisions + other.award_decisions,
             attempt_links=self.attempt_links + other.attempt_links,
+            reserve_price_draws=self.reserve_price_draws + other.reserve_price_draws,
         )
 
 

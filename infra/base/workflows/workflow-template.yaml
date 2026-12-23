@@ -1455,6 +1455,41 @@ spec:
           - *env-r2-access-key
           - *env-r2-secret-key
 
+    # 운영자 entrypoint다(#1293, ADR 0134). 추첨 후보 표가 생기기 전에 공개한 개정본의 후보를 정규화 기록에서 옮기는
+    # 일회성 이행이다. 운영 DB 쓰기라 예약하지 않고, 디스크 여유를 확인한 사람이 승인을 받아 한 번 제출한다(runbook §4.15).
+    # entrypoint를 비우면 scheduled-pipeline이 불리므로 반드시 적는다.
+    #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws
+    # 개정본 id 범위마다 커밋하고 이미 있는 줄은 건드리지 않으므로 중간에 멈춰도 다시 제출하면 남은 것부터 채운다. 쥐는
+    # 자원이 없어 멈춘 뒤 풀 자물쇠도 없다. 계산은 PostgreSQL 안에서 돌고 이 pod는 결과를 기다린다.
+    - name: backfill-reserve-price-draws
+      outputs:
+        parameters:
+          - name: draws-inserted
+            valueFrom: { path: /tmp/eatbid/draws_inserted }
+          - name: revisions-without-draw
+            valueFrom: { path: /tmp/eatbid/revisions_without_draw }
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid backfill-reserve-price-draws
+            --result-dir "$EATBID_RESULT_DIR"
+        resources:
+          requests:
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        env:
+          - *env-result-dir
+          - *env-database-url
+          # R2는 쓰지 않지만 프로세스 설정은 명령별이 아니라 다섯이 다 있어야 뜬다(next-backfill-window 주석).
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
     # 예약 entrypoint다(EAT-300, ADR 0060). 과거 기록 mart(회차 요약·낙찰률 분포·참가제한지역 회차 #922)를 최신 발행까지 반영해 다시
     # 만든다. 입력 release·발행은 CLI가 원장에서 고르고, 최신 발행을 이미 반영한 활성 build가 있으면 아무것도 하지
     # 않고 성공한다. 발행 DAG의 marts와 같은 mutex를 잡는다 — 두 build가 같은 mart의 활성 포인터를 동시에 옮기면

@@ -2,7 +2,7 @@
 id: DOMAIN-AND-DATA
 status: active
 canonical_for: domain-model-ssot-and-code-schemes
-last_reviewed: 2026-10-07
+last_reviewed: 2026-12-24
 review_trigger: authority-schema-identity-or-code-scheme-change
 ---
 
@@ -237,6 +237,7 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
 
 - `BidSubmission`: 업체, 제출/취소 상태, 제출 시각, 금액, 투찰률, 순위, source status
 - `AwardDecision`: 낙찰/유찰/재공고 등 결정, 결정 시각, 선택된 submission/업체, 원본 근거
+- `ReservePriceDraw`: 복수예정가격 추첨 후보(번호·배율·금액)와 원천이 말한 뽑힘 표시
 - withdrawal은 낙찰 실패와 다른 상태다.
 - 동일 공고의 source revision에 따라 결과가 정정될 수 있으므로 관측 이력을 보존한다.
 
@@ -292,6 +293,13 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
   좌표다. 파티션 테이블을 참조하는 FK는 동작하지만 연도 추가 때마다의 `DETACH`/`ATTACH`와 씨름하게
   되므로 운영 절차의 단순함을 참조 무결성 위에 둔다. 대신 projector가 같은 트랜잭션에서 좌표의 존재와
   그 행의 판정 코드가 `002`인지 검증한다.
+- **추첨 후보는 revision당 한 줄이고 배열 넷이 같은 자리끼리 후보 하나다**(#1293,
+  [ADR 0134](../adr/0134-reserve-price-draw-and-opening-day.md) 결정 1). `core.reserve_price_draw`가 번호
+  (`candidate_sequences`, 명단의 `draw_numbers`가 가리키는 코드), 기초금액 대비 배율(`candidate_ratios`), 금액
+  (`candidate_amounts`)과 뽑힘 표시의 코드값 id(`selection_code_value_ids`, `eat:reserve-price-selection-flag`)를 갖는다.
+  길이가 어긋나거나 빈 자리가 있으면 check 제약이 거절한다. 뽑힘은 원천 표시 그대로다. 업체가 고른 번호 수로 다시 세지 않고,
+  예정가격(`planned_amount`)을 후보의 평균으로 채우지 않는다. 줄이 없으면 그 revision에서 추첨을 관측하지 못했거나 아직 옮기지
+  않은 것이다.
 - **재발행은 upsert 멱등이다.** `on conflict ... do nothing` 뒤 기존 행을 읽어 값이 같은지 확인하고
   다르면 실패로 끊는다. 삭제-재삽입은 봉인된 발행물의 append-only 계약과 어긋나고 부분 실패가 현재
   공개 뷰를 비운다.

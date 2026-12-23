@@ -47,6 +47,8 @@ OPERATOR_COMMANDS = (
     "check-expectations",
     "scan-contract",
     "reap-marts",
+    # 추첨 후보 표가 생기기 전 개정본을 옮기는 일회성 이행이다. 예약하지 않는다(#1293, ADR 0134).
+    "backfill-reserve-price-draws",
     # 과거 기록 mart는 발행 DAG가 아니라 예약이 만든다(EAT-300, ADR 0060).
     "build-history-marts",
 )
@@ -2131,6 +2133,23 @@ def test_mart_회수_cron은_수집이_없는_새벽에_하루_한_번_템플릿
     assert "synchronization" not in reap
     args = " ".join(str(item) for item in _sequence(_mapping(reap["container"])["args"]))
     assert "eatbid reap-marts" in args
+
+
+def test_추첨_후보_옮기기는_사람이_한_번_제출하는_entrypoint이고_예약도_mutex도_없다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 운영 DB에 백만 줄 넘게 넣는 일회성 이행이라 디스크 여유를 본 사람이 시작해야 한다. 예약에 걸리면 여유를
+    보지 않고 돌고, 발행 mutex를 잡으면 옮기는 동안 수집 발행이 멈춘다(#1293, ADR 0134)."""
+    templates = _templates(manifests.workflow_template("eatbid-dataplane"))
+    backfill = templates["backfill-reserve-price-draws"]
+    assert "synchronization" not in backfill
+    args = " ".join(
+        str(item) for item in _sequence(_mapping(backfill["container"])["args"])
+    )
+    assert "eatbid backfill-reserve-price-draws" in args
+    for cron in manifests.of_kind("CronWorkflow"):
+        workflow_spec = _mapping(_spec(cron)["workflowSpec"])
+        assert workflow_spec.get("entrypoint") != "backfill-reserve-price-draws"
 
 
 def test_학습_맞춤_값_예약은_저녁_두_번_mart_mutex를_낮은_우선순위로_잡고_템플릿의_값_계산을_부른다(

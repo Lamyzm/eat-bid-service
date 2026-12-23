@@ -14,6 +14,7 @@ from pathlib import Path
 from uuid import UUID
 
 from eatbid.core.build_identity import validate_build_sha
+from eatbid.core.reserve_price_backfill import DEFAULT_BATCH_REVISIONS
 from eatbid.failures.categories import INTERRUPTED, OPERATOR_CLOSE_CATEGORIES
 from eatbid.mart.models import DEFAULT_REGION_SCHEME, MART_NAMES
 from eatbid.pipeline.collection_window import COLLECTION_MODES
@@ -145,6 +146,7 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
             "next-backfill-window",
             "scan-contract",
             "reap-marts",
+            "backfill-reserve-price-draws",
             "build-history-marts",
             "next-replay-target",
             "close-stalled-run",
@@ -269,6 +271,14 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     reap_marts = commands["reap-marts"]
     reap_marts.add_argument("--as-of", required=True, type=aware_datetime)
     reap_marts.add_argument("--result-dir", type=Path, default=None)
+
+    # 운영자 entrypoint다(#1293, ADR 0134). 표가 생기기 전 개정본의 추첨 후보를 id 범위로 나눠 옮긴다. 이미 있는
+    # 줄은 건드리지 않으므로 시각도 범위도 받지 않는다 — 다시 부르면 남은 것만 채운다.
+    backfill_draws = commands["backfill-reserve-price-draws"]
+    backfill_draws.add_argument(
+        "--batch-revisions", type=int, default=DEFAULT_BATCH_REVISIONS
+    )
+    backfill_draws.add_argument("--result-dir", type=Path, default=None)
 
     # 예약 entrypoint다(EAT-274). 발행이 실패한 창 중 지금 이미지와 다른 이미지가 실패시킨 것 하나를
     # 고른다. 아무것도 바꾸지 않으며 고를 것이 없으면 그것도 정상이다.
