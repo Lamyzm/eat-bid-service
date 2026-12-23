@@ -13,12 +13,28 @@ import type { KstMonth } from "../domain/kst-month";
 import type { SelectableValueModel } from "../domain/value-model-selection";
 import { REPLAY_NOT_COMPUTED, type LedgerReplay } from "./auction-ledger-replay";
 import type { LedgerValue } from "./auction-ledger-row";
-import type { ResultReplayComparison, ResultTallyAuction, ResultTallyEntry } from "./result-period-tally";
+import type { ResultTallyAuction, ResultTallyEntry } from "./result-period-tally";
+
+/** 견준 공고(다시 계산한 값이 있는 공고)에서 센 실제 낙찰과 eatbid 값이었다면의 낙찰이다. 공개 계약 `MyHomeReplayFigures`와 같은 뜻이다. */
+export interface ResultReplayComparison {
+  readonly compared: number;
+  readonly won: number;
+  readonly wonAmount: Money;
+  readonly replayWon: number;
+  readonly replayAmount: Money;
+  readonly missed: number;
+  readonly replayWonMissed: number;
+  readonly replayAmountMissed: Money;
+}
 
 /** 어느 다시 계산한 값으로 견줄지다. `selected`는 그 달 선정 값(장부 `include=replay`와 같음), 나머지는 그 방식 줄만이다. */
 export type ReplayPick = "selected" | SelectableValueModel;
 
-function pickedReplay(entry: ResultTallyEntry, pick: ReplayPick): LedgerReplay {
+/**
+ * 줄 하나의 고른 방식 값이다. `selected`는 그 달 선정 값, 나머지는 그 방식 줄만이고 없으면 계산 전이다(B0로 물러서지 않는다). 값 방식 집계·결과
+ * 공고 목록·점 그림이 이 한 규칙을 쓴다 — 셋이 다르게 고르면 목록의 비교 건수가 값 방식 집계와 어긋난다.
+ */
+export function pickedReplay(entry: ResultTallyEntry, pick: ReplayPick): LedgerReplay {
   return pick === "selected" ? entry.replay : entry.models?.get(pick) ?? REPLAY_NOT_COMPUTED;
 }
 

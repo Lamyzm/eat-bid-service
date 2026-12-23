@@ -15,6 +15,8 @@ export * from "./winner-ranking.operations";
 export * from "./winner-ranking.response";
 export * from "./value-method-wins.operations";
 export * from "./value-method-wins.response";
+export * from "./result-auctions.operations";
+export * from "./result-auctions.response";
 export * from "./area-awards.operations";
 export * from "./area-awards.response";
 export * from "./areas/areas.response";

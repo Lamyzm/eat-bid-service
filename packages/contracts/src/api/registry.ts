@@ -15,6 +15,7 @@ import { myAuctionModelValuesV1OperationRegistry } from "./v1/me/auction-model-v
 import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.operations";
 import { myWinnerRankingV1OperationRegistry } from "./v1/me/winner-ranking.operations";
 import { myValueMethodWinsV1OperationRegistry } from "./v1/me/value-method-wins.operations";
+import { myResultAuctionsV1OperationRegistry } from "./v1/me/result-auctions.operations";
 import { myHomeV2OperationRegistry } from "./v2/me/home.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
@@ -112,6 +113,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myResultPeriodsV1OperationRegistry,
   ...myWinnerRankingV1OperationRegistry,
   ...myValueMethodWinsV1OperationRegistry,
+  ...myResultAuctionsV1OperationRegistry,
   // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1, #1178). 내 사업장 범위의 개인 응답이라 `me`에 산다.
   ...myHomeV2OperationRegistry,
   ...myAreaAwardsV1OperationRegistry,

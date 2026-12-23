@@ -203,6 +203,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyResultPeriods: tier("analysis"),
   getMyWinnerRanking: tier("analysis"),
   getMyValueMethodWins: tier("analysis"),
+  listMyResultAuctions: tier("analysis"),
   getMyHome: tier("analysis"),
   listMyAreaAwards: tier("analysis"),
   getMyAreasOverview: tier("analysis"),
