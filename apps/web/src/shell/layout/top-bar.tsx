@@ -1,17 +1,13 @@
 /**
- * @module 책임: 위 머리 한 줄(로고·메뉴 넷·찾기 자리·계정 자리)의 배치와 높이를 소유한다. 모든 화면에서 한 폭으로 서서 화면을 옮겨도
+ * @module 책임: 위 머리 한 줄(로고·메뉴 넷·찾기 자리·화면이 끼우는 자리·계정 자리)의 배치와 높이를 소유한다. 모든 화면에서 한 폭으로 서서 화면을 옮겨도
  * 움직이지 않고, 스크롤하면 유리로 붙는다(유리와 폭의 값은 workspace-layout.css).
  */
+import { DockSlotHost } from '@/shared/ui/workspace-dock-slots';
+
 import { BrandLink } from './brand-link';
 import { GlassHeader } from './glass-header';
 import { LinkNav } from './main-menu';
-import {
-  mainMenu,
-  menuGroups,
-  operatorMenu,
-  operatorMenuGroup,
-  type NavGroup
-} from './nav-config';
+import { mainMenu, menuGroups, operatorMenu, operatorMenuGroup, type NavGroup } from './nav-config';
 
 interface TopBarProps {
   /** 세션을 읽는 계정 자리다. shell은 endpoint를 읽지 않으므로 상위 layout이 넣는다. */
@@ -52,6 +48,7 @@ export function TopBar({ account, operatorGate, search }: TopBarProps) {
         </div>
         <div className='ms-auto flex shrink-0 items-center gap-1'>
           {search?.(menuGroups, operatorMenuGroup)}
+          <DockSlotHost slot='header' />
           <div data-slot='workspace-account' className='flex shrink-0 items-center'>
             {account}
           </div>

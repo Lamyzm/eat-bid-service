@@ -1,7 +1,4 @@
-/**
- * @module 책임: 판 위 한 줄 — 왼쪽 지금 날짜와 시각, 오른쪽 사업장 고르기 — 를 그린다. 사업장이 한 곳이라 고르기가 없어도 줄 높이는 같아, 판의 자리와
- * 높이가 계정마다 다르지 않다.
- */
+/** @module 책임: 홈의 지금 날짜·시각과 사업장 고르기를 만들어 머리 자리에 넣는다. 고르기는 머리에서 늘 같은 폭이라, 긴 이름을 골라도 옆 칸이 움직이지 않는다. */
 'use client';
 
 import { MultiBusinessPicker } from '@/entities/business-picker/components/multi-business-picker';
@@ -18,19 +15,22 @@ export function HomeHeader() {
   const { businesses } = useHomeBusinesses();
   const { picked, pick } = usePickedBusinesses();
   return (
-    <HomeHeaderRow>
-      {state.kind === 'ready' ? <Now asOf={state.value.basis.asOf} /> : <span />}
-      <MultiBusinessPicker
-        mode='account'
-        businesses={businesses.map(({ businessId, shortName, supplierPartyId }) => ({
-          businessId,
-          name: shortName,
-          hasRecord: supplierPartyId !== null
-        }))}
-        value={picked}
-        onChange={pick}
-      />
-    </HomeHeaderRow>
+    <HomeHeaderRow
+      now={state.kind === 'ready' ? <Now asOf={state.value.basis.asOf} /> : null}
+      picker={
+        <MultiBusinessPicker
+          mode='account'
+          businesses={businesses.map(({ businessId, shortName, supplierPartyId }) => ({
+            businessId,
+            name: shortName,
+            hasRecord: supplierPartyId !== null
+          }))}
+          value={picked}
+          onChange={pick}
+          className='shrink-0 lg:w-49 xl:w-56'
+        />
+      }
+    />
   );
 }
 

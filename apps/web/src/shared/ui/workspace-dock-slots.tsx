@@ -1,4 +1,4 @@
-/** @module 책임: 화면의 React context를 유지하면서 공통 레이아웃의 안정된 DOM 자리로 보조 UI를 옮긴다. */
+/** @module 책임: 화면의 React context를 유지하면서 공통 레이아웃의 안정된 DOM 자리(오른쪽 보조 패널, 위 머리 오른쪽)로 화면의 조각을 옮긴다. */
 'use client';
 import {
   createContext,
@@ -11,7 +11,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-type DockSlotName = 'panel';
+/** `panel`은 본문 옆 보조 패널, `header`는 위 머리의 찾기와 계정 사이다. */
+type DockSlotName = 'panel' | 'header';
 type Hosts = Record<DockSlotName, HTMLElement | null>;
 type Slots = {
   hosts: Hosts;
@@ -20,7 +21,7 @@ type Slots = {
 const Context = createContext<Slots | null>(null);
 
 export function DockSlotsProvider({ children }: { readonly children: ReactNode }) {
-  const [hosts, setHosts] = useState<Hosts>({ panel: null });
+  const [hosts, setHosts] = useState<Hosts>({ panel: null, header: null });
   const register = useCallback((slot: DockSlotName, host: HTMLElement | null) => {
     setHosts((current) => (current[slot] === host ? current : { ...current, [slot]: host }));
   }, []);
@@ -50,7 +51,7 @@ export function DockSlot({
   children
 }: {
   readonly slot: DockSlotName;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }) {
   const host = useContext(Context)?.hosts[slot];
   const [mount] = useState(() =>
@@ -64,4 +65,18 @@ export function DockSlot({
     return () => mount.remove();
   }, [host, mount]);
   return host && mount ? createPortal(children, mount) : null;
+}
+
+/**
+ * 화면이 위 머리에 끼우는 조각이다. 조각은 브라우저가 옮겨 넣으므로 서버가 그린 첫 그림에는 없다. 그래서 표지(`data-header-slot`)를 함께 그리고, 머리는
+ * 표지가 있는 동안 정해진 폭을 비워 둔다(workspace-layout.css) — 조각이 들어와도 찾기 칸이 밀리지 않는다. 읽는 동안의 뼈대도 이 부품을 그린다.
+ * 폭 lg 아래의 머리에는 자리가 없어 그리지 않는다. 그 폭에서 어디에 둘지는 화면이 정한다.
+ */
+export function HeaderSlot({ children }: { readonly children?: ReactNode }) {
+  return (
+    <>
+      <span hidden data-header-slot='' />
+      <DockSlot slot='header'>{children}</DockSlot>
+    </>
+  );
 }

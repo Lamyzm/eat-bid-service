@@ -160,6 +160,10 @@ test.describe('사업장 고르기', () => {
     await expect(frame(page, 'results')).toContainText(
       `개찰 ${items(recountMonth(enteredBy(sourceOf(10), ['304', '310'])).opened)} 중`
     );
+    await page.reload();
+    await homeReady(page);
+    await expect(page.getByRole('button', { name: /온누리미트 외 1곳/ })).toBeVisible();
+    await expect(page).toHaveURL(/biz=304,310/);
   });
 
   test('사업장이 한 곳이면 고르기가 없고, 이 계정의 것이 아닌 사업장이면 칸을 그리지 않는다', async ({
@@ -170,6 +174,53 @@ test.describe('사업장 고르기', () => {
     await page.goto('/home?biz=999');
     await expect(page.locator('[data-slot="board-tile"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '다른 계정으로 로그인' })).toBeVisible();
+  });
+});
+
+test.describe('머리 자리', () => {
+  test('날짜와 고르기는 머리에 서고 판이 머리 바로 아래에서 시작하며, 좁아지면 날짜부터 빠지고 더 좁으면 판 위로 내려온다', async ({
+    page
+  }) => {
+    await openHome(page);
+    const head = page.getByRole('banner');
+    const main = page.getByRole('main');
+    const now = '12월 23일 수요일 11:24';
+    const picker = { name: /사업장 고르기, 전체 사업장 10곳/ };
+    const gap = async () => {
+      const board = await page.locator('[data-slot="expand-board"]').boundingBox();
+      const bar = await page.locator('[data-slot="workspace-header"]').boundingBox();
+      return board!.y - (bar!.y + bar!.height);
+    };
+
+    await expect(head.getByText(now)).toBeVisible();
+    await expect(head.getByRole('button', picker)).toBeVisible();
+    await expect(main.getByRole('button', picker)).toHaveCount(0);
+    expect(await gap()).toBeLessThanOrEqual(4);
+
+    await page.setViewportSize({ width: 1180, height: 750 });
+    await expect(head.getByRole('button', picker)).toBeVisible();
+    await expect(head.getByText(now)).toBeHidden();
+    expect(await gap()).toBeLessThanOrEqual(4);
+
+    await page.setViewportSize({ width: 820, height: 1100 });
+    await expect(head.getByRole('button', picker)).toHaveCount(0);
+    await expect(main.getByRole('button', picker)).toBeVisible();
+    await expect(main.getByText(now)).toBeVisible();
+  });
+
+  test('업체를 골라 단추의 글이 바뀌어도 머리의 찾기 칸은 움직이지 않는다', async ({ page }) => {
+    await openHome(page);
+    // 계정 자리는 세션을 읽는 동안 글이 더 길다. 다 읽은 뒤의 자리에서 견준다.
+    await expect(page.getByRole('banner').getByText('내 계정')).toBeVisible();
+    const search = page.locator('[data-slot="workspace-search"]');
+    const before = await search.boundingBox();
+    await page.getByRole('button', { name: /전체 사업장 10곳/ }).click();
+    const picker = page.getByRole('dialog', { name: '사업장 고르기' });
+    await picker.getByRole('option', { name: '온누리미트' }).click();
+    await picker.getByRole('option', { name: '소담축산' }).click();
+    await picker.getByRole('button', { name: '적용' }).click();
+    await expect(page.getByRole('button', { name: /온누리미트 외 1곳/ })).toBeVisible();
+    expect(await search.boundingBox()).toEqual(before);
   });
 });
 
