@@ -35,21 +35,25 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
   test.describe(`${size.width}×${size.height}`, () => {
     test.use({ viewport: size });
 
-    test('놓쳤지만 칸의 방식 줄은 어디를 눌러도 그 방식을 고르고, 누를 높이가 32px 이상이다', async ({
+    test('놓쳤지만 칸의 공고 줄은 어디를 눌러도 그 공고를 고르고, 달 단추까지 누를 높이가 32px 이상이다', async ({
       page
     }) => {
       await openHome(page, { search: '?open=missed' });
-      const areas = await pressAreas(
-        frame(page, 'missed')
-          .locator('[data-slot="tile-side"]')
-          .getByRole('row')
-          .filter({ has: page.getByRole('button') })
-      );
-      expect(areas).toHaveLength(4);
-      for (const { height, missed } of areas) {
+      const rows = sheet(page)
+        .getByRole('row')
+        .filter({ has: page.getByRole('button') });
+      await expect(rows.nth(3)).toBeAttached();
+      const areas = await pressAreas(rows);
+      for (const { height, missed } of areas.slice(0, 4)) {
         expect(missed).toEqual([]);
         expect(height).toBeGreaterThanOrEqual(TOUCH);
       }
+      const months = frame(page, 'missed')
+        .getByRole('group', { name: '달마다 낙찰 건수' })
+        .getByRole('button');
+      await expect(months).toHaveCount(12);
+      for (const month of await months.all())
+        expect((await month.boundingBox())!.height).toBeGreaterThanOrEqual(TOUCH);
     });
 
     test('순위 칸의 업체 줄은 누를 높이가 32px 이상이고, 열 줄과 내 사업장이 겹치지 않는다', async ({
@@ -127,6 +131,21 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
   });
 }
 
+test.describe('휴대폰에서 공고 줄 펴기', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
+  test('손가락으로 막대를 눌러도 줄이 펴지고 말풍선은 뜨지 않는다', async ({ page }) => {
+    await openHome(page, { search: '?open=results' });
+    const line = sheet(page)
+      .getByRole('listitem')
+      .filter({ has: page.locator('[data-tip]') })
+      .first();
+    await line.locator('[data-tip]').last().tap({ force: true });
+    await expect(line.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    await expect(line.getByRole('table')).toBeVisible();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
+  });
+});
+
 test('좁은 창에서도 달력의 날에 낙찰 건수가 보인다', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 750 });
   await openHome(page, { search: '?open=results' });
@@ -184,20 +203,28 @@ test.describe('그림', () => {
     }
   });
 
-  test('사업장 두 곳이 넣은 공고의 값 자에는 두 곳의 이름과 값이 모두 적힌다', async ({ page }) => {
+  test('사업장 두 곳이 넣은 공고의 값 자에는 낙찰 값에 가까운 곳의 이름과 값이 적히고, 다른 곳은 점을 짚으면 나온다', async ({
+    page
+  }) => {
     await page.setViewportSize(LAPTOP);
+    const notice = sourceOf(10)
+      .filter(({ stage, bids }) => stage === 'awarded' && bids.length === 2)
+      .toSorted((left, right) => right.day.localeCompare(left.day));
     await openHome(page, { search: '?open=missed' });
-    await expect(sheet(page)).toContainText('내 사업장 2곳');
+    const head = sheet(page).locator('[data-slot="tile-sheet-head"]');
     const school = (await sheet(page).getByRole('heading').textContent())?.trim() ?? '';
-    const notice = sourceOf(10).find(
-      ({ school: name, day, bids }) => name === school && day === '2026-12-23' && bids.length === 2
+    const { bids, rival } = notice.find(
+      ({ school: name, day }) => name === school && day === '2026-12-23'
     )!;
+    const [near, far] = bids.toSorted(
+      (left, right) => Math.abs(left.rate - rival.rate) - Math.abs(right.rate - rival.rate)
+    );
     // 이름은 표의 줄이 아니라 그림 위에서 읽혀야 한다. 표에는 값만 있고 이름이 없다.
-    for (const { rate } of notice.bids) {
-      const named = sheet(page).locator('p > span', { hasText: percent(rate) });
-      await expect(named).toBeVisible();
-      await expect(named).toHaveText(new RegExp(`^[가-힣]{3,} ?${percent(rate)}$`));
-    }
+    const named = head.locator('span', { hasText: percent(near!.rate) });
+    await expect(named).toHaveText(new RegExp(`^[가-힣]{3,}${percent(near!.rate)}$`));
+    await expect(head).not.toContainText(percent(far!.rate));
+    await head.locator(`[data-tip$=" ${percent(far!.rate)}"]`).hover({ force: true });
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(percent(far!.rate));
   });
 
   test('이번 달 칸은 새로고침하든 눌러 펼치든 자료 판이 빈 채로 보이는 순간이 없다', async ({

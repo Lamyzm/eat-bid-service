@@ -28,6 +28,14 @@ describe('배포 경로 push 막기', () => {
     assert.match(productionPushReason('gh api -X POST repos/o/r/git/refs -f ref=refs/tags/release/v1 -f sha=abc', null), /gh api/);
   });
 
+  test('잠금 감싸개에 따옴표로 통째로 넘긴 push도 막는다', () => {
+    for (const wrapper of ['pnpm heavy --', 'pnpm heavy', 'pnpm heavy --wait 5 --', 'node "F:/내 폴더/tools/dev/heavy.mjs" --']) {
+      assert.match(productionPushReason(`${wrapper} "git push origin main"`, 'feat/1-a'), /main/, wrapper);
+      assert.match(productionPushReason(`${wrapper} 'pnpm build && git push origin HEAD:deploy/prod'`, 'feat/1-a'), /deploy\/prod/, wrapper);
+    }
+    assert.equal(productionPushReason('pnpm heavy -- "pnpm build && git push origin feat/1-a"', 'feat/1-a'), null);
+  });
+
   test('작업 가지 push와 정해진 명령은 지나간다', () => {
     assert.equal(productionPushReason('git push --set-upstream origin feat/228-work', 'feat/228-work'), null);
     assert.equal(productionPushReason('git push', 'feat/228-work'), null);
@@ -74,6 +82,18 @@ describe('운영 변경 확인', () => {
       opsConfirmReason('kubectl --context eatbid-prod exec deploy/postgres -- psql -c "update app.x set y = 1"', null),
       /실행/
     );
+  });
+
+  test('잠금 감싸개에 넘긴 운영 명령은 감싸지 않은 것과 똑같이 묻는다', () => {
+    const write = 'kubectl --context eatbid-prod -n eatbid delete pod x';
+    for (const command of [
+      `pnpm heavy -- ${write}`, `pnpm heavy -- "${write}"`, `pnpm heavy "${write}"`, `pnpm heavy --wait 5 -- '${write}'`, `pnpm run heavy -- "pnpm build && ${write}"`,
+      `node "F:/repo/tools/dev/heavy.mjs" -- "${write}"`, `node F:/repo/tools/dev/heavy.mjs -- "${write}"`, `pnpm heavy -- "kubectl --context eatbid-prod exec deploy/postgres -- psql -c \\"delete from app.x\\""`
+    ]) assert.notEqual(opsConfirmReason(command, null), null, command);
+    assert.equal(opsConfirmReason('pnpm heavy -- "kubectl --context eatbid-prod get pods && pnpm build"', null), null);
+    assert.equal(opsConfirmReason(`git commit -m "pnpm heavy" -m "${write} 금지"`, null), null);
+    // 벗기면 따옴표 짝이 어긋나는 글이다. 뒤에 이어진 명령을 놓치면 안 된다.
+    for (const command of [`grep -n "heavy " AGENTS.md; ${write}; echo "a b"`, `pnpm heavy -- "echo it's" && ${write} && echo "it's"`]) assert.match(opsConfirmReason(command, null), /delete/, command);
   });
 
   test('운영 Argo 제출·Argo CD 동기화는 묻고 다른 문맥은 묻지 않는다', () => {
@@ -131,6 +151,8 @@ describe('cd 복합 명령 되돌리기', () => {
   });
 
   test('heredoc 본문 안의 cd 글은 명령으로 보지 않는다', () => {
+    for (const [open, close] of [["<<\\EOF", 'EOF'], ["<<'EOF-1'", 'EOF-1']]) assert.equal(cdCompoundReason(`git commit -F - ${open}\n제목\ncd apps/web && pnpm test\n${close}`), null, open);
+    assert.equal(cdCompoundReason("git commit -m @'\n제목\ncd apps/web && pnpm test\n'@"), null);
     const commit = "git commit -F - <<'EOF'\ndocs: cd 경로; 명령 꼴을 막는다\n\ncd F:/x && y 를 쓰지 않는다\nEOF";
     assert.equal(cdCompoundReason(commit), null);
     assert.ok(cdCompoundReason("cd F:/x && git commit -F - <<'EOF'\n본문\nEOF"));

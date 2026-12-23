@@ -1,34 +1,25 @@
-/**
- * @module 책임: 펼친 놓쳤지만 칸 — 왼쪽 방식마다의 숫자, 오른쪽 고른 방식이면 낙찰인 공고 — 를 잇는다. 고른 방식은 펼쳐 있는 동안만 사는 보기일 뿐이고
- * 투찰에 쓸 방식을 고르는 것이 아니다.
- */
+/** @module 책임: 펼친 놓쳤지만 칸 — 왼쪽 1년의 숫자와 달마다 막대와 값 방식 표, 오른쪽 그 공고들 — 를 잇는다. 왼쪽은 홈이 이미 센 숫자라 펼치는 순간 서고, 표의 방식 셋과 오른쪽만 새로 읽는다. */
 'use client';
 
-import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
-import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
-import { useState } from 'react';
+import Link from 'next/link';
 
+import { formatCount } from '@/shared/lib/number-format';
+import { cn } from '@/shared/lib/cn';
+import { buttonVariants } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
+import { Icons } from '@/shared/ui/icons';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
-import { useMethods, usePrepareMethod, type MethodAuctions } from '../hooks/use-methods';
-import {
-  countedFrom,
-  methodRows,
-  pairBars,
-  shownFigures,
-  wouldWinTitle,
-  type ShownFigures
-} from '../utils/present-methods';
+import { useMissedAuctions, type MissedAuctions } from '../hooks/use-missed-auctions';
+import { methodRows } from '../utils/present-methods';
+import { WOULD_WIN_TITLE, type ReplayWins } from '../utils/present-missed';
 import { AuctionsSheet } from './auctions-sheet';
-import { MethodTable, MethodTableSkeleton } from './method-table';
+import { MethodTable } from './method-table';
 import { MissedTotal } from './missed-total';
 import { PairBars } from './pair-bars';
-
-type ReplayWins = Extract<MyHomeV2Response['replayWins'], { kind: 'counted' }>;
 
 export default function MissedFull({
   wins,
@@ -38,45 +29,30 @@ export default function MissedFull({
   /** 홈의 숫자가 아직 앞 사업장의 것이다. */
   readonly winsRefreshing: boolean;
 }) {
-  const [method, setMethod] = useState<ValueMethod>('selected');
-  const prepare = usePrepareMethod();
-  const { response, refreshing, listed } = useMethods(method);
-  const shown = shownFigures(wins, response, method);
+  const listed = useMissedAuctions();
+  const refreshing = listed.kind === 'ready' && listed.refreshing;
   return (
     <TileFull>
-      {/* 방식 숫자를 받기 전에는 홈의 숫자를 보이므로, 홈이 새로 읽는 동안에는 함께 흐리다. */}
-      <Refreshing active={refreshing || (response === null && winsRefreshing)}>
-        <TileSide description={<HowCounted shown={shown} />}>
-          <MissedTotal figures={shown.figures} />
-          <PairBars bars={pairBars(shown.months)} method={shown.method} />
-          {response === null ? null : (
-            <MethodTable
-              rows={methodRows(response)}
-              picked={method}
-              onPick={setMethod}
-              onIntent={prepare}
-            />
-          )}
-          {response === null && listed.kind === 'pending' ? (
-            <MethodTableSkeleton figures={wins.figures} />
-          ) : null}
+      {/* 홈의 숫자와 방식 숫자가 한 표에 서므로 둘 다 새 사업장의 것이 될 때까지 함께 흐리다. */}
+      <Refreshing active={winsRefreshing || refreshing}>
+        <TileSide>
+          <MissedTotal figures={wins.figures} />
+          <PairBars wins={wins} />
+          <MethodTable
+            rows={methodRows(wins.figures, listed.kind === 'ready' ? listed.value.methods : null)}
+            reading={listed.kind === 'pending'}
+          />
+          <Basis compared={wins.figures.compared} />
         </TileSide>
       </Refreshing>
-      <Refreshing active={listed.kind === 'ready' && listed.refreshing}>
-        <MethodSheet method={method} listed={listed} />
+      <Refreshing active={refreshing}>
+        <MissedSheet listed={listed} />
       </Refreshing>
     </TileFull>
   );
 }
 
-function MethodSheet({
-  method,
-  listed
-}: {
-  /** 고른 방식이다. 목록을 받은 뒤에는 목록이 말하는 방식을 쓴다. */
-  readonly method: ValueMethod;
-  readonly listed: ReadState<MethodAuctions>;
-}) {
+function MissedSheet({ listed }: { readonly listed: ReadState<MissedAuctions> }) {
   switch (listed.kind) {
     case 'pending':
       return (
@@ -86,7 +62,7 @@ function MethodSheet({
       );
     case 'failed':
       return (
-        <TileSheet title={wouldWinTitle(method)}>
+        <TileSheet title={WOULD_WIN_TITLE}>
           <ReadFailure subject='공고' onRetry={listed.retry} />
         </TileSheet>
       );
@@ -95,16 +71,27 @@ function MethodSheet({
   }
 }
 
-/** 어느 공고에서 셌는지는 늘 한 줄로 보인다. 방식 이름은 옆이 넓을 때, 어떻게 셌는지는 위아래가 넉넉할 때 함께 쓴다 — 방식 표도 이름과 공고 수를 말한다. */
-function HowCounted({ shown: { fromMonth, method, figures } }: { readonly shown: ShownFigures }) {
-  const { short, full } = countedFrom(fromMonth, method, figures);
+/** 어디서 셌는지와, 방식마다의 성적까지 볼 화면으로 가는 단추다. 결과 화면(#1180)이 서면 그 안의 `eatbid 값이었다면 낙찰` 칸으로 잇는다. */
+function Basis({ compared }: { readonly compared: number }) {
   return (
-    <>
-      <p data-slot='counted-short'>{short}</p>
-      <p data-slot='counted-full'>{full}</p>
-      <p data-slot='how-counted'>
-        다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 순위를 다시 계산했어요
+    <div
+      data-slot='missed-basis'
+      className='flex shrink-0 items-center justify-between gap-3 text-table sm:text-label'
+    >
+      <p className='text-tile-sub tabular-nums'>
+        최근 1년, <span className='whitespace-nowrap'>내가 넣은 공고</span>{' '}
+        <span className='whitespace-nowrap'>{formatCount(compared)} 기준</span>
       </p>
-    </>
+      <Link
+        href='/review'
+        className={cn(
+          buttonVariants({ size: 'sm' }),
+          'gap-0.5 bg-tile-ink pr-3 text-control text-tile-ground hover:bg-tile-ink/90 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tile-ink focus-visible:outline-solid'
+        )}
+      >
+        <span className='sr-only'>성적 </span>자세히 보기
+        <Icons.chevronRight aria-hidden />
+      </Link>
+    </div>
   );
 }

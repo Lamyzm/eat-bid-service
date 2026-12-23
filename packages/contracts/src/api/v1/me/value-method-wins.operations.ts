@@ -15,8 +15,9 @@ import { myValueMethodWinsV1ResponseSchema, valueMethodSchema } from "./value-me
  * 값 방식 집계에 덧붙일 칸이다(#1244). 보낸 요청에만 싣는다. 한 값도 배열로 편다.
  * - `businesses` 사업장마다 방식 넷의 견준 공고·낙찰 수(`businesses`). 결과 `그달 낙찰` 사업장별 표의 eatbid 열.
  * - `years` 방식마다 해마다 숫자(`methods[].years`). 결과 `월별 낙찰`의 연도별 표.
+ * - `title` 놓친 공고 줄의 공고 제목(`missed.rows[].title`, #1182). 품목이 적히지 않은 공고를 화면이 제목으로 가린다.
  */
-export const MY_VALUE_METHOD_WINS_INCLUDES = ["businesses", "years"] as const;
+export const MY_VALUE_METHOD_WINS_INCLUDES = ["businesses", "years", "title"] as const;
 export const myValueMethodWinsIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_VALUE_METHOD_WINS_INCLUDES)).min(1).max(MY_VALUE_METHOD_WINS_INCLUDES.length),

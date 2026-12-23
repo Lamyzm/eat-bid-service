@@ -10,6 +10,7 @@ import {
   clockView,
   dialHours,
   firstHour,
+  nextTime,
   nextOpening,
   clockFullTitle,
   hourOfNow
@@ -110,9 +111,16 @@ describe('시간대 구슬', () => {
     expect(dialHours(pending, NOW)[0]?.state).toBe('awaiting');
   });
 
-  test('바늘은 다음 개찰 시간대를, 개찰이 끝났으면 가장 늦은 시간대를 가리킨다', () => {
+  test('바늘은 다음 개찰 시간대를, 개찰이 끝났으면 첫 시간대를 가리킨다', () => {
     expect(firstHour(openingDay, NOW)).toBe(11);
-    expect(firstHour({ ...openingDay, next: null, rows: [] }, NOW)).toBe(11);
+    expect(firstHour({ ...openingDay, next: null, rows: [] }, NOW)).toBe(10);
+  });
+
+  test('목록이 처음 보일 시각은 시간대가 아니라 다음 개찰의 분까지이고, 이 날 남은 개찰이 없으면 없다', () => {
+    expect(nextTime(openingDay, NOW)).toBe('11:00');
+    expect(nextTime(openingDay, at('2026-11-23T02:10:00Z'))).toBe('11:30');
+    const tomorrow = { openedAt: '2026-11-24T01:00:00Z', day: '2026-11-24', auctionCount: 1 };
+    expect(nextTime({ ...openingDay, next: tomorrow, rows: [] }, NOW)).toBeNull();
   });
 });
 

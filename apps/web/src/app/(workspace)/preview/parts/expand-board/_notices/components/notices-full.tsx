@@ -16,7 +16,7 @@ export default function NoticesFull() {
   const notices = NEW_NOTICES.filter((notice) => item === null || notice.item === item);
   return (
     <TileFull>
-      <TileSide description='품목을 누르면 그 품목 공고만 나와요'>
+      <TileSide description='품목을 누르면 그 품목 공고가 나와요'>
         <div role='group' aria-label='품목 고르기' className='flex min-h-0 flex-1 flex-col gap-1.5'>
           {ITEM_COUNTS.map(({ item: name, count }) => (
             <ItemButton

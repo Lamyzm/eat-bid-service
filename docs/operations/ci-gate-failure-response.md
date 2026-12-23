@@ -31,13 +31,13 @@ review_trigger: validate-yml-job-set-or-notification-mechanism-change
   TypeScript workspace 설치를 다시 해야 하므로, TypeScript workspace 설치가 이미 끝난 이 job 안에서 돈다.
 - `pnpm build`(TypeScript workspace)
 
-`frontend-browser-shard` matrix job 셋(ubuntu-latest, 기본 제공 Docker 사용)이 아래 묶음을 나눠 돌고, 집계 job
-`frontend-browser`가 필수 검사 이름 `프론트엔드 browser 기반 검증`으로 셋의 결과를 모은다(#1036). 화면 묶음
-`test:e2e:today`는 Playwright `--fully-parallel --shard=N/3`으로 세 조각 모두에 나뉜다. 1조각은 화면 묶음만,
-2조각은 foundation·decision을, 3조각은 cache·auth를 더 싣는다. 실패를 볼 때는 집계 job이 아니라 빨간 조각 job과
+`frontend-browser-shard` matrix job 넷(ubuntu-latest, 기본 제공 Docker 사용)이 아래 묶음을 나눠 돌고, 집계 job
+`frontend-browser`가 필수 검사 이름 `프론트엔드 browser 기반 검증`으로 넷의 결과를 모은다(#1036). 화면 묶음
+`test:e2e:today`는 Playwright `--fully-parallel --shard=N/3`으로 1~3조각에 나뉜다. 1조각은 화면 묶음만, 2조각은
+foundation을, 3조각은 decision·cache·auth를 더 싣는다. 4조각은 홈(`test:e2e:home`)과 guards를 돈다(#1182). 실패를 볼 때는 집계 job이 아니라 빨간 조각 job과
 그 조각의 증거 artifact(`browser-failure-evidence-N`)를 연다. 조각 안의 순서는 이렇다:
 
-- `test:e2e:foundation`, `test:e2e:decision`(기존)
+- `test:e2e:foundation`, `test:e2e:home`, `test:e2e:decision`
 - `test:e2e:today` — foundation·decision과 같은 dev 모드 fixture 서버라 비용이 같다(로컬 실측 8개 전부
   통과, Playwright 리포트 22.4초).
 - `test:e2e:cache` — `playwright.cache.config.ts`는 `next build && next start`로 돈다(dev 모드는 `use

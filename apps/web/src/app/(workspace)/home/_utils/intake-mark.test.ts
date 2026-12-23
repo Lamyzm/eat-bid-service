@@ -1,7 +1,7 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import { describe, expect, test } from 'bun:test';
 
-import { isBehind, lateIntake, lateReach, lateSentence } from './intake-mark';
+import { collectedAt, isBehind, lateIntake, lateReach, lateSentence } from './intake-mark';
 
 /** 2026-11-23(월) 10:42 KST다. */
 const AS_OF = '2026-11-23T01:42:00Z';
@@ -51,6 +51,19 @@ describe('전국 칸의 수집 늦음', () => {
     expect(lateSentence({ through: null }, 'notices')).toBe(
       '수집이 늦어 새 공고가 아직 반영되지 않았어요'
     );
+  });
+});
+
+describe('마지막 수집 시각', () => {
+  test('수집을 마친 시각을 쓰고, 오늘이 아니면 날을 앞에 붙인다', () => {
+    const at = (lastPublishedAt: string | null) => ({
+      ...marks('fresh'),
+      results: { state: 'fresh' as const, lastPublishedAt, runningSince: null }
+    });
+    expect(collectedAt(at('2026-11-23T01:21:00Z'), 'results')).toBe('10:21');
+    expect(collectedAt(at('2026-11-22T09:30:00Z'), 'results')).toBe('어제 18:30');
+    expect(collectedAt(at(null), 'results')).toBeNull();
+    expect(collectedAt(null, 'results')).toBeNull();
   });
 });
 

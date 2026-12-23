@@ -100,6 +100,7 @@ export async function getMyValueMethodWinsWith(
   const query = operation.querySchema.parse({
     ...businessQuery(input.businessIds),
     missedMethod: input.missedMethod,
+    include: 'title',
     ...(input.cursor === undefined ? {} : { cursor: input.cursor })
   });
   return await orForbidden(request, async () => ({
@@ -153,7 +154,7 @@ export async function getMyResultDayWith(
       const query = operation.querySchema.parse({
         ...businessQuery(input.businessIds),
         day: input.day,
-        include: ['winner-party', 'replay'],
+        include: ['winner-party', 'replay', 'item'],
         ...(cursor === null ? {} : { cursor })
       });
       const response: MyAuctionLedgerV1Response = await request({

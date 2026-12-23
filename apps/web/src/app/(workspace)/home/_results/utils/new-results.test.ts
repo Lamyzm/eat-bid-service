@@ -2,7 +2,7 @@ import type { MyHomeRowWire } from '@eatbid/contracts/api/v2/me';
 import { describe, expect, test } from 'bun:test';
 
 import { figures, openedRow } from '@/app/(workspace)/home/__fixtures__/home';
-import { newResultsOf, newResultsOfDay, newResultsOfMonth } from './new-results';
+import { newResultsOf, newResultsOfDay } from './new-results';
 
 const published = (auctionId: string, openedAt: string, publishedAt: string | null) =>
   openedRow({ auctionId, openedAt, state: { publishedAt } });
@@ -55,11 +55,10 @@ describe('새 결과', () => {
     expect(at(null)).toBe(false);
   });
 
-  test('개찰 날과 달마다 몇 건인지 센다', () => {
+  test('개찰 날마다 몇 건인지 센다', () => {
     const fresh = newResultsOf(home(late, 3), [], null);
     expect(newResultsOfDay(fresh, '2026-11-20')).toEqual({ count: 2 });
     expect(newResultsOfDay(fresh, '2026-11-21')).toBeNull();
-    expect(newResultsOfMonth(fresh, '2026-10')).toEqual({ count: 1 });
   });
 
   test('응답이 다 싣지 못한 새 결과가 있으면 날마다의 수를 말하지 않는다', () => {

@@ -13,7 +13,7 @@ export default function NoticesFull() {
   const [item, setItem] = useState<NoticeItemFilter>(null);
   return (
     <TileFull>
-      <TileSide description='품목을 누르면 그 품목 공고만 나와요'>
+      <TileSide description='품목을 누르면 그 품목 공고가 나와요'>
         <ItemPicker picked={item} onPick={setItem} />
       </TileSide>
       <NoticesSheet item={item} />

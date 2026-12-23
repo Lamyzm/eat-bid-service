@@ -8,7 +8,7 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
-import { RESULT_LABEL } from '@/app/(workspace)/home/_utils/notices';
+import { resultSummary, type NoticeResult } from '@/app/(workspace)/home/_utils/notices';
 
 export type ResultFigures = MyResultDaysOfMonthWire['days'][number]['figures'];
 export type MonthDays = MyResultDaysOfMonthWire['days'];
@@ -44,20 +44,16 @@ export function resultsView(home: MyHomeV2Response): ResultsView {
     : { kind: 'no-entries' };
 }
 
-/** `낙찰 1건, 하한 위 3건, 하한미달 6건`. 0건인 결과는 뺀다. */
 export function figuresSummary(figures: ResultFigures): string {
-  const parts: readonly (readonly [string, number])[] = [
-    [RESULT_LABEL.won, figures.won],
-    [RESULT_LABEL['above-floor'], figures.aboveFloor],
-    [RESULT_LABEL['below-floor'], figures.belowFloor],
-    [RESULT_LABEL.failed, figures.failed],
-    [RESULT_LABEL['roster-pending'], figures.rosterPending],
-    [RESULT_LABEL.unknown, figures.unknown]
-  ];
-  return parts
-    .filter(([, count]) => count > 0)
-    .map(([label, count]) => `${label} ${formatCount(count)}`)
-    .join(', ');
+  const counts: Readonly<Record<NoticeResult, number>> = {
+    won: figures.won,
+    'above-floor': figures.aboveFloor,
+    'below-floor': figures.belowFloor,
+    failed: figures.failed,
+    'roster-pending': figures.rosterPending,
+    unknown: figures.unknown
+  };
+  return resultSummary((result) => counts[result]);
 }
 
 /** 칸의 숫자 아래 글이다. 개찰했지만 결과가 정해진 공고가 아직 없으면 어떤 상태인지 말한다. */

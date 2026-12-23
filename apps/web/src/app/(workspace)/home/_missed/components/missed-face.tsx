@@ -4,7 +4,7 @@ import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/ti
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
-import { missedMonthBars, type MissedView } from '../utils/present-methods';
+import { missedMonthBars, type MissedView } from '../utils/present-missed';
 import { GhostBars, MonthBars } from './month-bars';
 
 export function MissedFace({ view }: { readonly view: MissedView }) {

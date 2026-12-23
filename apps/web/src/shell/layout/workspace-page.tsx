@@ -6,6 +6,9 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
+/** 화면 틀과 머리 조각의 표지만 고른다. 표와 막대가 고른 줄에 쓰는 `data-shown`은 값이 다르다. */
+const MARK = "[data-shown='on'], [data-shown='off']";
+
 const isHidden = (element: HTMLElement) => element.style.display === 'none';
 
 function isUnderHidden(mark: HTMLElement, page: HTMLElement) {
@@ -26,8 +29,8 @@ function followHiding(page: HTMLElement) {
       if (!(target instanceof HTMLElement) || isHidden(target) === hidden.has(target)) continue;
       if (isHidden(target)) hidden.add(target);
       else hidden.delete(target);
-      const inside = target.querySelectorAll<HTMLElement>('[data-shown]');
-      for (const mark of target.dataset.shown === undefined ? inside : [target, ...inside]) {
+      const inside = target.querySelectorAll<HTMLElement>(MARK);
+      for (const mark of target.matches(MARK) ? [target, ...inside] : inside) {
         mark.dataset.shown = isUnderHidden(mark, page) ? 'off' : 'on';
       }
     }

@@ -1,8 +1,9 @@
-/** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하는 절차를 소유한다. 기록 게이트(본문의 디자인 리뷰·컴포넌트 구조 리뷰·서버 구조 리뷰 절, 커밋된 운영 마이그레이션 시험 기록)는 원격에 닿기 전에 CI와 같은 판정으로 먼저 본다. */
+/** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하고 보드의 카드를 `리뷰`로 옮기는 절차를 소유한다. 기록 게이트(본문의 디자인 리뷰·컴포넌트 구조 리뷰·서버 구조 리뷰 절, 커밋된 운영 마이그레이션 시험 기록)는 원격에 닿기 전에 CI와 같은 판정으로 먼저 본다. */
 import { spawnSync } from "node:child_process";
 
 import { readFileSync } from "node:fs";
 
+import { BOARD, moveIssueOnBoard } from "./board.mjs";
 import { describeVerdict, judgeDesignReview } from "./design-review.mjs";
 import { loadLedger } from "./design-sources.mjs";
 import { describeProofVerdict, judgeMigrationProof } from "./migration-proof.mjs";
@@ -45,7 +46,8 @@ export function issueFromBranch(branch) {
  * `main`을 직접 올리는 경로는 여기에 없다. 병합은 pull request의 CI가 정한다(ADR 0050 결정 1).
  *
  * `structureReviews`는 이 PR에서 볼 구조 리뷰 게이트와 그 게이트가 읽을 diff다. 게이트가 병합되기 전에 연 PR의 본문을 고칠 때는 부르는 쪽이
- * 그 게이트를 뺀다.
+ * 그 게이트를 뺀다. `autoMerge`를 끄면 자동 병합을 켜지 않는다 — 모든 세션에 닿는 변경처럼 사람이 먼저 볼 PR이다. 이미 켜 둔
+ * 자동 병합을 끄지는 않는다.
  */
 export function planPullRequest({
   branch,
@@ -55,6 +57,7 @@ export function planPullRequest({
   migrationProof = { ok: true },
   ledger = null,
   structureReviews = STRUCTURE_GATES.map((gate) => ({ gate, diff: null })),
+  autoMerge = true,
 }) {
   if (!branch || branch === BASE_BRANCH) {
     return { ok: false, message: `${BASE_BRANCH}에서는 pull request를 열 수 없습니다. issue branch로 옮기세요.` };
@@ -78,7 +81,7 @@ export function planPullRequest({
     reference,
     "",
     ...(extraBody.trim() ? [extraBody.trim(), ""] : []),
-    "CI가 초록이면 자동으로 병합됩니다. 병합 판정은 pull request의 `변경 검증` 하나가 합니다(ADR 0050).",
+    `${mergeNotice(autoMerge)} 병합 판정은 pull request의 \`변경 검증\` 하나가 합니다(ADR 0050).`,
   ].join("\n");
 
   // 화면을 바꾼 가지는 디자인 리뷰와 컴포넌트 구조 리뷰, 서버·dataplane을 바꾼 가지는 서버 구조 리뷰 기록 없이 원격에 닿지 않는다.
@@ -116,9 +119,23 @@ export function planPullRequest({
       ...(extraBody.trim()
         ? [{ label: "edit-body", command: "gh", args: ["pr", "edit", branch, "--body", body], onlyWhenPullRequestExists: true }]
         : []),
-      { label: "auto-merge", command: "gh", args: ["pr", "merge", branch, "--auto", "--merge"] },
+      // 보드는 사용자 소유라 gh 로그인에 따라 못 바꿀 수 있다. PR은 이미 열렸으므로 실패해도 알리고 계속한다(ADR 0132).
+      ...(issue.kind === "github" ? [{ label: "board", issue: issue.number, status: BOARD.status.review }] : []),
+      ...(autoMerge ? [{ label: "auto-merge", command: "gh", args: ["pr", "merge", branch, "--auto", "--merge"] }] : []),
     ],
   };
+}
+
+const mergeNotice = (autoMerge) =>
+  autoMerge ? "CI가 초록이면 자동으로 병합됩니다." : "자동 병합은 켜지 않았습니다. CI가 초록이어도 사람이 보고 병합합니다.";
+
+/** 보드의 카드를 옮긴다. 보드 장애가 PR을 막지 않게, 실패는 손으로 옮길 자리와 함께 경고로만 남긴다. */
+export async function moveCardOrWarn(step, { cwd, move = moveIssueOnBoard, warn = (message) => process.stderr.write(message) }) {
+  try {
+    await move({ issue: step.issue, status: step.status, cwd });
+  } catch (error) {
+    warn(`경고: issue #${step.issue}을 보드의 '${step.status}'로 옮기지 못했습니다. PR은 열렸으니 보드에서 직접 옮기세요. (${error.message.split("\n")[0]})\n`);
+  }
 }
 
 function run(worktreeRoot, command, args, { capture = false } = {}) {
@@ -138,6 +155,16 @@ function run(worktreeRoot, command, args, { capture = false } = {}) {
   }
   if (result.error) throw result.error;
   return { status: result.status ?? 1, stdout: String(result.stdout ?? "").trim() };
+}
+
+/**
+ * 가지 이름의 번호가 이 저장소의 issue가 아니면 멈출 이유를 말한다. 없는 번호나 PR 번호를 적은 `Closes #N`은 아무것도 닫지
+ * 않는다. `gh issue view`는 PR 번호에도 답하므로 주소로 구분한다.
+ */
+export function issueProblem(number, { status, stdout }) {
+  const next = "issue를 먼저 만들고 가지 이름에 그 번호를 적으세요.";
+  if (status !== 0) return `issue #${number}을 GitHub에서 읽지 못했습니다. 없는 번호라면 ${next}`;
+  return stdout.includes("/issues/") ? null : `#${number}은 issue가 아니라 pull request입니다. ${next}`;
 }
 
 function pullRequestExists(worktreeRoot, branch) {
@@ -164,20 +191,26 @@ function structureReviewApplies(worktreeRoot, branch, { gatePullRequest }) {
   });
 }
 
-/** `--body-file <경로>`를 읽는다. 없으면 null이다. */
-export function bodyFileFromArgs(args) {
-  const index = args.indexOf("--body-file");
-  if (index === -1) return null;
-  const file = args[index + 1];
-  if (!file) throw new Error("--body-file 뒤에 파일 경로를 적으세요.");
-  return file;
+/** 인자를 읽는다. 옵션을 잘못 적으면 자동 병합이 조용히 켜지므로, 모르는 인자는 원격에 닿기 전에 거절한다. */
+export function optionsFromArgs(args) {
+  const options = { bodyFile: null, autoMerge: true };
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (argument === "--") continue;
+    if (argument === "--no-auto-merge") options.autoMerge = false;
+    else if (argument === "--body-file") {
+      options.bodyFile = args[(index += 1)];
+      if (!options.bodyFile) throw new Error("--body-file 뒤에 파일 경로를 적으세요.");
+    } else throw new Error(`모르는 인자입니다: ${argument}\n쓰는 법: pnpm workflow:pr -- [--body-file <경로>] [--no-auto-merge]`);
+  }
+  return options;
 }
 
 /** 계획을 실제로 실행한다. 실패한 단계에서 멈추고 그 단계의 exit code를 그대로 올린다. */
 export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
+  const { bodyFile, autoMerge } = optionsFromArgs(args);
   const repository = repositoryContext(cwd);
   const subject = run(repository.worktreeRoot, "git", ["log", "-1", "--format=%s"], { capture: true }).stdout;
-  const bodyFile = bodyFileFromArgs(args);
   const extraBody = bodyFile ? readFileSync(bodyFile, "utf8") : "";
   // CI와 같은 기준(merge-base 대비)으로 바뀐 경로를 센다. origin/main이 낡았으면 merge-base가 더 옛날이라 범위가
   // 넓어질 뿐 좁아지지 않는다 — 막아야 할 화면 변경을 놓치는 쪽으로는 틀리지 않는다.
@@ -220,8 +253,14 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
     migrationProof,
     ledger,
     structureReviews,
+    autoMerge,
   });
   if (!plan.ok) throw new Error(plan.message);
+  if (plan.issue.kind === "github") {
+    const { number } = plan.issue;
+    const problem = issueProblem(number, run(repository.worktreeRoot, "gh", ["issue", "view", String(number), "--json", "url", "--jq", ".url"], { capture: true }));
+    if (problem) throw new Error(problem);
+  }
 
   const exists = () => pullRequestExists(repository.worktreeRoot, repository.branch);
   for (const step of plan.steps) {
@@ -230,10 +269,14 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
       continue;
     }
     if (step.onlyWhenPullRequestExists && !exists()) continue;
+    if (step.label === "board") {
+      await moveCardOrWarn(step, { cwd: repository.worktreeRoot });
+      continue;
+    }
     const { status } = run(repository.worktreeRoot, step.command, step.args);
     if (status !== 0) throw new Error(`${step.label} 단계가 실패했습니다(exit ${status}).`);
   }
 
   const url = run(repository.worktreeRoot, "gh", ["pr", "view", repository.branch, "--json", "url", "--jq", ".url"], { capture: true });
-  process.stdout.write(`${url.stdout || repository.branch}\nCI가 초록이면 자동으로 병합됩니다.\n`);
+  process.stdout.write(`${url.stdout || repository.branch}\n${mergeNotice(autoMerge)}\n`);
 }

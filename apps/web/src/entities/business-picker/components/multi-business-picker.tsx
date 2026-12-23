@@ -38,13 +38,16 @@ export interface MultiBusinessPickerProps {
   readonly className?: string;
 }
 
-// 단추(시안 `.fpk-b`): 40·선 1px·반경 10·15/700. 펼쳤을 때 글자 1 색 테두리 2겹(선 1px + 고리 1px)으로 열린 단추를 보인다.
 const TRIGGER =
-  'flex h-10 cursor-pointer items-center gap-2 rounded-cta border border-line bg-panel pr-3 pl-3.5 text-control font-bold text-ink-1 outline-hidden transition-colors hover:border-line-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand aria-expanded:border-ink-1 aria-expanded:ring-1 aria-expanded:ring-ink-1 [&>svg:last-child]:size-4 [&>svg:last-child]:text-ink-2';
+  'flex cursor-pointer items-center text-control font-bold text-ink-1 outline-hidden transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand [&>svg:last-child]:size-4 [&>svg:last-child]:text-ink-2';
 
-const TRIGGER_WIDTH = {
-  account: 'min-w-49 max-w-70',
-  auction: 'w-full min-w-0'
+const TRIGGER_LOOK = {
+  // 위 머리의 고르기다. 메뉴와 같은 줄에 서므로 상자 없이 글자만 두고, 손이 가거나 펼쳤을 때만 메뉴 칸과 같은 바탕이 깔린다.
+  account:
+    'h-nav max-w-full min-w-0 gap-1.5 rounded-nav px-2 hover:bg-press aria-expanded:bg-press',
+  // 공고 상세의 칸이다(시안 `.fpk-b`): 40·선 1px·반경 10. 펼치면 글자 1 색 테두리 2겹(선 1px + 고리 1px)으로 열린 단추를 보인다.
+  auction:
+    'h-10 w-full min-w-0 gap-2 rounded-cta border border-line bg-panel pr-3 pl-3.5 hover:border-line-2 aria-expanded:border-ink-1 aria-expanded:ring-1 aria-expanded:ring-ink-1'
 } as const;
 
 // 펼침은 세 화면 모두 펼침 한 꼴(시안 `.pp`)이다 — 최소 224, 긴 상호만큼 늘어나 1366에서 이름이 잘리지 않고, 화면에 남은 폭·높이까지만 큰다.
@@ -86,7 +89,7 @@ export function MultiBusinessPicker({
 
   return (
     <Popover open={pick.open} onOpenChange={pick.onOpenChange}>
-      <PopoverTrigger appearance='bare' className={cn(TRIGGER, TRIGGER_WIDTH[mode], className)}>
+      <PopoverTrigger appearance='bare' className={cn(TRIGGER, TRIGGER_LOOK[mode], className)}>
         {mode === 'account' ? <span className='sr-only'>사업장 고르기, </span> : null}
         {trigger.lead === null ? null : (
           <span className='shrink-0 text-label font-medium text-ink-3'>{trigger.lead}</span>
@@ -152,12 +155,12 @@ function SingleBusiness({
   );
 }
 
-/** 사업장 목록을 읽는 동안 단추 자리를 같은 크기로 잡는다 — 다 읽은 뒤 단추가 들어와도 옆 칸이 밀리지 않는다. */
+/** 사업장 목록을 읽는 동안의 자리다. 공고 상세에서는 단추와 같은 크기이고, 위 머리에서는 자리의 폭이 정해져 있어 글만 한 크기로 선다. */
 export function MultiBusinessPickerSkeleton({ mode }: { readonly mode: PickerMode }) {
   return (
     <Skeleton
       data-slot='business-picker-skeleton'
-      className={cn('h-10 rounded-cta', mode === 'account' ? 'w-49' : 'w-full')}
+      className={mode === 'account' ? 'h-6 w-32 rounded-badge' : 'h-10 w-full rounded-cta'}
     />
   );
 }

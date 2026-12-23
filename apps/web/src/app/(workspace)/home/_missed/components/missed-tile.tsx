@@ -6,8 +6,8 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
-import { usePrepareMethod } from '../hooks/use-methods';
-import { missedView } from '../utils/present-methods';
+import { usePrepareMissedAuctions } from '../hooks/use-missed-auctions';
+import { missedView } from '../utils/present-missed';
 import { MISSED_TILE } from '../utils/tile';
 import { MissedFace } from './missed-face';
 
@@ -15,7 +15,7 @@ const MissedFull = lazyFull(() => import('./missed-full'));
 
 export function MissedTile() {
   const state = useHome();
-  const prepare = usePrepareMethod();
+  const prepare = usePrepareMissedAuctions();
   const view = state.kind === 'ready' ? missedView(state.value) : null;
   return (
     <BoardTile
@@ -23,7 +23,7 @@ export function MissedTile() {
       fullTitle='놓쳤지만 eatbid 값이었다면 낙찰'
       onIntent={() => {
         MissedFull.preload();
-        if (view?.kind === 'counted') prepare('selected');
+        if (view?.kind === 'counted') prepare();
       }}
       full={
         state.kind === 'ready' && view?.kind === 'counted' ? (

@@ -2,7 +2,7 @@
 id: PRODUCT-DESIGN-SOURCES
 status: active
 canonical_for: confirmed-screen-design-sources
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 review_trigger: owner-confirms-or-retires-a-screen-design
 ---
 
@@ -86,7 +86,7 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 | 업체 상세 | `/firms/[supplierPartyId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Firm` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `firm.html` | 2026-12-14 | #938·#1005, PR #1078. 새 업체 상세는 아래 `업체 상세 (펼침판)` 줄이 대신한다 — 이 줄은 새 화면 병합 전 운영 화면 고침에만 쓴다 | 확정 |
 | 앱 껍데기 — 위 머리 · 메뉴 · 화면 안 탭 · 찾기 칸 | 모든 `(workspace)` 화면 | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Main` | https://claude.ai/artifact/FxZMgXGfJTuKrgE6hFKjTU — 메뉴 안 1+2 고해상도(위 메뉴·화면 안 탭·찾기 칸). 위 머리 겉모양은 https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D 의 `header.top` | 2026-12-16 | 사장님 "추천대로 안 1+2로 해"(비교 캔버스에서 고름), 위임, #997·#1019, PR #946·#1018·#1024. 위 머리·메뉴의 겉모양과 메뉴 셋은 펼침판 시안(아래 `펼침판 앱 껍데기` 줄)이 대신한다(2026-12-23). 화면 안 탭·찾기 칸 문법은 이 줄이 남는다 | 확정 |
 | 펼침판 앱 껍데기 — 위 머리 · 메뉴 셋 · 머리 찾기 · 사업장 고르기 · 계정 단추 · 펼침판 · 칸 색 | 모든 `(workspace)` 화면(메뉴 셋은 #1185 전환 뒤) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` — 일곱 파일이 함께 쓰는 머리(`shell.css`·`shell.js`·`search.js`)와 판·칸·펼침·창 크기 규칙(`core.js`·`app.css`·`more.css`·`fit.css`) | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·2·5·8, 에픽 #1169, 부품 #1236 | 확정 |
-| 홈 | `/home`(주소로만 열린다, #1179·#1182) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `index.html` — 칸 `#clock`·`#results`·`#map`·`#what`·`#rank`·`#notices` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·6·7, #1179·#1182. 홈을 먼저 완성해 사장님이 눌러 본 뒤 다른 화면을 시작한다 | 확정 |
+| 홈 | `/home`(주소로만 열린다, #1179·#1182) | — | https://claude.ai/artifact/RSaPHxKm4voPe9pF6PvA8D 버전 `1798036506-13c1`(`홈 덜어내기` 1안) — 머리와 펼친 칸 `#results`·`#map`·`#what`. 그 밖의 칸과 상황은 https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `index.html` — 칸 `#clock`·`#results`·`#map`·`#what`·`#rank`·`#notices` | 2026-12-24 | 사장님 2026-12-23 펼침판 "구현 시작"과 2026-12-24 `홈 덜어내기` 1안(조정 세션 전달), PDR-0038 결정 1·6·7·8, #1179·#1182. 홈을 먼저 완성해 사장님이 눌러 본 뒤 다른 화면을 시작한다 | 확정 |
 | 결과 | `/results`(#1180) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `results.html` — 칸 `#wins`·`#trend`·`#near`·`#model`·`#taker`·`#mylist` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1, #1180 | 확정 |
 | 공고 상세 | `/auctions/[auctionId]`(#1181) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `detail.html` — 칸 `#roster`·`#past`·`#region`·`#rec`·`#firms` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1, #1181. 개찰 전·명단 나오기 전은 `?step=before|wait` | 확정 |
 | 넣을 공고 | `/work` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `notices.html` — 칸 `#list`(처음부터 펼침)·`#due`·`#area`·`#food`·`#value` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·4, PDR-0037 결정 2·3 | 확정 |

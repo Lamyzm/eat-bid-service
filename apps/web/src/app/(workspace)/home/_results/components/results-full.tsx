@@ -47,9 +47,7 @@ export default function ResultsFull({
               onIntent={prepare}
               onMove={(next) => setPicked({ month: next, day: null })}
             />
-            {state.kind === 'ready' ? (
-              <MonthSummary month={month} days={days} fresh={fresh} />
-            ) : null}
+            {state.kind === 'ready' ? <MonthSummary days={days} /> : null}
           </div>
           <MonthCalendar
             calendar={calendarMonth(month, days)}

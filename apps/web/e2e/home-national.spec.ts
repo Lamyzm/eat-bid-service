@@ -74,7 +74,7 @@ test.describe('오늘 전국 개찰', () => {
       );
     await toggle(page, 'openings').click();
     await homeReady(page);
-    await expect(tile).toContainText('학교가 있는 지역 기준이에요');
+    await expect(tile).toContainText('지역을 누르면 그 지역 결과가 나와요');
     for (const { sido, count } of NATIONAL_SIDOS)
       await expect(
         tile.getByRole('button', { name: `${sido.label} ${items(count)}`, exact: true })
@@ -100,9 +100,7 @@ test.describe('오늘 전국 개찰', () => {
     ).toBeVisible();
   });
 
-  test('작은 휴대폰에서 많은 시도 목록이 위의 안내와 아래의 기준 글을 덮지 않는다', async ({
-    page
-  }) => {
+  test('작은 휴대폰에서 많은 시도 목록이 위의 안내와 아래의 글을 덮지 않는다', async ({ page }) => {
     for (const [width, height] of [
       [320, 568],
       [360, 640],
@@ -114,9 +112,10 @@ test.describe('오늘 전국 개찰', () => {
         const tile = frame(page, 'openings');
         const list = (await tile.getByRole('group', { name: '지역 목록' }).boundingBox())!;
         const note = (await tile.locator('[data-slot="tile-side-note"]').boundingBox())!;
-        const basis = await tile.locator('[data-slot="openings-map-basis"]').boundingBox();
+        const restNote = tile.locator('[data-slot="openings-map-rest"]:visible');
+        const rest = (await restNote.count()) === 0 ? null : await restNote.boundingBox();
         expect(list.y).toBeGreaterThanOrEqual(note.y + note.height);
-        if (basis !== null) expect(list.y + list.height).toBeLessThanOrEqual(basis.y);
+        if (rest !== null) expect(list.y + list.height).toBeLessThanOrEqual(rest.y);
       }
   });
 
@@ -191,21 +190,33 @@ test.describe('오늘 전국 개찰', () => {
     await expect(title(page)).toHaveText('방금 나온 결과');
   });
 
-  test('목록 머리가 지금 보이는 지역의 오늘 개찰 수와 나온 결과 수를 함께 말한다', async ({
+  test('목록 머리 한 줄이 지금 보이는 지역의 개찰 수와 결과 수, 마지막 수집 시각을 말한다', async ({
     page
   }) => {
     const opened = NATIONAL_SIDOS.reduce((sum, { count }) => sum + count, 0);
     await openHome(page, { search: '?open=openings' });
-    await expect(sheet(page)).toContainText(
-      `오늘 개찰은 ${items(opened)}, 오늘 나온 결과는 ${items(RESULT_SOURCE.length)}이에요`
+    const head = sheet(page).locator('[data-slot="tile-sheet-head"] p');
+    await expect(head).toHaveText(
+      new RegExp(
+        `^개찰 ${items(opened)}\\s*결과 ${items(RESULT_SOURCE.length)}\\s*마지막 수집 \\d{2}:\\d{2}$`
+      )
     );
+    for (const [width, height] of [
+      [1366, 633],
+      [1920, 945]
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      expect((await head.boundingBox())!.height).toBeLessThan(30);
+    }
     await mapOf(page)
       .getByRole('button', { name: /^대구 / })
       .press('Enter');
     await expect(title(page)).toHaveText('대구 개찰 결과');
     const daegu = NATIONAL_SIDOS.find(({ sido }) => sido.label === '대구')!;
-    await expect(sheet(page)).toContainText(
-      `대구 오늘 개찰은 ${items(daegu.count)}, 오늘 나온 결과는 ${items(RESULT_SOURCE.filter(inSido('대구')).length)}이에요`
+    await expect(head).toHaveText(
+      new RegExp(
+        `^개찰 ${items(daegu.count)}\\s*결과 ${items(RESULT_SOURCE.filter(inSido('대구')).length)}`
+      )
     );
   });
 
@@ -271,7 +282,7 @@ test.describe('오늘 전국 개찰', () => {
       latest.organization!.label!,
       `${Number(latest.awardedBidRate!.value).toFixed(3)}%`,
       latest.region.sido!.label!,
-      `참여 ${latest.listCount}곳`,
+      `${latest.listCount}곳 참여`,
       latest.winner!.label!.replace('주식회사 ', '')
     ])
       await expect(first).toContainText(text);
@@ -557,19 +568,31 @@ test.describe('수집 늦음과 빈 상황', () => {
     await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
   });
 
-  test('머리의 늦음 표지는 날짜 자리에 서고, 고르기 하나만 들어가는 폭에서도 고르기와 겹치지 않는다', async ({
-    page
-  }) => {
-    await openHome(page, { account: '10-usual-late' });
+  test('늦음 표지는 메뉴와 찾기 사이의 빈자리에 서서 찾기 칸을 밀지 않는다', async ({ page }) => {
     const head = page.getByRole('banner');
+    const search = head.locator('[data-slot="workspace-search"]');
     const mark = head.locator('[data-slot="late-mark"]');
-    const picker = head.getByRole('button', { name: /사업장 고르기/ });
-    for (const width of [1366, 1180, 1024]) {
+    const searchAt = async (account: string) => {
+      await openHome(page, { account });
+      await expect(head.getByText('내 계정')).toBeVisible();
+      const places = [];
+      for (const width of [1366, 1180, 1024]) {
+        await page.setViewportSize({ width, height: 750 });
+        places.push(await search.boundingBox());
+      }
+      return places;
+    };
+    const usual = await searchAt('10-usual');
+    expect(await searchAt('10-usual-late')).toEqual(usual);
+    for (const [index, width] of [1366, 1180, 1024].entries()) {
       await page.setViewportSize({ width, height: 750 });
       await expect(mark).toContainText('수집 늦음');
-      await expect(head.getByText(/수요일/)).toHaveCount(0);
-      const [left, right] = await Promise.all([mark.boundingBox(), picker.boundingBox()]);
-      expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+      const [menu, late] = await Promise.all([
+        head.getByRole('link', { name: '심화 분석' }).boundingBox(),
+        mark.boundingBox()
+      ]);
+      expect(late!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width);
+      expect(late!.x + late!.width).toBeLessThanOrEqual(usual[index]!.x);
     }
   });
 

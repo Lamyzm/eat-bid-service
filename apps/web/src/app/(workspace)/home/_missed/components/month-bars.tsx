@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { FlowText } from '@/shared/ui/flow-number';
 import { ColumnBar } from '@/shared/ui/grow-bar';
 
-import { widestDigits, type MonthBar } from '../utils/present-methods';
+import { widestDigits, type MonthBar } from '../utils/present-missed';
 import './missed-face.css';
 
 const BARS = 'flex h-[min(100%,16rem)] gap-[1%]';

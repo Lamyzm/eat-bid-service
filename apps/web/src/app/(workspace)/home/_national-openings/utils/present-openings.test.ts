@@ -51,7 +51,7 @@ describe('오늘 전국 개찰 칸', () => {
   });
 
   test('지도 안내는 지역을 골랐는지에 따라 누르면 일어날 일을 말한다', () => {
-    expect(mapHint(null)).toBe('지역을 누르면 그 지역 결과만 나와요');
+    expect(mapHint(null)).toBe('지역을 누르면 그 지역 결과가 나와요');
     expect(mapHint('경남')).toBe('경남을 다시 누르면 전국 결과가 나와요');
     expect(mapHint('경기')).toBe('경기를 다시 누르면 전국 결과가 나와요');
   });

@@ -34,7 +34,9 @@ export interface SourceAuction {
   readonly openedAt: string;
   readonly organizationId: string;
   readonly school: string;
-  readonly itemLabel: string;
+  /** 원천에는 품목을 적지 않은 공고가 있다. 화면은 그 자리에 제목을 보인다. */
+  readonly itemLabel: string | null;
+  readonly title: string;
   readonly base: number;
   readonly floor: Rate;
   readonly bidderCount: number;
@@ -203,6 +205,8 @@ export function homeSource(
       const school = Math.floor(random() * SCHOOLS.length);
       const bidderCount = 18 + Math.floor(random() * 60);
       const stage = stageOf(openedAt, publishedAt, random);
+      const item = ITEMS[Math.floor(random() * ITEMS.length)]!;
+      const untold = auctions.length % 9 === 4;
       const auction: SourceAuction = {
         auctionId: String(800_001 + auctions.length),
         day,
@@ -210,7 +214,10 @@ export function homeSource(
         openedAt: instant(openedAt),
         organizationId: String(900 + school),
         school: SCHOOLS[school]!,
-        itemLabel: ITEMS[Math.floor(random() * ITEMS.length)]!,
+        itemLabel: untold ? null : item,
+        title: untold
+          ? `${SCHOOLS[school]!} 2027년 1월 학교급식 식재료 구매 입찰 공고`
+          : `${SCHOOLS[school]!} ${item} 구매`,
         base: 600_000 + Math.round(random() ** 2 * 1_400) * 10_000,
         floor,
         bidderCount,

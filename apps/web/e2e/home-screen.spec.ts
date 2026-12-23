@@ -68,29 +68,39 @@ test.describe('화면 숫자', () => {
     await expect(rank.getByRole('listitem').first()).toContainText(exactly(second!.count));
   });
 
-  test('놓쳤지만 칸을 펼친 표의 방식마다 낙찰·견준 공고·놓친 가운데 낙찰이 원천과 같다', async ({
+  test('놓쳤지만 칸을 펼치면 건수와 금액과 두 막대의 합이 원천과 같고, 달을 누르면 그달의 건수로 바뀐다', async ({
     page
   }) => {
     const auctions = sourceOf(10);
     await openHome(page, { search: '?open=missed' });
-    const row = (name: string) => frame(page, 'missed').getByRole('row', { name });
-    const selected = recountMethod(auctions, 'selected');
-    // 홈의 `이번 달 낙찰`과 여기 12월의 수는 기준이 다르다. 기간과 견준 공고 수를 제목 아래에 적는다.
-    await expect(frame(page, 'missed').locator('[data-slot="tile-side"]')).toContainText(
-      `2026년 1월부터 내가 넣은 공고 ${items(selected.compared)} 기준이에요`
+    const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
+    const year = recountMethod(auctions, 'selected');
+    await expect(side).toContainText(exactly(items(year.missedWon)));
+    await expect(side).toContainText(`낙찰 금액${roughWon(year.missedAmount)}`);
+    await expect(side).toContainText(`내 낙찰 ${items(year.mine)}`);
+    await expect(side).toContainText(`eatbid 추천 ${items(year.won)}`);
+    await expect(side).toContainText(`내가 넣은 공고 ${items(year.compared)} 기준`);
+    await expect(side.getByRole('link', { name: '성적 자세히 보기' })).toHaveAttribute(
+      'href',
+      '/review'
     );
-    await expect(row('내가 넣은 값')).toContainText(exactly(items(selected.compared)));
-    await expect(row('내가 넣은 값')).toContainText(exactly(items(selected.mine)));
-    for (const [name, method] of [
-      ['eatbid 추천', 'selected'],
-      ['eatbid K2', 'k2'],
-      ['eatbid B0', 'b0'],
-      ['eatbid V6', 'v6']
-    ] as const) {
-      const counted = recountMethod(auctions, method);
-      for (const text of [items(counted.compared), items(counted.won), items(counted.missedWon)])
-        await expect(row(name), `${name} ${text}`).toContainText(exactly(text));
-    }
+
+    const october = recountMethod(
+      auctions.filter(({ day }) => day.startsWith('2026-10')),
+      'selected'
+    );
+    const month = side.getByRole('button', {
+      name: `10월 내 낙찰 ${items(october.mine)}, eatbid 추천 ${items(october.won)}`
+    });
+    await month.click();
+    await page.mouse.move(0, 0);
+    await expect(month).toHaveAttribute('aria-pressed', 'true');
+    await expect(side.locator('[data-slot="tile-legend"]')).toHaveText(
+      `내 낙찰 ${items(october.mine)}eatbid 추천 ${items(october.won)}10월`
+    );
+    await month.click();
+    await page.mouse.move(0, 0);
+    await expect(side.locator('[data-slot="tile-legend"]')).toContainText('최근 1년');
   });
 
   test('한 곳만 고르면 네 칸이 모두 그 사업장의 숫자로 바뀐다', async ({ page }) => {
@@ -171,11 +181,12 @@ test.describe('사업장 고르기', () => {
     await expect(page).toHaveURL(/biz=304,310/);
   });
 
-  test('사업장이 한 곳이면 고르기가 없고, 이 계정의 것이 아닌 사업장이면 칸을 그리지 않는다', async ({
+  test('사업장이 한 곳이면 고르기 대신 그 이름이 서고, 이 계정의 것이 아닌 사업장이면 칸을 그리지 않는다', async ({
     page
   }) => {
     await openHome(page, { account: '1' });
     await expect(page.getByRole('button', { name: /사업장 고르기/ })).toHaveCount(0);
+    await expect(page.getByRole('banner').getByText('해오름푸드')).toBeVisible();
     await page.goto('/home?biz=999');
     await expect(page.locator('[data-slot="board-tile"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '다른 계정으로 로그인' })).toBeVisible();
@@ -183,13 +194,12 @@ test.describe('사업장 고르기', () => {
 });
 
 test.describe('머리 자리', () => {
-  test('날짜와 고르기는 머리에 서고 판이 머리 바로 아래에서 시작하며, 좁아지면 날짜부터 빠지고 더 좁으면 판 위로 내려온다', async ({
+  test('고르기는 머리에 글자만 서고 판이 머리 바로 아래에서 시작하며, 좁은 창에서는 고르기가 판 위로 내려온다', async ({
     page
   }) => {
     await openHome(page);
     const head = page.getByRole('banner');
     const main = page.getByRole('main');
-    const now = '12월 23일 수요일 11:24';
     const picker = { name: /사업장 고르기, 전체 사업장 10곳/ };
     const gap = async () => {
       const board = await page.locator('[data-slot="expand-board"]').boundingBox();
@@ -197,20 +207,18 @@ test.describe('머리 자리', () => {
       return board!.y - (bar!.y + bar!.height);
     };
 
-    await expect(head.getByText(now)).toBeVisible();
-    await expect(head.getByRole('button', picker)).toBeVisible();
-    await expect(main.getByRole('button', picker)).toHaveCount(0);
-    expect(await gap()).toBeLessThanOrEqual(4);
-
-    await page.setViewportSize({ width: 1180, height: 750 });
-    await expect(head.getByRole('button', picker)).toBeVisible();
-    await expect(head.getByText(now)).toBeHidden();
-    expect(await gap()).toBeLessThanOrEqual(4);
+    for (const width of [1366, 1180, 1024]) {
+      await page.setViewportSize({ width, height: 750 });
+      await expect(head.getByRole('button', picker)).toHaveText('전체 사업장 10곳');
+      await expect(main.getByRole('button', picker)).toHaveCount(0);
+      expect(await gap()).toBeLessThanOrEqual(4);
+    }
+    await expect(head.getByRole('button', picker)).toHaveCSS('border-top-width', '0px');
+    await expect(head).not.toContainText(/요일/);
 
     await page.setViewportSize({ width: 820, height: 1100 });
     await expect(head.getByRole('button', picker)).toHaveCount(0);
     await expect(main.getByRole('button', picker)).toBeVisible();
-    await expect(main.getByText(now)).toBeVisible();
   });
 
   test('업체를 골라 단추의 글이 바뀌어도 머리의 찾기 칸은 움직이지 않는다', async ({ page }) => {

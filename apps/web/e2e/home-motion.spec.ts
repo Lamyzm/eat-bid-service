@@ -163,7 +163,7 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
     expectAllMoved(seen);
   });
 
-  test('방식을 바꾸면 막대와 값 자가 이어 움직이고, 표의 숫자는 한 칸 밀려 바뀐다', async ({
+  test('놓쳤지만 칸을 펼친 채 사업장을 바꾸면 합계와 달 막대가, 공고를 고르면 값 자가 이어 움직인다', async ({
     page
   }) => {
     await open(page, '?open=missed');
@@ -171,16 +171,16 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
       page,
       {
         '달 막대': { selector: '[data-expanded] [data-slot="column-fill"]', read: 'translate' },
-        '고른 방식': { selector: '[data-expanded] [data-slot="picked-mark"]', read: 'box' },
         '합계 금액': { selector: `[data-expanded] ${DIGITS}`, read: 'digits' },
         '작은 숫자': {
           selector: '[data-expanded] [data-slot="flow-step"]::before',
           read: 'transform'
         }
       },
-      () => page.locator('[data-slot="method-table"] button[aria-pressed="false"]').first().click()
+      () => pickBusiness(page, /온누리미트/)
     );
     expectAllMoved(seen);
+    await homeReady(page);
     const gauge = await movementOf(
       page,
       { '값 자': { selector: '[data-expanded] [data-tip]', read: 'box' } },

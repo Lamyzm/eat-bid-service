@@ -7,6 +7,9 @@ import type { MyHomeRowWire } from '@eatbid/contracts/api/v2/me';
 
 import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { compareInstants } from '@/shared/lib/instant-clock';
+import { formatCount } from '@/shared/lib/number-format';
+
+import { noticeSubject, type NoticeSubject } from './notice-subject';
 
 export type NoticeResult = MyAuctionLedgerRowWire['result'];
 
@@ -29,6 +32,14 @@ export const RESULT_LABEL: Readonly<Record<NoticeResult, string>> = {
   'roster-pending': '명단 나오기 전'
 };
 
+/** `낙찰 1건, 하한 위 3건, 하한미달 6건`. 좋은 결과부터 쓰고 0건인 결과는 뺀다. */
+export function resultSummary(countOf: (result: NoticeResult) => number): string {
+  return RESULT_ORDER.map((result) => [RESULT_LABEL[result], countOf(result)] as const)
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => `${label} ${formatCount(count)}`)
+    .join(', ');
+}
+
 export interface NoticeBid {
   readonly businessId: string;
   /** 기초금액 대비 %다. 셀 수 없었으면 null이다. */
@@ -39,7 +50,7 @@ export interface NoticeBid {
 export interface OpenedBid extends NoticeBid {
   /** 다시 계산한 eatbid 값이다. 값을 낼 수 없던 공고면 null이다. */
   readonly eatbidRate: string | null;
-  readonly won: boolean;
+  readonly result: NoticeResult;
 }
 
 export interface NoticeWinner {
@@ -51,6 +62,7 @@ export interface OpenedNotice {
   readonly auctionId: string;
   readonly openedAt: string;
   readonly organization: string;
+  readonly subject: NoticeSubject;
   readonly result: NoticeResult;
   /** 낮은 값부터다. 값을 모르는 사업장은 끝에 선다. */
   readonly bids: readonly OpenedBid[];
@@ -63,7 +75,7 @@ export interface WaitingNotice {
   readonly auctionId: string;
   readonly openedAt: string;
   readonly organization: string;
-  readonly itemLabel: string | null;
+  readonly subject: NoticeSubject;
   /** eaT 목록이 보인 참여 수다. 관측이 없으면 null이다. */
   readonly bidderCount: number | null;
   readonly bids: readonly NoticeBid[];
@@ -71,7 +83,16 @@ export interface WaitingNotice {
 
 type OpenedRow = Pick<
   MyAuctionLedgerRowWire,
-  'auctionId' | 'businessId' | 'openedAt' | 'organization' | 'result' | 'own' | 'outcome' | 'floor'
+  | 'auctionId'
+  | 'businessId'
+  | 'openedAt'
+  | 'organization'
+  | 'title'
+  | 'itemLabel'
+  | 'result'
+  | 'own'
+  | 'outcome'
+  | 'floor'
 > & {
   readonly winner?: { readonly supplierPartyId?: string; readonly name: string | null } | null;
   readonly replay?: MyAuctionLedgerRowWire['replay'];
@@ -80,6 +101,14 @@ type OpenedRow = Pick<
 /** 공고를 부르는 학교 이름이다. 원천에 이름이 없으면 지어내지 않고 같은 말로 부른다. */
 export function organizationNameOf(label: string | null): string {
   return label ?? '기관 이름 모름';
+}
+
+function subjectOf({
+  organization,
+  itemLabel,
+  title
+}: Pick<OpenedRow, 'organization' | 'itemLabel' | 'title'>): NoticeSubject {
+  return noticeSubject({ organization: organization.label, itemLabel, title });
 }
 
 function byRate(left: NoticeBid, right: NoticeBid): number {
@@ -115,13 +144,14 @@ export function openedNotices(rows: readonly OpenedRow[]): readonly OpenedNotice
       auctionId: first.auctionId,
       openedAt: first.openedAt,
       organization: organizationNameOf(first.organization.label),
+      subject: subjectOf(first),
       result: bestResult(group),
       bids: group
         .map(({ businessId, own, replay, result }) => ({
           businessId,
           rate: own?.value?.rate.value ?? null,
           eatbidRate: replay?.state === 'value' ? replay.value.rate.value : null,
-          won: result === 'won'
+          result
         }))
         .toSorted(byRate),
       floorRate: group.flatMap((row) => row.floor?.rate.value ?? [])[0] ?? null,
@@ -154,7 +184,7 @@ export function waitingNoticesOfHome(rows: readonly MyHomeRowWire[]): readonly W
       auctionId: first.auctionId,
       openedAt: first.openedAt,
       organization: organizationNameOf(first.organization.label),
-      itemLabel: first.itemLabel,
+      subject: subjectOf(first),
       bidderCount: group.flatMap((row) => row.listedBidCount?.count ?? [])[0] ?? null,
       bids: group
         .map(({ businessId, submitted }) => ({ businessId, rate: submitted?.rate.value ?? null }))
@@ -176,6 +206,18 @@ export function eatbidOf(bids: readonly OpenedBid[]): NoticeEatbid {
   const [first, ...rest] = new Set(bids.map((bid) => bid.eatbidRate));
   if (rest.length > 0) return { kind: 'each' };
   return first == null ? { kind: 'none' } : { kind: 'one', rate: first };
+}
+
+/**
+ * 접은 줄에 보일 내 값 하나다. 사업장 여럿이 넣었으면 공고의 결과를 받은 사업장 가운데 낙찰값에 가장 가까운 값이라, 줄의 결과 표지와 값이 늘 같은 사업장의
+ * 것이다. 낙찰값을 모르면 가장 낮은 값이다.
+ */
+export function shownBidOf({ bids, result, winningRate }: OpenedNotice): OpenedBid | null {
+  const best = bids.filter((bid) => bid.result === result);
+  const rated = best.filter((bid) => bid.rate !== null);
+  if (winningRate === null || rated.length === 0) return rated[0] ?? best[0] ?? null;
+  const distance = ({ rate }: OpenedBid) => Math.abs(Number(rate) - Number(winningRate));
+  return rated.toSorted((left, right) => distance(left) - distance(right))[0] ?? null;
 }
 
 /** 결과가 좋은 공고부터, 같으면 개찰이 이른 공고부터다. */

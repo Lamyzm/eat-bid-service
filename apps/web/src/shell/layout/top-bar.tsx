@@ -49,6 +49,8 @@ export function TopBar({ brandTo = 'dashboard', account, operatorGate, search }:
           )}
         </div>
         <div className='ms-auto flex shrink-0 items-center gap-1'>
+          {/* 늘 있지 않은 표지(수집 늦음)의 자리다. 메뉴와 찾기 사이의 빈 곳으로 자라 찾기를 밀지 않는다. */}
+          <DockSlotHost slot='header-notice' className='hidden empty:hidden lg:block' />
           {search?.(menuGroups, operatorMenuGroup)}
           <DockSlotHost slot='header' />
           <div data-slot='workspace-account' className='flex shrink-0 items-center'>

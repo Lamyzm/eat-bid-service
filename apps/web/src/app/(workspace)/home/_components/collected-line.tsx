@@ -1,20 +1,22 @@
-/** @module 책임: 자료 판 머리의 수집 글 — 마지막 수집이 언제였고 새 줄이 어디에 붙는지, 수집이 늦으면 어느 시각까지 반영했는지 — 을 그린다. */
+/**
+ * @module 책임: 자료 판 머리의 수집 글을 그린다. 공고 판은 마지막 수집이 언제였고 새 줄이 어디에 붙는지 한 문장으로(`CollectedLine`), 결과 판은 수 옆에 시각만
+ * (`CollectedAt`) 쓴다. 수집이 늦으면 둘 다 어느 시각까지 반영했는지 말한다.
+ */
 'use client';
 
 import { presentIntakeLane } from '@/capabilities/live-intake';
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { useIntakeMarks } from '../_hooks/use-intake-marks';
-import { LANE_NOUN, lateIntake, lateSentence, type IntakeLane } from '../_utils/intake-mark';
+import {
+  collectedAt,
+  LANE_NOUN,
+  lateIntake,
+  lateSentence,
+  type IntakeLane
+} from '../_utils/intake-mark';
 
-export function CollectedLine({
-  lane,
-  brief = false
-}: {
-  readonly lane: IntakeLane;
-  /** 머리에 할 말이 더 있는 판이다. 수집 시각만 말한다. */
-  readonly brief?: boolean;
-}) {
+export function CollectedLine({ lane }: { readonly lane: IntakeLane }) {
   const marks = useIntakeMarks();
   const late = lateIntake(marks, lane);
   if (late !== null) return <p>{lateSentence(late, lane)}</p>;
@@ -23,9 +25,21 @@ export function CollectedLine({
   });
   return (
     <p className='tabular-nums'>
-      <FlowText>
-        {brief ? collected.text : `${collected.text}, 새 ${LANE_NOUN[lane]}는 맨 위에 올라와요`}
-      </FlowText>
+      <FlowText>{`${collected.text}, 새 ${LANE_NOUN[lane]}는 맨 위에 올라와요`}</FlowText>
     </p>
+  );
+}
+
+export function CollectedAt({ lane }: { readonly lane: IntakeLane }) {
+  const marks = useIntakeMarks();
+  const late = lateIntake(marks, lane);
+  return (
+    <span className='tabular-nums'>
+      <FlowText>
+        {late === null
+          ? `마지막 수집 ${collectedAt(marks, lane) ?? '–'}`
+          : lateSentence(late, lane)}
+      </FlowText>
+    </span>
   );
 }

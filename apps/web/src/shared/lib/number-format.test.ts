@@ -9,16 +9,13 @@ import {
   formatFlowNumber,
   formatPercent,
   formatPercentPointDelta,
-  formatPercentPointGap,
   formatSharePercent,
   formatTimeLeft,
   formatBidValuePercent,
   formatValuePercent,
   formatWon,
   groupDigits,
-  isTimeLeftSoon,
-  truncatedRate,
-  roundedRate
+  isTimeLeftSoon
 } from './number-format';
 
 describe('숫자 표기 주인(number-format)', () => {
@@ -49,11 +46,6 @@ describe('숫자 표기 주인(number-format)', () => {
     expect(formatEokWon('0.00')).toBe('0원');
   });
 
-  test('높고 낮음을 문장이 말하는 자리의 %p는 부호 없이 소수 셋이다', () => {
-    expect(formatPercentPointGap('0.1910')).toBe('0.191%p');
-    expect(formatPercentPointGap('-0.4239')).toBe('0.424%p');
-  });
-
   test('값의 %는 소수 셋으로 맞추고 Number를 거치지 않는다', () => {
     expect(formatValuePercent('90.111')).toBe('90.111%');
     expect(formatValuePercent('90')).toBe('90.000%');
@@ -70,18 +62,6 @@ describe('숫자 표기 주인(number-format)', () => {
     // 반올림이면 100.000%가 되는 값도 넘기지 않는다.
     expect(formatBidValuePercent('99.9999')).toBe('99.999%');
     expect(() => formatBidValuePercent('-1.2')).toThrow(RangeError);
-  });
-
-  test('화면에 보이는 자리까지의 십진 글자는 eatbid 값은 버리고 나머지 값은 반올림한다', () => {
-    expect(truncatedRate('90.8699')).toBe('90.869');
-    expect(truncatedRate('90')).toBe('90.000');
-    expect(roundedRate('90.8756')).toBe('90.876');
-    expect(roundedRate('90')).toBe('90.000');
-    for (const value of ['88.4', '89.6855', '99.9999'])
-      expect([formatBidValuePercent(value), formatValuePercent(value)]).toEqual([
-        `${truncatedRate(value)}%`,
-        `${roundedRate(value)}%`
-      ]);
   });
 
   test('%p는 부호를 늘 붙이고 빼기는 U+2212다', () => {

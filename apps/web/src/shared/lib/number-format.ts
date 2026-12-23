@@ -85,27 +85,16 @@ function roundDecimal(value: string, scale: number): { negative: boolean; digits
  * eaT 글자를 따라 끝 0을 지운다 — 자리 맞춤만 다르고 값은 같다. 하한율·낙찰률·분포처럼 우리 값이 아닌 %는 `formatValuePercent`를 쓴다.
  */
 export function formatBidValuePercent(value: string): string {
-  return `${groupDigits(truncatedRate(value))}%`;
-}
-
-/** `formatBidValuePercent`가 보이는 자리까지의 십진 문자열이다. "88.5859" → "88.585". 화면에 보이는 값끼리의 차이를 낼 때 쓴다. */
-export function truncatedRate(value: string): string {
   const match = /^(\d+)(?:\.(\d*))?$/.exec(value.trim());
   if (match === null) throw new RangeError(`십진 문자열이 아니다: ${value}`);
   const [, whole = '', fraction = ''] = match;
-  return `${whole}.${fraction.padEnd(3, '0').slice(0, 3)}`;
+  return `${groupDigits(whole)}.${fraction.padEnd(3, '0').slice(0, 3)}%`;
 }
 
 /** 기초금액 대비 값의 %: 소수 셋으로 맞춘다. "90.1112" → "90.111%", "90" → "90.000%". 하한율·값·낙찰률처럼 값의 자리다. */
 export function formatValuePercent(value: string): string {
   const { negative, digits } = roundDecimal(value, 3);
   return `${negative ? MINUS : ''}${groupDigits(digits)}%`;
-}
-
-/** `formatValuePercent`가 보이는 자리까지의 십진 문자열이다. "90.1118" → "90.112". 화면에 보이는 값끼리의 차이를 낼 때 쓴다. */
-export function roundedRate(value: string): string {
-  const { negative, digits } = roundDecimal(value, 3);
-  return `${negative ? '-' : ''}${digits}`;
 }
 
 /**
@@ -116,11 +105,6 @@ export function formatPercentPointDelta(value: string): string {
   const { negative, digits } = roundDecimal(value, 3);
   const zero = !/[1-9]/.test(digits);
   return `${zero ? '' : negative ? MINUS : '+'}${groupDigits(digits)}%p`;
-}
-
-/** 두 % 사이의 거리(%p)다. 높은지 낮은지를 문장이 말하는 자리라 부호를 붙이지 않는다: "0.191"·"-0.191" → "0.191%p". */
-export function formatPercentPointGap(value: string): string {
-  return `${groupDigits(roundDecimal(value, 3).digits)}%p`;
 }
 
 /**

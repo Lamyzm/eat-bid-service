@@ -4,7 +4,6 @@
 import {
   instantMilliseconds,
   kstDateDays,
-  kstDateTextOf,
   kstDateTextOfDays,
   kstTimeOf
 } from '@/shared/lib/instant-clock';
@@ -21,21 +20,20 @@ export function weekdayName(day: string): string {
   return `${WEEKDAYS[weekdayOf(day)]}요일`;
 }
 
+/** `2026-11-23` → `11월 23일`. */
+export function dateText(day: string): string {
+  return `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;
+}
+
 /** `2026-11-23` → `11월 23일 월요일`. */
 export function dayTitle(day: string): string {
-  return `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 ${weekdayName(day)}`;
+  return `${dateText(day)} ${weekdayName(day)}`;
 }
 
 /** 개찰 시각 글 `11:00`이다. */
 export function timeText(instant: string): string {
   const { hour, minute } = kstTimeOf(instantMilliseconds(instant));
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-}
-
-/** 지금의 날짜와 시각 글 `11월 23일 월요일 10:42`다. */
-export function nowTitle(now: number): string {
-  const { hour, minute } = kstTimeOf(now);
-  return `${dayTitle(kstDateTextOf(now))} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
 /** 오늘이면 `오늘`, 내일이면 `내일`, 그 밖은 `27일`이다. 다음 개찰은 31일 안이라 날짜만으로 달이 헷갈리지 않는다. */

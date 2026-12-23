@@ -63,6 +63,7 @@ describe("계정 단위 장부 query(#924)", () => {
     expect(outside.error?.issues.map((issue) => issue.path.join("."))).toEqual(["day"]);
     expect(myAuctionLedgerQuerySchema.safeParse({ day: "2026-11" }).success).toBe(false);
     expect(myAuctionLedgerQuerySchema.parse({ include: ["replay", "winner-party"] })).toEqual({ include: ["replay", "winner-party"] });
+    expect(myAuctionLedgerQuerySchema.parse({ include: "item" })).toEqual({ include: ["item"] });
     expect(myAuctionLedgerV1Operations.getMyAuctionLedger.buildPath({ path: undefined, query: { day: "2026-11-05" } }))
       .toBe("/api/v1/me/auction-ledger?day=2026-11-05");
   });

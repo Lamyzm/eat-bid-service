@@ -6,12 +6,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
+import { locateRepository } from "../agent-workflow/runtime.mjs";
 import {
   CHANGED_BASE_ENV,
   CHANGED_PATHS_ENV,
   listChangedPaths,
   resolveChangedBase,
 } from "../git/changed-paths.mjs";
+import { concurrentRunsFolder, joinConcurrentRuns } from "./concurrent-runs.mjs";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 const TYPESCRIPT_SOURCE = /\.[cm]?tsx?$/i;
@@ -249,6 +251,22 @@ export function parseArguments(argv) {
   return options;
 }
 
+/**
+ * 로컬에서 커밋 검사가 한 번에 돌리는 검사 수의 상한이다. 커밋 하나가 논리 코어를 전부 쓰면, 이 PC에서 함께 도는 다른 세션과
+ * 사람이 쓰는 프로그램이 멈춘다(#1283). 여러 worktree가 함께 커밋하면 이 수를 나눠 갖는다(#1297).
+ */
+export const LOCAL_JOBS_LIMIT = 4;
+
+/**
+ * 동시에 돌릴 검사 수다. `--jobs`가 늘 이기고, CI는 그 runner를 혼자 쓰므로 코어를 다 쓴다. `runs`는 지금 함께 도는 커밋
+ * 검사의 수다. 몫이 1보다 작아져도 하나는 돌린다 — 다른 커밋이 끝나기를 기다리게 하지 않는다.
+ */
+export function resolveJobs({ requested, checkCount, parallelism, ci, runs = 1 }) {
+  if (requested !== undefined) return requested;
+  const limit = ci ? parallelism : Math.min(parallelism, Math.floor(LOCAL_JOBS_LIMIT / runs));
+  return Math.max(1, Math.min(checkCount, limit));
+}
+
 /** 변경 경로가 어떤 검사의 scope에도 닿지 않으면 그 검사는 건너뛴다. 검사 도구 자체가 바뀌면 전부 고른다. */
 export function selectChecks({ checks = CHECKS, changedPaths }) {
   const paths = [...changedPaths];
@@ -309,8 +327,13 @@ function runCommand(check, env) {
   });
 }
 
-/** 무거운 검사부터 `jobs`개까지 동시에 시작하고, 끝나는 순서대로 `onResult`에 넘긴다. */
-export async function runChecks({ checks, env, jobs, onResult }) {
+const runCheck = (check, env) => (check.command ? runCommand(check, env) : runScript(check, env));
+
+/**
+ * 무거운 검사부터 `jobs()`개까지 동시에 시작하고, 끝나는 순서대로 `onResult`에 넘긴다. 상한은 검사를 새로 시작할 때마다 다시
+ * 묻는다. 도는 동안 다른 worktree의 커밋이 끼어들거나 끝나기 때문이다.
+ */
+export async function runChecks({ checks, env, jobs, onResult, run = runCheck }) {
   const queue = [...checks].sort((left, right) => right.weight - left.weight);
   const results = [];
   let active = 0;
@@ -320,10 +343,10 @@ export async function runChecks({ checks, env, jobs, onResult }) {
         resolve();
         return;
       }
-      while (active < jobs && queue.length) {
+      while (queue.length && active < jobs()) {
         const check = queue.shift();
         active += 1;
-        (check.command ? runCommand(check, env) : runScript(check, env)).then((result) => {
+        run(check, env).then((result) => {
           active -= 1;
           results.push(result);
           onResult?.(result);
@@ -391,10 +414,19 @@ async function main() {
       return;
     }
   }
-  const jobs = options.jobs ?? Math.max(1, Math.min(checks.length, availableParallelism()));
-  console.log(`${heading}: 검사 ${checks.length}개를 동시 ${jobs}개로 실행합니다.`);
+  const { commonDirectory } = locateRepository(repoRoot);
+  const concurrent = commonDirectory ? joinConcurrentRuns(concurrentRunsFolder(commonDirectory)) : { count: () => 1, leave: () => {} };
+  const jobs = () => resolveJobs({
+    requested: options.jobs,
+    checkCount: checks.length,
+    parallelism: availableParallelism(),
+    ci: Boolean(process.env.CI),
+    runs: concurrent.count(),
+  });
+  const others = concurrent.count() - 1;
+  console.log(`${heading}: 검사 ${checks.length}개를 동시 ${jobs()}개로 실행합니다.${others > 0 ? ` 지금 다른 커밋 검사 ${others}개가 함께 돌고 있습니다.` : ""}`);
   const started = performance.now();
-  const results = await runChecks({ checks, env, jobs, onResult: printResult });
+  const results = await runChecks({ checks, env, jobs, onResult: printResult }).finally(concurrent.leave);
   const failed = results.filter((result) => result.status !== 0);
   const seconds = ((performance.now() - started) / 1000).toFixed(1);
   console.log(
