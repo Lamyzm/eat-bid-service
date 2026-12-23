@@ -16,9 +16,17 @@ export function FaceSkeleton() {
 
 const ROWS = [0, 1, 2, 3, 4, 5];
 
-export function FullSkeleton() {
+/** 뼈대가 떠오르는 움직임의 이름이다(`expand-board.css`). 뼈대 조각의 깜빡임도 같은 이벤트를 올려 보내므로 이름으로 가린다. */
+const APPEAR = 'tile-appear';
+
+export function FullSkeleton({ onShown }: { readonly onShown: () => void }) {
   return (
-    <div data-slot='full-skeleton'>
+    <div
+      data-slot='full-skeleton'
+      onAnimationStart={(event) => {
+        if (event.animationName === APPEAR) onShown();
+      }}
+    >
       <TileFull>
         <TileSide>
           <Skeleton className='h-14 w-2/5 bg-tile-line' />

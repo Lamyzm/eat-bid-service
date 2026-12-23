@@ -32,7 +32,7 @@ function slowLoads(...outcomes: readonly ('온다' | '끊긴다')[]) {
 const show = (Full: ReturnType<typeof slowLoads>['Full']) =>
   act(async () =>
     render(
-      <FullPlace subject='내용'>
+      <FullPlace id='full' subject='내용'>
         <Full name='결과' />
       </FullPlace>
     )
@@ -65,12 +65,27 @@ describe('칸을 열 때 받는 펼친 내용', () => {
     await wait(40);
     // `act` 없이 그려, 기다림 없이 나온 첫 그림을 본다.
     render(
-      <FullPlace subject='내용'>
+      <FullPlace id='full' subject='내용'>
         <Full name='결과' />
       </FullPlace>
     );
     expect(screen().getByText('결과의 펼친 내용')).toBeTruthy();
     expect(document.querySelector('[data-slot="skeleton"]')).toBeNull();
+  });
+
+  test('뼈대가 떠오른 뒤에 온 내용만 기다린 표지를 달고, 뼈대 조각의 깜빡임은 세지 않는다', async () => {
+    const arrival = Promise.withResolvers<{ readonly default: typeof Content }>();
+    await show(lazyFull(() => arrival.promise));
+    const starts = (animationName: string) =>
+      act(async () => {
+        const skeleton = document.querySelector('[data-slot="full-skeleton"] > *');
+        if (skeleton) fireEvent.animationStart(skeleton, { animationName });
+      });
+    await starts('pulse');
+    expect(document.querySelector('[data-waited]')).toBeNull();
+    await starts('tile-appear');
+    await act(async () => arrival.resolve({ default: Content }));
+    expect(screen().getByText('결과의 펼친 내용').closest('[data-waited]')).not.toBeNull();
   });
 
   test('미리 받기는 실패해도 조용하고, 열 때 새로 받아 보인다', async () => {

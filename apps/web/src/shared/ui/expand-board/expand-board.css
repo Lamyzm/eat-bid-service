@@ -68,6 +68,10 @@
     /* 닫은 칸은 제자리로 다 줄어든 뒤에 앞에서 내려온다(`board-tile.tsx`의 움직임 320ms). 바로 내려오면 줄어드는 칸 위로 옆 칸이 겹친다. */
     transition: z-index 0s 320ms;
   }
+  /* 다른 칸이 열린 채 닫히는 칸은 바로 내려온다. 기다리면 새로 여는 칸을 덮는다. */
+  [data-slot='expand-board']:has([data-expanded]) [data-slot='board-tile'] {
+    transition: none;
+  }
   [data-slot='tile-body'] {
     position: absolute;
     inset: 0;
@@ -257,8 +261,8 @@
 
   /* ── 펼친 칸: 제목은 왼쪽 위에 그대로 서고, 설명과 자료 판이 나란히 선다. ── */
   [data-slot='board-tile'][data-expanded] {
+    --tile-close: var(--tile-ink);
     z-index: 2;
-    transition: none;
   }
   [data-slot='board-tile'][data-expanded] > [data-slot='tile-body'] {
     padding: 0;
@@ -339,12 +343,13 @@
     outline: 2px solid var(--eb-brand);
     outline-offset: -4px;
   }
-  /* `✕`는 흰 자료 판 위에도(큰 창) 칸 색 위에도(휴대폰, 펼친 내용이 실패한 칸) 선다. 글자색을 엷게 겹쳐 어느 바탕에서나 보인다. */
+  /* `✕`는 칸 색 위에도(휴대폰, 펼친 내용이 실패한 칸) 흰 자료 판 위에도(큰 창) 선다. 선 바탕의 글자색을 쓰고, 그 색을 엷게 겹쳐 동그라미를 만든다. */
   [data-slot='tile-toggle'][aria-expanded='true'] > [data-slot='tile-mark'] {
     inset: 0;
     width: auto;
     height: auto;
     background-color: color-mix(in srgb, currentcolor 8%, transparent);
+    color: var(--tile-close);
   }
   @media (hover: hover) {
     [data-slot='tile-toggle'][aria-expanded='true']:hover > [data-slot='tile-mark'] {
@@ -360,6 +365,13 @@
   /* 뼈대는 조금 기다렸다 나온다. 그 안에 다 받으면 뼈대가 번쩍이지 않고 내용이 바로 떠오른다. */
   [data-slot='expand-board'][data-moved] [data-slot='full-skeleton'] > [data-slot='tile-full'] {
     animation: tile-appear 180ms 180ms var(--motion-easing-enter) both;
+  }
+  /* 뼈대가 이미 보였으면 내용은 그 자리에서 바뀐다. 다시 떠오르면 흰 판이 사라졌다 나타난다(`full-place.tsx`). */
+  [data-slot='expand-board'][data-moved]
+    [data-waited]
+    > [data-slot='section-boundary']
+    > [data-slot='tile-full'] {
+    animation: none;
   }
   /* 칸 전체를 덮는 초점 테두리는 칸이 다 돌아온 뒤에 선다. 움직이는 동안에는 줄어드는 칸 안에 작은 상자로 보인다. */
   [data-slot='expand-board'][data-moved] [data-slot='tile-toggle'][aria-expanded='false'] {
@@ -405,12 +417,9 @@
       top: 0.75rem;
       right: 0.75rem;
     }
-    /* 짧은 설명(`narrow`)은 제 높이만 쓰고 나머지를 자료 판에 준다. */
-    [data-narrow] [data-slot='tile-full'] {
-      grid-template-rows: auto minmax(0, 1fr);
-    }
-    [data-narrow] [data-slot='tile-side'] {
-      container-type: inline-size;
+    /* 설명 높이를 글에 맡기지 않고 정해 둔다. 그래야 받는 동안의 뼈대와 받은 내용의 자료 판이 같은 자리에 선다. */
+    [data-wide-sheet] [data-slot='tile-full'] {
+      grid-template-rows: 12rem minmax(0, 1fr);
     }
     /* 화면 끝에 닿은 모서리는 둥글지 않다. Motion이 반경을 인라인으로 적으므로 !important가 있어야 한다. */
     [data-slot='board-tile'][data-expanded] {
@@ -459,14 +468,17 @@
     [data-slot='tile-full'] {
       grid-template: minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 6fr);
     }
-    [data-narrow] [data-slot='tile-full'] {
+    [data-wide-sheet] [data-slot='tile-full'] {
       grid-template-columns: 17rem minmax(0, 1fr);
+    }
+    [data-slot='board-tile'][data-expanded]:has([data-slot='tile-sheet']) {
+      --tile-close: var(--eb-ink-1);
     }
     /* 펼친 제목은 왼쪽 설명의 폭 안에 선다. */
     [data-slot='board-tile'][data-expanded] [data-slot='tile-title'] {
       max-width: calc(45% - 3rem);
     }
-    [data-slot='board-tile'][data-expanded][data-narrow] [data-slot='tile-title'] {
+    [data-slot='board-tile'][data-expanded][data-wide-sheet] [data-slot='tile-title'] {
       max-width: 14rem;
     }
     /* 칸의 반경(24px)이 창 크기를 따르지 않으므로 안쪽도 px로 둔다. rem이면 아주 큰 창에서 안쪽이 바깥보다 둥글어진다. */

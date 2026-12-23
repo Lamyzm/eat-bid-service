@@ -38,7 +38,7 @@ const TOGGLE =
 const TOGGLE_WHOLE =
   'inset-0 z-1 block h-auto w-auto rounded-[inherit] focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-tile-ink';
 const TOGGLE_CLOSE =
-  'top-4.5 right-4.5 z-3 size-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:top-5.5 lg:right-5.5';
+  'top-4.5 right-4.5 z-3 size-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tile-close) lg:top-5.5 lg:right-5.5';
 
 /** 실패했을 때 `{무엇}을 불러오지 못했어요`의 무엇이다. 바로 위에 칸 제목이 있어 제목을 되풀이하지 않는다 — 좁은 칸에서 단추까지 다 보이는 길이다. */
 const SUBJECT = '내용';
@@ -51,8 +51,8 @@ export interface BoardTileProps {
   /** 펼쳤을 때의 제목이다(`이번 달 낙찰` → `날짜별 내 결과`). 없으면 같은 제목이 남는다. 읽기 도구의 칸 이름은 늘 `title`이다. */
   readonly fullTitle?: string;
   readonly tone: TileTone;
-  /** 펼쳤을 때 왼쪽 설명을 좁히고 자료 판을 넓힌다(큰 그림·표처럼 자료가 주인공일 때). */
-  readonly narrow?: boolean;
+  /** 펼쳤을 때 자료 판을 넓히고 설명을 좁힌다(큰 그림·표처럼 자료가 주인공일 때). 설명은 숫자 하나에 두 줄까지다. */
+  readonly wideSheet?: boolean;
   /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. */
   readonly full: ReactNode;
   /** 칸에 마우스를 올리거나 초점이 오면 부른다. 펼친 내용을 미리 받는 자리다. */
@@ -66,7 +66,7 @@ export function BoardTile({
   title,
   fullTitle = title,
   tone,
-  narrow = false,
+  wideSheet = false,
   full,
   onIntent,
   children
@@ -90,7 +90,7 @@ export function BoardTile({
       data-tile={id}
       data-tile-tone={tone}
       data-expanded={isOpen || undefined}
-      data-narrow={narrow || undefined}
+      data-wide-sheet={wideSheet || undefined}
     >
       {/* 크기가 바뀌는 바탕 안에서 글자가 늘어나지 않게, 내용은 자리만 따라가는 층에 둔다. */}
       <m.div
@@ -127,15 +127,17 @@ export function BoardTile({
             )}
           </span>
         </Button>
-        <div id={contentId} data-slot={isOpen ? 'tile-stage' : 'tile-face'}>
-          {isOpen ? (
-            <FullPlace subject={SUBJECT}>{full}</FullPlace>
-          ) : (
+        {isOpen ? (
+          <FullPlace id={contentId} subject={SUBJECT}>
+            {full}
+          </FullPlace>
+        ) : (
+          <div id={contentId} data-slot='tile-face'>
             <SectionBoundary subject={SUBJECT} skeleton={<FaceSkeleton />}>
               {children}
             </SectionBoundary>
-          )}
-        </div>
+          </div>
+        )}
       </m.div>
     </m.section>
   );
