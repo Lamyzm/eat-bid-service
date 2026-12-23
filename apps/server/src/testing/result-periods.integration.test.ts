@@ -142,7 +142,7 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
 
       const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(
         new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, results, replay,
-      ), clock);
+      ), ledgerRows, clock);
       const response = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(await Effect.runPromise(
         periods.execute({ workspaceId: workspace.workspaceId, businessIds: null }),
       )));

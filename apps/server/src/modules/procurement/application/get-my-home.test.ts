@@ -202,7 +202,7 @@ function harness(options: Options = {}) {
     }),
   };
   const home = new GetMyHome(snapshot, tallies, registered, ledger, homeRows, ledgerRows, replay, cursors, readiness, clock);
-  const periods = new GetMyResultPeriods(snapshot, tallies, clock);
+  const periods = new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock);
   return { home, periods, buildCalls };
 }
 

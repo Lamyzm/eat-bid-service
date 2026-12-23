@@ -120,7 +120,7 @@ function harness(businesses: readonly RegisteredBusinessRecord[] = [business(3n,
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   const clock = fixedClock(NOW);
-  const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(registered, ledger, rows, results, REPLAY), clock);
+  const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(registered, ledger, rows, results, REPLAY), rows, clock);
   const monthLedger = new GetMyAuctionLedger(snapshot, registered, ledger, rows, { read: async () => ({ valueBuild: null, byAuction: new Map() }) }, clock, REPLAY);
   return { periods, monthLedger, windows };
 }

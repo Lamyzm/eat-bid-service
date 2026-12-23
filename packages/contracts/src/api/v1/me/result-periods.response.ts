@@ -1,7 +1,7 @@
 /**
  * @module 책임: 결과 화면 기간 집계(`getMyResultPeriods`)의 공개 응답 — 센 달 구간(기본은 2017년 12월부터 이번 달까지)의 달마다·해마다·구간
  * 전체의 넣은 공고·결과 갈래·다시 계산한 값(재생) 낙찰 숫자, 고른 달의 날짜별 숫자(opt-in), 사업장마다의 같은 숫자, 달마다 확정 리포트 발행
- * 여부, 근거 — 를 소유한다.
+ * 여부, 낙찰 금액·아깝게 놓친 공고·공고 점(opt-in, #1244), 근거 — 를 소유한다.
  */
 import { z } from "zod";
 
@@ -9,6 +9,9 @@ import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { moneyWireSchema } from "../../../values/money";
+import { baseRelativeBidRateWireSchema, percentagePointDifferenceWireSchema } from "../../../values/rate";
+import { myAuctionLedgerResultSchema } from "./auction-ledger-mine.response";
 import { maxRegisteredBusinesses } from "./business.resource";
 
 /**
@@ -58,6 +61,11 @@ export const myResultFiguresSchema = z.strictObject({
   unknown: nonNegativeCountSchema,
   rosterPending: nonNegativeCountSchema,
   replay: myResultReplayFiguresSchema,
+  /**
+   * 낙찰한 공고에서 낸 금액의 합이다(`include=won-amount`에만, #1244). 값 방식 집계 `wonAmount`와 같은 규칙이고 금액을 모르는 낙찰은 수에만
+   * 든다. 공고마다 낙찰한 사업장은 하나라 맨 위 숫자는 공고 단위 합과 같고, 사업장 숫자는 그 사업장이 낙찰한 공고의 합이다.
+   */
+  wonAmount: moneyWireSchema.optional(),
 }).meta({ id: "MyResultFigures" });
 
 /**
@@ -114,6 +122,90 @@ export const myResultBusinessSchema = myResultPeriodsSchema.safeExtend({
 }).meta({ id: "MyResultBusiness" });
 
 /**
+ * `아깝게 놓친 공고`의 기준이다. 차이(하한 위 내 값 가운데 가장 낮은 값 − 낙찰값, 기초금액 대비)가 0 이상 이 값 이하인 공고를 센다. 화면 글
+ * `0.1%p 안쪽`도 이 값으로 쓴다.
+ */
+export const resultNearMissWithinPp = "0.1000";
+
+/**
+ * 한 기간의 아깝게 놓친 공고다(`include=near-miss`, #1244). 고른 사업장 어느 곳도 낙찰하지 못했고 하한 위 내 값이 있는 공고에서, 하한 위 내 값
+ * 가운데 가장 낮은 값과 낙찰값의 차이가 0 이상 `resultNearMissWithinPp` 이하인 공고를 센다. 차이가 0보다 작은 공고(내 하한 위 값이 낙찰값보다
+ * 낮은데 낙찰이 아닌 공고)는 값 차이로 놓친 공고가 아니라 세지 않는다 — 점 그림(`points`)에는 제 값 자리에 그대로 있다.
+ *
+ * `closest`는 센 공고 가운데 차이가 가장 작은 공고다(같으면 늦게 개찰한 공고, 그다음 id 큰 공고). 센 공고가 없으면 null이다.
+ */
+export const myResultNearMissSchema = z.strictObject({
+  within: nonNegativeCountSchema,
+  closest: z.strictObject({
+    auctionId: positiveBigintTextSchema,
+    openedAt: instantTextSchema,
+    organization: z.strictObject({ organizationId: positiveBigintTextSchema, label: z.string().min(1).max(200).nullable() }),
+    gap: percentagePointDifferenceWireSchema,
+  }).nullable(),
+}).meta({ id: "MyResultNearMiss" });
+
+/** 기간 집계의 달·해·구간 전체마다 아깝게 놓친 공고다. 고른 사업장들의 합만 센다(사업장마다 따로 내지 않는다). */
+export const myResultNearMissesSchema = z.strictObject({
+  months: z.array(myResultNearMissSchema.safeExtend({ month: kstMonthTextSchema })).max(resultPeriodsMaxMonths),
+  years: z.array(myResultNearMissSchema.safeExtend({ fromMonth: kstMonthTextSchema, throughMonth: kstMonthTextSchema })).max(resultPeriodsMaxYears),
+  total: myResultNearMissSchema.safeExtend({ fromMonth: kstMonthTextSchema, throughMonth: kstMonthTextSchema }),
+}).meta({ id: "MyResultNearMisses" });
+
+/** 점 하나가 싣는 공고 수의 상한이다. 넘으면 최근 공고부터 이만큼 싣고 `total`로 알린다. */
+export const maxResultPoints = 3000;
+
+/**
+ * 공고 점의 방식 값이다(`include=point-methods`). 장부 `include=replay`·값 방식 집계와 같은 재생 값과 재생 낙찰이고, `belowFloor`는 그 값이 이
+ * 공고 하한(장부 `floor`) 아래인지다. 방식 값이 없으면 null이다 — 선정 값과 달리 방식 줄이 없으면 B0로 물러서지 않는다.
+ */
+export const myResultPointMethodValueSchema = z.strictObject({
+  rate: baseRelativeBidRateWireSchema,
+  won: z.boolean(),
+  belowFloor: z.boolean().nullable(),
+}).nullable();
+
+/** 방식 넷의 값이다. `selected`는 그 달 업체마다 고른 방식(화면 이름 `eatbid 추천`)이다. */
+export const myResultPointMethodsSchema = z.strictObject({
+  selected: myResultPointMethodValueSchema,
+  k2: myResultPointMethodValueSchema,
+  b0: myResultPointMethodValueSchema,
+  v6: myResultPointMethodValueSchema,
+}).meta({ id: "MyResultPointMethods" });
+
+/**
+ * 공고 점 하나다(`include=points`, #1244). `아깝게 놓친 공고`의 점 그림이 그린다. 값은 모두 기초금액 대비 비율이다 — 금액이 필요한 카드는
+ * 결과 공고 목록(`listMyResultAuctions`)의 `ids`로 읽는다.
+ *
+ * - `result`는 공고 결과(낙찰 > 하한 위 > 하한미달, 없으면 유찰 > 명단 대기 > 결과 모름)다.
+ * - `own`은 대표 내 값이다: 낙찰인 값 가운데 가장 낮은 값 → 하한 위 값 가운데 가장 낮은 값 → 하한미달 값 가운데 가장 높은 값 → 하한과 견줄 수
+ *   없는 값 가운데 가장 낮은 값. 결과 공고 목록의 `own`과 같은 규칙이다.
+ * - `near`는 이 공고가 `nearMiss`에 센 공고인지다.
+ * - `mine`은 이 공고에 넣은 고른 사업장마다(사업장 id 작은 순)다.
+ */
+export const myResultPointSchema = z.strictObject({
+  auctionId: positiveBigintTextSchema,
+  openedAt: instantTextSchema,
+  result: myAuctionLedgerResultSchema,
+  floor: baseRelativeBidRateWireSchema.nullable(),
+  winning: baseRelativeBidRateWireSchema.nullable(),
+  own: baseRelativeBidRateWireSchema.nullable(),
+  near: z.boolean(),
+  mine: z.array(z.strictObject({
+    businessId: positiveBigintTextSchema,
+    rate: baseRelativeBidRateWireSchema.nullable(),
+    result: myAuctionLedgerResultSchema,
+    /** `include=point-methods`에만 싣는다. */
+    methods: myResultPointMethodsSchema.optional(),
+  })).min(1).max(maxRegisteredBusinesses),
+}).meta({ id: "MyResultPoint" });
+
+/** 센 구간의 공고 점이다. 개찰 이른 순이고, `total`이 `rows` 수보다 크면 앞쪽(오래된) 공고가 잘렸다. */
+export const myResultPointsSchema = z.strictObject({
+  total: nonNegativeCountSchema,
+  rows: z.array(myResultPointSchema).max(maxResultPoints),
+}).meta({ id: "MyResultPoints" });
+
+/**
  * 계정의 고른 사업장들(없으면 전부)이 센 달 구간에 넣은 공고의 기간 집계다. `fromMonth`·`throughMonth`가 실제로 센 구간이고, 달 구간을 보내지
  * 않으면 2017년 12월부터 이번 달까지다.
  *
@@ -121,6 +213,8 @@ export const myResultBusinessSchema = myResultPeriodsSchema.safeExtend({
  *   그래서 `businesses`를 더하면 한 공고에 여러 사업장이 넣은 만큼 맨 위 숫자보다 크다. 화면은 기간을 다시 합치지 않는다(ADR 0129 결정 1).
  * - `daysOfMonth`는 query로 달을 골랐을 때만 있다 — 보내지 않은 옛 화면의 응답은 그대로다(`time-and-value-contracts.md` §7).
  * - `reports`는 달마다의 확정 리포트 발행 여부다. 사업장 고르기와 상관없는 계정 사실이라 숫자와 따로 둔다.
+ * - `nearMiss`·`points`와 figures의 `wonAmount`는 `include=`로 고른 요청에만 있다(#1244). 결과 첫 접속은 지난 12달 숫자에 `won-amount`·
+ *   `near-miss`만 붙이고, 점은 고른 기간으로 따로 부른다 — 사업장이 많으면 12달 점이 한도를 넘어 앞쪽 달이 잘린다.
  * - 근거(AGENTS 7): 산출 시각, 계산 판, 읽은 회차 요약 build, 다시 계산한 값을 읽은 재생 성적 build. 표본 수는 숫자마다의 `entered`·`compared`다.
  */
 export const myResultPeriodsV1ResponseSchema = myResultPeriodsSchema.safeExtend({
@@ -129,6 +223,8 @@ export const myResultPeriodsV1ResponseSchema = myResultPeriodsSchema.safeExtend(
   daysOfMonth: myResultDaysOfMonthSchema.optional(),
   reports: z.array(z.strictObject({ month: kstMonthTextSchema, report: myResultMonthReportSchema })).max(resultPeriodsMaxMonths),
   businesses: z.array(myResultBusinessSchema).max(maxRegisteredBusinesses),
+  nearMiss: myResultNearMissesSchema.optional(),
+  points: myResultPointsSchema.optional(),
   meta: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(32),
@@ -147,4 +243,9 @@ export type MyResultDaysOfMonthWire = z.output<typeof myResultDaysOfMonthSchema>
 export type MyResultSpanWire = z.output<typeof myResultSpanSchema>;
 export type MyResultPeriodsWire = z.output<typeof myResultPeriodsSchema>;
 export type MyResultBusinessWire = z.output<typeof myResultBusinessSchema>;
+export type MyResultNearMissWire = z.output<typeof myResultNearMissSchema>;
+export type MyResultNearMissesWire = z.output<typeof myResultNearMissesSchema>;
+export type MyResultPointMethodsWire = z.output<typeof myResultPointMethodsSchema>;
+export type MyResultPointWire = z.output<typeof myResultPointSchema>;
+export type MyResultPointsWire = z.output<typeof myResultPointsSchema>;
 export type MyResultPeriodsV1Response = z.output<typeof myResultPeriodsV1ResponseSchema>;

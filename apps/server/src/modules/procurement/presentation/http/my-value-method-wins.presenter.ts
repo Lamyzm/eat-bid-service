@@ -34,11 +34,22 @@ export function toMyValueMethodWinsResponse(record: MyValueMethodWinsRecord): My
   return {
     fromMonth: record.span.fromMonth,
     throughMonth: record.span.throughMonth,
-    methods: record.methods.map(({ method, comparison, months }) => ({
+    methods: record.methods.map(({ method, comparison, months, years }) => ({
       method,
       figures: figuresWire(comparison),
       months: months.map((month) => ({ month: month.month, figures: figuresWire(month.comparison) })),
+      ...(years === undefined ? {} : {
+        years: years.map((year) => ({ fromMonth: year.fromMonth, throughMonth: year.throughMonth, figures: figuresWire(year.comparison) })),
+      }),
     })),
+    // 고르지 않은 칸은 key를 싣지 않는다.
+    ...(record.businesses === null ? {} : {
+      businesses: record.businesses.map((business) => ({
+        businessId: bigintText(business.registeredBusinessId),
+        linked: business.linked,
+        methods: business.methods.map(({ method, compared, replayWon }) => ({ method, compared, replayWon })),
+      })),
+    }),
     // 방식을 고르지 않은 요청에는 key를 싣지 않는다.
     ...(missed === null ? {} : {
       missed: {

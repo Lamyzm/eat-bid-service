@@ -66,4 +66,24 @@ describe("값 방식 집계 operation 계약(#1241)", () => {
     expect(myValueMethodWinsV1ResponseSchema.parse({ ...response, missed })).toEqual({ ...response, missed });
     expect(myValueMethodWinsV1ResponseSchema.safeParse({ ...response, missed: { ...missed, rows: [{ ...missed.rows[0], methodValue: null }] } }).success).toBe(false);
   });
+
+  test("사업장마다·해마다 숫자는 include로 고른 요청에만 있고 한 값도 배열로 편다(#1244)", () => {
+    expect(parse({ include: "businesses" })).toMatchObject({ success: true, data: { include: ["businesses"] } });
+    expect(parse({ include: ["businesses", "years"] }).success).toBe(true);
+    expect(parse({ include: "methods" }).success).toBe(false);
+    expect(methodWins.buildPath({ path: undefined, query: { include: ["businesses", "years"] } }))
+      .toBe("/api/v1/me/value-method-wins?include=businesses&include=years");
+
+    const businesses = [{
+      businessId: "3",
+      linked: true,
+      methods: VALUE_METHODS.map((method) => ({ method, compared: 4, replayWon: method === "k2" ? 2 : 1 })),
+    }];
+    const years = [{ fromMonth: "2025-12", throughMonth: "2025-12", figures }, { fromMonth: "2026-01", throughMonth: "2026-12", figures }];
+    const full = { ...response, businesses, methods: response.methods.map((row) => ({ ...row, years })) };
+    expect(myValueMethodWinsV1ResponseSchema.parse(full)).toEqual(full);
+    // 사업장 줄도 방식 넷을 늘 싣는다 — 방식 단추를 눌러도 다시 부르지 않게 한다.
+    const short = { ...response, businesses: [{ ...businesses[0], methods: businesses[0]!.methods.slice(0, 3) }] };
+    expect(myValueMethodWinsV1ResponseSchema.safeParse(short).success).toBe(false);
+  });
 });
