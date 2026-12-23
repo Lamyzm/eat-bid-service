@@ -229,7 +229,7 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
         gap.setEnd(after, 0);
         return gap.toString() === '' && gap.cloneContents().querySelector('br') === null;
       };
-      /** 숫자와 바로 뒤 단위 한 글자다. 이어지는 네모가 앞 네모의 오른쪽 끝보다 왼쪽에서 시작하면 줄이 바뀐 것이다. */
+      /** 숫자와 바로 뒤 단위 한 글자다. 다음 글자가 앞 글자의 오른쪽 끝보다 왼쪽에서 시작하면 줄이 바뀐 것이다. */
       const splits = [...flows.values()].flatMap((nodes) => {
         const letters = nodes.flatMap((node, order) => {
           const before = nodes[order - 1];
@@ -245,12 +245,13 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
         const flowText = letters.map(({ letter }) => letter).join('');
         return [...flowText.matchAll(/\d(?:[\d,.:]*\d)?[가-힣%]?/g)].flatMap(
           ({ 0: number, index }) => {
-            const first = letters[index]!;
-            const last = letters[index + number.length - 1]!;
-            const range = document.createRange();
-            range.setStart(first.node, first.at);
-            range.setEnd(last.node, last.at + 1);
-            const boxes = [...range.getClientRects()].filter(({ width }) => width > 0);
+            // 글자마다 잰다. 여러 요소에 걸친 범위는 요소의 네모와 그 안 글의 네모를 함께 돌려줘 한 줄인 글도 겹쳐 보인다.
+            const boxes = letters.slice(index, index + number.length).map(({ node, at }) => {
+              const range = document.createRange();
+              range.setStart(node, at);
+              range.setEnd(node, at + 1);
+              return range.getBoundingClientRect();
+            });
             return boxes.some((box, order) => order > 0 && box.left < boxes[order - 1]!.right - 2)
               ? [number]
               : [];

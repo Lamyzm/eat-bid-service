@@ -19,7 +19,17 @@ describe('품목 라벨 축약', () => {
     });
   });
 
+  test('거른 품목을 앞에 세우고, 라벨에 없는 품목이면 첫 품목을 그대로 둔다', () => {
+    expect(summarizeItemLabel(MULTI_ITEM_LABEL, '육류').text).toBe('육류 외 6');
+    expect(summarizeItemLabel(MULTI_ITEM_LABEL, '우유류').text).toBe('농산물 외 6');
+    expect(summarizeItemLabel('육류', '육류').text).toBe('육류');
+  });
+
   test('빈 조각(연속 쉼표·끝 쉼표)은 품목으로 세지 않는다', () => {
-    expect(summarizeItemLabel('농산물,,수산물,')).toEqual({ text: '농산물 외 1', full: '농산물, 수산물', parts: ['농산물', '수산물'] });
+    expect(summarizeItemLabel('농산물,,수산물,')).toEqual({
+      text: '농산물 외 1',
+      full: '농산물, 수산물',
+      parts: ['농산물', '수산물']
+    });
   });
 });

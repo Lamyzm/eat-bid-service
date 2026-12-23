@@ -592,8 +592,10 @@ test.describe('창 크기 검사 함수', () => {
     const amount = '<b>12,34</b><!-- --><small style="font-size:14px">건</small>';
     await page.setContent(inWidth(44, amount));
     expect((await measureWindowFit(page)).splits).toEqual(['12,34건']);
-    await page.setContent(inWidth(120, amount));
-    expect(await measureWindowFit(page)).toEqual(CLEAN);
+    for (const oneLine of [amount, '3<b>.</b>5%']) {
+      await page.setContent(inWidth(120, oneLine));
+      expect(await measureWindowFit(page)).toEqual(CLEAN);
+    }
     await page.setContent(inWidth(44, '낙찰 12건 개찰 34건'));
     expect(await measureWindowFit(page)).toEqual(CLEAN);
   });

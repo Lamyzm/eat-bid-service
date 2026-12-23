@@ -84,9 +84,10 @@ test.describe('오늘 전국 개찰', () => {
     const unplaced = tile.getByText(/^지역이 표시되지 않은 공고는/);
     await expect(unplaced).toContainText(items(UNPLACED_OPENINGS));
     const shown = [...counts, (await unplaced.textContent())!].map(numberOf);
-    await expect(tile.locator('[data-slot="tile-number"]')).toHaveText(
-      items(shown.reduce((sum, count) => sum + count, 0))
-    );
+    const total = shown.reduce((sum, count) => sum + count, 0);
+    await expect(
+      tile.getByRole('heading', { name: `오늘 전국 개찰 ${items(total)}`, exact: true })
+    ).toBeVisible();
   });
 
   test('어느 시도를 골라도 다른 시도의 이름표가 사라지지 않고, 고른 이름표만 뒤집혀 보인다', async ({
@@ -141,9 +142,14 @@ test.describe('오늘 전국 개찰', () => {
     await mapOf(page)
       .getByRole('button', { name: /^세종 / })
       .press('Enter');
-    await expect(list.getByRole('button', { pressed: true })).toHaveText(
-      `세종${items(sejong.count)}`
-    );
+    const last = list.getByRole('button').last();
+    await expect(last).toHaveText(`세종${items(sejong.count)}`);
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    // 끝줄이 다시 다섯째로 많은 시도가 되어도 초점은 누른 자리에 남는다.
+    await last.press('Enter');
+    await expect(title(page)).toHaveText('방금 나온 결과');
+    await expect(last).not.toContainText('세종');
+    await expect(last).toBeFocused();
   });
 
   test('키보드로 지도를 옮기면 초점 고리가 맨 위에 그려지고 이름표에도 초점이 보인다', async ({
@@ -243,9 +249,9 @@ test.describe('오늘 올라온 공고', () => {
     await expect(title(page)).toHaveText(/^육류 공고/);
     await expect(several.filter({ hasText: /^육류 외 3$/ }).first()).toBeVisible();
     await expect(several.filter({ hasNotText: /^육류/ })).toHaveCount(0);
-    await expect(sheet(page).getByRole('link', { name: '넣을 공고에서 더 보기' })).toHaveAttribute(
-      'href',
-      '/work'
+    await sheet(page).getByRole('link', { name: '넣을 공고에서 더 보기' }).click();
+    await page.waitForURL(
+      ({ pathname, searchParams }) => pathname === '/work' && searchParams.get('item') === '육류'
     );
   });
 

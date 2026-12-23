@@ -4,6 +4,7 @@ import { noticesRead, noticeWire, sidoRow } from '@/app/(workspace)/home/__fixtu
 import {
   baseAmountText,
   itemText,
+  moreNoticesRoute,
   noNewNoticeText,
   noticesTitle,
   openingDayText,
@@ -34,6 +35,13 @@ describe('오늘 올라온 공고의 글', () => {
     expect(itemText(notice, '농산물')).toBe('농산물 외 2');
     expect(itemText(noticeWire({ itemLabel: '육류' }), '육류')).toBe('육류');
     expect(itemText(noticeWire({ itemLabel: null }), 'unknown')).toBe('품목 미표시');
+  });
+
+  test('목록 끝의 넣을 공고 주소는 고른 품목을 잇고, 그 화면에 없는 조건은 걸지 않는다', () => {
+    const routeOf = (item: '육류' | 'unknown' | null) =>
+      moreNoticesRoute(noticesRead({}, { item }).asked);
+    expect(routeOf('육류')).toBe(`/work?item=${encodeURIComponent('육류')}`);
+    expect([routeOf(null), routeOf('unknown')]).toEqual(['/work', '/work']);
   });
 
   test('못 본 값은 모른다고 쓴다', () => {

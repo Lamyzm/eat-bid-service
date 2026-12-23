@@ -4,6 +4,7 @@ import { summarizeItemLabel } from '@/entities/item/item-label';
 
 import { kstDayOf, pastDayName } from '@/app/(workspace)/home/_utils/national-days';
 import { relativeDay } from '@/app/(workspace)/home/_utils/kst-text';
+import { buildWorkRoute, type WorkRoute } from '@/routing/work';
 import { formatCount, formatWon } from '@/shared/lib/number-format';
 
 export type NoticeWire = RecentNoticesRead['recent']['rows'][number];
@@ -32,13 +33,9 @@ export function openingDayText({ opensAt }: NoticeWire, today: string): string {
   return opensAt === null ? '개찰일 모름' : `${relativeDay(kstDayOf(opensAt), today)} 개찰`;
 }
 
-/** 품목이 여럿이면 `농산물 외 1`로 접는다. 품목을 골라 거른 목록에서는 고른 품목이 앞에 선다 — `육류 공고`에 `농산물 외 3`이 서면 잘못 거른 것으로 읽힌다. */
+/** 품목이 여럿이면 `농산물 외 1`로 접고, 품목을 골라 거른 목록에서는 고른 품목을 앞에 세운다. */
 export function itemText({ itemLabel }: NoticeWire, picked: NoticeItemFilter): string {
-  if (itemLabel == null) return itemName('unknown');
-  const { text, parts } = summarizeItemLabel(itemLabel);
-  return picked !== null && parts.length > 1 && parts.some((part) => part === picked)
-    ? `${picked} 외 ${parts.length - 1}`
-    : text;
+  return itemLabel == null ? itemName('unknown') : summarizeItemLabel(itemLabel, picked).text;
 }
 
 export function itemName(item: Exclude<NoticeItemFilter, null>): string {
@@ -49,6 +46,11 @@ export function itemName(item: Exclude<NoticeItemFilter, null>): string {
 export function noticesTitle({ asked, recent }: RecentNoticesRead): string {
   const name = asked.item === null ? '최근' : itemName(asked.item);
   return `${name} 공고 ${formatCount(recent.total)}`;
+}
+
+/** 목록 끝에서 이어 볼 넣을 공고의 주소다. 고른 품목은 그대로 걸고, `품목 미표시`는 그 화면에 없는 조건이라 걸지 않는다. */
+export function moreNoticesRoute({ item }: RecentNoticesRead['asked']): WorkRoute {
+  return buildWorkRoute({ items: item === null || item === 'unknown' ? [] : [item] });
 }
 
 /** 지역 고르기의 선택지다. 오늘 새 공고가 있는 시도만, 서버가 준 차례(많은 곳부터)로 둔다. */
