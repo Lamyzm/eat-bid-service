@@ -1,6 +1,7 @@
 /**
  * @module 책임: 값 방식 집계(`getMyValueMethodWins`)의 공개 응답 — 센 달 구간, 방식(그 달 선정·K2·B0·V6)마다 견준 공고에서 센 실제 낙찰과 그
- * 방식 값이었다면의 낙찰·금액과 달마다 숫자, 고른 방식의 놓친 공고 목록(opt-in), 근거 — 를 소유한다(PDR-0038 결정 9, #1241).
+ * 방식 값이었다면의 낙찰·금액과 달마다 숫자, 고른 방식의 놓친 공고 목록(opt-in), 사업장마다·해마다
+ * 숫자(opt-in, #1244), 근거 — 를 소유한다(PDR-0038 결정 9, #1241).
  *
  * 홈 `놓쳤지만 eatbid면 낙찰` 펼침과 결과 `월별 낙찰`·`eatbid 값이었다면 낙찰`이 이 응답으로 방식별 표를 그린다. 표는 보기만 한다 — 방식을
  * 고르는 계약은 없다(값 모델 장부 사장님 결정 4).
@@ -15,9 +16,10 @@ import { moneyWireSchema } from "../../../values/money";
 import { auctionLedgerValueSchema } from "./auction-ledger.response";
 import { myAuctionLedgerResultSchema } from "./auction-ledger-mine.response";
 import { maxRegisteredBusinesses } from "./business.resource";
+import { resultPeriodsMaxYears } from "./result-periods.response";
 
 /**
- * 방식이다. `selected`는 그 달 업체마다 고른 방식의 값(장부 `include=replay`·홈 `replayWins`와 같음)이고, `k2`·`b0`·`v6`는 그 방식 줄만 본
+ * 방식이다. `selected`는 그 달 업체마다 고른 방식의 값(화면 이름 `eatbid 추천`, 장부 `include=replay`·홈 `replayWins`와 같음)이고, `k2`·`b0`·`v6`는 그 방식 줄만 본
  * 값이다 — 줄이 없으면 B0로 물러서지 않는다.
  */
 export const VALUE_METHODS = ["selected", "k2", "b0", "v6"] as const;
@@ -53,7 +55,28 @@ export const valueMethodRowSchema = z.strictObject({
   method: valueMethodSchema,
   figures: valueMethodFiguresSchema,
   months: z.array(z.strictObject({ month: kstMonthTextSchema, figures: valueMethodFiguresSchema })).max(maxValueMethodMonths),
+  /**
+   * 센 구간 안 해마다 숫자다(`include=years`에만, #1244). 오래된 해부터이고 첫 해·마지막 해는 구간에 든 달만 합친다(결과 기간 집계
+   * `years`와 같은 구간). 재생 값이 없는 해는 `compared` 0이다 — 화면은 그 해 막대를 그리지 않는다.
+   */
+  years: z.array(z.strictObject({ fromMonth: kstMonthTextSchema, throughMonth: kstMonthTextSchema, figures: valueMethodFiguresSchema }))
+    .max(resultPeriodsMaxYears).optional(),
 }).meta({ id: "ValueMethodRow" });
+
+/**
+ * 사업장 하나만 본 방식 숫자다(`include=businesses`, #1244). 그 사업장이 넣은 공고만 세므로 사업장 × 공고 단위이고, `businessId`를 그 사업장
+ * 하나로 부른 응답의 `compared`·`replayWon`과 같다. 결과 `그달 낙찰` 사업장별 표의 eatbid 열이 방식 단추를 따라 이 가운데 하나를 보인다
+ * (기본은 `selected`). 원본 업체로 이어지지 않은 사업장은 재생 값이 없어 모두 0이고 `linked`가 거짓이다.
+ */
+export const valueMethodBusinessSchema = z.strictObject({
+  businessId: positiveBigintTextSchema,
+  linked: z.boolean(),
+  methods: z.array(z.strictObject({
+    method: valueMethodSchema,
+    compared: nonNegativeCountSchema,
+    replayWon: nonNegativeCountSchema,
+  })).length(VALUE_METHODS.length),
+}).meta({ id: "ValueMethodBusiness" });
 
 /**
  * 고른 방식의 놓친 공고 하나다 — 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다. 값은 결과 장부와 같은 규칙이다.
@@ -100,6 +123,7 @@ export const valueMethodMissedSchema = z.strictObject({
  *
  * - `methods`는 늘 `selected`·`k2`·`b0`·`v6` 순서다. `selected`는 홈 `놓쳤지만 eatbid면 낙찰`과 같은 숫자라 기본 칸과 펼친 표가 맞는다.
  *   방식마다 견준 공고가 다를 수 있다 — 그 방식 값이 없는 공고는 그 방식의 `compared`에 들지 않는다.
+ * - `businesses`와 방식 줄의 `years`는 `include=`로 고른 요청에만 있다(#1244).
  * - 근거(AGENTS 7): 산출 시각, 계산 판, 회차 요약 build, 재생 성적 build. 표본 수는 방식마다의 `compared`다.
  */
 export const myValueMethodWinsV1ResponseSchema = z.strictObject({
@@ -107,6 +131,7 @@ export const myValueMethodWinsV1ResponseSchema = z.strictObject({
   throughMonth: kstMonthTextSchema,
   methods: z.array(valueMethodRowSchema).length(VALUE_METHODS.length),
   missed: valueMethodMissedSchema.optional(),
+  businesses: z.array(valueMethodBusinessSchema).max(maxRegisteredBusinesses).optional(),
   basis: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(64),
@@ -120,6 +145,7 @@ export const myValueMethodWinsV1ResponseSchema = z.strictObject({
 export type ValueMethod = z.output<typeof valueMethodSchema>;
 export type ValueMethodFiguresWire = z.output<typeof valueMethodFiguresSchema>;
 export type ValueMethodRowWire = z.output<typeof valueMethodRowSchema>;
+export type ValueMethodBusinessWire = z.output<typeof valueMethodBusinessSchema>;
 export type ValueMethodMissedAuctionWire = z.output<typeof valueMethodMissedAuctionSchema>;
 export type ValueMethodMissedWire = z.output<typeof valueMethodMissedSchema>;
 export type MyValueMethodWinsV1Response = z.output<typeof myValueMethodWinsV1ResponseSchema>;
