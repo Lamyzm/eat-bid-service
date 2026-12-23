@@ -2,7 +2,9 @@
 
 /*
  * 세 정의는 감시 평가기(`apps/dataplane/src/eatbid/monitoring/expectations.py`의 `productive-freshness`·`zero-yield-run`)와 같다.
- * 하나라도 다르게 적으면 화면과 경보가 서로 다른 말을 하므로, 바꿀 때는 그쪽 SQL과 함께 바꾼다.
+ * 하나라도 다르게 적으면 화면과 경보가 서로 다른 말을 하므로, 바꿀 때는 그쪽 SQL과 함께 바꾼다. 다른 곳은 하나다. 평가기는 `min_items = 0`인 모드에서
+ * 상세가 0건이어도 목록 원본이 앞 회차와 달라졌으면 생산적으로 친다(ADR 0136). API 역할은 목록 원본(`ingest.raw_observation`)을 읽을 권한이 없어, 여기서는
+ * 상세를 낸 run만 세고 경보가 열렸는지는 위반 원장이 말한다.
  * - 생산적 run: `status = 'published' and expected_count > 0`. 마지막 생산적 시각은 그 run들의 `max(started_at)`이다(기간 제한 없음).
  * - 빈 발행 run: 마지막 생산적 시각 뒤에 시작한 `status = 'published'` run 수.
  * - 판정 창: 서울 시각으로 평일만(`judge_weekdays_only`)·시각 범위(`judge_start_hour`~`judge_end_hour`, 양끝 포함).

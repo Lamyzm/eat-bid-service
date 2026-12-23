@@ -74,20 +74,22 @@ def test_기준과_네_신호가_모두_같으면_상세를_다시_부르지_않
 
 
 @pytest.mark.parametrize(
+    "competitor_count", [3, 4], ids=["투찰_수_그대로", "투찰_수도_바뀜"]
+)
+@pytest.mark.parametrize(
     "changed",
     [
-        {"competitor_count": 4},
         {"status_name": "입찰마감"},
         {"deadline_at": DEADLINE + timedelta(days=1)},
         {"last_changed_at": LAST_CHANGED + timedelta(hours=1)},
     ],
-    ids=["BID_CNT", "ETN_BID_STT_NM", "BID_END_DT", "LAST_CHG_DT"],
+    ids=["ETN_BID_STT_NM", "BID_END_DT", "LAST_CHG_DT"],
 )
-def test_네_신호_중_하나라도_바뀌면_상세를_다시_부른다(
-    changed: dict[str, object],
+def test_상태_마감_정정_중_하나라도_바뀌면_투찰_수와_상관없이_상세를_다시_부른다(
+    changed: dict[str, object], competitor_count: int
 ) -> None:
-    before = _행("1")
-    after = _행("1", **changed)  # type: ignore[arg-type]
+    before = _행("1", competitor_count=3)
+    after = _행("1", competitor_count=competitor_count, **changed)  # type: ignore[arg-type]
 
     selection = _선택((after,), _기준(before))
 
@@ -95,12 +97,44 @@ def test_네_신호_중_하나라도_바뀌면_상세를_다시_부른다(
     assert selection.reasons == {"1": "signal-changed"}
 
 
-def test_BID_CNT가_올라도_LAST_CHG_DT가_그대로인_공고를_놓치지_않는다() -> None:
-    # 2026-09-06 실측: 참여가 늘어난 7건 모두 LAST_CHG_DT가 그대로였다.
-    before = _행("5796627", competitor_count=7)
-    after = _행("5796627", competitor_count=8)
+@pytest.mark.parametrize("competitor_count", [2, 8], ids=["철회", "투찰"])
+def test_마감_전에_투찰_수만_바뀐_공고의_상세는_부르지_않는다(competitor_count: int) -> None:
+    # 마감 전 상세는 명단을 주지 않아 달라지는 값이 참여 수 하나이고, 그 수는 목록이 이미 준다(ADR 0136).
+    before = _행("1", competitor_count=7)
+    after = _행("1", competitor_count=competitor_count)
+    baseline = _기준(before)
 
-    assert _선택((after,), _기준(before)).reasons == {"5796627": "signal-changed"}
+    just_before = _선택((after,), baseline, as_of=DEADLINE - timedelta(seconds=1))
+
+    assert just_before.external_bid_ids == ()
+    assert just_before.reason_counts() == {"unchanged": 1}
+
+
+def test_마감_전에_건너뛴_투찰_수_변화는_마감이_지나는_회차에_부른다() -> None:
+    before = _행("1", competitor_count=7)
+    after = _행("1", competitor_count=9)
+    skipped = _기준(before, observed_at=DEADLINE - timedelta(minutes=10))
+
+    at_deadline = _선택((after,), skipped, as_of=DEADLINE)
+    unchanged_since = _선택(
+        (after,),
+        _기준(after, observed_at=DEADLINE - timedelta(minutes=10)),
+        as_of=DEADLINE,
+    )
+
+    assert at_deadline.reasons == {"1": "signal-changed"}
+    # 앞 회차가 바뀐 투찰 수를 이미 보고 건너뛰었어도 마감 전이가 상세를 부른다.
+    assert unchanged_since.reasons == {"1": "deadline-passed"}
+
+
+def test_마감_뒤에는_투찰_수만_바뀌어도_같은_30분_칸에서_곧바로_부른다() -> None:
+    before = _행("1", competitor_count=7)
+    after = _행("1", competitor_count=8)
+    baseline = _기준(before, observed_at=DEADLINE + timedelta(minutes=35))
+
+    selection = _선택((after,), baseline, as_of=DEADLINE + timedelta(minutes=45))
+
+    assert selection.reasons == {"1": "signal-changed"}
 
 
 def test_기준에_없던_공고는_새_공고로_부른다() -> None:
@@ -259,8 +293,13 @@ def test_선택은_목록의_부분집합이고_건너뛴_수와_합이_목록_�
         _행(bid_id, competitor_count=count)
         for bid_id, count in zip(ids, counts, strict=False)
     )
+    # 투찰 수는 모든 공고에서 오르고, 정정은 뒤집은 공고에만 있다. 고르는 기준은 정정뿐이어야 한다.
     current_rows = tuple(
-        replace_count(row, row.competitor_count + 1) if flip else row
+        _행(
+            row.external_bid_id,
+            competitor_count=row.competitor_count + 1,
+            last_changed_at=LAST_CHANGED + timedelta(hours=1) if flip else LAST_CHANGED,
+        )
         for row, flip in zip(baseline_rows, flips, strict=False)
     )
 
@@ -278,16 +317,6 @@ def test_선택은_목록의_부분집합이고_건너뛴_수와_합이_목록_�
         if flip
     }
     assert set(selection.external_bid_ids) == expected
-
-
-def replace_count(row: BidListRow, competitor_count: int) -> BidListRow:
-    return _행(
-        row.external_bid_id,
-        competitor_count=competitor_count,
-        status_name=row.status_name,
-        deadline_at=datetime.fromisoformat(row.deadline_at.root),
-        last_changed_at=datetime.fromisoformat(row.last_changed_at.root),
-    )
 
 
 def test_dataclass_replace로_기준을_옮겨도_관측_시각은_aware여야_한다() -> None:
