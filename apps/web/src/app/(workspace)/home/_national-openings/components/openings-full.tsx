@@ -25,11 +25,8 @@ export default function OpeningsFull({ openingDay }: { readonly openingDay: Open
   );
 }
 
-function TodayFull({
-  openingDay: { sidos, unknownRegionCount }
-}: {
-  readonly openingDay: OpeningDay;
-}) {
+function TodayFull({ openingDay }: { readonly openingDay: OpeningDay }) {
+  const { sidos, unknownRegionCount } = openingDay;
   const [pickedId, setPickedId] = useState<string | null>(null);
   // 펼친 채로 하루가 바뀌면 고른 시도에 개찰이 없을 수 있다. 그때는 전국으로 돌아간다.
   const picked = sidos.find(({ id }) => id === pickedId) ?? null;
@@ -41,7 +38,7 @@ function TodayFull({
         </div>
         <SidoPicker sidos={sidos} picked={picked?.id ?? null} onPick={setPickedId} />
       </MapSide>
-      <ResultsSheet sidos={sidos} picked={picked} onPick={setPickedId} />
+      <ResultsSheet openingDay={openingDay} picked={picked} onPick={setPickedId} />
     </TileFull>
   );
 }

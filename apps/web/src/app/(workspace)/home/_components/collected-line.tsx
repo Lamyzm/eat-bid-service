@@ -6,7 +6,14 @@ import { presentIntakeLane } from '@/capabilities/live-intake';
 import { useIntakeMarks } from '../_hooks/use-intake-marks';
 import { LANE_NOUN, lateIntake, lateSentence, type IntakeLane } from '../_utils/intake-mark';
 
-export function CollectedLine({ lane }: { readonly lane: IntakeLane }) {
+export function CollectedLine({
+  lane,
+  brief = false
+}: {
+  readonly lane: IntakeLane;
+  /** 머리에 할 말이 더 있는 판이다. 수집 시각만 말한다. */
+  readonly brief?: boolean;
+}) {
   const marks = useIntakeMarks();
   const late = lateIntake(marks, lane);
   if (late !== null) return <p>{lateSentence(late, lane)}</p>;
@@ -15,7 +22,7 @@ export function CollectedLine({ lane }: { readonly lane: IntakeLane }) {
   });
   return (
     <p className='tabular-nums'>
-      {collected.text}, 새 {LANE_NOUN[lane]}는 맨 위에 올라와요
+      {brief ? collected.text : `${collected.text}, 새 ${LANE_NOUN[lane]}는 맨 위에 올라와요`}
     </p>
   );
 }

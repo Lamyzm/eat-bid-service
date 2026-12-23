@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import { resultsRead, resultWire } from '@/app/(workspace)/home/__fixtures__/national';
-import { awardedText, resultDetails, resultsTitle } from './present-results';
+import type { SidoCount } from './present-openings';
+import { awardedText, countsSentence, resultDetails, resultsTitle } from './present-results';
 
 describe('방금 나온 결과 한 줄', () => {
   test('낙찰률은 소수 셋째 자리까지, 개찰 시각은 한국 시각으로 쓴다', () => {
@@ -18,6 +19,38 @@ describe('방금 나온 결과 한 줄', () => {
     });
     expect(awardedText(unseen)).toBe('낙찰률 모름');
     expect(resultDetails(unseen)).toEqual(['지역 모름']);
+  });
+});
+
+describe('오늘 개찰 수와 나온 결과 수', () => {
+  const gyeongnam: SidoCount = {
+    id: '48',
+    name: '경남',
+    count: 327,
+    shapeKeys: ['south-gyeongsang'],
+    share: 1,
+    step: 5
+  };
+  const day = { total: 3567, sidos: [gyeongnam] };
+
+  test('줄이 걸린 지역의 개찰 수와 결과 수를 한 문장으로 말한다', () => {
+    expect(countsSentence(resultsRead({ total: 1204 }, null), day)).toBe(
+      '오늘 개찰은 3,567건이고, 결과는 1,204건 나왔어요'
+    );
+    expect(countsSentence(resultsRead({ total: 88 }, '48'), day)).toBe(
+      '오늘 개찰은 327건이고, 결과는 88건 나왔어요'
+    );
+  });
+
+  test('아직 못 읽었거나 나온 결과가 없으면 개찰 수만 말한다', () => {
+    expect(countsSentence(null, day)).toBe('오늘 개찰은 3,567건이에요');
+    expect(countsSentence(resultsRead({ total: 0 }, '48'), day)).toBe('오늘 개찰은 327건이에요');
+  });
+
+  test('어제 개찰한 공고의 결과만 들어온 지역은 개찰 0건이다', () => {
+    expect(countsSentence(resultsRead({ total: 1 }, '36'), day)).toBe(
+      '오늘 개찰은 0건이고, 결과는 1건 나왔어요'
+    );
   });
 });
 

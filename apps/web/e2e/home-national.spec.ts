@@ -164,6 +164,24 @@ test.describe('오늘 전국 개찰', () => {
     await expect(title(page)).toHaveText('방금 나온 결과');
   });
 
+  test('목록 머리가 지금 보이는 지역의 오늘 개찰 수와 나온 결과 수를 함께 말한다', async ({
+    page
+  }) => {
+    const opened = NATIONAL_SIDOS.reduce((sum, { count }) => sum + count, 0);
+    await openHome(page, { search: '?open=openings' });
+    await expect(sheet(page)).toContainText(
+      `오늘 개찰은 ${items(opened)}이고, 결과는 ${items(RESULT_SOURCE.length)} 나왔어요`
+    );
+    await mapOf(page)
+      .getByRole('button', { name: /^대구 / })
+      .press('Enter');
+    await expect(title(page)).toHaveText('대구 개찰 결과');
+    const daegu = NATIONAL_SIDOS.find(({ sido }) => sido.label === '대구')!;
+    await expect(sheet(page)).toContainText(
+      `오늘 개찰은 ${items(daegu.count)}이고, 결과는 ${items(RESULT_SOURCE.filter(inSido('대구')).length)} 나왔어요`
+    );
+  });
+
   test('이름표를 눌러도 그 시도가 골라지고, 이름표가 없는 작은 지도에서는 옆의 많은 시도 목록이 눌린다', async ({
     page
   }) => {

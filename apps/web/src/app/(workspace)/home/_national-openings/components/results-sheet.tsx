@@ -1,4 +1,4 @@
-/** @module 책임: 오늘 나온 결과의 자료 판 — 마지막 수집, 휴대폰의 지역 고르기, 새 결과가 맨 위에 붙는 목록 — 를 그린다. */
+/** @module 책임: 오늘 나온 결과의 자료 판 — 오늘 개찰 수와 나온 결과 수, 마지막 수집, 휴대폰의 지역 고르기, 새 결과가 맨 위에 붙는 목록 — 를 그린다. */
 'use client';
 
 import type { RecentResultsRead } from '@/api/intake';
@@ -12,34 +12,36 @@ import { SheetLink } from '@/app/(workspace)/home/_components/sheet-link';
 import { SidoSelect } from '@/app/(workspace)/home/_components/sido-select';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useRecentResults } from '../hooks/use-recent-results';
-import type { SidoCount } from '../utils/present-openings';
-import { resultKey, resultsTitle, type ResultWire } from '../utils/present-results';
+import type { OpeningDay, SidoCount } from '../utils/present-openings';
+import { countsSentence, resultKey, resultsTitle, type ResultWire } from '../utils/present-results';
 import { ResultRow } from './result-row';
 
 const renderResult = (result: ResultWire) => <ResultRow result={result} />;
 
 export function ResultsSheet({
-  sidos,
+  openingDay,
   picked,
   onPick
 }: {
-  readonly sidos: readonly SidoCount[];
+  readonly openingDay: OpeningDay;
   readonly picked: SidoCount | null;
   readonly onPick: (sido: string | null) => void;
 }) {
   const state = useRecentResults(picked?.id ?? null);
+  const read = state.kind === 'ready' ? state.value : null;
   return (
     <TileSheet
-      title={resultsTitle(state.kind === 'ready' ? state.value : null, sidos)}
+      title={resultsTitle(read, openingDay.sidos)}
       description={
         <>
+          <p className='text-ink-2 tabular-nums'>{countsSentence(read, openingDay)}</p>
           <div className='flex flex-wrap items-center gap-x-4'>
-            <CollectedLine lane='results' />
+            <CollectedLine lane='results' brief />
             <SheetLink href='/results/others'>내 지역 최근 30일 낙찰</SheetLink>
           </div>
           <SidoSelect
             className='mt-2 lg:hidden'
-            options={sidos}
+            options={openingDay.sidos}
             value={picked?.id ?? null}
             onChange={onPick}
           />
