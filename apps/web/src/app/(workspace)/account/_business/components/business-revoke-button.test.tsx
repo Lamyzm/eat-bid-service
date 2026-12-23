@@ -11,7 +11,7 @@ const business = {
   registeredAt: '2026-09-09T00:00:00Z',
   supplier: { kind: 'linked' as const, supplierPartyId: '9' },
   location: null,
-  supplierLabel: '(주)오뚜기축산'
+  supplierLabel: '(주)여우비축산'
 };
 
 function renderButton(canWrite: boolean) {
@@ -26,7 +26,7 @@ describe('등록 사업자 빼기', () => {
   test('한 번 누르면 바로 빼지 않고 업체명으로 무엇이 빠지는지 묻는다', () => {
     const view = renderButton(true);
     fireEvent.click(view.getByRole('button', { name: '목록에서 빼기' }));
-    expect(view.getByText(/\(주\)오뚜기축산 사업장을 목록에서 빼요/)).toBeTruthy();
+    expect(view.getByText(/\(주\)여우비축산 사업장을 목록에서 빼요/)).toBeTruthy();
     expect(view.getByRole('button', { name: '빼기' })).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: '취소' }));
     expect(view.getByRole('button', { name: '목록에서 빼기' })).toBeTruthy();

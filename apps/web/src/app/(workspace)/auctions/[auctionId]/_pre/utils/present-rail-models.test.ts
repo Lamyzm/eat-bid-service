@@ -8,7 +8,7 @@ const rate = (value: string) => ({ value, unit: 'percent' as const });
 describe('공고 상세 값 모델 목록', () => {
   test('선정 모델 이름과 이유, 목록 머리, 모델마다 이름·설명·값·성적을 서버 순서 그대로 둔다', () => {
     const view = presentRailModels({
-      registeredBusinessId: '3450',
+      registeredBusinessId: '8004',
       selection: {
         modelId: 'v6',
         reason: 'leader',
@@ -47,7 +47,7 @@ describe('공고 상세 값 모델 목록', () => {
 
   test('지난달 선정을 유지했으면 1등과의 차이와 바꾸는 기준을 업체 숫자로 말한다', () => {
     const view = presentRailModels({
-      registeredBusinessId: '1946',
+      registeredBusinessId: '8001',
       selection: {
         modelId: 'k2',
         reason: 'kept',

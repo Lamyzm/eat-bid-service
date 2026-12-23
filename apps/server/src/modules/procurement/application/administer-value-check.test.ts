@@ -8,7 +8,7 @@ import type { BusinessNumberSupplierReader } from "../../account/application/reg
 import { AdministerValueCheck, ValueCheckReasonBlank, valueCheckStatusOf } from "./administer-value-check";
 import type { ValueCheckRunRecord, ValueCheckStore, ValueCheckTargetRecord } from "./value-check-store";
 
-const DONGWON = 248n;
+const DORAN = 248n;
 const now = Temporal.Instant.from("2026-12-10T01:00:00Z");
 const started = Temporal.Instant.from("2026-12-10T01:05:00Z");
 const finished = Temporal.Instant.from("2026-12-10T01:11:00Z");
@@ -29,8 +29,8 @@ function memoryStore(rows: Row[]): ValueCheckStore {
     reason: row.reason,
     addedAt: row.addedAt,
     addedByPrincipalId: 1n,
-    supplierLabel: "동원축산",
-    businessNumber: "2482400480",
+    supplierLabel: "도란축산",
+    businessNumber: "9000000506",
     lastRun: null,
     inActiveScore: false,
   });
@@ -55,7 +55,7 @@ function memoryStore(rows: Row[]): ValueCheckStore {
   };
 }
 
-function administer(rows: Row[], evidence: RegisteredSupplierEvidence = { kind: "linked", supplierPartyId: DONGWON }) {
+function administer(rows: Row[], evidence: RegisteredSupplierEvidence = { kind: "linked", supplierPartyId: DORAN }) {
   const unitOfWork = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const suppliers: BusinessNumberSupplierReader = { supplierOf: async () => evidence };
   return new AdministerValueCheck(unitOfWork, suppliers, memoryStore(rows), fixedClock(now));
@@ -73,11 +73,11 @@ describe("운영자 확인 대상", () => {
   test("번호가 업체 하나에 이어지면 까닭의 앞뒤 공백을 걷어 넣고 대기 상태로 돌려준다", async () => {
     const rows: Row[] = [];
     const outcome = await new EffectRunner().run(
-      administer(rows).add({ businessNumber: "2482400480", reason: "  양산 영업 상담 ", actorPrincipalId: 1n }),
+      administer(rows).add({ businessNumber: "9000000506", reason: "  양산 영업 상담 ", actorPrincipalId: 1n }),
     );
     expect(outcome).toMatchObject({
       kind: "added",
-      target: { supplierPartyId: DONGWON, reason: "양산 영업 상담", status: { kind: "pending" } },
+      target: { supplierPartyId: DORAN, reason: "양산 영업 상담", status: { kind: "pending" } },
     });
     expect(rows).toHaveLength(1);
     expect(rows[0]!.addedAt).toEqual(now);
@@ -85,19 +85,19 @@ describe("운영자 확인 대상", () => {
 
   test("eaT에서 본 적 없는 번호와 업체 둘을 가리키는 번호는 넣지 않고 이유를 돌려준다", async () => {
     const unobserved = await new EffectRunner().run(
-      administer([], { kind: "unobserved" }).add({ businessNumber: "2482400480", reason: "상담", actorPrincipalId: 1n }),
+      administer([], { kind: "unobserved" }).add({ businessNumber: "9000000506", reason: "상담", actorPrincipalId: 1n }),
     );
     expect(unobserved).toEqual({ kind: "rejected", rejection: { reason: "business-not-observed" } });
     const conflict = await new EffectRunner().run(
-      administer([], { kind: "evidence-conflict" }).add({ businessNumber: "2482400480", reason: "상담", actorPrincipalId: 1n }),
+      administer([], { kind: "evidence-conflict" }).add({ businessNumber: "9000000506", reason: "상담", actorPrincipalId: 1n }),
     );
     expect(conflict).toEqual({ kind: "rejected", rejection: { reason: "business-evidence-conflict" } });
   });
 
   test("같은 업체가 이미 확인 중이면 둘째 줄을 쓰지 않고 그 줄 번호를 알려 준다", async () => {
-    const rows: Row[] = [{ id: 7n, supplierPartyId: DONGWON, reason: "앞 상담", addedAt: now, removedAt: null }];
+    const rows: Row[] = [{ id: 7n, supplierPartyId: DORAN, reason: "앞 상담", addedAt: now, removedAt: null }];
     const outcome = await new EffectRunner().run(
-      administer(rows).add({ businessNumber: "2482400480", reason: "다시", actorPrincipalId: 1n }),
+      administer(rows).add({ businessNumber: "9000000506", reason: "다시", actorPrincipalId: 1n }),
     );
     expect(outcome).toEqual({ kind: "rejected", rejection: { reason: "already-checking", valueCheckTargetId: 7n } });
     expect(rows).toHaveLength(1);
@@ -105,12 +105,12 @@ describe("운영자 확인 대상", () => {
 
   test("공백뿐인 까닭은 명령 형식 오류다", async () => {
     await expect(new EffectRunner().run(
-      administer([]).add({ businessNumber: "2482400480", reason: "   ", actorPrincipalId: 1n }),
+      administer([]).add({ businessNumber: "9000000506", reason: "   ", actorPrincipalId: 1n }),
     ).then(() => "통과", (error: unknown) => error)).resolves.toBeInstanceOf(ValueCheckReasonBlank);
   });
 
   test("빼면 뺀 시각을 남기고, 이미 뺀 줄을 다시 빼면 이유를 돌려준다", async () => {
-    const rows: Row[] = [{ id: 7n, supplierPartyId: DONGWON, reason: "상담", addedAt: now, removedAt: null }];
+    const rows: Row[] = [{ id: 7n, supplierPartyId: DORAN, reason: "상담", addedAt: now, removedAt: null }];
     const first = await new EffectRunner().run(administer(rows).remove({ valueCheckTargetId: 7n, actorPrincipalId: 1n }));
     expect(first).toEqual({ kind: "removed", removedAt: now });
     const second = await new EffectRunner().run(administer(rows).remove({ valueCheckTargetId: 7n, actorPrincipalId: 1n }));

@@ -65,7 +65,7 @@ describe("사업장 지역 PostgreSQL 조회(#419)", () => {
   test("김해 사업장은 지난 투찰의 김해시 코드 하나만 받고, 지난 투찰이 없으면 운영자 지역, 둘 다 없으면 정하지 않는다", async () => {
     await businessAreaDatabase.withDatabase(async ({ api, owner }) => {
       const account = await new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase)
-        .initializeAccount({ subject: "grandfather-419", workspaceName: "청솔" });
+        .initializeAccount({ subject: "user-b-419", workspaceName: "해들" });
       const workspaceId = account.workspace.workspaceId;
       const [mine, unobserved, conflicted] = await owner<{ registered_business_id: string }[]>`
         insert into app.registered_business (workspace_id, business_number, registered_by_principal_id, registered_at)

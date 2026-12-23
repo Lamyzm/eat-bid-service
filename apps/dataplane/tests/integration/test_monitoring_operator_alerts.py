@@ -45,8 +45,8 @@ def test_실제_스키마에서_새_고객은_한_번만_가고_아침_한_통�
                 insert into app.operator_event
                   (workspace_id, kind, occurred_at, business_number_prefix, eat_firm_name, same_number_workspace_ids)
                 values
-                  (%(first)s, 'customer_registered', %(old)s, '194', '청솔푸드', '{}'),
-                  (%(second)s, 'customer_registered', %(old)s, '194', null, %(same)s::bigint[])
+                  (%(first)s, 'customer_registered', %(old)s, '900', '해들푸드', '{}'),
+                  (%(second)s, 'customer_registered', %(old)s, '900', null, %(same)s::bigint[])
                 """,
                 {"first": first, "second": second, "old": 지금 - timedelta(hours=3), "same": [first]},
             )
@@ -54,7 +54,7 @@ def test_실제_스키마에서_새_고객은_한_번만_가고_아침_한_통�
             cursor.execute(
                 """
                 insert into app.operator_event (workspace_id, kind, occurred_at, eat_firm_name, account_pass_ends_at)
-                values (%(first)s, 'account_pass_changed', %(at)s, '청솔푸드', %(far)s),
+                values (%(first)s, 'account_pass_changed', %(at)s, '해들푸드', %(far)s),
                        (%(expiring)s, 'account_pass_changed', %(at)s, '부산 사하식품', %(soon)s)
                 """,
                 {
@@ -91,11 +91,11 @@ def test_실제_스키마에서_새_고객은_한_번만_가고_아침_한_통�
 
     second_text = next(text for text in sent if f"고객 {second} ·" in text and text.startswith("새 고객"))
     assert second_text == (
-        f"새 고객 · 고객 {second} · 194-** · 같은 사업자번호: 고객 {first}\n"
+        f"새 고객 · 고객 {second} · 900-** · 같은 사업자번호: 고객 {first}\n"
         f"https://eatbid.net/admin/customers/{second}"
     )
     morning = sent[-1]
     assert morning.startswith("만료 7일 전 1곳 · 부산 사하식품 12-12")
     # 이용권을 받은 첫 고객은 처리됐고, 둘째 고객만 아침 묶음에 다시 든다.
-    assert f"고객 {second} · 194-**" in morning
-    assert f"고객 {first} · 청솔푸드" not in morning
+    assert f"고객 {second} · 900-**" in morning
+    assert f"고객 {first} · 해들푸드" not in morning

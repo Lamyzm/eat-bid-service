@@ -66,7 +66,7 @@ export function anyByArea(counterpart: OperatorSharedCounterpart): boolean {
 }
 
 /**
- * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `오뚜기축산(이용 중) 투찰 60건 중 41건(68%)을 이 고객과 함께 넣음 · 다른 고객 1곳`.
+ * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `여우비축산(이용 중) 투찰 60건 중 41건(68%)을 이 고객과 함께 넣음 · 다른 고객 1곳`.
  * 수는 상대 쪽 분모로 쓴다 — 이득을 잃는 쪽이 상대다. 넣을 지역으로 센 쌍의 꼴은 `topSummary`가 정한다.
  * 셀 게 없으면 null이다(줄표는 부르는 쪽).
  */
@@ -113,9 +113,9 @@ export interface CounterpartLine {
   readonly standing: string;
   /** 누르면 함께 넣은(넣을 지역이면 겹치는) 공고 목록이 열리는 글이다. */
   readonly shared: string;
-  /** 상대 쪽 비율 `오뚜기축산 투찰 60건 중 41건(68%)`. */
+  /** 상대 쪽 비율 `여우비축산 투찰 60건 중 41건(68%)`. */
   readonly theirShare: string;
-  /** 이 사업장 쪽 비율 `청솔푸드 투찰 212건 중 41건(19%)`. 두 칸이 같은 꼴이라 짝으로 읽힌다. */
+  /** 이 사업장 쪽 비율 `해들푸드 투찰 212건 중 41건(19%)`. 두 칸이 같은 꼴이라 짝으로 읽힌다. */
   readonly ownShare: string;
   readonly last: string;
   /** 한쪽이라도 넣을 지역으로 셌는지다. 공고 창 제목이 목록을 읽기 전부터 맞는 말을 쓰게 건넨다. */

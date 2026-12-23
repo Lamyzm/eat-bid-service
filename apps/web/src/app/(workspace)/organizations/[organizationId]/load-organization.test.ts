@@ -118,7 +118,7 @@ function dependencies(overrides: Partial<Dependencies> = {}): Dependencies {
     organizationId: '41',
     now: '2026-12-07T03:00:00Z',
     readBusinesses: async () =>
-      listed(business('3', '4200', '오뚜기축산'), business('4', '4201', '신성유통')),
+      listed(business('3', '4200', '여우비축산'), business('4', '4201', '솔향유통')),
     readLedger: async () => ledger(rows()),
     readProfile: async () => PROFILE,
     readBidders: async () => BIDDERS,
@@ -224,7 +224,7 @@ describe('학교 상세 조립', () => {
       auctionCount: 3,
       lines: [
         { key: '900', name: '가야축산', mine: false, bidCount: 3, wonCount: 1 },
-        { key: '4200', name: '오뚜기축산', mine: true, bidCount: 2, wonCount: 0 }
+        { key: '4200', name: '여우비축산', mine: true, bidCount: 2, wonCount: 0 }
       ]
     });
   });
@@ -276,7 +276,7 @@ describe('학교 상세 조립', () => {
 
   test('내 사업장이 딴 공고는 낙찰 업체 칸에 사업장 이름과 내 사업장 표지를 둔다', async () => {
     const view = ready(await loadOrganization(dependencies()));
-    expect(view.past.rows[0]).toMatchObject({ winnerName: '오뚜기축산', winnerMine: true });
+    expect(view.past.rows[0]).toMatchObject({ winnerName: '여우비축산', winnerMine: true });
     expect(view.past.rows[1]?.own['3']).toEqual({
       valueText: '89.000%',
       gapPp: '-0.1000',

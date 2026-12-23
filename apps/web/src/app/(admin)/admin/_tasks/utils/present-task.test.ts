@@ -7,7 +7,7 @@ import { asOfText, lastContactText, taskRow } from './present-task';
 const today = Temporal.PlainDate.from('2026-12-11');
 const customer = {
   workspaceId: '12',
-  name: { kind: 'operator' as const, text: '청솔푸드' },
+  name: { kind: 'operator' as const, text: '해들푸드' },
   lastContact: null
 };
 
@@ -34,7 +34,7 @@ describe('할 일 줄의 말', () => {
       today
     );
     expect(row).toMatchObject({
-      name: '청솔푸드',
+      name: '해들푸드',
       who: '고객 12',
       content: '같은 사업자번호 다른 고객 1곳',
       date: '등록 12-10 08:00',
@@ -47,7 +47,7 @@ describe('할 일 줄의 말', () => {
     const top = {
       customer: {
         workspaceId: '5',
-        name: { kind: 'operator' as const, text: '오뚜기' },
+        name: { kind: 'operator' as const, text: '여우비' },
         standing: 'active' as const
       },
       registeredBusinessId: '51',
@@ -70,7 +70,7 @@ describe('할 일 줄의 말', () => {
         today
       ).content
     ).toBe(
-      '같은 사업자번호 다른 고객 1곳 · 오뚜기(이용 중) 투찰 60건 중 41건(68%)을 이 고객과 함께 넣음 · 다른 고객 1곳'
+      '같은 사업자번호 다른 고객 1곳 · 여우비(이용 중) 투찰 60건 중 41건(68%)을 이 고객과 함께 넣음 · 다른 고객 1곳'
     );
     expect(
       taskRow({ ...base, sameNumberCustomerCount: 0, shared: { state: 'uncountable' } }, today)
@@ -110,15 +110,15 @@ describe('할 일 줄의 말', () => {
       registeredAt: '2026-12-08T15:30:00Z'
     };
     expect(taskRow(task, today)).toMatchObject({
-      name: '청솔푸드',
+      name: '해들푸드',
       who: '사업장 124-81-00998 · 고객 9',
       content: '투찰 기록에서 아직 못 찾음',
       date: '등록 12-09',
       href: '/admin/customers/9#business-areas'
     });
-    expect(taskRow({ ...task, businessLabel: '청솔식자재' }, today)).toMatchObject({
-      name: '청솔식자재',
-      who: '청솔푸드 · 고객 9'
+    expect(taskRow({ ...task, businessLabel: '해들식자재' }, today)).toMatchObject({
+      name: '해들식자재',
+      who: '해들푸드 · 고객 9'
     });
     expect(
       taskRow({ ...task, customer: { ...task.customer, name: { kind: 'unnamed' } } }, today)
@@ -132,7 +132,7 @@ describe('할 일 줄의 말', () => {
   test('다시 연락은 지난 날 수나 오늘을 붙이고, 업체가 고객 사업장이면 그 고객을 이름 뒤에 쓴다', () => {
     const firm = {
       supplierPartyId: '77',
-      label: '오뚜기축산',
+      label: '여우비축산',
       ourCustomers: [{ workspaceId: '12', name: customer.name }],
       ourCustomerCount: 1,
       lastContact: null
@@ -142,7 +142,7 @@ describe('할 일 줄의 말', () => {
       today
     );
     expect(late).toMatchObject({
-      name: '오뚜기축산',
+      name: '여우비축산',
       who: '업체 · 고객 12의 사업장',
       date: '다시 연락 12-08 · 3일 지남',
       overdue: true,

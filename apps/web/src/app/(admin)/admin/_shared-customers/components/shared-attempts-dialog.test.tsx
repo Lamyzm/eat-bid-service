@@ -32,15 +32,15 @@ async function openDialog(byArea = false) {
     <SharedAttemptsDialog
       source={{ kind: 'business', workspaceId: '42', registeredBusinessId: '7' }}
       counterpartWorkspaceId='5'
-      businessName='청솔푸드'
-      counterpartName='오뚜기축산'
+      businessName='해들푸드'
+      counterpartName='여우비축산'
       byArea={byArea}
       trigger='함께 넣은 공고 41건'
       today={today}
     />
   );
   await user.click(
-    screen.getByRole('button', { name: '청솔푸드 · 오뚜기축산 · 함께 넣은 공고 41건 보기' })
+    screen.getByRole('button', { name: '해들푸드 · 여우비축산 · 함께 넣은 공고 41건 보기' })
   );
   await screen.findByRole('dialog');
   return screen;
@@ -51,7 +51,7 @@ describe('함께 넣은 공고 창', () => {
     state = { kind: 'reading' };
     const screen = await openDialog();
 
-    expect(screen.getByText('청솔푸드, 오뚜기축산 두 곳이 함께 넣은 공고')).toBeTruthy();
+    expect(screen.getByText('해들푸드, 여우비축산 두 곳이 함께 넣은 공고')).toBeTruthy();
     expect(screen.getByText('최근 개찰일 순')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });
@@ -60,7 +60,7 @@ describe('함께 넣은 공고 창', () => {
     state = { kind: 'failed', retry: () => undefined };
     const screen = await openDialog(true);
 
-    expect(screen.getByText('청솔푸드 · 오뚜기축산 겹치는 공고')).toBeTruthy();
+    expect(screen.getByText('해들푸드 · 여우비축산 겹치는 공고')).toBeTruthy();
     expect(screen.getByText('넣을 지역 기준 · 최근 개찰일 순')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('겹치는 공고');
   });

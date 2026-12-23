@@ -25,9 +25,9 @@ const school = { organizationId: "41", name: "남산초등학교", type: "school
 const profile = {
   state: "ready",
   firm: {
-    supplierPartyId: "3450",
-    name: "동원축산",
-    previousNames: [{ name: "동원식품", lastSeenAt: "2025-03-02T01:00:00Z" }],
+    supplierPartyId: "8004",
+    name: "도란축산",
+    previousNames: [{ name: "도란식품", lastSeenAt: "2025-03-02T01:00:00Z" }],
     mainArea: area,
     lastBidAt: "2026-12-14T02:00:00Z",
   },
@@ -134,8 +134,8 @@ describe("업체 상세·업체 찾기 계약(#936)", () => {
     const search = {
       state: "ready",
       rows: [{
-        supplierPartyId: "3450",
-        name: "동원축산",
+        supplierPartyId: "8004",
+        name: "도란축산",
         sameName: true,
         lastBidAt: "2026-12-14T02:00:00Z",
         recent: { auctionCount: 40, wonCount: 3, topOrganization: school },
@@ -156,8 +156,8 @@ describe("업체 상세·업체 찾기 계약(#936)", () => {
     expect(firmSearchQuerySchema.safeParse({ q: "축산", include: "winner" }).success).toBe(false);
     const area = { codeValueId: "7651", code: "15653", scheme: "eat:eligibility-area", label: "경남/양산시" };
     const row = {
-      supplierPartyId: "3450",
-      name: "동원축산",
+      supplierPartyId: "8004",
+      name: "도란축산",
       sameName: true,
       lastBidAt: "2026-12-14T02:00:00Z",
       recent: { auctionCount: 40, wonCount: 3, topOrganization: school },

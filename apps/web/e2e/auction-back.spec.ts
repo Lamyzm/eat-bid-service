@@ -75,13 +75,13 @@ test.describe('사업장 셋 계정', () => {
     await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
     const record = page.locator('[data-slot="school-record"]');
     await record.getByRole('button', { name: /사업장/ }).click();
-    await page.getByRole('radio', { name: /신성유통/ }).click();
+    await page.getByRole('radio', { name: /솔향유통/ }).click();
     await expect(page).toHaveURL(/firm=21/);
     await page.keyboard.press('Escape');
     const table = page.locator('[data-slot="school-table"]');
-    await expect(table.locator('thead')).toContainText('신성유통');
+    await expect(table.locator('thead')).toContainText('솔향유통');
     await roundTrip(page, table.locator('tbody a[href^="/auctions/"]').last());
-    await expect(table.locator('thead')).toContainText('신성유통');
+    await expect(table.locator('thead')).toContainText('솔향유통');
   });
 });
 

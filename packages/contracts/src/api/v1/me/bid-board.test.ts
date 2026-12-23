@@ -118,15 +118,15 @@ describe("오늘 투찰 공개 계약", () => {
   });
 
   test("둘러볼 업체는 숫자 id로만 받는다 — 이름이나 사업자번호로 업체를 가리키지 않는다", () => {
-    expect(myBidBoardQuerySchema.parse({ firm: "1946" })).toEqual({ firm: "1946" });
+    expect(myBidBoardQuerySchema.parse({ firm: "8001" })).toEqual({ firm: "8001" });
     expect(myBidBoardQuerySchema.safeParse({ firm: "0" }).success).toBe(false);
-    expect(myBidBoardQuerySchema.safeParse({ firm: "청솔푸드" }).success).toBe(false);
+    expect(myBidBoardQuerySchema.safeParse({ firm: "해들푸드" }).success).toBe(false);
     expect(myBidBoardQuerySchema.safeParse({ firm: "123-45-67890" }).success).toBe(false);
   });
 
   test("둘러보기 머리는 요청할 때만 싣고 업체 하나와 그 업체가 넣은 지역 코드를 왕복한다", () => {
     const browse = {
-      firm: { supplierPartyId: "1946", supplierLabel: "가나식품", businessNumber: "1234567890" },
+      firm: { supplierPartyId: "8001", supplierLabel: "가나식품", businessNumber: "1234567890" },
       eligibilityAreas: [{ codeValueId: "15653", code: "4825", scheme: "eat:eligibility-area", label: "김해시" }],
     };
     expect(myBidBoardV1ResponseSchema.parse({ ...boardFixture(), browse })).toEqual({ ...boardFixture(), browse });
@@ -150,7 +150,7 @@ describe("오늘 투찰 공개 계약", () => {
 describe("오늘 투찰 학습 맞춤 공개 계약", () => {
   const learnedHead = {
     state: "on",
-    supplierPartyId: "1946",
+    supplierPartyId: "8001",
     valueBuild: { computedAt: "2026-12-05T18:10:00Z" },
     models: [{
       version: "0123456789ab",

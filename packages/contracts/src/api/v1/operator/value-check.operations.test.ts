@@ -6,7 +6,7 @@ import { addValueCheckTargetCommandSchema, valueCheckCommandResultSchema } from 
 
 const target = {
   valueCheckTargetId: "7",
-  firm: { supplierPartyId: "1946", supplierLabel: "청솔푸드", businessNumber: "1234567890" },
+  firm: { supplierPartyId: "8001", supplierLabel: "해들푸드", businessNumber: "1234567890" },
   reason: "양산 영업 상담",
   addedAt: "2026-12-10T01:00:00Z",
   addedByPrincipalId: "1",
@@ -15,11 +15,11 @@ const target = {
 
 describe("운영자 확인 대상 공개 계약", () => {
   test("넣기 명령은 검증번호가 맞는 사업자번호와 까닭만 받는다 — 행위자는 세션에서 온다", () => {
-    expect(addValueCheckTargetCommandSchema.parse({ businessNumber: "2482400480", reason: "상담" }))
-      .toEqual({ businessNumber: "2482400480", reason: "상담" });
-    expect(addValueCheckTargetCommandSchema.safeParse({ businessNumber: "2482400481", reason: "상담" }).success).toBe(false);
-    expect(addValueCheckTargetCommandSchema.safeParse({ businessNumber: "2482400480", reason: "" }).success).toBe(false);
-    expect(addValueCheckTargetCommandSchema.safeParse({ businessNumber: "2482400480", reason: "상담", supplierPartyId: "1" })
+    expect(addValueCheckTargetCommandSchema.parse({ businessNumber: "9000000506", reason: "상담" }))
+      .toEqual({ businessNumber: "9000000506", reason: "상담" });
+    expect(addValueCheckTargetCommandSchema.safeParse({ businessNumber: "9000000507", reason: "상담" }).success).toBe(false);
+    expect(addValueCheckTargetCommandSchema.safeParse({ businessNumber: "9000000506", reason: "" }).success).toBe(false);
+    expect(addValueCheckTargetCommandSchema.safeParse({ businessNumber: "9000000506", reason: "상담", supplierPartyId: "1" })
       .success).toBe(false);
   });
 

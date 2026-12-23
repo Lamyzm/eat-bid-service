@@ -86,7 +86,7 @@ test.describe('조건·이동·상태', () => {
     const row = page
       .getByRole('list', { name: '낙찰 업체' })
       .getByRole('listitem')
-      .filter({ hasText: '오뚜기축산' });
+      .filter({ hasText: '여우비축산' });
     await expect(row).toBeVisible();
     await expect(row.getByText('내 사업장')).toBeVisible();
   });

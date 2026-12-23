@@ -38,7 +38,7 @@ export function regionShort(region: string | null): string | null {
 }
 
 export interface MapSearch {
-  /** 링크 글 `청솔푸드 · 김해시`다. */
+  /** 링크 글 `해들푸드 · 김해시`다. */
   readonly text: string;
   readonly href: string;
 }
@@ -99,7 +99,7 @@ export interface OurCustomerLine {
   readonly expiry: string | null;
 }
 
-/** `청솔푸드 · 고객 12 · 이용 중 · 만료일 2027-03-08`(spec §1.4). 만료일은 기간 끝 − 1일(KST)이다. */
+/** `해들푸드 · 고객 12 · 이용 중 · 만료일 2027-03-08`(spec §1.4). 만료일은 기간 끝 − 1일(KST)이다. */
 export function ourCustomerLine(customer: OperatorFirmCustomer): OurCustomerLine {
   return {
     workspaceId: customer.workspaceId,

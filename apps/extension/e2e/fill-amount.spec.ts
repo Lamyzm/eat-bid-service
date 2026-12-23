@@ -9,7 +9,7 @@ let browser: ExtensionBrowser;
 let fakeEatOrigin: string;
 let siteOrigin: string;
 
-const CHEONGSOL = { firm: '청솔푸드', brno: '900-00-00016', bidNo: 'E261204-702470-0' };
+const HAEDEUL = { firm: '해들푸드', brno: '900-00-00016', bidNo: 'E261204-702470-0' };
 const VALUE_PATH = /\/bid-value$/u;
 
 test.beforeAll(async ({}, testInfo) => {
@@ -57,11 +57,11 @@ async function otherControls(page: Page): Promise<unknown> {
 }
 
 test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르면 금액 칸 하나만 바뀌고 다시 읽은 값이 맞다고 보인다', async () => {
-  const eat = await openEat(CHEONGSOL);
+  const eat = await openEat(HAEDEUL);
   const panel = await openPanelFor(browser, eat);
   await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(panel.getByTestId('panel-fill')).toBeEnabled();
-  await expect(panel.getByTestId('panel-fill')).toHaveText('청솔푸드 금액 칸에 넣기');
+  await expect(panel.getByTestId('panel-fill')).toHaveText('해들푸드 금액 칸에 넣기');
   await expect(eat.getByTestId('fake-amount')).toHaveValue('0');
   const before = await otherControls(eat);
 
@@ -71,7 +71,7 @@ test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르�
   // 같게 넣었으면 판정 말 하나만 둔다. eaT 칸 %·원은 다르게 넣었을 때만 보인다.
   await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
   await expect(panel.getByTestId('panel-field')).toHaveCount(0);
-  await expect(panel.getByTestId('panel-fill')).toHaveText('청솔푸드 다시 넣기');
+  await expect(panel.getByTestId('panel-fill')).toHaveText('해들푸드 다시 넣기');
   await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
   // eaT가 칸 옆에 보이는 %가 패널의 %와 같다. 사장님은 이 %로 맞춘다.
   await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 88.463%)');
@@ -82,7 +82,7 @@ test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르�
 });
 
 test('소수 넷째 자리 %도 패널과 eaT 칸 옆 표시가 같은 88.463로 보인다', async () => {
-  const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702472-0' });
+  const eat = await openEat({ ...HAEDEUL, bidNo: 'E261204-702472-0' });
   const panel = await openPanelFor(browser, eat);
   await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(panel.getByTestId('panel-won')).toHaveText('3,503,155원');
@@ -107,7 +107,7 @@ test('넣을 수 없는 화면에서는 넣기 단추가 없고 복사만 남는
     { base: '3970000' },
   ];
   for (const variant of cases) {
-    const eat = await openEat({ ...CHEONGSOL, ...variant });
+    const eat = await openEat({ ...HAEDEUL, ...variant });
     const panel = await openPanelFor(browser, eat);
     await expect(panel.getByTestId('panel-won'), JSON.stringify(variant)).toHaveText('3,503,135원');
     await expect(panel.getByTestId('panel-fill'), JSON.stringify(variant)).toHaveCount(0);
@@ -118,7 +118,7 @@ test('넣을 수 없는 화면에서는 넣기 단추가 없고 복사만 남는
 });
 
 test('eaT가 합성 키를 받지 않아 투찰률이 안 바뀌면 들어갔다고 하지 않고 다르다고 보인다', async () => {
-  const eat = await openEat({ ...CHEONGSOL, synthetic: 'ignore' });
+  const eat = await openEat({ ...HAEDEUL, synthetic: 'ignore' });
   const panel = await openPanelFor(browser, eat);
   await panel.getByTestId('panel-fill').click();
   await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 다르게 넣음');
@@ -128,7 +128,7 @@ test('eaT가 합성 키를 받지 않아 투찰률이 안 바뀌면 들어갔다
 });
 
 test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금액으로 다르다고 보이고 값을 다시 묻지 않는다', async () => {
-  const eat = await openEat(CHEONGSOL);
+  const eat = await openEat(HAEDEUL);
   const panel = await openPanelFor(browser, eat);
   await panel.getByTestId('panel-fill').click();
   await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
@@ -145,7 +145,7 @@ test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금�
 });
 
 test('복사는 쉼표 없는 원 금액을 클립보드에 넣고 eaT 칸은 건드리지 않는다', async () => {
-  const eat = await openEat(CHEONGSOL);
+  const eat = await openEat(HAEDEUL);
   const panel = await openPanelFor(browser, eat);
   await expect(panel.getByTestId('panel-copy')).toBeEnabled();
   // 시험 브라우저의 클립보드 권한 대신 쓰기 호출을 기록한다.
