@@ -16,8 +16,10 @@ import { useBoardDismiss } from './use-board-dismiss';
 import { useOpenTile } from './use-open-tile';
 
 interface BoardState {
-  /** 주소에 적힌 열린 칸 id다. 이 판에 없는 id일 수 있다 — 그때는 아무 칸도 자기 id와 맞지 않아 판이 닫힌 모습으로 선다. */
+  /** 열린 칸 id다. 이 판에 없는 id일 수 있다 — 그때는 아무 칸도 자기 id와 맞지 않아 판이 닫힌 모습으로 선다. */
   readonly openId: string | null;
+  /** 다른 칸이 열리지 않은 동안 펼쳐져 있는 칸이다. 없는 판은 모두 닫힌 모습으로 선다. */
+  readonly baseId: string | null;
   readonly open: (tileId: string) => void;
   readonly close: () => void;
 }
@@ -32,21 +34,43 @@ export function useBoard(): BoardState {
 
 export function ExpandBoard({
   label,
+  base,
   children
 }: {
   /** 판의 이름이다(`홈`, `공고 상세`). 읽기 도구가 판을 이 이름으로 찾는다. */
   readonly label: string;
+  /**
+   * 늘 하나는 펼쳐 두는 판의 바탕 칸 id다(넣을 공고의 목록). 주소에 열린 칸이 없으면 이 칸이 펼쳐지고, 다른 칸을 닫으면 이 칸으로 돌아온다. 이 칸에는
+   * `✕`가 없다. 옆 칸은 늘 좁은 자리에 서므로 그림과 `+`를 그대로 보인다.
+   */
+  readonly base?: string;
   /** `BoardColumn`·`BoardRow`·`BoardCell`로 나눈 배치다. */
   readonly children: ReactNode;
 }) {
-  const { openId, open, close } = useOpenTile();
+  const { openId: addressId, open, close } = useOpenTile();
+  const baseId = base ?? null;
+  const openId = addressId ?? baseId;
   const frame = useMovedMark(openId);
-  useBoardDismiss(openId !== null, () => void close());
-  const board = useMemo(() => ({ openId, open, close: () => void close() }), [openId, open, close]);
+  useBoardDismiss(openId !== baseId, () => void close());
+  const board = useMemo(
+    () => ({
+      openId,
+      baseId,
+      // 바탕 칸을 여는 것은 지금 열린 칸을 닫는 것이다. 주소에 따로 적으면 뒤로 가기가 한 번 헛돈다.
+      open: (tileId: string) => (tileId === baseId ? void close() : open(tileId)),
+      close: () => void close()
+    }),
+    [openId, baseId, open, close]
+  );
   return (
     <BoardContext value={board}>
       <MotionProvider features='layout'>
-        <section ref={frame} aria-label={label} data-slot='expand-board'>
+        <section
+          ref={frame}
+          aria-label={label}
+          data-slot='expand-board'
+          data-has-base={baseId === null ? undefined : ''}
+        >
           {children}
         </section>
       </MotionProvider>
