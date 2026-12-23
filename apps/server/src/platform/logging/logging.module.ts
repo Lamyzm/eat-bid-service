@@ -14,7 +14,19 @@ import type { Environment } from "../config/environment";
 type LogRecord = Readonly<Record<string, unknown>>;
 type Writer = (line: string) => void;
 
+// DB 연결·취소·권한 부류의 코드도 허용한다(postgres.js 연결 코드와 SQLSTATE). 이 코드가 없으면 연결 끊김과 권한 빠짐이 같은 줄로 보인다(#1308).
 const safeErrorCodes = new Set([
+  "40001",
+  "40P01",
+  "42501",
+  "42P01",
+  "53300",
+  "57014",
+  "57P01",
+  "CONNECTION_CLOSED",
+  "CONNECTION_DESTROYED",
+  "CONNECTION_ENDED",
+  "CONNECT_TIMEOUT",
   "EACCES",
   "EADDRINUSE",
   "ECONNREFUSED",
@@ -241,6 +253,14 @@ export class RedactingJsonLogger implements LoggerService {
    */
   sideEffectFailure(event: "bid_display_record_failed", error: unknown): void {
     this.emit("warn", event, { ...serializeSafeError(error) });
+  }
+
+  /**
+   * 고객 값 칸의 재료를 읽지 못한 사실이다. 그 칸만 비고 응답은 200이라 완료 로그로는 보이지 않는다. `event`는 고정이고 `source`(어느 재료)와
+   * `outcome`(다시 읽어 회복·끝내 실패)으로 나눠 센다. 어느 업체·공고·금액이었는지는 싣지 않는다(#1308).
+   */
+  valueReadFailure(fields: { readonly source: string; readonly outcome: "recovered" | "failed"; readonly error: unknown }): void {
+    this.emit("warn", "value_read_failed", { source: fields.source, outcome: fields.outcome, ...serializeSafeError(fields.error) });
   }
 
   lifecycle(event: "application_ready" | "auth_disabled"): void {

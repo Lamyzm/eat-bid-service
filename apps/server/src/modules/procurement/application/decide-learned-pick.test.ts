@@ -13,6 +13,7 @@ import type { LearnedPickLookup, LearnedPickModelRecord, LearnedPickReader, Lear
 import type { MarketRoundReader } from "./market-round-reader";
 import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
+import { valueReads } from "../../../../fixtures/value-reads.fixture";
 
 const HAEDEUL = 8001n;
 const YEOUBI = 101n;
@@ -98,11 +99,11 @@ function harness(options: {
   const decideMarketPick = new DecideMarketPick(snapshot, businesses, {
     ...perFirmMarket,
     findRoundsByFirm: (transaction, query) => { options.batches?.push("market"); return perFirmMarket.findRoundsByFirm(transaction, query); },
-  }, clock);
+  }, clock, valueReads());
   return new DecideLearnedPick(snapshot, accounts, {
     ...perFirmValues,
     readFirms: (input) => { options.batches?.push("values"); return perFirmValues.readFirms(input); },
-  }, decideMarketPick);
+  }, decideMarketPick, valueReads());
 }
 
 const workspace: LearnedPickScope = { kind: "workspace", workspaceId: 4n };
