@@ -248,7 +248,7 @@
     height: 2rem;
     place-items: center;
     border-radius: 9999px;
-    background-color: color-mix(in srgb, var(--eb-panel) 60%, transparent);
+    background-color: var(--eb-tile-open);
     color: var(--eb-ink-1);
     transition:
       background-color var(--motion-duration-state) var(--motion-easing-standard),
@@ -298,7 +298,7 @@
   /* ── 펼친 칸: 제목은 왼쪽 위에 그대로 서고, 설명과 자료 판이 나란히 선다. ── */
   [data-slot='board-tile'][data-expanded] {
     --tile-close-ground: var(--eb-panel);
-    --tile-close-hover: color-mix(in srgb, var(--eb-ink-1) 8%, var(--eb-panel));
+    --tile-close-hover: var(--eb-tile-close);
     --tile-close-ring: var(--tile-ink);
     z-index: 2;
   }
@@ -495,8 +495,8 @@
     [data-slot='board-tile'][data-expanded]:not(
         :has([data-slot='tile-stage'] > [data-slot='section-boundary'] > [data-failed])
       ) {
-      --tile-close-ground: color-mix(in srgb, var(--eb-ink-1) 8%, transparent);
-      --tile-close-hover: color-mix(in srgb, var(--eb-ink-1) 14%, transparent);
+      --tile-close-ground: var(--eb-tile-close);
+      --tile-close-hover: var(--eb-tile-close-hover);
       --tile-close-ring: var(--eb-ink-1);
     }
     /* 칸의 반경(24px)이 창 크기를 따르지 않으므로 안쪽도 px로 둔다. rem이면 아주 큰 창에서 안쪽이 바깥보다 둥글어진다. */

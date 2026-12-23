@@ -7,6 +7,7 @@
  * `attempt_observed_idx`가 이 질의를 위해 있다). 실패한 build의 행은 사실이 아니므로 읽지 않는다.
  */
 import { sql, type SQL } from "drizzle-orm";
+import type { Temporal } from "@eatbid/domain";
 
 const READABLE_BUILD_STATUSES = sql`('active', 'superseded')`;
 
@@ -42,4 +43,21 @@ export function dayEarlierParticipationJoin(latestAlias: string, alias: string):
        order by snapshot.observed_at desc, snapshot.open_auction_snapshot_id desc
        limit 1
     ) ${sql.raw(alias)} on true`;
+}
+
+/**
+ * 그 시각 전에 관측한 가장 나중 참여 수다. 마감 시각 기준으로 값을 고를 때 "마감 전 관측"만 쓰게 한다(#1245) — 목록 스냅숏은 마감한 공고의 줄도
+ * 실어 공고 머리의 최신 관측이 마감 뒤일 수 있다. 위 두 조각과 같은 시계열(읽을 수 있는 build의 관측점)을 읽는다.
+ */
+export function participationBeforeQuery(auctionAttemptId: bigint, before: Temporal.Instant): SQL {
+  return sql`
+    select snapshot.bid_count, snapshot.observed_at
+      from mart.open_auction_snapshot snapshot
+      join mart.build build on build.build_id = snapshot.build_id
+     where snapshot.auction_attempt_id = ${auctionAttemptId}::bigint
+       and snapshot.bid_count is not null
+       and build.status in ${READABLE_BUILD_STATUSES}
+       and snapshot.observed_at < ${before.toString()}::timestamptz
+     order by snapshot.observed_at desc, snapshot.open_auction_snapshot_id desc
+     limit 1`;
 }

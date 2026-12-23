@@ -1,17 +1,26 @@
 /**
- * @module 책임: 넣을 공고 보이는 쪽 값의 칸 규칙 — 이용권을 먼저 보는 문(하한 88%·이용권 없음), 사업장 값 칸(확장과 같은 `businessValueFor`, 지역으로
- * 막지 않음), 공고의 전국 규칙 값, 표 한 칸에 보일 값(`summary`) — 을 소유한다(PDR-0038 결정 4, #1246).
+ * @module 책임: 공고 하나에 사업장마다 받을 값 칸의 규칙 — 이용권을 먼저 보는 문(하한 88%·이용권 없음), 사업장 값 칸(확장과 같은 `businessValueFor`,
+ * 지역으로 막지 않음), 공고의 전국 규칙 값, 표 한 칸에 보일 값(`summary`) — 을 소유한다. 넣을 공고 보이는 쪽 값과 공고 상세 개찰 전 값이 같은 칸을
+ * 내도록 공용 자리에 둔다(PDR-0038 결정 4, #1246·#1245).
  *
  * 값 자체는 고르지 않는다. 값 고르는 순서는 확장과 같아야 해서 `decide-business-value.ts`가 소유하고, 여기서는 그 앞의 문과 뒤의 묶음만 정한다.
  * 화면은 이 칸을 그대로 그리고 다시 판정하지 않는다.
  */
-import type { AuctionAmountAccess } from "../../../entitlement/application/auction-amount-access";
-import type { BidPositionResult } from "../../domain/bid-position-rule";
-import { LEARNED_PICK_FLOOR_RATE } from "../../domain/learned-pick-table";
-import { fewBidsOf, type BidBoardCellRecord } from "../../application/bid-board-cells";
-import { businessValueFor, ruleValueOf, type BusinessValueRecord } from "../../application/decide-business-value";
-import type { LearnedPickDecision, WorkspaceBusinessRecord } from "../../application/decide-learned-pick";
-import type { OpenAuctionRecord } from "../../application/open-auction-reader";
+import type { BidRate, Money } from "@eatbid/domain";
+
+import type { AuctionAmountAccess } from "../../../../entitlement/application/auction-amount-access";
+import type { BidPositionResult } from "../../../domain/bid-position-rule";
+import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
+import { fewBidsOf, type BidBoardCellRecord } from "../../../application/bid-board-cells";
+import { businessValueFor, ruleValueOf, type BusinessValueRecord } from "../../../application/decide-business-value";
+import type { LearnedPickDecision, WorkspaceBusinessRecord } from "../../../application/decide-learned-pick";
+
+/** 칸을 고르는 데 쓰는 공고 재료다. 공고 번호·기초금액·하한율만 본다. */
+export interface NoticeCellAuction {
+  readonly auctionAttemptId: bigint;
+  readonly baseAmount: Money | null;
+  readonly floorRate: BidRate | null;
+}
 
 /**
  * 값을 고른 사업장 칸이다. 넣을 공고 칸에서 지역 갈래를 뺀 꼴이다 — 이 operation은 지역으로 막지 않는다(#530과 같은 값). 넣을 공고 칸과 같은
@@ -44,7 +53,7 @@ export type NoticeValueSummaryRecord =
  * 문보다 앞선다. 그 공고는 칸을 고르지 않고 `floor-rate-excluded`로 말한다 — 90% 공고에서 규칙이 서지 않는 `not-offered`와 섞이면 화면이 88%의
  * `–`와 "이 공고는 참여가 적어 값이 없다"를 가르지 못한다(#1246 필수 6). 하한율을 모르면 단정하지 않는다(AGENTS 3).
  */
-export function floorRateExcluded(auction: Pick<OpenAuctionRecord, "floorRate">): boolean {
+export function floorRateExcluded(auction: Pick<NoticeCellAuction, "floorRate">): boolean {
   return auction.floorRate !== null && auction.floorRate !== LEARNED_PICK_FLOOR_RATE;
 }
 
@@ -64,7 +73,7 @@ function passGateOf(access: AuctionAmountAccess | null): { readonly kind: "no-pa
  * 전국 규칙 값이면 기록이 적어 물러선 까닭을 붙인다(첫 품목은 줄 조립이 붙인다).
  */
 export function noticeCellFor(input: {
-  readonly auction: OpenAuctionRecord;
+  readonly auction: NoticeCellAuction;
   readonly business: Pick<WorkspaceBusinessRecord, "supplierPartyId">;
   readonly access: AuctionAmountAccess | null;
   readonly learned: LearnedPickDecision;
@@ -81,7 +90,7 @@ export function noticeCellFor(input: {
  * 공고의 전국 규칙 값이다. 업체를 보지 않으므로 사업장 없는 계정도 받는다. 하한율 문과 이용권 문은 사업장 칸과 같고, 문을 지나면 기초금액이 있고
  * 이용권이 확인된 공고에서 규칙 1순위다. 참여 수를 관측하지 못했으면 `not-computed`, 참여 수가 규칙 아래면 `not-offered`다(`ruleValueOf`).
  */
-export function nationalValueFor(auction: OpenAuctionRecord, access: AuctionAmountAccess | null, rule: BidPositionResult | null): NoticeNationalRecord {
+export function nationalValueFor(auction: NoticeCellAuction, access: AuctionAmountAccess | null, rule: BidPositionResult | null): NoticeNationalRecord {
   if (floorRateExcluded(auction)) return { kind: "floor-rate-excluded" };
   const gate = passGateOf(access);
   if (gate !== null) return gate;

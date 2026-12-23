@@ -22,9 +22,15 @@ const VIEW = { left: -46, top: -34, width: 492, height: 408 } as const;
 
 /** 끝난 시각은 바탕 쪽으로 물러난 색, 다음 개찰은 호박, 남은 시각은 가장 밝은 색이다. */
 const BEAD: Readonly<Record<Opening['state'], string>> = {
-  done: 'fill-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]',
+  done: 'fill-(--eb-tile-blue-past)',
   next: 'fill-tile-won',
   later: 'fill-tile-mark'
+};
+/** 구슬 위 건수의 글자색이다. 끝난 구슬은 바탕이 옅은 파랑이라 칸 바탕색으로는 흐리다. */
+const COUNT_INK: Readonly<Record<Opening['state'], string>> = {
+  done: 'text-(--eb-tile-blue-on-past)',
+  next: 'text-tile-on-won',
+  later: 'text-tile-ground'
 };
 
 /** 그림 좌표로 `units`만큼 큰 글자다. 자리가 좁아지면 12px에서 멈춘다. */
@@ -112,7 +118,7 @@ export function OpeningDial() {
             key={hour}
             {...dialPoint(hour, RING)}
             units={state === 'next' ? 21 : 19}
-            className={state === 'next' ? 'text-tile-on-won' : 'text-tile-ground'}
+            className={COUNT_INK[state]}
           >
             {count}
           </DialText>

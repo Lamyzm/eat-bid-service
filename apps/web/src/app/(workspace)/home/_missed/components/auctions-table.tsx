@@ -94,7 +94,7 @@ function AuctionRow({
   return (
     <TableRow
       data-picked={picked}
-      className='relative data-[picked=true]:[&>*]:bg-tile-ground/40'
+      className='relative data-[picked=true]:[&>*]:bg-(--eb-tile-teal-picked)'
       data-tile-tone='teal'
     >
       <TableCell className={cn('h-auto py-1.5', NOT_PHONE)}>
