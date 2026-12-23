@@ -1,6 +1,7 @@
-/** @module 책임: 누적 그림의 달을 고르는 단추 줄과 처음부터 넘겨 보는 재생 단추를 그린다. */
+/** @module 책임: 누적 그림의 달을 고르는 단추 줄, 처음부터 넘겨 보는 재생 단추와 선 색의 범례를 그린다. */
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
 import { Icons } from '@/shared/ui/icons';
 
 import { monthNumber, monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
@@ -8,10 +9,13 @@ import type { Race } from '../hooks/use-race';
 
 export function RaceControls({
   months,
-  race
+  race,
+  hasMine
 }: {
   readonly months: readonly string[];
   readonly race: Race;
+  /** 그림에 내 사업장의 선이 있는가다. */
+  readonly hasMine: boolean;
 }) {
   return (
     <div className='grid shrink-0 gap-2.5'>
@@ -44,18 +48,25 @@ export function RaceControls({
           </Button>
         ))}
       </div>
-      <Button
-        variant='ghost'
-        className='h-11 justify-self-start rounded-full bg-tile-ink px-4.5 text-control font-bold text-tile-ground hover:bg-tile-ink/90 hover:text-tile-ground'
-        onClick={race.toggle}
-      >
-        {race.playing ? (
-          <Icons.pause aria-hidden className='fill-current' />
-        ) : (
-          <Icons.play aria-hidden className='fill-current' />
-        )}
-        {race.playing ? '멈추기' : '처음부터 보기'}
-      </Button>
+      <div className='flex items-center justify-between gap-3'>
+        <Button
+          variant='ghost'
+          className='h-11 rounded-full bg-tile-ink px-4.5 text-control font-bold text-tile-ground hover:bg-tile-ink/90 hover:text-tile-ground'
+          onClick={race.toggle}
+        >
+          {race.playing ? (
+            <Icons.pause aria-hidden className='fill-current' />
+          ) : (
+            <Icons.play aria-hidden className='fill-current' />
+          )}
+          {race.playing ? '멈추기' : '처음부터 보기'}
+        </Button>
+        {hasMine ? (
+          <TileLegend>
+            <LegendMark className='bg-brand-strong'>내 사업장</LegendMark>
+          </TileLegend>
+        ) : null}
+      </div>
     </div>
   );
 }

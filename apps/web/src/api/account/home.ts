@@ -122,8 +122,15 @@ export async function getMyResultMonthWith(
     daysOfMonth: month
   });
   return await orForbidden(request, async () => {
-    const response = await request({ operation, path: undefined, query, signal: input.signal });
-    return { kind: 'month' as const, response: response.daysOfMonth ?? { month, days: [] } };
+    const { daysOfMonth } = await request({
+      operation,
+      path: undefined,
+      query,
+      signal: input.signal
+    });
+    // 물은 달의 날짜별 숫자가 없으면 계약 위반이다. 빈 달로 메우면 `넣은 공고가 없어요`라고 거짓을 말한다.
+    if (daysOfMonth === undefined) throw new Error(`${month}의 날짜별 숫자가 응답에 없습니다.`);
+    return { kind: 'month' as const, response: daysOfMonth };
   });
 }
 

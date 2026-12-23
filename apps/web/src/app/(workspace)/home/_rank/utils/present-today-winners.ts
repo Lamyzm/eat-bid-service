@@ -1,6 +1,8 @@
 /** @module 책임: `오늘 전국 낙찰 1위` 칸의 1위와 그 아래 줄을 정한다. 순위는 응답이 매긴 것을 그대로 쓴다(같은 건수면 같은 순위다). */
 import type { TodayWinnersRead } from '@/api/intake';
 
+import { formatCount } from '@/shared/lib/number-format';
+
 import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 import type { RankRow } from './present-ranking';
 
@@ -9,22 +11,22 @@ export type TodayWinnersView =
   | { readonly kind: 'no-results' }
   | {
       readonly kind: 'ranked';
-      readonly first: { readonly name: string; readonly count: number };
-      /** 오늘 나온 결과 전체의 수다. 1위의 건수를 이 가운데 몇 건인지로 말한다. */
-      readonly results: number;
+      readonly first: string;
+      /** 1위 이름 아래의 한 줄이다: `공동 1위, 개찰 결과 340건 중 14건 낙찰`. */
+      readonly caption: string;
+      /** 큰 이름 다음 업체부터다. */
       readonly rows: readonly RankRow[];
     };
 
 export function todayWinnersView({ winners }: TodayWinnersRead): TodayWinnersView {
-  const [first, second] = winners.top;
+  const [first, ...others] = winners.top;
   if (first === undefined) return { kind: 'no-results' };
-  // 큰 이름이 1위 한 곳을 말하므로 막대는 그다음부터다. 1위가 여럿이면 큰 이름의 업체도 막대에 함께 둬야 나란한 1위로 읽힌다.
-  const bars = second?.rank === first.rank ? winners.top : winners.top.slice(1);
+  const share = `개찰 결과 ${formatCount(winners.results)} 중 ${formatCount(first.auctionCount)} 낙찰`;
   return {
     kind: 'ranked',
-    first: { name: firmNameOf(first.name), count: first.auctionCount },
-    results: winners.results,
-    rows: bars.map(({ supplierPartyId, rank, name, auctionCount }) => ({
+    first: firmNameOf(first.name),
+    caption: others[0]?.rank === first.rank ? `공동 1위, ${share}` : share,
+    rows: others.map(({ supplierPartyId, rank, name, auctionCount }) => ({
       key: supplierPartyId,
       rank,
       name: firmNameOf(name),

@@ -8,6 +8,7 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
 import { clockFullTitle, clockTitle, clockView } from '../utils/opening-clock';
+import { CLOCK_TILE } from '../utils/tile';
 import { ClockFace } from './clock-face';
 
 const ClockFull = lazyFull(() => import('./clock-full'));
@@ -19,14 +20,13 @@ export function ClockTile() {
   const openingDay = view !== null && 'openingDay' in view ? view.openingDay : null;
   return (
     <BoardTile
-      id='clock'
-      title={view === null ? '다음 개찰까지' : clockTitle(view)}
+      {...CLOCK_TILE}
+      title={view === null ? CLOCK_TILE.title : clockTitle(view)}
       fullTitle={
         home === null || view === null
           ? undefined
           : clockFullTitle(view, instantMilliseconds(home.basis.asOf))
       }
-      tone='blue'
       onIntent={ClockFull.preload}
       full={
         home === null || openingDay === null ? null : (
@@ -34,6 +34,7 @@ export function ClockTile() {
             openingDay={openingDay}
             connected={view?.kind === 'opening-day'}
             asOf={home.basis.asOf}
+            refreshing={state.kind === 'ready' && state.refreshing}
           />
         )
       }

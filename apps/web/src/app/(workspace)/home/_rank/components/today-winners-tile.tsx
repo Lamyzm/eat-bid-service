@@ -4,7 +4,6 @@
  */
 'use client';
 
-import { formatCount } from '@/shared/lib/number-format';
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
@@ -12,12 +11,13 @@ import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useTodayWinners } from '../hooks/use-today-winners';
 import { todayWinnersView, type TodayWinnersView } from '../utils/present-today-winners';
+import { RANK_TILE } from '../utils/tile';
 import { GhostRankBars, RankBar, RankLines } from './rank-bar';
 
 export function TodayWinnersTile() {
   const state = useTodayWinners();
   return (
-    <BoardTile id='rank' title='오늘 전국 낙찰 1위' tone='amber' full={null}>
+    <BoardTile {...RANK_TILE} title='오늘 전국 낙찰 1위' full={null}>
       <ReadFace state={state}>
         {(read) => <TodayWinnersFace view={todayWinnersView(read)} />}
       </ReadFace>
@@ -39,10 +39,8 @@ function TodayWinnersFace({ view }: { readonly view: TodayWinnersView }) {
     case 'ranked':
       return (
         <>
-          <TileNumber size='name'>{view.first.name}</TileNumber>
-          <TileCaption>
-            개찰 결과 {formatCount(view.results)} 중 {formatCount(view.first.count)} 낙찰
-          </TileCaption>
+          <TileNumber size='name'>{view.first}</TileNumber>
+          <TileCaption>{view.caption}</TileCaption>
           <TileFigure>
             <RankLines>
               {view.rows.map((row) => (

@@ -48,7 +48,8 @@ describe('홈 조회', () => {
 
   test('한 달의 날짜별 숫자는 구간도 그 달로 좁혀 묻는다', async () => {
     const sent: Sent[] = [];
-    const read = await getMyResultMonthWith(requestDouble(sent, [{ daysOfMonth: null }]), {
+    const daysOfMonth = { month: '2026-10', days: [] };
+    const read = await getMyResultMonthWith(requestDouble(sent, [{ daysOfMonth }]), {
       businessIds: [],
       month: '2026-10'
     });
@@ -57,7 +58,15 @@ describe('홈 조회', () => {
       throughMonth: '2026-10',
       daysOfMonth: '2026-10'
     });
-    expect(read).toEqual({ kind: 'month', response: { month: '2026-10', days: [] } });
+    expect(read).toEqual({ kind: 'month', response: daysOfMonth });
+  });
+
+  test('물은 달의 날짜별 숫자가 응답에 없으면 빈 달로 꾸미지 않고 실패로 드러낸다', async () => {
+    const read = getMyResultMonthWith(requestDouble([], [{}]), {
+      businessIds: [],
+      month: '2026-10'
+    });
+    expect(await read.catch((error: unknown) => error)).toBeInstanceOf(Error);
   });
 
   test('하루가 한 쪽을 넘으면 끝까지 이어 읽어 줄을 차례대로 모은다', async () => {

@@ -6,6 +6,7 @@
 
 import { MultiBusinessPicker } from '@/entities/business-picker/components/multi-business-picker';
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
 
 import { useHome } from '../_hooks/use-home';
 import { useHomeBusinesses } from '../_hooks/use-home-businesses';
@@ -20,27 +21,38 @@ import { IntakeLateMark } from './intake-late-mark';
 export function HomeHeader() {
   const state = useHome();
   const late = lateReach(useIntakeMarks());
-  const { businesses } = useHomeBusinesses();
-  const { picked, pick } = usePickedBusinesses();
   return (
     <HomeHeaderRow
       now={state.kind === 'ready' ? <Now asOf={state.value.basis.asOf} /> : null}
       late={late === null ? null : <IntakeLateMark reach={late.reach} />}
-      picker={
-        <MultiBusinessPicker
-          mode='account'
-          businesses={businesses.map(({ businessId, shortName, supplierPartyId }) => ({
-            businessId,
-            name: shortName,
-            hasRecord: supplierPartyId !== null
-          }))}
-          value={picked}
-          onChange={pick}
-          // 늦음 표지는 반영 시각을 자르지 않는다. 자리가 모자라면 고르기가 좁아진다.
-          className={cn('shrink-0 lg:w-49 xl:w-56', late !== null && 'w-49 min-w-0 shrink')}
-        />
-      }
+      picker={<Picker isLate={late !== null} />}
     />
+  );
+}
+
+function Picker({ isLate }: { readonly isLate: boolean }) {
+  const { businesses } = useHomeBusinesses();
+  const { picked, pick } = usePickedBusinesses();
+  if (businesses.length > 1)
+    return (
+      <MultiBusinessPicker
+        mode='account'
+        businesses={businesses.map(({ businessId, shortName, supplierPartyId }) => ({
+          businessId,
+          name: shortName,
+          hasRecord: supplierPartyId !== null
+        }))}
+        value={picked}
+        onChange={pick}
+        // 늦음 표지는 반영 시각을 자르지 않는다. 자리가 모자라면 고르기가 좁아진다.
+        className={cn('shrink-0 lg:w-49 xl:w-56', isLate && 'w-49 min-w-0 shrink')}
+      />
+    );
+  // 고를 목록이 없는데(사업장이 한 곳이거나 목록을 못 읽었거나) 주소가 사업장을 좁혀 놓았다. 좁힌 것을 풀 길을 남긴다.
+  return picked.length === 0 ? null : (
+    <Button variant='neutral' className='shrink-0' onClick={() => pick([])}>
+      전체 사업장 보기
+    </Button>
   );
 }
 

@@ -6,17 +6,18 @@ import type { MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import type { MyHomeRowWire } from '@eatbid/contracts/api/v2/me';
 
 import { compareDecimals } from '@/shared/lib/decimal-sum';
+import { compareInstants } from '@/shared/lib/instant-clock';
 
 export type NoticeResult = MyAuctionLedgerRowWire['result'];
 
-/** 좋은 결과부터다. 앞의 셋이 화면이 세는 결과이고, 뒤의 셋은 아직 세지 못하는 공고다. */
+/** 좋은 결과부터다. 서버가 공고의 대표 결과를 고르는 차례와 같다. 앞의 셋이 화면이 세는 결과이고, 뒤의 셋은 아직 세지 못하는 공고다. */
 export const RESULT_ORDER = [
   'won',
   'above-floor',
   'below-floor',
   'failed',
-  'unknown',
-  'roster-pending'
+  'roster-pending',
+  'unknown'
 ] as const satisfies readonly NoticeResult[];
 
 export const RESULT_LABEL: Readonly<Record<NoticeResult, string>> = {
@@ -34,6 +35,13 @@ export interface NoticeBid {
   readonly rate: string | null;
 }
 
+/** 개찰한 공고에 사업장 하나가 넣은 값이다. eatbid 값은 사업장마다 다시 계산하므로 넣은 값과 짝이다. */
+export interface OpenedBid extends NoticeBid {
+  /** 다시 계산한 eatbid 값이다. 값을 낼 수 없던 공고면 null이다. */
+  readonly eatbidRate: string | null;
+  readonly won: boolean;
+}
+
 export interface NoticeWinner {
   readonly supplierPartyId: string | null;
   readonly name: string | null;
@@ -45,14 +53,10 @@ export interface OpenedNotice {
   readonly organization: string;
   readonly result: NoticeResult;
   /** 낮은 값부터다. 값을 모르는 사업장은 끝에 선다. */
-  readonly bids: readonly NoticeBid[];
+  readonly bids: readonly OpenedBid[];
   readonly floorRate: string | null;
   readonly winningRate: string | null;
   readonly winner: NoticeWinner | null;
-  /** 사업장마다 다시 계산한 eatbid 값이다. 같은 값은 하나로 줄인다. */
-  readonly eatbidRates: readonly string[];
-  /** 우리 수집이 이 결과를 처음 실은 시각이다. 모르면 null이다. */
-  readonly publishedAt: string | null;
 }
 
 export interface WaitingNotice {
@@ -71,7 +75,6 @@ type OpenedRow = Pick<
 > & {
   readonly winner?: { readonly supplierPartyId?: string; readonly name: string | null } | null;
   readonly replay?: MyAuctionLedgerRowWire['replay'];
-  readonly publishedAt?: string | null;
 };
 
 /** 공고를 부르는 학교 이름이다. 원천에 이름이 없으면 지어내지 않고 같은 말로 부른다. */
@@ -108,29 +111,25 @@ export function openedNotices(rows: readonly OpenedRow[]): readonly OpenedNotice
       outcome.state === 'awarded' && outcome.winning !== null ? [outcome.winning.rate.value] : []
     );
     const winner = group.flatMap((row) => (row.winner == null ? [] : [row.winner]))[0];
-    const published = group.flatMap((row) => (row.publishedAt == null ? [] : [row.publishedAt]));
     return {
       auctionId: first.auctionId,
       openedAt: first.openedAt,
       organization: organizationNameOf(first.organization.label),
       result: bestResult(group),
       bids: group
-        .map(({ businessId, own }) => ({ businessId, rate: own?.value?.rate.value ?? null }))
+        .map(({ businessId, own, replay, result }) => ({
+          businessId,
+          rate: own?.value?.rate.value ?? null,
+          eatbidRate: replay?.state === 'value' ? replay.value.rate.value : null,
+          won: result === 'won'
+        }))
         .toSorted(byRate),
       floorRate: group.flatMap((row) => row.floor?.rate.value ?? [])[0] ?? null,
       winningRate: winning[0] ?? null,
       winner:
         winner === undefined
           ? null
-          : { supplierPartyId: winner.supplierPartyId ?? null, name: winner.name },
-      eatbidRates: [
-        ...new Set(
-          group.flatMap(({ replay }) =>
-            replay?.state === 'value' ? [replay.value.rate.value] : []
-          )
-        )
-      ],
-      publishedAt: published.toSorted(compareInstants).at(-1) ?? null
+          : { supplierPartyId: winner.supplierPartyId ?? null, name: winner.name }
     };
   });
 }
@@ -164,25 +163,25 @@ export function waitingNoticesOfHome(rows: readonly MyHomeRowWire[]): readonly W
   });
 }
 
+/**
+ * 한 공고의 eatbid 값을 몇 번 말할지다. 사업장마다 같으면 한 번이면 되고, 다르면 사업장마다 넣은 값 옆에 짝으로 둔다. 값이 없는 사업장이 섞여도 짝이다 —
+ * 한 번만 쓰면 모든 사업장의 값으로 읽힌다.
+ */
+export type NoticeEatbid =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'one'; readonly rate: string }
+  | { readonly kind: 'each' };
+
+export function eatbidOf(bids: readonly OpenedBid[]): NoticeEatbid {
+  const [first, ...rest] = new Set(bids.map((bid) => bid.eatbidRate));
+  if (rest.length > 0) return { kind: 'each' };
+  return first == null ? { kind: 'none' } : { kind: 'one', rate: first };
+}
+
 /** 결과가 좋은 공고부터, 같으면 개찰이 이른 공고부터다. */
 export function byResultThenTime(left: OpenedNotice, right: OpenedNotice): number {
   return (
     RESULT_ORDER.indexOf(left.result) - RESULT_ORDER.indexOf(right.result) ||
     compareInstants(left.openedAt, right.openedAt)
   );
-}
-
-/**
- * instant 글 둘의 앞뒤다. 확인한 시각은 마이크로초까지 오므로 밀리초로 줄이면 같은 밀리초에 나온 결과를 이미 본 것으로 놓친다. 계약 글은 늘 `Z`로
- * 끝나고 초까지 자리가 같으므로 소수 자리만 맞춰 글로 견준다.
- */
-export function compareInstants(left: string, right: string): number {
-  const [a, b] = [left, right].map((text) =>
-    text
-      .slice(0, -1)
-      .replace(/^([^.]*)$/, '$1.')
-      .padEnd(30, '0')
-  );
-  if (a === undefined || b === undefined || a === b) return 0;
-  return a < b ? -1 : 1;
 }

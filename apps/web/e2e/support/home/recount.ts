@@ -6,7 +6,15 @@
  * - 낙찰은 하한 이상 가운데 가장 낮은 값이다. `rival`은 내 사업장을 뺀 그 값이다.
  * - 놓쳤지만 = 내 값으로는 낙찰받지 못했고 방식 값으로는 낙찰인 공고다. 여러 사업장의 값이 낙찰이면 가장 낮은 값의 금액을 센다.
  */
+import { homeAccountSource } from '../my-home-fixture';
+import type { HomeAccountScene } from './account';
 import { HOME_MONTH, HOME_TODAY, type Method, type SourceAuction, type SourceBid } from './source';
+
+/** 그 계정의 원천 줄이다. */
+export const sourceOf = (count: number, scene: HomeAccountScene = 'usual') =>
+  homeAccountSource({ key: 'recount', count, scene }).auctions;
+export const grouped = (count: number) => count.toLocaleString('ko-KR');
+export const items = (count: number) => `${grouped(count)}건`;
 
 const FIRST_MONTH = '2026-01';
 export type RecountMethod = Method | 'selected';
@@ -107,3 +115,14 @@ export function recountWinners(auctions: readonly SourceAuction[]) {
     .map(([supplierPartyId, count]) => ({ supplierPartyId, count }))
     .toSorted((left, right) => right.count - left.count);
 }
+
+/** 마지막으로 확인한 뒤 결과가 나온 공고 수를 개찰 날마다 센다. */
+export function recountNews(auctions: readonly SourceAuction[], seenThrough: string) {
+  const days = new Map<string, number>();
+  for (const { day, publishedAt } of auctions)
+    if (publishedAt !== null && publishedAt > seenThrough) days.set(day, (days.get(day) ?? 0) + 1);
+  return days;
+}
+
+/** 값의 화면 표기다: 만분의 일 % 정수를 소수 셋으로 반올림한다. */
+export const percent = (rate: number) => `${(Math.round(rate / 10) / 1_000).toFixed(3)}%`;

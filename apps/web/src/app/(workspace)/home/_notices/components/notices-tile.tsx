@@ -7,9 +7,9 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { usePrepareItemCounts, useRecentNotices } from '../hooks/use-recent-notices';
+import { NOTICES_TILE } from '../utils/tile';
 import { NoticesFace } from './notices-face';
 
-const TITLE = '오늘 올라온 공고';
 const NoticesFull = lazyFull(() => import('./notices-full'));
 
 export function NoticesTile() {
@@ -18,10 +18,8 @@ export function NoticesTile() {
   const total = state.kind === 'ready' ? state.value.recent.total : 0;
   return (
     <BoardTile
-      id='notices'
-      title={TITLE}
-      fullTitle={`${TITLE} ${formatCount(total)}`}
-      tone='grey'
+      {...NOTICES_TILE}
+      fullTitle={`${NOTICES_TILE.title} ${formatCount(total)}`}
       onIntent={() => {
         NoticesFull.preload();
         if (total > 0) prepareItemCounts();

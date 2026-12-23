@@ -9,6 +9,7 @@ import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useOpenings } from '../hooks/use-openings';
 import { usePrepareResults } from '../hooks/use-recent-results';
 import { openingsTitle } from '../utils/present-openings';
+import { OPENINGS_TILE } from '../utils/tile';
 import { OpeningsFace } from './openings-face';
 
 const OpeningsFull = lazyFull(() => import('./openings-full'));
@@ -21,10 +22,9 @@ export function OpeningsTile() {
   const title = openingsTitle(view);
   return (
     <BoardTile
-      id='openings'
+      {...OPENINGS_TILE}
       title={title}
       fullTitle={day === null ? title : `${title} ${formatCount(day.total)}`}
-      tone='sky'
       onIntent={() => {
         OpeningsFull.preload();
         if (day?.today === true) prepareResults();

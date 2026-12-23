@@ -4,7 +4,10 @@
  */
 'use client';
 
-import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
+import {
+  valueMethodMissedPageSize,
+  type ValueMethodMissedAuctionWire
+} from '@eatbid/contracts/api/v1/me';
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
@@ -37,7 +40,9 @@ import { namedBid, valueGaps } from '../utils/value-gauge';
 const STICKY_HEAD =
   '[&_[data-slot=table-container]]:overflow-visible [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-1 [&_thead]:bg-panel';
 const WIDE_ONLY = '@max-lg/table:hidden';
-const PAGE = 50;
+/** 휴대폰에서는 개찰일을 학교 아래 줄로 내려 그 폭을 학교 이름에 준다. */
+const NOT_PHONE = '@max-sm/table:hidden';
+const PHONE_ONLY = '@sm/table:hidden';
 
 /** 표 안의 %다. 네 열이 모두 %라 기호는 읽기 도구에만 남기고 그 폭을 학교 이름에 준다. 위의 값 자리가 같은 값을 %와 함께 보인다. */
 function Rate({ text }: { readonly text: string }) {
@@ -93,7 +98,9 @@ function AuctionRow({
       className='relative data-[picked=true]:[&>*]:bg-tile-ground/40'
       data-tile-tone='teal'
     >
-      <TableCell className='h-auto py-1.5'>{openedDay(auction.openedAt)}</TableCell>
+      <TableCell className={cn('h-auto py-1.5', NOT_PHONE)}>
+        {openedDay(auction.openedAt)}
+      </TableCell>
       <TableHead scope='row' className='h-auto w-full max-w-0 py-1.5 text-left'>
         <Button
           variant='ghost'
@@ -105,6 +112,7 @@ function AuctionRow({
           <span className='truncate'>{organizationNameOf(auction.organization.label)}</span>
         </Button>
         <TableCellSub className='truncate whitespace-nowrap'>
+          <span className={PHONE_ONLY}>{openedDay(auction.openedAt)}, </span>
           {auction.bidderCount === null
             ? '참여 수 모름'
             : `${formatCount(auction.bidderCount, '곳')} 참여`}
@@ -186,7 +194,9 @@ export function AuctionsTable({
         <Table density='kit'>
           <TableHeader>
             <TableRow>
-              <TableHead scope='col'>개찰일</TableHead>
+              <TableHead scope='col' className={NOT_PHONE}>
+                개찰일
+              </TableHead>
               <TableHead scope='col' className='text-left'>
                 학교
               </TableHead>
@@ -197,7 +207,7 @@ export function AuctionsTable({
               <TableHead scope='col'>실제 낙찰</TableHead>
               <TableHead scope='col'>내 값</TableHead>
               <TableHead scope='col' className={WIDE_ONLY}>
-                낙찰 금액
+                eatbid 금액
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -214,9 +224,14 @@ export function AuctionsTable({
         </Table>
       </div>
       {more === null ? null : (
-        <div className='flex justify-center pt-3'>
+        <div className='grid justify-items-center gap-2 pt-3'>
+          {more.failed ? (
+            <p role='alert' className='text-label text-ink-2'>
+              공고를 더 불러오지 못했어요. 다시 눌러 주세요
+            </p>
+          ) : null}
           <LoadingButton variant='secondary' loading={more.loading} onClick={more.load}>
-            {formatCount(Math.min(PAGE, rest))} 더 보기
+            {formatCount(Math.min(valueMethodMissedPageSize, rest))} 더 보기
           </LoadingButton>
         </div>
       )}

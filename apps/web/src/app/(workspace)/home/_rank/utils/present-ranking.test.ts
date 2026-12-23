@@ -1,7 +1,7 @@
 import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 import { describe, expect, test } from 'bun:test';
 
-import { rankView } from './present-ranking';
+import { firstCaption, rankView } from './present-ranking';
 
 const firm = (rank: number, auctionCount: number, businessId: string | null = null) => ({
   supplierPartyId: String(7000 + rank),
@@ -30,7 +30,7 @@ describe('낙찰 1위 업체 칸', () => {
       nameOf
     );
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
-    expect(view.first).toEqual({ name: '업체 1', count: 24, mine: false });
+    expect(view.first).toEqual({ name: '업체 1', count: 24, mine: false, tied: false });
     expect(view.rows.map((row) => row.rank)).toEqual([2, 3, 4, 5, 6, 7, 8, 24]);
     expect(view.rows.at(-1)).toMatchObject({
       name: '사업장 2',
@@ -70,6 +70,23 @@ describe('낙찰 1위 업체 칸', () => {
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
     expect(view.first.mine).toBe(true);
     expect(view.rows).toHaveLength(1);
+  });
+
+  test('건수가 같은 업체가 또 있으면 공동 1위라고 말한다', () => {
+    const view = rankView(
+      ranking({
+        top: [firm(1, 5, '1'), firm(1, 5), firm(3, 4)],
+        businesses: [
+          { businessId: '1', rank: 1, auctionCount: 5 }
+        ] as unknown as MyWinnerRankingV1Response['businesses']
+      }),
+      nameOf
+    );
+    if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
+    expect(firstCaption(view.first)).toBe('내 사업장, 공동 1위, 최근 1년 내가 넣은 공고에서 5건');
+    expect(firstCaption({ ...view.first, mine: false, tied: false })).toBe(
+      '최근 1년 내가 넣은 공고에서 5건'
+    );
   });
 
   test('사업장이 없거나 낙찰 기록이 없으면 내 순위가 없다', () => {

@@ -1,6 +1,7 @@
 /**
  * @module 책임: 고른 공고의 하한·낙찰·eatbid·내 값을 가로 자 위의 자리와 이름표로 옮기고, 하한·낙찰값과의 차이 문장에 쓸 숫자를 낸다. eatbid 값은 늘 하한과
- * 낙찰값 사이이므로 위에는 낙찰과 내 값, 아래에는 하한과 eatbid를 두고 이웃한 이름표를 서로 바깥으로 펼쳐 겹치지 않게 한다.
+ * 낙찰값 사이이므로 위에는 낙찰과 내 값, 아래에는 하한과 eatbid를 두고 이웃한 이름표를 서로 바깥으로 펼쳐 겹치지 않게 한다. 내 사업장이 둘 이상 넣은 공고는
+ * 이름표가 서로 겹치므로 자 위에 세우지 않고 한 줄로 늘어놓을 값과 그 차례만 낸다.
  */
 import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
 
@@ -22,16 +23,33 @@ export interface GaugeLabel {
   readonly businessId: string | null;
 }
 
+/** 자 위의 점과 이름표를 부르는 이름이다. 내 값이면 어느 사업장인지 함께 받는다. */
+export type NameOfTone = (tone: GaugeTone, businessId: string | null) => string;
+
+export interface GaugeBid {
+  readonly businessId: string;
+  readonly rate: string;
+  readonly place: number;
+  /** 낙찰값에 가까운 차례다(0이 가장 가깝다). 자리가 모자라면 먼 곳부터 뺀다. */
+  readonly nearness: number;
+}
+
 export interface GaugeTick {
   readonly place: number;
   readonly text: string;
 }
 
+interface GaugeMark {
+  readonly rate: string;
+  readonly place: number;
+}
+
 export interface ValueGauge {
-  readonly floor: number | null;
-  readonly winning: number | null;
-  readonly eatbid: number;
-  readonly mine: readonly { readonly businessId: string; readonly place: number }[];
+  readonly floor: GaugeMark | null;
+  readonly winning: GaugeMark | null;
+  readonly eatbid: GaugeMark;
+  /** 낮은 값부터다. 둘 이상이면 이름표(`labels`)에는 없고 자 위 첫 줄이 이름과 값을 늘어놓는다. */
+  readonly mine: readonly GaugeBid[];
   readonly labels: readonly GaugeLabel[];
   readonly ticks: readonly GaugeTick[];
 }
@@ -63,8 +81,8 @@ export interface NamedBid {
   readonly result: ValueMethodMissedAuctionWire['mine'][number]['result'];
 }
 
-/** 이름을 붙일 내 값 하나다. 사업장이 여럿이면 낙찰값에 가장 가까운 값이 이 공고를 가장 잘 말한다. */
-export function namedBid(auction: ValueMethodMissedAuctionWire): NamedBid | undefined {
+/** 내가 넣은 값을 낙찰값에 가까운 차례로 낸다. 사업장이 여럿이면 가장 가까운 값이 이 공고를 가장 잘 말한다. */
+function nearestBids(auction: ValueMethodMissedAuctionWire): readonly NamedBid[] {
   const target = Number(auction.winning?.rate.value ?? auction.methodValue.rate.value);
   return auction.mine
     .flatMap(({ businessId, value, result }) =>
@@ -74,16 +92,24 @@ export function namedBid(auction: ValueMethodMissedAuctionWire): NamedBid | unde
       (left, right) =>
         Math.abs(Number(left.rate) - target) - Math.abs(Number(right.rate) - target) ||
         compareDecimals(left.rate, right.rate)
-    )[0];
+    );
+}
+
+/** 표 한 칸에 이름을 붙일 내 값 하나다. */
+export function namedBid(auction: ValueMethodMissedAuctionWire): NamedBid | undefined {
+  return nearestBids(auction)[0];
+}
+
+/** 한 줄로 길게 쓰는 이름표가 자 끝에서 안쪽으로 펼쳐지게 한다. */
+function inwardSide(place: number): GaugeSide {
+  return place < 0.3 ? 'right' : place > 0.7 ? 'left' : 'center';
 }
 
 export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
   const floorRate = auction.floor?.rate.value ?? null;
   const winningRate = auction.winning?.rate.value ?? null;
   const eatbidRate = auction.methodValue.rate.value;
-  const bids = auction.mine.flatMap((bid) =>
-    bid.value === null ? [] : [{ businessId: bid.businessId, rate: bid.value.rate.value }]
-  );
+  const bids = nearestBids(auction);
   const market = [floorRate, winningRate, eatbidRate].filter((rate) => rate !== null).map(Number);
   const mine = bids.map((bid) => Number(bid.rate));
   const low = Math.max(Math.min(...market, ...mine), Math.min(...market) - FAR);
@@ -92,14 +118,14 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
   const placeOf = (rate: string) => Math.min(1, Math.max(0, (Number(rate) - low) / span));
 
   const labels: GaugeLabel[] = [];
-  const named = namedBid(auction);
+  const named = bids.length === 1 ? bids[0] : undefined;
   if (winningRate !== null) {
     const winning = placeOf(winningRate);
     if (named === undefined) {
       labels.push({
         tone: 'winning',
         place: winning,
-        side: 'center',
+        side: bids.length === 0 ? 'center' : inwardSide(winning),
         gap: null,
         rate: winningRate,
         businessId: null
@@ -158,10 +184,17 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
     );
   }
   return {
-    floor: floorRate === null ? null : placeOf(floorRate),
-    winning: winningRate === null ? null : placeOf(winningRate),
-    eatbid,
-    mine: bids.map((bid) => ({ businessId: bid.businessId, place: placeOf(bid.rate) })),
+    floor: floorRate === null ? null : { rate: floorRate, place: placeOf(floorRate) },
+    winning: winningRate === null ? null : { rate: winningRate, place: placeOf(winningRate) },
+    eatbid: { rate: eatbidRate, place: eatbid },
+    mine: bids
+      .map(({ businessId, rate }, nearness) => ({
+        businessId,
+        rate,
+        nearness,
+        place: placeOf(rate)
+      }))
+      .toSorted((left, right) => compareDecimals(left.rate, right.rate)),
     labels,
     ticks: ticksOf(low, span)
   };

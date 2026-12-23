@@ -2,7 +2,14 @@ import type { MyValueMethodWinsV1Response } from '@eatbid/contracts/api/v1/me';
 import { describe, expect, test } from 'bun:test';
 
 import { homeResponse, replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
-import { methodRows, missedMonthBars, missedView, pairBars, pairDigits } from './present-methods';
+import {
+  countedFrom,
+  methodRows,
+  missedMonthBars,
+  missedView,
+  pairBars,
+  pairDigits
+} from './present-methods';
 
 const wins = {
   kind: 'counted' as const,
@@ -52,10 +59,19 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
     expect(pairDigits([])).toBe(1);
   });
 
-  test('견줄 공고가 없으면 넣은 공고가 없는 칸이 된다', () => {
-    expect(missedView(homeResponse()).kind).toBe('no-entries');
+  test('넣은 공고가 없는 계정과, 넣었지만 견줄 eatbid 값이 없는 계정을 나눈다', () => {
+    const never = [{ businessId: '1', linked: false, extensionConnectedAt: null }];
+    expect(missedView(homeResponse({ businesses: never })).kind).toBe('no-entries');
+    expect(missedView(homeResponse()).kind).toBe('no-values');
     expect(missedView(homeResponse({ businesses: [] })).kind).toBe('no-business');
     expect(missedView(homeResponse({ replayWins: wins })).kind).toBe('counted');
+  });
+
+  test('어디서 셌는지는 첫 달과 고른 방식의 이름, 그 방식 값이 있던 공고 수로 말한다', () => {
+    expect(countedFrom('2026-01', 'k2', replayFigures({ compared: 4951 }))).toEqual({
+      full: '2026년 1월부터 내가 넣은 공고 중 eatbid K2 값이 있는 4,951건 기준이에요',
+      short: '2026년 1월부터 내가 넣은 공고 4,951건 기준이에요'
+    });
   });
 
   test('표의 첫 줄은 내가 넣은 값의 실제 결과이고 방식마다 견준 공고 수가 다르다', () => {

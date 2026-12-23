@@ -11,20 +11,40 @@
     flex-direction: column;
     gap: 0.25rem;
   }
+  /* 좁은 화면에서 제목 아래 한 줄이 오른쪽 위 `✕` 밑으로 들어가지 않는다. */
+  [data-slot='counted-short'] {
+    padding-right: 2.25rem;
+  }
   [data-slot='pair-bars'] > [data-slot='tile-legend'] {
     margin-top: 0;
+  }
+  [data-slot='method-table'] {
+    flex-shrink: 0;
   }
   [data-slot='pair-stack'],
   [data-slot='method-note'],
   [data-slot='how-counted'] {
     display: none;
   }
-  @container tile-side (height >= 16rem) {
-    [data-slot='how-counted'] {
-      display: inline;
+  /* 휴대폰보다 낮은 창(크롬을 크게 확대한 노트북)에서는 표만 스크롤한다. */
+  @container tile-side (height < 16rem) {
+    [data-slot='method-table'] {
+      min-height: 0;
+      flex-shrink: 1;
+      margin-bottom: -0.75rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
   }
-  @container tile-side (height >= 20rem) {
+  @container tile-side (height >= 16rem) {
+    [data-slot='counted-short'] {
+      display: none;
+    }
+    [data-slot='how-counted'] {
+      display: block;
+    }
+  }
+  @container tile-side (height >= 22rem) {
     [data-slot='pair-bars'] {
       display: flex;
     }
@@ -46,6 +66,18 @@
       flex-direction: column-reverse;
       align-items: flex-end;
       gap: 0.125rem;
+    }
+  }
+  /* 방식마다 설명이 서지만 막대 자리가 모자란 높이(노트북)다. 큰 숫자를 조금 줄여 막대에 준다. */
+  @container tile-side (28.5rem <= height < 34rem) {
+    [data-slot='missed-total'] [data-slot='tile-number'] {
+      font-size: 3.25rem;
+    }
+  }
+  /* 자리가 아주 높으면(넓은 모니터) 막대가 남은 높이를 다 써 아래가 비지 않는다. */
+  @container tile-side (height >= 46rem) {
+    [data-slot='pair-bars'] {
+      max-height: none;
     }
   }
   /* 두 숫자가 막대 둘의 폭에 나란히 들지 못하면 막대 위에 두 줄로 쌓는다. 붙어 서면 `24`와 `27`이 `2427`로 읽힌다. */

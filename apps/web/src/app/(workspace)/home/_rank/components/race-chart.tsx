@@ -83,7 +83,7 @@ function EndPoint({ line, x }: { readonly line: RaceLine; readonly x: number }) 
       <span
         className={cn(
           'absolute max-w-44 -translate-y-[calc(100%+0.5rem)] truncate text-control font-bold tabular-nums',
-          x > 50 && '-translate-x-full'
+          x > 50 ? '-ml-2.5 -translate-x-full' : 'ml-2.5'
         )}
         style={place}
       >

@@ -7,59 +7,97 @@ import { useState } from 'react';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
+import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
+import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useMonthDays } from '../hooks/use-month-days';
 import { useSeenResults } from '../hooks/use-seen-results';
 import { calendarMonth } from '../utils/calendar';
-import { landingDay } from '../utils/month-results';
-import { figuresOfDay, firstDay } from '../utils/result-days';
+import { landingDay, type MonthDays } from '../utils/month-results';
+import type { NewResults } from '../utils/new-results';
+import { figuresOfDay, firstLanding, type Landing } from '../utils/result-days';
 import { DaySheet } from './day-sheet';
 import { MonthCalendar } from './month-calendar';
 import { MonthStepper } from './month-stepper';
+import { MonthSummary } from './month-summary';
 import { SheetRowsSkeleton } from './sheet-rows-skeleton';
 
-export default function ResultsFull({ home }: { readonly home: MyHomeV2Response }) {
+export default function ResultsFull({
+  home,
+  refreshing
+}: {
+  readonly home: MyHomeV2Response;
+  readonly refreshing: boolean;
+}) {
   const fresh = useSeenResults(home);
-  const [month, setMonth] = useState(home.month);
-  const [picked, setPicked] = useState(() => firstDay(home, fresh));
+  const [picked, setPicked] = useState(() => firstLanding(home, fresh));
+  const { month } = picked;
   const { state, prepare } = useMonthDays(home, month);
   const days = state.kind === 'ready' ? state.value : [];
-  const day = picked !== null && figuresOfDay(days, picked) !== null ? picked : landingDay(days);
-  const figures = day === null ? null : figuresOfDay(days, day);
+  const day =
+    picked.day !== null && figuresOfDay(days, picked.day) !== null ? picked.day : landingDay(days);
   return (
     <TileFull>
-      <TileSide>
-        <MonthStepper
-          month={month}
-          thisMonth={home.month}
-          onIntent={prepare}
-          onMove={(next) => {
-            setMonth(next);
-            setPicked(null);
-          }}
-        />
-        <MonthCalendar
-          calendar={calendarMonth(month, days)}
-          loading={state.kind === 'pending'}
-          picked={day}
-          onPick={setPicked}
-        />
-      </TileSide>
-      {state.kind === 'pending' ? (
+      <Refreshing active={refreshing}>
+        <TileSide>
+          <div className='flex shrink-0 items-center justify-between gap-3'>
+            <MonthStepper
+              month={month}
+              thisMonth={home.month}
+              onIntent={prepare}
+              onMove={(next) => setPicked({ month: next, day: null })}
+            />
+            {state.kind === 'ready' ? (
+              <MonthSummary month={month} days={days} fresh={fresh} />
+            ) : null}
+          </div>
+          <MonthCalendar
+            calendar={calendarMonth(month, days)}
+            loading={state.kind === 'pending'}
+            picked={day}
+            fresh={fresh}
+            onPick={(next) => setPicked({ month, day: next })}
+          />
+        </TileSide>
+        <ResultsSheet state={state} picked={{ month, day }} home={home} fresh={fresh} />
+      </Refreshing>
+    </TileFull>
+  );
+}
+
+function ResultsSheet({
+  state,
+  picked: { month, day },
+  home,
+  fresh
+}: {
+  readonly state: ReadState<MonthDays>;
+  readonly picked: Landing;
+  readonly home: MyHomeV2Response;
+  readonly fresh: NewResults | null;
+}) {
+  switch (state.kind) {
+    case 'pending':
+      return (
         <TileSheet title={monthTitle(month)}>
           <SheetRowsSkeleton />
         </TileSheet>
-      ) : state.kind === 'failed' ? (
+      );
+    case 'failed':
+      return (
         <TileSheet title={monthTitle(month)}>
           <ReadFailure subject='이 달의 결과' onRetry={state.retry} />
         </TileSheet>
-      ) : day === null || figures === null ? (
-        <TileSheet title={monthTitle(month)} description='이 달에는 넣은 공고가 없어요'>
-          {null}
-        </TileSheet>
-      ) : (
-        <DaySheet key={day} home={home} day={day} figures={figures} fresh={fresh} />
-      )}
-    </TileFull>
-  );
+      );
+    case 'ready': {
+      const figures = day === null ? null : figuresOfDay(state.value, day);
+      if (day === null || figures === null)
+        return (
+          <TileSheet title={monthTitle(month)} description='이 달에는 넣은 공고가 없어요'>
+            {null}
+          </TileSheet>
+        );
+      return <DaySheet key={day} home={home} day={day} figures={figures} fresh={fresh} />;
+    }
+  }
 }

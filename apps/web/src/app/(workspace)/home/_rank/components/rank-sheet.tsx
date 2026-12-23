@@ -2,9 +2,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 
 import { buildFirmRoute } from '@/routing/firm';
-import { buildResultsRoute } from '@/routing/results';
 import { cn } from '@/shared/lib/cn';
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { Button, buttonVariants } from '@/shared/ui/button';
@@ -14,10 +14,14 @@ import { m, type Transition } from '@/shared/ui/motion';
 
 import { useHomeScope } from '@/app/(workspace)/home/_hooks/use-home-scope';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
-import type { OwnRanks, RaceBar } from '../utils/present-race';
+import type { OwnRank, OwnRanks, RaceBar } from '../utils/present-race';
 
 /** 달을 넘기면 앞지른 업체가 제자리로 올라간다. */
 const MOVE: Transition = { layout: { type: 'tween', duration: 0.62, ease: [0.25, 0.95, 0.25, 1] } };
+
+function reveal(list: HTMLElement | null) {
+  list?.scrollIntoView({ block: 'nearest' });
+}
 
 export function RankSheet({
   month,
@@ -33,12 +37,13 @@ export function RankSheet({
   readonly own: OwnRanks;
 }) {
   const chosen = bars.find((bar) => bar.supplierPartyId === picked);
+  const [opened, setOpened] = useState(false);
   return (
     <TileSheet
       title={`${monthTitle(month)}까지 누적`}
       description={
         <>
-          <p>업체를 누르면 선이 진해져요</p>
+          <p>업체를 누르면 선이 굵게 표시돼요</p>
           <FirmLink chosen={chosen} />
         </>
       }
@@ -46,7 +51,7 @@ export function RankSheet({
       {/* 열 줄과 내 사업장 줄이 판 하나에 함께 들어온다. 아주 낮은 판에서만 스크롤한다. */}
       <div className='flex h-full min-h-88 flex-col gap-3 px-2.5'>
         {bars.length === 0 ? (
-          <p className='py-6 text-control text-ink-3'>이때까지 낙찰된 공고가 없어요</p>
+          <p className='py-6 text-control text-ink-3'>아직 낙찰된 공고가 없어요</p>
         ) : (
           <ol
             data-tile-tone='amber'
@@ -65,8 +70,43 @@ export function RankSheet({
             ))}
           </ol>
         )}
-        <OwnRankList own={own} />
+        {own.first.length === 0 ? null : (
+          <ul
+            aria-label='내 사업장 순위'
+            className={cn(OWN_LIST, 'shrink-0 border-t border-line pt-1.5 text-label')}
+          >
+            {own.first.map((each) => (
+              <OwnLine key={each.businessId} own={each} />
+            ))}
+            {own.rest.length === 0 ? null : (
+              <li>
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  className='-ml-2 gap-1 px-2 text-ink-2 aria-expanded:[&_svg]:rotate-180'
+                  aria-expanded={opened}
+                  onClick={() => setOpened(!opened)}
+                >
+                  {opened ? '접기' : `내 사업장 ${formatCount(own.rest.length, '곳')} 더 보기`}
+                  <Icons.chevronDown aria-hidden />
+                </Button>
+              </li>
+            )}
+          </ul>
+        )}
       </div>
+      {/* 위 열 줄의 높이를 건드리지 않게 그 아래에 잇고, 나온 줄이 보이도록 판을 내린다. */}
+      {opened && own.rest.length > 0 ? (
+        <ul
+          ref={reveal}
+          aria-label='나머지 내 사업장 순위'
+          className={cn(OWN_LIST, 'px-2.5 text-label')}
+        >
+          {own.rest.map((each) => (
+            <OwnLine key={each.businessId} own={each} />
+          ))}
+        </ul>
+      ) : null}
     </TileSheet>
   );
 }
@@ -139,33 +179,16 @@ function RankLine({
   );
 }
 
-function OwnRankList({ own: { shown, hidden } }: { readonly own: OwnRanks }) {
-  if (shown.length === 0) return null;
+const OWN_LIST = 'flex flex-wrap items-center gap-x-7';
+
+function OwnLine({ own: { name, rank, count } }: { readonly own: OwnRank }) {
   return (
-    <ul
-      aria-label='내 사업장 순위'
-      className='flex shrink-0 flex-wrap gap-x-7 gap-y-1 border-t border-line pt-2.5 text-label'
-    >
-      {shown.map(({ businessId, name, rank, count }) => (
-        <li key={businessId} className='flex min-w-0 items-baseline gap-1.5'>
-          <span className='truncate font-semibold text-brand-strong'>{name}</span>
-          {rank === null ? null : (
-            <b className='text-subhead font-bold text-brand-strong tabular-nums'>{rank}위</b>
-          )}
-          <span className='text-ink-3 tabular-nums'>{formatCount(count)}</span>
-        </li>
-      ))}
-      {hidden === 0 ? null : (
-        <li>
-          <Link
-            href={buildResultsRoute({ businessId: null })}
-            className='inline-flex items-center rounded-focus text-ink-2 underline-offset-4 hover:underline'
-          >
-            내 사업장 {formatCount(hidden, '곳')} 더 보기
-            <Icons.chevronRight aria-hidden className='size-3.5' />
-          </Link>
-        </li>
+    <li className='flex h-8 min-w-0 items-center gap-1.5'>
+      <span className='truncate font-semibold text-brand-strong'>{name}</span>
+      {rank === null ? null : (
+        <b className='text-subhead font-bold text-brand-strong tabular-nums'>{rank}위</b>
       )}
-    </ul>
+      <span className='text-ink-3 tabular-nums'>{formatCount(count)}</span>
+    </li>
   );
 }

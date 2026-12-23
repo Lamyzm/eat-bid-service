@@ -2,16 +2,19 @@ import { myHomeV2ResponseSchema } from '@eatbid/contracts/api/v2/me';
 import { describe, expect, test } from 'bun:test';
 
 import { homeResponse, openedRow, value, waitingRow } from '../__fixtures__/home';
-import {
-  byResultThenTime,
-  compareInstants,
-  openedNoticesOfHome,
-  waitingNoticesOfHome
-} from './notices';
+import { byResultThenTime, eatbidOf, openedNoticesOfHome, waitingNoticesOfHome } from './notices';
 
 const own = (rate: string | null) => ({
   own: rate === null ? null : { value: value(rate), belowFloor: false, won: false }
 });
+
+const bidsWith = (...rates: readonly (string | null)[]) =>
+  rates.map((eatbidRate, index) => ({
+    businessId: String(index),
+    rate: null,
+    won: false,
+    eatbidRate
+  }));
 
 describe('공고×사업장 줄을 공고로 묶음', () => {
   test('시험 자료는 홈 계약을 지킨다', () => {
@@ -57,16 +60,39 @@ describe('공고×사업장 줄을 공고로 묶음', () => {
     expect(notice?.bids.map((bid) => bid.businessId)).toEqual(['3', '2', '1']);
   });
 
-  test('같은 eatbid 값은 하나로 줄이고 값이 없는 줄은 뺀다', () => {
+  test('eatbid 값은 그 사업장이 넣은 값과 짝으로 남고, 값이 없던 사업장은 비워 둔다', () => {
     const [notice] = openedNoticesOfHome([
-      openedRow({ businessId: '1' }),
-      openedRow({ businessId: '2' }),
+      openedRow({ businessId: '1', state: own('90.3000') }),
+      openedRow({
+        businessId: '2',
+        state: {
+          ...own('90.1000'),
+          replay: {
+            state: 'value',
+            value: value('89.7000'),
+            modelId: 'k2',
+            won: false,
+            inSample: false
+          }
+        }
+      }),
       openedRow({
         businessId: '3',
-        state: { replay: { state: 'none', reason: 'not-computed' } }
+        state: { ...own('90.2000'), replay: { state: 'none', reason: 'not-computed' } }
       })
     ]);
-    expect(notice?.eatbidRates).toEqual(['89.4000']);
+    expect(notice?.bids).toEqual([
+      { businessId: '2', rate: '90.1000', won: false, eatbidRate: '89.7000' },
+      { businessId: '3', rate: '90.2000', won: false, eatbidRate: null },
+      { businessId: '1', rate: '90.3000', won: false, eatbidRate: '89.4000' }
+    ]);
+  });
+
+  test('eatbid 값은 사업장마다 같으면 한 번, 다르거나 빠진 곳이 있으면 사업장마다 말한다', () => {
+    expect(eatbidOf(bidsWith('89.7000', '89.7000'))).toEqual({ kind: 'one', rate: '89.7000' });
+    expect(eatbidOf(bidsWith('89.7000', '89.8000')).kind).toBe('each');
+    expect(eatbidOf(bidsWith('89.7000', null)).kind).toBe('each');
+    expect(eatbidOf(bidsWith(null, null)).kind).toBe('none');
   });
 
   test('개찰한 줄이 하나라도 있는 공고는 기다리는 공고로 세지 않는다', () => {
@@ -87,19 +113,15 @@ describe('공고×사업장 줄을 공고로 묶음', () => {
       openedRow({ auctionId: '1', state: { result: 'below-floor' } }),
       openedRow({ auctionId: '2', openedAt: '2026-11-23T02:00:00Z', state: { result: 'won' } }),
       openedRow({ auctionId: '3', openedAt: '2026-11-23T01:00:00Z', state: { result: 'won' } }),
-      openedRow({ auctionId: '4', state: { result: 'roster-pending' } })
+      openedRow({ auctionId: '4', state: { result: 'unknown' } }),
+      openedRow({ auctionId: '5', state: { result: 'roster-pending' } })
     ]);
     expect(notices.toSorted(byResultThenTime).map((notice) => notice.auctionId)).toEqual([
       '3',
       '2',
       '1',
+      '5',
       '4'
     ]);
-  });
-
-  test('시각은 마이크로초까지 견주고 소수가 없는 글과도 견준다', () => {
-    expect(compareInstants('2026-11-23T01:00:00.000001Z', '2026-11-23T01:00:00Z')).toBe(1);
-    expect(compareInstants('2026-11-23T01:00:00Z', '2026-11-23T01:00:00.000Z')).toBe(0);
-    expect(compareInstants('2026-11-23T01:00:00.1Z', '2026-11-23T01:00:00.12Z')).toBe(-1);
   });
 });

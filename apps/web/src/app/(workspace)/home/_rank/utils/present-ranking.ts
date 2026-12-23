@@ -4,6 +4,8 @@
  */
 import type { MyWinnerRankingV1Response, WinnerRankWire } from '@eatbid/contracts/api/v1/me';
 
+import { formatCount } from '@/shared/lib/number-format';
+
 import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 
 export interface RankRow {
@@ -20,7 +22,13 @@ export interface RankRow {
 
 export interface RankedView {
   readonly kind: 'ranked';
-  readonly first: { readonly name: string; readonly count: number; readonly mine: boolean };
+  readonly first: {
+    readonly name: string;
+    readonly count: number;
+    readonly mine: boolean;
+    /** 건수가 같은 업체가 더 있다. 앞에 세운 이름 하나만 1위로 읽히지 않게 말한다. */
+    readonly tied: boolean;
+  };
   /** 2위부터 순위 차례다. 내 사업장이 이보다 뒤에 있으면 맨 끝에 붙는다. */
   readonly rows: readonly RankRow[];
 }
@@ -75,8 +83,17 @@ export function rankView(
     first: {
       name: firmNameOf(first.name),
       count: first.auctionCount,
-      mine: first.businessId !== null
+      mine: first.businessId !== null,
+      tied: others.some((entry) => entry.rank === first.rank)
     },
     rows: [...rows, ...outside]
   };
+}
+
+/** 1위 이름 아래의 한 줄이다: `공동 1위, 최근 1년 내가 넣은 공고에서 697건`. */
+export function firstCaption({ mine, tied, count }: RankedView['first']): string {
+  const where = `최근 1년 내가 넣은 공고에서 ${formatCount(count)}`;
+  return [mine ? '내 사업장' : null, tied ? '공동 1위' : null, where]
+    .filter((part) => part !== null)
+    .join(', ');
 }

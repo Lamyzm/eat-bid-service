@@ -177,7 +177,7 @@ const server = createServer(async (request, response) => {
     const value = url.pathname === "/login" ? `${COOKIE}=1; Path=/; HttpOnly; SameSite=Lax` : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
     return void response.writeHead(200, { "set-cookie": value, "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
   }
-  if (url.pathname === "/" || url.pathname === "/setup" || url.pathname === "/work" || /^\/auctions\/[1-9][0-9]*$/u.test(url.pathname)) {
+  if (url.pathname === "/" || url.pathname === "/setup" || url.pathname === "/account" || url.pathname === "/work" || /^\/auctions\/[1-9][0-9]*$/u.test(url.pathname)) {
     return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
   }
 

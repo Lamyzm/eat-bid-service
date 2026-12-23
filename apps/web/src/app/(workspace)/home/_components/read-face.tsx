@@ -5,6 +5,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { FaceSkeleton } from '@/shared/ui/expand-board/tile-skeleton';
 
 import type { ReadState } from '../_utils/read-state';
+import { Refreshing } from './refreshing';
 
 export function ReadFace<Value>({
   state,
@@ -24,6 +25,6 @@ export function ReadFace<Value>({
         </div>
       );
     case 'ready':
-      return children(state.value);
+      return <Refreshing active={state.refreshing}>{children(state.value)}</Refreshing>;
   }
 }

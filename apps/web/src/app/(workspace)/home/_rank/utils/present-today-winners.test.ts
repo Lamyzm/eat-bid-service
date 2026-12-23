@@ -20,15 +20,15 @@ describe('오늘 전국 낙찰 1위 칸', () => {
       })
     );
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
-    expect(view.first).toEqual({ name: '가나푸드', count: 8 });
-    expect(view.results).toBe(340);
+    expect(view.first).toBe('가나푸드');
+    expect(view.caption).toBe('개찰 결과 340건 중 8건 낙찰');
     expect(view.rows.map(({ rank, name, share }) => [rank, name, share])).toEqual([
       [2, '해들푸드', 0.5],
       [2, '이름 없는 업체', 0.5]
     ]);
   });
 
-  test('1위가 여럿이면 큰 이름의 업체도 막대에 함께 둔다', () => {
+  test('건수가 같은 1위가 또 있으면 공동 1위라고 말한다', () => {
     const view = todayWinnersView(
       read({
         results: 340,
@@ -41,8 +41,8 @@ describe('오늘 전국 낙찰 1위 칸', () => {
       })
     );
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
+    expect(view.caption).toBe('공동 1위, 개찰 결과 340건 중 8건 낙찰');
     expect(view.rows.map(({ rank, name, share }) => [rank, name, share])).toEqual([
-      [1, '가나푸드', 1],
       [1, '해들푸드', 1],
       [3, '다라유통', 0.5]
     ]);

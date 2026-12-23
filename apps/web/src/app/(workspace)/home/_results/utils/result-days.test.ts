@@ -2,7 +2,8 @@ import type { MyHomeRowWire } from '@eatbid/contracts/api/v2/me';
 import { describe, expect, test } from 'bun:test';
 
 import { figures, homeResponse, openedRow } from '@/app/(workspace)/home/__fixtures__/home';
-import { figuresOfDay, firstDay, noticesInHome } from './result-days';
+import type { NewResults } from './new-results';
+import { figuresOfDay, firstLanding, noticesInHome } from './result-days';
 
 function month(rows: readonly MyHomeRowWire[], days: Readonly<Record<string, number>>) {
   return homeResponse({
@@ -22,6 +23,14 @@ function month(rows: readonly MyHomeRowWire[], days: Readonly<Record<string, num
 const row = (auctionId: string, openedAt: string, publishedAt: string | null = null) =>
   openedRow({ auctionId, openedAt, state: { publishedAt } });
 
+const freshOn = (...days: readonly string[]): NewResults => ({
+  count: days.length,
+  latestPublishedAt: '2026-11-23T01:30:00Z',
+  auctionIds: new Set(),
+  days: new Map(days.map((day) => [day, 1])),
+  complete: true
+});
+
 describe('펼친 달력이 처음 고르는 날과 그날의 줄', () => {
   const rows = [
     row('1', '2026-11-20T01:00:00Z'),
@@ -29,13 +38,22 @@ describe('펼친 달력이 처음 고르는 날과 그날의 줄', () => {
     row('3', '2026-11-23T01:00:00Z')
   ];
 
-  test('새 결과가 있으면 그날, 없으면 오늘, 오늘 개찰이 없으면 가장 늦은 낙찰 날이다', () => {
+  test('새 결과가 있으면 가장 늦은 그날, 없으면 오늘, 오늘 개찰이 없으면 가장 늦은 낙찰 날이다', () => {
     const home = month(rows, { '2026-11-20': 1, '2026-11-22': 1, '2026-11-23': 1 });
-    const fresh = { count: 1, seenThrough: '2026-11-21T00:00:00Z' } as never;
-    expect(firstDay(home, fresh)).toBe('2026-11-22');
-    expect(firstDay(home, null)).toBe('2026-11-23');
-    expect(firstDay(month(rows, { '2026-11-20': 1, '2026-11-22': 1 }), null)).toBe('2026-11-20');
-    expect(firstDay(homeResponse(), null)).toBeNull();
+    expect(firstLanding(home, freshOn('2026-11-22', '2026-11-20')).day).toBe('2026-11-22');
+    expect(firstLanding(home, null).day).toBe('2026-11-23');
+    expect(firstLanding(month(rows, { '2026-11-20': 1, '2026-11-22': 1 }), null).day).toBe(
+      '2026-11-20'
+    );
+    expect(firstLanding(homeResponse(), null)).toEqual({ month: '2026-11', day: null });
+  });
+
+  test('새 결과가 지난달에만 있으면 지난달을 연다', () => {
+    const home = month(rows, { '2026-11-23': 1 });
+    expect(firstLanding(home, freshOn('2026-10-30', '2026-10-28'))).toEqual({
+      month: '2026-10',
+      day: '2026-10-30'
+    });
   });
 
   test('홈 응답에 그날 줄이 다 있으면 그대로 쓰고, 상한에서 잘렸으면 모자란 목록을 보이지 않는다', () => {

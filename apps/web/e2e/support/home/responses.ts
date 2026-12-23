@@ -39,6 +39,8 @@ const MONTHS = Array.from(
 export interface HomeInput {
   readonly auctions: readonly SourceAuction[];
   readonly businesses: readonly { readonly businessId: string; readonly supplierPartyId: string }[];
+  /** 사업장을 eaT 명단에서 찾았는가다. */
+  readonly linked: boolean;
   readonly nameOf: NameOf;
 }
 
@@ -133,7 +135,7 @@ export function homeResponse(
     month: HOME_MONTH,
     businesses: input.businesses.map(({ businessId }) => ({
       businessId,
-      linked: true,
+      linked: input.linked,
       extensionConnectedAt: input.connected ? '2026-12-01T01:00:00Z' : null
     })),
     situation: situationOf({ ...input, auctions: input.all }),
@@ -204,7 +206,7 @@ export function rankingResponse(input: HomeInput & { readonly cumulative: boolea
       const found = all.find((entry) => entry.supplierPartyId === supplierPartyId);
       return {
         businessId,
-        linked: true,
+        linked: input.linked,
         rank: found?.rank ?? null,
         auctionCount: found?.auctionCount ?? 0
       };
@@ -316,7 +318,7 @@ export function monthResponse(input: HomeInput & { readonly month: string }) {
     // 홈은 사업장마다의 숫자를 읽지 않는다. 계약이 요구해 계정 숫자를 그대로 싣는다.
     businesses: input.businesses.map(({ businessId }) => ({
       businessId,
-      linked: true,
+      linked: input.linked,
       ...periods
     })),
     meta: {
@@ -344,7 +346,7 @@ export function dayResponse(
     month: input.day.slice(0, 7),
     months: [],
     pass: { state: 'outside-pass' },
-    businesses: input.businesses.map(({ businessId }) => ({ businessId, linked: true })),
+    businesses: input.businesses.map(({ businessId }) => ({ businessId, linked: input.linked })),
     summary: {
       total: figures.entered,
       won: figures.won,

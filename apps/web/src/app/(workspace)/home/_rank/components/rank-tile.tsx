@@ -12,6 +12,7 @@ import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-busine
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { usePrepareRace, useRanking } from '../hooks/use-ranking';
 import { rankView, type RankedView } from '../utils/present-ranking';
+import { RANK_TILE } from '../utils/tile';
 import { RankFace } from './rank-face';
 import { TodayWinnersTile } from './today-winners-tile';
 
@@ -35,10 +36,8 @@ function MyRankTile({ state }: { readonly state: ReadState<RankedView> }) {
   const ranked = state.kind === 'ready';
   return (
     <BoardTile
-      id='rank'
-      title='낙찰 1위 업체'
+      {...RANK_TILE}
       fullTitle='가장 많이 낙찰받은 업체'
-      tone='amber'
       onIntent={() => {
         RankFull.preload();
         if (ranked) prepare();

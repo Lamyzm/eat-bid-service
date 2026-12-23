@@ -8,7 +8,7 @@ import { monthNumber, monthTitle, shiftMonth } from '@/app/(workspace)/home/_uti
 
 const MONTHS = 12;
 const STEP =
-  'size-11 rounded-full bg-panel text-ink-1 hover:bg-press focus-visible:outline-tile-ink disabled:opacity-35';
+  'size-11 max-lg:size-9 rounded-full bg-panel text-ink-1 hover:bg-press focus-visible:outline-tile-ink disabled:opacity-35';
 
 export function MonthStepper({
   month,

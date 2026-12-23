@@ -7,6 +7,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import { useRace } from '../hooks/use-race';
@@ -40,11 +41,17 @@ export default function RankFull() {
         </TileFull>
       );
     case 'ready':
-      return <RaceBoard ranking={state.value} />;
+      return <RaceBoard ranking={state.value} refreshing={state.refreshing} />;
   }
 }
 
-function RaceBoard({ ranking: { response, cumulative } }: { readonly ranking: RaceRanking }) {
+function RaceBoard({
+  ranking: { response, cumulative },
+  refreshing
+}: {
+  readonly ranking: RaceRanking;
+  readonly refreshing: boolean;
+}) {
   const { businesses } = useHomeBusinesses();
   const race = useRace(cumulative.months.length);
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -59,19 +66,26 @@ function RaceBoard({ ranking: { response, cumulative } }: { readonly ranking: Ra
     [businesses]
   );
   const months = cumulative.months.map((entry) => entry.month);
+  const lines = raceLines(cumulative, race.at, picked, mine);
   return (
     <TileFull>
-      <TileSide description={`${monthTitle(response.fromMonth)}부터 내가 넣은 공고에서 셌어요`}>
-        <RaceChart months={months.length} lines={raceLines(cumulative, race.at, picked, mine)} />
-        <RaceControls months={months} race={race} />
-      </TileSide>
-      <RankSheet
-        month={months[race.at] ?? response.throughMonth}
-        bars={raceBars(cumulative, race.at)}
-        picked={picked}
-        onPick={setPickedId}
-        own={ownRanks(cumulative, race.at, response.businesses, businesses)}
-      />
+      <Refreshing active={refreshing}>
+        <TileSide description={`${monthTitle(response.fromMonth)}부터 내가 넣은 공고 기준이에요`}>
+          <RaceChart months={months.length} lines={lines} />
+          <RaceControls
+            months={months}
+            race={race}
+            hasMine={lines.some((line) => line.role === 'mine')}
+          />
+        </TileSide>
+        <RankSheet
+          month={months[race.at] ?? response.throughMonth}
+          bars={raceBars(cumulative, race.at)}
+          picked={picked}
+          onPick={setPickedId}
+          own={ownRanks(cumulative, race.at, response.businesses, businesses)}
+        />
+      </Refreshing>
     </TileFull>
   );
 }

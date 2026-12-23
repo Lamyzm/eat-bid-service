@@ -8,6 +8,7 @@ import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
 import { usePrepareMethod } from '../hooks/use-methods';
 import { missedView } from '../utils/present-methods';
+import { MISSED_TILE } from '../utils/tile';
 import { MissedFace } from './missed-face';
 
 const MissedFull = lazyFull(() => import('./missed-full'));
@@ -18,10 +19,8 @@ export function MissedTile() {
   const view = state.kind === 'ready' ? missedView(state.value) : null;
   return (
     <BoardTile
-      id='missed'
-      title='놓쳤지만 eatbid면 낙찰'
+      {...MISSED_TILE}
       fullTitle='놓쳤지만 eatbid 값이었다면 낙찰'
-      tone='teal'
       onIntent={() => {
         MissedFull.preload();
         if (view?.kind === 'counted') prepare('selected');

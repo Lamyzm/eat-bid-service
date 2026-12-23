@@ -10,6 +10,7 @@ import { TileSheet } from '@/shared/ui/expand-board/tile-full';
 import { OpenedNoticeRow } from '@/app/(workspace)/home/_components/opened-notice-row';
 import { ValueTrackLegend } from '@/app/(workspace)/home/_components/value-track';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
+import type { WaitingNotice } from '@/app/(workspace)/home/_utils/notices';
 import { waitingColumns, type HourNote, type HourSheet as Sheet } from '../utils/hour-sheet';
 import { Countdown } from './countdown';
 import { WaitingList } from './waiting-list';
@@ -46,15 +47,24 @@ export function HourSheet({ sheet, asOf }: { readonly sheet: Sheet; readonly asO
               ))}
             </ul>
           )}
-          {waiting.length === 0 ? null : columns === null ? (
-            <WaitingList notices={waiting} />
-          ) : (
-            <WaitingTable notices={waiting} columns={columns} />
-          )}
+          <WaitingNotices notices={waiting} columns={columns} />
         </section>
       ))}
     </TileSheet>
   );
+}
+
+/** 넣은 사업장이 적으면 사업장마다 한 열인 표로, 많으면 공고 아래에 이름과 값을 늘어놓는다. */
+function WaitingNotices({
+  notices,
+  columns
+}: {
+  readonly notices: readonly WaitingNotice[];
+  readonly columns: readonly string[] | null;
+}) {
+  if (notices.length === 0) return null;
+  if (columns === null) return <WaitingList notices={notices} />;
+  return <WaitingTable notices={notices} columns={columns} />;
 }
 
 function NoteText({ note, asOf }: { readonly note: HourNote; readonly asOf: string }) {
