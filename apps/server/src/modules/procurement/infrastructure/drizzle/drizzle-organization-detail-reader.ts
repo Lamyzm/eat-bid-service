@@ -131,7 +131,8 @@ export function organizationBiddersQuery(
     counted as (
       select entries.supplier_party_id, count(*)::integer as bid_count,
              count(*) filter (where entries.result = 'awarded')::integer as won_count,
-             -- 업체 회차 mart의 결과 칸 그대로다. 하한 위·아래는 다른 업체가 낙찰한 공고에만 붙고, 유찰·모름은 가를 수 없다.
+             -- 결과 칸이 위아래를 말하면(낙찰·하한 위·하한 아래) 그대로 쓴다. 낙찰 결정을 관측하지 못한 줄(유찰·모름)은 같은 줄의
+             -- 기초금액 대비 대표 투찰과 그날 하한으로 가르고, 둘 중 하나라도 없을 때만 판정 불가로 센다.
              count(*) filter (where entries.result in ('awarded', 'above-floor')
                                  or (${undecided} and ${comparable} and entries.bid_base_rate >= entries.day_floor_bid_rate))::integer as above_floor_count,
              count(*) filter (where entries.result = 'below-floor'

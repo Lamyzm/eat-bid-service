@@ -403,7 +403,8 @@ export const planScenarios: readonly PlanScenario[] = [
       openedFrom: samples.anchor.subtract({ hours: 24 * 731 }),
       openedBefore: samples.anchor.add({ hours: 24 }),
       itemFilter: { kind: "atoms", atoms: ["육류"], unknown: false },
-      floorRate: samples.floorRate,
+      // 화면이 부르는 꼴처럼 하한율을 걸지 않는다 — 거르면 읽는 회차가 줄어 계획이 가볍게 나온다.
+      floorRate: null,
       limit: 200,
       pointsLimit: 12,
     }),
@@ -411,7 +412,7 @@ export const planScenarios: readonly PlanScenario[] = [
   {
     reader: procurementFeature("auction-roster", "drizzle-auction-roster-bundle-reader.ts"),
     name: "공고 상세 — 여러 공고 명단(최대 12건)",
-    run: ({ database, samples }) => new DrizzleAuctionRosterBundleReader(database).readRosters([samples.auctionAttemptId]),
+    run: ({ database, samples }) => new DrizzleAuctionRosterBundleReader(database).readRosters(samples.recentOrganizationAttemptIds),
   },
   {
     reader: procurement("drizzle-area-market-reader.ts"),

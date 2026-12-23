@@ -40,7 +40,9 @@ export const organizationRoundPointSchema = z.strictObject({
  * - `winner`: 결과가 낙찰일 때의 낙찰 업체(관측된 낙찰 결정, 없으면 하한 위 최저). 이름은 그 업체의 가장 최근 명단 라벨이라 표시용이다(장부의 낙찰
  *   업체와 같은 식). 낙찰 값은 `outcome.winning`이다.
  * - `bidderCount`: 명단 줄 수다. 명단을 관측하지 못했으면 0이고 `outcome`이 `undetermined`다.
- * - `points`: `include=points`일 때 최근 `pointsLimit`건에만 싣는다. 예정가격을 몰라 %로 옮길 수 없는 회차는 null이다.
+ * - `points`: `include=points`일 때 최근 `pointsLimit`건에만 싣는다. 예정가격을 몰라 %로 옮길 수 없는 회차는 null이다. 투찰률이 원천
+ *   자리표시자인 명단 줄은 빠지므로 점 수가 `bidderCount`보다 적을 수 있고, 한 업체가 여러 번 넣었으면 점도 여럿이다 — 등수와 참여 수를
+ *   점 개수로 세지 않는다.
  */
 export const organizationRoundSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
