@@ -35,6 +35,7 @@ import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
+import { myHomeResponse, resetHomeSeen } from './my-home-fixture';
 import { myResultsFixtureResponse } from './my-results-fixture';
 import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
@@ -288,6 +289,7 @@ Bun.serve({
     if (pathname === RESET_PATH) {
       resetObservations();
       resetValueChecks();
+      resetHomeSeen();
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
@@ -301,6 +303,10 @@ Bun.serve({
     // 막히지 않게 여기 둔다.
     const valueCheck = valueCheckResponse(request);
     if (valueCheck) return valueCheck;
+
+    // 새 홈(#1179)은 `fixture-home-` 계정에만 답한다. 새 결과 확인이 POST라 GET 문턱 앞에 둔다.
+    const myHome = await myHomeResponse(request);
+    if (myHome) return myHome;
 
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 

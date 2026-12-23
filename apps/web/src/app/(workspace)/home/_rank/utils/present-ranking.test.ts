@@ -31,17 +31,33 @@ describe('낙찰 1위 업체 칸', () => {
     );
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
     expect(view.first).toEqual({ name: '업체 1', count: 24, mine: false });
-    expect(view.rows.map((row) => row.rank)).toEqual([2, 3, 4, 5, 6, 7, 8]);
-    expect(view.outside).toMatchObject({
-      rank: 24,
+    expect(view.rows.map((row) => row.rank)).toEqual([2, 3, 4, 5, 6, 7, 8, 24]);
+    expect(view.rows.at(-1)).toMatchObject({
       name: '사업장 2',
       count: 12,
       share: 0.5,
-      mine: true
+      mine: true,
+      pinned: true
     });
   });
 
-  test('내 사업장이 보이는 순위 안에 있으면 끝에 다시 세우지 않는다', () => {
+  test('내 사업장이 일곱 줄 안에 있으면 제 순위에 서고 자리가 좁아도 남는 줄이 된다', () => {
+    const view = rankView(
+      ranking({
+        top: [firm(1, 9), firm(2, 8), firm(3, 7), firm(4, 6, '5'), firm(5, 5, '6'), firm(6, 4)],
+        businesses: [
+          { businessId: '6', rank: 5, auctionCount: 5 },
+          { businessId: '5', rank: 4, auctionCount: 6 }
+        ] as unknown as MyWinnerRankingV1Response['businesses']
+      }),
+      nameOf
+    );
+    if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
+    expect(view.rows.map((row) => row.rank)).toEqual([2, 3, 4, 5, 6]);
+    expect(view.rows.filter((row) => row.pinned).map((row) => row.rank)).toEqual([4]);
+  });
+
+  test('1위가 내 사업장이면 끝에 다시 세우지 않는다', () => {
     const view = rankView(
       ranking({
         top: [firm(1, 5, '1'), firm(2, 4)],

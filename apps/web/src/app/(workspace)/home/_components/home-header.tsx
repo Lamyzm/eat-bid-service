@@ -36,6 +36,8 @@ export function HomeHeader() {
 
 function Now({ asOf }: { readonly asOf: string }) {
   return (
-    <p className='text-control text-ink-2 tabular-nums'>{nowTitle(useServerNow(asOf, 'minute'))}</p>
+    <p className='truncate text-control text-ink-2 tabular-nums max-sm:text-table'>
+      {nowTitle(useServerNow(asOf, 'minute'))}
+    </p>
   );
 }

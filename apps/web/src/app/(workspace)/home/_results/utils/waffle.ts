@@ -14,8 +14,12 @@ export function waffleMarks(figures: ResultFigures): readonly WaffleMark[] {
   ];
 }
 
-/** 자리의 가로/세로 비다. `results.css`의 container 조건과 짝이다. */
-export const WAFFLE_RATIOS = [1, 2, 3, 4, 6, 9] as const;
+/**
+ * 자리의 가로/세로 비를 백분율로 적었다(`150`은 1.5:1). `results.css`의 container 조건과 짝이다. 이웃한 둘의 차이만큼 칸이 옆으로 넓어지므로 촘촘히 둔다.
+ */
+export const WAFFLE_RATIOS = [
+  100, 125, 150, 180, 215, 260, 310, 370, 440, 530, 640, 770, 920, 1100, 1350, 1650, 2000
+] as const;
 
 export interface WaffleGrid {
   readonly columns: number;

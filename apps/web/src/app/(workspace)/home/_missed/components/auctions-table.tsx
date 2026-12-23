@@ -39,6 +39,18 @@ const STICKY_HEAD =
 const WIDE_ONLY = '@max-lg/table:hidden';
 const PAGE = 50;
 
+/** 표 안의 %다. 네 열이 모두 %라 기호는 읽기 도구에만 남기고 그 폭을 학교 이름에 준다. 위의 값 자리가 같은 값을 %와 함께 보인다. */
+function Rate({ text }: { readonly text: string }) {
+  const at = text.indexOf('%');
+  if (at === -1) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className='sr-only'>{text.slice(at)}</span>
+    </>
+  );
+}
+
 /** 숫자와 그 아래 작은 글이다. */
 function ValueCell({
   tone,
@@ -48,7 +60,7 @@ function ValueCell({
 }: {
   readonly tone?: string;
   readonly value: ReactNode;
-  readonly note?: string | null;
+  readonly note?: ReactNode;
   readonly className?: string;
 }) {
   return (
@@ -100,21 +112,39 @@ function AuctionRow({
       </TableHead>
       <ValueCell
         className={WIDE_ONLY}
-        value={auction.floor === null ? '–' : formatValuePercent(auction.floor.rate.value)}
+        value={
+          auction.floor === null ? (
+            '–'
+          ) : (
+            <Rate text={formatValuePercent(auction.floor.rate.value)} />
+          )
+        }
       />
       <ValueCell
         tone='text-eatbid'
-        value={formatBidValuePercent(auction.methodValue.rate.value)}
-        note={aboveFloor === null ? null : `하한 +${formatPercentPointGap(aboveFloor)}`}
+        value={<Rate text={formatBidValuePercent(auction.methodValue.rate.value)} />}
+        note={
+          aboveFloor === null ? null : (
+            <>
+              하한 +<Rate text={formatPercentPointGap(aboveFloor)} />
+            </>
+          )
+        }
       />
       <ValueCell
         tone='text-caution'
-        value={auction.winning === null ? '–' : formatValuePercent(auction.winning.rate.value)}
+        value={
+          auction.winning === null ? (
+            '–'
+          ) : (
+            <Rate text={formatValuePercent(auction.winning.rate.value)} />
+          )
+        }
         note={auction.winner === null ? null : firmNameOf(auction.winner.name)}
       />
       <ValueCell
         tone='text-brand-strong'
-        value={own === undefined ? '–' : formatValuePercent(own.rate)}
+        value={own === undefined ? '–' : <Rate text={formatValuePercent(own.rate)} />}
         note={own === undefined ? null : RESULT_LABEL[own.result]}
       />
       <ValueCell className={WIDE_ONLY} value={formatEokWon(auction.methodValue.amount.amount)} />

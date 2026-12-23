@@ -1,6 +1,6 @@
 /**
  * @module 책임: 실제 결과와 값 방식 넷을 같은 열로 견주는 표를 그린다. 방식 줄을 누르면 위 숫자·막대와 오른쪽 공고가 그 방식으로 바뀐다. 방식마다 값이 있던
- * 공고가 달라 줄마다 견준 공고 수를 함께 보인다.
+ * 공고가 달라 낙찰 수 아래에 견준 공고 수를 함께 보인다.
  */
 import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
 
@@ -12,10 +12,14 @@ import type { MethodRow } from '../utils/present-methods';
 import './missed.css';
 
 const HEAD =
-  'h-auto px-1.5 pt-0 pb-1 text-right align-bottom text-table leading-tight font-semibold whitespace-normal break-keep text-tile-sub first:pl-2.5 last:pr-2.5';
+  'h-auto px-1 pt-0 pb-1 text-right align-bottom text-table leading-tight font-semibold whitespace-normal break-keep text-tile-sub first:pl-2.5 last:pr-2.5';
 /** 줄 바탕은 칸이 칠하고 양 끝 칸만 둥글린다 — 줄(`tr`)은 반경을 그리지 않는다. */
 const CELL =
-  'border-t border-tile-line px-1.5 py-1 text-right text-label first:rounded-l-cta first:pl-2.5 last:rounded-r-cta last:pr-2.5 group-data-[line=choice]/method:group-hover/method:bg-tile-track group-data-[line=picked]/method:bg-tile-ink group-data-[line=picked]/method:text-tile-ground';
+  'h-auto border-t border-tile-line px-1 py-0.75 text-right text-label first:rounded-l-cta first:pl-2.5 last:rounded-r-cta last:pr-2.5 group-data-[line=choice]/method:group-hover/method:bg-tile-track group-data-[line=picked]/method:bg-tile-ink group-data-[line=picked]/method:text-tile-ground';
+
+/** 좁은 자리(휴대폰)에서는 금액 열을 뺀다. 고른 방식의 금액은 위의 큰 숫자 옆에 있다. */
+const WIDE_ONLY = '@max-sm/tile-side:hidden';
+const LAST_WHEN_NARROW = '@max-sm/tile-side:rounded-r-cta @max-sm/tile-side:pr-2.5';
 
 export function MethodTable({
   rows,
@@ -39,14 +43,11 @@ export function MethodTable({
             <TableHead scope='col' className={HEAD}>
               낙찰
             </TableHead>
-            <TableHead scope='col' className={HEAD}>
+            <TableHead scope='col' className={cn(HEAD, LAST_WHEN_NARROW, 'min-w-22')}>
               낙찰받지 못한 공고 중
             </TableHead>
-            <TableHead scope='col' className={HEAD}>
+            <TableHead scope='col' className={cn(HEAD, WIDE_ONLY)}>
               낙찰 금액
-            </TableHead>
-            <TableHead scope='col' className={HEAD}>
-              견준 공고
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -95,7 +96,7 @@ function MethodLine({
             variant='ghost'
             interaction='quiet'
             aria-pressed={picked}
-            className='static h-auto justify-start rounded-focus p-0 text-label font-semibold text-inherit after:absolute after:inset-0 hover:bg-transparent hover:text-inherit'
+            className='static h-auto justify-start rounded-focus p-0 text-label leading-tight font-semibold text-inherit after:absolute after:inset-0 hover:bg-transparent hover:text-inherit'
             onPointerEnter={() => onIntent(method)}
             onFocus={() => onIntent(method)}
             onClick={() => onPick(method)}
@@ -107,10 +108,14 @@ function MethodLine({
           {note}
         </span>
       </TableHead>
-      <TableCell className={cn(CELL, 'text-subhead font-bold')}>{won}</TableCell>
-      <TableCell className={CELL}>{wonMissed ?? '–'}</TableCell>
-      <TableCell className={CELL}>{amount}</TableCell>
-      <TableCell className={CELL}>{compared}</TableCell>
+      <TableCell className={CELL}>
+        <span data-slot='method-won'>
+          <span className='text-table leading-tight opacity-85'>{compared} 중</span>
+          <b className='text-subhead leading-none font-bold'>{won}</b>
+        </span>
+      </TableCell>
+      <TableCell className={cn(CELL, LAST_WHEN_NARROW)}>{wonMissed ?? '–'}</TableCell>
+      <TableCell className={cn(CELL, WIDE_ONLY)}>{amount}</TableCell>
     </TableRow>
   );
 }

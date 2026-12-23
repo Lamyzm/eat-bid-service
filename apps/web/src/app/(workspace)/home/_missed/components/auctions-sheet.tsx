@@ -86,8 +86,11 @@ function PickedAuction({
         )}
         <span>기초금액 {formatWon(wholeWon(auction.baseAmount.amount))}</span>
       </p>
-      <ValueGauge gauge={valueGauge(auction)} nameOf={nameOfLabel} />
-      <GapSentence auction={auction} />
+      {/* 판 머리는 `✕` 자리만큼 오른쪽을 비운다. 자는 그 아래에 서므로 판 폭을 다 쓴다. */}
+      <div className='grid gap-2 lg:-mr-10.5'>
+        <ValueGauge gauge={valueGauge(auction)} nameOf={nameOfLabel} />
+        <GapSentence auction={auction} />
+      </div>
     </div>
   );
 }

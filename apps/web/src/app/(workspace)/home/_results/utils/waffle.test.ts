@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { figures } from '@/app/(workspace)/home/__fixtures__/home';
-import { waffleGrid, waffleMarks } from './waffle';
+import { WAFFLE_RATIOS, waffleGrid, waffleMarks } from './waffle';
 
 describe('이번 달 공고 네모 그림', () => {
   test('공고 하나에 칸 하나씩, 낙찰·하한 위·하한미달 차례로 채운다', () => {
@@ -22,5 +22,11 @@ describe('이번 달 공고 네모 그림', () => {
         const { columns, rows } = waffleGrid(count, ratio);
         expect(columns * rows).toBeGreaterThanOrEqual(count);
       }
+  });
+
+  test('자리 비의 이웃한 두 단계는 칸이 옆으로 늘어도 되는 1.3배 안이다', () => {
+    const steps = WAFFLE_RATIOS.slice(1).map((ratio, index) => ratio / WAFFLE_RATIOS[index]!);
+    expect(Math.max(...steps)).toBeLessThan(1.3);
+    expect(Math.min(...steps)).toBeGreaterThan(1);
   });
 });

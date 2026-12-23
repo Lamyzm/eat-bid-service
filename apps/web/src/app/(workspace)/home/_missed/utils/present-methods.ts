@@ -110,6 +110,12 @@ export interface PairBar {
   readonly method: { readonly count: number; readonly share: number };
 }
 
+/** 짝 막대의 숫자가 가장 길면 몇 자리인가다. 자리 폭과 함께 숫자를 막대 위에 나란히 둘지 두 줄로 쌓을지를 정한다(`missed.css`). */
+export function pairDigits(bars: readonly PairBar[]): 1 | 2 | 3 {
+  const most = Math.max(0, ...bars.flatMap(({ mine, method }) => [mine.count, method.count]));
+  return most >= 100 ? 3 : most >= 10 ? 2 : 1;
+}
+
 /** 펼친 칸의 달마다 짝 막대다: 내 낙찰과 그 방식 값이면 낙찰. 두 막대가 같은 눈금을 쓴다. */
 export function pairBars(
   months: MyValueMethodWinsV1Response['methods'][number]['months']

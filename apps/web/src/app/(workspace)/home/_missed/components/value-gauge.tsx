@@ -19,25 +19,43 @@ const TONE: Readonly<Record<GaugeTone, string>> = {
 const UPPER: ReadonlySet<GaugeTone> = new Set(['winning', 'mine']);
 const SIDE: Readonly<Record<GaugeSide, string>> = {
   left: '-translate-x-full -ml-1 text-right',
-  center: '-translate-x-1/2 text-center max-lg:max-w-18',
+  center: '-translate-x-1/2 text-center',
   right: 'ml-1 text-left'
 };
 
 /** 양 끝에 이름표가 바깥으로 펼쳐질 자리를 남긴 뒤의 가로 자리다. */
+const TRACK = '(100% - var(--edge) - var(--edge-end))';
+
 function placed(place: number): CSSProperties {
-  return { left: `calc(var(--edge) + (100% - var(--edge) - var(--edge-end)) * ${place})` };
+  return { left: `calc(var(--edge) + ${TRACK} * ${place})` };
+}
+
+/** 이름표가 자 밖이나 이웃 이름표에 닿지 않고 쓸 수 있는 폭이다. 긴 상호는 이 폭까지 다 쓰고 나서야 줄인다. */
+function roomOf({ side, place, gap }: GaugeLabel): string {
+  const before = `(var(--edge) + ${TRACK} * ${place} - 0.25rem)`;
+  const after = `(var(--edge-end) + ${TRACK} * ${1 - place} - 0.25rem)`;
+  switch (side) {
+    case 'left':
+      return `calc(${before})`;
+    case 'right':
+      return `calc(${after})`;
+    case 'center': {
+      const between = gap === null ? '100%' : `${TRACK} * ${gap} - 0.5rem`;
+      return `min(${between}, 2 * ${before}, 2 * ${after})`;
+    }
+  }
 }
 
 function Label({ label, name }: { readonly label: GaugeLabel; readonly name: string }) {
   return (
     <span
       className={cn(
-        'absolute max-w-22 text-table leading-tight font-semibold whitespace-nowrap',
+        'absolute text-table leading-tight font-semibold whitespace-nowrap',
         UPPER.has(label.tone) ? 'top-0' : 'bottom-0 lg:bottom-7',
         TONE[label.tone],
         SIDE[label.side]
       )}
-      style={placed(label.place)}
+      style={{ ...placed(label.place), maxWidth: roomOf(label) }}
     >
       <span className='block truncate'>{name}</span>
       <b className='block text-subhead leading-tight font-bold'>

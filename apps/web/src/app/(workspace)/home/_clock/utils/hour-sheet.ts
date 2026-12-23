@@ -115,6 +115,7 @@ export function waitingColumns(
 
 /** 학교 아래의 한 줄이다: `육류, 55곳`. 참여 수를 아직 못 봤으면 빼고, 품목을 모르면 지어내지 않는다. */
 export function waitingDetail({ itemLabel, bidderCount }: WaitingNotice): string {
-  const item = itemLabel ?? '품목 미표시';
+  // 원천은 품목 여럿을 `농산물 , 수산물`처럼 띄운 쉼표로 잇는다.
+  const item = itemLabel?.split(/\s*,\s*/u).join(', ') ?? '품목 미표시';
   return bidderCount === null ? item : `${item}, ${formatCount(bidderCount, '곳')}`;
 }

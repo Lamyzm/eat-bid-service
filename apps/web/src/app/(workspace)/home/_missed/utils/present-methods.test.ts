@@ -2,7 +2,7 @@ import type { MyValueMethodWinsV1Response } from '@eatbid/contracts/api/v1/me';
 import { describe, expect, test } from 'bun:test';
 
 import { homeResponse, replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
-import { methodRows, missedMonthBars, missedView, pairBars } from './present-methods';
+import { methodRows, missedMonthBars, missedView, pairBars, pairDigits } from './present-methods';
 
 const wins = {
   kind: 'counted' as const,
@@ -38,6 +38,18 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
   test('낙찰 기록이 하나도 없는 해에도 막대 높이가 숫자가 된다', () => {
     const zero = { ...wins, months: [{ month: '2026-11', figures: replayFigures({}) }] };
     expect(missedMonthBars(zero)[0]?.share).toBe(0);
+  });
+
+  test('짝 막대의 자릿수는 두 막대 가운데 가장 긴 숫자를 따른다', () => {
+    const digits = [
+      [3, 9],
+      [3, 10],
+      [100, 9]
+    ].map(([won, replayWon]) =>
+      pairDigits(pairBars([{ month: '2026-11', figures: replayFigures({ won, replayWon }) }]))
+    );
+    expect(digits).toEqual([1, 2, 3]);
+    expect(pairDigits([])).toBe(1);
   });
 
   test('견줄 공고가 없으면 넣은 공고가 없는 칸이 된다', () => {

@@ -5,7 +5,7 @@ import { instantMilliseconds } from '@/shared/lib/instant-clock';
 
 import { openedRow, value, waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import { waitingNoticesOfHome } from '@/app/(workspace)/home/_utils/notices';
-import { hourSheet, waitingColumns } from './hour-sheet';
+import { hourSheet, waitingColumns, waitingDetail } from './hour-sheet';
 
 type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
 
@@ -95,6 +95,14 @@ describe('바늘이 가리킨 시간대의 자료', () => {
     expect(hourSheet(tomorrow, 9, NOW).note).toEqual({ kind: 'text', text: '내일 개찰해요' });
     const later = { ...tomorrow, day: '2026-11-27' };
     expect(hourSheet(later, 9, NOW).note).toEqual({ kind: 'text', text: '27일에 개찰해요' });
+  });
+
+  test('품목 여럿은 쉼표를 붙여 쓰고, 모르는 품목과 투찰 업체 수는 지어내지 않는다', () => {
+    const [notice] = notices(1);
+    expect(waitingDetail({ ...notice!, itemLabel: '농산물 , 수산물', bidderCount: 44 })).toBe(
+      '농산물, 수산물, 44곳'
+    );
+    expect(waitingDetail({ ...notice!, itemLabel: null, bidderCount: null })).toBe('품목 미표시');
   });
 
   test('네 곳까지는 등록 차례의 열로 세우고 다섯 곳부터는 열로 세우지 않는다', () => {
