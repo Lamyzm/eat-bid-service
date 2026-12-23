@@ -150,6 +150,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   },
   findAnalysisHistory: tier("detail"),
   findAnalysisDistribution: tier("detail"),
+  findAnalysisMonthly: tier("detail"),
   findFloorLineRegions: tier("detail"),
   findFloorLines: tier("detail"),
   listAreaAwardPoints: tier("detail"),
@@ -162,6 +163,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getOrganizationProfile: tier("detail"),
   listOrganizationBidders: tier("detail"),
   listOrganizationAwardPoints: tier("detail"),
+  listOrganizationRounds: tier("detail"),
+  listAuctionRosters: tier("detail"),
   searchFirms: tier("list"),
   // 머리 찾기 칸(#938). 지역·학교는 메모리 목록에서, 열린 공고 번호는 오늘 목록 build 하나에서 찾는다.
   search: tier("list"),

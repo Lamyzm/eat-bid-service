@@ -1,0 +1,79 @@
+/**
+ * @module 책임: 학교의 지난 회차(`listOrganizationRounds`)와 자주 넣는 업체(`listOrganizationBidders`)가 함께 받는 기간·품목 거름과 각자의
+ * 덧붙일 칸 query를 소유한다(#1245).
+ */
+import { z } from "zod";
+
+import { bidRateTextSchema } from "../../../atoms/decimal";
+import { instantTextSchema } from "../../../atoms/instant";
+import { analysisItemsQuerySchema } from "../analysis/condition-query";
+import { maxOrganizationRoundPoints } from "./rounds.response";
+
+/** 고를 수 있는 기간이다. 업체 회차 mart가 24달을 담으므로 그 안의 두 기간만 받는다. 이번 KST 달을 포함한 달 단위 창이다. */
+export const ORGANIZATION_PERIODS = ["12m", "24m"] as const;
+export const organizationPeriodSchema = z.enum(ORGANIZATION_PERIODS).meta({ id: "OrganizationPeriod" });
+
+/** query 한 값도 배열로 편다. 같은 이름을 거듭 보내는 꼴과 한 번 보내는 꼴을 같게 받는다. */
+const repeated = <Item extends z.ZodType>(item: Item, max: number) => z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(item).min(1).max(max),
+);
+
+/**
+ * 품목 거름이다. 분석 조건과 같은 원자·같은 뜻이다 — 원자는 OR(하나라도 붙어 있으면), `itemUnknown=include`는 고른 원자와 함께 품목 모름 회차를,
+ * `only`는 품목 모름 회차만 낸다. 회차의 품목은 회차 요약의 품목 다리표로 가르므로 원자가 여럿인 공고도 잡힌다.
+ */
+const itemFilterFields = {
+  items: analysisItemsQuerySchema.optional(),
+  itemUnknown: z.enum(["include", "only"]).optional(),
+} as const;
+
+type ItemFilterQuery = { items?: readonly string[]; itemUnknown?: string };
+
+/** `only`는 품목 모름 회차만 보겠다는 뜻이라 원자와 함께 올 수 없다 — 분석 조건의 품목 규칙과 같다. 함께 받으면 서버가 어느 한쪽을 말없이 버린다. */
+function itemRule<Query extends ItemFilterQuery>(ctx: z.core.ParsePayload<Query>): void {
+  if (ctx.value.itemUnknown === "only" && ctx.value.items !== undefined) {
+    ctx.issues.push({ code: "custom", message: "품목 모름만 보는 요청에는 품목 원자를 함께 보내지 않습니다.", input: ctx.value, path: ["items"] });
+  }
+}
+
+export const ORGANIZATION_ROUND_INCLUDES = ["points"] as const;
+
+type RoundsQuery = { include?: readonly string[]; pointsLimit?: number };
+
+/** `pointsLimit`는 점을 물은 요청에만 뜻이 있다. 혼자 오면 무엇을 잘랐는지 응답이 말하지 못해 400이다. */
+function roundsRule<Query extends RoundsQuery>(ctx: z.core.ParsePayload<Query>): void {
+  if (ctx.value.pointsLimit !== undefined && ctx.value.include?.includes("points") !== true) {
+    ctx.issues.push({ code: "custom", message: "pointsLimit는 include=points와 함께 보냅니다.", input: ctx.value, path: ["pointsLimit"] });
+  }
+}
+
+/**
+ * - `period`: 기본 24달이다.
+ * - `floorRate`: 그 하한율 회차만이다(예: `90.000`). 하한율을 모르는 회차는 빠진다 — 공고 상세는 이 공고와 같은 하한율끼리 잇는다.
+ * - `before`: 이 시각 전에 개찰한 회차만이다. 개찰 전 공고 상세가 이 공고의 결과를 보이지 않게 이 공고의 개찰 시각을 보낸다.
+ * - `include=points`: 최근 `pointsLimit`(기본 12)건 줄에 명단 점을 싣는다.
+ */
+export const organizationRoundsQuerySchema = z.strictObject({
+  period: organizationPeriodSchema.default("24m"),
+  ...itemFilterFields,
+  floorRate: bidRateTextSchema.optional(),
+  before: instantTextSchema.optional(),
+  include: repeated(z.enum(ORGANIZATION_ROUND_INCLUDES), ORGANIZATION_ROUND_INCLUDES.length).optional(),
+  pointsLimit: z.coerce.number().int().min(1).max(maxOrganizationRoundPoints).optional(),
+}).check(roundsRule).check(itemRule).meta({ id: "OrganizationRoundsQuery" });
+
+export const ORGANIZATION_BIDDER_INCLUDES = ["floor-split"] as const;
+
+/**
+ * 자주 넣는 업체의 opt-in이다. 보내지 않으면 옛 응답 그대로(지난 12달, 품목 전체)다.
+ * - `include=floor-split`: 업체마다 하한 이상(낙찰 + 하한 위)·하한 미달·판정 불가 공고 수를 더한다.
+ */
+export const organizationBiddersQuerySchema = z.strictObject({
+  period: organizationPeriodSchema.optional(),
+  ...itemFilterFields,
+  include: repeated(z.enum(ORGANIZATION_BIDDER_INCLUDES), ORGANIZATION_BIDDER_INCLUDES.length).optional(),
+}).check(itemRule).meta({ id: "OrganizationBiddersQuery" });
+
+export type OrganizationRoundsQuery = z.output<typeof organizationRoundsQuerySchema>;
+export type OrganizationBiddersQuery = z.output<typeof organizationBiddersQuerySchema>;

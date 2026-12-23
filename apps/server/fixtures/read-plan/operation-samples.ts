@@ -75,8 +75,13 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       facetAreas: [id(context.samples.eligibilityAreaCodeValueId)],
     },
   }),
-  findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  // 공고 상세 머리가 재공고까지 묻는 꼴이다(#1245).
+  findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) }, query: { include: "rebid" } }),
   getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  // 공고 비교·최다 낙찰이 한 번에 읽는 최대 12건이다. 표본 기관의 최근 회차로 채운다(#1245).
+  listAuctionRosters: (context) => ({
+    query: { ids: [id(context.samples.auctionAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 12) },
+  }),
   getAuctionItemCells: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getAuctionBidPosition: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: "morning-habit" } }),
   listCodes: () => ({ path: { scheme: "eat:auction-location-sigungu" } }),
@@ -86,7 +91,11 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   findAnalysisTimeSeries: (context) => ({ query: analysisQuery(context) }),
   findAnalysisConditionOptions: (context) => ({ query: analysisQuery(context) }),
   findAnalysisHistory: (context) => ({ query: { ...analysisQuery(context), population: "comparison" } }),
-  findAnalysisDistribution: (context) => ({ query: analysisQuery(context) }),
+  // 공고 상세 첫 화면의 꼴이다 — 기초금액 대비 축과 요약(가운데 값·기준보다 낮은 수)(#1245).
+  findAnalysisDistribution: (context) => ({
+    query: { ...analysisQuery(context), rateBasis: "base", include: "summary", below: "88.0000" },
+  }),
+  findAnalysisMonthly: (context) => ({ query: { ...analysisQuery(context), rateBasis: "base" } }),
   findFloorLineRegions: (context) => ({ query: floorQuery(context) }),
   findFloorLines: (context) => ({
     query: { ...floorQuery(context), regionScheme: "eat:auction-location-sigungu", regionCodeValueId: id(context.samples.sigunguCodeValueId), include: "ranks" },
@@ -100,7 +109,16 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listAreaOrganizations: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   listAreaWinners: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   getOrganizationProfile: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
-  listOrganizationBidders: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
+  // 공고 상세 `이 학교 최다 낙찰`의 무거운 꼴이다 — 24달, 품목 거름, 하한 나눔(#1245).
+  listOrganizationBidders: (context) => ({
+    path: { organizationId: id(context.samples.organizationId) },
+    query: { period: "24m", items: ["육류"], itemUnknown: "include", include: ["floor-split"] },
+  }),
+  // 공고 상세 첫 화면이 같은 품목 최근 12건의 점과 함께 부르는 꼴이다(#1245).
+  listOrganizationRounds: (context) => ({
+    path: { organizationId: id(context.samples.organizationId) },
+    query: { period: "24m", items: ["육류"], include: ["points"], pointsLimit: 12 },
+  }),
   listOrganizationAwardPoints: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   // 두 글자 검색어가 가장 흔하고 가장 넓다(업체 찾기 기획).
   searchFirms: () => ({ query: { q: "합성" } }),
@@ -168,7 +186,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   }),
   listMyRecentBidAreas: () => ({ query: {} }),
   getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["value-models"] } }),
-  getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  // 개찰 전 칸까지 묻는 열린 공고다(#1245). 넣을 공고와 같은 값 고르기·장부 쓰기를 타는 가장 무거운 꼴이고, 개찰 뒤 결과 경로는 읽기 시나리오가 잰다.
+  getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["before-pass", "before-opening"] } }),
   // 상세 eatbid 줄(#1175)이 보내는 가장 무거운 꼴이다: 가장 바쁜 업체에 이번 회차·열린 공고와 분석판 지난 회차를 한 번에 묻는다.
   getMyAuctionReplayValues: (context) => ({
     query: {

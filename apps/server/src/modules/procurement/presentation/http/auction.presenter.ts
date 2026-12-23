@@ -8,6 +8,7 @@ import type {
   ParticipationObservationRecord,
 } from "../../application/auction-reader";
 import { auctionIdToString } from "../../domain/auction-id";
+import type { AuctionRebidRecord } from "../../open-auctions/application/auction-rebid-reader";
 
 function participationObservation(
   value: ParticipationObservationRecord,
@@ -24,7 +25,10 @@ function latestObservationResource(value: LatestObservationRecord): AuctionV1Res
   };
 }
 
-export function toAuctionResponse(record: AuctionRecord): AuctionV1Response {
+/**
+ * `rebid`가 undefined면(재공고를 묻지 않음) key를 싣지 않는다 — 옛 web의 strict parse가 모르는 key에서 깨진다. 물었는데 없으면 null이다.
+ */
+export function toAuctionResponse(record: AuctionRecord, rebid?: AuctionRebidRecord | null): AuctionV1Response {
   return {
     identity: {
       // PostgreSQL bigint 식별자는 Number를 거치면 정밀도가 손실되므로 경계에서 십진 문자열로만 직렬화한다.
@@ -71,5 +75,8 @@ export function toAuctionResponse(record: AuctionRecord): AuctionV1Response {
         ? null
         : participationObservation(record.participation.dayEarlier),
     },
+    ...(rebid === undefined ? {} : {
+      rebid: rebid === null ? null : { auctionId: bigintText(rebid.auctionAttemptId), displayBidNo: rebid.displayBidNo },
+    }),
   };
 }

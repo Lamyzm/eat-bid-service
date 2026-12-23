@@ -6,7 +6,7 @@ export type {
   OperationSuccess,
   PublicHttpOperation,
 } from "../../operation";
-export { auctionResourceSchema, type AuctionResource } from "./resource";
+export { auctionRebidSchema, auctionResourceSchema, type AuctionResource } from "./resource";
 export { auctionClassificationSchema, type AuctionClassification } from "../../../resources/procurement/classification";
 export { auctionLocationSchema, type AuctionLocation } from "../../../resources/procurement/location";
 export { auctionTermsSchema, type AuctionTerms } from "../../../resources/procurement/terms";
@@ -80,3 +80,5 @@ export * from "./get-auction-bid-position.query";
 export * from "./get-auction-item-cells.query";
 export * from "./get-auction-item-cells.response";
 export * from "./item-cells.resource";
+export * from "./list-auction-rosters.operations";
+export * from "./list-auction-rosters.response";

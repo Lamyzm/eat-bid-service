@@ -9,6 +9,7 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
+import { baseAmountWithin } from "../../shared/base-amount-near/infrastructure/drizzle/base-amount-range-sql";
 
 import { instantOf, UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
@@ -63,8 +64,7 @@ function floorRatePredicate(query: AwardPointsQuery, applied: boolean): SQL {
 
 function baseAmountPredicate(query: AwardPointsQuery, applied: boolean): SQL {
   if (query.baseAmount === null || !applied) return sql`true`;
-  const { min, max } = query.baseAmount.value;
-  return sql`round_row.base_amount between ${min.amount}::numeric and ${max.amount}::numeric`;
+  return baseAmountWithin(sql`round_row.base_amount`, query.baseAmount.value);
 }
 
 /**

@@ -140,6 +140,20 @@ import { GetMyNoticeValues } from "./notice-board/application/get-my-notice-valu
 import { ListMyRecentBidAreas } from "./notice-board/application/list-my-recent-bid-areas";
 import { DrizzleRecentBidAreaReader } from "./notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
 import { NoticeBoardController } from "./notice-board/presentation/http/notice-board.controller";
+import { ListOrganizationRounds } from "./organization-detail/application/list-organization-rounds";
+import { DrizzleOrganizationRoundReader } from "./organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
+import { OrganizationRoundsController } from "./organization-detail/presentation/http/organization-rounds.controller";
+import { ListAuctionRosters } from "./auction-roster/application/list-auction-rosters";
+import { DrizzleAuctionRosterBundleReader } from "./auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
+import { AuctionRostersController } from "./auction-roster/presentation/http/auction-rosters.controller";
+import { FindAnalysisMonthly } from "./analysis/application/find-analysis-monthly";
+import { DrizzleAnalysisMonthlyReader } from "./analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
+import { AnalysisMonthlyController } from "./analysis/presentation/http/analysis-monthly.controller";
+import { DecideBeforeOpeningValues } from "./auction-detail/application/before-opening-values";
+import { DrizzleBeforeOpeningFactReader } from "./auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
+import { ComputeNoticeValueRows } from "./shared/notice-value/application/notice-value-rows";
+import { FindAuctionRebid } from "./open-auctions/application/find-auction-rebid";
+import { DrizzleAuctionRebidReader } from "./open-auctions/infrastructure/drizzle/drizzle-auction-rebid-reader";
 import { MyBidObservationsController } from "./presentation/http/my-bid-observations.controller";
 import { AnalysisController } from "./presentation/http/analysis.controller";
 import { FindMyBidObservations } from "./application/find-my-bid-observations";
@@ -194,7 +208,9 @@ import {
   REGISTERED_BUSINESS_READER,
   RESULT_SEEN_CURSOR_READER,
   READINESS_READER,
+  DATABASE,
 } from "../../platform/database/database.tokens";
+import type { Database } from "../../platform/database/managed-database";
 import type { Clock } from "@eatbid/domain";
 import { CLOCK } from "../../platform/clock/clock.module";
 
@@ -722,6 +738,29 @@ const getMyNoticeValuesProvider = {
   ) => new GetMyNoticeValues(reader, decideLearnedPick, amountAccess, itemHistory, ledger, clock),
 };
 
+// 공고 상세의 학교 회차와 여러 공고 명단이다(#1245). 두 기능 폴더(`organization-detail/`·`auction-roster/`)는 아직 옛 자리 파일과 함께 옮기는
+// 중이라 이 모듈에 둔다(ADR 0131 결정 5). adapter는 여기서 만든다 — platform이 모듈 adapter를 만들지 않는다(ADR 0131 결정 2).
+const listOrganizationRoundsProvider = {
+  provide: ListOrganizationRounds,
+  inject: [DATABASE, CLOCK],
+  useFactory: (database: Database, clock: Clock) => new ListOrganizationRounds(new DrizzleOrganizationRoundReader(database), clock),
+};
+
+const listAuctionRostersProvider = {
+  provide: ListAuctionRosters,
+  inject: [DATABASE, CLOCK],
+  useFactory: (database: Database, clock: Clock) => new ListAuctionRosters(new DrizzleAuctionRosterBundleReader(database), clock),
+};
+
+// 분석 달마다 값이다(#1245). `analysis/` 기능 폴더는 옛 자리의 분석 조회 넷과 함께 옮기는 중이라 이 모듈에 둔다(ADR 0131 결정 5).
+// 기관·지역 축의 존재는 다른 분석 조회와 같은 시간축 port로 확인한다 — 같은 질문에 두 곳이 다른 답을 내지 않게 한다.
+const findAnalysisMonthlyProvider = {
+  provide: FindAnalysisMonthly,
+  inject: [DATABASE, ANALYSIS_TIME_SERIES_READER],
+  useFactory: (database: Database, axes: AnalysisTimeSeriesReader) =>
+    new FindAnalysisMonthly(new DrizzleAnalysisMonthlyReader(database), axes),
+};
+
 const listMyRecentBidAreasProvider = {
   provide: ListMyRecentBidAreas,
   inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK],
@@ -734,7 +773,7 @@ const getMyAuctionOutcomeProvider = {
   provide: GetMyAuctionOutcome,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER,
-    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK,
+    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK, DecideBeforeOpeningValues,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -745,7 +784,35 @@ const getMyAuctionOutcomeProvider = {
     roster: AuctionRosterReader,
     learned: LearnedPickReader,
     clock: Clock,
-  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock),
+    beforeOpening: DecideBeforeOpeningValues,
+  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock, beforeOpening),
+};
+
+// 공고 상세 머리의 재공고다(#1245 D7). `open-auctions/` 기능 폴더는 옛 자리 공고 조회와 함께 옮기는 중이라 이 모듈에 둔다(ADR 0131 결정 5).
+const findAuctionRebidProvider = {
+  provide: FindAuctionRebid,
+  inject: [DATABASE],
+  useFactory: (database: Database) => new FindAuctionRebid(new DrizzleAuctionRebidReader(database)),
+};
+
+// 공고 상세 개찰 전 칸이다(#1245). `auction-detail/` 기능 폴더는 옛 자리 결과 use case와 함께 옮기는 중이라 이 모듈에 둔다(ADR 0131 결정 5).
+// 마감 전 값은 넣을 공고 보이는 쪽 값과 같은 계산(`ComputeNoticeValueRows`)·같은 화면 장부를 쓴다. adapter는 여기서 만든다(ADR 0131 결정 2).
+const decideBeforeOpeningValuesProvider = {
+  provide: DecideBeforeOpeningValues,
+  inject: [DATABASE, OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger],
+  useFactory: (
+    database: Database,
+    reader: OpenAuctionReader,
+    decideLearnedPick: DecideLearnedPick,
+    amountAccess: CheckAuctionAmountAccess,
+    itemHistory: BidBoardItemHistoryReader,
+    ledger: QuietBidDisplayLedger,
+  ) => new DecideBeforeOpeningValues(
+    reader,
+    new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory),
+    new DrizzleBeforeOpeningFactReader(database),
+    ledger,
+  ),
 };
 
 // 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).
@@ -842,6 +909,9 @@ const findMyBidObservationsProvider = {
     AreaAnalysisController,
     MyBidObservationsController,
     NoticeBoardController,
+    OrganizationRoundsController,
+    AuctionRostersController,
+    AnalysisMonthlyController,
   ],
   providers: [
     cachedAuctionRosterReaderProvider,
@@ -900,6 +970,11 @@ const findMyBidObservationsProvider = {
     previewRegionCoverageProvider,
     findMyBidObservationsProvider,
     getMyNoticeValuesProvider,
+    listOrganizationRoundsProvider,
+    listAuctionRostersProvider,
+    findAnalysisMonthlyProvider,
+    decideBeforeOpeningValuesProvider,
+    findAuctionRebidProvider,
     listMyRecentBidAreasProvider,
   ],
 })

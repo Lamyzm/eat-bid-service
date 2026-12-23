@@ -23,6 +23,8 @@ export interface PlanSamples {
   readonly anchor: Temporal.Instant;
   readonly roundSummaryBuildId: bigint | null;
   readonly workspaceId: bigint;
+  /** 표본 기관의 활성 회차 요약에서 개찰이 늦은 회차 12개다. 공고 상세가 한 번에 묻는 여러 공고 명단의 꼴이다(#1245). */
+  readonly recentOrganizationAttemptIds: readonly bigint[];
 }
 
 export async function readPlanSamples(sql: ReturnType<typeof postgres>): Promise<PlanSamples> {
@@ -54,6 +56,10 @@ export async function readPlanSamples(sql: ReturnType<typeof postgres>): Promise
   const [build] = await sql<{ id: string | null }[]>`
     select max(build_id)::text as id from mart.build where mart_name = 'org_round_summary' and status = 'active'`;
   const [workspace] = await sql<{ id: string }[]>`select min(workspace_id)::text as id from app.workspace`;
+  const recent = build?.id === null || build?.id === undefined ? [] : await sql<{ id: string }[]>`
+    select auction_attempt_id::text as id from mart.org_round_summary
+     where build_id = ${build.id}::bigint and organization_id = ${round.organization}::bigint and opened_at is not null
+     order by opened_at desc, auction_attempt_id desc limit 12`;
   if (workspace?.id === undefined || workspace.id === null) throw new Error("작업공간이 없다");
   return {
     supplierPartyId: BigInt(supplier.id),
@@ -68,5 +74,6 @@ export async function readPlanSamples(sql: ReturnType<typeof postgres>): Promise
     anchor: Temporal.Instant.from(round.opened_at),
     roundSummaryBuildId: build?.id === null || build?.id === undefined ? null : BigInt(build.id),
     workspaceId: BigInt(workspace.id),
+    recentOrganizationAttemptIds: recent.length === 0 ? [BigInt(round.attempt)] : recent.map((row) => BigInt(row.id)),
   };
 }

@@ -5,9 +5,20 @@ import { kstDateTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
+import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
 
 export const analysisDateBasisSchema = z.enum(["opened", "announced"]);
+/**
+ * 분포·달마다 값이 세는 값의 축이다. `assessment`는 예정가격 대비 낙찰 사정률, `base`는 기초금액 대비 낙찰률(`awarded_bid_rate`)이다.
+ * 두 축은 분모가 달라 한 칸에 섞지 않는다 — 응답의 값 atom도 축마다 다르다.
+ */
+export const analysisRateBasisSchema = z.enum(["assessment", "base"]);
+/** 기초금액 비슷한 공고의 범위다. 기준 기초금액의 0.5배~2배, 양끝 포함이며 서버가 셈한 값을 그대로 되돌린다 — 화면이 배수를 다시 곱하지 않는다. */
+export const analysisBaseAmountRangeSchema = z.strictObject({
+  min: moneyWireSchema,
+  max: moneyWireSchema,
+}).meta({ id: "AnalysisBaseAmountRange" });
 // 참가제한·행안부 지역은 같은 ID 형태여도 이 분석 축의 값이 아니다.
 export const analysisRegionSchemeSchema = z.enum([
   CODE_SCHEME_NAMES.auctionLocationSido, CODE_SCHEME_NAMES.auctionLocationSigungu,
@@ -67,7 +78,11 @@ export const analysisFilterValueSchema = z.strictObject({
   listCountRange: analysisListCountRangeSchema,
   itemFilter: analysisItemFilterSchema,
   overlayOrganizationIds: analysisOverlayOrganizationIdsSchema,
+  // 요청이 `baseAmountNear`를 보냈을 때만 있다. 보내지 않은 요청의 응답은 이 key가 없는 옛 모양 그대로다.
+  baseAmountRange: analysisBaseAmountRangeSchema.optional(),
 }).meta({ id: "AnalysisFilterValue" });
 
 export type AnalysisFilterValue = z.infer<typeof analysisFilterValueSchema>;
+export type AnalysisRateBasis = z.infer<typeof analysisRateBasisSchema>;
+export type AnalysisBaseAmountRange = z.infer<typeof analysisBaseAmountRangeSchema>;
 export type AnalysisPeriod = z.infer<typeof analysisPeriodSchema>;

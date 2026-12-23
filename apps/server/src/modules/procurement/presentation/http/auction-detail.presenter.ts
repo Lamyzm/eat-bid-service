@@ -11,6 +11,7 @@ import type { LedgerEatbid } from "../../application/auction-ledger-row";
 import type { MyAuctionOutcomeRecord } from "../../application/auction-outcome";
 import { beforePassWire, valueWire } from "./auction-ledger.presenter";
 import { businessCellWire } from "./bid-board-cell.presenter";
+import { beforeOpeningWire } from "../../auction-detail/presentation/http/before-opening.presenter";
 
 export function toMyAuctionBidValuesResponse(record: MyAuctionBidValuesRecord): MyAuctionBidValuesV1Response {
   if (record.state === "not-open") return { state: "not-open" };
@@ -32,7 +33,18 @@ function eatbidWire(eatbid: LedgerEatbid) {
 
 export function toMyAuctionOutcomeResponse(record: MyAuctionOutcomeRecord): MyAuctionOutcomeV1Response {
   const asOf = instantText(record.asOf);
-  if (record.state === "not-opened") return { state: "not-opened", asOf };
+  // 개찰 전 칸은 물었을 때만 key를 싣는다 — 옛 web의 strict parse가 모르는 key에서 깨진다.
+  const beforeOpening = record.state === "opened" || record.beforeOpening === undefined
+    ? {}
+    : { beforeOpening: beforeOpeningWire(record.beforeOpening) };
+  if (record.state === "not-opened") {
+    return {
+      state: "not-opened",
+      asOf,
+      ...(record.rosterExpectedAt === undefined ? {} : { rosterExpectedAt: instantText(record.rosterExpectedAt) }),
+      ...beforeOpening,
+    };
+  }
   if (record.state === "roster-pending") {
     return {
       state: "roster-pending",
@@ -40,6 +52,7 @@ export function toMyAuctionOutcomeResponse(record: MyAuctionOutcomeRecord): MyAu
       openedAt: instantText(record.openedAt),
       rosterExpectedAt: instantText(record.rosterExpectedAt),
       businessIds: record.businessIds.map((id) => bigintText(id)),
+      ...beforeOpening,
     };
   }
   const { outcome } = record;

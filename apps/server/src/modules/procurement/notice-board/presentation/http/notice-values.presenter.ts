@@ -14,7 +14,7 @@ import { businessValueModelsWire } from "../../../presentation/http/value-models
 import type { MyLedgerBusiness } from "../../../application/my-auction-ledger";
 import type { MyNoticeValuesRecord, NoticeValueRowRecord } from "../../application/get-my-notice-values";
 import type { MyRecentBidAreasRecord } from "../../application/list-my-recent-bid-areas";
-import type { NoticeNationalRecord, NoticeValueCellRecord, NoticeValueSummaryRecord } from "../../application/notice-value-cells";
+import type { NoticeNationalRecord, NoticeValueCellRecord, NoticeValueSummaryRecord } from "../../../shared/notice-value/application/notice-value-cells";
 
 function cellWire(cell: NoticeValueCellRecord): NoticeValueCellWire {
   if (cell.kind !== "value") return { state: cell.kind };
