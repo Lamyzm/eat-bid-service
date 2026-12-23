@@ -37,7 +37,7 @@ export function toAuctionRosterResponse({ roster: record, draw }: AuctionRosterV
       submittedAt: instantText(row.submittedAt),
       sourceStatus: codeReferenceWire(row.sourceStatus),
       withdrawal: codeReferenceWire(row.withdrawal),
-      // 번호는 후보와 같은 순간에 연다. 개찰은 됐지만 공개 대기 중인 명단의 줄은 싣고 번호만 비운다.
+      // 공개 전에는 use case가 줄을 모두 뺀다. 그래도 번호는 여기서 한 번 더 막아, 줄이 남더라도 번호가 나가지 않게 한다.
       ...(draw === undefined ? {} : { drawNumbers: draw.state === "pending" ? null : [...row.drawNumbers] }),
     })),
     award: record.award === null ? null : {
