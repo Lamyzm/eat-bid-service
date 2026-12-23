@@ -6,7 +6,7 @@
  * `ledgerResultOf`·`myAuctionLedgerResultOf`로, 다시 계산한 값은 장부 `include=replay`와 같은 `readReplayValues`로 고른다. 그래서 같은 달이면
  * 장부의 결과 칩과 같은 숫자가 나온다.
  *
- * 읽기는 두 단계다(#1244). 사실과 줄(`readRows`)을 먼저 읽고, 다시 계산한 값은 칸을 만들 때(`tallyOf`) 읽는다 — 결과 공고 목록은 거름이 없으면
+ * 읽기는 두 단계다(#1244). 사실과 줄(`readRows`)을 먼저 읽고, 다시 계산한 값은 칸을 만들 때(`readTallies`) 읽는다 — 결과 공고 목록은 거름이 없으면
  * 쪽에 든 공고의 값만 묻는다. 한 번에 다 읽는 `read`는 두 단계를 잇기만 한다.
  */
 import { Temporal, type Clock, type Money } from "@eatbid/domain";
@@ -68,7 +68,7 @@ interface SnapshotRead {
   readonly observed: readonly ObservedLedgerRoundRecord[];
 }
 
-/** 사실에서 편 줄 하나다. 다시 계산한 값은 아직 없다 — `tallyOf`가 고른 공고만 묻는다. */
+/** 사실에서 편 줄 하나다. 다시 계산한 값은 아직 없다 — `readTallies`가 고른 공고만 묻는다. */
 export interface ResultRow {
   readonly month: KstMonth;
   readonly day: KstDate;
@@ -90,7 +90,7 @@ export interface ResultRow {
   }) | null;
 }
 
-/** 사실 읽기 한 번의 결과다. 칸은 `tallyOf`가 만든다. */
+/** 사실 읽기 한 번의 결과다. 칸은 `readTallies`가 만든다. */
 export interface MyResultRowsRecord {
   readonly selected: readonly MyLedgerBusiness[];
   readonly roundSummaryBuildId: bigint | null;
@@ -108,7 +108,7 @@ export class MyResultTallyReader {
   ) {}
 
   async read(snapshot: UnitOfWork, input: MyResultTallyInput): Promise<MyResultTallyRecord> {
-    return this.tallyOf(await this.readRows(snapshot, input), { withModels: input.withModels === true });
+    return this.readTallies(await this.readRows(snapshot, input), { withModels: input.withModels === true, replayFor: "all" });
   }
 
   /** 사실과 줄만 읽는다. 다시 계산한 값은 읽지 않는다. 소유 판정(403)은 여기서 먼저 한다. */
@@ -155,14 +155,16 @@ export class MyResultTallyReader {
   }
 
   /**
-   * 줄을 칸에 담는다. 다시 계산한 값은 `replayFor`의 공고만 묻고(없으면 모든 공고), 묻지 않은 공고는 계산 전으로 둔다 — 그 칸의 재생 숫자는
-   * 물은 공고만 센 것이라 부르는 쪽이 그 공고만 읽는다. `withModels`면 방식마다의 값도 담는다(같은 읽기에서 고른다).
+   * 다시 계산한 값을 읽어(재생 성적 SQL) 줄을 칸에 담는다. `replayFor`가 `"all"`이면 모든 공고, 공고 집합이면 그 공고만 묻는다. 묻지 않은 공고의
+   * 값은 계산 전으로 남는다 — 그래서 집합으로 부른 칸의 재생 숫자(`figures().replay`, 방식 비교)는 물은 공고만 센 것이고, 부르는 쪽은 그 칸에서
+   * 물은 공고만 읽는다(결과 공고 목록). `withModels`면 방식마다의 값도 담는다(같은 읽기에서 고른다).
    */
-  async tallyOf(
+  async readTallies(
     read: MyResultRowsRecord,
-    options: { readonly withModels?: boolean; readonly replayFor?: ReadonlySet<bigint> } = {},
+    options: { readonly withModels?: boolean; readonly replayFor: "all" | ReadonlySet<bigint> },
   ): Promise<MyResultTallyRecord> {
-    const asked = (row: ResultRow) => options.replayFor === undefined || options.replayFor.has(row.auctionAttemptId);
+    const { replayFor } = options;
+    const asked = (row: ResultRow) => replayFor === "all" || replayFor.has(row.auctionAttemptId);
     const replay = await readReplayValues(this.replay, read.rows.flatMap((row) => row.partyFact !== null && asked(row) ? [row.partyFact] : []));
     const tallies = new ResultTallies();
     for (const row of read.rows) {

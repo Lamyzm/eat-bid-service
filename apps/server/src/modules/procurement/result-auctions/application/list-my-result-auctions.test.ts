@@ -15,6 +15,7 @@ import { MyResultTallyReader } from "../../application/my-result-tallies";
 import type { ResultPeriodReader } from "../../application/result-period-reader";
 import { toMyResultAuctionsResponse } from "../presentation/http/my-result-auctions.presenter";
 import { ListMyResultAuctions, ResultAuctionCursorUnknown, type ListMyResultAuctionsInput, type MyResultAuctionsRecord } from "./list-my-result-auctions";
+import type { ResultAuctionLabelReader } from "./result-auction-label-reader";
 
 /** 2026-12-03 12:00 KST다. */
 const NOW = Temporal.Instant.from("2026-12-03T03:00:00Z");
@@ -131,12 +132,21 @@ function harness() {
       };
     },
   };
+  const nameReads: string[] = [];
+  const names: ResultAuctionLabelReader = {
+    findLabels: async (_snapshot, ids) => {
+      nameReads.push([...ids].sort().join(","));
+      return new Map(ROSTER.filter((row) => ids.includes(row.auctionAttemptId))
+        .map((row) => [row.auctionAttemptId, { organizationLabel: row.organizationLabel, title: row.title, displayBidNo: row.displayBidNo, itemLabel: row.itemLabel ?? null }]));
+    },
+  };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, replay);
   return {
-    list: new ListMyResultAuctions(snapshot, tallies, ledgerRows, fixedClock(NOW)),
+    list: new ListMyResultAuctions(snapshot, tallies, ledgerRows, names, fixedClock(NOW)),
     methodWins: new GetMyValueMethodWins(snapshot, tallies, ledgerRows, fixedClock(NOW)),
     labelReads,
+    nameReads,
     replayReads,
   };
 }
@@ -190,11 +200,13 @@ describe("결과 공고 목록(#1244)", () => {
     expect(record.replayBuild?.buildId).toBe(7001n);
   });
 
-  test("찾기는 기간 전체의 이름을 읽고 빈칸으로 나눈 낱말이 모두 어느 칸에든 있어야 맞는다", async () => {
-    const { list, labelReads } = harness();
+  test("찾기는 기간 전체의 이름 칸만 읽고 빈칸으로 나눈 낱말이 모두 어느 칸에든 있어야 맞는다", async () => {
+    const { list, labelReads, nameReads } = harness();
     const record = await run(list, input({ search: "축산물 8004" }));
     expect(ids(record)).toEqual([8004n]);
-    expect(labelReads[0]).toBe("8001,8002,8003,8004,8005");
+    // 이름 칸은 기간 전체에서 읽고, 장부 사실은 맞은 쪽의 공고만 읽는다.
+    expect(nameReads).toEqual(["8001,8002,8003,8004,8005"]);
+    expect(labelReads).toEqual(["8004"]);
     expect(ids(await run(list, input({ search: "나래" })))).toEqual([8005n]);
     expect(ids(await run(list, input({ search: "육류 나래" })))).toEqual([]);
   });

@@ -17,8 +17,8 @@ import { RESULT_PERIODS_CALCULATION_VERSION, RESULT_PERIODS_FIRST_MONTH, trailin
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { readLedgerAuctions, type LedgerAuctionRecord } from "./my-ledger-auctions";
 import { resultWindow, spanThrough, type MyResultTallyReader } from "./my-result-tallies";
-import { yearSpansOf, type ResultReplayComparison, type ResultSpan } from "./result-period-tally";
-import { comparisonsOf, replayComparisonOf, type ReplayPick } from "./replay-comparison";
+import { yearSpansOf, type ResultSpan } from "./result-period-tally";
+import { comparisonsOf, replayComparisonOf, type ReplayPick, type ResultReplayComparison } from "./replay-comparison";
 
 /** 방식 줄의 순서다 — 그 달 선정이 첫 줄이라 홈 기본 칸(`replayWins`)과 같은 숫자가 표 맨 위에 선다. 공개 계약 `VALUE_METHODS`와 같다. */
 export const VALUE_METHOD_PICKS: readonly ReplayPick[] = ["selected", "k2", "b0", "v6"];

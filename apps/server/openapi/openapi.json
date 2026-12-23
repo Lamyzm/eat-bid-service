@@ -30612,6 +30612,7 @@
             "schema": {
               "maxLength": 60,
               "minLength": 1,
+              "pattern": "\\S",
               "type": "string"
             }
           },

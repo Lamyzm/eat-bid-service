@@ -17,7 +17,6 @@ import type { SelectableValueModel } from "../domain/value-model-selection";
 import type { LedgerReplay } from "./auction-ledger-replay";
 import type { LedgerOwnBid, LedgerValue } from "./auction-ledger-row";
 import { auctionResultOf } from "./auction-representative";
-import { replayComparisonOf } from "./replay-comparison";
 import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
 
 /** 장부 줄 하나다. 결과 말과 다시 계산한 값은 결과 장부가 같은 줄에 내는 값 그대로다. */
@@ -70,18 +69,6 @@ export interface ResultFigures {
   readonly rosterPending: number;
   readonly replay: ResultReplayFigures;
   readonly wonAmount?: Money;
-}
-
-/** 견준 공고(다시 계산한 값이 있는 공고)에서 센 실제 낙찰과 eatbid 값이었다면의 낙찰이다. 공개 계약 `MyHomeReplayFigures`와 같은 뜻이다. */
-export interface ResultReplayComparison {
-  readonly compared: number;
-  readonly won: number;
-  readonly wonAmount: Money;
-  readonly replayWon: number;
-  readonly replayAmount: Money;
-  readonly missed: number;
-  readonly replayWonMissed: number;
-  readonly replayAmountMissed: Money;
 }
 
 interface Tally {
@@ -216,7 +203,10 @@ export class ResultTallies {
     for (const auction of this.auctions(span, businessIds)) yield auction.entries;
   }
 
-  /** 고른 기간·사업장의 공고와 그 줄이다(오래된 달부터). 칸을 다른 셈(eatbid 값 비교, `replay-comparison`)이 읽는 길이다. */
+  /**
+   * 고른 기간·사업장의 공고와 그 줄이다(오래된 달부터). 칸을 다른 셈(eatbid 값 비교 `replay-comparison`, 덧붙이는 칸 `result-period-extras`)이
+   * 읽는 길이다. 그 셈들이 이 모듈을 import하고 이 모듈은 그 셈을 import하지 않는다 — 한 방향이다.
+   */
   *auctions(span: ResultSpan, businessIds?: readonly bigint[]): Generator<ResultTallyAuction> {
     const wanted = businessIds === undefined ? null : new Set(businessIds);
     for (const month of kstMonthsBetween(span.fromMonth, span.throughMonth)) {
@@ -250,24 +240,16 @@ export class ResultTallies {
    * 고른 달의 날짜마다 공고 단위 숫자다. 넣은 공고가 있는 날만 오래된 날부터 싣는다 — 홈 `이번 달 낙찰` 칸의 날짜 머리와 같은 셈이라 지난달
    * 날짜를 골라도 같은 숫자다. 한 공고의 줄은 모두 같은 개찰 시각이라 날짜 하나에만 든다.
    */
-  daysOf(month: KstMonth, businessIds?: readonly bigint[]): { readonly day: KstDate; readonly figures: ResultFigures }[] {
+  daysOf(month: KstMonth, businessIds?: readonly bigint[], withAmount = false): { readonly day: KstDate; readonly figures: ResultFigures }[] {
     const byDay = new Map<KstDate, Tally>();
     for (const entries of this.#auctions({ fromMonth: month, throughMonth: month }, businessIds)) {
       const day = entries[0]?.day;
       if (day === undefined) continue;
-      const tally = byDay.get(day) ?? emptyTally();
+      const tally = byDay.get(day) ?? emptyTally(withAmount);
       addAuction(tally, entries);
       byDay.set(day, tally);
     }
     return [...byDay].sort(([left], [right]) => left.localeCompare(right)).map(([day, tally]) => ({ day, figures: figuresOf(tally) }));
-  }
-
-  /**
-   * 견준 공고에서 센 실제 낙찰과 eatbid 값이었다면의 낙찰이다(홈 `놓쳤지만 eatbid면 낙찰`). 견준 공고가 없으면 null이다 — 0건과 다르다.
-   * 셈 규칙은 `replay-comparison`이 소유한다. 방식을 주지 않으면 그 달 선정 값이다.
-   */
-  replayComparison(span: ResultSpan, businessIds?: readonly bigint[]): ResultReplayComparison | null {
-    return replayComparisonOf(this.auctions(span, businessIds), "selected");
   }
 }
 

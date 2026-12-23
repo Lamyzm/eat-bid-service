@@ -4,7 +4,7 @@
 // 낙찰 결정이 관측된 회차는 기간 집계가 명단을 훑지 않으므로 결정이 있는 회차와 없는 회차를 함께 둔다.
 import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
-import { myResultPeriodsV1ResponseSchema } from "@eatbid/contracts";
+import { myResultAuctionsV1ResponseSchema, myResultPeriodsV1ResponseSchema } from "@eatbid/contracts";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
@@ -23,6 +23,9 @@ import { DrizzleReplayValueReader } from "../modules/procurement/infrastructure/
 import { DrizzleResultPeriodReader } from "../modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
 import { DrizzleValueCheckScoreReader } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import { toMyResultPeriodsResponse } from "../modules/procurement/presentation/http/my-result-periods.presenter";
+import { ListMyResultAuctions } from "../modules/procurement/result-auctions/application/list-my-result-auctions";
+import { DrizzleResultAuctionLabelReader } from "../modules/procurement/result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
+import { toMyResultAuctionsResponse } from "../modules/procurement/result-auctions/presentation/http/my-result-auctions.presenter";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { ACTIVE_BUILD_ID, MY_SUPPLIER_PARTY_ID, myBusinessNumber, seedOwnBid, TARGET_ORGANIZATION_ID } from "../../fixtures/own-bid.fixture";
@@ -186,6 +189,45 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
       const year2018 = await ranged("2018-01", "2018-12");
       expect(year2018.years).toEqual(response.years.filter((year) => year.fromMonth === "2018-01"));
       expect(year2018.total).toEqual(year2018.years[0]!);
+
+      // 덧붙일 칸(#1244)은 같은 SQL 재료에서 나와 공개 계약을 통과한다. 가장 가까운 공고의 기관은 장부 SQL로 읽는다.
+      const extras = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(await Effect.runPromise(periods.execute({
+        workspaceId: workspace.workspaceId,
+        businessIds: null,
+        include: { wonAmount: true, nearMiss: true, points: true, pointMethods: true },
+      }))));
+      expect(extras.months).toHaveLength(response.months.length);
+      expect(extras.points?.total).toBe(response.total.figures.entered);
+      expect(extras.total.figures.wonAmount).toBeDefined();
+
+      // 결과 공고 목록은 같은 칸을 공고 한 줄로 편다 — 공고 단위 건수가 기간 집계와 같고 줄 수가 넣은 공고 수다.
+      const list = new ListMyResultAuctions(snapshot, new MyResultTallyReader(
+        new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, results, replay,
+      ), ledgerRows, new DrizzleResultAuctionLabelReader(), clock);
+      const listed = myResultAuctionsV1ResponseSchema.parse(toMyResultAuctionsResponse(await Effect.runPromise(list.execute({
+        workspaceId: workspace.workspaceId,
+        businessIds: null,
+        range: { fromMonth: null, throughMonth: null },
+        result: null,
+        compare: null,
+        search: null,
+        cursor: null,
+        ids: null,
+        withCounts: true,
+      }))));
+      const { replay: _totalReplay, entered: totalEntered, ...totalCounts } = response.total.figures;
+      expect(listed.counts).toEqual({ total: totalEntered, ...totalCounts });
+      expect(listed.rows).toHaveLength(totalEntered);
+      expect(listed.rows.map((row) => row.openedAt)).toEqual([...listed.rows.map((row) => row.openedAt)].sort().reverse());
+      const schoolLabel = listed.rows.find((row) => row.organization.label !== null)?.organization.label;
+      if (schoolLabel !== null && schoolLabel !== undefined) {
+        const found = await Effect.runPromise(list.execute({
+          workspaceId: workspace.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null },
+          result: null, compare: null, search: schoolLabel, cursor: null, ids: null, withCounts: false,
+        }));
+        expect(found.rows.length).toBeGreaterThan(0);
+        expect(found.rows.every((row) => row.organizationLabel === schoolLabel)).toBe(true);
+      }
     });
   }, 240_000);
 });

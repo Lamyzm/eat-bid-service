@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { bigintText, instantText } from "../../../../platform/http/wire";
 import type { MyValueMethodWinsRecord } from "../../application/get-my-value-method-wins";
-import type { ResultReplayComparison } from "../../application/result-period-tally";
+import type { ResultReplayComparison } from "../../application/replay-comparison";
 import { valueWire } from "./auction-ledger.presenter";
 
 const ZERO_WON = krw(canonicalDecimal("0.00", 2));

@@ -80,6 +80,8 @@ describe("결과 공고 목록 operation 계약(#1244)", () => {
     expect(parse({ q: "가".repeat(60) }).success).toBe(true);
     expect(parse({ q: "가".repeat(61) }).success).toBe(false);
     expect(parse({ q: "" }).success).toBe(false);
+    // 빈칸만 든 글은 모든 공고에 맞으면서 기간 전체의 이름을 읽게 하므로 받지 않는다.
+    expect(parse({ q: "   " }).success).toBe(false);
   });
 
   test("응답의 건수와 비교 건수는 optional이고 비교는 방식 넷을 늘 싣는다", () => {

@@ -67,6 +67,7 @@ import { DrizzleSupplierPartyLabelReader } from "../../src/modules/procurement/i
 import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-item-cells/infrastructure/drizzle/drizzle-item-cell-reader";
+import { DrizzleResultAuctionLabelReader } from "../../src/modules/procurement/result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
 import { DrizzleSegmentMarketReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
@@ -238,6 +239,19 @@ export const planScenarios: readonly PlanScenario[] = [
       supplierPartyIds: [samples.supplierPartyId],
       withWinner: true,
     })),
+  },
+  {
+    reader: procurementFeature("result-auctions", "drizzle-result-auction-label-reader.ts"),
+    name: "결과 공고 목록 — 찾기의 이름 칸",
+    // 찾기는 기간 전체 공고의 이름 칸을 읽는다. 표본 업체가 2017년 12월부터 넣은 공고 id 전부로 잰다(#1244).
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const facts = await new DrizzleResultPeriodReader().findRosterResultFacts(snapshot, {
+        openedFrom: Temporal.Instant.from("2017-11-30T15:00:00Z"),
+        openedBefore: samples.anchor.add({ hours: 24 }),
+        supplierPartyIds: [samples.supplierPartyId],
+      });
+      return new DrizzleResultAuctionLabelReader().findLabels(snapshot, [...new Set(facts.map((fact) => fact.auctionAttemptId))]);
+    }),
   },
   {
     reader: procurement("drizzle-supplier-party-label-reader.ts"),

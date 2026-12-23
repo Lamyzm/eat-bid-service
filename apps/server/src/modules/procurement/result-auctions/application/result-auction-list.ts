@@ -6,10 +6,9 @@
  * 구간이면 건수가 결과 기간 집계의 갈래 수, 비교 건수가 값 방식 집계의 숫자와 맞는다.
  */
 import type { KstDate } from "../../domain/kst-day";
-import { REPLAY_NOT_COMPUTED, type LedgerReplay } from "../../application/auction-ledger-replay";
 import { auctionResultOf } from "../../application/auction-representative";
 import type { MyAuctionLedgerResult } from "../../application/my-auction-ledger-result";
-import type { ReplayPick } from "../../application/replay-comparison";
+import { pickedReplay, type ReplayPick } from "../../application/replay-comparison";
 import type { ResultTallyAuction, ResultTallyEntry } from "../../application/result-period-tally";
 
 /** 비교 거름이다. 공개 계약 `RESULT_AUCTION_COMPARES`와 같다. */
@@ -20,10 +19,6 @@ export const RESULT_AUCTION_PICKS: readonly ReplayPick[] = ["selected", "k2", "b
 
 /** 방식 하나로 견준 공고의 갈래다. 그 방식 값이 하나도 없으면 견준 공고가 아니다(`not-compared`). */
 export type CompareKind = "replay-only" | "mine-only" | "both" | "neither" | "not-compared";
-
-export function pickedReplay(entry: ResultTallyEntry, pick: ReplayPick): LedgerReplay {
-  return pick === "selected" ? entry.replay : entry.models?.get(pick) ?? REPLAY_NOT_COMPUTED;
-}
 
 /**
  * 공고 하나를 방식 하나로 견준 갈래다. 내 값 낙찰은 내 사업장 어느 곳이든 실제로 낙찰한 것이고, 그 방식 낙찰은 사업장 값 가운데 하나라도 그 값이면

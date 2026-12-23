@@ -8,9 +8,9 @@ import type { LedgerValue, LedgerWinner } from "../../application/auction-ledger
 import { auctionResultOf, belowFloorOf, representativeOf, representativeOwnOf } from "../../application/auction-representative";
 import type { MyAuctionLedgerResult } from "../../application/my-auction-ledger-result";
 import type { LedgerAuctionRecord } from "../../application/my-ledger-auctions";
-import type { ReplayPick } from "../../application/replay-comparison";
+import { pickedReplay, type ReplayPick } from "../../application/replay-comparison";
 import type { ResultTallyAuction, ResultTallyEntry } from "../../application/result-period-tally";
-import { pickedReplay, RESULT_AUCTION_PICKS } from "./result-auction-list";
+import { RESULT_AUCTION_PICKS } from "./result-auction-list";
 
 /** 방식 하나의 값이다. 값이 없으면 null이다. */
 export type ResultAuctionMethodValue = { readonly value: LedgerValue; readonly won: boolean; readonly belowFloor: boolean | null } | null;

@@ -2,8 +2,9 @@
  * @module 책임: 결과 공고 목록 — 요청 계정의 고른 사업장들이 고른 달 구간에 넣은 공고를 결과 기간 셈 칸에서 골라 찾기·결과·비교 거름을 걸고,
  * 공고 한 줄씩 쪽으로 펴며, 공고 단위 건수(opt-in)와 날짜별 수를 내는 use case를 소유한다(PDR-0038 결정 9, #1244).
  *
- * 읽기를 필요한 만큼만 한다. 기관 이름·제목·품목은 찾기가 있을 때만 구간 전체에서 읽고 아니면 쪽에 든 공고만 읽는다. 재생 값은 비교 거름이나
- * 건수를 물었을 때만 구간 전체에서 묻고 아니면 쪽에 든 공고만 묻는다 — 닫힌 칸과 다음 쪽 읽기가 기간 전체를 방식 넷으로 다시 세지 않게 한다.
+ * 읽기를 필요한 만큼만 한다. 기관 이름·제목·품목은 찾기가 있을 때만 구간 전체에서 읽되 회차 요약의 이름 칸만 읽고(`ResultAuctionLabelReader`),
+ * 줄의 값(하한·낙찰·내 값)은 쪽에 든 공고만 그 공고들의 개찰 시각 창으로 장부 사실을 읽는다. 재생 값은 비교 거름이나 건수를 물었을 때만 구간
+ * 전체에서 묻고 아니면 쪽에 든 공고만 묻는다 — 닫힌 칸과 다음 쪽 읽기가 기간 전체를 방식 넷으로 다시 세지 않게 한다.
  */
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
@@ -17,7 +18,7 @@ import type { MyLedgerBusiness } from "../../application/my-auction-ledger";
 import type { MyAuctionLedgerReader } from "../../application/my-auction-ledger-reader";
 import type { MyAuctionLedgerResult } from "../../application/my-auction-ledger-result";
 import { readLedgerAuctions, type LedgerAuctionRecord } from "../../application/my-ledger-auctions";
-import { resultWindow, spanThrough, type MyResultRowsRecord, type MyResultTallyReader } from "../../application/my-result-tallies";
+import { spanThrough, type MyResultRowsRecord, type MyResultTallyReader } from "../../application/my-result-tallies";
 import { auctionResultOf } from "../../application/auction-representative";
 import type { ReplayPick } from "../../application/replay-comparison";
 import type { ResultSpan, ResultTallyAuction } from "../../application/result-period-tally";
@@ -33,6 +34,7 @@ import {
   type ResultAuctionCompareCounts,
   type ResultAuctionCounts,
 } from "./result-auction-list";
+import type { ResultAuctionLabelReader } from "./result-auction-label-reader";
 import { resultAuctionRowOf, type ResultAuctionRowRecord } from "./result-auction-row";
 
 /** 한 쪽의 공고 수다. 공개 계약 `resultAuctionsPageSize`와 같다. */
@@ -88,11 +90,26 @@ interface ListContext {
   readonly selected: readonly MyLedgerBusiness[];
 }
 
+/**
+ * 장부 사실을 읽을 창이다. 쪽에 든 공고의 첫 개찰 시각부터 마지막 개찰 시각 바로 뒤까지라, 구간이 9년이어도 장부 SQL이 그 창의 투찰만 훑는다.
+ * 공고 id로도 거르므로 창 안의 다른 공고는 싣지 않는다.
+ */
+function pageWindow(page: readonly ResultTallyAuction[]): { readonly openedFrom: Temporal.Instant; readonly openedBefore: Temporal.Instant } | null {
+  const times = page.flatMap(({ entries }) => entries[0]?.openedAt === undefined ? [] : [entries[0].openedAt]);
+  if (times.length === 0) return null;
+  const sorted = [...times].sort((left, right) => left.epochMilliseconds - right.epochMilliseconds);
+  const first = sorted[0];
+  const last = sorted.at(-1);
+  return first === undefined || last === undefined ? null : { openedFrom: first, openedBefore: last.add({ seconds: 1 }) };
+}
+
 export class ListMyResultAuctions {
   constructor(
     private readonly snapshot: UnitOfWork,
     private readonly tallies: MyResultTallyReader,
     private readonly ledgerRows: MyAuctionLedgerReader,
+    /** 찾기가 읽는 이름 칸이다. 장부 사실보다 가볍게 기간 전체를 읽는다. */
+    private readonly names: ResultAuctionLabelReader,
     private readonly clock: Clock,
   ) {}
 
@@ -116,24 +133,24 @@ export class ListMyResultAuctions {
 
     // 비교 거름과 건수는 구간 전체의 재생 값이 있어야 센다. 둘 다 없으면 쪽을 정한 뒤 그 공고만 묻는다.
     const replayAll = input.compare !== null || input.withCounts;
-    const whole = await this.tallies.tallyOf(rows, replayAll ? { withModels: true } : { replayFor: new Set() });
+    const whole = await this.tallies.readTallies(rows, replayAll ? { withModels: true, replayFor: "all" } : { replayFor: new Set() });
     let auctions = [...whole.tallies.auctions(span)].sort(latestFirst);
-    let labels: ReadonlyMap<bigint, LedgerAuctionRecord> | null = null;
     if (input.search !== null) {
       const search = input.search;
-      labels = await this.labels(context, auctions.map((auction) => auction.auctionAttemptId));
+      const ids = auctions.map((auction) => auction.auctionAttemptId);
+      const names = await this.snapshot.run((handle) => this.names.findLabels(handle, ids));
       auctions = auctions.filter((auction) => {
-        const ledger = labels?.get(auction.auctionAttemptId);
-        return ledger !== undefined && matchesSearch(ledger, search);
+        const name = names.get(auction.auctionAttemptId);
+        return name !== undefined && matchesSearch(name, search);
       });
     }
     const filtered = auctions.filter((auction) => matchesFilters(auction, input));
     const start = input.cursor === null ? 0 : filtered.findIndex((auction) => auction.auctionAttemptId === input.cursor) + 1;
     if (start === 0 && input.cursor !== null) throw new ResultAuctionCursorUnknown();
     const pageIds = filtered.slice(start, start + RESULT_AUCTIONS_PAGE_SIZE).map((auction) => auction.auctionAttemptId);
-    const valued = replayAll ? whole : await this.tallies.tallyOf(rows, { withModels: true, replayFor: new Set(pageIds) });
+    const valued = replayAll ? whole : await this.tallies.readTallies(rows, { withModels: true, replayFor: new Set(pageIds) });
     const page = pickAuctions(valued.tallies.auctions(span), pageIds);
-    const pageLabels = labels ?? await this.labels(context, pageIds);
+    const pageLabels = await this.labels(context, page);
     const last = pageIds.at(-1);
     return {
       asOf,
@@ -150,9 +167,9 @@ export class ListMyResultAuctions {
 
   /** 고른 공고만 다시 읽는다. 구간 안에서 내 사업장이 넣은 공고만 싣고 쪽은 없다. */
   private async reread(rows: MyResultRowsRecord, context: ListContext, wanted: ReadonlySet<bigint>): Promise<MyResultAuctionsRecord> {
-    const valued = await this.tallies.tallyOf(rows, { withModels: true, replayFor: wanted });
+    const valued = await this.tallies.readTallies(rows, { withModels: true, replayFor: wanted });
     const page = [...valued.tallies.auctions(context.span)].filter((auction) => wanted.has(auction.auctionAttemptId)).sort(latestFirst);
-    const labels = await this.labels(context, page.map((auction) => auction.auctionAttemptId));
+    const labels = await this.labels(context, page);
     return {
       asOf: context.asOf,
       calculationVersion: RESULT_AUCTIONS_CALCULATION_VERSION,
@@ -166,10 +183,13 @@ export class ListMyResultAuctions {
     };
   }
 
-  private async labels(context: ListContext, ids: readonly bigint[]): Promise<ReadonlyMap<bigint, LedgerAuctionRecord>> {
+  /** 쪽에 든 공고를 장부 값으로 편다. 창은 그 공고들의 개찰 시각으로 좁힌다(`pageWindow`). */
+  private async labels(context: ListContext, page: readonly ResultTallyAuction[]): Promise<ReadonlyMap<bigint, LedgerAuctionRecord>> {
+    const window = pageWindow(page);
+    if (window === null) return new Map();
     const auctions = await this.snapshot.run((handle) => readLedgerAuctions(handle, this.ledgerRows, {
-      window: resultWindow(context.span, context.asOf),
-      auctionAttemptIds: ids,
+      window,
+      auctionAttemptIds: page.map((auction) => auction.auctionAttemptId),
       selected: context.selected,
     }));
     return new Map(auctions.map((auction) => [auction.auctionAttemptId, auction]));

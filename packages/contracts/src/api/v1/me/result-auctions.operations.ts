@@ -36,8 +36,11 @@ export const myResultAuctionIdsSchema = z.preprocess(
   z.array(positiveBigintTextSchema).min(1).max(maxResultAuctionIds),
 );
 
-/** 학교·기관 이름, 공고 제목, 공고번호, 품목 안의 낱말이다. 기간 전체의 이름을 읽게 하므로 길이를 묶는다. */
-export const resultAuctionSearchSchema = z.string().min(1).max(60);
+/**
+ * 학교·기관 이름, 공고 제목, 공고번호, 품목 안의 낱말이다. 기간 전체의 이름을 읽게 하므로 길이를 묶고, 빈칸만 든 글은 받지 않는다 — 모든 공고에
+ * 맞는데도 기간 전체의 이름을 읽게 된다.
+ */
+export const resultAuctionSearchSchema = z.string().min(1).max(60).regex(/\S/u);
 
 type ResultAuctionsQuery = {
   fromMonth?: string;

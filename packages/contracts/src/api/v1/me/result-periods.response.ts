@@ -132,7 +132,9 @@ export const resultNearMissWithinPp = "0.1000";
  * 가운데 가장 낮은 값과 낙찰값의 차이가 0 이상 `resultNearMissWithinPp` 이하인 공고를 센다. 차이가 0보다 작은 공고(내 하한 위 값이 낙찰값보다
  * 낮은데 낙찰이 아닌 공고)는 값 차이로 놓친 공고가 아니라 세지 않는다 — 점 그림(`points`)에는 제 값 자리에 그대로 있다.
  *
- * `closest`는 센 공고 가운데 차이가 가장 작은 공고다(같으면 늦게 개찰한 공고, 그다음 id 큰 공고). 센 공고가 없으면 null이다.
+ * `closest`는 센 공고 가운데 차이가 가장 작은 공고다(같으면 늦게 개찰한 공고, 그다음 id 큰 공고). 센 공고가 없으면 null이다. 기관 이름은 장부
+ * 읽기로 붙이는데, 그 사이 공고가 회차 요약에서 빠졌으면(다른 스냅샷) 기관을 지어내지 않고 null이다 — 그래서 `within`이 1 이상이어도 null일 수
+ * 있다.
  */
 export const myResultNearMissSchema = z.strictObject({
   within: nonNegativeCountSchema,

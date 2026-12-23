@@ -6,7 +6,6 @@ import type { BaseRelativeBidRate, Temporal } from "@eatbid/domain";
 
 import { kstMonthsBetween } from "../domain/kst-month";
 import type { PercentagePointDifference } from "../domain/percentage-point-difference";
-import { REPLAY_NOT_COMPUTED } from "./auction-ledger-replay";
 import type { LedgerValue } from "./auction-ledger-row";
 import {
   auctionResultOf,
@@ -17,7 +16,7 @@ import {
   representativeOwnOf,
 } from "./auction-representative";
 import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
-import type { ReplayPick } from "./replay-comparison";
+import { pickedReplay, type ReplayPick } from "./replay-comparison";
 import { yearSpansOf, type ResultSpan, type ResultTallies, type ResultTallyAuction, type ResultTallyEntry } from "./result-period-tally";
 
 /** 점이 싣는 공고 수의 상한이다. 공개 계약 `maxResultPoints`와 같다. */
@@ -130,7 +129,7 @@ export function resultPointsOf(
 /** 줄 하나의 방식 넷 값이다. `selected`는 그 달 선정 값, 나머지는 그 방식 줄만이다(B0로 물러서지 않는다). */
 export function pointMethodsOf(entry: ResultTallyEntry, floor: LedgerValue | null): Readonly<Record<ReplayPick, PointMethodValue>> {
   const valueOf = (pick: ReplayPick): PointMethodValue => {
-    const replay = pick === "selected" ? entry.replay : entry.models?.get(pick) ?? REPLAY_NOT_COMPUTED;
+    const replay = pickedReplay(entry, pick);
     return replay.state === "value" ? { rate: replay.value.rate, won: replay.won, belowFloor: belowFloorOf(replay.value, floor) } : null;
   };
   return { selected: valueOf("selected"), k2: valueOf("k2"), b0: valueOf("b0"), v6: valueOf("v6") };

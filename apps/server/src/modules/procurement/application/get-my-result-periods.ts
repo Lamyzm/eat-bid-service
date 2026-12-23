@@ -157,7 +157,7 @@ export class GetMyResultPeriods {
       span,
       ...resultPeriodsOf(read.tallies, span, undefined, include.wonAmount),
       // 센 구간의 칸에서 낸다 — 같은 달 숫자(`months`)와 같은 줄이라 날짜를 더하면 그 달 숫자다.
-      daysOfMonth: daysOfMonth === null ? null : { month: daysOfMonth, days: read.tallies.daysOf(daysOfMonth) },
+      daysOfMonth: daysOfMonth === null ? null : { month: daysOfMonth, days: read.tallies.daysOf(daysOfMonth, undefined, include.wonAmount) },
       // 확정 리포트 보관(`app.report_*`, #743)이 아직 없어 발행된 달이 없다. 보관이 생기면 그 port로 이 자리를 채운다.
       reports: kstMonthsBetween(span.fromMonth, span.throughMonth).map((month) => ({ month, report: "not-issued" as const })),
       businesses: read.selected.map((business) => ({
