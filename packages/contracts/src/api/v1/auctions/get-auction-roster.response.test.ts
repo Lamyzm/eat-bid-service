@@ -48,11 +48,19 @@ describe("회차 참여 명단 공개 계약", () => {
     const data = rosterFixture();
     const row = data.rows[0]!;
     const candidate = { sequence: "3", ratio: { value: "1.003000", unit: "ratio" }, amount: { amount: "10030000.00", currency: "KRW" }, selected: true };
-    const drawn = { ...data, rows: [{ ...row, drawNumbers: ["3", "11"] }], draw: { state: "observed", candidates: [candidate] } };
+    const published = {
+      plannedAmount: { amount: "10010000.00", currency: "KRW" },
+      floor: { rate: { value: "90.0900", unit: "percentage-points" }, amount: { amount: "9009000.00", currency: "KRW" } },
+    };
+    const drawn = { ...data, rows: [{ ...row, drawNumbers: ["3", "11"], belowFloor: false }], draw: { ...published, state: "observed", candidates: [candidate] } };
     expect(auctionRosterV1ResponseSchema.parse(drawn)).toEqual(drawn as never);
     expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "pending" } }).success).toBe(true);
-    // 공개 전 상태에 후보를 실을 자리가 없고, 관측했다면서 후보가 비면 거절한다.
+    // 후보를 옮기지 않은 공고도 예정가격과 하한은 싣고, 둘 다 모르면 null이다.
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { ...published, state: "not-observed" } }).success).toBe(true);
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "not-observed", plannedAmount: null, floor: null } }).success).toBe(true);
+    // 공개 전 상태에는 후보도 예정가격도 실을 자리가 없고, 관측했다면서 후보가 비면 거절한다.
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "pending", ...published } }).success).toBe(false);
     expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "pending", candidates: [candidate] } }).success).toBe(false);
-    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "observed", candidates: [] } }).success).toBe(false);
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { ...published, state: "observed", candidates: [] } }).success).toBe(false);
   });
 });
