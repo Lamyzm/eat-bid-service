@@ -27,6 +27,11 @@ export interface ResultTallyRow {
   readonly replay: LedgerReplay;
   /** 이 사업장이 실제로 낙찰했을 때 낸 금액이다. 낙찰이 아니거나 금액을 모르면 null이다. */
   readonly wonAmount: Money | null;
+  /**
+   * 이 공고의 낙찰 업체다(장부 `winner`와 같은 규칙, 결과가 낙찰일 때만). 모르거나 낙찰이 아니면 null이고, 낙찰 업체를 읽지 않은 셈이면 없다.
+   * 회차의 사실이라 같은 공고의 줄은 모두 같은 값이다.
+   */
+  readonly winnerPartyId?: bigint | null;
 }
 
 /**
@@ -109,7 +114,15 @@ function figuresOf(tally: Tally): ResultFigures {
   };
 }
 
-type Entry = Pick<ResultTallyRow, "day" | "registeredBusinessId" | "result" | "replay" | "wonAmount">;
+type Entry = Pick<ResultTallyRow, "day" | "registeredBusinessId" | "result" | "replay" | "wonAmount" | "winnerPartyId">;
+
+/** 고른 기간·사업장의 공고 하나다. 낙찰 업체 순위가 달 순서로 더한다. */
+export interface ResultAuctionWinner {
+  readonly month: KstMonth;
+  readonly auctionAttemptId: bigint;
+  /** 낙찰 업체를 모르거나 결과가 낙찰이 아니면 null이다. */
+  readonly winnerPartyId: bigint | null;
+}
 
 /** 공고 하나의 결과다. 줄이 없으면 부르지 않는다. */
 function auctionResultOf(entries: readonly Pick<Entry, "result">[]): MyAuctionLedgerResult {
@@ -156,20 +169,47 @@ export class ResultTallies {
   add(row: ResultTallyRow): void {
     const byAuction = this.#cells.get(row.month) ?? new Map<bigint, Entry[]>();
     const entries = byAuction.get(row.auctionAttemptId) ?? [];
-    entries.push({ day: row.day, registeredBusinessId: row.registeredBusinessId, result: row.result, replay: row.replay, wonAmount: row.wonAmount });
+    entries.push({
+      day: row.day,
+      registeredBusinessId: row.registeredBusinessId,
+      result: row.result,
+      replay: row.replay,
+      wonAmount: row.wonAmount,
+      winnerPartyId: row.winnerPartyId ?? null,
+    });
     byAuction.set(row.auctionAttemptId, entries);
     this.#cells.set(row.month, byAuction);
   }
 
-  /** 고른 기간·사업장의 공고마다 그 사업장들의 줄이다. 사업장을 주지 않으면 칸에 있는 사업장 전부다. */
+  /** 고른 기간·사업장의 공고마다 그 사업장들의 줄이다. 사업장을 주지 않으면 칸에 있는 사업장 전부다. 오래된 달부터다. */
   *#auctions(span: ResultSpan, businessIds?: readonly bigint[]): Generator<readonly Entry[]> {
+    for (const auction of this.#auctionsByMonth(span, businessIds)) yield auction.entries;
+  }
+
+  *#auctionsByMonth(span: ResultSpan, businessIds?: readonly bigint[]): Generator<{
+    readonly month: KstMonth;
+    readonly auctionAttemptId: bigint;
+    readonly entries: readonly Entry[];
+  }> {
     const wanted = businessIds === undefined ? null : new Set(businessIds);
     for (const month of kstMonthsBetween(span.fromMonth, span.throughMonth)) {
-      for (const entries of this.#cells.get(month)?.values() ?? []) {
+      for (const [auctionAttemptId, entries] of this.#cells.get(month) ?? []) {
         const picked = wanted === null ? entries : entries.filter((entry) => wanted.has(entry.registeredBusinessId));
-        if (picked.length > 0) yield picked;
+        if (picked.length > 0) yield { month, auctionAttemptId, entries: picked };
       }
     }
+  }
+
+  /**
+   * 고른 기간·사업장이 넣은 공고마다 낙찰 업체다(공고 단위, 오래된 달부터). 낙찰 업체 순위(`winner-ranking`)가 센다 — 같은 칸에서 세므로 같은
+   * 구간이면 공고 수가 결과 기간 집계의 `entered`와 같다. 낙찰 업체를 읽지 않은 셈(`withWinner` 없이)이면 모두 null이다.
+   */
+  auctionWinners(span: ResultSpan, businessIds?: readonly bigint[]): ResultAuctionWinner[] {
+    return [...this.#auctionsByMonth(span, businessIds)].map(({ month, auctionAttemptId, entries }) => ({
+      month,
+      auctionAttemptId,
+      winnerPartyId: entries.find((entry) => entry.winnerPartyId !== null && entry.winnerPartyId !== undefined)?.winnerPartyId ?? null,
+    }));
   }
 
   /** 고른 기간·사업장의 공고 단위 숫자다. 줄이 없는 기간은 0건이고 다시 계산한 값은 `none`이다. */

@@ -59,12 +59,16 @@ export interface MyAuctionLedgerReader {
   /** 업체들이 그 회차의 요약 revision 명단에 줄을 낸 회차 × 업체다(사업장별 장부와 같은 "우리 공고" 정의). 낙찰 업체 후보를 함께 읽는다. */
   findRosterFacts(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly supplierPartyIds: readonly bigint[];
+    /** 주면 이 공고들만 읽는다(낙찰 업체 순위의 고른 업체 공고). 빈 목록이면 줄이 없다. */
+    readonly auctionAttemptIds?: readonly bigint[];
   }): Promise<readonly AuctionLedgerFactRecord[]>;
   /** 확장이 사업장의 eaT 투찰 금액(넣은 뒤)을 관측한 회차 × 사업장이다. */
   findObservedRounds(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly registeredBusinessIds: readonly bigint[];
     /** 참이면 회차마다 eaT 목록 참여 수의 마지막 관측을 함께 읽는다. 홈의 개찰 전 줄만 켠다 — 스냅숏을 회차마다 한 번 더 찾는다. */
     readonly withListedBidCount?: boolean;
+    /** 주면 이 공고들만 읽는다. 빈 목록이면 줄이 없다. */
+    readonly auctionAttemptIds?: readonly bigint[];
   }): Promise<readonly ObservedLedgerRoundRecord[]>;
   /** 달 칩을 셀 열쇠다. 위 두 읽기와 같은 회차 선택 규칙이다. */
   listMonthKeys(snapshot: TransactionHandle, input: AuctionLedgerWindow & MyLedgerParties): Promise<readonly LedgerMonthKeyRecord[]>;

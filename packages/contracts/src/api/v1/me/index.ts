@@ -11,6 +11,8 @@ export * from "./auction-model-values.operations";
 export * from "./auction-model-values.response";
 export * from "./result-periods.operations";
 export * from "./result-periods.response";
+export * from "./winner-ranking.operations";
+export * from "./winner-ranking.response";
 export * from "./area-awards.operations";
 export * from "./area-awards.response";
 export * from "./areas/areas.response";

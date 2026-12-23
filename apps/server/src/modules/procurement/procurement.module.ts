@@ -50,6 +50,7 @@ import { AuctionLedgerController } from "./presentation/http/auction-ledger.cont
 import { MyAuctionLedgerController } from "./presentation/http/my-auction-ledger.controller";
 import { MyAuctionReplayValuesController } from "./presentation/http/my-auction-replay-values.controller";
 import { MyResultPeriodsController } from "./presentation/http/my-result-periods.controller";
+import { MyWinnerRankingController } from "./presentation/http/my-winner-ranking.controller";
 import { MyHomeController } from "./presentation/http/my-home.controller";
 import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
 import { AreaMarketController, MyAreasController } from "./presentation/http/area-market.controller";
@@ -86,6 +87,8 @@ import { MyAuctionModelValuesController } from "./presentation/http/my-auction-m
 import { ListMyAuctionLedgerArrivals } from "./application/my-auction-ledger-arrivals";
 import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-reader";
 import { GetMyResultPeriods } from "./application/get-my-result-periods";
+import { GetMyWinnerRanking } from "./application/get-my-winner-ranking";
+import { DrizzleSupplierPartyLabelReader } from "./infrastructure/drizzle/drizzle-supplier-party-label-reader";
 import { MyResultTallyReader } from "./application/my-result-tallies";
 import { DrizzleResultPeriodReader } from "./infrastructure/drizzle/drizzle-result-period-reader";
 import { GetMyHome } from "./application/get-my-home";
@@ -543,6 +546,15 @@ const getMyResultPeriodsProvider = {
   useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, clock: Clock) => new GetMyResultPeriods(snapshot, tallies, clock),
 };
 
+// 낙찰 업체 순위는 결과 기간 집계와 같은 셈 읽기로 공고를 고르고, 이름과 고른 업체의 공고는 같은 스냅샷 토큰으로 읽는다(#1242). 라벨
+// reader는 스냅샷 handle만 받으므로 여기서 만든다.
+const getMyWinnerRankingProvider = {
+  provide: GetMyWinnerRanking,
+  inject: [READ_SNAPSHOT, MyResultTallyReader, REGISTERED_BUSINESS_READER, MY_AUCTION_LEDGER_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, businesses: RegisteredBusinessReader, ledgerRows: MyAuctionLedgerReader, clock: Clock) =>
+    new GetMyWinnerRanking(snapshot, tallies, businesses, ledgerRows, new DrizzleSupplierPartyLabelReader(), clock),
+};
+
 // 홈 집계는 숫자를 결과 기간 셈 읽기로, 줄을 홈 줄 reader와 장부 확장 관측 읽기로 받고, '확인함'
 // 커서는 읽기 토큰만 받는다(ADR 0129 결정 1·2, #1178). 확장 연결은 `내 계정` 준비 상태와 같은 읽기다(#1240). 홈 줄 reader는 스냅샷 handle만 받으므로 기간 셈 reader처럼 여기서 만든다.
 const getMyHomeProvider = {
@@ -773,6 +785,7 @@ const findMyBidObservationsProvider = {
     MyAuctionReplayValuesController,
     MyAuctionModelValuesController,
     MyResultPeriodsController,
+    MyWinnerRankingController,
     MyHomeController,
     MyAreaAwardsController,
     AwardPointsController,
@@ -812,6 +825,7 @@ const findMyBidObservationsProvider = {
     listMyAuctionLedgerArrivalsProvider,
     myResultTallyReaderProvider,
     getMyResultPeriodsProvider,
+    getMyWinnerRankingProvider,
     getMyHomeProvider,
     listMyAreaAwardsProvider,
     listAreaAwardPointsProvider,
