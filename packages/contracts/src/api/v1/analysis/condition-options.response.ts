@@ -1,4 +1,4 @@
-/** @module 책임: 분석 조건 막대가 고를 수 있는 지역·기관·품목과 그 건수의 공개 V1 응답 봉투를 소유한다. */
+/** @module 책임: 분석 조건 막대가 고를 수 있는 지역·기관·품목과 그 건수, opt-in 축별 건수(하한율·참여 업체 수·기초금액)의 공개 V1 응답 봉투를 소유한다. */
 import { z } from "zod";
 
 import { nonNegativeCountSchema } from "../../../atoms/count";
@@ -6,8 +6,8 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
 import { codeReferenceSchema } from "../../../values/code-reference";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
-import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
+import { analysisBaseAmountRangeSchema } from "./filter.resource";
 
 /**
  * 지역 하나와 그 건수다. **지역 축을 푼 집합**에서 세므로 "이 지역으로 바꾸면 몇 건이 되나"를 말한다.
@@ -53,7 +53,7 @@ export const analysisSelectedRegionSchema = z.strictObject({
  * 하한율·참여 업체 수·기초금액 선택지마다 "바꾸면 몇 건"이다(`include=axis-counts`, #1245). 지역·품목처럼 **그 축 하나만 푼 집합**에서 세므로, 다른
  * 조건은 지금 그대로다.
  *
- * - `floorRates`: 값을 내는 하한율 선택지(90%·88%)마다 건수다.
+ * - `floorRates`: 하한율 선택지(90%·88%)마다 건수다.
  * - `listCount`: 명단 범위를 푼 전체(`all`, 명단 크기를 모르는 회차 포함)와 구간마다 건수다. 구간은 양끝 포함이고 `max`가 null이면 위로 끝이 없다.
  *   서버가 구간을 정해 함께 싣는다 — 화면이 경계를 다시 선언하지 않는다.
  * - `baseAmount`: 기초금액 거름을 푼 전체와, 기준 기초금액의 0.5배~2배(양끝 포함) 건수와 범위다. 기준이 없으면 `near`가 null이다.
@@ -70,7 +70,7 @@ export const analysisAxisCountsSchema = z.strictObject({
   }),
   baseAmount: z.strictObject({
     all: nonNegativeCountSchema,
-    near: z.strictObject({ min: moneyWireSchema, max: moneyWireSchema, count: nonNegativeCountSchema }).nullable(),
+    near: analysisBaseAmountRangeSchema.safeExtend({ count: nonNegativeCountSchema }).nullable(),
   }),
 }).meta({ id: "AnalysisAxisCounts" });
 

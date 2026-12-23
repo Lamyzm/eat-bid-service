@@ -9,7 +9,7 @@ import { AUCTION_ITEM_ATOMS, CODE_SCHEME_NAMES, type AuctionItemAtom } from "@ea
 import { sql, type SQL } from "drizzle-orm";
 
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../platform/database/sql-values";
-import { itemPredicate } from "../../../infrastructure/drizzle/analysis-time-series-query";
+import { itemPredicate } from "../../../shared/item-filter/infrastructure/drizzle/item-predicate-sql";
 import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import {
   latestSoloBidLateral,

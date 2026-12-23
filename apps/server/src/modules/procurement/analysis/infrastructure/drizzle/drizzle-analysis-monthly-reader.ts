@@ -15,7 +15,7 @@ import {
   analysisRateValue,
   analysisTargetPredicate,
   dateColumn,
-} from "../../../infrastructure/drizzle/analysis-time-series-query";
+} from "./analysis-cohort-predicate";
 import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import { KST_TIME_ZONE, kstMonth } from "../../../domain/kst-month";

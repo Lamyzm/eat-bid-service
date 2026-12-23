@@ -187,11 +187,6 @@ const analysisTimeSeriesQuerySchema = z.strictObject(analysisConditionFields)
   .check(listCountRule)
   .check(itemRule);
 
-/**
- * 조건 사전은 같은 조건에 **두 가지만** 더 받는다. `sido`는 그 시도의 시군구를 함께 내라는 뜻이고,
- * `organizationQuery`는 고른 지역 안에서 기관 이름을 좁히는 말이다. 검색어가 `strpos`인 이유는 오늘
- * 화면과 같다 — 사용자 입력에 `like` 메타문자를 열지 않는다.
- */
 type AnalysisAxisCountsQuery = { include?: "axis-counts"; baseAmountReference?: string };
 
 /** 기초금액 기준 값(`baseAmountReference`)은 축별 건수를 셀 때만 뜻이 있다. 건수를 묻지 않은 요청에 받으면 아무것도 바꾸지 않는 칸이 된다. */
@@ -201,6 +196,11 @@ function axisCountsRule<Query extends AnalysisAxisCountsQuery>(ctx: z.core.Parse
   }
 }
 
+/**
+ * 조건 사전은 같은 조건에 화면이 지금 펼친 자리를 더 받는다. `sido`는 그 시도의 시군구를 함께 내라는 뜻이고, `organizationQuery`는 고른 지역
+ * 안에서 기관 이름을 좁히는 말이다. 검색어가 `strpos`인 이유는 오늘 화면과 같다 — 사용자 입력에 `like` 메타문자를 열지 않는다. 축별 건수
+ * (`include=axis-counts`)와 그 기초금액 기준(`baseAmountReference`)은 opt-in이다.
+ */
 const analysisConditionOptionsQuerySchema = z.strictObject({
   ...analysisConditionFields,
   // 건수만 내는 조회라 값 축을 받아도 이름이 거짓말하지 않는다. 기초금액 축 분포 옆의 "바꾸면 몇 건"이 같은 모집단을 센다.

@@ -1,11 +1,11 @@
-/** @module 책임: 분석 조건 막대가 고를 수 있는 지역·기관·품목과 그 건수를 읽는 port와 application record를 소유한다. */
+/** @module 책임: 분석 조건 막대가 고를 수 있는 지역·기관·품목과 그 건수, 선택지별 축 건수(하한율·명단 크기·기초금액)를 읽는 port와 application record를 소유한다. */
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { AnalysisCohortQuery, AnalysisRegionScheme } from "./analysis-time-series-reader";
 import type { MartBuildLineage } from "./mart-build-lineage";
 import type { BaseAmountRange } from "../shared/base-amount-near/application/base-amount-range";
 
 /**
- * 조건 사전 조회다. 코호트 조건은 시간축과 **같은 것**을 쓰고 두 가지만 더 받는다.
+ * 조건 사전 조회다. 코호트 조건은 시간축과 **같은 것**을 쓰고 화면이 지금 펼친 자리(시도·기관 검색어)와 축별 건수 선택지를 더 받는다.
  *
  * `sido`는 그 시도 안의 시군구를 함께 세라는 뜻이고, `organizationQuery`는 기관 이름을 좁히는 말이다.
  * 기관 목록의 상한을 요청이 아니라 use case가 정하는 이유는 상한이 화면의 약속(더 적으라고 말하는
@@ -24,8 +24,8 @@ export interface AnalysisAxisCountsRequest {
   readonly floorRatesMilli: readonly bigint[];
   /** 양끝 포함, `max`가 null이면 위로 끝이 없다. */
   readonly listCountBands: readonly { readonly min: number; readonly max: number | null }[];
-  /** 기초금액 선택지의 범위다. 기준이 없으면 null이고 그 선택지는 세지 않는다. */
-  readonly baseAmountNear: BaseAmountRange | null;
+  /** 기초금액 선택지(`0.5~2배`)의 범위다. 거름이 아니라 그 선택지의 건수를 셀 범위다. 기준이 없으면 null이고 그 선택지는 세지 않는다. */
+  readonly nearRange: BaseAmountRange | null;
 }
 
 /** 축별 건수다. 각 축은 그 축 하나만 푼 집합에서 세고 다른 조건은 지금 그대로다. */

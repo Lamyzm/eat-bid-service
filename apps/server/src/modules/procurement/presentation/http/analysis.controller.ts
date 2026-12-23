@@ -213,7 +213,7 @@ function optionsInputOf(query: ConditionOptionsQuery): FindAnalysisConditionOpti
     organizationQuery: query.organizationQuery ?? null,
     // 기초금액 기준 값은 건수의 기준일 뿐 거름이 아니다. 범위는 거름과 같은 함수(0.5배~2배)로 셈한다.
     axisCounts: query.include !== "axis-counts" ? null : {
-      baseAmountReference: query.baseAmountReference === undefined
+      baseAmountReferenceRange: query.baseAmountReference === undefined
         ? null
         : baseAmountRange(krw(canonicalDecimal(query.baseAmountReference, 2))),
     },

@@ -19,7 +19,7 @@ import { windowPredicate } from "./drizzle-auction-ledger-reader";
 import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
-import { itemPredicate } from "./analysis-time-series-query";
+import { itemPredicate } from "../../shared/item-filter/infrastructure/drizzle/item-predicate-sql";
 import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte } from "./eligibility-area-sql";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { bigintValue, moneyValue, observedLabel } from "./postgres-row-values";

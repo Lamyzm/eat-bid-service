@@ -1,8 +1,8 @@
 /**
  * @module 책임: 분석 전체 개찰 이력의 한 페이지 SQL을 시간축과 같은 코호트 술어 위에 고정 build로 만든다.
  *
- * 코호트 술어를 다시 쓰지 않고 시간축의 것을 가져온다. 두 벌이면 한 벌만 고쳐져 표의 행과 그림의 표본이
- * 서로 다른 집합이 된다.
+ * 코호트 술어를 다시 쓰지 않고 분석 조회들이 함께 쓰는 것(`analysis-cohort-predicate`)을 가져온다. 두 벌이면 한 벌만 고쳐져 표의 행과 그림의
+ * 표본이 서로 다른 집합이 된다.
  */
 import { sql, type SQL } from "drizzle-orm";
 import type { AnalysisHistoryQuery } from "../../application/analysis-history-reader";
@@ -11,7 +11,7 @@ import {
   analysisComparisonPredicate,
   analysisTargetPredicate,
   dateColumn,
-} from "./analysis-time-series-query";
+} from "../../analysis/infrastructure/drizzle/analysis-cohort-predicate";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 
 function populationPredicate(query: AnalysisHistoryQuery): SQL {

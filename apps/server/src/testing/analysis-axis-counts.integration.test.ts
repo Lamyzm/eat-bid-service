@@ -39,7 +39,7 @@ const query = {
   axisCounts: {
     floorRatesMilli: [90_000n, 88_000n],
     listCountBands: [{ min: 0, max: 29 }, { min: 30, max: 59 }, { min: 60, max: null }],
-    baseAmountNear: near,
+    nearRange: near,
   },
 } as const satisfies AnalysisConditionOptionsQuery;
 

@@ -57,9 +57,16 @@ type OrganizationRow = Readonly<{
 
 type AxisCountRow = Readonly<Record<string, string | number | bigint | null>>;
 
-/** 축별 건수 한 줄을 선택지 순서대로 옮긴다. 열 이름은 SQL이 선택지 번호로 붙였다(`floor_0`·`band_0`…). */
+/**
+ * 축별 건수 한 줄을 선택지 순서대로 옮긴다. 열 이름은 SQL이 선택지 번호로 붙였다(`floor_0`·`band_0`…). 집계 줄은 늘 하나라 줄이나 열이 없으면 이름이
+ * 어긋난 결함이다 — 0건으로 채우면 틀린 수가 응답에 나간다.
+ */
 function mapAxisCounts(row: AxisCountRow | undefined, request: AnalysisAxisCountsRequest): AnalysisAxisCountsRecord {
-  const count = (column: string) => countOf(row?.[column] ?? 0);
+  const count = (column: string) => {
+    const value = row?.[column];
+    if (value === undefined || value === null) throw new TypeError(`Axis count column ${column} is missing`);
+    return countOf(value);
+  };
   return {
     floorRates: request.floorRatesMilli.map((floorRateMilli, index) => ({ floorRateMilli, count: count(`floor_${index}`) })),
     listCount: {
@@ -68,7 +75,7 @@ function mapAxisCounts(row: AxisCountRow | undefined, request: AnalysisAxisCount
     },
     baseAmount: {
       all: count("base_all"),
-      near: request.baseAmountNear === null ? null : { range: request.baseAmountNear, count: count("base_near") },
+      near: request.nearRange === null ? null : { range: request.nearRange, count: count("base_near") },
     },
   };
 }

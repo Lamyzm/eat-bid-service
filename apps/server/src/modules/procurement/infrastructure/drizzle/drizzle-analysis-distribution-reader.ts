@@ -19,7 +19,7 @@ import {
   analysisComparisonPredicate,
   analysisRateValue,
   analysisTargetPredicate,
-} from "./analysis-time-series-query";
+} from "../../analysis/infrastructure/drizzle/analysis-cohort-predicate";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
 import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
 

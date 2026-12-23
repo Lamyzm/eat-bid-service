@@ -1,8 +1,9 @@
 /**
- * @module 책임: 분석 조건 막대의 지역·품목·기관 건수를 세는 SQL을 소유한다.
+ * @module 책임: 분석 조건 막대의 지역·품목·기관 건수와 하한율·명단 크기·기초금액 선택지 건수를 세는 SQL을 소유한다.
  *
- * 건수는 **그 축 하나만 푼 집합**에서 센다. 축을 푼다는 것은 그 조건을 `전체`로 바꿔 같은 술어 생성기에
- * 다시 넣는 것이고, 그래서 "이것으로 바꾸면 몇 건이 되나"라는 약속이 술어 한 벌에서 나온다(EAT-241).
+ * 건수는 **그 축 하나만 푼 집합**에서 센다. 지역·품목은 그 조건을 `전체`로 바꿔 같은 술어 생성기에 다시 넣고, 하한율·명단·기초금액은 세 축을 함께 푼
+ * 기본 술어 위에서 선택지마다 그 축의 선택지 조건과 다른 두 축의 지금 조건을 `count(*) filter`로 건다. 어느 쪽이든 "이것으로 바꾸면 몇 건이 되나"라는
+ * 약속이 술어 한 벌에서 나온다(EAT-241, #1245).
  */
 import { sql, type SQL } from "drizzle-orm";
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
@@ -17,7 +18,7 @@ import {
   analysisFloorRateCondition,
   analysisListCountCondition,
   type AnalysisReleasableAxis,
-} from "./analysis-time-series-query";
+} from "../../analysis/infrastructure/drizzle/analysis-cohort-predicate";
 import { organizationLabelSql } from "./organization-label-sql";
 
 /** 기관 이름 검색의 상한이다. 넘으면 잘렸다고 말하고 화면이 검색어를 더 적으라고 안내한다. */
@@ -143,14 +144,19 @@ export function analysisAxisCountSql(query: AnalysisConditionOptionsQuery, reque
     sql`count(*) filter (where ${analysisFloorRateCondition(milli)} and ${list} and ${base})::int as ${sql.raw(`floor_${index}`)}`);
   const bandCounts = request.listCountBands.map((band, index) =>
     sql`count(*) filter (where ${floor} and ${base} and ${analysisListCountCondition(band.min, band.max)})::int as ${sql.raw(`band_${index}`)}`);
-  const near = request.baseAmountNear === null
+  const near = request.nearRange === null
     ? sql`null::int`
-    : sql`(count(*) filter (where ${floor} and ${list} and ${analysisBaseAmountCondition(request.baseAmountNear)}))::int`;
+    : sql`(count(*) filter (where ${floor} and ${list} and ${analysisBaseAmountCondition(request.nearRange)}))::int`;
+  // 선택지 열이 비어도 문법이 깨지지 않게 고정 열까지 한 목록으로 잇는다.
+  const columns = [
+    ...floorCounts,
+    ...bandCounts,
+    sql`count(*) filter (where ${floor} and ${base})::int as list_all`,
+    sql`count(*) filter (where ${floor} and ${list})::int as base_all`,
+    sql`${near} as base_near`,
+  ];
   return sql`
-    select ${sql.join([...floorCounts, ...bandCounts], sql`, `)},
-           count(*) filter (where ${floor} and ${base})::int as list_all,
-           count(*) filter (where ${floor} and ${list})::int as base_all,
-           ${near} as base_near
+    select ${sql.join(columns, sql`, `)}
       from mart.org_round_summary summary
      where ${analysisBasePredicate(query, undefined, AXIS_COUNT_RELEASE)} ${analysisComparisonPredicate(query)}
        and summary.floor_rate = any(${textArrayLiteral(scannedFloors)}::numeric[])`;
