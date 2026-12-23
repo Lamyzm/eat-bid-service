@@ -100,12 +100,14 @@ describe('위 머리에 끼우는 자리', () => {
     expect(screen.container.querySelector('[data-header-slot]')).toBeNull();
   });
 
-  test('보관된 화면은 머리를 비우고, 남은 표지는 숨은 꼴이라 폭을 비우지 않는다', () => {
+  test('보관된 화면은 머리를 비우고 표지를 꺼 폭을 비우지 않으며, 돌아오면 다시 켠다', () => {
     const screen = render(<Shell open />);
+    const mark = screen.container.querySelector('[data-header-slot]');
+    expect(mark?.getAttribute('data-shown')).toBe('on');
     screen.rerender(<Shell open hidden />);
     expect(screen.container.querySelector('[data-dock-host="header"]')?.childElementCount).toBe(0);
-    expect(screen.container.querySelector('[data-header-slot]')?.getAttribute('style')).toContain(
-      'display: none'
-    );
+    expect(mark?.getAttribute('data-shown')).toBe('off');
+    screen.rerender(<Shell open />);
+    expect(mark?.getAttribute('data-shown')).toBe('on');
   });
 });

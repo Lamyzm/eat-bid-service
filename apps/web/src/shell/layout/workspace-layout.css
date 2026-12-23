@@ -64,14 +64,12 @@
 /* 화면이 위 머리에 끼우는 자리다(#1179). 찾기와 계정 사이에 서고, 쓰는 화면이 없으면 폭도 틈도 없다. 조각은 브라우저가 옮겨 넣어 첫 그림에는 없으므로
    화면이 함께 그린 표지(`data-header-slot`)를 보고 폭을 먼저 비워 둔다. 폭이 내용에 따라 달라지면 고르기를 바꿀 때마다 찾기 칸이 움직이므로 늘 같은
    폭이다. 1024에서는 운영 메뉴까지 있는 머리에 고르기 하나(196)만 들어가고, 1280부터 날짜(160)와 고르기(224)가 함께 선다. 1024 아래에는 자리가 없다.
-   Cache Components가 보관하는 숨은 화면 사본(`display: none`)의 표지는 세지 않는다. */
+   Cache Components가 보관하는 숨은 화면 사본의 표지는 `data-shown='off'`라 세지 않는다(`shared/lib/use-shown-mark.ts`). */
 [data-dock-host='header'] {
   display: none;
 }
 @variant lg {
-  [data-workspace-shell]:has(
-      #main-content [data-header-slot]:not([style*='display: none'], [style*='display: none'] *)
-    )
+  [data-workspace-shell]:has(#main-content [data-header-slot][data-shown='on'])
     [data-dock-host='header'] {
     display: block;
     width: var(--header-slot-width);
@@ -80,9 +78,7 @@
   }
 }
 @variant xl {
-  [data-workspace-shell]:has(
-      #main-content [data-header-slot]:not([style*='display: none'], [style*='display: none'] *)
-    )
+  [data-workspace-shell]:has(#main-content [data-header-slot][data-shown='on'])
     [data-dock-host='header'] {
     margin-inline: 0.5rem;
     --header-slot-width: 24.75rem;
@@ -126,14 +122,11 @@
     margin-inline: auto;
     padding-inline: var(--shell-gutter);
   }
-  /* 보이는 화면이 판 꼴이면 바닥글 안쪽도 꽉 채운다. Cache Components가 보관하는 숨은 화면 사본(Activity, display:none)이
-     DOM에 남아 있어도 그것은 고르지 않는다 — 숨은 사본에 바닥글이 끌려가지 않게.
-     React가 숨김을 인라인 `display: none`으로 적는 꼴에 기댄다. React·Next를 올릴 때는 layout-width.spec의 "메뉴를 눌러 옮기면"
-     시험을 먼저 본다. */
-  [data-workspace-shell]:has(
-      #main-content
-        [data-page-frame='panels']:not([style*='display: none'], [style*='display: none'] *)
-    )
+  /* 보이는 화면이 판 꼴이면 바닥글 안쪽도 꽉 채운다. Cache Components가 보관하는 숨은 화면 사본(Activity)이 DOM에 남아 있어도 그것은
+     고르지 않는다 — 숨은 사본에 바닥글이 끌려가지 않게. 보이는지는 틀이 스스로 다는 `data-shown`으로 안다(`shared/lib/use-shown-mark.ts`).
+     `:has()` 안에서 `[style*=…]`로 숨김을 가리지 않는다 — 인라인 style이 바뀔 때마다 문서 전체의 스타일을 다시 셈해, 칸을 펼치는 동안
+     프레임마다 16ms가 들었다(#1289). React·Next를 올릴 때는 layout-width.spec의 "메뉴를 눌러 옮기면" 시험을 먼저 본다. */
+  [data-workspace-shell]:has(#main-content [data-page-frame='panels'][data-shown='on'])
     [data-slot='site-footer-inner'] {
     max-width: calc(var(--container-panels) + 2 * var(--shell-gutter));
   }
@@ -203,10 +196,7 @@
     }
     [data-workspace-shell]:has(
         #main-content
-          [data-page-frame='flow'][data-page-streams]:not(
-            [style*='display: none'],
-            [style*='display: none'] *
-          )
+          [data-page-frame='flow'][data-page-streams][data-shown='on']
           .live-list:is(
             [data-streams-max='2'],
             [data-streams-max='3'],
@@ -236,10 +226,7 @@
     }
     [data-workspace-shell]:has(
         #main-content
-          [data-page-frame='flow'][data-page-streams]:not(
-            [style*='display: none'],
-            [style*='display: none'] *
-          )
+          [data-page-frame='flow'][data-page-streams][data-shown='on']
           .live-list:is(
             [data-streams-max='3'],
             [data-streams-max='4'],
@@ -263,10 +250,7 @@
     }
     [data-workspace-shell]:has(
         #main-content
-          [data-page-frame='flow'][data-page-streams]:not(
-            [style*='display: none'],
-            [style*='display: none'] *
-          )
+          [data-page-frame='flow'][data-page-streams][data-shown='on']
           .live-list:is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
       )
       [data-slot='site-footer-inner'] {
@@ -285,10 +269,7 @@
     }
     [data-workspace-shell]:has(
         #main-content
-          [data-page-frame='flow'][data-page-streams]:not(
-            [style*='display: none'],
-            [style*='display: none'] *
-          )
+          [data-page-frame='flow'][data-page-streams][data-shown='on']
           .live-list:is([data-streams-max='5'], [data-streams-max='6'])
       )
       [data-slot='site-footer-inner'] {
@@ -305,10 +286,7 @@
     }
     [data-workspace-shell]:has(
         #main-content
-          [data-page-frame='flow'][data-page-streams]:not(
-            [style*='display: none'],
-            [style*='display: none'] *
-          )
+          [data-page-frame='flow'][data-page-streams][data-shown='on']
           .live-list:is([data-streams-max='6'])
       )
       [data-slot='site-footer-inner'] {
