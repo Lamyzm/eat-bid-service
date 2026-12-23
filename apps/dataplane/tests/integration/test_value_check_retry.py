@@ -371,3 +371,76 @@ def test_등록_업체의_성적이_한_번도_계산되지_못했으면_감시�
     assert _expectation(pipeline_services, "value-check-target-waiting", party) == [
         "failed"
     ]
+
+
+def _waiting(services: PipelineServices) -> set[int]:
+    expectation = next(
+        item for item in EXPECTATIONS if item.key == "value-check-target-waiting"
+    )
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute(expectation.sql, expectation.parameters)
+        # 첫 열이 업체 번호다(`key_columns`).
+        return {int(row[0]) for row in cursor.fetchall()}
+
+
+def test_사업장_열_곳을_한꺼번에_넣으면_줄이_움직이는_동안은_알리지_않고_멈추거나_혼자_남으면_알린다(
+    pipeline_services: PipelineServices,
+    store: PsycopgValueCheckStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """줄이 멈췄는지는 실제 시계로 판정한다. 방금 시작한 계산을 남기므로 이 파일 맨 끝에 둔다(#1323)."""
+    _published_firm(pipeline_services)
+    # 한 공고의 투찰 업체가 열 곳이 안 돼 합성 번호를 쓴다. 투찰이 없는 업체도 줄에 서고 계산된다.
+    parties = list(range(9_100_001, 9_100_011))
+    for party in parties:
+        _add(pipeline_services, party)
+
+    def added(ago: timedelta) -> None:
+        with pipeline_services.connection.transaction():
+            pipeline_services.connection.execute(
+                "update app.value_check_target set added_at = %s where removed_at is null",
+                (datetime.now(UTC) - ago,),
+            )
+
+    def run(started_ago: timedelta) -> Any:
+        now = datetime.now(UTC)
+        return job.run_value_check_replay(
+            pipeline_services.connection,
+            store,
+            as_of=now,
+            built_at=now - started_ago,
+            build_sha=BUILD_SHA,
+        )
+
+    # 넣은 지 45분인데 마지막 계산이 40분 전에 시작됐다: 줄이 멈췄다.
+    added(timedelta(minutes=45))
+    first = run(timedelta(minutes=40)).supplier_party_id
+    waiting = set(parties) - {first}
+    assert _waiting(pipeline_services) == waiting
+
+    # 방금 다음 업체를 집었다. 일시 오류로 실패해도 곧 다시 계산하므로 아무도 알리지 않는다.
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            job, "score_firm", _raises(psycopg.errors.AdminShutdown("시험이 낸 끊김"))
+        )
+        with pytest.raises(psycopg.errors.AdminShutdown):
+            run(timedelta(0))
+    assert _waiting(pipeline_services) == set()
+
+    # 줄은 움직이지만 열 곳을 다 돌고도 남을 시간(30분 + 10분 × 10)이 지났다.
+    added(timedelta(minutes=125))
+    assert _waiting(pipeline_services) == set()
+    added(timedelta(minutes=135))
+    assert _waiting(pipeline_services) == waiting
+
+    # 계산 오류는 다시 집지 않으므로 줄이 움직여도 그 업체만 바로 알린다.
+    added(timedelta(minutes=45))
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            job,
+            "score_firm",
+            _raises(job.ValueCheckComputeError("시험이 낸 계산 오류")),
+        )
+        with pytest.raises(job.ValueCheckComputeError):
+            run(timedelta(0))
+    assert len(_waiting(pipeline_services)) == 1

@@ -65,9 +65,16 @@ argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint valu
 30분이 지났거나 달이 넘어간 지 하루가 지나도 새 달 성적이 없으면 울린다(`scored_to_month`가 지금 활성 성적의 끝 달이다). 위반 행의
 `last_run_status`와 `last_failure_category`로 가른다.
 
+활성 성적이 없는 업체는 대상이 된 지 30분이 지난 뒤 다음 가운데 하나일 때만 울린다. 사업장 여럿을 한꺼번에 등록해 차례를 기다리는 동안에는 울리지
+않는다(#1323).
+
+- 넣은 뒤의 계산이 실패했다. 일시 오류(`TRANSIENT_NETWORK`)는 마지막 실행에서 30분이 더 지나야 한다.
+- 어느 업체의 계산도 30분 동안 시작되지 않았다. 예약이나 자물쇠가 멈춘 것이다.
+- 줄은 움직이는데 30분에 대상 업체 하나마다 10분을 더한 시간도 넘겼다. 대상이 열 곳이면 130분이다. 이 업체만 집히지 않는 것이다.
+
 | `last_run_status` | 뜻 | 할 일 |
 |---|---|---|
-| `never-picked` | 회차가 그 줄을 아직 집지 못했다 | `eatbid-value-check-replay` 최근 회차가 도는지 본다. 모두 `Pending`이면 `eatbid-mart-build` mutex를 오래 쥔 단계가 있다 — [수집 runbook](collection-runbook.md)의 자물쇠 절과 `eatbid-lock-release` 결과를 본다. 앞 줄이 여럿이면 5분에 하나씩 밀린다 |
+| `never-picked` | 회차가 그 줄을 아직 집지 못했다 | `eatbid-value-check-replay` 최근 회차가 도는지 본다. 모두 `Pending`이면 `eatbid-mart-build` mutex를 오래 쥔 단계가 있다 — [수집 runbook](collection-runbook.md)의 자물쇠 절과 `eatbid-lock-release` 결과를 본다. 최근 회차가 다른 업체를 계속 계산하고 있으면 이 업체만 집히지 않는 까닭을 대기 순서(`value_check/pending.py`)에서 찾는다 |
 | `building`·`verified` | 집었는데 끝나지 않았다 | 그 회차 로그를 본다. 회차가 죽었으면 다음 회차가 같은 줄을 다시 집는다(죽은 `building`은 대기로 본다) |
 | `failed`, `TRANSIENT_NETWORK` | DB 연결 끊김 같은 일시 오류가 처음 실행까지 세 번 이어져 멈췄다 | PostgreSQL이 그 시각에 재시작했거나 연결이 끊겼는지 본다. DB가 정상이면 확인 대상을 빼고 다시 넣는다 |
 | `failed`, `CONFIGURATION` | 계산 오류나 계약 위반이다 | 회차 로그에서 원인을 찾는다. 같은 달에는 다시 집지 않는다 |

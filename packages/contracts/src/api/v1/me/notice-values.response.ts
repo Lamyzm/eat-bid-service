@@ -59,7 +59,10 @@ export const noticeNationalValueSchema = z.discriminatedUnion("state", [
  *
  * - 고른 사업장 가운데 하나라도 자기 값(전국 규칙이 아닌 값)이 있으면 전국 규칙 칸까지 포함한 값들이 하나면 `business`, 여럿이면 `business-range`
  *   (가장 낮은 값과 가장 높은 값, 화면 `사업장마다 다른 값`)다.
- * - 값이 있는 사업장이 모두 전국 규칙이거나, 사업장이 없는 계정이면 `national`(화면 `전국 값` 표지)이다.
+ *   아직 계산하지 못한 사업장(`businesses[].cell.state`가 `not-computed`)은 이 값에 들지 않는다. 그런 사업장이 있으면 화면은 이 값이 고른 사업장
+ *   전부의 값이 아니라는 것을 그 칸을 보고 함께 보인다(#1323).
+ * - 고른 사업장이 모두 전국 규칙 값을 받거나, 사업장이 없는 계정이면 `national`(화면 `전국 값` 표지)이다. 계산하지 못한 사업장이 있으면 자기 값이
+ *   있는지 모르므로 `national`이 아니라 `none`(`not-computed`)이다.
  * - 값이 하나도 없으면 `none`과 까닭이다.
  */
 export const noticeValueSummarySchema = z.discriminatedUnion("kind", [

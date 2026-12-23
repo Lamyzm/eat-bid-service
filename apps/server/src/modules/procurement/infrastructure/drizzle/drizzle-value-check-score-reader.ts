@@ -7,11 +7,12 @@ import { canonicalDecimal, krw, type Money } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { instantOf, UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
-import type {
-  ValueCheckScoreReader,
-  ValueCheckScoreRecord,
-  ValueCheckScoreRowRecord,
-  ValueModelId,
+import {
+  ValueCheckScoreRowsInvalid,
+  type ValueCheckScoreReader,
+  type ValueCheckScoreRecord,
+  type ValueCheckScoreRowRecord,
+  type ValueModelId,
 } from "../../application/value-check-score-reader";
 import type { ReplayFigures } from "../../domain/value-check-verdict";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
@@ -147,6 +148,15 @@ function recordOf(scoreRows: readonly ScoreRow[]): ValueCheckScoreRecord | null 
   };
 }
 
+/** 업체 하나의 줄을 옮긴다. 계약을 어긴 줄이 있으면 그 업체의 답만 `ValueCheckScoreRowsInvalid`다. */
+function firmAnswerOf(scoreRows: readonly ScoreRow[]): ValueCheckScoreRecord | ValueCheckScoreRowsInvalid | null {
+  try {
+    return recordOf(latestMonths(scoreRows));
+  } catch (error) {
+    return new ValueCheckScoreRowsInvalid(error);
+  }
+}
+
 export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
   constructor(private readonly database: ValueCheckScoreDatabase) {}
 
@@ -159,12 +169,14 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
 
   /** 이번 달 선정이 읽는 길이다. 끝 12달만 낸다(`latestMonths`). */
   async readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null> {
-    return (await this.readActiveForFirms([supplierPartyId])).get(supplierPartyId) ?? null;
+    const answer = (await this.readActiveForFirms([supplierPartyId])).get(supplierPartyId) ?? null;
+    if (answer instanceof ValueCheckScoreRowsInvalid) throw answer;
+    return answer;
   }
 
   /** 업체 묶음의 성적을 한 문장으로 읽는다. 업체마다 끝 12달만 낸다(`latestMonths`). 넣을 공고 한 요청이 업체 수만큼 문장을 늘리지 않게 한다(ADR 0125, #1046). 성적이 없는 업체는 null이다. */
-  async readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | null>> {
-    const byFirm = new Map<bigint, ValueCheckScoreRecord | null>(supplierPartyIds.map((id) => [id, null]));
+  async readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | ValueCheckScoreRowsInvalid | null>> {
+    const byFirm = new Map<bigint, ValueCheckScoreRecord | ValueCheckScoreRowsInvalid | null>(supplierPartyIds.map((id) => [id, null]));
     if (supplierPartyIds.length === 0) return byFirm;
     const result = await this.database.execute(scoreRowsQuery(sql`= any(${bigintArrayLiteral(supplierPartyIds)}::bigint[])`));
     const grouped = new Map<bigint, ScoreRow[]>();
@@ -172,7 +184,7 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
       const party = bigintValue(row.supplier_party_id);
       grouped.set(party, [...(grouped.get(party) ?? []), row]);
     }
-    for (const [party, scoreRows] of grouped) byFirm.set(party, recordOf(latestMonths(scoreRows)));
+    for (const [party, scoreRows] of grouped) byFirm.set(party, firmAnswerOf(scoreRows));
     return byFirm;
   }
 

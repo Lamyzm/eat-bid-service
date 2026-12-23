@@ -357,14 +357,19 @@ EXPECTATIONS: tuple[Expectation, ...] = (
     ),
     Expectation(
         key="value-check-target-waiting",
-        title="확인 대상과 값을 받는 업체가 30분 안에 성적에 오른다",
+        title="확인 대상과 값을 받는 업체가 앞줄에 맞춘 시간 안에 성적에 오른다",
         what="확인 대상이나 값을 받는 업체의 지난 12달 성적이 제때 계산되지 않았습니다",
         impact="운영 성적 화면에 그 업체의 새 성적이 나오지 않고, 값을 받는 업체는 값 방식을 고를 성적이 없거나 옛것입니다",
         runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
-        # 재생 예약은 5분마다 업체 하나를 집고 한 업체 재생은 몇 분이면 끝난다(ADR 0090 결정 8). 대상은 재생이 읽는 것과 같은 두 갈래
+        # 재생 예약은 5분마다 업체 하나를 집는다(ADR 0090 결정 8). 그래서 사업장 여럿을 한꺼번에 등록하면 뒤 업체는 고장이 없어도 30분을
+        # 넘긴다(#1323). 대상은 재생이 읽는 것과 같은 두 갈래
         # (운영자 확인 대상 + 값 받는 등록 업체, ADR 0123 결정 2)다 — 확인 대상만 보면 고객 업체의 실패가 조용히 지나간다(#1308).
         # 세 경우에 울린다.
-        #   1. 대상이 된 지 30분이 지나도 활성 성적에 없다: 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 실패했거나, 앞 줄이 밀렸다.
+        #   1. 대상이 된 지 30분이 지나도 활성 성적에 없고, 차례를 기다리는 중이라고 볼 수 없다. 셋 중 하나다.
+        #      가. 넣은 뒤의 계산이 실패했다. 일시 오류는 곧 다시 계산하므로 마지막 실행에서 30분을 더 기다린다.
+        #      나. 어느 업체의 계산도 30분 동안 시작되지 않았다: 예약이 멈췄거나 mart 자물쇠를 오래 못 잡았다. 업체 수와 상관없이 잡는다.
+        #      다. 줄은 움직이는데 30분에 대상 업체 하나마다 10분을 더한 시간도 넘겼다: 이 업체만 집히지 않는다. 10분은 회차 두 칸이다 —
+        #          앞 회차가 5분을 넘기면 다음 칸을 건너뛴다(concurrencyPolicy Forbid).
         #   2. 활성 성적은 있는데 그 뒤의 다시 계산이 실패한 채 30분이 지났다: 달이 넘어간 계산이 멈춰 옛 성적이 남았다. 일시 오류로 곧
         #      다시 계산될 것은 마지막 실행이 30분보다 새것이라 울리지 않는다. 지금 고른 기간보다 긴 기간을 계산하다 실패한 것은 뺀다 —
         #      운영자가 긴 기간을 거두었으면 할 일이 없다.
@@ -394,6 +399,10 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                 join mart.build b on b.build_id = s.build_id
                where s.computed_in_build_id = s.build_id
                order by s.supplier_party_id, s.build_id desc
+            ),
+            queue as (
+              select (select max(started_at) from last_run) as last_started_at,
+                     (select count(*) from target) * interval '10 minutes' as turn_allowance
             )
             select t.supplier_party_id, t.target_since,
                    coalesce(r.status, 'never-picked') as last_run_status,
@@ -402,7 +411,13 @@ EXPECTATIONS: tuple[Expectation, ...] = (
               from target t
               left join active a on a.supplier_party_id = t.supplier_party_id
               left join last_run r on r.supplier_party_id = t.supplier_party_id
-             where (a.supplier_party_id is null and t.target_since < now() - interval '30 minutes')
+             cross join queue q
+             where (a.supplier_party_id is null and t.target_since < now() - interval '30 minutes'
+                    and ((r.status = 'failed' and r.started_at >= t.target_since
+                          and (r.failure_category is distinct from 'TRANSIENT_NETWORK' or r.started_at < now() - interval '30 minutes'))
+                         or q.last_started_at is null
+                         or q.last_started_at < now() - interval '30 minutes'
+                         or t.target_since < now() - interval '30 minutes' - q.turn_allowance))
                 or (r.status = 'failed' and r.build_id > a.computed_in_build_id
                     and r.from_month_kst >= r.to_month_kst - (t.period_months - 1) * interval '1 month'
                     and r.started_at < now() - interval '30 minutes')
