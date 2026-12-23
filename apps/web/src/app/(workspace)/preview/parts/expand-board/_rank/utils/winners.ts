@@ -6,18 +6,18 @@ export interface Winner {
   readonly mine?: boolean;
 }
 
-export const TOP_WINNER: Winner = { rank: 1, name: '가나푸드', count: 23 };
+export const TOP_WINNER: Winner = { rank: 1, name: '나래푸드', count: 23 };
 
 export const OTHER_WINNERS: readonly Winner[] = [
-  { rank: 2, name: '아주푸드', count: 21 },
-  { rank: 3, name: '온누리', count: 20 },
-  { rank: 3, name: '용푸드', count: 20 },
-  { rank: 3, name: '해솔푸드', count: 20 },
-  { rank: 6, name: '다올푸드', count: 19 },
-  { rank: 7, name: '하나푸드', count: 18 },
-  { rank: 7, name: '한빛푸드', count: 18 }
+  { rank: 2, name: '아람푸드', count: 21 },
+  { rank: 3, name: '온새미', count: 20 },
+  { rank: 3, name: '솔푸드', count: 20 },
+  { rank: 3, name: '해담푸드', count: 20 },
+  { rank: 6, name: '다솜푸드', count: 19 },
+  { rank: 7, name: '하늘푸드', count: 18 },
+  { rank: 7, name: '한결푸드', count: 18 }
 ];
 
-export const MY_RANK: Winner = { rank: 24, name: '청솔푸드', count: 14, mine: true };
+export const MY_RANK: Winner = { rank: 24, name: '새봄푸드', count: 14, mine: true };
 
 export const winnerLabel = ({ rank, name }: Winner) => `${rank}위 ${name}`;

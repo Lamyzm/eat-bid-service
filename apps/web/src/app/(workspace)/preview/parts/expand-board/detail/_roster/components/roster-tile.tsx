@@ -7,11 +7,11 @@ import { RosterFrame } from './roster-frame';
 
 export function RosterTile() {
   return (
-    <RosterFrame id='roster' title='청솔푸드' fullTitle='이 공고 명단' tone='blue'>
+    <RosterFrame id='roster' title='새봄푸드' fullTitle='이 공고 명단' tone='blue'>
       <TileNumber size='hero' unit='등'>
         2
       </TileNumber>
-      <TileCaption>1등 가야유통보다 0.020%p 높았어요</TileCaption>
+      <TileCaption>1등 샘터유통보다 0.020%p 높았어요</TileCaption>
       <TileFigure>
         <NearLens />
         <BidStrip />

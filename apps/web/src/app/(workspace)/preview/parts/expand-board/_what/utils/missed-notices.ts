@@ -18,12 +18,12 @@ export const MISSED_TOTAL = MISSED_BY_MONTH.reduce((total, { count }) => total +
 export const MOST_IN_MONTH = Math.max(...MISSED_BY_MONTH.map(({ count }) => count));
 
 const SCHOOLS = [
-  '김해삼성초등학교',
-  '구산고등학교',
-  '범어중학교',
-  '신어중학교',
-  '김해임호고등학교',
-  '양산제일고등학교'
+  '한들새싹초등학교',
+  '솔빛고등학교',
+  '다솔중학교',
+  '늘봄중학교',
+  '한들푸른고등학교',
+  '하늘제일고등학교'
 ];
 const VALUES = [
   { eatbid: '88.641', awarded: '88.702', mine: '88.512' },

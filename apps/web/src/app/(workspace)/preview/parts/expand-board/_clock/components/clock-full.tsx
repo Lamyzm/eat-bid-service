@@ -6,7 +6,7 @@ import { SheetRow } from '@/app/(workspace)/preview/parts/expand-board/_componen
 import { WAITING_NOTICES } from '../utils/openings';
 import { OpeningDial } from './opening-dial';
 
-const BUSINESSES = ['청솔푸드', '오뚜기축산'] as const;
+const BUSINESSES = ['새봄푸드', '푸른솔축산'] as const;
 
 export default function ClockFull() {
   return (

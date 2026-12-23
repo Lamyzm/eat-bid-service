@@ -12,7 +12,7 @@ export default function PastFull() {
     <TileFull narrow>
       <TileSide>
         <TileNumber size='fact'>88.619%</TileNumber>
-        <p className='text-control text-tile-sub'>11월 20일 가야유통 낙찰</p>
+        <p className='text-control text-tile-sub'>11월 20일 샘터유통 낙찰</p>
       </TileSide>
       <TileSheet title='육류 공고 12건' description={<PastLegend />}>
         <div className='@container/figure flex h-64 flex-col px-2.5 [--tile-ground:var(--eb-panel)]'>

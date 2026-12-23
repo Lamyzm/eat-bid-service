@@ -4,7 +4,7 @@ import { formatWon } from '@/shared/lib/number-format';
 export function DetailHead() {
   return (
     <header className='flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 pb-2'>
-      <h1 className='text-title font-extrabold tracking-tight'>신어중학교</h1>
+      <h1 className='text-title font-extrabold tracking-tight'>늘봄중학교</h1>
       <p className='flex flex-wrap gap-x-4 text-control text-ink-2 tabular-nums'>
         <span>육류</span>
         <span>11월 20일 금요일 11:00 개찰</span>

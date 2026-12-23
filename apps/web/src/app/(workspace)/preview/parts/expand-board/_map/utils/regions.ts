@@ -37,7 +37,7 @@ export function regionWeight({ count }: Region): number {
 
 const SCHOOLS = ['중앙초등학교', '제일고등학교', '동부중학교', '여자고등학교', '남산초등학교'];
 const AWARDS = ['89.703', '90.114', '88.619', '89.469', '90.520'] as const;
-const FIRMS = ['가나푸드', '아주푸드', '온누리', '용푸드', '해솔푸드'];
+const FIRMS = ['나래푸드', '아람푸드', '온새미', '솔푸드', '해담푸드'];
 
 export function openedNotices(region: string | null) {
   return Array.from({ length: 24 }, (_, index) => {

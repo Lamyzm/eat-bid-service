@@ -13,13 +13,13 @@ export const ITEM_COUNTS = [
 export const MOST_ITEM_COUNT = Math.max(...ITEM_COUNTS.map(({ count }) => count));
 
 const SCHOOLS = [
-  { school: '경북소프트웨어마이스터고등학교', region: '경북' },
-  { school: '부산광역시 마리아마을', region: '부산' },
-  { school: '해솔중학교', region: '경기' },
-  { school: '완산고등학교', region: '전북' },
-  { school: '김해삼성초등학교', region: '경남' },
-  { school: '구산고등학교', region: '경남' },
-  { school: '범어중학교', region: '경남' }
+  { school: '별빛소프트웨어마이스터고등학교', region: '경북' },
+  { school: '부산광역시 도담이마을', region: '부산' },
+  { school: '샘솔중학교', region: '경기' },
+  { school: '누리고등학교', region: '전북' },
+  { school: '한들새싹초등학교', region: '경남' },
+  { school: '솔빛고등학교', region: '경남' },
+  { school: '다솔중학교', region: '경남' }
 ] as const;
 
 export const NEW_NOTICES = Array.from({ length: 21 }, (_, index) => {

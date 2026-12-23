@@ -49,14 +49,14 @@ export function dialArc(from: number, to: number, radius: number): string {
 }
 
 export const WAITING_NOTICES = [
-  { school: '김해삼성초등학교', item: '육류', firms: 41, bids: ['88.639', '90.520'] },
-  { school: '구산고등학교', item: '육류', firms: 38, bids: ['88.640', '90.219'] },
-  { school: '범어중학교', item: '육류', firms: 52, bids: ['89.685'] },
-  { school: '신어중학교', item: '육류', firms: 84, bids: ['88.639', '90.102'] },
-  { school: '김해임호고등학교', item: '가금류', firms: 29, bids: ['88.641'] },
-  { school: '양산제일고등학교', item: '육류', firms: 47, bids: ['89.685', '90.317'] },
-  { school: '김해여자고등학교', item: '육류', firms: 63, bids: ['88.640'] },
-  { school: '물금고등학교', item: '육류', firms: 44, bids: ['89.402'] },
-  { school: '장유중학교', item: '가금류', firms: 31, bids: ['88.638', '90.244'] },
-  { school: '삼방고등학교', item: '육류', firms: 58, bids: ['88.640', '90.800'] }
+  { school: '한들새싹초등학교', item: '육류', firms: 41, bids: ['88.639', '90.520'] },
+  { school: '솔빛고등학교', item: '육류', firms: 38, bids: ['88.640', '90.219'] },
+  { school: '다솔중학교', item: '육류', firms: 52, bids: ['89.685'] },
+  { school: '늘봄중학교', item: '육류', firms: 84, bids: ['88.639', '90.102'] },
+  { school: '한들푸른고등학교', item: '가금류', firms: 29, bids: ['88.641'] },
+  { school: '하늘제일고등학교', item: '육류', firms: 47, bids: ['89.685', '90.317'] },
+  { school: '한들여자고등학교', item: '육류', firms: 63, bids: ['88.640'] },
+  { school: '은빛고등학교', item: '육류', firms: 44, bids: ['89.402'] },
+  { school: '여울중학교', item: '가금류', firms: 31, bids: ['88.638', '90.244'] },
+  { school: '가람고등학교', item: '육류', firms: 58, bids: ['88.640', '90.800'] }
 ] as const;

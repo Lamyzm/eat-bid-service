@@ -53,7 +53,7 @@ export default function ResultsFull() {
               detail={
                 <>
                   <span className='text-brand-strong'>
-                    청솔푸드 {formatValuePercent(notice.mine)}
+                    새봄푸드 {formatValuePercent(notice.mine)}
                   </span>
                   <span>낙찰 값 {formatValuePercent(notice.awarded)}</span>
                 </>

@@ -8,7 +8,7 @@ export function PastTile() {
   return (
     <PastFrame id='past' title='이 학교 지난 낙찰' tone='grey'>
       <TileNumber size='fact'>88.619%</TileNumber>
-      <TileCaption>11월 20일 가야유통 낙찰, 하한보다 0.595%p 높은 값</TileCaption>
+      <TileCaption>11월 20일 샘터유통 낙찰, 하한보다 0.595%p 높은 값</TileCaption>
       <PastLegend place='head' />
       <TileFigure>
         <PastChart />

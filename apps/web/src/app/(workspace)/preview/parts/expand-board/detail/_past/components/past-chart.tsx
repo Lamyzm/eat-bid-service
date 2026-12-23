@@ -20,7 +20,7 @@ interface Series {
 /** 뒤에 적은 것이 위에 그려진다. */
 const SERIES: readonly Series[] = [
   { key: 'eatbid', name: 'eatbid 추천', tone: 'teal' },
-  { key: 'mine', name: '청솔푸드', tone: 'sky' },
+  { key: 'mine', name: '새봄푸드', tone: 'sky' },
   { key: 'awarded', name: '실제 낙찰' }
 ];
 

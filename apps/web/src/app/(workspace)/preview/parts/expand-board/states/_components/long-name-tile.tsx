@@ -8,7 +8,7 @@ const LONGEST = '농업회사법인 주식회사 푸른들녘친환경급식유�
 const NAMES = [
   LONGEST,
   '주식회사 대한민국신선농수산물종합유통',
-  '경상남도 김해시 학교급식지원센터 협력 업체'
+  '주식회사 맑은샘물푸른들친환경농산물유통'
 ] as const;
 
 export function LongNameTile() {
