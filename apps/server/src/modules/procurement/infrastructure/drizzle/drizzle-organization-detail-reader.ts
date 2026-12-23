@@ -18,6 +18,8 @@ import type { AuctionReadDatabase } from "./drizzle-auction-reader";
 import { windowPredicate } from "./drizzle-auction-ledger-reader";
 import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
+import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
+import { itemPredicate } from "./analysis-time-series-query";
 import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte } from "./eligibility-area-sql";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { bigintValue, moneyValue, observedLabel } from "./postgres-row-values";
@@ -96,7 +98,23 @@ export function organizationAreasQuery(organizationId: bigint, range: Organizati
  * 자주 넣는 업체다. 업체 회차 mart 한 줄이 (업체, 공고)라 줄 수가 곧 넣은 공고 수다. 낙찰은 그 줄의 결과가 `awarded`(eaT 낙찰 결정이 이 업체)인
  * 것이다. 계보를 읽은 build id를 그대로 받아 계보와 줄이 다른 build를 보지 않는다. 순서를 먼저 정해 `limit`으로 자른 뒤에만 이름을 찾는다 — 이름 lateral이 잘린 줄에서만 돈다. 업체가 없어도 합계 줄 하나는 남는다.
  */
-export function organizationBiddersQuery(buildId: bigint, organizationId: bigint, range: OrganizationOpenedRange, limit: number): SQL {
+export function organizationBiddersQuery(
+  buildId: bigint,
+  organizationId: bigint,
+  range: OrganizationOpenedRange,
+  limit: number,
+  itemFilter: AnalysisItemFilter = { kind: "all" },
+): SQL {
+  // 품목은 업체 회차 mart의 단일 원자 열이 아니라 회차 요약의 품목 다리표로 가른다 — 원자가 여럿인 공고도 잡힌다(#1245). 같은 공고 상세의 지난
+  // 회차 목록과 같은 정의다.
+  const item = itemPredicate(itemFilter);
+  const itemFilterSql = item === null ? sql`` : sql`
+         and exists (
+           select 1 from mart.org_round_summary summary
+            where summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
+              and summary.auction_attempt_id = entry.auction_attempt_id
+              ${item}
+         )`;
   return sql`
     with entries as materialized (
       select entry.supplier_party_id, entry.auction_attempt_id, entry.result
@@ -104,10 +122,15 @@ export function organizationBiddersQuery(buildId: bigint, organizationId: bigint
        where entry.build_id = ${buildId}
          and entry.organization_id = ${organizationId}
          and ${windowPredicate(sql`entry.opened_at`, range)}
+         ${itemFilterSql}
     ),
     counted as (
       select entries.supplier_party_id, count(*)::integer as bid_count,
-             count(*) filter (where entries.result = 'awarded')::integer as won_count
+             count(*) filter (where entries.result = 'awarded')::integer as won_count,
+             -- 업체 회차 mart의 결과 칸 그대로다. 하한 위·아래는 다른 업체가 낙찰한 공고에만 붙고, 유찰·모름은 가를 수 없다.
+             count(*) filter (where entries.result in ('awarded', 'above-floor'))::integer as above_floor_count,
+             count(*) filter (where entries.result = 'below-floor')::integer as below_floor_count,
+             count(*) filter (where entries.result in ('not-awarded', 'unknown'))::integer as undetermined_count
         from entries
        group by entries.supplier_party_id
     ),
@@ -116,6 +139,7 @@ export function organizationBiddersQuery(buildId: bigint, organizationId: bigint
              (select count(distinct entries.auction_attempt_id) from entries)::integer as auction_count
     )
     select page.supplier_party_id, page.bid_count, page.won_count,
+           page.above_floor_count, page.below_floor_count, page.undetermined_count,
            case when page.supplier_party_id is null then null else ${supplierPartyLabelSql(sql`page.supplier_party_id`)} end as name,
            totals.bidder_count, totals.auction_count
       from totals
@@ -141,6 +165,9 @@ type BidderRow = Readonly<{
   supplier_party_id: string | bigint | null;
   bid_count: number | string | null;
   won_count: number | string | null;
+  above_floor_count: number | string | null;
+  below_floor_count: number | string | null;
+  undetermined_count: number | string | null;
   name: string | null;
   bidder_count: number | string;
   auction_count: number | string;
@@ -189,13 +216,18 @@ export class DrizzleOrganizationDetailReader implements OrganizationDetailReader
     readonly organizationId: bigint;
     readonly range: OrganizationOpenedRange;
     readonly limit: number;
+    readonly itemFilter: AnalysisItemFilter;
+    readonly floorSplit: boolean;
   }): Promise<OrganizationBiddersRead | null> {
     const [present] = await rowsOf<{ found: boolean }>(this.database, sql`
       select exists (select 1 from core.organization where organization_id = ${input.organizationId}) as found`);
     if (present?.found !== true) return null;
     const lineage = await readActiveMartBuildLineage(this.database, FIRM_ROUND_ENTRY);
     if (lineage === null) return { lineage: null, bidders: [], bidderCount: 0, auctionCount: 0 };
-    const rows = await rowsOf<BidderRow>(this.database, organizationBiddersQuery(lineage.buildId, input.organizationId, input.range, input.limit));
+    const rows = await rowsOf<BidderRow>(
+      this.database,
+      organizationBiddersQuery(lineage.buildId, input.organizationId, input.range, input.limit, input.itemFilter),
+    );
     const first = rows[0];
     return {
       lineage,
@@ -204,6 +236,9 @@ export class DrizzleOrganizationDetailReader implements OrganizationDetailReader
         name: observedLabel(row.name),
         bidCount: count(row.bid_count ?? 0),
         wonCount: count(row.won_count ?? 0),
+        ...(input.floorSplit
+          ? { floorSplit: { above: count(row.above_floor_count ?? 0), below: count(row.below_floor_count ?? 0), undetermined: count(row.undetermined_count ?? 0) } }
+          : {}),
       }]),
       bidderCount: first === undefined ? 0 : count(first.bidder_count),
       auctionCount: first === undefined ? 0 : count(first.auction_count),

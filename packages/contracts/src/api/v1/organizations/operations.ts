@@ -11,6 +11,8 @@ import { awardPointsQuerySchema, awardPointsV1ResponseSchema } from "../analysis
 import { organizationBiddersV1ResponseSchema } from "./bidders.response";
 import { myOrganizationRecordV1ResponseSchema } from "./my-record.response";
 import { organizationProfileV1ResponseSchema } from "./profile.response";
+import { organizationBiddersQuerySchema, organizationRoundsQuerySchema } from "./rounds.query";
+import { organizationRoundsV1ResponseSchema } from "./rounds.response";
 
 /** 기관은 `core.organization`의 숫자 id다. 이름·기관 코드 문자열은 받지 않는다(AGENTS 2). */
 const organizationPathSchema = z.strictObject({ organizationId: positiveBigintTextSchema });
@@ -50,10 +52,11 @@ export const organizationDetailV1Operations = {
     route: { resource: "organizations", segments: [pathParameter("organizationId"), "bidders"] },
     operationId: "listOrganizationBidders",
     implementationOwner: "server",
-    summary: "구매기관 하나의 지난 12달 공고에 명단을 낸 업체마다 넣은 공고 수와 그중 낙찰 수를 넣은 횟수 순으로 조회한다.",
+    summary: "구매기관 하나의 지난 12달(또는 24달) 공고에 명단을 낸 업체마다 넣은 공고 수와 그중 낙찰 수를 넣은 횟수 순으로 조회한다."
+      + " 품목으로 거르고, 하한 이상·미달 공고 수를 opt-in으로 더한다.",
     tags: ["공고와 분석"],
     pathSchema: organizationPathSchema,
-    querySchema: z.undefined(),
+    querySchema: organizationBiddersQuerySchema.optional(),
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "조회 성공. 활성 build가 없거나 넣은 업체가 없으면 빈 목록이다", schema: organizationBiddersV1ResponseSchema },
@@ -78,6 +81,27 @@ export const organizationDetailV1Operations = {
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "조회 성공. 활성 build가 없거나 낙찰 공고가 없으면 빈 점이며 meta가 기준 build를 말한다", schema: awardPointsV1ResponseSchema },
+    },
+    problemResponses: publicProblems,
+  }),
+  /**
+   * 공고 상세 `이 학교 지난 낙찰`·`eatbid 값이었다면 낙찰`의 학교 회차다(#1245). 기관 장부는 내 업체가 넣은 공고만 줄로 싣지만 이 칸은 다른
+   * 업체가 낙찰한 공고까지 학교 전체를 그린다. 첫 화면은 최근 12건의 명단 점만 받고, 명단 전체는 펼칠 때 `listAuctionRosters`로 읽는다.
+   */
+  listOrganizationRounds: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "organizations", segments: [pathParameter("organizationId"), "rounds"] },
+    operationId: "listOrganizationRounds",
+    implementationOwner: "server",
+    summary: "구매기관 하나의 지난 24달(또는 12달) 회차마다 품목·하한·결과·낙찰 업체·참여 수를 개찰 늦은 순으로 내고,"
+      + " 최근 회차의 명단 점(업체 id와 기초금액 대비 %)과 품목별 건수를 opt-in으로 싣는다.",
+    tags: ["공고와 분석"],
+    pathSchema: organizationPathSchema,
+    querySchema: organizationRoundsQuerySchema.default({ period: "24m" }),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "조회 성공. 활성 build가 없거나 창 안 회차가 없으면 빈 목록이며 meta가 기준 build를 말한다", schema: organizationRoundsV1ResponseSchema },
     },
     problemResponses: publicProblems,
   }),
@@ -116,6 +140,7 @@ export const organizationDetailV1OperationRegistry = createOperationRegistry([
   organizationDetailV1Operations.getOrganizationProfile,
   organizationDetailV1Operations.listOrganizationBidders,
   organizationDetailV1Operations.listOrganizationAwardPoints,
+  organizationDetailV1Operations.listOrganizationRounds,
 ] as const);
 
 export const myOrganizationV1OperationRegistry = createOperationRegistry([

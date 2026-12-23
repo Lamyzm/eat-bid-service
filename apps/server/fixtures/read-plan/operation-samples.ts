@@ -77,6 +77,10 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   }),
   findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  // 공고 비교·최다 낙찰이 한 번에 읽는 최대 12건이다. 표본 기관의 최근 회차로 채운다(#1245).
+  listAuctionRosters: (context) => ({
+    query: { ids: [id(context.samples.auctionAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 12) },
+  }),
   getAuctionItemCells: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getAuctionBidPosition: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: "morning-habit" } }),
   listCodes: () => ({ path: { scheme: "eat:auction-location-sigungu" } }),
@@ -100,7 +104,16 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listAreaOrganizations: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   listAreaWinners: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   getOrganizationProfile: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
-  listOrganizationBidders: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
+  // 공고 상세 `이 학교 최다 낙찰`의 무거운 꼴이다 — 24달, 품목 거름, 하한 나눔(#1245).
+  listOrganizationBidders: (context) => ({
+    path: { organizationId: id(context.samples.organizationId) },
+    query: { period: "24m", items: ["육류"], itemUnknown: "include", include: ["floor-split"] },
+  }),
+  // 공고 상세 첫 화면이 같은 품목 최근 12건의 점과 함께 부르는 꼴이다(#1245).
+  listOrganizationRounds: (context) => ({
+    path: { organizationId: id(context.samples.organizationId) },
+    query: { period: "24m", items: ["육류"], include: ["points"], pointsLimit: 12 },
+  }),
   listOrganizationAwardPoints: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   // 두 글자 검색어가 가장 흔하고 가장 넓다(업체 찾기 기획).
   searchFirms: () => ({ query: { q: "합성" } }),

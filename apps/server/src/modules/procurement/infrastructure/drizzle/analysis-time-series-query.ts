@@ -73,7 +73,7 @@ function itemBridgeAbsent(): SQL {
  * 원자는 OR이다 — 하나라도 붙어 있으면 걸린다. 라벨 문자열이 아니라 코드로 조인하며 체계로 닫는다.
  * 코드 문자열은 여러 체계에 있을 수 있어 체계 없이 조인하면 다른 어휘의 같은 글자를 잡는다(AGENTS 2·6).
  */
-function itemPredicate(filter: AnalysisItemFilter): SQL | null {
+export function itemPredicate(filter: AnalysisItemFilter): SQL | null {
   if (filter.kind === "all") return null;
   if (filter.kind === "unknown") return sql`and ${itemBridgeAbsent()}`;
   const matched = sql`exists (

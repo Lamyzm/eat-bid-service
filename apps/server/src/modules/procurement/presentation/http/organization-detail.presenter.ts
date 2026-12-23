@@ -32,6 +32,13 @@ export function toOrganizationProfileResponse(record: OrganizationProfileRecord)
   };
 }
 
+/** 거른 품목만 되돌려 싣는다(AGENTS 7). 거르지 않은 요청의 meta는 옛 꼴 그대로다. */
+function itemFilterMeta(filter: OrganizationBiddersRecord["itemFilter"]): Pick<OrganizationBiddersV1Response["meta"], "items" | "itemUnknown"> {
+  if (filter.kind === "all") return {};
+  if (filter.kind === "unknown") return { itemUnknown: "only" };
+  return { items: [...filter.atoms], ...(filter.unknown ? { itemUnknown: "include" as const } : {}) };
+}
+
 export function toOrganizationBiddersResponse(record: OrganizationBiddersRecord): OrganizationBiddersV1Response {
   return {
     bidders: record.bidders.map((bidder) => ({
@@ -39,6 +46,9 @@ export function toOrganizationBiddersResponse(record: OrganizationBiddersRecord)
       name: bidder.name,
       bidCount: bidder.bidCount,
       wonCount: bidder.wonCount,
+      ...(bidder.floorSplit === undefined
+        ? {}
+        : { aboveFloorCount: bidder.floorSplit.above, belowFloorCount: bidder.floorSplit.below, undeterminedCount: bidder.floorSplit.undetermined }),
     })),
     meta: {
       asOf: instantText(record.asOf),
@@ -46,6 +56,7 @@ export function toOrganizationBiddersResponse(record: OrganizationBiddersRecord)
       lineage: martBuildLineageWire(record.lineage),
       auctionCount: record.auctionCount,
       bidderCount: record.bidderCount,
+      ...itemFilterMeta(record.itemFilter),
     },
   };
 }
