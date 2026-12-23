@@ -111,9 +111,9 @@ export function BoardTile({
         >
           <span data-slot='tile-mark'>
             {isOpen ? (
-              <Icons.close aria-hidden className='size-4.5' />
+              <Icons.close aria-hidden className='size-5' strokeWidth={2.4} />
             ) : (
-              <Icons.add aria-hidden className='size-4.5' />
+              <Icons.add aria-hidden className='size-4.5' strokeWidth={2.4} />
             )}
           </span>
         </Button>

@@ -1,41 +1,42 @@
-/** @module 책임: 개찰한 공고 하나를 네모 하나로 놓아 낙찰·하한 위·하한미달의 비율을 보이는 그림을 그린다. 네모 크기는 SVG가 자리에 맞춘다. */
+/** @module 책임: 개찰한 공고 하나를 네모 하나로 놓아 낙찰·하한 위·하한미달의 비율을 보이는 그림을 그린다. 한 줄에 몇 개를 놓을지는 자리의 가로세로 비율이 정한다. */
+import type { CSSProperties } from 'react';
+
+import { cn } from '@/shared/lib/cn';
 import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
 
 import { MONTH_TOTAL } from '../utils/results-sample';
 
-const COLUMNS = 14;
-const STEP = 41;
-const SIZE = 36.5;
+/** 자리가 보통이면 15개, 납작하면(휴대폰) 22개를 한 줄에 놓는다. 줄 수를 함께 넘겨 CSS가 높이를 넘지 않는 네모 크기를 고른다. */
+const COLUMNS = 15;
+const FLAT_COLUMNS = 22;
 
 export function ResultWaffle() {
   const { won, above, below } = MONTH_TOTAL;
   const total = won + above + below;
-  const rows = Math.ceil(total / COLUMNS);
   return (
-    <svg
-      viewBox={`0 0 ${COLUMNS * STEP - (STEP - SIZE)} ${rows * STEP - (STEP - SIZE)}`}
-      preserveAspectRatio='xMinYMax meet'
+    <div
       aria-hidden
-      className='min-h-0 w-full flex-1'
+      className='flex min-h-0 w-full flex-1 items-end [container-type:size]'
+      style={
+        {
+          '--rows': Math.ceil(total / COLUMNS),
+          '--flat-rows': Math.ceil(total / FLAT_COLUMNS)
+        } as CSSProperties
+      }
     >
-      {Array.from({ length: total }, (_, index) => (
-        <rect
-          key={index}
-          x={(index % COLUMNS) * STEP}
-          y={Math.floor(index / COLUMNS) * STEP}
-          width={SIZE}
-          height={SIZE}
-          rx='5'
-          className={
-            index < won
-              ? 'fill-tile-won'
-              : index < won + above
-                ? 'fill-tile-mark'
-                : 'fill-tile-track'
-          }
-        />
-      ))}
-    </svg>
+      <div className='grid w-[min(100cqw,100cqh*15/var(--rows))] grid-cols-15 [@container(aspect-ratio>5)]:w-[min(100cqw,100cqh*22/var(--flat-rows))] [@container(aspect-ratio>5)]:grid-cols-22'>
+        {Array.from({ length: total }, (_, index) => (
+          <span key={index} className='aspect-square p-[5%]'>
+            <span
+              className={cn(
+                'block size-full rounded-[18%]',
+                index < won ? 'bg-tile-won' : index < won + above ? 'bg-tile-mark' : 'bg-tile-track'
+              )}
+            />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 

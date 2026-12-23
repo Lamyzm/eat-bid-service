@@ -16,7 +16,7 @@ export default function NoticesFull() {
   const notices = NEW_NOTICES.filter((notice) => item === null || notice.item === item);
   return (
     <>
-      <TileSide>
+      <TileSide description='품목을 누르면 그 공고만 나와요'>
         <div role='group' aria-label='품목 고르기' className='flex min-h-0 flex-1 flex-col gap-1.5'>
           {ITEM_COUNTS.map(({ item: name, count }) => (
             <ItemButton
@@ -68,13 +68,13 @@ function ItemButton({
       aria-pressed={picked}
       onClick={onPick}
       className={cn(
-        'relative isolate flex h-auto max-h-14 min-h-0 w-full flex-1 justify-between overflow-hidden rounded-nav bg-panel px-3 text-control text-ink-1 tabular-nums',
+        'relative isolate flex h-auto max-h-14 min-h-0 w-full flex-1 justify-between overflow-hidden rounded-nav bg-tile-line/60 px-3 text-control text-ink-1 tabular-nums',
         picked && 'outline-2 -outline-offset-2 outline-ink-1 outline-solid'
       )}
     >
       <span
         aria-hidden
-        className='absolute inset-y-0 left-0 -z-1 bg-tile-line'
+        className='absolute inset-y-0 left-0 -z-1 rounded-nav bg-tile-track/70'
         style={{ width: `${(count / MOST_ITEM_COUNT) * 100}%` }}
       />
       <span className='font-semibold'>{name}</span>

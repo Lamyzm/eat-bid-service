@@ -14,7 +14,7 @@ interface TileNumberProps {
    * 이름(업체·기관)이다. 이름은 길이를 알 수 없어 한 줄을 넘으면 말줄임한다.
    */
   readonly size?: 'hero' | 'lead' | 'fact' | 'name';
-  /** 숫자 뒤 작은 단위다(`건`, `%`). */
+  /** 숫자 뒤 작은 단위다(`건`, `등`). `%`는 값의 일부라 숫자와 같은 크기로 `children`에 함께 쓴다. */
   readonly unit?: string;
   /** 그림이 숫자를 이미 품은 칸(개찰 다이얼)에서 쓴다. 옆으로 밀려나 그림이 사라질 때만 보인다. */
   readonly asideOnly?: boolean;
@@ -79,7 +79,7 @@ export function TileLegend({
   );
 }
 
-/** 범례 한 이름이다. 표지의 색과 모양은 `className`으로 준다(`bg-tile-mark`, 점이면 `rounded-full`). */
+/** 범례 한 이름이다. 표지의 색은 `className`으로 준다(`bg-tile-mark`). 그림이 점이면 `rounded-full`을 더한다. */
 export function LegendMark({
   className,
   tone,
@@ -92,7 +92,7 @@ export function LegendMark({
 }) {
   return (
     <span data-slot='legend-mark'>
-      <span aria-hidden data-tile-tone={tone} className={cn('size-2.5 rounded-badge', className)} />
+      <span aria-hidden data-tile-tone={tone} className={className} />
       {children}
     </span>
   );

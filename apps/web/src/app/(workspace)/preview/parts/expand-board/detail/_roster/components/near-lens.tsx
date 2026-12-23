@@ -1,6 +1,6 @@
 /**
- * @module 책임: 낙찰 값과 내 값, eatbid 추천이 얼마나 가까운지 돋보기 안의 한 줄에 놓아 그린다. 원은 자리에 맞춰 줄고 글자는 제 크기를 지킨다. 좁은
- * 돋보기(`compact`)는 이름표가 겹치지 않게 eatbid 이름표를 뺀다 — 점과 읽기 도구 이름에는 남는다.
+ * @module 책임: 낙찰 값과 내 값, eatbid 추천이 얼마나 가까운지 돋보기 안의 한 줄에 놓아 그린다. 원은 자리에 맞춰 커지고 줄며 글자는 제 크기를 지킨다.
+ * 원이 작으면 이름표가 겹치지 않게 eatbid 이름표를 숨긴다 — 점과 읽기 도구 이름에는 남는다.
  */
 import { cn } from '@/shared/lib/cn';
 import { formatValuePercent } from '@/shared/lib/number-format';
@@ -22,14 +22,9 @@ const SPOT: Readonly<Record<NearKey, Spot>> = {
   eatbid: { left: '66%', label: 'bottom-[56%]', tone: 'teal' }
 };
 
-export function NearLens({ compact = false }: { readonly compact?: boolean }) {
+export function NearLens() {
   return (
-    <div
-      className={cn(
-        'grid min-h-0 w-full flex-1 place-items-center [container-type:size]',
-        compact && 'max-h-52'
-      )}
-    >
+    <div className='grid min-h-0 w-full flex-1 place-items-center [container-type:size]'>
       <div
         role='img'
         aria-label={NEAR_VALUES.map(
@@ -53,12 +48,16 @@ export function NearLens({ compact = false }: { readonly compact?: boolean }) {
                   tone === undefined ? 'bg-tile-won' : 'bg-tile-mark'
                 )}
               />
-              {compact && key === 'eatbid' ? null : (
-                <span className={cn('absolute -translate-x-1/2 whitespace-nowrap', label)}>
-                  <span className='block text-ink-1'>{name}</span>
-                  <span className='block text-ink-2'>{formatValuePercent(value)}</span>
-                </span>
-              )}
+              <span
+                className={cn(
+                  'absolute -translate-x-1/2 whitespace-nowrap',
+                  label,
+                  key === 'eatbid' && 'hidden [@container(width>=15rem)_and_(height>=15rem)]:block'
+                )}
+              >
+                <span className='block text-ink-1'>{name}</span>
+                <span className='block text-ink-2'>{formatValuePercent(value)}</span>
+              </span>
             </span>
           );
         })}

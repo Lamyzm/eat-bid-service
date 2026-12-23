@@ -18,9 +18,7 @@ export function RegionTile() {
       onIntent={RegionFull.preload}
       full={<RegionFull />}
     >
-      <TileNumber size='fact' unit='%'>
-        89.999
-      </TileNumber>
+      <TileNumber size='fact'>89.999%</TileNumber>
       <TileCaption>지난 1년 3,321건의 가운데 값</TileCaption>
       <TileFigure>
         <AwardHistogram />

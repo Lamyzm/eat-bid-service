@@ -18,9 +18,7 @@ export function PastTile() {
       onIntent={PastFull.preload}
       full={<PastFull />}
     >
-      <TileNumber size='fact' unit='%'>
-        88.619
-      </TileNumber>
+      <TileNumber size='fact'>88.619%</TileNumber>
       <TileCaption>11월 20일 가야유통 낙찰, 하한보다 0.595%p 높은 값</TileCaption>
       <PastLegend place='head' />
       <TileFigure>

@@ -4,16 +4,22 @@
  */
 import { useId, type ReactNode } from 'react';
 
-/** 왼쪽 설명이다. 제목은 칸이 그리므로 숫자와 이유부터 쓴다. `narrow`면 자료 판이 넓어진다(표·지도처럼 자료가 주인공일 때). */
+/**
+ * 왼쪽 설명이다. 제목은 칸이 그리므로 숫자와 그림부터 쓴다. `description`은 제목 바로 아래 한 줄(무엇을 누르면 되는지, 어디서 셌는지)이고, `narrow`면 자료
+ * 판이 넓어진다(표·지도처럼 자료가 주인공일 때).
+ */
 export function TileSide({
+  description,
   narrow = false,
   children
 }: {
+  readonly description?: ReactNode;
   readonly narrow?: boolean;
   readonly children: ReactNode;
 }) {
   return (
     <div data-slot='tile-side' data-narrow={narrow || undefined}>
+      {description === undefined ? null : <div data-slot='tile-side-note'>{description}</div>}
       {children}
     </div>
   );

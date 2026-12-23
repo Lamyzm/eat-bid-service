@@ -25,7 +25,7 @@ export function RosterTile() {
       </TileNumber>
       <TileCaption>가야유통보다 0.020%p 높았어요</TileCaption>
       <TileFigure>
-        <NearLens compact />
+        <NearLens />
         <BidStrip />
       </TileFigure>
     </BoardTile>

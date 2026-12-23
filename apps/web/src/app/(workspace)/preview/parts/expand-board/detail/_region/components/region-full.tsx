@@ -11,9 +11,7 @@ export default function RegionFull() {
   return (
     <>
       <TileSide>
-        <TileNumber size='fact' unit='%'>
-          89.999
-        </TileNumber>
+        <TileNumber size='fact'>89.999%</TileNumber>
         <p className='text-control text-tile-sub'>지난 1년 3,321건의 가운데 값</p>
         <AwardHistogram />
       </TileSide>

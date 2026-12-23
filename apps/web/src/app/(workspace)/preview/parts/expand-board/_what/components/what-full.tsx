@@ -1,4 +1,4 @@
-/** @module 책임: `eatbid 값이었다면 낙찰`의 펼친 모습 — 건수와 달마다 막대, 공고마다 견준 값 — 을 그린다. */
+/** @module 책임: `놓쳤지만 eatbid면 낙찰`의 펼친 모습 — 건수와 달마다 막대, 공고마다 견준 값 — 을 그린다. */
 import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';

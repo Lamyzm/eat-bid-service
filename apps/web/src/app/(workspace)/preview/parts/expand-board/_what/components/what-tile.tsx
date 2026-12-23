@@ -1,4 +1,4 @@
-/** @module 책임: `eatbid 값이었다면 낙찰` 칸의 기본 모습(건수, 금액, 달마다 막대)을 그리고 펼친 모습을 누를 때 받게 한다. */
+/** @module 책임: `놓쳤지만 eatbid면 낙찰` 칸의 기본 모습(건수, 금액, 달마다 막대)을 그리고 펼친 모습을 누를 때 받게 한다. */
 'use client';
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
@@ -14,7 +14,7 @@ export function WhatTile() {
   return (
     <BoardTile
       id='what'
-      title='eatbid 값이었다면 낙찰'
+      title='놓쳤지만 eatbid면 낙찰'
       tone='teal'
       onIntent={WhatFull.preload}
       full={<WhatFull />}
