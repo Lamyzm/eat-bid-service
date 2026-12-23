@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { describe } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { locateRepository } from "../agent-workflow/runtime.mjs";
+import { concurrentRunsFolder, joinConcurrentRuns } from "./concurrent-runs.mjs";
 import { CHECKS, LOCAL_JOBS_LIMIT, parseArguments, resolveJobs, runChecks, selectChecks } from "./run-checks.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -94,6 +96,17 @@ test("도는 동안 다른 커밋이 끼어들면 그 뒤에 시작하는 검사
   await settle("라");
   await settle("마");
   assert.equal((await done).length, 5);
+});
+
+test("명령으로 돌릴 때도 함께 도는 커밋 검사를 세어 몫을 줄이고, 끝나면 자기 표시를 지운다", (t) => {
+  const folder = concurrentRunsFolder(locateRepository(repositoryRoot).commonDirectory);
+  const other = joinConcurrentRuns(folder);
+  t.after(() => other.leave());
+  const result = runDriver(["--only", "stack-docs,db-erd,write-map"], { CI: "" });
+  assert.equal(result.status, 0, result.stderr);
+  // 이 컴퓨터의 다른 커밋이 더 돌고 있을 수 있어 정확한 수가 아니라 "혼자일 때의 3개보다 적음"을 본다.
+  assert.match(result.stdout, /검사 3개를 동시 [12]개로 실행합니다\. 지금 다른 커밋 검사 \d+개가 함께 돌고 있습니다/u);
+  assert.equal(existsSync(path.join(folder, String(result.pid))), false);
 });
 
 describe("커밋 hook", { skip: spawnSync("sh", ["-c", "exit 0"]).status !== 0 && "sh가 없는 셸입니다" }, () => {

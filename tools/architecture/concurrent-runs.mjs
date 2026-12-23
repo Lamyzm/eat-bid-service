@@ -45,6 +45,12 @@ export function joinConcurrentRuns(folder, { pid = process.pid, exists = process
         return 1;
       }
     },
-    leave: () => rmSync(mark, { force: true }),
+    leave: () => {
+      try {
+        rmSync(mark, { force: true });
+      } catch {
+        // Windows는 다른 프로그램이 열어 둔 파일을 지우지 못하게 한다. 통과한 커밋을 이것 때문에 막지 않는다. 다음에 세는 쪽이 지운다.
+      }
+    },
   };
 }

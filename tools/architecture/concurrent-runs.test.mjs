@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
@@ -44,5 +44,14 @@ describe("함께 도는 커밋 검사 세기", () => {
     const run = joinConcurrentRuns(folder);
     assert.equal(run.count(), 1);
     run.leave();
+  });
+
+  test("표시를 지우지 못해도 통과한 커밋을 막지 않게 던지지 않는다", (t) => {
+    const folder = temporaryFolder(t);
+    const run = joinConcurrentRuns(folder, { pid: 101 });
+    // 폴더는 파일을 지우는 호출로 지워지지 않는다. 다른 프로그램이 파일을 열어 둔 상황을 두 운영체제에서 똑같이 만든다.
+    rmSync(path.join(folder, "101"));
+    mkdirSync(path.join(folder, "101"));
+    assert.doesNotThrow(() => run.leave());
   });
 });

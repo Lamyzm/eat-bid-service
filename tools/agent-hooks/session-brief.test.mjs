@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import { describe, test } from 'node:test';
@@ -106,6 +107,16 @@ describe('세션 시작·종료 훅', () => {
       const result = run(name, input, env);
       assert.deepEqual([result.status, result.stdout, result.stderr], [0, '', ''], name);
     }
+  });
+
+  test('시작 훅은 자기를 부른 세션의 우선순위를 낮춘다', async (t) => {
+    const session = spawn(process.execPath, ['-e', 'process.stdin.resume(); process.stdout.write("준비")'], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
+    t.after(() => session.kill());
+    await once(session.stdout, 'data');
+    // 저장소 밖의 폴더를 주면 우선순위만 낮추고 끝난다. 시험이 실제 보드를 읽거나 남은 서버를 치우지 않는다.
+    const result = spawnSync(process.execPath, [hook('session-start.mjs')], { input: JSON.stringify({ cwd: os.tmpdir() }), encoding: 'utf8', env: { ...process.env, CI: '', CLAUDE_PID: String(session.pid) } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(os.getPriority(session.pid) >= os.constants.priority.PRIORITY_BELOW_NORMAL);
   });
 
   test('이어지는 세션을 끝난 것으로 다루지 않게 clear와 resume에서는 종료 훅을 부르지 않는다', () => {

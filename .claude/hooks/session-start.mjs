@@ -18,11 +18,11 @@ try {
 } catch {
   // 손으로 불렀거나 입력이 비었다. 지금 폴더로 본다.
 }
+// 현황 조회가 마감에 걸려도 우선순위는 낮아져 있게 맨 먼저 한다.
+const priorityLowered = lowerSessionPriority();
 const cwd = input.cwd ?? process.cwd();
 const { commonDirectory } = locateRepository(cwd);
 if (!commonDirectory) process.exit(0);
-// 현황 조회가 마감에 걸려도 우선순위는 낮아져 있게 맨 먼저 한다.
-const priorityLowered = lowerSessionPriority();
 
 const [board, closedCards, pullRequests, survey] = await Promise.all([
   inTime(readBoard({ cwd, timeout: DEADLINE_MS }), DEADLINE_MS),

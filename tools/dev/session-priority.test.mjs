@@ -24,10 +24,11 @@ describe("세션 우선순위 낮추기", () => {
 
     assert.equal(lowerSessionPriority({ pid: session.pid }), true);
 
-    assert.equal(os.getPriority(session.pid), PRIORITY_BELOW_NORMAL);
+    // 더 낮춰 둔 셸에서 시험을 돌리면 처음부터 더 낮다. 그것도 양보하는 상태다.
+    assert.ok(os.getPriority(session.pid) >= PRIORITY_BELOW_NORMAL);
     session.stdin.write("\n");
     const [answer] = await once(session.stdout, "data");
-    assert.equal(Number(answer), PRIORITY_BELOW_NORMAL);
+    assert.ok(Number(answer) >= PRIORITY_BELOW_NORMAL, String(answer));
   });
 
   test("사용자가 더 낮춰 둔 세션은 올리지 않는다", () => {
