@@ -8,13 +8,15 @@ import type { ModelValueRecord } from "../../application/auction-model-value-cel
 import type { MyAuctionModelValuesRecord } from "../../application/my-auction-model-values";
 import { replayWire } from "./auction-ledger.presenter";
 
-function modelValueWire(modelId: string, value: ModelValueRecord): MyAuctionModelValueWire {
-  return value.state === "value"
-    ? { modelId, state: "value", rate: baseRelativeBidRateWire(value.rate), inSample: value.inSample }
-    : { modelId, state: "none", reason: value.reason };
+function modelValueWire(modelId: string, value: ModelValueRecord, replayOutcome: boolean): MyAuctionModelValueWire {
+  if (value.state !== "value") return { modelId, state: "none", reason: value.reason };
+  const base = { modelId, state: "value" as const, rate: baseRelativeBidRateWire(value.rate), inSample: value.inSample };
+  // 재생 결과는 `include=replay-outcome`을 물은 요청에만 싣는다 — 옛 web이 모르는 key로 응답을 거부하지 않게 한다.
+  return replayOutcome ? { ...base, won: value.won, belowFloor: value.belowFloor } : base;
 }
 
-export function toMyAuctionModelValuesResponse(record: MyAuctionModelValuesRecord): MyAuctionModelValuesV1Response {
+export function toMyAuctionModelValuesResponse(record: MyAuctionModelValuesRecord, wire: { readonly replayOutcome?: boolean } = {}): MyAuctionModelValuesV1Response {
+  const replayOutcome = wire.replayOutcome === true;
   return {
     asOf: instantText(record.asOf),
     calculationVersion: record.calculationVersion,
@@ -37,7 +39,7 @@ export function toMyAuctionModelValuesResponse(record: MyAuctionModelValuesRecor
         auctionId: bigintText(row.auctionAttemptId),
         openedMonth: row.openedMonth,
         replay: replayWire(row.replay),
-        models: row.models.map((model) => modelValueWire(model.modelId, model.value)),
+        models: row.models.map((model) => modelValueWire(model.modelId, model.value, replayOutcome)),
       })),
     })),
   };

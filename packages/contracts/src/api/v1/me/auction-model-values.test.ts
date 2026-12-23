@@ -44,10 +44,10 @@ const response = {
             inSample: false,
           },
           models: [
-            { modelId: "k2", state: "value", rate: rate("89.4330"), inSample: false },
+            { modelId: "k2", state: "value", rate: rate("89.4330"), inSample: false, won: true, belowFloor: false },
             { modelId: "v6", state: "none", reason: "not-computed" },
-            { modelId: "b0", state: "value", rate: rate("89.3250"), inSample: false },
-            { modelId: "national", state: "value", rate: rate("90.3600"), inSample: false },
+            { modelId: "b0", state: "value", rate: rate("89.3250"), inSample: false, won: false, belowFloor: false },
+            { modelId: "national", state: "value", rate: rate("90.3600"), inSample: false, won: null, belowFloor: null },
           ],
         },
         {
@@ -113,12 +113,20 @@ describe("방식별 지난 값 응답(#1197)", () => {
     expect(myAuctionModelValuesV1ResponseSchema.safeParse(withAdvice).success).toBe(false);
     const withRank = {
       ...response,
-      businesses: [{ ...business!, rows: [{ ...business!.rows[0]!, models: [{ modelId: "k2", state: "value", rate: rate("89.4330"), inSample: false, rank: 1 }] }] }],
+      businesses: [{ ...business!, rows: [{ ...business!.rows[0]!, models: [{ modelId: "k2", state: "value", rate: rate("89.4330"), inSample: false, won: true, belowFloor: false, rank: 1 }] }] }],
     };
     expect(myAuctionModelValuesV1ResponseSchema.safeParse(withRank).success).toBe(false);
     expect(myAuctionModelValuesV1ResponseSchema.safeParse({ ...response, businesses: [{ ...business!, supplierPartyId: "7701" }] }).success)
       .toBe(false);
     expect(myAuctionModelValuesV1ResponseSchema.safeParse({ ...response, basis: { ...response.basis, replayScope: "all-rounds" } }).success)
       .toBe(false);
+  });
+});
+
+describe("방식별 지난 값 재생 결과 opt-in(#1241)", () => {
+  test("재생 결과는 include=replay-outcome으로만 부르고 모르는 덧붙임은 400 대상이다", () => {
+    expect(myAuctionModelValuesV1Operations.getMyAuctionModelValues.querySchema.parse({ businessId: "3", auctionId: "7", include: "replay-outcome" }))
+      .toMatchObject({ include: ["replay-outcome"] });
+    expect(myAuctionModelValuesV1Operations.getMyAuctionModelValues.querySchema.safeParse({ businessId: "3", auctionId: "7", include: "rank" }).success).toBe(false);
   });
 });

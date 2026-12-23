@@ -31,6 +31,7 @@ import { RegisteredBusinessForbidden } from "../../../account/application/accoun
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import { GetMyAuctionLedger, MyAuctionLedgerQueryInvalid } from "../../application/my-auction-ledger";
 import { ListMyAuctionLedgerArrivals } from "../../application/my-auction-ledger-arrivals";
+import { kstDate } from "../../domain/kst-day";
 import { kstMonth } from "../../domain/kst-month";
 import { toMyAuctionLedgerArrivalsResponse, toMyAuctionLedgerResponse } from "./my-auction-ledger.presenter";
 
@@ -87,6 +88,8 @@ export class MyAuctionLedgerController {
         workspaceId: principal.workspace.workspaceId,
         query: {
           month: query.month === undefined ? null : kstMonth(query.month),
+          // 날짜는 계약이 `YYYY-MM-DD`와 고른 달 안인지를 이미 검증했다.
+          day: query.day === undefined ? null : kstDate(query.day),
           businessIds: ids(query.businessId),
           result: query.result ?? null,
           searchText: query.q ?? null,
@@ -97,7 +100,7 @@ export class MyAuctionLedgerController {
           includeOpeningDay: query.include?.includes("opening-day") === true,
           includeReplay: query.include?.includes("replay") === true,
         },
-      })));
+      })), { winnerParty: query.include?.includes("winner-party") === true });
     } catch (error) {
       throw httpFailure(error);
     }
