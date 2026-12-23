@@ -30,14 +30,22 @@ import { PairBars } from './pair-bars';
 
 type ReplayWins = Extract<MyHomeV2Response['replayWins'], { kind: 'counted' }>;
 
-export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
+export default function MissedFull({
+  wins,
+  winsRefreshing
+}: {
+  readonly wins: ReplayWins;
+  /** 홈의 숫자가 아직 앞 사업장의 것이다. */
+  readonly winsRefreshing: boolean;
+}) {
   const [method, setMethod] = useState<ValueMethod>('selected');
   const prepare = usePrepareMethod();
   const { response, refreshing, listed } = useMethods(method);
   const shown = shownFigures(wins, response, method);
   return (
     <TileFull>
-      <Refreshing active={refreshing}>
+      {/* 방식 숫자를 받기 전에는 홈의 숫자를 보이므로, 홈이 새로 읽는 동안에는 함께 흐리다. */}
+      <Refreshing active={refreshing || (response === null && winsRefreshing)}>
         <TileSide description={<HowCounted shown={shown} />}>
           <MissedTotal figures={shown.figures} />
           <PairBars bars={pairBars(shown.months)} method={shown.method} />

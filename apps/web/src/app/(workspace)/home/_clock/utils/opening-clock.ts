@@ -9,7 +9,6 @@ import { formatCount } from '@/shared/lib/number-format';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
 import { leftMinutesText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
-import { openedNoticesOfHome } from '@/app/(workspace)/home/_utils/notices';
 
 export type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
 
@@ -48,11 +47,6 @@ export type ClockView =
  */
 function resultedOnly(openingDay: OpeningDay): OpeningDay | null {
   if (openingDay.resulted === 0) return null;
-  const resulted = new Set(
-    openedNoticesOfHome(openingDay.rows)
-      .filter((notice) => notice.result !== 'roster-pending')
-      .map((notice) => notice.auctionId)
-  );
   return {
     ...openingDay,
     auctionCount: openingDay.resulted,
@@ -63,7 +57,9 @@ function resultedOnly(openingDay: OpeningDay): OpeningDay | null {
         ? []
         : [{ ...entry, auctionCount: entry.resulted, rosterPending: 0, beforeOpening: 0 }]
     ),
-    rows: openingDay.rows.filter((row) => resulted.has(row.auctionId))
+    rows: openingDay.rows.filter(
+      ({ state }) => state.kind === 'opened' && state.result !== 'roster-pending'
+    )
   };
 }
 

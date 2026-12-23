@@ -157,6 +157,10 @@
     }
   }
 
+  /* 줄 사이가 좁아 초점 테두리가 다음 줄 날짜 밑으로 들어가지 않게 앞에 세운다. */
+  [data-slot='calendar-day']:focus-visible {
+    z-index: 1;
+  }
   /* 달력의 한 칸이다. 넉넉하면 날짜 위·건수 아래로 쌓고, 낮으면(휴대폰, 낮은 노트북) 날짜와 건수를 한 줄에 둔다. 어느 쪽이든 둘 다 보인다. */
   [data-slot='calendar-day'] {
     container: calendar-day / size;
@@ -264,7 +268,7 @@
     }
     [data-slot='calendar-day-mix'] {
       position: absolute;
-      inset: auto 0.375rem 0.125rem;
+      inset: auto 0.5rem 0.25rem;
       height: 0.1875rem;
     }
   }

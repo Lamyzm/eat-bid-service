@@ -12,7 +12,8 @@ import {
   openHome,
   pickBusiness,
   sheet,
-  signInHome
+  signInHome,
+  toggle
 } from './support/home/home-page';
 import {
   enteredBy,
@@ -136,6 +137,34 @@ test('사업장을 바꾼 숫자가 오기 전에 방식을 바꿔도, 앞 사�
   await expect(figures).toHaveAttribute('aria-busy', 'false');
   const k2 = recountMethod(enteredBy(sourceOf(10), ['304']), 'k2');
   await expect(figures.locator('[data-slot="missed-total"]')).toContainText(exactly(k2.missedWon));
+});
+
+test('사업장을 바꾼 숫자가 오기 전에 놓쳤지만 칸을 펼쳐도, 앞 사업장의 숫자를 확정된 것처럼 보이지 않는다', async ({
+  page
+}) => {
+  await openHome(page);
+  const { promise: arrival, resolve: arrive } = Promise.withResolvers<void>();
+  for (const path of ['**/api/v2/me/home*', METHODS])
+    await page.route(path, async (route) => {
+      await arrival;
+      await route.fallback();
+    });
+  await pickBusiness(page, '온누리미트');
+  await toggle(page, 'missed').click();
+  const total = frame(page, 'missed').locator('[data-slot="missed-total"]');
+  await expect(total).toContainText(exactly(recountMethod(sourceOf(10), 'selected').missedWon));
+  await expect(total.locator('xpath=ancestor::*[@aria-busy][1]')).toHaveAttribute(
+    'aria-busy',
+    'true'
+  );
+
+  arrive();
+  const theirs = recountMethod(enteredBy(sourceOf(10), ['304']), 'selected');
+  await expect(total).toContainText(exactly(theirs.missedWon));
+  await expect(total.locator('xpath=ancestor::*[@aria-busy][1]')).toHaveAttribute(
+    'aria-busy',
+    'false'
+  );
 });
 
 test('지난달을 못 읽으면 달력의 날을 개찰이 없던 날처럼 그리지 않고, 다시 시도하면 채운다', async ({
