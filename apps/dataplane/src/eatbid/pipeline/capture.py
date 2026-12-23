@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from eatbid.failures.categories import SOURCE_CONTRACT, SOURCE_THROTTLED
-from eatbid.failures.errors import SourceContractError
+from eatbid.failures.errors import (
+    SourceCaptureError,
+    SourceContractError,
+    SourceThrottledError,
+)
 from eatbid.ingest.models import CapturedObservation, CaptureRequest
 from eatbid.ingest.repository import IngestRepository
 from eatbid.source.client import SourceClient, SourceResponse
+from eatbid.source.retry import is_throttled_status
 from eatbid.storage.object_store import RawObjectStore, raw_content_sha256
 
 __all__ = [
@@ -18,16 +23,6 @@ __all__ = [
     "capture",
     "capture_response",
 ]
-
-
-class SourceCaptureError(RuntimeError):
-    def __init__(self, status_code: int) -> None:
-        super().__init__(f"source returned HTTP {status_code}")
-        self.status_code = status_code
-
-
-class SourceThrottledError(SourceCaptureError):
-    """The source rejected or throttled the request."""
 
 
 class CaptureReservationReleaseError(RuntimeError):
@@ -117,7 +112,7 @@ def capture_response(
 def _failure_category(status_code: int, *, record_missing_tolerated: bool) -> str | None:
     if record_missing_tolerated and status_code == 404:
         return None
-    if status_code in {403, 429}:
+    if is_throttled_status(status_code):
         return SOURCE_THROTTLED
     if not 200 <= status_code <= 299:
         return SOURCE_CONTRACT

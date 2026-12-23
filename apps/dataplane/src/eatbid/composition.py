@@ -6,12 +6,14 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from types import TracebackType
 from typing import Any, Self
+from uuid import UUID
 
 import httpx
 import psycopg
@@ -26,7 +28,7 @@ from eatbid.cache_revalidation import (
 from eatbid.config import ApplicationSettings
 from eatbid.core.build_identity import validate_build_sha
 from eatbid.core.postgres_repository import PsycopgCanonicalProjectionRepository
-from eatbid.failures.errors import PublicationFailedError
+from eatbid.failures.errors import PublicationFailedError, SourceThrottledError
 from eatbid.failures.report import ApplicationConfigurationError
 from eatbid.ingest.models import CaptureRequest
 from eatbid.ingest.postgres_first_seen import PsycopgFirstSeenRecorder
@@ -60,8 +62,14 @@ from eatbid.mart.history_schedule import (
     history_marts_to_build,
     read_history_schedule,
 )
-from eatbid.mart.models import MartBuildPlan, MartName, region_scheme_for
+from eatbid.mart.models import (
+    MartBuildPlan,
+    MartBuildResult,
+    MartName,
+    region_scheme_for,
+)
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
+from eatbid.mart.open_snapshot_reuse import reusable_open_snapshot
 from eatbid.mart.org_round_summary import fill_org_round_summary
 from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
 from eatbid.mart.reaper import reap_expired_builds
@@ -89,7 +97,7 @@ from eatbid.monitoring.status_cluster import METRICS_QUERY_URL
 from eatbid.monitoring.status_collect import StatusSources
 from eatbid.monitoring.store import R2BackupLister, R2StateStore
 from eatbid.pipeline.advance import CompletedWindow, next_window
-from eatbid.pipeline.capture import SourceThrottledError, capture
+from eatbid.pipeline.capture import capture
 from eatbid.pipeline.code_vocabulary import (
     CodeVocabularyCapturePlan,
     CodeVocabularyServices,
@@ -355,7 +363,7 @@ class Application:
         watch_heartbeat: Any = None,
         page_budget: int = 1,
     ) -> None:
-        # 소스 차단 보류(ADR 0055). 정시 실행은 소스를 부르기 전에 이것을 읽고, capture는 차단 응답을 보면
+        # 소스 차단 보류(ADR 0055). 정시 실행은 소스를 부르기 전에 이것을 읽고, discover와 capture는 차단 응답을 보면
         # 여기에 적는다. 없으면(테스트 조립) 보류를 모르는 채 돈다.
         self._holds = hold_repository
         self._connection = connection
@@ -447,29 +455,48 @@ class Application:
             start_date=args.start_date,
             end_date=args.end_date,
         )
-        return discover_release(
-            DiscoveryPlan(
-                source_release_id=args.source_release_id,
-                run_id=args.run_id,
-                detail_run_id=args.detail_run_id,
-                mode=args.mode,
-                release_name=args.release_name,
-                workflow_name=args.workflow_name,
-                as_of=args.as_of,
-                build_sha=args.build_sha,
-                parser_version=args.parser_version,
-                started_at=args.started_at,
-                completed_at=args.completed_at,
-                start_date=window.start_date,
-                end_date=window.end_date,
-                progress_status_code=args.progress_status_code,
-                region_code=args.region_code,
-                page_size=args.page_size,
-                page_budget=self._page_budget,
-            ),
-            persistence,
-            self._http,
+        plan = DiscoveryPlan(
+            source_release_id=args.source_release_id,
+            run_id=args.run_id,
+            detail_run_id=args.detail_run_id,
+            mode=args.mode,
+            release_name=args.release_name,
+            workflow_name=args.workflow_name,
+            as_of=args.as_of,
+            build_sha=args.build_sha,
+            parser_version=args.parser_version,
+            started_at=args.started_at,
+            completed_at=args.completed_at,
+            start_date=window.start_date,
+            end_date=window.end_date,
+            progress_status_code=args.progress_status_code,
+            region_code=args.region_code,
+            page_size=args.page_size,
+            page_budget=self._page_budget,
         )
+        with self._holding_on_throttle(
+            source=EAT_SOURCE, run_id=plan.run_id, endpoint="bid-list"
+        ):
+            return discover_release(plan, persistence, self._http)
+
+    @contextmanager
+    def _holding_on_throttle(self, *, source: str, run_id: UUID, endpoint: str) -> Iterator[None]:
+        """차단 응답(403·429)을 본 자리에서 보류를 적고 그 오류를 그대로 올린다(ADR 0055 결정 2, ADR 0133 결정 5).
+
+        목록과 상세가 같은 경계를 쓴다. 한쪽이 빠지면 막힌 소스를 다음 회차가 다시 두드린다. 보류 때문에 부르지 않은 경우
+        (SourceHeldError)는 소스가 준 응답이 아니라서 새 보류의 근거가 아니다.
+        """
+        try:
+            yield
+        except SourceThrottledError as error:
+            if self._holds is not None and not isinstance(error, SourceHeldError):
+                self._holds.record_throttle(
+                    source=source,
+                    run_id=run_id,
+                    detail=f"HTTP {error.status_code} on {error.phase or endpoint}",
+                    now=datetime.now(UTC),
+                )
+            raise
 
     def watch_tick(self, args: argparse.Namespace) -> WatchTick:
         """감시 회차 하나를 돈다(ADR 0115 결정 3). 단계는 정시 수집과 같은 명령이다 — 순서와 실패 판정은 `run_watch_tick`이 갖는다."""
@@ -540,7 +567,9 @@ class Application:
         planned = self._release.load_preplanned_detail_request(
             args.source_release_id, args.run_id, args.external_bid_id
         )
-        try:
+        with self._holding_on_throttle(
+            source=planned.source, run_id=planned.run_id, endpoint=planned.endpoint
+        ):
             observation = capture(
                 CaptureRequest(
                     request_unit_id=planned.request_unit_id,
@@ -555,17 +584,6 @@ class Application:
                 # 감시 줄만 404를 그 공고의 격리로 둔다. 판정은 인자가 아니라 계획한 run의 모드다(ADR 0115 결정 3).
                 record_missing_tolerated=planned.run_mode == WATCH_MODE,
             )
-        except SourceThrottledError as error:
-            # 차단 응답을 본 자리에서 보류를 적는다. 다음 정시 실행이 이것을 읽어 소스를 부르지 않는다
-            # (ADR 0055 결정 2). 보류 때문에 안 부른 경우(SourceHeldError)는 새 보류가 아니다.
-            if self._holds is not None and not isinstance(error, SourceHeldError):
-                self._holds.record_throttle(
-                    source=planned.source,
-                    run_id=planned.run_id,
-                    detail=f"HTTP {error.status_code} on {planned.endpoint}",
-                    now=datetime.now(UTC),
-                )
-            raise
         self._release.ensure_captured_observation(
             args.source_release_id, args.run_id, observation.observation_id
         )
@@ -989,6 +1007,8 @@ replay_candidate_parameters(args.as_of),
             args,
             source_release_id=args.source_release_id,
             publication_id=args.publication_id,
+            # 사람이 mart 이름을 대고 부르면 늘 새로 짓는다. 다시 지으려고 부른 것이기 때문이다.
+            reuse_unchanged=not args.mart,
         )
 
     def build_history_marts(self, args: argparse.Namespace) -> Any:
@@ -1020,6 +1040,7 @@ replay_candidate_parameters(args.as_of),
         *,
         source_release_id: Any,
         publication_id: Any,
+        reuse_unchanged: bool = False,
     ) -> Any:
         def plan_for(mart_name: MartName) -> MartBuildPlan:
             return MartBuildPlan(
@@ -1035,10 +1056,29 @@ replay_candidate_parameters(args.as_of),
                 computed_at=args.built_at,
             )
 
-        results = build_marts(marts=marts, plan_for=plan_for, repository=self._mart)
+        # 새로 지어도 같은 내용인 mart는 활성 build를 그대로 결과로 낸다(ADR 0133 결정 2). 활성 포인터가 움직이지 않으므로
+        # 웹 캐시도 비우지 않는다.
+        reused: tuple[MartBuildResult, ...] = ()
+        if reuse_unchanged:
+            reused = tuple(
+                MartBuildResult(
+                    mart_name=mart_name,
+                    build_id=found.build_id,
+                    row_count=found.row_count or 0,
+                    status=found.status,
+                )
+                for mart_name in marts
+                if (found := self._mart.reusable_build(plan_for(mart_name))) is not None
+            )
+        kept = {result.mart_name for result in reused}
+        results = build_marts(
+            marts=[name for name in marts if name not in kept],
+            plan_for=plan_for,
+            repository=self._mart,
+        )
         # 활성 포인터가 이미 움직인 뒤다. 여기서 실패해도 전환을 되돌리지 않는다(ADR 0034·0036-3).
         self._revalidate_web_cache(mart_scope([result.mart_name for result in results]))
-        return results
+        return (*reused, *results)
 
     def _revalidate_web_cache(self, scope: Any) -> None:
         if self._notify_cache is not None:
@@ -1373,6 +1413,9 @@ def build_application(config: ApplicationSettings) -> Application:
                 "open_auction_snapshot": open_auction_snapshot_filler(store),
                 "eligibility_round": fill_eligibility_round,
                 "firm_round_entry": fill_firm_round_entry,
+            },
+            reusable={
+                "open_auction_snapshot": partial(reusable_open_snapshot, store=store)
             },
         ),
         reference_http_client=reference_client,

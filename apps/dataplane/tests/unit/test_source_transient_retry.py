@@ -6,7 +6,11 @@ import httpx
 import pytest
 
 from eatbid.cli import exit_code_for_error
-from eatbid.failures.errors import SourceContractError, SourceUnavailableError
+from eatbid.failures.errors import (
+    SourceContractError,
+    SourceThrottledError,
+    SourceUnavailableError,
+)
 from eatbid.source.eat.http_client import EatHttpClient
 from eatbid.source.retry import TransientRetryPolicy
 
@@ -78,7 +82,7 @@ def test_재시도를_소진한_연결실패는_일시장애_카테고리와_exi
     assert not isinstance(caught.value, SourceContractError)
 
 
-def test_warmup_403은_재시도하지_않고_계약_실패로_끝난다() -> None:
+def test_warmup_403은_재시도하지_않고_차단으로_끝난다() -> None:
     sleeper = RecordingSleeper()
     transport = SequencedTransport((403,), body=b"blocked")
 
@@ -89,10 +93,11 @@ def test_warmup_403은_재시도하지_않고_계약_실패로_끝난다() -> No
             retry_policy=정책,
             sleeper=sleeper,
         ) as client,
-        pytest.raises(SourceContractError, match="warmup-status"),
+        pytest.raises(SourceThrottledError, match="HTTP 403 on warmup") as caught,
     ):
         client.fetch(capture_request())
 
+    assert exit_code_for_error(caught.value) == 75
     assert len(transport.requests) == 1
     assert sleeper.delays == []
 
