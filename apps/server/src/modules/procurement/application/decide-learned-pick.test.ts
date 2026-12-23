@@ -14,8 +14,8 @@ import type { MarketRoundReader } from "./market-round-reader";
 import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
 
-const CHEONGSOL = 1946n;
-const OTTOGI = 101n;
+const HAEDEUL = 8001n;
+const YEOUBI = 101n;
 const month = kstMonth("2026-12");
 
 const rounds: MarketRound[] = [0, 1, 2].flatMap(() => MARKET_PICK_FIXTURE.rounds.map((ratios) => ({
@@ -73,10 +73,10 @@ function harness(options: {
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const businesses: RegisteredBusinessReader = {
     find: async () => ({ kind: "not-found" }),
-    list: async () => options.businesses ?? [linked(CHEONGSOL), linked(OTTOGI)],
+    list: async () => options.businesses ?? [linked(HAEDEUL), linked(YEOUBI)],
   };
   const accounts = accountLearnedFirm({
-    businesses: options.businesses ?? [linked(CHEONGSOL), linked(OTTOGI)],
+    businesses: options.businesses ?? [linked(HAEDEUL), linked(YEOUBI)],
     unreadable: options.unreadable,
   });
   const reader: LearnedPickReader = {
@@ -107,7 +107,7 @@ function harness(options: {
 
 const workspace: LearnedPickScope = { kind: "workspace", workspaceId: 4n };
 
-const SHINSUNG = 102n;
+const SOLHYANG = 102n;
 
 async function decide(subject: DecideLearnedPick, scope = workspace, auctionAttemptIds: readonly bigint[] = [1n]) {
   return await subject.decide({ scope, month, auctionAttemptIds });
@@ -138,7 +138,7 @@ describe("학습 맞춤 결정", () => {
   test("K2 값이 있으면 저장한 배수와 지금 기초금액·하한율로 금액을 만들고 모형 근거를 단다", async () => {
     const asked: { supplierPartyId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
     const decision = await decide(harness({ values: values([[1n, learnedValue(9956)]]), asked }), workspace, [1n, 2n]);
-    expect(asked).toEqual([{ supplierPartyId: CHEONGSOL, auctionAttemptIds: [1n, 2n] }]);
+    expect(asked).toEqual([{ supplierPartyId: HAEDEUL, auctionAttemptIds: [1n, 2n] }]);
     const cell = learnedPickFor(decision, { auctionAttemptId: 1n, ...ninety });
     expect(cell?.firm).toEqual({
       state: "learned",
@@ -211,29 +211,29 @@ describe("학습 맞춤 결정", () => {
     const markets: (readonly bigint[])[] = [];
     const unlinked: RegisteredBusinessRecord = { ...linked(999n), registeredBusinessId: 55n, supplier: { kind: "unobserved" } };
     const valued = await harness({
-      businesses: [linked(CHEONGSOL), linked(OTTOGI), linked(SHINSUNG), linked(OTTOGI), unlinked],
+      businesses: [linked(HAEDEUL), linked(YEOUBI), linked(SOLHYANG), linked(YEOUBI), unlinked],
       values: values([[1n, learnedValue(9956)]]),
       asked,
       markets,
     }).decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n] });
 
-    expect([...valued.firms.keys()]).toEqual([CHEONGSOL, OTTOGI, SHINSUNG]);
-    expect(asked.map((entry) => entry.supplierPartyId).sort()).toEqual([OTTOGI, SHINSUNG, CHEONGSOL].sort());
+    expect([...valued.firms.keys()]).toEqual([HAEDEUL, YEOUBI, SOLHYANG]);
+    expect(asked.map((entry) => entry.supplierPartyId).sort()).toEqual([YEOUBI, SOLHYANG, HAEDEUL].sort());
     // 맞춤 시장은 업체 혼자의 기억이다. 계정의 다른 사업장을 묶지 않는다.
-    expect(markets.map((parties) => [...parties]).sort()).toEqual([[CHEONGSOL], [OTTOGI], [SHINSUNG]].sort());
-    for (const party of [CHEONGSOL, OTTOGI, SHINSUNG]) {
+    expect(markets.map((parties) => [...parties]).sort()).toEqual([[HAEDEUL], [YEOUBI], [SOLHYANG]].sort());
+    for (const party of [HAEDEUL, YEOUBI, SOLHYANG]) {
       const decision = on(decisionForBusiness(valued, { supplierPartyId: party }));
       expect(decision.supplierPartyId).toBe(party);
       expect(learnedPickFor(decision, { auctionAttemptId: 1n, ...ninety })?.firm.state).toBe("learned");
     }
     // 업체로 이어지지 않은 사업장은 학습 값이 없어 전국 규칙으로 간다.
-    expect(valued.businesses.map((business) => business.supplierPartyId)).toEqual([CHEONGSOL, OTTOGI, SHINSUNG, OTTOGI, null]);
+    expect(valued.businesses.map((business) => business.supplierPartyId)).toEqual([HAEDEUL, YEOUBI, SOLHYANG, YEOUBI, null]);
     expect(decisionForBusiness(valued, { supplierPartyId: null })).toEqual({ kind: "off" });
   });
 
   test("계정의 업체가 몇 곳이든 값 표와 맞춤 시장을 요청마다 한 번씩만 묻고, 업체마다 따로 고른 것과 같은 결정을 낸다(#1046)", async () => {
     const batches: string[] = [];
-    const firms = [CHEONGSOL, OTTOGI, SHINSUNG];
+    const firms = [HAEDEUL, YEOUBI, SOLHYANG];
     const shared = values([[1n, learnedValue(9956)]]);
     const valued = await harness({ businesses: firms.map(linked), values: shared, batches })
       .decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n] });
@@ -247,18 +247,18 @@ describe("학습 맞춤 결정", () => {
   test("같은 업체는 어느 계정에서 보든 같은 공고에 같은 값이다 — 계정의 다른 사업장이 값을 바꾸지 않는다(#827)", async () => {
     const shared = values([[1n, learnedValue(9956)]]);
     const target = { auctionAttemptId: 1n, ...ninety };
-    const alone = await harness({ businesses: [linked(OTTOGI)], values: shared })
+    const alone = await harness({ businesses: [linked(YEOUBI)], values: shared })
       .decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n] });
-    const household = await harness({ businesses: [linked(CHEONGSOL), linked(SHINSUNG), linked(OTTOGI)], values: shared })
+    const household = await harness({ businesses: [linked(HAEDEUL), linked(SOLHYANG), linked(YEOUBI)], values: shared })
       .decideForWorkspace({ workspaceId: 5n, month, auctionAttemptIds: [1n] });
-    expect(learnedPickFor(decisionForBusiness(household, { supplierPartyId: OTTOGI }), target))
-      .toEqual(learnedPickFor(decisionForBusiness(alone, { supplierPartyId: OTTOGI }), target));
+    expect(learnedPickFor(decisionForBusiness(household, { supplierPartyId: YEOUBI }), target))
+      .toEqual(learnedPickFor(decisionForBusiness(alone, { supplierPartyId: YEOUBI }), target));
   });
 
   test("운영자가 그 업체를 둘러보면 스위치를 보지 않고 워크스페이스 화면과 같은 값을 낸다", async () => {
     const shared = values([[1n, learnedValue(9956)]]);
     const own = await decide(harness({ values: shared }));
-    const browsed = on(await decide(harness({ businesses: [], values: shared }), { kind: "firm", supplierPartyId: CHEONGSOL }));
+    const browsed = on(await decide(harness({ businesses: [], values: shared }), { kind: "firm", supplierPartyId: HAEDEUL }));
     expect(browsed.linked).toBe(true);
     expect(learnedPickFor(browsed, { auctionAttemptId: 1n, ...ninety })?.firm)
       .toEqual(learnedPickFor(own, { auctionAttemptId: 1n, ...ninety })?.firm);

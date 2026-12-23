@@ -160,4 +160,39 @@ describe("listTodayIntake operation 계약", () => {
     expect(() => intakeTodayV1ResponseSchema.parse({ ...base, kind: "notices", rows: [], runs: [{ ...run, kind: "poll-open" }] })).toThrow();
     expect(() => intakeTodayV1ResponseSchema.parse({ ...base, kind: "notices", rows: [], runs: [{ ...run, mode: "poll-open" }] })).toThrow();
   });
+
+  test("덧붙임 칸은 배열로 펴고 옛 web의 include=item 한 값도 받으며 갈래에 없는 칸과 최근 목록 없는 거름은 400이다(#1243)", () => {
+    expect(intakeTodayQuerySchema.parse({ kind: "notices", include: "item" })).toEqual({ kind: "notices", include: ["item"] });
+    expect(intakeTodayQuerySchema.parse({ kind: "notices", include: ["recent", "item-counts"], items: "육류", itemUnknown: "include", q: "대곡" }))
+      .toEqual({ kind: "notices", include: ["recent", "item-counts"], items: ["육류"], itemUnknown: "include", q: "대곡" });
+    expect(intakeTodayQuerySchema.safeParse({ kind: "notices", include: "winners" }).success).toBe(false);
+    expect(intakeTodayQuerySchema.safeParse({ kind: "results", include: ["recent", "item-counts"] }).success).toBe(false);
+    expect(intakeTodayQuerySchema.safeParse({ kind: "results", include: "recent", q: "대곡" }).success).toBe(false);
+    expect(intakeTodayQuerySchema.safeParse({ kind: "notices", items: "육류" }).success).toBe(false);
+    expect(intakeTodayQuerySchema.safeParse({ kind: "notices", include: "recent", items: "육류", itemUnknown: "only" }).success).toBe(false);
+    expect(intakeTodayQuerySchema.safeParse({ kind: "notices", include: "recent", items: "축산" }).success).toBe(false);
+    expect(intakeTodayQuerySchema.parse({ kind: "results", sido: "11", include: ["recent", "winners"] })).toMatchObject({ sido: "11" });
+  });
+
+  test("최근 목록·낙찰 업체 순위·품목 수는 물은 응답에만 있고 갈래마다 다른 칸이다(#1243)", () => {
+    const base = { runs: [], bySido: { sidos: [], unknownRegionCount: 0 }, nextCursor: null, meta };
+    const notices = {
+      ...base,
+      kind: "notices",
+      rows: [noticeRow],
+      recent: { total: 41, rows: [noticeRow], lastNoticeDay: "2026-12-11" },
+      itemCounts: {
+        items: ["육류", "가금류", "농산물", "수산물", "가공식품", "김치류", "곡류", "우유류"].map((item, index) => ({ item, count: index === 0 ? 4 : 0 })),
+        unknownItemCount: 1,
+      },
+    };
+    expect(intakeTodayV1ResponseSchema.parse(notices)).toEqual(notices);
+    // 원자 여덟 개를 늘 싣는다.
+    expect(intakeTodayV1ResponseSchema.safeParse({ ...notices, itemCounts: { items: [{ item: "육류", count: 4 }], unknownItemCount: 1 } }).success).toBe(false);
+    expect(intakeTodayV1ResponseSchema.safeParse({ ...notices, winners: { results: 1, awarded: 1, top: [] } }).success).toBe(false);
+    const winners = { results: 2, awarded: 1, top: [{ rank: 1, supplierPartyId: "77", name: null, auctionCount: 1 }] };
+    expect(intakeTodayV1ResponseSchema.safeParse({ ...base, kind: "results", rows: [], winners }).success).toBe(true);
+    expect(intakeTodayV1ResponseSchema.safeParse({ ...base, kind: "results", rows: [], winners: { ...winners, top: [{ ...winners.top[0], rank: 0 }] } }).success)
+      .toBe(false);
+  });
 });

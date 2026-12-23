@@ -169,7 +169,7 @@ def test_12월_11일처럼_등록_사업장_셋_가운데_하나만_값을_받�
     _import_model(pipeline_services, store)
     _computes(monkeypatch, ((attempt_id, revision_id),))
 
-    # 청솔만 등록된 계정에서 값 build를 물린다.
+    # 해들만 등록된 계정에서 값 build를 물린다.
     _new_party(pipeline_services, "6000085001")
     workspace_id = _grant(pipeline_services, "6000085001")
     built = _build_values(pipeline_services, store)
@@ -177,16 +177,16 @@ def test_12월_11일처럼_등록_사업장_셋_가운데_하나만_값을_받�
     assert _coverage(pipeline_services) == []
     assert _drift(pipeline_services) == []
 
-    # 그 build의 입력 시각 전에 동원·오뚜기도 같은 계정에 등록돼 있었다(등록 시각이 build의 as_of보다 이르다).
-    dongwon = _new_party(pipeline_services, "6000085002")
-    ottogi = _new_party(pipeline_services, "6000085003")
-    dongwon_business = _register(pipeline_services, workspace_id, "6000085002")
-    ottogi_business = _register(pipeline_services, workspace_id, "6000085003")
+    # 그 build의 입력 시각 전에 도란·여우비도 같은 계정에 등록돼 있었다(등록 시각이 build의 as_of보다 이르다).
+    doran = _new_party(pipeline_services, "6000085002")
+    yeoubi = _new_party(pipeline_services, "6000085003")
+    doran_business = _register(pipeline_services, workspace_id, "6000085002")
+    yeoubi_business = _register(pipeline_services, workspace_id, "6000085003")
 
     rows = _coverage(pipeline_services)
     assert [(row[1], row[2], row[3], row[4], row[5]) for row in rows] == [
-        (dongwon_business, dongwon, "not-in-build", 1, 1),
-        (ottogi_business, ottogi, "not-in-build", 1, 1),
+        (doran_business, doran, "not-in-build", 1, 1),
+        (yeoubi_business, yeoubi, "not-in-build", 1, 1),
     ]
     assert {row[6] for row in rows} == {built.build_id}
 
@@ -195,8 +195,8 @@ def test_12월_11일처럼_등록_사업장_셋_가운데_하나만_값을_받�
     )
     assert (registered, targeted, extra) == (3, 1, None)
     assert missing == (
-        f"ws{workspace_id}/rb{dongwon_business}/sp{dongwon} "
-        f"ws{workspace_id}/rb{ottogi_business}/sp{ottogi}"
+        f"ws{workspace_id}/rb{doran_business}/sp{doran} "
+        f"ws{workspace_id}/rb{yeoubi_business}/sp{yeoubi}"
     )
 
     # 바른 view와 다음 build가 들어오면 둘 다 닫힌다.

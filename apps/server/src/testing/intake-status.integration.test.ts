@@ -49,14 +49,15 @@ async function run(
       1, 1, ${input.status === "published" ? 1 : 0}, 0)`;
 }
 
-async function activeBuild(owner: TestSql, martName: string): Promise<string> {
+async function activeBuild(owner: TestSql, martName: string, startedAt?: string): Promise<string> {
   const release = `00000000-0000-4000-9000-${(runSequence += 1).toString().padStart(12, "0")}`;
   await owner`
     insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
     values (${release}::uuid, ${`eat-${release}`}, ${`release-${release}`}, 'planned', now())`;
   const [built] = await owner<{ build_id: string }[]>`
     insert into mart.build (mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at)
-    values (${martName}, ${release}::uuid, 'mart-r1', ${"a".repeat(40)}, null, 'building', now(), now())
+    values (${martName}, ${release}::uuid, 'mart-r1', ${"a".repeat(40)}, null, 'building', coalesce(${startedAt ?? null}::timestamptz, now()),
+      coalesce(${startedAt ?? null}::timestamptz, now()))
     returning build_id::text`;
   const buildId = built?.build_id ?? "";
   await owner`update mart.build set status = 'verified', computed_at = now(), row_count = 0 where build_id = ${buildId}::bigint`;
@@ -80,7 +81,7 @@ describe("수집 표지 reader·판정(PostgreSQL)", () => {
       const empty = await status();
       expect(empty.notices).toEqual({ state: "late", lastPublishedAt: null, runningSince: null });
       expect(empty.results.state).toBe("late");
-      expect(empty.visible).toEqual({ openAuctionBuildId: null, roundSummaryBuildId: null });
+      expect(empty.visible).toEqual({ openAuctionBuildId: null, roundSummaryBuildId: null, noticesThrough: null, resultsThrough: null });
       expect(empty.asOf.equals(asOf)).toBe(true);
 
       // 도는 중: 마지막 발행이 50분 전이어도 20분 전에 시작한 회차가 돌면 수집 중이다.
@@ -151,7 +152,7 @@ describe("수집 표지 reader·판정(PostgreSQL)", () => {
       const openAuction = await activeBuild(owner, "open_auction_snapshot");
       const roundSummary = await activeBuild(owner, "org_round_summary");
       await activeBuild(owner, "eligibility_round");
-      expect((await status()).visible).toEqual({ openAuctionBuildId: BigInt(openAuction), roundSummaryBuildId: BigInt(roundSummary) });
+      expect((await status()).visible).toMatchObject({ openAuctionBuildId: BigInt(openAuction), roundSummaryBuildId: BigInt(roundSummary) });
 
       // 수집 기준 행이 없으면 그 갈래는 판정 근거가 없어 unknown이다.
       await owner`delete from ingest.collection_source where mode = 'poll-results'`;
@@ -161,6 +162,28 @@ describe("수집 표지 reader·판정(PostgreSQL)", () => {
       expect(unconfigured.results.state).toBe("unknown");
     });
   }, 180_000);
+
+  test("화면이 받은 마지막 수집 회차는 build를 계산하기 시작한 앞에 끝난 갈래 회차라 결과 수집이 멈추면 다른 이유로 build가 서도 멈춘다(#1243)", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await owner`truncate table ingest.run cascade`;
+      const kst = (time: string) => Temporal.PlainDateTime.from(`2026-12-14T${time}`).toZonedDateTime("Asia/Seoul").toInstant().toString();
+      // 결과 수집은 08:30에 멈췄다. 09:05에 끝난 재처리가 09:10에 회차 요약 build를 세웠고, 09:20에 끝난 결과 회차는 그 build 계산 뒤라 없다.
+      await run(owner, { mode: "poll-results", workflow: "r-0825", startedAt: kst("08:25:00"), endedAt: kst("08:30:00"), status: "published" });
+      await run(owner, { mode: "replay", workflow: "replay-1", startedAt: kst("08:40:00"), endedAt: kst("09:05:00"), status: "published" });
+      await run(owner, { mode: "poll-results", workflow: "r-0915", startedAt: kst("09:15:00"), endedAt: kst("09:20:00"), status: "published" });
+      // 새 공고 갈래는 정리 회차도 화면 줄을 싣는 회차다.
+      await run(owner, { mode: "daily-reconcile", workflow: "reconcile-1", startedAt: kst("05:00:00"), endedAt: kst("07:10:00"), status: "published" });
+      await activeBuild(owner, "org_round_summary", kst("09:10:00"));
+      await activeBuild(owner, "open_auction_snapshot", kst("07:15:00"));
+
+      const status = await Effect.runPromise(useCaseOf(api).execute());
+
+      expect(status.visible.resultsThrough?.toString()).toBe(kst("08:30:00"));
+      expect(status.visible.noticesThrough?.toString()).toBe(kst("07:10:00"));
+      // 마지막으로 끝난 결과 회차(`lastPublishedAt`)는 09:20이다 — 두 시각은 뜻이 다르다.
+      expect(status.results.lastPublishedAt?.toString()).toBe(kst("09:20:00"));
+    });
+  }, 120_000);
 
   test("임시 PostgreSQL 컨테이너를 남기지 않는다", async () => {
     await expectOwnedContainersCleanedUp();

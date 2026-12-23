@@ -57,6 +57,9 @@ export class ManagedDatabase implements OnApplicationShutdown {
   }
 }
 
+/** 기능 모듈에 내보내는 query builder다. 연결을 닫는 driver client는 종료 단계의 소유자(`ManagedDatabase`)만 갖는다. */
+export type Database = Omit<ManagedDatabase["database"], "$client">;
+
 export function createManagedDatabase(databaseUrl: string, options: ManagedDatabaseOptions = {}): ManagedDatabase {
   return new ManagedDatabase(databaseUrl, options);
 }

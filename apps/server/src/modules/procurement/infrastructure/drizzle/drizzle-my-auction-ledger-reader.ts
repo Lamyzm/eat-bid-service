@@ -35,6 +35,9 @@ import { bigintValue, moneyValue } from "./postgres-row-values";
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 
 const ids = (values: readonly bigint[]): SQL => sql`${bigintArrayLiteral(values)}::bigint[]`;
+/** 고른 공고만 읽는 조건이다. 낙찰 업체 순위의 `고른 업체의 낙찰 공고`가 그 업체가 딴 공고만 장부 사실로 읽는다 — 구간 전체를 읽지 않는다. */
+const attemptFilter = (column: SQL, attemptIds: readonly bigint[] | undefined): SQL =>
+  attemptIds === undefined ? sql`` : sql`and ${column} = any(${ids(attemptIds)})`;
 
 const soloJoin = sql`left join latest_solo_bid solo_bid on solo_bid.auction_attempt_id = summary.auction_attempt_id`;
 
@@ -54,7 +57,10 @@ const roundColumns = sql`
  * 업체들의 투찰(업체·개찰 시각 색인)에서 출발해 활성 요약의 그 revision에 붙인다. 투찰이 그 요약 revision 명단에 있어야 그 업체의 공고다
  * — 사업장별 장부·복기와 같은 정의라 같은 달을 두 화면이 다르게 세지 않는다.
  */
-export function rosterFactsQuery(input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] }): SQL {
+export function rosterFactsQuery(input: AuctionLedgerWindow & {
+  readonly supplierPartyIds: readonly bigint[];
+  readonly auctionAttemptIds?: readonly bigint[];
+}): SQL {
   const parties = ids(input.supplierPartyIds);
   return sql`
     with mine as materialized (
@@ -62,6 +68,7 @@ export function rosterFactsQuery(input: AuctionLedgerWindow & { readonly supplie
         from core.bid_submission own_bid
        where own_bid.supplier_party_id = any(${parties})
          and ${windowPredicate(sql`own_bid.opened_at`, input)}
+         ${attemptFilter(sql`own_bid.auction_attempt_id`, input.auctionAttemptIds)}
     ), ${latestSoloBidCte(sql`select auction_attempt_id from mine`)},
     ${ledgerRoundsCte(
       sql`mine join mart.org_round_summary summary
@@ -97,6 +104,7 @@ export function rosterFactsQuery(input: AuctionLedgerWindow & { readonly supplie
 export function observedRoundsQuery(input: AuctionLedgerWindow & {
   readonly registeredBusinessIds: readonly bigint[];
   readonly withListedBidCount?: boolean;
+  readonly auctionAttemptIds?: readonly bigint[];
 }): SQL {
   // 스냅숏은 마감 전 공고만 싣는다 — 가장 나중 관측이 곧 마감 전 마지막 관측이다. 색인 (공고, 관측 시각 내림)을 타고 회차마다 한 줄만 본다.
   const listed = input.withListedBidCount === true
@@ -121,6 +129,7 @@ export function observedRoundsQuery(input: AuctionLedgerWindow & {
         from app.business_eat_observation observation
        where observation.registered_business_id = any(${ids(input.registeredBusinessIds)})
          and observation.submitted_amount is not null
+         ${attemptFilter(sql`observation.auction_attempt_id`, input.auctionAttemptIds)}
        order by observation.registered_business_id, observation.auction_attempt_id, observation.last_observed_at desc
     ), picked as materialized (
       select distinct auction_attempt_id from observed
@@ -263,17 +272,21 @@ export class DrizzleMyAuctionLedgerReader implements MyAuctionLedgerReader {
 
   async findRosterFacts(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] },
+    input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds?: readonly bigint[] },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
-    if (input.supplierPartyIds.length === 0) return [];
+    if (input.supplierPartyIds.length === 0 || input.auctionAttemptIds?.length === 0) return [];
     return (await rowsOf<FactRow>(snapshot, rosterFactsQuery(input))).map((row) => factOf(row, true));
   }
 
   async findObservedRounds(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly registeredBusinessIds: readonly bigint[]; readonly withListedBidCount?: boolean },
+    input: AuctionLedgerWindow & {
+      readonly registeredBusinessIds: readonly bigint[];
+      readonly withListedBidCount?: boolean;
+      readonly auctionAttemptIds?: readonly bigint[];
+    },
   ): Promise<readonly ObservedLedgerRoundRecord[]> {
-    if (input.registeredBusinessIds.length === 0) return [];
+    if (input.registeredBusinessIds.length === 0 || input.auctionAttemptIds?.length === 0) return [];
     return (await rowsOf<ObservedRow>(snapshot, observedRoundsQuery(input))).map((row) => {
       const listedAt = postgresInstant(row.listed_observed_at);
       return {

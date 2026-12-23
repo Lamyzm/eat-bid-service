@@ -25,7 +25,7 @@ describe('고른 사업장 주소 값(biz)', () => {
 
   test('비었거나 하나라도 숫자 id가 아니면 축째 버려 사업장 전체가 된다', () => {
     expect(parseBusinessIds('')).toBeNull();
-    expect(parseBusinessIds('3,청솔푸드')).toBeNull();
+    expect(parseBusinessIds('3,해들푸드')).toBeNull();
     expect(parseBusinessIds('3,007')).toBeNull();
     expect(parseBusinessIds('3,,7')).toBeNull();
   });

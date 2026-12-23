@@ -11,9 +11,11 @@ import { DrizzleAccountRepository, type AccountDatabase } from "../modules/accou
 import { DrizzleReadinessReader } from "../modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzleResultSeenCursorStore } from "../modules/account/infrastructure/drizzle/drizzle-result-seen-cursor-store";
-import { ledgerResultOf } from "../modules/procurement/application/auction-ledger-row";
+import { ledgerResultOf, roundWinnerOf } from "../modules/procurement/application/auction-ledger-row";
 import { GetMyHome } from "../modules/procurement/application/get-my-home";
 import { GetMyResultPeriods } from "../modules/procurement/application/get-my-result-periods";
+import { GetMyValueMethodWins } from "../modules/procurement/application/get-my-value-method-wins";
+import { GetMyWinnerRanking } from "../modules/procurement/application/get-my-winner-ranking";
 import { myAuctionLedgerResultOf } from "../modules/procurement/application/my-auction-ledger-result";
 import { MyResultTallyReader } from "../modules/procurement/application/my-result-tallies";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
@@ -21,6 +23,7 @@ import { DrizzleMyAuctionLedgerReader } from "../modules/procurement/infrastruct
 import { DrizzleMyHomeReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleReplayValueReader } from "../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
 import { DrizzleResultPeriodReader } from "../modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
+import { DrizzleSupplierPartyLabelReader } from "../modules/procurement/infrastructure/drizzle/drizzle-supplier-party-label-reader";
 import { DrizzleValueCheckScoreReader } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import { toMyHomeResponse } from "../modules/procurement/presentation/http/my-home.presenter";
 import { toMyResultPeriodsResponse } from "../modules/procurement/presentation/http/my-result-periods.presenter";
@@ -106,7 +109,7 @@ describe("홈 집계 PostgreSQL 읽기", () => {
         home.execute({ workspaceId: workspace.workspaceId, principalId, businessIds: null }),
       )));
       const periods = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(await Effect.runPromise(
-        new GetMyResultPeriods(snapshot, tallies, clock).execute({ workspaceId: workspace.workspaceId, businessIds: null, daysOfMonth: kstMonth("2026-09") }),
+        new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock).execute({ workspaceId: workspace.workspaceId, businessIds: null, daysOfMonth: kstMonth("2026-09") }),
       )));
 
       // 손으로 다시 센 9월: 8104 낙찰(결정), 8101·8106 하한 미달, 8105·8108·8109 유찰. 재생 성적 build가 없어 eatbid 값은 없음이다.
@@ -128,6 +131,34 @@ describe("홈 집계 PostgreSQL 읽기", () => {
       // 한 번도 확인하지 않은 사람이고 오늘 나온 결과가 없어 개찰 없는 날이다.
       expect(response.situation).toEqual({ kind: "no-opening" });
       expect(response.basis.roundSummaryBuildId).toBe(ACTIVE_BUILD_ID.toString());
+
+      // 낙찰 업체 순위(#1242): 결과 기간 SQL의 낙찰 업체 후보가 장부 SQL의 `winnerParty`와 같은 규칙인지 본다. 장부 줄에서 공고마다 낙찰
+      // 업체를 손으로 세어 순위의 수와 맞춘다 — 9월 회차가 모두 기본 구간(2025-11~2026-10) 안이다.
+      const ranking = new GetMyWinnerRanking(snapshot, tallies, new DrizzleRegisteredBusinessReader(), ledgerRows, new DrizzleSupplierPartyLabelReader(), clock);
+      const ranked = await Effect.runPromise(ranking.execute({
+        workspaceId: workspace.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, includeCumulative: true, winnerId: 7702n,
+      }));
+      const expected = new Map<bigint, number>();
+      const ledgerWinners = new Map(ledgerFacts.map((fact) => [fact.auctionAttemptId, roundWinnerOf(fact, ledgerResultOf(fact).outcome)?.supplierPartyId ?? null]));
+      for (const winner of ledgerWinners.values()) if (winner !== null) expected.set(winner, (expected.get(winner) ?? 0) + 1);
+      expect(new Map(ranked.top.map((rank) => [rank.supplierPartyId, rank.auctionCount]))).toEqual(expected);
+      expect(ranked.entered).toBe(ledgerWinners.size);
+      // 8104는 내 업체(7701)가, 8106은 7702가 eaT 결정으로 낙찰했다. 내 업체는 내 사업장으로 표시하고, 이름은 장부 SQL과 같은 관측 라벨이다
+      // (픽스처의 7702 투찰에는 이름 관측이 없어 둘 다 null이다).
+      expect(ranked.top.find((rank) => rank.supplierPartyId === MY_SUPPLIER_PARTY_ID)?.registeredBusinessId).toBe(mine.business.registeredBusinessId);
+      expect(ranked.top.find((rank) => rank.supplierPartyId === 7702n)?.label)
+        .toBe(ledgerFacts.find((fact) => fact.auctionAttemptId === 8106n)?.winnerParty?.label ?? null);
+      expect(ranked.cumulative?.months.at(-1)?.top.map((rank) => rank.supplierPartyId)).toEqual(ranked.top.slice(0, 10).map((rank) => rank.supplierPartyId));
+      // 고른 업체(7702)의 공고는 그 업체가 딴 공고만 장부 SQL로 읽는다.
+      expect(ranked.winner?.auctions.map((auction) => auction.auctionAttemptId)).toEqual([8106n]);
+      expect(ranked.winner?.auctions[0]?.mine.map((row) => row.result)).toEqual(["below-floor"]);
+
+      // 값 방식 집계(#1241): 재생 성적 build가 없는 픽스처라 방식 넷 모두 견준 공고가 없고(0건이 아니라 null), 놓친 공고도 없다.
+      const methodWins = await Effect.runPromise(new GetMyValueMethodWins(snapshot, tallies, ledgerRows, clock).execute({
+        workspaceId: workspace.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, missedMethod: "selected", cursor: null,
+      }));
+      expect(methodWins.methods.map((row) => [row.method, row.comparison])).toEqual([["selected", null], ["k2", null], ["b0", null], ["v6", null]]);
+      expect(methodWins.missed).toEqual({ method: "selected", total: 0, rows: [], nextCursor: null });
     });
   }, 240_000);
 });

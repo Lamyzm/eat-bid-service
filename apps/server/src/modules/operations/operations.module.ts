@@ -5,23 +5,25 @@
  * 바뀐다. 고객 화면에는 원장 행을 내지 않고 서버가 판정한 수집 상태만 낸다(수집 표지).
  */
 import { Module } from "@nestjs/common";
-import { intakeTodayPageSize, intakeTodayRunPreviewRows } from "@eatbid/contracts";
+import { intakeTodayPageSize, intakeTodayRecentRows, intakeTodayRunPreviewRows, maxIntakeTodayWinners } from "@eatbid/contracts";
 import type { Clock } from "@eatbid/domain";
 
 import { CLOCK } from "../../platform/clock/clock.module";
 import { COLLECTION_MONITOR_READER, INTAKE_STATUS_READER, INTAKE_TODAY_READER } from "../../platform/database/database.tokens";
 import type { CollectionMonitorReader } from "./application/collection-monitor-reader";
 import { ReadCollectionMonitor } from "./application/read-collection-monitor";
+import { ReadIntakeOpenings } from "./application/intake-openings";
 import { ReadIntakeStatus } from "./application/intake-status";
 import type { IntakeStatusReader } from "./application/intake-status-reader";
 import { ReadIntakeToday } from "./application/intake-today";
 import type { IntakeTodayReader } from "./application/intake-today-reader";
+import { IntakeOpeningsController } from "./presentation/http/intake-openings.controller";
 import { IntakeStatusController } from "./presentation/http/intake-status.controller";
 import { IntakeTodayController } from "./presentation/http/intake-today.controller";
 import { OperatorCollectionMonitorController } from "./presentation/http/operator-collection-monitor.controller";
 
 @Module({
-  controllers: [OperatorCollectionMonitorController, IntakeStatusController, IntakeTodayController],
+  controllers: [OperatorCollectionMonitorController, IntakeStatusController, IntakeTodayController, IntakeOpeningsController],
   providers: [
     {
       // 원장 읽기뿐이라 쓰기 transaction을 열지 않는다. 연결은 전역 DB 모듈 밖에 보이지 않아 reader 토큰을 받는다.
@@ -40,7 +42,18 @@ import { OperatorCollectionMonitorController } from "./presentation/http/operato
       provide: ReadIntakeToday,
       inject: [INTAKE_TODAY_READER, CLOCK],
       useFactory: (reader: IntakeTodayReader, clock: Clock) =>
-        new ReadIntakeToday(reader, clock, { pageSize: intakeTodayPageSize, perRun: intakeTodayRunPreviewRows }),
+        new ReadIntakeToday(reader, clock, {
+          pageSize: intakeTodayPageSize,
+          perRun: intakeTodayRunPreviewRows,
+          recentRows: intakeTodayRecentRows,
+          winners: maxIntakeTodayWinners,
+        }),
+    },
+    {
+      // 전국 개찰 예정 수는 오늘 수집과 같은 reader(회차 요약 활성 build)를 읽는다. "오늘"은 주입된 시계의 KST 날이다(#1243).
+      provide: ReadIntakeOpenings,
+      inject: [INTAKE_TODAY_READER, CLOCK],
+      useFactory: (reader: IntakeTodayReader, clock: Clock) => new ReadIntakeOpenings(reader, clock),
     },
   ],
 })

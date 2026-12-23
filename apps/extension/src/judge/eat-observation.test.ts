@@ -9,7 +9,7 @@ import type { PanelFacts } from './panel-view';
 const READING: EatPageReading = {
   screen: 'bid',
   bidNo: 'E261202-706533-0',
-  firm: { businessNumber: '9000000016', name: '청솔푸드' },
+  firm: { businessNumber: '9000000016', name: '해들푸드' },
   ability: { able: true },
   amount: null,
   submission: { kind: 'none' },
@@ -17,7 +17,7 @@ const READING: EatPageReading = {
 const FACTS: PanelFacts = {
   reading: READING,
   session: { kind: 'signed-in', account: null },
-  match: { kind: 'matched', businessId: '41', label: '청솔푸드' },
+  match: { kind: 'matched', businessId: '41', label: '해들푸드' },
   today: Temporal.PlainDate.from('2026-12-11'),
 };
 
@@ -33,7 +33,7 @@ describe('남길 eaT 관측', () => {
     expect(recordBusinessEatObservationCommandSchema.safeParse(order?.observation).success).toBe(true);
     // 사업자번호·업체 이름은 싣지 않는다.
     expect(JSON.stringify(order)).not.toContain('9000000016');
-    expect(JSON.stringify(order)).not.toContain('청솔푸드');
+    expect(JSON.stringify(order)).not.toContain('해들푸드');
   });
 
   test('안 넣었으면 금액이 null이고 못 넣는다는 판정은 사유와 함께 싣는다', () => {

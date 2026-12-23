@@ -35,19 +35,19 @@ function show(names: readonly string[]) {
 
 describe('오늘 연장 띠', () => {
   test('건마다 공식 Item 뼈대의 한 줄이고, 이름·만료일과 연장 취소 단추를 가진다', () => {
-    const screen = show(['청솔푸드', '동원축산']);
+    const screen = show(['해들푸드', '도란축산']);
     const rows = screen.getAllByRole('listitem');
     expect(rows.length).toBe(2);
     for (const row of rows) {
       expect(row.getAttribute('data-slot')).toBe('item');
       expect(row.querySelector('[data-slot="item-content"]')?.textContent).toContain('만료일');
     }
-    expect(screen.getByRole('button', { name: '청솔푸드 연장 취소' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '동원축산 연장 취소' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '해들푸드 연장 취소' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '도란축산 연장 취소' })).toBeTruthy();
   });
 
   test('줄 사이는 아랫줄 하나로 나뉘고 마지막 줄은 띠 테두리에 맡기며, 둥근 테두리 칸이 되지 않는다', () => {
-    const screen = show(['청솔푸드']);
+    const screen = show(['해들푸드']);
     const classes = screen.getByRole('listitem').className.split(' ');
     expect(classes).toEqual(
       expect.arrayContaining(['rounded-none', 'border-0', 'border-b', 'last:border-b-0'])

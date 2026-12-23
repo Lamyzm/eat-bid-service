@@ -158,9 +158,9 @@ describe("학습 맞춤 저장소", () => {
         connection: { statement_timeout: 5_000, lock_timeout: 2_000 },
       });
       try {
-        const [workspaceRow] = await api`insert into app.workspace (name) values ('청솔푸드') returning workspace_id`;
+        const [workspaceRow] = await api`insert into app.workspace (name) values ('해들푸드') returning workspace_id`;
         const workspaceId = workspaceRow?.workspace_id as Id;
-        const [otherWorkspaceRow] = await api`insert into app.workspace (name) values ('오뚜기축산') returning workspace_id`;
+        const [otherWorkspaceRow] = await api`insert into app.workspace (name) values ('여우비축산') returning workspace_id`;
         const otherWorkspaceId = otherWorkspaceRow?.workspace_id as Id;
         const [operatorRow] = await api`insert into app.principal default values returning principal_id`;
         const operatorId = operatorRow?.principal_id as Id;

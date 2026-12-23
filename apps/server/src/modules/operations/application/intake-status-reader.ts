@@ -34,6 +34,9 @@ export interface IntakeLaneRecord {
 export interface IntakeVisibleBuildsRecord {
   readonly openAuctionBuildId: bigint | null;
   readonly roundSummaryBuildId: bigint | null;
+  /** 활성 build가 담은 마지막 수집 회차(정리 회차 포함)가 끝난 시각이다 — build 계산 시작 앞에 발행을 끝낸 가장 늦은 갈래 회차. 없으면 null이다. */
+  readonly noticesThrough: Temporal.Instant | null;
+  readonly resultsThrough: Temporal.Instant | null;
 }
 
 export interface IntakeStatusRecord {

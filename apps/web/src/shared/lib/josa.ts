@@ -14,7 +14,7 @@ const TRAILING_LATIN = /[A-Za-z]+$/u;
 /**
  * 조사를 고를 때 es-hangul에 넘길 끝소리 낱말이다. es-hangul은 한글 끝 글자의 받침과, 영문 대문자로만 된 낱말의 끝 글자 이름(`SM` → 엠)을
  * 읽는다. 업체 이름은 한글 뒤에 영문·숫자·괄호가 붙으므로 끝 묶음만 떼어 es-hangul이 읽을 꼴로 넘긴다.
- * - 끝의 닫는 괄호는 걷고 그 안 끝 글자로 읽는다(`오뚜기축산(합)` → 합).
+ * - 끝의 닫는 괄호는 걷고 그 안 끝 글자로 읽는다(`여우비축산(합)` → 합).
  * - 끝 숫자는 es-hangul `numberToHangul`이 읽은 소리로 넘긴다(`푸드3` → 삼, `1000` → 천). 안전한 정수를 넘는 긴 숫자는 이름에 없어 읽지 않는다.
  * - 끝 영문은 대문자로 바꿔 넘겨 끝 글자 이름으로 읽게 한다(`한빛SM` → 엠, `Farm` → 엠, `Food` → 디).
  */
@@ -36,7 +36,7 @@ export function pickJosa(name: string, form: JosaForm): string {
   return josa(tail, form).slice(tail.length);
 }
 
-/** 이름과 조사를 이어 돌려준다: `withJosa('청솔푸드', '은/는')` → `청솔푸드는`. */
+/** 이름과 조사를 이어 돌려준다: `withJosa('해들푸드', '은/는')` → `해들푸드는`. */
 export function withJosa(name: string, form: JosaForm): string {
   return `${name}${pickJosa(name, form)}`;
 }

@@ -95,7 +95,7 @@ for (const width of [1366, 1920, 2560, 3840, 400] as const) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       ).toBeLessThanOrEqual(0);
-      await page.screenshot({ path: `${SHOTS}/mine-10-${width}.png` });
+      await page.screenshot({ path: `${SHOTS}/mine-10-${width}.png`, caret: 'initial' });
       console.expectNone();
     });
   });

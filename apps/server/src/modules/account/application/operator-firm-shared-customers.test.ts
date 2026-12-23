@@ -51,7 +51,7 @@ function setup(comparison: SharedFirmComparisonRecord | null) {
       new Map(ids.map((id) => [id, { name: { kind: "operator" as const, text: `고객 ${id} 이름` }, lastContact: null }])),
     describeFirms: async (ids: readonly bigint[], counted: readonly bigint[]) => new Map(ids.map((id) => {
       const ours = counted.includes(12n) ? [{ workspaceId: 12n, name: { kind: "operator" as const, text: "고객 12 이름" } }] : [];
-      return [id, { label: "청솔푸드", ourCustomers: ours, ourCustomerCount: ours.length, lastContact: null }];
+      return [id, { label: "해들푸드", ourCustomers: ours, ourCustomerCount: ours.length, lastContact: null }];
     })),
   } as unknown as OperatorTaskReader;
   const passes = {
@@ -77,7 +77,7 @@ describe("업체와 함께 넣은 고객", () => {
   test("판의 상대에서 그 업체의 우리 고객은 빠지고, 많이 겹친 순으로 업체 쪽 투찰 수를 함께 낸다", async () => {
     const { firms, asked } = setup({
       attemptCount: 300,
-      businesses: [business(51n, 5n, { attemptCount: 60, label: "오뚜기축산" }), business(41n, 4n), business(71n, 7n, { basis: null, attemptCount: 0 })],
+      businesses: [business(51n, 5n, { attemptCount: 60, label: "여우비축산" }), business(41n, 4n), business(71n, 7n, { basis: null, attemptCount: 0 })],
       pairs: [
         { counterpartBusinessId: 41n, sharedCount: 12, lastSharedAt: at("2026-11-02") },
         { counterpartBusinessId: 51n, sharedCount: 41, lastSharedAt: at("2026-12-08") },

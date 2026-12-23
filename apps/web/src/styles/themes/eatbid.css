@@ -95,6 +95,42 @@
   --eb-stat-others-glow: rgb(80 90 105 / 0.2);
   /* 흰 판 위 작은 3D 그림(홈 머리 숫자 셋, 44px)의 그림자다. 색조 바탕 위 큰 그림은 위 색조 그림자를 쓴다. */
   --eb-figure-shade: rgb(25 31 40 / 0.14);
+  /* 펼침판 칸 색(#1236, 2026-12-23 시안): 바탕, 글자, 보조 글자, 그림 표지, 그림 바탕, 선. 뜻은 위 뜻 색과 같다 — 파랑·옅은 파랑 내 사업장과 전국,
+     청록 eatbid, 호박 실제 낙찰, 회색 그 밖. 청록은 시안(색상각 165~170)이 초록 판정에 걸려 같은 밝기에서 색상각만 176으로 옮겼다. 글자와
+     보조 글자는 제 바탕 위에서 4.5:1을 넘는다(`expand-board/tile-colors.test.ts`가 잰다). */
+  --eb-tile-blue: #1b64da;
+  --eb-tile-blue-ink: #ffffff;
+  --eb-tile-blue-sub: #e6eefd;
+  --eb-tile-blue-mark: #ffffff;
+  --eb-tile-blue-track: #4a84e6;
+  --eb-tile-blue-line: #4a84e6;
+  --eb-tile-sky: #dbe8ff;
+  --eb-tile-sky-ink: #0d2f6b;
+  --eb-tile-sky-sub: #2f4d86;
+  --eb-tile-sky-mark: #2f6fe0;
+  --eb-tile-sky-track: #bcd3fb;
+  --eb-tile-sky-line: #bcd3fb;
+  --eb-tile-teal: #bdeeeb;
+  --eb-tile-teal-ink: #063f3c;
+  --eb-tile-teal-sub: #2a5f5b;
+  --eb-tile-teal-mark: #07978d;
+  --eb-tile-teal-track: #9fe0dc;
+  --eb-tile-teal-line: #9ddcd8;
+  --eb-tile-amber: #ffe2a3;
+  --eb-tile-amber-ink: #4a3100;
+  --eb-tile-amber-sub: #6b4a10;
+  --eb-tile-amber-mark: #ffc04a;
+  --eb-tile-amber-track: #ffd685;
+  --eb-tile-amber-line: #f3cd7e;
+  --eb-tile-grey: #f2f4f6;
+  --eb-tile-grey-ink: #191f28;
+  --eb-tile-grey-sub: #4e5968;
+  --eb-tile-grey-mark: #1b64da;
+  --eb-tile-grey-track: #c3c9d1;
+  --eb-tile-grey-line: #dfe3e8;
+  /* 실제 낙찰 표지와 그 위의 글자다. 칸 색과 상관없이 같은 호박이다(이번 달 낙찰 칸의 네모, 그림의 낙찰 점). */
+  --eb-tile-won: #f5a300;
+  --eb-tile-on-won: #3d2600;
 }
 
 .dark {
@@ -150,6 +186,40 @@
   --eb-stat-others-line: #323740;
   --eb-stat-others-glow: rgb(0 0 0 / 0.3);
   --eb-figure-shade: rgb(0 0 0 / 0.4);
+  /* 어둡게의 칸 색은 시안에 없어 여기서 정했다: 파랑은 한 단 낮춘 진한 파랑으로 주인공 자리를 지키고, 나머지 넷은 같은 색상각의 어두운 바탕에 옅은 글자를
+     둔다. 밝게의 "바탕은 옅고 그림이 진하다"를 "바탕은 어둡고 그림이 밝다"로 뒤집었다. */
+  --eb-tile-blue: #1b57b8;
+  --eb-tile-blue-ink: #ffffff;
+  --eb-tile-blue-sub: #d9e5fb;
+  --eb-tile-blue-mark: #ffffff;
+  --eb-tile-blue-track: #4478d0;
+  --eb-tile-blue-line: #4478d0;
+  --eb-tile-sky: #1c2c49;
+  --eb-tile-sky-ink: #d6e4ff;
+  --eb-tile-sky-sub: #a9bfe6;
+  --eb-tile-sky-mark: #6ea2f7;
+  --eb-tile-sky-track: #2c4470;
+  --eb-tile-sky-line: #2f4672;
+  --eb-tile-teal: #143a38;
+  --eb-tile-teal-ink: #c9f1ee;
+  --eb-tile-teal-sub: #94c9c5;
+  --eb-tile-teal-mark: #3cc8c0;
+  --eb-tile-teal-track: #1f5452;
+  --eb-tile-teal-line: #235a57;
+  --eb-tile-amber: #40300f;
+  --eb-tile-amber-ink: #ffe2a3;
+  --eb-tile-amber-sub: #d9b872;
+  --eb-tile-amber-mark: #7f5b10;
+  --eb-tile-amber-track: #5a4416;
+  --eb-tile-amber-line: #5f4919;
+  --eb-tile-grey: #22262d;
+  --eb-tile-grey-ink: #eceef1;
+  --eb-tile-grey-sub: #b0b8c1;
+  --eb-tile-grey-mark: #5b95f0;
+  --eb-tile-grey-track: #4a525e;
+  --eb-tile-grey-line: #363c46;
+  --eb-tile-won: #f5a300;
+  --eb-tile-on-won: #3d2600;
 }
 
 /* ── shadcn 별칭: 기존 부품이 읽는 이름을 위 원색에 묶는다. 새 값은 여기서 만들지 않는다. ─────────── */
@@ -244,6 +314,16 @@
   --color-danger: var(--eb-danger);
   --color-danger-weak: var(--eb-danger-weak);
 
+  /* 펼침판 칸 안에서만 뜻이 있는 색이다. 값은 칸이 제 색(`data-tile-tone`)에 맞춰 정하므로 칸 폴더는 색 이름을 고르지 않고 이 이름만 쓴다. */
+  --color-tile-ground: var(--tile-ground);
+  --color-tile-ink: var(--tile-ink);
+  --color-tile-sub: var(--tile-sub);
+  --color-tile-mark: var(--tile-mark);
+  --color-tile-track: var(--tile-track);
+  --color-tile-line: var(--tile-line);
+  --color-tile-won: var(--eb-tile-won);
+  --color-tile-on-won: var(--eb-tile-on-won);
+
   /* 그림자는 떠 있는 판에만. 낮은 단계(xs·sm)는 판 구분에 쓰이던 자리라 비운다. */
   --shadow-2xs: 0 0 transparent;
   --shadow-xs: 0 0 transparent;
@@ -296,55 +376,57 @@
   /* 글자 다섯 단(부품판): 표 13 · 본문 14(`text-label`) · 칸 제목 17(`text-heading`) · 둘째 큰 숫자 24 · 답 숫자 32. 12px 이하와 16px은 없다.
      `text-body`(17)는 옛 화면의 본문이라 뜻을 그대로 둔다 — 14로 바꾸면 아직 다시 짓지 않은 화면이 한꺼번에 흔들린다. 새 화면은 본문에
      `text-label`, 칸 제목에 `text-heading`을 쓰고, 마지막 옛 화면을 다시 지을 때 `text-body`를 걷는다(screen-system §9.3).
-     랜딩만 그 위 두 단을 더 쓴다. 옛 이름(xs~4xl)도 가까운 단으로 접어, 손으로 고른 크기가 화면마다 갈라지지 않게 한다. */
+     랜딩만 그 위 두 단을 더 쓴다. 옛 이름(xs~4xl)도 가까운 단으로 접어, 손으로 고른 크기가 화면마다 갈라지지 않게 한다.
+     값은 rem으로 적는다(1rem = 16px, 13px = 0.8125rem). 간격은 rem인데 글자만 px이면 큰 창에서 root 글자 크기를 키우는 규칙
+     (`tokens/window-scale.css`)과 브라우저 글꼴 크기 설정이 간격만 키운다. 이름 옆 숫자는 16px 기준의 크기다. */
   --text-*: initial;
-  --text-table: 13px;
+  --text-table: 0.8125rem;
   --text-table--line-height: 1.43;
-  --text-heading: 17px;
+  --text-heading: 1.0625rem;
   --text-heading--line-height: 1.41;
-  --text-label: 14px;
+  --text-label: 0.875rem;
   --text-label--line-height: 1.45;
-  --text-body: 17px;
+  --text-body: 1.0625rem;
   --text-body--line-height: 1.5;
-  --text-title: 24px;
+  --text-title: 1.5rem;
   --text-title--line-height: 1.3;
-  --text-value: 32px;
+  --text-value: 2rem;
   --text-value--line-height: 1.2;
   /* 홈·결과·공고 상세 재설계(PDR-0035, 시안 `1797778559-692d`)가 더한 네 단이다. 단추·고르기·펼침 줄 15, 날짜 머리·빈 상태 제목 16,
      판 제목 20/28, 숫자 카드 숫자 36. 옛 화면은 위 단을 그대로 쓴다(screen-system §9.3). */
-  --text-control: 15px;
+  --text-control: 0.9375rem;
   --text-control--line-height: 1.4;
-  --text-subhead: 16px;
+  --text-subhead: 1rem;
   --text-subhead--line-height: 1.5;
-  --text-section: 20px;
-  --text-section--line-height: 28px;
-  --text-stat: 36px;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.75rem;
+  --text-stat: 2.25rem;
   --text-stat--line-height: 1.1;
   /* 숫자 카드에 숫자 대신 이름이 서는 칸(공고 상세 `직전 낙찰`의 업체 이름)이다. 그림과 겹치지 않게 줄이고 두 줄까지 둔다. 시안은 22/1.3이고 카드가
      내용만큼 자랐지만(`min-height`), 우리 색조 카드는 놓는 자리가 높이를 정하므로(읽는 중과 다 읽음의 높이를 맞추려고) 두 줄 이름이 150 칸 안쪽
      102에 들도록 1.2로 둔다. */
-  --text-stat-name: 22px;
+  --text-stat-name: 1.375rem;
   --text-stat-name--line-height: 1.2;
   /* 랜딩 제목 두 단(#478): 처음 오는 사람에게 한 문장을 크게 읽히는 자리에만 쓴다. 업무 화면은 위 네 단에서 멈춘다. */
-  --text-headline: 40px;
+  --text-headline: 2.5rem;
   --text-headline--line-height: 1.3;
-  --text-display: 52px;
+  --text-display: 3.25rem;
   --text-display--line-height: 1.25;
-  --text-xs: 14px;
+  --text-xs: 0.875rem;
   --text-xs--line-height: 1.45;
-  --text-sm: 14px;
+  --text-sm: 0.875rem;
   --text-sm--line-height: 1.45;
-  --text-base: 17px;
+  --text-base: 1.0625rem;
   --text-base--line-height: 1.5;
-  --text-lg: 17px;
+  --text-lg: 1.0625rem;
   --text-lg--line-height: 1.5;
-  --text-xl: 24px;
+  --text-xl: 1.5rem;
   --text-xl--line-height: 1.3;
-  --text-2xl: 24px;
+  --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.3;
-  --text-3xl: 32px;
+  --text-3xl: 2rem;
   --text-3xl--line-height: 1.2;
-  --text-4xl: 32px;
+  --text-4xl: 2rem;
   --text-4xl--line-height: 1.2;
 
   /* 큰 숫자 자간(시안 마감 패스): 32·24 숫자와 굴러가는 숫자(`shared/ui/flow-number`)가 쓴다. */
@@ -355,18 +437,18 @@
 
   /* 부품판 크기(2026-12-14). 칩·메뉴·표지는 높이와 좌우 안쪽이 같은 이름(`h-chip`·`px-chip`)이라 여기 두지 않고 아래 @utility에 둔다 —
      `--spacing-chip`이 있으면 Tailwind가 `px-chip`을 그 값(높이)으로도 만들어 뒤의 선언이 이긴다. */
-  --spacing-row: 40px; /* 표 줄·사업장 고르기 */
-  --spacing-row-head: 36px; /* 표 머리 */
-  --spacing-row-2: 52px; /* 두 줄 목록 */
-  --spacing-row-group: 44px; /* 묶음 머리 */
-  --spacing-row-caption: 32px; /* 조건 판 안 묶음 이름 */
-  --spacing-cell: 8px; /* 칸 안쪽 좌우 */
-  --spacing-cell-first: 12px; /* 첫 칸 왼쪽 */
-  --spacing-panel: 12px; /* 판 사이 */
-  --spacing-panel-edge: 12px; /* 화면 끝 */
+  --spacing-row: 2.5rem; /* 표 줄·사업장 고르기 */
+  --spacing-row-head: 2.25rem; /* 표 머리 */
+  --spacing-row-2: 3.25rem; /* 두 줄 목록 */
+  --spacing-row-group: 2.75rem; /* 묶음 머리 */
+  --spacing-row-caption: 2rem; /* 조건 판 안 묶음 이름 */
+  --spacing-cell: 0.5rem; /* 칸 안쪽 좌우 */
+  --spacing-cell-first: 0.75rem; /* 첫 칸 왼쪽 */
+  --spacing-panel: 0.75rem; /* 판 사이 */
+  --spacing-panel-edge: 0.75rem; /* 화면 끝 */
 
-  --container-read: 720px; /* 글을 읽는 칸 */
-  --container-notice: 560px; /* 알림·빈 상태 한 덩이 */
+  --container-read: 45rem; /* 글을 읽는 칸 */
+  --container-notice: 35rem; /* 알림·빈 상태 한 덩이 */
 }
 
 /* 화면 내용 덩이의 상한이다(screen-system §4 꼴 문법, #971). 흐름 꼴 한 줄은 내용이 실제로 채우는 폭에서 멈춘다 — 넣을 공고·결과
@@ -456,22 +538,22 @@
 
 /* 높이와 좌우 안쪽이 이름을 나누는 부품(부품판): 조건 단추·칩·작은 탭 28/8 · 위 메뉴·큰 탭·보통 단추 36/12 · 표지 20/4. */
 @utility h-chip {
-  height: 28px;
+  height: 1.75rem;
 }
 @utility h-nav {
-  height: 36px;
+  height: 2.25rem;
 }
 @utility h-badge {
-  height: 20px;
+  height: 1.25rem;
 }
 @utility px-chip {
-  padding-inline: 8px;
+  padding-inline: 0.5rem;
 }
 @utility px-nav {
-  padding-inline: 12px;
+  padding-inline: 0.75rem;
 }
 @utility px-badge {
-  padding-inline: 4px;
+  padding-inline: 0.25rem;
 }
 
 /* ── 숫자 카드 색조(`shared/ui/stat-cards.tsx`, PDR-0035 결정 2): 그레인을 깐 135° 그라데이션 바탕과 같은 색조의 테두리, 3D 그림의

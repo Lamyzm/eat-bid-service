@@ -34,7 +34,7 @@ function subject(options: {
       registeredBusinessId: 41n,
       businessNumber: "9000000016",
       registeredAt: Temporal.Instant.from("2026-10-10T02:25:00Z"),
-      supplier: { kind: "linked", supplierPartyId: 1946n },
+      supplier: { kind: "linked", supplierPartyId: 8001n },
       location: null,
     },
   };

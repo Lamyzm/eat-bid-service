@@ -57,7 +57,7 @@ def _amounts(rows: list[dict[str, Any]]) -> np.ndarray:
     )
 
 
-def test_실험실_동결본과_청솔_동원_403공고의_배수가_모두_같다() -> None:
+def test_실험실_동결본과_해들_도란_403공고의_배수가_모두_같다() -> None:
     lab = json.loads(LAB.read_text(encoding="utf-8"))
     assert lab["source"]["code_hash"] == "203321d8d98053f8"
     tables: dict[str, Any] = {

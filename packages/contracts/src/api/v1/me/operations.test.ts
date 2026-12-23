@@ -123,7 +123,7 @@ describe("내 계정 operation 계약", () => {
       location: null,
     };
     expect(registeredBusinessSchema.parse(base)).not.toHaveProperty("supplierLabel");
-    expect(registeredBusinessSchema.parse({ ...base, supplierLabel: "(주)오뚜기축산" }).supplierLabel).toBe("(주)오뚜기축산");
+    expect(registeredBusinessSchema.parse({ ...base, supplierLabel: "(주)여우비축산" }).supplierLabel).toBe("(주)여우비축산");
     expect(registeredBusinessSchema.parse({ ...base, supplierLabel: null }).supplierLabel).toBeNull();
     expect(registeredBusinessSchema.safeParse({ ...base, supplierLabel: "" }).success).toBe(false);
   });

@@ -7,7 +7,7 @@ import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 
 const seed = `
   insert into app.principal (principal_id) overriding system value values (1), (2);
-  insert into app.workspace (workspace_id, name) overriding system value values (1, '청솔 계정'), (2, '다른 계정');
+  insert into app.workspace (workspace_id, name) overriding system value values (1, '해들 계정'), (2, '다른 계정');
   insert into app.workspace_membership (workspace_id, principal_id, role) values (1, 1, 'owner'), (2, 2, 'owner');
 `;
 

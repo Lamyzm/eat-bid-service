@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { myAuctionModelValuesV1ResponseSchema } from "@eatbid/contracts";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -6,9 +7,10 @@ import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, type RegisteredBusinessRecord } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonth } from "../domain/kst-month";
+import { toMyAuctionModelValuesResponse } from "../presentation/http/my-auction-model-values.presenter";
 import type { SelectableValueModel } from "../domain/value-model-selection";
 import type { FirmReplayRecord, ReplayRoundRecord, ReplayValueReader } from "./auction-ledger-replay";
-import type { NationalRuleRoundReader, NationalRuleRoundRecord } from "./auction-model-value-cells";
+import { replayModelValueOf, type NationalRuleRoundReader, type NationalRuleRoundRecord } from "./auction-model-value-cells";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { GetMyAuctionModelValues } from "./my-auction-model-values";
 import { GetMyAuctionReplayValues, type ReplayAuctionFactReader, type ReplayAuctionFactRecord } from "./my-auction-replay-values";
@@ -128,6 +130,29 @@ async function success(result: Awaited<ReturnType<ReturnType<typeof harness>["ru
 }
 
 describe("고른 사업장들의 방식별 지난 값", () => {
+  test("재생 결과(won·belowFloor)는 include=replay-outcome을 물은 응답에만 싣는다(#1241)", async () => {
+    const { run } = harness();
+    const result = await success(await run([3n], [1n], ["v6"]));
+
+    const asked = myAuctionModelValuesV1ResponseSchema.parse(toMyAuctionModelValuesResponse(result, { replayOutcome: true }));
+    expect(asked.businesses[0]?.rows[0]?.models[0]).toMatchObject({ modelId: "v6", state: "value", won: true, belowFloor: null });
+    const plain = myAuctionModelValuesV1ResponseSchema.parse(toMyAuctionModelValuesResponse(result));
+    expect(Object.keys(plain.businesses[0]?.rows[0]?.models[0] ?? {})).toEqual(["modelId", "state", "rate", "inSample"]);
+  });
+
+  test("방식 값이 하한 아래인지는 예정가격으로 옮긴 실제 하한과 견주고 예정가격을 모르면 모른다(#1241)", () => {
+    const opened = Temporal.Instant.from("2026-11-05T05:00:00Z");
+    // K2 배수 0.9913 → 89.2170%. 예정가격이 기초금액과 같으면 하한은 90.0000%라 아래, 98%면 88.2000%라 위다.
+    const at = (planned: string | null) => replayModelValueOf(
+      { ...fact(1n, { plannedAmount: planned === null ? null : krw(canonicalDecimal(planned, 2)) }), openedAt: opened },
+      firm,
+      "k2",
+    );
+    expect(at("10000000.00")).toMatchObject({ state: "value", won: false, belowFloor: true });
+    expect(at("9800000.00")).toMatchObject({ state: "value", belowFloor: false });
+    expect(at(null)).toMatchObject({ state: "value", belowFloor: null });
+  });
+
   test("물은 사업장·공고 순서대로 방식마다 재생 줄의 값, 줄 없는 공고는 계산 전, 88% 공고는 드리지 않는 값이다", async () => {
     const { run } = harness();
 
@@ -138,17 +163,18 @@ describe("고른 사업장들의 방식별 지난 값", () => {
     expect(business?.rows.map((row) => row.auctionAttemptId)).toEqual([2n, 1n, 3n, 4n, 5n, 99n]);
     // 공고 1: K2 90 × 0.9913 = 89.2170%(표본 안), V6 90 × 0.9925 = 89.3250%, B0 90 × 0.9940 = 89.4600%. 전국 규칙 5곳 → 90 × 1.0040 = 90.3600%.
     expect(business?.rows[1]?.models).toEqual([
-      { modelId: "k2", value: { state: "value", rate: pct("89.2170"), inSample: true } },
-      { modelId: "v6", value: { state: "value", rate: pct("89.3250"), inSample: false } },
-      { modelId: "b0", value: { state: "value", rate: pct("89.4600"), inSample: false } },
-      { modelId: "national", value: { state: "value", rate: pct("90.3600"), inSample: false } },
+      // 재생 낙찰은 재생 줄의 결과다. 예정가격을 읽지 않은 회차라 하한 아래인지는 모른다(null). 전국 규칙은 재생 결과가 없다.
+      { modelId: "k2", value: { state: "value", rate: pct("89.2170"), inSample: true, won: false, belowFloor: null } },
+      { modelId: "v6", value: { state: "value", rate: pct("89.3250"), inSample: false, won: true, belowFloor: null } },
+      { modelId: "b0", value: { state: "value", rate: pct("89.4600"), inSample: false, won: false, belowFloor: null } },
+      { modelId: "national", value: { state: "value", rate: pct("90.3600"), inSample: false, won: null, belowFloor: null } },
     ]);
     // 공고 2: V6 줄이 없다. 전국 규칙 12곳 → 대역 10~19곳 1순위 0.9925 → 89.3250%.
     expect(business?.rows[0]?.models.map((model) => model.value)).toEqual([
-      { state: "value", rate: pct("89.2170"), inSample: false },
+      { state: "value", rate: pct("89.2170"), inSample: false, won: false, belowFloor: null },
       { state: "none", reason: "not-computed" },
-      { state: "value", rate: pct("89.4600"), inSample: false },
-      { state: "value", rate: pct("89.3250"), inSample: false },
+      { state: "value", rate: pct("89.4600"), inSample: false, won: false, belowFloor: null },
+      { state: "value", rate: pct("89.3250"), inSample: false, won: null, belowFloor: null },
     ]);
     // 공고 3(88%)은 모든 방식이 드리지 않는 값이다. 공고 4(개찰 전)·99(요약에 없음)는 지난 값이 없다.
     expect(business?.rows[2]?.models.map((model) => model.value)).toEqual(Array(4).fill({ state: "none", reason: "not-offered" }));
@@ -205,11 +231,11 @@ describe("고른 사업장들의 방식별 지난 값", () => {
 
     expect(calls.rules).toEqual([{ buildId: 601n, ids: [1n, 6n, 7n, 8n] }]);
     expect(result.businesses[0]?.rows.map((row) => row.models[0]?.value)).toEqual([
-      { state: "value", rate: pct("90.3600"), inSample: false },
+      { state: "value", rate: pct("90.3600"), inSample: false, won: null, belowFloor: null },
       { state: "none", reason: "not-offered" },
       { state: "none", reason: "not-computed" },
       // 2025-12 개찰은 규칙이 학습한 달이다.
-      { state: "value", rate: pct("90.3600"), inSample: true },
+      { state: "value", rate: pct("90.3600"), inSample: true, won: null, belowFloor: null },
       { state: "none", reason: "not-offered" },
       { state: "none", reason: "not-computed" },
     ]);

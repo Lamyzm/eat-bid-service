@@ -35,6 +35,8 @@ type LaneRow = Readonly<{
   running_since: string | null;
   open_auction_build_id: string | null;
   round_summary_build_id: string | null;
+  notices_through: string | null;
+  results_through: string | null;
 }>;
 
 function windowOf(json: WindowJson): IntakeJudgeWindowRecord {
@@ -73,6 +75,8 @@ export class DrizzleIntakeStatusReader implements IntakeStatusReader {
       visible: {
         openAuctionBuildId: buildIdOf(first?.open_auction_build_id),
         roundSummaryBuildId: buildIdOf(first?.round_summary_build_id),
+        noticesThrough: first?.notices_through === null || first?.notices_through === undefined ? null : instantOf(first.notices_through),
+        resultsThrough: first?.results_through === null || first?.results_through === undefined ? null : instantOf(first.results_through),
       },
     };
   }

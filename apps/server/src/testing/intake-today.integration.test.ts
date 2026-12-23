@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { intakeTodayV1ResponseSchema } from "@eatbid/contracts";
+import { intakeOpeningsV1ResponseSchema, intakeTodayV1ResponseSchema } from "@eatbid/contracts";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
 import { disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
+import { ReadIntakeOpenings } from "../modules/operations/application/intake-openings";
 import { IntakeTodayCursorMissing, ReadIntakeToday, type IntakeTodayInput } from "../modules/operations/application/intake-today";
 import {
   DrizzleIntakeTodayReader,
   type IntakeTodayDatabase,
 } from "../modules/operations/infrastructure/drizzle/drizzle-intake-today-reader";
+import { toIntakeOpeningsResponse } from "../modules/operations/presentation/http/intake-openings.presenter";
 import { toIntakeTodayResponse } from "../modules/operations/presentation/http/intake-today.presenter";
 
 const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
@@ -468,6 +470,108 @@ describe("오늘 수집 reader·use case(PostgreSQL)", () => {
       const wire = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(gimhae, true));
       expect(wire.kind).toBe("results");
       expect(wire.meta.eligibility).toEqual({ scheme: "eat:eligibility-area", areaCount: 1, unobservedCount: 1 });
+    });
+  });
+
+  test("홈 전국 칸: 오늘 결과의 낙찰 업체 순위는 결과 줄의 낙찰 업체와 같은 수이고 최근 목록은 회차로 자르지 않으며 시도로 거른다(#1243)", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedRuns(owner);
+      const builds = await seedMarts(owner);
+      await activate(owner, builds.resultBuild);
+      const results = await Effect.runPromise(useCaseOf(api).execute(input({ kind: "results", include: { recent: true, winners: true, itemCounts: false } })));
+
+      // 오늘 결과는 721(업체 77 낙찰)·722(낙찰 업체 미관측)다. 723은 격리라 세지 않는다.
+      expect(results.winners).toEqual({ results: 2, awarded: 1, top: [{ rank: 1, supplierPartyId: 77n, label: null, auctionCount: 1 }] });
+      const counted = new Map<bigint, number>();
+      for (const row of results.recent?.rows ?? []) {
+        if (row.kind === "results" && row.winner !== null) counted.set(row.winner.supplierPartyId, (counted.get(row.winner.supplierPartyId) ?? 0) + 1);
+      }
+      expect(new Map(results.winners?.top.map((entry) => [entry.supplierPartyId, entry.auctionCount]))).toEqual(counted);
+      expect(results.recent?.total).toBe(2);
+
+      const busan = await Effect.runPromise(useCaseOf(api).execute(input({ kind: "results", sidoId: BigInt(SIDO.busan), include: { recent: true, winners: true, itemCounts: false } })));
+      expect(busan.recent?.rows.map((row) => Number(row.auctionAttemptId))).toEqual([722]);
+      // 순위는 시도 거름과 상관없이 오늘 전체로 센다.
+      expect(busan.winners?.results).toBe(2);
+      const wire = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(busan));
+      expect(wire.kind === "results" && wire.winners?.top[0]).toEqual({ rank: 1, supplierPartyId: "77", name: null, auctionCount: 1 });
+    });
+  });
+
+  test("홈 전국 칸: 새 공고 품목 수는 최신 관측의 원자로 늘 오늘 전체를 세고 최근 목록은 품목·미표시·찾기·시도로 거르며 앞날 마지막 새 공고 날을 낸다(#1243)", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedRuns(owner);
+      const builds = await seedMarts(owner);
+      await activate(owner, builds.noticeBuild);
+      await owner.unsafe(`
+        insert into core.code_scheme (namespace, owner, version_policy, valid_time_policy) values ('eatbid:auction-item', 'eatbid', 'immutable', 'open')
+        on conflict (namespace) do nothing;
+        insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value
+        values (9501, (select code_scheme_id from core.code_scheme where namespace = 'eatbid:auction-item'), '육류'),
+               (9502, (select code_scheme_id from core.code_scheme where namespace = 'eatbid:auction-item'), '가금류');
+      `);
+      // 703 육류, 704 육류·가금류, 708 가금류다. 712는 앞 관측에만 가금류가 붙어 있어 가장 나중 관측으로는 품목 미표시다.
+      const snapshotOf = async (attempt: number, latest: boolean) => {
+        const [found] = await owner<{ id: string }[]>`
+          select open_auction_snapshot_id::text as id from mart.open_auction_snapshot
+           where build_id = ${builds.noticeBuild}::bigint and auction_attempt_id = ${attempt}
+           order by observed_at ${owner.unsafe(latest ? "desc" : "asc")} limit 1`;
+        return found?.id ?? "";
+      };
+      for (const [attempt, item, latest] of [[703, 9501, true], [704, 9501, true], [704, 9502, true], [708, 9502, true], [712, 9502, false]] as const) {
+        await owner`insert into mart.open_auction_snapshot_item (open_auction_snapshot_id, item_code_value_id) values (${await snapshotOf(attempt, latest)}::bigint, ${item})`;
+      }
+      const read = (overrides: Partial<IntakeTodayInput>) => Effect.runPromise(useCaseOf(api).execute(input({
+        include: { recent: true, winners: false, itemCounts: true }, ...overrides,
+      })));
+
+      const all = await read({});
+      // 오늘 새 공고는 701·703~712의 11건이다(702는 앞날).
+      expect(all.itemCounts?.items.filter((entry) => entry.count > 0)).toEqual([{ item: "육류", count: 2 }, { item: "가금류", count: 2 }]);
+      expect(all.itemCounts?.unknownItemCount).toBe(8);
+      expect(all.recent?.total).toBe(11);
+      expect(String(all.recent?.lastNoticeDay)).toBe("2026-12-13");
+
+      const meat = await read({ filter: { items: ["육류"], itemUnknown: null, searchText: null } });
+      expect(meat.recent?.rows.map((row) => Number(row.auctionAttemptId))).toEqual([704, 703]);
+      // 품목 수는 거름과 상관없이 같다 — 단추의 수가 누를 때마다 바뀌지 않는다.
+      expect(meat.itemCounts).toEqual(all.itemCounts);
+      expect((await read({ filter: { items: null, itemUnknown: "only", searchText: null } })).recent?.total).toBe(8);
+      expect((await read({ filter: { items: ["가금류"], itemUnknown: "include", searchText: null } })).recent?.total).toBe(10);
+      expect((await read({ filter: { items: null, itemUnknown: null, searchText: "새 공고 712" } })).recent?.rows.map((row) => Number(row.auctionAttemptId)))
+        .toEqual([712]);
+      const busan = await read({ sidoId: BigInt(SIDO.busan) });
+      expect(busan.recent?.rows.map((row) => Number(row.auctionAttemptId))).toEqual([709, 707]);
+      expect(busan.itemCounts).toEqual(all.itemCounts);
+      const wire = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(meat));
+      expect(wire.kind === "notices" && wire.recent?.total).toBe(2);
+    });
+  });
+
+  test("홈 전국 칸: 개찰 예정 수는 회차 요약의 개찰 시각으로 오늘을 세고 격리·공고취소를 빼며 오늘이 없으면 다음 개찰일, 14일 안에 없으면 없음이다(#1243)", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedRuns(owner);
+      const builds = await seedMarts(owner);
+      await activate(owner, builds.resultBuild);
+      const reader = new DrizzleIntakeTodayReader(drizzle({ client: api }) as unknown as IntakeTodayDatabase);
+      const openings = (at: Temporal.Instant = asOf) => Effect.runPromise(new ReadIntakeOpenings(reader, fixedClock(at)).execute());
+
+      // 오늘 10:00 KST에 721(경남)·722(부산)가 개찰한다. 723은 격리라 빠진다. 이미 개찰한 공고도 하루 수에 든다.
+      const today = await openings();
+      expect(today.opening).toMatchObject({ day: "2026-12-14", today: true, total: 2, unknownRegionCount: 0 });
+      expect(today.opening?.sidos.map((entry) => [entry.sido.code, entry.shapeKeys, entry.count])).toEqual([["48", ["south-gyeongsang"], 1], ["26", [], 1]]);
+      const wire = intakeOpeningsV1ResponseSchema.parse(toIntakeOpeningsResponse(today));
+      expect(wire.kind === "rows" && wire.bySido.sidos.length).toBe(2);
+
+      // 최신 개정본의 eaT 상태 이름이 공고취소면 세지 않는다.
+      await owner`update core.auction_revision set source_status = '공고취소' where auction_revision_id = 9822`;
+      expect((await openings()).opening).toMatchObject({ total: 1 });
+
+      // 오늘 개찰이 없으면 다음 개찰일이다 — 토요일(12-12)에 열면 월요일(12-14)이고 화면은 요일을 붙인다. 활성 build의 행은 바꿀 수 없어 시계로 옮긴다.
+      expect((await openings(Temporal.Instant.from("2026-12-12T01:00:00Z"))).opening).toMatchObject({ day: "2026-12-14", today: false, total: 1 });
+      // 14일 안에 개찰이 없으면 없음이다.
+      expect((await openings(Temporal.Instant.from("2026-11-20T01:30:00Z"))).opening).toBeNull();
+      expect(intakeOpeningsV1ResponseSchema.parse(toIntakeOpeningsResponse(await openings(Temporal.Instant.from("2026-11-20T01:30:00Z")))).kind).toBe("none");
     });
   });
 

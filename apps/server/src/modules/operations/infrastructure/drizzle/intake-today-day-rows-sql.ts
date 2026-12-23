@@ -31,7 +31,9 @@ function dayRowsSql(scope: IntakeTodayScope): SQL {
     return sql`
       select distinct on (snapshot.auction_attempt_id)
              snapshot.auction_attempt_id, snapshot.first_visible_at as arrived_at, snapshot.region_sido_code_value_id as sido_id,
-             snapshot.terms_revision_id as revision_id
+             snapshot.terms_revision_id as revision_id,
+             -- 최신 관측 행이다. 품목 원자 다리표와 찾기(제목·기관 이름·공고번호)가 이 행으로 붙는다(#1243).
+             snapshot.open_auction_snapshot_id
         from mart.open_auction_snapshot snapshot
        where snapshot.build_id = ${scope.buildId}::bigint
          and snapshot.first_visible_at >= ${instant(from)} and snapshot.first_visible_at < ${instant(until)}
@@ -39,7 +41,7 @@ function dayRowsSql(scope: IntakeTodayScope): SQL {
   }
   return sql`
       select summary.auction_attempt_id, summary.result_visible_at as arrived_at, summary.region_sido_code_value_id as sido_id,
-             summary.auction_revision_id as revision_id
+             summary.auction_revision_id as revision_id, null::bigint as open_auction_snapshot_id
         from mart.org_round_summary summary
        where summary.build_id = ${scope.buildId}::bigint
          and summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
@@ -66,7 +68,7 @@ export function dayRowCtes(scope: IntakeTodayScope): SQL {
         from day_all
     ),
     day_row as materialized (
-      select day_checked.auction_attempt_id, day_checked.arrived_at, day_checked.sido_id
+      select day_checked.auction_attempt_id, day_checked.arrived_at, day_checked.sido_id, day_checked.open_auction_snapshot_id
         from day_checked
        where day_checked.eligibility_matched
     )`;

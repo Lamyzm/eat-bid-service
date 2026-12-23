@@ -103,7 +103,7 @@ const BIDS = (() => {
     const winner = awarded
       ? { supplierPartyId: FIXTURE_FIRM_ID, name: FIXTURE_FIRM_NAME }
       : winnerIndex === 4
-        ? { supplierPartyId: MY_FIRM_ID, name: '청솔식품' }
+        ? { supplierPartyId: MY_FIRM_ID, name: '해들식품' }
         : { supplierPartyId: String(9001 + winnerIndex), name: WINNERS[winnerIndex] ?? '나래유통' };
     return {
       auctionId: String(800_000 + index),
@@ -229,7 +229,7 @@ function profileBody(includeTopDetails: boolean) {
     })),
     topWinners: [
       { supplierPartyId: '9001', name: '나래유통', auctionCount: 50 },
-      { supplierPartyId: MY_FIRM_ID, name: '청솔식품', auctionCount: 49 },
+      { supplierPartyId: MY_FIRM_ID, name: '해들식품', auctionCount: 49 },
       { supplierPartyId: '9002', name: '다솜푸드', auctionCount: 48 },
       { supplierPartyId: '9003', name: '마루식품', auctionCount: 47 },
       { supplierPartyId: '9004', name: '바다상회', auctionCount: 47 }

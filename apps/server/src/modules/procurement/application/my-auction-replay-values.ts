@@ -31,6 +31,8 @@ export interface ReplayAuctionFactRecord {
   readonly openedAt: Temporal.Instant | null;
   readonly floorRate: BidRate | null;
   readonly baseAmount: Money;
+  /** 예정가격이다. 개찰 뒤에야 알고, 모르면 null·없음이다. 방식 값이 실제 하한 아래인지(`belowFloor`, #1241)를 셀 때만 쓴다. */
+  readonly plannedAmount?: Money | null;
 }
 
 export interface ReplayAuctionFactsRecord {

@@ -170,6 +170,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   // 세션·수집 표지·확장 호환
   getCurrentSession: tier("session"),
   getExtensionCompatibility: tier("session"),
+  getIntakeOpenings: tier("list"),
   getIntakeStatus: tier("session"),
   listTodayIntake: tier("list"),
   // 내 계정
@@ -200,6 +201,9 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyAuctionLedger: tier("analysis"),
   listMyAuctionLedgerArrivals: tier("list"),
   getMyResultPeriods: tier("analysis"),
+  getMyWinnerRanking: tier("analysis"),
+  getMyValueMethodWins: tier("analysis"),
+  listMyResultAuctions: tier("analysis"),
   getMyHome: tier("analysis"),
   listMyAreaAwards: tier("analysis"),
   getMyAreasOverview: tier("analysis"),

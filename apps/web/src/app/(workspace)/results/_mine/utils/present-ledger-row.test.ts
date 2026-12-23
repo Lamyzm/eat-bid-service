@@ -14,7 +14,7 @@ const pick = (predicate: (row: (typeof rows)[number]) => boolean) => {
   return row;
 };
 const view = (row: (typeof rows)[number]) =>
-  presentLedgerRow({ source: { kind: 'opened', row }, business: '오뚜기축산' });
+  presentLedgerRow({ source: { kind: 'opened', row }, business: '여우비축산' });
 const ahead = (row: (typeof rows)[number]) =>
   Temporal.Instant.compare(
     Temporal.Instant.from(row.openedAt),
@@ -40,7 +40,7 @@ describe('결과 한 줄 표시', () => {
   test('내 사업장이 딴 줄은 낙찰 업체 자리에 그 사업장과 내 사업장 표지를 둔다', () => {
     const line = view(pick((row) => row.result === 'won'));
     expect(line.result).toEqual({ text: '낙찰', tone: 'won', sub: null });
-    expect(line.winner).toMatchObject({ name: '오뚜기축산', mine: true });
+    expect(line.winner).toMatchObject({ name: '여우비축산', mine: true });
   });
 
   test('개찰 전은 서버가 따로 실은 줄 종류로만 정하고, 결과 말 명단 대기는 시각과 무관하게 명단 나오기 전이다(#1113)', () => {
@@ -48,7 +48,7 @@ describe('결과 한 줄 표시', () => {
     const { result: _result, ...beforeRow } = pick(ahead);
     const before = presentLedgerRow({
       source: { kind: 'before-opening', row: beforeRow },
-      business: '오뚜기축산'
+      business: '여우비축산'
     });
     expect(view(waiting).result.text).toBe('명단 나오기 전');
     expect(view(waiting).mark).toBe('roster-waiting');

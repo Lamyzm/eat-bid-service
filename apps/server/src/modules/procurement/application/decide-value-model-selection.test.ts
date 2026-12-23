@@ -38,7 +38,7 @@ function decide(found: ValueCheckScoreRecord | null) {
     { readActive: async () => null, readActiveForFirm: async () => found, readActiveForFirms: async (ids) => new Map(ids.map((id) => [id, found])) },
     clock,
   );
-  return Effect.runPromise(useCase.decide(BigInt(1946)));
+  return Effect.runPromise(useCase.decide(BigInt(8001)));
 }
 
 describe("이번 달 선정 읽기", () => {

@@ -30,7 +30,7 @@ describe("운영자 업체 검색어 해석", () => {
 
   test("숫자가 아닌 글자가 섞이면 업체명 일부로 보고 한 글자는 묻지 않는다", () => {
     expect(firmSearchTermOf(" 가나 식품 ")).toEqual({ kind: "name", text: "가나 식품" });
-    expect(firmSearchTermOf("1946푸드")).toEqual({ kind: "name", text: "1946푸드" });
+    expect(firmSearchTermOf("8001푸드")).toEqual({ kind: "name", text: "8001푸드" });
     expect(firmSearchTermOf("가")).toBeNull();
   });
 });

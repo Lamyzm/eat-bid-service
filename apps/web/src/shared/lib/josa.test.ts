@@ -11,7 +11,7 @@ function allForms(name: string): string {
 
 describe('이름 뒤 조사', () => {
   test('받침 없는 업체 이름에는 는·가·를·와·로를 붙인다', () => {
-    expect(allForms('청솔푸드')).toBe('청솔푸드는 청솔푸드가 청솔푸드를 청솔푸드와 청솔푸드로');
+    expect(allForms('해들푸드')).toBe('해들푸드는 해들푸드가 해들푸드를 해들푸드와 해들푸드로');
   });
 
   test('받침 있는 업체 이름에는 은·이·을·과·으로를 붙인다', () => {
@@ -40,7 +40,7 @@ describe('이름 뒤 조사', () => {
   });
 
   test('끝의 닫는 괄호 묶음은 걷고 그 안 끝 글자로 고른다', () => {
-    expect(withJosa('오뚜기축산(합)', '이/가')).toBe('오뚜기축산(합)이');
+    expect(withJosa('여우비축산(합)', '이/가')).toBe('여우비축산(합)이');
     expect(withJosa('가야유통(주)', '이/가')).toBe('가야유통(주)가');
     expect(withJosa('한빛식품(CJ)', '은/는')).toBe('한빛식품(CJ)는');
   });
@@ -55,6 +55,6 @@ describe('이름 뒤 조사', () => {
 
   test('조사만 따로 받아 이름을 굵게 그린 뒤에 이을 수 있다', () => {
     expect(pickJosa('가야유통', '이/가')).toBe('이');
-    expect(pickJosa('청솔푸드', '이/가')).toBe('가');
+    expect(pickJosa('해들푸드', '이/가')).toBe('가');
   });
 });

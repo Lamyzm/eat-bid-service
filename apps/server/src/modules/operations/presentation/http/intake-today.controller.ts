@@ -53,8 +53,15 @@ export class IntakeTodayController {
         eligibilityAreaIds: query.eligibilityArea === undefined ? null : query.eligibilityArea.map((id) => BigInt(id)),
         runId: query.runId ?? null,
         cursor: query.cursor === undefined ? null : BigInt(query.cursor),
+        include: {
+          recent: query.include?.includes("recent") === true,
+          winners: query.include?.includes("winners") === true,
+          itemCounts: query.include?.includes("item-counts") === true,
+        },
+        // 갈래·최근 목록과의 짝은 계약이 이미 검사했다(새 공고 갈래의 `include=recent`에서만 온다).
+        filter: { items: query.items ?? null, itemUnknown: query.itemUnknown ?? null, searchText: query.q ?? null },
       }));
-      return toIntakeTodayResponse(result, query.include === "item");
+      return toIntakeTodayResponse(result, query.include?.includes("item") === true);
     } catch (error) {
       throw httpFailure(error);
     }

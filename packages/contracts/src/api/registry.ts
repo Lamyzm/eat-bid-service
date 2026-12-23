@@ -6,12 +6,16 @@ import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/opera
 import { extensionV1OperationRegistry } from "./v1/extension/compatibility.operations";
 import { intakeV1OperationRegistry } from "./v1/intake/status.operations";
 import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
+import { intakeOpeningsV1OperationRegistry } from "./v1/intake/openings.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
 import { myAuctionReplayValuesV1OperationRegistry } from "./v1/me/auction-replay-values.operations";
 import { myAuctionModelValuesV1OperationRegistry } from "./v1/me/auction-model-values.operations";
 import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.operations";
+import { myWinnerRankingV1OperationRegistry } from "./v1/me/winner-ranking.operations";
+import { myValueMethodWinsV1OperationRegistry } from "./v1/me/value-method-wins.operations";
+import { myResultAuctionsV1OperationRegistry } from "./v1/me/result-auctions.operations";
 import { myHomeV2OperationRegistry } from "./v2/me/home.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
@@ -80,6 +84,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...intakeV1OperationRegistry,
   // 오늘 수집이다(#927). 같은 `intake` resource의 공개 수집 사실이라 로그인만 묻는다.
   ...intakeTodayV1OperationRegistry,
+  // 전국 개찰 예정 수다(#1243). 같은 `intake` resource의 공개 사실이다.
+  ...intakeOpeningsV1OperationRegistry,
   ...meV1OperationRegistry,
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.
@@ -105,6 +111,9 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myAuctionLedgerV1OperationRegistry,
   // 결과 화면 기간 단추의 달·해·전체 기간 집계다(#1174). 장부와 같은 줄 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myResultPeriodsV1OperationRegistry,
+  ...myWinnerRankingV1OperationRegistry,
+  ...myValueMethodWinsV1OperationRegistry,
+  ...myResultAuctionsV1OperationRegistry,
   // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1, #1178). 내 사업장 범위의 개인 응답이라 `me`에 산다.
   ...myHomeV2OperationRegistry,
   ...myAreaAwardsV1OperationRegistry,
