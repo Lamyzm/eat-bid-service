@@ -1,4 +1,4 @@
-/** @module 책임: 분석 조회(조건 사전·전체 이력)의 query key 계층과 AbortSignal 전달 query 옵션을 소유한다. */
+/** @module 책임: 분석 조회(조건 막대의 판 셋·전체 이력)의 query key 계층과 AbortSignal 전달 query 옵션을 소유한다. */
 import {
   infiniteQueryOptions,
   keepPreviousData,
@@ -12,15 +12,23 @@ import type {
 
 import type { ContractRequest } from '../_transport/request-contract';
 import {
-  findAnalysisConditionOptionsWith,
-  type AnalysisConditionOptionsQueryInput
-} from './find-analysis-condition-options';
+  findAnalysisItemOptionsWith,
+  findAnalysisOrganizationOptionsWith,
+  findAnalysisRegionOptionsWith,
+  type AnalysisItemOptionsQueryInput,
+  type AnalysisOrganizationOptionsQueryInput,
+  type AnalysisRegionOptionsQueryInput
+} from './find-analysis-options';
 import { findAnalysisHistoryWith, type AnalysisHistoryCondition } from './find-analysis-history';
 
 const analysisQueryKeys = {
   all: () => ['analysis'] as const,
-  conditionOptions: (query: AnalysisConditionOptionsQueryInput | null) =>
-    [...analysisQueryKeys.all(), 'condition-options', query] as const,
+  regionOptions: (query: AnalysisRegionOptionsQueryInput | null) =>
+    [...analysisQueryKeys.all(), 'region-options', query] as const,
+  itemOptions: (query: AnalysisItemOptionsQueryInput | null) =>
+    [...analysisQueryKeys.all(), 'item-options', query] as const,
+  organizationOptions: (query: AnalysisOrganizationOptionsQueryInput | null) =>
+    [...analysisQueryKeys.all(), 'organization-options', query] as const,
   history: (condition: AnalysisHistoryCondition, population: AnalysisHistoryPopulation) =>
     [...analysisQueryKeys.all(), 'history', condition, population] as const
 };
@@ -28,23 +36,43 @@ const analysisQueryKeys = {
 export function createAnalysisQueries(request: ContractRequest) {
   return {
     all: analysisQueryKeys.all,
-    /**
-     * 조건 사전은 조건이 바뀔 때마다 다시 필요하다. 정규화한 query를 key에 담아 같은 조건을 다르게 적은
-     * 두 호출이 같은 항목을 보게 한다. 목록을 펼칠 때마다 다시 묻지 않도록 캐시 판정을 TanStack에 맡긴다.
+    /*
+     * 조건 막대의 판은 열려 있는 것만 묻는다(#1011). 판마다 조회가 따로라 지역 판을 열 때 품목 건수를 세지 않는다. 정규화한
+     * query를 key에 담아 같은 조건을 다르게 적은 두 호출이 같은 항목을 보게 하고, 캐시 판정은 TanStack에 맡긴다.
+     *
+     * 조건이 무효하면(null) 조회를 만들지 않는다. 빈 키로 요청을 열면 그 실패가 화면의 정상 흐름이 된다.
+     *
+     * 조건을 바꾸면 건수가 다시 필요하지만, 그동안 목록을 비우면 펼쳐 놓은 여닫이가 한 번 비었다 다시 차면서 누르려던 줄이
+     * 사라진다. 옛 건수를 잠깐 더 보여 주는 쪽이 목록이 통째로 깜빡이는 것보다 낫다 — 건수는 판단의 보조이고 고르는 일
+     * 자체를 막으면 안 된다.
      */
-    conditionOptions(input: AnalysisConditionOptionsQueryInput | null) {
+    regionOptions(input: AnalysisRegionOptionsQueryInput | null) {
       return queryOptions({
-        queryKey: analysisQueryKeys.conditionOptions(input),
-        // 조건이 무효하면 조회를 만들지 않는다. 빈 키로 요청을 열면 그 실패가 화면의 정상 흐름이 된다.
+        queryKey: analysisQueryKeys.regionOptions(input),
         queryFn:
           input === null
             ? skipToken
-            : ({ signal }) => findAnalysisConditionOptionsWith(request, { ...input, signal }),
-        /*
-         * 조건을 바꾸면 건수가 다시 필요하지만, 그동안 목록을 비우면 펼쳐 놓은 여닫이가 한 번 비었다
-         * 다시 차면서 누르려던 줄이 사라진다. 옛 건수를 잠깐 더 보여 주는 쪽이 목록이 통째로
-         * 깜빡이는 것보다 낫다 — 건수는 판단의 보조이고 고르는 일 자체를 막으면 안 된다.
-         */
+            : ({ signal }) => findAnalysisRegionOptionsWith(request, { ...input, signal }),
+        placeholderData: keepPreviousData
+      });
+    },
+    itemOptions(input: AnalysisItemOptionsQueryInput | null) {
+      return queryOptions({
+        queryKey: analysisQueryKeys.itemOptions(input),
+        queryFn:
+          input === null
+            ? skipToken
+            : ({ signal }) => findAnalysisItemOptionsWith(request, { ...input, signal }),
+        placeholderData: keepPreviousData
+      });
+    },
+    organizationOptions(input: AnalysisOrganizationOptionsQueryInput | null) {
+      return queryOptions({
+        queryKey: analysisQueryKeys.organizationOptions(input),
+        queryFn:
+          input === null
+            ? skipToken
+            : ({ signal }) => findAnalysisOrganizationOptionsWith(request, { ...input, signal }),
         placeholderData: keepPreviousData
       });
     },

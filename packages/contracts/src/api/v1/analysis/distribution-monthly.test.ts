@@ -44,7 +44,9 @@ describe("분석 분포·달마다 값의 조건 계약", () => {
   test("값 축은 건수·분포·달마다 값만 받고, 값 이름이 사정률로 박힌 시간축·이력은 400으로 거절한다", () => {
     expect(distribution.safeParse({ ...기본질의, rateBasis: "base" }).success).toBe(true);
     expect(monthly.safeParse({ ...기본질의, rateBasis: "base" }).success).toBe(true);
-    expect(analysisV1Operations.findConditionOptions.querySchema.safeParse({ ...기본질의, rateBasis: "base" }).success).toBe(true);
+    for (const options of [analysisV1Operations.findRegionOptions, analysisV1Operations.findItemOptions, analysisV1Operations.findOrganizationOptions]) {
+      expect(options.querySchema.safeParse({ ...기본질의, rateBasis: "base" }).success).toBe(true);
+    }
     expect(analysisV1Operations.findTimeSeries.querySchema.safeParse({ ...기본질의, rateBasis: "base" }).success).toBe(false);
     expect(analysisV1Operations.findHistory.querySchema.safeParse({ ...기본질의, population: "target", rateBasis: "base" }).success)
       .toBe(false);

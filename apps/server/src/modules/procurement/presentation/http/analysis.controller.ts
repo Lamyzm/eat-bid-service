@@ -3,7 +3,6 @@ import { BadRequestException, Controller, Get, Query, UseGuards, VERSION_NEUTRAL
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   analysisV1Operations,
-  type AnalysisConditionOptionsV1Response,
   type AnalysisHistoryV1Response,
   type AnalysisDistributionV1Response,
   type AnalysisTimeSeriesV1Response,
@@ -15,10 +14,6 @@ import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { FindAnalysisTimeSeries, type FindAnalysisTimeSeriesInput } from "../../application/find-analysis-time-series";
-import {
-  FindAnalysisConditionOptions,
-  type FindAnalysisConditionOptionsInput,
-} from "../../application/find-analysis-condition-options";
 import { FindAnalysisHistory, type FindAnalysisHistoryInput } from "../../application/find-analysis-history";
 import {
   FindAnalysisDistribution,
@@ -26,18 +21,15 @@ import {
 } from "../../application/find-analysis-distribution";
 import { analysisConditionInputOf } from "../../analysis/presentation/http/analysis-condition-input";
 import { analysisFailureOf } from "../../analysis/presentation/http/analysis-failure";
-import { toAnalysisConditionOptionsResponse } from "./analysis-condition-options.presenter";
 import { toAnalysisTimeSeriesResponse } from "./analysis.presenter";
 import { toAnalysisHistoryResponse } from "./analysis-history.presenter";
 import { toAnalysisDistributionResponse } from "./analysis-distribution.presenter";
 
 const operation = analysisV1Operations.findTimeSeries;
-const optionsOperation = analysisV1Operations.findConditionOptions;
 const historyOperation = analysisV1Operations.findHistory;
 const distributionOperation = analysisV1Operations.findDistribution;
 
 type TimeSeriesQuery = z.output<typeof operation.querySchema>;
-type ConditionOptionsQuery = z.output<typeof optionsOperation.querySchema>;
 type HistoryQuery = z.output<typeof historyOperation.querySchema>;
 type DistributionQuery = z.output<typeof distributionOperation.querySchema>;
 
@@ -79,7 +71,6 @@ function distributionInputOf(query: DistributionQuery): FindAnalysisDistribution
 export class AnalysisController {
   constructor(
     private readonly findTimeSeries: FindAnalysisTimeSeries,
-    private readonly findConditionOptions: FindAnalysisConditionOptions,
     private readonly findHistory: FindAnalysisHistory,
     private readonly findDistribution: FindAnalysisDistribution,
     private readonly effectRunner: EffectRunner,
@@ -108,32 +99,6 @@ export class AnalysisController {
       return toAnalysisTimeSeriesResponse(await this.effectRunner.run(this.findTimeSeries.execute(input)));
     } catch (error) {
       // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다(분석 조회 공통 규칙).
-      throw analysisFailureOf(error);
-    }
-  }
-
-  @Get(optionsOperation.handlerPath)
-  @ApiOperation({ operationId: optionsOperation.operationId, summary: optionsOperation.summary })
-  @ApiResponse({ status: 200, description: optionsOperation.successResponses[200].description })
-  @ApiResponse({ status: 400, description: optionsOperation.problemResponses[400].description })
-  @ApiResponse({ status: 401, description: optionsOperation.problemResponses[401].description })
-  @ApiResponse({ status: 404, description: optionsOperation.problemResponses[404].description })
-  @ApiResponse({ status: 503, description: optionsOperation.problemResponses[503].description })
-  @ResponseSchema(optionsOperation.successResponses[200].schema)
-  async findConditionOptionsHandler(
-    @Query(new StandardSchemaPipe(optionsOperation.querySchema)) query: ConditionOptionsQuery,
-  ): Promise<AnalysisConditionOptionsV1Response> {
-    let input: FindAnalysisConditionOptionsInput;
-    try {
-      input = optionsInputOf(query);
-    } catch {
-      throw new BadRequestException({ code: "VALIDATION_ERROR" });
-    }
-    try {
-      return toAnalysisConditionOptionsResponse(
-        await this.effectRunner.run(this.findConditionOptions.execute(input)),
-      );
-    } catch (error) {
       throw analysisFailureOf(error);
     }
   }
@@ -201,14 +166,5 @@ function historyInputOf(query: HistoryQuery): FindAnalysisHistoryInput {
     cursorAttemptId: query.cursor === undefined ? null : BigInt(query.cursor),
     limit: query.limit,
     expectedBuildId: query.expectedBuildId === undefined ? null : BigInt(query.expectedBuildId),
-  };
-}
-
-function optionsInputOf(query: ConditionOptionsQuery): FindAnalysisConditionOptionsInput {
-  return {
-    ...analysisConditionInputOf(query),
-    rateBasis: query.rateBasis ?? "assessment",
-    sido: query.sido === undefined ? null : BigInt(query.sido),
-    organizationQuery: query.organizationQuery ?? null,
   };
 }

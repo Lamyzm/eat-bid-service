@@ -144,10 +144,12 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   previewRegionCoverage: tier("list"),
   // 공용 분석(mart)
   findAnalysisTimeSeries: tier("detail"),
-  findAnalysisConditionOptions: {
+  findAnalysisRegionOptions: tier("detail"),
+  findAnalysisItemOptions: {
     tier: "detail",
-    exceeds: { estimatedRowsRead: estimatedRowCount(1_300_000), owner: "#1011", reason: "품목 건수를 활성 회차 요약 build 전체에서 세어 약 130만 행을 읽는다" },
+    exceeds: { estimatedRowsRead: estimatedRowCount(1_200_000), owner: "#1011", reason: "품목 건수가 활성 회차 요약 build의 품목 다리표를 한 번 순차로 훑는다" },
   },
+  findAnalysisOrganizationOptions: tier("detail"),
   findAnalysisHistory: tier("detail"),
   findAnalysisDistribution: tier("detail"),
   findAnalysisMonthly: tier("detail"),
