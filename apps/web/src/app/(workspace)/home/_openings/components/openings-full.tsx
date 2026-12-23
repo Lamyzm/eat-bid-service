@@ -16,7 +16,6 @@ import { SidoLabels } from './sido-labels';
 import { SidoPicker } from './sido-picker';
 import { SidoPicture } from './sido-picture';
 import { TopSidoPicker } from './top-sido-picker';
-import { TopSidos } from './top-sidos';
 
 export default function OpeningsFull({ openingDay }: { readonly openingDay: OpeningDay }) {
   return openingDay.today ? (
@@ -52,7 +51,6 @@ function ComingFull({ openingDay }: { readonly openingDay: OpeningDay }) {
   return (
     <TileFull>
       <MapSide hint='지역별 개찰 예정 공고 수예요' unknownRegionCount={unknownRegionCount}>
-        <TopSidos sidos={sidos} />
         <div data-slot='openings-map-frame'>
           <SidoPicture sidos={sidos} />
           <SidoLabels sidos={sidos} />
@@ -63,7 +61,7 @@ function ComingFull({ openingDay }: { readonly openingDay: OpeningDay }) {
   );
 }
 
-/** 지도 자리다. `children`은 많은 시도 목록과 지도이고, 무엇을 기준으로 셌는지는 지도가 비는 자리에 선다. */
+/** 지도 자리다. `children`은 지도이고 고르는 날에는 많은 시도 목록이 앞에 선다. 무엇을 기준으로 셌는지는 지도가 비는 자리에 선다. */
 function MapSide({
   hint,
   unknownRegionCount,

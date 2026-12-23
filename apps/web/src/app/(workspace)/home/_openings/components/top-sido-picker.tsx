@@ -28,7 +28,7 @@ export function TopSidoPicker({
         <ToggleGroupItem
           key={id}
           value={id}
-          className='pressable w-full cursor-pointer justify-between gap-3 rounded-chip px-2 text-label font-semibold text-tile-ink tabular-nums hover:bg-tile-line hover:text-tile-ink aria-pressed:bg-tile-ink aria-pressed:text-tile-ground'
+          className='pressable w-full cursor-pointer justify-between gap-3 rounded-chip bg-tile-line/60 px-2 text-label font-semibold text-tile-ink tabular-nums hover:bg-tile-line hover:text-tile-ink focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-tile-ink aria-pressed:text-tile-ground'
         >
           <span className='truncate'>{name}</span>
           <span className='font-extrabold'>

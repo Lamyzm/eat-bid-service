@@ -67,7 +67,7 @@ function ItemButton({
       data-slot='item-option'
       value={item}
       disabled={disabled}
-      className='pressable relative isolate cursor-pointer justify-between gap-2 overflow-hidden rounded-nav bg-tile-line/60 px-3 text-control text-ink-1 tabular-nums hover:bg-tile-line hover:text-ink-1 disabled:opacity-60 aria-pressed:bg-tile-line/60 aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-ink-1 aria-pressed:outline-solid'
+      className='pressable relative isolate cursor-pointer justify-between gap-2 overflow-hidden rounded-nav bg-tile-line/60 px-3 text-control text-ink-1 tabular-nums hover:bg-tile-line hover:text-ink-1 focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 aria-pressed:bg-tile-line/60 aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-ink-1 aria-pressed:outline-solid'
     >
       <span
         aria-hidden

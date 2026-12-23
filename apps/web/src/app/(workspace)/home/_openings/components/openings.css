@@ -127,7 +127,8 @@
     text-align: right;
   }
 
-  /* 이름표는 12px 글자가 겹치지 않는 폭(0.75rem의 24배, 18rem)부터 붙인다. 더 좁으면 많은 시도 목록이 지도 옆에 서고 기준 글은 그 아래로 내려온다. */
+  /* 이름표는 12px 글자가 겹치지 않는 폭(0.75rem의 24배, 18rem)부터 붙인다. 더 좁으면 고르는 지도 옆에 많은 시도 목록이 서고 기준 글은 그 아래로 내려온다. 고르지 않는
+     날은 자료 판의 막대가 같은 수를 보이므로 목록을 두지 않는다. */
   @container openings-map (width >= 18rem) and (height >= 25.13rem) {
     [data-slot='openings-map-labels'] {
       display: block;
@@ -146,6 +147,9 @@
       flex: none;
     }
     [data-slot='openings-map-frame'] {
+      width: min(100cqw, (100cqh - var(--basis)) * 452 / 631);
+    }
+    [data-slot='openings-top'] + [data-slot='openings-map-frame'] {
       width: min(100cqw - 9.75rem, (100cqh - var(--basis)) * 452 / 631);
     }
     [data-slot='openings-map-basis'] {
