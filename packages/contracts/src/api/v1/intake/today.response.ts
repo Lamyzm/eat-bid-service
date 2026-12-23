@@ -23,8 +23,8 @@ export const intakeTodayRunPreviewRows = 3;
 export const intakeTodayRecentRows = 60;
 /** 오늘 낙찰 업체 순위(`include=winners`)가 싣는 업체 수다. 홈 빈 상황의 `오늘 전국 낙찰 1위`가 여섯 곳을 보인다. */
 export const maxIntakeTodayWinners = 10;
-/** 하루 회차 상한이다. 평일 poll-open 10분 간격 72회 + poll-results 5분 간격 36회 + 정리 회차를 넉넉히 덮는다. */
-export const maxIntakeTodayRuns = 400;
+/** 하루 회차 상한이다. 매일 24시간 도는 poll-open 144회 + poll-results 288회 + 정리 회차(결과 갈래 하루 433회차, ADR 0133)를 넉넉히 덮는다. */
+export const maxIntakeTodayRuns = 600;
 
 /**
  * 수집 회차(`ingest.run`) 한 줄의 id다. 한 workflow가 run을 여럿 남기면(#391) 그 회차에서 가장 늦게 끝난 run의 id를 대표로 쓴다.

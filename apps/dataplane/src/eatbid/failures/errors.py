@@ -1,4 +1,4 @@
-"""모듈 책임: source 경계 밖으로 나가는 실패를 계약 위반·일시 장애·기록된 발행 실패로 갈라 놓는다."""
+"""모듈 책임: source 경계 밖으로 나가는 실패를 계약 위반·차단·일시 장애·기록된 발행 실패로 갈라 놓는다."""
 
 from __future__ import annotations
 
@@ -22,6 +22,24 @@ class SourceContractError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
+
+
+class SourceCaptureError(RuntimeError):
+    """소스가 응답은 했지만 그 상태 코드로는 관측을 이을 수 없다."""
+
+    def __init__(self, status_code: int, *, phase: str | None = None) -> None:
+        where = "" if phase is None else f" on {phase}"
+        super().__init__(f"source returned HTTP {status_code}{where}")
+        self.status_code = status_code
+        self.phase = phase
+
+
+class SourceThrottledError(SourceCaptureError):
+    """소스가 우리를 막았다(403·429). 받은 자리와 무관하게 보류의 근거가 된다(ADR 0055).
+
+    왜 여기 있나: 준비 요청(warmup)의 차단은 source client가, 목록과 상세의 차단은 pipeline이 처음 본다. 둘이 같은 예외를
+    올려야 보류를 적는 자리가 어느 요청에서 막혔는지 가리지 않는다. `phase`는 그 요청이 업무 endpoint가 아닐 때만 채운다.
+    """
 
 
 class SourceUnavailableError(RuntimeError):

@@ -6,6 +6,8 @@
   문장. 빌드는 이제 발행 DAG의 `marts` 단계(열린 공고 스냅샷)와 예약 entrypoint `history-marts`(과거 기록 mart) 두
   곳에서 실행하고, 둘 다 같은 mutex `eatbid-mart-build`를 잡는다. 0034의 나머지(build 원장·원자적 활성화·전량
   빌드·보존)는 그대로다.
+- 부분 대체: 발행 DAG의 `marts` 단계는 [ADR 0133](0133-collect-all-day-every-day.md) 결정 3부터 전용 mutex `eatbid-open-snapshot-build`를 쓴다(2026-12-24).
+  위 "같은 mutex", 결정 2의 mutex·priority 이유, 결정 4의 07:40·20:40 항목, 기각 대안 "별도 mutex"가 여기에 든다. 과거 기록 mart의 예약 시각은 그대로다.
 - 관련 작업: EAT-300
 - 승인: 총괄 Tech Lead 결정(사용자 위임, 2026-09-29)
 

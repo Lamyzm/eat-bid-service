@@ -56,9 +56,9 @@ def failure_category_for_error(error: Exception) -> str:
     from eatbid.failures.errors import (
         PublicationFailedError,
         SourceContractError,
+        SourceThrottledError,
         SourceUnavailableError,
     )
-    from eatbid.pipeline.capture import SourceThrottledError
     from eatbid.pipeline.normalize import DataQuarantinedError
 
     # validate가 기록한 category를 그대로 exit code로 옮긴다. 프로세스 어휘에 없는 category가

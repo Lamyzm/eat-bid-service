@@ -7,10 +7,8 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
-from eatbid.mart.open_auction_snapshot import (
-    LIST_ENDPOINT,
-    open_auction_snapshot_filler,
-)
+from eatbid.mart.listed_auctions import LIST_ENDPOINT
+from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
 
 from .conftest import PipelineServices
 from .mart_seed import (
