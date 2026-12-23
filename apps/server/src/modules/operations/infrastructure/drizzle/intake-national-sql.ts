@@ -90,45 +90,47 @@ export function intakeLastArrivalBeforeQuery(scope: IntakeTodayScope & { readonl
 }
 
 /**
- * 개찰 예정 공고의 공고지역 시도별 수다. 개찰 시각은 회차 요약의 `opened_at`(eaT 공고 상세의 개찰 일시, 개찰 전에도 있다)이고 공고마다 최신 개정본
- * 한 줄이다.
+ * 개찰 예정 공고가 있는 첫 KST 날짜의 시작이다. 개찰 시각은 회차 요약의 `opened_at`(eaT 공고 상세의 개찰 일시, 개찰 전에도 있다)이다. (build,
+ * opened_at) 색인을 `[from, until)` 앞에서부터 읽어 격리되지 않은 첫 회차 하나에서 멈춘다. 창 안에 없으면 행이 없다.
  *
- * 개찰일은 두 단계로 고른다. 먼저 (build, opened_at) 색인을 `[from, until)` 앞에서부터 읽어 격리되지 않은 첫 회차의 KST 날짜를 찾고, 그 하루만
- * 개정본과 붙여 취소 공고(최신 개정본의 eaT 상태 이름이 `공고취소`)를 빼고 센다. 창 전체를 개정본과 붙이면 평일 하루 수천 건 × 14일을 읽는다.
- * 그 첫 날의 공고가 모두 취소라면 0건인 그 날을 낸다 — 취소만 있는 날은 드물고, 다음 날을 찾으려면 창을 다시 훑어야 한다.
+ * 그날의 수(`intakeOpeningsDayQuery`)와 문장을 나눈 까닭: 한 문장에서 이 값을 CTE로 넘기면 planner가 둘째 범위가 하루인지 몰라 회차를 훨씬 많이
+ * 잡고, 개정본 표를 통째로 훑어 붙이는 계획을 고른다(#1264 CI, 추정 386만 행). 날짜를 값으로 넘기면 하루 범위의 색인 읽기가 된다.
  */
-export function intakeOpeningsQuery(input: {
+export function intakeFirstOpeningDayQuery(input: { readonly buildId: bigint; readonly from: Temporal.Instant; readonly until: Temporal.Instant }): SQL {
+  return sql`
+    select ${utc(sql`date_trunc('day', summary.opened_at at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'`)} as day_start
+      from mart.org_round_summary summary
+     where summary.build_id = ${input.buildId}::bigint
+       and summary.opened_at >= ${instant(input.from)} and summary.opened_at < ${instant(input.until)}
+       and summary.quarantine_reason is null
+     order by summary.opened_at
+     limit 1`;
+}
+
+/**
+ * 하루(`[dayStart, dayEnd)`) 개찰 예정 공고의 공고지역 시도별 수다. 공고마다 최신 개정본 한 줄이고, 취소 공고(최신 개정본의 eaT 상태 이름이
+ * `공고취소`)는 뺀다. 그 날의 공고가 모두 취소라면 0건인 그 날을 낸다 — 취소만 있는 날은 드물고, 다음 날을 찾으려면 창을 다시 훑어야 한다.
+ */
+export function intakeOpeningsDayQuery(input: {
   readonly buildId: bigint;
-  readonly from: Temporal.Instant;
-  readonly until: Temporal.Instant;
+  readonly dayStart: Temporal.Instant;
+  readonly dayEnd: Temporal.Instant;
   readonly asOf: Temporal.Instant;
 }): SQL {
   return sql`
-    with first_opening as (
-      select (date_trunc('day', summary.opened_at at time zone 'Asia/Seoul') at time zone 'Asia/Seoul') as day_start
-        from mart.org_round_summary summary
-       where summary.build_id = ${input.buildId}::bigint
-         and summary.opened_at >= ${instant(input.from)} and summary.opened_at < ${instant(input.until)}
-         and summary.quarantine_reason is null
-       order by summary.opened_at
-       limit 1
-    ),
-    day_opening as materialized (
+    with day_opening as materialized (
       select summary.region_sido_code_value_id as sido_id
-        from first_opening
-        join mart.org_round_summary summary
-          on summary.build_id = ${input.buildId}::bigint
-         and summary.opened_at >= first_opening.day_start
-         and summary.opened_at < first_opening.day_start + interval '1 day'
+        from mart.org_round_summary summary
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
-       where summary.quarantine_reason is null
+       where summary.build_id = ${input.buildId}::bigint
+         and summary.opened_at >= ${instant(input.dayStart)} and summary.opened_at < ${instant(input.dayEnd)}
+         and summary.quarantine_reason is null
          and revision.source_status <> ${CANCELLED_STATUS_NAME}::text
     ),
     sido_count as (
       select day_opening.sido_id, count(*)::integer as count from day_opening where day_opening.sido_id is not null group by day_opening.sido_id
     )
-    select (select ${utc(sql`first_opening.day_start`)} from first_opening) as day_start,
-           (select count(*)::integer from day_opening) as total,
+    select (select count(*)::integer from day_opening) as total,
            (select count(*)::integer from day_opening where day_opening.sido_id is null) as unknown_region_count,
            (select coalesce(json_agg(json_build_object(
                      'sido', ${codeJson(sql`sido_count.sido_id`)},

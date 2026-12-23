@@ -30,11 +30,25 @@ import type {
   IntakeTodaySidoRecord,
   IntakeTodayWinnersRecord,
 } from "../../application/intake-today-reader";
-import { intakeLastArrivalBeforeQuery, intakeOpeningsQuery, intakeTodayItemCountsQuery, intakeTodayWinnersQuery } from "./intake-national-sql";
+import {
+  intakeFirstOpeningDayQuery,
+  intakeLastArrivalBeforeQuery,
+  intakeOpeningsDayQuery,
+  intakeTodayItemCountsQuery,
+  intakeTodayWinnersQuery,
+} from "./intake-national-sql";
 import { intakeTodayOverviewQuery, intakeTodayPageQuery } from "./intake-today-sql";
 
 export interface IntakeTodayDatabase {
   execute(query: SQL): Promise<unknown>;
+  /**
+   * 문장 둘을 한 스냅샷에서 읽는다(개찰 예정의 날짜 찾기와 그날 세기). 회차 요약 build는 활성된 뒤 바뀌지 않지만, 둘째 문장이 붙이는 개정본의 eaT
+   * 상태는 그 사이 바뀔 수 있어 두 문장이 같은 시점을 보게 한다.
+   */
+  transaction<T>(
+    work: (transaction: Pick<IntakeTodayDatabase, "execute">) => Promise<T>,
+    config: { readonly isolationLevel: "repeatable read"; readonly accessMode: "read only" },
+  ): Promise<T>;
 }
 
 /** 갈래가 읽는 mart다. 새 공고는 열린 공고 snapshot, 개찰 결과는 회차 요약이다. */
@@ -90,7 +104,7 @@ type WinnersRow = Readonly<{
 
 type ItemCountsRow = Readonly<{ items: Readonly<Record<string, number>>; unknown_item_count: number }>;
 
-type OpeningsRow = Readonly<{ day_start: string | null; total: number; unknown_region_count: number; sidos: readonly SidoJson[] }>;
+type OpeningsRow = Readonly<{ total: number; unknown_region_count: number; sidos: readonly SidoJson[] }>;
 
 /** 시도별 수 한 줄이다. 줄이 가리키는 시도 id는 FK라 코드가 늘 있다 — 없으면 원장이 깨진 것이라 메우지 않는다. */
 function sidoOf(entry: SidoJson): IntakeTodaySidoRecord {
@@ -207,13 +221,19 @@ export class DrizzleIntakeTodayReader implements IntakeTodayReader {
     return optionalInstant(row.arrived_at);
   }
 
+  /**
+   * 개찰 예정 공고가 있는 첫 날을 찾고 그날을 센다. 두 문장으로 나눈다 — 날짜를 값으로 받아야 planner가 둘째 범위를 하루로 보고 색인으로 읽는다
+   * (`intakeFirstOpeningDayQuery`). 창 안에 개찰이 없으면 둘째 문장을 보내지 않는다.
+   */
   async openings(input: { readonly buildId: bigint; readonly from: Temporal.Instant; readonly until: Temporal.Instant; readonly asOf: Temporal.Instant }): Promise<IntakeOpeningsRecord> {
-    const row = singleRow<OpeningsRow>(await this.database.execute(intakeOpeningsQuery(input)), "Intake openings");
-    return {
-      dayStart: optionalInstant(row.day_start),
-      total: row.total,
-      sidos: row.sidos.map(sidoOf),
-      unknownRegionCount: row.unknown_region_count,
-    };
+    return this.database.transaction(async (snapshot) => {
+      const first = rows<{ day_start: string }>(await snapshot.execute(intakeFirstOpeningDayQuery(input)))[0];
+      const dayStart = first === undefined ? null : optionalInstant(first.day_start);
+      if (dayStart === null) return { dayStart: null, total: 0, sidos: [], unknownRegionCount: 0 };
+      // KST에는 일광 절약 시간이 없어 하루는 늘 24시간이다.
+      const dayEnd = dayStart.add({ hours: 24 });
+      const row = singleRow<OpeningsRow>(await snapshot.execute(intakeOpeningsDayQuery({ buildId: input.buildId, dayStart, dayEnd, asOf: input.asOf })), "Intake openings");
+      return { dayStart, total: row.total, sidos: row.sidos.map(sidoOf), unknownRegionCount: row.unknown_region_count };
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 }
