@@ -5,6 +5,7 @@ import type { RecentResultsRead } from '@/api/intake';
 import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { CollectedAt } from '@/app/(workspace)/home/_components/collected-line';
 import { FeedRowsSkeleton } from '@/app/(workspace)/home/_components/feed-row';
@@ -61,7 +62,7 @@ function HeadCount({ label, count }: { readonly label: string; readonly count: n
     <span>
       {label}{' '}
       <b className='text-heading text-ink-1 tabular-nums'>
-        {count === null ? '–' : formatCount(count)}
+        {count === null ? '–' : <FlowText>{formatCount(count)}</FlowText>}
       </b>
     </span>
   );

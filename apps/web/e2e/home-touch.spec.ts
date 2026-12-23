@@ -220,7 +220,10 @@ test.describe('그림', () => {
       (left, right) => Math.abs(left.rate - rival.rate) - Math.abs(right.rate - rival.rate)
     );
     // 이름은 표의 줄이 아니라 그림 위에서 읽혀야 한다. 표에는 값만 있고 이름이 없다.
-    const named = head.locator('span', { hasText: percent(near!.rate) });
+    const named = head
+      .locator('span', { hasText: percent(near!.rate) })
+      .filter({ hasText: /[가-힣]/ })
+      .last();
     await expect(named).toHaveText(new RegExp(`^[가-힣]{3,}${percent(near!.rate)}$`));
     await expect(head).not.toContainText(percent(far!.rate));
     await head.locator(`[data-tip$=" ${percent(far!.rate)}"]`).hover({ force: true });

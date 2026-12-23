@@ -80,18 +80,24 @@ describe('글이 바뀔 때(FlowText)', () => {
   });
 
   test('서버가 먼저 보인 주인공 숫자는 방금 보였을 때만 움직이고, 이미 읽고 있던 숫자는 그대로 둔다', () => {
-    const takeOver = (running: readonly string[]) => {
+    /** 처음 보일 때부터 도는 애니메이션이다. `stalled`는 화면이 긴 일을 하느라 애니메이션의 시계가 멈춰 있던 시간이다. */
+    const fresh = (stalled: number) => ({
+      animationName: 'flow-fresh',
+      currentTime: 16,
+      timeline: { currentTime: performance.now() - stalled },
+      effect: { getComputedTiming: () => ({ endTime: 120 }) }
+    });
+    const takeOver = (running: readonly object[]) => {
       const container = document.createElement('div');
       container.innerHTML = renderToString(<FlowText arrive>377건</FlowText>);
       const place = container.querySelector('[data-slot="flow-number"]')!;
-      Object.assign(place, {
-        getAnimations: () => running.map((animationName) => ({ animationName }))
-      });
+      Object.assign(place, { getAnimations: () => running });
       document.body.append(container);
       render(<FlowText arrive>377건</FlowText>, { container, hydrate: true });
       return shown(container);
     };
-    expect(takeOver(['flow-fresh'])).toEqual({ text: '377건', phase: 'step' });
+    expect(takeOver([fresh(0)])).toEqual({ text: '377건', phase: 'step' });
+    expect(takeOver([fresh(280)])).toEqual({ text: '377건', phase: 'still' });
     expect(takeOver([])).toEqual({ text: '377건', phase: 'still' });
   });
 

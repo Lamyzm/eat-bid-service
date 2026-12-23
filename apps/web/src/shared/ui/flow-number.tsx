@@ -61,10 +61,19 @@ const useIsHydrated = () =>
     () => false
   );
 
-/** `flow-number.css`의 `flow-fresh`다. 숫자가 화면에 보이기 시작할 때부터 잠깐만 돌고 아무것도 바꾸지 않는다. */
-const isJustShown = (place: Element | null) =>
-  place?.getAnimations().some((it) => 'animationName' in it && it.animationName === 'flow-fresh') ??
-  false;
+/**
+ * `flow-number.css`의 `flow-fresh`가 아직 도는지 본다. 숫자가 화면에 보이기 시작할 때부터 잠깐만 돌고 아무것도 바꾸지 않는 애니메이션이다. 화면이 긴
+ * 일을 하는 동안에는 애니메이션의 시계가 멈춰 있어 한참 보인 숫자도 막 보인 것으로 나오므로, 그동안 실제로 흐른 시간을 더해 견준다.
+ */
+const isJustShown = (place: Element | null) => {
+  const fresh = place
+    ?.getAnimations()
+    .find((it) => 'animationName' in it && it.animationName === 'flow-fresh');
+  if (!fresh) return false;
+  const now = performance.now();
+  const stalled = now - Number(fresh.timeline?.currentTime ?? now);
+  return Number(fresh.currentTime) + stalled < Number(fresh.effect?.getComputedTiming().endTime);
+};
 
 function useFlow(
   place: RefObject<HTMLElement | null>,
