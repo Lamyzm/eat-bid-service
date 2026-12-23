@@ -2,7 +2,7 @@
 id: LOCAL-DEV-ENVIRONMENTS
 status: active
 canonical_for: local-development-environment-layers-and-dev-database-lifecycle
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-23
 review_trigger: dev-database-command-sample-data-port-contract-or-restore-resource-change
 ---
 
@@ -75,6 +75,10 @@ Docker에는 주인이 사라진 컨테이너를 거둬 가는 기본 설정이 
   근거는 ESRCH뿐이다. Python의 `os.kill(pid, 0)`은 Windows에서 존재 확인이 아니라 CTRL_C 전송이므로 쓰지 않는다.
 
 지운 이름은 언제나 `[reap]`으로 시작하는 줄로 출력에 남는다.
+
+세션이 시작하고 끝날 때 hook이 두 회수를 함께 돌린다(ADR 0132). 지금 무엇이 남아 있는지는 `pnpm dev:reap`으로 본다. 이 명령은
+컨테이너와 함께 끝난 Claude 세션이 남긴 개발 서버·fixture 서버·시험 브라우저도 보여 주고, `--apply`를 붙여야 치운다. hook이 치운 것은
+git common dir의 `eatbid/reap.log`에 최근 200줄이 남는다.
 
 ### 2.2 표본 자료
 
