@@ -1,0 +1,114 @@
+/**
+ * @module 책임: 칸의 기본 모습을 이루는 조각 — 큰 숫자와 단위, 설명 한 줄, 그림 자리, 범례, 들어가는 만큼만 보이는 목록 — 을 그린다. 크기는 창이
+ * 아니라 칸을 따르고(container query), 옆으로 밀려난 칸에서는 숫자만 남는다(`expand-board.css`).
+ */
+import type { ReactNode } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+
+import type { TileTone } from './board-tile';
+
+interface TileNumberProps {
+  /**
+   * `hero`는 한두 글자로 칸을 채우는 숫자(내 순위 `2등`), `lead`는 칸의 주인공 숫자, `fact`는 그림이 주인공인 칸의 숫자, `name`은 숫자 대신 서는
+   * 이름(업체·기관)이다. 이름은 길이를 알 수 없어 한 줄을 넘으면 말줄임한다.
+   */
+  readonly size?: 'hero' | 'lead' | 'fact' | 'name';
+  /** 숫자 뒤 작은 단위다(`건`, `%`). */
+  readonly unit?: string;
+  /** 그림이 숫자를 이미 품은 칸(개찰 다이얼)에서 쓴다. 옆으로 밀려나 그림이 사라질 때만 보인다. */
+  readonly asideOnly?: boolean;
+  readonly className?: string;
+  readonly children: ReactNode;
+}
+
+export function TileNumber({
+  size = 'lead',
+  unit,
+  asideOnly = false,
+  className,
+  children
+}: TileNumberProps) {
+  return (
+    <p
+      data-slot='tile-number'
+      data-size={size}
+      data-aside-only={asideOnly || undefined}
+      className={cn('tabular-nums', className)}
+    >
+      {children}
+      {unit === undefined ? null : <small>{unit}</small>}
+    </p>
+  );
+}
+
+export function TileCaption({ children }: { readonly children: ReactNode }) {
+  return <p data-slot='tile-caption'>{children}</p>;
+}
+
+/**
+ * 그림 자리다. 숫자와 설명을 뺀 남은 높이를 모두 쓰고 그림은 바닥에 붙는다. 안의 그림은 `cqw`·`cqh`나 SVG `viewBox`로 이 자리에 맞춘다 — JS로 재서
+ * 자르지 않는다. 읽기 도구에는 숫자와 설명이 이미 말한 것이라 숨기지 않고, 그림이 뜻을 더하면 부르는 쪽이 이름을 단다.
+ */
+export function TileFigure({
+  className,
+  children
+}: {
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div data-slot='tile-figure' className={className}>
+      {children}
+    </div>
+  );
+}
+
+/** 그림의 범례다. `head`는 제목 줄 오른쪽 끝(그림이 칸 폭을 다 쓰는 선 그림), 없으면 놓인 자리에 선다. 좁은 칸의 `head`는 설명 아래로 내려온다. */
+export function TileLegend({
+  place = 'inline',
+  children
+}: {
+  readonly place?: 'inline' | 'head';
+  readonly children: ReactNode;
+}) {
+  return (
+    <p data-slot='tile-legend' data-place={place}>
+      {children}
+    </p>
+  );
+}
+
+/** 범례 한 이름이다. 표지의 색과 모양은 `className`으로 준다(`bg-tile-mark`, 점이면 `rounded-full`). */
+export function LegendMark({
+  className,
+  tone,
+  children
+}: {
+  readonly className: string;
+  /** 표지가 칸과 다른 뜻 색일 때 준다. */
+  readonly tone?: TileTone;
+  readonly children: ReactNode;
+}) {
+  return (
+    <span data-slot='legend-mark'>
+      <span aria-hidden data-tile-tone={tone} className={cn('size-2.5 rounded-badge', className)} />
+      {children}
+    </span>
+  );
+}
+
+/** 그림 자리에 서는 목록이다. `li`를 넉넉히 넘기면 자리에 다 들어가는 줄까지만 보인다. */
+export function TileList({
+  className,
+  children
+}: {
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <ul data-slot='tile-list' className={className}>
+      {children}
+    </ul>
+  );
+}
