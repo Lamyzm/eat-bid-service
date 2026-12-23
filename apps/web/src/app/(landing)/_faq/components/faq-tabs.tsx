@@ -1,5 +1,5 @@
 /**
- * @module 책임: 자주 묻는 질문 묶음 탭의 고름 상태와 키보드 이동(위·아래 화살표, Home·End)을 소유한다. 시안 L1의 탭 동작을 그대로 옮긴 것이고,
+ * @module 책임: 자주 묻는 질문 묶음 탭의 고름 상태와 키보드 이동(화살표, Home·End)을 소유한다. 시안 L1의 탭 동작을 그대로 옮긴 것이고,
  * 묶음 이름과 접는 목록은 `faq-section.tsx`가 넘긴다.
  */
 'use client';
@@ -13,21 +13,30 @@ export type FaqGroup = {
   readonly panel: ReactNode;
 };
 
+/** 묶음 이름은 넓은 창에서 세로로, 좁은 창에서 가로로 선다(`landing-narrow.css`). 어느 쪽이든 보이는 방향의 화살표로 옮겨 가게 둘 다 받는다.
+ * 서버에서 그릴 때는 창 폭을 모르므로 `aria-orientation`은 PC 배치인 세로로 둔다. */
+function targetOf(key: string, index: number, count: number): number | null {
+  switch (key) {
+    case 'ArrowDown':
+    case 'ArrowRight':
+      return (index + 1) % count;
+    case 'ArrowUp':
+    case 'ArrowLeft':
+      return (index + count - 1) % count;
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
 export function FaqTabs({ groups }: { readonly groups: readonly FaqGroup[] }) {
   const [picked, setPicked] = useState(groups[0]?.id);
 
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = groups.length - 1;
-    const target =
-      event.key === 'ArrowDown'
-        ? (index + 1) % groups.length
-        : event.key === 'ArrowUp'
-          ? (index + last) % groups.length
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : null;
+    const target = targetOf(event.key, index, groups.length);
     if (target === null) return;
     event.preventDefault();
     const next = groups[target]!;

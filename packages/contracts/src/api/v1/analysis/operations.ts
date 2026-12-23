@@ -3,16 +3,22 @@ import { z } from "zod";
 
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation } from "../../operation";
-import { analysisConditionOptionsV1ResponseSchema } from "./condition-options.response";
+import {
+  analysisItemOptionsV1ResponseSchema,
+  analysisOrganizationOptionsV1ResponseSchema,
+  analysisRegionOptionsV1ResponseSchema,
+} from "./condition-options.response";
 import { analysisTimeSeriesV1ResponseSchema } from "./find-analysis-time-series.response";
 import { analysisHistoryV1ResponseSchema } from "./find-analysis-history.response";
 import { analysisDistributionV1ResponseSchema } from "./find-analysis-distribution.response";
 import { analysisMonthlyV1ResponseSchema } from "./find-analysis-monthly.response";
 import {
-  analysisConditionOptionsQuerySchema,
   analysisDistributionQuerySchema,
   analysisHistoryQuerySchema,
+  analysisItemOptionsQuerySchema,
   analysisMonthlyQuerySchema,
+  analysisOrganizationOptionsQuerySchema,
+  analysisRegionOptionsQuerySchema,
   analysisTimeSeriesQuerySchema,
 } from "./condition-query";
 
@@ -45,21 +51,74 @@ export const analysisV1Operations = {
       503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },
     },
   }),
-  findConditionOptions: defineOperation({
+  findRegionOptions: defineOperation({
     method: "get",
     versioning: { kind: "uri", prefix: "api", version: "1" },
-    route: { resource: "analysis", segments: ["condition-options"] },
-    operationId: "findAnalysisConditionOptions",
+    route: { resource: "analysis", segments: ["region-options"] },
+    operationId: "findAnalysisRegionOptions",
     implementationOwner: "server",
-    summary: "지금 조건에서 고를 수 있는 비교 지역·기관·품목과 그 건수를 조회한다."
-      + " 지역과 품목의 건수는 그 축 하나만 푼 집합에서 세므로 \"이것으로 바꾸면 몇 건이 되나\"를 말한다."
-      + " 기관은 고른 비교 지역 안에서만 세고 검색어로 좁힌다.",
+    summary: "지금 조건에서 고를 수 있는 비교 지역과 그 건수를 조회한다."
+      + " 건수는 지역 축 하나만 푼 집합에서 세므로 \"이 지역으로 바꾸면 몇 건이 되나\"를 말한다."
+      + " `sido`를 주면 그 시도 안의 시군구도 함께 센다.",
     tags: ["공고와 분석"],
     pathSchema: z.strictObject({}),
-    querySchema: analysisConditionOptionsQuerySchema,
+    querySchema: analysisRegionOptionsQuerySchema,
     bodySchema: z.undefined(),
     successResponses: {
-      200: { description: "조건 사전 조회 성공", schema: analysisConditionOptionsV1ResponseSchema },
+      200: { description: "지역 선택지 조회 성공", schema: analysisRegionOptionsV1ResponseSchema },
+    },
+    problemResponses: {
+      400: {
+        description: "query가 유효하지 않거나 비교 모집단과 지역 축의 짝, 기간 상한·순서, 명단 범위 순서를 어김",
+        schema: problemDetailsSchema,
+      },
+      ...unauthenticatedProblemResponse,
+      403: { description: "이 분석을 볼 수 있는 인가가 없음", schema: problemDetailsSchema },
+      404: { description: "요청한 기관·지역 코드값을 찾을 수 없음", schema: problemDetailsSchema },
+      500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
+      503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },
+    },
+  }),
+  findItemOptions: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "analysis", segments: ["item-options"] },
+    operationId: "findAnalysisItemOptions",
+    implementationOwner: "server",
+    summary: "지금 조건에서 고를 수 있는 품목과 그 건수를 조회한다."
+      + " 건수는 품목 축 하나만 푼 집합에서 세므로 \"이 품목으로 바꾸면 몇 건이 되나\"를 말하고, `전체 품목`의 건수를 함께 낸다.",
+    tags: ["공고와 분석"],
+    pathSchema: z.strictObject({}),
+    querySchema: analysisItemOptionsQuerySchema,
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "품목 선택지 조회 성공", schema: analysisItemOptionsV1ResponseSchema },
+    },
+    problemResponses: {
+      400: {
+        description: "query가 유효하지 않거나 비교 모집단과 지역 축의 짝, 기간 상한·순서, 명단 범위 순서를 어김",
+        schema: problemDetailsSchema,
+      },
+      ...unauthenticatedProblemResponse,
+      403: { description: "이 분석을 볼 수 있는 인가가 없음", schema: problemDetailsSchema },
+      404: { description: "요청한 기관·지역 코드값을 찾을 수 없음", schema: problemDetailsSchema },
+      500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
+      503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },
+    },
+  }),
+  findOrganizationOptions: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "analysis", segments: ["organization-options"] },
+    operationId: "findAnalysisOrganizationOptions",
+    implementationOwner: "server",
+    summary: "고른 비교 지역 안에서 회차가 있는 기관과 그 건수를 조회한다. 검색어로 좁히고, 상한을 넘으면 잘렸다고 말한다.",
+    tags: ["공고와 분석"],
+    pathSchema: z.strictObject({}),
+    querySchema: analysisOrganizationOptionsQuerySchema,
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "기관 선택지 조회 성공", schema: analysisOrganizationOptionsV1ResponseSchema },
     },
     problemResponses: {
       400: {
@@ -165,7 +224,9 @@ export const analysisV1Operations = {
 
 export const analysisV1OperationRegistry = createOperationRegistry([
   analysisV1Operations.findTimeSeries,
-  analysisV1Operations.findConditionOptions,
+  analysisV1Operations.findRegionOptions,
+  analysisV1Operations.findItemOptions,
+  analysisV1Operations.findOrganizationOptions,
   analysisV1Operations.findHistory,
   analysisV1Operations.findDistribution,
   analysisV1Operations.findMonthly,

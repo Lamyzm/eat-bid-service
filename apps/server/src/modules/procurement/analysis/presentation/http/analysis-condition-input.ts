@@ -1,6 +1,6 @@
 /**
  * @module 책임: 분석 조회들이 함께 받는 조건 query(기관·기간·비교 범위·하한율·명단·품목·기초금액)를 application 조건 입력으로 옮기는 한 규칙을
- * 소유한다 — 시간축·조건 사전·이력·분포·달마다 값이 같은 변환을 써야 같은 코호트를 말한다.
+ * 소유한다 — 시간축·조건 선택지·이력·분포·달마다 값이 같은 변환을 써야 같은 코호트를 말한다.
  */
 import type { AnalysisTimeSeriesQuery } from "@eatbid/contracts";
 import { bidRate, canonicalDecimal, krw } from "@eatbid/domain";

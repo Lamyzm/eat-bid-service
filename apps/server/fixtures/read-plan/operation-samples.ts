@@ -89,7 +89,10 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   previewRegionCoverage: (context) => ({ body: { codeValueIds: [id(context.samples.sigunguCodeValueId)] } }),
   // 공용 분석
   findAnalysisTimeSeries: (context) => ({ query: analysisQuery(context) }),
-  findAnalysisConditionOptions: (context) => ({ query: analysisQuery(context) }),
+  // 조건 막대의 판 셋이다(#1011). 지역 판은 시도를 펼친 꼴(시군구까지 센다)로 잰다.
+  findAnalysisRegionOptions: (context) => ({ query: { ...analysisQuery(context), sido: id(context.samples.sidoCodeValueId) } }),
+  findAnalysisItemOptions: (context) => ({ query: analysisQuery(context) }),
+  findAnalysisOrganizationOptions: (context) => ({ query: analysisQuery(context) }),
   findAnalysisHistory: (context) => ({ query: { ...analysisQuery(context), population: "comparison" } }),
   // 공고 상세 첫 화면의 꼴이다 — 기초금액 대비 축과 요약(가운데 값·기준보다 낮은 수)(#1245).
   findAnalysisDistribution: (context) => ({
