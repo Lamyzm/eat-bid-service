@@ -138,10 +138,10 @@ export function clockFace(view: ClockView, now: number): ClockFace {
     };
   return {
     main: `${relativeDay(next.day, today)} ${hourOf(next.openedAt)}시`,
-    // 다음 개찰일을 펼쳐 볼 수 있으면 그날 모든 공고를, 오늘 결과를 보는 중이면 그 시각 공고만 센다.
+    // 다음 개찰일을 펼쳐 볼 수 있으면 그날 모든 공고를, 오늘 결과를 보는 중이면 그 시각 공고만 센다. `내일 10시` 아래에 건수만 두면 10시의 건수로 읽힌다.
     sub:
       next.day === openingDay.day
-        ? formatCount(openingDay.auctionCount)
+        ? `모두 ${formatCount(openingDay.auctionCount)}`
         : `${timeText(next.openedAt)}에 ${formatCount(next.auctionCount)}`
   };
 }

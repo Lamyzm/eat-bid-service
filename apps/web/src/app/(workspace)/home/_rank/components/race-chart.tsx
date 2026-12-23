@@ -10,8 +10,10 @@ import type { RaceLine } from '../utils/present-race';
 const STROKE: Readonly<Record<RaceLine['role'], string>> = {
   picked: 'stroke-tile-ink stroke-5',
   mine: 'stroke-brand-strong stroke-[3.5]',
-  other: 'stroke-tile-mark stroke-[2.5] opacity-70'
+  other: 'stroke-tile-won stroke-[2.5] opacity-60'
 };
+/** 내 사업장이 이보다 많으면 선이 겹쳐 띠로 뭉치므로 가늘게 긋는다. */
+const FEW = 4;
 
 /** 달 단추 가운데와 선의 점이 같은 세로 줄에 선다. */
 function xOf(index: number, months: number): number {
@@ -31,6 +33,7 @@ export function RaceChart({
 }) {
   const at = (lines[0]?.heights.length ?? 1) - 1;
   const x = xOf(at, months);
+  const crowded = lines.filter((line) => line.role === 'mine').length > FEW;
   return (
     <div aria-hidden className='relative min-h-0 flex-1'>
       <div className='absolute inset-x-0 top-9 bottom-3'>
@@ -49,7 +52,8 @@ export function RaceChart({
               vectorEffect='non-scaling-stroke'
               className={cn(
                 'fill-none [stroke-linecap:round] [stroke-linejoin:round]',
-                STROKE[line.role]
+                STROKE[line.role],
+                crowded && line.role === 'mine' && 'stroke-2'
               )}
             />
           ))}

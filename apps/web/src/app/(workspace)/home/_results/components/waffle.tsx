@@ -9,6 +9,9 @@ import { cn } from '@/shared/lib/cn';
 import { WAFFLE_RATIOS, waffleGrid, type WaffleMark } from '../utils/waffle';
 import './results.css';
 
+/** 칸이 이보다 많으면 칸이 작아지므로 사이도 좁힌다. */
+const DENSE = 200;
+
 const MARK: Readonly<Record<WaffleMark | 'ghost', string>> = {
   won: 'bg-tile-won',
   above: 'bg-tile-mark',
@@ -16,11 +19,11 @@ const MARK: Readonly<Record<WaffleMark | 'ghost', string>> = {
   ghost: 'bg-tile-line'
 };
 
-/** 비율마다의 열과 줄 수를 CSS 변수로 싣는다(`--c4`·`--r4`는 4:1 자리의 것이다). */
+/** 비율마다의 열과 줄 수를 CSS 변수로 싣는다(`--c440`·`--r440`은 4.4:1 자리의 것이다). */
 function gridVariables(count: number): CSSProperties {
   return Object.fromEntries(
     WAFFLE_RATIOS.flatMap((ratio) => {
-      const { columns, rows } = waffleGrid(count, ratio);
+      const { columns, rows } = waffleGrid(count, ratio / 100);
       return [
         [`--c${ratio}`, columns],
         [`--r${ratio}`, rows]
@@ -32,7 +35,7 @@ function gridVariables(count: number): CSSProperties {
 export function Waffle({ marks }: { readonly marks: readonly (WaffleMark | 'ghost')[] }) {
   return (
     <div aria-hidden data-slot='waffle-area'>
-      <div data-slot='waffle' style={gridVariables(marks.length)}>
+      <div data-slot='waffle' data-dense={marks.length > DENSE} style={gridVariables(marks.length)}>
         {marks.map((mark, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- 칸은 몇 번째인지가 전부인 그림이다.
           <span key={index} className={cn('rounded-[18%]', MARK[mark])} />

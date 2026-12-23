@@ -82,7 +82,7 @@ describe('다음 개찰까지 칸의 말', () => {
     };
     expect(clockFace({ kind: 'opening-day', openingDay: tomorrow }, NOW)).toEqual({
       main: '내일 9시',
-      sub: '34건'
+      sub: '모두 34건'
     });
   });
 

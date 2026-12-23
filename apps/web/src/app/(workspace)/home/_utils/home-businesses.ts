@@ -10,7 +10,7 @@ export interface HomeBusiness {
   readonly businessId: string;
   /** eaT 명단에 적힌 온 이름이다. */
   readonly name: string;
-  /** 좁은 칸에 쓰는 이름이다(법인 꼴 앞머리를 뗐다). */
+  /** 좁은 칸에 쓰는 이름이다(앞뒤의 법인 꼴을 뗐다). */
   readonly shortName: string;
   /** eaT 명단에서 찾은 업체다. 등록했지만 아직 찾지 못한 사업장은 null이고 기록이 없다. */
   readonly supplierPartyId: string | null;

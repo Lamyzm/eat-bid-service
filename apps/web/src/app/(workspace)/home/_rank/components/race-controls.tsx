@@ -29,7 +29,7 @@ export function RaceControls({
             aria-label={monthTitle(month)}
             aria-pressed={index === race.at}
             className={cn(
-              'h-11 min-w-0 rounded-cta px-0 text-label font-bold tracking-tight max-sm:text-table',
+              'h-11 min-w-0 rounded-cta px-0 text-table font-bold tracking-tight',
               index === race.at
                 ? 'bg-tile-ink text-tile-ground hover:bg-tile-ink hover:text-tile-ground'
                 : 'bg-tile-track text-tile-ink hover:bg-tile-mark hover:text-tile-ink',
@@ -37,8 +37,10 @@ export function RaceControls({
             )}
             onClick={() => race.show(index)}
           >
-            {monthNumber(month)}
-            <span className='max-sm:hidden'>월</span>
+            <span>
+              {monthNumber(month)}
+              <span className='@max-sm/tile-side:hidden'>월</span>
+            </span>
           </Button>
         ))}
       </div>

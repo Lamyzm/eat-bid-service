@@ -16,24 +16,26 @@ import { NoticeName } from './notice-name';
 import { ResultTag } from './result-tag';
 import { ValueTrackLine } from './value-track';
 
-/** 이름과 값 한 짝이다. 값을 모르면 `–`이고 지어내지 않는다. */
+/** 이름과 값 한 짝이다. */
 function NamedValue({
   name,
-  rate,
-  format = formatValuePercent,
+  value,
   className
 }: {
   readonly name: ReactNode;
-  readonly rate: string | null;
-  /** eatbid 값은 eaT 칸 옆에 보이는 글과 같도록 셋째 자리에서 버린다. */
-  readonly format?: (rate: string) => string;
+  readonly value: string;
   readonly className: string;
 }) {
   return (
     <span className={className}>
-      {name} <b className='font-semibold tabular-nums'>{rate === null ? '–' : format(rate)}</b>
+      {name} <b className='font-semibold tabular-nums'>{value}</b>
     </span>
   );
+}
+
+/** 값을 모르면 `–`이고 지어내지 않는다. */
+function valueText(rate: string | null): string {
+  return rate === null ? '–' : formatValuePercent(rate);
 }
 
 export function OpenedNoticeRow({
@@ -61,26 +63,25 @@ export function OpenedNoticeRow({
           <NamedValue
             key={bid.businessId}
             name={businesses.length === 1 ? '내 값' : nameOf(bid.businessId)}
-            rate={bid.rate}
+            value={valueText(bid.rate)}
             className='text-brand-strong'
           />
         ))}
         {winner === null ? null : (
           <NamedValue
             name={<FirmName {...winner} />}
-            rate={notice.winningRate}
+            value={valueText(notice.winningRate)}
             className='text-caution'
           />
         )}
-        {notice.eatbidRates.map((rate) => (
+        {/* 사업장마다 eatbid 값이 다르면 이름은 한 번만 쓴다. */}
+        {notice.eatbidRates.length === 0 ? null : (
           <NamedValue
-            key={rate}
             name='eatbid'
-            rate={rate}
-            format={formatBidValuePercent}
+            value={notice.eatbidRates.map(formatBidValuePercent).join(', ')}
             className='text-eatbid'
           />
-        ))}
+        )}
       </p>
       {track === null ? null : <ValueTrackLine track={track} />}
     </li>

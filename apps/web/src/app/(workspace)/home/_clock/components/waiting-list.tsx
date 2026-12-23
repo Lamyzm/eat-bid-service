@@ -17,8 +17,12 @@ export function WaitingList({ notices }: { readonly notices: readonly WaitingNot
         {notices.map((notice) => (
           <li key={notice.auctionId} className='border-b border-line px-2.5 py-2.75 last:border-0'>
             <div className='flex items-baseline gap-2'>
-              <NoticeName auctionId={notice.auctionId} organization={notice.organization} />
-              <span className='shrink-0 text-label text-ink-3'>{waitingDetail(notice)}</span>
+              <NoticeName
+                auctionId={notice.auctionId}
+                organization={notice.organization}
+                className='shrink-0'
+              />
+              <span className='truncate text-label text-ink-3'>{waitingDetail(notice)}</span>
             </div>
             <ul className='mt-0.5 flex flex-wrap gap-x-3.5 text-label text-brand-strong'>
               {notice.bids.map(({ businessId, rate }) => (

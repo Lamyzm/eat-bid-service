@@ -9,8 +9,13 @@ describe('좁은 칸의 업체 이름', () => {
     expect(shortFirmName('㈜ 가나푸드')).toBe('가나푸드');
   });
 
-  test('이름 가운데나 뒤의 법인 꼴과 법인 꼴뿐인 이름은 그대로 둔다', () => {
-    expect(shortFirmName('가나푸드(주)')).toBe('가나푸드(주)');
+  test('이름 뒤에 붙은 법인 꼴도 뗀다', () => {
+    expect(shortFirmName('가나푸드(주)')).toBe('가나푸드');
+    expect(shortFirmName('농업회사법인 가나푸드 주식회사')).toBe('가나푸드');
+  });
+
+  test('이름 가운데의 법인 꼴과 법인 꼴뿐인 이름은 그대로 둔다', () => {
+    expect(shortFirmName('가나(주)푸드')).toBe('가나(주)푸드');
     expect(shortFirmName('주식회사')).toBe('주식회사');
   });
 });

@@ -8,6 +8,7 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import Link from 'next/link';
 
 import { buildWorkRoute } from '@/routing/work';
+import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
@@ -41,10 +42,10 @@ export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
           <TileActions>
             <Link
               href={buildWorkRoute({ areaIds: [] })}
-              className={buttonVariants({
-                size: 'sm',
-                className: 'bg-panel text-ink-1 hover:bg-press'
-              })}
+              className={cn(
+                buttonVariants({ size: 'sm' }),
+                'bg-panel text-ink-1 hover:bg-press hover:text-ink-1'
+              )}
             >
               넣을 공고 보기
             </Link>
@@ -79,10 +80,11 @@ export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
   }
 }
 
-/** 글이 길수록 작게 써서 고리 안에 든다(`18분`, `내일 9시`, `2시간 5분`). */
+/** 글이 길수록 작게 써서 고리 안에 들고 옆으로 누운 바늘에 닿지 않는다(`18분`, `내일 9시`, `2시간 36분`, `10시간 36분`). */
 function mainUnits(text: string): number {
   if (text.length <= 3) return 66;
-  return text.length <= 6 ? 54 : 46;
+  if (text.length <= 6) return 54;
+  return text.length <= 7 ? 42 : 38;
 }
 
 /** 숫자를 그림 안에 품은 모습이다. 칸이 옆으로 비켜 그림이 사라지면 큰 글이 대신 선다. */

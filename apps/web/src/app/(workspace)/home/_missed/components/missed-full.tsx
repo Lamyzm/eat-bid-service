@@ -74,5 +74,9 @@ export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
 }
 
 function HowCounted() {
-  return '다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 등수를 매겼어요';
+  return (
+    <span data-slot='how-counted'>
+      다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 등수를 매겼어요
+    </span>
+  );
 }
