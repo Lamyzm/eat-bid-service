@@ -37,6 +37,19 @@ export const INTAKE_LANE_MODES = [
   { lane: "results", source: "eat", mode: "poll-open" },
 ] as const satisfies readonly { readonly lane: IntakeLane; readonly source: string; readonly mode: string }[];
 
+/** 아침 정리 회차의 모드다. 갈래 판정에는 들지 않지만 화면 줄을 싣는 실제 회차라 오늘 수집 회차 띠와 `○○까지 반영`에는 든다. */
+export const RECONCILE_MODE = "daily-reconcile";
+
+/**
+ * 갈래마다 화면 줄을 싣는 회차의 모드다 — 판정 대응표에 정리 회차를 더한다. `○○까지 반영`(`visible-through`)이 활성 build가 담은 마지막 회차를
+ * 이 모드들에서 찾는다. 재처리(`replay`·`backfill`)는 수집 회차가 아니라 넣지 않는다 — 재처리로 build가 서도 이 시각은 앞으로 가지 않는다.
+ */
+const THROUGH_MODES: readonly { readonly lane: IntakeLane; readonly mode: string }[] = [
+  ...INTAKE_LANE_MODES.map((entry) => ({ lane: entry.lane, mode: entry.mode })),
+  { lane: "notices", mode: RECONCILE_MODE },
+  { lane: "results", mode: RECONCILE_MODE },
+];
+
 const laneModeValues = sql.join(
   INTAKE_LANE_MODES.map((entry) => sql`(${entry.lane}::text, ${entry.source}::text, ${entry.mode}::text)`),
   sql`, `,
@@ -49,8 +62,25 @@ const laneModeValues = sql.join(
  */
 export function intakeStatusQuery(asOf: Temporal.Instant): SQL {
   const now = instant(asOf);
+  const throughModes = sql.join(THROUGH_MODES.map((entry) => sql`(${entry.lane}::text, ${entry.mode}::text)`), sql`, `);
   return sql`
     with lane_mode(lane, source, mode) as (values ${laneModeValues}),
+    -- 활성 build가 담은 마지막 수집 회차다(화면 \`○○까지 반영\`, #1243). build를 계산하기 시작한 시각 앞에 발행을 끝낸 갈래 회차 가운데 가장 늦은
+    -- 것이다. build의 as_of는 촉발 회차의 계획 시각이라 그 회차 자신을 빼고, 활성화 시각은 계산 중에 끝난(build에 없는) 회차까지 넣는다. 다른
+    -- 갈래의 회차나 재처리로 build가 서도 이 갈래 회차가 멈췄으면 이 시각도 멈춘다.
+    visible_through as (
+      select lane_mart.lane, max(picked.ended_at) as through
+        from (values ('notices', 'open_auction_snapshot'), ('results', 'org_round_summary')) lane_mart(lane, mart_name)
+        join mart.build b on b.mart_name = lane_mart.mart_name and b.status = 'active'
+        join (values ${throughModes}) through_mode(lane, mode) on through_mode.lane = lane_mart.lane
+        cross join lateral (
+          select r.ended_at from ingest.run r
+           where r.mode = through_mode.mode and r.status = 'published'
+             and r.ended_at <= b.started_at and r.ended_at <= ${now}
+           order by r.ended_at desc nulls last limit 1
+        ) picked
+       group by lane_mart.lane
+    ),
     src as (
       select lm.lane, s.mode, s.judge_weekdays_only, s.judge_start_hour, s.judge_end_hour
         from lane_mode lm
@@ -106,7 +136,9 @@ export function intakeStatusQuery(asOf: Temporal.Instant): SQL {
            (select b.build_id::text from mart.build b where b.mart_name = 'open_auction_snapshot' and b.status = 'active')
              as open_auction_build_id,
            (select b.build_id::text from mart.build b where b.mart_name = 'org_round_summary' and b.status = 'active')
-             as round_summary_build_id
+             as round_summary_build_id,
+           (select ${utc(sql`visible_through.through`)} from visible_through where visible_through.lane = 'notices') as notices_through,
+           (select ${utc(sql`visible_through.through`)} from visible_through where visible_through.lane = 'results') as results_through
       from (values ('notices'), ('results')) l(lane)
       left join src on src.lane = l.lane
       left join mode_fact f on f.mode = src.mode

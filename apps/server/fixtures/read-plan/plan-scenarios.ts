@@ -825,6 +825,27 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader.ts",
+    name: "홈 전국 칸(최근 목록 거름·품목 수·낙찰 업체 순위·앞날 마지막 공고·개찰 예정 수)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleIntakeTodayReader(database);
+      const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
+      const notices = { kind: "notices" as const, buildId: (await reader.activeBuild("notices"))?.buildId ?? 1n, window, eligibilityAreaIds: null };
+      const resultBuild = (await reader.activeBuild("results"))?.buildId ?? 1n;
+      const results = { kind: "results" as const, buildId: resultBuild, window, eligibilityAreaIds: null };
+      // 홈 새 공고 펼침의 가장 무거운 꼴이다 — 품목(미표시 포함)과 찾기를 함께 건 최근 60줄.
+      await reader.page(notices, {
+        sidoId: null, runId: null, cursor: null, perRun: null, limit: 60,
+        filter: { items: ["육류"], itemUnknown: "include", searchText: "초등학교" },
+      });
+      await reader.itemCounts(notices);
+      await reader.lastArrivalBefore(notices);
+      await reader.page(results, { sidoId: null, runId: null, cursor: null, perRun: null, limit: 60 });
+      await reader.winners(results, 10);
+      await reader.openings({ buildId: resultBuild, from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
+    },
+  },
+  {
+    reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader.ts",
     name: "오늘 수집 참가제한지역 거름(내 지역 보기, 두 갈래의 회차 띠·시도별 건수·쪽)",
     run: async ({ database, samples }) => {
       const reader = new DrizzleIntakeTodayReader(database);

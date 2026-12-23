@@ -7513,10 +7513,26 @@
       "EatbidApiV1IntakeVisibleBuilds": {
         "additionalProperties": false,
         "properties": {
+          "noticesThrough": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
           "openAuctionBuildId": {
             "allOf": [
               {
                 "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "resultsThrough": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
               }
             ],
             "nullable": true
@@ -9825,6 +9841,142 @@
         "pattern": "^(?:(?:[0-9][0-9][2468][048]|[0-9][0-9][13579][26]|[0-9][0-9]0[48]|[02468][048]00|[13579][26]00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|(?:02)-(?:0[1-9]|1[0-9]|2[0-8])))T(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{0,8}[1-9])?(?:Z))$",
         "type": "string"
       },
+      "IntakeOpeningsMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "calculationVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lineage": {
+            "additionalProperties": false,
+            "properties": {
+              "buildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "calcVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "computedAt": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              },
+              "coverage": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MartCoverage"
+                  }
+                ],
+                "nullable": true
+              },
+              "regionScheme": {
+                "maxLength": 64,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "sourceReleaseId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SourceReleaseIdText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "buildId",
+              "sourceReleaseId",
+              "calcVersion",
+              "computedAt",
+              "coverage",
+              "regionScheme"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "asOf",
+          "lineage",
+          "calculationVersion"
+        ],
+        "type": "object"
+      },
+      "IntakeOpeningsV1Response": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "bySido": {
+                "$ref": "#/components/schemas/IntakeTodayBySido"
+              },
+              "day": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "kind": {
+                "enum": [
+                  "rows"
+                ],
+                "type": "string"
+              },
+              "meta": {
+                "$ref": "#/components/schemas/IntakeOpeningsMeta"
+              },
+              "today": {
+                "type": "boolean"
+              },
+              "total": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "kind",
+              "day",
+              "today",
+              "total",
+              "bySido",
+              "meta"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              "meta": {
+                "$ref": "#/components/schemas/IntakeOpeningsMeta"
+              }
+            },
+            "required": [
+              "kind",
+              "meta"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "IntakeRunId": {
         "description": "Canonical lowercase UUID text of the representative ingest run of one collection round.",
         "maxLength": 36,
@@ -9872,6 +10024,40 @@
           "scheme",
           "areaCount",
           "unobservedCount"
+        ],
+        "type": "object"
+      },
+      "IntakeTodayItemCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "item": {
+                  "$ref": "#/components/schemas/AuctionItemAtom"
+                }
+              },
+              "required": [
+                "item",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "minItems": 8,
+            "type": "array"
+          },
+          "unknownItemCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "items",
+          "unknownItemCount"
         ],
         "type": "object"
       },
@@ -10309,6 +10495,13 @@
               "bySido": {
                 "$ref": "#/components/schemas/IntakeTodayBySido"
               },
+              "itemCounts": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/IntakeTodayItemCounts"
+                  }
+                ]
+              },
               "kind": {
                 "enum": [
                   "notices"
@@ -10325,6 +10518,35 @@
                   }
                 ],
                 "nullable": true
+              },
+              "recent": {
+                "additionalProperties": false,
+                "properties": {
+                  "lastNoticeDay": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/KstDateText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "rows": {
+                    "items": {
+                      "$ref": "#/components/schemas/IntakeTodayNoticeRow"
+                    },
+                    "maxItems": 60,
+                    "type": "array"
+                  },
+                  "total": {
+                    "$ref": "#/components/schemas/NonNegativeCount"
+                  }
+                },
+                "required": [
+                  "total",
+                  "rows",
+                  "lastNoticeDay"
+                ],
+                "type": "object"
               },
               "rows": {
                 "items": {
@@ -10374,6 +10596,26 @@
                 ],
                 "nullable": true
               },
+              "recent": {
+                "additionalProperties": false,
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "$ref": "#/components/schemas/IntakeTodayResultRow"
+                    },
+                    "maxItems": 60,
+                    "type": "array"
+                  },
+                  "total": {
+                    "$ref": "#/components/schemas/NonNegativeCount"
+                  }
+                },
+                "required": [
+                  "total",
+                  "rows"
+                ],
+                "type": "object"
+              },
               "rows": {
                 "items": {
                   "$ref": "#/components/schemas/IntakeTodayResultRow"
@@ -10387,6 +10629,13 @@
                 },
                 "maxItems": 400,
                 "type": "array"
+              },
+              "winners": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/IntakeTodayWinners"
+                  }
+                ]
               }
             },
             "required": [
@@ -10399,6 +10648,56 @@
             ],
             "type": "object"
           }
+        ],
+        "type": "object"
+      },
+      "IntakeTodayWinners": {
+        "additionalProperties": false,
+        "properties": {
+          "awarded": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "results": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "top": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "auctionCount": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "name": {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "nullable": true,
+                  "type": "string"
+                },
+                "rank": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "supplierPartyId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              },
+              "required": [
+                "rank",
+                "supplierPartyId",
+                "name",
+                "auctionCount"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          }
+        },
+        "required": [
+          "results",
+          "awarded",
+          "top"
         ],
         "type": "object"
       },
@@ -24798,9 +25097,77 @@
         ]
       }
     },
+    "/api/v1/intake/openings": {
+      "get": {
+        "operationId": "getIntakeOpenings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeOpeningsV1Response"
+                }
+              }
+            },
+            "description": "개찰 예정 수 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스를 사용할 수 없음"
+          }
+        },
+        "summary": "오늘(KST) 개찰할 공고 수를 공고지역 시도별로 센다. 오늘 개찰이 없으면 14일 안의 다음 개찰일이다.",
+        "tags": [
+          "수집 표지"
+        ]
+      }
+    },
     "/api/v1/intake/status": {
       "get": {
         "operationId": "getIntakeStatus",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "visible-through"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -24811,6 +25178,16 @@
               }
             },
             "description": "수집 표지 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음(모르는 덧붙임 값)"
           },
           "401": {
             "content": {
@@ -24910,9 +25287,49 @@
             "in": "query",
             "name": "include",
             "schema": {
+              "items": {
+                "enum": [
+                  "item",
+                  "recent",
+                  "winners",
+                  "item-counts"
+                ],
+                "type": "string"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "items",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/AuctionItemAtom"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "itemUnknown",
+            "schema": {
               "enum": [
-                "item"
+                "include",
+                "only"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
               "type": "string"
             }
           }

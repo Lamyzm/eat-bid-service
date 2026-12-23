@@ -3,6 +3,8 @@
  *
  * 매핑은 좁히기만 한다. 금액·비율·시각이 계약 밖이면 추측해 메우지 않고 예외로 올려 503이 되게 한다(AGENTS 3).
  */
+import { AUCTION_ITEM_ATOMS } from "@eatbid/contracts";
+import type { Temporal } from "@eatbid/domain";
 import type { SQL } from "drizzle-orm";
 
 import { identifier, instantOf, rows } from "../../../account/infrastructure/drizzle/account-sql";
@@ -15,7 +17,9 @@ import {
   observedLabel,
 } from "../../../procurement/infrastructure/drizzle/postgres-row-values";
 import type {
+  IntakeOpeningsRecord,
   IntakeTodayCodeRecord,
+  IntakeTodayItemCountsRecord,
   IntakeTodayKind,
   IntakeTodayOverviewRecord,
   IntakeTodayPage,
@@ -23,7 +27,10 @@ import type {
   IntakeTodayReader,
   IntakeTodayRowRecord,
   IntakeTodayScope,
+  IntakeTodaySidoRecord,
+  IntakeTodayWinnersRecord,
 } from "../../application/intake-today-reader";
+import { intakeLastArrivalBeforeQuery, intakeOpeningsQuery, intakeTodayItemCountsQuery, intakeTodayWinnersQuery } from "./intake-national-sql";
 import { intakeTodayOverviewQuery, intakeTodayPageQuery } from "./intake-today-sql";
 
 export interface IntakeTodayDatabase {
@@ -71,7 +78,32 @@ type RowJson = Readonly<{
   item_label: string | null;
 }>;
 
-type PageRow = Readonly<{ cursor_found: boolean; rows: readonly RowJson[] }>;
+type PageRow = Readonly<{ cursor_found: boolean; total: number; rows: readonly RowJson[] }>;
+
+type SidoJson = Readonly<{ sido: CodeJson | null; shape_keys: readonly string[]; count: number }>;
+
+type WinnersRow = Readonly<{
+  results: number;
+  awarded: number;
+  top: readonly Readonly<{ rank: number; supplier_party_id: string; label: string | null; auction_count: number }>[];
+}>;
+
+type ItemCountsRow = Readonly<{ items: Readonly<Record<string, number>>; unknown_item_count: number }>;
+
+type OpeningsRow = Readonly<{ day_start: string | null; total: number; unknown_region_count: number; sidos: readonly SidoJson[] }>;
+
+/** 시도별 수 한 줄이다. 줄이 가리키는 시도 id는 FK라 코드가 늘 있다 — 없으면 원장이 깨진 것이라 메우지 않는다. */
+function sidoOf(entry: SidoJson): IntakeTodaySidoRecord {
+  const sido = codeOf(entry.sido);
+  if (sido === null) throw new TypeError("Today intake sido code is missing");
+  return { sido, shapeKeys: entry.shape_keys, count: entry.count };
+}
+
+function singleRow<Row>(result: unknown, label: string): Row {
+  const row = rows<Row>(result)[0];
+  if (row === undefined) throw new TypeError(`${label} returned no row`);
+  return row;
+}
 
 function codeOf(json: CodeJson | null): IntakeTodayCodeRecord | null {
   if (json === null) return null;
@@ -133,12 +165,7 @@ export class DrizzleIntakeTodayReader implements IntakeTodayReader {
         endedAt: instantOf(run.ended_at),
         count: run.count,
       })),
-      sidos: row.sidos.map((entry) => {
-        const sido = codeOf(entry.sido);
-        // 줄이 가리키는 시도 id는 FK라 코드가 늘 있다. 없으면 원장이 깨진 것이라 메우지 않는다.
-        if (sido === null) throw new TypeError("Today intake sido code is missing");
-        return { sido, shapeKeys: entry.shape_keys, count: entry.count };
-      }),
+      sidos: row.sidos.map(sidoOf),
       unknownRegionCount: row.unknown_region_count,
       sampleCount: row.sample_count,
       eligibility: row.eligibility === null
@@ -152,6 +179,41 @@ export class DrizzleIntakeTodayReader implements IntakeTodayReader {
     if (row === undefined) throw new TypeError("Today intake page returned no row");
     if (query.cursor !== null && !row.cursor_found) return { kind: "cursor-missing" };
     const found = row.rows.map((json) => rowOf(scope.kind, json));
-    return { kind: "rows", rows: found.slice(0, query.limit), hasMore: found.length > query.limit };
+    return { kind: "rows", rows: found.slice(0, query.limit), hasMore: found.length > query.limit, total: row.total };
+  }
+
+  async winners(scope: IntakeTodayScope & { readonly buildId: bigint }, limit: number): Promise<IntakeTodayWinnersRecord> {
+    const row = singleRow<WinnersRow>(await this.database.execute(intakeTodayWinnersQuery(scope, limit)), "Today intake winners");
+    return {
+      results: row.results,
+      awarded: row.awarded,
+      top: row.top.map((entry) => ({
+        rank: entry.rank,
+        supplierPartyId: identifier(entry.supplier_party_id),
+        label: observedLabel(entry.label),
+        auctionCount: entry.auction_count,
+      })),
+    };
+  }
+
+  async itemCounts(scope: IntakeTodayScope & { readonly buildId: bigint }): Promise<IntakeTodayItemCountsRecord> {
+    const row = singleRow<ItemCountsRow>(await this.database.execute(intakeTodayItemCountsQuery(scope)), "Today intake item counts");
+    // 원자 여덟 개를 늘 같은 순서로 싣는다. 원자 체계는 이 여덟 글자만 품으므로 다른 열쇠는 오지 않는다.
+    return { items: AUCTION_ITEM_ATOMS.map((item) => ({ item, count: row.items[item] ?? 0 })), unknownItemCount: row.unknown_item_count };
+  }
+
+  async lastArrivalBefore(scope: IntakeTodayScope & { readonly buildId: bigint }): Promise<Temporal.Instant | null> {
+    const row = singleRow<{ arrived_at: string | null }>(await this.database.execute(intakeLastArrivalBeforeQuery(scope)), "Today intake last arrival");
+    return optionalInstant(row.arrived_at);
+  }
+
+  async openings(input: { readonly buildId: bigint; readonly from: Temporal.Instant; readonly until: Temporal.Instant; readonly asOf: Temporal.Instant }): Promise<IntakeOpeningsRecord> {
+    const row = singleRow<OpeningsRow>(await this.database.execute(intakeOpeningsQuery(input)), "Intake openings");
+    return {
+      dayStart: optionalInstant(row.day_start),
+      total: row.total,
+      sidos: row.sidos.map(sidoOf),
+      unknownRegionCount: row.unknown_region_count,
+    };
   }
 }

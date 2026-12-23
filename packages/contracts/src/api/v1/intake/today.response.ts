@@ -11,6 +11,7 @@ import { instantTextSchema } from "../../../atoms/instant";
 import { codeReferenceSchema } from "../../../values/code-reference";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
 import { moneyWireSchema } from "../../../values/money";
+import { auctionItemAtomSchema, AUCTION_ITEM_ATOMS } from "../../../values/auction-item";
 import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
 import { sidoShapeKeySchema } from "../analysis/areas/area-national.response";
 
@@ -18,6 +19,10 @@ import { sidoShapeKeySchema } from "../analysis/areas/area-national.response";
 export const intakeTodayPageSize = 20;
 /** 기본 읽기에서 회차마다 싣는 줄 수다. 그 회차의 나머지는 `이 회차 N건`을 눌러 `runId`로 받는다(05 §5.5). */
 export const intakeTodayRunPreviewRows = 3;
+/** 최근 목록(`include=recent`)이 싣는 줄 수다. 홈 `방금 나온 결과`가 최근 60건을 보인다(#1243). */
+export const intakeTodayRecentRows = 60;
+/** 오늘 낙찰 업체 순위(`include=winners`)가 싣는 업체 수다. 홈 빈 상황의 `오늘 전국 낙찰 1위`가 여섯 곳을 보인다. */
+export const maxIntakeTodayWinners = 10;
 /** 하루 회차 상한이다. 평일 poll-open 10분 간격 72회 + poll-results 5분 간격 36회 + 정리 회차를 넉넉히 덮는다. */
 export const maxIntakeTodayRuns = 400;
 
@@ -156,6 +161,41 @@ export const intakeTodayMetaSchema = z.strictObject({
   eligibility: intakeTodayEligibilityFilterSchema.optional(),
 }).meta({ id: "IntakeTodayMeta" });
 
+/**
+ * 오늘 나온 결과 전체의 낙찰 업체 순위다(`include=winners`). 결과 줄의 `winner`와 같은 열(eaT 낙찰 결정의 업체)로 세므로, 오늘 결과 줄에서
+ * 업체마다 센 수와 같다. 하한 위 최저로 낙찰 업체를 추정하지 않는다 — 공개 칸은 관측된 결정만 쓴다(AGENTS 3).
+ *
+ * - `results`: 센 결과 줄 수(시도 거름 없음, 참가제한지역 거름을 보냈다면 통과한 줄)다. `meta.sampleCount`와 같다.
+ * - `awarded`: 그 가운데 낙찰 업체가 관측된 결과다.
+ * - `top`: 같은 수면 같은 순위(1, 2, 2, 4)이고, 같은 수 안에서는 이름순, 그다음 업체 id순이다. 업체는 숫자 id로 센다(AGENTS 2).
+ */
+export const intakeTodayWinnersSchema = z.strictObject({
+  results: nonNegativeCountSchema,
+  awarded: nonNegativeCountSchema,
+  top: z.array(z.strictObject({
+    rank: z.number().int().min(1),
+    supplierPartyId: positiveBigintTextSchema,
+    name: z.string().min(1).max(512).nullable(),
+    auctionCount: nonNegativeCountSchema,
+  })).max(maxIntakeTodayWinners),
+}).meta({ id: "IntakeTodayWinners" });
+
+/**
+ * 오늘 새 공고의 품목 원자별 수다(`include=item-counts`). 품목·이름·시도 거름과 상관없이 늘 오늘 전체로 센다(참가제한지역 거름을 보냈다면
+ * 통과한 줄). 한 공고가 원자 여럿에 걸리면 그 원자마다 세므로 합이 공고 수보다 클 수 있다. `items`는 원자 여덟 개를 늘 같은 순서로 싣고(0건
+ * 포함), 원자를 하나도 관측하지 못한 공고는 `unknownItemCount`다(화면 `품목 미표시`).
+ */
+export const intakeTodayItemCountsSchema = z.strictObject({
+  items: z.array(z.strictObject({ item: auctionItemAtomSchema, count: nonNegativeCountSchema })).length(AUCTION_ITEM_ATOMS.length),
+  unknownItemCount: nonNegativeCountSchema,
+}).meta({ id: "IntakeTodayItemCounts" });
+
+/**
+ * 최근 목록이다(`include=recent`). 회차 묶음 없이 받은 시각 늦은 순, 같은 시각이면 공고 id 큰 순 앞 `intakeTodayRecentRows`줄이다. `total`은
+ * 쪽 크기와 상관없이 거름(`sido`·`items`·`itemUnknown`·`q`)을 모두 통과한 오늘 줄 수다(화면 `축산 공고 N건`).
+ */
+const intakeTodayRecentBase = { total: nonNegativeCountSchema };
+
 const intakeTodayBaseResponseSchema = z.strictObject({
   // 회차 띠다. 이른 회차부터다(띠가 시간 축이다).
   runs: z.array(intakeTodayRunSchema).max(maxIntakeTodayRuns),
@@ -173,10 +213,25 @@ export const intakeTodayV1ResponseSchema = z.discriminatedUnion("kind", [
   intakeTodayBaseResponseSchema.safeExtend({
     kind: z.literal("notices"),
     rows: z.array(intakeTodayNoticeRowSchema).max(intakeTodayPageSize),
+    /**
+     * `lastNoticeDay`는 오늘 앞에서 새 공고가 마지막으로 들어온 KST 날이다(화면 `지난 금요일 뒤로 새 공고가 없어요`). 활성 열린 공고
+     * snapshot에 남은 공고의 처음 보인 날 가운데 오늘 앞의 가장 늦은 날이고, 없으면 null이다.
+     */
+    recent: z.strictObject({
+      ...intakeTodayRecentBase,
+      rows: z.array(intakeTodayNoticeRowSchema).max(intakeTodayRecentRows),
+      lastNoticeDay: kstDateTextSchema.nullable(),
+    }).optional(),
+    itemCounts: intakeTodayItemCountsSchema.optional(),
   }),
   intakeTodayBaseResponseSchema.safeExtend({
     kind: z.literal("results"),
     rows: z.array(intakeTodayResultRowSchema).max(intakeTodayPageSize),
+    recent: z.strictObject({
+      ...intakeTodayRecentBase,
+      rows: z.array(intakeTodayResultRowSchema).max(intakeTodayRecentRows),
+    }).optional(),
+    winners: intakeTodayWinnersSchema.optional(),
   }),
 ]).meta({ id: "IntakeTodayV1Response" });
 export type IntakeTodayV1Response = z.infer<typeof intakeTodayV1ResponseSchema>;

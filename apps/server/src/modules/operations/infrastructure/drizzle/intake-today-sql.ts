@@ -12,13 +12,12 @@ import { sql, type SQL } from "drizzle-orm";
 
 import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import { SIDO_SHAPE_SCHEME } from "../../../procurement/infrastructure/drizzle/area-market-national-queries";
+import { itemAtomCte, searchPredicate } from "../../../procurement/infrastructure/drizzle/open-auction-queries";
 import { organizationLabelSql, supplierPartyLabelSql } from "../../../procurement/infrastructure/drizzle/organization-label-sql";
-import type { IntakeTodayKind, IntakeTodayPageQuery, IntakeTodayScope } from "../../application/intake-today-reader";
-import { INTAKE_LANE_MODES } from "./intake-status-sql";
+import { textArrayLiteral } from "../../../../platform/database/sql-values";
+import type { IntakeTodayKind, IntakeTodayPageQuery, IntakeTodayRowFilter, IntakeTodayScope } from "../../application/intake-today-reader";
+import { INTAKE_LANE_MODES, RECONCILE_MODE } from "./intake-status-sql";
 import { dayRowCtes, eligibilityJson } from "./intake-today-day-rows-sql";
-
-/** 아침 정리 회차의 모드다. 수집 표지 갈래에는 들지 않지만(한 회차가 수 시간이라 늦음 판정을 흔든다) 오늘 줄을 싣는 실제 회차라 여기에는 든다. */
-const RECONCILE_MODE = "daily-reconcile";
 
 /**
  * 갈래마다 줄을 싣는 회차의 모드다. 정기 수집 모드는 수집 표지의 대응표(`INTAKE_LANE_MODES`, #949 전까지 서버 상수) 그대로이고 정리 회차를
@@ -43,7 +42,7 @@ function utc(column: SQL): SQL {
 }
 
 /** 코드 참조 한 건(JSON)이다. 라벨은 그 코드의 가장 나중 관측이다. 코드가 없으면 null이다. */
-function codeJson(codeValueId: SQL): SQL {
+export function codeJson(codeValueId: SQL): SQL {
   return sql`(
     select json_build_object(
              'code_value_id', code.code_value_id::text,
@@ -62,7 +61,7 @@ function codeJson(codeValueId: SQL): SQL {
  * 시도 코드의 도형 키다. 도형 대응은 `core.code_mapping`의 검토된 매핑만 소유하고 여기서 지어내지 않는다(ADR 0121 결정 3, AGENTS 6). 공고지역
  * 시도 코드에 매핑이 없으면 빈 배열이고 그 시도는 지도에서 빠지고 목록에는 남는다.
  */
-function shapeKeysJson(codeValueId: SQL, asOf: Temporal.Instant): SQL {
+export function shapeKeysJson(codeValueId: SQL, asOf: Temporal.Instant): SQL {
   return sql`(
     select coalesce(json_agg(shape.code order by shape.code), '[]'::json)
       from core.code_mapping mapping
@@ -187,6 +186,40 @@ function detailColumns(kind: IntakeTodayKind, buildId: bigint): SQL {
     ) detail`;
 }
 
+/** 품목 원자가 하나라도 붙은 공고인가다. 원자 다리표는 열린 공고 목록·넣을 공고 품목 칸과 같은 `open_auction_snapshot_item`이다. */
+function anyItem(snapshotId: SQL, codes: readonly string[] | null): SQL {
+  const match = codes === null ? sql`true` : sql`item_atom.code = any(${textArrayLiteral(codes)}::text[])`;
+  return sql`exists (select 1 from mart.open_auction_snapshot_item bridge
+                       join item_atom on item_atom.code_value_id = bridge.item_code_value_id
+                      where bridge.open_auction_snapshot_id = ${snapshotId} and ${match})`;
+}
+
+/**
+ * 새 공고 최근 목록의 거름 술어다(#1243). 품목은 원자로만 거르고, 미표시(원자 없음)는 `include`면 고른 품목과 함께, `only`면 그것만이다. 찾기는
+ * 열린 공고 목록과 같은 술어(제목·기관 이름·공고번호에서 글자 찾기)를 그 공고의 최신 관측 행에 건다.
+ */
+function rowFilterPredicate(filter: IntakeTodayRowFilter | undefined): SQL {
+  if (filter === undefined) return sql`true`;
+  const snapshotId = sql`day_row.open_auction_snapshot_id`;
+  const unknown = sql`not ${anyItem(snapshotId, null)}`;
+  const item = filter.itemUnknown === "only"
+    ? unknown
+    : filter.items === null
+      ? sql`true`
+      : filter.itemUnknown === "include"
+        ? sql`(${anyItem(snapshotId, filter.items)} or ${unknown})`
+        : anyItem(snapshotId, filter.items);
+  const search = filter.searchText === null
+    ? sql`true`
+    : sql`exists (select 1 from mart.open_auction_snapshot searched
+                   where searched.open_auction_snapshot_id = ${snapshotId} and ${searchPredicate(sql`searched`, filter.searchText)})`;
+  return sql`(${item} and ${search})`;
+}
+
+function usesItemAtoms(filter: IntakeTodayRowFilter | undefined): boolean {
+  return filter !== undefined && (filter.items !== null || filter.itemUnknown !== null);
+}
+
 /**
  * 회차 묶음 쪽 하나다. 줄은 받은 시각 늦은 순, 같은 시각이면 공고 id 큰 순이고, 회차는 받은 시각에 대해 단조라 이 순서가 곧 회차 묶음 순
  * (최근 회차 먼저)이다. 기본 읽기는 회차마다 앞 `perRun`줄, `runId`가 있으면 그 회차 줄 전부다. 쪽 키는 같은 거름 안의 줄이어야 하고,
@@ -194,21 +227,23 @@ function detailColumns(kind: IntakeTodayKind, buildId: bigint): SQL {
  */
 export function intakeTodayPageQuery(scope: IntakeTodayScope & { readonly buildId: bigint }, query: IntakeTodayPageQuery): SQL {
   const sido = query.sidoId === null ? sql`true` : sql`day_row.sido_id = ${query.sidoId}::bigint`;
-  const chosen = query.runId === null
-    ? sql`ranked.rank_in_run <= ${query.perRun}`
-    : sql`ranked.run_id = ${query.runId}::text`;
+  // 최근 목록(`perRun` null)은 회차로 자르지 않는다 — 받은 시각 늦은 순 그대로다.
+  const chosen = query.runId !== null
+    ? sql`ranked.run_id = ${query.runId}::text`
+    : query.perRun === null ? sql`true` : sql`ranked.rank_in_run <= ${query.perRun}`;
+  const atoms = usesItemAtoms(query.filter) ? sql`${itemAtomCte()},` : sql``;
   const after = query.cursor === null
     ? sql`true`
     : sql`(chosen.arrived_at, chosen.auction_attempt_id) < (select cursor_key.arrived_at, cursor_key.auction_attempt_id from cursor_key)`;
   return sql`
-    with ${baseCtes(scope)},
+    with ${atoms} ${baseCtes(scope)},
     ranked as materialized (
       select day_row.auction_attempt_id, day_row.arrived_at, arrival_run.run_id,
              row_number() over (partition by arrival_run.run_id order by day_row.arrived_at desc, day_row.auction_attempt_id desc) as rank_in_run,
              count(*) over (partition by arrival_run.run_id)::integer as run_row_count,
              day_row.sido_id
         from day_row join arrival_run on arrival_run.arrived_at = day_row.arrived_at
-       where ${sido}
+       where ${sido} and ${rowFilterPredicate(query.filter)}
     ),
     chosen as (select * from ranked where ${chosen}),
     cursor_key as (select chosen.arrived_at, chosen.auction_attempt_id from chosen where chosen.auction_attempt_id = ${query.cursor}::bigint),
@@ -226,6 +261,7 @@ export function intakeTodayPageQuery(scope: IntakeTodayScope & { readonly buildI
         ${detailColumns(scope.kind, scope.buildId)}
     )
     select exists (select 1 from cursor_key) as cursor_found,
+           (select count(*)::integer from chosen) as total,
            coalesce((
              select json_agg(json_build_object(
                       'auction_attempt_id', page_detail.auction_attempt_id::text,
