@@ -16,6 +16,12 @@
       letter-spacing: -0.02em;
     }
   }
+  /* 아주 좁은 휴대폰(360)에서는 분모도 두 줄이 되어 막대가 선으로 눌린다. 펼친 칸이 같은 글을 보인다. */
+  @container tile (width < 8.25rem) and (height < 14rem) {
+    [data-slot='tile-caption']:has(> [data-slot='missed-period']) {
+      display: none;
+    }
+  }
   /* 금액 줄은 막대가 설 높이가 남을 때만 선다. */
   [data-slot='missed-amount'] {
     display: none;

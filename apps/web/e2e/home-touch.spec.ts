@@ -4,7 +4,8 @@
  */
 import { expect, test, type Locator } from '@playwright/test';
 
-import { frame, openHome, pickBusiness, sheet } from './support/home/home-page';
+import { frame, openHome, pickBusiness, settled, sheet, toggle } from './support/home/home-page';
+import { percent, sourceOf } from './support/home/recount';
 
 /** 누르는 것의 최소 높이다(screen-system §11). */
 const TOUCH = 32;
@@ -167,6 +168,75 @@ test('순위가 바뀌어 고른 업체가 상위 열 곳을 드나들어도 목
 });
 
 test.describe('그림', () => {
+  test('넓은 모니터에서 달력이 왼쪽 자리의 아래까지 찬다', async ({ page }) => {
+    await openHome(page, { search: '?open=results' });
+    const side = frame(page, 'results').locator('[data-slot="tile-side"]');
+    for (const width of [2560, 3440]) {
+      await page.setViewportSize({ width, height: 1305 });
+      await settled(page);
+      const { empty, height } = await side.evaluate((node) => {
+        const area = node.getBoundingClientRect();
+        const last = [...node.querySelectorAll('[data-slot="calendar-day"]')].at(-1)!;
+        const inner = area.bottom - parseFloat(getComputedStyle(node).paddingBottom);
+        return { empty: inner - last.getBoundingClientRect().bottom, height: area.height };
+      });
+      expect(empty, `${width}`).toBeLessThan(height * 0.1);
+    }
+  });
+
+  test('사업장 두 곳이 넣은 공고의 값 자에는 두 곳의 이름과 값이 모두 적힌다', async ({ page }) => {
+    await page.setViewportSize(LAPTOP);
+    await openHome(page, { search: '?open=missed' });
+    await expect(sheet(page)).toContainText('내 사업장 2곳');
+    const school = (await sheet(page).getByRole('heading').textContent())?.trim() ?? '';
+    const notice = sourceOf(10).find(
+      ({ school: name, day, bids }) => name === school && day === '2026-12-23' && bids.length === 2
+    )!;
+    // 이름은 표의 줄이 아니라 그림 위에서 읽혀야 한다. 표에는 값만 있고 이름이 없다.
+    for (const { rate } of notice.bids) {
+      const named = sheet(page).locator('p > span', { hasText: percent(rate) });
+      await expect(named).toBeVisible();
+      await expect(named).toHaveText(new RegExp(`^[가-힣]{3,} ?${percent(rate)}$`));
+    }
+  });
+
+  test('이번 달 칸은 새로고침하든 눌러 펼치든 자료 판이 빈 채로 보이는 순간이 없다', async ({
+    page
+  }) => {
+    await page.setViewportSize(LAPTOP);
+    // 그림마다 판을 본다. 머리는 섰는데 줄도 뼈대도 없으면 빈 판이다.
+    await page.addInitScript(() => {
+      const seen = { empty: 0, filled: 0 };
+      Object.assign(window, { sheetFrames: seen });
+      const look = () => {
+        const board = document.querySelector('[data-expanded] [data-slot="tile-sheet"]');
+        if (board?.querySelector('h3')?.textContent) {
+          if (board.querySelector('li, [data-slot="skeleton"]')) seen.filled += 1;
+          else seen.empty += 1;
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const frames = () =>
+      page.evaluate(
+        () => (window as unknown as { sheetFrames: { empty: number; filled: number } }).sheetFrames
+      );
+    await openHome(page, { search: '?open=results' });
+    await expect(sheet(page).getByRole('listitem').first()).toBeVisible();
+    expect(await frames()).toMatchObject({ empty: 0 });
+    await openHome(page);
+    for (let round = 0; round < 2; round += 1) {
+      await toggle(page, 'results').click();
+      await expect(sheet(page).getByRole('listitem').first()).toBeVisible();
+      await toggle(page, 'results').click();
+      await expect(page.locator('[data-expanded]')).toHaveCount(0);
+    }
+    const { empty, filled } = await frames();
+    expect(empty).toBe(0);
+    expect(filled).toBeGreaterThan(0);
+  });
+
   test('휴대폰의 놓쳤지만 칸은 달마다 건수를 한 줄에 쓴다', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await openHome(page);

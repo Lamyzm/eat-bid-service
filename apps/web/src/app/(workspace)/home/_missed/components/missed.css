@@ -4,6 +4,9 @@
   [data-slot='pair-bars'] {
     /* 막대 바로 위 숫자의 높이다. 숫자를 위로 옮기면 0이 되어 막대가 그 자리까지 자란다. */
     --pair-over: 1.125rem;
+    /* 쌓은 숫자 앞의 색 점과 간격이다. */
+    --pair-dot: 0.375rem;
+    --pair-dot-gap: 0.125rem;
     display: none;
     min-height: 0;
     max-height: 16rem;
@@ -12,7 +15,7 @@
     gap: 0.25rem;
   }
   /* 휴대폰에서 제목 아래 한 줄이 오른쪽 위 `✕` 밑으로 들어가지 않는다. */
-  @media (width < 40rem) {
+  @media (width < 640px) {
     [data-slot='counted-short'] {
       padding-right: 2.25rem;
     }
@@ -29,8 +32,9 @@
   [data-slot='how-counted'] {
     display: none;
   }
-  /* 휴대폰보다 낮은 창(크롬을 크게 확대한 노트북)에서는 표만 스크롤한다. */
-  @container tile-side (height < 16rem) {
+  /* 방식 다섯 줄과 긴 설명이 다 서려면 22rem이 있어야 한다. 그보다 낮은 자리(휴대폰, 크롬을 크게 확대한 노트북)에서는 긴 설명을 빼고, 그래도 모자라면 표만
+     스크롤한다. */
+  @container tile-side (height < 22rem) {
     [data-slot='method-table'] {
       min-height: 0;
       flex-shrink: 1;
@@ -49,13 +53,13 @@
       letter-spacing: -0.02em;
     }
   }
-  @container tile-side (height >= 16rem) {
+  @container tile-side (height >= 22rem) {
     [data-slot='how-counted'] {
       display: block;
     }
   }
   /* 방식 이름까지 한 줄에 들어가는 폭이다. */
-  @container tile-side (height >= 16rem) and (width >= 28.5rem) {
+  @container tile-side (height >= 22rem) and (width >= 28.5rem) {
     [data-slot='counted-short'] {
       display: none;
     }
@@ -63,7 +67,8 @@
       display: block;
     }
   }
-  @container tile-side (height >= 25rem) {
+  /* 18rem보다 좁으면 열두 달의 두 자리 숫자가 서로 닿아 막대를 그리지 않는다. */
+  @container tile-side (height >= 25rem) and (width >= 18rem) {
     [data-slot='pair-bars'] {
       display: flex;
     }
@@ -74,7 +79,8 @@
     justify-content: flex-end;
     gap: 0.375rem;
   }
-  @container tile-side (height >= 28.5rem) {
+  /* 방식 이름과 설명이 한 줄에 드는 폭이다. 그보다 좁으면 고른 방식의 설명만 막대 범례 옆에 남긴다. */
+  @container tile-side (height >= 28.5rem) and (width >= 22.5rem) {
     [data-slot='picked-note'] {
       display: none;
     }
@@ -87,10 +93,31 @@
       gap: 0.125rem;
     }
   }
+  /* 금액 열까지 서려면 25rem이, 방식마다의 설명도 함께 서려면 27rem이 있어야 한다. 모자라면 금액 열을 뺀다. 고른 방식의 금액은 위의 큰 숫자 옆에 있다. */
+  @container tile-side (width < 25rem) or ((width < 27rem) and (height >= 28.5rem)) {
+    [data-column='amount'] {
+      display: none;
+    }
+  }
   /* 막대 자리가 모자란 높이(노트북)다. 큰 숫자를 조금 줄여 막대에 준다. */
   @container tile-side (16rem <= height < 34rem) {
     [data-slot='missed-total'] [data-slot='tile-number'] {
       font-size: 3.25rem;
+    }
+  }
+  /* 확대한 노트북에서 폭까지 좁으면 숫자를 더 줄여 옆의 두 줄이 네 줄로 꺾이지 않게 한다. */
+  @container tile-side (height < 34rem) and (width < 17.5rem) {
+    [data-slot='missed-total'] [data-slot='tile-number'] {
+      font-size: 2.125rem;
+    }
+  }
+  /* 아주 낮은 창에서는 고른 공고의 날짜와 참여 수를 아래 표에만 둔다. 그래야 표에서 공고 한 줄이 온전히 보인다. */
+  [data-slot='picked-facts'] {
+    display: flex;
+  }
+  @media (width >= 640px) and (height < 352px) {
+    [data-slot='picked-facts'] {
+      display: none;
     }
   }
   /* 자리가 아주 높으면(넓은 모니터) 막대가 남은 높이를 다 써 아래가 비지 않는다. */
@@ -109,6 +136,17 @@
       [data-slot='pair-over'] {
         display: none;
       }
+    }
+  }
+  /* 열두 달이 이 폭에 서면 점이 옆 달 숫자에 닿는다. 점을 줄여 숫자 사이를 띄운다. */
+  @container tile-side (width < 20.5rem) {
+    [data-slot='pair-bars'] {
+      --pair-dot: 0.25rem;
+      --pair-dot-gap: 0.0625rem;
+    }
+    /* `10월11월12월`이 붙어 읽히지 않게 마지막 달부터 한 달 걸러 적는다. */
+    li:nth-last-child(even) > [data-slot='pair-month'] {
+      visibility: hidden;
     }
   }
   @container tile-side (width < 44rem) {

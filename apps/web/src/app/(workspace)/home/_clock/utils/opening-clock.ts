@@ -90,13 +90,13 @@ export function clockTitle(view: ClockView): string {
 }
 
 /** 펼쳤을 때의 제목이다. 하루의 공고 수를 함께 말한다. 확장을 연결하기 전의 하루에는 결과가 나온 공고만 있다. */
-export function clockFullTitle(view: ClockView, now: number): string {
+/** `counted`가 아니면(앞 사업장의 숫자를 들고 새 숫자를 기다리는 동안) 건수를 쓰지 않는다. 제목은 흐리게 보일 수 없어 앞 건수가 새 건수로 읽힌다. */
+export function clockFullTitle(view: ClockView, now: number, counted = true): string {
   if (!('openingDay' in view) || view.openingDay === null) return clockTitle(view);
   const { day, auctionCount } = view.openingDay;
   const when = relativeDay(day, kstDateTextOf(now));
-  return view.kind === 'results-only'
-    ? `${when} 나온 내 결과 ${formatCount(auctionCount)}`
-    : `${when} 내 공고 ${formatCount(auctionCount)}`;
+  const subject = view.kind === 'results-only' ? `${when} 나온 내 결과` : `${when} 내 공고`;
+  return counted ? `${subject} ${formatCount(auctionCount)}` : subject;
 }
 
 function hourOf(instant: string): number {

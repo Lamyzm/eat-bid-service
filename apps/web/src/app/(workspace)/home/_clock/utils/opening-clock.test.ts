@@ -123,6 +123,11 @@ describe('펼친 시계의 제목과 고리', () => {
     expect(clockFullTitle(view, at('2026-11-22T01:42:00Z'))).toBe('내일 내 공고 3건');
   });
 
+  test('앞 사업장의 숫자를 들고 기다리는 동안에는 건수를 쓰지 않는다', () => {
+    const view = { kind: 'opening-day', openingDay } as const;
+    expect(clockFullTitle(view, NOW, false)).toBe('오늘 내 공고');
+  });
+
   test('확장을 연결하지 않았으면 결과를 말한다', () => {
     const day = { ...openingDay, auctionCount: 1 };
     expect(clockFullTitle({ kind: 'results-only', openingDay: day }, NOW)).toBe(

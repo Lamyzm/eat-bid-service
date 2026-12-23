@@ -21,9 +21,6 @@ const CELL =
 /** 줄 안의 흐린 글이다. 투명도(`opacity`)로 흐리게 하면 그 글이 줄 전체를 덮은 단추 위로 올라와 눌러도 방식이 바뀌지 않는다. */
 const SOFT = 'text-table leading-tight text-current/85';
 
-/** 좁은 자리(휴대폰)에서는 금액 열을 뺀다. 고른 방식의 금액은 위의 큰 숫자 옆에 있다. */
-const WIDE_ONLY = '@max-sm/tile-side:hidden';
-
 export function MethodTable({
   rows,
   picked,
@@ -46,7 +43,7 @@ export function MethodTable({
             <TableHead scope='col' className={HEAD}>
               낙찰
             </TableHead>
-            <TableHead scope='col' className={cn(HEAD, WIDE_ONLY)}>
+            <TableHead scope='col' data-column='amount' className={HEAD}>
               낙찰 금액
             </TableHead>
             <TableHead
@@ -146,7 +143,9 @@ function MethodLine({
           <b className='text-subhead leading-none font-bold'>{won}</b>
         </span>
       </TableCell>
-      <TableCell className={cn(CELL, WIDE_ONLY)}>{amount}</TableCell>
+      <TableCell data-column='amount' className={CELL}>
+        {amount}
+      </TableCell>
       <TableCell className={CELL}>{wonMissed ?? '–'}</TableCell>
     </TableRow>
   );

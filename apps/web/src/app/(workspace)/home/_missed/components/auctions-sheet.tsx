@@ -77,7 +77,7 @@ function PickedAuction({
   };
   return (
     <div className='grid gap-2 tabular-nums'>
-      <p className='flex flex-wrap gap-x-3'>
+      <p data-slot='picked-facts' className='flex-wrap gap-x-3'>
         <span>{dayTitle(kstDateTextOf(instantMilliseconds(auction.openedAt)))}</span>
         {auction.bidderCount === null ? null : (
           <span>{formatCount(auction.bidderCount, '곳')} 참여</span>

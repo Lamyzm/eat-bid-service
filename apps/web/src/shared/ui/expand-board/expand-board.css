@@ -483,8 +483,8 @@
   }
 
   /* ── 설명과 자료 판이 좌우로 서는 창: 큰 창과, 크롬을 크게 확대한 노트북처럼 폭은 있고 높이가 모자란 창(#1179). 낮은 창을 위아래로 나누면 설명이 한두 줄만
-     남는다. 휴대폰 세로는 위 규칙대로 위아래다. ── */
-  @media (width >= 64rem), ((width >= 40rem) and (height < 32rem)) {
+     남는다. 휴대폰 세로는 위 규칙대로 위아래다. 경계는 크롬의 글꼴 크기 설정에 따라 움직이지 않게 px로 적는다(`breakpoints.css`). ── */
+  @media (width >= 1024px), ((width >= 640px) and (height < 576px)) {
     [data-slot='tile-full'] {
       grid-template: minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 6fr);
     }
@@ -511,10 +511,14 @@
     }
   }
   /* 그 가운데 낮은 창이다. 설명의 여백과 제목을 줄여 그림에 높이를 준다. 제목은 왼쪽 설명의 폭 안에 선다. */
-  @media (40rem <= width < 64rem) and (height < 32rem) {
+  @media (640px <= width < 1024px) and (height < 576px) {
     [data-slot='tile-side'] {
       --tile-side-end: 0.75rem;
       padding: 3.25rem 1.125rem var(--tile-side-end);
+    }
+    /* 제목이 여백보다 덜 줄어, 큰 창의 -1rem을 그대로 쓰면 제목과 4px 겹친다. */
+    [data-slot='tile-side-note'] {
+      margin-top: -0.75rem;
     }
     [data-slot='board-tile'][data-expanded] [data-slot='tile-title'] {
       top: 1rem;
@@ -593,9 +597,13 @@
       justify-content: center;
       padding: 0.875rem 1.125rem;
     }
-    [data-slot='expand-board']:has([data-expanded]) [data-slot='tile-title'] {
+    /* `+`를 숨긴 칸이라 제목이 그 자리까지 쓴다. 그래도 모자라면(폭 1024 언저리) 두 줄로 선다. */
+    [data-slot='expand-board']:has([data-expanded])
+      :not([data-expanded])
+      > [data-slot='tile-body']
+      > [data-slot='tile-title'] {
       flex: none;
-      -webkit-line-clamp: 1;
+      padding-right: 0;
       font-size: 0.875rem;
     }
     [data-slot='expand-board']:has([data-expanded]) [data-expanded] [data-slot='tile-title'] {

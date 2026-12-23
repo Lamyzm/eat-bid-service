@@ -92,6 +92,7 @@ test('공고를 더 불러오지 못하면 받은 줄을 둔 채 같은 자리�
     .click();
   await expect(sheet(page)).toContainText('공고를 더 불러오지 못했어요', GIVEN_UP);
   await expect(rows).toHaveCount(1 + valueMethodMissedPageSize);
+  await expect(sheet(page).getByRole('button', RETRY)).toBeInViewport({ ratio: 1 });
 
   restore();
   await sheet(page).getByRole('button', RETRY).click();

@@ -17,6 +17,7 @@ export function ClockTile() {
   const state = useHome();
   const home = state.kind === 'ready' ? state.value : null;
   const view = home === null ? null : clockView(home);
+  const refreshing = state.kind === 'ready' && state.refreshing;
   const openingDay = view !== null && 'openingDay' in view ? view.openingDay : null;
   return (
     <BoardTile
@@ -25,7 +26,7 @@ export function ClockTile() {
       fullTitle={
         home === null || view === null
           ? undefined
-          : clockFullTitle(view, instantMilliseconds(home.basis.asOf))
+          : clockFullTitle(view, instantMilliseconds(home.basis.asOf), !refreshing)
       }
       onIntent={ClockFull.preload}
       full={
@@ -34,7 +35,7 @@ export function ClockTile() {
             openingDay={openingDay}
             connected={view?.kind === 'opening-day'}
             asOf={home.basis.asOf}
-            refreshing={state.kind === 'ready' && state.refreshing}
+            refreshing={refreshing}
           />
         )
       }

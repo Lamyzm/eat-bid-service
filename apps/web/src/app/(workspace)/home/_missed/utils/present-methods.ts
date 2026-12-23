@@ -42,7 +42,7 @@ export interface MonthBar {
   readonly count: number;
   /** 가장 큰 달을 1로 본 높이다. */
   readonly share: number;
-  /** 한 달 걸러 적을 때 남는 달이다. 이번 달부터 거꾸로 센다. */
+  /** 한 달 걸러 적을 때 남는 달이다. 이번 달부터 거꾸로 세되, 가장 높은 달이 빠질 차례면 그 달을 남기고 양옆을 뺀다. */
   readonly everyOther: boolean;
   /** 둘만 적을 때 남는 달(가장 높은 달과 이번 달)이다. 둘이 두 달 안쪽이면 세 자리 수가 붙으므로 가장 높은 달만 남긴다. */
   readonly landmark: boolean;
@@ -59,7 +59,7 @@ export function missedMonthBars(wins: ReplayWins): readonly MonthBar[] {
     label: String(monthNumber(month)),
     count: figures.replayWonMissed,
     share: figures.replayWonMissed / most,
-    everyOther: (last - index) % 2 === 0,
+    everyOther: index === peak || ((last - index) % 2 === 0 && Math.abs(index - peak) > 1),
     landmark: index === peak || (index === last && last - peak > 2)
   }));
 }
