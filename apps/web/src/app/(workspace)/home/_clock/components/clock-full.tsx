@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
+import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import { hourSheet } from '../utils/hour-sheet';
 import { dialHours, firstHour, hourOfNow, type OpeningDay } from '../utils/opening-clock';
@@ -14,12 +15,14 @@ import { HourSheet } from './hour-sheet';
 export default function ClockFull({
   openingDay,
   connected,
-  asOf
+  asOf,
+  refreshing
 }: {
   readonly openingDay: OpeningDay;
   /** 크롬 확장을 연결했는가다. 연결하지 않은 계정은 개찰한 공고만 안다. */
   readonly connected: boolean;
   readonly asOf: string;
+  readonly refreshing: boolean;
 }) {
   const now = useServerNow(asOf, 'minute');
   const [picked, setPicked] = useState(() => firstHour(openingDay, now));
@@ -29,22 +32,24 @@ export default function ClockFull({
   if (hour === null) return null;
   return (
     <TileFull>
-      <TileSide
-        description={
-          connected
-            ? '바늘을 돌리면 그 시간의 공고가 나와요'
-            : '개찰 전 공고는 크롬 확장을 연결하면 나와요'
-        }
-      >
-        <HourDial
-          hours={hours}
-          hour={hour}
-          nowHour={hourOfNow(openingDay, now)}
-          onPick={setPicked}
-        />
-      </TileSide>
-      {/* 시간대를 바꾸면 목록을 맨 위부터 보인다. */}
-      <HourSheet key={hour} sheet={hourSheet(openingDay, hour, now)} asOf={asOf} />
+      <Refreshing active={refreshing}>
+        <TileSide
+          description={
+            connected
+              ? '바늘을 돌리면 그 시간의 공고가 나와요'
+              : '개찰 전 공고는 크롬 확장을 연결하면 나와요'
+          }
+        >
+          <HourDial
+            hours={hours}
+            hour={hour}
+            nowHour={hourOfNow(openingDay, now)}
+            onPick={setPicked}
+          />
+        </TileSide>
+        {/* 시간대를 바꾸면 목록을 맨 위부터 보인다. */}
+        <HourSheet key={hour} sheet={hourSheet(openingDay, hour, now)} asOf={asOf} />
+      </Refreshing>
     </TileFull>
   );
 }

@@ -11,14 +11,16 @@ export function MissedFace({ view }: { readonly view: MissedView }) {
     case 'no-business':
       return <EmptyMissed>사업장을 추가하면 나와요</EmptyMissed>;
     case 'no-entries':
-      return <EmptyMissed>넣은 공고가 개찰되면 견줘 봐요</EmptyMissed>;
+      return <EmptyMissed>넣은 공고가 개찰되면 비교해 볼 수 있어요</EmptyMissed>;
+    case 'no-values':
+      return <EmptyMissed>eatbid 값과 비교할 공고가 아직 없어요</EmptyMissed>;
     case 'counted': {
       const { figures } = view.wins;
       return (
         <>
           <TileNumber unit='건'>{groupDigits(figures.replayWonMissed)}</TileNumber>
           <TileCaption>
-            낙찰받지 못한 공고 {formatCount(figures.missed)} 중
+            최근 1년 낙찰받지 못한 공고 {formatCount(figures.missed)} 중
             <span className='hidden lg:block'>
               낙찰 금액 {formatEokWon(figures.replayAmountMissed.amount)}
             </span>

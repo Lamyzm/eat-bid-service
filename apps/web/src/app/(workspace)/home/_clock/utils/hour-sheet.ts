@@ -4,15 +4,10 @@
  */
 import type { MyHomeOpeningDayWire } from '@eatbid/contracts/api/v2/me';
 
-import {
-  instantMilliseconds,
-  kstDateDays,
-  kstDateTextOf,
-  kstTimeOf
-} from '@/shared/lib/instant-clock';
+import { instantMilliseconds, kstDateTextOf, kstTimeOf } from '@/shared/lib/instant-clock';
 import { formatCount } from '@/shared/lib/number-format';
 
-import { timeText } from '@/app/(workspace)/home/_utils/kst-text';
+import { relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
 import {
   byResultThenTime,
   openedNoticesOfHome,
@@ -51,14 +46,11 @@ function sheetNote(
 ): HourNote {
   const today = kstDateTextOf(now);
   if (openingDay.day > today) {
-    const tomorrow = kstDateDays(openingDay.day) - kstDateDays(today) === 1;
-    return {
-      kind: 'text',
-      text: tomorrow ? '내일 개찰해요' : `${Number(openingDay.day.slice(8))}일에 개찰해요`
-    };
+    return { kind: 'text', text: `${relativeDay(openingDay.day, today)} 개찰 예정이에요` };
   }
-  const pending = opened.some((notice) => notice.result === 'roster-pending');
-  if (waiting.length === 0 && !pending) {
+  const resulted = opened.filter((notice) => notice.result !== 'roster-pending').length;
+  const all = opened.length + waiting.length;
+  if (resulted === all) {
     const won = opened.filter((notice) => notice.result === 'won').length;
     return {
       kind: 'text',
@@ -66,7 +58,13 @@ function sheetNote(
     };
   }
   const before = waiting.filter((notice) => instantMilliseconds(notice.openedAt) > now);
-  if (before.length === 0) return { kind: 'text', text: '개찰은 끝났고 결과를 기다리고 있어요' };
+  if (before.length === 0) {
+    const text =
+      resulted === 0
+        ? '개찰은 끝났고 결과를 기다리고 있어요'
+        : `${formatCount(all)} 중 ${formatCount(resulted)} 결과가 나왔어요`;
+    return { kind: 'text', text };
+  }
   const next = nextOpening(openingDay, now);
   return before.some((notice) => notice.openedAt === next?.openedAt) && next !== null
     ? { kind: 'countdown', openedAt: next.openedAt }
@@ -113,9 +111,9 @@ export function waitingColumns(
   return [...known, ...[...entered].filter((businessId) => !known.includes(businessId))];
 }
 
-/** 학교 아래의 한 줄이다: `육류, 55곳`. 참여 수를 아직 못 봤으면 빼고, 품목을 모르면 지어내지 않는다. */
+/** 학교 아래의 한 줄이다: `육류, 55곳 참여`. 참여 수를 아직 못 봤으면 빼고, 품목을 모르면 지어내지 않는다. */
 export function waitingDetail({ itemLabel, bidderCount }: WaitingNotice): string {
   // 원천은 품목 여럿을 `농산물 , 수산물`처럼 띄운 쉼표로 잇는다.
   const item = itemLabel?.split(/\s*,\s*/u).join(', ') ?? '품목 미표시';
-  return bidderCount === null ? item : `${item}, ${formatCount(bidderCount, '곳')}`;
+  return bidderCount === null ? item : `${item}, ${formatCount(bidderCount, '곳')} 참여`;
 }

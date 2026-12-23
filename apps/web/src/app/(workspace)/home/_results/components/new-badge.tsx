@@ -1,10 +1,16 @@
-/** @module 책임: `새 결과 N건` 표지다. 글줄 높이 안에 들어가 나타나고 사라져도 아래가 움직이지 않는다. */
-import { formatCount } from '@/shared/lib/number-format';
+/** @module 책임: `새 결과 N건` 표지와, 자리가 좁은 달력에서 새 결과가 있는 날을 가리키는 점이다. 표지는 글줄 높이 안에 들어가 나타나고 사라져도 아래가 움직이지 않는다. */
+import { newCountText, type NewCount } from '../utils/new-results';
 
-export function NewBadge({ count }: { readonly count?: number }) {
+/** `news`가 없으면 줄 하나에 붙는 `새 결과`다. */
+export function NewBadge({ news = { count: null } }: { readonly news?: NewCount }) {
   return (
     <span className='-my-px ml-2 inline-block rounded-chip bg-brand-strong px-2 align-top text-table leading-5 font-bold tracking-normal text-panel tabular-nums'>
-      새 결과{count === undefined ? null : ` ${formatCount(count)}`}
+      {newCountText(news)}
     </span>
   );
+}
+
+/** 점의 뜻은 달력 위의 `새 결과 N건`이 말한다. */
+export function NewDot() {
+  return <span aria-hidden className='size-2 shrink-0 rounded-full bg-brand-strong' />;
 }

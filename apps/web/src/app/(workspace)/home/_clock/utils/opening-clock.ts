@@ -7,12 +7,20 @@ import type { MyHomeOpeningDayWire, MyHomeV2Response } from '@eatbid/contracts/a
 import { instantMilliseconds, kstDateTextOf, kstTimeOf } from '@/shared/lib/instant-clock';
 import { formatCount } from '@/shared/lib/number-format';
 
+import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
 import { leftMinutesText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
 
 export type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
 
 /** 시간대의 상태다. 모두 결과가 나왔거나, 개찰은 끝났고 결과를 기다리거나, 아직 개찰 전이다. */
 export type HourState = 'resulted' | 'awaiting' | 'before';
+
+/** 구슬의 모양이 뜻하는 것을 읽기 도구에 말한다. */
+export const HOUR_STATE_LABEL: Readonly<Record<HourState, string>> = {
+  resulted: '결과 나옴',
+  awaiting: '결과 나오기 전',
+  before: '개찰 전'
+};
 
 export interface DialHour {
   readonly hour: number;
@@ -23,13 +31,13 @@ export interface DialHour {
 /**
  * 칸의 갈래다. 갈래마다 제목과 할 일이 다르다.
  * - `no-business`: 등록한 사업장이 없다.
- * - `no-entries`: 넣은 공고가 없다.
- * - `results-only`: 크롬 확장을 연결하지 않아 개찰 전 공고를 모른다.
  * - `opening-day`: 오늘 또는 다음 개찰일에 내 공고가 있다.
+ * - `results-only`: 크롬 확장을 연결하지 않아 개찰 전 공고를 모른다.
+ * - `no-notices`: 보일 공고가 없다. 넣은 적이 없거나, 확장을 연결했는데 앞으로 개찰할 공고가 없다.
  */
 export type ClockView =
   | { readonly kind: 'no-business' }
-  | { readonly kind: 'no-entries' }
+  | { readonly kind: 'no-notices' }
   | { readonly kind: 'results-only'; readonly openingDay: OpeningDay | null }
   | { readonly kind: 'opening-day'; readonly openingDay: OpeningDay };
 
@@ -39,17 +47,16 @@ export function clockView(home: MyHomeV2Response): ClockView {
   const connected = home.businesses.some((business) => business.extensionConnectedAt !== null);
   if (openingDay !== null)
     return connected ? { kind: 'opening-day', openingDay } : { kind: 'results-only', openingDay };
-  const entered = home.thisMonth.kind === 'rows' || home.replayWins.kind === 'counted';
-  return !connected && entered
+  return !connected && hasEntered(home)
     ? { kind: 'results-only', openingDay: null }
-    : { kind: 'no-entries' };
+    : { kind: 'no-notices' };
 }
 
 export function clockTitle(view: ClockView): string {
   switch (view.kind) {
     case 'no-business':
       return '내 사업장';
-    case 'no-entries':
+    case 'no-notices':
       return '오늘 내 공고';
     case 'results-only':
       return '오늘 내 결과';
@@ -122,7 +129,7 @@ export interface ClockFace {
 }
 
 export function clockFace(view: ClockView, now: number): ClockFace {
-  if (view.kind === 'no-business' || view.kind === 'no-entries')
+  if (view.kind === 'no-business' || view.kind === 'no-notices')
     return { main: formatCount(0), sub: '넣은 공고' };
   if (view.kind === 'results-only')
     return { main: formatCount(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
@@ -131,18 +138,13 @@ export function clockFace(view: ClockView, now: number): ClockFace {
   if (next === null)
     return { main: '오늘은 끝', sub: `오늘 ${formatCount(openingDay.auctionCount)}` };
   const today = kstDateTextOf(now);
-  if (next.day === today)
-    return {
-      main: leftMinutesText(instantMilliseconds(next.openedAt) - now),
-      sub: `${timeText(next.openedAt)}에 ${formatCount(next.auctionCount)}`
-    };
   return {
-    main: `${relativeDay(next.day, today)} ${hourOf(next.openedAt)}시`,
-    // 다음 개찰일을 펼쳐 볼 수 있으면 그날 모든 공고를, 오늘 결과를 보는 중이면 그 시각 공고만 센다. `내일 10시` 아래에 건수만 두면 10시의 건수로 읽힌다.
-    sub:
-      next.day === openingDay.day
-        ? `모두 ${formatCount(openingDay.auctionCount)}`
-        : `${timeText(next.openedAt)}에 ${formatCount(next.auctionCount)}`
+    main:
+      next.day === today
+        ? leftMinutesText(instantMilliseconds(next.openedAt) - now)
+        : `${relativeDay(next.day, today)} ${hourOf(next.openedAt)}시`,
+    // 큰 글이 가리킨 그 시각의 공고만 센다. 그날 모두 몇 건인지는 펼친 제목이 말한다.
+    sub: `${timeText(next.openedAt)}에 ${formatCount(next.auctionCount)}`
   };
 }
 

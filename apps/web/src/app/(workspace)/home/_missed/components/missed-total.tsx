@@ -6,7 +6,7 @@ import type { ReplayFigures } from '../utils/present-methods';
 
 export function MissedTotal({ figures }: { readonly figures: ReplayFigures }) {
   return (
-    <div className='flex shrink-0 items-end gap-3.5'>
+    <div data-slot='missed-total' className='flex shrink-0 items-end gap-3.5'>
       <TileNumber unit='건'>{groupDigits(figures.replayWonMissed)}</TileNumber>
       <p className='pb-1 text-label'>
         <span className='block'>낙찰받지 못한 공고 {formatCount(figures.missed)} 중</span>

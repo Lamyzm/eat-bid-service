@@ -1,5 +1,5 @@
 /**
- * @module 책임: 시계 칸의 기본 모습 — 가운데 남은 시간(또는 건수)과 시간대 구슬 — 을 그린다. 사업장이 없으면 그 자리에서 사업자번호를 받고, 넣은 공고가
+ * @module 책임: 시계 칸의 기본 모습 — 가운데 남은 시간(또는 건수)과 시간대 구슬 — 을 그린다. 사업장이 없으면 그 자리에서 사업자번호를 받고, 보일 공고가
  * 없으면 넣을 공고로 보낸다.
  */
 'use client';
@@ -35,7 +35,7 @@ export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
           <BusinessForm />
         </TileActions>
       );
-    case 'no-entries':
+    case 'no-notices':
       return (
         <>
           <FaceDial face={face} hours={[]} hour={null} nowHour={null} />

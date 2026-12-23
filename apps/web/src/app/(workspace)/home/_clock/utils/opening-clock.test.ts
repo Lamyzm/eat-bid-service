@@ -3,12 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { instantMilliseconds } from '@/shared/lib/instant-clock';
 
-import {
-  homeResponse,
-  openedRow,
-  replayFigures,
-  waitingRow
-} from '@/app/(workspace)/home/__fixtures__/home';
+import { homeResponse, openedRow, waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import {
   clockFace,
   clockTitle,
@@ -72,7 +67,7 @@ describe('다음 개찰까지 칸의 말', () => {
     });
   });
 
-  test('다음 개찰이 내일이면 시까지만 쓰고 그날 공고를 모두 센다', () => {
+  test('다음 개찰이 내일이면 큰 글은 시까지만 쓰고 그 시각 공고를 센다', () => {
     const tomorrow: OpeningDay = {
       ...openingDay,
       day: '2026-11-24',
@@ -82,7 +77,7 @@ describe('다음 개찰까지 칸의 말', () => {
     };
     expect(clockFace({ kind: 'opening-day', openingDay: tomorrow }, NOW)).toEqual({
       main: '내일 9시',
-      sub: '모두 34건'
+      sub: '09:30에 5건'
     });
   });
 
@@ -155,25 +150,15 @@ describe('다음 개찰까지 칸의 갈래', () => {
     expect(clockFace(results, NOW)).toEqual({ main: '3건', sub: '오늘 나온 결과' });
   });
 
-  test('확장을 연결하지 않았고 오늘 결과가 없어도 지난 기록이 있으면 오늘 내 결과 0건이다', () => {
-    const quiet = clockView(
-      homeResponse({
-        businesses: disconnected,
-        replayWins: {
-          kind: 'counted',
-          fromMonth: '2025-12',
-          throughMonth: '2026-11',
-          figures: replayFigures({ compared: 3 }),
-          months: []
-        }
-      })
-    );
+  test('확장을 연결하지 않았고 오늘 결과가 없어도 넣은 적이 있으면 오늘 내 결과 0건이다', () => {
+    const quiet = clockView(homeResponse({ businesses: disconnected }));
     expect(quiet).toEqual({ kind: 'results-only', openingDay: null });
     expect(clockFace(quiet, NOW).main).toBe('0건');
   });
 
-  test('넣은 공고가 하나도 없으면 연결과 상관없이 오늘 내 공고 0건이다', () => {
-    expect(clockView(homeResponse({ businesses: disconnected })).kind).toBe('no-entries');
+  test('넣은 적이 없거나, 확장을 연결했는데 앞으로 개찰할 공고가 없으면 오늘 내 공고 0건이다', () => {
+    const never = [{ businessId: '1', linked: false, extensionConnectedAt: null }];
+    expect(clockView(homeResponse({ businesses: never })).kind).toBe('no-notices');
     const connected = clockView(homeResponse());
     expect(clockTitle(connected)).toBe('오늘 내 공고');
     expect(clockFace(connected, NOW)).toEqual({ main: '0건', sub: '넣은 공고' });

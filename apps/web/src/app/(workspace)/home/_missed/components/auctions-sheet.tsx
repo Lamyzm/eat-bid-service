@@ -17,7 +17,7 @@ import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import { organizationNameOf } from '@/app/(workspace)/home/_utils/notices';
 import type { MethodAuctions } from '../hooks/use-methods';
 import { METHOD_COPY } from '../utils/present-methods';
-import { valueGaps, valueGauge, wholeWon, type GaugeLabel } from '../utils/value-gauge';
+import { valueGaps, valueGauge, wholeWon, type NameOfTone } from '../utils/value-gauge';
 import { AuctionsTable } from './auctions-table';
 import { ValueGauge } from './value-gauge';
 
@@ -28,7 +28,7 @@ export function AuctionsSheet({ listed }: { readonly listed: MethodAuctions }) {
   const { name } = METHOD_COPY[listed.method];
   if (picked === undefined)
     return (
-      <TileSheet title={`${name} 값이면 낙찰인 공고`} description='해당하는 공고가 없어요'>
+      <TileSheet title={`${name} 값이면 낙찰인 공고`} description='조건에 맞는 공고가 없어요'>
         {null}
       </TileSheet>
     );
@@ -62,7 +62,7 @@ function PickedAuction({
   readonly methodName: string;
 }) {
   const { businesses, nameOf } = useHomeBusinesses();
-  const nameOfLabel = ({ tone, businessId }: GaugeLabel): string => {
+  const nameOfTone: NameOfTone = (tone, businessId) => {
     switch (tone) {
       case 'winning':
         return auction.winner === null ? '실제 낙찰' : `${firmNameOf(auction.winner.name)} 낙찰`;
@@ -88,7 +88,7 @@ function PickedAuction({
       </p>
       {/* 판 머리는 `✕` 자리만큼 오른쪽을 비운다. 자는 그 아래에 서므로 판 폭을 다 쓴다. */}
       <div className='grid gap-2 lg:-mr-10.5'>
-        <ValueGauge gauge={valueGauge(auction)} nameOf={nameOfLabel} />
+        <ValueGauge gauge={valueGauge(auction)} nameOf={nameOfTone} />
         <GapSentence auction={auction} />
       </div>
     </div>
@@ -102,11 +102,11 @@ function GapSentence({ auction }: { readonly auction: ValueMethodMissedAuctionWi
     <p className='text-ink-2'>
       {aboveFloor === null || belowWinning === null ? null : (
         <span className='max-lg:hidden'>
-          하한보다 <b className={strong}>{formatPercentPointGap(aboveFloor)}</b> 높고 실제
-          낙찰값보다 <b className={strong}>{formatPercentPointGap(belowWinning)}</b> 낮은 값,{' '}
+          하한보다 <b className={strong}>{formatPercentPointGap(aboveFloor)}</b> 높고 실제 낙찰
+          값보다 <b className={strong}>{formatPercentPointGap(belowWinning)}</b> 낮은 값,{' '}
         </span>
       )}
-      낙찰 금액 <b className={strong}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>
+      eatbid 금액 <b className={strong}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>
     </p>
   );
 }

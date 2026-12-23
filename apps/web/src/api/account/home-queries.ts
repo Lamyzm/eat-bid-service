@@ -2,7 +2,12 @@
  * @module 책임: 홈 펼침판 조회의 query key와 queryOptions를 계정 개인 하위 트리 아래에서 소유한다. RSC는 같은 key로 기본 칸의 첫 읽기를
  * 넘기고(`HydrationBoundary`), 브라우저는 사업장을 바꾸거나 칸을 펼칠 때 같은 key로 읽는다(#1179).
  */
-import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+  skipToken
+} from '@tanstack/react-query';
 import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
 
 import type { ContractRequest } from '../_transport/request-contract';
@@ -33,8 +38,16 @@ export const myHomeQueryKeys = {
   month: (scope: PrivateWorkspaceScope, businessIds: readonly string[], month: string) =>
     [...myHomeQueryKeys.root(scope), 'month', sorted(businessIds), month] as const,
   day: (scope: PrivateWorkspaceScope, businessIds: readonly string[], day: string) =>
-    [...myHomeQueryKeys.root(scope), 'day', sorted(businessIds), day] as const
+    [...myHomeQueryKeys.root(scope), 'day', sorted(businessIds), day] as const,
+  /** 이 브라우저가 새 결과를 확인했다고 저장한 시각이다. 서버에서 읽지 않으므로 홈을 다시 읽을 때(`root`) 함께 무효가 되지 않게 옆에 둔다. */
+  seen: (scope: PrivateWorkspaceScope) =>
+    [...accountQueryKeys.workspace(scope.principalId, scope.workspaceId), 'home-seen'] as const
 };
+
+/** 서버에서 읽지 않는다. 확인 저장이 끝날 때만 적히고, 홈을 떠나 버려져도 그때는 홈 응답이 저장한 시각을 준다. */
+export function myResultsSeenHere(scope: PrivateWorkspaceScope) {
+  return queryOptions<string>({ queryKey: myHomeQueryKeys.seen(scope), queryFn: skipToken });
+}
 
 export function createMyHomeQueries(request: ContractRequest) {
   return {

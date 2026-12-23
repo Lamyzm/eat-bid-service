@@ -1,6 +1,7 @@
 /**
- * @module 책임: 새 홈(`/home`)에서 주소의 사업장을 읽고 첫 읽기를 브라우저 캐시로 넘긴 뒤, 칸을 판에 놓는다. 칸 하나는 폴더 하나이고, 폴더를 지우면
- * 여기서 그 칸의 줄만 지운다(#1179).
+ * @module 책임: 새 홈(`/home`)에서 주소의 사업장을 읽고 첫 읽기를 브라우저 캐시로 넘긴 뒤, 칸을 판에 놓는다. 칸 하나는 폴더 하나다. 칸을 뺄 때는 폴더를 지우고
+ * 이 파일에서 그 칸의 import, 자리(`HomeTiles`), 뼈대, 칸을 놓은 줄을 지운다. 1위 업체 칸만 순위를 첫 읽기에 함께 부르므로 `load-home.ts`의 순위 읽기까지
+ * 지운다(#1179).
  */
 import { HydrationBoundary } from '@tanstack/react-query';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
@@ -29,13 +30,17 @@ import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
 
 import { ClockTile } from './_clock/components/clock-tile';
+import { CLOCK_TILE } from './_clock/utils/tile';
 import { HomeBoard } from './_components/home-board';
 import { HomeHeaderRow } from './_components/home-header-row';
 import { HomeProvider } from './_components/home-provider';
 import { HomeSkeleton, HomeTileSkeleton } from './_components/home-skeleton';
 import { MissedTile } from './_missed/components/missed-tile';
+import { MISSED_TILE } from './_missed/utils/tile';
 import { RankTile } from './_rank/components/rank-tile';
+import { RANK_TILE } from './_rank/utils/tile';
 import { ResultsTile } from './_results/components/results-tile';
+import { RESULTS_TILE } from './_results/utils/tile';
 import { homeSearchParsers } from './_utils/home-search';
 import { loadHome, type HomeFirstReads } from './load-home';
 
@@ -71,10 +76,10 @@ function HomeFallback() {
   return (
     <HomeSkeleton>
       <HomeTiles
-        clock={<HomeTileSkeleton title='다음 개찰까지' tone='blue' />}
-        results={<HomeTileSkeleton title='이번 달 낙찰' tone='grey' />}
-        missed={<HomeTileSkeleton title='놓쳤지만 eatbid면 낙찰' tone='teal' />}
-        rank={<HomeTileSkeleton title='낙찰 1위 업체' tone='amber' />}
+        clock={<HomeTileSkeleton {...CLOCK_TILE} />}
+        results={<HomeTileSkeleton {...RESULTS_TILE} />}
+        missed={<HomeTileSkeleton {...MISSED_TILE} />}
+        rank={<HomeTileSkeleton {...RANK_TILE} />}
       />
     </HomeSkeleton>
   );

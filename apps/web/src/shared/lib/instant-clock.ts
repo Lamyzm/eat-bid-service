@@ -56,6 +56,25 @@ export function instantMilliseconds(instant: string): number {
   );
 }
 
+/**
+ * 두 instant 글의 앞뒤다. 앞이 이르면 음수, 같으면 0이다. 발행 시각은 마이크로초까지 오므로 밀리초(`instantMilliseconds`)로 줄여 견주면 같은
+ * 밀리초에 나온 둘의 앞뒤를 놓친다. 초까지는 자리가 늘 같아 글로, 그 아래는 자리를 맞춰 글로 견준다. 큰 정수나 `Temporal`을 브라우저에 싣지 않는다.
+ */
+export function compareInstants(left: string, right: string): number {
+  const [a, b] = [instantDigits(left), instantDigits(right)];
+  if (a.toSecond !== b.toSecond) return a.toSecond < b.toSecond ? -1 : 1;
+  const places = Math.max(a.fraction.length, b.fraction.length);
+  const [x, y] = [a.fraction.padEnd(places, '0'), b.fraction.padEnd(places, '0')];
+  if (x === y) return 0;
+  return x < y ? -1 : 1;
+}
+
+function instantDigits(instant: string): { readonly toSecond: string; readonly fraction: string } {
+  const match = INSTANT.exec(instant);
+  if (match === null) throw new RangeError(`UTC instant 글이 아니다: ${instant}`);
+  return { toSecond: match.slice(1, 7).join(''), fraction: match[7] ?? '' };
+}
+
 /** 밀리초 시각의 KST 날짜 글 `11월 23일`이다. */
 export function kstMonthDayOf(milliseconds: number): string {
   const { month, day } = civilFromDays(Math.floor((milliseconds + KST_OFFSET) / DAY));

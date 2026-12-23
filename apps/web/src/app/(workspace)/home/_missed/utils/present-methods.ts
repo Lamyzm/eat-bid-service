@@ -11,21 +11,29 @@ import type { MyHomeReplayFiguresWire, MyHomeV2Response } from '@eatbid/contract
 
 import { formatCount, formatEokWon } from '@/shared/lib/number-format';
 
-import { monthNumber } from '@/app/(workspace)/home/_utils/kst-text';
+import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
+import { monthNumber, monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 
 export type ReplayFigures = MyHomeReplayFiguresWire;
 type ReplayWins = Extract<MyHomeV2Response['replayWins'], { kind: 'counted' }>;
 
+/**
+ * 칸의 갈래다. 갈래마다 할 말이 다르다.
+ * - `no-business`: 등록한 사업장이 없다.
+ * - `no-entries`: 넣은 공고가 없다.
+ * - `no-values`: 넣은 공고는 있지만 eatbid 값이 있던 공고가 없다. `0건`(견줘 보니 하나도 없다)과 다른 말이다.
+ * - `counted`: 견준 공고가 있다.
+ */
 export type MissedView =
   | { readonly kind: 'no-business' }
   | { readonly kind: 'no-entries' }
+  | { readonly kind: 'no-values' }
   | { readonly kind: 'counted'; readonly wins: ReplayWins };
 
 export function missedView(home: MyHomeV2Response): MissedView {
   if (home.businesses.length === 0) return { kind: 'no-business' };
-  return home.replayWins.kind === 'counted'
-    ? { kind: 'counted', wins: home.replayWins }
-    : { kind: 'no-entries' };
+  if (home.replayWins.kind === 'counted') return { kind: 'counted', wins: home.replayWins };
+  return { kind: hasEntered(home) ? 'no-values' : 'no-entries' };
 }
 
 export interface MonthBar {
@@ -59,6 +67,20 @@ export const METHOD_COPY: Readonly<Record<ValueMethod, MethodCopy>> = {
   b0: { name: 'eatbid B0', note: '지난 석 달 기록으로 정한 값' },
   v6: { name: 'eatbid V6', note: '금액과 참여 수로 나눠 정한 값' }
 };
+
+/** 펼친 칸의 숫자를 어디서 셌는지다. 값이 있던 공고가 방식마다 달라 고른 방식의 이름과 공고 수를 함께 쓴다. */
+export function countedFrom(
+  fromMonth: string,
+  method: ValueMethod,
+  { compared }: Pick<ReplayFigures, 'compared'>
+): { readonly full: string; readonly short: string } {
+  const since = `${monthTitle(fromMonth)}부터`;
+  const basis = `${formatCount(compared)} 기준이에요`;
+  return {
+    full: `${since} 내가 넣은 공고 중 ${METHOD_COPY[method].name} 값이 있는 ${basis}`,
+    short: `${since} 내가 넣은 공고 ${basis}`
+  };
+}
 
 export interface MethodRow extends MethodCopy {
   /** 내가 실제로 넣은 값의 줄은 고를 수 없어 null이다. */

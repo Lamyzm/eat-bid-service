@@ -12,8 +12,15 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
 import { useMethods, usePrepareMethod } from '../hooks/use-methods';
-import { figuresOf, methodRows, pairBars } from '../utils/present-methods';
+import {
+  countedFrom,
+  figuresOf,
+  methodRows,
+  pairBars,
+  type ReplayFigures
+} from '../utils/present-methods';
 import { AuctionsSheet } from './auctions-sheet';
 import { MethodTable, MethodTableSkeleton } from './method-table';
 import { MissedTotal } from './missed-total';
@@ -29,7 +36,11 @@ export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
     case 'pending':
       return (
         <TileFull>
-          <TileSide description={<HowCounted />}>
+          <TileSide
+            description={
+              <HowCounted from={wins.fromMonth} method={method} figures={wins.figures} />
+            }
+          >
             <MissedTotal figures={wins.figures} />
             <PairBars bars={pairBars(wins.months)} method={method} />
             <MethodTableSkeleton figures={wins.figures} />
@@ -42,7 +53,11 @@ export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
     case 'failed':
       return (
         <TileFull>
-          <TileSide description={<HowCounted />}>
+          <TileSide
+            description={
+              <HowCounted from={wins.fromMonth} method={method} figures={wins.figures} />
+            }
+          >
             <MissedTotal figures={wins.figures} />
             <PairBars bars={pairBars(wins.months)} method={method} />
           </TileSide>
@@ -56,27 +71,47 @@ export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
       const { figures, months } = figuresOf(response, method);
       return (
         <TileFull>
-          <TileSide description={<HowCounted />}>
-            <MissedTotal figures={figures} />
-            <PairBars bars={pairBars(months)} method={method} />
-            <MethodTable
-              rows={methodRows(response)}
-              picked={method}
-              onPick={setMethod}
-              onIntent={prepare}
-            />
-          </TileSide>
-          <AuctionsSheet key={listed.method} listed={listed} />
+          <Refreshing active={state.refreshing}>
+            <TileSide
+              description={
+                <HowCounted from={response.fromMonth} method={method} figures={figures} />
+              }
+            >
+              <MissedTotal figures={figures} />
+              <PairBars bars={pairBars(months)} method={method} />
+              <MethodTable
+                rows={methodRows(response)}
+                picked={method}
+                onPick={setMethod}
+                onIntent={prepare}
+              />
+            </TileSide>
+            <AuctionsSheet key={listed.method} listed={listed} />
+          </Refreshing>
         </TileFull>
       );
     }
   }
 }
 
-function HowCounted() {
+/** 어느 공고에서 셌는지는 늘 보인다. 방식 이름과 어떻게 셌는지는 자리가 넉넉할 때 함께 쓴다 — 낮은 자리(휴대폰)에서는 방식 표가 이름과 공고 수를 말한다. */
+function HowCounted({
+  from,
+  method,
+  figures
+}: {
+  readonly from: string;
+  readonly method: ValueMethod;
+  readonly figures: ReplayFigures;
+}) {
+  const { short, full } = countedFrom(from, method, figures);
   return (
-    <span data-slot='how-counted'>
-      다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 등수를 매겼어요
-    </span>
+    <>
+      <p data-slot='counted-short'>{short}</p>
+      <div data-slot='how-counted'>
+        <p>{full}</p>
+        <p>다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 등수를 다시 매겼어요</p>
+      </div>
+    </>
   );
 }

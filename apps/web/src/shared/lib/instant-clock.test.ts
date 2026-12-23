@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
 import {
+  compareInstants,
   instantMilliseconds,
   kstDateDays,
   kstDateTextOf,
@@ -26,6 +27,23 @@ describe('instant 글을 밀리초와 KST 날짜로 옮김', () => {
 
   test('모양이 틀린 글은 던진다', () => {
     expect(() => instantMilliseconds('2026-11-23 02:00')).toThrow();
+  });
+
+  test('두 시각의 앞뒤는 소수 자리 수가 달라도 Temporal과 같다', () => {
+    const texts = [
+      '2026-11-22T09:00:00Z',
+      '2026-11-22T09:00:00.000Z',
+      '2026-11-22T09:00:00.000001Z',
+      '2026-11-22T09:00:00.5Z',
+      '2026-11-22T09:00:00.499999Z',
+      '2026-11-22T09:00:00.05Z',
+      '2026-11-22T09:00:01Z',
+      '2025-12-31T23:59:59.999Z'
+    ];
+    for (const left of texts)
+      for (const right of texts)
+        expect(compareInstants(left, right)).toBe(Temporal.Instant.compare(left, right));
+    expect(() => compareInstants('2026-11-22T09:00:00Z', '2026-11-22')).toThrow();
   });
 
   test('KST 달 가운데는 그 달 첫날과 다음 달 첫날 자정의 가운데다', () => {

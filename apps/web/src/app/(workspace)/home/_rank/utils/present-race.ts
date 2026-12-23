@@ -83,13 +83,15 @@ export interface OwnRank {
   readonly count: number;
 }
 
-/** 내 사업장이 여럿이면 위 막대에 없는 곳만 앞 순위 셋까지 보인다. */
+/** 내 사업장이 이보다 많으면 위 막대에 없는 곳만 앞 순위 셋까지 먼저 보인다. */
 const OWN_ALL = 4;
-const OWN_SHOWN = 3;
+const OWN_FIRST = 3;
 
+/** 순위 차례다. */
 export interface OwnRanks {
-  readonly shown: readonly OwnRank[];
-  readonly hidden: number;
+  readonly first: readonly OwnRank[];
+  /** 더 보기를 누르면 이어서 보일 곳이다. */
+  readonly rest: readonly OwnRank[];
 }
 
 function byRank(left: OwnRank, right: OwnRank): number {
@@ -98,7 +100,10 @@ function byRank(left: OwnRank, right: OwnRank): number {
   return left.rank - right.rank;
 }
 
-/** 고른 달까지 내 사업장의 순위다. 그 달까지 낙찰이 없거나 eaT 명단에서 업체를 찾지 못한 사업장은 순위 없이 0건이다. */
+/**
+ * 고른 달까지 내 사업장의 순위다. 그 달까지 낙찰이 없거나 eaT 명단에서 업체를 찾지 못한 사업장은 순위 없이 0건이다. 사업장 목록(`listed`)에 없는 곳은
+ * 어느 업체인지 몰라 뺀다 — 목록을 못 읽은 동안 모두 0건이라고 말하지 않는다.
+ */
 export function ownRanks(
   cumulative: WinnerRankingCumulativeWire,
   monthIndex: number,
@@ -107,22 +112,25 @@ export function ownRanks(
 ): OwnRanks {
   const series = new Map(cumulative.series.map((entry) => [entry.supplierPartyId, entry]));
   const known = new Map(listed.map((business) => [business.businessId, business]));
-  const all = businesses.map(({ businessId }): OwnRank => {
+  const all = businesses.flatMap(({ businessId }): readonly OwnRank[] => {
     const business = known.get(businessId);
-    const party = business?.supplierPartyId ?? null;
-    const line = party === null ? undefined : series.get(party);
-    return {
-      businessId,
-      supplierPartyId: party,
-      name: business?.shortName ?? '사업장',
-      rank: line?.ranks[monthIndex] ?? null,
-      count: line?.counts[monthIndex] ?? 0
-    };
+    if (business === undefined) return [];
+    const { shortName: name, supplierPartyId } = business;
+    const line = supplierPartyId === null ? undefined : series.get(supplierPartyId);
+    return [
+      {
+        businessId,
+        supplierPartyId,
+        name,
+        rank: line?.ranks[monthIndex] ?? null,
+        count: line?.counts[monthIndex] ?? 0
+      }
+    ];
   });
-  if (all.length <= OWN_ALL) return { shown: all, hidden: 0 };
+  if (all.length <= OWN_ALL) return { first: all.toSorted(byRank), rest: [] };
   const ranked = new Set(cumulative.months[monthIndex]?.top.map((entry) => entry.supplierPartyId));
   const outside = all
     .filter((entry) => entry.supplierPartyId === null || !ranked.has(entry.supplierPartyId))
     .toSorted(byRank);
-  return { shown: outside.slice(0, OWN_SHOWN), hidden: Math.max(0, outside.length - OWN_SHOWN) };
+  return { first: outside.slice(0, OWN_FIRST), rest: outside.slice(OWN_FIRST) };
 }

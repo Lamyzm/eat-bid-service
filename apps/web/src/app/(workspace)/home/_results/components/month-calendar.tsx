@@ -1,4 +1,4 @@
-/** @module 책임: 한 달의 개찰 날을 달력으로 그리고 하루를 고르게 한다. 개찰이 없던 날은 테두리만 남고 눌리지 않는다. */
+/** @module 책임: 한 달의 개찰 날을 달력으로 그리고 하루를 고르게 한다. 새 결과가 있는 날에는 닫을 때까지 점을 찍는다. 개찰이 없던 날은 테두리만 남고 눌리지 않는다. */
 'use client';
 
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
@@ -7,37 +7,49 @@ import { Button } from '@/shared/ui/button';
 
 import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { CalendarDay, CalendarMonth } from '../utils/calendar';
-import { openedCount, type ResultFigures } from '../utils/month-results';
+import { figuresSummary, openedCount, type ResultFigures } from '../utils/month-results';
+import {
+  newCountText,
+  newResultsOfDay,
+  type NewCount,
+  type NewResults
+} from '../utils/new-results';
+import { NewDot } from './new-badge';
 import './results.css';
-
-/** 개찰이 없던 주는 낮게, 있던 주는 넉넉하게 선다. 자리가 모자라면 함께 줄어 달력이 넘치지 않는다. */
-const BUSY_ROW = 'minmax(0, 6.75rem)';
-const QUIET_ROW = 'minmax(0, 2.125rem)';
 
 export function MonthCalendar({
   calendar,
   loading,
   picked,
+  fresh,
   onPick
 }: {
   readonly calendar: CalendarMonth;
   readonly loading: boolean;
   readonly picked: string | null;
+  readonly fresh: NewResults | null;
   readonly onPick: (day: string) => void;
 }) {
-  // 읽는 동안에는 모든 주를 넉넉하게 둔다. 지난달은 거의 모든 주에 개찰이 있어, 다 읽은 뒤에도 줄이 움직이지 않는다.
-  const rows = calendar.weeks.map((week) => (loading || week.busy ? BUSY_ROW : QUIET_ROW));
+  // 개찰이 없던 주는 낮게 선다(높이는 `results.css`). 읽는 동안에는 모든 주를 넉넉하게 둔다 — 지난달은 거의 모든 주에 개찰이 있어, 다 읽은 뒤에도 줄이
+  // 움직이지 않는다.
+  const rows = calendar.weeks.map((week) =>
+    loading || week.busy ? 'var(--busy-row)' : 'var(--quiet-row)'
+  );
   return (
     <div
+      data-slot='month-calendar'
       aria-busy={loading}
-      className='grid min-h-0 flex-1 gap-1.5 lg:gap-1.75'
+      className='grid min-h-0 flex-1 gap-1 lg:gap-1.75'
       style={{
         gridTemplateColumns: `repeat(${calendar.heads.length}, minmax(0, 1fr))`,
-        gridTemplateRows: `1.25rem ${rows.join(' ')}`
+        gridTemplateRows: `var(--head-row) ${rows.join(' ')}`
       }}
     >
       {calendar.heads.map((head) => (
-        <span key={head} className='text-center text-table font-semibold text-tile-sub'>
+        <span
+          key={head}
+          className='text-center text-table leading-none font-semibold text-tile-sub'
+        >
           {head}
         </span>
       ))}
@@ -47,7 +59,13 @@ export function MonthCalendar({
             // oxlint-disable-next-line react/no-array-index-key -- 이 달이 아닌 빈칸은 자리 말고 이름이 없다.
             <span key={`${row}-${column}`} />
           ) : (
-            <DayCell key={entry.day} entry={entry} picked={entry.day === picked} onPick={onPick} />
+            <DayCell
+              key={entry.day}
+              entry={entry}
+              picked={entry.day === picked}
+              news={newResultsOfDay(fresh, entry.day)}
+              onPick={onPick}
+            />
           )
         )
       )}
@@ -55,53 +73,88 @@ export function MonthCalendar({
   );
 }
 
+/** 달력 단추를 읽어 줄 이름이다: `12월 3일 목요일 개찰 5건, 낙찰 2건, 새 결과 1건`. */
+function dayName(day: string, figures: ResultFigures | null, news: NewCount | null): string {
+  if (figures === null) return dayTitle(day);
+  const opened = openedCount(figures);
+  const parts = [
+    opened === 0
+      ? figuresSummary(figures)
+      : `개찰 ${formatCount(opened)}, 낙찰 ${formatCount(figures.won)}`,
+    ...(news === null ? [] : [newCountText(news)])
+  ];
+  return `${dayTitle(day)} ${parts.join(', ')}`;
+}
+
 function DayCell({
   entry: { day, date, figures },
   picked,
+  news,
   onPick
 }: {
   readonly entry: CalendarDay;
   readonly picked: boolean;
+  readonly news: NewCount | null;
   readonly onPick: (day: string) => void;
 }) {
-  const opened = figures === null ? 0 : openedCount(figures);
-  const name =
-    figures === null
-      ? dayTitle(day)
-      : `${dayTitle(day)} 개찰 ${formatCount(opened)}, 낙찰 ${formatCount(figures.won)}`;
   return (
     <Button
       data-slot='calendar-day'
       variant='ghost'
       interaction='quiet'
       aria-pressed={picked}
-      aria-label={name}
+      aria-label={dayName(day, figures, news)}
       disabled={figures === null}
       onClick={() => onPick(day)}
       className={cn(
-        'relative block h-auto w-auto min-w-0 border-0 bg-panel p-0 text-ink-1 tabular-nums hover:bg-panel hover:ring-2 hover:ring-tile-line hover:ring-inset focus-visible:ring-0 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:bg-transparent disabled:opacity-100 disabled:ring-1 disabled:ring-tile-line disabled:ring-inset',
+        'relative block h-auto w-auto min-w-0 border-0 bg-panel p-0 text-ink-1 tabular-nums hover:bg-panel hover:ring-2 hover:ring-tile-line hover:ring-inset focus-visible:ring-0 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-brand focus-visible:outline-solid disabled:bg-transparent disabled:opacity-100 disabled:ring-1 disabled:ring-tile-line disabled:ring-inset',
         picked && 'ring-3 ring-ink-1 ring-inset hover:ring-3 hover:ring-ink-1'
       )}
     >
       <span data-slot='calendar-day-body'>
         <span data-slot='calendar-day-date' className='font-semibold text-tile-sub'>
-          {date}
+          <span className='inline-flex items-center gap-1'>
+            {date}
+            {news === null ? null : (
+              <>
+                <NewDot />
+                <span data-slot='calendar-day-news' className='text-brand-strong'>
+                  {newCountText(news)}
+                </span>
+              </>
+            )}
+          </span>
           {figures === null || figures.won === 0 ? null : (
             <span data-slot='calendar-day-won' className='font-bold text-caution'>
               낙찰 {groupDigits(figures.won)}
             </span>
           )}
         </span>
-        {figures === null ? null : (
-          <>
-            <span data-slot='calendar-day-count' className='font-extrabold tracking-tight'>
-              {formatCount(opened)}
-            </span>
-            <ResultMix figures={figures} />
-          </>
-        )}
+        {figures === null ? null : <DayFigures figures={figures} />}
       </span>
     </Button>
+  );
+}
+
+/** 그날의 건수와 결과 비율이다. 결과가 정해진 공고가 하나도 없으면 넣은 공고 수를 흐리게 쓰고, 자리가 넉넉할 때 어떤 상태인지 글로 말한다. */
+function DayFigures({ figures }: { readonly figures: ResultFigures }) {
+  const opened = openedCount(figures);
+  return (
+    <>
+      <span
+        data-slot='calendar-day-count'
+        className={cn('font-extrabold tracking-tight', opened === 0 && 'text-ink-3')}
+      >
+        {formatCount(opened === 0 ? figures.entered : opened)}
+      </span>
+      {opened === 0 ? (
+        <span data-slot='calendar-day-state' className='truncate text-table font-medium text-ink-3'>
+          {figuresSummary(figures)}
+        </span>
+      ) : (
+        <ResultMix figures={figures} />
+      )}
+    </>
   );
 }
 

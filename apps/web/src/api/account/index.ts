@@ -64,7 +64,7 @@ export type {
 } from './my-results';
 export type { MyBidObservationsInput } from './find-my-bid-observations';
 export type { MyHomeRead, MyWinnerRankingRead } from './home';
-export { myHomeQueryKeys } from './home-queries';
+export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type {
   FilterCombinationCountsInput,

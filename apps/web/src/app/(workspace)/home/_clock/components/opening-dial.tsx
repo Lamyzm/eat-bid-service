@@ -27,6 +27,13 @@ const BEAD: Readonly<Record<HourState, string>> = {
 };
 const PICKED_BEAD = 'fill-tile-won stroke-tile-ground';
 
+/** 구슬 위 건수의 글자색이다. 결과가 나온 구슬은 바탕이 옅은 파랑이라 칸 바탕색으로는 흐려, 더 짙은 남색을 쓴다. */
+const COUNT_INK: Readonly<Record<HourState, string>> = {
+  resulted: 'text-[color-mix(in_srgb,var(--tile-ground)_50%,black)]',
+  awaiting: 'text-tile-ink',
+  before: 'text-tile-ground'
+};
+
 /** 그림 좌표로 `units`만큼 큰 글자다. 자리가 좁아지면 12px에서 멈춘다. */
 function textSize(units: number): string {
   const width = ((units / DIAL_VIEW.width) * 100).toFixed(2);
@@ -142,13 +149,7 @@ export function OpeningDial({ hours, hour, nowHour, children, ref }: OpeningDial
             key={entry.hour}
             {...dialPoint(dialAngle(entry.hour, range), RING_RADIUS)}
             units={entry.count > 9 ? 18 : 15}
-            className={cn(
-              entry.hour === hour
-                ? 'text-tile-on-won'
-                : entry.state === 'awaiting'
-                  ? 'text-tile-ink'
-                  : 'text-tile-ground'
-            )}
+            className={entry.hour === hour ? 'text-tile-on-won' : COUNT_INK[entry.state]}
           >
             {groupDigits(entry.count)}
           </DialText>

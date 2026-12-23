@@ -8,6 +8,7 @@ import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import { usePrepareRace, useRanking } from '../hooks/use-ranking';
 import { rankView } from '../utils/present-ranking';
+import { RANK_TILE } from '../utils/tile';
 import { RankFace } from './rank-face';
 
 const RankFull = lazyFull(() => import('./rank-full'));
@@ -19,10 +20,8 @@ export function RankTile() {
   const ranked = state.kind === 'ready' && rankView(state.value, nameOf).kind === 'ranked';
   return (
     <BoardTile
-      id='rank'
-      title='낙찰 1위 업체'
+      {...RANK_TILE}
       fullTitle='가장 많이 낙찰받은 업체'
-      tone='amber'
       onIntent={() => {
         RankFull.preload();
         if (ranked) prepare();

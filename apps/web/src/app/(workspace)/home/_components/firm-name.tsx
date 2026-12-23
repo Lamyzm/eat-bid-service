@@ -24,7 +24,8 @@ export function FirmName({
   return (
     <Link
       href={buildFirmRoute({ supplierPartyId })}
-      className='inline-flex items-center rounded-focus underline-offset-4 hover:underline'
+      // 글줄은 그대로 두고 누름 자리만 24px 이상으로 넓힌다.
+      className='relative inline-flex items-center rounded-focus underline-offset-4 after:absolute after:-inset-x-1 after:-top-0.5 after:-bottom-1.5 hover:underline'
     >
       {text}
       <Icons.chevronRight aria-hidden className='size-3.5 shrink-0' />

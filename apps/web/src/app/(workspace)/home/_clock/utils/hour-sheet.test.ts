@@ -89,18 +89,34 @@ describe('바늘이 가리킨 시간대의 자료', () => {
     expect(noteOf([openedRow({})], 10)).toEqual({ kind: 'text', text: '모두 결과가 나왔어요' });
   });
 
+  test('개찰한 공고 가운데 일부만 결과가 나왔으면 몇 건이 나왔는지 말한다', () => {
+    const at = '2026-11-23T01:00:00Z';
+    const rows = [
+      openedRow({ auctionId: '1', openedAt: at }),
+      openedRow({ auctionId: '2', openedAt: at, state: { result: 'roster-pending' } }),
+      waitingRow({ auctionId: '3', openedAt: at })
+    ];
+    expect(hourSheet(dayOf(rows, [10], null), 10, NOW).note).toEqual({
+      kind: 'text',
+      text: '3건 중 1건 결과가 나왔어요'
+    });
+  });
+
   test('다른 날 개찰이면 날짜로 말한다', () => {
     const rows = [waitingRow({ openedAt: '2026-11-24T00:00:00Z' })];
     const tomorrow = { ...dayOf(rows, [9], null), day: '2026-11-24', today: false };
-    expect(hourSheet(tomorrow, 9, NOW).note).toEqual({ kind: 'text', text: '내일 개찰해요' });
+    expect(hourSheet(tomorrow, 9, NOW).note).toEqual({
+      kind: 'text',
+      text: '내일 개찰 예정이에요'
+    });
     const later = { ...tomorrow, day: '2026-11-27' };
-    expect(hourSheet(later, 9, NOW).note).toEqual({ kind: 'text', text: '27일에 개찰해요' });
+    expect(hourSheet(later, 9, NOW).note).toEqual({ kind: 'text', text: '27일 개찰 예정이에요' });
   });
 
   test('품목 여럿은 쉼표를 붙여 쓰고, 모르는 품목과 투찰 업체 수는 지어내지 않는다', () => {
     const [notice] = notices(1);
     expect(waitingDetail({ ...notice!, itemLabel: '농산물 , 수산물', bidderCount: 44 })).toBe(
-      '농산물, 수산물, 44곳'
+      '농산물, 수산물, 44곳 참여'
     );
     expect(waitingDetail({ ...notice!, itemLabel: null, bidderCount: null })).toBe('품목 미표시');
   });

@@ -23,7 +23,12 @@ export interface MethodAuctions {
   readonly total: number;
   readonly auctions: readonly ValueMethodMissedAuctionWire[];
   /** 다음 쪽이 없으면 null이다. */
-  readonly more: { readonly load: () => void; readonly loading: boolean } | null;
+  readonly more: {
+    readonly load: () => void;
+    readonly loading: boolean;
+    /** 다음 쪽을 못 읽었다. 읽은 목록은 그대로 두고 단추 위에서 말한다. */
+    readonly failed: boolean;
+  } | null;
 }
 
 export interface MethodsValue {
@@ -55,7 +60,8 @@ export function useMethods(method: ValueMethod): ReadState<MethodsValue> {
       : { kind: 'pending' };
   return {
     kind: 'ready',
-    refreshing: query.isPlaceholderData,
+    // 방식만 바꾸는 동안에는 흐리지 않는다. 왼쪽 숫자는 네 방식이 한 응답에 있어 이미 맞고, 오른쪽 목록은 제목이 어느 방식인지 말한다.
+    refreshing: query.isPlaceholderData && read.method === method,
     value: {
       response: read.response,
       listed: {
@@ -63,7 +69,11 @@ export function useMethods(method: ValueMethod): ReadState<MethodsValue> {
         total: read.total,
         auctions: read.auctions,
         more: query.hasNextPage
-          ? { load: () => void query.fetchNextPage(), loading: query.isFetchingNextPage }
+          ? {
+              load: () => void query.fetchNextPage(),
+              loading: query.isFetchingNextPage,
+              failed: query.isFetchNextPageError
+            }
           : null
       }
     }

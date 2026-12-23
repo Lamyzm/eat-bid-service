@@ -119,6 +119,36 @@
     }
   }
 
+  /* 주마다의 높이다. 개찰이 있던 주는 넉넉하게, 없던 주는 낮게 서고 자리가 모자라면 함께 줄어 달력이 넘치지 않는다. 자리가 아주 높으면(넓은 모니터)
+     더 자라 달력 아래가 비지 않는다. */
+  [data-slot='month-calendar'] {
+    --head-row: 1rem;
+    --busy-row: minmax(0, 6.75rem);
+    --quiet-row: minmax(0, 2.125rem);
+  }
+  /* 낮은 자리(휴대폰의 여섯 주짜리 달, 크롬을 크게 확대한 노트북)에서도 날짜는 손가락으로 누를 높이를 지키고, 모자라면 달력만 스크롤한다. */
+  @container tile-side (height < 16rem) {
+    [data-slot='month-calendar'] {
+      --busy-row: minmax(1.5rem, 6.75rem);
+      --quiet-row: minmax(1.5rem, 2.125rem);
+      margin: -0.25rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 0.25rem;
+    }
+  }
+  @container tile-side (height >= 24rem) {
+    [data-slot='month-calendar'] {
+      --head-row: 1.25rem;
+    }
+  }
+  @container tile-side (height >= 42rem) {
+    [data-slot='month-calendar'] {
+      --busy-row: minmax(0, 16rem);
+      --quiet-row: minmax(0, 5rem);
+    }
+  }
+
   /* 달력의 한 칸이다. 넉넉하면 날짜 위·건수 아래로 쌓고, 낮으면(휴대폰, 낮은 노트북) 날짜와 건수를 한 줄에 둔다. 어느 쪽이든 둘 다 보인다. */
   [data-slot='calendar-day'] {
     container: calendar-day / size;
@@ -148,6 +178,39 @@
     flex: none;
     gap: 0.125rem;
     margin-top: 0.3125rem;
+  }
+  [data-slot='calendar-day-state'],
+  [data-slot='calendar-day-news'] {
+    display: none;
+  }
+  @container calendar-day (height >= 4.25rem) and (width >= 8rem) {
+    [data-slot='calendar-day-state'] {
+      display: block;
+      margin-top: 0.125rem;
+    }
+  }
+  @container calendar-day (height >= 8.5rem) and (width >= 8rem) {
+    [data-slot='calendar-day-body'] {
+      padding: 0.75rem 0.875rem 0.875rem;
+    }
+    [data-slot='calendar-day-date'] {
+      font-size: 1rem;
+    }
+    /* 날짜 줄에는 `낙찰 N`이 있어 새 결과 글은 그 아래 줄에 선다. */
+    [data-slot='calendar-day-news'] {
+      display: block;
+      position: absolute;
+      top: 2.25rem;
+      left: 0.875rem;
+      font-size: 0.875rem;
+    }
+    [data-slot='calendar-day-count'] {
+      font-size: 1.875rem;
+    }
+    [data-slot='calendar-day-mix'] {
+      height: 0.5rem;
+      margin-top: 0.5rem;
+    }
   }
   @container calendar-day (height < 4.25rem) {
     [data-slot='calendar-day-body'] {

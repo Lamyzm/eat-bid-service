@@ -7,22 +7,22 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
 import { resultsView } from '../utils/month-results';
+import { RESULTS_TILE } from '../utils/tile';
 import { ResultsFace } from './results-face';
 
 const ResultsFull = lazyFull(() => import('./results-full'));
 
 export function ResultsTile() {
   const state = useHome();
-  const home = state.kind === 'ready' ? state.value : null;
   return (
     <BoardTile
-      id='results'
-      title='이번 달 낙찰'
+      {...RESULTS_TILE}
       fullTitle='날짜별 내 결과'
-      tone='grey'
       onIntent={ResultsFull.preload}
       full={
-        home !== null && resultsView(home).kind === 'month' ? <ResultsFull home={home} /> : null
+        state.kind === 'ready' && resultsView(state.value).kind === 'month' ? (
+          <ResultsFull home={state.value} refreshing={state.refreshing} />
+        ) : null
       }
     >
       <ReadFace state={state}>{(value) => <ResultsFace home={value} />}</ReadFace>

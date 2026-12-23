@@ -7,6 +7,9 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { formatCount } from '@/shared/lib/number-format';
 
+import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
+import { RESULT_LABEL } from '@/app/(workspace)/home/_utils/notices';
+
 export type ResultFigures = MyResultDaysOfMonthWire['days'][number]['figures'];
 export type MonthDays = MyResultDaysOfMonthWire['days'];
 
@@ -36,24 +39,40 @@ export function resultsView(home: MyHomeV2Response): ResultsView {
   if (home.businesses.length === 0) return { kind: 'no-business' };
   if (home.thisMonth.kind === 'rows')
     return { kind: 'month', figures: home.thisMonth.figures, days: home.thisMonth.days };
-  if (home.replayWins.kind === 'counted') return { kind: 'month', figures: NO_FIGURES, days: [] };
-  return { kind: 'no-entries' };
+  return hasEntered(home)
+    ? { kind: 'month', figures: NO_FIGURES, days: [] }
+    : { kind: 'no-entries' };
 }
 
 /** `낙찰 1건, 하한 위 3건, 하한미달 6건`. 0건인 결과는 뺀다. */
 export function figuresSummary(figures: ResultFigures): string {
   const parts: readonly (readonly [string, number])[] = [
-    ['낙찰', figures.won],
-    ['하한 위', figures.aboveFloor],
-    ['하한미달', figures.belowFloor],
-    ['유찰', figures.failed],
-    ['결과 모름', figures.unknown],
-    ['명단 나오기 전', figures.rosterPending]
+    [RESULT_LABEL.won, figures.won],
+    [RESULT_LABEL['above-floor'], figures.aboveFloor],
+    [RESULT_LABEL['below-floor'], figures.belowFloor],
+    [RESULT_LABEL.failed, figures.failed],
+    [RESULT_LABEL['roster-pending'], figures.rosterPending],
+    [RESULT_LABEL.unknown, figures.unknown]
   ];
   return parts
     .filter(([, count]) => count > 0)
     .map(([label, count]) => `${label} ${formatCount(count)}`)
     .join(', ');
+}
+
+/** 칸의 숫자 아래 글이다. 개찰했지만 결과가 정해진 공고가 아직 없으면 어떤 상태인지 말한다. */
+export function monthCaption(figures: ResultFigures): string {
+  const opened = openedCount(figures);
+  if (opened > 0) return `개찰 ${formatCount(opened)} 중`;
+  return hasNotices(figures) ? figuresSummary(figures) : '이번 달은 아직 개찰한 공고가 없어요';
+}
+
+/** 달력 위의 달 합계다: `개찰 394건 중`, `낙찰 27건`. 날짜마다의 숫자를 더하므로 달력과 어긋나지 않는다. */
+export function monthTotal(days: MonthDays): { readonly opened: number; readonly won: number } {
+  return {
+    opened: days.reduce((sum, { figures }) => sum + openedCount(figures), 0),
+    won: days.reduce((sum, { figures }) => sum + figures.won, 0)
+  };
 }
 
 /** 그날 볼 것이 있는가다. 결과가 정해지지 않은 공고만 있어도 목록에는 보인다. */

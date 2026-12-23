@@ -3,7 +3,7 @@ import { cn } from '@/shared/lib/cn';
 
 import type { MonthBar } from '../utils/present-methods';
 
-const BARS = 'flex h-[min(100%,10rem)] gap-[1%]';
+const BARS = 'flex h-[min(100%,16rem)] gap-[1%]';
 const GHOST = [0.4, 0.55, 0.45, 0.7, 0.6, 0.8, 0.5, 0.65, 0.75, 0.55, 0.85, 0.7] as const;
 
 export function MonthBars({ bars }: { readonly bars: readonly MonthBar[] }) {

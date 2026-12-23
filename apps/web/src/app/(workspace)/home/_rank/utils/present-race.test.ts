@@ -89,22 +89,26 @@ describe('순위 펼침', () => {
     expect(line?.count).toBe(3);
   });
 
-  test('내 사업장이 네 곳까지면 등록 차례로 모두 보이고 순위가 없으면 0건이다', () => {
+  test('내 사업장이 네 곳까지면 순위 차례로 모두 보이고 순위가 없으면 0건으로 뒤에 선다', () => {
     const own = ownRanks(
       cumulative,
       0,
       [rank('1'), rank('2'), rank('3')],
       [business('1', '71'), business('2', '72'), business('3', null)]
     );
-    expect(own.hidden).toBe(0);
-    expect(own.shown.map((entry) => [entry.name, entry.rank, entry.count])).toEqual([
-      ['사업장 1', null, 0],
+    expect(own.rest).toEqual([]);
+    expect(own.first.map((entry) => [entry.name, entry.rank, entry.count])).toEqual([
       ['사업장 2', 3, 1],
+      ['사업장 1', null, 0],
       ['사업장 3', null, 0]
     ]);
   });
 
-  test('다섯 곳부터는 막대에 없는 사업장을 앞 순위 셋까지 보이고 나머지 수를 센다', () => {
+  test('사업장 목록을 못 읽었으면 0건이라고 하지 않고 순위를 뺀다', () => {
+    expect(ownRanks(cumulative, 1, [rank('1'), rank('2')], [])).toEqual({ first: [], rest: [] });
+  });
+
+  test('다섯 곳부터는 막대에 없는 사업장을 앞 순위 셋까지 보이고 나머지를 뒤로 미룬다', () => {
     const own = ownRanks(cumulative, 1, ['1', '2', '3', '4', '5', '6'].map(rank), [
       business('1', '71'),
       business('2', '72'),
@@ -113,11 +117,11 @@ describe('순위 펼침', () => {
       business('5', '82'),
       business('6', null)
     ]);
-    expect(own.shown.map((entry) => [entry.businessId, entry.rank])).toEqual([
+    expect(own.first.map((entry) => [entry.businessId, entry.rank])).toEqual([
       ['2', 3],
       ['5', 4],
       ['3', null]
     ]);
-    expect(own.hidden).toBe(2);
+    expect(own.rest.map((entry) => entry.businessId)).toEqual(['4', '6']);
   });
 });

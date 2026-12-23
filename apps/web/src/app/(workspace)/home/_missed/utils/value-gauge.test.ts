@@ -27,9 +27,9 @@ const sides = (auction: ValueMethodMissedAuctionWire) =>
 describe('값 자', () => {
   test('가장 낮은 값이 왼쪽 끝, 가장 높은 값이 오른쪽 끝이다', () => {
     const gauge = valueGauge(missed());
-    expect(gauge.floor).toBe(0);
+    expect(gauge.floor?.place).toBe(0);
     expect(gauge.mine[0]?.place).toBeCloseTo(1);
-    expect(gauge.eatbid).toBeLessThan(gauge.winning ?? 0);
+    expect(gauge.eatbid.place).toBeLessThan(gauge.winning?.place ?? 0);
   });
 
   test('가까운 두 이름표는 서로 바깥으로 펼치고 멀면 표지 가운데에 세운다', () => {
@@ -52,19 +52,29 @@ describe('값 자', () => {
     expect(below.winning).toBe('right');
   });
 
-  test('사업장이 여럿이면 낙찰값에 가장 가까운 내 값에만 이름을 붙이고 점은 모두 찍는다', () => {
+  test('사업장이 여럿이면 내 값을 낮은 값부터 늘어놓고 낙찰값에 가까운 차례를 함께 낸다', () => {
     const gauge = valueGauge(
       missed({
         mine: [
           { businessId: '1', value: value('91.5000'), result: 'above-floor' },
           { businessId: '2', value: value('90.1000'), result: 'above-floor' },
-          { businessId: '3', value: null, result: 'unknown' }
+          { businessId: '3', value: null, result: 'unknown' },
+          { businessId: '4', value: value('89.4000'), result: 'below-floor' }
         ]
       })
     );
-    expect(gauge.mine).toHaveLength(2);
-    expect(gauge.labels.filter((label) => label.tone === 'mine')).toEqual([
-      expect.objectContaining({ businessId: '2', rate: '90.1000' })
+    expect(
+      gauge.mine.map(({ businessId, rate, nearness }) => [businessId, rate, nearness])
+    ).toEqual([
+      ['4', '89.4000', 1],
+      ['2', '90.1000', 0],
+      ['1', '91.5000', 2]
+    ]);
+    // 자 위에는 낙찰 이름표만 남아 내 값의 이름과 겹치지 않는다.
+    expect(gauge.labels.map((label) => label.tone).toSorted()).toEqual([
+      'eatbid',
+      'floor',
+      'winning'
     ]);
   });
 
@@ -97,7 +107,7 @@ describe('값 자', () => {
       missed({ mine: [{ businessId: '1', value: value('8.8000'), result: 'below-floor' }] })
     );
     expect(gauge.mine[0]?.place).toBe(0);
-    expect((gauge.winning ?? 0) - (gauge.floor ?? 0)).toBeGreaterThan(0.1);
+    expect((gauge.winning?.place ?? 0) - (gauge.floor?.place ?? 0)).toBeGreaterThan(0.1);
     expect(gauge.labels.find((label) => label.tone === 'mine')?.rate).toBe('8.8000');
   });
 });
