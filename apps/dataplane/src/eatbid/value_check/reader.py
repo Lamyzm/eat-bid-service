@@ -52,6 +52,7 @@ select t.supplier_party_id, t.computed_in_build_id, t.to_month_kst, t.from_month
 
 # 업체마다 그 업체를 새로 계산하려던 가장 늦은 build의 상태·끝 달·시작 시각·실패 분류다. 옮겨 온 줄(계산한 build가 자기가 아닌 줄)은
 # 계산이 아니다. 마지막 열은 그 build까지 끊기지 않고 이어진, 같은 재생 달의 일시 오류 실행들의 시작 시각이다.
+# 결과를 못 남기고 죽은 `building`은 성공도 계산 오류도 아니므로 이어짐을 끊지 않는다.
 _LAST_RUN_SQL = """
 with run as (
   select t.supplier_party_id, t.build_id, b.status, t.to_month_kst, b.started_at, t.from_month_kst, b.failure_category,
@@ -70,17 +71,17 @@ select distinct on (run.supplier_party_id) run.supplier_party_id, run.status, ru
                 and streak.from_month_kst = run.from_month_kst
                 and streak.build_id > coalesce((select max(other.build_id) from run other
                                                  where other.supplier_party_id = run.supplier_party_id
-                                                   and not other.is_transient), 0)
+                                                   and not other.is_transient and other.status <> 'building'), 0)
               order by streak.build_id)
   from run
  order by run.supplier_party_id, run.build_id desc
 """
 
-# 활성 build 뒤에 실패한 성적 build다. 새로 계산할 업체가 없던(대상 기록 줄이 없는) build는 빼기만 하던 회차다 — 대상 기록 줄은 build를
-# 여는 transaction이 함께 넣으므로 실패해도 남는다.
+# 활성 build 뒤에 실패한 성적 build다. 스스로 계산한 대상 줄이 없는 build는 빼기만 하던 회차다 — 계산할 대상 줄은 build를 여는
+# transaction이 함께 넣으므로 실패해도 남는다. 옮겨 온 줄은 채움 뒤에 실패한 빼기 회차에도 있으므로 세지 않는다.
 _FAILED_SINCE_ACTIVE_SQL = """
 select b.build_id, b.failure_category,
-       not exists (select 1 from mart.value_model_score_target t where t.build_id = b.build_id)
+       not exists (select 1 from mart.value_model_score_target t where t.build_id = b.build_id and t.computed_in_build_id = b.build_id)
   from mart.build b
  where b.mart_name = 'value_model_score' and b.status = 'failed' and b.build_id > %s
  order by b.build_id

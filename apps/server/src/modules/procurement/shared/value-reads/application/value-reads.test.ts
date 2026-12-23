@@ -42,7 +42,7 @@ describe("값 재료 읽기", () => {
     const failures: ValueReadFailure[] = [];
     const waited: ElapsedMilliseconds[] = [];
     const { read, calls } = flaky(1);
-    const reads = new ValueReads(fixedClock(NOW), (failure) => failures.push(failure), async (duration) => { waited.push(duration); });
+    const reads = new ValueReads(fixedClock(NOW), (failure) => failures.push(failure), () => true, async (duration) => { waited.push(duration); });
     expect(await reads.read("learned", read)).toEqual({ ok: true, value: "값" });
     expect(calls.count).toBe(2);
     expect(waited.map(toMilliseconds)).toEqual([100]);
@@ -55,6 +55,14 @@ describe("값 재료 읽기", () => {
     expect(await valueReads({ failures }).read("market", read)).toEqual({ ok: false });
     expect(calls.count).toBe(2);
     expect(failures).toMatchObject([{ source: "market", outcome: "failed", error: { message: "연결 끊김 2" } }]);
+  });
+
+  test("일시 오류가 아니면 다시 읽지 않고 바로 실패로 기록한다", async () => {
+    const failures: ValueReadFailure[] = [];
+    const { read, calls } = flaky(1);
+    expect(await valueReads({ failures, isTransient: () => false }).read("learned", read)).toEqual({ ok: false });
+    expect(calls.count).toBe(1);
+    expect(failures).toMatchObject([{ source: "learned", outcome: "failed", error: { message: "연결 끊김 1" } }]);
   });
 
   test("첫 읽기가 오래 걸려 실패했으면 다시 읽지 않는다 — 같은 시간을 한 번 더 쓰면 요청 시간을 넘긴다", async () => {

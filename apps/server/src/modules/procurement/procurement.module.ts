@@ -15,6 +15,7 @@ import { WarmSegmentParticipation } from "./application/warm-segment-participati
 import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
 import { ValueReads } from "./shared/value-reads/application/value-reads";
+import { isTransientDatabaseError } from "../../platform/database/transient-database-error";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
 import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
 import type { LearnedPickFirmsReader, LearnedPickReader } from "./application/learned-pick-reader";
@@ -265,7 +266,7 @@ const findAuctionProvider = {
 const valueReadsProvider = {
   provide: ValueReads,
   inject: [CLOCK, RedactingJsonLogger],
-  useFactory: (clock: Clock, logger: RedactingJsonLogger) => new ValueReads(clock, (failure) => logger.valueReadFailure(failure)),
+  useFactory: (clock: Clock, logger: RedactingJsonLogger) => new ValueReads(clock, (failure) => logger.valueReadFailure(failure), isTransientDatabaseError),
 };
 
 // 내 시장 맞춤 배수는 등록 판정과 시장 조회를 한 읽기 스냅샷에서 하고, 창의 양끝을 주입된 clock으로 정한다(AGENTS 17).

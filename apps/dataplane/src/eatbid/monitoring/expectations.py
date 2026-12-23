@@ -358,17 +358,18 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # 세 경우에 울린다.
         #   1. 대상이 된 지 30분이 지나도 활성 성적에 없다: 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 실패했거나, 앞 줄이 밀렸다.
         #   2. 활성 성적은 있는데 그 뒤의 다시 계산이 실패한 채 30분이 지났다: 달이 넘어간 계산이 멈춰 옛 성적이 남았다. 일시 오류로 곧
-        #      다시 계산될 것은 마지막 실행이 30분보다 새것이라 울리지 않는다.
+        #      다시 계산될 것은 마지막 실행이 30분보다 새것이라 울리지 않는다. 지금 고른 기간보다 긴 기간을 계산하다 실패한 것은 뺀다 —
+        #      운영자가 긴 기간을 거두었으면 할 일이 없다.
         #   3. 달이 넘어간 지 하루가 지나도 끝 달이 지난 달이 아니다. 첫날은 업체를 5분에 하나씩 다시 매기므로 기다린다.
         # 마지막 계산 build의 상태와 실패 분류를 함께 실어 가른다.
         sql="""
             with target as (
-              select supplier_party_id, max(since) as target_since
-                from (select supplier_party_id, added_at as since
+              select supplier_party_id, max(since) as target_since, max(period_months) as period_months
+                from (select supplier_party_id, added_at as since, period_months
                         from app.value_check_target
                        where removed_at is null
                       union all
-                      select supplier_party_id, target_since
+                      select supplier_party_id, target_since, 12
                         from app.learned_pick_value_target) source
                group by supplier_party_id
             ),
@@ -380,7 +381,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
             ),
             last_run as (
               select distinct on (s.supplier_party_id) s.supplier_party_id, b.build_id, b.status, b.started_at,
-                     b.failure_category
+                     b.failure_category, s.from_month_kst, s.to_month_kst
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where s.computed_in_build_id = s.build_id
@@ -395,6 +396,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
               left join last_run r on r.supplier_party_id = t.supplier_party_id
              where (a.supplier_party_id is null and t.target_since < now() - interval '30 minutes')
                 or (r.status = 'failed' and r.build_id > a.computed_in_build_id
+                    and r.from_month_kst >= r.to_month_kst - (t.period_months - 1) * interval '1 month'
                     and r.started_at < now() - interval '30 minutes')
                 or a.to_month_kst < (date_trunc('month', (now() at time zone 'Asia/Seoul') - interval '1 day')
                                      - interval '1 month')::date
@@ -420,7 +422,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                 from mart.build b
                where b.mart_name = 'value_model_score' and b.status = 'failed'
                  and b.build_id > (select build_id from active)
-                 and not exists (select 1 from mart.value_model_score_target s where s.build_id = b.build_id)
+                 and not exists (select 1 from mart.value_model_score_target s where s.build_id = b.build_id and s.computed_in_build_id = b.build_id)
                order by b.build_id desc
                limit 1
             )

@@ -3,10 +3,15 @@ import { fixedClock, Temporal, type Clock } from "@eatbid/domain";
 
 import { ValueReads, type ValueReadFailure } from "../src/modules/procurement/shared/value-reads/application/value-reads";
 
-export function valueReads(options: { readonly failures?: ValueReadFailure[]; readonly clock?: Clock } = {}): ValueReads {
+export function valueReads(options: {
+  readonly failures?: ValueReadFailure[];
+  readonly clock?: Clock;
+  readonly isTransient?: (error: unknown) => boolean;
+} = {}): ValueReads {
   return new ValueReads(
     options.clock ?? fixedClock(Temporal.Instant.from("2026-12-06T01:00:00Z")),
     (failure) => { options.failures?.push(failure); },
+    options.isTransient ?? (() => true),
     async () => undefined,
   );
 }

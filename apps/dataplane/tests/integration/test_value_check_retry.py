@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psycopg
@@ -15,6 +15,7 @@ import pytest
 
 from eatbid.monitoring.expectations import EXPECTATIONS
 from eatbid.value_check import job
+from eatbid.value_check.reader import read_check_state
 from eatbid.value_check.store import PsycopgValueCheckStore
 
 from .conftest import MigratedDatabase, PipelineServices
@@ -209,16 +210,18 @@ def _parties(services: PipelineServices, build_id: int | None) -> set[int]:
     return {int(row[0]) for row in _scores(services, build_id)}
 
 
+@pytest.mark.parametrize("stage", ["fill", "verify_build"])
 def test_뺄_업체만_있는_회차가_일시_오류로_실패해도_다음_회차가_뺀다(
     pipeline_services: PipelineServices,
     store: PsycopgValueCheckStore,
     scored_pair: tuple[int, int, Any],
+    stage: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """전에는 실패한 build와 키가 같아 그 달 내내 5분마다 같은 오류로 죽었다."""
     _, stays, as_of = scored_pair
     monkeypatch.setattr(
-        store, "fill", _raises(psycopg.errors.AdminShutdown("시험이 낸 끊김"))
+        store, stage, _raises(psycopg.errors.AdminShutdown("시험이 낸 끊김"))
     )
     with pytest.raises(psycopg.errors.AdminShutdown):
         _run(pipeline_services, store, as_of)
@@ -230,14 +233,16 @@ def test_뺄_업체만_있는_회차가_일시_오류로_실패해도_다음_회
     assert _parties(pipeline_services, result.build_id) == {stays}
 
 
+@pytest.mark.parametrize("stage", ["fill", "verify_build"])
 def test_빼기가_일시_오류가_아닌_까닭으로_실패하면_되풀이하지_않고_감시에_남고_다음_계산이_함께_뺀다(
     pipeline_services: PipelineServices,
     store: PsycopgValueCheckStore,
     scored_pair: tuple[int, int, Any],
+    stage: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     party, stays, as_of = scored_pair
-    monkeypatch.setattr(store, "fill", _raises(ValueError("시험이 낸 빼기 오류")))
+    monkeypatch.setattr(store, stage, _raises(ValueError("시험이 낸 빼기 오류")))
     with pytest.raises(ValueError, match="빼기 오류"):
         _run(pipeline_services, store, as_of)
     failed_id, _, _ = _last_build(pipeline_services)
@@ -259,22 +264,114 @@ def test_빼기가_일시_오류가_아닌_까닭으로_실패하면_되풀이�
     assert _expectation(pipeline_services, "value-check-drop-stuck", party) == []
 
 
+def test_이어진_일시_오류는_성공이_끼면_새로_세고_결과를_못_남긴_회차는_끊지_않는다(
+    pipeline_services: PipelineServices,
+    store: PsycopgValueCheckStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    party = _published_firm(pipeline_services)
+    target = _add(pipeline_services, party)
+    as_of = AS_OF + timedelta(days=304)
+
+    def attempts() -> int:
+        run = read_check_state(pipeline_services.connection).last_runs[party]
+        return len(run.transient_failures)
+
+    def fail() -> int:
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                job, "score_firm", _raises(psycopg.errors.AdminShutdown("끊김"))
+            )
+            with pytest.raises(psycopg.errors.AdminShutdown):
+                _run(pipeline_services, store, as_of)
+        return _last_build(pipeline_services)[0]
+
+    def write(sql: str, params: tuple[Any, ...]) -> None:
+        with pipeline_services.connection.transaction():
+            pipeline_services.connection.execute(sql, params)
+
+    fail()
+    second = fail()
+    assert attempts() == 2
+    assert _run(pipeline_services, store, as_of).status == "active"
+    assert attempts() == 0
+
+    write(
+        "update app.value_check_target set period_months = 24 where value_check_target_id = %s",
+        (target,),
+    )
+    fail()
+    dead = fail()
+    fail()
+    assert attempts() == 3
+    write(
+        "update mart.build set status = 'building', failure_category = null where build_id = %s",
+        (dead,),
+    )
+    assert dead > second and attempts() == 2
+    write(
+        "update mart.build set status = 'failed', failure_category = 'INTERRUPTED' where build_id = %s",
+        (dead,),
+    )
+
+
 def test_값을_받는_등록_업체의_성적_계산이_실패해도_감시에_걸린다(
     pipeline_services: PipelineServices,
     store: PsycopgValueCheckStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """확인 대상이 아닌 고객 업체다. 지난달까지 성적이 있던 업체가 이번 달 계산에 실패한 경우도 잡는다."""
+    """확인 대상이 아닌 고객 업체다. 감시는 실제 시계로 판정하므로 지금을 기준으로 재생한다 — 뒤 시험이 달 넘김을 못 쓰게 되니 이 파일 맨
+    끝에 둔다. 달 넘김 뒤의 실패도 마지막 실행이 활성 성적보다 뒤의 실패라는 점에서 이 경우와 같다."""
+    key = "value-check-target-waiting"
     party = _published_firm(pipeline_services)
     _grant(pipeline_services, _business_number_of(pipeline_services, party))
-    as_of = AS_OF + timedelta(days=273)
-    assert _run(pipeline_services, store, as_of).supplier_party_id == party
-    key = "value-check-target-waiting"
+    now = datetime.now(UTC)
+    assert _run(pipeline_services, store, now).supplier_party_id == party
+    assert _expectation(pipeline_services, key, party) == []
 
+    # 활성 성적은 이번 달 것이라 늦은 달 조건은 거짓이다. 더 긴 기간의 다시 계산만 실패한다.
+    target = _add(pipeline_services, party)
+    with pipeline_services.connection.transaction():
+        pipeline_services.connection.execute(
+            "update app.value_check_target set period_months = 24 where value_check_target_id = %s",
+            (target,),
+        )
     monkeypatch.setattr(
         job, "score_firm", _raises(job.ValueCheckComputeError("시험이 낸 계산 오류"))
     )
     with pytest.raises(job.ValueCheckComputeError):
-        _run(pipeline_services, store, as_of + timedelta(days=31))
-
+        _run(pipeline_services, store, now)
     assert _expectation(pipeline_services, key, party) == ["failed"]
+
+    # 긴 기간을 거두면 12달 성적이 이미 있어 할 일이 없으므로 닫힌다.
+    _remove(pipeline_services, target)
+    assert _expectation(pipeline_services, key, party) == []
+
+
+def test_등록_업체의_성적이_한_번도_계산되지_못했으면_감시에_걸린다(
+    pipeline_services: PipelineServices,
+    store: PsycopgValueCheckStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    party = _published_firm(pipeline_services)
+    _run(pipeline_services, store, datetime.now(UTC))
+    workspace = _grant(pipeline_services, _business_number_of(pipeline_services, party))
+    with pipeline_services.connection.transaction():
+        # 대상이 된 시각은 이용권·등록·업체 관측 가운데 가장 늦은 것이다. 셋 다 한 시간 앞으로 옮긴다.
+        pipeline_services.connection.execute(
+            "update app.registered_business set registered_at = now() - interval '1 hour' where workspace_id = %s",
+            (workspace,),
+        )
+        pipeline_services.connection.execute(
+            "update core.supplier_party set created_at = least(created_at, now() - interval '1 hour') where supplier_party_id = %s",
+            (party,),
+        )
+    monkeypatch.setattr(
+        job, "score_firm", _raises(job.ValueCheckComputeError("시험이 낸 계산 오류"))
+    )
+    with pytest.raises(job.ValueCheckComputeError):
+        _run(pipeline_services, store, datetime.now(UTC))
+
+    assert _expectation(pipeline_services, "value-check-target-waiting", party) == [
+        "failed"
+    ]

@@ -163,9 +163,10 @@ describe("고객 값 한 칸은 이번 달 선정 모델을 먼저 쓴다(ADR 01
 });
 
 /** 공고에 전국 규칙 값이 서 있어도 그 값으로 메우지 않는지 보려고 규칙 1순위를 함께 넣는다. */
-async function valueReading(options: { readonly models?: FirmValueModels | null; readonly broken?: "learned" | "market" }) {
+async function valueReading(options: { readonly models?: FirmValueModels | null; readonly broken?: "learned" | "market"; readonly auctionAttemptId?: bigint }) {
+  const auctionAttemptId = options.auctionAttemptId ?? ninety.auctionAttemptId;
   const decision = await subject(options.models === undefined ? { selection: selectionFavoring("k2"), segment: null } : options.models, options.broken)
-    .decide({ scope: { kind: "firm", supplierPartyId: FIRM }, month, auctionAttemptIds: [BigInt(1)] });
+    .decide({ scope: { kind: "firm", supplierPartyId: FIRM }, month, auctionAttemptIds: [auctionAttemptId] });
   const rule = positionBids({
     baseAmount: ninety.baseAmount,
     floorRate: ninety.floorRate,
@@ -173,7 +174,7 @@ async function valueReading(options: { readonly models?: FirmValueModels | null;
     deadlineAt: Temporal.Instant.from("2026-12-07T01:00:00Z"),
   });
   expect(rule.state).toBe("applicable");
-  return businessValueFor({ auction: ninety, business: { supplierPartyId: FIRM }, access: { kind: "granted" } as never, learned: decision, rule });
+  return businessValueFor({ auction: { ...ninety, auctionAttemptId }, business: { supplierPartyId: FIRM }, access: { kind: "granted" } as never, learned: decision, rule });
 }
 
 describe("값 재료를 읽지 못하면 다른 방식의 금액으로 메우지 않는다(#1308)", () => {
@@ -196,6 +197,12 @@ describe("값 재료를 읽지 못하면 다른 방식의 금액으로 메우지
 
   test("선정이 B0인데 업체 시장을 읽지 못하면 전국 규칙으로 물러서지 않는다", async () => {
     expect(await valueReading({ models: { selection: selectionFavoring("b0"), segment: null }, broken: "market" })).toEqual(unread);
+  });
+
+  test("선정이 K2인데 새 공고라 K2 값이 없고 업체 시장도 읽지 못하면 전국 규칙으로 물러서지 않는다", async () => {
+    expect(await valueReading({ broken: "market", auctionAttemptId: BigInt(2) })).toEqual(unread);
+    // 시장을 읽은 회차라면 같은 공고에 그 업체 B0가 나간다.
+    expect(await valueReading({ auctionAttemptId: BigInt(2) })).toMatchObject({ kind: "value", method: "market-pick" });
   });
 
   test("업체 시장을 읽지 못해도 선정이 K2이고 K2 값이 있으면 그 값은 그대로 낸다", async () => {
