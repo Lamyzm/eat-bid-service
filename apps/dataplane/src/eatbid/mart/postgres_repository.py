@@ -126,10 +126,13 @@ class PsycopgMartBuildRepository:
         connection: Any,
         connect: Callable[[], Any],
         builders: Mapping[MartName, Callable[..., int]],
+        reusable: Mapping[MartName, Callable[..., OpenedMartBuild | None]]
+        | None = None,
     ) -> None:
         self._connection = connection
         self._connect = connect
         self._builders = builders
+        self._reusable = reusable or {}
 
     def _require_idle(self, operation: str) -> None:
         require_idle(
@@ -137,6 +140,14 @@ class PsycopgMartBuildRepository:
             message=f"mart {operation} requires an idle repository connection",
             error_type=MartTransactionScopeError,
         )
+
+    def reusable_build(self, plan: MartBuildPlan) -> OpenedMartBuild | None:
+        """이 계획으로 새로 지어도 같은 내용이면 활성 build를 돌려준다. 판정 규칙이 없는 mart는 늘 None이다."""
+        judge = self._reusable.get(plan.mart_name)
+        if judge is None:
+            return None
+        self._require_idle("reuse check")
+        return judge(self._connection, plan=plan)
 
     def open_build(self, plan: MartBuildPlan) -> OpenedMartBuild:
         key = {

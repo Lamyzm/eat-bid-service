@@ -46,8 +46,8 @@ _멈춘_발행 = next(e for e in EXPECTATIONS if e.key == "stale-validated-publi
 _행: dict[str, Sequence[Mapping[str, Any]]] = {
     CRAWLER_RUNS_SQL: [
         {
-            "started": 70,
-            "succeeded": 68,
+            "started": 119,
+            "succeeded": 117,
             "failed": 1,
             "running": 1,
             "unfinished": 0,
@@ -180,8 +180,8 @@ def test_DB와_클러스터와_백업에서_구획마다_사실을_모은다() -
 
     assert isinstance(보고.crawler, CrawlerFacts)
     assert (보고.crawler.planned, 보고.crawler.started, 보고.crawler.skipped) == (
-        72,
-        70,
+        121,
+        119,
         2,
     )
     assert (보고.crawler.published, 보고.crawler.excluded) == (1204, 3)

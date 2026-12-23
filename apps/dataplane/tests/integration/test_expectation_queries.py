@@ -25,34 +25,6 @@ def _기대(key: str):
     return next(expectation for expectation in EXPECTATIONS if expectation.key == key)
 
 
-def test_수집_신선도_기대는_영업시간_밖에서_울리지_않는다(
-    migrated_db: MigratedDatabase,
-) -> None:
-    """빈 표에 걸었을 때 창 안이면 위반, 창 밖이면 침묵이어야 한다.
-
-    2026-09-14 21시에 이 질의가 `last_poll_open_at=None`으로 울렸다. 영업시간 판정이 `where`에 있어
-    창 밖에서는 행이 하나도 안 남았고, 집계 질의는 그래도 한 행을 내므로 `max()`가 NULL이 되어
-    `is null` 가지가 참이 됐다. 매일 저녁과 주말마다 나던 거짓 경보다.
-
-    기대값을 파이썬 시계에서 계산하는 이유는 이 검사가 하루 중 언제 돌든 같은 판정을 해야 하기
-    때문이다. `now()`를 고정하지 않고도 두 갈래를 모두 덮는다.
-    """
-    expectation = _기대("capture-freshness")
-    지금 = datetime.now(SEOUL)
-    창_안 = 지금.isoweekday() <= 5 and (
-        int(expectation.parameters["window_start_hour"])
-        <= 지금.hour
-        <= int(expectation.parameters["window_end_hour"])
-    )
-
-    with migrated_db.connect() as connection, connection.cursor() as cursor:
-        cursor.execute(expectation.sql, expectation.parameters)
-        rows = cursor.fetchall()
-
-    # 표가 비어 있으므로 창 안이면 "한 번도 안 돌았다"가 진짜 위반이고, 창 밖이면 할 말이 없어야 한다.
-    assert bool(rows) is 창_안
-
-
 def test_발행_실패_창_기대는_전진이_보는_달_전체_창만_고른다(
     migrated_db: MigratedDatabase,
 ) -> None:
@@ -148,6 +120,106 @@ def _판정(connection, key: str) -> list[str]:
     return [violation.key for violation in evaluate(run_query, (expectation,))]
 
 
+def test_수집_신선도_기대는_회차가_시작하면_공고가_0건이어도_침묵한다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """요일과 시각을 보지 않으므로(ADR 0133) 이 시험은 하루 중 언제 돌아도 판정이 같다.
+
+    밤과 주말에는 새 공고가 원래 없다. 회차가 시작했는지만 봐야 그 0건을 장애로 알리지 않는다.
+    """
+    지금 = datetime.now(SEOUL)
+    with _되돌리는_연결(migrated_db) as connection:
+        # 한 번도 돌지 않은 것도 위반이다. 집계 질의라 표가 비어도 한 행이 남는다.
+        assert _판정(connection, "capture-freshness") == ["capture-freshness"]
+
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="poll-open",
+                started_at=지금 - timedelta(minutes=50),
+                count=12,
+            )
+        assert _판정(connection, "capture-freshness") == ["capture-freshness"]
+
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="poll-open",
+                started_at=지금 - timedelta(minutes=10),
+                count=0,
+            )
+        assert _판정(connection, "capture-freshness") == []
+
+
+def test_결과_수집이_멈추면_정시_수집이_돌아도_따로_알린다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """회차가 만들어지지 않으면 실패도 남지 않는다. 정시 수집의 회차로 결과 수집이 도는 것으로 보면 멈춘 것을 모른다."""
+    지금 = datetime.now(SEOUL)
+    with _되돌리는_연결(migrated_db) as connection:
+        with connection.cursor() as cursor:
+            for mode, 분 in (("poll-open", 5), ("poll-results", 50)):
+                _발행_회차(
+                    cursor,
+                    mode=mode,
+                    started_at=지금 - timedelta(minutes=분),
+                    count=0,
+                )
+        assert _판정(connection, "capture-freshness") == []
+        assert _판정(connection, "results-freshness") == ["results-freshness"]
+
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="poll-results",
+                started_at=지금 - timedelta(minutes=5),
+                count=0,
+            )
+        assert _판정(connection, "results-freshness") == []
+
+
+def _보류(
+    cursor, *, held_at: datetime, release_after: datetime, released_at: datetime | None
+) -> None:
+    cursor.execute(
+        """
+        insert into ingest.source_hold (source, reason, detail, held_at, release_after, released_at)
+        values ('eat', 'source-throttled', 'status=429', %s, %s, %s)
+        """,
+        (held_at, release_after, released_at),
+    )
+
+
+def test_수집_신선도_기대는_소스_보류가_끝나고_45분이_지나야_연다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """보류 중 회차는 run을 남기지 않는다(ADR 0055 결정 3). 그 사고는 `source-hold`가 알리므로 두 번 알리지 않는다."""
+    지금 = datetime.now(SEOUL)
+    보류_시작 = 지금 - timedelta(hours=3)
+
+    def 보류에서(
+        *, 풀릴_시각: datetime, 풀린_시각: datetime | None = None
+    ) -> list[str]:
+        with _되돌리는_연결(migrated_db) as connection:
+            with connection.cursor() as cursor:
+                _발행_회차(cursor, mode="poll-open", started_at=보류_시작, count=12)
+                _보류(
+                    cursor,
+                    held_at=보류_시작,
+                    release_after=풀릴_시각,
+                    released_at=풀린_시각,
+                )
+            return _판정(connection, "capture-freshness")
+
+    assert 보류에서(풀릴_시각=지금 + timedelta(hours=1)) == []
+    assert 보류에서(풀릴_시각=지금 - timedelta(minutes=20)) == []
+    assert 보류에서(풀릴_시각=지금 - timedelta(minutes=50)) == ["capture-freshness"]
+    # 사람이 일찍 풀었으면 예정 시각이 아니라 푼 시각부터 센다.
+    assert 보류에서(
+        풀릴_시각=지금 + timedelta(hours=1), 풀린_시각=지금 - timedelta(minutes=50)
+    ) == ["capture-freshness"]
+
+
 def test_0건_발행_기대는_늘_공고를_내던_모드의_마지막_회차가_0건일_때만_연다(
     migrated_db: MigratedDatabase,
 ) -> None:
@@ -194,7 +266,7 @@ def test_실제_수집_신선도_기대는_회차가_돌았는데_공고가_안_
     """회차 자체가 없는 공백은 capture-freshness 몫이라, 빈 회차가 정해 둔 수만큼 돌아야 연다(#549).
 
     기준과 판정 창은 마이그레이션 시드 행(`ingest.collection_source`)이 소유한다(#551). 판정 창은 now()에 걸려 있으므로
-    capture-freshness 시험처럼 기대값을 파이썬 시계와 그 행에서 계산한다.
+    기대값을 파이썬 시계와 그 행에서 계산한다. 하루 중 언제 돌든 같은 판정을 한다.
     """
     지금 = datetime.now(SEOUL)
     with migrated_db.connect() as connection, connection.cursor() as cursor:
@@ -272,6 +344,19 @@ def test_시드는_모드마다_0건과_신선도_판정_여부를_실측대로_
         "poll-open",
     }
     assert all(값[2] and 값[3] for 값 in 행들.values())
+
+
+def test_결과_수집은_0건_신선도로_판정하지_않아_기준_행의_창이_감시에_쓰이지_않는다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """정시 수집 둘은 매일 24시간 돈다(ADR 0133). 기준 행의 창은 0건 신선도에만 쓰이고, 결과 수집은 그 기준이 비어 있어
+    행에 남은 옛 창(평일 9~12시)이 판정을 막거나 열지 않는다."""
+    with migrated_db.connect() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "select mode, productive_stale_after_minutes is not null from ingest.collection_source"
+            " where source = 'eat' and mode in ('poll-open', 'poll-results') order by mode"
+        )
+        assert cursor.fetchall() == [("poll-open", True), ("poll-results", False)]
 
 
 def test_밤_대조_신선도는_창_없이_50시간이_지나면_연다(
