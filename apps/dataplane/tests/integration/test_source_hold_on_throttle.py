@@ -76,7 +76,9 @@ def _애플리케이션(services: PipelineServices, source: _eaT) -> Application
     )
 
 
-def _발견_인자(mode: str = "poll-open") -> argparse.Namespace:
+def _발견_인자(
+    mode: str = "poll-open", *, start_date: str = "", end_date: str = ""
+) -> argparse.Namespace:
     now = datetime.now(UTC)
     run_id = uuid4()
     return argparse.Namespace(
@@ -89,8 +91,8 @@ def _발견_인자(mode: str = "poll-open") -> argparse.Namespace:
         as_of=now,
         started_at=now,
         completed_at=now + timedelta(seconds=1),
-        start_date="",
-        end_date="",
+        start_date=start_date,
+        end_date=end_date,
         progress_status_code="",
         region_code="",
         page_size=100,
@@ -152,8 +154,12 @@ def test_준비_요청이나_목록이_막히면_보류_한_줄을_남기고_다
 def test_상세를_부르는_파드의_준비_요청이_막혀도_보류를_남긴다(
     보류_시험: PipelineServices,
 ) -> None:
-    """목록과 상세는 파드가 달라 준비 요청을 각각 보낸다. 상세 파드의 첫 요청이 막힌 경우다."""
-    args = _발견_인자()
+    """목록과 상세는 파드가 달라 준비 요청을 각각 보낸다. 상세 파드의 첫 요청이 막힌 경우다.
+
+    상세 계획은 백필로 만든다. 정시 수집은 DB에서 가장 최근에 봉인된 회차의 목록을 기준으로 읽는데, 앞서 돈 다른 시험이
+    봉인한 회차의 원본은 이 시험의 저장소에 없다.
+    """
+    args = _발견_인자("backfill", start_date="20260901", end_date="20260901")
     _애플리케이션(보류_시험, _eaT()).run_command("discover", args)
     막힌 = _eaT({"warmup": 403})
 
