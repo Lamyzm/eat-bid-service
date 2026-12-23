@@ -635,8 +635,12 @@
     [data-shell-width='landing'] .tmap text {
       font-size: 24px;
     }
+    /* 커진 이름의 받침과 닿지 않게 동그라미를 조금 내린다. */
+    [data-shell-width='landing'] .tmap .d {
+      transform: translateY(2px);
+    }
     [data-shell-width='landing'] .tmap circle {
-      r: 16px;
+      r: 15px;
     }
     /* 글자를 키운 만큼 기준선을 내려 동그라미 가운데에 둔다. */
     [data-shell-width='landing'] .tmap .d text {
