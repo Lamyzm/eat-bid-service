@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "no
 import path from "node:path";
 
 import { processExists, processStartedAt, readProcessTable } from "./process-table.mjs";
+import { workingProcesses } from "./session-processes.mjs";
 
 /** 잠금 파일을 만든 직후에는 내용이 비어 보일 수 있다. 이보다 오래 읽히지 않으면 쓰다가 죽은 것이다. */
 const UNREADABLE_GRACE_MS = 10_000;
@@ -70,7 +71,7 @@ export function createOwnerProbe({ exists = processExists, startedAt = processSt
     const remaining = isRecent(known?.at) ? known.pids.filter((pid) => exists(pid)) : [];
     if (remaining.length > 0) return remaining;
     const rows = await readTable().catch(() => []);
-    const pids = rows.filter(({ heavyToken }) => heavyToken === owner.token).map(({ pid }) => pid);
+    const pids = workingProcesses(rows).filter(({ heavyToken }) => heavyToken === owner.token).map(({ pid }) => pid);
     survivors.set(owner.token, { at: now(), pids });
     return pids;
   };

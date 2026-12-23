@@ -136,6 +136,17 @@ describe("잠금 주인의 생존 판정", () => {
     assert.deepEqual(await holdersOf(OWNER), []);
   });
 
+  test("끊긴 시험이 남긴 서버와 그 도우미, 자식을 기다리는 셸은 잠금을 쓰는 것으로 세지 않는다", async () => {
+    const row = (pid, parentPid, name, commandLine) => ({ pid, parentPid, name, commandLine, startedAt: 1_000, heavyToken: OWNER.token });
+    const servers = [
+      row(10, 1, "cmd.exe", 'cmd.exe /d /s /c "next dev"'), row(11, 10, "node.exe", "node node_modules/next/dist/bin/next dev"), row(12, 11, "node.exe", "node .next/dev/build/postcss.js"),
+      row(13, 1, "bun.exe", "bun e2e/support/auction-contract-fixture-server.ts"),
+    ];
+    const holders = (rows) => probe({ exists: () => false, readTable: async () => rows })(OWNER);
+    assert.deepEqual(await holders(servers), []);
+    assert.deepEqual(await holders([...servers, row(14, 1, "bun.exe", "bun test src")]), [14]);
+  });
+
   test("감싸개가 죽었는데 프로세스 표를 읽지 못하면 죽은 주인으로 본다", async () => {
     assert.deepEqual(await probe({ exists: () => false, readTable: async () => { throw new Error("못 읽음"); } })(OWNER), []);
   });

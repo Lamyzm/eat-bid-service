@@ -58,6 +58,16 @@ export function processTree(rows) {
   return { byPid, ancestorsOf, isLineageKnown, childrenOf: (row) => children.get(row.pid) ?? [] };
 }
 
+/**
+ * 일을 하고 있는 프로세스만 남긴다. 서버와 서버가 띄운 도우미는 스스로 끝나지 않고, 셸은 자식을 기다릴 뿐이다. 강제로 끊긴
+ * 시험이 남긴 서버 하나 때문에 무거운 명령의 잠금이 풀리지 않는 일을 막는다.
+ */
+export function workingProcesses(rows) {
+  const tree = processTree(rows);
+  const isServer = (row) => ["개발 서버", "fixture 서버"].includes(processKind(row));
+  return rows.filter((row) => !SHELL_IMAGES.has(imageName(row.name)) && ![row, ...tree.ancestorsOf(row)].some(isServer));
+}
+
 /** 명령을 받아 끝나는 셸이 아니라 사람이 앉아 있는 셸인가. 인자가 없거나 `/k`·`-NoExit`면 그렇다. */
 function isInteractiveShell(row) {
   if (!SHELL_IMAGES.has(imageName(row.name))) return false;

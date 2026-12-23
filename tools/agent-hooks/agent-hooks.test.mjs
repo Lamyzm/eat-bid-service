@@ -92,6 +92,8 @@ describe('운영 변경 확인', () => {
     ]) assert.notEqual(opsConfirmReason(command, null), null, command);
     assert.equal(opsConfirmReason('pnpm heavy -- "kubectl --context eatbid-prod get pods && pnpm build"', null), null);
     assert.equal(opsConfirmReason(`git commit -m "pnpm heavy" -m "${write} 금지"`, null), null);
+    // 벗기면 따옴표 짝이 어긋나는 글이다. 뒤에 이어진 명령을 놓치면 안 된다.
+    for (const command of [`grep -n "heavy " AGENTS.md; ${write}; echo "a b"`, `pnpm heavy -- "echo it's" && ${write} && echo "it's"`]) assert.match(opsConfirmReason(command, null), /delete/, command);
   });
 
   test('운영 Argo 제출·Argo CD 동기화는 묻고 다른 문맥은 묻지 않는다', () => {
