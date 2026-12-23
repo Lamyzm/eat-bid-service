@@ -1,26 +1,26 @@
 /**
- * @module 책임: 분석 조건 막대의 지역·품목·기관 건수를 세는 SQL을 소유한다.
+ * @module 책임: 분석 조건 막대의 판 셋(지역·품목·기관) 건수를 세는 SQL을 소유한다.
  *
  * 건수는 **그 축 하나만 푼 집합**에서 센다. 축을 푼다는 것은 그 조건을 `전체`로 바꿔 같은 술어 생성기에
  * 다시 넣는 것이고, 그래서 "이것으로 바꾸면 몇 건이 되나"라는 약속이 술어 한 벌에서 나온다(EAT-241).
  */
 import { sql, type SQL } from "drizzle-orm";
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
-import type { AnalysisConditionOptionsQuery } from "../../application/analysis-condition-options-reader";
-import type { AnalysisCohortQuery } from "../../application/analysis-time-series-reader";
-import { analysisBasePredicate, analysisComparisonPredicate } from "./analysis-time-series-query";
-import { organizationLabelSql } from "./organization-label-sql";
+import type { AnalysisCohortQuery } from "../../../application/analysis-time-series-reader";
+import { analysisBasePredicate, analysisComparisonPredicate } from "../../../infrastructure/drizzle/analysis-time-series-query";
+import { organizationLabelSql } from "../../../infrastructure/drizzle/organization-label-sql";
+import type { AnalysisOrganizationOptionsQuery } from "../../application/analysis-option-reader";
 
 /** 기관 이름 검색의 상한이다. 넘으면 잘렸다고 말하고 화면이 검색어를 더 적으라고 안내한다. */
 export const ORGANIZATION_OPTION_LIMIT = 50;
 
 /** 지역 축을 푼다. 비교 지역을 전국으로 되돌린 질의가 곧 "지역을 안 건 집합"이다. */
-function withoutRegionAxis(query: AnalysisConditionOptionsQuery): AnalysisCohortQuery {
+function withoutRegionAxis(query: AnalysisCohortQuery): AnalysisCohortQuery {
   return { ...query, comparisonScope: { kind: "national" } };
 }
 
 /** 품목 축을 푼다. 조건을 `전체`로 바꾸는 것이 곧 그 축을 안 건 집합이다. */
-function withoutItemAxis(query: AnalysisConditionOptionsQuery): AnalysisCohortQuery {
+function withoutItemAxis(query: AnalysisCohortQuery): AnalysisCohortQuery {
   return { ...query, itemFilter: { kind: "all" } };
 }
 
@@ -37,7 +37,7 @@ function withoutItemAxis(query: AnalysisConditionOptionsQuery): AnalysisCohortQu
  * 순서는 소스의 코드 순이다. 전부 세우는 목록이라 건수 순으로 두면 조건을 바꿀 때마다 같은 지역의
  * 자리가 옮겨 다니고, 사용자는 방금 본 곳을 다시 찾아야 한다(오늘 화면이 같은 이유로 코드 순이다).
  */
-export function analysisSidoCountSql(query: AnalysisConditionOptionsQuery): SQL {
+export function analysisSidoCountSql(query: AnalysisCohortQuery): SQL {
   const released = withoutRegionAxis(query);
   return sql`
     with ${regionLabelJoin()},
@@ -58,7 +58,7 @@ export function analysisSidoCountSql(query: AnalysisConditionOptionsQuery): SQL 
 }
 
 /** 지역 축을 푼 집합에서 공고지역을 번역하지 못한 회차 수다. 어느 지역에도 들지 않으므로 따로 센다. */
-export function analysisRegionUnobservedSql(query: AnalysisConditionOptionsQuery): SQL {
+export function analysisRegionUnobservedSql(query: AnalysisCohortQuery): SQL {
   const released = withoutRegionAxis(query);
   return sql`
     select count(*) as row_count
@@ -73,7 +73,7 @@ export function analysisRegionUnobservedSql(query: AnalysisConditionOptionsQuery
  *
  * 여기도 사전이 기준이라 0건인 시군구가 목록에 남는다.
  */
-export function analysisSigunguCountSql(query: AnalysisConditionOptionsQuery, sido: bigint): SQL {
+export function analysisSigunguCountSql(query: AnalysisCohortQuery, sido: bigint): SQL {
   const released = withoutRegionAxis(query);
   return sql`
     with ${regionLabelJoin()},
@@ -97,13 +97,20 @@ export function analysisSigunguCountSql(query: AnalysisConditionOptionsQuery, si
 }
 
 /**
- * 품목 원자별 건수와 `품목 미확인` 수다. 한 회차가 원자 여럿을 가지므로 합은 전체보다 클 수 있다.
- * 미확인은 다리 행이 하나도 없는 회차이며 `null` 원자 한 줄로 함께 온다.
+ * 품목 원자별 건수와 `품목 미확인` 수, 그리고 `전체 품목` 수다. 한 회차가 원자 여럿을 가지므로 원자별 합은 전체보다 클 수 있다.
+ * 미확인은 다리 행이 하나도 없는 회차이며 `null` 원자 한 행으로 함께 온다.
+ *
+ * 전체는 같은 문장의 빈 묶음(`grouping sets`의 `()`)에서 회차를 겹치지 않게 센다. 문장을 따로 두면 두 문장 사이에 활성 build가
+ * 바뀔 수 있고, 그러면 `전체 품목`이 원자별 건수와 다른 build를 센다. 빈 묶음 행도 원자가 null이라 `grouping()`으로 미확인 행과
+ * 구분한다. 원자별 묶음에서는 한 회차가 한 원자를 한 번만 가지므로(다리표 PK) `count(*)`가 회차 수다.
  */
-export function analysisItemCountSql(query: AnalysisConditionOptionsQuery): SQL {
+export function analysisItemCountSql(query: AnalysisCohortQuery): SQL {
   const released = withoutItemAxis(query);
   return sql`
-    select atom.code as item_code, count(*) as row_count
+    select atom.code as item_code,
+           grouping(atom.code) as total_row,
+           count(*) as row_count,
+           count(distinct summary.auction_attempt_id) as attempt_count
       from mart.org_round_summary summary
       left join lateral (
         select value.code
@@ -115,7 +122,7 @@ export function analysisItemCountSql(query: AnalysisConditionOptionsQuery): SQL 
            and scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}
       ) atom on true
      where ${analysisBasePredicate(released)} ${analysisComparisonPredicate(released)}
-     group by 1`;
+     group by grouping sets ((atom.code), ())`;
 }
 
 /**
@@ -125,7 +132,7 @@ export function analysisItemCountSql(query: AnalysisConditionOptionsQuery): SQL 
  * 지역은 그 기관의 **가장 최근 회차**에서 관측한 시군구다. 한 기관의 회차가 여러 시군구에 걸릴 수 있어
  * 하나를 고를 수밖에 없고, 고른 근거를 최근성으로 못박는다. 상한보다 한 줄 더 읽어 잘렸는지를 안다.
  */
-export function analysisOrganizationOptionSql(query: AnalysisConditionOptionsQuery): SQL {
+export function analysisOrganizationOptionSql(query: AnalysisOrganizationOptionsQuery): SQL {
   // 이름은 기관별로 한 번만 고른다. 회차 행마다 라벨을 찾으면 같은 기관의 같은 조회를 회차 수만큼 반복한다.
   const search = query.organizationQuery === null
     ? sql``

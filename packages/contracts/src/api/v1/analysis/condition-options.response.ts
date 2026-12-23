@@ -1,4 +1,7 @@
-/** @module 책임: 분석 조건 막대가 고를 수 있는 지역·기관·품목과 그 건수의 공개 V1 응답 봉투를 소유한다. */
+/**
+ * @module 책임: 분석 조건 막대가 고를 수 있는 지역·품목·기관과 그 건수의 공개 V1 응답 봉투 셋을 소유한다. 화면의 판마다 한 조회라
+ * 판 하나를 열 때 다른 판의 건수를 함께 세지 않는다(#1011).
+ */
 import { z } from "zod";
 
 import { nonNegativeCountSchema } from "../../../atoms/count";
@@ -47,7 +50,12 @@ export const analysisSelectedRegionSchema = z.strictObject({
   parentSidoCodeValueId: positiveBigintTextSchema.nullable(),
 }).meta({ id: "AnalysisSelectedRegion" });
 
-export const analysisConditionOptionsV1ResponseSchema = z.strictObject({
+/** 건수도 지표이므로 어느 mart build에서 나왔는지 없이 내보내지 않는다(AGENTS 7). 세 응답이 같은 모양으로 싣는다. */
+const analysisOptionsMetaSchema = z.strictObject({
+  observationBuild: martBuildLineageSchema,
+});
+
+export const analysisRegionOptionsV1ResponseSchema = z.strictObject({
   selectedRegion: analysisSelectedRegionSchema.nullable(),
   /**
    * 활성 build에서 회차가 관측된 시도다. 사전의 시도 전부가 아니라 **고르면 실제로 무언가 나오는**
@@ -58,21 +66,33 @@ export const analysisConditionOptionsV1ResponseSchema = z.strictObject({
   sigunguCounts: z.array(analysisRegionCountSchema).max(256),
   /** 지역 축을 푼 집합에서 공고지역을 번역하지 못한 회차 수다. 그 회차는 어느 지역에도 들지 않는다. */
   regionUnobservedCount: nonNegativeCountSchema,
+  meta: analysisOptionsMetaSchema,
+}).meta({ id: "EatbidApiV1AnalysisRegionOptions" });
+
+export const analysisItemOptionsV1ResponseSchema = z.strictObject({
   /** 원자 여덟을 어휘 순서로 전부 싣고 0도 싣는다. 0이 사라지면 그 품목이 없는지 어휘 밖인지 알 수 없다. */
   itemCounts: z.array(analysisItemCountSchema).length(AUCTION_ITEM_ATOMS.length),
   /** 품목 축을 푼 집합에서 공고가 품목을 말하지 않은 회차 수다. `품목 미확인`의 건수다(PDR-0007). */
   itemUnknownCount: nonNegativeCountSchema,
+  /**
+   * 품목 축을 푼 집합의 회차 수다. `전체 품목`의 건수이며, 한 회차가 원자 여럿을 가져 `itemCounts`의 합으로는 만들 수 없다.
+   * 원자별 건수와 같은 문장에서 세므로 두 수가 서로 다른 build나 시점을 말하지 않는다.
+   */
+  itemTotalCount: nonNegativeCountSchema,
+  meta: analysisOptionsMetaSchema,
+}).meta({ id: "EatbidApiV1AnalysisItemOptions" });
+
+export const analysisOrganizationOptionsV1ResponseSchema = z.strictObject({
   /** 고른 비교 지역 안에서 회차가 있는 기관이다. 검색어가 있으면 그 안에서 좁힌다. */
   organizations: z.array(analysisOrganizationOptionSchema).max(50),
   /** 상한에 걸려 잘렸다는 사실이다. 잘라 놓고 전부인 척하지 않는다 — 화면은 검색어를 더 적으라고 말한다. */
   organizationsTruncated: z.boolean(),
-  meta: z.strictObject({
-    /** 이 건수를 만든 mart build다. 건수도 지표이므로 어느 실행에서 나왔는지 없이 내보내지 않는다(AGENTS 7). */
-    observationBuild: martBuildLineageSchema,
-  }),
-}).meta({ id: "EatbidApiV1AnalysisConditionOptions" });
+  meta: analysisOptionsMetaSchema,
+}).meta({ id: "EatbidApiV1AnalysisOrganizationOptions" });
 
-export type AnalysisConditionOptionsV1Response = z.infer<typeof analysisConditionOptionsV1ResponseSchema>;
+export type AnalysisRegionOptionsV1Response = z.infer<typeof analysisRegionOptionsV1ResponseSchema>;
+export type AnalysisItemOptionsV1Response = z.infer<typeof analysisItemOptionsV1ResponseSchema>;
+export type AnalysisOrganizationOptionsV1Response = z.infer<typeof analysisOrganizationOptionsV1ResponseSchema>;
 export type AnalysisRegionCount = z.infer<typeof analysisRegionCountSchema>;
 export type AnalysisSelectedRegion = z.infer<typeof analysisSelectedRegionSchema>;
 export type AnalysisOrganizationOption = z.infer<typeof analysisOrganizationOptionSchema>;

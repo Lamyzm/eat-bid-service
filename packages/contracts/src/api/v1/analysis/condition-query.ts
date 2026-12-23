@@ -188,15 +188,37 @@ const analysisTimeSeriesQuerySchema = z.strictObject(analysisConditionFields)
   .check(itemRule);
 
 /**
- * 조건 사전은 같은 조건에 **두 가지만** 더 받는다. `sido`는 그 시도의 시군구를 함께 내라는 뜻이고,
- * `organizationQuery`는 고른 지역 안에서 기관 이름을 좁히는 말이다. 검색어가 `strpos`인 이유는 오늘
- * 화면과 같다 — 사용자 입력에 `like` 메타문자를 열지 않는다.
+ * 조건 선택지는 화면의 판 하나가 열릴 때만 그 판의 것을 묻는다(#1011). 세 조회 모두 같은 조건과 값 축을 받는다 — 건수만 내는
+ * 조회라 값 축을 받아도 이름이 거짓말하지 않고, 기초금액 축 분포 옆의 "바꾸면 몇 건"이 같은 모집단을 센다.
  */
-const analysisConditionOptionsQuerySchema = z.strictObject({
+const analysisOptionsConditionFields = {
   ...analysisConditionFields,
-  // 건수만 내는 조회라 값 축을 받아도 이름이 거짓말하지 않는다. 기초금액 축 분포 옆의 "바꾸면 몇 건"이 같은 모집단을 센다.
   ...analysisRateBasisFields,
+} as const;
+
+/** 지역 선택지는 `sido`를 더 받는다. 그 시도 안의 시군구를 함께 내라는 뜻이며, 없으면 시군구를 세지 않는다. */
+const analysisRegionOptionsQuerySchema = z.strictObject({
+  ...analysisOptionsConditionFields,
   sido: positiveBigintTextSchema.optional(),
+})
+  .check(comparisonAxisRule)
+  .check(periodRule)
+  .check(listCountRule)
+  .check(itemRule);
+
+/** 품목 선택지는 조건만 받는다. */
+const analysisItemOptionsQuerySchema = z.strictObject(analysisOptionsConditionFields)
+  .check(comparisonAxisRule)
+  .check(periodRule)
+  .check(listCountRule)
+  .check(itemRule);
+
+/**
+ * 기관 선택지는 고른 지역 안에서 기관 이름을 좁히는 `organizationQuery`를 더 받는다. 검색어가 `strpos`인 이유는 오늘 화면과
+ * 같다 — 사용자 입력에 `like` 메타문자를 열지 않는다.
+ */
+const analysisOrganizationOptionsQuerySchema = z.strictObject({
+  ...analysisOptionsConditionFields,
   organizationQuery: z.string().trim().min(1).max(64).optional(),
 })
   .check(comparisonAxisRule)
@@ -278,13 +300,17 @@ const analysisMonthlyQuerySchema = z.strictObject({
   .check(itemRule);
 
 export {
-  analysisConditionOptionsQuerySchema,
   analysisDistributionQuerySchema,
   analysisHistoryQuerySchema,
+  analysisItemOptionsQuerySchema,
   analysisMonthlyQuerySchema,
+  analysisOrganizationOptionsQuerySchema,
+  analysisRegionOptionsQuerySchema,
   analysisTimeSeriesQuerySchema,
 };
 
 export type AnalysisTimeSeriesQuery = z.infer<typeof analysisTimeSeriesQuerySchema>;
-export type AnalysisConditionOptionsQuery = z.infer<typeof analysisConditionOptionsQuerySchema>;
+export type AnalysisRegionOptionsQuery = z.infer<typeof analysisRegionOptionsQuerySchema>;
+export type AnalysisItemOptionsQuery = z.infer<typeof analysisItemOptionsQuerySchema>;
+export type AnalysisOrganizationOptionsQuery = z.infer<typeof analysisOrganizationOptionsQuerySchema>;
 export type AnalysisHistoryQuery = z.infer<typeof analysisHistoryQuerySchema>;

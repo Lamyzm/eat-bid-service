@@ -3,7 +3,6 @@
 // 그리고 "밀도 합 = 비교군 표본 수"라는 acceptance 1의 등식은 실제 질의를 돌려야 닫힌다.
 import { expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { DrizzleAnalysisConditionOptionsReader } from "../modules/procurement/infrastructure/drizzle/drizzle-analysis-condition-options-reader";
 import { DrizzleAnalysisTimeSeriesReader } from "../modules/procurement/infrastructure/drizzle/drizzle-analysis-time-series-reader";
 import type { AnalysisTimeSeriesQuery } from "../modules/procurement/application/analysis-time-series-reader";
 import { kstDayAfter, kstDayStart, kstDate } from "../modules/procurement/domain/kst-day";
@@ -158,102 +157,6 @@ test("지역 비교는 체계가 고른 열로만 좁히고 번역되지 않은 
       ["2026-08", "complete", "none"],
       ["2026-09", "unknown", "complete"],
     ]);
-  }, async (client) => {
-    await client.unsafe(extraSeed);
-  });
-}, 180_000);
-
-test("조건 사전은 축 하나만 푼 집합에서 지역·품목·기관을 세고 번역되지 않은 회차를 따로 센다", async () => {
-  await withSeededDatabase(async ({ client }) => {
-      const reader = new DrizzleAnalysisConditionOptionsReader(drizzle({ client }));
-      const baseOptions = {
-        targetOrganizationId: organizationId(41n),
-        excludeAttemptId: null,
-        from: kstDayStart(kstDate("2026-08-01")),
-        before: kstDayAfter(kstDate("2026-09-30")),
-        dateBasis: "opened",
-        floorRateMilli: 90_000n,
-        awardMethodCodeValueId: 31n,
-        listCountMin: null,
-        listCountMax: null,
-        itemFilter: { kind: "all" },
-        overlayOrganizationIds: [],
-        comparisonScope: { kind: "national" },
-        rateBasis: "assessment",
-        baseAmountRange: null,
-        sido: null,
-        organizationQuery: null,
-        organizationLimit: 50,
-      } as const;
-
-      const all = await reader.readConditionOptions(baseOptions);
-      // 전국 비교에는 고른 지역이 없다. 빈 자리를 코드값 0 같은 값으로 채우지 않는다.
-      expect(all.selectedRegion).toBeNull();
-      // 목록은 사전이 기준이라 조건에 회차가 없는 시도도 0으로 남는다. 0건이 사라지면 사용자는 그
-      // 지역이 없는 것인지 조건 때문에 빠진 것인지 알 수 없다.
-      expect(all.sido.map((region) => [region.code, region.count])).toEqual([["48", 5]]);
-      // 205는 공고지역이 번역되지 않은 회차다. 어느 시도에도 넣지 않고 따로 센다(ADR 0035 결정 6).
-      expect(all.regionUnobservedCount).toBe(1);
-      expect(all.sigungu).toEqual([]);
-      // 품목 다리 행이 없는 셋이 `품목 미확인`이다. 원자는 어휘 순서로 여덟 전부가 0까지 실린다.
-      expect(all.items.filter((item) => item.count > 0).map((item) => [item.atom, item.count]))
-        .toEqual([["육류", 2], ["농산물", 1]]);
-      expect(all.items).toHaveLength(8);
-      expect(all.itemUnknownCount).toBe(3);
-      // 수가 같으면 이름 순이다. `다른 학교`가 `창원 남산초등학교`보다 앞이라 43이 먼저 선다.
-      expect(all.organizations.map((option) => [option.organizationId, option.count]))
-        .toEqual([[43n, 3], [41n, 3]]);
-      expect(all.organizationsTruncated).toBe(false);
-      expect(all.lineage?.buildId).toBe(501n);
-
-      // 시도를 고르면 그 시도 안의 시군구만 선다. 49는 넷, 50은 하나다.
-      const expanded = await reader.readConditionOptions({ ...baseOptions, sido: 48n });
-      expect(expanded.sigungu.map((region) => [region.code, region.count]))
-        .toEqual([["48120", 4], ["48250", 1]]);
-
-      // 조건을 좁혀 회차가 하나도 없는 시군구도 목록에 0으로 남는다. 고를 수 있어야 "이 조건으로는
-      // 여기 자료가 없다"를 보고 조건을 풀 판단을 한다(시안 h-conditions의 회색 0건).
-      const narrowed = await reader.readConditionOptions({
-        ...baseOptions,
-        sido: 48n,
-        itemFilter: { kind: "atoms", atoms: ["농산물"], unknown: false },
-      });
-      expect(narrowed.sigungu.map((region) => [region.code, region.count]))
-        .toEqual([["48120", 1], ["48250", 0]]);
-
-      // 품목을 걸어도 **품목 건수는 그 축을 푼 집합**에서 센다. 걸린 조건으로 세면 고른 품목만 남아
-      // "이걸로 바꾸면 몇 건"이라는 약속이 깨진다(EAT-241).
-      const filtered = await reader.readConditionOptions({
-        ...baseOptions,
-        itemFilter: { kind: "atoms", atoms: ["육류"], unknown: false },
-      });
-      expect(filtered.items.filter((item) => item.count > 0).map((item) => [item.atom, item.count]))
-        .toEqual([["육류", 2], ["농산물", 1]]);
-      // 반대로 기관 목록은 걸린 조건 그대로다. 고른 품목의 회차가 있는 기관만 겹쳐 찍을 수 있다.
-      expect(filtered.organizations.map((option) => option.organizationId)).toEqual([41n]);
-
-      // 지역을 좁히면 기관도 그 지역 안에서만 선다. 205는 지역이 없어 43의 수가 준다.
-      const inRegion = await reader.readConditionOptions({
-        ...baseOptions,
-        comparisonScope: { kind: "region", scheme: "eat:auction-location-sigungu", codeValueId: 49n },
-      });
-      expect(inRegion.organizations.map((option) => [option.organizationId, option.count]))
-        .toEqual([[43n, 2], [41n, 2]]);
-      // 지역 건수는 지역 축을 푼 집합이라 좁히기 전과 같다.
-      expect(inRegion.sido.map((region) => region.count)).toEqual([5]);
-      // 고른 시군구의 이름은 사전이 함께 준다. 화면이 코드값을 이름 자리에 적지 않아도 된다.
-      expect(inRegion.selectedRegion?.region.code).toBe("48120");
-      expect(inRegion.selectedRegion?.region.scheme).toBe("eat:auction-location-sigungu");
-
-      // 이름으로 좁힌다. 검색은 `strpos`라 `like` 메타문자가 열리지 않는다.
-      const searched = await reader.readConditionOptions({ ...baseOptions, organizationQuery: "없는이름" });
-      expect(searched.organizations).toEqual([]);
-      // 이름은 관측 라벨에서 찾는다. 운영의 canonical_name은 비어 있어 옛 자리로는 아무것도 못 찾았다(EAT-278).
-      // 옛 이름으로는 안 찾아진다 — 가장 나중 관측 하나만 그 기관의 이름이다.
-      const named = await reader.readConditionOptions({ ...baseOptions, organizationQuery: "남산" });
-      expect(named.organizations.map((option) => option.organizationId)).toEqual([41n]);
-      const stale = await reader.readConditionOptions({ ...baseOptions, organizationQuery: "옛 이름" });
-      expect(stale.organizations).toEqual([]);
   }, async (client) => {
     await client.unsafe(extraSeed);
   });

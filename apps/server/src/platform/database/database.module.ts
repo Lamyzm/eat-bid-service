@@ -93,7 +93,6 @@ import type { AuctionRosterReader } from "../../modules/procurement/application/
 import { DrizzleAuctionRosterReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
 import type { OpenAuctionReader } from "../../modules/procurement/application/open-auction-reader";
 import type { OpenAuctionSummaryReader } from "../../modules/procurement/application/open-auction-summary-reader";
-import type { AnalysisConditionOptionsReader } from "../../modules/procurement/application/analysis-condition-options-reader";
 import type { AnalysisHistoryReader } from "../../modules/procurement/application/analysis-history-reader";
 import type { AnalysisDistributionReader } from "../../modules/procurement/application/analysis-distribution-reader";
 import type { FloorLineReader } from "../../modules/procurement/application/floor-line-reader";
@@ -109,7 +108,6 @@ import type { CodeReader } from "../../modules/reference/application/code-reader
 import { DrizzleAuctionReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-auction-reader";
 import { DrizzleOpenAuctionReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
-import { DrizzleAnalysisConditionOptionsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-condition-options-reader";
 import { DrizzleAnalysisHistoryReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-history-reader";
 import { DrizzleAnalysisDistributionReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-distribution-reader";
 import { DrizzleFloorLineReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
@@ -155,7 +153,6 @@ import {
   READINESS_READER,
   REGISTERED_BUSINESS_READER,
   UNIT_OF_WORK,
-  ANALYSIS_CONDITION_OPTIONS_READER,
   ANALYSIS_DISTRIBUTION_READER,
   ANALYSIS_HISTORY_READER,
   FLOOR_LINE_READER,
@@ -222,7 +219,6 @@ export interface DatabaseModuleOverrides {
   readonly openAuctionReader?: OpenAuctionReader;
   readonly openAuctionSummaryReader?: OpenAuctionSummaryReader;
   readonly analysisTimeSeriesReader?: AnalysisTimeSeriesReader;
-  readonly analysisConditionOptionsReader?: AnalysisConditionOptionsReader;
   readonly analysisHistoryReader?: AnalysisHistoryReader;
   readonly analysisDistributionReader?: AnalysisDistributionReader;
   readonly floorLineReader?: FloorLineReader;
@@ -426,13 +422,6 @@ export class DatabaseModule {
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): AnalysisTimeSeriesReader =>
           overrides.analysisTimeSeriesReader ?? new DrizzleAnalysisTimeSeriesReader(connection.database),
-      },
-      {
-        provide: ANALYSIS_CONDITION_OPTIONS_READER,
-        inject: [DATABASE_CONNECTION],
-        useFactory: (connection: ManagedDatabase): AnalysisConditionOptionsReader =>
-          overrides.analysisConditionOptionsReader
-            ?? new DrizzleAnalysisConditionOptionsReader(connection.database),
       },
       {
         provide: ANALYSIS_HISTORY_READER,
@@ -758,8 +747,7 @@ export class DatabaseModule {
         OPEN_AUCTION_READER,
         OPEN_AUCTION_SUMMARY_READER,
         ANALYSIS_TIME_SERIES_READER,
-        ANALYSIS_CONDITION_OPTIONS_READER,
-        ANALYSIS_HISTORY_READER,
+              ANALYSIS_HISTORY_READER,
         ANALYSIS_DISTRIBUTION_READER,
         FLOOR_LINE_READER,
         MY_FLOOR_BID_READER,
