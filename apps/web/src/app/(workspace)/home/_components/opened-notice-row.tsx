@@ -67,12 +67,12 @@ export function OpenedNoticeRow({
               className='text-brand-strong'
             />
             {eatbid.kind === 'each' ? (
-              <NamedValue name='eatbid' value={eatbidText(bid.eatbidRate)} className={EATBID} />
+              <NamedValue name='eatbid 값' value={eatbidText(bid.eatbidRate)} className={EATBID} />
             ) : null}
           </span>
         ))}
         {eatbid.kind === 'one' ? (
-          <NamedValue name='eatbid' value={eatbidText(eatbid.rate)} className={EATBID} />
+          <NamedValue name='eatbid 값' value={eatbidText(eatbid.rate)} className={EATBID} />
         ) : null}
         {notice.result === 'won' || (notice.winner ?? notice.winningRate) === null ? null : (
           <NamedValue

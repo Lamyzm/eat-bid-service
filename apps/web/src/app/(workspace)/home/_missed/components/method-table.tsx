@@ -16,7 +16,10 @@ const HEAD =
   'h-auto px-1 pt-0 pb-1 text-right align-bottom text-table leading-tight font-semibold whitespace-normal break-keep text-tile-sub first:pl-2.5 last:pr-2.5';
 /** 줄 바탕은 칸이 칠하고 양 끝 칸만 둥글린다 — 줄(`tr`)은 반경을 그리지 않는다. */
 const CELL =
-  'h-auto border-t border-tile-line px-1 py-0.75 @max-sm/tile-side:py-0.5 text-right text-label first:rounded-l-cta first:pl-2.5 last:rounded-r-cta last:pr-2.5 group-data-[line=choice]/method:group-hover/method:bg-tile-track group-data-[line=picked]/method:bg-tile-ink group-data-[line=picked]/method:text-tile-ground';
+  'h-8 border-t border-tile-line px-1 py-0.5 text-right text-label @max-sm/tile-side:group-data-[line=actual]/method:h-6 first:rounded-l-cta first:pl-2.5 last:rounded-r-cta last:pr-2.5 group-data-[line=choice]/method:group-hover/method:bg-tile-track group-data-[line=picked]/method:bg-tile-ink group-data-[line=picked]/method:text-tile-ground';
+
+/** 줄 안의 흐린 글이다. 투명도(`opacity`)로 흐리게 하면 그 글이 줄 전체를 덮은 단추 위로 올라와 눌러도 방식이 바뀌지 않는다. */
+const SOFT = 'text-table leading-tight text-current/85';
 
 /** 좁은 자리(휴대폰)에서는 금액 열을 뺀다. 고른 방식의 금액은 위의 큰 숫자 옆에 있다. */
 const WIDE_ONLY = '@max-sm/tile-side:hidden';
@@ -113,10 +116,7 @@ function MethodLine({
       data-line={lineOf(method, picked)}
       className='group/method relative border-0 hover:bg-transparent'
     >
-      <TableHead
-        scope='row'
-        className={cn(CELL, 'h-auto w-full text-left font-semibold text-inherit')}
-      >
+      <TableHead scope='row' className={cn(CELL, 'w-full text-left font-semibold text-inherit')}>
         {method === null ? (
           <span data-tile-tone='sky' className='text-tile-sub'>
             {name}
@@ -134,13 +134,13 @@ function MethodLine({
             {name}
           </Button>
         )}
-        <span data-slot='method-note' className='text-table leading-tight font-medium opacity-85'>
+        <span data-slot='method-note' className={cn(SOFT, 'font-medium')}>
           {note}
         </span>
       </TableHead>
       <TableCell className={CELL}>
         <span data-slot='method-won'>
-          <span className='text-table leading-tight opacity-85'>{compared} 중</span>
+          <span className={SOFT}>{compared} 중</span>
           <b className='text-subhead leading-none font-bold'>{won}</b>
         </span>
       </TableCell>

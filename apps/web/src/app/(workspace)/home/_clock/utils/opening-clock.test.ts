@@ -123,8 +123,8 @@ describe('펼친 시계의 제목과 고리', () => {
     expect(clockFullTitle(view, at('2026-11-22T01:42:00Z'))).toBe('내일 내 공고 3건');
   });
 
-  test('확장을 연결하지 않았으면 나온 결과라고 말한다', () => {
-    expect(clockFullTitle({ kind: 'results-only', openingDay }, NOW)).toBe('오늘 나온 내 결과 3건');
+  test('확장을 연결하지 않았으면 결과가 나온 공고만 센다', () => {
+    expect(clockFullTitle({ kind: 'results-only', openingDay }, NOW)).toBe('오늘 나온 내 결과 1건');
     expect(clockFullTitle({ kind: 'results-only', openingDay: null }, NOW)).toBe('오늘 내 결과');
   });
 
@@ -147,7 +147,7 @@ describe('다음 개찰까지 칸의 갈래', () => {
   test('확장을 연결하지 않았으면 나온 결과만 센다', () => {
     const results = clockView(homeResponse({ businesses: disconnected, openingDay }));
     expect(clockTitle(results)).toBe('오늘 내 결과');
-    expect(clockFace(results, NOW)).toEqual({ main: '3건', sub: '오늘 나온 결과' });
+    expect(clockFace(results, NOW)).toEqual({ main: '1건', sub: '오늘 나온 결과' });
   });
 
   test('확장을 연결하지 않았고 오늘 결과가 없어도 넣은 적이 있으면 오늘 내 결과 0건이다', () => {

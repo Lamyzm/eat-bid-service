@@ -15,7 +15,7 @@ export type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
 /** 시간대의 상태다. 모두 결과가 나왔거나, 개찰은 끝났고 결과를 기다리거나, 아직 개찰 전이다. */
 export type HourState = 'resulted' | 'awaiting' | 'before';
 
-/** 구슬의 모양이 뜻하는 것을 읽기 도구에 말한다. */
+/** 구슬의 모양이 뜻하는 것이다. 펼친 시계의 범례와 읽기 도구가 같은 말을 쓴다. */
 export const HOUR_STATE_LABEL: Readonly<Record<HourState, string>> = {
   resulted: '결과 나옴',
   awaiting: '결과 나오기 전',
@@ -68,10 +68,10 @@ export function clockTitle(view: ClockView): string {
 /** 펼쳤을 때의 제목이다. 하루의 공고 수를 함께 말한다. */
 export function clockFullTitle(view: ClockView, now: number): string {
   if (!('openingDay' in view) || view.openingDay === null) return clockTitle(view);
-  const { day, auctionCount } = view.openingDay;
+  const { day, auctionCount, resulted } = view.openingDay;
   const when = relativeDay(day, kstDateTextOf(now));
   return view.kind === 'results-only'
-    ? `${when} 나온 내 결과 ${formatCount(auctionCount)}`
+    ? `${when} 나온 내 결과 ${formatCount(resulted)}`
     : `${when} 내 공고 ${formatCount(auctionCount)}`;
 }
 
@@ -132,7 +132,7 @@ export function clockFace(view: ClockView, now: number): ClockFace {
   if (view.kind === 'no-business' || view.kind === 'no-notices')
     return { main: formatCount(0), sub: '넣은 공고' };
   if (view.kind === 'results-only')
-    return { main: formatCount(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
+    return { main: formatCount(view.openingDay?.resulted ?? 0), sub: '오늘 나온 결과' };
   const { openingDay } = view;
   const next = nextOpening(openingDay, now);
   if (next === null)

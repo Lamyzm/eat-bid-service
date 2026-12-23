@@ -25,6 +25,12 @@ const BEAD: Readonly<Record<HourState, string>> = {
   awaiting: 'fill-tile-ground stroke-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]',
   before: 'fill-tile-mark stroke-tile-ground'
 };
+/** 범례의 점이다. 구슬과 같은 색을 쓴다. */
+export const LEGEND_BEAD: Readonly<Record<HourState, string>> = {
+  resulted: 'bg-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]',
+  awaiting: 'border-2 border-[color-mix(in_srgb,var(--tile-mark)_64%,var(--tile-ground))]',
+  before: 'bg-tile-mark'
+};
 const PICKED_BEAD = 'fill-tile-won stroke-tile-ground';
 
 /** 구슬 위 건수의 글자색이다. 결과가 나온 구슬은 바탕이 옅은 파랑이라 칸 바탕색으로는 흐려, 더 짙은 남색을 쓴다. */

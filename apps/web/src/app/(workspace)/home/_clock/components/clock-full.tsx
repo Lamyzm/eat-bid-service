@@ -9,6 +9,7 @@ import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import { hourSheet } from '../utils/hour-sheet';
 import { dialHours, firstHour, hourOfNow, type OpeningDay } from '../utils/opening-clock';
+import { DialLegend } from './dial-legend';
 import { HourDial } from './hour-dial';
 import { HourSheet } from './hour-sheet';
 
@@ -46,6 +47,7 @@ export default function ClockFull({
             nowHour={hourOfNow(openingDay, now)}
             onPick={setPicked}
           />
+          <DialLegend hours={hours} />
         </TileSide>
         {/* 시간대를 바꾸면 목록을 맨 위부터 보인다. */}
         <HourSheet key={hour} sheet={hourSheet(openingDay, hour, now)} asOf={asOf} />

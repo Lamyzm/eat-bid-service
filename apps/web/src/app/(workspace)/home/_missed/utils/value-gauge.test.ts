@@ -88,7 +88,13 @@ describe('값 자', () => {
   });
 
   test('차이는 십진 그대로 뺀다', () => {
-    expect(valueGaps(missed())).toEqual({ aboveFloor: '0.1910', belowWinning: '0.4240' });
+    expect(valueGaps(missed())).toEqual({ aboveFloor: '0.191', belowWinning: '0.424' });
+  });
+
+  test('차이는 화면에 보이는 셋째 자리까지의 값끼리 뺀 것과 같다', () => {
+    // 화면에는 `90.869%`와 `90.876%`로 선다. 원래 값끼리 빼면 0.0061이라 0.006으로 보인다.
+    const near = missed({ methodValue: value('90.8699'), winning: value('90.8760') });
+    expect(valueGaps(near).belowWinning).toBe('0.007');
   });
 
   test('눈금은 세 개에서 열 개 사이이고 자 안에 있다', () => {

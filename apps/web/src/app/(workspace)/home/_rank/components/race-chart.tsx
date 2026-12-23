@@ -10,7 +10,7 @@ import type { RaceLine } from '../utils/present-race';
 const STROKE: Readonly<Record<RaceLine['role'], string>> = {
   picked: 'stroke-tile-ink stroke-5',
   mine: 'stroke-brand-strong stroke-[3.5]',
-  other: 'stroke-tile-won stroke-[2.5] opacity-60'
+  other: 'stroke-[color-mix(in_srgb,var(--eb-tile-won)_55%,var(--tile-ink))] stroke-2'
 };
 /** 내 사업장이 이보다 많으면 선이 겹쳐 띠로 뭉치므로 가늘게 긋는다. */
 const FEW = 4;

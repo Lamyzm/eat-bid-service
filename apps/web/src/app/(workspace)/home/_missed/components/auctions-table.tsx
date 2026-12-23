@@ -207,7 +207,7 @@ export function AuctionsTable({
               하한
             </TableHead>
             <TableHead scope='col' className='w-21.5'>
-              eatbid
+              eatbid 값
             </TableHead>
             <TableHead scope='col' className='w-21'>
               실제 낙찰
@@ -235,11 +235,13 @@ export function AuctionsTable({
         <div className='grid justify-items-center gap-2 pt-3'>
           {more.failed ? (
             <p role='alert' className='text-label text-ink-2'>
-              공고를 더 불러오지 못했어요. 다시 시도해 주세요
+              공고를 더 불러오지 못했어요
             </p>
           ) : null}
           <LoadingButton variant='secondary' loading={more.loading} onClick={more.load}>
-            {formatCount(Math.min(valueMethodMissedPageSize, rest))} 더 보기
+            {more.failed
+              ? '다시 시도'
+              : `${formatCount(Math.min(valueMethodMissedPageSize, rest))} 더 보기`}
           </LoadingButton>
         </div>
       )}

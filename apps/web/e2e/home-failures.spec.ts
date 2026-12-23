@@ -70,6 +70,25 @@ test('놓쳤지만 칸에서 고른 방식의 공고를 못 읽어도 그 방식
   await expect(sheet(page)).toContainText('eatbid K2');
 });
 
+test('공고를 더 불러오지 못하면 받은 줄을 둔 채 같은 자리에서 다시 시도하고, 이어지면 다음 줄을 받는다', async ({
+  page
+}) => {
+  const restore = await cutOff(page, METHODS, (url) => url.searchParams.has('cursor'));
+  await openHome(page, { search: '?open=missed' });
+  const rows = sheet(page).getByRole('row');
+  const before = await rows.count();
+  await sheet(page)
+    .getByRole('button', { name: /건 더 보기$/ })
+    .click();
+  await expect(sheet(page)).toContainText('공고를 더 불러오지 못했어요', GIVEN_UP);
+  await expect(rows).toHaveCount(before);
+
+  restore();
+  await sheet(page).getByRole('button', RETRY).click();
+  await expect(sheet(page).getByRole('button', RETRY)).toHaveCount(0);
+  await expect.poll(() => rows.count()).toBeGreaterThan(before);
+});
+
 test('다른 방식을 고른 채 사업장을 바꿨는데 방식 숫자를 못 읽으면, 홈이 센 숫자를 eatbid 추천의 것이라고 말한다', async ({
   page
 }) => {
