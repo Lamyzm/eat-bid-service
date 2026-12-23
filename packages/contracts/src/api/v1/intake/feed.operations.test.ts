@@ -22,6 +22,7 @@ const result = {
   winner: { supplierPartyId: "801", label: "가나푸드" }, awardedBidRate: { value: "90.1230", unit: "percentage-points" }, listCount: 12,
 };
 const response = {
+  listedDay: "2026-12-14",
   groups: [
     { kind: "notices", arrivedAt: "2026-12-14T01:12:00.482113Z", count: 9, rows: [notice] },
     { kind: "results", arrivedAt: "2026-12-14T01:05:00Z", count: 1, rows: [result] },

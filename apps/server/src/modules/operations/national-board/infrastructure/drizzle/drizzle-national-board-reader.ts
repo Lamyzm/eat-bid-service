@@ -30,7 +30,7 @@ import type {
   RegionCountRecord,
   SidoCodeRecord,
 } from "../../application/national-board-reader";
-import { feedGroupQuery, feedPageQuery } from "./national-feed-sql";
+import { feedGroupQuery, feedPageQuery, latestArrivalQuery } from "./national-feed-sql";
 import { nextOpeningDayQuery, openingCountQuery, regionCodesQuery, regionCountsQuery, type ActiveLane } from "./region-counts-sql";
 
 type Execute = Pick<IntakeTodayDatabase, "execute">;
@@ -100,6 +100,13 @@ class DrizzleNationalBoardSnapshot implements NationalBoardSnapshot {
     const day = { buildId, dayStart, dayEnd: dayStart.add({ hours: 24 }) };
     const { openings } = singleRow<{ openings: number }>(await this.database.execute(openingCountQuery(day)), "National board opening count");
     return { dayStart, openings };
+  }
+
+  async latestArrival(from: Temporal.Instant, until: Temporal.Instant): Promise<Temporal.Instant | null> {
+    const lanes = this.lanes(null);
+    if (lanes.length === 0) return null;
+    const row = singleRow<{ arrived_at: string | null }>(await this.database.execute(latestArrivalQuery(lanes, from, until)), "National board latest arrival");
+    return row.arrived_at === null ? null : Temporal.Instant.from(row.arrived_at);
   }
 
   feedPage(window: IntakeTodayWindow, filter: FeedFilter, pick: FeedPagePick): Promise<FeedRecord> {

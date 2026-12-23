@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { intakeFeedV1ResponseSchema, intakeRegionsV1ResponseSchema } from "@eatbid/contracts";
 import { Temporal } from "@eatbid/domain";
 
-import { kstDateOf } from "../../../../procurement/domain/kst-day";
+import { kstDate, kstDateOf } from "../../../../procurement/domain/kst-day";
 import type { NationalBasis } from "../../application/national-day";
 import { regionCountTable } from "../../application/read-region-counts";
 import { NOW, TODAY_START, TOMORROW_START, counts, noticeFacts, resultFacts, sido, sigungu } from "../../testing/national-board-records";
@@ -34,6 +34,7 @@ describe("전국 현황판 공개 응답", () => {
     const arrivedAt = Temporal.Instant.from("2026-12-24T05:10:12.345678Z");
     const wire = intakeFeedV1ResponseSchema.parse(toIntakeFeedResponse({
       ...BASIS,
+      listedDay: kstDate("2026-12-24"),
       total: 2,
       groups: [
         { kind: "notices", arrivedAt, count: 1, rows: [noticeFacts(3)] },

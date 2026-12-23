@@ -192,10 +192,13 @@ describe("값 방식 집계 getMyValueMethodWins", () => {
 
   test("놓친 공고의 제목은 include=title을 물은 응답에만 싣는다", async () => {
     const record = await recordOf({ missedMethod: "selected" });
-    const titles = (wire?: { readonly title: boolean }) =>
-      myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record, wire)).missed?.rows.map((row) => row.title);
-    expect(titles({ title: true })).toEqual(["축산물 구매", "축산물 구매", "축산물 구매"]);
-    expect(titles()).toEqual([undefined, undefined, undefined]);
+    const asked = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record, { title: true }));
+    if (!asked.missed) throw new Error("놓친 공고가 있어야 한다");
+    expect(asked.missed.rows.map((row) => row.title)).toEqual(["축산물 구매", "축산물 구매", "축산물 구매"]);
+    // 묻지 않은 응답은 제목 칸이 생기기 전과 글자까지 같다.
+    const before = { ...asked, missed: { ...asked.missed, rows: asked.missed.rows.map(({ title: _title, ...row }) => row) } };
+    const plain = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record));
+    expect(JSON.stringify(plain)).toBe(JSON.stringify(before));
   });
 
   test("쪽 키 다음 공고부터 내고, 목록에 없는 쪽 키는 입력 오류다", async () => {

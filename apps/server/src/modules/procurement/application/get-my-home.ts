@@ -19,7 +19,7 @@ import { RESULT_PERIODS_CALCULATION_VERSION } from "./get-my-result-periods";
 import { partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import type { MyHomeReader } from "./my-home-reader";
-import { homeSidoTallyOf, type MyHomeRegionRecord, type MyHomeSidoTally } from "../home/application/home-region";
+import type { MyHomeRegionRecord } from "../home/application/home-region";
 import { openedCandidatesOf, upcomingRowsOf, withReplay, type MyHomeRowRecord } from "./my-home-rows";
 import {
   firstVisitBaseline,
@@ -84,7 +84,7 @@ export interface GetMyHomeInput {
   readonly principalId: bigint;
   /** null이면 계정의 활성 등록 사업장 전부다. */
   readonly businessIds: readonly bigint[] | null;
-  /** 참이면 넣은 공고가 가장 많은 공고지역 시도를 함께 낸다(계약 `include=region`). */
+  /** 참이면 최근 1년에 넣은 공고가 가장 많은 공고지역 시도를 함께 낸다(계약 `include=region`). */
   readonly includeRegion?: boolean;
 }
 
@@ -140,7 +140,7 @@ export class GetMyHome {
     const selectedIds = tally.selected.map((business) => business.registeredBusinessId);
     // 줄·커서·확장 연결은 서로 기다릴 까닭이 없다. 셋이 다른 연결을 쓰므로 요청 하나가 풀을 셋까지 쓴다.
     const [lines, cursor, readiness] = await Promise.all([
-      this.readRows(input, tally.selected, spans.rowsFrom, asOf),
+      this.readRows(input, tally.selected, spans, asOf),
       this.cursors.readCursor({ workspaceId: input.workspaceId, principalId: input.principalId }),
       this.readiness.read(input.workspaceId),
     ]);
@@ -193,7 +193,7 @@ export class GetMyHome {
   private async readRows(
     input: GetMyHomeInput,
     selected: readonly MyLedgerBusiness[],
-    fromMonth: KstMonth,
+    spans: ReturnType<typeof homeSpans>,
     asOf: Temporal.Instant,
   ): Promise<{
     readonly rows: readonly MyHomeRowRecord[];
@@ -201,14 +201,17 @@ export class GetMyHome {
     readonly roundSummaryBuildId: bigint | null;
     readonly replayBuild: MyHomeRecord["replayBuild"];
   }> {
-    const openedFrom = kstMonthStart(fromMonth);
+    const openedFrom = kstMonthStart(spans.rowsFrom);
     const read = await this.snapshot.run(async (handle) => {
       const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
       const all = input.businessIds === null ? selected : await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, null);
       if (roundSummaryBuildId === null || all.length === 0) return { roundSummaryBuildId, all, region: null, roster: [], observed: [] };
       const supplierPartyIds = partiesOf(all);
       const roster = supplierPartyIds.length === 0 ? [] : await this.rows.findRosterFacts(handle, { openedFrom, openedBefore: asOf, supplierPartyIds });
-      const region = input.includeRegion ? await this.regionOf(handle, homeSidoTallyOf(roster, partiesOf(selected))) : null;
+      // 홈의 다른 최근 1년 칸(놓쳤지만 eatbid면 낙찰)과 같은 기간·같은 고른 사업장이다.
+      const region = input.includeRegion
+        ? await this.regionOf(handle, { openedFrom: kstMonthStart(spans.replay.fromMonth), openedBefore: asOf, supplierPartyIds: partiesOf(selected) })
+        : null;
       // 확장 관측은 지난 줄과 앞으로 개찰할 줄을 한 번에 읽고 지금으로 나눈다. 관측은 확장이 나온 뒤의 공고에만 있어 줄이 적다. 개찰 전 줄이
       // 싣는 eaT 목록 참여 수는 같은 읽기에서 열린 공고 스냅숏의 마지막 관측으로 붙인다.
       const observed = await this.ledgerRows.findObservedRounds(handle, {
@@ -231,8 +234,9 @@ export class GetMyHome {
     };
   }
 
-  /** 고른 시도에 화면이 쓸 코드 참조(이름)를 붙인다. 줄과 같은 스냅샷에서 읽는다. */
-  private async regionOf(handle: TransactionHandle, tally: MyHomeSidoTally | null): Promise<MyHomeRegionRecord | null> {
+  /** 넣은 공고가 가장 많은 시도에 화면이 쓸 코드 참조(이름)를 붙인다. 줄과 같은 스냅샷에서 읽는다. */
+  private async regionOf(handle: TransactionHandle, input: Parameters<MyHomeReader["findTopSido"]>[1]): Promise<MyHomeRegionRecord | null> {
+    const tally = await this.rows.findTopSido(handle, input);
     if (tally === null) return null;
     const sido = (await this.ledger.findCodeReferences(handle, [tally.sidoId])).get(tally.sidoId);
     return sido === undefined ? null : { sido, auctionCount: tally.auctionCount, countedAuctions: tally.countedAuctions };

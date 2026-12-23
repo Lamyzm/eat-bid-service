@@ -73,11 +73,11 @@ describe("전국 현황판(PostgreSQL)", () => {
       const board = boardOf(api);
       const regions = await board.regions();
 
-      expect(regions.totals).toEqual(counts(8, 2, 3, 2));
+      expect(regions.totals).toEqual(counts(8, 2, 4, 3));
       expect(regions.unknownRegion).toEqual(counts(1, 0, 0, 0));
       const [gyeongnam, busan] = regions.sidos;
-      expect([gyeongnam?.shapeKeys, gyeongnam?.counts, gyeongnam?.unknownSigungu]).toEqual([["south-gyeongsang"], counts(5, 1, 2, 1), counts(1, 0, 0, 0)]);
-      expect(gyeongnam?.sigungus.map(({ sigungu, counts: value }) => [sigungu.label, value])).toEqual([["김해시", counts(3, 1, 1, 1)], ["창원시", counts(1, 0, 1, 0)]]);
+      expect([gyeongnam?.shapeKeys, gyeongnam?.counts, gyeongnam?.unknownSigungu]).toEqual([["south-gyeongsang"], counts(5, 1, 3, 2), counts(1, 0, 0, 0)]);
+      expect(gyeongnam?.sigungus.map(({ sigungu, counts: value }) => [sigungu.label, value])).toEqual([["김해시", counts(3, 1, 1, 1)], ["창원시", counts(1, 0, 2, 1)]]);
       // 708은 시도가 부산이고 시군구가 창원이다. 부산에는 들어가고 창원 타일에는 들어가지 않는다.
       expect([busan?.counts, busan?.unknownSigungu]).toEqual([counts(2, 1, 1, 1), counts(1, 0, 0, 0)]);
       expect(busan?.sigungus.map(({ sigungu, counts: value }) => [sigungu.label, value])).toEqual([["부산진구", counts(1, 1, 1, 1)]]);
@@ -151,6 +151,32 @@ describe("전국 현황판(PostgreSQL)", () => {
     });
   });
 
+  test("오늘 들어온 소식이 없는 날에는 7일 안에서 가장 최근에 들어온 날의 목록을 끝까지 읽고, 지역 건수는 오늘 것 그대로 0건이다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      const builds = await seedNationalBoard(owner);
+      await activateBuild(owner, builds.notices);
+      await activateBuild(owner, builds.results);
+
+      // 마지막 소식은 12-14에 들어왔다. 이틀 뒤에 열어도 12-14의 목록이고, 이어 읽는 쪽과 묶음도 그 날이다.
+      const wednesday = boardOf(api, "2026-12-16T01:00:00Z");
+      expect((await wednesday.regions()).totals).toEqual(NOTHING);
+      const first = await wednesday.feed();
+      expect([first.meta.day, first.listedDay, first.total, first.groups.length]).toEqual(["2026-12-16", "2026-12-14", 10, 3]);
+      const second = await wednesday.feed({}, { kind: "page", before: Temporal.Instant.from(first.before ?? "") });
+      expect([second.listedDay, groupsOf(second), second.before]).toEqual(["2026-12-14", [["notices", ARRIVED.first, 2, [708, 707]]], null]);
+      const rest = await wednesday.feed({ kind: "notices" }, { kind: "group", group: { kind: "notices", arrivedAt: Temporal.Instant.from(ARRIVED.both), after: 705n } });
+      expect([rest.listedDay, groupsOf(rest)]).toEqual(["2026-12-14", [["notices", ARRIVED.both, 6, [704, 703, 702]]]]);
+      // 날은 전국으로 정한다. 그 날 고른 지역에 결과가 없으면 더 앞의 날로 가지 않고 빈 목록이다.
+      const changwon = await wednesday.feed({ kind: "results", sidoId: BigInt(REGION.gyeongnam), sigunguIds: [BigInt(REGION.changwon)] });
+      expect([changwon.listedDay, changwon.total]).toEqual(["2026-12-14", 0]);
+
+      expect((await boardOf(api, "2026-12-21T01:00:00Z").feed()).listedDay).toBe("2026-12-14");
+      expect(await boardOf(api, "2026-12-22T01:00:00Z").feed()).toMatchObject({ listedDay: "2026-12-22", groups: [], total: 0 });
+      // 하루의 첫 소식이 들어오기 전인 자정에도 어제의 목록이다.
+      expect((await boardOf(api, "2026-12-14T15:00:00Z").feed()).listedDay).toBe("2026-12-14");
+    });
+  });
+
   test("오늘 개찰이 없는 날에는 14일 안의 다음 개찰일과 그날 공고 수를 내고, 취소 공고만 있는 날은 건너뛴다", async () => {
     await withDatabase(async ({ owner, api }) => {
       const builds = await seedNationalBoard(owner);
@@ -161,7 +187,7 @@ describe("전국 현황판(PostgreSQL)", () => {
       expect((await saturday.regions()).nextOpening).toEqual({ day: "2026-12-13", openings: 1 });
       expect((await boardOf(api, "2026-11-20T01:00:00Z").regions()).nextOpening).toBeNull();
       await owner`update core.auction_revision set source_status = '공고취소' where auction_revision_id = 9822`;
-      expect((await saturday.regions()).nextOpening).toEqual({ day: "2026-12-14", openings: 3 });
+      expect((await saturday.regions()).nextOpening).toEqual({ day: "2026-12-14", openings: 4 });
     });
   });
 

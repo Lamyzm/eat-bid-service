@@ -1,11 +1,14 @@
 /**
- * @module 책임: 오늘 새 공고와 결과를 받은 시각으로 묶어 늦은 묶음부터 한 쪽, 또는 묶음 하나의 나머지를 읽는 use case다(#1182).
+ * @module 책임: 하루에 들어온 새 공고와 결과를 받은 시각으로 묶어 늦은 묶음부터 한 쪽, 또는 묶음 하나의 나머지를 읽는 use case다. 어느 날의 목록인지도 여기서
+ * 정한다(#1182).
  */
-import type { Clock, Temporal } from "@eatbid/domain";
+import { Temporal, type Clock } from "@eatbid/domain";
 import type { Effect } from "effect";
 
-import type { FeedFilter, FeedGroupPick, FeedPagePick, FeedRecord, NationalBoardReader } from "./national-board-reader";
-import { nationalDay, readNational, type NationalBasis, type NationalBoardUnavailable } from "./national-day";
+import { kstDateOf, type KstDate } from "../../../procurement/domain/kst-day";
+
+import type { FeedFilter, FeedGroupPick, FeedPagePick, FeedRecord, NationalBoardReader, NationalBoardSnapshot } from "./national-board-reader";
+import { dayWindow, nationalDay, readNational, type NationalBasis, type NationalBoardUnavailable, type NationalDay } from "./national-day";
 
 /** 쪽을 이어 읽거나(`before`가 null이면 첫 쪽) 묶음 하나를 이어 읽는다. */
 export type NationalFeedPick =
@@ -18,6 +21,8 @@ export interface NationalFeedInput {
 }
 
 export interface NationalFeed extends Omit<FeedRecord, "hasMore">, NationalBasis {
+  /** 목록이 보이는 날이다. 오늘(`day`) 들어온 소식이 하나도 없을 때만 지난 날이다. */
+  readonly listedDay: KstDate;
   /** 다음 쪽을 읽을 시각이다. 이 쪽에서 가장 이른 묶음의 시각이고, 더 없거나 묶음 하나를 읽었으면 null이다. */
   readonly before: Temporal.Instant | null;
 }
@@ -25,6 +30,14 @@ export interface NationalFeed extends Omit<FeedRecord, "hasMore">, NationalBasis
 /** 공개 계약의 쪽 크기 셋이다. 응답 schema의 상한과 어긋나지 않게 module이 계약 상수를 넘긴다. */
 export interface NationalFeedPaging extends Omit<FeedPagePick, "before"> {
   readonly groupRows: number;
+}
+
+/** 오늘 들어온 소식이 없을 때 거슬러 찾는 날 수다. 긴 연휴를 넘기되 수집이 오래 멈춘 옛 소식까지 가지는 않는다. */
+const LOOKBACK_DAYS = 7;
+
+/** 이어 읽을 자리의 시각이다. 첫 쪽이면 null이다. */
+function continuedFrom(pick: NationalFeedPick): Temporal.Instant | null {
+  return pick.kind === "page" ? pick.before : pick.group.arrivedAt;
 }
 
 export class ReadNationalFeed {
@@ -38,17 +51,32 @@ export class ReadNationalFeed {
     const { day, window } = nationalDay(this.clock);
     const { instants, rowsPerGroup, groupRows } = this.paging;
     return readNational(() => this.reader.inSnapshot(async (snapshot) => {
+      const listedDay = await this.listedDay(snapshot, { day, window }, continuedFrom(pick));
+      const listed = dayWindow(listedDay, window.asOf);
       const feed = pick.kind === "page"
-        ? await snapshot.feedPage(window, filter, { before: pick.before, instants, rowsPerGroup })
-        : await snapshot.feedGroup(window, filter, { ...pick.group, rows: groupRows });
+        ? await snapshot.feedPage(listed, filter, { before: pick.before, instants, rowsPerGroup })
+        : await snapshot.feedGroup(listed, filter, { ...pick.group, rows: groupRows });
       return {
         day,
         window,
+        listedDay,
         builds: snapshot.builds,
         total: feed.total,
         groups: feed.groups,
         before: feed.hasMore ? feed.groups.at(-1)?.arrivedAt ?? null : null,
       };
     }));
+  }
+
+  /**
+   * 오늘 들어온 소식이 있으면 오늘, 없으면 가장 최근에 들어온 날이다. 거름과 상관없이 전국으로 정한다 — 고른 지역마다 다른 날의 목록이 섞이지
+   * 않는다. 이어 읽을 때는 이어 읽는 묶음이 들어온 날이다. 그 사이 새 소식이 들어와도 읽던 날을 끝까지 읽는다.
+   */
+  private async listedDay(snapshot: NationalBoardSnapshot, { day, window }: NationalDay, continued: Temporal.Instant | null): Promise<KstDate> {
+    const earliest = window.from.subtract({ hours: 24 * LOOKBACK_DAYS });
+    const arrival = continued ?? await snapshot.latestArrival(earliest, window.until);
+    if (arrival === null) return day;
+    const known = Temporal.Instant.compare(arrival, earliest) >= 0 && Temporal.Instant.compare(arrival, window.until) < 0;
+    return known ? kstDateOf(arrival) : day;
   }
 }

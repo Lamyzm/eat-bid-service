@@ -1,9 +1,11 @@
 /**
- * @module 책임: 오늘 새 공고와 결과를 받은 시각으로 묶고, 고른 묶음마다 보일 줄에만 공고 사실을 붙여 한 행으로 내는 SQL을 소유한다(#1182).
+ * @module 책임: 하루에 들어온 새 공고와 결과를 받은 시각으로 묶고, 고른 묶음마다 보일 줄에만 공고 사실을 붙여 한 행으로 내는 SQL과, 어느 날에 소식이
+ * 있는지 찾는 SQL을 소유한다(#1182).
  *
  * 묶음과 차례를 SQL이 정하는 까닭: 갈래마다 앞부분만 읽어 화면에서 섞으면 한쪽의 뒷부분이 빠진 채 시간순으로 보인다. 이름 찾기처럼 줄마다 드는 읽기는
  * 보일 줄을 고른 뒤에만 한다.
  */
+import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
@@ -25,7 +27,25 @@ function regionPredicate({ sidoId, sigunguIds }: FeedFilter): SQL {
   return sql`${sido} and ${sigungu}`;
 }
 
-/** 거름을 통과한 오늘 줄(`feed_row`)과 그 묶음마다의 수(`feed_group`)다. */
+/**
+ * 갈래마다 구간 안에서 가장 늦게 들어온 줄 하나를 (build, 처음 보인 시각) 색인에서 읽고 멈춘다. 하루의 줄(`dayRowsSql`)과 같은 열과 같은 격리 거름을 쓰므로, 찾은
+ * 시각이 든 날에는 줄이 하나 이상 있다.
+ */
+export function latestArrivalQuery(lanes: readonly ActiveLane[], from: Temporal.Instant, until: Temporal.Instant): SQL {
+  const latest = lanes.map(({ kind, buildId }) => kind === "notices"
+    ? sql`(select snapshot.first_visible_at as arrived_at from mart.open_auction_snapshot snapshot
+            where snapshot.build_id = ${buildId}::bigint
+              and snapshot.first_visible_at >= ${instant(from)} and snapshot.first_visible_at < ${instant(until)}
+            order by snapshot.first_visible_at desc limit 1)`
+    : sql`(select summary.result_visible_at as arrived_at from mart.org_round_summary summary
+            where summary.build_id = ${buildId}::bigint
+              and summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
+              and summary.quarantine_reason is null
+            order by summary.result_visible_at desc limit 1)`);
+  return sql`select ${utc(sql`max(lane.arrived_at)`)} as arrived_at from (${sql.join(latest, sql` union all `)}) lane`;
+}
+
+/** 거름을 통과한 그 날 줄(`feed_row`)과 그 묶음마다의 수(`feed_group`)다. */
 function feedCtes({ lanes, window, filter }: FeedScope): SQL {
   const rows = lanes.map((lane) => sql`
       select ${lane.kind}::text as kind, lane.auction_attempt_id, lane.arrived_at

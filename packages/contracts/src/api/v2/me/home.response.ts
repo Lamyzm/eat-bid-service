@@ -206,9 +206,9 @@ export const myHomeSituationSchema = z.discriminatedUnion("kind", [
 ]).meta({ id: "MyHomeSituation" });
 
 /**
- * 고른 사업장이 넣은 공고가 가장 많은 공고지역 시도다(#1182). 홈이 읽는 기간의 줄에서 공고 단위로 세고, 수가 같으면 시도 코드값 id가 작은 쪽이다.
- * eaT **공고지역**(학교 소재지) 체계이고 참가제한지역이 아니다(AGENTS 6). `auctionCount`는 그 시도의 공고 수, `countedAuctions`는 시도를 읽은
- * 공고 전체 수다(표본, AGENTS 7).
+ * 고른 사업장이 최근 1년(이번 달까지 12달, 놓쳤지만 eatbid면 낙찰과 같은 기간)에 넣은 공고가 가장 많은 공고지역 시도다(#1182). 명단에 이름이 있는
+ * 공고를 한 건씩 세고 — 사업장 여럿이 넣은 공고도 한 건이다 — 수가 같으면 시도 코드값 id가 작은 쪽이다. eaT **공고지역**(학교 소재지) 체계이고
+ * 참가제한지역이 아니다(AGENTS 6). `auctionCount`는 그 시도의 공고 수, `countedAuctions`는 시도를 읽은 공고 전체 수다(표본, AGENTS 7).
  */
 export const myHomeRegionSchema = z.strictObject({
   sido: codeReferenceSchema,

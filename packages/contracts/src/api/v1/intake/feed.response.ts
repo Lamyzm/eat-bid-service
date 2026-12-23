@@ -1,9 +1,10 @@
 /**
- * @module 책임: 오늘 전국 소식 목록(`listIntakeFeed`) 공개 V1 응답 — 새 공고와 결과를 들어온 시각으로 섞은 묶음과 줄 — schema를 소유한다(#1182).
+ * @module 책임: 전국 소식 목록(`listIntakeFeed`) 공개 V1 응답 — 새 공고와 결과를 들어온 시각으로 섞은 묶음과 줄 — schema를 소유한다(#1182).
  * 섞인 차례와 묶음은 서버가 정한다 — 갈래마다 따로 받아 화면에서 섞으면 한쪽의 뒷부분이 빠진 채 시간순으로 보인다.
  */
 import { z } from "zod";
 
+import { kstDateTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { instantTextSchema } from "../../../atoms/instant";
 import { intakeNationalMetaSchema } from "./regions.response";
@@ -47,12 +48,15 @@ export const intakeFeedGroupSchema = z.discriminatedUnion("kind", [
 export type IntakeFeedGroup = z.infer<typeof intakeFeedGroupSchema>;
 
 /**
+ * - `listedDay`는 이 목록의 소식이 들어온 날(KST)이다. 오늘(`meta.day`) 전국에 들어온 소식이 하나라도 있으면 오늘이고, 하나도 없으면 7일 안에서 가장
+ *   최근에 들어온 날이다. 거름과 상관없이 정하며 7일 안에도 없으면 오늘이다. 이어 읽는 요청(`before`·`group`)은 그 시각의 날을 읽는다.
  * - `groups`는 늦게 들어온 묶음부터다. 같은 시각이면 새 공고, 결과 차례다.
- * - `total`은 쪽과 상관없이 거름(`kind`·`sido`·`sigungu`)을 통과한 오늘 줄 수이며 모든 묶음 `count`의 합이다. 계보(`meta.lineage`)가 같은
- *   `getIntakeRegionCounts` 응답의 같은 지역 수와 같다.
+ * - `total`은 쪽과 상관없이 거름(`kind`·`sido`·`sigungu`)을 통과한 `listedDay`의 줄 수이며 모든 묶음 `count`의 합이다. `listedDay`가 오늘이면
+ *   계보(`meta.lineage`)가 같은 `getIntakeRegionCounts` 응답의 같은 지역 수와 같다.
  * - `before`는 다음 쪽을 읽을 시각(이 쪽에서 가장 이른 묶음의 시각)이고 더 없으면 null이다.
  */
 export const intakeFeedV1ResponseSchema = z.strictObject({
+  listedDay: kstDateTextSchema,
   groups: z.array(intakeFeedGroupSchema).max(intakeFeedPageInstants * 2),
   total: nonNegativeCountSchema,
   before: instantTextSchema.nullable(),

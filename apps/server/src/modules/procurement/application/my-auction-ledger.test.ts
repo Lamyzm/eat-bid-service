@@ -419,8 +419,10 @@ describe("계정 단위 장부의 하루와 낙찰 업체 id(#1242)", () => {
 
     const asked = myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(result.right, { item: true }));
     expect(new Map(asked.rows.map((row) => [row.auctionId, row.itemLabel]))).toEqual(new Map([["8101", "육류"], ["8102", null]]));
+    // 묻지 않은 응답은 품목 칸이 생기기 전과 글자까지 같다 — 이미 배포된 화면은 모르는 칸을 받으면 응답을 거절한다.
+    const before = { ...asked, rows: asked.rows.map(({ itemLabel: _itemLabel, ...row }) => row) };
     const plain = myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(result.right));
-    expect(plain.rows.some((row) => "itemLabel" in row)).toBe(false);
+    expect(JSON.stringify(plain)).toBe(JSON.stringify(before));
   });
 });
 

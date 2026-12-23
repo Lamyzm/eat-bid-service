@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
-import { NOW, noticeFacts, readerOf, resultFacts } from "../testing/national-board-records";
+import { kstDate, kstDayAfter, kstDayStart } from "../../../procurement/domain/kst-day";
+import type { IntakeTodayWindow } from "../../application/intake-today-reader";
+import { NOW, noticeFacts, readerOf, resultFacts, TODAY_START } from "../testing/national-board-records";
 import type { FeedFilter, FeedRecord } from "./national-board-reader";
 import { ReadNationalFeed } from "./read-national-feed";
 
@@ -10,6 +12,8 @@ const PAGING = { instants: 2, rowsPerGroup: 3, groupRows: 50 };
 const FILTER: FeedFilter = { kind: null, sidoId: 2n, sigunguIds: [2001n] };
 const LATE = Temporal.Instant.from("2026-12-24T05:10:12.345678Z");
 const EARLY = Temporal.Instant.from("2026-12-24T04:40:00Z");
+const YESTERDAY = Temporal.Instant.from("2026-12-23T06:00:00Z");
+const NO_MORE: FeedRecord = { total: 0, groups: [], hasMore: false };
 const PAGE: FeedRecord = {
   total: 9,
   groups: [
@@ -30,7 +34,8 @@ describe("전국 현황판 목록 읽기", () => {
       return record;
     };
 
-    expect((await execute({ feedPage: feedPage(PAGE) }, { kind: "page", before: null })).before).toEqual(EARLY);
+    const latestArrival = async () => LATE;
+    expect((await execute({ latestArrival, feedPage: feedPage(PAGE) }, { kind: "page", before: null })).before).toEqual(EARLY);
     expect((await execute({ feedPage: feedPage({ ...PAGE, hasMore: false }) }, { kind: "page", before: EARLY })).before).toBeNull();
     expect(asked).toEqual([
       [FILTER, { before: null, instants: 2, rowsPerGroup: 3 }],
@@ -49,5 +54,37 @@ describe("전국 현황판 목록 읽기", () => {
 
     expect(feed.groups).toHaveLength(1);
     expect(feed.before).toBeNull();
+  });
+
+  test("오늘 들어온 소식이 없으면 7일 안에서 가장 최근에 들어온 날의 목록을 읽고, 기준 날짜는 오늘 그대로다", async () => {
+    const listed = async (arrival: Temporal.Instant | null) => {
+      const read: IntakeTodayWindow[] = [];
+      const feed = await execute({
+        latestArrival: async (from, until) => {
+          expect([from, until]).toEqual([TODAY_START.subtract({ hours: 24 * 7 }), TODAY_START.add({ hours: 24 })]);
+          return arrival;
+        },
+        feedPage: async (window) => { read.push(window); return NO_MORE; },
+      }, { kind: "page", before: null });
+      expect([feed.day, feed.window.from]).toEqual([kstDate("2026-12-24"), TODAY_START]);
+      expect(read.map((window) => [window.from, window.until, window.asOf])).toEqual([
+        [kstDayStart(feed.listedDay), kstDayAfter(feed.listedDay), NOW],
+      ]);
+      return feed.listedDay;
+    };
+
+    expect(await listed(LATE)).toBe(kstDate("2026-12-24"));
+    expect(await listed(YESTERDAY)).toBe(kstDate("2026-12-23"));
+    expect(await listed(null)).toBe(kstDate("2026-12-24"));
+  });
+
+  test("이어 읽을 때는 최근 소식을 다시 찾지 않고 이어 읽는 묶음이 들어온 날을 읽으며, 7일보다 앞선 시각이면 오늘을 읽는다", async () => {
+    const page = (before: Temporal.Instant) => execute({ feedPage: async () => NO_MORE }, { kind: "page", before });
+    expect((await page(YESTERDAY)).listedDay).toBe(kstDate("2026-12-23"));
+    expect((await page(TODAY_START.subtract({ hours: 24 * 7 }))).listedDay).toBe(kstDate("2026-12-17"));
+    expect((await page(TODAY_START.subtract({ hours: 24 * 7, seconds: 1 }))).listedDay).toBe(kstDate("2026-12-24"));
+
+    const group = { kind: "results" as const, arrivedAt: YESTERDAY, after: null };
+    expect((await execute({ feedGroup: async () => NO_MORE }, { kind: "group", group })).listedDay).toBe(kstDate("2026-12-23"));
   });
 });

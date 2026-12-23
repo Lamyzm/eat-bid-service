@@ -49,6 +49,7 @@ export function readerOf(snapshot: Partial<NationalBoardSnapshot>): NationalBoar
       regionCodes: unexpected("regionCodes"),
       regionCounts: unexpected("regionCounts"),
       nextOpening: unexpected("nextOpening"),
+      latestArrival: unexpected("latestArrival"),
       feedPage: unexpected("feedPage"),
       feedGroup: unexpected("feedGroup"),
       ...snapshot,

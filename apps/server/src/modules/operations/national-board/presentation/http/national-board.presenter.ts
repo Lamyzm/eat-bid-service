@@ -80,5 +80,11 @@ function groupWire(group: FeedGroupRecord): IntakeFeedGroup {
 }
 
 export function toIntakeFeedResponse(feed: NationalFeed): IntakeFeedV1Response {
-  return { groups: feed.groups.map(groupWire), total: feed.total, before: instantText(feed.before), meta: metaWire(feed) };
+  return {
+    listedDay: feed.listedDay,
+    groups: feed.groups.map(groupWire),
+    total: feed.total,
+    before: instantText(feed.before),
+    meta: metaWire(feed),
+  };
 }

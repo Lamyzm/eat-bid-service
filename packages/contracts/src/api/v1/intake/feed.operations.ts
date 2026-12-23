@@ -53,7 +53,7 @@ export const intakeFeedV1Operations = {
     route: { resource: "intake", segments: ["feed"] },
     operationId: "listIntakeFeed",
     implementationOwner: "server",
-    summary: "오늘(KST) 새 공고와 결과를 들어온 시각이 늦은 묶음부터 섞어 낸다. 묶음마다 앞 7줄을 싣고 나머지는 묶음 하나로 다시 읽는다.",
+    summary: "오늘(KST) 새 공고와 결과를 들어온 시각이 늦은 묶음부터 섞어 낸다. 오늘 들어온 것이 없으면 7일 안에서 가장 최근에 들어온 날의 것을 낸다. 묶음마다 앞 7줄을 싣고 나머지는 묶음 하나로 다시 읽는다.",
     tags: ["수집 표지"],
     pathSchema: z.undefined(),
     querySchema: intakeFeedQuerySchema,

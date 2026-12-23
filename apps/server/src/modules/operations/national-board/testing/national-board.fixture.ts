@@ -48,8 +48,9 @@ interface RoundSeed {
 }
 
 /**
- * 결과는 721(오늘 개찰)과 722(어제 개찰, 결과는 오늘) 둘이다. 오늘 개찰은 721, 723(오후, 결과 전), 726 셋이고, 724는 격리, 725는 취소라 세지 않는다.
- * 726은 명단을 가진 채 mart에 처음 들어와 처음 보인 시각을 모르는 회차다. 결과가 나온 개찰로는 세고, 오늘 들어온 결과로는 세지 않는다.
+ * 결과는 721(오늘 개찰)과 722(어제 개찰, 결과는 오늘) 둘이다. 오늘 개찰은 721, 723(오후, 결과 전), 726, 727 넷이고, 724는 격리, 725는 취소라 세지
+ * 않는다. 726은 명단을 가진 채 mart에 처음 들어와 처음 보인 시각을 모르는 회차다. 727은 아무도 넣지 않아 명단 없이 유찰로 끝난 회차다. 둘 다 결과가
+ * 나온 개찰로는 세고, 오늘 들어온 결과로는 세지 않는다.
  */
 const ROUNDS: readonly RoundSeed[] = [
   { id: 721, openedAt: "2026-12-14T01:00:00Z", arrivedAt: ARRIVED.both, listCount: 39, sido: REGION.gyeongnam, sigungu: REGION.gimhae },
@@ -58,6 +59,7 @@ const ROUNDS: readonly RoundSeed[] = [
   { id: 724, openedAt: "2026-12-14T01:00:00Z", arrivedAt: ARRIVED.last, listCount: 39, sido: REGION.gyeongnam, sigungu: REGION.changwon, quarantine: "opening-gap-over-45-days" },
   { id: 725, openedAt: "2026-12-14T01:00:00Z", arrivedAt: null, listCount: null, sido: REGION.gyeongnam, sigungu: REGION.gimhae, status: "공고취소" },
   { id: 726, openedAt: "2026-12-14T02:00:00Z", arrivedAt: null, listCount: 12, sido: REGION.busan, sigungu: REGION.busanjin },
+  { id: 727, openedAt: "2026-12-14T01:00:00Z", arrivedAt: null, listCount: null, sido: REGION.gyeongnam, sigungu: REGION.changwon, status: "유찰" },
 ];
 
 const RUN_ID = "00000000-0000-4000-8000-000000000001";

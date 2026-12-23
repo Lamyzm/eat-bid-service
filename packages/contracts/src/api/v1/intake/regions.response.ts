@@ -17,8 +17,8 @@ import { sidoShapeKeySchema } from "../analysis/areas/area-national.response";
  * - `notices`: 오늘 처음 보인 공고다. 오늘 수집의 새 공고 갈래(`listTodayIntake kind=notices`)와 같은 줄이라, 그 뒤 취소된 공고도 센다.
  * - `results`: 명단이 오늘 처음 보인 결과다(`listTodayIntake kind=results`와 같은 줄). 어제 개찰했어도 오늘 나왔으면 센다.
  * - `openings`: 오늘 개찰하는 공고다(`getIntakeOpenings`와 같은 줄, 취소 공고 제외).
- * - `opened`: `openings` 가운데 명단이 있는 공고다. 아무도 넣지 않은 유찰은 명단이 없어 들지 않는다. `results`와 다른 수다 — 진행 막대는
- *   `opened / openings`다.
+ * - `opened`: `openings` 가운데 결과가 나온 공고다. 명단이 있거나, 명단 없이 eaT가 유찰이라고 한 공고다. `results`와 다른 수다 — 화면의
+ *   남은 개찰 수는 `openings - opened`, 진행 막대는 `opened / openings`다.
  */
 export const intakeRegionCountsSchema = z.strictObject({
   notices: nonNegativeCountSchema,

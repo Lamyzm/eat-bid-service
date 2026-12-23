@@ -1,7 +1,7 @@
 /**
  * @module 책임: 전국 현황판의 두 읽기가 함께 쓰는 하루 — 서버 시계의 KST 오늘과 그 반열림 구간 — 와 저장소 실패를 소유한다(#1182).
  */
-import type { Clock } from "@eatbid/domain";
+import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import { kstDateOf, kstDayAfter, kstDayStart, type KstDate } from "../../../procurement/domain/kst-day";
@@ -21,10 +21,15 @@ export interface NationalBasis extends NationalDay {
   readonly builds: NationalBuilds;
 }
 
+/** 그 KST 날짜 하루의 구간이다. `asOf`는 읽은 시각이라 지난 날의 구간에도 지금이 들어간다. */
+export function dayWindow(day: KstDate, asOf: Temporal.Instant): IntakeTodayWindow {
+  return { from: kstDayStart(day), until: kstDayAfter(day), asOf };
+}
+
 export function nationalDay(clock: Clock): NationalDay {
   const asOf = clock.now();
   const day = kstDateOf(asOf);
-  return { day, window: { from: kstDayStart(day), until: kstDayAfter(day), asOf } };
+  return { day, window: dayWindow(day, asOf) };
 }
 
 /** 회차 요약이나 열린 공고 snapshot을 읽지 못했다. 공개 응답은 `DEPENDENCY_UNAVAILABLE` 503 하나다. */

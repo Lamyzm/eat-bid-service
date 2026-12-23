@@ -9,6 +9,7 @@
 import type { Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
+import type { MyHomeSidoTally } from "../home/application/home-region";
 import type { AuctionLedgerWindow } from "./auction-ledger-reader";
 import type { LedgerResultFactRecord } from "./result-period-reader";
 
@@ -19,8 +20,6 @@ export type MyHomeRosterFactRecord = LedgerResultFactRecord & {
   readonly title: string | null;
   /** 공고가 적은 품목 라벨 관측이다(`mart.org_round_summary.item_label`). 코드가 아니다. */
   readonly itemLabel: string | null;
-  /** 공고지역(학교 소재지) 시도 코드값이다(`mart.org_round_summary`). 번역하지 못했으면 null이다. 참가제한지역이 아니다(AGENTS 6). */
-  readonly auctionSidoId: bigint | null;
   /** eaT 낙찰 결정의 업체와 그 관측 라벨이다. 결정을 아직 관측하지 못했으면 null이다. 우리 고객인지는 싣지 않는다(PDR-0020 결정 2). */
   readonly winner: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
   /** 그 요약 revision의 정규화 명단 줄 수다. 명단을 관측하지 못했으면 null이다. */
@@ -39,4 +38,11 @@ export interface MyHomeReader {
   findRosterFacts(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly supplierPartyIds: readonly bigint[];
   }): Promise<readonly MyHomeRosterFactRecord[]>;
+  /**
+   * 업체들이 창 안에서 넣은 공고가 가장 많은 공고지역(학교 소재지) 시도다. 참가제한지역이 아니다(AGENTS 6). 시도를 읽은 공고가 하나도 없으면
+   * null이다 — 다른 지역으로 메우지 않는다(AGENTS 3).
+   */
+  findTopSido(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
+    readonly supplierPartyIds: readonly bigint[];
+  }): Promise<MyHomeSidoTally | null>;
 }

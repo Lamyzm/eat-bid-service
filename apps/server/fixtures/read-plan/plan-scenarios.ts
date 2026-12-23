@@ -278,6 +278,14 @@ export const planScenarios: readonly PlanScenario[] = [
     })),
   },
   {
+    reader: procurement("drizzle-my-home-reader.ts"),
+    name: "홈 — 최근 1년에 넣은 공고가 가장 많은 시도",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleMyHomeReader().findTopSido(snapshot, {
+      ...windowBefore(samples, 365),
+      supplierPartyIds: [samples.supplierPartyId],
+    })),
+  },
+  {
     reader: procurement("drizzle-my-auction-ledger-reader.ts"),
     name: "결과 — 계정 단위 장부·달 칩·바뀐 줄",
     // 표본 작업공간에 사업장이 없을 수 있어 사업장 번호는 1로 둔다. 물러난 build가 없으면 reader가 build 확인에서 멈추므로 두 build 비교 SQL을
@@ -1013,7 +1021,7 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: "apps/server/src/modules/operations/national-board/infrastructure/drizzle/drizzle-national-board-reader.ts",
-    name: "홈 전국 현황판(지역 사전·지역별 건수·다음 개찰일, 시간순 목록의 첫 쪽·지역 거름·다음 쪽·묶음 이어 읽기)",
+    name: "홈 전국 현황판(지역 사전·지역별 건수·다음 개찰일, 가장 최근에 들어온 때, 시간순 목록의 첫 쪽·지역 거름·다음 쪽·묶음 이어 읽기)",
     run: ({ database, samples }) => new DrizzleNationalBoardReader(database).inSnapshot(async (snapshot) => {
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
       const page = { before: null, instants: 30, rowsPerGroup: 7 };
@@ -1022,6 +1030,7 @@ export const planScenarios: readonly PlanScenario[] = [
       await snapshot.regionCodes(samples.anchor);
       await snapshot.regionCounts(window);
       await snapshot.nextOpening(window.from, window.from.add({ hours: 24 * 15 }));
+      await snapshot.latestArrival(window.from.subtract({ hours: 24 * 7 }), window.until);
       await snapshot.feedPage(window, everything, page);
       await snapshot.feedPage(window, picked, { ...page, before: samples.anchor });
       await snapshot.feedGroup(window, { ...everything, kind: "results" }, { kind: "results", arrivedAt: samples.anchor, after: samples.auctionAttemptId, rows: 200 });

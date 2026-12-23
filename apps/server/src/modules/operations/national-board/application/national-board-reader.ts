@@ -57,7 +57,7 @@ export type FeedGroupRecord =
   | { readonly kind: "results"; readonly arrivedAt: Temporal.Instant; readonly count: number; readonly rows: readonly IntakeResultFacts[] };
 
 export interface FeedRecord {
-  /** 쪽과 상관없이 거름을 통과한 오늘 줄 수다. */
+  /** 쪽과 상관없이 거름을 통과한 그 날 줄 수다. */
   readonly total: number;
   /** 늦은 묶음부터, 같은 시각이면 새 공고·결과 차례다. */
   readonly groups: readonly FeedGroupRecord[];
@@ -86,6 +86,8 @@ export interface NationalBoardSnapshot {
   regionCounts(window: IntakeTodayWindow): Promise<readonly RegionCountRecord[]>;
   /** `[from, until)`에서 취소되지 않은 개찰이 있는 첫 KST 날의 0시와 그날 공고 수다. 없으면 null이다. */
   nextOpening(from: Temporal.Instant, until: Temporal.Instant): Promise<{ readonly dayStart: Temporal.Instant; readonly openings: number } | null>;
+  /** `[from, until)`에 새 공고나 결과가 가장 늦게 들어온 시각이다. 거르지 않은 전국 두 갈래로 본다. 없으면 null이다. */
+  latestArrival(from: Temporal.Instant, until: Temporal.Instant): Promise<Temporal.Instant | null>;
   feedPage(window: IntakeTodayWindow, filter: FeedFilter, pick: FeedPagePick): Promise<FeedRecord>;
   /** 묶음이 사라졌으면 `groups`가 빈다. */
   feedGroup(window: IntakeTodayWindow, filter: FeedFilter, pick: FeedGroupPick): Promise<FeedRecord>;
