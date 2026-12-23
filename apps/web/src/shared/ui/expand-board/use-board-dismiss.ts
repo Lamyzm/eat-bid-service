@@ -8,9 +8,12 @@ import { useEffect, useEffectEvent } from 'react';
 
 /** 떠 있는 고르기 창·메뉴의 손잡이다. 이것이 있으면 바깥 누르기는 그 창을 닫는 일이다. */
 const OPEN_POPUP = '[aria-haspopup][aria-expanded="true"]';
-/** 바깥이라도 저마다 할 일이 있는 자리다. 머리의 사업장 고르기나 찾기를 누를 때 펼친 칸이 닫히면 안 된다. */
+/**
+ * 바깥이라도 저마다 할 일이 있는 자리다. 머리의 사업장 고르기나 찾기를 누를 때 펼친 칸이 닫히면 안 된다. 옆으로 비킨 칸은 제 단추가 받고, 펼칠 수 없는
+ * 칸은 할 일이 없으니 바깥으로 친다 — 누르면 판이 닫혀 그 칸이 제 모습(입력칸)으로 돌아온다.
+ */
 const HAS_OWN_JOB =
-  'a, button, input, select, textarea, label, [data-slot="board-tile"], [data-base-ui-portal]';
+  'a, button, input, select, textarea, label, [data-slot="board-tile"][data-expanded], [data-base-ui-portal]';
 
 function isEmptyGround(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(HAS_OWN_JOB) === null;

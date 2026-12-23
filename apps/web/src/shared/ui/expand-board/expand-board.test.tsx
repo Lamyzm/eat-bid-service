@@ -1,11 +1,12 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { act, render, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 
 import { BoardCell, BoardColumn, BoardRow, BoardScreen } from './board-layout';
-import { TileCaption, TileNumber } from './tile-face';
+import { TileActions, TileCaption, TileNumber } from './tile-face';
 import { TileFull, TileSheet, TileSide } from './tile-full';
 
 /** 실패한 칸의 `다시 시도`가 Next 라우터를 부른다. `mock.module`은 되돌려지지 않아 다른 시험(section-boundary)과 같은 꼴의 대역을 쓴다. */
@@ -19,7 +20,17 @@ mock.module('next/navigation', () => ({
 const { BoardTile } = await import('./board-tile');
 const { ExpandBoard } = await import('./expand-board');
 
-function Page({ address, broken }: { readonly address: string; readonly broken?: ReactNode }) {
+function Page({
+  address,
+  broken,
+  startFull,
+  onAction
+}: {
+  readonly address: string;
+  readonly broken?: ReactNode;
+  readonly startFull?: ReactNode;
+  readonly onAction?: () => void;
+}) {
   return (
     <NuqsTestingAdapter searchParams={address}>
       <BoardScreen>
@@ -51,6 +62,21 @@ function Page({ address, broken }: { readonly address: string; readonly broken?:
                 tile={
                   <BoardTile id='map' title='오늘 전국 개찰' tone='sky' full='지역 목록'>
                     {broken ?? <TileNumber unit='건'>85</TileNumber>}
+                    <TileActions>
+                      <button type='button' onClick={onAction}>
+                        넣을 공고 보기
+                      </button>
+                    </TileActions>
+                  </BoardTile>
+                }
+              />
+              <BoardCell
+                share={1}
+                tile={
+                  <BoardTile id='start' title='내 사업장' tone='blue' full={startFull}>
+                    <TileActions place='middle'>
+                      <input aria-label='사업자번호' />
+                    </TileActions>
                   </BoardTile>
                 }
               />
@@ -103,6 +129,33 @@ describe('펼침판', () => {
     await show(<Page address='?open=nope' />);
     expect(document.querySelector('[data-expanded]')).toBeNull();
     expect(screen().getByText('개찰 42건 중')).toBeTruthy();
+  });
+
+  test('펼친 내용이 없는 칸은 누름 단추가 없고, 그 이름이 주소에 있어도 닫힌 판이 선다', async () => {
+    await show(<Page address='?open=start' />);
+    expect(within(tile('내 사업장')).queryByRole('button')).toBeNull();
+    expect(within(tile('내 사업장')).getByRole('textbox', { name: '사업자번호' })).toBeTruthy();
+    expect(document.querySelector('[data-expanded]')).toBeNull();
+    expect(screen().getByText('개찰 42건 중')).toBeTruthy();
+  });
+
+  test('펼친 내용을 조건에 따라 null로 주는 칸도 펼치지 않는 칸이다', async () => {
+    await show(<Page address='?open=start' startFull={null} />);
+    expect(within(tile('내 사업장')).queryByRole('button')).toBeNull();
+    expect(document.querySelector('[data-expanded]')).toBeNull();
+  });
+
+  test('칸 안의 단추는 Tab으로 닿고, 누르거나 Enter를 쳐도 칸이 펼쳐지지 않는다', async () => {
+    const pressed: string[] = [];
+    await show(<Page address='' onAction={() => pressed.push('실행')} />);
+    const action = screen().getByRole('button', { name: '넣을 공고 보기' });
+    toggle('오늘 전국 개찰').focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(action);
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(action);
+    expect(pressed).toEqual(['실행', '실행']);
+    expect(toggle('오늘 전국 개찰').getAttribute('aria-expanded')).toBe('false');
   });
 
   test('한 칸의 내용이 실패해도 그 칸만 다시 시도를 보이고 다른 칸은 그대로다', async () => {

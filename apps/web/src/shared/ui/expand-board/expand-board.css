@@ -202,6 +202,37 @@
     min-width: 0;
   }
 
+  /* 칸 안에서 따로 누르거나 적는 자리다. 칸 전체를 덮은 누름 자리(`board-tile.tsx`의 z-1)보다 앞에 선다. 폭을 내용에 맞춰, 단추 옆 빈 곳을 누르면 칸이
+     펼쳐진다. 꺼진 단추를 눌렀을 때는 이 자리가 받아 아무 일도 없다. */
+  [data-slot='tile-actions'] {
+    --tile-action-ring: var(--tile-ink);
+    position: relative;
+    z-index: 2;
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: auto;
+  }
+  [data-slot='tile-figure'] + [data-slot='tile-actions'] {
+    margin-top: 0.75rem;
+  }
+  [data-slot='tile-actions'][data-place='middle'] {
+    width: 100%;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    margin-block: auto;
+  }
+
+  /* 초점 테두리는 칸 글자색이다. 부품의 파랑 테두리는 파란 칸에서 보이지 않는다. 부품이 utility로 테두리를 지우므로 !important로 이긴다. */
+  [data-slot='tile-actions'] :focus-visible {
+    outline: 2px solid var(--tile-action-ring) !important;
+    outline-offset: 2px !important;
+  }
+
   /* 누름 자리의 `+`·`✕` 표지다. 단추 자체의 자리와 초점 고리는 `board-tile.tsx`가 클래스로 준다 — Button의 utility를 이기려면 같은 층이어야 한다. */
   [data-slot='tile-mark'] {
     position: absolute;
@@ -381,7 +412,12 @@
   @variant lg {
     [data-slot='expand-board'][data-moved]
       [data-slot='tile-face']
-      :is([data-slot='tile-figure'], [data-slot='tile-caption'], [data-slot='tile-legend']) {
+      :is(
+        [data-slot='tile-figure'],
+        [data-slot='tile-caption'],
+        [data-slot='tile-legend'],
+        [data-slot='tile-actions']
+      ) {
       animation: tile-appear 200ms 60ms var(--motion-easing-enter) both;
     }
   }
@@ -417,6 +453,10 @@
     [data-slot='tile-mark'] {
       top: 0.75rem;
       right: 0.75rem;
+    }
+    /* 휴대폰에서는 화면 키보드가 아래 절반을 덮으므로 적는 자리를 제목 바로 아래에 둔다. */
+    [data-slot='tile-actions'][data-place='middle'] {
+      margin-block: 0.5rem 0;
     }
     /* 설명 높이를 글에 맡기지 않고 정해 둔다. 그래야 받는 동안의 뼈대와 받은 내용의 자료 판이 같은 자리에 선다. */
     [data-wide-sheet] [data-slot='tile-full'] {
@@ -552,7 +592,12 @@
     }
     [data-slot='expand-board']:has([data-expanded])
       [data-slot='tile-face']
-      :is([data-slot='tile-figure'], [data-slot='tile-caption'], [data-slot='tile-legend']),
+      :is(
+        [data-slot='tile-figure'],
+        [data-slot='tile-caption'],
+        [data-slot='tile-legend'],
+        [data-slot='tile-actions']
+      ),
     [data-slot='tile-toggle'][aria-expanded='false']:is(
         [data-slot='expand-board']:has([data-expanded]) *
       )

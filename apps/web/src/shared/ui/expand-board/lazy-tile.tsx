@@ -7,7 +7,7 @@
 import { BoardTile, type BoardTileProps } from './board-tile';
 import type { LazyFull } from './lazy-full';
 
-/** 칸 폴더의 client 껍데기가 서버에서 받는 것이다. 펼친 내용과 미리 받기는 껍데기가 `LazyTile`로 잇는다. */
+/** 칸 폴더의 client 껍데기가 서버에서 받는 것이다. 펼친 내용과 미리 받기는 껍데기가 `LazyTile`로 잇는다. 펼치지 않는 칸은 껍데기 없이 `BoardTile`을 바로 쓴다. */
 export type TileFrameProps = Omit<BoardTileProps, 'full' | 'onIntent'>;
 
 type LazyTileProps<Props> = TileFrameProps & {

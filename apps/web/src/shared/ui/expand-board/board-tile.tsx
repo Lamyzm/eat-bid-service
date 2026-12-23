@@ -1,6 +1,7 @@
 /**
  * @module 책임: 펼침판의 칸 하나 — 색 바탕, 제목, 칸 전체를 덮는 누름 단추(열리면 `✕`), 기본 내용과 펼친 내용의 자리 — 를 그리고 여닫을 때의
- * 움직임과 초점을 맡는다. 무엇을 보일지는 칸 폴더가 `children`과 `full`로 준다. 펼친 내용을 열 때 받는 칸은 `LazyTile`로 그린다(#1236).
+ * 움직임과 초점을 맡는다. 무엇을 보일지는 칸 폴더가 `children`과 `full`로 준다. `full`이 없으면 누름 단추가 없는, 펼치지 않는 칸이다. 펼친 내용을 열 때
+ * 받는 칸은 `LazyTile`로 그린다(#1236).
  */
 'use client';
 
@@ -53,8 +54,8 @@ export interface BoardTileProps {
   readonly tone: TileTone;
   /** 펼쳤을 때 자료 판을 넓히고 설명을 좁힌다(큰 그림·표처럼 자료가 주인공일 때). 설명은 숫자 하나에 두 줄까지다. */
   readonly wideSheet?: boolean;
-  /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. */
-  readonly full: ReactNode;
+  /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. 펼쳐 볼 것이 없는 칸(번호 적기, 아직 값이 없는 칸)은 주지 않는다 — `+`가 사라지고 눌러도 커지지 않는다. */
+  readonly full?: ReactNode;
   /** 칸에 마우스를 올리거나 초점이 오면 부른다. 펼친 내용을 미리 받는 자리다. */
   readonly onIntent?: () => void;
   /** 기본 모습이다(`TileNumber`·`TileCaption`·`TileFigure`). */
@@ -72,7 +73,8 @@ export function BoardTile({
   children
 }: BoardTileProps) {
   const board = useBoard();
-  const isOpen = board.openId === id;
+  const canExpand = full != null;
+  const isOpen = canExpand && board.openId === id;
   const contentId = useId();
   const tile = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -101,32 +103,34 @@ export function BoardTile({
       >
         <h2 data-slot='tile-title'>{isOpen ? fullTitle : title}</h2>
         {/* 단추가 내용보다 앞에 있어야 펼친 뒤 Tab이 펼친 내용으로 들어간다. */}
-        <Button
-          ref={toggle}
-          variant='ghost'
-          interaction='quiet'
-          data-slot='tile-toggle'
-          className={cn(TOGGLE, isOpen ? TOGGLE_CLOSE : TOGGLE_WHOLE)}
-          aria-label={title}
-          aria-expanded={isOpen}
-          aria-controls={contentId}
-          onPointerEnter={isOpen ? undefined : onIntent}
-          onFocus={isOpen ? undefined : onIntent}
-          onClick={(event) => {
-            // 두 번 눌러 여는 습관이 있으면 둘째 누름이 방금 연 칸을 닫는다. 이어진 누름은 처음 하나만 받는다.
-            if (event.detail > 1) return;
-            if (isOpen) board.close();
-            else board.open(id);
-          }}
-        >
-          <span data-slot='tile-mark'>
-            {isOpen ? (
-              <Icons.close aria-hidden className='size-5' strokeWidth={2.4} />
-            ) : (
-              <Icons.add aria-hidden className='size-4.5' strokeWidth={2.4} />
-            )}
-          </span>
-        </Button>
+        {canExpand ? (
+          <Button
+            ref={toggle}
+            variant='ghost'
+            interaction='quiet'
+            data-slot='tile-toggle'
+            className={cn(TOGGLE, isOpen ? TOGGLE_CLOSE : TOGGLE_WHOLE)}
+            aria-label={title}
+            aria-expanded={isOpen}
+            aria-controls={contentId}
+            onPointerEnter={isOpen ? undefined : onIntent}
+            onFocus={isOpen ? undefined : onIntent}
+            onClick={(event) => {
+              // 두 번 눌러 여는 습관이 있으면 둘째 누름이 방금 연 칸을 닫는다. 이어진 누름은 처음 하나만 받는다.
+              if (event.detail > 1) return;
+              if (isOpen) board.close();
+              else board.open(id);
+            }}
+          >
+            <span data-slot='tile-mark'>
+              {isOpen ? (
+                <Icons.close aria-hidden className='size-5' strokeWidth={2.4} />
+              ) : (
+                <Icons.add aria-hidden className='size-4.5' strokeWidth={2.4} />
+              )}
+            </span>
+          </Button>
+        ) : null}
         {isOpen ? (
           <FullPlace id={contentId} subject={SUBJECT}>
             {full}

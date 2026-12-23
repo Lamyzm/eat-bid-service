@@ -102,9 +102,10 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
         }
         return { left, right, top, bottom, cut };
       };
-      /** 위나 아래가 반쯤 가려진 줄이 있는지다. 통째로 숨은 줄(들어가는 만큼만 보이는 목록)과 스크롤 자리의 끝 줄은 잘림이 아니다. */
+      /** 위나 아래가 반쯤 가려진 줄이 있는지다. 통째로 숨은 줄(들어가는 만큼만 보이는 목록, 말줄임한 뒤의 줄)과 스크롤 자리의 끝 줄은 잘림이 아니다. */
       const halfHidden = (lines: DOMRectList, from: Element) =>
         [...lines].some((line) => {
+          let { top, bottom } = line;
           for (
             let node: Element | null = from;
             node && node !== document.body;
@@ -114,8 +115,10 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
             if (/auto|scroll/.test(overflowY)) return false;
             if (!/hidden|clip/.test(overflowY)) continue;
             const frame = boxOf(node);
-            const shown = Math.min(line.bottom, frame.bottom) - Math.max(line.top, frame.top);
-            if (shown > line.height * 0.1 && shown < line.height * 0.75) return true;
+            top = Math.max(top, frame.top);
+            bottom = Math.min(bottom, frame.bottom);
+            if (bottom - top <= line.height * 0.1) return false;
+            if (bottom - top < line.height * 0.75) return true;
           }
           return false;
         });

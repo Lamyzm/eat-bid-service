@@ -1,5 +1,5 @@
 /**
- * @module 책임: 칸의 기본 모습을 이루는 조각 — 큰 숫자와 단위, 설명 한 줄, 그림 자리, 범례, 들어가는 만큼만 보이는 목록 — 을 그린다. 크기는 창이
+ * @module 책임: 칸의 기본 모습을 이루는 조각 — 큰 숫자와 단위, 설명 한 줄, 그림 자리, 범례, 들어가는 만큼만 보이는 목록, 따로 누르거나 적는 자리 — 를 그린다. 크기는 창이
  * 아니라 칸을 따르고(container query), 옆으로 밀려난 칸에서는 숫자만 남는다(`expand-board.css`).
  */
 import type { ReactNode } from 'react';
@@ -82,4 +82,23 @@ export function LegendMark({
 /** 그림 자리에 서는 목록이다. `li`를 넉넉히 넘기면 자리에 다 들어가는 줄까지만 보인다. */
 export function TileList({ children }: { readonly children: ReactNode }) {
   return <ul data-slot='tile-list'>{children}</ul>;
+}
+
+/**
+ * 칸 안에서 따로 누르거나 적는 것의 자리다(`넣을 공고 보기`, 사업자번호 입력). 칸 전체를 덮은 누름 자리보다 앞에 서므로 여기서 누르거나 Enter를 쳐도 칸은
+ * 펼쳐지지 않는다. 칸 폴더가 z-index를 쓰는 대신 이 조각에 넣는다. `end`는 칸 아래 끝의 단추, `middle`은 칸 가운데에 폭을 다 쓰는 입력이다. 칸이 옆으로
+ * 비키면 사라진다.
+ */
+export function TileActions({
+  place = 'end',
+  children
+}: {
+  readonly place?: 'end' | 'middle';
+  readonly children: ReactNode;
+}) {
+  return (
+    <div data-slot='tile-actions' data-place={place}>
+      {children}
+    </div>
+  );
 }

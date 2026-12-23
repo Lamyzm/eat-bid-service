@@ -37,11 +37,22 @@ async function settled(page: Page): Promise<void> {
   );
 }
 
-async function openBoard(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await expect(page.locator('[data-slot="board-tile"]').first()).toBeVisible();
+/** 누를 수 있을 때까지 기다린다. 글쇠 듣기는 hydration 뒤에 붙으므로, 그 전에 친 Esc는 아무도 듣지 않는다. */
+async function boardReady(page: Page): Promise<void> {
+  const toggle = page.locator('[data-slot="tile-toggle"]').first();
+  await expect(toggle).toBeVisible();
+  await expect
+    .poll(() =>
+      toggle.evaluate((node) => Object.keys(node).some((key) => key.startsWith('__reactProps')))
+    )
+    .toBe(true);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await settled(page);
+}
+
+async function openBoard(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await boardReady(page);
 }
 
 /** 이 뒤로 생긴 흔들림을 모은다. 사용자가 누른 직후의 것(`hadRecentInput`)은 CLS 정의대로 뺀다. */
@@ -141,7 +152,7 @@ test.describe('여닫기', () => {
     await tile(page, '이번 달 낙찰').click();
     await expect(page).toHaveURL(/\?open=results$/);
     await page.reload();
-    await settled(page);
+    await boardReady(page);
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(new RegExp(`${HOME}$`));
 
@@ -191,6 +202,112 @@ test.describe('여닫기', () => {
     await expect(page.locator('[data-expanded] [data-slot="tile-full"] :focus')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(tile(page, '이번 달 낙찰')).toBeFocused();
+  });
+});
+
+test.describe('펼칠 수 없는 칸과 칸 안의 단추', () => {
+  const frame = (page: Page, id: string) => page.locator(`[data-tile="${id}"]`);
+
+  test('펼쳐 볼 것이 없는 칸은 + 단추가 없고, 눌러도 주소로 열어도 커지지 않는다', async ({
+    page
+  }) => {
+    await openBoard(page, `${STATES}?open=no-value`);
+    await expect(expanded(page)).toHaveCount(0);
+    await openBoard(page, STATES);
+    for (const id of ['start', 'no-value']) {
+      await expect(
+        frame(page, id).locator('[data-slot="tile-toggle"], [data-slot="tile-mark"]')
+      ).toHaveCount(0);
+      await frame(page, id).click({ position: { x: 20, y: 20 } });
+      await expect(expanded(page)).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`${STATES}$`));
+    }
+  });
+
+  test('칸 안의 입력칸에 적고 Enter를 치면 그 칸의 일만 하고 판은 그대로다', async ({ page }) => {
+    await openBoard(page, STATES);
+    const number = page.getByRole('textbox', { name: '사업자번호' });
+    await number.click();
+    await expect(number).toBeFocused();
+    await page.keyboard.type('1234567890');
+    const before = await number.boundingBox();
+    await page.keyboard.press('Enter');
+    await expect(frame(page, 'start').getByText('미리 보기라')).toBeVisible();
+    // 알림이 뒤늦게 끼어들어 적던 입력칸을 밀면 안 된다.
+    expect(await number.boundingBox()).toEqual(before);
+    await expect(expanded(page)).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${STATES}$`));
+  });
+
+  test('펼칠 수 있는 칸 안의 단추는 누르거나 Tab과 Enter로 제 일만 하고, 그 옆 빈 곳을 누르면 칸이 펼쳐진다', async ({
+    page
+  }) => {
+    const action = page.getByRole('link', { name: '넣을 공고 보기' });
+    await openBoard(page, STATES);
+    await action.click();
+    await expect(page).toHaveURL(/\/work$/);
+
+    await openBoard(page, STATES);
+    await tile(page, '이번 달 낙찰').focus();
+    await page.keyboard.press('Tab');
+    await expect(action).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/work$/);
+
+    await openBoard(page, STATES);
+    const beside = await action.boundingBox();
+    await page.mouse.click((beside?.x ?? 0) + (beside?.width ?? 0) + 24, (beside?.y ?? 0) + 8);
+    await expect(tile(page, '이번 달 낙찰')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('다른 칸이 열려 옆으로 비키면 제목만 남고, 그 칸을 누르면 판이 닫혀 입력칸이 돌아온다', async ({
+    page
+  }) => {
+    await openBoard(page, STATES);
+    await tile(page, '이번 달 낙찰').click();
+    await settled(page);
+    await expect(page.getByRole('textbox', { name: '사업자번호' })).toBeHidden();
+    await expect(frame(page, 'start').getByRole('heading', { name: '내 사업장' })).toBeVisible();
+    await frame(page, 'start').click();
+    await expect(expanded(page)).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: '사업자번호' })).toBeVisible();
+  });
+
+  test('누를 수 있는 것은 모두 손 모양 커서이고, 펼칠 수 없는 칸의 바탕은 아니다', async ({
+    page
+  }) => {
+    const cursors = () =>
+      page
+        .locator('[data-slot="expand-board"]')
+        .locator('button, a')
+        .evaluateAll((all) => [...new Set(all.map((element) => getComputedStyle(element).cursor))]);
+    await openBoard(page, STATES);
+    await expect(
+      frame(page, 'failed-face').getByRole('button', { name: '다시 시도' })
+    ).toBeVisible();
+    expect(await cursors()).toEqual(['pointer']);
+    await expect(frame(page, 'no-value')).toHaveCSS('cursor', 'auto');
+    await tile(page, '이번 달 낙찰').click();
+    await settled(page);
+    expect(await cursors()).toEqual(['pointer']);
+  });
+
+  test('상태 판도 창 열한 가지에서 닫힌 모습과 비킨 모습에 넘침·겹침·잘림이 없다', async ({
+    page
+  }) => {
+    test.slow();
+    await openBoard(page, STATES);
+    for (const size of WINDOW_SIZES) {
+      await page.setViewportSize(size);
+      await settled(page);
+      await expectWindowFit(page, `${size.width}×${size.height} 상태`);
+      await tile(page, '이번 달 낙찰').click();
+      await settled(page);
+      await expectWindowFit(page, `${size.width}×${size.height} 상태 · 비킨 칸`);
+      await page.keyboard.press('Escape');
+      await expect(expanded(page)).toHaveCount(0);
+      await settled(page);
+    }
   });
 });
 
@@ -393,6 +510,14 @@ test.describe('창 크기 검사 함수', () => {
       )
     );
     expect((await measureWindowFit(page)).cuts).toEqual(['반만 보이는 줄']);
+
+    // 말줄임으로 통째로 숨은 줄은 바깥 칸의 끝에 걸쳐도 잘림이 아니다.
+    await page.setContent(
+      box(
+        '<div style="height:20px;margin-top:150px;overflow:hidden;line-height:20px">보이는 줄<br />숨은 줄<br />칸 끝에 걸친 줄</div>'
+      )
+    );
+    expect((await measureWindowFit(page)).cuts).toEqual([]);
 
     await page.setContent(
       box(
