@@ -30,8 +30,9 @@ BACKFILL_MODES: tuple[ReservePriceBackfillMode, ...] = ("count", "copy")
 # 묶음 하나가 훑을 공고 id 수다. 후보는 공고마다 늘 15개라 업체명 이행과 달리 묶음 크기가 출렁이지 않아 고정한다.
 DEFAULT_BATCH_AUCTIONS = 5_000
 
-# 한 줄이 표와 색인에서 차지하는 크기다. 합성 10만 줄로 쟀다(ADR 0134 결정 1). 디스크 여유를 보는 어림에만 쓴다.
-ESTIMATED_BYTES_PER_DRAW = 768
+# 한 줄이 표와 색인에서 차지하는 크기다. 이 명령으로 합성 7만 5천 줄을 옮겨 쟀다(ADR 0134 결정 2). 디스크 여유를 보는
+# 어림에만 쓴다.
+ESTIMATED_BYTES_PER_DRAW = 860
 
 _KST = ZoneInfo("Asia/Seoul")
 

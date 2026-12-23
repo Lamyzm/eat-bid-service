@@ -790,8 +790,9 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
    argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws -p draw-mode=count -p opened-from=2025-12-24
    ```
 
-   결과의 `draws`가 옮길 줄 수이고 `estimated-bytes`가 표와 색인의 예상 크기다. 한 줄은 768바이트로 어림한다(합성 10만 줄 실측). WAL도 비슷한
+   결과의 `draws`가 옮길 줄 수이고 `estimated-bytes`가 표와 색인의 예상 크기다. 한 줄은 860바이트로 어림한다(합성 7만 5천 줄 실측). WAL도 비슷한
    크기로 쌓인다. 노드 여유가 `estimated-bytes`의 세 배에 5GB를 더한 것보다 적으면 시작하지 않는다.
+   최근 1년은 로컬 합성 자료로 세기 20초, 옮기기 1분 안쪽이다. 운영은 디스크에서 읽어 더 걸린다. 여기서 걸린 시간의 세 배를 옮기는 시간으로 본다.
    `auctions-without-candidates`는 정규화 기록에 후보가 없는 공고다. 유찰과 개찰 전 공고가 여기에 들어가므로 0이 아닌 것이 정상이다.
 3. 승인을 받고 최근 1년을 옮긴다. 날짜는 2번과 같게 적는다.
 
