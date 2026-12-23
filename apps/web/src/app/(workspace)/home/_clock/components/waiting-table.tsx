@@ -44,7 +44,7 @@ export function WaitingTable({
                 <TableHead
                   key={businessId}
                   scope='col'
-                  className='h-auto pb-2 align-bottom break-keep whitespace-normal first:pl-2 first:text-right'
+                  className='h-auto pb-2 align-bottom break-keep whitespace-normal first:pl-2 first:text-right @lg/table:min-w-24'
                 >
                   {nameOf(businessId)}
                 </TableHead>

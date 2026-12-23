@@ -49,7 +49,11 @@ export function RaceControls({
         className='h-11 justify-self-start rounded-full bg-tile-ink px-4.5 text-control font-bold text-tile-ground hover:bg-tile-ink/90 hover:text-tile-ground'
         onClick={race.toggle}
       >
-        {race.playing ? <Icons.pause aria-hidden /> : <Icons.play aria-hidden />}
+        {race.playing ? (
+          <Icons.pause aria-hidden className='fill-current' />
+        ) : (
+          <Icons.play aria-hidden className='fill-current' />
+        )}
         {race.playing ? '멈추기' : '처음부터 보기'}
       </Button>
     </div>

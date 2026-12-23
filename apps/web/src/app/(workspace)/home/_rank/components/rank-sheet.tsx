@@ -50,7 +50,7 @@ export function RankSheet({
         ) : (
           <ol
             data-tile-tone='amber'
-            className='grid min-h-0 flex-1 grid-rows-[repeat(10,minmax(1.5rem,2.75rem))] gap-1.5'
+            className='grid min-h-0 flex-1 grid-rows-[repeat(10,minmax(1.5rem,1fr))] gap-1.5'
           >
             {bars.map((bar) => (
               <m.li
@@ -58,7 +58,7 @@ export function RankSheet({
                 layout='position'
                 layoutDependency={month}
                 transition={MOVE}
-                className='min-h-0'
+                className='flex min-h-0 items-center'
               >
                 <RankLine bar={bar} picked={bar.supplierPartyId === picked} onPick={onPick} />
               </m.li>
@@ -106,7 +106,7 @@ function RankLine({
       variant='ghost'
       interaction='quiet'
       aria-pressed={picked}
-      className='flex h-full w-full justify-start gap-2.5 rounded-row p-0 text-label font-bold text-ink-1 hover:bg-transparent'
+      className='flex h-full max-h-11 w-full justify-start gap-2.5 rounded-row p-0 text-label font-bold text-ink-1 hover:bg-transparent'
       onClick={() => onPick(supplierPartyId)}
     >
       <span className='w-7 shrink-0 text-center font-semibold text-ink-3 tabular-nums'>

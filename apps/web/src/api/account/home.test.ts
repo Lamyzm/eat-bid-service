@@ -1,0 +1,84 @@
+import { describe, expect, test } from 'bun:test';
+
+import { HttpProblemError } from '../_transport/http-problem';
+import type { ContractRequest } from '../_transport/request-contract';
+import { getMyHomeWith, getMyResultDayWith, getMyResultMonthWith } from './home';
+
+interface Sent {
+  readonly query: Readonly<Record<string, unknown>>;
+}
+
+/** 보낸 query를 적고 `answers`를 차례로 돌려준다. 숫자는 그 HTTP 상태의 Problem이다. */
+function requestDouble(sent: Sent[], answers: readonly unknown[]): ContractRequest {
+  return Object.assign(
+    async (input: Sent) => {
+      sent.push(input);
+      const answer = answers[Math.min(sent.length, answers.length) - 1];
+      if (typeof answer === 'number')
+        throw new HttpProblemError({
+          type: 'about:blank',
+          title: 'test',
+          status: answer,
+          code: 'TEST',
+          requestId: 'test-request'
+        } as never);
+      return answer;
+    },
+    { isProblem: (error: unknown) => error instanceof HttpProblemError }
+  ) as unknown as ContractRequest;
+}
+
+describe('홈 조회', () => {
+  test('고른 사업장이 없으면 사업장 조건을 보내지 않고, 고르면 모두 보낸다', async () => {
+    const sent: Sent[] = [];
+    const request = requestDouble(sent, [{}]);
+    await getMyHomeWith(request, { businessIds: [] });
+    await getMyHomeWith(request, { businessIds: ['9007199254740993', '3'] });
+    expect(sent[0]?.query).not.toHaveProperty('businessId');
+    expect(sent[1]?.query).toMatchObject({ businessId: ['9007199254740993', '3'] });
+  });
+
+  test('남의 사업장(403)은 결과 값으로, 그 밖의 실패는 예외로 돌려준다', async () => {
+    expect(await getMyHomeWith(requestDouble([], [403]), { businessIds: ['3'] })).toEqual({
+      kind: 'forbidden'
+    });
+    const failed = getMyHomeWith(requestDouble([], [503]), { businessIds: [] });
+    expect(await failed.catch((error: unknown) => error)).toBeInstanceOf(HttpProblemError);
+  });
+
+  test('한 달의 날짜별 숫자는 구간도 그 달로 좁혀 묻는다', async () => {
+    const sent: Sent[] = [];
+    const read = await getMyResultMonthWith(requestDouble(sent, [{ daysOfMonth: null }]), {
+      businessIds: [],
+      month: '2026-10'
+    });
+    expect(sent[0]?.query).toMatchObject({
+      fromMonth: '2026-10',
+      throughMonth: '2026-10',
+      daysOfMonth: '2026-10'
+    });
+    expect(read).toEqual({ kind: 'month', response: { month: '2026-10', days: [] } });
+  });
+
+  test('하루가 한 쪽을 넘으면 끝까지 이어 읽어 줄을 차례대로 모은다', async () => {
+    const sent: Sent[] = [];
+    const pages = [
+      { rows: ['가', '나'], nextCursor: '1795-200' },
+      { rows: ['다'], nextCursor: '1795-300' },
+      { rows: ['라'], nextCursor: null }
+    ];
+    const read = await getMyResultDayWith(requestDouble(sent, pages), {
+      businessIds: ['3'],
+      day: '2026-10-05'
+    });
+    expect(read).toEqual({ kind: 'day', rows: ['가', '나', '다', '라'] } as never);
+    expect(sent.map(({ query }) => query.cursor)).toEqual([undefined, '1795-200', '1795-300']);
+    expect(sent.every(({ query }) => query.day === '2026-10-05')).toBe(true);
+  });
+
+  test('끝나지 않는 하루는 모자란 목록을 다 읽은 것처럼 돌려주지 않는다', async () => {
+    const endless = requestDouble([], [{ rows: ['가'], nextCursor: '1795-400' }]);
+    const read = getMyResultDayWith(endless, { businessIds: [], day: '2026-10-05' });
+    expect(await read.catch((error: Error) => error.message)).toContain('끝까지 읽지 못했습니다');
+  });
+});

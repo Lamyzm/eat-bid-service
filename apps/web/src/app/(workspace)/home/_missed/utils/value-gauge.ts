@@ -15,6 +15,8 @@ export interface GaugeLabel {
   /** 자 위의 자리(0~1)다. */
   readonly place: number;
   readonly side: GaugeSide;
+  /** 같은 줄에 선 이웃 이름표까지의 거리(자 길이의 비율)다. 혼자 서면 null이다. */
+  readonly gap: number | null;
   readonly rate: string;
   /** 내 값이면 그 사업장이다. */
   readonly businessId: string | null;
@@ -98,6 +100,7 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
         tone: 'winning',
         place: winning,
         side: 'center',
+        gap: null,
         rate: winningRate,
         businessId: null
       });
@@ -105,11 +108,13 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
       const own = placeOf(named.rate);
       const mineFirst = own < winning;
       const [left, right] = sidesOf(Math.min(own, winning), Math.max(own, winning));
+      const gap = Math.abs(own - winning);
       labels.push(
         {
           tone: 'winning',
           place: winning,
           side: mineFirst ? right : left,
+          gap,
           rate: winningRate,
           businessId: null
         },
@@ -117,6 +122,7 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
           tone: 'mine',
           place: own,
           side: mineFirst ? left : right,
+          gap,
           rate: named.rate,
           businessId: named.businessId
         }
@@ -127,6 +133,7 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
       tone: 'mine',
       place: placeOf(named.rate),
       side: 'center',
+      gap: null,
       rate: named.rate,
       businessId: named.businessId
     });
@@ -137,15 +144,17 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
       tone: 'eatbid',
       place: eatbid,
       side: 'center',
+      gap: null,
       rate: eatbidRate,
       businessId: null
     });
   } else {
     const floor = placeOf(floorRate);
     const [left, right] = sidesOf(floor, eatbid);
+    const gap = eatbid - floor;
     labels.push(
-      { tone: 'floor', place: floor, side: left, rate: floorRate, businessId: null },
-      { tone: 'eatbid', place: eatbid, side: right, rate: eatbidRate, businessId: null }
+      { tone: 'floor', place: floor, side: left, gap, rate: floorRate, businessId: null },
+      { tone: 'eatbid', place: eatbid, side: right, gap, rate: eatbidRate, businessId: null }
     );
   }
   return {
