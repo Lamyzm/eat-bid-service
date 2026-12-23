@@ -21,10 +21,13 @@ describe("세션 우선순위 낮추기", () => {
     `], { stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
     t.after(() => session.kill());
     await once(session.stdout, "data");
+    try {
+      // 이미 낮춰진 세션에서 시험을 돌리면 처음부터 낮게 뜬다. 보통으로 올려 두고 본다. Linux는 낮춰진 셸에서 다시 올리지 못한다.
+      os.setPriority(session.pid, PRIORITY_NORMAL);
+    } catch {}
 
     assert.equal(lowerSessionPriority({ pid: session.pid }), true);
 
-    // 더 낮춰 둔 셸에서 시험을 돌리면 처음부터 더 낮다. 그것도 양보하는 상태다.
     assert.ok(os.getPriority(session.pid) >= PRIORITY_BELOW_NORMAL);
     session.stdin.write("\n");
     const [answer] = await once(session.stdout, "data");

@@ -113,6 +113,10 @@ describe('세션 시작·종료 훅', () => {
     const session = spawn(process.execPath, ['-e', 'process.stdin.resume(); process.stdout.write("준비")'], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
     t.after(() => session.kill());
     await once(session.stdout, 'data');
+    try {
+      // 이미 낮춰진 세션에서 시험을 돌리면 처음부터 낮게 뜬다. 보통으로 올려 두고 본다. Linux는 낮춰진 셸에서 다시 올리지 못한다.
+      os.setPriority(session.pid, os.constants.priority.PRIORITY_NORMAL);
+    } catch {}
     // 저장소 밖의 폴더를 주면 우선순위만 낮추고 끝난다. 시험이 실제 보드를 읽거나 남은 서버를 치우지 않는다.
     const result = spawnSync(process.execPath, [hook('session-start.mjs')], { input: JSON.stringify({ cwd: os.tmpdir() }), encoding: 'utf8', env: { ...process.env, CI: '', CLAUDE_PID: String(session.pid) } });
     assert.equal(result.status, 0, result.stderr);
