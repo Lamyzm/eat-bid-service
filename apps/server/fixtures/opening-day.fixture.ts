@@ -100,6 +100,9 @@ export const openingDayRounds: readonly SeedRound[] = [
   // KST 하루의 바깥이다. 앞날의 마지막 순간과 다음 날의 첫 순간이다.
   { attempt: 111, openedAt: "2026-09-09T14:59:59Z", status: "낙찰", sido: SIDO_ONE, ...leaked },
   { attempt: 112, openedAt: "2026-09-10T15:00:00Z", status: "낙찰", sido: SIDO_ONE, ...leaked },
+  // 개찰일 목록이 덮는 366일의 첫 순간과 그 바로 앞이다.
+  { attempt: 116, openedAt: "2025-09-09T15:00:00Z", status: "유찰", sido: SIDO_TWO, planned: null, roster: [] },
+  { attempt: 117, openedAt: "2025-09-09T14:59:59Z", status: "유찰", sido: SIDO_TWO, planned: null, roster: [] },
 ];
 
 const revisionOf = (attempt: number): number => attempt + 1000;

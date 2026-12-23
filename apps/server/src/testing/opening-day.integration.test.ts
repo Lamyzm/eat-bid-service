@@ -129,12 +129,14 @@ describe("개찰 하루 HTTP(PostgreSQL)", () => {
         const dayCounts = (response.body as OpeningDayV1Response).bySido.map((entry) => [entry.sidoCodeValueId, total(entry.counts)]);
         expect(dayCounts).toEqual([...homeCounts, [null, home.body.bySido.unknownRegionCount]]);
 
-        // 달력의 수는 그날을 열었을 때의 수와 같다. 앞날의 마지막 순간(111)은 앞날이고, 오늘 뒤의 공고(112)는 없다.
+        // 달력의 수는 그날을 열었을 때의 수와 같다. 앞날의 마지막 순간(111)은 앞날이고, 오늘 뒤의 공고(112)는 없다. 목록의 첫날은 첫 순간(116)부터이고
+        // 그 앞(117)은 없다.
         const calendar = await request(server).get(daysPath);
         expect(calendar.status).toBe(200);
         expect(calendar.headers["cache-control"]).toBe("private, no-store");
         expect(calendar.body).toMatchObject({ from: "2025-09-10", to: OPENING_DAY });
         expect(calendar.body.days).toEqual([
+          { day: "2025-09-10", total: 1, awardedCount: 0, bySido: [{ sidoCodeValueId: "12", count: 1 }] },
           { day: "2026-09-09", total: 1, awardedCount: 1, bySido: [{ sidoCodeValueId: "11", count: 1 }] },
           { day: OPENING_DAY, total: rows.size, awardedCount: 4, bySido: dayCounts.map(([sidoCodeValueId, count]) => ({ sidoCodeValueId, count })) },
         ]);

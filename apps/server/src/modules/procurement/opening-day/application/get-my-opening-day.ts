@@ -1,6 +1,7 @@
 /**
  * @module 책임: 개찰 하루에 요청 계정의 사업장이 넣은 공고마다 넣은 값·결과·다시 계산한 eatbid 값을 모으고, 명단이 공개되지 않은 공고를 빼는 경계를
- * 소유한다(ADR 0134 결정 3·5). 줄 하나의 셈은 모두 결과 화면 장부의 것이다 — 따로 세면 같은 공고가 두 화면에서 다른 값이 된다.
+ * 소유한다(ADR 0134 결정 3·5). 줄 하나의 셈은 결과 화면 장부의 것이다 — 따로 세면 같은 공고가 두 화면에서 다른 값이 된다. 하한미달 여부만 하루
+ * 그림·명단과 같이 원 금액으로 판정한다(PDR-0040 결정 12).
  */
 import type { Clock, Money, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
@@ -16,7 +17,7 @@ import {
   type ReplayValueReader,
   type ReplayValuesRecord,
 } from "../../application/auction-ledger-replay";
-import { AUCTION_LEDGER_CALCULATION_VERSION, ledgerRowFacts, type LedgerOwnBid } from "../../application/auction-ledger-row";
+import { AUCTION_LEDGER_CALCULATION_VERSION, belowFloorAmount, ledgerRowFacts, type LedgerOwnBid } from "../../application/auction-ledger-row";
 import { representativeOf } from "../../application/auction-representative";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import { partiesOf, selectMyLedgerBusinesses } from "../../application/my-auction-ledger";
@@ -127,13 +128,17 @@ function rowOf(
   const facts = ledgerRowFacts(fact);
   // 명단에 이 업체 줄이 없으면 넣은 공고가 아니다. reader가 이미 넣은 공고만 고르지만, 줄이 없는 사실로 `넣은 값 없음` 줄을 만들지 않는다.
   if (facts.own === null) return null;
+  const submittedAmount = submission?.amount ?? null;
+  // 장부는 셋째 자리 투찰률끼리 견준다. 하한에 40원 못 미친 값이 90.000으로 반올림되면 장부에서는 하한 위인데 하루 그림의 점은 하한 아래에 있다. 금액을
+  // 모르는 줄은 그림에도 점이 없으므로 장부의 답을 그대로 쓴다.
+  const own = { ...facts.own, belowFloor: belowFloorAmount(submittedAmount, fact) ?? facts.own.belowFloor };
   return {
     auctionAttemptId: fact.auctionAttemptId,
-    submittedAmount: submission?.amount ?? null,
+    submittedAmount,
     awardedAmount: submission?.awardedAmount ?? null,
     rank: submission?.rank ?? null,
-    own: facts.own,
-    result: myAuctionLedgerResultOf(facts, fact.rosterObserved),
+    own,
+    result: myAuctionLedgerResultOf({ outcome: facts.outcome, own }, fact.rosterObserved),
     replay,
   };
 }

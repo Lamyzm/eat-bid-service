@@ -39,7 +39,11 @@ export function openingRounds(input: OpeningRoundsInput): SQL {
  */
 export function selectableRound(sourceStatus: SQL): SQL {
   return sql`summary.quarantine_reason is null
-         and (summary.winner_supplier_party_id is not null or ${sourceStatus} <> ${CANCELLED_STATUS_NAME}::text)`;
+         and (summary.winner_supplier_party_id is not null or ${notCancelled(sourceStatus)})`;
+}
+
+export function notCancelled(sourceStatus: SQL): SQL {
+  return sql`${sourceStatus} <> ${CANCELLED_STATUS_NAME}::text`;
 }
 
 /**

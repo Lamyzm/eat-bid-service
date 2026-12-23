@@ -52,6 +52,8 @@ function harness(options: {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   readonly facts?: readonly AuctionLedgerFactRecord[];
   readonly buildId?: bigint | null;
+  /** 업체가 명단에 적은 금액이다. 적지 않은 업체는 9,049,990원이다. */
+  readonly amounts?: ReadonlyMap<bigint, string | null>;
 } = {}) {
   const calls = { facts: [] as (readonly bigint[])[], replay: [] as (readonly bigint[])[] };
   const businesses: RegisteredBusinessReader = {
@@ -64,9 +66,13 @@ function harness(options: {
       return options.facts ?? [fact()];
     },
   };
+  const amountOf = (supplierPartyId: bigint) => {
+    const amount = options.amounts?.get(supplierPartyId);
+    return amount === null ? null : won(amount ?? "9049990.00");
+  };
   const submissions: OwnSubmissionReader = {
     find: async () => (options.facts ?? [fact()]).map((row) => ({
-      auctionAttemptId: row.auctionAttemptId, supplierPartyId: row.supplierPartyId, amount: won("9049990.00"), rank: 2, awardedAmount: won("9008000.00"),
+      auctionAttemptId: row.auctionAttemptId, supplierPartyId: row.supplierPartyId, amount: amountOf(row.supplierPartyId), rank: 2, awardedAmount: won("9008000.00"),
     })),
   };
   const replay: ReplayValueReader = {
@@ -122,17 +128,39 @@ describe("내 사업장의 개찰 하루", () => {
     expect(record.roundSummaryBuildId).toBe(601n);
   });
 
+  // 예정가격이 1,000만 원이라 투찰률 0.001%가 100원이다.
+  const own = (supplierPartyId: bigint, rate: string, valid: boolean) => fact({
+    supplierPartyId, ownLowestRate: observedBidRate(rate), ownLowestValidRate: valid ? observedBidRate(rate) : null,
+  });
+  const businesses = [business(3n, 7701n), business(4n, 7703n), business(5n, 7704n)];
+
   test("한 공고에 내 업체가 여럿이면 결과 화면과 같은 규칙으로 하나만 대표로 고른다", async () => {
-    const own = (supplierPartyId: bigint, rate: string, valid: boolean) => fact({
-      supplierPartyId, ownLowestRate: observedBidRate(rate), ownLowestValidRate: valid ? observedBidRate(rate) : null,
-    });
-    const businesses = [business(3n, 7701n), business(4n, 7703n), business(5n, 7704n)];
-    const representatives = async (facts: readonly AuctionLedgerFactRecord[]) =>
-      (await harness({ businesses, facts }).run()).rows.filter((row) => row.representative).map((row) => row.registeredBusinessId);
+    const representatives = async (entries: readonly (readonly [bigint, string, boolean, string])[]) => (await harness({
+      businesses,
+      facts: entries.map(([party, rate, valid]) => own(party, rate, valid)),
+      amounts: new Map(entries.map(([party, , , amount]) => [party, amount])),
+    }).run()).rows.filter((row) => row.representative).map((row) => row.registeredBusinessId);
     // 하한 위 값이 있으면 그 가운데 가장 낮은 값이다. 하한에 더 가까운 하한미달 값(89.990)을 고르지 않는다.
-    expect(await representatives([own(7701n, "90.500", true), own(7703n, "89.990", false), own(7704n, "90.300", true)])).toEqual([5n]);
+    expect(await representatives([
+      [7701n, "90.500", true, "9050000.00"], [7703n, "89.990", false, "8999000.00"], [7704n, "90.300", true, "9030000.00"],
+    ])).toEqual([5n]);
     // 모두 하한미달이면 가장 높은 값이다.
-    expect(await representatives([own(7701n, "89.500", false), own(7703n, "89.990", false)])).toEqual([4n]);
+    expect(await representatives([[7701n, "89.500", false, "8950000.00"], [7703n, "89.990", false, "8999000.00"]])).toEqual([4n]);
+  });
+
+  test("하한에 40원 못 미친 값은 투찰률이 90.000으로 반올림돼도 하한미달이고 대표가 되지 않는다", async () => {
+    // 하한은 9,000,000원이다. 8,999,960원은 투찰률 89.9996%라 eaT가 90.000으로 적는다. 하루 그림의 점과 명단은 이 값을 하한 아래로 낸다.
+    const facts = [own(7701n, "90.000", true), own(7703n, "90.300", true)];
+    const record = await harness({ businesses, facts, amounts: new Map([[7701n, "8999960.00"], [7703n, "9030000.00"]]) }).run();
+    expect(record.rows.map((row) => [row.registeredBusinessId, row.own.belowFloor, row.result, row.representative])).toEqual([
+      [3n, true, "below-floor", false], [4n, false, "above-floor", true],
+    ]);
+
+    // 하한과 같은 금액은 하한 위다. 금액을 관측하지 못한 줄은 장부처럼 투찰률로 판정한다.
+    for (const amount of ["9000000.00", null]) {
+      const [row] = (await harness({ facts: [own(7701n, "90.000", true)], amounts: new Map([[7701n, amount]]) }).run()).rows;
+      expect([row?.own.belowFloor, row?.result]).toEqual([false, "above-floor"]);
+    }
   });
 
   test("업체 하나에 사업장 둘이 이어져 있어도 대표 줄은 공고에 하나다", async () => {

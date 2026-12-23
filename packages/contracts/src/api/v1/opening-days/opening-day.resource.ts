@@ -74,7 +74,10 @@ export const openingDayAuctionSchema = z.discriminatedUnion("state", [
   openingDayResultSchema.safeExtend({
     state: z.literal("awarded"),
     award: z.strictObject({
-      /** 명단 줄에 적힌 낙찰 업체 이름이다. 관측하지 못했거나 정정 요청으로 내린 이름이면 null이다. */
+      /**
+       * 명단 줄에 적힌 낙찰 업체 이름이다. 관측하지 못했으면 null이다. 정정 요청으로 이름을 내리는 기능은 아직 서버에 없다(PDR-0040 결정 13). 생길 때
+       * 화면이 `비공개 업체`를 쓸 수 있게 두 경우를 구분하는 칸을 더한다.
+       */
       name: z.string().min(1).max(512).nullable(),
       /** 낙찰값의 기초금액 대비 %다. 장부의 `winning`과 같은 셈이고, 옮길 수 없는 공고는 null이다. */
       baseRate: baseRelativeBidRateWireSchema.nullable(),

@@ -139,9 +139,12 @@ describe("개찰 하루 조회의 입력과 실패", () => {
     expect(record.sidoCodeValueId).toBe(31n);
   });
 
-  test("달력에 없는 날은 읽기 전에 거절한다", async () => {
+  test("달력에 없는 날과 PostgreSQL이 담지 못하는 0년의 날은 읽기 전에 거절한다", async () => {
     const { asked, run } = harness({});
-    await expect(run("2026-02-30").catch((error) => Promise.reject(new Error(String(error))))).rejects.toThrow(/calendar/i);
+    // 0001-01-01의 KST 시작은 UTC로 0년 12월 31일이다.
+    for (const day of ["2026-02-30", "0001-01-01", "0000-06-01"]) {
+      await expect(run(day).catch((error) => Promise.reject(new Error(String(error))))).rejects.toThrow(/calendar/i);
+    }
     expect(asked).toHaveLength(0);
     expect(new OpeningDayNotOnCalendar(null).code).toBe("VALIDATION_ERROR");
   });

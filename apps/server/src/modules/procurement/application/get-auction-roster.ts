@@ -83,20 +83,12 @@ export class GetAuctionRoster {
 }
 
 function drawOf(draw: AuctionDrawRecord, { rows }: AuctionRosterRecord): AuctionDrawView {
-  const { plannedAmount, floorRate, candidates } = draw;
-  const floor = ledgerFloorOf(draw);
   const published = {
-    plannedAmount,
-    floor,
-    belowFloor: new Map(rows.map((row) => [
-      row.rosterOrdinal,
-      // 하한을 화면에 내지 못하는 공고에서는 무엇에 못 미쳤는지 말할 수 없다. 하루 응답의 `belowFloorCount`도 같다.
-      floor === null || floorRate === null || plannedAmount === null || row.effectiveAmount === null
-        ? null
-        : belowFloorAmount(row.effectiveAmount, floorRate, plannedAmount),
-    ])),
+    plannedAmount: draw.plannedAmount,
+    floor: ledgerFloorOf(draw),
+    belowFloor: new Map(rows.map((row) => [row.rosterOrdinal, belowFloorAmount(row.effectiveAmount, draw)])),
   };
-  return candidates === null ? { state: "not-observed", ...published } : { state: "observed", ...published, candidates };
+  return draw.candidates === null ? { state: "not-observed", ...published } : { state: "observed", ...published, candidates: draw.candidates };
 }
 
 function laterOf(left: Temporal.Instant | null, right: Temporal.Instant | null): Temporal.Instant | null {

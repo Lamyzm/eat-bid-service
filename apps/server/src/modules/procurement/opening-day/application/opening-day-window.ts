@@ -1,6 +1,8 @@
 /**
  * @module 책임: 개찰 하루 조회 둘(공유 사실·내 값)이 함께 쓰는 KST 하루의 개찰 시각 구간과, 달력에 없는 날의 typed failure를 소유한다.
  */
+import { Temporal } from "@eatbid/domain";
+
 import { kstDate, kstDayAfter, kstDayStart, type KstDate } from "../../domain/kst-day";
 import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
 
@@ -14,6 +16,9 @@ export class OpeningDayNotOnCalendar extends Error {
   }
 }
 
+/** PostgreSQL에는 0년이 없다. 이 시각보다 이른 하루를 물으면 의존성 장애(503)가 되므로 달력에 없는 날로 끝낸다. */
+const EARLIEST_OPENING = Temporal.Instant.from("0001-01-01T00:00:00Z");
+
 export interface OpeningDayWindow extends AuctionLedgerWindow {
   readonly day: KstDate;
 }
@@ -25,7 +30,9 @@ export interface OpeningDayWindow extends AuctionLedgerWindow {
 export function openingDayWindow(day: string): OpeningDayWindow {
   try {
     const date = kstDate(day);
-    return { day: date, openedFrom: kstDayStart(date), openedBefore: kstDayAfter(date) };
+    const openedFrom = kstDayStart(date);
+    if (Temporal.Instant.compare(openedFrom, EARLIEST_OPENING) < 0) throw new RangeError(`Opening day is before the first storable instant: ${day}`);
+    return { day: date, openedFrom, openedBefore: kstDayAfter(date) };
   } catch (cause) {
     throw new OpeningDayNotOnCalendar(cause);
   }

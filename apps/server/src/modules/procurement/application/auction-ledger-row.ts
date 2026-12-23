@@ -151,11 +151,16 @@ export function ledgerFloorOf(fact: Pick<AuctionLedgerFactRecord, "floorRate" | 
 
 /**
  * 넣은 금액이 이 공고의 하한 금액보다 낮은가다. 하한 금액은 하한율 × 예정가격을 원 아래 둘째 자리까지 내린 값이고 mart `day_floor_amount`와 같은 셈이다.
- * 기초금액 대비 %(`ledgerFloorOf`)끼리 견주면 반올림 때문에 하한에 딱 붙은 값의 판정이 뒤집힌다.
+ * 투찰률이나 기초금액 대비 %(`ledgerFloorOf`)끼리 견주면 반올림 때문에 하한에 딱 붙은 값의 판정이 뒤집힌다. 금액을 모르거나 하한을 화면에 내지 못하는
+ * 공고에서는 무엇에 못 미쳤는지 말할 수 없어 null이다.
  */
-export function belowFloorAmount(amount: Money, floorRate: string, plannedAmount: Money): boolean {
+export function belowFloorAmount(
+  amount: Money | null,
+  fact: Pick<AuctionLedgerFactRecord, "floorRate" | "baseAmount" | "plannedAmount">,
+): boolean | null {
+  if (amount === null || fact.floorRate === null || fact.plannedAmount === null || ledgerFloorOf(fact) === null) return null;
   // 하한율 % 소수 셋째 × 예정가격 소수 둘째는 10^5, % 단위까지 10^7이 분모다. 소수 둘째 계수로 내리려면 10^5으로 나눈다.
-  const floor = scaled(floorRate, 3) * scaled(plannedAmount.amount, 2) / 10n ** 5n;
+  const floor = scaled(fact.floorRate, 3) * scaled(fact.plannedAmount.amount, 2) / 10n ** 5n;
   return scaled(amount.amount, 2) < floor;
 }
 
