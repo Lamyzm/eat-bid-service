@@ -24,8 +24,10 @@ export function laneRowsSql(lane: ActiveLane, window: IntakeTodayWindow): SQL {
 }
 
 /**
- * 공고지역 사전이다. 시군구는 원천이 말한 `parent` 관계로만 시도에 묶고 코드 숫자로 짓지 않는다. 같은 시군구의 관계를 여러 번 관측했으면 가장 나중에
- * 시작한 것 하나만 쓴다 — 시도를 옮긴 시군구가 옛 시도에도 0건으로 남지 않는다. 그만 쓰는 코드도 내고, 보일지는 건수를 아는 쪽이 정한다.
+ * 공고지역 사전이다. 시군구는 원천이 말한 `parent` 관계로만 시도에 묶고 코드 숫자로 짓지 않는다. 같은 시군구의 관계가 여럿이면 가장 나중에
+ * 관측한 것 하나만 쓴다 — 시도를 옮긴 시군구가 옛 시도에도 0건으로 남지 않는다. 유효 시작일로는 고르지 않는다. 원천이 시작일을 주지 않은 관계에는 관측
+ * 시각이 들어가, 옛 관계가 더 늦게 시작한 것처럼 보인다. 옮겼다가 처음 시도로 돌아온 시군구는 새 관계가 생기지 않아 가려내지 못한다. 그만 쓰는 코드도 내고,
+ * 보일지는 건수를 아는 쪽이 정한다.
  */
 export function regionCodesQuery(asOf: Temporal.Instant): SQL {
   const code = (row: SQL) => sql`json_build_object('active', ${row}.active, 'code', ${codeJson(sql`${row}.code_value_id`)})`;
@@ -41,7 +43,7 @@ export function regionCodesQuery(asOf: Temporal.Instant): SQL {
         from region
         join core.code_mapping parent on parent.from_code_value_id = region.code_value_id and parent.relation = 'parent'
        where region.scheme = ${CODE_SCHEME_NAMES.auctionLocationSigungu}
-       order by region.code_value_id, parent.valid_from desc nulls last, parent.code_mapping_id desc
+       order by region.code_value_id, parent.evidence_observation_id desc, parent.code_mapping_id desc
     ),
     children as (
       select child.sido_id, json_agg(${code(sql`child`)} order by child.code_value_id) as sigungus from child group by child.sido_id

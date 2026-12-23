@@ -112,12 +112,13 @@ async function seedRegions(owner: TestSql): Promise<void> {
     values (${REGION.gyeongnam}, '경남', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID}), (${REGION.busan}, '부산', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID}),
            (${REGION.gimhae}, '김해시', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID}), (${REGION.changwon}, '창원시', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID}),
            (${REGION.busanjin}, '부산진구', 'und', '2026-12-13T10:50:30Z', ${OBSERVATION_ID});
-    -- 김해의 부모 관계는 두 번 관측했고, 창원은 부산에서 경남으로 옮긴 것으로 심었다. 타일은 지금 시도에 하나씩이어야 한다.
+    -- 김해의 부모 관계는 두 번 관측했고, 창원은 부산에서 경남으로 옮긴 것으로 심었다. 부산 관계는 원천이 시작일을 주지 않아 관측 시각이
+    -- 들어간 것이라 시작일이 더 늦다. 타일은 지금 시도에 하나씩이어야 한다.
     insert into core.code_mapping (from_code_value_id, to_code_value_id, relation, valid_from, evidence_observation_id, status)
     values ${[
     parent(REGION.gimhae, REGION.gyeongnam, "2012-06-30T15:00:00Z"),
     parent(REGION.gimhae, REGION.gyeongnam, "2020-06-30T15:00:00Z"),
-    parent(REGION.changwon, REGION.busan, "2012-06-30T15:00:00Z"),
+    parent(REGION.changwon, REGION.busan, "2026-09-18T03:12:45Z"),
     parent(REGION.changwon, REGION.gyeongnam, "2020-06-30T15:00:00Z"),
     parent(REGION.retired, REGION.gyeongnam, "2012-06-30T15:00:00Z"),
     parent(REGION.busanjin, REGION.busan, "2012-06-30T15:00:00Z"),
