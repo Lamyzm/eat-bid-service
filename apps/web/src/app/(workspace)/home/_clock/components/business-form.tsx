@@ -10,7 +10,7 @@ export function BusinessForm() {
     <form.AppForm>
       <form.FormFrame blocked={register.isPending} className='grid gap-3'>
         <p className='pb-1 text-title font-extrabold text-balance'>
-          사업자번호를 적으면 지난 결과부터 나와요
+          사업자번호를 넣으면 지난 결과를 볼 수 있어요
         </p>
         <form.AppField
           name='businessNumber'
