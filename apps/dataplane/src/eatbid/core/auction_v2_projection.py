@@ -137,6 +137,7 @@ def build_eat_auction_v2_projection(
         award=_award(record),
         attempt_links=_attempt_links(record),
         posted_at=instant_datetime(record.schedule.posted_at),
+        actual_opened_at=instant_datetime(record.schedule.actual_opened_at),
     )
 
 

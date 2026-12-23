@@ -16,6 +16,7 @@ from eatbid.generated.ingestion_v1 import EatbidIngestionAuctionV1
 from eatbid.generated.ingestion_v2 import EatbidIngestionAuctionV2, SourceCodedValue
 from eatbid.source.eat.auction_terms import parse_auction_terms
 from eatbid.source.eat.code_schemes import ELIGIBILITY_AREA, optional_scheme_value
+from eatbid.source.eat.item_wording import parse_item_wording
 from eatbid.source.eat.lineage import parse_lineage
 from eatbid.source.eat.reserve_price import parse_reserve_price_draw
 from eatbid.source.eat.roster import parse_award_decision, parse_bid_roster
@@ -48,24 +49,33 @@ def _require_detail_schema(parser_version: str) -> ReviewedSchemaContract:
 _DETAIL_SCHEMAS: Mapping[str, ReviewedSchemaContract] = MappingProxyType(
     {
         version: _require_detail_schema(version)
-        for version in ("eat-v1", "eat-v2", "eat-v3", "eat-v4", "eat-v5", "eat-v6", "eat-v7")
+        for version in (
+            "eat-v1", "eat-v2", "eat-v3", "eat-v4", "eat-v5", "eat-v6", "eat-v7", "eat-v8"
+        )
     }
 )
 # 참가제한지역 라벨(`PDLC_NM`)을 관측해 `location.eligibilityAreas`에 싣는 parser version이다. eat-v2는
 # 이 키를 쓰지 않아 봉인된 바이트가 그대로이고, 라벨을 원하는 관측은 eat-v3로 새로 정규화한다(ADR 0038).
-_AREA_LABEL_PARSER_VERSIONS = frozenset({"eat-v3", "eat-v4", "eat-v5", "eat-v6", "eat-v7"})
+_AREA_LABEL_PARSER_VERSIONS = frozenset(
+    {"eat-v3", "eat-v4", "eat-v5", "eat-v6", "eat-v7", "eat-v8"}
+)
 # 단독입찰 처리 방법(`ds_info.SGNS_BID_PRCS_MTHD_CD`)을 `terms.soloBidMethod`에 싣는 parser version이다. 같은 이유로
 # eat-v3를 고치지 않고 이름을 더한다 — 키가 붙은 payload는 다른 바이트라 봉인된 관측의 재실행이 guard에 막힌다(EAT-249).
-_SOLO_BID_PARSER_VERSIONS = frozenset({"eat-v4", "eat-v5", "eat-v6", "eat-v7"})
+_SOLO_BID_PARSER_VERSIONS = frozenset({"eat-v4", "eat-v5", "eat-v6", "eat-v7", "eat-v8"})
 # 게시 종류(`ds_info.PBANC_CHG_GB_CD`)를 `lineage.changeKind`에 싣는 parser version이다. eat-v4는 이미 배포돼
 # 정시 수집이 그 이름으로 payload를 봉인하고 있어 고칠 수 없다 — 키가 붙으면 다른 바이트다(EAT-262).
-_CHANGE_KIND_PARSER_VERSIONS = frozenset({"eat-v5", "eat-v6", "eat-v7"})
+_CHANGE_KIND_PARSER_VERSIONS = frozenset({"eat-v5", "eat-v6", "eat-v7", "eat-v8"})
 # 품목 제한(`MN_TRMT_LMT_YN`)·인증 종류(`CERT_KND_CD`)를 `terms`에 싣는 parser version이다. eat-v5는 이미 배포돼
 # 정시 수집이 그 이름으로 payload를 봉인하고 있어 고칠 수 없다(ADR 0072).
-_PARTICIPATION_CODE_PARSER_VERSIONS = frozenset({"eat-v6", "eat-v7"})
+_PARTICIPATION_CODE_PARSER_VERSIONS = frozenset({"eat-v6", "eat-v7", "eat-v8"})
 # 초 단위 등록 시각(`ds_info.FRST_REG_DT`)을 `schedule.postedAt`에 싣는 parser version이다. eat-v6는 이미 배포돼
 # 정시 수집이 그 이름으로 payload를 봉인하고 있어 고칠 수 없다(#634, ADR 0115 결정 2).
-_POSTED_AT_PARSER_VERSIONS = frozenset({"eat-v7"})
+_POSTED_AT_PARSER_VERSIONS = frozenset({"eat-v7", "eat-v8"})
+# 실제 개찰 시각(`ds_info.RL_OPNG_HR`)을 `schedule.actualOpenedAt`에, 품목 내역(`ds_itemList`)과 공동구매 학교 줄(`ds_schList`)의
+# 품목 글자를 `itemWording`에 싣는 parser version이다. 과거 원문을 다시 읽는 일은 한 번이어야 하므로 두 관측을 같은 version에
+# 묶는다. eat-v7은 이미 배포돼 정시 수집이 그 이름으로 payload를 봉인하고 있어 고칠 수 없다(#1311).
+_ACTUAL_OPENING_PARSER_VERSIONS = frozenset({"eat-v8"})
+_ITEM_WORDING_PARSER_VERSIONS = frozenset({"eat-v8"})
 
 
 class EatDetailValidationError(ValueError):
@@ -130,6 +140,8 @@ def normalize_bid_detail_payload(
                 observe_participation_codes=parser_version
                 in _PARTICIPATION_CODE_PARSER_VERSIONS,
                 observe_posted_at=parser_version in _POSTED_AT_PARSER_VERSIONS,
+                observe_actual_opening=parser_version in _ACTUAL_OPENING_PARSER_VERSIONS,
+                observe_item_wording=parser_version in _ITEM_WORDING_PARSER_VERSIONS,
             )
         )
     except (InvalidOperation, ValidationError, ValueError) as error:
@@ -194,6 +206,21 @@ def _shared_auction_fields(
     }
 
 
+def _actual_opened_at(info: Mapping[str, str], *, notes: list[str]) -> str | None:
+    """실제 개찰 시각을 읽되, 읽지 못해도 공고를 격리하지 않는다.
+
+    빈 칸은 "보았으나 없음"이라 사유 없이 null이다. 원문 전수는 모두 끝난 공고라 개찰 전 공고의 꼴을 아직 모르고, 비어 오는 것이
+    정상이라면 공고마다 경고가 쌓이기 때문이다. 꼴이 다른 값은 null로 두고 사유를 남긴다. 예정 시각 `OPNG_DT`와 달리 공고의
+    정체성·마감·정산 어디에도 쓰지 않는 값이라, 이 칸 하나로 회차 전체의 발행을 멈출 이유가 없다(ADR 0056 결정 3).
+    예정 시각으로 대신 채우지도 않는다. 그러면 "예정대로 열렸다"는 없는 관측이 생긴다(AGENTS 3).
+    """
+    try:
+        return canonical_instant_text(info, "RL_OPNG_HR", "%Y%m%d%H%M%S", exact=True)
+    except ValueError as error:
+        notes.append(f"actual opening time was not carried: {error}")
+        return None
+
+
 def _money_fields(row: Mapping[str, str], field: str) -> dict[str, str] | None:
     amount = canonical_money_amount(row, field)
     return {"amount": amount, "currency": "KRW"} if amount is not None else None
@@ -210,6 +237,8 @@ def _build_v2(
     observe_change_kind: bool = False,
     observe_participation_codes: bool = False,
     observe_posted_at: bool = False,
+    observe_actual_opening: bool = False,
+    observe_item_wording: bool = False,
 ) -> EatbidIngestionAuctionV2:
     roster = parse_bid_roster(parsed, notes=notes)
     if observe_posted_at:
@@ -219,6 +248,14 @@ def _build_v2(
             "schedule": {
                 **shared["schedule"],
                 "posted_at": canonical_instant_text(info, "FRST_REG_DT", "%Y%m%d%H%M%S"),
+            },
+        }
+    if observe_actual_opening:
+        shared = {
+            **shared,
+            "schedule": {
+                **shared["schedule"],
+                "actual_opened_at": _actual_opened_at(info, notes=notes),
             },
         }
     if observe_area_labels:
@@ -231,6 +268,8 @@ def _build_v2(
                 "eligibility_areas": list(_eligibility_areas(parsed)),
             },
         }
+    if observe_item_wording:
+        shared = {**shared, "item_wording": parse_item_wording(parsed, notes=notes)}
     return EatbidIngestionAuctionV2(
         contract_version="eatbid.ingestion.auction.v2",
         **shared,

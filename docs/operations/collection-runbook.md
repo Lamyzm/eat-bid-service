@@ -765,3 +765,67 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
   보임(`first_visible_at`) → 값(`first_valued_at`) 가운데 어디서 벌어졌는지가 원인이다. 감지가 늦으면 수집 회차가 돌지 않은 것이고
   (§4.4, `cron-workflow`), 발행 뒤 보임이 늦으면 `marts` 단계(`eatbid-open-snapshot-build` mutex)를 본다.
 - 처음 본 시각은 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover만 적는다. 백필은 적지 않는다.
+
+### 4.16 실제 개찰 시각을 켜고 지난 공고를 한 번에 다시 읽기 — `eat-v8` (2026-12-24, #1311, #496, #635)
+
+`eat-v8`은 `eat-v7`이 읽는 것에 실제 개찰 시각(`RL_OPNG_HR`)과 품목 글자(품목 내역, 공동구매 학교 줄)를 더 읽는다. 새 공고는 아래 1번만으로 채워지고,
+지난 공고는 원문을 다시 읽어야 채워진다. 다시 읽을 때마다 정규화 기록·개정본·명단 행이 공고마다 한 벌씩 늘어나므로 **세 가지 빈칸을 `eat-v8` 한 번으로
+채운다.** `eat-v6`이나 `eat-v7`로 먼저 내지 않는다.
+
+| 빈칸 | 구간 | 채우면 쓸 수 있는 것 |
+| --- | --- | --- |
+| 실제 개찰 시각 `actual_opened_at` | 기본값을 바꾸기 전의 모든 공고 | 개찰 다시 보기(#1292)에서 실제로 연 순간. 없으면 예정 시각만 보인다 |
+| #496 core `item` 코드 행 | 마감 2025-10~2026-08, 143,151 공고 | K2 학습의 품목 특징. 화면 분석은 라벨에서 읽어 이미 채워져 있다 |
+| #635 게시 시각 `posted_at` | `eat-v7` 기본값 전의 6개월 | 게시부터 보일 때까지의 지연 |
+
+1. **배포와 기본값.** `eat-v8`을 아는 이미지와 마이그레이션이 나간 것을 §2.1의 1번 명령으로 확인한다. 그 뒤 별도 커밋으로
+   `infra/base/workflows/workflow-template.yaml`의 `parser-version`을 `eat-v8`로 올리고 `infra/tests/test_workflow_contract.py`의 assert를 함께
+   고친다. 이미지보다 먼저 올리면 `unknown-parser-version`으로 멈춘다(EAT-95).
+2. **새 공고 확인(읽기 전용).** 기본값을 바꾼 다음 날, 개찰이 끝난 공고에서 채움률과 늦은 정도를 본다. 원천 전수에서는 100% 채워져 있었다. 낙찰까지 난
+   공고의 채움률이 99%보다 낮으면 정규화 로그에서 `tolerated-out-of-contract-field`와 `RL_OPNG_HR`을 찾아 어떤 꼴이 왔는지 먼저 본다.
+
+   ```sql
+   begin read only;
+   set local statement_timeout = '60s';
+   with latest as (
+     select distinct on (r.auction_attempt_id) r.auction_attempt_id, r.opened_at, r.actual_opened_at, r.source_status
+       from core.auction_revision r
+      where r.opened_at >= now() - interval '2 days' and r.opened_at < now() - interval '3 hours'
+      order by r.auction_attempt_id, r.observation_id desc, r.auction_revision_id desc
+   )
+   select source_status, count(*) as notices, count(actual_opened_at) as observed,
+          percentile_cont(0.5) within group (order by actual_opened_at - opened_at) as median_delay,
+          count(*) filter (where actual_opened_at < opened_at) as earlier_than_scheduled
+     from latest group by 1 order by 2 desc;
+   rollback;
+   ```
+
+   개찰 전 공고에도 값이 있으면 그 값의 뜻부터 확인한다. 우리가 가진 원문 전수는 모두 끝난 공고라 개찰 전의 꼴은 이때 처음 본다. 개찰 전 값을 화면에
+   쓰지 않는다.
+3. **다시 읽기는 제품 소유자가 승인한 뒤에만 낸다.** #496은 2026-12-10에 보류됐고(DB 약 3.2GB 증가, 12~16시간) 이 절이 그 보류를 풀지 않는다.
+   승인을 받으면 [#496 댓글의 계획](https://github.com/Lamyzm/eat-bid-service/issues/496#issuecomment-7572458482)을 그대로 쓰되 제출 함수의
+   `parser-version` 값만 `eat-v6`에서 **`eat-v8`**로 바꾼다. release 13개, 밤 00:37 시작, 동시 3개, 시험 release `d3c541c1` 먼저라는 순서는 같다.
+4. **나머지 구간은 공고마다 최신 상세 관측 하나로 묶는다.** #496의 13개 release가 덮는 공고는 `posted_at`과 `actual_opened_at`도 함께 채워지므로 다시
+   내지 않는다. 그 밖의 공고 가운데 어디까지 다시 읽을지는 승인할 때 정한다. 개찰 다시 보기가 보여 줄 가장 이른 날짜부터면 충분하고, 그 전 공고는 실제
+   개찰 시각을 비워 둔다. 낼 공고 수와 관측 id는 아래로 센다. 가장 이른 날짜만 바꾼다.
+
+   ```sql
+   begin read only;
+   set local statement_timeout = '300s';
+   with latest as (
+     select distinct on (r.auction_attempt_id) r.auction_attempt_id, r.observation_id, r.opened_at, r.actual_opened_at
+       from core.auction_revision r
+      where r.opened_at >= '2026-08-31 15:00:00+00' and r.opened_at < now()
+      order by r.auction_attempt_id, r.observation_id desc, r.auction_revision_id desc
+   )
+   select to_char(opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as month, count(*) as notices,
+          count(*) filter (where actual_opened_at is null) as to_replay
+     from latest group by 1 order by 1;
+   rollback;
+   ```
+
+5. **잠금과 순서.** `replay-pipeline`은 발행 mutex와 수집 semaphore를 잡지 않아 정시 수집은 그대로 돈다(ADR 0070). 배포나 Argo sync 중에는 내지
+   않는다. 예비가격 후보 옮기기(§4.15)는 다시 읽기가 끝난 뒤에 낸다. 다시 읽은 개정본의 후보는 투영이 바로 넣으므로 옮길 것이 없고, 두 일이 같은
+   개정본에서 부딪히지도 않는다.
+6. **다시 읽은 뒤 확인.** 4번의 SQL에서 다시 낸 달의 `to_replay`가 0에 가까운지 보고, #496 댓글의 월별 채움률 SQL로 품목 코드도 함께 확인한다. mart는
+   따로 부르지 않는다. 다음 `history-marts`가 최신 해석을 따른다.

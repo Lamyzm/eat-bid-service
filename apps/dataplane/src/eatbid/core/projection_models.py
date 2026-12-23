@@ -118,6 +118,9 @@ class AuctionV2Projection(AuctionProjection):
     # 원천의 초 단위 등록 시각(`schedule.postedAt`)이다. eat-v7 전의 payload에는 키가 없어 None이고 그것은 미관측이다.
     # 끝에서 끝까지 지연의 시작점 후보라(ADR 0115 결정 2) 날짜뿐인 `announced_at`과 따로 둔다.
     posted_at: datetime | None
+    # 원천이 적은 실제 개찰 시각(`schedule.actualOpenedAt`)이다. `opened_at`은 이름과 달리 예정 시각이라 따로 둔다. eat-v8 전의
+    # payload에는 키가 없어 None이고, 개찰 전 공고와 꼴이 달라 읽지 못한 값도 None이다(#1311).
+    actual_opened_at: datetime | None
 
 
 @dataclass(frozen=True, slots=True)

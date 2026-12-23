@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  품목 칸이 비고 학교 줄(ds_schList)마다 품목을 적은 공동구매 공고다. 품목 내역은 없다.
+  dataset과 column의 이름·순서·type은 실제 응답에서 옮겼고 값은 모두 지어냈다(#1311, ADR 0135).
+  품목 칸 `MAIN_ITEMS`는 실제처럼 column만 선언되고 행에는 없다.
+-->
+<Root xmlns="http://www.nexacroplatform.com/platform/dataset">
+  <Dataset id="ds_schList">
+    <ColumnInfo>
+      <Column id="ITEM_GB_NM" type="string" size="32"/>
+      <Column id="MESG_CLSF_CD" type="string" size="32"/>
+      <Column id="MESG_CLSF_NM" type="string" size="32"/>
+      <Column id="CNPT_NM" type="string" size="32"/>
+      <Column id="BID_NM" type="string" size="32"/>
+      <Column id="CPRTN_PRCHS_ID" type="bigdecimal" size="16"/>
+      <Column id="CPRTN_PRCHS_LIN_ID" type="bigdecimal" size="16"/>
+    </ColumnInfo>
+    <Rows>
+      <Row>
+        <Col id="ITEM_GB_NM">농산물,&#32;수산물,&#32;육류</Col>
+        <Col id="MESG_CLSF_CD">01</Col>
+        <Col id="MESG_CLSF_NM">일반농수축산물</Col>
+        <Col id="CNPT_NM">가온중학교</Col>
+        <Col id="BID_NM">가온중학교&#32;외&#32;3교&#32;공동구매</Col>
+        <Col id="CPRTN_PRCHS_ID">2000001</Col>
+        <Col id="CPRTN_PRCHS_LIN_ID">1</Col>
+      </Row>
+      <Row>
+        <Col id="ITEM_GB_NM">농산물,&#32;수산물,&#32;육류</Col>
+        <Col id="MESG_CLSF_CD">02</Col>
+        <Col id="MESG_CLSF_NM">일반농수축산물</Col>
+        <Col id="CNPT_NM">나래중학교</Col>
+        <Col id="BID_NM">가온중학교&#32;외&#32;3교&#32;공동구매</Col>
+        <Col id="CPRTN_PRCHS_ID">2000001</Col>
+        <Col id="CPRTN_PRCHS_LIN_ID">2</Col>
+      </Row>
+      <Row>
+        <Col id="ITEM_GB_NM">육류,&#32;가금류</Col>
+        <Col id="MESG_CLSF_CD">03</Col>
+        <Col id="MESG_CLSF_NM">축산물</Col>
+        <Col id="CNPT_NM">다솜중학교</Col>
+        <Col id="BID_NM">가온중학교&#32;외&#32;3교&#32;공동구매</Col>
+        <Col id="CPRTN_PRCHS_ID">2000001</Col>
+        <Col id="CPRTN_PRCHS_LIN_ID">3</Col>
+      </Row>
+      <Row>
+        <Col id="MESG_CLSF_CD">04</Col>
+        <Col id="MESG_CLSF_NM">축산물</Col>
+        <Col id="CNPT_NM">라온중학교</Col>
+        <Col id="BID_NM">가온중학교&#32;외&#32;3교&#32;공동구매</Col>
+        <Col id="CPRTN_PRCHS_ID">2000001</Col>
+        <Col id="CPRTN_PRCHS_LIN_ID">4</Col>
+      </Row>
+    </Rows>
+  </Dataset>
+  <Dataset id="ds_info">
+    <ColumnInfo>
+      <Column id="ELCTRN_BID_NO" type="string" size="32"/>
+      <Column id="BID_NM" type="string" size="32"/>
+      <Column id="ELCTRN_BID_STT_NM" type="string" size="32"/>
+      <Column id="PURR_CD" type="string" size="32"/>
+      <Column id="PURR_NM" type="string" size="32"/>
+      <Column id="SIDO_CD" type="string" size="32"/>
+      <Column id="SIGUNGU_CD" type="string" size="32"/>
+      <Column id="PBANC_YMD" type="string" size="32"/>
+      <Column id="BID_END_DT" type="string" size="32"/>
+      <Column id="OPNG_DT" type="string" size="32"/>
+      <Column id="BGNG_PRC" type="bigdecimal" size="16"/>
+      <Column id="MN_TRMT_LMT_YN" type="string" size="32"/>
+      <Column id="MAIN_ITEMS" type="string" size="32"/>
+    </ColumnInfo>
+    <Rows>
+      <Row>
+        <Col id="ELCTRN_BID_NO">E240301-000001-0</Col>
+        <Col id="BID_NM">가온중학교&#32;외&#32;3교&#32;공동구매</Col>
+        <Col id="ELCTRN_BID_STT_NM">낙찰</Col>
+        <Col id="PURR_CD">900311</Col>
+        <Col id="PURR_NM">가온중학교</Col>
+        <Col id="SIDO_CD">15</Col>
+        <Col id="SIGUNGU_CD">653</Col>
+        <Col id="PBANC_YMD">20240301</Col>
+        <Col id="BID_END_DT">20240305150000</Col>
+        <Col id="OPNG_DT">20240306103000</Col>
+        <Col id="BGNG_PRC">10000000</Col>
+        <Col id="MN_TRMT_LMT_YN">N</Col>
+      </Row>
+    </Rows>
+  </Dataset>
+</Root>
