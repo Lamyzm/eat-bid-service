@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   품목 칸이 비고 품목 내역(ds_itemList) 한 줄에만 품목을 적은 단독 공고다.
-  dataset과 column의 이름·순서·type은 실제 응답에서 옮겼고 값은 모두 지어냈다(#1311, ADR 0135).
+  dataset과 column의 이름·순서·type은 실제 응답에서 옮겼고 값은 모두 지어냈다(#1311, ADR 0138).
   품목 칸 `MAIN_ITEMS`는 실제처럼 column만 선언되고 행에는 없다.
 -->
 <Root xmlns="http://www.nexacroplatform.com/platform/dataset">

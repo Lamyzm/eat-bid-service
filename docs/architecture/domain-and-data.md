@@ -292,7 +292,7 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
   기간 조건은 계속 `opened_at`을 쓴다. null은 "그 해석이 읽지 않았거나, 아직 열지 않았거나, 원천의 꼴이 달라 읽지 못했다"이다. 꼴이 다른
   값은 공고를 격리하지 않고 정규화가 사유를 로그에 남긴다. null을 예정 시각으로 채워 보여 주지 않는다.
 - **품목 칸 밖의 품목 글자는 정규화 기록에만 남긴다(#1311).** eat-v8은 품목 내역(`ds_itemList.MLFD_CLASS_NM`)과 공동구매 학교 줄
-  (`ds_schList.ITEM_GB_NM`)의 글자를 `itemWording`에 원문 그대로 싣는다. core 열과 mart 해석은 없다. 제품은 제목만 읽는다(ADR 0135).
+  (`ds_schList.ITEM_GB_NM`)의 글자를 `itemWording`에 원문 그대로 싣는다. core 열과 mart 해석은 없다. 제품은 제목만 읽는다(ADR 0138).
 - **`AwardDecision`은 revision당 0 또는 1이다.** 근거는 전수 리포트의 `multiple_award_rows = 0`이며,
   위반이 관측되면 두 행을 만드는 것이 아니라 격리한다.
 - **낙찰 행은 명단 행을 FK로 가리키지 않는다.** `awarded_roster_ordinal`은 같은 revision 명단의 관측
