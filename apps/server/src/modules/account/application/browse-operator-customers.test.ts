@@ -22,18 +22,18 @@ function pass(overrides: Partial<StoredAccountPass> & Pick<StoredAccountPass, "a
 
 describe("운영 고객 이름·이용권 요약·사업장 상태", () => {
   test("고객 이름은 운영자 이름 → 대표 사업장 상호와 나머지 수 → 이름 없음 차례다", () => {
-    expect(customerName({ operatorName: "할아버님", representativeLabel: "청솔푸드", businessCount: 3 }))
-      .toEqual({ kind: "operator", text: "할아버님" });
-    expect(customerName({ operatorName: null, representativeLabel: "청솔푸드", businessCount: 3 }))
-      .toEqual({ kind: "business", label: "청솔푸드", otherBusinessCount: 2 });
+    expect(customerName({ operatorName: "사용자 B", representativeLabel: "해들푸드", businessCount: 3 }))
+      .toEqual({ kind: "operator", text: "사용자 B" });
+    expect(customerName({ operatorName: null, representativeLabel: "해들푸드", businessCount: 3 }))
+      .toEqual({ kind: "business", label: "해들푸드", otherBusinessCount: 2 });
     expect(customerName({ operatorName: null, representativeLabel: null, businessCount: 0 })).toEqual({ kind: "unnamed" });
   });
 
   test("검색어는 공백을 걷고, 하이픈을 뺀 숫자 셋 이상이면 사업자번호 앞자리가 된다", () => {
     expect(customerQuery("  ")).toBeNull();
-    expect(customerQuery(" 194-81 ")).toEqual({ text: "194-81", businessNumberPrefix: "19481" });
+    expect(customerQuery(" 900-00 ")).toEqual({ text: "900-00", businessNumberPrefix: "90000" });
     expect(customerQuery("12")).toEqual({ text: "12", businessNumberPrefix: null });
-    expect(customerQuery("청솔")).toEqual({ text: "청솔", businessNumberPrefix: null });
+    expect(customerQuery("해들")).toEqual({ text: "해들", businessNumberPrefix: null });
   });
 
   test("이용권 요약은 가장 늦은 끝으로 상태를 정하고, 지난번 줄의 달 수와 취소 기한을 낸다", () => {
@@ -42,7 +42,7 @@ describe("운영 고객 이름·이용권 요약·사업장 상태", () => {
       workspaceId: 4n,
       passes: [
         // 12-01 발급 1달, 오늘 이어 붙인 3달(시작 전이라 시작까지 무를 수 있다).
-        pass({ accountPassId: 1n, startsAt: at("2026-11-30T15:00:00Z"), endsAt: at("2026-12-31T15:00:00Z"), payerName: "김오뚜기" }),
+        pass({ accountPassId: 1n, startsAt: at("2026-11-30T15:00:00Z"), endsAt: at("2026-12-31T15:00:00Z"), payerName: "김여우비" }),
         pass({ accountPassId: 2n, startsAt: at("2026-12-31T15:00:00Z"), endsAt: at("2027-03-31T15:00:00Z"), createdAt: now }),
         // 무른 줄은 상태에도 지난번 줄에도 들지 않는다.
         pass({ accountPassId: 3n, startsAt: at("2027-03-31T15:00:00Z"), endsAt: at("2027-04-30T15:00:00Z"), canceledAt: now }),
@@ -55,7 +55,7 @@ describe("운영 고객 이름·이용권 요약·사업장 상태", () => {
     expect(summary.state).toBe("active");
     expect(summary.endsAt?.toString()).toBe("2027-03-31T15:00:00Z");
     expect(summary.lastPass).toEqual({ accountPassId: 2n, months: 3, reason: "payment", payerName: null });
-    expect(summary.payerName).toBe("김오뚜기");
+    expect(summary.payerName).toBe("김여우비");
     expect(summary.latestEvent?.cancelableUntil?.toString()).toBe("2026-12-31T15:00:00Z");
 
     expect(passSummary(history, at("2027-03-26T01:00:00Z")).state).toBe("ending");
@@ -68,7 +68,7 @@ describe("운영 고객 이름·이용권 요약·사업장 상태", () => {
       registeredBusinessId: 1n,
       businessNumber: "1248100998",
       registeredAt: at("2026-12-01T00:00:00Z"),
-      supplier: { kind: "linked", supplierPartyId: 1946n, label: "청솔푸드" },
+      supplier: { kind: "linked", supplierPartyId: 8001n, label: "해들푸드" },
       learned: true,
       sameNumberWorkspaceIds: [],
       monthBidCount: 3,

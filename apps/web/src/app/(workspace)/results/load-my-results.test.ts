@@ -9,7 +9,7 @@ import { loadMyResults } from './load-my-results';
 const ids = ['7'];
 const listed = {
   kind: 'businesses',
-  response: { businesses: [{ businessId: '7', supplierLabel: '오뚜기축산' }] }
+  response: { businesses: [{ businessId: '7', supplierLabel: '여우비축산' }] }
 } as unknown as MyBusinessesRead;
 const readBusinesses = async () => listed;
 function readLedger(asked: MyLedgerConditions[]) {

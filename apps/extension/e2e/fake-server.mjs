@@ -49,8 +49,8 @@ const SIGNED_OUT_SESSION = sessionOperation.successResponses[200].schema.parse({
 // 합성 번호다. 9000000016만 체크섬을 통과하지만 확장은 체크섬을 보지 않고 eaT가 보인 열 자리를 그대로 맞춘다.
 const BUSINESSES = myBusinessesV1ResponseSchema.parse({
   businesses: [
-    { businessId: "41", businessNumber: "9000000016", registeredAt: "2026-12-01T00:00:00Z", supplier: { kind: "linked", supplierPartyId: "4101" }, location: null, supplierLabel: "청솔푸드" },
-    { businessId: "42", businessNumber: "9000000035", registeredAt: "2026-12-01T00:00:00Z", supplier: { kind: "linked", supplierPartyId: "4102" }, location: null, supplierLabel: "오뚜기축산" },
+    { businessId: "41", businessNumber: "9000000016", registeredAt: "2026-12-01T00:00:00Z", supplier: { kind: "linked", supplierPartyId: "4101" }, location: null, supplierLabel: "해들푸드" },
+    { businessId: "42", businessNumber: "9000000035", registeredAt: "2026-12-01T00:00:00Z", supplier: { kind: "linked", supplierPartyId: "4102" }, location: null, supplierLabel: "여우비축산" },
   ],
 });
 
@@ -89,8 +89,8 @@ const NOT_FOUND = businessBidValueV1ResponseSchema.parse({ state: "auction-not-f
 
 const rated = (amount, rate) => ({ amount: { amount, currency: "KRW" }, baseRelativeRate: { value: rate, unit: "percentage-points" } });
 /**
- * (등록 id, 공고번호)마다의 이번 달 선정과 모델 목록이다(ADR 0124). 진짜 Server처럼 `include=value-models`를 요청할 때만 싣는다. 청솔푸드는
- * 지난달 선정 유지(K2 값이 위 값과 같다), 오뚜기축산은 기록이 적어 전국 1등이다.
+ * (등록 id, 공고번호)마다의 이번 달 선정과 모델 목록이다(ADR 0124). 진짜 Server처럼 `include=value-models`를 요청할 때만 싣는다. 해들푸드는
+ * 지난달 선정 유지(K2 값이 위 값과 같다), 여우비축산은 기록이 적어 전국 1등이다.
  */
 const VALUE_MODELS = new Map(Object.entries({
   "41 E261204-702470-0": {

@@ -58,8 +58,8 @@ describe("운영자 계정 이용권", () => {
   test("발급·연장·일괄 연장·취소·해지가 상태 규칙대로 기간을 바꾸고 기록을 남긴다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       const operator = await principal(api);
-      const household = await workspace(api, "아버님 계정");
-      const grandfather = await workspace(api, "할아버님 계정");
+      const userA = await workspace(api, "사용자 A 계정");
+      const userB = await workspace(api, "사용자 B 계정");
       const ended = await workspace(api, "끝난 계정");
 
       // KST 2026-12-09 13:00
@@ -69,7 +69,7 @@ describe("운영자 계정 이용권", () => {
 
       // 발급: 지금부터, 1달이면 만료일 2027-01-08(끝 2027-01-09 0시 KST).
       const granted = saved(await run(admin.grant({
-        ...base, workspaceId: household, length: { kind: "months", months: 1 }, reason: "payment", payerName: "김오뚜기",
+        ...base, workspaceId: userA, length: { kind: "months", months: 1 }, reason: "payment", payerName: "김여우비",
       })));
       expect(counted(granted)).toEqual([["2026-12-09T04:00:00Z", "2027-01-08T15:00:00Z"]]);
       expect(granted.passes[0]!.cancelableUntil).toEqual(at("2026-12-09T15:00:00Z"));
@@ -77,12 +77,12 @@ describe("운영자 계정 이용권", () => {
 
       // 이용 중인 계정에 다시 발급하면 거절하고 끝을 알려 준다 — 연장을 쓴다.
       expect(await run(admin.grant({
-        ...base, workspaceId: household, length: { kind: "months", months: 1 }, reason: "payment", payerName: null,
+        ...base, workspaceId: userA, length: { kind: "months", months: 1 }, reason: "payment", payerName: null,
       }))).toEqual({ kind: "rejected", rejection: { reason: "pass-active", endsAt: at("2027-01-08T15:00:00Z") } });
 
       // 연장은 옛 만료일 다음 날(지금 끝)부터 잇는다. 발급 줄은 이제 가장 나중 줄이 아니라 취소 기한이 사라진다.
       const extended = saved(await run(admin.extend({
-        ...base, workspaceId: household, length: { kind: "months", months: 3 }, reason: "payment", payerName: "김오뚜기",
+        ...base, workspaceId: userA, length: { kind: "months", months: 3 }, reason: "payment", payerName: "김여우비",
       })));
       expect(counted(extended)).toEqual([
         ["2026-12-09T04:00:00Z", "2027-01-08T15:00:00Z"],
@@ -93,12 +93,12 @@ describe("운영자 계정 이용권", () => {
       // 다른 운영자가 본 옛 줄로 취소하면 가장 나중 줄이 아니라 거절된다.
       const firstId = extended.passes[0]!.accountPassId;
       const extensionId = extended.passes[1]!.accountPassId;
-      expect(await run(admin.cancel({ actorPrincipalId: operator, workspaceId: household, accountPassId: firstId })))
+      expect(await run(admin.cancel({ actorPrincipalId: operator, workspaceId: userA, accountPassId: firstId })))
         .toEqual({ kind: "rejected", rejection: { reason: "not-latest" } });
 
       // 연장 줄은 시작 전까지 무를 수 있다. 무른 자리에 다시 연장할 수 있다(취소한 줄은 겹침 제약에서 빠진다).
       clock.set("2026-12-20T04:00:00Z");
-      const canceled = saved(await run(admin.cancel({ actorPrincipalId: operator, workspaceId: household, accountPassId: extensionId })));
+      const canceled = saved(await run(admin.cancel({ actorPrincipalId: operator, workspaceId: userA, accountPassId: extensionId })));
       expect(counted(canceled)).toEqual([["2026-12-09T04:00:00Z", "2027-01-08T15:00:00Z"]]);
       // 무른 뒤에는 발급 줄이 다시 가장 나중 줄이지만, 오늘 발급한 줄이 아니므로 취소 기한이 이미 지났다.
       expect(canceled.passes.map((pass) => pass.cancelableUntil)).toEqual([null, null]);
@@ -107,40 +107,40 @@ describe("운영자 계정 이용권", () => {
       clock.set("2026-11-01T04:00:00Z");
       saved(await run(admin.grant({ ...base, workspaceId: ended, length: { kind: "months", months: 1 }, reason: "pilot", payerName: null })));
       clock.set("2026-12-20T04:00:00Z");
-      saved(await run(admin.grant({ ...base, workspaceId: grandfather, length: { kind: "until", expiresOn: Temporal.PlainDate.from("2027-01-31") }, reason: "free", payerName: "박청솔" })));
+      saved(await run(admin.grant({ ...base, workspaceId: userB, length: { kind: "until", expiresOn: Temporal.PlainDate.from("2027-01-31") }, reason: "free", payerName: "박해들" })));
 
       // 일괄 연장: 한 transaction, 계정마다 결과. 끝난 계정은 다시 주지 않고, 없는 계정은 따로 말한다.
       const requestId = "8f9d6a52-1d2e-4a43-9a7e-6c3f7a0d0b11";
       const bulk = { actorPrincipalId: operator, requestId, months: 3, reason: "payment" as const, memo: null };
-      const first = await run(admin.bulkExtend({ ...bulk, workspaceIds: [grandfather, household, ended, 999_999n] }));
+      const first = await run(admin.bulkExtend({ ...bulk, workspaceIds: [userB, userA, ended, 999_999n] }));
       expect(first).toEqual([
-        { kind: "extended", workspaceId: grandfather, previousEndsAt: at("2027-01-31T15:00:00Z"), endsAt: at("2027-04-30T15:00:00Z") },
-        { kind: "extended", workspaceId: household, previousEndsAt: at("2027-01-08T15:00:00Z"), endsAt: at("2027-04-08T15:00:00Z") },
+        { kind: "extended", workspaceId: userB, previousEndsAt: at("2027-01-31T15:00:00Z"), endsAt: at("2027-04-30T15:00:00Z") },
+        { kind: "extended", workspaceId: userA, previousEndsAt: at("2027-01-08T15:00:00Z"), endsAt: at("2027-04-08T15:00:00Z") },
         { kind: "rejected", workspaceId: ended, rejection: { reason: "pass-ended" } },
         { kind: "not-found", workspaceId: 999_999n },
       ]);
       // 같은 요청 id 재전송은 이미 늘린 계정을 건너뛴다. 입금자는 계정마다 지난번 줄의 것을 잇는다.
-      const again = await run(admin.bulkExtend({ ...bulk, workspaceIds: [household, grandfather] }));
+      const again = await run(admin.bulkExtend({ ...bulk, workspaceIds: [userA, userB] }));
       expect(again.map((item) => item.kind)).toEqual(["already-extended", "already-extended"]);
-      const afterBulk = await run(admin.read(grandfather));
-      expect(afterBulk.passes.map((pass) => pass.payerName)).toEqual(["박청솔", "박청솔"]);
+      const afterBulk = await run(admin.read(userB));
+      expect(afterBulk.passes.map((pass) => pass.payerName)).toEqual(["박해들", "박해들"]);
 
       // 해지: 확인 번호가 다르면 막고, "기타"는 메모가 있어야 하며, 지난 날로 되감지 않는다.
-      const terminate = { actorPrincipalId: operator, workspaceId: household, memo: null };
-      expect(await run(admin.terminate({ ...terminate, confirmWorkspaceId: grandfather, point: { kind: "now" }, reason: "refund" })))
+      const terminate = { actorPrincipalId: operator, workspaceId: userA, memo: null };
+      expect(await run(admin.terminate({ ...terminate, confirmWorkspaceId: userB, point: { kind: "now" }, reason: "refund" })))
         .toEqual({ kind: "rejected", rejection: { reason: "confirmation-mismatch" } });
-      expect(await run(admin.terminate({ ...terminate, confirmWorkspaceId: household, point: { kind: "now" }, reason: "other" })))
+      expect(await run(admin.terminate({ ...terminate, confirmWorkspaceId: userA, point: { kind: "now" }, reason: "other" })))
         .toEqual({ kind: "rejected", rejection: { reason: "memo-required" } });
       expect(await run(admin.terminate({
-        ...terminate, confirmWorkspaceId: household, point: { kind: "on", expiresOn: Temporal.PlainDate.from("2026-12-19") }, reason: "refund",
+        ...terminate, confirmWorkspaceId: userA, point: { kind: "on", expiresOn: Temporal.PlainDate.from("2026-12-19") }, reason: "refund",
       }))).toEqual({ kind: "rejected", rejection: { reason: "termination-in-past" } });
       expect(await run(admin.terminate({
-        ...terminate, confirmWorkspaceId: household, point: { kind: "on", expiresOn: Temporal.PlainDate.from("2027-05-01") }, reason: "refund",
+        ...terminate, confirmWorkspaceId: userA, point: { kind: "on", expiresOn: Temporal.PlainDate.from("2027-05-01") }, reason: "refund",
       }))).toEqual({ kind: "rejected", rejection: { reason: "termination-after-pass-end", endsAt: at("2027-04-08T15:00:00Z") } });
 
       // 만료일 12-31로 해지하면 지금 줄은 2027-01-01 0시에 닫히고, 뒤에 이어 둔 연장 줄은 시작 시각으로 잘려 빈 기간이 된다.
       const terminated = saved(await run(admin.terminate({
-        ...terminate, confirmWorkspaceId: household, point: { kind: "on", expiresOn: Temporal.PlainDate.from("2026-12-31") }, reason: "correction",
+        ...terminate, confirmWorkspaceId: userA, point: { kind: "on", expiresOn: Temporal.PlainDate.from("2026-12-31") }, reason: "correction",
       })));
       expect(counted(terminated)).toEqual([
         ["2026-12-09T04:00:00Z", "2026-12-31T15:00:00Z"],
@@ -153,7 +153,7 @@ describe("운영자 계정 이용권", () => {
       // 해지일이 지나면 끝난 계정이라 연장은 오늘부터 다시 주는 발급이 된다.
       clock.set("2027-01-05T04:00:00Z");
       const reopened = saved(await run(admin.extend({
-        ...base, workspaceId: household, length: { kind: "months", months: 1 }, reason: "payment", payerName: null,
+        ...base, workspaceId: userA, length: { kind: "months", months: 1 }, reason: "payment", payerName: null,
       })));
       expect(reopened.events[0]).toMatchObject({ kind: "granted", nextEndsAt: at("2027-02-04T15:00:00Z") });
 
@@ -164,13 +164,13 @@ describe("운영자 계정 이용권", () => {
       // 겹침 금지는 DB가 마지막으로 지킨다: 잠금을 거치지 않은 쓰기도 취소되지 않은 기간과 겹치면 막힌다.
       const overlap = await owner.unsafe(`
         insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
-        values (${household}, '2027-01-10T00:00:00Z', '2027-01-20T00:00:00Z', 'payment', ${operator}, now())
+        values (${userA}, '2027-01-10T00:00:00Z', '2027-01-20T00:00:00Z', 'payment', ${operator}, now())
       `).then(() => "inserted", (error: { code?: string }) => error.code);
       expect(overlap).toBe("23P01");
       // 사유 묶음은 기록 종류를 따른다: 발급 기록에 해지 사유를 넣을 수 없다.
       const mixed = await owner.unsafe(`
         insert into app.account_pass_event (account_pass_id, workspace_id, kind, occurred_at, actor_principal_id, reason)
-        values (${firstId}, ${household}, 'granted', now(), ${operator}, 'refund')
+        values (${firstId}, ${userA}, 'granted', now(), ${operator}, 'refund')
       `).then(() => "inserted", (error: { code?: string }) => error.code);
       expect(mixed).toBe("23514");
     });
@@ -198,7 +198,7 @@ describe("운영자 계정 이용권", () => {
       for (const workspaceId of [receiving, switchOnly]) {
         await owner.unsafe(`
           insert into app.learned_pick_enablement (workspace_id, supplier_party_id, enabled_at, enabled_by_principal_id)
-          values (${workspaceId}, 1946, now(), ${operator})
+          values (${workspaceId}, 8001, now(), ${operator})
         `);
       }
 
@@ -266,7 +266,7 @@ describe("운영자 계정 이용권", () => {
   test("이용권을 쓰면 같은 거래에서 운영 사건이 그 계정의 최종 끝을 담고, 바꾸지 않은 계정은 사건이 없다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       const operator = await principal(api);
-      const household = await workspace(api, "아버님 계정");
+      const userA = await workspace(api, "사용자 A 계정");
       const ended = await workspace(api, "끝난 계정");
       const clock = new MovableClock(at("2026-11-01T04:00:00Z"));
       const admin = setup(api, clock);
@@ -280,24 +280,24 @@ describe("운영자 계정 이용권", () => {
 
       saved(await run(admin.grant({ ...base, workspaceId: ended, length: { kind: "months", months: 1 }, reason: "pilot", payerName: null })));
       clock.set("2026-12-09T04:00:00Z");
-      saved(await run(admin.grant({ ...base, workspaceId: household, length: { kind: "months", months: 1 }, reason: "payment", payerName: null })));
+      saved(await run(admin.grant({ ...base, workspaceId: userA, length: { kind: "months", months: 1 }, reason: "payment", payerName: null })));
       const extended = saved(await run(admin.extend({
-        ...base, workspaceId: household, length: { kind: "months", months: 3 }, reason: "payment", payerName: null,
+        ...base, workspaceId: userA, length: { kind: "months", months: 3 }, reason: "payment", payerName: null,
       })));
-      saved(await run(admin.cancel({ actorPrincipalId: operator, workspaceId: household, accountPassId: extended.passes[1]!.accountPassId })));
+      saved(await run(admin.cancel({ actorPrincipalId: operator, workspaceId: userA, accountPassId: extended.passes[1]!.accountPassId })));
       // 끝난 계정은 일괄 연장에서 거절되어 바뀐 것이 없으므로 사건도 없다.
       await run(admin.bulkExtend({
         actorPrincipalId: operator, requestId: "4d0e6a1c-6a7d-4f61-9b2a-1f2e3d4c5b6a", months: 1, reason: "payment", memo: null,
-        workspaceIds: [household, ended],
+        workspaceIds: [userA, ended],
       }));
 
       // 사업장이 없는 계정이라 상호는 비어 있다. 취소한 연장은 끝에서 빠진다.
       expect(await events()).toEqual<object[]>([
         { workspace_id: String(ended), kind: "account_pass_changed", eat_firm_name: null, ends: "2026-11-30T15:00:00Z" },
-        { workspace_id: String(household), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-01-08T15:00:00Z" },
-        { workspace_id: String(household), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-04-08T15:00:00Z" },
-        { workspace_id: String(household), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-01-08T15:00:00Z" },
-        { workspace_id: String(household), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-02-08T15:00:00Z" },
+        { workspace_id: String(userA), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-01-08T15:00:00Z" },
+        { workspace_id: String(userA), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-04-08T15:00:00Z" },
+        { workspace_id: String(userA), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-01-08T15:00:00Z" },
+        { workspace_id: String(userA), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-02-08T15:00:00Z" },
       ]);
 
       // 옮긴 이용권을 사건으로 채우는 마이그레이션 문장을 그대로 다시 돌린다: 살아 있는 이용권을 가진 계정마다 한 줄, 끝은 가장 늦은 끝이다.
@@ -311,7 +311,7 @@ describe("운영자 계정 이용권", () => {
       await owner.unsafe(backfill[0]!);
       expect((await events()).map((row) => [row.workspace_id, row.ends]).sort()).toEqual([
         [String(ended), "2026-11-30T15:00:00Z"],
-        [String(household), "2027-02-08T15:00:00Z"],
+        [String(userA), "2027-02-08T15:00:00Z"],
       ].sort());
     });
   }, 120_000);

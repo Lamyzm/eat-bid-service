@@ -44,10 +44,10 @@ describe('날짜 머리(day-heading)', () => {
     const screen = render(
       <DayHeading
         title='11월 20일 금'
-        meta='내 공고 120건 · 청솔푸드 외 9곳 · 개찰 완료 98 · 대기 중 22'
+        meta='내 공고 120건 · 해들푸드 외 9곳 · 개찰 완료 98 · 대기 중 22'
       />
     );
     expect(screen.getByRole('heading').className).toContain('shrink-0');
-    expect(screen.getByText(/청솔푸드 외 9곳/).className).toContain('truncate');
+    expect(screen.getByText(/해들푸드 외 9곳/).className).toContain('truncate');
   });
 });

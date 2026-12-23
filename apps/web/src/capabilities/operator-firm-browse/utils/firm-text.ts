@@ -12,7 +12,7 @@ import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
 type Area = BidBoardBrowseWire['eligibilityAreas'][number];
 
-/** 둘러보는 업체 한 줄이다. "청솔푸드 1946 · 김해시 공고 · 둘러보기"로 그린다. */
+/** 둘러보는 업체 한 줄이다. "해들푸드 8001 · 김해시 공고 · 둘러보기"로 그린다. */
 export interface BrowseLine {
   readonly name: string;
   /** "김해시 공고"처럼 둘러보기가 공고를 고른 eaT 참가제한지역이다. */

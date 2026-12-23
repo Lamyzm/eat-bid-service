@@ -71,7 +71,7 @@ describe('성적 화면 달별 낙찰', () => {
   test('석 달 보기의 달 합은 위 석 달 칸의 두 낙찰 수와 같다', () => {
     const trend = presentTrend(rows, current, 3);
     const report = presentReport(
-      { businessId: '3', name: '신성유통', rows },
+      { businessId: '3', name: '솔향유통', rows },
       reportPeriod(current),
       current
     );

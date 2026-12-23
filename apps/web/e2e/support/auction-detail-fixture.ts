@@ -246,13 +246,13 @@ interface RosterLine {
   readonly name: string;
 }
 
-/** 9001 명단, 개찰 순위순 다섯 곳이다. 둘째(오뚜기축산)가 장부의 낙찰 값 89.350으로 땄고, 넷째가 신성유통이다. */
+/** 9001 명단, 개찰 순위순 다섯 곳이다. 둘째(여우비축산)가 장부의 낙찰 값 89.350으로 땄고, 넷째가 솔향유통이다. */
 const SETTLED_ROSTER: readonly RosterLine[] = [
   { rate: '88.900', supplierPartyId: '9101', name: '한빛정육' },
-  { rate: '89.350', supplierPartyId: '4200', name: '오뚜기축산' },
+  { rate: '89.350', supplierPartyId: '4200', name: '여우비축산' },
   { rate: '89.420', supplierPartyId: '9102', name: '대성미트' },
-  { rate: '89.450', supplierPartyId: '4201', name: '신성유통' },
-  { rate: '89.600', supplierPartyId: '9103', name: '청솔식품' }
+  { rate: '89.450', supplierPartyId: '4201', name: '솔향유통' },
+  { rate: '89.600', supplierPartyId: '9103', name: '해들식품' }
 ];
 
 /**
@@ -276,7 +276,7 @@ const CROWDED_MINE: readonly (string | null)[] = [
 const CROWDED_OTHERS: readonly RosterLine[] = [
   { rate: '90.048', supplierPartyId: '9201', name: '대성미트' },
   { rate: '89.870', supplierPartyId: '9202', name: '한빛정육' },
-  { rate: '90.210', supplierPartyId: '9203', name: '청솔식품' },
+  { rate: '90.210', supplierPartyId: '9203', name: '해들식품' },
   { rate: '90.330', supplierPartyId: '9204', name: '남해수산' },
   { rate: '90.460', supplierPartyId: '9205', name: '대동축산' },
   { rate: '91.200', supplierPartyId: '9206', name: '경남푸드' }

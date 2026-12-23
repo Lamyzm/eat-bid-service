@@ -42,7 +42,7 @@ async function openDialog() {
   const screen = render(
     <TerminateDialog
       workspaceId='42'
-      name='청솔푸드'
+      name='해들푸드'
       loginEmails={[]}
       live={live}
       now={now}
@@ -152,7 +152,7 @@ describe('이용권 해지 확인 창', () => {
     const screen = render(
       <TerminateDialog
         workspaceId='42'
-        name='청솔푸드'
+        name='해들푸드'
         loginEmails={['a@example.com']}
         live={shortLive}
         now={now}

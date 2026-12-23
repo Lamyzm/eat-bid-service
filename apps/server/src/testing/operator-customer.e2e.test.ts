@@ -59,7 +59,7 @@ function countingReader(calls: string[], options: { readonly failing?: boolean }
           workspaceId,
           operatorName: null,
           createdAt: Temporal.Instant.from("2026-12-08T00:00:00Z"),
-          members: [{ email: "grandpa@example.com", joinedAt: Temporal.Instant.from("2026-12-08T00:00:00Z") }],
+          members: [{ email: "user-b@example.com", joinedAt: Temporal.Instant.from("2026-12-08T00:00:00Z") }],
           businesses: [],
           history: { workspaceId, passes: [], events: [] },
         }
@@ -133,7 +133,7 @@ describe("운영자 고객 조회 HTTP 경계", () => {
     await withServer({ grants: { hasActiveGrant: async () => false }, reader: countingReader(calls) }, async (server) => {
       expect((await request(server).get(listPath)).status).toBe(403);
       expect((await request(server).get(customerPath("4"))).status).toBe(403);
-      expect((await request(server).put(`${customerPath("4")}/name`).set("origin", origin).send({ name: "청솔" })).status).toBe(403);
+      expect((await request(server).put(`${customerPath("4")}/name`).set("origin", origin).send({ name: "해들" })).status).toBe(403);
     });
     expect(calls).toEqual([]);
   });
@@ -144,11 +144,11 @@ describe("운영자 고객 조회 HTTP 경계", () => {
       const first = await request(server).get(listPath);
       expect(first.status).toBe(200);
       expect(first.body).toMatchObject({ items: [], total: 0, page: 1, pageSize: 50 });
-      expect((await request(server).get(`${listPath}?state=ending&sort=name&page=2&q=%20청솔%20`)).status).toBe(200);
+      expect((await request(server).get(`${listPath}?state=ending&sort=name&page=2&q=%20해들%20`)).status).toBe(200);
       expect((await request(server).get(`${listPath}?state=soon`)).status).toBe(400);
       expect((await request(server).get(`${listPath}?page=0`)).status).toBe(400);
     });
-    expect(calls).toEqual(["page:all:ends:0:", "page:ending:name:50:청솔"]);
+    expect(calls).toEqual(["page:all:ends:0:", "page:ending:name:50:해들"]);
   });
 
   test("기록 조각 조회는 고객 한 명 경로와 겹치지 않고, 검색어를 걷어 묻고 빈 검색어는 400, 운영자가 아니면 403이다", async () => {
@@ -171,9 +171,9 @@ describe("운영자 고객 조회 HTTP 경계", () => {
     await withServer({ grants: granted, reader: countingReader([]) }, async (server) => {
       const found = await request(server).get(customerPath("4"));
       expect(found.status).toBe(200);
-      expect(found.body).toMatchObject({ workspaceId: "4", name: { kind: "unnamed" }, members: [{ email: "grandpa@example.com" }] });
+      expect(found.body).toMatchObject({ workspaceId: "4", name: { kind: "unnamed" }, members: [{ email: "user-b@example.com" }] });
       expect((await request(server).get(customerPath("5"))).status).toBe(404);
-      expect((await request(server).put(`${customerPath("5")}/name`).set("origin", origin).send({ name: "청솔" })).status).toBe(404);
+      expect((await request(server).put(`${customerPath("5")}/name`).set("origin", origin).send({ name: "해들" })).status).toBe(404);
     });
     await withServer({ grants: granted, reader: countingReader([], { failing: true }) }, async (server) => {
       expect((await request(server).get(listPath)).status).toBe(503);

@@ -319,9 +319,9 @@ describe("운영자 둘러보기 HTTP 경계", () => {
 });
 
 describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
-  const cheongsol: OperatorFirmMarketRecord = {
-    supplierPartyId: 1946n,
-    supplierLabel: "청솔푸드",
+  const haedeul: OperatorFirmMarketRecord = {
+    supplierPartyId: 8001n,
+    supplierLabel: "해들푸드",
     businessNumber: "9000000016",
     market: {
       rounds: 40,
@@ -330,7 +330,7 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
   };
   const firms: OperatorFirmReader = {
     search: async () => [],
-    read: async (supplierPartyId) => supplierPartyId === cheongsol.supplierPartyId ? cheongsol : null,
+    read: async (supplierPartyId) => supplierPartyId === haedeul.supplierPartyId ? haedeul : null,
     identify: async () => null,
   };
   const learnedReader = (asked: bigint[][] = []): LearnedPickReader => ({
@@ -390,7 +390,7 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
       learnedPickReader: learnedReader(),
       learnedPickDesignationStore: countingDesignations(reads),
     }, async (server) => {
-      const response = await request(server).get(`${path}?firm=1946&include=learned-pick`);
+      const response = await request(server).get(`${path}?firm=8001&include=learned-pick`);
       expect(response.status).toBe(200);
       expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
       // 기초금액 8,756,540원 × 하한율 90% × 배수 0.9956 = 7,846,210.1원을 원 단위로 올린다.
@@ -407,7 +407,7 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
       });
       expect(response.body.learnedPick).toMatchObject({
         state: "on",
-        supplierPartyId: "1946",
+        supplierPartyId: "8001",
         valueBuild: { computedAt: "2026-10-11T18:10:00Z" },
         models: [{ version: "0123456789ab", trainedBy: "research-freeze", openedMonth: "2026-10" }],
         confirmation: { fromMonth: "2026-05", throughMonth: "2026-11" },
@@ -418,7 +418,7 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
 
   test("운영자 둘러보기에 include=firm-cell을 주면 고객 사업장 칸과 같은 판정의 업체 칸을 싣는다 — 학습 값이 있으면 이번 달 맞춤 대신 학습 값이다(#963)", async () => {
     await withServer({ grants: granted, firms, learnedPickReader: learnedReader() }, async (server) => {
-      const response = await request(server).get(`${path}?firm=1946&include=firm-cell&include=learned-pick`);
+      const response = await request(server).get(`${path}?firm=8001&include=firm-cell&include=learned-pick`);
       expect(response.status).toBe(200);
       expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
       const [row] = response.body.rows;
@@ -429,14 +429,14 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
         nationalReason: null,
       });
       // 요청하지 않은 옛 web 응답에는 key가 없다.
-      const old = await request(server).get(`${path}?firm=1946`);
+      const old = await request(server).get(`${path}?firm=8001`);
       expect(old.body.rows[0]).not.toHaveProperty("firmCell");
     });
   });
 
   test("include 두 값을 함께 받고 어휘 밖 값은 400이다", async () => {
     await withServer({ grants: granted, firms, learnedPickReader: learnedReader() }, async (server) => {
-      const both = await request(server).get(`${path}?firm=1946&include=morning-habit&include=learned-pick`);
+      const both = await request(server).get(`${path}?firm=8001&include=morning-habit&include=learned-pick`);
       expect(both.status).toBe(200);
       expect(both.body.learnedPick.state).toBe("on");
       expect((await request(server).get(`${path}?include=learned`)).status).toBe(400);

@@ -36,7 +36,7 @@ function seat(workspaceId: string, item: string, startsAt: string, endsAt: strin
 function claim(workspaceId: string, startsAt: string, endsAt: string): string {
   return `
     insert into app.seat_business_claim (workspace_id, business_number, starts_at, ends_at)
-    values (${workspaceId}, '2482400480', '${startsAt}', '${endsAt}')
+    values (${workspaceId}, '9000000506', '${startsAt}', '${endsAt}')
   `;
 }
 
@@ -53,8 +53,8 @@ describe("시장 자리 표의 겹침 제약", () => {
   test("같은 자리의 기간 겹침과 같은 사업자번호의 두 워크스페이스는 API 역할이 써도 PostgreSQL이 거부한다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await owner.unsafe(seedCodes);
-      const first = await createWorkspace(api, "오뚜기축산");
-      const second = await createWorkspace(api, "동원축산");
+      const first = await createWorkspace(api, "여우비축산");
+      const second = await createWorkspace(api, "도란축산");
 
       await api.unsafe(seat(first, meat, "2026-11-01T15:00:00Z", "2027-02-01T15:00:00Z"));
       // 같은 자리에 하루라도 겹치면 상태가 선점이어도 거부된다(23P01 exclusion_violation).
@@ -102,8 +102,8 @@ describe("시장 자리 표의 겹침 제약", () => {
   test("공고마다 지금 맡은 줄은 하나뿐이고, 넘김은 이전 줄을 닫은 뒤 더하며, 사람의 정정은 이유 없이 남지 않는다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await owner.unsafe(seedCodes);
-      const first = await createWorkspace(api, "오뚜기축산");
-      const second = await createWorkspace(api, "동원축산");
+      const first = await createWorkspace(api, "여우비축산");
+      const second = await createWorkspace(api, "도란축산");
       const [firstSeat] = await api.unsafe(seat(first, meat, "2026-11-01T15:00:00Z", "2027-02-01T15:00:00Z"));
       const [secondSeat] = await api.unsafe(seat(second, fish, "2026-11-01T15:00:00Z", "2027-02-01T15:00:00Z"));
       const firstSeatId = String(firstSeat!.id);

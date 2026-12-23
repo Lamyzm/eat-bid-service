@@ -22,8 +22,8 @@ import {
   unobservedBusinessNumber,
 } from "../../fixtures/own-bid.fixture";
 
-const CHEONGSOL = MY_SUPPLIER_PARTY_ID;
-const OTTOGI = 7703n;
+const HAEDEUL = MY_SUPPLIER_PARTY_ID;
+const YEOUBI = 7703n;
 
 const targetDatabase = disposableDatabase({
   task: "issue379-value-target",
@@ -67,14 +67,14 @@ describe("값 계산 대상 view", () => {
 
       type Scenario = { readonly name: string; readonly numbers: readonly string[]; readonly pass: PassShape; readonly designate?: bigint; readonly revokeAll?: true };
       const scenarios: readonly Scenario[] = [
-        // 사업장 둘이 모두 대상이다. 지정(청솔)이 있어도 오뚜기를 빼지 않는다.
-        { name: "지정", numbers: [conflictedBusinessNumber, myBusinessNumber], pass: "live", designate: CHEONGSOL },
+        // 사업장 둘이 모두 대상이다. 지정(해들)이 있어도 여우비를 빼지 않는다.
+        { name: "지정", numbers: [conflictedBusinessNumber, myBusinessNumber], pass: "live", designate: HAEDEUL },
         // 같은 번호를 다른 계정도 등록했다. 막지 않는다(#473).
         { name: "같은 번호", numbers: [myBusinessNumber], pass: "live" },
         // 아직 eaT에 안 나온 번호는 업체를 정할 수 없어 건너뛴다.
         { name: "미관측 먼저", numbers: [unobservedBusinessNumber, conflictedBusinessNumber], pass: "live" },
         // 지정 업체가 이 계정 등록에 없어도 등록 사업장 그대로다.
-        { name: "빠진 지정", numbers: [myBusinessNumber], pass: "live", designate: OTTOGI },
+        { name: "빠진 지정", numbers: [myBusinessNumber], pass: "live", designate: YEOUBI },
         { name: "이용권 없음", numbers: [myBusinessNumber], pass: "none" },
         { name: "취소", numbers: [myBusinessNumber], pass: "canceled" },
         { name: "만료", numbers: [myBusinessNumber], pass: "expired" },
@@ -137,16 +137,16 @@ describe("값 계산 대상 view", () => {
       // 시나리오가 실제로 각 갈래를 밟았는지 본다 — 둘 다 비어 있어도 위 비교는 통과한다.
       const [designated, sameNumber, unobservedFirst, droppedDesignation] = workspaces;
       expect([...before.keys()].sort()).toEqual([designated!, sameNumber!, unobservedFirst!, droppedDesignation!].sort());
-      expect(firmsOf(before.get(designated!))).toEqual([OTTOGI, CHEONGSOL].sort());
-      expect(firmsOf(before.get(sameNumber!))).toEqual([CHEONGSOL]);
-      expect(firmsOf(before.get(unobservedFirst!))).toEqual([OTTOGI]);
-      expect(firmsOf(before.get(droppedDesignation!))).toEqual([CHEONGSOL]);
+      expect(firmsOf(before.get(designated!))).toEqual([YEOUBI, HAEDEUL].sort());
+      expect(firmsOf(before.get(sameNumber!))).toEqual([HAEDEUL]);
+      expect(firmsOf(before.get(unobservedFirst!))).toEqual([YEOUBI]);
+      expect(firmsOf(before.get(droppedDesignation!))).toEqual([HAEDEUL]);
 
       // 하이픈 표기로 같은 번호의 다른 업체가 관측되면 그 번호는 어느 업체로도 잇지 않는다(서버의 evidence-conflict).
       await observeConflictingSupplier(owner);
       const after = await compare();
       expect(after.has(unobservedFirst!)).toBe(false);
-      expect(firmsOf(after.get(designated!))).toEqual([CHEONGSOL]);
+      expect(firmsOf(after.get(designated!))).toEqual([HAEDEUL]);
       const afterLines = [...after.values()].reduce((total, lines) => total + lines.length, 0);
 
       // dataplane은 view만 읽고 바닥 표(이용권·사업장·지정)에는 닿지 않는다. view는 소유자 권한으로 읽는다.

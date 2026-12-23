@@ -24,7 +24,7 @@ function nexacroApp(options: {
   const sub1 = { form: { edt_elctrnBidNo: { value: options.bidNumber } } };
   const screenForm = {
     div_main: { form: { div_baseInfo1: { form: { div_sub1: sub1 } } } },
-    ds_brNo: dataset({ CNPT_NM: '청솔푸드', CNPT_CD: '900016', BRNO: '9000000016', CRNO: '0000000000000' }),
+    ds_brNo: dataset({ CNPT_NM: '해들푸드', CNPT_CD: '900016', BRNO: '9000000016', CRNO: '0000000000000' }),
     ds_eftInfo: dataset(options.eftInfo ?? { BID_ABLE_YN: 'N', BID_LIMIT_RES: '마감된 공고', EFT_STAT_CD: '000', EFT_ALL_AMT: null }),
   };
   const activeFrame = { form: { div_work: { url: options.url, form: screenForm } } };
@@ -43,13 +43,13 @@ function nexacroApp(options: {
 
 describe('Nexacro 상태 읽기', () => {
   test('앞 창의 폼 주소·공고번호 칸 value·로그인 업체·상세 데이터를 꺼낸다', () => {
-    const app = nexacroApp({ url: 'ep::tm/EPTM300M02.xfdl', bidNumber: 'E000000-000001-0', user: { CNPT_CD: '900016', CNPT_NM: '청솔푸드', TELNO: '0000000000' } });
+    const app = nexacroApp({ url: 'ep::tm/EPTM300M02.xfdl', bidNumber: 'E000000-000001-0', user: { CNPT_CD: '900016', CNPT_NM: '해들푸드', TELNO: '0000000000' } });
     expect(readNexacroState({ nexacro: { getApplication: () => app } })).toEqual({
       screenUrl: 'ep::tm/EPTM300M02.xfdl',
       bidNumber: 'E000000-000001-0',
       signedInFirmCode: '900016',
-      signedInFirmName: '청솔푸드',
-      detailFirmName: '청솔푸드',
+      signedInFirmName: '해들푸드',
+      detailFirmName: '해들푸드',
       businessNumber: '9000000016',
       bidAbleYn: 'N',
       bidLimitReason: '마감된 공고',
@@ -79,7 +79,7 @@ describe('Nexacro 상태 읽기', () => {
 
 describe('넣은 금액과 eaT 판정 읽기(#272)', () => {
   const read = (eftInfo: Readonly<Record<string, string | number | null>>) => {
-    const app = nexacroApp({ url: 'ep::tm/EPTM300M02.xfdl', bidNumber: 'E261202-706533-0', user: { CNPT_CD: '900016', CNPT_NM: '청솔푸드' }, eftInfo });
+    const app = nexacroApp({ url: 'ep::tm/EPTM300M02.xfdl', bidNumber: 'E261202-706533-0', user: { CNPT_CD: '900016', CNPT_NM: '해들푸드' }, eftInfo });
     return readingFromState(readNexacroState({ nexacro: { getApplication: () => app } }));
   };
 
@@ -115,7 +115,7 @@ describe('넣은 금액과 eaT 판정 읽기(#272)', () => {
     const app = nexacroApp({
       url: 'ep::tm/EPTM300M02.xfdl',
       bidNumber: 'E261202-706533-0',
-      user: { CNPT_CD: '900016', CNPT_NM: '청솔푸드' },
+      user: { CNPT_CD: '900016', CNPT_NM: '해들푸드' },
       eftInfo: { ...EFT_INFO_SAMPLES.submitted, SGNNG_ID: 'SIGN-SECRET', INSRNC_SCRTS_NO: 'BOND-SECRET' },
     });
     const state = JSON.stringify(readNexacroState({ nexacro: { getApplication: () => app } }));

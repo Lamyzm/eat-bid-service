@@ -25,7 +25,7 @@ export interface ValueActions {
 function labelled(document: Document, firmName: string | null, action: string): Children {
   return [
     firmName === null ? null : element(document, 'span', { className: 'bn' }, [firmName]),
-    // flex 안의 빈칸 글자는 그려지지 않는다. 읽는 이름("청솔푸드 금액 칸에 넣기")에만 띄어쓰기를 남긴다.
+    // flex 안의 빈칸 글자는 그려지지 않는다. 읽는 이름("해들푸드 금액 칸에 넣기")에만 띄어쓰기를 남긴다.
     firmName === null ? null : ' ',
     element(document, 'span', { className: 'bl' }, [action]),
   ];

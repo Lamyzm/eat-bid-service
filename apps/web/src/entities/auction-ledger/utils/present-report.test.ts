@@ -58,7 +58,7 @@ describe('성적 화면 사업장 판 위쪽', () => {
   test('두 줄의 낙찰 수와 만 원 단위 금액, 낙찰 없는 달, 하한 위 비율과 낙찰 비율을 사업장 하나로 센다', () => {
     const rows = [...history(), ...recent()];
     const report = presentReport(
-      { businessId: '3', name: '(주)오뚜기축산', rows },
+      { businessId: '3', name: '(주)여우비축산', rows },
       reportPeriod(current),
       current
     );

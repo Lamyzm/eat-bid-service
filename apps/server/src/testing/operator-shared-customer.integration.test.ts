@@ -73,9 +73,9 @@ describe("함께 넣은 고객 PostgreSQL 조회(#707)", () => {
       const database = drizzle({ client: api });
       const accounts = new DrizzleAccountRepository(database as unknown as AccountDatabase);
       const open = (subject: string, workspaceName: string) => accounts.initializeAccount({ subject, workspaceName });
-      const target = await open("cheongsol-707", "청솔");
+      const target = await open("haedeul-707", "해들");
       const rival = await open("busan-707", "부산 고객");
-      const sameFirm = await open("cheongsol-second-707", "청솔 둘째 계정");
+      const sameFirm = await open("haedeul-second-707", "해들 둘째 계정");
       const lone = await open("lone-707", "번호만 있는 고객");
       const register = async (account: typeof target, number: string, at: string) => {
         const [row] = await owner<{ registered_business_id: string }[]>`

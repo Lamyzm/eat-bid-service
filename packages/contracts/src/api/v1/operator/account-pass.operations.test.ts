@@ -11,7 +11,7 @@ import {
 
 describe("운영자 계정 이용권 공개 계약", () => {
   test("발급 사유는 기본값 없이 늘 받고, 해지 사유 묶음과 섞이지 않는다", () => {
-    const grant = { length: { kind: "months", months: 3 }, reason: "payment", payerName: "김오뚜기" };
+    const grant = { length: { kind: "months", months: 3 }, reason: "payment", payerName: "김여우비" };
     expect(grantAccountPassCommandSchema.parse(grant)).toEqual(grant);
     expect(grantAccountPassCommandSchema.safeParse({ length: grant.length }).success).toBe(false);
     expect(grantAccountPassCommandSchema.safeParse({ ...grant, reason: "refund" }).success).toBe(false);
