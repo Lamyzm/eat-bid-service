@@ -98,7 +98,10 @@ function FaceDial({
 }) {
   return (
     <>
-      <TileNumber asideOnly>{face.main}</TileNumber>
+      {/* `1시간 36분`은 옆으로 비킨 좁은 칸에서 큰 글로 다 들어가지 않는다. 이름 크기는 한 단 작고 잘리지 않는다. */}
+      <TileNumber asideOnly size={face.main.length > 5 ? 'name' : 'lead'}>
+        {face.main}
+      </TileNumber>
       <TileFigure>
         <OpeningDial {...dial}>
           <DialText

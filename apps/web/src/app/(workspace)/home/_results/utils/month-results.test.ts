@@ -40,7 +40,7 @@ describe('이번 달 낙찰 칸의 숫자', () => {
   test('개찰했지만 결과가 정해진 공고가 없으면 개찰이 없다고 하지 않고 상태를 말한다', () => {
     expect(monthCaption(mixed)).toBe('개찰 9건 중');
     expect(monthCaption(figures({ entered: 2, rosterPending: 2 }))).toBe('명단 나오기 전 2건');
-    expect(monthCaption(figures({}))).toBe('이번 달은 아직 개찰한 공고가 없어요');
+    expect(monthCaption(figures({}))).toBe('이번 달은 아직 개찰된 공고가 없어요');
   });
 
   test('달 합계는 날짜마다의 숫자를 더한 것이다', () => {

@@ -2,10 +2,12 @@
  * @module 책임: 화면 결함 막기 e2e(#1166)가 도는 핵심 화면 목록과 "다 떴다"의 판정을 소유한다. 화면을 다시 지어도 주소가 같으면
  * 같은 검사가 걸린다 — 판정은 화면 안의 특정 글이 아니라 뼈대(`data-slot=skeleton`)가 사라지고 네트워크가 멎은 것으로 본다.
  */
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { FIXTURE_FIRM_ID } from './firm-fixture';
+import { HOME_SESSION_COOKIE_PREFIX } from './home/account';
 import { FIXTURE_SCHOOL_ID } from './organization-ledger-fixture';
+import { signedInStorageState } from './session-fixture';
 
 const SUCCESS_AUCTION_ID = '9007199254740993';
 
@@ -21,7 +23,8 @@ export const GUARD_SCREENS: readonly GuardScreen[] = [
   { name: '업체', path: `/firms/${FIXTURE_FIRM_ID}` },
   { name: '심화 분석', path: '/analysis' },
   { name: '심화 분석 전국', path: '/analysis/national' },
-  { name: '성적', path: '/review' }
+  { name: '성적', path: '/review' },
+  { name: '홈', path: '/home' }
 ];
 
 /** 위 메뉴 넷의 이름과 주소다. 화면을 옮겨 갈 때의 흔들림은 이 메뉴를 눌러 잰다. */
@@ -31,6 +34,17 @@ export const MAIN_MENU: readonly { readonly label: string; readonly path: RegExp
   { label: '심화 분석', path: /\/analysis(?:\/[^/]+)?$/ },
   { label: '성적', path: /\/review$/ }
 ];
+
+/** 화면을 연다. 홈의 숫자는 공고 하나하나를 지어낸 홈 전용 계정(사업장 10곳)만 가지고 있어, 홈을 열 때만 계정을 바꾼다. */
+export async function openGuardScreen(page: Page, path: string): Promise<void> {
+  if (path === '/home') {
+    const host = new URL(String(test.info().project.use.baseURL)).hostname;
+    const { cookies } = signedInStorageState(host, `${HOME_SESSION_COOKIE_PREFIX}10`);
+    await page.context().addCookies(cookies);
+  }
+  await page.goto(path);
+  await waitForScreenSettled(page);
+}
 
 /** 뼈대가 다 걷히고 네트워크가 멎을 때까지 기다린다. 화면 안 칸의 뼈대(다시 읽기)는 짧게 지나가므로 함께 기다린다. */
 export async function waitForScreenSettled(page: Page): Promise<void> {

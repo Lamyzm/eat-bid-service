@@ -16,7 +16,7 @@ import {
   recordFound,
   type ScreenGuardRule
 } from './support/screen-guard-baseline';
-import { GUARD_SCREENS, forwardApi, waitForScreenSettled } from './support/screen-guard-screens';
+import { GUARD_SCREENS, forwardApi, openGuardScreen } from './support/screen-guard-screens';
 
 const baseline = readScreenGuardBaseline();
 
@@ -134,8 +134,7 @@ for (const screen of GUARD_SCREENS) {
   }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1366, height: 900 });
-    await page.goto(screen.path);
-    await waitForScreenSettled(page);
+    await openGuardScreen(page, screen.path);
     const candidates = await collectCandidates(page);
     expect(
       candidates.length,
