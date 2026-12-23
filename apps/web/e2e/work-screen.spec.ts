@@ -150,7 +150,11 @@ for (const width of [1366, 1920, 3840, 400] as const) {
       await expect(list(page).getByText('90.018–90.113%').first()).toBeVisible();
     }
 
-    await page.screenshot({ path: `${SHOTS}/work-${width}.png`, fullPage: true });
+    await page.screenshot({
+      path: `${SHOTS}/work-${width}.png`,
+      fullPage: true,
+      caret: 'initial'
+    });
     console.expectNone();
   });
 }
