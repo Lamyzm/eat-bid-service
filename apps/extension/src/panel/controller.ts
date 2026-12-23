@@ -13,7 +13,7 @@ import { eatObservationOrder } from '../judge/eat-observation';
 import { nextRequest, panelView, updateProgressOf, waitsForSite, type CopyAttempt, type FillOrder, type PanelFacts, type UpdateProgress } from '../judge/panel-view';
 import { bidValueFact, compatibilityFact, matchBusiness, passFact, sessionFact, type ServerResult } from '../judge/server-facts';
 import { dropValueFocus, giveFocusBack } from './focus';
-import { renderPanel } from './render';
+import { renderPanel, type PanelActions } from './render';
 
 export interface PanelPorts {
   /** 지금 창에서 보고 있는 탭의 eaT 읽기다. eaT 탭이 아니거나 답이 없으면 null이다. */
@@ -86,7 +86,16 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   let rereadAfterCollect = false;
   const recorded = new Set<string>();
 
-  const draw = (facts: PanelFacts) => renderPanel(root, panelView(facts), {
+  /** 마지막으로 그린 화면이다. 조용히 모은 결과가 이것과 같으면 다시 그리지 않는다. */
+  let drawnView = '';
+  const viewKey = (facts: PanelFacts) => JSON.stringify(panelView(facts));
+
+  const draw = (facts: PanelFacts) => {
+    drawnView = viewKey(facts);
+    renderPanel(root, panelView(facts), actions);
+  };
+
+  const actions: PanelActions = {
     signIn: () => ports.openSite('login'),
     openSetup: () => ports.openSite('setup'),
     register: (businessNumber) => ports.openSite('setup', businessNumber),
@@ -98,7 +107,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     fill: (order) => void fill(order),
     copy: (text) => void copy(text),
     update: () => void update(),
-  });
+  };
 
   let updateProgress: UpdateProgress | undefined;
 
@@ -109,8 +118,6 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     ...(copyAttempt === undefined ? {} : { copyAttempt }),
     ...(updateProgress === undefined ? {} : { update: updateProgress }),
   });
-
-  const viewKey = (facts: PanelFacts) => JSON.stringify(panelView(withPresses(facts)));
 
   const redrawUpdate = () => {
     if (complete === null) return;
@@ -140,7 +147,6 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     generation += 1;
     const mine = generation;
     const current = () => mine === generation;
-    const shown = quiet && complete !== null ? viewKey(complete) : null;
     complete = null;
     const reading = parseEatPageReading(await ports.readEatPage().catch(() => null));
     if (!current()) return;
@@ -175,7 +181,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     }
     clearTimeout(giveUp);
     complete = facts;
-    if (viewKey(facts) !== shown) draw(withPresses(facts));
+    if (!quiet || viewKey(withPresses(facts)) !== drawnView) draw(withPresses(facts));
     void record(facts);
     if (rereadAfterCollect && facts.reading !== null) await rereadAmount();
   }
