@@ -28,7 +28,10 @@ from eatbid.cache_revalidation import (
 from eatbid.config import ApplicationSettings
 from eatbid.core.build_identity import validate_build_sha
 from eatbid.core.postgres_repository import PsycopgCanonicalProjectionRepository
-from eatbid.core.reserve_price_backfill import backfill_reserve_price_draws
+from eatbid.core.reserve_price_backfill import (
+    backfill_reserve_price_draws,
+    opened_from_label,
+)
 from eatbid.failures.errors import PublicationFailedError, SourceThrottledError
 from eatbid.failures.report import ApplicationConfigurationError
 from eatbid.ingest.models import CaptureRequest
@@ -766,8 +769,8 @@ class Application:
             mode=args.mode,
             opened_from=args.opened_from,
             on_progress=lambda progress: print(
-                f"mode={args.mode} auction={progress.last_auction_id}/{progress.max_auction_id}"
-                f" draws={progress.draws}",
+                f"mode={args.mode} opened-from={opened_from_label(args.opened_from)}"
+                f" auction={progress.last_auction_id}/{progress.max_auction_id} draws={progress.draws}",
                 file=sys.stderr,
                 flush=True,
             ),

@@ -15,7 +15,8 @@ import { auctionRevision } from "./procurement.js";
  * 후보마다 한 줄로 나누지 않은 이유: 후보는 늘 한 개정본의 것을 모두 함께 쓰고 함께 읽으며, 나누면 표가 두 배를 넘는다.
  *
  * 줄이 없으면 "이 개정본에서 관측한 추첨이 없다"이다. 빈 배열 줄을 만들지 않는 이유는 `award_decision`과 같다 —
- * 관측이 없다는 사실이 두 가지 모양을 갖지 않게 한다.
+ * 관측이 없다는 사실이 두 가지 모양을 갖지 않게 한다. 이 표가 생기기 전에 공개한 개정본은 예외다. 공고마다 가장 새 것만 옮기므로
+ * 그보다 옛 개정본은 추첨을 관측했어도 줄이 없다(ADR 0134 결정 2).
  */
 export const reservePriceDraw = coreSchema.table(
   "reserve_price_draw",

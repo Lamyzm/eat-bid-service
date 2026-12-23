@@ -18,7 +18,8 @@ from eatbid.core.postgres_code_values import resolve_code_value
 from eatbid.core.repository import ProjectionTransactionScopeError
 
 # 최신 개정본 규칙은 한 곳에만 둔다(ADR 0065). 화면이 읽는 `mart.org_round_summary`가 이 조각으로 고르므로 옮기기가 다른
-# 규칙을 쓰면 화면이 묻는 개정본에 줄이 없게 된다.
+# 규칙을 쓰면 화면이 묻는 개정본에 줄이 없게 된다. `core`가 `mart`를 부르는 곳은 여기뿐이고, 다 옮기면 이 모듈과 함께
+# 없어지므로 규칙 파일을 옮기지 않는다.
 from eatbid.mart.latest_revision import latest_revision_order
 from eatbid.source.eat.code_schemes import RESERVE_PRICE_SELECTION_FLAG
 from eatbid.transaction_scope import require_idle
@@ -33,6 +34,10 @@ DEFAULT_BATCH_AUCTIONS = 5_000
 # 한 줄이 표와 색인에서 차지하는 크기다. 이 명령으로 합성 7만 5천 줄을 옮겨 쟀다(ADR 0134 결정 2). 디스크 여유를 보는
 # 어림에만 쓴다.
 ESTIMATED_BYTES_PER_DRAW = 860
+
+# 개찰일을 따지지 않고 모든 공고를 다룬다는 인자다. 비워 둔 것과 구분한다 — 날짜를 빠뜨린 제출이 열 배 넘는 양을 옮기면
+# 안 된다.
+ALL_AUCTIONS = "all"
 
 _KST = ZoneInfo("Asia/Seoul")
 
@@ -132,16 +137,24 @@ class ReservePriceBackfillReport:
     """두 모드가 같은 칸으로 답한다. `draws`는 `copy`면 넣은 줄이고 `count`면 넣게 될 줄이다."""
 
     mode: ReservePriceBackfillMode
+    opened_from: date | None
     draws: int
     auctions_without_candidates: int
 
     def to_document(self) -> dict[str, object]:
         return {
             "mode": self.mode,
+            # 센 범위와 옮긴 범위가 같은지 결과만 보고 확인할 수 있어야 한다.
+            "opened_from": opened_from_label(self.opened_from),
             "draws": self.draws,
             "auctions_without_candidates": self.auctions_without_candidates,
             "estimated_bytes": self.draws * ESTIMATED_BYTES_PER_DRAW,
         }
+
+
+def opened_from_label(opened_from: date | None) -> str:
+    """제출 인자와 같은 글이다. 로그와 결과를 보고 그대로 다시 적을 수 있다."""
+    return ALL_AUCTIONS if opened_from is None else opened_from.isoformat()
 
 
 def backfill_reserve_price_draws(
@@ -154,8 +167,8 @@ def backfill_reserve_price_draws(
 ) -> ReservePriceBackfillReport:
     """시작할 때 있던 공고를 id 순서로 훑어 후보를 세거나 옮긴다. 묶음마다 커밋한다.
 
-    `opened_from`을 주면 개찰 예정일(한국 시간)이 그날 이후인 공고만 본다. 최근 것부터 옮긴 뒤 비워서 다시 부르면 남은
-    옛 공고를 채운다. 개찰 예정 시각을 모르는 공고는 비워서 부를 때만 들어간다.
+    `opened_from`을 주면 개찰 예정일(한국 시간)이 그날 이후인 공고만 본다. 최근 것부터 옮긴 뒤 날짜 없이 다시 부르면 남은
+    옛 공고를 채운다. 개찰 예정 시각을 모르는 공고는 날짜 없이 부를 때만 들어간다.
 
     시작한 뒤 생긴 공고는 보지 않는다. 그 줄은 투영이 같은 트랜잭션에서 직접 넣는다. 같은 개정본을 재처리하는 투영과
     겹치면 먼저 넣은 쪽의 커밋을 기다렸다가 그 줄을 그대로 둔다. 순서가 엇갈려 교착이 나면 이 묶음만 취소되고 명령은
@@ -195,7 +208,10 @@ def backfill_reserve_price_draws(
                 )
             )
     return ReservePriceBackfillReport(
-        mode=mode, draws=draws, auctions_without_candidates=without_candidates
+        mode=mode,
+        opened_from=opened_from,
+        draws=draws,
+        auctions_without_candidates=without_candidates,
     )
 
 

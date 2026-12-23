@@ -227,6 +227,36 @@ def test_옮기기는_공고마다_가장_새_개정본만_채우고_되풀이�
     assert len(fetch_all(forgotten, _DRAW, (newest,))) == 1
 
 
+def test_먼저_받은_관측을_나중에_투영해도_나중에_받은_관측의_개정본을_옮긴다(
+    forgotten: PipelineServices,
+) -> None:
+    """개정본 번호는 투영한 순서다. 번호로 고르면 화면이 읽는 개정본과 달라진다(ADR 0065)."""
+    external_bid_id = uuid4().hex
+    sealed = [
+        publish_v2_observation(
+            forgotten, ROSTER_FIXTURE.read_bytes(), external_bid_id=external_bid_id
+        )[0]
+        for _ in range(2)
+    ]
+    for publication_id in reversed(sealed):
+        _project(forgotten, publication_id)
+    revisions = fetch_all(
+        forgotten,
+        "select auction_revision_id from core.auction_revision revision"
+        " join core.auction_attempt attempt using (auction_attempt_id)"
+        " where attempt.external_bid_id = %s order by revision.observation_id",
+        (external_bid_id,),
+    )
+    ((first_observed,), (last_observed,)) = revisions
+    assert first_observed > last_observed
+    _execute(forgotten, "delete from core.reserve_price_draw")
+
+    _copy(forgotten)
+
+    assert fetch_all(forgotten, _DRAW, (first_observed,)) == []
+    assert len(fetch_all(forgotten, _DRAW, (last_observed,))) == 1
+
+
 def test_세어_보기는_옮길_줄_수와_크기만_답하고_아무것도_쓰지_않는다(
     forgotten: PipelineServices,
 ) -> None:
@@ -242,14 +272,17 @@ def test_세어_보기는_옮길_줄_수와_크기만_답하고_아무것도_쓰
     copied = _copy(forgotten)
     assert counted.draws == copied.draws > 0
     assert counted.auctions_without_candidates == copied.auctions_without_candidates
-    assert (
-        counted.to_document()["estimated_bytes"]
-        == copied.draws * ESTIMATED_BYTES_PER_DRAW
-    )
+    assert counted.to_document() == {
+        "mode": "count",
+        "opened_from": "all",
+        "draws": copied.draws,
+        "auctions_without_candidates": copied.auctions_without_candidates,
+        "estimated_bytes": copied.draws * ESTIMATED_BYTES_PER_DRAW,
+    }
     assert backfill_reserve_price_draws(forgotten.connection, mode="count").draws == 0
 
 
-def test_개찰일을_주면_한국_시간으로_그날_0시부터_열리는_공고만_옮기고_비워서_다시_부르면_나머지를_채운다(
+def test_개찰일을_주면_한국_시간으로_그날_0시부터_열리는_공고만_옮기고_날짜_없이_다시_부르면_나머지를_채운다(
     forgotten: PipelineServices,
 ) -> None:
     midnight = _publish(forgotten)
@@ -272,6 +305,7 @@ def test_개찰일을_주면_한국_시간으로_그날_0시부터_열리는_공
         recent = _copy(forgotten, opened_from=since)
 
         assert counted.draws == recent.draws == 1
+        assert recent.to_document()["opened_from"] == "2031-05-02"
         assert len(fetch_all(forgotten, _DRAW, (midnight,))) == 1
         assert fetch_all(forgotten, _DRAW, (just_before,)) == []
         _copy(forgotten)

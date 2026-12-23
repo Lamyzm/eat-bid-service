@@ -155,7 +155,10 @@ class _기록애플리케이션:
             raise self.error
         self.calls.append(("backfill-reserve-price-draws", None))
         return ReservePriceBackfillReport(
-            mode=args.mode, draws=0, auctions_without_candidates=0
+            mode=args.mode,
+            opened_from=args.opened_from,
+            draws=0,
+            auctions_without_candidates=0,
         )
 
     def learned_pick_values(self, args: Namespace) -> LearnedPickValuesResult:
@@ -321,7 +324,7 @@ def _명령(command: str) -> list[str]:
     if command == "reap-marts":
         return [command, "--as-of", "2026-09-01T00:06:00Z"]
     if command == "backfill-reserve-price-draws":
-        return [command, "--mode", "count"]
+        return [command, "--mode", "count", "--opened-from", "all"]
     if command == "build-history-marts":
         return [
             command,
@@ -1310,22 +1313,23 @@ def test_discover의_workflow_이름은_선택_인자라_밖에서_돌릴_때_�
     )
 
 
-def test_추첨_후보_옮기기는_모드를_꼭_적고_빈_개찰일은_처음부터로_읽는다() -> None:
+def test_추첨_후보_옮기기는_모드와_범위를_꼭_적고_모든_공고는_all로만_고른다() -> None:
     parser = build_parser()
     command = "backfill-reserve-price-draws"
 
-    parsed = parser.parse_args([command, "--mode", "copy", "--opened-from", ""])
+    parsed = parser.parse_args([command, "--mode", "copy", "--opened-from", "all"])
     dated = parser.parse_args(
         [command, "--mode", "count", "--opened-from", "2025-12-24"]
     )
 
     assert (parsed.mode, parsed.opened_from) == ("copy", None)
     assert (dated.mode, dated.opened_from) == ("count", date(2025, 12, 24))
-    with pytest.raises(SystemExit):
-        parser.parse_args([command])
+    for incomplete in (["--opened-from", "all"], ["--mode", "copy"]):
+        with pytest.raises(SystemExit):
+            parser.parse_args([command, *incomplete])
 
 
-@pytest.mark.parametrize("value", ["20251224", "2025-13-01", "2025-W52-3", "어제"])
+@pytest.mark.parametrize("value", ["", "20251224", "2025-13-01", "2025-W52-3", "어제"])
 def test_추첨_후보_옮기기의_개찰일은_연월일_한_가지_표기만_받는다(value: str) -> None:
     with pytest.raises(SystemExit):
         build_parser().parse_args(

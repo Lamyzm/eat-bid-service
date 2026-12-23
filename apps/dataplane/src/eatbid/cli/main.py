@@ -398,8 +398,8 @@ COMMAND_METHODS: Mapping[str, str] = {
     "scan-contract": "scan_contract",
     # 예약 entrypoint다. `retain_until`이 지난 superseded build의 mart 행을 회수한다(EAT-254, ADR 0034).
     "reap-marts": "reap_marts",
-    # 운영자 entrypoint다. 추첨 후보 표가 생기기 전에 공개한 개정본의 후보를 옮기는 일회성 이행이다. 있는 줄은
-    # 건드리지 않으므로 다시 불러도 같은 결과다(#1293, ADR 0134).
+    # 운영자 entrypoint다. 추첨 후보 표가 생기기 전에 공개한 공고의 후보를 세거나(count) 옮기는(copy) 일회성 이행이다.
+    # 공고마다 가장 새 개정본만 다루고 있는 줄은 건드리지 않으므로 다시 불러도 같은 결과다(#1293, ADR 0134).
     "backfill-reserve-price-draws": "backfill_reserve_price_draws",
     # 예약 entrypoint다. 최신 발행을 아직 반영하지 않은 과거 기록 mart만 다시 만든다. 새 발행이 없으면 빈 결과로
     # 성공한다(EAT-300, ADR 0060).
