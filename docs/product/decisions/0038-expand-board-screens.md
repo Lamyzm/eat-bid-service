@@ -26,6 +26,8 @@
   - [PDR-0017](0017-onboarding-readiness-in-my-account.md) 결정 3의 `연결됨` 정의는 그대로이고, 결정 6이 그 앞에 `추가함`을 더한다.
   - 값 모델 장부(`docs/architecture/value-model-registry.md`)의 사장님 결정 4("사용자가 모델을 직접 고르는 기능은 지금 없다")는 그대로다. 시안의
     넣을 공고 `eatbid 추천` 칸은 표에 보일 값을 K2·B0·V6 가운데서 고르게 하므로 이 결정과 부딪힌다. 사장님 확인 전까지 구현은 장부 결정 4를 따른다(#1235).
+  - [PDR-0040](0040-daily-openings-picture-and-replay.md)이 메뉴 밖 화면 `전국 개찰`(`/openings`)을 더한다. 펼침판이 아니라 그림 한 장이고, 결정 4 표의 이용권 없이 보이는
+    것에 `전국 개찰과 다시 보기`가 들어간다.
 - 승인: 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달)과 2026-12-17 위임("전부 추천대로", 결제·eaT·큰 운영 쓰기만 예외).
 - 근거 아키텍처: [ADR 0129](../../adr/0129-home-aggregate-seen-cursor-and-web-motion.md)(Accepted), [ADR 0089](../../adr/0089-account-pass-gates-values.md)
   결정 7(이용권 없는 계정도 업무 메뉴를 모두 연다, 2026-12-19 고침)
