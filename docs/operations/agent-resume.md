@@ -2,7 +2,7 @@
 id: OPS-AGENT-RESUME
 status: active
 canonical_for: agent-resume-entrypoint
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-23
 review_trigger: agent-handoff-or-resume-change
 ---
 
@@ -39,6 +39,7 @@ review_trigger: agent-handoff-or-resume-change
    `git -C <절대경로>`를 쓴다. 열린 PR이 있으면 `gh pr view <가지>`로 CI 상태를 본다.
 3. 이전 writer와 그 자식 시험 프로세스가 살아 있는지 확인한다. PID는 재사용될 수 있으므로 인계의 세션 ID·
    실행 파일·생성 시각·부모 관계와 함께 대조한다. 명령줄이나 환경 전체를 출력하지 않는다.
+   `pnpm dev:reap`은 세션이 띄운 개발 서버·시험 브라우저와 그 세션이 살아 있는지를 목록으로 보여 준다. 아무것도 끄지 않는다.
 4. 살아 있으면 같은 worktree를 수정하거나 같은 Claude 세션을 resume하지 않는다. 이 규칙을 지키는 잠금 장치는
    없으므로 받는 세션이 스스로 지킨다(ADR 0073 결정 3). 그동안은 읽기 검토만 하고 독립적인 다음 준비를 한다.
    급하게 이어야 하면 같은 커밋에서 새 worktree를 만들어 거기서 쓴다.

@@ -3,6 +3,9 @@
 - Status: Accepted
 - Date: 2026-11-17
 - Supersedes: 0043
+- 부분 대체: 보드 자동 갱신을 넣지 않는다는 항목과 "Claude session hook을 두지 않는다"는
+  [ADR 0132](0132-shared-machine-guards-and-board-moves.md)가 대체한다. 일의 원천이 GitHub issue 하나라는 결정과 claim·세션 잠금
+  폐지는 그대로다.
 - 함께 대체하는 조항: [ADR 0026](0026-provider-neutral-ai-review-and-canonical-skills.md) 결정 6의 "세션이
   `workflow:claim`을 직접 실행한다", [2026-08-30 Linear agent workflow 설계](../superpowers/specs/2026-08-30-linear-agent-workflow-design.md)의
   "Linear가 소유권의 원천" 결정. ADR 0050(main 보호·CI 단일 병합 판정)과 0042(변경 범위 pre-commit)는 그대로다.
