@@ -7,8 +7,8 @@ import type {
   WinnerRankingCumulativeWire
 } from '@eatbid/contracts/api/v1/me';
 
+import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 import type { HomeBusiness } from '@/app/(workspace)/home/_utils/home-businesses';
-import { firmNameOf } from './present-ranking';
 
 export interface RaceBar {
   readonly supplierPartyId: string;

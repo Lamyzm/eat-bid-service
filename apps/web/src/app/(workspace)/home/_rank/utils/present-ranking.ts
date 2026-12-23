@@ -4,13 +4,7 @@
  */
 import type { MyWinnerRankingV1Response, WinnerRankWire } from '@eatbid/contracts/api/v1/me';
 
-import { shortFirmName } from '@/shared/lib/short-firm-name';
-
-export const UNNAMED_FIRM = '이름 없는 업체';
-
-export function firmNameOf(name: string | null): string {
-  return name === null ? UNNAMED_FIRM : shortFirmName(name);
-}
+import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 
 export interface RankRow {
   readonly key: string;
@@ -29,6 +23,8 @@ export type RankView =
       readonly kind: 'ranked';
       readonly first: { readonly name: string; readonly count: number; readonly mine: boolean };
       readonly rows: readonly RankRow[];
+      /** 위 줄에 들지 못한 내 사업장 가운데 순위가 가장 높은 곳이다. */
+      readonly outside: RankRow | null;
     };
 
 /** 기본 칸이 1위 아래에 보이는 순위 수다. 자리가 좁으면 아래 줄부터 가려진다. */
@@ -64,20 +60,17 @@ export function rankView(
       count: first.auctionCount,
       mine: first.businessId !== null
     },
-    rows: [
-      ...listed.map((entry) => rowOf(entry, first.auctionCount)),
-      ...(outside === undefined || outside.rank === null
-        ? []
-        : [
-            {
-              key: outside.businessId,
-              rank: outside.rank,
-              name: businessName(outside.businessId),
-              count: outside.auctionCount,
-              share: outside.auctionCount / first.auctionCount,
-              mine: true
-            }
-          ])
-    ]
+    rows: listed.map((entry) => rowOf(entry, first.auctionCount)),
+    outside:
+      outside === undefined || outside.rank === null
+        ? null
+        : {
+            key: outside.businessId,
+            rank: outside.rank,
+            name: businessName(outside.businessId),
+            count: outside.auctionCount,
+            share: outside.auctionCount / first.auctionCount,
+            mine: true
+          }
   };
 }

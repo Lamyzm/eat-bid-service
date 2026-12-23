@@ -74,7 +74,10 @@ type OpenedRow = Pick<
   readonly publishedAt?: string | null;
 };
 
-const UNNAMED = '학교 이름 없음';
+/** 공고를 부르는 학교 이름이다. 원천에 이름이 없으면 지어내지 않고 같은 말로 부른다. */
+export function organizationNameOf(label: string | null): string {
+  return label ?? '학교 이름 없음';
+}
 
 function byRate(left: NoticeBid, right: NoticeBid): number {
   if (left.rate === null || right.rate === null)
@@ -109,7 +112,7 @@ export function openedNotices(rows: readonly OpenedRow[]): readonly OpenedNotice
     return {
       auctionId: first.auctionId,
       openedAt: first.openedAt,
-      organization: first.organization.label ?? UNNAMED,
+      organization: organizationNameOf(first.organization.label),
       result: bestResult(group),
       bids: group
         .map(({ businessId, own }) => ({ businessId, rate: own?.value?.rate.value ?? null }))
@@ -151,7 +154,7 @@ export function waitingNoticesOfHome(rows: readonly MyHomeRowWire[]): readonly W
     return {
       auctionId: first.auctionId,
       openedAt: first.openedAt,
-      organization: first.organization.label ?? UNNAMED,
+      organization: organizationNameOf(first.organization.label),
       itemLabel: first.itemLabel,
       bidderCount: group.flatMap((row) => row.listedBidCount?.count ?? [])[0] ?? null,
       bids: group

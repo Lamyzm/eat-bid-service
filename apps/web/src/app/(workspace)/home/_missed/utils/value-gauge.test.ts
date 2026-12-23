@@ -87,8 +87,17 @@ describe('값 자', () => {
         missed({ mine: [{ businessId: '1', value: value(rate), result: 'above-floor' }] })
       );
       expect(ticks.length).toBeGreaterThanOrEqual(3);
-      expect(ticks.length).toBeLessThanOrEqual(12);
+      expect(ticks.length).toBeLessThanOrEqual(8);
       expect(ticks.every((tick) => tick.place >= -1e-6 && tick.place <= 1 + 1e-6)).toBe(true);
     }
+  });
+
+  test('자릿수가 빠진 투찰이 하나 있어도 하한·eatbid·낙찰값의 간격이 뭉개지지 않는다', () => {
+    const gauge = valueGauge(
+      missed({ mine: [{ businessId: '1', value: value('8.8000'), result: 'below-floor' }] })
+    );
+    expect(gauge.mine[0]?.place).toBe(0);
+    expect((gauge.winning ?? 0) - (gauge.floor ?? 0)).toBeGreaterThan(0.1);
+    expect(gauge.labels.find((label) => label.tone === 'mine')?.rate).toBe('8.8000');
   });
 });

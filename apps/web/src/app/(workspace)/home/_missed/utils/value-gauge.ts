@@ -36,21 +36,18 @@ export interface ValueGauge {
 
 /** 두 이름표를 표지 가운데에 세워도 닿지 않는 거리다(자 길이의 비율). */
 const ROOMY = 0.42;
-
-function tickStep(span: number): number {
-  if (span > 4) return 1;
-  if (span > 1.8) return 0.5;
-  if (span > 0.8) return 0.2;
-  return span > 0.35 ? 0.1 : 0.05;
-}
+/** 내 값을 하한·낙찰값에서 이만큼까지만 자 안에 담는다(%p). 자릿수가 빠진 투찰 하나가 나머지 값을 한 점으로 뭉개지 않게 하고, 넘는 값은 끝에 선다. */
+const FAR = 4;
+const MOST_TICKS = 7;
+const STEPS = [0.05, 0.1, 0.2, 0.5, 1, 2] as const;
 
 function ticksOf(low: number, span: number): readonly GaugeTick[] {
-  const step = tickStep(span);
+  const step = STEPS.find((each) => span / each <= MOST_TICKS) ?? 2;
   const first = Math.ceil((low - 1e-9) / step);
   const last = Math.floor((low + span + 1e-9) / step);
   return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => {
     const value = (first + index) * step;
-    return { place: (value - low) / span, text: value.toFixed(step < 0.1 ? 2 : 1) };
+    return { place: (value - low) / span, text: value.toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0) };
   });
 }
 
@@ -58,11 +55,19 @@ function sidesOf(left: number, right: number): readonly [left: GaugeSide, right:
   return right - left >= ROOMY ? ['center', 'center'] : ['left', 'right'];
 }
 
+export interface NamedBid {
+  readonly businessId: string;
+  readonly rate: string;
+  readonly result: ValueMethodMissedAuctionWire['mine'][number]['result'];
+}
+
 /** 이름을 붙일 내 값 하나다. 사업장이 여럿이면 낙찰값에 가장 가까운 값이 이 공고를 가장 잘 말한다. */
-function namedBid(auction: ValueMethodMissedAuctionWire) {
+export function namedBid(auction: ValueMethodMissedAuctionWire): NamedBid | undefined {
   const target = Number(auction.winning?.rate.value ?? auction.methodValue.rate.value);
   return auction.mine
-    .flatMap((bid) => (bid.value === null ? [] : [{ ...bid, rate: bid.value.rate.value }]))
+    .flatMap(({ businessId, value, result }) =>
+      value === null ? [] : [{ businessId, rate: value.rate.value, result }]
+    )
     .toSorted(
       (left, right) =>
         Math.abs(Number(left.rate) - target) - Math.abs(Number(right.rate) - target) ||
@@ -77,12 +82,12 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
   const bids = auction.mine.flatMap((bid) =>
     bid.value === null ? [] : [{ businessId: bid.businessId, rate: bid.value.rate.value }]
   );
-  const values = [floorRate, winningRate, eatbidRate, ...bids.map((bid) => bid.rate)]
-    .filter((rate) => rate !== null)
-    .map(Number);
-  const low = Math.min(...values);
-  const span = Math.max(0.3, Math.max(...values) - low);
-  const placeOf = (rate: string) => (Number(rate) - low) / span;
+  const market = [floorRate, winningRate, eatbidRate].filter((rate) => rate !== null).map(Number);
+  const mine = bids.map((bid) => Number(bid.rate));
+  const low = Math.max(Math.min(...market, ...mine), Math.min(...market) - FAR);
+  const high = Math.min(Math.max(...market, ...mine), Math.max(...market) + FAR);
+  const span = Math.max(0.3, high - low);
+  const placeOf = (rate: string) => Math.min(1, Math.max(0, (Number(rate) - low) / span));
 
   const labels: GaugeLabel[] = [];
   const named = namedBid(auction);
@@ -97,9 +102,9 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
         businessId: null
       });
     } else {
-      const mine = placeOf(named.rate);
-      const mineFirst = mine < winning;
-      const [left, right] = sidesOf(Math.min(mine, winning), Math.max(mine, winning));
+      const own = placeOf(named.rate);
+      const mineFirst = own < winning;
+      const [left, right] = sidesOf(Math.min(own, winning), Math.max(own, winning));
       labels.push(
         {
           tone: 'winning',
@@ -110,7 +115,7 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
         },
         {
           tone: 'mine',
-          place: mine,
+          place: own,
           side: mineFirst ? left : right,
           rate: named.rate,
           businessId: named.businessId
@@ -151,6 +156,11 @@ export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
     labels,
     ticks: ticksOf(low, span)
   };
+}
+
+/** 응답 금액의 원 아래 글을 뗀다: `5449680.00` → `5449680`. */
+export function wholeWon(amount: string): string {
+  return amount.split('.')[0] ?? amount;
 }
 
 /** 하한보다 얼마나 높고 낙찰값보다 얼마나 낮은 값인가다(%p, 부호 없음). 견줄 값을 모르면 null이다. */

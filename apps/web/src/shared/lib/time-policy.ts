@@ -65,6 +65,12 @@ export const intakePoll = Object.freeze({
   arrivalLife: elapsedMinutes(30)
 });
 
+/** 홈의 남은 시간이 초마다 바뀌는 주기와, 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
+export const homeBeat = Object.freeze({
+  second: elapsedSeconds(1),
+  raceMonth: elapsedSeconds(0.95)
+});
+
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
 export const retryWait = Object.freeze({
   first: elapsedSeconds(1),

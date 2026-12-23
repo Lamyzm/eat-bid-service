@@ -52,7 +52,7 @@ export interface MethodCopy {
 export const METHOD_COPY: Readonly<Record<ValueMethod, MethodCopy>> = {
   selected: { name: 'eatbid 추천', note: '달마다 고른 방식' },
   k2: { name: 'eatbid K2', note: '신경망이 공고마다 고른 값' },
-  b0: { name: 'eatbid B0', note: '지난 석 달 기록으로 정한 한 달 값' },
+  b0: { name: 'eatbid B0', note: '지난 석 달 기록으로 정한 값' },
   v6: { name: 'eatbid V6', note: '금액과 참여 수로 나눠 정한 값' }
 };
 

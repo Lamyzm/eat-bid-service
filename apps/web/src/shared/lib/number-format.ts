@@ -107,6 +107,11 @@ export function formatPercentPointDelta(value: string): string {
   return `${zero ? '' : negative ? MINUS : '+'}${groupDigits(digits)}%p`;
 }
 
+/** 두 % 사이의 거리(%p)다. 높은지 낮은지를 문장이 말하는 자리라 부호를 붙이지 않는다: "0.191"·"-0.191" → "0.191%p". */
+export function formatPercentPointGap(value: string): string {
+  return `${groupDigits(roundDecimal(value, 3).digits)}%p`;
+}
+
 /**
  * 값이 아닌 비율(참여 비율·낙찰 비율·하한 위 비율)의 %: 정수이고 10% 아래만 소수 하나다. "45.3" → "45%", "1.63" → "1.6%".
  * 기초금액 대비 값의 %(소수 셋)와 뜻이 달라 꼴도 다르게 둔다(screen-system §9.3). 받는 값은 백분율 십진 문자열이다.

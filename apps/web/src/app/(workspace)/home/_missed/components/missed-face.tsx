@@ -1,0 +1,44 @@
+/** @module 책임: 놓쳤지만 칸의 기본 모습 — 건수, 어디서 셌는지와 금액, 달마다 막대 — 을 그린다. */
+import { formatCount, formatEokWon, groupDigits } from '@/shared/lib/number-format';
+import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
+
+import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
+import { missedMonthBars, type MissedView } from '../utils/present-methods';
+import { GhostBars, MonthBars } from './month-bars';
+
+export function MissedFace({ view }: { readonly view: MissedView }) {
+  switch (view.kind) {
+    case 'no-business':
+      return <EmptyMissed>사업장을 추가하면 나와요</EmptyMissed>;
+    case 'no-entries':
+      return <EmptyMissed>넣은 공고가 개찰되면 견줘 봐요</EmptyMissed>;
+    case 'counted': {
+      const { figures } = view.wins;
+      return (
+        <>
+          <TileNumber unit='건'>{groupDigits(figures.replayWonMissed)}</TileNumber>
+          <TileCaption>
+            낙찰받지 못한 공고 {formatCount(figures.missed)} 중
+            <span className='hidden lg:block'>
+              낙찰 금액 {formatEokWon(figures.replayAmountMissed.amount)}
+            </span>
+          </TileCaption>
+          <TileFigure>
+            <MonthBars bars={missedMonthBars(view.wins)} />
+          </TileFigure>
+        </>
+      );
+    }
+  }
+}
+
+function EmptyMissed({ children }: { readonly children: string }) {
+  return (
+    <>
+      <EmptyFace>{children}</EmptyFace>
+      <TileFigure>
+        <GhostBars />
+      </TileFigure>
+    </>
+  );
+}

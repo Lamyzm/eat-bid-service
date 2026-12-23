@@ -9,6 +9,7 @@ import {
   myValueMethodWinsV1Operations,
   myWinnerRankingV1Operations,
   type MyAuctionLedgerRowWire,
+  type MyAuctionLedgerV1Response,
   type MyResultDaysOfMonthWire,
   type MyResultSeenCursorV1Response,
   type MyValueMethodWinsV1Response,
@@ -36,13 +37,8 @@ export type MyValueMethodWinsRead =
 export type MyResultMonthRead =
   | { readonly kind: 'month'; readonly response: MyResultDaysOfMonthWire }
   | ForbiddenRead;
-/** `complete`가 거짓이면 그날 줄이 한 쪽(100줄)을 넘어 뒤가 잘렸다. */
 export type MyResultDayRead =
-  | {
-      readonly kind: 'day';
-      readonly rows: readonly MyAuctionLedgerRowWire[];
-      readonly complete: boolean;
-    }
+  | { readonly kind: 'day'; readonly rows: readonly MyAuctionLedgerRowWire[] }
   | ForbiddenRead;
 
 interface HomeReadInput {
@@ -131,20 +127,39 @@ export async function getMyResultMonthWith(
   });
 }
 
-/** 하루의 공고 줄이다. 낙찰 업체 id와 다시 계산한 값을 함께 받아 이번 달 홈 줄과 같은 칸을 그린다. */
+/** 하루치를 읽는 쪽 수의 상한이다. 한 쪽이 100줄이라 사업장 스무 곳이 하루 백 건씩 넣어도 넘지 않는다. */
+const DAY_PAGES = 20;
+
+/**
+ * 하루의 공고 줄이다. 낙찰 업체 id와 다시 계산한 값을 함께 받아 이번 달 홈 줄과 같은 칸을 그린다. 사업장이 많은 계정은 하루가 한 쪽을 넘으므로 끝까지
+ * 잇는다 — 뒤를 자르면 목록의 공고 수가 달력의 건수와 어긋난다.
+ */
 export async function getMyResultDayWith(
   request: ContractRequest,
   input: HomeReadInput & { readonly day: string }
 ): Promise<MyResultDayRead> {
   const operation = myAuctionLedgerV1Operations.getMyAuctionLedger;
-  const query = operation.querySchema.parse({
-    ...businessQuery(input.businessIds),
-    day: input.day,
-    include: ['winner-party', 'replay']
-  });
   return await orForbidden(request, async () => {
-    const response = await request({ operation, path: undefined, query, signal: input.signal });
-    return { kind: 'day' as const, rows: response.rows, complete: response.nextCursor === null };
+    const rows: MyAuctionLedgerRowWire[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < DAY_PAGES; page += 1) {
+      const query = operation.querySchema.parse({
+        ...businessQuery(input.businessIds),
+        day: input.day,
+        include: ['winner-party', 'replay'],
+        ...(cursor === null ? {} : { cursor })
+      });
+      const response: MyAuctionLedgerV1Response = await request({
+        operation,
+        path: undefined,
+        query,
+        signal: input.signal
+      });
+      rows.push(...response.rows);
+      cursor = response.nextCursor;
+      if (cursor === null) return { kind: 'day' as const, rows };
+    }
+    throw new Error('하루의 공고가 너무 많아 끝까지 읽지 못했습니다.');
   });
 }
 
