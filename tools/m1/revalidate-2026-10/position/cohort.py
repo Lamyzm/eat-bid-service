@@ -1,5 +1,5 @@
 """모듈 책임: 두 기간 모두 z가 1.5를 넘는 지속 상위 업체와 중간 업체 집단을 만든다."""
-import numpy as np, sys, io
+import numpy as np, os, sys, io
 sys.stdout=io.TextIOWrapper(sys.stdout.buffer,encoding='utf-8')
 b=r"F:/Project/eat-bid/data/mechanism"
 z=np.load(b+"/xcap2.npz",allow_pickle=True)
@@ -32,7 +32,8 @@ for nm,m in [("고수",elite),("중간",mid)]:
     print(f"  {nm}: 배수 중앙 {np.median((A1[m]+A2[m])/(E1[m]+E2[m])):.3f}  "
           f"투찰 중앙 {int(np.median(C1[m]+C2[m]))}")
 np.save("elite.npy",ub[elite]); np.save("mid.npy",ub[mid])
-F=['3118152843','7175001228']
+# 사업자번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_BIZ_NOS=번호,번호 로 넘긴다.
+F=os.environ["M1_BASE_BIZ_NOS"].split(",")
 for f in F:
     i=np.where(ub==f)[0][0]
-    print(f"  아버지 {f}: z1={z1[i]:+.2f} z2={z2[i]:+.2f} 투찰 {int(C1[i]+C2[i])}")
+    print(f"  기준 사용자 {f}: z1={z1[i]:+.2f} z2={z2[i]:+.2f} 투찰 {int(C1[i]+C2[i])}")

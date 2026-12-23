@@ -26,7 +26,7 @@ supersedes: none
 
 | 증거 | 관측 | 무엇을 지지하는가 | 지지하지 않는 것 |
 |---|---|---|---|
-| legacy parquet 재감사와 [`SIM-USERFLOW.md`](../../SIM-USERFLOW.md) §0, §7.1 | source max 2026-08-26 기준 최근 365일: 가족 2사업자 1,285 투찰 entry, 675회차, 99 활동일, 26 낙찰; 610회차는 두 사업자 중복 참여(90.4%); 일 부하 중앙 8, p90 32.2, 최대 58 | 다사업자 matrix와 피크일 batch workflow | 외부 고객 수요, 분석 효능, 유료 유지 |
+| legacy parquet 재감사와 [`SIM-USERFLOW.md`](../../SIM-USERFLOW.md) §0, §7.1 | source max 2026-08-26 기준 최근 365일: 실사용자의 2사업자 1,285 투찰 entry, 675회차, 99 활동일, 26 낙찰; 610회차는 두 사업자 중복 참여(90.4%); 일 부하 중앙 8, p90 32.2, 최대 58 | 다사업자 matrix와 피크일 batch workflow | 외부 고객 수요, 분석 효능, 유료 유지 |
 | 같은 문서의 3주 종단 실화면/DB 시뮬레이션 | 공고가 몰리는 월 7~9일의 도구이며 공고 없는 날은 알림 없이는 열 이유가 약함 | 매일 dashboard보다 work queue·알림·익일 대조 | 모든 고객의 사용 리듬 |
 | [`ARCH-DATA.md`](../../ARCH-DATA.md) §`parquet_v2` 판정 | 모델 cache 51,793회차는 live 233,336 distinct bid ID의 22%인 3일 stale 부분집합 | legacy 분석 threshold 재보정 필요 | production cohort threshold와 OOS 성능 |
 | [`SPEC-ANALYSIS.md`](../../SPEC-ANALYSIS.md) | 비드큐 방식과 레거시 분석 아이디어가 광범위하게 기록됨 | 실패 가설·경쟁 문법 inventory | 현재 제품 명세 |
@@ -35,7 +35,7 @@ supersedes: none
 | [토스증권 WTS](https://www.tossinvest.com/) 공개 화면 관찰 | scan-first hierarchy, 맥락을 유지하는 pane/tab, 절제된 색과 숫자 계층 | calm density와 context preservation | 금융 feed·소셜·추천 문법을 조달 업무에 복제 |
 | [Stripe report 문서](https://docs.stripe.com/revenue-recognition/reports) | summary에서 detail·source로 내려가고 기간/상태를 명시 | 요약→근거표→원자료의 신뢰 구조 | Stripe의 카드 스타일 자체 |
 
-가족의 값은 실제 사용량을 보여 주지만 단일 household evidence다. 가족 외 유료 고객, 인터뷰,
+실사용자의 값은 실제 사용량을 보여 주지만 단일 사용자의 근거다. 운영자와 관계없는 유료 고객, 인터뷰,
 shadowing은 이 판정 시점에 **0**이다. 따라서 `팔린다`, `월 39,000원이 적정하다`, `분석 때문에
 낙찰이 늘어난다`는 아직 사실이 아니다.
 
@@ -46,7 +46,7 @@ raw bids: F:/Project/eat-bid/data/parquet/bids/**/*.parquet
 raw auctions: F:/Project/eat-bid/data/parquet/auctions/**/*.parquet
 dedupe implementation: F:/Project/eat-bid/src/eatbid/lake.py
 serving_crosscheck: Docker PostgreSQL eatbid.public.firm_bids
-cohort biz_no: 7175001228, 3118152843
+cohort biz_no: (두 곳, 재현용 번호는 저장소에 두지 않는다)
 period: 2025-08-27..2026-08-26
 as_of: source max opened_at 2026-08-26
 entry grain: bid_id × biz_no

@@ -9,7 +9,7 @@
 
 ## Context
 
-0078은 CI가 만든 zip을 사용자가 풀어 `chrome://extensions`의 개발자 모드로 설치하게 했다. 쓰는 사람이 할아버님 업체 한 곳뿐이라
+0078은 CI가 만든 zip을 사용자가 풀어 `chrome://extensions`의 개발자 모드로 설치하게 했다. 쓰는 사람이 사용자 B 업체 한 곳뿐이라
 충분하다고 봤지만, 이 방식에는 세 가지 문제가 있다.
 
 - **크롬이 정한 설치 길이 아니다.** 크롬 문서는 Windows와 macOS의 설치가 크롬 웹 스토어에서 와야 한다고 적는다("Windows and Mac
@@ -34,14 +34,14 @@
    CI는 같은 번들에서 manifest `key`만 뺀 `…-chrome-store.zip`을 하나 더 만든다(`pnpm --filter @eatbid/extension build:store`).
    빌드 mode는 바꾸지 않아 번들 파일은 직접 설치용과 같고, 빠졌는지는 CI가 zip 안 manifest를 열어 본다.
 3. **id는 스토어 것 하나로.** 첫 업로드 뒤 대시보드 Package 탭의 공개키를 manifest `key`(`scripts/extension-identity.mjs`)에 넣는다.
-   그러면 개발·e2e 빌드와 직접 설치본도 스토어 id를 쓴다. 그 origin으로 Server `CORS_ORIGINS`를 바꾸고, 옛 id는 할아버님 PC가
+   그러면 개발·e2e 빌드와 직접 설치본도 스토어 id를 쓴다. 그 origin으로 Server `CORS_ORIGINS`를 바꾸고, 옛 id는 사용자 B PC가
    스토어 설치로 옮길 때까지만 허용 목록에 남긴다. 이 교체는 사용자가 첫 업로드를 마친 뒤의 후속 변경이다(#319).
 4. **CI가 새 버전을 제출한다.** `build.yml` `extension-release`가 release tag마다 WXT 내장 `wxt submit`(publish-browser-extension)으로
    스토어 zip을 올리고 심사에 넣는다. 스토어 API v1.1은 2026-10-15에 멈췄으므로 v2와 서비스 계정을 쓴다. 비밀값
    `CHROME_EXTENSION_ID`·`CHROME_PUBLISHER_ID`·`CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL`·`CHROME_SERVICE_ACCOUNT_PRIVATE_KEY`가
    모두 있을 때만 돈다. 없으면 건너뛰고 지금처럼 zip만 GitHub Release에 붙는다. 첫 목록 만들기·첫 게시는 사용자가 대시보드에서 한다.
 5. **GitHub Release zip은 남긴다.** 직접 설치용 zip(`key` 있음)은 계속 릴리스에 붙는다. 스토어 심사가 막혔을 때 되돌아갈 길이고,
-   할아버님 PC가 스토어 설치로 옮기기 전까지 쓰는 길이다. 사장님께 권하는 설치는 스토어다.
+   사용자 B PC가 스토어 설치로 옮기기 전까지 쓰는 길이다. 사장님께 권하는 설치는 스토어다.
 6. **개인정보처리방침은 사이트가 소유한다.** 스토어가 요구하는 방침 주소는 Web의 공개 화면 `/privacy`다(로그인 없이 열림,
    non-`/api`). 확장이 읽는 eaT 값과 Server에 남는 값(#272), eaT 저장 주소를 부르지 않는다는 점(ADR 0077)을 적는다. 확장이 읽고
    보내는 값이 바뀌면 이 화면을 같은 변경에서 고친다.

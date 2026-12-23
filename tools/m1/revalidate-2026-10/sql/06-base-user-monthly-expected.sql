@@ -1,6 +1,7 @@
--- 목적: 아버지 2026년 월별 낙찰을 공고 단위로 세고 Σ(아버지 투찰 수 / 회차 투찰 수) 기대와 비교한다.
+-- 목적: 기준 사용자 2026년 월별 낙찰을 공고 단위로 세고 Σ(기준 사용자 투찰 수 / 회차 투찰 수) 기대와 비교한다.
 -- 2026-10-07 실측: 2월 2/2.54 · 3월 0/2.32 · 4월 2/2.00 · 5월 5/2.22 · 6월 3/2.16 · 7월 1/0.72 · 8월 1/2.10 · 9월 0/2.16 · 합 14/16.22.
 --   월별 카이제곱 약 9.1(자유도 7~8, p≈0.25) — 운의 범위.
+-- 실행: psql -v base_parties=<업체 번호,업체 번호>. 업체 번호는 저장소에 두지 않는다.
 with r as (
   select distinct on (auction_attempt_id) auction_attempt_id, auction_revision_id,
          base_amount, planned_amount, floor_rate,
@@ -10,7 +11,7 @@ with r as (
     and planned_amount is not null and base_amount>0 and floor_rate is not null
   order by auction_attempt_id, auction_revision_id desc),
 b as (
-  select r.m, b.auction_attempt_id a, b.supplier_party_id in (1947,1954) f,
+  select r.m, b.auction_attempt_id a, b.supplier_party_id in (:base_parties) f,
          (b.bid_rate/r.floor_rate)*(r.planned_amount/r.base_amount) x,
          r.planned_amount/r.base_amount rr
   from core.bid_submission b join r on r.auction_revision_id=b.auction_revision_id

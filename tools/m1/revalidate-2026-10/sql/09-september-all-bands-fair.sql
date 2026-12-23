@@ -1,5 +1,6 @@
 -- 목적: 2026-09(선택 절차가 본 적 없는 달) 하한율 90·88 회차에서 대역별 1~3장 규칙(규칙 2026-10-10)의 낙찰을 공정한 제비뽑기 기대 k/(N+k)와 비교한다.
--- 참여 수 N은 아버지 두 사업자(1947·1954)를 뺀 실격 포함 최종 투찰 수다(운영 DB에 투찰 시각이 없다). 규칙 표는 그 N개에 더해지는 k장이다.
+-- 참여 수 N은 기준 사용자 두 사업자를 뺀 실격 포함 최종 투찰 수다(운영 DB에 투찰 시각이 없다). 규칙 표는 그 N개에 더해지는 k장이다.
+-- 실행: psql -v base_parties=<업체 번호,업체 번호>. 업체 번호는 저장소에 두지 않는다.
 set max_parallel_workers_per_gather = 0;
 with r as (
   select distinct on (auction_attempt_id) auction_attempt_id, auction_revision_id, base_amount, planned_amount, floor_rate
@@ -12,7 +13,7 @@ b as (
          (b.bid_rate / r.floor_rate) * (r.planned_amount / r.base_amount) as x,
          r.planned_amount / r.base_amount as rr
   from core.bid_submission b join r on r.auction_revision_id = b.auction_revision_id
-  where b.bid_rate > 0 and b.bid_rate < 200 and b.supplier_party_id not in (1947, 1954)),
+  where b.bid_rate > 0 and b.bid_rate < 200 and b.supplier_party_id not in (:base_parties)),
 agg as (
   select auction_attempt_id, max(floor_rate) floor_rate, max(rr) rr, count(*) n,
          min(x) filter (where x >= rr) m_oth
