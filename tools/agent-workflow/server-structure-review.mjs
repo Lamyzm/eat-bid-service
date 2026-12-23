@@ -5,7 +5,7 @@ import { isTestPath } from "./review-record.mjs";
 import { OUTSIDE_FILES_LABEL, createStructureGate } from "./structure-gate.mjs";
 
 /** 이 게이트를 들여온 pull request 번호다(#1255). 이 PR이 병합된 시각보다 먼저 연 PR은 이 절을 보지 않는다. */
-const GATE_PULL_REQUEST = 0;
+const GATE_PULL_REQUEST = 1265;
 
 const REVIEWED_PATHS = [/^apps\/server\/src\/(?!testing\/).+\.ts$/u, /^apps\/dataplane\/src\/eatbid\/(?!generated\/).+\.py$/u];
 
