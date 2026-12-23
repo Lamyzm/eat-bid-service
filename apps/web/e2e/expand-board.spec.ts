@@ -228,8 +228,12 @@ test.describe('늦음과 실패', () => {
     const failure = expanded(page).getByRole('alert');
     await expect(failure).toBeVisible();
     await expect(expanded(page).getByRole('heading', { name: '공고' })).toHaveCount(0);
+    // 흰 자료 판이 없으므로 `✕`는 칸 색 위에 선다. 동그라미가 불투명해야 파란 칸에서도 `✕`가 보인다.
+    const close = expanded(page).locator('[data-slot="tile-mark"]');
+    await expect(close).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await failure.getByRole('button', { name: '다시 시도' }).click();
     await expect(expanded(page).getByRole('heading', { name: '공고' })).toBeVisible();
+    await expect(close).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
   });
 
   test('펼친 내용이 늦는 동안 뼈대가 자리를 지키고 판 높이는 그대로다', async ({ page }) => {

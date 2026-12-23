@@ -37,7 +37,7 @@ export default function ExpandBoardStatesPreviewPage() {
             <BoardCell
               share={1}
               tile={
-                <SampleFrame id='failed-face' title='놓쳤지만 eatbid면 낙찰' tone='blue'>
+                <SampleFrame id='failed-face' title='놓쳤지만 eatbid면 낙찰' tone='grey'>
                   <FailedFace />
                 </SampleFrame>
               }

@@ -43,7 +43,7 @@ export function FailedFullTile() {
     <BoardTile
       id='failed-full'
       title='펼친 내용을 받지 못한 칸'
-      tone='grey'
+      tone='blue'
       full={<FailsOnceFull />}
     >
       <TileNumber unit='건'>12</TileNumber>
