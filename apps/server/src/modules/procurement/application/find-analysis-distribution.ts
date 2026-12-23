@@ -33,14 +33,15 @@ export interface FindAnalysisDistributionInput extends AnalysisConditionInput {
  * 축마다의 구간이다. 폭은 둘 다 0.1%p다.
  *
  * - 사정률: 하한율에서 1%p 위까지 열 칸. 낙찰이 몰리는 자리다(2026-09 서울 실측 99%가 그 안).
- * - 기초금액 대비: 하한율 1.6%p 아래에서 6.4%p 폭 예순네 칸. 이 축의 낙찰은 예정가격이 기초금액보다 높고 낮은 만큼 하한율 양쪽으로
- *   퍼진다. 공고 상세 시안(펼침판)이 하한율 0.2%p 아래부터 4.8%p를 그리므로 그 창을 다 덮고 아래로 1.4%p를 더 본다. 예순넷은 공개
- *   계약의 구간 상한이다.
+ * - 기초금액 대비: 하한율 2.2%p 아래에서 6.4%p 폭 예순네 칸. 이 축의 낙찰은 예정가격이 기초금액보다 높고 낮은 만큼 하한율 양쪽으로
+ *   퍼진다. 공고 상세 시안(펼침판)은 하한율 90%·88% 모두 하한율 2.2%p 아래부터 4.8%p(마흔여덟 칸)를 그리므로, 그 창이 앞 마흔여덟 칸과
+ *   그대로 맞는다. 시안 자료(시도 15곳, 14만여 건)에서 가장 낮은 값이 하한율보다 2.13%p 낮아 아래로 빠지는 공고가 없었다. 예순넷은 공개
+ *   계약의 구간 상한이고, 위로 빠지는 수는 `outside.above`가 센다.
  */
 const BIN_WIDTH_MILLI = 100n;
 const BIN_GEOMETRY: Readonly<Record<AnalysisRateBasis, { readonly belowFloorMilli: bigint; readonly binCount: number }>> = {
   assessment: { belowFloorMilli: 0n, binCount: 10 },
-  base: { belowFloorMilli: 1_600n, binCount: 64 },
+  base: { belowFloorMilli: 2_200n, binCount: 64 },
 };
 
 export interface DistributionBinRecord {

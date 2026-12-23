@@ -570,7 +570,7 @@ export const planScenarios: readonly PlanScenario[] = [
       ...cohort(samples),
       rateBasis: "base",
       baseAmountRange: { min: krw(canonicalDecimal("10000000.00", 2)), max: krw(canonicalDecimal("40000000.00", 2)) },
-      binFromMilli: floorRateMilli(samples) - 1_600n,
+      binFromMilli: floorRateMilli(samples) - 2_200n,
       binWidthMilli: 100n,
       binCount: 64,
       summary: { below: { basis: "base", rate: baseRelativeBidRate(canonicalDecimal("88.0000", 4)) } },

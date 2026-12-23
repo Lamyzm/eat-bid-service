@@ -65,13 +65,13 @@ test("기초금액 대비 축은 그 값이 있는 회차만 세고, 요약의 �
   await withSeededDatabase(async ({ client }) => {
     const reader = new DrizzleAnalysisDistributionReader(drizzle({ client }));
     const below = { basis: "base" as const, rate: baseRelativeBidRate(canonicalDecimal("89.1990", 4)) };
-    const base = { ...query, rateBasis: "base", binFromMilli: 88_400n, binCount: 64, summary: { below } } as const;
+    const base = { ...query, rateBasis: "base", binFromMilli: 87_800n, binCount: 64, summary: { below } } as const;
     const reading = await reader.readDistribution(base);
     // 205는 기초금액 대비 값이 없어 이 축의 모집단에서 빠진다(사정률 축 비교군 6 → 5).
     expect(sum(reading.target)).toBe(3);
     expect(sum(reading.comparison)).toBe(5);
-    expect([...reading.target.entries()].sort()).toEqual([[7, 2], [9, 1]]);
-    expect([...reading.comparison.entries()].sort()).toEqual([[7, 3], [8, 1], [9, 1]]);
+    expect([...reading.target.entries()].sort()).toEqual([[13, 2], [15, 1]]);
+    expect([...reading.comparison.entries()].sort()).toEqual([[13, 3], [14, 1], [15, 1]]);
     expect(axisText(reading.targetSummary?.median)).toBe("base:89.1495");
     expect(reading.targetSummary?.belowCount).toBe(2);
     expect(axisText(reading.comparisonSummary?.median)).toBe("base:89.1990");
