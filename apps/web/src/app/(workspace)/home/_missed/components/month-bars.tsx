@@ -13,10 +13,7 @@ const GHOST = [0.4, 0.55, 0.45, 0.7, 0.6, 0.8, 0.5, 0.65, 0.75, 0.55, 0.85, 0.7]
 
 export function MonthBars({ bars }: { readonly bars: readonly MonthBar[] }) {
   return (
-    <ol
-      aria-label='달마다 건수'
-      className={cn(BARS, 'text-center text-table font-bold tabular-nums')}
-    >
+    <ol aria-label='달마다 건수' className={cn(BARS, 'text-table font-bold tabular-nums')}>
       {bars.map(({ month, label, count, share }, index) => {
         const text = cn(TEXT, index % 2 === 0 && 'max-sm:invisible');
         return (

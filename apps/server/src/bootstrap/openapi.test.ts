@@ -42,6 +42,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/analysis/floor-lines/regions",
       "/api/v1/analysis/history",
       "/api/v1/analysis/time-series",
+      // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
+      "/api/v1/auction-rosters",
       "/api/v1/auctions",
       "/api/v1/auctions/summary",
       "/api/v1/auctions/{auctionId}",
@@ -202,6 +204,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/organizations/{organizationId}",
       "/api/v1/organizations/{organizationId}/award-points",
       "/api/v1/organizations/{organizationId}/bidders",
+      // 공고 상세 `이 학교 지난 낙찰`의 학교 회차와 최근 회차 명단 점이다(#1245).
+      "/api/v1/organizations/{organizationId}/rounds",
       // 모든 화면 위 머리 찾기 칸이다(#938). 지역·학교·공고번호를 묶음마다 다섯 줄까지 낸다.
       "/api/v1/search",
       "/api/v1/session",
@@ -293,6 +297,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listAreaAwardPoints",
         "listAreaOrganizations",
         "listAreaWinners",
+        "listAuctionRosters",
         "listCodes",
         "listEligibilityAreas",
         "listFirmBids",
@@ -321,6 +326,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorWorkspaces",
         "listOrganizationAwardPoints",
         "listOrganizationBidders",
+        "listOrganizationRounds",
         "listTodayIntake",
         "listValueCheckTargets",
         "markMyResultsSeen",

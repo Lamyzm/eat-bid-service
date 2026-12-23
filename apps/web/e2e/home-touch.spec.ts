@@ -1,10 +1,10 @@
 /**
  * @module 책임: 새 홈(`/home`, #1179)의 누르는 줄과 그림을 자리로 확인한다 — 줄 어디를 눌러도 그 줄이 골라지는지, 누를 높이가 32px 이상인지, 글이 칸 밖으로
- * 나가거나 쪼개지지 않는지, 그림의 선이 모두 그려지는지. 숫자와 여닫기는 `home-screen.spec.ts`·`home-tiles.spec.ts`가 본다.
+ * 나가거나 쪼개지지 않는지, 그림의 선이 모두 그려지는지, 편 목록이 초점을 빼앗지 않는지. 숫자와 여닫기는 `home-screen.spec.ts`·`home-tiles.spec.ts`가 본다.
  */
 import { expect, test, type Locator } from '@playwright/test';
 
-import { frame, openHome, sheet } from './support/home/home-page';
+import { frame, openHome, pickBusiness, sheet } from './support/home/home-page';
 
 /** 누르는 것의 최소 높이다(screen-system §11). */
 const TOUCH = 32;
@@ -90,7 +90,12 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
             outside: shown
               .filter((part) => {
                 const box = part.getBoundingClientRect();
-                return box.left < cell.left - 0.5 || box.right > cell.right + 0.5;
+                return (
+                  box.left < cell.left - 0.5 ||
+                  box.right > cell.right + 0.5 ||
+                  box.top < cell.top - 0.5 ||
+                  box.bottom > cell.bottom + 0.5
+                );
               })
               .map((part) => part.textContent),
             dots: shown.filter((part) => part.dataset['slot']?.endsWith('-dot')).length
@@ -104,6 +109,38 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
     });
   });
 }
+
+test('내 사업장 순위를 편 채 사업장을 바꿨다 되돌려도 초점은 사업장 고르기에 남는다', async ({
+  page
+}) => {
+  await page.setViewportSize(LAPTOP);
+  await openHome(page, { search: '?open=rank' });
+  await page.getByRole('button', { name: '내 사업장 7곳 더 보기' }).click();
+  await expect(sheet(page).getByRole('button', { name: '접기' })).toBeFocused();
+  await pickBusiness(page, '온누리미트');
+  await expect(sheet(page).getByRole('button', { name: '접기' })).toHaveCount(0);
+  await pickBusiness(page, /^전체 사업장/);
+  await expect(sheet(page).getByRole('button', { name: '접기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /사업장 고르기, 전체/ })).toBeFocused();
+});
+
+test('순위가 바뀌어 고른 업체가 상위 열 곳을 드나들어도 목록이 위아래로 움직이지 않는다', async ({
+  page
+}) => {
+  await page.setViewportSize(LAPTOP);
+  await openHome(page, { search: '?open=rank' });
+  const bars = sheet(page).locator('button[aria-pressed]');
+  const link = sheet(page).getByRole('link', { name: /보기$/ });
+  await bars.last().click();
+  await expect(link).toBeVisible();
+  const list = sheet(page).locator('ol');
+  const placed = await list.boundingBox();
+  await frame(page, 'rank')
+    .getByRole('button', { name: / 1월$/ })
+    .click();
+  await expect(link).toHaveCount(0);
+  expect((await list.boundingBox())!.y).toBe(placed!.y);
+});
 
 test.describe('그림', () => {
   test('휴대폰의 놓쳤지만 칸은 달마다 건수를 한 줄에 쓴다', async ({ page }) => {

@@ -23,6 +23,7 @@
   }
   [data-slot='pair-stack'],
   [data-slot='method-note'],
+  [data-slot='counted-full'],
   [data-slot='how-counted'] {
     display: none;
   }
@@ -31,16 +32,22 @@
     [data-slot='method-table'] {
       min-height: 0;
       flex-shrink: 1;
-      margin-block: -0.5rem -1rem;
+      margin-block: -0.875rem -1rem;
       overflow-y: auto;
       overscroll-behavior: contain;
     }
   }
   @container tile-side (height >= 16rem) {
+    [data-slot='how-counted'] {
+      display: block;
+    }
+  }
+  /* 방식 이름까지 한 줄에 들어가는 폭이다. */
+  @container tile-side (height >= 16rem) and (width >= 28.5rem) {
     [data-slot='counted-short'] {
       display: none;
     }
-    [data-slot='how-counted'] {
+    [data-slot='counted-full'] {
       display: block;
     }
   }

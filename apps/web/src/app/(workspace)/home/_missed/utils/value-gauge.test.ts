@@ -97,6 +97,12 @@ describe('값 자', () => {
     expect(valueGaps(near).belowWinning).toBe('0.007');
   });
 
+  test('하한과 거의 같은 값은 보이는 자리에서 하한보다 낮아져도 하한과의 차이가 0이다', () => {
+    // 화면에는 `하한 89.240%`와 `eatbid 값 89.239%`로 선다. 부호를 떼면 `하한보다 0.001%p 높고`가 된다.
+    const close = missed({ methodValue: value('89.2399'), floor: value('89.2396') });
+    expect(valueGaps(close).aboveFloor).toBe('0');
+  });
+
   test('눈금은 세 개에서 열 개 사이이고 자 안에 있다', () => {
     for (const rate of ['89.4500', '90.5310', '92.0000', '95.0000', '100.0000']) {
       const { ticks } = valueGauge(

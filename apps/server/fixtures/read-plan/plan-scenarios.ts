@@ -67,6 +67,8 @@ import { DrizzleSupplierPartyLabelReader } from "../../src/modules/procurement/i
 import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-item-cells/infrastructure/drizzle/drizzle-item-cell-reader";
+import { DrizzleOrganizationRoundReader } from "../../src/modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
+import { DrizzleAuctionRosterBundleReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
 import { DrizzleResultAuctionLabelReader } from "../../src/modules/procurement/result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
@@ -382,15 +384,35 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: procurement("drizzle-organization-detail-reader.ts"),
-    name: "학교 상세 — 머리·요약·참가제한지역·자주 넣는 업체",
+    name: "학교 상세 — 머리·요약·참가제한지역·자주 넣는 업체(24달·품목·하한 나눔)",
     run: async ({ database, samples }) => {
       const reader = new DrizzleOrganizationDetailReader(database);
-      const range = { openedFrom: samples.anchor.subtract({ hours: 24 * 366 }), openedBefore: samples.anchor };
+      const range = { openedFrom: samples.anchor.subtract({ hours: 24 * 731 }), openedBefore: samples.anchor };
+      const itemFilter = { kind: "atoms", atoms: ["육류"], unknown: true } as const;
       await reader.readProfile({ organizationId: samples.organizationId, range });
-      await reader.readBidders({ organizationId: samples.organizationId, range, limit: 1000 });
+      await reader.readBidders({ organizationId: samples.organizationId, range, limit: 1000, itemFilter, floorSplit: true });
       // 표본 DB에 활성 업체 회차 mart build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다.
-      await database.execute(organizationBiddersQuery(1n, samples.organizationId, range, 1000));
+      await database.execute(organizationBiddersQuery(1n, samples.organizationId, range, 1000, { filter: itemFilter, roundSummaryBuildId: samples.roundSummaryBuildId ?? 1n }));
     },
+  },
+  {
+    reader: procurementFeature("organization-detail", "drizzle-organization-round-reader.ts"),
+    name: "공고 상세 — 학교 지난 회차 24달과 최근 12건 명단 점",
+    run: ({ database, samples }) => new DrizzleOrganizationRoundReader(database).readRounds({
+      organizationId: samples.organizationId,
+      openedFrom: samples.anchor.subtract({ hours: 24 * 731 }),
+      openedBefore: samples.anchor.add({ hours: 24 }),
+      itemFilter: { kind: "atoms", atoms: ["육류"], unknown: false },
+      // 화면이 부르는 꼴처럼 하한율을 걸지 않는다 — 거르면 읽는 회차가 줄어 계획이 가볍게 나온다.
+      floorRate: null,
+      limit: 200,
+      pointsLimit: 12,
+    }),
+  },
+  {
+    reader: procurementFeature("auction-roster", "drizzle-auction-roster-bundle-reader.ts"),
+    name: "공고 상세 — 여러 공고 명단(최대 12건)",
+    run: ({ database, samples }) => new DrizzleAuctionRosterBundleReader(database).readRosters(samples.recentOrganizationAttemptIds),
   },
   {
     reader: procurement("drizzle-area-market-reader.ts"),

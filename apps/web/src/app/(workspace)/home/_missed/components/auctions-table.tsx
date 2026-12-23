@@ -234,8 +234,9 @@ export function AuctionsTable({
       {more === null ? null : (
         <div className='grid justify-items-center gap-2 pt-3'>
           {more.failed ? (
-            <p role='alert' className='text-label text-ink-2'>
-              공고를 더 불러오지 못했어요
+            // 다시 읽는 동안 글을 비운다. 또 실패했을 때 읽기 도구가 다시 말하고, 자리는 그대로라 단추가 움직이지 않는다.
+            <p role='alert' className='min-h-lh text-label text-ink-2'>
+              {more.loading ? null : '공고를 더 불러오지 못했어요'}
             </p>
           ) : null}
           <LoadingButton variant='secondary' loading={more.loading} onClick={more.load}>

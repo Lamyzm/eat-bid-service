@@ -9,6 +9,7 @@ import { formatCount } from '@/shared/lib/number-format';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
 import { leftMinutesText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
+import { openedNoticesOfHome } from '@/app/(workspace)/home/_utils/notices';
 
 export type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
 
@@ -18,7 +19,7 @@ export type HourState = 'resulted' | 'awaiting' | 'before';
 /** 구슬의 모양이 뜻하는 것이다. 펼친 시계의 범례와 읽기 도구가 같은 말을 쓴다. */
 export const HOUR_STATE_LABEL: Readonly<Record<HourState, string>> = {
   resulted: '결과 나옴',
-  awaiting: '결과 나오기 전',
+  awaiting: '결과 대기',
   before: '개찰 전'
 };
 
@@ -41,12 +42,39 @@ export type ClockView =
   | { readonly kind: 'results-only'; readonly openingDay: OpeningDay | null }
   | { readonly kind: 'opening-day'; readonly openingDay: OpeningDay };
 
+/**
+ * 확장을 연결하지 않은 계정이 보는 하루다. 결과가 나온 공고만 남긴다 — 명단을 기다리는 공고까지 구슬에 세면 `오늘 나온 결과`와 수가 어긋난다. 하나도 없으면
+ * null이다.
+ */
+function resultedOnly(openingDay: OpeningDay): OpeningDay | null {
+  if (openingDay.resulted === 0) return null;
+  const resulted = new Set(
+    openedNoticesOfHome(openingDay.rows)
+      .filter((notice) => notice.result !== 'roster-pending')
+      .map((notice) => notice.auctionId)
+  );
+  return {
+    ...openingDay,
+    auctionCount: openingDay.resulted,
+    rosterPending: 0,
+    beforeOpening: 0,
+    hours: openingDay.hours.flatMap((entry) =>
+      entry.resulted === 0
+        ? []
+        : [{ ...entry, auctionCount: entry.resulted, rosterPending: 0, beforeOpening: 0 }]
+    ),
+    rows: openingDay.rows.filter((row) => resulted.has(row.auctionId))
+  };
+}
+
 export function clockView(home: MyHomeV2Response): ClockView {
   if (home.businesses.length === 0) return { kind: 'no-business' };
   const openingDay = home.openingDay.kind === 'rows' ? home.openingDay : null;
   const connected = home.businesses.some((business) => business.extensionConnectedAt !== null);
   if (openingDay !== null)
-    return connected ? { kind: 'opening-day', openingDay } : { kind: 'results-only', openingDay };
+    return connected
+      ? { kind: 'opening-day', openingDay }
+      : { kind: 'results-only', openingDay: resultedOnly(openingDay) };
   return !connected && hasEntered(home)
     ? { kind: 'results-only', openingDay: null }
     : { kind: 'no-notices' };
@@ -65,13 +93,13 @@ export function clockTitle(view: ClockView): string {
   }
 }
 
-/** 펼쳤을 때의 제목이다. 하루의 공고 수를 함께 말한다. */
+/** 펼쳤을 때의 제목이다. 하루의 공고 수를 함께 말한다. 확장을 연결하기 전의 하루에는 결과가 나온 공고만 있다. */
 export function clockFullTitle(view: ClockView, now: number): string {
   if (!('openingDay' in view) || view.openingDay === null) return clockTitle(view);
-  const { day, auctionCount, resulted } = view.openingDay;
+  const { day, auctionCount } = view.openingDay;
   const when = relativeDay(day, kstDateTextOf(now));
   return view.kind === 'results-only'
-    ? `${when} 나온 내 결과 ${formatCount(resulted)}`
+    ? `${when} 나온 내 결과 ${formatCount(auctionCount)}`
     : `${when} 내 공고 ${formatCount(auctionCount)}`;
 }
 
@@ -132,7 +160,7 @@ export function clockFace(view: ClockView, now: number): ClockFace {
   if (view.kind === 'no-business' || view.kind === 'no-notices')
     return { main: formatCount(0), sub: '넣은 공고' };
   if (view.kind === 'results-only')
-    return { main: formatCount(view.openingDay?.resulted ?? 0), sub: '오늘 나온 결과' };
+    return { main: formatCount(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
   const { openingDay } = view;
   const next = nextOpening(openingDay, now);
   if (next === null)

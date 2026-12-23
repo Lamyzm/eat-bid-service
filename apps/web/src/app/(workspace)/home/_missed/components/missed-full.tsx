@@ -20,6 +20,7 @@ import {
   methodRows,
   pairBars,
   shownFigures,
+  wouldWinTitle,
   type ShownFigures
 } from '../utils/present-methods';
 import { AuctionsSheet } from './auctions-sheet';
@@ -54,13 +55,20 @@ export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
         </TileSide>
       </Refreshing>
       <Refreshing active={listed.kind === 'ready' && listed.refreshing}>
-        <MethodSheet listed={listed} />
+        <MethodSheet method={method} listed={listed} />
       </Refreshing>
     </TileFull>
   );
 }
 
-function MethodSheet({ listed }: { readonly listed: ReadState<MethodAuctions> }) {
+function MethodSheet({
+  method,
+  listed
+}: {
+  /** 고른 방식이다. 목록을 받은 뒤에는 목록이 말하는 방식을 쓴다. */
+  readonly method: ValueMethod;
+  readonly listed: ReadState<MethodAuctions>;
+}) {
   switch (listed.kind) {
     case 'pending':
       return (
@@ -70,7 +78,7 @@ function MethodSheet({ listed }: { readonly listed: ReadState<MethodAuctions> })
       );
     case 'failed':
       return (
-        <TileSheet title='낙찰인 공고'>
+        <TileSheet title={wouldWinTitle(method)}>
           <ReadFailure subject='공고' onRetry={listed.retry} />
         </TileSheet>
       );
@@ -79,16 +87,16 @@ function MethodSheet({ listed }: { readonly listed: ReadState<MethodAuctions> })
   }
 }
 
-/** 어느 공고에서 셌는지는 늘 보인다. 방식 이름과 어떻게 셌는지는 자리가 넉넉할 때 함께 쓴다 — 낮은 자리(휴대폰)에서는 방식 표가 이름과 공고 수를 말한다. */
+/** 어느 공고에서 셌는지는 늘 한 줄로 보인다. 방식 이름은 옆이 넓을 때, 어떻게 셌는지는 위아래가 넉넉할 때 함께 쓴다 — 방식 표도 이름과 공고 수를 말한다. */
 function HowCounted({ shown: { fromMonth, method, figures } }: { readonly shown: ShownFigures }) {
   const { short, full } = countedFrom(fromMonth, method, figures);
   return (
     <>
       <p data-slot='counted-short'>{short}</p>
-      <div data-slot='how-counted'>
-        <p>{full}</p>
-        <p>다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 순위를 다시 계산했어요</p>
-      </div>
+      <p data-slot='counted-full'>{full}</p>
+      <p data-slot='how-counted'>
+        다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 순위를 다시 계산했어요
+      </p>
     </>
   );
 }

@@ -16,7 +16,7 @@ import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import { organizationNameOf } from '@/app/(workspace)/home/_utils/notices';
 import type { MethodAuctions } from '../hooks/use-methods';
-import { METHOD_COPY } from '../utils/present-methods';
+import { METHOD_COPY, wouldWinTitle } from '../utils/present-methods';
 import { valueGaps, valueGauge, wholeWon, type NameOfTone } from '../utils/value-gauge';
 import { AuctionsTable } from './auctions-table';
 import { ValueGauge } from './value-gauge';
@@ -28,7 +28,7 @@ export function AuctionsSheet({ listed }: { readonly listed: MethodAuctions }) {
   const { name } = METHOD_COPY[listed.method];
   if (picked === undefined)
     return (
-      <TileSheet title={`${name} 값이면 낙찰인 공고`} description='조건에 맞는 공고가 없어요'>
+      <TileSheet title={wouldWinTitle(listed.method)} description='조건에 맞는 공고가 없어요'>
         {null}
       </TileSheet>
     );
@@ -106,7 +106,10 @@ function GapSentence({ auction }: { readonly auction: ValueMethodMissedAuctionWi
           값보다 <b className={strong}>{formatPercentPointGap(belowWinning)}</b> 낮아요.{' '}
         </span>
       )}
-      eatbid 금액 <b className={strong}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>
+      <span className='whitespace-nowrap'>
+        eatbid 금액{' '}
+        <b className={strong}>{formatWon(wholeWon(auction.methodValue.amount.amount))}</b>
+      </span>
     </p>
   );
 }

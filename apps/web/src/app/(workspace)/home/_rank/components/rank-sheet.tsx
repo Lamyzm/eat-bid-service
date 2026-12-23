@@ -37,7 +37,7 @@ export function RankSheet({
     <TileSheet
       title={`${monthTitle(month)}까지 누적`}
       description={
-        <div className='flex min-h-8 items-center gap-3'>
+        <div className='flex min-h-10 items-center gap-3'>
           <p className='shrink-0'>업체를 누르면 선이 굵게 표시돼요</p>
           <FirmLink chosen={chosen} />
         </div>
@@ -96,7 +96,7 @@ function RankLine({
   readonly onPick: (supplierPartyId: string) => void;
 }) {
   return (
-    // 누르는 자리는 줄 높이를 다 쓰고, 이웃 막대와의 틈은 그 안에서 낸다. 틈을 줄 사이에 두면 낮은 판에서 누를 자리가 32px보다 낮아진다.
+    // 누르는 자리는 48px까지 줄 높이를 다 쓰고, 이웃 막대와의 틈은 그 안에서 낸다. 틈을 줄 사이에 두면 낮은 판에서 누를 자리가 32px보다 낮아진다.
     <Button
       variant='ghost'
       interaction='quiet'

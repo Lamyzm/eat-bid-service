@@ -16,8 +16,8 @@ import {
   formatWon,
   groupDigits,
   isTimeLeftSoon,
-  shownBidValue,
-  shownValue
+  truncatedRate,
+  roundedRate
 } from './number-format';
 
 describe('숫자 표기 주인(number-format)', () => {
@@ -72,14 +72,14 @@ describe('숫자 표기 주인(number-format)', () => {
   });
 
   test('화면에 보이는 자리까지의 십진 글자는 eatbid 값은 버리고 나머지 값은 반올림한다', () => {
-    expect(shownBidValue('90.8699')).toBe('90.869');
-    expect(shownBidValue('90')).toBe('90.000');
-    expect(shownValue('90.8756')).toBe('90.876');
-    expect(shownValue('90')).toBe('90.000');
+    expect(truncatedRate('90.8699')).toBe('90.869');
+    expect(truncatedRate('90')).toBe('90.000');
+    expect(roundedRate('90.8756')).toBe('90.876');
+    expect(roundedRate('90')).toBe('90.000');
     for (const value of ['88.4', '89.6855', '99.9999'])
       expect([formatBidValuePercent(value), formatValuePercent(value)]).toEqual([
-        `${shownBidValue(value)}%`,
-        `${shownValue(value)}%`
+        `${truncatedRate(value)}%`,
+        `${roundedRate(value)}%`
       ]);
   });
 

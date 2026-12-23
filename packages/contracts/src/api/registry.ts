@@ -38,6 +38,7 @@ import { areaMarketV1OperationRegistry } from "./v1/analysis/areas/area-market.o
 import { myAreasV1OperationRegistry } from "./v1/me/areas/operations";
 import { myAuctionV1OperationRegistry } from "./v1/me/auctions/operations";
 import { myOrganizationV1OperationRegistry, organizationDetailV1OperationRegistry } from "./v1/organizations/operations";
+import { auctionRostersV1OperationRegistry } from "./v1/auctions/list-auction-rosters.operations";
 import { firmV1OperationRegistry } from "./v1/firms/operations";
 import { searchV1OperationRegistry } from "./v1/search/operations";
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
@@ -62,6 +63,8 @@ import { createOperationRegistry } from "./operation";
 // OpenAPI와 architecture 검사는 검토된 공개 operation registry 하나만 순회한다.
 export const publicHttpOperationRegistry = createOperationRegistry([
   ...auctionV1OperationRegistry,
+  // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
+  ...auctionRostersV1OperationRegistry,
   ...codeSchemeV1OperationRegistry,
   ...eligibilityAreaV1OperationRegistry,
   // 상세 분석 조회다. 기관 점과 비교군을 한 응답으로 내며 유료 인가가 붙는다(EAT-216).
