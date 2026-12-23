@@ -4,12 +4,8 @@ import { z } from "zod";
 import { auctionIdPathSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
+import { findAuctionQuerySchema } from "./get-auction.query";
 import { auctionV1ResponseSchema } from "./get-auction.response";
-
-/** 공고 하나에 더 실을 것이다. `rebid`는 이 회차를 잇는 재공고다(#1245). 보내지 않는 옛 web은 query 없이 그대로 받는다. */
-const findAuctionQuerySchema = z.strictObject({
-  include: z.literal("rebid").optional(),
-}).optional().meta({ id: "FindAuctionQuery" });
 import { auctionBidPositionQuerySchema } from "./get-auction-bid-position.query";
 import { auctionBidPositionV1ResponseSchema } from "./get-auction-bid-position.response";
 import { auctionItemCellsQuerySchema } from "./get-auction-item-cells.query";

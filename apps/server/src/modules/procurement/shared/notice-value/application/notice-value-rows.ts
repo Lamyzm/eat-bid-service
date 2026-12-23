@@ -71,6 +71,11 @@ export interface NoticeValueRowsInput {
   /** null이면 계정의 활성 등록 사업장 전부다. */
   readonly businessIds: readonly bigint[] | null;
   readonly includeValueModels: boolean;
+  /**
+   * 응답이 공고의 전국 규칙 값(`national`)을 따로 싣는가다. 싣지 않는 화면(공고 상세 개찰 전 칸)은 그 값을 장부 줄에서 뺀다 — 장부는 "보인 값"의
+   * 기록이라 보이지 않은 값을 남기면 복기가 보이지 않은 값을 대조한다(ADR 0068). 사업장 칸이 전국 규칙으로 물러선 값은 그 칸이 보이므로 남는다.
+   */
+  readonly shownNational: boolean;
 }
 
 export interface NoticeValueRows {
@@ -144,7 +149,8 @@ export class ComputeNoticeValueRows {
         .filter((entry) => targets.some((business) => business.registeredBusinessId === entry.registeredBusinessId));
       return { ...record, valueModels: models };
     });
-    const ledgerEntries = base.flatMap((row, index) => businessValueLedgerEntries(row.auction, row.rule, shownValues(rows[index], row.national)));
+    const ledgerEntries = base.flatMap((row, index) =>
+      businessValueLedgerEntries(row.auction, row.rule, shownValues(rows[index], input.shownNational ? row.national : null)));
     return {
       rows,
       businesses: targets.map((business) => ({ registeredBusinessId: business.registeredBusinessId, supplierPartyId: business.supplierPartyId })),
@@ -163,8 +169,8 @@ function ruleOf(auction: NoticeValueAuction): BidPositionResult | null {
   });
 }
 
-/** 장부에 남길 값 칸이다. 사업장 칸의 값과 전국 값(계정 줄)이다. 같은 규칙 값은 장부에서 한 줄로 합쳐진다. */
-function shownValues(row: NoticeValueRowRecord | undefined, national: NoticeNationalRecord): BusinessValueRecord[] {
+/** 장부에 남길 값 칸이다. 사업장 칸의 값과, 응답이 싣는다면 전국 값(계정 줄)이다. 같은 규칙 값은 장부에서 한 줄로 합쳐진다. */
+function shownValues(row: NoticeValueRowRecord | undefined, national: NoticeNationalRecord | null): BusinessValueRecord[] {
   const cells = row?.businesses.flatMap((entry) => (entry.cell.kind === "value" ? [entry.cell.value] : [])) ?? [];
-  return national.kind === "value" ? [...cells, national.record] : cells;
+  return national !== null && national.kind === "value" ? [...cells, national.record] : cells;
 }

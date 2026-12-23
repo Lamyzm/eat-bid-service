@@ -86,7 +86,7 @@ function harness(options: {
   };
   const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input.entries); } };
   const subject = new DecideBeforeOpeningValues(openAuctions, rows, facts, ledger);
-  const read = () => subject.rowsFor({
+  const read = async () => (await subject.decide({
     workspaceId: 11n,
     auction: {
       ...auction,
@@ -95,7 +95,7 @@ function harness(options: {
     } as AuctionRecord,
     asOf: Temporal.Instant.from(options.now),
     businesses: BUSINESSES,
-  });
+  })).rows;
   return { read, computeCalls, recorded };
 }
 
@@ -104,7 +104,8 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     const { read, computeCalls, recorded } = harness({ now: "2026-11-30T10:00:00Z", open: true });
     const rows = await read();
     expect(computeCalls).toHaveLength(1);
-    expect(computeCalls[0]).toMatchObject({ month: "2026-11", businessIds: [1n, 2n, 3n], includeValueModels: false });
+    // 이 칸은 공고 전체의 전국 값을 따로 보이지 않아 그 값을 장부에 남기지 않는다(사업장 칸이 물러선 전국 값은 남는다).
+    expect(computeCalls[0]).toMatchObject({ month: "2026-11", businessIds: [1n, 2n, 3n], includeValueModels: false, shownNational: false });
     expect(computeCalls[0]?.auctions[0]?.participation?.bidCount).toBe(10);
     expect(recorded).toHaveLength(1);
     expect(rows.map((row) => row.eatbid.kind === "value" ? [row.eatbid.modelId, row.eatbid.basis] : row.eatbid.kind)).toEqual([
@@ -159,6 +160,17 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", participation });
     await read();
     expect(computeCalls[0]?.auctions[0]?.participation).toBeNull();
+  });
+
+  test("마감 전인데 열린 공고 스냅숏에 없으면 값을 내지 않는다 — 앞으로 올 마감 시각으로 고르지 않고 장부도 읽지 않는다", async () => {
+    const served: ServedValueRecord[] = [
+      { supplierPartyId: 7701n, method: "learned", baseRelativeRate: rate("88.1234"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },
+    ];
+    const { read, computeCalls, recorded } = harness({ now: "2026-11-30T10:00:00Z", served });
+    const rows = await read();
+    expect(rows.map((row) => row.eatbid.kind)).toEqual(["not-computed", "not-computed", "not-computed"]);
+    expect(computeCalls).toHaveLength(0);
+    expect(recorded).toHaveLength(0);
   });
 
   test("마감 시각을 모르고 열린 공고에도 없으면 고를 재료가 없어 계산 전이다", async () => {

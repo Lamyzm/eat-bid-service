@@ -140,7 +140,7 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
         new DrizzleLearnedPickReader(database),
         fixedClock(Temporal.Instant.from(now)),
         // 개찰 전 칸은 묻지 않는다. 그 칸의 읽기는 `before-opening-fact.integration.test.ts`가 맡는다.
-        { rowsFor: async () => { throw new Error("개찰 전 칸을 묻지 않았다"); } },
+        { decide: async () => { throw new Error("개찰 전 칸을 묻지 않았다"); } },
       ).execute({ workspaceId: workspace.workspaceId, auctionAttemptId }));
 
       const early = await read(8101n, "2026-09-05T05:19:00Z");

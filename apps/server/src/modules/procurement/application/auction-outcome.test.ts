@@ -135,9 +135,12 @@ function harness(options: {
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   // 개찰 전 칸의 값 고르기는 자기 시험(`before-opening-values.test.ts`)이 맡는다. 여기서는 언제 부르고 무엇을 넘기는지만 본다.
   const beforeOpening = {
-    rowsFor: async (input: { readonly businesses: readonly { readonly registeredBusinessId: bigint }[]; readonly asOf: Temporal.Instant }) => {
+    decide: async (input: { readonly businesses: readonly { readonly registeredBusinessId: bigint }[]; readonly asOf: Temporal.Instant }) => {
       options.beforeOpeningCalls?.push({ businesses: input.businesses.map((entry) => entry.registeredBusinessId), asOf: input.asOf });
-      return input.businesses.map((entry) => ({ registeredBusinessId: entry.registeredBusinessId, bid: null, eatbid: { kind: "not-computed" as const } }));
+      return {
+        rows: input.businesses.map((entry) => ({ registeredBusinessId: entry.registeredBusinessId, bid: null, eatbid: { kind: "not-computed" as const } })),
+        calculationVersion: "before-opening-1",
+      };
     },
   };
   const subject = new GetMyAuctionOutcome(

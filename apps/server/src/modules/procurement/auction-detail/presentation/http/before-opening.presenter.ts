@@ -3,9 +3,8 @@ import { moneyCodec, type MyAuctionBeforeOpeningWire } from "@eatbid/contracts";
 import { z } from "zod";
 
 import { baseRelativeBidRateWire, bigintText } from "../../../../../platform/http/wire";
-import type { BeforeOpeningRecord } from "../../../application/auction-outcome";
 import { valueWire } from "../../../presentation/http/auction-ledger.presenter";
-import type { BeforeOpeningEatbidRecord } from "../../application/before-opening-values";
+import type { BeforeOpeningEatbidRecord, BeforeOpeningRecord } from "../../application/before-opening-values";
 
 function eatbidWire(eatbid: BeforeOpeningEatbidRecord): MyAuctionBeforeOpeningWire["rows"][number]["eatbid"] {
   if (eatbid.kind !== "value") return { state: eatbid.kind };
