@@ -215,9 +215,10 @@ use case의 환경 type은 controller에 도달할 때 `never`여야 한다. 요
 - optimistic concurrency나 idempotency가 필요한 command는 DB constraint/version column을 근거로
   삼는다. process-local `Map`은 정합성이나 rate limit의 권위가 아니다.
 
-`DatabaseModule`은 postgres-js client와 Drizzle instance의 생성/종료를 소유하되 DI 밖으로 query builder를
-export하지 않는다. 현재 공개 provider는 database readiness, explicit UnitOfWork, procurement
-`AuctionReader`처럼 목적이 정해진 port뿐이다. readiness는 exact committed journal row와 API role의
+`DatabaseModule`은 postgres-js client와 Drizzle instance의 생성/종료, database readiness, transaction 둘(`UNIT_OF_WORK`,
+`READ_SNAPSHOT`)을 소유한다. 기능 모듈이 자기 adapter를 만들도록 query builder 토큰 `DATABASE`를 내보내되 `*.module.ts`만 import할 수
+있다(ADR 0131 결정 2). 연결을 닫는 `$client`는 그 타입에서 뺀다. 아직 옮기지 않은 기능의 adapter와 여러 기능이 함께 쓰는 adapter는
+`DatabaseModule`이 port 토큰으로 내보낸다. readiness는 exact committed journal row와 API role의
 필수/금지 권한을 read-only query 하나로 확인한다. server startup은 migration, role 생성, grant, seed를
 수행하지 않는다. 검사는 database `CONNECT`만 허용하고 `CREATE`/`TEMP`를 금지하며, 여섯 schema의
 `CREATE`, protected/application/migration object ownership, `TRUNCATE`/`REFERENCES`/`TRIGGER`, 모든

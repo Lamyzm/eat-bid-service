@@ -65,7 +65,7 @@ import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infr
 import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
 import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
-import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
+import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-item-cells/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
 import { DrizzleSegmentMarketReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
@@ -113,6 +113,9 @@ export interface PlanScenario {
 
 const drizzleDir = "apps/server/src/modules/procurement/infrastructure/drizzle";
 const procurement = (file: string): string => `${drizzleDir}/${file}`;
+/** 기능 폴더로 옮긴 reader다(ADR 0131). */
+const procurementFeature = (feature: string, file: string): string =>
+  `apps/server/src/modules/procurement/${feature}/infrastructure/drizzle/${file}`;
 
 /** 화면 창은 표본 회차의 개찰 시각에서 거꾸로 잰다. 운영의 "오늘"과 같은 자리다. */
 function windowBefore(samples: PlanSamples, days: number) {
@@ -175,7 +178,7 @@ export const planScenarios: readonly PlanScenario[] = [
       new DrizzleAuctionRosterReader(database).find({ auctionId: auctionId(samples.auctionAttemptId), revisionId: null }),
   },
   {
-    reader: procurement("drizzle-item-cell-reader.ts"),
+    reader: procurementFeature("auction-item-cells", "drizzle-item-cell-reader.ts"),
     name: "공고 상세 — 비슷한 공고(학교 12달·같은 지역 석 달 품목 칸)",
     run: async ({ database, samples }) => {
       const reader = new DrizzleItemCellReader(database);
