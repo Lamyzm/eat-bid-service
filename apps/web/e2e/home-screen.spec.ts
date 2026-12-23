@@ -209,7 +209,9 @@ test.describe('머리 자리', () => {
 
     for (const width of [1366, 1180, 1024]) {
       await page.setViewportSize({ width, height: 750 });
-      await expect(head.getByRole('button', picker)).toHaveText('전체 사업장 10곳');
+      await expect(
+        head.getByRole('button', picker).getByText('전체 사업장 10곳', { exact: true })
+      ).toBeVisible();
       await expect(main.getByRole('button', picker)).toHaveCount(0);
       expect(await gap()).toBeLessThanOrEqual(4);
     }

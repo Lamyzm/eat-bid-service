@@ -201,10 +201,11 @@ test('모니터에서는 막대 위에 건수가 서고, 세 자리가 되어도
 }) => {
   await openHome(page, { search: '?open=missed' });
   const bars = frame(page, 'missed').locator('[data-slot="pair-bars"]');
-  for (const size of ROOMY_WINDOWS) {
-    await page.setViewportSize(size);
-    await settled(page);
-    for (const hundred of [false, true]) {
+  // 세 자리로 바꾼 글은 창을 바꿔도 남으므로 두 자리를 모두 잰 뒤에 바꾼다.
+  for (const hundred of [false, true]) {
+    for (const size of ROOMY_WINDOWS) {
+      await page.setViewportSize(size);
+      await settled(page);
       const { seen, gap } = await bars.evaluate((node, more) => {
         const range = document.createRange();
         const counts = [...node.querySelectorAll<HTMLElement>('[data-slot="pair-over"]')];
