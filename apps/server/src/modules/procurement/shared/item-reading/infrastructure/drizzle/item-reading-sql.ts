@@ -73,14 +73,22 @@ export function roundNamesItems(atoms: readonly string[], withReadings: boolean 
     ${naming(sql`mart.org_round_summary_item_reading`)})`;
 }
 
-/** 이 회차에 품목 줄이 하나도 없다는 술어다. `품목 미확인`의 정의가 여기 한 곳에만 있다. 읽어 낸 품목도 보는 요청이면 그것도 없는 회차다. */
+/**
+ * 이 회차에 품목 줄이 하나도 없다는 술어다. `품목 미확인`의 정의가 여기 한 곳에만 있다. 읽어 낸 품목도 보는 요청이면 그것도 없는 회차다.
+ *
+ * 두 표를 `not exists` 하나 안에서 이어 붙인다. 표마다 `not exists`를 따로 두면 품목 조건과 `or`로 묶일 때 planner가 두 표를 build째 해시한다.
+ */
 export function roundHasNoItem(withReadings: boolean | undefined, round: SQL): SQL {
-  const absent = (table: SQL): SQL => sql`not exists (
-    select 1 from ${table} bridge
+  const itemsOf = (table: SQL): SQL => sql`select 1 from ${table} bridge
      where bridge.build_id = ${round}.build_id
-       and bridge.auction_attempt_id = ${round}.auction_attempt_id)`;
-  const eatItem = absent(sql`mart.org_round_summary_item`);
-  return withReadings === true ? sql`(${eatItem} and ${absent(sql`mart.org_round_summary_item_reading`)})` : eatItem;
+       and bridge.auction_attempt_id = ${round}.auction_attempt_id`;
+  const eatItems = itemsOf(sql`mart.org_round_summary_item`);
+  if (withReadings !== true) return sql`not exists (
+    ${eatItems})`;
+  return sql`not exists (
+    ${eatItems}
+    union all
+    ${itemsOf(sql`mart.org_round_summary_item_reading`)})`;
 }
 
 /**
