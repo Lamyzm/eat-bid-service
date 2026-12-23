@@ -35,12 +35,8 @@ export function FeedRow({
             <span key={detail}>{detail}</span>
           ))}
         </p>
-        <div
-          data-slot='feed-row-aside'
-          className='min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap'
-        >
-          {aside}
-        </div>
+        {/* 옆으로만 자른다. 위아래까지 자르면 글줄 밖으로 넓힌 업체 이름의 누름 자리가 사라진다. */}
+        <div className='min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap'>{aside}</div>
       </div>
     </div>
   );
