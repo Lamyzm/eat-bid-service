@@ -20,23 +20,19 @@ export interface HeldRowsControl<Row> {
 
 /** `rows`는 응답이 바뀔 때만 바뀌는 배열이어야 한다(조회의 값 그대로). `keyOf`는 모듈에 한 번 만든 함수다. */
 export function useHeldRows<Row>(
-  { scope, rows }: RowsRead<Row>,
+  { scope, rows, asOf }: RowsRead<Row>,
   keyOf: (row: Row) => string
 ): HeldRowsControl<Row> {
   const [reading, setReading] = useState(false);
-  const [held, setHeld] = useState(() => firstRows({ scope, rows }));
+  const [held, setHeld] = useState(() => firstRows({ scope, rows, asOf }));
   // 새 응답은 그리는 동안 바로 반영한다(React "You Might Not Need an Effect"의 앞 값 견주기). effect로 미루면 옛 줄이 한 번 더 그려진다.
   if (rows !== held.latest.rows || scope !== held.latest.scope) {
-    setHeld(receiveRows(held, { scope, rows }, keyOf, { reading }));
+    setHeld(receiveRows(held, { scope, rows, asOf }, keyOf, { reading }));
   }
   const onReadingChange = useCallback(
     (next: boolean) => {
       setReading(next);
-      if (!next) {
-        setHeld((current) =>
-          current.waiting === 0 ? current : showLatest(current, keyOf, { moveFocus: false })
-        );
-      }
+      if (!next) setHeld((current) => showLatest(current, keyOf, { moveFocus: false }));
     },
     [keyOf]
   );

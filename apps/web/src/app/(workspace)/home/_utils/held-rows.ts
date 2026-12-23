@@ -8,6 +8,8 @@ export interface RowsRead<Row> {
   /** 이 답이 걸린 조건이다. 조건이 바뀐 목록은 이어진 목록이 아니라 새 목록이다. */
   readonly scope: string;
   readonly rows: readonly Row[];
+  /** 서버가 이 답을 읽은 시각이다. 새 줄을 알린 지 오래됐는지를 이 시각에서 센다. */
+  readonly asOf: string;
 }
 
 export interface HeldRows<Row> {
@@ -18,7 +20,11 @@ export interface HeldRows<Row> {
   /** 읽는 동안 기다리는 새 줄 수다. */
   readonly waiting: number;
   /** 방금 끼운 줄이다. 강조가 이 줄에만 한 번 돈다. */
-  readonly flash: { readonly id: number; readonly keys: readonly string[] } | null;
+  readonly flash: {
+    readonly id: number;
+    readonly keys: readonly string[];
+    readonly asOf: string;
+  } | null;
   /** 사용자가 새 줄을 불러 초점이 갈 줄이다. */
   readonly focus: { readonly id: number; readonly key: string } | null;
 }
@@ -47,7 +53,7 @@ export function showLatest<Row>(
     latest: held.latest,
     shown: held.latest.rows,
     waiting: 0,
-    flash: keys.length === 0 ? held.flash : { id, keys },
+    flash: keys.length === 0 ? held.flash : { id, keys, asOf: held.latest.asOf },
     focus: moveFocus && first !== undefined ? { id, key: keyOf(first) } : held.focus
   };
 }
@@ -60,7 +66,8 @@ export function receiveRows<Row>(
 ): HeldRows<Row> {
   if (latest.scope !== held.latest.scope) return firstRows(latest);
   const next = { ...held, latest };
-  if (!reading) return showLatest(next, keyOf, { moveFocus: false });
+  // 빈 목록에는 읽던 줄이 없다. 붙들면 새 줄이 "아직 없어요" 글 뒤에 갇힌다.
+  if (!reading || held.shown.length === 0) return showLatest(next, keyOf, { moveFocus: false });
   const byKey = new Map(latest.rows.map((row) => [keyOf(row), row]));
   return {
     ...next,

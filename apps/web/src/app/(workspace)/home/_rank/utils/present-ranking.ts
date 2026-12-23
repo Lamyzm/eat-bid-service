@@ -25,10 +25,8 @@ export interface RankedView {
   readonly rows: readonly RankRow[];
 }
 
-export type RankView =
-  | { readonly kind: 'no-business' }
-  | { readonly kind: 'no-entries' }
-  | RankedView;
+/** 사업장이 없거나 넣은 기록이 없으면 `unranked`다. 둘 다 같은 자리에 전국 순위가 서므로 나누지 않는다. */
+export type RankView = { readonly kind: 'unranked' } | RankedView;
 
 /** 기본 칸이 1위 아래에 보이는 순위 수다. 자리가 좁으면 아래 줄부터 가려진다. */
 const FACE_RANKS = 7;
@@ -49,9 +47,8 @@ export function rankView(
   ranking: MyWinnerRankingV1Response,
   businessName: (businessId: string) => string
 ): RankView {
-  if (ranking.businesses.length === 0) return { kind: 'no-business' };
   const [first, ...others] = ranking.top;
-  if (first === undefined) return { kind: 'no-entries' };
+  if (first === undefined) return { kind: 'unranked' };
   const listed = others.slice(0, FACE_RANKS);
   const best = ranking.businesses
     .flatMap(({ businessId, rank, auctionCount }) =>

@@ -21,7 +21,7 @@ import {
   getIntakeMarksFromServer,
   getIntakeOpeningsFromServer,
   intakeQueryKeys,
-  listNewNoticesFromServer
+  listRecentNoticesFromServer
 } from '@/api/intake/server';
 import { ForbiddenNotice } from '@/capabilities/account';
 import { firmPagesOpen } from '@/shared/lib/firm-pages';
@@ -127,7 +127,7 @@ async function HomeLoader({ searchParams }: Props) {
     }),
     loadNational({
       readOpenings: getIntakeOpeningsFromServer,
-      readNotices: listNewNoticesFromServer,
+      readNotices: listRecentNoticesFromServer,
       readMarks: getIntakeMarksFromServer
     })
   ]);

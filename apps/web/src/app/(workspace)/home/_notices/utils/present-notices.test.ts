@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { noticesRead, noticeWire } from '@/app/(workspace)/home/__fixtures__/national';
+import { noticesRead, noticeWire, sidoRow } from '@/app/(workspace)/home/__fixtures__/national';
 import {
   baseAmountText,
   itemText,
@@ -8,7 +8,8 @@ import {
   noticesTitle,
   openingDayText,
   regionName,
-  schoolName
+  schoolName,
+  sidoOptions
 } from './present-notices';
 
 const TODAY = '2026-11-23';
@@ -48,6 +49,26 @@ describe('오늘 올라온 공고의 글', () => {
     expect(noticesTitle(noticesRead({ total: 329 }, { item: 'unknown' }))).toBe(
       '품목 미표시 공고 329건'
     );
+  });
+
+  test('지역 고르기는 새 공고가 있는 시도를 서버가 준 차례대로 낸다', () => {
+    const { sido, ...unnamed } = sidoRow('99', '', 3, []);
+    const read = {
+      ...noticesRead(),
+      bySido: {
+        sidos: [
+          sidoRow('41', '경기', 80, []),
+          sidoRow('48', '경남', 61, []),
+          { ...unnamed, sido: { ...sido, label: null } }
+        ],
+        unknownRegionCount: 2
+      }
+    };
+    expect(sidoOptions(read)).toEqual([
+      { id: '41', name: '경기' },
+      { id: '48', name: '경남' },
+      { id: '99', name: '지역 모름' }
+    ]);
   });
 
   test('새 공고가 없는 날은 언제부터 없는지 말하고, 어제 올라왔으면 오늘만 말한다', () => {

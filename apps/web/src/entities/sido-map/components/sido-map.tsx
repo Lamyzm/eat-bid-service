@@ -9,7 +9,6 @@ import { cn } from '@/shared/lib/cn';
 
 import { drawableShapeKeys, unusedShapeKeys } from '../utils/sido-shape-keys';
 import { SidoCanvas, SidoShape } from './sido-shape';
-import './sido-map.css';
 
 export interface SidoMapItem {
   /** 시도 코드의 code value id다. 고름 상태의 키다. */
@@ -28,7 +27,6 @@ export function SidoMap({
   selected,
   onSelect,
   label,
-  className,
   restClassName
 }: {
   readonly items: readonly SidoMapItem[];
@@ -36,7 +34,6 @@ export function SidoMap({
   readonly onSelect: (id: string) => void;
   /** 지도 묶음 이름이다. */
   readonly label: string;
-  readonly className?: string;
   /** 어느 시도도 쓰지 않은 도형의 칠이다. 주지 않으면 그 자리를 비운다. */
   readonly restClassName?: string;
 }) {
@@ -75,7 +72,7 @@ export function SidoMap({
   };
 
   return (
-    <SidoCanvas role='group' aria-label={label} className={cn('sido-map', className)}>
+    <SidoCanvas role='group' aria-label={label}>
       {rest.map((key) => (
         <SidoShape key={key} shapeKey={key} className={restClassName} />
       ))}

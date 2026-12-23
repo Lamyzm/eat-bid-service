@@ -14,8 +14,8 @@ import { FeedRowsSkeleton } from '@/app/(workspace)/home/_components/feed-row';
 import { SidoSelect } from '@/app/(workspace)/home/_components/sido-select';
 import { kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
-import { useNewNotices } from '../hooks/use-new-notices';
-import { noticeKey, noticesTitle, type NoticeWire } from '../utils/present-notices';
+import { useRecentNotices } from '../hooks/use-recent-notices';
+import { noticeKey, noticesTitle, sidoOptions, type NoticeWire } from '../utils/present-notices';
 import { NoticeRow } from './notice-row';
 
 /** 서버가 받는 찾기 글의 길이다(`listTodayIntake`의 `q`). */
@@ -24,7 +24,7 @@ const MAX_QUERY = 64;
 export function NoticesSheet({ item }: { readonly item: NoticeItemFilter }) {
   const [sido, setSido] = useState<string | null>(null);
   const [q, setQ] = useState('');
-  const state = useNewNotices({ sido, item, q });
+  const state = useRecentNotices({ sido, item, q });
   return (
     <TileSheet
       title={state.kind === 'ready' ? noticesTitle(state.value) : '최근 공고'}
@@ -55,14 +55,6 @@ export function NoticesSheet({ item }: { readonly item: NoticeItemFilter }) {
   );
 }
 
-/** 오늘 새 공고가 있는 시도만 많은 차례로 고르게 한다. */
-function sidoOptions({ bySido }: RecentNoticesRead) {
-  return bySido.sidos.map(({ sido }) => ({
-    id: sido.codeValueId,
-    name: sido.label ?? '지역 모름'
-  }));
-}
-
 function NoticeList({ state }: { readonly state: ReadState<RecentNoticesRead> }) {
   switch (state.kind) {
     case 'pending':
@@ -78,6 +70,7 @@ function NoticeList({ state }: { readonly state: ReadState<RecentNoticesRead> })
           label='최근 공고'
           scope={[asked.item, asked.sido, asked.q].join('/')}
           rows={recent.rows}
+          asOf={meta.asOf}
           total={recent.total}
           refreshing={state.refreshing}
           rowKey={noticeKey}

@@ -2,13 +2,12 @@
 'use client';
 
 import type { NoticeItemFilter } from '@/api/intake';
-import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
-import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
-import { useItemCounts } from '../hooks/use-new-notices';
+import { useItemCounts } from '../hooks/use-recent-notices';
 import { itemOptions, type ItemOption } from '../utils/item-options';
 import './item-picker.css';
 
@@ -31,42 +30,44 @@ export function ItemPicker({
       );
     case 'failed':
       return <ReadFailure subject='품목별 건수' onRetry={state.retry} />;
-    case 'ready':
+    case 'ready': {
+      const options = itemOptions(state.value.itemCounts);
       return (
-        <div data-slot='item-picker' role='group' aria-label='품목 고르기'>
-          {itemOptions(state.value.itemCounts).map((option) => (
+        <ToggleGroup
+          data-slot='item-picker'
+          orientation='vertical'
+          aria-label='품목 고르기'
+          value={picked === null ? [] : [picked]}
+          onValueChange={([next]) =>
+            onPick(options.find(({ item }) => item === next)?.item ?? null)
+          }
+        >
+          {options.map((option) => (
             <ItemButton
               key={option.item}
               option={option}
-              picked={option.item === picked}
-              onPick={() => onPick(option.item === picked ? null : option.item)}
+              disabled={option.count === 0 && option.item !== picked}
             />
           ))}
-        </div>
+        </ToggleGroup>
       );
+    }
   }
 }
 
 function ItemButton({
-  option: { name, count, share },
-  picked,
-  onPick
+  option: { item, name, count, share },
+  disabled
 }: {
   readonly option: ItemOption;
-  readonly picked: boolean;
-  readonly onPick: () => void;
+  readonly disabled: boolean;
 }) {
   return (
-    <Button
-      variant='ghost'
+    <ToggleGroupItem
       data-slot='item-option'
-      aria-pressed={picked}
-      disabled={count === 0 && !picked}
-      onClick={onPick}
-      className={cn(
-        'relative isolate justify-between gap-2 overflow-hidden rounded-nav bg-tile-line/60 px-3 text-control text-ink-1 tabular-nums disabled:opacity-60',
-        picked && 'outline-2 -outline-offset-2 outline-ink-1 outline-solid'
-      )}
+      value={item}
+      disabled={disabled}
+      className='pressable relative isolate cursor-pointer justify-between gap-2 overflow-hidden rounded-nav bg-tile-line/60 px-3 text-control text-ink-1 tabular-nums hover:bg-tile-line hover:text-ink-1 disabled:opacity-60 aria-pressed:bg-tile-line/60 aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-ink-1 aria-pressed:outline-solid'
     >
       <span
         aria-hidden
@@ -79,6 +80,6 @@ function ItemButton({
         {groupDigits(count)}
         <span className='sr-only'>건</span>
       </span>
-    </Button>
+    </ToggleGroupItem>
   );
 }

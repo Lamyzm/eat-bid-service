@@ -14,16 +14,16 @@ import type { ContractRequest } from '../_transport/request-contract';
 type Notices = Extract<IntakeTodayV1Response, { kind: 'notices' }>;
 type Results = Extract<IntakeTodayV1Response, { kind: 'results' }>;
 /** 품목 원자 이름(`육류`)이다. 이름의 권위는 계약이라 화면이 목록을 다시 적지 않는다. */
-export type IntakeTodayItem = NonNullable<IntakeTodayQuery['items']>[number];
+type IntakeTodayItem = NonNullable<IntakeTodayQuery['items']>[number];
 
 interface RecentRead<Asked> {
   /** 이 답이 걸린 조건이다. 조건을 바꾸는 동안에는 앞 답이 남아 있어, 화면이 고른 조건과 줄이 걸린 조건이 다를 수 있다. */
   readonly asked: Asked;
-  /** 시도 거름과 상관없는 오늘 전체의 시도별 건수다. */
-  readonly bySido: IntakeTodayV1Response['bySido'];
   readonly meta: IntakeTodayV1Response['meta'];
 }
 export interface RecentNoticesRead extends RecentRead<RecentNoticesInput> {
+  /** 시도 거름과 상관없는 오늘 전체의 시도별 건수다. */
+  readonly bySido: IntakeTodayV1Response['bySido'];
   readonly recent: NonNullable<Notices['recent']>;
 }
 export interface RecentResultsRead extends RecentRead<{ readonly sido: string | null }> {
@@ -111,12 +111,10 @@ export async function listRecentResultsWith(
     { kind: 'results', include: ['recent'], ...(sido === null ? {} : { sido }) },
     signal
   );
-  const { bySido, meta } = response;
   return {
     asked: { sido },
     recent: requested(response.kind === 'results' ? response.recent : undefined, 'recent'),
-    bySido,
-    meta
+    meta: response.meta
   };
 }
 

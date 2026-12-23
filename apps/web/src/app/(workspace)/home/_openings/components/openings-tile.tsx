@@ -8,7 +8,7 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useOpenings } from '../hooks/use-openings';
 import { usePrepareResults } from '../hooks/use-recent-results';
-import { openingsTitle, openingsView } from '../utils/present-openings';
+import { openingsTitle } from '../utils/present-openings';
 import { OpeningsFace } from './openings-face';
 
 const OpeningsFull = lazyFull(() => import('./openings-full'));
@@ -16,7 +16,7 @@ const OpeningsFull = lazyFull(() => import('./openings-full'));
 export function OpeningsTile() {
   const state = useOpenings();
   const prepareResults = usePrepareResults();
-  const view = state.kind === 'ready' ? openingsView(state.value) : null;
+  const view = state.kind === 'ready' ? state.value : null;
   const day = view?.kind === 'day' ? view : null;
   const title = openingsTitle(view);
   return (
@@ -31,9 +31,7 @@ export function OpeningsTile() {
       }}
       full={day === null ? null : <OpeningsFull openingDay={day} />}
     >
-      <ReadFace state={state}>
-        {(response) => <OpeningsFace view={openingsView(response)} />}
-      </ReadFace>
+      <ReadFace state={state}>{(opened) => <OpeningsFace view={opened} />}</ReadFace>
     </BoardTile>
   );
 }

@@ -8,11 +8,11 @@ import { formatCount } from '@/shared/lib/number-format';
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
+import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useTodayWinners } from '../hooks/use-today-winners';
 import { todayWinnersView, type TodayWinnersView } from '../utils/present-today-winners';
-import { RankBar, RankLines } from './rank-bar';
-import { EmptyRank } from './rank-face';
+import { GhostRankBars, RankBar, RankLines } from './rank-bar';
 
 export function TodayWinnersTile() {
   const state = useTodayWinners();
@@ -28,7 +28,14 @@ export function TodayWinnersTile() {
 function TodayWinnersFace({ view }: { readonly view: TodayWinnersView }) {
   switch (view.kind) {
     case 'no-results':
-      return <EmptyRank>개찰이 끝나면 나와요</EmptyRank>;
+      return (
+        <>
+          <EmptyFace>개찰이 끝나면 나와요</EmptyFace>
+          <TileFigure>
+            <GhostRankBars />
+          </TileFigure>
+        </>
+      );
     case 'ranked':
       return (
         <>

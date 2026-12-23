@@ -72,11 +72,11 @@ describe('낙찰 1위 업체 칸', () => {
     expect(view.rows).toHaveLength(1);
   });
 
-  test('사업장이 없는 계정과 낙찰 기록이 없는 계정을 나눈다', () => {
-    expect(rankView(ranking({}), nameOf).kind).toBe('no-business');
+  test('사업장이 없거나 낙찰 기록이 없으면 내 순위가 없다', () => {
+    expect(rankView(ranking({}), nameOf).kind).toBe('unranked');
     const businesses = [
       { businessId: '1', rank: null, auctionCount: 0 }
     ] as unknown as MyWinnerRankingV1Response['businesses'];
-    expect(rankView(ranking({ businesses }), nameOf).kind).toBe('no-entries');
+    expect(rankView(ranking({ businesses }), nameOf).kind).toBe('unranked');
   });
 });

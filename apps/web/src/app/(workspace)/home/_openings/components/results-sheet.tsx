@@ -4,7 +4,6 @@
 import Link from 'next/link';
 
 import type { RecentResultsRead } from '@/api/intake';
-import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
 import { Icons } from '@/shared/ui/icons';
@@ -16,10 +15,8 @@ import { SidoSelect } from '@/app/(workspace)/home/_components/sido-select';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useRecentResults } from '../hooks/use-recent-results';
 import type { SidoCount } from '../utils/present-openings';
-import { resultKey, type ResultWire } from '../utils/present-results';
+import { resultKey, resultsTitle, type ResultWire } from '../utils/present-results';
 import { ResultRow } from './result-row';
-
-type ResultsState = ReadState<RecentResultsRead>;
 
 const renderResult = (result: ResultWire) => <ResultRow result={result} />;
 
@@ -35,7 +32,7 @@ export function ResultsSheet({
   const state = useRecentResults(picked?.id ?? null);
   return (
     <TileSheet
-      title={resultsTitle(state, sidos)}
+      title={resultsTitle(state.kind === 'ready' ? state.value : null, sidos)}
       description={
         <>
           <CollectedLine lane='results' />
@@ -62,15 +59,7 @@ export function ResultsSheet({
   );
 }
 
-/** 지역과 건수는 지금 보이는 줄이 걸린 것이다. 지역을 바꾸는 동안에는 앞 제목과 앞 줄이 함께 남는다. */
-function resultsTitle(state: ResultsState, sidos: readonly SidoCount[]): string {
-  if (state.kind !== 'ready' || state.value.asked.sido === null) return '방금 나온 결과';
-  const { asked, recent } = state.value;
-  const name = sidos.find(({ id }) => id === asked.sido)?.name ?? '고른 지역';
-  return `${name} 개찰 결과 ${formatCount(recent.total)}`;
-}
-
-function ResultList({ state }: { readonly state: ResultsState }) {
+function ResultList({ state }: { readonly state: ReadState<RecentResultsRead> }) {
   switch (state.kind) {
     case 'pending':
       return <FeedRowsSkeleton />;
@@ -83,6 +72,7 @@ function ResultList({ state }: { readonly state: ResultsState }) {
           label='오늘 나온 결과'
           scope={state.value.asked.sido ?? '전국'}
           rows={state.value.recent.rows}
+          asOf={state.value.meta.asOf}
           total={state.value.recent.total}
           refreshing={state.refreshing}
           rowKey={resultKey}

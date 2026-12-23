@@ -31,7 +31,7 @@ export async function getIntakeOpeningsFromServer(): Promise<IntakeOpeningsV1Res
   return await getIntakeOpeningsWith(privateServerRequest);
 }
 
-export async function listNewNoticesFromServer(): Promise<RecentNoticesRead> {
+export async function listRecentNoticesFromServer(): Promise<RecentNoticesRead> {
   return await listRecentNoticesWith(privateServerRequest, ALL_NOTICES);
 }
 

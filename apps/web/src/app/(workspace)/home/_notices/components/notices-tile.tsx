@@ -6,14 +6,14 @@ import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
-import { useNewNotices, usePrepareItemCounts } from '../hooks/use-new-notices';
+import { usePrepareItemCounts, useRecentNotices } from '../hooks/use-recent-notices';
 import { NoticesFace } from './notices-face';
 
 const TITLE = '오늘 올라온 공고';
 const NoticesFull = lazyFull(() => import('./notices-full'));
 
 export function NoticesTile() {
-  const state = useNewNotices();
+  const state = useRecentNotices();
   const prepareItemCounts = usePrepareItemCounts();
   const total = state.kind === 'ready' ? state.value.recent.total : 0;
   return (

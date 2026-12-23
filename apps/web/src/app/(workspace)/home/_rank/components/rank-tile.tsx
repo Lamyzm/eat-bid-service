@@ -23,8 +23,7 @@ export function RankTile() {
   if (state.kind !== 'ready') return <MyRankTile state={state} />;
   const view = rankView(state.value, nameOf);
   switch (view.kind) {
-    case 'no-business':
-    case 'no-entries':
+    case 'unranked':
       return <TodayWinnersTile />;
     case 'ranked':
       return <MyRankTile state={{ ...state, value: view }} />;

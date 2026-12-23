@@ -6,7 +6,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-import { LiveList, presentIntakeHeader } from '@/capabilities/live-intake';
+import { arrivedSentence, LiveList, queuedText } from '@/capabilities/live-intake';
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
@@ -14,10 +14,8 @@ import { Icons } from '@/shared/ui/icons';
 
 import { useHeldRows } from '../_hooks/use-held-rows';
 import { useIntakeMarks } from '../_hooks/use-intake-marks';
-import type { IntakeLane } from '../_utils/intake-mark';
+import { LANE_NOUN, type IntakeLane } from '../_utils/intake-mark';
 import './feed.css';
-
-const NOUN = { notices: '공고', results: '결과' } as const;
 
 interface FeedListProps<Row> {
   readonly lane: IntakeLane;
@@ -25,6 +23,8 @@ interface FeedListProps<Row> {
   /** 이 줄들이 걸린 조건이다. 바뀌면 새 목록으로 보고 맨 위부터 보인다. */
   readonly scope: string;
   readonly rows: readonly Row[];
+  /** 서버가 이 줄들을 읽은 시각이다. */
+  readonly asOf: string;
   /** 조건을 통과한 전체 수다. 줄보다 많으면 어디까지 보이는지 말한다. */
   readonly total: number;
   /** 조건을 바꿔 새 줄을 받는 중이다. */
@@ -40,6 +40,7 @@ export function FeedList<Row>({
   label,
   scope,
   rows,
+  asOf,
   total,
   refreshing,
   rowKey,
@@ -47,21 +48,9 @@ export function FeedList<Row>({
   empty
 }: FeedListProps<Row>) {
   const marks = useIntakeMarks();
-  const { held, onReadingChange, showWaiting } = useHeldRows({ scope, rows }, rowKey);
-  const { arrived, arrivedKey, waiting } = presentIntakeHeader({
-    noun: NOUN[lane],
-    lane,
-    status: marks,
-    showCollecting: false,
-    batch:
-      held.flash === null || marks === null
-        ? null
-        : { id: held.flash.id, count: held.flash.keys.length, asOf: marks.asOf },
-    queued: held.waiting,
-    outside: 0,
-    reload: false,
-    paused: false
-  });
+  const { held, onReadingChange, showWaiting } = useHeldRows({ scope, rows, asOf }, rowKey);
+  const { flash } = held;
+  const noun = LANE_NOUN[lane];
   return (
     <div
       data-slot='feed'
@@ -69,14 +58,18 @@ export function FeedList<Row>({
       aria-busy={refreshing}
       className={cn('transition-opacity', refreshing && 'opacity-60')}
     >
-      <p key={arrivedKey} role='status' className='sr-only'>
-        {arrived}
+      <p key={flash?.id} role='status' className='sr-only'>
+        {arrivedSentence(
+          noun,
+          flash === null ? null : { id: flash.id, count: flash.keys.length, asOf: flash.asOf },
+          marks?.asOf ?? null
+        )}
       </p>
-      {waiting.kind === 'queued' ? (
+      {held.waiting > 0 ? (
         <div className='sticky top-2 z-10 flex h-0 justify-center'>
           <Button variant='default' size='md' onClick={showWaiting} className='shadow-md'>
             <Icons.chevronUp aria-hidden />
-            {waiting.text}
+            {queuedText(noun, held.waiting)}
           </Button>
         </div>
       ) : null}
@@ -89,7 +82,7 @@ export function FeedList<Row>({
             rowKey={rowKey}
             renderRow={renderRow}
             label={label}
-            flash={held.flash}
+            flash={flash}
             focus={held.focus}
             onReadingChange={onReadingChange}
           />

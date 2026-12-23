@@ -47,6 +47,16 @@ export function noticesTitle({ asked, recent }: RecentNoticesRead): string {
   return `${name} 공고 ${formatCount(recent.total)}`;
 }
 
+/** 지역 고르기의 선택지다. 오늘 새 공고가 있는 시도만, 서버가 준 차례(많은 곳부터)로 둔다. */
+export function sidoOptions({
+  bySido
+}: RecentNoticesRead): readonly { readonly id: string; readonly name: string }[] {
+  return bySido.sidos.map(({ sido }) => ({
+    id: sido.codeValueId,
+    name: sido.label ?? '지역 모름'
+  }));
+}
+
 /** 오늘 새 공고가 없을 때의 글이다. 어제도 올라왔으면 오늘만 아직 없는 것이고, 그보다 오래됐으면 언제부터 없는지 말한다. */
 export function noNewNoticeText({ recent, meta }: RecentNoticesRead): string {
   const today = kstDayOf(meta.asOf);

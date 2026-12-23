@@ -4,17 +4,26 @@
  */
 import type { ReactNode, SVGProps } from 'react';
 
+import { cn } from '@/shared/lib/cn';
+
 import { SIDO_MAP_SIZE } from '../utils/sido-map-size';
+import './sido-map.css';
 import sheet from './sido-shapes.svg';
 
 const SHEET_URL = (sheet as { readonly src: string }).src;
 
+/** 시도 사이 선과 처음 크기는 이 판이 갖는다(`sido-map.css`). 크기를 바꾸는 화면은 `.sido-map`을 고른다. */
 export function SidoCanvas({
   children,
+  className,
   ...props
 }: { readonly children: ReactNode } & Omit<SVGProps<SVGSVGElement>, 'viewBox'>) {
   return (
-    <svg viewBox={`0 0 ${SIDO_MAP_SIZE.width} ${SIDO_MAP_SIZE.height}`} {...props}>
+    <svg
+      viewBox={`0 0 ${SIDO_MAP_SIZE.width} ${SIDO_MAP_SIZE.height}`}
+      className={cn('sido-map', className)}
+      {...props}
+    >
       {children}
     </svg>
   );

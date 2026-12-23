@@ -3,22 +3,14 @@
 
 import { useState } from 'react';
 
-import { withJosa } from '@/shared/lib/josa';
 import { formatCount } from '@/shared/lib/number-format';
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
-import type { OpeningDay } from '../utils/present-openings';
+import { mapHint, type OpeningDay } from '../utils/present-openings';
 import { ResultsSheet } from './results-sheet';
 import { SidoCountsSheet } from './sido-counts-sheet';
 import { SidoPicker } from './sido-picker';
 import { TopSidos } from './top-sidos';
-
-function hintOf({ today }: OpeningDay, picked: string | null): string {
-  if (!today) return '지역별 개찰 예정 공고 수예요';
-  return picked === null
-    ? '지역을 누르면 그 지역 결과만 나와요'
-    : `${withJosa(picked, '을/를')} 다시 누르면 전국 결과가 나와요`;
-}
 
 export default function OpeningsFull({ openingDay }: { readonly openingDay: OpeningDay }) {
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -27,7 +19,7 @@ export default function OpeningsFull({ openingDay }: { readonly openingDay: Open
   const picked = sidos.find(({ id }) => id === pickedId) ?? null;
   return (
     <TileFull>
-      <TileSide description={hintOf(openingDay, picked?.name ?? null)}>
+      <TileSide description={mapHint(openingDay, picked?.name ?? null)}>
         <div data-slot='openings-map'>
           <div data-slot='openings-map-row'>
             <TopSidos sidos={sidos} />

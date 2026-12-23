@@ -106,3 +106,14 @@ export function noticesRead(
     meta: { asOf: AS_OF, lineage } as RecentNoticesRead['meta']
   };
 }
+
+export function resultsRead(
+  recent: Partial<RecentResultsRead['recent']> = {},
+  sido: string | null = null
+): RecentResultsRead {
+  return {
+    asked: { sido },
+    recent: { total: 0, rows: [], ...recent },
+    meta: { asOf: AS_OF, lineage } as RecentResultsRead['meta']
+  };
+}

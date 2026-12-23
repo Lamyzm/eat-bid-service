@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { resultWire } from '@/app/(workspace)/home/__fixtures__/national';
-import { awardedText, resultDetails } from './present-results';
+import { resultsRead, resultWire } from '@/app/(workspace)/home/__fixtures__/national';
+import { awardedText, resultDetails, resultsTitle } from './present-results';
 
 describe('방금 나온 결과 한 줄', () => {
   test('낙찰률은 소수 셋째 자리까지, 개찰 시각은 한국 시각으로 쓴다', () => {
@@ -18,5 +18,15 @@ describe('방금 나온 결과 한 줄', () => {
     });
     expect(awardedText(unseen)).toBe('낙찰률 모름');
     expect(resultDetails(unseen)).toEqual(['지역 모름']);
+  });
+});
+
+describe('방금 나온 결과의 제목', () => {
+  const sidos = [{ id: '48', name: '경남' }];
+
+  test('지역을 고르면 그 지역 이름과 건수를 말하고, 고르지 않았거나 아직 못 읽었으면 방금 나온 결과다', () => {
+    expect(resultsTitle(resultsRead({ total: 88 }, '48'), sidos)).toBe('경남 개찰 결과 88건');
+    expect(resultsTitle(resultsRead({ total: 1204 }, null), sidos)).toBe('방금 나온 결과');
+    expect(resultsTitle(null, sidos)).toBe('방금 나온 결과');
   });
 });

@@ -5,6 +5,7 @@
 import type { IntakeOpeningsV1Response } from '@/api/intake';
 
 import { comingDayName, kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
+import { withJosa } from '@/shared/lib/josa';
 
 /** 칠 단계다. 5가 가장 짙다. */
 export type FillStep = 1 | 2 | 3 | 4 | 5;
@@ -71,4 +72,12 @@ export function openingsView(response: IntakeOpeningsV1Response): OpeningsView {
 /** 칸 제목이다. 읽는 동안과 개찰이 없는 때는 오늘로 부른다. */
 export function openingsTitle(view: OpeningsView | null): string {
   return `${view?.kind === 'day' ? view.dayName : '오늘'} 전국 개찰`;
+}
+
+/** 펼친 지도의 안내다. 지역을 고르면 누르는 일이 달라져 글도 바뀐다. `picked`는 고른 지역 이름이다. */
+export function mapHint({ today }: OpeningDay, picked: string | null): string {
+  if (!today) return '지역별 개찰 예정 공고 수예요';
+  return picked === null
+    ? '지역을 누르면 그 지역 결과만 나와요'
+    : `${withJosa(picked, '을/를')} 다시 누르면 전국 결과가 나와요`;
 }

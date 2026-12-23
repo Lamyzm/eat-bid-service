@@ -18,7 +18,6 @@ export type {
 export { intakeQueryKeys } from './queries';
 export {
   ALL_NOTICES,
-  type IntakeTodayItem,
   type NoticeItemFilter,
   type RecentNoticesInput,
   type RecentNoticesRead,
