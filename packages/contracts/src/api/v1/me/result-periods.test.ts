@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { operationBudgets } from "../../../operations/operation-budgets";
 import { publicHttpOperationRegistry } from "../../registry";
 import { myResultPeriodsQuerySchema, myResultPeriodsV1Operations } from "./result-periods.operations";
+import { maxResultPoints, myResultPeriodsV1ResponseSchema, resultNearMissWithinPp } from "./result-periods.response";
 
 const periods = myResultPeriodsV1Operations.getMyResultPeriods;
 const parse = (query: unknown) => periods.querySchema.safeParse(query);
@@ -57,5 +58,54 @@ describe("결과 기간 집계 operation 계약", () => {
     expect(parse({ fromMonth: "2016-01", daysOfMonth: "2017-05" }).success).toBe(false);
     expect(parse({ daysOfMonth: "2026-11-01" }).success).toBe(false);
     expect(periods.buildPath({ path: undefined, query: { daysOfMonth: "2026-11" } })).toBe("/api/v1/me/result-periods?daysOfMonth=2026-11");
+  });
+
+  test("덧붙일 칸은 include로 고르고 점의 방식 값은 점과 함께만 고른다(#1244)", () => {
+    expect(parse({ include: "won-amount" })).toMatchObject({ success: true, data: { include: ["won-amount"] } });
+    expect(parse({ include: ["won-amount", "near-miss"] }).success).toBe(true);
+    expect(parse({ include: ["points", "point-methods"] }).success).toBe(true);
+    const orphan = myResultPeriodsQuerySchema.safeParse({ include: "point-methods" });
+    expect(orphan.success).toBe(false);
+    expect(orphan.error?.issues.map((issue) => issue.path.join("."))).toEqual(["include"]);
+    expect(parse({ include: "replay" }).success).toBe(false);
+    expect(periods.buildPath({ path: undefined, query: { include: ["won-amount", "near-miss"] } }))
+      .toBe("/api/v1/me/result-periods?include=won-amount&include=near-miss");
+  });
+
+  test("덧붙인 칸은 optional이고 놓친 공고의 기준과 점 한도를 계약이 갖는다(#1244)", () => {
+    const figures = { entered: 3, won: 1, aboveFloor: 1, belowFloor: 1, failed: 0, unknown: 0, rosterPending: 0, replay: { kind: "none" } };
+    const span = { fromMonth: "2026-11", throughMonth: "2026-11" };
+    const meta = { asOf: "2026-12-03T03:00:00Z", calculationVersion: "periods-2", roundSummaryBuildId: "601", replayBuild: null };
+    const base = {
+      ...span, months: [{ month: "2026-11", figures }], years: [{ ...span, figures }], total: { ...span, figures },
+      reports: [{ month: "2026-11", report: { kind: "not-issued" } }], businesses: [], meta,
+    };
+    expect(myResultPeriodsV1ResponseSchema.parse(base)).toEqual(base);
+    const withAmount = { ...figures, wonAmount: { amount: "900000.00", currency: "KRW" } };
+    const closest = {
+      auctionId: "8001", openedAt: "2026-11-10T02:00:00Z", organization: { organizationId: "41", label: "다래초등학교" },
+      gap: { value: "0.0420", unit: "percentage-points" },
+    };
+    const rate = (value: string) => ({ value, unit: "percentage-points" });
+    const full = {
+      ...base,
+      months: [{ month: "2026-11", figures: withAmount }],
+      nearMiss: { months: [{ month: "2026-11", within: 1, closest }], years: [{ ...span, within: 1, closest }], total: { ...span, within: 1, closest } },
+      points: {
+        total: 1,
+        rows: [{
+          auctionId: "8001", openedAt: "2026-11-10T02:00:00Z", result: "above-floor", floor: rate("88.1000"), winning: rate("89.2000"),
+          own: rate("89.2420"), near: true,
+          mine: [{
+            businessId: "3", rate: rate("89.2420"), result: "above-floor",
+            methods: { selected: { rate: rate("89.1000"), won: true, belowFloor: false }, k2: null, b0: null, v6: null },
+          }],
+        }],
+      },
+    };
+    expect(myResultPeriodsV1ResponseSchema.parse(full)).toEqual(full);
+    expect(myResultPeriodsV1ResponseSchema.safeParse({ ...full, nearMiss: { ...full.nearMiss, total: { ...span, within: 1 } } }).success).toBe(false);
+    expect(resultNearMissWithinPp).toBe("0.1000");
+    expect(maxResultPoints).toBe(3000);
   });
 });

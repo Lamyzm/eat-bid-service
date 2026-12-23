@@ -120,6 +120,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/readiness",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
+      // 결과 화면의 공고 단위 목록이다(#1244). 계정 장부는 한 줄이 공고 × 사업장이라 공고 단위 거름·건수를 따로 낸다.
+      "/api/v1/me/result-auctions",
       "/api/v1/me/result-periods",
       // 홈의 '결과가 새로 나옴'을 가리는 '확인함' 커서를 앞으로 옮기는 command다(ADR 0129 결정 2).
       "/api/v1/me/result-seen-cursor",
@@ -294,6 +296,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
+        "listMyResultAuctions",
         "listNationalAwardPoints",
         "listOpenAuctions",
         "listOperatorCustomerChanges",

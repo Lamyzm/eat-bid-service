@@ -9,7 +9,21 @@ import { createOperationRegistry, defineOperation } from "../../operation";
 import { bidBoardBusinessFilterSchema } from "./bid-board-conditions.query";
 import { myResultPeriodsV1ResponseSchema, resultPeriodsFirstMonth } from "./result-periods.response";
 
-type ResultPeriodsRangeQuery = { fromMonth?: string; throughMonth?: string; daysOfMonth?: string };
+/**
+ * 기간 집계에 덧붙일 칸이다(#1244). 옛 web이 모르는 key를 받으면 strict parse에서 깨지므로 보낸 요청에만 싣는다. 한 값도 배열로 편다.
+ * - `won-amount` figures마다 낙찰 금액 합(`wonAmount`). 결과 `그달 낙찰` 사업장별 표.
+ * - `near-miss` 달·해·구간마다 아깝게 놓친 공고 수와 가장 가까운 공고(`nearMiss`). 결과 `아깝게 놓친 공고` 칸.
+ * - `points` 센 구간의 공고 점(`points`). 같은 칸의 점 그림이고, 고른 기간으로 따로 부른다.
+ * - `point-methods` 점의 사업장마다 방식 넷의 값(`points.rows[].mine[].methods`). 재생 값을 방식마다 고르므로 칸을 펼칠 때만 보낸다.
+ *   `points`와 함께만 보낸다(400).
+ */
+export const MY_RESULT_PERIODS_INCLUDES = ["won-amount", "near-miss", "points", "point-methods"] as const;
+export const myResultPeriodsIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(MY_RESULT_PERIODS_INCLUDES)).min(1).max(MY_RESULT_PERIODS_INCLUDES.length),
+);
+
+type ResultPeriodsRangeQuery = { fromMonth?: string; throughMonth?: string; daysOfMonth?: string; include?: readonly string[] };
 
 /**
  * 두 끝을 함께 보내면 시간순이어야 하고, 구간 전체가 기록 첫 달보다 앞이면 셀 달이 없다 — 둘 다 화면의 결함이라 400으로 알린다. 이번 달보다
@@ -22,6 +36,10 @@ function resultPeriodsRangeRule<Query extends ResultPeriodsRangeQuery>(ctx: z.co
     ctx.issues.push({ code: "custom", message: "기간은 시간순이어야 합니다.", input: ctx.value, path: ["throughMonth"] });
   } else if (throughMonth !== undefined && throughMonth < resultPeriodsFirstMonth) {
     ctx.issues.push({ code: "custom", message: `결과 기록은 ${resultPeriodsFirstMonth}부터입니다.`, input: ctx.value, path: ["throughMonth"] });
+  }
+  const include = ctx.value.include ?? [];
+  if (include.includes("point-methods") && !include.includes("points")) {
+    ctx.issues.push({ code: "custom", message: "점의 방식 값은 점과 함께 고릅니다.", input: ctx.value, path: ["include"] });
   }
   if (daysOfMonth === undefined) return;
   // 날짜별 숫자는 센 구간의 줄에서 낸다. 구간 밖이나 기록 첫 달 앞의 달을 고르면 줄이 없어 0건으로 보이므로 화면의 결함으로 알린다.
@@ -43,6 +61,8 @@ function resultPeriodsRangeRule<Query extends ResultPeriodsRangeQuery>(ctx: z.co
  * - `daysOfMonth`: 고른 달 하나의 날짜별 숫자를 함께 받는 opt-in이다. 센 구간 안의 달이어야 하고(400), 보내지 않으면 응답에 key가 없다. 홈
  *   `이번 달 낙찰` 칸의 날짜 머리를 지난달로 넘길 때 쓴다(PDR-0038 결정 9) — 홈과 같은 셈이라 같은 날이면 같은 숫자다.
  *
+ * - `include`: 덧붙일 칸이다(`MY_RESULT_PERIODS_INCLUDES`). 보내지 않으면 응답에 key가 없다.
+ *
  * 구간을 둔 까닭(#1223): 구간 없이 세면 2017년 12월부터 사업장마다 모든 회차를 읽는다. 결과 첫 화면은 고른 해만 읽고, 연도 목록과 전체 기간은
  * 사용자가 기간 단추에서 고를 때 구간 없이 읽는다 — 그래야 첫 접속 본문(ADR 0129 결정 7, 3초)에 9년 창 읽기가 들지 않는다.
  */
@@ -51,6 +71,7 @@ export const myResultPeriodsQuerySchema = z.strictObject({
   fromMonth: kstMonthTextSchema.optional(),
   throughMonth: kstMonthTextSchema.optional(),
   daysOfMonth: kstMonthTextSchema.optional(),
+  include: myResultPeriodsIncludeSchema.optional(),
 }).check(resultPeriodsRangeRule).meta({ id: "MyResultPeriodsQuery" });
 
 /**
@@ -73,7 +94,7 @@ export const myResultPeriodsV1Operations = {
       200: { description: "기간 집계 조회 성공", schema: myResultPeriodsV1ResponseSchema },
     },
     problemResponses: {
-      400: { description: "query가 유효하지 않음(시간순이 아니거나 기록 첫 달보다 앞에서 끝나는 달 구간, 구간 밖 날짜별 달 포함)", schema: problemDetailsSchema },
+      400: { description: "query가 유효하지 않음(시간순이 아니거나 기록 첫 달보다 앞에서 끝나는 달 구간, 구간 밖 날짜별 달, 점 없이 고른 점의 방식 값 포함)", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
       403: { description: "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료", schema: problemDetailsSchema },
       500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },

@@ -215,4 +215,23 @@ describe("값 방식 집계 getMyValueMethodWins", () => {
       .toEqual({ compared: 0, won: 0, wonAmount: { amount: "0.00", currency: "KRW" }, replayWon: 0, replayAmount: { amount: "0.00", currency: "KRW" }, missed: 0, replayWonMissed: 0, replayAmountMissed: { amount: "0.00", currency: "KRW" } });
     expect(response.basis).toMatchObject({ roundSummaryBuildId: "601", replayBuild: { buildId: "7001" } });
   });
+
+  test("사업장마다 숫자는 그 사업장만 고른 숫자와 같고 해마다 숫자는 구간을 해로 나눈다(#1244)", async () => {
+    const record = await recordOf({ include: { businesses: true, years: true } });
+    const only = await recordOf({ businessIds: [3n] });
+    const business3 = record.businesses?.find((row) => row.registeredBusinessId === 3n);
+    for (const method of only.methods) {
+      expect(business3?.methods.find((row) => row.method === method.method))
+        .toEqual({ method: method.method, compared: method.comparison?.compared ?? 0, replayWon: method.comparison?.replayWon ?? 0 });
+    }
+    // 사업장 5(업체 7702)는 재생 성적이 없어 방식마다 0건이다.
+    expect(record.businesses?.find((row) => row.registeredBusinessId === 5n)?.methods.every((row) => row.compared === 0)).toBe(true);
+    const k2 = record.methods.find((row) => row.method === "k2");
+    expect(k2?.years?.map((year) => `${year.fromMonth}~${year.throughMonth}`)).toEqual(["2026-01~2026-12"]);
+    expect(k2?.years?.[0]?.comparison).toEqual(k2?.comparison ?? null);
+
+    const response = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record));
+    expect(response.businesses?.map((row) => row.businessId)).toEqual(["3", "5"]);
+    expect("businesses" in myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(only))).toBe(false);
+  });
 });

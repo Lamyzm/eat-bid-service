@@ -30,7 +30,8 @@ import {
   type MyHomeSituationRecord,
 } from "./my-home-sections";
 import type { MyResultTallyReader } from "./my-result-tallies";
-import type { ResultReplayComparison, ResultSpan } from "./result-period-tally";
+import { replayComparisonOf, type ResultReplayComparison } from "./replay-comparison";
+import type { ResultSpan } from "./result-period-tally";
 
 /** 놓쳤지만 eatbid면 낙찰의 달 수다 — 이번 달까지 12달(PDR-0038 결정 1, 홈 칸의 달별 막대). 공개 계약 `myHomeReplayMonths`와 같다. */
 export const MY_HOME_REPLAY_MONTHS = 12;
@@ -163,9 +164,9 @@ export class GetMyHome {
       thisMonth: monthOf(rows, month),
       replayWins: {
         span: spans.replay,
-        comparison: tally.tallies.replayComparison(spans.replay),
+        comparison: replayComparisonOf(tally.tallies.auctions(spans.replay), "selected"),
         months: kstMonthsBetween(spans.replay.fromMonth, spans.replay.throughMonth)
-          .map((each) => ({ month: each, comparison: tally.tallies.replayComparison({ fromMonth: each, throughMonth: each }) })),
+          .map((each) => ({ month: each, comparison: replayComparisonOf(tally.tallies.auctions({ fromMonth: each, throughMonth: each }), "selected") })),
       },
       roundSummaryBuildId: tally.roundSummaryBuildId,
       // 숫자가 지표라 숫자의 build를 싣는다. 숫자 쪽이 재생 값을 물을 공고가 없어 build를 읽지 않았으면 줄 쪽 build다.

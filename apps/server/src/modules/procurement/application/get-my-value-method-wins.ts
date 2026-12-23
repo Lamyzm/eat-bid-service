@@ -1,6 +1,7 @@
 /**
  * @module 책임: 값 방식 집계 — 요청 계정의 고른 사업장들이 고른 달 구간에 넣은 공고를 방식(그 달 선정·K2·B0·V6)마다 견준 공고·실제 낙찰·그
- * 방식 값이었다면의 낙찰·금액과 달마다 숫자로 세고, 고른 방식의 놓친 공고 한 쪽을 장부 값으로 펴는 use case를 소유한다(PDR-0038 결정 9, #1241).
+ * 방식 값이었다면의 낙찰·금액과 달마다 숫자로 세고, 고른 방식의 놓친 공고 한 쪽을 장부 값으로 펴고, 사업장마다·해마다 숫자(opt-in, #1244)를 더하는
+ * use case를 소유한다(PDR-0038 결정 9, #1241).
  *
  * 방식을 고르는 일은 하지 않는다(값 모델 장부 사장님 결정 4). 놓친 공고의 방식은 어느 줄의 목록을 펼칠지일 뿐이다.
  */
@@ -16,8 +17,8 @@ import { RESULT_PERIODS_CALCULATION_VERSION, RESULT_PERIODS_FIRST_MONTH, trailin
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { readLedgerAuctions, type LedgerAuctionRecord } from "./my-ledger-auctions";
 import { resultWindow, spanThrough, type MyResultTallyReader } from "./my-result-tallies";
-import type { ResultReplayComparison, ResultSpan } from "./result-period-tally";
-import { comparisonsOf, replayComparisonOf, type ReplayPick } from "./replay-comparison";
+import { yearSpansOf, type ResultSpan } from "./result-period-tally";
+import { comparisonsOf, replayComparisonOf, type ReplayPick, type ResultReplayComparison } from "./replay-comparison";
 
 /** 방식 줄의 순서다 — 그 달 선정이 첫 줄이라 홈 기본 칸(`replayWins`)과 같은 숫자가 표 맨 위에 선다. 공개 계약 `VALUE_METHODS`와 같다. */
 export const VALUE_METHOD_PICKS: readonly ReplayPick[] = ["selected", "k2", "b0", "v6"];
@@ -47,7 +48,15 @@ export interface MyValueMethodWinsRecord {
     readonly method: ReplayPick;
     readonly comparison: ResultReplayComparison | null;
     readonly months: readonly { readonly month: KstMonth; readonly comparison: ResultReplayComparison | null }[];
+    /** `include=years`를 고르지 않았으면 없다. */
+    readonly years?: readonly (ResultSpan & { readonly comparison: ResultReplayComparison | null })[];
   }[];
+  /** `include=businesses`를 고르지 않았으면 null이다. 사업장 하나만 본 숫자라 사업장 × 공고 단위다. */
+  readonly businesses: readonly {
+    readonly registeredBusinessId: bigint;
+    readonly linked: boolean;
+    readonly methods: readonly { readonly method: ReplayPick; readonly compared: number; readonly replayWon: number }[];
+  }[] | null;
   /** 방식을 고르지 않았으면 null이다. */
   readonly missed: {
     readonly method: ReplayPick;
@@ -68,6 +77,8 @@ export interface GetMyValueMethodWinsInput {
   readonly missedMethod: ReplayPick | null;
   /** 앞 쪽 마지막 공고 id다. */
   readonly cursor: bigint | null;
+  /** 덧붙일 칸이다(#1244). 보내지 않으면 둘 다 거짓이다. */
+  readonly include?: { readonly businesses: boolean; readonly years: boolean };
 }
 
 /** 쪽 키의 공고가 놓친 공고 목록에 없다. 빈 쪽으로 위장하면 "끝"과 "목록이 바뀜"을 가르지 못하므로 400이다. */
@@ -109,10 +120,21 @@ export class GetMyValueMethodWins {
       method,
       comparison: replayComparisonOf(tally.tallies.auctions(span), method),
       months: shownMonths.map((month) => ({ month, comparison: replayComparisonOf(tally.tallies.auctions({ fromMonth: month, throughMonth: month }), method) })),
+      ...(input.include?.years === true
+        ? { years: yearSpansOf(span).map((year) => ({ ...year, comparison: replayComparisonOf(tally.tallies.auctions(year), method) })) }
+        : {}),
     }));
-    if (input.missedMethod === null) {
-      return { asOf, calculationVersion: VALUE_METHOD_CALCULATION_VERSION, span, methods, missed: null, roundSummaryBuildId: tally.roundSummaryBuildId, replayBuild: tally.replayBuild };
-    }
+    // 사업장 하나만 고른 칸에서 세므로 `businessId`를 그 사업장으로 부른 숫자와 같다.
+    const businesses = input.include?.businesses !== true ? null : tally.selected.map((business) => ({
+      registeredBusinessId: business.registeredBusinessId,
+      linked: business.supplierPartyId !== null,
+      methods: VALUE_METHOD_PICKS.map((method) => {
+        const comparison = replayComparisonOf(tally.tallies.auctions(span, [business.registeredBusinessId]), method);
+        return { method, compared: comparison?.compared ?? 0, replayWon: comparison?.replayWon ?? 0 };
+      }),
+    }));
+    const head = { asOf, calculationVersion: VALUE_METHOD_CALCULATION_VERSION, span, methods, businesses, roundSummaryBuildId: tally.roundSummaryBuildId, replayBuild: tally.replayBuild };
+    if (input.missedMethod === null) return { ...head, missed: null };
     // 놓친 공고는 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다 — 숫자의 `replayWonMissed`와 같은 공고다.
     const missed = [...comparisonsOf(tally.tallies.auctions(span), input.missedMethod)]
       .flatMap((comparison) => comparison.winner === undefined && comparison.replayWin !== null ? [{ ...comparison, replayWin: comparison.replayWin }] : [])
@@ -128,10 +150,7 @@ export class GetMyValueMethodWins {
     const byId = new Map(ledger.map((auction) => [auction.auctionAttemptId, auction]));
     const last = page.at(-1);
     return {
-      asOf,
-      calculationVersion: VALUE_METHOD_CALCULATION_VERSION,
-      span,
-      methods,
+      ...head,
       missed: {
         method: input.missedMethod,
         total: missed.length,
@@ -142,8 +161,6 @@ export class GetMyValueMethodWins {
         }),
         nextCursor: last !== undefined && start + page.length < missed.length ? last.auctionAttemptId : null,
       },
-      roundSummaryBuildId: tally.roundSummaryBuildId,
-      replayBuild: tally.replayBuild,
     };
   }
 }

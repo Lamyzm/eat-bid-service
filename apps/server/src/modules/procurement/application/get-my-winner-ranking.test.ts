@@ -119,7 +119,7 @@ function harness(options: { readonly businesses?: readonly RegisteredBusinessRec
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, { read: async () => ({ build: null, byParty: new Map() }) });
   const ranking = new GetMyWinnerRanking(snapshot, tallies, registered, ledgerRows, { findLabels: async (_snapshot, ids) => new Map(ids.map((id) => [id, LABELS.get(id) ?? null])) }, fixedClock(NOW));
-  return { ranking, reads, periods: new GetMyResultPeriods(snapshot, tallies, fixedClock(NOW)) };
+  return { ranking, reads, periods: new GetMyResultPeriods(snapshot, tallies, ledgerRows, fixedClock(NOW)) };
 }
 
 const input = (overrides: Partial<GetMyWinnerRankingInput> = {}): GetMyWinnerRankingInput => ({

@@ -8,13 +8,15 @@
  * 숫자는 공고 단위다(PDR-0038 결정 9). 사업장 둘이 같은 공고에 넣으면 넣은 공고는 1건이고 결과는 가장 좋은 사업장의 결과다. 사업장 하나만 고르면
  * 장부의 줄(공고 × 사업장)과 같은 숫자가 된다.
  */
-import type { Money } from "@eatbid/domain";
+import type { Money, Temporal } from "@eatbid/domain";
 
 import type { KstDate } from "../domain/kst-day";
 import { kstMonthsBetween, kstMonth, type KstMonth } from "../domain/kst-month";
+import { sumKrw } from "../domain/krw-sum";
 import type { SelectableValueModel } from "../domain/value-model-selection";
 import type { LedgerReplay } from "./auction-ledger-replay";
-import { replayComparisonOf } from "./replay-comparison";
+import type { LedgerOwnBid, LedgerValue } from "./auction-ledger-row";
+import { auctionResultOf } from "./auction-representative";
 import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
 
 /** 장부 줄 하나다. 결과 말과 다시 계산한 값은 결과 장부가 같은 줄에 내는 값 그대로다. */
@@ -38,6 +40,14 @@ export interface ResultTallyRow {
    * 없다.
    */
   readonly models?: ReadonlyMap<SelectableValueModel, LedgerReplay>;
+  /**
+   * 개찰 시각, 이 사업장의 투찰, 공고 하한과 낙찰 값이다(장부 줄과 같은 값). 결과 공고 목록·점 그림·아깝게 놓친 공고가 읽는다(#1244). 홈 줄처럼
+   * 숫자만 세는 셈은 싣지 않는다.
+   */
+  readonly openedAt?: Temporal.Instant;
+  readonly own?: LedgerOwnBid | null;
+  readonly floor?: LedgerValue | null;
+  readonly winning?: LedgerValue | null;
 }
 
 /**
@@ -48,7 +58,7 @@ export type ResultReplayFigures =
   | { readonly kind: "counted"; readonly compared: number; readonly won: number; readonly inSample: number }
   | { readonly kind: "none" };
 
-/** 한 기간의 숫자다. 여섯 결과 갈래의 합이 `entered`다. */
+/** 한 기간의 숫자다. 여섯 결과 갈래의 합이 `entered`다. `wonAmount`는 낙찰 금액을 물은 셈(`withAmount`)에만 있다. */
 export interface ResultFigures {
   readonly entered: number;
   readonly won: number;
@@ -58,26 +68,8 @@ export interface ResultFigures {
   readonly unknown: number;
   readonly rosterPending: number;
   readonly replay: ResultReplayFigures;
+  readonly wonAmount?: Money;
 }
-
-/** 견준 공고(다시 계산한 값이 있는 공고)에서 센 실제 낙찰과 eatbid 값이었다면의 낙찰이다. 공개 계약 `MyHomeReplayFigures`와 같은 뜻이다. */
-export interface ResultReplayComparison {
-  readonly compared: number;
-  readonly won: number;
-  readonly wonAmount: Money;
-  readonly replayWon: number;
-  readonly replayAmount: Money;
-  readonly missed: number;
-  readonly replayWonMissed: number;
-  readonly replayAmountMissed: Money;
-}
-
-/**
- * 공고 하나의 결과를 고르는 순서다. 낙찰 > 하한 위 > 하한미달이 세 결과이고, 셋이 없으면 유찰 > 명단 대기 > 결과 모름이다. 유찰은 공고의 사실이라
- * 사업장마다 같고, 명단 대기는 결과가 곧 올 공고라 결과 모름보다 앞에 둔다. 세 결과가 아닌 갈래는 넣은 공고에는 들지만 세 결과에는 들지 않는다 —
- * 그래서 `낙찰 + 하한 위 + 하한미달`이 넣은 공고와 다른 날을 화면이 그 갈래로 설명한다(PDR-0038 결정 9).
- */
-const RESULT_ORDER: readonly MyAuctionLedgerResult[] = ["won", "above-floor", "below-floor", "failed", "roster-pending", "unknown"];
 
 interface Tally {
   entered: number;
@@ -90,9 +82,11 @@ interface Tally {
   compared: number;
   replayWon: number;
   inSample: number;
+  /** 낙찰 금액을 물은 셈에서만 모은다. */
+  wonAmounts: Money[] | null;
 }
 
-const RESULT_FIELD: Readonly<Record<MyAuctionLedgerResult, keyof Tally>> = {
+const RESULT_FIELD: Readonly<Record<MyAuctionLedgerResult, Exclude<keyof Tally, "wonAmounts">>> = {
   won: "won",
   "above-floor": "aboveFloor",
   "below-floor": "belowFloor",
@@ -101,8 +95,8 @@ const RESULT_FIELD: Readonly<Record<MyAuctionLedgerResult, keyof Tally>> = {
   "roster-pending": "rosterPending",
 };
 
-function emptyTally(): Tally {
-  return { entered: 0, won: 0, aboveFloor: 0, belowFloor: 0, failed: 0, unknown: 0, rosterPending: 0, compared: 0, replayWon: 0, inSample: 0 };
+function emptyTally(withAmount = false): Tally {
+  return { entered: 0, won: 0, aboveFloor: 0, belowFloor: 0, failed: 0, unknown: 0, rosterPending: 0, compared: 0, replayWon: 0, inSample: 0, wonAmounts: withAmount ? [] : null };
 }
 
 function figuresOf(tally: Tally): ResultFigures {
@@ -117,11 +111,15 @@ function figuresOf(tally: Tally): ResultFigures {
     replay: tally.compared === 0
       ? { kind: "none" }
       : { kind: "counted", compared: tally.compared, won: tally.replayWon, inSample: tally.inSample },
+    ...(tally.wonAmounts === null ? {} : { wonAmount: sumKrw(tally.wonAmounts) }),
   };
 }
 
 /** 칸에 담긴 줄 하나다. 공고·달은 칸의 열쇠다. */
-export type ResultTallyEntry = Pick<ResultTallyRow, "day" | "registeredBusinessId" | "result" | "replay" | "wonAmount" | "winnerPartyId" | "models">;
+export type ResultTallyEntry = Pick<
+  ResultTallyRow,
+  "day" | "registeredBusinessId" | "result" | "replay" | "wonAmount" | "winnerPartyId" | "models" | "openedAt" | "own" | "floor" | "winning"
+>;
 type Entry = ResultTallyEntry;
 
 /** 고른 기간·사업장의 공고 하나와 그 사업장들의 줄이다. */
@@ -139,17 +137,16 @@ export interface ResultAuctionWinner {
   readonly winnerPartyId: bigint | null;
 }
 
-/** 공고 하나의 결과다. 줄이 없으면 부르지 않는다. */
-function auctionResultOf(entries: readonly Pick<Entry, "result">[]): MyAuctionLedgerResult {
-  let best = RESULT_ORDER.length - 1;
-  for (const entry of entries) best = Math.min(best, RESULT_ORDER.indexOf(entry.result));
-  return RESULT_ORDER[best] ?? "unknown";
-}
-
-/** 공고 하나를 칸에 더한다. 다시 계산한 값은 사업장 줄 가운데 하나라도 값이 있으면 견준 공고이고, 하나라도 낙찰이면 낙찰이다. */
-function addAuction(tally: Tally, entries: readonly Pick<Entry, "result" | "replay">[]): void {
+/**
+ * 공고 하나를 칸에 더한다. 다시 계산한 값은 사업장 줄 가운데 하나라도 값이 있으면 견준 공고이고, 하나라도 낙찰이면 낙찰이다. 낙찰 금액은 낙찰한
+ * 사업장의 금액이고 모르면 수에만 든다(값 방식 집계 `wonAmount`와 같다).
+ */
+function addAuction(tally: Tally, entries: readonly Pick<Entry, "result" | "replay" | "wonAmount">[]): void {
   tally.entered += 1;
-  tally[RESULT_FIELD[auctionResultOf(entries)]] += 1;
+  const result = auctionResultOf(entries);
+  tally[RESULT_FIELD[result]] += 1;
+  const wonAmount = result === "won" ? entries.find((entry) => entry.result === "won")?.wonAmount ?? null : null;
+  if (tally.wonAmounts !== null && wonAmount !== null) tally.wonAmounts.push(wonAmount);
   // 실제 낙찰은 값과 상관없이 위에서 세었다. 값이 있는 공고만 비교 표본이다(PDR-0034 결정 3).
   const valued = entries.filter((entry) => entry.replay.state === "value");
   if (valued.length === 0) return;
@@ -162,7 +159,7 @@ function addAuction(tally: Tally, entries: readonly Pick<Entry, "result" | "repl
 export function figuresOfRows(
   rows: readonly Pick<ResultTallyRow, "auctionAttemptId" | "registeredBusinessId" | "result" | "replay" | "wonAmount">[],
 ): ResultFigures {
-  const byAuction = new Map<bigint, Pick<Entry, "result" | "replay">[]>();
+  const byAuction = new Map<bigint, Pick<Entry, "result" | "replay" | "wonAmount">[]>();
   for (const row of rows) byAuction.set(row.auctionAttemptId, [...byAuction.get(row.auctionAttemptId) ?? [], row]);
   const tally = emptyTally();
   for (const entries of byAuction.values()) addAuction(tally, entries);
@@ -192,6 +189,10 @@ export class ResultTallies {
       wonAmount: row.wonAmount,
       winnerPartyId: row.winnerPartyId ?? null,
       ...(row.models === undefined ? {} : { models: row.models }),
+      ...(row.openedAt === undefined ? {} : { openedAt: row.openedAt }),
+      ...(row.own === undefined ? {} : { own: row.own }),
+      ...(row.floor === undefined ? {} : { floor: row.floor }),
+      ...(row.winning === undefined ? {} : { winning: row.winning }),
     });
     byAuction.set(row.auctionAttemptId, entries);
     this.#cells.set(row.month, byAuction);
@@ -202,7 +203,10 @@ export class ResultTallies {
     for (const auction of this.auctions(span, businessIds)) yield auction.entries;
   }
 
-  /** 고른 기간·사업장의 공고와 그 줄이다(오래된 달부터). 칸을 다른 셈(eatbid 값 비교, `replay-comparison`)이 읽는 길이다. */
+  /**
+   * 고른 기간·사업장의 공고와 그 줄이다(오래된 달부터). 칸을 다른 셈(eatbid 값 비교 `replay-comparison`, 덧붙이는 칸 `result-period-extras`)이
+   * 읽는 길이다. 그 셈들이 이 모듈을 import하고 이 모듈은 그 셈을 import하지 않는다 — 한 방향이다.
+   */
   *auctions(span: ResultSpan, businessIds?: readonly bigint[]): Generator<ResultTallyAuction> {
     const wanted = businessIds === undefined ? null : new Set(businessIds);
     for (const month of kstMonthsBetween(span.fromMonth, span.throughMonth)) {
@@ -225,9 +229,9 @@ export class ResultTallies {
     }));
   }
 
-  /** 고른 기간·사업장의 공고 단위 숫자다. 줄이 없는 기간은 0건이고 다시 계산한 값은 `none`이다. */
-  figures(span: ResultSpan, businessIds?: readonly bigint[]): ResultFigures {
-    const tally = emptyTally();
+  /** 고른 기간·사업장의 공고 단위 숫자다. 줄이 없는 기간은 0건이고 다시 계산한 값은 `none`이다. `withAmount`면 낙찰 금액 합을 더한다. */
+  figures(span: ResultSpan, businessIds?: readonly bigint[], withAmount = false): ResultFigures {
+    const tally = emptyTally(withAmount);
     for (const entries of this.#auctions(span, businessIds)) addAuction(tally, entries);
     return figuresOf(tally);
   }
@@ -236,24 +240,16 @@ export class ResultTallies {
    * 고른 달의 날짜마다 공고 단위 숫자다. 넣은 공고가 있는 날만 오래된 날부터 싣는다 — 홈 `이번 달 낙찰` 칸의 날짜 머리와 같은 셈이라 지난달
    * 날짜를 골라도 같은 숫자다. 한 공고의 줄은 모두 같은 개찰 시각이라 날짜 하나에만 든다.
    */
-  daysOf(month: KstMonth, businessIds?: readonly bigint[]): { readonly day: KstDate; readonly figures: ResultFigures }[] {
+  daysOf(month: KstMonth, businessIds?: readonly bigint[], withAmount = false): { readonly day: KstDate; readonly figures: ResultFigures }[] {
     const byDay = new Map<KstDate, Tally>();
     for (const entries of this.#auctions({ fromMonth: month, throughMonth: month }, businessIds)) {
       const day = entries[0]?.day;
       if (day === undefined) continue;
-      const tally = byDay.get(day) ?? emptyTally();
+      const tally = byDay.get(day) ?? emptyTally(withAmount);
       addAuction(tally, entries);
       byDay.set(day, tally);
     }
     return [...byDay].sort(([left], [right]) => left.localeCompare(right)).map(([day, tally]) => ({ day, figures: figuresOf(tally) }));
-  }
-
-  /**
-   * 견준 공고에서 센 실제 낙찰과 eatbid 값이었다면의 낙찰이다(홈 `놓쳤지만 eatbid면 낙찰`). 견준 공고가 없으면 null이다 — 0건과 다르다.
-   * 셈 규칙은 `replay-comparison`이 소유한다. 방식을 주지 않으면 그 달 선정 값이다.
-   */
-  replayComparison(span: ResultSpan, businessIds?: readonly bigint[]): ResultReplayComparison | null {
-    return replayComparisonOf(this.auctions(span, businessIds), "selected");
   }
 }
 
@@ -279,11 +275,11 @@ export interface ResultPeriods {
 }
 
 /** 기록 구간의 달마다·해마다·전체 숫자다. 0건 달도 빠짐없이 싣는다 — 달 격자가 자료 없는 달을 막는 데 쓴다. */
-export function resultPeriodsOf(tallies: ResultTallies, span: ResultSpan, businessIds?: readonly bigint[]): ResultPeriods {
+export function resultPeriodsOf(tallies: ResultTallies, span: ResultSpan, businessIds?: readonly bigint[], withAmount = false): ResultPeriods {
   return {
     months: kstMonthsBetween(span.fromMonth, span.throughMonth)
-      .map((month) => ({ month, figures: tallies.figures({ fromMonth: month, throughMonth: month }, businessIds) })),
-    years: yearSpansOf(span).map((year) => ({ ...year, figures: tallies.figures(year, businessIds) })),
-    total: { ...span, figures: tallies.figures(span, businessIds) },
+      .map((month) => ({ month, figures: tallies.figures({ fromMonth: month, throughMonth: month }, businessIds, withAmount) })),
+    years: yearSpansOf(span).map((year) => ({ ...year, figures: tallies.figures(year, businessIds, withAmount) })),
+    total: { ...span, figures: tallies.figures(span, businessIds, withAmount) },
   };
 }
