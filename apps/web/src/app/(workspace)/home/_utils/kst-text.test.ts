@@ -14,7 +14,7 @@ import {
 const MINUTE = 60_000;
 
 describe('홈의 KST 날짜와 시각 글', () => {
-  test('UTC 자정 앞뒤에서도 한국 날짜와 요일을 쓴다', () => {
+  test('시각은 한국 시각으로, 날짜는 요일과 함께 쓴다', () => {
     expect(timeText('2026-11-22T15:05:00Z')).toBe('00:05');
     expect(dayTitle('2027-01-01')).toBe('1월 1일 금요일');
     expect(weekdayOf('2024-02-29')).toBe(4);

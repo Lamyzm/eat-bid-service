@@ -1,12 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  compareDecimals,
-  decimalDifference,
-  decimalScale,
-  scaledText,
-  sumAtScale
-} from './decimal-sum';
+import { compareDecimals, decimalScale, scaledText, sumAtScale } from './decimal-sum';
 
 describe('소수 문자열 합계', () => {
   test('가장 긴 소수 자릿수에 맞춰 정확히 더하고 천 단위로 끊는다', () => {
@@ -25,13 +19,6 @@ describe('소수 문자열 합계', () => {
 });
 
 describe('소수 문자열 견주기', () => {
-  test('차이는 긴 쪽 자릿수로 내고 작은 쪽에서 빼면 음수다', () => {
-    // Number로 빼면 0.19100000000000250이 된다.
-    expect(decimalDifference('89.6010', '89.41')).toBe('0.1910');
-    expect(decimalDifference('89.41', '89.6010')).toBe('-0.1910');
-    expect(decimalDifference('90', '90.0')).toBe('0.0');
-  });
-
   test('크기는 글자 차례가 아니라 값 차례다', () => {
     expect(['100.1', '90.25', '90.3', '9.99'].toSorted(compareDecimals)).toEqual([
       '9.99',

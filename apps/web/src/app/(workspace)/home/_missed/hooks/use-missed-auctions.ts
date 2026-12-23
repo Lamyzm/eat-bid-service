@@ -24,14 +24,14 @@ export interface MissedAuctions {
 }
 
 /** 칸의 숫자와 막대가 `eatbid 추천`의 것이라 목록도 같은 값의 것을 읽는다. */
-function useMissedQuery() {
+function useMissedOptions() {
   const { scope } = useHomeScope();
   const { picked } = usePickedBusinesses();
   return useMemo(() => myHomeQueries.methods(scope, picked, 'selected'), [picked, scope]);
 }
 
 export function useMissedAuctions(): ReadState<MissedAuctions> {
-  const query = useInfiniteQuery(useMissedQuery());
+  const query = useInfiniteQuery(useMissedOptions());
   const { data } = query;
   const read = useMemo(() => {
     const pages = (data?.pages ?? []).flatMap((page) =>
@@ -65,6 +65,6 @@ export function useMissedAuctions(): ReadState<MissedAuctions> {
 /** 칸에 손이 가면 미리 읽는다. */
 export function usePrepareMissedAuctions(): () => void {
   const client = useQueryClient();
-  const query = useMissedQuery();
-  return useCallback(() => void client.prefetchInfiniteQuery(query), [client, query]);
+  const options = useMissedOptions();
+  return useCallback(() => void client.prefetchInfiniteQuery(options), [client, options]);
 }

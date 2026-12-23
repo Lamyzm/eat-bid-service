@@ -63,7 +63,7 @@ export type {
   MyLedgerResultFilter
 } from './my-results';
 export type { MyBidObservationsInput } from './find-my-bid-observations';
-export type { MyHomeRead, MyValueMethodWinsRead, MyWinnerRankingRead } from './home';
+export type { MyHomeRead, MyWinnerRankingRead } from './home';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type {
