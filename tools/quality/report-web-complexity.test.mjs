@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isCodeFile, measure, parseArgs, rank, report, signalsOf, table } from "./report-web-complexity.mjs";
+import { measure, parseArgs, rank, report, signalsOf, table } from "./report-web-complexity.mjs";
+import { isCodeFile } from "./web-source-files.mjs";
 
 test("상태·effect·hook 호출을 세고 hook이 돌려주는 객체 칸 수를 잰다", () => {
   const source = [
@@ -59,7 +60,7 @@ test("신호는 단서 값에 닿은 칸이고 신호가 많은 파일이 위로
   assert.match(rendered, /\| `big\.ts` \| \*\*260\*\* \|/);
 });
 
-test("시험·fixture·선언 파일은 표에서 빠지고 인자는 -- 와 --ref·--top·--json을 읽는다", () => {
+test("시험·fixture·선언 파일은 표에서 빠지고 인자는 -- 와 --ref·--top·--json·--folders를 읽는다", () => {
   assert.equal(isCodeFile("apps/web/src/a.test.ts"), false);
   assert.equal(isCodeFile("apps/web/src/__fixtures__/a.ts"), false);
   assert.equal(isCodeFile("apps/web/src/types/x.d.ts"), false);
@@ -68,7 +69,9 @@ test("시험·fixture·선언 파일은 표에서 빠지고 인자는 -- 와 --r
     ref: "origin/main",
     top: 0,
     json: true,
+    folders: false,
     paths: ["x"],
   });
+  assert.equal(parseArgs(["--", "--folders"]).folders, true);
   assert.deepEqual(parseArgs([]).paths, ["apps/web/src"]);
 });

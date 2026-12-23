@@ -8,14 +8,13 @@
  *
  * 쓰는 법: pnpm report:web-complexity -- "apps/web/src/app/(admin)"
  *          옛 커밋과 견주기: pnpm report:web-complexity -- --ref origin/main "apps/web/src/app/(admin)"
- *          모두 보기 --top 0, 기계용 --json
+ *          일 폴더를 지우면 고칠 바깥 파일 표 --folders <경로>, 모두 보기 --top 0, 기계용 --json
  */
-import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { consumersTable, folderConsumers, foldersWithin } from "../architecture/web-boundaries/folder-consumers.mjs";
 import { MAX_SOURCE_LINES, physicalLineCount } from "../architecture/web-boundaries/policy.mjs";
+import { readWebSources } from "./web-source-files.mjs";
 
 /**
  * 이 값에 닿으면 신호 하나. 금지선이 아니라 "여기부터 들여다본다"는 단서다. 삼항 2·boolean 4는 스킬의 냄새 표
@@ -32,11 +31,10 @@ export const HINTS = Object.freeze({
   booleanProps: 4,
 });
 
+const WEB_SOURCE = "apps/web/src";
 const STATE_HOOKS = new Set(["useState", "useReducer"]);
 const EFFECT_HOOKS = new Set(["useEffect", "useLayoutEffect"]);
 const SIZE_WAIVER = /@boundary-waiver\s+source-file-size\b/;
-const CODE_FILE = /\.(ts|tsx)$/;
-const SKIP_FILE = /(\.test\.|\.spec\.|\.d\.ts$|\/__fixtures__\/|\/e2e\/|\/test\/)/;
 
 const isComponentName = (name) => /^[A-Z]/.test(name);
 const isHookName = (name) => /^use[A-Z]/.test(name);
@@ -181,55 +179,23 @@ export function signalsOf(row) {
     .map(([key]) => key);
 }
 
-export const isCodeFile = (file) => CODE_FILE.test(file) && !SKIP_FILE.test(`/${file}`);
-
-function walkDirectory(directory, out) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const full = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== "node_modules" && entry.name !== ".next") walkDirectory(full, out);
-    } else out.push(full);
-  }
-  return out;
-}
-
-function readWorkingTree(targets) {
-  const files = [];
-  for (const target of targets) {
-    const all = statSync(target).isDirectory() ? walkDirectory(target, []) : [target];
-    for (const file of all) {
-      const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
-      if (isCodeFile(relative)) files.push([relative, readFileSync(file, "utf8")]);
-    }
-  }
-  return files;
-}
-
-/** 옛 커밋의 파일 — 셸 없이 git을 불러 괄호 든 route group 경로를 그대로 넘긴다 */
-function readAtRef(ref, targets) {
-  const listed = execFileSync("git", ["ls-tree", "-r", "--name-only", ref, "--", ...targets], { encoding: "utf8" });
-  return listed
-    .split("\n")
-    .filter((file) => file && isCodeFile(file))
-    .map((file) => [file, execFileSync("git", ["show", `${ref}:${file}`], { encoding: "utf8", maxBuffer: 1 << 26 })]);
-}
-
 /** 신호가 많은 차례, 같으면 긴 차례, 그다음 경로 차례(표가 실행마다 같게) */
 export function rank(rows) {
   return [...rows].sort((a, b) => b.signals.length - a.signals.length || b.lines - a.lines || a.path.localeCompare(b.path));
 }
 
 export function parseArgs(argv) {
-  const options = { ref: null, top: 30, json: false, paths: [] };
+  const options = { ref: null, top: 30, json: false, folders: false, paths: [] };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--") continue;
     if (arg === "--ref") options.ref = argv[++index];
     else if (arg === "--top") options.top = Number(argv[++index]);
     else if (arg === "--json") options.json = true;
+    else if (arg === "--folders") options.folders = true;
     else options.paths.push(arg);
   }
-  if (!options.paths.length) options.paths.push("apps/web/src");
+  if (!options.paths.length) options.paths.push(WEB_SOURCE);
   return options;
 }
 
@@ -263,17 +229,35 @@ export function report(files) {
   );
 }
 
+const titleOf = ({ ref, paths }) => `${ref ? `${ref}의 ` : ""}${paths.join(" · ")}`;
+
+/** 일 폴더 표. 바깥 파일을 찾으려면 경로를 좁혀도 Web 전체를 읽어야 한다. */
+function printFolders(options) {
+  const rows = foldersWithin(folderConsumers(readWebSources({ ref: options.ref, paths: [WEB_SOURCE] })), options.paths);
+  if (options.json) {
+    console.log(JSON.stringify(rows, null, 2));
+    return;
+  }
+  const many = rows.filter((row) => row.outside.length >= 3).length;
+  console.log(`${titleOf(options)} — 일 폴더 ${rows.length}개 · 조립 밖 파일 셋 이상이 쓰는 폴더 ${many}개`);
+  console.log("바깥 파일은 그 폴더를 지우면 고쳐야 할 파일이다. 조립(page·로더·화면 _components)이 쓰는 것은 정상이고, 조립 밖 파일이 많으면 폴더 경계를 의심한다.\n");
+  console.log(consumersTable(rows, options.top));
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
-  const files = options.ref ? readAtRef(options.ref, options.paths) : readWorkingTree(options.paths);
-  const rows = report(files);
+  if (options.folders) {
+    printFolders(options);
+    return;
+  }
+  const rows = report(readWebSources(options));
   if (options.json) {
     console.log(JSON.stringify(rows, null, 2));
     return;
   }
   const total = rows.reduce((sum, row) => sum + row.lines, 0);
   const flagged = rows.filter((row) => row.signals.length >= 2).length;
-  console.log(`${options.ref ? `${options.ref}의 ` : ""}${options.paths.join(" · ")} — 코드 파일 ${rows.length}개 · ${total}줄 · 신호 둘 이상 ${flagged}개`);
+  console.log(`${titleOf(options)} — 코드 파일 ${rows.length}개 · ${total}줄 · 신호 둘 이상 ${flagged}개`);
   console.log(
     `굵은 칸은 단서 값에 닿은 것(줄 ${HINTS.lines}·상태 ${HINTS.state}·effect ${HINTS.effects}·hook 호출 ${HINTS.hookCalls}·hook 반환 칸 ${HINTS.hookReturns}·삼항 ${HINTS.ternary}·props ${HINTS.props}·boolean ${HINTS.booleanProps}). 판정은 eatbid-component-design 스킬로 한다.\n`,
   );

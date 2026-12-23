@@ -2,6 +2,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { meaningful } from "./review-record.mjs";
+
 /** 장부 경로. 화면마다 확정 와이어·고해상도 링크와 상태를 한 줄씩 둔다. */
 export const LEDGER_PATH = "docs/product/design-sources.md";
 
@@ -25,11 +27,6 @@ const PC_WIDTH = /(?<!\d)1366(?!\d)/u;
 
 /** 사진이 어디 있는지 가리키는 말: 링크, 경로, 이미지 파일, PR에 붙인 이미지. */
 const PHOTO_LOCATION = /https?:\/\/\S+|[A-Za-z]:[\\/]|[A-Za-z_][\w.-]*\/[\w.-]+|\.(png|jpe?g|webp|gif)\b|PR (본문 )?(아래 )?이미지/iu;
-
-/** 템플릿 빈칸(`<…>`)과 줄표·말줄임만 남은 값은 비어 있는 것으로 본다. `design-review.mjs`의 같은 규칙과 맞춘다. */
-function filled(value) {
-  return String(value ?? "").replace(/<[^>]*>/gu, "").replace(/[\s\-—–…·.]+/gu, "").length > 0;
-}
 
 /** 글에서 claude.ai Artifact 링크의 id만 뽑는다. 판·파일 이름 같은 꼬리는 보지 않는다. */
 export function artifactIds(text) {
@@ -76,7 +73,7 @@ export function judgeSourceComparison({ fields, ledger = null }) {
   const problems = [];
   const source = String(fields.get(SOURCE_LABEL) ?? "");
   const ids = artifactIds(source);
-  const noSource = ids.length === 0 && /^없음/u.test(source) && filled(source.replace(/^없음/u, ""));
+  const noSource = ids.length === 0 && /^없음/u.test(source) && meaningful(source.replace(/^없음/u, ""));
 
   if (ids.length === 0 && !noSource) {
     problems.push(
@@ -103,7 +100,7 @@ export function judgeSourceComparison({ fields, ledger = null }) {
   if (notApplicable) {
     if (!noSource) {
       problems.push(`\`${COMPARISON_LABEL}\`의 \`해당 없음\`은 \`${SOURCE_LABEL}: 없음\`일 때만 씁니다. 기준 시안과 구현을 같은 폭에서 나란히 찍으세요.`);
-    } else if (!filled(comparison.replace(/^해당 없음/u, ""))) {
+    } else if (!meaningful(comparison.replace(/^해당 없음/u, ""))) {
       problems.push(`\`${COMPARISON_LABEL}\` 줄의 \`해당 없음\`에 까닭을 붙이세요.`);
     }
   } else if (!(PC_WIDTH.test(comparison) && WIDE_WIDTH.test(comparison) && PHOTO_LOCATION.test(comparison))) {
