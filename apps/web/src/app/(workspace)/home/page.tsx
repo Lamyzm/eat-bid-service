@@ -1,7 +1,7 @@
 /**
  * @module 책임: 새 홈(`/home`)에서 주소의 사업장을 읽고 첫 읽기를 브라우저 캐시로 넘긴 뒤, 칸을 판에 놓는다. 칸 하나는 폴더 하나다. 칸을 뺄 때는 폴더를 지우고
- * 이 파일에서 그 칸의 import, 자리(`HomeTiles`), 뼈대, 칸을 놓은 줄을 지운다. 1위 업체 칸만 순위를 첫 읽기에 함께 부르므로 `load-home.ts`의 순위 읽기까지
- * 지운다(#1179).
+ * 이 파일에서 그 칸의 import, 자리(`HomeTiles`), 뼈대, 칸을 놓은 줄을 지운다. 첫 읽기에 제 자료를 함께 부르는 칸은 그 읽기와 `hydrationOf`의 줄도 지운다. 1위
+ * 업체의 읽기는 `load-home.ts`에, 전국 개찰과 새 공고의 읽기는 `load-national.ts`에 있다(#1179, #1182).
  */
 import { HydrationBoundary } from '@tanstack/react-query';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
