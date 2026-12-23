@@ -11,8 +11,6 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useShownMark } from '@/shared/lib/use-shown-mark';
-
 /** `panel`은 본문 옆 보조 패널, `header`는 위 머리의 찾기와 계정 사이다. */
 type DockSlotName = 'panel' | 'header';
 type Hosts = Record<DockSlotName, HTMLElement | null>;
@@ -71,14 +69,14 @@ export function DockSlot({
 
 /**
  * 화면이 위 머리에 끼우는 조각이다. 조각은 브라우저가 옮겨 넣으므로 서버가 그린 첫 그림에는 없다. 그래서 표지(`data-header-slot`)를 함께 그리고, 머리는
- * 표지가 있는 동안 정해진 폭을 비워 둔다(workspace-layout.css) — 조각이 들어와도 찾기 칸이 밀리지 않는다. 읽는 동안의 뼈대도 이 부품을 그린다.
+ * 표지가 있는 동안 정해진 폭을 비워 둔다(workspace-layout.css) — 조각이 들어와도 찾기 칸이 밀리지 않는다. 읽는 동안의 뼈대도 이 부품을 그린다. 화면이 숨으면 셸의 본문 자리가
+ * 표지의 `data-shown`을 끈다.
  * 폭 lg 아래의 머리에는 자리가 없어 그리지 않는다. 그 폭에서 어디에 둘지는 화면이 정한다.
  */
 export function HeaderSlot({ children }: { readonly children?: ReactNode }) {
-  const mark = useShownMark<HTMLSpanElement>();
   return (
     <>
-      <span ref={mark} hidden data-header-slot='' data-shown='on' />
+      <span hidden data-header-slot='' data-shown='on' />
       <DockSlot slot='header'>{children}</DockSlot>
     </>
   );

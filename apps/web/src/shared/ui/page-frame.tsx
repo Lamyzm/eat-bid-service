@@ -3,12 +3,9 @@
  * 틀을 써야 불러오는 동안과 다 불러온 뒤의 칸이 같은 자리에 선다(#240). 화면은 폭·가운데 정렬을 손으로 고르지 않고 꼴 셋
  * 중 하나만 고른다(#569, #971).
  */
-'use client';
-
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { useShownMark } from '@/shared/lib/use-shown-mark';
 
 /**
  * 화면의 꼴이다(screen-system §4 꼴 문법). `narrow`는 읽는 글·짧은 폼(672), `flow`는 위에서 아래로 읽는 목록·표(1360),
@@ -36,7 +33,9 @@ type PageFrameProps = {
 /**
  * 틀은 늘 셸 칸 전부를 차지하고 위 머리와 같은 좌우 여백을 둔다. 틀 안의 머리 줄과 내용은 꼴의 상한에서 함께 멈추고 가운데에
  * 선다 — 화면 제목과 내용은 늘 한 덩이이고, 위 머리 안쪽이 보이는 틀의 꼴을 따라 로고와도 한 세로줄이다. 상한·정렬·좌우 여백은
- * `data-page-frame`을 읽는 shell CSS가 건다(workspace-layout.css). 바닥글처럼 틀 밖에 있는 것은 보이는 화면의 틀만 따라야 하므로 `data-shown`을 함께 단다.
+ * `data-page-frame`을 읽는 shell CSS가 건다(workspace-layout.css). 바닥글처럼 틀 밖에 있는 것은 보이는 화면의 틀만 따라야 하므로 `data-shown`을 함께
+ * 그리고, 화면이 숨으면 셸의 본문 자리(`WorkspacePage`)가 끈다. 틀은 client 부품으로 만들지 않는다 — 모든 화면의 뼈대가 쓰므로 메뉴를 미리 받을 때 그
+ * 화면의 JS까지 따라온다.
  */
 export function PageFrame({
   labelledBy,
@@ -46,10 +45,8 @@ export function PageFrame({
   slot,
   className
 }: PageFrameProps) {
-  const frame = useShownMark<HTMLElement>();
   return (
     <section
-      ref={frame}
       data-slot={slot ?? 'page-frame'}
       data-page-frame={width}
       data-page-streams={streams ? '' : undefined}

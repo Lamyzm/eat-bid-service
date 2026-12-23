@@ -3,6 +3,7 @@ import type { BrandDestination } from './brand-link';
 import type { NavGroup } from './nav-config';
 import { SiteFooter } from './site-footer';
 import { TopBar } from './top-bar';
+import { WorkspacePage } from './workspace-page';
 import { DockSlotHost, DockSlotsProvider } from '@/shared/ui/workspace-dock-slots';
 import './workspace-layout.css';
 
@@ -41,7 +42,7 @@ export function ApplicationShell({
         <TopBar brandTo={brandTo} account={account} operatorGate={operatorGate} search={search} />
         <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-15 outline-none'>
           <div data-slot='workspace-columns'>
-            <div data-slot='workspace-page'>{children}</div>
+            <WorkspacePage>{children}</WorkspacePage>
             <DockSlotHost slot='panel' />
           </div>
         </main>
