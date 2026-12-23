@@ -1,5 +1,5 @@
-"""모듈 책임: 아버지 낙찰을 1/N 두 장 제비뽑기 기대와 비교하며, 이후 메커니즘 귀무로 대체된 판정의 재현본이다."""
-import numpy as np, sys, io
+"""모듈 책임: 기준 사용자 낙찰을 1/N 두 장 제비뽑기 기대와 비교하며, 이후 메커니즘 귀무로 대체된 판정의 재현본이다."""
+import numpy as np, os, sys, io
 sys.stdout=io.TextIOWrapper(sys.stdout.buffer,encoding='utf-8')
 b=r"F:/Project/eat-bid/data/mechanism"
 z=np.load(b+"/xcap2.npz",allow_pickle=True)
@@ -7,7 +7,8 @@ cnt=z['off']; x=z['x']; R=z['R']; win=z['is_recorded_winner']; wd=z['wd']
 ym=z['ym']; nbid=z['nbid']; biz=z['biz_no']; Rs=z['R_suspect']
 starts=np.concatenate([[0],np.cumsum(cnt)[:-1]])
 rounds=np.repeat(np.arange(len(cnt)),cnt)
-F=['3118152843','7175001228']
+# 사업자번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_BIZ_NOS=번호,번호 로 넘긴다.
+F=os.environ["M1_BASE_BIZ_NOS"].split(",")
 fb=np.isin(biz,F)&(~wd)
 fr=np.unique(rounds[fb]); fr=fr[~Rs[fr]]
 def block(name,mask_rounds):

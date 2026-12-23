@@ -42,18 +42,18 @@ M5 목록·선정 표시 → M6 실제 대조(선정이 다음 달에 맞았는�
 - `ideas` = 같은 폴더 `lab/ideas.md`
 - 코드 위치의 "실험실 …"도 같은 폴더(`research-2026-12/`) 기준이다.
 
-"청솔 15개월"은 개발 8개월 + 뒤 7개월(확인 달 2026-05~11) 재생 낙찰 수, "뒤 7개월"은 확인 달만이다. "전국 배수"는 전국 하한 90% 공고에서
+"업체 가 15개월"은 개발 8개월 + 뒤 7개월(확인 달 2026-05~11) 재생 낙찰 수, "뒤 7개월"은 확인 달만이다. "전국 배수"는 전국 하한 90% 공고에서
 B0 대비 기대 낙찰 비율이다. 표의 숫자는 모두 실험실의 재생 채점이다. 운영 성적은 [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)의
 업체 재생 성적(`mart.value_model_score`, 모델 b0·k2·v6, 값 받는 업체 전부, 달마다 다시 매김)이 매긴다. 지난 달 K2 줄은 보관 모형을 넣기
 전까지 `no-model`이다.
 
 | id | 한 줄 설명 | 종류 | 값 단위 | 코드 위치 | 운영 | 성적 (출처) | 상태 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| B0 | 그 업체가 지난 석 달 넣은 공고로 이번 달 값 하나를 고른다 | 규칙 | 업체·달마다 하나 | 운영 `apps/server/src/modules/procurement/application/decide-market-pick.ts`, `domain/market-position-pick.ts` | 있음 | 청솔 15개월 33건 · 뒤 7개월 15건 (ideas 469, REPORT 144) · 전국 1 (기준) | 운영 중. K2 값이 없을 때 대신 나간다 |
-| K2 | 전국 공고로 배운 신경망이 공고마다 값을 고른다(업체를 뺀 경쟁 곡선을 읽음) | 신경망 | 공고마다 | 운영 `apps/dataplane/src/eatbid/learned_pick/`, 서버 `decide-learned-pick.ts`, 표 `mart.learned_pick_value` | 있음 | 청솔 15개월 40건 · 뒤 7개월 15건 (ideas 469, REPORT 144) · 전국 1.0656 [1.0617, 1.0696] (REPORT 13) | 운영 중. 지금 모든 등록 업체에 먼저 나간다(ADR 0118). 김해 재생은 B0보다 적다(912 대 1,090, REPORT 22) |
-| V6 | B0를 기초금액 대역 × 예상 참여 수 대역 묶음마다 따로 고른다 | 규칙 | 공고마다(묶음 칸마다) | 운영 `apps/server/src/modules/procurement/application/decide-segment-pick.ts`, `domain/segment-position-pick.ts`(ADR 0122). 실험실 `lab/forward/2026-12/methods/V6/methods_segment.py` | 있음(계산·성적·선정 값) | 청솔 15개월 기록 없음 · 뒤 7개월 18건 (REPORT 144) · 전국 1.0344 [1.0311, 1.0379] (REPORT 12) | 이번 달 선정이 V6인 업체에 고객 값으로 나간다(ADR 0124, 2026-12 동원축산). 실험실 동결본과 17,732건 같음(ADR 0122). 운영 재생 성적은 dataplane `value_check/segment.py`가 같은 fixture 806건 같음으로 매긴다(ADR 0123). 확인 달 합격 |
-| R3 | B0에 같은 달 앞서 공개된 개찰 값을 더한다 | 규칙 | 업체·달마다 하나 | 실험실 `stage2-sameweek/` | 없음 | 청솔 15개월 36건 · 뒤 7개월 15건 (ideas 469·473) · 전국 기대 B0 대비 +2.5%, K2 대비 0.970 (ideas 470) | 탈락. K2 대비 기대 0.970(ideas 51) |
-| 전국 규칙 | 업체를 보지 않고 참여 수 구간마다 정한 1순위 자리 | 규칙 | 공고마다(참여 수 구간) | 운영 `apps/server/src/modules/procurement/domain/bid-position-rule.ts` | 있음 | 실험실 장부에서 같은 잣대의 청솔·전국 성적을 찾지 못했다 | 운영 중. B0도 없을 때(기록 문턱 미달, 업체 미연결) 나간다 |
+| B0 | 그 업체가 지난 석 달 넣은 공고로 이번 달 값 하나를 고른다 | 규칙 | 업체·달마다 하나 | 운영 `apps/server/src/modules/procurement/application/decide-market-pick.ts`, `domain/market-position-pick.ts` | 있음 | 업체 가 15개월 33건 · 뒤 7개월 15건 (ideas 469, REPORT 144) · 전국 1 (기준) | 운영 중. K2 값이 없을 때 대신 나간다 |
+| K2 | 전국 공고로 배운 신경망이 공고마다 값을 고른다(업체를 뺀 경쟁 곡선을 읽음) | 신경망 | 공고마다 | 운영 `apps/dataplane/src/eatbid/learned_pick/`, 서버 `decide-learned-pick.ts`, 표 `mart.learned_pick_value` | 있음 | 업체 가 15개월 40건 · 뒤 7개월 15건 (ideas 469, REPORT 144) · 전국 1.0656 [1.0617, 1.0696] (REPORT 13) | 운영 중. 지금 모든 등록 업체에 먼저 나간다(ADR 0118). 김해 재생은 B0보다 적다(912 대 1,090, REPORT 22) |
+| V6 | B0를 기초금액 대역 × 예상 참여 수 대역 묶음마다 따로 고른다 | 규칙 | 공고마다(묶음 칸마다) | 운영 `apps/server/src/modules/procurement/application/decide-segment-pick.ts`, `domain/segment-position-pick.ts`(ADR 0122). 실험실 `lab/forward/2026-12/methods/V6/methods_segment.py` | 있음(계산·성적·선정 값) | 업체 가 15개월 기록 없음 · 뒤 7개월 18건 (REPORT 144) · 전국 1.0344 [1.0311, 1.0379] (REPORT 12) | 이번 달 선정이 V6인 업체에 고객 값으로 나간다(ADR 0124, 2026-12 업체 라). 실험실 동결본과 17,732건 같음(ADR 0122). 운영 재생 성적은 dataplane `value_check/segment.py`가 같은 fixture 806건 같음으로 매긴다(ADR 0123). 확인 달 합격 |
+| R3 | B0에 같은 달 앞서 공개된 개찰 값을 더한다 | 규칙 | 업체·달마다 하나 | 실험실 `stage2-sameweek/` | 없음 | 업체 가 15개월 36건 · 뒤 7개월 15건 (ideas 469·473) · 전국 기대 B0 대비 +2.5%, K2 대비 0.970 (ideas 470) | 탈락. K2 대비 기대 0.970(ideas 51) |
+| 전국 규칙 | 업체를 보지 않고 참여 수 구간마다 정한 1순위 자리 | 규칙 | 공고마다(참여 수 구간) | 운영 `apps/server/src/modules/procurement/domain/bid-position-rule.ts` | 있음 | 실험실 장부에서 같은 잣대의 업체 가·전국 성적을 찾지 못했다 | 운영 중. B0도 없을 때(기록 문턱 미달, 업체 미연결) 나간다 |
 | E1 | K1 신경망과 L1 LightGBM 곡선을 반반 섞는다 | 신경망 | 공고마다 | 실험실 `stage2-learn/` | 없음 | 확인 달 채점 안 함 | 보류(ideas 41) |
 | E6 | B0 곡선에 공용 참여 예측 모형의 편차를 0.5배 얹는다 | 규칙+모형 | 공고마다 | 실험실 `stage2-entry/` | 없음 | 확인 달 채점 안 함 | 탈락. V6 위 덧붙임(I-027)으로만 살았고 4단계에서 뺐다(ideas 24·48) |
 | H5 | 업체 습관 모형 곡선과 B0를 반반 섞는다(김해) | 규칙+모형 | 공고마다 | 실험실 `stage2-habit/` | 없음 | 확인 달 채점 안 함 | 탈락. 전국은 2단계, 김해는 3단계(ideas 25) |

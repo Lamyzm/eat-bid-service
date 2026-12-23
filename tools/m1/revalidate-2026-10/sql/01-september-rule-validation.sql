@@ -1,6 +1,7 @@
 -- 목적: 2026년 9월(모형이 본 적 없는 달) 하한율 90·참여 40~69곳 회차 전체에서 두 장 규칙(0.9855·0.9920)의 낙찰을 2장 제비뽑기 기대와 비교한다.
 -- 참여 수는 실격 투찰 포함 전체 투찰 수. x = bid_rate/floor_rate × 예정가격/기초금액. 실격 = x < R (= bid_rate < floor_rate).
 -- 2026-10-07 실측: 869회차 · 투찰 46,187 · 실격 20,872(45.2%) · 규칙 41건 vs 기대 33.7건 = 1.217배.
+-- 실행: psql -v base_parties=<업체 번호,업체 번호>. 업체 번호는 저장소에 두지 않는다.
 with r as (
   select distinct on (auction_attempt_id) auction_attempt_id, auction_revision_id,
          base_amount, planned_amount, floor_rate
@@ -17,7 +18,7 @@ b as (
   where b.bid_rate > 0 and b.bid_rate < 200),
 agg as (
   select auction_attempt_id, max(rr) rr, count(*) n, count(*) filter (where sub) nsub,
-         min(x) filter (where x>=rr and supplier_party_id not in (1947,1954)) m_oth
+         min(x) filter (where x>=rr and supplier_party_id not in (:base_parties)) m_oth
   from b group by 1)
 select count(*) rounds, sum(nsub) sub_bids, sum(n) all_bids,
        round(100.0*sum(nsub)/sum(n),1) pct_sub,

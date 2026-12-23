@@ -5,6 +5,9 @@
 ⚠ 1차 실행(m5_nn.py, 40만 행·7 에폭)은 기록으로 보존한다. 이 파일이 정본이다.
 """
 from __future__ import annotations
+
+import os
+
 import numpy as np
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
@@ -12,7 +15,8 @@ from sklearn.preprocessing import StandardScaler
 import fx_kernel as K
 import m4_gbdt as M4
 
-FATHER = ('3118152843', '7175001228')
+# 사업자번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_BIZ_NOS=번호,번호 로 넘긴다.
+BASE_USER = tuple(os.environ["M1_BASE_BIZ_NOS"].split(","))
 SEED = 0
 
 
@@ -30,7 +34,7 @@ def mat(rows, xv):
 
 def fit(seed=SEED, sub=1_500_000, max_iter=200, patience=15):
     """🔴 예산 맞춤: 행 수 M4 와 동일 · 반복 상한을 조기종료가 구속하도록 넉넉히."""
-    tr = K.TRAIN[K.aid] & ~M4.IS_F & M4._ok[K.aid]      # 아버지 행 제외
+    tr = K.TRAIN[K.aid] & ~M4.IS_BASE & M4._ok[K.aid]      # 기준 사용자 행 제외
     idx = np.flatnonzero(tr)
     rng = np.random.default_rng(seed)
     if len(idx) > sub:

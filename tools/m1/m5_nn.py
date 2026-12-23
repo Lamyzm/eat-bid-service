@@ -27,7 +27,7 @@ _SC = None
 
 def fit(seed=0, sub=400000):
     global _SC
-    tr = K.TRAIN[K.aid] & ~M4.IS_F & M4._ok[K.aid]
+    tr = K.TRAIN[K.aid] & ~M4.IS_BASE & M4._ok[K.aid]
     idx = np.flatnonzero(tr)
     rng = np.random.default_rng(seed)
     if len(idx) > sub:
@@ -38,7 +38,7 @@ def fit(seed=0, sub=400000):
                       learning_rate_init=2e-3, max_iter=40, early_stopping=True,
                       n_iter_no_change=5, random_state=seed)
     m.fit(_SC.transform(X), K.ACT_ALL[idx])
-    print('M5 적합: 표본 %d (아버지 행 제외) · 반복 %d' % (len(idx), m.n_iter_))
+    print('M5 적합: 표본 %d (기준 사용자 행 제외) · 반복 %d' % (len(idx), m.n_iter_))
     return m
 
 

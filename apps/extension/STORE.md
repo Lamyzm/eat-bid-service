@@ -124,8 +124,8 @@ WXT 안내: https://wxt.dev/guide/essentials/publishing.html
 ### 6. 첫 게시
 
 1. 대시보드에서 항목의 빈칸(1부의 아이콘·스크린샷 포함)을 채우고 `검토를 위해 제출(Submit for review)`을 누른다.
-2. 심사가 끝나면 `배포` 탭의 비공개 링크 주소를 할아버님 PC 크롬에서 열고 `Chrome에 추가`를 누른다.
-3. 할아버님 PC에 개발자 모드로 깐 옛 eatbid는 3단계의 후속 PR이 배포된 뒤 `chrome://extensions`에서 지운다. 그 전에는 옛 것을
+2. 심사가 끝나면 `배포` 탭의 비공개 링크 주소를 사용자 B PC 크롬에서 열고 `Chrome에 추가`를 누른다.
+3. 사용자 B PC에 개발자 모드로 깐 옛 eatbid는 3단계의 후속 PR이 배포된 뒤 `chrome://extensions`에서 지운다. 그 전에는 옛 것을
    쓰고, 스토어 것은 그 PR 뒤에 켠다 — 스토어 것은 id가 달라 그 전까지 eatbid 서버가 관측 남기기를 거절한다.
 
 그다음부터는 release tag마다 CI가 새 버전을 제출하고, 심사가 끝나면 크롬이 알아서 업데이트한다.

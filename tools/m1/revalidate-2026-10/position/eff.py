@@ -1,5 +1,5 @@
-"""모듈 책임: 하한 미달 투찰을 뺀 위험집합으로 아버지 배수를 다시 내 실격이 시장 공통 현상인지 확인한다."""
-import numpy as np, sys, io
+"""모듈 책임: 하한 미달 투찰을 뺀 위험집합으로 기준 사용자 배수를 다시 내 실격이 시장 공통 현상인지 확인한다."""
+import numpy as np, os, sys, io
 sys.stdout=io.TextIOWrapper(sys.stdout.buffer,encoding='utf-8')
 b=r"F:/Project/eat-bid/data/mechanism"
 z=np.load(b+"/xcap2.npz",allow_pickle=True)
@@ -7,7 +7,8 @@ cnt=z['off']; x=z['x']; R=z['R']; win=z['is_recorded_winner']; wd=z['wd']
 ym=z['ym']; biz=z['biz_no']; Rs=z['R_suspect']
 starts=np.concatenate([[0],np.cumsum(cnt)[:-1]])
 rounds=np.repeat(np.arange(len(cnt)),cnt)
-F=['3118152843','7175001228']
+# 사업자번호는 저장소에 두지 않는다. 실행할 때 M1_BASE_BIZ_NOS=번호,번호 로 넘긴다.
+F=os.environ["M1_BASE_BIZ_NOS"].split(",")
 fr=np.unique(rounds[np.isin(biz,F)&(~wd)]); fr=fr[~Rs[fr]]
 def blk(lab,rs):
     e_all=e_eff=0.0; v_all=v_eff=0.0; act=0; n=0; dead=0; tick=0

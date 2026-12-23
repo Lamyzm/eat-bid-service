@@ -31,7 +31,7 @@
      같은 연산 순서다. 예상 참여 수는 K2 특징과 같은 시장 집계(`learned_pick/features.expected_participants`)를 쓴다. 이 집계는
      실험실이 V6에 쓴 것과 같은 정의다.
    - 고객 값의 V6는 서버(`segment-position-pick.ts`)가 소유한다. 두 구현은 같은 실험실 fixture
-     (`apps/server/src/modules/procurement/domain/__fixtures__/segment-position-pick-lab.json`, 청솔·동원 × 403공고)로 각자
+     (`apps/server/src/modules/procurement/domain/__fixtures__/segment-position-pick-lab.json`, 업체 가·업체 라 × 403공고)로 각자
      시험한다. 2026-12-16 Python 쪽 806건이 모두 같았다. 어느 한쪽 계산이 바뀌면 그쪽 시험이 깨진다. B0가 이미 쓰는 길과 같다.
 2. **성적 대상은 운영자 확인 대상과 값을 받는 등록 업체의 합이고, 성적 줄의 키는 업체 번호다.**
    - 대상은 매 회차 `app.value_check_target`(빼지 않은 줄)과 `app.learned_pick_value_target`에서 읽는다. 같은 업체가 둘 다에 있어도 성적은

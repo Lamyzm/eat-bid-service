@@ -1,5 +1,6 @@
--- 목적: 아버지 참여 회차에서 월별 아버지·경쟁자 실격률과 R 대비 위치, 낙찰자 위치, 패배 시 낙찰자와의 거리를 나란히 낸다(bp = 1e-4).
+-- 목적: 기준 사용자 참여 회차에서 월별 기준 사용자·경쟁자 실격률과 R 대비 위치, 낙찰자 위치, 패배 시 낙찰자와의 거리를 나란히 낸다(bp = 1e-4).
 -- 주의: fwin 열은 데이터로 계산한 공고 단위 낙찰이고 award_decision 행 수와 다를 수 있다(05번 참조).
+-- 실행: psql -v base_parties=<업체 번호,업체 번호>. 업체 번호는 저장소에 두지 않는다.
 with r as (
   select distinct on (auction_attempt_id) auction_attempt_id, auction_revision_id,
          base_amount, planned_amount, floor_rate,
@@ -9,7 +10,7 @@ with r as (
     and planned_amount is not null and base_amount>0 and floor_rate is not null
   order by auction_attempt_id, auction_revision_id desc),
 b as (
-  select r.m, b.auction_attempt_id a, b.supplier_party_id in (1947,1954) f,
+  select r.m, b.auction_attempt_id a, b.supplier_party_id in (:base_parties) f,
          (b.bid_rate/r.floor_rate)*(r.planned_amount/r.base_amount) x,
          r.planned_amount/r.base_amount rr
   from core.bid_submission b join r on r.auction_revision_id=b.auction_revision_id
