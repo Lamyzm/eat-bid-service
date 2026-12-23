@@ -161,7 +161,9 @@ spec:
 **detail run** id다. Succeeded 뒤 §1.2의 확인 SQL을 이 publication id로 돌린다.
 
 이어서 `marts`를 같은 세 값으로 부른다(`entrypoint: marts`, 파라미터 동일). poll-open·daily-reconcile 발행이면
-열린 공고 스냅샷을 만들고, 그 밖의 발행이면 과거 기록 mart를 만든다(ADR 0060). mart의 `--as-of`는 이
+열린 공고 스냅샷을 만들고, 그 밖의 발행이면 과거 기록 mart를 만든다(ADR 0060). 이 진입점의 mutex는 `eatbid-open-snapshot-build`라
+예약 `history-marts`(`eatbid-mart-build`)와 서로 기다리지 않는다. 과거 기록 mart를 짓는 동안 예약 회차(07:40·12:40·16:40·20:40)가 겹치면
+한쪽 활성화가 거절될 수 있다. 공개된 build는 그대로이므로 실패한 쪽만 다시 돌린다(ADR 0133 결정 3). mart의 `--as-of`는 이
 Workflow의 `creationTimestamp`이고 활성 build 전환은 여기서 일어난다(ADR 0034). 두 Workflow를 하나로
 묶지 않는 이유는 `workflowTemplateRef`를 쓰는 Workflow가 자기 template을 더할 수 없고 `scheduled-pipeline`
 DAG는 `discover`부터 시작하기 때문이다.
@@ -492,7 +494,8 @@ kubectl -n eatbid rollout status deployment/argo-workflows-workflow-controller
 - 전진 CronWorkflow의 `decide`는 `has-window=false`를 내고 `run`을 건너뛴다. Workflow는 성공으로 끝난다.
 - poll-open·daily-reconcile의 `discover`는 소스를 부르기 전에 exit 75로 끝난다. run·release는 만들지 않는다.
   Workflow는 실패로 남고 `cron-workflow:eatbid-poll-open` 위반이 critical로 열린다.
-- `source-hold` 기대(critical)가 보류 자체를 위반으로 든다. 풀리면 해소된다.
+- `source-hold` 기대(critical)가 보류 자체를 위반으로 든다. 풀리면 해소된다. 밤 23~07시에는 처음 한 번만 알리고, 보류와 그 때문에 실패한
+  poll-open 회차를 아침 7시 뒤 첫 회차에 다시 알린다(ADR 0133 결정 4).
 
 할 일은 재시도가 아니다:
 
@@ -645,8 +648,8 @@ replay로 해소돼도 미반영 표시는 다음 poll-open 스냅샷 build까�
   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint history-marts
   ```
 
-  같은 mutex `eatbid-mart-build`를 잡으므로 poll-open 스냅샷 단계와 겹치면 그쪽이 기다린다. 업무 시간에는 되도록
-  예약에 맡긴다.
+  mutex `eatbid-mart-build`를 업체 mart·학습·값 계산과 함께 쓰므로 겹치면 값 계산(07~22시 매시 :54)이 기다린다. 정시 수집의 스냅샷 단계는
+  다른 mutex라 기다리지 않는다(ADR 0133). 업무 시간에는 되도록 예약에 맡긴다.
 - 배포 주의: 이 변경의 마이그레이션(`mart.build` 열 추가)은 mart build가 도는 동안 `lock_timeout` 5초에 걸려 실패한다.
   20:40 회차가 끝난 뒤(대략 21:30 이후, workflow 목록으로 확인)나 예약 회차 사이의 주말에 배포한다.
 
@@ -693,7 +696,7 @@ select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, 
    order by b.build_id desc limit 5;
   ```
 
-- 손으로 한 번 다시 돌린다(예약을 기다리지 않음). 같은 mutex를 잡으므로 업무 시간에는 poll-open 스냅샷 단계 뒤에 선다.
+- 손으로 한 번 다시 돌린다(예약을 기다리지 않음). 같은 mutex를 잡는 과거 기록 mart가 돌고 있으면 그 뒤에 시작한다.
 
   ```powershell
   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-values
@@ -760,5 +763,5 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 
 - 늦은 공고 하나를 골라 단계별 시각을 본다. 감지(`first_listed_at`) → raw(`first_raw_at`) → 발행(`first_published_at`) →
   보임(`first_visible_at`) → 값(`first_valued_at`) 가운데 어디서 벌어졌는지가 원인이다. 감지가 늦으면 수집 회차가 돌지 않은 것이고
-  (§4.4, `cron-workflow`), 발행 뒤 보임이 늦으면 `marts` 단계(`eatbid-mart-build` mutex)를 본다.
+  (§4.4, `cron-workflow`), 발행 뒤 보임이 늦으면 `marts` 단계(`eatbid-open-snapshot-build` mutex)를 본다.
 - 처음 본 시각은 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover만 적는다. 백필은 적지 않는다.
