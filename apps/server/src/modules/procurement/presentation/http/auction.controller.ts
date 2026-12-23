@@ -31,6 +31,7 @@ import {
   FindAuction,
 } from "../../application/find-auction";
 import { ListOpenAuctions, OpenAuctionCursorInvalid } from "../../application/list-open-auctions";
+import { FindAuctionRebid } from "../../open-auctions/application/find-auction-rebid";
 import type { OpenAuctionNarrowing } from "../../application/open-auction-reader";
 import { SummarizeOpenAuctions } from "../../application/summarize-open-auctions";
 import { auctionId } from "../../domain/auction-id";
@@ -88,6 +89,7 @@ export class AuctionController {
     private readonly listOpenAuctions: ListOpenAuctions,
     private readonly summarizeOpenAuctions: SummarizeOpenAuctions,
     private readonly effectRunner: EffectRunner,
+    private readonly findAuctionRebid: FindAuctionRebid,
   ) {}
 
   // 목록 핸들러를 `:auctionId`보다 먼저 둔다. 패턴이 달라 충돌하지 않지만 읽는 순서를 경로 구체성 순으로 맞춘다.
@@ -239,6 +241,7 @@ export class AuctionController {
   @ResponseSchema(auctionV1Operations.find.successResponses[200].schema)
   async find(
     @Param("auctionId", new StandardSchemaPipe(auctionV1Operations.find.pathSchema.shape.auctionId)) rawId: string,
+    @Query(new StandardSchemaPipe(auctionV1Operations.find.querySchema)) query: z.output<typeof auctionV1Operations.find.querySchema>,
   ): Promise<AuctionV1Response> {
     let id: bigint;
     try {
@@ -248,7 +251,10 @@ export class AuctionController {
       throw new BadRequestException({ code: "VALIDATION_ERROR" });
     }
     try {
-      return toAuctionResponse(await this.effectRunner.run(this.findAuction.execute({ auctionId: auctionId(id) })));
+      const record = await this.effectRunner.run(this.findAuction.execute({ auctionId: auctionId(id) }));
+      // 재공고는 물었을 때만 읽는다. 공고가 없으면 위에서 404로 끝나 재공고를 묻지 않는다.
+      const rebid = query?.include === "rebid" ? await this.effectRunner.run(this.findAuctionRebid.execute(auctionId(id))) : undefined;
+      return toAuctionResponse(record, rebid);
     } catch (error) {
       // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.
       if (error instanceof AuctionNotFound) {

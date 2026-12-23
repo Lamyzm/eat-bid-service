@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auctionIdPathSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
+import { findAuctionQuerySchema } from "./get-auction.query";
 import { auctionV1ResponseSchema } from "./get-auction.response";
 import { auctionBidPositionQuerySchema } from "./get-auction-bid-position.query";
 import { auctionBidPositionV1ResponseSchema } from "./get-auction-bid-position.response";
@@ -162,10 +163,10 @@ export const auctionV1Operations = {
     route: { resource: "auctions", segments: [pathParameter("auctionId")] },
     operationId: "findAuction",
     implementationOwner: "server",
-    summary: "정규화된 공고를 조회한다",
+    summary: "정규화된 공고를 조회한다. include=rebid면 이 회차를 잇는 재공고(없으면 null)를 함께 싣는다.",
     tags: ["공고와 분석"],
     pathSchema: z.strictObject({ auctionId: auctionIdPathSchema }),
-    querySchema: z.undefined(),
+    querySchema: findAuctionQuerySchema,
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "정규화된 공고 조회 성공", schema: auctionV1ResponseSchema },
