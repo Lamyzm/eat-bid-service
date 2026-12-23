@@ -1,6 +1,7 @@
 /** @module 책임: 열린 공고 목록 query를 listOpenAuctions operation 계약으로 검증하고 transport 독립 조회를 수행한다. */
 import {
   auctionV1Operations,
+  type OpenAuctionListQuery,
   type OpenAuctionListV1Response
 } from '@eatbid/contracts/api/v1/auctions';
 
@@ -16,6 +17,8 @@ export type OpenAuctionListInput = {
   readonly eligibilityArea?: readonly string[];
   readonly items?: readonly string[];
   readonly itemUnknown?: 'include';
+  /** 공고 글에서 읽어 낸 품목으로도 거른다(ADR 0138). 줄에 읽은 품목을 싣는 것은 `include`의 `item-reading`이다. */
+  readonly itemReading?: 'include';
   /** 제목·기관 이름·공고번호 안의 부분일치 검색어다. 다른 축 안에서만 찾는다. */
   readonly q?: string;
   readonly bidState?: 'none';
@@ -35,8 +38,8 @@ export type OpenAuctionListInput = {
   readonly closesHour?: number;
   readonly eligibilityUnknown?: 'exclude';
   readonly qMatch?: 'words';
-  /** 줄에 덧붙일 칸이다. `opens-at`은 개찰 예정 시각이다. */
-  readonly include?: readonly 'opens-at'[];
+  /** 줄에 덧붙일 칸이다. 고를 수 있는 값은 계약이 정하고 여기서 따로 적지 않는다. */
+  readonly include?: Readonly<OpenAuctionListQuery['include']>;
 };
 
 export async function listOpenAuctionsWith(
@@ -50,6 +53,7 @@ export async function listOpenAuctionsWith(
     eligibilityArea: input.eligibilityArea,
     items: input.items,
     itemUnknown: input.itemUnknown,
+    itemReading: input.itemReading,
     q: input.q,
     bidState: input.bidState,
     closesWithinHours: input.closesWithinHours,

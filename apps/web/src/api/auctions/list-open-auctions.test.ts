@@ -103,6 +103,7 @@ describe('열린 공고 목록 resource 조회', () => {
       eligibilityArea: ['9101'],
       items: ['육류', '가금류'],
       itemUnknown: 'include',
+      itemReading: 'include',
       q: '남산',
       bidState: 'none',
       closesWithinHours: 72,
