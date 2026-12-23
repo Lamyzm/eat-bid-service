@@ -107,7 +107,6 @@ import { AreaAnalysisController } from "./presentation/http/area-analysis.contro
 import type { BidReviewReader } from "./application/bid-review-reader";
 import type { RegionPreferenceRepository } from "../account/application/region-preference-repository";
 import { FindAuction } from "./application/find-auction";
-import { FindAnalysisConditionOptions } from "./application/find-analysis-condition-options";
 import { FindAnalysisHistory } from "./application/find-analysis-history";
 import { FindAnalysisDistribution } from "./application/find-analysis-distribution";
 import type { AnalysisDistributionReader } from "./application/analysis-distribution-reader";
@@ -122,7 +121,6 @@ import { MyFloorBidsController } from "./presentation/http/my-floor-bids.control
 import { MyFloorRegionController } from "./presentation/http/my-floor-region.controller";
 import type { AnalysisHistoryReader } from "./application/analysis-history-reader";
 import { FindAnalysisTimeSeries } from "./application/find-analysis-time-series";
-import type { AnalysisConditionOptionsReader } from "./application/analysis-condition-options-reader";
 import type { AnalysisTimeSeriesReader } from "./application/analysis-time-series-reader";
 import { ListOpenAuctions } from "./application/list-open-auctions";
 import type { OpenAuctionSummaryReader } from "./application/open-auction-summary-reader";
@@ -149,6 +147,13 @@ import { AuctionRostersController } from "./auction-roster/presentation/http/auc
 import { FindAnalysisMonthly } from "./analysis/application/find-analysis-monthly";
 import { DrizzleAnalysisMonthlyReader } from "./analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
 import { AnalysisMonthlyController } from "./analysis/presentation/http/analysis-monthly.controller";
+import {
+  FindAnalysisItemOptions,
+  FindAnalysisOrganizationOptions,
+  FindAnalysisRegionOptions,
+} from "./analysis/application/find-analysis-options";
+import { DrizzleAnalysisOptionReader } from "./analysis/infrastructure/drizzle/drizzle-analysis-option-reader";
+import { AnalysisOptionsController } from "./analysis/presentation/http/analysis-options.controller";
 import { DecideBeforeOpeningValues } from "./auction-detail/application/before-opening-values";
 import { DrizzleBeforeOpeningFactReader } from "./auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
 import { ComputeNoticeValueRows } from "./shared/notice-value/application/notice-value-rows";
@@ -164,7 +169,6 @@ import type { UnitOfWork } from "../../platform/database/unit-of-work";
 import { RedactingJsonLogger } from "../../platform/logging/logging.module";
 import { QuietBidDisplayLedger, type BidDisplayLedger } from "./application/bid-display-ledger";
 import {
-  ANALYSIS_CONDITION_OPTIONS_READER,
   ANALYSIS_HISTORY_READER,
   ANALYSIS_DISTRIBUTION_READER,
   ANALYSIS_TIME_SERIES_READER,
@@ -309,17 +313,6 @@ const findAnalysisTimeSeriesProvider = {
   provide: FindAnalysisTimeSeries,
   inject: [ANALYSIS_TIME_SERIES_READER, CLOCK],
   useFactory: (reader: AnalysisTimeSeriesReader, clock: Clock) => new FindAnalysisTimeSeries(reader, clock),
-};
-
-/**
- * 조건 사전은 지역 축이 있는지도 확인해야 하므로 시간축 port를 함께 받는다. 존재 확인을 두 벌로 만들면
- * 같은 질문에 두 곳이 다른 답을 낼 수 있다.
- */
-const findAnalysisConditionOptionsProvider = {
-  provide: FindAnalysisConditionOptions,
-  inject: [ANALYSIS_CONDITION_OPTIONS_READER, ANALYSIS_TIME_SERIES_READER],
-  useFactory: (reader: AnalysisConditionOptionsReader, axes: AnalysisTimeSeriesReader) =>
-    new FindAnalysisConditionOptions(reader, axes),
 };
 
 /** 전체 이력도 기관·지역 축이 있는지 같은 port로 확인한다. 세 조회가 같은 질문에 다른 답을 내지 않게 한다. */
@@ -761,6 +754,29 @@ const findAnalysisMonthlyProvider = {
     new FindAnalysisMonthly(new DrizzleAnalysisMonthlyReader(database), axes),
 };
 
+// 분석 조건 막대의 판 셋이다(#1011). 판마다 조회를 나눠 한 판을 열 때 다른 판의 건수를 세지 않는다. 기관·지역 축의 존재는 다른
+// 분석 조회와 같은 시간축 port로 확인한다 — 같은 질문에 두 곳이 다른 답을 내지 않게 한다.
+const findAnalysisRegionOptionsProvider = {
+  provide: FindAnalysisRegionOptions,
+  inject: [DATABASE, ANALYSIS_TIME_SERIES_READER],
+  useFactory: (database: Database, axes: AnalysisTimeSeriesReader) =>
+    new FindAnalysisRegionOptions(new DrizzleAnalysisOptionReader(database), axes),
+};
+
+const findAnalysisItemOptionsProvider = {
+  provide: FindAnalysisItemOptions,
+  inject: [DATABASE, ANALYSIS_TIME_SERIES_READER],
+  useFactory: (database: Database, axes: AnalysisTimeSeriesReader) =>
+    new FindAnalysisItemOptions(new DrizzleAnalysisOptionReader(database), axes),
+};
+
+const findAnalysisOrganizationOptionsProvider = {
+  provide: FindAnalysisOrganizationOptions,
+  inject: [DATABASE, ANALYSIS_TIME_SERIES_READER],
+  useFactory: (database: Database, axes: AnalysisTimeSeriesReader) =>
+    new FindAnalysisOrganizationOptions(new DrizzleAnalysisOptionReader(database), axes),
+};
+
 const listMyRecentBidAreasProvider = {
   provide: ListMyRecentBidAreas,
   inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK],
@@ -912,6 +928,7 @@ const findMyBidObservationsProvider = {
     OrganizationRoundsController,
     AuctionRostersController,
     AnalysisMonthlyController,
+    AnalysisOptionsController,
   ],
   providers: [
     cachedAuctionRosterReaderProvider,
@@ -957,7 +974,6 @@ const findMyBidObservationsProvider = {
     getOperatorFirmLedgerProvider,
     getAreaAnalysisProvider,
     findAnalysisTimeSeriesProvider,
-    findAnalysisConditionOptionsProvider,
     findAnalysisHistoryProvider,
     findAnalysisDistributionProvider,
     findFloorLinesProvider,
@@ -973,6 +989,9 @@ const findMyBidObservationsProvider = {
     listOrganizationRoundsProvider,
     listAuctionRostersProvider,
     findAnalysisMonthlyProvider,
+    findAnalysisRegionOptionsProvider,
+    findAnalysisItemOptionsProvider,
+    findAnalysisOrganizationOptionsProvider,
     decideBeforeOpeningValuesProvider,
     findAuctionRebidProvider,
     listMyRecentBidAreasProvider,
