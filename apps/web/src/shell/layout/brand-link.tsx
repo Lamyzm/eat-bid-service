@@ -6,12 +6,13 @@
 import Link from 'next/link';
 
 import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
+import { LANDING_PATH } from '@/routing/landing';
 
 import { BrandMark } from './brand-mark';
 
 const DESTINATIONS = {
   dashboard: { href: DASHBOARD_HOME_PATH, label: 'eatbid 내 홈으로' },
-  landing: { href: '/', label: 'eatbid 처음으로' }
+  landing: { href: LANDING_PATH, label: 'eatbid 처음으로' }
 } as const;
 
 /** 로고가 여는 곳이다. 업무 화면은 대시보드, 로그인하지 않아도 보는 화면(랜딩·약관·방침·도움말·로그인)은 랜딩이다. */

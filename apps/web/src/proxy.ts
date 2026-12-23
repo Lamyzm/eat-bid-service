@@ -1,6 +1,6 @@
 /**
- * @module 책임: 업무 화면 요청이 렌더를 시작하기 전에 provider 세션 쿠키 유무로 로그인 화면 이동과 루트에서 보일
- * 랜딩을 결정하고, 고지 문서 밖의 앱 표면 응답에 색인 거부 헤더를 붙인다.
+ * @module 책임: 업무 화면 요청이 렌더를 시작하기 전에 provider 세션 쿠키 유무로 로그인 화면 이동을 결정하고,
+ * 랜딩과 대시보드 입구 주소를 갈 곳으로 보내며, 고지 문서 밖의 앱 표면 응답에 색인 거부 헤더를 붙인다.
  *
  * 여기서 하는 것은 인가가 아니라 안내다. 권위는 Nest guard이며 그것이 401을 돌려주기 때문에 데이터가
  * 새지 않는다(ADR 0032 §1·§12). 이 자리에서 세션을 서버에 물어보지 않는 이유는 두 가지다. 요청마다
@@ -10,8 +10,9 @@
  */
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import type { Route } from 'next';
 
+import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
+import { LANDING_PATH, SIGNED_IN_LANDING_PATH } from '@/routing/landing';
 import { RETURN_PATH_HEADER, loginRouteWithReturn } from '@/shell/auth/return-path';
 import { hasProviderSessionCookie } from '@/shell/auth/session-cookie';
 import { INDEXABLE_SCREEN_PATHS } from '@/shell/site/public-paths';
@@ -42,17 +43,10 @@ const NON_SCREEN_PREFIXES = [
 const OPEN_SCREEN_PREFIXES = ['/login', '/privacy', '/terms', '/help'] as const;
 
 /**
- * 첫 방문 랜딩(#478)이다. 다른 화면과 달리 접두사가 아니라 정확히 `/` 하나만 연다 — 접두사로 열면 모든 주소가 공개된다.
- * 로그인 여부와 상관없이 누구에게나 랜딩을 보인다(#1269).
+ * 대시보드 입구다(#1269). 첫 주소로 임시 이동한다 — 영구 이동(308)이면 브라우저가 옛 목적지를 기억해 첫 주소가 바뀐 뒤에도 옛 화면을 연다.
+ * `next.config`의 redirect는 응답 머리를 모두 버려 색인 거부가 붙지 않으므로 여기서 보낸다.
  */
-const LANDING_PATH = '/';
-
-/**
- * 세션 쿠키가 있는 사람에게 `/`에서 대신 보이는 랜딩이다. 글과 구역은 같고 단추만 `내 홈으로`다. 두 벌 모두 build 때 만든 정적 화면이라 첫
- * HTML부터 단추가 맞고, 화면이 뜬 뒤 단추가 바뀌지 않는다. 브라우저가 고르게 하면 쿠키가 httpOnly라 세션을 한 번 더 물어야 한다.
- * 주소창에는 늘 `/`가 남고, 이 주소를 직접 열면 `/`로 보낸다.
- */
-const SIGNED_IN_LANDING_PATH: Route = '/landing-signed-in';
+const DASHBOARD_ENTRY_PREFIX = '/dashboard';
 
 function startsWithSegment(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -80,24 +74,28 @@ function screenPath(url: NextRequest['nextUrl']): string {
   return query ? `${url.pathname}?${query}` : url.pathname;
 }
 
-/** 만료된 쿠키만 남은 사람도 `내 홈으로`를 본다. 누르면 업무 화면의 게이트가 로그인 화면으로 보낸다. */
-function landingResponse(request: NextRequest): NextResponse {
-  if (!hasProviderSessionCookie(request.cookies)) return NextResponse.next();
-  const url = request.nextUrl.clone();
-  url.pathname = SIGNED_IN_LANDING_PATH;
-  return NextResponse.rewrite(url);
-}
-
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (NON_SCREEN_PREFIXES.some((prefix) => startsWithSegment(pathname, prefix))) {
     return NextResponse.next();
   }
+  // 랜딩은 로그인 여부와 상관없이 누구에게나 열린다(#478·#1269). 접두사로 열면 모든 주소가 공개되므로 정확히 `/` 하나만 연다. 쿠키가 있는
+  // 사람에게 보일 정적 화면은 이 뒤에 `next.config`의 rewrite가 고른다.
   if (pathname === LANDING_PATH) {
-    return screenResponse(pathname, landingResponse(request));
+    const response = NextResponse.next();
+    // 같은 주소가 쿠키에 따라 두 화면으로 나가는데 Next는 정적 화면에 공유 캐시용 `s-maxage`를 붙인다. 중간 캐시가 로그인한 사람의 화면을
+    // 보관했다가 처음 온 사람에게 내지 않게 한다.
+    response.headers.set('cache-control', 'private, no-cache');
+    return screenResponse(pathname, response);
   }
   if (pathname === SIGNED_IN_LANDING_PATH) {
     return screenResponse(pathname, NextResponse.redirect(new URL(LANDING_PATH, request.url)));
+  }
+  if (startsWithSegment(pathname, DASHBOARD_ENTRY_PREFIX)) {
+    return screenResponse(
+      pathname,
+      NextResponse.redirect(new URL(DASHBOARD_HOME_PATH, request.url))
+    );
   }
   const path = screenPath(request.nextUrl);
   if (

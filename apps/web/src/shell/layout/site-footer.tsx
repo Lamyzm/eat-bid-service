@@ -5,6 +5,7 @@
  */
 import Link from 'next/link';
 
+import { LANDING_PATH } from '@/routing/landing';
 import { businessInfo, ftcBusinessInfoUrl } from '@/shell/site/business-info';
 import type { BusinessField } from '@/shell/site/business-info';
 import { MailLink } from '@/shell/site/mail-link';
@@ -46,7 +47,7 @@ export function SiteFooter({ note, introLink = true }: SiteFooterProps) {
               <li>
                 {/* 바닥글은 모든 화면에 있어 미리 불러오면 화면마다 랜딩을 한 번씩 받는다. 누를 때만 읽는다. */}
                 <Link
-                  href='/'
+                  href={LANDING_PATH}
                   prefetch={false}
                   className='inline-block py-1 text-ink-2 underline-offset-4 hover:underline'
                 >

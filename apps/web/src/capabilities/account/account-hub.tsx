@@ -25,6 +25,7 @@ import { IconLogin, IconLogout, IconSettings } from '@/shared/ui/workspace-icons
 import { isProviderAuthError, signInWithGoogle } from '@/shell/auth/auth-client';
 import { setupRouteWithReturn } from '@/shell/auth/return-path';
 import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
+import { LANDING_PATH } from '@/routing/landing';
 import { ACCOUNT_TRIGGER, AccountSlotFace } from './account-slot-face';
 import { ThemeModeItem } from './components/theme-mode-item';
 import { useAccountSession, signOutAndDiscardAccountCache } from './use-account-session';
@@ -150,7 +151,7 @@ function AccountMenu({
           <ThemeModeItem />
           <DropdownMenuLinkItem
             closeOnClick
-            render={<Link href='/' prefetch={false} aria-label='eatbid 소개' />}
+            render={<Link href={LANDING_PATH} prefetch={false} aria-label='eatbid 소개' />}
           >
             <Icons.info /> eatbid 소개
           </DropdownMenuLinkItem>

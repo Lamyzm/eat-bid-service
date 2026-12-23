@@ -3,6 +3,7 @@ import type { Route } from 'next';
 
 import { buildAuctionRoute } from '@/routing/auction';
 import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
+import { LANDING_PATH } from '@/routing/landing';
 
 /** 돌아갈 곳이 정해지지 않았거나 값이 안전하지 않을 때의 기본 진입 경로다. */
 export const DEFAULT_RETURN_PATH = DASHBOARD_HOME_PATH;
@@ -12,7 +13,7 @@ export const DEFAULT_RETURN_PATH = DASHBOARD_HOME_PATH;
  * 넘기는 `callbackURL`은 브라우저 탐색이라 검증된 상대 경로 전체를 그대로 쓴다. 두 경계의 요구가 달라서
  * 함수도 둘이다.
  */
-const REDIRECT_TARGETS = [DASHBOARD_HOME_PATH, '/today', '/work', '/account'] as const;
+const REDIRECT_TARGETS = [DASHBOARD_HOME_PATH, '/results', '/today', '/work', '/account'] as const;
 
 /**
  * 공고 상세는 이 앱에서 가장 흔한 복귀 지점이라 목록에 적을 수 없는 동적 route를 하나 더 받는다.
@@ -44,7 +45,6 @@ const PARAGRAPH_SEPARATOR_CODE_POINT = 0x2029;
 // 인코딩된 구분자와 이중 인코딩은 검사를 통과한 뒤 경로 의미가 한 번 더 바뀌는 경로다.
 const ENCODED_SEPARATOR = /%(?:2f|5c|25|00)/i;
 const VALIDATION_BASE = 'http://return.invalid';
-const LANDING_PATH = '/';
 
 /**
  * 제어문자·공백·역슬래시와 줄 구분자는 브라우저와 서버가 서로 다르게 읽는 지점이고, 그 차이가 열린

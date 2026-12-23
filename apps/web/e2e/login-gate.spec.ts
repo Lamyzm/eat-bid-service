@@ -7,6 +7,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { DASHBOARD_HOME_PATH } from '../src/routing/dashboard';
 import {
+  ACTIVE_SESSION_COOKIE_VALUE,
   EXPIRED_SESSION_COOKIE_VALUE,
   SESSION_COOKIE_NAME,
   UNINITIALIZED_SESSION_COOKIE_VALUE
@@ -96,7 +97,6 @@ test('옛 설정 주소는 복귀 query와 함께 내 계정으로 영구 이동
   await expect(page.getByRole('heading', { level: 1, name: '내 계정' })).toBeVisible();
 });
 
-const ACTIVE_SESSION_COOKIE_VALUE = 'fixture-session';
 const DASHBOARD_URL = new RegExp(`${DASHBOARD_HOME_PATH}$`);
 const DASHBOARD_LOGIN_URL = new RegExp(`/login\\?next=${encodeURIComponent(DASHBOARD_HOME_PATH)}$`);
 
@@ -147,6 +147,8 @@ test('로그인한 사람도 루트에서 랜딩을 보고 시작 단추는 첫 
   const header = page.getByRole('banner');
   await expect(header.getByRole('link', { name: '로그인' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '이용 신청하기' })).toHaveCount(0);
+  // 본문의 여는 칸과 끝 구역에 하나씩 있다. 끝 구역은 내려가야 보이므로 역할이 아니라 글로 찾는다.
+  await expect(page.locator('#main-content a').filter({ hasText: '내 홈으로' })).toHaveCount(2);
   await header.getByRole('link', { name: '내 홈으로', exact: true }).click();
   await expect(page).toHaveURL(DASHBOARD_URL);
 });

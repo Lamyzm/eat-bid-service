@@ -9,7 +9,8 @@ import type { AccountLabel, CurrentSessionV1Response } from '@eatbid/contracts/a
 import { sessionV1Operations } from '@eatbid/contracts/api/v1/session';
 
 export const SESSION_COOKIE_NAME = 'better-auth.session_token';
-const SESSION_COOKIE_VALUE = 'fixture-session';
+/** 초기화까지 끝난 계정의 세션 쿠키 값이다. */
+export const ACTIVE_SESSION_COOKIE_VALUE = 'fixture-session';
 /**
  * 같은 쿠키에 이 값을 넣으면 세션은 유효하지만 app 계정 초기화가 아직 끝나지 않은 상태가 된다.
  * 쿠키 유무만 보는 proxy는 통과시키고 세션 계약을 읽는 layout만 걸러야 하는 상태다.
@@ -45,7 +46,7 @@ const UNAUTHENTICATED_SESSION: CurrentSessionV1Response = { state: 'unauthentica
  * Playwright context에 심는 로그인 상태다. `use.storageState`로 전체 스위트에 적용하고, 게이트 자체를
  * 검사하는 스위트만 빈 상태로 덮어쓴다. 파일로 떨어뜨리지 않고 config 안에서 값으로 만든다.
  */
-export function signedInStorageState(host: string, value: string = SESSION_COOKIE_VALUE) {
+export function signedInStorageState(host: string, value: string = ACTIVE_SESSION_COOKIE_VALUE) {
   return {
     cookies: [
       {
