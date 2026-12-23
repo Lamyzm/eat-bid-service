@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { describe } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { CHECKS, LOCAL_JOBS_LIMIT, parseArguments, resolveJobs, runChecks, selectChecks } from "./run-checks.mjs";
@@ -57,6 +57,66 @@ test("동시 실행 수는 로컬에서 4개로 막고 CI에서는 코어를 다
   assert.equal(resolveJobs({ ...machine, checkCount: 2, ci: false }), 2);
   assert.equal(resolveJobs({ ...machine, parallelism: 2, ci: false }), 2);
   assert.equal(resolveJobs({ ...machine, checkCount: 0, ci: false }), 1);
+});
+
+test("여러 worktree가 함께 커밋하면 로컬 상한을 나눠 갖고, 몫이 모자라도 하나는 돌린다", () => {
+  const machine = { requested: undefined, checkCount: 28, parallelism: 12, ci: false };
+  assert.deepEqual([1, 2, 3, 4, 7].map((runs) => resolveJobs({ ...machine, runs })), [4, 2, 1, 1, 1]);
+  assert.equal(resolveJobs({ ...machine, runs: 3, ci: true }), 12);
+  assert.equal(resolveJobs({ ...machine, runs: 3, requested: 8 }), 8);
+});
+
+test("도는 동안 다른 커밋이 끼어들면 그 뒤에 시작하는 검사부터 줄이고, 끝나면 다시 늘린다", async () => {
+  let runs = 1;
+  const started = [];
+  const finish = new Map();
+  const check = (id) => ({ id, weight: 1, command: "" });
+  const run = (item) => new Promise((resolve) => {
+    started.push(item.id);
+    finish.set(item.id, () => resolve({ check: item, status: 0, output: "", ms: 0 }));
+  });
+  const done = runChecks({ checks: ["가", "나", "다", "라", "마"].map(check), jobs: () => (runs === 1 ? 2 : 1), run });
+  const settle = async (id) => {
+    finish.get(id)();
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  assert.deepEqual(started, ["가", "나"]);
+
+  runs = 2;
+  await settle("가");
+  assert.deepEqual(started, ["가", "나"], "이미 하나가 돌고 있어 새로 시작하지 않는다");
+  await settle("나");
+  assert.deepEqual(started, ["가", "나", "다"]);
+
+  runs = 1;
+  await settle("다");
+  assert.deepEqual(started, ["가", "나", "다", "라", "마"]);
+  await settle("라");
+  await settle("마");
+  assert.equal((await done).length, 5);
+});
+
+describe("커밋 hook", { skip: spawnSync("sh", ["-c", "exit 0"]).status !== 0 && "sh가 없는 셸입니다" }, () => {
+  const hook = path.join(repositoryRoot, ".githooks", "pre-commit");
+  const argumentsFor = (source) => {
+    const root = mkdtempSync(path.join(tmpdir(), "eatbid-pre-commit-"));
+    try {
+      mkdirSync(path.join(root, "tools", "architecture"), { recursive: true });
+      writeFileSync(path.join(root, "tools", "architecture", "run-checks.mjs"), `${source}\nconsole.log(process.argv.slice(2).join(" "));\n`);
+      return spawnSync("sh", [hook], { cwd: root, encoding: "utf8" }).stdout.trim();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  test("몫을 나눌 줄 아는 검사 실행기에는 수를 넘기지 않고, 모르는 옛 가지의 것에는 2개를 넘긴다", () => {
+    assert.equal(argumentsFor("// ./concurrent-runs.mjs"), "--changed");
+    assert.equal(argumentsFor("// 옛 실행기"), "--changed --jobs 2");
+  });
+
+  test("지금 가지의 검사 실행기는 몫을 나눌 줄 안다", () => {
+    assert.match(readFileSync(driver, "utf8"), /concurrent-runs/u);
+  });
 });
 
 test("변경 경로는 scope가 닿는 검사만 고르고 검사 도구가 바뀌면 전부 고른다", () => {
@@ -128,7 +188,7 @@ test("병렬 실행은 무거운 검사부터 시작하고 각 검사의 출력�
   const results = await runChecks({
     checks: [fast, broken],
     env: { ...process.env },
-    jobs: 2,
+    jobs: () => 2,
     onResult: (result) => order.push(result.check.id),
   });
 

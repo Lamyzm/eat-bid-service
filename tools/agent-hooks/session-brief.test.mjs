@@ -87,6 +87,11 @@ describe('세션 시작 현황', () => {
   });
 });
 
+test('우선순위를 낮추지 못했을 때만 한 줄로 알린다', () => {
+  assert.match(sessionBrief({ priorityLowered: false }), /CPU 우선순위를 낮추지 못했습니다/u);
+  assert.equal(sessionBrief({ priorityLowered: true }), '');
+});
+
 describe('세션 시작·종료 훅', () => {
   const hook = (name) => fileURLToPath(new URL(`../../.claude/hooks/${name}`, import.meta.url));
   const settings = JSON.parse(readFileSync(new URL('../../.claude/settings.json', import.meta.url), 'utf8')).hooks;
