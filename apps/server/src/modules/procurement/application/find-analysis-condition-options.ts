@@ -6,7 +6,6 @@
  * 때마다 23만 회차를 다시 접게 된다.
  */
 import { Effect } from "effect";
-import type { BidRate } from "@eatbid/domain";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { OrganizationNotFound } from "./organization-not-found";
 import type {
@@ -14,33 +13,16 @@ import type {
   AnalysisConditionOptionsReading,
 } from "./analysis-condition-options-reader";
 import type {
-  AnalysisBaseAmountRange,
-  AnalysisComparisonScope,
-  AnalysisItemFilter,
   AnalysisRateBasis,
   AnalysisTimeSeriesReader,
 } from "./analysis-time-series-reader";
-import { rateTextMilli } from "./distribution-statistics";
-import type { AnalysisPeriodInput } from "./find-analysis-time-series";
+import { analysisCohortOf, type AnalysisConditionInput } from "../analysis/application/analysis-condition";
 import { assertAnalysisAxesExist, type AnalysisRegionNotFound } from "./analysis-axes";
-import { kstDayAfter, kstDayStart } from "../domain/kst-day";
-import type { OrganizationId } from "../domain/organization-id";
 
 /** 조건 사전 요청이다. 코호트 조건은 시간축과 같고 화면이 지금 펼친 자리만 두 값으로 더 말한다. */
-export interface FindAnalysisConditionOptionsInput {
-  readonly targetOrganizationId: OrganizationId;
-  readonly excludeAttemptId: bigint | null;
-  readonly period: AnalysisPeriodInput;
-  readonly dateBasis: "opened" | "announced";
-  readonly comparisonScope: AnalysisComparisonScope;
-  readonly floorRate: BidRate;
-  readonly awardMethodCodeValueId: bigint;
-  readonly listCountMin: number | null;
-  readonly listCountMax: number | null;
-  readonly itemFilter: AnalysisItemFilter;
+export interface FindAnalysisConditionOptionsInput extends AnalysisConditionInput {
   /** 건수만 내므로 값 축을 받는다. 기초금액 축 분포 옆의 건수가 같은 모집단을 세게 한다. */
   readonly rateBasis: AnalysisRateBasis;
-  readonly baseAmountRange: AnalysisBaseAmountRange | null;
   /** 이 시도의 시군구를 함께 달라는 요청이다. null이면 시군구를 세지 않는다. */
   readonly sido: bigint | null;
   readonly organizationQuery: string | null;
@@ -76,22 +58,9 @@ export class FindAnalysisConditionOptions {
     return assertAnalysisAxesExist(this.axes, input.targetOrganizationId, input.comparisonScope).pipe(
       Effect.flatMap(() => Effect.tryPromise({
         try: () => this.reader.readConditionOptions({
-          targetOrganizationId: input.targetOrganizationId,
-          excludeAttemptId: input.excludeAttemptId,
-          from: kstDayStart(input.period.from),
-          before: kstDayAfter(input.period.to),
-          dateBasis: input.dateBasis,
-          floorRateMilli: rateTextMilli(input.floorRate),
-          awardMethodCodeValueId: input.awardMethodCodeValueId,
-          listCountMin: input.listCountMin,
-          listCountMax: input.listCountMax,
-          itemFilter: input.itemFilter,
           // 겹쳐 찍을 기관은 표시 축이라 사전의 건수를 바꾸지 않는다. 여기서 빈 목록을 주는 것이
           // "이 조회는 그 축을 보지 않는다"는 뜻이다(PDR-0007).
-          overlayOrganizationIds: [],
-          comparisonScope: input.comparisonScope,
-          rateBasis: input.rateBasis,
-          baseAmountRange: input.baseAmountRange,
+          ...analysisCohortOf(input, { rateBasis: input.rateBasis, overlayOrganizationIds: [] }),
           sido: input.sido,
           organizationQuery: input.organizationQuery,
           organizationLimit: ORGANIZATION_LIMIT,

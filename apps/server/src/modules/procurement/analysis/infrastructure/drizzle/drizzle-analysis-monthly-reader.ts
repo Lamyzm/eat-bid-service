@@ -2,7 +2,8 @@
  * @module 책임: 분석 달마다 값 port를 분포와 같은 코호트 술어 위의 KST 달별 건수·평균·분위 집계로 구현한다.
  *
  * 두 집단을 따로 한 번씩 센다. 분포와 같은 이유다 — 한 번의 훑기로 가르면 대상·비교 술어를 불리언으로 다시 써야 하고 코호트 정의가
- * 두 벌이 된다. 활성 build는 모든 질의가 같은 하위 질의로 고정한다.
+ * 두 벌이 된다. 활성 build는 계보를 먼저 읽고 그 build id를 두 질의에 넘겨 고정한다 — 요청 도중 build가 바뀌어도 `meta.build`와 두
+ * 집단의 달 줄이 같은 build에서 온다(AGENTS 7).
  */
 import { sql, type SQL } from "drizzle-orm";
 import type { AnalysisCohortQuery } from "../../../application/analysis-time-series-reader";
@@ -35,7 +36,7 @@ interface MonthRow {
  * 달마다 집계다. 달은 날짜 기준 열을 KST 벽시계로 옮겨 자른다 — UTC로 자르면 매달 1일 0~9시 회차가 앞 달로 밀린다. 분위는 실제 관측
  * 값(`percentile_disc`)이라 두 값 사이를 지어내지 않고, 평균만 관측이 아니어서 그 축의 자릿수로 반올림한다.
  */
-function monthlySql(query: AnalysisCohortQuery, population: SQL): SQL {
+function monthlySql(query: AnalysisCohortQuery, build: SQL, population: SQL): SQL {
   const rate = analysisRateValue(query.rateBasis);
   const quantile = (fraction: string) => sql`(percentile_disc(${sql.raw(fraction)}) within group (order by ${rate}))::text`;
   return sql`
@@ -48,12 +49,12 @@ function monthlySql(query: AnalysisCohortQuery, population: SQL): SQL {
            ${quantile("0.75")} as p75,
            ${quantile("0.9")} as p90
       from mart.org_round_summary summary
-     where ${analysisBasePredicate(query)} ${population}
+     where ${analysisBasePredicate(query, build)} ${population}
      group by 1
      order by 1`;
 }
 
-function monthsOf(query: AnalysisCohortQuery, result: unknown): AnalysisMonthStatsReading[] {
+function monthRowsOf(query: AnalysisCohortQuery, result: unknown): AnalysisMonthStatsReading[] {
   const rows = Array.isArray(result) ? result as readonly MonthRow[] : [];
   const rate = (value: string | null) => analysisAxisRateOf(query.rateBasis, value);
   return rows.map((row) => ({
@@ -72,11 +73,13 @@ export class DrizzleAnalysisMonthlyReader implements AnalysisMonthlyReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
   async readMonthly(query: AnalysisCohortQuery): Promise<AnalysisMonthlyReading> {
-    const [lineage, target, comparison] = await Promise.all([
-      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
-      this.database.execute(monthlySql(query, analysisTargetPredicate(query))),
-      this.database.execute(monthlySql(query, analysisComparisonPredicate(query))),
+    const lineage = await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY);
+    if (lineage === null) return { lineage, target: [], comparison: [] };
+    const build = sql`${lineage.buildId}::bigint`;
+    const [target, comparison] = await Promise.all([
+      this.database.execute(monthlySql(query, build, analysisTargetPredicate(query))),
+      this.database.execute(monthlySql(query, build, analysisComparisonPredicate(query))),
     ]);
-    return { lineage, target: monthsOf(query, target), comparison: monthsOf(query, comparison) };
+    return { lineage, target: monthRowsOf(query, target), comparison: monthRowsOf(query, comparison) };
   }
 }

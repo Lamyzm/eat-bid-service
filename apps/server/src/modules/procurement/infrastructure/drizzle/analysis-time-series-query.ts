@@ -18,6 +18,7 @@ import type {
 import { KST_TIME_ZONE } from "../../domain/kst-month";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, worstCoverageOrder } from "./drizzle-mart-build-reader";
 import { baseRelativeBidRateValue, observedBidRateValue } from "./postgres-row-values";
+import { baseAmountWithin } from "../../shared/base-amount-near/infrastructure/drizzle/base-amount-range-sql";
 
 /** 밀도 칸 상한이다. 계약의 32,768을 넘기지 않으며 넘으면 잘렸다고 말한다. */
 export const DENSITY_CELL_LIMIT = 32_768;
@@ -79,7 +80,7 @@ export function analysisBasePredicate(query: AnalysisCohortQuery, build: SQL = A
   if (query.rateBasis === "base") parts.push(sql`and summary.awarded_bid_rate is not null`);
   // 기초금액은 양끝 포함이다. 범위를 셈한 함수가 참가제한지역 낙찰 점과 같아 두 판이 같은 공고를 센다.
   if (query.baseAmountRange !== null) {
-    parts.push(sql`and summary.base_amount between ${query.baseAmountRange.min.amount}::numeric and ${query.baseAmountRange.max.amount}::numeric`);
+    parts.push(sql`and ${baseAmountWithin(sql`summary.base_amount`, query.baseAmountRange)}`);
   }
   if (query.listCountMin !== null) parts.push(sql`and summary.list_count >= ${query.listCountMin}`);
   if (query.listCountMax !== null) parts.push(sql`and summary.list_count <= ${query.listCountMax}`);

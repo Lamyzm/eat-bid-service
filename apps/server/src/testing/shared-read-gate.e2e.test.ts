@@ -32,6 +32,7 @@ const sharedReadPaths: readonly (readonly [string, string])[] = [
   ["분석 분포", analysisV1Operations.findDistribution.openApiPath],
   ["분석 전체 이력", analysisV1Operations.findHistory.openApiPath],
   ["분석 조건 목록", analysisV1Operations.findConditionOptions.openApiPath],
+  ["분석 달마다 값", analysisV1Operations.findMonthly.openApiPath],
   // 하한선 자리(PDR-0009)도 분석과 같은 게이트를 지난다.
   ["하한선 자리", floorLineV1Operations.findFloorLines.openApiPath],
   ["하한선 자리 지역 목록", floorLineV1Operations.findRegions.openApiPath],

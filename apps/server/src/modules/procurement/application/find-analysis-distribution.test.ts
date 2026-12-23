@@ -96,6 +96,13 @@ describe("분석 낙찰값 분포 use case", () => {
     expect(plain.comparisonSummary).toBeNull();
   });
 
+  test("요약 기준 값의 축이 분포 축과 다르면 조회하지 않고 결함으로 실패한다", async () => {
+    // 계약과 controller가 축을 맞추므로 여기 닿으면 결함이다. 다른 분모의 값으로 기준을 세우지 않는다.
+    const seen: AnalysisDistributionQuery[] = [];
+    await expect(run(readerWith(lineage, seen), { ...input, rateBasis: "assessment", summary: { below: median } })).rejects.toThrow();
+    expect(seen).toHaveLength(0);
+  });
+
   test("자료가 없으면 요약도 모른다 — 낮은 회차 0건으로 채우지 않는다", async () => {
     const result = await run(readerWith(null), { ...input, summary: { below: null } });
     expect(result.targetSummary).toEqual({ median: null, belowCount: null });

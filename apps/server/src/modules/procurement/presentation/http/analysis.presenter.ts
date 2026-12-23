@@ -24,7 +24,7 @@ import type {
   FindAnalysisTimeSeriesInput,
 } from "../../application/find-analysis-time-series";
 import { KST_TIME_ZONE } from "../../domain/kst-month";
-import { baseAmountRangeWire } from "./analysis-distribution.presenter";
+import { baseAmountRangeWire } from "../../analysis/presentation/http/analysis-axis-wire";
 
 // 사정률 봉투는 milli 정수에서 만든 십진 문자열이라 축별 wire helper를 거치지 않는다.
 function rateWire(milli: bigint) {

@@ -8,12 +8,14 @@ import { baseRelativeBidRateWireSchema, observedBidRateWireSchema } from "../../
 import { analysisBaseAmountRangeSchema } from "./filter.resource";
 
 /**
- * 사정률 축에서 한 집단의 한 달이다. 분위(`p10`~`p90`)는 실제로 관측된 값(`percentile_disc`)이고 평균은 같은 축의 자릿수(소수 셋째)로
- * 반올림한 값이다. 그 달에 회차가 없으면 `count`가 0이고 값은 모두 null이다 — 0으로 채우면 "낙찰이 없던 달"이 "0%에 낙찰된 달"이 된다.
+ * 사정률 축에서 한 집단의 한 달이다. 분위(`p10`~`p90`)는 실제로 관측된 값(`percentile_disc`)이고, 평균은 관측이 아니라 그 값들에서
+ * 셈한 파생값을 같은 축의 자릿수(소수 셋째)로 반올림한 것이다 — atom은 같은 축이라 같지만 원천이 낸 값으로 읽지 않는다. 그 달에 회차가 없으면 `count`가 0이고 값은 모두 null이다 — 0으로 채우면 "낙찰이 없던 달"이 "0%에 낙찰된 달"이 된다.
  */
 export const analysisMonthlyStatsSchema = z.strictObject({
   count: nonNegativeCountSchema,
-  mean: observedBidRateWireSchema.nullable(),
+  mean: observedBidRateWireSchema.nullable().meta({
+    description: "Derived: the month's mean of observed assessment rates, rounded to the axis scale (three fractional digits); not a source value.",
+  }),
   p10: observedBidRateWireSchema.nullable(),
   p25: observedBidRateWireSchema.nullable(),
   p50: observedBidRateWireSchema.nullable(),
@@ -25,7 +27,9 @@ export const analysisMonthlyStatsSchema = z.strictObject({
 export const analysisBaseMonthlyStatsSchema = analysisMonthlyStatsSchema
   .omit({ mean: true, p10: true, p25: true, p50: true, p75: true, p90: true })
   .safeExtend({
-    mean: baseRelativeBidRateWireSchema.nullable(),
+    mean: baseRelativeBidRateWireSchema.nullable().meta({
+      description: "Derived: the month's mean of base-relative award rates, rounded to the axis scale (four fractional digits).",
+    }),
     p10: baseRelativeBidRateWireSchema.nullable(),
     p25: baseRelativeBidRateWireSchema.nullable(),
     p50: baseRelativeBidRateWireSchema.nullable(),

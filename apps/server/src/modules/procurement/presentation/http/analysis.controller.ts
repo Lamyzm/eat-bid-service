@@ -1,15 +1,5 @@
 /** @module 책임: 분석 시간축 HTTP 계약을 application Effect와 상태별 공개 응답으로 연결한다. */
-import {
-  BadRequestException,
-  ConflictException,
-  Controller,
-  Get,
-  NotFoundException,
-  Query,
-  ServiceUnavailableException,
-  UseGuards,
-  VERSION_NEUTRAL,
-} from "@nestjs/common";
+import { BadRequestException, Controller, Get, Query, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   analysisV1Operations,
@@ -24,28 +14,18 @@ import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
-import { ProcurementDependencyUnavailable } from "../../application/failures";
-import {
-  AnalysisRegionNotFound,
-  FindAnalysisTimeSeries,
-  type FindAnalysisTimeSeriesInput,
-} from "../../application/find-analysis-time-series";
+import { FindAnalysisTimeSeries, type FindAnalysisTimeSeriesInput } from "../../application/find-analysis-time-series";
 import {
   FindAnalysisConditionOptions,
   type FindAnalysisConditionOptionsInput,
 } from "../../application/find-analysis-condition-options";
-import {
-  AnalysisHistoryBuildChanged,
-  AnalysisHistoryCursorInvalid,
-  FindAnalysisHistory,
-  type FindAnalysisHistoryInput,
-} from "../../application/find-analysis-history";
+import { FindAnalysisHistory, type FindAnalysisHistoryInput } from "../../application/find-analysis-history";
 import {
   FindAnalysisDistribution,
   type FindAnalysisDistributionInput,
 } from "../../application/find-analysis-distribution";
-import { OrganizationNotFound } from "../../application/organization-not-found";
 import { analysisConditionInputOf } from "../../analysis/presentation/http/analysis-condition-input";
+import { analysisFailureOf } from "../../analysis/presentation/http/analysis-failure";
 import { toAnalysisConditionOptionsResponse } from "./analysis-condition-options.presenter";
 import { toAnalysisTimeSeriesResponse } from "./analysis.presenter";
 import { toAnalysisHistoryResponse } from "./analysis-history.presenter";
@@ -127,18 +107,8 @@ export class AnalysisController {
       // use case는 내부 record를 돌려주고 wire 직렬화는 presenter가 한다(ADR 0045 결정 1).
       return toAnalysisTimeSeriesResponse(await this.effectRunner.run(this.findTimeSeries.execute(input)));
     } catch (error) {
-      // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.
-      if (error instanceof OrganizationNotFound) {
-        throw new NotFoundException({ code: "ORGANIZATION_NOT_FOUND" });
-      }
-      // 지역 코드값은 자원별 404 allowlist에 없다. 없는 지역은 일반 NOT_FOUND로 닫는다.
-      if (error instanceof AnalysisRegionNotFound) {
-        throw new NotFoundException({ code: "NOT_FOUND" });
-      }
-      if (error instanceof ProcurementDependencyUnavailable) {
-        throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
-      }
-      throw error;
+      // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다(분석 조회 공통 규칙).
+      throw analysisFailureOf(error);
     }
   }
 
@@ -164,7 +134,7 @@ export class AnalysisController {
         await this.effectRunner.run(this.findConditionOptions.execute(input)),
       );
     } catch (error) {
-      throw translate(error);
+      throw analysisFailureOf(error);
     }
   }
 
@@ -189,7 +159,7 @@ export class AnalysisController {
     try {
       return toAnalysisHistoryResponse(await this.effectRunner.run(this.findHistory.execute(input)));
     } catch (error) {
-      throw translate(error);
+      throw analysisFailureOf(error);
     }
   }
 
@@ -218,7 +188,7 @@ export class AnalysisController {
         { echoRateBasis: query.rateBasis !== undefined },
       );
     } catch (error) {
-      throw translate(error);
+      throw analysisFailureOf(error);
     }
   }
 }
@@ -232,23 +202,6 @@ function historyInputOf(query: HistoryQuery): FindAnalysisHistoryInput {
     limit: query.limit,
     expectedBuildId: query.expectedBuildId === undefined ? null : BigInt(query.expectedBuildId),
   };
-}
-
-/**
- * use case의 예상 실패만 공개 taxonomy로 번역하고 알 수 없는 결함은 전역 필터에 맡긴다. 두 handler가
- * 같은 실패를 내므로 번역도 한 곳에서 한다 — 두 벌이면 한쪽만 고쳐져 같은 실패가 다른 상태로 나간다.
- */
-function translate(error: unknown): unknown {
-  if (error instanceof OrganizationNotFound) return new NotFoundException({ code: "ORGANIZATION_NOT_FOUND" });
-  // 지역 코드값은 자원별 404 allowlist에 없다. 없는 지역은 일반 NOT_FOUND로 닫는다.
-  if (error instanceof AnalysisRegionNotFound) return new NotFoundException({ code: "NOT_FOUND" });
-  if (error instanceof ProcurementDependencyUnavailable) {
-    return new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
-  }
-  // 요청 오류(다른 목록의 커서)와 기준이 사라진 것(build 교체)을 나눠야 화면이 고칠지 처음부터 다시 읽을지 안다.
-  if (error instanceof AnalysisHistoryCursorInvalid) return new BadRequestException({ code: "VALIDATION_ERROR" });
-  if (error instanceof AnalysisHistoryBuildChanged) return new ConflictException({ code: "CONFLICT" });
-  return error;
 }
 
 function optionsInputOf(query: ConditionOptionsQuery): FindAnalysisConditionOptionsInput {

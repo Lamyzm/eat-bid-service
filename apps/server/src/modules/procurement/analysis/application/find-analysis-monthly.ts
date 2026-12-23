@@ -5,13 +5,11 @@
  */
 import { Effect } from "effect";
 import { assertAnalysisAxesExist, type AnalysisRegionNotFound } from "../../application/analysis-axes";
-import type { AnalysisTimeSeriesReader } from "../../application/analysis-time-series-reader";
-import { rateTextMilli } from "../../application/distribution-statistics";
+import type { AnalysisRateBasis, AnalysisTimeSeriesReader } from "../../application/analysis-time-series-reader";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
-import type { FindAnalysisDistributionInput } from "../../application/find-analysis-distribution";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import type { OrganizationNotFound } from "../../application/organization-not-found";
-import { kstDate, kstDayAfter, kstDayStart, type KstDate } from "../../domain/kst-day";
+import { kstDate, kstDayStart, type KstDate } from "../../domain/kst-day";
 import {
   kstMonthFirstDayText,
   kstMonthLastDayText,
@@ -20,9 +18,12 @@ import {
   type KstMonth,
 } from "../../domain/kst-month";
 import type { AnalysisMonthlyReader, AnalysisMonthStatsReading, AnalysisMonthStatsRecord } from "./analysis-monthly-reader";
+import { analysisCohortOf, type AnalysisConditionInput } from "./analysis-condition";
 
-/** 조건은 분포와 같다. 요약은 달마다 늘 싣으므로 분포의 `summary` 요청만 없다. */
-export type FindAnalysisMonthlyInput = Omit<FindAnalysisDistributionInput, "summary">;
+/** 조건은 분포와 같은 공통 조건과 값 축이다. 요약은 달마다 늘 싣으므로 분포의 `summary` 요청이 없다. */
+export interface FindAnalysisMonthlyInput extends AnalysisConditionInput {
+  readonly rateBasis: AnalysisRateBasis;
+}
 
 export interface AnalysisMonthRecord {
   readonly month: KstMonth;
@@ -53,7 +54,7 @@ function total(rows: readonly AnalysisMonthStatsReading[]): number {
 }
 
 /** 기간을 달로 펼친다. 첫 달과 끝 달은 기간의 시작·끝 날로 자른다 — 달력일 문자열은 자릿수가 고정이라 문자열 비교가 날짜 순서다. */
-function monthsOf(from: KstDate, to: KstDate): readonly { month: KstMonth; from: KstDate; through: KstDate }[] {
+function periodMonths(from: KstDate, to: KstDate): readonly { month: KstMonth; from: KstDate; through: KstDate }[] {
   return kstMonthsBetween(kstMonthOf(kstDayStart(from)), kstMonthOf(kstDayStart(to))).map((month) => {
     const first = kstMonthFirstDayText(month);
     const last = kstMonthLastDayText(month);
@@ -74,23 +75,8 @@ export class FindAnalysisMonthly {
   > {
     return assertAnalysisAxesExist(this.axes, input.targetOrganizationId, input.comparisonScope).pipe(
       Effect.flatMap(() => Effect.tryPromise({
-        try: () => this.reader.readMonthly({
-          targetOrganizationId: input.targetOrganizationId,
-          excludeAttemptId: input.excludeAttemptId,
-          from: kstDayStart(input.period.from),
-          before: kstDayAfter(input.period.to),
-          dateBasis: input.dateBasis,
-          floorRateMilli: rateTextMilli(input.floorRate),
-          awardMethodCodeValueId: input.awardMethodCodeValueId,
-          listCountMin: input.listCountMin,
-          listCountMax: input.listCountMax,
-          itemFilter: input.itemFilter,
-          // 겹쳐 찍을 기관은 표시 축이라 달마다 값의 집합을 바꾸지 않는다(PDR-0007).
-          overlayOrganizationIds: [],
-          comparisonScope: input.comparisonScope,
-          rateBasis: input.rateBasis,
-          baseAmountRange: input.baseAmountRange,
-        }),
+        // 겹쳐 찍을 기관은 표시 축이라 달마다 값의 집합을 바꾸지 않는다(PDR-0007).
+        try: () => this.reader.readMonthly(analysisCohortOf(input, { rateBasis: input.rateBasis, overlayOrganizationIds: [] })),
         catch: (cause) => new ProcurementDependencyUnavailable(cause),
       })),
       Effect.map((reading) => {
@@ -99,7 +85,7 @@ export class FindAnalysisMonthly {
         return {
           input,
           lineage: reading.lineage,
-          months: reading.lineage === null ? [] : monthsOf(input.period.from, input.period.to).map((span) => ({
+          months: reading.lineage === null ? [] : periodMonths(input.period.from, input.period.to).map((span) => ({
             ...span,
             target: target.get(span.month) ?? EMPTY_MONTH,
             comparison: comparison.get(span.month) ?? EMPTY_MONTH,

@@ -6,6 +6,7 @@
  */
 import { Effect } from "effect";
 import type { BidRate } from "@eatbid/domain";
+import { analysisCohortOf, type AnalysisConditionInput } from "../analysis/application/analysis-condition";
 import { assertAnalysisAxesExist, type AnalysisRegionNotFound } from "./analysis-axes";
 import type {
   AnalysisBinCounts,
@@ -14,33 +15,16 @@ import type {
 } from "./analysis-distribution-reader";
 import type {
   AnalysisAxisRate,
-  AnalysisBaseAmountRange,
-  AnalysisComparisonScope,
-  AnalysisItemFilter,
   AnalysisRateBasis,
   AnalysisTimeSeriesReader,
 } from "./analysis-time-series-reader";
 import { rateTextMilli } from "./distribution-statistics";
 import { ProcurementDependencyUnavailable } from "./failures";
-import type { AnalysisPeriodInput } from "./find-analysis-time-series";
 import type { OrganizationNotFound } from "./organization-not-found";
 import type { MartBuildLineage } from "./mart-build-lineage";
-import { kstDayAfter, kstDayStart } from "../domain/kst-day";
-import type { OrganizationId } from "../domain/organization-id";
 
-export interface FindAnalysisDistributionInput {
-  readonly targetOrganizationId: OrganizationId;
-  readonly excludeAttemptId: bigint | null;
-  readonly period: AnalysisPeriodInput;
-  readonly dateBasis: "opened" | "announced";
-  readonly comparisonScope: AnalysisComparisonScope;
-  readonly floorRate: BidRate;
-  readonly awardMethodCodeValueId: bigint;
-  readonly listCountMin: number | null;
-  readonly listCountMax: number | null;
-  readonly itemFilter: AnalysisItemFilter;
+export interface FindAnalysisDistributionInput extends AnalysisConditionInput {
   readonly rateBasis: AnalysisRateBasis;
-  readonly baseAmountRange: AnalysisBaseAmountRange | null;
   /** 요약 요청이다. null이면 요약을 싣지 않는다. `below`는 `rateBasis`와 같은 축의 값이다. */
   readonly summary: { readonly below: AnalysisAxisRate | null } | null;
 }
@@ -116,26 +100,18 @@ export class FindAnalysisDistribution {
     ProcurementDependencyUnavailable | OrganizationNotFound | AnalysisRegionNotFound,
     never
   > {
+    const below = input.summary?.below ?? null;
+    // 다른 축의 값으로 기준을 세우면 분모가 다른 두 수를 비교한다. 계약과 controller가 이미 맞췄으므로 여기 닿으면 결함이다.
+    if (below !== null && below.basis !== input.rateBasis) {
+      return Effect.die(new Error(`분포 요약의 기준 값 축(${below.basis})이 분포 축(${input.rateBasis})과 다르다`));
+    }
     const fromMilli = binFromMilli(input.floorRate, input.rateBasis);
     const { binCount } = BIN_GEOMETRY[input.rateBasis];
     return assertAnalysisAxesExist(this.axes, input.targetOrganizationId, input.comparisonScope).pipe(
       Effect.flatMap(() => Effect.tryPromise({
         try: () => this.reader.readDistribution({
-          targetOrganizationId: input.targetOrganizationId,
-          excludeAttemptId: input.excludeAttemptId,
-          from: kstDayStart(input.period.from),
-          before: kstDayAfter(input.period.to),
-          dateBasis: input.dateBasis,
-          floorRateMilli: rateTextMilli(input.floorRate),
-          awardMethodCodeValueId: input.awardMethodCodeValueId,
-          listCountMin: input.listCountMin,
-          listCountMax: input.listCountMax,
-          itemFilter: input.itemFilter,
           // 겹쳐 찍을 기관은 표시 축이라 분포의 집합을 바꾸지 않는다(PDR-0007).
-          overlayOrganizationIds: [],
-          comparisonScope: input.comparisonScope,
-          rateBasis: input.rateBasis,
-          baseAmountRange: input.baseAmountRange,
+          ...analysisCohortOf(input, { rateBasis: input.rateBasis, overlayOrganizationIds: [] }),
           binFromMilli: fromMilli,
           binWidthMilli: BIN_WIDTH_MILLI,
           binCount,

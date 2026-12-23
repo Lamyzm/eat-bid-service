@@ -5,35 +5,15 @@
  * 사용자가 스크롤하며 여러 번 이어 읽는 행 목록이다. 이어 읽는 동안 기준이 바뀌지 않아야 한다.
  */
 import { Effect } from "effect";
-import type { BidRate } from "@eatbid/domain";
 import { assertAnalysisAxesExist, type AnalysisRegionNotFound } from "./analysis-axes";
 import type { AnalysisHistoryPageReading, AnalysisHistoryReader } from "./analysis-history-reader";
-import type {
-  AnalysisBaseAmountRange,
-  AnalysisComparisonScope,
-  AnalysisItemFilter,
-  AnalysisTimeSeriesReader,
-} from "./analysis-time-series-reader";
-import { rateTextMilli } from "./distribution-statistics";
+import type { AnalysisTimeSeriesReader } from "./analysis-time-series-reader";
+import { analysisCohortOf, type AnalysisConditionInput } from "../analysis/application/analysis-condition";
 import { ProcurementDependencyUnavailable } from "./failures";
-import type { AnalysisPeriodInput } from "./find-analysis-time-series";
 import type { OrganizationNotFound } from "./organization-not-found";
 import type { MartBuildLineage } from "./mart-build-lineage";
-import { kstDayAfter, kstDayStart } from "../domain/kst-day";
-import type { OrganizationId } from "../domain/organization-id";
 
-export interface FindAnalysisHistoryInput {
-  readonly targetOrganizationId: OrganizationId;
-  readonly excludeAttemptId: bigint | null;
-  readonly period: AnalysisPeriodInput;
-  readonly dateBasis: "opened" | "announced";
-  readonly comparisonScope: AnalysisComparisonScope;
-  readonly floorRate: BidRate;
-  readonly awardMethodCodeValueId: bigint;
-  readonly listCountMin: number | null;
-  readonly listCountMax: number | null;
-  readonly itemFilter: AnalysisItemFilter;
-  readonly baseAmountRange: AnalysisBaseAmountRange | null;
+export interface FindAnalysisHistoryInput extends AnalysisConditionInput {
   readonly population: "target" | "comparison";
   readonly cursorAttemptId: bigint | null;
   readonly limit: number;
@@ -98,22 +78,8 @@ export class FindAnalysisHistory {
           return Effect.fail(new AnalysisHistoryBuildChanged(input.expectedBuildId, lineage.buildId));
         }
         return this.dependency(() => this.reader.readPage({
-          targetOrganizationId: input.targetOrganizationId,
-          excludeAttemptId: input.excludeAttemptId,
-          from: kstDayStart(input.period.from),
-          before: kstDayAfter(input.period.to),
-          dateBasis: input.dateBasis,
-          floorRateMilli: rateTextMilli(input.floorRate),
-          awardMethodCodeValueId: input.awardMethodCodeValueId,
-          listCountMin: input.listCountMin,
-          listCountMax: input.listCountMax,
-          itemFilter: input.itemFilter,
-          // 겹쳐 찍을 기관은 표시 축이라 이력의 집합을 바꾸지 않는다(PDR-0007).
-          overlayOrganizationIds: [],
-          comparisonScope: input.comparisonScope,
-          // 줄의 값 이름이 사정률이라 이력은 축을 바꾸지 않는다.
-          rateBasis: "assessment",
-          baseAmountRange: input.baseAmountRange,
+          // 줄의 값 이름이 사정률이라 이력은 축을 바꾸지 않는다. 겹쳐 찍을 기관은 표시 축이라 이력의 집합을 바꾸지 않는다(PDR-0007).
+          ...analysisCohortOf(input, { rateBasis: "assessment", overlayOrganizationIds: [] }),
           population: input.population,
           buildId: lineage.buildId,
           cursorAttemptId: input.cursorAttemptId,

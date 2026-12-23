@@ -1,10 +1,9 @@
 /** @module 책임: 분석 낙찰값 분포 application 결과를 값 축(사정률·기초금액 대비)별 공개 V1 분포 응답으로 직렬화하는 순수 presenter다. */
-import { moneyCodec, type AnalysisDistributionV1Response } from "@eatbid/contracts";
+import type { AnalysisDistributionV1Response } from "@eatbid/contracts";
 import { baseRelativeBidRate, canonicalDecimal } from "@eatbid/domain";
-import { z } from "zod";
-import { baseRelativeBidRateWire, martBuildLineageWire, observedBidRateWire } from "../../../../platform/http/wire";
+import { baseRelativeBidRateWire, martBuildLineageWire } from "../../../../platform/http/wire";
+import { axisRateWire, baseAmountRangeWire } from "../../analysis/presentation/http/analysis-axis-wire";
 import type { AnalysisDistributionSummaryReading } from "../../application/analysis-distribution-reader";
-import type { AnalysisAxisRate, AnalysisBaseAmountRange } from "../../application/analysis-time-series-reader";
 import { rateMilliText } from "../../application/distribution-statistics";
 import type { AnalysisDistributionResult } from "../../application/find-analysis-distribution";
 
@@ -23,19 +22,8 @@ function baseEdge(milli: bigint) {
   return baseRelativeBidRateWire(baseRelativeBidRate(canonicalDecimal(`${rateMilliText(milli)}0`, 4)));
 }
 
-/** 축이 붙은 값을 그 축의 wire로 옮긴다. 응답 갈래와 값의 축은 use case가 같은 `rateBasis`로 맞춘다. */
-export function axisRateWire(value: AnalysisAxisRate | null) {
-  if (value === null) return null;
-  return value.basis === "base" ? baseRelativeBidRateWire(value.rate) : observedBidRateWire(value.rate);
-}
-
 function summaryWire(summary: AnalysisDistributionSummaryReading | null) {
   return summary === null ? undefined : { median: axisRateWire(summary.median), belowCount: summary.belowCount };
-}
-
-/** 기초금액 범위는 요청이 보냈을 때만 되돌린다. */
-export function baseAmountRangeWire(range: AnalysisBaseAmountRange | null) {
-  return range === null ? undefined : { min: z.encode(moneyCodec, range.min), max: z.encode(moneyCodec, range.max) };
 }
 
 export function toAnalysisDistributionResponse(

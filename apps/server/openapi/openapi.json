@@ -643,6 +643,7 @@
                 "$ref": "#/components/schemas/BaseRelativeBidRate"
               }
             ],
+            "description": "Derived: the month's mean of base-relative award rates, rounded to the axis scale (four fractional digits).",
             "nullable": true
           },
           "p10": {
@@ -1646,6 +1647,7 @@
                 "$ref": "#/components/schemas/ObservedBidRate"
               }
             ],
+            "description": "Derived: the month's mean of observed assessment rates, rounded to the axis scale (three fractional digits); not a source value.",
             "nullable": true
           },
           "p10": {

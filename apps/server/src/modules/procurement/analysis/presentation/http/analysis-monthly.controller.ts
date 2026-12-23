@@ -1,14 +1,5 @@
 /** @module 책임: 분석 달마다 값 HTTP 계약(`findAnalysisMonthly`)을 application Effect와 공개 응답·실패 번역으로 연결한다. */
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  NotFoundException,
-  Query,
-  ServiceUnavailableException,
-  UseGuards,
-  VERSION_NEUTRAL,
-} from "@nestjs/common";
+import { BadRequestException, Controller, Get, Query, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { analysisV1Operations, type AnalysisMonthlyV1Response } from "@eatbid/contracts";
 import type { z } from "zod";
@@ -16,11 +7,9 @@ import { ProviderSessionGuard } from "../../../../../platform/auth/session.guard
 import { EffectRunner } from "../../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../../platform/http/standard-schema.pipe";
-import { AnalysisRegionNotFound } from "../../../application/analysis-axes";
-import { ProcurementDependencyUnavailable } from "../../../application/failures";
-import { OrganizationNotFound } from "../../../application/organization-not-found";
 import { FindAnalysisMonthly, type FindAnalysisMonthlyInput } from "../../application/find-analysis-monthly";
 import { analysisConditionInputOf } from "./analysis-condition-input";
+import { analysisFailureOf } from "./analysis-failure";
 import { toAnalysisMonthlyResponse } from "./analysis-monthly.presenter";
 
 const operation = analysisV1Operations.findMonthly;
@@ -59,13 +48,8 @@ export class AnalysisMonthlyController {
     try {
       return toAnalysisMonthlyResponse(await this.effectRunner.run(this.findMonthly.execute(input)));
     } catch (error) {
-      if (error instanceof OrganizationNotFound) throw new NotFoundException({ code: "ORGANIZATION_NOT_FOUND" });
-      // 지역 코드값은 자원별 404 allowlist에 없다. 없는 지역은 일반 NOT_FOUND로 닫는다(다른 분석 조회와 같다).
-      if (error instanceof AnalysisRegionNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
-      if (error instanceof ProcurementDependencyUnavailable) {
-        throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
-      }
-      throw error;
+      // 다른 분석 조회와 같은 번역이다. 없는 지역의 404 code가 조회마다 갈리지 않게 한 함수를 쓴다.
+      throw analysisFailureOf(error);
     }
   }
 }

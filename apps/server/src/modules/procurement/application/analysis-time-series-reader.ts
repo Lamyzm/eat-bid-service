@@ -1,7 +1,8 @@
 /** @module 책임: 분석 시간축 조회 port와 기관 실제 점·비교군 밀도·달별 보유율의 application record를 소유한다. */
 import { CODE_SCHEME_NAMES, type AuctionItemAtom, type MartCoverage } from "@eatbid/contracts";
-import type { BaseRelativeBidRate, Money, ObservedBidRate, Temporal } from "@eatbid/domain";
+import type { BaseRelativeBidRate, ObservedBidRate, Temporal } from "@eatbid/domain";
 import type { KstMonth } from "../domain/kst-month";
+import type { BaseAmountRange } from "../shared/base-amount-near/application/base-amount-range";
 import type { MartBuildLineage } from "./mart-build-lineage";
 
 /**
@@ -43,11 +44,6 @@ export type AnalysisAxisRate =
   | { readonly basis: "assessment"; readonly rate: ObservedBidRate }
   | { readonly basis: "base"; readonly rate: BaseRelativeBidRate };
 
-/** 기초금액 비슷한 공고의 범위다. 양끝 포함이며 셈은 참가제한지역 낙찰 점과 같은 `baseAmountRange`가 한다. */
-export interface AnalysisBaseAmountRange {
-  readonly min: Money;
-  readonly max: Money;
-}
 
 /**
  * 두 집단에 **똑같이** 적용되는 조건이다. 기관 쪽에만 걸리는 것은 `targetOrganizationId` 하나다 —
@@ -80,8 +76,8 @@ export interface AnalysisCohortQuery {
    * `assessment`를 보낸다.
    */
   readonly rateBasis: AnalysisRateBasis;
-  /** 기초금액 범위다. null이면 걸지 않는다. 두 집단에 같게 걸린다. */
-  readonly baseAmountRange: AnalysisBaseAmountRange | null;
+  /** 기초금액 범위다(양끝 포함, 셈은 참가제한지역 낙찰 점과 같은 `baseAmountRange`). null이면 걸지 않는다. 두 집단에 같게 걸린다. */
+  readonly baseAmountRange: BaseAmountRange | null;
   /**
    * 같은 그림에 겹쳐 찍을 다른 기관이다. 코호트 조건에 들어 있지만 **모집단을 좁히지 않는다** — 이
    * 값이 바뀌어도 기관 점과 비교 구름의 수는 그대로다(PDR-0007).

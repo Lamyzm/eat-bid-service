@@ -5,7 +5,7 @@
 import type { AnalysisTimeSeriesQuery } from "@eatbid/contracts";
 import { bidRate, canonicalDecimal, krw } from "@eatbid/domain";
 import { BadRequestException } from "@nestjs/common";
-import { baseAmountRange } from "../../../application/award-points";
+import { baseAmountRange } from "../../../shared/base-amount-near/application/base-amount-range";
 import type { FindAnalysisTimeSeriesInput } from "../../../application/find-analysis-time-series";
 import { kstDate } from "../../../domain/kst-day";
 import { organizationId } from "../../../domain/organization-id";

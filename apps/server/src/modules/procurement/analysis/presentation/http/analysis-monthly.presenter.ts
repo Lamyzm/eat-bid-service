@@ -1,7 +1,7 @@
 /** @module 책임: 분석 달마다 값 application 결과를 값 축별 공개 V1 응답(달 줄·집단 요약·기준 build)으로 직렬화하는 순수 presenter다. */
 import type { AnalysisMonthlyV1Response } from "@eatbid/contracts";
 import { martBuildLineageWire } from "../../../../../platform/http/wire";
-import { axisRateWire, baseAmountRangeWire } from "../../../presentation/http/analysis-distribution.presenter";
+import { axisRateWire, baseAmountRangeWire } from "./analysis-axis-wire";
 import type { AnalysisMonthStatsRecord } from "../../application/analysis-monthly-reader";
 import type { AnalysisMonthlyResult } from "../../application/find-analysis-monthly";
 

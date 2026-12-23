@@ -8,7 +8,7 @@ import type { AnalysisDistributionQuery } from "../modules/procurement/applicati
 import { DrizzleAnalysisDistributionReader } from "../modules/procurement/infrastructure/drizzle/drizzle-analysis-distribution-reader";
 import { kstDayAfter, kstDayStart, kstDate } from "../modules/procurement/domain/kst-day";
 import { organizationId } from "../modules/procurement/domain/organization-id";
-import { baseAmountRange } from "../modules/procurement/application/award-points";
+import { baseAmountRange } from "../modules/procurement/shared/base-amount-near/application/base-amount-range";
 import { analysisBaseRateSeed, analysisExtraSeed } from "../../fixtures/analysis-cohort.fixture";
 import { withSeededDatabase } from "../../fixtures/organization-attempts.fixture";
 
