@@ -126,6 +126,12 @@ for (const fault of ['enter-then-lose', 'enter-late'] as const) {
     await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
     await expect(panel.getByTestId('panel-fill-failed')).toHaveCount(0);
     await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
+
+    // 들어간 것을 본 뒤 사장님이 칸을 고치면 넣지 못한 것이 아니라 다르게 넣은 것이다.
+    await eat.getByTestId('fake-amount').fill('3541000');
+    await eat.getByTestId('fake-amount').press('0');
+    await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 다르게 넣음');
+    await expect(panel.getByTestId('panel-fill-failed')).toHaveCount(0);
     await panel.close();
     await eat.close();
   });
@@ -181,6 +187,57 @@ test('넣은 결과가 같거나 달라도 단추와 확인표가 제자리에 �
   await eat.getByTestId('fake-amount').press('0');
   await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 다르게 넣음');
   expect(await places(panel)).toEqual(before);
+  await panel.close();
+  await eat.close();
+});
+
+test('모으는 사이에 넣기가 들어가도 다 모은 뒤 칸을 다시 읽어 넣은 것으로 보인다', async () => {
+  const { eat, panel } = await openPair();
+  await panel.evaluate(() => {
+    const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const toTab = chrome.tabs.sendMessage.bind(chrome.tabs) as (tabId: number, message: unknown) => Promise<unknown>;
+    const toBackground = chrome.runtime.sendMessage.bind(chrome.runtime) as (message: unknown) => Promise<unknown>;
+    // 넣기는 0.4초 뒤에 들어가고, 그사이 시작한 모으기는 세션을 1.5초 기다린다. 모으기가 읽은 칸은 넣기 전의 0원이다.
+    const slowFill = async (tabId: number, message: { type?: string }) => {
+      if (message.type === 'eatbid:fill-eat-amount') await later(400);
+      return toTab(tabId, message);
+    };
+    const slowSession = async (message: { type?: string }) => {
+      if (message.type === 'eatbid:session') await later(1500);
+      return toBackground(message);
+    };
+    Object.defineProperty(chrome.tabs, 'sendMessage', { value: slowFill, configurable: true });
+    Object.defineProperty(chrome.runtime, 'sendMessage', { value: slowSession, configurable: true });
+  });
+  await panel.getByTestId('panel-fill').click();
+  await panel.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(panel.getByTestId('panel-body')).toHaveAttribute('data-state', 'checking');
+  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
+  await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
+  await panel.close();
+  await eat.close();
+});
+
+test('다른 공고로 옮기면 앞 공고의 넣기에 있던 초점을 새 공고의 넣기로 옮기지 않는다', async () => {
+  const { eat, panel } = await openPair();
+  await panel.getByTestId('panel-fill').focus();
+  await eat.goto(`${fakeEatOrigin}/eat/detail?${new URLSearchParams({ ...HAEDEUL, bidNo: 'E261204-702472-0' }).toString()}`);
+  await expect(panel.getByTestId('panel-notice')).toContainText('702472');
+  await expect(panel.getByTestId('panel-fill')).toBeEnabled();
+  await panel.waitForTimeout(500);
+  await expect(panel.locator('[data-testid="panel-fill"]:focus, [data-testid="panel-copy"]:focus')).toHaveCount(0);
+  await panel.close();
+  await eat.close();
+});
+
+test('복사 뒤 다른 단추로 옮긴 초점은 복사됨이 돌아올 때도 그 단추에 남는다', async () => {
+  const { eat, panel } = await openPair();
+  await fakeClipboard(panel, true);
+  await panel.getByTestId('panel-copy').click();
+  await expect(panel.getByTestId('panel-copy')).toHaveText('복사됨');
+  await panel.getByTestId('panel-sign-out').focus();
+  await expect(panel.getByTestId('panel-copy')).toHaveText('복사');
+  await expect(panel.getByTestId('panel-sign-out')).toBeFocused();
   await panel.close();
   await eat.close();
 });

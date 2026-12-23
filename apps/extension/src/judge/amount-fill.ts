@@ -96,16 +96,22 @@ export function fillResult(reading: EatPageReading | null, ours: OurValue): Fiel
 }
 
 /**
- * 누른 넣기를 패널에 무엇으로 보일지다. 끝낸 넣기는 칸과 대조하고, 거절된 넣기는 못 넣은 것이다. 답을 모르는 넣기는 지금 칸 값이
- * 부탁한 금액이면 들어간 것이다 — 답만 잃었거나 늦게 들어간 경우를 못 넣었다고 하면 사장님이 다시 누르거나 칸을 의심한다.
+ * 답을 모르는 넣기는 칸 값이 부탁한 금액이면 들어간 것이라 끝낸 넣기로 굳힌다 — 답만 잃었거나 늦게 들어간 경우다. 굳히지 않으면 뒤에
+ * 사장님이 칸을 고쳤을 때 들어갔던 넣기가 못 넣은 것으로 뒤집힌다.
+ */
+export function settledAttempt(reading: EatPageReading | null, attempt: FillAttempt | undefined): FillAttempt | undefined {
+  if (attempt?.outcome !== 'unknown') return attempt;
+  const entered = reading?.bidNo === attempt.bidNo && reading.amount?.field?.value === attempt.amount;
+  return entered ? { ...attempt, outcome: 'done' } : attempt;
+}
+
+/**
+ * 누른 넣기를 패널에 무엇으로 보일지다. 끝낸 넣기는 칸과 대조하고, 거절됐거나 들어간 것을 보지 못한 넣기는 못 넣은 것이다.
  *
  * 못 넣은 결과는 같은 금액에만 붙인다. 같은 공고라도 사업장이 바뀌면 금액이 달라져, 앞 사업장의 실패를 새 값에 붙이지 않는다.
  */
 export function attemptResult(reading: EatPageReading | null, ours: OurValue, attempt: FillAttempt | undefined): FillResult | null {
   if (attempt === undefined || attempt.bidNo !== ours.bidNo) return null;
-  const compared = fillResult(reading, ours);
-  if (attempt.outcome === 'done') return compared;
-  if (attempt.amount !== ours.amount) return null;
-  const entered = attempt.outcome === 'unknown' && compared.fieldAmount === ours.amount;
-  return entered ? compared : { state: 'failed' };
+  if (settledAttempt(reading, attempt)?.outcome === 'done') return fillResult(reading, ours);
+  return attempt.amount === ours.amount ? { state: 'failed' } : null;
 }

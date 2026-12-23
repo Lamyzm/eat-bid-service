@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { attemptResult, baseAgrees, displayRate, fillReady, fillResult, serverWonDigits, type OurValue } from './amount-fill';
+import { attemptResult, settledAttempt, baseAgrees, displayRate, fillReady, fillResult, serverWonDigits, type OurValue } from './amount-fill';
 import { bidRateOf, eatBidRate, truncatedRate, wonDigits } from './eat-amount';
 import type { EatAmountField } from './eat-amount';
 import type { EatPageReading } from './eat-page';
@@ -112,6 +112,16 @@ describe('누른 넣기를 무엇으로 보일지(#1309)', () => {
     expect(attemptResult(withField({ value: '3532994', text: '3532994' }), OURS, attempt('unknown'))?.state).toBe('differs');
     expect(attemptResult(READING, OURS, attempt('unknown'))).toEqual({ state: 'failed' });
     expect(attemptResult(null, OURS, attempt('unknown'))).toEqual({ state: 'failed' });
+  });
+
+  test('답을 모르던 넣기는 들어간 것을 한 번 보면 끝낸 넣기로 굳고, 뒤에 칸을 고치면 다르게 넣은 것이다', () => {
+    const settled = settledAttempt(entered, attempt('unknown'));
+    expect(settled).toEqual(attempt('done'));
+    expect(attemptResult(withField({ value: '3541000', text: '3541000', bidRate: '89.419' }), OURS, settled)?.state).toBe('differs');
+    expect(settledAttempt(READING, attempt('unknown'))).toEqual(attempt('unknown'));
+    expect(settledAttempt({ ...entered, bidNo: 'E261204-702471-0' }, attempt('unknown'))).toEqual(attempt('unknown'));
+    expect(settledAttempt(entered, attempt('refused'))).toEqual(attempt('refused'));
+    expect(settledAttempt(entered, undefined)).toBeUndefined();
   });
 
   test('같은 공고라도 사업장이 바뀌어 금액이 다르면 앞의 실패를 붙이지 않는다', () => {

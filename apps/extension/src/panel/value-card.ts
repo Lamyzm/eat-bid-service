@@ -80,18 +80,20 @@ function compared(document: Document, result: FieldComparison): HTMLElement | nu
 /** 넣기 단추와 결과 글을 잇는 id다. 다시 그린 뒤 초점이 단추로 돌아올 때 결과가 함께 읽힌다. */
 const FILL_NOTE_ID = 'panel-fill-note';
 
+/** 넣기 결과의 글이다. 누르지 않았으면 비운다. */
+function fillNoteText(document: Document, result: FillResult | null): HTMLElement | null {
+  if (result === null) return null;
+  if (result.state !== 'failed') return compared(document, result);
+  return element(document, 'p', { className: 'cmp', testId: 'panel-fill-failed' }, [
+    element(document, 'span', { className: 'tag' }, ['넣지 못했어요. eaT 금액 칸을 확인해 주세요']),
+  ]);
+}
+
 /**
  * 넣기 결과의 자리다. 누르기 전에도 같은 높이로 비워 두고 단추 아래에 둔다 — 결과가 뜰 때 누르던 단추와 아래 확인표가 밀리지 않는다.
  */
 function fillNote(document: Document, result: FillResult | null): HTMLElement {
-  const text = result === null
-    ? null
-    : result.state === 'failed'
-      ? element(document, 'p', { className: 'cmp', testId: 'panel-fill-failed' }, [
-        element(document, 'span', { className: 'tag' }, ['넣지 못했어요. eaT 금액 칸을 확인해 주세요']),
-      ])
-      : compared(document, result);
-  const note = element(document, 'div', { className: 'note' }, [text]);
+  const note = element(document, 'div', { className: 'note' }, [fillNoteText(document, result)]);
   note.id = FILL_NOTE_ID;
   note.setAttribute('role', 'status');
   return note;
@@ -122,7 +124,10 @@ function actions(document: Document, firmName: string | null, state: ValueBody, 
   if (copy !== null) {
     // 결과는 누른 단추의 글로 알린다. 단추 폭은 가장 긴 글에 맞춰 두어(panel.css) 옆 넣기 단추가 밀리지 않는다.
     const label = state.copied === null ? '복사' : COPY_LABEL[state.copied];
-    buttons.push(button(document, [label], () => act.copy(copy), fill === null ? 'pri grow' : 'copy', 'panel-copy'));
+    const press = button(document, [label], () => act.copy(copy), fill === null ? 'pri grow' : 'copy', 'panel-copy');
+    // 실패 글은 다시 누를 때까지 남는다. 글만 읽으면 무엇을 하는 단추인지 모르므로 읽는 이름에는 동작을 붙인다.
+    if (state.copied === 'failed') press.setAttribute('aria-label', `${label}, 다시 복사`);
+    buttons.push(press);
   }
   if (buttons.length === 0) return null;
   // 업체 이름이 여섯 글자를 넘으면 복사를 아래 줄로 내려 넣기 단추가 폭 전체를 쓴다(시안 19 줄임 규칙).
@@ -144,7 +149,7 @@ export function valueCard(document: Document, view: PanelView, state: ValueBody,
     ]),
     state.models === null ? null : selectionBox(document, state.models),
     actions(document, view.firmName, state, act),
-    state.passEnding === null ? null : passEnding(document, state.passEnding, view.today, act.openHelp),
     state.fill === null && state.result === null ? null : fillNote(document, state.result),
+    state.passEnding === null ? null : passEnding(document, state.passEnding, view.today, act.openHelp),
   ]);
 }

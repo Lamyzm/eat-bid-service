@@ -82,12 +82,12 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
       return stateCard(document, customerStateCopy('eatbid.sign-in'), {
         ...base,
         firmName: null,
-        buttons: [button(document, [actionLabel('eatbid.sign-in')], act.signIn, 'pri grow')],
+        buttons: [button(document, [actionLabel('eatbid.sign-in')], act.signIn, 'pri grow', 'panel-sign-in')],
       });
     case 'eatbid-setup':
       return stateCard(document, customerStateCopy('eatbid.setup'), {
         ...base,
-        buttons: [button(document, [actionLabel('eatbid.setup'), outIcon(document)], act.openSetup, 'pri grow')],
+        buttons: [button(document, [actionLabel('eatbid.setup'), outIcon(document)], act.openSetup, 'pri grow', 'panel-setup')],
       });
     case 'eat-open-detail':
       return openDetailCard(document, view, act);
@@ -101,6 +101,7 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
           [actionLabel('business.unregistered'), outIcon(document)],
           () => act.register(state.businessNumber),
           'pri grow',
+          'panel-register',
         )],
       });
     case 'no-value': {
@@ -116,7 +117,7 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
     case 'forbidden':
       return stateCard(document, customerStateCopy('eatbid.forbidden'), {
         ...base,
-        buttons: [button(document, [actionLabel('eatbid.forbidden'), outIcon(document)], act.signOutOnSite, 'grow')],
+        buttons: [button(document, [actionLabel('eatbid.forbidden'), outIcon(document)], act.signOutOnSite, 'grow', 'panel-switch-account')],
       });
     case 'unavailable': {
       const failed = customerStateCopy('block.read-failed', { subject: '값' });
@@ -125,7 +126,7 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
       return stateCard(document, { ...failed, detail: reference }, {
         ...base,
         alert: true,
-        buttons: [button(document, [CUSTOMER_STATES['block.read-failed'].actions[0]?.label ?? ''], act.retry, 'pri grow')],
+        buttons: [button(document, [CUSTOMER_STATES['block.read-failed'].actions[0]?.label ?? ''], act.retry, 'pri grow', 'panel-retry')],
       });
     }
   }
@@ -146,7 +147,7 @@ function siteLink(document: Document, view: PanelView, act: PanelActions): HTMLE
 function foot(document: Document, view: PanelView, act: PanelActions): HTMLElement | null {
   if (!view.eatbidSignedIn) return null;
   // 이 계정으로 값을 볼 수 없으면 표지가 같은 로그아웃을 단추로 들고 있다. 같은 말을 두 번 두지 않는다.
-  const signOut = view.body.kind === 'forbidden' ? null : element(document, 'button', { className: 'lnk' }, ['사이트에서 로그아웃']);
+  const signOut = view.body.kind === 'forbidden' ? null : element(document, 'button', { className: 'lnk', testId: 'panel-sign-out' }, ['사이트에서 로그아웃']);
   if (signOut !== null) {
     signOut.type = 'button';
     signOut.addEventListener('click', act.signOutOnSite);
@@ -157,22 +158,34 @@ function foot(document: Document, view: PanelView, act: PanelActions): HTMLEleme
   ]);
 }
 
-/**
- * 통째로 다시 그리면 초점이 사라진다. 그리기 전에 초점이 있던 부품을 이름으로 기억했다가 새로 그린 같은 부품에 돌려준다. 부품이 잠깐
- * 없는 화면(불러오는 중)을 지나면 기억을 뿌리에 남겨 다시 생길 때 돌려주고, 그 사이 사용자가 다른 부품으로 옮겼으면 그쪽을 따른다.
- */
-function focusKeeper(root: HTMLElement): () => void {
+/** 초점이 있거나 돌려받기로 한 부품의 이름이다. 사용자가 다른 부품으로 옮겼으면 그쪽을 따른다. */
+function wantedFocus(root: HTMLElement): string | undefined {
   const active = root.ownerDocument.activeElement;
-  const nowhere = active === null || active === root.ownerDocument.body;
-  const inside = !nowhere && root.contains(active) ? (active as HTMLElement).dataset.testid : undefined;
-  const wanted = nowhere ? root.dataset.focusWanted : inside;
-  delete root.dataset.focusWanted;
-  return () => {
-    if (wanted === undefined) return;
-    const target = root.querySelector<HTMLElement>(`[data-testid="${wanted}"]:not(:disabled)`);
-    if (target === null) root.dataset.focusWanted = wanted;
-    else target.focus({ preventScroll: true });
-  };
+  if (active === null || active === root.ownerDocument.body) return root.dataset.focusWanted;
+  return root.contains(active) ? (active as HTMLElement).dataset.testid : undefined;
+}
+
+/**
+ * 다시 그리며 사라진 초점을 새로 그린 같은 부품에 돌려준다. 부품이 잠깐 없는 화면(불러오는 중)이면 다시 생길 때까지 기억만 한다. 패널이
+ * 초점을 갖지 않은 동안에도 기억만 한다 — 사장님이 eaT 칸에 치는 사이 패널이 다시 그려져도 초점을 가져오지 않는다.
+ */
+export function giveFocusBack(root: Element): void {
+  const { dataset, ownerDocument } = root as HTMLElement;
+  if (dataset.focusWanted === undefined || !ownerDocument.hasFocus()) return;
+  const target = root.querySelector<HTMLElement>(`[data-testid="${dataset.focusWanted}"]:not(:disabled)`);
+  if (target === null) return;
+  delete dataset.focusWanted;
+  target.focus({ preventScroll: true });
+}
+
+const VALUE_BUTTONS: ReadonlySet<string | undefined> = new Set(['panel-fill', 'panel-copy']);
+
+/** 공고가 바뀌면 앞 공고의 넣기·복사에 있던 초점은 버린다. 돌려주면 누르지 않은 공고의 넣기가 Enter 한 번 앞에 놓인다. */
+export function dropValueFocus(root: Element): void {
+  const element = root as HTMLElement;
+  if (!VALUE_BUTTONS.has(wantedFocus(element))) return;
+  delete element.dataset.focusWanted;
+  (element.ownerDocument.activeElement as HTMLElement | null)?.blur();
 }
 
 export function renderPanel(root: Element, view: PanelView, act: PanelActions): void {
@@ -191,7 +204,9 @@ export function renderPanel(root: Element, view: PanelView, act: PanelActions): 
   ];
   const main = element(document, 'main', { testId: 'panel-body' }, parts);
   main.dataset.state = view.body.kind;
-  const focusBack = focusKeeper(rootElement);
+  const wanted = wantedFocus(rootElement);
+  if (wanted === undefined) delete rootElement.dataset.focusWanted;
+  else rootElement.dataset.focusWanted = wanted;
   root.replaceChildren(...[main, foot(document, view, act)].filter((node): node is HTMLElement => node !== null));
-  focusBack();
+  giveFocusBack(root);
 }

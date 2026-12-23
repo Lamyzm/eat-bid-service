@@ -28,10 +28,13 @@ export interface PanelBrowserHost {
     onMessage: { addListener(listener: (message: unknown, sender: { readonly tab?: { readonly id?: number } }) => void): void };
   };
   readonly tabs: {
-    query(filter: { active: true; currentWindow: true }): Promise<readonly { readonly id?: number }[]>;
+    query(filter: { active: true; currentWindow: true }): Promise<readonly { readonly id?: number; readonly windowId?: number }[]>;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;
-    onActivated: { addListener(listener: () => void): void };
+    onActivated: { addListener(listener: (active: { readonly windowId: number }) => void): void };
     onUpdated: { addListener(listener: (tabId: number, change: { readonly status?: string }) => void): void };
+  };
+  readonly windows: {
+    onFocusChanged: { addListener(listener: (windowId: number) => void): void };
   };
 }
 
@@ -57,8 +60,10 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
   const named = Number.parseInt(new URLSearchParams(document.location.search).get('tab') ?? '', 10);
   const namedTab = Number.isSafeInteger(named) && named > 0 ? named : undefined;
   const ask = (request: BackgroundRequest) => host.runtime.sendMessage(request).then(serverResult, () => serverResult(null));
+  /** 패널이 있는 창의 앞 탭이다. */
+  const frontTab = async () => (await host.tabs.query({ active: true, currentWindow: true }))[0];
   /** 패널이 보고 있는 탭이다. 사이드 패널은 창마다 하나라 그 창의 앞 탭이다. */
-  const viewedTab = async () => namedTab ?? (await host.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+  const viewedTab = async () => namedTab ?? (await frontTab())?.id;
   const toEatTab = async (message: unknown) => {
     const tabId = await viewedTab();
     if (tabId === undefined) return null;
@@ -72,6 +77,12 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     if (tabId === undefined) return;
     void viewedTab().then((viewed) => {
       if (viewed === tabId) listener();
+    }, () => undefined);
+  };
+  /** 창 신호도 모든 창의 것이 온다. 패널이 있는 창의 것만 따른다. */
+  const whenOwnWindow = (windowId: number, listener: () => void) => {
+    void frontTab().then((front) => {
+      if (front?.windowId === windowId) listener();
     }, () => undefined);
   };
   return {
@@ -103,7 +114,7 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
       host.runtime.onMessage.addListener((message, sender) => {
         if (messageType(message) === EAT_PAGE_CHANGED) whenViewed(sender.tab?.id, listener);
       });
-      host.tabs.onActivated.addListener(listener);
+      host.tabs.onActivated.addListener(({ windowId }) => whenOwnWindow(windowId, listener));
       host.tabs.onUpdated.addListener((tabId, change) => {
         if (change.status === 'complete') whenViewed(tabId, listener);
       });
@@ -111,6 +122,9 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') listener();
       });
+    },
+    onReturn(listener) {
+      host.windows.onFocusChanged.addListener((windowId) => whenOwnWindow(windowId, listener));
     },
     onAmountChange(listener) {
       host.runtime.onMessage.addListener((message, sender) => {

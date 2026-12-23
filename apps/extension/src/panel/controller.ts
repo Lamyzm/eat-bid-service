@@ -6,13 +6,13 @@ import type { RecordBusinessEatObservationCommand } from '@eatbid/contracts/api/
 import { systemClock } from '@eatbid/domain';
 import { LOADING_GIVES_UP_AFTER, type HelpAnchor } from '@eatbid/state-words';
 
-import type { FillAttempt } from '../judge/amount-fill';
+import { settledAttempt, type FillAttempt } from '../judge/amount-fill';
 import { fillOutcomeOf } from '../judge/eat-page-messages';
 import { parseEatPageReading, sameReading } from '../judge/eat-page';
 import { eatObservationOrder } from '../judge/eat-observation';
-import { nextRequest, panelView, updateProgressOf, type CopyAttempt, type FillOrder, type PanelFacts, type UpdateProgress } from '../judge/panel-view';
+import { nextRequest, panelView, updateProgressOf, type CopyAttempt, type FillOrder, type PanelBody, type PanelFacts, type UpdateProgress } from '../judge/panel-view';
 import { bidValueFact, compatibilityFact, matchBusiness, passFact, sessionFact, type ServerResult } from '../judge/server-facts';
-import { renderPanel } from './render';
+import { dropValueFocus, giveFocusBack, renderPanel } from './render';
 
 export interface PanelPorts {
   /** 지금 창에서 보고 있는 탭의 eaT 읽기다. eaT 탭이 아니거나 답이 없으면 null이다. */
@@ -41,6 +41,8 @@ export interface PanelPorts {
   openHelp(anchor: HelpAnchor): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
   onRefresh(listener: () => void): void;
+  /** 다른 창에 있다가 패널이 있는 창으로 돌아온 때다. 패널이 가려지지 않았으면 `onRefresh`의 "다시 보임"이 오지 않는다. */
+  onReturn(listener: () => void): void;
   /** 같은 공고·같은 업체인 채 eaT 금액 칸만 바뀐 때다. Server에 다시 묻지 않는다. */
   onAmountChange(listener: () => void): void;
 }
@@ -58,6 +60,12 @@ export interface PanelPorts {
  */
 /** `복사됨`을 보이는 시간이다. 그 뒤에 다른 것을 복사할 수 있어 계속 두지 않는다. 실패는 다시 누를 때까지 남긴다. */
 const COPIED_SHOWN_MS = 2_000;
+
+/**
+ * 사이트에서 로그인이나 등록을 마쳐야 풀리는 화면이다. 이 화면에서만 창으로 돌아온 때 다시 모은다 — 값이 보이는 동안 창을 오갈 때마다
+ * 불러오는 중으로 돌아가지 않게 한다.
+ */
+const WAITS_FOR_SITE: ReadonlySet<PanelBody['kind']> = new Set(['eatbid-sign-in', 'eatbid-setup', 'unregistered', 'forbidden']);
 
 /** 스토어에서 새 버전을 받는 데 기다리는 마감이다. 확장 zip은 작아 보통 몇 초면 끝난다. */
 const UPDATE_DEADLINE_MS = 60_000;
@@ -78,6 +86,8 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   let copyPresses = 0;
   let complete: PanelFacts | null = null;
   let shownBidNo: string | null = null;
+  /** 모으는 사이에 칸이 바뀌었다는 신호가 왔다. 그 모으기는 바뀌기 전 칸을 읽었을 수 있어 끝나면 한 번 다시 읽는다. */
+  let rereadAfterCollect = false;
   const recorded = new Set<string>();
 
   const draw = (facts: PanelFacts) => renderPanel(root, panelView(facts), {
@@ -107,8 +117,6 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   const redrawUpdate = () => {
     if (complete === null) return;
     draw(withPresses(complete));
-    // 다시 그리면 DOM이 통째로 바뀌어 초점이 사라진다. 다시 누를 수 있는 단추면 초점을 돌려 키보드 사용자가 처음부터 찾지 않게 한다.
-    root.querySelector<HTMLButtonElement>('[data-testid="panel-update"]:not(:disabled)')?.focus();
   };
 
   /**
@@ -137,7 +145,11 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     const reading = parseEatPageReading(await ports.readEatPage().catch(() => null));
     if (!current()) return;
     if (reading?.bidNo !== fillAttempt?.bidNo) fillAttempt = undefined;
-    if (reading?.bidNo !== shownBidNo) copyAttempt = undefined;
+    fillAttempt = settledAttempt(reading, fillAttempt);
+    if ((reading?.bidNo ?? null) !== shownBidNo) {
+      copyAttempt = undefined;
+      dropValueFocus(root);
+    }
     shownBidNo = reading?.bidNo ?? null;
     let facts: PanelFacts = { reading, session: undefined, today: today() };
     draw(withPresses(facts));
@@ -164,6 +176,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     complete = facts;
     draw(withPresses(facts));
     void record(facts);
+    if (rereadAfterCollect) await rereadAmount();
   }
 
   async function record(facts: PanelFacts): Promise<void> {
@@ -180,14 +193,22 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   /** 금액 칸만 다시 읽어 그린다. 공고·업체가 바뀌었으면 처음부터 다시 모은다. */
   async function rereadAmount(): Promise<void> {
     const base = complete;
-    const mine = generation;
-    if (base === null) return;
+    if (base === null) {
+      rereadAfterCollect = true;
+      return;
+    }
+    rereadAfterCollect = false;
     const reading = parseEatPageReading(await ports.readEatPage().catch(() => null));
-    if (mine !== generation || complete !== base) return;
+    // 읽는 사이 다른 읽기가 먼저 그렸으면 그쪽이 더 오래된 칸일 수 있다. 버리지 않고 새 사실 위에서 다시 읽는다.
+    if (complete !== base) {
+      await rereadAmount();
+      return;
+    }
     if (reading === null || base.reading === null || !sameReading(base.reading, reading)) {
       await collect();
       return;
     }
+    fillAttempt = settledAttempt(reading, fillAttempt);
     complete = { ...base, reading };
     draw(withPresses(complete));
   }
@@ -221,6 +242,10 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   }
 
   ports.onRefresh(() => void collect());
+  ports.onReturn(() => {
+    if (complete !== null && WAITS_FOR_SITE.has(panelView(complete).body.kind)) void collect();
+  });
   ports.onAmountChange(() => void rereadAmount());
+  root.ownerDocument.defaultView?.addEventListener('focus', () => giveFocusBack(root));
   void collect();
 }

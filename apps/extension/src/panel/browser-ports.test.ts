@@ -9,17 +9,19 @@ type Message = (message: unknown, sender: { readonly tab?: { readonly id?: numbe
 /** 패널이 듣는 크롬 신호를 시험이 직접 울린다. `active`는 패널 창에서 지금 보고 있는 탭이다. */
 function panelHost(options: { readonly search?: string; readonly active?: number } = {}) {
   const updated: Updated[] = [];
-  const activated: (() => void)[] = [];
+  const activated: ((active: { readonly windowId: number }) => void)[] = [];
+  const focused: ((windowId: number) => void)[] = [];
   const messages: Message[] = [];
   const visibility: (() => void)[] = [];
   const host: PanelBrowserHost = {
     runtime: { sendMessage: async () => undefined, onMessage: { addListener: (listener: Message) => void messages.push(listener) } },
     tabs: {
-      query: async () => (options.active === undefined ? [] : [{ id: options.active }]),
+      query: async () => (options.active === undefined ? [] : [{ id: options.active, windowId: 1 }]),
       sendMessage: async () => null,
       onActivated: { addListener: (listener) => void activated.push(listener) },
       onUpdated: { addListener: (listener) => void updated.push(listener) },
     },
+    windows: { onFocusChanged: { addListener: (listener) => void focused.push(listener) } },
   };
   const document = {
     location: { search: options.search ?? '' },
@@ -28,6 +30,8 @@ function panelHost(options: { readonly search?: string; readonly active?: number
   } as unknown as Document;
   const ports = browserPanelPorts(host, document, { writeText: async () => undefined });
   const heard = { refresh: 0, amount: 0 };
+  const returned = { count: 0 };
+  ports.onReturn(() => { returned.count += 1; });
   ports.onRefresh(() => { heard.refresh += 1; });
   ports.onAmountChange(() => { heard.amount += 1; });
   /** 신호를 울리고 탭을 물어보는 비동기 확인이 끝날 때까지 기다린다. */
@@ -38,7 +42,11 @@ function panelHost(options: { readonly search?: string; readonly active?: number
   };
   return {
     load: (tabId: number, status = 'complete') => settle(() => updated.forEach((listener) => listener(tabId, { status }))),
-    activate: () => settle(() => activated.forEach((listener) => listener())),
+    activate: (windowId = 1) => settle(() => activated.forEach((listener) => listener({ windowId }))),
+    focusWindow: async (windowId: number) => {
+      await settle(() => focused.forEach((listener) => listener(windowId)));
+      return returned.count;
+    },
     show: () => settle(() => visibility.forEach((listener) => listener())),
     say: (type: string, tabId?: number) =>
       settle(() => messages.forEach((listener) => listener({ type }, tabId === undefined ? {} : { tab: { id: tabId } }))),
@@ -71,5 +79,17 @@ describe('패널이 다시 모을 때의 신호', () => {
     const panel = panelHost({ active: 7 });
     expect((await panel.activate()).refresh).toBe(1);
     expect((await panel.show()).refresh).toBe(2);
+  });
+
+  test('다른 창에서 탭을 바꾼 것은 따르지 않는다', async () => {
+    const panel = panelHost({ active: 7 });
+    expect((await panel.activate(2)).refresh).toBe(0);
+  });
+
+  test('다른 창에 있다가 패널이 있는 창으로 돌아온 때만 돌아왔다고 알린다', async () => {
+    const panel = panelHost({ active: 7 });
+    expect(await panel.focusWindow(2)).toBe(0);
+    expect(await panel.focusWindow(-1)).toBe(0);
+    expect(await panel.focusWindow(1)).toBe(1);
   });
 });
