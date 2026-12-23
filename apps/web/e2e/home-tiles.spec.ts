@@ -9,6 +9,7 @@ import {
   frame,
   homeReady,
   openHome,
+  pickBusiness,
   settled,
   sheet,
   tileBoxes,
@@ -229,6 +230,36 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await page.keyboard.press('Enter');
     await expect(openingHours(page, 15)).toBeInViewport({ ratio: 1 });
     await expect(openingHours(page, 9)).not.toBeInViewport();
+  });
+
+  test('시계를 돌린 뒤 사업장을 바꾸면 바늘도 목록도 그 사업장의 다음 개찰로 가고, 같은 시간대에 끝난 개찰이 있어도 다음 개찰이 보인다', async ({
+    page
+  }) => {
+    // 시험 자료의 개찰은 모두 정시라, 다음 개찰을 결과가 나온 11:00과 같은 시간대인 11:30으로 옮긴다.
+    const half = '2026-12-23T02:30:00Z';
+    const { nextHour } = recountToday(sourceOf(10));
+    await page.route('**/api/v2/me/home*', async (route) => {
+      const response = await route.fetch();
+      const home = await response.json();
+      const { next, rows, hours } = home.openingDay;
+      for (const row of rows) if (row.openedAt === next.openedAt) row.openedAt = half;
+      next.openedAt = half;
+      home.openingDay.hours = hours.filter((entry: { hour: number }) => entry.hour !== nextHour);
+      await route.fulfill({ response, json: home });
+    });
+    await openHome(page, { search: '?biz=304&open=clock' });
+    const beads = page.getByRole('group', { name: '개찰 시각' }).getByRole('button');
+    await beads.first().click();
+    await expect(beads.first()).toHaveAttribute('aria-pressed', 'true');
+    await pickBusiness(page, /^전체 사업장/);
+    await homeReady(page);
+    await expect(sheet(page).getByRole('heading', { level: 3 })).toHaveText('다음 개찰 11:30');
+    await expect(page.getByRole('button', { name: /^11시 / })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(openingHours(page, 11)).toHaveCount(2);
+    await expect(openingHours(page, 11).last()).toBeInViewport({ ratio: 1 });
   });
 
   test('이번 달 칸에서 지난달로 넘기고 하루를 누르면 그날 공고가 달력의 건수만큼 나온다', async ({

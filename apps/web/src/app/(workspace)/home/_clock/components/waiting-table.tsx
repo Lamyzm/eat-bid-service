@@ -17,16 +17,16 @@ import { TimeLabel } from './time-section';
 export function WaitingTable({
   groups,
   columns,
-  hour
+  pointed
 }: {
   readonly groups: readonly TimeGroup<WaitingNotice>[];
   readonly columns: readonly string[];
-  readonly hour: number;
+  readonly pointed: string | null;
 }) {
   const { businesses, nameOf } = useHomeBusinesses();
   const single = businesses.length === 1;
   return (
-    <SheetTable>
+    <SheetTable aria-label='개찰을 기다리는 공고'>
       <TableHeader>
         <TableRow>
           <TableHead scope='col' rowSpan={single ? 1 : 2} className='align-bottom first:pl-2.5'>
@@ -55,15 +55,15 @@ export function WaitingTable({
         )}
       </TableHeader>
       {groups.map((group) => (
-        <TableBody key={group.time} data-opening-hour={group.hour}>
+        <TableBody key={group.time} data-opening-hour={group.hour} data-opening-time={group.time}>
           <TableRow variant='group'>
             <TableHead
               scope='rowgroup'
               colSpan={columns.length + 1}
-              aria-current={group.hour === hour ? 'true' : undefined}
+              aria-current={group.time === pointed ? 'true' : undefined}
               className='h-auto border-b-0 pt-3.5 first:pl-2.5'
             >
-              <TimeLabel group={group} picked={group.hour === hour} />
+              <TimeLabel group={group} pointed={group.time === pointed} />
             </TableHead>
           </TableRow>
           {group.notices.map((notice) => (

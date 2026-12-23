@@ -12,6 +12,7 @@ import { OpenedNoticeRow } from '@/app/(workspace)/home/_components/opened-notic
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { WaitingNotice } from '@/app/(workspace)/home/_utils/notices';
 import {
+  timeOfHour,
   waitingColumns,
   type HeadNote,
   type OpeningList as List,
@@ -23,18 +24,20 @@ import { WaitingList } from './waiting-list';
 import { WaitingTable } from './waiting-table';
 
 export function OpeningList({
-  list: { head, opened, waiting },
+  list,
   hour,
   asOf,
   ref
 }: {
   readonly list: List;
-  /** 바늘이 가리킨 시간대다. 그 시간대의 시각 옆에 점을 찍는다. */
+  /** 바늘이 가리킨 시간대다. 그 시간대가 시작하는 시각 옆에 점을 찍는다. */
   readonly hour: number;
   readonly asOf: string;
   /** 시간대로 옮겨 갈 때 묶음을 찾을 자리다. */
   readonly ref: Ref<HTMLDivElement>;
 }) {
+  const { head, opened, waiting } = list;
+  const pointed = timeOfHour(list, hour);
   return (
     <TileSheet
       title={head.title}
@@ -42,7 +45,7 @@ export function OpeningList({
     >
       <div ref={ref}>
         {opened.map((group) => (
-          <TimeSection key={group.time} group={group} picked={group.hour === hour}>
+          <TimeSection key={group.time} group={group} pointed={group.time === pointed}>
             <ul>
               {group.notices.map((notice) => (
                 <OpenedNoticeRow key={notice.auctionId} notice={notice} />
@@ -50,7 +53,7 @@ export function OpeningList({
             </ul>
           </TimeSection>
         ))}
-        <WaitingNotices groups={waiting} hour={hour} />
+        <WaitingNotices groups={waiting} pointed={pointed} />
       </div>
     </TileSheet>
   );
@@ -59,10 +62,11 @@ export function OpeningList({
 /** 넣은 사업장이 적으면 사업장마다 한 열인 표로, 많으면 공고 아래에 이름과 값을 늘어놓는다. */
 function WaitingNotices({
   groups,
-  hour
+  pointed
 }: {
   readonly groups: readonly TimeGroup<WaitingNotice>[];
-  readonly hour: number;
+  /** 바늘이 가리킨 묶음의 시각이다. */
+  readonly pointed: string | null;
 }) {
   const { businesses } = useHomeBusinesses();
   if (groups.length === 0) return null;
@@ -70,8 +74,8 @@ function WaitingNotices({
     groups.flatMap((group) => group.notices),
     businesses.map((business) => business.businessId)
   );
-  if (columns === null) return <WaitingList groups={groups} hour={hour} />;
-  return <WaitingTable groups={groups} columns={columns} hour={hour} />;
+  if (columns === null) return <WaitingList groups={groups} pointed={pointed} />;
+  return <WaitingTable groups={groups} columns={columns} pointed={pointed} />;
 }
 
 function NoteText({ note, asOf }: { readonly note: HeadNote; readonly asOf: string }) {

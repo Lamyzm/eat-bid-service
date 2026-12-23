@@ -175,7 +175,13 @@ export function clockFace(view: ClockView, now: number): ClockFace {
   };
 }
 
-/** 다음 개찰의 시간대다. 다음 개찰이 이 날에 없으면(오늘 개찰이 끝났으면) null이고 바늘도 없다. */
+/** 다음 개찰의 시각(`10:30`)이다. 다음 개찰이 이 날에 없으면(오늘 개찰이 끝났으면) null이다. */
+export function nextTime(openingDay: OpeningDay, now: number): string | null {
+  const next = nextOpening(openingDay, now);
+  return next !== null && next.day === openingDay.day ? timeText(next.openedAt) : null;
+}
+
+/** 다음 개찰의 시간대다. 다음 개찰이 이 날에 없으면 null이고 바늘도 없다. */
 export function nextHour(openingDay: OpeningDay, now: number): number | null {
   const next = nextOpening(openingDay, now);
   return next !== null && next.day === openingDay.day ? hourOf(next.openedAt) : null;

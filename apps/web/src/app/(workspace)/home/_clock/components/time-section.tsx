@@ -7,17 +7,21 @@ import type { TimeGroup } from '../utils/opening-list';
 
 export function TimeSection({
   group,
-  picked,
+  pointed,
   children
 }: {
   readonly group: TimeGroup<unknown>;
-  readonly picked: boolean;
+  readonly pointed: boolean;
   readonly children: ReactNode;
 }) {
   return (
-    <section aria-label={`${group.time} 개찰`} data-opening-hour={group.hour}>
-      <h4 aria-current={picked ? 'true' : undefined} className='px-2.5 pt-3.5 text-label'>
-        <TimeLabel group={group} picked={picked} />
+    <section
+      aria-label={`${group.time} 개찰`}
+      data-opening-hour={group.hour}
+      data-opening-time={group.time}
+    >
+      <h4 aria-current={pointed ? 'true' : undefined} className='px-2.5 pt-3.5 text-label'>
+        <TimeLabel group={group} pointed={pointed} />
       </h4>
       {children}
     </section>
@@ -26,15 +30,15 @@ export function TimeSection({
 
 export function TimeLabel({
   group: { time, notices },
-  picked
+  pointed
 }: {
   readonly group: TimeGroup<unknown>;
-  readonly picked: boolean;
+  readonly pointed: boolean;
 }) {
   return (
     <span className='relative font-bold text-ink-1 tabular-nums'>
       {/* 바늘과 같은 색이라 왼쪽 다이얼에서 고른 시간대가 여기라고 말한다. 글이 밀리지 않게 왼쪽 여백에 찍는다. */}
-      {picked ? (
+      {pointed ? (
         <span
           aria-hidden
           className='absolute top-1/2 -left-3 size-2 -translate-y-1/2 rounded-full bg-tile-won'

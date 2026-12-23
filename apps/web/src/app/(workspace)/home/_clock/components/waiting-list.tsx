@@ -14,16 +14,16 @@ import { TimeSection } from './time-section';
 
 export function WaitingList({
   groups,
-  hour
+  pointed
 }: {
   readonly groups: readonly TimeGroup<WaitingNotice>[];
-  readonly hour: number;
+  readonly pointed: string | null;
 }) {
   return (
     <>
       <p className='px-2.5 pt-3.5 text-table font-bold text-brand-strong'>내가 넣은 값</p>
       {groups.map((group) => (
-        <TimeSection key={group.time} group={group} picked={group.hour === hour}>
+        <TimeSection key={group.time} group={group} pointed={group.time === pointed}>
           <WaitingNotices notices={group.notices} />
         </TimeSection>
       ))}

@@ -56,9 +56,9 @@ function resultText(
   { auctionCount, resulted }: OpeningDay,
   opened: readonly OpenedNotice[]
 ): string {
-  if (resulted === 0) return '개찰은 끝났고 결과를 기다리고 있어요';
+  if (resulted === 0) return '개찰은 끝났고 결과는 아직 안 나왔어요';
   if (resulted < auctionCount)
-    return `${formatCount(auctionCount)} 중 ${formatCount(resulted)} 결과가 나왔어요`;
+    return `${formatCount(auctionCount)} 중 ${formatCount(resulted)}은 결과가 나왔어요`;
   return resultSummary((result) => opened.filter((notice) => notice.result === result).length);
 }
 
@@ -86,6 +86,11 @@ export function openingList(openingDay: OpeningDay, now: number): OpeningList {
     opened: byTime(opened.toSorted(byResultThenTime)),
     waiting: byTime(waitingNoticesOfHome(openingDay.rows))
   };
+}
+
+/** 시간대의 첫 묶음이 선 시각이다. 11:00과 11:30은 같은 구슬이라 그 가운데 앞의 것이다. */
+export function timeOfHour({ opened, waiting }: OpeningList, hour: number): string | null {
+  return [...opened, ...waiting].find((group) => group.hour === hour)?.time ?? null;
 }
 
 /** 넣은 값을 사업장마다 한 열로 세울 수 있는 사업장 수다. 넘으면 공고 아래에 이름과 값을 늘어놓는다. */

@@ -5,7 +5,13 @@ import { instantMilliseconds } from '@/shared/lib/instant-clock';
 
 import { openedRow, value, waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import { waitingNoticesOfHome } from '@/app/(workspace)/home/_utils/notices';
-import { openingList, waitingColumns, waitingDetail, type TimeGroup } from './opening-list';
+import {
+  openingList,
+  timeOfHour,
+  waitingColumns,
+  waitingDetail,
+  type TimeGroup
+} from './opening-list';
 
 type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
 
@@ -73,6 +79,18 @@ describe('시계 펼침의 하루치 목록', () => {
     ]);
   });
 
+  test('바늘이 가리킨 시간대에 30분 간격의 묶음이 여럿이면 앞의 하나만 짚고, 공고가 없는 시간대는 짚지 않는다', () => {
+    const list = openingList(
+      dayOf([
+        openedRow({ auctionId: '1', openedAt: '2026-11-23T01:00:00Z' }),
+        waitingRow({ auctionId: '2', openedAt: '2026-11-23T01:50:00Z' }),
+        waitingRow({ auctionId: '3', openedAt: '2026-11-23T02:30:00Z' })
+      ]),
+      NOW
+    );
+    expect([10, 11, 12].map((hour) => timeOfHour(list, hour))).toEqual(['10:00', '11:30', null]);
+  });
+
   test('같은 시각의 결과는 낙찰부터 놓는다', () => {
     const { opened } = openingList(
       dayOf([
@@ -99,8 +117,8 @@ describe('시계 펼침의 하루치 목록', () => {
       openedRow({ auctionId: '3', state: { result: 'above-floor' } })
     ];
     const titleOf = (resulted: number) => openingList(dayOf(rows, { resulted }), NOW).head.title;
-    expect(titleOf(0)).toBe('개찰은 끝났고 결과를 기다리고 있어요');
-    expect(titleOf(1)).toBe('3건 중 1건 결과가 나왔어요');
+    expect(titleOf(0)).toBe('개찰은 끝났고 결과는 아직 안 나왔어요');
+    expect(titleOf(1)).toBe('3건 중 1건은 결과가 나왔어요');
     expect(titleOf(3)).toBe('낙찰 1건, 하한 위 2건');
     const tomorrow = { openedAt: '2026-11-24T00:00:00Z', day: '2026-11-24', auctionCount: 2 };
     expect(
