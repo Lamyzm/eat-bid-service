@@ -585,15 +585,16 @@ test.describe('창 크기 검사 함수', () => {
   test('자릿수 사이나 숫자와 단위 사이에서 줄이 바뀐 글을 잡아내고, 숫자 앞뒤에서 바뀐 줄은 지나간다', async ({
     page
   }) => {
-    const narrow = (inner: string) =>
-      box(`<p style="width:44px;margin:0;overflow-wrap:anywhere">${inner}</p>`);
-    await page.setContent(narrow('1,234,567원'));
+    const inWidth = (width: number, inner: string) =>
+      box(`<p style="width:${width}px;margin:0;overflow-wrap:anywhere">${inner}</p>`);
+    await page.setContent(inWidth(44, '1,234,567원'));
     expect((await measureWindowFit(page)).splits).toEqual(['1,234,567원']);
-    await page.setContent(narrow('<b>1,23</b><!-- --><small>건</small>'));
-    expect((await measureWindowFit(page)).splits).toEqual([]);
-    await page.setContent(narrow('<b>12,34</b><!-- --><small style="font-size:14px">건</small>'));
+    const amount = '<b>12,34</b><!-- --><small style="font-size:14px">건</small>';
+    await page.setContent(inWidth(44, amount));
     expect((await measureWindowFit(page)).splits).toEqual(['12,34건']);
-    await page.setContent(narrow('낙찰 12건 개찰 34건'));
+    await page.setContent(inWidth(120, amount));
+    expect(await measureWindowFit(page)).toEqual(CLEAN);
+    await page.setContent(inWidth(44, '낙찰 12건 개찰 34건'));
     expect(await measureWindowFit(page)).toEqual(CLEAN);
   });
 });
