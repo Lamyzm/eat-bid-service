@@ -20,7 +20,6 @@ import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastruct
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
 import { auctionId } from "../../src/modules/procurement/domain/auction-id";
 import { organizationId } from "../../src/modules/procurement/domain/organization-id";
-import { DrizzleAnalysisConditionOptionsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-analysis-condition-options-reader";
 import { DrizzleAnalysisDistributionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-analysis-distribution-reader";
 import { DrizzleAnalysisHistoryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-analysis-history-reader";
 import { DrizzleAnalysisTimeSeriesReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-analysis-time-series-reader";
@@ -69,6 +68,7 @@ import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastruc
 import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-item-cells/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleOrganizationRoundReader } from "../../src/modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
 import { DrizzleAuctionRosterBundleReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
+import { DrizzleAnalysisOptionReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-option-reader";
 import { DrizzleAnalysisMonthlyReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
 import { DrizzleBeforeOpeningFactReader } from "../../src/modules/procurement/auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
 import { DrizzleAuctionRebidReader } from "../../src/modules/procurement/open-auctions/infrastructure/drizzle/drizzle-auction-rebid-reader";
@@ -617,12 +617,25 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.readPage({ ...cohort(samples), population: "target", buildId: samples.roundSummaryBuildId ?? 0n, cursorAttemptId: null, limit: 50 });
     },
   },
+  // 조건 막대의 판 셋이다(#1011). 판마다 따로 재야 한 판의 읽기가 다른 판에 묻히지 않는다.
   {
-    reader: procurement("drizzle-analysis-condition-options-reader.ts"),
-    name: "분석 — 조건 선택지",
-    run: ({ database, samples }) => new DrizzleAnalysisConditionOptionsReader(database).readConditionOptions({
+    reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
+    name: "분석 — 지역 선택지",
+    run: ({ database, samples }) => new DrizzleAnalysisOptionReader(database).readRegionOptions({
       ...cohort(samples),
       sido: samples.sidoCodeValueId,
+    }),
+  },
+  {
+    reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
+    name: "분석 — 품목 선택지",
+    run: ({ database, samples }) => new DrizzleAnalysisOptionReader(database).readItemOptions(cohort(samples)),
+  },
+  {
+    reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
+    name: "분석 — 기관 선택지",
+    run: ({ database, samples }) => new DrizzleAnalysisOptionReader(database).readOrganizationOptions({
+      ...cohort(samples),
       organizationQuery: null,
       organizationLimit: 50,
     }),

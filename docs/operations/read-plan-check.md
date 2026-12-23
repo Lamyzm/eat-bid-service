@@ -132,7 +132,7 @@ ADR 0084 결정 4는 "측정해서 웹 예산(3초)을 넘으면 mart로 옮긴�
 |---|---|---|
 | 아침 갱신(`drizzle-morning-habit-reader.ts`) | 약 97만 행 정렬, 결과 약 31만 행 | core 명단을 여러 달치 모아 서버에서 줄인다. 전형적인 집계 |
 | 참가 가능 지역 미리보기(`drizzle-eligibility-area-reader.ts`) | `core.auction_revision`·`auction_revision_code_value` 전체 훑기, 약 137만 행 정렬 | 화면 한 번이 core 큰 표 둘을 통째로 읽는다 |
-| 하한선 자리·내 하한 투찰·지역 분석·조건 선택지(`drizzle-floor-line-reader.ts`, `drizzle-my-floor-bid-reader.ts`, `drizzle-area-analysis-reader.ts`, `drizzle-analysis-condition-options-reader.ts`) | `mart.org_round_summary`(약 204만 행)·`org_round_summary_item` 전체 훑기 | 이미 mart지만 활성 build 하나가 요약 전부라 시군구로 걸러도 표 대부분을 읽는다. 옮길 곳이 아니라 mart 안의 색인이나 더 좁은 월별 요약이 처방 후보다 |
+| 하한선 자리·내 하한 투찰·지역 분석·조건 선택지(`drizzle-floor-line-reader.ts`, `drizzle-my-floor-bid-reader.ts`, `drizzle-area-analysis-reader.ts`, `analysis/…/drizzle-analysis-option-reader.ts`) | `mart.org_round_summary`(약 204만 행)·`org_round_summary_item` 전체 훑기 | 이미 mart지만 활성 build 하나가 요약 전부라 시군구로 걸러도 표 대부분을 읽는다. 옮길 곳이 아니라 mart 안의 색인이나 더 좁은 월별 요약이 처방 후보다 |
 
 측정 방법은 이렇다.
 

@@ -1,20 +1,26 @@
 /**
- * @module 책임: 분석 조건 사전 port를 활성 회차 요약 build의 지역·품목·기관 건수 조회로 구현한다.
+ * @module 책임: 분석 조건 막대의 판 셋 port를 활성 회차 요약 build의 지역·품목·기관 건수 조회로 구현한다.
  *
- * 네 질의를 한 번에 보내는 이유는 시간축 어댑터와 같다 — 같은 조건의 답들이 서로 다른 순간을 보면
- * 조건 막대의 건수와 그림의 표본 수가 다른 build를 말하게 된다(ADR 0034).
+ * 판마다 자기 문장만 보낸다. 지역 판이 품목 다리표를 훑거나 기관 목록을 접지 않게 하려는 것이 판을 나눈 까닭이다(#1011).
+ * 한 판 안의 문장들은 시간축 어댑터처럼 한 번에 보낸다.
  */
 import { AUCTION_ITEM_ATOMS, CODE_SCHEME_NAMES, type AuctionItemAtom } from "@eatbid/contracts";
+import type { AnalysisCohortQuery, AnalysisRegionScheme } from "../../../application/analysis-time-series-reader";
+import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
+import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
+import { bigintValue } from "../../../infrastructure/drizzle/postgres-row-values";
 import type {
-  AnalysisConditionOptionsQuery,
-  AnalysisConditionOptionsReader,
-  AnalysisConditionOptionsReading,
   AnalysisItemCountRecord,
+  AnalysisItemOptionsReading,
+  AnalysisOptionReader,
   AnalysisOrganizationOptionRecord,
+  AnalysisOrganizationOptionsQuery,
+  AnalysisOrganizationOptionsReading,
   AnalysisRegionCountRecord,
+  AnalysisRegionOptionsQuery,
+  AnalysisRegionOptionsReading,
   AnalysisSelectedRegionRecord,
-} from "../../application/analysis-condition-options-reader";
-import type { AnalysisRegionScheme } from "../../application/analysis-time-series-reader";
+} from "../../application/analysis-option-reader";
 import {
   analysisItemCountSql,
   analysisOrganizationOptionSql,
@@ -22,10 +28,7 @@ import {
   analysisSelectedRegionSql,
   analysisSidoCountSql,
   analysisSigunguCountSql,
-} from "./analysis-condition-options-query";
-import type { AuctionReadDatabase } from "./drizzle-auction-reader";
-import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
-import { bigintValue } from "./postgres-row-values";
+} from "./analysis-options-query";
 
 type RegionRow = Readonly<{
   code_value_id: string | bigint | null;
@@ -34,7 +37,12 @@ type RegionRow = Readonly<{
   row_count: string | number | bigint;
 }>;
 
-type ItemRow = Readonly<{ item_code: string | null; row_count: string | number | bigint }>;
+type ItemRow = Readonly<{
+  item_code: string | null;
+  total_row: string | number;
+  row_count: string | number | bigint;
+  attempt_count: string | number | bigint;
+}>;
 
 type SelectedRegionRow = Readonly<{
   code_value_id: string | bigint;
@@ -95,15 +103,21 @@ function mapRegionRows(
 
 /**
  * 원자 여덟을 어휘 순서로 전부 낸다. 질의에 안 나온 원자는 0이며, 0인 항목이 사라지면 사용자가 그
- * 품목이 이 조건에 없는지 어휘에 없는지 알 수 없다.
+ * 품목이 이 조건에 없는지 어휘에 없는지 알 수 없다. 전체 행은 원자가 null이라도 미확인이 아니다 — `grouping()`이 표시한다.
  */
 function mapItemRows(read: ReadonlyArray<ItemRow>): {
   readonly items: readonly AnalysisItemCountRecord[];
   readonly unknown: number;
+  readonly total: number;
 } {
   const counted = new Map<string, number>();
   let unknown = 0;
+  let total = 0;
   for (const row of read) {
+    if (Number(row.total_row) === 1) {
+      total = countOf(row.attempt_count);
+      continue;
+    }
     const count = countOf(row.row_count);
     if (row.item_code === null) unknown += count;
     else counted.set(row.item_code, (counted.get(row.item_code) ?? 0) + count);
@@ -111,6 +125,7 @@ function mapItemRows(read: ReadonlyArray<ItemRow>): {
   return {
     items: AUCTION_ITEM_ATOMS.map((atom: AuctionItemAtom) => ({ atom, count: counted.get(atom) ?? 0 })),
     unknown,
+    total,
   };
 }
 
@@ -151,47 +166,53 @@ function mapOrganizationRow(row: OrganizationRow): AnalysisOrganizationOptionRec
   };
 }
 
-export class DrizzleAnalysisConditionOptionsReader implements AnalysisConditionOptionsReader {
+export class DrizzleAnalysisOptionReader implements AnalysisOptionReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
-  async readConditionOptions(
-    query: AnalysisConditionOptionsQuery,
-  ): Promise<AnalysisConditionOptionsReading> {
+  async readRegionOptions(query: AnalysisRegionOptionsQuery): Promise<AnalysisRegionOptionsReading> {
     const scope = query.comparisonScope;
-    const [sido, sigungu, unobserved, items, organizations, selected, lineage] = await Promise.all([
+    const [sido, sigungu, unobserved, selected, lineage] = await Promise.all([
       this.database.execute(analysisSidoCountSql(query)),
       query.sido === null
         ? Promise.resolve([])
         : this.database.execute(analysisSigunguCountSql(query, query.sido)),
       this.database.execute(analysisRegionUnobservedSql(query)),
-      this.database.execute(analysisItemCountSql(query)),
-      this.database.execute(analysisOrganizationOptionSql(query)),
       scope.kind === "national"
         ? Promise.resolve([])
         : this.database.execute(analysisSelectedRegionSql(scope.scheme, scope.codeValueId)),
       readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
     ]);
-    const sidoCounts = mapRegionRows(rows<RegionRow>(sido), CODE_SCHEME_NAMES.auctionLocationSido);
-    const sigunguCounts = mapRegionRows(
-      rows<RegionRow>(sigungu),
-      CODE_SCHEME_NAMES.auctionLocationSigungu,
-    );
-    const unobservedCount = countOf(
-      rows<{ row_count: string | number | bigint }>(unobserved)[0]?.row_count ?? 0,
-    );
-    const itemCounts = mapItemRows(rows<ItemRow>(items));
-    const organizationRows = rows<OrganizationRow>(organizations);
     return {
       selectedRegion: scope.kind === "national"
         ? null
         : mapSelectedRegion(rows<SelectedRegionRow>(selected)[0], scope.scheme),
-      sido: sidoCounts,
-      sigungu: sigunguCounts,
-      regionUnobservedCount: unobservedCount,
-      items: itemCounts.items,
-      itemUnknownCount: itemCounts.unknown,
-      organizations: organizationRows.slice(0, query.organizationLimit).map(mapOrganizationRow),
-      organizationsTruncated: organizationRows.length > query.organizationLimit,
+      sido: mapRegionRows(rows<RegionRow>(sido), CODE_SCHEME_NAMES.auctionLocationSido),
+      sigungu: mapRegionRows(rows<RegionRow>(sigungu), CODE_SCHEME_NAMES.auctionLocationSigungu),
+      regionUnobservedCount: countOf(
+        rows<{ row_count: string | number | bigint }>(unobserved)[0]?.row_count ?? 0,
+      ),
+      lineage,
+    };
+  }
+
+  async readItemOptions(query: AnalysisCohortQuery): Promise<AnalysisItemOptionsReading> {
+    const [items, lineage] = await Promise.all([
+      this.database.execute(analysisItemCountSql(query)),
+      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
+    ]);
+    const counted = mapItemRows(rows<ItemRow>(items));
+    return { items: counted.items, unknownCount: counted.unknown, totalCount: counted.total, lineage };
+  }
+
+  async readOrganizationOptions(query: AnalysisOrganizationOptionsQuery): Promise<AnalysisOrganizationOptionsReading> {
+    const [organizations, lineage] = await Promise.all([
+      this.database.execute(analysisOrganizationOptionSql(query)),
+      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
+    ]);
+    const read = rows<OrganizationRow>(organizations);
+    return {
+      organizations: read.slice(0, query.organizationLimit).map(mapOrganizationRow),
+      truncated: read.length > query.organizationLimit,
       lineage,
     };
   }

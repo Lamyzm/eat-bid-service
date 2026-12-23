@@ -14,7 +14,9 @@ export type {
 } from '@eatbid/contracts/api/v1/analysis';
 export type {
   AnalysisFilterValue,
-  AnalysisConditionOptionsV1Response,
+  AnalysisItemOptionsV1Response,
+  AnalysisOrganizationOptionsV1Response,
+  AnalysisRegionOptionsV1Response,
   AnalysisItemCount,
   AnalysisOrganizationOption,
   AnalysisRegionCount,
@@ -29,11 +31,15 @@ export {
 export { analysisHistoryConditionOf, type AnalysisHistoryCondition } from './find-analysis-history';
 export { isAnalysisSnapshotChangedError } from './analysis-resource-error';
 export {
-  analysisConditionOptionsQueryOf,
-  type AnalysisConditionOptionsQueryInput
-} from './find-analysis-condition-options';
+  analysisItemOptionsQueryOf,
+  analysisOrganizationOptionsQueryOf,
+  analysisRegionOptionsQueryOf,
+  type AnalysisItemOptionsQueryInput,
+  type AnalysisOrganizationOptionsQueryInput,
+  type AnalysisRegionOptionsQueryInput
+} from './find-analysis-options';
 
-/** 브라우저가 쓰는 조건 사전 조회다. 서버 전용 표면은 `server.ts`가 갖는다. */
+/** 브라우저가 쓰는 분석 조회(조건 막대의 판 셋·전체 이력)다. 서버 전용 표면은 `server.ts`가 갖는다. */
 export const analysisQueries = createAnalysisQueries(browserRequest);
 
 export type { AreaAwardPointsInput, AreaAwardPointsRead } from './list-area-award-points';

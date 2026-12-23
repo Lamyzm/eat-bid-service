@@ -128,9 +128,9 @@ export const analysisItemsQuerySchema = z.preprocess(
 );
 
 /**
- * 시간축 조회와 조건 사전 조회가 **같은 코호트**를 말하려면 같은 조건을 받아야 한다. 한쪽에만 있는
+ * 시간축 조회와 조건 선택지 조회가 **같은 코호트**를 말하려면 같은 조건을 받아야 한다. 한쪽에만 있는
  * 축이 생기는 순간 조건 막대의 건수와 그림의 표본 수가 서로 다른 집합을 세게 된다. 그래서 공통 필드는
- * 여기 한 번만 선언하고 두 schema가 나눠 쓴다.
+ * 여기 한 번만 선언하고 분석 조회의 schema가 나눠 쓴다.
  */
 const analysisConditionFields = {
   organizationId: positiveBigintTextSchema,
@@ -167,7 +167,7 @@ const analysisConditionFields = {
    * 기초금액 비슷한 공고만 본다. 값은 조건의 **기준 기초금액**이고(공고 상세면 그 공고의 기초금액) 범위는 그 0.5배~2배, 양끝
    * 포함이다 — 참가제한지역 낙찰 점(`listAreaAwardPoints`)과 같은 계산 함수로 셈해, 두 판이 같은 말에 같은 공고를 세게 한다. 기관과
    * 비교군에 같게 걸리고 모든 분석 조회의 건수가 이 범위를 지난다. 적용한 범위는 보낸 경우에만 시간축(`meta.effectiveFilter`)과
-   * 분포·달마다 값(`meta.baseAmountRange`)이 되돌린다. 조건 사전과 이력은 응답에 조건을 싣지 않으므로 되돌리지 않는다.
+   * 분포·달마다 값(`meta.baseAmountRange`)이 되돌린다. 조건 선택지와 이력은 응답에 조건을 싣지 않으므로 되돌리지 않는다.
    */
   baseAmountNear: canonicalMoneyAmountSchema.optional(),
 } as const;
@@ -188,15 +188,37 @@ const analysisTimeSeriesQuerySchema = z.strictObject(analysisConditionFields)
   .check(itemRule);
 
 /**
- * 조건 사전은 같은 조건에 **두 가지만** 더 받는다. `sido`는 그 시도의 시군구를 함께 내라는 뜻이고,
- * `organizationQuery`는 고른 지역 안에서 기관 이름을 좁히는 말이다. 검색어가 `strpos`인 이유는 오늘
- * 화면과 같다 — 사용자 입력에 `like` 메타문자를 열지 않는다.
+ * 조건 선택지는 화면의 판 하나가 열릴 때만 그 판의 것을 묻는다(#1011). 세 조회 모두 같은 조건과 값 축을 받는다 — 건수만 내는
+ * 조회라 값 축을 받아도 이름이 거짓말하지 않고, 기초금액 축 분포 옆의 "바꾸면 몇 건"이 같은 모집단을 센다.
  */
-const analysisConditionOptionsQuerySchema = z.strictObject({
+const analysisOptionsConditionFields = {
   ...analysisConditionFields,
-  // 건수만 내는 조회라 값 축을 받아도 이름이 거짓말하지 않는다. 기초금액 축 분포 옆의 "바꾸면 몇 건"이 같은 모집단을 센다.
   ...analysisRateBasisFields,
+} as const;
+
+/** 지역 선택지는 `sido`를 더 받는다. 그 시도 안의 시군구를 함께 내라는 뜻이며, 없으면 시군구를 세지 않는다. */
+const analysisRegionOptionsQuerySchema = z.strictObject({
+  ...analysisOptionsConditionFields,
   sido: positiveBigintTextSchema.optional(),
+})
+  .check(comparisonAxisRule)
+  .check(periodRule)
+  .check(listCountRule)
+  .check(itemRule);
+
+/** 품목 선택지는 조건만 받는다. */
+const analysisItemOptionsQuerySchema = z.strictObject(analysisOptionsConditionFields)
+  .check(comparisonAxisRule)
+  .check(periodRule)
+  .check(listCountRule)
+  .check(itemRule);
+
+/**
+ * 기관 선택지는 고른 지역 안에서 기관 이름을 좁히는 `organizationQuery`를 더 받는다. 검색어가 `strpos`인 이유는 오늘 화면과
+ * 같다 — 사용자 입력에 `like` 메타문자를 열지 않는다.
+ */
+const analysisOrganizationOptionsQuerySchema = z.strictObject({
+  ...analysisOptionsConditionFields,
   organizationQuery: z.string().trim().min(1).max(64).optional(),
 })
   .check(comparisonAxisRule)
@@ -278,13 +300,17 @@ const analysisMonthlyQuerySchema = z.strictObject({
   .check(itemRule);
 
 export {
-  analysisConditionOptionsQuerySchema,
   analysisDistributionQuerySchema,
   analysisHistoryQuerySchema,
+  analysisItemOptionsQuerySchema,
   analysisMonthlyQuerySchema,
+  analysisOrganizationOptionsQuerySchema,
+  analysisRegionOptionsQuerySchema,
   analysisTimeSeriesQuerySchema,
 };
 
 export type AnalysisTimeSeriesQuery = z.infer<typeof analysisTimeSeriesQuerySchema>;
-export type AnalysisConditionOptionsQuery = z.infer<typeof analysisConditionOptionsQuerySchema>;
+export type AnalysisRegionOptionsQuery = z.infer<typeof analysisRegionOptionsQuerySchema>;
+export type AnalysisItemOptionsQuery = z.infer<typeof analysisItemOptionsQuerySchema>;
+export type AnalysisOrganizationOptionsQuery = z.infer<typeof analysisOrganizationOptionsQuerySchema>;
 export type AnalysisHistoryQuery = z.infer<typeof analysisHistoryQuerySchema>;
