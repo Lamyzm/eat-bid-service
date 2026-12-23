@@ -56,9 +56,9 @@
     container: openings-map / size;
   }
   [data-slot='openings-map-row'] {
-    --basis: 0rem;
+    --rest: 0rem;
     display: flex;
-    height: calc(100% - var(--basis));
+    height: calc(100% - var(--rest));
     align-items: center;
     justify-content: center;
     gap: 1.25rem;
@@ -145,15 +145,15 @@
       0 0 0 calc(0.15em + 2px) var(--eb-panel);
     outline-offset: calc(0.15em + 2px);
   }
-  /* 무엇을 기준으로 셌는지는 지도가 비는 동남쪽 바다에 선다. */
-  [data-slot='openings-map-basis'] {
+  /* 지도에 놓지 못한 공고 수는 지도가 비는 동남쪽 바다에 선다. */
+  [data-slot='openings-map-rest'] {
     position: absolute;
     right: 0;
     bottom: 0;
     text-align: right;
   }
 
-  /* 이름표는 12px 글자가 겹치지 않는 폭(0.75rem의 24배, 18rem)부터 붙인다. 더 좁으면 고르는 지도 옆에 많은 시도 목록이 서고 기준 글은 그 아래로 내려온다. 고르지 않는
+  /* 이름표는 12px 글자가 겹치지 않는 폭(0.75rem의 24배, 18rem)부터 붙인다. 더 좁으면 고르는 지도 옆에 많은 시도 목록이 서고 놓지 못한 공고 수는 그 아래로 내려온다. 고르지 않는
      날은 자료 판의 막대가 같은 수를 보이므로 목록을 두지 않는다. */
   @container openings-map (width >= 18rem) and (height >= 25.13rem) {
     [data-slot='openings-map-labels'] {
@@ -161,11 +161,8 @@
     }
   }
   @container openings-map (width < 18rem) or (height < 25.13rem) {
-    [data-slot='openings-map-row'] {
-      --basis: 1.75rem;
-    }
-    [data-slot='openings-map-row']:has(+ [data-slot='openings-map-basis'] > p + p) {
-      --basis: 3rem;
+    [data-slot='openings-map-row']:has(+ [data-slot='openings-map-rest']) {
+      --rest: 1.75rem;
     }
     [data-slot='openings-map-row'] > [data-slot='openings-top'] {
       display: block;
@@ -173,40 +170,25 @@
       flex: none;
     }
     [data-slot='openings-map-frame'] {
-      width: min(100cqw, (100cqh - var(--basis)) * 452 / 631);
+      width: min(100cqw, (100cqh - var(--rest)) * 452 / 631);
     }
     [data-slot='openings-top'] + [data-slot='openings-map-frame'] {
-      width: min(100cqw - 9.75rem, (100cqh - var(--basis)) * 452 / 631);
+      width: min(100cqw - 9.75rem, (100cqh - var(--rest)) * 452 / 631);
     }
-    [data-slot='openings-map-basis'] {
+    [data-slot='openings-map-rest'] {
       right: auto;
       left: 0;
       text-align: left;
     }
   }
-  /* 목록 다섯 줄(10rem)과 기준 글(두 줄 3rem, 한 줄 1.75rem)이 함께 서지 못하는 높이다(320×568 휴대폰). 가운데에 선 목록은 위 안내와의 틈으로 조금 넘쳐도 되어
-     0.75rem을 뺀 값이 문턱이다. 목록이 글을 덮지 않게 두 줄이면 첫 줄을, 더 낮으면 글을 모두 뺀다. 목록이 없는 날에는 그대로 둔다. */
-  @container openings-map (height < 12.25rem) {
-    [data-slot='openings-map-row']:has(> [data-slot='openings-top']):has(
-        + [data-slot='openings-map-basis'] > p + p
-      ) {
-      --basis: 1.75rem;
-    }
-    [data-slot='openings-map-row']:has(> [data-slot='openings-top'])
-      + [data-slot='openings-map-basis']
-      > p:not(:last-child) {
-      display: none;
-    }
-  }
+  /* 목록 다섯 줄(10rem)과 놓지 못한 공고 수(1.75rem)가 함께 서지 못하는 높이다(320×568 휴대폰). 가운데에 선 목록은 위 안내와의 틈으로 조금 넘쳐도 되어
+     0.75rem을 뺀 값이 문턱이다. 목록이 글을 덮지 않게 글을 뺀다. 목록이 없는 날에는 그대로 둔다. */
   @container openings-map (height < 11rem) {
-    [data-slot='openings-map-row']:has(> [data-slot='openings-top']),
-    [data-slot='openings-map-row']:has(> [data-slot='openings-top']):has(
-        + [data-slot='openings-map-basis'] > p + p
-      ) {
-      --basis: 0rem;
+    [data-slot='openings-map-row']:has(> [data-slot='openings-top']) {
+      --rest: 0rem;
     }
     [data-slot='openings-map-row']:has(> [data-slot='openings-top'])
-      + [data-slot='openings-map-basis'] {
+      + [data-slot='openings-map-rest'] {
       display: none;
     }
   }

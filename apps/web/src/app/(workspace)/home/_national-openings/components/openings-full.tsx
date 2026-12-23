@@ -58,7 +58,7 @@ function ComingFull({ openingDay }: { readonly openingDay: OpeningDay }) {
   );
 }
 
-/** 지도 자리다. `children`은 지도이고 고르는 날에는 많은 시도 목록이 앞에 선다. 무엇을 기준으로 셌는지는 지도가 비는 자리에 선다. */
+/** 지도 자리다. `children`은 지도이고 고르는 날에는 많은 시도 목록이 앞에 선다. 지도에 놓지 못한 공고가 있으면 지도가 비는 자리에서 몇 건인지 말한다. */
 function MapSide({
   hint,
   unknownRegionCount,
@@ -72,12 +72,11 @@ function MapSide({
     <TileSide description={hint}>
       <div data-slot='openings-map'>
         <div data-slot='openings-map-row'>{children}</div>
-        <div data-slot='openings-map-basis' className='text-label text-tile-sub'>
-          <p>학교가 있는 지역 기준이에요</p>
-          {unknownRegionCount === 0 ? null : (
-            <p>지역이 표시되지 않은 공고는 {formatCount(unknownRegionCount)}이에요</p>
-          )}
-        </div>
+        {unknownRegionCount === 0 ? null : (
+          <p data-slot='openings-map-rest' className='text-label text-tile-sub'>
+            지역이 표시되지 않은 공고는 {formatCount(unknownRegionCount)}이에요
+          </p>
+        )}
       </div>
     </TileSide>
   );

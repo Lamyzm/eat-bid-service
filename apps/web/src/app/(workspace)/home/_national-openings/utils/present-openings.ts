@@ -92,6 +92,6 @@ export function topSidos(
 /** 고르는 지도의 안내다. 지역을 고르면 누르는 일이 달라져 글도 바뀐다. `picked`는 고른 지역 이름이다. */
 export function mapHint(picked: string | null): string {
   return picked === null
-    ? '지역을 누르면 그 지역 결과만 나와요'
+    ? '지역을 누르면 그 지역 결과가 나와요'
     : `${withJosa(picked, '을/를')} 다시 누르면 전국 결과가 나와요`;
 }

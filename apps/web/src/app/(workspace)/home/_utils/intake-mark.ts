@@ -33,6 +33,12 @@ export function lateIntake(
   return { through: through === null ? null : sinceText(through, marks.asOf) };
 }
 
+/** 마지막으로 수집을 마친 시각 `11:21`이다. 경과(`3분 전`)와 달리 분마다 글이 바뀌지 않는다. 표지를 못 읽었거나 기록이 없으면 null이다. */
+export function collectedAt(marks: IntakeStatusV1Response | null, lane: IntakeLane): string | null {
+  const last = marks?.[lane].lastPublishedAt ?? null;
+  return marks === null || last === null ? null : sinceText(last, marks.asOf);
+}
+
 /**
  * 머리 줄의 늦음 표지다. 두 갈래가 다 늦으면 더 이른 시각까지만 온전히 반영된 것이고, 한 갈래만 늦으면 어느 쪽인지 함께 말한다. 반영한 회차 기록이
  * 없으면 `reach`가 null이라 표지만 남는다.
