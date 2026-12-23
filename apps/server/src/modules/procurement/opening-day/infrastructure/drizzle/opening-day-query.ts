@@ -2,7 +2,7 @@
  * @module 책임: 개찰 하루의 공고 줄과 상태를 셀 묶음을 활성 회차 요약 한 build에서 읽는 SQL, 그리고 하루 그림이 다루는 공고를 고르는 규칙을 소유한다
  * (ADR 0134 결정 3).
  *
- * 줄, 묶음, 개찰일 목록이 공고를 고르는 조각(`openingRounds`)을 함께 쓴다 — 따로 쓰면 달력의 수, 지역 단추의 수, 그림의 공고 수가 갈린다.
+ * 줄, 묶음, 개찰일 목록이 공고를 고르는 규칙(`selectableRound`)을 함께 쓴다 — 따로 쓰면 달력의 수, 지역 단추의 수, 그림의 공고 수가 갈린다.
  */
 import { sql, type SQL } from "drizzle-orm";
 
@@ -28,11 +28,18 @@ export function openingRounds(input: OpeningRoundsInput): SQL {
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
        where summary.build_id = ${input.buildId}::bigint
          and ${windowPredicate(sql`summary.opened_at`, input)}
-         and ${selectableRound()}`;
+         and ${selectableRound(sql`revision.source_status`)}`;
 }
 
-export function selectableRound(): SQL {
-  return sql`summary.quarantine_reason is null and revision.source_status <> ${CANCELLED_STATUS_NAME}::text`;
+/**
+ * 격리한 회차와 취소 공고를 뺀다. 낙찰이 있는 공고는 상태를 읽지 않고 고른다 — eaT는 취소 공고에 명단도 낙찰도 주지 않는다
+ * (docs/evidence/source-boundary/2026-09-03-bid-roster-coverage.md). 이 순서 덕에 1년 치를 세는 목록이 개정본을 낙찰 없는 공고(약 10%)에서만 찾는다.
+ *
+ * @param sourceStatus 공고의 원천 상태를 읽는 식이다. 개정본을 이미 조인한 문장은 그 열을, 조인하지 않은 문장은 행마다 찾는 하위 질의를 준다.
+ */
+export function selectableRound(sourceStatus: SQL): SQL {
+  return sql`summary.quarantine_reason is null
+         and (summary.winner_supplier_party_id is not null or ${sourceStatus} <> ${CANCELLED_STATUS_NAME}::text)`;
 }
 
 /**
