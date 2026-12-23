@@ -9,7 +9,8 @@
 const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\s|$)/g;
 const CD_THEN_MORE = /(?:^|[;&|(\n]|&&|\|\|)\s*cd(?:\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+))?\s*(?:&&|\|\||;|\||\n\s*\S)/;
 
-function withoutHeredocBodies(command) {
+/** heredoc 본문을 비운다. 여는 줄은 남겨 그 줄의 명령은 계속 읽힌다. */
+export function withoutHeredocBodies(command) {
   return command.replace(HEREDOC, (match) => match.split('\n')[0]);
 }
 
