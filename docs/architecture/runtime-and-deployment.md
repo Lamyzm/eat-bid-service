@@ -501,7 +501,7 @@ exit category와 exit code:
 | `SOURCE_CONTRACT` | 76 | 재시도 금지 | 예 | schema/TOT_CNT/불변식 위반, 소진 후에도 남은 endpoint 5xx |
 | `DATA_QUARANTINED` | 65 | normalize chunk는 0으로 끝나고 `validate`가 이 category로 닫음 | 예 | 파싱 불가/미지원 코드 |
 | `CONFIGURATION` | 64 | 재시도 금지 | 아니오 | secret/endpoint/argument 오류 |
-| `INTERRUPTED` | 없음 | 운영자가 `fail-release`로 닫을 때만 | 예(받은 관측만) | OOM·중단·노드 유실로 결론 없이 끝난 실행 |
+| `INTERRUPTED` | 없음 | 운영자가 `fail-release`로 닫거나 다음 회차가 끊긴 정시 회차를 닫을 때(ADR 0135) | 예(받은 관측만) | OOM·중단·노드 유실로 결론 없이 끝난 실행 |
 
 이 표의 category 이름은 프로세스 exit code와 `ingest.run.failure_category`·
 `ingest.source_release.failure_category`에 같은 문자열로 남으며, 권위는
@@ -510,15 +510,16 @@ exit category와 exit code:
 실패(`TRANSIENT_NETWORK`·`SOURCE_THROTTLED`·`SOURCE_CONTRACT`·`DATA_QUARANTINED`)는 보존된 raw만
 남기므로 `replay`로 복구하며, 이미 검증을 통과한 뒤의 `PROJECTION_CONTRACT`는 얼린 publication을
 유지해야 해서 부분 topology를 허용하지 않는다. `INTERRUPTED`는 `PROJECTION_CONTRACT`처럼 프로세스
-종료 어휘가 아니라 저장된 상태에만 쓰이며, 운영자가 결론 없이 끝난 release를 닫을 때 exit code가
+종료 어휘가 아니라 저장된 상태에만 쓰이며, 결론 없이 끝난 release를 닫을 때 exit code가
 말해 주지 않는 원인을 그대로 적기 위한 이름이다.
 
 `TRANSIENT_NETWORK`가 나왔다는 것은 상한까지 다시 보내고도 응답이 없었다는 뜻이므로 같은 실행을
 자동으로 또 돌리지 않는다. 운영자가 실패한 chunk만 `argo retry`로 다시 돌리는 절차는
-[collection-runbook.md](../operations/collection-runbook.md) §4다. 결론 없이 끝난 release는 자동으로
-`failed`가 되지 않고 `planned`로 남는데, 그것은 "아직 이어서 할 수 있음"의 정당한 상태다. 포기는
-운영자가 `fail-release`로 명시하며 그때 `running` run도 같은 category로 닫힌다(ADR 0025의
-`planned → failed` 전이, EAT-122). endpoint 응답은 status와 무관하게 raw로 보존하므로 재시도 후에도
+[collection-runbook.md](../operations/collection-runbook.md) §4다. 결론 없이 끝난 release는 곧바로
+`failed`가 되지 않고 `planned`로 남는데, 그것은 "아직 이어서 할 수 있음"의 정당한 상태다. 닫는 길은
+둘이다. 백필은 운영자가 `fail-release`로 포기를 명시한다(EAT-122). 정시 회차는 같은 모드의 더 늦은
+회차가 봉인되면 이어 갈 이유가 없어지므로, 그 회차의 `validate`가 30분 넘게 멎은 앞 회차를 닫는다
+(ADR 0135). 어느 쪽이든 `running` run도 같은 category로 닫힌다(ADR 0025의 `planned → failed` 전이). endpoint 응답은 status와 무관하게 raw로 보존하므로 재시도 후에도
 5xx가 남으면 그 관측을 남기고 `SOURCE_CONTRACT`로 닫는다. 몇 번째 시도에서 응답을 받았는지는 해석이
 아니라 관측이라 `ingest.request_unit.attempt_count`(기본값 1)에 남겨 성공한 실행에서도 소스
 불안정을 사후에 셀 수 있게 한다.

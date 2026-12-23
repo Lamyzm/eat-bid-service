@@ -49,6 +49,7 @@ from eatbid.ingest.postgres_run_closure import (
     close_stalled_run as close_stalled_run_in,
 )
 from eatbid.ingest.postgres_watch import PsycopgWatchRepository, WatchTick
+from eatbid.ingest.release_repository import SourceReleaseRepositoryError
 from eatbid.kubernetes_api import InClusterApi
 from eatbid.learned_pick.store import PsycopgLearnedPickStore
 from eatbid.mart.build_marts import (
@@ -615,6 +616,7 @@ class Application:
             validated_at=args.validated_at,
             repository=self._publication,
         )
+        self._close_superseded_releases(args.source_release_id, now=args.validated_at)
         # publication을 실패로 기록한 뒤 0으로 끝나면 DAG가 project로 이어져 엉뚱한 자리에서 설정
         # 오류로 죽는다. ledger에 남긴 category가 곧 이 프로세스의 exit code다(EAT-122).
         if validation.status == "failed":
@@ -624,6 +626,29 @@ class Application:
                 validation.failure_category, publication_id=args.publication_id
             )
         return validation
+
+    def _close_superseded_releases(self, sealed_release_id: UUID, *, now: datetime) -> None:
+        """이 회차가 봉인돼 이어 갈 이유가 없어진 앞 회차를 닫는다(ADR 0135). 닫지 못해도 이 회차의 발행은 그대로 간다.
+
+        뒷정리가 실패했다고 받은 공고를 내보내지 않으면 끊긴 회차 하나가 다음 회차까지 막는다. 남은 회차는 다음 봉인이 다시
+        닫고, 계속 남으면 `planned-release-age` 기대가 사람을 부른다.
+        """
+        try:
+            closed = self._release.close_superseded_releases(sealed_release_id, now=now)
+        except (psycopg.Error, SourceReleaseRepositoryError) as error:
+            # 예외 문장에는 DSN 같은 provider 상세가 실릴 수 있어 클래스 이름만 남긴다.
+            _log_event(
+                "superseded-release-close-failed",
+                sealed_release_id=str(sealed_release_id),
+                reason=type(error).__name__,
+            )
+            return
+        for source_release_id in closed:
+            _log_event(
+                "superseded-release-closed",
+                sealed_release_id=str(sealed_release_id),
+                source_release_id=str(source_release_id),
+            )
 
     def next_backfill_window(self, args: argparse.Namespace) -> Any:
         """다음에 채울 창 하나를 고른다. 아무것도 바꾸지 않는 읽기다.
@@ -856,8 +881,8 @@ replay_candidate_parameters(args.as_of),
         }
 
     def fail_release(self, args: argparse.Namespace) -> Any:
-        # 운영자 판정이다. planned는 같은 run으로 이어 갈 수 있는 상태라 어떤 단계도 자동으로 여기 오지
-        # 않으며, 포기를 정한 사람이 release와 열린 run을 같은 category로 닫는다(EAT-122).
+        # 운영자 판정이다. planned는 같은 run으로 이어 갈 수 있는 상태라, 포기를 정한 사람이 release와 열린 run을 같은 category로
+        # 닫는다(EAT-122). 스스로 닫히는 것은 더 늦은 회차가 봉인된 정시 회차뿐이고 그 길은 `validate`에 있다(ADR 0135).
         return self._release.fail_release(
             args.source_release_id,
             failure_category=args.failure_category,

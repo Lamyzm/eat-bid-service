@@ -224,12 +224,25 @@ mois:administrative-region`)을 한다.
 - WorkflowTemplate에 `retryStrategy`를 더해 OOM을 재시도로 덮지 않는다. OOM은 `project` 메모리 한도가
   잡아 pod만 죽이며, 원인은 코드나 한도의 문제다(runtime-and-deployment §3).
 - `fail-release`를 `onExit` 같은 자동 핸들러에 걸지 않는다. `planned`는 "아직 이어서 할 수 있음"의 정당한
-  상태이고 자동으로 닫으면 §4.2의 재개가 막힌다. 포기는 사람이 §4.3으로 정한다.
+  상태이고 끝나자마자 닫으면 §4.2의 재개가 막힌다. 스스로 닫히는 것은 이어 갈 이유가 없어진 정시 회차뿐이다
+  (ADR 0135, §4). 백필의 포기는 사람이 §4.3으로 정한다.
 
 ## 4. capture·normalize 단계가 죽은 실행 복구 (2026-09-10, EAT-122)
 
 `validate`에 이르지 못한 실행은 release가 `planned`로 남는다. 원본은 R2·`raw_observation`에 있고
 아무것도 발행되지 않았으므로 데이터가 깨진 상태는 아니다. 무엇을 할지는 죽은 pod의 exit code가 정한다.
+
+**정시 회차(`poll-open`, `poll-results`, `daily-reconcile`)는 대개 손대지 않아도 된다.** 같은 모드의 더 늦은 회차가 봉인되면
+그 `validate`가 30분 넘게 멎은 앞 회차를 닫는다(ADR 0135). 새 회차가 앞 회차의 변화를 모두 다시 받았기 때문이다. 원인이
+코드나 설정이면 닫힌 뒤에도 다음 회차가 같은 자리에서 죽으므로 아래 표의 원인 조치는 그대로 한다. 백필은 스스로 닫히지 않는다.
+닫힌 회차는 `validate` 로그의 `superseded-release-closed`나 다음 질의로 본다.
+
+```sql
+select sr.release_name, sr.as_of, sr.failure_category
+from ingest.source_release sr
+where sr.status = 'failed' and sr.as_of > now() - interval '7 days'
+order by sr.as_of desc;
+```
 
 | 죽은 단계 | exit | 뜻 | 조치 |
 |---|---|---|---|
@@ -276,6 +289,8 @@ argo retry -n eatbid <workflow-name>
 - 실패한 workflow의 dataplane 이미지 digest가 지금 WorkflowTemplate의 것과 **같을 때만** 쓴다. run의
   `build_sha`와 다른 이미지로 이어 가면 `project`가 lineage 검사에서 거부한다(ADR 0015). 다르면 새
   backfill을 낸다.
+- 정시 회차는 뒤 회차가 이미 봉인됐으면 이어 가지 않는다. 앞 회차가 닫혀 있어 `capture`가 release를 거부하고,
+  받을 변화는 뒤 회차가 받았다(ADR 0135).
 - Succeeded 뒤 §4.1 SQL에서 `captured = planned_units`, release `sealed`를 확인한다.
 
 ### 4.3 이어 갈 수 없는 release를 닫기 — `fail-release`
