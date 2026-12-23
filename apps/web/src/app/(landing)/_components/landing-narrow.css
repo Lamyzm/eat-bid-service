@@ -1,6 +1,6 @@
 /* 랜딩의 좁은 판(1100px 이하)을 소유한다 — PC 시안 L1의 글과 구역 순서를 그대로 두고 한 단으로 접는다(#1272). 시안의 class와 스크롤 진행값
    (`--o2`·`--p`·`--q`·`--zz` …)은 `landing.css`에서 그대로 쓰고 여기서는 배치와 크기만 바꾼다. 모든 규칙이 `max-nav` 안에 있어 넓은 창에는
-   닿지 않는다. 글자 크기는 360에서 가장 작고 700 언저리에서 시안의 크기에 닿도록 화면 폭에 맞춰 이어진다.
+   닿지 않는다. 글자 크기는 화면 폭에 맞춰 커지다가 시안의 크기에서 멈춘다.
    구역 높이는 svh로 바꾼다. dvh로 두면 휴대폰의 주소 막대가 접힐 때마다 구역 길이가 변해 읽던 자리가 밀린다. */
 @reference '../../../styles/tokens/breakpoints.css';
 
@@ -71,8 +71,10 @@
   [data-shell-width='landing'] .otx h1 {
     font-size: clamp(28px, 9vw, 60px);
   }
-  [data-shell-width='landing'] .otx > p:not(.eyebrow) {
+  [data-shell-width='landing'] .otx > p {
     font-size: 17px;
+  }
+  [data-shell-width='landing'] .otx > p:not(.eyebrow) {
     margin-top: 16px;
   }
   [data-shell-width='landing'] .otx .cta {
@@ -160,12 +162,12 @@
     gap: 8px;
     padding: 10px 4px;
   }
-  [data-shell-width='landing'] .r small,
-  [data-shell-width='landing'] .r .f {
+  [data-shell-width='landing'] .r small {
     font-size: 12px;
   }
   [data-shell-width='landing'] .r .f {
     padding: 4px 7px;
+    font-size: 12px;
   }
   [data-shell-width='landing'] .vbig {
     padding: 16px;
@@ -195,12 +197,15 @@
     padding: 7px;
     font-size: 12px;
   }
+  /* 금액 칸은 그림이 낮아도 눌리지 않는다. */
+  [data-shell-width='landing'] .amt {
+    flex: none;
+  }
   [data-shell-width='landing'] .live .side {
     flex-basis: 48%;
     min-width: 0;
     padding: 10px;
     gap: 6px;
-    /* 낮은 휴대폰에서도 맨 아래 채우기 단추가 그림 밖으로 잘리지 않는 줄 높이다. */
     line-height: 1.3;
   }
   [data-shell-width='landing'] .firm {
@@ -268,8 +273,8 @@
   [data-shell-width='landing'] .fact b {
     font-size: 18px;
   }
-  /* 줄 끝에 낱말 하나만 남지 않게 두 줄의 길이를 맞춘다. */
-  [data-shell-width='landing'] .fact small {
+  /* 줄 끝에 낱말 하나만 남지 않게 줄 길이를 맞춘다. */
+  [data-shell-width='landing'] :is(.fact, .ev, .ck, .fit, .three) {
     text-wrap: balance;
   }
   [data-shell-width='landing'] :is(.src, .tip) {
@@ -329,21 +334,28 @@
     padding: 0 16px;
     text-align: center;
   }
-  /* 252px는 지도 아래에 서는 제목·설명·범례와 위아래 여백이다. 지도는 알약에서 이만큼을 뺀 높이를 쓴다. */
+  /* 지도는 알약에서 그 아래 글을 뺀 높이를 쓴다. 제목이 두 줄(글자 크기의 1.32배씩)이고, 184px는 설명·범례와 위아래 여백이다. */
+  [data-shell-width='landing'] .pill {
+    --pill-title: clamp(24px, 6.7vw, 42px);
+  }
   [data-shell-width='landing'] .tmap {
     width: auto;
-    height: calc(var(--pill-height) - 252px);
+    height: calc(var(--pill-height) - var(--pill-title) * 2.64 - 184px);
   }
-  /* 지도가 작아지는 만큼 칸 안 글자를 키워, 줄어든 뒤에도 읽을 수 있게 한다. */
+  /* 지도가 작아지는 만큼 칸 안 글자를 키우고, 사업장이 없는 시도의 이름은 한 단계 밝게 한다. */
   [data-shell-width='landing'] .tmap text {
+    fill: var(--l1-b0b8c1);
     font-size: 19px;
+  }
+  [data-shell-width='landing'] .tmap text.h {
+    fill: var(--l1-d6e6ff);
   }
   [data-shell-width='landing'] .tmap .d text {
     fill: var(--ink);
     font-size: 15px;
   }
   [data-shell-width='landing'] .pill h2 {
-    font-size: clamp(24px, 6.7vw, 42px);
+    font-size: var(--pill-title);
   }
   [data-shell-width='landing'] .pill p {
     margin-top: 12px;
@@ -391,12 +403,16 @@
 
   /* 바뀌는 아침: 흩어진 카드를 두 열 묶음(320×348)으로 모은다. 자리는 카드마다 `--nx`·`--ny`가 갖는다. */
   /* 묶음은 판 가운데에서 44px 아래에 서고, 낮은 창에서는 제목이 끝나는 자리까지만 올라온다. 제목은 두 줄(글자 크기의 1.3배씩)이고 그 아래
-     설명과 틈이 있다. `--cluster-drop`은 묶음 가운데가 판 가운데에서 내려온 거리라 아래 식판 카드의 이동에도 쓴다. */
+     설명 한 줄과 틈이 60px이다. `--cluster-drop`은 묶음 가운데가 판 가운데에서 내려온 거리라 아래 식판 카드의 이동에도 쓴다. */
   [data-shell-width='landing'] .daily .pin {
+    --cluster-height: 348px;
     --dh-top: 36px;
     --dh-size: clamp(26px, 7.6vw, 46px);
     --dh-end: calc(var(--dh-top) + var(--dh-size) * 2.6 + 60px);
-    --cluster-drop: max(44px, calc(var(--dh-end) + 174px - (100dvh - var(--nav)) / 2));
+    --cluster-drop: max(
+      44px,
+      calc(var(--dh-end) + var(--cluster-height) / 2 - (100dvh - var(--nav)) / 2)
+    );
   }
   [data-shell-width='landing'] .dh {
     padding-inline: var(--gutter);
@@ -404,15 +420,18 @@
   [data-shell-width='landing'] .dh h2 {
     font-size: var(--dh-size);
   }
+  /* 설명은 가장 좁은 휴대폰에서도 한 줄이다. */
+  [data-shell-width='landing'] .dh p.s {
+    font-size: min(16px, 4.3vw);
+  }
   /* 바뀌는 낱말은 늘 둘째 줄에 통째로 선다. */
   [data-shell-width='landing'] .swap {
     display: flex;
     align-items: center;
   }
   [data-shell-width='landing'] .cluster {
-    top: calc(50% + var(--cluster-drop));
     width: 320px;
-    height: 348px;
+    height: var(--cluster-height);
   }
   [data-shell-width='landing'] .ph,
   [data-shell-width='landing'] .wd {
@@ -432,7 +451,10 @@
     width: 202px;
     height: 132px;
     /* 묶음 안 자리(가운데 101, 138)에서 판 가운데로 옮겨 판을 덮을 만큼 키운다. */
-    transform: translate(calc(var(--e) * 59px), calc(var(--e) * (36px - var(--cluster-drop))))
+    transform: translate(
+        calc(var(--e) * 59px),
+        calc(var(--e) * (var(--cluster-height) / 2 - 138px - var(--cluster-drop)))
+      )
       scale(calc(1 + var(--e) * 10));
   }
   [data-shell-width='landing'] .wd {
@@ -540,16 +562,14 @@
     text-align: center;
     white-space: nowrap;
   }
-  [data-shell-width='landing'] summary {
-    gap: 12px;
-    font-size: 17px;
-  }
   /* 줄 전체를 눌러 펼치게 위아래 여백을 물음이 갖는다. 줄 사이 높이는 넓은 창과 같다. */
   [data-shell-width='landing'] details {
     padding: 0;
   }
   [data-shell-width='landing'] summary {
+    gap: 12px;
     padding: 22px 0;
+    font-size: 17px;
   }
   [data-shell-width='landing'] details p {
     margin: -8px 0 22px;
@@ -568,8 +588,8 @@
     font-size: 12px;
   }
   /* 키보드로 옮겨 간 자리가 떠 있는 멈춤 단추 밑에 서지 않게 한다. */
-  html:has([data-shell-width='landing']) {
-    scroll-padding-bottom: 64px;
+  [data-shell-width='landing'] :is(a, button, summary) {
+    scroll-margin-bottom: 64px;
   }
 }
 
@@ -586,6 +606,7 @@
     [data-shell-width='landing'] .pane {
       grid-area: 1 / 1;
     }
+    /* 330px은 단계 이름·제목·설명 석 줄과 그림의 위 막대가 차지하는 높이다. */
     [data-shell-width='landing'] .screen {
       height: clamp(230px, calc(100svh - var(--nav) - 330px), 440px);
     }
@@ -598,20 +619,94 @@
     [data-shell-width='landing'] .dh {
       top: var(--dh-top);
     }
+    [data-shell-width='landing'] .cluster {
+      top: calc(50% + var(--cluster-drop));
+    }
   }
 }
 
-/* 낮은 휴대폰은 지도가 더 작아진다. 칸 안 글자와 동그라미를 더 키운다. */
+/* 낮은 창: 알약은 머리 아래를 거의 다 쓰고, 지도 글자와 동그라미를 더 키운다. 셋째 단계 그림은 안쪽 여백을 줄여 채워진 금액과 단추까지
+   230px 안에 담는다. */
 @variant max-nav {
   @media (max-height: 760px) {
+    [data-shell-width='landing'] .seats {
+      --pill-height: min(620px, calc(100dvh - var(--nav) - 32px));
+    }
     [data-shell-width='landing'] .tmap text {
       font-size: 24px;
     }
-    [data-shell-width='landing'] .tmap .d text {
-      font-size: 18px;
-    }
     [data-shell-width='landing'] .tmap circle {
-      r: 14px;
+      r: 16px;
+    }
+    /* 글자를 키운 만큼 기준선을 내려 동그라미 가운데에 둔다. */
+    [data-shell-width='landing'] .tmap .d text {
+      font-size: 22px;
+      transform: translateY(3.5px);
+    }
+    [data-shell-width='landing'] .stage .grid {
+      gap: 16px;
+    }
+    [data-shell-width='landing'] .steps {
+      margin-bottom: 12px;
+    }
+    [data-shell-width='landing'] .live .eat {
+      padding: 8px 10px;
+      gap: 4px;
+    }
+    [data-shell-width='landing'] .kv {
+      padding: 4px 7px;
+    }
+    [data-shell-width='landing'] .amt {
+      height: 40px;
+    }
+    [data-shell-width='landing'] .amt span {
+      top: 7px;
+    }
+    [data-shell-width='landing'] .live .side {
+      padding: 8px 10px;
+      gap: 4px;
+    }
+    [data-shell-width='landing'] .firm {
+      padding: 6px 8px;
+    }
+    [data-shell-width='landing'] .val {
+      padding: 6px 10px;
+    }
+    [data-shell-width='landing'] .fillbtn {
+      padding: 9px 6px;
+    }
+  }
+}
+
+/* 가로로 든 휴대폰처럼 아주 낮은 창은 제목을 모두 줄인다. 첫 제목이 가장 크다. */
+@variant max-nav {
+  @media (max-height: 520px) {
+    [data-shell-width='landing'] .otx h1 {
+      font-size: min(9vw, 9svh, 36px);
+    }
+    [data-shell-width='landing'] .otx > p:not(.eyebrow) {
+      margin-top: 12px;
+    }
+    [data-shell-width='landing'] .otx .cta {
+      margin-top: 18px;
+    }
+    [data-shell-width='landing'] .cue {
+      display: none;
+    }
+    [data-shell-width='landing'] :is(h2.t, h2.t.sub) {
+      font-size: min(6.7vw, 28px);
+    }
+    [data-shell-width='landing'] .pane h3 {
+      font-size: 24px;
+    }
+    [data-shell-width='landing'] .pill {
+      --pill-title: 24px;
+    }
+    [data-shell-width='landing'] .daily .pin {
+      --dh-size: 26px;
+    }
+    [data-shell-width='landing'] .daily .end h2 {
+      font-size: min(7.1vw, 30px);
     }
   }
 }
@@ -622,23 +717,8 @@
     [data-shell-width='landing'] :is(.stories, .fits, .check) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    /* 가로로 든 휴대폰은 글과 그림을 위아래로 둘 높이가 없어 나란히 두고, 제목은 세로로 든 휴대폰만 하게 줄인다. */
+    /* 가로로 든 휴대폰은 글과 그림을 위아래로 둘 높이가 없어 나란히 둔다. */
     @media (max-height: 520px) {
-      [data-shell-width='landing'] .otx h1 {
-        font-size: 36px;
-      }
-      [data-shell-width='landing'] .otx > p:not(.eyebrow) {
-        margin-top: 12px;
-      }
-      [data-shell-width='landing'] .otx .cta {
-        margin-top: 18px;
-      }
-      [data-shell-width='landing'] .cue {
-        display: none;
-      }
-      [data-shell-width='landing'] :is(.pane h3, .pill h2) {
-        font-size: 24px;
-      }
       [data-shell-width='landing'] .stage .grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -652,6 +732,12 @@
       }
       [data-shell-width='landing'] .pill .leg {
         justify-content: flex-start;
+      }
+      /* 그림은 위 막대(32px)와 위아래 틈(32px)을 뺀 무대 높이를 모두 쓴다. */
+      @supports (animation-timeline: view()) {
+        [data-shell-width='landing'] .screen {
+          height: calc(100svh - var(--nav) - 64px);
+        }
       }
     }
   }

@@ -2,7 +2,7 @@
  * @module 책임: 랜딩을 휴대폰 폭으로 볼 때 읽는 글이 화면이나 칸 밖으로 잘리거나 그림에 덮이지 않고, 단추 글이 한 줄이며, 묶음 탭이 보이는 방향의 화살표로 옮겨 가고,
  * 어둡게를 고른 사람에게도 바닥글이 읽히는지 검사한다(#1272). 화면이 정적이라 `landing-static.spec.ts`와 같은 프로덕션 build에서 돈다.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { signedInStorageState } from './support/session-fixture';
 
@@ -13,26 +13,42 @@ const VISITORS = [
 ] as const;
 
 /**
- * 낮은 창이다. 붙는 구역은 창 높이만큼만 그려서 좁은 폭보다 낮은 높이에서 먼저 무너진다. 주소 막대가 펴진 휴대폰, 노트북에서 반으로 접은 창,
- * 가로로 든 휴대폰을 하나씩 둔다.
+ * 낮은 창이다. 붙는 구역은 창 높이만큼만 그려서 좁은 폭보다 낮은 높이에서 먼저 무너진다. 주소 막대가 펴진 휴대폰 셋, 노트북에서 반으로 접은 창,
+ * 가로로 든 휴대폰을 둔다.
  */
 const LOW_WINDOWS = [
+  { width: 375, height: 553 },
   { width: 360, height: 640 },
   { width: 390, height: 664 },
   { width: 683, height: 641 },
   { width: 844, height: 390 }
 ] as const;
 
-/** 붙는 구역에서 움직임이 멎어 글을 읽는 자리다. `at`은 구역이 붙어 있는 동안의 진행(0~1)이다. */
+/**
+ * 붙는 구역에서 움직임이 멎어 글을 읽는 자리다. `at`은 구역이 붙어 있는 동안의 진행(0~1)이고 `reads`는 거기서 꼭 읽혀야 하는 글이다. `draws`는 그림 안에서
+ * 잘리면 뜻이 사라지는 칸이다.
+ */
 const RESTING_PLACES = [
-  { name: '여는 칸', section: '.open', at: 0 },
-  { name: '세 단계의 첫째', section: '.stage', at: 0.12 },
-  { name: '세 단계의 둘째', section: '.stage', at: 0.5 },
-  { name: '세 단계의 셋째', section: '.stage', at: 0.86 },
-  { name: '여러 사업장', section: '.seats', at: 0.95 },
-  { name: '바뀌는 아침', section: '.daily', at: 0.46 },
-  { name: '끝 구역', section: '.daily', at: 0.98 }
-] as const;
+  { name: '여는 칸', section: '.open', at: 0, reads: '공고마다 얼마에 넣을지' },
+  { name: '세 단계의 첫째', section: '.stage', at: 0.12, reads: '오늘 넣을 공고만' },
+  { name: '세 단계의 둘째', section: '.stage', at: 0.5, reads: '사업장마다 다른' },
+  {
+    name: '세 단계의 셋째',
+    section: '.stage',
+    at: 0.86,
+    reads: '버튼 한 번이면 채워지는',
+    draws: ['.live .amt span', '.live .fillbtn']
+  },
+  { name: '여러 사업장', section: '.seats', at: 0.95, reads: '이용권은 하나' },
+  { name: '바뀌는 아침', section: '.daily', at: 0.43, reads: '확인만 하세요' },
+  { name: '끝 구역', section: '.daily', at: 1, reads: 'AI 추천 값으로 넣어 보세요' }
+] satisfies ReadonlyArray<{
+  name: string;
+  section: string;
+  at: number;
+  reads: string;
+  draws?: readonly string[];
+}>;
 
 /** 지금 화면에 보이는 글 가운데 창이나 칸(넘친 내용을 자르는 조상) 밖으로 나간 것과 두 줄이 된 단추 글을 적는다. */
 async function brokenTexts(page: Page): Promise<string[]> {
@@ -71,9 +87,13 @@ async function brokenTexts(page: Page): Promise<string[]> {
   });
 }
 
-/** 움직임이 멎은 자리에서 위아래로 잘렸거나 다른 그림이 덮은 글을 적는다. 장식 그림 안 글과 떠 있는 멈춤 단추는 보지 않는다. */
-async function hiddenTexts(page: Page): Promise<string[]> {
+/**
+ * 움직임이 멎은 자리에서 창 안에 온전히 보이는 글(`read`)과, 위아래로 잘렸거나 다른 그림이 덮은 글(`hidden`)을 나눠 적는다. 장식 그림 안 글과 떠 있는
+ * 멈춤 단추는 보지 않는다.
+ */
+async function textsAtRest(page: Page): Promise<{ read: string[]; hidden: string[] }> {
   return page.evaluate(() => {
+    const read: string[] = [];
     const hidden: string[] = [];
     const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -96,7 +116,8 @@ async function hiddenTexts(page: Page): Promise<string[]> {
       }
       for (const line of range.getClientRects()) {
         if (line.width <= 1 || line.bottom <= 0 || line.top >= innerHeight) continue;
-        if (line.top < top - 1 || line.bottom > bottom + 1) hidden.push(`위아래 잘림: ${words}`);
+        const cut = line.top < top - 1 || line.bottom > bottom + 1;
+        if (cut) hidden.push(`위아래 잘림: ${words}`);
         const covered = [0.1, 0.5, 0.9].some((part) => {
           const hit = document.elementFromPoint(
             line.left + line.width * part,
@@ -107,10 +128,30 @@ async function hiddenTexts(page: Page): Promise<string[]> {
           );
         });
         if (covered) hidden.push(`덮임: ${words}`);
+        if (!cut && !covered && line.top >= 0 && line.bottom <= innerHeight) read.push(words);
       }
     }
-    return [...new Set(hidden)];
+    return { read, hidden: [...new Set(hidden)] };
   });
+}
+
+/** 그림 안 칸 가운데 창이나 넘친 내용을 자르는 조상에 위아래가 잘린 것을 적는다. */
+async function cutDrawings(page: Page, selectors: readonly string[]): Promise<string[]> {
+  return page.evaluate(
+    (all) =>
+      all.filter((selector) => {
+        const drawing = document.querySelector(selector)!;
+        const { top, bottom } = drawing.getBoundingClientRect();
+        if (top < 0 || bottom > innerHeight) return true;
+        for (let box = drawing.parentElement; box; box = box.parentElement) {
+          if (getComputedStyle(box).overflowY === 'visible') continue;
+          const edge = box.getBoundingClientRect();
+          if (top < edge.top - 1 || bottom > edge.bottom + 1) return true;
+        }
+        return false;
+      }),
+    selectors
+  );
 }
 
 /** 스크롤에 물린 움직임은 다음 그림에서 선다. 정해진 시간을 기다리지 않고 두 번 그릴 때까지만 기다린다. */
@@ -125,14 +166,18 @@ async function scrollTo(page: Page, top: number): Promise<void> {
   );
 }
 
+async function openLanding(browser: Browser, visitor: (typeof VISITORS)[number]): Promise<Page> {
+  const context = await browser.newContext({
+    storageState: { cookies: [...visitor.cookies], origins: [] }
+  });
+  return context.newPage();
+}
+
 for (const visitor of VISITORS) {
   test(`휴대폰 폭에서 ${visitor.name}의 랜딩은 끝까지 내려도 글이 잘리지 않고 단추가 한 줄이다`, async ({
     browser
   }) => {
-    const context = await browser.newContext({
-      storageState: { cookies: [...visitor.cookies], origins: [] }
-    });
-    const page = await context.newPage();
+    const page = await openLanding(browser, visitor);
     for (const width of PHONE_WIDTHS) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/');
@@ -148,25 +193,41 @@ for (const visitor of VISITORS) {
         expect([width, top, await brokenTexts(page)]).toEqual([width, top, []]);
       }
     }
-    await context.close();
+    await page.context().close();
   });
 }
 
 for (const { width, height } of LOW_WINDOWS) {
   test(`${width}×${height}처럼 낮은 창에서도 붙는 구역의 글이 위아래로 잘리거나 그림에 덮이지 않는다`, async ({
-    page
+    browser
   }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/');
-    await page.evaluate(() => document.fonts.ready);
-    for (const { name, section, at } of RESTING_PLACES) {
-      const top = await page.locator(section).evaluate((element, progress) => {
-        const header = document.querySelector('header')!.getBoundingClientRect().height;
-        const box = element.getBoundingClientRect();
-        return box.top + scrollY - header + progress * (box.height - (innerHeight - header));
-      }, at);
-      await scrollTo(page, top);
-      expect([name, await hiddenTexts(page)]).toEqual([name, []]);
+    for (const visitor of VISITORS) {
+      const page = await openLanding(browser, visitor);
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      for (const { name, section, at, reads, draws = [] } of RESTING_PLACES) {
+        const top = await page.locator(section).evaluate((element, progress) => {
+          const header = document.querySelector('header')!.getBoundingClientRect().height;
+          const box = element.getBoundingClientRect();
+          return box.top + scrollY - header + progress * (box.height - (innerHeight - header));
+        }, at);
+        await scrollTo(page, top);
+        const { read, hidden } = await textsAtRest(page);
+        const broken = [...hidden, ...(await brokenTexts(page))];
+        expect([visitor.name, name, broken]).toEqual([visitor.name, name, []]);
+        // 글이 통째로 사라지면 위 목록도 비어 저절로 통과한다. 꼭 읽혀야 하는 글이 보이는지 함께 본다.
+        expect([visitor.name, name, read]).toEqual([
+          visitor.name,
+          name,
+          expect.arrayContaining([reads])
+        ]);
+        // 그림은 단계가 바뀔 때 미끄러져 들어온다. 멎을 때까지 다시 잰다.
+        await expect
+          .poll(async () => [visitor.name, name, await cutDrawings(page, draws)])
+          .toEqual([visitor.name, name, []]);
+      }
+      await page.context().close();
     }
   });
 }
