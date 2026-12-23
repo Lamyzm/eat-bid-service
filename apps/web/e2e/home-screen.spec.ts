@@ -237,8 +237,10 @@ test.describe('빈 상황과 실패', () => {
     await openHome(page, { account: '3-zero' });
     await expect(frame(page, 'clock')).toContainText('0건');
     await expect(frame(page, 'clock').getByRole('link', { name: '넣을 공고 보기' })).toBeVisible();
-    for (const id of ['results', 'missed', 'rank'] as const)
+    for (const id of ['results', 'missed'] as const)
       await expect(frame(page, id)).toContainText(/넣은 공고가 개찰되면/);
+    // 내 순위가 없으면 그 자리에 공개된 전국 순위가 선다(#1182).
+    await expect(frame(page, 'rank')).toContainText('오늘 전국 낙찰 1위');
   });
 
   test('다음 개찰이 내일이면 큰 글은 그 시각을, 아래 글은 그 시각의 건수를, 펼친 제목은 내일 모두 몇 건인지를 말한다', async ({
