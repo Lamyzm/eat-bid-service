@@ -13,6 +13,7 @@
 - Issue: #1200, 구현 에픽 #1169
 - 관계: [ADR 0129](../../adr/0129-home-aggregate-seen-cursor-and-web-motion.md) 결정 1 — 거름 목록은 화면이 보내고 응답은 공개 사실로 남는다. `getMyHome`의
   내 참가제한지역 id는 이 결정 뒤 칩의 `최근 넣은 지역` 제안으로 쓴다. 서버 거름은 #1173(`listTodayIntake`의 `eligibilityArea` opt-in)이 이미 한다.
+  [PDR-0040](0040-daily-openings-picture-and-replay.md)이 홈 현황판에 `그림으로 보기 ›` 링크를 더하고, `전국 개찰`은 참가제한지역이 아니라 공고지역 시도로 센다.
 - 승인: 사장님 2026-12-21(조정 세션 전달)과 2026-12-17 위임("전부 추천대로").
 
 ## 결정
