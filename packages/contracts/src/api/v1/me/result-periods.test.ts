@@ -44,4 +44,18 @@ describe("결과 기간 집계 operation 계약", () => {
     expect(parse({ fromMonth: "2026-01-01" }).success).toBe(false);
     expect(parse({ month: "2026-01" }).success).toBe(false);
   });
+
+  test("날짜별 숫자의 달은 opt-in이고 센 구간 안이어야 하며 밖이면 400 대상이다", () => {
+    expect(parse({ daysOfMonth: "2026-11" }).success).toBe(true);
+    expect(parse({ fromMonth: "2026-01", throughMonth: "2026-12", daysOfMonth: "2026-01" }).success).toBe(true);
+    expect(parse({ fromMonth: "2026-01", throughMonth: "2026-12", daysOfMonth: "2026-12" }).success).toBe(true);
+    const outside = myResultPeriodsQuerySchema.safeParse({ fromMonth: "2026-01", throughMonth: "2026-06", daysOfMonth: "2026-07" });
+    expect(outside.success).toBe(false);
+    expect(outside.error?.issues.map((issue) => issue.path.join("."))).toEqual(["daysOfMonth"]);
+    expect(parse({ fromMonth: "2026-03", daysOfMonth: "2026-02" }).success).toBe(false);
+    expect(parse({ daysOfMonth: "2017-11" }).success).toBe(false);
+    expect(parse({ fromMonth: "2016-01", daysOfMonth: "2017-05" }).success).toBe(false);
+    expect(parse({ daysOfMonth: "2026-11-01" }).success).toBe(false);
+    expect(periods.buildPath({ path: undefined, query: { daysOfMonth: "2026-11" } })).toBe("/api/v1/me/result-periods?daysOfMonth=2026-11");
+  });
 });

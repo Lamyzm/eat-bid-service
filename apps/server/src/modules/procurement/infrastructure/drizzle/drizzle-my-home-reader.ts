@@ -23,7 +23,7 @@ import {
 } from "./drizzle-auction-ledger-reader";
 import { postgresInstant } from "./drizzle-auction-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
-import { organizationLabelSql } from "./organization-label-sql";
+import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { bidRateValue, bigintValue, moneyValue, observedBidRateValue, observedLabel } from "./postgres-row-values";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
@@ -35,6 +35,7 @@ type HomeFactRow = Readonly<{
   organization_id: string | bigint;
   organization_label: string | null;
   title: string | null;
+  item_label: string | null;
   base_amount: string;
   planned_amount: string | null;
   currency: string;
@@ -46,6 +47,7 @@ type HomeFactRow = Readonly<{
   solo_bid_code: string | null;
   award_supplier_party_id: string | bigint | null;
   award_rate: string | null;
+  award_supplier_label: string | null;
   own_bid_count: number | string;
   own_lowest_rate: string | null;
   own_lowest_valid_rate: string | null;
@@ -90,7 +92,7 @@ export function homeRosterFactsQuery(input: AuctionLedgerWindow & { readonly sup
        group by summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, mine.supplier_party_id
     )
     select own.auction_attempt_id, own.supplier_party_id, own.opened_at,
-           summary.organization_id, ${organizationLabelSql(sql`summary.organization_id`)} as organization_label, revision.title,
+           summary.organization_id, ${organizationLabelSql(sql`summary.organization_id`)} as organization_label, revision.title, summary.item_label,
            summary.base_amount::text as base_amount,
            -- 예정가격 0은 eaT가 추첨 전·유찰 회차에 보내는 값이라 금액이 아니다(domain-and-data). 모름으로 읽는다.
            nullif(summary.planned_amount, 0)::text as planned_amount, summary.currency,
@@ -99,6 +101,7 @@ export function homeRosterFactsQuery(input: AuctionLedgerWindow & { readonly sup
            revision.roster_submission_count is not null as roster_observed, revision.roster_submission_count as roster_size,
            roster.lowest_valid_rate::text as lowest_valid_rate, roster.valid_supplier_count, solo_bid.code as solo_bid_code,
            award.supplier_party_id as award_supplier_party_id, award.awarded_rate::text as award_rate,
+           ${supplierPartyLabelSql(sql`award.supplier_party_id`)} as award_supplier_label,
            own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate,
            own.own_rank, summary.result_visible_at
       from own
@@ -135,6 +138,10 @@ function factOf(row: HomeFactRow): MyHomeRosterFactRecord {
     // 다른 이름으로 보인다(운영 대조 2026-12-21: 857줄 중 32줄이 끝 공백만 달랐다).
     organizationLabel: observedLabel(row.organization_label),
     title: observedLabel(row.title),
+    itemLabel: observedLabel(row.item_label),
+    winner: row.award_supplier_party_id === null
+      ? null
+      : { supplierPartyId: bigintValue(row.award_supplier_party_id), label: observedLabel(row.award_supplier_label) },
     baseAmount: moneyValue(row.base_amount, row.currency, true),
     plannedAmount: moneyValue(row.planned_amount, row.currency, false),
     floorRate: bidRateValue(row.floor_rate),

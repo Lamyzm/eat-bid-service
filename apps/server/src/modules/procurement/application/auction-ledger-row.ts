@@ -131,6 +131,24 @@ export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: M
   return baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4));
 }
 
+/**
+ * 확장이 본 넣은 금액을 기초금액 대비 %(소수 넷째, 반올림)와 함께 값으로 만든다: 금액 ÷ 기초금액 × 100. 금액은 관측 그대로다 — %에서 금액을
+ * 다시 셈하면 올림 때문에 사장님이 넣은 금액과 1원이 달라진다. 기초금액이 0이면 %를 셀 수 없어 null이다.
+ */
+export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue | null {
+  const base = scaled(baseAmount.amount, 2);
+  if (base === 0n) return null;
+  // 금액과 기초금액이 같은 소수 둘째 계수라 나누면 비율이다. × 100(%) × 10^4(소수 넷째)를 분자에 둔다.
+  const numerator = scaled(amount.amount, 2) * 100n * 10_000n;
+  const coefficient = (numerator * 2n + base) / (base * 2n);
+  return { rate: baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4)), amount };
+}
+
+/** 이 공고 하한 값(하한율을 기초금액 대비 %·원으로 옮긴 값)이다. 장부 줄의 `floor`와 같은 셈이다. 옮길 수 없으면 null이다. */
+export function ledgerFloorOf(fact: Pick<AuctionLedgerFactRecord, "floorRate" | "baseAmount" | "plannedAmount">): LedgerValue | null {
+  return valueOf(fact.floorRate, fact);
+}
+
 /** 값 환산이 읽는 금액 칸이다. 회차 사실만 가진 조회(업체 칸 없음)도 같은 식을 쓰도록 업체 칸을 요구하지 않는다. */
 type LedgerAmounts = Pick<AuctionLedgerFactRecord, "baseAmount" | "plannedAmount">;
 
