@@ -43,6 +43,26 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
     ]);
   });
 
+  test('한 달 걸러 적을 때는 이번 달부터 거꾸로 세고, 둘만 적을 때는 가장 높은 달과 이번 달이 남는다', () => {
+    const bars = (counts: readonly number[]) =>
+      missedMonthBars({
+        ...wins,
+        months: counts.map((replayWonMissed, index) => ({
+          month: `2026-${String(index + 1).padStart(2, '0')}`,
+          figures: replayFigures({ replayWonMissed })
+        }))
+      });
+    const labels = (counts: readonly number[], kept: 'everyOther' | 'landmark') =>
+      bars(counts)
+        .filter((bar) => bar[kept])
+        .map(({ label }) => label);
+    expect(labels([1, 2, 3, 4, 5], 'everyOther')).toEqual(['1', '3', '5']);
+    expect(labels([9, 2, 3, 4, 5], 'landmark')).toEqual(['1', '5']);
+    // 가장 높은 달이 이번 달과 두 달 안쪽이면 세 자리 수 둘이 붙는다.
+    expect(labels([1, 2, 9, 4, 5], 'landmark')).toEqual(['3']);
+    expect(labels([1, 2, 3, 4, 9], 'landmark')).toEqual(['5']);
+  });
+
   test('낙찰 기록이 하나도 없는 해에도 막대 높이가 숫자가 된다', () => {
     const zero = { ...wins, months: [{ month: '2026-11', figures: replayFigures({}) }] };
     expect(missedMonthBars(zero)[0]?.share).toBe(0);

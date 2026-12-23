@@ -42,16 +42,25 @@ export interface MonthBar {
   readonly count: number;
   /** 가장 큰 달을 1로 본 높이다. */
   readonly share: number;
+  /** 한 달 걸러 적을 때 남는 달이다. 이번 달부터 거꾸로 센다. */
+  readonly everyOther: boolean;
+  /** 둘만 적을 때 남는 달(가장 높은 달과 이번 달)이다. 둘이 두 달 안쪽이면 세 자리 수가 붙으므로 가장 높은 달만 남긴다. */
+  readonly landmark: boolean;
 }
 
 /** 기본 칸의 달마다 막대다. */
 export function missedMonthBars(wins: ReplayWins): readonly MonthBar[] {
-  const most = Math.max(1, ...wins.months.map((entry) => entry.figures.replayWonMissed));
-  return wins.months.map(({ month, figures }) => ({
+  const counts = wins.months.map((entry) => entry.figures.replayWonMissed);
+  const most = Math.max(1, ...counts);
+  const last = counts.length - 1;
+  const peak = counts.lastIndexOf(most);
+  return wins.months.map(({ month, figures }, index) => ({
     month,
     label: String(monthNumber(month)),
     count: figures.replayWonMissed,
-    share: figures.replayWonMissed / most
+    share: figures.replayWonMissed / most,
+    everyOther: (last - index) % 2 === 0,
+    landmark: index === peak || (index === last && last - peak > 2)
   }));
 }
 
@@ -174,10 +183,16 @@ export interface PairBar {
   readonly method: { readonly count: number; readonly share: number };
 }
 
-/** 짝 막대의 숫자가 가장 길면 몇 자리인가다. 자리 폭과 함께 숫자를 막대 위에 나란히 둘지 두 줄로 쌓을지를 정한다(`missed.css`). */
+/** 막대에 적을 건수가 가장 길면 몇 자리인가다. 자리 폭과 함께 숫자를 어떻게 적을지 정한다(`missed.css`·`missed-face.css`). */
+export function widestDigits(counts: readonly number[]): 1 | 2 | 3 {
+  const most = Math.max(0, ...counts);
+  if (most >= 100) return 3;
+  return most >= 10 ? 2 : 1;
+}
+
+/** 짝 막대는 이 자릿수와 폭으로 숫자를 막대 위에 나란히 둘지 두 줄로 쌓을지 정한다. */
 export function pairDigits(bars: readonly PairBar[]): 1 | 2 | 3 {
-  const most = Math.max(0, ...bars.flatMap(({ mine, method }) => [mine.count, method.count]));
-  return most >= 100 ? 3 : most >= 10 ? 2 : 1;
+  return widestDigits(bars.flatMap(({ mine, method }) => [mine.count, method.count]));
 }
 
 /** 펼친 칸의 달마다 짝 막대다: 내 낙찰과 그 방식 값이면 낙찰. 두 막대가 같은 눈금을 쓴다. */

@@ -20,8 +20,13 @@ export function MissedFace({ view }: { readonly view: MissedView }) {
         <>
           <TileNumber unit='건'>{groupDigits(figures.replayWonMissed)}</TileNumber>
           <TileCaption>
-            최근 1년 낙찰받지 못한 공고 {formatCount(figures.missed)} 중
-            <span className='hidden lg:block'>
+            <span data-slot='missed-period'>최근 1년 </span>
+            낙찰받지 못한{' '}
+            <span className='whitespace-nowrap'>
+              <span data-slot='missed-notice-word'>공고 </span>
+              {formatCount(figures.missed)} 중
+            </span>
+            <span data-slot='missed-amount'>
               낙찰 금액 {formatEokWon(figures.replayAmountMissed.amount)}
             </span>
           </TileCaption>
