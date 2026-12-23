@@ -24,7 +24,10 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
           </p>
         </div>
         <div className='cluster' aria-hidden='true'>
-          <div className='ph' style={{ left: '30px', top: '130px' }}>
+          <div
+            className='ph'
+            style={cssVars({ '--x': '30px', '--y': '130px', '--nx': '212px', '--ny': '72px' })}
+          >
             <div
               className='pic'
               style={{ background: 'linear-gradient(160deg,var(--l1-e9d6bb),var(--l1-b99368))' }}
@@ -45,7 +48,10 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
               </svg>
             </div>
           </div>
-          <div className='ph' style={{ left: '270px', top: '170px' }}>
+          <div
+            className='ph'
+            style={cssVars({ '--x': '270px', '--y': '170px', '--nx': '212px', '--ny': '143px' })}
+          >
             <div
               className='pic'
               style={{ background: 'linear-gradient(160deg,var(--l1-7d8da0),var(--l1-3b4552))' }}
@@ -67,7 +73,11 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
               </svg>
             </div>
           </div>
-          <div className='ph hero' id='hero' style={{ left: '510px', top: '150px' }}>
+          <div
+            className='ph hero'
+            id='hero'
+            style={cssVars({ '--x': '510px', '--y': '150px', '--nx': '0px', '--ny': '72px' })}
+          >
             <div
               className='pic'
               style={{ background: 'linear-gradient(160deg,var(--l1-f1e4d1),var(--l1-c6a57f))' }}
@@ -91,7 +101,10 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
             </div>
             <div className='shade'></div>
           </div>
-          <div className='ph' style={{ left: '836px', top: '120px' }}>
+          <div
+            className='ph'
+            style={cssVars({ '--x': '836px', '--y': '120px', '--nx': '165px', '--ny': '286px' })}
+          >
             <div
               className='pic'
               style={{ background: 'linear-gradient(160deg,var(--l1-a9b6c4),var(--l1-5d6977))' }}
@@ -117,8 +130,10 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
             className='wd'
             style={cssVars({
               '--a': 'var(--a1,0)',
-              left: '430px',
-              top: '-44px',
+              '--x': '430px',
+              '--y': '-44px',
+              '--nx': '0px',
+              '--ny': '0px',
               background: 'linear-gradient(160deg,var(--l1-e6f0ff),var(--l1-f7faff) 70%)'
             })}
           >
@@ -156,8 +171,10 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
             className='wd'
             style={cssVars({
               '--a': 'var(--a2,0)',
-              left: '215px',
-              top: '-12px',
+              '--x': '215px',
+              '--y': '-12px',
+              '--nx': '165px',
+              '--ny': '0px',
               background: 'linear-gradient(160deg,var(--l1-eceeff),var(--l1-f8f8ff) 70%)'
             })}
           >
@@ -174,8 +191,10 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
             className='wd'
             style={cssVars({
               '--a': 'var(--a3,0)',
-              left: '645px',
-              top: '-22px',
+              '--x': '645px',
+              '--y': '-22px',
+              '--nx': '0px',
+              '--ny': '214px',
               background: 'linear-gradient(160deg,var(--l1-fff0e3),var(--l1-fffaf5) 70%)'
             })}
           >
@@ -197,8 +216,10 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
             className='wd'
             style={cssVars({
               '--a': 'var(--a4,0)',
-              left: '0px',
-              top: '-28px',
+              '--x': '0px',
+              '--y': '-28px',
+              '--nx': '0px',
+              '--ny': '286px',
               background: 'linear-gradient(160deg,var(--l1-ffeaf0),var(--l1-fff8fa) 70%)'
             })}
           >
@@ -216,8 +237,10 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
             className='wd'
             style={cssVars({
               '--a': 'var(--a5,0)',
-              left: '850px',
-              top: '-6px',
+              '--x': '850px',
+              '--y': '-6px',
+              '--nx': '165px',
+              '--ny': '214px',
               background: 'linear-gradient(160deg,var(--l1-fff6d6),var(--l1-fffdf3) 70%)'
             })}
           >

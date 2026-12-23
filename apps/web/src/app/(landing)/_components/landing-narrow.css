@@ -1,0 +1,559 @@
+/* 랜딩의 좁은 판(1100px 이하)을 소유한다 — PC 시안 L1의 글과 구역 순서를 그대로 두고 한 단으로 접는다(#1272). 시안의 class와 스크롤 진행값
+   (`--o2`·`--p`·`--q`·`--zz` …)은 `landing.css`에서 그대로 쓰고 여기서는 배치와 크기만 바꾼다. 모든 규칙이 `max-nav` 안에 있어 넓은 창에는
+   닿지 않는다. 글자 크기는 430에서 시안에 가깝고 360에서 가장 작게, 화면 폭에 맞춰 이어진다.
+   구역 높이는 svh로 바꾼다. dvh로 두면 휴대폰의 주소 막대가 접힐 때마다 구역 길이가 변해 읽던 자리가 밀린다. */
+@reference '../../../styles/tokens/breakpoints.css';
+
+@variant max-nav {
+  [data-shell-width='landing'] {
+    --gutter: 20px;
+  }
+  [data-shell-width='landing'] .wrap {
+    padding: 0 var(--gutter);
+  }
+  [data-shell-width='landing'] [data-slot='workspace-header-inner'] {
+    padding-inline: var(--gutter);
+    gap: 16px;
+  }
+  [data-shell-width='landing'] .btn {
+    white-space: nowrap;
+  }
+  [data-shell-width='landing'] .pad {
+    padding: 88px 0;
+  }
+  [data-shell-width='landing'] .eyebrow {
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  [data-shell-width='landing'] h2.t,
+  [data-shell-width='landing'] h2.t.sub {
+    font-size: clamp(24px, 6.7vw, 46px);
+  }
+  [data-shell-width='landing'] p.s {
+    font-size: 16px;
+    margin-top: 14px;
+    text-wrap: balance;
+  }
+
+  /* 여는 칸 */
+  [data-shell-width='landing'] .ocard {
+    clip-path: inset(calc(var(--o2, 1) * 12px) round calc(var(--o2, 1) * 28px));
+  }
+  [data-shell-width='landing'] .otx {
+    left: 32px;
+    width: calc(100% - 64px);
+  }
+  [data-shell-width='landing'] .otx h1 {
+    font-size: clamp(28px, 9vw, 60px);
+  }
+  [data-shell-width='landing'] .otx > p:not(.eyebrow) {
+    font-size: 17px;
+    margin-top: 16px;
+  }
+  [data-shell-width='landing'] .otx .cta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: 360px;
+    margin-top: 28px;
+  }
+  [data-shell-width='landing'] .otx .cta .btn {
+    font-size: 16px;
+    padding: 14px 8px;
+  }
+
+  /* 세 단계 무대: 글을 위에, 화면 그림을 아래에 둔다. 그림 높이는 남는 만큼이고 아랫부분은 잘린다. */
+  [data-shell-width='landing'] .stage .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  [data-shell-width='landing'] .panes {
+    display: grid;
+    height: auto;
+  }
+  [data-shell-width='landing'] .pane {
+    position: relative;
+    justify-content: flex-start;
+  }
+  [data-shell-width='landing'] .steps {
+    flex-direction: row;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  [data-shell-width='landing'] .steps span {
+    gap: 6px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  [data-shell-width='landing'] .steps span i {
+    height: 13px;
+  }
+  [data-shell-width='landing'] .pane h3 {
+    font-size: clamp(26px, 7.2vw, 38px);
+  }
+  [data-shell-width='landing'] .device {
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
+  }
+  [data-shell-width='landing'] .chip {
+    display: none;
+  }
+  [data-shell-width='landing'] .bar {
+    height: 32px;
+    gap: 5px;
+    padding: 0 12px;
+  }
+  [data-shell-width='landing'] .bar i {
+    width: 8px;
+    height: 8px;
+  }
+  [data-shell-width='landing'] .bar b {
+    height: 20px;
+    margin-left: 8px;
+  }
+  [data-shell-width='landing'] .app {
+    padding: 16px;
+    gap: 10px;
+  }
+  [data-shell-width='landing'] .ah b {
+    font-size: 16px;
+  }
+  [data-shell-width='landing'] .ah .mut {
+    font-size: 12px;
+  }
+  [data-shell-width='landing'] .r {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 10px 4px;
+  }
+  [data-shell-width='landing'] .r small,
+  [data-shell-width='landing'] .r .f {
+    font-size: 12px;
+  }
+  [data-shell-width='landing'] .r .f {
+    padding: 4px 7px;
+  }
+  [data-shell-width='landing'] .vbig {
+    padding: 16px;
+  }
+  [data-shell-width='landing'] .vbig .n {
+    font-size: 40px;
+  }
+  [data-shell-width='landing'] .vbig .ln {
+    font-size: 13px;
+  }
+  [data-shell-width='landing'] .vr {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+  }
+  [data-shell-width='landing'] .vr b {
+    font-size: 14px;
+  }
+  [data-shell-width='landing'] .vr strong {
+    font-size: 17px;
+  }
+  [data-shell-width='landing'] .live .eat {
+    min-width: 0;
+    padding: 12px 10px;
+    gap: 6px;
+  }
+  [data-shell-width='landing'] .kv {
+    padding: 7px;
+    font-size: 12px;
+  }
+  [data-shell-width='landing'] .live .side {
+    flex-basis: 48%;
+    min-width: 0;
+    padding: 12px 10px;
+    gap: 7px;
+  }
+  [data-shell-width='landing'] .firm {
+    padding: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  [data-shell-width='landing'] .firm em {
+    font-size: 12px;
+  }
+  [data-shell-width='landing'] .val {
+    padding: 10px 12px;
+  }
+  [data-shell-width='landing'] .val small {
+    font-size: 12px;
+  }
+  [data-shell-width='landing'] .val div {
+    font-size: 24px;
+    white-space: nowrap;
+  }
+  [data-shell-width='landing'] .fillbtn {
+    padding: 11px 6px;
+    font-size: 14px;
+  }
+  /* 커서: 오른쪽 아래 채우기 단추를 기준으로 두어 그림 폭과 높이가 바뀌어도 단추를 누른다. */
+  [data-shell-width='landing'] .cur {
+    inset: auto 40px 4px auto;
+    animation-name: cur-narrow, l1-cursor;
+  }
+
+  /* 업체 사례·결과 확인 */
+  [data-shell-width='landing'] .stories {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 32px;
+  }
+  /* 한 단으로 쌓이면 옆으로 흩어진 카드가 화면 밖에 있으므로 아래에서만 올라온다. */
+  [data-shell-width='landing'] .story {
+    padding: 22px;
+    border-radius: 22px;
+    transform: translateY(calc(var(--dy) * (1 - var(--p, 0))));
+  }
+  [data-shell-width='landing'] .story .who {
+    min-height: 0;
+  }
+  [data-shell-width='landing'] .story .tag2 {
+    white-space: nowrap;
+  }
+  [data-shell-width='landing'] .big {
+    margin-top: 4px;
+    font-size: 36px;
+  }
+  [data-shell-width='landing'] .res {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  [data-shell-width='landing'] .fact {
+    margin-top: 24px;
+    padding: 16px 18px;
+  }
+  [data-shell-width='landing'] .fact .clock {
+    flex: 0 0 48px;
+    height: 48px;
+  }
+  [data-shell-width='landing'] .fact b {
+    font-size: 18px;
+  }
+  [data-shell-width='landing'] .tl {
+    padding-left: 28px;
+  }
+  [data-shell-width='landing'] .ev {
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  [data-shell-width='landing'] .ev:before {
+    left: -22px;
+  }
+  [data-shell-width='landing'] .ev .ic {
+    flex-basis: 40px;
+    height: 40px;
+  }
+  [data-shell-width='landing'] .ev b {
+    font-size: 16px;
+  }
+  [data-shell-width='landing'] .ev small {
+    font-size: 13px;
+  }
+  [data-shell-width='landing'] .ev .rk strong {
+    font-size: 19px;
+  }
+
+  /* 여러 사업장: 알약 양옆의 두 말은 위아래로 서고, 펼친 카드는 지도 아래에 글을 둔다. */
+  [data-shell-width='landing'] .seats {
+    --pill-height: min(620px, calc(100dvh - var(--nav) - 80px));
+  }
+  [data-shell-width='landing'] .seats .w {
+    font-size: clamp(30px, 8.6vw, 48px);
+  }
+  [data-shell-width='landing'] .seats .w.l,
+  [data-shell-width='landing'] .seats .w.r {
+    right: auto;
+    left: 50%;
+  }
+  /* `.r`는 무대 목록의 한 건도 쓰는 이름이라 격자와 안쪽 여백이 이 말에도 걸린다. 가운데에 세우려면 걷어야 한다. */
+  [data-shell-width='landing'] .seats .w.r {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  [data-shell-width='landing'] .seats .w.l {
+    transform: translate(-50%, calc(-50% - 96px - var(--q, 0) * 120px));
+  }
+  [data-shell-width='landing'] .seats .w.r {
+    transform: translate(-50%, calc(-50% + 96px + var(--q, 0) * 120px));
+  }
+  [data-shell-width='landing'] .pill {
+    width: min(560px, calc(100vw - 2 * var(--gutter)));
+    height: var(--pill-height);
+  }
+  [data-shell-width='landing'] .pill .in {
+    flex-direction: column;
+    gap: 20px;
+    padding: 0 16px;
+    text-align: center;
+  }
+  [data-shell-width='landing'] .tmap {
+    width: auto;
+    height: calc(var(--pill-height) - 252px);
+  }
+  /* 지도가 작아지는 만큼 칸 안 글자를 키워, 줄어든 뒤에도 읽을 수 있게 한다. */
+  [data-shell-width='landing'] .tmap text {
+    font-size: 19px;
+  }
+  [data-shell-width='landing'] .tmap .d text {
+    font-size: 15px;
+  }
+  [data-shell-width='landing'] .pill h2 {
+    font-size: clamp(24px, 6.7vw, 42px);
+  }
+  [data-shell-width='landing'] .pill p {
+    margin-top: 12px;
+    font-size: 16px;
+  }
+  [data-shell-width='landing'] .pill .leg {
+    justify-content: center;
+    margin-top: 18px;
+  }
+
+  /* 이런 분께·가입 전 확인: 그림을 왼쪽에 둔 목록으로 접는다. */
+  [data-shell-width='landing'] .fits,
+  [data-shell-width='landing'] .check {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 28px;
+  }
+  [data-shell-width='landing'] .fit {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    column-gap: 16px;
+    align-content: center;
+    min-height: 0;
+    padding: 18px 20px;
+    border-radius: 20px;
+  }
+  [data-shell-width='landing'] .fit svg {
+    grid-row: span 2;
+    align-self: center;
+    width: 56px;
+    height: 56px;
+  }
+  [data-shell-width='landing'] .fit b {
+    margin-top: 0;
+    font-size: 18px;
+  }
+  [data-shell-width='landing'] .fit span {
+    min-height: 0;
+    margin-top: 2px;
+  }
+  [data-shell-width='landing'] .ck {
+    gap: 14px;
+    padding: 18px 20px;
+  }
+
+  /* 바뀌는 아침: 흩어진 카드를 두 열 묶음(320×348)으로 모은다. 자리는 카드마다 `--nx`·`--ny`가 갖는다. */
+  [data-shell-width='landing'] .dh {
+    top: 36px;
+    padding-inline: var(--gutter);
+  }
+  [data-shell-width='landing'] .dh h2 {
+    font-size: clamp(26px, 7.6vw, 46px);
+  }
+  /* 바뀌는 낱말은 늘 둘째 줄에 통째로 선다. */
+  [data-shell-width='landing'] .swap {
+    display: flex;
+    align-items: center;
+  }
+  [data-shell-width='landing'] .cluster {
+    --cluster-drop: 44px;
+    top: calc(50% + var(--cluster-drop));
+    width: 320px;
+    height: 348px;
+  }
+  [data-shell-width='landing'] .ph,
+  [data-shell-width='landing'] .wd {
+    left: var(--nx);
+    top: var(--ny);
+  }
+  [data-shell-width='landing'] .ph {
+    width: 108px;
+    height: 61px;
+    border-radius: 18px;
+  }
+  [data-shell-width='landing'] .ph .pic svg {
+    width: 60%;
+    height: 80%;
+  }
+  [data-shell-width='landing'] .ph.hero {
+    width: 202px;
+    height: 132px;
+    /* 묶음 안 자리(가운데 101, 138)에서 판 가운데로 옮겨 판을 덮을 만큼 키운다. */
+    transform: translate(calc(var(--e) * 59px), calc(var(--e) * (36px - var(--cluster-drop))))
+      scale(calc(1 + var(--e) * 10));
+  }
+  [data-shell-width='landing'] .wd {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+    width: 155px;
+    height: 62px;
+    padding: 0 12px;
+    border-radius: 18px;
+    font-size: 12px;
+    line-height: 1.3;
+    align-content: center;
+  }
+  [data-shell-width='landing'] .wd .ic {
+    grid-row: span 2;
+    width: 30px;
+    height: 30px;
+    margin-bottom: 0;
+    border-radius: 10px;
+  }
+  [data-shell-width='landing'] .wd b {
+    margin-top: 0;
+    font-size: 17px;
+  }
+  [data-shell-width='landing'] .daily .end {
+    padding-inline: var(--gutter);
+  }
+  [data-shell-width='landing'] .daily .end h2 {
+    font-size: clamp(26px, 7.1vw, 54px);
+  }
+  [data-shell-width='landing'] .daily .end p {
+    margin: 14px 0 26px;
+    font-size: 16px;
+  }
+  /* 로그인한 사람은 위 신청 안내가 없다. 안내 한 줄의 높이만큼 단추를 내려 두 상태의 자리를 맞춘다(#1269). */
+  [data-shell-width='landing'] .daily .end h2 + .btn {
+    margin-top: calc(14px + 16px * 1.5 + 26px);
+  }
+
+  /* 이용 방법: 가로로 잇던 세 걸음을 세로로 잇는다. */
+  [data-shell-width='landing'] .three {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    margin-top: 36px;
+  }
+  [data-shell-width='landing'] .three .line {
+    inset: 24px auto 40px 22px;
+    width: 4px;
+    height: auto;
+  }
+  [data-shell-width='landing'] .three .line i {
+    width: 100%;
+    height: calc(clamp(0, calc((var(--p, 0) - 0.3) * 1.6), 1) * 100%);
+  }
+  [data-shell-width='landing'] .three div.s {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: 16px;
+    text-align: left;
+  }
+  [data-shell-width='landing'] .three .n3 {
+    grid-row: span 2;
+    width: 48px;
+    height: 48px;
+    font-size: 17px;
+  }
+  [data-shell-width='landing'] .three b {
+    margin-top: 0;
+    font-size: 18px;
+  }
+  [data-shell-width='landing'] .three span {
+    margin-top: 2px;
+    font-size: 15px;
+  }
+  [data-shell-width='landing'] .tip {
+    align-items: flex-start;
+    margin-top: 32px;
+    padding: 18px 20px;
+    font-size: 15px;
+  }
+  [data-shell-width='landing'] .tip svg {
+    flex: none;
+  }
+
+  /* 자주 묻는 질문: 왼쪽 묶음 이름을 목록 위 한 줄로 올린다. */
+  [data-shell-width='landing'] .faq {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 24px;
+  }
+  [data-shell-width='landing'] .faq .gs {
+    flex-direction: row;
+    gap: 2px;
+  }
+  [data-shell-width='landing'] .faq .gs button {
+    flex: 1 1 auto;
+    padding: 12px 4px;
+    font-size: 14px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  [data-shell-width='landing'] summary {
+    gap: 12px;
+    font-size: 17px;
+  }
+  [data-shell-width='landing'] details p {
+    font-size: 15px;
+  }
+  [data-shell-width='landing'] .footmark .mark {
+    font-size: clamp(96px, 30vw, 230px);
+  }
+  [data-shell-width='landing'] .pause {
+    right: 12px;
+    bottom: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+}
+
+/* 스크롤로 단계를 넘기는 길이와 겹쳐 두는 자리다. 타임라인이 없는 브라우저는 `landing.css`의 대비 규칙이 구역을 짧게 펴고 단계를 차례로
+   세우므로 여기서 덮지 않는다. */
+@variant max-nav {
+  @supports (animation-timeline: view()) {
+    [data-shell-width='landing'] .open {
+      height: 190svh;
+    }
+    [data-shell-width='landing'] .stage {
+      height: 400svh;
+    }
+    [data-shell-width='landing'] .pane {
+      grid-area: 1 / 1;
+    }
+    [data-shell-width='landing'] .screen {
+      height: clamp(230px, calc(100svh - var(--nav) - 330px), 440px);
+    }
+    [data-shell-width='landing'] .seats {
+      height: 300svh;
+    }
+    [data-shell-width='landing'] .daily {
+      height: 360svh;
+    }
+  }
+}
+
+/* 반 창과 태블릿은 짧은 카드 묶음을 두 열로 둔다. */
+@variant max-nav {
+  @variant sm {
+    [data-shell-width='landing'] :is(.stories, .fits, .check) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+@keyframes cur-narrow {
+  0%,
+  20% {
+    transform: translate(-40px, -150px);
+  }
+  44% {
+    transform: none;
+  }
+  50% {
+    transform: scale(0.85);
+  }
+  54%,
+  100% {
+    transform: none;
+  }
+}
