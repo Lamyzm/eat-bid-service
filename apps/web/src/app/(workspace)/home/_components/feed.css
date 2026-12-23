@@ -13,7 +13,7 @@
   justify-content: center;
   gap: 0.125rem;
 }
-/* 줄 안의 이름을 누르는 높이는 32px이다(screen-system §11). 글자리는 그대로 두고 학교는 위로, 업체는 아래로 넓혀 두 자리가 겹치지 않는다. */
+/* 줄 안의 이름을 누르는 높이는 32px이다(screen-system §11). 글자리는 그대로 두고 학교는 위로, 업체는 아래로 넓혀 두 자리가 겹치지 않는다. 이 줄에서는 `NoticeName`·`FirmName`이 스스로 정한 누름 자리보다 이 규칙이 앞선다. */
 [data-slot='feed-row'] a {
   position: relative;
 }

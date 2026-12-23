@@ -34,7 +34,7 @@ export function TopSidoPicker({
           key={id}
           value={id}
           // 줄 사이의 틈은 32px 안에서 낸다. 틈을 줄 밖에 두면 낮은 휴대폰에서 다섯 줄이 아래 글에 닿는다.
-          className='pressable w-full cursor-pointer justify-between gap-3 rounded-chip border-y border-transparent bg-tile-line/60 bg-clip-padding px-2 text-label font-semibold text-tile-ink tabular-nums hover:bg-tile-line hover:text-tile-ink focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-tile-ink aria-pressed:text-tile-ground'
+          className='pressable w-full cursor-pointer justify-between gap-3 rounded-chip border-y border-transparent bg-tile-line/60 bg-clip-padding px-2 text-label font-semibold text-tile-ink tabular-nums hover:bg-tile-line hover:text-tile-ink focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-tile-ink aria-pressed:text-tile-ground'
         >
           <span className='truncate'>{name}</span>
           <span className='font-extrabold'>

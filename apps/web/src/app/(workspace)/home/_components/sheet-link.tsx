@@ -1,4 +1,4 @@
-/** @module 책임: 전국 칸의 자료 판에서 같은 자료를 더 볼 수 있는 화면으로 가는 글 링크의 모습을 정한다. */
+/** @module 책임: 전국 칸의 자료 판에서 이어 볼 화면으로 가는 글 링크의 모습을 정한다. */
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
