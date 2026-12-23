@@ -34,7 +34,8 @@ export interface BusinessPickListProps {
   readonly query: string;
   readonly onQueryChange: (query: string) => void;
   readonly onToggle: (businessId: string) => void;
-  readonly onToggleAll: () => void;
+  /** 맨 위 `전체 사업장` 줄을 눌렀다. 고른 업체를 모두 풀어 전체로 돌아간다. */
+  readonly onPickAll: () => void;
   readonly onApply: () => void;
   /** `초기화`다(홈·결과는 전체 사업장, 공고 상세는 처음 넣은 사업장으로). 없으면 단추를 두지 않는다. */
   readonly onReset?: () => void;
@@ -77,14 +78,8 @@ function RowBody({
   );
 }
 
-/** 홈·결과 맨 위 `전체 사업장` 줄의 안이다. 모두 고르면 체크, 일부면 가로줄, 없으면 빈 동그라미다. */
-function AllRowBody({
-  count,
-  state
-}: {
-  readonly count: number;
-  readonly state: 'on' | 'mixed' | 'off';
-}) {
+/** 홈·결과 맨 위 `전체 사업장` 줄의 안이다. 고른 업체가 없을 때만 체크다. */
+function AllRowBody({ count, on }: { readonly count: number; readonly on: boolean }) {
   return (
     <>
       <span className='min-w-0 flex-1 truncate'>전체 사업장</span>
@@ -92,7 +87,7 @@ function AllRowBody({
         <span className='sr-only'>, </span>
         {formatCount(count, '곳')}
       </span>
-      <PickCheck on={state === 'on'} mixed={state === 'mixed'} />
+      <PickCheck on={on} />
     </>
   );
 }
@@ -104,7 +99,7 @@ export function BusinessPickList({
   query,
   onQueryChange,
   onToggle,
-  onToggleAll,
+  onPickAll,
   onApply,
   onReset,
   marker,
@@ -112,8 +107,7 @@ export function BusinessPickList({
 }: BusinessPickListProps) {
   const account = mode === 'account';
   const shown = businesses.filter((business) => matches(business, query));
-  const allState =
-    pending.length === businesses.length ? 'on' : pending.length === 0 ? 'off' : 'mixed';
+  const none = pending.length === 0;
   return (
     <>
       <PickHead title='사업장' count={pendingCountText(mode, pending)} />
@@ -141,11 +135,12 @@ export function BusinessPickList({
             <CommandItem
               value={ALL_VALUE}
               indicator={false}
-              aria-checked={allState === 'on' ? 'true' : allState === 'mixed' ? 'mixed' : 'false'}
-              onSelect={onToggleAll}
+              aria-checked={none}
+              data-checked={none}
+              onSelect={onPickAll}
               className={cn(PICK_ROW, 'mb-1 rounded-b-none border-b border-line font-bold')}
             >
-              <AllRowBody count={businesses.length} state={allState} />
+              <AllRowBody count={businesses.length} on={none} />
             </CommandItem>
           ) : null}
           {shown.map((business) => {
@@ -179,7 +174,7 @@ export function BusinessPickList({
       <div aria-hidden className={cn(PICK_SIZER, 'px-2')}>
         {account ? (
           <div className={cn('flex items-center font-bold', PICK_ROW)}>
-            <AllRowBody count={businesses.length} state='on' />
+            <AllRowBody count={businesses.length} on />
           </div>
         ) : null}
         {businesses.map((business) => (
@@ -188,7 +183,7 @@ export function BusinessPickList({
           </div>
         ))}
       </div>
-      <PickFoot onReset={onReset} onApply={onApply} applyDisabled={pending.length === 0} />
+      <PickFoot onReset={onReset} onApply={onApply} applyDisabled={!account && none} />
     </>
   );
 }

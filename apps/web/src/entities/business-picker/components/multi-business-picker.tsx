@@ -13,11 +13,11 @@ import { PICK_PANEL } from '@/shared/ui/pick-panel';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import {
+  ALL_BUSINESSES,
   appliedOnClose,
   orderPickerBusinesses,
   pendingOnOpen,
   pickerTriggerText,
-  toggleAllPending,
   togglePending,
   type PickerBusiness,
   type PickerMode
@@ -68,7 +68,7 @@ export function MultiBusinessPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const ordered = orderPickerBusinesses(mode, businesses);
   const pick = usePendingPick<readonly string[]>({
-    start: () => pendingOnOpen(mode, value, ordered),
+    start: () => pendingOnOpen(value, ordered),
     commit: (next) => {
       const applied = appliedOnClose(mode, next, ordered);
       const changed =
@@ -116,13 +116,11 @@ export function MultiBusinessPicker({
           onToggle={(businessId) =>
             pick.setPending((current) => togglePending(current, businessId))
           }
-          onToggleAll={() => pick.setPending((current) => toggleAllPending(current, ordered))}
+          onPickAll={() => pick.setPending(ALL_BUSINESSES)}
           onApply={pick.apply}
           onReset={() =>
             pick.setPending(
-              mode === 'account'
-                ? ordered.map((business) => business.businessId)
-                : (resetValue ?? pendingOnOpen(mode, value, ordered))
+              mode === 'account' ? ALL_BUSINESSES : (resetValue ?? pendingOnOpen(value, ordered))
             )
           }
           marker={marker}

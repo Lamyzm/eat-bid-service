@@ -42,21 +42,27 @@ function options(dialog: HTMLElement) {
 }
 
 describe('여러 곳 사업장 고르기(홈·결과)', () => {
-  test('업체 10곳 넘는 계정: 단추는 전체 사업장 · 12곳이고 펼치면 맨 위 전체 줄과 열두 곳이 모두 체크돼 있다', async () => {
+  test('업체 10곳 넘는 계정: 단추는 전체 사업장 12곳이고 펼치면 맨 위 전체 줄만 체크돼 있다', async () => {
     const { screen } = renderAccount();
-    const trigger = screen.getByRole('button', { name: /전체 사업장 · 12곳/ });
+    const trigger = screen.getByRole('button', { name: /전체 사업장 12곳/ });
     await userEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: '사업장 고르기' });
     const rows = options(dialog);
     expect(rows).toHaveLength(13);
     expect(rows[0]?.textContent).toBe('전체 사업장, 12곳');
-    expect(rows.every((row) => row.getAttribute('aria-checked') === 'true')).toBe(true);
+    expect(rows.map((row) => row.getAttribute('aria-checked'))).toEqual([
+      'true',
+      ...TWELVE.map(() => 'false')
+    ]);
     // 세 화면 모두 펼침 한 꼴이다 — 줄 끝 동그라미 체크, 제목 줄, `초기화 · 적용`.
-    expect(rows.every((row) => row.lastElementChild?.getAttribute('data-state') === 'on')).toBe(true);
+    expect(rows.map((row) => row.lastElementChild?.getAttribute('data-state'))).toEqual([
+      'on',
+      ...TWELVE.map(() => 'off')
+    ]);
     expect(within(dialog).getByRole('button', { name: '초기화' })).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: '적용' })).toBeTruthy();
     expect(within(within(dialog).getByRole('listbox')).getAllByText('기록 없음')).toHaveLength(9);
-    expect(within(dialog).getByText('12곳 선택')).toBeTruthy();
+    expect(within(dialog).getByText('전체')).toBeTruthy();
   });
 
   test('찾기 칸에 글을 넣으면 이름에 그 글이 든 줄만 남고 전체 줄은 숨는다', async () => {
@@ -74,24 +80,32 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     expect(within(dialog).getByRole('status').textContent).toBe('맞는 사업장이 없어요');
   });
 
-  test('전체를 풀고 두 곳을 고른 뒤 적용하면 고른 차례대로 알린다', async () => {
+  test('전체에서 업체를 누르면 바로 그 업체만 고르고, 적용하면 고른 차례대로 알린다', async () => {
     const { screen, changes } = renderAccount();
     await userEvent.click(screen.getByRole('button', { name: /전체 사업장/ }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('option', { name: /전체 사업장/ }));
-    expect(within(dialog).getByText('한 곳 이상 고르세요')).toBeTruthy();
-    expect(within(dialog).getByRole('button', { name: '적용' }).hasAttribute('disabled')).toBe(
-      true
-    );
     await userEvent.click(within(dialog).getByRole('option', { name: /여우비축산/ }));
+    expect(within(dialog).getByText('1곳 선택')).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('option', { name: /해들푸드/ }));
     expect(
       within(dialog)
         .getByRole('option', { name: /전체 사업장/ })
         .getAttribute('aria-checked')
-    ).toBe('mixed');
+    ).toBe('false');
     await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
     expect(changes).toEqual([['103', '101']]);
+  });
+
+  test('고른 뒤 전체 사업장 줄을 누르면 모두 풀리고, 적용하면 전체로 돌아간다', async () => {
+    const { screen, changes } = renderAccount(['103', '101']);
+    await userEvent.click(screen.getByRole('button', { name: /여우비축산 외 1곳/ }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('option', { name: /전체 사업장/ }));
+    expect(options(dialog).filter((row) => row.getAttribute('aria-checked') === 'true')).toEqual([
+      options(dialog)[0]!
+    ]);
+    await userEvent.click(within(dialog).getByRole('button', { name: '적용' }));
+    expect(changes).toEqual([[]]);
   });
 
   test('방향키로 옮기고 Enter로 체크를 바꾸며, Esc는 바꾼 체크를 버리고 닫는다', async () => {
@@ -104,7 +118,7 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
       within(dialog)
         .getByRole('option', { name: /해들푸드/ })
         .getAttribute('aria-checked')
-    ).toBe('false');
+    ).toBe('true');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(changes).toEqual([]);
@@ -133,7 +147,7 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('2곳 선택')).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: '초기화' }));
-    expect(within(dialog).getByText('12곳 선택')).toBeTruthy();
+    expect(within(dialog).getByText('전체')).toBeTruthy();
     expect(options(dialog)[0]?.getAttribute('aria-checked')).toBe('true');
   });
 
