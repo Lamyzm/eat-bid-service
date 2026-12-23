@@ -32,9 +32,13 @@ export function openingDayText({ opensAt }: NoticeWire, today: string): string {
   return opensAt === null ? '개찰일 모름' : `${relativeDay(kstDayOf(opensAt), today)} 개찰`;
 }
 
-/** 품목이 여럿이면 `농산물 외 1`로 접는다. */
-export function itemText({ itemLabel }: NoticeWire): string {
-  return itemLabel == null ? itemName('unknown') : summarizeItemLabel(itemLabel).text;
+/** 품목이 여럿이면 `농산물 외 1`로 접는다. 품목을 골라 거른 목록에서는 고른 품목이 앞에 선다 — `육류 공고`에 `농산물 외 3`이 서면 잘못 거른 것으로 읽힌다. */
+export function itemText({ itemLabel }: NoticeWire, picked: NoticeItemFilter): string {
+  if (itemLabel == null) return itemName('unknown');
+  const { text, parts } = summarizeItemLabel(itemLabel);
+  return picked !== null && parts.length > 1 && parts.some((part) => part === picked)
+    ? `${picked} 외 ${parts.length - 1}`
+    : text;
 }
 
 export function itemName(item: Exclude<NoticeItemFilter, null>): string {

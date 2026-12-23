@@ -24,8 +24,16 @@ describe('오늘 올라온 공고의 글', () => {
   });
 
   test('품목이 여럿이면 첫 품목과 나머지 수로 접고, 못 읽으면 품목 미표시다', () => {
-    expect(itemText(noticeWire({ itemLabel: '농산물 , 수산물 , 곡류' }))).toBe('농산물 외 2');
-    expect(itemText(noticeWire({ itemLabel: null }))).toBe('품목 미표시');
+    expect(itemText(noticeWire({ itemLabel: '농산물 , 수산물 , 곡류' }), null)).toBe('농산물 외 2');
+    expect(itemText(noticeWire({ itemLabel: null }), null)).toBe('품목 미표시');
+  });
+
+  test('품목을 골라 보는 목록에서는 고른 품목을 앞에 쓴다', () => {
+    const notice = noticeWire({ itemLabel: '농산물 , 수산물 , 육류' });
+    expect(itemText(notice, '육류')).toBe('육류 외 2');
+    expect(itemText(notice, '농산물')).toBe('농산물 외 2');
+    expect(itemText(noticeWire({ itemLabel: '육류' }), '육류')).toBe('육류');
+    expect(itemText(noticeWire({ itemLabel: null }), 'unknown')).toBe('품목 미표시');
   });
 
   test('못 본 값은 모른다고 쓴다', () => {

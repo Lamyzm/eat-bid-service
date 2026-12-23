@@ -1,6 +1,7 @@
 /**
  * @module 책임: 큰 지도에 붙일 시도 이름표의 자리와, 지도 크기마다 어느 이름표를 보일지를 정한다. 날마다 많은 시도가 달라 겹치는 짝을 미리 정할 수 없으므로,
- * 고른 시도와 많은 시도부터 놓아 보고 앞서 놓은 것과 겹치면 놓지 않는다. 창을 재지 않아 서버가 그린 그림도 같다.
+ * 많은 시도부터 놓아 보고 앞서 놓은 것과 겹치면 놓지 않는다. 어느 시도를 골랐는지는 보지 않는다 — 고를 때마다 자리를 다시 정하면 옆 시도의 건수가 사라진다.
+ * 창을 재지 않아 서버가 그린 그림도 같다.
  */
 import { SIDO_MAP_SIZE } from '@/entities/sido-map/utils/sido-map-size';
 
@@ -12,8 +13,8 @@ type Box = readonly [left: number, top: number, right: number, bottom: number];
 
 /**
  * 도형마다 이름표 가운데가 설 자리다. 지리 좌표가 아니라 도형 파일(`sido-shapes.svg`) 좌표판 위의 점이다. 도형 둘레의 가운데에서 시작해, 섬과 만이 둘레를
- * 늘리거나 안에 다른 시도를 품은 곳만 눈에 보이는 땅의 가운데로 옮겼다. 도(道)를 광역시보다 앞에 적는다 — 도형이 여럿인 시도(전남광주)는 앞에 적힌
- * 도형의 자리에 선다.
+ * 늘리거나 안에 다른 시도를 품은 곳만 눈에 보이는 땅의 가운데로 옮겼고, 대전은 바로 위 세종의 이름표와 닿지 않게 아래로 내렸다. 도(道)를
+ * 광역시보다 앞에 적는다 — 도형이 여럿인 시도(전남광주)는 앞에 적힌 도형의 자리에 선다.
  */
 const LABEL_POINTS: readonly { readonly shape: string; readonly x: number; readonly y: number }[] =
   [
@@ -28,7 +29,7 @@ const LABEL_POINTS: readonly { readonly shape: string; readonly x: number; reado
     { shape: 'jeju', x: 112.5, y: 609.5 },
     { shape: 'busan', x: 355.5, y: 407.5 },
     { shape: 'daegu', x: 303, y: 327 },
-    { shape: 'daejeon', x: 192, y: 274 },
+    { shape: 'daejeon', x: 200, y: 289.5 },
     { shape: 'gwangju', x: 140.5, y: 408 },
     { shape: 'incheon', x: 97, y: 138 },
     { shape: 'sejong', x: 171.5, y: 244 },
@@ -96,20 +97,16 @@ function place(spots: readonly Spot[], size: number, taken: readonly Box[]) {
   return { boxes, placed };
 }
 
-export function sidoLabels(
-  sidos: readonly SidoCount[],
-  selected: string | null
-): readonly SidoLabel[] {
+export function sidoLabels(sidos: readonly SidoCount[]): readonly SidoLabel[] {
   const spots = sidos
     .map(spotOf)
     .filter((spot) => spot !== null)
-    .toSorted(
-      (left, right) =>
-        Number(right.sido.id === selected) - Number(left.sido.id === selected) ||
-        right.sido.count - left.sido.count
-    );
-  const isMajor = ({ sido }: Spot) => sido.share > MAJOR_SHARE || sido.id === selected;
-  const majors = place(spots.filter(isMajor), MAJOR, []);
+    .toSorted((left, right) => right.sido.count - left.sido.count);
+  const majors = place(
+    spots.filter(({ sido }) => sido.share > MAJOR_SHARE),
+    MAJOR,
+    []
+  );
   const rest = spots.filter(({ sido }) => !majors.placed.has(sido.id));
   const narrow = place(rest, MAJOR, majors.boxes).placed;
   const wide = place(rest, MINOR_WIDE, majors.boxes).placed;

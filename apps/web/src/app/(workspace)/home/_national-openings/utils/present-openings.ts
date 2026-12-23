@@ -76,9 +76,17 @@ export function openingsTitle(view: OpeningsView | null): string {
   return view?.kind === 'day' ? `${view.dayName} 전국 개찰` : OPENINGS_TILE.title;
 }
 
-/** 지도 옆 목록에 드는 많은 시도 다섯이다. */
-export function topSidos(sidos: readonly SidoCount[]): readonly SidoCount[] {
-  return sidos.slice(0, 5);
+const TOP_SIDOS = 5;
+
+/** 지도 옆 목록에 드는 많은 시도 다섯이다. 고른 시도가 다섯 밖이면 마지막 줄에 선다 — 이름표가 없는 작은 지도에서는 이 목록만 건수를 말한다. */
+export function topSidos(
+  sidos: readonly SidoCount[],
+  picked: string | null = null
+): readonly SidoCount[] {
+  const at = sidos.findIndex(({ id }) => id === picked);
+  return at < TOP_SIDOS
+    ? sidos.slice(0, TOP_SIDOS)
+    : [...sidos.slice(0, TOP_SIDOS - 1), ...sidos.slice(at, at + 1)];
 }
 
 /** 고르는 지도의 안내다. 지역을 고르면 누르는 일이 달라져 글도 바뀐다. `picked`는 고른 지역 이름이다. */

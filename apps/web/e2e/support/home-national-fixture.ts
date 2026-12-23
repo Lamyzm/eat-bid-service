@@ -29,6 +29,8 @@ const THROUGH: Partial<Record<NationalScene, string>> = {
   stalled: '2026-12-22T09:30:00Z'
 };
 const USUAL_THROUGH = '2026-12-23T02:21:00Z';
+/** `unplaced`에서 지역을 읽지 못한 공고 수다. */
+export const UNPLACED_OPENINGS = 37;
 
 const arrivals = new Map<string, number>();
 
@@ -129,12 +131,13 @@ function openingsOf(scene: NationalScene) {
     calculationVersion: 'intake-openings-v1'
   };
   if (scene === 'blank') return { kind: 'none', meta };
+  const unknownRegionCount = scene === 'unplaced' ? UNPLACED_OPENINGS : 0;
   return {
     kind: 'rows',
     day: scene === 'holiday' ? '2026-12-24' : HOME_TODAY,
     today: scene !== 'holiday',
-    total: NATIONAL_SIDOS.reduce((sum, { count }) => sum + count, 0),
-    bySido: { sidos: NATIONAL_SIDOS, unknownRegionCount: 0 },
+    total: NATIONAL_SIDOS.reduce((sum, { count }) => sum + count, unknownRegionCount),
+    bySido: { sidos: NATIONAL_SIDOS, unknownRegionCount },
     meta
   };
 }

@@ -36,6 +36,8 @@ interface FeedListProps<Row> {
   readonly renderRow: (row: Row) => ReactNode;
   /** 줄이 하나도 없을 때의 글이다. */
   readonly empty: string;
+  /** 줄이 끝난 자리에서 나머지를 볼 수 있는 화면으로 가는 링크다. */
+  readonly more?: ReactNode;
 }
 
 export function FeedList<Row>({
@@ -48,7 +50,8 @@ export function FeedList<Row>({
   refreshing,
   rowKey,
   renderRow,
-  empty
+  empty,
+  more
 }: FeedListProps<Row>) {
   const marks = useIntakeMarks();
   const { held, onReadingChange, showWaiting } = useHeldRows({ scope, rows, asOf }, rowKey);
@@ -95,9 +98,10 @@ export function FeedList<Row>({
                 onReadingChange={onReadingChange}
               />
               {drawn.length === held.shown.length && total > drawn.length ? (
-                <p className='px-2.5 pt-4 pb-2 text-center text-label text-ink-3'>
-                  최근 {formatCount(drawn.length)}까지 보여요
-                </p>
+                <div className='flex flex-wrap justify-center gap-x-4 gap-y-1 px-2.5 pt-4 pb-2 text-label text-ink-3'>
+                  <p>최근 {formatCount(drawn.length)}까지 보여요</p>
+                  {more}
+                </div>
               ) : null}
             </>
           )}

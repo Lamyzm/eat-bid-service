@@ -11,6 +11,7 @@ import { Input } from '@/shared/ui/input';
 import { CollectedLine } from '@/app/(workspace)/home/_components/collected-line';
 import { FeedList } from '@/app/(workspace)/home/_components/feed-list';
 import { FeedRowsSkeleton } from '@/app/(workspace)/home/_components/feed-row';
+import { SheetLink } from '@/app/(workspace)/home/_components/sheet-link';
 import { SidoSelect } from '@/app/(workspace)/home/_components/sido-select';
 import { kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
@@ -80,8 +81,11 @@ function NoticeList({ state }: { readonly state: ReadState<RecentNoticesRead> })
           total={recent.total}
           refreshing={state.refreshing}
           rowKey={noticeKey}
-          renderRow={(notice: NoticeWire) => <NoticeRow notice={notice} today={today} />}
+          renderRow={(notice: NoticeWire) => (
+            <NoticeRow notice={notice} today={today} item={asked.item} />
+          )}
           empty='조건에 맞는 공고가 없어요'
+          more={<SheetLink href='/work'>넣을 공고에서 더 보기</SheetLink>}
         />
       );
     }

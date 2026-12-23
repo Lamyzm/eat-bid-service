@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { openingsResponse, sidoRow } from '@/app/(workspace)/home/__fixtures__/national';
-import { mapHint, openingsTitle, openingsView } from './present-openings';
+import { mapHint, openingsTitle, openingsView, topSidos } from './present-openings';
 
 function dayOf(input: Parameters<typeof openingsResponse>[0] = {}) {
   const view = openingsView(openingsResponse(input));
@@ -54,6 +54,15 @@ describe('오늘 전국 개찰 칸', () => {
     expect(mapHint(null)).toBe('지역을 누르면 그 지역 결과만 나와요');
     expect(mapHint('경남')).toBe('경남을 다시 누르면 전국 결과가 나와요');
     expect(mapHint('경기')).toBe('경기를 다시 누르면 전국 결과가 나와요');
+  });
+
+  test('지도 옆 목록은 많은 시도 다섯이고, 다섯 밖의 시도를 고르면 마지막 줄이 그 시도다', () => {
+    const { sidos } = dayOf();
+    const listed = (name: string | null) =>
+      topSidos(sidos, sidos.find((sido) => sido.name === name)?.id).map((sido) => sido.name);
+    expect(listed(null)).toEqual(['경기', '서울', '부산', '전북', '경남']);
+    expect(listed('부산')).toEqual(['경기', '서울', '부산', '전북', '경남']);
+    expect(listed('세종')).toEqual(['경기', '서울', '부산', '전북', '세종']);
   });
 
   test('시도가 하나도 없으면 0으로 나누지 않는다', () => {

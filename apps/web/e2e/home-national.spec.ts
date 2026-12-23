@@ -19,6 +19,7 @@ import {
   toggle,
   watchShifts
 } from './support/home/home-page';
+import { UNPLACED_OPENINGS } from './support/home-national-fixture';
 import { NOTICE_SOURCE, RESULT_SOURCE } from './support/national/source';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
@@ -70,6 +71,37 @@ test.describe('오늘 전국 개찰', () => {
       ).toHaveCount(1);
   });
 
+  test('지도에 보이는 시도별 건수와 지역이 표시되지 않은 공고 수를 더하면 칸의 큰 숫자다', async ({
+    page
+  }) => {
+    await openHome(page, { account: '3-usual-unplaced', search: '?open=openings' });
+    const tile = frame(page, 'openings');
+    const numberOf = (text: string) => Number(text.replace(/[^\d]/g, ''));
+    const counts = await tile
+      .locator('[data-slot="openings-map-labels"] > span:visible b')
+      .allTextContents();
+    expect(counts).toHaveLength(NATIONAL_SIDOS.length);
+    const unplaced = tile.getByText(/^지역이 표시되지 않은 공고는/);
+    await expect(unplaced).toContainText(items(UNPLACED_OPENINGS));
+    const shown = [...counts, (await unplaced.textContent())!].map(numberOf);
+    await expect(tile.locator('[data-slot="tile-number"]')).toHaveText(
+      items(shown.reduce((sum, count) => sum + count, 0))
+    );
+  });
+
+  test('어느 시도를 골라도 다른 시도의 이름표가 사라지지 않고, 고른 이름표만 뒤집혀 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=openings' });
+    const labels = frame(page, 'openings').locator('[data-slot="openings-map-labels"] > span');
+    for (const name of ['대구', '세종', '대전']) {
+      await labels.filter({ hasText: name }).click();
+      await expect(title(page)).toHaveText(`${name} 개찰 결과`);
+      await expect(labels.filter({ visible: true })).toHaveCount(NATIONAL_SIDOS.length);
+      await expect(labels.and(page.locator('[data-picked]'))).toHaveText(new RegExp(`^${name}`));
+    }
+  });
+
   test('지도에서 시도를 누르면 그 지역 결과만 나오고, 다시 누르면 전국으로 돌아온다', async ({
     page
   }) => {
@@ -104,6 +136,14 @@ test.describe('오늘 전국 개찰', () => {
     await expect(title(page)).toHaveText('서울 개찰 결과');
     await list.getByRole('button', { name: /^서울/ }).click();
     await expect(title(page)).toHaveText('방금 나온 결과');
+    // 목록에 없던 시도를 지도에서 고르면 그 건수가 목록에 선다.
+    const sejong = NATIONAL_SIDOS.find(({ sido }) => sido.label === '세종')!;
+    await mapOf(page)
+      .getByRole('button', { name: /^세종 / })
+      .press('Enter');
+    await expect(list.getByRole('button', { pressed: true })).toHaveText(
+      `세종${items(sejong.count)}`
+    );
   });
 
   test('키보드로 지도를 옮기면 초점 고리가 맨 위에 그려지고 이름표에도 초점이 보인다', async ({
@@ -188,6 +228,25 @@ test.describe('오늘 올라온 공고', () => {
     await expect(sheet(page).getByRole('combobox', { name: '지역' })).toContainText('경기');
     await page.keyboard.press('Escape');
     await expect(toggle(page, 'notices')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('품목을 고르면 품목이 여럿인 줄도 고른 품목을 앞에 쓰고, 목록 끝에서 넣을 공고로 갈 수 있다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=notices' });
+    const several = sheet(page).getByText(/^[가-힣]+ 외 \d+$/);
+    await expect(several.filter({ hasText: /^농산물 외 3$/ }).first()).toBeVisible();
+    await frame(page, 'notices')
+      .getByRole('group', { name: '품목 고르기' })
+      .getByRole('button', { name: /^육류/ })
+      .click();
+    await expect(title(page)).toHaveText(/^육류 공고/);
+    await expect(several.filter({ hasText: /^육류 외 3$/ }).first()).toBeVisible();
+    await expect(several.filter({ hasNotText: /^육류/ })).toHaveCount(0);
+    await expect(sheet(page).getByRole('link', { name: '넣을 공고에서 더 보기' })).toHaveAttribute(
+      'href',
+      '/work'
+    );
   });
 
   test('공고를 누르면 공고 상세로 간다', async ({ page }) => {

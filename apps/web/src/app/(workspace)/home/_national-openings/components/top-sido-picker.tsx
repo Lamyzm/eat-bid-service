@@ -1,4 +1,4 @@
-/** @module 책임: 이름표를 붙일 자리가 없는 작은 지도 옆에서 많은 시도 다섯을 누르는 목록으로 그린다. 지도에서 서울처럼 작은 시도는 손가락으로 누르기 어렵다. */
+/** @module 책임: 이름표를 붙일 자리가 없는 작은 지도 옆에서 많은 시도 다섯과 고른 시도를 누르는 목록으로 그린다. 지도에서 서울처럼 작은 시도는 손가락으로 누르기 어렵다. */
 'use client';
 
 import { groupDigits } from '@/shared/lib/number-format';
@@ -24,7 +24,7 @@ export function TopSidoPicker({
       value={picked === null ? [] : [picked]}
       onValueChange={([next]) => onPick(next ?? null)}
     >
-      {topSidos(sidos).map(({ id, name, count }) => (
+      {topSidos(sidos, picked).map(({ id, name, count }) => (
         <ToggleGroupItem
           key={id}
           value={id}
