@@ -233,6 +233,11 @@
     outline-offset: 2px !important;
   }
 
+  /* 틀린 칸의 이름표와 오류 글도 칸 글자색이다. 부품의 빨강은 파란 칸에서 바탕과 밝기가 같아 읽히지 않는다. 틀렸다는 표시는 입력칸 테두리와 글이 맡는다. */
+  [data-slot='tile-actions'] :is([data-slot='field-label'], [data-slot='field-error']) {
+    color: var(--tile-ink) !important;
+  }
+
   /* 누름 자리의 `+`·`✕` 표지다. 단추 자체의 자리와 초점 고리는 `board-tile.tsx`가 클래스로 준다 — Button의 utility를 이기려면 같은 층이어야 한다. */
   [data-slot='tile-mark'] {
     position: absolute;

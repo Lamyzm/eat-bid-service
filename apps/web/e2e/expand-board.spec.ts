@@ -226,7 +226,7 @@ test.describe('펼칠 수 없는 칸과 칸 안의 단추', () => {
 
   test('칸 안의 입력칸에 적고 Enter를 치면 그 칸의 일만 하고 판은 그대로다', async ({ page }) => {
     await openBoard(page, STATES);
-    const number = page.getByRole('textbox', { name: '사업자번호' });
+    const number = page.getByRole('textbox', { name: '사업자등록번호' });
     await number.click();
     await expect(number).toBeFocused();
     await page.keyboard.type('1234567890');
@@ -237,6 +237,21 @@ test.describe('펼칠 수 없는 칸과 칸 안의 단추', () => {
     expect(await number.boundingBox()).toEqual(before);
     await expect(expanded(page)).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`${STATES}$`));
+  });
+
+  test('칸 안의 입력칸에 틀린 번호를 적으면 오류 글이 칸 글자색으로 서고, 적던 자리는 밀리지 않는다', async ({
+    page
+  }) => {
+    await openBoard(page, STATES);
+    const number = page.getByRole('textbox', { name: '사업자등록번호' });
+    await number.fill('123');
+    const before = await number.boundingBox();
+    await number.press('Enter');
+    await expect(number).toHaveAccessibleDescription(/사업자등록번호를 확인해/);
+    await expect(number).toHaveAttribute('aria-invalid', 'true');
+    expect(await number.boundingBox()).toEqual(before);
+    const ink = await frame(page, 'start').evaluate((element) => getComputedStyle(element).color);
+    await expect(frame(page, 'start').locator('[data-slot="field-error"]')).toHaveCSS('color', ink);
   });
 
   test('펼칠 수 있는 칸 안의 단추는 누르거나 Tab과 Enter로 제 일만 하고, 그 옆 빈 곳을 누르면 칸이 펼쳐진다', async ({
@@ -266,11 +281,32 @@ test.describe('펼칠 수 없는 칸과 칸 안의 단추', () => {
     await openBoard(page, STATES);
     await tile(page, '이번 달 낙찰').click();
     await settled(page);
-    await expect(page.getByRole('textbox', { name: '사업자번호' })).toBeHidden();
+    await expect(page.getByRole('textbox', { name: '사업자등록번호' })).toBeHidden();
     await expect(frame(page, 'start').getByRole('heading', { name: '내 사업장' })).toBeVisible();
     await frame(page, 'start').click();
     await expect(expanded(page)).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: '사업자번호' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: '사업자등록번호' })).toBeVisible();
+  });
+
+  test('칸을 두 번 누르면 둘째 누름이 비켜난 펼칠 수 없는 칸에 떨어져도 방금 연 칸은 그대로 열려 있다', async ({
+    page
+  }) => {
+    await openBoard(page, STATES);
+    const box = await tile(page, '이번 달 낙찰').boundingBox();
+    if (box === null) throw new Error('이번 달 낙찰 칸이 보이지 않는다');
+    for (const gap of [90, 160, 250, 350]) {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down({ clickCount: 1 });
+      await page.mouse.up({ clickCount: 1 });
+      await page.waitForTimeout(gap);
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.up({ clickCount: 2 });
+      await settled(page);
+      await expect(tile(page, '이번 달 낙찰'), `${gap}ms`).toHaveAttribute('aria-expanded', 'true');
+      await page.keyboard.press('Escape');
+      await expect(expanded(page)).toHaveCount(0);
+      await settled(page);
+    }
   });
 
   test('누를 수 있는 것은 모두 손 모양 커서이고, 펼칠 수 없는 칸의 바탕은 아니다', async ({

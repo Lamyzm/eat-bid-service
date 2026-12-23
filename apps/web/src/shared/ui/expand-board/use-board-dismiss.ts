@@ -29,7 +29,9 @@ export function useBoardDismiss(open: boolean, onDismiss: () => void) {
       pressedGround = isEmptyGround(event.target) && document.querySelector(OPEN_POPUP) === null;
     };
     const onClick = (event: MouseEvent) => {
-      if (pressedGround && isEmptyGround(event.target)) dismiss();
+      // 두 번 눌러 연 칸의 둘째 누름은 그사이 비켜난 다른 칸이나 바탕에 떨어진다. 같은 자리에서 이어진 누름은 닫으라는 뜻이 아니다.
+      const isRepeat = event.detail > 1;
+      if (!isRepeat && pressedGround && isEmptyGround(event.target)) dismiss();
       pressedGround = false;
     };
     // 떠 있는 창은 document에서 Esc를 받아 더 올라가지 않게 막는다(Base UI). 그래서 window까지 온 Esc만 이 칸의 것이다.

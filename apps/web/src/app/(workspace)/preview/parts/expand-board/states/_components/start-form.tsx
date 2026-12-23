@@ -5,6 +5,9 @@ import { useState } from 'react';
 
 import { useAppForm } from '@/shared/ui/form';
 
+/** 내 계정의 `사업장 추가`와 같은 글이다. */
+const NUMBER_ERROR = '숫자 열 자리 사업자등록번호를 확인해 주세요.';
+
 export function StartForm() {
   const [isSent, setIsSent] = useState(false);
   const form = useAppForm({
@@ -17,11 +20,17 @@ export function StartForm() {
         <p className='pb-1 text-title font-extrabold text-balance'>
           사업자번호를 적으면 지난 결과부터 나와요
         </p>
-        <form.AppField name='number'>
+        <form.AppField
+          name='number'
+          validators={{
+            onSubmit: ({ value }) => (/^\d{10}$/.test(value) ? undefined : NUMBER_ERROR)
+          }}
+        >
           {(field) => (
             <field.TextField
-              label='사업자번호'
+              label='사업자등록번호'
               labelClassName='sr-only'
+              fieldClassName='peer gap-3'
               inputMode='numeric'
               autoComplete='off'
               placeholder='사업자번호 10자리'
@@ -35,8 +44,8 @@ export function StartForm() {
         >
           사업장 추가
         </form.SubmitButton>
-        {/* 한 줄 높이를 미리 비워 둔다. 글이 생길 때 적던 입력칸이 밀리지 않는다. */}
-        <p role='status' className='min-h-lh text-label'>
+        {/* 한 줄 높이를 미리 비워 두고, 오류 글이 뜨면 그 자리를 내준다. 어느 글이 생겨도 적던 입력칸이 밀리지 않는다. */}
+        <p role='status' className='min-h-lh text-label peer-data-[invalid=true]:hidden'>
           {isSent ? '미리 보기라 실제로 추가되지는 않아요' : null}
         </p>
       </form.FormFrame>
