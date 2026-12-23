@@ -2,7 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-09-10
+- Supersedes: 없음
 - 관련 작업: 2026-09-10 서버 모듈 감사, EAT-152
+- 일부 대체: [ADR 0131](0131-server-feature-folders-own-their-wiring.md)이 기각 대안 "모듈 안 슬라이스로 재편"을 뒤집었다. 결정 1~7은 유효하다.
 
 ## Context
 

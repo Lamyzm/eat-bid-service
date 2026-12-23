@@ -113,10 +113,24 @@ packages/contracts/src/<bounded-context>/
 packages/db/src/schema/{ingest,core,app,mart}/
 ```
 
+모듈 안에서는 함께 지울 수 있는 endpoint 묶음마다 기능 폴더를 두고, 그 안에 계층을 둔다([ADR 0131](../adr/0131-server-feature-folders-own-their-wiring.md)).
+기능이 하나뿐인 모듈은 모듈 폴더가 곧 기능 폴더다.
+
+```text
+modules/procurement/
+├─ procurement.module.ts        # 기능 모듈의 imports 목록
+├─ <feature>/                   # 폴더를 지우면 기능이 지워진다
+└─ shared/<concept>/            # 두 기능 이상이 쓰는 개념. 안은 기능 폴더와 같은 계층이다
+```
+
+import 방향은 기능 → `shared` → `platform`이다. 기능끼리는 import하지 않는다. `procurement`는 아직 옮기는 중이라 계층 폴더에 평평하게 놓인
+옛 파일이 남아 있다. 기능 폴더는 옛 파일을 쓸 수 있지만 옛 파일은 기능 폴더를 import하지 않는다. 옮기는 차례는 ADR 0131이 소유한다.
+
 각 feature는 실제 복잡도에 따라 다음 일부 또는 전부를 가진다.
 
 ```text
 <feature>/
+├─ <feature>.module.ts   # controller, use case와 자기 adapter를 등록하는 Nest 조립
 ├─ presentation/http/    # controller, route schema mapping, <resource>.presenter.ts(record→wire 순수 직렬화)
 ├─ application/          # use case, port, 내부 record, failures.ts(모듈 공통 typed failure)
 ├─ domain/               # entity/value/policy/경계 상수; framework-free
@@ -201,9 +215,10 @@ use case의 환경 type은 controller에 도달할 때 `never`여야 한다. 요
 - optimistic concurrency나 idempotency가 필요한 command는 DB constraint/version column을 근거로
   삼는다. process-local `Map`은 정합성이나 rate limit의 권위가 아니다.
 
-`DatabaseModule`은 postgres-js client와 Drizzle instance의 생성/종료를 소유하되 DI 밖으로 query builder를
-export하지 않는다. 현재 공개 provider는 database readiness, explicit UnitOfWork, procurement
-`AuctionReader`처럼 목적이 정해진 port뿐이다. readiness는 exact committed journal row와 API role의
+`DatabaseModule`은 postgres-js client와 Drizzle instance의 생성/종료, database readiness, transaction 둘(`UNIT_OF_WORK`,
+`READ_SNAPSHOT`)을 소유한다. adapter는 그것을 쓰는 기능의 Nest 모듈이 등록한다(ADR 0131 결정 2). 이를 위해 연결을 닫을 수 없는
+query builder 토큰 `DATABASE`를 내보내되 `*.module.ts`만 import할 수 있다. controller와 use case는 query builder에 닿지 못한다.
+아직 옮기지 않은 기능의 adapter는 `DatabaseModule`이 port 토큰으로 내보낸다. readiness는 exact committed journal row와 API role의
 필수/금지 권한을 read-only query 하나로 확인한다. server startup은 migration, role 생성, grant, seed를
 수행하지 않는다. 검사는 database `CONNECT`만 허용하고 `CREATE`/`TEMP`를 금지하며, 여섯 schema의
 `CREATE`, protected/application/migration object ownership, `TRUNCATE`/`REFERENCES`/`TRIGGER`, 모든
