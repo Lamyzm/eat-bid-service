@@ -81,7 +81,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   let copyPresses = 0;
   let complete: PanelFacts | null = null;
   /** 지금 그린 공고와 사업장이다. 누른 넣기·복사와 초점은 이 둘이 같은 동안만 유효하다. */
-  let shownFor = '';
+  let shownFor: { readonly bidNo: string | null; readonly firm: string | null } = { bidNo: null, firm: null };
   /** 모으는 사이에 칸이 바뀌었다는 신호가 왔다. 그 모으기는 바뀌기 전 칸을 읽었을 수 있어 끝나면 한 번 다시 읽는다. */
   let rereadAfterCollect = false;
   const recorded = new Set<string>();
@@ -150,13 +150,16 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     complete = null;
     const reading = parseEatPageReading(await ports.readEatPage().catch(() => null));
     if (!current()) return;
-    const readFor = JSON.stringify([reading?.bidNo ?? null, reading?.firm?.businessNumber ?? null]);
-    if (readFor !== shownFor) {
+    const bidNo = reading?.bidNo ?? null;
+    const firm = reading?.firm?.businessNumber ?? null;
+    // eaT가 상세를 다시 받는 동안은 사업자번호가 잠깐 없다. 모르는 번호로는 바뀌었다고 하지 않고, 아는 번호끼리 다를 때만 버린다.
+    const moved = bidNo !== shownFor.bidNo || (firm !== null && shownFor.firm !== null && firm !== shownFor.firm);
+    if (moved) {
       fillAttempt = undefined;
       copyAttempt = undefined;
       dropValueFocus(root);
     }
-    shownFor = readFor;
+    if (moved || shownFor.firm === null) shownFor = { bidNo, firm };
     fillAttempt = settledAttempt(reading, fillAttempt);
     let facts: PanelFacts = { reading, session: undefined, today: today() };
     if (!quiet) draw(withPresses(facts));
