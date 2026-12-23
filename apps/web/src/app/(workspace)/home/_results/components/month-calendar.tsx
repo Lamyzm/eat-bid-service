@@ -65,13 +65,17 @@ function DayCell({
   readonly onPick: (day: string) => void;
 }) {
   const opened = figures === null ? 0 : openedCount(figures);
+  const name =
+    figures === null
+      ? dayTitle(day)
+      : `${dayTitle(day)} 개찰 ${formatCount(opened)}, 낙찰 ${formatCount(figures.won)}`;
   return (
     <Button
       data-slot='calendar-day'
       variant='ghost'
       interaction='quiet'
       aria-pressed={picked}
-      aria-label={`${dayTitle(day)} 개찰 ${formatCount(opened)}, 낙찰 ${formatCount(figures?.won ?? 0)}`}
+      aria-label={name}
       disabled={figures === null}
       onClick={() => onPick(day)}
       className={cn(

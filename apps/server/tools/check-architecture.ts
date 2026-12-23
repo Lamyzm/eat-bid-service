@@ -1,5 +1,9 @@
+/**
+ * @module 책임: 서버 운영 파일의 계층 방향, controller의 DB 접근, 모듈 사이 내부 import와 순환을 TypeScript 해석 결과로 찾아 위반 목록으로 돌려준다.
+ * 무엇을 실패로 볼지와 옛 위반 목록은 `tools/architecture/check-server-layers.mjs`가 갖는다.
+ */
 import { existsSync } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -17,6 +21,8 @@ export type ArchitectureRule =
 
 export interface ArchitectureViolation {
   readonly rule: ArchitectureRule;
+  /** 줄 번호가 바뀌어도 같은 위반이면 같은 열쇠. 옛 위반 목록(`tools/architecture/check-server-layers.mjs`)이 이 값으로 견준다. */
+  readonly key: string;
   readonly file: string;
   readonly line: number;
   readonly message: string;
@@ -56,7 +62,8 @@ interface ReachableDependency {
 }
 
 const productionFile = (fileName: string): boolean =>
-  !/\.(?:test|spec)\.tsx?$/.test(fileName) && !fileName.includes(`${sep}testing${sep}`);
+  // TypeScript는 Windows에서도 경로를 `/`로 준다. `path.sep`으로 견주면 이 PC와 CI의 판정이 갈린다.
+  !/\.(?:test|spec)\.tsx?$/.test(fileName) && !/[\\/]testing[\\/]/.test(fileName);
 
 const normalize = (path: string): string => resolve(path).replaceAll("\\", "/");
 
@@ -88,6 +95,8 @@ function moduleReferences(sourceFile: ts.SourceFile): ModuleReference[] {
         node: node.moduleReference.expression,
         kind: "static import",
       });
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      references.push({ specifier: node.argument.literal.text, node: node.argument.literal, kind: "static import" });
     } else if (ts.isCallExpression(node)) {
       const kind = node.expression.kind === ts.SyntaxKind.ImportKeyword
         ? "dynamic import"
@@ -199,6 +208,31 @@ function relativeFile(projectRoot: string, fileName: string): string {
   return relative(projectRoot, fileName).replaceAll("\\", "/");
 }
 
+/** 서로 오갈 수 있는 파일끼리 같은 번호를 준다(강한 연결 요소). 순환에 들지 않은 파일은 담지 않는다. */
+function cyclicGroups(nodes: ReadonlyMap<string, SourceNode>): ReadonlyMap<string, number> {
+  const targetsOf = (fileName: string): string[] =>
+    (nodes.get(fileName)?.dependencies ?? []).flatMap(({ target }) => target !== undefined && nodes.has(target) ? [target] : []);
+  const order = new Map<string, number>();
+  const low = new Map<string, number>();
+  const open: string[] = [];
+  const groups = new Map<string, number>();
+  const visit = (fileName: string): void => {
+    const index = order.size;
+    order.set(fileName, index);
+    low.set(fileName, index);
+    open.push(fileName);
+    for (const target of targetsOf(fileName)) {
+      if (!order.has(target)) visit(target);
+      if (open.includes(target)) low.set(fileName, Math.min(low.get(fileName)!, low.get(target)!));
+    }
+    if (low.get(fileName) !== index) return;
+    const members = open.splice(open.indexOf(fileName));
+    if (members.length > 1 || targetsOf(fileName).includes(fileName)) for (const member of members) groups.set(member, index);
+  };
+  for (const fileName of nodes.keys()) if (!order.has(fileName)) visit(fileName);
+  return groups;
+}
+
 export function checkArchitecture(options: CheckArchitectureOptions = {}): ArchitectureViolation[] {
   const projectPath = resolve(options.projectPath ?? resolve(toolsDirectory, "../tsconfig.json"));
   const projectRoot = dirname(projectPath);
@@ -207,12 +241,14 @@ export function checkArchitecture(options: CheckArchitectureOptions = {}): Archi
     throw new Error(ts.flattenDiagnosticMessageText(configResult.error.messageText, "\n"));
   }
   const parsed = ts.parseJsonConfigFileContent(configResult.config, ts.sys, projectRoot, undefined, projectPath);
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
+  // 시험을 root에서 빼면 시험만 쓰는 선언 파일을 읽지 않는다. 판정은 아래에서 운영 파일만 보므로 결과는 같다.
+  const program = ts.createProgram({ rootNames: parsed.fileNames.filter((name) => productionFile(resolve(name))), options: parsed.options });
   const checker = program.getTypeChecker();
   const sourceRoot = normalize(resolve(projectRoot, "src"));
   const sourceFiles = program.getSourceFiles().filter((file) =>
     productionFile(file.fileName) && normalize(file.fileName).startsWith(`${sourceRoot}/`));
   const nodes = new Map<string, SourceNode>();
+  const resolutionCache = ts.createModuleResolutionCache(projectRoot, (name) => name, parsed.options);
 
   for (const file of sourceFiles) {
     const references = moduleReferences(file);
@@ -223,6 +259,7 @@ export function checkArchitecture(options: CheckArchitectureOptions = {}): Archi
         file.fileName,
         parsed.options,
         ts.sys,
+        resolutionCache,
       ).resolvedModule;
       const candidate = resolvedModule ? normalize(resolvedModule.resolvedFileName) : undefined;
       return [{
@@ -240,10 +277,11 @@ export function checkArchitecture(options: CheckArchitectureOptions = {}): Archi
   }
 
   const violations: ArchitectureViolation[] = [];
-  const add = (rule: ArchitectureRule, file: ts.SourceFile, line: number, message: string): void => {
-    if (!violations.some((item) => item.rule === rule && item.file === relativeFile(projectRoot, file.fileName)
-      && item.line === line && item.message === message)) {
-      violations.push({ rule, file: relativeFile(projectRoot, file.fileName), line, message });
+  const add = (rule: ArchitectureRule, file: ts.SourceFile, line: number, message: string, target?: string): void => {
+    const source = relativeFile(projectRoot, file.fileName);
+    if (!violations.some((item) => item.rule === rule && item.file === source && item.line === line && item.message === message)) {
+      const key = `${source} -> ${target === undefined ? message : relativeFile(projectRoot, target)}`;
+      violations.push({ rule, key, file: source, line, message });
     }
   };
 
@@ -328,6 +366,7 @@ export function checkArchitecture(options: CheckArchitectureOptions = {}): Archi
             node.file,
             dependency.line,
             `Feature '${sourceFeature}' imports internal layer of feature '${targetFeature}'.`,
+            dependency.target,
           );
         }
       }
@@ -370,35 +409,21 @@ export function checkArchitecture(options: CheckArchitectureOptions = {}): Archi
     }
   }
 
-  const colors = new Map<string, 0 | 1 | 2>();
-  const stack: string[] = [];
-  const reportedCycles = new Set<string>();
-  const visitCycle = (fileName: string): void => {
-    colors.set(fileName, 1);
-    stack.push(fileName);
-    for (const dependency of nodes.get(fileName)?.dependencies ?? []) {
-      if (!dependency.target || !nodes.has(dependency.target)) continue;
-      if ((colors.get(dependency.target) ?? 0) === 0) visitCycle(dependency.target);
-      else if (colors.get(dependency.target) === 1) {
-        const start = stack.indexOf(dependency.target);
-        const cycle = [...stack.slice(start), dependency.target];
-        const key = [...new Set(cycle)].sort().join("|");
-        if (!reportedCycles.has(key)) {
-          reportedCycles.add(key);
-          const source = nodes.get(fileName)!.file;
-          add(
-            "source-dependency-cycle",
-            source,
-            dependency.line,
-            `Source dependency cycle: ${cycle.map((item) => relativeFile(projectRoot, item)).join(" -> ")}`,
-          );
-        }
-      }
+  // 순환은 그 안의 import마다 적는다. 깊이 우선 탐색이 찾은 고리 하나로 적으면 파일 하나를 더한 것만으로 다른 고리가 잡혀, 새 순환이 없는데도
+  // 옛 위반 목록과 어긋난다.
+  const cycles = cyclicGroups(nodes);
+  for (const [fileName, node] of nodes) {
+    for (const dependency of node.dependencies) {
+      if (dependency.target === undefined || !cycles.has(fileName) || cycles.get(fileName) !== cycles.get(dependency.target)) continue;
+      add(
+        "source-dependency-cycle",
+        node.file,
+        dependency.line,
+        `Source dependency cycle: ${relativeFile(projectRoot, fileName)} -> ${relativeFile(projectRoot, dependency.target)}`,
+        dependency.target,
+      );
     }
-    stack.pop();
-    colors.set(fileName, 2);
-  };
-  for (const fileName of nodes.keys()) if ((colors.get(fileName) ?? 0) === 0) visitCycle(fileName);
+  }
 
   return violations.sort((left, right) =>
     left.file.localeCompare(right.file) || left.line - right.line || left.rule.localeCompare(right.rule));

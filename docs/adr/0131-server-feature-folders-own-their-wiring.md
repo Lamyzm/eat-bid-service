@@ -69,7 +69,9 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
    둘 이상이 쓰면 `platform/`이나 `packages/domain`이 갖는다. 모양만 비슷한 코드 두 벌은 함께 고치지 않으면 틀리는 사이가 아닌 한 합치지 않는다(FF-K2).
 
 5. **import 방향은 기능 → `shared` → `platform`이다.** 기능끼리 import하지 않고, `shared`는 기능을 import하지 않고, `platform`은 `modules`를 import하지
-   않는다. 다른 모듈의 내부를 import하지 않는 규칙은 그대로다. 옮기는 동안에는 이렇게 한다.
+   않는다. 다른 모듈의 내부를 import하지 않는 규칙은 그대로다. 조립 파일(`main.ts`, `app.module.ts`, `bootstrap/`, `<모듈>/<모듈>.module.ts`)을
+   import할 수 있는 것은 조립 파일뿐이다. 다만 `*.module.ts`는 다른 모듈이 export한 provider(이용권 판정 등)를 받으려고 그 모듈의 `<모듈>.module.ts`를
+   import할 수 있다. 옮기는 동안에는 이렇게 한다.
    - 기능 폴더와 `shared`는 아직 옮기지 않은 파일을 쓸 수 있다. 옮기지 않은 파일도 `shared`를 쓸 수 있다.
    - 자기 `*.module.ts`가 있는 기능 폴더는 다 옮긴 것으로 보고, 조립 파일(`procurement.module.ts`)과 시험만 import한다.
    - `*.module.ts`가 아직 없는 기능 폴더는 옮기는 중이라, 옮기지 않은 파일도 쓸 수 있다. 덜 옮긴 기능에 파일을 더할 때 나머지까지 함께 옮기지 않아도 된다.
@@ -77,7 +79,7 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
      다루고 그때까지 옛 import 목록에 둔다.
 
 6. **시험은 기능을 따라간다.** 단위 시험은 옮긴 파일 옆에 그대로 둔다. 한 기능만 보는 통합 시험은 기능 폴더의 `testing/`으로 옮기고, 여러 기능을
-   함께 띄우는 시험은 `src/testing`에 남긴다. 옮길 때 단언, fixture와 SQL은 바꾸지 않는다.
+   함께 띄우는 시험은 `src/testing`에 남긴다. 옮길 때 단언, fixture와 SQL은 바꾸지 않는다. 운영 파일은 `testing/`과 `__fixtures__/`를 import하지 않는다.
 
 7. **쓰던 화면이 사라진 endpoint는 옮기지 않는다.** 되살릴지 지울지를 사장님이 먼저 정한다. ADR 0075가 걷을 화면을 옮기지 않은 것과 같다. 화면을 만드는
    중이라 아직 부르는 코드가 없는 endpoint는 옮긴다.
@@ -125,14 +127,16 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
 | `operator-business-area` | 운영자 사업장 지역 셋 | 4 | 2 |
 | `value-check` | 확인 대상 셋, getValueCheckScore | 9 | 1 |
 
-홈 서버 작업이 더하는 operation의 자리는 이렇다. 셋 다 강제 검사를 켜기 전에 병합되므로 옛 자리에 만들어도 되고, 옮길 때 아래 폴더로 간다.
+홈 서버 작업이 더한 operation의 자리는 이렇다. 강제 검사를 켜기 전에 병합돼 `result-auctions`를 뺀 나머지 파일은 옛 자리에 있고 옛 위반 목록에 적혀
+있다. 옮길 때 아래 폴더로 간다.
 
 | 기능 폴더 | operation | 까닭 |
 | --- | --- | --- |
 | `winner-ranking` | getMyWinnerRanking (#1242) | 홈과 결과가 함께 부른다. `home`이나 `result`에 넣으면 한 화면의 기능을 지울 때 다른 화면이 쓰는 endpoint까지 지워진다 |
 | `value-method-wins` | getMyValueMethodWins (#1241) | 홈, 결과, 넣을 공고, 공고 상세가 함께 부른다 |
 | `modules/operations`의 `intake-today` | listTodayIntake에 더하는 전국 결과·품목 수(#1243) | 계정과 상관없이 수집 원장을 읽는 사실이라 procurement가 아니라 operations의 기능이다 |
-| `modules/operations`의 새 기능 폴더 | 시도별 개찰 예정 공고 수(#1243) | 새 operation이라 자기 폴더를 갖는다. 이름은 #1243이 정한다 |
+| `modules/operations`의 `intake-openings` | getIntakeOpenings, 시도별 개찰 예정 공고 수 (#1243) | 새 operation이라 자기 폴더를 갖는다 |
+| `result-auctions` | listMyResultAuctions (#1244) | 처음부터 기능 폴더에 만들었다. `MyResultTallyReader`를 주입받으므로 배선은 `shared/result-tally`가 생긴 뒤 이 폴더로 옮긴다 |
 
 Web과 확장에 부르는 코드가 없는 endpoint는 16개다(계약 객체 이름으로 찾은 결과, 시험과 fixture 제외). 그중 넷은 새 화면이 쓸 것이라 위 표대로 옮긴다.
 `home`의 getMyHome과 `result`의 getMyResultPeriods는 홈 재설계가, `auction-past-values`의 getMyAuctionModelValues와 getMyAuctionReplayValues는 공고 상세
@@ -166,9 +170,16 @@ adapter 토큰은 전역 `DatabaseModule`에 있어 어느 기능 모듈에서�
 | `shared/firm` | `SearchFirms` | `firm-detail`, `head-search` |
 | `shared/auction-ledger` | 캐시한 장부 reader, `GetAuctionLedger` | `auction-ledger`, `organization-detail` |
 | `shared/value` 묶음(개념마다 모듈) | `DecideMarketPick`, `DecideMorningHabitPick`, `DecideLearnedPick`, `DecideFirmValueModels`, `QuietBidDisplayLedger` | `auction-bid-position`, `business-bid-value`, `operator-firm`, `bid-board`. `auction-detail`은 `shared/auction-roster`도 필요하다 |
-| `shared/result-tally` | `MyResultTallyReader` | `home`, `result`, `winner-ranking`, `value-method-wins`. 홈 서버 작업이 끝난 뒤에 옮긴다 |
+| `shared/result-tally` | `MyResultTallyReader` | `home`, `result`, `winner-ranking`, `value-method-wins`, `result-auctions`의 배선 |
 
-- 첫 행의 기능은 서로 상관없이 옮길 수 있다. `analysis`가 floor-line과 함께 쓰는 `analysis-axes`는 floor-line을 어떻게 할지 정할 때까지 옛 자리에 둔다.
+- **`account-sql.ts`를 먼저 `platform/database/`로 옮긴다.** 모듈 사이 내부 import 41건 가운데 27건이 이 파일을 가리킨다. 행 값과 driver 오류를 읽는 도우미라
+  결정 4에 따라 platform의 것이다. 옛 위반 목록은 파일 경로로 적으므로, 이 import를 가진 파일은 그대로 옮겨도 새 위반이 된다. `award-points`, `area-market`,
+  `operator-business-area`, `value-check`가 여기에 걸린다.
+- **다른 모듈과 함께 쓰는 자리가 둘에 더 있다.** `operator-business-area`는 `account/operator-task.module.ts`가 이 기능의 use case를 import하고 이 기능의
+  adapter가 `account`의 `registered-business-queries.ts`를 import하므로 `account`를 옮길 때 함께 옮긴다. `area-market`은 `operations`가 쓰는
+  `SIDO_SHAPE_SCHEME`을 먼저 떼어 낸다. `operations`는 `eligibility-area-sql.ts`와 `organization-label-sql.ts`도 import하므로 이 둘을 옮기는 PR이 자리를 함께
+  정한다.
+- 첫 행의 나머지 기능은 서로 상관없이 옮길 수 있다. `analysis`가 floor-line과 함께 쓰는 `analysis-axes`는 floor-line을 어떻게 할지 정할 때까지 옛 자리에 둔다.
 - 기동 때 구간 집계를 미리 읽는 `WarmSegmentParticipation`은 `DecideFirmValueModels`와 같은 `SEGMENT_MARKET_READER`(캐시)를 써야 하므로 그 reader를 등록하는
   `shared` 모듈에 함께 둔다. 값 계산 안의 순환도 이때 푼다.
 - `bid-board`와 `operator-firm`은 자기만 쓰는 port에 e2e 대역이 있어 결정 3의 대역 목록이 먼저 필요하다.

@@ -21,7 +21,8 @@ import { ARRIVING_RESULTS, NOTICE_SOURCE, RESULT_SOURCE, arrivedBy } from './nat
 
 const SLOW_MILLISECONDS = 1_800;
 const NOTICE_BUILD = 7_001;
-const RESULT_BUILD = 9_001;
+/** 새 홈의 내 칸이 센 build와 같다(`home/responses.ts`). 다르면 홈이 열리자마자 내 칸을 다시 읽는다. */
+const RESULT_BUILD = 40;
 /** 상황마다 화면이 반영한 마지막 수집 시각이다. */
 const THROUGH: Partial<Record<NationalScene, string>> = {
   late: '2026-12-23T01:30:00Z',

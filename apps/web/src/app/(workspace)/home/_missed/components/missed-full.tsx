@@ -15,7 +15,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { useMethods, usePrepareMethod } from '../hooks/use-methods';
 import { figuresOf, methodRows, pairBars } from '../utils/present-methods';
 import { AuctionsSheet } from './auctions-sheet';
-import { MethodTable } from './method-table';
+import { MethodTable, MethodTableSkeleton } from './method-table';
 import { MissedTotal } from './missed-total';
 import { PairBars } from './pair-bars';
 
@@ -32,7 +32,7 @@ export default function MissedFull({ wins }: { readonly wins: ReplayWins }) {
           <TileSide description={<HowCounted />}>
             <MissedTotal figures={wins.figures} />
             <PairBars bars={pairBars(wins.months)} method={method} />
-            <Skeleton className='h-60 shrink bg-tile-track' />
+            <MethodTableSkeleton figures={wins.figures} />
           </TileSide>
           <TileSheet title={<Skeleton className='h-7 w-40' />}>
             <Skeleton className='h-80 w-full' />

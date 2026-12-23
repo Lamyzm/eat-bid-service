@@ -2,7 +2,11 @@
  * @module 책임: `놓쳤지만 eatbid면 낙찰` 칸의 갈래와 달마다 막대, 값 방식 표의 줄(이름·설명·숫자)을 정한다. 방식마다 값이 있던 공고가 달라 줄마다 견준
  * 공고 수를 함께 낸다. `eatbid 추천`은 달마다 고른 방식의 값이라 기본 칸과 같은 숫자다.
  */
-import type { MyValueMethodWinsV1Response, ValueMethod } from '@eatbid/contracts/api/v1/me';
+import {
+  VALUE_METHODS,
+  type MyValueMethodWinsV1Response,
+  type ValueMethod
+} from '@eatbid/contracts/api/v1/me';
 import type { MyHomeReplayFiguresWire, MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { formatCount, formatEokWon } from '@/shared/lib/number-format';
@@ -87,20 +91,28 @@ export function figuresOf(
   return row;
 }
 
+function actualRow(figures: ReplayFigures): MethodRow {
+  return {
+    name: '내가 넣은 값',
+    note: '실제 결과',
+    method: null,
+    won: formatCount(figures.won),
+    wonMissed: null,
+    amount: formatEokWon(figures.wonAmount.amount),
+    compared: formatCount(figures.compared)
+  };
+}
+
 export function methodRows(response: MyValueMethodWinsV1Response): readonly MethodRow[] {
-  const actual = figuresOf(response, 'selected').figures;
   return [
-    {
-      name: '내가 넣은 값',
-      note: '실제 결과',
-      method: null,
-      won: formatCount(actual.won),
-      wonMissed: null,
-      amount: formatEokWon(actual.wonAmount.amount),
-      compared: formatCount(actual.compared)
-    },
+    actualRow(figuresOf(response, 'selected').figures),
     ...response.methods.map((entry) => methodRow(entry.method, entry.figures))
   ];
+}
+
+/** 방식 표를 읽는 동안 자리만 잡는 줄이다. 화면에 보이지 않으며, 줄 수와 글 길이가 다 읽은 표와 같아 위의 막대가 움직이지 않는다. */
+export function placeholderRows(figures: ReplayFigures): readonly MethodRow[] {
+  return [actualRow(figures), ...VALUE_METHODS.map((method) => methodRow(method, figures))];
 }
 
 export interface PairBar {

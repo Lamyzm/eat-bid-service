@@ -6,9 +6,10 @@ import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import type { MethodRow } from '../utils/present-methods';
+import { placeholderRows, type MethodRow, type ReplayFigures } from '../utils/present-methods';
 import './missed.css';
 
 const HEAD =
@@ -63,6 +64,25 @@ export function MethodTable({
           ))}
         </TableBody>
       </Table>
+    </div>
+  );
+}
+
+const ignore = () => undefined;
+
+/** 읽는 동안의 표다. 다 읽은 표와 같은 표를 보이지 않게 그려 높이가 어느 창에서나 같다. */
+export function MethodTableSkeleton({ figures }: { readonly figures: ReplayFigures }) {
+  return (
+    <div inert className='relative shrink-0'>
+      <div className='invisible'>
+        <MethodTable
+          rows={placeholderRows(figures)}
+          picked='selected'
+          onPick={ignore}
+          onIntent={ignore}
+        />
+      </div>
+      <Skeleton className='absolute inset-0 bg-tile-track' />
     </div>
   );
 }

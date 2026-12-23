@@ -1,0 +1,309 @@
+/**
+ * @module 책임: 새 홈의 전국 칸 둘(`오늘 전국 개찰`·`오늘 올라온 공고`, #1182)을 실제 브라우저에서 열어, 숫자가 원천 줄과 맞는지와 거르기·새 줄이 붙는
+ * 모습·수집 늦음·빈 상황을 확인한다. 여닫기와 창 열한 가지는 여섯 칸을 함께 보는 `home-screen.spec.ts`가 본다.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+import { intakeTodayRecentRows } from '@eatbid/contracts/api/v1/intake';
+
+import { NATIONAL_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national';
+import {
+  documentHeight,
+  frame,
+  homeReady,
+  lookAgain,
+  openHome,
+  settled,
+  sheet,
+  tileBoxes,
+  toggle,
+  watchShifts
+} from './support/home/home-page';
+import { NOTICE_SOURCE, RESULT_SOURCE } from './support/national/source';
+import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
+
+const items = (count: number) => `${count.toLocaleString('ko-KR')}건`;
+const inSido =
+  (label: string) =>
+  ({ region }: { readonly region: { readonly sido: { readonly label: string | null } | null } }) =>
+    region.sido?.label === label;
+/** 응답을 만든 함수를 부르지 않고 품목 글을 직접 쪼개 센다. */
+const hasItem =
+  (name: string) =>
+  ({ itemLabel }: { readonly itemLabel?: string | null }) =>
+    (itemLabel ?? '').split(' , ').includes(name);
+
+const rows = (page: Page) => sheet(page).locator('[data-slot="feed-row"]');
+const title = (page: Page) => sheet(page).getByRole('heading');
+const mapOf = (page: Page) => frame(page, 'openings').getByRole('group', { name: '지역 고르기' });
+
+/** 이 뒤로 나간 수집 읽기의 주소를 모은다. */
+function watchIntakeReads(page: Page): readonly string[] {
+  const seen: string[] = [];
+  page.on('request', (request) => {
+    const { pathname, search } = new URL(request.url());
+    if (pathname.startsWith('/api/v1/intake/')) seen.push(pathname.split('/').at(-1) + search);
+  });
+  return seen;
+}
+
+test.use({ viewport: { width: 1366, height: 633 } });
+
+test.describe('오늘 전국 개찰', () => {
+  test('칸의 건수와 시도별 수가 개찰 원천과 같고, 펼친 지도의 시도마다 건수를 읽어 준다', async ({
+    page
+  }) => {
+    const total = NATIONAL_SIDOS.reduce((sum, { count }) => sum + count, 0);
+    await openHome(page);
+    const tile = frame(page, 'openings');
+    await expect(tile.locator('[data-slot="tile-number"]')).toHaveText(items(total));
+    for (const { sido, count } of NATIONAL_SIDOS.slice(0, 5))
+      await expect(tile.locator('[data-slot="openings-top"]')).toContainText(
+        `${sido.label}${count}`
+      );
+    await toggle(page, 'openings').click();
+    await homeReady(page);
+    await expect(tile).toContainText('학교가 있는 공고지역으로 셌어요');
+    for (const { sido, count } of NATIONAL_SIDOS)
+      await expect(
+        tile.getByRole('button', { name: `${sido.label} ${items(count)}`, exact: true })
+      ).toHaveCount(1);
+  });
+
+  test('지도에서 시도를 누르면 그 지역 결과만 나오고, 다시 누르면 전국으로 돌아온다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=openings' });
+    await expect(title(page)).toHaveText('방금 나온 결과');
+    await expect(rows(page)).toHaveCount(intakeTodayRecentRows);
+    const seoul = mapOf(page).getByRole('button', { name: /^서울 / });
+    await seoul.focus();
+    await page.keyboard.press('Enter');
+    const count = RESULT_SOURCE.filter(inSido('서울')).length;
+    await expect(title(page)).toHaveText(`서울에서 나온 결과 ${items(count)}`);
+    await expect(rows(page)).toHaveCount(Math.min(count, intakeTodayRecentRows));
+    await expect(rows(page).filter({ hasNotText: '서울' })).toHaveCount(0);
+    await seoul.press('Enter');
+    await expect(title(page)).toHaveText('방금 나온 결과');
+  });
+
+  test('결과 한 줄이 학교·낙찰률·개찰 시각·시도·참여 업체 수·낙찰 업체를 원천대로 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=openings' });
+    const latest = RESULT_SOURCE[0]!;
+    const first = rows(page).first();
+    for (const text of [
+      latest.organization!.label!,
+      `${Number(latest.awardedBidRate!.value).toFixed(3)}%`,
+      latest.region.sido!.label!,
+      `참여 ${latest.listCount}곳`,
+      latest.winner!.label!.replace('주식회사 ', '')
+    ])
+      await expect(first).toContainText(text);
+    await expect(first).toContainText(/\d{2}:\d{2}/);
+    await expect(first.getByRole('link').first()).toHaveAttribute(
+      'href',
+      new RegExp(`/auctions/${latest.auctionAttemptId}`)
+    );
+    await expect(sheet(page).getByRole('link', { name: '지난 30일 낙찰' })).toHaveAttribute(
+      'href',
+      '/results/others'
+    );
+  });
+});
+
+test.describe('오늘 올라온 공고', () => {
+  test('품목 건수가 원천과 같고, 품목·지역·학교 이름을 함께 걸면 셋을 모두 지난 공고만 남는다', async ({
+    page
+  }) => {
+    await openHome(page);
+    const tile = frame(page, 'notices');
+    await expect(tile.locator('[data-slot="tile-number"]')).toHaveText(items(NOTICE_SOURCE.length));
+    await toggle(page, 'notices').click();
+    await homeReady(page);
+    await expect(title(page)).toHaveText(`최근 공고 ${items(NOTICE_SOURCE.length)}`);
+
+    const fish = NOTICE_SOURCE.filter(hasItem('수산물'));
+    const picker = tile.getByRole('group', { name: '품목 고르기' });
+    await picker.getByRole('button', { name: `수산물 ${items(fish.length)}` }).click();
+    await expect(title(page)).toHaveText(`수산물 공고 ${items(fish.length)}`);
+
+    const fishInGyeonggi = fish.filter(inSido('경기'));
+    await sheet(page).getByRole('combobox', { name: '지역' }).click();
+    await page.getByRole('option', { name: '경기' }).click();
+    await expect(title(page)).toHaveText(`수산물 공고 ${items(fishInGyeonggi.length)}`);
+
+    const found = fishInGyeonggi.filter(({ organization }) =>
+      organization?.label?.includes('초등학교')
+    );
+    await sheet(page).getByRole('searchbox', { name: '학교 이름' }).fill('초등학교');
+    await expect(title(page)).toHaveText(`수산물 공고 ${items(found.length)}`);
+    await expect(rows(page)).toHaveCount(Math.min(found.length, intakeTodayRecentRows));
+
+    await picker.getByRole('button', { name: /^수산물/ }).click();
+    await expect(title(page)).toHaveText(/^최근 공고/);
+    await sheet(page).getByRole('searchbox', { name: '학교 이름' }).fill('없는 학교');
+    await expect(sheet(page)).toContainText('조건에 맞는 공고가 없어요');
+  });
+
+  test('공고를 누르면 공고 상세로 간다', async ({ page }) => {
+    await openHome(page, { search: '?open=notices' });
+    const latest = NOTICE_SOURCE[0]!;
+    await expect(rows(page).first()).toContainText(latest.organization!.label!);
+    await rows(page).first().getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`/auctions/${latest.auctionAttemptId}`));
+  });
+});
+
+test.describe('새 줄이 들어올 때', () => {
+  test('목록을 내려 읽는 중이면 보던 줄이 그대로 있고, 단추를 누르면 새 결과가 맨 위에 보인다', async ({
+    page
+  }) => {
+    await openHome(page, {
+      account: `3-usual-live-${crypto.randomUUID().slice(0, 8)}`,
+      search: '?open=openings'
+    });
+    const scroller = sheet(page).locator('[data-slot="tile-sheet-scroll"]');
+    await expect(rows(page).first()).toBeVisible();
+    await scroller.evaluate((node) => node.scrollTo({ top: 400 }));
+    await settled(page);
+    const seen = () =>
+      scroller.evaluate((node) => {
+        const { top } = node.getBoundingClientRect();
+        const row = [...node.querySelectorAll('[data-slot="feed-row"]')].find(
+          (each) => each.getBoundingClientRect().top >= top
+        )!;
+        return [row.textContent, Math.round(row.getBoundingClientRect().top - top)];
+      });
+    const before = await seen();
+    const height = await documentHeight(page);
+    const boxes = await tileBoxes(page);
+    const shifts = await watchShifts(page);
+    await lookAgain(page);
+    const waiting = sheet(page).getByRole('button', { name: /새 결과 \d+건/ });
+    await expect(waiting).toBeVisible();
+    expect(await seen()).toEqual(before);
+    expect(await documentHeight(page)).toBe(height);
+    expect(await tileBoxes(page)).toEqual(boxes);
+    expect(await shifts()).toBe(0);
+
+    await waiting.click();
+    await expect(waiting).toHaveCount(0);
+    await expect.poll(() => scroller.evaluate((node) => node.scrollTop)).toBe(0);
+    expect(await documentHeight(page)).toBe(height);
+  });
+
+  test('표지의 build가 그대로면 표지만 다시 읽고, 달라지면 그 갈래의 읽기만 한 번 다시 부른다', async ({
+    page
+  }) => {
+    let noticeBuild: string | null = null;
+    await page.route('**/api/v1/intake/status*', async (route) => {
+      const response = await route.fetch();
+      const status = await response.json();
+      if (noticeBuild !== null) status.visible.openAuctionBuildId = noticeBuild;
+      await route.fulfill({ response, json: status });
+    });
+    const first = page.waitForResponse('**/api/v1/intake/status*');
+    await openHome(page);
+    await first;
+    const reads = watchIntakeReads(page);
+
+    const again = page.waitForResponse('**/api/v1/intake/status*');
+    await lookAgain(page);
+    await again;
+    await settled(page);
+    expect(reads).toEqual(['status?include=visible-through']);
+
+    noticeBuild = '7002';
+    const noticesRead = page.waitForResponse('**/api/v1/intake/today?kind=notices*');
+    await lookAgain(page);
+    await noticesRead;
+    await settled(page);
+    const later = reads.slice(1).filter((read) => !read.startsWith('status'));
+    expect(later).toHaveLength(1);
+    expect(later[0]).toContain('kind=notices');
+  });
+
+  test('접힌 칸은 펼친 자료를 읽지 않고, 펼치면 그때 한 번 읽는다', async ({ page }) => {
+    const reads = watchIntakeReads(page);
+    await openHome(page);
+    expect(reads.filter((read) => /item-counts|kind=results/.test(read))).toEqual([]);
+    await toggle(page, 'openings').click();
+    await homeReady(page);
+    expect(reads.filter((read) => read.includes('kind=results'))).toHaveLength(1);
+    expect(reads.filter((read) => read.includes('item-counts'))).toEqual([]);
+  });
+});
+
+test.describe('수집 늦음과 빈 상황', () => {
+  test('수집이 늦으면 머리와 자료 판이 어느 시각까지 반영했는지 말하고 숫자는 그대로 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { account: '3-usual-late', search: '?open=openings' });
+    await expect(page.locator('[data-slot="late-mark"]')).toHaveText('수집 늦음10:30까지 반영');
+    await expect(sheet(page)).toContainText('수집이 늦어 10:30 뒤 결과는 아직 없어요');
+    await expect(rows(page)).toHaveCount(intakeTodayRecentRows);
+    await openHome(page);
+    await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
+  });
+
+  test('쉬는 날에는 다음 개찰일의 건수와 새 공고가 없는 까닭을 말한다', async ({ page }) => {
+    await openHome(page, { account: '3-tomorrow' });
+    await expect(frame(page, 'openings')).toContainText('내일 전국 개찰');
+    await expect(frame(page, 'notices')).toContainText('0건');
+    await expect(frame(page, 'notices')).toContainText('지난 금요일 뒤로 새 공고가 없어요');
+    await toggle(page, 'openings').click();
+    await homeReady(page);
+    await expect(title(page)).toHaveText('지역별 공고 수');
+    await expect(sheet(page).getByRole('listitem')).toHaveCount(NATIONAL_SIDOS.length);
+  });
+
+  for (const [account, who] of [
+    ['0', '등록한 사업장이 없는 계정'],
+    ['3-zero', '넣은 기록이 없는 계정']
+  ] as const)
+    test(`${who}에서도 두 칸이 전국 값을 보이고 1위 칸은 오늘 전국 1위를 보인다`, async ({
+      page
+    }) => {
+      await openHome(page, { account });
+      await expect(frame(page, 'openings')).toContainText('3,567건');
+      await expect(frame(page, 'notices')).toContainText(items(NOTICE_SOURCE.length));
+      const wins = new Map<string, number>();
+      for (const { winner } of RESULT_SOURCE)
+        if (winner !== null)
+          wins.set(winner.supplierPartyId, (wins.get(winner.supplierPartyId) ?? 0) + 1);
+      await expect(frame(page, 'rank')).toContainText('오늘 전국 낙찰 1위');
+      await expect(frame(page, 'rank')).toContainText(
+        `나온 결과 ${items(RESULT_SOURCE.length)}에서 ${items(Math.max(...wins.values()))}`
+      );
+    });
+
+  test('전국 읽기가 끊기면 두 칸만 다시 시도를 내고 내 칸은 그대로 선다', async ({ page }) => {
+    await openHome(page, { account: '3-usual-cut' });
+    for (const id of ['openings', 'notices'] as const)
+      await expect(frame(page, id).getByRole('button', { name: '다시 시도' })).toBeVisible({
+        timeout: 15_000
+      });
+    await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(2);
+    await expect(frame(page, 'rank')).toContainText('가나푸드');
+  });
+
+  for (const [account, open] of [
+    ['3-usual-late', 'openings'],
+    ['3-usual-stalled', 'notices'],
+    ['3-tomorrow', 'openings'],
+    ['3-zero-blank', ''],
+    ['0', '']
+  ] as const)
+    test(`${account} 계정의 ${open === '' ? '닫힌 판' : `${open} 펼침`}이 창 열한 가지에서 넘치거나 잘리지 않는다`, async ({
+      page
+    }) => {
+      await openHome(page, { account, search: open === '' ? '' : `?open=${open}` });
+      for (const size of WINDOW_SIZES) {
+        await page.setViewportSize(size);
+        await settled(page);
+        await expectWindowFit(page, `${size.width}×${size.height}`);
+      }
+    });
+});
