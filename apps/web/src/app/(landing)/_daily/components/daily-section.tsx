@@ -235,7 +235,8 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
             <br />
             AI 추천 값으로 넣어 보세요
           </h2>
-          <p>신청하면 담당자가 확인한 뒤 이용권을 드려요.</p>
+          {/* 로그인한 사람의 단추는 신청이 아니라 `내 홈으로`라서 신청 안내를 그리지 않는다. 빈 높이는 `landing.css`가 단추 위 여백으로 메운다(#1269). */}
+          {visitor === 'guest' ? <p>신청하면 담당자가 확인한 뒤 이용권을 드려요.</p> : null}
           <LandingEntryLink visitor={visitor} className='btn p' />
         </div>
       </div>

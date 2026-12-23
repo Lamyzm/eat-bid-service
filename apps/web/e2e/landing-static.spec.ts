@@ -1,6 +1,6 @@
 /**
  * @module 책임: 루트의 랜딩 두 벌(처음 온 사람·로그인한 사람)이 프로덕션 build에서 미리 만든 정적 화면으로 나가고, 첫 화면에서 단추가 바뀌거나
- * 밀리지 않으며, 세션 토큰이 응답에 실리지 않고, 로그아웃한 뒤에는 옛 단추가 남지 않는지 검사한다(#1269). dev는 요청마다 화면을 다시 만들어 이 판정에 뜻이 없다.
+ * 밀리지 않으며, 세션 토큰이 응답에 실리지 않고, 끝 구역의 신청 안내가 빠져도 자리가 같으며, 로그아웃한 뒤에는 옛 단추가 남지 않는지 검사한다(#1269). dev는 요청마다 화면을 다시 만들어 이 판정에 뜻이 없다.
  */
 import { expect, test } from '@playwright/test';
 
@@ -76,6 +76,43 @@ for (const visitor of VISITORS) {
     });
   });
 }
+
+test('끝 구역의 신청 안내는 처음 온 사람에게만 있고, 없어도 제목과 단추의 자리와 화면 길이가 같다', async ({
+  browser
+}) => {
+  const places: Record<string, unknown>[] = [];
+  for (const visitor of VISITORS) {
+    const context = await browser.newContext({
+      storageState: { cookies: [...visitor.storageState.cookies], origins: [] }
+    });
+    const page = await context.newPage();
+    const measured: Record<string, unknown> = {};
+    for (const width of [1366, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      const end = page.locator('#end');
+      await expect(end.locator('p')).toHaveText(
+        visitor.entry === '이용 신청하기' ? ['신청하면 담당자가 확인한 뒤 이용권을 드려요.'] : []
+      );
+      measured[width] = await end.evaluate((element) => {
+        const top = (selector: string) =>
+          Math.round(
+            element.querySelector(selector)!.getBoundingClientRect().top -
+              element.getBoundingClientRect().top
+          );
+        return {
+          title: top('h2'),
+          entry: top('a'),
+          page: document.documentElement.scrollHeight
+        };
+      });
+    }
+    places.push(measured);
+    await context.close();
+  }
+  expect(places[1]).toEqual(places[0]);
+});
 
 test('화면 전환으로 랜딩을 받을 때 세션 토큰이 응답 머리와 본문에 실리지 않는다', async ({
   request

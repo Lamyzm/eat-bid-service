@@ -139,6 +139,8 @@ test('로그인한 사람도 루트에서 랜딩을 보고 시작 단추는 첫 
   const html = await (await context.request.get('/')).text();
   expect(html).toContain('>내 홈으로</a>');
   expect(html).not.toContain('>이용 신청하기</a>');
+  // 신청할 일이 없는 사람에게 신청 안내를 읽어 주지 않는다. 가리는 것이 아니라 HTML에 없어야 한다.
+  expect(html).not.toContain('신청하면 담당자가 확인한 뒤');
 
   const landing = await page.goto('/');
   expect(landing?.status()).toBe(200);
