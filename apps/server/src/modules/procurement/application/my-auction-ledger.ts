@@ -136,8 +136,14 @@ export async function selectMyLedgerBusinesses(
   return pickMyLedgerBusinesses(registered, businessIds);
 }
 
-/** 고른 사업장을 등록 목록에서 고른다. 목록 밖 id가 하나라도 있으면 403이다. */
-export function pickMyLedgerBusinesses(registered: readonly MyLedgerBusiness[], businessIds: readonly bigint[] | null): readonly MyLedgerBusiness[] {
+/**
+ * 고른 사업장을 등록 목록에서 고른다. 목록 밖 id가 하나라도 있으면 403이다. 장부·지역·넣을 공고 값이 같은 소유 규칙을 쓰도록 등록 id만 보는
+ * 꼴로 둔다 — 보안 규칙이 두 벌이면 한쪽만 바뀐다.
+ */
+export function pickMyLedgerBusinesses<Business extends { readonly registeredBusinessId: bigint }>(
+  registered: readonly Business[],
+  businessIds: readonly bigint[] | null,
+): readonly Business[] {
   if (businessIds === null) return registered;
   const owned = new Set(registered.map((business) => business.registeredBusinessId));
   if (businessIds.some((id) => !owned.has(id))) throw new RegisteredBusinessForbidden();

@@ -118,7 +118,7 @@ export async function firmCellRows(input: {
 }
 
 /** 전국 규칙 칸에 첫 품목 까닭을 붙인다. 전국 규칙 칸이 없으면 품목 이력을 읽지 않는다 — 대부분은 업체 값을 받아 이 읽기가 필요 없다. */
-async function withFirstItems<Entry extends FirmCellRecord>(
+export async function withFirstItems<Entry extends FirmCellRecord>(
   base: readonly { readonly auctionAttemptId: bigint; readonly cells: readonly Entry[] }[],
   itemHistory: BidBoardItemHistoryReader,
   asOf: Temporal.Instant,

@@ -9,7 +9,16 @@ import { instantTextSchema } from "../../../atoms/instant";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
 import { maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
-import { closesWithinHoursSchema, MAX_OPEN_AUCTION_LIMIT, searchTextSchema } from "./list-open-auctions.query";
+import {
+  announcementChangeKindFilterSchema,
+  closesHourSchema,
+  closesWithinHoursSchema,
+  eligibilityUnknownFilterSchema,
+  MAX_OPEN_AUCTION_LIMIT,
+  openAuctionFloorRateFilterSchema,
+  searchMatchSchema,
+  searchTextSchema,
+} from "./list-open-auctions.query";
 import { openAuctionRowSchema } from "./open-auction.resource";
 
 /**
@@ -51,6 +60,12 @@ export const openAuctionListMetaSchema = z.strictObject({
   baseAmountMax: canonicalMoneyAmountSchema.nullable(),
   // 기관 필터를 건 요청에만 싣는다(#933). 늘 실으면 배포 중 옛 web이 모르는 key로 응답을 통째로 거부한다.
   organization: positiveBigintTextSchema.optional(),
+  // 넣을 공고 펼침판의 거름(#1246)은 보낸 요청에만 되돌려 싣는다. 늘 실으면 옛 web이 모르는 key로 응답을 거부한다.
+  floorRate: openAuctionFloorRateFilterSchema.optional(),
+  changeKind: announcementChangeKindFilterSchema.optional(),
+  closesHour: closesHourSchema.optional(),
+  eligibilityUnknown: eligibilityUnknownFilterSchema.optional(),
+  qMatch: searchMatchSchema.optional(),
   openAuctionSnapshotBuild: martBuildLineageSchema,
   orgRoundSummaryBuild: martBuildLineageSchema,
 }).meta({ id: "OpenAuctionListMeta" });

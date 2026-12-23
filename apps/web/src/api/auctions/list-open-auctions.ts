@@ -29,6 +29,14 @@ export type OpenAuctionListInput = {
   readonly limit?: number;
   /** 구매기관 id 하나다. 학교 상세의 지금 열린 공고가 그 학교 공고만 받는다(#933). */
   readonly organization?: string;
+  /** 넣을 공고 펼침판의 opt-in 거름이다(#1246). 하한율·게시 종류·마감 시(`closesOn`과 함께)·지역 모름 빼기·낱말 찾기(`q`와 함께). */
+  readonly floorRate?: '90' | '88';
+  readonly changeKind?: 'rebid' | 'amended';
+  readonly closesHour?: number;
+  readonly eligibilityUnknown?: 'exclude';
+  readonly qMatch?: 'words';
+  /** 줄에 덧붙일 칸이다. `opens-at`은 개찰 예정 시각이다. */
+  readonly include?: readonly 'opens-at'[];
 };
 
 export async function listOpenAuctionsWith(
@@ -51,7 +59,13 @@ export async function listOpenAuctionsWith(
     baseAmountMax: input.baseAmountMax,
     cursor: input.cursor,
     limit: input.limit,
-    organization: input.organization
+    organization: input.organization,
+    floorRate: input.floorRate,
+    changeKind: input.changeKind,
+    closesHour: input.closesHour,
+    eligibilityUnknown: input.eligibilityUnknown,
+    qMatch: input.qMatch,
+    include: input.include
   });
   try {
     return await request({
