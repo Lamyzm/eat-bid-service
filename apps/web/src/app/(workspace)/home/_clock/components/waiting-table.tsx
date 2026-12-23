@@ -1,4 +1,7 @@
-/** @module 책임: 개찰을 기다리는 공고를 사업장마다 한 열로 세운 표다. 네 곳까지 이 꼴이고, 더 많으면 `waiting-list.tsx`가 맡는다. */
+/**
+ * @module 책임: 개찰을 기다리는 공고를 사업장마다 한 열로 세운 표다. 개찰 시각이 여럿이어도 표는 하나라 열 머리를 되풀이하지 않는다. 네 곳까지 이 꼴이고, 더 많으면
+ * `waiting-list.tsx`가 맡는다.
+ */
 'use client';
 
 import { formatValuePercent } from '@/shared/lib/number-format';
@@ -8,14 +11,17 @@ import { NoticeName } from '@/app/(workspace)/home/_components/notice-name';
 import { SheetTable } from '@/app/(workspace)/home/_components/sheet-table';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { WaitingNotice } from '@/app/(workspace)/home/_utils/notices';
-import { waitingDetail } from '../utils/hour-sheet';
+import { waitingDetail, type TimeGroup } from '../utils/opening-list';
+import { TimeLabel } from './time-section';
 
 export function WaitingTable({
-  notices,
-  columns
+  groups,
+  columns,
+  hour
 }: {
-  readonly notices: readonly WaitingNotice[];
+  readonly groups: readonly TimeGroup<WaitingNotice>[];
   readonly columns: readonly string[];
+  readonly hour: number;
 }) {
   const { businesses, nameOf } = useHomeBusinesses();
   const single = businesses.length === 1;
@@ -48,33 +54,45 @@ export function WaitingTable({
           </TableRow>
         )}
       </TableHeader>
-      <TableBody>
-        {notices.map((notice) => (
-          <TableRow key={notice.auctionId}>
-            <TableHead scope='row' className='h-auto w-full max-w-0 py-2.75 first:pl-2.5'>
-              <NoticeName auctionId={notice.auctionId} organization={notice.organization} />
-              <span className='block truncate text-label font-medium text-ink-3'>
-                {waitingDetail(notice)}
-              </span>
+      {groups.map((group) => (
+        <TableBody key={group.time} data-opening-hour={group.hour}>
+          <TableRow variant='group'>
+            <TableHead
+              scope='rowgroup'
+              colSpan={columns.length + 1}
+              aria-current={group.hour === hour ? 'true' : undefined}
+              className='h-auto border-b-0 pt-3.5 first:pl-2.5'
+            >
+              <TimeLabel group={group} picked={group.hour === hour} />
             </TableHead>
-            {columns.map((businessId) => {
-              const rate = notice.bids.find((bid) => bid.businessId === businessId)?.rate ?? null;
-              return (
-                <TableCell
-                  key={businessId}
-                  className='h-auto text-control font-bold text-brand-strong sm:text-subhead'
-                >
-                  {rate === null ? (
-                    <span className='font-normal text-ink-3'>–</span>
-                  ) : (
-                    formatValuePercent(rate)
-                  )}
-                </TableCell>
-              );
-            })}
           </TableRow>
-        ))}
-      </TableBody>
+          {group.notices.map((notice) => (
+            <TableRow key={notice.auctionId}>
+              <TableHead scope='row' className='h-auto w-full max-w-0 py-2.75 first:pl-2.5'>
+                <NoticeName auctionId={notice.auctionId} organization={notice.organization} />
+                <span className='block truncate text-label font-medium text-ink-3'>
+                  {waitingDetail(notice)}
+                </span>
+              </TableHead>
+              {columns.map((businessId) => {
+                const rate = notice.bids.find((bid) => bid.businessId === businessId)?.rate ?? null;
+                return (
+                  <TableCell
+                    key={businessId}
+                    className='h-auto text-control font-bold text-brand-strong sm:text-subhead'
+                  >
+                    {rate === null ? (
+                      <span className='font-normal text-ink-3'>–</span>
+                    ) : (
+                      formatValuePercent(rate)
+                    )}
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableBody>
+      ))}
     </SheetTable>
   );
 }

@@ -37,6 +37,10 @@ const calendarDay = (page: Page, day: string) =>
     name: new RegExp(`^${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 `)
   });
 
+/** 하루치 목록에서 개찰 시각마다의 묶음이다. */
+const openingHours = (page: Page, hour?: number) =>
+  sheet(page).locator(hour === undefined ? '[data-opening-hour]' : `[data-opening-hour="${hour}"]`);
+
 /** 새 결과인 공고 옆의 점이다. 읽기 도구에는 `새 결과`로 읽힌다. */
 const newMarks = (page: Page) => sheet(page).getByText('새 결과', { exact: true });
 
@@ -194,14 +198,37 @@ test.describe('보는 동안 들어온 결과', () => {
 });
 
 test.describe('펼친 칸 안에서 하는 일', () => {
-  test('시계의 시각을 누르면 그 시간대 공고가 나온다', async ({ page }) => {
+  for (const businesses of [10, 3]) {
+    test(`사업장 ${businesses}곳 계정의 시계를 펼치면 오늘 내 공고가 시각 순서로 모두 있고, 다음 개찰이 보이는 데서 시작한다`, async ({
+      page
+    }) => {
+      const { total, nextHour } = recountToday(sourceOf(businesses));
+      await openHome(page, { account: `${businesses}-usual`, search: '?open=clock' });
+      await expect(sheet(page).getByRole('heading', { level: 3 })).toHaveText(
+        `다음 개찰 ${nextHour}:00`
+      );
+      const heads = await openingHours(page).evaluateAll((all) =>
+        all.map((each) => /^(\d\d:\d\d) (\d+)건/.exec(each.textContent ?? '')?.slice(1) ?? [])
+      );
+      const times = heads.map(([time]) => time);
+      expect(times).toEqual(times.toSorted());
+      expect(heads.reduce((sum, [, count]) => sum + Number(count), 0)).toBe(total);
+      await expect(openingHours(page, nextHour)).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  test('시계의 시각을 누르면 목록이 그 시각 공고로 이동한다', async ({ page }) => {
     const at = recountToday(sourceOf(10)).at;
     await openHome(page, { search: '?open=clock' });
-    await page.getByRole('button', { name: `11시 ${at(11)}건, 결과 대기` }).click();
-    await expect(sheet(page).getByRole('heading')).toHaveText(`11:00 개찰 ${at(11)}건`);
-    await page.getByRole('button', { name: `9시 ${at(9)}건, 결과 나옴` }).focus();
+    await expect(openingHours(page, 9)).not.toBeInViewport();
+    const nine = page.getByRole('button', { name: `9시 ${at(9)}건, 결과 나옴` });
+    await nine.click();
+    await expect(nine).toHaveAttribute('aria-pressed', 'true');
+    await expect(openingHours(page, 9)).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: `15시 ${at(15)}건, 개찰 전` }).focus();
     await page.keyboard.press('Enter');
-    await expect(sheet(page).getByRole('heading')).toHaveText(`09:00 개찰 ${at(9)}건`);
+    await expect(openingHours(page, 15)).toBeInViewport({ ratio: 1 });
+    await expect(openingHours(page, 9)).not.toBeInViewport();
   });
 
   test('이번 달 칸에서 지난달로 넘기고 하루를 누르면 그날 공고가 달력의 건수만큼 나온다', async ({

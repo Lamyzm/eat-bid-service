@@ -1,0 +1,106 @@
+/**
+ * @module 책임: 시계 펼침 오른쪽의 하루치 목록 — 머리 글, 개찰 시각마다 묶은 공고 — 를 만든다. 결과가 나온 공고와 기다리는 공고는 보일 것이 달라 나눠 담는다.
+ * 개찰 전 줄의 시각은 늘 지금 뒤라, 개찰한 묶음 다음에 기다리는 묶음을 이으면 하루가 시간순이다.
+ */
+import { compareInstants, kstDateTextOf } from '@/shared/lib/instant-clock';
+import { formatCount } from '@/shared/lib/number-format';
+
+import { relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
+import {
+  byResultThenTime,
+  openedNoticesOfHome,
+  waitingNoticesOfHome,
+  type OpenedNotice,
+  type WaitingNotice
+} from '@/app/(workspace)/home/_utils/notices';
+import { hourOf, nextOpening, type OpeningDay } from './opening-clock';
+
+/** 같은 시각에 개찰하는 공고다. 10:00과 10:30은 같은 `10시` 구슬에 들어가고 여기서 나뉜다. */
+export interface TimeGroup<Notice> {
+  readonly time: string;
+  /** 이 묶음이 들어간 구슬의 시간대다. */
+  readonly hour: number;
+  readonly notices: readonly Notice[];
+}
+
+/** 제목 아래의 글이다. 남은 시간은 초마다 바뀌므로 글이 아니라 개찰 시각으로 준다. */
+export type HeadNote =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'countdown'; readonly openedAt: string };
+
+export interface ListHead {
+  readonly title: string;
+  readonly note: HeadNote | null;
+}
+
+export interface OpeningList {
+  readonly head: ListHead;
+  readonly opened: readonly TimeGroup<OpenedNotice>[];
+  readonly waiting: readonly TimeGroup<WaitingNotice>[];
+}
+
+function byTime<Notice extends { readonly openedAt: string }>(
+  notices: readonly Notice[]
+): readonly TimeGroup<Notice>[] {
+  const times = [...new Set(notices.map((notice) => notice.openedAt))].toSorted(compareInstants);
+  return times.map((openedAt) => ({
+    time: timeText(openedAt),
+    hour: hourOf(openedAt),
+    notices: notices.filter((notice) => notice.openedAt === openedAt)
+  }));
+}
+
+function resultText({ auctionCount, resulted }: OpeningDay): string {
+  if (resulted === 0) return '개찰은 끝났고 결과를 기다리고 있어요';
+  if (resulted < auctionCount)
+    return `${formatCount(auctionCount)} 중 ${formatCount(resulted)} 결과가 나왔어요`;
+  return auctionCount === 1
+    ? '결과가 나왔어요'
+    : `${formatCount(auctionCount)} 모두 결과가 나왔어요`;
+}
+
+/** 보이는 날에 남은 개찰이 있으면 그 시각을, 없으면 결과가 얼마나 나왔는지를 제목으로 쓴다. */
+function listHead(openingDay: OpeningDay, now: number): ListHead {
+  const next = nextOpening(openingDay, now);
+  if (next === null) return { title: resultText(openingDay), note: null };
+  const today = kstDateTextOf(now);
+  const time = timeText(next.openedAt);
+  if (next.day === today)
+    return {
+      title: `다음 개찰 ${time}`,
+      note: { kind: 'countdown', openedAt: next.openedAt }
+    };
+  const later = `다음 개찰 ${relativeDay(next.day, today)} ${time}`;
+  return next.day === openingDay.day
+    ? { title: later, note: null }
+    : { title: resultText(openingDay), note: { kind: 'text', text: later } };
+}
+
+export function openingList(openingDay: OpeningDay, now: number): OpeningList {
+  return {
+    head: listHead(openingDay, now),
+    opened: byTime(openedNoticesOfHome(openingDay.rows).toSorted(byResultThenTime)),
+    waiting: byTime(waitingNoticesOfHome(openingDay.rows))
+  };
+}
+
+/** 넣은 값을 사업장마다 한 열로 세울 수 있는 사업장 수다. 넘으면 공고 아래에 이름과 값을 늘어놓는다. */
+const COLUMN_LIMIT = 4;
+
+/** 기다리는 공고에 넣은 사업장을 등록 차례로 낸다. 열로 세우기에 많으면 null이다. */
+export function waitingColumns(
+  notices: readonly WaitingNotice[],
+  order: readonly string[]
+): readonly string[] | null {
+  const entered = new Set(notices.flatMap((notice) => notice.bids.map((bid) => bid.businessId)));
+  if (entered.size > COLUMN_LIMIT) return null;
+  const known = order.filter((businessId) => entered.has(businessId));
+  return [...known, ...[...entered].filter((businessId) => !known.includes(businessId))];
+}
+
+/** 학교 아래의 한 줄이다: `육류, 55곳 참여`. 참여 수를 아직 못 봤으면 빼고, 품목을 모르면 지어내지 않는다. */
+export function waitingDetail({ itemLabel, bidderCount }: WaitingNotice): string {
+  // 원천은 품목 여럿을 `농산물 , 수산물`처럼 띄운 쉼표로 잇는다.
+  const item = itemLabel?.split(/\s*,\s*/u).join(', ') ?? '품목 미표시';
+  return bidderCount === null ? item : `${item}, ${formatCount(bidderCount, '곳')} 참여`;
+}

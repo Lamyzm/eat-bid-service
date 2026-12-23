@@ -102,7 +102,7 @@ export function clockFullTitle(view: ClockView, now: number, counted = true): st
   return counted ? `${subject} ${formatCount(auctionCount)}` : subject;
 }
 
-function hourOf(instant: string): number {
+export function hourOf(instant: string): number {
   return kstTimeOf(instantMilliseconds(instant)).hour;
 }
 
@@ -181,9 +181,9 @@ export function nextHour(openingDay: OpeningDay, now: number): number | null {
   return next !== null && next.day === openingDay.day ? hourOf(next.openedAt) : null;
 }
 
-/** 펼쳤을 때 바늘이 처음 가리킬 시간대다. 다음 개찰이 없으면 가장 늦은 시간대다. */
+/** 펼쳤을 때 바늘이 처음 가리킬 시간대다. 다음 개찰이 없으면 목록이 시작하는 첫 시간대다. */
 export function firstHour(openingDay: OpeningDay, now: number): number | null {
-  return nextHour(openingDay, now) ?? openingDay.hours.at(-1)?.hour ?? null;
+  return nextHour(openingDay, now) ?? openingDay.hours[0]?.hour ?? null;
 }
 
 /** 고리를 채울 지금 시각(시, 분은 소수)이다. 오늘이 아닌 날은 아직 하나도 지나지 않아 null이다. */

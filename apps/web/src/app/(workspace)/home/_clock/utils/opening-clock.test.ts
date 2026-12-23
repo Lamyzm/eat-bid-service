@@ -110,9 +110,9 @@ describe('시간대 구슬', () => {
     expect(dialHours(pending, NOW)[0]?.state).toBe('awaiting');
   });
 
-  test('바늘은 다음 개찰 시간대를, 개찰이 끝났으면 가장 늦은 시간대를 가리킨다', () => {
+  test('바늘은 다음 개찰 시간대를, 개찰이 끝났으면 첫 시간대를 가리킨다', () => {
     expect(firstHour(openingDay, NOW)).toBe(11);
-    expect(firstHour({ ...openingDay, next: null, rows: [] }, NOW)).toBe(11);
+    expect(firstHour({ ...openingDay, next: null, rows: [] }, NOW)).toBe(10);
   });
 });
 
