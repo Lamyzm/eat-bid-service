@@ -6,7 +6,7 @@ from typing import cast
 import httpx
 import pytest
 
-from eatbid.failures.errors import SourceContractError
+from eatbid.failures.errors import SourceContractError, SourceThrottledError
 from eatbid.source.eat.http_client import (
     ACCEPT_HEADER,
     CONTENT_TYPE_HEADER,
@@ -113,7 +113,7 @@ def test_endpoint_non_2xx와_redirect는_body와_status를_그대로_반환한�
     assert len(transport.requests) == expected_requests
 
 
-@pytest.mark.parametrize("status_code", [302, 403])
+@pytest.mark.parametrize("status_code", [302, 404])
 def test_warmup_non_2xx는_endpoint를_호출하지_않고_typed_failure로_끝난다(status_code: int) -> None:
     transport = RecordingTransport(
         lambda request: httpx.Response(status_code, content=b"secret warmup body")
@@ -126,6 +126,25 @@ def test_warmup_non_2xx는_endpoint를_호출하지_않고_typed_failure로_끝�
     ):
         client.fetch(capture_request())
 
+    assert len(transport.requests) == 1
+    assert "secret warmup body" not in str(caught.value)
+
+
+@pytest.mark.parametrize("status_code", [403, 429])
+def test_warmup이_막히면_endpoint를_호출하지_않고_차단으로_끝난다(status_code: int) -> None:
+    """회차의 첫 요청이 준비 요청이라 IP가 막히면 여기서 먼저 막힌다. 계약 위반으로 닫으면 보류가 걸리지 않는다."""
+    transport = RecordingTransport(
+        lambda request: httpx.Response(status_code, content=b"secret warmup body")
+    )
+    with (
+        EatHttpClient(
+            transport=transport, clock=lambda: FETCHED_AT, sleeper=RecordingSleeper()
+        ) as client,
+        pytest.raises(SourceThrottledError) as caught,
+    ):
+        client.fetch(capture_request())
+
+    assert (caught.value.status_code, caught.value.phase) == (status_code, "warmup")
     assert len(transport.requests) == 1
     assert "secret warmup body" not in str(caught.value)
 

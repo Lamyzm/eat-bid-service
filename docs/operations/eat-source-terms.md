@@ -21,6 +21,7 @@ eatbid는 eaT(학교급식 전자조달, `ns.eat.co.kr`) 위에 서 있다. eaT�
 |---|---|
 | 로그인하지 않은 공개 화면이 부르는 조회 주소만 부른다. 사용자 계정·세션으로 수집하지 않는다 | `apps/dataplane/src/eatbid/source/eat/` |
 | 동시 호출 상한을 클러스터 한 곳에서 정한다: 정시 수집 1, 결과 수집 1, 재대조 2, 과거 백필 8 | `infra/base/workflows/semaphore.yaml` |
+| 새 공고는 매일 24시간 10분마다, 개찰 결과는 매일 24시간 5분마다 묻는다. 목록은 다 읽고 상세는 바뀐 공고만 부른다. 상세를 뺀 하루 호출은 평시 약 860~1,300회, 성수기 최대 약 3,900회다(계산한 값) | `infra/base/workflows/poll-open.yaml`·`poll-results.yaml`, ADR 0133 |
 | eaT가 403·429를 돌려주면 다시 시도하지 않고 보류를 건다. 보류는 15분에서 24시간까지 늘고 그동안 정시 수집도 eaT를 부르지 않는다 | ADR 0055, [`collection-runbook.md`](collection-runbook.md) §4.6 |
 | 받은 응답은 원본 그대로 R2에 보존하고 다시 해석할 때는 eaT를 부르지 않는다(replay) | AGENTS 1·3, [`collection-runbook.md`](collection-runbook.md) §1.2 |
 | 요청 머리의 `User-Agent`는 일반 크롬 브라우저 문자열이다 | `http_client.py`의 `USER_AGENT_HEADER` |

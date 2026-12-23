@@ -11478,7 +11478,7 @@
                 "items": {
                   "$ref": "#/components/schemas/IntakeTodayRun"
                 },
-                "maxItems": 400,
+                "maxItems": 600,
                 "type": "array"
               }
             },
@@ -11546,7 +11546,7 @@
                 "items": {
                   "$ref": "#/components/schemas/IntakeTodayRun"
                 },
-                "maxItems": 400,
+                "maxItems": 600,
                 "type": "array"
               },
               "winners": {

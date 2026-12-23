@@ -1,7 +1,10 @@
-"""모듈 책임: 소스 보류 저장소가 실제 PostgreSQL에서 보류를 적고, 열린 보류만 돌려주며, 길이가 지수로 느는지 고정한다."""
+"""모듈 책임: 소스 보류 저장소가 실제 PostgreSQL에서 보류를 적고, 열린 보류만 돌려주며, 같은 차단을 두 번 세지 않고, 길이가
+지수로 느는지 고정한다."""
 
 from __future__ import annotations
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -72,3 +75,87 @@ def test_보류_조회는_transaction을_남기지_않아_뒤따르는_쓰기가
         저장소.open_hold("eat-idle", now=now + timedelta(minutes=1))
 
         assert connection.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+
+
+def _보류_수(connection: psycopg.Connection[tuple[object, ...]], source: str) -> int:
+    with connection.transaction(), connection.cursor() as cursor:
+        cursor.execute(
+            "select count(*) from ingest.source_hold where source = %s", (source,)
+        )
+        row = cursor.fetchone()
+    assert row is not None
+    return int(str(row[0]))
+
+
+def test_열린_보류가_있는_동안_다시_막혀도_새_보류를_적지_않는다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """두 수집이 같은 차단을 각각 적으면 한 번 막힌 일이 두 번으로 세어져 다음 보류가 두 단계 길어진다."""
+    t0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
+    with migrated_db.connect() as connection:
+        저장소 = PsycopgSourceHoldRepository(connection)
+        첫째 = 저장소.record_throttle(
+            source="eat-once", run_id=uuid4(), detail="HTTP 403 on bid-list", now=t0
+        )
+
+        둘째 = 저장소.record_throttle(
+            source="eat-once",
+            run_id=uuid4(),
+            detail="HTTP 403 on bid-detail",
+            now=t0 + timedelta(seconds=20),
+        )
+
+        assert 둘째 == 첫째
+        assert _보류_수(connection, "eat-once") == 1
+
+        # 풀린 뒤의 차단은 새 보류이고, 지난 하루에 한 번 막혔으므로 두 번째 단계다.
+        풀린_뒤 = t0 + timedelta(minutes=16)
+        셋째 = 저장소.record_throttle(
+            source="eat-once", run_id=None, detail="HTTP 403 on warmup", now=풀린_뒤
+        )
+        assert 셋째.hold_id != 첫째.hold_id
+        assert 셋째.release_after == 풀린_뒤 + timedelta(minutes=30)
+
+
+def test_두_수집이_동시에_막혀도_보류는_하나다(migrated_db: MigratedDatabase) -> None:
+    t0 = datetime(2026, 9, 19, 12, 0, tzinfo=UTC)
+
+    def 막힘을_적는다(connection: psycopg.Connection[tuple[object, ...]]) -> int:
+        return (
+            PsycopgSourceHoldRepository(connection)
+            .record_throttle(
+                source="eat-race", run_id=uuid4(), detail="HTTP 429", now=t0
+            )
+            .hold_id
+        )
+
+    with (
+        migrated_db.connect() as 앞,
+        migrated_db.connect() as 뒤,
+        migrated_db.connect() as 관찰,
+        ThreadPoolExecutor(max_workers=1) as pool,
+    ):
+        with 앞.transaction():
+            먼저 = 막힘을_적는다(앞)
+            나중 = pool.submit(막힘을_적는다, 뒤)
+            # 뒤가 자물쇠 앞에서 기다리는 것을 보고 나서 앞을 커밋한다. 기다리지 않고 지나가면 두 줄이 된다.
+            _자물쇠를_기다린다(관찰, 뒤.info.backend_pid)
+        assert 나중.result(timeout=10) == 먼저
+        assert _보류_수(관찰, "eat-race") == 1
+
+
+def _자물쇠를_기다린다(
+    connection: psycopg.Connection[tuple[object, ...]], backend_pid: int
+) -> None:
+    마감 = time.monotonic() + 10
+    while time.monotonic() < 마감:
+        with connection.transaction(), connection.cursor() as cursor:
+            cursor.execute(
+                "select 1 from pg_locks"
+                " where locktype = 'advisory' and not granted and pid = %s",
+                (backend_pid,),
+            )
+            if cursor.fetchone() is not None:
+                return
+        time.sleep(0.05)
+    raise AssertionError("뒤의 수집이 보류 자물쇠를 기다리지 않았다")
