@@ -98,6 +98,44 @@ test("기능끼리의 import와 shared에서 기능으로 가는 import를 type 
   ]);
 });
 
+test("이름 붙인 재수출, import 자료형, src 밖으로 나갔다 들어오는 경로로도 다른 기능에 닿지 못한다", (t) => {
+  const target = "alpha/application/find-alpha";
+  const report = inspect(t, {
+    ...FINISHED,
+    [`${MODULE}/beta/application/star.ts`]: `export * as alpha from "../../${target}";`,
+    [`${MODULE}/beta/application/type-star.ts`]: `export type * as Alpha from "../../${target}";`,
+    [`${MODULE}/beta/application/type-query.ts`]: `export type Alpha = import("../../${target}").FindAlpha;`,
+    [`${MODULE}/beta/application/around.ts`]: `import type { FindAlpha } from "../../../../../src/modules/procurement/${target}";`,
+  });
+  assert.deepEqual(broken(report), ["around", "star", "type-query", "type-star"].map((name) => `feature-imports-feature beta/application/${name}.ts`));
+});
+
+test("운영 파일은 testing·표본·시험 파일을 거쳐 돌아가지 못한다", (t) => {
+  const report = inspect(t, {
+    ...FINISHED,
+    [`${MODULE}/testing/relay.ts`]: 'export { FindAlpha } from "../alpha/application/find-alpha";',
+    [`${MODULE}/domain/__fixtures__/rows.ts`]: "",
+    [`${MODULE}/beta/application/find-beta.ts`]: 'import { FindAlpha } from "../../testing/relay";',
+    [`${MODULE}/beta/application/find-beta.test.ts`]: 'import { FindAlpha } from "../../testing/relay";',
+    [`${MODULE}/beta/application/rows.ts`]: 'import { rows } from "../../domain/__fixtures__/rows";',
+  });
+  assert.deepEqual(broken(report), [
+    "production-imports-testing beta/application/find-beta.ts",
+    "production-imports-testing beta/application/rows.ts",
+  ]);
+});
+
+test("조립 파일은 다른 조립 파일만 import할 수 있어 기능 내부를 건네는 자리가 되지 못한다", (t) => {
+  const report = inspect(t, {
+    ...FINISHED,
+    "apps/server/src/app.module.ts": 'import { P } from "./modules/procurement/procurement.module";',
+    "apps/server/src/bootstrap/relay.ts": 'export { FindAlpha } from "../modules/procurement/alpha/application/find-alpha";',
+    [`${MODULE}/beta/application/find-beta.ts`]: 'import { FindAlpha } from "../../../../bootstrap/relay";',
+    [`${MODULE}/shared/ledger/ledger.module.ts`]: 'import { P } from "../../procurement.module";',
+  });
+  assert.deepEqual(broken(report), ["imports-assembly beta/application/find-beta.ts", "imports-assembly shared/ledger/ledger.module.ts"]);
+});
+
 test("tsconfig의 baseUrl로 적은 src/ 경로도 같은 import로 본다", (t) => {
   const report = inspect(t, {
     ...FINISHED,

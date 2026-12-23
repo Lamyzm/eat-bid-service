@@ -17,8 +17,9 @@ function isReviewedPath(path) {
 const NOT_STRUCTURE_LINE = /^\s*(\/\/|\/\*|\*|#)/u;
 
 /**
- * 서버 코드의 짜임을 바꾸는 줄의 꼴. SQL, 조건, 상수 값, 함수 본문만 바꾼 PR은 걸리지 않는다. 줄 하나씩 글자로만 보므로 여러 줄에 나누어 적은
- * 함수 서명의 가운데 줄은 놓친다.
+ * 서버 코드의 짜임을 바꾸는 줄의 꼴. SQL, 조건, 상수 값, 함수 본문만 바꾼 PR은 걸리지 않는다. 줄 하나씩 글자로만 보므로 놓치는 꼴이 있다: 여러 줄에
+ * 나누어 적은 함수 서명의 가운데 줄, 반환 자료형 없는 method, `readonly` 없는 주입, module의 `providers` 목록, Python의 자료 필드와 장식자. 본문
+ * 안의 지역 변수와 글자로 구분되지 않아 넣지 않았고, 이런 변경은 대개 import나 선언이 함께 바뀌어 걸린다.
  */
 const STRUCTURE_LINES = [
   { why: "import·export", pattern: /^export\s+const\s+\w+(?=[^=]*=(?!.*=>))|^(import|export)\b.*$|^from\s+\S+\s+import\b.*$/u },

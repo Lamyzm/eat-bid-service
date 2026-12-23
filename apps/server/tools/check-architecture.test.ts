@@ -269,6 +269,36 @@ describe("TypeScript resolution 기반 server architecture", () => {
     expect(rules(projectPath)).toContain("source-dependency-cycle");
   });
 
+  test("순환은 그 안의 import마다 적고, 순환에 파일을 더해도 먼저 있던 위반의 열쇠는 그대로다", () => {
+    const cycleKeys = (files: Record<string, string>): string[] => checkArchitecture({ projectPath: fixture(files) })
+      .filter(({ rule }) => rule === "source-dependency-cycle").map(({ key }) => key).sort();
+    const at = (name: string): string => `src/modules/orders/application/${name}.ts`;
+    const files = {
+      [at("a")]: 'import { b } from "./b"; export const a = b;',
+      [at("b")]: 'import { c } from "./c"; export const b = c;',
+      [at("c")]: 'import { a } from "./a"; import { leaf } from "./leaf"; export const c = [a, leaf];',
+      [at("leaf")]: "export const leaf = 1;",
+    };
+    const before = [`${at("a")} -> ${at("b")}`, `${at("b")} -> ${at("c")}`, `${at("c")} -> ${at("a")}`];
+    expect(cycleKeys(files)).toEqual(before);
+    // 이름이 앞서는 파일을 더해 탐색 순서를 바꾼다. 고리를 하나씩 적던 옛 방식에서는 이때 옛 열쇠가 다른 고리로 바뀌었다.
+    const grown = cycleKeys({
+      ...files,
+      [at("a")]: 'import { b } from "./b"; import { aa } from "./aa"; export const a = [b, aa];',
+      [at("aa")]: 'import { c } from "./c"; export const aa = c;',
+    });
+    expect(grown).toEqual(expect.arrayContaining(before));
+    expect(grown).toHaveLength(5);
+  });
+
+  test("import 자료형으로 바깥 계층에 닿는 application도 거부한다", () => {
+    const projectPath = fixture({
+      "src/modules/orders/application/use-case.ts": 'export type Reader = import("../infrastructure/reader").Reader;',
+      "src/modules/orders/infrastructure/reader.ts": "export interface Reader { read(): void }",
+    });
+    expect(rules(projectPath)).toContain("application-dependency-direction");
+  });
+
   test("literal dynamic import로 생긴 source dependency cycle을 거부한다", () => {
     const projectPath = fixture({
       "src/modules/orders/application/a.ts": 'export const a = () => import("./b");',

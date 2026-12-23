@@ -69,7 +69,8 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
    둘 이상이 쓰면 `platform/`이나 `packages/domain`이 갖는다. 모양만 비슷한 코드 두 벌은 함께 고치지 않으면 틀리는 사이가 아닌 한 합치지 않는다(FF-K2).
 
 5. **import 방향은 기능 → `shared` → `platform`이다.** 기능끼리 import하지 않고, `shared`는 기능을 import하지 않고, `platform`은 `modules`를 import하지
-   않는다. 다른 모듈의 내부를 import하지 않는 규칙은 그대로다. 옮기는 동안에는 이렇게 한다.
+   않는다. 다른 모듈의 내부를 import하지 않는 규칙은 그대로다. 조립 파일(`main.ts`, `app.module.ts`, `bootstrap/`, `<모듈>/<모듈>.module.ts`)은 다른 조립
+   파일만 import한다. 옮기는 동안에는 이렇게 한다.
    - 기능 폴더와 `shared`는 아직 옮기지 않은 파일을 쓸 수 있다. 옮기지 않은 파일도 `shared`를 쓸 수 있다.
    - 자기 `*.module.ts`가 있는 기능 폴더는 다 옮긴 것으로 보고, 조립 파일(`procurement.module.ts`)과 시험만 import한다.
    - `*.module.ts`가 아직 없는 기능 폴더는 옮기는 중이라, 옮기지 않은 파일도 쓸 수 있다. 덜 옮긴 기능에 파일을 더할 때 나머지까지 함께 옮기지 않아도 된다.
@@ -77,7 +78,7 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
      다루고 그때까지 옛 import 목록에 둔다.
 
 6. **시험은 기능을 따라간다.** 단위 시험은 옮긴 파일 옆에 그대로 둔다. 한 기능만 보는 통합 시험은 기능 폴더의 `testing/`으로 옮기고, 여러 기능을
-   함께 띄우는 시험은 `src/testing`에 남긴다. 옮길 때 단언, fixture와 SQL은 바꾸지 않는다.
+   함께 띄우는 시험은 `src/testing`에 남긴다. 옮길 때 단언, fixture와 SQL은 바꾸지 않는다. 운영 파일은 `testing/`과 `__fixtures__/`를 import하지 않는다.
 
 7. **쓰던 화면이 사라진 endpoint는 옮기지 않는다.** 되살릴지 지울지를 사장님이 먼저 정한다. ADR 0075가 걷을 화면을 옮기지 않은 것과 같다. 화면을 만드는
    중이라 아직 부르는 코드가 없는 endpoint는 옮긴다.
@@ -171,7 +172,11 @@ adapter 토큰은 전역 `DatabaseModule`에 있어 어느 기능 모듈에서�
 - **`account-sql.ts`를 먼저 `platform/database/`로 옮긴다.** 모듈 사이 내부 import 37건 가운데 26건이 이 파일을 가리킨다. 행 값과 driver 오류를 읽는 도우미라
   결정 4에 따라 platform의 것이다. 옛 위반 목록은 파일 경로로 적으므로, 이 import를 가진 파일은 그대로 옮겨도 새 위반이 된다. `award-points`, `area-market`,
   `operator-business-area`, `value-check`가 여기에 걸린다.
-- 첫 행의 기능은 서로 상관없이 옮길 수 있다. `analysis`가 floor-line과 함께 쓰는 `analysis-axes`는 floor-line을 어떻게 할지 정할 때까지 옛 자리에 둔다.
+- **다른 모듈과 함께 쓰는 자리가 둘에 더 있다.** `operator-business-area`는 `account/operator-task.module.ts`가 이 기능의 use case를 import하고 이 기능의
+  adapter가 `account`의 `registered-business-queries.ts`를 import하므로 `account`를 옮길 때 함께 옮긴다. `area-market`은 `operations`가 쓰는
+  `SIDO_SHAPE_SCHEME`을 먼저 떼어 낸다. `operations`는 `eligibility-area-sql.ts`와 `organization-label-sql.ts`도 import하므로 이 둘을 옮기는 PR이 자리를 함께
+  정한다.
+- 첫 행의 나머지 기능은 서로 상관없이 옮길 수 있다. `analysis`가 floor-line과 함께 쓰는 `analysis-axes`는 floor-line을 어떻게 할지 정할 때까지 옛 자리에 둔다.
 - 기동 때 구간 집계를 미리 읽는 `WarmSegmentParticipation`은 `DecideFirmValueModels`와 같은 `SEGMENT_MARKET_READER`(캐시)를 써야 하므로 그 reader를 등록하는
   `shared` 모듈에 함께 둔다. 값 계산 안의 순환도 이때 푼다.
 - `bid-board`와 `operator-firm`은 자기만 쓰는 port에 e2e 대역이 있어 결정 3의 대역 목록이 먼저 필요하다.

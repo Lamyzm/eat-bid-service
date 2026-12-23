@@ -95,6 +95,8 @@ function moduleReferences(sourceFile: ts.SourceFile): ModuleReference[] {
         node: node.moduleReference.expression,
         kind: "static import",
       });
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      references.push({ specifier: node.argument.literal.text, node: node.argument.literal, kind: "static import" });
     } else if (ts.isCallExpression(node)) {
       const kind = node.expression.kind === ts.SyntaxKind.ImportKeyword
         ? "dynamic import"

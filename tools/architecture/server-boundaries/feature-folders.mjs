@@ -4,13 +4,17 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import ts from "typescript";
+import { moduleSpecifiers } from "../check-import-depth.mjs";
 
-const SOURCE_ROOT = "apps/server/src";
+const APP_ROOT = "apps/server";
+const SOURCE_ROOT = `${APP_ROOT}/src`;
 const LAYERS = new Set(["domain", "application", "infrastructure", "presentation"]);
 /** 기능이 하나뿐이라 모듈 폴더가 곧 기능 폴더인 모듈(ADR 0131 결정 1). 기능이 둘이 되면 여기서 빼고 폴더를 나눈다. */
 const SINGLE_FEATURE_MODULES = new Set(["reference"]);
-/** 시험과 표본은 기능을 따라가거나 여러 기능을 함께 띄운다. 폴더를 지울 때 고칠 운영 파일이 아니므로 보지 않는다. */
+/**
+ * 시험과 표본은 기능을 따라가거나 여러 기능을 함께 띄운다. 폴더를 지울 때 고칠 운영 파일이 아니므로 자리를 보지 않는다. 대신 운영 파일이 이것을
+ * import하지 못하게 한다. 그러지 않으면 `testing/`에 둔 운영 코드가 자리·계층·구조 리뷰 검사를 모두 비껴간다.
+ */
 const TEST_PATH = /\.(?:test|spec)\.[cm]?tsx?$|(?:^|\/)(?:testing|__fixtures__)\//u;
 const SOURCE_FILE = /\.[cm]?tsx?$/u;
 /**
@@ -23,6 +27,9 @@ const ASSEMBLY = /^(?:main\.ts|app\.module\.ts|bootstrap\/.+)$/u;
 export const LISTED_RULES = new Set(["file-outside-feature", "platform-imports-module"]);
 
 const REASONS = {
+  "production-imports-testing": "운영 파일은 `testing/`, `__fixtures__/`와 시험 파일을 import하지 않는다. 운영에서 쓰는 코드면 기능 폴더의 계층에 둔다(ADR 0131 결정 6).",
+  "imports-assembly":
+    "조립 파일(`main.ts`, `app.module.ts`, `bootstrap/`, `<모듈>/<모듈>.module.ts`)은 기능을 싣기만 한다. 다른 파일이 import하면 기능 내부를 건네는 길이 된다(ADR 0131 결정 5).",
   "file-outside-feature":
     "새 운영 파일은 `modules/<모듈>/<기능>/<계층>/`이나 `modules/<모듈>/shared/<개념>/<계층>/`에 만든다. 기능 모듈은 `<기능>/<기능>.module.ts`다(ADR 0131 결정 1).",
   "feature-imports-feature": "기능끼리 import하지 않는다. 두 기능이 함께 쓰면 `shared/<개념>/`으로 옮긴다(ADR 0131 결정 5).",
@@ -35,6 +42,7 @@ const REASONS = {
 /** `apps/server/src` 아래 경로가 어느 자리인지 정한다. `folder`가 있으면 그 폴더를 지울 수 있는 단위로 본다. */
 export function placeOf(file) {
   const [root, moduleName, ...rest] = file.split("/");
+  if (TEST_PATH.test(file)) return { kind: "testing" };
   if (root === "platform") return { kind: "platform" };
   if (ASSEMBLY.test(file)) return { kind: "assembly" };
   if (root !== "modules" || rest.length === 0) return { kind: "outside" };
@@ -54,18 +62,20 @@ function inFolder(kind, folder, inside) {
 function sourceGraph(directory) {
   const files = readdirSync(directory, { recursive: true })
     .map((entry) => entry.toString().replaceAll("\\", "/"))
-    .filter((entry) => SOURCE_FILE.test(entry) && !TEST_PATH.test(entry))
+    .filter((entry) => SOURCE_FILE.test(entry))
     .sort();
   const byStem = new Map(files.map((file) => [file.replace(SOURCE_FILE, ""), file]));
-  const edges = files.flatMap((from) => {
+  const production = files.filter((file) => !TEST_PATH.test(file));
+  const edges = production.flatMap((from) => {
     const source = readFileSync(path.join(directory, from), "utf8");
-    return ts.preProcessFile(source, true, true).importedFiles.flatMap(({ fileName, pos }) => {
+    return moduleSpecifiers(from, source).flatMap(({ text, line }) => {
       // `src/…`는 tsconfig의 baseUrl로 풀린다. type import면 실행 때 사라져 그대로 돌아가므로 상대 경로와 같이 본다.
-      if (!fileName.startsWith(".") && !fileName.startsWith("src/")) return [];
-      const target = fileName.startsWith("src/") ? fileName.slice("src/".length) : path.posix.join(path.posix.dirname(from), fileName);
-      const stem = target.replace(/\.[cm]?[jt]sx?$/u, "");
+      if (!text.startsWith(".") && !text.startsWith("src/")) return [];
+      const target = path.posix.join(APP_ROOT, text.startsWith("src/") ? "" : path.posix.join("src", path.posix.dirname(from)), text);
+      if (!target.startsWith(`${SOURCE_ROOT}/`)) return [];
+      const stem = target.slice(SOURCE_ROOT.length + 1).replace(/\.[cm]?[jt]sx?$/u, "");
       const to = byStem.get(stem) ?? byStem.get(`${stem}/index`);
-      return to === undefined ? [] : [{ from, to, line: source.slice(0, pos).split("\n").length }];
+      return to === undefined ? [] : [{ from, to, line }];
     });
   });
   return { files, edges };
@@ -73,7 +83,9 @@ function sourceGraph(directory) {
 
 /** 이 import가 어기는 규칙 이름. 어기지 않으면 null이다. */
 function brokenDirection(from, to, finished) {
+  if (to.kind === "testing") return "production-imports-testing";
   if (from.kind === "platform") return to.kind === "platform" ? null : "platform-imports-module";
+  if (to.kind === "assembly") return from.kind === "assembly" ? null : "imports-assembly";
   if (to.kind !== "feature" || from.kind === "assembly") return null;
   if (from.kind === "shared") return "shared-imports-feature";
   if (from.kind === "feature") return from.folder === to.folder ? null : "feature-imports-feature";
