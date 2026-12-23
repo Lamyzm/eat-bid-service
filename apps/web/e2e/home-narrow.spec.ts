@@ -1,5 +1,5 @@
 /**
- * @module 책임: 새 홈(`/home`, #1179)의 칸이 좁고 낮아질 때를 확인한다 — 여섯 칸을 함께 놓은 창의 칸 크기에서 막대 위 건수가 붙거나 갈라지지 않는지, 크롬을 크게 확대한
+ * @module 책임: 새 홈(`/home`, #1179)의 칸이 좁고 낮아질 때를 확인한다 — 다섯 칸을 함께 놓은 창의 칸 크기에서 막대 위 건수가 붙거나 갈라지지 않는지, 크롬을 크게 확대한
  * 노트북의 낮은 창에서 펼친 칸이 좌우로 나뉘어 다 보이는지, 그 사이 폭에서 표의 열·달 이름·달력의 글·밀려난 칸의 제목이 잘리거나 닿지 않는지.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -9,14 +9,14 @@ import { expectWindowFit } from './support/window-fit';
 
 test.use({ viewport: { width: 1366, height: 700 } });
 
-/** 칸 안쪽의 폭과 높이(rem)다. 여섯 칸을 함께 놓고 창마다 잰 값이다. */
+/** 칸 안쪽의 폭과 높이(rem)다. 다섯 칸을 함께 놓고 창마다 잰 값이다. */
 const TILE_SIZES = [
-  { window: 1920, width: 20.44, height: 22.69 },
-  { window: 1440, width: 14.94, height: 18.13 },
-  { window: 1366, width: 13.94, height: 14.25 },
-  { window: 1280, width: 12.81, height: 12.81 },
-  { window: 1180, width: 11.5, height: 17.69 },
-  { window: 1024, width: 9.5, height: 13.25 },
+  { window: 1920, width: 22.18, height: 22.66 },
+  { window: 1440, width: 16.2, height: 18.12 },
+  { window: 1366, width: 15.17, height: 14.24 },
+  { window: 1280, width: 13.96, height: 12.83 },
+  { window: 1180, width: 12.56, height: 17.68 },
+  { window: 1024, width: 10.38, height: 13.25 },
   { window: 390, width: 8.63, height: 11.25 }
 ] as const;
 

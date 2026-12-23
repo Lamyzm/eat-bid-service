@@ -7,10 +7,9 @@ import { HOME_SESSION_COOKIE_PREFIX } from './account';
 export const HOME_TILES = [
   { id: 'clock', name: '다음 개찰까지' },
   { id: 'results', name: '이번 달 낙찰' },
-  { id: 'openings', name: '오늘 전국 개찰' },
   { id: 'missed', name: '놓쳤지만 eatbid면 낙찰' },
   { id: 'rank', name: '낙찰 1위 업체' },
-  { id: 'notices', name: '오늘 올라온 공고' }
+  { id: 'national', name: '전국 현황판' }
 ] as const;
 
 export type HomeTileId = (typeof HOME_TILES)[number]['id'];
@@ -111,7 +110,7 @@ export async function watchShifts(page: Page): Promise<() => Promise<number>> {
 export const documentHeight = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollHeight);
 
-/** 칸 여섯의 자리다. */
+/** 칸마다 놓인 자리다. */
 export const tileBoxes = (page: Page) =>
   page
     .locator('[data-slot="board-tile"]')

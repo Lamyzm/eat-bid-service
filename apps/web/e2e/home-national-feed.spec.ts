@@ -1,0 +1,297 @@
+/**
+ * @module 책임: `전국 현황판`(#1182)의 섞인 목록을 실제 브라우저에서 확인한다 — 묶음의 차례와 한 줄의 글, 더 보기, 공고에 다녀온 뒤의 자리, 새 소식이 들어올 때
+ * 보던 줄이 밀리지 않는지, 수집 build가 바뀔 때의 다시 읽기.
+ */
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { lookAgain } from './support/home/home-intake';
+import {
+  documentHeight,
+  homeReady,
+  openHome,
+  settled,
+  sheet,
+  tileBoxes,
+  toggle,
+  watchShifts
+} from './support/home/home-page';
+import {
+  board,
+  countsOf,
+  groups,
+  items,
+  listScroll,
+  listTitle,
+  newsButton,
+  numberIn,
+  regionOf,
+  rows,
+  sidoMap,
+  watchIntakeReads
+} from './support/home/national-board';
+import { NOTICE_SOURCE, RESULT_SOURCE, type NoticeSource } from './support/national/source';
+
+const OPEN = '?open=national';
+const shownRows = (group: Locator) =>
+  group.locator('[data-slot="feed-row"]').filter({ visible: true });
+const rowOf = (page: Page, { auctionAttemptId }: { readonly auctionAttemptId: string }) =>
+  sheet(page)
+    .locator('[data-slot="feed-row"]')
+    .filter({ has: page.locator(`a[href*="/auctions/${auctionAttemptId}"]`) });
+const more = (scope: Page | Locator) => scope.getByRole('button', { name: /더 보기$/ });
+/** 원천에서 가장 늦게 들어온 새 공고 묶음이다. */
+const latestNotices = NOTICE_SOURCE.filter(
+  ({ arrivedAt }) => arrivedAt === NOTICE_SOURCE[0]!.arrivedAt
+);
+const startsWithSchool = ({ title, organization }: NoticeSource) =>
+  title!.startsWith(organization!.label!);
+const liveAccount = () => `3-usual-live-${crypto.randomUUID().slice(0, 8)}`;
+
+test.use({ viewport: { width: 1366, height: 633 } });
+
+test.describe('목록', () => {
+  test('묶음은 늦게 들어온 것부터 서고, 같은 시각이면 새 공고 다음에 결과가 선다', async ({
+    page
+  }) => {
+    await openHome(page, { search: OPEN });
+    const heads = await groups(page).getByRole('heading').allTextContents();
+    const instants = [...NOTICE_SOURCE, ...RESULT_SOURCE].map(({ arrivedAt }) => arrivedAt);
+    const latest = [...new Set(instants)].toSorted().toReversed();
+    const expected = latest.flatMap((arrivedAt) =>
+      (
+        [
+          ['새 공고', NOTICE_SOURCE],
+          ['결과', RESULT_SOURCE]
+        ] as const
+      ).flatMap(([name, source]) => {
+        const count = source.filter((row) => row.arrivedAt === arrivedAt).length;
+        const at = new Date(Date.parse(arrivedAt) + 9 * 3_600_000).toISOString().slice(11, 16);
+        return count === 0 ? [] : [`${at} ${name} ${items(count)}`];
+      })
+    );
+    expect(heads).toEqual(expected);
+  });
+
+  test('결과 한 건은 학교·낙찰률·지역·품목·참여 업체 수·낙찰 업체를, 새 공고 한 건은 기초금액과 마감을 원천대로 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { search: OPEN });
+    const notice = latestNotices.find(({ itemLabel }) => itemLabel !== null)!;
+    await more(groups(page).first()).click();
+    for (const text of [
+      notice.organization!.label!,
+      `${Number(notice.baseAmount!.amount).toLocaleString('ko-KR')}원`,
+      `${notice.region.sido!.label} ${notice.region.sigungu!.label}`,
+      notice.itemLabel!.replaceAll(' , ', ', '),
+      /\d{1,2}일 \d{2}:\d{2} 마감/
+    ])
+      await expect(rowOf(page, notice)).toContainText(text);
+
+    await newsButton(page, '결과').click();
+    const result = RESULT_SOURCE[0]!;
+    await expect(rows(page).first()).toContainText(result.organization!.label!);
+    for (const text of [
+      `${Number(result.awardedBidRate!.value).toFixed(3)}%`,
+      `${result.region.sido!.label} ${result.region.sigungu!.label}`,
+      `${result.listCount}곳`,
+      result.winner!.label!.replace('주식회사 ', '')
+    ])
+      await expect(rowOf(page, result)).toContainText(text);
+  });
+
+  test('품목이 없는 공고는 둘째 줄에 공고 제목을 보이고, 제목 앞의 학교 이름은 뺀다', async ({
+    page
+  }) => {
+    await openHome(page, { search: OPEN });
+    await more(groups(page).first()).click();
+    const untold = latestNotices.filter(({ itemLabel }) => itemLabel === null);
+    expect(untold.some(startsWithSchool)).toBe(true);
+    expect(untold.some((row) => !startsWithSchool(row))).toBe(true);
+    for (const row of untold) {
+      const title = rowOf(page, row).getByTitle(row.title!, { exact: true });
+      await expect(title).toHaveText(row.title!.replace(row.organization!.label!, '').trim());
+    }
+    await expect(sheet(page)).not.toContainText('품목 미표시');
+  });
+
+  test('묶음마다 앞의 몇 건만 보이고, 더 보기를 누르면 나머지가 모두 펴지며 초점이 새로 보인 첫 줄로 간다', async ({
+    page
+  }) => {
+    for (const [height, first] of [
+      [945, 6],
+      [633, 4]
+    ] as const) {
+      await page.setViewportSize({ width: height === 945 ? 1920 : 1366, height });
+      await openHome(page, { search: OPEN });
+      const group = groups(page).first();
+      await expect(shownRows(group)).toHaveCount(first);
+      const button = more(group);
+      await expect(button).toHaveAccessibleName(
+        `새 공고 ${items(latestNotices.length - first)} 더 보기`
+      );
+      await button.press('Enter');
+      await expect(shownRows(group)).toHaveCount(latestNotices.length);
+      await expect(button).toHaveCount(0);
+      await expect(shownRows(group).nth(first).getByRole('link').first()).toBeFocused();
+    }
+  });
+
+  test('공고에 다녀오면 고른 소식과 지역, 펴 둔 묶음, 보던 자리가 그대로다', async ({ page }) => {
+    await openHome(page, { search: OPEN });
+    await newsButton(page, '결과').click();
+    await sidoMap(page)
+      .getByRole('button', { name: /^경기 / })
+      .press('Enter');
+    await expect(listTitle(page)).toHaveText('경기 전체');
+    await more(sheet(page)).first().click();
+    const row = rows(page).nth(9);
+    await row.scrollIntoViewIfNeeded();
+    const before = await listScroll(page).evaluate((node) => node.scrollTop);
+    const count = await rows(page).count();
+    expect(before).toBeGreaterThan(0);
+    await row.getByRole('link').first().click();
+    // 개발 서버는 공고 상세를 처음 열 때 화면을 짓느라 몇 초 걸린다.
+    await page.waitForURL(/\/auctions\//, { timeout: 30_000 });
+    await page.goBack();
+    await homeReady(page);
+    await expect(listTitle(page)).toHaveText('경기 전체');
+    await expect(newsButton(page, '결과')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows(page)).toHaveCount(count);
+    expect(await listScroll(page).evaluate((node) => node.scrollTop)).toBe(before);
+  });
+});
+
+for (const [width, height] of [
+  [1366, 633],
+  [390, 664]
+] as const)
+  test(`${width}×${height}에서 목록의 링크마다 누를 높이가 32px 이상이다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openHome(page, { search: OPEN });
+    await expect(rows(page).nth(20)).toBeAttached();
+    const low = await sheet(page)
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.flatMap((link) => {
+          link.scrollIntoView({ block: 'center' });
+          const { left, top, width, height } = link.getBoundingClientRect();
+          // 글자 뒤에 깔린 누름 자리까지 세려고 가운데 세로줄을 1px씩 눌러 본다.
+          const hits = [...Array(Math.round(height) + 40).keys()].filter((step) =>
+            link.contains(document.elementFromPoint(left + width / 2, top - 20 + step))
+          );
+          return hits.length < 32 ? [`${link.textContent} ${hits.length}px`] : [];
+        })
+      );
+    expect(low).toEqual([]);
+  });
+
+test.describe('새 소식이 들어올 때', () => {
+  test('목록을 내려 읽는 중이면 건수만 바뀌고 보던 줄은 그대로이며, 단추를 누르면 새 소식이 맨 위에 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { account: liveAccount(), search: OPEN });
+    await expect(rows(page).first()).toBeVisible();
+    await listScroll(page).evaluate((node) => node.scrollTo({ top: 400 }));
+    await settled(page);
+    const seen = () =>
+      listScroll(page).evaluate((node) => {
+        const { top } = node.getBoundingClientRect();
+        const row = [...node.querySelectorAll('[data-slot="feed-row"]')].find(
+          (each) => each.getBoundingClientRect().top >= top
+        )!;
+        return [row.textContent, Math.round(row.getBoundingClientRect().top - top)];
+      });
+    const resultCount = async () =>
+      numberIn(await newsButton(page, '결과').getAttribute('aria-label'));
+    const [before, results] = [await seen(), await resultCount()];
+    const height = await documentHeight(page);
+    const boxes = await tileBoxes(page);
+    const shifts = await watchShifts(page);
+    await lookAgain(page);
+    const waiting = sheet(page).getByRole('button', { name: /^새로 들어온 \d+건 보기$/ });
+    await expect(waiting).toBeVisible();
+    await expect.poll(resultCount).toBeGreaterThan(results);
+    expect(await seen()).toEqual(before);
+    expect(await documentHeight(page)).toBe(height);
+    expect(await tileBoxes(page)).toEqual(boxes);
+    expect(await shifts()).toBe(0);
+
+    await waiting.click();
+    await expect(waiting).toHaveCount(0);
+    await expect.poll(() => listScroll(page).evaluate((node) => node.scrollTop)).toBe(0);
+    await expect(groups(page).first()).toHaveAccessibleName(/^11:2\d 결과 3건$/);
+    expect(await documentHeight(page)).toBe(height);
+  });
+
+  test('목록 맨 위를 보고 있으면 바로 위에 들어오고, 마우스를 올려 두면 뗄 때까지 기다린다', async ({
+    page
+  }) => {
+    await openHome(page, { account: liveAccount(), search: OPEN });
+    const first = groups(page).first();
+    const waiting = sheet(page).getByRole('button', { name: /^새로 들어온/ });
+    await page.mouse.move(2, 2);
+    const before = await groups(page).count();
+    await lookAgain(page);
+    await expect(groups(page)).toHaveCount(before + 1);
+    await expect(first).toHaveAccessibleName(/ 결과 3건$/);
+    await expect(waiting).toHaveCount(0);
+    await expect(sheet(page).getByRole('status').first()).toHaveText('새로 들어온 3건');
+
+    await rows(page).nth(1).hover();
+    await lookAgain(page);
+    await expect(waiting).toHaveText('새로 들어온 3건 보기');
+    await expect(groups(page)).toHaveCount(before + 1);
+    await page.mouse.move(2, 2);
+    await expect(groups(page)).toHaveCount(before + 2);
+    await expect(waiting).toHaveCount(0);
+  });
+
+  test('수집 build가 그대로면 표지만 다시 읽고, 바뀌면 그 갈래를 쓰는 읽기만 한 번 다시 부른다', async ({
+    page
+  }) => {
+    let noticeBuild: string | null = null;
+    await page.route('**/api/v1/intake/status*', async (route) => {
+      const response = await route.fetch();
+      const status = await response.json();
+      if (noticeBuild !== null) status.visible.openAuctionBuildId = noticeBuild;
+      await route.fulfill({ response, json: status });
+    });
+    const first = page.waitForResponse('**/api/v1/intake/status*');
+    await openHome(page);
+    await first;
+    const reads = watchIntakeReads(page);
+
+    await lookAgain(page);
+    await settled(page);
+    expect(reads.sent).toEqual(['status?include=visible-through']);
+
+    noticeBuild = '7002';
+    const regionsRead = page.waitForResponse('**/api/v1/intake/regions*');
+    await lookAgain(page);
+    await regionsRead;
+    await settled(page);
+    expect(reads.sent.slice(1).filter((read) => !read.startsWith('status'))).toEqual(['regions']);
+  });
+
+  test('접힌 칸은 목록을 읽지 않고 펼치면 그때 한 번 읽으며, 지역을 고르면 그 지역만 읽는다', async ({
+    page
+  }) => {
+    const reads = watchIntakeReads(page);
+    await openHome(page);
+    expect(reads.sent.filter((read) => read.startsWith('feed'))).toEqual([]);
+    await toggle(page, 'national').click();
+    await expect(rows(page).first()).toBeVisible();
+    await settled(page);
+    expect(reads.done.filter((read) => read.startsWith('feed'))).toEqual(['feed']);
+
+    const { sido, sigungus = [] } = regionOf('경남', '김해시');
+    await board(page)
+      .getByRole('button', { name: /^김해시 / })
+      .click();
+    await expect(listTitle(page)).toHaveText('경남 김해시');
+    await expect
+      .poll(() => reads.done.filter((read) => read.startsWith('feed')).at(-1))
+      .toBe(`feed?sido=${sido}&sigungu=${sigungus[0]}`);
+    expect(countsOf(regionOf('경남', '김해시')).results).toBeGreaterThan(0);
+  });
+});

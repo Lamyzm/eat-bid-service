@@ -1,0 +1,171 @@
+/**
+ * @module 책임: 수집이 늦거나 오늘 소식이 없거나 읽기가 끊긴 날의 `전국 현황판`(#1182)을 실제 브라우저에서 확인한다. 모르는 수를 0건이라고 하지 않는지와, 그
+ * 모습들이 창 열한 가지에서 넘치거나 잘리지 않는지를 함께 본다.
+ */
+import { expect, test } from '@playwright/test';
+
+import { FIXTURE_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national-regions';
+import { frame, homeReady, openHome, settled, sheet, toggle } from './support/home/home-page';
+import {
+  board,
+  countsOf,
+  items,
+  newsButton,
+  rows,
+  sidoLabels
+} from './support/home/national-board';
+import { OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
+import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
+
+const OPEN = '?open=national';
+
+test.use({ viewport: { width: 1366, height: 633 } });
+
+test.describe('수집 늦음', () => {
+  test('머리와 현황판이 어느 시각까지 반영했는지 말하고, 그때까지의 숫자와 목록은 그대로 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { account: '3-usual-late', search: OPEN });
+    const mark = page.getByRole('banner').locator('[data-slot="late-mark"]');
+    await expect(mark).toHaveText('수집 늦음10:30까지 반영했어요');
+    await expect(board(page)).toContainText('수집이 늦어 10:30 뒤 공고와 결과는 아직 없어요');
+    await expect(board(page)).not.toContainText('마지막 수집');
+    await expect(rows(page).first()).toBeVisible();
+
+    await openHome(page, { search: OPEN });
+    await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
+    await expect(board(page).locator('[data-slot="collected-note"]')).toHaveText(
+      '마지막 수집 11:21'
+    );
+  });
+
+  test('늦음 표지는 메뉴와 찾기 사이의 빈자리에 서서 찾기 칸을 밀지 않는다', async ({ page }) => {
+    const head = page.getByRole('banner');
+    const search = head.locator('[data-slot="workspace-search"]');
+    const mark = head.locator('[data-slot="late-mark"]');
+    const searchAt = async (account: string) => {
+      await openHome(page, { account });
+      await expect(head.getByText('내 계정')).toBeVisible();
+      const places = [];
+      for (const width of [1366, 1180, 1024]) {
+        await page.setViewportSize({ width, height: 750 });
+        places.push(await search.boundingBox());
+      }
+      return places;
+    };
+    const usual = await searchAt('10-usual');
+    expect(await searchAt('10-usual-late')).toEqual(usual);
+    for (const [index, width] of [1366, 1180, 1024].entries()) {
+      await page.setViewportSize({ width, height: 750 });
+      await expect(mark).toContainText('수집 늦음');
+      const [menu, late] = await Promise.all([
+        head.getByRole('link', { name: '심화 분석' }).boundingBox(),
+        mark.boundingBox()
+      ]);
+      expect(late!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width);
+      expect(late!.x + late!.width).toBeLessThanOrEqual(usual[index]!.x);
+    }
+  });
+
+  test('수집이 늦어 오늘 소식을 하나도 못 읽은 날에는 0건이라고 하지 않는다', async ({ page }) => {
+    await openHome(page, { account: '3-usual-stalled' });
+    const counts = board(page).locator('[data-slot="national-counts"]');
+    await expect(counts.locator('dd')).toHaveText(['아직 없어요–', '아직 없어요–']);
+    await expect(sidoLabels(page).filter({ hasText: /\d/ })).toHaveCount(0);
+    await toggle(page, 'national').click();
+    await homeReady(page);
+    for (const name of ['모두', '새 공고', '결과'])
+      await expect(newsButton(page, name)).toHaveAccessibleName(`${name} 아직 없어요`);
+    await expect(sheet(page)).toContainText('아직 없어요');
+    await expect(board(page)).toContainText('수집이 늦어 어제 18:30 뒤 공고와 결과는 아직 없어요');
+  });
+});
+
+test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
+  test('쉬는 날에는 0건과 다음 개찰일의 건수를 말한다', async ({ page }) => {
+    await openHome(page, { account: '3-tomorrow' });
+    await expect(board(page).locator('[data-slot="national-counts"] .sr-only')).toHaveText([
+      '0건',
+      '0건'
+    ]);
+    await toggle(page, 'national').click();
+    await homeReady(page);
+    await expect(sheet(page)).toContainText(
+      `오늘은 개찰이 없고 다음 개찰은 내일 ${items(OPENING_SOURCE.length)}이에요`
+    );
+    await expect(sheet(page)).toContainText('아직 없어요');
+    await expect(sidoLabels(page)).toHaveCount(FIXTURE_SIDOS.length);
+  });
+
+  for (const [account, who] of [
+    ['0', '등록한 사업장이 없는 계정'],
+    ['3-zero', '넣은 기록이 없는 계정']
+  ] as const)
+    test(`${who}에서도 현황판이 전국 값과 소식이 가장 많은 시도를 보이고, 1위 칸은 오늘 전국 1위를 보인다`, async ({
+      page
+    }) => {
+      await openHome(page, { account });
+      const { notices, results } = countsOf();
+      await expect(board(page).locator('[data-slot="national-counts"] .sr-only')).toHaveText([
+        items(notices),
+        items(results)
+      ]);
+      const wins = new Map<string, number>();
+      for (const { winner } of RESULT_SOURCE)
+        if (winner !== null)
+          wins.set(winner.supplierPartyId, (wins.get(winner.supplierPartyId) ?? 0) + 1);
+      await expect(frame(page, 'rank')).toContainText('오늘 전국 낙찰 1위');
+      await expect(frame(page, 'rank')).toContainText(
+        `개찰 결과 ${items(RESULT_SOURCE.length)} 중 ${items(Math.max(...wins.values()))} 낙찰`
+      );
+
+      await toggle(page, 'national').click();
+      await homeReady(page);
+      await expect(board(page).getByRole('button', { name: '경기 전체' })).toBeVisible();
+    });
+
+  test('전국 읽기가 끊기면 현황판만 다시 시도를 내고 내 칸은 그대로 선다', async ({ page }) => {
+    await openHome(page, { account: '3-usual-cut' });
+    await expect(board(page).getByRole('button', { name: '다시 시도' })).toBeVisible({
+      timeout: 15_000
+    });
+    await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(1);
+    await expect(frame(page, 'rank')).toContainText('가나푸드');
+  });
+
+  test('목록만 못 읽으면 지도와 고르기는 그대로이고, 다시 시도하면 목록이 나온다', async ({
+    page
+  }) => {
+    let cut = true;
+    await page.route('**/api/v1/intake/feed*', async (route) => {
+      if (cut) await route.fulfill({ status: 400 });
+      else await route.fallback();
+    });
+    await openHome(page, { search: OPEN });
+    const retry = sheet(page).getByRole('button', { name: '다시 시도' });
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    await expect(newsButton(page, '모두')).toBeVisible();
+    cut = false;
+    await retry.click();
+    await expect(rows(page).first()).toBeVisible();
+  });
+
+  for (const [account, open] of [
+    ['3-usual-late', OPEN],
+    ['3-usual-stalled', OPEN],
+    ['3-usual-unplaced', OPEN],
+    ['3-tomorrow', OPEN],
+    ['3-zero-blank', ''],
+    ['0', '']
+  ] as const)
+    test(`${account} 계정의 ${open === '' ? '닫힌 판' : '펼친 현황판'}이 창 열한 가지에서 넘치거나 잘리지 않는다`, async ({
+      page
+    }) => {
+      await openHome(page, { account, search: open });
+      for (const size of WINDOW_SIZES) {
+        await page.setViewportSize(size);
+        await settled(page);
+        await expectWindowFit(page, `${size.width}×${size.height}`);
+      }
+    });
+});
