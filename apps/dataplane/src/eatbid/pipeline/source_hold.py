@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from eatbid.pipeline.capture import SourceThrottledError
+from eatbid.failures.errors import SourceThrottledError
 from eatbid.source.policy import HOLD_STEPS
 
 EAT_SOURCE = "eat"
@@ -58,4 +58,5 @@ class SourceHeldError(SourceThrottledError):
             f"source {hold.source} is held until {hold.release_after.isoformat()} ({hold.reason}: {hold.detail})",
         )
         self.status_code = 0
+        self.phase = None
         self.hold = hold

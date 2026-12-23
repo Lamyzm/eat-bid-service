@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-09-16
 - Supersedes: [ADR 0046](0046-telemetry-wire-correlation-and-alert-origin.md) 결정 6 가운데 두 곳. (a) "해소될 때까지 같은 위반을 반복해 보내지 않는다"를 폐기하고 심각도별 재알림과 하루 요약으로 대체한다. (b) 감시 상태를 R2 JSON 하나에 두던 구현 선택(`monitoring/store.py`)을 `monitoring` 스키마의 표로 대체한다. 결정 6의 나머지 — 출처 둘·도착지 하나, 생존 확인은 밖에서 미는 쪽, 한 회차의 위반은 한 통으로 — 는 그대로다.
+- 보충: 결정 1의 60분 재알림에 밤 예외가 하나 있다. 23~07시에는 `source-hold`와, 보류가 열려 있는 동안의 poll-open 회차 실패를 다시 알리지 않는다
+  ([ADR 0133](0133-collect-all-day-every-day.md) 결정 4, 2026-12-24).
 - 관련 작업: EAT-242(R1), EAT-243(R2), 설계 `docs/superpowers/plans/2026-09-16-ops-signal-design.md`
 
 ## Context

@@ -77,7 +77,7 @@ describe("수집 표지 reader·판정(PostgreSQL)", () => {
       const status = async () => Effect.runPromise(useCaseOf(api).execute());
       const reset = async () => owner`truncate table ingest.run cascade`;
 
-      // run 없음: 수집 기준 행은 있으니 판정은 하고, 판정 창 안이라 늦음이다. 활성 build도 아직 없다.
+      // run 없음: 수집 기준 행은 있으니 판정은 하고, 업무 시간 안이라 늦음이다. 활성 build도 아직 없다.
       const empty = await status();
       expect(empty.notices).toEqual({ state: "late", lastPublishedAt: null, runningSince: null });
       expect(empty.results.state).toBe("late");
