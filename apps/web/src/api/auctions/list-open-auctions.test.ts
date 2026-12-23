@@ -111,7 +111,13 @@ describe('열린 공고 목록 resource 조회', () => {
       baseAmountMin: '3000000.00',
       baseAmountMax: '30000000.00',
       cursor: '5796468',
-      organization: '3101'
+      organization: '3101',
+      floorRate: '90',
+      changeKind: 'rebid',
+      closesHour: 10,
+      eligibilityUnknown: 'exclude',
+      qMatch: 'words',
+      include: ['opens-at']
     };
     const accepted = Object.keys(openAuctionListQuerySchema.shape).filter((key) => !fixed.has(key));
     expect(accepted.filter((key) => !(key in samples))).toEqual([]);
@@ -121,8 +127,8 @@ describe('열린 공고 목록 resource 조회', () => {
       inputs.push(input as { query: Record<string, unknown> });
       return emptyList;
     });
-    // 계약이 마감 시간 창과 마감 달력일을 함께 받지 않으므로 둘로 나눠 보낸다.
-    const { closesOn: _closesOn, ...withHours } = samples;
+    // 계약이 마감 시간 창과 마감 달력일을 함께 받지 않으므로 둘로 나눠 보낸다. 마감 시는 마감 달력일과 함께만 받는다.
+    const { closesOn: _closesOn, closesHour: _closesHour, ...withHours } = samples;
     await listOpenAuctionsWith(request, withHours);
     const { closesWithinHours: _hours, ...withDay } = samples;
     await listOpenAuctionsWith(request, withDay);

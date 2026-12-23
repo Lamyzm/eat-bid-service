@@ -5,14 +5,42 @@ import { kstDateTextSchema } from "../../../atoms/calendar";
 import { canonicalMoneyAmountSchema } from "../../../atoms/decimal";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import {
+  announcementChangeKindFilterSchema,
+  closesHourSchema,
   eligibilityAreaFilterSchema,
+  eligibilityUnknownFilterSchema,
   itemsFilterSchema,
   itemUnknownFilterSchema,
+  openAuctionFloorRateFilterSchema,
+  openAuctionNarrowingRule,
   regionUnknownFilterSchema,
   openAuctionStateSchema,
+  searchMatchSchema,
   searchTextSchema,
   sigunguFilterSchema,
 } from "./list-open-auctions.query";
+
+/**
+ * 요약에 덧붙일 칸이다. `facets`는 칸마다 **그 칸의 거름만 빼고** 센 수다(넣을 공고 펼침판, #1246) — 칩·막대·단추를 누르면 목록이 그 수가
+ * 된다. 한 값도 배열로 편다.
+ */
+export const OPEN_AUCTION_SUMMARY_INCLUDES = ["facets"] as const;
+export const openAuctionSummaryIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(OPEN_AUCTION_SUMMARY_INCLUDES)).min(1).max(OPEN_AUCTION_SUMMARY_INCLUDES.length),
+);
+
+type OpenAuctionSummaryFacetQuery = { include?: readonly string[]; facetDay?: string; facetAreas?: readonly string[] };
+
+/** facet 입력(`facetDay`·`facetAreas`)은 `include=facets`와 함께만 뜻이 있다. 혼자 오면 무엇을 셌는지 응답이 말하지 못해 400이다. */
+function openAuctionSummaryFacetRule<Query extends OpenAuctionSummaryFacetQuery>(ctx: z.core.ParsePayload<Query>): void {
+  const facets = ctx.value.include?.includes("facets") === true;
+  for (const key of ["facetDay", "facetAreas"] as const) {
+    if (ctx.value[key] !== undefined && !facets) {
+      ctx.issues.push({ code: "custom", message: "facet 입력은 include=facets와 함께 보냅니다.", input: ctx.value, path: [key] });
+    }
+  }
+}
 
 /**
  * 달력 창의 상한이다. 마감일 축이 2주를 기본으로 보는 이유는 사용자가 **나흘 이상 전에 낸 적이
@@ -26,8 +54,10 @@ export const MAX_CALENDAR_WINDOW_DAYS = 31;
  * 코호트를 말하게 되므로 같은 atom을 그대로 받는다.
  *
  * 다른 점은 둘이다. `cursor`와 `limit`이 없다 — 요약은 페이지가 아니라 전체를 센다. 그리고 달력 창
- * 양끝을 받는다. `closesOn`도 받지 않는다. 하루로 좁힌 요약은 그 하루만 세게 되는데 화면은 그 하루를
- * 고른 상태에서도 **달력 전체**를 계속 보여야 하기 때문이다.
+ * 양끝을 받는다.
+ *
+ * `closesOn`은 넣을 공고 펼침판(#1246)만 opt-in으로 보낸다. 보내면 `totalCount`·달력을 포함한 모든 수가 그 하루로 좁혀진다 — 하루를 고른
+ * 상태에서 달력 전체를 보여야 하는 화면은 보내지 않고, 날 막대는 그 거름을 뺀 `facets.closingDays`로 그린다.
  */
 export const openAuctionSummaryQuerySchema = z.strictObject({
   state: openAuctionStateSchema.default("open"),
@@ -46,6 +76,22 @@ export const openAuctionSummaryQuerySchema = z.strictObject({
   baseAmountMax: canonicalMoneyAmountSchema.optional(),
   calendarFrom: kstDateTextSchema,
   calendarTo: kstDateTextSchema,
-});
+  // 목록이 받는 넣을 공고 펼침판 거름(#1246)이면 요약도 받는다. 빠지면 그 거름을 켰을 때 표의 행과 수가 다른 집합을 말한다.
+  floorRate: openAuctionFloorRateFilterSchema.optional(),
+  changeKind: announcementChangeKindFilterSchema.optional(),
+  closesOn: kstDateTextSchema.optional(),
+  closesHour: closesHourSchema.optional(),
+  announcedOn: kstDateTextSchema.optional(),
+  eligibilityUnknown: eligibilityUnknownFilterSchema.optional(),
+  qMatch: searchMatchSchema.optional(),
+  include: openAuctionSummaryIncludeSchema.optional(),
+  /** 시간별 마감 수(`facets.closingHours`)를 낼 KST 날이다. 빼면 고른 마감 날(`closesOn`), 그것도 없으면 오늘이다. */
+  facetDay: kstDateTextSchema.optional(),
+  /**
+   * 고른 참가제한지역 코드들의 **서로 다른 공고 수**를 따로 셀 코드다(`facets.areaSetCount`). `최근 넣은` 칩처럼 코드 여럿을 한 번에 켤 때 그
+   * 수를 지역별 수에서 더하면 지역이 여럿인 공고를 두 번 세므로 서버가 센다.
+   */
+  facetAreas: eligibilityAreaFilterSchema.optional(),
+}).check(openAuctionNarrowingRule).check(openAuctionSummaryFacetRule);
 
 export type OpenAuctionSummaryQuery = z.output<typeof openAuctionSummaryQuerySchema>;

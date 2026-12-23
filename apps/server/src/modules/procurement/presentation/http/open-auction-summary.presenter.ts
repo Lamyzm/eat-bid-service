@@ -1,8 +1,28 @@
 /** @module 책임: 열린 공고 요약 결과(reader query와 집계)를 공개 V1 응답으로 직렬화하는 순수 presenter다. */
-import type { OpenAuctionSummaryV1Response } from "@eatbid/contracts";
+import type { OpenAuctionFacets, OpenAuctionSummaryV1Response } from "@eatbid/contracts";
 
 import { bidRateWire, codeReferenceWire, instantText, martBuildLineageWire } from "../../../../platform/http/wire";
+import type { OpenAuctionFacetsRecord } from "../../application/open-auction-summary-reader";
 import type { OpenAuctionSummaryResult } from "../../application/summarize-open-auctions";
+
+/** facet 수는 reader가 칸마다 그 칸만 푼 집합으로 세어 왔다. 코드 참조를 wire로 옮길 뿐 수를 다시 세지 않는다(#1246). */
+function facetsWire(facets: OpenAuctionFacetsRecord): OpenAuctionFacets {
+  return {
+    floorRates: facets.floorRates.map(({ floorRate, count }) => ({ floorRate, count })),
+    floorRateUnobserved: facets.floorRateUnobserved,
+    changeKinds: facets.changeKinds.map(({ changeKind, count }) => ({ changeKind, count })),
+    announcedToday: facets.announcedToday,
+    closingDays: facets.closingDays.map(({ day, count }) => ({ day, count })),
+    closingUnobserved: facets.closingUnobserved,
+    closingHours: { day: facets.closingHours.day, counts: [...facets.closingHours.counts] },
+    eligibilitySidos: facets.eligibilitySidos.map((entry) => ({ sido: codeReferenceWire(entry.sido), shapeKeys: [...entry.shapeKeys], count: entry.count })),
+    eligibilityAreas: facets.eligibilityAreas.map((entry) => ({ area: codeReferenceWire(entry.area), count: entry.count })),
+    eligibilityUnobserved: facets.eligibilityUnobserved,
+    areaSetCount: facets.areaSetCount,
+    items: facets.items.map(({ item, count }) => ({ item, count })),
+    itemUnobserved: facets.itemUnobserved,
+  };
+}
 
 export function toOpenAuctionSummaryResponse(result: OpenAuctionSummaryResult): OpenAuctionSummaryV1Response {
   const { query, summary } = result;
@@ -38,6 +58,8 @@ export function toOpenAuctionSummaryResponse(result: OpenAuctionSummaryResult): 
     })),
     latestObservedAt: summary.latestObservedAt === null ? null : instantText(summary.latestObservedAt),
     nextClosingDay: summary.nextClosingDay,
+    // facet은 물은 요청에만 싣는다 — 옛 화면이 받던 응답과 같다.
+    ...(summary.facets === undefined ? {} : { facets: facetsWire(summary.facets) }),
     meta: {
       // 기준 시각과 달력 창을 되돌려 실어야 이 수치들이 어느 코호트의 것인지 응답만으로 닫힌다.
       asOf: instantText(query.asOf),

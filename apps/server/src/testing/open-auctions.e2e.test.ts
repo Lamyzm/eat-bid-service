@@ -319,3 +319,65 @@ describe("열린 공고 목록 HTTP 경로", () => {
     });
   });
 });
+
+describe("넣을 공고 좁히기 opt-in HTTP 경로(#1246)", () => {
+  test("새 거름은 HTTP에서 reader query까지 이어지고 meta가 되돌려 싣는다 — 안 보내면 reader query에 그 이름이 없다", async () => {
+    const observed: OpenAuctionQuery[] = [];
+    const reader: OpenAuctionReader = {
+      listOpen: async (query) => {
+        observed.push(query);
+        return {
+          kind: "page",
+          page: {
+            auctions: [{ ...record, opensAt: query.includeOpensAt === true ? Temporal.Instant.from("2026-09-08T05:00:00Z") : undefined }],
+            nextCursor: null,
+            sampleCount: 1,
+            eligibilityMatchedCount: 0,
+            eligibilityUnobservedCount: 0,
+            snapshotLineage: lineage,
+            orgSummaryLineage: lineage,
+          },
+        };
+      },
+    };
+    await withServer(reader, async (server) => {
+      const narrowed = await request(server).get(listPath({
+        floorRate: "90",
+        changeKind: "rebid",
+        closesOn: "2026-09-08",
+        closesHour: 11,
+        eligibilityUnknown: "exclude",
+        q: "급식 육류",
+        qMatch: "words",
+        include: ["opens-at"],
+      }));
+      expect(narrowed.status).toBe(200);
+      expect(observed[0]).toMatchObject({
+        floorRateFilter: "90",
+        changeKindFilter: "rebid",
+        closesOnKst: "2026-09-08",
+        closesHourKst: 11,
+        excludeUnknownEligibility: true,
+        searchText: "급식 육류",
+        searchWords: true,
+        includeOpensAt: true,
+      });
+      expect(narrowed.body.auctions[0].opensAt).toBe("2026-09-08T05:00:00Z");
+      expect(narrowed.body.meta).toMatchObject({
+        floorRate: "90",
+        changeKind: "rebid",
+        closesHour: 11,
+        eligibilityUnknown: "exclude",
+        qMatch: "words",
+      });
+
+      const plain = await request(server).get(listPath());
+      expect(plain.status).toBe(200);
+      for (const key of ["floorRateFilter", "changeKindFilter", "closesHourKst", "excludeUnknownEligibility", "searchWords", "includeOpensAt"]) {
+        expect(Object.keys(observed[1]!)).not.toContain(key);
+      }
+      expect(Object.keys(plain.body.auctions[0])).not.toContain("opensAt");
+      expect(Object.keys(plain.body.meta)).not.toContain("floorRate");
+    });
+  });
+});

@@ -90,8 +90,9 @@ describe("열린 공고 목록 계약", () => {
    * (2026-09-15 `itemUnknown`·`bidState`가 그랬다).
    */
   test("표본 meta는 계약이 요구하는 키를 하나도 빠뜨리지 않는다", () => {
-    // `organization`은 기관 필터를 건 요청에만 싣는 opt-in key라 늘 있는 키가 아니다(#933).
-    const required = Object.keys(openAuctionListMetaSchema.shape).filter((key) => key !== "organization");
+    // `organization`은 기관 필터를 건 요청에만 싣는 opt-in key라 늘 있는 키가 아니다(#933). 넣을 공고 펼침판 거름(#1246)도 보낸 요청에만 싣는다.
+    const optIn = new Set(["organization", "floorRate", "changeKind", "closesHour", "eligibilityUnknown", "qMatch"]);
+    const required = Object.keys(openAuctionListMetaSchema.shape).filter((key) => !optIn.has(key));
     expect(Object.keys(meta).toSorted()).toEqual(required.toSorted());
   });
 
@@ -218,5 +219,26 @@ describe("열린 공고 목록 계약", () => {
     })).toBe("/api/v1/auctions/summary?calendarFrom=2026-09-07&calendarTo=2026-09-20&sido=41&state=open");
     // 응답 schema는 operation이 가리키는 것과 같은 객체다.
     expect(auctionV1Operations.listOpen.successResponses[200].schema).toBe(openAuctionListV1ResponseSchema);
+  });
+
+  test("넣을 공고 펼침판 거름은 opt-in이고 짝 없이 오면 400 대상이다(#1246)", () => {
+    expect(openAuctionListQuerySchema.parse({ floorRate: "90", changeKind: "rebid", eligibilityUnknown: "exclude" }))
+      .toMatchObject({ floorRate: "90", changeKind: "rebid", eligibilityUnknown: "exclude" });
+    expect(openAuctionListQuerySchema.parse({ closesOn: "2026-12-24", closesHour: "9" })).toMatchObject({ closesHour: 9 });
+    expect(openAuctionListQuerySchema.parse({ q: "김해 제일", qMatch: "words" })).toMatchObject({ qMatch: "words" });
+    expect(openAuctionListQuerySchema.parse({ include: "opens-at" })).toMatchObject({ include: ["opens-at"] });
+    const orphanHour = openAuctionListQuerySchema.safeParse({ closesHour: "9" });
+    expect(orphanHour.error?.issues.map((issue) => issue.path.join("."))).toEqual(["closesHour"]);
+    const orphanMatch = openAuctionListQuerySchema.safeParse({ qMatch: "words" });
+    expect(orphanMatch.error?.issues.map((issue) => issue.path.join("."))).toEqual(["qMatch"]);
+    expect(openAuctionListQuerySchema.safeParse({ floorRate: "87.995" }).success).toBe(false);
+    expect(openAuctionListQuerySchema.safeParse({ changeKind: "003" }).success).toBe(false);
+    expect(openAuctionListQuerySchema.safeParse({ closesOn: "2026-12-24", closesHour: "24" }).success).toBe(false);
+    expect(openAuctionListQuerySchema.safeParse({ eligibilityUnknown: "include" }).success).toBe(false);
+  });
+
+  test("되돌려 싣는 거름과 개찰 예정 시각은 보낸 요청에만 있다(#1246)", () => {
+    expect(openAuctionListMetaSchema.safeParse({ ...meta, floorRate: "88", closesHour: 14, eligibilityUnknown: "exclude" }).success).toBe(true);
+    expect(openAuctionListMetaSchema.safeParse({ ...meta, floorRate: "89" }).success).toBe(false);
   });
 });
