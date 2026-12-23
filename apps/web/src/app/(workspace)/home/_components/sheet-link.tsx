@@ -15,7 +15,8 @@ export function SheetLink({
   return (
     <Link
       href={href}
-      className='inline-flex items-center gap-0.5 rounded-focus font-semibold text-ink-2 underline-offset-4 hover:underline'
+      // 글줄 사이는 그대로 두고 누를 높이만 32px로 넓힌다(screen-system §11).
+      className='-mx-1 -my-1.5 inline-flex min-h-8 items-center gap-0.5 rounded-focus px-1 font-semibold text-ink-2 underline-offset-4 hover:underline'
     >
       {children}
       <Icons.chevronRight aria-hidden className='size-4 text-ink-3' />

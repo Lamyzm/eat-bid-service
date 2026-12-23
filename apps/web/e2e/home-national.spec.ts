@@ -132,7 +132,7 @@ test.describe('오늘 전국 개찰', () => {
     }
     await page.setViewportSize({ width: 390, height: 664 });
     await settled(page);
-    const list = frame(page, 'openings').getByRole('group', { name: '공고가 많은 지역' });
+    const list = frame(page, 'openings').getByRole('group', { name: '지역 목록' });
     await list.getByRole('button', { name: /^서울/ }).click();
     await expect(title(page)).toHaveText('서울 개찰 결과');
     await list.getByRole('button', { name: /^서울/ }).click();
@@ -145,11 +145,14 @@ test.describe('오늘 전국 개찰', () => {
     const last = list.getByRole('button').last();
     await expect(last).toHaveText(`세종${items(sejong.count)}`);
     await expect(last).toHaveAttribute('aria-pressed', 'true');
-    // 끝줄이 다시 다섯째로 많은 시도가 되어도 초점은 누른 자리에 남는다.
+    // 고르기를 풀어도 다른 시도를 고를 때까지 끝줄은 세종이다. 줄이 바뀌면 두 번 누른 사람은 고르지 않은 시도를 고른다.
     await last.press('Enter');
     await expect(title(page)).toHaveText('방금 나온 결과');
-    await expect(last).not.toContainText('세종');
     await expect(last).toBeFocused();
+    await last.dblclick();
+    await expect(title(page)).toHaveText('방금 나온 결과');
+    await list.getByRole('button', { name: /^서울/ }).click();
+    await expect(last).not.toContainText('세종');
   });
 
   test('키보드로 지도를 옮기면 초점 고리가 맨 위에 그려지고 이름표에도 초점이 보인다', async ({
@@ -249,7 +252,7 @@ test.describe('오늘 올라온 공고', () => {
     await expect(title(page)).toHaveText(/^육류 공고/);
     await expect(several.filter({ hasText: /^육류 외 3$/ }).first()).toBeVisible();
     await expect(several.filter({ hasNotText: /^육류/ })).toHaveCount(0);
-    await sheet(page).getByRole('link', { name: '넣을 공고에서 더 보기' }).click();
+    await sheet(page).getByRole('link', { name: '넣을 공고 보기' }).click();
     await page.waitForURL(
       ({ pathname, searchParams }) => pathname === '/work' && searchParams.get('item') === '육류'
     );
@@ -266,6 +269,34 @@ test.describe('오늘 올라온 공고', () => {
     });
   });
 });
+
+for (const [width, height] of [
+  [1366, 633],
+  [390, 664]
+] as const)
+  test(`${width}×${height}에서 자료 판의 링크마다 누를 높이가 32px 이상이고 이웃 링크를 덮지 않는다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height });
+    for (const open of ['openings', 'notices']) {
+      await openHome(page, { search: `?open=${open}` });
+      await expect(rows(page).nth(20)).toBeAttached();
+      const low = await sheet(page)
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.flatMap((link) => {
+            link.scrollIntoView({ block: 'center' });
+            const { left, top, width, height } = link.getBoundingClientRect();
+            // 글자 뒤에 깔린 누름 자리까지 세려고 가운데 세로줄을 1px씩 눌러 본다.
+            const hits = [...Array(Math.round(height) + 40).keys()].filter((step) =>
+              link.contains(document.elementFromPoint(left + width / 2, top - 20 + step))
+            );
+            return hits.length < 32 ? [`${link.textContent} ${hits.length}px`] : [];
+          })
+        );
+      expect(low, open).toEqual([]);
+    }
+  });
 
 test.describe('새 줄이 들어올 때', () => {
   test('목록을 내려 읽는 중이면 보던 줄이 그대로 있고, 단추를 누르면 새 결과가 맨 위에 보인다', async ({

@@ -35,7 +35,12 @@ export function FeedRow({
             <span key={detail}>{detail}</span>
           ))}
         </p>
-        <div className='min-w-0 truncate'>{aside}</div>
+        <div
+          data-slot='feed-row-aside'
+          className='min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap'
+        >
+          {aside}
+        </div>
       </div>
     </div>
   );

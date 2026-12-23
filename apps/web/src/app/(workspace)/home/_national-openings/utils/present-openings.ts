@@ -78,7 +78,7 @@ export function openingsTitle(view: OpeningsView | null): string {
 
 const TOP_SIDOS = 5;
 
-/** 지도 옆 목록에 드는 많은 시도 다섯이다. 고른 시도가 다섯 밖이면 마지막 줄에 선다 — 이름표가 없는 작은 지도에서는 이 목록만 건수를 말한다. */
+/** 지도 옆 목록에 드는 많은 시도 다섯이다. `picked`가 다섯 밖이면 마지막 줄에 선다 — 이름표가 없는 작은 지도에서는 이 목록만 건수를 말한다. */
 export function topSidos(
   sidos: readonly SidoCount[],
   picked: string | null = null

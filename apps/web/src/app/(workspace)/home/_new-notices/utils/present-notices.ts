@@ -48,8 +48,8 @@ export function noticesTitle({ asked, recent }: RecentNoticesRead): string {
   return `${name} 공고 ${formatCount(recent.total)}`;
 }
 
-/** 목록 끝에서 이어 볼 넣을 공고의 주소다. 고른 품목은 그대로 걸고, `품목 미표시`는 그 화면에 없는 조건이라 걸지 않는다. */
-export function moreNoticesRoute({ item }: RecentNoticesRead['asked']): WorkRoute {
+/** 목록 끝에서 가는 넣을 공고의 주소다. 고른 품목은 그대로 걸고, `품목 미표시`는 그 화면에 없는 조건이라 걸지 않는다. */
+export function workRouteOf({ item }: RecentNoticesRead['asked']): WorkRoute {
   return buildWorkRoute({ items: item === null || item === 'unknown' ? [] : [item] });
 }
 

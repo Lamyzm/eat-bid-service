@@ -1,6 +1,8 @@
 /** @module 책임: 이름표를 붙일 자리가 없는 작은 지도 옆에서 많은 시도 다섯과 고른 시도를 누르는 목록으로 그린다. 지도에서 서울처럼 작은 시도는 손가락으로 누르기 어렵다. */
 'use client';
 
+import { useState } from 'react';
+
 import { groupDigits } from '@/shared/lib/number-format';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
@@ -16,20 +18,23 @@ export function TopSidoPicker({
   /** 이미 고른 시도를 다시 누르면 `null`이다. */
   readonly onPick: (sido: string | null) => void;
 }) {
+  // 다섯 밖의 시도는 고르기를 풀어도 다른 시도를 고를 때까지 끝줄에 남는다. 바로 빼면 방금 누른 단추가 사라져 초점을 잃고, 두 번 누르면 엉뚱한 시도가 골라진다.
+  const [lastPicked, setLastPicked] = useState(picked);
+  if (picked !== null && picked !== lastPicked) setLastPicked(picked);
   return (
     <ToggleGroup
       orientation='vertical'
-      aria-label='공고가 많은 지역'
-      className='w-full gap-0.5'
+      aria-label='지역 목록'
+      className='w-full gap-0'
       value={picked === null ? [] : [picked]}
       onValueChange={([next]) => onPick(next ?? null)}
     >
-      {topSidos(sidos, picked).map(({ id, name, count }, place) => (
+      {topSidos(sidos, lastPicked).map(({ id, name, count }) => (
         <ToggleGroupItem
-          // oxlint-disable-next-line react/no-array-index-key -- 고르기를 풀면 끝줄이 다른 시도로 바뀐다. 시도로 key를 두면 방금 누른 단추가 사라져 초점을 잃는다.
-          key={place}
+          key={id}
           value={id}
-          className='pressable w-full cursor-pointer justify-between gap-3 rounded-chip bg-tile-line/60 px-2 text-label font-semibold text-tile-ink tabular-nums hover:bg-tile-line hover:text-tile-ink focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-tile-ink aria-pressed:text-tile-ground'
+          // 줄 사이의 틈은 32px 안에서 낸다. 틈을 줄 밖에 두면 낮은 휴대폰에서 다섯 줄이 아래 글에 닿는다.
+          className='pressable w-full cursor-pointer justify-between gap-3 rounded-chip border-y border-transparent bg-tile-line/60 bg-clip-padding px-2 text-label font-semibold text-tile-ink tabular-nums hover:bg-tile-line hover:text-tile-ink focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-tile-ink aria-pressed:text-tile-ground'
         >
           <span className='truncate'>{name}</span>
           <span className='font-extrabold'>

@@ -17,10 +17,10 @@ import { kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useRecentNotices } from '../hooks/use-recent-notices';
 import {
-  moreNoticesRoute,
   noticeKey,
   noticesTitle,
   sidoOptions,
+  workRouteOf,
   type NoticeWire
 } from '../utils/present-notices';
 import { NoticeRow } from './notice-row';
@@ -91,7 +91,7 @@ function NoticeList({ state }: { readonly state: ReadState<RecentNoticesRead> })
             <NoticeRow notice={notice} today={today} item={asked.item} />
           )}
           empty='조건에 맞는 공고가 없어요'
-          more={<SheetLink href={moreNoticesRoute(asked)}>넣을 공고에서 더 보기</SheetLink>}
+          more={<SheetLink href={workRouteOf(asked)}>넣을 공고 보기</SheetLink>}
         />
       );
     }

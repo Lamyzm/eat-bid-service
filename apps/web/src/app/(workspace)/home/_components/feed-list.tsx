@@ -36,7 +36,7 @@ interface FeedListProps<Row> {
   readonly renderRow: (row: Row) => ReactNode;
   /** 줄이 하나도 없을 때의 글이다. */
   readonly empty: string;
-  /** 줄이 끝난 자리에서 나머지를 볼 수 있는 화면으로 가는 링크다. */
+  /** 줄이 끝난 자리에서 이어 볼 화면으로 가는 링크다. */
   readonly more?: ReactNode;
 }
 
