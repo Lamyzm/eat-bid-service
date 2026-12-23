@@ -28,6 +28,15 @@ const itemFilterFields = {
   itemUnknown: z.enum(["include", "only"]).optional(),
 } as const;
 
+type ItemFilterQuery = { items?: readonly string[]; itemUnknown?: string };
+
+/** `only`는 품목 모름 회차만 보겠다는 뜻이라 원자와 함께 올 수 없다 — 분석 조건의 품목 규칙과 같다. 함께 받으면 서버가 어느 한쪽을 말없이 버린다. */
+function itemRule<Query extends ItemFilterQuery>(ctx: z.core.ParsePayload<Query>): void {
+  if (ctx.value.itemUnknown === "only" && ctx.value.items !== undefined) {
+    ctx.issues.push({ code: "custom", message: "품목 모름만 보는 요청에는 품목 원자를 함께 보내지 않습니다.", input: ctx.value, path: ["items"] });
+  }
+}
+
 export const ORGANIZATION_ROUND_INCLUDES = ["points"] as const;
 
 type RoundsQuery = { include?: readonly string[]; pointsLimit?: number };
@@ -52,7 +61,7 @@ export const organizationRoundsQuerySchema = z.strictObject({
   before: instantTextSchema.optional(),
   include: repeated(z.enum(ORGANIZATION_ROUND_INCLUDES), ORGANIZATION_ROUND_INCLUDES.length).optional(),
   pointsLimit: z.coerce.number().int().min(1).max(maxOrganizationRoundPoints).optional(),
-}).check(roundsRule).meta({ id: "OrganizationRoundsQuery" });
+}).check(roundsRule).check(itemRule).meta({ id: "OrganizationRoundsQuery" });
 
 export const ORGANIZATION_BIDDER_INCLUDES = ["floor-split"] as const;
 
@@ -64,7 +73,7 @@ export const organizationBiddersQuerySchema = z.strictObject({
   period: organizationPeriodSchema.optional(),
   ...itemFilterFields,
   include: repeated(z.enum(ORGANIZATION_BIDDER_INCLUDES), ORGANIZATION_BIDDER_INCLUDES.length).optional(),
-}).meta({ id: "OrganizationBiddersQuery" });
+}).check(itemRule).meta({ id: "OrganizationBiddersQuery" });
 
 export type OrganizationRoundsQuery = z.output<typeof organizationRoundsQuerySchema>;
 export type OrganizationBiddersQuery = z.output<typeof organizationBiddersQuerySchema>;

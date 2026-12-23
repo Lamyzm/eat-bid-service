@@ -37,7 +37,10 @@ export interface OrganizationBiddersOptions {
   readonly floorSplit: boolean;
 }
 
-const DEFAULT_BIDDERS_OPTIONS: OrganizationBiddersOptions = { months: organizationAuctionLedgerMonths, itemFilter: { kind: "all" }, floorSplit: false };
+/** 자주 넣는 업체의 기본 기간(달)이다. 기관 장부·학교 머리와 같은 "지난 12달"이다. */
+export const BIDDERS_DEFAULT_MONTHS = organizationAuctionLedgerMonths;
+
+const DEFAULT_BIDDERS_OPTIONS: OrganizationBiddersOptions = { months: BIDDERS_DEFAULT_MONTHS, itemFilter: { kind: "all" }, floorSplit: false };
 
 function attempt<Value>(read: () => Promise<Value>): Effect.Effect<Value, OrganizationNotFound | ProcurementDependencyUnavailable> {
   return Effect.tryPromise({

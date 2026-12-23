@@ -103,21 +103,25 @@ export function organizationBiddersQuery(
   organizationId: bigint,
   range: OrganizationOpenedRange,
   limit: number,
-  itemFilter: AnalysisItemFilter = { kind: "all" },
+  items: { readonly filter: AnalysisItemFilter; readonly roundSummaryBuildId: bigint } | null = null,
 ): SQL {
   // 품목은 업체 회차 mart의 단일 원자 열이 아니라 회차 요약의 품목 다리표로 가른다 — 원자가 여럿인 공고도 잡힌다(#1245). 같은 공고 상세의 지난
-  // 회차 목록과 같은 정의다.
-  const item = itemPredicate(itemFilter);
-  const itemFilterSql = item === null ? sql`` : sql`
+  // 회차 목록과 같은 정의다. 회차 요약 build는 계보로 읽은 id를 그대로 받아 계보와 줄이 다른 build를 보지 않는다.
+  const item = items === null ? null : itemPredicate(items.filter);
+  const itemFilterSql = items === null || item === null ? sql`` : sql`
          and exists (
            select 1 from mart.org_round_summary summary
-            where summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
+            where summary.build_id = ${items.roundSummaryBuildId}
               and summary.auction_attempt_id = entry.auction_attempt_id
               ${item}
          )`;
+  // 결과 칸이 하한 위아래를 말하지 않는 줄(낙찰 결정 미관측)은 같은 줄의 기초금액 대비 대표 투찰과 그날 하한으로 가른다. 모두가 하한 아래로
+  // 넣어 유찰된 공고의 투찰을 "가를 수 없음"으로 뭉개지 않는다.
+  const undecided = sql`entries.result in ('not-awarded', 'unknown')`;
+  const comparable = sql`entries.bid_base_rate is not null and entries.day_floor_bid_rate is not null`;
   return sql`
     with entries as materialized (
-      select entry.supplier_party_id, entry.auction_attempt_id, entry.result
+      select entry.supplier_party_id, entry.auction_attempt_id, entry.result, entry.bid_base_rate, entry.day_floor_bid_rate
         from mart.firm_round_entry entry
        where entry.build_id = ${buildId}
          and entry.organization_id = ${organizationId}
@@ -128,9 +132,11 @@ export function organizationBiddersQuery(
       select entries.supplier_party_id, count(*)::integer as bid_count,
              count(*) filter (where entries.result = 'awarded')::integer as won_count,
              -- 업체 회차 mart의 결과 칸 그대로다. 하한 위·아래는 다른 업체가 낙찰한 공고에만 붙고, 유찰·모름은 가를 수 없다.
-             count(*) filter (where entries.result in ('awarded', 'above-floor'))::integer as above_floor_count,
-             count(*) filter (where entries.result = 'below-floor')::integer as below_floor_count,
-             count(*) filter (where entries.result in ('not-awarded', 'unknown'))::integer as undetermined_count
+             count(*) filter (where entries.result in ('awarded', 'above-floor')
+                                 or (${undecided} and ${comparable} and entries.bid_base_rate >= entries.day_floor_bid_rate))::integer as above_floor_count,
+             count(*) filter (where entries.result = 'below-floor'
+                                 or (${undecided} and ${comparable} and entries.bid_base_rate < entries.day_floor_bid_rate))::integer as below_floor_count,
+             count(*) filter (where ${undecided} and not (${comparable}))::integer as undetermined_count
         from entries
        group by entries.supplier_party_id
     ),
@@ -223,10 +229,15 @@ export class DrizzleOrganizationDetailReader implements OrganizationDetailReader
       select exists (select 1 from core.organization where organization_id = ${input.organizationId}) as found`);
     if (present?.found !== true) return null;
     const lineage = await readActiveMartBuildLineage(this.database, FIRM_ROUND_ENTRY);
-    if (lineage === null) return { lineage: null, bidders: [], bidderCount: 0, auctionCount: 0 };
+    const filtered = input.itemFilter.kind !== "all";
+    const roundSummaryLineage = filtered ? await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY) : undefined;
+    const empty = { lineage, bidders: [], bidderCount: 0, auctionCount: 0, ...(filtered ? { roundSummaryLineage: roundSummaryLineage ?? null } : {}) };
+    // 품목을 가를 회차 요약 build가 없으면 어느 공고가 그 품목인지 모른다. 거르지 않은 수를 내지 않고 빈 결과로 답한다(AGENTS 3).
+    if (lineage === null || (filtered && (roundSummaryLineage ?? null) === null)) return empty;
+    const items = filtered && roundSummaryLineage ? { filter: input.itemFilter, roundSummaryBuildId: roundSummaryLineage.buildId } : null;
     const rows = await rowsOf<BidderRow>(
       this.database,
-      organizationBiddersQuery(lineage.buildId, input.organizationId, input.range, input.limit, input.itemFilter),
+      organizationBiddersQuery(lineage.buildId, input.organizationId, input.range, input.limit, items),
     );
     const first = rows[0];
     return {
@@ -242,6 +253,7 @@ export class DrizzleOrganizationDetailReader implements OrganizationDetailReader
       }]),
       bidderCount: first === undefined ? 0 : count(first.bidder_count),
       auctionCount: first === undefined ? 0 : count(first.auction_count),
+      ...(filtered ? { roundSummaryLineage: roundSummaryLineage ?? null } : {}),
     };
   }
 }

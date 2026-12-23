@@ -9,7 +9,7 @@ import { AUCTION_ITEM_ATOMS, CODE_SCHEME_NAMES, type AuctionItemAtom } from "@ea
 import { sql, type SQL } from "drizzle-orm";
 
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../platform/database/sql-values";
-import type { AnalysisItemFilter } from "../../../application/analysis-time-series-reader";
+import { itemPredicate } from "../../../infrastructure/drizzle/analysis-time-series-query";
 import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import {
   latestSoloBidLateral,
@@ -38,14 +38,6 @@ type RoundRow = Omit<FactRow, "supplier_party_id"> & Readonly<{
 }>;
 
 type BidRow = Readonly<{ auction_revision_id: string | bigint; opened_at_text: string; supplier_party_id: string | bigint; bid_rate: string }>;
-
-/** 품목 거름이다. 분석 조건과 같은 뜻이다 — 원자는 OR, 원자 없는 회차는 `unknown`일 때만(`only`면 그것만). */
-function itemMatch(filter: AnalysisItemFilter): SQL {
-  if (filter.kind === "all") return sql`true`;
-  if (filter.kind === "unknown") return sql`cardinality(round_items.items) = 0`;
-  const matched = sql`round_items.items && ${textArrayLiteral(filter.atoms)}::text[]`;
-  return filter.unknown ? sql`(${matched} or cardinality(round_items.items) = 0)` : matched;
-}
 
 export function organizationRoundsQuery(query: OrganizationRoundsQuery): SQL {
   const floor = query.floorRate === null ? sql`` : sql`and by_organization.floor_rate = ${query.floorRate}::numeric`;
@@ -78,11 +70,15 @@ export function organizationRoundsQuery(query: OrganizationRoundsQuery): SQL {
         left join item_atom on item_atom.code_value_id = bridge.item_code_value_id
        group by rounds.auction_attempt_id
     ),
+    -- 품목 거름은 분석 조건·자주 넣는 업체와 같은 술어(itemPredicate, 회차 요약 다리표)다. 품목 모름의 정의가 한 곳에만 있다.
     picked as (
       select rounds.*, round_items.items
         from rounds
         join round_items on round_items.auction_attempt_id = rounds.auction_attempt_id
-       where ${itemMatch(query.itemFilter)}
+        join mart.org_round_summary summary
+          on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
+         and summary.auction_attempt_id = rounds.auction_attempt_id
+       where true ${itemPredicate(query.itemFilter) ?? sql``}
     ),
     totals as (
       select (select count(*) from picked)::int as sample_count,

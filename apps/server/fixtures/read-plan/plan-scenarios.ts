@@ -392,7 +392,7 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.readProfile({ organizationId: samples.organizationId, range });
       await reader.readBidders({ organizationId: samples.organizationId, range, limit: 1000, itemFilter, floorSplit: true });
       // 표본 DB에 활성 업체 회차 mart build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다.
-      await database.execute(organizationBiddersQuery(1n, samples.organizationId, range, 1000, itemFilter));
+      await database.execute(organizationBiddersQuery(1n, samples.organizationId, range, 1000, { filter: itemFilter, roundSummaryBuildId: samples.roundSummaryBuildId ?? 1n }));
     },
   },
   {

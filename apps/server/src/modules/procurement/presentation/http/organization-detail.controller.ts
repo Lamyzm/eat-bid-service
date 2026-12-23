@@ -28,9 +28,9 @@ import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
-import { GetOrganizationDetail, ListOrganizationAwardPoints } from "../../application/organization-detail";
+import { BIDDERS_DEFAULT_MONTHS, GetOrganizationDetail, ListOrganizationAwardPoints } from "../../application/organization-detail";
 import { OrganizationNotFound } from "../../application/organization-not-found";
-import { itemFilterOf } from "../../organization-detail/presentation/http/organization-rounds.controller";
+import { itemFilterOf } from "../../shared/item-filter/presentation/http/analysis-item-filter";
 import { toAwardPointsResponse } from "./award-points.presenter";
 import { toOrganizationBiddersResponse, toOrganizationProfileResponse } from "./organization-detail.presenter";
 
@@ -91,11 +91,14 @@ export class OrganizationDetailController {
   ): Promise<OrganizationBiddersV1Response> {
     try {
       // opt-in이 없으면 옛 응답(지난 12달, 품목 전체)이다(#1245).
-      return toOrganizationBiddersResponse(await this.runner.run(this.detail.bidders(BigInt(organizationId), {
-        months: query?.period === "24m" ? 24 : 12,
-        itemFilter: itemFilterOf(query ?? {}),
-        floorSplit: query?.include?.includes("floor-split") === true,
-      })));
+      return toOrganizationBiddersResponse(await this.runner.run(this.detail.bidders(
+        BigInt(organizationId),
+        query === undefined ? undefined : {
+          months: query.period === "24m" ? 24 : BIDDERS_DEFAULT_MONTHS,
+          itemFilter: itemFilterOf(query),
+          floorSplit: query.include?.includes("floor-split") === true,
+        },
+      )));
     } catch (error) {
       throw httpFailure(error);
     }

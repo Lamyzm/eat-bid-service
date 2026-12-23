@@ -54,7 +54,10 @@ const roundSeed = `
     (${ACTIVE_BUILD_ID}, 8103, 7692);
 `;
 
-/** 업체 회차 mart다. 7702는 8101 하한 위·8102 유찰·8104 유찰, 7701은 8101 낙찰·8104 유찰, 7703은 2025-03의 8103(판정 불가)만이다. */
+/**
+ * 업체 회차 mart다. 7702는 8101 하한 위·8102 유찰(기초금액 대비 89.002가 하한 90 아래)·8104 유찰(값 모름), 7701은 8101 낙찰·8104 유찰(값 모름),
+ * 7703은 2025-03의 8103(판정 불가)만이다.
+ */
 const firmSeed = `
   insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
   values ('00000000-0000-4000-9000-000000001245', 'eat-1245', 'release-1245', 'planned', '2026-12-14T03:00:00Z');
@@ -63,14 +66,15 @@ const firmSeed = `
   values (1245, 'firm_round_entry', '00000000-0000-4000-9000-000000001245', 'firm-round-1', '${"b".repeat(40)}', null, 'building',
     '2026-12-14T03:00:00Z', '2026-12-14T03:00:00Z');
   insert into mart.firm_round_entry
-    (build_id, supplier_party_id, opened_at, auction_attempt_id, organization_id, roster_size, submission_count, result, winner_supplier_party_id)
+    (build_id, supplier_party_id, opened_at, auction_attempt_id, organization_id, roster_size, submission_count, result, winner_supplier_party_id,
+     bid_base_rate, day_floor_bid_rate)
   values
-    (1245, 7702, '2026-11-20T02:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, 3, 1, 'above-floor', 7701),
-    (1245, 7702, '2026-10-20T02:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, 2, 2, 'not-awarded', null),
-    (1245, 7702, '2026-09-08T05:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, 2, 1, 'not-awarded', null),
-    (1245, 7701, '2026-11-20T02:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, 3, 2, 'awarded', 7701),
-    (1245, 7701, '2026-09-08T05:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, 2, 1, 'not-awarded', null),
-    (1245, 7703, '2025-03-03T02:00:00Z', 8103, ${TARGET_ORGANIZATION_ID}, 1, 1, 'unknown', 7701);
+    (1245, 7702, '2026-11-20T02:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, 3, 1, 'above-floor', 7701, 89.0020, 88.0000),
+    (1245, 7702, '2026-10-20T02:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, 2, 2, 'not-awarded', null, 89.0020, 90.0000),
+    (1245, 7702, '2026-09-08T05:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, 2, 1, 'not-awarded', null, null, null),
+    (1245, 7701, '2026-11-20T02:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, 3, 2, 'awarded', 7701, 89.0010, 88.0000),
+    (1245, 7701, '2026-09-08T05:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, 2, 1, 'not-awarded', null, null, null),
+    (1245, 7703, '2025-03-03T02:00:00Z', 8103, ${TARGET_ORGANIZATION_ID}, 1, 1, 'unknown', 7701, null, null);
   update mart.build set status = 'verified', computed_at = '2026-12-14T03:05:00Z', row_count = 6 where build_id = 1245;
   update mart.build set status = 'active', activated_at = '2026-12-14T03:06:00Z' where build_id = 1245;
 `;
@@ -168,9 +172,11 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
       const split = organizationBiddersV1ResponseSchema.parse(toOrganizationBiddersResponse(await Effect.runPromise(detail.bidders(TARGET_ORGANIZATION_ID, {
         months: 24, itemFilter: { kind: "all" }, floorSplit: true,
       }))));
+      // 낙찰 결정을 관측하지 못한 유찰 8102의 7702 투찰은 기초금액 대비 값으로 하한 미달이다. 값을 모르는 8104·8103만 가를 수 없다.
       expect(split.bidders.map((row) => [row.supplierPartyId, row.aboveFloorCount, row.belowFloorCount, row.undeterminedCount])).toEqual([
-        ["7702", 1, 0, 2], ["7701", 1, 0, 1], ["7703", 0, 0, 1],
+        ["7702", 1, 1, 1], ["7701", 1, 0, 1], ["7703", 0, 0, 1],
       ]);
+      expect(Object.keys(split.meta)).not.toContain("roundSummaryBuild");
       for (const row of split.bidders) expect((row.aboveFloorCount ?? 0) + (row.belowFloorCount ?? 0) + (row.undeterminedCount ?? 0)).toBe(row.bidCount);
 
       const vegetables = organizationBiddersV1ResponseSchema.parse(toOrganizationBiddersResponse(await Effect.runPromise(detail.bidders(TARGET_ORGANIZATION_ID, {
@@ -178,7 +184,8 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
       }))));
       // 농산물 회차(8102·8103)만 센다 — 원자가 둘인 8102도 잡힌다.
       expect(vegetables.bidders.map((row) => [row.supplierPartyId, row.bidCount])).toEqual([["7702", 1], ["7703", 1]]);
-      expect(vegetables.meta).toMatchObject({ items: ["농산물"] });
+      // 품목을 가른 회차 요약 build 계보를 함께 싣는다 — 두 mart가 다른 때 만들어져도 응답을 재현한다.
+      expect(vegetables.meta).toMatchObject({ items: ["농산물"], roundSummaryBuild: { buildId: ACTIVE_BUILD_ID.toString() } });
     });
   }, 180_000);
 

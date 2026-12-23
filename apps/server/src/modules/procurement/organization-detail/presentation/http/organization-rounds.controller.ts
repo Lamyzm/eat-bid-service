@@ -21,22 +21,13 @@ import { ProviderSessionGuard } from "../../../../../platform/auth/session.guard
 import { EffectRunner } from "../../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../../platform/http/standard-schema.pipe";
-import type { AnalysisItemFilter } from "../../../application/analysis-time-series-reader";
 import { ProcurementDependencyUnavailable } from "../../../application/failures";
+import { itemFilterOf } from "../../../shared/item-filter/presentation/http/analysis-item-filter";
 import { OrganizationNotFound } from "../../../application/organization-not-found";
 import { DEFAULT_ROUND_POINTS, ListOrganizationRounds } from "../../application/list-organization-rounds";
 import { toOrganizationRoundsResponse } from "./organization-rounds.presenter";
 
 const rounds = organizationDetailV1Operations.listOrganizationRounds;
-
-/** 분석 조건과 같은 품목 뜻이다 — `only`는 품목 모름만, 원자는 OR, `include`는 원자와 품목 모름을 함께. */
-export function itemFilterOf(query: { readonly items?: readonly AnalysisItemFilterAtom[]; readonly itemUnknown?: "include" | "only" }): AnalysisItemFilter {
-  if (query.itemUnknown === "only") return { kind: "unknown" };
-  if (query.items === undefined) return { kind: "all" };
-  return { kind: "atoms", atoms: query.items, unknown: query.itemUnknown === "include" };
-}
-
-type AnalysisItemFilterAtom = Extract<AnalysisItemFilter, { kind: "atoms" }>["atoms"][number];
 
 /**
  * eaT가 공개한 명단에서 센 학교의 사실이라 로그인만 묻는다(학교 상세 다른 공개 operation과 같은 경계). 이용권과 상관없다(#1245 결정).

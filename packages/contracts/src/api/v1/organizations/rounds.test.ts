@@ -36,6 +36,9 @@ describe("학교 지난 회차 계약(#1245)", () => {
     expect(organizationRoundsQuerySchema.parse({ items: "육류", itemUnknown: "include" })).toMatchObject({ items: ["육류"] });
     expect(organizationRoundsQuerySchema.safeParse({ items: "고기" }).success).toBe(false);
     expect(organizationRoundsQuerySchema.safeParse({ before: "2026-11-20" }).success).toBe(false);
+    // 품목 모름만 보는 요청에 원자를 함께 보내면 서버가 한쪽을 말없이 버리게 되므로 400이다(분석 조건과 같은 규칙).
+    expect(organizationRoundsQuerySchema.safeParse({ items: "육류", itemUnknown: "only" }).success).toBe(false);
+    expect(organizationBiddersQuerySchema.safeParse({ items: "육류", itemUnknown: "only" }).success).toBe(false);
   });
 
   test("회차 줄은 장부와 같은 결과·하한 꼴이고 점은 물은 회차에만 업체 id와 기초금액 대비 %로 싣는다", () => {
@@ -95,7 +98,7 @@ describe("자주 넣는 업체 opt-in(#1245)", () => {
     expect(organizationBiddersV1ResponseSchema.parse(old)).toEqual(old);
     const split = {
       bidders: [{ ...old.bidders[0], aboveFloorCount: 1, belowFloorCount: 0, undeterminedCount: 2 }],
-      meta: { ...meta, items: ["농산물"], itemUnknown: "include" },
+      meta: { ...meta, items: ["농산물"], itemUnknown: "include", roundSummaryBuild: lineage },
     };
     expect(organizationBiddersV1ResponseSchema.parse(split)).toEqual(split);
   });

@@ -57,6 +57,7 @@ export function toOrganizationBiddersResponse(record: OrganizationBiddersRecord)
       auctionCount: record.auctionCount,
       bidderCount: record.bidderCount,
       ...itemFilterMeta(record.itemFilter),
+      ...(record.roundSummaryLineage === undefined ? {} : { roundSummaryBuild: martBuildLineageWire(record.roundSummaryLineage) }),
     },
   };
 }

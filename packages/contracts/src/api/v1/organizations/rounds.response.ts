@@ -37,7 +37,8 @@ export const organizationRoundPointSchema = z.strictObject({
  *
  * - `items`: 그 공고의 품목 원자(어휘 순). 원자가 없으면 빈 배열이고 "품목 모름"이다.
  * - `floor`: 하한율을 기초금액 대비 %·원으로 옮긴 값이다. 하한율이나 예정가격을 모르면 null이다.
- * - `winner`: 결과가 낙찰일 때의 낙찰 업체(관측된 낙찰 결정, 없으면 하한 위 최저). 이름은 그 회차 명단의 라벨이다. 낙찰 값은 `outcome.winning`이다.
+ * - `winner`: 결과가 낙찰일 때의 낙찰 업체(관측된 낙찰 결정, 없으면 하한 위 최저). 이름은 그 업체의 가장 최근 명단 라벨이라 표시용이다(장부의 낙찰
+ *   업체와 같은 식). 낙찰 값은 `outcome.winning`이다.
  * - `bidderCount`: 명단 줄 수다. 명단을 관측하지 못했으면 0이고 `outcome`이 `undetermined`다.
  * - `points`: `include=points`일 때 최근 `pointsLimit`건에만 싣는다. 예정가격을 몰라 %로 옮길 수 없는 회차는 null이다.
  */
