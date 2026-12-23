@@ -1,12 +1,17 @@
 /**
- * @module 책임: 개찰 하루에 내 사업장이 넣은 값·결과·다시 계산한 eatbid 값(`getMyOpeningDay`)의 공개 응답과 그 근거를 소유한다(ADR 0134 결정 3).
+ * @module 책임: 개찰 하루에 내 사업장이 넣은 값·결과·다시 계산한 eatbid 값(`getMyOpeningDay`)과 내가 넣은 개찰일 목록(`listMyOpeningDays`)의 공개
+ * 응답과 그 근거를 소유한다(ADR 0134 결정 3).
  */
 import { z } from "zod";
 
 import { kstDateTextSchema } from "../../../atoms/calendar";
+import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { codeReferenceSchema } from "../../../values/code-reference";
 import { moneyWireSchema } from "../../../values/money";
+import { openingDayListSpanDays, openingDayRegionCountSchema } from "../opening-days/list-opening-days.response";
+import { maxOpeningDaySidos } from "../opening-days/opening-day.resource";
 import { myAuctionLedgerResultSchema } from "./auction-ledger-mine.response";
 import { auctionLedgerOwnBidSchema, auctionLedgerReplaySchema } from "./auction-ledger.response";
 
@@ -17,13 +22,21 @@ export const maxMyOpeningDayRows = 5_000;
  * 내 사업장 하나가 넣은 공고 하나다. `own`·`result`·`replay`는 결과 화면 장부(`include=replay`)와 같은 schema이고 같은 셈이다 — 같은 공고가 두
  * 화면에서 다른 값으로 보이지 않게 한다(ADR 0128 결정 3).
  *
- * `submittedAmount`는 명단에 적힌 금액이다. `own.value.amount`는 투찰률에서 환산해 몇 원 다를 수 있으므로, 하루 그림에서 내 점을 찾을 때는 이
- * 값을 쓴다. 한 사업장이 같은 공고에 여러 줄을 냈으면 가장 낮은 줄이다.
+ * - `submittedAmount`·`awardedAmount`: 명단에 적힌 내 금액과 낙찰 줄의 금액이다. 둘의 %가 셋째 자리까지 같을 때 화면이 원 차이를 쓴다.
+ *   `own.value.amount`는 투찰률에서 환산해 몇 원 다를 수 있어 원 차이를 셀 수 없다. 관측하지 못했거나 낙찰이 없으면 null이다. 한 사업장이 같은
+ *   공고에 여러 줄을 냈으면 가장 낮은 줄이다.
+ * - `rank`: eaT가 매긴 원천 순위다. 원천이 비웠으면 null이다.
+ * - `representative`: 그 공고에 넣은 내 사업장이 여럿일 때 대표인가다. 낙찰받은 곳 → 하한 위에서 가장 낮은 값 → 하한미달 가운데 가장 높은 값
+ *   순서이고 결과 화면과 같은 규칙이다(PDR-0038 결정 9). 공고마다 많아야 하나이고, 값을 옮길 수 있는 줄이 없으면 하나도 없다. 화면에서
+ *   사업장 하나만 골랐으면 그 사업장의 줄을 쓴다.
  */
 export const myOpeningDayRowSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
   businessId: positiveBigintTextSchema,
+  representative: z.boolean(),
   submittedAmount: moneyWireSchema.nullable(),
+  awardedAmount: moneyWireSchema.nullable(),
+  rank: nonNegativeCountSchema.nullable(),
   own: auctionLedgerOwnBidSchema,
   result: myAuctionLedgerResultSchema,
   replay: auctionLedgerReplaySchema,
@@ -51,3 +64,23 @@ export const myOpeningDayV1ResponseSchema = z.strictObject({
   rows: z.array(myOpeningDayRowSchema).max(maxMyOpeningDayRows),
 }).meta({ id: "MyOpeningDayV1Response" });
 export type MyOpeningDayV1Response = z.infer<typeof myOpeningDayV1ResponseSchema>;
+
+/**
+ * 최근 366일 가운데 내 사업장이 넣은 공고가 있는 날의 목록이다. 달력과 화살표를 `내 공고`로 좁힐 때와 내 시도를 고를 때 쓴다. 날과 시도의 규칙은
+ * `listOpeningDays`와 같고, 세는 것은 사업장 줄이 아니라 **공고**다 — 사업장 셋이 넣은 공고도 1건이다. 명단이 공개되지 않은 공고(개찰 예정 + 20분
+ * 전)는 넣었는지 말하지 않으므로 세지 않는다.
+ */
+export const myOpeningDaysV1ResponseSchema = z.strictObject({
+  asOf: instantTextSchema,
+  calculationVersion: z.string().min(1).max(32),
+  basis: z.strictObject({ roundSummaryBuildId: positiveBigintTextSchema.nullable() }),
+  from: kstDateTextSchema,
+  to: kstDateTextSchema,
+  days: z.array(z.strictObject({
+    day: kstDateTextSchema,
+    total: nonNegativeCountSchema,
+    bySido: z.array(openingDayRegionCountSchema).max(maxOpeningDaySidos),
+  })).max(openingDayListSpanDays),
+  regions: z.array(codeReferenceSchema).max(maxOpeningDaySidos),
+}).meta({ id: "MyOpeningDaysV1Response" });
+export type MyOpeningDaysV1Response = z.infer<typeof myOpeningDaysV1ResponseSchema>;

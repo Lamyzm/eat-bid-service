@@ -141,6 +141,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getAuctionItemCells: tier("detail"),
   // 전국 하루는 명단을 공고마다 훑는다. 가장 많은 날(공고 4천 건)이 이 등급 안에 들어야 한다(ADR 0134 결정 7).
   getOpeningDay: tier("analysis"),
+  listOpeningDays: tier("analysis"),
   getAuctionBidPosition: tier("analysis"),
   listCodes: tier("list"),
   listEligibilityAreas: tier("list"),
@@ -222,6 +223,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyAuctionOutcome: tier("analysis"),
   getMyAuctionReplayValues: tier("analysis"),
   getMyOpeningDay: tier("analysis"),
+  listMyOpeningDays: tier("analysis"),
   getMyAuctionModelValues: tier("analysis"),
   getMyOrganizationRecord: tier("analysis"),
   getBusinessAreaAnalysis: tier("analysis"),

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { auctionRosterV1ResponseSchema } from "@eatbid/contracts";
-import { canonicalDecimal, krw, observedBidRate, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, canonicalDecimal, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import type { AuctionRosterRecord } from "../../application/auction-roster-reader";
 import { auctionId } from "../../domain/auction-id";
 import { toAuctionRosterResponse } from "./auction-roster.presenter";
@@ -34,6 +34,12 @@ const record: AuctionRosterRecord = {
     bidRate: observedBidRate(canonicalDecimal("100.001", 3)),
     secondRate: null,
   },
+};
+
+const published = {
+  plannedAmount: krw(canonicalDecimal("9980000.00", 2)),
+  floor: { rate: baseRelativeBidRate(canonicalDecimal("89.8200", 4)), amount: krw(canonicalDecimal("8982000.00", 2)) },
+  belowFloor: new Map([[0, true]]),
 };
 
 describe("회차 명단 presenter", () => {
@@ -82,6 +88,7 @@ describe("회차 명단 presenter", () => {
       roster: record,
       draw: {
         state: "observed",
+        ...published,
         candidates: [
           { sequence: "3", baseRatio: canonicalDecimal("1.003000", 6), amount: krw(canonicalDecimal("10030000.00", 2)), selected: true },
           { sequence: "11", baseRatio: canonicalDecimal("0.971230", 6), amount: krw(canonicalDecimal("9712300.00", 2)), selected: null },
@@ -89,9 +96,11 @@ describe("회차 명단 presenter", () => {
       },
     });
     expect(auctionRosterV1ResponseSchema.parse(response)).toEqual(response);
-    expect(response.rows[0]?.drawNumbers).toEqual(["3", "11"]);
+    expect(response.rows[0]).toMatchObject({ drawNumbers: ["3", "11"], belowFloor: true });
     expect(response.draw).toEqual({
       state: "observed",
+      plannedAmount: { amount: "9980000.00", currency: "KRW" },
+      floor: { rate: { value: "89.8200", unit: "percentage-points" }, amount: { amount: "8982000.00", currency: "KRW" } },
       candidates: [
         { sequence: "3", ratio: { value: "1.003000", unit: "ratio" }, amount: { amount: "10030000.00", currency: "KRW" }, selected: true },
         { sequence: "11", ratio: { value: "0.971230", unit: "ratio" }, amount: { amount: "9712300.00", currency: "KRW" }, selected: null },
@@ -99,12 +108,13 @@ describe("회차 명단 presenter", () => {
     });
   });
 
-  test("명단 공개 전에는 줄의 고른 번호를 null로 비우고, 후보 미관측은 관측한 번호를 숨기지 않는다", () => {
+  test("명단 공개 전에는 줄의 고른 번호와 하한미달을 null로 비우고, 후보 미관측은 관측한 번호를 숨기지 않는다", () => {
     const pending = toAuctionRosterResponse({ roster: record, draw: { state: "pending" } });
     expect(auctionRosterV1ResponseSchema.parse(pending)).toEqual(pending);
-    expect(pending).toMatchObject({ draw: { state: "pending" }, rows: [{ drawNumbers: null }] });
-    const unobserved = toAuctionRosterResponse({ roster: record, draw: { state: "not-observed" } });
+    expect(pending.draw).toEqual({ state: "pending" });
+    expect(pending.rows[0]).toMatchObject({ drawNumbers: null, belowFloor: null });
+    const unobserved = toAuctionRosterResponse({ roster: record, draw: { state: "not-observed", ...published, floor: null, belowFloor: new Map([[0, null]]) } });
     expect(auctionRosterV1ResponseSchema.parse(unobserved)).toEqual(unobserved);
-    expect(unobserved).toMatchObject({ draw: { state: "not-observed" }, rows: [{ drawNumbers: ["3", "11"] }] });
+    expect(unobserved).toMatchObject({ draw: { state: "not-observed" }, rows: [{ drawNumbers: ["3", "11"], belowFloor: null }] });
   });
 });

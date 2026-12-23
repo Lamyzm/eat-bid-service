@@ -188,6 +188,9 @@ const drawSeed = `
   values (9003, 8001, array['2', '1', '15', '3'], array[1.012345, 0.970000, 1.030000, 0.988888],
     array[1012345.00, 970000.00, 1030000.00, 988888.00], 'KRW', array[7501, 7502, 7503, 7501], 6003);
   update core.bid_submission set draw_numbers = array['2', '15'] where auction_revision_id = 9003 and roster_ordinal = 0;
+  -- 하한 금액은 87.745% × 990,000원 = 868,675.50원이다. 868,675원은 기초금액 대비 %를 셋째 자리로 자르면 하한과 같지만 하한미달이다.
+  update core.auction_revision set floor_rate = 87.745 where auction_revision_id = 9003;
+  update core.bid_submission set effective_amount = 868676.00 - roster_ordinal where auction_revision_id = 9003;
 `;
 
 const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
@@ -275,11 +278,12 @@ describe("실제 API 역할의 회차 명단 관측 시각", () => {
     await withDatabase(async ({ owner, api, apiUrl }) => {
       const draws = new DrizzleAuctionDrawReader(drizzle({ client: api }));
       const observed = await draws.findByRevision(9003n);
-      expect(observed?.map((candidate) => [candidate.sequence, String(candidate.baseRatio), candidate.selected])).toEqual([
+      expect(observed).toMatchObject({ baseAmount: { amount: "1000000.00" }, plannedAmount: { amount: "990000.00" }, floorRate: "87.745" });
+      expect(observed.candidates?.map((candidate) => [candidate.sequence, String(candidate.baseRatio), candidate.selected])).toEqual([
         ["2", "1.012345", true], ["1", "0.970000", false], ["15", "1.030000", null], ["3", "0.988888", true],
       ]);
       // 후보가 없는 개정본은 빈 목록이 아니라 관측 없음이다.
-      expect(await draws.findByRevision(9002n)).toBeNull();
+      expect(await draws.findByRevision(9002n)).toMatchObject({ plannedAmount: { amount: "990000.00" }, floorRate: null, candidates: null });
 
       const runtime = await createApp({
         environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: apiUrl }),
@@ -295,13 +299,20 @@ describe("실제 API 역할의 회차 명단 관측 시각", () => {
         expect(latest.draw.state).toBe("observed");
         expect(latest.draw.candidates.map((candidate: { sequence: string; selected: boolean | null }) => [candidate.sequence, candidate.selected]))
           .toEqual([["2", true], ["1", false], ["15", null], ["3", true]]);
+        // 뽑힌 번호 3은 아무도 고르지 않았다. 표 수로 다시 셈하지 않고 원천 표시를 낸다.
         expect(latest.rows.map((row: { drawNumbers: string[] }) => row.drawNumbers)).toEqual([["2", "15"], []]);
+        expect(latest.draw).toMatchObject({
+          plannedAmount: { amount: "990000.00", currency: "KRW" },
+          floor: { rate: { value: "86.8676", unit: "percentage-points" }, amount: { amount: "868676.00", currency: "KRW" } },
+        });
+        expect(latest.rows.map((row: { belowFloor: boolean }) => row.belowFloor)).toEqual([false, true]);
         // 같은 공고의 옛 해석에는 추첨이 없다. 최신 개정본의 후보를 옮겨 붙이지 않는다.
-        expect((await ask({ revisionId: "9002", include: ["draw"] })).draw).toEqual({ state: "not-observed" });
+        expect((await ask({ revisionId: "9002", include: ["draw"] })).draw)
+          .toEqual({ state: "not-observed", plannedAmount: { amount: "990000.00", currency: "KRW" }, floor: null });
         // 묻지 않으면 응답의 key가 지금과 같다(옛 web이 깨지지 않는다).
         const plain = await ask({});
         expect(plain).not.toHaveProperty("draw");
-        expect(plain.rows[0]).not.toHaveProperty("drawNumbers");
+        for (const key of ["drawNumbers", "belowFloor"]) expect(plain.rows[0]).not.toHaveProperty(key);
 
         // 최신 개정본의 개찰 예정 시각이 뒤로 밀리면 옛 개정본 id로 물어도 번호와 후보가 닫힌다.
         await owner.begin(async (transaction) => {
@@ -314,7 +325,9 @@ describe("실제 API 역할의 회차 명단 관측 시각", () => {
         });
         const moved = await ask({ revisionId: "9003", include: ["draw"] });
         expect(moved.draw).toEqual({ state: "pending" });
-        expect(JSON.stringify(moved)).not.toContain('"15"');
+        expect(moved.rows).toEqual([]);
+        // 예정가격과 하한도 추첨 결과다. 번호와 함께 닫힌다.
+        for (const secret of ['"15"', "990000.00", "868676.00"]) expect(JSON.stringify(moved)).not.toContain(secret);
       } finally {
         await runtime.shutdown();
       }

@@ -17,3 +17,11 @@ export const ROSTER_PUBLISH_DELAY = Temporal.Duration.from({ minutes: 20 });
 export function rosterPublished(scheduledOpeningAt: Temporal.Instant | null, asOf: Temporal.Instant): boolean {
   return scheduledOpeningAt !== null && Temporal.Instant.compare(asOf, scheduledOpeningAt.add(ROSTER_PUBLISH_DELAY)) >= 0;
 }
+
+/**
+ * 지금 명단을 열어도 되는 가장 늦은 개찰 예정 시각이다. 날마다의 공개된 공고 수처럼 SQL이 묶어 세는 조회가 `opened_at <= 이 값`으로 쓴다 — 조회마다
+ * 20분을 따로 빼면 경계가 두 벌이 된다.
+ */
+export function latestPublishedOpening(asOf: Temporal.Instant): Temporal.Instant {
+  return asOf.subtract(ROSTER_PUBLISH_DELAY);
+}

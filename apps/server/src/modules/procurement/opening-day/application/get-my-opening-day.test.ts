@@ -9,7 +9,7 @@ import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-r
 import type { ReplayValueReader } from "../../application/auction-ledger-replay";
 import type { MyAuctionLedgerReader } from "../../application/my-auction-ledger-reader";
 import { GetMyOpeningDay } from "./get-my-opening-day";
-import type { OwnSubmittedAmountReader } from "./own-submitted-amount-reader";
+import type { OwnSubmissionReader } from "./own-submission-reader";
 
 const won = (amount: string) => krw(canonicalDecimal(amount, 2));
 const OPENING = Temporal.Instant.from("2026-02-24T02:00:00Z");
@@ -64,8 +64,10 @@ function harness(options: {
       return options.facts ?? [fact()];
     },
   };
-  const amounts: OwnSubmittedAmountReader = {
-    find: async () => (options.facts ?? [fact()]).map((row) => ({ auctionAttemptId: row.auctionAttemptId, supplierPartyId: row.supplierPartyId, amount: won("9049990.00") })),
+  const submissions: OwnSubmissionReader = {
+    find: async () => (options.facts ?? [fact()]).map((row) => ({
+      auctionAttemptId: row.auctionAttemptId, supplierPartyId: row.supplierPartyId, amount: won("9049990.00"), rank: 2, awardedAmount: won("9008000.00"),
+    })),
   };
   const replay: ReplayValueReader = {
     read: async (input) => {
@@ -84,7 +86,7 @@ function harness(options: {
     businesses,
     { activeRoundSummaryBuildId: async () => options.buildId === undefined ? 601n : options.buildId },
     ledger,
-    amounts,
+    submissions,
     replay,
     fixedClock(options.now ?? OPENING.add({ minutes: 60 })),
   );
@@ -102,12 +104,15 @@ describe("내 사업장의 개찰 하루", () => {
     }
   });
 
-  test("넣은 금액은 명단에 적힌 그대로, 넣은 값·결과·eatbid 값은 장부와 같은 셈으로 낸다", async () => {
+  test("넣은 금액·낙찰 금액·순위는 명단에 적힌 그대로, 넣은 값·결과·eatbid 값은 장부와 같은 셈으로 낸다", async () => {
     const record = await harness().run();
     expect(record.rows).toEqual([{
       auctionAttemptId: 81n,
       registeredBusinessId: 3n,
+      representative: true,
       submittedAmount: won("9049990.00"),
+      awardedAmount: won("9008000.00"),
+      rank: 2,
       own: { value: { rate: baseRelativeBidRate(canonicalDecimal("90.5000", 4)), amount: won("9050000.00") }, belowFloor: false, won: false },
       result: "above-floor",
       // 90.000 × 0.9940 = 89.4600%, 올림(10,000,000 × 89.4600 / 100) = 8,946,000원.
@@ -115,6 +120,24 @@ describe("내 사업장의 개찰 하루", () => {
     }]);
     expect(record.replayBuild).toEqual(BUILD);
     expect(record.roundSummaryBuildId).toBe(601n);
+  });
+
+  test("한 공고에 내 업체가 여럿이면 결과 화면과 같은 규칙으로 하나만 대표로 고른다", async () => {
+    const own = (supplierPartyId: bigint, rate: string, valid: boolean) => fact({
+      supplierPartyId, ownLowestRate: observedBidRate(rate), ownLowestValidRate: valid ? observedBidRate(rate) : null,
+    });
+    const businesses = [business(3n, 7701n), business(4n, 7703n), business(5n, 7704n)];
+    const representatives = async (facts: readonly AuctionLedgerFactRecord[]) =>
+      (await harness({ businesses, facts }).run()).rows.filter((row) => row.representative).map((row) => row.registeredBusinessId);
+    // 하한 위 값이 있으면 그 가운데 가장 낮은 값이다. 하한에 더 가까운 하한미달 값(89.990)을 고르지 않는다.
+    expect(await representatives([own(7701n, "90.500", true), own(7703n, "89.990", false), own(7704n, "90.300", true)])).toEqual([5n]);
+    // 모두 하한미달이면 가장 높은 값이다.
+    expect(await representatives([own(7701n, "89.500", false), own(7703n, "89.990", false)])).toEqual([4n]);
+  });
+
+  test("업체 하나에 사업장 둘이 이어져 있어도 대표 줄은 공고에 하나다", async () => {
+    const record = await harness({ businesses: [business(3n, 7701n), business(5n, 7701n)] }).run();
+    expect(record.rows.map((row) => row.representative)).toEqual([true, false]);
   });
 
   test("하한 88% 공고는 드리지 않는 값이고 줄은 그대로 있다", async () => {

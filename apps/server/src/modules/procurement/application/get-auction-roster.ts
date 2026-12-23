@@ -1,11 +1,13 @@
 /**
- * @module 책임: 회차 명단 조회 use case와 그 실패 분류(없음·장애·무결성), 그리고 공개 전 명단·번호·후보를 싣지 않는 경계를 소유한다(ADR 0134).
+ * @module 책임: 회차 명단 조회 use case와 그 실패 분류(없음·장애·무결성), 추첨을 물었을 때 하한과 줄마다의 하한미달 판정, 그리고 공개 전
+ * 명단·번호·후보·예정가격을 싣지 않는 경계를 소유한다(ADR 0134).
  */
-import { Temporal, type Clock } from "@eatbid/domain";
+import { Temporal, type Clock, type Money } from "@eatbid/domain";
 import { Effect } from "effect";
-import type { AuctionDrawCandidateRecord, AuctionDrawReader } from "../auction-roster/application/auction-draw-reader";
+import type { AuctionDrawCandidateRecord, AuctionDrawReader, AuctionDrawRecord } from "../auction-roster/application/auction-draw-reader";
 import type { AuctionId } from "../domain/auction-id";
 import { rosterPublished } from "../shared/roster-publication/application/roster-publication";
+import { belowFloorAmount, ledgerFloorOf, type LedgerValue } from "./auction-ledger-row";
 import { AuctionRosterIntegrityError, type AuctionRosterReader, type AuctionRosterRecord } from "./auction-roster-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { AuctionNotFound } from "./find-auction";
@@ -17,10 +19,20 @@ export interface GetAuctionRosterInput {
   readonly includeDraw: boolean;
 }
 
+/** 공개된 공고의 추첨이다. 후보를 관측하지 못했어도 예정가격과 하한은 말한다. */
+interface PublishedDrawView {
+  readonly plannedAmount: Money | null;
+  /** 장부·공고 상세와 같은 셈의 하한이다. 예정가격이나 하한율을 모르거나 단가로 적힌 공고는 null이다. */
+  readonly floor: LedgerValue | null;
+  /** 줄의 `rosterOrdinal`마다 하한미달인가다. 금액이나 하한을 모르면 null이다. */
+  readonly belowFloor: ReadonlyMap<number, boolean | null>;
+}
+
 /** `pending`은 명단 공개 전, `not-observed`는 공개됐지만 후보를 관측하지 못한 공고다. 둘을 합치면 "나중에 온다"와 "오지 않는다"가 섞인다. */
 export type AuctionDrawView =
-  | { readonly state: "pending" | "not-observed" }
-  | { readonly state: "observed"; readonly candidates: readonly AuctionDrawCandidateRecord[] };
+  | { readonly state: "pending" }
+  | PublishedDrawView & { readonly state: "not-observed" }
+  | PublishedDrawView & { readonly state: "observed"; readonly candidates: readonly AuctionDrawCandidateRecord[] };
 
 export interface AuctionRosterView {
   readonly roster: AuctionRosterRecord;
@@ -66,9 +78,25 @@ export class GetAuctionRoster {
     const roster = published ? record : withoutRoster(record);
     if (!includeDraw) return { roster };
     if (!published) return { roster, draw: { state: "pending" } };
-    const candidates = await this.draws.findByRevision(record.revisionId);
-    return { roster, draw: candidates === null ? { state: "not-observed" } : { state: "observed", candidates } };
+    return { roster, draw: drawOf(await this.draws.findByRevision(record.revisionId), record) };
   }
+}
+
+function drawOf(draw: AuctionDrawRecord, { rows }: AuctionRosterRecord): AuctionDrawView {
+  const { plannedAmount, floorRate, candidates } = draw;
+  const floor = ledgerFloorOf(draw);
+  const published = {
+    plannedAmount,
+    floor,
+    belowFloor: new Map(rows.map((row) => [
+      row.rosterOrdinal,
+      // 하한을 화면에 내지 못하는 공고에서는 무엇에 못 미쳤는지 말할 수 없다. 하루 응답의 `belowFloorCount`도 같다.
+      floor === null || floorRate === null || plannedAmount === null || row.effectiveAmount === null
+        ? null
+        : belowFloorAmount(row.effectiveAmount, floorRate, plannedAmount),
+    ])),
+  };
+  return candidates === null ? { state: "not-observed", ...published } : { state: "observed", ...published, candidates };
 }
 
 function laterOf(left: Temporal.Instant | null, right: Temporal.Instant | null): Temporal.Instant | null {

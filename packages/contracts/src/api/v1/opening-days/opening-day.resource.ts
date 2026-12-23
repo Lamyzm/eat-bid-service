@@ -1,6 +1,6 @@
 /**
- * @module 책임: 하루 개찰 그림에 서는 공고 한 줄 — 상태마다 실을 수 있는 칸이 다른 공고 사실과 넣은 금액의 낮은 순 차이 글 — schema를 소유한다
- * (ADR 0134 결정 3).
+ * @module 책임: 하루 개찰 그림의 재료 — 상태마다 실을 수 있는 칸이 다른 공고 줄, 하한과의 거리로 적은 넣은 값의 점, 시도별 상태 건수 — schema를
+ * 소유한다(ADR 0134 결정 3).
  */
 import { z } from "zod";
 
@@ -8,38 +8,32 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { moneyWireSchema } from "../../../values/money";
-import { bidRateWireSchema } from "../../../values/rate";
-import { auctionLedgerValueSchema } from "../me/auction-ledger.response";
+import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
 
 /**
- * 넣은 금액을 낮은 순으로 늘어놓고 첫 값 뒤로는 앞 값과의 차이만 적은 원 단위 글이다(`"9012000,1500,0,320"` = 9,012,000 · 9,013,500 ·
- * 9,013,500 · 9,013,820원). 가장 많은 날은 넣은 값이 10만 개가 넘어 줄마다 객체로 풀면 본문이 다섯 배가 된다(ADR 0134 크기 표).
+ * 하한의 한쪽에 있는 넣은 값들을 **하한과의 거리**로 적은 글이다. 단위는 기초금액 대비 0.001%p이고, 가까운 순서로 첫 값은 거리, 다음부터는 앞
+ * 값과의 차이다(`"0,3,12,85"` = 하한과 0 · 0.003 · 0.015 · 0.100%p).
  *
- * - 명단에 적힌 금액(`submittedAmount`)만 싣고 eaT 계산 금액은 싣지 않는다. 금액을 관측하지 못한 줄은 빠지므로 개수가 `bidderCount`보다
- *   적을 수 있다. 한 줄도 없으면 빈 글이다. 철회한 업체의 금액은 들어 있고 철회 여부는 명단 응답에 있다.
- * - 소수는 원 아래 금액이 관측됐을 때만 붙는다. 더할 때 부동소수점을 쓰지 않는다.
- * - 업체 이름·시각·번호는 싣지 않는다. 공고를 열 때 `getAuctionRoster`에서 읽는다.
+ * - 거리는 원 금액으로 셈해 내린다. 하한에서 0.1%p 안쪽은 0.001%p, 그 밖은 0.01%p 칸이고 같은 칸의 점은 하나로 줄인다. 그래서 점의 수는 업체
+ *   수가 아니다 — 세는 숫자는 `bidderCount`와 `belowFloorCount`를 쓴다.
+ * - 원 금액, 넣은 순서, 업체는 이 글에 없다. 공고 몇십 건을 크게 그릴 때는 `listAuctionRosters`에서, 공고 하나를 열 때는
+ *   `getAuctionRoster`에서 읽는다.
  */
-export const submittedAmountDeltasSchema = z.string()
-  .max(48_000)
-  .regex(/^(?:[0-9]+(?:\.[0-9]{1,2})?(?:,[0-9]+(?:\.[0-9]{1,2})?)*)?$/)
+export const floorGapPointsSchema = z.string()
+  .max(24_000)
+  .regex(/^(?:[0-9]+(?:,[1-9][0-9]*)*)?$/)
   .meta({
-    id: "SubmittedAmountDeltas",
-    description: "Ascending KRW amounts as comma-separated text: the first amount, then each difference from the previous one.",
-    example: "9012000,1500,0,320",
+    id: "FloorGapPoints",
+    description: "Distinct distances from the floor in 0.001 percentage points of the base amount, ascending: the first distance, "
+      + "then each difference from the previous one.",
+    example: "0,3,12,85",
   });
 
-/** 상태와 상관없이 싣는 공고 사실이다. 개찰 전 공고에도 있는 값만 둔다. */
+/** 상태와 상관없이 싣는 공고 사실이다. 개찰 전 공고에도 있는 값만 둔다(ADR 0134 결정 5). */
 const openingDayNoticeSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
-  /** 읽은 개정본이다. 다시 보기가 `getAuctionRoster?revisionId=`로 같은 명단을 연다. */
-  revisionId: positiveBigintTextSchema,
-  displayBidNo: z.string().min(1).max(512).nullable(),
+  organizationLabel: z.string().min(1).max(512).nullable(),
   title: z.string().min(1).max(4096).nullable(),
-  organization: z.strictObject({
-    organizationId: positiveBigintTextSchema,
-    label: z.string().min(1).max(512).nullable(),
-  }),
   /** 공고가 적은 품목 라벨 관측이다. 코드가 아니다. */
   itemLabel: z.string().min(1).max(4096).nullable(),
   /** 공고지역(학교 소재지) 코드 값 id다. 이름은 응답의 `regions`에 한 번만 싣는다. 번역하지 못한 축은 null이다. */
@@ -51,19 +45,17 @@ const openingDayNoticeSchema = z.strictObject({
   floorRate: bidRateWireSchema.nullable(),
 });
 
-/** 명단이 공개된 공고에만 있는 칸이다. `scheduled`·`roster-pending`에는 이 칸들이 아예 없다(ADR 0134 결정 5). */
+/**
+ * 명단을 공개했고 유찰이 아닌 공고에만 있는 칸이다. 업체 수와 하한미달 수는 점을 줄이기 전 명단에서 철회한 업체까지 넣어 센다(PDR-0040 결정 12).
+ */
 const openingDayResultSchema = openingDayNoticeSchema.safeExtend({
-  /** 예정가격이다. 추첨하지 않았거나 관측하지 못했으면 null이다. */
-  plannedAmount: moneyWireSchema.nullable(),
-  /** 이 공고의 하한이다. 장부·공고 상세와 같은 셈이라 같은 공고에서 같은 숫자다. 예정가격이나 하한율을 모르면 null이다. */
-  floor: auctionLedgerValueSchema.nullable(),
-  /** 명단에 적힌 업체 줄 수다. 명단 블록을 관측하지 못한 채 유찰·낙찰만 알면 null이다. */
+  /** 하한(하한율 × 예정가격)의 기초금액 대비 %다. 장부·공고 상세의 하한과 같은 셈이다. 예정가격이나 하한율을 모르거나 단가로 적힌 공고는 null이다. */
+  floorBaseRate: baseRelativeBidRateWireSchema.nullable(),
+  /** 명단에 적힌 업체 줄 수다. 낙찰만 알고 명단을 받지 못했으면 null이다. */
   bidderCount: nonNegativeCountSchema.nullable(),
-  submittedAmountDeltas: submittedAmountDeltasSchema,
-  /**
-   * `submittedAmountDeltas` 앞에서부터 하한 미달인 금액의 개수다. 비교는 화면에 보이는 `floor`가 아니라 원 아래까지 센 하한 금액으로 한다 —
-   * 화면이 반올림한 하한으로 다시 비교하면 하한에 딱 붙은 값의 색이 뒤집힌다. 하한을 모르면 null이다.
-   */
+  /** 업체 줄 가운데 넣은 금액을 관측하지 못한 수다. 이 줄은 점에도 하한미달 수에도 없다. */
+  unobservedAmountCount: nonNegativeCountSchema.nullable(),
+  /** 넣은 금액이 하한 금액(원 아래 둘째 자리까지 내림)보다 낮은 업체 수다. `floorBaseRate`가 null이면 null이다. */
   belowFloorCount: nonNegativeCountSchema.nullable(),
 });
 
@@ -71,23 +63,42 @@ const openingDayResultSchema = openingDayNoticeSchema.safeExtend({
  * 공고 한 줄이다. 상태가 실을 수 있는 칸을 정한다.
  * - `scheduled` 개찰 예정 시각 전.
  * - `roster-pending` 개찰 예정 시각은 지났지만 명단 공개 전(예정 + 20분)이거나 명단을 아직 받지 못함.
- * - `awarded` eaT가 낙찰을 냈다. 낙찰 업체와 금액은 원천 판정 그대로다. `하한 이상 최저`로 다시 셈하지 않는다.
- * - `failed` 유찰. 원천 공고 상태가 유찰이거나, 장부와 같은 규칙으로 유찰이다.
- * - `unknown` 명단은 공개됐지만 원천 낙찰 판정이 없어 결과를 말하지 못함.
+ * - `failed` 유찰. eaT의 공고 상태로만 정한다. eaT가 명단과 예정가격을 주지 않아 공고 사실만 있다.
+ * - `awarded` eaT가 낙찰을 냈다. `하한 이상 최저`로 다시 셈하지 않는다.
+ * - `unknown` 명단은 공개됐지만 eaT의 낙찰 표시가 없어 결과를 말하지 못함.
  */
 export const openingDayAuctionSchema = z.discriminatedUnion("state", [
   openingDayNoticeSchema.safeExtend({ state: z.literal("scheduled") }),
   openingDayNoticeSchema.safeExtend({ state: z.literal("roster-pending") }),
+  openingDayNoticeSchema.safeExtend({ state: z.literal("failed") }),
   openingDayResultSchema.safeExtend({
     state: z.literal("awarded"),
     award: z.strictObject({
-      supplierPartyId: positiveBigintTextSchema,
-      /** 이 명단 줄에 적힌 업체 이름이다. */
+      /** 명단 줄에 적힌 낙찰 업체 이름이다. 관측하지 못했거나 정정 요청으로 내린 이름이면 null이다. */
       name: z.string().min(1).max(512).nullable(),
-      submittedAmount: moneyWireSchema.nullable(),
+      /** 낙찰값의 기초금액 대비 %다. 장부의 `winning`과 같은 셈이고, 옮길 수 없는 공고는 null이다. */
+      baseRate: baseRelativeBidRateWireSchema.nullable(),
     }),
   }),
-  openingDayResultSchema.safeExtend({ state: z.literal("failed") }),
   openingDayResultSchema.safeExtend({ state: z.literal("unknown") }),
 ]).meta({ id: "OpeningDayAuction" });
 export type OpeningDayAuctionWire = z.infer<typeof openingDayAuctionSchema>;
+
+/** 상태마다의 공고 수다. 다섯을 더하면 그 지역의 공고 전체다. */
+export const openingDayStateCountsSchema = z.strictObject({
+  scheduled: nonNegativeCountSchema,
+  rosterPending: nonNegativeCountSchema,
+  failed: nonNegativeCountSchema,
+  awarded: nonNegativeCountSchema,
+  unknown: nonNegativeCountSchema,
+}).meta({ id: "OpeningDayStateCounts" });
+
+/** 공고지역 시도 하나의 상태별 건수다. 시도를 번역하지 못한 공고는 `sidoCodeValueId`가 null인 한 줄이고 전국 합계에만 든다. */
+export const openingDaySidoCountsSchema = z.strictObject({
+  sidoCodeValueId: positiveBigintTextSchema.nullable(),
+  counts: openingDayStateCountsSchema,
+}).meta({ id: "OpeningDaySidoCounts" });
+
+/** 지역 코드 이름 사전과 시도 목록의 상한이다. 시군구까지 약 250개다. */
+export const maxOpeningDayRegions = 1_024;
+export const maxOpeningDaySidos = 64;

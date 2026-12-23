@@ -119,6 +119,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/initialization",
       // 넣을 공고 보이는 쪽(최대 100건)의 값이다. 목록(공개 사실)과 나눈다(#1246).
       "/api/v1/me/notice-values",
+      "/api/v1/me/opening-days",
       "/api/v1/me/opening-days/{day}",
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
@@ -139,6 +140,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/value-method-wins",
       // 내가 넣은 공고의 낙찰 업체 순위다(#1242). 홈 `낙찰 1위 업체`와 결과 `가장 많이 낙찰받은 업체`가 함께 쓴다.
       "/api/v1/me/winner-ranking",
+      "/api/v1/opening-days",
       "/api/v1/opening-days/{day}",
       // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
       "/api/v1/operator/account-pass-extensions",
@@ -316,10 +318,12 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
+        "listMyOpeningDays",
         "listMyRecentBidAreas",
         "listMyResultAuctions",
         "listNationalAwardPoints",
         "listOpenAuctions",
+        "listOpeningDays",
         "listOperatorCustomerChanges",
         "listOperatorCustomerNoteMatches",
         "listOperatorCustomerNotes",

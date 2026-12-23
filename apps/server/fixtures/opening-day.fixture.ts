@@ -1,5 +1,6 @@
 /**
- * @module 책임: 개찰 하루 검사가 쓰는 격리 PostgreSQL의 하루치 공고 — 낙찰, 업체 1곳, 유찰, 명단 없음, 공개 전, 개찰 전, 격리, 취소와 하루 경계 —
+ * @module 책임: 개찰 하루 검사가 쓰는 격리 PostgreSQL의 하루치 공고 — 낙찰, 업체 1곳, 하한과 셋째 자리까지 같은 낙찰, 단가 예정가격, 유찰, 명단 없음, 공개 전, 개찰 전,
+ * 격리, 취소와 하루 경계 —
  * 를 만든 이름·금액으로 심는다(#1293).
  *
  * ingest 원본 표는 API가 읽지 않으므로 외래 키를 끄고 채우지 않는다(`synthetic-volume.sql`과 같은 방식). CHECK 제약은 켜져 있다.
@@ -23,6 +24,7 @@ interface SeedBid {
   readonly name: string | null;
   readonly amount: string | null;
   readonly rate: string;
+  readonly rank?: number;
   readonly withdrawn?: true;
 }
 
@@ -34,8 +36,8 @@ interface SeedRound {
   /** 명단을 말하지 않는 옛 해석이면 null, 명단 공개 전이라 빈 명단을 받았으면 []이다. */
   readonly roster: readonly SeedBid[] | null;
   readonly awardOrdinal?: number;
-  /** 추첨하지 않은 공고의 예정가격은 core에 null로 앉는다. */
-  readonly planned?: null;
+  /** 비우면 9,950,000원이다. 추첨하지 않은 공고의 예정가격은 core에 null로 앉는다. */
+  readonly planned?: string | null;
   readonly soloBid?: "allowed" | "not-allowed";
   readonly quarantined?: true;
 }
@@ -46,13 +48,13 @@ const other = (party: number, name: string, amount: string | null, rate: string)
 /** 명단과 낙찰이 이미 자료에 있는 공고다. 공개 전·개찰 전 공고에도 이 명단을 붙여, 막는 것이 자료의 유무가 아니라 시각임을 확인한다. */
 const leaked = { roster: [mine("9100000.00", "91.457"), other(7002, "업체 나", "9200000.00", "92.462")], awardOrdinal: 0 } as const;
 
-/** 기초금액 10,000,000원, 예정가격 9,950,000원, 하한율 90%라 하한은 8,955,000원이다. */
+/** 기초금액 10,000,000원, 예정가격 9,950,000원, 하한율 90%라 하한은 8,955,000원(89.5500%)이고 거리 한 칸(0.001%p)은 100원이다. */
 export const openingDayRounds: readonly SeedRound[] = [
   // 원천이 정한 낙찰은 하한 이상 최저가(업체 가·다)가 아니라 업체 라다. 업체 마는 철회했고 업체 바는 금액을 관측하지 못했다.
   {
     attempt: 101, openedAt: "2026-09-10T00:00:00Z", status: "낙찰", sido: SIDO_ONE, awardOrdinal: 3,
     roster: [
-      mine("8960000.00", "90.050"),
+      { ...mine("8960000.00", "90.050"), rank: 2 },
       other(7002, "업체 나", "8950000.00", "89.950"),
       other(7003, "업체 다", "8960000.00", "90.050"),
       other(7004, "업체 라", "9012000.50", "90.573"),
@@ -63,10 +65,26 @@ export const openingDayRounds: readonly SeedRound[] = [
     ],
   },
   { attempt: 102, openedAt: "2026-09-10T00:00:00Z", status: "낙찰", sido: SIDO_ONE, awardOrdinal: 0, roster: [other(7002, "업체 나", "9000000.00", "90.452")] },
-  // 하한 이상이 한 곳뿐인데 단독입찰을 허용하지 않는 공고다.
+  // 낙찰값과 하한이 소수 셋째 자리까지 같다. 하한과 같은 값, 1원 높은 낙찰, 0.01원 낮은 하한미달이 모두 거리 0이고, 109.99칸과 105칸은 100칸 하나다.
+  {
+    attempt: 114, openedAt: "2026-09-10T00:00:00Z", status: "낙찰", sido: SIDO_ONE, awardOrdinal: 1,
+    roster: [
+      other(7002, "업체 나", "8955000.00", "90.000"),
+      other(7003, "업체 다", "8955001.00", "90.000"),
+      other(7004, "업체 라", "8954999.99", "89.999"),
+      other(7005, "업체 마", "8965999.00", "90.110"),
+      other(7006, "업체 바", "8965500.00", "90.105"),
+    ],
+  },
+  // 하한 이상이 한 곳뿐이고 단독입찰을 허용하지 않지만, eaT가 유찰이라고 적지 않았다. 우리가 유찰이라고 셈하지 않는다.
   { attempt: 103, openedAt: "2026-09-10T01:00:00Z", status: "입찰마감", sido: SIDO_ONE, soloBid: "not-allowed", roster: [other(7003, "업체 다", "9000000.00", "90.452")] },
   // 원천이 유찰이라고 적었고 명단은 비어 있다.
   { attempt: 104, openedAt: "2026-09-10T01:00:00Z", status: "유찰", sido: SIDO_TWO, planned: null, roster: [] },
+  // 예정가격이 단가로 적혀 하한을 기초금액 대비로 옮길 수 없다.
+  {
+    attempt: 115, openedAt: "2026-09-10T01:00:00Z", status: "낙찰", sido: SIDO_TWO, awardOrdinal: 0, planned: "1250.00",
+    roster: [other(7002, "업체 나", "1200.00", "96.000")],
+  },
   // 명단은 받았지만 원천 낙찰 판정이 없다.
   {
     attempt: 105, openedAt: "2026-09-10T01:00:00Z", status: "입찰마감", sido: null,
@@ -113,6 +131,8 @@ const identitySeed = `
 async function seedRound(owner: TestSql, round: SeedRound): Promise<void> {
   const revision = revisionOf(round.attempt);
   const planned = round.planned === undefined ? "9950000.00" : round.planned;
+  // 회차 요약은 예정가격이 단가인 공고의 두 비율을 만들지 않는다(dataplane `amounts_comparable`).
+  const comparable = planned === "9950000.00";
   const count = round.roster?.length ?? null;
   await owner`insert into core.auction_attempt (auction_attempt_id, source_system, external_bid_id) overriding system value
     values (${round.attempt}, 'eat', ${`external-${round.attempt}`})`;
@@ -129,9 +149,9 @@ async function seedRound(owner: TestSql, round: SeedRound): Promise<void> {
   for (const [ordinal, bid] of (round.roster ?? []).entries()) {
     await owner`insert into core.bid_submission
         (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id, supplier_party_id, amount, effective_amount,
-         currency, bid_rate, source_status_code_value_id, withdrawal_code_value_id, observation_id, supplier_label)
+         currency, bid_rate, rank, source_status_code_value_id, withdrawal_code_value_id, observation_id, supplier_label)
       values (${revision}, ${round.attempt}, ${round.openedAt}, ${ordinal}, ${bid.party}, ${bid.party}, ${bid.amount ?? "10000000043768.00"}, ${bid.amount},
-         'KRW', ${bid.rate}, 51, ${bid.withdrawn === true ? 62 : 61}, ${revision}, ${bid.name})`;
+         'KRW', ${bid.rate}, ${bid.rank ?? null}, 51, ${bid.withdrawn === true ? 62 : 61}, ${revision}, ${bid.name})`;
   }
   const awarded = round.awardOrdinal === undefined ? undefined : round.roster?.[round.awardOrdinal];
   if (awarded !== undefined) {
@@ -143,15 +163,18 @@ async function seedRound(owner: TestSql, round: SeedRound): Promise<void> {
   }
   await owner`insert into mart.org_round_summary
       (build_id, auction_attempt_id, auction_revision_id, organization_id, item_label, announced_at, opened_at, floor_rate, base_amount, planned_amount,
-       currency, day_floor_amount, lineage_status, quarantine_reason, region_sido_code_value_id, region_sigungu_code_value_id)
+       currency, day_floor_amount, day_floor_bid_rate, awarded_bid_rate, winner_supplier_party_id, lineage_status, quarantine_reason, region_sido_code_value_id, region_sigungu_code_value_id)
     values (${OPENING_DAY_ROUND_BUILD_ID}, ${round.attempt}, ${revision}, 301, '육류', '2026-09-01T00:00:00Z', ${round.openedAt}, 90.000, 10000000.00,
-       ${planned}, 'KRW', trunc(${planned}::numeric * 0.9, 2), 'observed', ${round.quarantined === true ? "opening-gap-over-45-days" : null},
+       ${planned}, 'KRW', trunc(${planned}::numeric * 0.9, 2),
+       case when ${comparable} then round(90.000 * ${planned}::numeric / 10000000.00, 4) end,
+       case when ${comparable} then round(${awarded?.rate ?? null}::numeric * ${planned}::numeric / 10000000.00, 4) end,
+       ${awarded?.party ?? null}, 'observed', ${round.quarantined === true ? "opening-gap-over-45-days" : null},
        ${round.sido}, ${round.sido === SIDO_ONE ? 21 : null})`;
 }
 
 /**
- * 지난달 성적으로 이 달의 모델을 고르고, 내 업체가 넣은 공고마다 모델별 재생 값을 둔다. 공개 전 공고(107·108)의 값도 자료에는 있지만 응답에 나가면
- * 안 된다.
+ * 지난달 성적으로 이 달의 모델을 고르고 공고마다 모델별 재생 값을 둔다. 넣지 않은 공고(102)와 공개 전 공고(107·108)의 값도 자료에는 있지만 응답에
+ * 나가면 안 된다.
  */
 const scoreSeed = `
   insert into mart.value_model_score
@@ -167,7 +190,7 @@ const scoreSeed = `
      in_sample, computed_in_build_id, source_release_id, calc_version, computed_at)
   select ${OPENING_DAY_SCORE_BUILD_ID}, ${MY_PARTY_ID}, attempt, attempt + 1000, '2026-09-01', model, 9925, attempt = 101, false,
          ${OPENING_DAY_SCORE_BUILD_ID}, '00000000-0000-0000-0000-000000001293', 'vcr4', '2026-09-10T00:50:00Z'
-    from unnest(array[101, 107, 108]) attempt cross join unnest(array['k2', 'v6', 'b0']) model`;
+    from unnest(array[101, 102, 107, 108]) attempt cross join unnest(array['k2', 'v6', 'b0']) model`;
 
 function buildSeed(buildId: bigint, martName: string): string {
   return `

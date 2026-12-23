@@ -1,5 +1,5 @@
-/** @module 책임: 공고 개정본 하나의 예비가격 추첨 후보와 원천의 뽑힘 표시를 읽는 record와 조회 port를 정의한다(ADR 0134). */
-import type { CanonicalDecimal, Money } from "@eatbid/domain";
+/** @module 책임: 공고 개정본 하나의 추첨 사실 — 예비가격 후보와 원천의 뽑힘 표시, 예정가격과 하한율 — 을 읽는 record와 조회 port를 정의한다(ADR 0134). */
+import type { BidRate, CanonicalDecimal, Money } from "@eatbid/domain";
 
 export interface AuctionDrawCandidateRecord {
   /** 명단 줄의 `drawNumbers`가 가리키는 원천 순번 코드다. 셈하지 않으므로 숫자로 바꾸지 않는다. */
@@ -14,7 +14,16 @@ export interface AuctionDrawCandidateRecord {
   readonly selected: boolean | null;
 }
 
+export interface AuctionDrawRecord {
+  readonly baseAmount: Money;
+  /** 원천이 적은 예정가격이다. 후보에서 셈하지 않는다. */
+  readonly plannedAmount: Money | null;
+  readonly floorRate: BidRate | null;
+  /** 원천이 보낸 순서 그대로다. 후보를 관측하지 못했거나 아직 옮기지 않은 개정본은 빈 배열이 아니라 null이다. */
+  readonly candidates: readonly AuctionDrawCandidateRecord[] | null;
+}
+
 export interface AuctionDrawReader {
-  /** 그 개정본의 후보를 원천 순서대로 낸다. 관측하지 못했으면 빈 배열이 아니라 null이다. */
-  findByRevision(revisionId: bigint): Promise<readonly AuctionDrawCandidateRecord[] | null>;
+  /** 이미 찾은 개정본의 것만 묻는다. 개정본이 없으면 원장이 깨진 것이라 던진다. */
+  findByRevision(revisionId: bigint): Promise<AuctionDrawRecord>;
 }

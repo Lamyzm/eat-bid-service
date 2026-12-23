@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
-import type { AuctionDrawCandidateRecord, AuctionDrawReader } from "../auction-roster/application/auction-draw-reader";
+import type { AuctionDrawCandidateRecord, AuctionDrawReader, AuctionDrawRecord } from "../auction-roster/application/auction-draw-reader";
 import { auctionId } from "../domain/auction-id";
 import type { AuctionRosterQuery, AuctionRosterRecord } from "./auction-roster-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
@@ -39,15 +39,21 @@ const 후보: readonly AuctionDrawCandidateRecord[] = [
   { sequence: "2", baseRatio: canonicalDecimal("1.001200", 6), amount: krw(canonicalDecimal("10012000.00", 2)), selected: false },
 ];
 
+const won = (amount: string) => krw(canonicalDecimal(amount, 2));
+/** 하한 금액은 87.745% × 10,012,345원 = 8,785,332.12025원이고 원 아래 둘째 자리까지 내려 8,785,332.12원이다. */
+const 추첨: AuctionDrawRecord = {
+  baseAmount: won("10000000.00"), plannedAmount: won("10012345.00"), floorRate: bidRate(canonicalDecimal("87.745", 3)), candidates: 후보,
+};
+
 function 조회(options: {
   readonly now: string;
   readonly record?: Partial<AuctionRosterRecord>;
-  readonly draw?: readonly AuctionDrawCandidateRecord[] | null;
+  readonly draw?: Partial<AuctionDrawRecord>;
   readonly includeDraw?: boolean;
 }) {
   const asked: { roster: AuctionRosterQuery[]; draw: bigint[] } = { roster: [], draw: [] };
   const draws: AuctionDrawReader = {
-    findByRevision: async (revisionId) => { asked.draw.push(revisionId); return options.draw === undefined ? 후보 : options.draw; },
+    findByRevision: async (revisionId) => { asked.draw.push(revisionId); return { ...추첨, ...options.draw }; },
   };
   const useCase = new GetAuctionRoster(
     { find: async (query) => { asked.roster.push(query); return { ...명단, ...options.record }; } },
@@ -140,13 +146,37 @@ describe("개찰 뒤 번호와 후보", () => {
     const { view, asked } = await 조회({ now: "2026-02-24T01:20:00Z" });
     expect(asked.draw).toEqual([99n]);
     expect(view.roster.rows).toHaveLength(1);
-    expect(view.draw).toEqual({ state: "observed", candidates: 후보 });
+    expect(view.draw).toEqual({
+      state: "observed",
+      plannedAmount: won("10012345.00"),
+      // 장부와 같은 셈이다: 87.745 × 10,012,345 ÷ 10,000,000 = 87.8533%, 올림(10,000,000 × 87.8533 / 100) = 8,785,330원.
+      floor: { rate: baseRelativeBidRate(canonicalDecimal("87.8533", 4)), amount: won("8785330.00") },
+      belowFloor: new Map([[0, false]]),
+      candidates: 후보,
+    });
     expect(view.roster.rows[0]?.drawNumbers).toEqual(["3", "11"]);
   });
 
-  test("추첨 줄이 없으면 미관측이라 말한다", async () => {
-    const { view } = await 조회({ now: "2026-02-24T01:20:00Z", draw: null });
-    expect(view.draw).toEqual({ state: "not-observed" });
+  test("후보를 관측하지 못했으면 미관측이라 말하고 예정가격과 하한은 그대로 낸다", async () => {
+    const { view } = await 조회({ now: "2026-02-24T01:20:00Z", draw: { candidates: null } });
+    expect(view.draw).toMatchObject({ state: "not-observed", plannedAmount: won("10012345.00"), belowFloor: new Map([[0, false]]) });
+    expect(view.draw).not.toHaveProperty("candidates");
+  });
+
+  test("하한미달은 %로 반올림한 값이 아니라 원 아래까지 센 하한 금액으로 정한다", async () => {
+    const [row] = 명단.rows;
+    // 8,785,332.00원과 하한 8,785,332.12원은 기초금액 대비 %로는 둘 다 87.8533%다.
+    const amounts = ["8785332.00", "8785332.12", "8785333.00", null];
+    const rows = amounts.map((amount, rosterOrdinal) => ({ ...row!, rosterOrdinal, effectiveAmount: amount === null ? null : won(amount) }));
+    const { view } = await 조회({ now: "2026-02-24T01:20:00Z", record: { rows } });
+    expect(view.draw).toMatchObject({ belowFloor: new Map([[0, true], [1, false], [2, false], [3, null]]) });
+  });
+
+  test("예정가격이나 하한율을 모르거나 예정가격이 단가면 하한과 하한미달을 모른다고 낸다", async () => {
+    for (const draw of [{ plannedAmount: null }, { floorRate: null }, { plannedAmount: won("1250.00") }]) {
+      const { view } = await 조회({ now: "2026-02-24T01:20:00Z", draw });
+      expect(view.draw).toMatchObject({ state: "observed", floor: null, belowFloor: new Map([[0, null]]) });
+    }
   });
 
   test("추첨을 묻지 않으면 읽지 않고 key도 만들지 않는다", async () => {

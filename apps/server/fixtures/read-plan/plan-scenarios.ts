@@ -6,6 +6,7 @@
  * 새 reader를 만들면 여기에 한 줄을 더해야 하고, 더하지 않으면 적용 범위 시험이 실패한다.
  */
 import type { drizzle } from "drizzle-orm/postgres-js";
+import { openingDayListSpanDays } from "@eatbid/contracts";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
@@ -70,7 +71,8 @@ import { DrizzleOrganizationRoundReader } from "../../src/modules/procurement/or
 import { DrizzleAuctionRosterBundleReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
 import { DrizzleAuctionDrawReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-draw-reader";
 import { DrizzleOpeningDayReader } from "../../src/modules/procurement/opening-day/infrastructure/drizzle/drizzle-opening-day-reader";
-import { DrizzleOwnSubmittedAmountReader } from "../../src/modules/procurement/opening-day/infrastructure/drizzle/drizzle-own-submitted-amount-reader";
+import { DrizzleOpeningDayListReader } from "../../src/modules/procurement/opening-day/infrastructure/drizzle/drizzle-opening-day-list-reader";
+import { DrizzleOwnSubmissionReader } from "../../src/modules/procurement/opening-day/infrastructure/drizzle/drizzle-own-submission-reader";
 import { DrizzleAnalysisOptionReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-option-reader";
 import { DrizzleAnalysisMonthlyReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
 import { DrizzleBeforeOpeningFactReader } from "../../src/modules/procurement/auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
@@ -419,7 +421,7 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: procurementFeature("auction-roster", "drizzle-auction-roster-bundle-reader.ts"),
-    name: "공고 상세 — 여러 공고 명단(최대 12건)",
+    name: "공고 상세 — 여러 공고 명단",
     run: ({ database, samples }) => new DrizzleAuctionRosterBundleReader(database).readRosters(samples.recentOrganizationAttemptIds),
   },
   {
@@ -432,16 +434,26 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "개찰 하루 — 전국과 시도 하나",
     run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
       const reader = new DrizzleOpeningDayReader();
-      const day = { ...windowBefore(samples, 1), asOf: samples.anchor };
+      const day = windowBefore(samples, 1);
       await reader.find(snapshot, { ...day, sidoCodeValueId: null });
       await reader.find(snapshot, { ...day, sidoCodeValueId: samples.sidoCodeValueId });
     }),
   },
   {
-    reader: procurementFeature("opening-day", "drizzle-own-submitted-amount-reader.ts"),
-    name: "개찰 하루 — 내 사업장이 적어 낸 금액",
+    reader: procurementFeature("opening-day", "drizzle-opening-day-list-reader.ts"),
+    name: "개찰일 목록 — 1년 전체와 내가 넣은 공고",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleOpeningDayListReader();
+      const window = { ...windowBefore(samples, openingDayListSpanDays), publishedThrough: samples.anchor };
+      await reader.list(snapshot, window);
+      await reader.listOwn(snapshot, { ...window, buildId: samples.roundSummaryBuildId ?? 1n, supplierPartyIds: [samples.supplierPartyId] });
+    }),
+  },
+  {
+    reader: procurementFeature("opening-day", "drizzle-own-submission-reader.ts"),
+    name: "개찰 하루 — 내 사업장의 금액·순위와 낙찰 금액",
     run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
-      new DrizzleOwnSubmittedAmountReader().find(snapshot, { ...windowBefore(samples, 1), supplierPartyIds: [samples.supplierPartyId] })),
+      new DrizzleOwnSubmissionReader().find(snapshot, { ...windowBefore(samples, 1), supplierPartyIds: [samples.supplierPartyId] })),
   },
   {
     reader: procurement("drizzle-area-market-reader.ts"),

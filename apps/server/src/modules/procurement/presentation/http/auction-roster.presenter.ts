@@ -3,11 +3,18 @@ import { moneyCodec, type AuctionRosterV1Response } from "@eatbid/contracts";
 import { z } from "zod";
 import { bigintText, codeReferenceWire, instantText, observedBidRateWire } from "../../../../platform/http/wire";
 import type { AuctionDrawView, AuctionRosterView } from "../../application/get-auction-roster";
+import { valueWire } from "./auction-ledger.presenter";
 
 function drawWire(draw: AuctionDrawView): NonNullable<AuctionRosterV1Response["draw"]> {
-  if (draw.state !== "observed") return { state: draw.state };
+  if (draw.state === "pending") return { state: draw.state };
+  const published = {
+    plannedAmount: draw.plannedAmount === null ? null : z.encode(moneyCodec, draw.plannedAmount),
+    floor: valueWire(draw.floor),
+  };
+  if (draw.state === "not-observed") return { state: draw.state, ...published };
   return {
-    state: "observed",
+    state: draw.state,
+    ...published,
     candidates: draw.candidates.map((candidate) => ({
       sequence: candidate.sequence,
       ratio: { value: candidate.baseRatio, unit: "ratio" },
@@ -15,6 +22,12 @@ function drawWire(draw: AuctionDrawView): NonNullable<AuctionRosterV1Response["d
       selected: candidate.selected,
     })),
   };
+}
+
+/** 공개 전에는 use case가 줄을 모두 뺀다. 그래도 번호와 하한미달은 여기서 한 번 더 막아, 줄이 남더라도 나가지 않게 한다. */
+function drawColumnsOf(row: AuctionRosterView["roster"]["rows"][number], draw: AuctionDrawView) {
+  if (draw.state === "pending") return { drawNumbers: null, belowFloor: null };
+  return { drawNumbers: [...row.drawNumbers], belowFloor: draw.belowFloor.get(row.rosterOrdinal) ?? null };
 }
 
 export function toAuctionRosterResponse({ roster: record, draw }: AuctionRosterView): AuctionRosterV1Response {
@@ -37,8 +50,7 @@ export function toAuctionRosterResponse({ roster: record, draw }: AuctionRosterV
       submittedAt: instantText(row.submittedAt),
       sourceStatus: codeReferenceWire(row.sourceStatus),
       withdrawal: codeReferenceWire(row.withdrawal),
-      // 공개 전에는 use case가 줄을 모두 뺀다. 그래도 번호는 여기서 한 번 더 막아, 줄이 남더라도 번호가 나가지 않게 한다.
-      ...(draw === undefined ? {} : { drawNumbers: draw.state === "pending" ? null : [...row.drawNumbers] }),
+      ...(draw === undefined ? {} : drawColumnsOf(row, draw)),
     })),
     award: record.award === null ? null : {
       rosterOrdinal: record.award.rosterOrdinal,

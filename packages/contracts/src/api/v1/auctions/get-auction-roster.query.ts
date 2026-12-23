@@ -4,7 +4,8 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 
 /**
  * 명단에 덧붙일 칸이다. 옛 web은 모르는 key가 든 응답을 통째로 버리므로 묻는 요청에만 싣는다(time-and-value-contracts §7).
- * - `draw` 줄마다 업체가 고른 예비가격 번호(`drawNumbers`)와 예비가격 후보(`draw`)다. 명단 공개 전에는 상태만 온다(ADR 0134).
+ * - `draw` 다시 보기의 재료다. 줄마다 업체가 고른 예비가격 번호(`drawNumbers`)와 하한미달 여부(`belowFloor`), 응답에 예비가격 후보·예정가격·하한
+ *   (`draw`)이 더해진다. 명단 공개 전에는 상태만 온다(ADR 0134).
  */
 export const AUCTION_ROSTER_INCLUDES = ["draw"] as const;
 

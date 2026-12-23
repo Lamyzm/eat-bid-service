@@ -1,7 +1,10 @@
-/** @module 책임: 개찰 하루 HTTP 계약(`getOpeningDay`)을 로그인 인가·입력·use case·재검증 캐시 헤더와 실패(달력에 없는 날 400, 원장 503)로 잇는다. */
+/**
+ * @module 책임: 개찰일 목록(`listOpeningDays`)과 개찰 하루(`getOpeningDay`) HTTP 계약을 로그인 인가·입력·use case·재검증 캐시 헤더와 실패(달력에 없는 날
+ * 400, 원장 503)로 잇는다.
+ */
 import { BadRequestException, Controller, Get, Param, Query, Res, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
-import { openingDayV1Operations, type OpeningDayV1Response } from "@eatbid/contracts";
+import { openingDayV1Operations, type OpeningDaysV1Response, type OpeningDayV1Response } from "@eatbid/contracts";
 import type { Response } from "express";
 import type { z } from "zod";
 
@@ -11,9 +14,11 @@ import { ResponseSchema } from "../../../../../platform/http/response-schema.int
 import { StandardSchemaPipe } from "../../../../../platform/http/standard-schema.pipe";
 import { ProcurementDependencyUnavailable } from "../../../application/failures";
 import { GetOpeningDay } from "../../application/get-opening-day";
+import { ListOpeningDays } from "../../application/list-opening-days";
 import { OpeningDayNotOnCalendar } from "../../application/opening-day-window";
-import { openingDayEntityTag, toOpeningDayResponse } from "./opening-day.presenter";
+import { openingDayEntityTag, toOpeningDayResponse, toOpeningDaysResponse } from "./opening-day.presenter";
 
+const list = openingDayV1Operations.listOpeningDays;
 const operation = openingDayV1Operations.getOpeningDay;
 
 /**
@@ -23,7 +28,27 @@ const operation = openingDayV1Operations.getOpeningDay;
 @UseGuards(ProviderSessionGuard)
 @Controller({ path: operation.controllerPath, version: operation.version ?? VERSION_NEUTRAL })
 export class OpeningDayController {
-  constructor(private readonly getOpeningDay: GetOpeningDay, private readonly runner: EffectRunner) {}
+  constructor(
+    private readonly listOpeningDays: ListOpeningDays,
+    private readonly getOpeningDay: GetOpeningDay,
+    private readonly runner: EffectRunner,
+  ) {}
+
+  @Get(list.handlerPath)
+  @ApiOperation({ operationId: list.operationId, summary: list.summary })
+  @ApiResponse({ status: 200, description: list.successResponses[200].description })
+  @ApiResponse({ status: 401, description: list.problemResponses[401].description })
+  @ApiResponse({ status: 500, description: list.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: list.problemResponses[503].description })
+  @ResponseSchema(list.successResponses[200].schema)
+  async list(): Promise<OpeningDaysV1Response> {
+    try {
+      return toOpeningDaysResponse(await this.runner.run(this.listOpeningDays.execute()));
+    } catch (error) {
+      if (error instanceof ProcurementDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
+      throw error;
+    }
+  }
 
   @Get(operation.handlerPath)
   @ApiOperation({ operationId: operation.operationId, summary: operation.summary })
