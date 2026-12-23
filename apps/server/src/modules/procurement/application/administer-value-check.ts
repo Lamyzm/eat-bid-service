@@ -53,8 +53,9 @@ export type ValueCheckOutcome =
 
 /**
  * 마지막 계산 build와 활성 성적에서 상태를 정한다. 활성 성적에 줄이 있으면 끝이다 — 그 줄을 계산한 build가 뒤 build로 물려 있어도 줄은
- * 옮겨져 공개 중이다. 실패한 줄은 다시 집지 않는다(dataplane 대기 줄 규칙과 같다). 계산은 끝났지만 아직 활성 성적에 없는 줄은 없어야
- * 하므로(활성화와 줄 옮기기가 한 build다) 그때는 대기로 보이고 다음 예약이 다시 집는다.
+ * 옮겨져 공개 중이다. 실패한 줄은 DB 일시 오류면 몇 회차 안에 다시 집히고, 계산 오류면 같은 달에 다시 집히지 않는다(dataplane
+ * `value_check/pending.py`). 계산은 끝났지만 아직 활성 성적에 없는 줄은 없어야 하므로(활성화와 줄 옮기기가 한 build다) 그때는 대기로
+ * 보이고 다음 예약이 다시 집는다.
  */
 export function valueCheckStatusOf(lastRun: ValueCheckRunRecord | null, inActiveScore: boolean): ValueCheckStatus {
   if (lastRun !== null && inActiveScore && lastRun.activatedAt !== null) {
