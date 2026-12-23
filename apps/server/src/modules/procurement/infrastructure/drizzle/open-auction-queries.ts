@@ -27,6 +27,7 @@ import {
   opensAtJoin,
   wordSearchPredicate,
 } from "../../shared/open-auction/infrastructure/drizzle/open-auction-narrowing-sql";
+import { snapshotItemReadingJoin, snapshotItemRows } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 
 export const OPEN_AUCTION_SNAPSHOT = "open_auction_snapshot";
 export const ORG_ROUND_SUMMARY = "org_round_summary";
@@ -105,30 +106,34 @@ export function regionPredicate(
  *
  * 원자가 하나도 없는 행(라벨 미관측 또는 어휘 밖 낱말뿐)은 어느 원자로도 안 걸린다. 미관측을 "안 맞음"과
  * 합치는 것이 아니라, 이 축으로 물으면 답할 수 없는 행이라 빠지는 것이다(AGENTS 3). `alias`는
- * `open_auction_snapshot_id`를 가진 CTE 이름이고 `item_atom` CTE가 `with` 목록에 있어야 한다.
+ * `open_auction_snapshot_id`를 가진 CTE 이름이고 `item_atom` CTE가 `with` 목록에 있어야 한다. `withReadings`면 공고 글에서 읽어 낸 품목으로도
+ * 걸린다(ADR 0135) — 묶음 이름이라 섞였을 수 있는 품목(`possible`)도 남긴다.
  */
 export function itemAtomPredicate(
   alias: SQL,
   atoms: readonly string[] | null,
   includeUnknown = false,
+  withReadings = false,
 ): SQL {
   if (atoms === null) return sql`true`;
   const codes = textArrayLiteral(atoms);
   const matched = sql`exists (
     select 1
-      from mart.open_auction_snapshot_item bridge
+      from ${snapshotItemRows(withReadings)} bridge
       join item_atom on item_atom.code_value_id = bridge.item_code_value_id
      where bridge.open_auction_snapshot_id = ${alias}.open_auction_snapshot_id
        and item_atom.code = any(${codes}::text[])
   )`;
   // 미관측을 함께 보려는 요청은 그 행이 안 맞는 것이 아니라 답할 수 없는 행임을 아는 요청이다.
-  return includeUnknown ? sql`(${itemUnobservedPredicate(alias)} or ${matched})` : matched;
+  return includeUnknown ? sql`(${itemUnobservedPredicate(alias, withReadings)} or ${matched})` : matched;
 }
 
-/** 품목 원자가 하나도 없는 행이다. 요약의 `품목 미상` 배지와 목록의 `미상 포함`이 같은 정의를 쓴다. */
-export function itemUnobservedPredicate(alias: SQL): SQL {
+/**
+ * 품목 원자가 하나도 없는 행이다. 요약의 `품목 미상` 배지와 목록의 `미상 포함`이 같은 정의를 쓴다. `withReadings`면 읽어 낸 품목도 없는 행만이다.
+ */
+export function itemUnobservedPredicate(alias: SQL, withReadings = false): SQL {
   return sql`not exists (
-    select 1 from mart.open_auction_snapshot_item bridge
+    select 1 from ${snapshotItemRows(withReadings)} bridge
      where bridge.open_auction_snapshot_id = ${alias}.open_auction_snapshot_id
   )`;
 }
@@ -249,7 +254,7 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
         and (${query.announcedOnKst}::date is null
              or (open_scope.announced_at at time zone ${KST_TIME_ZONE})::date = ${query.announcedOnKst}::date)
         and ${regionPredicate(sql`open_scope`, query.sidoCodeValueId, sigungu, query.includeUnknownRegion)}
-        and ${itemAtomPredicate(sql`open_scope`, query.itemAtoms, query.includeUnknownItem)}
+        and ${itemAtomPredicate(sql`open_scope`, query.itemAtoms, query.includeUnknownItem, query.matchItemReadings)}
         and ${search}
         and ${changeKindPredicate(sql`open_scope`, query.changeKindFilter)}
         and ${closesHourPredicate(sql`open_scope`, query.closesHourKst)}
@@ -310,6 +315,19 @@ export function sampleCountQuery(query: OpenAuctionQuery): SQL {
 }
 
 /**
+ * 품목으로 걸러서 빠진 공고 가운데 품목을 모르는 것의 수다. 품목 거름만 풀고 나머지 조건은 목록과 같은 CTE로 건다 — 요약의 `품목 미상`
+ * 배지와 정의가 같아야 두 수가 갈리지 않는다(ADR 0135).
+ */
+export function itemUnobservedCountQuery(query: OpenAuctionQuery): SQL {
+  return sql`
+    ${openRowsCte({ ...query, itemAtoms: null })}
+    select count(*)::int as item_unobserved_count
+      from open_rows
+     where ${itemUnobservedPredicate(sql`open_rows`, true)}
+  `;
+}
+
+/**
  * 지역 코드 참조 하나를 lateral 1행으로 닫는다. 라벨은 정체성이 아니므로 가장 나중에 관측된 것 하나만
  * 싣고, 체계 이름을 함께 실어 화면이 이 코드가 어느 체계의 것인지 build 계보와 대조할 수 있게 한다(AGENTS 6).
  */
@@ -334,6 +352,7 @@ export function pageQuery(query: OpenAuctionQuery): SQL {
   const asOf = instantParameter(query.asOf);
   const orgBuild = activeMartBuildId(ORG_ROUND_SUMMARY);
   const opensAt = opensAtJoin(sql`page_rows.terms_revision_id`, query.includeOpensAt === true);
+  const itemReading = snapshotItemReadingJoin(sql`page_rows.open_auction_snapshot_id`, query.includeItemReading === true);
   return sql`
     ${openRowsCte(query, pageRowsCte(query))}
     select
@@ -378,10 +397,12 @@ export function pageQuery(query: OpenAuctionQuery): SQL {
       last_round.day_floor_bid_rate as last_round_day_floor_bid_rate,
       last_round.list_count as last_round_list_count,
       last_round.below_day_floor_count as last_round_below_day_floor_count,
-      ${opensAt.column} as opens_at
+      ${opensAt.column} as opens_at,
+      ${itemReading.column} as item_reading
     from page_rows
     left join core.organization organization on organization.organization_id = page_rows.organization_id
     ${opensAt.join}
+    ${itemReading.join}
     ${regionReferenceJoin(sql`page_rows.region_sido_code_value_id`, "region_sido")}
     ${regionReferenceJoin(sql`page_rows.region_sigungu_code_value_id`, "region_sigungu")}
     -- 단독입찰 처리 방법도 코드 참조 하나라 지역과 같은 lateral로 닫는다(라벨은 최신 관측 하나, EAT-249).

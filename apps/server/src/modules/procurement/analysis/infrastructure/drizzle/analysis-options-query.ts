@@ -10,6 +10,7 @@ import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import type { AnalysisCohortQuery } from "../../../application/analysis-time-series-reader";
 import { analysisBasePredicate, analysisComparisonPredicate } from "../../../infrastructure/drizzle/analysis-time-series-query";
 import { organizationLabelSql } from "../../../infrastructure/drizzle/organization-label-sql";
+import { roundItemRows } from "../../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 import type { AnalysisOrganizationOptionsQuery } from "../../application/analysis-option-reader";
 
 /** 지역 축을 푼다. 비교 지역을 전국으로 되돌린 질의가 곧 "지역을 안 건 집합"이다. */
@@ -17,7 +18,7 @@ function withoutRegionAxis(query: AnalysisCohortQuery): AnalysisCohortQuery {
   return { ...query, comparisonScope: { kind: "national" } };
 }
 
-/** 품목 축을 푼다. 조건을 `전체`로 바꾸는 것이 곧 그 축을 안 건 집합이다. */
+/** 품목 축을 푼다. 조건을 `전체`로 바꾸는 것이 곧 그 축을 안 건 집합이다. 읽어 낸 품목도 볼지는 축이 아니라 품목 줄을 고르는 값이라 건수 쪽에서 따로 읽는다. */
 function withoutItemAxis(query: AnalysisCohortQuery): AnalysisCohortQuery {
   return { ...query, itemFilter: { kind: "all" } };
 }
@@ -112,7 +113,7 @@ export function analysisItemCountSql(query: AnalysisCohortQuery): SQL {
       from mart.org_round_summary summary
       left join lateral (
         select value.code
-          from mart.org_round_summary_item bridge
+          from ${roundItemRows(query.itemFilter.withReadings, sql`summary`)} bridge
           join core.code_value value on value.code_value_id = bridge.item_code_value_id
           join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
          where bridge.build_id = summary.build_id

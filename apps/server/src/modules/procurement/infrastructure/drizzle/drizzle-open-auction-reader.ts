@@ -6,10 +6,12 @@ import type {
   OpenAuctionReader,
   OpenAuctionRecord,
 } from "../../application/open-auction-reader";
+import { itemReadingRecord, type ItemReadingJson } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
 import {
   cursorAnchorQuery,
+  itemUnobservedCountQuery,
   OPEN_AUCTION_SNAPSHOT,
   ORG_ROUND_SUMMARY,
   pageQuery,
@@ -62,6 +64,8 @@ export type OpenAuctionRow = Readonly<
     last_round_below_day_floor_count: number | null;
     /** 개찰 예정 시각이다. `includeOpensAt`가 없으면 SQL이 null을 싣는다(#1246). */
     opens_at?: PostgresTimestamp;
+    /** 읽어 낸 품목이다. `includeItemReading`이 없으면 SQL이 null을 싣는다(ADR 0135). */
+    item_reading?: ItemReadingJson | null;
   }
   & RegionColumns<"region_sido">
   & RegionColumns<"region_sigungu">
@@ -91,7 +95,10 @@ function orgSummary(row: OpenAuctionRow, hasOrgBuild: boolean): OpenAuctionOrgSu
   };
 }
 
-export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean, withOpensAt = false): OpenAuctionRecord {
+/** 줄에 덧붙이기를 물은 칸이다. 묻지 않은 칸은 record에 key가 없다. */
+export type OpenAuctionRowExtras = Pick<OpenAuctionQuery, "includeOpensAt" | "includeItemReading">;
+
+export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean, extras: OpenAuctionRowExtras = {}): OpenAuctionRecord {
   const observedAt = postgresInstant(row.observed_at);
   if (observedAt === null) throw new TypeError("Database observed timestamp is required");
   const region = {
@@ -139,7 +146,8 @@ export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean, wit
     sourceLastChangedAt: postgresInstant(row.source_last_changed_at),
     orgSummary: orgSummary(row, hasOrgBuild),
     // 물은 조회에만 칸을 둔다 — 묻지 않은 응답의 줄 꼴은 그대로다.
-    ...(withOpensAt ? { opensAt: postgresInstant(row.opens_at ?? null) } : {}),
+    ...(extras.includeOpensAt === true ? { opensAt: postgresInstant(row.opens_at ?? null) } : {}),
+    ...(extras.includeItemReading === true ? { itemReading: itemReadingRecord(row.item_reading ?? null) } : {}),
   };
 }
 
@@ -163,16 +171,17 @@ export class DrizzleOpenAuctionReader implements OpenAuctionReader {
     if (query.cursor !== null && !(await this.hasCursorAnchor(query, query.cursor))) {
       return { kind: "cursor-not-found", cursor: query.cursor };
     }
-    const [rows, counts, snapshotLineage, orgSummaryLineage] = await Promise.all([
+    const [rows, counts, itemUnobservedCount, snapshotLineage, orgSummaryLineage] = await Promise.all([
       this.pageRows(query),
       this.countRows(query),
+      query.matchItemReadings === true ? this.countItemUnobserved(query) : undefined,
       readActiveMartBuildLineage(this.database, OPEN_AUCTION_SNAPSHOT),
       readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
     ]);
     // 한 행을 더 읽어 다음 페이지 유무를 판단한다. 별도 count로는 keyset 경계를 알 수 없다.
     const hasMore = rows.length > query.limit;
     const auctions = (hasMore ? rows.slice(0, query.limit) : rows)
-      .map((row) => mapOpenAuctionRow(row, orgSummaryLineage !== null, query.includeOpensAt === true));
+      .map((row) => mapOpenAuctionRow(row, orgSummaryLineage !== null, query));
     return {
       kind: "page",
       page: {
@@ -181,6 +190,7 @@ export class DrizzleOpenAuctionReader implements OpenAuctionReader {
         sampleCount: counts.sampleCount,
         eligibilityMatchedCount: counts.eligibilityMatchedCount,
         eligibilityUnobservedCount: counts.eligibilityUnobservedCount,
+        ...(itemUnobservedCount === undefined ? {} : { itemUnobservedCount }),
         snapshotLineage,
         orgSummaryLineage,
       },
@@ -206,5 +216,11 @@ export class DrizzleOpenAuctionReader implements OpenAuctionReader {
       eligibilityMatchedCount: row?.eligibility_matched_count ?? 0,
       eligibilityUnobservedCount: row?.eligibility_unobserved_count ?? 0,
     };
+  }
+
+  private async countItemUnobserved(query: OpenAuctionQuery): Promise<number> {
+    const result = await this.database.execute(itemUnobservedCountQuery(query));
+    const rows = Array.isArray(result) ? result as ReadonlyArray<Readonly<{ item_unobserved_count: number }>> : [];
+    return rows[0]?.item_unobserved_count ?? 0;
   }
 }

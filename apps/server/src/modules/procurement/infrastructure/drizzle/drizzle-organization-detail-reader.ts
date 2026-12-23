@@ -107,7 +107,7 @@ export function organizationBiddersQuery(
 ): SQL {
   // 품목은 업체 회차 mart의 단일 원자 열이 아니라 회차 요약의 품목 다리표로 가른다 — 원자가 여럿인 공고도 잡힌다(#1245). 같은 공고 상세의 지난
   // 회차 목록과 같은 정의다. 회차 요약 build는 계보로 읽은 id를 그대로 받아 계보와 줄이 다른 build를 보지 않는다.
-  const item = items === null ? null : itemPredicate(items.filter);
+  const item = items === null ? null : itemPredicate(items.filter, sql`${items.roundSummaryBuildId}::bigint`);
   const itemFilterSql = items === null || item === null ? sql`` : sql`
          and exists (
            select 1 from mart.org_round_summary summary

@@ -32,6 +32,7 @@ export {
   OPEN_AUCTION_LIST_INCLUDES,
   openAuctionFloorRateFilterSchema,
   searchMatchSchema,
+  itemReadingFilterSchema,
   itemsFilterSchema,
   itemUnknownFilterSchema,
   MAX_OPEN_AUCTION_LIMIT,
@@ -72,6 +73,7 @@ export {
   type OpenAuctionTabCounts,
 } from "./summarize-open-auctions.response";
 export { AUCTION_ITEM_ATOMS, auctionItemAtomSchema, type AuctionItemAtom } from "../../../values/auction-item";
+export { ITEM_READING_CERTAINTIES, ITEM_READING_SOURCES, itemReadingSchema, type ItemReading } from "../../../values/item-reading";
 export { auctionV1OperationRegistry, auctionV1Operations } from "./operations";
 export * from "./get-auction-roster.response";
 export * from "./get-auction-bid-position.response";

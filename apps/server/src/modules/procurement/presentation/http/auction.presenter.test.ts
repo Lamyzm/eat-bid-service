@@ -122,9 +122,25 @@ describe("공고 조회 presenter", () => {
 
   test("재공고는 물었을 때만 싣는다 — 묻지 않으면 key가 없고, 없으면 null, 있으면 회차 id와 공고번호다(#1245)", () => {
     expect(toAuctionResponse(auction)).not.toHaveProperty("rebid");
-    expect(toAuctionResponse(auction, null).rebid).toBeNull();
-    const response = toAuctionResponse(auction, { auctionAttemptId: 9_007_199_254_741_001n, displayBidNo: "R26BK01234567-01" });
+    expect(toAuctionResponse(auction, { rebid: null }).rebid).toBeNull();
+    const response = toAuctionResponse(auction, {
+      rebid: { auctionAttemptId: 9_007_199_254_741_001n, displayBidNo: "R26BK01234567-01" },
+    });
     expect(response.rebid).toEqual({ auctionId: "9007199254741001", displayBidNo: "R26BK01234567-01" });
+    expect(auctionV1ResponseSchema.safeParse(response).success).toBe(true);
+  });
+
+  test("읽어 낸 품목은 물었을 때만 싣고, 재공고와 따로 묻는다(ADR 0135)", () => {
+    const itemReading = {
+      source: "title",
+      wordsVersion: "item-words-1",
+      items: [{ item: "농산물", certainty: "named", word: "농산물" }],
+    } as const;
+    expect(toAuctionResponse(auction)).not.toHaveProperty("itemReading");
+    expect(toAuctionResponse(auction, { itemReading: null }).itemReading).toBeNull();
+    const response = toAuctionResponse(auction, { itemReading });
+    expect(response.itemReading).toEqual({ ...itemReading, items: [...itemReading.items] });
+    expect(response).not.toHaveProperty("rebid");
     expect(auctionV1ResponseSchema.safeParse(response).success).toBe(true);
   });
 });

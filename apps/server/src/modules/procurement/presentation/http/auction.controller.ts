@@ -31,6 +31,7 @@ import {
   FindAuction,
 } from "../../application/find-auction";
 import { ListOpenAuctions, OpenAuctionCursorInvalid } from "../../application/list-open-auctions";
+import { FindAuctionItemReading } from "../../open-auctions/application/find-auction-item-reading";
 import { FindAuctionRebid } from "../../open-auctions/application/find-auction-rebid";
 import type { OpenAuctionNarrowing } from "../../application/open-auction-reader";
 import { SummarizeOpenAuctions } from "../../application/summarize-open-auctions";
@@ -46,11 +47,11 @@ type OpenAuctionQuery = z.output<typeof listOperation.querySchema>;
 type OpenAuctionSummaryQueryInput = z.output<typeof summaryOperation.querySchema>;
 
 /**
- * 넣을 공고 펼침판의 opt-in 거름(#1246)을 use case 입력으로 옮긴다. 목록과 요약이 같은 규칙으로 옮겨야 칩의 수와 목록 수가 같다. 건 거름만
+ * 목록·요약의 opt-in 거름(넣을 공고 펼침판 #1246, 읽어 낸 품목 ADR 0135)을 use case 입력으로 옮긴다. 목록과 요약이 같은 규칙으로 옮겨야 칩의 수와 목록 수가 같다. 건 거름만
  * 싣는다 — 안 건 요청의 use case 입력은 옛 꼴 그대로다.
  */
 function narrowingInput(
-  query: Pick<OpenAuctionQuery, "floorRate" | "changeKind" | "closesHour" | "eligibilityUnknown" | "qMatch">,
+  query: Pick<OpenAuctionQuery, "floorRate" | "changeKind" | "closesHour" | "eligibilityUnknown" | "qMatch" | "itemReading">,
 ): OpenAuctionNarrowing {
   return {
     ...(query.floorRate === undefined ? {} : { floorRateFilter: query.floorRate }),
@@ -58,6 +59,7 @@ function narrowingInput(
     ...(query.closesHour === undefined ? {} : { closesHourKst: query.closesHour }),
     ...(query.eligibilityUnknown === undefined ? {} : { excludeUnknownEligibility: true }),
     ...(query.qMatch === undefined ? {} : { searchWords: true }),
+    ...(query.itemReading === undefined ? {} : { matchItemReadings: true }),
   };
 }
 
@@ -90,6 +92,7 @@ export class AuctionController {
     private readonly summarizeOpenAuctions: SummarizeOpenAuctions,
     private readonly effectRunner: EffectRunner,
     private readonly findAuctionRebid: FindAuctionRebid,
+    private readonly findAuctionItemReading: FindAuctionItemReading,
   ) {}
 
   // 목록 핸들러를 `:auctionId`보다 먼저 둔다. 패턴이 달라 충돌하지 않지만 읽는 순서를 경로 구체성 순으로 맞춘다.
@@ -152,6 +155,7 @@ export class AuctionController {
         // 넣을 공고 펼침판 거름과 칸(#1246)도 건 요청에만 싣는다. 짝 규칙(시는 날짜와, 낱말 찾기는 검색어와)은 계약이 검사했다.
         ...narrowingInput(query),
         ...(query.include?.includes("opens-at") === true ? { includeOpensAt: true } : {}),
+        ...(query.include?.includes("item-reading") === true ? { includeItemReading: true } : {}),
       })));
     } catch (error) {
       // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.
@@ -252,9 +256,13 @@ export class AuctionController {
     }
     try {
       const record = await this.effectRunner.run(this.findAuction.execute({ auctionId: auctionId(id) }));
-      // 재공고는 물었을 때만 읽는다. 공고가 없으면 위에서 404로 끝나 재공고를 묻지 않는다.
-      const rebid = query?.include === "rebid" ? await this.effectRunner.run(this.findAuctionRebid.execute(auctionId(id))) : undefined;
-      return toAuctionResponse(record, rebid);
+      // 재공고와 읽어 낸 품목은 물었을 때만 읽는다. 공고가 없으면 위에서 404로 끝나 둘 다 묻지 않는다.
+      const wanted = query?.include ?? [];
+      const rebid = wanted.includes("rebid") ? await this.effectRunner.run(this.findAuctionRebid.execute(auctionId(id))) : undefined;
+      const itemReading = wanted.includes("item-reading")
+        ? await this.effectRunner.run(this.findAuctionItemReading.execute(auctionId(id)))
+        : undefined;
+      return toAuctionResponse(record, { rebid, itemReading });
     } catch (error) {
       // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.
       if (error instanceof AuctionNotFound) {

@@ -107,7 +107,7 @@ write 1 rps 아래, operator 0에 가깝다.
 | operation | 등급 | 추정 읽는 행 | issue | 고칠 방향 |
 |---|---|---|---|---|
 | listMyAuctionLedgerArrivals | list | 204만 → 3 | #1010(고침) | 보낸 build 존재 확인 EXISTS가 회차 요약 순차 훑기였다. PK 순서 스칼라 부분질의로 한 칸만 읽는다 |
-| findAnalysisConditionOptions | detail | 130만 → 품목 112만 | #1011 | 2026-12-23 판 셋(지역·품목·기관)으로 나눴다. 지역 8만·기관 14만은 예산 안이고 `exceeds`는 품목 선택지(`findAnalysisItemOptions`, 다리표 한 번 순차 훑기)에만 120만으로 남는다. 회차 요약의 품목 배열 열은 운영 재측정 조건이 차면 한다(#1011 결정 댓글) |
+| findAnalysisConditionOptions | detail | 130만 → 품목 112만 | #1011 | 2026-12-23 판 셋(지역·품목·기관)으로 나눴다. 지역 8만·기관 14만은 예산 안이고 `exceeds`는 품목 선택지(`findAnalysisItemOptions`, 다리표 한 번 순차 훑기)에만 120만으로 남는다. 회차 요약의 품목 배열 열은 운영 재측정 조건이 차면 한다(#1011 결정 댓글). 2026-12-24 `itemReading=include` 요청은 고른 회차마다 품목을 색인으로 찾아 31만을 읽는다(#1291). 보내지 않은 요청은 112만 그대로라 `exceeds`도 그대로 둔다 |
 | countMyFilterCombinations | list | 69만 → 1,442 | #1013(고침) | 공고마다 자기 지역을 PK로 읽어 매칭 집합과 배열 겹침으로 본다(목록·칩·미리보기 공통 조각) |
 | getNationalAreas | list | 43만 → 4천 | #1012(고침) | 시도 도형 매핑 부분질의를 CTE로 한 번 모아 붙임 |
 | previewRegionCoverage | list | 39만 → 655 | #1014(고침) | 과거 창을 지역 회차 mart의 마감 시각 열로 센다. 배포 직후용 core 갈래가 한 문장에 남아 있으면 쓰지 않는 갈래의 행까지 추정에 잡혀 시각에 따라 상한 위아래로 흔들렸다 |

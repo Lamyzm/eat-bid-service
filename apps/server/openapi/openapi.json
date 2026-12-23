@@ -1096,6 +1096,12 @@
             ],
             "type": "object"
           },
+          "itemReading": {
+            "enum": [
+              "include"
+            ],
+            "type": "string"
+          },
           "listCountRange": {
             "$ref": "#/components/schemas/AnalysisListCountRange"
           },
@@ -1225,6 +1231,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "itemReading": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemReading"
               }
             ],
             "nullable": true
@@ -8081,6 +8095,14 @@
           "identity": {
             "$ref": "#/components/schemas/PublicAuctionIdentity"
           },
+          "itemReading": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemReading"
+              }
+            ],
+            "nullable": true
+          },
           "latestObservation": {
             "$ref": "#/components/schemas/AuctionLatestObservation"
           },
@@ -11723,6 +11745,60 @@
         "required": [
           "medianBaseAmount",
           "medianBidderCount"
+        ],
+        "type": "object"
+      },
+      "ItemReading": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "certainty": {
+                  "enum": [
+                    "named",
+                    "possible"
+                  ],
+                  "type": "string"
+                },
+                "item": {
+                  "$ref": "#/components/schemas/AuctionItemAtom"
+                },
+                "word": {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "item",
+                "certainty",
+                "word"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "item-field",
+              "title"
+            ],
+            "type": "string"
+          },
+          "wordsVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "wordsVersion",
+          "items"
         ],
         "type": "object"
       },
@@ -18896,6 +18972,14 @@
             "nullable": true,
             "type": "string"
           },
+          "itemReading": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemReading"
+              }
+            ],
+            "nullable": true
+          },
           "observedAt": {
             "$ref": "#/components/schemas/InstantText"
           },
@@ -19399,6 +19483,12 @@
             ],
             "type": "string"
           },
+          "itemReading": {
+            "enum": [
+              "include"
+            ],
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/AuctionItemAtom"
@@ -19413,6 +19503,13 @@
             ],
             "nullable": true,
             "type": "string"
+          },
+          "itemUnobservedCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
           },
           "openAuctionSnapshotBuild": {
             "additionalProperties": false,
@@ -26546,6 +26643,16 @@
           },
           {
             "in": "query",
+            "name": "itemReading",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -27070,6 +27177,16 @@
           },
           {
             "in": "query",
+            "name": "itemReading",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -27373,6 +27490,16 @@
           },
           {
             "in": "query",
+            "name": "itemReading",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -27633,6 +27760,16 @@
           },
           {
             "in": "query",
+            "name": "itemReading",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -27887,6 +28024,16 @@
               "enum": [
                 "include",
                 "only"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "itemReading",
+            "schema": {
+              "enum": [
+                "include"
               ],
               "type": "string"
             }
@@ -28156,6 +28303,16 @@
               "enum": [
                 "include",
                 "only"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "itemReading",
+            "schema": {
+              "enum": [
+                "include"
               ],
               "type": "string"
             }
@@ -28433,6 +28590,16 @@
           },
           {
             "in": "query",
+            "name": "itemReading",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -28704,6 +28871,16 @@
           },
           {
             "in": "query",
+            "name": "itemReading",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "schema": {
               "maxLength": 64,
@@ -28831,11 +29008,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "opens-at"
+                  "opens-at",
+                  "item-reading"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
@@ -28937,10 +29115,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "rebid"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "rebid",
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -29006,7 +29190,7 @@
             "description": "데이터베이스를 사용할 수 없음"
           }
         },
-        "summary": "정규화된 공고를 조회한다. include=rebid면 이 회차를 잇는 재공고(없으면 null)를 함께 싣는다.",
+        "summary": "정규화된 공고를 조회한다. include=rebid면 이 회차를 잇는 재공고(없으면 null)를, include=item-reading이면 공고 글에서 읽어 낸 품목(없으면 null)을 함께 싣는다.",
         "tags": [
           "공고와 분석"
         ]
@@ -29376,6 +29560,16 @@
           {
             "in": "query",
             "name": "itemUnknown",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "itemReading",
             "schema": {
               "enum": [
                 "include"

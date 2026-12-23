@@ -61,9 +61,18 @@ function floorQuery(context: OperationSampleContext): Record<string, unknown> {
 
 export const operationSamples: Readonly<Record<string, Sample>> = {
   // 공고
-  // 넣을 공고 한 쪽(100줄)이다. 전국 범위에 하한율·지역 모름 빼기와 개찰 시각을 묻는 꼴이 가장 무겁다(#1246).
+  // 넣을 공고 한 쪽(100줄)이다. 전국 범위에 하한율·지역 모름 빼기와 개찰 시각(#1246), 읽어 낸 품목(ADR 0135)까지 묻는 꼴이 가장 무겁다.
   listOpenAuctions: () => ({
-    query: { state: "open", limit: 100, floorRate: "90", eligibilityUnknown: "exclude", include: ["opens-at"] },
+    query: {
+      state: "open",
+      limit: 100,
+      floorRate: "90",
+      eligibilityUnknown: "exclude",
+      items: ["육류"],
+      itemUnknown: "include",
+      itemReading: "include",
+      include: ["opens-at", "item-reading"],
+    },
   }),
   // 넣을 공고 칩·막대 수다. 지역을 고르지 않은 전국 범위에서 고른 지역 묶음 수까지 묻는 꼴이 가장 무겁다(#1246).
   summarizeOpenAuctions: (context) => ({
@@ -71,12 +80,16 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       state: "open",
       calendarFrom: context.today,
       calendarTo: context.today,
+      itemReading: "include",
       include: ["facets"],
       facetAreas: [id(context.samples.eligibilityAreaCodeValueId)],
     },
   }),
-  // 공고 상세 머리가 재공고까지 묻는 꼴이다(#1245).
-  findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) }, query: { include: "rebid" } }),
+  // 공고 상세 머리가 재공고(#1245)와 읽어 낸 품목(ADR 0135)까지 묻는 꼴이다.
+  findAuction: (context) => ({
+    path: { auctionId: id(context.samples.auctionAttemptId) },
+    query: { include: ["rebid", "item-reading"] },
+  }),
   getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   // 공고 비교·최다 낙찰이 한 번에 읽는 최대 12건이다. 표본 기관의 최근 회차로 채운다(#1245).
   listAuctionRosters: (context) => ({
@@ -91,9 +104,10 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   findAnalysisTimeSeries: (context) => ({ query: analysisQuery(context) }),
   // 조건 막대의 판 셋이다(#1011). 지역 판은 시도를 펼친 꼴(시군구까지 센다)로 잰다.
   findAnalysisRegionOptions: (context) => ({ query: { ...analysisQuery(context), sido: id(context.samples.sidoCodeValueId) } }),
-  findAnalysisItemOptions: (context) => ({ query: analysisQuery(context) }),
+  // 읽어 낸 품목까지 세는 꼴이 더 무겁다(ADR 0135).
+  findAnalysisItemOptions: (context) => ({ query: { ...analysisQuery(context), itemReading: "include" } }),
   findAnalysisOrganizationOptions: (context) => ({ query: analysisQuery(context) }),
-  findAnalysisHistory: (context) => ({ query: { ...analysisQuery(context), population: "comparison" } }),
+  findAnalysisHistory: (context) => ({ query: { ...analysisQuery(context), population: "comparison", itemReading: "include" } }),
   // 공고 상세 첫 화면의 꼴이다 — 기초금액 대비 축과 요약(가운데 값·기준보다 낮은 수)(#1245).
   findAnalysisDistribution: (context) => ({
     query: { ...analysisQuery(context), rateBasis: "base", include: "summary", below: "88.0000" },

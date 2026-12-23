@@ -81,7 +81,8 @@ const areaLinks = FACET_AUCTIONS
   .flatMap((auction) => auction.areas.map((area) => `(${revisionOf(auction.id)}, ${area}, 'eligibility_area')`))
   .join(",\n         ");
 
-export const openAuctionFacetsSeed = `
+/** `beforeActivation`은 build가 `building`일 때 도는 SQL이다 — 활성 build의 줄은 DB가 쓰기를 거부하므로 표본을 더 얹을 자리가 여기뿐이다. */
+const openAuctionFacetsSeed = (beforeActivation = "") => `
   insert into core.organization (organization_id, type, canonical_name)
   overriding system value values (41, 'school', '가나 학교');
   insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy)
@@ -175,6 +176,7 @@ export const openAuctionFacetsSeed = `
     cross join lateral unnest(string_to_array(snapshot.item_label, ',')) as part
     join core.code_value value on value.code = btrim(part) and value.code_scheme_id = ${ITEM_SCHEME}
    where snapshot.build_id = ${BUILD_ID};
+  ${beforeActivation}
   update mart.build set status = 'verified', computed_at = '2026-12-23T00:10:00Z',
     row_count = ${FACET_AUCTIONS.length} where build_id = ${BUILD_ID};
   update mart.build set status = 'active', activated_at = '2026-12-23T00:11:00Z' where build_id = ${BUILD_ID};
@@ -183,5 +185,28 @@ export const openAuctionFacetsSeed = `
 export const openAuctionFacetsDatabase = disposableDatabase({
   task: "1246-open-auction-facets",
   migrationApplyCount: 1,
-  seed: async (owner) => { await owner.unsafe(openAuctionFacetsSeed); },
+  seed: async (owner) => { await owner.unsafe(openAuctionFacetsSeed()); },
+});
+
+/**
+ * 읽어 낸 품목의 표본이다(ADR 0135). 8005의 eaT 품목을 지워 품목 칸이 빈 공고를 8004·8005 둘로 만들고 8004만 제목에서 읽은 것으로 둔다. 그래서 읽어 낸
+ * 품목까지 보면 품목 미상은 8005 하나만 남는다.
+ */
+const itemReadingSeed = `
+  update mart.open_auction_snapshot set item_label = null where build_id = ${BUILD_ID} and auction_attempt_id = 8005;
+  delete from mart.open_auction_snapshot_item item using mart.open_auction_snapshot snapshot
+   where snapshot.open_auction_snapshot_id = item.open_auction_snapshot_id
+     and snapshot.build_id = ${BUILD_ID} and snapshot.auction_attempt_id = 8005;
+  insert into mart.open_auction_snapshot_item_reading
+    (open_auction_snapshot_id, item_code_value_id, source, certainty, word, words_version)
+  select snapshot.open_auction_snapshot_id, reading.item, 'title', reading.certainty, '축산물', 'item-words-1'
+    from mart.open_auction_snapshot snapshot
+    cross join (values (${itemId("가금류")}, 'possible'), (${itemId("육류")}, 'named')) as reading (item, certainty)
+   where snapshot.build_id = ${BUILD_ID} and snapshot.auction_attempt_id = 8004;
+`;
+
+export const itemReadingFacetsDatabase = disposableDatabase({
+  task: "1291-item-reading-facets",
+  migrationApplyCount: 1,
+  seed: async (owner) => { await owner.unsafe(openAuctionFacetsSeed(itemReadingSeed)); },
 });

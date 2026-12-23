@@ -19,6 +19,7 @@ import { KST_TIME_ZONE } from "../../domain/kst-month";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, worstCoverageOrder } from "./drizzle-mart-build-reader";
 import { baseRelativeBidRateValue, observedBidRateValue } from "./postgres-row-values";
 import { baseAmountWithin } from "../../shared/base-amount-near/infrastructure/drizzle/base-amount-range-sql";
+import { roundsNamingItems } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 
 /** 밀도 칸 상한이다. 계약의 32,768을 넘기지 않으며 넘으면 잘렸다고 말한다. */
 export const DENSITY_CELL_LIMIT = 32_768;
@@ -88,17 +89,19 @@ export function analysisBasePredicate(query: AnalysisCohortQuery, build: SQL = A
   if (query.excludeAttemptId !== null) {
     parts.push(sql`and summary.auction_attempt_id <> ${query.excludeAttemptId}::bigint`);
   }
-  const item = itemPredicate(query.itemFilter);
+  const item = itemPredicate(query.itemFilter, build);
   if (item !== null) parts.push(item);
   return sql.join(parts, sql` `);
 }
 
-/** 이 회차에 품목 다리 행이 하나도 없다는 술어다. `품목 미확인`의 정의가 여기 한 곳에만 있다. */
-function itemBridgeAbsent(): SQL {
-  return sql`not exists (
-    select 1 from mart.org_round_summary_item bridge
+/** 이 회차에 품목 줄이 하나도 없다는 술어다. `품목 미확인`의 정의가 여기 한 곳에만 있다. 읽어 낸 품목도 보는 요청이면 그것도 없는 회차다. */
+function itemBridgeAbsent(withReadings: boolean | undefined): SQL {
+  const absent = (table: SQL): SQL => sql`not exists (
+    select 1 from ${table} bridge
      where bridge.build_id = summary.build_id
        and bridge.auction_attempt_id = summary.auction_attempt_id)`;
+  const eatItem = absent(sql`mart.org_round_summary_item`);
+  return withReadings === true ? sql`(${eatItem} and ${absent(sql`mart.org_round_summary_item_reading`)})` : eatItem;
 }
 
 /**
@@ -106,11 +109,14 @@ function itemBridgeAbsent(): SQL {
  *
  * 원자는 OR이다 — 하나라도 붙어 있으면 걸린다. 라벨 문자열이 아니라 코드로 조인하며 체계로 닫는다.
  * 코드 문자열은 여러 체계에 있을 수 있어 체계 없이 조인하면 다른 어휘의 같은 글자를 잡는다(AGENTS 2·6).
+ * `build`는 바깥 회차를 고른 build다. 읽어 낸 품목도 볼 때 두 품목 표를 이 build로 먼저 좁힌다(`roundsNamingItems`).
  */
-export function itemPredicate(filter: AnalysisItemFilter): SQL | null {
+export function itemPredicate(filter: AnalysisItemFilter, build: SQL): SQL | null {
   if (filter.kind === "all") return null;
-  if (filter.kind === "unknown") return sql`and ${itemBridgeAbsent()}`;
-  const matched = sql`exists (
+  if (filter.kind === "unknown") return sql`and ${itemBridgeAbsent(filter.withReadings)}`;
+  const matched = filter.withReadings === true ? sql`exists (
+    select 1 from ${roundsNamingItems(filter.atoms, build)} bridge
+     where bridge.auction_attempt_id = summary.auction_attempt_id)` : sql`exists (
     select 1
       from mart.org_round_summary_item bridge
       join core.code_value value on value.code_value_id = bridge.item_code_value_id
@@ -120,7 +126,7 @@ export function itemPredicate(filter: AnalysisItemFilter): SQL | null {
        and scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}
        and value.code = any(${textArrayLiteral(filter.atoms)}::text[]))`;
   // 미확인을 함께 보려는 요청은 그 회차가 조건에 안 맞는 것이 아니라 답할 수 없는 회차임을 아는 요청이다.
-  return filter.unknown ? sql`and (${matched} or ${itemBridgeAbsent()})` : sql`and ${matched}`;
+  return filter.unknown ? sql`and (${matched} or ${itemBridgeAbsent(filter.withReadings)})` : sql`and ${matched}`;
 }
 
 /** 기관 쪽에만 걸리는 조건이다. 품목은 이제 두 집단 공통이라 기본 술어가 갖는다(PDR-0007). */

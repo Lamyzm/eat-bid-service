@@ -6,6 +6,7 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { codeReferenceSchema } from "../../../values/code-reference";
 import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
+import { itemReadingSchema } from "../../../values/item-reading";
 import { moneyWireSchema } from "../../../values/money";
 import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
 
@@ -143,6 +144,11 @@ export const openAuctionRowSchema = z.strictObject({
    * `OPNG_DT`, 개찰 전에도 있다)이고, 개정본이 없거나 그 칸을 관측하지 못했으면 null이다. 스냅샷의 `opens_at` 열은 빌더가 채우지 않아 읽지 않는다.
    */
   opensAt: instantTextSchema.nullable().optional(),
+  /**
+   * 공고 글에서 읽어 낸 품목이다(`include=item-reading`에만, ADR 0135). eaT가 준 품목은 위 `itemLabel`이고 여기 값으로 채우지 않는다. eaT 품목 칸이 이미
+   * 다 말했거나 글이 품목을 말하지 않은 공고는 null이다.
+   */
+  itemReading: itemReadingSchema.nullable().optional(),
 }).meta({ id: "OpenAuction", description: "One open auction observed in mart.open_auction_snapshot with the round summary for its (organization, floor rate) cohort." });
 
 export type OpenAuction = z.infer<typeof openAuctionRowSchema>;

@@ -113,6 +113,13 @@ export const bidStateFilterSchema = z.literal("none");
 export const itemUnknownFilterSchema = z.literal("include");
 
 /**
+ * 공고 글에서 읽어 낸 품목(ADR 0135)도 품목 거름과 칩 수에 쓸지다. eaT 품목 칸이 빈 공고가 전체의 3분의 1이라 보내지 않으면 그 공고들은 품목을
+ * 고르는 순간 `품목 미상`으로 빠진다. 보내면 `possible`로 읽은 품목도 걸리고, `품목 미상`은 eaT 품목도 읽어 낸 품목도 없는 공고가 된다. 줄마다 무엇을
+ * 어디서 읽었는지는 `include=item-reading`이 싣는다. 참가 자격과는 무관하다.
+ */
+export const itemReadingFilterSchema = z.literal("include");
+
+/**
  * 지역 미관측을 함께 볼지다. 시도 축을 걸면 공고지역을 관측하지 못한 행이 조용히 빠지는데, 그 행은 다른
  * 지역의 공고가 아니라 어디인지 아직 못 본 공고다. 이 값이 있으면 미관측도 함께 낸다. 시도 축이 없으면
  * 아무 일도 하지 않는다 — 이미 전부 보고 있기 때문이다(EAT-260).
@@ -160,8 +167,8 @@ export const eligibilityUnknownFilterSchema = z.literal("exclude");
  */
 export const searchMatchSchema = z.literal("words");
 
-/** 줄에 덧붙일 칸이다. `opens-at`은 개찰 예정 시각(`opensAt`)이다. 한 값도 배열로 편다. */
-export const OPEN_AUCTION_LIST_INCLUDES = ["opens-at"] as const;
+/** 줄에 덧붙일 칸이다. `opens-at`은 개찰 예정 시각(`opensAt`), `item-reading`은 공고 글에서 읽어 낸 품목(`itemReading`)이다. 한 값도 배열로 편다. */
+export const OPEN_AUCTION_LIST_INCLUDES = ["opens-at", "item-reading"] as const;
 export const openAuctionListIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(OPEN_AUCTION_LIST_INCLUDES)).min(1).max(OPEN_AUCTION_LIST_INCLUDES.length),
@@ -189,6 +196,7 @@ export const openAuctionListQuerySchema = z.strictObject({
   eligibilityArea: eligibilityAreaFilterSchema.optional(),
   items: itemsFilterSchema.optional(),
   itemUnknown: itemUnknownFilterSchema.optional(),
+  itemReading: itemReadingFilterSchema.optional(),
   q: searchTextSchema.optional(),
   bidState: bidStateFilterSchema.optional(),
   closesWithinHours: closesWithinHoursSchema.optional(),

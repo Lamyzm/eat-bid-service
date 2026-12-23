@@ -3,6 +3,7 @@ import { moneyCodec, type AnalysisHistoryV1Response } from "@eatbid/contracts";
 import { z } from "zod";
 import { bigintText, instantText, martBuildLineageWire, observedBidRateWire } from "../../../../platform/http/wire";
 import type { AnalysisHistoryResult } from "../../application/find-analysis-history";
+import { itemReadingWire } from "../../shared/item-reading/presentation/http/item-reading-wire";
 
 export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): AnalysisHistoryV1Response {
   if (result.kind === "empty") {
@@ -24,6 +25,8 @@ export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): Analys
       announcedAt: instantText(row.announcedAt),
       openedAt: instantText(row.openedAt),
       items: row.items === null ? null : [...row.items],
+      // 읽어 낸 품목도 보는 요청에만 싣는다(ADR 0135). 늘 실으면 옛 web이 모르는 key로 응답을 거부한다.
+      ...(row.itemReading === undefined ? {} : { itemReading: itemReadingWire(row.itemReading) }),
       assessmentRate: observedBidRateWire(row.assessmentRate),
       secondRate: observedBidRateWire(row.secondRate),
       listCount: row.listCount,

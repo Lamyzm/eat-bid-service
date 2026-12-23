@@ -156,6 +156,11 @@ const analysisConditionFields = {
    */
   itemUnknown: z.enum(["include", "only"]).optional(),
   /**
+   * 공고 글에서 읽어 낸 품목(ADR 0135)도 품목 조건과 품목별 건수에 쓸지다. 보내면 `품목 미확인`은 eaT 품목도 읽어 낸 품목도 없는 회차가 된다. 보내지
+   * 않으면 eaT가 준 품목만 본다. 기관과 비교군에 같게 걸린다.
+   */
+  itemReading: z.literal("include").optional(),
+  /**
    * 겹쳐 찍을 기관이다. 값 하나와 값 여럿을 query string이 구분하지 못하므로 품목과 같은 방식으로 한 번만
    * 배열로 편다. 모집단을 바꾸지 않으므로 이 값이 달라져도 표본 수는 그대로다.
    */

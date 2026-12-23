@@ -14,6 +14,7 @@ import {
   instantText,
   martBuildLineageWire,
 } from "../../../../platform/http/wire";
+import { itemReadingWire } from "../../shared/item-reading/presentation/http/item-reading-wire";
 import type { OpenAuctionListResult } from "../../application/list-open-auctions";
 import type { OpenAuctionOrgSummaryRecord, OpenAuctionRecord } from "../../application/open-auction-reader";
 
@@ -65,6 +66,8 @@ function openAuctionResource(record: OpenAuctionRecord): OpenAuction {
     orgSummary: record.orgSummary === null ? null : orgSummaryResource(record.orgSummary),
     // 물은 요청(`include=opens-at`)에만 칸을 싣는다. 늘 실으면 옛 web이 모르는 key로 응답을 거부한다(#1246).
     ...(record.opensAt === undefined ? {} : { opensAt: instantText(record.opensAt) }),
+    // 읽어 낸 품목도 물은 요청(`include=item-reading`)에만 싣는다(ADR 0135).
+    ...(record.itemReading === undefined ? {} : { itemReading: itemReadingWire(record.itemReading) }),
   };
 }
 
@@ -106,6 +109,8 @@ export function toOpenAuctionListResponse(result: OpenAuctionListResult): OpenAu
       ...(query.closesHourKst === undefined || query.closesHourKst === null ? {} : { closesHour: query.closesHourKst }),
       ...(query.excludeUnknownEligibility === true ? { eligibilityUnknown: "exclude" as const } : {}),
       ...(query.searchWords === true ? { qMatch: "words" as const } : {}),
+      ...(query.matchItemReadings === true ? { itemReading: "include" as const } : {}),
+      ...(page.itemUnobservedCount === undefined ? {} : { itemUnobservedCount: page.itemUnobservedCount }),
       openAuctionSnapshotBuild: martBuildLineageWire(page.snapshotLineage),
       orgRoundSummaryBuild: martBuildLineageWire(page.orgSummaryLineage),
     },

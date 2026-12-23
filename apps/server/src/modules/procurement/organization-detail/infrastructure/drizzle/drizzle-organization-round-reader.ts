@@ -78,7 +78,7 @@ export function organizationRoundsQuery(query: OrganizationRoundsQuery): SQL {
         join mart.org_round_summary summary
           on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
          and summary.auction_attempt_id = rounds.auction_attempt_id
-       where true ${itemPredicate(query.itemFilter) ?? sql``}
+       where true ${itemPredicate(query.itemFilter, activeMartBuildId(ORG_ROUND_SUMMARY)) ?? sql``}
     ),
     totals as (
       select (select count(*) from picked)::int as sample_count,

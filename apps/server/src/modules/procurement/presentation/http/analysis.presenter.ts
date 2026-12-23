@@ -120,10 +120,12 @@ function filterResource(input: FindAnalysisTimeSeriesInput): AnalysisFilterValue
     // 포트는 읽기 전용 배열이고 wire 타입은 그렇지 않다. 같은 값을 복사해 경계에서만 형태를 맞춘다.
     itemFilter: input.itemFilter.kind === "atoms"
       ? { kind: "atoms", atoms: [...input.itemFilter.atoms], unknown: input.itemFilter.unknown }
-      : input.itemFilter,
+      : { kind: input.itemFilter.kind },
     overlayOrganizationIds: input.overlayOrganizationIds.map((value) => bigintText(value)),
     // 요청이 기준 기초금액을 보냈을 때만 싣는다. 보내지 않은 요청의 응답은 옛 모양 그대로다(응답 key 호환).
     ...(input.baseAmountRange === null ? {} : { baseAmountRange: baseAmountRangeWire(input.baseAmountRange) }),
+    // 읽어 낸 품목으로도 거른 요청에만 되돌린다(ADR 0135).
+    ...(input.itemFilter.withReadings === true ? { itemReading: "include" as const } : {}),
   };
 }
 

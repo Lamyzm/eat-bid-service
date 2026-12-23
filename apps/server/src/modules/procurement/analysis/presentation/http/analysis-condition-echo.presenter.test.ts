@@ -34,6 +34,24 @@ describe("분석 응답의 조건 되돌림", () => {
     expect(timeSeries({ ...condition, baseAmountRange: range, overlayOrganizationIds: [] }).baseAmountRange).toEqual(wireRange);
   });
 
+  test("시간축은 읽어 낸 품목으로도 거른 요청에만 그 사실을 되돌리고, 거름 값 안에는 새 key를 섞지 않는다(ADR 0135)", () => {
+    const timeSeries = (itemFilter: FindAnalysisTimeSeriesInput["itemFilter"]) => {
+      const response = toAnalysisTimeSeriesResponse({
+        state: "unavailable",
+        input: { ...condition, itemFilter, overlayOrganizationIds: [] },
+        reason: "snapshot-unavailable",
+      });
+      expect(analysisV1Operations.findTimeSeries.successResponses[200].schema.safeParse(response).success).toBe(true);
+      return response.meta.effectiveFilter;
+    };
+    expect(timeSeries({ kind: "unknown" })).not.toHaveProperty("itemReading");
+    for (const kind of ["all", "unknown"] as const) {
+      expect(timeSeries({ kind, withReadings: true })).toMatchObject({ itemFilter: { kind }, itemReading: "include" });
+    }
+    expect(timeSeries({ kind: "atoms", atoms: ["육류"], unknown: false, withReadings: true }))
+      .toMatchObject({ itemFilter: { kind: "atoms", atoms: ["육류"], unknown: false }, itemReading: "include" });
+  });
+
   test("달마다 값은 축의 atom으로 값을 내고 기초금액 범위는 보낸 요청에만 meta에 싣는다", () => {
     const value = { basis: "base" as const, rate: baseRelativeBidRate(canonicalDecimal("88.1000", 4)) };
     const result: AnalysisMonthlyResult = {
