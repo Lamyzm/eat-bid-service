@@ -8,12 +8,14 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import pytest
 from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
 
+from eatbid.mart.build_exclusion import fill_build_exclusions
 from eatbid.mart.listed_auctions import LIST_ENDPOINT
 from eatbid.mart.models import MartBuildPlan
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
@@ -101,10 +103,20 @@ def _계획(
 
 
 def _활성_build(services: PipelineServices, *bodies: bytes) -> int:
+    fill_snapshot = open_auction_snapshot_filler(services.store)
+
+    def 운영과_같이_채운다(
+        connection: Any, *, plan: MartBuildPlan, build_id: int
+    ) -> int:
+        # 공용 helper는 mart 표만 채운다. 운영 저장소(`PsycopgMartBuildRepository`)는 같은 build에 제외 사실도 싣는다.
+        row_count = fill_snapshot(connection, plan=plan, build_id=build_id)
+        fill_build_exclusions(connection, plan=plan, build_id=build_id)
+        return row_count
+
     build_id, _ = build_mart(
         services,
         _계획(_목록_회차(services, *bodies), computed_at=BUILT_AT),
-        open_auction_snapshot_filler(services.store),
+        운영과_같이_채운다,
     )
     return build_id
 

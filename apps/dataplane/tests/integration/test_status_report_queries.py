@@ -52,7 +52,8 @@ def test_실제_스키마에서_상태_보고의_DB_구획이_확인_못_함_없
             started = cursor.fetchone()["n"]  # type: ignore[index]
 
     assert isinstance(보고.crawler, CrawlerFacts), 보고.crawler
-    assert 보고.crawler.planned == 72
+    # 저녁 보고 구간은 KST 0시부터 20시 10분 전까지다. 10분마다 도는 회차는 0:00부터 20:00까지 121번이다.
+    assert 보고.crawler.planned == 121
     assert 보고.crawler.started == started
     # 감시 줄 질의도 실제 열 이름으로 돈다. 깨지면 보고가 감시 줄만 조용히 "확인 못 함"으로 둔다.
     assert not isinstance(보고.crawler.watch, Unavailable), 보고.crawler.watch
