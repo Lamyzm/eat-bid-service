@@ -43,7 +43,9 @@ export const queryFreshness = Object.freeze({
  * 다시 보이므로 남기지 않는다 — 돌아오면 그때 다시 읽는다(web redesign 05 §5.5).
  */
 export const queryKeep = Object.freeze({
-  intakeTodayList: elapsedSeconds(0)
+  intakeTodayList: elapsedSeconds(0),
+  /** 홈에서 펼쳐 둔 칸의 자료다. 공고를 보러 간 사이 지워지면 돌아왔을 때 펼친 판과 고른 지역이 처음으로 돌아간다. */
+  openTile: elapsedMinutes(60)
 });
 
 /**

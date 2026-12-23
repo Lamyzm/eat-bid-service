@@ -12,7 +12,8 @@ import {
   items,
   newsButton,
   rows,
-  sidoLabels
+  sidoLabels,
+  sidoMap
 } from './support/home/national-board';
 import { OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
@@ -76,7 +77,11 @@ test.describe('수집 늦음', () => {
     await homeReady(page);
     for (const name of ['모두', '새 공고', '결과'])
       await expect(newsButton(page, name)).toHaveAccessibleName(`${name} 아직 없어요`);
-    await expect(sheet(page)).toContainText('아직 없어요');
+    await expect(sheet(page).getByText(/^오늘 개찰 [\d,]+건, 결과는 아직 없어요$/)).toBeAttached();
+    await expect(sheet(page)).not.toContainText(/결과 0/);
+    await expect(sidoMap(page).getByRole('button', { name: /^경남 / })).toHaveAccessibleName(
+      '경남 아직 없어요'
+    );
     await expect(board(page)).toContainText('수집이 늦어 어제 18:30 뒤 공고와 결과는 아직 없어요');
   });
 });

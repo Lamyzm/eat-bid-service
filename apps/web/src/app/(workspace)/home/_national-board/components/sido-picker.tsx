@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { SidoMap } from '@/entities/sido-map/components/sido-map';
 import { SidoShape } from '@/entities/sido-map/components/sido-shape';
 import { drawableShapeKeys } from '@/entities/sido-map/utils/sido-shape-keys';
-import { formatCount } from '@/shared/lib/number-format';
 
 import type { SidoView } from '../utils/present-regions';
 import type { RegionPick } from '../utils/region-pick';
@@ -43,11 +42,11 @@ export function SidoPicker({
           selected={picked}
           onSelect={onSido}
           onKeyboardFocus={setFocused}
-          items={sidos.map(({ id, name, count, shapeKeys, heat }) => ({
+          items={sidos.map(({ id, name, countText, shapeKeys, heat }) => ({
             id,
             shapeKeys,
             ...shapeFill({ heat }),
-            label: `${name} ${formatCount(count)}`
+            label: `${name} ${countText}`
           }))}
         >
           {/* 옆 타일에 보이는 시도의 테두리다. 전국을 보는 중에도 어느 시도의 타일인지 말한다. 이웃 도형에 덮이지 않게 맨 위에 다시 그린다. */}

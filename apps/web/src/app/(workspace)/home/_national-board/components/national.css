@@ -76,6 +76,9 @@
     grid-column: 1 / -1;
     align-self: start;
   }
+  [data-slot='national-maps'] > [data-slot='unplaced-count'] {
+    grid-column: 1 / -1;
+  }
   [data-slot='map-head'] {
     display: flex;
     min-width: 0;
@@ -97,6 +100,9 @@
     }
     [data-slot='sigungu-tiles'][data-slot] {
       align-self: stretch;
+    }
+    [data-slot='national-maps'] > [data-slot='unplaced-count'] {
+      display: none;
     }
     [data-slot='sido-picker'],
     [data-slot='sigungu-picker'] {

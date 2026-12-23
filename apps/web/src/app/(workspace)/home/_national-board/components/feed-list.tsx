@@ -12,7 +12,6 @@ import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import type { EarlierGroups, FeedRead, FeedState } from '../hooks/use-feed';
 import { useHeldGroups } from '../hooks/use-held-groups';
 import { groupKey } from '../utils/present-feed';
@@ -22,26 +21,35 @@ import './feed.css';
 
 const SCROLL = '[data-slot=tile-sheet-scroll]';
 
-export function FeedList({ read, earlier }: FeedState) {
+export function FeedList(state: FeedState) {
   const area = useRef<HTMLDivElement>(null);
-  const scope = scopeOf(read);
-  useTopOnNewScope(area, scope);
+  useTopOnNewScope(area, state.read.kind === 'ready' ? scopeOf(state.read.value) : null);
   return (
     <div ref={area} data-slot='feed'>
-      {read.kind === 'pending' ? (
-        <FeedSkeleton />
-      ) : read.kind === 'failed' ? (
-        <ReadFailure subject='오늘 소식' onRetry={read.retry} />
-      ) : (
-        <HeldFeed key={scope} read={read.value} refreshing={read.refreshing} earlier={earlier} />
-      )}
+      <FeedBody {...state} />
     </div>
   );
 }
 
-function scopeOf(read: ReadState<FeedRead>): string | null {
-  if (read.kind !== 'ready') return null;
-  const { kind, sido, sigungus } = read.value.asked;
+function FeedBody({ read, earlier }: FeedState) {
+  switch (read.kind) {
+    case 'pending':
+      return <FeedSkeleton />;
+    case 'failed':
+      return <ReadFailure subject='오늘 소식' onRetry={read.retry} />;
+    case 'ready':
+      return (
+        <HeldFeed
+          key={scopeOf(read.value)}
+          read={read.value}
+          refreshing={read.refreshing}
+          earlier={earlier}
+        />
+      );
+  }
+}
+
+function scopeOf({ asked: { kind, sido, sigungus } }: FeedRead): string {
   return [kind, sido, ...sigungus].join('/');
 }
 

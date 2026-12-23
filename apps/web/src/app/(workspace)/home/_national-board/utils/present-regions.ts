@@ -4,11 +4,12 @@
  */
 import type { IntakeRegionCounts, IntakeRegionsV1Response } from '@/api/intake';
 
+import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { comingDayName, kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { heatOf, tileHeatOf, type TileHeat } from './heat';
-import { newsCount, type NewsKind } from './news';
+import { isUnread, newsCount, newsCountText, type NewsKind } from './news';
 import type { RegionPick } from './region-pick';
 import { seatSigungus, type Seat } from './sigungu-seats';
 
@@ -21,17 +22,29 @@ function nameOf(reference: { readonly label: string | null }): string {
   return reference.label?.trim() ?? UNKNOWN_REGION;
 }
 
+/** 무엇을 세는가다. */
+export interface CountedNews {
+  readonly kind: NewsKind;
+  /** 수집이 늦은 갈래다. 이 갈래의 0건은 아직 읽지 못한 것이다. */
+  readonly late: readonly IntakeLane[];
+}
+
 export interface SidoView {
   /** 공고지역 시도의 code value id다. 목록을 거를 때 그대로 쓴다. */
   readonly id: string;
   readonly name: string;
   readonly count: number;
+  /** 읽어 줄 건수다. */
+  readonly countText: string;
   readonly shapeKeys: readonly string[];
   /** 지도 도형의 짙기다. */
   readonly heat: number;
 }
 
-export function sidoViews({ sidos }: IntakeRegionsV1Response, kind: NewsKind): readonly SidoView[] {
+export function sidoViews(
+  { sidos }: IntakeRegionsV1Response,
+  { kind, late }: CountedNews
+): readonly SidoView[] {
   const most = Math.max(0, ...sidos.map(({ counts }) => newsCount(counts, kind)));
   return sidos.map(({ sido, shapeKeys, counts }) => {
     const count = newsCount(counts, kind);
@@ -39,6 +52,7 @@ export function sidoViews({ sidos }: IntakeRegionsV1Response, kind: NewsKind): r
       id: sido.codeValueId,
       name: nameOf(sido),
       count,
+      countText: newsCountText(count, kind, late),
       shapeKeys,
       heat: heatOf(count, most)
     };
@@ -50,9 +64,12 @@ export function sidoViews({ sidos }: IntakeRegionsV1Response, kind: NewsKind): r
  * 선다.
  */
 export function openingLook(response: IntakeRegionsV1Response, home: string | null): string {
-  const views = sidoViews(response, 'all');
-  if (home !== null && views.some(({ id }) => id === home)) return home;
-  return views.toSorted((left, right) => right.count - left.count)[0]?.id ?? '';
+  const counts = response.sidos.map(({ sido, counts }) => ({
+    id: sido.codeValueId,
+    count: newsCount(counts, 'all')
+  }));
+  if (home !== null && counts.some(({ id }) => id === home)) return home;
+  return counts.toSorted((left, right) => right.count - left.count)[0]?.id ?? '';
 }
 
 export interface SigunguTile {
@@ -61,6 +78,8 @@ export interface SigunguTile {
   /** 타일에 쓰는 짧은 이름이다: `창원시` → `창원`. 두 글자 이름(`중구`)은 그대로다. */
   readonly shortName: string;
   readonly count: number;
+  /** 읽어 줄 건수다. */
+  readonly countText: string;
   readonly seat: Seat;
   readonly heat: TileHeat;
 }
@@ -89,7 +108,7 @@ const EMPTY_BOARD: SigunguBoard = {
 export function sigunguBoard(
   response: IntakeRegionsV1Response,
   look: string,
-  kind: NewsKind
+  { kind, late }: CountedNews
 ): SigunguBoard {
   const found = sidoOf(response, look);
   if (found === null) return EMPTY_BOARD;
@@ -111,6 +130,7 @@ export function sigunguBoard(
           name,
           shortName: shortNameOf(name),
           count,
+          countText: newsCountText(count, kind, late),
           seat,
           heat: tileHeatOf(count, most)
         }
@@ -148,19 +168,20 @@ export type OpeningProgress =
   | {
       readonly kind: 'openings';
       readonly openings: number;
-      /** 오늘 개찰 가운데 결과가 나온 수다. */
-      readonly opened: number;
+      /** 오늘 개찰 가운데 결과가 나온 수다. 수집이 늦어 아직 하나도 읽지 못했으면 null이다. */
+      readonly opened: number | null;
     }
   /** 오늘 개찰이 없다. `next`는 다음 개찰일을 말하는 글이고, 두 주 안에 없거나 한 지역만 보고 있으면 null이다. */
   | { readonly kind: 'none'; readonly next: string | null };
 
 export function openingProgress(
   response: IntakeRegionsV1Response,
-  { look, scope, sigungus }: RegionPick
+  { look, scope, sigungus }: RegionPick,
+  late: readonly IntakeLane[]
 ): OpeningProgress {
   const { totals, nextOpening, meta } = response;
   if (scope === 'nation') {
-    if (totals.openings > 0) return progressOf([totals]);
+    if (totals.openings > 0) return progressOf([totals], late);
     const next =
       nextOpening === null
         ? null
@@ -174,12 +195,17 @@ export function openingProgress(
       ? [found.counts]
       : found.sigungus
           .filter(({ sigungu }) => sigungus.includes(sigungu.codeValueId))
-          .map(({ counts }) => counts)
+          .map(({ counts }) => counts),
+    late
   );
 }
 
-function progressOf(counts: readonly IntakeRegionCounts[]): OpeningProgress {
+function progressOf(
+  counts: readonly IntakeRegionCounts[],
+  late: readonly IntakeLane[]
+): OpeningProgress {
   const openings = counts.reduce((sum, count) => sum + count.openings, 0);
   const opened = counts.reduce((sum, count) => sum + count.opened, 0);
-  return openings === 0 ? { kind: 'none', next: null } : { kind: 'openings', openings, opened };
+  if (openings === 0) return { kind: 'none', next: null };
+  return { kind: 'openings', openings, opened: isUnread(opened, 'results', late) ? null : opened };
 }

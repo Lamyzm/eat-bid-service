@@ -2,29 +2,50 @@ import { describe, expect, test } from 'bun:test';
 
 import { groupWire } from '@/app/(workspace)/home/__fixtures__/national';
 
-import { newestOf, splitHeld } from './held-groups';
+import { seenAll, settleSeen, splitHeld } from './held-groups';
 
-const SEEN = '2026-11-23T01:30:00Z';
-const groups = [
-  groupWire('notices', '2026-11-23T01:40:00Z', 12),
-  groupWire('results', '2026-11-23T01:40:00Z', 5),
-  groupWire('results', SEEN, 7),
-  groupWire('notices', '2026-11-23T01:10:00Z', 31)
-];
+const first = groupWire('results', '2026-11-23T01:30:00Z', 7);
+const older = groupWire('notices', '2026-11-23T01:10:00Z', 31);
+const newNotices = groupWire('notices', '2026-11-23T01:40:00Z', 12);
+/** 01:35에 계산을 시작해 01:40 새 공고보다 늦게 끝난 결과다. */
+const slowResults = groupWire('results', '2026-11-23T01:35:00Z', 85);
+const seen = seenAll([first, older]);
 
 describe('읽는 동안 들어온 묶음', () => {
-  test('본 시각보다 늦은 묶음은 끼우지 않고 건수만 더한다', () => {
-    const { shown, waiting } = splitHeld(groups, SEEN);
-    expect(shown.map(({ count }) => count)).toEqual([7, 31]);
-    expect(waiting).toBe(17);
+  test('새 묶음은 끼우지 않고 건수만 더한다', () => {
+    const groups = [newNotices, slowResults, first, older];
+    expect(splitHeld(groups, seen)).toEqual({ shown: [first, older], waiting: 97 });
+    expect(settleSeen(groups, seen, true)).toBe(seen);
   });
 
-  test('빈 목록을 보고 있었으면 잡아 두지 않고 모두 보인다', () => {
-    expect(splitHeld(groups, newestOf([]))).toEqual({ shown: groups, waiting: 0 });
+  test('이미 보인 묶음보다 이른 시각으로 늦게 온 묶음도 보던 줄 사이에 끼우지 않는다', () => {
+    const watched = seenAll([newNotices, first, older]);
+    const groups = [newNotices, slowResults, first, older];
+    expect(splitHeld(groups, watched)).toEqual({ shown: [newNotices, first, older], waiting: 85 });
+    expect(settleSeen(groups, watched, true)).toBe(watched);
   });
 
-  test('목록의 맨 앞 묶음이 가장 늦게 들어온 시각이다', () => {
-    expect(newestOf(groups)).toBe('2026-11-23T01:40:00Z');
-    expect(splitHeld(groups, newestOf(groups)).waiting).toBe(0);
+  test('다 읽으면 기다리던 묶음이 보이고 몇 건이 붙었는지 안다', () => {
+    const groups = [newNotices, first, older];
+    const settled = settleSeen(groups, seen, false);
+    expect(settled.added).toBe(12);
+    expect(splitHeld(groups, settled)).toEqual({ shown: groups, waiting: 0 });
+    expect(settleSeen(groups, settled, false)).toBe(settled);
+  });
+
+  test('더 이른 소식을 이어 받으면 읽는 중에도 바로 보이고, 새로 들어온 소식으로 세지 않는다', () => {
+    const watched = seenAll([first], 7);
+    const groups = [newNotices, first, older];
+    const settled = settleSeen(groups, watched, true);
+    expect(settled.added).toBe(0);
+    expect(splitHeld(groups, settled)).toEqual({ shown: [first, older], waiting: 12 });
+  });
+
+  test('빈 목록에 첫 소식이 오거나 날이 바뀌어 보던 묶음이 모두 사라지면 읽는 중에도 새 목록을 보인다', () => {
+    for (const before of [seenAll([]), seen]) {
+      const settled = settleSeen([newNotices, slowResults], before, true);
+      expect(settled.added).toBe(97);
+      expect(splitHeld([newNotices, slowResults], settled).waiting).toBe(0);
+    }
   });
 });

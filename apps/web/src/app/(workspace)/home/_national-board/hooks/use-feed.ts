@@ -76,18 +76,19 @@ export function useFeed(input: IntakeFeedInput): FeedState {
       },
       refreshing: isPlaceholderData
     },
-    earlier:
-      query.hasNextPage && !isPlaceholderData
-        ? {
-            state: query.isFetchingNextPage
-              ? 'loading'
-              : query.isFetchNextPageError
-                ? 'failed'
-                : 'idle',
-            load
-          }
-        : null
+    earlier: query.hasNextPage && !isPlaceholderData ? { state: earlierStateOf(query), load } : null
   };
+}
+
+function earlierStateOf({
+  isFetchingNextPage,
+  isFetchNextPageError
+}: {
+  readonly isFetchingNextPage: boolean;
+  readonly isFetchNextPageError: boolean;
+}): EarlierGroups['state'] {
+  if (isFetchingNextPage) return 'loading';
+  return isFetchNextPageError ? 'failed' : 'idle';
 }
 
 /** 칸에 손이 가면 펼친 첫 목록을 미리 읽는다. */

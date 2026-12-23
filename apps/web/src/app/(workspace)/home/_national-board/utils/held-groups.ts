@@ -1,12 +1,12 @@
 /**
- * @module 책임: 목록을 읽는 동안 새로 들어온 묶음을 끼우지 않고 몇 건인지만 세는 규칙을 정한다. 어디까지 보였는지는 시각 하나(`seen`)로 안다 — 묶음은 늦게
- * 들어온 것부터 서고 같은 시각의 묶음은 함께 들어온다.
+ * @module 책임: 목록을 읽는 동안 새로 들어온 묶음을 끼우지 않고 몇 건인지만 세는 규칙을 정한다. 어디까지 보였는지는 시각이 아니라 이미 보인 묶음으로 안다 —
+ * 묶음의 시각은 수집 뒤 계산을 시작한 때라, 계산이 오래 걸린 결과는 먼저 보인 새 공고보다 이른 시각으로 나중에 온다.
  */
 import type { IntakeFeedGroup } from '@/api/intake';
 
-import { compareInstants } from '@/shared/lib/instant-clock';
+import { groupKey } from './present-feed';
 
-type Arrived = Pick<IntakeFeedGroup, 'arrivedAt' | 'count'>;
+type Arrived = Pick<IntakeFeedGroup, 'kind' | 'arrivedAt' | 'count'>;
 
 export interface HeldGroups<Group> {
   readonly shown: readonly Group[];
@@ -14,18 +14,41 @@ export interface HeldGroups<Group> {
   readonly waiting: number;
 }
 
-/** 목록에서 가장 늦게 들어온 시각이다. 빈 목록은 null이다. */
-export function newestOf(groups: readonly Arrived[]): string | null {
-  return groups[0]?.arrivedAt ?? null;
+/** 이미 보인 묶음과, 방금 목록에 붙은 건수다. */
+export interface SeenGroups {
+  readonly keys: ReadonlySet<string>;
+  readonly added: number;
 }
 
+const countOf = (groups: readonly Arrived[]) => groups.reduce((sum, { count }) => sum + count, 0);
+
+export function seenAll(groups: readonly Arrived[], added = 0): SeenGroups {
+  return { keys: new Set(groups.map(groupKey)), added };
+}
+
+/** 이미 보인 묶음보다 앞에 새로 선 묶음은 기다리게 한다. 맨 뒤에 이어진 묶음은 더 이른 소식을 받은 것이라 그대로 보인다. */
 export function splitHeld<Group extends Arrived>(
   groups: readonly Group[],
-  seen: string | null
+  { keys }: SeenGroups
 ): HeldGroups<Group> {
-  const isHeld = ({ arrivedAt }: Group) => seen !== null && compareInstants(arrivedAt, seen) > 0;
+  const lastSeen = groups.findLastIndex((group) => keys.has(groupKey(group)));
+  const isHeld = (group: Group, index: number) => index < lastSeen && !keys.has(groupKey(group));
   return {
-    shown: groups.filter((group) => !isHeld(group)),
-    waiting: groups.filter(isHeld).reduce((sum, { count }) => sum + count, 0)
+    shown: groups.filter((group, index) => !isHeld(group, index)),
+    waiting: countOf(groups.filter(isHeld))
   };
+}
+
+/** 지금 목록을 그리면 무엇까지 보인 것이 되는가다. 달라질 것이 없으면 받은 값을 그대로 돌려준다. */
+export function settleSeen(
+  groups: readonly Arrived[],
+  seen: SeenGroups,
+  reading: boolean
+): SeenGroups {
+  const { shown, waiting } = splitHeld(groups, seen);
+  if (waiting > 0 && !reading) return seenAll(groups, waiting);
+  const isNew = (group: Arrived) => !seen.keys.has(groupKey(group));
+  if (!shown.some(isNew)) return seen;
+  // 보였던 묶음이 하나도 없으면(빈 목록의 첫 소식, 날이 바뀐 목록) 모두 새 소식이다.
+  return seenAll(shown, shown.every(isNew) ? countOf(shown) : 0);
 }

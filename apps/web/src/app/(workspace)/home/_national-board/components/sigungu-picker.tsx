@@ -3,7 +3,7 @@
 
 import type { CSSProperties } from 'react';
 
-import { formatCount, groupDigits } from '@/shared/lib/number-format';
+import { groupDigits } from '@/shared/lib/number-format';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
 import type { SigunguBoard, SigunguTile } from '../utils/present-regions';
@@ -46,7 +46,7 @@ export function SigunguPicker({
 }
 
 function Tile({
-  tile: { id, name, shortName, count, seat, heat }
+  tile: { id, name, shortName, count, countText, seat, heat }
 }: {
   readonly tile: SigunguTile;
 }) {
@@ -55,7 +55,7 @@ function Tile({
       value={id}
       data-slot='sigungu-tile'
       data-heat={count === 0 ? 'none' : heat.full ? 'full' : 'soft'}
-      aria-label={`${name} ${formatCount(count)}`}
+      aria-label={`${name} ${countText}`}
       style={
         { gridRow: seat.row, gridColumn: seat.column, '--strength': heat.strength } as CSSProperties
       }

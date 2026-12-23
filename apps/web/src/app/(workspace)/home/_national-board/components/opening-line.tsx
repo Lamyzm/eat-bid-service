@@ -19,15 +19,18 @@ export function OpeningLine({ progress }: { readonly progress: OpeningProgress }
         <>
           <p className='text-control whitespace-nowrap'>
             <span className='sr-only'>
-              오늘 개찰 {formatCount(openings)} 중 결과 {formatCount(opened)}
+              {opened === null
+                ? `오늘 개찰 ${formatCount(openings)}, 결과는 아직 없어요`
+                : `오늘 개찰 ${formatCount(openings)} 중 결과 ${formatCount(opened)}`}
             </span>
             <span aria-hidden>
-              오늘 개찰 <Count value={openings} /> 중 결과 <Count value={opened} />
+              오늘 개찰 <Count value={openings} /> 중 결과{' '}
+              {opened === null ? '–' : <Count value={opened} />}
             </span>
           </p>
           <Progress
             aria-hidden
-            value={opened}
+            value={opened ?? 0}
             max={openings}
             className='mt-2 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-line'
           />

@@ -22,6 +22,7 @@ import {
 import { filterOf, openingPick, pickNation, pickSido, pickSigungus } from '../utils/region-pick';
 import { CollectedNote } from './collected-note';
 import { FeedList } from './feed-list';
+import { UnplacedCount } from './map-head';
 import { NewsPicker } from './news-picker';
 import { OpeningLine } from './opening-line';
 import { SidoPicker } from './sido-picker';
@@ -42,7 +43,9 @@ export default function NationalFull({
   const [kind, setKind] = useState<NewsKind>('all');
   const [pick, setPick] = useState(() => openingPick(openingLook(regions, homeSido)));
   const feed = useFeed({ kind: kind === 'all' ? null : kind, ...filterOf(pick) });
-  const sidos = sidoViews(regions, kind);
+  const news = { kind, late };
+  const sidos = sidoViews(regions, news);
+  const unplaced = newsCount(regions.unknownRegion, kind);
   const name = pickedName(regions, pick);
   return (
     <TileFull>
@@ -52,7 +55,7 @@ export default function NationalFull({
           <SidoPicker
             sidos={sidos}
             pick={pick}
-            unknown={newsCount(regions.unknownRegion, kind)}
+            unknown={unplaced}
             onNation={() => setPick(pickNation(pick))}
             onSido={(sido) => setPick(pickSido(sido))}
           />
@@ -65,11 +68,13 @@ export default function NationalFull({
             className='bg-panel'
           />
           <SigunguPicker
-            board={sigunguBoard(regions, pick.look, kind)}
+            board={sigunguBoard(regions, pick.look, news)}
             pick={pick}
             onSido={() => setPick(pickSido(pick.look))}
             onSigungus={(sigungus) => setPick(pickSigungus(pick, sigungus))}
           />
+          {/* 지도를 접은 좁은 자리에서만 보인다. 지도가 있으면 지도 머리가 같은 말을 한다. */}
+          <UnplacedCount count={unplaced} noun='지역' />
         </div>
         <CollectedNote />
       </TileSide>
@@ -79,7 +84,7 @@ export default function NationalFull({
             {name}
           </span>
         }
-        description={<OpeningLine progress={openingProgress(regions, pick)} />}
+        description={<OpeningLine progress={openingProgress(regions, pick, late)} />}
       >
         <FeedList {...feed} />
       </TileSheet>

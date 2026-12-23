@@ -246,6 +246,23 @@ test.describe('새 소식이 들어올 때', () => {
     await expect(waiting).toHaveCount(0);
   });
 
+  test('공고를 눌러 다녀온 뒤에도 목록 맨 위를 보고 있으면 새 소식이 바로 들어온다', async ({
+    page
+  }) => {
+    await openHome(page, { account: liveAccount(), search: OPEN });
+    // 마우스를 줄 위에 둔 채 떠난다.
+    await rows(page).first().getByRole('link').first().click();
+    await page.waitForURL(/\/auctions\//, { timeout: 30_000 });
+    await page.mouse.move(2, 2);
+    await page.goBack();
+    await homeReady(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const before = await groups(page).count();
+    await lookAgain(page);
+    await expect(groups(page)).toHaveCount(before + 1);
+    await expect(sheet(page).getByRole('button', { name: /^새로 들어온/ })).toHaveCount(0);
+  });
+
   test('수집 build가 그대로면 표지만 다시 읽고, 바뀌면 그 갈래를 쓰는 읽기만 한 번 다시 부른다', async ({
     page
   }) => {

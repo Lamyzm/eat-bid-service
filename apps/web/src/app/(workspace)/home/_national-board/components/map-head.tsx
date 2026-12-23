@@ -18,12 +18,27 @@ export function MapHead({
   return (
     <div data-slot='map-head'>
       {children}
-      {unknown === 0 ? null : (
-        <p className='min-w-0 truncate text-label text-tile-sub tabular-nums'>
-          {noun} 미표시 {formatCount(unknown)}
-        </p>
-      )}
+      <UnplacedCount count={unknown} noun={noun} />
     </div>
+  );
+}
+
+/** 지도나 타일에 놓지 못한 건수다. 없으면 그리지 않는다. */
+export function UnplacedCount({
+  count,
+  noun
+}: {
+  readonly count: number;
+  readonly noun: '지역' | '시군구';
+}) {
+  if (count === 0) return null;
+  return (
+    <p
+      data-slot='unplaced-count'
+      className='min-w-0 truncate text-label text-tile-sub tabular-nums'
+    >
+      {noun} 미표시 {formatCount(count)}
+    </p>
   );
 }
 

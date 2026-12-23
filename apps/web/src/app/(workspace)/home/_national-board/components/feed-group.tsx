@@ -13,7 +13,7 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
 import { timeText } from '@/app/(workspace)/home/_utils/kst-text';
-import { useGroupRest } from '../hooks/use-group-rest';
+import { useGroupRest, type GroupRest } from '../hooks/use-group-rest';
 import { NEWS_NAME } from '../utils/news';
 import { firstRowsOf, type FirstRows } from '../utils/present-feed';
 import { NoticeRow, ResultRow } from './feed-row';
@@ -39,15 +39,12 @@ export function FeedGroup({
 }) {
   const [open, setOpen] = useState(false);
   const { kind, arrivedAt, count } = group;
-  const received = group.rows.length;
-  const rest = useGroupRest(group, asked, open && count > received);
-  const parts = [group, ...rest.parts];
-  const drawn = parts.reduce((sum, { rows }) => sum + rows.length, 0);
+  const rest = useGroupRest(group, asked, open && count > group.rows.length);
+  const rows = uniqueRows([group, ...rest.parts].flatMap((part) => rowsOf(part, asked, today)));
   const first = firstRowsOf(count);
   const list = useRef<HTMLUListElement>(null);
   const keepPlace = useFocusOnNext(list);
   const headId = useId();
-  const more = (left: number) => `${NEWS_NAME[kind]} ${formatCount(left)} 더 보기`;
   return (
     <div role='group' aria-labelledby={headId} data-slot='feed-group'>
       <h4 id={headId} data-slot='feed-group-head'>
@@ -57,51 +54,92 @@ export function FeedGroup({
         </ToneTag>
       </h4>
       <ul ref={list}>
-        {parts
-          .flatMap((part) => rowsOf(part, asked, today))
-          .map(({ id, row }, index) => (
-            <li
-              key={id}
-              data-slot='feed-row'
-              className={open ? undefined : hiddenRow(index, first)}
-            >
-              {row}
-            </li>
-          ))}
+        {rows.map(({ id, row }, index) => (
+          <li key={id} data-slot='feed-row' className={open ? undefined : hiddenRow(index, first)}>
+            {row}
+          </li>
+        ))}
       </ul>
       {open ? (
-        count > drawn ? (
-          <MoreButton
-            loading={rest.state === 'loading'}
-            onClick={() => {
-              keepPlace();
-              rest.load();
-            }}
-          >
-            {rest.state === 'failed' ? '다시 시도' : more(count - drawn)}
-          </MoreButton>
-        ) : null
-      ) : count > first.low ? (
-        <MoreButton
-          className={count === first.tall ? TALL_HIDES : undefined}
-          onClick={() => {
+        <RestButton
+          kind={kind}
+          left={count - rows.length}
+          rest={rest}
+          onPress={() => {
+            keepPlace();
+            rest.load();
+          }}
+        />
+      ) : (
+        <OpenButton
+          kind={kind}
+          count={count}
+          first={first}
+          onPress={() => {
             keepPlace();
             setOpen(true);
           }}
-        >
-          <span className={TALL_HIDES}>{more(count - first.low)}</span>
-          <span className={LOW_HIDES}>{more(count - first.tall)}</span>
-        </MoreButton>
-      ) : null}
+        />
+      )}
     </div>
   );
 }
 
-function rowsOf(
-  part: IntakeFeedGroup,
-  asked: IntakeFeedInput,
-  today: string
-): readonly { readonly id: string; readonly row: ReactNode }[] {
+const moreText = (kind: IntakeFeedGroup['kind'], left: number) =>
+  `${NEWS_NAME[kind]} ${formatCount(left)} 더 보기`;
+
+/** 접힌 묶음을 편다. 먼저 보인 줄 수가 창 높이에 따라 달라 남은 건수도 두 가지다. */
+function OpenButton({
+  kind,
+  count,
+  first,
+  onPress
+}: {
+  readonly kind: IntakeFeedGroup['kind'];
+  readonly count: number;
+  readonly first: FirstRows;
+  readonly onPress: () => void;
+}) {
+  if (count <= first.low) return null;
+  return (
+    <MoreButton className={count === first.tall ? TALL_HIDES : undefined} onClick={onPress}>
+      <span className={TALL_HIDES}>{moreText(kind, count - first.low)}</span>
+      <span className={LOW_HIDES}>{moreText(kind, count - first.tall)}</span>
+    </MoreButton>
+  );
+}
+
+/** 편 묶음에서 아직 받지 않은 줄을 받는다. */
+function RestButton({
+  kind,
+  left,
+  rest: { state },
+  onPress
+}: {
+  readonly kind: IntakeFeedGroup['kind'];
+  readonly left: number;
+  readonly rest: GroupRest;
+  readonly onPress: () => void;
+}) {
+  if (left <= 0 || state === 'done') return null;
+  return (
+    <MoreButton loading={state === 'loading'} onClick={onPress}>
+      {state === 'failed' ? '다시 시도' : moreText(kind, left)}
+    </MoreButton>
+  );
+}
+
+interface DrawnRow {
+  readonly id: string;
+  readonly row: ReactNode;
+}
+
+/** 묶음을 다시 읽는 동안에는 앞 조각의 줄과 새로 미리 받은 줄이 겹칠 수 있다. */
+function uniqueRows(rows: readonly DrawnRow[]): readonly DrawnRow[] {
+  return [...new Map(rows.map((row) => [row.id, row])).values()];
+}
+
+function rowsOf(part: IntakeFeedGroup, asked: IntakeFeedInput, today: string): readonly DrawnRow[] {
   switch (part.kind) {
     case 'notices':
       return part.rows.map((row) => ({

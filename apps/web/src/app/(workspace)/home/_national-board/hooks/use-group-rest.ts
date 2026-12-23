@@ -8,26 +8,43 @@ import { intakeQueries, type IntakeFeedGroup, type IntakeFeedInput } from '@/api
 export interface GroupRest {
   /** 이어 받은 조각이다. 받은 차례대로다. */
   readonly parts: readonly IntakeFeedGroup[];
-  readonly state: 'idle' | 'loading' | 'failed';
+  /** `done`은 서버에 남은 줄이 없는 것이다. */
+  readonly state: 'idle' | 'loading' | 'failed' | 'done';
   /** 다음 조각을 받는다. 앞에서 실패했으면 그 조각을 다시 받는다. */
   readonly load: () => void;
 }
 
 export function useGroupRest(
-  { kind, arrivedAt, rows }: IntakeFeedGroup,
+  { kind, arrivedAt, count, rows }: IntakeFeedGroup,
   { sido, sigungus }: IntakeFeedInput,
   opened: boolean
 ): GroupRest {
   const query = useInfiniteQuery({
     ...intakeQueries.feedGroup(
       { kind, arrivedAt, sido, sigungus },
-      rows.at(-1)?.auctionAttemptId ?? ''
+      { after: rows.at(-1)?.auctionAttemptId ?? '', count }
     ),
     enabled: opened
   });
   return {
     parts: query.data?.pages.filter((part) => part !== null) ?? [],
-    state: query.isFetching ? 'loading' : query.isError ? 'failed' : 'idle',
+    state: stateOf(query),
     load: () => void (query.data === undefined ? query.refetch() : query.fetchNextPage())
   };
+}
+
+function stateOf({
+  data,
+  isFetching,
+  isError,
+  hasNextPage
+}: {
+  readonly data: unknown;
+  readonly isFetching: boolean;
+  readonly isError: boolean;
+  readonly hasNextPage: boolean;
+}): GroupRest['state'] {
+  if (isFetching) return 'loading';
+  if (isError) return 'failed';
+  return data === undefined || hasNextPage ? 'idle' : 'done';
 }
