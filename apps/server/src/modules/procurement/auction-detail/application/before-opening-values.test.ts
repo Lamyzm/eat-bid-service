@@ -163,6 +163,16 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     expect(computeCalls.map((call) => call.businessIds)).toEqual([[1n, 2n]]);
   });
 
+  test("마감 뒤 재료를 읽지 못한 사업장은 전국 줄이 있어도 전국 값으로 메우지 않는다(#1308)", async () => {
+    const served: ServedValueRecord[] = [
+      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+    ];
+    // 1은 읽지 못했고, 2는 읽었지만 계산 전이다(참여 수 미관측 등). 2는 지금처럼 전국 줄을 받는다.
+    const cells: Record<string, NoticeValueCellRecord> = { "1": { kind: "not-computed", readFailed: true }, "2": { kind: "not-computed" } };
+    const rows = await harness({ now: "2026-12-01T01:00:00Z", served, cells }).read();
+    expect(rows.map((row) => row.eatbid.kind === "value" ? row.eatbid.modelId : row.eatbid.kind)).toEqual(["not-computed", "national", "national"]);
+  });
+
   test("장부에 아무 줄도 없으면 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고르고 장부에는 남기지 않는다", async () => {
     const { read, computeCalls, recorded, participationAsks } = harness({ now: "2026-12-01T01:00:00Z" });
     const rows = await read();

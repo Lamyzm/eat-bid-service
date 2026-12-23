@@ -232,8 +232,8 @@ class PsycopgValueCheckStore:
                     self._delete_rows(cursor, existing_id)
                     build_id = existing_id
                 else:
-                    # 실패한 build는 `failed → building` 전이가 없다. 그 실패 기록은 대기 판정의 재료라 지우지 않는다 — 같은 키는 새 회차의
-                    # 키에서 다시 나오지 않는다(키에 직전 활성 build와 대상이 실린다).
+                    # 실패한 build는 `failed → building` 전이가 없다. 그 실패 기록은 대기 판정의 재료라 지우지 않는다. 새 회차의 키에는
+                    # 직전 활성 build 뒤에 실패한 build 번호가 실리므로 정상 흐름에서는 같은 키가 오지 않는다(#1308).
                     raise MartBuildContractError(
                         f"failed value score build has the same key [build_id={existing_id}]"
                     )
