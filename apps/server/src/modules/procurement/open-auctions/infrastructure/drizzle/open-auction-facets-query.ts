@@ -3,10 +3,12 @@
  * 시도와 지역·고른 지역 묶음·품목 수 — 를 한 번의 스캔으로 세는 SQL을 소유한다(#1246).
  *
  * 칩·막대·단추를 누르면 목록이 그 수가 되어야 한다. 그래서 거름 술어는 목록(`openRowsCte`)과 같은 함수에서 가져오고, 행마다 거름 일곱을 참·거짓
- * 열로 한 번 만든 뒤 칸마다 "자기 열만 빼고 모두 참"인 행을 센다. 칸마다 조회를 나누면 일곱 조회가 서로 다른 시각을 볼 수 있다.
+ * 열로 한 번 만든 뒤 칸마다 "자기 열만 빼고 모두 참"인 행을 센다. 칸마다 조회를 나누면 일곱 조회가 서로 다른 build를 볼 수 있다. 요약 본문과는
+ * 다른 문장이라 활성 build가 바뀌는 순간에 부르면 둘이 다른 build를 셀 수 있다 — 다음 요청에서 맞춰지는 드문 일이라 한 transaction으로 묶지
+ * 않는다(두 문장이 한 연결에서 차례로 돌아 응답이 늦어진다).
  * 지역·고른 지역 묶음 수는 지역이 여럿인 공고를 한 번만 센다(서로 다른 공고 수).
  */
-import { AUCTION_ITEM_ATOMS } from "@eatbid/contracts";
+import { AUCTION_ITEM_ATOMS, MAX_FACET_CLOSING_DAYS } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../platform/database/sql-values";
@@ -176,8 +178,9 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
       (select count(*) filter (
          where scope.announced_on_kst = (${asOf}::timestamptz at time zone ${KST_TIME_ZONE})::date and ${others("scope", "f_new")}
        ) from scope)::int as announced_today,
-      (select coalesce(json_agg(json_build_object('day', day_counts.day::text, 'count', day_counts.count) order by day_counts.day), '[]'::json)
-         from day_counts) as closing_days,
+      -- 이른 날부터 계약 상한까지만 싣는다. 잘못 들어온 먼 마감일이 섞여 상한을 넘으면 요약 전체가 응답 검사에 걸리기 때문이다.
+      (select coalesce(json_agg(json_build_object('day', early.day::text, 'count', early.count) order by early.day), '[]'::json)
+         from (select day_counts.day, day_counts.count from day_counts order by day_counts.day limit ${MAX_FACET_CLOSING_DAYS}) early) as closing_days,
       (select count(*) filter (where scope.closes_at is null and ${others("scope", "f_day", "f_hour")}) from scope)::int as closing_unobserved,
       (select coalesce(json_agg(json_build_object('hour', hour_counts.hour, 'count', hour_counts.count)), '[]'::json)
          from hour_counts) as closing_hours,

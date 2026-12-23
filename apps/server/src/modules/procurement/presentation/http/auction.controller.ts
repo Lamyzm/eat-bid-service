@@ -31,6 +31,7 @@ import {
   FindAuction,
 } from "../../application/find-auction";
 import { ListOpenAuctions, OpenAuctionCursorInvalid } from "../../application/list-open-auctions";
+import type { OpenAuctionNarrowing } from "../../application/open-auction-reader";
 import { SummarizeOpenAuctions } from "../../application/summarize-open-auctions";
 import { auctionId } from "../../domain/auction-id";
 import { toAuctionResponse } from "./auction.presenter";
@@ -44,16 +45,12 @@ type OpenAuctionQuery = z.output<typeof listOperation.querySchema>;
 type OpenAuctionSummaryQueryInput = z.output<typeof summaryOperation.querySchema>;
 
 /**
- * 달력 창의 길이다. 양끝을 포함하므로 같은 날이면 1이다.
- *
- * `Date`로 밀리초를 빼지 않는다. 달력일 뺄셈은 시간대가 없는 계산인데 `Date`를 거치면 순간이 되어
- * 경계마다 시간대를 다시 정해야 하고, 그 순간 값의 의미가 타입에서 사라진다(AGENTS 15).
- */
-/**
  * 넣을 공고 펼침판의 opt-in 거름(#1246)을 use case 입력으로 옮긴다. 목록과 요약이 같은 규칙으로 옮겨야 칩의 수와 목록 수가 같다. 건 거름만
  * 싣는다 — 안 건 요청의 use case 입력은 옛 꼴 그대로다.
  */
-function narrowingInput(query: Pick<OpenAuctionQuery, "floorRate" | "changeKind" | "closesHour" | "eligibilityUnknown" | "qMatch">) {
+function narrowingInput(
+  query: Pick<OpenAuctionQuery, "floorRate" | "changeKind" | "closesHour" | "eligibilityUnknown" | "qMatch">,
+): OpenAuctionNarrowing {
   return {
     ...(query.floorRate === undefined ? {} : { floorRateFilter: query.floorRate }),
     ...(query.changeKind === undefined ? {} : { changeKindFilter: query.changeKind }),
@@ -63,6 +60,12 @@ function narrowingInput(query: Pick<OpenAuctionQuery, "floorRate" | "changeKind"
   };
 }
 
+/**
+ * 달력 창의 길이다. 양끝을 포함하므로 같은 날이면 1이다.
+ *
+ * `Date`로 밀리초를 빼지 않는다. 달력일 뺄셈은 시간대가 없는 계산인데 `Date`를 거치면 순간이 되어
+ * 경계마다 시간대를 다시 정해야 하고, 그 순간 값의 의미가 타입에서 사라진다(AGENTS 15).
+ */
 function calendarWindowDays(query: OpenAuctionSummaryQueryInput): number {
   const from = Temporal.PlainDate.from(query.calendarFrom);
   const to = Temporal.PlainDate.from(query.calendarTo);

@@ -53,7 +53,8 @@ const seed = `
     (1247, 8103, ${CHANGWON}, '2026-09-01T05:00:00Z', 41, 'not-awarded', false, false),
     (1247, 8104, ${POHANG}, '2026-12-12T05:00:00Z', 42, 'not-awarded', false, false),
     (1247, 8105, ${CHANGWON}, '2026-12-13T05:00:00Z', 41, 'not-awarded', false, false);
-  update mart.build set status = 'verified', computed_at = '2026-12-22T03:05:00Z', row_count = 6 where build_id in (1245, 1246, 1247);
+  update mart.build set status = 'verified', computed_at = '2026-12-21T03:05:00Z', row_count = 1 where build_id = 1245;
+  update mart.build set status = 'verified', computed_at = '2026-12-22T03:05:00Z', row_count = 6 where build_id in (1246, 1247);
   update mart.build set status = 'active', activated_at = '2026-12-21T03:06:00Z' where build_id = 1245;
   update mart.build set status = 'superseded', superseded_at = '2026-12-22T03:06:00Z' where build_id = 1245;
   update mart.build set status = 'active', activated_at = '2026-12-22T03:06:00Z' where build_id in (1246, 1247);

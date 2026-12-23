@@ -24,7 +24,7 @@ import {
   eligibilityFilterPredicate,
   floorRateFilterValues,
   wordSearchPredicate,
-} from "../../notice-board/infrastructure/drizzle/open-auction-narrowing-sql";
+} from "../../open-auctions/infrastructure/drizzle/open-auction-narrowing-sql";
 import {
   itemAtomCte,
   itemAtomPredicate,

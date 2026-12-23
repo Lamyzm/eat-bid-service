@@ -25,7 +25,7 @@ import {
   floorRateFilterValues,
   opensAtJoin,
   wordSearchPredicate,
-} from "../../notice-board/infrastructure/drizzle/open-auction-narrowing-sql";
+} from "../../open-auctions/infrastructure/drizzle/open-auction-narrowing-sql";
 
 export const OPEN_AUCTION_SNAPSHOT = "open_auction_snapshot";
 export const ORG_ROUND_SUMMARY = "org_round_summary";

@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import type { Clock } from "@eatbid/domain";
 
 import { ProcurementDependencyUnavailable } from "./failures";
+import type { OpenAuctionNarrowing } from "./open-auction-reader";
 import type {
   OpenAuctionSummaryQuery,
   OpenAuctionSummaryReader,
@@ -11,7 +12,7 @@ import type {
 } from "./open-auction-summary-reader";
 
 /** HTTP query에서 온 조회 입력이다. 기준 시각은 여기 없고 use case가 clock에서 읽어 옮긴다. */
-export interface SummarizeOpenAuctionsInput {
+export interface SummarizeOpenAuctionsInput extends OpenAuctionNarrowing {
   readonly sidoCodeValueId: bigint | null;
   readonly sigunguCodeValueIds: readonly bigint[] | null;
   /** 시도 축이 걸렸을 때 공고지역 미관측 행을 함께 낼지다. 목록과 요약이 같은 술어를 쓴다(EAT-260). */
@@ -24,6 +25,11 @@ export interface SummarizeOpenAuctionsInput {
   readonly baseAmountMax: string | null;
   readonly calendarFrom: string;
   readonly calendarTo: string;
+  /** 넣을 공고 펼침판의 마감 달력일·게시일 거름이다(#1246). 목록과 같은 술어다. */
+  readonly closesOnKst?: string | null;
+  readonly announcedOnKst?: string | null;
+  /** 칩·막대 수(`include=facets`)다. 묻지 않으면 세지 않는다. */
+  readonly facets?: OpenAuctionSummaryQuery["facets"];
 }
 
 /**

@@ -75,6 +75,15 @@ export type OpenAuctionFloorRateFilter = "90" | "88";
 /** 게시 종류 거름 값이다. 공개 계약 `announcementChangeKindFilterSchema`와 같다. */
 export type AnnouncementChangeKindFilter = "rebid" | "amended";
 
+/**
+ * 넣을 공고 펼침판이 목록·요약에 함께 거는 opt-in 거름이다(#1246). use case 입력과 reader query가 같은 이름을 써서 HTTP에서 reader까지 타입으로
+ * 잇는다 — spread로만 넘기면 한쪽 이름이 바뀌어도 컴파일이 잡지 못하고 거름이 조용히 빠진다.
+ */
+export type OpenAuctionNarrowing = Pick<
+  OpenAuctionQuery,
+  "floorRateFilter" | "changeKindFilter" | "closesHourKst" | "excludeUnknownEligibility" | "searchWords"
+>;
+
 export interface OpenAuctionQuery {
   /**
    * "열림"의 기준 시각이다. use case가 주입된 clock에서 한 번 읽어 넘기므로 어댑터가 `now()`를

@@ -76,6 +76,9 @@ export const openAuctionDayMarkSchema = z.strictObject({
   count: nonNegativeCountSchema,
 }).meta({ id: "OpenAuctionDayMark" });
 
+/** 마감 날 막대(`facets.closingDays`)에 싣는 날의 상한이다. 이른 날부터 이만큼만 싣는다 — 잘못 들어온 먼 마감일이 응답을 깨지 않게 한다. */
+export const MAX_FACET_CLOSING_DAYS = 62;
+
 /**
  * 칸마다 **그 칸의 거름만 빼고** 센 수다(`include=facets`, 넣을 공고 펼침판 #1246). 칩·막대·단추를 누르면 목록 수가 그 수가 된다. 지역 미관측·품목
  * 미관측처럼 고를 수 없는 갈래는 따로 센다.
@@ -83,11 +86,15 @@ export const openAuctionDayMarkSchema = z.strictObject({
  * - `floorRates`: 하한율 거름(`floorRate`)을 뺀 수. 그 하한율을 고르면 하한율 미관측 공고도 남으므로 그 수가 함께 들어 있고, `floorRateUnobserved`가
  *   그중 미관측 수다.
  * - `changeKinds`·`announcedToday`: 게시 종류 거름·오늘 올라온 거름(`announcedOn`=오늘)을 뺀 수. 게시 종류·게시일 미관측은 어느 칸에도 들지 않는다.
- * - `closingDays`: 마감 날·시 거름을 뺀 날짜별 수(공고가 있는 날만, 이른 날부터). 마감 미관측은 날짜 거름에 걸리지 않아 `closingUnobserved`로 따로
- *   센다. `closingHours`는 `day`(`facetDay`, 없으면 오늘)의 0~23시 수이고 마감 시 거름만 뺀다.
+ * - `closingDays`: 마감 날·시 거름을 뺀 날짜별 수(공고가 있는 날만, 이른 날부터 `MAX_FACET_CLOSING_DAYS`일까지). 마감 미관측은 날짜 거름에 걸리지
+ *   않아 `closingUnobserved`로 따로 센다. `closingHours`는 `day`(`facetDay`, 없으면 `closesOn`, 그것도 없으면 오늘)의 0~23시 수이고 마감 날·시
+ *   거름을 뺀다.
  * - `eligibilitySidos`·`eligibilityAreas`: 참가제한지역 거름을 뺀 **서로 다른 공고 수**다. 한 공고가 지역 여럿에 열릴 수 있어 칸끼리 더하면 안 된다.
  *   시도는 그 시도 안 코드 어느 것에든 열린 공고를 한 번 센다(같은 체계의 시도 `전체` 코드로 돌려주고 도형 키를 싣는다). 지역 칸의 수는 그 코드에
  *   열린 공고이고, `eligibilityUnknown=exclude`를 함께 보낸 목록의 수와 같다 — 보내지 않은 목록은 `eligibilityUnobserved`가 더해진다.
+ *   서버는 코드를 넓히지 않으므로(ADR 0048 결정 2) 시도 칩을 누른 목록이 그 수가 되려면 화면이 그 시도 접두사(코드 앞 두 자리)의 코드를
+ *   `eligibilityAreas`에서 모두 골라 `eligibilityArea`로 보내야 한다. `전체` 코드 하나만 보내면 그 코드로 열린 공고만 남는다. 체계에 시도 `전체`
+ *   코드가 없는 접두사는 시도 칸에 나오지 않는다.
  * - `areaSetCount`: `facetAreas` 코드들 가운데 어느 것에든 열린 서로 다른 공고 수다(그 코드들을 한꺼번에 켠 목록의 수, 미관측 규칙은 위와 같다).
  *   `facetAreas`를 보내지 않았으면 null이다.
  * - `items`: 품목 거름을 뺀 원자별 수(여덟 자리, 한 공고가 원자 여럿에 셈), `itemUnobserved`는 원자가 없는 공고 수다.
@@ -97,7 +104,7 @@ export const openAuctionFacetsSchema = z.strictObject({
   floorRateUnobserved: nonNegativeCountSchema,
   changeKinds: z.array(z.strictObject({ changeKind: announcementChangeKindFilterSchema, count: nonNegativeCountSchema })).length(2),
   announcedToday: nonNegativeCountSchema,
-  closingDays: z.array(z.strictObject({ day: kstDateTextSchema, count: nonNegativeCountSchema })).max(62),
+  closingDays: z.array(z.strictObject({ day: kstDateTextSchema, count: nonNegativeCountSchema })).max(MAX_FACET_CLOSING_DAYS),
   closingUnobserved: nonNegativeCountSchema,
   closingHours: z.strictObject({ day: kstDateTextSchema, counts: z.array(nonNegativeCountSchema).length(24) }),
   eligibilitySidos: z.array(z.strictObject({

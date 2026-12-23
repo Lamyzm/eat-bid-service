@@ -54,8 +54,10 @@ export const MAX_CALENDAR_WINDOW_DAYS = 31;
  * 코호트를 말하게 되므로 같은 atom을 그대로 받는다.
  *
  * 다른 점은 둘이다. `cursor`와 `limit`이 없다 — 요약은 페이지가 아니라 전체를 센다. 그리고 달력 창
- * 양끝을 받는다. `closesOn`도 받지 않는다. 하루로 좁힌 요약은 그 하루만 세게 되는데 화면은 그 하루를
- * 고른 상태에서도 **달력 전체**를 계속 보여야 하기 때문이다.
+ * 양끝을 받는다.
+ *
+ * `closesOn`은 넣을 공고 펼침판(#1246)만 opt-in으로 보낸다. 보내면 `totalCount`·달력을 포함한 모든 수가 그 하루로 좁혀진다 — 하루를 고른
+ * 상태에서 달력 전체를 보여야 하는 화면은 보내지 않고, 날 막대는 그 거름을 뺀 `facets.closingDays`로 그린다.
  */
 export const openAuctionSummaryQuerySchema = z.strictObject({
   state: openAuctionStateSchema.default("open"),
@@ -83,7 +85,7 @@ export const openAuctionSummaryQuerySchema = z.strictObject({
   eligibilityUnknown: eligibilityUnknownFilterSchema.optional(),
   qMatch: searchMatchSchema.optional(),
   include: openAuctionSummaryIncludeSchema.optional(),
-  /** 시간별 마감 수(`facets.closingHours`)를 낼 KST 날이다. 빼면 오늘이다. */
+  /** 시간별 마감 수(`facets.closingHours`)를 낼 KST 날이다. 빼면 고른 마감 날(`closesOn`), 그것도 없으면 오늘이다. */
   facetDay: kstDateTextSchema.optional(),
   /**
    * 고른 참가제한지역 코드들의 **서로 다른 공고 수**를 따로 셀 코드다(`facets.areaSetCount`). `최근 넣은` 칩처럼 코드 여럿을 한 번에 켤 때 그

@@ -60,6 +60,7 @@ export {
   type OpenAuctionSummaryQuery,
 } from "./summarize-open-auctions.query";
 export {
+  MAX_FACET_CLOSING_DAYS,
   openAuctionFacetsSchema,
   openAuctionSummaryV1ResponseSchema,
   type OpenAuctionCalendarDay,

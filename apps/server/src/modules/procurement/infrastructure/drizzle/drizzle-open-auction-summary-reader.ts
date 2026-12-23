@@ -15,7 +15,7 @@ import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
 import { bidRateValue } from "./postgres-row-values";
 import { OPEN_AUCTION_SNAPSHOT } from "./open-auction-queries";
 import { openAuctionSummaryQuerySql } from "./open-auction-summary-query";
-import { openAuctionFacetsQuerySql } from "../../notice-board/infrastructure/drizzle/open-auction-facets-query";
+import { openAuctionFacetsQuerySql } from "../../open-auctions/infrastructure/drizzle/open-auction-facets-query";
 import { KST_TIME_ZONE } from "../../domain/kst-month";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
@@ -73,8 +73,9 @@ export class DrizzleOpenAuctionSummaryReader implements OpenAuctionSummaryReader
   constructor(private readonly database: AuctionReadDatabase) {}
 
   async summarizeOpen(query: OpenAuctionSummaryQuery): Promise<OpenAuctionSummaryRecord> {
-    // facet 날은 요청이 고르지 않았으면 요청 시각의 KST 오늘이다. 요약과 같은 asOf로 정해 두 조회가 다른 날을 보지 않는다.
-    const facetDay = query.facets?.day ?? query.asOf.toZonedDateTimeISO(KST_TIME_ZONE).toPlainDate().toString();
+    // facet 날은 요청이 고르지 않았으면 고른 마감 날, 그것도 없으면 요청 시각의 KST 오늘이다. 마감 날을 골라 둔 화면이 시 막대를 오늘로 그리면
+    // 그 막대를 누른 목록(`closesOn`+`closesHour`) 수가 막대 수와 달라진다. 오늘은 요약과 같은 asOf로 정해 두 조회가 다른 날을 보지 않는다.
+    const facetDay = query.facets?.day ?? query.closesOnKst ?? query.asOf.toZonedDateTimeISO(KST_TIME_ZONE).toPlainDate().toString();
     const [rows, snapshotLineage, facetRows] = await Promise.all([
       this.database.execute(openAuctionSummaryQuerySql(query)),
       readActiveMartBuildLineage(this.database, OPEN_AUCTION_SNAPSHOT),

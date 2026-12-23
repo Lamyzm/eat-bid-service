@@ -3,7 +3,7 @@ import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 import { ProcurementDependencyUnavailable } from "./failures";
-import type { OpenAuctionPage, OpenAuctionQuery, OpenAuctionReader } from "./open-auction-reader";
+import type { OpenAuctionNarrowing, OpenAuctionPage, OpenAuctionQuery, OpenAuctionReader } from "./open-auction-reader";
 
 /**
  * cursor는 활성 스냅샷 build의 열린 공고만 가리킨다. build 전환으로 사라진 cursor를 빈 목록으로 답하면
@@ -20,7 +20,7 @@ export class OpenAuctionCursorInvalid extends Error {
 }
 
 /** HTTP query에서 온 조회 입력이다. 기준 시각은 여기 없고 use case가 clock에서 읽어 reader query로 옮긴다. */
-export interface ListOpenAuctionsInput {
+export interface ListOpenAuctionsInput extends OpenAuctionNarrowing {
   readonly sidoCodeValueId: bigint | null;
   readonly sigunguCodeValueIds: readonly bigint[] | null;
   /** 시도 축이 걸렸을 때 공고지역 미관측 행을 함께 낼지다. 목록과 요약이 같은 술어를 쓴다(EAT-260). */
@@ -40,6 +40,8 @@ export interface ListOpenAuctionsInput {
   readonly limit: number;
   /** 이 구매기관의 공고만이다(#933). 없거나 null이면 거르지 않는다. */
   readonly organizationId?: bigint | null;
+  /** 줄에 개찰 예정 시각을 싣는다(#1246 `include=opens-at`). */
+  readonly includeOpensAt?: boolean;
 }
 
 /**
