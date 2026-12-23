@@ -14,6 +14,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import type { EarlierGroups, FeedRead, FeedState } from '../hooks/use-feed';
 import { useHeldGroups } from '../hooks/use-held-groups';
+import { EMPTY_NEWS } from '../utils/news';
 import { groupKey } from '../utils/present-feed';
 import { FeedEnd } from './feed-end';
 import { FeedGroup } from './feed-group';
@@ -21,22 +22,17 @@ import './feed.css';
 
 const SCROLL = '[data-slot=tile-sheet-scroll]';
 
-interface FeedListProps extends FeedState {
-  /** 한 건도 없을 때의 글이다. */
-  readonly emptyText: string;
-}
-
-export function FeedList(props: FeedListProps) {
+export function FeedList(state: FeedState) {
   const area = useRef<HTMLDivElement>(null);
-  useTopOnNewScope(area, props.read.kind === 'ready' ? scopeOf(props.read.value) : null);
+  useTopOnNewScope(area, state.read.kind === 'ready' ? scopeOf(state.read.value) : null);
   return (
     <div ref={area} data-slot='feed'>
-      <FeedBody {...props} />
+      <FeedBody {...state} />
     </div>
   );
 }
 
-function FeedBody({ read, earlier, emptyText }: FeedListProps) {
+function FeedBody({ read, earlier }: FeedState) {
   switch (read.kind) {
     case 'pending':
       return <FeedSkeleton />;
@@ -49,7 +45,6 @@ function FeedBody({ read, earlier, emptyText }: FeedListProps) {
           read={read.value}
           refreshing={read.refreshing}
           earlier={earlier}
-          emptyText={emptyText}
         />
       );
   }
@@ -75,14 +70,12 @@ function useTopOnNewScope(
 function HeldFeed({
   read: { asked, groups, today },
   refreshing,
-  earlier,
-  emptyText
+  earlier
 }: {
   readonly read: FeedRead;
   /** 조건을 바꿔 새 목록을 받는 중이다. */
   readonly refreshing: boolean;
   readonly earlier: EarlierGroups | null;
-  readonly emptyText: string;
 }) {
   const { shown, waiting, added, showWaiting, topRef, listRef, hover } = useHeldGroups(groups);
   const arrived = waiting > 0 ? waiting : added;
@@ -119,7 +112,7 @@ function HeldFeed({
         </div>
       ) : null}
       {shown.length === 0 ? (
-        <p className='px-5 py-6 text-control text-ink-3'>{emptyText}</p>
+        <p className='px-5 py-6 text-control text-ink-3'>{EMPTY_NEWS[asked.kind ?? 'all']}</p>
       ) : (
         shown.map((group) => (
           <FeedGroup key={groupKey(group)} group={group} asked={asked} today={today} />

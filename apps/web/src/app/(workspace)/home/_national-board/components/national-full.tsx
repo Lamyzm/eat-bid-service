@@ -11,7 +11,7 @@ import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-ful
 
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { useFeed } from '../hooks/use-feed';
-import { emptyNewsText, newsCount, type NewsKind } from '../utils/news';
+import { newsCount, type NewsKind } from '../utils/news';
 import {
   openingLook,
   openingProgress,
@@ -88,7 +88,7 @@ export default function NationalFull({
         }
         description={<OpeningLine progress={openingProgress(regions, pick, late)} />}
       >
-        <FeedList {...feed} emptyText={emptyNewsText(kind, late)} />
+        <FeedList {...feed} />
       </TileSheet>
     </TileFull>
   );

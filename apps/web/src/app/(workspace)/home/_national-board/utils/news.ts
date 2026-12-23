@@ -36,16 +36,9 @@ export function newsCountText(count: number, kind: NewsKind, late: readonly Inta
   return isUnread(count, kind, late) ? '건수 모름' : formatCount(count);
 }
 
-const NEWS_SUBJECT: Readonly<Record<NewsKind, string>> = {
-  all: '새 공고와 결과가',
-  notices: '새 공고가',
-  results: '결과가'
+/** 빈 목록의 글이다. 수집이 늦은 날에도 맞는 말이 되게, 소식이 없다고 하지 않고 들어온 것이 없다고 한다. */
+export const EMPTY_NEWS: Readonly<Record<NewsKind, string>> = {
+  all: '들어온 새 공고와 결과가 아직 없어요',
+  notices: '들어온 새 공고가 아직 없어요',
+  results: '들어온 결과가 아직 없어요'
 };
-
-/** 빈 목록의 글이다. 수집이 늦은 갈래가 있으면 없다고 하지 않고 그 갈래가 아직 반영되지 않았다고 한다. */
-export function emptyNewsText(kind: NewsKind, late: readonly IntakeLane[]): string {
-  if (!isUnread(0, kind, late)) return `${NEWS_SUBJECT[kind]} 아직 없어요`;
-  const [only, other] = late;
-  const unread = kind === 'all' && only !== undefined && other === undefined ? only : kind;
-  return `${NEWS_SUBJECT[unread]} 아직 반영되지 않았어요`;
-}

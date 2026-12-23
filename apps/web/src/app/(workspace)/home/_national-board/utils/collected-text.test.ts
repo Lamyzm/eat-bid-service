@@ -69,14 +69,20 @@ describe('현황판의 수집 글', () => {
   test('두 갈래가 다 늦으면 갈래마다 반영한 시각을 말하고, 시각이 같으면 한 번만 쓴다', () => {
     const both = { notices: 'late', results: 'late' } as const;
     expect(collectedText(marks(both))).toEqual(
-      late('수집이 늦어 공고는 09:10, 결과는 어제 18:30까지만 반영했어요')
+      late('수집이 늦어 공고는 오늘 09:10, 결과는 어제 18:30까지만 반영했어요')
+    );
+    expect(collectedText(marks({ ...both, resultsThrough: '2026-11-22T23:30:00Z' }))).toEqual(
+      late('수집이 늦어 공고는 09:10, 결과는 08:30까지만 반영했어요')
     );
     expect(collectedText(marks({ ...both, resultsThrough: '2026-11-23T00:10:00Z' }))).toEqual(
       late('수집이 늦어 공고와 결과는 09:10까지만 반영했어요')
     );
   });
 
-  test('반영한 시각을 모르면 시각 없이 말한다', () => {
+  test('반영한 시각을 모르는 갈래가 있으면 그 갈래만 시각 없이 말한다', () => {
+    expect(
+      collectedText(marks({ notices: 'late', results: 'late', resultsThrough: null }))
+    ).toEqual(late('수집이 늦어 새 결과가 아직 반영되지 않았어요'));
     expect(collectedText(marks({ notices: 'late', noticesThrough: null }))).toEqual(
       late('수집이 늦어 새 공고가 아직 반영되지 않았어요')
     );

@@ -5,7 +5,8 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 
 import { LANE_NOUN, lateLanes, type LateLane } from '@/app/(workspace)/home/_utils/intake-mark';
-import { sinceText } from '@/app/(workspace)/home/_utils/national-days';
+import { timeText } from '@/app/(workspace)/home/_utils/kst-text';
+import { kstDayOf, sinceText } from '@/app/(workspace)/home/_utils/national-days';
 import { compareInstants } from '@/shared/lib/instant-clock';
 
 export type CollectedText =
@@ -30,17 +31,20 @@ export function collectedText(marks: IntakeStatusV1Response | null): CollectedTe
  * 늦은 갈래마다 어느 시각까지 반영했는지다. 두 갈래의 시각이 다르면 따로 말한다 — 이른 쪽으로 묶으면 이미 보이는 소식을 반영하지 않았다고 하게 된다.
  */
 function lateSentence(late: readonly LateLane[], asOf: string): string {
-  const reached = late.map(({ lane, through }) => ({
-    noun: LANE_NOUN[lane],
-    at: through === null ? null : sinceText(through, asOf)
-  }));
-  const nouns = reached.map(({ noun }) => noun).join('와 ');
-  if (reached.some(({ at }) => at === null))
-    return `수집이 늦어 새 ${nouns}가 아직 반영되지 않았어요`;
-  const [first] = reached;
-  const together = reached.every(({ at }) => at === first?.at);
-  const reach = together
-    ? `${nouns}는 ${first?.at}`
-    : reached.map(({ noun, at }) => `${noun}는 ${at}`).join(', ');
-  return `수집이 늦어 ${reach}까지만 반영했어요`;
+  const unknown = late.filter(({ through }) => through === null);
+  if (unknown.length > 0) return `수집이 늦어 새 ${nounsOf(unknown)}가 아직 반영되지 않았어요`;
+  const instants = [...new Set(late.map(({ through }) => through))].filter((at) => at !== null);
+  const today = kstDayOf(asOf);
+  // `어제 18:30` 옆에 `10:30`만 쓰면 그것도 어제로 들린다. 다른 날이 섞이면 오늘도 적는다.
+  const isMixed = instants.some((at) => kstDayOf(at) !== today);
+  const nameOf = (at: string) =>
+    isMixed && kstDayOf(at) === today ? `오늘 ${timeText(at)}` : sinceText(at, asOf);
+  const reach = instants.map(
+    (at) => `${nounsOf(late.filter(({ through }) => through === at))}는 ${nameOf(at)}`
+  );
+  return `수집이 늦어 ${reach.join(', ')}까지만 반영했어요`;
+}
+
+function nounsOf(late: readonly LateLane[]): string {
+  return late.map(({ lane }) => LANE_NOUN[lane]).join('와 ');
 }

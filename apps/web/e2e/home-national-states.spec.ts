@@ -2,6 +2,7 @@
  * @module 책임: 수집이 늦거나 오늘 소식이 없거나 읽기가 끊긴 날의 `전국 현황판`(#1182)을 실제 브라우저에서 확인한다. 모르는 수를 0건이라고 하지 않는지와, 그
  * 모습들이 창 열한 가지에서 넘치거나 잘리지 않는지를 함께 본다.
  */
+import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test } from '@playwright/test';
 
 import { FIXTURE_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national-regions';
@@ -13,7 +14,8 @@ import {
   newsButton,
   rows,
   sidoLabels,
-  sidoMap
+  sidoMap,
+  tiles
 } from './support/home/national-board';
 import { OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
@@ -82,11 +84,50 @@ test.describe('수집 늦음', () => {
     await expect(sidoMap(page).getByRole('button', { name: /^경남 / })).toHaveAccessibleName(
       '경남 건수 모름'
     );
-    await expect(sheet(page)).toContainText('새 공고와 결과가 아직 반영되지 않았어요');
+    await expect(sheet(page)).toContainText('들어온 새 공고와 결과가 아직 없어요');
     await expect(board(page)).toContainText(
       '수집이 늦어 공고와 결과는 어제 18:30까지만 반영했어요'
     );
   });
+});
+
+test('공고와 결과를 반영한 시각이 다르면 따로 말하고, 휴대폰에서도 그 글이 시군구 줄에 닿지 않는다', async ({
+  page
+}) => {
+  await page.route('**/api/v1/intake/status*', async (route) => {
+    const response = await route.fetch();
+    const marks = (await response.json()) as IntakeStatusV1Response;
+    const visible = {
+      ...marks.visible,
+      noticesThrough: '2026-12-23T00:10:00Z',
+      resultsThrough: '2026-12-22T09:30:00Z'
+    };
+    const late = { state: 'late' } as const;
+    const json = {
+      ...marks,
+      notices: { ...marks.notices, ...late },
+      results: { ...marks.results, ...late },
+      visible
+    };
+    await route.fulfill({ response, json });
+  });
+  await openHome(page, { account: '3-usual-unplaced', search: OPEN });
+  const foot = board(page).locator('[data-slot="national-foot"]');
+  await expect(foot).toContainText(
+    '수집이 늦어 공고는 오늘 09:10, 결과는 어제 18:30까지만 반영했어요'
+  );
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect(foot).toContainText(/지역 미표시 \d+건/);
+    await settled(page);
+    const [text, tile, head] = await Promise.all([
+      foot.boundingBox(),
+      tiles(page).getByRole('button').first().boundingBox(),
+      sheet(page).boundingBox()
+    ]);
+    expect(text!.y).toBeGreaterThanOrEqual(tile!.y + tile!.height);
+    expect(text!.y + text!.height).toBeLessThanOrEqual(head!.y);
+  }
 });
 
 test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
@@ -103,7 +144,7 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
       `다음 개찰은 내일이고 ${items(OPENING_SOURCE.length)}이에요`
     ])
       await expect(sheet(page).getByText(text, { exact: true })).toBeVisible();
-    await expect(sheet(page)).toContainText('새 공고와 결과가 아직 없어요');
+    await expect(sheet(page)).toContainText('들어온 새 공고와 결과가 아직 없어요');
     await expect(sidoLabels(page)).toHaveCount(FIXTURE_SIDOS.length);
   });
 
