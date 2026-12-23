@@ -14,7 +14,7 @@ export function MissedTotal({ figures }: { readonly figures: ReplayFigures }) {
       <TileNumber unit='건'>{groupDigits(figures.replayWonMissed)}</TileNumber>
       <p className='pb-1 text-label @max-[19rem]/tile-side:text-table @max-[19rem]/tile-side:tracking-tight'>
         <span className='block'>
-          <FlowText roll='digits'>{`낙찰받지 못한 공고 ${formatCount(figures.missed)} 중`}</FlowText>
+          <FlowText>{`낙찰받지 못한 공고 ${formatCount(figures.missed)} 중`}</FlowText>
         </span>
         낙찰 금액{' '}
         <b className='text-subhead font-bold whitespace-nowrap tabular-nums @max-[19rem]/tile-side:text-label'>

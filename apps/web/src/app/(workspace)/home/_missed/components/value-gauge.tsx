@@ -97,7 +97,7 @@ function Label({
     >
       <span className='block truncate'>{name}</span>
       <b className={cn('block leading-tight font-bold', inline ? 'text-label' : 'text-subhead')}>
-        <FlowText roll='digits'>{rateText(label.tone, label.rate)}</FlowText>
+        <FlowText>{rateText(label.tone, label.rate)}</FlowText>
       </b>
     </span>
   );
