@@ -24,7 +24,7 @@ export interface WindowFit {
   readonly overflowX: number;
   /** 같은 칸 안에서 서로 겹친 두 글이다. */
   readonly overlaps: readonly string[];
-  /** 말줄임 없이 오른쪽이 잘렸거나 위아래가 반쯤 가려진 글이다. */
+  /** 말줄임 없이 오른쪽이 잘렸거나 위아래가 반쯤 가려진 글, 그리고 칸 밖으로 나가 잘린 단추·입력칸이다. */
   readonly cuts: readonly string[];
   /** 12px보다 작게 그려진 글이다. SVG 글자는 그림이 줄어든 만큼 작아진 크기로 잰다. */
   readonly small: readonly string[];
@@ -42,10 +42,13 @@ const SAME_PLACE = [
 /** 숨긴 것과 개발 서버의 표시는 화면이 아니다. */
 const NOT_SCREEN = '[hidden], [aria-hidden="true"], nextjs-portal, .tsqd-parent-container';
 
+/** 글이 다 보여도 네모가 잘리면 누르거나 적기 어려운 것들이다. */
+const CONTROLS = 'button, a, input, select, textarea';
+
 /** 지금 창에서 보이는 글을 모두 잰다. 움직임이 끝난 뒤에 부른다. */
 export function measureWindowFit(page: Page): Promise<WindowFit> {
   return page.evaluate(
-    ({ samePlace, notScreen }) => {
+    ({ samePlace, notScreen, controls }) => {
       const SMALLEST_TEXT = 12;
       /** 글 조각마다 같은 조상을 되풀이해 묻는다. 한 번 재는 동안 화면은 바뀌지 않으므로 기억해 둔다. */
       const remember = <Value>(read: (element: Element) => Value) => {
@@ -122,6 +125,38 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
           }
           return false;
         });
+      /** 단추·입력칸의 네모가 칸 밖으로 나갔는지다. 통째로 숨은 것도 누를 수 없으니 잘림이다. 글 사이의 링크는 네모가 없어 글로만 재고, 스크롤 자리 안은 내려서 볼 수 있다. */
+      const controlCut = (element: Element) => {
+        if (getComputedStyle(element).display === 'inline') return false;
+        const box = boxOf(element);
+        for (
+          let node = element.parentElement;
+          node && node !== document.body;
+          node = node.parentElement
+        ) {
+          const { overflowX, overflowY } = styleOf(node);
+          if (/auto|scroll/.test(overflowX + overflowY)) return false;
+          const frame = boxOf(node);
+          if (
+            /hidden|clip/.test(overflowX) &&
+            (box.left < frame.left - 1.5 || box.right > frame.right + 1.5)
+          )
+            return true;
+          if (
+            /hidden|clip/.test(overflowY) &&
+            (box.top < frame.top - 1.5 || box.bottom > frame.bottom + 1.5)
+          )
+            return true;
+        }
+        return false;
+      };
+      const nameOf = (element: Element) =>
+        (
+          element.getAttribute('aria-label') ??
+          (element.textContent || element.getAttribute('placeholder') || element.tagName)
+        )
+          .trim()
+          .slice(0, 24);
       /** SVG 글자는 그림 배율을 곱한 크기로 보인다. */
       const drawnSize = (element: Element) => {
         const size = Number.parseFloat(styleOf(element).fontSize);
@@ -179,7 +214,12 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
       return {
         overflowX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
         overlaps: unique(overlaps),
-        cuts: unique(texts.filter(({ box }) => box.cut).map(({ text }) => text)),
+        cuts: unique([
+          ...texts.filter(({ box }) => box.cut).map(({ text }) => text),
+          ...[...document.querySelectorAll(controls)]
+            .filter((element) => visible(element) && controlCut(element))
+            .map(nameOf)
+        ]),
         small: unique(
           texts
             .filter(({ size }) => size < SMALLEST_TEXT - 0.05)
@@ -187,7 +227,7 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
         )
       };
     },
-    { samePlace: SAME_PLACE, notScreen: NOT_SCREEN }
+    { samePlace: SAME_PLACE, notScreen: NOT_SCREEN, controls: CONTROLS }
   );
 }
 

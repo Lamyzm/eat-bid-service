@@ -7,7 +7,7 @@ import { StartForm } from './start-form';
 export function StartTile() {
   return (
     <BoardTile id='start' title='내 사업장' tone='blue'>
-      <TileActions place='middle'>
+      <TileActions layout='form'>
         <StartForm />
       </TileActions>
     </BoardTile>

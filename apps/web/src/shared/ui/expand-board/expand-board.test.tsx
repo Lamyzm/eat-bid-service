@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 import { act, render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 
 import { BoardCell, BoardColumn, BoardRow, BoardScreen } from './board-layout';
@@ -28,7 +28,7 @@ function Page({
 }: {
   readonly address: string;
   readonly broken?: ReactNode;
-  readonly startFull?: ReactNode;
+  readonly startFull?: ReactElement | null;
   readonly onAction?: () => void;
 }) {
   return (
@@ -60,7 +60,7 @@ function Page({
               <BoardCell
                 share={1}
                 tile={
-                  <BoardTile id='map' title='오늘 전국 개찰' tone='sky' full='지역 목록'>
+                  <BoardTile id='map' title='오늘 전국 개찰' tone='sky' full={<p>지역 목록</p>}>
                     {broken ?? <TileNumber unit='건'>85</TileNumber>}
                     <TileActions>
                       <button type='button' onClick={onAction}>
@@ -74,7 +74,7 @@ function Page({
                 share={1}
                 tile={
                   <BoardTile id='start' title='내 사업장' tone='blue' full={startFull}>
-                    <TileActions place='middle'>
+                    <TileActions layout='form'>
                       <input aria-label='사업자번호' />
                     </TileActions>
                   </BoardTile>

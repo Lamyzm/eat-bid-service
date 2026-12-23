@@ -550,9 +550,25 @@ test.describe('창 크기 검사 함수', () => {
     // 말줄임으로 통째로 숨은 줄은 바깥 칸의 끝에 걸쳐도 잘림이 아니다.
     await page.setContent(
       box(
-        '<div style="height:20px;margin-top:150px;overflow:hidden;line-height:20px">보이는 줄<br />숨은 줄<br />칸 끝에 걸친 줄</div>'
+        '<div style="height:50px;overflow:hidden"><p style="display:-webkit-box;margin:0;width:160px;line-height:20px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:1">한 줄만 보이고 나머지 두 줄은 말줄임으로 숨은 아주 긴 안내 글입니다</p></div>'
       )
     );
+    expect((await measureWindowFit(page)).cuts).toEqual([]);
+
+    // 글이 다 보여도 단추나 입력칸의 네모가 칸 밖으로 나가면 잘림이다. 스크롤 자리 안의 것은 내려서 볼 수 있다.
+    const frame = (overflow: string, inner: string) =>
+      box(`<div style="width:200px;height:60px;overflow:${overflow}">${inner}</div>`);
+    await page.setContent(
+      frame('hidden', '<button style="height:80px;padding:0 0 60px">아래가 잘린 단추</button>')
+    );
+    expect((await measureWindowFit(page)).cuts).toEqual(['아래가 잘린 단추']);
+    await page.setContent(
+      frame('hidden', '<button style="margin-top:100px">칸 밖의 단추</button>')
+    );
+    expect((await measureWindowFit(page)).cuts).toEqual(['칸 밖의 단추']);
+    await page.setContent(frame('hidden', '<input style="width:300px" placeholder="번호" />'));
+    expect((await measureWindowFit(page)).cuts).toEqual(['번호']);
+    await page.setContent(frame('auto', '<button style="margin-top:100px">아래의 단추</button>'));
     expect((await measureWindowFit(page)).cuts).toEqual([]);
 
     await page.setContent(

@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
@@ -54,8 +54,8 @@ export interface BoardTileProps {
   readonly tone: TileTone;
   /** 펼쳤을 때 자료 판을 넓히고 설명을 좁힌다(큰 그림·표처럼 자료가 주인공일 때). 설명은 숫자 하나에 두 줄까지다. */
   readonly wideSheet?: boolean;
-  /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. 펼쳐 볼 것이 없는 칸(번호 적기, 아직 값이 없는 칸)은 주지 않는다 — `+`가 사라지고 눌러도 커지지 않는다. */
-  readonly full?: ReactNode;
+  /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. 펼쳐 볼 것이 없는 칸(번호 적기, 아직 값이 없는 칸)은 주지 않는다 — `+`가 사라지고 눌러도 커지지 않는다. `조건 && <Full />`은 빈 칸을 펼치므로 형에서 막는다. */
+  readonly full?: ReactElement | null;
   /** 칸에 마우스를 올리거나 초점이 오면 부른다. 펼친 내용을 미리 받는 자리다. */
   readonly onIntent?: () => void;
   /** 기본 모습이다(`TileNumber`·`TileCaption`·`TileFigure`). */

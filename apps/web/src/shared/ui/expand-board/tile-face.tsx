@@ -86,18 +86,21 @@ export function TileList({ children }: { readonly children: ReactNode }) {
 
 /**
  * 칸 안에서 따로 누르거나 적는 것의 자리다(`넣을 공고 보기`, 사업자번호 입력). 칸 전체를 덮은 누름 자리보다 앞에 서므로 여기서 누르거나 Enter를 쳐도 칸은
- * 펼쳐지지 않는다. 칸 폴더가 z-index를 쓰는 대신 이 조각에 넣는다. `end`는 칸 아래 끝의 단추, `middle`은 칸 가운데에 폭을 다 쓰는 입력이다. 칸이 옆으로
- * 비키면 사라진다.
+ * 펼쳐지지 않는다. 칸 폴더가 z-index를 쓰는 대신 이 조각에 넣는다. `buttons`는 칸 아래 끝에 나란히 서는 단추, `form`은 폭을 다 쓰는 입력이다(큰 창은 칸
+ * 가운데, 휴대폰은 제목 바로 아래). 칸이 옆으로 비키면 사라진다.
+ *
+ * 단추의 바탕은 부르는 쪽이 준다. `Button`의 파랑은 파란 칸에 묻히므로 흰 단추(`bg-panel text-ink-1 hover:bg-press`)나 칸 글자색 단추
+ * (`bg-tile-ink text-tile-ground hover:bg-tile-ink/90`)를 쓴다.
  */
 export function TileActions({
-  place = 'end',
+  layout = 'buttons',
   children
 }: {
-  readonly place?: 'end' | 'middle';
+  readonly layout?: 'buttons' | 'form';
   readonly children: ReactNode;
 }) {
   return (
-    <div data-slot='tile-actions' data-place={place}>
+    <div data-slot='tile-actions' data-layout={layout}>
       {children}
     </div>
   );

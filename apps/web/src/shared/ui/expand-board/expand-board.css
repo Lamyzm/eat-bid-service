@@ -219,7 +219,7 @@
   [data-slot='tile-figure'] + [data-slot='tile-actions'] {
     margin-top: 0.75rem;
   }
-  [data-slot='tile-actions'][data-place='middle'] {
+  [data-slot='tile-actions'][data-layout='form'] {
     width: 100%;
     flex-direction: column;
     flex-wrap: nowrap;
@@ -460,7 +460,7 @@
       right: 0.75rem;
     }
     /* 휴대폰에서는 화면 키보드가 아래 절반을 덮으므로 적는 자리를 제목 바로 아래에 둔다. */
-    [data-slot='tile-actions'][data-place='middle'] {
+    [data-slot='tile-actions'][data-layout='form'] {
       margin-block: 0.5rem 0;
     }
     /* 설명 높이를 글에 맡기지 않고 정해 둔다. 그래야 받는 동안의 뼈대와 받은 내용의 자료 판이 같은 자리에 선다. */
