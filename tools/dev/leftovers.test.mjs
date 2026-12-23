@@ -26,6 +26,9 @@ describe("끝난 세션이 남긴 것 치우기", { skip: process.platform === "
   cpSync(path.join(source, "tools/agent-workflow/runtime.mjs"), path.join(root, "tools/agent-workflow/runtime.mjs"));
   cpSync(path.join(source, ".claude/hooks/session-end.mjs"), path.join(root, ".claude/hooks/session-end.mjs"));
   execFileSync("git", ["init", "--quiet", root]);
+  // 진짜 보드를 건드리지 않게, 받은 인자만 적는 가짜 명령으로 바꾼다.
+  const boardCall = path.join(root, "board-call.txt");
+  writeFileSync(path.join(root, "tools/agent-workflow/cli.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(boardCall)}, process.argv.slice(2).join(" "));`);
   writeFileSync(path.join(bin, "claude.cmd"), "@echo []\r\n");
   writeFileSync(path.join(bin, "claude"), "#!/bin/sh\necho '[]'\n");
   chmodSync(path.join(bin, "claude"), 0o755);
@@ -48,7 +51,7 @@ describe("끝난 세션이 남긴 것 치우기", { skip: process.platform === "
     rmSync(root, { recursive: true, force: true, maxRetries: 10 });
   });
 
-  test("목록 보기는 아무것도 끄지 않고, 종료 훅은 세션이 사라진 뒤에만 끄고 기록한다", async () => {
+  test("목록 보기는 아무것도 끄지 않고, 종료 훅은 카드 옮기기를 맡기고 세션이 사라진 뒤에만 끄고 기록한다", async () => {
     const session = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
     pids.push(session.pid);
     const env = environment({ CLAUDE_PID: String(session.pid) });
@@ -65,7 +68,8 @@ describe("끝난 세션이 남긴 것 치우기", { skip: process.platform === "
 
     session.kill("SIGKILL");
     const deadline = Date.now() + 30_000;
-    while ((processExists(server) || !existsSync(log)) && Date.now() < deadline) await pause(200);
+    while ((processExists(server) || !existsSync(log) || !existsSync(boardCall)) && Date.now() < deadline) await pause(200);
+    assert.equal(readFileSync(boardCall, "utf8"), "board-sync");
     assert.equal(processExists(server), false);
     assert.match(readFileSync(log, "utf8"), new RegExp(`껐습니다: PID ${server} .*fixture 서버, 띄운 세션이 끝남\\(PID ${session.pid}\\)`, "u"));
   });

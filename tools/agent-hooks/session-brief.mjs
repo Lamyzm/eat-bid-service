@@ -11,12 +11,11 @@ const MAX_LINES = 15;
 const UNKNOWN_STATE = '병합 가능 여부를 아직 모름';
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
-const BOARD_QUERY = `query($repositoryOwner:String!,$repositoryName:String!,$owner:String!,$board:Int!,$doing:String!,$review:String!,$stale:String!){
+const BOARD_QUERY = `query($repositoryOwner:String!,$repositoryName:String!,$owner:String!,$board:Int!,$doing:String!,$review:String!){
   repository(owner:$repositoryOwner,name:$repositoryName){id}
   user(login:$owner){projectV2(number:$board){
     doing:items(first:50,query:$doing){totalCount nodes{content{... on Issue{number title authorAssociation}}}}
     review:items(first:50,query:$review){totalCount nodes{content{... on Issue{number title authorAssociation}}}}
-    stale:items(first:1,query:$stale){totalCount}
   }}
 }`;
 const PULLS_QUERY = `query($repositoryOwner:String!,$repositoryName:String!){
@@ -27,13 +26,13 @@ const PULLS_QUERY = `query($repositoryOwner:String!,$repositoryName:String!){
 }`;
 
 export async function readBoard(options) {
-  const { doing, review, done } = BOARD.status;
+  const { doing, review } = BOARD.status;
   const data = await graphql(BOARD_QUERY, {
-    owner: BOARD.owner, board: BOARD.number, doing: `status:"${doing}"`, review: `status:"${review}"`, stale: `is:closed -status:"${done}"`
+    owner: BOARD.owner, board: BOARD.number, doing: `status:"${doing}"`, review: `status:"${review}"`
   }, options);
   const cards = ({ totalCount, nodes }) => ({ total: totalCount, issues: nodes.map(({ content }) => content).filter((content) => content?.number).sort((a, b) => b.number - a.number) });
-  const { doing: doingItems, review: reviewItems, stale } = data.user.projectV2;
-  return { doing: cards(doingItems), review: cards(reviewItems), stale: stale.totalCount };
+  const { doing: doingItems, review: reviewItems } = data.user.projectV2;
+  return { doing: cards(doingItems), review: cards(reviewItems) };
 }
 
 export async function readPullRequests(options) {
@@ -99,15 +98,26 @@ function serverLine(verdicts) {
   return `- 켜져 있는 서버: ${listed(names, 4)}`;
 }
 
+/** 닫힌 일의 카드를 옮긴 결과다. 마감에 걸려도 부른 요청은 뒤에서 끝날 수 있어 "실패"라고 하지 않는다. */
+function closedCardLines(closedCards) {
+  if (closedCards === null) return [`- 닫힌 일의 카드를 보드 '${BOARD.status.done}'으로 옮기는 일을 마치지 못했습니다(다시 하기: pnpm workflow:board-sync)`];
+  const line = (list, text) => (list.length > 0 ? [`- ${text(list.length)}: ${listed(list.map((number) => `#${number}`), 8)}`] : []);
+  return [
+    ...line(closedCards.moved, (count) => `닫힌 일의 카드 ${count}개를 보드 '${BOARD.status.done}'으로 옮겼습니다`),
+    ...line(closedCards.reopened, (count) => `다시 열렸는데 보드 '${BOARD.status.done}'에 있는 카드 ${count}개`)
+  ];
+}
+
 /**
- * 현황 글을 만든다. 읽지 못한 값(undefined·null)은 줄째 뺀다. 아무것도 읽지 못했으면 빈 글이다.
- * @param {{ branch?: string, board?: object, pullRequests?: object, lock?: string, processes?: object[] }} facts
+ * 현황 글을 만든다. 읽지 못한 값(undefined·null)은 줄째 뺀다. 아무것도 읽지 못했으면 빈 글이다. `closedCards`만은 null이면
+ * 옮기는 일을 마치지 못했다고 말한다 — 읽기가 아니라 하려던 일이라 조용히 빠지면 안 된다.
+ * @param {{ branch?: string, board?: object, closedCards?: { moved: number[], reopened: number[] } | null, pullRequests?: object, lock?: string, processes?: object[] }} facts
  */
-export function sessionBrief({ branch, board, pullRequests, lock, processes }) {
+export function sessionBrief({ branch, board, closedCards, pullRequests, lock, processes }) {
   const leftovers = (processes ?? []).filter(({ action }) => action === 'stop').length;
   const lines = [
     ...(board ? [cardLine(BOARD.status.doing, board.doing, 5), cardLine(BOARD.status.review, board.review, 3)] : []),
-    ...(board && board.stale > 0 ? [`- 닫혔는데 보드 '${BOARD.status.done}'이 아닌 카드 ${board.stale}개`] : []),
+    ...(closedCards === undefined ? [] : closedCardLines(closedCards)),
     ...(pullRequests ? pullLines(pullRequests, branch) : []),
     ...(lock ? [`- 무거운 명령: ${lock}`] : []),
     ...(processes && serverLine(processes) ? [serverLine(processes)] : []),

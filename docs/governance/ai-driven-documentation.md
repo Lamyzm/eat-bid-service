@@ -64,7 +64,7 @@ eatbid는 특정 AI 도구의 대화나 task list가 아니라 **공유 작업 �
   Claude 지침으로 자동 로드하지 않는다.
 - Claude auto memory와 session task는 개인 실행 보조물이다. 다른 machine·agent와 공유되는 결정
   기록으로 인용하지 않는다.
-- Claude session hook은 세션 시작 현황을 보여 주고 끝난 세션이 남긴 것을 치우는 일만 한다(ADR 0132). 세션 잠금이나 claim은
+- Claude session hook은 세션 시작 현황을 보여 주고, 끝난 세션이 남긴 것을 치우고, 닫힌 일의 보드 카드를 `끝`으로 옮긴다(ADR 0132). 세션 잠금이나 claim은
   두지 않는다(ADR 0073). hook은 공용 script를 부르기만 하고, hook 자체에 유일한 품질 규칙을 구현하지 않는다.
 - `.claude/skills`는 `.agents/skills`의 생성 projection이다. `pnpm agent:skills:write`로만 갱신하고
   `pnpm architecture:check`가 drift를 실패시킨다.

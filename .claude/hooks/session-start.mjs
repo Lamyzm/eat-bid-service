@@ -1,8 +1,9 @@
-// @module 책임: SessionStart 훅: 저장소 현황을 세션 문맥에 짧게 넣고, 끝난 세션이 남긴 프로세스·컨테이너 정리를 분리된 작업자에게 맡긴다(#1283).
+// @module 책임: SessionStart 훅: 저장소 현황을 세션 문맥에 짧게 넣고, 닫힌 일의 보드 카드를 `끝`으로 옮기고, 끝난 세션이 남긴 프로세스·컨테이너 정리를 분리된 작업자에게 맡긴다(#1283).
 // 읽을 것을 함께 부르고 마감이 지난 것은 뺀다. gh가 없거나 네트워크가 끊겨도 조용히 지나가며 세션 시작을 막지 않는다.
 // 글은 tools/agent-hooks/session-brief.mjs가, 정리 규칙은 tools/dev/leftovers.mjs가 소유한다.
 import { readFileSync } from 'node:fs';
 import { readBoard, readPullRequests, sessionBrief } from '../../tools/agent-hooks/session-brief.mjs';
+import { syncClosedCards } from '../../tools/agent-workflow/board.mjs';
 import { locateRepository, repositoryContext } from '../../tools/agent-workflow/runtime.mjs';
 import { createOwnerProbe, describeOwner, heavyLockPath, readHeavyLock } from '../../tools/dev/heavy-lock.mjs';
 import { startSweepWorker, surveyProcesses } from '../../tools/dev/leftovers.mjs';
@@ -24,8 +25,9 @@ const inTime = (promise) => Promise.race([
   promise.catch(() => undefined),
   new Promise((resolve) => setTimeout(resolve, DEADLINE_MS, undefined))
 ]);
-const [board, pullRequests, survey] = await Promise.all([
+const [board, closedCards, pullRequests, survey] = await Promise.all([
   inTime(readBoard({ cwd, timeout: DEADLINE_MS })),
+  inTime(syncClosedCards({ cwd, timeout: DEADLINE_MS })),
   inTime(readPullRequests({ cwd, timeout: DEADLINE_MS })),
   inTime(surveyProcesses({ timeout: DEADLINE_MS }))
 ]);
@@ -34,7 +36,8 @@ const lock = readHeavyLock(heavyLockPath(commonDirectory));
 const startedAt = new Map((survey?.rows ?? []).map((row) => [row.pid, row.startedAt]));
 const lockAlive = lock.state === 'held' && createOwnerProbe({ startedAt: (pid) => startedAt.get(pid) ?? null })(lock.owner);
 const brief = sessionBrief({
-  branch: repositoryContext(cwd).branch, board, pullRequests, processes: survey?.verdicts, lock: lockAlive ? describeOwner(lock.owner) : undefined
+  branch: repositoryContext(cwd).branch, board, closedCards: closedCards ?? null, pullRequests, processes: survey?.verdicts,
+  lock: lockAlive ? describeOwner(lock.owner) : undefined
 });
 try {
   startSweepWorker();

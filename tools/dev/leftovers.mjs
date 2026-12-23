@@ -4,7 +4,7 @@
  *
  * 기본은 목록만 보여 준다. 세션 시작·종료 hook만 `--apply`로 부른다. 무엇을 껐는지는 나중에 물을 수 있게 기록으로 남긴다.
  */
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 import { locateRepository } from "../agent-workflow/runtime.mjs";
+import { runDetached } from "./detached.mjs";
 import { processExists, readProcessTable } from "./process-table.mjs";
 import { normalizePath, reapAbandonedDevContainers, reapAbandonedTestContainers, registeredWorktrees } from "./reap.mjs";
 import { judgeSessionProcesses, stopOrder, stopProcesses } from "./session-processes.mjs";
@@ -90,13 +91,10 @@ async function waitForExit(pid) {
 
 /**
  * 정리를 분리된 프로세스에 맡기고 바로 돌아온다. SessionEnd hook에 주어지는 시간은 1.5초뿐이고, 끝나는 세션의 프로세스가
- * 사라진 뒤에야 주인이 죽었다고 말할 수 있다. 작업 폴더를 worktree로 두면 그 폴더를 지우지 못하게 붙들므로 메인 checkout에서 돈다.
+ * 사라진 뒤에야 주인이 죽었다고 말할 수 있다.
  */
 export function startSweepWorker({ afterExit } = {}) {
-  const { CLAUDE_PID: _owner, ...env } = process.env;
-  const args = [fileURLToPath(import.meta.url), "--from-hook", "--apply", ...(afterExit ? ["--after-exit", String(afterExit)] : [])];
-  const cwd = path.dirname(locateRepository(repoRoot).commonDirectory);
-  spawn(process.execPath, args, { cwd, env, detached: true, stdio: "ignore", windowsHide: true }).unref();
+  runDetached("tools/dev/leftovers.mjs", ["--from-hook", "--apply", ...(afterExit ? ["--after-exit", String(afterExit)] : [])]);
 }
 
 const describeRow = (row) => `PID ${row.pid} ${row.name} ${(row.commandLine ?? "").replace(/\s+/gu, " ").slice(0, 110)}`;

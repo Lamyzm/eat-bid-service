@@ -69,7 +69,8 @@ description: Eatbid 작업을 Claude 또는 다른 AI에 위임하거나, 구현
    서버·dataplane 운영 코드를 바꿨으면 `eatbid-vertical-slice` "서버 구조 리뷰"의 여섯 칸을 보고, 답을 `## 서버 구조 리뷰` 절에 적는다(#1255).
 6. 인계는 commit·변경 경로·검사 결과·증거 위치·잔여 차이·결정 필요 사항만 간결히 제출한다.
    인계는 해당 issue의 댓글로 남긴다. `pnpm workflow:pr`은 PR을 열고 issue의 보드 카드를 `리뷰`로 옮긴다. 옮기지 못하면
-   경고에 적힌 카드를 손으로 옮긴다. 총괄이 먼저 봐야 하는 PR은 `--no-auto-merge`를 붙인다.
+   경고에 적힌 카드를 손으로 옮긴다. 닫힌 일의 카드는 세션이 시작하고 끝날 때 hook이 `끝`으로 옮긴다. 바로 옮기려면
+   `pnpm workflow:board-sync`를 부른다. 총괄이 먼저 봐야 하는 PR은 `--no-auto-merge`를 붙인다.
 
 ## 총괄: 다른 AI의 완료 문장을 검증하기
 
