@@ -1,10 +1,11 @@
 /**
  * @module 책임: 랜딩 "바뀌는 아침" — 위젯이 차례로 뜨고 낱말이 바뀐 뒤, 식판 카드가 화면 가득 커지며 이용 신청 글이 서는 칸이다(확정 시안 L1 ⑧). 사진 자리(A1·D1·F1·A2)는 에셋이 생길 때까지 그라데이션만 둔다.
  */
-import Link from 'next/link';
+import { LandingEntryLink } from '@/app/(landing)/_components/landing-entry-link';
+import type { LandingVisitor } from '@/app/(landing)/_utils/landing-entry';
 import { cssVars } from '@/shared/lib/css-vars';
 
-export function DailySection() {
+export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) {
   return (
     <section className='daily' data-rail='7' data-z=''>
       <div className='pin'>
@@ -235,9 +236,7 @@ export function DailySection() {
             AI 추천 값으로 넣어 보세요
           </h2>
           <p>신청하면 담당자가 확인한 뒤 이용권을 드려요.</p>
-          <Link className='btn p' href='/login'>
-            이용 신청하기
-          </Link>
+          <LandingEntryLink visitor={visitor} className='btn p' />
         </div>
       </div>
     </section>

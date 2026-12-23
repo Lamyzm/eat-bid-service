@@ -2,16 +2,17 @@
 import type { Route } from 'next';
 
 import { buildAuctionRoute } from '@/routing/auction';
+import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
 
 /** 돌아갈 곳이 정해지지 않았거나 값이 안전하지 않을 때의 기본 진입 경로다. */
-export const DEFAULT_RETURN_PATH = '/today';
+export const DEFAULT_RETURN_PATH = DASHBOARD_HOME_PATH;
 
 /**
  * Next redirect가 받는 값은 존재하는 route여야 하므로 복귀 대상을 실제 화면 목록으로 좁힌다. provider에
  * 넘기는 `callbackURL`은 브라우저 탐색이라 검증된 상대 경로 전체를 그대로 쓴다. 두 경계의 요구가 달라서
  * 함수도 둘이다.
  */
-const REDIRECT_TARGETS = ['/', '/today', '/work', '/account'] as const;
+const REDIRECT_TARGETS = [DASHBOARD_HOME_PATH, '/today', '/work', '/account'] as const;
 
 /**
  * 공고 상세는 이 앱에서 가장 흔한 복귀 지점이라 목록에 적을 수 없는 동적 route를 하나 더 받는다.
@@ -43,6 +44,7 @@ const PARAGRAPH_SEPARATOR_CODE_POINT = 0x2029;
 // 인코딩된 구분자와 이중 인코딩은 검사를 통과한 뒤 경로 의미가 한 번 더 바뀌는 경로다.
 const ENCODED_SEPARATOR = /%(?:2f|5c|25|00)/i;
 const VALIDATION_BASE = 'http://return.invalid';
+const LANDING_PATH = '/';
 
 /**
  * 제어문자·공백·역슬래시와 줄 구분자는 브라우저와 서버가 서로 다르게 읽는 지점이고, 그 차이가 열린
@@ -62,6 +64,9 @@ function hasUnsafeCharacter(value: string): boolean {
  * 같은 앱의 절대 경로만 통과시킨다. `//`와 `/\`는 브라우저가 authority로 읽어 다른 origin으로 보내므로
  * 앞의 `/` 하나만 보고 판정하면 열린 리디렉션이 열린다(ADR 0032 §6). 이 parameter에는 사용자 데이터나
  * 비밀 값을 담지 않는다.
+ *
+ * 랜딩(`/`)은 같은 앱이어도 돌아갈 곳이 아니다. 로그인하지 않아도 열리므로 게이트가 보던 화면으로 실어 보내지 않고, 돌려보내면
+ * 로그인을 마친 사람이 대시보드 대신 소개 글을 본다(#1269).
  */
 export function isSameAppReturnPath(value: unknown): value is string {
   if (typeof value !== 'string') return false;
@@ -70,7 +75,8 @@ export function isSameAppReturnPath(value: unknown): value is string {
   if (value.startsWith('//') || value.startsWith('/\\')) return false;
   if (hasUnsafeCharacter(value) || ENCODED_SEPARATOR.test(value)) return false;
   try {
-    return new URL(value, VALIDATION_BASE).origin === VALIDATION_BASE;
+    const url = new URL(value, VALIDATION_BASE);
+    return url.origin === VALIDATION_BASE && url.pathname !== LANDING_PATH;
   } catch {
     return false;
   }

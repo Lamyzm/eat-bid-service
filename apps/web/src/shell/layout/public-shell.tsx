@@ -50,7 +50,7 @@ export function PublicShell({
           data-slot='workspace-header-inner'
           className='flex h-full items-center gap-6 lg:gap-10'
         >
-          <BrandLink />
+          <BrandLink to='landing' />
           {headerExtra}
         </div>
       </header>
@@ -61,7 +61,7 @@ export function PublicShell({
       >
         {children}
       </main>
-      <SiteFooter note={footerNote} />
+      <SiteFooter note={footerNote} introLink={width !== 'landing'} />
     </div>
   );
 }

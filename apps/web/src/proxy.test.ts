@@ -70,8 +70,27 @@ describe('로그인 게이트 proxy', () => {
     expect(proxy(requestFor('/')).headers.get('x-robots-tag')).toBeNull();
   });
 
-  it('로그인한 사람이 랜딩에 오면 결과 화면으로 보낸다', () => {
-    expect(redirectTarget('/', { signedIn: true })).toBe('/today');
+  it('세션 쿠키가 있어도 루트를 다른 주소로 보내지 않고 `내 홈으로` 단추가 든 정적 랜딩으로 넘긴다', () => {
+    const response = proxy(requestFor('/?utm_source=naver', { signedIn: true }));
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('x-middleware-rewrite')).toBe(
+      `${ORIGIN}/landing-signed-in?utm_source=naver`
+    );
+    // 쿠키가 없는 요청은 넘기지 않고 `/`의 정적 화면을 그대로 쓴다.
+    expect(proxy(requestFor('/')).headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('두 랜딩 모두 `/`로 열리므로 색인 거부를 붙이지 않는다', () => {
+    expect(proxy(requestFor('/', { signedIn: true })).headers.get('x-robots-tag')).toBeNull();
+  });
+
+  it('안에서만 쓰는 랜딩 주소를 직접 열면 루트로 보내고 색인 거부를 붙인다', () => {
+    for (const signedIn of [true, false]) {
+      expect(redirectTarget('/landing-signed-in', { signedIn })).toBe('/');
+      expect(
+        proxy(requestFor('/landing-signed-in', { signedIn })).headers.get('x-robots-tag')
+      ).toBe('noindex, nofollow');
+    }
   });
 
   it('세션 쿠키가 있으면 업무 화면을 그대로 통과시킨다', () => {
