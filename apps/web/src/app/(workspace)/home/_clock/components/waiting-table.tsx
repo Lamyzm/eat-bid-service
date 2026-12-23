@@ -46,7 +46,7 @@ export function WaitingTable({
               <TableHead
                 key={businessId}
                 scope='col'
-                className='h-auto pb-2 align-bottom break-keep whitespace-normal first:pl-2 first:text-right @lg/table:min-w-24'
+                className='h-auto px-1.5 pb-2 align-bottom break-keep whitespace-normal first:pl-2 first:text-right @lg/table:min-w-24 @lg/table:px-cell'
               >
                 {nameOf(businessId)}
               </TableHead>
@@ -73,7 +73,7 @@ export function WaitingTable({
                 className='h-auto w-full max-w-0 py-2.75 first:pl-2.5 short:py-2'
               >
                 <NoticeName auctionId={notice.auctionId} organization={notice.organization} />
-                <span className='block truncate text-label font-medium text-ink-3'>
+                <span className='block text-label font-medium whitespace-normal text-ink-3 @lg/table:truncate'>
                   {waitingDetail(notice)}
                 </span>
               </TableHead>
@@ -82,7 +82,7 @@ export function WaitingTable({
                 return (
                   <TableCell
                     key={businessId}
-                    className='h-auto text-control font-bold text-brand-strong sm:text-subhead'
+                    className='h-auto px-1.5 text-control font-bold text-brand-strong @lg/table:px-cell @lg/table:text-subhead'
                   >
                     {rate === null ? (
                       <span className='font-normal text-ink-3'>–</span>

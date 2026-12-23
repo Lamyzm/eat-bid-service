@@ -43,7 +43,8 @@ export function OpeningList({
       title={head.title}
       description={head.note === null ? undefined : <NoteText note={head.note} asOf={asOf} />}
     >
-      <div ref={ref}>
+      {/* 다음 개찰이 하루의 마지막이어도 목록이 줄의 시작에서 멈추도록 한 줄 높이를 남긴다. */}
+      <div ref={ref} className='pb-28'>
         {opened.map((group) => (
           <TimeSection key={group.time} group={group} pointed={group.time === pointed}>
             <ul>

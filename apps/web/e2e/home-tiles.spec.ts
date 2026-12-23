@@ -42,6 +42,18 @@ const calendarDay = (page: Page, day: string) =>
 const openingHours = (page: Page, hour?: number) =>
   sheet(page).locator(hour === undefined ? '[data-opening-hour]' : `[data-opening-hour="${hour}"]`);
 
+/** 자료 판의 위 끝에 걸려 학교 이름이 보이지 않는 결과 줄의 수다. */
+const rowsCutAtTop = (page: Page) =>
+  sheet(page)
+    .locator('[data-slot="tile-sheet-scroll"]')
+    .evaluate((view) => {
+      const edge = view.getBoundingClientRect().top;
+      return [...view.querySelectorAll('[data-slot="collapsible"]')].filter((row) => {
+        const { top, bottom } = row.getBoundingClientRect();
+        return top < edge - 2 && bottom > edge + 2;
+      }).length;
+    });
+
 /** 새 결과인 공고 옆의 점이다. 읽기 도구에는 `새 결과`로 읽힌다. */
 const newMarks = (page: Page) => sheet(page).getByText('새 결과', { exact: true });
 
@@ -215,6 +227,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       expect(times).toEqual(times.toSorted());
       expect(heads.reduce((sum, [, count]) => sum + Number(count), 0)).toBe(total);
       await expect(openingHours(page, nextHour)).toBeInViewport({ ratio: 1 });
+      expect(await rowsCutAtTop(page)).toBe(0);
     });
   }
 
@@ -260,6 +273,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     );
     await expect(openingHours(page, 11)).toHaveCount(2);
     await expect(openingHours(page, 11).last()).toBeInViewport({ ratio: 1 });
+    expect(await rowsCutAtTop(page)).toBe(0);
   });
 
   test('이번 달 칸에서 지난달로 넘기고 하루를 누르면 그날 공고가 달력의 건수만큼 나온다', async ({
@@ -320,6 +334,29 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       'href',
       `/auctions/${notice.auctionId}`
     );
+  });
+
+  test('판 아래쪽 줄을 펴면 편 내용이 다 보이게 올라오고, 한 곳만 넣은 공고는 표 없이 eatbid 값만 더한다', async ({
+    page
+  }) => {
+    const notice = sourceOf(10).findLast(
+      ({ day, stage, bids }) =>
+        day === '2026-12-22' && stage === 'awarded' && bids.length === 1 && bids[0]?.values.k2
+    )!;
+    await openHome(page, { account: '10-quiet', search: '?open=results' });
+    await calendarDay(page, notice.day).click();
+    await homeReady(page);
+    const line = sheet(page)
+      .getByRole('listitem')
+      .filter({ has: page.locator(`[data-tip$=" ${percent(notice.bids[0]!.rate)}"]`) });
+    // 줄의 아래 끝이 판의 아래 끝에 걸리게 둔 채 편다.
+    await line.evaluate((node) => node.scrollIntoView({ block: 'end' }));
+    await line.getByRole('button').click();
+    await expect(line).toContainText(
+      new RegExp(`eatbid 값 ${percent(notice.bids[0]!.values.k2!).slice(0, -2)}\\d%`)
+    );
+    await expect(line.getByRole('table')).toHaveCount(0);
+    await expect(line).toBeInViewport({ ratio: 1 });
   });
 
   test('놓쳤지만 칸에서 공고를 누르면 값 자가 그 공고로 바뀌고, 아래 방향키로 다음 공고로 간다', async ({

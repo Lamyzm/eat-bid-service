@@ -21,7 +21,6 @@ export function WaitingList({
 }) {
   return (
     <>
-      <p className='px-2.5 pt-3.5 text-table font-bold text-brand-strong'>내가 넣은 값</p>
       {groups.map((group) => (
         <TimeSection key={group.time} group={group} pointed={group.time === pointed}>
           <WaitingNotices notices={group.notices} />
@@ -49,7 +48,10 @@ function WaitingNotices({ notices }: { readonly notices: readonly WaitingNotice[
             <span className='truncate text-label text-ink-3'>{waitingDetail(notice)}</span>
           </div>
           {/* 공고마다 넣은 사업장이 달라도 이름과 값이 같은 열에 서서 값끼리 위아래로 견준다. */}
-          <ul className='mt-1 grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-6 @2xl:mt-0 @4xl:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] @4xl:gap-x-10'>
+          <ul
+            aria-label='내가 넣은 값'
+            className='mt-1 grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-6 @2xl:mt-0 @4xl:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] @4xl:gap-x-10'
+          >
             {notice.bids.map(({ businessId, rate }) => (
               <li key={businessId} className='flex items-baseline justify-between gap-2'>
                 <span className='truncate text-label text-ink-2'>{nameOf(businessId)}</span>

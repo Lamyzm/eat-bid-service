@@ -12,15 +12,25 @@ interface HourScroll {
   readonly scrollToHour: (hour: number) => void;
 }
 
-/** 고른 묶음과 판 위·아래 사이의 거리다. 판을 스크롤하는 데만 쓰고 배치는 바꾸지 않는다. 표 안의 묶음은 위에 붙은 열 머리에 가리지 않게 그만큼 덜 올린다. */
-function distances(list: HTMLDivElement | null, group: string) {
-  const scroller = list?.closest('[data-slot=tile-sheet-scroll]');
-  const target = list?.querySelector(group);
-  if (!scroller || !target) return null;
+/** 목록이 멈출 수 있는 자리다. 개찰 시각의 머리와 결과 줄의 시작이다. */
+const STARTS = '[data-opening-time], [data-slot=collapsible]';
+
+/** 묶음이나 줄과 판 위·아래 사이의 거리다. 판을 스크롤하는 데만 쓰고 배치는 바꾸지 않는다. 표 안의 묶음은 위에 붙은 열 머리에 가리지 않게 그만큼 덜 올린다. */
+function distances(scroller: Element, target: Element) {
   const view = scroller.getBoundingClientRect();
   const box = target.getBoundingClientRect();
   const columnHead = target.closest('table')?.tHead?.getBoundingClientRect().height ?? 0;
-  return { scroller, top: box.top - view.top - columnHead, bottom: box.bottom - view.bottom };
+  return { top: box.top - view.top - columnHead, bottom: box.bottom - view.bottom };
+}
+
+/** 다음 개찰의 묶음이 다 보이게 내릴 거리다. 줄 중간에서 멈추면 학교 이름 없이 값만 보이므로 그 아래 첫 줄의 시작까지 더 내린다. */
+function distanceToShow(list: HTMLDivElement, scroller: Element, group: Element): number {
+  const { top, bottom } = distances(scroller, group);
+  const needed = Math.min(top, bottom);
+  if (needed <= 0) return 0;
+  const starts = [...list.querySelectorAll(STARTS)].map((each) => distances(scroller, each).top);
+  // 자리는 소수점으로 나와 같은 자리도 1px 안에서 어긋난다.
+  return starts.find((start) => start > needed - 1) ?? needed;
 }
 
 export function useHourScroll({
@@ -34,9 +44,11 @@ export function useHourScroll({
 }): HourScroll {
   const list = useRef<HTMLDivElement>(null);
   const showNext = useEffectEvent(() => {
-    list.current?.closest('[data-slot=tile-sheet-scroll]')?.scrollTo({ top: 0 });
-    const place = distances(list.current, `[data-opening-time="${nextTime}"]`);
-    place?.scroller.scrollBy({ top: Math.max(0, Math.min(place.top, place.bottom)) });
+    const scroller = list.current?.closest('[data-slot=tile-sheet-scroll]');
+    scroller?.scrollTo({ top: 0 });
+    const next = list.current?.querySelector(`[data-opening-time="${nextTime}"]`);
+    if (list.current && scroller && next)
+      scroller.scrollBy({ top: distanceToShow(list.current, scroller, next) });
   });
 
   useLayoutEffect(() => showNext(), [day]);
@@ -44,12 +56,12 @@ export function useHourScroll({
   return {
     list,
     scrollToHour: (hour) => {
-      const place = distances(list.current, `[data-opening-hour="${hour}"]`);
+      const scroller = list.current?.closest('[data-slot=tile-sheet-scroll]');
+      const group = list.current?.querySelector(`[data-opening-hour="${hour}"]`);
+      if (!scroller || !group) return;
       // 앞의 이동이 끝나지 않았어도 지금 자리에서 다시 잰 값이라 고른 시간대에 정확히 선다.
-      place?.scroller.scrollTo({
-        top: place.scroller.scrollTop + place.top,
-        behavior: 'smooth'
-      });
+      const { top } = distances(scroller, group);
+      scroller.scrollTo({ top: scroller.scrollTop + top, behavior: 'smooth' });
     }
   };
 }
