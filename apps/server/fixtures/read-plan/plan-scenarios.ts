@@ -63,6 +63,7 @@ import {
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
+import { DrizzleSupplierPartyLabelReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-supplier-party-label-reader";
 import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
@@ -224,6 +225,22 @@ export const planScenarios: readonly PlanScenario[] = [
       openedBefore: samples.anchor.add({ hours: 24 }),
       supplierPartyIds: [samples.supplierPartyId],
     })),
+  },
+  {
+    reader: procurement("drizzle-result-period-reader.ts"),
+    name: "낙찰 업체 순위 — 12달 낙찰 업체 후보",
+    // 홈 `낙찰 1위 업체`가 읽는 창이다. 결정 없는 회차만 명단을 한 번 더 찾는 낙찰 업체 후보 lateral을 함께 잰다(#1242).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleResultPeriodReader().findRosterResultFacts(snapshot, {
+      ...windowBefore(samples, 365),
+      supplierPartyIds: [samples.supplierPartyId],
+      withWinner: true,
+    })),
+  },
+  {
+    reader: procurement("drizzle-supplier-party-label-reader.ts"),
+    name: "낙찰 업체 순위 — 업체 이름",
+    // 순위가 보일 업체의 이름만 읽는다. 표본 업체 하나로 업체 이름 SQL(가장 나중 관측 라벨)을 잰다(#1242).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleSupplierPartyLabelReader().findLabels(snapshot, [samples.supplierPartyId])),
   },
   {
     reader: procurement("drizzle-my-home-reader.ts"),
