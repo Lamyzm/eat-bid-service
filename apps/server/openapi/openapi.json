@@ -12621,6 +12621,10 @@
           {
             "additionalProperties": false,
             "properties": {
+              "belowFloor": {
+                "nullable": true,
+                "type": "boolean"
+              },
               "inSample": {
                 "type": "boolean"
               },
@@ -12635,6 +12639,10 @@
                   "value"
                 ],
                 "type": "string"
+              },
+              "won": {
+                "nullable": true,
+                "type": "boolean"
               }
             },
             "required": [
@@ -15265,6 +15273,170 @@
           "fromMonth",
           "throughMonth",
           "figures"
+        ],
+        "type": "object"
+      },
+      "MyValueMethodWinsV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "calculationVersion": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              "replayBuild": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "buildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "computedAt": {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "computedAt"
+                ],
+                "type": "object"
+              },
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "asOf",
+              "calculationVersion",
+              "roundSummaryBuildId",
+              "replayBuild"
+            ],
+            "type": "object"
+          },
+          "fromMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/ValueMethodRow"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "missed": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ValueMethodMissed"
+              }
+            ]
+          },
+          "throughMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          }
+        },
+        "required": [
+          "fromMonth",
+          "throughMonth",
+          "methods",
+          "basis"
+        ],
+        "type": "object"
+      },
+      "MyWinnerRankingV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "awarded": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "basis": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "calculationVersion": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "asOf",
+              "calculationVersion",
+              "roundSummaryBuildId"
+            ],
+            "type": "object"
+          },
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/WinnerRankingBusiness"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "cumulative": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WinnerRankingCumulative"
+              }
+            ]
+          },
+          "entered": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "fromMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "throughMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/WinnerRank"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "winner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WinnerRankingWinner"
+              }
+            ]
+          },
+          "winnerCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "fromMonth",
+          "throughMonth",
+          "entered",
+          "awarded",
+          "winnerCount",
+          "top",
+          "businesses",
+          "basis"
         ],
         "type": "object"
       },
@@ -20919,6 +21091,255 @@
         ],
         "type": "object"
       },
+      "ValueMethod": {
+        "enum": [
+          "selected",
+          "k2",
+          "b0",
+          "v6"
+        ],
+        "type": "string"
+      },
+      "ValueMethodFigures": {
+        "additionalProperties": false,
+        "properties": {
+          "compared": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "missed": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "replayAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "replayAmountMissed": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "replayWon": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "replayWonMissed": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "won": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "wonAmount": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": [
+          "compared",
+          "won",
+          "wonAmount",
+          "replayWon",
+          "replayAmount",
+          "missed",
+          "replayWonMissed",
+          "replayAmountMissed"
+        ],
+        "type": "object"
+      },
+      "ValueMethodMissed": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/ValueMethod"
+          },
+          "nextCursor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValueMethodMissedAuction"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "method",
+          "total",
+          "rows",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "ValueMethodMissedAuction": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "baseAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "bidderCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "floor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
+          },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "methodValue": {
+            "$ref": "#/components/schemas/AuctionLedgerValue"
+          },
+          "mine": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "businessId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "result": {
+                  "$ref": "#/components/schemas/MyAuctionLedgerResult"
+                },
+                "value": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/AuctionLedgerValue"
+                    }
+                  ],
+                  "nullable": true
+                }
+              },
+              "required": [
+                "businessId",
+                "value",
+                "result"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 200,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "winner": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "name": {
+                "maxLength": 512,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "supplierPartyId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "supplierPartyId",
+              "name"
+            ],
+            "type": "object"
+          },
+          "winning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "auctionId",
+          "openedAt",
+          "organization",
+          "itemLabel",
+          "bidderCount",
+          "baseAmount",
+          "floor",
+          "methodValue",
+          "winning",
+          "winner",
+          "mine"
+        ],
+        "type": "object"
+      },
+      "ValueMethodRow": {
+        "additionalProperties": false,
+        "properties": {
+          "figures": {
+            "$ref": "#/components/schemas/ValueMethodFigures"
+          },
+          "method": {
+            "$ref": "#/components/schemas/ValueMethod"
+          },
+          "months": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "figures": {
+                  "$ref": "#/components/schemas/ValueMethodFigures"
+                },
+                "month": {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              },
+              "required": [
+                "month",
+                "figures"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "type": "array"
+          }
+        },
+        "required": [
+          "method",
+          "figures",
+          "months"
+        ],
+        "type": "object"
+      },
       "ValueModelId": {
         "pattern": "^[a-z0-9]{1,16}$",
         "type": "string"
@@ -21030,6 +21451,303 @@
           "latitude",
           "longitude",
           "crs"
+        ],
+        "type": "object"
+      },
+      "WinnerRank": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "businessId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "name": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "rank": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "rank",
+          "supplierPartyId",
+          "name",
+          "auctionCount",
+          "businessId"
+        ],
+        "type": "object"
+      },
+      "WinnerRankingAuction": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "bidderCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "floor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
+          },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "mine": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "businessId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "result": {
+                  "$ref": "#/components/schemas/MyAuctionLedgerResult"
+                },
+                "value": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/AuctionLedgerValue"
+                    }
+                  ],
+                  "nullable": true
+                }
+              },
+              "required": [
+                "businessId",
+                "value",
+                "result"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 200,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "winning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "auctionId",
+          "openedAt",
+          "organization",
+          "itemLabel",
+          "bidderCount",
+          "floor",
+          "winning",
+          "mine"
+        ],
+        "type": "object"
+      },
+      "WinnerRankingBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "rank": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "businessId",
+          "linked",
+          "rank",
+          "auctionCount"
+        ],
+        "type": "object"
+      },
+      "WinnerRankingCumulative": {
+        "additionalProperties": false,
+        "properties": {
+          "months": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "month": {
+                  "$ref": "#/components/schemas/KstMonthText"
+                },
+                "top": {
+                  "items": {
+                    "$ref": "#/components/schemas/WinnerRank"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "month",
+                "top"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "counts": {
+                  "items": {
+                    "$ref": "#/components/schemas/NonNegativeCount"
+                  },
+                  "maxItems": 24,
+                  "type": "array"
+                },
+                "name": {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ranks": {
+                  "items": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "maxItems": 24,
+                  "type": "array"
+                },
+                "supplierPartyId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              },
+              "required": [
+                "supplierPartyId",
+                "name",
+                "counts",
+                "ranks"
+              ],
+              "type": "object"
+            },
+            "maxItems": 290,
+            "type": "array"
+          }
+        },
+        "required": [
+          "months",
+          "series"
+        ],
+        "type": "object"
+      },
+      "WinnerRankingWinner": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "auctions": {
+            "items": {
+              "$ref": "#/components/schemas/WinnerRankingAuction"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "medianAboveFloor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PercentagePointDifference"
+              }
+            ],
+            "nullable": true
+          },
+          "medianCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "name": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "rank": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "total": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "name",
+          "rank",
+          "auctionCount",
+          "total",
+          "medianAboveFloor",
+          "medianCount",
+          "auctions"
         ],
         "type": "object"
       },
@@ -25322,6 +26040,17 @@
           },
           {
             "in": "query",
+            "name": "day",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstDateText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
             "name": "result",
             "schema": {
               "allOf": [
@@ -25369,11 +26098,12 @@
                   "before-opening",
                   "before-pass",
                   "opening-day",
-                  "replay"
+                  "replay",
+                  "winner-party"
                 ],
                 "type": "string"
               },
-              "maxItems": 4,
+              "maxItems": 5,
               "minItems": 1,
               "type": "array"
             }
@@ -25588,6 +26318,21 @@
                 "$ref": "#/components/schemas/ValueModelId"
               },
               "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "replay-outcome"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
               "minItems": 1,
               "type": "array"
             }
@@ -29022,6 +29767,268 @@
           }
         },
         "summary": "내 결과를 주어진 발행 시각까지 확인했다고 남긴다. 커서는 workspace의 사람마다 하나이고 뒤로 가지 않으며 서버 시각보다 늦은 값은 서버 시각으로 자른다. 저장된 커서를 돌려준다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/value-method-wins": {
+      "get": {
+        "operationId": "getMyValueMethodWins",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromMonth",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "throughMonth",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "missedMethod",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ValueMethod"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyValueMethodWinsV1Response"
+                }
+              }
+            },
+            "description": "값 방식 집계 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음(시간순이 아닌 구간, 기록 첫 달보다 앞에서 끝나는 구간, 방식 없는 쪽 키, 사라진 쪽 키 포함)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 고른 사업장들이 고른 달 구간(기본은 이번 달까지 12달)에 넣은 공고를 값 방식마다 견준 공고·낙찰·놓친 공고 중 낙찰·금액으로 센다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/winner-ranking": {
+      "get": {
+        "operationId": "getMyWinnerRanking",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromMonth",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "throughMonth",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "cumulative"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "winnerId",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyWinnerRankingV1Response"
+                }
+              }
+            },
+            "description": "낙찰 업체 순위 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음(시간순이 아니거나 기록 첫 달보다 앞에서 끝나는 달 구간 포함)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 고른 사업장들이 고른 달 구간(기본은 이번 달까지 12달)에 넣은 공고를 낙찰 업체마다 공고 단위로 세어 순위를 낸다.",
         "tags": [
           "내 계정과 조건"
         ]

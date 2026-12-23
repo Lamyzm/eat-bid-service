@@ -9,8 +9,15 @@ import type { TransactionHandle } from "../../../platform/database/unit-of-work"
 import type { AuctionLedgerFactRecord, AuctionLedgerWindow } from "./auction-ledger-reader";
 import type { LedgerResultFacts } from "./auction-ledger-row";
 
-/** 회차 하나 × 업체 하나의 결과 판정 재료다. 판정은 장부 줄과 같은 `ledgerResultOf`가 한다. */
-export type LedgerResultFactRecord = LedgerResultFacts & Pick<AuctionLedgerFactRecord, "auctionAttemptId" | "openedAt">;
+/**
+ * 회차 하나 × 업체 하나의 결과 판정 재료다. 판정은 장부 줄과 같은 `ledgerResultOf`가 한다.
+ *
+ * `winnerPartyId`는 `withWinner`로 부를 때만 싣는 낙찰 업체 후보다 — 장부의 `winnerParty`와 같은 규칙(관측된 결정, 없으면 하한 위 최저가 한
+ * 업체일 때)이고 이름은 읽지 않는다. 결과가 낙찰일 때만 낙찰 업체로 쓰는 일은 부르는 쪽이 한다(`roundWinnerOf`).
+ */
+export type LedgerResultFactRecord = LedgerResultFacts & Pick<AuctionLedgerFactRecord, "auctionAttemptId" | "openedAt"> & {
+  readonly winnerPartyId?: bigint | null;
+};
 
 export interface ResultPeriodReader {
   /**
@@ -19,5 +26,7 @@ export interface ResultPeriodReader {
    */
   findRosterResultFacts(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly supplierPartyIds: readonly bigint[];
+    /** 참이면 낙찰 업체 후보를 함께 읽는다. 결정이 없는 회차의 명단을 한 번 더 찾으므로 낙찰 업체 순위만 켠다. */
+    readonly withWinner?: boolean;
   }): Promise<readonly LedgerResultFactRecord[]>;
 }

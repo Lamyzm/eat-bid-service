@@ -25,6 +25,7 @@ type FactRow = Readonly<{
   auction_attempt_id: string | bigint | null;
   opened_at: PostgresTimestamp;
   base_amount: string | null;
+  planned_amount: string | null;
   currency: string | null;
   floor_rate: string | null;
 }>;
@@ -37,7 +38,9 @@ export function replayAuctionFactsQuery(auctionAttemptIds: readonly bigint[]): S
   return sql`
       select active.build_id::text as round_summary_build_id,
              summary.auction_attempt_id::text as auction_attempt_id, summary.opened_at,
-             summary.base_amount::text as base_amount, summary.currency, summary.floor_rate::text as floor_rate
+             summary.base_amount::text as base_amount, summary.currency, summary.floor_rate::text as floor_rate,
+             -- 예정가격 0은 eaT가 추첨 전·유찰 회차에 보내는 값이라 금액이 아니다(domain-and-data). 모름으로 읽는다.
+             nullif(summary.planned_amount, 0)::text as planned_amount
         from (select ${activeMartBuildId(ORG_ROUND_SUMMARY)} as build_id) active
         left join mart.org_round_summary summary
           on summary.build_id = active.build_id
@@ -54,6 +57,7 @@ function roundOf(row: FactRow): ReplayAuctionFactRecord | null {
     openedAt: postgresInstant(row.opened_at),
     floorRate: bidRateValue(row.floor_rate),
     baseAmount: moneyValue(row.base_amount, row.currency, true),
+    plannedAmount: moneyValue(row.planned_amount, row.currency, false),
   };
 }
 

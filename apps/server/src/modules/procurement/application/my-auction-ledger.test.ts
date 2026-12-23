@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { myAuctionLedgerV1ResponseSchema } from "@eatbid/contracts";
 import { bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, type RegisteredBusinessRecord } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
+import { kstDate } from "../domain/kst-day";
 import { kstMonth } from "../domain/kst-month";
+import { toMyAuctionLedgerResponse } from "../presentation/http/my-auction-ledger.presenter";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import type { LearnedPickReader } from "./learned-pick-reader";
 import { GetMyAuctionLedger, MY_AUCTION_LEDGER_PAGE_SIZE, MyAuctionLedgerQueryInvalid, type MyAuctionLedgerQuery } from "./my-auction-ledger";
@@ -78,7 +81,10 @@ function harness(options: {
   const reader: MyAuctionLedgerReader = {
     findRosterFacts: async (_snapshot, input) => {
       reads.push("roster");
-      return (options.roster ?? []).filter((row) => input.supplierPartyIds.includes(row.supplierPartyId));
+      // 창은 실제 reader처럼 개찰 시각으로 자른다 — 하루 조건(#1242)이 창을 좁히는지 본다.
+      return (options.roster ?? []).filter((row) => input.supplierPartyIds.includes(row.supplierPartyId)
+        && Temporal.Instant.compare(row.openedAt, input.openedFrom) >= 0
+        && Temporal.Instant.compare(row.openedAt, input.openedBefore) < 0);
     },
     findObservedRounds: async (_snapshot, input) => {
       reads.push("observed");
@@ -367,6 +373,40 @@ describe("결과 머리 개표판의 하루(#1143)", () => {
     const reread = await run({ includeOpeningDay: true, ids: [8501n] });
     if (reread._tag !== "Right") throw new Error("장부 읽기가 실패했다");
     expect(reread.right.openingDay).toBe("not-asked");
+  });
+});
+
+describe("계정 단위 장부의 하루와 낙찰 업체 id(#1242)", () => {
+  const at = (instant: string) => ({ openedAt: Temporal.Instant.from(instant) });
+  const roster = [
+    // 11-05 14:00 KST, 11-05 01:00 KST, 11-04 23:59 KST다. KST 하루로 잘라야 둘만 11월 5일이다.
+    fact(8101n, 7701n, { ...at("2026-11-05T05:00:00Z"), winnerParty: { supplierPartyId: 7701n, label: "가나푸드" } }),
+    fact(8104n, 7701n, at("2026-11-04T16:00:00Z")),
+    fact(8105n, 7701n, at("2026-11-04T14:59:00Z")),
+  ];
+
+  test("하루를 고르면 그 KST 하루의 줄과 결과 칩 건수만 내고 달 칩은 그대로다", async () => {
+    const { run } = harness({ roster });
+    const result = await run({ month: null, day: kstDate("2026-11-05") });
+    if (result._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+
+    expect(result.right.month).toBe(kstMonth("2026-11"));
+    expect(result.right.rows.map((row) => row.auctionAttemptId)).toEqual([8101n, 8104n]);
+    expect(result.right.summary.total).toBe(2);
+    expect(result.right.months.find((chip) => chip.month === "2026-11")?.count).toBe(3);
+    const wholeMonth = await run();
+    expect(wholeMonth._tag === "Right" && wholeMonth.right.rows).toHaveLength(3);
+  });
+
+  test("낙찰 업체 id는 include=winner-party를 물은 응답에만 싣고 묻지 않으면 이름만이다", async () => {
+    const { run } = harness({ roster });
+    const result = await run({ day: kstDate("2026-11-05") });
+    if (result._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+
+    const asked = myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(result.right, { winnerParty: true }));
+    expect(asked.rows.find((row) => row.auctionId === "8101")?.winner).toEqual({ name: "가나푸드", supplierPartyId: "7701" });
+    const plain = myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(result.right));
+    expect(plain.rows.find((row) => row.auctionId === "8101")?.winner).toEqual({ name: "가나푸드" });
   });
 });
 
