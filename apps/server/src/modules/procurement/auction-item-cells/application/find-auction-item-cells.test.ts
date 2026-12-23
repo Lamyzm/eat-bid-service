@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { auctionItemCellsV1ResponseSchema } from "@eatbid/contracts";
 import { bidRate, canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
 
-import { EffectRunner } from "../../../platform/effect/effect-runner";
-import { auctionId } from "../domain/auction-id";
-import { kstDate } from "../domain/kst-day";
+import { EffectRunner } from "../../../../platform/effect/effect-runner";
+import { auctionId } from "../../domain/auction-id";
+import { kstDate } from "../../domain/kst-day";
 import { toAuctionItemCellsResponse } from "../presentation/http/auction-item-cells.presenter";
-import { AuctionNotFound } from "./find-auction";
+import { AuctionNotFound } from "../../application/find-auction";
 import { FindAuctionItemCells, ItemCellAreaNotOnAuction } from "./find-auction-item-cells";
 import type {
   ItemCellAnchorRecord,

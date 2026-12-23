@@ -10,12 +10,12 @@
 import { Effect } from "effect";
 import type { BidRate, Clock, Temporal } from "@eatbid/domain";
 
-import { kstDate, kstDayAfter, kstDayStart, type KstDate } from "../domain/kst-day";
-import { kstMonthFirstDayText, kstMonthLastDayText, kstMonthOf, shiftKstMonth } from "../domain/kst-month";
-import type { AuctionId } from "../domain/auction-id";
-import type { EligibilityAreaRecord } from "./area-analysis-reader";
-import { ProcurementDependencyUnavailable } from "./failures";
-import { AuctionNotFound } from "./find-auction";
+import { kstDate, kstDayAfter, kstDayStart, type KstDate } from "../../domain/kst-day";
+import { kstMonthFirstDayText, kstMonthLastDayText, kstMonthOf, shiftKstMonth } from "../../domain/kst-month";
+import type { AuctionId } from "../../domain/auction-id";
+import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
+import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { AuctionNotFound } from "../../application/find-auction";
 import type {
   ItemCellAnchorRecord,
   ItemCellCountsRecord,
@@ -23,7 +23,7 @@ import type {
   ItemCellRecord,
   ItemSetRecord,
 } from "./item-cell-reader";
-import type { MartBuildLineage } from "./mart-build-lineage";
+import type { MartBuildLineage } from "../../application/mart-build-lineage";
 
 /**
  * 공고가 이보다 적은 칸은 가운데 값을 내지 않는다. 공고 몇 건의 중간값을 그 칸의 규모처럼 보이지 않게 하려는 화면 판단 문턱이며, 기록

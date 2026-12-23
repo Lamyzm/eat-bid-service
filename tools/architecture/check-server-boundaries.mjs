@@ -1,11 +1,12 @@
 /**
  * @module 책임: 서버 경계 규칙을 CLI 실패로 지킨다 — application 계층의 공개 wire 타입 import(ADR 0045)와, HTTP 예외에 실은
- * 오류 code를 전역 필터가 덮어쓰는 자리(#571).
+ * 오류 code를 전역 필터가 덮어쓰는 자리(#571), Nest 조립 파일 밖에서 query builder 토큰을 쓰는 자리(ADR 0131).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { inspectDatabaseHandles } from "./server-boundaries/database-handle.mjs";
 import { inspectProblemCodes } from "./server-boundaries/problem-codes.mjs";
 
 const repoRoot = process.env.SERVER_BOUNDARIES_ROOT
@@ -18,7 +19,8 @@ const repoRoot = process.env.SERVER_BOUNDARIES_ROOT
  */
 const WIRE_EXPORT = /(?:V1Response|V1|Wire|Schema)$/u;
 const CONTRACTS_PACKAGE = /^@eatbid\/contracts(?:\/|$)/u;
-const APPLICATION_SOURCE = /^[^/]+\/application\/.+\.[cm]?ts$/u;
+/** `<모듈>/application`, `<모듈>/<기능>/application`, `<모듈>/shared/<개념>/application` 셋을 모두 본다(ADR 0131 결정 1). */
+const APPLICATION_SOURCE = /^[^/]+\/(?:[^/]+\/){0,2}application\/.+\.[cm]?ts$/u;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?tsx?$/u;
 const compare = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
@@ -61,7 +63,7 @@ function contractsImports(sourceFile) {
 }
 
 /**
- * `sourceRoot` 아래 `<module>/application/**`의 production 파일만 본다. presenter가 사는 `presentation/http`와
+ * `sourceRoot` 아래 application 계층의 production 파일만 본다. presenter가 사는 `presentation/http`와
  * 테스트는 wire 타입을 당연히 import하므로 대상이 아니다.
  */
 export function inspectServerBoundaries({ repoRoot: root, sourceRoot = "apps/server/src/modules" }) {
@@ -96,7 +98,8 @@ export function inspectServerBoundaries({ repoRoot: root, sourceRoot = "apps/ser
 function main() {
   const report = inspectServerBoundaries({ repoRoot });
   const problems = inspectProblemCodes({ repoRoot });
-  const findings = [...report.findings, ...problems.findings];
+  const handles = inspectDatabaseHandles({ repoRoot });
+  const findings = [...report.findings, ...problems.findings, ...handles.findings];
   if (findings.length) {
     console.error("Server module 경계 검사가 실패했습니다:");
     for (const item of findings) console.error(`- ${item.path}:${item.line} [${item.rule}] ${item.reason}`);
