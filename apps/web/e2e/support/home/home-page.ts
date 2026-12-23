@@ -1,0 +1,110 @@
+/** 새 홈 시험이 함께 쓰는 화면 손잡이다. 계정과 장면은 쿠키 값 `fixture-home-<사업장 수>[-<장면>[-<꼬리>]]`이 고른다(`account.ts`). */
+import { expect, type Page } from '@playwright/test';
+
+import { SESSION_COOKIE_NAME } from '../session-fixture';
+import { HOME_SESSION_COOKIE_PREFIX } from './account';
+
+export const HOME_TILES = [
+  { id: 'clock', name: '다음 개찰까지' },
+  { id: 'results', name: '이번 달 낙찰' },
+  { id: 'missed', name: '놓쳤지만 eatbid면 낙찰' },
+  { id: 'rank', name: '낙찰 1위 업체' }
+] as const;
+
+export type HomeTileId = (typeof HOME_TILES)[number]['id'];
+
+export const frame = (page: Page, id: HomeTileId) => page.locator(`[data-tile="${id}"]`);
+export const toggle = (page: Page, id: HomeTileId) =>
+  frame(page, id).locator('[data-slot="tile-toggle"]');
+export const sheet = (page: Page) => page.locator('[data-expanded] [data-slot="tile-sheet"]');
+
+/** 칸이 자리를 다 잡을 때까지 기다린다. 칸 움직임은 Motion이 그리므로 네모가 몇 장 동안 그대로인지로 안다. */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const STILL_FRAMES = 6;
+        let last = '';
+        let still = 0;
+        const look = () => {
+          const now = [...document.querySelectorAll('[data-slot="board-tile"]')]
+            .map((element) => Object.values(element.getBoundingClientRect().toJSON()).join())
+            .join('|');
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still >= STILL_FRAMES) resolve();
+          else requestAnimationFrame(look);
+        };
+        look();
+      })
+  );
+}
+
+/** 읽는 중인 자리가 없고 누를 수 있을 때까지 기다린다. */
+export async function homeReady(page: Page): Promise<void> {
+  // 서버가 이어 보낸 판이 뼈대와 바뀌는 순간에는 숨은 사본이 하나 더 있다.
+  const board = page
+    .locator('[data-slot="expand-board"]:not([aria-busy])')
+    .filter({ visible: true });
+  await expect(board).toBeVisible();
+  await expect(board.locator('[data-slot="skeleton"]')).toHaveCount(0);
+  await expect
+    .poll(() =>
+      board.evaluate((node) => Object.keys(node).some((key) => key.startsWith('__reactProps')))
+    )
+    .toBe(true);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await settled(page);
+}
+
+export async function openHome(
+  page: Page,
+  { account = '10', search = '' }: { readonly account?: string; readonly search?: string } = {}
+): Promise<void> {
+  await signInHome(page, account);
+  await page.goto(`/home${search}`);
+  await homeReady(page);
+}
+
+/** 화면을 열기 전에 계정만 바꾼다. `use.storageState`의 세션 쿠키를 덮어쓴다. */
+export async function signInHome(page: Page, account: string): Promise<void> {
+  const cookies = await page.context().cookies();
+  const domain = cookies.find((cookie) => cookie.name === SESSION_COOKIE_NAME)?.domain;
+  if (domain === undefined) throw new Error('로그인 상태로 시작한 시험이 아니다');
+  await page.context().addCookies([
+    {
+      name: SESSION_COOKIE_NAME,
+      value: `${HOME_SESSION_COOKIE_PREFIX}${account}`,
+      domain,
+      path: '/'
+    }
+  ]);
+}
+
+/** 이 뒤로 생긴 흔들림을 모은다. 사용자가 누른 직후의 것(`hadRecentInput`)은 CLS 정의대로 뺀다. */
+export async function watchShifts(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const seen = { value: 0 };
+    Object.assign(window, { homeShift: seen });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+      })[])
+        if (!entry.hadRecentInput) seen.value += entry.value;
+    }).observe({ type: 'layout-shift' });
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { homeShift: { value: number } }).homeShift.value);
+}
+
+export const documentHeight = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollHeight);
+
+/** 칸 넷의 자리다. */
+export const tileBoxes = (page: Page) =>
+  page
+    .locator('[data-slot="board-tile"]')
+    .evaluateAll((all) =>
+      all.map((tile) => Object.values(tile.getBoundingClientRect().toJSON()).join())
+    );
