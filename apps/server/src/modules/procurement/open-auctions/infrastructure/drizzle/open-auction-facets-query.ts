@@ -12,9 +12,10 @@ import { AUCTION_ITEM_ATOMS, MAX_FACET_CLOSING_DAYS } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../platform/database/sql-values";
-import type { OpenAuctionSummaryQuery } from "../../../application/open-auction-summary-reader";
+import type { CodeReferenceRecord } from "../../../application/auction-reader";
+import type { OpenAuctionFacetsRecord, OpenAuctionItemCountRecord, OpenAuctionSummaryQuery } from "../../../application/open-auction-summary-reader";
 import { KST_TIME_ZONE } from "../../../domain/kst-month";
-import { SIDO_SHAPE_SCHEME } from "../../../infrastructure/drizzle/area-market-national-queries";
+import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { activeMartBuildId } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import {
   ELIGIBILITY_AREA_ROLE,
@@ -23,6 +24,7 @@ import {
   eligibilityObservedExpression,
   eligibilitySidoCte,
   matchedEligibilityAreaCte,
+  sidoShapeKeysCte,
 } from "../../../infrastructure/drizzle/eligibility-area-sql";
 import {
   AMENDED_CODE,
@@ -32,17 +34,17 @@ import {
   closesHourPredicate,
   eligibilityFilterPredicate,
   floorRateFilterValues,
+  floorRatePredicate,
   REBID_CODE,
-  wordSearchPredicate,
-} from "./open-auction-narrowing-sql";
+} from "../../../shared/open-auction/infrastructure/drizzle/open-auction-narrowing-sql";
 import {
   itemAtomCte,
   itemAtomPredicate,
   itemUnobservedPredicate,
   OPEN_AUCTION_SNAPSHOT,
+  openAuctionSearchPredicate,
   openScopePredicate,
   regionPredicate,
-  searchPredicate,
 } from "../../../infrastructure/drizzle/open-auction-queries";
 
 /** facet 칸마다 풀 거름의 이름이다. 행마다 이 일곱 열이 참·거짓으로 선다. */
@@ -67,11 +69,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
   const sigungu = query.sigunguCodeValueIds === null ? null : bigintArrayLiteral(query.sigunguCodeValueIds);
   const eligibility = query.eligibilityAreaCodeValueIds;
   const excludeUnknown = query.excludeUnknownEligibility === true;
-  const floorRateValues = floorRateFilterValues(query.floorRateFilter);
-  const floorRates = floorRateValues === null ? null : textArrayLiteral(floorRateValues);
-  const search = query.searchWords === true && query.searchText !== null
-    ? wordSearchPredicate(sql`snapshot`, query.searchText)
-    : searchPredicate(sql`snapshot`, query.searchText);
+  const search = openAuctionSearchPredicate(sql`snapshot`, query.searchText, query.searchWords);
   const atoms = textArrayLiteral([...AUCTION_ITEM_ATOMS]);
   const areaSet = facet.areaCodeValueIds === null ? null : bigintArrayLiteral(facet.areaCodeValueIds);
   // 고른 지역 묶음은 지역 거름과 같은 미관측 규칙을 따른다 — 그 묶음을 켠 목록의 수와 같아야 한다.
@@ -113,7 +111,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
     ),
     scope as (
       select base.*,
-             (${floorRates}::text is null or base.floor_rate is null or base.floor_rate = any(${floorRates}::numeric[])) as f_rate,
+             ${floorRatePredicate(sql`base`, floorRateFilterValues(query.floorRateFilter))} as f_rate,
              ${changeKindPredicate(sql`base`, query.changeKindFilter)} as f_change,
              (${query.announcedOnKst ?? null}::date is null or base.announced_on_kst = ${query.announcedOnKst ?? null}::date) as f_new,
              (${query.closesOnKst ?? null}::date is null or base.closes_on_kst = ${query.closesOnKst ?? null}::date) as f_day,
@@ -136,19 +134,8 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
     sido_counts as (
       select area_rows.sido_prefix, count(distinct area_rows.auction_attempt_id)::int as count from area_rows group by area_rows.sido_prefix
     ),
-    -- 도형 매핑은 시도 전체 코드마다 한 번 모아 붙인다(지역 시장 목록과 같은 규칙, ADR 0121 결정 3).
-    sido_shape as (
-      select mapping.from_code_value_id, json_agg(shape.code order by shape.code) as shape_keys
-        from core.code_mapping mapping
-        join core.code_value shape on shape.code_value_id = mapping.to_code_value_id
-        join core.code_scheme shape_scheme on shape_scheme.code_scheme_id = shape.code_scheme_id
-       where shape_scheme.namespace = ${SIDO_SHAPE_SCHEME}
-         and mapping.status = 'reviewed'
-         and mapping.relation in ('exact', 'overlaps')
-         and (mapping.valid_from is null or mapping.valid_from <= ${asOf}::timestamptz)
-         and (mapping.valid_to is null or mapping.valid_to > ${asOf}::timestamptz)
-       group by mapping.from_code_value_id
-    ),
+    -- 도형 매핑은 시도 전체 코드마다 한 번 모아 붙인다(지역 시장 목록과 같은 CTE, ADR 0121 결정 3).
+    ${sidoShapeKeysCte("sido_shape", asOf)},
     item_counts as (
       select item_atom.code as item, count(*)::int as count
         from scope
@@ -170,8 +157,8 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
        group by scope.closes_hour
     )
     select
-      (select count(*) filter (where (scope.floor_rate is null or scope.floor_rate = 90.000) and ${others("scope", "f_rate")}) from scope)::int as floor_90,
-      (select count(*) filter (where (scope.floor_rate is null or scope.floor_rate = 88.000) and ${others("scope", "f_rate")}) from scope)::int as floor_88,
+      (select count(*) filter (where ${floorRatePredicate(sql`scope`, floorRateFilterValues("90"))} and ${others("scope", "f_rate")}) from scope)::int as floor_90,
+      (select count(*) filter (where ${floorRatePredicate(sql`scope`, floorRateFilterValues("88"))} and ${others("scope", "f_rate")}) from scope)::int as floor_88,
       (select count(*) filter (where scope.floor_rate is null and ${others("scope", "f_rate")}) from scope)::int as floor_unobserved,
       (select count(*) filter (where ${changeKindIs(sql`scope`, REBID_CODE)} and ${others("scope", "f_change")}) from scope)::int as rebid,
       (select count(*) filter (where ${changeKindIs(sql`scope`, AMENDED_CODE)} and ${others("scope", "f_change")}) from scope)::int as amended,
@@ -206,4 +193,65 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
          left join item_counts on item_counts.item = atoms.item) as items,
       (select count(*) filter (where ${itemUnobservedPredicate(sql`scope`)} and ${others("scope", "f_item")}) from scope)::int as item_unobserved
   `;
+}
+
+/**
+ * facet 한 행의 꼴이다. 열을 만드는 SQL과 같은 파일에 두어 열 하나를 바꿀 때 한 곳만 고치게 한다. 지역 id는 문자열이다 — json 숫자로 오면 driver가
+ * bigint를 잃는다(ADR 0018).
+ */
+type FacetRegionRow = Readonly<{ codeValueId: string; code: string; scheme: string; label: string | null; count: number }>;
+type FacetsRow = Readonly<{
+  floor_90: number;
+  floor_88: number;
+  floor_unobserved: number;
+  rebid: number;
+  amended: number;
+  announced_today: number;
+  closing_days: readonly { day: string; count: number }[];
+  closing_unobserved: number;
+  closing_hours: readonly { hour: number; count: number }[];
+  eligibility_sidos: readonly (FacetRegionRow & { shapeKeys: readonly string[] })[];
+  eligibility_areas: readonly FacetRegionRow[];
+  eligibility_unobserved: number;
+  area_set_count: number | null;
+  items: readonly { item: OpenAuctionItemCountRecord["item"]; count: number }[];
+  item_unobserved: number;
+}>;
+
+/** facet 수를 한 문장으로 읽어 record로 옮긴다. 요약 reader는 이 함수 하나만 부른다. */
+export async function readOpenAuctionFacets(
+  database: AuctionReadDatabase,
+  query: OpenAuctionSummaryQuery,
+  facet: FacetInput,
+): Promise<OpenAuctionFacetsRecord> {
+  const rows = await database.execute(openAuctionFacetsQuerySql(query, facet));
+  const row = Array.isArray(rows) ? rows[0] as FacetsRow | undefined : undefined;
+  // 집계 문장은 행이 없을 수 없다. 없으면 문장이 바뀐 것이므로 0으로 위장하지 않고 드러낸다.
+  if (row === undefined) throw new Error("Open auction facets query returned no row");
+  return facetsOf(row, facet.day);
+}
+
+function facetsOf(row: FacetsRow, day: string): OpenAuctionFacetsRecord {
+  // 시간은 0~23 스물네 칸을 늘 세운다. 0건인 시를 빼면 화면이 "그 시엔 없다"와 "안 셌다"를 가르지 못한다.
+  const counts = Array.from({ length: 24 }, (_, hour) => row.closing_hours.find((entry) => entry.hour === hour)?.count ?? 0);
+  return {
+    // 계약이 두 칸(90·88)으로 못 박은 자리라 SQL의 두 열과 짝을 그대로 적는다.
+    floorRates: [{ floorRate: "90", count: row.floor_90 }, { floorRate: "88", count: row.floor_88 }],
+    floorRateUnobserved: row.floor_unobserved,
+    changeKinds: [{ changeKind: "rebid", count: row.rebid }, { changeKind: "amended", count: row.amended }],
+    announcedToday: row.announced_today,
+    closingDays: row.closing_days.map((entry) => ({ day: entry.day, count: entry.count })),
+    closingUnobserved: row.closing_unobserved,
+    closingHours: { day, counts },
+    eligibilitySidos: row.eligibility_sidos.map((entry) => ({ sido: codeOf(entry), shapeKeys: entry.shapeKeys, count: entry.count })),
+    eligibilityAreas: row.eligibility_areas.map((entry) => ({ area: codeOf(entry), count: entry.count })),
+    eligibilityUnobserved: row.eligibility_unobserved,
+    areaSetCount: row.area_set_count,
+    items: row.items.map((entry) => ({ item: entry.item, count: entry.count })),
+    itemUnobserved: row.item_unobserved,
+  };
+}
+
+function codeOf(entry: FacetRegionRow): CodeReferenceRecord {
+  return { codeValueId: BigInt(entry.codeValueId), code: entry.code, scheme: entry.scheme, label: entry.label };
 }

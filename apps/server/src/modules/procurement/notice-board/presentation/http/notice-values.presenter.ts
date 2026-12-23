@@ -11,6 +11,7 @@ import { bigintText, codeReferenceWire, instantText, martBuildLineageWire } from
 import { businessValueMethodWire } from "../../../presentation/http/business-bid-value.presenter";
 import { learnedPositionWire } from "../../../presentation/http/learned-pick.presenter";
 import { businessValueModelsWire } from "../../../presentation/http/value-models.presenter";
+import type { MyLedgerBusiness } from "../../../application/my-auction-ledger";
 import type { MyNoticeValuesRecord, NoticeValueRowRecord } from "../../application/get-my-notice-values";
 import type { MyRecentBidAreasRecord } from "../../application/list-my-recent-bid-areas";
 import type { NoticeNationalRecord, NoticeValueCellRecord, NoticeValueSummaryRecord } from "../../application/notice-value-cells";
@@ -56,7 +57,7 @@ function rowWire(row: NoticeValueRowRecord): MyNoticeValuesV1Response["rows"][nu
 export function toMyNoticeValuesResponse(record: MyNoticeValuesRecord): MyNoticeValuesV1Response {
   return {
     rows: record.rows.map(rowWire),
-    businesses: record.businesses.map((business) => ({ businessId: bigintText(business.registeredBusinessId), linked: business.linked })),
+    businesses: record.businesses.map(businessWire),
     meta: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,
@@ -65,11 +66,16 @@ export function toMyNoticeValuesResponse(record: MyNoticeValuesRecord): MyNotice
   };
 }
 
+/** 두 응답의 `businesses[]`다. 원본 업체로 이어지지 않은 사업장은 명단 기록이 없어 값·지역을 세지 못한다는 것을 `linked`로 말한다. */
+function businessWire(business: MyLedgerBusiness): { businessId: string; linked: boolean } {
+  return { businessId: bigintText(business.registeredBusinessId), linked: business.supplierPartyId !== null };
+}
+
 export function toMyRecentBidAreasResponse(record: MyRecentBidAreasRecord): MyRecentBidAreasV1Response {
   return {
     areas: record.areas.map((entry) => ({ area: codeReferenceWire(entry.area), count: entry.count })),
     window: { openedFrom: instantText(record.window.openedFrom), openedBefore: instantText(record.window.openedBefore) },
-    businesses: record.businesses.map((business) => ({ businessId: bigintText(business.registeredBusinessId), linked: business.supplierPartyId !== null })),
+    businesses: record.businesses.map(businessWire),
     meta: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,

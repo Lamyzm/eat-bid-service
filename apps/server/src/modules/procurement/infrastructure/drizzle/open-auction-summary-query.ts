@@ -23,16 +23,16 @@ import {
   closesHourPredicate,
   eligibilityFilterPredicate,
   floorRateFilterValues,
-  wordSearchPredicate,
-} from "../../open-auctions/infrastructure/drizzle/open-auction-narrowing-sql";
+  floorRatePredicate,
+} from "../../shared/open-auction/infrastructure/drizzle/open-auction-narrowing-sql";
 import {
   itemAtomCte,
   itemAtomPredicate,
   itemUnobservedPredicate,
   OPEN_AUCTION_SNAPSHOT,
+  openAuctionSearchPredicate,
   openScopePredicate,
   regionPredicate,
-  searchPredicate,
 } from "./open-auction-queries";
 
 function instantParameter(value: { toString(): string }): string {
@@ -85,10 +85,7 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
   const eligibilityFilter: SQL = eligibility === null
     ? sql``
     : sql` and ${eligibilityFilterPredicate(sql`scope`, true, query.excludeUnknownEligibility === true)}`;
-  const search = query.searchWords === true && query.searchText !== null
-    ? wordSearchPredicate(sql`scope`, query.searchText)
-    : searchPredicate(sql`scope`, query.searchText);
-  const floorRates = floorRateFilterValues(query.floorRateFilter);
+  const search = openAuctionSearchPredicate(sql`scope`, query.searchText, query.searchWords);
   // 검색은 금액과 같은 자리의 축이다 — 기둥의 지역·품목 배지가 "그 축 하나만 푼 수"를 지키려면 검색은
   // 어느 배지에서도 풀리지 않아야 한다. 검색을 풀고 세면 배지가 검색 전 집합을 말한다.
   // 넣을 공고 펼침판 거름(#1246)도 금액·검색과 같은 자리다 — 어느 배지에서도 풀리지 않는다. 칸마다 그 칸만 푼 수는 facet 조회가 센다.
@@ -96,8 +93,7 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
         (${query.baseAmountMin}::numeric is null or scope.base_amount >= ${query.baseAmountMin}::numeric)
         and (${query.baseAmountMax}::numeric is null or scope.base_amount <= ${query.baseAmountMax}::numeric)
         and ${search}
-        and (${floorRates === null ? null : textArrayLiteral(floorRates)}::text is null or scope.floor_rate is null
-             or scope.floor_rate = any(${floorRates === null ? null : textArrayLiteral(floorRates)}::numeric[]))
+        and ${floorRatePredicate(sql`scope`, floorRateFilterValues(query.floorRateFilter))}
         and ${changeKindPredicate(sql`scope`, query.changeKindFilter)}
         and (${query.closesOnKst ?? null}::date is null or scope.closes_on_kst = ${query.closesOnKst ?? null}::date)
         and ${closesHourPredicate(sql`scope`, query.closesHourKst)}

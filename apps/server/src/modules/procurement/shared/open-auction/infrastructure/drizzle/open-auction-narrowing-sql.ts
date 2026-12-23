@@ -1,20 +1,29 @@
 /**
- * @module 책임: 넣을 공고 펼침판이 열린 공고 목록·요약·facet에 더한 거름 술어 — 하한율 거름 값, 게시 종류(재입찰·변경공고), 마감 시, 참가제한지역
- * 미관측 제외, 낱말로 나눠 찾기 — 와 개찰 예정 시각 조인을 소유한다(#1246).
+ * @module 책임: 넣을 공고 펼침판이 열린 공고 목록·요약·facet에 더한 거름 술어 — 하한율, 게시 종류(재입찰·변경공고), 마감 시, 참가제한지역 미관측
+ * 제외, 낱말로 나눠 찾기 — 와 개찰 예정 시각 조인을 소유한다(#1246).
  *
- * 목록(`openRowsCte`)·요약·facet이 같은 술어를 써야 칩의 수와 그 칩을 눌렀을 때의 목록 수가 같다. 옛 술어(`searchPredicate` 등)는 다섯 화면이
- * 함께 쓰므로 고치지 않고 opt-in 술어를 여기 따로 둔다.
+ * 목록(`openRowsCte`)·요약·facet이 같은 술어를 써야 칩의 수와 그 칩을 눌렀을 때의 목록 수가 같다. 목록 CTE를 넣을 공고(bid-board)도 쓰므로 한
+ * 기능 폴더가 아니라 `shared/open-auction`에 둔다(ADR 0131 결정 4). 옛 술어(`searchPredicate` 등)는 다섯 화면이 함께 쓰므로 고치지 않는다.
  */
 import { ANNOUNCEMENT_AMENDED_CODE, ANNOUNCEMENT_REBID_CODE, CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
-import { textArrayLiteral } from "../../../../../platform/database/sql-values";
-import type { AnnouncementChangeKindFilter, OpenAuctionFloorRateFilter } from "../../../application/open-auction-reader";
-import { KST_TIME_ZONE } from "../../../domain/kst-month";
+import { textArrayLiteral } from "../../../../../../platform/database/sql-values";
+import type { AnnouncementChangeKindFilter, OpenAuctionFloorRateFilter } from "../../../../application/open-auction-reader";
+import { KST_TIME_ZONE } from "../../../../domain/kst-month";
 
 /** 하한율 거름 값을 mart `floor_rate`(numeric(6,3))와 견줄 글로 옮긴다. */
 export function floorRateFilterValues(filter: OpenAuctionFloorRateFilter | null | undefined): readonly string[] | null {
   return filter === null || filter === undefined ? null : [`${filter}.000`];
+}
+
+/**
+ * 하한율 술어다. 값이 없으면 거르지 않는다. 하한율을 관측하지 못한 행은 어느 하한율을 골라도 남긴다 — 모르는 것을 다른 하한율이라 단정하지
+ * 않는다(AGENTS 3). 목록·요약·facet이 이 하나를 써서 칩 수와 목록 수가 같은 행을 센다.
+ */
+export function floorRatePredicate(alias: SQL, values: readonly string[] | null): SQL {
+  const literal = values === null ? null : textArrayLiteral(values);
+  return sql`(${literal}::text is null or ${alias}.floor_rate is null or ${alias}.floor_rate = any(${literal}::numeric[]))`;
 }
 
 const CHANGE_KIND_CODE: Readonly<Record<AnnouncementChangeKindFilter, string>> = {

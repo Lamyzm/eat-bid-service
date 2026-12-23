@@ -4,9 +4,9 @@ import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Temporal } from "@eatbid/domain";
 
-import { createUnitOfWork } from "../platform/database/unit-of-work";
-import { DrizzleRecentBidAreaReader } from "../modules/procurement/notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
-import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
+import { createUnitOfWork } from "../../../../platform/database/unit-of-work";
+import { DrizzleRecentBidAreaReader } from "../infrastructure/drizzle/drizzle-recent-bid-area-reader";
+import { disposableDatabase } from "../../../../../fixtures/disposable-database.fixture";
 
 const GYEONGNAM_ALL = 9_100n;
 const GIMHAE = 9_101n;

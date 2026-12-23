@@ -18,8 +18,9 @@ import { withFirstItems } from "../../application/bid-board-cell-rows";
 import type { BidBoardItemHistoryReader } from "../../application/bid-board-item-history-reader";
 import type { BidDisplayLedger } from "../../application/bid-display-ledger";
 import { businessValueLedgerEntries, type BusinessValueRecord } from "../../application/decide-business-value";
-import { decisionForBusiness, type DecideLearnedPick, type WorkspaceBusinessRecord } from "../../application/decide-learned-pick";
+import { decisionForBusiness, type DecideLearnedPick } from "../../application/decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { pickMyLedgerBusinesses, type MyLedgerBusiness } from "../../application/my-auction-ledger";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import type { OpenAuctionReader, OpenAuctionRecord } from "../../application/open-auction-reader";
 import { businessValueModelsFor, type BusinessValueModelsRecord } from "../../application/value-models-cell";
@@ -51,7 +52,8 @@ export interface MyNoticeValuesRecord {
   readonly asOf: Temporal.Instant;
   readonly calculationVersion: string;
   readonly rows: readonly NoticeValueRowRecord[];
-  readonly businesses: readonly { readonly registeredBusinessId: bigint; readonly linked: boolean }[];
+  /** 고른 사업장이다. 원본 업체로 이어졌는지(`linked`)는 presenter가 최근 넣은 지역과 같은 규칙으로 옮긴다. */
+  readonly businesses: readonly MyLedgerBusiness[];
   readonly snapshotLineage: MartBuildLineage | null;
 }
 
@@ -99,7 +101,8 @@ export class GetMyNoticeValues {
       // 값을 내는 하한율이 아닌 공고는 이용권과 상관없이 값이 없어 묻지 않는다. 판정 map에 빠진 공고는 받는다고 보지 않는다(fail-closed).
       this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: gated.map((auction) => auction.auctionAttemptId) }),
     ]);
-    const targets = selectedBusinesses(valued.businesses, input.businessIds);
+    // 고른 사업장이 모두 이 계정의 것인지 본다. 하나라도 아니면 403이다 — 남의 사업장 id가 있는지 응답으로 새지 않는다.
+    const targets = pickMyLedgerBusinesses(valued.businesses, input.businessIds);
     const accessOf = (auction: OpenAuctionRecord) => access.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const };
     const base = page.auctions.map((auction) => {
       const rule = ruleOf(auction);
@@ -143,7 +146,7 @@ export class GetMyNoticeValues {
       asOf,
       calculationVersion: NOTICE_VALUES_CALCULATION_VERSION,
       rows,
-      businesses: targets.map((business) => ({ registeredBusinessId: business.registeredBusinessId, linked: business.supplierPartyId !== null })),
+      businesses: targets.map((business) => ({ registeredBusinessId: business.registeredBusinessId, supplierPartyId: business.supplierPartyId })),
       snapshotLineage: page.snapshotLineage,
     };
   }
@@ -174,14 +177,6 @@ export class GetMyNoticeValues {
     const byId = new Map(listing.page.auctions.map((auction) => [auction.auctionAttemptId, auction]));
     return { auctions: ids.flatMap((id) => byId.get(id) ?? []), snapshotLineage: listing.page.snapshotLineage };
   }
-}
-
-/** 고른 사업장이 모두 이 계정의 것인지 본다. 하나라도 아니면 403이다 — 남의 사업장 id가 있는지 응답으로 새지 않는다. */
-function selectedBusinesses(businesses: readonly WorkspaceBusinessRecord[], selected: readonly bigint[] | null): readonly WorkspaceBusinessRecord[] {
-  if (selected === null) return businesses;
-  const owned = new Set(businesses.map((business) => business.registeredBusinessId));
-  if (selected.some((id) => !owned.has(id))) throw new RegisteredBusinessForbidden();
-  return businesses.filter((business) => selected.includes(business.registeredBusinessId));
 }
 
 function ruleOf(auction: OpenAuctionRecord): BidPositionResult | null {

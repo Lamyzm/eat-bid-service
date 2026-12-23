@@ -17,6 +17,31 @@ import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
  */
 export const ELIGIBILITY_AREA_ROLE = "eligibility_area";
 
+/** 시도 지도 도형 체계다. `packages/db` 시드 `SIDO_SHAPE_SCHEME`과 같은 글이다(ADR 0121 결정 3). */
+export const SIDO_SHAPE_SCHEME = "svg-maps:south-korea-sido";
+
+/**
+ * 참가제한지역 시도 `전체` 코드마다 지도 도형 키를 한 번 모아 붙이는 CTE다(`from_code_value_id`, `shape_keys`). 대응은 `core.code_mapping`의 검토된
+ * 줄만 쓰고 여기서 지어내지 않는다(ADR 0121 결정 3, AGENTS 6). 부분질의로 시도마다 찾지 않는 까닭은 지역 코드마다 매핑 표를 훑는 계획으로 읽혀
+ * 추정 행이 부푼 적이 있어서다(#1012). 지역 목록과 넣을 공고 칩 수가 같은 대응을 쓴다.
+ */
+export function sidoShapeKeysCte(name: string, asOf: string): SQL {
+  return sql`
+    ${sql.identifier(name)} as (
+      select mapping.from_code_value_id, json_agg(shape.code order by shape.code) as shape_keys
+        from core.code_mapping mapping
+        join core.code_value shape on shape.code_value_id = mapping.to_code_value_id
+        join core.code_scheme shape_scheme on shape_scheme.code_scheme_id = shape.code_scheme_id
+       where shape_scheme.namespace = ${SIDO_SHAPE_SCHEME}
+         and mapping.status = 'reviewed'
+         and mapping.relation in ('exact', 'overlaps')
+         and (mapping.valid_from is null or mapping.valid_from <= ${asOf}::timestamptz)
+         and (mapping.valid_to is null or mapping.valid_to > ${asOf}::timestamptz)
+       group by mapping.from_code_value_id
+    )
+  `;
+}
+
 /**
  * 저장된 코드 집합 그대로가 매칭 집합이다. 질의가 코드를 스스로 넓히지 않는다.
  *

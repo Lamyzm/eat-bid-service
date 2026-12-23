@@ -236,7 +236,7 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
   test("고른 사업장만 칸을 받는다", async () => {
     const record = await run(subject({ auctions: [auction({ auctionAttemptId: 1n })], businesses: [linked(101n), unobserved(105n)] }), [1n], [105n]);
     expect(shape(record)[0]).toMatchObject({ cells: [[105n, "national-rule:few-bids"]], summary: "national" });
-    expect(record.businesses).toEqual([{ registeredBusinessId: 105n, linked: false }]);
+    expect(record.businesses).toEqual([{ registeredBusinessId: 105n, supplierPartyId: null }]);
   });
 
   test("응답에 실은 값은 화면 장부에 남는다 — 사업장 칸은 그 업체 줄, 전국 값은 계정 줄이다", async () => {
