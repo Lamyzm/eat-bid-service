@@ -39,6 +39,14 @@ describe('공통 버튼 상호작용', () => {
     expect(className).not.toContain('translate-y-px');
   });
 
+  test('누를 수 있는 단추는 손 모양 커서이고, 못 누르는 단추는 기본 커서다', () => {
+    const classes = buttonVariants({ variant: 'ghost', interaction: 'quiet' }).split(' ');
+
+    expect(classes).toContain('cursor-pointer');
+    expect(classes).toContain('disabled:cursor-default');
+    expect(classes).toContain('aria-disabled:cursor-default');
+  });
+
   test('기본 단추는 48px·17px·bold이고 어떤 크기도 40px 아래로 내려가지 않는다', () => {
     expect(buttonVariants()).toContain('h-12');
     expect(buttonVariants()).toContain('text-body');

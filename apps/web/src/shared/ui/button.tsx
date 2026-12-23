@@ -1,4 +1,4 @@
-/** @module 책임: 접근성·시각 variant·크기(옛 셋과 부품판 칩·보통·큰 단추)·공통 누름(0.96배·70ms)만 소유하는 기본 Button을 제공한다. */
+/** @module 책임: 접근성·시각 variant·크기(옛 셋과 부품판 칩·보통·큰 단추)·공통 누름(0.96배·70ms)·손 모양 커서만 소유하는 기본 Button을 제공한다. */
 import { Button as ButtonPrimitive } from '@base-ui/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
 
@@ -10,7 +10,7 @@ export type ButtonInteraction = 'press' | 'quiet';
 // 60대 사용자가 PC에서 누르는 자리라 손가락이 아니라 눈으로 찾는 크기가 기준이다. 옛 이름(xs·lg·icon-xs …)은 지우지 않고
 // 이 셋 중 하나로 접어, 부르는 화면을 고치지 않아도 같은 크기 체계에 들어오게 한다.
 export const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-control border border-transparent bg-clip-padding font-bold whitespace-nowrap outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+  "group/button inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control border border-transparent bg-clip-padding font-bold whitespace-nowrap outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
