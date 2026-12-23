@@ -6,16 +6,17 @@ import { fileURLToPath } from "node:url";
 
 import { judgeMigrationProof } from "./migration-proof.mjs";
 import { judgeMigrationSafety } from "./migration-safety.mjs";
-import { STRUCTURE_GATES, bodyFileFromArgs, issueFromBranch, planPullRequest } from "./pull-request.mjs";
+import { STRUCTURE_GATES, issueFromBranch, moveCardOrWarn, optionsFromArgs, planPullRequest } from "./pull-request.mjs";
 
-test("issue branch는 push·생성·자동 병합 셋을 순서대로 계획한다", () => {
+test("issue branch는 push·생성·보드 옮기기·자동 병합을 순서대로 계획한다", () => {
   const plan = planPullRequest({ branch: "chore/216-remove-linear", subject: "chore: Linear를 걷는다 (#216)" });
 
   assert.equal(plan.ok, true);
   assert.deepEqual(plan.issue, { kind: "github", number: 216 });
-  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "auto-merge"]);
+  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "board", "auto-merge"]);
   assert.deepEqual(plan.steps[0].args, ["push", "--set-upstream", "origin", "chore/216-remove-linear"]);
-  assert.equal(plan.steps[2].args.includes("--auto"), true);
+  assert.deepEqual(plan.steps[2], { label: "board", issue: 216, status: "리뷰" });
+  assert.equal(plan.steps[3].args.includes("--auto"), true);
 });
 
 test("본문은 병합 때 issue를 닫는 Closes 줄과 병합 판정자를 말한다", () => {
@@ -32,6 +33,7 @@ test("Linear 시절 eat-N 가지는 열되 GitHub issue를 닫지 않고 기록�
   assert.equal(plan.ok, true);
   const body = plan.steps[1].args.at(-1);
   assert.match(body, /Linear 기록: EAT-369/u);
+  assert.equal(plan.steps.some((step) => step.label === "board"), false);
   assert.doesNotMatch(body, /Closes/u);
 });
 
@@ -124,7 +126,7 @@ test("본문 파일에 디자인 리뷰와 구조 리뷰 절을 채우면 열고
   });
 
   assert.equal(plan.ok, true);
-  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "edit-body", "auto-merge"]);
+  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "edit-body", "board", "auto-merge"]);
   const body = plan.steps[1].args.at(-1);
   assert.match(body, /^Closes #50$/mu);
   assert.match(body, /## 디자인 리뷰/u);
@@ -172,10 +174,27 @@ test("화면을 안 바꾼 가지는 본문 파일 없이 연다", () => {
   assert.equal(plan.ok, true);
 });
 
-test("본문 파일 인자는 pnpm이 넘기는 -- 뒤에서도 읽고 경로가 빠지면 알려 준다", () => {
-  assert.equal(bodyFileFromArgs(["--", "--body-file", "pr.md"]), "pr.md");
-  assert.equal(bodyFileFromArgs([]), null);
-  assert.throws(() => bodyFileFromArgs(["--body-file"]), /경로/u);
+test("인자에서 본문 파일과 자동 병합 여부를 읽고, 잘못 적은 옵션은 원격에 닿기 전에 거절한다", () => {
+  assert.deepEqual(optionsFromArgs(["--", "--body-file", "pr.md"]), { bodyFile: "pr.md", autoMerge: true });
+  assert.deepEqual(optionsFromArgs(["--no-auto-merge"]), { bodyFile: null, autoMerge: false });
+  assert.throws(() => optionsFromArgs(["--body-file"]), /경로/u);
+  for (const typo of ["--no-automerge", "--help", "pr.md"]) assert.throws(() => optionsFromArgs([typo]), /모르는 인자입니다.*\n쓰는 법/u);
+});
+
+test("사람이 먼저 볼 PR은 자동 병합을 켜지 않고 본문도 그렇게 말한다", () => {
+  const plan = planPullRequest({ branch: "chore/1283-session", subject: "제목", autoMerge: false });
+  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "board"]);
+  assert.match(plan.steps[1].args.at(-1), /자동 병합은 켜지 않았습니다/u);
+});
+
+test("보드를 못 바꿔도 멈추지 않고 어느 카드를 옮겨야 하는지 경고한다", async () => {
+  const step = { label: "board", issue: 7, status: "리뷰" };
+  const warnings = [];
+  const moved = [];
+  await moveCardOrWarn(step, { cwd: ".", move: async (request) => moved.push(request), warn: (text) => warnings.push(text) });
+  assert.deepEqual([moved, warnings], [[{ issue: 7, status: "리뷰", cwd: "." }], []]);
+  await moveCardOrWarn(step, { cwd: ".", move: async () => { throw new Error("권한 없음\n자세한 줄"); }, warn: (text) => warnings.push(text) });
+  assert.match(warnings[0], /issue #7을 보드의 '리뷰'로 옮기지 못했습니다.*\(권한 없음\)\n$/u);
 });
 
 test("운영 시험이 필요한 마이그레이션의 커밋된 기록이 없으면 원격에 닿기 전에 멈추고 만들 명령을 보인다(ADR 0130)", async () => {
