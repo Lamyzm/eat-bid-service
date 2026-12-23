@@ -59,6 +59,14 @@ export const CHECKS = Object.freeze([
     scope: [/^apps\/server\/src\/(?!.*\.(?:test|spec)\.[cm]?ts$)/u, /^tools\/architecture\/server-boundaries\//],
   },
   {
+    id: "server-layers",
+    label: "Server 계층 방향·순환",
+    // 자료형 검사기를 함께 쓰는 TypeScript 도구라 bun으로 돌린다.
+    command: "bun tools/architecture/check-server-layers.mjs",
+    weight: 8,
+    scope: [/^apps\/server\/src\/(?!.*\.(?:test|spec)\.[cm]?ts$)/u, /^apps\/server\/(?:tools\/check-architecture\.ts|tsconfig\.json)$/u],
+  },
+  {
     id: "extension-boundaries",
     label: "확장 칸 경계",
     script: "tools/architecture/check-extension-boundaries.mjs",

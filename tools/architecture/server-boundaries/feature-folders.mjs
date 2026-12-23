@@ -1,0 +1,105 @@
+/**
+ * @module 책임: 서버 운영 파일이 기능 폴더에 있는지와 기능·공용·platform 사이 import 방향을 판정하고(ADR 0131 결정 1·5), 폴더마다 바깥에서
+ * 가져다 쓰는 파일을 센다. 폴더 하나를 지웠을 때 고칠 자리가 조립 파일 하나로 남게 한다.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+
+const SOURCE_ROOT = "apps/server/src";
+const LAYERS = new Set(["domain", "application", "infrastructure", "presentation"]);
+/** 기능이 하나뿐이라 모듈 폴더가 곧 기능 폴더인 모듈(ADR 0131 결정 1). 기능이 둘이 되면 여기서 빼고 폴더를 나눈다. */
+const SINGLE_FEATURE_MODULES = new Set(["reference"]);
+/** 시험은 기능을 따라가거나 여러 기능을 함께 띄운다. 폴더를 지울 때 고칠 운영 파일이 아니므로 보지 않는다. */
+const TEST_PATH = /\.(?:test|spec)\.[cm]?ts$|(?:^|\/)testing\//u;
+
+/** 옛 위반을 줄어들기만 하는 목록에 적을 수 있는 규칙. 나머지 규칙은 옛 위반이 없어 목록을 두지 않는다. */
+export const LISTED_RULES = new Set(["file-outside-feature", "platform-imports-module"]);
+
+const REASONS = {
+  "file-outside-feature":
+    "새 운영 파일은 `modules/<모듈>/<기능>/<계층>/`이나 `modules/<모듈>/shared/<개념>/<계층>/`에 만든다. 기능 모듈은 `<기능>/<기능>.module.ts`다(ADR 0131 결정 1).",
+  "feature-imports-feature": "기능끼리 import하지 않는다. 두 기능이 함께 쓰면 `shared/<개념>/`으로 옮긴다(ADR 0131 결정 5).",
+  "shared-imports-feature": "`shared/`는 기능을 import하지 않는다(ADR 0131 결정 5).",
+  "outside-imports-finished-feature":
+    "자기 `*.module.ts`가 있는 기능 폴더는 조립 파일만 import한다. 함께 쓰는 코드면 `shared/<개념>/`으로 옮긴다(ADR 0131 결정 5).",
+  "platform-imports-module": "`platform/`은 `modules/`를 import하지 않는다. adapter는 그 기능의 `*.module.ts`가 만든다(ADR 0131 결정 2).",
+};
+
+/** `apps/server/src` 아래 경로가 어느 자리인지 정한다. `folder`가 있으면 그 폴더를 지울 수 있는 단위로 본다. */
+export function placeOf(file) {
+  const [root, moduleName, ...rest] = file.split("/");
+  if (root === "platform") return { kind: "platform" };
+  if (root !== "modules" || rest.length === 0) return { kind: "assembly" };
+  if (SINGLE_FEATURE_MODULES.has(moduleName)) return inFolder("feature", moduleName, rest);
+  if (rest.length === 1 && rest[0] === `${moduleName}.module.ts`) return { kind: "assembly" };
+  if (rest.length === 1 || LAYERS.has(rest[0])) return { kind: "outside" };
+  if (rest[0] === "shared") return inFolder("shared", `${moduleName}/shared/${rest[1]}`, rest.slice(2));
+  return inFolder("feature", `${moduleName}/${rest[0]}`, rest.slice(1));
+}
+
+/** 폴더 안에서도 계층이나 module 파일이 아니면 바깥으로 본다. 계층 방향 검사가 폴더 이름으로 판정하므로 계층 없는 파일은 그 검사를 빠져나간다. */
+function inFolder(kind, folder, inside) {
+  const placed = inside.length === 1 ? inside[0].endsWith(".module.ts") : LAYERS.has(inside[0]);
+  return placed ? { kind, folder } : { kind: "outside" };
+}
+
+function sourceGraph(directory) {
+  const files = readdirSync(directory, { recursive: true })
+    .map((entry) => entry.toString().replaceAll("\\", "/"))
+    .filter((entry) => entry.endsWith(".ts") && !TEST_PATH.test(entry))
+    .sort();
+  const known = new Set(files);
+  const edges = files.flatMap((from) => {
+    const source = readFileSync(path.join(directory, from), "utf8");
+    return ts.preProcessFile(source, true, true).importedFiles.flatMap(({ fileName, pos }) => {
+      if (!fileName.startsWith(".")) return [];
+      const base = path.posix.join(path.posix.dirname(from), fileName).replace(/\.js$/u, "");
+      const to = [`${base}.ts`, `${base}/index.ts`, base].find((candidate) => known.has(candidate));
+      return to === undefined ? [] : [{ from, to, line: source.slice(0, pos).split("\n").length }];
+    });
+  });
+  return { files, edges };
+}
+
+/** 이 import가 어기는 규칙 이름. 어기지 않으면 null이다. */
+function brokenDirection(from, to, finished) {
+  if (from.kind === "platform") return to.kind === "platform" || to.kind === "assembly" ? null : "platform-imports-module";
+  if (to.kind !== "feature" || from.kind === "assembly") return null;
+  if (from.kind === "shared") return "shared-imports-feature";
+  if (from.kind === "feature") return from.folder === to.folder ? null : "feature-imports-feature";
+  return finished.has(to.folder) ? "outside-imports-finished-feature" : null;
+}
+
+export function inspectFeatureFolders({ repoRoot }) {
+  const { files, edges } = sourceGraph(path.join(path.resolve(repoRoot), SOURCE_ROOT));
+  const places = new Map(files.map((file) => [file, placeOf(file)]));
+  // 배선까지 옮긴 폴더만 "다 옮긴 기능"이다. 옮기는 중인 기능에 새 파일을 더할 때는 아직 옛 자리에 있는 그 기능의 파일이 새 폴더를 쓸 수 있어야 한다.
+  const finished = new Set(files.filter((file) => file.endsWith(".module.ts")).map((file) => places.get(file).folder).filter(Boolean));
+
+  const findings = files
+    .filter((file) => places.get(file).kind === "outside")
+    .map((file) => finding({ rule: "file-outside-feature", file, line: 1 }));
+  for (const { from, to, line } of edges) {
+    const rule = brokenDirection(places.get(from), places.get(to), finished);
+    if (rule) findings.push(finding({ rule, file: from, line, target: to }));
+  }
+  return { findings, folders: outsideUsers(places, edges) };
+}
+
+function finding({ rule, file, line, target }) {
+  const repositoryPath = `${SOURCE_ROOT}/${file}`;
+  const key = target === undefined ? repositoryPath : `${repositoryPath} -> ${SOURCE_ROOT}/${target}`;
+  return { rule, key, path: repositoryPath, line, reason: target === undefined ? REASONS[rule] : `${target}을(를) import한다. ${REASONS[rule]}` };
+}
+
+/** 폴더마다 바깥에서 import하는 운영 파일. 그 폴더를 지울 때 고칠 파일이고, 서버 구조 리뷰의 첫 칸에 적는 수다. */
+function outsideUsers(places, edges) {
+  const folders = new Map();
+  for (const place of places.values()) if (place.folder) folders.set(place.folder, new Set());
+  for (const { from, to } of edges) {
+    const { folder } = places.get(to);
+    if (folder && places.get(from).folder !== folder) folders.get(folder).add(from);
+  }
+  return new Map([...folders].sort(([left], [right]) => (left < right ? -1 : 1)).map(([folder, users]) => [folder, [...users].sort()]));
+}
