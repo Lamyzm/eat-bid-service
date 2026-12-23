@@ -82,9 +82,9 @@ describe('패널 요청 경계', () => {
     expect(sitePageUrl(SITE, { type: 'eatbid:open-site', page: 'login' })).toBe('https://eatbid.net/login');
   });
 
-  test('사이트에서 로그아웃은 랜딩이 아니라 계정 메뉴가 있는 내 계정을 새 탭으로 연다', async () => {
+  test('account 화면 요청은 랜딩이 아니라 사이트의 내 계정을 새 탭으로 연다', async () => {
     const fake = fakeHost();
-    await fake.send({ type: 'eatbid:open-site', page: 'home' }, `${EXTENSION}sidepanel.html`);
+    await fake.send({ type: 'eatbid:open-site', page: 'account' }, `${EXTENSION}sidepanel.html`);
     expect(fake.opened).toEqual(['https://eatbid.net/account']);
   });
 
