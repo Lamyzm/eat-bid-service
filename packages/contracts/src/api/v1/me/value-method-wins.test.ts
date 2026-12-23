@@ -23,16 +23,18 @@ describe("값 방식 집계 operation 계약(#1241)", () => {
   test("공개 registry가 한 번만 갖고 analysis 등급이며 path는 계약이 만든다", () => {
     expect(publicHttpOperationRegistry.filter((operation) => operation.operationId === "getMyValueMethodWins")).toHaveLength(1);
     expect(operationBudgets.getMyValueMethodWins?.tier).toBe("analysis");
-    expect(methodWins.buildPath({ path: undefined, query: { missed: "k2", cursor: "8002" } })).toBe("/api/v1/me/value-method-wins?cursor=8002&missed=k2");
+    expect(methodWins.buildPath({ path: undefined, query: { missedMethod: "k2", cursor: "8002" } })).toBe("/api/v1/me/value-method-wins?cursor=8002&missedMethod=k2");
   });
 
   test("구간·사업장·놓친 공고 방식은 opt-in이고 쪽 키는 방식과 함께만 보낸다", () => {
     expect(parse(undefined)).toMatchObject({ success: true, data: {} });
-    expect(parse({ businessId: "3", missed: "selected" })).toMatchObject({ success: true, data: { businessId: ["3"], missed: "selected" } });
+    expect(parse({ businessId: "3", missedMethod: "selected" })).toMatchObject({ success: true, data: { businessId: ["3"], missedMethod: "selected" } });
     const orphan = myValueMethodWinsQuerySchema.safeParse({ cursor: "8002" });
     expect(orphan.success).toBe(false);
     expect(orphan.error?.issues.map((issue) => issue.path.join("."))).toEqual(["cursor"]);
-    expect(parse({ missed: "national" }).success).toBe(false);
+    expect(parse({ missedMethod: "national" }).success).toBe(false);
+    // 옛 이름은 받지 않는다 — 방식을 고르는 값처럼 읽히는 이름을 걷었다.
+    expect(parse({ missed: "k2" }).success).toBe(false);
     expect(parse({ fromMonth: "2026-12", throughMonth: "2026-01" }).success).toBe(false);
     expect(parse({ throughMonth: "2017-11" }).success).toBe(false);
   });

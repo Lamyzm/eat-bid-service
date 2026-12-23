@@ -72,7 +72,7 @@ export class MyValueMethodWinsController {
           fromMonth: query.fromMonth === undefined ? null : kstMonth(query.fromMonth),
           throughMonth: query.throughMonth === undefined ? null : kstMonth(query.throughMonth),
         },
-        missed: query.missed ?? null,
+        missedMethod: query.missedMethod ?? null,
         cursor: query.cursor === undefined ? null : BigInt(query.cursor),
       })));
     } catch (error) {

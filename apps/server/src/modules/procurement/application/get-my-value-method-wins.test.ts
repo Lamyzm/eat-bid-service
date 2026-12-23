@@ -71,6 +71,8 @@ const ROSTER: AuctionLedgerFactRecord[] = [
     winnerParty: { supplierPartyId: 7701n, label: "가람푸드" },
   }),
   fact(8004n, 7701n, "2026-11-12T05:00:00Z", { ownLowestRate: observedBidRate("90.500"), ownLowestValidRate: observedBidRate("90.500") }),
+  // 12월 5일 개찰이라 아직 개찰 전이다. 재생 줄이 있어도 셈과 놓친 공고에 들면 안 된다.
+  fact(8009n, 7701n, "2026-12-05T05:00:00Z", { awardDecision: null, winnerParty: null, rosterObserved: false }),
 ];
 
 const round = (modelId: SelectableValueModel, won: boolean): ReplayRoundRecord => ({ modelId, multipleTenThousandths: 9913, won, inSample: false });
@@ -84,6 +86,7 @@ const FIRM: FirmReplayRecord = {
     [8002n, rounds({ k2: false, v6: true, b0: true })],
     [8003n, rounds({ k2: true, v6: true, b0: false })],
     [8004n, rounds({ b0: true })],
+    [8009n, rounds({ k2: true, v6: true, b0: true })],
   ]),
 };
 
@@ -130,7 +133,7 @@ const input = (overrides: Partial<GetMyValueMethodWinsInput> = {}): GetMyValueMe
   workspaceId: WORKSPACE,
   businessIds: null,
   range: { fromMonth: null, throughMonth: null },
-  missed: null,
+  missedMethod: null,
   cursor: null,
   ...overrides,
 });
@@ -167,7 +170,7 @@ describe("값 방식 집계 getMyValueMethodWins", () => {
 
   test("방식을 고르면 놓친 공고를 날짜 늦은 순으로 장부 값과 그 방식 값으로 펴고 그 공고만 읽는다", async () => {
     const { useCase, reads } = harness();
-    const record = await Effect.runPromise(useCase.execute(input({ missed: "selected" })));
+    const record = await Effect.runPromise(useCase.execute(input({ missedMethod: "selected" })));
     if (record.missed === null) throw new Error("놓친 공고가 있어야 한다");
 
     expect(reads).toEqual(["roster:8004,8002,8001"]);
@@ -188,11 +191,19 @@ describe("값 방식 집계 getMyValueMethodWins", () => {
   });
 
   test("쪽 키 다음 공고부터 내고, 목록에 없는 쪽 키는 입력 오류다", async () => {
-    const next = await recordOf({ missed: "selected", cursor: 8002n });
+    const next = await recordOf({ missedMethod: "selected", cursor: 8002n });
     expect(next.missed?.rows.map((row) => row.auctionAttemptId)).toEqual([8001n]);
 
-    const unknown = await run({ missed: "k2", cursor: 8002n });
+    const unknown = await run({ missedMethod: "k2", cursor: 8002n });
     expect(unknown._tag === "Left" && unknown.left).toBeInstanceOf(ValueMethodCursorUnknown);
+  });
+
+  test("개찰 전 공고는 방식별 숫자와 놓친 공고 목록에 들지 않는다", async () => {
+    const record = await recordOf({ missedMethod: "k2" });
+
+    // 8009는 지금(12월 3일) 뒤에 개찰한다. 장부 창이 지금에서 잘리므로 K2 견준 공고는 그대로 셋이다.
+    expect(record.methods.find((row) => row.method === "k2")?.comparison).toMatchObject({ compared: 3, replayWon: 2 });
+    expect(record.missed?.rows.map((row) => row.auctionAttemptId)).toEqual([8001n]);
   });
 
   test("응답은 계약대로이고 놓친 공고를 묻지 않으면 key가 없으며 근거에 재생 성적 build를 싣는다", async () => {

@@ -11,17 +11,17 @@ import { bidBoardBusinessFilterSchema } from "./bid-board-conditions.query";
 import { resultPeriodsFirstMonth } from "./result-periods.response";
 import { myValueMethodWinsV1ResponseSchema, valueMethodSchema } from "./value-method-wins.response";
 
-type ValueMethodWinsQuery = { fromMonth?: string; throughMonth?: string; missed?: string; cursor?: string };
+type ValueMethodWinsQuery = { fromMonth?: string; throughMonth?: string; missedMethod?: string; cursor?: string };
 
 /** 결과 기간 집계와 같은 구간 규칙이고, 놓친 공고 쪽 키는 방식을 고른 요청에만 뜻이 있다. */
 function valueMethodWinsRule<Query extends ValueMethodWinsQuery>(ctx: z.core.ParsePayload<Query>): void {
-  const { fromMonth, throughMonth, missed, cursor } = ctx.value;
+  const { fromMonth, throughMonth, missedMethod, cursor } = ctx.value;
   if (fromMonth !== undefined && throughMonth !== undefined && fromMonth > throughMonth) {
     ctx.issues.push({ code: "custom", message: "기간은 시간순이어야 합니다.", input: ctx.value, path: ["throughMonth"] });
   } else if (throughMonth !== undefined && throughMonth < resultPeriodsFirstMonth) {
     ctx.issues.push({ code: "custom", message: `결과 기록은 ${resultPeriodsFirstMonth}부터입니다.`, input: ctx.value, path: ["throughMonth"] });
   }
-  if (cursor !== undefined && missed === undefined) {
+  if (cursor !== undefined && missedMethod === undefined) {
     ctx.issues.push({ code: "custom", message: "쪽 키는 놓친 공고 방식과 함께 보냅니다.", input: ctx.value, path: ["cursor"] });
   }
 }
@@ -31,14 +31,14 @@ function valueMethodWinsRule<Query extends ValueMethodWinsQuery>(ctx: z.core.Par
  *
  * - `businessId`: 보내지 않으면 계정의 활성 등록 사업장 전부이고, 하나라도 요청 계정의 것이 아니면 403이다.
  * - `fromMonth`·`throughMonth`: `throughMonth`를 빼면 이번 KST 달, `fromMonth`를 빼면 끝 달까지 12달이다(낙찰 업체 순위와 같은 규칙).
- * - `missed`: 이 방식의 놓친 공고 한 쪽(`missed`)을 함께 낸다. 어느 줄의 목록을 펼칠지일 뿐 투찰 방식을 고르는 값이 아니다.
+ * - `missedMethod`: 이 방식 줄의 놓친 공고 한 쪽(응답 `missed`)을 함께 낸다. 어느 줄의 목록을 펼칠지일 뿐 투찰 방식을 고르는 값이 아니다.
  * - `cursor`: 앞 쪽의 `nextCursor`다. 그 공고가 목록에서 사라졌으면 400이다 — 빈 쪽으로 위장하면 "끝"과 "목록이 바뀜"을 가르지 못한다.
  */
 export const myValueMethodWinsQuerySchema = z.strictObject({
   businessId: bidBoardBusinessFilterSchema.optional(),
   fromMonth: kstMonthTextSchema.optional(),
   throughMonth: kstMonthTextSchema.optional(),
-  missed: valueMethodSchema.optional(),
+  missedMethod: valueMethodSchema.optional(),
   cursor: positiveBigintTextSchema.optional(),
 }).check(valueMethodWinsRule).meta({ id: "MyValueMethodWinsQuery" });
 

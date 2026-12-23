@@ -155,7 +155,7 @@ describe("홈 집계 PostgreSQL 읽기", () => {
 
       // 값 방식 집계(#1241): 재생 성적 build가 없는 픽스처라 방식 넷 모두 견준 공고가 없고(0건이 아니라 null), 놓친 공고도 없다.
       const methodWins = await Effect.runPromise(new GetMyValueMethodWins(snapshot, tallies, ledgerRows, clock).execute({
-        workspaceId: workspace.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, missed: "selected", cursor: null,
+        workspaceId: workspace.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, missedMethod: "selected", cursor: null,
       }));
       expect(methodWins.methods.map((row) => [row.method, row.comparison])).toEqual([["selected", null], ["k2", null], ["b0", null], ["v6", null]]);
       expect(methodWins.missed).toEqual({ method: "selected", total: 0, rows: [], nextCursor: null });

@@ -21664,6 +21664,16 @@
                   "nullable": true,
                   "type": "string"
                 },
+                "ranks": {
+                  "items": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "maxItems": 24,
+                  "type": "array"
+                },
                 "supplierPartyId": {
                   "$ref": "#/components/schemas/PositiveBigintText"
                 }
@@ -21671,7 +21681,8 @@
               "required": [
                 "supplierPartyId",
                 "name",
-                "counts"
+                "counts",
+                "ranks"
               ],
               "type": "object"
             },
@@ -21698,6 +21709,17 @@
             "maxItems": 500,
             "type": "array"
           },
+          "medianAboveFloor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PercentagePointDifference"
+              }
+            ],
+            "nullable": true
+          },
+          "medianCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
           "name": {
             "maxLength": 512,
             "minLength": 1,
@@ -21723,6 +21745,8 @@
           "rank",
           "auctionCount",
           "total",
+          "medianAboveFloor",
+          "medianCount",
           "auctions"
         ],
         "type": "object"
@@ -29788,7 +29812,7 @@
           },
           {
             "in": "query",
-            "name": "missed",
+            "name": "missedMethod",
             "schema": {
               "allOf": [
                 {

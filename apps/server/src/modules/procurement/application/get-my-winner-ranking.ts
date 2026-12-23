@@ -9,6 +9,7 @@ import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonthsBetween, type KstMonth } from "../domain/kst-month";
+import type { PercentagePointDifference } from "../domain/percentage-point-difference";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { RESULT_PERIODS_CALCULATION_VERSION, RESULT_PERIODS_FIRST_MONTH, trailingSpan, type ResultPeriodsRange } from "./get-my-result-periods";
 import { partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
@@ -19,6 +20,7 @@ import type { ResultSpan } from "./result-period-tally";
 import type { SupplierPartyLabelReader } from "./supplier-party-label-reader";
 import {
   cumulativeRanking,
+  medianAboveFloorOf,
   rankedWinners,
   winnerCounts,
   WINNER_RANKING_TOP,
@@ -62,7 +64,12 @@ export interface MyWinnerRankingRecord {
   /** 묻지 않았으면 null이다. */
   readonly cumulative: {
     readonly months: readonly { readonly month: KstMonth; readonly top: readonly LabeledWinnerRank[] }[];
-    readonly series: readonly { readonly supplierPartyId: bigint; readonly label: string | null; readonly counts: readonly number[] }[];
+    readonly series: readonly {
+      readonly supplierPartyId: bigint;
+      readonly label: string | null;
+      readonly counts: readonly number[];
+      readonly ranks: readonly (number | null)[];
+    }[];
   } | null;
   /** 업체를 고르지 않았으면 null이다. */
   readonly winner: {
@@ -71,6 +78,10 @@ export interface MyWinnerRankingRecord {
     readonly rank: number | null;
     readonly auctionCount: number;
     readonly total: number;
+    /** 하한 대비 낙찰 값(%p)의 아래쪽 가운데 값이다. 목록이 상한에서 잘려도 그 업체의 낙찰 공고 전부로 센다. 표본이 없으면 null이다. */
+    readonly medianAboveFloor: PercentagePointDifference | null;
+    /** 가운데 값의 표본 수다 — 하한과 낙찰 값을 아는 공고 수다. */
+    readonly medianCount: number;
     readonly auctions: readonly WinnerRankingAuctionRecord[];
   } | null;
   readonly roundSummaryBuildId: bigint | null;
@@ -138,6 +149,7 @@ export class GetMyWinnerRanking {
       ? cumulativeRanking({ months: kstMonthsBetween(span.fromMonth, span.throughMonth), auctions, labels: read.labels, alsoParties: selectedParties })
       : null;
     const winnerRank = input.winnerId === null ? undefined : rankOf.get(input.winnerId);
+    const median = medianAboveFloorOf(read.auctions);
     // 개찰 늦은 순이고 같은 시각이면 공고 id 큰 순이다.
     const winnerAuctions = [...read.auctions].sort((left, right) =>
       Temporal.Instant.compare(right.openedAt, left.openedAt) || (left.auctionAttemptId < right.auctionAttemptId ? 1 : -1));
@@ -160,7 +172,12 @@ export class GetMyWinnerRanking {
       }),
       cumulative: cumulative === null ? null : {
         months: cumulative.months.map(({ month, top }) => ({ month, top: top.map(labeled) })),
-        series: cumulative.series.map(({ supplierPartyId, counts: monthly }) => ({ supplierPartyId, label: read.labels.get(supplierPartyId) ?? null, counts: monthly })),
+        series: cumulative.series.map(({ supplierPartyId, counts: monthly, ranks }) => ({
+          supplierPartyId,
+          label: read.labels.get(supplierPartyId) ?? null,
+          counts: monthly,
+          ranks,
+        })),
       },
       winner: input.winnerId === null ? null : {
         supplierPartyId: input.winnerId,
@@ -168,6 +185,8 @@ export class GetMyWinnerRanking {
         rank: winnerRank?.rank ?? null,
         auctionCount: winnerRank?.auctionCount ?? 0,
         total: winnerAuctions.length,
+        medianAboveFloor: median.median,
+        medianCount: median.count,
         auctions: winnerAuctions.slice(0, WINNER_RANKING_MAX_AUCTIONS),
       },
       roundSummaryBuildId: tally.roundSummaryBuildId,

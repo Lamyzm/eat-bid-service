@@ -9,6 +9,7 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { kstMonth } from "../domain/kst-month";
 import { toMyWinnerRankingResponse } from "../presentation/http/my-winner-ranking.presenter";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
+import { GetMyResultPeriods } from "./get-my-result-periods";
 import { GetMyWinnerRanking, type GetMyWinnerRankingInput, type MyWinnerRankingRecord } from "./get-my-winner-ranking";
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { MyResultTallyReader } from "./my-result-tallies";
@@ -118,7 +119,7 @@ function harness(options: { readonly businesses?: readonly RegisteredBusinessRec
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, { read: async () => ({ build: null, byParty: new Map() }) });
   const ranking = new GetMyWinnerRanking(snapshot, tallies, registered, ledgerRows, { findLabels: async (_snapshot, ids) => new Map(ids.map((id) => [id, LABELS.get(id) ?? null])) }, fixedClock(NOW));
-  return { ranking, reads };
+  return { ranking, reads, periods: new GetMyResultPeriods(snapshot, tallies, fixedClock(NOW)) };
 }
 
 const input = (overrides: Partial<GetMyWinnerRankingInput> = {}): GetMyWinnerRankingInput => ({
@@ -182,8 +183,14 @@ describe("낙찰 업체 순위 getMyWinnerRanking", () => {
     expect(record.cumulative.months.find((month) => month.month === "2026-08")?.top.map(line)).toEqual(["1:7701:1:3", "1:9001:1:-"]);
     expect(record.cumulative.months.at(-1)?.top.map(line)).toEqual(record.top.map(line));
     expect(record.cumulative.series.find((series) => series.supplierPartyId === 7701n)).toEqual({
-      supplierPartyId: 7701n, label: "가람푸드", counts: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2],
+      supplierPartyId: 7701n,
+      label: "가람푸드",
+      counts: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2],
+      ranks: [null, null, null, null, null, null, 1, 1, 1, 1, 1, 1],
     });
+    // 7702는 10월에 셋이 1건씩이라 1위, 11월에 7701·9001이 2건이 되어 3위다. 첫 낙찰 전 달은 순위가 없다.
+    expect(record.cumulative.series.find((series) => series.supplierPartyId === 7702n)?.ranks)
+      .toEqual([null, null, null, null, null, null, null, null, null, 1, 3, 3]);
   });
 
   test("업체를 고르면 그 업체가 낙찰한 내 공고만 장부와 같은 값으로 사업장마다 싣는다", async () => {
@@ -193,7 +200,8 @@ describe("낙찰 업체 순위 getMyWinnerRanking", () => {
 
     // 9001이 딴 공고만 장부 사실로 읽는다 — 구간 전체를 읽지 않는다.
     expect(reads).toEqual(["roster:8007,8001"]);
-    expect(record.winner).toMatchObject({ supplierPartyId: 9001n, label: "다온식품", rank: 1, auctionCount: 2, total: 2 });
+    // 두 공고 모두 낙찰 90.2880% − 하한 89.1000% = 1.1880%p다.
+    expect(record.winner).toMatchObject({ supplierPartyId: 9001n, label: "다온식품", rank: 1, auctionCount: 2, total: 2, medianAboveFloor: "1.1880", medianCount: 2 });
     expect(record.winner.auctions.map((auction) => auction.auctionAttemptId)).toEqual([8001n, 8007n]);
     const november = myWinnerRankingV1ResponseSchema.parse(toMyWinnerRankingResponse(record)).winner?.auctions[0];
     expect(november).toMatchObject({
@@ -213,7 +221,9 @@ describe("낙찰 업체 순위 getMyWinnerRanking", () => {
   test("순위에 없는 업체를 고르면 순위가 없고 공고도 없다", async () => {
     const record = await rankingOf({ winnerId: 9999n });
 
-    expect(record.winner).toEqual({ supplierPartyId: 9999n, label: null, rank: null, auctionCount: 0, total: 0, auctions: [] });
+    expect(record.winner).toEqual({
+      supplierPartyId: 9999n, label: null, rank: null, auctionCount: 0, total: 0, medianAboveFloor: null, medianCount: 0, auctions: [],
+    });
   });
 
   test("응답은 계약대로이고 묻지 않은 칸은 key가 없다", async () => {
@@ -223,6 +233,26 @@ describe("낙찰 업체 순위 getMyWinnerRanking", () => {
     expect("winner" in response).toBe(false);
     expect(response.top[0]).toEqual({ rank: 1, supplierPartyId: "7701", name: "가람푸드", auctionCount: 2, businessId: "3" });
     expect(response.basis.roundSummaryBuildId).toBe("601");
+  });
+
+  test("같은 구간·사업장이면 넣은 공고는 결과 기간 집계와 같고 내 사업장 낙찰 수의 합은 결과의 낙찰과 같다", async () => {
+    const record = await rankingOf();
+    const periods = await Effect.runPromise(harness().periods.execute({
+      workspaceId: WORKSPACE, businessIds: null, range: { fromMonth: kstMonth("2026-01"), throughMonth: kstMonth("2026-12") },
+    }));
+
+    expect(record.entered).toBe(periods.total.figures.entered);
+    // 8003은 eaT 결정 없이 하한 위 최저가 7702 하나라 낙찰 업체로 정한 공고다. 결과 화면도 같은 판정으로 사업장 5의 낙찰로 센다.
+    expect(record.businesses.reduce((sum, business) => sum + business.auctionCount, 0)).toBe(periods.total.figures.won);
+  });
+
+  test("내가 넣지 않은 공고는 순위와 고른 업체의 공고에 들지 않는다", async () => {
+    // 사업장 3만 골랐다. 8007은 사업장 5만 넣은 9001의 낙찰이라 9001의 공고는 8001 하나다.
+    const record = await rankingOf({ businessIds: [3n], winnerId: 9001n });
+
+    expect(record.winner?.auctions.map((auction) => auction.auctionAttemptId)).toEqual([8001n]);
+    expect(record.winner?.auctions.every((auction) => auction.mine.every((row) => row.registeredBusinessId === 3n))).toBe(true);
+    expect(record.top.find((rank) => rank.supplierPartyId === 9001n)?.auctionCount).toBe(1);
   });
 
   test("남의 사업장을 고르면 읽기 전에 403이다", async () => {

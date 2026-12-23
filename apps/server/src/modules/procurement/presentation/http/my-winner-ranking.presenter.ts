@@ -34,7 +34,12 @@ export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord): MyWinn
     ...(cumulative === null ? {} : {
       cumulative: {
         months: cumulative.months.map(({ month, top }) => ({ month, top: top.map(rankWire) })),
-        series: cumulative.series.map(({ supplierPartyId, label, counts }) => ({ supplierPartyId: bigintText(supplierPartyId), name: label, counts: [...counts] })),
+        series: cumulative.series.map(({ supplierPartyId, label, counts, ranks }) => ({
+          supplierPartyId: bigintText(supplierPartyId),
+          name: label,
+          counts: [...counts],
+          ranks: [...ranks],
+        })),
       },
     }),
     ...(winner === null ? {} : {
@@ -44,6 +49,8 @@ export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord): MyWinn
         rank: winner.rank,
         auctionCount: winner.auctionCount,
         total: winner.total,
+        medianAboveFloor: winner.medianAboveFloor === null ? null : { value: winner.medianAboveFloor, unit: "percentage-points" },
+        medianCount: winner.medianCount,
         auctions: winner.auctions.map((auction) => ({
           auctionId: bigintText(auction.auctionAttemptId),
           openedAt: instantText(auction.openedAt),

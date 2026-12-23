@@ -59,7 +59,10 @@ export const valueMethodRowSchema = z.strictObject({
  * 고른 방식의 놓친 공고 하나다 — 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다. 값은 결과 장부와 같은 규칙이다.
  *
  * - `methodValue`: 그 방식 값(기초금액 대비 %·원)이다. 사업장마다 다르면 낙찰인 값 가운데 가장 낮은 값이다(숫자의 금액과 같다).
- * - `winner`: 실제 낙찰 업체다(장부 `winner`와 같은 규칙). 가리지 못했으면 null이다.
+ * - `floor`·`winning`: 하한과 실제 낙찰 값이다. 재생 낙찰은 재생 성적 build가 이 공고의 결과로 이미 판정했으므로 거의 늘 있지만, 장부 규칙으로
+ *   옮길 수 없는 두 경우가 남아 null을 둔다 — 예정가격이 기초금액과 견줄 수 없는 회차(장부 `floor`도 null)와, eaT 낙찰 결정이 없고 하한 위
+ *   최저를 둘 이상이 같은 값으로 내 장부가 결과를 판정하지 못한 회차(`winning` null). 비운 값을 추측해 채우지 않는다(AGENTS 3).
+ * - `winner`: 실제 낙찰 업체다(장부 `winner`와 같은 규칙). 업체를 가리지 못하는 회차가 있어 null을 둔다.
  * - `mine`: 이 공고에 넣은 고른 사업장마다 내 값과 결과다.
  */
 export const valueMethodMissedAuctionSchema = z.strictObject({

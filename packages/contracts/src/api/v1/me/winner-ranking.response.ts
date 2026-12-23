@@ -9,6 +9,7 @@ import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { percentagePointDifferenceWireSchema } from "../../../values/rate";
 import { auctionLedgerValueSchema } from "./auction-ledger.response";
 import { myAuctionLedgerResultSchema } from "./auction-ledger-mine.response";
 import { maxRegisteredBusinesses } from "./business.resource";
@@ -50,8 +51,9 @@ export const winnerRankingBusinessSchema = z.strictObject({
 
 /**
  * 달마다 누적 순위다(`include=cumulative`). `months`는 그 달까지 센 상위 업체이고 오래된 달부터다. `series`는 선 그림의 수로, 업체마다
- * `counts`가 `months`와 같은 순서의 누적 낙찰 공고 수다. 대상은 어느 달이든 상위 10에 든 업체와 고른 사업장의 업체다 — 화면은 이 수만 그리고
- * 다시 세지 않는다.
+ * `counts`가 `months`와 같은 순서의 누적 낙찰 공고 수이고 `ranks`가 그 달까지 낙찰한 업체 전체 가운데의 순위다(같은 순위 규칙, 첫 낙찰 전
+ * 달은 null). 상위 10 밖에 있는 내 사업장의 달별 순위(홈 펼침의 `24위 14건`)를 화면이 셀 수 없어 서버가 낸다. 대상은 어느 달이든 상위 10에 든
+ * 업체와 고른 사업장의 업체다 — 화면은 이 수만 그리고 다시 세지 않는다.
  */
 export const winnerRankingCumulativeSchema = z.strictObject({
   months: z.array(z.strictObject({
@@ -62,6 +64,7 @@ export const winnerRankingCumulativeSchema = z.strictObject({
     supplierPartyId: positiveBigintTextSchema,
     name: z.string().min(1).max(512).nullable(),
     counts: z.array(nonNegativeCountSchema).max(maxWinnerRankingCumulativeMonths),
+    ranks: z.array(z.number().int().min(1).nullable()).max(maxWinnerRankingCumulativeMonths),
   })).max(maxWinnerRankingSeries),
 }).meta({ id: "WinnerRankingCumulative" });
 
@@ -90,13 +93,22 @@ export const winnerRankingAuctionSchema = z.strictObject({
   })).min(1).max(maxRegisteredBusinesses),
 }).meta({ id: "WinnerRankingAuction" });
 
-/** 고른 업체의 순위와 낙찰 공고다. 공고는 개찰 늦은 순이다. 구간에 그 업체가 낙찰한 내 공고가 없으면 `rank`가 null이고 목록이 비어 있다. */
+/**
+ * 고른 업체의 순위와 낙찰 공고다. 공고는 개찰 늦은 순이다. 구간에 그 업체가 낙찰한 내 공고가 없으면(기간을 바꿔 고른 업체가 사라진 경우)
+ * 오류가 아니라 `rank`가 null이고 목록이 비어 있다.
+ *
+ * `medianAboveFloor`는 낙찰 값 − 하한(%p)의 아래쪽 가운데 값이다(결과 펼침의 `낙찰값은 하한보다 가운데 … %p 위`). 목록이 상한에서 잘려도 그 업체의
+ * 낙찰 공고 전부로 세고, 하한이나 낙찰 값을 모르는 공고는 뺀다. 짝수 개면 두 가운데 중 작은 쪽(`percentile_disc(0.5)`)이다. `medianCount`가
+ * 표본 수이고, 표본이 없으면 값이 null이다.
+ */
 export const winnerRankingWinnerSchema = z.strictObject({
   supplierPartyId: positiveBigintTextSchema,
   name: z.string().min(1).max(512).nullable(),
   rank: z.number().int().min(1).nullable(),
   auctionCount: nonNegativeCountSchema,
   total: nonNegativeCountSchema,
+  medianAboveFloor: percentagePointDifferenceWireSchema.nullable(),
+  medianCount: nonNegativeCountSchema,
   auctions: z.array(winnerRankingAuctionSchema).max(maxWinnerRankingAuctions),
 }).meta({ id: "WinnerRankingWinner" });
 

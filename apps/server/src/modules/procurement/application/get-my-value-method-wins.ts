@@ -64,7 +64,8 @@ export interface GetMyValueMethodWinsInput {
   /** null이면 계정의 활성 등록 사업장 전부다. */
   readonly businessIds: readonly bigint[] | null;
   readonly range: ResultPeriodsRange;
-  readonly missed: ReplayPick | null;
+  /** 놓친 공고를 펼칠 방식 줄이다. 방식을 고르는 값이 아니다. */
+  readonly missedMethod: ReplayPick | null;
   /** 앞 쪽 마지막 공고 id다. */
   readonly cursor: bigint | null;
 }
@@ -109,11 +110,11 @@ export class GetMyValueMethodWins {
       comparison: replayComparisonOf(tally.tallies.auctions(span), method),
       months: shownMonths.map((month) => ({ month, comparison: replayComparisonOf(tally.tallies.auctions({ fromMonth: month, throughMonth: month }), method) })),
     }));
-    if (input.missed === null) {
+    if (input.missedMethod === null) {
       return { asOf, calculationVersion: VALUE_METHOD_CALCULATION_VERSION, span, methods, missed: null, roundSummaryBuildId: tally.roundSummaryBuildId, replayBuild: tally.replayBuild };
     }
     // 놓친 공고는 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다 — 숫자의 `replayWonMissed`와 같은 공고다.
-    const missed = [...comparisonsOf(tally.tallies.auctions(span), input.missed)]
+    const missed = [...comparisonsOf(tally.tallies.auctions(span), input.missedMethod)]
       .flatMap((comparison) => comparison.winner === undefined && comparison.replayWin !== null ? [{ ...comparison, replayWin: comparison.replayWin }] : [])
       .sort((left, right) => right.day.localeCompare(left.day) || (left.auctionAttemptId < right.auctionAttemptId ? 1 : -1));
     const start = input.cursor === null ? 0 : missed.findIndex((row) => row.auctionAttemptId === input.cursor) + 1;
@@ -132,7 +133,7 @@ export class GetMyValueMethodWins {
       span,
       methods,
       missed: {
-        method: input.missed,
+        method: input.missedMethod,
         total: missed.length,
         // 장부 읽기가 다른 스냅샷이라 그 사이 사라진 공고는 싣지 않는다 — 비운 값으로 채우지 않는다(AGENTS 3).
         rows: page.flatMap((row) => {

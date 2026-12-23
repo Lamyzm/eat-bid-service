@@ -3,6 +3,8 @@
  * 선 그림 수 — 를 소유한다(PDR-0038 결정 9, #1242). 공고를 고르는 일(어느 사업장이 넣은 어느 공고인지)은 기간 셈 칸(`ResultTallies`)이 한다.
  */
 import type { KstMonth } from "../domain/kst-month";
+import { rateDifference, type PercentagePointDifference } from "../domain/percentage-point-difference";
+import type { LedgerValue } from "./auction-ledger-row";
 import type { ResultAuctionWinner } from "./result-period-tally";
 
 /** 상위 업체 수다. 공개 계약 `maxWinnerRankingTop`과 같다. */
@@ -64,12 +66,14 @@ export function winnerCounts(auctions: readonly ResultAuctionWinner[]): Map<bigi
 
 export interface WinnerRankingCumulativeRecord {
   readonly months: readonly { readonly month: KstMonth; readonly top: readonly WinnerRankRecord[] }[];
-  readonly series: readonly { readonly supplierPartyId: bigint; readonly counts: readonly number[] }[];
+  /** `counts`·`ranks`는 `months`와 같은 달 순서다. `ranks`는 그 달까지 낙찰한 업체 전체 가운데의 순위이고 첫 낙찰 전 달은 null이다. */
+  readonly series: readonly { readonly supplierPartyId: bigint; readonly counts: readonly number[]; readonly ranks: readonly (number | null)[] }[];
 }
 
 /**
  * 달마다 그 달까지의 누적 순위다. 누적은 구간 첫 달부터 세고, 싣는 달은 마지막 `WINNER_RANKING_CUMULATIVE_MONTHS`달이다. 선 그림 수(`series`)는
- * 실은 달 가운데 어느 달이든 상위에 든 업체와 `alsoParties`(고른 사업장의 업체)의 달마다 누적 수다 — 화면은 이 수만 그린다.
+ * 실은 달 가운데 어느 달이든 상위에 든 업체와 `alsoParties`(고른 사업장의 업체)의 달마다 누적 수와 순위다 — 상위 10 밖에 있는 내 사업장의 그 달
+ * 순위(홈 펼침의 `24위 14건`)를 화면이 셀 수 없으므로 서버가 같은 순위 규칙(`rankedWinners`)으로 낸다.
  */
 export function cumulativeRanking(input: {
   readonly months: readonly KstMonth[];
@@ -87,11 +91,41 @@ export function cumulativeRanking(input: {
     for (const winner of byMonth.get(month) ?? []) running.set(winner, (running.get(winner) ?? 0) + 1);
     snapshots.push({ month, counts: new Map(running) });
   }
-  const shown = snapshots.slice(-WINNER_RANKING_CUMULATIVE_MONTHS);
-  const months = shown.map(({ month, counts }) => ({ month, top: rankedWinners(counts, input.labels).slice(0, WINNER_RANKING_CUMULATIVE_TOP) }));
+  const shown = snapshots.slice(-WINNER_RANKING_CUMULATIVE_MONTHS).map(({ month, counts }) => {
+    const ranked = rankedWinners(counts, input.labels);
+    return { month, counts, ranked, rankOf: new Map(ranked.map((rank) => [rank.supplierPartyId, rank.rank])) };
+  });
+  const months = shown.map(({ month, ranked }) => ({ month, top: ranked.slice(0, WINNER_RANKING_CUMULATIVE_TOP) }));
   const parties = [...new Set([...months.flatMap((month) => month.top.map((rank) => rank.supplierPartyId)), ...input.alsoParties])];
   return {
     months,
-    series: parties.map((supplierPartyId) => ({ supplierPartyId, counts: shown.map(({ counts }) => counts.get(supplierPartyId) ?? 0) })),
+    series: parties.map((supplierPartyId) => ({
+      supplierPartyId,
+      counts: shown.map(({ counts }) => counts.get(supplierPartyId) ?? 0),
+      // 낙찰이 0건인 달은 순위가 없다(`rankedWinners`가 0건 업체를 세지 않는다).
+      ranks: shown.map(({ rankOf }) => rankOf.get(supplierPartyId) ?? null),
+    })),
   };
+}
+
+/**
+ * 낙찰 값이 하한보다 몇 %p 위였는지의 가운데 값과 그 표본 수다(결과 펼침 머리의 `낙찰값은 하한보다 가운데 … %p 위`). 하한이나 낙찰 값을 모르는
+ * 공고는 빼고 센다. 가운데 값은 저장소의 다른 가운데 값과 같은 아래쪽 가운데(`percentile_disc(0.5)`, `lowerMedian`)다 — 짝수 개면 두 가운데 중
+ * 작은 쪽이라 늘 실제 공고 하나의 차다. 표본이 없으면 null이다.
+ */
+export function medianAboveFloorOf(auctions: readonly { readonly floor: LedgerValue | null; readonly winning: LedgerValue | null }[]): {
+  readonly median: PercentagePointDifference | null;
+  readonly count: number;
+} {
+  const gaps = auctions
+    .flatMap(({ floor, winning }) => floor === null || winning === null ? [] : [rateDifference(winning.rate, floor.rate)])
+    .sort((left, right) => compareDifference(left, right));
+  return { median: gaps[Math.ceil(gaps.length / 2) - 1] ?? null, count: gaps.length };
+}
+
+/** 소수 넷째 고정 글이라 점을 뺀 정수로 견준다(`-0.1234` → -1234). */
+function compareDifference(left: PercentagePointDifference, right: PercentagePointDifference): number {
+  const a = BigInt(left.replace(".", ""));
+  const b = BigInt(right.replace(".", ""));
+  return a === b ? 0 : a < b ? -1 : 1;
 }

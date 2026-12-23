@@ -54,7 +54,7 @@ describe("낙찰 업체 순위 operation 계약(#1242)", () => {
 
     const cumulative = {
       months: [{ month: "2026-11", top: [rank(1, "7701", 2, "3")] }, { month: "2026-12", top: [rank(1, "7701", 2, "3"), rank(2, "9002", 1)] }],
-      series: [{ supplierPartyId: "7701", name: "가나푸드", counts: [2, 2] }],
+      series: [{ supplierPartyId: "7701", name: "가나푸드", counts: [2, 2], ranks: [1, 1] }, { supplierPartyId: "5", name: null, counts: [0, 1], ranks: [null, 13] }],
     };
     const value = { rate: { value: "89.1000", unit: "percentage-points" }, amount: { amount: "891000.00", currency: "KRW" } };
     const winner = {
@@ -63,6 +63,8 @@ describe("낙찰 업체 순위 operation 계약(#1242)", () => {
       rank: 1,
       auctionCount: 2,
       total: 1,
+      medianAboveFloor: { value: "0.1200", unit: "percentage-points" },
+      medianCount: 1,
       auctions: [{
         auctionId: "8001",
         openedAt: "2026-11-05T05:00:00Z",
@@ -75,6 +77,8 @@ describe("낙찰 업체 순위 operation 계약(#1242)", () => {
       }],
     };
     expect(myWinnerRankingV1ResponseSchema.parse({ ...response, cumulative, winner })).toEqual({ ...response, cumulative, winner });
+    // 달별 순위는 1위부터이고, 첫 낙찰 전 달만 null이다.
+    expect(myWinnerRankingV1ResponseSchema.safeParse({ ...response, cumulative: { ...cumulative, series: [{ ...cumulative.series[0], ranks: [0, 1] }] } }).success).toBe(false);
     // 고른 업체의 공고에는 넣은 내 사업장 줄이 하나 이상 있다.
     expect(myWinnerRankingV1ResponseSchema.safeParse({ ...response, winner: { ...winner, auctions: [{ ...winner.auctions[0], mine: [] }] } }).success).toBe(false);
   });
