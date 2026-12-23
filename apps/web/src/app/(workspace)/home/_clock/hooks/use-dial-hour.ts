@@ -29,18 +29,14 @@ export function useDialHour({ hours, hour, onPick }: DialHourInput): DialHourCon
   const dial = useRef<HTMLDivElement>(null);
   const listed = hours.map((entry) => entry.hour);
 
-  const pick = (next: number | null | undefined) => {
-    if (next !== null && next !== undefined && next !== hour) onPick(next);
-  };
-
-  const pickAt = (event: PointerEvent<HTMLDivElement>) => {
+  const hourAt = (event: PointerEvent<HTMLDivElement>): number | null => {
     const box = dial.current?.getBoundingClientRect();
-    if (box === undefined) return;
+    if (box === undefined) return null;
     const point = {
       x: DIAL_VIEW.left + ((event.clientX - box.left) / box.width) * DIAL_VIEW.width,
       y: DIAL_VIEW.top + ((event.clientY - box.top) / box.height) * DIAL_VIEW.height
     };
-    pick(nearestHour(point, listed, dialRange(hours)));
+    return nearestHour(point, listed, dialRange(hours));
   };
 
   return {
@@ -49,10 +45,14 @@ export function useDialHour({ hours, hour, onPick }: DialHourInput): DialHourCon
       onPointerDown: (event) => {
         // 손이 그림 밖으로 나가도 놓을 때까지 바늘이 따라온다.
         event.currentTarget.setPointerCapture(event.pointerId);
-        pickAt(event);
+        const pressed = hourAt(event);
+        // 바늘이 이미 가리키는 시간대도 고른 것이다. 목록을 다른 곳으로 옮겨 둔 사람은 그 시간대로 돌아가려고 누른다.
+        if (pressed !== null) onPick(pressed);
       },
       onPointerMove: (event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) pickAt(event);
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const dragged = hourAt(event);
+        if (dragged !== null && dragged !== hour) onPick(dragged);
       },
       onKeyDown: (event) => {
         const place = listed.indexOf(hour);
@@ -68,7 +68,7 @@ export function useDialHour({ hours, hour, onPick }: DialHourInput): DialHourCon
         event.preventDefault();
         const next = target[event.key as keyof typeof target];
         if (next === undefined) return;
-        pick(next);
+        onPick(next);
         dial.current?.querySelector<HTMLElement>(`[data-hour="${next}"]`)?.focus();
       }
     }

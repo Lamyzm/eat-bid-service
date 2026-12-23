@@ -12,7 +12,6 @@ import { OpenedNoticeRow } from '@/app/(workspace)/home/_components/opened-notic
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { WaitingNotice } from '@/app/(workspace)/home/_utils/notices';
 import {
-  timeOfHour,
   waitingColumns,
   type HeadNote,
   type OpeningList as List,
@@ -25,19 +24,18 @@ import { WaitingTable } from './waiting-table';
 
 export function OpeningList({
   list,
-  hour,
+  pointed,
   asOf,
   ref
 }: {
   readonly list: List;
-  /** 바늘이 가리킨 시간대다. 그 시간대가 시작하는 시각 옆에 점을 찍는다. */
-  readonly hour: number;
+  /** 바늘이 가리킨 묶음의 시각이다. 그 시각 옆에 점을 찍는다. */
+  readonly pointed: string | null;
   readonly asOf: string;
   /** 시간대로 옮겨 갈 때 묶음을 찾을 자리다. */
   readonly ref: Ref<HTMLDivElement>;
 }) {
   const { head, opened, waiting } = list;
-  const pointed = timeOfHour(list, hour);
   return (
     <TileSheet
       title={head.title}

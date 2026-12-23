@@ -2,7 +2,7 @@
  * @module 책임: 새 홈(`/home`, #1179)의 내 칸 넷을 펼친 뒤 그 안에서 하는 일 — 시각·날·방식·공고·업체 고르기, 여러 사업장의 값 짝, 새 결과 확인, 보는
  * 동안 들어온 결과 — 을 실제 브라우저에서 확인한다.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { lookAgain, watchBuild } from './support/home/home-intake';
 import {
@@ -42,17 +42,51 @@ const calendarDay = (page: Page, day: string) =>
 const openingHours = (page: Page, hour?: number) =>
   sheet(page).locator(hour === undefined ? '[data-opening-hour]' : `[data-opening-hour="${hour}"]`);
 
-/** 자료 판의 위 끝에 걸려 학교 이름이 보이지 않는 결과 줄의 수다. */
+/** 자료 판의 위 끝이나 위에 붙은 열 머리에 걸려 학교 이름이 보이지 않는 공고 줄의 수다. */
 const rowsCutAtTop = (page: Page) =>
   sheet(page)
     .locator('[data-slot="tile-sheet-scroll"]')
     .evaluate((view) => {
-      const edge = view.getBoundingClientRect().top;
-      return [...view.querySelectorAll('[data-slot="collapsible"]')].filter((row) => {
+      const rows = [...view.querySelectorAll('[data-slot="collapsible"], [data-waiting]')];
+      return rows.filter((row) => {
+        const head = row.closest('table')?.tHead?.getBoundingClientRect().height ?? 0;
+        const edge = view.getBoundingClientRect().top + head;
         const { top, bottom } = row.getBoundingClientRect();
         return top < edge - 2 && bottom > edge + 2;
       }).length;
     });
+
+/** 자료 판을 얼마나 내려 두었는지다. */
+const scrolled = (page: Page) =>
+  sheet(page)
+    .locator('[data-slot="tile-sheet-scroll"]')
+    .evaluate((view) => Math.round(view.scrollTop));
+
+/** 부드럽게 움직이던 목록이 멈출 때까지 기다린다. */
+async function rested(page: Page): Promise<void> {
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const before = last;
+        last = await scrolled(page);
+        return last === before;
+      },
+      { intervals: [150] }
+    )
+    .toBe(true);
+}
+
+/** 품목을 적지 않은 공고의 제목에서 학교 이름을 뺀 나머지다(`support/home/source.ts`). */
+const TITLE_REST = '2027년 1월 학교급식 식재료 구매 입찰 공고';
+
+/** 링크로 다른 화면에 갔다가 뒤로 가기로 홈에 돌아온다. */
+async function visitAndReturn(page: Page, link: Locator): Promise<void> {
+  await link.click();
+  await expect(page).not.toHaveURL(/\/home/);
+  await page.goBack();
+  await homeReady(page);
+}
 
 /** 새 결과인 공고 옆의 점이다. 읽기 도구에는 `새 결과`로 읽힌다. */
 const newMarks = (page: Page) => sheet(page).getByText('새 결과', { exact: true });
@@ -245,6 +279,27 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(openingHours(page, 9)).not.toBeInViewport();
   });
 
+  test('어느 시각을 눌러도 목록은 공고 줄의 시작에서 멈추고, 목록을 옮긴 뒤 같은 시각을 다시 누르면 그 시각으로 돌아온다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=clock' });
+    const hours = await openingHours(page).evaluateAll((groups) =>
+      groups.map((group) => Number(group.getAttribute('data-opening-hour')))
+    );
+    expect(new Set(hours).size).toBeGreaterThan(3);
+    for (const hour of [...new Set(hours)].reverse()) {
+      await page.getByRole('button', { name: new RegExp(`^${hour}시 `) }).click();
+      await rested(page);
+      await expect(openingHours(page, hour).first()).toBeInViewport();
+      expect(await rowsCutAtTop(page)).toBe(0);
+    }
+    const first = openingHours(page, hours[0]).first();
+    await openingHours(page).last().scrollIntoViewIfNeeded();
+    await expect(first).not.toBeInViewport();
+    await page.getByRole('button', { name: new RegExp(`^${hours[0]}시 `) }).click();
+    await expect(first).toBeInViewport({ ratio: 1 });
+  });
+
   test('시계를 돌린 뒤 사업장을 바꾸면 바늘도 목록도 그 사업장의 다음 개찰로 가고, 같은 시간대에 끝난 개찰이 있어도 다음 개찰이 보인다', async ({
     page
   }) => {
@@ -274,6 +329,41 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(openingHours(page, 11)).toHaveCount(2);
     await expect(openingHours(page, 11).last()).toBeInViewport({ ratio: 1 });
     expect(await rowsCutAtTop(page)).toBe(0);
+  });
+
+  test('시계를 돌려 본 공고에 다녀오면 바늘과 목록이 떠날 때 그대로다', async ({ page }) => {
+    await openHome(page, { search: '?open=clock' });
+    const three = page.getByRole('button', { name: /^15시 / });
+    await three.click();
+    const link = openingHours(page, 15).getByRole('link').last();
+    await link.scrollIntoViewIfNeeded();
+    const before = await scrolled(page);
+    await visitAndReturn(page, link);
+    await expect(three).toHaveAttribute('aria-pressed', 'true');
+    expect(await scrolled(page)).toBe(before);
+  });
+
+  test('줄을 여럿 편 채 위 줄의 공고에 다녀와도 목록이 아래 줄로 끌려가지 않는다', async ({
+    page
+  }) => {
+    await openHome(page, { account: '10-quiet', search: '?open=results' });
+    await calendarDay(page, '2026-12-22').click();
+    await homeReady(page);
+    const lines = sheet(page)
+      .getByRole('listitem')
+      .filter({ has: page.locator('[data-tip]') });
+    const upper = lines.first();
+    for (const line of [lines.nth(5), upper]) {
+      await line.getByRole('button').first().click();
+      await expect(line.getByRole('link', { name: / 공고 보기$/ })).toBeInViewport();
+    }
+    await settled(page);
+    const before = await scrolled(page);
+    await visitAndReturn(page, upper.getByRole('link', { name: / 공고 보기$/ }));
+    await expect(lines.nth(5).getByRole('button').first()).toHaveAttribute('aria-expanded', 'true');
+    // 끌려간다면 부드럽게 움직이므로 다 움직인 뒤에 잰다.
+    await page.waitForTimeout(600);
+    expect(await scrolled(page)).toBe(before);
   });
 
   test('이번 달 칸에서 지난달로 넘기고 하루를 누르면 그날 공고가 달력의 건수만큼 나온다', async ({
@@ -357,6 +447,39 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     );
     await expect(line.getByRole('table')).toHaveCount(0);
     await expect(line).toBeInViewport({ ratio: 1 });
+  });
+
+  test('품목을 적지 않은 공고는 품목 자리에 학교 이름을 뺀 공고 제목을 한 줄로 보이고, 줄 높이는 다른 공고와 같다', async ({
+    page
+  }) => {
+    const untold = (row: Locator) => row.filter({ hasText: TITLE_REST });
+    const heights = (rows: Locator) =>
+      rows.evaluateAll((all) => [
+        ...new Set(all.map((row) => Math.round(row.getBoundingClientRect().height)))
+      ]);
+    await openHome(page, { search: '?open=missed' });
+    const missed = sheet(page)
+      .getByRole('row')
+      .filter({ has: page.getByRole('button') });
+    await expect(untold(missed)).not.toHaveCount(0);
+    const title = untold(missed).first().getByTitle(TITLE_REST);
+    const school = await untold(missed).first().getByRole('button').textContent();
+    await expect(title).toHaveText(TITLE_REST);
+    await expect(title).toHaveAttribute('title', `${school} ${TITLE_REST}`);
+    expect(await heights(missed)).toHaveLength(1);
+
+    const notice = sourceOf(10).find(
+      ({ day, stage, itemLabel }) =>
+        day.startsWith('2026-12') && stage === 'awarded' && itemLabel === null
+    )!;
+    await openHome(page, { account: '10-quiet', search: '?open=results' });
+    await calendarDay(page, notice.day).click();
+    await homeReady(page);
+    const lines = sheet(page)
+      .getByRole('listitem')
+      .filter({ has: page.locator('[data-tip]') });
+    const line = untold(lines).filter({ hasText: notice.school }).first();
+    await expect(line.getByTitle(notice.title)).toHaveText(TITLE_REST);
   });
 
   test('놓쳤지만 칸에서 공고를 누르면 값 자가 그 공고로 바뀌고, 아래 방향키로 다음 공고로 간다', async ({

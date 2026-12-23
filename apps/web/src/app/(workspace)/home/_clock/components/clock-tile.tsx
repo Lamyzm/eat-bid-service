@@ -33,6 +33,7 @@ export function ClockTile() {
         home === null || openingDay === null ? null : (
           <ClockFull
             openingDay={openingDay}
+            businessIds={home.businesses.map(({ businessId }) => businessId)}
             connected={view?.kind === 'opening-day'}
             asOf={home.basis.asOf}
             refreshing={refreshing}
