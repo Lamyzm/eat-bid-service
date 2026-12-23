@@ -138,6 +138,10 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listTodayIntake: () => ({ query: { kind: "notices", include: ["item", "recent", "item-counts"], items: ["육류"] } }),
   // 개찰 예정 수는 입력이 없다. 회차 요약 (build, 개찰 시각) 색인 범위 두 번이다(#1243).
   getIntakeOpenings: () => ({}),
+  // 홈 전국 현황판의 지도·타일 건수다. 입력이 없고 두 갈래의 오늘 줄과 오늘 개찰 줄을 한 번에 센다(#1182).
+  getIntakeRegionCounts: () => ({}),
+  // 홈 전국 현황판의 첫 목록이다. 거르지 않은 첫 쪽이 가장 무겁다 — 두 갈래의 오늘 줄 전부를 묶고 묶음마다 앞줄에 공고 사실을 붙인다(#1182).
+  listIntakeFeed: () => ({}),
   // 내 계정
   listMyBusinesses: () => ({ query: { include: "supplier-label" } }),
   getMyRegionPreference: () => ({}),

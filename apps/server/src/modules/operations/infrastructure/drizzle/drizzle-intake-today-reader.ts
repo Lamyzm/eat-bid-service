@@ -17,7 +17,9 @@ import {
   observedLabel,
 } from "../../../procurement/infrastructure/drizzle/postgres-row-values";
 import type {
+  IntakeNoticeFacts,
   IntakeOpeningsRecord,
+  IntakeResultFacts,
   IntakeTodayCodeRecord,
   IntakeTodayItemCountsRecord,
   IntakeTodayKind,
@@ -57,28 +59,26 @@ const MART_OF: Readonly<Record<IntakeTodayKind, string>> = {
   results: "org_round_summary",
 };
 
-type CodeJson = Readonly<{ code_value_id: string; code: string; scheme: string; label: string | null }>;
+export type IntakeCodeJson = Readonly<{ code_value_id: string; code: string; scheme: string; label: string | null }>;
 
 type OverviewRow = Readonly<{
   runs: readonly Readonly<{ run_id: string; reconcile: boolean; started_at: string; ended_at: string; count: number }>[];
-  sidos: readonly Readonly<{ sido: CodeJson | null; shape_keys: readonly string[]; count: number }>[];
+  sidos: readonly Readonly<{ sido: IntakeCodeJson | null; shape_keys: readonly string[]; count: number }>[];
   unknown_region_count: number;
   sample_count: number;
   /** 참가제한지역 거름이 없으면 null이다. */
   eligibility: Readonly<{ area_count: number; unobserved_count: number }> | null;
 }>;
 
-type RowJson = Readonly<{
+/** `rowFactsJsonEntries`가 낸 공고 사실이다. */
+export type IntakeFactsJson = Readonly<{
   auction_attempt_id: string;
-  run_id: string | null;
-  run_row_count: number;
-  arrived_at: string;
   organization_id: string | null;
   organization_label: string | null;
   title: string | null;
   display_bid_no: string | null;
-  sido: CodeJson | null;
-  sigungu: CodeJson | null;
+  sido: IntakeCodeJson | null;
+  sigungu: IntakeCodeJson | null;
   base_amount: string | null;
   currency: string | null;
   floor_rate: string | null;
@@ -92,9 +92,11 @@ type RowJson = Readonly<{
   item_label: string | null;
 }>;
 
+type RowJson = IntakeFactsJson & Readonly<{ run_id: string | null; run_row_count: number; arrived_at: string }>;
+
 type PageRow = Readonly<{ cursor_found: boolean; total: number; rows: readonly RowJson[] }>;
 
-type SidoJson = Readonly<{ sido: CodeJson | null; shape_keys: readonly string[]; count: number }>;
+type SidoJson = Readonly<{ sido: IntakeCodeJson | null; shape_keys: readonly string[]; count: number }>;
 
 type WinnersRow = Readonly<{
   results: number;
@@ -108,18 +110,18 @@ type OpeningsRow = Readonly<{ total: number; unknown_region_count: number; sidos
 
 /** 시도별 수 한 줄이다. 줄이 가리키는 시도 id는 FK라 코드가 늘 있다 — 없으면 원장이 깨진 것이라 메우지 않는다. */
 function sidoOf(entry: SidoJson): IntakeTodaySidoRecord {
-  const sido = codeOf(entry.sido);
+  const sido = intakeCodeOf(entry.sido);
   if (sido === null) throw new TypeError("Today intake sido code is missing");
   return { sido, shapeKeys: entry.shape_keys, count: entry.count };
 }
 
-function singleRow<Row>(result: unknown, label: string): Row {
+export function singleRow<Row>(result: unknown, label: string): Row {
   const row = rows<Row>(result)[0];
   if (row === undefined) throw new TypeError(`${label} returned no row`);
   return row;
 }
 
-function codeOf(json: CodeJson | null): IntakeTodayCodeRecord | null {
+export function intakeCodeOf(json: IntakeCodeJson | null): IntakeTodayCodeRecord | null {
   if (json === null) return null;
   return { codeValueId: identifier(json.code_value_id), code: json.code, scheme: json.scheme, label: observedLabel(json.label) };
 }
@@ -128,19 +130,17 @@ function optionalInstant(value: string | null) {
   return value === null ? null : instantOf(value);
 }
 
-function rowOf(kind: IntakeTodayKind, json: RowJson): IntakeTodayRowRecord {
+/** 공고 사실 한 줄을 도메인 값으로 닫는다. 어느 회차·묶음에 붙는지는 부르는 쪽이 덧붙인다. */
+export function intakeFactsOf(kind: IntakeTodayKind, json: IntakeFactsJson): IntakeNoticeFacts | IntakeResultFacts {
   const base = {
     auctionAttemptId: identifier(json.auction_attempt_id),
-    runId: json.run_id,
-    runRowCount: json.run_row_count,
-    arrivedAt: instantOf(json.arrived_at),
     organization: json.organization_id === null
       ? null
       : { organizationId: identifier(json.organization_id), label: observedLabel(json.organization_label) },
     title: observedLabel(json.title),
     displayBidNo: observedLabel(json.display_bid_no),
-    sido: codeOf(json.sido),
-    sigungu: codeOf(json.sigungu),
+    sido: intakeCodeOf(json.sido),
+    sigungu: intakeCodeOf(json.sigungu),
     // 통화 없는 금액은 해석할 수 없다. 두 mart 모두 DB check가 금액과 통화를 함께 묶는다.
     baseAmount: json.base_amount === null || json.currency === null ? null : moneyValue(json.base_amount, json.currency, false),
     floorRate: bidRateValue(json.floor_rate),
@@ -161,11 +161,20 @@ function rowOf(kind: IntakeTodayKind, json: RowJson): IntakeTodayRowRecord {
   };
 }
 
+function rowOf(kind: IntakeTodayKind, json: RowJson): IntakeTodayRowRecord {
+  return { ...intakeFactsOf(kind, json), runId: json.run_id, runRowCount: json.run_row_count, arrivedAt: instantOf(json.arrived_at) };
+}
+
+/** 갈래가 읽는 mart의 활성 build 계보다. 전국 현황판도 같은 build를 읽는다. */
+export function activeIntakeBuild(database: Pick<IntakeTodayDatabase, "execute">, kind: IntakeTodayKind): Promise<MartBuildLineage | null> {
+  return readActiveMartBuildLineage(database, MART_OF[kind]);
+}
+
 export class DrizzleIntakeTodayReader implements IntakeTodayReader {
   constructor(private readonly database: IntakeTodayDatabase) {}
 
   activeBuild(kind: IntakeTodayKind): Promise<MartBuildLineage | null> {
-    return readActiveMartBuildLineage(this.database, MART_OF[kind]);
+    return activeIntakeBuild(this.database, kind);
   }
 
   async overview(scope: IntakeTodayScope): Promise<IntakeTodayOverviewRecord> {

@@ -36,6 +36,7 @@ type HomeFactRow = Readonly<{
   organization_label: string | null;
   title: string | null;
   item_label: string | null;
+  region_sido_code_value_id: string | bigint | null;
   base_amount: string;
   planned_amount: string | null;
   currency: string;
@@ -93,6 +94,7 @@ export function homeRosterFactsQuery(input: AuctionLedgerWindow & { readonly sup
     )
     select own.auction_attempt_id, own.supplier_party_id, own.opened_at,
            summary.organization_id, ${organizationLabelSql(sql`summary.organization_id`)} as organization_label, revision.title, summary.item_label,
+           summary.region_sido_code_value_id,
            summary.base_amount::text as base_amount,
            -- 예정가격 0은 eaT가 추첨 전·유찰 회차에 보내는 값이라 금액이 아니다(domain-and-data). 모름으로 읽는다.
            nullif(summary.planned_amount, 0)::text as planned_amount, summary.currency,
@@ -139,6 +141,7 @@ function factOf(row: HomeFactRow): MyHomeRosterFactRecord {
     organizationLabel: observedLabel(row.organization_label),
     title: observedLabel(row.title),
     itemLabel: observedLabel(row.item_label),
+    auctionSidoId: row.region_sido_code_value_id === null ? null : bigintValue(row.region_sido_code_value_id),
     winner: row.award_supplier_party_id === null
       ? null
       : { supplierPartyId: bigintValue(row.award_supplier_party_id), label: observedLabel(row.award_supplier_label) },

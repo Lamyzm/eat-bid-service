@@ -108,8 +108,24 @@ export function intakeFirstOpeningDayQuery(input: { readonly buildId: bigint; re
 }
 
 /**
- * 하루(`[dayStart, dayEnd)`) 개찰 예정 공고의 공고지역 시도별 수다. 공고마다 최신 개정본 한 줄이고, 취소 공고(최신 개정본의 eaT 상태 이름이
- * `공고취소`)는 뺀다. 그 날의 공고가 모두 취소라면 0건인 그 날을 낸다 — 취소만 있는 날은 드물고, 다음 날을 찾으려면 창을 다시 훑어야 한다.
+ * 하루(`[dayStart, dayEnd)`) 개찰하는 공고 줄이다. 공고마다 최신 개정본 한 줄이고, 취소 공고(최신 개정본의 eaT 상태 이름이 `공고취소`)와 격리된
+ * 회차는 뺀다. `opened`는 결과(명단)가 화면에 나온 공고다. 개찰 예정 수와 전국 현황판이 같은 줄을 센다.
+ */
+export function openingRowsSql(input: { readonly buildId: bigint; readonly dayStart: Temporal.Instant; readonly dayEnd: Temporal.Instant }): SQL {
+  return sql`
+      select summary.region_sido_code_value_id as sido_id, summary.region_sigungu_code_value_id as sigungu_id,
+             summary.result_visible_at is not null as opened
+        from mart.org_round_summary summary
+        join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
+       where summary.build_id = ${input.buildId}::bigint
+         and summary.opened_at >= ${instant(input.dayStart)} and summary.opened_at < ${instant(input.dayEnd)}
+         and summary.quarantine_reason is null
+         and revision.source_status <> ${CANCELLED_STATUS_NAME}::text`;
+}
+
+/**
+ * 하루 개찰 예정 공고(`openingRowsSql`)의 공고지역 시도별 수다. 그 날의 공고가 모두 취소라면 0건인 그 날을 낸다 — 취소만 있는 날은 드물고, 다음
+ * 날을 찾으려면 창을 다시 훑어야 한다.
  */
 export function intakeOpeningsDayQuery(input: {
   readonly buildId: bigint;
@@ -118,15 +134,7 @@ export function intakeOpeningsDayQuery(input: {
   readonly asOf: Temporal.Instant;
 }): SQL {
   return sql`
-    with day_opening as materialized (
-      select summary.region_sido_code_value_id as sido_id
-        from mart.org_round_summary summary
-        join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
-       where summary.build_id = ${input.buildId}::bigint
-         and summary.opened_at >= ${instant(input.dayStart)} and summary.opened_at < ${instant(input.dayEnd)}
-         and summary.quarantine_reason is null
-         and revision.source_status <> ${CANCELLED_STATUS_NAME}::text
-    ),
+    with day_opening as materialized (${openingRowsSql(input)}),
     sido_count as (
       select day_opening.sido_id, count(*)::integer as count from day_opening where day_opening.sido_id is not null group by day_opening.sido_id
     )

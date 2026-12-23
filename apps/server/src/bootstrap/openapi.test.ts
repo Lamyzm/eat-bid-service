@@ -68,8 +68,12 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/firms",
       "/api/v1/firms/{supplierPartyId}",
       "/api/v1/firms/{supplierPartyId}/bids",
+      // 홈 전국 현황판의 시간순 목록이다(#1182). 새 공고와 결과를 섞은 차례와 묶음을 서버가 정한다.
+      "/api/v1/intake/feed",
       // 홈 `오늘 전국 개찰`의 개찰 예정 수다(#1243). 오늘 나온 결과가 아니라 오늘 개찰할 공고를 센다.
       "/api/v1/intake/openings",
+      // 홈 전국 현황판의 시도 지도·시군구 타일 건수다(#1182).
+      "/api/v1/intake/regions",
       // 화면 머리가 30초마다 읽는 수집 표지다. 계정과 무관한 사실이라 `me` 밖의 자기 resource다(ADR 0121).
       "/api/v1/intake/status",
       // 오늘 수집이다(#927). 회차 띠·시도별 건수·회차 묶음 줄을 한 응답으로 싣는다.
@@ -261,6 +265,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getExtensionCompatibility",
         "getFirmProfile",
         "getIntakeOpenings",
+        "getIntakeRegionCounts",
         "getIntakeStatus",
         "getMyAreaRecord",
         "getMyAreasOverview",
@@ -307,6 +312,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listCodes",
         "listEligibilityAreas",
         "listFirmBids",
+        "listIntakeFeed",
         "listMyAreaAwards",
         "listMyAuctionLedgerArrivals",
         "listMyBidBoardArrivals",
