@@ -651,8 +651,19 @@
       content: '–';
     }
 
-    /* 노트북(창 높이 800 아래): 안쪽 여백을 줄여 모든 칸을 창 하나에 넣는다. */
-    @media (max-height: 800px) {
+    /* 노트북(창 높이 800 아래): 안쪽 여백을 줄여 모든 칸을 창 하나에 넣고, 펼친 그림과 자료에 높이를 준다. */
+    @variant short {
+      [data-slot='tile-side'] {
+        --tile-side-end: 1.25rem;
+        padding-top: 3.75rem;
+      }
+      /* 제목은 제자리에 있고 여백만 줄었다. 설명이 제목에 붙지 않게 덜 올린다. */
+      [data-slot='tile-side-note'] {
+        margin-top: -0.5rem;
+      }
+      [data-slot='tile-sheet-head'] {
+        padding-block: 1rem 0.25rem;
+      }
       [data-slot='expand-board'] {
         min-height: 28.75rem;
         max-height: none;

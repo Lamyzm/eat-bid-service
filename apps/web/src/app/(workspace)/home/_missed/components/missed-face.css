@@ -22,11 +22,11 @@
       display: none;
     }
   }
-  /* 금액 줄은 막대가 설 높이가 남을 때만 선다. */
+  /* 금액 줄은 막대가 설 높이가 넉넉할 때만 선다. 노트북(1366×633)에서는 분모 한 줄만 남기고 막대를 키운다. */
   [data-slot='missed-amount'] {
     display: none;
   }
-  @container tile (height >= 14rem) {
+  @container tile (height >= 18rem) {
     [data-slot='missed-amount'] {
       display: block;
     }

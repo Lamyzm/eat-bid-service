@@ -37,7 +37,7 @@ export function OpenedNoticeRow({
       render={<li />}
       className='border-b border-line last:border-0 data-open:bg-surface'
     >
-      <CollapsibleTrigger className='grid w-full cursor-pointer gap-1.5 rounded-row px-2.5 py-3 text-left hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand'>
+      <CollapsibleTrigger className='grid w-full cursor-pointer gap-1.5 rounded-row px-2.5 py-3 text-left short:py-2.5 hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand'>
         <span className='flex items-center justify-between gap-3'>
           <span className='flex min-w-0 items-center gap-2 text-subhead font-bold tracking-tight'>
             <span className='truncate'>{notice.organization}</span>

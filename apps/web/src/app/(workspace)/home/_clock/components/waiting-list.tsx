@@ -38,7 +38,7 @@ function WaitingNotices({ notices }: { readonly notices: readonly WaitingNotice[
       {notices.map((notice) => (
         <li
           key={notice.auctionId}
-          className='border-b border-line px-2.5 py-2.75 last:border-0 @2xl:grid @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @2xl:gap-x-8'
+          className='border-b border-line px-2.5 py-2.75 last:border-0 short:py-2 @2xl:grid @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @2xl:gap-x-8'
         >
           <div className='flex min-w-0 items-baseline gap-x-2 @2xl:flex-wrap'>
             <NoticeName

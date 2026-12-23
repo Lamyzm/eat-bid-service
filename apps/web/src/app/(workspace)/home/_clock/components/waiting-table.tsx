@@ -68,7 +68,10 @@ export function WaitingTable({
           </TableRow>
           {group.notices.map((notice) => (
             <TableRow key={notice.auctionId}>
-              <TableHead scope='row' className='h-auto w-full max-w-0 py-2.75 first:pl-2.5'>
+              <TableHead
+                scope='row'
+                className='h-auto w-full max-w-0 py-2.75 first:pl-2.5 short:py-2'
+              >
                 <NoticeName auctionId={notice.auctionId} organization={notice.organization} />
                 <span className='block truncate text-label font-medium text-ink-3'>
                   {waitingDetail(notice)}

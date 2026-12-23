@@ -38,7 +38,7 @@ export function RankSheet({
       title={`${monthTitle(month)}까지 누적`}
       description={
         <div className='flex min-h-10 items-center gap-3'>
-          <p className='min-w-28 text-balance'>업체를 누르면 선이 굵게 표시돼요</p>
+          <p className='min-w-28 text-balance short:hidden'>업체를 누르면 선이 굵게 표시돼요</p>
           <FirmLink chosen={chosen} />
         </div>
       }
