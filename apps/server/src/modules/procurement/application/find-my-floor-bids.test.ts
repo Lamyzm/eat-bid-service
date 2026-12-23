@@ -46,7 +46,7 @@ describe("하한선 자리 내 투찰 use case", () => {
         asked.push([...input.supplierPartyIds]);
         return [{
           attemptId: 11n,
-          supplierPartyId: 1947n,
+          supplierPartyId: 8002n,
           supplierName: "가상축산",
           rate: baseRelativeBidRate(canonicalDecimal("90.3200", 4)),
           outcome: { kind: "valid", rank: 31, validBidderCount: 53, won: false },
@@ -55,12 +55,12 @@ describe("하한선 자리 내 투찰 use case", () => {
     };
     const result = await runner.run(new FindMyFloorBids(
       스냅샷,
-      사업자들([등록({ kind: "linked", supplierPartyId: 1947n }), 등록({ kind: "unobserved" }), 등록({ kind: "evidence-conflict" })]),
+      사업자들([등록({ kind: "linked", supplierPartyId: 8002n }), 등록({ kind: "unobserved" }), 등록({ kind: "evidence-conflict" })]),
       reader,
       이름,
       지역있음,
     ).execute(입력));
-    expect(asked).toEqual([[1947n]]);
+    expect(asked).toEqual([[8002n]]);
     expect(result.linkedBusinessCount).toBe(1);
     expect(result.unlinkedBusinessCount).toBe(2);
     expect(result.bids).toHaveLength(1);

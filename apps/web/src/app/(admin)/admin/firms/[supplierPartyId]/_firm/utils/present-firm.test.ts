@@ -42,11 +42,11 @@ describe('업체 한 곳 화면 글', () => {
   });
 
   test('지도 검색은 상호와 시군구로 찾고, 상호가 없으면 링크가 없다', () => {
-    expect(mapSearchOf('청솔푸드', '경남/김해시')).toEqual({
-      text: '청솔푸드 · 김해시',
-      href: `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent('청솔푸드 김해시')}`
+    expect(mapSearchOf('해들푸드', '경남/김해시')).toEqual({
+      text: '해들푸드 · 김해시',
+      href: `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent('해들푸드 김해시')}`
     });
-    expect(mapSearchOf('청솔푸드', null)?.text).toBe('청솔푸드');
+    expect(mapSearchOf('해들푸드', null)?.text).toBe('해들푸드');
     expect(mapSearchOf(null, '경남/김해시')).toBeNull();
   });
 
@@ -77,13 +77,13 @@ describe('업체 한 곳 화면 글', () => {
     expect(
       ourCustomerLine({
         workspaceId: '12',
-        name: { kind: 'operator', text: '청솔푸드' },
+        name: { kind: 'operator', text: '해들푸드' },
         standing: 'active',
         endsAt: '2027-03-08T15:00:00Z'
       })
     ).toEqual({
       workspaceId: '12',
-      name: '청솔푸드',
+      name: '해들푸드',
       standing: '이용 중',
       expiry: '만료일 2027-03-08'
     });

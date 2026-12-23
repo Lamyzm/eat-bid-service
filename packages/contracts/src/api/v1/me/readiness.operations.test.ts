@@ -46,7 +46,7 @@ describe("내 준비 상태 조회 계약", () => {
   });
 
   test("사업장 이름이나 자리 같은 다른 key는 싣지 않는다", () => {
-    expect(myReadinessV1ResponseSchema.safeParse({ businesses: [{ ...business, name: "청솔푸드" }], pass: { state: "none" } }).success).toBe(false);
+    expect(myReadinessV1ResponseSchema.safeParse({ businesses: [{ ...business, name: "해들푸드" }], pass: { state: "none" } }).success).toBe(false);
     expect(myReadinessV1ResponseSchema.safeParse({ businesses: [], pass: { state: "none" }, seats: [] }).success).toBe(false);
   });
 });

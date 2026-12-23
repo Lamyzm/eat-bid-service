@@ -18,7 +18,7 @@ const counterpart = {
   customer: { workspaceId: '5', name: { kind: 'unnamed' }, standing: 'active' },
   registeredBusinessId: '51',
   businessNumber: '1248100998',
-  label: '오뚜기축산',
+  label: '여우비축산',
   sharedCount: 41,
   ownAttemptCount: 212,
   counterpartAttemptCount: 60,
@@ -53,8 +53,8 @@ function renderRow() {
           <SharedCustomerRow
             workspaceId='42'
             registeredBusinessId='7'
-            businessName='청솔푸드'
-            businessTitle='청솔푸드'
+            businessName='해들푸드'
+            businessTitle='해들푸드'
             columnCount={5}
             today='2026-12-12'
           />
@@ -99,9 +99,9 @@ describe('함께 넣은 고객 줄', () => {
     const screen = renderRow();
 
     expect(screen.getByText('함께 넣은 고객').textContent).toBe(
-      '함께 넣은 고객 · 2026-01~2026-12 · 청솔푸드 투찰 212건'
+      '함께 넣은 고객 · 2026-01~2026-12 · 해들푸드 투찰 212건'
     );
-    expect(screen.getByRole('link', { name: '오뚜기축산' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: '여우비축산' }).getAttribute('href')).toBe(
       '/admin/customers/5'
     );
     expect(screen.getByText('그 밖에 2곳')).toBeTruthy();

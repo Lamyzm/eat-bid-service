@@ -14,7 +14,7 @@ const grant = { now, liveEndsAt: null };
 const filled: PassFormValues = {
   term: { period: '1', until: null },
   reason: 'payment',
-  payerName: '  김청솔 ',
+  payerName: '  김해들 ',
   memo: '   '
 };
 
@@ -23,7 +23,7 @@ describe('발급·연장 폼의 셈', () => {
     expect(passCommandOf(filled, grant, false)).toEqual({
       length: { kind: 'months', months: 1 },
       reason: 'payment',
-      payerName: '김청솔'
+      payerName: '김해들'
     });
   });
 

@@ -51,7 +51,7 @@ interface Input {
   readonly floorNational: NationalAreasV1Response | null;
   /** 고른 사업장 id다. null이면 사업장 전체다. */
   readonly businessId: string | null;
-  /** 고른 사업장 이름이다(묶음 머리 `오뚜기축산이 넣을 수 있는 곳`). */
+  /** 고른 사업장 이름이다(묶음 머리 `여우비축산이 넣을 수 있는 곳`). */
   readonly businessName: string | null;
   readonly requestedId: string | null;
 }

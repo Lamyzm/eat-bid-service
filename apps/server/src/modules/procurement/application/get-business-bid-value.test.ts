@@ -95,7 +95,7 @@ function subject(options: {
   readonly events?: string[];
 }) {
   const clock = fixedClock(Temporal.Instant.from("2026-12-06T05:00:00Z"));
-  const lookup = options.lookup ?? { kind: "found", business: linked(41n, 1946n) };
+  const lookup = options.lookup ?? { kind: "found", business: linked(41n, 8001n) };
   const businesses: RegisteredBusinessReader = {
     find: async () => lookup,
     list: async () => lookup.kind === "found" ? [lookup.business] : [],
@@ -152,7 +152,7 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ searchText: BID_NO, eligibilityAreaCodeValueIds: null, itemAtoms: null, closesWithinHours: null });
     expect(ledger).toHaveLength(1);
-    expect(ledger[0]?.map((entry) => [entry.method, entry.supplierPartyId])).toEqual([["learned", 1946n]]);
+    expect(ledger[0]?.map((entry) => [entry.method, entry.supplierPartyId])).toEqual([["learned", 8001n]]);
   });
 
   test("학습 값도 맞춤도 없는 사업장은 넣을 공고와 같은 전국 규칙 값을 받고 장부에 규칙으로 남긴다", async () => {
@@ -167,7 +167,7 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     // 기록 없는 새 업체다(#533 ④). 업체 연결 여부로 값을 닫지 않는다 — 규칙은 업체를 보지 않는다.
     const unobserved: RegisteredBusinessLookup = {
       kind: "found",
-      business: { ...linked(41n, 1946n), supplier: { kind: "unobserved" } },
+      business: { ...linked(41n, 8001n), supplier: { kind: "unobserved" } },
     };
     expect(await run(subject({ lookup: unobserved }))).toMatchObject({ state: "valued", value: { kind: "value", method: "national-rule" } });
   });

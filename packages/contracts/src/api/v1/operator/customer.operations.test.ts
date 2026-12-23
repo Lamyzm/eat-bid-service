@@ -8,8 +8,8 @@ import { operatorCustomerChangeSchema, operatorNewCustomerSchema } from "./custo
 describe("운영자 고객 공개 계약", () => {
   test("목록 조건은 비우면 전체·전체·만료일 순·첫 쪽이고 주소의 쪽 번호 글자를 수로 받는다", () => {
     expect(operatorCustomerListQuerySchema.parse({})).toEqual({ state: "all", changed: "all", sort: "ends", page: 1 });
-    expect(operatorCustomerListQuerySchema.parse({ state: "ending", page: "3", q: "청솔" }))
-      .toEqual({ state: "ending", changed: "all", sort: "ends", page: 3, q: "청솔" });
+    expect(operatorCustomerListQuerySchema.parse({ state: "ending", page: "3", q: "해들" }))
+      .toEqual({ state: "ending", changed: "all", sort: "ends", page: 3, q: "해들" });
     expect(operatorCustomerListQuerySchema.safeParse({ state: "soon" }).success).toBe(false);
     expect(operatorCustomerListQuerySchema.safeParse({ page: "0" }).success).toBe(false);
     expect(operatorCustomerListQuerySchema.safeParse({ q: "" }).success).toBe(false);
@@ -17,19 +17,19 @@ describe("운영자 고객 공개 계약", () => {
   });
 
   test("고객 이름은 운영자 이름·상호·이름 없음 셋 가운데 하나이고 이름 바꾸기는 null로 지운다", () => {
-    expect(operatorCustomerNameSchema.parse({ kind: "business", label: "청솔푸드", otherBusinessCount: 2 }).kind).toBe("business");
+    expect(operatorCustomerNameSchema.parse({ kind: "business", label: "해들푸드", otherBusinessCount: 2 }).kind).toBe("business");
     expect(operatorCustomerNameSchema.safeParse({ kind: "operator", text: "" }).success).toBe(false);
     expect(renameOperatorCustomerCommandSchema.parse({ name: null })).toEqual({ name: null });
     expect(renameOperatorCustomerCommandSchema.safeParse({ name: "가".repeat(61) }).success).toBe(false);
   });
 
   test("변경 기록 줄은 종류마다 칸이 정해져 있고 새 고객 판정은 셋 가운데 하나다", () => {
-    const base = { occurredAt: "2026-12-10T00:00:00Z", registeredBusinessId: "7", businessNumber: "1948112343" };
+    const base = { occurredAt: "2026-12-10T00:00:00Z", registeredBusinessId: "7", businessNumber: "9000000603" };
     expect(operatorCustomerChangeSchema.parse({ ...base, kind: "business-revoked", revoker: "operator" }).kind).toBe("business-revoked");
     expect(operatorCustomerChangeSchema.safeParse({ ...base, kind: "business-revoked" }).success).toBe(false);
     expect(operatorCustomerChangeSchema.parse({ ...base, kind: "area-changed", addedCodeValueIds: ["3"], removedCodeValueIds: [] }).kind)
       .toBe("area-changed");
-    expect(operatorCustomerChangeSchema.safeParse({ kind: "new-customer-dismissed", occurredAt: base.occurredAt, businessNumber: "1948112343" }).success)
+    expect(operatorCustomerChangeSchema.safeParse({ kind: "new-customer-dismissed", occurredAt: base.occurredAt, businessNumber: "9000000603" }).success)
       .toBe(false);
     expect(operatorNewCustomerSchema.safeParse({ state: "dismissed" }).success).toBe(false);
     expect(operatorNewCustomerSchema.parse({ state: "none" })).toEqual({ state: "none" });

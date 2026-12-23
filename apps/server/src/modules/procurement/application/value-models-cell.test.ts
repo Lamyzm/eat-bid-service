@@ -16,7 +16,7 @@ import { businessValueFor, businessValueLedgerEntries } from "./decide-business-
 import { valueModelsCellFor } from "./value-models-cell";
 import { learnedReaderOf, marketRoundsOf } from "../../../../fixtures/per-firm-readers";
 
-const FIRM = BigInt(3450);
+const FIRM = BigInt(8004);
 const month = kstMonth("2026-12");
 const rounds: MarketRound[] = [0, 1, 2].flatMap(() => MARKET_PICK_FIXTURE.rounds.map((ratios) => ({
   competitorRatios: ratios.map((ratio) => floorRelativeRatio(canonicalDecimal(ratio, 8))),

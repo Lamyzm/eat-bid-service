@@ -12,9 +12,9 @@ type StatItem = import('./stat-cards').StatItem;
 afterEach(cleanup);
 
 const NAMES = [
-  '청솔푸드',
-  '동원축산',
-  '오뚜기축산',
+  '해들푸드',
+  '도란축산',
+  '여우비축산',
   '부경축산',
   '한빛푸드',
   '대동유통',
@@ -158,7 +158,7 @@ describe('숫자 카드(stat-cards)', () => {
     const handle = screen.getByRole('button', { name: /사업장별/ });
     expect(handle.className).toContain('cursor-pointer');
     // 팁은 화면 읽기에 이어지지 않아, 사업장별 숫자를 손잡이 안의 숨은 글로 늘 읽힌다.
-    expect(handle.querySelector('.sr-only')?.textContent).toContain('사업장별 청솔푸드 0건');
+    expect(handle.querySelector('.sr-only')?.textContent).toContain('사업장별 해들푸드 0건');
     await userEvent.tab();
     expect(document.activeElement).toBe(handle);
     await screen.findByText('우리농산');

@@ -14,7 +14,7 @@ const counterpart = {
   customer: { workspaceId: "5", name: { kind: "unnamed" }, standing: "active" },
   registeredBusinessId: "51",
   businessNumber: "1248100998",
-  label: "오뚜기축산",
+  label: "여우비축산",
   sharedCount: 41,
   ownAttemptCount: 212,
   counterpartAttemptCount: 60,

@@ -9,7 +9,7 @@ describe('주소의 둘러볼 업체', () => {
   });
 
   test('이름·0·앞자리 0·빈 값·사업자번호 꼴은 계약이 받지 않는 업체 번호라 틀린 번호로 가른다', () => {
-    for (const value of ['청솔푸드', '0', '07701', '', '123-45-67890']) {
+    for (const value of ['해들푸드', '0', '07701', '', '123-45-67890']) {
       expect(browseTargetOf(value)).toEqual({ kind: 'invalid' });
     }
   });
@@ -24,6 +24,6 @@ describe('사업자번호 전부를 적었는지', () => {
 
   test('앞부분이나 이름은 전부가 아니다', () => {
     expect(isWholeBusinessNumber('123-45')).toBe(false);
-    expect(isWholeBusinessNumber('청솔푸드')).toBe(false);
+    expect(isWholeBusinessNumber('해들푸드')).toBe(false);
   });
 });

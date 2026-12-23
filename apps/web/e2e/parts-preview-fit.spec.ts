@@ -194,7 +194,7 @@ test('숫자 카드: 읽는 중·다 읽음·빈 칸·실패의 카드 높이가
 
 test('펼침 판 폭은 찾는 동안 그대로다(찾기 칸이 손 밑에서 움직이지 않는다)', async ({ page }) => {
   const cases = [
-    ['/preview/parts/chip-select?long=1&nf=12', /^업체:/, '동원'],
+    ['/preview/parts/chip-select?long=1&nf=12', /^업체:/, '도란'],
     ['/preview/parts/business-picker?long=1&nf=12', /사업장 고르기, 전체 사업장/, '농']
   ] as const;
   for (const [path, trigger, query] of cases) {

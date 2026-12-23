@@ -12,12 +12,12 @@ type Facts = Omit<PanelFacts, 'today'>;
 const nextRequest = (facts: Facts) => ask({ ...facts, today: TODAY });
 const panelView = (facts: Facts) => viewOf({ ...facts, today: TODAY });
 
-const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
+const FIRM = { businessNumber: '9000000016', name: '해들푸드' };
 const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null, submission: { kind: 'none' } } as const;
 /** 공고 목록처럼 상세가 아닌 화면이다. */
 const LIST = { screen: null, bidNo: null, firm: FIRM, ability: null, amount: null, submission: null } as const;
 const SIGNED_IN = { kind: 'signed-in', account: 't***@example.com' } as const;
-const MATCHED = { kind: 'matched', businessId: '41', label: '청솔푸드' } as const;
+const MATCHED = { kind: 'matched', businessId: '41', label: '해들푸드' } as const;
 const AUCTION = {
   auctionId: '2797346',
   displayBidNo: 'E261204-702470-0',
@@ -86,7 +86,7 @@ describe('패널 한 장', () => {
   test('값이 오면 기초금액 대비 %와 원 금액을 보이고 그 아래 공고 확인표를 둔다', () => {
     const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) });
     expect(view).toEqual({
-      firmName: '청솔푸드',
+      firmName: '해들푸드',
       today: TODAY,
       eatSignedIn: true,
       eatbidSignedIn: true,
@@ -308,24 +308,24 @@ describe('패널 한 장', () => {
 
   test('eaT 화면에서 이름을 못 읽었으면 등록의 원본 업체명을 보인다', () => {
     const view = panelView({ reading: { ...LIST, firm: { businessNumber: '9000000016', name: null } }, session: SIGNED_IN, match: MATCHED });
-    expect(view.firmName).toBe('청솔푸드');
+    expect(view.firmName).toBe('해들푸드');
   });
 });
 
 describe('eaT가 사업자번호를 상세 화면에만 둘 때', () => {
-  const LIST_SIGNED_IN = { ...LIST, firm: { businessNumber: null, name: '청솔푸드' } };
+  const LIST_SIGNED_IN = { ...LIST, firm: { businessNumber: null, name: '해들푸드' } };
 
   test('목록 화면에서는 로그인 업체 이름만 보이고 공고 상세를 열라고 하며 등록 목록을 묻지 않는다', () => {
     expect(nextRequest({ reading: LIST_SIGNED_IN, session: SIGNED_IN })).toEqual({ kind: 'none' });
     const view = panelView({ reading: LIST_SIGNED_IN, session: SIGNED_IN });
     expect(view.body.kind).toBe('eat-open-detail');
     expect(view.eatSignedIn).toBe(true);
-    expect(view.firmName).toBe('청솔푸드');
+    expect(view.firmName).toBe('해들푸드');
     expect(view.bidPlace).toBeNull();
   });
 
   test('상세 화면인데 사업자번호가 아직 없으면 확인 중으로 둔다', () => {
-    const reading = { ...READING, firm: { businessNumber: null, name: '청솔푸드' } };
+    const reading = { ...READING, firm: { businessNumber: null, name: '해들푸드' } };
     expect(nextRequest({ reading, session: SIGNED_IN })).toEqual({ kind: 'none' });
     expect(panelView({ reading, session: SIGNED_IN }).body.kind).toBe('checking');
   });

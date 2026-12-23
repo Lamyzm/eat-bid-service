@@ -106,34 +106,34 @@ describe("공고 금액 배정 기록", () => {
   test("동시 요청 둘은 한 곳만 맡고, 자리를 회수하면 다음 후보에게, 정정공고로 자격이 빠지면 걸친 자리에게 넘긴다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await owner.unsafe(seed);
-      const odd = await workspace(api, "오뚜기축산");
-      const dongwon = await workspace(api, "동원축산");
+      const odd = await workspace(api, "여우비축산");
+      const doran = await workspace(api, "도란축산");
       const oddSeat = await seat(api, odd, MEAT, "2026-11-01T15:00:00Z");
-      const dongwonSeat = await seat(api, dongwon, FISH, "2026-11-02T15:00:00Z");
+      const doranSeat = await seat(api, doran, FISH, "2026-11-02T15:00:00Z");
 
       const clock = new MovableClock(Temporal.Instant.from("2026-11-05T01:00:00Z"));
       const store = new DrizzleSeatAssignmentStore(drizzle({ client: api }) as unknown as SeatAssignmentDatabase);
       const assign = (auctionAttemptId: bigint) => Effect.runPromise(new AssignAuctionAmount(store, clock).execute({ auctionAttemptId }));
 
-      // 두 품목 공고에 두 자리가 걸쳤다. 동시에 물어도 둘 다 우선권이 이른 오뚜기를 답하고 줄은 하나다.
+      // 두 품목 공고에 두 자리가 걸쳤다. 동시에 물어도 둘 다 우선권이 이른 여우비를 답하고 줄은 하나다.
       const answers = await Promise.all([assign(BOTH), assign(BOTH), assign(BOTH)]);
       for (const answer of answers) expect(answer).toEqual({ kind: "assigned", workspaceId: odd, marketSeatId: oddSeat });
       expect(await api.unsafe(`select count(*)::int as count from app.auction_amount_assignment where auction_attempt_id = ${BOTH}`))
         .toEqual<object[]>([{ count: 1 }]);
 
-      // 오뚜기 자리를 회수하면(끝을 자름) 다음 요청이 동원에게 넘긴다. 이전 줄은 닫혀 남는다.
+      // 여우비 자리를 회수하면(끝을 자름) 다음 요청이 도란에게 넘긴다. 이전 줄은 닫혀 남는다.
       await api.unsafe(`update app.market_seat set ends_at = '2026-11-05T02:00:00Z' where market_seat_id = ${oddSeat}`);
       clock.set("2026-11-05T03:00:00Z");
-      expect(await assign(BOTH)).toEqual({ kind: "assigned", workspaceId: dongwon, marketSeatId: dongwonSeat });
+      expect(await assign(BOTH)).toEqual({ kind: "assigned", workspaceId: doran, marketSeatId: doranSeat });
       expect((await api.unsafe(`
         select kind, superseded_at is not null as closed, candidate_market_seat_ids::text as candidates
           from app.auction_amount_assignment where auction_attempt_id = ${BOTH} order by auction_amount_assignment_id
       `)).map((row) => ({ ...row }))).toEqual<object[]>([
-        { kind: "took", closed: true, candidates: `{${oddSeat},${dongwonSeat}}` },
-        { kind: "handed_over", closed: false, candidates: `{${dongwonSeat}}` },
+        { kind: "took", closed: true, candidates: `{${oddSeat},${doranSeat}}` },
+        { kind: "handed_over", closed: false, candidates: `{${doranSeat}}` },
       ]);
 
-      // 축산 공고는 오뚜기가 없으니 아무도 맡지 않는다. 오뚜기 자리를 새로 열어 맡긴 뒤, 정정공고가 품목을 수산으로 바꾸면 동원에게 간다.
+      // 축산 공고는 여우비가 없으니 아무도 맡지 않는다. 여우비 자리를 새로 열어 맡긴 뒤, 정정공고가 품목을 수산으로 바꾸면 도란에게 간다.
       expect(await assign(CORRECTED)).toEqual({ kind: "unassigned", reason: "no-seat" });
       const reopened = await seat(api, odd, MEAT, "2026-11-05T02:30:00Z");
       expect(await assign(CORRECTED)).toEqual({ kind: "assigned", workspaceId: odd, marketSeatId: reopened });
@@ -143,7 +143,7 @@ describe("공고 금액 배정 기록", () => {
         ${links(9203n, [FISH])}
       `);
       clock.set("2026-11-05T04:00:00Z");
-      expect(await assign(CORRECTED)).toEqual({ kind: "assigned", workspaceId: dongwon, marketSeatId: dongwonSeat });
+      expect(await assign(CORRECTED)).toEqual({ kind: "assigned", workspaceId: doran, marketSeatId: doranSeat });
       expect(await api.unsafe(`
         select basis_observation_id::int as basis from app.auction_amount_assignment
          where auction_attempt_id = ${CORRECTED} and superseded_at is null
@@ -157,12 +157,12 @@ describe("공고 금액 배정 기록", () => {
   test("같은 공고의 배정을 동시에 물어도 배정 줄은 하나이고 모든 응답이 같은 워크스페이스를 가리킨다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await owner.unsafe(seed);
-      const odd = await workspace(api, "오뚜기축산");
-      const dongwon = await workspace(api, "동원축산");
+      const odd = await workspace(api, "여우비축산");
+      const doran = await workspace(api, "도란축산");
       const waiting = await workspace(api, "선점만 한 집");
       // 우선권이 같으면 자리 번호가 작은 쪽이다. 동시에 물어도 어느 요청이 먼저 쓰든 결론은 하나다.
       const oddSeat = await seat(api, odd, MEAT, "2026-11-01T15:00:00Z");
-      await seat(api, dongwon, FISH, "2026-11-01T15:00:00Z");
+      await seat(api, doran, FISH, "2026-11-01T15:00:00Z");
       // 선점(held) 자리는 금액을 받지 않는다(PDR-0010 결정 4). 활성 자리 판정도 그 상태를 세지 않는다. 같은 (지역, 품목) 자리는
       // 상태와 무관하게 기간이 겹칠 수 없어 다른 품목에 둔다.
       const GRAIN = 9200000000000023n;
@@ -219,13 +219,13 @@ describe("공고 금액 배정 기록", () => {
         insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
         values (9205, ${GIMHAE}, 'eligibility_area'), (9205, ${restricted}, 'main_item_restriction');
       `);
-      const odd = await workspace(api, "오뚜기축산");
-      const dongwon = await workspace(api, "동원축산");
+      const odd = await workspace(api, "여우비축산");
+      const doran = await workspace(api, "도란축산");
       // 우선권이 더 이른 축산 자리가 있어도 품목 제한 없음 공고에는 걸치지 않는다.
-      await seat(api, dongwon, MEAT, "2026-11-01T15:00:00Z");
+      await seat(api, doran, MEAT, "2026-11-01T15:00:00Z");
       const openSeat = await seat(api, odd, unrestricted, "2026-11-02T15:00:00Z");
       // `Y` 코드로 자리를 만들어도 품목 칸이 되지 않는다 — `Y`인 공고는 품목 원자 자리가 받는다.
-      await seat(api, dongwon, restricted, "2026-11-01T15:00:00Z");
+      await seat(api, doran, restricted, "2026-11-01T15:00:00Z");
 
       const clock = new MovableClock(Temporal.Instant.from("2026-11-05T01:00:00Z"));
       const store = new DrizzleSeatAssignmentStore(drizzle({ client: api }) as unknown as SeatAssignmentDatabase);
@@ -239,7 +239,7 @@ describe("공고 금액 배정 기록", () => {
       // 품목 원자도 `N`도 없으면 품목 칸을 모른다. 지역만으로 넓히지 않는다(ADR 0071 기각안).
       expect(await assign(FLAGGED_ONLY)).toEqual({ kind: "unassigned", reason: "no-item" });
       // 기존 품목 공고는 그대로 품목 원자로 걸친다.
-      expect(await assign(CORRECTED)).toEqual({ kind: "assigned", workspaceId: dongwon, marketSeatId: expect.any(BigInt) });
+      expect(await assign(CORRECTED)).toEqual({ kind: "assigned", workspaceId: doran, marketSeatId: expect.any(BigInt) });
     });
   }, 120_000);
 });

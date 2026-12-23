@@ -87,9 +87,9 @@ const martSeed = `
     (build_id, supplier_party_id, opened_at, auction_attempt_id, organization_id, roster_size, submission_count, result,
      winner_supplier_party_id, supplier_label)
   values
-    (934, 7702, '2026-09-05T05:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, 3, 1, 'awarded', 7702, '동원축산'),
-    (934, 7702, '2026-09-06T05:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, 3, 2, 'above-floor', 7701, '동원축산'),
-    (934, 7702, '2026-10-01T02:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, 2, 1, 'not-awarded', null, '동원축산'),
+    (934, 7702, '2026-09-05T05:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, 3, 1, 'awarded', 7702, '도란축산'),
+    (934, 7702, '2026-09-06T05:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, 3, 2, 'above-floor', 7701, '도란축산'),
+    (934, 7702, '2026-10-01T02:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, 2, 1, 'not-awarded', null, '도란축산'),
     (934, 7701, '2026-09-05T05:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, 3, 2, 'below-floor', 7702, '내 업체'),
     (934, 7701, '2026-09-06T05:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, 3, 1, 'awarded', 7701, '내 업체'),
     (934, 7703, '2026-09-06T05:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, 3, 1, 'above-floor', 7701, '세 번째'),

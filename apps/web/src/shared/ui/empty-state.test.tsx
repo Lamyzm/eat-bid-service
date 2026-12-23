@@ -148,7 +148,7 @@ describe('빈 상태와 읽기 실패 덩이', () => {
     const screen = render(
       <EmptyState
         art={{ kind: 'icon', icon: 'inbox' }}
-        title='청솔푸드 외 9곳은 이번 달 넣은 공고가 없어요'
+        title='해들푸드 외 9곳은 이번 달 넣은 공고가 없어요'
       />
     );
     const header = screen.getByRole('status').querySelector('[data-slot="empty-header"]');

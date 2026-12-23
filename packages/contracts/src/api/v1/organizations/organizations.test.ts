@@ -49,7 +49,7 @@ describe("학교 상세 계약(#933)", () => {
 
   test("자주 넣는 업체는 업체 id·실명·넣은 수·낙찰 수만 싣고 고객 여부·금액 칸은 받지 않는다", () => {
     const bidders = {
-      bidders: [{ supplierPartyId: "7702", name: "동원축산", bidCount: 10, wonCount: 2 }],
+      bidders: [{ supplierPartyId: "7702", name: "도란축산", bidCount: 10, wonCount: 2 }],
       meta: { asOf: "2026-12-15T03:00:00Z", window, lineage, auctionCount: 12, bidderCount: 1 },
     };
     expect(organizationBiddersV1ResponseSchema.parse(bidders)).toEqual(bidders);

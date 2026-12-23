@@ -184,7 +184,7 @@ describe('지역 상세 조립(loadArea)', () => {
     const view = await ready(GIMHAE_ID);
     if (view.winners.kind !== 'rows') throw new Error('낙찰 업체가 없다');
     const mine = view.winners.rows.filter((row) => row.mine);
-    expect(mine.map((row) => row.name)).toEqual(['오뚜기축산']);
+    expect(mine.map((row) => row.name)).toEqual(['여우비축산']);
     expect(view.winners.rows.map((row) => row.wonCount).slice(0, 3)).toEqual([31, 30, 29]);
   });
 

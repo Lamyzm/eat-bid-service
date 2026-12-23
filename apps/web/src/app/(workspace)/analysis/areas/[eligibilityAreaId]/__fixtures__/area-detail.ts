@@ -28,7 +28,7 @@ const SCHOOLS =
   );
 
 const WINNERS =
-  '푸드메이트|한수유통|가나푸드|해솔푸드|엘림|아주푸드|기록푸드|온누리|용푸드|호야축산|농업회사법인 (주)태백축산|더클래식|다온식품|새벽농산|청솔푸드|바른유통'.split(
+  '푸드메이트|한수유통|가나푸드|해솔푸드|엘림|아주푸드|기록푸드|온누리|용푸드|호야축산|농업회사법인 (주)태백축산|더클래식|다온식품|새벽농산|해들푸드|바른유통'.split(
     '|'
   );
 
@@ -135,7 +135,7 @@ export function areaWinnersFixture(
     area: summary.area,
     rows: WINNERS.map((label, index) => ({
       supplierPartyId: index === 3 ? '4200' : String(500 + index),
-      label: index === 3 ? '오뚜기축산' : label,
+      label: index === 3 ? '여우비축산' : label,
       wonCount: 31 - index,
       lastWonAt: '2026-11-20T01:00:00Z'
     })),

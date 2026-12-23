@@ -22,7 +22,7 @@ const meta = {
 
 const 투찰 = (outcome: unknown) => ({
   attemptId: "11",
-  supplier: { supplierPartyId: "1947", name: "가상축산" },
+  supplier: { supplierPartyId: "8002", name: "가상축산" },
   rate: { value: "90.3200", unit: "percentage-points" },
   outcome,
 });

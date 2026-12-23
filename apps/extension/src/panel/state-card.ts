@@ -12,7 +12,7 @@ import { element, outIcon, type Children } from './dom';
 export type OpenHelp = (anchor: HelpAnchor) => void;
 
 /**
- * 맨 위 판의 제목 `청솔푸드 eatbid 값`이다. 값이 있든 없든 같은 자리에 같은 사업장 이름을 둬, 같은 공고를 다른 사업장으로 다시 열었을 때
+ * 맨 위 판의 제목 `해들푸드 eatbid 값`이다. 값이 있든 없든 같은 자리에 같은 사업장 이름을 둬, 같은 공고를 다른 사업장으로 다시 열었을 때
  * 바뀐 것을 제목에서 바로 알게 한다(#967 §1). 이름은 e2e가 읽는 `panel-firm`이다.
  */
 export function firmTitle(document: Document, firmName: string | null): HTMLElement {

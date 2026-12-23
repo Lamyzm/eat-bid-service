@@ -39,9 +39,9 @@ describe('등록 사업자 업체명', () => {
   const linked = business({ kind: 'linked', supplierPartyId: '9' });
 
   test('원본 명단의 업체명을 번호 앞에 두고 읽기 이름에도 넣는다', () => {
-    const named = { ...linked, supplierLabel: '(주)오뚜기축산' };
-    expect(businessNameText(named)).toBe('(주)오뚜기축산');
-    expect(businessAccessibleName(named)).toBe('등록 사업자 (주)오뚜기축산 124-81-00998');
+    const named = { ...linked, supplierLabel: '(주)여우비축산' };
+    expect(businessNameText(named)).toBe('(주)여우비축산');
+    expect(businessAccessibleName(named)).toBe('등록 사업자 (주)여우비축산 124-81-00998');
   });
 
   test('연결된 업체의 이름이 관측되지 않았으면 미확인이라고 말하고, 옛 서버가 이름을 싣지 않았으면 아무것도 보이지 않는다', () => {
