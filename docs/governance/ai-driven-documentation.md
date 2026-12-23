@@ -64,8 +64,8 @@ eatbid는 특정 AI 도구의 대화나 task list가 아니라 **공유 작업 �
   Claude 지침으로 자동 로드하지 않는다.
 - Claude auto memory와 session task는 개인 실행 보조물이다. 다른 machine·agent와 공유되는 결정
   기록으로 인용하지 않는다.
-- 저장소는 Claude session hook을 두지 않는다(ADR 0073). hook을 다시 두더라도 공용 script를 부르기만 하고 hook
-  자체에 유일한 품질 규칙을 구현하지 않는다.
+- Claude session hook은 세션 시작 현황을 보여 주고 끝난 세션이 남긴 것을 치우는 일만 한다(ADR 0132). 세션 잠금이나 claim은
+  두지 않는다(ADR 0073). hook은 공용 script를 부르기만 하고, hook 자체에 유일한 품질 규칙을 구현하지 않는다.
 - `.claude/skills`는 `.agents/skills`의 생성 projection이다. `pnpm agent:skills:write`로만 갱신하고
   `pnpm architecture:check`가 drift를 실패시킨다.
 - Claude 세션은 issue 가지에서 스스로 커밋하고 `pnpm workflow:pr`로 PR을 연다. claim이나 세션 잠금은 없다.
@@ -82,8 +82,9 @@ eatbid는 특정 AI 도구의 대화나 task list가 아니라 **공유 작업 �
 ### 3.4 GitHub issue와 git hook
 
 - Codex와 Claude Code는 같은 `gh` 로그인으로 issue를 읽고 쓴다. 별도 MCP 연결이나 API key는 없다.
-- 가지는 `<type>/<N>-<slug>`이고 `pnpm workflow:pr`이 본문에 `Closes #N`을 넣어 병합 때 issue를 닫는다.
-- 저장소 hook은 `.githooks/pre-commit`(변경 범위 architecture 검사)과 `pre-push`(main 직접 push 거절, 선택적
+- 가지는 `<type>/<N>-<slug>`이고 `pnpm workflow:pr`이 본문에 `Closes #N`을 넣어 병합 때 issue를 닫는다. 같은 명령이
+  issue를 보드에 올리고 `리뷰`로 옮긴다(ADR 0132).
+- git hook은 `.githooks/pre-commit`(변경 범위 architecture 검사)과 `pre-push`(main 직접 push 거절, 선택적
   AI advisory)뿐이다. 한 worktree를 한 세션이 쓰는 규칙은 잠금이 아니라 세션을 나누는 사람이 지킨다.
 - 인계 절차는 [`agent-resume.md`](../operations/agent-resume.md)를 따른다. 결정 근거는 ADR 0073이다.
 
