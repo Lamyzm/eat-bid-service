@@ -30,7 +30,7 @@ export const INTAKE_TODAY_LANE_MODES: readonly { readonly lane: IntakeTodayKind;
   { lane: "results", mode: RECONCILE_MODE, reconcile: true },
 ];
 
-/** 그 날 첫 줄이 앞날 저녁 회차에 붙을 수 있어 회차를 그 날 시작보다 사흘 앞(주말을 넘는 월요일)부터 본다. */
+/** 그 날 첫 줄이 앞날 저녁 회차에 붙을 수 있어 회차를 그 날 시작보다 사흘 앞부터 본다. 수집은 매일 돌지만(ADR 0133) 하루 이틀 멈춘 뒤의 첫 회차도 잡는다. */
 const RUN_LOOKBACK = "3 days";
 
 export function instant(value: Temporal.Instant): SQL {

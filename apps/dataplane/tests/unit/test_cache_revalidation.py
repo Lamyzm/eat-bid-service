@@ -154,21 +154,31 @@ class _투영저장소:
 
 
 class _mart저장소:
+    def __init__(self, reusable: OpenedMartBuild | None = None) -> None:
+        self._reusable = reusable
+        self.열린_횟수 = 0
+
     def run_mode(self, _run_id: UUID) -> str | None:
         return "poll-open"
 
+    def reusable_build(self, _plan: Any) -> OpenedMartBuild | None:
+        return self._reusable
+
     def open_build(self, _plan: Any) -> OpenedMartBuild:
+        self.열린_횟수 += 1
         # 같은 봉인된 입력의 결과가 이미 공개 중인 상태다. 다시 쌓지 않고 활성 결과만 돌려준다.
         return OpenedMartBuild(build_id=7, status="active", row_count=3)
 
 
-def _애플리케이션(기록: list[Mapping[str, object]] | None = None) -> Application:
+def _애플리케이션(
+    기록: list[Mapping[str, object]] | None = None, *, 저장소: _mart저장소 | None = None
+) -> Application:
     return Application(
         connection=None,
         http_client=None,
         release_repository=_발행저장소(),
         projection_repository=_투영저장소(),
-        mart_repository=_mart저장소(),
+        mart_repository=저장소 or _mart저장소(),
         notify_cache=None if 기록 is None else 기록.append,
     )
 
@@ -191,28 +201,58 @@ def test_발행이_끝난_뒤에만_공고_전체_무효화를_알린다() -> No
     assert 기록 == [{"allAuctions": True}]
 
 
+def _mart인자(mart: list[str] | None = None) -> Namespace:
+    return Namespace(
+        mart=mart,
+        source_release_id=RELEASE_ID,
+        run_id=RUN_ID,
+        publication_id=PUBLICATION_ID,
+        calc_version="mart-r2",
+        build_sha=BUILD_SHA,
+        parser_version="eat-v2",
+        region_scheme=None,
+        as_of=ACTIVATED_AT,
+        built_at=ACTIVATED_AT,
+    )
+
+
 def test_활성_전환이_끝난_뒤_다시_만든_mart_이름만_알린다() -> None:
     기록: list[Mapping[str, object]] = []
 
-    results = _애플리케이션(기록).build_marts(
-        Namespace(
-            mart=None,
-            source_release_id=RELEASE_ID,
-            run_id=RUN_ID,
-            publication_id=PUBLICATION_ID,
-            calc_version="mart-r2",
-            build_sha=BUILD_SHA,
-            parser_version="eat-v2",
-            region_scheme=None,
-            as_of=ACTIVATED_AT,
-            built_at=ACTIVATED_AT,
-        )
-    )
+    results = _애플리케이션(기록).build_marts(_mart인자())
 
     # poll-open run의 발행 뒤에는 스냅샷만 다시 만들고 그것만 무효화 범위에 들어간다(ADR 0060).
     rebuilt = ["open_auction_snapshot"]
     assert [result.mart_name for result in results] == rebuilt
     assert 기록 == [{"marts": rebuilt}]
+
+
+def test_같은_내용이라_활성_build를_그대로_쓴_회차는_새로_짓지_않고_캐시도_비우지_않는다() -> (
+    None
+):
+    기록: list[Mapping[str, object]] = []
+    저장소 = _mart저장소(
+        reusable=OpenedMartBuild(build_id=5, status="active", row_count=12)
+    )
+
+    (result,) = _애플리케이션(기록, 저장소=저장소).build_marts(_mart인자())
+
+    assert (result.build_id, result.row_count, result.status) == (5, 12, "active")
+    assert 저장소.열린_횟수 == 0
+    assert mart_scope(()) == {} and 기록 == [{}]
+
+
+def test_사람이_mart_이름을_대고_부르면_같은_내용이어도_새로_짓는다() -> None:
+    저장소 = _mart저장소(
+        reusable=OpenedMartBuild(build_id=5, status="active", row_count=12)
+    )
+
+    (result,) = _애플리케이션(저장소=저장소).build_marts(
+        _mart인자(["open_auction_snapshot"])
+    )
+
+    assert result.build_id == 7
+    assert 저장소.열린_횟수 == 1
 
 
 def test_무효화_설정이_없는_조립에서도_발행은_그대로_끝난다() -> None:
