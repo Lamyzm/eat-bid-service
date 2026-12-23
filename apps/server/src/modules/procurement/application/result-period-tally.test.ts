@@ -94,6 +94,23 @@ describe("결과 기간 셈", () => {
     expect(tallies.figures(span, [3n])).toMatchObject({ entered: 3, won: 1, belowFloor: 1, failed: 1 });
   });
 
+  test("사업장 세 곳의 108줄이 공고 66건(낙찰 2·하한 위 31·하한미달 33)으로 접히고 사업장별로는 20·46·42건이다", () => {
+    // 펼침판 결과 시안 11월과 같은 꼴이다. 사업장 5는 공고 1~46, 사업장 6은 25~66, 사업장 4는 1~20에 넣었다. 공고 1·2는 사업장 5가 낙찰,
+    // 3~33은 하한 위, 34~66은 하한미달이 그 공고의 가장 좋은 결과이고, 사업장 4의 줄은 모두 하한미달이다.
+    const tallies = new ResultTallies();
+    const best = (notice: number): ResultTallyRow["result"] => (notice <= 2 ? "won" : notice <= 33 ? "above-floor" : "below-floor");
+    const add = (business: bigint, from: number, through: number, result?: ResultTallyRow["result"]) => {
+      for (let notice = from; notice <= through; notice += 1) tallies.add(row("2026-11", business, result ?? best(notice), notComputed, BigInt(5000 + notice)));
+    };
+    add(5n, 1, 46);
+    add(6n, 25, 66);
+    add(4n, 1, 20, "below-floor");
+    const span = { fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11") };
+
+    expect(tallies.figures(span)).toMatchObject({ entered: 66, won: 2, aboveFloor: 31, belowFloor: 33 });
+    expect([4n, 5n, 6n].map((business) => tallies.figures(span, [business]).entered)).toEqual([20, 46, 42]);
+  });
+
   test("세 결과가 없는 공고는 유찰·명단 대기·결과 모름 갈래로 넣은 공고에만 든다", () => {
     const tallies = new ResultTallies();
     tallies.add(row("2026-11", 3n, "roster-pending", notComputed, 1n));
