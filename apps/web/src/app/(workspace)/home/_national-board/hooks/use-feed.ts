@@ -23,7 +23,11 @@ export interface FeedRead {
   readonly asked: IntakeFeedInput;
   /** 늦게 들어온 묶음부터다. 섞인 차례는 서버가 정한다. */
   readonly groups: readonly IntakeFeedGroup[];
+  /** 이 묶음들이 들어온 날이다. 오늘 전국에 들어온 소식이 하나도 없으면 지난 날이다. */
+  readonly listedDay: string;
   readonly today: string;
+  /** 첫 쪽이 나온 build다. */
+  readonly built: BuiltRead;
 }
 
 /** 더 이른 묶음을 받는 자리다. */
@@ -56,13 +60,10 @@ export function useFeed(input: IntakeFeedInput): FeedState {
   const query = useInfiniteQuery(options);
   const { data, isError, isPlaceholderData, refetch, fetchNextPage } = query;
   const first = data?.pages[0];
-  useRereadWhenBehind(
-    options.queryKey,
-    first === undefined || isPlaceholderData ? null : builtOf(first),
-    useRereadAll(refetch)
-  );
+  const built = first === undefined ? null : builtOf(first);
+  useRereadWhenBehind(options.queryKey, isPlaceholderData ? null : built, useRereadAll(refetch));
   const load = useCallback(() => void fetchNextPage({ cancelRefetch: false }), [fetchNextPage]);
-  if (first === undefined)
+  if (first === undefined || built === null)
     return {
       read: isError ? { kind: 'failed', retry: () => void refetch() } : { kind: 'pending' },
       earlier: null
@@ -73,7 +74,9 @@ export function useFeed(input: IntakeFeedInput): FeedState {
       value: {
         asked: first.asked,
         groups: data?.pages.flatMap(({ groups }) => groups) ?? [],
-        today: kstDayOf(first.meta.asOf)
+        listedDay: first.listedDay,
+        today: kstDayOf(first.meta.asOf),
+        built
       },
       refreshing: isPlaceholderData
     },

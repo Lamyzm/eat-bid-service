@@ -12,9 +12,10 @@ import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { EarlierGroups, FeedRead, FeedState } from '../hooks/use-feed';
 import { useHeldGroups } from '../hooks/use-held-groups';
-import { EMPTY_NEWS } from '../utils/news';
+import { emptyNewsText } from '../utils/news';
 import { groupKey } from '../utils/present-feed';
 import { FeedEnd } from './feed-end';
 import { FeedGroup } from './feed-group';
@@ -68,7 +69,7 @@ function useTopOnNewScope(
 }
 
 function HeldFeed({
-  read: { asked, groups, today },
+  read: { asked, groups, listedDay, today },
   refreshing,
   earlier
 }: {
@@ -79,6 +80,7 @@ function HeldFeed({
 }) {
   const { shown, waiting, added, showWaiting, topRef, listRef, hover } = useHeldGroups(groups);
   const arrived = waiting > 0 ? waiting : added;
+  const isPast = listedDay !== today;
   return (
     <div
       ref={listRef}
@@ -99,7 +101,7 @@ function HeldFeed({
           <Button
             variant='default'
             size='md'
-            className='rounded-full shadow-md'
+            className='rounded-full shadow-md max-lg:h-11'
             onClick={(event) => {
               showWaiting();
               const scroll = event.currentTarget.closest<HTMLElement>(SCROLL);
@@ -111,14 +113,25 @@ function HeldFeed({
           </Button>
         </div>
       ) : null}
+      {/* 오늘 들어온 소식이 하나도 없는 아침이다. 어느 날의 소식인지 먼저 말한다. */}
+      {isPast ? (
+        <p data-slot='feed-day' className='text-subhead font-bold text-ink-1'>
+          {dayTitle(listedDay)}
+        </p>
+      ) : null}
       {shown.length === 0 ? (
         // 새 지역을 받는 동안에는 앞 지역이 비었다는 글을 숨긴다. 자리는 그대로 둔다.
         <p className={cn('px-5 py-6 text-control text-ink-3', refreshing && 'invisible')}>
-          {EMPTY_NEWS[asked.kind ?? 'all']}
+          {emptyNewsText(asked.kind ?? 'all', isPast)}
         </p>
       ) : (
         shown.map((group) => (
-          <FeedGroup key={groupKey(group)} group={group} asked={asked} today={today} />
+          <FeedGroup
+            key={groupKey(group)}
+            group={group}
+            asked={asked}
+            days={{ listedDay, today }}
+          />
         ))
       )}
       {earlier === null ? null : <FeedEnd {...earlier} />}

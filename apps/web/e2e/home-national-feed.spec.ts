@@ -20,6 +20,7 @@ import {
   countsOf,
   groups,
   items,
+  listedCount,
   listScroll,
   listTitle,
   newsButton,
@@ -100,8 +101,8 @@ test.describe('목록', () => {
       await expect(rowOf(page, result)).toContainText(text);
 
     const openedYesterday = RESULT_SOURCE.find(({ openedAt }) => openedAt! < HOME_TODAY)!;
-    await expect(rowOf(page, openedYesterday)).toContainText('어제 17:00 개찰');
-    await expect(rowOf(page, result)).not.toContainText(/\d 개찰/);
+    await expect(rowOf(page, openedYesterday)).toContainText('12월 22일 개찰');
+    await expect(rowOf(page, result)).not.toContainText(/일 개찰/);
   });
 
   test('품목이 없는 공고는 둘째 줄에 공고 제목을 보이고, 제목 앞의 학교 이름은 뺀다', async ({
@@ -113,8 +114,8 @@ test.describe('목록', () => {
     expect(untold.some(startsWithSchool)).toBe(true);
     expect(untold.some((row) => !startsWithSchool(row))).toBe(true);
     for (const row of untold) {
-      const title = rowOf(page, row).getByTitle(row.title!, { exact: true });
-      await expect(title).toHaveText(row.title!.replace(row.organization!.label!, '').trim());
+      const title = row.title!.replace(row.organization!.label!, '').trim();
+      await expect(rowOf(page, row).getByText(title, { exact: true })).toBeVisible();
     }
     await expect(sheet(page)).not.toContainText('품목 미표시');
   });
@@ -333,6 +334,75 @@ test.describe('새 소식이 들어올 때', () => {
     await regionsRead;
     await settled(page);
     expect(reads.sent.slice(1).filter((read) => !read.startsWith('status'))).toEqual(['regions']);
+  });
+
+  test('건수와 목록을 읽는 사이에 새 수집이 들어오면 표지를 바로 다시 읽어, 뒤처진 건수를 다시 받는다', async ({
+    page
+  }) => {
+    // 목록만 새 build를 읽은 때다. 표지와 건수는 아직 앞 build를 말한다.
+    const [before, after] = ['40', '41'];
+    let isKnown = false;
+    const laterThanMarks = '2026-12-23T02:24:30Z';
+    await page.route('**/api/v1/intake/status*', async (route) => {
+      const response = await route.fetch();
+      const status = await response.json();
+      status.visible.roundSummaryBuildId = isKnown ? after : before;
+      if (isKnown) status.asOf = '2026-12-23T02:24:40Z';
+      await route.fulfill({ response, json: status });
+    });
+    await page.route('**/api/v1/intake/regions*', async (route) => {
+      const response = await route.fetch();
+      const regions = await response.json();
+      if (isKnown) {
+        regions.meta.asOf = '2026-12-23T02:24:50Z';
+        regions.meta.lineage.results.buildId = after;
+        regions.totals.results += 5;
+      }
+      await route.fulfill({ response, json: regions });
+    });
+    await page.route('**/api/v1/intake/feed*', async (route) => {
+      const response = await route.fetch();
+      const feed = await response.json();
+      feed.meta.asOf = laterThanMarks;
+      feed.meta.lineage.results.buildId = after;
+      await route.fulfill({ response, json: feed });
+      isKnown = true;
+    });
+    await openHome(page);
+    const reads = watchIntakeReads(page);
+    await toggle(page, 'national').click();
+    await expect(newsButton(page, '결과')).toHaveAccessibleName(
+      `결과 ${items(RESULT_SOURCE.length + 5)}`
+    );
+    await settled(page);
+    expect(reads.done.filter((read) => read.startsWith('regions'))).toEqual(['regions']);
+    expect(reads.done.filter((read) => read.startsWith('feed'))).toEqual(['feed']);
+    expect(reads.done.filter((read) => read.startsWith('status'))).toHaveLength(1);
+  });
+
+  test('지역을 빠르게 바꾸면 먼저 고른 지역의 답이 늦게 와도 마지막에 고른 지역의 목록만 남는다', async ({
+    page
+  }) => {
+    const { sido: slow } = regionOf('경기');
+    let isReleased = false;
+    await page.route(`**/api/v1/intake/feed?sido=${slow}`, async (route) => {
+      await expect.poll(() => isReleased, { timeout: 20_000 }).toBe(true);
+      // 조건을 바꾸면 화면이 이 요청을 끊는다. 끊긴 요청에는 답할 수 없다.
+      await route.fallback().catch(() => undefined);
+    });
+    await openHome(page, { search: OPEN });
+    for (const name of ['경기', '제주'])
+      await sidoMap(page)
+        .getByRole('button', { name: new RegExp(`^${name} `) })
+        .press('Enter');
+    const jeju = countsOf(regionOf('제주'));
+    await expect(listTitle(page)).toHaveText('제주 전체');
+    await expect.poll(() => listedCount(page)).toBe(jeju.notices + jeju.results);
+    isReleased = true;
+    await settled(page);
+    await expect(listTitle(page)).toHaveText('제주 전체');
+    expect(await listedCount(page)).toBe(jeju.notices + jeju.results);
+    await expect(rows(page).filter({ hasNotText: /제주시|서귀포시/ })).toHaveCount(0);
   });
 
   test('접힌 칸은 목록을 읽지 않고 펼치면 그때 한 번 읽으며, 지역을 고르면 그 지역만 읽는다', async ({

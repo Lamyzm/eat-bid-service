@@ -10,14 +10,18 @@ import { frame, homeReady, openHome, settled, sheet, toggle } from './support/ho
 import {
   board,
   countsOf,
+  groups,
   items,
+  listedCount,
+  listTitle,
   newsButton,
+  regionOf,
   rows,
   sidoLabels,
   sidoMap,
   tiles
 } from './support/home/national-board';
-import { OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
+import { NOTICE_SOURCE, OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const OPEN = '?open=national';
@@ -79,12 +83,14 @@ test.describe('수집 늦음', () => {
     await homeReady(page);
     for (const name of ['모두', '새 공고', '결과'])
       await expect(newsButton(page, name)).toHaveAccessibleName(`${name} 건수 모름`);
-    await expect(sheet(page).getByText(/^오늘 개찰 [\d,]+건, 결과 건수 모름$/)).toBeAttached();
-    await expect(sheet(page)).not.toContainText(/결과 0/);
+    // 몇 건이 남았는지 모르므로 오늘 개찰 수만 말하고 막대를 그리지 않는다.
+    await expect(sheet(page).getByText(/^오늘 개찰 [\d,]+건$/)).toBeAttached();
+    await expect(sheet(page).getByRole('progressbar', { includeHidden: true })).toHaveCount(0);
     await expect(sidoMap(page).getByRole('button', { name: /^경남 / })).toHaveAccessibleName(
       '경남 건수 모름'
     );
-    await expect(sheet(page)).toContainText('들어온 새 공고와 결과가 아직 없어요');
+    await expect(sheet(page).getByText('12월 22일 화요일', { exact: true })).toBeVisible();
+    await expect(rows(page).first()).toBeVisible();
     await expect(board(page)).toContainText(
       '수집이 늦어 공고와 결과는 어제 18:30까지만 반영했어요'
     );
@@ -144,8 +150,44 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
       `다음 개찰은 내일이고 ${items(OPENING_SOURCE.length)}이에요`
     ])
       await expect(sheet(page).getByText(text, { exact: true })).toBeVisible();
-    await expect(sheet(page)).toContainText('들어온 새 공고와 결과가 아직 없어요');
     await expect(sidoLabels(page)).toHaveCount(FIXTURE_SIDOS.length);
+  });
+
+  test('오늘 들어온 소식이 하나도 없으면 건수는 0건 그대로이고, 목록은 가장 최근 날의 소식을 날짜와 함께 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { account: '3-tomorrow', search: OPEN });
+    for (const name of ['모두', '새 공고', '결과'])
+      await expect(newsButton(page, name)).toHaveAccessibleName(`${name} 0건`);
+    const day = sheet(page).getByText('12월 22일 화요일', { exact: true });
+    await expect(day).toBeVisible();
+    await expect.poll(() => listedCount(page)).toBe(NOTICE_SOURCE.length + RESULT_SOURCE.length);
+    const [dayBox, firstGroup] = await Promise.all([
+      day.boundingBox(),
+      groups(page).first().boundingBox()
+    ]);
+    expect(dayBox!.y + dayBox!.height).toBeLessThanOrEqual(firstGroup!.y);
+    // 그날 개찰한 결과에는 개찰일을 쓰지 않고, 그보다 앞서 개찰한 결과에만 쓴다.
+    await newsButton(page, '결과').click();
+    await expect(sheet(page).getByText('12월 21일 개찰').first()).toBeAttached();
+    await expect(sheet(page)).not.toContainText('12월 22일 개찰');
+
+    // 그날 소식이 없던 지역은 `아직`이라고 하지 않는다.
+    const quiet = FIXTURE_SIDOS.find(({ name }) => name === '경남')!.sigungus.find(
+      ([, name]) => countsOf(regionOf('경남', name)).results === 0
+    )!;
+    await tiles(page)
+      .getByRole('button', { name: new RegExp(`^${quiet[1]} `) })
+      .click();
+    await expect(listTitle(page)).toHaveText(`경남 ${quiet[1]}`);
+    await expect(sheet(page)).toContainText('이날 들어온 결과가 없어요');
+    await expect(day).toBeVisible();
+  });
+
+  test('이레 안에 들어온 소식이 하나도 없으면 날짜 없이 비었다고 말한다', async ({ page }) => {
+    await openHome(page, { account: '3-zero-blank', search: OPEN });
+    await expect(sheet(page)).toContainText('들어온 새 공고와 결과가 아직 없어요');
+    await expect(sheet(page).locator('[data-slot="feed-day"]')).toHaveCount(0);
   });
 
   for (const [account, who] of [

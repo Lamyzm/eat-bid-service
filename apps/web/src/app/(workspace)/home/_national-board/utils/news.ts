@@ -36,9 +36,18 @@ export function newsCountText(count: number, kind: NewsKind, late: readonly Inta
   return isUnread(count, kind, late) ? '건수 모름' : formatCount(count);
 }
 
-/** 빈 목록의 글이다. 수집이 늦은 날에도 맞는 말이 되게, 소식이 없다고 하지 않고 들어온 것이 없다고 한다. */
-export const EMPTY_NEWS: Readonly<Record<NewsKind, string>> = {
-  all: '들어온 새 공고와 결과가 아직 없어요',
-  notices: '들어온 새 공고가 아직 없어요',
-  results: '들어온 결과가 아직 없어요'
+const EMPTY_SUBJECT: Readonly<Record<NewsKind, string>> = {
+  all: '새 공고와 결과가',
+  notices: '새 공고가',
+  results: '결과가'
 };
+
+/**
+ * 빈 목록의 글이다. 수집이 늦은 날에도 맞는 말이 되게, 소식이 없다고 하지 않고 들어온 것이 없다고 한다. 지난 날의 목록(`isPast`)에는 더 들어올 것이 없으므로
+ * `아직`을 쓰지 않는다.
+ */
+export function emptyNewsText(kind: NewsKind, isPast: boolean): string {
+  return isPast
+    ? `이날 들어온 ${EMPTY_SUBJECT[kind]} 없어요`
+    : `들어온 ${EMPTY_SUBJECT[kind]} 아직 없어요`;
+}

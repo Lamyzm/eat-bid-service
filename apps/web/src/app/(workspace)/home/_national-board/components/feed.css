@@ -5,6 +5,14 @@
     /* 자료 판의 양옆 여백까지 쓴다. 묶음 사이의 띠가 판 끝에 닿아야 묶음이 나뉘어 보인다. */
     margin-inline: -0.75rem;
   }
+  /* 묶음의 머리와 글자를 맞춘다. */
+  [data-slot='feed-day'] {
+    padding: 0.875rem calc(var(--feed-inset) * 2) 0.25rem;
+  }
+  /* 키보드로 거슬러 올라갈 때 초점 받은 줄이 붙어 있는 묶음 머리 아래에 가리지 않게 한다. */
+  [data-slot='tile-sheet-scroll']:has(> [data-slot='feed']) {
+    scroll-padding-top: 3.25rem;
+  }
   [data-slot='feed-group'] {
     padding-inline: var(--feed-inset);
   }

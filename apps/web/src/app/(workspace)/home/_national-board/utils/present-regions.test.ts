@@ -68,6 +68,8 @@ describe('지도와 타일의 건수', () => {
     const { tiles, sidoName } = sigunguBoard(board, GYEONGNAM, { kind: 'results', late: [] });
     expect(sidoName).toBe('경남');
     expect(tiles).toHaveLength(18);
+    const seats = tiles.map(({ seat: { row, column } }) => row * 10 + column);
+    expect(seats).toEqual(seats.toSorted((left, right) => left - right));
     expect(tiles.find(({ name }) => name === '창원시')).toMatchObject({
       shortName: '창원',
       count: 0,

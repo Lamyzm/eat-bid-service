@@ -1,4 +1,4 @@
-/** @module 책임: 고른 지역의 오늘 개찰 가운데 결과가 몇 건 나왔는지 글과 막대로 그린다. 오늘 개찰이 없으면 다음 개찰일을 말한다. */
+/** @module 책임: 고른 지역의 오늘 개찰 가운데 몇 건이 남았는지는 글로, 결과가 얼마나 나왔는지는 막대로 그린다. 오늘 개찰이 없으면 다음 개찰일을 말한다. */
 import { formatCount } from '@/shared/lib/number-format';
 import { FlowNumber } from '@/shared/ui/flow-number';
 import { Progress } from '@/shared/ui/progress';
@@ -20,7 +20,7 @@ function ProgressText({ progress }: { readonly progress: OpeningProgress }) {
       return (
         <div className='text-control tabular-nums'>
           <p>오늘은 개찰이 없어요</p>
-          {progress.next === null ? null : <p>{progress.next}</p>}
+          {progress.next === null ? null : <p className='whitespace-nowrap'>{progress.next}</p>}
         </div>
       );
     case 'openings': {
@@ -28,26 +28,51 @@ function ProgressText({ progress }: { readonly progress: OpeningProgress }) {
       return (
         <>
           <p className='text-control whitespace-nowrap'>
-            <span className='sr-only'>
-              {opened === null
-                ? `오늘 개찰 ${formatCount(openings)}, 결과 건수 모름`
-                : `오늘 개찰 ${formatCount(openings)} 중 결과 ${formatCount(opened)}`}
-            </span>
+            <span className='sr-only'>{openingText(openings, opened)}</span>
             <span aria-hidden>
-              오늘 개찰 <Count value={openings} /> 중 결과{' '}
-              {opened === null ? '–' : <Count value={opened} />}
+              오늘 개찰 <Count value={openings} />
+              <LeftText openings={openings} opened={opened} />
             </span>
           </p>
-          <Progress
-            aria-hidden
-            value={opened ?? 0}
-            max={openings}
-            className='mt-2 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-line'
-          />
+          {opened === null ? null : (
+            <Progress
+              aria-hidden
+              value={opened}
+              max={openings}
+              className='mt-2 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-line'
+            />
+          )}
         </>
       );
     }
   }
+}
+
+/** 읽어 줄 글이다. 화면의 글은 숫자만 따로 그려 여기와 같은 말을 한다. */
+function openingText(openings: number, opened: number | null): string {
+  const whole = `오늘 개찰 ${formatCount(openings)}`;
+  if (opened === null) return whole;
+  return opened === openings
+    ? `${whole} 모두 결과가 나왔어요`
+    : `${whole} 중 ${formatCount(openings - opened)} 남음`;
+}
+
+/** `중 3,233건 남음`이다. 결과를 아직 하나도 읽지 못했으면 몇 건이 남았는지 모르므로 쓰지 않는다. */
+function LeftText({
+  openings,
+  opened
+}: {
+  readonly openings: number;
+  readonly opened: number | null;
+}) {
+  if (opened === null) return null;
+  if (opened === openings) return ' 모두 결과가 나왔어요';
+  return (
+    <>
+      {' '}
+      중 <Count value={openings - opened} /> 남음
+    </>
+  );
 }
 
 function Count({ value }: { readonly value: number }) {

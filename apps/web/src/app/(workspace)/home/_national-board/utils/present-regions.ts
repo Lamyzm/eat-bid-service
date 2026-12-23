@@ -119,24 +119,31 @@ export function sigunguBoard(
     columns,
     rows,
     unknown: newsCount(found.unknownSigungu, kind),
-    tiles: found.sigungus.flatMap(({ sigungu, counts }) => {
-      const seat = seats.get(sigungu.code);
-      if (seat === undefined) return [];
-      const count = newsCount(counts, kind);
-      const name = nameOf(sigungu);
-      return [
-        {
-          id: sigungu.codeValueId,
-          name,
-          shortName: shortNameOf(name),
-          count,
-          countText: newsCountText(count, kind, late),
-          seat,
-          heat: tileHeatOf(count, most)
-        }
-      ];
-    })
+    tiles: found.sigungus
+      .flatMap(({ sigungu, counts }) => {
+        const seat = seats.get(sigungu.code);
+        if (seat === undefined) return [];
+        const count = newsCount(counts, kind);
+        const name = nameOf(sigungu);
+        return [
+          {
+            id: sigungu.codeValueId,
+            name,
+            shortName: shortNameOf(name),
+            count,
+            countText: newsCountText(count, kind, late),
+            seat,
+            heat: tileHeatOf(count, most)
+          }
+        ];
+      })
+      .toSorted(bySeat)
   };
+}
+
+/** 키보드와 읽기 도구가 눈에 보이는 차례(윗줄부터, 왼쪽부터)로 지나간다. */
+function bySeat({ seat: left }: SigunguTile, { seat: right }: SigunguTile): number {
+  return left.row - right.row || left.column - right.column;
 }
 
 function sidoOf({ sidos }: IntakeRegionsV1Response, id: string): SidoWire | null {
@@ -173,7 +180,7 @@ export type OpeningProgress =
   | {
       readonly kind: 'openings';
       readonly openings: number;
-      /** 오늘 개찰 가운데 결과가 나온 수다. 수집이 늦어 아직 하나도 읽지 못했으면 null이다. */
+      /** 오늘 개찰 가운데 결과가 나온 수다. 유찰도 결과가 나온 것이다. 수집이 늦어 아직 하나도 읽지 못했으면 null이다. */
       readonly opened: number | null;
     }
   /** 오늘 개찰이 없다. `next`는 다음 개찰일을 말하는 글이고, 두 주 안에 없거나 한 지역만 보고 있으면 null이다. */

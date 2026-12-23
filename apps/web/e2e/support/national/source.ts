@@ -251,6 +251,19 @@ export function withUnreadRegions<Row extends { readonly region: Region }>(
   });
 }
 
+const oneDayEarlier = (at: string) => instant(Date.parse(at) - 24 * 60 * MINUTE);
+
+/** 어제 들어온 줄이다. 오늘 줄과 같은 공고를 하루 앞당겨 쓴다. 마감과 개찰 예정은 그대로 다음 주다. */
+export const YESTERDAY_NOTICES: readonly NoticeSource[] = NOTICE_SOURCE.map((row) => ({
+  ...row,
+  arrivedAt: oneDayEarlier(row.arrivedAt)
+}));
+export const YESTERDAY_RESULTS: readonly ResultSource[] = RESULT_SOURCE.map((row) => ({
+  ...row,
+  arrivedAt: oneDayEarlier(row.arrivedAt),
+  openedAt: row.openedAt && oneDayEarlier(row.openedAt)
+}));
+
 /** `지금까지 들어온 줄만` 남긴다. 멈춘 수집은 그 시각 뒤의 줄을 아직 모른다. */
 export function arrivedBy<Row extends { readonly arrivedAt: string }>(
   rows: readonly Row[],

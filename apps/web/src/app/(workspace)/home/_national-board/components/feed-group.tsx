@@ -15,7 +15,7 @@ import { ToneTag } from '@/shared/ui/tone-tag';
 import { timeText } from '@/app/(workspace)/home/_utils/kst-text';
 import { useGroupRest, type GroupRest } from '../hooks/use-group-rest';
 import { NEWS_NAME } from '../utils/news';
-import { firstRowsOf, type FirstRows } from '../utils/present-feed';
+import { firstRowsOf, type FeedDays, type FirstRows } from '../utils/present-feed';
 import { NoticeRow, ResultRow } from './feed-row';
 
 /** 낮은 창과 휴대폰에서 감추는 것, 높은 창에서 감추는 것의 표시다. */
@@ -31,16 +31,16 @@ function hiddenRow(index: number, { low, tall }: FirstRows): string | undefined 
 export function FeedGroup({
   group,
   asked,
-  today
+  days
 }: {
   readonly group: IntakeFeedGroup;
   readonly asked: IntakeFeedInput;
-  readonly today: string;
+  readonly days: FeedDays;
 }) {
   const [open, setOpen] = useState(false);
   const { kind, arrivedAt, count } = group;
   const rest = useGroupRest(group, asked, open && count > group.rows.length);
-  const rows = uniqueRows([group, ...rest.parts].flatMap((part) => rowsOf(part, asked, today)));
+  const rows = uniqueRows([group, ...rest.parts].flatMap((part) => rowsOf(part, asked, days)));
   const first = firstRowsOf(count);
   const list = useRef<HTMLUListElement>(null);
   const keepPlace = useFocusOnNext(list);
@@ -139,17 +139,21 @@ function uniqueRows(rows: readonly DrawnRow[]): readonly DrawnRow[] {
   return [...new Map(rows.map((row) => [row.id, row])).values()];
 }
 
-function rowsOf(part: IntakeFeedGroup, asked: IntakeFeedInput, today: string): readonly DrawnRow[] {
+function rowsOf(
+  part: IntakeFeedGroup,
+  asked: IntakeFeedInput,
+  days: FeedDays
+): readonly DrawnRow[] {
   switch (part.kind) {
     case 'notices':
       return part.rows.map((row) => ({
         id: row.auctionAttemptId,
-        row: <NoticeRow row={row} asked={asked} today={today} />
+        row: <NoticeRow row={row} asked={asked} today={days.today} />
       }));
     case 'results':
       return part.rows.map((row) => ({
         id: row.auctionAttemptId,
-        row: <ResultRow row={row} asked={asked} today={today} />
+        row: <ResultRow row={row} asked={asked} listedDay={days.listedDay} />
       }));
   }
 }
@@ -181,18 +185,28 @@ function MoreButton({
   );
 }
 
-/** 나머지를 펴면 단추가 사라지거나 아래로 내려간다. 초점을 새로 보인 첫 줄로 옮겨, 이어서 읽던 자리를 잃지 않게 한다. */
+/**
+ * 나머지를 펴면 단추가 사라지거나 아래로 내려간다. 초점을 새로 보인 첫 줄로 옮겨, 이어서 읽던 자리를 잃지 않게 한다. 줄을 받는 동안 다른 곳으로 초점을 옮겼으면 그대로
+ * 둔다.
+ */
 function useFocusOnNext(list: { readonly current: HTMLUListElement | null }): () => void {
-  const next = useRef<number | null>(null);
+  const pressed = useRef<{ readonly next: number; readonly button: Element | null } | null>(null);
   useEffect(() => {
-    if (next.current === null) return;
-    const row = list.current?.children[next.current];
+    if (pressed.current === null) return;
+    const { next, button } = pressed.current;
+    const row = list.current?.children[next];
     if (row === undefined) return;
-    next.current = null;
+    pressed.current = null;
+    // 누른 단추가 사라지면 초점은 문서로 돌아간다.
+    const { activeElement, body } = document;
+    if (activeElement !== null && activeElement !== button && activeElement !== body) return;
     row.querySelector('a')?.focus({ preventScroll: true });
   });
   return () => {
     const rows = [...(list.current?.children ?? [])];
-    next.current = rows.filter((row) => row.getClientRects().length > 0).length;
+    pressed.current = {
+      next: rows.filter((row) => row.getClientRects().length > 0).length,
+      button: document.activeElement
+    };
   };
 }

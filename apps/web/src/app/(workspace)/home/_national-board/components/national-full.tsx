@@ -11,6 +11,8 @@ import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-ful
 
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { useFeed } from '../hooks/use-feed';
+import { regionsBuilt } from '../hooks/use-regions';
+import { useSameBuild } from '../hooks/use-same-build';
 import { newsCount, type NewsKind } from '../utils/news';
 import {
   openingLook,
@@ -43,6 +45,8 @@ export default function NationalFull({
   const [kind, setKind] = useState<NewsKind>('all');
   const [pick, setPick] = useState(() => openingPick(openingLook(regions, homeSido)));
   const feed = useFeed({ kind: kind === 'all' ? null : kind, ...filterOf(pick) });
+  const listed = feed.read.kind === 'ready' && !feed.read.refreshing ? feed.read.value.built : null;
+  useSameBuild(regionsBuilt(regions), listed);
   const news = { kind, late };
   const sidos = sidoViews(regions, news);
   const unplaced = newsCount(regions.unknownRegion, kind);
@@ -65,7 +69,7 @@ export default function NationalFull({
               pick.scope === 'nation' ? null : (sidos.find(({ id }) => id === pick.look) ?? null)
             }
             onChange={(sido) => setPick(sido === null ? pickNation(pick) : pickSido(sido.id))}
-            className='bg-panel'
+            className='bg-panel max-lg:data-[size=sm]:h-11'
           />
           <SigunguPicker
             board={sigunguBoard(regions, pick.look, news)}

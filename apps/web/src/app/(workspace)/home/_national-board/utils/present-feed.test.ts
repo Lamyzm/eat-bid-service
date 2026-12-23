@@ -51,6 +51,8 @@ describe('한 줄의 지역', () => {
 });
 
 const closing = (closesAt: string, today = TODAY) => closingText(noticeWire({ closesAt }), today);
+const opening = (openedAt: string | null, listedDay = TODAY) =>
+  pastOpeningText(resultWire({ openedAt }), listedDay);
 
 describe('한 줄의 값', () => {
   test('기초금액은 원까지, 낙찰값은 소수 셋째 자리까지 쓴다', () => {
@@ -67,11 +69,11 @@ describe('한 줄의 값', () => {
     expect(closing('2026-12-01T01:00:00Z', '2026-11-30')).toBe('내일 10:00 마감');
   });
 
-  test('오늘보다 앞서 개찰한 결과에만 개찰 시각을 붙인다', () => {
-    const opening = (openedAt: string | null) => pastOpeningText(resultWire({ openedAt }), TODAY);
-    expect(opening('2026-11-22T08:00:00Z')).toBe('어제 17:00 개찰');
-    expect(opening('2026-11-20T08:00:00Z')).toBe('지난 금요일 17:00 개찰');
+  test('목록의 날보다 앞서 개찰한 결과에만 개찰일을 붙인다', () => {
+    expect(opening('2026-11-22T08:00:00Z')).toBe('11월 22일 개찰');
     expect(opening('2026-11-23T01:00:00Z')).toBeNull();
+    expect(opening('2026-11-20T08:00:00Z', '2026-11-20')).toBeNull();
+    expect(opening('2026-11-19T08:00:00Z', '2026-11-20')).toBe('11월 19일 개찰');
     expect(opening(null)).toBeNull();
   });
 

@@ -36,18 +36,19 @@ export function NoticeRow({
 export function ResultRow({
   row,
   asked,
-  today
+  listedDay
 }: {
   readonly row: IntakeFeedResultRow;
   readonly asked: IntakeFeedInput;
-  readonly today: string;
+  /** 목록의 날이다. */
+  readonly listedDay: string;
 }) {
   return (
     <FeedRow
       row={row}
       asked={asked}
       value={<span className='text-caution'>{awardedText(row)}</span>}
-      facts={[entrantsText(row), pastOpeningText(row, today)]}
+      facts={[entrantsText(row), pastOpeningText(row, listedDay)]}
       aside={
         row.winner === null ? (
           '낙찰 업체 모름'
@@ -86,16 +87,14 @@ function FeedRow({
       <div className='flex items-baseline justify-between gap-3 text-subhead font-bold tracking-tight'>
         <Link
           href={buildAuctionRoute({ auctionId: auctionAttemptId })}
-          className='min-w-0 truncate rounded-focus after:absolute after:inset-0 after:rounded-nav focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand focus-visible:after:outline-solid'
+          className='line-clamp-2 min-w-0 rounded-focus break-keep after:absolute after:inset-0 after:rounded-nav focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand focus-visible:after:outline-solid'
         >
           {school ?? '기관 이름 모름'}
         </Link>
         <span className='shrink-0 tabular-nums'>{value}</span>
       </div>
       {subject.kind === 'title' ? (
-        <p title={subject.full} className='mt-0.5 line-clamp-2 text-control break-keep text-ink-1'>
-          {subject.text}
-        </p>
+        <p className='mt-0.5 line-clamp-2 text-control break-keep text-ink-1'>{subject.text}</p>
       ) : null}
       <div className='mt-0.5 flex items-baseline justify-between gap-3 text-label text-ink-3'>
         <p className='flex min-w-0 flex-wrap gap-x-2.5 tabular-nums'>

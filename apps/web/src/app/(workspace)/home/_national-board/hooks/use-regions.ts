@@ -4,11 +4,17 @@
 import { intakeQueries, type IntakeRegionsV1Response } from '@/api/intake';
 
 import { useBuildRead } from '@/app/(workspace)/home/_hooks/use-build-read';
+import type { BuiltRead } from '@/app/(workspace)/home/_utils/intake-mark';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 
+/** 이 응답이 나온 build다. */
+export function regionsBuilt({ meta: { asOf, lineage } }: IntakeRegionsV1Response): BuiltRead {
+  return {
+    asOf,
+    builds: { notices: lineage.notices.buildId, results: lineage.results.buildId }
+  };
+}
+
 export function useRegions(): ReadState<IntakeRegionsV1Response> {
-  return useBuildRead(intakeQueries.regions(), ({ meta }) => ({
-    asOf: meta.asOf,
-    builds: { notices: meta.lineage.notices.buildId, results: meta.lineage.results.buildId }
-  }));
+  return useBuildRead(intakeQueries.regions(), regionsBuilt);
 }

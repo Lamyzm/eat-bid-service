@@ -59,20 +59,43 @@ export interface BuiltRead {
   readonly builds: Readonly<Partial<Record<IntakeLane, string | null>>>;
 }
 
-/** 응답을 다시 읽을 때인가다. 읽은 갈래의 build가 바뀌었거나, 어제 읽은 응답으로 오늘을 말하고 있으면 그렇다. */
-export function isBehind(
-  { asOf, builds }: BuiltRead,
-  marks: IntakeStatusV1Response | null
-): boolean {
-  if (marks === null) return false;
-  const visible = {
-    notices: marks.visible.openAuctionBuildId,
-    results: marks.visible.roundSummaryBuildId
-  };
-  // 활성 build를 모르는 갈래는 견줄 수 없다.
+/**
+ * 두 응답이 함께 읽은 갈래 가운데 build가 서로 다른 것을 `갈래 build build`로 적는다. 모두 같으면 null이다. 한쪽이 읽지 않았거나 build를 모르는 갈래는 견주지
+ * 않는다.
+ */
+export function buildsApart(one: BuiltRead, other: BuiltRead): string | null {
+  const apart = LANES.flatMap((lane) => {
+    const [left, right] = [one.builds[lane], other.builds[lane]];
+    return left && right && left !== right ? [`${lane} ${left} ${right}`] : [];
+  });
+  return apart.length === 0 ? null : apart.join(', ');
+}
+
+/** 응답이 읽은 갈래의 build를 표지와 견준다. 활성 build를 모르는 갈래는 견줄 수 없고, 견줄 갈래가 하나도 없으면 null이다. */
+function hasOtherBuild(
+  { builds }: BuiltRead,
+  { visible: { openAuctionBuildId, roundSummaryBuildId } }: IntakeStatusV1Response
+): boolean | null {
+  const visible = { notices: openAuctionBuildId, results: roundSummaryBuildId };
   const known = LANES.filter((lane) => builds[lane] !== undefined && visible[lane] !== null);
-  if (known.length === 0) return false;
+  return known.length === 0 ? null : known.some((lane) => builds[lane] !== visible[lane]);
+}
+
+/**
+ * 응답을 다시 읽을 때인가다. 읽은 갈래의 build가 바뀌었거나, 어제 읽은 응답으로 오늘을 말하고 있으면 그렇다. 표지보다 나중에 나온 응답은 낡은 것이 아니다. 그때는
+ * 표지가 낡았다(`isAhead`).
+ */
+export function isBehind(read: BuiltRead, marks: IntakeStatusV1Response | null): boolean {
+  if (marks === null || compareInstants(read.asOf, marks.asOf) > 0) return false;
+  const other = hasOtherBuild(read, marks);
+  return other !== null && (other || kstDayOf(read.asOf) !== kstDayOf(marks.asOf));
+}
+
+/** 표지가 아직 모르는 build를 읽은 응답인가다. */
+export function isAhead(read: BuiltRead, marks: IntakeStatusV1Response | null): boolean {
   return (
-    known.some((lane) => builds[lane] !== visible[lane]) || kstDayOf(asOf) !== kstDayOf(marks.asOf)
+    marks !== null &&
+    compareInstants(read.asOf, marks.asOf) > 0 &&
+    hasOtherBuild(read, marks) === true
   );
 }

@@ -29,6 +29,7 @@ export function FeedEnd({ state, load }: EarlierGroups) {
       <LoadingButton
         variant='neutral'
         size='md'
+        className='max-lg:h-11'
         loading={state === 'loading'}
         loadingLabel='불러오는 중이에요'
         onClick={load}

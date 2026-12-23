@@ -4,12 +4,19 @@
 import type { IntakeFeedGroup, IntakeFeedNoticeRow, IntakeFeedResultRow } from '@/api/intake';
 
 import { dateText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
-import { kstDayOf, pastDayName } from '@/app/(workspace)/home/_utils/national-days';
+import { kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
 import { kstDateDays } from '@/shared/lib/instant-clock';
 import { formatCount, formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
 import { placeName } from './present-regions';
 import type { RegionFilter } from './region-pick';
+
+/** 줄의 날짜 글이 견줄 날이다. */
+export interface FeedDays {
+  /** 이 목록의 소식이 들어온 날이다. 오늘 들어온 소식이 없으면 지난 날이다. */
+  readonly listedDay: string;
+  readonly today: string;
+}
 
 /** 갈래와 들어온 시각이 묶음 하나를 가리킨다. 같은 시각에 들어온 새 공고와 결과는 다른 묶음이다. */
 export function groupKey({ kind, arrivedAt }: Pick<IntakeFeedGroup, 'kind' | 'arrivedAt'>): string {
@@ -67,14 +74,14 @@ export function closingText(
     : `${closingDayName(kstDayOf(closesAt), today)} ${timeText(closesAt)} 마감`;
 }
 
-/** 오늘보다 앞서 개찰하고 결과가 오늘 들어온 공고의 개찰 시각이다: `어제 17:00 개찰`. 오늘 개찰했거나 시각을 모르면 쓰지 않는다. */
+/** 목록의 날보다 앞서 개찰한 공고의 개찰일이다: `12월 23일 개찰`. 그날 개찰했거나 시각을 모르면 쓰지 않는다. */
 export function pastOpeningText(
   { openedAt }: Pick<IntakeFeedResultRow, 'openedAt'>,
-  today: string
+  listedDay: string
 ): string | null {
   if (openedAt === null) return null;
   const day = kstDayOf(openedAt);
-  return day < today ? `${pastDayName(day, today)} ${timeText(openedAt)} 개찰` : null;
+  return day < listedDay ? `${dateText(day)} 개찰` : null;
 }
 
 /** 기초금액 대비 낙찰률이다. */

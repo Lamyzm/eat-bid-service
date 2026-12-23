@@ -20,6 +20,8 @@ import {
   NOTICE_SOURCE,
   OPENING_SOURCE,
   RESULT_SOURCE,
+  YESTERDAY_NOTICES,
+  YESTERDAY_RESULTS,
   arrivedBy,
   withUnreadRegions
 } from './national/source';
@@ -95,7 +97,8 @@ export async function nationalHomeResponse(request: Request): Promise<Response |
     if (!asked.success) return Response.json({ title: 'bad query' }, { status: 400 });
     return Response.json(
       listIntakeFeed.successResponses[200].schema.parse({
-        ...feedOf(nationalRows(account.scene, arrivedCount(account)), asked.data),
+        ...feedOf(listedRows(account), asked.data),
+        listedDay: IS_EMPTY_TODAY.has(account.scene) ? HOME_YESTERDAY : HOME_TODAY,
         meta: metaOf(account, 'intake-feed-v1')
       })
     );
@@ -154,6 +157,17 @@ export function nationalRows(scene: NationalScene, arrived = 0): NationalRows {
     results: withUnreadRegions(results),
     openings: [...OPENING_SOURCE, ...unread]
   };
+}
+
+const HOME_YESTERDAY = '2026-12-22';
+/** 오늘 전국에 들어온 소식이 하나도 없어 목록이 어제 것을 잇는 상황이다. `blank`는 거슬러 갈 것도 없어 오늘의 빈 목록이다. */
+const IS_EMPTY_TODAY: ReadonlySet<NationalScene> = new Set(['holiday', 'stalled']);
+
+/** 목록이 읽는 줄이다. 건수(`nationalRows`)는 늘 오늘 것이다. */
+function listedRows(account: NationalAccount): NationalRows {
+  return IS_EMPTY_TODAY.has(account.scene)
+    ? { notices: YESTERDAY_NOTICES, results: YESTERDAY_RESULTS, openings: [] }
+    : nationalRows(account.scene, arrivedCount(account));
 }
 
 const arrivedCount = ({ key }: NationalAccount) => (arrivals.get(key) ?? 0) * 3;

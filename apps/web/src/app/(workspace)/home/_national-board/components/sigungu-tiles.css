@@ -21,8 +21,8 @@
     align-items: stretch;
     gap: 0.25rem;
     /* 고른 타일의 테두리와 초점 고리가 스크롤 자리에서 잘리지 않게 안쪽을 비운다. */
-    margin: -3px;
-    padding: 3px;
+    margin: -6px;
+    padding: 6px;
     overflow-x: auto;
   }
   [data-slot='sigungu-tiles'] > [data-slot='sigungu-tile'] {
@@ -75,6 +75,19 @@
       outline-offset: -1px;
     }
   }
+  /* 초점은 지도 이름표와 같은 모양이다. 고른 타일의 테두리도 짙어서 사이에 바탕색 테를 둔다. 이웃 타일보다 앞에 선다. */
+  [data-slot='sigungu-tiles'] > [data-slot='sigungu-tile']:focus-visible {
+    z-index: 1;
+    outline: 2px solid var(--eb-ink-1);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--eb-panel);
+  }
+  [data-slot='sigungu-tiles'] > [data-slot='sigungu-tile'][aria-pressed='true']:focus-visible {
+    outline-offset: 4px;
+    box-shadow:
+      0 0 0 2px var(--tile-ink),
+      0 0 0 4px var(--eb-panel);
+  }
 
   @container tile-side (width >= 24rem) and (height >= 24rem) {
     div[data-slot='sigungu-tiles'][data-slot] {
@@ -89,6 +102,16 @@
     [data-slot='sigungu-tiles'] > [data-slot='sigungu-tile'] {
       min-width: 0;
       min-height: 0;
+    }
+  }
+  /* 1024 폭의 타일은 33px쯤이다. 세 글자 이름이 들어가게 글자와 틈을 줄인다. */
+  @container tile-side (width < 30rem) and (height >= 24rem) {
+    div[data-slot='sigungu-tiles'][data-slot] {
+      gap: 0.125rem;
+    }
+    [data-slot='sigungu-name'] {
+      font-size: 0.75rem;
+      letter-spacing: -0.08em;
     }
   }
   /* 모니터에서는 타일과 글자가 함께 커진다. */

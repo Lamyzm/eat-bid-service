@@ -32,9 +32,11 @@ const NEWS = [
 ] as const;
 
 const progress = (page: Page) => sheet(page).locator('[data-slot="tile-sheet-head"] p .sr-only');
-/** `지역 미표시 18건`의 건수다. 글이 없으면 0건이다. */
+/** 지도나 타일 머리의 `지역 미표시 18건`이 말하는 건수다. 글이 없으면 0건이다. */
 async function unplacedIn(page: Page, noun: '지역' | '시군구'): Promise<number> {
-  const note = board(page).getByText(new RegExp(`^${noun} 미표시`));
+  const note = board(page)
+    .locator('[data-slot="unplaced-count"]')
+    .filter({ visible: true, hasText: `${noun} 미표시` });
   return (await note.count()) === 0 ? 0 : numberIn(await note.textContent());
 }
 const pickSido = (page: Page, name: string) =>
@@ -67,7 +69,14 @@ test.describe('건수', () => {
     page
   }) => {
     await page.setViewportSize(LARGE);
-    await openHome(page, { account: '3-usual-unplaced', search: OPEN });
+    await openHome(page, { account: '3-usual-unplaced' });
+    // 접힌 칸도 지도에 적힌 수의 합이 전국 건수와 다른 까닭을 말한다.
+    const unread = countsOf({ sido: null }, 'unplaced');
+    await expect(board(page).locator('[data-slot="national-counts"]')).toContainText(
+      `지역 미표시 ${items(both(unread))}`
+    );
+    await toggle(page, 'national').click();
+    await homeReady(page);
     for (const { name, of } of NEWS) {
       const button = newsButton(page, name);
       await button.click();
@@ -143,7 +152,7 @@ test.describe('고르기', () => {
     await expect(listTitle(page)).toHaveText('경남 김해시, 창원시');
     await expect.poll(() => listedCount(page)).toBe(both(picked));
     await expect(progress(page)).toHaveText(
-      `오늘 개찰 ${items(picked.openings)} 중 결과 ${items(picked.opened)}`
+      `오늘 개찰 ${items(picked.openings)} 중 ${items(picked.openings - picked.opened)} 남음`
     );
     const elsewhere = rows(page).filter({ hasNotText: /김해시|창원시/ });
     await expect(elsewhere).toHaveCount(0);

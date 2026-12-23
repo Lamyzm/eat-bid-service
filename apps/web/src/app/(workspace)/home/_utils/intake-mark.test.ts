@@ -1,7 +1,7 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import { describe, expect, test } from 'bun:test';
 
-import { isBehind, lateLanes, lateReach } from './intake-mark';
+import { buildsApart, isAhead, isBehind, lateLanes, lateReach } from './intake-mark';
 
 /** 2026-11-23(월) 10:42 KST다. */
 const AS_OF = '2026-11-23T01:42:00Z';
@@ -95,9 +95,34 @@ describe('응답을 다시 읽을 때', () => {
     expect(isBehind(read({ results: '43' }, '2026-11-22T14:59:00Z'), marks('fresh'))).toBe(true);
   });
 
+  test('표지보다 나중에 나온 응답은 build가 달라도 다시 읽지 않고, 표지가 낡았다고 본다', () => {
+    const later = read({ notices: '41', results: '44' }, '2026-11-23T01:42:05Z');
+    expect(isBehind(later, marks('fresh'))).toBe(false);
+    expect(isAhead(later, marks('fresh'))).toBe(true);
+    expect(isAhead(read({ results: '43' }, '2026-11-23T01:42:05Z'), marks('fresh'))).toBe(false);
+    expect(isAhead(read({ results: '42' }), marks('fresh'))).toBe(false);
+    expect(isAhead(later, null)).toBe(false);
+  });
+
   test('표지나 활성 build를 모르면 다시 읽지 않는다', () => {
     const unknown = marks('fresh', { roundSummaryBuildId: null });
     expect(isBehind(read({ results: '42' }), null)).toBe(false);
     expect(isBehind(read({ results: '42' }), unknown)).toBe(false);
+  });
+});
+
+describe('두 응답의 build', () => {
+  test('함께 읽은 갈래가 모두 같으면 어긋나지 않았고, 다르면 어느 갈래가 어떻게 다른지 적는다', () => {
+    const counts = read({ notices: '41', results: '43' });
+    expect(buildsApart(counts, read({ notices: '41', results: '43' }))).toBeNull();
+    expect(buildsApart(counts, read({ results: '43' }))).toBeNull();
+    expect(buildsApart(counts, read({ results: '44' }))).toBe('results 43 44');
+    expect(buildsApart(counts, read({ notices: '40', results: '44' }))).toBe(
+      'notices 41 40, results 43 44'
+    );
+  });
+
+  test('build를 모르는 갈래는 견주지 않는다', () => {
+    expect(buildsApart(read({ results: null }), read({ results: '44' }))).toBeNull();
   });
 });
