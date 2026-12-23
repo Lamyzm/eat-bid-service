@@ -5,7 +5,6 @@
 import 'server-only';
 
 import type {
-  MyAuctionBidValuesV1Response,
   MyBusinessesV1Response,
   MyFilterCombinationCountsV1Response,
   MyFilterCombinationsV1Response
@@ -45,11 +44,8 @@ import {
   readMyReadinessWith,
   type MyReadinessRead
 } from './readiness-reads';
-import {
-  getMyAuctionBidValuesWith,
-  getMyAuctionOutcomeWith,
-  type MyAuctionOutcomeRead
-} from './my-auction';
+import type { MyAuctionOutcomeRead } from './my-auction';
+import { auctionServerReadsWith } from './auction-reads';
 import {
   countFilterCombinationsWith,
   listFilterCombinationsWith,
@@ -233,22 +229,11 @@ export async function getBusinessBidValueFromServer(
 
 export type { BusinessBidValueRead };
 
-/**
- * 공고 하나에 계정의 사업장마다 값 칸이다(공고 상세 오른쪽 칸). 사업장 하나씩 묻던 길을 한 번에 묻는다. 열린 공고가 아니면 `not-open`이다.
- */
-export async function getMyAuctionBidValuesFromServer(input: {
-  readonly auctionId: string;
-}): Promise<MyAuctionBidValuesV1Response> {
-  return await getMyAuctionBidValuesWith(privateServerRequest, input);
-}
-
-/** 공고 하나에 계정의 사업장마다 결과다. 개찰 전·명단 대기도 그 상태로 오고, 없는 공고만 결과 값 `not-found`다. */
-export async function getMyAuctionOutcomeFromServer(input: {
-  readonly auctionId: string;
-}): Promise<MyAuctionOutcomeRead> {
-  return await getMyAuctionOutcomeWith(privateServerRequest, input);
-}
-
+export const {
+  getMyAuctionBidValuesFromServer,
+  getMyAuctionOutcomeFromServer,
+  getMyAuctionModelValuesFromServer
+} = auctionServerReadsWith(privateServerRequest);
 export type { MyAuctionOutcomeRead };
 export { myAuctionQueryKeys } from './my-auction-queries';
 

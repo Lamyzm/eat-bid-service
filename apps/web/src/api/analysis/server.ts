@@ -24,7 +24,10 @@ import {
   type AreaPeriodInput,
   type AreaRead
 } from './area-market';
-import { findAnalysisDistributionWith } from './find-analysis-distribution';
+import {
+  findAnalysisDistributionWith,
+  type AnalysisDistributionQueryInput
+} from './find-analysis-distribution';
 import {
   listAreaAwardPointsWith,
   type AreaAwardPointsInput,
@@ -75,7 +78,7 @@ export type AnalysisDistributionRead =
   | { readonly kind: 'read-failed' };
 
 export async function findAnalysisDistributionFromServer(
-  input: AnalysisTimeSeriesQueryInput
+  input: AnalysisDistributionQueryInput
 ): Promise<AnalysisDistributionRead> {
   try {
     return {
@@ -138,4 +141,5 @@ export async function listAreaWinnersFromServer(
 }
 
 export type { AreaAwardPointsInput, AreaAwardPointsRead, AreaInput, AreaRead };
+export { analysisQueryKeys } from './queries';
 export { awardPointsQueryKeys } from './award-points-queries';

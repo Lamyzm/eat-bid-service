@@ -28,6 +28,12 @@ export {
   analysisTimeSeriesQueryOf,
   type AnalysisTimeSeriesQueryInput
 } from './find-analysis-time-series';
+export type { AnalysisDistributionQueryInput } from './find-analysis-distribution';
+export type { AnalysisMonthlyQueryInput } from './find-analysis-monthly';
+export type {
+  AnalysisDistributionV1Response,
+  AnalysisMonthlyV1Response
+} from '@eatbid/contracts/api/v1/analysis';
 export { analysisHistoryConditionOf, type AnalysisHistoryCondition } from './find-analysis-history';
 export { isAnalysisSnapshotChangedError } from './analysis-resource-error';
 export {
