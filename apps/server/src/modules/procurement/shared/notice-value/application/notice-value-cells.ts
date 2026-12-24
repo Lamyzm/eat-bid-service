@@ -102,8 +102,10 @@ export function nationalValueFor(auction: NoticeCellAuction, access: AuctionAmou
 /**
  * 표 한 칸에 보일 값이다(#1246 필수 1).
  * - 값이 있는 사업장 칸 가운데 하나라도 자기 값(전국 규칙이 아닌 값)이면 전국 규칙 칸까지 포함한 값들이 하나면 `business`, 여럿이면
- *   `business-range`다. 전국 규칙 칸을 빼면 기록 없는 사업장이 빠진 범위가 된다.
- * - 값이 있는 칸이 모두 전국 규칙이면 `national`이다 — 그 값을 `business`로 내면 `전국 값` 표지가 빠진다.
+ *   `business-range`다. 전국 규칙 칸을 빼면 기록 없는 사업장이 빠진 범위가 된다. 계산하지 못한 칸은 값에 들지 않고, 그 사실은
+ *   같은 응답의 사업장 칸이 `not-computed`로 말한다.
+ * - 값이 있는 칸이 모두 전국 규칙이면 `national`이다 — 그 값을 `business`로 내면 `전국 값` 표지가 빠진다. 계산하지 못한 칸이 하나라도 있으면
+ *   `national`이 아니라 `not-computed`다. 그 사업장에 자기 값이 있을 수 있어 "모두 전국 값"이라고 말할 수 없다(#1323).
  * - 사업장 칸이 없으면(사업장 없는 계정, 고른 사업장 없음) 공고의 전국 값이다.
  * - 값이 하나도 없으면 까닭이다. 이용권 없음이 앞서고(계정 하나의 사실), 칸들의 까닭이 하나면 그것, 섞이면 `not-computed`(기다리면 오는 칸이
  *   있다)다. 하한율이 값을 내는 하한율이 아닌 공고는 모든 칸이 `floor-rate-excluded`라 그것이 된다.
@@ -114,7 +116,9 @@ export function summaryOf(cells: readonly NoticeValueCellRecord[], national: Not
   const low = sorted[0];
   const high = sorted.at(-1);
   if (low !== undefined && high !== undefined) {
-    if (values.every((value) => value.method === "national-rule")) return { kind: "national", position: low.position };
+    if (values.every((value) => value.method === "national-rule")) {
+      return cells.some((cell) => cell.kind === "not-computed") ? { kind: "none", reason: "not-computed" } : { kind: "national", position: low.position };
+    }
     return compareRate(low.position, high.position) === 0
       ? { kind: "business", position: low.position }
       : { kind: "business-range", low: low.position, high: high.position };
