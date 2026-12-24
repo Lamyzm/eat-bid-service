@@ -42,3 +42,8 @@ export function kstDayAfter(date: KstDate): Temporal.Instant {
 export function kstDateOf(instant: Temporal.Instant): KstDate {
   return kstDate(instant.toZonedDateTimeISO(KST_TIME_ZONE).toPlainDate().toString());
 }
+
+/** 달력에서 날 수만큼 옮긴 날이다. 음수면 지난 날이다. */
+export function shiftKstDate(date: KstDate, days: number): KstDate {
+  return kstDate(Temporal.PlainDate.from(date).add({ days }).toString());
+}

@@ -2,13 +2,13 @@
  * @module 책임: 여러 공고의 명단(`listAuctionRosters`) use case — 물은 순서대로 공고마다 명단·대기·없음을 가르고, 명단 줄의 투찰을 장부와 같은 셈으로
  * 기초금액 대비 %로 옮긴다 — 를 소유한다(#1245).
  */
-import { Temporal, type BaseRelativeBidRate, type Clock, type Money } from "@eatbid/domain";
+import type { BaseRelativeBidRate, Clock, Money, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import { baseRelativeOf } from "../../application/auction-ledger-row";
-import { ROSTER_PUBLISH_DELAY } from "../../application/auction-outcome";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
+import { rosterPublished } from "../../shared/roster-publication/application/roster-publication";
 import type { AuctionRosterBundleRead, AuctionRosterBundleReader } from "./auction-roster-bundle-reader";
 
 export interface AuctionRosterBundleRowView {
@@ -35,9 +35,7 @@ export interface AuctionRostersRecord {
  * 않는다(12-14 결정 9). 투찰 %는 장부의 `baseRelativeOf`다(투찰률 × 예정가격 ÷ 기초금액). 예정가격을 모르면 %만 null이고 금액은 그대로 싣는다.
  */
 function viewOf(read: AuctionRosterBundleRead, asOf: Temporal.Instant): AuctionRosterBundleView {
-  const { openedAt } = read;
-  const published = openedAt !== null && Temporal.Instant.compare(asOf, openedAt.add(ROSTER_PUBLISH_DELAY)) >= 0;
-  if (!published || !read.rosterObserved) return { auctionAttemptId: read.auctionAttemptId, state: "pending" };
+  if (!rosterPublished(read.openedAt, asOf) || !read.rosterObserved) return { auctionAttemptId: read.auctionAttemptId, state: "pending" };
   return {
     auctionAttemptId: read.auctionAttemptId,
     state: "observed",

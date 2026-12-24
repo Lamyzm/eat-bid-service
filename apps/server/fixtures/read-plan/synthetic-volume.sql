@@ -37,10 +37,11 @@ insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, 
   (788, 'eat:solo-bid-method', 'aT', 'source-managed', 'effective-dated'),
   (840, 'eat:announcement-change-kind', 'aT', 'source-managed', 'effective-dated'),
   (1417, 'eat:main-item-restriction', 'aT', 'source-managed', 'effective-dated'),
-  (1418, 'eat:certification-kind', 'aT', 'source-managed', 'effective-dated');
+  (1418, 'eat:certification-kind', 'aT', 'source-managed', 'effective-dated'),
+  (1451, 'eat:reserve-price-selection-flag', 'aT', 'source-managed', 'effective-dated');
 
 -- 코드값 번호 대역: 시도 1~19, 시군구 101~335, 참가제한지역 401~650, 행정구역 701~1237, 낙찰 방식 1301~1315,
--- 작은 체계 1320~1450, 기관 10001~19625, 업체 계정 30001~41551, 사업자번호 50001~61365.
+-- 작은 체계 1320~1460, 기관 10001~19625, 업체 계정 30001~41551, 사업자번호 50001~61365.
 insert into core.code_value (code_value_id, code_scheme_id, code, valid_from, active) overriding system value
 select id, scheme, code, timestamptz '2015-01-01 00:00+09', true from (
   select g as id, 1 as scheme, (g - 1)::text as code from generate_series(1, 19) g
@@ -57,6 +58,7 @@ select id, scheme, code, timestamptz '2015-01-01 00:00+09', true from (
   union all select 1420 + g, 840, code from unnest(array['000','001','003']) with ordinality as t(code, g)
   union all select 1430 + g, 1417, code from unnest(array['N','Y']) with ordinality as t(code, g)
   union all select 1440 + g, 1418, code from unnest(array['041','042','043','045','046','048','999']) with ordinality as t(code, g)
+  union all select 1450 + g, 1451, code from unnest(array['N','Y']) with ordinality as t(code, g)
   union all select 10000 + g, 6, 'B' || lpad(g::text, 9, '0') from generate_series(1, 9625) g
   union all select 30000 + g, 7, 'S' || lpad(g::text, 9, '0') from generate_series(1, 11551) g
   union all select 50000 + g, 87, (1000000000 + g * 37)::text from generate_series(1, 11365) g
@@ -190,6 +192,20 @@ select row_number() over (), b.auction_revision_id, b.auction_attempt_id, b.rost
   from core.bid_submission b
   join core.auction_revision r on r.auction_revision_id = b.auction_revision_id
  where b.roster_ordinal = 1 and r.source_status = '낙찰';
+
+-- 예비가격 후보: 최신 개정본마다 15개 묶음 한 줄이다. 앞의 넷이 뽑힌 것으로 둔다.
+insert into core.reserve_price_draw (
+  auction_revision_id, auction_attempt_id, candidate_sequences, candidate_ratios, candidate_amounts, currency, selection_code_value_ids, observation_id
+)
+select r.revision_id, r.attempt_id, draw.sequences, draw.ratios, draw.amounts, 'KRW', draw.selections, r.revision_id
+  from synthetic_revision r
+  cross join lateral (
+    select array_agg(g::text order by g) as sequences, array_agg((0.97 + g * 0.004)::numeric(7, 6) order by g) as ratios,
+           array_agg((1000000 + r.revision_id * 100 + g * 4000)::numeric(18, 2) order by g) as amounts,
+           array_agg(case when g <= 4 then 1452 else 1451 end::bigint order by g) as selections
+      from generate_series(1, 15) g
+  ) draw
+ where r.latest;
 
 insert into core.auction_attempt_link (
   auction_attempt_link_id, auction_revision_id, from_auction_attempt_id, to_auction_attempt_id, relation, display_bid_no, observation_id
