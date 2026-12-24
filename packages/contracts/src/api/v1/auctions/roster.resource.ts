@@ -75,6 +75,7 @@ export const auctionRosterAwardSchema = z.strictObject({
 
 export const auctionRosterMetaSchema = z.strictObject({
   rowCount: nonNegativeCountSchema,
+  // 소스가 상세에 적은 참여 수. 마감 전에는 상세를 마지막으로 부른 때의 값에 머물므로(ADR 0136) 지금 참여 수는 `participation`에서 읽는다.
   sourceRosterSize: nonNegativeCountSchema.nullable(),
   observedAt: instantTextSchema,
   provenance: auctionProvenanceSchema,
