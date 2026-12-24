@@ -213,28 +213,33 @@ test.describe('새 결과', () => {
 });
 
 test.describe('보는 동안 들어온 결과', () => {
-  test('수집 표지가 새 결과를 가리키면 새로고침 없이 숫자를 다시 읽고 칸은 움직이지 않는다', async ({
-    page
-  }) => {
-    const build = await watchBuild(page);
-    const firstStatus = page.waitForResponse('**/api/v1/intake/status*');
-    await openHome(page, { account: freshAccount() });
-    await firstStatus;
-    const { won } = recountMonth(sourceOf(10));
-    await expect(frame(page, 'results')).toContainText(exactly(items(won)));
-    const before = await tileBoxes(page);
-    await lookAgain(page);
-    await settled(page);
-    expect(build.homeReads).toBe(0);
+  for (const [what, arrived] of [
+    ['다시 만든 요약을 가리키면', { buildId: '41' }],
+    ['요약은 그대로이고 방금 수집한 결과를 담았으면', { resultsThrough: '2026-12-23T02:24:00Z' }]
+  ] as const) {
+    test(`수집 표지가 ${what} 새로고침 없이 숫자를 다시 읽고 칸은 움직이지 않는다`, async ({
+      page
+    }) => {
+      const build = await watchBuild(page);
+      const firstStatus = page.waitForResponse('**/api/v1/intake/status*');
+      await openHome(page, { account: freshAccount() });
+      await firstStatus;
+      const { won } = recountMonth(sourceOf(10));
+      await expect(frame(page, 'results')).toContainText(exactly(items(won)));
+      const before = await tileBoxes(page);
+      await lookAgain(page);
+      await settled(page);
+      expect(build.homeReads).toBe(0);
 
-    build.buildId = '41';
-    const shifts = await watchShifts(page);
-    await lookAgain(page);
-    await expect(frame(page, 'results')).toContainText(exactly(items(won + 1)));
-    expect(build.homeReads).toBe(1);
-    expect(await tileBoxes(page)).toEqual(before);
-    expect(await shifts()).toEqual(0);
-  });
+      Object.assign(build, arrived);
+      const shifts = await watchShifts(page);
+      await lookAgain(page);
+      await expect(frame(page, 'results')).toContainText(exactly(items(won + 1)));
+      expect(build.homeReads).toBe(1);
+      expect(await tileBoxes(page)).toEqual(before);
+      expect(await shifts()).toEqual(0);
+    });
+  }
 
   test('칸을 펼쳐 보는 동안 다시 읽어도 고른 달과 날, 내려 둔 자리가 그대로다', async ({
     page

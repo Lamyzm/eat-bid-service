@@ -12,13 +12,13 @@ import { NewsNumber } from './news-number';
 
 export function NewsPicker({
   totals,
-  late,
+  unreadLanes,
   picked,
   onPick
 }: {
   readonly totals: IntakeRegionCounts;
-  /** 수집이 늦은 갈래다. */
-  readonly late: readonly IntakeLane[];
+  /** 소식을 읽지 못한 갈래다. */
+  readonly unreadLanes: readonly IntakeLane[];
   readonly picked: NewsKind;
   readonly onPick: (kind: NewsKind) => void;
 }) {
@@ -36,7 +36,7 @@ export function NewsPicker({
           <ToggleGroupItem
             key={kind}
             value={kind}
-            aria-label={`${NEWS_NAME[kind]} ${newsCountText(count, kind, late)}`}
+            aria-label={`${NEWS_NAME[kind]} ${newsCountText(count, kind, unreadLanes)}`}
             // 어두운 화면에서는 판 색이 칸 색과 거의 같아 고른 단추가 보이지 않는다. 글자색을 바탕으로 쓴다.
             className={cn(
               'pressable h-10 cursor-pointer gap-1.5 rounded-nav px-3.5 text-control font-semibold whitespace-nowrap text-tile-sub hover:bg-transparent hover:text-tile-ink aria-pressed:bg-panel aria-pressed:text-tile-ink aria-pressed:shadow-sm max-lg:h-11 max-lg:flex-1 max-lg:px-2 dark:aria-pressed:bg-tile-ink dark:aria-pressed:text-tile-ground',
@@ -44,7 +44,12 @@ export function NewsPicker({
             )}
           >
             {NEWS_NAME[kind]}
-            <NewsNumber kind={kind} count={count} late={late} className='text-heading font-bold' />
+            <NewsNumber
+              kind={kind}
+              count={count}
+              unreadLanes={unreadLanes}
+              className='text-heading font-bold'
+            />
           </ToggleGroupItem>
         );
       })}

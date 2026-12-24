@@ -25,8 +25,8 @@ function nameOf(reference: { readonly label: string | null }): string {
 /** 무엇을 세는가다. */
 export interface CountedNews {
   readonly kind: NewsKind;
-  /** 수집이 늦은 갈래다. 이 갈래의 0건은 아직 읽지 못한 것이다. */
-  readonly late: readonly IntakeLane[];
+  /** 소식을 읽지 못한 갈래다. 이 갈래의 0은 0건이 아니라 모르는 수다. */
+  readonly unreadLanes: readonly IntakeLane[];
 }
 
 export interface SidoView {
@@ -43,7 +43,7 @@ export interface SidoView {
 
 export function sidoViews(
   { sidos }: IntakeRegionsV1Response,
-  { kind, late }: CountedNews
+  { kind, unreadLanes }: CountedNews
 ): readonly SidoView[] {
   const most = Math.max(0, ...sidos.map(({ counts }) => newsCount(counts, kind)));
   return sidos.map(({ sido, shapeKeys, counts }) => {
@@ -52,7 +52,7 @@ export function sidoViews(
       id: sido.codeValueId,
       name: nameOf(sido),
       count,
-      countText: newsCountText(count, kind, late),
+      countText: newsCountText(count, kind, unreadLanes),
       shapeKeys,
       heat: heatOf(count, most)
     };
@@ -108,7 +108,7 @@ const EMPTY_BOARD: SigunguBoard = {
 export function sigunguBoard(
   response: IntakeRegionsV1Response,
   look: string,
-  { kind, late }: CountedNews
+  { kind, unreadLanes }: CountedNews
 ): SigunguBoard {
   const found = sidoOf(response, look);
   if (found === null) return EMPTY_BOARD;
@@ -131,7 +131,7 @@ export function sigunguBoard(
             name,
             shortName: shortNameOf(name),
             count,
-            countText: newsCountText(count, kind, late),
+            countText: newsCountText(count, kind, unreadLanes),
             seat,
             heat: tileHeatOf(count, most)
           }
@@ -181,7 +181,7 @@ export type OpeningProgress =
   | { readonly kind: 'left'; readonly openings: number; readonly left: number }
   /** 모두 결과가 나왔다. */
   | { readonly kind: 'done'; readonly openings: number }
-  /** 수집이 늦어 결과를 아직 하나도 읽지 못했다. 몇 건이 남았는지 모른다. */
+  /** 결과를 아직 하나도 읽지 못했다. 몇 건이 남았는지 모른다. */
   | { readonly kind: 'unread'; readonly openings: number }
   /** 오늘 개찰이 없다. `next`는 다음 개찰일을 말하는 글이고, 두 주 안에 없거나 한 지역만 보고 있으면 null이다. */
   | { readonly kind: 'none'; readonly next: string | null };
@@ -189,11 +189,11 @@ export type OpeningProgress =
 export function openingProgress(
   response: IntakeRegionsV1Response,
   { look, scope, sigungus }: RegionPick,
-  late: readonly IntakeLane[]
+  unreadLanes: readonly IntakeLane[]
 ): OpeningProgress {
   const { totals, nextOpening, meta } = response;
   if (scope === 'nation') {
-    if (totals.openings > 0) return progressOf([totals], late);
+    if (totals.openings > 0) return progressOf([totals], unreadLanes);
     const next =
       nextOpening === null
         ? null
@@ -208,18 +208,18 @@ export function openingProgress(
       : found.sigungus
           .filter(({ sigungu }) => sigungus.includes(sigungu.codeValueId))
           .map(({ counts }) => counts),
-    late
+    unreadLanes
   );
 }
 
 function progressOf(
   counts: readonly IntakeRegionCounts[],
-  late: readonly IntakeLane[]
+  unreadLanes: readonly IntakeLane[]
 ): OpeningProgress {
   const openings = counts.reduce((sum, count) => sum + count.openings, 0);
   const opened = counts.reduce((sum, count) => sum + count.opened, 0);
   if (openings === 0) return { kind: 'none', next: null };
-  if (isUnread(opened, 'results', late)) return { kind: 'unread', openings };
+  if (isUnread(opened, 'results', unreadLanes)) return { kind: 'unread', openings };
   if (opened === openings) return { kind: 'done', openings };
   return { kind: 'left', openings, left: openings - opened };
 }

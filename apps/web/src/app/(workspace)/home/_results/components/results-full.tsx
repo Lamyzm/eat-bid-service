@@ -8,7 +8,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
-import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
+import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
 import { UNREAD_RESULTS_TEXT } from '@/app/(workspace)/home/_utils/intake-mark';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
@@ -34,8 +34,8 @@ export default function ResultsFull({
   const fresh = useSeenResults(home, refreshing);
   const [picked, setPicked] = useState(() => firstLanding(home, fresh));
   const { month } = picked;
-  const late = useLateLanes();
-  const unread = month === home.month && isMonthUnread(home, late);
+  const unreadLanes = useUnreadLanes();
+  const unread = month === home.month && isMonthUnread(home, unreadLanes);
   const { state, prepare } = useMonthDays(home, month);
   const days = state.kind === 'ready' ? state.value : [];
   const day =
@@ -82,7 +82,7 @@ function ResultsSheet({
 }: {
   readonly state: ReadState<MonthDays>;
   readonly picked: Landing;
-  /** 수집이 늦어 이 달의 결과를 하나도 읽지 못했는가다. */
+  /** 이 달의 결과를 하나도 읽지 못했는가다. */
   readonly unread: boolean;
   readonly home: MyHomeV2Response;
   readonly fresh: NewResults | null;

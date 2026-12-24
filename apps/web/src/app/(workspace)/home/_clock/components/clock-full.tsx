@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
-import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
+import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import { useHourScroll } from '../hooks/use-hour-scroll';
 import { dialHours, firstHour, hourOfNow, nextTime, type OpeningDay } from '../utils/opening-clock';
@@ -43,7 +43,7 @@ export default function ClockFull({
 
 function DayBoard({ openingDay, connected, asOf }: DayProps) {
   const now = useServerNow(asOf, 'minute');
-  const late = useLateLanes();
+  const unreadLanes = useUnreadLanes();
   const [turned, setTurned] = useState<number | null>(null);
   const next = nextTime(openingDay, now);
   const { list, scrollToHour } = useHourScroll(next);
@@ -51,7 +51,7 @@ function DayBoard({ openingDay, connected, asOf }: DayProps) {
   const hour = turned ?? firstHour(openingDay, now);
   if (hour === null) return null;
   const hours = dialHours(openingDay, now);
-  const notices = openingList(openingDay, now, late);
+  const notices = openingList(openingDay, now, unreadLanes);
   return (
     <>
       <TileSide

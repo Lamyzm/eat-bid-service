@@ -3,13 +3,15 @@ import { describe, expect, test } from 'bun:test';
 import { homeResponse } from '../__fixtures__/home';
 import { refreshMark } from './refresh-mark';
 
-const marks = (roundSummaryBuildId: string | null, asOf = '2026-11-23T03:00:00Z') => ({
-  asOf,
-  visible: { roundSummaryBuildId }
-});
-const home = (roundSummaryBuildId: string | null) => {
+const marks = (
+  roundSummaryBuildId: string | null,
+  asOf = '2026-11-23T03:00:00Z',
+  resultsThrough: string | null = null
+) => ({ asOf, visible: { roundSummaryBuildId, resultsThrough } });
+const home = (roundSummaryBuildId: string | null, resultsThrough: string | null = null) => {
   const { basis, ...response } = homeResponse();
-  return { ...response, basis: { ...basis, roundSummaryBuildId } };
+  const collected = { resultsThrough, publicationsAfterBuild: 0 };
+  return { ...response, basis: { ...basis, roundSummaryBuildId, collected } };
 };
 
 describe('홈을 다시 읽을 때', () => {
@@ -19,6 +21,19 @@ describe('홈을 다시 읽을 때', () => {
     expect(refreshMark(home('100'), marks('99'))).toBeNull();
     expect(refreshMark(home(null), marks('1'))).not.toBeNull();
     expect(refreshMark(home(null), marks(null))).toBeNull();
+  });
+
+  test('build가 같아도 홈이 담은 것보다 나중에 수집한 결과가 있으면 다시 읽고, 시각을 모르면 그대로 둔다', () => {
+    const at = (resultsThrough: string | null) => marks('100', undefined, resultsThrough);
+    const counted = home('100', '2026-11-23T02:50:00Z');
+    expect(refreshMark(counted, at('2026-11-23T02:55:00Z'))).not.toBeNull();
+    expect(refreshMark(counted, at('2026-11-23T02:50:00Z'))).toBeNull();
+    expect(refreshMark(counted, at('2026-11-23T02:45:00Z'))).toBeNull();
+    expect(refreshMark(counted, at(null))).toBeNull();
+    expect(refreshMark(home('100'), at('2026-11-23T02:55:00Z'))).toBeNull();
+    expect(refreshMark(counted, at('2026-11-23T02:55:00Z'))).not.toBe(
+      refreshMark(counted, at('2026-11-23T03:00:00Z'))
+    );
   });
 
   test('build가 같아도 한국 시각으로 날이 바뀌면 다시 읽는다', () => {

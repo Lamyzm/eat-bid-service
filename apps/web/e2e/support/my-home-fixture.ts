@@ -29,7 +29,12 @@ import {
   type SourceAuction
 } from './home/source';
 import type { NameOf } from './home/tally';
-import { COLLECTED_THROUGH, nationalSceneOf, type NationalScene } from './national/scene';
+import {
+  COLLECTED_THROUGH,
+  USUAL_THROUGH,
+  nationalSceneOf,
+  type NationalScene
+} from './national/scene';
 
 /** 어제 오후 3시(KST)에 마지막으로 확인한 사람이다. 어제 늦은 결과와 오늘 결과가 새 결과로 남는다. */
 export const LAST_SEEN = '2026-12-22T06:00:00Z';
@@ -146,13 +151,17 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
 
   if (operation === myHomeV2Operations.getMyHome) {
     if (account.scene === 'down') return unavailable();
+    const include = searchParams.getAll('include');
     return Response.json(
       homeResponse({
         ...input,
         all: auctions,
         connected: account.scene !== 'off',
         seenThrough: seen.get(account.key) ?? firstSeen(account.scene),
-        withRegion: searchParams.getAll('include').includes('region')
+        withRegion: include.includes('region'),
+        resultsThrough: include.includes('collected')
+          ? (COLLECTED_THROUGH[nationalSceneOf(account)] ?? USUAL_THROUGH)
+          : null
       })
     );
   }
