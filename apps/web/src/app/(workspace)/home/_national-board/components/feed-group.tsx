@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import type { IntakeFeedGroup, IntakeFeedInput } from '@/api/intake';
 import { cn } from '@/shared/lib/cn';
@@ -22,13 +22,8 @@ import { NoticeRow, ResultRow } from './feed-row';
 const LOW_HIDES = 'max-lg:hidden short:hidden';
 const TALL_HIDES = 'tall:hidden';
 
-/** 펴기 전에 감출 줄인가다. */
-function hiddenRow(index: number, { low, tall }: FirstRows): string | undefined {
-  if (index >= tall) return 'hidden';
-  return index >= low ? LOW_HIDES : undefined;
-}
-
-export function FeedGroup({
+/** 목록은 묶음을 몇 번에 나눠 붙인다. 이미 붙은 묶음은 다시 그리지 않는다. */
+export const FeedGroup = memo(function FeedGroup({
   group,
   asked,
   days
@@ -54,8 +49,12 @@ export function FeedGroup({
         </ToneTag>
       </h4>
       <ul ref={list}>
-        {rows.map(({ id, row }, index) => (
-          <li key={id} data-slot='feed-row' className={open ? undefined : hiddenRow(index, first)}>
+        {(open ? rows : rows.slice(0, first.tall)).map(({ id, row }, index) => (
+          <li
+            key={id}
+            data-slot='feed-row'
+            className={open || index < first.low ? undefined : LOW_HIDES}
+          >
             {row}
           </li>
         ))}
@@ -83,7 +82,7 @@ export function FeedGroup({
       )}
     </div>
   );
-}
+});
 
 const moreText = (kind: IntakeFeedGroup['kind'], left: number) =>
   `${NEWS_NAME[kind]} ${formatCount(left)} 더 보기`;
@@ -195,7 +194,7 @@ function useFocusOnNext(list: { readonly current: HTMLUListElement | null }): ()
     if (pressed.current === null) return;
     const { next, button } = pressed.current;
     const row = list.current?.children[next];
-    // 아직 감춰진 줄이면 다음 그리기에서 옮긴다. 앞 그리기의 effect가 누른 뒤에 돌 수 있고, 감춰진 줄은 초점을 받지 못한다.
+    // 아직 없거나 감춰진 줄이면 다음 그리기에서 옮긴다. 앞 그리기의 effect가 누른 뒤에 돌 수 있고, 감춰진 줄은 초점을 받지 못한다.
     if (row === undefined || row.getClientRects().length === 0) return;
     pressed.current = null;
     // 누른 단추가 사라지면 초점은 문서로 돌아간다.

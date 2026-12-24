@@ -61,6 +61,7 @@ export * from "./api/v1/search";
 export * from "./api/v1/intake";
 export * from "./api/v1/me";
 export * from "./api/v2/me";
+export * from "./api/v1/opening-days";
 export * from "./api/v1/operator";
 export * from "./api/v1/organizations";
 export * from "./api/v1/session";

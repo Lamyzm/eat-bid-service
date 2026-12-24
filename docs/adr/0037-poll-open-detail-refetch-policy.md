@@ -9,6 +9,8 @@
   관측만으로 만들어지므로 이 정책의 영향을 받지 않는다.
 - 보충: [0064](0064-results-only-collection-lane.md)가 개찰 결과 전용 모드 `poll-results`를 더하고 기준 release 선택을
   모드별로 나눴다. poll-open·daily-reconcile의 기준은 이 문서 그대로다.
+- 부분 대체: 결정 1 표의 `signal-changed` 조건은 [0136](0136-poll-open-skips-bid-count-only-refetch.md)이 좁혔다(2026-12-24). 마감 전에 `BID_CNT`만 바뀐 공고는
+  부르지 않는다. 명단은 낙찰로 바뀔 때 처음 오므로, 아래 Context와 기각한 대안이 걱정한 "참여가 늘어난 공고의 명단을 놓친다"는 마감 전에는 일어나지 않는다.
 - 수용 근거: 신호 필드 넷이 검토된 목록 계약의 필수 column이라는 것과 `LAST_CHG_DT`가 투찰 도착을
   반영하지 않는다는 것이 실측으로 닫혀 있고([2026-09-06 실측](../evidence/source-boundary/2026-09-06-list-open-questions.md) §3·§4.1),
   구현·단위 테스트·PostgreSQL 통합 테스트(빈 회차 봉인·발행 포함)가 같은 변경에 있으며, 놓친 변화를
@@ -43,7 +45,7 @@
 |---|---|---|
 | 1 | `no-baseline` | 봉인된 기준 release가 없다 → 전부 |
 | 2 | `new` | 기준 목록에 없던 `ETN_BID_ID`. 재공고 차수는 새 ID이므로 여기 든다(AGENTS 4) |
-| 3 | `signal-changed` | `BID_CNT`·`ETN_BID_STT_NM`·`BID_END_DT`·`LAST_CHG_DT` 중 하나라도 기준과 다르다 |
+| 3 | `signal-changed` | `BID_CNT`·`ETN_BID_STT_NM`·`BID_END_DT`·`LAST_CHG_DT` 중 하나라도 기준과 다르다(마감 전에 `BID_CNT`만 다르면 부르지 않는다, ADR 0136) |
 | 4 | `deadline-passed` | 기준 관측 시각 < `BID_END_DT` ≤ 이번 `--as-of`. 입찰 마감→개찰 전이는 신호가 같아도 반드시 부른다 |
 | 5 | `post-deadline-window` | `BID_END_DT` 뒤 2시간 안. 개찰 뒤 명단·낙찰이 순차로 채워지는 동안 신호와 무관하게 회차마다 부른다 |
 | — | `unchanged` | 위에 걸리지 않으면 마지막 관측을 유지한다 |
@@ -113,7 +115,7 @@
 
 ## Consequences
 
-- 열린 공고의 명단은 `BID_CNT`가 오른 회차, 상태가 바뀐 회차, 마감 뒤 2시간 안의 회차에 다시 관측된다.
+- 열린 공고의 상세는 상태·마감·정정이 바뀐 회차, 마감이 지난 회차, 마감 뒤 2시간 안의 회차에 다시 관측된다(ADR 0136 전에는 `BID_CNT`가 오른 회차도 포함했다).
   그 밖의 회차에는 마지막 관측(마지막 canonical revision)이 그대로 남는다.
 - 30분 안에 참여가 늘었다가 같은 회차 안에서 철회되어 `BID_CNT`가 원래대로 돌아오면 그 사이 명단은
   보지 못한다. `BID_CNT`는 실측에서 감소 0건이라 희박하지만, 그 명단은 애초에 30분 해상도의 poll로는

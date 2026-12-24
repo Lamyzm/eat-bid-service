@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from eatbid.ingest.postgres_superseded_releases import IDLE_BEFORE_CLOSE
 from eatbid.monitoring.expectations import (
     EXPECTATIONS,
     Expectation,
@@ -45,6 +46,16 @@ def _응답(rows: Sequence[Mapping[str, Any]]):
         return rows
 
     return run_query
+
+
+def test_끊긴_회차를_닫는_30분은_멎은_run을_알리는_90분보다_짧다() -> None:
+    """ADR 0135. 더 길면 다음 회차가 스스로 닫을 회차로 사람을 먼저 부른다."""
+    기대 = next(item for item in EXPECTATIONS if item.key == "backfill-progress")
+    분, 단위 = str(기대.parameters["stall_after"]).split()
+    assert 단위 == "minutes"
+
+    # 정시 수집 주기(10분)와 회차 하나의 길이를 더해도 알림보다 먼저 닫힐 만큼 여유를 둔다.
+    assert IDLE_BEFORE_CLOSE + timedelta(minutes=30) < timedelta(minutes=int(분))
 
 
 def test_행이_없으면_기대는_만족한_것으로_본다() -> None:
