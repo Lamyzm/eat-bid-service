@@ -22,6 +22,7 @@ function fakeHost() {
     businesses: async () => (calls.push('businesses'), ok),
     bidValue: async (businessId, bidNo) => (calls.push(`bid-value ${businessId} ${bidNo}`), ok),
     recordEatObservation: async (businessId, observation) => (calls.push(`eat-observation ${businessId} ${observation.bidNo}`), ok),
+    panelNotice: async (businessId, bidNo) => (calls.push(`panel-notice ${businessId} ${bidNo}`), ok),
     readiness: async () => (calls.push('readiness'), ok),
   };
   registerPanelRequests(host, client, SITE);
@@ -42,6 +43,8 @@ describe('패널 요청 경계', () => {
     expect(await fake.send({ type: 'eatbid:bid-value', businessId: '41', bidNo: 'E261204-702470-0' }, `${EXTENSION}sidepanel.html`))
       .toEqual({ kept: true, response: { status: 200, body: { ok: true } } });
     expect(fake.calls).toEqual(['bid-value 41 E261204-702470-0']);
+    await fake.send({ type: 'eatbid:panel-notice', businessId: '41', bidNo: 'E261204-702470-0' }, `${EXTENSION}sidepanel.html`);
+    expect(fake.calls).toEqual(['bid-value 41 E261204-702470-0', 'panel-notice 41 E261204-702470-0']);
   });
 
   test('eaT 관측은 계약 schema를 통과한 본문만 Server에 넘긴다', async () => {

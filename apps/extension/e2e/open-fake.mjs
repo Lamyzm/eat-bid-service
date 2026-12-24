@@ -1,0 +1,90 @@
+/**
+ * @module 책임: 패널을 손으로 눌러 보는 자리를 연다(#1390). 가짜 Server와 가짜 eaT를 켜고, 확장을 실은 Chromium에 상태 목록을 띄운다. 목록에서
+ * 하나를 누르면 가짜 eaT 창과 패널 창이 나란히 열린다. 이 PC 밖으로 나가는 요청은 막으므로 진짜 eaT에는 닿지 않는다.
+ */
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { chromium } from "@playwright/test";
+
+import { CONFIRMED_STATES, UNDRAWN_STATES } from "./panel-states.mjs";
+import { E2E_FAKE_EAT_ORIGIN, E2E_FAKE_EAT_PORT, E2E_FAKE_SERVER_PORT, E2E_SITE_ORIGIN } from "./ports.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const extension = path.join(root, ".output/chrome-mv3");
+const PANEL_WIDTH = 360;
+const HEIGHT = 760;
+const states = [...CONFIRMED_STATES, ...UNDRAWN_STATES].filter((state) => state.testOnly !== true);
+
+const env = { ...process.env, EATBID_FAKE_EAT_PORT: E2E_FAKE_EAT_PORT, EATBID_FAKE_SERVER_PORT: E2E_FAKE_SERVER_PORT };
+const servers = ["fake-eat/serve.mjs", "e2e/fake-server.mjs"].map((file) => spawn(process.execPath, [path.join(root, file)], { stdio: "inherit", env }));
+const stop = () => {
+  for (const server of servers) server.kill();
+};
+process.on("exit", stop);
+process.on("SIGINT", () => process.exit(0));
+
+async function waitFor(url) {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    if (await fetch(url).then((response) => response.ok, () => false)) return;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`켜지지 않았습니다: ${url}`);
+}
+await Promise.all([waitFor(`${E2E_FAKE_EAT_ORIGIN}/health`), waitFor(`${E2E_SITE_ORIGIN}/health`)]);
+
+const context = await chromium.launchPersistentContext("", {
+  channel: "chromium",
+  headless: process.env.EATBID_FAKE_HEADLESS === "1",
+  viewport: null,
+  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
+});
+const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+const extensionId = new URL(worker.url()).host;
+const control = (route) => context.request.get(`${E2E_SITE_ORIGIN}${route}`);
+
+let opened = [];
+let restore = null;
+
+/** 앞에 연 두 창을 닫고 Server 스위치를 되돌린 뒤 고른 상태를 연다. */
+async function openState(name) {
+  const state = states.find((candidate) => candidate.name === name);
+  if (state === undefined) return;
+  await Promise.all(opened.map(async (page) => page.close().catch(() => undefined)));
+  if (restore !== null) await control(restore);
+  restore = state.control?.[1] ?? null;
+  if (state.control !== undefined) await control(state.control[0]);
+  const open = async (url, left, width) => {
+    const page = context.waitForEvent("page");
+    const tabId = await worker.evaluate(async (window) => (await chrome.windows.create(window))?.tabs?.[0]?.id, { url, left, width, top: 40, height: HEIGHT + 90, type: "popup" });
+    return { page: await page, tabId };
+  };
+  const eat = await open(`${E2E_FAKE_EAT_ORIGIN}/eat/detail?${new URLSearchParams(state.eat)}`, 460, 760);
+  await eat.page.waitForLoadState();
+  const panel = await open(`chrome-extension://${extensionId}/sidepanel.html?tab=${eat.tabId}`, 1230, PANEL_WIDTH + 16);
+  opened = [eat.page, panel.page];
+}
+
+const rows = (list) => list.map(({ name, label, step }) => `<li><button data-name="${name}">${name} ${label}</button>${step === undefined ? "" : `<small> 연 뒤 ${step}</small>`}</li>`).join("");
+const [list] = context.pages();
+await list.exposeFunction("openState", openState);
+await control("/login");
+await list.setContent(`<!doctype html><meta charset="utf-8"><title>패널 상태</title><body style="font:15px sans-serif;line-height:2">
+<h1 style="font-size:18px">확정 시안의 19개 상태</h1><ol>${rows(CONFIRMED_STATES)}</ol>
+<h2 style="font-size:18px">시안에 그림이 없는 상태</h2><ol>${rows(states.slice(CONFIRMED_STATES.length))}</ol></body>`);
+await list.evaluate(() => document.addEventListener("click", (event) => {
+  const name = event.target instanceof HTMLButtonElement ? event.target.dataset.name : undefined;
+  if (name !== undefined) void window.openState(name);
+}));
+console.log("상태 목록을 열었습니다. 목록 창을 닫으면 끝납니다.");
+if (process.env.EATBID_FAKE_HEADLESS === "1") {
+  await openState("15-result");
+  console.log((await opened[1].locator("body").innerText()).slice(0, 200));
+  await list.close();
+} else {
+  await list.waitForEvent("close", { timeout: 0 });
+}
+await context.close();
+process.exit(0);

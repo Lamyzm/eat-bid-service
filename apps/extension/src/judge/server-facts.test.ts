@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { bidValueFact, compatibilityFact, matchBusiness, passFact, sessionFact } from './server-facts';
+import { bidValueFact, compatibilityFact, matchBusiness, panelNoticeFact, passFact, sessionFact } from './server-facts';
 
 const ACCOUNT = { displayName: '시험 계정', maskedEmail: 't***@example.com' };
 const BUSINESSES = {
@@ -69,6 +69,15 @@ describe('실패의 참조 번호', () => {
     expect(bidValueFact({ status: 503, body: problem })).toEqual({ kind: 'unavailable', referenceId: 'req-7f3a' });
     expect(sessionFact({ status: 503, body: problem })).toEqual({ kind: 'unavailable', referenceId: 'req-7f3a' });
     expect(bidValueFact({ status: 503, body: { requestId: 'req-7f3a' } })).toEqual({ kind: 'unavailable', referenceId: null });
+  });
+});
+
+describe('공고 기록 사실', () => {
+  test('계약 모양의 답만 받고, 이 operation이 없는 옛 서버의 404와 실패를 가른다', () => {
+    expect(panelNoticeFact({ status: 200, body: { state: 'no-pass' } })).toEqual({ kind: 'answered', response: { state: 'no-pass' } });
+    expect(panelNoticeFact({ status: 404, body: null })).toEqual({ kind: 'unsupported' });
+    for (const status of [0, 401, 403, 503]) expect(panelNoticeFact({ status, body: null })).toEqual({ kind: 'unavailable', referenceId: null });
+    expect(panelNoticeFact({ status: 200, body: { state: 'opened' } })).toEqual({ kind: 'unavailable', referenceId: null });
   });
 });
 

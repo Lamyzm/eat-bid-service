@@ -1,71 +1,87 @@
 /**
- * @module 책임: 상태 사전(`@eatbid/state-words`)의 표지 한 장을 패널 맨 위 판(값 판과 같은 자리·같은 꼴)에 그린다 — 사업장 제목·표지 제목·
- * 도움말(공개 도움말이 운영에 뜬 뒤)·사실 줄·단추와 만료 표지. 사전이 글을 바꾸면 여기만 따라가고, 어느 표지를 고를지는 judge의 `PanelView`가 정한다.
+ * @module 책임: 상태 사전(`@eatbid/state-words`)의 안내 한 장을 패널 맨 위 판(값 판과 같은 자리·같은 꼴)에 그린다 — 안내 제목, 도움말, 사실 줄, 단추,
+ * 값이 없는 공고의 지난 낙찰 칸과 만료 표지. 사전이 글을 바꾸면 여기만 따라가고, 어느 안내를 고를지는 judge가 정한다.
  */
 import type { Temporal } from '@eatbid/domain';
 import { CUSTOMER_STATES, customerStateCopy, type CustomerStateCopy, type HelpAnchor } from '@eatbid/state-words';
 
-import type { NoValueState, PanelView } from '../judge/panel-view';
-import { element, outIcon, type Children } from './dom';
+import type { NoValueState } from '../judge/panel-body';
+import type { PanelView } from '../judge/panel-view';
+import type { PastAwards } from '../judge/past-awards';
+import { button, element, outIcon, type Children } from './dom';
+import { big, caption, firmTitle, hero, skeleton, slot, type Tone } from './hero';
 
 /** 도움말 단추가 부탁하는 일이다. 크롬 API는 진입점이 넘긴다. */
 export type OpenHelp = (anchor: HelpAnchor) => void;
 
-/**
- * 맨 위 판의 제목 `해들푸드 eatbid 값`이다. 값이 있든 없든 같은 자리에 같은 사업장 이름을 둬, 같은 공고를 다른 사업장으로 다시 열었을 때
- * 바뀐 것을 제목에서 바로 알게 한다(#967 §1). 이름은 e2e가 읽는 `panel-firm`이다.
- */
-export function firmTitle(document: Document, firmName: string | null): HTMLElement {
-  if (firmName === null) return element(document, 'h2', { className: 'ttl2' }, ['eatbid 값']);
-  const name = element(document, 'span', { testId: 'panel-firm' }, [firmName]);
-  return element(document, 'h2', { className: 'ttl2' }, [name, ' eatbid 값']);
-}
-
 export interface StateCardOptions {
   readonly openHelp: OpenHelp;
-  /** 판 제목의 사업장이다. null이면 사업장 없이 `eatbid 값`, 없으면(undefined) 제목을 두지 않는다. */
-  readonly firmName?: string | null;
+  readonly tone: Tone;
+  /** 판 제목의 사업장이다. null이면 사업장 없이 `eatbid 값`이다. */
+  readonly firmName: string | null;
   readonly buttons?: Children;
   /** 사전의 사실 줄 대신 보일 줄이다. 확인표가 이미 가진 사실(학교·하한율)을 되풀이하지 않을 때 빈 목록을 준다. */
   readonly detail?: readonly (string | Node)[];
   readonly alert?: boolean;
   /**
    * 값 자리를 흐린 고정 글로 채운다. 이용권이 없을 때 앞으로 넣을 공고의 값을 가려서 보인다는 12-14 결정이다(#1150). 서버는 이용권 없는
-   * 계정에 값을 싣지 않으므로 이 글은 실제 값이 아니라 칸 모양이다 — 하한 88% 공고의 `값을 드리지 않아요`와 모양으로도 갈린다.
+   * 계정에 값을 싣지 않으므로 이 글은 실제 값이 아니라 칸 모양이다.
    */
   readonly locked?: boolean;
+  /** 값이 없는 공고의 아래쪽 흰 칸이다. */
+  readonly low?: HTMLElement | null;
 }
 
 /** 흐린 값 자리의 고정 글이다. 실제 값이 아니다. */
 const LOCKED_PLACEHOLDER = '90.000';
 
 function lockedValue(document: Document): HTMLElement {
-  const node = element(document, 'p', { className: 'big locked', testId: 'panel-locked' }, [
-    element(document, 'span', { className: 'n' }, [LOCKED_PLACEHOLDER]),
-    element(document, 'span', { className: 'u' }, ['%']),
-  ]);
+  const node = big(document, LOCKED_PLACEHOLDER, '%', { testId: 'panel-locked' });
+  node.classList.add('blur');
   node.setAttribute('aria-hidden', 'true');
   return node;
 }
 
 /**
- * 상태 표지 한 장이다. 제목은 무슨 일, 둘째 줄들은 사전이 정한 사실, 단추는 할 일이다(state-words §1 원칙 4). 사전이 도움말 글을 이은 표지면
- * 제목 바로 아래에 `도움말`을 둔다 — 값이 안 뜬 까닭을 사장님이 혼자 풀 수 있게, 그 까닭을 말하는 제목에 붙인다.
+ * 안내 한 장이다. 제목은 무슨 일, 둘째 줄들은 사전이 정한 사실, 단추는 할 일이다(state-words §1 원칙 4). 사전이 도움말 글을 이은 표지면 단추 줄 끝에
+ * `도움말`을 둔다 — 값이 안 뜬 까닭을 사장님이 혼자 풀 수 있게 한다.
  */
 export function stateCard(document: Document, copy: CustomerStateCopy, options: StateCardOptions): HTMLElement {
-  const heading = element(document, 'p', { className: 'ttl', testId: 'panel-message' }, [copy.title]);
-  heading.setAttribute('role', options.alert === true ? 'alert' : 'status');
-  heading.dataset.state = copy.code;
+  const message = element(document, 'p', { className: 'msg', testId: 'panel-message' }, [copy.title]);
+  message.setAttribute('role', options.alert === true ? 'alert' : 'status');
+  message.dataset.state = copy.code;
   const help = CUSTOMER_STATES[copy.code].help;
   const buttons = options.buttons ?? [];
-  return element(document, 'section', { className: 'panel vp' }, [
-    options.firmName === undefined ? null : firmTitle(document, options.firmName),
-    options.locked === true ? lockedValue(document) : null,
-    heading,
-    help === undefined ? null : helpLink(document, help, options.openHelp),
-    ...(options.detail ?? copy.detail).map((line) => element(document, 'p', { className: 'sub', testId: 'panel-detail' }, [line])),
-    buttons.length === 0 ? null : element(document, 'div', { className: 'acts' }, buttons),
-  ]);
+  return hero(document, {
+    tone: options.tone,
+    title: firmTitle(document, options.firmName, 'eatbid 값'),
+    body: [
+      options.locked === true ? lockedValue(document) : null,
+      message,
+      ...(options.detail ?? copy.detail).map((line) => caption(document, [line], 'panel-detail')),
+      options.low ?? null,
+    ],
+    actions: [...buttons, help === undefined ? null : helpButton(document, help, options.openHelp, buttons.length === 0)],
+  });
+}
+
+/**
+ * 값을 내지 않는 공고의 흰 칸이다. eatbid 값이 없어도 이 학교에서 같은 하한율로 난 가장 최근 낙찰은 보인다. 큰 숫자는 낙찰 값이라 호박색이고, 하한율을
+ * 함께 적어 90% 공고의 낙찰과 섞이지 않게 한다.
+ */
+export function pastSlot(document: Document, past: PastAwards | null, floorRate: string | null): HTMLElement | null {
+  if (past === null) return null;
+  const title = element(document, 'p', {}, [element(document, 'b', {}, ['이 학교 지난 낙찰'])]);
+  if (past.state === 'pending') return slot(document, [title, element(document, 'p', {}, [skeleton(document, '하한율 88%, 11-20')])], 'panel-past-slot', 'low');
+  const floor = floorRate === null ? '하한율이 같은' : `하한율 ${floorRate}`;
+  if (past.state === 'none') return slot(document, [title, element(document, 'p', {}, [`${floor} 공고의 낙찰 기록이 없어요`])], 'panel-past-slot', 'low');
+  const { latest } = past;
+  return slot(document, [element(document, 'div', { className: 'last' }, [
+    title,
+    element(document, 'p', {}, [latest.winner]),
+    element(document, 'p', {}, [floorRate === null ? latest.day : `${floor}, ${latest.day}`]),
+    element(document, 'strong', {}, [latest.percent, element(document, 'small', {}, ['%'])]),
+  ])], 'panel-past-slot', 'low');
 }
 
 /**
@@ -74,14 +90,10 @@ export function stateCard(document: Document, copy: CustomerStateCopy, options: 
  */
 export const HELP_PAGE_PUBLISHED = true;
 
-/** 패널을 떠나 사이트의 공개 도움말을 여는 글 단추다. 넣기·로그인 단추와 다투지 않게 회색 글로 둔다. */
-function helpLink(document: Document, anchor: HelpAnchor, openHelp: OpenHelp): HTMLButtonElement | null {
+/** 패널을 떠나 사이트의 공개 도움말을 여는 단추다. 할 일 단추가 있으면 그 옆에 좁게, 없으면 폭 전체에 둔다. */
+function helpButton(document: Document, anchor: HelpAnchor, openHelp: OpenHelp, alone: boolean): HTMLButtonElement | null {
   if (!HELP_PAGE_PUBLISHED) return null;
-  // 회색 글만으로는 누를 수 있는지 모른다(총괄 지적). 밑줄과 바깥 열기 표지로 사이트로 가는 링크임을 보인다.
-  const link = element(document, 'button', { className: 'lnk help', testId: 'panel-help' }, ['도움말', outIcon(document)]);
-  link.type = 'button';
-  link.addEventListener('click', () => openHelp(anchor));
-  return link;
+  return button(document, alone ? ['도움말', outIcon(document)] : ['도움말'], () => openHelp(anchor), alone ? 'grow' : 'copy', 'panel-help');
 }
 
 /**
@@ -123,12 +135,17 @@ export function actionLabel(code: 'eatbid.sign-in' | 'eatbid.setup' | 'eatbid.fo
 }
 
 /**
- * 만료일 7일 안이면 값과 넣기 단추 **아래**에 붙는 표지다(`value.pass-ending`). 넣기 단추와 다투지 않게 단추 아래에 두고,
- * 연장 길은 도움말 글이 맡는다 — 패널에는 고객이 읽을 연락처 원천이 아직 없다.
+ * 만료일 7일 안이면 제목 줄 끝에 붙는 표지다(`value.pass-ending`). 누르면 연장하는 길을 적은 도움말이 열린다 — 패널에는 고객이 읽을 연락처 원천이
+ * 아직 없다.
  */
 export function passEnding(document: Document, expiresOn: Temporal.PlainDate, today: PanelView['today'], openHelp: OpenHelp): HTMLElement {
   const copy = customerStateCopy('value.pass-ending', { expiresOn, today });
-  const chip = element(document, 'p', { className: 'badge', testId: 'panel-pass-ending' }, [copy.label ?? copy.title]);
+  const text = copy.label ?? copy.title;
   const help = CUSTOMER_STATES['value.pass-ending'].help;
-  return element(document, 'div', { className: 'ending' }, [chip, help === undefined ? null : helpLink(document, help, openHelp)]);
+  if (help === undefined || !HELP_PAGE_PUBLISHED) return element(document, 'span', { className: 'tag', testId: 'panel-pass-ending' }, [text]);
+  const node = element(document, 'button', { className: 'tag', testId: 'panel-pass-ending' }, [text, outIcon(document)]);
+  node.type = 'button';
+  node.setAttribute('aria-label', `이용권 ${text}, 도움말 열기`);
+  node.addEventListener('click', () => openHelp(help));
+  return node;
 }

@@ -1,13 +1,15 @@
 /**
  * @module 책임: 우리 Server가 돌려준 HTTP 결과(상태 번호와 본문)를 공개 계약 schema로 확인해 패널이 쓸 사실(로그인 상태, 맞춘 등록
- * 사업장, 공고 값, 이용권 기간, 실패의 참조 번호)로 바꾸는 순수 규칙을 소유한다. 요청을 보내는 일은 background가, 무엇을 보일지는 panel-view가 한다.
+ * 사업장, 공고 값, 이용권 기간, 지난 낙찰과 개찰 결과, 실패의 참조 번호)로 바꾸는 순수 규칙을 소유한다. 요청을 보내는 일은 background가, 무엇을 보일지는 panel-view가 한다.
  */
 import { extensionV1Operations } from '@eatbid/contracts/api/v1/extension';
 import {
   businessBidValueV1ResponseSchema,
   meV1Operations,
+  myPanelNoticeV1ResponseSchema,
   myReadinessV1Operations,
   type BusinessBidValueV1Response,
+  type MyPanelNoticeV1Response,
   type MyReadinessV1Response,
 } from '@eatbid/contracts/api/v1/me';
 import { problemDetailsSchema } from '@eatbid/contracts/api';
@@ -131,4 +133,22 @@ export function passFact(result: ServerResult): PassFact {
   if (result.status !== 200) return { state: 'unknown' };
   const parsed = readinessSchema.safeParse(result.body);
   return parsed.success ? parsed.data.pass : { state: 'unknown' };
+}
+
+/** 지금 보는 공고의 지난 낙찰과 개찰 결과다(#1389). */
+export type PanelNoticeFact =
+  | { readonly kind: 'answered'; readonly response: MyPanelNoticeV1Response }
+  /** 이 주소가 없는 옛 서버다. 다시 물어도 같은 답이다. */
+  | { readonly kind: 'unsupported' }
+  | { readonly kind: 'unavailable'; readonly referenceId: string | null };
+
+/**
+ * 이 기록은 열린 공고의 값과 넣기를 막지 않는다. 옛 서버(404)와 실패를 가르는 까닭은 마감된 공고다 — 그 공고의 몸은 이 기록뿐이라, 못 읽은 것을
+ * `아직 계산 전`이라고 말하지 않고 다시 부르게 한다. 로그인과 권한은 바로 앞의 값 요청이 이미 가른다.
+ */
+export function panelNoticeFact(result: ServerResult): PanelNoticeFact {
+  if (result.status === 404) return { kind: 'unsupported' };
+  if (result.status !== 200) return unavailable(result);
+  const parsed = myPanelNoticeV1ResponseSchema.safeParse(result.body);
+  return parsed.success ? { kind: 'answered', response: parsed.data } : unavailable(null);
 }
