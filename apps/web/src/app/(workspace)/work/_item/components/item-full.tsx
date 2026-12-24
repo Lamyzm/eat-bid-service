@@ -5,11 +5,12 @@ import type { CSSProperties } from 'react';
 import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
 
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
-import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
+import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Toggle } from '@/shared/ui/toggle';
 
+import { NoNotices } from '@/app/(workspace)/work/_components/no-notices';
 import { ReadFull, Refreshing } from '@/app/(workspace)/work/_components/read-face';
 import { SheetFoot } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
@@ -128,7 +129,7 @@ function SoonNotices() {
     case 'ready': {
       const lines = soonNotices(state.value.notices, state.value.today);
       return lines.length === 0 ? (
-        <EmptyState title='이 조건에 맞는 공고가 없어요.' />
+        <NoNotices />
       ) : (
         <ul data-slot='soon-notices' aria-label='마감이 빠른 공고'>
           {lines.map(({ id, school, subject, areas, amount, closes }) => (

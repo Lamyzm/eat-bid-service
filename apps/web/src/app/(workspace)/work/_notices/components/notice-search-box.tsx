@@ -30,7 +30,7 @@ export function NoticeSearchBox({
     >
       <Input
         type='search'
-        className='h-10.5 w-44 min-w-0'
+        className='h-10.5 w-full min-w-0 lg:w-44'
         aria-label='학교·지역 이름으로 찾기'
         placeholder='학교·지역 이름'
         maxLength={MAX_SEARCH_LENGTH}

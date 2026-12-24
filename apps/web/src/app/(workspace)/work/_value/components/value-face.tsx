@@ -6,6 +6,7 @@ import { groupDigits } from '@/shared/lib/number-format';
 import { TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { methodBars, selectedWins } from '../utils/present-methods';
+import '@/app/(workspace)/work/_components/short-tile.css';
 import './value.css';
 
 export function ValueFace({ methods }: Pick<MyValueMethodWinsV1Response, 'methods'>) {

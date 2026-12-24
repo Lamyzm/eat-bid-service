@@ -157,7 +157,7 @@ async function NoticeLoader({ searchParams }: Props) {
             <NoticeProvider value={{ scope: load.scope, firstDay: today }}>
               <NoticeBoard base={NOTICES_TILE.id} pass={passMissing ? <PassMissingLine /> : null}>
                 <NoticeTiles
-                  notices={<NoticesTile />}
+                  notices={<NoticesTile areaTileId={AREA_TILE.id} />}
                   due={<DueTile />}
                   area={<AreaTile />}
                   item={<ItemTile />}

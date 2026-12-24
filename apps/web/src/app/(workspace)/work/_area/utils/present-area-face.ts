@@ -11,7 +11,7 @@ export function areaFaceName({ picked }: AreaScope): string {
   if (first === undefined) return '전국';
   return picked.length === 1
     ? areaFullName(first)
-    : `${areaShortName(first)} 외 ${picked.length - 1}`;
+    : `${areaShortName(first)} 외\u00a0${picked.length - 1}`;
 }
 
 export interface SidoHeat {

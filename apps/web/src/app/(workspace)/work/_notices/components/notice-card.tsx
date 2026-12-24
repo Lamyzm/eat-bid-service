@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useNoticeBusinesses } from '@/app/(workspace)/work/_hooks/use-businesses';
 import type { NoticeValueRead } from '../hooks/use-notice-values';
 import { useSettled } from '../hooks/use-school-record';
+import { useTallWindow } from '../hooks/use-tall-window';
 import { noticeFacts } from '../utils/present-facts';
 import { schoolOf } from '@/app/(workspace)/work/_utils/present-notices';
 import { shownPercents } from '../utils/present-values';
@@ -27,6 +28,7 @@ export function NoticeCard({
   readonly today: string;
 }) {
   const { nameOf } = useNoticeBusinesses();
+  const tall = useTallWindow();
   const settled = useSettled(notice);
   const organizationId = settled.organization?.organizationId ?? null;
   const past = (
@@ -39,21 +41,33 @@ export function NoticeCard({
   const bidders = <FrequentBidders organizationId={organizationId} />;
   return (
     <>
-      <p data-slot='card-facts'>
-        {noticeFacts(notice, today).map((fact) => (
-          <span key={fact}>{fact}</span>
-        ))}
-      </p>
-      <CardValueArea read={value} nameOf={nameOf} />
-      {/* 사업장이 여럿이면 값 줄이 길어져 두 기록을 함께 세울 자리가 없다. 한 자리에 번갈아 선다. */}
-      <Tabs defaultValue='past' data-slot='card-records'>
-        <TabsList aria-label='이 학교 기록'>
-          <TabsTrigger value='past'>지난 낙찰값</TabsTrigger>
-          <TabsTrigger value='bidders'>자주 넣는 업체</TabsTrigger>
-        </TabsList>
-        <TabsContent value='past'>{past}</TabsContent>
-        <TabsContent value='bidders'>{bidders}</TabsContent>
-      </Tabs>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 안에 누를 것이 없는 자료도 키보드로 내려 볼 수 있어야 한다. */}
+      <div data-slot='card-body' role='group' aria-label='공고 정보' tabIndex={0}>
+        <p data-slot='card-facts'>
+          {noticeFacts(notice, today).map((fact) => (
+            <span key={fact}>{fact}</span>
+          ))}
+        </p>
+        <CardValueArea read={value} nameOf={nameOf} />
+        {/* 높은 창에는 두 기록이 함께 선다. 낮은 창에서는 값 줄 아래에 자리가 없어 한 자리에 번갈아 선다. */}
+        <Tabs defaultValue='past' data-slot='card-records'>
+          <TabsList aria-label='이 학교 기록'>
+            <TabsTrigger value='past'>지난 낙찰값</TabsTrigger>
+            <TabsTrigger value='bidders'>자주 넣는 업체</TabsTrigger>
+          </TabsList>
+          {tall ? (
+            <>
+              {past}
+              {bidders}
+            </>
+          ) : (
+            <>
+              <TabsContent value='past'>{past}</TabsContent>
+              <TabsContent value='bidders'>{bidders}</TabsContent>
+            </>
+          )}
+        </Tabs>
+      </div>
       <a
         href={EAT_SITE_URL}
         target='_blank'

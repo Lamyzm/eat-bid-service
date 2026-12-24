@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { BASIS, summaryOf, TODAY } from '@/app/(workspace)/work/__fixtures__/notices';
-import { conditionChips, filterChips, includeChips } from './present-chips';
+import { conditionChips, filterChips, includeChips, widenedForNoRecord } from './present-chips';
 
 const byKey = (summary = summaryOf()) =>
   Object.fromEntries(filterChips(summary).map((chip) => [chip.key, chip]));
@@ -28,6 +28,14 @@ describe('거름 칩(present-chips)', () => {
 
   test('넣은 기록이 없으면 최근 넣은 칩이 없다', () => {
     expect(byKey(summaryOf({}, { ...BASIS, recent: [] })).recent).toBeUndefined();
+  });
+
+  test('넣은 기록이 없어 전국인 것과 사용자가 전국을 고른 것을 가른다', () => {
+    const none = { ...BASIS, recent: [] };
+    expect(widenedForNoRecord(summaryOf({}, none))).toBe(true);
+    expect(widenedForNoRecord(summaryOf({ area: [] }, none))).toBe(false);
+    expect(widenedForNoRecord(summaryOf({ area: ['200'] }, none))).toBe(false);
+    expect(widenedForNoRecord(summaryOf({ area: [] }))).toBe(false);
   });
 
   test('지역이나 품목으로 거르는 동안에만 빠진 공고의 수를 보인다', () => {

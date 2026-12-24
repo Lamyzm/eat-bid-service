@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
 import { LoadingButton } from '@/shared/ui/loading-button';
-import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import type { NoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import type { NoticeValues } from '../hooks/use-notice-values';
@@ -75,12 +75,15 @@ export function NoticeTable({
         {groups.map(({ key, title, count, lines }) => (
           <TableBody key={key}>
             <TableRow variant='group'>
-              <TableHead scope='rowgroup' colSpan={COLUMNS.length}>
+              {/* 좁은 창에서 숨기는 두 열은 합치지 않는다. 합친 칸이 숨긴 열까지 세면 표가 빈 열을 만들어 다른 열이 좁아진다. */}
+              <TableHead scope='rowgroup' colSpan={COLUMNS.length - 2}>
                 {title}
                 {count === null ? null : (
                   <span className='ml-2 font-normal text-ink-3'>{formatCount(count)}</span>
                 )}
               </TableHead>
+              <TableCell data-column='area' />
+              <TableCell data-column='floor' />
             </TableRow>
             {lines.map((line) => (
               <NoticeRow

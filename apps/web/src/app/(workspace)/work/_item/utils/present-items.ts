@@ -28,7 +28,7 @@ export function itemBars(
 export function itemFaceName(picked: readonly AuctionItemAtom[]): string {
   const [first] = picked;
   if (first === undefined) return '전체';
-  return picked.length === 1 ? first : `${first} 외 ${picked.length - 1}`;
+  return picked.length === 1 ? first : `${first} 외\u00a0${picked.length - 1}`;
 }
 
 /** 품목이 적히지 않은 공고다. 품목으로 거르는 동안에만 더할지 고를 수 있다 — 거르지 않으면 이미 목록에 있다. */

@@ -31,7 +31,7 @@ function CountChip({
       disabled={count === 0 && !on}
       onPressedChange={() => onChange(patch)}
     >
-      {label} <small className='font-medium text-ink-3'>{groupDigits(count)}</small>
+      {label} <span className='font-medium text-ink-3 tabular-nums'>{groupDigits(count)}</span>
     </Toggle>
   );
 }

@@ -6,6 +6,7 @@ import { TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import type { NoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import { countOnDay, faceDays } from '../utils/present-days';
+import '@/app/(workspace)/work/_components/short-tile.css';
 import './due.css';
 
 export function DueFace({ summary }: { readonly summary: NoticeSummary }) {

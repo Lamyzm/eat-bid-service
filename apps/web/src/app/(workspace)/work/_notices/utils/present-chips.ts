@@ -81,6 +81,10 @@ export function filterChips({
   ];
 }
 
+/** 넣은 기록이 없어 지역으로 거르지 못한 처음 목록이다. 사용자가 고른 전국과는 다른 사실이다. */
+export const widenedForNoRecord = ({ areas, basis, filter }: NoticeSummary): boolean =>
+  areas.kind === 'nationwide' && basis.recent.length === 0 && filter.search.area === null;
+
 /** 지역이나 품목으로 거르면 그 칸이 적히지 않은 공고가 빠진다. 몇 건이 빠졌는지 보이고 눌러 함께 본다. */
 export function includeChips({
   filter: { search },

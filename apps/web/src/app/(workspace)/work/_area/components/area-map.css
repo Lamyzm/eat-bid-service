@@ -83,4 +83,10 @@
       display: none;
     }
   }
+  /* 휴대폰 지도에서는 이름끼리 겹친다. 켜진 시도와 지금 보는 시도의 이름만 세우고, 누른 시도의 이름은 아래 판의 제목이 말한다. */
+  @container area-map-labels (width < 11rem) {
+    [data-slot='area-map-labels'] > span:not([data-lit], [data-look]) {
+      display: none;
+    }
+  }
 }

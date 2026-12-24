@@ -19,7 +19,6 @@
     }
     > i {
       width: calc(100% * var(--ratio));
-      min-width: 0.125rem;
       height: 0.375rem;
       border-radius: 9999px;
       background-color: var(--tile-mark);

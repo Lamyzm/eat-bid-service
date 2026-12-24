@@ -13,13 +13,20 @@ import { NOTICES_TILE } from '../utils/tile';
 import { NoticesFull } from './notices-full';
 
 /** 첫 화면의 주인공이라 펼친 내용을 나눠 받지 않는다. */
-export function NoticesTile() {
+export function NoticesTile({
+  areaTileId
+}: {
+  /** 지역을 고르는 칸이다. 최근 넣은 지역이 없는 계정에 `지역 고르기`로 연다. */
+  readonly areaTileId: string;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const summary = useNoticeSummary();
   return (
     <BoardTile
       {...NOTICES_TILE}
-      full={<NoticesFull selectedId={selectedId} onSelect={setSelectedId} />}
+      full={
+        <NoticesFull areaTileId={areaTileId} selectedId={selectedId} onSelect={setSelectedId} />
+      }
     >
       <ReadFace state={summary}>
         {({ total }) => <TileNumber unit='건'>{groupDigits(total)}</TileNumber>}

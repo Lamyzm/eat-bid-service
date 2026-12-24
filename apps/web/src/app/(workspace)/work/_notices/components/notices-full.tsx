@@ -5,10 +5,11 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { OpenAuction } from '@/api/auctions';
 import { belowQuery } from '@/shared/lib/breakpoints';
-import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
+import { ReadFailure } from '@/shared/ui/empty-state';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { NoNotices } from '@/app/(workspace)/work/_components/no-notices';
 import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
 import { useCountOn } from '../hooks/use-count-on';
 import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
@@ -22,9 +23,11 @@ import './notices.css';
 const NONE: readonly OpenAuction[] = [];
 
 export function NoticesFull({
+  areaTileId,
   selectedId,
   onSelect
 }: {
+  readonly areaTileId: string;
   /** 고른 공고다. 목록에 없으면 첫 줄이 고른 줄이다. */
   readonly selectedId: string | null;
   readonly onSelect: (id: string) => void;
@@ -61,7 +64,7 @@ export function NoticesFull({
         return <ReadFailure subject='공고' onRetry={state.retry} />;
       case 'ready':
         return notice === null ? (
-          <EmptyState title='이 조건에 맞는 공고가 없어요.' />
+          <NoNotices />
         ) : (
           <Refreshing active={state.refreshing}>
             <NoticeTable
@@ -82,7 +85,7 @@ export function NoticesFull({
   return (
     <div data-slot='notices-full'>
       <section data-slot='notices-sheet' aria-label='공고 목록'>
-        <NoticeTools />
+        <NoticeTools areaTileId={areaTileId} />
         <div ref={scroll} data-slot='notices-scroll'>
           {rows()}
         </div>

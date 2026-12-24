@@ -34,6 +34,14 @@
         font-variant-numeric: tabular-nums;
       }
     }
+    > [data-slot='notices-basis'] {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--eb-ink-2);
+      font-size: 0.8125rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     > [data-slot='notices-search'] {
       position: relative;
       margin-left: auto;
@@ -61,10 +69,6 @@
     margin-top: 0.5rem;
     overflow-x: auto;
     scrollbar-width: none;
-    small {
-      font-size: inherit;
-      font-variant-numeric: tabular-nums;
-    }
     > div > * {
       flex: none;
     }
@@ -84,16 +88,16 @@
       font-variant-numeric: tabular-nums;
     }
     [data-column='area'] {
-      width: 8.75rem;
+      width: 7.25rem;
       color: var(--eb-ink-2);
     }
     [data-column='floor'] {
-      width: 4.5rem;
+      width: 4rem;
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
     [data-column='base'] {
-      width: 7.5rem;
+      width: 6.5rem;
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
@@ -194,6 +198,17 @@
       line-height: 1.45;
       font-weight: 700;
     }
+  }
+  /* 값과 기록이 길면 이 안에서만 스크롤한다. 학교 이름과 `eaT에서 열기`는 늘 보인다. */
+  [data-slot='card-body'] {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  [data-slot='card-body']:focus-visible {
+    outline: 2px solid var(--eb-brand);
+    outline-offset: -2px;
   }
   [data-slot='card-facts'] {
     display: flex;
@@ -309,13 +324,9 @@
     margin-top: 0.75rem;
   }
   [data-slot='card-eat'] {
-    position: sticky;
-    bottom: 0;
     width: 100%;
     flex: none;
-    margin-top: auto;
-    /* 단추 밑으로 지나가는 줄이 비치지 않게 카드 바닥까지 덮는다. */
-    box-shadow: 0 1rem 0 var(--eb-panel);
+    margin-top: 0.75rem;
   }
   [data-slot='past-wins'] {
     position: relative;
@@ -415,12 +426,7 @@
       padding: 0.875rem 1rem 0;
     }
     [data-slot='notice-card'] {
-      overflow-y: auto;
-      overscroll-behavior: contain;
       padding-bottom: 0.875rem;
-      > * {
-        flex: none;
-      }
     }
     [data-slot='notices-scroll'] {
       min-height: 0;
@@ -442,6 +448,25 @@
       width: 16rem;
     }
   }
+  @media (width >= 2400px) {
+    [data-slot='notices-full'] {
+      grid-template-columns: minmax(0, 1fr) 25rem;
+    }
+    [data-slot='notices-scroll'] {
+      [data-column='area'] {
+        width: 19rem;
+      }
+      [data-column='floor'] {
+        width: 7rem;
+      }
+      [data-column='base'] {
+        width: 9.5rem;
+      }
+      [data-column='value'] {
+        width: 12.5rem;
+      }
+    }
+  }
   @media (1024px <= width <= 1240px) {
     [data-slot='notices-full'] {
       grid-template-columns: minmax(0, 1fr) 17.625rem;
@@ -453,7 +478,27 @@
       width: 6rem;
     }
   }
+  /* 표가 가장 좁은 폭이다. 참가 제한은 고른 공고 카드에 있어 접고, 학교 이름에 자리를 준다. */
+  @media (1024px <= width < 1140px) {
+    [data-slot='notices-scroll'] {
+      [data-column='area'] {
+        display: none;
+      }
+      [data-column='time'] {
+        width: 3.5rem;
+      }
+      [data-column='base'] {
+        width: 6rem;
+      }
+    }
+  }
   @variant max-lg {
+    [data-slot='notices-head'] {
+      flex-wrap: wrap;
+      > [data-slot='notices-search'] {
+        width: 100%;
+      }
+    }
     [data-slot='notice-card'] {
       display: none;
     }
@@ -461,9 +506,12 @@
       padding: 0.5rem 0 0;
     }
     [data-slot='notices-scroll'] {
-      :is([data-column='floor'], [data-column='area']),
-      thead {
+      :is([data-column='floor'], [data-column='area']) {
         display: none;
+      }
+      /* 열 폭은 머리 줄이 정한다. 줄을 지우지 않고 높이만 접는다. */
+      thead {
+        visibility: collapse;
       }
       [data-column='time'] {
         width: 3.5rem;
@@ -478,13 +526,18 @@
     [data-notice-sheet][data-slot] {
       max-height: 84dvh;
       gap: 0;
-      overflow-y: auto;
       padding: 1.25rem 1.125rem 1rem;
     }
   }
 }
 
 @layer utilities {
+  /* 두 기록이 함께 서는 창이다(`use-tall-window.ts`). 고를 것이 없어 탭 줄을 두지 않는다. */
+  @media (width >= 1024px) and (height >= 900px) {
+    [data-slot='card-records'] > [data-slot='tabs-list'] {
+      display: none;
+    }
+  }
   /* 학교 이름의 단추가 줄 전체를 덮는다. 단추의 크기와 여백은 utility라 같은 층에서 이긴다. */
   [data-slot='notice-row'] button[data-notice][data-notice] {
     position: static;

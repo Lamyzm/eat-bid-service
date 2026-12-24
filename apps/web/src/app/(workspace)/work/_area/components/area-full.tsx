@@ -1,6 +1,7 @@
 /** @module 책임: 펼친 `참가 제한 지역` — 왼쪽 시도 지도, 오른쪽 그 시도의 시군구와 최근 넣은 지역 — 을 잇는다. 누른 지역은 바로 목록의 조건이 되고 주소에만 남는다. */
 'use client';
 
+import { customerStateCopy } from '@eatbid/state-words';
 import { useState } from 'react';
 
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
@@ -106,7 +107,8 @@ function AreaButtons({
   readonly buttons: readonly AreaButton[];
   readonly onToggle: (area: Area) => void;
 }) {
-  if (buttons.length === 0) return <p data-slot='area-none'>마감 전인 공고가 없어요.</p>;
+  if (buttons.length === 0)
+    return <p data-slot='area-none'>{customerStateCopy('block.empty.work').title}</p>;
   return (
     <div data-slot='area-buttons' role='group' aria-label={label}>
       {buttons.map(({ area, name, count, on }) => (

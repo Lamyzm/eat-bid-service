@@ -38,6 +38,13 @@
     }
   }
 
+  /* 칸이 좁은 창에서는 닷새만 세워 날짜끼리 닿지 않게 한다. */
+  @media (1024px <= width <= 1240px) {
+    [data-slot='due-strip'] > li:nth-child(n + 6) {
+      display: none;
+    }
+  }
+
   /* ── 펼친 칸: 파란 틀 안의 흰 판 하나에 날짜 막대와 시간 막대가 위아래로 선다. ── */
   [data-tile='due'][data-expanded] [data-slot='tile-title'] {
     z-index: 1;
