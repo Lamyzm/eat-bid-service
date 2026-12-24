@@ -23,11 +23,13 @@ export class FirmQueryInvalid extends Error {
   }
 }
 
-/** 커서를 만든 build가 더는 활성이 아니다. 줄 순서가 바뀌었으니 처음 쪽부터 다시 읽게 409로 닫는다(ADR 0099 결정 5). */
+/**
+ * 커서를 만든 build가 바뀌었거나, 그 뒤에 수집한 결과로 커서의 공고가 범위에서 빠졌을 수 있다. 처음 쪽부터 다시 읽게 409로 닫는다(ADR 0099 결정 5, ADR 0140 결정 7).
+ */
 export class FirmCursorStale extends Error {
   readonly code = "FIRM_CURSOR_STALE" as const;
   constructor() {
-    super("Firm cursor build is no longer active");
+    super("Firm cursor is stale");
     this.name = "FirmCursorStale";
   }
 }
