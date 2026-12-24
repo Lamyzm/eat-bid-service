@@ -15,7 +15,8 @@ function rankWire(rank: LabeledWinnerRank): WinnerRankWire {
   };
 }
 
-export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord): MyWinnerRankingV1Response {
+/** @param withTitle 요청이 `include=title`로 고른 업체의 공고 제목을 물었는가다. 묻지 않은 응답에는 key를 싣지 않는다. */
+export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord, { withTitle }: { readonly withTitle: boolean }): MyWinnerRankingV1Response {
   const { cumulative, winner } = record;
   return {
     fromMonth: record.span.fromMonth,
@@ -56,6 +57,7 @@ export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord): MyWinn
           openedAt: instantText(auction.openedAt),
           organization: { organizationId: bigintText(auction.organizationId), label: auction.organizationLabel },
           itemLabel: auction.itemLabel,
+          ...(withTitle ? { title: auction.title } : {}),
           bidderCount: auction.bidderCount,
           floor: valueWire(auction.floor),
           winning: valueWire(auction.winning),

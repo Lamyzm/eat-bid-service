@@ -34,6 +34,7 @@ describe("낙찰 업체 순위 operation 계약(#1242)", () => {
     expect(parse(undefined)).toMatchObject({ success: true, data: {} });
     expect(parse({ businessId: "3", include: "cumulative", winnerId: "9001" }))
       .toMatchObject({ success: true, data: { businessId: ["3"], include: ["cumulative"], winnerId: "9001" } });
+    expect(parse({ include: ["title"], winnerId: "9001" })).toMatchObject({ success: true, data: { include: ["title"] } });
     expect(parse({ fromMonth: "2026-01", throughMonth: "2026-12" }).success).toBe(true);
   });
 
