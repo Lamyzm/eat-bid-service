@@ -53,7 +53,7 @@ export type IntakeRegionSido = z.infer<typeof intakeRegionSidoSchema>;
 
 /**
  * 전국 소식 두 갈래의 계보다. 새 공고는 열린 공고 snapshot의 활성 build에서 읽는다. 결과와 개찰 수는 회차 요약의 활성 build와 그 뒤에 들어온 수집을
- * 합쳐 읽고, 담은 범위를 `collected`에 싣는다(`include=collected`를 보낸 요청에만, 활성 build가 없으면 null, ADR 0139). 갈래의 활성 build가 없으면 그
+ * 합쳐 읽고, 담은 범위를 `collected`에 싣는다(`include=collected`를 보낸 요청에만, 활성 build가 없으면 null, ADR 0140). 갈래의 활성 build가 없으면 그
  * 계보 전체가 null이고 그 갈래의 수는 0이다. `calculationVersion`은 갈래마다 오늘 줄을 고르고 섞는 규칙의 버전이다(AGENTS 7).
  */
 export const intakeNationalMetaSchema = z.strictObject({

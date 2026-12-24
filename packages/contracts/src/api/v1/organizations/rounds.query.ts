@@ -48,7 +48,7 @@ function roundsRule<Query extends RoundsQuery>(ctx: z.core.ParsePayload<Query>):
  * - `floorRate`: 그 하한율 회차만이다(예: `90.000`). 하한율을 모르는 회차는 빠진다 — 공고 상세는 이 공고와 같은 하한율끼리 잇는다.
  * - `before`: 이 시각 전에 개찰한 회차만이다. 개찰 전 공고 상세가 이 공고의 결과를 보이지 않게 이 공고의 개찰 시각을 보낸다.
  * - `include=points`: 최근 `pointsLimit`(기본 12)건 줄에 명단 점을 싣는다.
- * - `include=collected`: 회차가 담은 결과 수집의 범위(`meta.collected`, ADR 0140)를 더한다.
+ * - `include=collected`: 회차가 담은 결과 수집의 범위(`meta.collected`, ADR 0141)를 더한다.
  */
 export const organizationRoundsQuerySchema = z.strictObject({
   period: organizationPeriodSchema.default("24m"),
@@ -64,7 +64,7 @@ export const ORGANIZATION_BIDDER_INCLUDES = ["floor-split", "collected"] as cons
 /**
  * 자주 넣는 업체의 opt-in이다. 보내지 않으면 옛 응답 그대로(지난 12달, 품목 전체)다.
  * - `include=floor-split`: 업체마다 하한 이상(낙찰 + 하한 위)·하한 미달·판정 불가 공고 수를 더한다.
- * - `include=collected`: 숫자가 담은 결과 수집의 범위(`meta.collected`, ADR 0140)를 더한다.
+ * - `include=collected`: 숫자가 담은 결과 수집의 범위(`meta.collected`, ADR 0141)를 더한다.
  */
 export const organizationBiddersQuerySchema = z.strictObject({
   period: organizationPeriodSchema.optional(),

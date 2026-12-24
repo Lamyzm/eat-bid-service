@@ -1,4 +1,4 @@
-"""mart 빌더의 SQL과 서버 통합 시험이 읽는 사본이 같은지 확인한다(ADR 0139, 0140).
+"""mart 빌더의 SQL과 서버 통합 시험이 읽는 사본이 같은지 확인한다(ADR 0140, 0140).
 
 서버는 build 뒤에 수집된 공고를 core에서 바로 읽어 빌더와 같은 규칙으로 줄을 만든다. 두 결과가 같은지는 서버 통합 시험
 `apps/server/src/testing/round-summary.integration.test.ts`와

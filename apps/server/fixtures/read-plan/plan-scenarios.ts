@@ -144,7 +144,7 @@ function windowBefore(samples: PlanSamples, days: number) {
 
 /**
  * 업체 회차의 근거다. 표본 DB에는 활성 업체 회차 mart build가 없어 build id를 직접 정하고, 표본 기관의 최근 공고를 build 뒤에 수집한 것으로 넘긴다. 그래야 build와
- * core를 합쳐 읽는 문장의 계획을 본다(#936, ADR 0140).
+ * core를 합쳐 읽는 문장의 계획을 본다(#936, ADR 0141).
  */
 function firmRoundsSample(samples: PlanSamples): FirmRoundSource {
   return {

@@ -1,5 +1,5 @@
 // docker PostgreSQL이 필요한 통합 시험이다. 학교 상세, 공고 상세의 지난 회차, 결과 화면, 업체 상세는 서로 다른 mart와 조회로 같은 이름의 수를 센다. 낮에 결과를 수집한
-// 직후에도 다음 build 뒤에도 그 수가 같은지는 화면마다 자기 조회를 불러 봐야 안다(ADR 0139, 0140).
+// 직후에도 다음 build 뒤에도 그 수가 같은지는 화면마다 자기 조회를 불러 봐야 안다(ADR 0140, 0140).
 import { describe, expect, test } from "bun:test";
 import { firmProfileV1ResponseSchema } from "@eatbid/contracts/api/v1/firms";
 import { organizationBiddersV1ResponseSchema, organizationRoundsV1ResponseSchema } from "@eatbid/contracts/api/v1/organizations";
@@ -46,7 +46,7 @@ describe("화면마다 다른 조회로 세는 같은 이름의 수(PostgreSQL)"
       // 저녁 앞 결과(114)까지 심은 뒤에 채워 build에도 114가 있다. 읽은 시각은 그 발행보다 앞이라 두 번 세면 여기서 드러난다.
       await buildFirmRounds(owner, { readAt: "2026-12-14T05:30:00Z", activatedAt: "2026-12-14T05:44:00Z" });
       const screens = await registeredScreens(api);
-      // 116은 뺀다. 낙찰 결정이 없는 명단은 장부가 하한 위 최저를 낙찰로 보고 업체 회차는 낙찰로 세지 않는데, 운영에는 지난 12달에 그런 공고가 없다(ADR 0140).
+      // 116은 뺀다. 낙찰 결정이 없는 명단은 장부가 하한 위 최저를 낙찰로 보고 업체 회차는 낙찰로 세지 않는데, 운영에는 지난 12달에 그런 공고가 없다(ADR 0141).
       await collect(owner, { ...COLLECTIONS.evening, rounds: COLLECTIONS.evening.rounds.filter((round) => round.attempt !== 116) });
       const same = (entered: number, mine: number, other: number, resultsThrough: string, publicationsAfterBuild: number) => ({
         school: { ledger: { entered, won: mine }, bidders: { entered, won: mine } },

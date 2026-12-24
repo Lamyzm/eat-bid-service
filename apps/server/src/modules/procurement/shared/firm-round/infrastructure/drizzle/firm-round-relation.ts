@@ -1,5 +1,5 @@
 /**
- * @module 책임: 활성 build의 업체 회차와 그 뒤에 수집된 공고의 core 사실을 한 관계로 합치는 SQL을 소유한다(ADR 0140). core 쪽 식은 mart 빌더
+ * @module 책임: 활성 build의 업체 회차와 그 뒤에 수집된 공고의 core 사실을 한 관계로 합치는 SQL을 소유한다(ADR 0141). core 쪽 식은 mart 빌더
  * `apps/dataplane/src/eatbid/mart/firm_round.py`와 같은 규칙이고, 두 결과가 같은지는 통합 시험이 모든 열로 견준다.
  */
 import { sql, type SQL } from "drizzle-orm";

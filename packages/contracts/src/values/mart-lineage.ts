@@ -32,7 +32,7 @@ export const martBuildLineageSchema = z.strictObject({
 });
 
 /**
- * 응답의 회차 요약 숫자가 어느 결과 수집까지 담았는지다(ADR 0139). 응답은 `include=collected`로 물은 요청에만 싣고, 회차 요약의 활성 build가 없으면
+ * 응답의 회차 요약 숫자가 어느 결과 수집까지 담았는지다(ADR 0140). 응답은 `include=collected`로 물은 요청에만 싣고, 회차 요약의 활성 build가 없으면
  * 통째로 null이다.
  *
  * - `resultsThrough`: 정기 결과 수집 가운데 마지막 발행이 끝난 시각이다. 이때까지 발행을 끝낸 결과는 숫자에 모두 들어 있다. 새 결과가 없던 회차에서도 앞으로

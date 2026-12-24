@@ -55,7 +55,7 @@ export const organizationBiddersV1ResponseSchema = z.strictObject({
     items: z.array(auctionItemAtomSchema).max(AUCTION_ITEM_ATOMS.length).optional(),
     itemUnknown: z.enum(["include", "only"]).optional(),
     roundSummaryBuild: martBuildLineageSchema.optional(),
-    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0140). */
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0141). */
     collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "OrganizationBiddersV1Response" });

@@ -104,7 +104,7 @@ function rowView(row: Ready['rows'][number], today: Temporal.PlainDate): FirmRes
 
 /**
  * 넣은 공고·낙찰은 지난 12달(이번 KST 달 포함) 수다. 기준 시각은 이 수가 담은 마지막 결과의 시각이다(AGENTS 7). 주로 낸 지역은 매일 만드는 build만
- * 읽으므로 이 시각을 따르지 않는다(ADR 0140).
+ * 읽으므로 이 시각을 따르지 않는다(ADR 0141).
  */
 function basisOf(response: Ready, today: Temporal.PlainDate): string {
   const at = basisInstant(response.meta);

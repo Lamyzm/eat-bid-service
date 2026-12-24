@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체 회차의 활성 build를 고르고, 그 build가 core를 읽은 뒤 결과나 개찰을 실어 온 공고를 찾는다(ADR 0140). 경계와 발행이 끝난 시각의 판정은
+ * @module 책임: 업체 회차의 활성 build를 고르고, 그 build가 core를 읽은 뒤 결과나 개찰을 실어 온 공고를 찾는다(ADR 0141). 경계와 발행이 끝난 시각의 판정은
  * 회차 요약(`platform/database/round-summary`)의 식을 그대로 쓴다.
  */
 import { Temporal } from "@eatbid/domain";

@@ -149,7 +149,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         ["mart write", () => api`update mart.api_read_probe set probe_id = 2`],
         ["raw 관측 read", () => api`select * from ingest.raw_observation`],
         ["정규화 본문 read", () => api`select normalized_payload from ingest.normalized_record`],
-        // 발행 원장 두 표는 필요한 열만 읽는다(ADR 0139 결정 8). 나머지 열과 표 전체는 막힌다.
+        // 발행 원장 두 표는 필요한 열만 읽는다(ADR 0140 결정 8). 나머지 열과 표 전체는 막힌다.
         ["발행의 나머지 열 read", () => api`select canonical_fingerprint from ingest.publication`],
         ["발행 표 전체 read", () => api`select * from ingest.publication`],
         ["알림 원장 read", () => api`select * from monitoring.notification`],
@@ -185,7 +185,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
       await expect(readiness.isReady()).resolves.toBe(false);
       await owner`revoke update on mart.api_read_probe from eatbid_api`;
       await expect(readiness.isReady()).resolves.toBe(true);
-      // provisioning이 준 여섯 표 읽기(수집 관제 넷은 ADR 0092 결정 6, 발행 원장 둘은 ADR 0139 결정 8)로 준비이고, 그 밖의 읽기나 쓰기는 준비 아님이다.
+      // provisioning이 준 여섯 표 읽기(수집 관제 넷은 ADR 0092 결정 6, 발행 원장 둘은 ADR 0140 결정 8)로 준비이고, 그 밖의 읽기나 쓰기는 준비 아님이다.
       for (const read of [
         api`select count(*)::int as count from ingest.collection_source`,
         api`select count(*)::int as count from ingest.run`,

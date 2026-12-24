@@ -69,7 +69,7 @@ export interface OrganizationRoundsRecord {
   readonly itemCounts: ReadonlyMap<AuctionItemAtom, number>;
   readonly itemUnobserved: number;
   readonly lineage: MartBuildLineage | null;
-  /** 회차가 담은 결과 수집의 범위다. 활성 build가 없으면 null이다(ADR 0139). */
+  /** 회차가 담은 결과 수집의 범위다. 활성 build가 없으면 null이다(ADR 0140). */
   readonly basis: RoundSummaryBasis | null;
 }
 

@@ -30,7 +30,7 @@ export const FIRM_SEARCH_INCLUDES = ["main-area", "collected"] as const;
  *
  * `include=main-area`면 줄마다 주로 낸 지역(`mainArea`)과 그 근거(`meta.mainAreaLineage`)를 싣는다. 덧붙임을 요청한 쪽만 받게 하는 까닭은
  * 응답 schema가 strict라 key를 그냥 더하면 그 key를 모르는 옛 web이 응답을 계약 위반으로 읽기 때문이다(#1110). `include=collected`면 숫자가
- * 담은 결과 수집의 범위(`meta.collected`, ADR 0140)를 싣는다.
+ * 담은 결과 수집의 범위(`meta.collected`, ADR 0141)를 싣는다.
  */
 export const firmSearchQuerySchema = z.strictObject({
   q: firmSearchTextSchema,
@@ -80,7 +80,7 @@ export const firmSearchReadySchema = z.strictObject({
     lineage: martBuildLineageSchema,
     /** `include=main-area`로 부를 때만 싣는 주로 낸 지역의 참가제한지역 회차 mart build 계보다. */
     mainAreaLineage: martBuildLineageSchema.optional(),
-    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0140). */
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0141). */
     collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "FirmSearchReady" });

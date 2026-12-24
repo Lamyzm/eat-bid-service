@@ -22,7 +22,7 @@ export const FIRM_PROFILE_INCLUDES = ["top-details", "collected"] as const;
  *
  * `include=top-details`면 자주 넣은 학교 줄에 `lastOpenedAt`, 가져간 업체 줄에 `awardedBidRate`를 싣는다(#1118). 덧붙임을 요청한 쪽만
  * 받게 하는 까닭은 응답 schema가 strict라 key를 그냥 더하면 그 key를 모르는 옛 web이 응답을 계약 위반으로 읽기 때문이다. `include=collected`면
- * 숫자가 담은 결과 수집의 범위(`meta.collected`, ADR 0140)를 싣는다.
+ * 숫자가 담은 결과 수집의 범위(`meta.collected`, ADR 0141)를 싣는다.
  */
 export const firmProfileQuerySchema = firmScopeQuerySchema.safeExtend({
   bundle: firmBundleDefaultSchema.default("most-entered"),
@@ -41,7 +41,7 @@ const accountProblems = {
 /**
  * 다른 업체의 이력을 보이는 화면이라 계정을 묻고 계정 이용권이 있을 때만 연다(ADR 0099 결정 6). 이용권이 없으면 200 `no-pass`다 — 세션·계정
  * 문제(401·403)와 가른다. eaT가 공개한 명단·결과를 실명으로 보이되 누가 우리 고객인지는 어느 응답에도 싣지 않는다(PDR-0027 결정 6).
- * 업체 회차 mart의 활성 build(ADR 0099)와 그 뒤에 수집한 공고(ADR 0140)를 합쳐 읽는다.
+ * 업체 회차 mart의 활성 build(ADR 0099)와 그 뒤에 수집한 공고(ADR 0141)를 합쳐 읽는다.
  */
 export const firmV1Operations = {
   searchFirms: defineOperation({

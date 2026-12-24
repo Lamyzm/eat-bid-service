@@ -7,7 +7,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { firmRoundRelation } from "./firm-round-relation";
 
 // 싣는 기간을 서버와 빌더가 언어마다 따로 적는다. 한쪽만 바꾸면 같은 회차가 다음 build에서 나타나거나 사라진다. 다른 상수는 회차 요약과 함께 쓰는 식이라
-// `round-summary-rules.test.ts`가 견준다(ADR 0140).
+// `round-summary-rules.test.ts`가 견준다(ADR 0141).
 const builderSql = readFileSync(resolve(import.meta.dir, "../../../../../../../fixtures/firm-round-entry-fill.sql"), "utf8");
 
 const textOf = (query: ReturnType<typeof sql>) => new PgDialect().sqlToQuery(query).sql.replace(/\s+/g, " ");

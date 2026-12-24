@@ -234,7 +234,7 @@ export class GetFirmDetail {
         // 한 줄 더 읽어 다음 쪽이 있는지 안다.
         limit: input.limit + 1,
       });
-      // 같은 build 안에서도 그 뒤 수집이 커서의 공고를 취소하거나 결과를 고칠 수 있다(ADR 0140). 그때는 잘못된 요청이 아니라 처음부터 다시 읽을 때다.
+      // 같은 build 안에서도 그 뒤 수집이 커서의 공고를 취소하거나 결과를 고칠 수 있다(ADR 0141). 그때는 잘못된 요청이 아니라 처음부터 다시 읽을 때다.
       if (read.kind === "cursor-missing") throw basis.source.collected === null ? new FirmQueryInvalid("cursor-missing") : new FirmCursorStale();
       const rows = read.rows.slice(0, input.limit);
       const nextCursor = read.rows.length > input.limit ? rows.at(-1)?.auctionAttemptId ?? null : null;

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체 회차(공고 하나에 업체 하나가 넣은 기록)를 어느 build와 그 뒤 어느 수집에서 읽을지를 나타내는 값을 소유한다(ADR 0140). use case는 계보와
+ * @module 책임: 업체 회차(공고 하나에 업체 하나가 넣은 기록)를 어느 build와 그 뒤 어느 수집에서 읽을지를 나타내는 값을 소유한다(ADR 0141). use case는 계보와
  * 합쳐 읽은 수집이 있는지(`collected`)만 보고, 나머지는 해석하지 않은 채 다음 조회에 넘긴다.
  */
 import type { RoundSummaryBasis } from "../../../../../platform/database/round-summary/round-summary-basis";

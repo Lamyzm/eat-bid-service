@@ -1,5 +1,5 @@
 /**
- * @module 책임: build 뒤에 수집한 공고를 core에서 읽을 때 회차 요약과 업체 회차가 함께 쓰는 SQL 규칙을 소유한다(ADR 0139). 두 mart 빌더도 같은 규칙을
+ * @module 책임: build 뒤에 수집한 공고를 core에서 읽을 때 회차 요약과 업체 회차가 함께 쓰는 SQL 규칙을 소유한다(ADR 0140). 두 mart 빌더도 같은 규칙을
  * 한 곳씩에서 가져온다 — 최신 개정본은 `apps/dataplane/src/eatbid/mart/latest_revision.py`, 기초금액 대비로 옮기는 조건과 입력 오류로 빼는 상한은 같은
  * 폴더의 `plausibility.py`다.
  */

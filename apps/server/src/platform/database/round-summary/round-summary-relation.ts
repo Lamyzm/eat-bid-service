@@ -1,5 +1,5 @@
 /**
- * @module 책임: 활성 build의 회차 요약과 그 뒤에 수집된 공고의 core 사실을 한 관계로 합치는 SQL을 소유한다(ADR 0139). core 쪽 식은 mart 빌더
+ * @module 책임: 활성 build의 회차 요약과 그 뒤에 수집된 공고의 core 사실을 한 관계로 합치는 SQL을 소유한다(ADR 0140). core 쪽 식은 mart 빌더
  * `apps/dataplane/src/eatbid/mart/org_round_summary.py`와 같은 규칙이고, 두 결과가 같은지는 통합 시험이 모든 열로 견준다.
  */
 import { sql, type SQL } from "drizzle-orm";
@@ -80,7 +80,7 @@ function collectedRoundOf(attempt: SQL, collected: CollectedRounds): SQL {
  * 공고마다 최신 개정본 하나를 요약한다. 공고 시각·기초금액이 없거나 구매기관이 없는 개정본은 빌더처럼 행을 내지 않는다.
  *
  * `결과가 처음 보인 시각`은 build에 이미 명단이 있던 회차면 그 값을 잇고, 아니면 명단을 처음 실은 발행이 끝난 시각이다. build 뒤에 처음 수집한 공고도
- * 같다. 다음 build의 빌더도 같은 시각을 적어, build가 바뀌어도 이 시각이 바뀌지 않는다. 예외는 둘이다(ADR 0139 결정 5) — 재처리만 실은 명단은 발행 시각이 없어
+ * 같다. 다음 build의 빌더도 같은 시각을 적어, build가 바뀌어도 이 시각이 바뀌지 않는다. 예외는 둘이다(ADR 0140 결정 5) — 재처리만 실은 명단은 발행 시각이 없어
  * build 전까지 모름(null)이고, build가 반영 중인 발행을 읽었으면 그 build가 활성이 될 때 몇 분 이른 시각으로 바뀐다.
  *
  * 앞 build의 요약(`prior`)은 한 줄뿐인데도 `limit 1`로 찾는다. 그냥 join하면 멈춘 뒤 대조처럼 수집한 공고가 많이 쌓였을 때 planner가 앞 build 전체를

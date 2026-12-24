@@ -81,7 +81,7 @@ export const organizationRoundsV1ResponseSchema = z.strictObject({
     window: z.strictObject({ openedFrom: instantTextSchema, openedBefore: instantTextSchema }),
     lineage: martBuildLineageSchema,
     sampleCount: nonNegativeCountSchema,
-    /** 회차가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0140). */
+    /** 회차가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0141). */
     collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "OrganizationRoundsV1Response" });

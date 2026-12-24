@@ -28,7 +28,7 @@ export interface IntakeVisibleBuildsRecord {
   /** 활성 build가 담은 마지막 새 공고 회차(정리 회차 포함)가 끝난 시각이다 — build 계산 시작 앞에 발행을 끝낸 가장 늦은 회차. 없으면 null이다. */
   readonly noticesThrough: Temporal.Instant | null;
   /**
-   * 정기 결과 수집(정리 회차 포함) 가운데 마지막 발행이 끝난 시각이다. 회차 요약은 build 뒤의 수집도 바로 읽으므로(ADR 0139) 이때까지 발행을 끝낸
+   * 정기 결과 수집(정리 회차 포함) 가운데 마지막 발행이 끝난 시각이다. 회차 요약은 build 뒤의 수집도 바로 읽으므로(ADR 0140) 이때까지 발행을 끝낸
    * 결과는 build에 있든 없든 화면 숫자에 들어 있다. 새 결과가 없던 회차에서도 앞으로 간다. 활성 build가 없으면 null이다.
    */
   readonly resultsThrough: Temporal.Instant | null;

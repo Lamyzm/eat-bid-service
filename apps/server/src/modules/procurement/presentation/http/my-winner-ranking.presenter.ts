@@ -15,7 +15,7 @@ function rankWire(rank: LabeledWinnerRank): WinnerRankWire {
   };
 }
 
-/** `collected`가 참이면 회차 요약 숫자가 담은 결과 수집의 범위를 근거에 싣는다(`include=collected`, ADR 0139). */
+/** `collected`가 참이면 회차 요약 숫자가 담은 결과 수집의 범위를 근거에 싣는다(`include=collected`, ADR 0140). */
 export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord, wire: { readonly collected?: boolean } = {}): MyWinnerRankingV1Response {
   const { cumulative, winner } = record;
   return {
