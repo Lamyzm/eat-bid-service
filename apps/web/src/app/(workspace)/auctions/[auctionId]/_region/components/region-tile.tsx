@@ -2,21 +2,29 @@
 'use client';
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
+import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/auctions/[auctionId]/_components/read-face';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
-import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
-import { rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { useMarket } from '../hooks/use-market';
+import { useWinningRate } from '../hooks/use-reference';
 import { REGION_TILE, regionTitle } from '../utils/tile';
 import { RegionFace } from './region-face';
 
+const RegionFull = lazyFull(() => import('./region-full'));
+
 export function RegionTile() {
-  const { notice } = useAuctionScope();
+  const { notice, reads } = useAuctionScope();
   const market = useMarket();
   const won = useWinningRate();
   return (
-    <BoardTile {...REGION_TILE} title={regionTitle(notice)}>
+    <BoardTile
+      {...REGION_TILE}
+      title={regionTitle(notice)}
+      wideSheet
+      onIntent={RegionFull.preload}
+      full={reads.market === null ? null : <RegionFull />}
+    >
       <ReadFace state={market}>
         {(shape) => (
           <RegionFace market={shape} floorRate={Number(notice.floorRate ?? 90)} won={won} />
@@ -24,13 +32,4 @@ export function RegionTile() {
       </ReadFace>
     </BoardTile>
   );
-}
-
-function useWinningRate(): Rate | null {
-  const outcome = useOutcome();
-  if (outcome.kind !== 'ready' || outcome.value.state !== 'opened') return null;
-  const { outcome: result } = outcome.value;
-  return result.state === 'awarded' && result.winning !== null
-    ? rateOf(result.winning.rate.value)
-    : null;
 }

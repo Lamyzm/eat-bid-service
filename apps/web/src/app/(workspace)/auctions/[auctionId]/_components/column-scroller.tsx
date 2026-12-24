@@ -1,0 +1,102 @@
+/**
+ * @module 책임: 그림과 표가 같은 열을 나눠 갖는 가운데 자리다. 열이 많으면 옆으로 넘어가고 처음에는 맨 오른쪽(최근)이 보인다. 고른 열의 띠가 그림과 표를 함께 덮고,
+ * 열은 마우스로 짚거나 방향키로 고른다.
+ */
+'use client';
+
+import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+
+import { Slider } from '@/shared/ui/slider';
+
+export function ColumnScroller({
+  label,
+  count,
+  active,
+  columnRem,
+  stand,
+  spoken,
+  onHover,
+  onPick,
+  children
+}: {
+  /** 방향키로 고르는 것의 이름이다(`공고 고르기`). */
+  readonly label: string;
+  readonly count: number;
+  readonly active: number;
+  /** 열 하나의 가장 좁은 폭(rem)이다. */
+  readonly columnRem: number;
+  /** 보는 열이 바뀌면 달라지는 글이다. 바뀔 때마다 최근 끝에서 다시 시작한다. */
+  readonly stand: string;
+  /** 고른 열을 읽어 주는 글이다. */
+  readonly spoken: string | null;
+  readonly onHover: (index: number | null) => void;
+  readonly onPick: (index: number) => void;
+  readonly children: ReactNode;
+}) {
+  const name = useId();
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const view = scroller.current;
+    if (view !== null && stand !== '') view.scrollLeft = view.scrollWidth;
+  }, [stand]);
+
+  const clamp = (index: number) => Math.max(0, Math.min(count - 1, index));
+  const indexAt = (event: MouseEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return clamp(Math.floor(((event.clientX - box.left) / box.width) * count));
+  };
+  const step = (next: number) => {
+    const index = clamp(next);
+    onPick(index);
+    const view = scroller.current;
+    if (view === null) return;
+    const column = view.scrollWidth / count;
+    const left = index * column;
+    if (left < view.scrollLeft) view.scrollLeft = left;
+    const over = left + column - view.scrollLeft - view.getBoundingClientRect().width;
+    if (over > 0) view.scrollLeft += over;
+  };
+
+  return (
+    <div className='relative flex min-w-0 flex-col has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-brand'>
+      <span id={name} className='sr-only'>
+        {label}
+      </span>
+      {/* 방향키와 초점은 공식 Slider가 맡고, 마우스는 아래 그림과 표가 받는다. */}
+      <Slider
+        aria-labelledby={name}
+        value={[active + 1]}
+        min={1}
+        max={Math.max(2, count)}
+        onValueChange={(next) => step((typeof next === 'number' ? next : (next[0] ?? 1)) - 1)}
+        className='pointer-events-none absolute inset-x-0 top-0 w-auto opacity-0 data-horizontal:w-auto'
+      />
+      <span aria-live='polite' className='sr-only'>
+        {spoken}
+      </span>
+      <div
+        ref={scroller}
+        data-slot='column-scroller'
+        className='flex min-h-0 flex-1 overflow-x-auto [scrollbar-width:none]'
+      >
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 자판으로는 위 Slider가 같은 열을 고른다. */}
+        <div
+          className='relative flex flex-1 cursor-pointer flex-col'
+          style={{ minWidth: `${count * columnRem}rem` }}
+          onPointerMove={(event) => {
+            if (event.pointerType !== 'touch') onHover(indexAt(event));
+          }}
+          onPointerLeave={() => onHover(null)}
+          onClick={(event) => onPick(indexAt(event))}
+        >
+          <div
+            aria-hidden
+            className='pointer-events-none absolute inset-y-0 rounded-row bg-plot-picked'
+            style={{ left: `${(active / count) * 100}%`, width: `${100 / count}%` }}
+          />
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}

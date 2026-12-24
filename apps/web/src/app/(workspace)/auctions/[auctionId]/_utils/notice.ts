@@ -30,7 +30,7 @@ export interface Notice {
   readonly floorRate: string | null;
   readonly awardMethodId: string | null;
   readonly sido: NoticeRegion | null;
-  readonly sigungu: string | null;
+  readonly sigungu: NoticeRegion | null;
   readonly rebid: { readonly auctionId: string } | null;
 }
 
@@ -44,10 +44,18 @@ function atomsOf(label: string | null): readonly AuctionItemAtom[] {
     .filter((part): part is AuctionItemAtom => ATOMS.has(part));
 }
 
+/** 이름을 모르는 지역은 화면에 부를 말이 없어 없는 것으로 둔다. */
+function regionOf(
+  region: { readonly codeValueId: string; readonly label: string | null } | null | undefined
+): NoticeRegion | null {
+  return region == null || region.label === null
+    ? null
+    : { codeValueId: region.codeValueId, name: region.label };
+}
+
 export function noticeOf(auction: AuctionV1Response): Notice {
   const { identity, organization, schedule, pricing, terms, location, classification } = auction;
   const itemLabel = classification?.itemLabel ?? null;
-  const sido = location?.sido ?? null;
   return {
     auctionId: identity.auctionId,
     displayBidNo: identity.displayBidNumber,
@@ -62,11 +70,8 @@ export function noticeOf(auction: AuctionV1Response): Notice {
     plannedAmount: pricing.plannedAmount?.amount ?? null,
     floorRate: terms?.floorRate?.value ?? null,
     awardMethodId: terms?.awardMethod?.codeValueId ?? null,
-    sido:
-      sido === null || sido.label === null
-        ? null
-        : { codeValueId: sido.codeValueId, name: sido.label },
-    sigungu: location?.sigungu?.label ?? null,
+    sido: regionOf(location?.sido),
+    sigungu: regionOf(location?.sigungu),
     rebid: auction.rebid ? { auctionId: auction.rebid.auctionId } : null
   };
 }

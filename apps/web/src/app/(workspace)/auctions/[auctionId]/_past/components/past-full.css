@@ -41,9 +41,6 @@
     color: var(--eb-ink-1);
     scrollbar-width: thin;
   }
-  [data-slot='past-scroller'] {
-    scrollbar-width: none;
-  }
   @media (width < 1024px) {
     [data-tile='past'] [data-slot='tile-full'] {
       grid-template-rows: minmax(0, 66%) minmax(0, 1fr);

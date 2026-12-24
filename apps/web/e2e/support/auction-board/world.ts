@@ -295,6 +295,6 @@ export function replayRank(target: Round, party: string, rate: number): number {
 export function regionRates(count: number, floorRate: number, shift = 0): readonly number[] {
   const next = random(count + floorRate);
   return Array.from({ length: count }, () =>
-    fixed(floorRate - 1.4 + shift + (next() + next() + next()) * 0.95)
+    fixed(floorRate - 1.8 + shift + (next() + next() + next()) * 1.2)
   );
 }

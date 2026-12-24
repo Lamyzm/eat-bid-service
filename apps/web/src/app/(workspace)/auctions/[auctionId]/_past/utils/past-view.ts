@@ -4,6 +4,7 @@
  */
 import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
 
+import type { ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 export const RECENT_COUNT = 12;
@@ -11,9 +12,6 @@ export const COMPARE_MAX = 5;
 const COMPARE_START = 3;
 /** 색을 가릴 수 있는 만큼만 더한다. 넘치면 먼저 더한 업체가 빠진다. */
 export const ADDED_MAX = 3;
-
-/** 품목을 못 읽은 공고도 한 갈래로 고른다. */
-export type ItemPick = AuctionItemAtom | 'unknown';
 
 export interface AddedFirm {
   readonly party: string;
@@ -78,10 +76,6 @@ export function toggleCompared(compared: readonly string[], auctionId: string): 
   if (!compared.includes(auctionId))
     return compared.length >= COMPARE_MAX ? compared : [...compared, auctionId];
   return compared.length === 1 ? compared : compared.filter((id) => id !== auctionId);
-}
-
-export function toggleItem(items: readonly ItemPick[], item: ItemPick): readonly ItemPick[] {
-  return items.includes(item) ? items.filter((each) => each !== item) : [...items, item];
 }
 
 export function toggleAdded(

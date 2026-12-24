@@ -9,7 +9,7 @@ import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/u
 import type { ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import { presentMarket, type MarketShape } from '../utils/bars';
 
-const NO_MARKET: MarketShape = { total: 0, median: null, barsOf: () => [] };
+const NO_MARKET: MarketShape = { total: 0, median: null, below: null, barsOf: () => [] };
 
 export function useMarket(): ReadState<MarketShape> {
   const { market } = useAuctionScope().reads;

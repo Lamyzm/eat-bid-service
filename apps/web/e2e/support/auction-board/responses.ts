@@ -1,12 +1,7 @@
 /**
- * @module 책임: 공고 상세(#1181·#1183)가 읽는 공고, 내 결과, 학교 회차, 업체 목록, 여러 공고 명단, 방식별 값, 지역 분포와 달마다 값을 지어낸 자료(`world.ts`)로
+ * @module 책임: 공고 상세(#1181·#1183)가 읽는 공고, 내 결과, 학교 회차, 업체 목록, 여러 공고 명단, 방식별 값을 지어낸 자료(`world.ts`)로
  * 답하는 브라우저 시험 전용 응답기다. 제품 코드는 import하지 않는다.
  */
-import {
-  analysisDistributionV1ResponseSchema,
-  analysisMonthlyV1ResponseSchema,
-  analysisV1Operations
-} from '@eatbid/contracts/api/v1/analysis';
 import {
   AUCTION_ITEM_ATOMS,
   auctionRostersV1ResponseSchema,
@@ -22,6 +17,7 @@ import {
 } from '@eatbid/contracts/api/v1/organizations';
 
 import { businessesFor } from '../my-businesses-fixture';
+import { SIDO, SIGUNGU, regionResponse } from './region-responses';
 import {
   BEFORE_ID,
   BOARD_ORGANIZATION_ID,
@@ -32,7 +28,6 @@ import {
   kstAt,
   minutesFromNow,
   modelRate,
-  regionRates,
   replayRank,
   schoolRounds,
   winnerOf,
@@ -45,13 +40,6 @@ export const BOARD_RESET_PATH = '/__auction-board-reset';
 let arrived = false;
 
 const MODELS = ['k2', 'v6', 'b0', 'national'] as const;
-const SIDO = {
-  codeValueId: '41',
-  code: '48',
-  scheme: 'eat:auction-location-sido',
-  label: '경남'
-} as const;
-
 const rate = (value: number, digits = 4) =>
   ({ value: value.toFixed(digits), unit: 'percentage-points' }) as const;
 const won = (amount: number) => ({ amount: `${Math.ceil(amount)}.00`, currency: 'KRW' }) as const;
@@ -119,12 +107,7 @@ function auctionResponse(round: Round, withRebid: boolean) {
     },
     location: {
       sido: SIDO,
-      sigungu: {
-        codeValueId: '43',
-        code: '48250',
-        scheme: 'eat:auction-location-sigungu',
-        label: '김해시'
-      }
+      sigungu: SIGUNGU
     },
     classification: { itemLabel: round.items.join(',') },
     participation: null,
@@ -401,108 +384,6 @@ function modelValuesResponse(request: Request, url: URL) {
   });
 }
 
-/** 조건이 좁을수록 건수가 준다. 어느 조건이 걸렸는지 숫자로 보이게 하려는 것이라 실제 비율은 아니다. */
-function regionSample(url: URL): readonly number[] {
-  const query = url.searchParams;
-  let count = query.get('comparisonScope') === 'national' ? 21_340 : 3_321;
-  if (query.has('listCountMin') || query.has('listCountMax')) count = Math.round(count * 0.41);
-  if (query.has('baseAmountNear')) count = Math.round(count * 0.37);
-  const items = query.getAll('items');
-  if (items.length > 0 && !items.includes('육류'))
-    count = items.includes('우유류') ? 0 : Math.round(count * 0.6);
-  const days = (Date.parse(query.get('to')!) - Date.parse(query.get('from')!)) / 86_400_000;
-  return regionRates(Math.round((count * days) / 365), Number(query.get('floorRate')));
-}
-
-const quantile = (sorted: readonly number[], share: number) =>
-  sorted.length === 0
-    ? null
-    : rate(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))]!);
-
-function distributionResponse(url: URL) {
-  const rates = regionSample(url).toSorted((a, b) => a - b);
-  const from = Number(url.searchParams.get('floorRate')) - 2.2;
-  const below = url.searchParams.get('below');
-  const bins = Array.from({ length: 64 }, (_unused, index) => {
-    const low = Number((from + index * 0.1).toFixed(1));
-    const high = Number((from + (index + 1) * 0.1).toFixed(1));
-    return {
-      from: rate(low),
-      to: rate(high),
-      targetCount: 0,
-      comparisonCount: rates.filter((value) => value >= low && value < high).length
-    };
-  });
-  const counted = bins.reduce((sum, bin) => sum + bin.comparisonCount, 0);
-  const summary = (values: readonly number[]) => ({
-    median: quantile(values, 0.5),
-    belowCount: below === null ? null : values.filter((value) => value < Number(below)).length
-  });
-  return analysisDistributionV1ResponseSchema.parse({
-    rateBasis: 'base',
-    bins,
-    targetOutside: { below: 0, above: 0 },
-    comparisonOutside: {
-      below: rates.filter((value) => value < from).length,
-      above: rates.length - counted - rates.filter((value) => value < from).length
-    },
-    targetSummary: summary([]),
-    comparisonSummary: summary(rates),
-    meta: { targetTotal: 0, comparisonTotal: rates.length, build: lineage() }
-  });
-}
-
-function monthlyResponse(url: URL) {
-  const query = url.searchParams;
-  const start = query.get('from')!;
-  const end = query.get('to')!;
-  const total = regionSample(url).length;
-  const months: string[] = [];
-  for (let month = start.slice(0, 7); month <= end.slice(0, 7); ) {
-    months.push(month);
-    const [year, number] = month.split('-').map(Number) as [number, number];
-    month = number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`;
-  }
-  const none = { count: 0, mean: null, p10: null, p25: null, p50: null, p75: null, p90: null };
-  const rows = months.map((month, index) => {
-    const values = regionRates(
-      Math.round((total / months.length) * (0.7 + ((index * 37) % 11) / 16)),
-      Number(query.get('floorRate')),
-      ((index * 29) % 7) / 30
-    ).toSorted((a, b) => a - b);
-    const last = new Date(
-      Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)
-    ).toISOString();
-    return {
-      month,
-      from: index === 0 ? start : `${month}-01`,
-      through: index === months.length - 1 ? end : last.slice(0, 10),
-      target: none,
-      comparison:
-        values.length === 0
-          ? none
-          : {
-              count: values.length,
-              mean: rate(values.reduce((sum, value) => sum + value, 0) / values.length),
-              p10: quantile(values, 0.1),
-              p25: quantile(values, 0.25),
-              p50: quantile(values, 0.5),
-              p75: quantile(values, 0.75),
-              p90: quantile(values, 0.9)
-            }
-    };
-  });
-  return analysisMonthlyV1ResponseSchema.parse({
-    rateBasis: 'base',
-    months: rows,
-    meta: {
-      targetTotal: 0,
-      comparisonTotal: rows.reduce((sum, row) => sum + row.comparison.count, 0),
-      build: lineage()
-    }
-  });
-}
-
 export function auctionBoardResponse(request: Request): Response | undefined {
   const url = new URL(request.url);
   const { pathname } = url;
@@ -532,9 +413,5 @@ export function auctionBoardResponse(request: Request): Response | undefined {
       return Response.json(modelValuesResponse(request, url));
   }
   if (url.searchParams.get('organizationId') !== BOARD_ORGANIZATION_ID) return undefined;
-  if (pathname === analysisV1Operations.findDistribution.openApiPath)
-    return Response.json(distributionResponse(url));
-  if (pathname === analysisV1Operations.findMonthly.openApiPath)
-    return Response.json(monthlyResponse(url));
-  return undefined;
+  return regionResponse(url);
 }

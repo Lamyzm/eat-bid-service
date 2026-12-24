@@ -20,7 +20,7 @@ export function NoticeInfo() {
   const floor =
     outcome.kind === 'ready' && outcome.value.state === 'opened' ? outcome.value.floor : null;
   const { displayBidNo, openedAt, plannedAmount, floorRate, school, sido, sigungu } = notice;
-  const area = [sido?.name, sigungu].filter((part) => part != null).join(' ');
+  const area = [sido?.name, sigungu?.name].filter((part) => part != null).join(' ');
   return (
     <Popover>
       <PopoverTrigger appearance='bare' className={HEADER_TRIGGER}>
