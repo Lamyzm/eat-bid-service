@@ -36,8 +36,6 @@ import { openingDayOf, type MyAuctionLedgerOpeningDayRecord } from "./my-auction
 import type { LedgerMonthKeyRecord, MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
 import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
 
-export { rowKeysOf } from "./my-auction-ledger-candidates";
-
 /** 한 쪽의 줄 수다. 공개 계약 `myAuctionLedgerPageSize`와 같다. */
 export const MY_AUCTION_LEDGER_PAGE_SIZE = 100;
 /** 달 칩이 싣는 달 수다. 공개 계약 `myAuctionLedgerChipMonths`와 같다. */

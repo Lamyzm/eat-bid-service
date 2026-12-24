@@ -183,6 +183,7 @@ type MonthKeyRow = Readonly<{
   registered_business_id: string | bigint | null;
   month: string;
 }>;
+
 function keyOf(row: Omit<MonthKeyRow, "source" | "month">): LedgerRowKey {
   const auctionAttemptId = bigintValue(row.auction_attempt_id);
   if (row.supplier_party_id !== null) return { source: "roster", auctionAttemptId, supplierPartyId: bigintValue(row.supplier_party_id) };

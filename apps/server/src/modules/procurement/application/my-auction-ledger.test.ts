@@ -243,6 +243,17 @@ describe("계정 단위 공고 장부", () => {
     expect(ledger.months).toHaveLength(12);
   });
 
+  test("업체 하나가 사업장 둘에 이어지면 줄도 달 칩도 둘이고, 고른 사업장의 줄만 남긴다", async () => {
+    const { run } = harness({ businesses: [business(3n, 7701n), business(4n, 7701n)], roster: [fact(8101n, 7701n)] });
+    const both = await run();
+    if (both._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(both.right.rows.map((row) => [row.auctionAttemptId, row.registeredBusinessId])).toEqual([[8101n, 4n], [8101n, 3n]]);
+    expect(both.right.months.find((chip) => chip.month === "2026-11")?.count).toBe(2);
+    const one = await run({ businessIds: [4n] });
+    if (one._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(one.right.rows.map((row) => row.registeredBusinessId)).toEqual([4n]);
+  });
+
   test("결과 칩은 쪽만 거르고 요약 건수는 찾기 뒤 전체를 센다", async () => {
     const { run } = harness({
       roster: [
@@ -316,8 +327,8 @@ describe("계정 단위 장부의 개찰 전 줄(#1113)", () => {
     const past = await run({ includeBeforeOpening: true, month: kstMonth("2026-10") });
     if (past._tag !== "Right") throw new Error("장부 읽기가 실패했다");
     expect(past.right.beforeOpening).toEqual({ total: 0, rows: [] });
-    const next = await harness({ observed, roster: [fact(8204n, 7701n)] })
-      .run({ includeBeforeOpening: true, cursor: { auctionAttemptId: 8204n, registeredBusinessId: 3n } });
+    const next = await harness({ observed, roster: [fact(8205n, 7701n)] })
+      .run({ includeBeforeOpening: true, cursor: { auctionAttemptId: 8205n, registeredBusinessId: 3n } });
     if (next._tag !== "Right") throw new Error("장부 읽기가 실패했다");
     expect(next.right.beforeOpening).toBeNull();
   });
