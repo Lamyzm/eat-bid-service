@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
+from psycopg import OperationalError
 from psycopg import errors as postgres_errors
 
 from eatbid.cli import exit_code_for_error
@@ -18,6 +19,7 @@ from eatbid.failures.categories import (
     SOURCE_THROTTLED,
     TRANSIENT_NETWORK,
     failure_category_for_error,
+    is_transient_database_error,
 )
 from eatbid.failures.errors import (
     PublicationFailedError,
@@ -167,5 +169,35 @@ def test_PostgreSQL_동시성_충돌은_설정_오류가_아니라_다시_돌리
 def test_동시성_충돌이_아닌_PostgreSQL_오류는_여전히_설정_오류다() -> None:
     assert (
         failure_category_for_error(postgres_errors.UndefinedColumn("no such column"))
+        == "CONFIGURATION"
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "transient"),
+    [
+        (OperationalError("server closed the connection unexpectedly"), True),
+        (postgres_errors.ConnectionFailure("connection failure"), True),
+        (postgres_errors.AdminShutdown("terminating connection"), True),
+        (postgres_errors.CannotConnectNow("starting up"), True),
+        (postgres_errors.TooManyConnections("too many clients"), True),
+        (postgres_errors.DeadlockDetected("deadlock detected"), True),
+        (postgres_errors.QueryCanceled("statement timeout"), False),
+        (postgres_errors.DiskFull("no space left"), False),
+        (postgres_errors.OutOfMemory("out of memory"), False),
+        (postgres_errors.UndefinedColumn("no such column"), False),
+        (ValueError("계산 오류"), False),
+    ],
+)
+def test_연결_끊김과_동시성_충돌만_다시_계산할_DB_일시_오류다(
+    error: Exception, transient: bool
+) -> None:
+    assert is_transient_database_error(error) is transient
+
+
+def test_연결_끊김은_수집이_다음_건을_이어서_부르는_범주로_보내지_않는다() -> None:
+    """chunk는 TRANSIENT_NETWORK면 다음 건을 부른다. 기록할 연결이 끊긴 채 소스를 계속 부르면 안 된다."""
+    assert (
+        failure_category_for_error(OperationalError("the connection is closed"))
         == "CONFIGURATION"
     )

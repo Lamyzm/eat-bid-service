@@ -42,6 +42,7 @@ import type { OperatorTaskReader } from "./modules/account/application/operator-
 import type { PassTaskReader } from "./modules/entitlement/application/pass-task-reader";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickFirmsReader } from "./modules/procurement/application/learned-pick-reader";
+import type { ValueCheckScoreReader } from "./modules/procurement/application/value-check-score-reader";
 import type { LearnedPickDesignationStore } from "./modules/procurement/application/learned-pick-designation-store";
 import type { CollectionMonitorReader } from "./modules/operations/application/collection-monitor-reader";
 import { OperationsModule } from "./modules/operations/operations.module";
@@ -94,6 +95,7 @@ export class AppModule {
           passTaskReader: runtime.passTaskReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
           learnedPickReader: runtime.learnedPickReader,
+          valueCheckScoreReader: runtime.valueCheckScoreReader,
           learnedPickDesignationStore: runtime.learnedPickDesignationStore,
         }),
         AuthModule.forRuntime({ sessionAuthenticator: runtime.sessionAuthenticator ?? null }),
@@ -145,6 +147,7 @@ export interface AppModuleRuntime {
   readonly passTaskReader?: PassTaskReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickFirmsReader;
+  readonly valueCheckScoreReader?: ValueCheckScoreReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   readonly connection?: ManagedDatabase;
   readonly sessionAuthenticator?: SessionAuthenticator | null;
