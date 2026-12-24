@@ -9,6 +9,10 @@ import type { Spot } from './spots';
 const BELOW = 2.1;
 const ABOVE = 2.05;
 const FLOOR_TEXT = 104;
+/** 띠에서 아래 글자의 밑줄까지다. 점이 높이 쌓이면 글자가 그만큼 내려간다. */
+export const TEXT_DROP = 38;
+const TEXT_DROP_MOST = 54;
+const TEXT_RISE = 14;
 
 export interface BeamDot {
   readonly spot: Spot;
@@ -21,6 +25,8 @@ export interface BeamView {
   readonly from: number;
   readonly to: number;
   readonly floorX: number | null;
+  /** 하한과 눈금 글자의 밑줄이다. */
+  readonly textY: number;
   readonly ticks: readonly { readonly value: number; readonly x: number }[];
   readonly dots: readonly BeamDot[];
   readonly beyond: number;
@@ -53,10 +59,12 @@ export function beamView(input: {
   );
   const floorX = floor === null ? null : xOf(floor.at);
   const narrow = to - from < 420;
+  const stacked = Math.max(0, ...places.map(({ across }) => across)) + radius;
   return {
     from,
     to,
     floorX,
+    textY: y + Math.min(TEXT_DROP_MOST, Math.max(TEXT_DROP, stacked + TEXT_RISE)),
     ticks: [floorRate, floorRate + 1, floorRate + 2]
       .filter((value, index) => !(narrow && index === 1))
       .map((value) => ({ value, x: xOf(value) }))

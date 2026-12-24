@@ -44,4 +44,16 @@ describe('접힌 명단 칸의 그림 자리', () => {
   test('유리가 설 자리가 없으면 띠만 남긴다', () => {
     expect(figure(300, 180).lens).toBeNull();
   });
+
+  test('점이 높이 쌓이면 하한 글자는 점 아래에, 유리는 점 위에 선다', () => {
+    const crowd = Array.from({ length: 24 }, (_, index) =>
+      spot('other', `90.${String(100 + index * 12).padStart(3, '0')}`, `업체${index}`)
+    );
+    const { beam, lens } = figure(350, 300, crowd);
+    const lowest = Math.max(...beam.dots.map(({ y, radius }) => y + radius));
+    expect(beam.textY - lowest).toBeGreaterThan(10);
+    expect(beam.textY).toBeLessThan(300);
+    const { cx, cy, radius } = lens!.place;
+    expect(beam.dots.every((dot) => Math.hypot(dot.x - cx, dot.y - cy) > radius)).toBe(true);
+  });
 });

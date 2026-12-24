@@ -49,13 +49,13 @@ export function Beam({
       {view.floorX === null || floor === null ? null : (
         <>
           <path d={`M${view.floorX} ${y - 16}v32`} className='stroke-tile-ink' strokeWidth={2.5} />
-          <text x={view.floorX} y={y + 38} className={TEXT}>
+          <text x={view.floorX} y={view.textY} className={TEXT}>
             하한 {formatValuePercent(floor.text)}
           </text>
         </>
       )}
       {view.ticks.map(({ value, x }) => (
-        <text key={value} x={x} y={y + 38} textAnchor='middle' className={TEXT}>
+        <text key={value} x={x} y={view.textY} textAnchor='middle' className={TEXT}>
           {value}%
         </text>
       ))}

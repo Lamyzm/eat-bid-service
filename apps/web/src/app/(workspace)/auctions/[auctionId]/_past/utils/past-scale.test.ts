@@ -69,4 +69,18 @@ describe('지난 낙찰의 세로축', () => {
     expect(plot.beyond[0]?.y).toBeLessThan(100);
     expect(plot.columns[3]?.floorY).toBeNull();
   });
+
+  test('좁은 창에서 공고를 덜 세워도 하한율 표지는 전체에서 흔한 하한율을 기준으로 붙는다', () => {
+    const shown = [odd, { ...odd, auctionId: '9' }, usual[4]!, usual[5]!];
+    const scale = pastScale({ rounds: shown, height: 300 });
+    const plot = pastPlot({
+      width: 300,
+      scale,
+      rounds: shown,
+      basis: rounds,
+      series: [],
+      active: 3
+    });
+    expect(plot.columns.map(({ note }) => note)).toEqual(['88%', '88%', null, null]);
+  });
 });

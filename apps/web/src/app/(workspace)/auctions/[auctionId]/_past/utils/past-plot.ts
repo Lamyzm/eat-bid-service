@@ -65,6 +65,8 @@ export function pastPlot(input: {
   readonly width: number;
   readonly scale: PastScale;
   readonly rounds: readonly Round[];
+  /** 흔한 하한율을 고를 공고다. 창이 좁아 공고를 덜 세워도 하한율 표지의 기준이 바뀌지 않는다. */
+  readonly basis?: readonly Round[];
   readonly series: readonly PastSeries[];
   /** 값표가 말하는 공고다. */
   readonly active: number;
@@ -85,7 +87,7 @@ export function pastPlot(input: {
   const radius = wide ? 7.5 : column > 40 && series.length <= 5 ? 6.5 : 5.5;
   const awarded = series.some(({ key }) => key === 'won');
 
-  const usual = commonest(rounds.map(({ floorRate }) => floorRate));
+  const usual = commonest((input.basis ?? rounds).map(({ floorRate }) => floorRate));
   const columns = rounds.map((round, index): PastColumn => {
     // 하한이 축 밖이면 선을 긋지 않는다. 축 끝에 그으면 그 자리가 하한인 것처럼 보인다.
     const floorPlace = !floor || round.floor === null ? null : scale.place(round.floor, round);
