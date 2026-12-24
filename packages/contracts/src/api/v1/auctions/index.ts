@@ -72,6 +72,14 @@ export {
   type OpenAuctionTabCounts,
 } from "./summarize-open-auctions.response";
 export { AUCTION_ITEM_ATOMS, auctionItemAtomSchema, type AuctionItemAtom } from "../../../values/auction-item";
+export {
+  ITEM_READING_CERTAINTIES,
+  ITEM_READING_SOURCES,
+  itemReadBuildLineageSchema,
+  itemReadingSchema,
+  type ItemReadBuildLineage,
+  type ItemReading,
+} from "../../../values/item-reading";
 export { auctionV1OperationRegistry, auctionV1Operations } from "./operations";
 export * from "./get-auction-roster.response";
 export * from "./get-auction-bid-position.response";

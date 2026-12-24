@@ -21,11 +21,11 @@ import {
 } from "./list-open-auctions.query";
 
 /**
- * 요약에 덧붙일 칸이다. `facets`는 칸마다 **그 칸의 거름만 빼고** 센 수다(넣을 공고 펼침판, #1246) — 칩·막대·단추를 누르면 목록이 그 수가
- * 된다. `area-with-sido`는 `facets`의 지역 칸마다 그 시도의 `전체` 코드까지 함께 켰을 때의 수(`countWithSido`)를 더한다(#1334). 한 값도 배열로
- * 편다.
+ * 요약에 더할 것이다. `facets`는 칸마다 **그 칸의 거름만 빼고** 센 수다(넣을 공고 펼침판, #1246) — 칩·막대·단추를 누르면 목록이 그 수가 된다.
+ * `area-with-sido`는 `facets`의 지역 칸마다 그 시도의 `전체` 코드까지 함께 켰을 때의 수(`countWithSido`)를 더한다(#1334). `item-reading`은
+ * 목록의 같은 값과 같다. 목록이 읽어 낸 품목으로 거르면 요약과 칩 수도 같은 품목을 센다(ADR 0138). 한 값도 배열로 편다.
  */
-export const OPEN_AUCTION_SUMMARY_INCLUDES = ["facets", "area-with-sido"] as const;
+export const OPEN_AUCTION_SUMMARY_INCLUDES = ["facets", "area-with-sido", "item-reading"] as const;
 export const openAuctionSummaryIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(OPEN_AUCTION_SUMMARY_INCLUDES)).min(1).max(OPEN_AUCTION_SUMMARY_INCLUDES.length),

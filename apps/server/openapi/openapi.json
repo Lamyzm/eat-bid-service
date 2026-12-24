@@ -874,6 +874,12 @@
                 ],
                 "nullable": true
               },
+              "itemWordsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
               "regionScheme": {
                 "maxLength": 64,
                 "minLength": 1,
@@ -1163,6 +1169,12 @@
                 ],
                 "nullable": true
               },
+              "itemWordsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
               "regionScheme": {
                 "maxLength": 64,
                 "minLength": 1,
@@ -1228,6 +1240,13 @@
               }
             ],
             "nullable": true
+          },
+          "itemReading": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemReading"
+              }
+            ]
           },
           "items": {
             "items": {
@@ -1596,6 +1615,12 @@
                 ],
                 "nullable": true
               },
+              "itemWordsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
               "regionScheme": {
                 "maxLength": 64,
                 "minLength": 1,
@@ -1859,6 +1884,12 @@
                     },
                     "coverage": {
                       "$ref": "#/components/schemas/MartCoverage"
+                    },
+                    "itemWordsVersion": {
+                      "maxLength": 32,
+                      "minLength": 1,
+                      "nullable": true,
+                      "type": "string"
                     },
                     "regionScheme": {
                       "maxLength": 64,
@@ -8035,6 +8066,12 @@
                     ],
                     "nullable": true
                   },
+                  "itemWordsVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "regionScheme": {
                     "maxLength": 64,
                     "minLength": 1,
@@ -8173,6 +8210,12 @@
                     ],
                     "nullable": true
                   },
+                  "itemWordsVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "regionScheme": {
                     "maxLength": 64,
                     "minLength": 1,
@@ -8260,6 +8303,12 @@
                       }
                     ],
                     "nullable": true
+                  },
+                  "itemWordsVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
                   },
                   "regionScheme": {
                     "maxLength": 64,
@@ -8392,6 +8441,13 @@
           },
           "identity": {
             "$ref": "#/components/schemas/PublicAuctionIdentity"
+          },
+          "itemReading": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemReading"
+              }
+            ]
           },
           "latestObservation": {
             "$ref": "#/components/schemas/AuctionLatestObservation"
@@ -9180,6 +9236,12 @@
                       }
                     ],
                     "nullable": true
+                  },
+                  "itemWordsVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
                   },
                   "regionScheme": {
                     "maxLength": 64,
@@ -12579,6 +12641,108 @@
         "required": [
           "medianBaseAmount",
           "medianBidderCount"
+        ],
+        "type": "object"
+      },
+      "ItemReading": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "certainty": {
+                      "enum": [
+                        "named",
+                        "possible"
+                      ],
+                      "type": "string"
+                    },
+                    "item": {
+                      "$ref": "#/components/schemas/AuctionItemAtom"
+                    },
+                    "word": {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "certainty",
+                    "word"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 8,
+                "minItems": 1,
+                "type": "array"
+              },
+              "source": {
+                "enum": [
+                  "item-field",
+                  "title"
+                ],
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "read"
+                ],
+                "type": "string"
+              },
+              "wordsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "source",
+              "wordsVersion",
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              "wordsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "wordsVersion"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-read"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
         ],
         "type": "object"
       },
@@ -20280,6 +20444,13 @@
             "nullable": true,
             "type": "string"
           },
+          "itemReading": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemReading"
+              }
+            ]
+          },
           "observedAt": {
             "$ref": "#/components/schemas/InstantText"
           },
@@ -20805,6 +20976,13 @@
             "nullable": true,
             "type": "string"
           },
+          "itemUnobservedCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          },
           "openAuctionSnapshotBuild": {
             "additionalProperties": false,
             "properties": {
@@ -20837,6 +21015,12 @@
                   }
                 ],
                 "nullable": true
+              },
+              "itemWordsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
               },
               "regionScheme": {
                 "maxLength": 64,
@@ -28708,6 +28892,22 @@
           },
           {
             "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "summary",
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -28736,16 +28936,6 @@
               "enum": [
                 "assessment",
                 "base"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "include",
-            "schema": {
-              "enum": [
-                "summary"
               ],
               "type": "string"
             }
@@ -29232,6 +29422,21 @@
           },
           {
             "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -29535,6 +29740,21 @@
           },
           {
             "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -29795,6 +30015,21 @@
           },
           {
             "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -30051,6 +30286,21 @@
                 "only"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
             }
           },
           {
@@ -30324,6 +30574,21 @@
           },
           {
             "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "overlayOrganizationIds",
             "schema": {
               "items": {
@@ -30591,6 +30856,21 @@
                 "only"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
             }
           },
           {
@@ -30993,11 +31273,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "opens-at"
+                  "opens-at",
+                  "item-reading"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
@@ -31099,10 +31380,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "rebid"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "rebid",
+                  "item-reading"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -31168,7 +31455,7 @@
             "description": "데이터베이스를 사용할 수 없음"
           }
         },
-        "summary": "정규화된 공고를 조회한다. include=rebid면 이 회차를 잇는 재공고(없으면 null)를 함께 싣는다.",
+        "summary": "정규화된 공고를 조회한다. include=rebid면 이 회차를 잇는 재공고(없으면 null)를, include=item-reading이면 공고 글에서 읽어 낸 품목을 함께 싣는다.",
         "tags": [
           "공고와 분석"
         ]
@@ -31689,11 +31976,12 @@
               "items": {
                 "enum": [
                   "facets",
-                  "area-with-sido"
+                  "area-with-sido",
+                  "item-reading"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }

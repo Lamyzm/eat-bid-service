@@ -27,7 +27,6 @@
     "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_bids/components/firm-bids-table.tsx",
     "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_rail/components/frequent-schools.tsx",
     "apps/web/src/app/(workspace)/review/_monthly/components/business-lines.tsx",
-    "apps/web/src/capabilities/head-search/components/head-search.tsx",
     "apps/web/src/capabilities/operator-firm-browse/components/firm-bar.tsx",
     "apps/web/src/capabilities/operator-firm-review/components/check-range-picker.tsx"
   ],

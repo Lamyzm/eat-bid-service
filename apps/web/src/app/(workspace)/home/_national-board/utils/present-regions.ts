@@ -4,12 +4,12 @@
  */
 import type { IntakeRegionCounts, IntakeRegionsV1Response } from '@/api/intake';
 
-import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
+import { isUnread, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { comingDayName, kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { heatOf, tileHeatOf, type TileHeat } from './heat';
-import { isUnread, newsCount, newsCountText, type NewsKind } from './news';
+import { newsCount, newsCountText, type NewsKind } from './news';
 import type { RegionPick } from './region-pick';
 import { seatSigungus, type Seat } from './sigungu-seats';
 

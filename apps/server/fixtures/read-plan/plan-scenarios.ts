@@ -76,6 +76,7 @@ import { DrizzleOwnSubmissionReader } from "../../src/modules/procurement/openin
 import { DrizzleAnalysisOptionReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-option-reader";
 import { DrizzleAnalysisMonthlyReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
 import { DrizzleBeforeOpeningFactReader } from "../../src/modules/procurement/auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
+import { DrizzleAuctionItemReadingReader } from "../../src/modules/procurement/open-auctions/infrastructure/drizzle/drizzle-auction-item-reading-reader";
 import { DrizzleAuctionRebidReader } from "../../src/modules/procurement/open-auctions/infrastructure/drizzle/drizzle-auction-rebid-reader";
 import { DrizzleResultAuctionLabelReader } from "../../src/modules/procurement/result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
@@ -647,6 +648,11 @@ export const planScenarios: readonly PlanScenario[] = [
     run: ({ database, samples }) => new DrizzleAuctionRebidReader(database).findRebid(samples.auctionAttemptId),
   },
   {
+    reader: procurementFeature("open-auctions", "drizzle-auction-item-reading-reader.ts"),
+    name: "공고 상세 — 읽어 낸 품목",
+    run: ({ database, samples }) => new DrizzleAuctionItemReadingReader(database).findItemReading(samples.auctionAttemptId),
+  },
+  {
     reader: procurementFeature("analysis", "drizzle-analysis-monthly-reader.ts"),
     name: "분석 — 달마다 값",
     // 공고 상세 지역 낙찰률을 펼친 꼴이다 — 기초금액 대비 축과 기초금액 비슷한 공고(#1245).
@@ -661,9 +667,21 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "분석 — 이력 표",
     run: async ({ database, samples }) => {
       const reader = new DrizzleAnalysisHistoryReader(database);
-      await reader.activeLineage();
+      await reader.activeLineage(true);
       await reader.readPage({ ...cohort(samples), population: "target", buildId: samples.roundSummaryBuildId ?? 0n, cursorAttemptId: null, limit: 50 });
     },
+  },
+  {
+    reader: procurement("drizzle-analysis-history-reader.ts"),
+    name: "분석 — 이력(읽어 낸 품목으로도 거르기)",
+    run: ({ database, samples }) => new DrizzleAnalysisHistoryReader(database).readPage({
+      ...cohort(samples),
+      itemFilter: { kind: "atoms", atoms: ["육류"], unknown: true, withReadings: true },
+      population: "comparison",
+      buildId: samples.roundSummaryBuildId ?? 0n,
+      cursorAttemptId: null,
+      limit: 50,
+    }),
   },
   // 조건 막대의 판 셋이다(#1011). 판마다 따로 재야 한 판의 읽기가 다른 판에 묻히지 않는다.
   {
@@ -678,6 +696,14 @@ export const planScenarios: readonly PlanScenario[] = [
     reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
     name: "분석 — 품목 선택지",
     run: ({ database, samples }) => new DrizzleAnalysisOptionReader(database).readItemOptions(cohort(samples)),
+  },
+  {
+    reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
+    name: "분석 — 품목 선택지(읽어 낸 품목까지)",
+    run: ({ database, samples }) => new DrizzleAnalysisOptionReader(database).readItemOptions({
+      ...cohort(samples),
+      itemFilter: { kind: "all", withReadings: true },
+    }),
   },
   {
     reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
@@ -748,6 +774,27 @@ export const planScenarios: readonly PlanScenario[] = [
     },
   },
   {
+    reader: procurement("drizzle-open-auction-reader.ts"),
+    name: "열린 공고 목록 — 읽어 낸 품목으로도 거르고 줄에 싣기",
+    run: ({ database, samples }) => new DrizzleOpenAuctionReader(database).listOpen({
+      asOf: openAsOf(samples),
+      ...openFilters(samples),
+      sidoCodeValueId: null,
+      sigunguCodeValueIds: null,
+      itemAtoms: ["육류"],
+      includeUnknownRegion: false,
+      eligibilityAreaCodeValueIds: null,
+      includeUnknownItem: true,
+      withItemReadings: true,
+      onlyWithoutBids: false,
+      closesWithinHours: null,
+      closesOnKst: null,
+      announcedOnKst: null,
+      cursor: null,
+      limit: 100,
+    }),
+  },
+  {
     reader: procurement("drizzle-open-auction-summary-reader.ts"),
     name: "열린 공고 요약 — 넣을 공고 칩·막대 수(facets, 전국 범위)",
     run: ({ database, samples }) => {
@@ -765,6 +812,8 @@ export const planScenarios: readonly PlanScenario[] = [
         calendarFrom: today,
         calendarTo: today,
         floorRateFilter: "90",
+        // 화면이 읽어 낸 품목까지 세는 꼴이 더 무겁다(ADR 0138).
+        withItemReadings: true,
         facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId], areaWithSido: true },
       });
     },

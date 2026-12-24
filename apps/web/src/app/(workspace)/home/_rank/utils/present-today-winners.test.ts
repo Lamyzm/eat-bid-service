@@ -17,7 +17,8 @@ describe('오늘 전국 낙찰 1위 칸', () => {
           { rank: 2, supplierPartyId: '7002', name: '해들푸드', auctionCount: 4 },
           { rank: 2, supplierPartyId: '7003', name: null, auctionCount: 4 }
         ]
-      })
+      }),
+      []
     );
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
     expect(view.first).toBe('가나푸드');
@@ -38,7 +39,8 @@ describe('오늘 전국 낙찰 1위 칸', () => {
           { rank: 1, supplierPartyId: '7002', name: '해들푸드', auctionCount: 8 },
           { rank: 3, supplierPartyId: '7003', name: '다라유통', auctionCount: 4 }
         ]
-      })
+      }),
+      []
     );
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
     expect(view.caption).toBe('공동 1위, 개찰 결과 340건 중 8건 낙찰');
@@ -48,7 +50,18 @@ describe('오늘 전국 낙찰 1위 칸', () => {
     ]);
   });
 
-  test('낙찰 업체가 정해진 결과가 없으면 순위를 지어내지 않는다', () => {
-    expect(todayWinnersView(read({ results: 3, awarded: 0, top: [] })).kind).toBe('no-results');
+  test('낙찰 업체가 정해진 결과가 없으면 순위를 지어내지 않고, 개찰이 끝나면 나온다고 말한다', () => {
+    const expected = { kind: 'no-results', caption: '개찰이 끝나면 나와요' } as const;
+    expect(todayWinnersView(read({ results: 0, awarded: 0, top: [] }), [])).toEqual(expected);
+    expect(todayWinnersView(read({ results: 3, awarded: 0, top: [] }), ['results'])).toEqual(
+      expected
+    );
+  });
+
+  test('수집이 늦어 오늘 결과를 하나도 못 읽었으면 개찰이 끝나지 않은 것처럼 말하지 않는다', () => {
+    expect(todayWinnersView(read({ results: 0, awarded: 0, top: [] }), ['results'])).toEqual({
+      kind: 'no-results',
+      caption: '들어온 결과가 아직 없어요'
+    });
   });
 });
