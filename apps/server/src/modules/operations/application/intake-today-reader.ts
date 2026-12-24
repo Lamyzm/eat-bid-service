@@ -54,12 +54,8 @@ export interface IntakeTodayOverviewRecord {
   readonly eligibility: IntakeTodayEligibilityRecord | null;
 }
 
-interface IntakeTodayRowBase {
+interface IntakeRowFacts {
   readonly auctionAttemptId: bigint;
-  readonly runId: string | null;
-  /** 같은 회차·같은 시도 거름 안의 줄 수다. 화면의 `이 회차 N건`이다. */
-  readonly runRowCount: number;
-  readonly arrivedAt: Temporal.Instant;
   readonly organization: { readonly organizationId: bigint; readonly label: string | null } | null;
   readonly title: string | null;
   readonly displayBidNo: string | null;
@@ -71,13 +67,15 @@ interface IntakeTodayRowBase {
   readonly itemLabel: string | null;
 }
 
-export interface IntakeTodayNoticeRecord extends IntakeTodayRowBase {
+/** 오늘 새 공고 줄의 공고 사실이다. 오늘 수집과 전국 현황판이 같은 줄을 같은 칸으로 읽는다. */
+export interface IntakeNoticeFacts extends IntakeRowFacts {
   readonly kind: "notices";
   readonly closesAt: Temporal.Instant | null;
   readonly opensAt: Temporal.Instant | null;
 }
 
-export interface IntakeTodayResultRecord extends IntakeTodayRowBase {
+/** 오늘 결과 줄의 공고 사실이다. */
+export interface IntakeResultFacts extends IntakeRowFacts {
   readonly kind: "results";
   readonly openedAt: Temporal.Instant | null;
   readonly winner: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
@@ -85,6 +83,16 @@ export interface IntakeTodayResultRecord extends IntakeTodayRowBase {
   readonly listCount: number | null;
 }
 
+/** 줄이 붙은 회차다. 오늘 수집만 쓴다 — 전국 현황판은 받은 시각으로만 묶는다. */
+interface IntakeTodayRunLink {
+  readonly runId: string | null;
+  /** 같은 회차·같은 시도 거름 안의 줄 수다. 화면의 `이 회차 N건`이다. */
+  readonly runRowCount: number;
+  readonly arrivedAt: Temporal.Instant;
+}
+
+export interface IntakeTodayNoticeRecord extends IntakeNoticeFacts, IntakeTodayRunLink {}
+export interface IntakeTodayResultRecord extends IntakeResultFacts, IntakeTodayRunLink {}
 export type IntakeTodayRowRecord = IntakeTodayNoticeRecord | IntakeTodayResultRecord;
 
 /** 그 날의 반열림 구간 `[from, until)`과 관측 시각이다. 관측 시각 뒤에 끝난 회차는 보지 않는다. */

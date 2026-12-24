@@ -180,7 +180,9 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getCurrentSession: tier("session"),
   getExtensionCompatibility: tier("session"),
   getIntakeOpenings: tier("list"),
+  getIntakeRegionCounts: tier("list"),
   getIntakeStatus: tier("session"),
+  listIntakeFeed: tier("list"),
   listTodayIntake: tier("list"),
   // 내 계정
   initializeCurrentAccount: tier("write"),

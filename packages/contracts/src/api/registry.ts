@@ -7,6 +7,8 @@ import { extensionV1OperationRegistry } from "./v1/extension/compatibility.opera
 import { intakeV1OperationRegistry } from "./v1/intake/status.operations";
 import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
 import { intakeOpeningsV1OperationRegistry } from "./v1/intake/openings.operations";
+import { intakeRegionsV1OperationRegistry } from "./v1/intake/regions.operations";
+import { intakeFeedV1OperationRegistry } from "./v1/intake/feed.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
@@ -63,9 +65,8 @@ import { operatorCollectionMonitorV1OperationRegistry } from "./v1/operator/coll
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry, type PublicHttpOperation } from "./operation";
 
-// OpenAPI와 architecture 검사는 검토된 공개 operation registry 하나만 순회한다.
-// 형을 적지 않으면 모든 응답 schema의 형이 선언 파일 한 줄에 펼쳐져 TypeScript의 길이 한도를 넘는다(TS7056). 순회하는 쪽은 공통 칸만
-// 읽고, operation마다의 정확한 형은 각 resource의 registry가 갖는다.
+// OpenAPI와 architecture 검사는 검토된 공개 operation registry 하나만 순회한다. 타입을 적지 않으면 operation마다의 타입을 모두 이어 붙이다가
+// TypeScript가 선언 파일에 쓸 수 있는 길이를 넘는다(TS7056). 부르는 쪽의 정확한 타입은 resource마다의 operation이 갖는다.
 export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = createOperationRegistry([
   ...auctionV1OperationRegistry,
   // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
@@ -96,6 +97,9 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...intakeTodayV1OperationRegistry,
   // 전국 개찰 예정 수다(#1243). 같은 `intake` resource의 공개 사실이다.
   ...intakeOpeningsV1OperationRegistry,
+  // 홈 전국 현황판의 지역별 건수와 새 공고·결과를 섞은 목록이다(#1182). 같은 `intake` resource의 공개 사실이다.
+  ...intakeRegionsV1OperationRegistry,
+  ...intakeFeedV1OperationRegistry,
   // 개찰 하루의 공유 사실이다(ADR 0134, #1293). 계정 값은 `me`의 `getMyOpeningDay`가 따로 낸다.
   ...openingDayV1OperationRegistry,
   ...meV1OperationRegistry,

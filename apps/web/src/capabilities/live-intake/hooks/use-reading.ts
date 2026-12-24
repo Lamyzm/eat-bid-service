@@ -62,6 +62,8 @@ export function useReading(onChange: (reading: boolean) => void): ReadingProbe {
     return () => {
       list.removeEventListener('focusin', enter);
       region.removeEventListener('focusout', leave);
+      // 줄을 눌러 다른 화면으로 떠나면 초점이 나갔다는 사건이 오지 않는다. 여기서 거두지 않으면 돌아온 뒤에도 읽는 중으로 남는다.
+      setFocusInside(false);
     };
   }, []);
 
