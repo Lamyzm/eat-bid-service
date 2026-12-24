@@ -72,7 +72,7 @@ export function homeRowWire(row: MyHomeRowRecord): MyHomeRowWire {
   };
 }
 
-/** `collected`가 참이면 회차 요약 숫자가 담은 결과 수집의 범위를 근거에 싣는다(`include=collected`, ADR 0139). */
+/** `collected`가 참이면 회차 요약 숫자가 담은 결과 수집의 범위를 근거에 싣는다(`include=collected`, ADR 0140). */
 export function toMyHomeResponse(record: MyHomeRecord, wire: { readonly collected?: boolean } = {}): MyHomeV2Response {
   const { situation, openingDay, thisMonth, replayWins } = record;
   const span = replayWins.span;

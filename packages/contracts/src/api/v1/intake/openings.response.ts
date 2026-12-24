@@ -14,7 +14,7 @@ import { intakeTodayBySidoSchema } from "./today.response";
 export const intakeOpeningsLookaheadDays = 14;
 
 /**
- * 계보다. `lineage`는 회차 요약의 활성 build이고 없으면 `none`이다. 그 build 뒤에 수집한 공고도 함께 센다(ADR 0139). `calculationVersion`은 개찰 예정 공고를 고르는 규칙(격리 제외, 취소 제외,
+ * 계보다. `lineage`는 회차 요약의 활성 build이고 없으면 `none`이다. 그 build 뒤에 수집한 공고도 함께 센다(ADR 0140). `calculationVersion`은 개찰 예정 공고를 고르는 규칙(격리 제외, 취소 제외,
  * KST 날짜 경계)의 판이다(AGENTS 7).
  */
 export const intakeOpeningsMetaSchema = z.strictObject({

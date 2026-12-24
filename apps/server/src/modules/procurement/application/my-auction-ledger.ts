@@ -104,7 +104,7 @@ export interface MyAuctionLedgerRecord {
   readonly beforeOpening: { readonly total: number; readonly rows: readonly AuctionLedgerRowRecord[] } | null;
   /** 개표판 하루다. 묻지 않았거나 첫 쪽이 아니면 `not-asked`, 고른 달에 줄이 없으면 null이다. */
   readonly openingDay: MyAuctionLedgerOpeningDayRecord | null | "not-asked";
-  /** 결과 줄을 읽은 회차 요약의 기준이다(ADR 0139). 활성 build가 없으면 null이고 줄도 없다. */
+  /** 결과 줄을 읽은 회차 요약의 기준이다(ADR 0140). 활성 build가 없으면 null이고 줄도 없다. */
   readonly roundSummary: RoundSummaryBasis | null;
   readonly learnedValueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
   /** 다시 계산한 값을 물었을 때만 있다. 읽은 재생 성적 활성 build이고, 아직 없으면 null이다(AGENTS 7). */

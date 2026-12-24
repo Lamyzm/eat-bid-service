@@ -915,7 +915,7 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 
 **화면에 처음 보인 시각(#911).** 줄 표지 `N분 전 들어옴`과 오늘 수집 칸은 수집이 처음 본 시각(`ingest.attempt_first_seen`, API 역할은 못 읽음)이
 아니라 화면이 그 줄을 처음 읽을 수 있게 된 시각을 읽는다. 새 공고는 처음 실린 build의 활성화 시각이고, 결과는 명단을 처음 실은 발행이 끝난 시각이다
-([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md) 결정 5). 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래 안에서 값을 정한다.
+([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md) 결정 5). 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래 안에서 값을 정한다.
 
 - `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇는다. 거기 없는 공고는 보존 중인 물린 build
   가운데 가장 먼저 활성이 된 것의 값을 잇고(잠시 빠졌다 돌아온 공고), 어디에도 없던 공고만 이 build의 활성화 시각을 받는다. 실패한 build는
@@ -1043,7 +1043,7 @@ unique index로 강제된다. 표본 수(`sample_n`)는 조회 시점의 코호�
 예약 `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 가장 늦게 발행된 publication을 입력으로 만든다.
 그 build의 `publication_id`는 "여기까지 반영했다"는 계보이고 계산 범위는 여전히 core 전량이다.
 두 예약 사이에 발행한 결과는 오늘 결과를 세는 조회(홈, 전국 현황판, 결과 장부, 개찰 하루 등)가 `core`에서 함께 읽는다. 통계와 학교 회차는 build만
-읽는다([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md)). build 원장은
+읽는다([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md)). build 원장은
 workflow가 찍은 `started_at`·`computed_at`·`activated_at`과 별도로 채우기 트랜잭션의 실제 시작·끝
 `fill_started_at`·`fill_finished_at`(DB `clock_timestamp()`)을 갖는다. 끝이 null인 building build는 채우다 끊긴
 것이고, 이 열이 생기기 전의 build는 둘 다 null이다.

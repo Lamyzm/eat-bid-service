@@ -26,7 +26,7 @@ export type MyHomeRosterFactRecord = LedgerResultFactRecord & {
   readonly rosterSize: number | null;
   /** eaT가 매긴 개찰 순위(RNK) 중 이 업체의 가장 앞 순위다. 원천이 순위를 주지 않았으면 null이다. 순위는 우리가 세지 않는다. */
   readonly ownRank: number | null;
-  /** 이 회차의 결과가 화면에 처음 보인 시각이다 — 명단을 처음 실은 정기 수집의 발행이 끝난 시각(회차 요약의 `result_visible_at`, ADR 0139). 모르면 null이다. */
+  /** 이 회차의 결과가 화면에 처음 보인 시각이다 — 명단을 처음 실은 정기 수집의 발행이 끝난 시각(회차 요약의 `result_visible_at`, ADR 0140). 모르면 null이다. */
   readonly resultVisibleAt: Temporal.Instant | null;
 };
 

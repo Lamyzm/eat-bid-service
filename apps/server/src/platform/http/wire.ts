@@ -85,7 +85,7 @@ interface MartBuildLineageLike {
   readonly regionScheme: string | null;
 }
 
-/** 회차 요약 숫자가 담은 결과 수집의 범위다. `include=collected`로 물은 응답만 싣고, 활성 build가 없으면 null이다(ADR 0139). */
+/** 회차 요약 숫자가 담은 결과 수집의 범위다. `include=collected`로 물은 응답만 싣고, 활성 build가 없으면 null이다(ADR 0140). */
 export function collectedResultsWire(basis: RoundSummaryBasis | null): CollectedResultsWire | null {
   return basis === null
     ? null

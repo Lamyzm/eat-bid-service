@@ -24,7 +24,7 @@ import {
 import { ProcurementDependencyUnavailable } from "./failures";
 import { selectMyLedgerBusinesses } from "./my-auction-ledger";
 
-/** 회차 요약(활성 build와 그 뒤 수집, ADR 0139)에 든 회차 하나의 재생 재료다. 장부 줄이 쓰는 같은 열(하한율·기초금액·개찰 시각)이다. */
+/** 회차 요약(활성 build와 그 뒤 수집, ADR 0140)에 든 회차 하나의 재생 재료다. 장부 줄이 쓰는 같은 열(하한율·기초금액·개찰 시각)이다. */
 export interface ReplayAuctionFactRecord {
   readonly auctionAttemptId: bigint;
   /** 개찰 시각이다. 요약에 아직 없으면 null이고, 그 회차에는 재생 줄이 있을 수 없다. */

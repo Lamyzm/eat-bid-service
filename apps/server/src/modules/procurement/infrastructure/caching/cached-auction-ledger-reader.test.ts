@@ -161,7 +161,7 @@ describe("업체 장부의 닫힌 달 재사용", () => {
     expect(source.calls.filter((call) => call.openedBefore === DECEMBER)).toHaveLength(2);
   });
 
-  test("build가 같아도 그 뒤에 새 수집이 발행을 끝내면 닫힌 달을 다시 읽는다(ADR 0139)", async () => {
+  test("build가 같아도 그 뒤에 새 수집이 발행을 끝내면 닫힌 달을 다시 읽는다(ADR 0140)", async () => {
     const source = countingReader();
     const reader = new CachedAuctionLedgerReader(source, movingClock(NOW));
     const collected = (publicationsAfterBuild: number, resultsThrough: string) =>

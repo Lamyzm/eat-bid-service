@@ -24,7 +24,7 @@ REQUIRED_SQL_FRAGMENTS = (
     "revoke all on all tables in schema ingest from eatbid_api",
     "grant select on table drizzle.__drizzle_migrations to eatbid_api",
     # 서버는 수집 관제가 읽는 네 표와 build 뒤 수집을 찾는 발행 원장 두 표만 SELECT로 읽는다. 표 전체를 먼저 회수하고
-    # default privilege는 주지 않는다(ADR 0092 결정 6, #591, ADR 0139). 수집 모드 표는 그 표가 생긴 DB에서만 준다.
+    # default privilege는 주지 않는다(ADR 0092 결정 6, #591, ADR 0140). 수집 모드 표는 그 표가 생긴 DB에서만 준다.
     "revoke all on all tables in schema monitoring from eatbid_api",
     "grant select on ingest.run, monitoring.violation, monitoring.round to eatbid_api",
     "grant select (publication_id, run_id, status, activated_at, projection_progressed_at) on ingest.publication to eatbid_api",

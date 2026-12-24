@@ -2,7 +2,7 @@
  * @module 책임: 오늘 수집이 읽는 회차 띠·시도별 건수·회차에 붙은 줄 record와, 활성 build 하나를 고정해 그것을 읽는 port를 정의한다(05 §5.5).
  *
  * 회차에 줄을 붙이는 규칙은 adapter SQL이 한 곳에서 소유한다 — 줄의 받은 시각 직전에 끝난 이 갈래의 발행 회차다. 받은 시각은 새 공고면 그 줄을 처음
- * 실은 build의 활성화, 결과면 명단을 처음 실은 발행이 끝난 시각이다(ADR 0139). 2026-12-16 운영 30일 실측에서 열린 공고 build 1,222개 중 1,217개가
+ * 실은 build의 활성화, 결과면 명단을 처음 실은 발행이 끝난 시각이다(ADR 0140). 2026-12-16 운영 30일 실측에서 열린 공고 build 1,222개 중 1,217개가
  * 발행 연결(`mart.build.publication_id`)로 찾은 회차와 같았다.
  */
 import type { AuctionItemAtom } from "@eatbid/contracts";
@@ -107,7 +107,7 @@ export interface IntakeTodayScope {
   readonly kind: IntakeTodayKind;
   readonly buildId: bigint | null;
   /**
-   * 결과 갈래가 읽을 회차 요약의 기준이다(ADR 0139). 이 use case는 스냅샷 하나를 열지 않고 문장을 나눠 읽으므로, 처음 읽은 기준을 문장마다 넘겨야 같은
+   * 결과 갈래가 읽을 회차 요약의 기준이다(ADR 0140). 이 use case는 스냅샷 하나를 열지 않고 문장을 나눠 읽으므로, 처음 읽은 기준을 문장마다 넘겨야 같은
    * 수집까지 센다. use case는 값을 풀어 보지 않는다. 새 공고 갈래이거나 활성 build가 없으면 null이다.
    */
   readonly rounds: RoundSummarySource | null;

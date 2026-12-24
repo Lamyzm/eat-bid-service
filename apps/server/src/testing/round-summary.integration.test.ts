@@ -1,4 +1,4 @@
-// docker PostgreSQL이 필요한 통합 시험이다. 회차 요약을 build와 core 두 곳에서 읽어도(ADR 0139) 한 공고는 한 번만 나오고, core에서 읽은 줄이 다음 build가
+// docker PostgreSQL이 필요한 통합 시험이다. 회차 요약을 build와 core 두 곳에서 읽어도(ADR 0140) 한 공고는 한 번만 나오고, core에서 읽은 줄이 다음 build가
 // 만들 줄과 모든 열에서 같으며, 화면 칸마다 다른 SQL이 같은 시각에 같은 수를 내는지는 여기서만 확인할 수 있다. build는 dataplane 빌더의 SQL
 // 사본으로 채운다.
 import { describe, expect, test } from "bun:test";
