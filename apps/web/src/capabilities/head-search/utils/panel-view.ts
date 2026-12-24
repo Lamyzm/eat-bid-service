@@ -81,12 +81,7 @@ export interface PanelInput {
   readonly pathname?: string | null;
 }
 
-/** 칸의 이름이다. 업체는 업체 화면 플래그가 켜졌을 때만 더한다(#1005, ADR 0099 결정 7). */
-export function searchName(firms: boolean): string {
-  return firms ? '메뉴·학교·업체·지역 찾기' : '메뉴·학교·지역 찾기';
-}
-
-/** 판 안 칸이 비었을 때의 글이다. 칠 수 있는 것을 모두 적는다. */
+/** 판의 이름이자 판 안 칸의 이름과 안내 글이다. 업체는 업체 화면 플래그가 켜졌을 때만 더한다(#1005, ADR 0099 결정 7). */
 export function searchPlaceholder(firms: boolean): string {
   return firms ? '학교·업체·지역·공고번호 찾기' : '학교·지역·공고번호 찾기';
 }
@@ -114,7 +109,7 @@ const OPEN_WORK: SearchOption = {
   href: '/work'
 };
 
-/** 공고번호 꼴(`E261215-706941-0`·`706941`)이면 숫자 수, 아니면 null이다. 서버가 번호로 찾는 꼴과 같다. */
+/** 공고번호 꼴(`E261215-123456-0`·`123456`)이면 숫자 수, 아니면 null이다. 서버가 번호로 찾는 꼴과 같다. */
 function bidNumberDigits(typed: string): number | null {
   const key = typed.replace(/\s+/gu, '');
   if (!/^E?[\d-]+$/iu.test(key)) return null;
@@ -127,7 +122,7 @@ type NoneCopy = Pick<NoneView, 'title' | 'detail' | 'actions'>;
 function shortNumberCopy(): NoneCopy {
   return {
     title: '공고번호는 여섯 자리부터 찾아요',
-    detail: '예를 들어 E261223-706941-0이면 가운데 706941을 넣어요.',
+    detail: '예를 들어 E261223-123456-0이면 가운데 123456을 넣어요.',
     actions: null
   };
 }
@@ -269,13 +264,21 @@ export function picksFirst(view: PanelView): boolean {
   );
 }
 
+/** 결과가 나왔다는 말이다. `모두 보기`는 결과가 아니라 다른 화면으로 가는 줄이라 세지 않는다. */
+function shownCount(groups: readonly SearchGroup[]): string | null {
+  const count = groups
+    .flatMap((group) => group.items)
+    .filter((item) => item.kind !== 'more').length;
+  return count === 0 ? null : `검색 결과 ${count}개가 보여요.`;
+}
+
 /** 화면 낭독기에 읽어 주는 상태 한 줄이다. */
 export function statusOf(view: PanelView): string | null {
   switch (view.kind) {
     case 'home':
       return null;
     case 'results':
-      return view.status;
+      return view.status ?? shownCount(view.groups);
     case 'none':
       return view.title;
   }

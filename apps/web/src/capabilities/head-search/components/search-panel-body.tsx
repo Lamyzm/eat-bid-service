@@ -56,7 +56,7 @@ const HOW_TO: readonly {
   { kind: 'school', name: '학교', sample: '가온중' },
   { kind: 'firm', name: '업체', sample: '가나푸드' },
   { kind: 'area', name: '지역', sample: '경남 김해' },
-  { kind: 'auction', name: '공고번호', sample: '706941' }
+  { kind: 'auction', name: '공고번호', sample: '123456' }
 ];
 
 /** 아직 찾은 것이 없는 사람에게 칠 수 있는 것과 치는 법을 보인다. */
@@ -102,6 +102,7 @@ function Home({
         <Button
           variant='ghost'
           size='chip'
+          aria-label='최근 찾은 것 모두 지우기'
           onClick={onForget}
           className='z-10 col-start-1 row-start-1 mr-1 h-8 self-start justify-self-end px-2 font-medium text-ink-3 hover:bg-transparent hover:text-ink-1 lg:col-end-6'
         >

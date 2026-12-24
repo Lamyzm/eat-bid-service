@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { HeadSearchV1Response } from '@eatbid/contracts/api/v1/search';
 
 import { firmGroup } from './firm-group';
-import { closedFieldText, searchName, searchPlaceholder } from './panel-view';
+import { closedFieldText, searchPlaceholder } from './panel-view';
 import { resultGroups } from './result-groups';
 
 const row = (id: number, name: string, auctionCount: number) => ({
@@ -62,7 +62,7 @@ describe('머리 찾기 업체 묶음(#1005)', () => {
   });
 
   test('업체 화면이 열렸을 때만 칸 이름과 칸 글에 업체를 더한다', () => {
-    for (const words of [searchName, searchPlaceholder, closedFieldText]) {
+    for (const words of [searchPlaceholder, closedFieldText]) {
       expect(words(true)).toContain('업체');
       expect(words(false)).not.toContain('업체');
     }

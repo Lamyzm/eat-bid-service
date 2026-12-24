@@ -60,7 +60,7 @@ const menus = [
     ]
   }
 ];
-const NAME = '메뉴·학교·지역 찾기';
+const NAME = '학교·지역·공고번호 찾기';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -94,7 +94,7 @@ async function openPanel({ user, screen }: Pick<ReturnType<typeof setup>, 'user'
   const box = await screen.findByRole('combobox', { name: NAME });
   await waitFor(() => expect(document.activeElement).toBe(box));
 }
-/** 맞은 글자를 칠하는 <mark>를 시험 DOM이 블록으로 보아 이름을 `김해 시`로 읽는다. 이름은 e2e가 크롬에서 보고 여기서는 글로 찾는다. */
+/** 맞은 글자를 칠하는 조각을 시험 DOM이 띄어 읽어 이름을 `김해 시`로 읽는다. 이름은 e2e가 크롬에서 보고 여기서는 글로 찾는다. */
 const optionWith = (screen: Screen, text: string) =>
   waitFor(() => {
     const found = screen
@@ -145,13 +145,19 @@ describe('머리 찾기(#938, #1326)', () => {
     expect(pushed).toEqual([]);
   });
 
-  test('여섯 자리가 안 되는 번호에서 Enter를 눌러도 아무 데도 가지 않는다', async () => {
+  test('좁혀 둔 종류는 전부 지우고 첫 낱자를 칠 때 풀린다', async () => {
     const { user, screen } = setup();
     await openPanel({ user, screen });
-    await user.keyboard('7069');
-    await screen.findByRole('heading', { name: '공고번호는 여섯 자리부터 찾아요' });
-    await user.keyboard('{Enter}');
-    expect(pushed).toEqual([]);
+    const box = screen.getByRole('combobox', { name: NAME }) as HTMLInputElement;
+    await user.keyboard('김해');
+    await optionWith(screen, '김해가온초등학교');
+    await user.click(screen.getByRole('tab', { name: /학교/u }));
+    box.select();
+    await user.keyboard('ㄱ');
+    box.select();
+    await user.keyboard('김해');
+    await optionWith(screen, '김해가온초등학교');
+    expect(screen.getByRole('tab', { name: /전체/u }).getAttribute('aria-selected')).toBe('true');
   });
 
   test('고른 곳은 그 계정의 최근 찾은 것에 남고 모두 지우기로 없어진다', async () => {
@@ -161,7 +167,7 @@ describe('머리 찾기(#938, #1326)', () => {
     await user.click(await optionWith(screen, '김해가온초등학교'));
     await openPanel({ user, screen });
     expect((await screen.findAllByRole('option'))[0]?.textContent).toContain('김해가온초등학교');
-    await user.click(screen.getByRole('button', { name: '모두 지우기' }));
+    await user.click(screen.getByRole('button', { name: '최근 찾은 것 모두 지우기' }));
     expect(optionNames(screen).some((name) => name?.includes('김해가온초등학교'))).toBe(false);
     expect(window.localStorage.length).toBe(0);
   });

@@ -31,10 +31,29 @@ export function HeadSearch({
   const router = useRouter();
   const field = useRef<HTMLButtonElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  /** Ctrl K를 누를 때 초점이 있던 자리다. 표의 줄을 보다 열었으면 닫을 때 그 줄로 돌아간다. */
+  const before = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const principalId = useSearchAccount();
 
-  useSearchShortcut(() => setOpen(true));
+  useSearchShortcut(() => {
+    if (open) return;
+    const active = document.activeElement;
+    // 머리의 두 입구는 폭에 따라 숨으므로 기억하지 않고 닫을 때 고른다.
+    const entry = active === field.current || active === button.current;
+    before.current =
+      active instanceof HTMLElement && active !== document.body && !entry ? active : null;
+    setOpen(true);
+  });
+  const openHere = () => {
+    before.current = null;
+    setOpen(true);
+  };
+  const returnTo = () => {
+    if (before.current?.isConnected === true) return before.current;
+    // 두 입구 가운데 지금 폭에 보이는 쪽으로 돌아간다. 연 뒤에 창 폭이 바뀌었을 수 있어 닫을 때 고른다.
+    return field.current?.offsetParent ? field.current : button.current;
+  };
 
   return (
     <>
@@ -47,7 +66,7 @@ export function HeadSearch({
         aria-haspopup='dialog'
         aria-expanded={open}
         aria-keyshortcuts='Control+K Meta+K'
-        onClick={() => setOpen(true)}
+        onClick={openHere}
         className='hidden h-8 w-50 cursor-text justify-start gap-2 rounded-cta border-0 px-3 text-label font-normal text-ink-2 hover:text-ink-1 lg:flex'
       >
         <Icons.search aria-hidden className='size-4 shrink-0 text-ink-1' />
@@ -59,7 +78,7 @@ export function HeadSearch({
         size='md'
         aria-haspopup='dialog'
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onClick={openHere}
         className='h-9 border-0 px-3 lg:hidden'
       >
         <Icons.search aria-hidden className='size-4' />
@@ -68,13 +87,14 @@ export function HeadSearch({
       <SearchDialog
         open={open}
         onOpenChange={setOpen}
-        // 두 입구 가운데 지금 폭에 보이는 쪽으로 돌아간다. 연 뒤에 창 폭이 바뀌었을 수 있어 닫을 때 고른다.
-        returnTo={() => (field.current?.offsetParent ? field.current : button.current)}
+        returnTo={returnTo}
         menuGroups={menuGroups}
         businesses={businesses}
         firms={firms}
         principalId={principalId}
         onGo={(href) => {
+          // 화면을 옮기면 보던 자리가 사라진다. 옮긴 화면에도 있는 머리로 돌아간다.
+          before.current = null;
           setOpen(false);
           router.push(href);
         }}

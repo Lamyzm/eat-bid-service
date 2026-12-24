@@ -10,14 +10,14 @@ import { collectConsoleErrors, expectNoComputedGreen } from './support/screen-ch
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
 // 이 스위트의 web은 업체 화면 플래그를 연 web이라 칸 이름에 업체가 든다(#1005). 닫힌 web의 이름은 firm-pages-closed가 본다.
-const SEARCH_NAME = '메뉴·학교·업체·지역 찾기';
+const SEARCH_NAME = '학교·업체·지역·공고번호 찾기';
 const FIELD_NAME = '학교·업체·공고번호 찾기';
 
 async function open(page: Page, width: number) {
   await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
   await page.setViewportSize({ width, height: width >= 3840 ? 2160 : 900 });
   await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
-  await expect(page.getByRole('heading', { name: '진영대창초등학교', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   // 글쇠 듣기는 hydration 뒤에 붙는다. 그 전에 누른 Ctrl K는 브라우저 기본 동작으로 간다.
   await page.waitForLoadState('networkidle');
 }
@@ -154,7 +154,7 @@ test.describe('키보드', () => {
       ''
     );
     await page.keyboard.press('ArrowDown');
-    await expect(dialog.getByRole('option', { name: /김해진영대창초등학교/u })).toHaveAttribute(
+    await expect(dialog.getByRole('option', { name: /김해가온초등학교/u })).toHaveAttribute(
       'data-highlighted',
       ''
     );
@@ -168,8 +168,8 @@ test.describe('키보드', () => {
   }) => {
     await open(page, 1366);
     const { dialog, box } = await openWithField(page);
-    await box.fill('706941');
-    const auction = dialog.getByRole('option', { name: /E261215-706941-0/u });
+    await box.fill('123456');
+    const auction = dialog.getByRole('option', { name: /E261215-123456-0/u });
     await expect(auction).toHaveAttribute('data-highlighted', '');
     const address = page.url();
     await page.keyboard.press('Backspace');
@@ -183,6 +183,45 @@ test.describe('키보드', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: FIELD_NAME })).toBeFocused();
+  });
+
+  test('찾아본 짧은 번호로 되돌아와도 최근 찾은 줄이 골라지지 않아 Enter가 아무 데도 가지 않는다', async ({
+    page
+  }) => {
+    await open(page, 1366);
+    const { dialog, box } = await openWithField(page);
+    await box.fill('김해');
+    await dialog.getByRole('option', { name: /김해가온초등학교/u }).click();
+    await expect(dialog).toBeHidden();
+    await openWithField(page);
+    await box.fill('');
+    const short = dialog.getByRole('heading', { name: '공고번호는 여섯 자리부터 찾아요' });
+    await page.keyboard.type('1234');
+    await expect(short).toBeVisible();
+    await page.keyboard.type('5');
+    await expect(short).toBeVisible();
+    await page.keyboard.press('Backspace');
+    await expect(box).toHaveValue('1234');
+    await expect(dialog.getByRole('option', { name: /김해가온초등학교/u })).toBeVisible();
+    // 답이 이미 있는 글이라 늦게 그려진 다음에 봐야 골라진 줄이 드러난다.
+    await page.waitForTimeout(300);
+    await expect(dialog.locator('[role="option"][data-highlighted]')).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    // 닫히는 중인 판도 잠깐 보인다. 이어서 친 글이 칸에 들어야 닫히지 않은 것이다.
+    await page.keyboard.type('5');
+    await expect(box).toHaveValue('12345');
+  });
+
+  test('Ctrl K로 열었다 Esc로 닫으면 보던 자리로 초점이 돌아간다', async ({ page }) => {
+    await open(page, 1366);
+    const seat = page.getByRole('link', { name: '성적', exact: true }).first();
+    await seat.focus();
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: '찾기' });
+    await expect(dialog.getByRole('combobox', { name: SEARCH_NAME })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(seat).toBeFocused();
   });
 
   test('한글을 조합하는 동안에도 결과를 내고 덜 친 낱자로는 결과 없음을 보이지 않는다', async ({
@@ -204,7 +243,7 @@ test.describe('키보드', () => {
     // 결과를 본 뒤 조합을 끝내고 바로 누른 아래 화살표가 둘째 줄을 고른다.
     await cdp.send('Input.insertText', { text: '해' });
     await page.keyboard.press('ArrowDown');
-    await expect(dialog.getByRole('option', { name: /김해진영대창초등학교/u })).toHaveAttribute(
+    await expect(dialog.getByRole('option', { name: /김해가온초등학교/u })).toHaveAttribute(
       'data-highlighted',
       ''
     );
@@ -238,7 +277,7 @@ test.describe('키보드', () => {
     await open(page, 1366);
     const { dialog, box } = await openWithField(page);
     await box.fill('김해');
-    await dialog.getByRole('option', { name: /김해진영대창초등학교/u }).click();
+    await dialog.getByRole('option', { name: /김해가온초등학교/u }).click();
     await expect(dialog).toBeHidden();
     await openWithField(page);
     await expect(

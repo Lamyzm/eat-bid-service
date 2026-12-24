@@ -20,7 +20,6 @@ import {
   groupsOf,
   panelView,
   picksFirst,
-  searchName,
   searchPlaceholder,
   searchTerm,
   statusOf
@@ -87,7 +86,7 @@ function SearchPanel({
   const write = (next: string) => {
     setText(next);
     // 빈 칸에는 탭이 없다. 좁혀 둔 종류가 다음에 칠 글에까지 남으면 일부만 보이는 까닭을 알 수 없다.
-    if (next.trim() === '') setTab('all');
+    if (searchTerm(next).trim() === '') setTab('all');
     toTop();
   };
   const commit = (next: string) => {
@@ -131,7 +130,7 @@ function SearchPanel({
         <div className='flex h-11 min-w-0 flex-1 items-center gap-2 rounded-cta bg-press px-4 text-ink-2'>
           <Icons.search aria-hidden className='size-4 shrink-0' />
           <label htmlFor={`${id}-q`} className='sr-only'>
-            {searchName(firms)}
+            {searchPlaceholder(firms)}
           </label>
           <ComboboxInput
             ref={input}

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 머리 찾기(`search`, #938)를 재현하는 브라우저 검증 전용 fixture 응답기다. 제품 코드는 import하지 않는다. `김해`는 지역 하나와
- * 학교 다섯(첫째가 학교 상세 fixture의 진영대창초 42), 숫자 여섯 자리는 열린 공고 하나, 그 밖은 빈 묶음을 낸다. `include=firms`면 업체 묶음을
+ * 학교 다섯(첫째가 학교 상세 fixture의 42), 숫자 여섯 자리는 열린 공고 하나, 그 밖은 빈 묶음을 낸다. `include=firms`면 업체 묶음을
  * 더한다(#1005, `가람`은 다섯 줄·전체 열두 곳).
  */
 import { headSearchV1ResponseSchema, searchV1Operations } from '@eatbid/contracts/api/v1/search';
@@ -25,11 +25,11 @@ function responseFor(q: string) {
   const empty = { areas: [], organizations: [], auctions: [], meta: { asOf: AS_OF } };
   if (q.includes('김해')) {
     const schools = [
-      '김해진영대창초등학교',
-      '김해삼계초등학교',
-      '김해외동초등학교',
-      '김해분성초등학교',
-      '김해중학교'
+      '김해가온초등학교',
+      '김해해들초등학교',
+      '김해나래초등학교',
+      '김해다솜초등학교',
+      '김해가온중학교'
     ];
     return {
       ...empty,
@@ -46,10 +46,10 @@ function responseFor(q: string) {
       ...empty,
       auctions: [
         {
-          auctionId: '5847523',
-          displayBidNumber: 'E261215-706941-0',
+          auctionId: '900123',
+          displayBidNumber: 'E261215-123456-0',
           title: '2027년 1월 식자재 구매',
-          organizationName: '김해삼계초등학교',
+          organizationName: '김해해들초등학교',
           deadlineAt: '2026-12-18T01:00:00Z',
           openedAt: '2026-12-18T02:00:00Z'
         }

@@ -56,7 +56,7 @@ const named: HeadSearchV1Response = {
 
 const auction = (deadlineAt: string | null, organizationName: string | null = '가온중학교') => ({
   auctionId: '8101',
-  displayBidNumber: 'E261215-706941-0',
+  displayBidNumber: 'E261215-123456-0',
   title: '농산물 구매',
   organizationName,
   deadlineAt,
@@ -175,14 +175,14 @@ describe('친 글로 찾은 판(#1326)', () => {
   test('공고는 학교 이름 아래에 번호와 공고 이름을 두고 오늘 마감을 가린다', () => {
     const row = (deadlineAt: string | null, organization?: string | null) =>
       groupsOf(
-        view('706941', found({ ...empty, auctions: [auction(deadlineAt, organization)] }))
+        view('123456', found({ ...empty, auctions: [auction(deadlineAt, organization)] }))
       )[0];
     expect(row('2026-12-18T01:00:00Z')).toMatchObject({
       value: '지금 넣을 수 있는 공고',
       items: [
         {
           label: '가온중학교',
-          sub: 'E261215-706941-0 · 농산물 구매',
+          sub: 'E261215-123456-0 · 농산물 구매',
           href: '/auctions/8101',
           deadline: { text: '12-18 10:00 마감', today: false }
         }
@@ -194,7 +194,7 @@ describe('친 글로 찾은 판(#1326)', () => {
     });
     expect(row(null, null)?.items[0]).toMatchObject({
       label: '농산물 구매',
-      sub: 'E261215-706941-0'
+      sub: 'E261215-123456-0'
     });
     expect(row(null)?.items[0]?.deadline).toBeUndefined();
   });
@@ -216,6 +216,15 @@ describe('친 글로 찾은 판(#1326)', () => {
         .every((item) => item.disabled)
     ).toBe(true);
     expect(statusOf(view('김해가', found(empty, true)))).toBe(SEARCHING_STATUS);
+  });
+
+  test('결과가 나오면 보이는 결과의 수를 읽어 준다', () => {
+    const shown = view('김해', found(named));
+    const rows = groupsOf(shown)
+      .flatMap((group) => group.items)
+      .filter((item) => item.kind !== 'more');
+    expect(rows.length).toBeGreaterThan(0);
+    expect(statusOf(shown)).toBe(`검색 결과 ${rows.length}개가 보여요.`);
   });
 
   test('못 읽었으면 까닭을 보이고 맞는 화면은 남긴다', () => {
@@ -246,7 +255,7 @@ describe('결과가 없는 판(#1326)', () => {
 
   test('여섯 자리가 안 되는 번호는 어떻게 넣는지 말하고 아무 줄도 미리 고르지 않는다', () => {
     for (const shown of [
-      view('7069', found(empty), { recent }),
+      view('1234', found(empty), { recent }),
       view('7', { kind: 'short' }, { recent })
     ]) {
       expect(shown).toMatchObject({
@@ -295,6 +304,6 @@ describe('찾을 글', () => {
     expect(searchTerm('김ㅎ')).toBe('김');
     expect(searchTerm('김해')).toBe('김해');
     expect(searchTerm('ㄱ')).toBe('');
-    expect(searchTerm('706941')).toBe('706941');
+    expect(searchTerm('123456')).toBe('123456');
   });
 });

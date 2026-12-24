@@ -31,7 +31,7 @@ export function SearchTabRow({
             id={`${id}-${key}`}
             aria-controls={`${id}-panel`}
             disabled={empty}
-            // 누르는 동안 초점을 칸에 남긴다. 탭으로 좁힌 뒤 곧바로 방향키·Enter로 고르거나 이어서 친다.
+            // 누르는 동안 초점을 칸에 남긴다. 탭으로 좁힌 뒤 곧바로 방향키로 고르거나 이어서 친다.
             onMouseDown={(event) => event.preventDefault()}
             className='h-10 flex-none rounded-none border-0 px-0 text-label font-medium text-ink-3 group-data-horizontal/tabs:after:bottom-0 data-active:font-bold data-active:text-ink-1'
           >
