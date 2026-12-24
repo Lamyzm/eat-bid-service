@@ -6,8 +6,7 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
-import { useIntakeMarks } from '@/app/(workspace)/home/_hooks/use-intake-marks';
-import { lateLanes } from '@/app/(workspace)/home/_utils/intake-mark';
+import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
 import { usePrepareFeed } from '../hooks/use-feed';
 import { useRegions } from '../hooks/use-regions';
 import { NATIONAL_TILE } from '../utils/tile';
@@ -19,7 +18,7 @@ const NationalFull = lazyFull(() => import('./national-full'));
 export function NationalTile() {
   const state = useRegions();
   const home = useHome();
-  const late = lateLanes(useIntakeMarks()).map(({ lane }) => lane);
+  const late = useLateLanes();
   const prepareFeed = usePrepareFeed();
   const homeSido = home.kind === 'ready' ? (home.value.region?.sido.codeValueId ?? null) : null;
   return (
