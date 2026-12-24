@@ -16,7 +16,7 @@ function unusedReader(overrides: Partial<FirmDetailReader> = {}): FirmDetailRead
   const unused = () => { throw new Error("이 시험에서 읽으면 안 된다"); };
   return {
     readHead: unused,
-    readRounds: async () => null,
+    readRoundBasis: async () => null,
     readMainAreaLineage: unused,
     readHeadFacts: unused,
     readMainAreas: unused,

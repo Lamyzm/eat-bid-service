@@ -30,5 +30,5 @@ COMPARABLE_PLANNED_TO_BASE_MAX = Decimal(2)
 # 절댓값이 이 수 이상인 사정률은 원천이 금액 자리에 다른 값을 적은 관측이다(`SAJEONG_PCT`에 정수부 12자리가 관측된다, core
 # `bid_submission.bid_rate` 주석). 기초금액 축으로 옮기면 투찰률 열(numeric(9,4))을 넘쳐 build 전체가 실패한다(EAT-365와 같은 꼴).
 # 옮긴 값만 비우고 원 사정률과 행은 그대로 둔다. 서버도 같은 상한을 쓴다 — 회차 요약을 core에서 바로 읽는 조회가 넘치면 홈
-# 전체가 실패한다(ADR 0139, `apps/server/src/platform/database/round-summary/round-summary-relation.ts`).
+# 전체가 실패한다(ADR 0139, `apps/server/src/platform/database/round-summary/collected-round.ts`).
 PLAUSIBLE_BID_RATE_LIMIT = 10000

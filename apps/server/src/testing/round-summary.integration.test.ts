@@ -7,7 +7,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
-import { awarded, before, COLLECTIONS, EVENING_AT, seedThrough, TOMORROW } from "../../fixtures/collected-day.fixture";
+import { awardedRound, COLLECTIONS, EVENING_AT, openRound, seedUntilSecondBuild, TOMORROW } from "../../fixtures/collected-day.fixture";
 import {
   AREA_ONLY_BUSINESS_NUMBER, buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, ELIGIBILITY_AREA, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_PARTY, PURCHASER,
 } from "../../fixtures/collected-rounds.fixture";
@@ -73,7 +73,7 @@ const without = (rows: ReadonlyMap<string, Row>, ...attempts: readonly string[])
 describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
   test("build 뒤에 수집한 공고를 core에서 한 번만 읽고, 그 줄은 다음 build가 만들 줄과 모든 열에서 같다", async () => {
     await withDatabase(async ({ owner, api }) => {
-      await seedThrough(owner);
+      await seedUntilSecondBuild(owner);
       const built = await mergedRows(api);
       expect([visibleAt(built.get("101")), visibleAt(built.get("114"))]).toEqual(["2026-12-14T05:01:02.345Z", "2026-12-14T11:35:00Z"]);
       expect([built.get("102")?.list_count, built.has("105")]).toEqual([null, false]);
@@ -116,11 +116,11 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
 
   test("지역 체계를 번역한 build에서도 core에서 읽은 줄의 지역이 다음 build와 같고, 하나로 정해지지 않는 지역은 비운다", async () => {
     await withDatabase(async ({ owner, api }) => {
-      await seedThrough(owner, GOVERNMENT_REGION_SCHEME);
+      await seedUntilSecondBuild(owner, GOVERNMENT_REGION_SCHEME);
       await collect(owner, COLLECTIONS.evening);
       await collect(owner, COLLECTIONS.dawn);
       // 120은 원천이 이미 정부 코드로 준 공고다.
-      await collect(owner, { mode: "poll-open", endedAt: "2026-12-14T21:40:00Z", progressedAt: "2026-12-14T21:41:00Z", rounds: [before(120, { sido: 92, sigungu: 91 })] });
+      await collect(owner, { mode: "poll-open", endedAt: "2026-12-14T21:40:00Z", progressedAt: "2026-12-14T21:41:00Z", rounds: [openRound(120, { sido: 92, sigungu: 91 })] });
       const merged = await mergedRows(api);
       const regionOf = (attempt: string) => [merged.get(attempt)?.region_sido_code_value_id, merged.get(attempt)?.region_sigungu_code_value_id];
       expect([regionOf("102"), regionOf("113"), regionOf("120")]).toEqual([["92", "91"], [null, null], ["92", "91"]]);
@@ -131,9 +131,9 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
 
   test("반영이 끝나지 않은 발행은 보지 않고, 반영 도중에 읽은 build가 그 명단을 가졌으면 결과가 보인 시각을 바꾸지 않는다", async () => {
     await withDatabase(async ({ owner, api }) => {
-      await seedThrough(owner);
+      await seedUntilSecondBuild(owner);
       const publication = await collect(owner, {
-        mode: "poll-results", endedAt: "2026-12-14T22:38:00Z", progressedAt: "2026-12-14T22:39:00Z", state: "projecting", rounds: [awarded(102, 2), awarded(103, 2)],
+        mode: "poll-results", endedAt: "2026-12-14T22:38:00Z", progressedAt: "2026-12-14T22:39:00Z", state: "projecting", rounds: [awardedRound(102, 2), awardedRound(103, 2)],
       });
       expect((await mergedRows(api)).get("102")?.list_count).toBeNull();
 
@@ -148,7 +148,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
 
   test("마지막 묶음이 시각을 찍고 커밋하기 전에 읽은 build에서도 그 결과가 빠지지 않고 한 번만 나온다", async () => {
     await withDatabase(async ({ owner, api, ownerUrl }) => {
-      await seedThrough(owner);
+      await seedUntilSecondBuild(owner);
       const known = (await mergedRows(api)).size;
       // 묶음은 build가 읽기 1초 전에 끝난 시각을 찍었지만 build가 다 읽은 뒤에야 커밋한다. 시각만 보면 build에 든 것 같고 실제로는 없다.
       const stampedAt = "2026-12-14T22:39:59Z";
@@ -159,7 +159,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
         await projector.unsafe("set session_replication_role = replica");
         await projector.begin(async (batch) => {
           publication = await collect(batch as unknown as TestSql, {
-            mode: "poll-results", endedAt: "2026-12-14T22:38:00Z", progressedAt: stampedAt, state: "projecting", rounds: [awarded(102, 2), awarded(119, 1, OTHER_PARTY)],
+            mode: "poll-results", endedAt: "2026-12-14T22:38:00Z", progressedAt: stampedAt, state: "projecting", rounds: [awardedRound(102, 2), awardedRound(119, 1, OTHER_PARTY)],
           });
           const buildId = await buildRoundSummary(owner, { readAt: "2026-12-14T22:40:00Z", activatedAt: "2026-12-14T22:54:00Z" });
           const stored = await owner<{ auction_attempt_id: string; list_count: number | null }[]>`
@@ -182,14 +182,14 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
 
   test("발행이 겹쳐 나중에 시작한 쪽이 먼저 끝나도 반영한 시각은 늦게 끝난 쪽이고, 공고마다 결과를 처음 실은 발행의 시각이 다음 build에서도 같다", async () => {
     await withDatabase(async ({ owner, api }) => {
-      await seedThrough(owner);
+      await seedUntilSecondBuild(owner);
       await collect(owner, COLLECTIONS.replay);
       // 새 공고 수집이 먼저 시작해 20분 뒤에 끝났고, 그 사이에 결과 수집이 시작해 1분 만에 끝났다. 117은 처음 봤는데 이미 결과가 있고 낙찰률이 비상식적으로 크다.
       await collect(owner, {
         mode: "poll-open", endedAt: "2026-12-14T13:30:00Z", progressedAt: "2026-12-14T13:50:00Z",
-        rounds: [before(118), awarded(102, 2), awarded(117, 1, OTHER_PARTY, { award: { party: OTHER_PARTY, rate: "100000000000.000" } })],
+        rounds: [openRound(118), awardedRound(102, 2), awardedRound(117, 1, OTHER_PARTY, { award: { party: OTHER_PARTY, rate: "100000000000.000" } })],
       });
-      await collect(owner, { mode: "poll-results", endedAt: "2026-12-14T13:35:00Z", progressedAt: "2026-12-14T13:36:00Z", rounds: [awarded(102, 3), awarded(107, 3)] });
+      await collect(owner, { mode: "poll-results", endedAt: "2026-12-14T13:35:00Z", progressedAt: "2026-12-14T13:36:00Z", rounds: [awardedRound(102, 3), awardedRound(107, 3)] });
       const database = drizzle({ client: api });
       const through = async () => {
         const source = await readRoundSummarySource(database);
@@ -204,7 +204,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
         .toEqual(["2026-12-14T13:36:00Z", "2026-12-14T13:36:00Z", "2026-12-14T13:50:00Z", null]);
       expect([overlapped.get("117")?.winner_supplier_party_id, overlapped.get("117")?.awarded_bid_rate]).toEqual([OTHER_PARTY.toString(), null]);
 
-      await collect(owner, { mode: "poll-results", endedAt: "2026-12-14T14:10:00Z", progressedAt: "2026-12-14T14:11:00Z", rounds: [awarded(118, 2)] });
+      await collect(owner, { mode: "poll-results", endedAt: "2026-12-14T14:10:00Z", progressedAt: "2026-12-14T14:11:00Z", rounds: [awardedRound(118, 2)] });
       expect(await through()).toBe("2026-12-14T14:11:00Z");
       const merged = await mergedRows(api);
       expect(visibleAt(merged.get("118"))).toBe("2026-12-14T14:11:00Z");
@@ -215,7 +215,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
 
   test("저녁에 나온 결과를 다음 build 전에도 전국 건수, 새 소식, 오늘 결과, 개찰 하루, 홈, 결과 기간, 낙찰 순위, 학교 상세, 내 지역 낙찰, 운영자 업체 화면이 같은 수로 낸다", async () => {
     await withDatabase(async ({ owner, api }) => {
-      await seedThrough(owner);
+      await seedUntilSecondBuild(owner);
       const screen = await registeredScreen(owner, api, "2026-12-14T13:30:00Z");
 
       // 20:40 build만 읽을 때다. 오늘 결과는 101·104·114 셋이고 내 업체의 낙찰은 101·104다. 참가제한지역은 102만 다르다.
@@ -243,10 +243,10 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
   test("사흘 멈췄다가 켜진 뒤 새벽 대조가 지난 개찰의 결과를 한꺼번에 실으면, 사흘 된 build에서도 화면마다 같은 수를 내고 다음 build 뒤에도 바뀌지 않는다", async () => {
     await withDatabase(async ({ owner, api }) => {
       // 14일 20:40에 읽은 build를 끝으로 수집과 build가 모두 멈췄고 17일 15:20에 켜졌다. 지금은 18일 08:00(KST)이고 07:40 build가 아직 없다.
-      await seedThrough(owner);
+      await seedUntilSecondBuild(owner);
       const screen = await registeredScreen(owner, api, "2026-12-17T23:00:00Z");
       await collect(owner, {
-        mode: "poll-results", endedAt: "2026-12-17T06:20:00Z", progressedAt: "2026-12-17T06:21:00Z", rounds: [before(133, { openedAt: "2026-12-18T02:00:00Z" })],
+        mode: "poll-results", endedAt: "2026-12-17T06:20:00Z", progressedAt: "2026-12-17T06:21:00Z", rounds: [openRound(133, { openedAt: "2026-12-18T02:00:00Z" })],
       });
       // 결과 회차는 입찰 기간에 오늘이 든 공고만 본다. 대조 전에는 멈춘 동안 개찰한 결과가 비어 있는데도 반영한 시각은 켜진 날로 옮겨진다.
       // 오늘 결과는 0건이고, 새 소식은 마지막으로 결과가 들어온 14일의 목록을 그 날짜와 함께 낸다.
@@ -257,12 +257,12 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       await collect(owner, {
         mode: "daily-reconcile", endedAt: "2026-12-17T22:10:00Z", progressedAt: "2026-12-17T22:20:00Z",
         rounds: [
-          awarded(102, 2),
-          { ...before(103), revision: 2103, status: "유찰", roster: [] },
-          awarded(104, 3),
-          awarded(130, 1, MY_PARTY, { openedAt: TOMORROW }),
-          awarded(131, 1, OTHER_PARTY, { openedAt: "2026-12-16T02:00:00Z" }),
-          awarded(132, 1, MY_PARTY, { openedAt: "2026-12-17T02:00:00Z" }),
+          awardedRound(102, 2),
+          { ...openRound(103), revision: 2103, status: "유찰", roster: [] },
+          awardedRound(104, 3),
+          awardedRound(130, 1, MY_PARTY, { openedAt: TOMORROW }),
+          awardedRound(131, 1, OTHER_PARTY, { openedAt: "2026-12-16T02:00:00Z" }),
+          awardedRound(132, 1, MY_PARTY, { openedAt: "2026-12-17T02:00:00Z" }),
         ],
       });
       const collected = await screen();

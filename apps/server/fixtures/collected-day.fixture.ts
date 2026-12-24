@@ -7,14 +7,14 @@ import {
 } from "./collected-rounds.fixture";
 import type { TestSql } from "./disposable-database.fixture";
 
-export const BOTH = [MY_PARTY, OTHER_PARTY];
+const BOTH = [MY_PARTY, OTHER_PARTY];
 /** 2026-12-14(월) 11시(KST) 개찰이다. */
-export const OPENED = "2026-12-14T02:00:00Z";
+const OPENED = "2026-12-14T02:00:00Z";
 /** 다음 날 11시(KST) 개찰이다. */
 export const TOMORROW = "2026-12-15T02:00:00Z";
-export const before = (attempt: number, more: Partial<RoundObservation> = {}): RoundObservation =>
+export const openRound = (attempt: number, more: Partial<RoundObservation> = {}): RoundObservation =>
   ({ attempt, revision: attempt + 1000, status: "진행중", openedAt: OPENED, planned: null, roster: null, ...more });
-export const awarded = (attempt: number, step: number, party = MY_PARTY, more: Partial<RoundObservation> = {}): RoundObservation =>
+export const awardedRound = (attempt: number, step: number, party = MY_PARTY, more: Partial<RoundObservation> = {}): RoundObservation =>
   ({ attempt, revision: attempt + step * 1000, status: "낙찰", openedAt: OPENED, roster: BOTH, award: { party, rate: "90.123" }, ...more });
 
 /**
@@ -33,50 +33,50 @@ export const COLLECTIONS: Readonly<Record<"noon" | "afternoon" | "margin" | "eve
   noon: {
     mode: "poll-open", endedAt: "2026-12-14T01:00:00Z", progressedAt: "2026-12-14T01:01:00Z",
     rounds: [
-      ...[101, 103, 104, 107, 108, 111, 113, 114, 115, 116].map((attempt) => before(attempt)),
-      before(102, { eligibilityArea: OTHER_ELIGIBILITY_AREA }),
-      before(110, { openedAt: "2026-12-14T02:00:00Z", announcedAt: "2026-10-01T00:00:00Z" }),
-      before(112, { sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
+      ...[101, 103, 104, 107, 108, 111, 113, 114, 115, 116].map((attempt) => openRound(attempt)),
+      openRound(102, { eligibilityArea: OTHER_ELIGIBILITY_AREA }),
+      openRound(110, { openedAt: "2026-12-14T02:00:00Z", announcedAt: "2026-10-01T00:00:00Z" }),
+      openRound(112, { sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
     ],
   },
   afternoon: {
     mode: "poll-results", endedAt: "2026-12-14T05:00:00Z", progressedAt: "2026-12-14T05:01:02.345678Z",
-    rounds: [awarded(101, 2), awarded(104, 2)],
+    rounds: [awardedRound(101, 2), awardedRound(104, 2)],
   },
   margin: {
     mode: "poll-results", endedAt: "2026-12-14T11:34:00Z", progressedAt: "2026-12-14T11:35:00Z",
-    rounds: [awarded(114, 2, OTHER_PARTY)],
+    rounds: [awardedRound(114, 2, OTHER_PARTY)],
   },
   evening: {
     mode: "poll-results", endedAt: "2026-12-14T12:30:00Z", progressedAt: "2026-12-14T12:31:02.345678Z",
     rounds: [
-      awarded(102, 2),
-      { ...before(103), revision: 2103, status: "유찰", roster: [] },
-      before(105, { openedAt: TOMORROW, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
-      awarded(106, 1, OTHER_PARTY, { openedAt: "2026-12-11T02:00:00Z" }),
-      { ...before(108), revision: 2108, status: "유찰", roster: [] },
-      awarded(110, 2, MY_PARTY, { announcedAt: "2026-10-01T00:00:00Z" }),
-      { ...before(111), revision: 2111, status: "공고취소" },
-      { ...before(112), revision: 2112, base: null },
-      awarded(113, 2, OTHER_PARTY, { observation: 5113, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
-      awarded(115, 2, OTHER_PARTY, { planned: "1250.00" }),
-      { ...before(116), revision: 2116, status: "입찰마감", roster: BOTH, planned: "9950000.00" },
+      awardedRound(102, 2),
+      { ...openRound(103), revision: 2103, status: "유찰", roster: [] },
+      openRound(105, { openedAt: TOMORROW, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
+      awardedRound(106, 1, OTHER_PARTY, { openedAt: "2026-12-11T02:00:00Z" }),
+      { ...openRound(108), revision: 2108, status: "유찰", roster: [] },
+      awardedRound(110, 2, MY_PARTY, { announcedAt: "2026-10-01T00:00:00Z" }),
+      { ...openRound(111), revision: 2111, status: "공고취소" },
+      { ...openRound(112), revision: 2112, base: null },
+      awardedRound(113, 2, OTHER_PARTY, { observation: 5113, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
+      awardedRound(115, 2, OTHER_PARTY, { planned: "1250.00" }),
+      { ...openRound(116), revision: 2116, status: "입찰마감", roster: BOTH, planned: "9950000.00" },
     ],
   },
-  replay: { mode: "replay", endedAt: "2026-12-14T13:00:00Z", progressedAt: "2026-12-14T13:05:00Z", rounds: [awarded(107, 2)] },
+  replay: { mode: "replay", endedAt: "2026-12-14T13:00:00Z", progressedAt: "2026-12-14T13:05:00Z", rounds: [awardedRound(107, 2)] },
   dawn: {
     mode: "daily-reconcile", endedAt: "2026-12-14T21:30:00Z", progressedAt: "2026-12-14T21:31:00Z",
     rounds: [
-      awarded(104, 3, OTHER_PARTY, { award: { party: OTHER_PARTY, rate: "90.321" } }),
-      { ...before(113), revision: 3113, observation: 4113 },
-      before(109, { openedAt: TOMORROW, parent: 108 }),
+      awardedRound(104, 3, OTHER_PARTY, { award: { party: OTHER_PARTY, rate: "90.321" } }),
+      { ...openRound(113), revision: 3113, observation: 4113 },
+      openRound(109, { openedAt: TOMORROW, parent: 108 }),
     ],
   },
 };
 export const EVENING_AT = "2026-12-14T12:31:02.345Z";
 
 /** 자료를 심고 회차 요약의 첫 build와 둘째 build까지 끝낸다. */
-export async function seedThrough(owner: TestSql, regionScheme?: string): Promise<void> {
+export async function seedUntilSecondBuild(owner: TestSql, regionScheme?: string): Promise<void> {
   await seedCollectedIdentities(owner);
   await collect(owner, COLLECTIONS.noon);
   await buildRoundSummary(owner, { readAt: "2026-12-14T03:40:00Z", activatedAt: "2026-12-14T03:54:00Z", ...(regionScheme === undefined ? {} : { regionScheme }) });

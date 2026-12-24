@@ -25,7 +25,7 @@ const COLUMNS = [
 const STORED_COLUMNS = sql.join(COLUMNS.map((column) => sql`stored.${sql.identifier(column)}`), sql`, `);
 
 /**
- * 두 갈래 모두 업체나 기관 하나로 좁혀야 색인을 쓴다. 좁히지 않은 전체 관계는 내지 않는다 — 전체 줄은 1,600만이 넘고, 수집분도 공고마다 명단을 통째로 읽는다.
+ * 두 갈래 모두 업체나 기관 하나로 좁혀야 색인을 쓴다. 좁히지 않은 전체 관계는 내지 않는다 — build는 두 해 동안의 모든 투찰이고, 수집분도 공고마다 명단을 통째로 읽는다.
  */
 export interface FirmRoundRelation {
   /** 업체 하나의 줄이다. `from ${rounds.ofFirm(…)} entry`로 쓴다. 인자는 값이나 바깥 줄의 열이다. */
@@ -68,7 +68,7 @@ function storedRounds(source: FirmRoundSource, condition: SQL): SQL {
                where stored.build_id = ${source.buildId}::bigint and ${condition}${notCollected}`;
 }
 
-/** 수집한 공고 가운데 이 업체가 투찰한 것이다. 업체와 개찰 시각의 색인으로 최근 투찰만 훑는다. 명단이 온 공고가 없으면 비교가 null이라 빈 결과다. */
+/** 수집한 공고 가운데 이 업체가 투찰한 것이다. 업체와 개찰 시각의 색인으로 최근 투찰만 훑는다. 개찰 시각을 아는 공고가 없으면 비교가 null이라 빈 결과다. */
 function roundsBidBy(firm: SQL, collected: CollectedFirmRounds): SQL {
   return sql`(select distinct bid.auction_attempt_id from core.bid_submission bid
                where bid.supplier_party_id = ${firm} and bid.opened_at >= ${collected.openedFrom}::timestamptz
@@ -97,7 +97,7 @@ function wholeRoster(): SQL {
   return sql`select chosen.*, count(*) over () as roster_size from ${representativeBids(sql``)} chosen`;
 }
 
-/** 공고 하나의 명단에서 이 업체의 줄이다. 업체 하나를 보려고 명단 전체를 줄 세우지 않는다. 참여 업체 수는 그 열을 쓰는 조회에서만 센다. */
+/** 공고 하나의 명단에서 이 업체의 줄이다. 업체 하나를 보려고 명단 전체를 정렬하지 않는다. 참여 업체 수는 그 열을 쓰는 조회에서만 센다. */
 function rosterOfFirm(firm: SQL): SQL {
   return sql`select chosen.*,
                (select count(distinct everyone.supplier_party_id) from core.bid_submission everyone
@@ -117,7 +117,7 @@ function collectedRounds(collected: CollectedFirmRounds, keys: SQL, roster: SQL,
            ${baseRelativeRate(sql`award.awarded_rate`, plausibleBidRate(sql`award.awarded_rate`))},
            (case when award.supplier_party_id = picked.supplier_party_id then 'awarded'
                  when award.supplier_party_id is null then 'not-awarded'
-                 when latest.floor_rate is null or not (latest.planned_amount > 0) then 'unknown'
+                 when latest.floor_rate is null or (latest.planned_amount > 0) is not true then 'unknown'
                  when picked.bid_rate < latest.floor_rate then 'below-floor'
                  else 'above-floor' end)::varchar,
            award.supplier_party_id, picked.supplier_label

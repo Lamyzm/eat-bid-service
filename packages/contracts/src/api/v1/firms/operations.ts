@@ -104,7 +104,7 @@ export const firmV1Operations = {
       400: { description: "업체 id나 query가 유효하지 않음 또는 커서의 공고가 범위에 없음", schema: problemDetailsSchema },
       ...accountProblems,
       404: { description: "업체를 찾을 수 없음", schema: problemDetailsSchema },
-      409: { description: "커서를 만든 build가 더는 활성이 아님. 처음 쪽부터 다시 읽는다", schema: problemDetailsSchema },
+      409: { description: "커서를 만든 build가 더는 활성이 아니거나 그 뒤에 수집한 결과로 커서의 공고가 범위에서 빠짐. 처음 쪽부터 다시 읽는다", schema: problemDetailsSchema },
     },
   }),
 } as const;

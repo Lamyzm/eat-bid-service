@@ -99,7 +99,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
         supplierPartyId: 7702n,
         scope: { period: null, awardMethodId: null, floorRate: null },
         mostEnteredByDefault: true,
-      })), { includeTopDetails: false, includeCollected: false }));
+      })), { topDetails: false, collected: false }));
       if (profile.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
 
       expect(profile.firm.name).toBe("도란축산");
@@ -129,7 +129,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
         supplierPartyId: 7702n,
         scope: { period: null, awardMethodId: null, floorRate: null },
         mostEnteredByDefault: true,
-      })), { includeTopDetails: true, includeCollected: false }));
+      })), { topDetails: true, collected: false }));
       if (profile.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       // 88% 묶음 안에서 학교 41의 마지막 공고는 09-09다. 90% 묶음의 09-10 공고는 다른 학교다.
       expect(profile.topOrganizations.map((top) => top.lastOpenedAt)).toEqual(["2026-09-09T05:00:00Z"]);
@@ -146,14 +146,14 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
     await firmDatabase.withDatabase(async ({ api }) => {
       const reader = new DrizzleFirmDetailReader(drizzle({ client: api }));
       const input = { workspaceId: 1n, supplierPartyId: 7703n, scope: { period: null, awardMethodId: null, floorRate: null }, mostEnteredByDefault: true };
-      const widened = toFirmProfileResponse(await Effect.runPromise(new GetFirmDetail(reader, PASS, fixedClock(NOW)).profile(input)), { includeTopDetails: false, includeCollected: false });
+      const widened = toFirmProfileResponse(await Effect.runPromise(new GetFirmDetail(reader, PASS, fixedClock(NOW)).profile(input)), { topDetails: false, collected: false });
       if (widened.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       expect(widened.scope).toMatchObject({ period: "24m", widened: true });
       expect(widened.summary.auctionCount).toBe(1);
       expect(widened.months).toHaveLength(24);
 
       const closed = new GetFirmDetail(reader, { holdsPass: async () => false }, fixedClock(NOW));
-      expect(toFirmProfileResponse(await Effect.runPromise(closed.profile(input)), { includeTopDetails: true, includeCollected: false })).toEqual({ state: "no-pass" });
+      expect(toFirmProfileResponse(await Effect.runPromise(closed.profile(input)), { topDetails: true, collected: false })).toEqual({ state: "no-pass" });
     });
   });
 
@@ -168,19 +168,19 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
         organizationId: null,
         limit: 3,
       };
-      const first = firmBidsV1ResponseSchema.parse(toFirmBidsResponse(await Effect.runPromise(detail.bids({ ...base, cursor: null })), { includeCollected: false }));
+      const first = firmBidsV1ResponseSchema.parse(toFirmBidsResponse(await Effect.runPromise(detail.bids({ ...base, cursor: null })), { collected: false }));
       if (first.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       expect(first.rows.map((row) => row.auctionId)).toEqual(["8105", "8104", "8102"]);
       expect(first.totalCount).toBe(4);
       expect(first.nextCursor).toBe("8102");
       expect(first.rows[1]).toMatchObject({ result: "below-floor", winner: { supplierPartyId: "7701", name: "도란축산" }, submissionCount: 2 });
 
-      const second = toFirmBidsResponse(await Effect.runPromise(detail.bids({ ...base, cursor: { auctionAttemptId: 8102n, buildId: 936n } })), { includeCollected: false });
+      const second = toFirmBidsResponse(await Effect.runPromise(detail.bids({ ...base, cursor: { auctionAttemptId: 8102n, buildId: 936n } })), { collected: false });
       if (second.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       expect(second.rows.map((row) => row.auctionId)).toEqual(["8101"]);
       expect(second.nextCursor).toBeNull();
 
-      const won = toFirmBidsResponse(await Effect.runPromise(detail.bids({ ...base, awardedOnly: true, cursor: null })), { includeCollected: false });
+      const won = toFirmBidsResponse(await Effect.runPromise(detail.bids({ ...base, awardedOnly: true, cursor: null })), { collected: false });
       expect(won.state === "ready" ? won.rows.map((row) => row.auctionId) : []).toEqual(["8105", "8101"]);
 
       const stale = await Effect.runPromise(Effect.flip(detail.bids({ ...base, cursor: { auctionAttemptId: 8102n, buildId: 999n } })));
@@ -206,7 +206,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
 
       const first = firmSearchV1ResponseSchema.parse(toFirmSearchResponse(
         await Effect.runPromise(searchFirms.execute({ ...input, includeMainArea: true })),
-        { includeCollected: false },
+        { collected: false },
       ));
       if (first.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       expect(first.rows.map((row) => [row.supplierPartyId, row.sameName])).toEqual([["7702", true], ["7701", true]]);
@@ -220,7 +220,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
       expect(first.meta.mainAreaLineage?.buildId).toBe("937");
 
       // 같은 검색의 다음 쪽은 횟수를 쓰지 않는다.
-      const next = toFirmSearchResponse(await Effect.runPromise(searchFirms.execute({ ...input, afterSupplierPartyId: 7701n })), { includeCollected: false });
+      const next = toFirmSearchResponse(await Effect.runPromise(searchFirms.execute({ ...input, afterSupplierPartyId: 7701n })), { collected: false });
       if (next.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       expect(next.rows.map((row) => [row.supplierPartyId, row.name, row.sameName])).toEqual([["7703", "도란축산유통", false]]);
       // 원하지 않은 응답에는 주로 낸 지역 key가 없다 — 그 key를 모르는 옛 web이 그대로 읽는다.

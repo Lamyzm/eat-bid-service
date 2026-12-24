@@ -19,7 +19,7 @@ import { roundSummaryRelation, type RoundSummaryRelation } from "../../../../pla
 import { readRoundSummarySource } from "../../../../platform/database/round-summary/round-summary-source";
 import type { FirmRoundSource } from "../../shared/firm-round/application/firm-round-source";
 import { firmRoundRelation } from "../../shared/firm-round/infrastructure/drizzle/firm-round-relation";
-import { readFirmRounds } from "../../shared/firm-round/infrastructure/drizzle/firm-round-source-reader";
+import { readFirmRoundBasis } from "../../shared/firm-round/infrastructure/drizzle/firm-round-source-reader";
 import type { AuctionReadDatabase, AuctionSnapshotDatabase } from "./drizzle-auction-reader";
 import { windowPredicate } from "./drizzle-auction-ledger-reader";
 import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
@@ -111,7 +111,7 @@ export function organizationBiddersQuery(
   // 회차 목록과 같은 정의다. 회차 요약 build는 계보로 읽은 id를 그대로 받아 계보와 줄이 다른 build를 보지 않는다. 그 build 뒤에 처음 본 공고는
   // 품목 모름이다. 회차 목록도 그렇게 센다.
   const item = items === null ? null : itemPredicate(items.filter);
-  // 품목은 공고에 붙으므로 공고마다 한 번만 판정한다. 투찰마다 판정하면 공고 60건에 투찰 1만 2천 건인 기관에서 1초를 넘는다.
+  // 품목은 공고에 붙으므로 공고마다 한 번만 판정한다. 투찰마다 판정하면 투찰이 많은 기관에서 같은 공고를 수백 번 판정한다.
   const namedItems = items === null || item === null ? sql`` : sql`
     where bids.auction_attempt_id in (
       select summary.auction_attempt_id
@@ -242,20 +242,20 @@ export class DrizzleOrganizationDetailReader implements OrganizationDetailReader
     const [present] = await rowsOf<{ found: boolean }>(this.database, sql`
       select exists (select 1 from core.organization where organization_id = ${input.organizationId}) as found`);
     if (present?.found !== true) return null;
-    const rounds = await readFirmRounds(this.database);
+    const basis = await readFirmRoundBasis(this.database);
     const filtered = input.itemFilter.kind !== "all";
     const roundSummaryLineage = filtered ? await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY) : undefined;
-    const empty = { rounds, bidders: [], bidderCount: 0, auctionCount: 0, ...(filtered ? { roundSummaryLineage: roundSummaryLineage ?? null } : {}) };
+    const empty = { basis, bidders: [], bidderCount: 0, auctionCount: 0, ...(filtered ? { roundSummaryLineage: roundSummaryLineage ?? null } : {}) };
     // 품목을 가를 회차 요약 build가 없으면 어느 공고가 그 품목인지 모른다. 거르지 않은 수를 내지 않고 빈 결과로 답한다(AGENTS 3).
-    if (rounds === null || (filtered && (roundSummaryLineage ?? null) === null)) return empty;
+    if (basis === null || (filtered && (roundSummaryLineage ?? null) === null)) return empty;
     const items = filtered && roundSummaryLineage ? { filter: input.itemFilter, roundSummaryBuildId: roundSummaryLineage.buildId } : null;
     const rows = await rowsOf<BidderRow>(
       this.database,
-      organizationBiddersQuery(rounds.source, input.organizationId, input.range, input.limit, items),
+      organizationBiddersQuery(basis.source, input.organizationId, input.range, input.limit, items),
     );
     const first = rows[0];
     return {
-      rounds,
+      basis,
       bidders: rows.flatMap((row) => row.supplier_party_id === null ? [] : [{
         supplierPartyId: bigintValue(row.supplier_party_id),
         name: observedLabel(row.name),

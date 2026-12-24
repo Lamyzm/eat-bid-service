@@ -54,7 +54,7 @@ export interface FirmResultsView {
   readonly nextHref: FirmSearchRoute | null;
   /** 지역 조건 칸이다. 업체가 많은 시도 먼저, `모름`은 맨 뒤다. */
   readonly areaGroups: readonly string[];
-  /** 판 아래 근거 한 줄(셈 범위와 계산 시각)이다. */
+  /** 판 아래 근거 한 줄(셈 범위와 기준 시각)이다. */
   readonly basisText: string;
   readonly empty: boolean;
 }
@@ -102,7 +102,10 @@ function rowView(row: Ready['rows'][number], today: Temporal.PlainDate): FirmRes
   };
 }
 
-/** 넣은 공고·낙찰·주로 낸 지역은 지난 12달(이번 KST 달 포함) 수다. 기준 시각은 이 수가 담은 마지막 결과의 시각이다(AGENTS 7). */
+/**
+ * 넣은 공고·낙찰은 지난 12달(이번 KST 달 포함) 수다. 기준 시각은 이 수가 담은 마지막 결과의 시각이다(AGENTS 7). 주로 낸 지역은 매일 만드는 build만
+ * 읽으므로 이 시각을 따르지 않는다(ADR 0140).
+ */
 function basisOf(response: Ready, today: Temporal.PlainDate): string {
   const at = basisInstant(response.meta);
   const basis = at === null ? [] : [`${timeText(at.toZonedDateTimeISO(KST), today)} 기준`];

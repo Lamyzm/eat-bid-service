@@ -8,6 +8,7 @@
 import { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { firstRow } from "../sql-values";
 import { transactionDatabase, type TransactionHandle } from "../unit-of-work";
 import type { RoundSummarySource } from "./round-summary-basis";
 
@@ -154,6 +155,10 @@ export const publishedRevisions = sql`published
           offset 0
         ) revision`;
 
+/**
+ * build 뒤의 발행 수, 마지막 발행이 끝난 시각, core에서 읽을 공고와 공고마다 명단을 처음 실은 발행의 시각을 한 줄로 낸다. 두 배열은 공고 번호 순이라 같은
+ * 자리끼리 짝이다. 줄마다 내지 않고 배열로 내는 까닭은 이 값이 그대로 회차를 읽는 문장의 인자가 되기 때문이다.
+ */
 export function collectedAfterBuildQuery(readAtText: string): SQL {
   return sql`
     with ${publishedAfterBuildCte(readAtText)},
@@ -167,11 +172,6 @@ export function collectedAfterBuildQuery(readAtText: string): SQL {
            ${resultsThroughText()} as results_through,
            (select array_agg(round.auction_attempt_id order by round.auction_attempt_id)::text from round) as attempt_ids,
            (select array_agg(round.result_published_at order by round.auction_attempt_id)::text from round) as result_published_at`;
-}
-
-async function firstRow<Row>(database: RoundSummaryDatabase, query: SQL): Promise<Row | undefined> {
-  const result = await database.execute(query);
-  return Array.isArray(result) ? (result as readonly Row[])[0] : undefined;
 }
 
 /**

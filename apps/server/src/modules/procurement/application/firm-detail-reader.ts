@@ -7,7 +7,7 @@ import type { BaseRelativeBidRate, BidRate, Temporal } from "@eatbid/domain";
 import type { CodeReferenceRecord } from "./auction-reader";
 import type { KstMonth } from "../domain/kst-month";
 import type { MartBuildLineage } from "./mart-build-lineage";
-import type { FirmRounds, FirmRoundSource } from "../shared/firm-round/application/firm-round-source";
+import type { FirmRoundBasis, FirmRoundSource } from "../shared/firm-round/application/firm-round-source";
 
 /** 개찰 시각 반열림 창 `[openedFrom, openedBefore)`다. 기관 장부와 같은 식으로 정한다. */
 export interface FirmOpenedRange {
@@ -137,7 +137,7 @@ export interface FirmSearchInput {
   /** 앞 쪽 마지막 줄의 업체 id다. */
   readonly afterSupplierPartyId: bigint | null;
   readonly limit: number;
-  /** 업체 회차를 읽을 자리다. 활성 build가 없으면 null이고 지난 12달 셈이 0이다. */
+  /** 업체 회차를 읽을 기준이다. 활성 build가 없으면 null이고 지난 12달 셈이 0이다. */
   readonly rounds: FirmRoundSource | null;
   readonly recentRange: FirmOpenedRange;
   /** 가장 최근 상호를 거슬러 찾는 시작이다. 업체 회차 mart의 24달과 같게 둔다 — 그보다 오래 넣지 않은 업체는 상세가 비어 찾지 않는다. */
@@ -151,8 +151,8 @@ export type FirmSearchRead =
 export interface FirmDetailReader {
   /** 업체가 없으면 null이다. 이름은 가장 최근 명단 줄 상호다. */
   readHead(supplierPartyId: bigint): Promise<{ readonly supplierPartyId: bigint; readonly name: string | null } | null>;
-  /** 업체 회차의 활성 build 계보와 그 뒤 수집까지 읽을 자리다. 활성 build가 아직 없으면 null이다. */
-  readRounds(): Promise<FirmRounds | null>;
+  /** 업체 회차의 활성 build 계보와 그 뒤 수집까지 읽을 기준이다. 활성 build가 아직 없으면 null이다. */
+  readRoundBasis(): Promise<FirmRoundBasis | null>;
   /** 주로 낸 지역을 정한 참가제한지역 회차 mart 활성 build 계보다. */
   readMainAreaLineage(): Promise<MartBuildLineage | null>;
   readHeadFacts(input: { readonly rounds: FirmRoundSource; readonly supplierPartyId: bigint }): Promise<FirmHeadFacts>;

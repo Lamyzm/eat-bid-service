@@ -22,8 +22,8 @@ import type {
 } from "../../application/firm-detail-reader";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import { kstMonth } from "../../domain/kst-month";
-import type { FirmRounds, FirmRoundSource } from "../../shared/firm-round/application/firm-round-source";
-import { readFirmRounds } from "../../shared/firm-round/infrastructure/drizzle/firm-round-source-reader";
+import type { FirmRoundBasis, FirmRoundSource } from "../../shared/firm-round/application/firm-round-source";
+import { readFirmRoundBasis } from "../../shared/firm-round/infrastructure/drizzle/firm-round-source-reader";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
 import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
 import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
@@ -153,8 +153,8 @@ export class DrizzleFirmDetailReader implements FirmDetailReader {
     return row === undefined ? null : { supplierPartyId: bigintValue(row.supplier_party_id), name: observedLabel(row.name) };
   }
 
-  readRounds(): Promise<FirmRounds | null> {
-    return readFirmRounds(this.database);
+  readRoundBasis(): Promise<FirmRoundBasis | null> {
+    return readFirmRoundBasis(this.database);
   }
 
   readMainAreaLineage(): Promise<MartBuildLineage | null> {

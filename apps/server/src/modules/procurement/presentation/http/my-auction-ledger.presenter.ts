@@ -1,7 +1,7 @@
 /** @module 책임: 계정 단위 장부·바뀐 줄 record를 공개 V1 응답으로 옮긴다. 줄 꼴은 사업장별 장부의 변환을 그대로 쓴다. */
 import type { MyAuctionLedgerArrivalsV1Response, MyAuctionLedgerV1Response } from "@eatbid/contracts";
 
-import { bigintText, collectedResultsWire, instantText } from "../../../../platform/http/wire";
+import { bigintText, collectedIfAsked, instantText } from "../../../../platform/http/wire";
 import type { AuctionLedgerRowRecord } from "../../application/auction-ledger-row";
 import type { MyAuctionLedgerRecord } from "../../application/my-auction-ledger";
 import type { MyAuctionLedgerArrivalsRecord } from "../../application/my-auction-ledger-arrivals";
@@ -49,7 +49,7 @@ export function toMyAuctionLedgerResponse(
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,
       roundSummaryBuildId: bigintText(record.roundSummary?.buildId ?? null),
-      ...(wire.collected === true ? { collected: collectedResultsWire(record.roundSummary) } : {}),
+      ...collectedIfAsked(wire.collected, record.roundSummary),
       learnedValueBuild: record.learnedValueBuild === null ? null : {
         buildId: bigintText(record.learnedValueBuild.buildId),
         computedAt: instantText(record.learnedValueBuild.computedAt),

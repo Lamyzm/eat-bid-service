@@ -6,7 +6,7 @@ import {
   bidRateWire,
   bigintText,
   codeReferenceWire,
-  collectedResultsWire,
+  collectedIfAsked,
   instantText,
   martBuildLineageWire,
 } from "../../../../platform/http/wire";
@@ -14,7 +14,7 @@ import type { FirmOrganizationRecord, FirmSearchRowRecord } from "../../applicat
 import type { FirmBidsRecord, FirmProfileRecord, FirmScopeRecord } from "../../application/firm-detail";
 import type { Gated } from "../../application/firm-failures";
 import type { FirmSearchRecord } from "../../application/search-firms";
-import type { FirmRounds } from "../../shared/firm-round/application/firm-round-source";
+import type { FirmRoundBasis } from "../../shared/firm-round/application/firm-round-source";
 
 const NO_PASS = { state: "no-pass" } as const;
 
@@ -31,18 +31,13 @@ function scopeWire(scope: FirmScopeRecord) {
   };
 }
 
-/** 숫자가 담은 결과 수집의 범위다. 물은 요청에만 싣는다. */
-function collectedMeta(rounds: FirmRounds | null, options: { readonly includeCollected: boolean }) {
-  return options.includeCollected ? { collected: collectedResultsWire(rounds?.source ?? null) } : {};
-}
-
 /**
  * 업체 머리·요약이다. 학교 마지막 날과 가져간 업체 낙찰 값은 요청이 `include=top-details`로 원했을 때만 싣는다(#1118) — 원하지 않은 응답에
  * key가 생기면 그 key를 모르는 옛 web이 strict 응답을 계약 위반으로 읽는다.
  */
-export function toFirmProfileResponse(gated: Gated<FirmProfileRecord>, options: { readonly includeTopDetails: boolean; readonly includeCollected: boolean }): FirmProfileV1Response {
+export function toFirmProfileResponse(gated: Gated<FirmProfileRecord>, wire: { readonly topDetails?: boolean; readonly collected?: boolean }): FirmProfileV1Response {
   if (gated.kind === "no-pass") return NO_PASS;
-  const details = options.includeTopDetails;
+  const details = wire.topDetails === true;
   const record = gated.value;
   const facts = record.facts;
   return {
@@ -95,14 +90,14 @@ export function toFirmProfileResponse(gated: Gated<FirmProfileRecord>, options: 
     meta: {
       asOf: instantText(record.asOf),
       window: record.window,
-      lineage: martBuildLineageWire(record.rounds?.lineage ?? null),
+      lineage: martBuildLineageWire(record.basis?.lineage ?? null),
       mainAreaLineage: martBuildLineageWire(record.mainAreaLineage),
-      ...collectedMeta(record.rounds, options),
+      ...collectedIfAsked(wire.collected, record.basis?.source ?? null),
     },
   };
 }
 
-export function toFirmBidsResponse(gated: Gated<FirmBidsRecord>, options: { readonly includeCollected: boolean }): FirmBidsV1Response {
+export function toFirmBidsResponse(gated: Gated<FirmBidsRecord>, wire: { readonly collected?: boolean }): FirmBidsV1Response {
   if (gated.kind === "no-pass") return NO_PASS;
   const record = gated.value;
   return {
@@ -128,8 +123,8 @@ export function toFirmBidsResponse(gated: Gated<FirmBidsRecord>, options: { read
     meta: {
       asOf: instantText(record.asOf),
       window: record.window,
-      lineage: martBuildLineageWire(record.rounds?.lineage ?? null),
-      ...collectedMeta(record.rounds, options),
+      lineage: martBuildLineageWire(record.basis?.lineage ?? null),
+      ...collectedIfAsked(wire.collected, record.basis?.source ?? null),
     },
   };
 }
@@ -153,7 +148,7 @@ export function toFirmSearchRowWire(row: FirmSearchRowRecord): FirmSearchRowWire
  * 업체 찾기 한 쪽이다. 주로 낸 지역은 요청이 `include=main-area`로 원했을 때만(`mainAreas`가 있을 때만) 줄과 근거에 싣는다 — 원하지 않은
  * 응답에 key가 생기면 그 key를 모르는 옛 web이 strict 응답을 계약 위반으로 읽는다.
  */
-export function toFirmSearchResponse(gated: Gated<FirmSearchRecord>, options: { readonly includeCollected: boolean }): FirmSearchV1Response {
+export function toFirmSearchResponse(gated: Gated<FirmSearchRecord>, wire: { readonly collected?: boolean }): FirmSearchV1Response {
   if (gated.kind === "no-pass") return NO_PASS;
   const record = gated.value;
   const areas = record.mainAreas;
@@ -168,9 +163,9 @@ export function toFirmSearchResponse(gated: Gated<FirmSearchRecord>, options: { 
     quota: record.quota,
     meta: {
       asOf: instantText(record.asOf),
-      lineage: martBuildLineageWire(record.rounds?.lineage ?? null),
+      lineage: martBuildLineageWire(record.basis?.lineage ?? null),
       ...(areas === null ? {} : { mainAreaLineage: martBuildLineageWire(areas.lineage) }),
-      ...collectedMeta(record.rounds, options),
+      ...collectedIfAsked(wire.collected, record.basis?.source ?? null),
     },
   };
 }

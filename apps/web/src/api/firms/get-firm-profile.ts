@@ -8,6 +8,7 @@ import {
 } from '@eatbid/contracts/api/v1/firms';
 
 import type { ContractRequest } from '../_transport/request-contract';
+import { withoutCollected } from './without-collected';
 
 export type FirmProfileRead =
   | { readonly kind: 'profile'; readonly response: FirmProfileV1Response }
@@ -32,15 +33,15 @@ export async function getFirmProfileWith(
     return { kind: 'profile', response };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
-    // `collected`를 모르는 옛 server(배포가 web보다 늦은 틈)는 strict 입력이라 400으로 거절한다. 그 값만 빼고 다시 읽는다(#1359).
     if (
       request.isProblem(error) &&
       error.status === 400 &&
       input.query.include?.includes('collected') === true
-    ) {
-      const include = input.query.include.filter((part) => part !== 'collected');
-      return await getFirmProfileWith(request, { ...input, query: { ...input.query, include } });
-    }
+    )
+      return await getFirmProfileWith(request, {
+        ...input,
+        query: { ...input.query, include: withoutCollected(input.query.include) }
+      });
     // 꼴은 맞지만 없는 낙찰 방식 id처럼 서버가 거절한 범위다. 화면이 기본 범위로 다시 읽는다.
     if (request.isProblem(error) && error.status === 400) return { kind: 'invalid-scope' };
     throw error;

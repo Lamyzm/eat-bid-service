@@ -24,7 +24,7 @@ export interface Dependencies {
   readonly search: (input: {
     readonly q: string;
     readonly cursor?: string;
-    readonly include: FirmSearchQuery['include'];
+    readonly include: NonNullable<FirmSearchQuery['include']>;
   }) => Promise<FirmSearchRead>;
 }
 
@@ -32,7 +32,7 @@ export interface Dependencies {
  * 표의 `주로 낸 지역` 칸과 지역 조건이 `main-area`를 읽는다(시안 core9 firm-search). 이름 같은 업체를 가를 유일한 칸이다. `collected`는 숫자가 어느 수집까지
  * 담았는지이고 결과 위의 기준 시각이 읽는다(#1359).
  */
-const INCLUDE: FirmSearchQuery['include'] = ['main-area', 'collected'];
+const INCLUDE: NonNullable<FirmSearchQuery['include']> = ['main-area', 'collected'];
 
 /** 커서는 앞 쪽 마지막 업체의 숫자 id다(ADR 0018). 꼴이 틀리면 첫 쪽으로 읽는다 — 손으로 고친 주소가 400 화면이 되지 않게 한다. */
 const CURSOR = /^[1-9]\d{0,18}$/;

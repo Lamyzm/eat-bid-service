@@ -56,7 +56,7 @@ export interface Dependencies {
  * 오른쪽 열의 학교 마지막 날·가져간 업체 낙찰 값을 서버가 같은 범위 전체에서 세어 싣게 하고(#1118), 숫자가 어느 수집까지 담았는지를 함께 받아 요약의 기준
  * 시각으로 쓴다(#1359).
  */
-const INCLUDE: FirmProfileQuery['include'] = ['top-details', 'collected'];
+const INCLUDE: NonNullable<FirmProfileQuery['include']> = ['top-details', 'collected'];
 
 /** 주소의 업체 id는 선행 0 없는 양의 10진 정수다(ADR 0018). 그 밖은 없는 업체다. */
 const SUPPLIER_PARTY_ID = /^[1-9]\d{0,18}$/;

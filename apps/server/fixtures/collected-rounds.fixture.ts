@@ -29,6 +29,16 @@ export const GOVERNMENT_REGION_SCHEME = "test:government-region";
 
 const SOURCE_RELEASE_ID = "00000000-0000-4000-9000-000000001344";
 export const PURCHASER = 301;
+export const OTHER_PURCHASER = 302;
+/** 품목 코드다. 이름과 뜻은 보지 않는다. */
+export const ITEMS = [96, 97] as const;
+
+/** 명단 한 줄이다. 순위를 비우면(null) 원천이 순위를 매기지 않은 투찰이다. */
+export interface BidObservation {
+  readonly party: number;
+  readonly rate: string;
+  readonly rank: number | null;
+}
 
 export interface RoundObservation {
   readonly attempt: number;
@@ -44,10 +54,14 @@ export interface RoundObservation {
   readonly sido?: number;
   readonly sigungu?: number;
   readonly eligibilityArea?: number;
-  /** 명단의 업체다. 0곳이면 빈 명단이고, null이면 명단을 말하지 않는 개정본이다. */
-  readonly roster: readonly number[] | null;
-  /** 낙찰 업체와 예정가격 대비 낙찰률이다. */
-  readonly award?: { readonly party: number; readonly rate: string };
+  /** 비우면 90%다. null이면 원천이 하한율을 적지 않은 공고다. */
+  readonly floor?: string | null;
+  readonly items?: readonly number[];
+  readonly purchaser?: number;
+  /** 명단이다. 업체 번호만 적으면 순위는 적은 차례고 사정률은 하한 위다. 0곳이면 빈 명단이고, null이면 명단을 말하지 않는 개정본이다. */
+  readonly roster: readonly (number | BidObservation)[] | null;
+  /** 낙찰 업체와 예정가격 대비 낙찰률이다. 그 업체가 여러 번 넣었으면 `ordinal`로 낙찰된 줄을 정한다. */
+  readonly award?: { readonly party: number; readonly rate: string; readonly ordinal?: number };
   /** 재공고면 앞 공고다. */
   readonly parent?: number;
 }
@@ -78,11 +92,13 @@ export async function seedCollectedIdentities(owner: TestSql): Promise<void> {
       (7, 'eat:eligibility-area', 'aT', 'source-managed', 'effective-dated'),
       (8, 'eat:business-number', 'aT', 'source-managed', 'effective-dated'),
       (9, '${GOVERNMENT_REGION_SCHEME}', 'test', 'source-managed', 'effective-dated'),
-      (10, 'test:region-shape', 'test', 'source-managed', 'effective-dated');
+      (10, 'test:region-shape', 'test', 'source-managed', 'effective-dated'),
+      (11, 'test:item', 'test', 'source-managed', 'effective-dated');
     insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values
       (${REGIONS.sido.one}, 1, '48'), (${REGIONS.sido.two}, 1, '26'), (${REGIONS.sigungu.one}, 2, '653'), (${REGIONS.sigungu.two}, 2, '605'),
       (31, 3, 'ORG-1'), (41, 4, 'ACCOUNT-1'), (42, 4, 'ACCOUNT-2'), (51, 5, '002'), (61, 6, '001'), (${ELIGIBILITY_AREA}, 7, '4801'), (81, 8, '${COLLECTED_BUSINESS_NUMBER}'),
-      (91, 9, '4825000000'), (92, 9, '4800000000'), (93, 9, '2600000000'), (94, 9, '2623000000'), (${OTHER_ELIGIBILITY_AREA}, 7, '2601'), (95, 10, 'GN');
+      (91, 9, '4825000000'), (92, 9, '4800000000'), (93, 9, '2600000000'), (94, 9, '2623000000'), (${OTHER_ELIGIBILITY_AREA}, 7, '2601'), (95, 10, 'GN'),
+      (32, 3, 'ORG-2'), (${ITEMS[0]}, 11, '1'), (${ITEMS[1]}, 11, '2');
     insert into core.code_label_observation (code_value_id, label, language, observed_at, observation_id) values
       (${REGIONS.sido.one}, '가온도', 'und', '2026-12-01T00:00:00Z', 1), (${REGIONS.sido.two}, '나래도', 'und', '2026-12-01T00:00:00Z', 1),
       (${REGIONS.sigungu.one}, '가온시', 'und', '2026-12-01T00:00:00Z', 1), (${REGIONS.sigungu.two}, '나래구', 'und', '2026-12-01T00:00:00Z', 1),
@@ -98,8 +114,8 @@ export async function seedCollectedIdentities(owner: TestSql): Promise<void> {
       (${REGIONS.sigungu.two}, 94, 'overlaps', '2012-06-30T15:00:00Z', 1, 'reviewed');
     insert into core.code_release (source_release_id, code_scheme_id, source_version, published_at, promoted_grain, source_row_count, member_count, excluded_row_count)
     values ('${SOURCE_RELEASE_ID}', 9, 'v1', null, array['sigungu'], 4, 4, 0);
-    insert into core.organization (organization_id, type, canonical_name) overriding system value values (${PURCHASER}, 'school', null);
-    insert into core.organization_identifier (organization_id, code_value_id, observation_id) values (${PURCHASER}, 31, 1);
+    insert into core.organization (organization_id, type, canonical_name) overriding system value values (${PURCHASER}, 'school', null), (${OTHER_PURCHASER}, 'school', null);
+    insert into core.organization_identifier (organization_id, code_value_id, observation_id) values (${PURCHASER}, 31, 1), (${OTHER_PURCHASER}, 32, 1);
     insert into core.supplier_party (supplier_party_id, type, business_number_code_value_id) overriding system value
       values (${MY_PARTY}, 'company', 81), (${OTHER_PARTY}, 'company', null);
     insert into core.source_supplier_account (source_supplier_account_id, supplier_party_id, source_system, account_code_value_id, observation_id) overriding system value
@@ -130,12 +146,17 @@ export async function collect(owner: TestSql, collection: Collection): Promise<s
   return publicationId;
 }
 
+const partyOf = (bid: number | BidObservation): number => (typeof bid === "number" ? bid : bid.party);
+
 async function seedRevision(owner: TestSql, round: RoundObservation): Promise<void> {
   const { attempt, revision, roster } = round;
   const observation = round.observation ?? revision;
   const announcedAt = round.announcedAt === undefined ? "2026-12-10T00:00:00Z" : round.announcedAt;
   const base = round.base === undefined ? "10000000.00" : round.base;
   const planned = round.planned === undefined ? "9950000.00" : round.planned;
+  const floor = round.floor === undefined ? "90.000" : round.floor;
+  const { award } = round;
+  const awardedOrdinal = award === undefined ? null : award.ordinal ?? (roster ?? []).findIndex((bid) => partyOf(bid) === award.party);
   await owner`insert into core.auction_attempt (auction_attempt_id, source_system, external_bid_id) overriding system value
     values (${attempt}, 'eat', ${`external-${attempt}`}) on conflict do nothing`;
   await owner`insert into core.auction_revision
@@ -143,26 +164,31 @@ async function seedRevision(owner: TestSql, round: RoundObservation): Promise<vo
        announced_at, opened_at, base_amount, planned_amount, floor_rate, currency, roster_submission_count, source_roster_size, lineage_observed)
     overriding system value
     values (${revision}, ${attempt}, ${revision}, ${observation}, ${revision.toString(16).padStart(64, "0")}, ${`가상-${attempt}`}, ${round.status},
-      ${`합성 공고 ${attempt}`}, ' 육류 ', ${announcedAt}, ${round.openedAt}, ${base}, ${planned}, 90.000, 'KRW', ${roster?.length ?? null}, ${roster?.length ?? null}, true)`;
-  await owner`insert into core.auction_organization (auction_revision_id, organization_id, role) values (${revision}, ${PURCHASER}, 'purchaser')`;
-  const codes = [[61, "award_method"], [round.eligibilityArea ?? ELIGIBILITY_AREA, "eligibility_area"], [round.sido ?? REGIONS.sido.one, "location_sido"], [round.sigungu ?? REGIONS.sigungu.one, "location_sigungu"]] as const;
+      ${`합성 공고 ${attempt}`}, ' 육류 ', ${announcedAt}, ${round.openedAt}, ${base}, ${planned}, ${floor}, 'KRW', ${roster?.length ?? null}, ${roster?.length ?? null}, true)`;
+  await owner`insert into core.auction_organization (auction_revision_id, organization_id, role) values (${revision}, ${round.purchaser ?? PURCHASER}, 'purchaser')`;
+  const codes = [
+    [61, "award_method"], [round.eligibilityArea ?? ELIGIBILITY_AREA, "eligibility_area"], [round.sido ?? REGIONS.sido.one, "location_sido"],
+    [round.sigungu ?? REGIONS.sigungu.one, "location_sigungu"], ...(round.items ?? []).map((item) => [item, "item"] as const),
+  ] as const;
   for (const [code, role] of codes) {
     await owner`insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role) values (${revision}, ${code}, ${role})`;
   }
-  for (const [ordinal, party] of (roster ?? []).entries()) {
-    const rate = round.award?.party === party ? round.award.rate : `9${ordinal + 1}.500`;
+  for (const [ordinal, bid] of (roster ?? []).entries()) {
+    const party = partyOf(bid);
+    const written = typeof bid === "number" ? { rate: `9${ordinal + 1}.500`, rank: ordinal + 1 } : bid;
+    const rate = ordinal === awardedOrdinal && award !== undefined ? award.rate : written.rate;
     await owner`insert into core.bid_submission
         (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id, supplier_party_id, amount, effective_amount, currency,
          bid_rate, rank, source_status_code_value_id, observation_id, supplier_label)
-      values (${revision}, ${attempt}, ${round.openedAt}, ${ordinal}, ${party}, ${party}, 9000000.00, 9000000.00, 'KRW', ${rate}, ${ordinal + 1}, 51, ${observation},
+      values (${revision}, ${attempt}, ${round.openedAt}, ${ordinal}, ${party}, ${party}, 9000000.00, 9000000.00, 'KRW', ${rate}, ${written.rank}, 51, ${observation},
         ${`업체 ${party}`})`;
   }
-  if (round.award !== undefined) {
+  if (award !== undefined) {
     await owner`insert into core.award_decision
         (auction_revision_id, auction_attempt_id, awarded_roster_ordinal, source_supplier_account_id, supplier_party_id, awarded_at, awarded_amount, currency,
          awarded_rate, source_status_code_value_id, observation_id)
-      values (${revision}, ${attempt}, ${(roster ?? []).indexOf(round.award.party)}, ${round.award.party}, ${round.award.party}, ${round.openedAt}, 9000000.00, 'KRW',
-        ${round.award.rate}, 51, ${observation})`;
+      values (${revision}, ${attempt}, ${awardedOrdinal}, ${award.party}, ${award.party}, ${round.openedAt}, 9000000.00, 'KRW',
+        ${award.rate}, 51, ${observation})`;
   }
   if (round.parent !== undefined) {
     await owner`insert into core.auction_attempt_link (auction_revision_id, from_auction_attempt_id, to_auction_attempt_id, relation, observation_id)

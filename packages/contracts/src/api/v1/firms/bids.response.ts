@@ -35,7 +35,8 @@ export const FIRM_BIDS_INCLUDES = ["collected"] as const;
  * 축은 거르지 않는다). 기간을 보내지 않으면 12달이다.
  *
  * 커서는 앞 쪽의 `nextCursor`(마지막 줄의 공고 id)와 그 쪽을 읽은 `build`(응답 `meta.lineage.buildId`)를 함께 보낸다. 밤 빌드가 바뀌면 줄
- * 순서가 바뀌므로 409로 처음부터 다시 읽게 한다(ADR 0099 결정 5). 커서의 공고가 그 build 범위에 없으면 400이다.
+ * 순서가 바뀌므로 409로 처음부터 다시 읽게 한다(ADR 0099 결정 5). 같은 build라도 그 뒤에 수집한 결과가 커서의 공고를 범위 밖으로 옮겼을 수 있으면
+ * 역시 409다(ADR 0140). 그 밖에 커서의 공고가 범위에 없으면 400이다.
  */
 export const firmBidsQuerySchema = firmScopeQuerySchema.safeExtend({
   period: firmPeriodSchema.default("12m"),
