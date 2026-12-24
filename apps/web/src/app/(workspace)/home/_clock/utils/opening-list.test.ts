@@ -114,8 +114,8 @@ describe('시계 펼침의 하루치 목록', () => {
       openedRow({ auctionId: '2', state: { result: 'won' } }),
       openedRow({ auctionId: '3', state: { result: 'above-floor' } })
     ];
-    const titleOf = (resulted: number, late: readonly IntakeLane[] = []) =>
-      openingList(dayOf(rows, { resulted }), NOW, late).head.title;
+    const titleOf = (resulted: number, unreadLanes: readonly IntakeLane[] = []) =>
+      openingList(dayOf(rows, { resulted }), NOW, unreadLanes).head.title;
     expect(titleOf(0)).toBe('개찰은 끝났고 결과는 아직 안 나왔어요');
     expect(titleOf(1)).toBe('3건 중 1건은 결과가 나왔어요');
     expect(titleOf(3)).toBe('낙찰 1건, 하한 위 2건');
