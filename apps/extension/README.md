@@ -183,7 +183,8 @@ id가 설치 폴더에서 셈해져 PC마다 다르므로, manifest에 크롬 �
   주소로, 하나는 같은 파일을 `fake-eat/serve.mjs`가 127.0.0.1에서 내주는 주소로 연다(eaT 화면에 들어가는 content script는
   `chrome-extension://` 페이지에 붙지 않아서다). 연습 화면은 주소의 `bidNo`·`firm`·`brno`로 공고번호와 로그인 업체를(`none`이면 지운다),
   `screen`(`bid`·`view`·`list`)으로 화면을, `able=N`·`reason`으로 마감 공고 판정을, `base`로 기초가격을, `contract=unit`으로
-  단가계약을, `field=none`으로 칸 없음을, `synthetic=ignore`로 합성 키를 무시하는 eaT를, `submitted`로 이미 넣은 금액을 흉내 낸다. 같은 탭의 상태는
+  단가계약을, `field=none`으로 칸 없음을, `synthetic=ignore`로 합성 키를 무시하는 eaT를, `submitted`로 이미 넣은 금액을 흉내 낸다.
+  금액 열은 진짜 eaT처럼 글자가 아니라 `Decimal` 객체로 준다(#1351). 같은 탭의 상태는
   `window.fakeEat.set({...})`로 바꾼다. 우리 Server 대신 `e2e/fake-server.mjs`가 사이트 로그인 쿠키를 심고 계약 schema로 확인한 고정 응답을
   준다. eaT 관측 POST는 진짜 Server처럼 고정 확장 origin이 아니면 403으로 막는다. 패널은 보통 탭으로 열고 `?tab=<탭 id>`로 읽을 탭을 정한다(Playwright는 툴바 단추를 누를 수 없다). 시험 브라우저는
   127.0.0.1 밖의 이름을 풀지 못하고, 밖으로 나간 요청이 하나라도 있으면 실패한다. 진짜 eaT(`ns.eat.co.kr`)로는 시험하지 않는다.
