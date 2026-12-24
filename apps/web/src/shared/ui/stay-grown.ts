@@ -10,8 +10,10 @@ const grown = (bar: Element) => bar.setAttribute('data-grown', '');
 export const growsOnce = {
   /** 서버가 그린 막대는 화면 코드가 붙기 전에 다 자랄 수 있고, 그때는 끝난 것을 듣지 못한다. 보이는데 도는 것이 없으면 이미 다 자란 것이다. */
   ref(bar: Element | null): void {
-    if (bar !== null && bar.getClientRects().length > 0 && bar.getAnimations().length === 0)
-      grown(bar);
+    if (bar === null || bar.getClientRects().length === 0) return;
+    // 뒤로 가기로 다시 받은 화면은 첫 움직임을 꺼 두었을 뿐이다. 거기서 펼친 칸은 이제 자란다.
+    if (getComputedStyle(bar).animationName === 'none') return;
+    if (bar.getAnimations().length === 0) grown(bar);
   },
   /** 안에 든 글의 애니메이션이 끝난 것은 세지 않는다. */
   onAnimationEnd({ currentTarget, target }: AnimationEvent<Element>): void {

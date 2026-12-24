@@ -240,7 +240,7 @@ test('뒤로 가기로 돌아온 홈과 칸을 닫은 홈에서는 큰 숫자가
   expect(inApp.막대).toBeLessThanOrEqual(2);
 });
 
-test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와 막대가 다시 움직이지 않는다', async ({
+test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와 막대가 다시 움직이지 않고, 펼친 칸은 움직인다', async ({
   page
 }) => {
   await openHome(page, { account: ACCOUNT });
@@ -266,6 +266,18 @@ test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와
     () => toggle(page, 'results').click()
   );
   expect(opened['펼친 숫자']).toBeGreaterThanOrEqual(MOVING);
+  await page.keyboard.press('Escape');
+  await still(page);
+
+  // 마우스를 올려 미리 받은 내용은 칸이 열리는 것과 같은 때에 붙는다.
+  await toggle(page, 'clock').hover();
+  await page.waitForTimeout(SECOND);
+  const clock = await movementOf(
+    page,
+    { '펼친 바늘': { selector: '[data-expanded] [data-slot="dial-hand"]', read: 'rotate' } },
+    () => toggle(page, 'clock').click()
+  );
+  expect(clock['펼친 바늘']).toBeGreaterThanOrEqual(MOVING);
 });
 
 test('칸은 마우스를 올리면 살짝 떠오르고, 누르고 있으면 살짝 눌린다', async ({ page }) => {

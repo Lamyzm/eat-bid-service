@@ -22,11 +22,11 @@ interface MovingRowsProps {
 /** 화면에 보이던 줄 하나다. */
 interface SeenRow {
   readonly key: string;
-  /** 위에서 몇째 줄이었는가다. */
+  /** 보이는 줄 가운데 몇째였는가다. 가려진 줄은 세지 않는다. */
   readonly line: number;
   /** 보이던 자리다. 옮기던 도중이면 그때 있던 자리다. */
   readonly top: number;
-  /** 새 줄이 덮을 때까지 그 줄에 깔아 둘 그림이다. */
+  /** 새 줄이 덮을 때까지 그 자리에 깔아 둘 그림이다. */
   readonly look: HTMLElement;
 }
 
@@ -37,7 +37,7 @@ export class MovingRows extends Component<MovingRowsProps> {
   override getSnapshotBeforeUpdate(before: MovingRowsProps): readonly SeenRow[] | null {
     const keys = keysOf(before.children);
     if (keys.join() === keysOf(this.props.children).join()) return null;
-    return this.shownRows(keys).map(({ key, line, row, body, box }) => ({
+    return this.shownRows(keys).map(({ key, row, body, box }, line) => ({
       key,
       line,
       top: box.top,
@@ -53,20 +53,21 @@ export class MovingRows extends Component<MovingRowsProps> {
     // 앞 그림이 보이지 않았으면(옆으로 비킨 칸) 어디서 왔는지 말할 것이 없다.
     if (seen === null || seen.length === 0) return;
     const rows = this.shownRows(keysOf(this.props.children));
-    for (const { key, line, row, body, box, rest } of rows) {
+    for (const [line, { key, row, body, box, rest }] of rows.entries()) {
       // React는 자리가 그대로인 줄도 문서에 다시 끼울 수 있다.
       keepGrown(row);
-      const from = seen.find((it) => it.key === key)?.top;
-      if (from === rest) continue;
-      // 옮기던 도중에 차례가 또 바뀌었으면 앞서 깐 그림은 이 줄에 있던 것이 아니다.
+      const was = seen.find((it) => it.key === key);
+      // 제자리에 남은 줄은 앞서 옮기던 것도 그대로 이어 간다.
+      if (was?.line === line) continue;
+      // 옮기던 도중에 차례가 또 바뀌었으면 앞서 깐 그림은 이 자리에 있던 것이 아니다.
       while (row.firstElementChild !== body) row.firstElementChild?.remove();
       const move = body.animate(
-        from === undefined
+        was === undefined
           ? { opacity: [0, 1], translate: [`0 ${box.height}px`, '0 0'] }
           : // 앞선 줄이 밀려난 줄 위로 지나간다.
             {
-              translate: [`0 ${from - rest}px`, '0 0'],
-              zIndex: from > rest ? [1, 1] : [0, 0]
+              translate: [`0 ${was.top - rest}px`, '0 0'],
+              zIndex: was.top > rest ? [1, 1] : [0, 0]
             },
         { duration: changedRowTime, easing: SETTLE_EASING }
       );
@@ -79,12 +80,12 @@ export class MovingRows extends Component<MovingRowsProps> {
 
   /** 자리가 모자라 가려진 줄은 뺀다. 앞서 깔아 둔 그림이 남아 있어도 움직이는 것은 맨 뒤에 있다. `rest`는 다 옮긴 뒤 설 자리다. */
   private shownRows(keys: readonly string[]) {
-    return [...(this.list.current?.children ?? [])].flatMap((row, line) => {
-      const key = keys[line];
+    return [...(this.list.current?.children ?? [])].flatMap((row, index) => {
+      const key = keys[index];
       const body = row.lastElementChild;
       const box = body?.getBoundingClientRect();
       if (key === undefined || body === null || !box?.height) return [];
-      return [{ key, line, row, body, box, rest: row.getBoundingClientRect().top }];
+      return [{ key, row, body, box, rest: row.getBoundingClientRect().top }];
     });
   }
 
@@ -101,8 +102,13 @@ function keysOf(rows: ReactNode): readonly string[] {
   return Children.toArray(rows).map((row) => String(isValidElement(row) ? row.key : row));
 }
 
-/** 두 줄이 엇갈리거나 가려졌던 줄이 올라오는 동안 자리가 비지 않게, 앞 줄의 그림을 그 자리에 깔아 둔다. */
+/**
+ * 두 줄이 엇갈리거나 가려졌던 줄이 올라오는 동안 자리가 비지 않게, 앞 줄의 그림을 그 자리에 깔아 둔다. 옮기던 도중이면 그 줄의 속은 아직 다른 자리에 있으므로
+ * 이미 깔려 있던 그림을 이어 쓴다.
+ */
 function lookOf(row: Element, body: Element, height: number): HTMLElement {
+  const under = row.firstElementChild;
+  if (under !== null && under !== body) return under.cloneNode(true) as HTMLElement;
   // 줄마다 다른 색을 `li`가 준다(내 사업장).
   const look = row.cloneNode(false) as HTMLElement;
   look.append(body.cloneNode(true));
