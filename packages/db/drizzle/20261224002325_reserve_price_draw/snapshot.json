@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "43df863a-565e-4d79-adf2-626b797760c7",
+  "id": "8f8798df-ff3a-43d3-a32f-2c63a6556760",
   "prevIds": [
-    "87fa3d87-f6fd-49b7-8014-a144937c5624"
+    "17ac8b51-f51b-4ccb-9704-d5e271021a96"
   ],
   "ddl": [
     {
@@ -12272,6 +12272,34 @@
       "method": "btree",
       "concurrently": false,
       "name": "ingest_run_mode_status_ended_idx",
+      "entityType": "indexes",
+      "schema": "ingest",
+      "table": "run"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "mode",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "started_at",
+          "isExpression": false,
+          "asc": false,
+          "nullsFirst": true,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "ingest_run_mode_started_idx",
       "entityType": "indexes",
       "schema": "ingest",
       "table": "run"

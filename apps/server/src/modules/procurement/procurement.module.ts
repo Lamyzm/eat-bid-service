@@ -14,6 +14,8 @@ import { DecideFirmValueModels } from "./application/decide-firm-value-models";
 import { WarmSegmentParticipation } from "./application/warm-segment-participation";
 import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
+import { ValueReads } from "./shared/value-reads/application/value-reads";
+import { isTransientDatabaseError } from "../../platform/database/transient-database-error";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
 import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
 import type { LearnedPickFirmsReader, LearnedPickReader } from "./application/learned-pick-reader";
@@ -263,17 +265,25 @@ const findAuctionProvider = {
   useFactory: (reader: AuctionReader) => new FindAuction(reader),
 };
 
+// 값 재료를 읽지 못하면 200 응답 안에서 값 칸만 비므로 요청 완료 로그로는 보이지 않는다. 원인은 여기서만 남는다(#1308).
+const valueReadsProvider = {
+  provide: ValueReads,
+  inject: [CLOCK, RedactingJsonLogger],
+  useFactory: (clock: Clock, logger: RedactingJsonLogger) => new ValueReads(clock, (failure) => logger.valueReadFailure(failure), isTransientDatabaseError),
+};
+
 // 내 시장 맞춤 배수는 등록 판정과 시장 조회를 한 읽기 스냅샷에서 하고, 창의 양끝을 주입된 clock으로 정한다(AGENTS 17).
 // 공고 상세와 오늘 투찰이 같은 결정 하나를 쓴다.
 const decideMarketPickProvider = {
   provide: DecideMarketPick,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, MARKET_ROUND_READER, CLOCK],
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, MARKET_ROUND_READER, CLOCK, ValueReads],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     marketRounds: MarketRoundReader,
     clock: Clock,
-  ) => new DecideMarketPick(snapshot, businesses, marketRounds, clock),
+    reads: ValueReads,
+  ) => new DecideMarketPick(snapshot, businesses, marketRounds, clock, reads),
 };
 
 // 아침 갱신도 등록 판정과 시장·이력 조회를 한 읽기 스냅샷에서 하고, 결정 시각을 주입된 clock으로 정한다(AGENTS 17, ADR 0067).
@@ -385,9 +395,9 @@ const previewRegionCoverageProvider = {
 // 값 모델 목록(ADR 0124)은 이번 달 선정(업체 성적)과 V6 값을 같은 업체 결정에 실어 화면마다 같은 재료를 쓴다.
 const decideFirmValueModelsProvider = {
   provide: DecideFirmValueModels,
-  inject: [READ_SNAPSHOT, VALUE_CHECK_SCORE_READER, SEGMENT_MARKET_READER, CLOCK],
-  useFactory: (snapshot: UnitOfWork, scores: ValueCheckScoreReader, segments: SegmentMarketReader, clock: Clock) =>
-    new DecideFirmValueModels(new DecideValueModelSelection(scores, clock), new DecideSegmentPick(snapshot, segments, clock)),
+  inject: [READ_SNAPSHOT, VALUE_CHECK_SCORE_READER, SEGMENT_MARKET_READER, CLOCK, ValueReads],
+  useFactory: (snapshot: UnitOfWork, scores: ValueCheckScoreReader, segments: SegmentMarketReader, clock: Clock, reads: ValueReads) =>
+    new DecideFirmValueModels(new DecideValueModelSelection(scores, clock), new DecideSegmentPick(snapshot, segments, clock), reads),
 };
 
 // 서버가 뜰 때 이번 달 V6 전국 참여 수 집계를 뒤에서 미리 읽는다(ADR 0124). 배포마다 첫 넣을 공고 요청이 기다리지 않게 하려는 것이다.
@@ -401,7 +411,7 @@ const decideLearnedPickProvider = {
   provide: DecideLearnedPick,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE, LEARNED_PICK_READER, DecideMarketPick,
-    DecideFirmValueModels,
+    ValueReads, DecideFirmValueModels,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -410,8 +420,9 @@ const decideLearnedPickProvider = {
     designations: LearnedPickDesignationStore,
     reader: LearnedPickFirmsReader,
     decideMarketPick: DecideMarketPick,
+    reads: ValueReads,
     decideModels: DecideFirmValueModels,
-  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick, decideModels),
+  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick, reads, decideModels),
 };
 
 // 오늘 투찰은 관심 지역을 query가 아니라 저장소에서 읽고(조합 건수와 같은 이유), 맞춤 배수는 공고 상세와 같은 결정 하나를 쓴다.
@@ -939,6 +950,7 @@ const findMyBidObservationsProvider = {
     cachedAuctionLedgerReaderProvider,
     getAuctionRosterProvider,
     findAuctionProvider,
+    valueReadsProvider,
     decideMarketPickProvider,
     decideMorningHabitPickProvider,
     decideFirmValueModelsProvider,
