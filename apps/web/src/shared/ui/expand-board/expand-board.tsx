@@ -16,7 +16,7 @@ import { useBoardDismiss } from './use-board-dismiss';
 import { useOpenTile } from './use-open-tile';
 
 interface BoardState {
-  /** 열린 칸 id다. 이 판에 없는 id일 수 있다 — 그때는 아무 칸도 자기 id와 맞지 않아 판이 닫힌 모습으로 선다. */
+  /** 열린 칸 id다. 바탕 칸이 없는 판에서는 이 판에 없는 id일 수 있다 — 그때는 아무 칸도 자기 id와 맞지 않아 판이 닫힌 모습으로 선다. */
   readonly openId: string | null;
   /** 다른 칸이 열리지 않은 동안 펼쳐져 있는 칸이다. 없는 판은 모두 닫힌 모습으로 선다. */
   readonly baseId: string | null;
@@ -40,16 +40,20 @@ export function ExpandBoard({
   /** 판의 이름이다(`홈`, `공고 상세`). 읽기 도구가 판을 이 이름으로 찾는다. */
   readonly label: string;
   /**
-   * 늘 하나는 펼쳐 두는 판의 바탕 칸 id다(넣을 공고의 목록). 주소에 열린 칸이 없으면 이 칸이 펼쳐지고, 다른 칸을 닫으면 이 칸으로 돌아온다. 이 칸에는
-   * `✕`가 없다. 옆 칸은 늘 좁은 자리에 서므로 그림과 `+`를 그대로 보인다.
+   * 늘 하나는 펼쳐 두는 판의 바탕 칸 id(`id`)와, 그 판에서 펼칠 수 있는 다른 칸의 id(`others`)다(넣을 공고의 목록과 나머지 칸). 주소에 열린 칸이 없으면 이 칸이 펼쳐지고, 다른 칸을 닫으면 이 칸으로 돌아온다. 이 칸에는
+   * `✕`가 없다. 옆 칸은 늘 좁은 자리에 서므로 그림과 `+`를 그대로 보인다. 주소에
+   * 적힌 이름이 이 판에 없으면 바탕 칸이 펼쳐진다 — 서버의 첫 그림부터 그래야 해서 칸이 그려지기 전에 이름을 받는다.
    */
-  readonly base?: string;
+  readonly base?: { readonly id: string; readonly others: readonly string[] };
   /** `BoardColumn`·`BoardRow`·`BoardCell`로 나눈 배치다. */
   readonly children: ReactNode;
 }) {
   const { openId: addressId, open, close } = useOpenTile();
-  const baseId = base ?? null;
-  const openId = addressId ?? baseId;
+  const baseId = base?.id ?? null;
+  const openId =
+    base === undefined || (addressId !== null && base.others.includes(addressId))
+      ? addressId
+      : base.id;
   const frame = useMovedMark(openId);
   useBoardDismiss(openId !== baseId, () => void close());
   const board = useMemo(

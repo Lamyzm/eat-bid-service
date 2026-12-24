@@ -36,7 +36,10 @@ function Page({
   return (
     <NuqsTestingAdapter searchParams={address} hasMemory>
       <BoardScreen>
-        <ExpandBoard label='시험 판' {...(base === undefined ? {} : { base })}>
+        <ExpandBoard
+          label='시험 판'
+          {...(base === undefined ? {} : { base: { id: base, others: ['map'] } })}
+        >
           <BoardColumn share={1}>
             <BoardRow share={1}>
               <BoardCell
@@ -198,10 +201,28 @@ describe('펼침판', () => {
     expect(tile('오늘 전국 개찰').hasAttribute('data-expanded')).toBe(false);
   });
 
-  test('바탕 칸이 펼쳐진 채 Esc를 눌러도 판은 그대로다', async () => {
-    await show(<Page address='' base='won' />);
+  test('바탕 칸이 있는 판은 주소의 칸 이름이 이 판에 없으면 서버의 첫 그림부터 바탕 칸을 펼친다', () => {
+    for (const name of ['nope', 'start', 'won']) {
+      const html = renderToString(<Page address={`?open=${name}`} base='won' />);
+      expect(html).toContain('공고 목록');
+      expect(html.match(/data-expanded="true"/gu)).toHaveLength(1);
+    }
+  });
+
+  test('다른 칸을 닫으면 바탕 칸이 다시 펼쳐지고 초점은 방금 닫은 칸의 단추에 남는다', async () => {
+    await showAt('?open=map', <Page address='?open=map' base='won' />);
+    toggle('오늘 전국 개찰').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await screen().findByText('공고 목록')).toBeTruthy();
+    expect(document.activeElement).toBe(toggle('오늘 전국 개찰'));
+  });
+
+  test('바탕 칸이 펼쳐진 채 Esc를 눌러도 판과 주소는 그대로다', async () => {
+    await showAt('?item=x', <Page address='?item=x' base='won' />);
+    const before = window.history.length;
     await userEvent.keyboard('{Escape}');
     expect(screen().getByText('공고 목록')).toBeTruthy();
+    expect([window.location.search, window.history.length]).toEqual(['?item=x', before]);
   });
 
   test('다른 칸이 열린 동안 비켜난 바탕 칸을 누르면 바탕 칸으로 돌아온다', async () => {
