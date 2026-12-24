@@ -123,9 +123,9 @@ button.tag:hover { background: var(--eb-panel); }
 .lb b { color: var(--t); }
 /* 좁은 패널에서 선 아래 이름표 둘이 양 끝에 서면 겹친다. 짝의 폭 합이 선 안에 들도록 업체 이름만 더 줄인다. */
 @media (max-width: 439px) {
-  .trk:has(.eatbid.dn) .winner.dn .nm { max-width: 4.4em; }
-  .trk:has(.runner-up.dn) .winner.dn .nm { max-width: 4em; }
-  .runner-up.dn .nm { max-width: 5.5em; }
+  .trk:has(.eatbid.dn) .winner.dn .nm { max-width: 3.7em; }
+  .trk:has(.runner-up.dn) .winner.dn .nm { max-width: 3.5em; }
+  .runner-up.dn .nm { max-width: 5em; }
 }
 .up .lb { bottom: 8px; }
 .dn .lb { top: 8px; }

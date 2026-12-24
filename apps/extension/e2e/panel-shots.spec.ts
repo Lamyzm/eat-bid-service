@@ -48,6 +48,17 @@ async function openEat(query: Record<string, string>): Promise<Page> {
   return page;
 }
 
+/** 들어오는 움직임이 끝나기를 기다린다. 끝이 없는 움직임(불러오는 중)은 기다리지 않는다. */
+async function motionDone(panel: Page): Promise<void> {
+  await panel.evaluate(async () => {
+    const running = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.allSettled(running.map(async (animation) => animation.finished));
+  });
+}
+
+/** 붙인 사진을 만들며 다른 탭을 여닫으면 패널이 다시 보인 것으로 알고 값을 새로 묻는다. 그 답이 자리 잡을 시간이다. */
+const REFRESH_SETTLES_MS = 800;
+
 /** 한 상태를 폭·높이마다 찍는다. 긴 화면은 스크롤 아래까지 한 장 더 남긴다. */
 async function shoot(name: string, eat: Page, panel: Page): Promise<void> {
   const directory = SHOTS_DIRECTORY ?? '';
@@ -56,17 +67,15 @@ async function shoot(name: string, eat: Page, panel: Page): Promise<void> {
   for (const width of PANEL_WIDTHS) {
     for (const height of PANEL_HEIGHTS) {
       await panel.setViewportSize({ width, height });
-      // 들어오는 움직임이 끝난 화면을 찍는다. 끝이 없는 움직임(불러오는 중)은 기다리지 않는다.
-      await panel.evaluate(async () => {
-        const running = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
-        await Promise.allSettled(running.map(async (animation) => animation.finished));
-      });
+      await motionDone(panel);
       await panel.screenshot({ path: path.join(directory, `${name}-${width}x${height}.png`) });
     }
     await panel.screenshot({ path: path.join(directory, `${name}-${width}-full.png`), fullPage: true });
   }
   // 패널 폭은 창 폭과 상관없다. 창이 커지면 패널의 세로만 길어지므로 넓은 창에서도 한 장씩 남긴다.
   for (const window of [WINDOW, ...WIDE_WINDOWS]) {
+    await panel.waitForTimeout(REFRESH_SETTLES_MS);
+    await motionDone(panel);
     await shootSideBySide(browser, eat, panel, window, PANEL_WIDTH, path.join(directory, `${name}-window-${window.width}.png`));
   }
 }
