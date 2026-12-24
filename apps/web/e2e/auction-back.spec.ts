@@ -14,6 +14,11 @@ test.use({
   viewport: { width: 1366, height: 360 }
 });
 
+// dev 서버는 처음 여는 화면을 그때 컴파일한다. 줄을 누른 뒤에 컴파일하면 느린 러너에서 주소가 5초 안에 바뀌지 않아(#1352) 먼저 한 번 연다.
+test.beforeAll(async ({ request }) => {
+  await expect(await request.get(`/auctions/${UPCOMING_AUCTION_ID}`)).toBeOK();
+});
+
 const chevron = (page: Page) => page.getByRole('link', { name: '돌아가기', exact: true });
 const scrollTop = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
