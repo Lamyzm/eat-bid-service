@@ -12,9 +12,12 @@ import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
+import { CollectedAt } from '@/app/(workspace)/home/_components/collected-at';
 import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
+import { useIntakeMarks } from '@/app/(workspace)/home/_hooks/use-intake-marks';
 import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
+import { lastCollected } from '@/app/(workspace)/home/_utils/last-collected';
 import {
   clockFace,
   clockView,
@@ -92,6 +95,20 @@ function mainUnits(text: string | null): number {
   return text.length <= 7 ? 42 : 38;
 }
 
+/**
+ * 건수를 읽지 못했을 때 결과를 언제까지 수집했는지다. 아래의 `크롬 확장을 연결하면`을 `–`의 까닭으로 읽지 않게 건수 곁에 쓴다. 이 칸의 `–`는 늘 결과라 갈래
+ * 이름은 붙이지 않는다.
+ */
+function ResultsSince() {
+  const last = lastCollected(useIntakeMarks(), ['results']);
+  if (last === null) return null;
+  return (
+    <DialText x={200} y={264} units={15} className='text-tile-sub'>
+      <CollectedAt noun={null} at={last.at} />
+    </DialText>
+  );
+}
+
 /** 숫자를 그림 안에 품은 모습이다. 칸이 옆으로 비켜 그림이 사라지면 큰 글이 대신 선다. */
 function FaceDial({
   face,
@@ -120,6 +137,7 @@ function FaceDial({
           <DialText x={200} y={234} units={17} className='text-tile-sub'>
             {face.sub}
           </DialText>
+          {face.main === null ? <ResultsSince /> : null}
           {children}
         </OpeningDial>
       </TileFigure>

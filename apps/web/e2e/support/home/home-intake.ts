@@ -1,4 +1,5 @@
 /** 홈을 보는 동안 새 결과가 들어오는 일을 시험이 만든다. 수집 표지와 홈 응답을 가로채 같은 build와 같은 결과 수집을 가리키게 한다. */
+import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test, type Page } from '@playwright/test';
 
 import { NATIONAL_ARRIVAL_PATH } from '../cache-observability';
@@ -34,6 +35,17 @@ export async function watchBuild(page: Page) {
     await route.fulfill({ response, json: home });
   });
   return state;
+}
+
+/** 이 뒤로 읽는 수집 표지를 바꿔 답한다. */
+export async function rewriteMarks(
+  page: Page,
+  change: (marks: IntakeStatusV1Response) => IntakeStatusV1Response
+): Promise<void> {
+  await page.route('**/api/v1/intake/status*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: change(await response.json()) });
+  });
 }
 
 /**
