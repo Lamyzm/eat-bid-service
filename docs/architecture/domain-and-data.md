@@ -885,7 +885,8 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 약 8.7행이라, 요청마다 개정본 정리·단위 변환·낙찰 판정을 다시 하지 않도록 이 mart가 한 번 정리한다. 표 하나(`mart.firm_round_entry`)이고
 build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이고, 과거 기록 예약이 아니라 밤 예약 `eatbid-firm-marts`(매일 21:36 KST,
 `build-history-marts --set firm`)가 하루 한 번 만든다 — 업체 상세는 마감 전날 밤에 쓰여 그날 낮 개찰까지 담으면 되고, 24달 줄을 하루 네 번
-다시 쓰면 같은 mutex를 오래 잡는다. 물린 build는 3시간 뒤 회수한다. web 읽기 캐시가 없는 mart라 캐시 무효화 범위에 싣지 않는다.
+다시 쓰면 같은 mutex를 오래 잡는다. build 뒤에 수집한 공고는 서버가 `core`에서 함께 읽으므로 업체 상세와 `자주 넣는 업체`의 수는 이 예약을 기다리지 않는다
+([ADR 0140](../adr/0140-firm-rounds-read-fresh-collections.md)). 물린 build는 3시간 뒤 회수한다. web 읽기 캐시가 없는 mart라 캐시 무효화 범위에 싣지 않는다.
 
 | 표 | grain | 담는 것 |
 |---|---|---|
@@ -1036,8 +1037,8 @@ unique index로 강제된다. 표본 수(`sample_n`)는 조회 시점의 코호�
 과거 기록 mart(`org_round_summary`+`org_round_summary_item`, `win_rate_distribution_monthly`)는 발행마다 만들지 않고
 예약 `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 가장 늦게 발행된 publication을 입력으로 만든다.
 그 build의 `publication_id`는 "여기까지 반영했다"는 계보이고 계산 범위는 여전히 core 전량이다.
-두 예약 사이에 발행한 결과는 오늘 결과를 세는 조회(홈, 전국 현황판, 결과 장부, 개찰 하루 등)가 `core`에서 함께 읽는다. 통계와 학교 회차는 build만
-읽는다([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md)). build 원장은
+두 예약 사이에 발행한 결과는 오늘 결과를 세는 조회(홈, 전국 현황판, 결과 장부, 개찰 하루, 학교 회차 등)가 `core`에서 함께 읽는다. 통계는 build만
+읽는다([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md), [ADR 0140](../adr/0140-firm-rounds-read-fresh-collections.md)). build 원장은
 workflow가 찍은 `started_at`·`computed_at`·`activated_at`과 별도로 채우기 트랜잭션의 실제 시작·끝
 `fill_started_at`·`fill_finished_at`(DB `clock_timestamp()`)을 갖는다. 끝이 null인 building build는 채우다 끊긴
 것이고, 이 열이 생기기 전의 build는 둘 다 null이다.

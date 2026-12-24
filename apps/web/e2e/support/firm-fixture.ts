@@ -342,7 +342,7 @@ export function firmResponse(request: Request): Response | null {
     const q = (url.searchParams.get('q') ?? '').trim();
     // 오늘 검색 횟수를 다 쓴 계정을 흉내 낸다(429).
     if (q === '횟수끝') return problem(429);
-    const withArea = url.searchParams.get('include') === 'main-area';
+    const withArea = url.searchParams.getAll('include').includes('main-area');
     const rows = searchRows(q, withArea);
     return Response.json(
       firmSearchV1ResponseSchema.parse({
@@ -375,7 +375,7 @@ export function firmResponse(request: Request): Response | null {
     if (profile[1] !== FIXTURE_FIRM_ID) return problem(404);
     return Response.json(
       firmProfileV1ResponseSchema.parse(
-        profileBody(url.searchParams.get('include') === 'top-details')
+        profileBody(url.searchParams.getAll('include').includes('top-details'))
       )
     );
   }

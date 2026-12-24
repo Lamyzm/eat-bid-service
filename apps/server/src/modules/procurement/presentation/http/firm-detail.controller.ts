@@ -98,8 +98,8 @@ export class FirmDetailController {
         text: query.q,
         afterSupplierPartyId: query.cursor === undefined ? null : BigInt(query.cursor),
         limit: FIRM_SEARCH_PAGE_SIZE,
-        includeMainArea: query.include === "main-area",
-      })));
+        includeMainArea: query.include?.includes("main-area") === true,
+      })), { includeCollected: query.include?.includes("collected") === true });
     } catch (error) {
       throw httpFailure(error);
     }
@@ -126,7 +126,10 @@ export class FirmDetailController {
         supplierPartyId: BigInt(supplierPartyId),
         scope: scopeOf(query),
         mostEnteredByDefault: query.bundle === "most-entered",
-      })), { includeTopDetails: query.include === "top-details" });
+      })), {
+        includeTopDetails: query.include?.includes("top-details") === true,
+        includeCollected: query.include?.includes("collected") === true,
+      });
     } catch (error) {
       throw httpFailure(error);
     }
@@ -159,7 +162,7 @@ export class FirmDetailController {
           ? null
           : { auctionAttemptId: BigInt(query.cursor), buildId: query.build === undefined ? null : BigInt(query.build) },
         limit: query.limit,
-      })));
+      })), { includeCollected: query.include?.includes("collected") === true });
     } catch (error) {
       throw httpFailure(error);
     }

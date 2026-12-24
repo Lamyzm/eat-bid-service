@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
+import { repeated } from "../../../common/repeated-query";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import { firmBidsQuerySchema, firmBidsV1ResponseSchema } from "./bids.response";
 import { firmProfileV1ResponseSchema } from "./profile.response";
@@ -14,15 +15,18 @@ import { firmSearchQuerySchema, firmSearchV1ResponseSchema } from "./search-firm
 /** 업체는 `core.supplier_party`의 숫자 id다. 이름·사업자번호 문자열은 받지 않는다(AGENTS 2, ADR 0099 결정 4). */
 const firmPathSchema = z.strictObject({ supplierPartyId: positiveBigintTextSchema });
 
+export const FIRM_PROFILE_INCLUDES = ["top-details", "collected"] as const;
+
 /**
  * 머리·요약의 입력이다. 축을 보내지 않으면 `bundle`이 기본 묶음을 정하고, 기간을 보내지 않으면 12달(넣은 공고가 없으면 2년)이다.
  *
  * `include=top-details`면 자주 넣은 학교 줄에 `lastOpenedAt`, 가져간 업체 줄에 `awardedBidRate`를 싣는다(#1118). 덧붙임을 요청한 쪽만
- * 받게 하는 까닭은 응답 schema가 strict라 key를 그냥 더하면 그 key를 모르는 옛 web이 응답을 계약 위반으로 읽기 때문이다.
+ * 받게 하는 까닭은 응답 schema가 strict라 key를 그냥 더하면 그 key를 모르는 옛 web이 응답을 계약 위반으로 읽기 때문이다. `include=collected`면
+ * 숫자가 담은 결과 수집의 범위(`meta.collected`, ADR 0140)를 싣는다.
  */
 export const firmProfileQuerySchema = firmScopeQuerySchema.safeExtend({
   bundle: firmBundleDefaultSchema.default("most-entered"),
-  include: z.literal("top-details").optional(),
+  include: repeated(z.enum(FIRM_PROFILE_INCLUDES), FIRM_PROFILE_INCLUDES.length).optional(),
 }).meta({ id: "FirmProfileQuery" });
 
 export type FirmProfileQuery = z.output<typeof firmProfileQuerySchema>;
@@ -37,7 +41,7 @@ const accountProblems = {
 /**
  * 다른 업체의 이력을 보이는 화면이라 계정을 묻고 계정 이용권이 있을 때만 연다(ADR 0099 결정 6). 이용권이 없으면 200 `no-pass`다 — 세션·계정
  * 문제(401·403)와 가른다. eaT가 공개한 명단·결과를 실명으로 보이되 누가 우리 고객인지는 어느 응답에도 싣지 않는다(PDR-0027 결정 6).
- * 업체 회차 mart(ADR 0099)에서만 읽는다.
+ * 업체 회차 mart의 활성 build(ADR 0099)와 그 뒤에 수집한 공고(ADR 0140)를 합쳐 읽는다.
  */
 export const firmV1Operations = {
   searchFirms: defineOperation({

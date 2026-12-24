@@ -7,9 +7,9 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
+import { awarded, before, COLLECTIONS, EVENING_AT, seedThrough, TOMORROW } from "../../fixtures/collected-day.fixture";
 import {
-  AREA_ONLY_BUSINESS_NUMBER, buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, ELIGIBILITY_AREA, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_ELIGIBILITY_AREA, OTHER_PARTY, PURCHASER, REGIONS, seedCollectedIdentities,
-  type Collection, type RoundObservation,
+  AREA_ONLY_BUSINESS_NUMBER, buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, ELIGIBILITY_AREA, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_PARTY, PURCHASER,
 } from "../../fixtures/collected-rounds.fixture";
 import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
@@ -52,74 +52,6 @@ const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
 
 type Row = Readonly<Record<string, unknown>> & { readonly auction_attempt_id: string; readonly list_count: number | string | null; readonly result_visible_at: string | null };
 
-const BOTH = [MY_PARTY, OTHER_PARTY];
-/** 2026-12-14(월) 11시(KST) 개찰이다. */
-const OPENED = "2026-12-14T02:00:00Z";
-/** 다음 날 11시(KST) 개찰이다. */
-const TOMORROW = "2026-12-15T02:00:00Z";
-const before = (attempt: number, more: Partial<RoundObservation> = {}): RoundObservation =>
-  ({ attempt, revision: attempt + 1000, status: "진행중", openedAt: OPENED, planned: null, roster: null, ...more });
-const awarded = (attempt: number, step: number, party = MY_PARTY, more: Partial<RoundObservation> = {}): RoundObservation =>
-  ({ attempt, revision: attempt + step * 1000, status: "낙찰", openedAt: OPENED, roster: BOTH, award: { party, rate: "90.123" }, ...more });
-
-/**
- * 첫 build는 12:40(KST), 둘째 build는 20:40에 core를 읽었다. 그 뒤 결과가 21:30에, 새벽 대조가 다음 날 06:30에 들어왔고 다음 build는 07:40이다.
- * - 101 낮에 결과가 나와 둘째 build에 있다. 뒤에 다시 수집하지 않았다.
- * - 102 저녁에 낙찰. 낮의 개정본은 참가제한지역이 달랐다. 103 저녁에 유찰(빈 명단). 111 저녁에 취소.
- * - 104 낮에 결과가 나왔고 새벽 대조가 낙찰 업체와 낙찰률을 고쳤다.
- * - 105 저녁에 처음 본 공고(내일 개찰). 106 저녁에 처음 봤는데 이미 명단이 있는 공고(사흘 전 개찰).
- * - 107 재처리가 명단을 실었다. 다음 build까지 보이지 않는다.
- * - 108 저녁에 유찰, 109는 그 재공고(내일 개찰).
- * - 110 개찰이 공고보다 45일 넘게 뒤인 회차. 112 기초금액을 잃은 정정. 115 예정가격이 단가인 회차. 116 낙찰 결정이 없는 명단.
- * - 113 저녁에 결과가 나왔고, 새벽 대조가 더 이른 관측을 늦게 실었다. 최신은 관측 번호로 고르므로 결과가 남는다.
- * - 114 둘째 build가 읽기 5분 전에 끝난 발행이 실었다. 이미 build에 있다.
- */
-const COLLECTIONS: Readonly<Record<"noon" | "afternoon" | "margin" | "evening" | "replay" | "dawn", Collection>> = {
-  noon: {
-    mode: "poll-open", endedAt: "2026-12-14T01:00:00Z", progressedAt: "2026-12-14T01:01:00Z",
-    rounds: [
-      ...[101, 103, 104, 107, 108, 111, 113, 114, 115, 116].map((attempt) => before(attempt)),
-      before(102, { eligibilityArea: OTHER_ELIGIBILITY_AREA }),
-      before(110, { openedAt: "2026-12-14T02:00:00Z", announcedAt: "2026-10-01T00:00:00Z" }),
-      before(112, { sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
-    ],
-  },
-  afternoon: {
-    mode: "poll-results", endedAt: "2026-12-14T05:00:00Z", progressedAt: "2026-12-14T05:01:02.345678Z",
-    rounds: [awarded(101, 2), awarded(104, 2)],
-  },
-  margin: {
-    mode: "poll-results", endedAt: "2026-12-14T11:34:00Z", progressedAt: "2026-12-14T11:35:00Z",
-    rounds: [awarded(114, 2, OTHER_PARTY)],
-  },
-  evening: {
-    mode: "poll-results", endedAt: "2026-12-14T12:30:00Z", progressedAt: "2026-12-14T12:31:02.345678Z",
-    rounds: [
-      awarded(102, 2),
-      { ...before(103), revision: 2103, status: "유찰", roster: [] },
-      before(105, { openedAt: TOMORROW, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
-      awarded(106, 1, OTHER_PARTY, { openedAt: "2026-12-11T02:00:00Z" }),
-      { ...before(108), revision: 2108, status: "유찰", roster: [] },
-      awarded(110, 2, MY_PARTY, { announcedAt: "2026-10-01T00:00:00Z" }),
-      { ...before(111), revision: 2111, status: "공고취소" },
-      { ...before(112), revision: 2112, base: null },
-      awarded(113, 2, OTHER_PARTY, { observation: 5113, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
-      awarded(115, 2, OTHER_PARTY, { planned: "1250.00" }),
-      { ...before(116), revision: 2116, status: "입찰마감", roster: BOTH, planned: "9950000.00" },
-    ],
-  },
-  replay: { mode: "replay", endedAt: "2026-12-14T13:00:00Z", progressedAt: "2026-12-14T13:05:00Z", rounds: [awarded(107, 2)] },
-  dawn: {
-    mode: "daily-reconcile", endedAt: "2026-12-14T21:30:00Z", progressedAt: "2026-12-14T21:31:00Z",
-    rounds: [
-      awarded(104, 3, OTHER_PARTY, { award: { party: OTHER_PARTY, rate: "90.321" } }),
-      { ...before(113), revision: 3113, observation: 4113 },
-      before(109, { openedAt: TOMORROW, parent: 108 }),
-    ],
-  },
-};
-const EVENING_AT = "2026-12-14T12:31:02.345Z";
-
 /** 배포 권한 파일이 준 권한만으로 합친 관계를 읽는다. 두 꼴(전체와 공고 하나씩)이 같은 줄을 내는지도 함께 본다. */
 async function mergedRows(api: TestSql): Promise<ReadonlyMap<string, Row>> {
   const database = drizzle({ client: api });
@@ -137,15 +69,6 @@ const visibleAt = (row: Row | undefined): string | null | undefined =>
   row === undefined || row.result_visible_at === null ? row?.result_visible_at : Temporal.Instant.from(row.result_visible_at.replace(" ", "T").replace(/\+00$/, "Z")).toString();
 
 const without = (rows: ReadonlyMap<string, Row>, ...attempts: readonly string[]) => [...rows.values()].filter((row) => !attempts.includes(row.auction_attempt_id));
-
-async function seedThrough(owner: TestSql, regionScheme?: string): Promise<void> {
-  await seedCollectedIdentities(owner);
-  await collect(owner, COLLECTIONS.noon);
-  await buildRoundSummary(owner, { readAt: "2026-12-14T03:40:00Z", activatedAt: "2026-12-14T03:54:00Z", ...(regionScheme === undefined ? {} : { regionScheme }) });
-  await collect(owner, COLLECTIONS.afternoon);
-  await collect(owner, COLLECTIONS.margin);
-  await buildRoundSummary(owner, { readAt: "2026-12-14T11:40:00Z", activatedAt: "2026-12-14T11:54:00Z", ...(regionScheme === undefined ? {} : { regionScheme }) });
-}
 
 describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
   test("build 뒤에 수집한 공고를 core에서 한 번만 읽고, 그 줄은 다음 build가 만들 줄과 모든 열에서 같다", async () => {

@@ -29,7 +29,7 @@ describe('업체 찾기 로더(#1005)', () => {
       }
     });
     expect(view).toEqual({ kind: 'limit', q: '푸드' });
-    expect(asked).toEqual({ q: '푸드', include: 'main-area' });
+    expect(asked).toEqual({ q: '푸드', include: ['main-area', 'collected'] });
   });
 
   test('사라진 커서는 첫 쪽으로 다시 읽는다', async () => {
@@ -45,8 +45,8 @@ describe('업체 찾기 로더(#1005)', () => {
       }
     });
     expect(asked).toEqual([
-      { q: '푸드', cursor: '77', include: 'main-area' },
-      { q: '푸드', include: 'main-area' }
+      { q: '푸드', cursor: '77', include: ['main-area', 'collected'] },
+      { q: '푸드', include: ['main-area', 'collected'] }
     ]);
     expect(view.kind).toBe('no-pass');
   });

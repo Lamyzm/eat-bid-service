@@ -5,6 +5,7 @@
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { ObservedBidRate, Temporal } from "@eatbid/domain";
 
+import type { RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
 import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-reader";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
@@ -44,6 +45,8 @@ export interface OrganizationRoundsRead {
   readonly itemCounts: ReadonlyMap<AuctionItemAtom, number>;
   readonly itemUnobserved: number;
   readonly lineage: MartBuildLineage | null;
+  /** 회차가 담은 결과 수집의 범위다. 활성 build가 없으면 null이다(ADR 0139). */
+  readonly basis: RoundSummaryBasis | null;
 }
 
 export interface OrganizationRoundReader {

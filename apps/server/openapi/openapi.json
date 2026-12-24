@@ -9714,6 +9714,30 @@
               "asOf": {
                 "$ref": "#/components/schemas/InstantText"
               },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
+              },
               "lineage": {
                 "additionalProperties": false,
                 "properties": {
@@ -10055,6 +10079,30 @@
               "asOf": {
                 "$ref": "#/components/schemas/InstantText"
               },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
+              },
               "lineage": {
                 "additionalProperties": false,
                 "properties": {
@@ -10332,6 +10380,30 @@
             "properties": {
               "asOf": {
                 "$ref": "#/components/schemas/InstantText"
+              },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
               },
               "lineage": {
                 "additionalProperties": false,
@@ -24752,6 +24824,30 @@
               "bidderCount": {
                 "$ref": "#/components/schemas/NonNegativeCount"
               },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
+              },
               "items": {
                 "items": {
                   "$ref": "#/components/schemas/AuctionItemAtom"
@@ -25314,6 +25410,30 @@
             "properties": {
               "asOf": {
                 "$ref": "#/components/schemas/InstantText"
+              },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
               },
               "lineage": {
                 "additionalProperties": false,
@@ -32385,10 +32505,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "main-area"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "main-area",
+                  "collected"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -32532,10 +32658,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "top-details"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "top-details",
+                  "collected"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -32717,6 +32849,21 @@
               "maximum": 1000,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "collected"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -43384,11 +43531,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "floor-split"
+                  "floor-split",
+                  "collected"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
@@ -43538,11 +43686,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "points"
+                  "points",
+                  "collected"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }

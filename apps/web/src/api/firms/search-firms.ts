@@ -1,7 +1,11 @@
 /**
  * @module 책임: 업체 찾기(`searchFirms`) 한 쪽을 계약 경로로 읽고, 오늘 검색 횟수를 다 쓴 429와 사라진 커서의 400을 예외가 아닌 결과 값으로 돌려준다(#1005).
  */
-import { firmV1Operations, type FirmSearchV1Response } from '@eatbid/contracts/api/v1/firms';
+import {
+  firmV1Operations,
+  type FirmSearchQuery,
+  type FirmSearchV1Response
+} from '@eatbid/contracts/api/v1/firms';
 
 import type { ContractRequest } from '../_transport/request-contract';
 
@@ -15,8 +19,8 @@ export async function searchFirmsWith(
   input: {
     readonly q: string;
     readonly cursor?: string;
-    /** 줄마다 주로 낸 지역을 함께 받는다(opt-in, #1110). */
-    readonly include?: 'main-area';
+    /** 줄마다 주로 낸 지역(#1110)과 숫자가 담은 결과 수집의 범위(#1359)를 함께 받는다(opt-in). */
+    readonly include?: FirmSearchQuery['include'];
     readonly signal?: AbortSignal;
   }
 ): Promise<FirmSearchRead> {

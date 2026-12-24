@@ -1,6 +1,6 @@
 /**
- * @module 책임: 회차 요약 build와 그 뒤 수집을 함께 읽는 검사의 PostgreSQL 자료다(ADR 0139). 수집 회차 하나를 원장(run, publication, publication_record)과
- * core 개정본까지 심고, 회차 요약 build는 dataplane 빌더의 SQL 사본(`org-round-summary-fill.sql`)으로 채운다. 이름과 번호는 지어낸 것이다.
+ * @module 책임: mart build와 그 뒤 수집을 함께 읽는 검사의 PostgreSQL 자료다(ADR 0139, 0140). 수집 회차 하나를 원장(run, publication, publication_record)과
+ * core 개정본까지 심고, 회차 요약과 업체 회차의 build는 dataplane 빌더의 SQL 사본(`*-fill.sql`)으로 채운다. 이름과 번호는 지어낸 것이다.
  *
  * 원본 관측 표는 읽지 않으므로 외래 키를 끄고 채우지 않는다. CHECK 제약은 켜져 있다.
  */
@@ -179,37 +179,56 @@ export async function finishPublication(owner: TestSql, publicationId: string, f
     where run_id = (select run_id from ingest.publication where publication_id = ${publicationId})`;
 }
 
-const fillSql = readFileSync(resolve(import.meta.dir, "org-round-summary-fill.sql"), "utf8");
+const fillSqlOf = (file: string) => readFileSync(resolve(import.meta.dir, file), "utf8");
+/** 빌더가 `plausibility.py`에서 받는 값이다. */
+const PLAUSIBILITY = { gap_days: 45, comparable_min: 0.5, comparable_max: 2 } as const;
 
-/** 빌더의 SQL로 회차 요약 build를 채우고 활성으로 바꾼다. `readAt`은 build가 core를 읽은 시각이다. build 번호를 돌려준다. */
-export async function buildRoundSummary(
-  owner: TestSql,
-  input: { readonly readAt: string; readonly activatedAt: string; readonly regionScheme?: string },
-): Promise<bigint> {
-  const regionScheme = input.regionScheme ?? EAT_REGION_SCHEME;
+export interface MartBuildTimes {
+  /** build가 core를 읽은 시각이다. */
+  readonly readAt: string;
+  readonly activatedAt: string;
+}
+
+/** 빌더의 SQL로 build 하나를 채우고 활성으로 바꾼다. build 번호를 돌려준다. */
+async function buildMart(owner: TestSql, input: MartBuildTimes & {
+  readonly martName: "org_round_summary" | "firm_round_entry";
+  readonly regionScheme: string;
+  readonly fillSql: string;
+  readonly parameters: Readonly<Record<string, string | number>>;
+}): Promise<bigint> {
+  const { martName, regionScheme, readAt, activatedAt } = input;
   const [build] = await owner<{ build_id: string }[]>`
     insert into mart.build (mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at, fill_started_at)
-    values ('org_round_summary', ${SOURCE_RELEASE_ID}, ${`t-${input.readAt}`.slice(0, 32)}, ${"b".repeat(40)}, ${regionScheme}, 'building',
-      ${input.readAt}, ${input.readAt}::timestamptz - interval '2 minutes', ${input.readAt})
+    values (${martName}, ${SOURCE_RELEASE_ID}, ${`t-${readAt}`.slice(0, 32)}, ${"b".repeat(40)}, ${regionScheme}, 'building',
+      ${readAt}, ${readAt}::timestamptz - interval '2 minutes', ${readAt})
     returning build_id::text`;
   if (build === undefined) throw new Error("build를 만들지 못했다");
-  const parameters: Readonly<Record<string, string | number | bigint | null>> = {
-    build_id: BigInt(build.build_id),
-    as_of: input.readAt,
-    gap_days: 45,
-    quarantine_reason: "opening-gap-over-45-days",
-    comparable_min: 0.5,
-    comparable_max: 2,
-    region_scheme: regionScheme,
-    visible_at: input.activatedAt,
-  };
-  await owner.unsafe(fillSql.replace(/%\((\w+)\)s/g, (_, name: string) => {
+  const parameters: Readonly<Record<string, string | number | bigint>> = { build_id: BigInt(build.build_id), as_of: readAt, ...PLAUSIBILITY, ...input.parameters };
+  await owner.unsafe(input.fillSql.replace(/%\((\w+)\)s/g, (_, name: string) => {
     const value = parameters[name];
     if (value === undefined) throw new Error(`빌더 SQL의 새 매개변수다: ${name}`);
     return literal(value);
   }));
-  await owner`update mart.build set status = 'superseded', superseded_at = ${input.activatedAt} where mart_name = 'org_round_summary' and status = 'active'`;
-  await owner`update mart.build set status = 'active', computed_at = ${input.activatedAt}, activated_at = ${input.activatedAt}, row_count = 1
+  await owner`update mart.build set status = 'superseded', superseded_at = ${activatedAt} where mart_name = ${martName} and status = 'active'`;
+  await owner`update mart.build set status = 'active', computed_at = ${activatedAt}, activated_at = ${activatedAt}, row_count = 1
     where build_id = ${build.build_id}::bigint`;
   return BigInt(build.build_id);
+}
+
+const roundSummaryFillSql = fillSqlOf("org-round-summary-fill.sql");
+const firmRoundFillSql = fillSqlOf("firm-round-entry-fill.sql");
+
+export function buildRoundSummary(owner: TestSql, input: MartBuildTimes & { readonly regionScheme?: string }): Promise<bigint> {
+  const regionScheme = input.regionScheme ?? EAT_REGION_SCHEME;
+  return buildMart(owner, {
+    ...input,
+    martName: "org_round_summary",
+    regionScheme,
+    fillSql: roundSummaryFillSql,
+    parameters: { quarantine_reason: "opening-gap-over-45-days", region_scheme: regionScheme, visible_at: input.activatedAt },
+  });
+}
+
+export function buildFirmRounds(owner: TestSql, input: MartBuildTimes): Promise<bigint> {
+  return buildMart(owner, { ...input, martName: "firm_round_entry", regionScheme: EAT_REGION_SCHEME, fillSql: firmRoundFillSql, parameters: {} });
 }

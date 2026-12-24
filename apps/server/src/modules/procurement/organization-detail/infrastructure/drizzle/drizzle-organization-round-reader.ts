@@ -1,16 +1,21 @@
 /**
- * @module 책임: 학교의 지난 회차 port를 활성 회차 요약의 (build, 기관) 범위에서 출발하는 장부 회차 조각(`ledgerRoundsCte`) SQL 하나와, 최근 회차의
- * 명단 투찰률 SQL 하나로 구현한다(#1245).
+ * @module 책임: 학교의 지난 회차 port를 회차 요약(활성 build와 그 뒤에 수집한 공고, ADR 0139)의 기관 범위에서 출발하는 장부 회차 조각(`ledgerRoundsCte`) SQL
+ * 하나와, 최근 회차의 명단 투찰률 SQL 하나로 구현한다(#1245, ADR 0140).
  *
  * 회차의 결과·하한·낙찰 업체는 장부와 같은 조각이 센다 — 같은 공고가 학교 화면과 결과 화면에서 다른 결과가 되지 않는다(ADR 0106 결정 5). 학교
  * 하나의 24달은 수십 회차라 회차마다 명단을 한 번 훑는 장부 조각을 그대로 쓴다.
+ *
+ * 회차의 품목은 build에만 있다. 입찰 중에 한 번이라도 build에 든 공고는 그때 적은 품목이 있고, build 뒤에 처음 본 공고는 다음 build까지 품목 모름이다.
  */
 import { AUCTION_ITEM_ATOMS, CODE_SCHEME_NAMES, type AuctionItemAtom } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
+import { roundSummaryRelation } from "../../../../../platform/database/round-summary/round-summary-relation";
+import type { RoundSummarySource } from "../../../../../platform/database/round-summary/round-summary-basis";
+import { readRoundSummarySource } from "../../../../../platform/database/round-summary/round-summary-source";
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../platform/database/sql-values";
 import { itemPredicate } from "../../../infrastructure/drizzle/analysis-time-series-query";
-import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
+import type { AuctionReadDatabase, AuctionSnapshotDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import {
   latestSoloBidLateral,
   ledgerRoundsCte,
@@ -18,7 +23,7 @@ import {
   usableRate,
   type FactRow,
 } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
+import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import { bigintValue, observedBidRateValue } from "../../../infrastructure/drizzle/postgres-row-values";
 import type {
   OrganizationRoundBidRecord,
@@ -39,7 +44,9 @@ type RoundRow = Omit<FactRow, "supplier_party_id"> & Readonly<{
 
 type BidRow = Readonly<{ auction_revision_id: string | bigint; opened_at_text: string; supplier_party_id: string | bigint; bid_rate: string }>;
 
-export function organizationRoundsQuery(query: OrganizationRoundsQuery): SQL {
+/** 활성 build가 없으면 `source`가 null이고 줄이 없다. */
+export function organizationRoundsQuery(query: OrganizationRoundsQuery, source: RoundSummarySource | null): SQL {
+  const itemBuildId = sql`${source?.buildId ?? null}::bigint`;
   const floor = query.floorRate === null ? sql`` : sql`and by_organization.floor_rate = ${query.floorRate}::numeric`;
   return sql`
     with item_atom as (
@@ -50,9 +57,8 @@ export function organizationRoundsQuery(query: OrganizationRoundsQuery): SQL {
     ),
     ${ledgerRoundsCte(
       sql`(
-        select * from mart.org_round_summary by_organization
-         where by_organization.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-           and by_organization.organization_id = ${query.organizationId}::bigint
+        select * from ${roundSummaryRelation(source).rows} by_organization
+         where by_organization.organization_id = ${query.organizationId}::bigint
            ${floor}
       ) summary`,
       query,
@@ -65,7 +71,7 @@ export function organizationRoundsQuery(query: OrganizationRoundsQuery): SQL {
              coalesce(array_agg(item_atom.code) filter (where item_atom.code is not null), '{}'::text[]) as items
         from rounds
         left join mart.org_round_summary_item bridge
-          on bridge.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
+          on bridge.build_id = ${itemBuildId}
          and bridge.auction_attempt_id = rounds.auction_attempt_id
         left join item_atom on item_atom.code_value_id = bridge.item_code_value_id
        group by rounds.auction_attempt_id
@@ -75,9 +81,7 @@ export function organizationRoundsQuery(query: OrganizationRoundsQuery): SQL {
       select rounds.*, round_items.items
         from rounds
         join round_items on round_items.auction_attempt_id = rounds.auction_attempt_id
-        join mart.org_round_summary summary
-          on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-         and summary.auction_attempt_id = rounds.auction_attempt_id
+        cross join lateral (select ${itemBuildId} as build_id, rounds.auction_attempt_id) summary
        where true ${itemPredicate(query.itemFilter) ?? sql``}
     ),
     totals as (
@@ -129,47 +133,54 @@ function rowsOf<Row>(result: unknown): Row[] {
   return Array.isArray(result) ? result as Row[] : [];
 }
 
-export class DrizzleOrganizationRoundReader implements OrganizationRoundReader {
-  constructor(private readonly database: AuctionReadDatabase) {}
-
-  async readRounds(query: OrganizationRoundsQuery): Promise<OrganizationRoundsRead | null> {
-    const exists = rowsOf<{ found: boolean }>(await this.database.execute(sql`
-      select exists(select 1 from core.organization where organization_id = ${query.organizationId}::bigint) as found`));
-    if (exists[0]?.found !== true) return null;
-    const lineage = await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY);
-    const rows = rowsOf<RoundRow>(await this.database.execute(organizationRoundsQuery(query)));
-    const totals = rows[0];
-    const pageRows = rows.filter((row) => row.auction_attempt_id !== null);
-    const pointRounds = pageRows.slice(0, query.pointsLimit).flatMap((row) =>
-      row.auction_revision_id === null || row.opened_at_text === null ? [] : [{ revisionId: bigintValue(row.auction_revision_id), openedAt: row.opened_at_text }]);
-    const bids = pointRounds.length === 0 ? new Map<string, OrganizationRoundBidRecord[]>() : await this.bids(pointRounds);
-    const rounds = pageRows.map((row, index): OrganizationRoundRead => {
-      const read = {
-        fact: roundFactOf(row, true),
-        items: (row.items ?? []).filter(isAtom).sort((left, right) => atomOrder(left) - atomOrder(right)),
-      };
-      if (index >= query.pointsLimit || row.auction_revision_id === null) return read;
-      return { ...read, bids: bids.get(`${bigintValue(row.auction_revision_id)}@${row.opened_at_text}`) ?? [] };
-    });
-    const itemCounts = new Map<AuctionItemAtom, number>(AUCTION_ITEM_ATOMS.map((atom) => [atom, 0]));
-    for (const entry of totals?.item_counts ?? []) if (isAtom(entry.item)) itemCounts.set(entry.item, entry.count);
-    return {
-      rounds,
-      sampleCount: totals?.sample_count ?? 0,
-      itemCounts,
-      itemUnobserved: totals?.item_unobserved ?? 0,
-      lineage,
+async function roundsIn(snapshot: AuctionReadDatabase, query: OrganizationRoundsQuery): Promise<OrganizationRoundsRead | null> {
+  const exists = rowsOf<{ found: boolean }>(await snapshot.execute(sql`
+    select exists(select 1 from core.organization where organization_id = ${query.organizationId}::bigint) as found`));
+  if (exists[0]?.found !== true) return null;
+  const lineage = await readActiveMartBuildLineage(snapshot, ORG_ROUND_SUMMARY);
+  const source = await readRoundSummarySource(snapshot);
+  const rows = rowsOf<RoundRow>(await snapshot.execute(organizationRoundsQuery(query, source)));
+  const totals = rows[0];
+  const pageRows = rows.filter((row) => row.auction_attempt_id !== null);
+  const pointRounds = pageRows.slice(0, query.pointsLimit).flatMap((row) =>
+    row.auction_revision_id === null || row.opened_at_text === null ? [] : [{ revisionId: bigintValue(row.auction_revision_id), openedAt: row.opened_at_text }]);
+  const bids = pointRounds.length === 0 ? new Map<string, OrganizationRoundBidRecord[]>() : await bidsOf(snapshot, pointRounds);
+  const rounds = pageRows.map((row, index): OrganizationRoundRead => {
+    const read = {
+      fact: roundFactOf(row, true),
+      items: (row.items ?? []).filter(isAtom).sort((left, right) => atomOrder(left) - atomOrder(right)),
     };
-  }
+    if (index >= query.pointsLimit || row.auction_revision_id === null) return read;
+    return { ...read, bids: bids.get(`${bigintValue(row.auction_revision_id)}@${row.opened_at_text}`) ?? [] };
+  });
+  const itemCounts = new Map<AuctionItemAtom, number>(AUCTION_ITEM_ATOMS.map((atom) => [atom, 0]));
+  for (const entry of totals?.item_counts ?? []) if (isAtom(entry.item)) itemCounts.set(entry.item, entry.count);
+  return {
+    rounds,
+    sampleCount: totals?.sample_count ?? 0,
+    itemCounts,
+    itemUnobserved: totals?.item_unobserved ?? 0,
+    lineage,
+    basis: source,
+  };
+}
 
-  private async bids(rounds: readonly { readonly revisionId: bigint; readonly openedAt: string }[]): Promise<Map<string, OrganizationRoundBidRecord[]>> {
-    const byRound = new Map<string, OrganizationRoundBidRecord[]>();
-    for (const row of rowsOf<BidRow>(await this.database.execute(organizationRoundBidsQuery(rounds)))) {
-      const rate = observedBidRateValue(row.bid_rate);
-      if (rate === null) continue;
-      const key = `${bigintValue(row.auction_revision_id)}@${row.opened_at_text}`;
-      byRound.set(key, [...byRound.get(key) ?? [], { supplierPartyId: bigintValue(row.supplier_party_id), bidRate: rate }]);
-    }
-    return byRound;
+async function bidsOf(snapshot: AuctionReadDatabase, rounds: readonly { readonly revisionId: bigint; readonly openedAt: string }[]): Promise<Map<string, OrganizationRoundBidRecord[]>> {
+  const byRound = new Map<string, OrganizationRoundBidRecord[]>();
+  for (const row of rowsOf<BidRow>(await snapshot.execute(organizationRoundBidsQuery(rounds)))) {
+    const rate = observedBidRateValue(row.bid_rate);
+    if (rate === null) continue;
+    const key = `${bigintValue(row.auction_revision_id)}@${row.opened_at_text}`;
+    byRound.set(key, [...byRound.get(key) ?? [], { supplierPartyId: bigintValue(row.supplier_party_id), bidRate: rate }]);
+  }
+  return byRound;
+}
+
+export class DrizzleOrganizationRoundReader implements OrganizationRoundReader {
+  constructor(private readonly database: AuctionSnapshotDatabase) {}
+
+  /** 계보, 회차, 점을 한 스냅샷에서 읽는다. 문장 사이에 build가 바뀌면 적힌 계보와 회차가 다른 build에서 나온다. */
+  async readRounds(query: OrganizationRoundsQuery): Promise<OrganizationRoundsRead | null> {
+    return this.database.transaction((snapshot) => roundsIn(snapshot, query), { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 }

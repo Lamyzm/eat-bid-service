@@ -19,6 +19,7 @@ import type {
 import { attemptFirm, FirmCursorStale, FirmNotFound, FirmQueryInvalid, type FirmFailure, type FirmPassCheck, type Gated } from "./firm-failures";
 import { ledgerOpenedRange, organizationLedgerWindow } from "./get-auction-ledger";
 import type { MartBuildLineage } from "./mart-build-lineage";
+import type { FirmRounds } from "../shared/firm-round/application/firm-round-source";
 
 /** 업체 상세가 다루는 기간이다. 업체 회차 mart가 담는 24달 안이다. */
 export type FirmPeriod = "12m" | "24m";
@@ -50,7 +51,7 @@ export interface FirmProfileRecord extends FirmWindowRecord {
   readonly bundles: readonly FirmBundleRecord[];
   readonly facts: FirmProfileFacts;
   readonly itemsObservedFrom: KstMonth;
-  readonly lineage: MartBuildLineage | null;
+  readonly rounds: FirmRounds | null;
   readonly mainAreaLineage: MartBuildLineage | null;
 }
 
@@ -59,7 +60,7 @@ export interface FirmBidsRecord extends FirmWindowRecord {
   readonly rows: readonly FirmBidRecord[];
   readonly totalCount: number;
   readonly nextCursor: bigint | null;
-  readonly lineage: MartBuildLineage | null;
+  readonly rounds: FirmRounds | null;
 }
 
 
@@ -130,7 +131,7 @@ export class GetFirmDetail {
       const asOf = this.clock.now();
       const head = await this.reader.readHead(input.supplierPartyId);
       if (head === null) throw new FirmNotFound(input.supplierPartyId);
-      const lineage = await this.reader.readLineage();
+      const rounds = await this.reader.readRounds();
       const mainAreaLineage = await this.reader.readMainAreaLineage();
       const awardMethod = await this.awardMethodOf(input.scope.awardMethodId);
 
@@ -138,8 +139,8 @@ export class GetFirmDetail {
       let { window, range } = firmWindowOf(period, asOf);
       let bundles: readonly FirmBundleRecord[] = [];
       let widened = false;
-      if (lineage !== null) {
-        const base = { buildId: lineage.buildId, supplierPartyId: input.supplierPartyId, limit: BUNDLE_LIMIT };
+      if (rounds !== null) {
+        const base = { rounds: rounds.source, supplierPartyId: input.supplierPartyId, limit: BUNDLE_LIMIT };
         bundles = await this.reader.readBundles({ ...base, range });
         // 기간을 보내지 않았는데 12달에 넣은 공고가 없으면 2년으로 연다(06 §6.3).
         if (input.scope.period === null && bundles.length === 0) {
@@ -157,8 +158,8 @@ export class GetFirmDetail {
       const axes = explicit
         ? { awardMethod, floorRate: input.scope.floorRate }
         : input.mostEnteredByDefault ? mostEnteredAxes(bundles) : { awardMethod: null, floorRate: null };
-      const facts = lineage === null ? EMPTY_FACTS : await this.reader.readProfileFacts({
-        buildId: lineage.buildId,
+      const facts = rounds === null ? EMPTY_FACTS : await this.reader.readProfileFacts({
+        rounds: rounds.source,
         supplierPartyId: input.supplierPartyId,
         range,
         awardMethodId: axes.awardMethod?.codeValueId ?? null,
@@ -166,11 +167,11 @@ export class GetFirmDetail {
         itemsFrom: kstMonthStart(kstMonth(firmItemsObservedFromMonth)),
         topLimit: TOP_LIMIT,
       });
-      const headFacts = lineage === null
+      const headFacts = rounds === null
         ? { previousNames: [], lastBidAt: null }
-        : await this.reader.readHeadFacts({ buildId: lineage.buildId, supplierPartyId: input.supplierPartyId });
-      const mainArea = lineage === null || mainAreaLineage === null ? null : (await this.reader.readMainAreas({
-        firmBuildId: lineage.buildId,
+        : await this.reader.readHeadFacts({ rounds: rounds.source, supplierPartyId: input.supplierPartyId });
+      const mainArea = rounds === null || mainAreaLineage === null ? null : (await this.reader.readMainAreas({
+        firmBuildId: rounds.source.buildId,
         areaBuildId: mainAreaLineage.buildId,
         supplierPartyIds: [input.supplierPartyId],
         range,
@@ -193,7 +194,7 @@ export class GetFirmDetail {
           bundles,
           facts: { ...facts, months: fillFirmMonths(window, facts.months) },
           itemsObservedFrom: kstMonth(firmItemsObservedFromMonth),
-          lineage,
+          rounds,
           mainAreaLineage,
         },
       };
@@ -216,13 +217,13 @@ export class GetFirmDetail {
       const head = await this.reader.readHead(input.supplierPartyId);
       if (head === null) throw new FirmNotFound(input.supplierPartyId);
       const awardMethod = await this.awardMethodOf(input.scope.awardMethodId);
-      const lineage = await this.reader.readLineage();
-      if (input.cursor !== null && lineage?.buildId !== input.cursor.buildId) throw new FirmCursorStale();
+      const rounds = await this.reader.readRounds();
+      if (input.cursor !== null && rounds?.source.buildId !== input.cursor.buildId) throw new FirmCursorStale();
       const { window, range } = firmWindowOf(input.scope.period, asOf);
       const scope: FirmScopeRecord = { period: input.scope.period, awardMethod, floorRate: input.scope.floorRate, widened: false };
-      if (lineage === null) return { kind: "ready", value: { asOf, window, scope, rows: [], totalCount: 0, nextCursor: null, lineage } };
+      if (rounds === null) return { kind: "ready", value: { asOf, window, scope, rows: [], totalCount: 0, nextCursor: null, rounds } };
       const read = await this.reader.readBids({
-        buildId: lineage.buildId,
+        rounds: rounds.source,
         supplierPartyId: input.supplierPartyId,
         range,
         awardMethodId: input.scope.awardMethodId,
@@ -236,7 +237,7 @@ export class GetFirmDetail {
       if (read.kind === "cursor-missing") throw new FirmQueryInvalid("cursor-missing");
       const rows = read.rows.slice(0, input.limit);
       const nextCursor = read.rows.length > input.limit ? rows.at(-1)?.auctionAttemptId ?? null : null;
-      return { kind: "ready", value: { asOf, window, scope, rows, totalCount: read.totalCount, nextCursor, lineage } };
+      return { kind: "ready", value: { asOf, window, scope, rows, totalCount: read.totalCount, nextCursor, rounds } };
     });
   }
 

@@ -5,7 +5,7 @@
  * 조회를 주입받는 까닭은 RSC의 서버 요청과 시험이 같은 조립을 지나게 하려는 것이다. 두 글자 아래는 서버를 부르지 않는다 — 계약이 400으로
  * 거절하고, 하루 검색 횟수도 쓰지 않아야 한다.
  */
-import { firmSearchTextSchema } from '@eatbid/contracts/api/v1/firms';
+import { firmSearchTextSchema, type FirmSearchQuery } from '@eatbid/contracts/api/v1/firms';
 
 import type { FirmSearchRead } from '@/api/firms/server';
 
@@ -24,9 +24,15 @@ export interface Dependencies {
   readonly search: (input: {
     readonly q: string;
     readonly cursor?: string;
-    readonly include: 'main-area';
+    readonly include: FirmSearchQuery['include'];
   }) => Promise<FirmSearchRead>;
 }
+
+/**
+ * 표의 `주로 낸 지역` 칸과 지역 조건이 `main-area`를 읽는다(시안 core9 firm-search). 이름 같은 업체를 가를 유일한 칸이다. `collected`는 숫자가 어느 수집까지
+ * 담았는지이고 결과 위의 기준 시각이 읽는다(#1359).
+ */
+const INCLUDE: FirmSearchQuery['include'] = ['main-area', 'collected'];
 
 /** 커서는 앞 쪽 마지막 업체의 숫자 id다(ADR 0018). 꼴이 틀리면 첫 쪽으로 읽는다 — 손으로 고친 주소가 400 화면이 되지 않게 한다. */
 const CURSOR = /^[1-9]\d{0,18}$/;
@@ -41,14 +47,16 @@ export async function loadFirmSearch(dependencies: Dependencies): Promise<FirmSe
   const parsed = firmSearchTextSchema.safeParse(q);
   if (!parsed.success) return { kind: 'short', q };
   const cursor = single(dependencies.cursor);
-  // 표의 `주로 낸 지역` 칸과 지역 조건이 이 값을 읽는다(시안 core9 firm-search). 이름 같은 업체를 가를 유일한 칸이다.
-  const include = 'main-area' as const;
   const first = await dependencies.search(
-    CURSOR.test(cursor) ? { q: parsed.data, cursor, include } : { q: parsed.data, include }
+    CURSOR.test(cursor)
+      ? { q: parsed.data, cursor, include: INCLUDE }
+      : { q: parsed.data, include: INCLUDE }
   );
   // 사라진 커서는 첫 쪽으로 다시 읽는다. 다음 쪽이 오류 화면이 되지 않게 한다.
   const read =
-    first.kind === 'stale-cursor' ? await dependencies.search({ q: parsed.data, include }) : first;
+    first.kind === 'stale-cursor'
+      ? await dependencies.search({ q: parsed.data, include: INCLUDE })
+      : first;
   if (read.kind === 'stale-cursor') throw new Error('커서 없는 업체 찾기가 사라진 커서를 냈다');
   if (read.kind === 'limit') return { kind: 'limit', q };
   if (read.response.state === 'no-pass') return { kind: 'no-pass', q };

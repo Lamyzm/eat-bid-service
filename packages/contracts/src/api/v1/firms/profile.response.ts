@@ -11,7 +11,7 @@ import { instantTextSchema } from "../../../atoms/instant";
 import { auctionOrganizationSchema } from "../../../resources/procurement/organization";
 import { codeReferenceSchema } from "../../../values/code-reference";
 import { eligibilityAreaSchema } from "../../../values/eligibility-area";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { collectedResultsSchema, martBuildLineageSchema } from "../../../values/mart-lineage";
 import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
 import { firmPeriodSchema } from "./scope";
 
@@ -186,6 +186,8 @@ export const firmProfileReadySchema = z.strictObject({
     window: z.strictObject({ fromMonth: kstMonthTextSchema, throughMonth: kstMonthTextSchema }),
     lineage: martBuildLineageSchema,
     mainAreaLineage: martBuildLineageSchema,
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0140). */
+    collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "FirmProfileReady" });
 

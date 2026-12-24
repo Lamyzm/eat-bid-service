@@ -24,7 +24,7 @@ function 읽기(ranges: OrganizationOpenedRange[], present = true): Organization
     },
     readBidders: async ({ range }) => {
       ranges.push(range);
-      return present ? { lineage: null, bidders: [], bidderCount: 0, auctionCount: 0 } : null;
+      return present ? { rounds: null, bidders: [], bidderCount: 0, auctionCount: 0 } : null;
     },
   };
 }

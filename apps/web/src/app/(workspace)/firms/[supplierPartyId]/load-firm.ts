@@ -52,8 +52,11 @@ export interface Dependencies {
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
 }
 
-/** 오른쪽 열의 학교 마지막 날·가져간 업체 낙찰 값을 서버가 같은 범위 전체에서 세어 싣게 한다(#1118). */
-const TOP_DETAILS = 'top-details';
+/**
+ * 오른쪽 열의 학교 마지막 날·가져간 업체 낙찰 값을 서버가 같은 범위 전체에서 세어 싣게 하고(#1118), 숫자가 어느 수집까지 담았는지를 함께 받아 요약의 기준
+ * 시각으로 쓴다(#1359).
+ */
+const INCLUDE: FirmProfileQuery['include'] = ['top-details', 'collected'];
 
 /** 주소의 업체 id는 선행 0 없는 양의 10진 정수다(ADR 0018). 그 밖은 없는 업체다. */
 const SUPPLIER_PARTY_ID = /^[1-9]\d{0,18}$/;
@@ -101,7 +104,7 @@ export async function loadFirm(dependencies: Dependencies): Promise<FirmView> {
   const [asked, mine] = await Promise.all([
     dependencies.readProfile({
       supplierPartyId,
-      query: { ...scopeQuery(dependencies.search), include: TOP_DETAILS }
+      query: { ...scopeQuery(dependencies.search), include: INCLUDE }
     }),
     myFirms(dependencies.readBusinesses)
   ]);
@@ -110,7 +113,7 @@ export async function loadFirm(dependencies: Dependencies): Promise<FirmView> {
     asked.kind === 'invalid-scope'
       ? await dependencies.readProfile({
           supplierPartyId,
-          query: { bundle: 'most-entered', include: TOP_DETAILS }
+          query: { bundle: 'most-entered', include: INCLUDE }
         })
       : asked;
   if (profile.kind === 'invalid-scope') throw new Error('기본 범위 업체 상세를 서버가 거절했다');

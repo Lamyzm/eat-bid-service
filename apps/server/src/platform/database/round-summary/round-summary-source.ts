@@ -80,6 +80,16 @@ export function resultsThrough(): SQL {
   )`;
 }
 
+/** 위 시각의 글자다. 서버가 `Temporal.Instant`로 옮긴다. */
+export function resultsThroughText(): SQL {
+  return sql`to_char(${resultsThrough()} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+}
+
+/** build가 core를 읽은 시각의 글자다. `publishedAfterBuildCte`에 그대로 넘긴다. */
+export function buildReadAt(build: SQL): SQL {
+  return sql`to_char(coalesce(${build}.fill_started_at, ${build}.started_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+}
+
 /**
  * 지역 대응을 여기서 한 번 읽어 상수로 넘긴다. 회차를 읽는 문장 안에서 찾으면 공고마다, 지역 칸마다 대응표 전체를 다시 훑는다. 대응은 수백 쌍이다.
  * 규칙은 빌더의 `region_axis.py`와 같다.
@@ -87,7 +97,7 @@ export function resultsThrough(): SQL {
 function activeBuildQuery(): SQL {
   return sql`
     select build.build_id::text as build_id,
-           to_char(coalesce(build.fill_started_at, build.started_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as read_at,
+           ${buildReadAt(sql`build`)} as read_at,
            scheme.code_scheme_id::text as region_scheme_id, translation.region_from, translation.region_to
       from mart.build build
       left join lateral (
@@ -110,15 +120,12 @@ function activeBuildQuery(): SQL {
 }
 
 /**
- * build가 core를 읽은 시각을 상수로 받는다. build 조회와 한 문장으로 묶으면 planner가 이 시각을 모른 채 전체 회차의 셋 가운데 하나를 읽는다고 셈한다.
- *
- * 발행 하나에서 구성원, 구성원 하나에서 개정본으로 색인을 따라간다. `offset 0`은 planner가 이 순서를 바꾸지 못하게 한다. 발행 수를 크게 잡으면
- * 개정본 표 전체(운영 수백만 행)를 읽는 hash join을 고른다.
+ * build가 core를 읽은 뒤 발행을 끝낸 정기 수집이다. 시각은 상수로 받는다. build 조회와 한 문장으로 묶으면 planner가 이 시각을 모른 채 전체 회차의 셋
+ * 가운데 하나를 읽는다고 셈한다.
  */
-export function collectedAfterBuildQuery(buildReadAt: string): SQL {
-  const readAt = sql`${buildReadAt}::timestamptz`;
-  return sql`
-    with published as materialized (
+export function publishedAfterBuildCte(readAtText: string): SQL {
+  const readAt = sql`${readAtText}::timestamptz`;
+  return sql`published as materialized (
       select publication.publication_id, finished.finished_at as published_at
         from ingest.run run
         join ingest.publication publication on publication.run_id = run.run_id and publication.status = 'published'
@@ -128,25 +135,36 @@ export function collectedAfterBuildQuery(buildReadAt: string): SQL {
        where run.mode in (${modes}) and run.status = 'published'
          and run.ended_at >= ${readAt} - ${PUBLISH_LIMIT.toString()}::interval
          and finished.finished_at >= ${readAt} - ${READ_MARGIN.toString()}::interval
-    ),
-    round as materialized (
-      select revision.auction_attempt_id,
-             min(published.published_at) filter (where revision.roster_submission_count > 0) as result_published_at
-        from published
+    )`;
+}
+
+/**
+ * 위 발행들이 실은 개정본이다. `from ${publishedRevisions}`로 쓴다. 발행 하나에서 구성원, 구성원 하나에서 개정본으로 색인을 따라간다. `offset 0`은
+ * planner가 이 순서를 바꾸지 못하게 한다. 발행 수를 크게 잡으면 개정본 표 전체(운영 수백만 행)를 읽는 hash join을 고른다.
+ */
+export const publishedRevisions = sql`published
         cross join lateral (
           select member.normalized_record_id from ingest.publication_record member
            where member.publication_id = published.publication_id
           offset 0
         ) member
         cross join lateral (
-          select observed.auction_attempt_id, observed.roster_submission_count from core.auction_revision observed
+          select observed.auction_attempt_id, observed.opened_at, observed.roster_submission_count from core.auction_revision observed
            where observed.normalized_record_id = member.normalized_record_id
           offset 0
-        ) revision
+        ) revision`;
+
+export function collectedAfterBuildQuery(readAtText: string): SQL {
+  return sql`
+    with ${publishedAfterBuildCte(readAtText)},
+    round as materialized (
+      select revision.auction_attempt_id,
+             min(published.published_at) filter (where revision.roster_submission_count > 0) as result_published_at
+        from ${publishedRevisions}
        group by revision.auction_attempt_id
     )
     select (select count(*)::int from published) as publications_after_build,
-           to_char(${resultsThrough()} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as results_through,
+           ${resultsThroughText()} as results_through,
            (select array_agg(round.auction_attempt_id order by round.auction_attempt_id)::text from round) as attempt_ids,
            (select array_agg(round.result_published_at order by round.auction_attempt_id)::text from round) as result_published_at`;
 }

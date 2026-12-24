@@ -8,7 +8,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { auctionItemAtomSchema, AUCTION_ITEM_ATOMS } from "../../../values/auction-item";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { collectedResultsSchema, martBuildLineageSchema } from "../../../values/mart-lineage";
 
 /** 한 응답에 싣는 업체 수 상한이다. 큰 학교도 한 해 넣는 업체가 수백 곳 안이다. 넘으면 넣은 횟수 순으로 자르고 `bidderCount`가 전체 수다. */
 export const maxOrganizationBidders = 1_000;
@@ -55,6 +55,8 @@ export const organizationBiddersV1ResponseSchema = z.strictObject({
     items: z.array(auctionItemAtomSchema).max(AUCTION_ITEM_ATOMS.length).optional(),
     itemUnknown: z.enum(["include", "only"]).optional(),
     roundSummaryBuild: martBuildLineageSchema.optional(),
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0140). */
+    collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "OrganizationBiddersV1Response" });
 

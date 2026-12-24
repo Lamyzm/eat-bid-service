@@ -10,8 +10,9 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { auctionOrganizationSchema } from "../../../resources/procurement/organization";
 import { codeReferenceSchema } from "../../../values/code-reference";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { collectedResultsSchema, martBuildLineageSchema } from "../../../values/mart-lineage";
 import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
+import { repeated } from "../../../common/repeated-query";
 import { firmNoPassSchema, firmScopeSchema } from "./profile.response";
 import { firmPeriodSchema, firmScopeQuerySchema } from "./scope";
 
@@ -27,6 +28,8 @@ export const MAX_FIRM_BIDS_LIMIT = 1_000;
 export const FIRM_BID_RESULT_FILTERS = ["all", "awarded"] as const;
 export const firmBidResultFilterSchema = z.enum(FIRM_BID_RESULT_FILTERS).meta({ id: "FirmBidResultFilter" });
 
+export const FIRM_BIDS_INCLUDES = ["collected"] as const;
+
 /**
  * 표·점 그림의 입력이다. 보는 범위는 `getFirmProfile` 응답 `scope`의 값을 그대로 보낸다 — 기본 묶음을 여기서 다시 고르지 않는다(보내지 않은
  * 축은 거르지 않는다). 기간을 보내지 않으면 12달이다.
@@ -41,6 +44,7 @@ export const firmBidsQuerySchema = firmScopeQuerySchema.safeExtend({
   cursor: positiveBigintTextSchema.optional(),
   build: positiveBigintTextSchema.optional(),
   limit: z.coerce.number().int().min(1).max(MAX_FIRM_BIDS_LIMIT).default(DEFAULT_FIRM_BIDS_LIMIT),
+  include: repeated(z.enum(FIRM_BIDS_INCLUDES), FIRM_BIDS_INCLUDES.length).optional(),
 }).meta({ id: "FirmBidsQuery" });
 
 export type FirmBidsQuery = z.output<typeof firmBidsQuerySchema>;
@@ -88,6 +92,8 @@ export const firmBidsReadySchema = z.strictObject({
     asOf: instantTextSchema,
     window: z.strictObject({ fromMonth: kstMonthTextSchema, throughMonth: kstMonthTextSchema }),
     lineage: martBuildLineageSchema,
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0140). */
+    collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "FirmBidsReady" });
 

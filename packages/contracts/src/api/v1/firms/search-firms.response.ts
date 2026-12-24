@@ -7,9 +7,10 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { kstDateTextSchema } from "../../../atoms/calendar";
+import { repeated } from "../../../common/repeated-query";
 import { auctionOrganizationSchema } from "../../../resources/procurement/organization";
 import { eligibilityAreaSchema } from "../../../values/eligibility-area";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { collectedResultsSchema, martBuildLineageSchema } from "../../../values/mart-lineage";
 import { firmNoPassSchema } from "./profile.response";
 import { firmSearchTextSchema } from "./scope";
 
@@ -22,16 +23,19 @@ export const FIRM_SEARCH_PAGE_SIZE = 100;
  */
 export const FIRM_SEARCH_DAILY_LIMIT = 100;
 
+export const FIRM_SEARCH_INCLUDES = ["main-area", "collected"] as const;
+
 /**
  * 검색 입력이다. `cursor`는 앞 쪽 `nextCursor`(마지막 줄의 업체 id)다. 그 업체가 결과에서 사라졌으면 400이다.
  *
  * `include=main-area`면 줄마다 주로 낸 지역(`mainArea`)과 그 근거(`meta.mainAreaLineage`)를 싣는다. 덧붙임을 요청한 쪽만 받게 하는 까닭은
- * 응답 schema가 strict라 key를 그냥 더하면 그 key를 모르는 옛 web이 응답을 계약 위반으로 읽기 때문이다(#1110).
+ * 응답 schema가 strict라 key를 그냥 더하면 그 key를 모르는 옛 web이 응답을 계약 위반으로 읽기 때문이다(#1110). `include=collected`면 숫자가
+ * 담은 결과 수집의 범위(`meta.collected`, ADR 0140)를 싣는다.
  */
 export const firmSearchQuerySchema = z.strictObject({
   q: firmSearchTextSchema,
   cursor: positiveBigintTextSchema.optional(),
-  include: z.literal("main-area").optional(),
+  include: repeated(z.enum(FIRM_SEARCH_INCLUDES), FIRM_SEARCH_INCLUDES.length).optional(),
 }).meta({ id: "FirmSearchQuery" });
 
 export type FirmSearchQuery = z.output<typeof firmSearchQuerySchema>;
@@ -76,6 +80,8 @@ export const firmSearchReadySchema = z.strictObject({
     lineage: martBuildLineageSchema,
     /** `include=main-area`로 부를 때만 싣는 주로 낸 지역의 참가제한지역 회차 mart build 계보다. */
     mainAreaLineage: martBuildLineageSchema.optional(),
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0140). */
+    collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "FirmSearchReady" });
 

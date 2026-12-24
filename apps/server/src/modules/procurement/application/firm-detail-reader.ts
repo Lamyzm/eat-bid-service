@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체 상세·업체 찾기의 읽기 port — 업체 머리, 업체 회차 mart 한 build 안의 묶음·요약·넣은 공고 한 쪽, 이름 검색 — 와 그 record,
+ * @module 책임: 업체 상세·업체 찾기의 읽기 port — 업체 머리, 업체 회차의 묶음·요약·넣은 공고 한 쪽, 이름 검색 — 와 그 record,
  * 그리고 검색 하루 횟수를 세는 port를 소유한다(#936, ADR 0099).
  */
 import type { BaseRelativeBidRate, BidRate, Temporal } from "@eatbid/domain";
@@ -7,6 +7,7 @@ import type { BaseRelativeBidRate, BidRate, Temporal } from "@eatbid/domain";
 import type { CodeReferenceRecord } from "./auction-reader";
 import type { KstMonth } from "../domain/kst-month";
 import type { MartBuildLineage } from "./mart-build-lineage";
+import type { FirmRounds, FirmRoundSource } from "../shared/firm-round/application/firm-round-source";
 
 /** 개찰 시각 반열림 창 `[openedFrom, openedBefore)`다. 기관 장부와 같은 식으로 정한다. */
 export interface FirmOpenedRange {
@@ -20,9 +21,9 @@ export interface FirmBundleAxes {
   readonly floorRate: BidRate | null;
 }
 
-/** 한 build·한 업체·한 창·한 묶음의 읽기 범위다. */
+/** 한 업체·한 창·한 묶음의 읽기 범위다. */
 export interface FirmReadScope extends FirmBundleAxes {
-  readonly buildId: bigint;
+  readonly rounds: FirmRoundSource;
   readonly supplierPartyId: bigint;
   readonly range: FirmOpenedRange;
 }
@@ -84,7 +85,7 @@ export interface FirmTopWinnerRecord {
   readonly latestAwardedBidRates: readonly BaseRelativeBidRate[];
 }
 
-/** 업체 머리의 mart 쪽 사실이다. 창과 묶음과 무관하게 build 전체(24달)에서 읽는다. */
+/** 업체 머리의 회차 쪽 사실이다. 창과 묶음과 무관하게 회차가 남은 24달 전체에서 읽는다. */
 export interface FirmHeadFacts {
   readonly previousNames: readonly { readonly name: string; readonly lastSeenAt: Temporal.Instant }[];
   readonly lastBidAt: Temporal.Instant | null;
@@ -136,8 +137,8 @@ export interface FirmSearchInput {
   /** 앞 쪽 마지막 줄의 업체 id다. */
   readonly afterSupplierPartyId: bigint | null;
   readonly limit: number;
-  /** 업체 회차 mart 활성 build다. null이면 지난 12달 셈이 0이다. */
-  readonly buildId: bigint | null;
+  /** 업체 회차를 읽을 자리다. 활성 build가 없으면 null이고 지난 12달 셈이 0이다. */
+  readonly rounds: FirmRoundSource | null;
   readonly recentRange: FirmOpenedRange;
   /** 가장 최근 상호를 거슬러 찾는 시작이다. 업체 회차 mart의 24달과 같게 둔다 — 그보다 오래 넣지 않은 업체는 상세가 비어 찾지 않는다. */
   readonly labelSince: Temporal.Instant;
@@ -150,11 +151,11 @@ export type FirmSearchRead =
 export interface FirmDetailReader {
   /** 업체가 없으면 null이다. 이름은 가장 최근 명단 줄 상호다. */
   readHead(supplierPartyId: bigint): Promise<{ readonly supplierPartyId: bigint; readonly name: string | null } | null>;
-  /** 업체 회차 mart 활성 build 계보다. 아직 없으면 null이다. */
-  readLineage(): Promise<MartBuildLineage | null>;
+  /** 업체 회차의 활성 build 계보와 그 뒤 수집까지 읽을 자리다. 활성 build가 아직 없으면 null이다. */
+  readRounds(): Promise<FirmRounds | null>;
   /** 주로 낸 지역을 정한 참가제한지역 회차 mart 활성 build 계보다. */
   readMainAreaLineage(): Promise<MartBuildLineage | null>;
-  readHeadFacts(input: { readonly buildId: bigint; readonly supplierPartyId: bigint }): Promise<FirmHeadFacts>;
+  readHeadFacts(input: { readonly rounds: FirmRoundSource; readonly supplierPartyId: bigint }): Promise<FirmHeadFacts>;
   /**
    * 업체마다 주로 낸 지역이다(PDR-0027 결정 2). 창 안 그 업체 공고를 참가제한지역 회차 mart에서 짚어, 시군구를 가려 주는 공고가
    * `minimumAuctions` 이상이고 한 시군구가 `minimumShare` 이상이며 1·2순위가 같지 않을 때만 낸다. 정하지 못한 업체는 결과에 없다.
@@ -169,7 +170,7 @@ export interface FirmDetailReader {
     readonly minimumShare: number;
   }): Promise<ReadonlyMap<bigint, CodeReferenceRecord>>;
   /** 창 안 묶음들이다. 넣은 공고 많은 순이고 `limit`까지다. */
-  readBundles(input: { readonly buildId: bigint; readonly supplierPartyId: bigint; readonly range: FirmOpenedRange; readonly limit: number }): Promise<readonly FirmBundleRecord[]>;
+  readBundles(input: { readonly rounds: FirmRoundSource; readonly supplierPartyId: bigint; readonly range: FirmOpenedRange; readonly limit: number }): Promise<readonly FirmBundleRecord[]>;
   /** 낙찰 방식 코드 참조다. 없는 코드면 null이다. */
   readAwardMethod(codeValueId: bigint): Promise<CodeReferenceRecord | null>;
   readProfileFacts(input: FirmReadScope & { readonly itemsFrom: Temporal.Instant; readonly topLimit: number }): Promise<FirmProfileFacts>;

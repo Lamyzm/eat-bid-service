@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체 상세·업체 찾기 읽기 port를 업체 회차 mart SQL로 구현하고 행·JSON을 application record로 옮긴다(#936).
+ * @module 책임: 업체 상세·업체 찾기 읽기 port를 업체 회차 SQL로 구현하고 행·JSON을 application record로 옮긴다(#936).
  */
 import { sql, type SQL } from "drizzle-orm";
 
@@ -22,12 +22,13 @@ import type {
 } from "../../application/firm-detail-reader";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import { kstMonth } from "../../domain/kst-month";
+import type { FirmRounds, FirmRoundSource } from "../../shared/firm-round/application/firm-round-source";
+import { readFirmRounds } from "../../shared/firm-round/infrastructure/drizzle/firm-round-source-reader";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
 import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
 import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
 import {
   awardMethodReferenceQuery,
-  FIRM_ROUND_ENTRY_MART,
   firmBidsQuery,
   firmBundlesQuery,
   firmHeadFactsQuery,
@@ -152,18 +153,18 @@ export class DrizzleFirmDetailReader implements FirmDetailReader {
     return row === undefined ? null : { supplierPartyId: bigintValue(row.supplier_party_id), name: observedLabel(row.name) };
   }
 
-  readLineage(): Promise<MartBuildLineage | null> {
-    return readActiveMartBuildLineage(this.database, FIRM_ROUND_ENTRY_MART);
+  readRounds(): Promise<FirmRounds | null> {
+    return readFirmRounds(this.database);
   }
 
   readMainAreaLineage(): Promise<MartBuildLineage | null> {
     return readActiveMartBuildLineage(this.database, ELIGIBILITY_ROUND);
   }
 
-  async readHeadFacts(input: { readonly buildId: bigint; readonly supplierPartyId: bigint }): Promise<FirmHeadFacts> {
+  async readHeadFacts(input: { readonly rounds: FirmRoundSource; readonly supplierPartyId: bigint }): Promise<FirmHeadFacts> {
     const [row] = await rowsOf<{ last_bid_at: string | null; names: readonly { name: string; last_seen_at: string }[] | null }>(
       this.database,
-      firmHeadFactsQuery(input.buildId, input.supplierPartyId),
+      firmHeadFactsQuery(input.rounds, input.supplierPartyId),
     );
     return {
       previousNames: (row?.names ?? []).map((name) => ({ name: name.name, lastSeenAt: instantOf(name.last_seen_at) })),
@@ -181,14 +182,14 @@ export class DrizzleFirmDetailReader implements FirmDetailReader {
   }
 
   async readBundles(input: {
-    readonly buildId: bigint;
+    readonly rounds: FirmRoundSource;
     readonly supplierPartyId: bigint;
     readonly range: FirmOpenedRange;
     readonly limit: number;
   }): Promise<readonly FirmBundleRecord[]> {
     const rows = await rowsOf<{ award_method: CodeJson; floor_rate: string | null; auction_count: Count }>(
       this.database,
-      firmBundlesQuery(input.buildId, input.supplierPartyId, input.range, input.limit),
+      firmBundlesQuery(input.rounds, input.supplierPartyId, input.range, input.limit),
     );
     return rows.map((row) => ({ awardMethod: codeOf(row.award_method), floorRate: bidRateValue(row.floor_rate), auctionCount: count(row.auction_count) }));
   }

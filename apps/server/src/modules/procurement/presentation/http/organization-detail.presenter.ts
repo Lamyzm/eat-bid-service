@@ -7,7 +7,7 @@ import {
 } from "@eatbid/contracts";
 import { z } from "zod";
 
-import { bigintText, codeReferenceWire, instantText, martBuildLineageWire } from "../../../../platform/http/wire";
+import { bigintText, codeReferenceWire, collectedResultsWire, instantText, martBuildLineageWire } from "../../../../platform/http/wire";
 import type { OrganizationBiddersRecord, OrganizationProfileRecord } from "../../application/organization-detail";
 import type { MyOrganizationRecord } from "../../application/organization-record";
 
@@ -39,7 +39,10 @@ function itemFilterMeta(filter: OrganizationBiddersRecord["itemFilter"]): Pick<O
   return { items: [...filter.atoms], ...(filter.unknown ? { itemUnknown: "include" as const } : {}) };
 }
 
-export function toOrganizationBiddersResponse(record: OrganizationBiddersRecord): OrganizationBiddersV1Response {
+export function toOrganizationBiddersResponse(
+  record: OrganizationBiddersRecord,
+  options: { readonly includeCollected: boolean },
+): OrganizationBiddersV1Response {
   return {
     bidders: record.bidders.map((bidder) => ({
       supplierPartyId: bigintText(bidder.supplierPartyId),
@@ -53,11 +56,12 @@ export function toOrganizationBiddersResponse(record: OrganizationBiddersRecord)
     meta: {
       asOf: instantText(record.asOf),
       window: record.window,
-      lineage: martBuildLineageWire(record.lineage),
+      lineage: martBuildLineageWire(record.rounds?.lineage ?? null),
       auctionCount: record.auctionCount,
       bidderCount: record.bidderCount,
       ...itemFilterMeta(record.itemFilter),
       ...(record.roundSummaryLineage === undefined ? {} : { roundSummaryBuild: martBuildLineageWire(record.roundSummaryLineage) }),
+      ...(options.includeCollected ? { collected: collectedResultsWire(record.rounds?.source ?? null) } : {}),
     },
   };
 }
