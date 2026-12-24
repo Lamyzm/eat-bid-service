@@ -7,15 +7,15 @@ import { useIsEntering } from './expand-board';
 
 export function EntryNumber({
   children,
-  roll = 'digits'
+  followed
 }: {
   readonly children: string;
-  /** 초마다 바뀌는 동안에는 `places`를 준다. 자리마다 굴리면 그동안 CPU를 계속 쓴다. */
-  readonly roll?: 'digits' | 'places';
+  /** 바로 뒤에 다른 글이 이어지면 준다(`FlowText`의 `followed`). */
+  readonly followed?: boolean;
 }) {
   const isEntering = useIsEntering();
   return (
-    <FlowText roll={roll} arrive={isEntering}>
+    <FlowText roll='digits' arrive={isEntering} followed={followed}>
       {children}
     </FlowText>
   );

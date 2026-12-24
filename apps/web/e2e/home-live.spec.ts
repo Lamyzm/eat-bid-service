@@ -3,8 +3,6 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
-
 import { moreWon, watchAnswers } from './support/home/home-intake';
 import {
   FIRST_ROLL,
@@ -14,31 +12,18 @@ import {
   MOVING,
   watchShifts
 } from './support/home/home-motion';
-import { frame, homeReady, openHome, settled, toggle } from './support/home/home-page';
+import { homeReady, openHome, settled, toggle } from './support/home/home-page';
 
 const ACCOUNT = '10-usual';
 const DIGITS = 'number-flow-react';
-const BIG_DIGITS = `[data-slot="tile-number"] ${DIGITS}`;
 const SECOND = 1_000;
-const MINUTE = 60 * SECOND;
+const BIG_DIGITS = `[data-slot="tile-number"] ${DIGITS}`;
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
-
-/** 다음 개찰이 `left` 뒤에 있는 답이다. */
-const nextOpeningIn =
-  (left: number) =>
-  (home: MyHomeV2Response): MyHomeV2Response => {
-    const { openingDay } = home;
-    if (openingDay.kind !== 'rows' || openingDay.next === null) throw new Error('다음 개찰이 없다');
-    const asOf = new Date(Date.parse(openingDay.next.openedAt) - left)
-      .toISOString()
-      .replace('.000Z', 'Z');
-    return { ...home, basis: { ...home.basis, asOf } };
-  };
 
 const oneMoreWon = moreWon(1);
 
@@ -52,67 +37,6 @@ async function still(page: Page): Promise<void> {
     )
     .toBe(0);
 }
-
-test.describe('다음 개찰까지', () => {
-  test('개찰 10분 전부터 초까지 보여 초마다 바뀌고, 칸과 둘레 글은 밀리지 않는다', async ({
-    page
-  }) => {
-    const answers = await watchAnswers(page);
-    await openHome(page, { account: ACCOUNT });
-    await answers.arrive({ home: nextOpeningIn(10 * MINUTE + 2 * SECOND) });
-    const clock = frame(page, 'clock');
-    await expect(clock).toContainText('10분 00초');
-    const seen = await looksDuring(
-      page,
-      {
-        칸: { selector: '[data-slot="board-tile"]', read: 'box' },
-        '둘레 글': { selector: '[data-tile="clock"] [data-slot="tile-title"]', read: 'box' },
-        '시계 그림': { selector: '[data-tile="clock"] svg', read: 'box' }
-      },
-      async () => await expect(clock).toContainText('9분 57초')
-    );
-    expect(seen).toEqual({ 칸: 1, '둘레 글': 1, '시계 그림': 1 });
-  });
-
-  test('개찰 시각이 지나면 바늘이 다음 시각으로 돌고 지난 구슬의 색이 서서히 바뀐다', async ({
-    page
-  }) => {
-    const answers = await watchAnswers(page);
-    await openHome(page, { account: ACCOUNT });
-    await answers.arrive({ home: nextOpeningIn(3 * SECOND) });
-    const clock = frame(page, 'clock');
-    await expect(clock).toContainText('초');
-    const seen = await movementOf(
-      page,
-      {
-        바늘: { selector: '[data-tile="clock"] [data-slot="dial-hand"]', read: 'rotate' },
-        구슬: { selector: '[data-tile="clock"] [data-slot="dial-bead"]', read: 'fill' }
-      },
-      async () => await expect(clock).not.toContainText('초', { timeout: 6 * SECOND })
-    );
-    expect(seen.바늘).toBeGreaterThanOrEqual(MOVING);
-    expect(seen.구슬).toBeGreaterThanOrEqual(MOVING);
-  });
-
-  test('창이 가려진 동안에는 멈춰 있다가 돌아오면 지금으로 한 번에 바뀐다', async ({ page }) => {
-    const answers = await watchAnswers(page);
-    await openHome(page, { account: ACCOUNT });
-    await answers.arrive({ home: nextOpeningIn(9 * MINUTE + 30 * SECOND) });
-    const clock = frame(page, 'clock');
-    await expect(clock).toContainText('9분 2');
-    const hide = (hidden: boolean) =>
-      page.evaluate((isHidden) => {
-        Object.defineProperty(document, 'hidden', { configurable: true, value: isHidden });
-        document.dispatchEvent(new Event('visibilitychange'));
-      }, hidden);
-    await hide(true);
-    const whenHidden = await clock.textContent();
-    await page.waitForTimeout(3 * SECOND);
-    expect(await clock.textContent()).toBe(whenHidden);
-    await hide(false);
-    await expect(clock).not.toHaveText(whenHidden ?? '');
-  });
-});
 
 test('새 낙찰이 들어오면 늘어난 네모만 제 색으로 채워지고 다른 칸은 그대로다', async ({ page }) => {
   const answers = await watchAnswers(page);

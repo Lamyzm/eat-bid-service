@@ -74,7 +74,7 @@ export const homeBeat = Object.freeze({
 });
 
 /**
- * 굴러가는 숫자(`shared/ui/flow-number`)의 시간이다. 초마다 바뀌는 남은 시간이 다음 초 전에 멎고, 누른 결과를 읽기까지 기다리게 하지 않을 만큼 짧다(#1289).
+ * 굴러가는 숫자(`shared/ui/flow-number`)의 시간이다. 누른 결과를 읽기까지 기다리게 하지 않을 만큼 짧다(#1289).
  * `settle`은 다 선 뒤 보통 글자로 돌아가기까지다. 움직임이 끝나기 전에 바꾸면 마지막 자리가 튄다.
  */
 export const flowNumberTime = Object.freeze({

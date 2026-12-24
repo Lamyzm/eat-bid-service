@@ -53,13 +53,20 @@ export function leftMinutesText(milliseconds: number): string {
   return minutes === 0 ? `${hours}시간` : `${hours}시간 ${minutes}분`;
 }
 
-/** 남은 시간을 초까지 쓴다: `17분 59초`. */
-export function leftSecondsText(milliseconds: number): string {
+/** 초까지 세는 남은 시간이다: `17분`과 `59초`. 초는 굴리지 않고 글자만 바꾸므로 나누어 준다. */
+export interface LeftClock {
+  readonly minutes: string;
+  readonly seconds: string;
+}
+
+export function leftClock(milliseconds: number): LeftClock {
   const total = Math.max(0, Math.floor(milliseconds / 1000));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
-  const seconds = `${String(total % 60).padStart(2, '0')}초`;
-  return hours === 0 ? `${minutes}분 ${seconds}` : `${hours}시간 ${minutes}분 ${seconds}`;
+  return {
+    minutes: hours === 0 ? `${minutes}분` : `${hours}시간 ${minutes}분`,
+    seconds: `${String(total % 60).padStart(2, '0')}초`
+  };
 }
 
 /** 달 글을 앞뒤로 옮긴다: `shiftMonth('2026-01', -1)` → `2025-12`. */

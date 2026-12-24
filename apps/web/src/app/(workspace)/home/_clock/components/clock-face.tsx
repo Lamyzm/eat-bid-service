@@ -16,7 +16,7 @@ import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/ti
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
-import { leftSecondsText } from '@/app/(workspace)/home/_utils/kst-text';
+import { leftClock } from '@/app/(workspace)/home/_utils/kst-text';
 import {
   clockFace,
   clockView,
@@ -100,7 +100,10 @@ function mainUnits({ main: text, countsTo }: Face): number {
   return text.length <= 7 ? 42 : 38;
 }
 
-/** 가운데 큰 글이다. 개찰이 가까워 초마다 바뀔 때 다시 그리는 것은 이 글뿐이고, 다이얼은 분마다 한 번만 다시 그린다. */
+/**
+ * 가운데 큰 글이다. 개찰이 가까워 초마다 바뀔 때 다시 그리는 것은 이 글뿐이고, 다이얼은 분마다 한 번만 다시 그린다. 초는 시각을 알리는 글자라 굴리지
+ * 않고 제자리에서 바꾼다. 되풀이되는 움직임이 없어야 `움직임 멈춤` 단추를 두지 않는다는 결정(PDR-0038)이 성립한다.
+ */
 function MainText({
   face: { main, countsTo },
   asOf
@@ -109,9 +112,12 @@ function MainText({
   readonly asOf: string;
 }) {
   const now = useServerNow(asOf, countsTo === null ? 'minute' : 'second');
-  if (countsTo === null) return <EntryNumber>{main}</EntryNumber>;
+  const left = countsTo === null ? null : leftClock(instantMilliseconds(countsTo) - now);
   return (
-    <EntryNumber roll='places'>{leftSecondsText(instantMilliseconds(countsTo) - now)}</EntryNumber>
+    <>
+      <EntryNumber followed={left !== null}>{left?.minutes ?? main}</EntryNumber>
+      {left === null ? null : ` ${left.seconds}`}
+    </>
   );
 }
 

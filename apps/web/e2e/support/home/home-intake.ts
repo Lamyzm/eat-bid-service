@@ -87,3 +87,11 @@ export async function lookAgain(page: Page): Promise<void> {
   );
   await status;
 }
+
+/** 창을 가리거나 다시 보인 것으로 만든다. */
+export async function hideTab(page: Page, hidden: boolean): Promise<void> {
+  await page.evaluate((isHidden) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: isHidden });
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  }, hidden);
+}

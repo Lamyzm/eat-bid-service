@@ -149,3 +149,42 @@ export async function watchShifts(page: Page): Promise<() => Promise<number>> {
       () => (window as unknown as { homeShifts: { shifted: number } }).homeShifts.shifted
     );
 }
+
+/** `act`를 하는 동안 `within` 안에서 움직임이 돌고 있던 프레임의 수다. 굴러가는 숫자는 그림자 안에서 돌아 요소가 있는지로 본다. */
+export async function framesInMotion(
+  page: Page,
+  within: string,
+  act: () => Promise<unknown>
+): Promise<number> {
+  await page.evaluate((selector) => {
+    const seen = { moving: 0 };
+    Object.assign(window, { homeFrames: seen });
+    const look = () => {
+      const place = document.querySelector(selector);
+      const isRunning = place
+        ?.getAnimations({ subtree: true })
+        .some((animation) => animation.playState === 'running');
+      if (isRunning || place?.querySelector('number-flow-react')) seen.moving += 1;
+      requestAnimationFrame(look);
+    };
+    look();
+  }, within);
+  await act();
+  return await page.evaluate(
+    () => (window as unknown as { homeFrames: { moving: number } }).homeFrames.moving
+  );
+}
+
+/** 지금부터 `selector`가 새 각도로 돌기 시작한 횟수를 센다. */
+export async function countTurns(page: Page, selector: string): Promise<() => Promise<number>> {
+  await page.evaluate((target) => {
+    const seen = { turns: 0 };
+    Object.assign(window, { homeTurns: seen });
+    document.addEventListener('transitionrun', (event) => {
+      if (event.propertyName === 'rotate' && (event.target as Element).matches(target))
+        seen.turns += 1;
+    });
+  }, selector);
+  return () =>
+    page.evaluate(() => (window as unknown as { homeTurns: { turns: number } }).homeTurns.turns);
+}

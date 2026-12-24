@@ -73,19 +73,6 @@ describe('글이 바뀔 때(FlowText)', () => {
     ]);
   });
 
-  test('바뀐 자리만 미는 숫자(places)는 초의 끝자리만 밀고, 자릿수가 바뀌면 통째로 민다', () => {
-    const { container, rerender } = render(<FlowText roll='places'>10분 01초</FlowText>);
-    rerender(<FlowText roll='places'>10분 00초</FlowText>);
-    expect(shown(container)).toEqual({ text: '10분 00초', phase: 'step' });
-    expect(steps(container)).toEqual([['1', '0', 'down']]);
-    rerender(<FlowText roll='places'>9분 59초</FlowText>);
-    expect(shown(container)).toEqual({ text: '9분 59초', phase: 'step' });
-    expect(steps(container)).toEqual([
-      ['10분', '9분', 'down'],
-      ['00', '59', 'up']
-    ]);
-  });
-
   test('처음 보이는 주인공 숫자(arrive)는 서버가 그린 글에 자리마다 도는 띠를 이미 담고, 글자는 값 하나뿐이다', () => {
     const container = document.createElement('div');
     container.innerHTML = renderToString(<FlowText arrive>1,204건 중 9건</FlowText>);
