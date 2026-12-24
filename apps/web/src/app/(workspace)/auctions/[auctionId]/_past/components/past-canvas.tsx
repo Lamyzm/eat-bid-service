@@ -167,11 +167,13 @@ function Drawing({
         }
       />
       {plot.columns.map(({ round, x, floorY, note }) =>
-        note === null || floorY === null ? null : (
+        note === null ||
+        (floorY === null && !lines.some(({ key, on }) => key === 'floor' && on)) ? null : (
           <text
             key={round.auctionId}
             x={x}
-            y={floorY + 17}
+            // 하한이 축 밖이면 아래 끝의 세모 위에 적는다.
+            y={floorY === null ? height - scale.bottom - 16 : floorY + 17}
             textAnchor='middle'
             paintOrder='stroke'
             strokeWidth={3}

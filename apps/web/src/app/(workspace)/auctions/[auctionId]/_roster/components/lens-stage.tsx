@@ -12,11 +12,15 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { beamDomain, beamView } from '../utils/beam';
-import { lensView, type LensWindow } from '../utils/lens';
+import { grownLens, lensView, type LensWindow } from '../utils/lens';
 import type { Spot } from '../utils/spots';
 import { lensDrag, stageOf, STRIP_Y, ZOOMS } from '../utils/stage';
 import { Beam } from './beam';
 import { Lens } from './lens';
+
+/** 펼친 유리에는 여러 업체의 이름이 서므로 접힌 칸보다 늦게, 덜 키운다. */
+const LENS_PLAIN = 210;
+const LENS_GROW = 1.6;
 
 const KEY_STEP: Readonly<Record<string, number>> = {
   ArrowRight: 1,
@@ -156,6 +160,7 @@ function Drawing({
   const grab = Math.max(18, right - left);
   const { cx, cy, radius } = place;
   const shoulder = radius * 0.72;
+  const glass = grownLens(place, LENS_PLAIN, LENS_GROW);
   return (
     <>
       {/* 띠의 어느 자리를 유리가 키워 보이는지 잇는다. */}
@@ -179,7 +184,10 @@ function Drawing({
         className='fill-transparent stroke-plot-won'
         strokeWidth={3}
       />
-      <Lens place={place} view={lensView({ place, window: look, spots, floor, roomy: true })} />
+      <Lens
+        {...glass}
+        view={lensView({ place: glass.place, window: look, spots, floor, roomy: true })}
+      />
     </>
   );
 }

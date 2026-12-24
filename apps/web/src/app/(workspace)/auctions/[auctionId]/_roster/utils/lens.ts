@@ -4,12 +4,22 @@
  */
 import { nameWidth } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { faceTags } from './lens-face-tags';
 import { SPOT_ORDER, type Spot } from './spots';
 
 export interface LensPlace {
   readonly cx: number;
   readonly cy: number;
   readonly radius: number;
+}
+
+/** 큰 유리에서는 안의 점과 글자를 유리와 같은 비율로 키운다. 자리는 키우기 전 크기로 셈하고 그릴 때 `grow`만큼 늘린다. */
+export function grownLens(place: LensPlace, plain: number, most: number) {
+  const grow = Math.max(1, Math.min(most, place.radius / plain));
+  return {
+    grow,
+    place: { cx: place.cx / grow, cy: place.cy / grow, radius: place.radius / grow }
+  };
 }
 
 export interface LensWindow {
@@ -55,19 +65,19 @@ const FLOOR_WORD = { width: 50, gap: 8, rise: 22 } as const;
 export function tickTextY({ cy, radius }: LensPlace): number {
   return cy + radius * 0.86;
 }
-const DOT_RADIUS = { won: 11, mine: 11, eatbid: 15, own: 9, other: 8 } as const;
+const DOT_RADIUS = { won: 11, mine: 11, eatbid: 11, own: 9, other: 8 } as const;
+
+function tagHalf(name: string): number {
+  return Math.max(nameWidth(name), 58) / 2 + 7;
+}
 
 function tickStep(span: number): number {
   if (span <= 0.1) return 0.02;
   return span <= 0.3 ? 0.05 : 0.2;
 }
 
-/** 접힌 칸은 낙찰과 그 밖을 위에, 내 값을 아래에 둔다. eatbid 값은 내 값이 있으면 위 둘째 줄로 비킨다. */
-function levelsOf(spot: Spot, roomy: boolean, hasMine: boolean): readonly number[] {
-  if (roomy) return [-1, 1, -2, 2, -3, 3];
-  if (spot.kind === 'eatbid') return [hasMine ? -2 : 1];
-  return [spot.kind === 'mine' ? 1 : -1];
-}
+/** 펼친 칸의 이름표가 차례로 찾아보는 줄이다. 음수가 줄 위다. */
+const LEVELS = [-1, 1, -2, 2, -3, 3] as const;
 
 export function lensX({ cx, radius }: LensPlace, { center, span }: LensWindow, value: number) {
   return cx + ((value - center) / span) * 2 * radius * 0.92;
@@ -103,7 +113,6 @@ export function lensView(input: {
       (left, right) =>
         SPOT_ORDER[left.kind] - SPOT_ORDER[right.kind] || distance(left) - distance(right)
     );
-  const hasMine = spots.some((spot) => spot.kind === 'mine');
   const taken = new Map<number, (readonly [number, number])[]>();
   /** 이음선이다. 곧게 그으면 가까운 줄의 이름표를 지날 때 그 이름표의 가까운 끝으로 돌아간다. */
   const leadTo = (level: number, dotX: number, x: number, y: number) => {
@@ -121,10 +130,10 @@ export function lensView(input: {
     taken.set(side, [...near, [turn - 3, turn + 3]]);
     return `M${dotX} ${cy}L${turn} ${cy + side * 14}V${cy + side * rowEnd}L${end}`;
   };
-  const tags = shown.flatMap((spot): LensTag[] => {
-    const half = Math.max(nameWidth(spot.name), 58) / 2 + 7;
+  const stackedTag = (spot: Spot): LensTag[] => {
+    const half = tagHalf(spot.name);
     const dotX = xOf(spot.rate.at);
-    for (const level of levelsOf(spot, roomy, hasMine)) {
+    for (const level of LEVELS) {
       const y = level < 0 ? cy - 34 + (level + 1) * LINE : cy + 34 + (level - 1) * LINE;
       const room = reach(Math.max(Math.abs(y - 20 - cy), Math.abs(y + 18 - cy)));
       if (room < half) continue;
@@ -136,7 +145,8 @@ export function lensView(input: {
       return [{ spot, x, y, lead: Math.abs(level) > 1 ? leadTo(level, dotX, x, y) : null }];
     }
     return [];
-  });
+  };
+  const tags = roomy ? shown.flatMap(stackedTag) : faceTags({ place, spots: shown, xOf });
 
   const floorX = floor === null ? null : xOf(floor.at);
   const wordEnd = (floorX ?? 0) - FLOOR_WORD.gap;
@@ -144,7 +154,10 @@ export function lensView(input: {
   const floorNamed =
     floorX !== null &&
     wordStart > cx - reach(FLOOR_WORD.rise) &&
-    !(taken.get(-1) ?? []).some(([from, to]) => from < wordEnd && to > wordStart);
+    !tags.some(({ spot, x, y }) => {
+      const half = tagHalf(spot.name);
+      return y < cy && y > cy - LINE && x - half < wordEnd && x + half > wordStart;
+    });
   // 작은 유리에서는 아래 이름표가 눈금 글 자리까지 내려온다. 이름표가 먼저다.
   const covered = tags.some(({ y }) => y + 18 > tickTextY(place) - 18);
   return {

@@ -50,6 +50,22 @@ describe('명단이 나오기 전 내 사업장의 값', () => {
     expect(valueSheet(none)).toMatchObject({ locked: false, showEatbid: false });
   });
 
+  test('값을 읽지 못한 사업장은 값을 내지 않는 공고와 구분해 남긴다', () => {
+    const rows = valuesBefore(
+      before([
+        { businessId: '1', bid: null, eatbid: eatbid('K2', '90.100') },
+        { businessId: '2', bid: null, eatbid: { state: 'not-computed' } }
+      ]),
+      businesses
+    );
+    expect(rows.map((row) => row.eatbid.kind)).toEqual(['value', 'not-computed']);
+    const none = valuesBefore(
+      before([{ businessId: '2', bid: null, eatbid: { state: 'not-computed' } }]),
+      businesses
+    );
+    expect(valueSheet(none).showEatbid).toBe(true);
+  });
+
   test('사업장마다 방식이 다르면 머리에 방식 이름을 쓰지 않는다', () => {
     const sheetOf = (first: string, second: string) =>
       valueSheet(

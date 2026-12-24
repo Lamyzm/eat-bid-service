@@ -9,8 +9,9 @@ import { TileCount } from '@/app/(workspace)/auctions/[auctionId]/_components/ti
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import { countReplay } from '../utils/replay-count';
+import { recentDay, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { countReplay, type ReplayCount } from '../utils/replay-count';
+import './replay-face.css';
 
 const RECENT = 8;
 
@@ -48,7 +49,8 @@ export function ReplayFace({
         공고 {groupDigits(count.notices)}건 중
       </TileCaption>
       <TileFigure>
-        <ul className='flex gap-1.5 max-sm:flex-wrap max-sm:gap-1'>
+        <WonRounds rounds={count.pickedRounds} last={rounds.at(-1)} />
+        <ul className='flex flex-none gap-1.5 max-sm:flex-wrap max-sm:gap-1'>
           <Counted name={standing?.name ?? '내 사업장'} won={count.mine} mine />
           {count.models.map(({ modelId, name, won }) => (
             <Counted key={modelId} name={name} won={won} />
@@ -56,6 +58,38 @@ export function ReplayFace({
         </ul>
       </TileFigure>
     </>
+  );
+}
+
+/** 자리가 남는 큰 칸에서만 선다(`replay-face.css`). */
+function WonRounds({
+  rounds,
+  last
+}: {
+  readonly rounds: ReplayCount['pickedRounds'];
+  readonly last: Round | undefined;
+}) {
+  if (rounds.length === 0) return null;
+  return (
+    <div data-slot='replay-won'>
+      <TileList>
+        <li className='grid grid-cols-3 pb-1 text-table text-tile-sub'>
+          <span>개찰일</span>
+          <span>eatbid 추천</span>
+          <span>실제 낙찰</span>
+        </li>
+        {rounds.map(({ round, rate }) => (
+          <li
+            key={round.auctionId}
+            className='grid grid-cols-3 border-t border-tile-line py-1 text-control tabular-nums'
+          >
+            <span>{recentDay(round, last)}</span>
+            <b>{rateDigits(rate)}</b>
+            <span>{round.win === null ? '–' : rateDigits(round.win.rate)}</span>
+          </li>
+        ))}
+      </TileList>
+    </div>
   );
 }
 

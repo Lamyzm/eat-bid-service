@@ -24,6 +24,8 @@ export type EatbidCell =
       readonly value: MoneyRate;
     }
   | { readonly kind: 'locked' }
+  /** 드릴 값인데 아직 없거나 읽지 못했다. 값을 내지 않는 공고(`none`)와 섞으면 빠진 사업장이 보이지 않는다. */
+  | { readonly kind: 'not-computed' }
   | { readonly kind: 'none' };
 
 export interface OwnValue {
@@ -52,6 +54,8 @@ function beforeCell(cell: BeforeCell): EatbidCell {
       };
     case 'no-pass':
       return { kind: 'locked' };
+    case 'not-computed':
+      return { kind: 'not-computed' };
     default:
       return { kind: 'none' };
   }

@@ -29,11 +29,6 @@ import {
   type MyAreasOverviewRead
 } from './my-areas';
 import {
-  getBusinessBidValueWith,
-  type BusinessBidValueInput,
-  type BusinessBidValueRead
-} from './get-business-bid-value';
-import {
   getOrganizationAuctionLedgerWith,
   type OrganizationAuctionLedgerInput
 } from './get-organization-auction-ledger';
@@ -219,15 +214,6 @@ export async function getOrganizationAuctionLedgerFromServer(
 ): Promise<BusinessAuctionLedgerRead> {
   return await getOrganizationAuctionLedgerWith(privateServerHeavyRequest, input);
 }
-
-/** 개찰 전 공고 하나의 사업장 값이다. 확장과 같은 조회라 같은 숫자가 나온다. 권한 없음·사라진 사업장은 결과 값이다. */
-export async function getBusinessBidValueFromServer(
-  input: Omit<BusinessBidValueInput, 'signal'>
-): Promise<BusinessBidValueRead> {
-  return await getBusinessBidValueWith(privateServerRequest, input);
-}
-
-export type { BusinessBidValueRead };
 
 export const {
   getMyAuctionBidValuesFromServer,

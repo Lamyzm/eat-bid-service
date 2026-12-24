@@ -93,7 +93,7 @@ export async function findAnalysisDistributionFromServer(
 }
 
 /**
- * 지역 하나의 지난 낙찰 점이다(공고 상세 지난 낙찰 판). 세션 게이트 뒤라 `use cache`를 쓰지 않는다. 없는 지역은 결과 값이고 그 밖의 실패는
+ * 지역 하나의 지난 낙찰 점이다(지역 상세). 세션 게이트 뒤라 `use cache`를 쓰지 않는다. 없는 지역은 결과 값이고 그 밖의 실패는
  * 던져 화면이 그 판에서만 다룬다.
  */
 export async function listAreaAwardPointsFromServer(
@@ -142,4 +142,3 @@ export async function listAreaWinnersFromServer(
 
 export type { AreaAwardPointsInput, AreaAwardPointsRead, AreaInput, AreaRead };
 export { analysisQueryKeys } from './queries';
-export { awardPointsQueryKeys } from './award-points-queries';

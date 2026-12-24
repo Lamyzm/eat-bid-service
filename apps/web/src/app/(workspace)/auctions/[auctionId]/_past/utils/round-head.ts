@@ -2,7 +2,7 @@
  * @module 책임: 펼친 지난 낙찰의 공고 하나를 부르는 글 — 표 머리의 날짜와 해, 품목과 업체, 읽어 주는 한 문장 — 을 만든다.
  */
 import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
-import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { yearOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
@@ -11,10 +11,6 @@ export interface RoundHead {
   readonly day: string;
   readonly item: string | null;
   readonly firm: string | null;
-}
-
-export function yearOf(round: Round): string {
-  return kstDateTextOf(instantMilliseconds(round.openedAt)).slice(0, 4);
 }
 
 /** 날짜순은 해가 바뀌는 자리에만 해를 적고, 비교는 떨어진 공고끼리라 늘 적는다. */

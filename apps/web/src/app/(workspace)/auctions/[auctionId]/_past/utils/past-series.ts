@@ -3,7 +3,6 @@
  * 넣지 않은 공고에만 있고 공고끼리 잇지 않는다.
  */
 import {
-  modelNameOf,
   NATIONAL_NAME,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
@@ -58,10 +57,7 @@ export function faceSeries(
       look: LOOKS.k2,
       joined: true,
       rateOf: (round) => values.of(round.auctionId).picked?.rate ?? null,
-      tagOf: (round) => {
-        const picked = values.of(round.auctionId).picked;
-        return picked === null ? 'eatbid 추천' : `eatbid ${modelNameOf(picked.modelId)}`;
-      }
+      tagOf: () => 'eatbid 추천'
     },
     {
       key: 'national',

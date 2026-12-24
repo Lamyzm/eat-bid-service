@@ -3,9 +3,10 @@
  * 다른 공고끼리는 잇지 않는다.
  */
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import type { PastPlace, PastScale } from './past-scale';
+import { BEYOND_LINE, commonest, type PastPlace, type PastScale } from './past-scale';
 import type { PastSeries } from './past-series';
 
 const SPREAD = 8.5;
@@ -18,6 +19,15 @@ export interface PastMark extends PastPlace {
   readonly look: PlotLook;
   readonly x: number;
   readonly low: boolean;
+}
+
+/** 축 밖의 값 하나다. 세모 곁에 적는다. */
+export interface PastBeyond {
+  readonly key: string;
+  readonly look: PlotLook;
+  readonly x: number;
+  readonly y: number;
+  readonly text: string;
 }
 
 export interface PastColumn {
@@ -43,12 +53,7 @@ export interface PastPlot {
   }[];
   readonly leads: readonly { readonly key: string; readonly look: PlotLook; readonly d: string }[];
   readonly marks: readonly PastMark[];
-}
-
-export function commonest<Value>(values: readonly Value[]): Value | null {
-  const counts = new Map<Value, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return [...counts].toSorted((left, right) => right[1] - left[1])[0]?.[0] ?? null;
+  readonly beyond: readonly PastBeyond[];
 }
 
 function orderOf(key: string): number {
@@ -82,8 +87,9 @@ export function pastPlot(input: {
 
   const usual = commonest(rounds.map(({ floorRate }) => floorRate));
   const columns = rounds.map((round, index): PastColumn => {
-    const floorY =
-      !floor || round.floor === null ? null : (scale.place(round.floor, round)?.y ?? null);
+    // 하한이 축 밖이면 선을 긋지 않는다. 축 끝에 그으면 그 자리가 하한인 것처럼 보인다.
+    const floorPlace = !floor || round.floor === null ? null : scale.place(round.floor, round);
+    const floorY = floorPlace === null || floorPlace.beyond !== null ? null : floorPlace.y;
     const winY =
       !awarded || round.win === null ? null : (scale.place(round.win.rate, round)?.y ?? null);
     return {
@@ -155,6 +161,32 @@ export function pastPlot(input: {
     })
   );
 
+  /** 실제 낙찰은 그림 아래 달마다 적혀 있어 다시 적지 않는다. */
+  const beyond = rounds.flatMap((round, index) => {
+    const lines = { up: 0, down: 0 };
+    const empty = round.floor !== null && scale.place(round.floor, round)?.beyond === 'down';
+    return drawn.flatMap(({ line, order }): PastBeyond[] => {
+      const rate = line.key === 'won' ? null : line.rateOf(round);
+      const side = rate === null ? null : (scale.place(rate, round)?.beyond ?? null);
+      if (rate === null || side === null) return [];
+      const row = lines[side]++;
+      return [
+        {
+          key: `${line.key}-${round.auctionId}`,
+          look: line.look,
+          x: xOf(index) + aside(order),
+          y:
+            side === 'up'
+              ? scale.top - 9 - row * BEYOND_LINE
+              : empty
+                ? scale.height - scale.bottom - 9 - row * BEYOND_LINE
+                : scale.height - scale.bottom + 19 + row * BEYOND_LINE,
+          text: rateDigits(rate)
+        }
+      ];
+    });
+  });
+
   function leadsOf(round: Round): PastPlot['leads'] {
     const across = (from: number, y: number) => `M${xOf(active) + from} ${y}H${width}`;
     const floorY = columns[active]?.floorY ?? null;
@@ -180,6 +212,7 @@ export function pastPlot(input: {
       ? drawn.filter(({ line }) => line.joined).flatMap(({ line, order }) => joinsOf(line, order))
       : [],
     marks,
+    beyond,
     leads: focus === undefined ? [] : leadsOf(focus)
   };
 }

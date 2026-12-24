@@ -109,3 +109,15 @@ export function placeOf(rate: Rate, round: Round, skip: string | null): number |
   if (rate.at < floor.at) return 0;
   return placeAmong(rate, floor, points, skip);
 }
+
+/** 가장 최근 공고와 해가 다르면 해를 붙인다(`25년 6월 14일`). */
+export function recentDay(round: Round, last: Round | undefined): string {
+  const year = yearOf(round);
+  return last === undefined || yearOf(last) === year
+    ? round.monthDay
+    : `${year.slice(2)}년 ${round.monthDay}`;
+}
+
+export function yearOf(round: Round): string {
+  return kstDateTextOf(instantMilliseconds(round.openedAt)).slice(0, 4);
+}

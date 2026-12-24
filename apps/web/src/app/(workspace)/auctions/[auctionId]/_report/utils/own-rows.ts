@@ -4,6 +4,7 @@
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
+import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number-format';
 
 import {
@@ -39,6 +40,8 @@ function eatbidText(cell: EatbidCell, tagged: boolean): string {
   switch (cell.kind) {
     case 'none':
       return EMPTY;
+    case 'not-computed':
+      return NO_VALUE_WORD['not-computed'];
     case 'locked':
       return '이용권 없음';
     case 'value': {

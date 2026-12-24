@@ -1,4 +1,5 @@
 /** @module 책임: 사업장마다 넣은 값, eatbid 값, 둘의 차이를 표로 그린다. 보일 값이 없는 열은 두지 않는다. */
+import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import { cn } from '@/shared/lib/cn';
 import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number-format';
 import { Icons } from '@/shared/ui/icons';
@@ -75,6 +76,8 @@ function Eatbid({ cell, tagged }: { readonly cell: EatbidCell; readonly tagged: 
   switch (cell.kind) {
     case 'none':
       return <Empty />;
+    case 'not-computed':
+      return <span className='text-ink-3'>{NO_VALUE_WORD['not-computed']}</span>;
     case 'locked':
       return (
         <span data-value-locked='' className='inline-flex text-ink-3'>

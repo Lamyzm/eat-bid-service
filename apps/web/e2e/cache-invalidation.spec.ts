@@ -14,7 +14,7 @@ import { CACHE_REVALIDATE_TOKEN, FIXTURE_ORIGIN } from '../playwright.cache.conf
 import { COUNTS_PATH, RESET_PATH, type ObservedRoute } from './support/cache-observability';
 
 // 어제 개찰해 명단까지 들어온 공고다. 개찰 전 공고는 명단을 읽지 않는다.
-const AUCTION_ID = '9001';
+const AUCTION_ID = '9301';
 const DETAIL_URL = `/auctions/${AUCTION_ID}`;
 // 열람이 끝났는지는 화면 문구가 아니라 자리로 기다린다. 첫 칸은 서버가 공고와 명단을 읽었을 때만 있는 자리다.
 const ROSTER_PANEL = '#main-content [data-tile="roster"]';

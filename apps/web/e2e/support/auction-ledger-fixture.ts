@@ -34,8 +34,8 @@ function openedBefore(daysAgo: number): {
   return { openedAt: `${day}T02:00:00Z`, openedMonth: day.slice(0, 7) };
 }
 
-/** 사업장 하나의 12달 장부 줄이다. 공고 상세의 기관 장부(#314)도 같은 줄을 낸다. */
-export function ledgerRowsFor(businessId: string, second: boolean) {
+/** 사업장 하나의 12달 장부 줄이다. */
+function ledgerRowsFor(businessId: string, second: boolean) {
   const base = { businessId };
   return [
     ledgerRow({

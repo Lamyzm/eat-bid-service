@@ -9,12 +9,21 @@ import { tickTextY, type LensPlace, type LensView } from '../utils/lens';
 
 const RIM = 7;
 
-export function Lens({ place, view }: { readonly place: LensPlace; readonly view: LensView }) {
+export function Lens({
+  place,
+  view,
+  grow
+}: {
+  readonly place: LensPlace;
+  readonly view: LensView;
+  /** `grownLens`가 정한 비율이다. 테두리는 함께 두꺼워지지 않는다. */
+  readonly grow: number;
+}) {
   const clip = useId();
   const { cx, cy, radius } = place;
   return (
-    <>
-      <circle cx={cx} cy={cy} r={radius + RIM} className='fill-plot-rim' />
+    <g transform={`scale(${grow})`}>
+      <circle cx={cx} cy={cy} r={radius + RIM / grow} className='fill-plot-rim' />
       <circle cx={cx} cy={cy} r={radius} className='fill-panel' />
       <clipPath id={clip}>
         <circle cx={cx} cy={cy} r={radius} />
@@ -94,6 +103,6 @@ export function Lens({ place, view }: { readonly place: LensPlace; readonly view
           </g>
         ))}
       </g>
-    </>
+    </g>
   );
 }

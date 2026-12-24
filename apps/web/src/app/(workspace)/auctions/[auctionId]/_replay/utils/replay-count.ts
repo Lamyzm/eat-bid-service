@@ -7,6 +7,7 @@ import {
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 export interface ReplayCount {
@@ -14,6 +15,8 @@ export interface ReplayCount {
   readonly notices: number;
   /** 그 달에 고른 방식의 값으로 낙찰했을 공고 수다. */
   readonly picked: number;
+  /** 그 공고들과 그때의 eatbid 값이다. 최근 공고가 먼저다. */
+  readonly pickedRounds: readonly { readonly round: Round; readonly rate: Rate }[];
   readonly mine: number;
   readonly models: readonly {
     readonly modelId: string;
@@ -31,10 +34,15 @@ export function countReplay(
     const { picked, models } = values.of(round.auctionId);
     return picked === null ? [] : [{ round, picked, models }];
   });
+  const pickedRounds = found
+    .filter(({ picked }) => picked.won === true)
+    .map(({ round, picked }) => ({ round, rate: picked.rate }))
+    .toReversed();
   const party = standing?.supplierPartyId ?? null;
   return {
     notices: found.length,
-    picked: found.filter(({ picked }) => picked.won === true).length,
+    picked: pickedRounds.length,
+    pickedRounds,
     mine: found.filter(({ round }) => party !== null && round.win?.party === party).length,
     models: values.modelIds.map((modelId) => ({
       modelId,

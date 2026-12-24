@@ -34,8 +34,10 @@ export function pastTags(input: {
   readonly round: Round | undefined;
   readonly series: readonly PastSeries[];
   readonly floor: boolean;
+  /** 값표가 쓸 수 있는 높이다. 그림 아래가 비어 있으면 거기까지 내려간다. */
+  readonly room?: number;
 }): readonly PastTag[] {
-  const { scale, round, series, floor } = input;
+  const { scale, round, series, floor, room = scale.height } = input;
   if (round === undefined) return [];
   const read = [
     ...series.map((line) => ({
@@ -55,7 +57,7 @@ export function pastTags(input: {
       ? []
       : [{ key, look, name, text: valueText(rate, round, offset), from: place.y }];
   });
-  return stackTags(read, scale.height);
+  return stackTags(read, room);
 }
 
 function stackTags(tags: readonly Omit<PastTag, 'at'>[], height: number): readonly PastTag[] {

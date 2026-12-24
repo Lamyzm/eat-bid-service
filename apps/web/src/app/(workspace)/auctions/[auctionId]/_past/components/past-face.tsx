@@ -115,9 +115,9 @@ function FacePlot({
   const inner = { width: width - left - right, height: Math.max(20, height - FOOT) };
   const active = rounds.length - 1;
   const series = faceSeries(rounds, standing, values);
-  const scale = pastScale({ rounds, height: inner.height });
+  const scale = pastScale({ rounds, height: inner.height, told: series });
   const plot = pastPlot({ width: inner.width, scale, rounds, series, active });
-  const tags = pastTags({ scale, round: rounds[active], series, floor: true });
+  const tags = pastTags({ scale, round: rounds[active], series, floor: true, room: height });
   return (
     <>
       {narrow ? null : <PastAxis ticks={scale.ticks} x={left - 8} ink='fill-tile-sub' />}
@@ -128,6 +128,7 @@ function FacePlot({
           {...inner}
           active={active}
           band='fill-plot-focus'
+          told
           under={
             <path
               d={crowdPath(rounds, plot.column, scale)}
