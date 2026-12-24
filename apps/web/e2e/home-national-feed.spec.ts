@@ -489,7 +489,9 @@ test.describe('새 소식이 들어올 때', () => {
     await lookAgain(page);
     await regionsRead;
     await settled(page);
-    expect(reads.sent.slice(1).filter((read) => !read.startsWith('status'))).toEqual(['regions']);
+    expect(reads.sent.slice(1).filter((read) => !read.startsWith('status'))).toEqual([
+      'regions?include=collected'
+    ]);
   });
 
   test('건수와 목록을 읽는 사이에 새 수집이 들어오면 표지를 바로 다시 읽어, 뒤처진 건수를 다시 받는다', async ({
@@ -531,8 +533,12 @@ test.describe('새 소식이 들어올 때', () => {
       `결과 ${items(RESULT_SOURCE.length + 5)}`
     );
     await settled(page);
-    expect(reads.done.filter((read) => read.startsWith('regions'))).toEqual(['regions']);
-    expect(reads.done.filter((read) => read.startsWith('feed'))).toEqual(['feed']);
+    expect(reads.done.filter((read) => read.startsWith('regions'))).toEqual([
+      'regions?include=collected'
+    ]);
+    expect(reads.done.filter((read) => read.startsWith('feed'))).toEqual([
+      'feed?include=collected'
+    ]);
     expect(reads.done.filter((read) => read.startsWith('status'))).toHaveLength(1);
   });
 
@@ -541,7 +547,7 @@ test.describe('새 소식이 들어올 때', () => {
   }) => {
     const { sido: slow } = regionOf('경기');
     let isReleased = false;
-    await page.route(`**/api/v1/intake/feed?sido=${slow}`, async (route) => {
+    await page.route(`**/api/v1/intake/feed?sido=${slow}&include=collected`, async (route) => {
       await expect.poll(() => isReleased, { timeout: 20_000 }).toBe(true);
       // 조건을 바꾸면 화면이 이 요청을 끊는다. 끊긴 요청에는 답할 수 없다.
       await route.fallback().catch(() => undefined);
@@ -570,7 +576,9 @@ test.describe('새 소식이 들어올 때', () => {
     await toggle(page, 'national').click();
     await expect(rows(page).first()).toBeVisible();
     await settled(page);
-    expect(reads.done.filter((read) => read.startsWith('feed'))).toEqual(['feed']);
+    expect(reads.done.filter((read) => read.startsWith('feed'))).toEqual([
+      'feed?include=collected'
+    ]);
 
     const { sido, sigungus = [] } = regionOf('경남', '김해시');
     await board(page)
@@ -579,7 +587,7 @@ test.describe('새 소식이 들어올 때', () => {
     await expect(listTitle(page)).toHaveText('경남 김해시');
     await expect
       .poll(() => reads.done.filter((read) => read.startsWith('feed')).at(-1))
-      .toBe(`feed?sido=${sido}&sigungu=${sigungus[0]}`);
+      .toBe(`feed?sido=${sido}&sigungu=${sigungus[0]}&include=collected`);
     expect(countsOf(regionOf('경남', '김해시')).results).toBeGreaterThan(0);
   });
 });

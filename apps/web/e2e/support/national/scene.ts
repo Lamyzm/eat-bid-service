@@ -28,6 +28,9 @@ export const COLLECTED_THROUGH: Partial<Record<NationalScene, string>> = {
   stalled: '2026-12-22T09:30:00Z'
 };
 
+/** 수집이 멈추지 않은 상황에서 화면이 반영한 마지막 수집 시각이다. */
+export const USUAL_THROUGH = '2026-12-23T02:21:00Z';
+
 export interface NationalAccount {
   /** `live`에서 새 결과의 수를 나누는 열쇠다. */
   readonly key: string;

@@ -38,10 +38,10 @@ describe('홈 조회', () => {
     expect(sent[1]?.query).toMatchObject({ businessId: ['9007199254740993', '3'] });
   });
 
-  test('넣은 공고가 가장 많은 시도를 늘 함께 묻는다', async () => {
+  test('넣은 공고가 가장 많은 시도와 담은 결과 수집의 시각을 늘 함께 묻는다', async () => {
     const sent: Sent[] = [];
     await getMyHomeWith(requestDouble(sent, [{}]), { businessIds: [] });
-    expect(sent[0]?.query).toMatchObject({ include: ['region'] });
+    expect(sent[0]?.query).toMatchObject({ include: ['region', 'collected'] });
   });
 
   test('남의 사업장(403)은 결과 값으로, 그 밖의 실패는 예외로 돌려준다', async () => {

@@ -97,6 +97,30 @@ test.describe('수집 늦음', () => {
       '수집이 늦어 공고와 결과는 어제 18:30까지만 반영했어요'
     );
   });
+
+  for (const [when, state] of [
+    ['밤이 되어 늦음 표지가 사라져도', 'fresh'],
+    ['수집을 다시 시작한 직후에도', 'collecting']
+  ] as const)
+    test(`멈춘 동안의 소식을 읽지 못했으면 ${when} 0건이라고 하지 않는다`, async ({ page }) => {
+      await page.route('**/api/v1/intake/status*', async (route) => {
+        const response = await route.fetch();
+        const marks = (await response.json()) as IntakeStatusV1Response;
+        const notices = { ...marks.notices, state };
+        const results = { ...marks.results, state };
+        await route.fulfill({ response, json: { ...marks, notices, results } });
+      });
+      await openHome(page, { account: '3-off-stalled' });
+      const counts = board(page).locator('[data-slot="national-counts"]');
+      await expect(counts.locator('dd')).toHaveText(['건수 모름–', '건수 모름–']);
+      await expect(frame(page, 'clock').locator('[data-slot="tile-figure"]')).toContainText(
+        '–건수 모름오늘 나온 결과'
+      );
+      await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
+      await expect(board(page).locator('[data-slot="collected-note"]')).toHaveText(
+        '마지막 수집 어제 18:30'
+      );
+    });
 });
 
 test('공고와 결과를 반영한 시각이 다르면 따로 말하고, 휴대폰에서도 그 글이 시군구 줄에 닿지 않는다', async ({

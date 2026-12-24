@@ -45,13 +45,14 @@ export interface FeedState {
 function builtOf({ asked, meta }: IntakeFeedPage): BuiltRead {
   const notices = meta.lineage.notices.buildId;
   const results = meta.lineage.results.buildId;
+  const resultsThrough = meta.collected?.resultsThrough;
   switch (asked.kind) {
     case null:
-      return { asOf: meta.asOf, builds: { notices, results } };
+      return { asOf: meta.asOf, builds: { notices, results }, resultsThrough };
     case 'notices':
       return { asOf: meta.asOf, builds: { notices } };
     case 'results':
-      return { asOf: meta.asOf, builds: { results } };
+      return { asOf: meta.asOf, builds: { results }, resultsThrough };
   }
 }
 

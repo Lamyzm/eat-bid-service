@@ -63,7 +63,7 @@ async function orForbidden<Read>(
   }
 }
 
-/** 넣은 공고가 가장 많은 시도(`region`)를 함께 묻는다. 전국 현황판이 처음 보일 시도다. */
+/** 넣은 공고가 가장 많은 시도(`region`)와 담은 결과 수집의 시각(`collected`)을 함께 묻는다. 앞은 전국 현황판이 처음 보일 시도이고, 뒤는 다시 읽을 때를 정한다. */
 export async function getMyHomeWith(
   request: ContractRequest,
   input: HomeReadInput
@@ -71,7 +71,7 @@ export async function getMyHomeWith(
   const operation = myHomeV2Operations.getMyHome;
   const query = operation.querySchema.parse({
     ...businessQuery(input.businessIds),
-    include: ['region']
+    include: ['region', 'collected']
   });
   return await orForbidden(request, async () => ({
     kind: 'home' as const,

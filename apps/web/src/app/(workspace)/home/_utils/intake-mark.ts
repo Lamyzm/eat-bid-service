@@ -1,10 +1,10 @@
 /**
- * @module 책임: 수집 표지로 홈이 고를 세 가지 — 수집이 늦었는지와 어디까지 반영됐는지, 0건이라고 말해도 되는 수인지, 칸이 읽은 응답이 지금 화면의 build보다
- * 뒤처졌는지 — 를 정한다. 늦음 판정은 서버가 하고 여기서는 글로만 옮긴다(ADR 0121 결정 5).
+ * @module 책임: 수집 표지로 홈이 고를 세 가지 — 수집이 늦었는지와 어디까지 반영됐는지, 0건이라고 말해도 되는 수인지, 칸이 읽은 응답이 표지보다 뒤처졌는지 — 를
+ * 정한다. `수집 늦음` 표지는 서버의 판정을 글로만 옮긴다(ADR 0121 결정 5).
  */
 import type { IntakeStatusV1Response } from '@/api/intake';
 import type { IntakeNoun } from '@/capabilities/live-intake';
-import { compareInstants } from '@/shared/lib/instant-clock';
+import { compareInstants, instantMilliseconds } from '@/shared/lib/instant-clock';
 
 import { kstDayOf, sinceText } from './national-days';
 
@@ -25,18 +25,42 @@ export interface LateLane {
   readonly through: string | null;
 }
 
-/** 늦은 갈래들이다. 늦지 않았거나 표지를 못 읽었으면 비어 있다 — 모르는 늦음을 지어내지 않는다. */
+/** 갈래마다 반영한 마지막 수집의 시각이다. 서버가 싣지 않았으면 undefined다. */
+function reachedOf({ visible }: IntakeStatusV1Response) {
+  return { notices: visible.noticesThrough, results: visible.resultsThrough };
+}
+
+/** 서버가 늦다고 한 갈래들이다. 늦지 않았거나 표지를 못 읽었으면 비어 있다 — 모르는 늦음을 지어내지 않는다. */
 export function lateLanes(marks: IntakeStatusV1Response | null): readonly LateLane[] {
   if (marks === null) return [];
-  const { noticesThrough = null, resultsThrough = null } = marks.visible;
-  const reached = { notices: noticesThrough, results: resultsThrough };
+  const reached = reachedOf(marks);
   return LANES.filter((lane) => marks[lane].state === 'late').map((lane) => ({
     lane,
-    through: reached[lane]
+    through: reached[lane] ?? null
   }));
 }
 
-/** 0건이라고 말할 수 없는 수인가다. 수집이 늦은 갈래의 0건은 없다는 뜻이 아니라 아직 읽지 못했다는 뜻이다. `all`은 두 갈래를 더한 수다. */
+/**
+ * 반영한 지 이만큼이 넘었으면 그 사이의 소식을 읽지 못한 것으로 본다. 정상일 때의 가장 긴 간격보다 길어야 멀쩡한 `0건`을 `–`로 바꾸지 않는다. 성수기에는 회차 하나가
+ * 66분까지 걸렸다(#907).
+ */
+const UNREAD_AFTER_MS = 90 * 60_000;
+
+/**
+ * 건수가 0이어도 0건이라고 말할 수 없는 갈래들이다. 서버의 `late`만으로는 모자란다. 밤 21시부터 아침 7시까지는 멈춰 있어도 `late`가 아니고, 다시 시작한
+ * 직후에는 밀린 소식을 읽기 전인데도 `collecting`이다. 그래서 반영한 시각도 함께 본다(#1332). 날짜로 견주지 않는 까닭은 정상인 날에도 자정이 지나면 첫 반영까지
+ * 모르는 수가 되기 때문이다.
+ */
+export function unreadLanes(marks: IntakeStatusV1Response | null): readonly IntakeLane[] {
+  if (marks === null) return [];
+  const reached = reachedOf(marks);
+  const oldest = instantMilliseconds(marks.asOf) - UNREAD_AFTER_MS;
+  const isUnreached = (through: string | null | undefined) =>
+    through === null || (through !== undefined && instantMilliseconds(through) < oldest);
+  return LANES.filter((lane) => marks[lane].state === 'late' || isUnreached(reached[lane]));
+}
+
+/** 0건이라고 말할 수 없는 수인가다. `late`는 `unreadLanes`가 준 갈래다. 그 갈래의 0건은 없다는 뜻이 아니라 아직 읽지 못했다는 뜻이다. `all`은 두 갈래를 더한 수다. */
 export function isUnread(
   count: number,
   lane: IntakeLane | 'all',
@@ -69,17 +93,31 @@ export function lateReach(
 export interface BuiltRead {
   readonly asOf: string;
   readonly builds: Readonly<Partial<Record<IntakeLane, string | null>>>;
+  /**
+   * 결과를 읽은 응답이 담은 마지막 결과 수집의 시각이다. build를 만든 뒤에 수집한 결과도 응답에 바로 들어오므로(ADR 0139) 번호가 같아도 이 시각이 다르면 건수가 다르다.
+   * 결과를 읽지 않거나 시각을 모르면 없다.
+   */
+  readonly resultsThrough?: string | null | undefined;
+}
+
+type ResultsThrough = BuiltRead['resultsThrough'];
+
+/** 담은 결과 수집의 앞뒤다. 한쪽이라도 시각을 모르면 0이라 어긋났다고 하지 않는다. */
+export function compareResultsThrough(one: ResultsThrough, other: ResultsThrough): number {
+  return one && other ? compareInstants(one, other) : 0;
 }
 
 /**
- * 두 응답이 함께 읽은 갈래 가운데 build가 서로 다른 것을 `갈래 build build`로 적는다. 모두 같으면 null이다. 한쪽이 읽지 않았거나 build를 모르는 갈래는 견주지
- * 않는다.
+ * 두 응답이 함께 읽은 갈래 가운데 서로 다른 때 읽은 것을 `갈래 build build`로 적는다. 결과는 담은 수집의 시각이 달라도 적는다. 모두 같으면 null이다. 한쪽이 읽지
+ * 않았거나 모르는 값은 견주지 않는다.
  */
 export function buildsApart(one: BuiltRead, other: BuiltRead): string | null {
   const apart = LANES.flatMap((lane) => {
     const [left, right] = [one.builds[lane], other.builds[lane]];
     return left && right && left !== right ? [`${lane} ${left} ${right}`] : [];
   });
+  if (compareResultsThrough(one.resultsThrough, other.resultsThrough) !== 0)
+    apart.push(`through ${one.resultsThrough} ${other.resultsThrough}`);
   return apart.length === 0 ? null : apart.join(', ');
 }
 
@@ -95,11 +133,12 @@ function buildAgainst(
 }
 
 /**
- * 응답을 다시 읽을 때인가다. 읽은 갈래의 build가 바뀌었거나, 어제 읽은 응답으로 오늘을 말하고 있으면 그렇다. 표지보다 나중에 나온 응답은 낡은 것이 아니다. 그때는
- * 표지가 낡았다(`isAhead`).
+ * 응답을 다시 읽을 때인가다. 읽은 갈래의 build가 바뀌었거나, 표지가 더 나중의 결과 수집을 담았거나, 어제 읽은 응답으로 오늘을 말하고 있으면 그렇다. 재처리한 결과는
+ * build로만 들어오므로 build와 시각을 둘 다 본다. 표지보다 나중에 나온 응답은 낡은 것이 아니다. 그때는 표지가 낡았다(`isAhead`).
  */
 export function isBehind(read: BuiltRead, marks: IntakeStatusV1Response | null): boolean {
   if (marks === null || compareInstants(read.asOf, marks.asOf) > 0) return false;
+  if (compareResultsThrough(read.resultsThrough, marks.visible.resultsThrough) < 0) return true;
   switch (buildAgainst(read, marks)) {
     case 'unknown':
       return false;
@@ -110,11 +149,11 @@ export function isBehind(read: BuiltRead, marks: IntakeStatusV1Response | null):
   }
 }
 
-/** 표지보다 나중에 나왔고 build도 다른 응답인가다. 그때는 표지가 낡았다. */
+/** 표지보다 나중에 나왔고, build가 다르거나 더 나중의 결과 수집을 담은 응답인가다. 그때는 표지가 낡았다. */
 export function isAhead(read: BuiltRead, marks: IntakeStatusV1Response | null): boolean {
+  if (marks === null || compareInstants(read.asOf, marks.asOf) <= 0) return false;
   return (
-    marks !== null &&
-    compareInstants(read.asOf, marks.asOf) > 0 &&
-    buildAgainst(read, marks) === 'other'
+    buildAgainst(read, marks) === 'other' ||
+    compareResultsThrough(read.resultsThrough, marks.visible.resultsThrough) > 0
   );
 }

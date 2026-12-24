@@ -8,10 +8,13 @@ import type { BuiltRead } from '@/app/(workspace)/home/_utils/intake-mark';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 
 /** 이 응답이 나온 build다. */
-export function regionsBuilt({ meta: { asOf, lineage } }: IntakeRegionsV1Response): BuiltRead {
+export function regionsBuilt({
+  meta: { asOf, lineage, collected }
+}: IntakeRegionsV1Response): BuiltRead {
   return {
     asOf,
-    builds: { notices: lineage.notices.buildId, results: lineage.results.buildId }
+    builds: { notices: lineage.notices.buildId, results: lineage.results.buildId },
+    resultsThrough: collected?.resultsThrough
   };
 }
 
