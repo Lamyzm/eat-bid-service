@@ -35,9 +35,9 @@ interface RoundSummaryDatabase {
   execute(query: SQL): PromiseLike<unknown>;
 }
 
-type SourceRow = Readonly<{
-  build_id: string;
-  translate_region_to: string | null;
+type ActiveBuildRow = Readonly<{ build_id: string; translate_region_to: string | null; read_at: string }>;
+
+type CollectedRow = Readonly<{
   publications_after_build: number | string;
   results_through: string | null;
   attempt_ids: string | null;
@@ -74,27 +74,37 @@ export function resultsThrough(): SQL {
   )`;
 }
 
+function activeBuildQuery(): SQL {
+  return sql`
+    select build.build_id::text as build_id,
+           case when exists (
+             select 1 from core.code_release release join core.code_scheme scheme on scheme.code_scheme_id = release.code_scheme_id
+              where scheme.namespace = build.region_scheme
+           ) then build.region_scheme end as translate_region_to,
+           to_char(coalesce(build.fill_started_at, build.started_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as read_at
+      from mart.build build
+     where build.mart_name = ${ROUND_SUMMARY_MART} and build.status = 'active'`;
+}
+
 /**
+ * build가 core를 읽은 시각을 상수로 받는다. build 조회와 한 문장으로 묶으면 planner가 이 시각을 모른 채 전체 회차의 셋 가운데 하나를 읽는다고 셈한다.
+ *
  * 발행 하나에서 구성원, 구성원 하나에서 개정본으로 색인을 따라간다. `offset 0`은 planner가 이 순서를 바꾸지 못하게 한다. 발행 수를 크게 잡으면
  * 개정본 표 전체(운영 수백만 행)를 읽는 hash join을 고른다.
  */
-export function roundSummarySourceQuery(): SQL {
+export function collectedAfterBuildQuery(buildReadAt: string): SQL {
+  const readAt = sql`${buildReadAt}::timestamptz`;
   return sql`
-    with active as (
-      select build.build_id, build.region_scheme, coalesce(build.fill_started_at, build.started_at) as read_at
-        from mart.build build
-       where build.mart_name = ${ROUND_SUMMARY_MART} and build.status = 'active'
-    ),
-    published as materialized (
+    with published as materialized (
       select publication.publication_id, finished.finished_at as published_at
-        from active
-        join ingest.run run on run.mode in (${modes}) and run.status = 'published'
-         and run.ended_at >= active.read_at - ${PUBLISH_LIMIT.toString()}::interval
+        from ingest.run run
         join ingest.publication publication on publication.run_id = run.run_id and publication.status = 'published'
         cross join lateral (
           select ${publicationFinishedAt(sql`publication`)} as finished_at
         ) finished
-       where finished.finished_at >= active.read_at - ${READ_MARGIN.toString()}::interval
+       where run.mode in (${modes}) and run.status = 'published'
+         and run.ended_at >= ${readAt} - ${PUBLISH_LIMIT.toString()}::interval
+         and finished.finished_at >= ${readAt} - ${READ_MARGIN.toString()}::interval
     ),
     round as materialized (
       select revision.auction_attempt_id,
@@ -112,32 +122,37 @@ export function roundSummarySourceQuery(): SQL {
         ) revision
        group by revision.auction_attempt_id
     )
-    select active.build_id::text as build_id,
-           case when exists (
-             select 1 from core.code_release release join core.code_scheme scheme on scheme.code_scheme_id = release.code_scheme_id
-              where scheme.namespace = active.region_scheme
-           ) then active.region_scheme end as translate_region_to,
-           (select count(*)::int from published) as publications_after_build,
+    select (select count(*)::int from published) as publications_after_build,
            to_char(${resultsThrough()} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as results_through,
            (select array_agg(round.auction_attempt_id order by round.auction_attempt_id)::text from round) as attempt_ids,
-           (select array_agg(round.result_published_at order by round.auction_attempt_id)::text from round) as result_published_at
-      from active`;
+           (select array_agg(round.result_published_at order by round.auction_attempt_id)::text from round) as result_published_at`;
 }
 
-/** 활성 build가 없으면 null이다. 그때 회차 요약을 읽는 화면은 빈 결과를 낸다(ADR 0011). */
+async function firstRow<Row>(database: RoundSummaryDatabase, query: SQL): Promise<Row | undefined> {
+  const result = await database.execute(query);
+  return Array.isArray(result) ? (result as readonly Row[])[0] : undefined;
+}
+
+/**
+ * 활성 build가 없으면 null이다. 그때 회차 요약을 읽는 화면은 빈 결과를 낸다(ADR 0011).
+ *
+ * 스냅샷 없이 불러도 두 문장의 답은 섞이지 않는다. 둘째 문장은 첫 문장이 고른 build의 시각만 쓰고, 그 사이 새 build가 활성이 되어도 앞 build의 줄은
+ * 남아 있으며, 그 사이 끝난 발행은 core에서 읽을 공고로 더해진다.
+ */
 export async function readRoundSummarySource(database: RoundSummaryDatabase): Promise<RoundSummarySource | null> {
-  const result = await database.execute(roundSummarySourceQuery());
-  const row = Array.isArray(result) ? (result as readonly SourceRow[])[0] : undefined;
-  if (row === undefined) return null;
+  const build = await firstRow<ActiveBuildRow>(database, activeBuildQuery());
+  if (build === undefined) return null;
+  const after = await firstRow<CollectedRow>(database, collectedAfterBuildQuery(build.read_at));
+  if (after === undefined) throw new Error("build 뒤 수집을 읽는 조회가 행을 돌려주지 않았다");
   return {
-    buildId: BigInt(row.build_id),
-    translateRegionTo: row.translate_region_to,
-    publicationsAfterBuild: Number(row.publications_after_build),
-    resultsThrough: row.results_through === null ? null : Temporal.Instant.from(row.results_through),
+    buildId: BigInt(build.build_id),
+    translateRegionTo: build.translate_region_to,
+    publicationsAfterBuild: Number(after.publications_after_build),
+    resultsThrough: after.results_through === null ? null : Temporal.Instant.from(after.results_through),
     // 발행은 끝났는데 실은 공고가 없는 회차뿐이면 함께 읽을 것이 없다.
-    collected: row.attempt_ids === null || row.result_published_at === null
+    collected: after.attempt_ids === null || after.result_published_at === null
       ? null
-      : { auctionAttemptIds: row.attempt_ids, resultPublishedAt: row.result_published_at },
+      : { auctionAttemptIds: after.attempt_ids, resultPublishedAt: after.result_published_at },
   };
 }
 
