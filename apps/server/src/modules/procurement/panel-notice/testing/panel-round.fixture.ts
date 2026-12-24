@@ -1,6 +1,7 @@
 /** @module 책임: 패널 공고 기록 시험이 함께 쓰는 회차 사실과 명단 줄의 기본값을 소유한다. 하한 90%, 기초금액과 예정가격이 같은 1,000,000원이다. */
 import { bidRate, canonicalDecimal, krw, observedBidRate, Temporal } from "@eatbid/domain";
 
+import { belowFloorAmount } from "../../application/auction-ledger-row";
 import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-reader";
 import type { RosterSubmissionRecord } from "../../application/auction-roster-reader";
 import type { OpenedRoster } from "../application/opened-roster";
@@ -35,12 +36,16 @@ export function panelRound(overrides: Partial<AuctionLedgerFactRecord> = {}): Au
   };
 }
 
+/** 줄마다 다른 명단 순번이다. 하한미달 판정이 이 순번으로 줄을 찾는다. */
+let rosterOrdinal = 1;
+
 export function rosterRow(supplierPartyId: bigint, amount: string | null, rate: string, supplierName: string | null = null): RosterSubmissionRecord {
   return {
-    supplierPartyId, supplierName, effectiveAmount: amount === null ? null : won(amount), bidRate: observedBidRate(rate),
+    rosterOrdinal: rosterOrdinal++, supplierPartyId, supplierName, effectiveAmount: amount === null ? null : won(amount), bidRate: observedBidRate(rate),
   } as unknown as RosterSubmissionRecord;
 }
 
-export const rosterOf = (rows: readonly RosterSubmissionRecord[], floorFacts: Partial<OpenedRoster["floorFacts"]> = {}): OpenedRoster => ({
-  rows, floorFacts: { floorRate: FLOOR_90, baseAmount: MILLION, plannedAmount: MILLION, ...floorFacts },
-});
+export const rosterOf = (rows: readonly RosterSubmissionRecord[], floorFacts: Partial<OpenedRoster["floorFacts"]> = {}): OpenedRoster => {
+  const facts = { floorRate: FLOOR_90, baseAmount: MILLION, plannedAmount: MILLION, ...floorFacts };
+  return { rows, belowFloor: new Map(rows.map((row) => [row.rosterOrdinal, belowFloorAmount(row.effectiveAmount, facts)])), floorFacts: facts };
+};

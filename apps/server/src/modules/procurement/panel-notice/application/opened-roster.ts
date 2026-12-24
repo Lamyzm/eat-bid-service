@@ -1,19 +1,20 @@
 /**
  * @module 책임: 개찰한 공고의 명단에서 하한미달 업체 수, 내 등수, 낙찰 업체 다음으로 낮은 업체를 세고, 마감 전에 준 eatbid 값을 그 명단에 대본 판정을
- * 소유한다(#1389). 하한미달은 명단 화면과 같은 판정(`belowFloorAmount`)을 쓴다.
+ * 소유한다(#1389). 하한미달은 명단 조회가 줄마다 낸 판정을 그대로 쓴다.
  */
 import type { Money } from "@eatbid/domain";
 
-import { baseRelativeOf, belowFloorAmount, ledgerAmount, type LedgerValue } from "../../application/auction-ledger-row";
+import { baseRelativeOf, belowFloorAmount, compareAmounts, compareRates, ledgerAmount, type LedgerValue } from "../../application/auction-ledger-row";
 import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-reader";
 import type { AuctionRosterRecord, RosterSubmissionRecord } from "../../application/auction-roster-reader";
 
 export type EatbidVerdict = "won" | "lost" | "below-floor";
-
-type FloorFacts = Pick<AuctionLedgerFactRecord, "floorRate" | "baseAmount" | "plannedAmount">;
+export type FloorFacts = Pick<AuctionLedgerFactRecord, "floorRate" | "baseAmount" | "plannedAmount">;
 
 export interface OpenedRoster {
   readonly rows: AuctionRosterRecord["rows"];
+  /** 명단 조회가 줄의 `rosterOrdinal`마다 이미 낸 하한미달 판정이다. 금액이나 하한을 모르면 null이다. */
+  readonly belowFloor: ReadonlyMap<number, boolean | null>;
   readonly floorFacts: FloorFacts;
 }
 
@@ -22,37 +23,39 @@ interface StandingBid {
   readonly amount: Money;
 }
 
-function lower(left: Money, right: Money): number {
-  const difference = minorUnits(left) - minorUnits(right);
-  return difference < 0n ? -1 : difference > 0n ? 1 : 0;
-}
-
-/** `Money`의 금액은 늘 소수 둘째 자리까지라 점만 떼면 전 단위 정수다. 부동소수로 견주지 않는다(AGENTS 15). */
-function minorUnits(money: Money): bigint {
-  return BigInt(money.amount.replace(".", ""));
-}
+const belowOf = (roster: OpenedRoster, row: RosterSubmissionRecord) => roster.belowFloor.get(row.rosterOrdinal) ?? null;
 
 /** 하한 이상인 투찰을 낮은 값부터 세운다. 하한을 모르면 한 줄도 하한 이상이라 할 수 없어 null이다. */
-function standingBids({ rows, floorFacts }: OpenedRoster): readonly StandingBid[] | null {
-  const judged = rows.map((row) => ({ row, amount: row.effectiveAmount, below: belowFloorAmount(row.effectiveAmount, floorFacts) }));
-  if (rows.length > 0 && judged.every(({ below }) => below === null)) return null;
-  return judged
-    .flatMap(({ row, amount, below }) => (amount !== null && below === false ? [{ row, amount }] : []))
-    .sort((left, right) => lower(left.amount, right.amount));
+function standingBids(roster: OpenedRoster): readonly StandingBid[] | null {
+  const { rows } = roster;
+  if (rows.length > 0 && rows.every((row) => belowOf(roster, row) === null)) return null;
+  return rows
+    .flatMap((row) => (row.effectiveAmount !== null && belowOf(roster, row) === false ? [{ row, amount: row.effectiveAmount }] : []))
+    .sort((left, right) => compareAmounts(left.amount, right.amount));
 }
 
 /** 하한보다 낮게 넣은 명단 줄 수다. 참여 업체 수(명단 줄 수)와 같은 셈이다. 하한을 모르면 null이다. */
 export function belowFloorCountOf(roster: OpenedRoster): number | null {
   if (standingBids(roster) === null) return null;
-  return roster.rows.filter((row) => belowFloorAmount(row.effectiveAmount, roster.floorFacts) === true).length;
+  return roster.rows.filter((row) => belowOf(roster, row) === true).length;
 }
 
-/** 하한 이상 가운데 낮은 값부터 센 등수다. 나보다 낮게 넣은 다른 업체 수에 1을 더한다. 사이트의 공고 상세(`placeAmong`)와 같은 셈이다. */
+/** 이 업체가 넣은 줄이 모두 하한미달인가다. 하한 이상 줄이 하나라도 있으면 아니고, 줄이 없거나 판정하지 못한 줄뿐이면 null이다. */
+export function ownBelowFloor(roster: OpenedRoster, supplierPartyId: bigint): boolean | null {
+  const judged = roster.rows.filter((row) => row.supplierPartyId === supplierPartyId).map((row) => belowOf(roster, row));
+  if (judged.includes(false)) return false;
+  return judged.length > 0 && judged.every((below) => below === true) ? true : null;
+}
+
+/**
+ * 하한 이상 가운데 낮은 투찰률부터 센 등수다. 나보다 낮게 넣은 다른 업체 수에 1을 더하고, 투찰률이 같으면 같은 등수다. 사이트의 공고 상세(`placeAmong`)와
+ * 같은 셈이다. 금액으로 견주면 투찰률이 같은 두 업체가 사이트에서는 공동 1등, 패널에서는 1등과 2등이 된다.
+ */
 export function placeOf(roster: OpenedRoster, supplierPartyId: bigint): number | null {
   const standing = standingBids(roster);
   const own = standing?.find(({ row }) => row.supplierPartyId === supplierPartyId);
   if (standing === null || own === undefined) return null;
-  const ahead = standing.filter(({ row, amount }) => row.supplierPartyId !== supplierPartyId && lower(amount, own.amount) < 0);
+  const ahead = standing.filter(({ row }) => row.supplierPartyId !== supplierPartyId && compareRates(row.bidRate, own.row.bidRate) < 0);
   return 1 + new Set(ahead.map(({ row }) => row.supplierPartyId)).size;
 }
 
@@ -75,5 +78,5 @@ export function verdictOf(roster: OpenedRoster, value: Money, ownPartyId: bigint
   if (below) return "below-floor";
   const rival = standingBids(roster)?.find(({ row }) => row.supplierPartyId !== ownPartyId);
   if (rival === undefined) return null;
-  return lower(value, rival.amount) <= 0 ? "won" : "lost";
+  return compareAmounts(value, rival.amount) <= 0 ? "won" : "lost";
 }

@@ -27,7 +27,7 @@ const opened = {
   floor: value,
   bidderCount: 27,
   belowFloorCount: 4,
-  own: { value, place: 6, belowFloor: false, won: false },
+  own: { result: "above-floor", value, place: 6, belowFloor: false },
   winner: { name: "라마식품", value },
   runnerUp: { name: null, value },
   eatbid: { state: "value", modelId: "k2", value, basis: "replay", verdict: "won" },
@@ -60,7 +60,13 @@ describe("확장 패널 공고 기록 operation 계약(#1389)", () => {
     };
     expect(accepts(waiting)).toBe(true);
     expect(accepts({ ...waiting, winner: null })).toBe(false);
+    expect(accepts({ ...waiting, eatbid: { state: "value", modelId: "k2", value, basis: "at-close" } })).toBe(true);
+    expect(accepts({ ...waiting, eatbid: { state: "value", modelId: "k2", value } })).toBe(false);
+    expect(accepts({ state: "cancelled", ...found })).toBe(true);
     expect(accepts(opened)).toBe(true);
+    // 단가로 적힌 공고는 넣은 것과 낙찰 업체를 알아도 값을 옮길 수 없다. 안 넣은 공고(null)와 다르다.
+    expect(accepts({ ...opened, own: { result: "won", value: null, place: null, belowFloor: null }, winner: { name: "라마식품", value: null } })).toBe(true);
+    expect(accepts({ ...opened, own: null })).toBe(true);
   });
 
   test("지난 낙찰은 정한 수를 넘지 않고, 판정은 값이 있을 때만 있다", () => {

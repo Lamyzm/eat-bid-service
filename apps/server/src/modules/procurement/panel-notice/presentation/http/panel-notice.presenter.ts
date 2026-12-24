@@ -49,8 +49,9 @@ export function toMyPanelNoticeResponse(record: MyPanelNoticeRecord): MyPanelNot
     case "no-pass":
     case "auction-not-found":
       return { state: record.state };
+    case "cancelled":
     case "open":
-      return { state: "open", ...noticeWire(record, null) };
+      return { state: record.state, ...noticeWire(record, null) };
     case "waiting":
       return {
         state: "waiting",

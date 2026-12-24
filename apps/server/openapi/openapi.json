@@ -18002,6 +18002,38 @@
               },
               "state": {
                 "enum": [
+                  "cancelled"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "auction",
+              "pastAwards",
+              "meta",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "auction": {
+                "$ref": "#/components/schemas/PanelNoticeAuction"
+              },
+              "meta": {
+                "$ref": "#/components/schemas/PanelNoticeMeta"
+              },
+              "pastAwards": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PanelPastAwards"
+                  }
+                ],
+                "nullable": true
+              },
+              "state": {
+                "enum": [
                   "open"
                 ],
                 "type": "string"
@@ -25754,6 +25786,13 @@
           {
             "additionalProperties": false,
             "properties": {
+              "basis": {
+                "enum": [
+                  "served-before-close",
+                  "at-close"
+                ],
+                "type": "string"
+              },
               "modelId": {
                 "enum": [
                   "k2",
@@ -25776,7 +25815,8 @@
             "required": [
               "state",
               "modelId",
-              "value"
+              "value",
+              "basis"
             ],
             "type": "object"
           },
@@ -25817,7 +25857,12 @@
             "type": "string"
           },
           "value": {
-            "$ref": "#/components/schemas/AuctionLedgerValue"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -25877,18 +25922,30 @@
             ],
             "nullable": true
           },
-          "value": {
-            "$ref": "#/components/schemas/AuctionLedgerValue"
+          "result": {
+            "enum": [
+              "won",
+              "above-floor",
+              "below-floor",
+              "failed",
+              "unknown"
+            ],
+            "type": "string"
           },
-          "won": {
-            "type": "boolean"
+          "value": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
           }
         },
         "required": [
+          "result",
           "value",
           "place",
-          "belowFloor",
-          "won"
+          "belowFloor"
         ],
         "type": "object"
       },
@@ -25900,7 +25957,8 @@
               "basis": {
                 "enum": [
                   "replay",
-                  "given"
+                  "served-before-close",
+                  "at-close"
                 ],
                 "type": "string"
               },

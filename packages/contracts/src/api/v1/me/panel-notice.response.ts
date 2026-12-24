@@ -9,6 +9,7 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
+import { MY_AUCTION_LEDGER_RESULTS } from "./auction-ledger-mine.response";
 import { auctionLedgerValueSchema } from "./auction-ledger.response";
 
 /** 패널이 싣는 지난 낙찰 수의 상한이다. 가장 최근 하나를 먼저 보이고 나머지는 펼치면 보인다. */
@@ -45,41 +46,49 @@ export const panelNoticeAuctionSchema = z.strictObject({
 const panelValueModelSchema = z.enum(["k2", "v6", "b0", "national"]);
 const panelNoValueReasonSchema = z.enum(["floor-rate-excluded", "not-computed", "not-offered"]);
 
-/** 마감 뒤 개찰 결과를 기다리는 공고의 eatbid 값이다. 마감 전에 보인 값이고, 보인 적이 없으면 마감 시각 기준으로 고른 값이다. */
+/**
+ * 마감 뒤에 고른 eatbid 값이 어디서 왔는가다. `served-before-close`는 마감 전에 이 계정에 보인 마지막 값, `at-close`는 보인 적이 없어 마감 시각에 알 수
+ * 있던 재료로 고른 값이다. 둘을 합치면 준 적 없는 값을 준 값이라고 말하게 된다.
+ */
+const panelGivenBasisSchema = z.enum(["served-before-close", "at-close"]);
+
+/** 마감 뒤 개찰 결과를 기다리는 공고의 eatbid 값이다. */
 export const panelNoticeEatbidSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("value"), modelId: panelValueModelSchema, value: auctionLedgerValueSchema }),
+  z.strictObject({ state: z.literal("value"), modelId: panelValueModelSchema, value: auctionLedgerValueSchema, basis: panelGivenBasisSchema }),
   z.strictObject({ state: z.literal("none"), reason: panelNoValueReasonSchema }),
 ]).meta({ id: "PanelNoticeEatbid" });
 
 /**
- * 개찰 뒤 eatbid 값과, 그 값을 넣었다면 어땠을지다. `replay`는 결과 화면과 같은 다시 계산한 값이고(PDR-0034), 아직 계산하지 않은 공고는 마감 전에 준
- * 값(`given`)을 실제 명단에 대본다. `verdict`는 하한이나 다른 업체의 값을 몰라 가릴 수 없으면 null이다.
+ * 개찰 뒤 eatbid 값과, 그 값을 넣었다면 어땠을지다. `replay`는 결과 화면과 같은 다시 계산한 값이고(PDR-0034), 아직 계산하지 않은 공고는
+ * `served-before-close`나 `at-close` 값을 실제 명단에 대본다. `verdict`는 하한이나 다른 업체의 값을 몰라 가릴 수 없으면 null이다.
  */
 export const panelNoticeReplayedEatbidSchema = z.discriminatedUnion("state", [
   z.strictObject({
     state: z.literal("value"),
     modelId: panelValueModelSchema,
     value: auctionLedgerValueSchema,
-    basis: z.enum(["replay", "given"]),
+    basis: z.enum(["replay", ...panelGivenBasisSchema.options]),
     verdict: z.enum(["won", "lost", "below-floor"]).nullable(),
   }),
   z.strictObject({ state: z.literal("none"), reason: panelNoValueReasonSchema }),
 ]).meta({ id: "PanelNoticeReplayedEatbid" });
 
 /**
- * 이 사업장이 넣은 값과 결과다. `place`는 하한 이상 가운데 낮은 값부터 센 등수이고, 하한미달이거나 하한을 모르면 null이다. 사이트의 공고 상세와 같은
- * 셈이다. eaT 순위는 하한미달 업체에도 붙어 있어 쓰지 않는다.
+ * 이 사업장이 넣은 공고의 결과다. 안 넣은 공고에는 이 칸이 없다(null). 넣은 것은 알지만 명단에 줄이 없거나 단가로 적힌 공고라 기초금액 대비 %로 옮길 수
+ * 없으면 `value`만 null이다. `result`는 사이트의 결과 화면과 같은 말이다. `place`는 하한 이상 가운데 낮은 투찰률부터 센 등수이고, 하한미달이거나 명단을
+ * 견줄 수 없으면 null이다. 사이트의 공고 상세와 같은 셈이다. eaT 순위는 하한미달 업체에도 붙어 있어 쓰지 않는다.
  */
 export const panelNoticeOwnBidSchema = z.strictObject({
-  value: auctionLedgerValueSchema,
+  result: z.enum(MY_AUCTION_LEDGER_RESULTS).exclude(["roster-pending"]),
+  value: auctionLedgerValueSchema.nullable(),
   place: nonNegativeCountSchema.nullable(),
   belowFloor: z.boolean().nullable(),
-  won: z.boolean(),
 }).meta({ id: "PanelNoticeOwnBid" });
 
+/** 이름이나 값을 모르면 그 칸만 null이다. 단가로 적힌 공고는 낙찰 업체를 알아도 값을 기초금액 대비 %로 옮길 수 없다. */
 export const panelNoticeFirmSchema = z.strictObject({
   name: z.string().min(1).max(512).nullable(),
-  value: auctionLedgerValueSchema,
+  value: auctionLedgerValueSchema.nullable(),
 }).meta({ id: "PanelNoticeFirm" });
 
 /** 값을 낸 규칙의 판과 자료 build다(AGENTS 7). */
@@ -101,13 +110,15 @@ const foundNoticeSchema = z.strictObject({
  * 공고가 어디까지 왔는지로 가른다.
  * - `no-pass`: 이용권이 없다. 다른 사실은 싣지 않는다 — 숨김을 확장 화면에 맡기지 않는다.
  * - `auction-not-found`: 열린 공고에도, 이 사업장이 넣었거나 확장이 본 마감 공고에도 없다.
- * - `open`: 마감 전이다. 값은 `getMyBusinessBidValue`가 준다.
+ * - `cancelled`: eaT가 공고를 취소했다(원천 상태 `공고취소`). 개찰 결과가 오지 않는다.
+ * - `open`: 마감 전이다. 마감 시각을 모르면 개찰 시각 전까지다. 값은 `getMyBusinessBidValue`가 준다.
  * - `waiting`: 마감했지만 결과를 아직 싣지 않는다. 개찰 + 20분 전에는 받아 둔 명단이 있어도 이 상태다.
  * - `opened`: 명단을 관측했다. `winner`는 낙찰 업체, `runnerUp`은 낙찰 업체를 뺀 하한 이상 가운데 가장 낮은 업체다.
  */
 export const myPanelNoticeV1ResponseSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("no-pass") }),
   z.strictObject({ state: z.literal("auction-not-found") }),
+  foundNoticeSchema.safeExtend({ state: z.literal("cancelled") }),
   foundNoticeSchema.safeExtend({ state: z.literal("open") }),
   foundNoticeSchema.safeExtend({
     state: z.literal("waiting"),

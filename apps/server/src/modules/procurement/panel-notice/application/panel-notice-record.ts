@@ -12,6 +12,9 @@ export type GivenEatbid = BeforeOpening["rows"][number]["eatbid"];
 export type OpenedOutcome = Extract<MyAuctionOutcomeRecord, { state: "opened" }>;
 type NoValueReason = "floor-rate-excluded" | "not-computed" | "not-offered";
 type ValueModel = Extract<GivenEatbid, { kind: "value" }>["modelId"];
+/** 마감 뒤에만 고르므로 지금 고른 값(`live`)은 없다. */
+export type GivenBasis = Exclude<Extract<GivenEatbid, { kind: "value" }>["basis"], "live">;
+type OwnResult = Exclude<OpenedOutcome["rows"][number]["result"], "not-bid" | "roster-pending">;
 
 export interface PastAwardsRecord {
   readonly openedFrom: Temporal.Instant;
@@ -28,7 +31,7 @@ export interface PanelNoticeBase {
 }
 
 export type PanelNoticeEatbid =
-  | { readonly state: "value"; readonly modelId: ValueModel; readonly value: LedgerValue }
+  | { readonly state: "value"; readonly modelId: ValueModel; readonly value: LedgerValue; readonly basis: GivenBasis }
   | { readonly state: "none"; readonly reason: NoValueReason };
 
 export type PanelNoticeReplayedEatbid =
@@ -36,14 +39,14 @@ export type PanelNoticeReplayedEatbid =
     readonly state: "value";
     readonly modelId: ValueModel;
     readonly value: LedgerValue;
-    readonly basis: "replay" | "given";
+    readonly basis: "replay" | GivenBasis;
     readonly verdict: EatbidVerdict | null;
   }
   | { readonly state: "none"; readonly reason: NoValueReason };
 
 export interface PanelNoticeFirm {
   readonly name: string | null;
-  readonly value: LedgerValue;
+  readonly value: LedgerValue | null;
 }
 
 export interface OpenedPanelNotice {
@@ -51,7 +54,13 @@ export interface OpenedPanelNotice {
   readonly floor: LedgerValue | null;
   readonly bidderCount: number;
   readonly belowFloorCount: number | null;
-  readonly own: { readonly value: LedgerValue; readonly place: number | null; readonly belowFloor: boolean | null; readonly won: boolean } | null;
+  /** 안 넣은 공고면 null이다. 넣은 값을 읽지 못한 공고는 `value`만 null이다. */
+  readonly own: {
+    readonly result: OwnResult;
+    readonly value: LedgerValue | null;
+    readonly place: number | null;
+    readonly belowFloor: boolean | null;
+  } | null;
   readonly winner: PanelNoticeFirm | null;
   readonly runnerUp: PanelNoticeFirm | null;
   readonly eatbid: PanelNoticeReplayedEatbid;
@@ -61,7 +70,7 @@ export interface OpenedPanelNotice {
 export type MyPanelNoticeRecord =
   | { readonly state: "no-pass" }
   | { readonly state: "auction-not-found" }
-  | PanelNoticeBase & { readonly state: "open" }
+  | PanelNoticeBase & { readonly state: "cancelled" | "open" }
   | PanelNoticeBase & {
     readonly state: "waiting";
     readonly rosterExpectedAt: Temporal.Instant | null;
