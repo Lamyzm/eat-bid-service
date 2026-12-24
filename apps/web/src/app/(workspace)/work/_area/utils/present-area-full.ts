@@ -17,7 +17,7 @@ export interface SidoView {
 export interface AreaButton {
   readonly area: Area;
   readonly name: string;
-  /** 참가 제한에 이 지역이 적힌 공고 수다. */
+  /** 이 지역을 골랐을 때의 공고 수다. 시군구에는 함께 켜지는 시도 전체 제한 공고도 들어 있다. */
   readonly count: number;
   readonly on: boolean;
 }
@@ -46,18 +46,30 @@ export function firstSido(summary: NoticeSummary): string | null {
 }
 
 function buttonsOf(
-  { facets, areas }: NoticeSummary,
+  { facets, areas, filter }: NoticeSummary,
   shown: readonly Area[],
   nameOf: (area: Area) => string
 ): readonly AreaButton[] {
-  const counts = new Map(
-    facets.eligibilityAreas.map(({ area, count }) => [area.codeValueId, count])
+  const counts = new Map(facets.eligibilityAreas.map((cell) => [cell.area.codeValueId, cell]));
+  const wholes = new Map(
+    facets.eligibilityAreas
+      .map(({ area, count }) => ({ ...areaOf(area), count }))
+      .filter(({ sigungu }) => sigungu === null)
+      .map((whole) => [whole.sidoCode, whole])
   );
+  const countOf = ({ id, sidoCode }: Area): number => {
+    const cell = counts.get(id);
+    const whole = wholes.get(sidoCode);
+    // 사용자가 뺀 시도 전체는 시군구를 골라도 다시 켜지지 않는다.
+    if (whole !== undefined && filter.search.without.includes(whole.id)) return cell?.count ?? 0;
+    // 이 지역만 적힌 공고가 없으면 칸이 오지 않는다. 골랐을 때 남는 것은 시도 전체 제한 공고다.
+    return cell === undefined ? (whole?.count ?? 0) : (cell.countWithSido ?? cell.count);
+  };
   const on = new Set([...areas.picked, ...areas.added].map(({ id }) => id));
   return shown.map((area) => ({
     area,
     name: nameOf(area),
-    count: counts.get(area.id) ?? 0,
+    count: countOf(area),
     on: on.has(area.id)
   }));
 }

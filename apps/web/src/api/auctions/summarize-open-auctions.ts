@@ -32,7 +32,7 @@ export type OpenAuctionSummaryInput = {
   readonly eligibilityUnknown?: 'exclude';
   readonly qMatch?: 'words';
   /** `facets`는 칸마다 그 칸의 거름만 빼고 센 수다. 아래 둘은 `facets`와 함께만 보낸다. */
-  readonly include?: readonly 'facets'[];
+  readonly include?: readonly ('facets' | 'area-with-sido')[];
   readonly facetDay?: string;
   readonly facetAreas?: readonly string[];
 };

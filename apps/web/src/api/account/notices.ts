@@ -1,11 +1,13 @@
 /**
- * @module 책임: 넣을 공고 펼침판이 읽는 두 개인 조회(보이는 쪽의 값, 지난 1년 넣은 공고 요약)를 계약 query로 호출하고, 남의 사업장(403)을 결과 값으로
+ * @module 책임: 넣을 공고 펼침판이 읽는 세 개인 조회(보이는 쪽의 값, 개찰 전에 넣은 공고, 지난 1년 넣은 공고 요약)를 계약 query로 호출하고, 남의 사업장(403)을 결과 값으로
  * 돌려준다(#1249).
  */
 import {
   myBidHistorySummaryV1Operations,
+  myEnteredAuctionsV1Operations,
   myNoticeValuesV1Operations,
   type MyBidHistorySummaryV1Response,
+  type MyEnteredAuctionsV1Response,
   type MyNoticeValuesV1Response
 } from '@eatbid/contracts/api/v1/me';
 
@@ -14,6 +16,9 @@ import type { ForbiddenRead } from './home';
 
 export type MyNoticeValuesRead =
   | { readonly kind: 'values'; readonly response: MyNoticeValuesV1Response }
+  | ForbiddenRead;
+export type MyEnteredAuctionsRead =
+  | { readonly kind: 'entered'; readonly response: MyEnteredAuctionsV1Response }
   | ForbiddenRead;
 export type MyBidHistoryRead =
   | { readonly kind: 'history'; readonly response: MyBidHistorySummaryV1Response }
@@ -42,6 +47,24 @@ export async function getMyNoticeValuesWith(
   try {
     return {
       kind: 'values',
+      response: await request({ operation, path: undefined, query, signal: input.signal })
+    };
+  } catch (error) {
+    if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
+    throw error;
+  }
+}
+
+/** 답에 없는 공고는 넣지 않은 공고가 아니라 넣었는지 모르는 공고다. 부르는 쪽은 있는 것만 `넣음`으로 보인다(PDR-0042 결정 7). */
+export async function listMyEnteredAuctionsWith(
+  request: ContractRequest,
+  input: BusinessInput
+): Promise<MyEnteredAuctionsRead> {
+  const operation = myEnteredAuctionsV1Operations.listMyEnteredAuctions;
+  const query = operation.querySchema.parse(businessQuery(input.businessIds));
+  try {
+    return {
+      kind: 'entered',
       response: await request({ operation, path: undefined, query, signal: input.signal })
     };
   } catch (error) {

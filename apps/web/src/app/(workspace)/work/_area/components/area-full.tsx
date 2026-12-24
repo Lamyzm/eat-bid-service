@@ -65,7 +65,7 @@ function AreaPicker({
       </Refreshing>
       <TileSheet
         title={sidos.find(({ code }) => code === look)?.name ?? '시도'}
-        description='공고에 적힌 참가 제한 지역 기준이에요'
+        description='시군구 건수에는 시도 전체 공고도 들어 있어요'
       >
         <Refreshing active={refreshing}>
           <AreaButtons

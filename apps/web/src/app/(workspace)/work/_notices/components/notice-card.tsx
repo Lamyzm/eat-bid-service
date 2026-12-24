@@ -11,7 +11,7 @@ import { useNoticeBusinesses } from '@/app/(workspace)/work/_hooks/use-businesse
 import type { NoticeValueRead } from '../hooks/use-notice-values';
 import { useSettled } from '../hooks/use-school-record';
 import { useTallWindow } from '../hooks/use-tall-window';
-import { noticeFacts } from '../utils/present-facts';
+import { enteredNames, noticeFacts } from '../utils/present-facts';
 import { schoolOf } from '@/app/(workspace)/work/_utils/present-notices';
 import { shownPercents } from '../utils/present-values';
 import { CardValueArea } from './card-values';
@@ -21,10 +21,13 @@ import { PastWins } from './past-wins';
 export function NoticeCard({
   notice,
   value,
+  enteredBy,
   today
 }: {
   readonly notice: OpenAuction;
   readonly value: NoticeValueRead;
+  /** 이 공고를 넣은 것이 확인된 사업장이다. */
+  readonly enteredBy: readonly string[];
   readonly today: string;
 }) {
   const { nameOf } = useNoticeBusinesses();
@@ -74,6 +77,12 @@ export function NoticeCard({
           )}
         </Tabs>
       </div>
+      {/* 늦게 와도 위의 값과 기록이 밀리지 않도록 단추 바로 위에 둔다. */}
+      {enteredBy.length === 0 ? null : (
+        <p data-slot='card-entered'>
+          <b>넣은 사업장</b> {enteredNames(enteredBy.map(nameOf))}
+        </p>
+      )}
       <a
         href={EAT_SITE_URL}
         target='_blank'

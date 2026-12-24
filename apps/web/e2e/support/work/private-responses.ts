@@ -2,6 +2,7 @@
 import { Temporal } from '@eatbid/domain';
 import {
   myBidHistorySummaryV1ResponseSchema,
+  myEnteredAuctionsV1ResponseSchema,
   myNoticeValuesV1ResponseSchema
 } from '@eatbid/contracts/api/v1/me';
 import {
@@ -101,6 +102,36 @@ export function noticeValuesResponse(
       calculationVersion: 'notice-values-v1',
       openAuctionSnapshotBuild: lineage('open-auctions-v2', null)
     }
+  });
+}
+
+/** 번호가 7로 나누어떨어지는 공고를 넣었다. 사업장마다 넣은 공고가 달라 한 공고를 넣은 사업장 수도 여러 가지다. */
+const enteredBusinesses = (auctionId: string, businesses: readonly WorkBusiness[]) =>
+  Number(auctionId) % 7 === 0
+    ? businesses.filter(
+        ({ businessId, linked }) => linked && (Number(auctionId) / 7 + Number(businessId)) % 3 !== 0
+      )
+    : [];
+
+export function enteredResponse(
+  notices: readonly WorkNotice[],
+  businesses: readonly WorkBusiness[]
+) {
+  return myEnteredAuctionsV1ResponseSchema.parse({
+    auctions: notices.flatMap(({ wire: { auctionAttemptId } }) => {
+      const entered = enteredBusinesses(auctionAttemptId, businesses);
+      return entered.length === 0
+        ? []
+        : [
+            {
+              auctionId: auctionAttemptId,
+              businessIds: entered.map(({ businessId }) => businessId),
+              observedAt: now()
+            }
+          ];
+    }),
+    truncated: false,
+    meta: { asOf: now() }
   });
 }
 

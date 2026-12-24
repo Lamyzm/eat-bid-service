@@ -212,6 +212,21 @@
     font-size: 0.8125rem;
     line-height: 1.125rem;
   }
+  /* 줄 높이를 바꾸지 않게 옆 글의 높이에 맞춘다. */
+  [data-slot='notice-entered'] {
+    height: 1.125rem;
+  }
+  [data-slot='card-entered'] {
+    margin-bottom: 0.5rem;
+    color: var(--eb-ink-2);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    word-break: keep-all;
+    > b {
+      margin-right: 0.25rem;
+      color: var(--eb-ink-1);
+    }
+  }
   [data-slot='notice-base'] {
     display: none;
     flex: none;

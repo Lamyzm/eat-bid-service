@@ -167,9 +167,12 @@ test('김해시를 고르면 경남 전체 제한 공고가 함께 나오고, �
   // 이름표가 도형을 덮고 누름을 대신 받는다. 사람이 누르는 그 자리를 그대로 누른다.
   await sidoButton(page, '경남').click({ force: true });
   const sigungus = tile(page, 'area').getByRole('group', { name: '시군구 고르기' });
-  await sigungus.getByRole('button', { name: /^김해시 / }).click();
+  const gimhae = sigungus.getByRole('button', { name: /^김해시 / });
+  const promised = await gimhae.locator('b').innerText();
+  await gimhae.click();
   await workReady(page);
   await page.keyboard.press('Escape');
+  await expect(total(page)).toHaveText(`마감 순 ${promised}건`);
   const both = [idOf('경남/김해시'), idOf('경남/전체')];
   await expectTotal(page, {
     ...RECENT_KINDS,

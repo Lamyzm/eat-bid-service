@@ -74,6 +74,102 @@ test('값을 묻는 사이 마감된 공고는 그 줄과 카드에서 마감이
   await expect(card(page)).toContainText('마감됐거나 취소된 공고예요');
 });
 
+test('넣은 것을 확인한 공고에만 넣음이 붙고, 카드가 넣은 사업장을 말하며, 늦게 와도 줄과 카드의 값이 밀리지 않는다', async ({
+  page
+}) => {
+  const held = Promise.withResolvers<void>();
+  const entered: { auctionId: string; businessIds: string[] }[] = [];
+  await signInWork(page, '3');
+  await page.route('**/me/entered-auctions*', async (route) => {
+    const response = await route.fetch();
+    entered.push(...((await response.json()) as { auctions: typeof entered }).auctions);
+    await held.promise;
+    await route.fulfill({ response });
+  });
+  await page.goto('/work');
+  await workReady(page);
+  const marks = rows(page).locator('[data-slot="notice-entered"]');
+  const words = card(page).locator('[data-slot="card-entered"]');
+  const boxes = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-slot="notice-row"], [data-slot="card-body"] > *')].map(
+        (node) => node.getBoundingClientRect().toJSON() as DOMRect
+      )
+    );
+  const ids = await rows(page)
+    .locator('[data-notice]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-notice')!));
+  const target = ids.find((id) => entered.some(({ auctionId }) => auctionId === id))!;
+  await page.locator(`[data-notice="${target}"]`).click();
+  await workReady(page);
+  await expect(marks).toHaveCount(0);
+  await expect(words).toHaveCount(0);
+  const before = await boxes();
+
+  held.resolve();
+  const expected = ids.filter((id) => entered.some(({ auctionId }) => auctionId === id));
+  await expect(marks).toHaveCount(expected.length);
+  expect(expected.length, '넣지 않은 것으로 보이는 줄도 있다').toBeLessThan(ids.length);
+  await expect(words).toContainText('넣은 사업장');
+  const { businessIds } = entered.find(({ auctionId }) => auctionId === target)!;
+  expect((await words.innerText()).split(',')).toHaveLength(businessIds.length);
+  expect(await boxes()).toEqual(before);
+  await expect(tile(page, 'list')).not.toContainText(/안 넣음|넣지 않음/);
+  // 기록에 없는 줄은 넣었는지 모르는 줄이다. 넣음이라는 글이 표시 밖의 자리에 새지 않는다.
+  await expect(rows(page).filter({ hasText: '넣음' })).toHaveCount(expected.length);
+});
+
+test('넣음은 읽기 전용 표시라 누르거나 체크하는 칸이 아니고, 넣은 기록이 없는 계정에는 하나도 없다', async ({
+  page
+}) => {
+  await openWork(page, { account: '3' });
+  const marks = rows(page).locator('[data-slot="notice-entered"]');
+  await expect(marks).not.toHaveCount(0);
+  await expect(marks.first()).toHaveText('넣음');
+  expect(
+    await marks.evaluateAll((nodes) =>
+      nodes.filter((node) => node.matches('[role], [tabindex]') || node.closest('button, a, label'))
+    )
+  ).toEqual([]);
+  const list = tile(page, 'list');
+  await expect(list.getByRole('checkbox')).toHaveCount(0);
+  await expect(list.getByRole('switch')).toHaveCount(0);
+  await expect(list.getByRole('button', { name: /넣음/ })).toHaveCount(0);
+
+  await openWork(page, { account: '3-zero' });
+  await expect(rows(page).first()).toBeVisible();
+  await expect(marks).toHaveCount(0);
+  await expect(page.locator('[data-slot="card-entered"]')).toHaveCount(0);
+  await expect(list).not.toContainText('넣음');
+});
+
+test('eaT에서 돌아오면 넣은 공고를 다시 읽어 표시한다', async ({ page }) => {
+  let back = false;
+  await signInWork(page, '3');
+  await page.route('**/me/entered-auctions*', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as object;
+    await route.fulfill({ response, json: back ? body : { ...body, auctions: [] } });
+  });
+  await page.goto('/work');
+  await workReady(page);
+  const marks = rows(page).locator('[data-slot="notice-entered"]');
+  await expect(marks).toHaveCount(0);
+  back = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(marks).not.toHaveCount(0);
+});
+
+test('넣은 공고를 못 읽으면 표시만 빠지고 목록과 값은 그대로 선다', async ({ page }) => {
+  await signInWork(page, '3');
+  await page.route('**/me/entered-auctions*', (route) => route.abort());
+  await page.goto('/work');
+  await workReady(page);
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.locator('[data-slot="notice-entered"]')).toHaveCount(0);
+  await expect(card(page).locator('[data-slot="card-values"]')).toBeVisible();
+});
+
 test('이용권이 없으면 목록은 그대로 서고 값만 가려지며, 가린 자리에 실제 값이 없다', async ({
   page
 }) => {

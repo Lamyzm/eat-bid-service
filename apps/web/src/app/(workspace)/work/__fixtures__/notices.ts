@@ -48,7 +48,11 @@ export function notice(id: string, over: Partial<OpenAuction> = {}): OpenAuction
   } as OpenAuction;
 }
 
-const counted = (area: AreaWire, count: number) => ({ area, count });
+const counted = (area: AreaWire, count: number, countWithSido = count) => ({
+  area,
+  count,
+  countWithSido
+});
 
 export const FACETS = {
   floorRates: [
@@ -75,9 +79,9 @@ export const FACETS = {
     { sido: AREAS.busan, shapeKeys: ['busan'], count: 10 }
   ],
   eligibilityAreas: [
-    counted(AREAS.gimhae, 9),
+    counted(AREAS.gimhae, 9, 22),
     counted(AREAS.gyeongnam, 15),
-    counted(AREAS.changwon, 16),
+    counted(AREAS.changwon, 16, 28),
     counted(AREAS.busan, 6)
   ],
   eligibilityUnobserved: 5,

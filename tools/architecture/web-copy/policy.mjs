@@ -19,13 +19,15 @@ export const COPY_RULES = Object.freeze({
 /**
  * 한 화면에만 두지 않는 말이다. 넣을 공고는 값만 보인다 — 사장님이 사업장마다 eaT에 직접 넣으므로 복사·넘겨주기와 넣었다는
  * 완료 표시가 할 일이 없다(#241, PDR-0011 결정 4를 대체한 결정). 다른 화면(공고 상세의 복사 등)은 이 규칙의 대상이 아니다.
+ * `넣음`은 막지 않는다. eaT 기록으로 넣은 것이 확인된 공고에 읽기 전용 표시로 쓴다(PDR-0042 결정 7, #1249). 사용자가 누르는 체크 칸은
+ * 여전히 두지 않으며, 그것은 낱말이 아니라 화면 시험(`apps/web/e2e/work-states.spec.ts`)이 본다.
  * 옛 위반이 없는 규칙이라 기준 목록에 올리지 않는다.
  */
 export const SCREEN_FORBIDDEN_WORDS = Object.freeze([
   Object.freeze({
     prefix: "apps/web/src/app/(workspace)/work/",
-    words: Object.freeze(["복사", "넘겨", "완료", "넣었어요", "넣음"]),
-    reason: "넣을 공고는 값만 보입니다. 복사·넘겨주기·완료 표시를 두지 않습니다(#241).",
+    words: Object.freeze(["복사", "넘겨", "완료", "넣었어요"]),
+    reason: "넣을 공고는 값만 보입니다. 복사·넘겨주기·누르는 완료 표시를 두지 않습니다(#241).",
   }),
 ]);
 

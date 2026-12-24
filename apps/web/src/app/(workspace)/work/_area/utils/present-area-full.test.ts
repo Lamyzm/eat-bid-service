@@ -14,15 +14,23 @@ describe('참가 제한 지역(present-area)', () => {
   test('시도 전체가 맨 앞이고 그다음은 공고가 많은 차례이며 켜진 것을 안다', () => {
     expect(areaButtons(summaryOf(), '15').map(({ name, count, on }) => [name, count, on])).toEqual([
       ['경남 전체', 15, true],
-      ['창원시', 16, false],
-      ['김해시', 9, true]
+      ['창원시', 28, false],
+      ['김해시', 22, true]
     ]);
   });
 
-  test('이 조건에서 0건인 시군구도 자리를 지킨다', () => {
+  test('시군구의 수는 시도 전체 제한 공고까지 세고, 그 전체를 뺐으면 그 지역만 센다', () => {
+    const [kept, removed] = [[], ['100']].map((without) =>
+      areaButtons(summaryOf({ area: ['101'], without }), '15').find(({ name }) => name === '김해시')
+    );
+    expect(kept?.count).toBe(22);
+    expect(removed?.count).toBe(9);
+  });
+
+  test('그 지역만 적힌 공고가 없는 시군구는 시도 전체 제한 공고의 수를 보인다', () => {
     expect(areaButtons(summaryOf(), '02').map(({ name, count }) => [name, count])).toEqual([
       ['부산 전체', 6],
-      ['강서구', 0]
+      ['강서구', 6]
     ]);
   });
 

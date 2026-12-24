@@ -18,6 +18,7 @@ import {
 } from '@/api/account/server';
 import {
   listOpenAuctionsFromServer,
+  NOTICE_SUMMARY_INCLUDE,
   noticePageInput,
   noticeQueryKeys,
   summarizeOpenAuctionsFromServer
@@ -136,7 +137,8 @@ async function NoticeLoader({ searchParams }: Props) {
       readBusinesses: listMyBusinessesFromServer,
       readHistory: summarizeMyBidHistoryFromServer,
       readMarks: getIntakeMarksFromServer,
-      readSummary: (input) => summarizeOpenAuctionsFromServer({ ...input, include: ['facets'] }),
+      readSummary: (input) =>
+        summarizeOpenAuctionsFromServer({ ...input, include: NOTICE_SUMMARY_INCLUDE }),
       readList: async (input) => {
         const read = await listOpenAuctionsFromServer(noticePageInput(input, null));
         return read.kind === 'page' ? read.response : null;

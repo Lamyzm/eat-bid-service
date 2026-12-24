@@ -83,10 +83,9 @@ function facetsOf(all: readonly WorkNotice[], query: OpenAuctionSummaryQuery, to
       wire.eligibilityAreas?.some(({ codeValueId }) => ids.includes(codeValueId))
     ).length;
   const areaUnobserved = byArea.filter(({ wire }) => wire.eligibilityAreas === null).length;
-  const areas = WORK_SIDOS.flatMap(({ whole, sigungus }) => [
-    whole,
-    ...sigungus.map(({ area }) => area)
-  ]);
+  const areas = WORK_SIDOS.flatMap(({ whole, sigungus }) =>
+    [whole, ...sigungus.map(({ area }) => area)].map((area) => ({ area, whole }))
+  );
   const areaCounts = countBy(
     byArea.flatMap(({ wire }) =>
       (wire.eligibilityAreas ?? []).map(({ codeValueId }) => codeValueId)
@@ -118,9 +117,12 @@ function facetsOf(all: readonly WorkNotice[], query: OpenAuctionSummaryQuery, to
       count: withArea([whole.codeValueId, ...sigungus.map(({ area }) => area.codeValueId)])
     })).filter(({ count }) => count > 0),
     eligibilityAreas: areas
-      .flatMap((area) => {
+      .flatMap(({ area, whole }) => {
         const count = areaCounts.get(area.codeValueId);
-        return count === undefined ? [] : [{ area, count }];
+        if (count === undefined) return [];
+        return query.include?.includes('area-with-sido')
+          ? [{ area, count, countWithSido: withArea([area.codeValueId, whole.codeValueId]) }]
+          : [{ area, count }];
       })
       .slice(0, 200),
     eligibilityUnobserved: areaUnobserved,

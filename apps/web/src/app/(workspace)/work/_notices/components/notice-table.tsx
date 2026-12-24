@@ -10,6 +10,7 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import type { NoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
+import type { EnteredBy } from '../hooks/use-entered';
 import type { NoticeValues } from '../hooks/use-notice-values';
 import { groupNotices } from '../utils/group-notices';
 import { onlyNational } from '../utils/present-values';
@@ -31,12 +32,14 @@ const LEFT: ReadonlySet<string> = new Set(['time', 'school', 'area']);
 export function NoticeTable({
   list,
   values,
+  enteredBy,
   countOn,
   selectedId,
   onSelect
 }: {
   readonly list: NoticeList;
   readonly values: NoticeValues;
+  readonly enteredBy: EnteredBy;
   /** 그날 마감하는 공고 수다. 모르면 null이다. */
   readonly countOn: (day: string) => number | null;
   /** 카드에 세울 공고를 아직 정하지 못했으면 null이다. */
@@ -109,6 +112,7 @@ export function NoticeTable({
                 line={line}
                 value={values(line.id)}
                 marked={!national}
+                entered={enteredBy(line.id).length > 0}
                 selected={line.id === selectedId}
                 stop={line.id === stopId}
                 onSelect={onSelect}

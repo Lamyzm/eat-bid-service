@@ -11,6 +11,13 @@ import {
 } from '@/app/(workspace)/work/_utils/present-notices';
 
 const AREAS_SHOWN = 6;
+const ENTERED_SHOWN = 10;
+
+/** 아직 넣지 않은 사업장을 견줄 수 있게 이름을 모두 적는다. 아주 많을 때만 줄인다. */
+export function enteredNames(names: readonly string[]): string {
+  const rest = names.length - ENTERED_SHOWN;
+  return `${names.slice(0, ENTERED_SHOWN).join(', ')}${rest > 0 ? ` 외 ${rest}곳` : ''}`;
+}
 
 export function noticeFacts(notice: OpenAuction, today: string): readonly string[] {
   const areas = areaNames(notice);

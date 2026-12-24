@@ -21,6 +21,9 @@ export const noticeQueryKeys = {
   summary: (input: NoticeSummaryInput) => ['auctions', 'notices', 'summary', input] as const
 };
 
+/** 시군구 단추에는 그 시도의 `전체` 제한까지 함께 켠 수가 필요하다. RSC와 브라우저가 같은 것을 묻는다. */
+export const NOTICE_SUMMARY_INCLUDE = ['facets' as const, 'area-with-sido' as const];
+
 /** 첫 쪽과 다음 쪽이 같은 크기와 같은 칸(개찰 예정 시각)을 묻는다. */
 export function noticePageInput(input: NoticeListInput, cursor: string | null) {
   return {
@@ -48,7 +51,7 @@ export function createNoticeQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: noticeQueryKeys.summary(input),
         queryFn: ({ signal }) =>
-          summarizeOpenAuctionsWith(request, { ...input, include: ['facets'], signal }),
+          summarizeOpenAuctionsWith(request, { ...input, include: NOTICE_SUMMARY_INCLUDE, signal }),
         placeholderData: keepPreviousData
       });
     }

@@ -7,6 +7,7 @@ import { intakeStatusV1ResponseSchema, intakeV1Operations } from '@eatbid/contra
 import {
   meV1Operations,
   myBidHistorySummaryV1Operations,
+  myEnteredAuctionsV1Operations,
   myNoticeValuesV1Operations,
   myReadinessV1Operations,
   myReadinessV1ResponseSchema,
@@ -20,6 +21,7 @@ import { workAccountOf, workBusinesses, type WorkAccount } from './work/account'
 import { openWorkNotices, type WorkNotice } from './work/notices';
 import {
   bidHistoryResponse,
+  enteredResponse,
   noticeValuesResponse,
   organizationBiddersResponse,
   organizationRoundsResponse
@@ -142,6 +144,8 @@ function privateResponse(
     if (!known) return problem(403);
     return scene === 'norecent' ? problem(503) : Response.json(bidHistoryResponse(chosen));
   }
+  if (pathname === myEnteredAuctionsV1Operations.listMyEnteredAuctions.openApiPath)
+    return known ? Response.json(enteredResponse(notices(), chosen)) : problem(403);
   if (pathname === myNoticeValuesV1Operations.getMyNoticeValues.openApiPath) {
     if (!known) return problem(403);
     if (scene === 'novalue') return problem(503);

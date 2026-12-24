@@ -14,6 +14,8 @@ interface NoticeRowProps {
   readonly value: NoticeValueRead;
   /** 이 줄에 `전국 값` 이름표를 단다. */
   readonly marked: boolean;
+  /** 넣은 것을 확인한 공고다. 거짓은 넣지 않은 것이 아니라 모르는 것이라 줄에 아무 말도 적지 않는다. */
+  readonly entered: boolean;
   readonly selected: boolean;
   /** Tab으로 표에 들어올 때 서는 줄이다. */
   readonly stop: boolean;
@@ -25,6 +27,7 @@ export const NoticeRow = memo(function NoticeRow({
   line,
   value,
   marked,
+  entered,
   selected,
   stop,
   onSelect
@@ -44,6 +47,11 @@ export const NoticeRow = memo(function NoticeRow({
           {line.school}
         </Button>
         <span data-slot='notice-under'>
+          {entered ? (
+            <Badge variant='kit' data-slot='notice-entered'>
+              넣음
+            </Badge>
+          ) : null}
           <span data-slot='notice-subject'>{line.subject}</span>
           {/* 휴대폰에서는 기초금액 열을 접고 여기에 적는다. */}
           <span data-slot='notice-base'>{line.baseAmount}</span>

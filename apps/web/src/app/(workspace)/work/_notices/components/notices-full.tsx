@@ -12,6 +12,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { NoNotices } from '@/app/(workspace)/work/_components/no-notices';
 import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
 import { useCountOn } from '../hooks/use-count-on';
+import { useEntered } from '../hooks/use-entered';
 import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { useNoticeValues } from '../hooks/use-notice-values';
 import { useShownNotice } from '../hooks/use-shown-notice';
@@ -37,6 +38,7 @@ export function NoticesFull({
   const list = state.kind === 'ready' ? state.value : null;
   const notices = list?.notices ?? NONE;
   const values = useNoticeValues(notices);
+  const enteredBy = useEntered();
   const countOn = useCountOn(list?.total ?? 0);
   const [sheet, setSheet] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -79,6 +81,7 @@ export function NoticesFull({
             <NoticeTable
               list={state.value}
               values={values}
+              enteredBy={enteredBy}
               countOn={countOn}
               selectedId={notice?.auctionAttemptId ?? null}
               onSelect={select}
@@ -89,7 +92,12 @@ export function NoticesFull({
   };
   const card =
     notice === null || list === null ? null : (
-      <NoticeCard notice={notice} value={values(notice.auctionAttemptId)} today={list.today} />
+      <NoticeCard
+        notice={notice}
+        value={values(notice.auctionAttemptId)}
+        enteredBy={enteredBy(notice.auctionAttemptId)}
+        today={list.today}
+      />
     );
   return (
     <div data-slot='notices-full'>
