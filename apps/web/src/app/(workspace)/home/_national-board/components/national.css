@@ -72,7 +72,8 @@
     bottom: 0;
     max-width: 62%;
     color: var(--tile-sub);
-    font-size: 0.8125rem;
+    /* 넓은 창에서는 지도의 이름표와 함께 커진다. */
+    font-size: clamp(0.8125rem, 3.4cqw, 1.125rem);
     line-height: 1.4;
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -80,6 +81,10 @@
 
     > span {
       display: block;
+    }
+    /* 좁은 칸에서는 한 갈래가 두 줄이 된다. 어느 시각이 어느 갈래의 것인지 보이게 갈래 사이를 띄운다. */
+    > span + span {
+      margin-top: 0.25rem;
     }
   }
 

@@ -5,7 +5,7 @@ export function CollectedAt({ noun, at }: LastCollected) {
   return (
     <>
       {noun === null ? null : `${noun} `}마지막 수집{' '}
-      <b className='whitespace-nowrap text-tile-ink'>{at}</b>
+      <b className='font-extrabold whitespace-nowrap text-tile-ink'>{at}</b>
     </>
   );
 }
