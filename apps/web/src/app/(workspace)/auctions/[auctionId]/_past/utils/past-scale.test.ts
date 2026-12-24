@@ -50,6 +50,18 @@ describe('지난 낙찰의 세로축', () => {
     expect(last.place(odd.win!.rate, odd)?.beyond).toBeNull();
   });
 
+  test('숫자를 적을 자리가 없을 만큼 낮으면 세모만 남기고 높은 값이 늘 위에 선다', () => {
+    const missing = { ...mine, rateOf: () => rateOf('8.800') };
+    for (const height of [20, 40, 60]) {
+      const scale = pastScale({ rounds, height, told: [missing] });
+      const plot = pastPlot({ width: 600, scale, rounds, series: [missing], active: 6 });
+      expect(plot.beyond).toEqual([]);
+      expect(plot.marks.every(({ beyond }) => beyond === 'down')).toBe(true);
+      const yOf = (rate: string) => scale.place(rateOf(rate), usual[0]!)!.y;
+      expect(yOf('89.600')).toBeLessThan(yOf('89.000'));
+    }
+  });
+
   test('축 밖으로 나간 값은 그림 안에 숫자로 남는다', () => {
     const scale = pastScale({ rounds, height: 100, told: [mine] });
     const plot = pastPlot({ width: 600, scale, rounds, series: [mine], active: 6 });

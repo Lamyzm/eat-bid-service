@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 
-import { valuesBefore, valueSheet } from './own-values';
+import { valuesAfter, valuesBefore, valueSheet } from './own-values';
 
 type Before = Parameters<typeof valuesBefore>[0];
 
@@ -64,6 +64,24 @@ describe('명단이 나오기 전 내 사업장의 값', () => {
       businesses
     );
     expect(valueSheet(none).showEatbid).toBe(true);
+  });
+
+  test('유찰된 공고도 이용권이 없던 사업장과 계산하지 않은 사업장을 나눠 적는다', () => {
+    const after = (rows: readonly unknown[]) =>
+      valuesAfter({ rows } as unknown as Parameters<typeof valuesAfter>[0], businesses);
+    const missing = (businessId: string, reason: string) => ({
+      businessId,
+      bid: bid('90.200'),
+      shownValue: { state: 'none', reason }
+    });
+    const value = { rate: { value: '90.100' }, amount: { amount: '1000' } };
+    const rows = after([
+      { businessId: '1', bid: bid('90.200'), shownValue: { state: 'value', value } },
+      missing('2', 'outside-pass'),
+      missing('3', 'not-computed')
+    ]);
+    expect(rows.map(({ eatbid: { kind } }) => kind)).toEqual(['value', 'locked', 'not-computed']);
+    expect(valueSheet(after([missing('3', 'not-computed')])).showEatbid).toBe(false);
   });
 
   test('사업장마다 방식이 다르면 머리에 방식 이름을 쓰지 않는다', () => {

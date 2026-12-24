@@ -1,7 +1,7 @@
 /** @module 책임: 캐시 e2e가 관측할 fixture 요청 수, 각 조회가 실제로 내준 mart 계보, 활성 build 전환을
  * 브라우저 밖에서 소유한다. 제품 코드는 이 파일을 import하지 않는다. */
 import { analysisV1Operations } from '@eatbid/contracts/api/v1/analysis';
-import { auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
+import { auctionRostersV1Operations, auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
 import { meV1Operations } from '@eatbid/contracts/api/v1/me';
 import { sessionV1Operations } from '@eatbid/contracts/api/v1/session';
 
@@ -21,9 +21,7 @@ export type ObservedRoute =
 const AUCTION_PATH_PATTERN = new RegExp(
   `^${auctionV1Operations.find.openApiPath.replace('{auctionId}', '[^/]+')}$`
 );
-const ROSTER_PATH_PATTERN = new RegExp(
-  `^${auctionV1Operations.roster.openApiPath.replace('{auctionId}', '[^/]+')}$`
-);
+const ROSTERS_PATH = auctionRostersV1Operations.listAuctionRosters.openApiPath;
 const ANALYSIS_TIME_SERIES_PATH = analysisV1Operations.findTimeSeries.openApiPath;
 const ANALYSIS_DISTRIBUTION_PATH = analysisV1Operations.findDistribution.openApiPath;
 const SESSION_PATH = sessionV1Operations.getCurrentSession.openApiPath;
@@ -49,8 +47,7 @@ const servedBuilds = new Map<MartBackedRoute, string>();
 let activations = 0;
 
 export function observedRoute(pathname: string): ObservedRoute | undefined {
-  // 명단은 `:auctionId/roster`라 상세 경로 pattern보다 먼저 본다.
-  if (ROSTER_PATH_PATTERN.test(pathname)) return 'roster';
+  if (pathname === ROSTERS_PATH) return 'roster';
   if (AUCTION_PATH_PATTERN.test(pathname)) return 'auction';
   if (pathname === ANALYSIS_TIME_SERIES_PATH) return 'analysisTimeSeries';
   if (pathname === ANALYSIS_DISTRIBUTION_PATH) return 'analysisDistribution';

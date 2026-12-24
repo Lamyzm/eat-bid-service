@@ -105,29 +105,33 @@ export function valuesBefore(
   );
 }
 
+type ShownValue = Opened['rows'][number]['shownValue'];
+
+/** 값이 하나도 없는 공고에서는 열을 두지 않으므로 까닭도 적지 않는다. */
+function shownCell(shown: ShownValue, offered: boolean): EatbidCell {
+  if (shown.state === 'value')
+    return {
+      kind: 'value',
+      modelId: null,
+      value: { rate: rateOf(shown.value.rate.value), amount: shown.value.amount.amount }
+    };
+  if (!offered) return { kind: 'none' };
+  return { kind: shown.reason === 'outside-pass' ? 'locked' : 'not-computed' };
+}
+
 /** 유찰된 공고는 넣은 사업장만 보인다. eatbid 값은 그때 받은 값이다. */
 export function valuesAfter(
   outcome: Opened,
   businesses: readonly OwnBusiness[]
 ): readonly OwnValue[] {
+  const entered = outcome.rows.filter(({ bid }) => bid !== null);
+  const offered = entered.some(({ shownValue }) => shownValue.state === 'value');
   return ordered(
-    outcome.rows
-      .filter(({ bid }) => bid !== null)
-      .map(({ businessId, bid, shownValue }) => ({
-        businessId,
-        bid: moneyRate(bid),
-        eatbid:
-          shownValue.state === 'value'
-            ? {
-                kind: 'value' as const,
-                modelId: null,
-                value: {
-                  rate: rateOf(shownValue.value.rate.value),
-                  amount: shownValue.value.amount.amount
-                }
-              }
-            : { kind: 'none' as const }
-      })),
+    entered.map(({ businessId, bid, shownValue }) => ({
+      businessId,
+      bid: moneyRate(bid),
+      eatbid: shownCell(shownValue, offered)
+    })),
     businesses
   );
 }

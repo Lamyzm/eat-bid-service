@@ -73,23 +73,37 @@ function WonRounds({
   return (
     <div data-slot='replay-won'>
       <TileList>
-        <li className='grid grid-cols-3 pb-1 text-table text-tile-sub'>
-          <span>개찰일</span>
-          <span>eatbid 추천</span>
-          <span>실제 낙찰</span>
-        </li>
-        {rounds.map(({ round, rate }) => (
+        <ValueHead day='최근 개찰' value='eatbid 추천' />
+        {rounds.map(({ round, rate, own }) => (
           <li
             key={round.auctionId}
             className='grid grid-cols-3 border-t border-tile-line py-1 text-control tabular-nums'
           >
             <span>{recentDay(round, last)}</span>
-            <b>{rateDigits(rate)}</b>
-            <span>{round.win === null ? '–' : rateDigits(round.win.rate)}</span>
+            <b>
+              <span className='sr-only'>eatbid 추천 </span>
+              {rateDigits(rate)}
+            </b>
+            <span>
+              <span className='sr-only'>실제 낙찰 </span>
+              {round.win === null ? '–' : rateDigits(round.win.rate)}
+              {own ? <b className='ml-1 text-table text-plot-mine-ink'>내 낙찰</b> : null}
+            </span>
           </li>
         ))}
       </TileList>
     </div>
+  );
+}
+
+/** 줄마다 `sr-only`로 이름을 붙이므로 머리는 눈으로만 읽는다. */
+function ValueHead({ day, value }: { readonly day: string; readonly value: string }) {
+  return (
+    <li aria-hidden className='grid grid-cols-3 pb-1 text-table text-tile-sub'>
+      <span>{day}</span>
+      <span>{value}</span>
+      <span>실제 낙찰</span>
+    </li>
   );
 }
 
@@ -147,16 +161,18 @@ function NoRecord({
       {recent.length === 0 ? null : (
         <TileFigure>
           <TileList>
-            <li className='grid grid-cols-3 text-table text-tile-sub'>
-              <span>개찰일</span>
-              <span>전국 값</span>
-              <span>실제 낙찰</span>
-            </li>
+            <ValueHead day='개찰일' value='전국 값' />
             {recent.map(({ round, national, win }) => (
               <li key={round.auctionId} className='grid grid-cols-3 text-label tabular-nums'>
                 <span>{round.monthDay}</span>
-                <b>{rateDigits(national)}</b>
-                <b>{rateDigits(win.rate)}</b>
+                <b>
+                  <span className='sr-only'>전국 값 </span>
+                  {rateDigits(national)}
+                </b>
+                <b>
+                  <span className='sr-only'>실제 낙찰 </span>
+                  {rateDigits(win.rate)}
+                </b>
               </li>
             ))}
           </TileList>

@@ -19,7 +19,6 @@ export function PastPlotLayers({
   active,
   band,
   zero = false,
-  told = false,
   under,
   over
 }: {
@@ -32,8 +31,6 @@ export function PastPlotLayers({
   readonly band: 'fill-plot-focus' | null;
   /** 0이 하한인 축이면 그 눈금선을 진하게 긋는다. */
   readonly zero?: boolean;
-  /** 아래에 값 표가 없는 그림이다. 축 밖의 값을 세모 곁에 적는다. */
-  readonly told?: boolean;
   /** 낙찰 자리 아래에 까는 층이다. */
   readonly under?: ReactNode;
   /** 낙찰 자리와 값의 점 사이에 서는 층이다. */
@@ -114,19 +111,17 @@ export function PastPlotLayers({
           />
         )
       )}
-      {told
-        ? plot.beyond.map(({ key, look, x, y, text }) => (
-            <text
-              key={key}
-              x={x}
-              y={y}
-              textAnchor='middle'
-              className={cn('text-table font-bold tabular-nums', look.ink)}
-            >
-              {text}
-            </text>
-          ))
-        : null}
+      {plot.beyond.map(({ key, look, x, y, text }) => (
+        <text
+          key={key}
+          x={x}
+          y={y}
+          textAnchor='middle'
+          className={cn('text-table font-bold tabular-nums', look.ink)}
+        >
+          {text}
+        </text>
+      ))}
     </>
   );
 }

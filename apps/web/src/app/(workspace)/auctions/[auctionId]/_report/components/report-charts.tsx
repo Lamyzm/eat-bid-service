@@ -41,7 +41,6 @@ export function PastChart({
           {...inner}
           active={active}
           band='fill-plot-focus'
-          told
           under={
             <path
               d={crowdPath(rounds, plot.column, scale)}

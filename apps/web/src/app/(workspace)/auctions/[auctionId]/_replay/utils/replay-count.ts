@@ -16,7 +16,12 @@ export interface ReplayCount {
   /** 그 달에 고른 방식의 값으로 낙찰했을 공고 수다. */
   readonly picked: number;
   /** 그 공고들과 그때의 eatbid 값이다. 최근 공고가 먼저다. */
-  readonly pickedRounds: readonly { readonly round: Round; readonly rate: Rate }[];
+  readonly pickedRounds: readonly {
+    readonly round: Round;
+    readonly rate: Rate;
+    /** 실제로도 기준 사업장이 낙찰한 공고다. eatbid 값이 실제 낙찰보다 높을 수 있다. */
+    readonly own: boolean;
+  }[];
   readonly mine: number;
   readonly models: readonly {
     readonly modelId: string;
@@ -34,16 +39,17 @@ export function countReplay(
     const { picked, models } = values.of(round.auctionId);
     return picked === null ? [] : [{ round, picked, models }];
   });
+  const party = standing?.supplierPartyId ?? null;
+  const ownWin = (round: Round) => party !== null && round.win?.party === party;
   const pickedRounds = found
     .filter(({ picked }) => picked.won === true)
-    .map(({ round, picked }) => ({ round, rate: picked.rate }))
+    .map(({ round, picked }) => ({ round, rate: picked.rate, own: ownWin(round) }))
     .toReversed();
-  const party = standing?.supplierPartyId ?? null;
   return {
     notices: found.length,
     picked: pickedRounds.length,
     pickedRounds,
-    mine: found.filter(({ round }) => party !== null && round.win?.party === party).length,
+    mine: found.filter(({ round }) => ownWin(round)).length,
     models: values.modelIds.map((modelId) => ({
       modelId,
       name: modelNameOf(modelId),

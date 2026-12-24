@@ -161,26 +161,21 @@ export function pastPlot(input: {
     })
   );
 
-  /** 실제 낙찰은 그림 아래 달마다 적혀 있어 다시 적지 않는다. */
   const beyond = rounds.flatMap((round, index) => {
-    const lines = { up: 0, down: 0 };
-    const empty = round.floor !== null && scale.place(round.floor, round)?.beyond === 'down';
-    return drawn.flatMap(({ line, order }): PastBeyond[] => {
-      const rate = line.key === 'won' ? null : line.rateOf(round);
-      const side = rate === null ? null : (scale.place(rate, round)?.beyond ?? null);
-      if (rate === null || side === null) return [];
-      const row = lines[side]++;
+    const rows = { above: 0, below: 0, inside: 0 };
+    return scale.beyondOf(round).flatMap(({ key, rate, spot }): PastBeyond[] => {
+      const order = series.findIndex((line) => line.key === key);
+      const line = series[order];
+      if (line === undefined) return [];
+      const down = rows[spot]++ * BEYOND_LINE;
+      const end = scale.height - scale.bottom;
+      const y = { above: scale.top - 9 - down, below: end + 19 + down, inside: end - 9 - down };
       return [
         {
-          key: `${line.key}-${round.auctionId}`,
+          key: `${key}-${round.auctionId}`,
           look: line.look,
           x: xOf(index) + aside(order),
-          y:
-            side === 'up'
-              ? scale.top - 9 - row * BEYOND_LINE
-              : empty
-                ? scale.height - scale.bottom - 9 - row * BEYOND_LINE
-                : scale.height - scale.bottom + 19 + row * BEYOND_LINE,
+          y: y[spot],
           text: rateDigits(rate)
         }
       ];

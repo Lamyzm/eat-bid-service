@@ -23,10 +23,19 @@ const TICK_SPACE = 34;
 const FLAT = 40;
 /** 축 밖의 값을 세모 곁에 적는 한 줄의 높이다. 첫 줄은 그림 위 여백을 나눠 쓴다. */
 export const BEYOND_LINE = 13;
+/** 숫자를 적고도 그림에 남아야 하는 높이다. 이보다 낮으면 세모만 남긴다. */
+const LEAST_INNER = 48;
 
 interface ToldLine {
   readonly key: string;
   readonly rateOf: (round: Round) => Rate | null;
+}
+
+/** 축 밖이라 숫자로 적는 값이다. `inside`는 아래로 벗어났지만 그림 안 빈 칸에 적는 값이다. */
+export interface BeyondValue {
+  readonly key: string;
+  readonly rate: Rate;
+  readonly spot: 'above' | 'below' | 'inside';
 }
 
 export interface PastPlace {
@@ -43,6 +52,8 @@ export interface PastScale {
   readonly ticks: readonly { readonly value: number; readonly y: number; readonly text: string }[];
   /** 하한을 모르는 공고는 하한과 차이를 낼 수 없어 null이다. */
   readonly place: (rate: Rate, round: Round) => PastPlace | null;
+  /** 세모 곁에 숫자로 적을 값이다. 아래에 값 표가 있거나 그림이 낮아 적을 자리가 없으면 비어 있다. */
+  readonly beyondOf: (round: Round) => readonly BeyondValue[];
 }
 
 /** 값이 축에서 서는 수다. */
@@ -101,22 +112,26 @@ function rangeOf(
     : [lowest - BELOW_FLOOR, Math.max(trimmed + ABOVE_WIN, crowd)];
 }
 
-/** 한 공고에서 축의 한쪽 밖으로 나가 숫자로 적을 값이 가장 많은 수다. */
-function mostTold(
-  rounds: readonly Round[],
+/** 실제 낙찰은 그림 아래 달마다 적혀 있어 다시 적지 않는다. 하한까지 축 아래인 공고는 칸이 비어 있어 세모 위에 적는다. */
+function outsideOf(
+  round: Round,
   told: readonly ToldLine[],
-  outside: (value: number) => boolean
-): number {
-  return Math.max(
-    0,
-    ...rounds.map(
-      (round) =>
-        told.filter(({ key, rateOf }) => {
-          const rate = key === 'won' ? null : rateOf(round);
-          return rate !== null && outside(rate.at);
-        }).length
-    )
-  );
+  offset: boolean,
+  [low, high]: readonly [number, number]
+): readonly BeyondValue[] {
+  const floor = round.floor === null ? null : shiftOf(round.floor, round, offset);
+  return told.flatMap(({ key, rateOf }): BeyondValue[] => {
+    const rate = key === 'won' ? null : rateOf(round);
+    const value = rate === null ? null : shiftOf(rate, round, offset);
+    if (rate === null || value === null || (value >= low && value <= high)) return [];
+    const spot = value > high ? 'above' : floor !== null && floor < low ? 'inside' : 'below';
+    return [{ key, rate, spot }];
+  });
+}
+
+/** 한 공고에서 그림의 한쪽 밖에 적을 값이 가장 많은 수다. */
+function mostOutside(found: readonly (readonly BeyondValue[])[], where: BeyondValue['spot']) {
+  return Math.max(0, ...found.map((values) => values.filter(({ spot }) => spot === where).length));
 }
 
 export function pastScale(input: {
@@ -131,17 +146,20 @@ export function pastScale(input: {
   const { rounds, height, offset = false, wide = false, told = [] } = input;
   const full = rangeOf(rounds, offset, wide);
   const flat = !wide && !offset && height / (full[1] - full[0]) < FLAT;
-  const [low, high] = flat ? rangeOf(usualRounds(rounds), offset, wide) : full;
-  const above = mostTold(rounds, told, (value) => value > high);
-  // 하한까지 축 밖인 공고는 칸이 비어 있어 세모 위에 적는다. 자리를 따로 남기지 않는다.
-  const below = mostTold(
-    rounds.filter(({ floor }) => floor === null || floor.at >= low),
-    told,
-    (value) => value < low
-  );
-  const top = wide ? 20 : 12 + (above === 0 ? 0 : above * BEYOND_LINE - 6);
-  const bottom = wide ? 18 : 10 + below * BEYOND_LINE;
-  const { toPixel } = linearScale([high, low], [top, height - bottom]);
+  const range = flat ? rangeOf(usualRounds(rounds), offset, wide) : full;
+  const [low, high] = range;
+  const found = rounds.map((round) => outsideOf(round, told, offset, range));
+  const above = mostOutside(found, 'above');
+  const below = mostOutside(found, 'below');
+  const plain = wide ? { top: 20, bottom: 18 } : { top: 12, bottom: 10 };
+  const wanted = {
+    top: plain.top + (above === 0 ? 0 : above * BEYOND_LINE - 6),
+    bottom: plain.bottom + below * BEYOND_LINE
+  };
+  const roomy = height - wanted.top - wanted.bottom >= LEAST_INNER;
+  const { top, bottom } = roomy ? wanted : plain;
+  // 그림이 아무리 낮아도 높은 값이 위에 선다.
+  const { toPixel } = linearScale([high, low], [top, Math.max(top + 1, height - bottom)]);
   const step = ((high - low) * TICK_SPACE) / (height - top - bottom) > 0.5 ? 1 : 0.5;
   const first = Math.ceil(low / step);
   const ticks = Array.from({ length: Math.max(0, Math.floor(high / step) - first + 1) })
@@ -158,6 +176,7 @@ export function pastScale(input: {
     bottom,
     offset,
     ticks,
+    beyondOf: (round) => (roomy ? outsideOf(round, told, offset, range) : []),
     place(rate, round) {
       const value = shiftOf(rate, round, offset);
       if (value === null) return null;

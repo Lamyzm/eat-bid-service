@@ -31,10 +31,10 @@ import {
 import { instantSecondsIso, lineage } from './open-auction-rows';
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
 
-/** 화면 검사가 여는 학교다. 공고 상세 표본의 학교(43)와 겹치지 않게 따로 둔다. */
+/** 화면 검사가 여는 학교다. 공고 상세 표본의 학교(43~45)와 겹치지 않게 따로 둔다. */
 export const FIXTURE_SCHOOL_ID = '42';
 /** 지난 1년 공고가 하나도 없는 학교다(처음 공고를 낸 학교). 빈 학교 갈래와 그 넓은 폭 배치를 본다. */
-export const EMPTY_SCHOOL_ID = '43';
+export const EMPTY_SCHOOL_ID = '46';
 /** 장부·머리가 없다고 답하는(404 Problem) 기관이다. */
 export const MISSING_SCHOOL_ID = '999';
 const SCHOOL = '진영대창초등학교';
@@ -423,7 +423,7 @@ function bidValues(request: Request, auctionId: string): Response {
   );
 }
 
-/** 학교 화면 조회면 답하고, 아니면 undefined를 돌려 다음 응답기로 넘긴다. 다른 기관(공고 상세의 43 등)은 넘긴다. */
+/** 학교 화면 조회면 답하고, 아니면 undefined를 돌려 다음 응답기로 넘긴다. 다른 기관은 넘긴다. */
 export function organizationLedgerResponse(request: Request): Response | undefined {
   const url = new URL(request.url);
   const { pathname } = url;

@@ -4,7 +4,6 @@ import { auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
 
 import type { ContractRequest } from '../_transport/request-contract';
 import { getAuctionWith } from './get-auction';
-import { getAuctionRosterWith } from './get-auction-roster';
 import { listAuctionRostersWith } from './list-auction-rosters';
 import {
   listOpenAuctionsWith,
@@ -27,15 +26,6 @@ export function createAuctionQueries(request: ContractRequest) {
   return {
     all: auctionQueryKeys.all,
     details: auctionQueryKeys.details,
-    roster(auctionId: string, revisionId?: string) {
-      const path = auctionV1Operations.roster.pathSchema.parse({ auctionId });
-      const query = auctionV1Operations.roster.querySchema.parse({ revisionId });
-      return queryOptions({
-        queryKey: [...auctionQueryKeys.detail(path.auctionId), 'roster', query] as const,
-        queryFn: ({ signal }) =>
-          getAuctionRosterWith(request, { auctionId: path.auctionId, ...query, signal })
-      });
-    },
     /** 공고 여럿의 명단이다. 개찰이 끝난 명단은 바뀌지 않는다. */
     rosters(ids: readonly string[]) {
       return queryOptions({

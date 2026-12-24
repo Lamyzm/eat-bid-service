@@ -20,6 +20,8 @@ import { PastTable } from './past-table';
 const HEAD = { time: '2.5rem', items: '3.5rem', compare: '2.75rem' } as const;
 /** 이보다 좁은 값표에는 이름 없이 값만 선다. */
 const NAMED = 100;
+/** 이보다 좁으면 `낙찰인 자리`가 눈금에 닿는다. 한 줄 더 나눠 적는다. */
+const LEGEND_WIDE = 132;
 
 export function PastStage({
   picture,
@@ -61,7 +63,9 @@ export function PastStage({
           {({ width, height }) => (
             <>
               <PastAxis ticks={scaleOf(height).ticks} x={width - 8} ink='fill-ink-3' />
-              {width < NAMED + 10 ? null : <AxisLegend height={height} />}
+              {width < NAMED + 10 ? null : (
+                <AxisLegend height={height} narrow={width < LEGEND_WIDE} />
+              )}
             </>
           )}
         </BoardPlot>
@@ -101,16 +105,16 @@ export function PastStage({
   );
 }
 
-function AxisLegend({ height }: { readonly height: number }) {
+function AxisLegend({ height, narrow }: { readonly height: number; readonly narrow: boolean }) {
+  const words = narrow ? ['넣었으면', '낙찰인', '자리'] : ['넣었으면', '낙찰인 자리'];
   return (
     <g className='fill-ink-3 text-table'>
       <rect x={11} y={height - 46} width={14} height={13} rx={3} className='fill-plot-room' />
-      <text x={31} y={height - 50}>
-        넣었으면
-      </text>
-      <text x={31} y={height - 35}>
-        낙찰인 자리
-      </text>
+      {words.map((word, index) => (
+        <text key={word} x={31} y={height - 35 - (words.length - 1 - index) * 15}>
+          {word}
+        </text>
+      ))}
       <circle
         cx={18}
         cy={height - 14}
