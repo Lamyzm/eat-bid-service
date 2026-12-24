@@ -1,12 +1,11 @@
 /**
  * @module 책임: 그림과 표가 같은 열을 나눠 갖는 가운데 자리다. 열이 많으면 옆으로 넘어가고 처음에는 맨 오른쪽(최근)이 보인다. 보이는 폭에는 늘 온전한 열만 서고, 가려진
- * 열이 있는 쪽에 넘기는 단추가 선다. 고른 열의 띠가 그림과 표를 함께 덮고, 열은 마우스로 짚거나 방향키로 고른다.
+ * 열은 넘기는 단추로 본다. 고른 열의 띠가 그림과 표를 함께 덮고, 열은 마우스로 짚거나 방향키로 고른다.
  */
 'use client';
 
-import { useId, useLayoutEffect, type MouseEvent, type ReactNode } from 'react';
+import { useId, type MouseEvent, type ReactNode } from 'react';
 
-import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { Slider } from '@/shared/ui/slider';
@@ -18,6 +17,7 @@ export function ColumnScroller({
   count,
   active,
   columnRem,
+  belowHead,
   stand,
   spoken,
   onHover,
@@ -30,7 +30,9 @@ export function ColumnScroller({
   readonly active: number;
   /** 열 하나의 가장 좁은 폭(rem)이다. */
   readonly columnRem: number;
-  /** 보는 열이 바뀌면 달라지는 글이다. 바뀔 때마다 최근 끝에서 다시 시작한다. */
+  /** 표 머리 줄 아래에 있는 줄들의 높이(css 길이)다. 넘기는 단추가 머리 줄의 왼쪽 빈 자리에 서서 그림을 가리지 않는다. */
+  readonly belowHead: string;
+  /** 보는 열이 바뀌면 달라지는 글이다. 바뀔 때마다 최근 끝에서 다시 시작하고, 창 폭만 바뀌면 보던 자리에 남는다. */
   readonly stand: string;
   /** 고른 열을 읽어 주는 글이다. */
   readonly spoken: string | null;
@@ -39,15 +41,7 @@ export function ColumnScroller({
   readonly children: ReactNode;
 }) {
   const name = useId();
-  const { scroller, fit, hidden, look } = useWholeColumns(count, columnRem);
-  const wide = Math.max(1, count / fit);
-  // 보는 열이나 열 폭이 바뀌면 최근 끝으로 간다.
-  const end = `${stand} ${wide}`;
-  useLayoutEffect(() => {
-    const view = scroller.current;
-    if (end !== '') view?.scrollTo({ left: view.scrollWidth });
-    look();
-  }, [scroller, end, look]);
+  const { scroller, wide, fit, hidden, onScroll } = useWholeColumns(count, columnRem, stand);
   const turn = (way: -1 | 1) => {
     const view = scroller.current;
     if (view === null) return;
@@ -93,7 +87,7 @@ export function ColumnScroller({
         ref={scroller}
         data-slot='column-scroller'
         className='flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]'
-        onScroll={look}
+        onScroll={onScroll}
       >
         {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 자판으로는 위 Slider가 같은 열을 고른다. */}
         <div
@@ -118,17 +112,24 @@ export function ColumnScroller({
           {children}
         </div>
       </div>
-      {wide > 1 && hidden.before ? <TurnButton way={-1} onTurn={turn} /> : null}
-      {wide > 1 && hidden.after ? <TurnButton way={1} onTurn={turn} /> : null}
+      {wide > 1 ? (
+        <div className='absolute right-full z-2 flex pr-1' style={{ bottom: belowHead }}>
+          <TurnButton way={-1} ended={!hidden.before} onTurn={turn} />
+          <TurnButton way={1} ended={!hidden.after} onTurn={turn} />
+        </div>
+      ) : null}
     </div>
   );
 }
 
+/** 더 넘길 열이 없으면 흐려진다. 사라지면 자판으로 끝까지 넘긴 사람이 초점을 잃는다. */
 function TurnButton({
   way,
+  ended,
   onTurn
 }: {
   readonly way: -1 | 1;
+  readonly ended: boolean;
   readonly onTurn: (way: -1 | 1) => void;
 }) {
   const Arrow = way < 0 ? Icons.chevronLeft : Icons.chevronRight;
@@ -136,11 +137,11 @@ function TurnButton({
     <Button
       variant='neutral'
       aria-label={way < 0 ? '이전 보기' : '다음 보기'}
-      onClick={() => onTurn(way)}
-      className={cn(
-        'absolute top-1 z-2 size-8 rounded-full p-0 max-md:size-11',
-        way < 0 ? 'left-1' : 'right-1'
-      )}
+      aria-disabled={ended}
+      onClick={() => {
+        if (!ended) onTurn(way);
+      }}
+      className='size-8 rounded-full bg-transparent p-0 max-md:size-11'
     >
       <Arrow aria-hidden className='size-4' />
     </Button>

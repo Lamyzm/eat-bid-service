@@ -60,4 +60,12 @@ describe('기준 사업장', () => {
     expect(resultTextOf(opened, '2', null)?.text).toBe('7등');
     expect(resultTextOf(opened, '2', rows)?.text).toBe('5등');
   });
+
+  test('한 사업장이 두 번 넣었으면 하한미달 줄이 아니라 낙찰한 줄의 등수를 말한다', () => {
+    const rows = [
+      { businessId: '2', place: null, low: true, won: false },
+      { businessId: '2', place: 1, low: false, won: true }
+    ] as unknown as readonly RosterRow[];
+    expect(resultTextOf(opened, '2', rows)?.text).toBe('1등');
+  });
 });

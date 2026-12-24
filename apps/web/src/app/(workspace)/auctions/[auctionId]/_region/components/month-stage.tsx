@@ -69,6 +69,7 @@ export function MonthStage({
         count={months.length}
         active={active}
         columnRem={3.375}
+        belowHead={`${rows.length * 1.5}rem`}
         stand={`${chart}${months[0]?.key ?? ''}${months.length}`}
         spoken={current === undefined ? null : monthSentence(current)}
         onHover={onHover}

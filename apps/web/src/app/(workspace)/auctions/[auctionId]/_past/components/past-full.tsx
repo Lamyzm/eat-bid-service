@@ -187,7 +187,7 @@ function PastBoard({
               joined: view.joined
             }}
             items={several}
-            waiting={waiting}
+            uncounted={waiting || failed}
             nameOf={nameOf}
             onHover={setHovered}
             onPick={(auctionId) => change({ picked: auctionId })}

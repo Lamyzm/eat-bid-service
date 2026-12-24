@@ -5,6 +5,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
+import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet } from '@/shared/ui/expand-board/tile-full';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -17,7 +18,12 @@ import { useReference, type Reference } from '../hooks/use-reference';
 import { useMonths, useSpread } from '../hooks/use-region-read';
 import { useRegionView, type RegionChart } from '../hooks/use-region-view';
 import type { MarketShape } from '../utils/bars';
-import { firstCondition, marketQuery, type RegionCondition } from '../utils/condition';
+import {
+  changedCount,
+  firstCondition,
+  marketQuery,
+  type RegionCondition
+} from '../utils/condition';
 import { monthSentence, type MarketMonth } from '../utils/months';
 import { spreadSentence } from '../utils/spread';
 import { ConditionColumn } from './condition-column';
@@ -55,6 +61,7 @@ function RegionBoard({ first }: { readonly first: RegionCondition }) {
   const months = useMonths(chart === 'spread' ? null : query, condition);
   const month = useMonthPick(months.kind === 'ready' ? months.value : NO_MONTHS);
   if (query === null) return null;
+  const reset = changedCount(condition, first) === 0 ? null : () => change(first);
   const head = chart === 'spread' ? spreadHead(spread, reference) : monthHead(months, month.active);
   return (
     <TileFull>
@@ -86,7 +93,7 @@ function RegionBoard({ first }: { readonly first: RegionCondition }) {
         }
       >
         {chart === 'spread' ? (
-          <SheetBody state={spread} empty={head.total === 0}>
+          <SheetBody state={spread} empty={head.total === 0} onReset={reset}>
             {(market) => (
               <SpreadChart
                 market={market}
@@ -96,7 +103,7 @@ function RegionBoard({ first }: { readonly first: RegionCondition }) {
             )}
           </SheetBody>
         ) : (
-          <SheetBody state={months} empty={head.total === 0}>
+          <SheetBody state={months} empty={head.total === 0} onReset={reset}>
             {(found) => (
               <MonthStage
                 months={found}
@@ -148,10 +155,13 @@ function monthHead(state: ReadState<readonly MarketMonth[]>, active: number): Sh
 function SheetBody<Value>({
   state,
   empty,
+  onReset,
   children
 }: {
   readonly state: ReadState<Value>;
   readonly empty: boolean;
+  /** 이 공고의 조건 그대로면 되돌릴 것이 없어 null이다. */
+  readonly onReset: (() => void) | null;
   readonly children: (value: Value) => ReactNode;
 }) {
   switch (state.kind) {
@@ -163,9 +173,14 @@ function SheetBody<Value>({
       return (
         <div aria-busy={state.refreshing} className={cn(STALE, 'flex min-h-0 flex-1 flex-col')}>
           {empty ? (
-            <p className='grid flex-1 place-content-center text-control text-ink-3'>
-              이 조건에 맞는 공고가 없어요
-            </p>
+            <div className='grid flex-1 place-content-center justify-items-center gap-2 text-control text-ink-3'>
+              <p>이 조건에 맞는 공고가 없어요</p>
+              {onReset === null ? null : (
+                <Button variant='neutral' size='md' onClick={onReset}>
+                  초기화
+                </Button>
+              )}
+            </div>
           ) : (
             children(state.value)
           )}

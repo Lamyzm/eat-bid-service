@@ -8,12 +8,12 @@ export function PastSums({
   lines,
   rounds,
   offset,
-  waiting
+  uncounted
 }: {
   readonly lines: readonly PastLine[];
   readonly rounds: readonly Round[];
   readonly offset: boolean;
-  readonly waiting: boolean;
+  readonly uncounted: boolean;
 }) {
   return (
     <ul
@@ -22,7 +22,7 @@ export function PastSums({
     >
       {lines.map((line) => {
         const whole = sumOf(line, rounds, offset);
-        const sum = waiting && whole?.of != null ? null : whole;
+        const sum = uncounted && whole?.of != null ? null : whole;
         return (
           <li
             key={line.key}

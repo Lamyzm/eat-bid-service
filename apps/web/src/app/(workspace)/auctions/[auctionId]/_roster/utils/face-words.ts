@@ -7,7 +7,7 @@ import { formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
 import { differenceOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import { gapOf, gapSize, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
+import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 
 export interface FaceWords {
   readonly number:
@@ -37,9 +37,7 @@ export function faceWords(input: {
 }): FaceWords {
   const { rows, standingId, floor, national, absent } = input;
   const won = rows.find((row) => row.won) ?? null;
-  // 한 사업장이 두 번 적힌 명단에서는 낙찰한 줄이, 없으면 가장 낮은 줄이 결과다.
-  const own = standingId === null ? [] : rows.filter((row) => row.businessId === standingId);
-  const mine = own.find((row) => row.won) ?? own[0] ?? null;
+  const mine = standingId === null ? null : ownRowIn(rows, standingId);
   const winning = won === null ? null : `${won.name} 낙찰 ${formatValuePercent(won.rate.text)}`;
 
   if (mine === null)

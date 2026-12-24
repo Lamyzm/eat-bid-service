@@ -24,7 +24,7 @@ const NAMED = 100;
 export function PastStage({
   picture,
   items,
-  waiting,
+  uncounted,
   nameOf,
   onHover,
   onPick,
@@ -35,7 +35,8 @@ export function PastStage({
   /** 표 머리에 품목을 적는가다. */
   readonly items: boolean;
   /** 명단을 다 받기 전이다. 건수를 덜 센 채로 적지 않는다. */
-  readonly waiting: boolean;
+  /** 명단을 다 읽지 못해 건수를 말할 수 없다. */
+  readonly uncounted: boolean;
   readonly nameOf: (round: Round, party: string) => string;
   readonly onHover: (auctionId: string | null) => void;
   readonly onPick: (auctionId: string) => void;
@@ -71,6 +72,7 @@ export function PastStage({
         count={rounds.length}
         active={active}
         columnRem={compare ? 7 : 2.75}
+        belowHead={`calc(var(--past-row) * ${lines.length})`}
         stand={`${compare}${rounds.map(({ auctionId }) => auctionId).join(',')}`}
         spoken={current === undefined ? null : spokenRound(current)}
         onHover={(index) => onHover(index === null ? null : (rounds[index]?.auctionId ?? null))}
@@ -92,7 +94,7 @@ export function PastStage({
           )}
         </BoardPlot>
         <div className='max-md:invisible'>
-          <PastSums lines={lines} rounds={rounds} offset={offset} waiting={waiting} />
+          <PastSums lines={lines} rounds={rounds} offset={offset} uncounted={uncounted} />
         </div>
       </div>
     </div>

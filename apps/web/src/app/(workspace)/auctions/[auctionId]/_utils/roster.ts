@@ -89,3 +89,9 @@ export function presentRoster(
     };
   });
 }
+
+/** 한 사업장이 두 번 적힌 명단에서는 낙찰한 줄이, 없으면 가장 낮은 줄이 결과다. */
+export function ownRowIn(rows: readonly RosterRow[], businessId: string): RosterRow | null {
+  const own = rows.filter((row) => row.businessId === businessId);
+  return own.find((row) => row.won) ?? own[0] ?? null;
+}

@@ -37,7 +37,7 @@
     display: grid;
     min-height: 0;
     flex: 1;
-    grid-template-columns: 6.5rem minmax(0, 1fr) 4rem;
+    grid-template-columns: 7.25rem minmax(0, 1fr) 4rem;
     overflow: hidden auto;
     border-radius: 18px;
     background-color: var(--eb-panel);

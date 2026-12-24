@@ -5,7 +5,7 @@
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import type { OwnBusiness } from './names';
-import type { RosterRow } from './roster';
+import { ownRowIn, type RosterRow } from './roster';
 
 type OpenedRow = Extract<MyAuctionOutcomeV1Response, { state: 'opened' }>['rows'][number];
 
@@ -14,7 +14,7 @@ type OpenedRow = Extract<MyAuctionOutcomeV1Response, { state: 'opened' }>['rows'
  * 사업장만 쓴다.
  */
 export function rankedPlace(row: OpenedRow, rows: readonly RosterRow[] | null): number | null {
-  if (rows !== null) return rows.find((each) => each.businessId === row.businessId)?.place ?? null;
+  if (rows !== null) return ownRowIn(rows, row.businessId)?.place ?? null;
   return row.result === 'won' || row.result === 'above-floor' ? (row.rank?.rank ?? null) : null;
 }
 
