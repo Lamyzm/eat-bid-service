@@ -1,0 +1,89 @@
+/* 펼친 `이 학교 지난 낙찰`의 배치다(#1183). 이 칸은 왼쪽이 큰 그림이고 오른쪽 명단이 좁다. 제목 자리에는 고른 공고의 머리글이 선다. */
+@layer components {
+  [data-tile='past'] [data-slot='tile-side'] {
+    padding: 0.75rem 0.875rem 0.5rem;
+  }
+  /* 머리글이 제목을 대신하므로 칸 제목은 읽어 주기에만 남긴다. */
+  [data-tile='past'][data-expanded]:has([data-slot='past-read']) [data-slot='tile-title'] {
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  [data-slot='past-head'] {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+  }
+  [data-slot='past-read'] {
+    min-height: 3.125rem;
+    flex: 1 0 100%;
+    padding-right: 3rem;
+  }
+  [data-slot='past-tools'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+  }
+  [data-slot='past-read'] [data-part] {
+    display: none;
+  }
+  [data-slot='past-stage'] {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 4rem;
+    overflow: hidden auto;
+    border-radius: 18px;
+    background-color: var(--eb-panel);
+    color: var(--eb-ink-1);
+    scrollbar-width: thin;
+  }
+  [data-slot='past-scroller'] {
+    scrollbar-width: none;
+  }
+  @media (width < 1024px) {
+    [data-tile='past'] [data-slot='tile-full'] {
+      grid-template-rows: minmax(0, 66%) minmax(0, 1fr);
+    }
+  }
+  @media (width >= 1024px), ((width >= 640px) and (height < 576px)) {
+    [data-tile='past'] [data-slot='tile-full'] {
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(15.25rem, 22%, 17.5rem);
+    }
+    [data-tile='past'] [data-slot='tile-side'] {
+      padding: 1rem 0.25rem 0.75rem 1rem;
+    }
+    [data-slot='past-read'] {
+      padding-right: 0;
+    }
+    [data-tile='past'] [data-slot='tile-sheet-head'] {
+      padding: 1rem 3.5rem 0.625rem 0.875rem;
+    }
+    [data-tile='past'] [data-slot='tile-sheet-head'] > h3 {
+      font-size: 1.0625rem;
+    }
+    [data-tile='past'] [data-slot='tile-sheet-scroll'] {
+      padding-inline: 0.5rem;
+    }
+    [data-slot='past-stage'] {
+      grid-template-columns: 8.375rem minmax(0, 1fr) 7.875rem;
+    }
+  }
+  /* 머리글과 고르는 줄이 한 줄에 함께 설 수 있는 폭이다. */
+  @container tile-side (width >= 49rem) {
+    [data-slot='past-read'] {
+      flex: 1 1 0;
+    }
+    [data-slot='past-tools'] {
+      flex-wrap: nowrap;
+    }
+  }
+  @container tile-side (width >= 68rem) {
+    [data-slot='past-read'] [data-part] {
+      display: inline;
+    }
+  }
+}

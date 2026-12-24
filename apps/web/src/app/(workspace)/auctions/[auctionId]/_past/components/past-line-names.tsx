@@ -1,0 +1,64 @@
+/** @module 책임: 값 표의 왼쪽 줄 이름이다. 누르면 그 줄이 그림에서 켜지고 꺼진다. 더한 업체의 줄은 뺄 수 있다. */
+'use client';
+
+import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
+import { Icons } from '@/shared/ui/icons';
+
+import type { PastLine } from '../utils/past-lines';
+import { LineIcon } from './line-icon';
+
+export function PastLineNames({
+  lines,
+  onShow,
+  onRemove
+}: {
+  readonly lines: readonly PastLine[];
+  readonly onShow: (key: string, on: boolean) => void;
+  readonly onRemove: (party: string, name: string) => void;
+}) {
+  return (
+    <ul aria-label='그림에 켜고 끄기' className='pt-(--past-head) text-table'>
+      {lines.map((line) => {
+        const { key, name, on, added, recommended } = line;
+        return (
+          <li key={key} className='flex h-6 items-center'>
+            <Button
+              variant='ghost'
+              interaction='quiet'
+              aria-pressed={on}
+              title={name}
+              onClick={() => (added === undefined ? onShow(key, !on) : onRemove(added.party, name))}
+              className={cn(
+                'h-6 min-w-0 flex-1 justify-start gap-1.5 rounded-badge pr-0 pl-2.5 text-table font-semibold max-md:gap-1 max-md:pl-2',
+                on ? 'text-ink-1' : 'text-ink-3'
+              )}
+            >
+              <LineIcon line={line} />
+              <span className='truncate'>{name}</span>
+              {recommended === true ? (
+                <span
+                  data-tile-tone='teal'
+                  className='shrink-0 rounded-badge bg-tile-ground px-1 text-table leading-4.5 font-bold text-tile-ink max-md:hidden'
+                >
+                  추천
+                </span>
+              ) : null}
+            </Button>
+            {added === undefined ? null : (
+              <Button
+                variant='ghost'
+                interaction='quiet'
+                aria-label={`${name} 빼기`}
+                onClick={() => onRemove(added.party, name)}
+                className='size-6 rounded-badge p-0 text-ink-3'
+              >
+                <Icons.close aria-hidden className='size-3.5' />
+              </Button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

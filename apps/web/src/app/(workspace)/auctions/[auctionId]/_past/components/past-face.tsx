@@ -13,11 +13,13 @@ import {
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { gapOf, gapSize } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
+import { pastScale } from '../utils/past-scale';
 import { faceSeries } from '../utils/past-series';
+import { pastTags } from '../utils/past-tags';
 import { PastAxis, PastPlotLayers, PastTags } from './past-plot';
 
 const WIDE_COUNT = 12;
@@ -112,18 +114,29 @@ function FacePlot({
   const right = narrow ? 70 : 150;
   const inner = { width: width - left - right, height: Math.max(20, height - FOOT) };
   const active = rounds.length - 1;
-  const plot = pastPlot({
-    ...inner,
-    rounds,
-    active,
-    series: faceSeries(rounds, standing, values),
-    floorLook: LOOKS.floor
-  });
+  const series = faceSeries(rounds, standing, values);
+  const scale = pastScale({ rounds, height: inner.height });
+  const plot = pastPlot({ width: inner.width, scale, rounds, series, active });
+  const tags = pastTags({ scale, round: rounds[active], series, floor: true });
   return (
     <>
-      {narrow ? null : <PastAxis plot={plot} x={left - 8} />}
+      {narrow ? null : <PastAxis ticks={scale.ticks} x={left - 8} ink='fill-tile-sub' />}
       <g transform={`translate(${left} 0)`}>
-        <PastPlotLayers plot={plot} {...inner} active={active} band='fill-plot-focus' />
+        <PastPlotLayers
+          plot={plot}
+          ticks={scale.ticks}
+          {...inner}
+          active={active}
+          band='fill-plot-focus'
+          under={
+            <path
+              d={crowdPath(rounds, plot.column, scale)}
+              className='fill-none stroke-plot-haze'
+              strokeWidth={4}
+              strokeLinecap='round'
+            />
+          }
+        />
         {plot.columns.map(({ round, x, note }) => (
           <g key={round.auctionId} textAnchor='middle' className='text-table tabular-nums'>
             <text x={x} y={height - 26} className='fill-tile-sub font-medium'>
@@ -136,7 +149,7 @@ function FacePlot({
         ))}
       </g>
       <g transform={`translate(${width - right} 0)`}>
-        <PastTags plot={plot} named={!narrow} />
+        <PastTags tags={tags} nameWidth={narrow ? 0 : right - 70} />
       </g>
     </>
   );

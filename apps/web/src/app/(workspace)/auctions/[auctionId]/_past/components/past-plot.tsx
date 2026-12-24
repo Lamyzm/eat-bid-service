@@ -1,31 +1,53 @@
-/** @module 책임: 지난 낙찰 그림의 층 — 눈금선, 고른 공고의 띠, 참여 업체의 옅은 점, 넣었으면 낙찰인 자리, 선과 점, 오른쪽 값표 — 을 그린다. */
+/** @module 책임: 지난 낙찰 그림의 층 — 눈금선, 고른 공고의 띠, 넣었으면 낙찰인 자리, 선과 점, 세로축 글, 오른쪽 값표 — 을 그린다. 참여 업체의 점은 부르는 쪽이 넣는다. */
+import type { ReactNode } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 
 import { PlotMark } from '@/app/(workspace)/auctions/[auctionId]/_components/plot-mark';
+import { clipName } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
 import type { PastPlot } from '../utils/past-plot';
+import type { PastScale } from '../utils/past-scale';
+import type { PastTag } from '../utils/past-tags';
+
+type Ticks = PastScale['ticks'];
 
 export function PastPlotLayers({
   plot,
+  ticks,
   width,
   height,
   active,
-  band
+  band,
+  zero = false,
+  under,
+  over
 }: {
   readonly plot: PastPlot;
+  readonly ticks: Ticks;
   readonly width: number;
   readonly height: number;
   readonly active: number;
-  /** 고른 공고의 띠 색이다. 접힌 회색 칸은 흰 띠, 흰 판은 옅은 회색 띠다. */
-  readonly band: 'fill-plot-focus' | 'fill-plot-picked';
+  /** 고른 공고의 띠 색이다. 펼친 칸은 그림과 표를 한 띠로 덮으므로 여기서 그리지 않는다. */
+  readonly band: 'fill-plot-focus' | null;
+  /** 0이 하한인 축이면 그 눈금선을 진하게 긋는다. */
+  readonly zero?: boolean;
+  /** 낙찰 자리 아래에 까는 층이다. */
+  readonly under?: ReactNode;
+  /** 낙찰 자리와 값의 점 사이에 서는 층이다. */
+  readonly over?: ReactNode;
 }) {
   const { column, bar, columns } = plot;
   const focus = columns[active];
   return (
     <>
-      {plot.ticks.map(({ value, y }) => (
-        <path key={value} d={`M0 ${y}H${width}`} className='stroke-plot-grid' />
+      {ticks.map(({ value, y }) => (
+        <path
+          key={value}
+          d={`M0 ${y}H${width}`}
+          className={zero && value === 0 ? 'stroke-plot-floor' : 'stroke-plot-grid'}
+        />
       ))}
-      {focus === undefined ? null : (
+      {focus === undefined || band === null ? null : (
         <rect
           x={focus.x - column / 2 + 1}
           y={0}
@@ -35,12 +57,7 @@ export function PastPlotLayers({
           className={band}
         />
       )}
-      <path
-        d={plot.crowd}
-        className='fill-none stroke-plot-haze'
-        strokeWidth={4}
-        strokeLinecap='round'
-      />
+      {under}
       {columns.map(({ round, x, room, floorY }) => (
         <g key={round.auctionId}>
           {room === null ? null : (
@@ -63,6 +80,7 @@ export function PastPlotLayers({
           )}
         </g>
       ))}
+      {over}
       {plot.lines.map(({ key, look, d, gap }) => (
         <path
           key={key}
@@ -97,23 +115,38 @@ export function PastPlotLayers({
   );
 }
 
-export function PastAxis({ plot, x }: { readonly plot: PastPlot; readonly x: number }) {
-  return plot.ticks.map(({ value, y }) => (
+export function PastAxis({
+  ticks,
+  x,
+  ink
+}: {
+  readonly ticks: Ticks;
+  readonly x: number;
+  /** 접힌 칸은 칸 색 위, 펼친 칸은 흰 판 위에 선다. */
+  readonly ink: 'fill-tile-sub' | 'fill-ink-3';
+}) {
+  return ticks.map(({ value, y, text }) => (
     <text
       key={value}
       x={x}
       y={y + 4.5}
       textAnchor='end'
-      className='fill-tile-sub text-table font-medium tabular-nums'
+      className={cn('text-table font-medium tabular-nums', ink)}
     >
-      {value.toFixed(1)}
+      {text}
     </text>
   ));
 }
 
-/** 고른 공고의 값을 그림 오른쪽에 숫자로 적는다. `named`가 아니면 이름을 뺀 값만 선다. */
-export function PastTags({ plot, named }: { readonly plot: PastPlot; readonly named: boolean }) {
-  return plot.tags.map(({ key, look, rate, name, from, at }) => (
+/** 고른 공고의 값을 그림 오른쪽에 숫자로 적는다. 이름 자리가 0이면 값만 선다. */
+export function PastTags({
+  tags,
+  nameWidth
+}: {
+  readonly tags: readonly PastTag[];
+  readonly nameWidth: number;
+}) {
+  return tags.map(({ key, look, text, name, from, at }) => (
     <g key={key}>
       <path d={`M0 ${from}L8 ${at}`} className={cn('fill-none', look.stroke)} strokeWidth={1.5} />
       <rect x={8} y={at - 10.5} width={56} height={21} rx={6} className={look.tag} />
@@ -123,13 +156,13 @@ export function PastTags({ plot, named }: { readonly plot: PastPlot; readonly na
         textAnchor='middle'
         className={cn('text-table font-bold tabular-nums', look.tagText)}
       >
-        {rate.at.toFixed(3)}
+        {text}
       </text>
-      {named ? (
-        <text x={70} y={at + 4.5} className='fill-tile-ink text-table font-semibold'>
-          {name}
+      {nameWidth < 24 ? null : (
+        <text x={70} y={at + 4.5} className='fill-ink-1 text-table font-semibold'>
+          {clipName(name, nameWidth)}
         </text>
-      ) : null}
+      )}
     </g>
   ));
 }

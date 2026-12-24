@@ -2,6 +2,7 @@
  * @module 책임: 돋보기의 자리 셈을 맡는다 — 둥근 유리 안에 드는 값의 가로 자리, 눈금, 하한미달 자리, 이름표가 서로 겹치지 않는 자리. 이름표는 차례가 앞선 점부터 자리를
  * 갖고, 들어갈 자리가 없으면 그리지 않는다.
  */
+import { nameWidth } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { SPOT_ORDER, type Spot } from './spots';
 
@@ -44,17 +45,6 @@ export interface LensView {
 }
 
 const LINE = 44;
-/** 이름표 한 글자의 어림 폭이다. 글자 단 14px에 굵기를 더해 넉넉히 잡고, 영문과 빈칸은 한글의 절반 남짓으로 본다. */
-const LETTER = 13.5;
-const NARROW_LETTER = 8;
-
-function nameWidth(name: string): number {
-  return Array.from(name).reduce(
-    (width, letter) => width + (letter.charCodeAt(0) < 128 ? NARROW_LETTER : LETTER),
-    0
-  );
-}
-
 /** 유리 아래쪽 눈금 글의 높이다. */
 export function tickTextY({ cy, radius }: LensPlace): number {
   return cy + radius * 0.86;

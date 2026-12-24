@@ -100,6 +100,16 @@ export const LOOKS = {
     tagText: 'fill-plot-on-ink',
     ink: 'fill-plot-floor-ink',
     swatch: 'bg-plot-floor'
+  },
+  /** 같은 지역과 품목의 낙찰이다. 점이 아니라 띠로 그린다. */
+  region: {
+    shape: 'square',
+    fill: 'fill-plot-region-band',
+    stroke: 'stroke-plot-region',
+    tag: 'fill-plot-region',
+    tagText: 'fill-plot-on-ink',
+    ink: 'fill-ink-2',
+    swatch: 'bg-plot-region-band'
   }
 } as const satisfies Record<string, PlotLook>;
 
@@ -110,3 +120,34 @@ export function modelLook(modelId: string): PlotLook {
   if (modelId === 'national') return LOOKS.national;
   return LOOKS.k2;
 }
+
+/** 그림에 더한 업체의 색이다. 더한 차례로 하나씩 쓴다. */
+export const ADDED_LOOKS: readonly PlotLook[] = [
+  {
+    shape: 'circle',
+    fill: 'fill-plot-added-1',
+    stroke: 'stroke-plot-added-1',
+    tag: 'fill-plot-added-1',
+    tagText: 'fill-plot-on-ink',
+    ink: 'fill-plot-added-1',
+    swatch: 'bg-plot-added-1'
+  },
+  {
+    shape: 'circle',
+    fill: 'fill-plot-added-2',
+    stroke: 'stroke-plot-added-2',
+    tag: 'fill-plot-added-2',
+    tagText: 'fill-plot-on-ink',
+    ink: 'fill-plot-added-2',
+    swatch: 'bg-plot-added-2'
+  },
+  {
+    shape: 'circle',
+    fill: 'fill-plot-added-3',
+    stroke: 'stroke-plot-added-3',
+    tag: 'fill-plot-added-3',
+    tagText: 'fill-plot-on-ink',
+    ink: 'fill-plot-added-3',
+    swatch: 'bg-plot-added-3'
+  }
+];

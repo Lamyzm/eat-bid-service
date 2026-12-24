@@ -175,6 +175,9 @@
   --eb-plot-region: #5b7fb8;
   --eb-plot-market: #94b6fa;
   --eb-plot-region-band: #c3d5f2;
+  --eb-plot-added-1: #d63384;
+  --eb-plot-added-2: #9a5b1f;
+  --eb-plot-added-3: #2f3640;
 }
 
 .dark {
@@ -302,6 +305,9 @@
   --eb-plot-region: #8fb0e2;
   --eb-plot-market: #4a74c4;
   --eb-plot-region-band: #2f4672;
+  --eb-plot-added-1: #d9508f;
+  --eb-plot-added-2: #b07038;
+  --eb-plot-added-3: #dfe4ea;
 }
 
 /* ── shadcn 별칭: 기존 부품이 읽는 이름을 위 원색에 묶는다. 새 값은 여기서 만들지 않는다. ─────────── */
@@ -436,6 +442,9 @@
   --color-plot-region: var(--eb-plot-region);
   --color-plot-market: var(--eb-plot-market);
   --color-plot-region-band: var(--eb-plot-region-band);
+  --color-plot-added-1: var(--eb-plot-added-1);
+  --color-plot-added-2: var(--eb-plot-added-2);
+  --color-plot-added-3: var(--eb-plot-added-3);
 
   /* 그림자는 떠 있는 판에만. 낮은 단계(xs·sm)는 판 구분에 쓰이던 자리라 비운다. */
   --shadow-2xs: 0 0 transparent;

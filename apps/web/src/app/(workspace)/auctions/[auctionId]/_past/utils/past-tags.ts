@@ -1,0 +1,69 @@
+/** @module 책임: 고른 공고의 값을 그림 오른쪽에 숫자로 적는 값표의 차례와 자리를 정한다. 겹치면 아래로 밀고, 아래로 넘치면 전체를 끌어올린다. */
+import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { gapOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+
+import type { PastScale } from './past-scale';
+import type { PastSeries } from './past-series';
+
+const TAG_STEP = 23;
+const EDGE = 12;
+
+export interface PastTag {
+  readonly key: string;
+  readonly look: PlotLook;
+  readonly text: string;
+  readonly name: string;
+  readonly from: number;
+  readonly at: number;
+}
+
+/** 표와 값표에 적는 숫자다(`88.619`, 하한과 차이면 `+0.595`). 단위는 축과 머리글이 말한다. */
+export function valueText(rate: Rate, round: Round, offset: boolean): string {
+  if (!offset || round.floor === null) return rate.at.toFixed(3);
+  const gap = gapOf(rate, round.floor).at;
+  return `${gap < 0 ? '\u2212' : '+'}${Math.abs(gap).toFixed(3)}`;
+}
+
+export function pastTags(input: {
+  readonly scale: PastScale;
+  readonly round: Round | undefined;
+  readonly series: readonly PastSeries[];
+  readonly floor: boolean;
+}): readonly PastTag[] {
+  const { scale, round, series, floor } = input;
+  if (round === undefined) return [];
+  const read = [
+    ...series.map((line) => ({
+      key: line.key,
+      look: line.look,
+      rate: line.rateOf(round),
+      name: line.tagOf(round),
+      offset: scale.offset
+    })),
+    // 하한 줄은 차이를 볼 때도 하한의 값을 적는다. 0.000은 아무것도 말하지 않는다.
+    ...(floor
+      ? [{ key: 'floor', look: LOOKS.floor, rate: round.floor, name: '하한', offset: false }]
+      : [])
+  ].flatMap(({ key, look, rate, name, offset }) => {
+    const place = rate === null ? null : scale.place(rate, round);
+    return rate === null || place === null
+      ? []
+      : [{ key, look, name, text: valueText(rate, round, offset), from: place.y }];
+  });
+  return stackTags(read, scale.height);
+}
+
+function stackTags(tags: readonly Omit<PastTag, 'at'>[], height: number): readonly PastTag[] {
+  const sorted = tags.toSorted((left, right) => left.from - right.from);
+  const places: number[] = [];
+  for (const { from } of sorted)
+    places.push(Math.max(from, (places.at(-1) ?? -TAG_STEP) + TAG_STEP));
+  let limit = height - EDGE;
+  for (let index = places.length - 1; index >= 0; index -= 1) {
+    const place = Math.max(EDGE, Math.min(places[index] ?? 0, limit));
+    places[index] = place;
+    limit = place - TAG_STEP;
+  }
+  return sorted.map((tag, index) => ({ ...tag, at: places[index] ?? tag.from }));
+}

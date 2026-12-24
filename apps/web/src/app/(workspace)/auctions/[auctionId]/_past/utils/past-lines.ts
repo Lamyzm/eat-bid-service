@@ -1,0 +1,243 @@
+/**
+ * @module 책임: 펼친 지난 낙찰 칸의 줄 — 실제 낙찰, 하한, 내 사업장, eatbid 방식들, 전국 값, 더한 업체, 참여 업체 전체, 지역 낙찰 — 을 한 차례로 세우고, 줄마다 값과
+ * 등수를 찾는 법과 켜짐을 정한다. 다른 내 사업장이 많으면 한 줄로 묶는다.
+ */
+import {
+  modelNameOf,
+  NATIONAL_NAME,
+  type EatbidValues
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
+import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import {
+  ADDED_LOOKS,
+  LOOKS,
+  modelLook
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+
+import type { PastSeries } from './past-series';
+import type { PastView } from './past-view';
+
+/** 이보다 많으면 `다른 내 사업장` 한 줄로 묶는다. */
+const OWN_LINES = 3;
+
+export interface PastLine extends PastSeries {
+  /** `value`는 공고마다 값 하나인 줄이다. 나머지는 그리는 법이 다르다. */
+  readonly kind: 'value' | 'floor' | 'group' | 'crowd' | 'region';
+  readonly on: boolean;
+  /** 1이면 낙찰, 0이면 하한미달이다. 등수를 말할 수 없으면 null이다. */
+  readonly placeOf: (round: Round) => number | null;
+  /** `낙찰 1/12건`을 세는 줄이다. */
+  readonly counted: boolean;
+  readonly recommended?: boolean;
+  /** 뺄 수 있는 줄의 업체다. */
+  readonly added?: { readonly party: string; readonly name: string };
+  /** 띠로 그리는 줄의 아래, 가운데, 위다. */
+  readonly bandOf?: (round: Round) => RegionBand | null;
+  /** 묶은 줄의 업체들이다. */
+  readonly parties?: readonly string[];
+}
+
+export interface RegionBand {
+  readonly low: Rate;
+  readonly middle: Rate;
+  readonly high: Rate;
+}
+
+export interface PastSource {
+  readonly rounds: readonly Round[];
+  readonly businesses: readonly OwnBusiness[];
+  readonly standing: OwnBusiness | null;
+  readonly values: EatbidValues;
+  readonly region: {
+    readonly name: string;
+    readonly of: (round: Round) => RegionBand | null;
+  } | null;
+}
+
+const NO_PLACE = () => null;
+
+function firmLine(
+  party: string,
+  name: string,
+  rest: Pick<PastLine, 'key' | 'look' | 'on'> & Pick<Partial<PastLine>, 'added'>
+): PastLine {
+  return {
+    kind: 'value',
+    name,
+    joined: true,
+    counted: true,
+    rateOf: (round) => pointOf(round, party),
+    tagOf: () => name,
+    placeOf: (round) => {
+      const rate = pointOf(round, party);
+      if (rate === null) return null;
+      return round.win?.party === party ? 1 : placeOf(rate, round, party);
+    },
+    ...rest
+  };
+}
+
+export function pastLines(source: PastSource, view: PastView): readonly PastLine[] {
+  const { rounds, businesses, standing, values, region } = source;
+  const isOn = (key: string, first: boolean) => view.shown[key] ?? first;
+  const party = standing?.supplierPartyId ?? null;
+  const bid = (id: string | null) =>
+    id !== null && rounds.some((round) => pointOf(round, id) !== null);
+  const others = businesses.flatMap((business) =>
+    business.businessId !== standing?.businessId && bid(business.supplierPartyId)
+      ? [{ ...business, party: business.supplierPartyId ?? '' }]
+      : []
+  );
+  const grouped = others.length > OWN_LINES;
+  const national = (round: Round) =>
+    pointOf(round, party) === null ? values.of(round.auctionId).national : null;
+  const valued = rounds.some(({ auctionId }) => values.of(auctionId).models.length > 0);
+  // 방식은 달마다 다시 고른다. 보이는 공고 가운데 가장 최근 것이 지금의 추천이다.
+  const chosen = rounds
+    .toReversed()
+    .map(({ auctionId }) => values.of(auctionId).picked?.modelId)
+    .find((modelId) => modelId !== undefined);
+
+  return [
+    {
+      key: 'won',
+      kind: 'value',
+      name: '실제 낙찰',
+      look: LOOKS.won,
+      on: isOn('won', true),
+      joined: true,
+      counted: false,
+      rateOf: (round) => round.win?.rate ?? null,
+      tagOf: (round) => round.win?.name ?? '실제 낙찰',
+      placeOf: NO_PLACE
+    },
+    {
+      key: 'floor',
+      kind: 'floor',
+      name: '하한',
+      look: LOOKS.floor,
+      on: isOn('floor', true),
+      joined: false,
+      counted: false,
+      rateOf: (round) => round.floor,
+      tagOf: () => '하한',
+      placeOf: NO_PLACE
+    },
+    ...(standing !== null && party !== null && bid(party)
+      ? [firmLine(party, standing.name, { key: 'mine', look: LOOKS.mine, on: isOn('mine', true) })]
+      : []),
+    ...(grouped
+      ? []
+      : others.map((business) =>
+          firmLine(business.party, business.name, {
+            key: `own-${business.party}`,
+            look: LOOKS.own,
+            on: isOn(`own-${business.party}`, false)
+          })
+        )),
+    ...(grouped
+      ? [
+          {
+            key: 'own',
+            kind: 'group' as const,
+            name: '다른 내 사업장',
+            look: LOOKS.own,
+            on: isOn('own', true),
+            joined: false,
+            counted: false,
+            rateOf: NO_PLACE,
+            tagOf: () => '',
+            placeOf: NO_PLACE,
+            parties: others.map((business) => business.party)
+          }
+        ]
+      : []),
+    ...(valued ? values.modelIds : []).map((modelId): PastLine => {
+      const found = (round: Round) =>
+        values.of(round.auctionId).models.find((model) => model.modelId === modelId) ?? null;
+      const name = `eatbid ${modelNameOf(modelId)}`;
+      return {
+        key: `model-${modelId}`,
+        kind: 'value',
+        name,
+        look: modelLook(modelId),
+        on: isOn(`model-${modelId}`, modelId === chosen),
+        joined: true,
+        counted: true,
+        recommended: modelId === chosen,
+        rateOf: (round) => found(round)?.rate ?? null,
+        tagOf: () => modelNameOf(modelId),
+        placeOf: (round) => {
+          const value = found(round);
+          if (value === null) return null;
+          return value.won === true ? 1 : placeOf(value.rate, round, party);
+        }
+      };
+    }),
+    ...(rounds.some((round) => national(round) !== null)
+      ? [
+          {
+            key: 'national',
+            kind: 'value' as const,
+            name: NATIONAL_NAME,
+            look: LOOKS.national,
+            on: isOn('national', true),
+            joined: false,
+            counted: false,
+            rateOf: national,
+            tagOf: () => NATIONAL_NAME,
+            // 전국 값은 사업장의 값이 아니라 등수와 낙찰 건수를 말하지 않는다. 하한미달만 흐린다.
+            placeOf: (round: Round) => {
+              const rate = national(round);
+              return rate !== null && round.floor !== null && rate.at < round.floor.at ? 0 : null;
+            }
+          }
+        ]
+      : []),
+    ...view.added.map(({ party: added, name, tone }) =>
+      firmLine(added, name, {
+        key: `added-${added}`,
+        look: ADDED_LOOKS[tone] ?? LOOKS.crowd,
+        on: true,
+        added: { party: added, name }
+      })
+    ),
+    {
+      key: 'crowd',
+      kind: 'crowd',
+      name: '참여 업체 전체',
+      look: LOOKS.crowd,
+      on: isOn('crowd', true),
+      joined: false,
+      counted: false,
+      rateOf: NO_PLACE,
+      tagOf: () => '',
+      placeOf: NO_PLACE
+    },
+    ...(region === null || view.mode === 'compare'
+      ? []
+      : [
+          {
+            key: 'region',
+            kind: 'region' as const,
+            name: region.name,
+            look: LOOKS.region,
+            on: isOn('region', false),
+            joined: false,
+            counted: false,
+            rateOf: (round: Round) => region.of(round)?.middle ?? null,
+            bandOf: region.of,
+            tagOf: () => region.name,
+            placeOf: NO_PLACE
+          }
+        ])
+  ];
+}
+
+/** 명단에서 누른 업체가 켜고 끄는 줄이다. 이미 줄이 있는 업체가 아니면 null이고 새로 더한다. */
+export function lineKeyOf(lines: readonly PastLine[], party: string, own: string | null) {
+  if (party === own) return lines.some(({ key }) => key === 'mine') ? 'mine' : null;
+  return lines.find(({ key }) => key === `own-${party}`)?.key ?? null;
+}

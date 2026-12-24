@@ -6,9 +6,12 @@
 
 import type { CSSProperties, ReactNode, SVGProps } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 
 const BASE_FONT = 16;
+/** 그림이 자기 높이로 칸을 받치면 아래 표가 길어져도 줄지 않는다. 높이는 틀만 정한다. */
+const OUT_OF_FLOW = 'absolute top-0 left-0 block overflow-visible';
 
 export interface PlotBox {
   readonly width: number;
@@ -42,7 +45,13 @@ export function BoardPlot({
   readonly children: (box: PlotBox) => ReactNode;
 }) {
   return (
-    <PlotFrame fill height={minHeight} label={label} svgProps={svgProps} onFrame={onFrame}>
+    <PlotFrame
+      fill
+      height={minHeight}
+      label={label}
+      svgProps={{ ...svgProps, className: cn(OUT_OF_FLOW, svgProps?.className) }}
+      onFrame={onFrame}
+    >
       {(width, height) => {
         // 폭을 잰 뒤에만 불리므로 서버에서는 돌지 않는다. 창 크기가 바뀌면 틀이 다시 재며 함께 읽힌다.
         const unit = unitNow();
