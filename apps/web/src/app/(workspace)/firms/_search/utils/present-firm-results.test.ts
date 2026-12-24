@@ -75,6 +75,18 @@ describe('업체 찾기 결과 표(#1005, #1110)', () => {
     expect(presentFirmResults('가람푸드', { ...ready, nextCursor: null }).nextHref).toBeNull();
   });
 
+  test('기준 시각은 이 수가 담은 마지막 결과의 시각이고 계산한 적이 없으면 비운다(#1359)', () => {
+    const basisOf = (meta: Partial<Ready['meta']>) =>
+      presentFirmResults('가람푸드', { ...ready, meta: { ...ready.meta, ...meta } }).basisText;
+    expect(basisOf({})).toBe('넣은 공고·낙찰은 최근 12달');
+    expect(
+      basisOf({
+        lineage: { ...ready.meta.lineage, computedAt: '2026-12-15T12:50:00Z' },
+        collected: { resultsThrough: '2026-12-16T05:10:00Z', publicationsAfterBuild: 3 }
+      })
+    ).toBe('넣은 공고·낙찰은 최근 12달 · 14:10 기준');
+  });
+
   test('처음엔 조건 없음이고, 칸을 끄면 그 칸 업체가 빠지며 칩 글은 켠 칸을 말한다', () => {
     const view = presentFirmResults('가람푸드', ready);
     expect(conditionsLabel(view, NO_CONDITIONS)).toBe('조건 없음');

@@ -115,6 +115,9 @@ import { FindFloorLineRegions, FindFloorLines } from "./application/find-floor-l
 import type { FloorLineReader } from "./application/floor-line-reader";
 import { FloorLinesController } from "./presentation/http/floor-lines.controller";
 import { AuctionItemCellsModule } from "./auction-item-cells/auction-item-cells.module";
+import { GetMyPanelNotice } from "./panel-notice/application/get-my-panel-notice";
+import { DrizzleClosedNoticeReader } from "./panel-notice/infrastructure/drizzle/drizzle-closed-notice-reader";
+import { PanelNoticeController } from "./panel-notice/presentation/http/panel-notice.controller";
 import { OpeningDayModule } from "./opening-day/opening-day.module";
 import { BidHistorySummaryModule } from "./bid-history-summary/bid-history-summary.module";
 import { FindMyFloorBids } from "./application/find-my-floor-bids";
@@ -856,6 +859,32 @@ const decideBeforeOpeningValuesProvider = {
   ),
 };
 
+// 확장 패널의 공고 기록이다(#1389). 결과·명단·다시 계산한 값·개찰 전 값을 사이트와 같은 provider에 묻는데 넷 모두 이 모듈에만 있어, `panel-notice/`에 자기
+// 모듈을 두지 않고 여기서 잇는다(ADR 0131 결정 5). 넷이 `shared` 모듈로 옮겨 가면 그 폴더의 모듈로 옮긴다.
+const getMyPanelNoticeProvider = {
+  provide: GetMyPanelNotice,
+  inject: [
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CheckAuctionAmountAccess, OPEN_AUCTION_READER, AUCTION_READER, AUCTION_LEDGER_READER,
+    GetMyAuctionOutcome, GetAuctionRoster, GetMyAuctionReplayValues, DecideBeforeOpeningValues, CLOCK,
+  ],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    access: CheckAuctionAmountAccess,
+    openAuctions: OpenAuctionReader,
+    auctions: AuctionReader,
+    ledger: AuctionLedgerReader,
+    outcome: GetMyAuctionOutcome,
+    roster: GetAuctionRoster,
+    replay: GetMyAuctionReplayValues,
+    given: DecideBeforeOpeningValues,
+    clock: Clock,
+  ) => new GetMyPanelNotice({
+    snapshot, businesses, access, openAuctions, auctions, ledger, outcome, roster, replay, given, clock,
+    closedNotices: new DrizzleClosedNoticeReader(),
+  }),
+};
+
 // 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).
 const getOperatorFirmLedgerProvider = {
   provide: GetOperatorFirmLedger,
@@ -956,6 +985,7 @@ const findMyBidObservationsProvider = {
     AuctionRostersController,
     AnalysisMonthlyController,
     AnalysisOptionsController,
+    PanelNoticeController,
   ],
   providers: [
     cachedAuctionRosterReaderProvider,
@@ -1024,6 +1054,7 @@ const findMyBidObservationsProvider = {
     findAuctionItemReadingProvider,
     listMyRecentBidAreasProvider,
     listMyEnteredAuctionsProvider,
+    getMyPanelNoticeProvider,
   ],
 })
 export class ProcurementModule {}

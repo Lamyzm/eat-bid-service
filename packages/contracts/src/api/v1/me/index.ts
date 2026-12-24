@@ -48,6 +48,8 @@ export * from "./floor-bids.response";
 export * from "./business.resource";
 export * from "./business-bid-value.operations";
 export * from "./business-bid-value.response";
+export * from "./panel-notice.operations";
+export * from "./panel-notice.response";
 export * from "./business-eat-observation.command";
 export * from "./business-eat-observation.operations";
 export * from "./contact.operations";

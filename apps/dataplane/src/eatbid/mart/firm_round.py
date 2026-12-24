@@ -93,7 +93,7 @@ select
   case when item.item_count = 1 then item.code_value_id end,
   picked.roster_size,
   picked.submission_count,
-  -- 상한 밖의 사정률은 값만 비운다. 줄과 하한 위아래 판정은 원 사정률로 그대로 둔다 — 줄을 지우면 그 업체가 넣은 공고 수가 준다.
+  -- 상한 밖의 사정률과 낙찰률은 값만 비운다. 줄과 하한 위아래 판정은 원 사정률로 그대로 둔다 — 줄을 지우면 그 업체가 넣은 공고 수가 준다.
   case
     when in_period.comparable and abs(picked.bid_rate) < {PLAUSIBLE_BID_RATE_LIMIT}
     then round(picked.bid_rate * in_period.planned_amount / in_period.base_amount, 4)
@@ -103,13 +103,13 @@ select
     then round(in_period.floor_rate * in_period.planned_amount / in_period.base_amount, 4)
   end,
   case
-    when in_period.comparable and award.awarded_rate is not null
+    when in_period.comparable and abs(award.awarded_rate) < {PLAUSIBLE_BID_RATE_LIMIT}
     then round(award.awarded_rate * in_period.planned_amount / in_period.base_amount, 4)
   end,
   case
     when award.supplier_party_id = picked.supplier_party_id then 'awarded'
     when award.supplier_party_id is null then 'not-awarded'
-    when in_period.floor_rate is null or not (in_period.planned_amount > 0) then 'unknown'
+    when in_period.floor_rate is null or (in_period.planned_amount > 0) is not true then 'unknown'
     when picked.bid_rate < in_period.floor_rate then 'below-floor'
     else 'above-floor'
   end,

@@ -1,11 +1,12 @@
 /**
- * @module 책임: 회차 요약 build 뒤에 쌓인 수집이 늘 때 홈과 소식 조회가 얼마나 느려지는지 운영 크기의 합성 DB에서 HTTP로 잰다(ADR 0140).
+ * @module 책임: mart build 뒤에 쌓인 수집이 늘 때 홈·소식·업체 조회가 얼마나 느려지는지 운영 크기의 합성 DB에서 HTTP로 잰다(ADR 0140, 0141).
  *
  * 쌓인 공고 수를 0에서 4만까지 늘려 가며 같은 요청을 보낸다. 합성 자료라 실제 업체와 공고가 들어 있지 않다. 컨테이너를 띄우고 몇 분 동안 디스크를
  * 쓰므로 `pnpm heavy`로 부른다.
  *
- * 쓰는 법: `bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [느린 문장 계획을 둘 폴더] [재기 시작할 단계 번호]` (apps/server에서). 단계 번호를
- * 주면 앞 단계는 수집만 쌓고 재지 않는다. 결과 파일에는 이번에 잰 단계만 남으므로 앞에서 잰 파일과 다른 경로를 준다.
+ * 쓰는 법: `bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [느린 문장 계획을 둘 폴더] [재기 시작할 단계 번호] [firms]` (apps/server에서). 단계 번호를
+ * 주면 앞 단계는 수집만 쌓고 재지 않는다. 결과 파일에는 이번에 잰 단계만 남으므로 앞에서 잰 파일과 다른 경로를 준다. 끝에 `firms`를 적으면 업체와 학교
+ * 상세의 조회만 잰다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
@@ -23,14 +24,18 @@ import type { ObservedStatement } from "../../src/platform/database/managed-data
 import type { RegionTranslation } from "../../src/platform/database/round-summary/round-summary-basis";
 import { roundSummaryRelation } from "../../src/platform/database/round-summary/round-summary-relation";
 import { readRoundSummarySource } from "../../src/platform/database/round-summary/round-summary-source";
+import { buildFirmRounds } from "../collected-rounds.fixture";
 import { disposableDatabase, type DisposableDatabase, type TestSql } from "../disposable-database.fixture";
 import { withBusinessNumberCheckDigit } from "../read-plan/operation-check";
 import { signedInSessionAuthenticator } from "../session-authenticator.fixture";
 import { advanceAppIdentities } from "./synthetic-seed";
 
-const [resultPath, planDirectory, firstMeasuredStep = "0"] = process.argv.slice(2);
+const [resultPath, planDirectory, firstMeasuredStep = "0", scope] = process.argv.slice(2);
+const firmsOnly = scope === "firms";
 const measureFrom = Number(firstMeasuredStep);
-if (resultPath === undefined || !Number.isInteger(measureFrom)) throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더] [재기 시작할 단계 번호]");
+if (resultPath === undefined || !Number.isInteger(measureFrom) || (scope !== undefined && !firmsOnly)) {
+  throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더] [재기 시작할 단계 번호] [firms]");
+}
 
 const NOW = Temporal.Instant.from("2026-12-14T06:00:00Z");
 const TODAY = "2026-12-14";
@@ -79,6 +84,17 @@ const OTHERS: readonly Shape[] = [
   { operationId: "listOpeningDays" },
   { operationId: "getOpeningDay", path: { day: TODAY } },
   { operationId: "getMyOpeningDay", path: { day: TODAY } },
+];
+/**
+ * 업체 회차를 읽는 조회와 학교의 지난 회차다. 업체는 투찰이 가장 많은 등록 업체(2년 1,500건쯤), 학교는 공고가 가장 많은 곳, 검색어는 모든 업체가 맞는 말이다.
+ * 업체 회차 build에는 명단을 채운 투찰만 있어 build에서 읽는 줄은 운영보다 적다. 여기서는 수집이 쌓일 때 늘어나는 시간을 본다.
+ */
+const FIRMS: readonly Shape[] = [
+  { operationId: "searchFirms", query: { q: "합성 업체", include: ["collected"] } },
+  { operationId: "getFirmProfile", path: { supplierPartyId: "1" }, query: { period: "24m", include: ["top-details", "collected"] } },
+  { operationId: "listFirmBids", path: { supplierPartyId: "1" }, query: { period: "24m", include: ["collected"] } },
+  { operationId: "listOrganizationBidders", path: { organizationId: "1" }, query: { period: "24m", include: ["floor-split", "collected"] } },
+  { operationId: "listOrganizationRounds", path: { organizationId: "1" }, query: { period: "24m", include: ["points", "collected"] } },
 ];
 
 function urlOf(shape: Shape): string {
@@ -279,6 +295,11 @@ await disposableDatabase({
 }).withDatabase(async (database) => {
   const owner = database.owner;
   await advanceAppIdentities(owner);
+  // 자료를 심는 도구는 build를 바로 활성으로 바꾸므로 제약 trigger를 끈다. 운영의 전환 순서는 여기서 보지 않는다.
+  await owner.unsafe("set session_replication_role = replica");
+  await buildFirmRounds(owner, { readAt: "2026-12-13T21:36:00+09:00", activatedAt: "2026-12-13T21:50:00+09:00" });
+  await owner.unsafe("set session_replication_role = origin");
+  await owner.unsafe("vacuum (analyze, parallel 0) mart.firm_round_entry");
   const businessId = await runServer(database, () => undefined, (base) => registerBusinesses(owner, base));
   // 성적 화면이 보내는 지난 1년 장부다.
   const businessLedger: Shape = {
@@ -293,7 +314,7 @@ await disposableDatabase({
     const measured: Record<string, unknown> = {};
     // 서버를 다시 띄워 재사용 없이 잰다. 연결만 미리 맺고 홈의 조회를 한꺼번에 보낸다. 다른 화면의 조회는 아래에서 하나씩 잰다.
     const [fresh, freshEach]: [number[], Record<string, number[]>] = [[], {}];
-    for (let run = 0; run < RUNS; run += 1) {
+    for (let run = 0; run < RUNS && !firmsOnly; run += 1) {
       await runServer(database, () => undefined, async (base) => {
         await timed(base, { operationId: "listMyBusinesses" });
         const started = performance.now();
@@ -301,21 +322,23 @@ await disposableDatabase({
         fresh.push(performance.now() - started);
       });
     }
-    measured["홈 첫 접속(재사용 없음, 한꺼번에)"] = summary(fresh);
+    if (!firmsOnly) measured["홈 첫 접속(재사용 없음, 한꺼번에)"] = summary(fresh);
     log("  재사용 없이 잰 것을 끝냈다");
     for (const [operationId, samples] of Object.entries(freshEach)) measured[`  재사용 없음 ${operationId}`] = summary(samples);
+    // 업체 찾기는 계정마다 하루 횟수가 있어 단계가 쌓이면 429가 된다.
+    await owner`delete from app.firm_search_usage`;
     const statements: ObservedStatement[] = [];
     let recording = false;
     await runServer(database, (statement) => { if (recording) statements.push(statement); }, async (base) => {
       const together: number[] = [];
       await Promise.all(HOME.map((shape) => timed(base, shape)));
-      for (let run = 0; run < RUNS; run += 1) {
+      for (let run = 0; run < RUNS && !firmsOnly; run += 1) {
         const started = performance.now();
         await Promise.all(HOME.map((shape) => timed(base, shape)));
         together.push(performance.now() - started);
       }
-      measured["홈 다시 접속(한꺼번에)"] = summary(together);
-      for (const shape of [...HOME, ...OTHERS, businessLedger]) {
+      if (!firmsOnly) measured["홈 다시 접속(한꺼번에)"] = summary(together);
+      for (const shape of firmsOnly ? FIRMS : [...HOME, ...OTHERS, businessLedger, ...FIRMS]) {
         statements.length = 0;
         recording = true;
         // 홈을 여러 번 부른 서버의 첫 요청이라 닫힌 달 장부처럼 서버가 재사용하는 것이 이미 있다. 첫 접속 값이 아니다.

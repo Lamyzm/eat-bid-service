@@ -111,6 +111,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 확장이 사용자 eaT 세션에서 읽은 판정·넣은 금액을 그 사업장의 관측으로 남긴다(#272).
       "/api/v1/me/businesses/{businessId}/eat-observations",
       "/api/v1/me/businesses/{businessId}/location",
+      "/api/v1/me/businesses/{businessId}/panel-notice",
       // 내 계정 전화번호다(#401). 조회와 통째 교체 두 method가 한 path에 있고 null이면 지운다.
       "/api/v1/me/contact-phone",
       // 넣을 공고 목록의 `넣음` 표시가 읽는 개찰 전 넣은 공고다(#1334).
@@ -291,6 +292,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyOpeningDay",
         "getMyOperatorContact",
         "getMyOrganizationRecord",
+        "getMyPanelNotice",
         "getMyReadiness",
         "getMyRegionPreference",
         "getMyResultPeriods",

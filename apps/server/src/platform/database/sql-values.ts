@@ -1,9 +1,16 @@
 /**
- * @module 책임: 여러 모듈의 질의가 공유하는 PostgreSQL 파라미터 표현 규칙을 소유한다.
+ * @module 책임: 여러 모듈의 질의가 공유하는 PostgreSQL 파라미터 표현과 결과 행 하나를 꺼내는 규칙을 소유한다.
  *
  * 모듈끼리 내부 계층을 import하지 않는다는 정책은 그대로이며 이 파일은 모듈이 아니라 platform이라
  * 어느 모듈의 어댑터든 쓴다(`platform/http/wire.ts`와 같은 자리).
  */
+import type { SQL } from "drizzle-orm";
+
+/** 집계 한 줄처럼 행이 하나인 문장의 답이다. 행이 없으면 undefined다. */
+export async function firstRow<Row>(database: { execute(query: SQL): PromiseLike<unknown> }, query: SQL): Promise<Row | undefined> {
+  const result = await database.execute(query);
+  return Array.isArray(result) ? (result as readonly Row[])[0] : undefined;
+}
 
 /**
  * bigint 목록을 PostgreSQL 배열 파라미터 하나로 옮긴다.
