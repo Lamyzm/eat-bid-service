@@ -8,6 +8,7 @@ import { instantMilliseconds, kstDateTextOf, kstTimeOf } from '@/shared/lib/inst
 import { formatCount } from '@/shared/lib/number-format';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
+import { isUnread, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { leftMinutesText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
 
 export type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
@@ -37,7 +38,11 @@ export interface DialHour {
  */
 export type ClockView =
   | { readonly kind: 'no-business' }
-  | { readonly kind: 'no-notices' }
+  | {
+      readonly kind: 'no-notices';
+      /** 공고에 넣어 왔지만 확장을 연결하지 않은 사업장이 있는가다. 그 사업장의 오늘 공고는 결과를 읽어야 안다. */
+      readonly awaitsResults: boolean;
+    }
   | { readonly kind: 'results-only'; readonly openingDay: OpeningDay | null }
   | { readonly kind: 'opening-day'; readonly openingDay: OpeningDay };
 
@@ -71,9 +76,11 @@ export function clockView(home: MyHomeV2Response): ClockView {
     return connected
       ? { kind: 'opening-day', openingDay }
       : { kind: 'results-only', openingDay: resultedOnly(openingDay) };
-  return !connected && hasEntered(home)
-    ? { kind: 'results-only', openingDay: null }
-    : { kind: 'no-notices' };
+  if (!connected && hasEntered(home)) return { kind: 'results-only', openingDay: null };
+  const awaitsResults = home.businesses.some(
+    ({ linked, extensionConnectedAt }) => linked && extensionConnectedAt === null
+  );
+  return { kind: 'no-notices', awaitsResults };
 }
 
 export function clockTitle(view: ClockView): string {
@@ -151,15 +158,20 @@ export function dialHours(openingDay: OpeningDay, now: number): readonly DialHou
 
 /** 기본 칸 가운데의 큰 글과 그 아래 한 줄이다. */
 export interface ClockFace {
-  readonly main: string;
+  /** 수집이 늦어 아직 읽지 못한 건수면 null이다. */
+  readonly main: string | null;
   readonly sub: string;
 }
 
-export function clockFace(view: ClockView, now: number): ClockFace {
-  if (view.kind === 'no-business' || view.kind === 'no-notices')
-    return { main: formatCount(0), sub: '넣은 공고' };
+/** `late`는 수집이 늦은 갈래다. */
+export function clockFace(view: ClockView, now: number, late: readonly IntakeLane[]): ClockFace {
+  const resultedText = (count: number) =>
+    isUnread(count, 'results', late) ? null : formatCount(count);
+  if (view.kind === 'no-business') return { main: formatCount(0), sub: '넣은 공고' };
+  if (view.kind === 'no-notices')
+    return { main: view.awaitsResults ? resultedText(0) : formatCount(0), sub: '넣은 공고' };
   if (view.kind === 'results-only')
-    return { main: formatCount(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
+    return { main: resultedText(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
   const { openingDay } = view;
   const next = nextOpening(openingDay, now);
   if (next === null)
