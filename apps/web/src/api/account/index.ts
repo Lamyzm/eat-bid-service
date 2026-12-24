@@ -70,6 +70,7 @@ export type {
 export { resultBoardQueryKeys, type ResultAuctionList } from './result-board-queries';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
+export type { MyAuctionModelValuesRead } from './my-auction-model-values';
 export type {
   FilterCombinationCountsInput,
   SaveFilterCombinationInput

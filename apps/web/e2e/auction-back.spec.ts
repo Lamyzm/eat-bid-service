@@ -4,7 +4,6 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { UPCOMING_AUCTION_ID } from './support/auction-detail-fixture';
 import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
@@ -14,6 +13,10 @@ test.use({
   // 적은 줄로도 문서가 세로로 밀려야 스크롤이 남는지 볼 수 있다.
   viewport: { width: 1366, height: 360 }
 });
+
+/** 개찰 전 공고와 그 학교다(`auction-board` 표본). */
+const UPCOMING_AUCTION_ID = '9302';
+const UPCOMING_SCHOOL = '가온중학교';
 
 // dev 서버는 처음 여는 화면을 그때 컴파일한다. 줄을 누른 뒤에 컴파일하면 느린 러너에서 주소가 5초 안에 바뀌지 않아(#1352) 먼저 한 번 연다.
 test.beforeAll(async ({ request }) => {
@@ -97,7 +100,7 @@ test('바깥에서 상세로 바로 들어온 사람의 꺾쇠는 넣을 공고�
   // 직전 기록이 다른 origin인 상태를 만든다. 기록 수만 세는 판정이면 여기서 앱 밖으로 나간다.
   await page.goto('data:text/html,<title>outside</title>');
   await page.goto(`/auctions/${UPCOMING_AUCTION_ID}`);
-  await expect(page.getByRole('heading', { name: '칠산초등학교', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: UPCOMING_SCHOOL, level: 1 })).toBeVisible();
   await clickChevron(page);
   // dev 서버는 넣을 공고를 이 누름에서 처음 컴파일할 수 있어 이동만 오래 기다린다.
   await expect(page).toHaveURL(/\/work$/, { timeout: 60_000 });

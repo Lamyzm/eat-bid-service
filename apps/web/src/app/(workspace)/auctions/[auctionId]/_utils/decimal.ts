@@ -37,10 +37,6 @@ export function compareDecimal(left: string, right: string): number {
   return difference === BigInt(0) ? 0 : difference < BigInt(0) ? -1 : 1;
 }
 
-export function isNegative(text: string): boolean {
-  return toUnits(text, SCALE) < BigInt(0);
-}
-
 /** 가운데값이다. 짝수 개면 가운데 둘의 평균이라 한 자리 더 둔다(소수 다섯째). 값이 없으면 null이다. */
 export function medianOf(values: readonly string[]): string | null {
   if (values.length === 0) return null;

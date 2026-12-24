@@ -24,7 +24,10 @@ import {
   type AreaPeriodInput,
   type AreaRead
 } from './area-market';
-import { findAnalysisDistributionWith } from './find-analysis-distribution';
+import {
+  findAnalysisDistributionWith,
+  type AnalysisDistributionQueryInput
+} from './find-analysis-distribution';
 import {
   listAreaAwardPointsWith,
   type AreaAwardPointsInput,
@@ -75,7 +78,7 @@ export type AnalysisDistributionRead =
   | { readonly kind: 'read-failed' };
 
 export async function findAnalysisDistributionFromServer(
-  input: AnalysisTimeSeriesQueryInput
+  input: AnalysisDistributionQueryInput
 ): Promise<AnalysisDistributionRead> {
   try {
     return {
@@ -90,7 +93,7 @@ export async function findAnalysisDistributionFromServer(
 }
 
 /**
- * 지역 하나의 지난 낙찰 점이다(공고 상세 지난 낙찰 판). 세션 게이트 뒤라 `use cache`를 쓰지 않는다. 없는 지역은 결과 값이고 그 밖의 실패는
+ * 지역 하나의 지난 낙찰 점이다(지역 상세). 세션 게이트 뒤라 `use cache`를 쓰지 않는다. 없는 지역은 결과 값이고 그 밖의 실패는
  * 던져 화면이 그 판에서만 다룬다.
  */
 export async function listAreaAwardPointsFromServer(
@@ -138,4 +141,4 @@ export async function listAreaWinnersFromServer(
 }
 
 export type { AreaAwardPointsInput, AreaAwardPointsRead, AreaInput, AreaRead };
-export { awardPointsQueryKeys } from './award-points-queries';
+export { analysisQueryKeys } from './queries';

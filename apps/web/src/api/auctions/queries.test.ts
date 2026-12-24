@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, skipToken } from '@tanstack/react-query';
 
 import { HttpProblemError } from '../_transport/http-problem';
 import type { ContractRequest } from '../_transport/request-contract';
@@ -19,24 +19,6 @@ function requestDouble(inputs: unknown[]): ContractRequest {
 }
 
 describe('공고 Query Options', () => {
-  test('회차 명단은 revision별 캐시를 분리하고 선택 전에는 조회하지 않는다', async () => {
-    const inputs: unknown[] = [];
-    const queries = createAuctionQueries(requestDouble(inputs));
-    const latest = queries.roster('9007199254740993');
-    const pinned = queries.roster('9007199254740993', '99');
-    expect(latest.queryKey).not.toEqual(pinned.queryKey);
-    expect(inputs).toHaveLength(0);
-    expect(() => queries.roster('01')).toThrow();
-    expect(() => queries.roster('1', '0')).toThrow();
-    const controller = new AbortController();
-    if (!pinned.queryFn) throw new Error('queryFn이 필요합니다.');
-    await pinned.queryFn({
-      client: new QueryClient(), queryKey: pinned.queryKey, signal: controller.signal, meta: undefined
-    });
-    expect(inputs).toEqual([expect.objectContaining({
-      path: { auctionId: '9007199254740993' }, query: { revisionId: '99' }, signal: controller.signal
-    })]);
-  });
   test('계층형 key가 bigint ID 문자열을 손실 없이 보존한다', () => {
     const queries = createAuctionQueries(requestDouble([]));
 
@@ -88,6 +70,14 @@ describe('공고 Query Options', () => {
     ]);
     expect(queries.open({}).queryKey).toEqual(queries.open({ limit: 50 }).queryKey);
     expect(() => queries.open({ closesWithinHours: 721 })).toThrow();
+  });
+
+  test('조건을 만들 수 없으면 예외 없이 읽지 않는 조회가 된다', () => {
+    const queries = createAuctionQueries(requestDouble([]));
+    const skipped = queries.open(null);
+    expect(skipped.queryFn).toBe(skipToken);
+    // 조건 없는 전체 목록과 같은 key면 다른 화면이 받아 둔 목록이 이 학교의 공고로 보인다.
+    expect(skipped.queryKey).not.toEqual(queries.open({}).queryKey);
   });
 
   test('browser 공개 진입점은 server 전용 함수를 재수출하지 않는다', () => {

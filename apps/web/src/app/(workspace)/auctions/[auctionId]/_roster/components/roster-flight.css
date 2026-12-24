@@ -1,0 +1,6 @@
+/* 점이 옮겨 가는 동안 떠난 점과 도착할 점을 감춘다. 그 사이의 점은 위에 덮은 canvas가 그린다(#1181). 자리는 남으므로 글이 밀리지 않는다. */
+@layer components {
+  [data-flying] [data-flight] {
+    visibility: hidden;
+  }
+}
