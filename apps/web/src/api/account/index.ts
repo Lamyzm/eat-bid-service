@@ -28,11 +28,12 @@ import {
 } from './filter-combinations';
 import { createAccountQueries } from './queries';
 import { putMyContactPhoneWith } from './contact';
-import { createWorkBoardQueries } from './work-board-queries';
 import { createMyAuctionQueries } from './my-auction-queries';
 import { createMyResultsQueries } from './my-results-queries';
 import { markMyResultsSeenWith } from './home';
 import { createMyHomeQueries } from './home-queries';
+import { createMyNoticeQueries } from './notice-queries';
+import { createWorkBoardQueries } from './work-board-queries';
 import { createResultBoardQueries } from './result-board-queries';
 
 export type { AccountLabel, CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
@@ -56,7 +57,7 @@ export type {
   RegisteredBusinessLocation
 } from '@eatbid/contracts/api/v1/me';
 export type { MyBidBoardInput, MyBidBoardRead } from './get-my-bid-board';
-export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead } from './work-board';
+export type { WorkBoardConditions, WorkBoardRead } from './work-board';
 export type { MyAreaAwardsRead } from './my-results';
 export type { MyBidObservationsInput } from './find-my-bid-observations';
 export type { MyHomeRead, MyValueMethodWinsRead, MyWinnerRankingRead } from './home';
@@ -68,6 +69,8 @@ export type {
   ResultSpan
 } from './result-board';
 export { resultBoardQueryKeys, type ResultAuctionList } from './result-board-queries';
+export type { MyBidHistoryRead, MyEnteredAuctionsRead, MyNoticeValuesRead } from './notices';
+export { myNoticeQueryKeys } from './notice-queries';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type { MyAuctionModelValuesRead } from './my-auction-model-values';
@@ -160,9 +163,6 @@ export { phoneNumberInputSchema } from '@eatbid/contracts/api/v1/me';
 
 export const accountQueries = createAccountQueries(browserRequest);
 
-/** 넣을 공고 세 읽기다. 조건을 바꿀 때·바뀐 줄을 받을 때 브라우저가 부른다. */
-export const workBoardQueries = createWorkBoardQueries(browserRequest);
-
 /** 공고 상세의 내 결과다. 명단 대기인 동안 브라우저가 다시 읽어 명단이 들어온 순간을 안다. */
 export const myAuctionQueries = createMyAuctionQueries(browserRequest);
 
@@ -174,6 +174,12 @@ export const myHomeQueries = createMyHomeQueries(browserRequest);
 
 /** 결과 펼침판 읽기다. 기간·사업장·거름을 바꿀 때와 칸을 펼칠 때 브라우저가 부른다. */
 export const resultBoardQueries = createResultBoardQueries(browserRequest);
+
+/** 넣을 공고 펼침판의 개인 읽기다. 값은 보이는 쪽마다 부른다. */
+export const myNoticeQueries = createMyNoticeQueries(browserRequest);
+
+/** 사업장 하나의 지역에 열린 공고다. 공고 상세의 `지역 공고`가 부른다. */
+export const workBoardQueries = createWorkBoardQueries(browserRequest);
 
 export function markMyResultsSeen(input: { readonly seenThrough: string }) {
   return markMyResultsSeenWith(browserRequest, input);

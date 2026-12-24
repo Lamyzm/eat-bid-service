@@ -478,14 +478,14 @@
       grid-template-rows: 12rem minmax(0, 1fr);
     }
     /* 화면 끝에 닿은 모서리는 둥글지 않다. Motion이 반경을 인라인으로 적으므로 !important가 있어야 한다. */
-    [data-slot='board-tile'][data-expanded] {
+    [data-slot='board-tile'][data-expanded]:not([data-base]) {
       position: fixed;
       inset: 0;
       z-index: 50;
       border-radius: 0 !important;
     }
     /* 화면을 덮은 동안 뒤 화면이 함께 스크롤되지 않게 문서도 멈춘다. 뒤의 칸과 머리가 초점을 받지 않게 하는 일은 `use-cover-focus`가 한다. */
-    :root:has([data-window-scale='on'] [data-slot='board-tile'][data-expanded]) {
+    :root:has([data-window-scale='on'] [data-slot='board-tile'][data-expanded]:not([data-base])) {
       overflow: hidden;
     }
   }
@@ -687,6 +687,66 @@
         font-size: 0.84375rem;
         line-height: 1.4;
       }
+    }
+  }
+
+  /* ── 바탕 칸이 있는 판(`ExpandBoard base`): 늘 한 칸이 펼쳐져 있어 옆 칸이 언제나 좁은 자리에 선다. 그래서 옆 칸도 그림과 `+`를 보인다. ── */
+  @variant lg {
+    [data-slot='expand-board'][data-has-base]:has([data-expanded])
+      :not([data-expanded]):not([data-base])
+      > [data-slot='tile-body'] {
+      justify-content: flex-start;
+    }
+    [data-slot='expand-board'][data-has-base]:has([data-expanded])
+      :not([data-expanded]):not([data-base])
+      > [data-slot='tile-body']
+      > [data-slot='tile-title'] {
+      padding-right: 1.875rem;
+    }
+    [data-slot='expand-board'][data-has-base]:has([data-expanded])
+      :not([data-base])
+      > [data-slot='tile-body']
+      > [data-slot='tile-face'] {
+      flex: 1;
+    }
+    [data-slot='expand-board'][data-has-base]:has([data-expanded])
+      :not([data-base])
+      > [data-slot='tile-body']
+      [data-slot='tile-face']
+      [data-slot='tile-figure'] {
+      display: flex;
+      padding-top: 0.375rem;
+    }
+    [data-slot='expand-board'][data-has-base]:has([data-expanded])
+      [data-slot='tile-toggle'][aria-expanded='false']
+      > [data-slot='tile-mark'] {
+      top: 0.75rem;
+      right: 0.75rem;
+      display: grid;
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+  }
+  /* 휴대폰과 좁은 창에서는 바탕 칸이 화면을 덮지 않고 다른 칸 아래에 제 길이로 선다. 문서가 함께 스크롤한다. */
+  @variant max-lg {
+    [data-slot='expand-board'][data-has-base] {
+      grid-auto-rows: minmax(8rem, auto);
+    }
+    [data-slot='board-cell']:has(> [data-slot='board-tile'][data-base]) {
+      order: 1;
+      grid-column: 1 / -1;
+      grid-row: auto;
+    }
+    [data-slot='board-tile'][data-base][data-expanded] {
+      overflow: visible;
+      background: none;
+      color: var(--eb-ink-1);
+    }
+    [data-slot='board-tile'][data-base][data-expanded]
+      :is([data-slot='tile-body'], [data-slot='tile-stage'], [data-slot='tile-full']) {
+      position: static;
+      display: block;
+      container-type: normal;
     }
   }
 }

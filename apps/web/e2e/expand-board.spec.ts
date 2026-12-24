@@ -13,6 +13,11 @@ const DETAIL = '/preview/parts/expand-board/detail';
 const STATES = '/preview/parts/expand-board/states';
 const LAPTOP = { width: 1366, height: 633 } as const;
 
+/** 칸 안의 링크가 넣을 공고로 간다. 개발 서버가 그 화면을 처음 컴파일하는 시간이 주소를 기다리는 시간에 섞이지 않게 먼저 한 번 연다. */
+test.beforeAll(async ({ request }) => {
+  await expect(await request.get('/work')).toBeOK();
+});
+
 const tile = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const expanded = (page: Page) => page.locator('[data-expanded]');
 
