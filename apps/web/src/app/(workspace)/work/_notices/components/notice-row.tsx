@@ -50,9 +50,14 @@ export const NoticeRow = memo(function NoticeRow({
           <span data-slot='notice-subject'>{line.subject}</span>
           {/* 휴대폰에서는 기초금액 열을 접고 여기에 적는다. */}
           <span data-slot='notice-base'>{line.baseAmount}</span>
-          {/* 늦게 읽혀도 품목 글이 옆으로 밀리지 않게 맨 뒤에 둔다. */}
+          {/* 늦게 읽혀도 품목 글이 옆으로 밀리지 않게 맨 뒤에 두고, 높이는 옆 글의 줄에 맞춘다. 고르거나 가리킨 줄은 바탕이
+              표지와 같은 색이라 표지를 흰 바탕으로 바꾼다. */}
           {entered ? (
-            <Badge variant='kit' data-slot='notice-entered'>
+            <Badge
+              variant='kit'
+              data-slot='notice-entered'
+              className='h-4.5 in-data-selected:bg-panel in-[tr:hover]:bg-panel'
+            >
               넣음
             </Badge>
           ) : null}
