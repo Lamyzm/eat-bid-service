@@ -188,6 +188,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     query: { ids: [id(context.openAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 100) },
   }),
   listMyRecentBidAreas: () => ({ query: {} }),
+  listMyEnteredAuctions: () => ({ query: {} }),
   getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["value-models"] } }),
   // 개찰 전 칸까지 묻는 열린 공고다(#1245). 넣을 공고와 같은 값 고르기·장부 쓰기를 타는 가장 무거운 꼴이고, 개찰 뒤 결과 경로는 읽기 시나리오가 잰다.
   getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["before-pass", "before-opening"] } }),

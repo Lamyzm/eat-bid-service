@@ -17,6 +17,7 @@ import { myWinnerRankingV1OperationRegistry } from "./v1/me/winner-ranking.opera
 import { myValueMethodWinsV1OperationRegistry } from "./v1/me/value-method-wins.operations";
 import { myNoticeValuesV1OperationRegistry } from "./v1/me/notice-values.operations";
 import { myRecentBidAreasV1OperationRegistry } from "./v1/me/recent-bid-areas.operations";
+import { myEnteredAuctionsV1OperationRegistry } from "./v1/me/entered-auctions.operations";
 import { myResultAuctionsV1OperationRegistry } from "./v1/me/result-auctions.operations";
 import { myHomeV2OperationRegistry } from "./v2/me/home.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
@@ -118,9 +119,10 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myResultPeriodsV1OperationRegistry,
   ...myWinnerRankingV1OperationRegistry,
   ...myValueMethodWinsV1OperationRegistry,
-  // 넣을 공고 펼침판의 보이는 쪽 값과 최근 넣은 지역이다(#1246). 목록은 공개 사실(`listOpenAuctions`)이고 이 둘은 계정 응답이다.
+  // 넣을 공고 펼침판의 보이는 쪽 값, 최근 넣은 지역(#1246), 개찰 전 넣은 공고(#1334)다. 목록은 공개 사실(`listOpenAuctions`)이고 이 셋은 계정 응답이다.
   ...myNoticeValuesV1OperationRegistry,
   ...myRecentBidAreasV1OperationRegistry,
+  ...myEnteredAuctionsV1OperationRegistry,
   ...myResultAuctionsV1OperationRegistry,
   // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1, #1178). 내 사업장 범위의 개인 응답이라 `me`에 산다.
   ...myHomeV2OperationRegistry,

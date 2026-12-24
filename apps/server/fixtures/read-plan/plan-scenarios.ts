@@ -81,7 +81,9 @@ import { DrizzleMyFloorBidReader } from "../../src/modules/procurement/infrastru
 import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-filter-counts-reader";
 import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
+import { ENTERED_AUCTION_LIMIT, ENTERED_OBSERVATION_DAYS } from "../../src/modules/procurement/notice-board/application/list-my-entered-auctions";
 import { recentBidAreasQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
+import { enteredAuctionsQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-entered-auction-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
@@ -802,6 +804,17 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "넣을 공고 — 최근 넣은 지역(석 달)",
     run: ({ database, samples }) =>
       database.execute(recentBidAreasQuery({ supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 90), limit: 6 })),
+  },
+  {
+    reader: procurementFeature("notice-board", "drizzle-entered-auction-reader.ts"),
+    name: "넣을 공고 — 개찰 전 넣은 공고",
+    run: ({ database, samples }) => database.execute(enteredAuctionsQuery({
+      workspaceId: samples.workspaceId,
+      registeredBusinessIds: [1n, 2n, 3n],
+      asOf: samples.anchor,
+      observedFrom: samples.anchor.subtract({ hours: 24 * ENTERED_OBSERVATION_DAYS }),
+      limit: ENTERED_AUCTION_LIMIT + 1,
+    })),
   },
   {
     reader: procurement("drizzle-bid-board-facet-reader.ts"),

@@ -139,6 +139,8 @@ import { AuctionController } from "./presentation/http/auction.controller";
 import { GetMyNoticeValues } from "./notice-board/application/get-my-notice-values";
 import { ListMyRecentBidAreas } from "./notice-board/application/list-my-recent-bid-areas";
 import { DrizzleRecentBidAreaReader } from "./notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
+import { ListMyEnteredAuctions } from "./notice-board/application/list-my-entered-auctions";
+import { DrizzleEnteredAuctionReader } from "./notice-board/infrastructure/drizzle/drizzle-entered-auction-reader";
 import { NoticeBoardController } from "./notice-board/presentation/http/notice-board.controller";
 import { ListOrganizationRounds } from "./organization-detail/application/list-organization-rounds";
 import { DrizzleOrganizationRoundReader } from "./organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
@@ -795,6 +797,13 @@ const listMyRecentBidAreasProvider = {
     new ListMyRecentBidAreas(snapshot, businesses, new DrizzleRecentBidAreaReader(), clock),
 };
 
+const listMyEnteredAuctionsProvider = {
+  provide: ListMyEnteredAuctions,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, businesses: RegisteredBusinessReader, clock: Clock) =>
+    new ListMyEnteredAuctions(snapshot, businesses, new DrizzleEnteredAuctionReader(), clock),
+};
+
 // 공고 상세 결과 칸은 결과 화면 장부와 같은 회차 사실·같은 결과 말을 읽는다. 순위만 명단(캐시)에서 더한다(#931).
 const getMyAuctionOutcomeProvider = {
   provide: GetMyAuctionOutcome,
@@ -1007,6 +1016,7 @@ const findMyBidObservationsProvider = {
     decideBeforeOpeningValuesProvider,
     findAuctionRebidProvider,
     listMyRecentBidAreasProvider,
+    listMyEnteredAuctionsProvider,
   ],
 })
 export class ProcurementModule {}

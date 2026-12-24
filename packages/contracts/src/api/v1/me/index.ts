@@ -19,6 +19,8 @@ export * from "./notice-values.operations";
 export * from "./notice-values.response";
 export * from "./recent-bid-areas.operations";
 export * from "./recent-bid-areas.response";
+export * from "./entered-auctions.operations";
+export * from "./entered-auctions.response";
 export * from "./result-auctions.operations";
 export * from "./result-auctions.response";
 export * from "./area-awards.operations";
