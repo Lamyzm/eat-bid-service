@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { figures, homeResponse, replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
 import {
   figuresSummary,
+  isMonthUnread,
   landingDay,
   monthCaption,
   monthTotal,
@@ -41,6 +42,27 @@ describe('이번 달 낙찰 칸의 숫자', () => {
     expect(monthCaption(mixed)).toBe('개찰 9건 중');
     expect(monthCaption(figures({ entered: 2, rosterPending: 2 }))).toBe('명단 나오기 전 2건');
     expect(monthCaption(figures({}))).toBe('이번 달은 아직 개찰된 공고가 없어요');
+  });
+
+  test('결과 수집이 늦고 이번 달에 읽은 결과가 하나도 없을 때만 못 읽은 달이다', () => {
+    const monthOf = (counts: Parameters<typeof figures>[0]) =>
+      homeResponse({
+        thisMonth: {
+          kind: 'rows',
+          month: '2026-11',
+          figures: figures(counts),
+          days: [],
+          total: 0,
+          rows: []
+        }
+      });
+    expect(isMonthUnread(homeResponse(), ['results'])).toBe(true);
+    expect(isMonthUnread(monthOf({ entered: 2, rosterPending: 2 }), ['results'])).toBe(true);
+    expect(isMonthUnread(monthOf({ entered: 2, failed: 1, rosterPending: 1 }), ['results'])).toBe(
+      false
+    );
+    expect(isMonthUnread(homeResponse(), [])).toBe(false);
+    expect(isMonthUnread(homeResponse(), ['notices'])).toBe(false);
   });
 
   test('달 합계는 날짜마다의 숫자를 더한 것이다', () => {

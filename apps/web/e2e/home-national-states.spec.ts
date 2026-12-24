@@ -196,6 +196,17 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
     await expect(sheet(page).locator('[data-slot="feed-day"]')).toHaveCount(0);
   });
 
+  test('1위 칸은 오늘 결과가 아직 없으면 개찰이 끝나면 나온다고 하고, 수집이 멈춰 못 읽었으면 들어온 결과가 없다고 한다', async ({
+    page
+  }) => {
+    const rank = frame(page, 'rank');
+    await openHome(page, { account: '3-zero-holiday' });
+    await expect(rank).toContainText('개찰이 끝나면 나와요');
+    await openHome(page, { account: '3-zero-stalled' });
+    await expect(rank).toContainText('들어온 결과가 아직 없어요');
+    await expect(rank).not.toContainText('개찰이 끝나면');
+  });
+
   for (const [account, who] of [
     ['0', '등록한 사업장이 없는 계정'],
     ['3-zero', '넣은 기록이 없는 계정']

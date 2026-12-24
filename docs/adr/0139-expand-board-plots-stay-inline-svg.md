@@ -1,4 +1,4 @@
-# 0138 — 펼침판의 그림은 `shared/ui/plot`으로 직접 그린다
+# 0139 — 펼침판의 그림은 `shared/ui/plot`으로 직접 그린다
 
 - Status: Accepted
 - Date: 2026-12-24

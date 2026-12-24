@@ -13,8 +13,16 @@ import {
 } from '@/shared/ui/expand-board/tile-face';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
+import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
+import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
 import { useNewResults } from '../hooks/use-seen-results';
-import { monthCaption, openedCount, resultsView, type ResultFigures } from '../utils/month-results';
+import {
+  isMonthUnread,
+  monthCaption,
+  openedCount,
+  resultsView,
+  type ResultFigures
+} from '../utils/month-results';
 import type { NewCount } from '../utils/new-results';
 import { waffleMarks } from '../utils/waffle';
 import { NewBadge } from './new-badge';
@@ -22,6 +30,7 @@ import { GhostWaffle, Waffle } from './waffle';
 
 export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
   const fresh = useNewResults(home);
+  const late = useLateLanes();
   const view = resultsView(home);
   switch (view.kind) {
     case 'no-business':
@@ -29,7 +38,7 @@ export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
     case 'no-entries':
       return <EmptyResults>넣은 공고가 개찰되면 나와요</EmptyResults>;
     case 'month':
-      return <MonthFace figures={view.figures} news={fresh} />;
+      return <MonthFace figures={view.figures} unread={isMonthUnread(home, late)} news={fresh} />;
   }
 }
 
@@ -46,16 +55,26 @@ function EmptyResults({ children }: { readonly children: string }) {
 
 function MonthFace({
   figures,
+  unread,
   news
 }: {
   readonly figures: ResultFigures;
+  /** 수집이 늦어 이번 달 결과를 하나도 읽지 못했는가다. */
+  readonly unread: boolean;
   readonly news: NewCount | null;
 }) {
   return (
     <>
-      <TileNumber unit='건'>{groupDigits(figures.won)}</TileNumber>
+      {unread ? (
+        <TileNumber>
+          <UnreadCount />
+        </TileNumber>
+      ) : (
+        <TileNumber unit='건'>{groupDigits(figures.won)}</TileNumber>
+      )}
       <TileCaption>
-        {monthCaption(figures)}
+        {/* 옆에 지난달의 새 결과가 함께 설 수 있어 어느 달의 결과가 없는지 밝힌다. */}
+        {unread ? '이번 달 결과는 아직 안 들어왔어요' : monthCaption(figures)}
         {news === null ? null : <NewBadge news={news} />}
       </TileCaption>
       <TileFigure>
