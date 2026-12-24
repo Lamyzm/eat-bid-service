@@ -30,14 +30,18 @@ function rebased(base: number) {
   };
 }
 
-/** 상세가 이 공고를 묻는 조회다. 학교 기록과 지역 자료는 표본의 것을 그대로 쓴다. */
-function askedNotice(url: URL, notices: readonly WorkNotice[]): WorkNotice | undefined {
+/**
+ * 상세가 이 공고를 묻는 조회다. 학교 기록과 지역 자료는 표본의 것을 그대로 쓴다. 공고 번호가 없는 요청에는 목록을 만들지 않는다. 1,240건을 만드는 데 0.1초가 걸려
+ * 이 계정의 다른 화면까지 느려진다.
+ */
+function askedNotice(url: URL, notices: () => readonly WorkNotice[]): WorkNotice | undefined {
   const asked = [
     /\/auctions\/(\d+)(?:\/outcome)?$/.exec(url.pathname)?.[1],
     ...url.searchParams.getAll('ids'),
     ...url.searchParams.getAll('auctionId')
   ];
-  return notices.find(({ wire }) => asked.includes(wire.auctionAttemptId));
+  if (asked.every((id) => id === undefined)) return undefined;
+  return notices().find(({ wire }) => asked.includes(wire.auctionAttemptId));
 }
 
 export async function workDetailResponse(
@@ -46,7 +50,7 @@ export async function workDetailResponse(
   notices: () => readonly WorkNotice[]
 ): Promise<Response | undefined> {
   const url = new URL(request.url);
-  const notice = askedNotice(url, notices());
+  const notice = askedNotice(url, notices);
   const id = notice?.wire.auctionAttemptId ?? BEFORE_ID;
   const tail = scene === 'nopass' ? '-nopass' : '';
   const sample = await auctionBoardResponse(
