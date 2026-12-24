@@ -72,7 +72,7 @@ function Value({ cell, marked }: { readonly cell: ValueCell; readonly marked: bo
 }
 
 function waitingText(count: number): string {
-  return `${formatCount(count, '곳')} ${NOT_YET}`;
+  return `사업장 ${formatCount(count, '곳')} ${NOT_YET}`;
 }
 
 export function NationalMark() {

@@ -17,12 +17,14 @@ export function DueFace({ summary }: { readonly summary: NoticeSummary }) {
       <TileNumber unit='건'>{groupDigits(countOnDay(closingDays, today))}</TileNumber>
       <TileFigure>
         <ol aria-hidden data-slot='due-strip'>
-          {faceDays(closingDays, today).map(({ day, date, ratio }) => (
-            <li key={day} data-lit={day === today || day === search.day || undefined}>
-              <i style={{ '--ratio': ratio } as CSSProperties} />
-              <span>{date.replace(/^\d+월 /, '')}</span>
-            </li>
-          ))}
+          {faceDays(closingDays, summary.open.facets.closingDays, today).map(
+            ({ day, date, ratio }) => (
+              <li key={day} data-lit={day === today || day === search.day || undefined}>
+                <i style={{ '--ratio': ratio } as CSSProperties} />
+                <span>{date.replace(/^\d+월 /, '')}</span>
+              </li>
+            )
+          )}
         </ol>
       </TileFigure>
     </>

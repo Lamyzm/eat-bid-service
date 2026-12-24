@@ -42,16 +42,13 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    /* 건수가 줄면 생기는 단추다. 줄의 높이를 키우면 표가 내려간다. */
-    [data-slot='notices-every'] {
-      height: 2.25rem;
-      margin-block: -0.25rem;
-      padding-inline: 0.5rem;
-      color: var(--eb-brand-strong);
-      font-size: 0.875rem;
+    [data-chip] {
+      flex: none;
     }
     > [data-slot='notices-search'] {
       position: relative;
+      flex: 0 1 11rem;
+      min-width: 7.5rem;
       margin-left: auto;
       > ul {
         position: absolute;
@@ -67,27 +64,46 @@
       }
     }
   }
+  /* 가장 큰 수의 폭을 안 보이게 깔아 둔다. 답이 와서 수가 바뀌어도 옆의 단추가 움직이지 않는다. */
+  [data-slot='held-count'] {
+    display: inline-grid;
+    &::after {
+      height: 0;
+      overflow: hidden;
+      content: attr(data-most);
+      visibility: hidden;
+    }
+  }
   /* 조건을 고르면 칩이 늘어난다. 줄을 바꾸지 않고 옆으로 밀어 봐서 표의 자리가 그대로다. */
-  [data-slot='notices-chips'] {
+  [data-slot='notices-conditions'] {
     display: flex;
     height: 2.5rem;
     flex: none;
     align-items: center;
-    gap: 0.375rem;
     margin-top: 0.5rem;
+  }
+  [data-slot='notices-chips'] {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    flex: 1;
+    align-items: center;
+    gap: 0.375rem;
     overflow-x: auto;
+    /* 넘친 칩은 오른쪽 끝에서 흐려져 더 있다는 것이 보인다. 다 들어가면 흐려질 칩이 없다. */
+    padding-right: 1rem;
+    mask-image: linear-gradient(to right, black calc(100% - 1rem), transparent);
     scrollbar-width: none;
     > div > * {
       flex: none;
     }
   }
 
-  /* 칩이 많아 줄이 옆으로 길어져도 오른쪽 끝에 남는다. */
   [data-slot='notices-clear'] {
-    position: sticky;
-    right: 0;
-    margin-left: auto;
-    box-shadow: -0.75rem 0 0.75rem var(--eb-panel);
+    display: flex;
+    width: 3.5rem;
+    flex: none;
+    justify-content: flex-end;
   }
 
   /* ── 표 ── */
@@ -310,12 +326,6 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-  }
-  [data-slot='card-names'] {
-    height: 1.75rem;
-    padding: 0;
-    color: var(--eb-ink-2);
-    font-size: 0.8125rem;
   }
   [data-slot='card-without'] > li {
     display: flex;

@@ -25,9 +25,9 @@
     }
     i {
       width: 100%;
-      height: calc((100% - 1.25rem) * var(--ratio));
-      min-height: 0.125rem;
-      border-radius: 0.25rem;
+      flex: 1;
+      /* 높이를 바꾸는 대신 위를 가린다. 수가 바뀌어도 막대의 상자는 그대로다. */
+      clip-path: inset(min(100% * (1 - var(--ratio)), 100% - 0.125rem) 0 0 round 0.25rem);
       background-color: var(--tile-track);
     }
     > li[data-lit] {

@@ -18,7 +18,7 @@ export function ValueFace({ methods }: Pick<MyValueMethodWinsV1Response, 'method
       <>
         <TileNumber>–</TileNumber>
         <TileFigure>
-          <p data-slot='value-empty'>최근 1년 비교할 공고가 없어요</p>
+          <p data-slot='value-empty'>최근 1년 동안 비교할 공고가 없어요</p>
         </TileFigure>
       </>
     );

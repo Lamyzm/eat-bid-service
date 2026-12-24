@@ -41,6 +41,18 @@
       display: none;
     }
   }
+  /* 낮은 칸에서도 방식 셋이 다 선다. 하나만 빠지면 없는 방식으로 읽힌다. */
+  @variant lg {
+    @container tile (height < 10rem) {
+      [data-slot='value-basis'] {
+        line-height: 1rem;
+      }
+      [data-slot='method-line'] {
+        height: 1rem;
+        line-height: 1rem;
+      }
+    }
+  }
   [data-slot='value-empty'] {
     margin-top: auto;
     color: var(--tile-sub);
@@ -74,6 +86,19 @@
     }
     [data-slot='method-compared'] {
       display: none;
+    }
+  }
+  /* 큰 모니터에서는 줄을 키워 판 높이를 쓴다. 글자만 두면 표 아래 절반이 빈다. */
+  @media (width >= 1536px) and (height > 1100px) {
+    [data-slot='value-methods'] {
+      strong {
+        font-size: 1.25rem;
+        line-height: 1.75rem;
+      }
+      small {
+        font-size: 1rem;
+        line-height: 1.5rem;
+      }
     }
   }
   /* 좁은 판에서는 방식 설명을 접고 비교한 공고 수를 이름 아래로 옮긴다. 옆으로 밀어야 보이는 열을 만들지 않는다. */

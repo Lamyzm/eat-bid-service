@@ -17,7 +17,11 @@ type Patch = Partial<NoticeSearch>;
 export interface FilterChip {
   readonly key: string;
   readonly label: string;
+  /** 앞 칩에 붙여 세울 때 보이는 짧은 이름이다. 읽어 주는 이름은 `label` 그대로다. */
+  readonly joined?: string;
   readonly count: number;
+  /** 이 칩에 적힐 수 있는 가장 큰 수다. 그 폭을 비워 두어 수가 바뀔 때 옆 칩이 밀리지 않는다. */
+  readonly most: number;
   readonly on: boolean;
   readonly patch: Patch;
 }
@@ -46,15 +50,20 @@ function recentCount(
   return Math.max(0, (areaSetCount ?? 0) - (counted ? eligibilityUnobserved : 0));
 }
 
+const rebidCount = ({ changeKinds }: NoticeSummary['facets']) =>
+  changeKinds.find(({ changeKind }) => changeKind === 'rebid')?.count ?? 0;
+const floorCount = ({ floorRates }: NoticeSummary['facets'], rate: '90' | '88') =>
+  floorRates.find(({ floorRate }) => floorRate === rate)?.count ?? 0;
+
 export function filterChips({
   filter: { search },
   areas,
   basis,
-  facets
+  open,
+  facets,
+  unknownCounted
 }: NoticeSummary): readonly FilterChip[] {
   const { fresh, rebid, floor } = search;
-  const floorCount = (rate: '90' | '88') =>
-    facets.floorRates.find(({ floorRate }) => floorRate === rate)?.count ?? 0;
   const recentOn = areas.kind === 'recent' && search.without.length === 0;
   return [
     ...(basis.recent.length === 0
@@ -63,7 +72,8 @@ export function filterChips({
           {
             key: 'recent',
             label: recentLabel(basis.recent),
-            count: recentCount(facets, areas.ids.length === 0 || search.areaUnknown),
+            count: recentCount(facets, unknownCounted),
+            most: open.total,
             on: recentOn,
             patch: { area: recentOn ? [] : null, without: [], areaUnknown: false }
           }
@@ -72,20 +82,24 @@ export function filterChips({
       key: 'fresh',
       label: '오늘 올라온',
       count: facets.announcedToday,
+      most: open.facets.announcedToday,
       on: fresh,
       patch: { fresh: !fresh }
     },
     {
       key: 'rebid',
       label: '재공고',
-      count: facets.changeKinds.find(({ changeKind }) => changeKind === 'rebid')?.count ?? 0,
+      count: rebidCount(facets),
+      most: rebidCount(open.facets),
       on: rebid,
       patch: { rebid: !rebid }
     },
     ...(['90', '88'] as const).map((rate) => ({
       key: `floor-${rate}`,
       label: `하한율 ${rate}%`,
-      count: floorCount(rate),
+      ...(rate === '88' ? { joined: '88%' } : {}),
+      count: floorCount(facets, rate),
+      most: floorCount(open.facets, rate),
       on: floor === rate,
       patch: { floor: floor === rate ? null : rate }
     }))
@@ -100,6 +114,7 @@ export const widenedForNoRecord = ({ areas, basis, filter }: NoticeSummary): boo
 export function includeChips({
   filter: { search },
   areas,
+  open,
   facets
 }: NoticeSummary): readonly FilterChip[] {
   const { areaUnknown, itemUnknown } = search;
@@ -111,6 +126,7 @@ export function includeChips({
             key: 'area-unknown',
             label: '참가제한지역 모름',
             count: facets.eligibilityUnobserved,
+            most: open.facets.eligibilityUnobserved,
             on: areaUnknown,
             patch: { areaUnknown: !areaUnknown }
           }
@@ -122,6 +138,7 @@ export function includeChips({
             key: 'item-unknown',
             label: '품목 미표시',
             count: facets.itemUnobserved,
+            most: open.facets.itemUnobserved,
             on: itemUnknown,
             patch: { itemUnknown: !itemUnknown }
           }
@@ -129,7 +146,7 @@ export function includeChips({
   ];
 }
 
-/** 고른 지역이 둘 이상이면 한 칩으로 묶는다. 하나씩 세우면 1366 창에서 뒤의 조건이 줄 밖으로 밀린다. 하나씩 빼는 일은 `참가 제한 지역` 칸에서 한다. */
+/** 고른 지역이 둘 이상이면 한 칩으로 묶는다. 하나씩 세우면 1366 창에서 뒤의 조건이 줄 밖으로 밀린다. 하나씩 빼는 일은 `참가 제한 지역` 칸에서 한다. 품목도 같다. */
 function areaChips({ filter: { search }, areas, basis }: NoticeSummary): readonly ConditionChip[] {
   const choice = { chosen: search.area, without: search.without };
   const chip = (
@@ -161,13 +178,18 @@ function areaChips({ filter: { search }, areas, basis }: NoticeSummary): readonl
 
 export function conditionChips(summary: NoticeSummary): readonly ConditionChip[] {
   const { search, today } = summary.filter;
+  const [first, ...rest] = search.item;
   return [
     ...areaChips(summary),
-    ...search.item.map((item) => ({
-      key: `item-${item}`,
-      label: item,
-      patch: itemChange(search.item.filter((other) => other !== item))
-    })),
+    ...(first === undefined
+      ? []
+      : [
+          {
+            key: 'items',
+            label: `${first}${rest.length > 0 ? ` 외 ${rest.length}개` : ''}`,
+            patch: itemChange([])
+          }
+        ]),
     ...(search.day === null
       ? []
       : [

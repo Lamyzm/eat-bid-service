@@ -66,7 +66,7 @@ export function NoticesFull({
       case 'pending':
         return <RowsSkeleton />;
       case 'failed':
-        return <ReadFailure subject='공고' onRetry={state.retry} />;
+        return <ReadFailure subject={state.subject ?? '공고'} onRetry={state.retry} />;
       case 'ready':
         return notice === null ? (
           <NoNotices />

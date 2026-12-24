@@ -29,7 +29,7 @@ export function useNoticeFilter(): ReadState<NoticeFilterRead> {
   const catalog = useQuery(noticeQueries.summary(catalogInputOf(today)));
   const recent = useQuery(myNoticeQueries.recentAreas(scope, picked));
   const value = useMemo(() => {
-    if (catalog.data === undefined || recent.data?.kind !== 'areas') return null;
+    if (catalog.data?.facets === undefined || recent.data?.kind !== 'areas') return null;
     const basis = presentBasis(catalog.data, recent.data.response);
     const areas = resolveAreas({ chosen: search.area, without: search.without }, basis);
     return {
@@ -37,20 +37,24 @@ export function useNoticeFilter(): ReadState<NoticeFilterRead> {
       areas,
       basis,
       recentIds: resolveAreas({ chosen: null, without: [] }, basis).ids,
-      open: {
-        total: catalog.data.totalCount,
-        announcedToday: catalog.data.facets?.announcedToday ?? 0
-      }
+      open: { total: catalog.data.totalCount, facets: catalog.data.facets }
     };
   }, [catalog.data, recent.data, search, today]);
-  if (value !== null) return { kind: 'ready', value, refreshing: recent.isPlaceholderData };
+  if (value !== null)
+    return {
+      kind: 'ready',
+      value,
+      refreshing: recent.isPlaceholderData || catalog.isPlaceholderData
+    };
   // 화면을 연 뒤 사업장이 계정에서 빠졌다. 서버 화면을 다시 받으면 권한 안내가 판 전체에 한 번 선다.
   if (recent.data?.kind === 'forbidden') return { kind: 'failed', retry: () => router.refresh() };
-  if (catalog.isError || recent.isError)
+  const uncounted = catalog.data !== undefined && catalog.data.facets === undefined;
+  if (catalog.isError || recent.isError || uncounted)
     return {
       kind: 'failed',
+      subject: recent.isError ? '최근 넣은 지역' : '공고 건수',
       retry: () => {
-        if (catalog.isError) void catalog.refetch();
+        if (catalog.isError || uncounted) void catalog.refetch();
         if (recent.isError) void recent.refetch();
       }
     };

@@ -57,8 +57,12 @@ export function useNoticeList(): ReadState<NoticeList> {
       more: query.hasNextPage
         ? {
             // 이어 읽던 자리가 서버에서 사라졌으면 다음 쪽만 다시 물어도 또 실패한다. 첫 쪽부터 다시 읽는다.
-            load: () => void (failed ? query.refetch() : query.fetchNextPage()),
-            loading: query.isFetchingNextPage || (failed && query.isRefetching),
+            // 다시 읽는 중에 다음 쪽을 물으면 그 읽기가 취소되고 사라진 자리를 또 묻게 되므로 끝날 때까지 받지 않는다.
+            load: () => {
+              if (query.isFetching) return;
+              void (failed ? query.refetch() : query.fetchNextPage());
+            },
+            loading: query.isFetching,
             failed
           }
         : null

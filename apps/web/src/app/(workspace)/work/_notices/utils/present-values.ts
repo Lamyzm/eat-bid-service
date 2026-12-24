@@ -4,9 +4,8 @@
  */
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
+import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { formatBidValuePercent, formatWon } from '@/shared/lib/number-format';
-
-import { compareDecimalText } from './decimal';
 
 type Cell = NoticeValueRowWire['businesses'][number]['cell'];
 type Position = Extract<Cell, { state: 'value' }>['position'];
@@ -105,7 +104,7 @@ function absentReason(row: NoticeValueRowWire): AbsentReason {
 }
 
 export function presentValueCell(row: NoticeValueRowWire): ValueCell {
-  const values = valuesOf(row).toSorted((left, right) => compareDecimalText(left.rate, right.rate));
+  const values = valuesOf(row).toSorted((left, right) => compareDecimals(left.rate, right.rate));
   const [low] = values;
   const high = values.at(-1);
   if (low === undefined || high === undefined) return { kind: 'absent', reason: absentReason(row) };
@@ -131,7 +130,7 @@ export function presentCardValues(
   row: NoticeValueRowWire,
   nameOf: (businessId: string) => string
 ): CardValues {
-  const values = valuesOf(row).toSorted((left, right) => compareDecimalText(left.rate, right.rate));
+  const values = valuesOf(row).toSorted((left, right) => compareDecimals(left.rate, right.rate));
   if (values.length === 0) return { kind: 'absent', reason: absentReason(row) };
   const groups = new Map<string, { value: Value; names: string[] }>();
   for (const value of values) {

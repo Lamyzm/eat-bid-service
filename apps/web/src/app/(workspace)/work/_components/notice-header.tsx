@@ -35,7 +35,7 @@ function Facts() {
   return (
     <>
       <span>마감 전 {formatCount(open.total)}</span>
-      <span>오늘 올라온 {formatCount(open.announcedToday)}</span>
+      <span>오늘 올라온 {formatCount(open.facets.announcedToday)}</span>
     </>
   );
 }

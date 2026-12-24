@@ -19,7 +19,7 @@ describe('품목(present-items·present-soon)', () => {
     expect([itemFaceName([]), itemFaceName(['육류']), itemFaceName(['육류', '곡류'])]).toEqual([
       '전체',
       '육류',
-      '육류 외\u00a01'
+      '육류 외\u00a01개'
     ]);
   });
 

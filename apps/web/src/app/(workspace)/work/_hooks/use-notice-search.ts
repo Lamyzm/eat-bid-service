@@ -18,7 +18,7 @@ export interface NoticeSearchState {
 }
 
 export function useNoticeSearch(): NoticeSearchState {
-  const [{ biz: _biz, ...search }, setSearch] = useQueryStates(noticeSearchParsers, {
+  const [written, setSearch] = useQueryStates(noticeSearchParsers, {
     history: 'replace'
   });
   const change = useCallback(
@@ -32,8 +32,8 @@ export function useNoticeSearch(): NoticeSearchState {
     [setSearch]
   );
   const clear = useCallback(() => change(NO_CONDITIONS), [change]);
-  return useMemo(
-    () => ({ search: withoutLooseHour(search), change, clear }),
-    [search, change, clear]
-  );
+  return useMemo(() => {
+    const { biz: _biz, ...search } = written;
+    return { search: withoutLooseHour(search), change, clear };
+  }, [written, change, clear]);
 }

@@ -11,18 +11,22 @@ import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 const root = (scope: PrivateWorkspaceScope) =>
   [...accountQueryKeys.workspace(scope.principalId, scope.workspaceId), 'notices'] as const;
 
+/** 고른 사업장을 글 하나로 적는다. 배열로 두면 query key의 앞머리 견주기가 배열 안까지 들어가 `[]`나 `['1']`이 `['1', '2']`로 읽은 값에도 맞는다. */
+const businessKey = (businessIds: readonly string[]) =>
+  businessIds.length === 0 ? 'all' : businessIds.toSorted().join(',');
+
 export const myNoticeQueryKeys = {
   root,
   /** 이 사업장들로 읽은 값 전체의 앞머리다. */
   valuesOf: (scope: PrivateWorkspaceScope, businessIds: readonly string[]) =>
-    [...root(scope), 'values', [...businessIds].toSorted()] as const,
+    [...root(scope), 'values', businessKey(businessIds)] as const,
   values: (
     scope: PrivateWorkspaceScope,
     businessIds: readonly string[],
     auctionIds: readonly string[]
-  ) => [...root(scope), 'values', [...businessIds].toSorted(), auctionIds] as const,
+  ) => [...root(scope), 'values', businessKey(businessIds), auctionIds] as const,
   recentAreas: (scope: PrivateWorkspaceScope, businessIds: readonly string[]) =>
-    [...root(scope), 'recent-areas', [...businessIds].toSorted()] as const
+    [...root(scope), 'recent-areas', businessKey(businessIds)] as const
 };
 
 export function createMyNoticeQueries(request: ContractRequest) {

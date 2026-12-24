@@ -3,6 +3,8 @@
 
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 
+import { useState } from 'react';
+
 import { noticeQueries } from '@/api/auctions';
 
 import { catalogInputOf, summaryInputOf } from '../_utils/notice-input';
@@ -21,6 +23,10 @@ export function useNoticeSummary(): ReadState<NoticeSummary> {
     queryFn: read === null ? skipToken : options.queryFn,
     placeholderData: keepPreviousData
   });
+  const counts = read !== null && (read.areas.ids.length === 0 || read.filter.search.areaUnknown);
+  const [unknownCounted, setUnknownCounted] = useState(counts);
+  // 앞 거름의 답을 보이는 동안에는 그 답을 물은 때의 뜻을 그대로 둔다.
+  if (!query.isPlaceholderData && unknownCounted !== counts) setUnknownCounted(counts);
   if (state.kind !== 'ready') return state;
   const { data } = query;
   if (data?.facets === undefined)
@@ -29,7 +35,7 @@ export function useNoticeSummary(): ReadState<NoticeSummary> {
       : { kind: 'pending' };
   return {
     kind: 'ready',
-    value: { ...state.value, total: data.totalCount, facets: data.facets },
+    value: { ...state.value, total: data.totalCount, facets: data.facets, unknownCounted },
     refreshing: state.refreshing || query.isPlaceholderData
   };
 }

@@ -23,7 +23,7 @@ export function ReadFace<Value>({
       // 펼침판이 실패한 칸에 거는 자리와 색(`data-failed`)을 그대로 쓴다. 받기에 실패한 칸과 읽기에 실패한 칸이 같은 모습이다.
       return (
         <div data-failed='read-failed'>
-          <ReadFailure subject='내용' onRetry={state.retry} />
+          <ReadFailure subject={state.subject ?? '내용'} onRetry={state.retry} />
         </div>
       );
     case 'ready':
@@ -46,7 +46,7 @@ export function ReadFull<Value>({
     case 'failed':
       return (
         <div data-failed='read-failed'>
-          <ReadFailure subject='내용' onRetry={state.retry} />
+          <ReadFailure subject={state.subject ?? '내용'} onRetry={state.retry} />
         </div>
       );
     case 'ready':

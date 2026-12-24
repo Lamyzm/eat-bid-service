@@ -10,11 +10,13 @@ export interface NoticeFilterRead {
   readonly basis: AreaBasis;
   /** `최근 넣은` 칩이 켤 지역이다. 넣은 기록이 없으면 비어 있다. */
   readonly recentIds: readonly string[];
-  /** 거름과 무관한 전체 수다. */
-  readonly open: { readonly total: number; readonly announcedToday: number };
+  /** 거름이 없을 때의 수다. 어느 거름의 수도 이보다 크지 않아, 수가 설 자리의 폭과 막대의 날짜를 이것으로 미리 정한다. */
+  readonly open: { readonly total: number; readonly facets: OpenAuctionFacets };
 }
 
 export interface NoticeSummary extends NoticeFilterRead {
   readonly total: number;
   readonly facets: OpenAuctionFacets;
+  /** 이 건수가 참가제한지역 모름인 공고까지 센 답인가다. 거름을 바꾼 직후에는 앞 거름의 답이 잠깐 남는다. */
+  readonly unknownCounted: boolean;
 }

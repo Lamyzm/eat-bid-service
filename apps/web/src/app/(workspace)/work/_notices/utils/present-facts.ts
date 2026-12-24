@@ -27,6 +27,6 @@ export function noticeFacts(notice: OpenAuction, today: string): readonly string
     `하한율 ${floorRateText(notice)}`,
     areas === null || areas.length === 0
       ? `참가제한지역 ${UNKNOWN}`
-      : `${areas.slice(0, AREAS_SHOWN).join(', ')}${areas.length > AREAS_SHOWN ? ` 외 ${areas.length - AREAS_SHOWN}` : ''}`
+      : `${areas.slice(0, AREAS_SHOWN).join(', ')}${areas.length > AREAS_SHOWN ? ` 외 ${areas.length - AREAS_SHOWN}곳` : ''}`
   ];
 }

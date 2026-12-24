@@ -59,7 +59,7 @@ function AreaPicker({
   return (
     <TileFull>
       <Refreshing active={refreshing}>
-        <TileSide description='시도를 누르고 시군구를 고르세요'>
+        <TileSide description='시도를 고른 뒤 시군구를 고르세요'>
           <AreaMap sidos={sidos} look={look} onLook={setLook} />
         </TileSide>
       </Refreshing>

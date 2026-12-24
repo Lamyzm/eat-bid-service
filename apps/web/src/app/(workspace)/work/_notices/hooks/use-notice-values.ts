@@ -2,7 +2,7 @@
 'use client';
 
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
+import { maxNoticeValueIds, type NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 import { useMemo } from 'react';
 
 import { myNoticeQueries, myNoticeQueryKeys, type MyNoticeValuesRead } from '@/api/account';
@@ -10,8 +10,6 @@ import type { OpenAuction } from '@/api/auctions';
 
 import { useNoticeScope } from '@/app/(workspace)/work/_hooks/use-notice-scope';
 import { usePickedBusinesses } from '@/app/(workspace)/work/_hooks/use-picked-businesses';
-
-const PAGE = 100;
 
 export type NoticeValueRead =
   | { readonly kind: 'row'; readonly row: NoticeValueRowWire }
@@ -31,8 +29,8 @@ export function useNoticeValues(notices: readonly OpenAuction[]): NoticeValues {
   const cache = useQueryClient();
   const pages = useMemo(() => {
     const ids = notices.map(({ auctionAttemptId }) => auctionAttemptId);
-    return Array.from({ length: Math.ceil(ids.length / PAGE) }, (_, index) =>
-      ids.slice(index * PAGE, (index + 1) * PAGE)
+    return Array.from({ length: Math.ceil(ids.length / maxNoticeValueIds) }, (_, index) =>
+      ids.slice(index * maxNoticeValueIds, (index + 1) * maxNoticeValueIds)
     );
   }, [notices]);
   const reads = useQueries({

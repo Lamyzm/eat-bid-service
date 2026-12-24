@@ -127,13 +127,13 @@ function More({ more }: { readonly more: NonNullable<NoticeList['more']> }) {
   });
   useEffect(() => {
     const element = mark.current;
-    if (element === null || more.failed) return;
+    if (element === null || more.failed || more.loading) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) load.current();
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [more.failed]);
+  }, [more.failed, more.loading]);
   return (
     <div data-slot='notice-more'>
       <div ref={mark} aria-hidden data-slot='notice-more-mark' />

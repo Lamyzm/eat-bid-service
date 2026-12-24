@@ -44,7 +44,7 @@ describe('목록 줄(present-notices)', () => {
   test('참가 제한이 여럿이면 첫 지역과 나머지 수를 적는다', () => {
     const areas = [AREAS.gimhae, AREAS.changwon, AREAS.busan];
     expect(presentNotice(notice('1', { eligibilityAreas: areas } as never)).areas).toBe(
-      '경남 김해시 외 2'
+      '경남 김해시 외 2곳'
     );
   });
 });

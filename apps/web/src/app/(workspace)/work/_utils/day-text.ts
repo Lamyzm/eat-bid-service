@@ -8,8 +8,14 @@ import {
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
+const weekdayOf = (day: string) => (kstDateDays(day) + 4) % 7;
+
 export function weekdayName(day: string): string {
-  return `${WEEKDAYS[(kstDateDays(day) + 4) % 7]}요일`;
+  return `${WEEKDAYS[weekdayOf(day)]}요일`;
+}
+
+export function isWeekend(day: string): boolean {
+  return [0, 6].includes(weekdayOf(day));
 }
 
 export function kstDayOf(instant: string): string {

@@ -16,7 +16,7 @@ interface ChipsProps {
 }
 
 function CountChip({
-  chip: { key, label, count, on, patch },
+  chip: { key, label, joined, count, most, on, patch },
   onChange
 }: {
   readonly chip: FilterChip;
@@ -25,13 +25,22 @@ function CountChip({
   return (
     <Toggle
       data-chip={key}
-      className='h-9 gap-1.5 rounded-control bg-press px-2.5 text-label font-semibold text-ink-1 hover:bg-line hover:text-ink-1 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong'
+      aria-label={joined === undefined ? undefined : `${label} ${groupDigits(count)}`}
+      data-joined={joined === undefined ? undefined : ''}
+      className='h-9 gap-1 rounded-control bg-press px-2 max-lg:h-11 data-joined:-ml-1.5 data-joined:rounded-l-none data-joined:pl-1 text-label font-semibold text-ink-1 hover:bg-line hover:text-ink-1 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong'
       pressed={on}
       // 0건인 거름은 눌러도 빈 목록이다. 이미 걸려 있으면 풀 수 있어야 한다.
       disabled={count === 0 && !on}
       onPressedChange={() => onChange(patch)}
     >
-      {label} <span className='font-medium text-ink-3 tabular-nums'>{groupDigits(count)}</span>
+      {joined ?? label}{' '}
+      <span
+        data-slot='held-count'
+        data-most={groupDigits(Math.max(most, count))}
+        className='font-medium text-ink-3 tabular-nums'
+      >
+        {groupDigits(count)}
+      </span>
     </Toggle>
   );
 }

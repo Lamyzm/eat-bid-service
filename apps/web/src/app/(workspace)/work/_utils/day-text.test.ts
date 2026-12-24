@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
 import { TODAY } from '../__fixtures__/notices';
-import { dayName, kstDayOf, momentText, shortDay, sinceText, timeText } from './day-text';
+import {
+  dayName,
+  isWeekend,
+  kstDayOf,
+  momentText,
+  shortDay,
+  sinceText,
+  timeText
+} from './day-text';
 
 describe('KST 날짜 글(day-text)', () => {
   test('오늘은 오늘, 다른 날은 요일을 붙이고 달이 바뀌면 달을 적는다', () => {
@@ -22,4 +30,13 @@ describe('KST 날짜 글(day-text)', () => {
     expect(sinceText('2026-12-23T09:30:00Z', asOf)).toBe('어제 18:30');
     expect(sinceText('2026-12-21T09:30:00Z', asOf)).toBe('12월 21일 18:30');
   });
+});
+
+test('토요일과 일요일만 주말이다', () => {
+  expect(['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28'].map(isWeekend)).toEqual([
+    false,
+    true,
+    true,
+    false
+  ]);
 });

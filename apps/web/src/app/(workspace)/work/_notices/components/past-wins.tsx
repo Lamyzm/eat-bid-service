@@ -48,7 +48,7 @@ export function PastWins({
                 {` ${formatCount(view.wins.length)}`}
                 <small data-slot='win-legend'>
                   <i aria-hidden />
-                  하한부터 <b aria-hidden />
+                  하한선~낙찰값 <b aria-hidden />
                   낙찰값
                 </small>
               </>

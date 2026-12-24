@@ -74,13 +74,12 @@ describe('거름 칩(present-chips)', () => {
     ]);
   });
 
-  test('고른 품목과 날·시각을 하나씩 뺄 수 있다', () => {
+  test('고른 품목은 한 칩으로 묶고, 날·시각과 따로 뺄 수 있다', () => {
     const chips = conditionChips(
       summaryOf({ area: [], item: ['육류', '곡류'], day: TODAY, hour: 10 })
     );
     expect(chips.map(({ label, patch }) => [label, patch])).toEqual([
-      ['육류', { item: ['곡류'] }],
-      ['곡류', { item: ['육류'] }],
+      ['육류 외 1개', { item: [], itemUnknown: false }],
       ['오늘 10시 마감', { day: null, hour: null }]
     ]);
   });

@@ -9,11 +9,11 @@
       :is([data-tile='due'], [data-tile='value'])
         [data-slot='tile-number']:not(:has([data-slot='skeleton'])) {
         position: absolute;
-        top: 0.875rem;
+        top: 0.6875rem;
         right: 3.25rem;
         margin: 0;
         font-size: 1.125rem;
-        line-height: 2rem;
+        line-height: 1.5rem;
         > small {
           font-size: 0.75rem;
         }

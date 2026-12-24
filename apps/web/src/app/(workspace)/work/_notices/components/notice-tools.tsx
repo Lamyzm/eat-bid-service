@@ -32,13 +32,14 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
     <>
       <header data-slot='notices-head'>
         <h3>
-          마감 순
+          마감 순{' '}
           {summary.kind === 'ready' ? (
             <span
+              data-slot='held-count'
+              data-most={formatCount(summary.value.open.total)}
               aria-busy={summary.refreshing}
               className='transition-opacity aria-busy:opacity-60'
             >
-              {' '}
               {formatCount(summary.value.total)}
             </span>
           ) : null}
@@ -50,6 +51,7 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
               <Button
                 variant='ghost'
                 data-slot='notices-every'
+                className='h-9 px-2 text-label text-brand-strong'
                 onClick={() => {
                   written.reset();
                   change(EVERY_NOTICE);
@@ -70,34 +72,40 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
           }}
         />
       </header>
-      <div data-slot='notices-chips' role='group' aria-label='조건'>
-        {summary.kind === 'ready' ? (
-          <Refreshing active={summary.refreshing}>
-            {widened ? pickArea : null}
-            <NoticeChips summary={summary.value} onChange={change} />
-            {hasConditions(search) ? (
-              <Button
-                variant='neutral'
-                data-slot='notices-clear'
-                onClick={() => {
-                  written.reset();
-                  clear();
-                }}
-              >
-                조건 지우기
+      <div data-slot='notices-conditions'>
+        <div data-slot='notices-chips' role='group' aria-label='조건'>
+          {summary.kind === 'ready' ? (
+            <Refreshing active={summary.refreshing}>
+              {widened ? pickArea : null}
+              <NoticeChips summary={summary.value} onChange={change} />
+            </Refreshing>
+          ) : null}
+          {/* 거름까지 못 읽었으면 아래 목록이 실패를 말한다. 건수만 못 읽었을 때 여기서 말한다. */}
+          {filter.kind === 'ready' && summary.kind === 'failed' ? (
+            <>
+              <p data-slot='card-note'>조건별 건수를 불러오지 못했어요</p>
+              <Button variant='neutral' onClick={summary.retry}>
+                다시 시도
               </Button>
-            ) : null}
-          </Refreshing>
-        ) : null}
-        {/* 거름까지 못 읽었으면 아래 목록이 실패를 말한다. 건수만 못 읽었을 때 여기서 말한다. */}
-        {filter.kind === 'ready' && summary.kind === 'failed' ? (
-          <>
-            <p data-slot='card-note'>조건별 건수를 불러오지 못했어요</p>
-            <Button variant='neutral' onClick={summary.retry}>
-              다시 시도
+            </>
+          ) : null}
+        </div>
+        {/* 칩을 덮지 않게 줄 밖에 두고 자리를 늘 비워 둔다. */}
+        <div data-slot='notices-clear'>
+          {hasConditions(search) ? (
+            <Button
+              variant='neutral'
+              className='px-2 max-lg:h-11'
+              aria-label='조건 초기화'
+              onClick={() => {
+                written.reset();
+                clear();
+              }}
+            >
+              초기화
             </Button>
-          </>
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </>
   );

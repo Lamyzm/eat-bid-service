@@ -35,10 +35,18 @@ export default function DueFull() {
   );
 }
 
+/** 좁은 창에서는 스물네 시간이 다 서지 못한다. 새벽의 빈 막대 대신 첫 마감 시각부터 보인다. */
+function showFirstHour(box: HTMLDivElement | null) {
+  const first = box?.querySelector<HTMLElement>('[data-slot="toggle"]:not(:disabled)');
+  if (box && first)
+    box.scrollLeft += first.getBoundingClientRect().left - box.getBoundingClientRect().left;
+}
+
 function DueBars({
   summary: {
     facets: { closingDays, closingHours },
-    filter: { today }
+    filter: { today },
+    open
   }
 }: {
   readonly summary: NoticeSummary;
@@ -48,7 +56,7 @@ function DueBars({
   return (
     <>
       <div data-slot='due-days' role='group' aria-label='마감일 고르기'>
-        {dueDays(closingDays, today).map(({ day, name, count, ratio }) => {
+        {dueDays(closingDays, open.facets.closingDays, today).map(({ day, name, count, ratio }) => {
           const picked = search.day === day;
           return (
             <DueBar
@@ -64,7 +72,13 @@ function DueBars({
         })}
       </div>
       <h3>{hoursOf} 시간대별 마감</h3>
-      <div data-slot='due-hours' role='group' aria-label={`${hoursOf} 마감 시각 고르기`}>
+      <div
+        key={closingHours.day}
+        ref={showFirstHour}
+        data-slot='due-hours'
+        role='group'
+        aria-label={`${hoursOf} 마감 시각 고르기`}
+      >
         {dueHours(closingHours).map(({ hour, count, ratio }) => {
           const picked = search.day === closingHours.day && search.hour === hour;
           return (

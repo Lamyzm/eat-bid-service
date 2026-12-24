@@ -115,8 +115,9 @@ export function summaryOf(
     areas,
     basis,
     recentIds: resolveAreas({ chosen: null, without: [] }, basis).ids,
-    open: { total: 1240, announcedToday: 151 },
+    open: { total: 1240, facets: CATALOG.facets! },
     total: 24,
-    facets: FACETS
+    facets: FACETS,
+    unknownCounted: areas.ids.length === 0 || full.areaUnknown
   };
 }

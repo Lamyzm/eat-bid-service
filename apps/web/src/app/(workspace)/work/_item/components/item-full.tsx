@@ -109,7 +109,7 @@ function ItemButton({
       disabled={disabled}
       onPressedChange={onPress}
       style={{ '--ratio': ratio } as CSSProperties}
-      className='relative isolate h-auto min-h-9 w-full min-w-0 flex-1 justify-between overflow-hidden rounded-control bg-tile-line px-4 text-control font-bold text-tile-ink tabular-nums hover:bg-tile-track hover:text-tile-ink disabled:opacity-100 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong'
+      className='relative isolate h-auto min-h-9 w-full max-lg:min-h-11 min-w-0 flex-1 justify-between overflow-hidden rounded-control bg-tile-line px-4 text-control font-bold text-tile-ink tabular-nums hover:bg-tile-track hover:text-tile-ink disabled:opacity-100 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong'
     >
       <span>{name}</span>
       <b>{groupDigits(count)}</b>
@@ -123,7 +123,7 @@ function SoonNotices() {
     case 'pending':
       return <Skeleton className='h-80 w-full' />;
     case 'failed':
-      return <ReadFailure subject='공고' onRetry={state.retry} />;
+      return <ReadFailure subject={state.subject ?? '공고'} onRetry={state.retry} />;
     case 'ready': {
       const lines = soonNotices(state.value.notices, state.value.today);
       return lines.length === 0 ? (

@@ -65,7 +65,7 @@ function areasText(notice: OpenAuction): string {
   const names = areaNames(notice);
   const [first] = names ?? [];
   if (names === null || first === undefined) return UNKNOWN;
-  return names.length === 1 ? first : `${first} 외 ${names.length - 1}`;
+  return names.length === 1 ? first : `${first} 외 ${names.length - 1}곳`;
 }
 
 export function presentNotice(notice: OpenAuction): NoticeLine {

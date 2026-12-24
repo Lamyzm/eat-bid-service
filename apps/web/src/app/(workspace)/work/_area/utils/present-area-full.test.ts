@@ -7,7 +7,7 @@ import { areaButtons, firstSido, recentButtons, sidoViews } from './present-area
 describe('참가 제한 지역(present-area)', () => {
   test('접힌 이름은 고른 지역이고 함께 켜진 시도 전체는 세지 않는다', () => {
     expect(areaFaceName(summaryOf().areas)).toBe('경남 김해시');
-    expect(areaFaceName(summaryOf({ area: ['101', '200'] }).areas)).toBe('김해시 외\u00a01');
+    expect(areaFaceName(summaryOf({ area: ['101', '200'] }).areas)).toBe('김해시 외\u00a01곳');
     expect(areaFaceName(summaryOf({ area: [] }).areas)).toBe('전국');
   });
 

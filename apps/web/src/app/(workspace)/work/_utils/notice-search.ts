@@ -95,7 +95,7 @@ export interface NoticeSearch {
   readonly floor: '90' | '88' | null;
 }
 
-/** `조건 지우기`가 돌아갈 자리다. 처음 상태(최근 넣은 지역)로 돌아간다. */
+/** `초기화`가 돌아갈 자리다. 처음 상태(최근 넣은 지역)로 돌아간다. */
 export const NO_CONDITIONS: NoticeSearch = {
   area: null,
   without: [],

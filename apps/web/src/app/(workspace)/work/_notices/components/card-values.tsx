@@ -76,6 +76,7 @@ function Values({ view }: { readonly view: CardValues }) {
           variant='ghost'
           interaction='quiet'
           data-slot='card-names'
+          className='h-7 px-0 text-table text-ink-2'
           aria-expanded={named}
           onClick={() => setNamed(!named)}
         >
@@ -124,10 +125,10 @@ function Absent({ reason }: { readonly reason: Reason }) {
         </div>
       );
     case 'floor-rate-excluded':
-      return <p data-slot='card-absent'>하한율 88% 공고는 아직 eatbid 값을 제공하지 않아요</p>;
+      return <p data-slot='card-absent'>하한율 88% 공고에는 아직 eatbid 값을 제공하지 않아요</p>;
     case 'not-computed':
       return <p data-slot='card-absent'>eatbid 값을 아직 계산하지 않았어요</p>;
     case 'not-offered':
-      return <p data-slot='card-absent'>이 공고는 eatbid 값이 없어요</p>;
+      return <p data-slot='card-absent'>이 공고에는 eatbid 값이 없어요</p>;
   }
 }

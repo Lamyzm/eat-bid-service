@@ -20,9 +20,9 @@ export default function ValueFull() {
       {({ methods }, refreshing) => (
         <TileFull>
           <Refreshing active={refreshing}>
-            <TileSide description='최근 1년 내가 넣은 공고에서 그 값이었다면 낙찰됐을 건수예요'>
+            <TileSide description='최근 1년 동안 넣은 공고에서 이 방식의 값이었다면 낙찰됐을 건수예요'>
               <MethodTable methods={methods} />
-              <p data-slot='value-note-88'>하한율 88% 공고는 아직 eatbid 값을 제공하지 않아요</p>
+              <p data-slot='value-note-88'>하한율 88% 공고에는 아직 eatbid 값을 제공하지 않아요</p>
             </TileSide>
           </Refreshing>
           <TileSheet title='달마다 낙찰 건수'>
@@ -41,7 +41,7 @@ type Methods = Pick<MyValueMethodWinsV1Response, 'methods'>;
 
 const HEAD = 'h-auto px-2 pt-0 pb-1.5 text-right text-table font-medium text-tile-sub';
 const CELL =
-  'border-t border-tile-line px-2 py-1.5 text-right text-control text-tile-ink group-data-shown/method:bg-tile-ink group-data-shown/method:text-tile-ground';
+  'border-t border-tile-line px-2 py-1.5 [@media(width>=1536px)_and_(height>1100px)]:py-7 [@media(width>=1536px)_and_(height>1100px)]:text-title text-right text-control text-tile-ink group-data-shown/method:bg-tile-ink group-data-shown/method:text-tile-ground';
 
 function MethodTable({ methods }: Methods) {
   return (
@@ -79,7 +79,9 @@ function MethodTable({ methods }: Methods) {
               >
                 <strong>{name}</strong>
                 <small>{note}</small>
-                <small data-slot='method-compared'>비교한 공고 {compared}</small>
+                <small data-slot='method-compared'>
+                  비교한 공고 {compared === '–' ? compared : `${compared}건`}
+                </small>
               </TableHead>
               <TableCell data-column='compared' className={CELL}>
                 {compared}
