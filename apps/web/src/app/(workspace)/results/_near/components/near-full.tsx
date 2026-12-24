@@ -5,6 +5,7 @@ import type { MyResultPeriodsV1Response } from '@eatbid/contracts/api/v1/me';
 import { useMemo, useState } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
+import { Skeleton } from '@/shared/ui/skeleton';
 
 import { CountText } from '@/app/(workspace)/results/_components/count-text';
 import { NoticeCard } from '@/app/(workspace)/results/_components/notice-card';
@@ -38,6 +39,15 @@ const ORDERS = [
 
 type NearMiss = NonNullable<MyResultPeriodsV1Response['nearMiss']>;
 
+/** 차이를 받는 동안 그 글과 같은 폭을 차지한다. 비워 두면 받은 뒤에 사실이 두 줄이 되는 폭에서 그림이 한 줄 내려간다. */
+function GapWait() {
+  return (
+    <Skeleton className='inline-block leading-none'>
+      <span className='invisible'>0.000%p</span>
+    </Skeleton>
+  );
+}
+
 /** @param nearMiss 접은 칸이 이미 받은 숫자다. 접은 칸과 펼친 칸이 같은 수를 말한다. 새 기간의 수를 받는 동안 null이다. */
 export default function NearFull({ nearMiss }: { readonly nearMiss: NearMiss['total'] | null }) {
   const { period } = usePeriod();
@@ -52,6 +62,7 @@ export default function NearFull({ nearMiss }: { readonly nearMiss: NearMiss['to
   }, [points, order, zoom]);
   const picked = useNearPick(rows, nearMiss?.closest?.auctionId ?? null);
   const card = useNearNotice(rows, picked.index);
+  const closestGap = nearMiss?.closest ? gapText(nearMiss.closest.gap.value) : null;
   return (
     <WideFull layout='duo'>
       <WidePanel
@@ -66,9 +77,9 @@ export default function NearFull({ nearMiss }: { readonly nearMiss: NearMiss['to
                 <CountText count={nearMiss?.within ?? null} />
               </b>
             </span>
-            {nearMiss === null || nearMiss.closest === null ? null : (
+            {nearMiss !== null && nearMiss.closest === null ? null : (
               <span>
-                가장 가까운 공고 <b>{gapText(nearMiss.closest.gap.value)}</b>
+                가장 가까운 공고 <b>{nearMiss === null ? <GapWait /> : closestGap}</b>
               </span>
             )}
           </>
