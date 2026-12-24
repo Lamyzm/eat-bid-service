@@ -1,5 +1,5 @@
 /**
- * @module 책임: mart build와 그 뒤 수집을 함께 읽는 검사의 PostgreSQL 자료다(ADR 0140, 0140). 수집 회차 하나를 원장(run, publication, publication_record)과
+ * @module 책임: mart build와 그 뒤 수집을 함께 읽는 검사의 PostgreSQL 자료다(ADR 0140, 0141). 수집 회차 하나를 원장(run, publication, publication_record)과
  * core 개정본까지 심고, 회차 요약과 업체 회차의 build는 dataplane 빌더의 SQL 사본(`*-fill.sql`)으로 채운다. 이름과 번호는 지어낸 것이다.
  *
  * 원본 관측 표는 읽지 않으므로 외래 키를 끄고 채우지 않는다. CHECK 제약은 켜져 있다.

@@ -1,5 +1,5 @@
 // docker PostgreSQL이 필요한 통합 시험이다. 학교 상세, 공고 상세의 지난 회차, 결과 화면, 업체 상세는 서로 다른 mart와 조회로 같은 이름의 수를 센다. 낮에 결과를 수집한
-// 직후에도 다음 build 뒤에도 그 수가 같은지는 화면마다 자기 조회를 불러 봐야 안다(ADR 0140, 0140).
+// 직후에도 다음 build 뒤에도 그 수가 같은지는 화면마다 자기 조회를 불러 봐야 안다(ADR 0140, 0141).
 import { describe, expect, test } from "bun:test";
 import { firmProfileV1ResponseSchema } from "@eatbid/contracts/api/v1/firms";
 import { organizationBiddersV1ResponseSchema, organizationRoundsV1ResponseSchema } from "@eatbid/contracts/api/v1/organizations";

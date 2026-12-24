@@ -87,7 +87,7 @@ interface MartBuildLineageLike {
 
 /**
  * 숫자가 담은 결과 수집의 범위다. `include=collected`로 물은 응답만 싣는다 — 묻지 않으면 key가 없어야 strict한 옛 Web이 그대로 읽는다. 활성 build가 없으면
- * null이다(ADR 0140, 0140).
+ * null이다(ADR 0140, 0141).
  */
 export function collectedIfAsked(asked: boolean | undefined, basis: RoundSummaryBasis | null): { readonly collected?: CollectedResultsWire | null } {
   if (asked !== true) return {};

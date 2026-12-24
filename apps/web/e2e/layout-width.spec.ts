@@ -13,7 +13,7 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
 // 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시),
-// panels는 학교 상세·업체 상세·공고 상세다. 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
+// panels는 학교 상세·업체 상세다. 공고 상세와 홈은 창에 꼭 맞는 펼침판이라 이 틀을 쓰지 않는다(auction-detail-fit·home-screen이 잰다). 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
 // 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
 const ROUTES = [
   '/terms',
@@ -28,10 +28,7 @@ const ROUTES = [
   `/firms/${FIXTURE_FIRM_ID}`,
   '/analysis',
   '/analysis/national',
-  '/analysis/areas/4901',
-  '/auctions/9007199254740993',
-  '/auctions/9105',
-  '/auctions/9201'
+  '/analysis/areas/4901'
 ] as const;
 
 // 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다. panels는 상한이 없어 틀 안쪽 전부다.
@@ -168,9 +165,10 @@ for (const [width, height] of SIZES) {
       if (measured.kind === 'panels' || spread) {
         expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
       } else if (measured.titleLeft !== null && measured.logoLeft !== null) {
-        expect(measured.titleLeft, `${path} 가운데 화면 제목은 로고 줄이거나 안쪽`).toBeGreaterThanOrEqual(
-          measured.logoLeft
-        );
+        expect(
+          measured.titleLeft,
+          `${path} 가운데 화면 제목은 로고 줄이거나 안쪽`
+        ).toBeGreaterThanOrEqual(measured.logoLeft);
       }
     }
     expect([...frameBox], '틀 자리').toHaveLength(1);
@@ -194,7 +192,7 @@ test('넓은 창에서 꽉 채움 화면과 가운데 화면을 메뉴로 오가
   await page.goto('/results');
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '가운데 화면의 머리').toBe(0);
-  await page.goto('/auctions/9105');
+  await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
   await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
   await page.getByRole('link', { name: '결과', exact: true }).click();

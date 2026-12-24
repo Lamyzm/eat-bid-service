@@ -1,0 +1,30 @@
+/* 펼친 업체 기록의 머리다(#1183). 큰 창에서는 품목과 순서가 제목 줄 오른쪽에, 휴대폰에서는 제목 아래에 선다. */
+@layer components {
+  [data-tile='firms'] [data-slot='tile-sheet-head'] {
+    position: relative;
+  }
+  [data-slot='firms-tools'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  @media (width >= 1024px) {
+    [data-slot='firms-tools'] {
+      position: absolute;
+      top: 1rem;
+      right: 4.25rem;
+      margin-top: 0;
+    }
+  }
+  @media (width < 1024px) {
+    [data-tile='firms'] [data-slot='tile-full'] {
+      grid-template-rows: 18rem minmax(0, 1fr);
+    }
+  }
+  @media (640px <= width < 1024px) and (height < 576px) {
+    [data-tile='firms'] [data-slot='tile-full'] {
+      grid-template-rows: minmax(0, 1fr);
+    }
+  }
+}

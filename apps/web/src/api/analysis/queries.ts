@@ -19,10 +19,19 @@ import {
   type AnalysisOrganizationOptionsQueryInput,
   type AnalysisRegionOptionsQueryInput
 } from './find-analysis-options';
+import {
+  findAnalysisDistributionWith,
+  type AnalysisDistributionQueryInput
+} from './find-analysis-distribution';
+import { findAnalysisMonthlyWith, type AnalysisMonthlyQueryInput } from './find-analysis-monthly';
 import { findAnalysisHistoryWith, type AnalysisHistoryCondition } from './find-analysis-history';
 
-const analysisQueryKeys = {
+export const analysisQueryKeys = {
   all: () => ['analysis'] as const,
+  distribution: (query: AnalysisDistributionQueryInput | null) =>
+    [...analysisQueryKeys.all(), 'distribution', query] as const,
+  monthly: (query: AnalysisMonthlyQueryInput | null) =>
+    [...analysisQueryKeys.all(), 'monthly', query] as const,
   regionOptions: (query: AnalysisRegionOptionsQueryInput | null) =>
     [...analysisQueryKeys.all(), 'region-options', query] as const,
   itemOptions: (query: AnalysisItemOptionsQueryInput | null) =>
@@ -36,6 +45,27 @@ const analysisQueryKeys = {
 export function createAnalysisQueries(request: ContractRequest) {
   return {
     all: analysisQueryKeys.all,
+    /** 조건을 바꾸는 동안 앞 그림을 남긴다. 조건을 아직 만들 수 없으면(null) 읽지 않는다. */
+    distribution(input: AnalysisDistributionQueryInput | null) {
+      return queryOptions({
+        queryKey: analysisQueryKeys.distribution(input),
+        queryFn:
+          input === null
+            ? skipToken
+            : ({ signal }) => findAnalysisDistributionWith(request, { ...input, signal }),
+        placeholderData: keepPreviousData
+      });
+    },
+    monthly(input: AnalysisMonthlyQueryInput | null) {
+      return queryOptions({
+        queryKey: analysisQueryKeys.monthly(input),
+        queryFn:
+          input === null
+            ? skipToken
+            : ({ signal }) => findAnalysisMonthlyWith(request, { ...input, signal }),
+        placeholderData: keepPreviousData
+      });
+    },
     /*
      * 조건 막대의 판은 열려 있는 것만 묻는다(#1011). 판마다 조회가 따로라 지역 판을 열 때 품목 건수를 세지 않는다. 정규화한
      * query를 key에 담아 같은 조건을 다르게 적은 두 호출이 같은 항목을 보게 하고, 캐시 판정은 TanStack에 맡긴다.

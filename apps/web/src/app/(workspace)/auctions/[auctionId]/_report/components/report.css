@@ -1,0 +1,120 @@
+/* 공고 보고서의 종이 배치다(#1181). 화면에서는 보이지 않고, 인쇄할 때는 보고서만 남는다. 글자는 종이 크기라 px로 고정한다. */
+@page auction-report {
+  size: A4;
+  margin: 14mm;
+}
+@layer components {
+  [data-slot='auction-report'] {
+    display: none;
+  }
+  @media print {
+    html:has(> body > [data-slot='auction-report']),
+    body:has(> [data-slot='auction-report']) {
+      height: auto !important;
+      overflow: visible !important;
+      background: none !important;
+      font-size: 16px !important;
+    }
+    body:has(> [data-slot='auction-report']) > :not([data-slot='auction-report']) {
+      display: none !important;
+    }
+    [data-slot='auction-report'] {
+      page: auction-report;
+      display: block;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--eb-ink-1);
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    [data-slot='auction-report'] header {
+      padding-bottom: 8px;
+      border-bottom: 2px solid;
+    }
+    [data-slot='auction-report'] h1 {
+      font-size: 22px;
+      font-weight: 700;
+    }
+    [data-slot='auction-report'] h2 {
+      margin: 14px 0 5px;
+      font-size: 15px;
+      font-weight: 700;
+      break-after: avoid;
+    }
+    [data-slot='auction-report'] table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-slot='auction-report'] :is(th, td) {
+      padding: 3px 5px;
+      border-top: 1px solid var(--eb-line);
+      font-weight: 500;
+      text-align: right;
+      white-space: nowrap;
+    }
+    [data-slot='auction-report'] th:first-child {
+      text-align: left;
+    }
+    [data-slot='auction-report'] tr {
+      break-inside: avoid;
+    }
+    [data-slot='auction-report'] [data-part='past'] {
+      font-size: 9.5px;
+      letter-spacing: -0.03em;
+    }
+    [data-slot='auction-report'] [data-part='past'] :is(th, td) {
+      padding: 3px 2px;
+    }
+    [data-slot='auction-report'] [data-part='bars'] {
+      display: flex;
+      height: 90px;
+      align-items: flex-end;
+      gap: 2px;
+      border-bottom: 1.5px solid var(--eb-line);
+    }
+    [data-slot='auction-report'] [data-part='axis'] {
+      position: relative;
+      height: 18px;
+      font-size: 11px;
+    }
+    [data-slot='auction-report'] [data-part='axis'] span {
+      position: absolute;
+      transform: translateX(-50%);
+    }
+    [data-slot='auction-report'] [data-part='page'] {
+      margin-top: 0;
+      break-before: page;
+    }
+    [data-slot='auction-report'] [data-part='roster'] {
+      columns: 3;
+      column-gap: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-slot='auction-report'] li {
+      display: flex;
+      gap: 6px;
+      padding: 2px 0;
+      border-bottom: 1px solid var(--eb-line);
+      break-inside: avoid;
+    }
+    [data-slot='auction-report'] li > :first-child {
+      width: 24px;
+    }
+    [data-slot='auction-report'] li > b {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      font-weight: 500;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    [data-slot='auction-report'] li[data-mine] > b {
+      font-weight: 800;
+      color: var(--eb-plot-mine-ink);
+    }
+    [data-slot='auction-report'] footer {
+      margin-top: 12px;
+    }
+  }
+}
