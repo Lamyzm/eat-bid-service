@@ -6,7 +6,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { instantTextSchema } from "../../../atoms/instant";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
 import { codeReferenceSchema } from "../../../values/code-reference";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { itemReadBuildLineageSchema } from "../../../values/item-reading";
 import { bidRateWireSchema } from "../../../values/rate";
 import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { sidoShapeKeySchema } from "../analysis/areas/area-national.response";
@@ -168,7 +168,7 @@ export const openAuctionSummaryV1ResponseSchema = z.strictObject({
     asOf: instantTextSchema,
     calendarFrom: kstDateTextSchema,
     calendarTo: kstDateTextSchema,
-    openAuctionSnapshotBuild: martBuildLineageSchema,
+    openAuctionSnapshotBuild: itemReadBuildLineageSchema,
   }),
 }).meta({ id: "EatbidApiV1OpenAuctionSummary" });
 

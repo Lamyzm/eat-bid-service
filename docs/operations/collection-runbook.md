@@ -602,10 +602,35 @@ mart는 발행마다 새 build로 통째 다시 만들고 이전 활성 build를
 1. 조각을 본다(읽기 전용). `select fragment, row_count from mart.build_vocabulary_gap gap join mart.build b using (build_id) where b.status = 'active' and b.mart_name in ('open_auction_snapshot', 'org_round_summary')`. 스냅샷과 회차 요약이 같은 규칙으로 다리표를 채우므로 둘 다 본다(EAT-256).
 2. 원천이 새 원자를 보내기 시작한 것이면 `packages/db/src/seeds/auction-items.ts`와 `packages/contracts/src/values/auction-item.ts`,
    `apps/dataplane/src/eatbid/source/eat/code_schemes.py`의 목록을 함께 늘린다(셋이 같은 여덟을 읽는지 단위 시험이 고정한다).
-   묶음 이름(`축산`)이나 오타처럼 원자가 아닌 것은 어휘에 넣지 않는다 — 그 판단은 설계 문서 §4.6(제목 추정) 층의 일이다.
+   묶음 이름(`축산물`)이나 오타처럼 원자가 아닌 것은 어휘에 넣지 않는다. 그런 낱말은 낱말 표(`core/item_words.py`, ADR 0138)에 더하면 다음 build부터
+   `…_item_reading` 표에 읽힌다. 표를 고치면 `ITEM_WORDS_VERSION`을 올린다.
 3. 시드가 든 이미지가 배포되면 다음 build부터 다리 행이 생기고 격리 행이 사라져 위반이 닫힌다. 재수집·replay는 필요 없다
    (원본 라벨은 `item_label`에 그대로 있다).
 
+낱말 표가 옛 낱말을 읽어 내도 이 위반은 닫히지 않는다. 위반은 eaT 품목 어휘(`scheme_namespace = 'eatbid:auction-item'`)의 빈틈을 세고, 옛 낱말은 여전히
+그 어휘 밖이기 때문이다. 낱말 표에도 없는 낱말은 같은 표에 `eatbid:item-words`로 따로 세며 경보를 울리지 않는다. 표를 넓힐 때 본다(읽기 전용).
+
+```sql
+select gap.fragment, gap.row_count
+  from mart.build_vocabulary_gap gap join mart.build b using (build_id)
+ where b.status = 'active' and b.mart_name = 'org_round_summary' and gap.scheme_namespace = 'eatbid:item-words'
+ order by gap.row_count desc limit 50;
+```
+
+읽은 수와 채운 시간은 다음 SQL로 본다(읽기 전용). 이 표가 처음 든 이미지가 배포된 뒤 첫 `history-marts`(§4.11)에서 한 번 확인한다. 원문 표본에서 품목 칸이 빈 공고의 94%가
+제목으로 읽혔으므로 `title`이 가장 많아야 한다.
+
+```sql
+select b.mart_name, b.build_id, w.words_version  -- null이면 아직 글을 읽지 않은 build다
+  from mart.build b left join mart.build_item_words w using (build_id)
+ where b.status = 'active' and b.mart_name in ('open_auction_snapshot', 'org_round_summary');
+select r.source, r.certainty, count(*) as items, count(distinct r.auction_attempt_id) as rounds
+  from mart.org_round_summary_item_reading r join mart.build b using (build_id)
+ where b.status = 'active' and b.mart_name = 'org_round_summary'
+ group by 1, 2 order by items desc;
+select build_id, fill_finished_at - fill_started_at as fill_duration, row_count
+  from mart.build where mart_name = 'org_round_summary' order by build_id desc limit 5;
+```
 
 ### 4.10 발행에서 뺀 공고가 남아 있다 — `unresolved-exclusion` (2026-09-29, EAT-294, ADR 0061)
 

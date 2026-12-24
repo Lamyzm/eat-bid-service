@@ -1,6 +1,7 @@
 /** 홈을 보는 동안 새 결과가 들어오는 일을 시험이 만든다. 수집 표지와 홈 응답을 가로채 같은 build와 같은 결과 수집을 가리키게 한다. */
-import type { Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
+import { NATIONAL_ARRIVAL_PATH } from '../cache-observability';
 import { USUAL_THROUGH } from '../national/scene';
 
 /**
@@ -33,6 +34,13 @@ export async function watchBuild(page: Page) {
     await route.fulfill({ response, json: home });
   });
   return state;
+}
+
+/** 로그인한 계정에 전국 결과 세 건이 새로 들어오게 하고, 수집 표지를 바로 다시 읽게 한다. */
+export async function resultsArrive(page: Page): Promise<void> {
+  const { fixtureOrigin } = test.info().config.metadata;
+  await expect(await page.request.post(`${fixtureOrigin}${NATIONAL_ARRIVAL_PATH}`)).toBeOK();
+  await lookAgain(page);
 }
 
 /** 탭으로 돌아온 것처럼 해 수집 표지를 바로 다시 읽게 한다. */

@@ -7,7 +7,8 @@ import type {
   AnalysisRegionOptionsV1Response,
   CodeReference,
 } from "@eatbid/contracts";
-import { bigintText, martBuildLineageWire } from "../../../../../platform/http/wire";
+import { bigintText } from "../../../../../platform/http/wire";
+import { itemReadBuildLineageWire } from "../../../shared/item-reading/presentation/http/item-reading-wire";
 import type {
   AnalysisItemOptionsReading,
   AnalysisOrganizationOptionRecord,
@@ -53,7 +54,7 @@ export function toAnalysisRegionOptionsResponse(reading: AnalysisRegionOptionsRe
     sidoCounts: reading.sido.map(regionCount),
     sigunguCounts: reading.sigungu.map(regionCount),
     regionUnobservedCount: reading.regionUnobservedCount,
-    meta: { observationBuild: martBuildLineageWire(reading.lineage) },
+    meta: { observationBuild: itemReadBuildLineageWire(reading.lineage) },
   };
 }
 
@@ -62,7 +63,7 @@ export function toAnalysisItemOptionsResponse(reading: AnalysisItemOptionsReadin
     itemCounts: reading.items.map((item) => ({ item: item.atom, count: item.count })),
     itemUnknownCount: reading.unknownCount,
     itemTotalCount: reading.totalCount,
-    meta: { observationBuild: martBuildLineageWire(reading.lineage) },
+    meta: { observationBuild: itemReadBuildLineageWire(reading.lineage) },
   };
 }
 
@@ -72,6 +73,6 @@ export function toAnalysisOrganizationOptionsResponse(
   return {
     organizations: reading.organizations.map(organizationOption),
     organizationsTruncated: reading.truncated,
-    meta: { observationBuild: martBuildLineageWire(reading.lineage) },
+    meta: { observationBuild: itemReadBuildLineageWire(reading.lineage) },
   };
 }
