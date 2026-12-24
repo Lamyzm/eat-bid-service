@@ -16,7 +16,7 @@ export function ValueTile() {
   return (
     <BoardTile
       {...VALUE_TILE}
-      fullTitle='방식별 지난 1년 낙찰'
+      fullTitle='방식별 최근 1년 낙찰'
       onIntent={ValueFull.preload}
       full={<ValueFull />}
     >

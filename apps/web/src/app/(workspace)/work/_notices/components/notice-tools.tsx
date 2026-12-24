@@ -1,25 +1,26 @@
-/** @module 책임: 표 판의 머리 — 이 조건의 공고 수, 조건 지우기, 학교·지역 이름 찾기, 칩 줄 — 를 그린다. */
+/** @module 책임: 표 판의 머리 — 이 조건의 공고 수, 전체 보기, 학교·지역 이름 찾기, 칩 줄 — 를 그린다. */
 'use client';
 
 import { AUCTION_ITEM_ATOMS } from '@eatbid/contracts/api/v1/auctions';
+import type { ReactNode } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
-import { useBoard } from '@/shared/ui/expand-board/expand-board';
 
+import { useNoticeFilter } from '@/app/(workspace)/work/_hooks/use-notice-filter';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
-import { hasConditions } from '@/app/(workspace)/work/_utils/notice-search';
+import { EVERY_NOTICE, hasConditions } from '@/app/(workspace)/work/_utils/notice-search';
 import { useSearchText } from '../hooks/use-search-text';
 import { widenedForNoRecord } from '../utils/present-chips';
 import { namePicks } from '../utils/present-name-picks';
 import { IncludeChips, NoticeChips } from './notice-chips';
 import { NoticeSearchBox } from './notice-search-box';
 
-export function NoticeTools({ areaTileId }: { readonly areaTileId: string }) {
-  const { open } = useBoard();
+export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
   const { search, change, clear } = useNoticeSearch();
+  const filter = useNoticeFilter();
   const summary = useNoticeSummary();
   const written = useSearchText(search.q, (q) => change({ q }));
   const picks =
@@ -32,16 +33,33 @@ export function NoticeTools({ areaTileId }: { readonly areaTileId: string }) {
       <header data-slot='notices-head'>
         <h3>
           마감 순
-          {summary.kind === 'ready' ? <span> {formatCount(summary.value.total)}</span> : null}
+          {summary.kind === 'ready' ? (
+            <span
+              aria-busy={summary.refreshing}
+              className='transition-opacity aria-busy:opacity-60'
+            >
+              {' '}
+              {formatCount(summary.value.total)}
+            </span>
+          ) : null}
         </h3>
-        {widened ? <p data-slot='notices-basis'>최근 넣은 기록이 없어 전국 공고예요</p> : null}
+        {widened ? <p data-slot='notices-basis'>전국 공고</p> : null}
         {summary.kind === 'ready' ? (
-          <IncludeChips summary={summary.value} onChange={change} />
-        ) : null}
-        {hasConditions(search) ? (
-          <Button variant='ghost' interaction='quiet' data-slot='notices-clear' onClick={clear}>
-            조건 지우기
-          </Button>
+          <Refreshing active={summary.refreshing}>
+            {summary.value.total < summary.value.open.total ? (
+              <Button
+                variant='ghost'
+                data-slot='notices-every'
+                onClick={() => {
+                  written.reset();
+                  change(EVERY_NOTICE);
+                }}
+              >
+                전체 {formatCount(summary.value.open.total)} 보기
+              </Button>
+            ) : null}
+            <IncludeChips summary={summary.value} onChange={change} />
+          </Refreshing>
         ) : null}
         <NoticeSearchBox
           search={written}
@@ -55,17 +73,30 @@ export function NoticeTools({ areaTileId }: { readonly areaTileId: string }) {
       <div data-slot='notices-chips' role='group' aria-label='조건'>
         {summary.kind === 'ready' ? (
           <Refreshing active={summary.refreshing}>
-            {widened ? (
+            {widened ? pickArea : null}
+            <NoticeChips summary={summary.value} onChange={change} />
+            {hasConditions(search) ? (
               <Button
-                variant='secondary'
-                className='h-9 rounded-control px-2.5 text-label font-semibold'
-                onClick={() => open(areaTileId)}
+                variant='neutral'
+                data-slot='notices-clear'
+                onClick={() => {
+                  written.reset();
+                  clear();
+                }}
               >
-                지역 고르기
+                조건 지우기
               </Button>
             ) : null}
-            <NoticeChips summary={summary.value} onChange={change} />
           </Refreshing>
+        ) : null}
+        {/* 거름까지 못 읽었으면 아래 목록이 실패를 말한다. 건수만 못 읽었을 때 여기서 말한다. */}
+        {filter.kind === 'ready' && summary.kind === 'failed' ? (
+          <>
+            <p data-slot='card-note'>조건별 건수를 불러오지 못했어요</p>
+            <Button variant='neutral' onClick={summary.retry}>
+              다시 시도
+            </Button>
+          </>
         ) : null}
       </div>
     </>

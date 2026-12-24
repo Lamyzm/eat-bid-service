@@ -3,7 +3,7 @@ import { SidoCanvas, SidoShape } from '@/entities/sido-map/components/sido-shape
 import { drawableShapeKeys, unusedShapeKeys } from '@/entities/sido-map/utils/sido-shape-keys';
 import { TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
-import type { NoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import { areaFaceName, sidoHeats } from '../utils/present-area-face';
 import './area.css';
 

@@ -8,7 +8,10 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { usePastRounds } from '../hooks/use-school-record';
+import { UNKNOWN_FLOOR, UNKNOWN_SCHOOL } from '../utils/record-words';
 import { presentPastWins, type PastWins as PastWinsView } from '../utils/present-past-wins';
+
+const TITLE = '이 학교 지난 낙찰값';
 
 export function PastWins({
   organizationId,
@@ -26,15 +29,33 @@ export function PastWins({
     case 'failed':
       return <ReadFailure subject='지난 낙찰값' onRetry={state.retry} />;
     case 'ready': {
-      const view = state.value === null ? null : presentPastWins(state.value, eatbid);
+      if (state.value === null)
+        return (
+          <>
+            <h4>{TITLE}</h4>
+            <p data-slot='card-note'>
+              {organizationId !== null && floorRate === null ? UNKNOWN_FLOOR : UNKNOWN_SCHOOL}
+            </p>
+          </>
+        );
+      const view = presentPastWins(state.value, eatbid);
       return (
         <>
           <h4>
-            이 학교 지난 낙찰값
-            {view === null || view.wins.length === 0 ? '' : ` ${formatCount(view.wins.length)}`}
+            {TITLE}
+            {view.wins.length === 0 ? null : (
+              <>
+                {` ${formatCount(view.wins.length)}`}
+                <small data-slot='win-legend'>
+                  <i aria-hidden />
+                  하한부터 <b aria-hidden />
+                  낙찰값
+                </small>
+              </>
+            )}
           </h4>
-          {view === null || view.wins.length === 0 ? (
-            <p data-slot='card-note'>지난 1년 동안 같은 하한율로 낙찰된 공고가 없어요</p>
+          {view.wins.length === 0 ? (
+            <p data-slot='card-note'>최근 1년 동안 하한율이 같은 낙찰 공고가 없어요</p>
           ) : (
             <WinTrack view={view} />
           )}

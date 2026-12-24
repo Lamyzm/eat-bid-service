@@ -17,17 +17,17 @@ import { useNoticeValues } from '../hooks/use-notice-values';
 import { schoolOf } from '@/app/(workspace)/work/_utils/present-notices';
 import { NoticeCard } from './notice-card';
 import { NoticeTable } from './notice-table';
-import { NoticeTools } from './notice-tools';
 import './notices.css';
 
 const NONE: readonly OpenAuction[] = [];
 
 export function NoticesFull({
-  areaTileId,
+  tools,
   selectedId,
   onSelect
 }: {
-  readonly areaTileId: string;
+  /** 표 판의 머리다. */
+  readonly tools: ReactNode;
   /** 고른 공고다. 목록에 없으면 첫 줄이 고른 줄이다. */
   readonly selectedId: string | null;
   readonly onSelect: (id: string) => void;
@@ -51,9 +51,14 @@ export function NoticesFull({
     },
     [onSelect]
   );
-  // 다른 칸을 보고 돌아왔을 때 고른 줄이 보이는 자리에서 다시 선다. 처음 연 화면은 첫 줄이라 움직이지 않는다.
+  // 다른 칸을 보고 돌아왔을 때 고른 줄이 보이는 자리에서 다시 선다. `scrollIntoView`는 첫 Tab이 출발하는 자리까지 그 줄로 옮겨
+  // `본문으로 건너뛰기`를 지나치게 하므로 상자만 움직인다.
   useEffect(() => {
-    scroll.current?.querySelector(`[aria-current='true']`)?.scrollIntoView({ block: 'nearest' });
+    const box = scroll.current;
+    const row = box?.querySelector(`[aria-current='true']`)?.closest('tr');
+    if (!box || !row) return;
+    const below = row.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+    if (below > 0) box.scrollTop += below;
   }, []);
 
   const rows = () => {
@@ -85,14 +90,14 @@ export function NoticesFull({
   return (
     <div data-slot='notices-full'>
       <section data-slot='notices-sheet' aria-label='공고 목록'>
-        <NoticeTools areaTileId={areaTileId} />
+        {tools}
         <div ref={scroll} data-slot='notices-scroll'>
           {rows()}
         </div>
       </section>
       <aside data-slot='notice-card' aria-label='고른 공고'>
         {notice === null ? (
-          <CardWaiting pending={state.kind === 'pending'} />
+          state.kind === 'pending' && <CardWaiting />
         ) : (
           <>
             <h3 ref={heading} tabIndex={-1}>
@@ -130,15 +135,13 @@ function NoticeSheet({
   );
 }
 
-function CardWaiting({ pending }: { readonly pending: boolean }) {
-  return pending ? (
+function CardWaiting() {
+  return (
     <>
       <Skeleton className='h-6 w-40' />
       <Skeleton className='mt-3 h-20 w-full' />
       <Skeleton className='mt-3 h-21 w-full' />
     </>
-  ) : (
-    <p data-slot='card-note'>고른 공고의 값이 여기에 나와요.</p>
   );
 }
 

@@ -1,14 +1,15 @@
 /* 낮은 칸(노트북 창)에서 숫자를 제목 줄 오른쪽에 올려 그 아래 그림에 높이를 준다(#1249, 시안 2026-12-23 `넣을 공고`의 낮은 창). 막대가 뜻을 전하는 칸만 쓴다.
-   밀려난 칸의 숫자 크기(expand-board.css)보다 이겨야 해서 utilities 층에 둔다. 크기는 네 자리 수가 폭 1280에서 제목과 겹치지 않는 값이다. */
+   읽는 동안의 뼈대는 제목과 겹치므로 옮기지 않는다. 밀려난 칸의 숫자 크기(expand-board.css)보다 이겨야 해서 utilities 층에 둔다. 크기는 네 자리 수가 폭 1280에서 제목과 겹치지 않는 값이다. */
 @reference '../../../../styles/tokens/breakpoints.css';
 @layer theme, base, components, utilities;
 
 @layer utilities {
   @variant lg {
     @container tile (height < 10rem) and (width >= 9.5rem) {
-      :is([data-tile='due'], [data-tile='value']) [data-slot='tile-number'] {
+      :is([data-tile='due'], [data-tile='value'])
+        [data-slot='tile-number']:not(:has([data-slot='skeleton'])) {
         position: absolute;
-        top: 1.125rem;
+        top: 0.875rem;
         right: 3.25rem;
         margin: 0;
         font-size: 1.125rem;

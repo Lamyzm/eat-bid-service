@@ -7,6 +7,7 @@ import {
   hasConditions,
   NO_CONDITIONS,
   noticeSearchParsers,
+  withoutLooseHour,
   type NoticeSearch
 } from './notice-search';
 
@@ -35,6 +36,16 @@ describe('넣을 공고 주소 읽기(notice-search)', () => {
       item: ['육류'],
       fresh: true
     });
+  });
+
+  test('번호 범위를 넘는 지역은 서버로 보내지 않는다', () => {
+    expect(load('?area=9223372036854775807').area).toEqual(['9223372036854775807']);
+    expect(load('?area=9223372036854775808').area).toBeNull();
+  });
+
+  test('날 없이 시각만 적힌 주소는 시각을 버린다', () => {
+    expect(withoutLooseHour({ ...NO_CONDITIONS, hour: 10 }).hour).toBeNull();
+    expect(withoutLooseHour({ ...NO_CONDITIONS, day: TODAY, hour: 10 }).hour).toBe(10);
   });
 
   test('윤년의 2월 29일은 읽고 평년의 것은 버린다', () => {

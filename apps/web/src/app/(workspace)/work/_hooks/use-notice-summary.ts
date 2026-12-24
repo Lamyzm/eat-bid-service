@@ -2,18 +2,13 @@
 'use client';
 
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
-import type { OpenAuctionFacets } from '@eatbid/contracts/api/v1/auctions';
 
 import { noticeQueries } from '@/api/auctions';
 
 import { catalogInputOf, summaryInputOf } from '../_utils/notice-input';
+import type { NoticeSummary } from '../_utils/notice-summary';
 import type { ReadState } from '../_utils/read-state';
-import { useNoticeFilter, type NoticeFilterRead } from './use-notice-filter';
-
-export interface NoticeSummary extends NoticeFilterRead {
-  readonly total: number;
-  readonly facets: OpenAuctionFacets;
-}
+import { useNoticeFilter } from './use-notice-filter';
 
 export function useNoticeSummary(): ReadState<NoticeSummary> {
   const state = useNoticeFilter();

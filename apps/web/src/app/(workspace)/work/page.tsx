@@ -1,6 +1,6 @@
 /**
  * @module 책임: 넣을 공고(`/work`)에서 주소의 사업장과 거름을 읽고 첫 읽기를 브라우저 캐시로 넘긴 뒤, 칸을 판에 놓는다. 칸 하나는 폴더 하나다. 칸을 뺄 때는
- * 폴더를 지우고 이 파일에서 그 칸의 import, 자리(`NoticeTiles`), 뼈대, 칸을 놓은 줄을 지운다(#1249).
+ * 폴더를 지우고 이 파일에서 그 칸의 import, 이름(`BASE`), 자리(`NoticeTiles`), 뼈대, 칸을 놓은 줄을 지운다(#1249).
  */
 import { HydrationBoundary } from '@tanstack/react-query';
 import { systemClock } from '@eatbid/domain';
@@ -38,6 +38,7 @@ import { NoticeBoard } from './_components/notice-board';
 import { NoticeHeaderRow } from './_components/notice-header-row';
 import { NoticeProvider } from './_components/notice-provider';
 import { NoticeSkeleton, NoticeTileSkeleton } from './_components/notice-skeleton';
+import { OpenTileButton } from './_components/open-tile-button';
 import { DueTile } from './_due/components/due-tile';
 import { DUE_TILE } from './_due/utils/tile';
 import { ItemTile } from './_item/components/item-tile';
@@ -53,6 +54,12 @@ export const metadata = constructMetadata({ title: '넣을 공고' });
 
 type Props = PageProps<'/work'>;
 const loadSearch = createLoader({ ...firmSearchParsers, ...noticeSearchParsers });
+
+/** 늘 펼쳐 두는 칸과 그 밖에 펼칠 수 있는 칸이다. 주소의 칸 이름이 여기에 없으면 목록이 펼쳐진다. */
+const BASE = {
+  id: NOTICES_TILE.id,
+  others: [DUE_TILE, AREA_TILE, ITEM_TILE, VALUE_TILE].map(({ id }) => id)
+};
 
 /** 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. */
 function NoticeTiles({
@@ -155,9 +162,13 @@ async function NoticeLoader({ searchParams }: Props) {
         <HydrationBoundary state={hydrationOf(load.scope, biz, load.reads)}>
           <NuqsAdapter>
             <NoticeProvider value={{ scope: load.scope, firstDay: today }}>
-              <NoticeBoard base={NOTICES_TILE.id} pass={passMissing ? <PassMissingLine /> : null}>
+              <NoticeBoard base={BASE} pass={passMissing ? <PassMissingLine /> : null}>
                 <NoticeTiles
-                  notices={<NoticesTile areaTileId={AREA_TILE.id} />}
+                  notices={
+                    <NoticesTile
+                      pickArea={<OpenTileButton tileId={AREA_TILE.id}>지역 고르기</OpenTileButton>}
+                    />
+                  }
                   due={<DueTile />}
                   area={<AreaTile />}
                   item={<ItemTile />}

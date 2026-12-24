@@ -1,12 +1,18 @@
 /** @module 책임: 카드의 값 자리 — 같은 값끼리 묶은 사업장, 값이 여러 갈래면 사업장마다의 표, 가려진 값, 값이 없는 까닭 — 를 그린다. */
+'use client';
+
+import { useState } from 'react';
+
 import { formatCount } from '@/shared/lib/number-format';
+import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { Icons } from '@/shared/ui/icons';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import type { NoticeValueRead } from '../hooks/use-notice-values';
+import { useTallWindow } from '../hooks/use-tall-window';
 import { presentCardValues, type CardValues } from '../utils/present-values';
-import { NO_PASS, NOT_YET } from '../utils/value-words';
+import { NO_PASS, NOT_OFFERED, NOT_YET } from '../utils/value-words';
 import { NationalMark } from './value-cell';
 
 /** 값이 이보다 여러 갈래면 숫자를 줄여 아래 기록이 첫 화면에 함께 보이게 한다. */
@@ -22,6 +28,8 @@ export function CardValueArea({
   switch (read.kind) {
     case 'loading':
       return <Skeleton className='h-21 w-full rounded-control' />;
+    case 'gone':
+      return <p data-slot='card-absent'>마감됐거나 취소된 공고예요</p>;
     case 'failed':
       return <ReadFailure subject='eatbid 값' onRetry={read.retry} />;
     case 'row':
@@ -30,21 +38,23 @@ export function CardValueArea({
 }
 
 function Values({ view }: { readonly view: CardValues }) {
+  const tall = useTallWindow();
+  const [named, setNamed] = useState(false);
   if (view.kind === 'absent') return <Absent reason={view.reason} />;
   const { groups, sameFor, without } = view;
-  const national = groups.some((group) => group.national);
+  const many = groups.length > BIG_VALUES;
+  // 낮은 창에서 값이 여러 갈래면 한 줄씩만 세운다. 사업장 이름까지 펼치면 아래 낙찰 기록이 첫 화면에서 사라진다.
+  const thin = many && !tall && !named;
   return (
     <>
-      <ul data-slot='card-values' data-compact={groups.length > BIG_VALUES || undefined}>
+      <ul data-slot='card-values' data-compact={many || undefined} data-thin={thin || undefined}>
         {groups.map((group) => (
-          <li key={`${group.percent}${group.national}`}>
+          <li key={group.key}>
             <b>{group.percent}</b>
             <span>{group.amount}</span>
-            {group.businesses.length === 0 ? null : (
+            {group.businesses.length === 0 && !group.national ? null : (
               <small>
-                {sameFor === null || sameFor < 5
-                  ? group.businesses.join(', ')
-                  : `내 사업장 ${formatCount(sameFor, '곳')} 모두 같은 값`}
+                {businessesText(group.businesses, sameFor, thin)}
                 {group.national ? <NationalMark /> : null}
               </small>
             )}
@@ -53,21 +63,33 @@ function Values({ view }: { readonly view: CardValues }) {
       </ul>
       {without.length === 0 ? null : (
         <ul data-slot='card-without'>
-          {without.map(({ name, reason }) => (
-            <li key={name}>
+          {without.map(({ businessId, name, reason }) => (
+            <li key={businessId}>
               <span>{name}</span>
               <span>{reasonWord(reason)}</span>
             </li>
           ))}
         </ul>
       )}
-      {national ? (
-        <p data-slot='card-national'>
-          <NationalMark /> 사업장별로 계산하기 전이에요
-        </p>
+      {many && !tall ? (
+        <Button
+          variant='ghost'
+          interaction='quiet'
+          data-slot='card-names'
+          aria-expanded={named}
+          onClick={() => setNamed(!named)}
+        >
+          {named ? '사업장 이름 접기' : '사업장 이름 보기'}
+        </Button>
       ) : null}
     </>
   );
+}
+
+function businessesText(names: readonly string[], sameFor: number | null, thin: boolean): string {
+  if (sameFor !== null && sameFor >= 5)
+    return `내 사업장 ${formatCount(sameFor, '곳')} 모두 같은 값`;
+  return thin && names.length > 1 ? formatCount(names.length, '곳') : names.join(', ');
 }
 
 type Reason = Extract<CardValues, { kind: 'absent' }>['reason'];
@@ -78,8 +100,9 @@ function reasonWord(reason: Reason): string {
       return NO_PASS;
     case 'not-computed':
       return NOT_YET;
-    case 'floor-rate-excluded':
     case 'not-offered':
+      return NOT_OFFERED;
+    case 'floor-rate-excluded':
       return '–';
   }
 }
@@ -101,7 +124,7 @@ function Absent({ reason }: { readonly reason: Reason }) {
         </div>
       );
     case 'floor-rate-excluded':
-      return <p data-slot='card-absent'>하한율 88% 공고는 아직 eatbid 값이 없어요</p>;
+      return <p data-slot='card-absent'>하한율 88% 공고는 아직 eatbid 값을 제공하지 않아요</p>;
     case 'not-computed':
       return <p data-slot='card-absent'>eatbid 값을 아직 계산하지 않았어요</p>;
     case 'not-offered':

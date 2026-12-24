@@ -15,10 +15,9 @@ import { ReadFull, Refreshing } from '@/app/(workspace)/work/_components/read-fa
 import { SheetFoot } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
-import {
-  useNoticeSummary,
-  type NoticeSummary
-} from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
+import { itemChange } from '@/app/(workspace)/work/_utils/notice-change';
 import { itemBars, itemFaceName, unknownBar } from '../utils/present-items';
 import { soonNotices } from '../utils/present-soon';
 import './item.css';
@@ -43,7 +42,7 @@ export default function ItemFull() {
                 <span className='tabular-nums'>{formatCount(summary.total)}</span>
               </>
             }
-            description='마감이 빠른 공고부터예요'
+            description='마감이 빠른 공고부터 보여드려요'
           >
             <SoonNotices />
             <SheetFoot />
@@ -60,8 +59,7 @@ function ItemBars({ summary }: { readonly summary: NoticeSummary }) {
     const next = search.item.includes(item)
       ? search.item.filter((other) => other !== item)
       : [...search.item, item];
-    // 품목 거름이 없으면 품목 미표시 공고는 이미 목록에 있다. 다음에 품목을 고를 때 몰래 켜져 있지 않게 함께 끈다.
-    change({ item: next, ...(next.length === 0 ? { itemUnknown: false } : {}) });
+    change(itemChange(next));
   };
   const unknown = unknownBar(summary.facets, search);
   return (
@@ -111,7 +109,7 @@ function ItemButton({
       disabled={disabled}
       onPressedChange={onPress}
       style={{ '--ratio': ratio } as CSSProperties}
-      className='relative isolate h-auto min-h-0 w-full min-w-0 flex-1 justify-between overflow-hidden rounded-control bg-tile-line px-4 text-control font-bold text-tile-ink tabular-nums hover:bg-tile-track hover:text-tile-ink disabled:opacity-100 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong'
+      className='relative isolate h-auto min-h-9 w-full min-w-0 flex-1 justify-between overflow-hidden rounded-control bg-tile-line px-4 text-control font-bold text-tile-ink tabular-nums hover:bg-tile-track hover:text-tile-ink disabled:opacity-100 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong'
     >
       <span>{name}</span>
       <b>{groupDigits(count)}</b>

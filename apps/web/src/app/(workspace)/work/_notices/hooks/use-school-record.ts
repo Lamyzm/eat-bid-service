@@ -27,7 +27,7 @@ export function useSettled(notice: OpenAuction): OpenAuction {
   return settled;
 }
 
-/** null은 원천에서 기관이나 하한율을 못 읽어 물을 수 없는 공고다. */
+/** null은 학교나 하한율을 몰라 물을 수 없거나, 서버가 그 학교를 모르는 때다. 기록이 0건인 것과 다르다. */
 export function usePastRounds(
   organizationId: string | null,
   floorRate: string | null

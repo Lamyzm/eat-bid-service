@@ -3,11 +3,13 @@ import type { CSSProperties } from 'react';
 import type { MyValueMethodWinsV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { groupDigits } from '@/shared/lib/number-format';
-import { TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
+import { TileCaption, TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { methodBars, selectedWins } from '../utils/present-methods';
 import '@/app/(workspace)/work/_components/short-tile.css';
 import './value.css';
+
+const BASIS = '최근 1년 eatbid면 낙찰';
 
 export function ValueFace({ methods }: Pick<MyValueMethodWinsV1Response, 'methods'>) {
   const won = selectedWins(methods);
@@ -16,17 +18,17 @@ export function ValueFace({ methods }: Pick<MyValueMethodWinsV1Response, 'method
       <>
         <TileNumber>–</TileNumber>
         <TileFigure>
-          <p data-slot='value-empty'>지난 1년 견줄 공고가 없어요</p>
+          <p data-slot='value-empty'>최근 1년 비교할 공고가 없어요</p>
         </TileFigure>
       </>
     );
   return (
     <>
-      <TileNumber unit='건'>
-        <span className='sr-only'>지난 1년 eatbid 값이었다면 낙찰 </span>
-        {groupDigits(won)}
-      </TileNumber>
+      <TileNumber unit='건'>{groupDigits(won)}</TileNumber>
+      {/* 넓은 창에서 옆으로 비켜난 칸은 설명 줄을 접는다. 이 수가 무엇인지는 늘 보여야 해서 그때는 그림 안에 적는다. 둘 가운데 하나만 보인다. */}
+      <TileCaption>{BASIS}</TileCaption>
       <TileFigure>
+        <p data-slot='value-basis'>{BASIS}</p>
         <TileList>
           {methodBars(methods).map(({ method, name, won: count, ratio }) => (
             <li key={method} data-slot='method-line'>

@@ -1,11 +1,11 @@
 /** @module 책임: 읽은 쪽마다(100건) 사업장별 값을 묻고, 공고 하나의 값 읽기 상태를 돌려준다. 한 쪽이 실패해도 다른 쪽의 값은 그대로 보인다. */
 'use client';
 
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 import { useMemo } from 'react';
 
-import { myNoticeQueries } from '@/api/account';
+import { myNoticeQueries, myNoticeQueryKeys, type MyNoticeValuesRead } from '@/api/account';
 import type { OpenAuction } from '@/api/auctions';
 
 import { useNoticeScope } from '@/app/(workspace)/work/_hooks/use-notice-scope';
@@ -15,16 +15,20 @@ const PAGE = 100;
 
 export type NoticeValueRead =
   | { readonly kind: 'row'; readonly row: NoticeValueRowWire }
+  /** 답은 왔는데 이 공고가 없다. 목록을 읽은 뒤 마감됐거나 취소됐다. */
+  | { readonly kind: 'gone' }
   | { readonly kind: 'loading' }
   | { readonly kind: 'failed'; readonly retry: () => void };
 
 export type NoticeValues = (auctionId: string) => NoticeValueRead;
 
 const LOADING: NoticeValueRead = { kind: 'loading' };
+const GONE: NoticeValueRead = { kind: 'gone' };
 
 export function useNoticeValues(notices: readonly OpenAuction[]): NoticeValues {
   const { scope } = useNoticeScope();
   const { picked } = usePickedBusinesses();
+  const cache = useQueryClient();
   const pages = useMemo(() => {
     const ids = notices.map(({ auctionAttemptId }) => auctionAttemptId);
     return Array.from({ length: Math.ceil(ids.length / PAGE) }, (_, index) =>
@@ -37,9 +41,17 @@ export function useNoticeValues(notices: readonly OpenAuction[]): NoticeValues {
   });
   return useMemo(() => {
     const values = new Map<string, NoticeValueRead>();
+    // 목록이 한 건만 바뀌어도 100건의 경계가 밀려 새 물음이 된다. 답이 올 때까지 같은 사업장으로 이미 읽은 값을 그대로 보인다.
+    if (reads.some(({ data }) => data === undefined))
+      for (const [, read] of cache.getQueriesData<MyNoticeValuesRead>({
+        queryKey: myNoticeQueryKeys.valuesOf(scope, picked)
+      }))
+        if (read?.kind === 'values')
+          for (const row of read.response.rows) values.set(row.auctionId, { kind: 'row', row });
     pages.forEach((ids, index) => {
       const read = reads[index];
       if (read?.data?.kind === 'values') {
+        for (const id of ids) values.set(id, GONE);
         for (const row of read.data.response.rows) values.set(row.auctionId, { kind: 'row', row });
         return;
       }
@@ -48,5 +60,5 @@ export function useNoticeValues(notices: readonly OpenAuction[]): NoticeValues {
       for (const id of ids) values.set(id, failed);
     });
     return (auctionId) => values.get(auctionId) ?? LOADING;
-  }, [pages, reads]);
+  }, [pages, reads, cache, scope, picked]);
 }

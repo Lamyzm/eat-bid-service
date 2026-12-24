@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
-import { presentCardValues, presentValueCell, shownPercents } from './present-values';
+import { onlyNational, presentCardValues, presentValueCell, shownPercents } from './present-values';
 
 type Cell = NoticeValueRowWire['businesses'][number]['cell'];
 
@@ -27,13 +27,27 @@ describe('표의 값 칸(present-values)', () => {
       kind: 'value',
       percent: '90.012%',
       amount: '1,000원',
-      national: false
+      national: false,
+      waiting: 0
     });
     expect(presentValueCell(row([value('90.1000', '2000'), value('89.9000', '1000')]))).toEqual({
       kind: 'range',
       low: '89.900%',
-      high: '90.100%'
+      high: '90.100%',
+      waiting: 0
     });
+  });
+
+  test('일부 사업장만 값이 있으면 계산 전인 사업장 수를 함께 센다', () => {
+    const cells = [value('90.0120', '1000'), absent('not-computed'), absent('not-computed')];
+    expect(presentValueCell(row(cells))).toMatchObject({ kind: 'value', waiting: 2 });
+  });
+
+  test('읽은 값이 모두 전국 값일 때만 열 머리에 이름표를 둔다', () => {
+    const national = row([value('90.0120', '1000', 'national-rule')]);
+    expect(onlyNational([national, row([absent('no-pass')])])).toBe(true);
+    expect(onlyNational([national, row([value('90.0120', '1000')])])).toBe(false);
+    expect(onlyNational([row([absent('no-pass')])])).toBe(false);
   });
 
   test('값이 없는 까닭을 섞지 않는다', () => {
@@ -56,11 +70,23 @@ describe('카드의 값 묶음(present-values)', () => {
     expect(card).toEqual({
       kind: 'values',
       groups: [
-        { percent: '89.900%', amount: '900원', national: true, businesses: ['2번'] },
-        { percent: '90.012%', amount: '1,000원', national: false, businesses: ['1번', '3번'] }
+        {
+          key: '89.900% 900원 true',
+          percent: '89.900%',
+          amount: '900원',
+          national: true,
+          businesses: ['2번']
+        },
+        {
+          key: '90.012% 1,000원 false',
+          percent: '90.012%',
+          amount: '1,000원',
+          national: false,
+          businesses: ['1번', '3번']
+        }
       ],
       sameFor: null,
-      without: [{ name: '4번', reason: 'no-pass' }]
+      without: [{ businessId: '4', name: '4번', reason: 'no-pass' }]
     });
   });
 

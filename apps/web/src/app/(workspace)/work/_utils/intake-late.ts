@@ -9,5 +9,5 @@ export function noticeLate(
 ): { readonly reach: string | null } | null {
   if (marks === null || marks.notices.state !== 'late') return null;
   const through = marks.visible.noticesThrough ?? null;
-  return { reach: through === null ? null : `${sinceText(through, marks.asOf)}까지 반영했어요` };
+  return { reach: through === null ? null : `마지막 수집 ${sinceText(through, marks.asOf)}` };
 }

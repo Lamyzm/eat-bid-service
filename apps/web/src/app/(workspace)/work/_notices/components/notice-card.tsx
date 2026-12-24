@@ -30,12 +30,13 @@ export function NoticeCard({
   const { nameOf } = useNoticeBusinesses();
   const tall = useTallWindow();
   const settled = useSettled(notice);
+  const waiting = settled.auctionAttemptId !== notice.auctionAttemptId;
   const organizationId = settled.organization?.organizationId ?? null;
   const past = (
     <PastWins
       organizationId={organizationId}
       floorRate={settled.floorRate?.value ?? null}
-      eatbid={value.kind === 'row' && settled === notice ? shownPercents(value.row) : []}
+      eatbid={value.kind === 'row' && !waiting ? shownPercents(value.row) : []}
     />
   );
   const bidders = <FrequentBidders organizationId={organizationId} />;
@@ -50,7 +51,12 @@ export function NoticeCard({
         </p>
         <CardValueArea read={value} nameOf={nameOf} />
         {/* 높은 창에는 두 기록이 함께 선다. 낮은 창에서는 값 줄 아래에 자리가 없어 한 자리에 번갈아 선다. */}
-        <Tabs defaultValue='past' data-slot='card-records'>
+        <Tabs
+          defaultValue='past'
+          data-slot='card-records'
+          aria-busy={waiting}
+          className='transition-opacity aria-busy:opacity-60'
+        >
           <TabsList aria-label='이 학교 기록'>
             <TabsTrigger value='past'>지난 낙찰값</TabsTrigger>
             <TabsTrigger value='bidders'>자주 넣는 업체</TabsTrigger>

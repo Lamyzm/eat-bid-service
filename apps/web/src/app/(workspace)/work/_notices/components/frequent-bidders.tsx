@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 import { useNoticeBusinesses } from '@/app/(workspace)/work/_hooks/use-businesses';
 import { useBidders } from '../hooks/use-school-record';
+import { UNKNOWN_SCHOOL } from '../utils/record-words';
 
 const SHOWN = 8;
 
@@ -25,8 +26,10 @@ export function FrequentBidders({ organizationId }: { readonly organizationId: s
       return (
         <>
           <h4>이 학교에 자주 넣는 업체</h4>
-          {state.value === null || state.value.bidders.length === 0 ? (
-            <p data-slot='card-note'>지난 1년 동안 이 학교에서 개찰한 공고가 없어요</p>
+          {state.value === null ? (
+            <p data-slot='card-note'>{UNKNOWN_SCHOOL}</p>
+          ) : state.value.bidders.length === 0 ? (
+            <p data-slot='card-note'>최근 1년 동안 이 학교에서 개찰한 공고가 없어요</p>
           ) : (
             <Bidders response={state.value} />
           )}
@@ -40,7 +43,7 @@ function Bidders({ response }: { readonly response: OrganizationBiddersV1Respons
   const mine = new Set(businesses.map(({ supplierPartyId }) => supplierPartyId));
   return (
     <>
-      <p data-slot='card-note'>지난 1년 {formatCount(response.meta.auctionCount)}</p>
+      <p data-slot='card-note'>최근 1년 {formatCount(response.meta.auctionCount)}</p>
       <Table density='kit' aria-label='이 학교에 자주 넣는 업체' data-slot='bidders'>
         <TableHeader>
           <TableRow>

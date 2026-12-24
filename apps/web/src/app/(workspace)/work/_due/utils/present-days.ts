@@ -1,18 +1,13 @@
 /** @module 책임: 마감일마다의 건수를 막대가 설 날짜의 목록으로 옮긴다. 공고가 없는 주말은 자리를 차지하지 않는다. */
-import type { OpenAuctionFacets } from '@eatbid/contracts/api/v1/auctions';
+import { MAX_FACET_CLOSING_DAYS, type OpenAuctionFacets } from '@eatbid/contracts/api/v1/auctions';
 
-import {
-  dayName,
-  daysFrom,
-  isWeekend,
-  shortDay,
-  weekdayName
-} from '@/app/(workspace)/work/_utils/day-text';
+import { dayName, shortDay, weekdayName } from '@/app/(workspace)/work/_utils/day-text';
+import { daysFrom, isWeekend } from './day-list';
 
 /** 접힌 칸에 서는 날의 수이고, 펼친 칸도 이보다 적게 서지 않는다. */
 export const FACE_DAYS = 6;
-/** 응답이 싣는 마감일의 상한이다. 이보다 먼 날은 오지 않는다. */
-const MAX_DAYS = 120;
+/** 응답이 싣는 마감 막대의 날 수와 같다. 이보다 먼 날은 막대로 세우지 않는다. */
+const MAX_DAYS = MAX_FACET_CLOSING_DAYS;
 
 export interface DueDay {
   readonly day: string;

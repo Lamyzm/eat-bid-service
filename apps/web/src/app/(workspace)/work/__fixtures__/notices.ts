@@ -5,7 +5,7 @@ import type {
 } from '@eatbid/contracts/api/v1/auctions';
 
 import type { OpenAuction } from '@/api/auctions';
-import type { NoticeSummary } from '../_hooks/use-notice-summary';
+import type { NoticeSummary } from '../_utils/notice-summary';
 import { areaOf, resolveAreas, type AreaBasis } from '../_utils/areas';
 import { NO_CONDITIONS, type NoticeSearch } from '../_utils/notice-search';
 

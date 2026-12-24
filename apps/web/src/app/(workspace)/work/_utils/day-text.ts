@@ -3,7 +3,6 @@ import {
   instantMilliseconds,
   kstDateDays,
   kstDateTextOf,
-  kstDateTextOfDays,
   kstTimeOf
 } from '@/shared/lib/instant-clock';
 
@@ -47,16 +46,4 @@ export function sinceText(instant: string, asOf: string): string {
   if (distance === 0) return timeText(instant);
   const name = distance === 1 ? '어제' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;
   return `${name} ${timeText(instant)}`;
-}
-
-/** 오늘부터 이어지는 날짜다. */
-export function daysFrom(today: string, count: number): readonly string[] {
-  const first = kstDateDays(today);
-  return Array.from({ length: count }, (_, index) => kstDateTextOfDays(first + index));
-}
-
-/** 토요일과 일요일인가다. */
-export function isWeekend(day: string): boolean {
-  const weekday = (kstDateDays(day) + 4) % 7;
-  return weekday === 0 || weekday === 6;
 }

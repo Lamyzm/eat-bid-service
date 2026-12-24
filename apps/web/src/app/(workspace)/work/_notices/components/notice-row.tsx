@@ -12,6 +12,8 @@ import { NoticeValue } from './value-cell';
 interface NoticeRowProps {
   readonly line: NoticeLine;
   readonly value: NoticeValueRead;
+  /** 이 줄에 `전국 값` 이름표를 단다. */
+  readonly marked: boolean;
   readonly selected: boolean;
   readonly onSelect: (id: string, opened: boolean, keyboard: boolean) => void;
 }
@@ -20,6 +22,7 @@ interface NoticeRowProps {
 export const NoticeRow = memo(function NoticeRow({
   line,
   value,
+  marked,
   selected,
   onSelect
 }: NoticeRowProps) {
@@ -37,16 +40,22 @@ export const NoticeRow = memo(function NoticeRow({
         >
           {line.school}
         </Button>
-        <span data-slot='notice-subject'>{line.subject}</span>
+        <span data-slot='notice-under'>
+          <span data-slot='notice-subject'>{line.subject}</span>
+          {/* 휴대폰에서는 기초금액 열을 접고 여기에 적는다. */}
+          <span data-slot='notice-base'>{line.baseAmount}</span>
+        </span>
       </TableHead>
       <TableCell data-column='area' className='text-left'>
-        {line.areas}
-        {line.change === null ? null : <Badge variant='caution'>{line.change}</Badge>}
+        <div>
+          <span>{line.areas}</span>
+          {line.change === null ? null : <Badge variant='caution'>{line.change}</Badge>}
+        </div>
       </TableCell>
       <TableCell data-column='floor'>{line.floorRate}</TableCell>
       <TableCell data-column='base'>{line.baseAmount}</TableCell>
       <TableCell data-column='value'>
-        <NoticeValue read={value} />
+        <NoticeValue read={value} marked={marked} />
       </TableCell>
     </TableRow>
   );

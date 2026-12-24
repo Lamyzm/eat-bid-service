@@ -4,7 +4,12 @@
 import { useQueryStates } from 'nuqs';
 import { useCallback, useMemo } from 'react';
 
-import { NO_CONDITIONS, noticeSearchParsers, type NoticeSearch } from '../_utils/notice-search';
+import {
+  NO_CONDITIONS,
+  noticeSearchParsers,
+  withoutLooseHour,
+  type NoticeSearch
+} from '../_utils/notice-search';
 
 export interface NoticeSearchState {
   readonly search: NoticeSearch;
@@ -27,5 +32,8 @@ export function useNoticeSearch(): NoticeSearchState {
     [setSearch]
   );
   const clear = useCallback(() => change(NO_CONDITIONS), [change]);
-  return useMemo(() => ({ search, change, clear }), [search, change, clear]);
+  return useMemo(
+    () => ({ search: withoutLooseHour(search), change, clear }),
+    [search, change, clear]
+  );
 }

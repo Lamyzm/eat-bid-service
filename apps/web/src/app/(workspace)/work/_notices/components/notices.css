@@ -42,6 +42,14 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* 건수가 줄면 생기는 단추다. 줄의 높이를 키우면 표가 내려간다. */
+    [data-slot='notices-every'] {
+      height: 2.25rem;
+      margin-block: -0.25rem;
+      padding-inline: 0.5rem;
+      color: var(--eb-brand-strong);
+      font-size: 0.875rem;
+    }
     > [data-slot='notices-search'] {
       position: relative;
       margin-left: auto;
@@ -74,11 +82,16 @@
     }
   }
 
+  /* 칩이 많아 줄이 옆으로 길어져도 오른쪽 끝에 남는다. */
+  [data-slot='notices-clear'] {
+    position: sticky;
+    right: 0;
+    margin-left: auto;
+    box-shadow: -0.75rem 0 0.75rem var(--eb-panel);
+  }
+
   /* ── 표 ── */
   [data-slot='notices-scroll'] {
-    [data-slot='table-container'] {
-      overflow: visible;
-    }
     table {
       width: 100%;
       table-layout: fixed;
@@ -88,7 +101,7 @@
       font-variant-numeric: tabular-nums;
     }
     [data-column='area'] {
-      width: 7.25rem;
+      width: 8.5rem;
       color: var(--eb-ink-2);
     }
     [data-column='floor'] {
@@ -106,13 +119,20 @@
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
-    td[data-column='area'] {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    [data-column='area'] > [data-slot='badge'] {
-      margin-left: 0.375rem;
+    /* 자리가 모자라면 지역 글만 줄고 `재공고`·`변경`은 줄지 않는다. */
+    [data-column='area'] > div {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      > span:first-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      > [data-slot='badge'] {
+        flex: none;
+      }
     }
   }
   [data-slot='notice-row'] {
@@ -127,12 +147,21 @@
       background-color: var(--eb-tile-teal-picked);
     }
   }
-  [data-slot='notice-subject'] {
-    display: block;
-    overflow: hidden;
+  [data-slot='notice-under'] {
+    display: flex;
+    gap: 0.5rem;
     color: var(--eb-ink-3);
     font-size: 0.8125rem;
     line-height: 1.125rem;
+  }
+  [data-slot='notice-base'] {
+    display: none;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-slot='notice-subject'] {
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -269,6 +298,25 @@
       line-height: 1.25rem;
     }
   }
+  [data-slot='card-values'][data-thin] > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    > span {
+      order: 1;
+    }
+    > small {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  [data-slot='card-names'] {
+    height: 1.75rem;
+    padding: 0;
+    color: var(--eb-ink-2);
+    font-size: 0.8125rem;
+  }
   [data-slot='card-without'] > li {
     display: flex;
     justify-content: space-between;
@@ -276,15 +324,6 @@
     color: var(--eb-ink-3);
     font-size: 0.8125rem;
     line-height: 1.375rem;
-  }
-  [data-slot='card-national'] {
-    margin-top: 0.25rem;
-    color: var(--eb-ink-3);
-    font-size: 0.8125rem;
-    line-height: 1.45;
-    > [data-slot='national-mark'] {
-      margin-left: 0;
-    }
   }
   [data-slot='card-absent'] {
     border-block: 1px solid var(--eb-line);
@@ -323,6 +362,10 @@
   [data-slot='card-records'] {
     margin-top: 0.75rem;
   }
+  /* 값이 몇 갈래인지는 답이 와야 안다. 값과 함께 드러내 읽던 기록이 아래로 밀리지 않게 한다. */
+  [data-slot='skeleton'] + [data-slot='card-records'] {
+    visibility: hidden;
+  }
   [data-slot='card-eat'] {
     width: 100%;
     flex: none;
@@ -331,9 +374,13 @@
   [data-slot='past-wins'] {
     position: relative;
     margin-top: 0.375rem;
-    padding-bottom: 1.25rem;
+    padding-bottom: 0.25rem;
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
+    /* `eatbid 90.127%`가 서는 자리다. */
+    &:has([data-slot='eatbid-lines']) {
+      padding-top: 1.125rem;
+    }
     li {
       display: grid;
       height: 1.6875rem;
@@ -347,6 +394,29 @@
     }
     li > span:first-child {
       color: var(--eb-ink-3);
+    }
+  }
+  [data-slot='win-legend'] {
+    float: right;
+    color: var(--eb-ink-3);
+    font-size: 0.75rem;
+    font-weight: 500;
+    > :is(i, b) {
+      display: inline-block;
+      vertical-align: middle;
+    }
+    > i {
+      width: 0.875rem;
+      height: 0.375rem;
+      border-radius: 9999px;
+      background-color: var(--eb-tile-amber-mark);
+    }
+    > b {
+      width: 0.5rem;
+      height: 0.5rem;
+      margin-left: 0.25rem;
+      border-radius: 9999px;
+      background-color: var(--eb-tile-won);
     }
   }
   [data-slot='win-track'] {
@@ -378,15 +448,15 @@
     pointer-events: none;
     > i {
       position: absolute;
-      top: 0;
-      bottom: 1.125rem;
+      top: 1.125rem;
+      bottom: 0;
       width: 2px;
       translate: -50% 0;
       background-color: var(--eb-eatbid);
     }
     > span {
       position: absolute;
-      bottom: 0;
+      top: 0;
       translate: -50% 0;
       color: var(--eb-eatbid);
       font-size: 0.75rem;
@@ -433,6 +503,8 @@
       flex: 1;
       overflow-y: auto;
       overscroll-behavior: contain;
+      /* 줄을 옮길 때 고른 줄이 붙박인 열 머리 뒤에 숨지 않게 한다. */
+      scroll-padding-top: 2.5rem;
       margin: 0.25rem -0.5rem 0;
       padding-inline: 0.5rem;
       thead {
@@ -468,6 +540,16 @@
     }
   }
   @media (1024px <= width <= 1240px) {
+    /* 한 줄에 다 서지 못한다. 칩이 있든 없든 찾기 칸을 늘 둘째 줄에 두어 표의 자리가 그대로다. */
+    [data-slot='notices-head'] {
+      flex-wrap: wrap;
+      > [data-slot='notices-search'] {
+        width: 100%;
+        > input {
+          width: 100%;
+        }
+      }
+    }
     [data-slot='notices-full'] {
       grid-template-columns: minmax(0, 1fr) 17.625rem;
     }
@@ -475,7 +557,7 @@
       display: none;
     }
     [data-slot='notices-scroll'] [data-column='area'] {
-      width: 6rem;
+      width: 8.25rem;
     }
   }
   /* 표가 가장 좁은 폭이다. 참가 제한은 고른 공고 카드에 있어 접고, 학교 이름에 자리를 준다. */
@@ -506,7 +588,7 @@
       padding: 0.5rem 0 0;
     }
     [data-slot='notices-scroll'] {
-      :is([data-column='floor'], [data-column='area']) {
+      :is([data-column='floor'], [data-column='area'], [data-column='base']) {
         display: none;
       }
       /* 열 폭은 머리 줄이 정한다. 줄을 지우지 않고 높이만 접는다. */
@@ -514,13 +596,13 @@
         visibility: collapse;
       }
       [data-column='time'] {
-        width: 3.5rem;
+        width: 3.25rem;
       }
-      [data-column='base'] {
-        width: 6.5rem;
+      [data-slot='notice-base'] {
+        display: block;
       }
       [data-column='value'] {
-        width: 7.5rem;
+        width: 9.25rem;
       }
     }
     [data-notice-sheet][data-slot] {
@@ -532,6 +614,14 @@
 }
 
 @layer utilities {
+  /* 표 부품의 가로 스크롤 상자를 푼다. 남겨 두면 열 머리가 그 상자에 붙어 스크롤을 따라오지 않는다. */
+  [data-slot='notices-scroll'] [data-slot='table-container'] {
+    overflow: visible;
+  }
+  [data-slot='card-records'] [data-slot='tabs-content']:focus-visible {
+    outline: 2px solid var(--eb-brand);
+    outline-offset: 2px;
+  }
   /* 두 기록이 함께 서는 창이다(`use-tall-window.ts`). 고를 것이 없어 탭 줄을 두지 않는다. */
   @media (width >= 1024px) and (height >= 900px) {
     [data-slot='card-records'] > [data-slot='tabs-list'] {

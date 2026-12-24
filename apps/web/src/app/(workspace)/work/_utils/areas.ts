@@ -1,6 +1,6 @@
 /**
  * @module 책임: 참가제한지역 코드를 화면의 지역으로 읽고, 고른 지역에 그 시도의 `전체` 제한을 함께 켠다. `김해시`를 고르면 `경남 전체` 제한 공고에도 넣을 수
- * 있어 함께 보인다. 함께 켠 것은 화면에 보이고 뺄 수 있다(PDR-0041).
+ * 있어 함께 보인다. 함께 켠 것은 화면에 보이고 뺄 수 있다(PDR-0042).
  */
 import type {
   OpenAuctionFacets,
@@ -97,7 +97,27 @@ export function resolveAreas(
 }
 
 /** 지역 하나를 켜거나 끈 뒤의 고름이다. 처음 고를 때는 지금 보이는 최근 지역에서 시작한다. */
-export function toggleArea(choice: AreaChoice, scope: AreaScope, area: Area): AreaChoice {
+export function toggleArea(
+  choice: AreaChoice,
+  scope: AreaScope,
+  area: Area,
+  basis: AreaBasis
+): AreaChoice {
+  const next = toggled(choice, scope, area);
+  // 고른 지역을 모두 뺐으면 전국으로 넓히지 않고 처음(최근 넣은 지역)으로 돌아간다. 뺀 것이 최근 넣은 지역이면 곧바로 되살아나므로 그때만 전국이다.
+  const back = next.chosen?.length === 0 && !basis.recent.some(({ id }) => id === area.id);
+  return tidy(back ? { ...next, chosen: null } : next, basis);
+}
+
+/** 켜진 지역이 없는 시도에서 뺀 `전체`는 지운다. 남겨 두면 그 시도를 다시 고를 때 말없이 빠진다. */
+function tidy({ chosen, without }: AreaChoice, basis: AreaBasis): AreaChoice {
+  const known = new Map([...basis.catalog, ...basis.recent].map((area) => [area.id, area]));
+  const picked = chosen ?? basis.recent.map(({ id }) => id);
+  const sidos = new Set(picked.map((id) => known.get(id)?.sidoCode));
+  return { chosen, without: without.filter((id) => sidos.has(known.get(id)?.sidoCode)) };
+}
+
+function toggled(choice: AreaChoice, scope: AreaScope, area: Area): AreaChoice {
   const picked = scope.picked.map(({ id }) => id);
   if (picked.includes(area.id))
     return {

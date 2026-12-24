@@ -9,10 +9,8 @@ import { Toggle } from '@/shared/ui/toggle';
 import { ReadFull, Refreshing } from '@/app/(workspace)/work/_components/read-face';
 import { ShowNotices } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
-import {
-  useNoticeSummary,
-  type NoticeSummary
-} from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import { dayName } from '@/app/(workspace)/work/_utils/day-text';
 import { dueDays } from '../utils/present-days';
 import { dueHours } from '../utils/present-hours';
@@ -25,7 +23,7 @@ export default function DueFull() {
       {(summary, refreshing) => (
         <div data-slot='due-full'>
           <div data-slot='due-head'>
-            <p>날짜를 누르면 그날 마감하는 공고만 남아요</p>
+            <p>날짜를 누르면 그날 마감되는 공고만 보여요</p>
             <ShowNotices />
           </div>
           <Refreshing active={refreshing}>
@@ -65,7 +63,7 @@ function DueBars({
           );
         })}
       </div>
-      <h3>{hoursOf} 시간별 마감</h3>
+      <h3>{hoursOf} 시간대별 마감</h3>
       <div data-slot='due-hours' role='group' aria-label={`${hoursOf} 마감 시각 고르기`}>
         {dueHours(closingHours).map(({ hour, count, ratio }) => {
           const picked = search.day === closingHours.day && search.hour === hour;

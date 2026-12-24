@@ -38,9 +38,9 @@
     }
   }
 
-  /* 칸이 좁은 창에서는 닷새만 세워 날짜끼리 닿지 않게 한다. */
+  /* 칸이 좁은 창에서는 나흘만 세워 날짜끼리 닿지 않게 한다. */
   @media (1024px <= width <= 1240px) {
-    [data-slot='due-strip'] > li:nth-child(n + 6) {
+    [data-slot='due-strip'] > li:nth-child(n + 5) {
       display: none;
     }
   }

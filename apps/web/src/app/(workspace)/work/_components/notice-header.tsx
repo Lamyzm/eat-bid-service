@@ -10,7 +10,7 @@ import { Button } from '@/shared/ui/button';
 
 import { useNoticeBusinesses } from '../_hooks/use-businesses';
 import { useIntakeMarks } from '../_hooks/use-intake-marks';
-import { useNoticeSummary } from '../_hooks/use-notice-summary';
+import { useNoticeFilter } from '../_hooks/use-notice-filter';
 import { usePickedBusinesses } from '../_hooks/use-picked-businesses';
 import { noticeLate } from '../_utils/intake-late';
 import { NoticeHeaderRow } from './notice-header-row';
@@ -29,7 +29,7 @@ export function NoticeHeader({ pass }: { readonly pass: ReactNode }) {
 
 /** 거르기 전의 전체 수다. 목록이 왜 이만큼인지를 아래 판의 수와 견줘 안다. */
 function Facts() {
-  const state = useNoticeSummary();
+  const state = useNoticeFilter();
   if (state.kind !== 'ready') return null;
   const { open } = state.value;
   return (
@@ -69,7 +69,7 @@ function Picker() {
   );
 }
 
-/** 한 줄이고, 휴대폰에서만 두 줄이다. 머리가 좁은 창(1024~1279)에서는 표지만 남고 반영 시각은 읽기 도구가 읽는다. */
+/** 한 줄이고, 휴대폰에서만 두 줄이다. 머리가 좁은 창(1024~1279)에서는 표지만 남고 마지막 수집 시각은 읽기 도구가 읽는다. */
 function LateMark({ reach }: { readonly reach: string | null }) {
   return (
     <p

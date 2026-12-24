@@ -14,8 +14,8 @@ export function NoticeBoard({
   pass,
   children
 }: {
-  /** 다른 칸을 열지 않은 동안 펼쳐져 있는 칸의 이름이다. */
-  readonly base: string;
+  /** 다른 칸을 열지 않은 동안 펼쳐져 있는 칸과, 그 밖에 펼칠 수 있는 칸의 이름이다. */
+  readonly base: { readonly id: string; readonly others: readonly string[] };
   readonly pass: ReactNode;
   readonly children: ReactNode;
 }) {

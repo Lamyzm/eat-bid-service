@@ -1,4 +1,4 @@
-/** @module 책임: 표 위의 칩 줄을 그린다. 왼쪽은 누르면 걸리는 거름과 그 건수, 뒤는 이미 고른 조건(누르면 빠진다)이다. */
+/** @module 책임: 표 위의 칩 줄을 그린다. 누르면 걸리는 거름과 그 건수, 그리고 이미 고른 조건(누르면 빠진다)이다. */
 'use client';
 
 import { groupDigits } from '@/shared/lib/number-format';
@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { Toggle } from '@/shared/ui/toggle';
 
-import type { NoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import type { NoticeSearch } from '@/app/(workspace)/work/_utils/notice-search';
 import { conditionChips, filterChips, includeChips, type FilterChip } from '../utils/present-chips';
 
@@ -44,9 +44,13 @@ export function IncludeChips({ summary, onChange }: ChipsProps) {
 }
 
 export function NoticeChips({ summary, onChange }: ChipsProps) {
+  const filters = filterChips(summary);
+  // 고른 조건은 `최근 넣은 지역` 바로 뒤에 둔다. 맨 뒤에 두면 좁은 창에서 줄 밖으로 밀려 무엇으로 걸렀는지 안 보인다.
+  const recent = filters.filter(({ key }) => key === 'recent');
+  const rest = filters.filter(({ key }) => key !== 'recent');
   return (
     <>
-      {filterChips(summary).map((chip) => (
+      {recent.map((chip) => (
         <CountChip key={chip.key} chip={chip} onChange={onChange} />
       ))}
       {conditionChips(summary).map(({ key, label, patch }) => (
@@ -60,6 +64,9 @@ export function NoticeChips({ summary, onChange }: ChipsProps) {
           {label}
           <Icons.close aria-hidden />
         </Button>
+      ))}
+      {rest.map((chip) => (
+        <CountChip key={chip.key} chip={chip} onChange={onChange} />
       ))}
     </>
   );

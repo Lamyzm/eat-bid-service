@@ -1,10 +1,12 @@
 /** @module 책임: 표 위의 두 가지 칩 — 누르면 걸리는 거름(건수와 함께)과 이미 고른 조건(누르면 빠진다) — 을 정한다. 건수는 모두 눌렀을 때의 목록 수다. */
-import type { NoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import { areaChange, itemChange } from '@/app/(workspace)/work/_utils/notice-change';
+import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import {
   areaFullName,
   areaShortName,
   toggleArea,
-  type Area
+  type Area,
+  type AreaChoice
 } from '@/app/(workspace)/work/_utils/areas';
 import { shortDay } from '@/app/(workspace)/work/_utils/day-text';
 import type { NoticeSearch } from '@/app/(workspace)/work/_utils/notice-search';
@@ -26,13 +28,22 @@ export interface ConditionChip {
   readonly patch: Patch;
 }
 
-const RECENT_NAMES_SHOWN = 2;
-
-/** `최근 넣은 창원시, 김해시 외 2`. */
+/** `최근 넣은 지역 창원시 외 2곳`. 이름을 둘 적으면 1366 창에서 뒤의 칩이 잘린다. 나머지 이름은 `참가 제한 지역` 칸에 있다. */
 export function recentLabel(areas: readonly Area[]): string {
-  const names = areas.slice(0, RECENT_NAMES_SHOWN).map(areaShortName).join(', ');
-  const rest = areas.length - RECENT_NAMES_SHOWN;
-  return `최근 넣은 ${names}${rest > 0 ? ` 외 ${rest}` : ''}`;
+  const names = areas.slice(0, 1).map(areaShortName).join();
+  const rest = areas.length - 1;
+  return `최근 넣은 지역 ${names}${rest > 0 ? ` 외 ${rest}곳` : ''}`;
+}
+
+/**
+ * 누르면 지역 모름을 뺀 목록이 되므로 그 수를 적는다. 서버는 지역 모름을 빼 달라고 하지 않은 요청에서는 그 공고까지 함께 센다(전국이거나 `참가제한지역 모름`을 켠
+ * 동안이 그때다).
+ */
+function recentCount(
+  { areaSetCount, eligibilityUnobserved }: NoticeSummary['facets'],
+  counted: boolean
+): number {
+  return Math.max(0, (areaSetCount ?? 0) - (counted ? eligibilityUnobserved : 0));
 }
 
 export function filterChips({
@@ -52,7 +63,7 @@ export function filterChips({
           {
             key: 'recent',
             label: recentLabel(basis.recent),
-            count: facets.areaSetCount ?? 0,
+            count: recentCount(facets, areas.ids.length === 0 || search.areaUnknown),
             on: recentOn,
             patch: { area: recentOn ? [] : null, without: [], areaUnknown: false }
           }
@@ -118,24 +129,44 @@ export function includeChips({
   ];
 }
 
-export function conditionChips({ filter, areas }: NoticeSummary): readonly ConditionChip[] {
-  const { search, today } = filter;
+/** 고른 지역이 둘 이상이면 한 칩으로 묶는다. 하나씩 세우면 1366 창에서 뒤의 조건이 줄 밖으로 밀린다. 하나씩 빼는 일은 `참가 제한 지역` 칸에서 한다. */
+function areaChips({ filter: { search }, areas, basis }: NoticeSummary): readonly ConditionChip[] {
   const choice = { chosen: search.area, without: search.without };
-  // 최근 넣은 지역은 앞의 칩 하나가 말한다. 그 때문에 함께 켜진 시도 전체만 따로 보이고 뺄 수 있다.
-  const shown = areas.kind === 'recent' ? areas.added : [...areas.picked, ...areas.added];
+  const chip = (
+    key: string,
+    [first, ...rest]: readonly Area[],
+    withoutAll: AreaChoice
+  ): readonly ConditionChip[] =>
+    first === undefined
+      ? []
+      : [
+          {
+            key,
+            label: `${areaFullName(first)}${rest.length > 0 ? ` 외 ${rest.length}곳` : ''}`,
+            patch: areaChange(
+              rest.length > 0 ? withoutAll : toggleArea(choice, areas, first, basis),
+              basis
+            )
+          }
+        ];
   return [
-    ...shown.map((area) => {
-      const next = toggleArea(choice, areas, area);
-      return {
-        key: `area-${area.id}`,
-        label: areaFullName(area),
-        patch: { area: next.chosen, without: next.without }
-      };
-    }),
+    // 최근 넣은 지역은 앞의 칩 하나가 말한다. 그 때문에 함께 켜진 시도 전체만 따로 보이고 뺄 수 있다.
+    ...(areas.kind === 'recent' ? [] : chip('areas', areas.picked, { chosen: null, without: [] })),
+    ...chip('sidos', areas.added, {
+      ...choice,
+      without: [...new Set([...choice.without, ...areas.added.map(({ id }) => id)])]
+    })
+  ];
+}
+
+export function conditionChips(summary: NoticeSummary): readonly ConditionChip[] {
+  const { search, today } = summary.filter;
+  return [
+    ...areaChips(summary),
     ...search.item.map((item) => ({
       key: `item-${item}`,
       label: item,
-      patch: { item: search.item.filter((other) => other !== item) }
+      patch: itemChange(search.item.filter((other) => other !== item))
     })),
     ...(search.day === null
       ? []

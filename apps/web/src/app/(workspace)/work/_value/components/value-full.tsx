@@ -20,12 +20,12 @@ export default function ValueFull() {
       {({ methods }, refreshing) => (
         <TileFull>
           <Refreshing active={refreshing}>
-            <TileSide description='지난 1년 내가 넣은 공고를 그 값으로 다시 계산한 낙찰 건수예요'>
+            <TileSide description='최근 1년 내가 넣은 공고에서 그 값이었다면 낙찰됐을 건수예요'>
               <MethodTable methods={methods} />
-              <p data-slot='value-note-88'>하한율 88% 공고는 아직 값이 없어요</p>
+              <p data-slot='value-note-88'>하한율 88% 공고는 아직 eatbid 값을 제공하지 않아요</p>
             </TileSide>
           </Refreshing>
-          <TileSheet title='달마다 낙찰한 건수'>
+          <TileSheet title='달마다 낙찰 건수'>
             <Refreshing active={refreshing}>
               <MonthTable methods={methods} />
             </Refreshing>
@@ -47,7 +47,7 @@ function MethodTable({ methods }: Methods) {
   return (
     <div data-slot='value-methods'>
       <Table
-        aria-label='방식별 지난 1년 낙찰'
+        aria-label='방식별 최근 1년 낙찰'
         className='border-separate border-spacing-0 tabular-nums'
       >
         <TableHeader>
@@ -55,8 +55,8 @@ function MethodTable({ methods }: Methods) {
             <TableHead scope='col' className={`${HEAD} text-left`}>
               값
             </TableHead>
-            <TableHead scope='col' className={HEAD}>
-              견준 공고
+            <TableHead scope='col' data-column='compared' className={HEAD}>
+              비교한 공고
             </TableHead>
             <TableHead scope='col' className={HEAD}>
               낙찰
@@ -79,8 +79,11 @@ function MethodTable({ methods }: Methods) {
               >
                 <strong>{name}</strong>
                 <small>{note}</small>
+                <small data-slot='method-compared'>비교한 공고 {compared}</small>
               </TableHead>
-              <TableCell className={CELL}>{compared}</TableCell>
+              <TableCell data-column='compared' className={CELL}>
+                {compared}
+              </TableCell>
               <TableCell className={`${CELL} text-section font-bold`}>{won}</TableCell>
               <TableCell className={`${CELL} rounded-r-cta whitespace-nowrap`}>{amount}</TableCell>
             </TableRow>
@@ -95,7 +98,7 @@ function MonthTable({ methods }: Methods) {
   const { columns, rows } = monthRows(methods);
   return (
     <div data-slot='value-months'>
-      <Table aria-label='달마다 낙찰한 건수' className='tabular-nums'>
+      <Table aria-label='달마다 낙찰 건수' className='tabular-nums'>
         <TableHeader>
           <TableRow className='hover:bg-transparent'>
             <TableHead scope='col' className='w-12 px-2'>

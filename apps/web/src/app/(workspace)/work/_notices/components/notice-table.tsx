@@ -11,8 +11,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 import type { NoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import type { NoticeValues } from '../hooks/use-notice-values';
-import { groupNotices } from '@/app/(workspace)/work/_utils/present-notices';
+import { groupNotices } from '../utils/group-notices';
+import { onlyNational } from '../utils/present-values';
 import { NoticeRow } from './notice-row';
+import { NationalMark } from './value-cell';
 
 const COLUMNS = [
   ['time', '마감'],
@@ -44,6 +46,17 @@ export function NoticeTable({
   const { notices, today, more } = list;
   const groups = useMemo(() => groupNotices(notices, today, countOn), [notices, today, countOn]);
 
+  const national = useMemo(
+    () =>
+      onlyNational(
+        notices.flatMap(({ auctionAttemptId }) => {
+          const read = values(auctionAttemptId);
+          return read.kind === 'row' ? [read.row] : [];
+        })
+      ),
+    [notices, values]
+  );
+
   function move(event: KeyboardEvent) {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step === 0) return;
@@ -68,6 +81,7 @@ export function NoticeTable({
                 className={LEFT.has(column) ? 'text-left' : undefined}
               >
                 {name}
+                {column === 'value' && national ? <NationalMark /> : null}
               </TableHead>
             ))}
           </TableRow>
@@ -75,8 +89,8 @@ export function NoticeTable({
         {groups.map(({ key, title, count, lines }) => (
           <TableBody key={key}>
             <TableRow variant='group'>
-              {/* 좁은 창에서 숨기는 두 열은 합치지 않는다. 합친 칸이 숨긴 열까지 세면 표가 빈 열을 만들어 다른 열이 좁아진다. */}
-              <TableHead scope='rowgroup' colSpan={COLUMNS.length - 2}>
+              {/* 좁은 창에서 숨기는 세 열은 합치지 않는다. 합친 칸이 숨긴 열까지 세면 표가 빈 열을 만들어 다른 열이 좁아진다. */}
+              <TableHead scope='rowgroup' colSpan={COLUMNS.length - 3}>
                 {title}
                 {count === null ? null : (
                   <span className='ml-2 font-normal text-ink-3'>{formatCount(count)}</span>
@@ -84,12 +98,14 @@ export function NoticeTable({
               </TableHead>
               <TableCell data-column='area' />
               <TableCell data-column='floor' />
+              <TableCell data-column='base' />
             </TableRow>
             {lines.map((line) => (
               <NoticeRow
                 key={line.id}
                 line={line}
                 value={values(line.id)}
+                marked={!national}
                 selected={line.id === selectedId}
                 onSelect={onSelect}
               />

@@ -13,6 +13,9 @@ const root = (scope: PrivateWorkspaceScope) =>
 
 export const myNoticeQueryKeys = {
   root,
+  /** 이 사업장들로 읽은 값 전체의 앞머리다. */
+  valuesOf: (scope: PrivateWorkspaceScope, businessIds: readonly string[]) =>
+    [...root(scope), 'values', [...businessIds].toSorted()] as const,
   values: (
     scope: PrivateWorkspaceScope,
     businessIds: readonly string[],

@@ -11,23 +11,14 @@ import { useMemo } from 'react';
 import { myNoticeQueries } from '@/api/account';
 import { noticeQueries } from '@/api/auctions';
 
-import { presentBasis, resolveAreas, type AreaBasis, type AreaScope } from '../_utils/areas';
-import { catalogInputOf, type NoticeFilter } from '../_utils/notice-input';
+import { presentBasis, resolveAreas } from '../_utils/areas';
+import { catalogInputOf } from '../_utils/notice-input';
+import type { NoticeFilterRead } from '../_utils/notice-summary';
 import type { ReadState } from '../_utils/read-state';
 import { useNoticeScope } from './use-notice-scope';
 import { useNoticeSearch } from './use-notice-search';
 import { usePickedBusinesses } from './use-picked-businesses';
 import { useToday } from './use-today';
-
-export interface NoticeFilterRead {
-  readonly filter: NoticeFilter;
-  readonly areas: AreaScope;
-  readonly basis: AreaBasis;
-  /** `최근 넣은` 칩이 켤 지역이다. 넣은 기록이 없으면 비어 있다. */
-  readonly recentIds: readonly string[];
-  /** 거름과 무관한 전체 수다. */
-  readonly open: { readonly total: number; readonly announcedToday: number };
-}
 
 export function useNoticeFilter(): ReadState<NoticeFilterRead> {
   const { scope } = useNoticeScope();

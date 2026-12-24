@@ -1,9 +1,9 @@
-/** @module 책임: 목록 줄을 표의 한 줄 글로 옮기고 마감일마다 묶는다. 관측하지 못한 칸은 `모름`이고, 품목이 적히지 않은 공고는 공고 제목을 보인다. */
+/** @module 책임: 목록 줄을 표의 한 줄 글로 옮긴다. 관측하지 못한 칸은 `모름`이고, 품목이 적히지 않은 공고는 공고 제목을 보인다. */
 import type { OpenAuction } from '@/api/auctions';
 import { groupDigits } from '@/shared/lib/number-format';
 
 import { areaFullName, areaOf } from '@/app/(workspace)/work/_utils/areas';
-import { dayName, kstDayOf, timeText } from '@/app/(workspace)/work/_utils/day-text';
+import { kstDayOf, timeText } from '@/app/(workspace)/work/_utils/day-text';
 
 export interface NoticeLine {
   readonly id: string;
@@ -15,13 +15,6 @@ export interface NoticeLine {
   readonly change: '재공고' | '변경' | null;
   readonly floorRate: string;
   readonly baseAmount: string;
-}
-
-export interface NoticeGroup {
-  readonly key: string;
-  readonly title: string;
-  readonly count: number | null;
-  readonly lines: readonly NoticeLine[];
 }
 
 export const UNKNOWN = '모름';
@@ -87,27 +80,4 @@ export function presentNotice(notice: OpenAuction): NoticeLine {
     floorRate: floorRateText(notice),
     baseAmount: wonDigits(notice) ?? UNKNOWN
   };
-}
-
-/**
- * 마감일마다 묶는다. 건수는 읽은 줄이 아니라 서버가 센 그날의 수다 — 100건씩 이어 읽어 줄 수는 스크롤에 따라 달라진다. 서버 수를 모르면(날짜 막대는 62일까지만
- * 온다) 적지 않는다.
- */
-export function groupNotices(
-  notices: readonly OpenAuction[],
-  today: string,
-  countOn: (day: string) => number | null
-): readonly NoticeGroup[] {
-  const groups = new Map<string, NoticeLine[]>();
-  for (const notice of notices) {
-    const line = presentNotice(notice);
-    const key = line.day ?? '';
-    groups.set(key, [...(groups.get(key) ?? []), line]);
-  }
-  return [...groups].map(([day, lines]) => ({
-    key: day,
-    title: day === '' ? '마감 시각 모름' : `${dayName(day, today)} 마감`,
-    count: day === '' ? null : countOn(day),
-    lines
-  }));
 }

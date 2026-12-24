@@ -30,7 +30,7 @@ export function NoticeSearchBox({
     >
       <Input
         type='search'
-        className='h-10.5 w-full min-w-0 lg:w-44'
+        className='h-10.5 w-full min-w-0 xl:w-44'
         aria-label='학교·지역 이름으로 찾기'
         placeholder='학교·지역 이름'
         maxLength={MAX_SEARCH_LENGTH}
@@ -40,6 +40,7 @@ export function NoticeSearchBox({
         }
         onCompositionEnd={(event) => write(event.currentTarget.value, false)}
       />
+      {/* 고르면 적은 글이 지워지고 거름이 걸리는 단추다. 칸을 채우는 값이 아니라서 combobox의 후보로 두지 않는다. */}
       {open && picks.length > 0 ? (
         <ul aria-label='지역·품목으로 보기'>
           {picks.map((pick) => (

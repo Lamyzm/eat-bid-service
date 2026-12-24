@@ -26,14 +26,23 @@ export type ValueCell =
       readonly percent: string;
       readonly amount: string;
       readonly national: boolean;
+      /** 값을 아직 계산하지 않은 사업장 수다. 나머지 사업장의 값만 보이는 것을 말없이 넘기지 않는다. */
+      readonly waiting: number;
     }
-  | { readonly kind: 'range'; readonly low: string; readonly high: string }
+  | {
+      readonly kind: 'range';
+      readonly low: string;
+      readonly high: string;
+      readonly waiting: number;
+    }
   | { readonly kind: 'absent'; readonly reason: AbsentReason };
 
 export interface ValueGroup {
   readonly percent: string;
   readonly amount: string;
   readonly national: boolean;
+  /** 값·금액·출처가 같은 묶음의 열쇠다. */
+  readonly key: string;
   /** 같은 값을 받은 사업장 이름이다. 사업장 없는 계정은 비어 있다. */
   readonly businesses: readonly string[];
 }
@@ -45,7 +54,11 @@ export type CardValues =
       /** 사업장이 여럿인데 모두 같은 값이다. */
       readonly sameFor: number | null;
       /** 값을 받지 못한 사업장이다. 말없이 빠지지 않는다. */
-      readonly without: readonly { readonly name: string; readonly reason: AbsentReason }[];
+      readonly without: readonly {
+        readonly businessId: string;
+        readonly name: string;
+        readonly reason: AbsentReason;
+      }[];
     }
   | { readonly kind: 'absent'; readonly reason: AbsentReason };
 
@@ -96,13 +109,22 @@ export function presentValueCell(row: NoticeValueRowWire): ValueCell {
   const [low] = values;
   const high = values.at(-1);
   if (low === undefined || high === undefined) return { kind: 'absent', reason: absentReason(row) };
-  if (low.percent !== high.percent) return { kind: 'range', low: low.percent, high: high.percent };
+  const waiting = row.businesses.filter(({ cell }) => cell.state === 'not-computed').length;
+  if (low.percent !== high.percent)
+    return { kind: 'range', low: low.percent, high: high.percent, waiting };
   return {
     kind: 'value',
     percent: low.percent,
     amount: low.amount,
-    national: values.every(({ national }) => national)
+    national: values.every(({ national }) => national),
+    waiting
   };
+}
+
+/** 읽은 공고의 값이 모두 전국 값이다. 이름표를 줄마다 되풀이하지 않고 열 머리에 한 번만 둔다. */
+export function onlyNational(rows: readonly NoticeValueRowWire[]): boolean {
+  const values = rows.flatMap(valuesOf);
+  return values.length > 0 && values.every(({ national }) => national);
 }
 
 export function presentCardValues(
@@ -119,11 +141,12 @@ export function presentCardValues(
     groups.set(key, group);
   }
   const without = row.businesses.flatMap(({ businessId, cell }) =>
-    cell.state === 'value' ? [] : [{ name: nameOf(businessId), reason: cell.state }]
+    cell.state === 'value' ? [] : [{ businessId, name: nameOf(businessId), reason: cell.state }]
   );
   return {
     kind: 'values',
-    groups: [...groups.values()].map(({ value, names }) => ({
+    groups: [...groups].map(([key, { value, names }]) => ({
+      key,
       percent: value.percent,
       amount: value.amount,
       national: value.national,

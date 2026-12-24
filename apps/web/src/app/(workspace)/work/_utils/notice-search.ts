@@ -2,7 +2,11 @@
  * @module 책임: 넣을 공고 주소가 갖는 화면 상태(고른 사업장과 거름)의 이름과 읽는 법을 소유한다. 열린 칸(`open`)은 펼침판 부품이 스스로 읽고 쓴다. 손으로 고친
  * 주소의 틀린 값은 그 조건만 버린다 — 서버에 보내면 400이라 화면 전체가 실패가 된다.
  */
-import { AUCTION_ITEM_ATOMS, type AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
+import {
+  AUCTION_ITEM_ATOMS,
+  openAuctionListQuerySchema,
+  type AuctionItemAtom
+} from '@eatbid/contracts/api/v1/auctions';
 import {
   createParser,
   parseAsArrayOf,
@@ -15,15 +19,14 @@ import { BUSINESS_IDS_SEARCH_KEY, businessIdsParser } from '@/shared/lib/busines
 
 /** 최근 넣은 지역을 끄고 전국을 보는 고름이다. 주소에 아무것도 없는 처음 상태와 다르다. */
 const NATIONWIDE = 'all';
-const MAX_AREAS = 200;
-const ID = /^[1-9]\d{0,18}$/;
 const DAY = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 /** 찾기 글의 상한이다(목록 계약과 같다). */
 export const MAX_SEARCH_LENGTH = 64;
 
 function idsOf(text: string): readonly string[] | null {
   const ids = [...new Set(text.split(','))];
-  return ids.length <= MAX_AREAS && ids.every((id) => ID.test(id)) ? ids : null;
+  // 번호의 범위와 개수는 목록 계약이 정한 그대로다. 넘치면 서버가 400을 낸다.
+  return openAuctionListQuerySchema.shape.eligibilityArea.safeParse(ids).success ? ids : null;
 }
 
 const same = (left: readonly string[], right: readonly string[]) =>
@@ -106,6 +109,14 @@ export const NO_CONDITIONS: NoticeSearch = {
   rebid: false,
   floor: null
 };
+
+/** 처음부터 켜진 최근 넣은 지역까지 모두 푼 전국 목록이다. */
+export const EVERY_NOTICE: NoticeSearch = { ...NO_CONDITIONS, area: [] };
+
+/** 날 없이 시각만 적힌 주소에서는 시각을 버린다. 어느 날의 시각인지 모른다. */
+export function withoutLooseHour(search: NoticeSearch): NoticeSearch {
+  return search.day === null && search.hour !== null ? { ...search, hour: null } : search;
+}
 
 export function hasConditions(search: NoticeSearch): boolean {
   return (

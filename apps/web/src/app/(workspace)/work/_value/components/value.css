@@ -29,6 +29,18 @@
       font-variant-numeric: tabular-nums;
     }
   }
+  [data-slot='value-basis'] {
+    margin-bottom: auto;
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+  }
+  @variant max-lg {
+    [data-slot='value-basis'] {
+      display: none;
+    }
+  }
   [data-slot='value-empty'] {
     margin-top: auto;
     color: var(--tile-sub);
@@ -40,7 +52,7 @@
 
   /* ── 펼친 칸 ── */
   [data-slot='value-methods'] {
-    margin-top: auto;
+    margin-top: 1rem;
     strong,
     small {
       display: block;
@@ -59,6 +71,21 @@
     }
     [data-shown] small {
       color: inherit;
+    }
+    [data-slot='method-compared'] {
+      display: none;
+    }
+  }
+  /* 좁은 판에서는 방식 설명을 접고 비교한 공고 수를 이름 아래로 옮긴다. 옆으로 밀어야 보이는 열을 만들지 않는다. */
+  @media (width <= 1240px) {
+    [data-slot='value-methods'] {
+      [data-column='compared'],
+      small {
+        display: none;
+      }
+      [data-slot='method-compared'] {
+        display: block;
+      }
     }
   }
   [data-slot='value-note-88'] {

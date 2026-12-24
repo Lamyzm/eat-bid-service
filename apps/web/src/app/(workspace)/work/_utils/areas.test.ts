@@ -47,7 +47,7 @@ describe('고른 지역 정하기(resolveAreas)', () => {
 });
 
 const press = (choice: Parameters<typeof toggleArea>[0], area: keyof typeof AREAS) =>
-  toggleArea(choice, resolveAreas(choice, BASIS), areaOf(AREAS[area]));
+  toggleArea(choice, resolveAreas(choice, BASIS), areaOf(AREAS[area]), BASIS);
 
 describe('지역 켜고 끄기(toggleArea)', () => {
   test('처음 고를 때는 최근 넣은 지역에 더한다', () => {
@@ -65,8 +65,18 @@ describe('지역 켜고 끄기(toggleArea)', () => {
     expect(resolveAreas(press(picked, 'gyeongnam'), BASIS).ids).toEqual(['101']);
   });
 
-  test('마지막 지역을 끄면 전국이다', () => {
+  test('고른 지역을 모두 끄면 최근 넣은 지역으로 돌아간다', () => {
+    const off = press({ chosen: ['200'], without: [] }, 'busan');
+    expect(resolveAreas(off, BASIS).kind).toBe('recent');
+  });
+
+  test('최근 넣은 지역까지 끄면 전국이다', () => {
     const off = press({ chosen: ['101'], without: [] }, 'gimhae');
     expect(resolveAreas(off, BASIS).kind).toBe('nationwide');
+  });
+
+  test('그 시도의 지역을 모두 끄면 뺐던 시도 전체도 잊는다', () => {
+    const choice = { chosen: ['101', '201'], without: ['200'] };
+    expect(press(choice, 'gangseo')).toEqual({ chosen: ['101'], without: [] });
   });
 });

@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
-import type { NoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import { countOnDay, faceDays } from '../utils/present-days';
 import '@/app/(workspace)/work/_components/short-tile.css';
 import './due.css';

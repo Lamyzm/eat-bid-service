@@ -12,11 +12,10 @@ import { Toggle } from '@/shared/ui/toggle';
 import { ReadFull, Refreshing } from '@/app/(workspace)/work/_components/read-face';
 import { SheetFoot } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
-import {
-  useNoticeSummary,
-  type NoticeSummary
-} from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import { toggleArea, type Area } from '@/app/(workspace)/work/_utils/areas';
+import { areaChange } from '@/app/(workspace)/work/_utils/notice-change';
 import {
   areaButtons,
   firstSido,
@@ -45,16 +44,17 @@ function AreaPicker({
 }) {
   const { change } = useNoticeSearch();
   const [look, setLook] = useState(() => firstSido(summary));
-  const { areas, filter } = summary;
+  const { areas, basis, filter } = summary;
   const sidos = sidoViews(summary);
   const recent = recentButtons(summary);
   const toggle = (area: Area) => {
     const next = toggleArea(
       { chosen: filter.search.area, without: filter.search.without },
       areas,
-      area
+      area,
+      basis
     );
-    change({ area: next.chosen, without: next.without });
+    change(areaChange(next, basis));
   };
   return (
     <TileFull>
@@ -76,7 +76,7 @@ function AreaPicker({
           {recent.length === 0 ? null : (
             <section data-slot='area-recent'>
               <h4>최근 넣은 지역</h4>
-              <p>석 달 동안 넣은 공고가 많은 순서예요</p>
+              <p>최근 석 달 동안 많이 넣은 지역 순이에요</p>
               <AreaButtons label='최근 넣은 지역 고르기' buttons={recent} onToggle={toggle} />
             </section>
           )}

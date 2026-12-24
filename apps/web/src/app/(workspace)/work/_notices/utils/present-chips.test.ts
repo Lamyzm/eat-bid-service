@@ -10,7 +10,7 @@ describe('거름 칩(present-chips)', () => {
   test('칩의 수는 서버가 센 그대로이고 처음에는 최근 넣은 지역만 켜져 있다', () => {
     const chips = filterChips(summaryOf());
     expect(chips.map(({ label, count, on }) => [label, count, on])).toEqual([
-      ['최근 넣은 김해시', 24, true],
+      ['최근 넣은 지역 김해시', 24, true],
       ['오늘 올라온', 7, false],
       ['재공고', 4, false],
       ['하한율 90%', 30, false],
@@ -48,9 +48,29 @@ describe('거름 칩(present-chips)', () => {
     expect(includeChips(summaryOf({ area: [] }))).toEqual([]);
   });
 
+  test('지역 모름까지 센 응답에서는 최근 넣은 지역의 수에서 그 수를 뺀다', () => {
+    expect(byKey(summaryOf({ area: [] })).recent?.count).toBe(19);
+    expect(byKey(summaryOf({ areaUnknown: true })).recent?.count).toBe(19);
+    expect(byKey().recent?.count).toBe(24);
+  });
+
+  test('고른 지역이 둘 이상이면 한 칩으로 묶고, 빼면 최근 넣은 지역으로 돌아간다', () => {
+    const picked = summaryOf({ area: ['102', '200'], areaUnknown: true });
+    expect(conditionChips(picked)[0]).toEqual({
+      key: 'areas',
+      label: '경남 창원시 외 1곳',
+      patch: { area: null, without: [] }
+    });
+  });
+
+  test('마지막 품목을 빼면 품목 미표시도 함께 끈다', () => {
+    const [chip] = conditionChips(summaryOf({ area: [], item: ['육류'], itemUnknown: true }));
+    expect(chip?.patch).toEqual({ item: [], itemUnknown: false });
+  });
+
   test('함께 켜진 시도 전체를 조건으로 보이고 누르면 빠진다', () => {
     expect(conditionChips(summaryOf())).toEqual([
-      { key: 'area-100', label: '경남 전체', patch: { area: null, without: ['100'] } }
+      { key: 'sidos', label: '경남 전체', patch: { area: null, without: ['100'] } }
     ]);
   });
 
