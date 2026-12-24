@@ -14,7 +14,8 @@ import { itemFilterOf } from "../../../shared/item-filter/presentation/http/anal
 /** 겹쳐 찍을 기관은 시간축만 쓰는 표시 축이라 조건에서 뺀다. 나머지 조회는 이 조건에 자기 몫(집단·축·요약)만 더한다. */
 type AnalysisConditionInput = Omit<FindAnalysisTimeSeriesInput, "overlayOrganizationIds">;
 
-type AnalysisConditionQuery = Omit<AnalysisTimeSeriesQuery, "overlayOrganizationIds">;
+/** `include`의 낱말은 조회마다 다르다(분포에는 `summary`가 있다). 조건이 읽는 낱말은 `item-reading` 하나라 나머지는 문자열로 받아 둔다. */
+type AnalysisConditionQuery = Omit<AnalysisTimeSeriesQuery, "overlayOrganizationIds" | "include"> & { readonly include?: readonly string[] };
 
 /**
  * 계약의 `.check()`가 이미 모집단과 지역 축의 짝을 강제했지만 타입은 그 사실을 모른다. 여기서 판별

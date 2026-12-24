@@ -19,6 +19,7 @@ export * from "./values/code-reference";
 export * from "./values/contact-channel";
 export * from "./values/coordinate";
 export * from "./values/eligibility-area";
+export * from "./values/item-reading";
 export * from "./values/region-code";
 export {
   collectedResultsSchema,
