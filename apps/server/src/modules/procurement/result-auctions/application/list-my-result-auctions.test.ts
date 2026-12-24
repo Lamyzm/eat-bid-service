@@ -103,7 +103,7 @@ function harness() {
   const labelReads: string[] = [];
   const replayReads: string[] = [];
   const ledger: AuctionLedgerReader = {
-    roundSummaryBasis: async () => ({ buildId: 601n, collected: null }),
+    roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }),
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,

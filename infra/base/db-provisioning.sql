@@ -48,7 +48,7 @@ begin
   -- 소유한 스키마에서는 이 grant가 있어야 migration이 표를 더할 수 있다.
   execute 'grant usage, create on schema ingest, core, app, mart, monitoring, drizzle to eatbid_migrator';
 
-  -- API 역할: core·mart는 읽기, app만 쓰기, drizzle은 저널 한 장만, ingest·monitoring은 수집 관제 네 표 읽기만.
+  -- API 역할: core·mart는 읽기, app만 쓰기, drizzle은 저널 한 장만, ingest·monitoring은 여섯 표 읽기만.
   execute 'grant usage on schema core, mart, app, drizzle to eatbid_api';
   execute 'revoke create on schema core, mart, app, drizzle, public from eatbid_api';
   execute 'revoke all on schema ingest from eatbid_api';

@@ -14,8 +14,9 @@ import { myWinnerRankingV1ResponseSchema } from "./winner-ranking.response";
 /**
  * 응답에 덧붙일 칸이다. 한 값도 배열로 편다.
  * - `cumulative` 달마다 누적 순위와 선 그림 수(홈 `낙찰 1위 업체` 펼침). 누적 셈이 달마다 순위를 다시 매기므로 묻는 요청에만 한다.
+ * - `collected` 회차 요약 숫자가 담은 결과 수집의 범위(`basis.collected`, ADR 0139).
  */
-export const MY_WINNER_RANKING_INCLUDES = ["cumulative"] as const;
+export const MY_WINNER_RANKING_INCLUDES = ["cumulative", "collected"] as const;
 export const myWinnerRankingIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_WINNER_RANKING_INCLUDES)).min(1).max(MY_WINNER_RANKING_INCLUDES.length),

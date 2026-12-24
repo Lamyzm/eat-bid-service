@@ -25,8 +25,10 @@ export const RESULT_COLLECTION_MODES = ["poll-results", "poll-open", "daily-reco
  * 빠질 수 있어 이만큼 앞의 발행부터 본다. 이미 build에 든 공고를 core에서 읽어도 같은 규칙으로 계산해 같은 값이 나온다.
  */
 const READ_MARGIN = Temporal.Duration.from({ minutes: 10 });
-/** 회차가 끝나고 발행을 마치기까지의 상한이다. 색인 `ingest_run_mode_status_ended_idx`로 볼 범위를 좁히는 데만 쓴다. */
+/** 발행을 시작한 때(`run.ended_at`)부터 마치기까지의 상한이다. 색인 `ingest_run_mode_status_ended_idx`로 볼 범위를 좁히는 데만 쓴다. */
 const PUBLISH_LIMIT = Temporal.Duration.from({ hours: 24 });
+/** 마지막 발행을 찾을 때 모드마다 거슬러 볼 회차 수다. 같은 모드를 손으로 한 번 더 띄우면 먼저 시작한 발행이 나중에 끝날 수 있어 하나만 보지 않는다. */
+const LATEST_RUNS_PER_MODE = sql.raw("3");
 
 interface RoundSummaryDatabase {
   execute(query: SQL): PromiseLike<unknown>;
@@ -35,8 +37,8 @@ interface RoundSummaryDatabase {
 type SourceRow = Readonly<{
   build_id: string;
   translate_region_to: string | null;
-  publication_count: number | string;
-  published_through: string | null;
+  publications_after_build: number | string;
+  results_through: string | null;
   attempt_ids: string | null;
   result_published_at: string | null;
 }>;
@@ -44,11 +46,36 @@ type SourceRow = Readonly<{
 const modes = sql.join(RESULT_COLLECTION_MODES.map((mode) => sql`${mode}`), sql`, `);
 
 /**
+ * 발행이 끝난 시각이다. `ingest.run.ended_at`과 `activated_at`은 반영을 시작할 때 정한 시각이라, 묶음을 마지막으로 커밋한 `projection_progressed_at`과
+ * 견줘 늦은 쪽을 쓴다. 모드가 다른 발행은 겹쳐 돌 수 있어 시작한 순서와 끝난 순서가 다르다.
+ *
+ * 밀리초에서 자르는 까닭은 API와 `확인함` 기준 시각이 밀리초라서다. 마이크로초를 남기면 확인한 결과가 기준보다 늦은 것으로 다시 걸린다. mart 빌더의
+ * `result_visible_at`도 같은 식으로 자른다.
+ */
+export function publicationFinishedAt(publication: SQL): SQL {
+  return sql`date_trunc('milliseconds', greatest(${publication}.activated_at, ${publication}.projection_progressed_at))`;
+}
+
+/**
+ * 정기 수집 가운데 마지막 발행이 끝난 시각을 내는 부분질의다. 응답이 싣는 `resultsThrough`와 수집 표지의 `resultsThrough`가 이 식 하나를 쓴다 — 화면이 둘을
+ * 견줘 다시 읽을지 정하므로 식이 둘이면 같은 순간에도 어긋난다.
+ */
+export function resultsThrough(): SQL {
+  return sql`(
+    select max(${publicationFinishedAt(sql`publication`)})
+      from unnest(array[${modes}]::text[]) result_mode(mode)
+      cross join lateral (
+        select run.run_id from ingest.run run
+         where run.mode = result_mode.mode and run.status = 'published'
+         order by run.ended_at desc nulls last limit ${LATEST_RUNS_PER_MODE}
+      ) latest
+      join ingest.publication publication on publication.run_id = latest.run_id and publication.status = 'published'
+  )`;
+}
+
+/**
  * 발행 하나에서 구성원, 구성원 하나에서 개정본으로 색인을 따라간다. `offset 0`은 planner가 이 순서를 바꾸지 못하게 한다. 발행 수를 크게 잡으면
  * 개정본 표 전체(운영 수백만 행)를 읽는 hash join을 고른다.
- *
- * 시각을 밀리초에서 자르는 까닭은 API와 `확인함` 기준 시각이 밀리초라서다. 마이크로초를 남기면 확인한 결과가 기준보다 늦은 것으로 다시 걸린다.
- * mart 빌더의 `result_visible_at`도 같은 식으로 자른다.
  */
 export function roundSummarySourceQuery(): SQL {
   return sql`
@@ -58,13 +85,13 @@ export function roundSummarySourceQuery(): SQL {
        where build.mart_name = ${ROUND_SUMMARY_MART} and build.status = 'active'
     ),
     published as materialized (
-      select publication.publication_id, date_trunc('milliseconds', finished.finished_at) as published_at
+      select publication.publication_id, finished.finished_at as published_at
         from active
         join ingest.run run on run.mode in (${modes}) and run.status = 'published'
          and run.ended_at >= active.read_at - ${PUBLISH_LIMIT.toString()}::interval
         join ingest.publication publication on publication.run_id = run.run_id and publication.status = 'published'
         cross join lateral (
-          select greatest(publication.activated_at, publication.projection_progressed_at) as finished_at
+          select ${publicationFinishedAt(sql`publication`)} as finished_at
         ) finished
        where finished.finished_at >= active.read_at - ${READ_MARGIN.toString()}::interval
     ),
@@ -89,8 +116,8 @@ export function roundSummarySourceQuery(): SQL {
              select 1 from core.code_release release join core.code_scheme scheme on scheme.code_scheme_id = release.code_scheme_id
               where scheme.namespace = active.region_scheme
            ) then active.region_scheme end as translate_region_to,
-           (select count(*)::int from published) as publication_count,
-           (select to_char(max(published.published_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from published) as published_through,
+           (select count(*)::int from published) as publications_after_build,
+           to_char(${resultsThrough()} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as results_through,
            (select array_agg(round.auction_attempt_id order by round.auction_attempt_id)::text from round) as attempt_ids,
            (select array_agg(round.result_published_at order by round.auction_attempt_id)::text from round) as result_published_at
       from active`;
@@ -104,14 +131,12 @@ export async function readRoundSummarySource(database: RoundSummaryDatabase): Pr
   return {
     buildId: BigInt(row.build_id),
     translateRegionTo: row.translate_region_to,
-    collected: row.published_through === null
+    publicationsAfterBuild: Number(row.publications_after_build),
+    resultsThrough: row.results_through === null ? null : Temporal.Instant.from(row.results_through),
+    // 발행은 끝났는데 실은 공고가 없는 회차뿐이면 함께 읽을 것이 없다.
+    collected: row.attempt_ids === null || row.result_published_at === null
       ? null
-      : {
-        publicationCount: Number(row.publication_count),
-        publishedThrough: Temporal.Instant.from(row.published_through),
-        auctionAttemptIds: row.attempt_ids ?? "{}",
-        resultPublishedAt: row.result_published_at ?? "{}",
-      },
+      : { auctionAttemptIds: row.attempt_ids, resultPublishedAt: row.result_published_at },
   };
 }
 

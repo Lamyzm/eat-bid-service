@@ -39,16 +39,16 @@ describe("getIntakeRegionCounts operation 계약(#1182)", () => {
     expect(operation.querySchema.parse(undefined)).toEqual({});
   });
 
-  test("build 뒤에 읽은 수집의 범위는 include=collected로 물은 요청에만 싣고 모르는 덧붙임 값은 받지 않는다(#1344)", () => {
+  test("담은 결과 수집의 범위는 include=collected로 물은 요청에만 싣고 모르는 덧붙임 값은 받지 않는다(#1344)", () => {
     expect(intakeRegionsQuerySchema.parse({ include: "collected" })).toEqual({ include: ["collected"] });
     expect(intakeRegionsQuerySchema.safeParse({ include: "lineage" }).success).toBe(false);
-    const collected = { publicationCount: 3, publishedThrough: "2026-12-14T00:55:12.345Z" };
+    const collected = { resultsThrough: "2026-12-14T00:55:12.345Z", publicationsAfterBuild: 3 };
     const withCollected = { ...response, meta: { ...response.meta, collected } };
     expect(intakeRegionsV1ResponseSchema.parse(withCollected).meta.collected).toEqual(collected);
     expect(intakeRegionsV1ResponseSchema.parse({ ...response, meta: { ...response.meta, collected: null } }).meta.collected).toBeNull();
-    // 뒤에 끝난 수집이 없으면 0회가 아니라 null이다.
-    const none = { ...response, meta: { ...response.meta, collected: { ...collected, publicationCount: 0 } } };
-    expect(intakeRegionsV1ResponseSchema.safeParse(none).success).toBe(false);
+    // build만 읽은 응답도 담은 시각을 말하고, 끝난 발행이 하나도 없으면 시각만 null이다.
+    const none = { resultsThrough: null, publicationsAfterBuild: 0 };
+    expect(intakeRegionsV1ResponseSchema.parse({ ...response, meta: { ...response.meta, collected: none } }).meta.collected).toEqual(none);
   });
 
   test("시도마다 0건인 시군구까지 싣고, 번역하지 못한 지역은 따로 남긴다", () => {

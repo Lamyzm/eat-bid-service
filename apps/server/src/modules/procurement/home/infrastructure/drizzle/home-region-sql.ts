@@ -29,10 +29,10 @@ export function homeTopSidoQuery(
     select summary.region_sido_code_value_id as sido_id, count(*)::integer as auction_count,
            (sum(count(*)) over ())::integer as counted_auctions
       from mine
-      cross join ${rounds.at(sql`mine.auction_attempt_id`, sql`
-        picked.auction_revision_id = mine.auction_revision_id
-        and picked.opened_at = mine.opened_at
-        and picked.quarantine_reason is null`)} summary
+      cross join ${rounds.at(sql`mine.auction_attempt_id`, (round) => sql`
+        ${round}.auction_revision_id = mine.auction_revision_id
+        and ${round}.opened_at = mine.opened_at
+        and ${round}.quarantine_reason is null`)} summary
      where summary.region_sido_code_value_id is not null
      group by summary.region_sido_code_value_id
      order by count(*) desc, summary.region_sido_code_value_id

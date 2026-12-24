@@ -6,12 +6,13 @@
 import { sql, type SQL } from "drizzle-orm";
 import { martCoverageSchema, type MartCoverage } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
+import { ROUND_SUMMARY_MART } from "../../../../platform/database/round-summary/round-summary-source";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { bigintValue } from "./postgres-row-values";
 
 /** 결정 화면의 회차 요약 mart 이름이다. 이 이름으로 활성 build를 고르는 조회가 둘 이상이다. */
-export const ORG_ROUND_SUMMARY = "org_round_summary";
+export const ORG_ROUND_SUMMARY = ROUND_SUMMARY_MART;
 
 // `mart.build`의 partial unique index가 mart마다 활성 build를 하나로 강제하므로 이 하위 질의는
 // 행을 하나 또는 0개만 돌려준다. 아직 빌드된 적이 없으면 null이고, 그때 목록은 비어야 한다.

@@ -63,7 +63,7 @@ export class MyWinnerRankingController {
         },
         includeCumulative: query.include?.includes("cumulative") ?? false,
         winnerId: query.winnerId === undefined ? null : BigInt(query.winnerId),
-      })));
+      })), { collected: query.include?.includes("collected") === true });
     } catch (error) {
       throw httpFailure(error);
     }

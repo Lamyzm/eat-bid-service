@@ -101,7 +101,8 @@ export const orgRoundSummary = martSchema.table(
      * 된다. 재처리와 백필이 실은 명단은 서버가 build까지 보이지 않아 이 build의 활성화 시각을 받는다. 앞 활성 build에서 이미
      * 명단이 있던 회차는 그 값을 잇는다. 결과 화면의 `방금 들어옴`과 오늘 수집의 결과 칸이 읽는다.
      *
-     * null은 명단이 없거나 "모른다"다. 앞 활성 build가 없던 첫 build와 이 열이 생기기 전부터 명단이 있던 회차가 그렇다.
+     * null은 명단이 없거나 "모른다"다. 앞 활성 build가 없던 첫 build, 이 열이 생기기 전부터 명단이 있던 회차, 앞 build에 없다가
+     * 재처리나 백필로 명단을 들고 처음 들어온 회차가 그렇다.
      */
     resultVisibleAt: timestamp("result_visible_at", { withTimezone: true }),
   },

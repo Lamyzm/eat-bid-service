@@ -7,7 +7,7 @@ import { intakeStatusV1ResponseSchema } from "./status.response";
 
 /**
  * 응답에 덧붙일 칸이다. 화면이 30초마다 부르는 응답이라 옛 web이 모르는 key를 받지 않게 묻는 요청에만 싣는다(time-and-value-contracts §7).
- * - `visible-through` 활성 build가 담은 마지막 수집 회차의 끝난 시각(`visible.noticesThrough`·`resultsThrough`, 화면 `○○까지 반영`, #1243).
+ * - `visible-through` 화면 숫자가 어느 수집까지 담았는지(`visible.noticesThrough`·`resultsThrough`, 화면 `○○까지 반영`, #1243, #1344).
  */
 export const INTAKE_STATUS_INCLUDES = ["visible-through"] as const;
 

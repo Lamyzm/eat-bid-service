@@ -13,6 +13,8 @@ import { roundSummarySourceOf } from "./round-summary-source";
 const IMPLAUSIBLE_OPENING_GAP_DAYS = sql.raw("45");
 /** 예정가격이 기초금액의 이 배수 밖이면 두 금액은 같은 것을 센 값이 아니라서 기초금액 기준 비율을 만들지 않는다. 역시 `plausibility.py`의 값이다. */
 const COMPARABLE_PLANNED_TO_BASE = { min: sql.raw("0.5"), max: sql.raw("2") };
+/** 낙찰 사정률의 절댓값이 이 수 이상이면 원천이 다른 값을 적은 것이다. 옮긴 값이 열(`numeric(9,4)`)을 넘쳐 조회 전체가 실패하므로 값만 비운다. 역시 `plausibility.py`의 값이다. */
+const PLAUSIBLE_BID_RATE_LIMIT = sql.raw("10000");
 
 /** 관계가 내는 열이다. 두 쪽이 같은 순서와 자료형이어야 바깥 조건이 양쪽으로 밀려 들어간다. 분석 전용 열은 build에만 있어 싣지 않는다. */
 const COLUMNS = [
@@ -22,14 +24,17 @@ const COLUMNS = [
 ] as const;
 const STORED_COLUMNS = sql.join(COLUMNS.map((column) => sql`stored.${sql.identifier(column)}`), sql`, `);
 
+/** 찾는 회차 줄의 별칭으로 적는 조건이다. */
+type RoundCondition = (round: SQL) => SQL;
+
 export interface RoundSummaryRelation {
   /** 회차 요약 전체다. 개찰 시각 범위나 공고 id 배열처럼 상수 조건으로 좁히는 조회가 `from ${rows} summary`로 쓴다. */
   readonly rows: SQL;
   /**
    * 다른 표에서 나온 공고마다 회차 요약 한 줄을 찾는다. `cross join ${at(...)} summary`나 `left join ${at(...)} summary on true`로 쓴다. 조건은 찾는
-   * 줄을 `picked`로 부른다. 줄은 많아야 하나라 `limit 1`이 답을 바꾸지 않는다. 그 limit이 활성 요약 전체(운영 200만 줄)를 해시하는 계획을 막는다.
+   * 줄의 별칭을 받아 적는다. 줄은 많아야 하나라 `limit 1`이 답을 바꾸지 않는다. 그 limit이 활성 요약 전체(운영 200만 줄)를 해시하는 계획을 막는다.
    */
-  readonly at: (auctionAttemptId: SQL, condition?: SQL) => SQL;
+  readonly at: (auctionAttemptId: SQL, condition?: RoundCondition) => SQL;
 }
 
 /** 활성 build가 없으면 `source`가 null이고 줄이 없는 관계다. */
@@ -65,8 +70,8 @@ export async function roundSummaryOf(snapshot: TransactionHandle): Promise<Round
   return source === null ? null : roundSummaryRelation(source);
 }
 
-function picked(rows: SQL, condition: SQL = sql`true`): SQL {
-  return sql`lateral (select picked.* from (${rows}) picked where ${condition} limit 1)`;
+function picked(rows: SQL, condition: RoundCondition = () => sql`true`): SQL {
+  return sql`lateral (select picked.* from (${rows}) picked where ${condition(sql`picked`)} limit 1)`;
 }
 
 function storedRounds(source: RoundSummarySource, condition: SQL): SQL {
@@ -81,26 +86,27 @@ function collectedRoundOf(attempt: SQL, collected: CollectedRounds): SQL {
 /**
  * 공고마다 최신 개정본 하나를 요약한다. 공고 시각·기초금액이 없거나 구매기관이 없는 개정본은 빌더처럼 행을 내지 않는다.
  *
- * `결과가 처음 보인 시각`은 build에 이미 명단이 있던 회차면 그 값을 잇고, build에 명단 없이 있던 회차면 명단을 처음 실은 발행의 시각이다. build에
- * 없던 회차가 명단을 들고 처음 나타나면 모름(null)이다. 다음 build의 빌더도 같은 발행 시각을 적어, build가 바뀌어도 이 시각이 바뀌지 않는다.
+ * `결과가 처음 보인 시각`은 build에 이미 명단이 있던 회차면 그 값을 잇고, 아니면 명단을 처음 실은 발행이 끝난 시각이다. build 뒤에 처음 수집한 공고도
+ * 같다. 다음 build의 빌더도 같은 시각을 적어, build가 바뀌어도 이 시각이 바뀌지 않는다. 재처리가 실은 명단은 발행 시각이 없어 build 전까지 모름(null)이다.
  */
 function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
   const comparable = sql`latest.planned_amount > 0 and latest.base_amount > 0
     and latest.planned_amount >= latest.base_amount * ${COMPARABLE_PLANNED_TO_BASE.min}
     and latest.planned_amount <= latest.base_amount * ${COMPARABLE_PLANNED_TO_BASE.max}`;
-  const baseRelative = (rate: SQL) => sql`case when ${comparable} then round(${rate} * latest.planned_amount / latest.base_amount, 4)::numeric(9, 4) end`;
+  const baseRelative = (rate: SQL, condition: SQL = comparable) =>
+    sql`case when ${condition} then round(${rate} * latest.planned_amount / latest.base_amount, 4)::numeric(9, 4) end`;
   return sql`
     select key.auction_attempt_id, latest.auction_revision_id, purchaser.organization_id,
            nullif(btrim(coalesce(latest.source_category_label, '')), ''), latest.announced_at, latest.opened_at, latest.floor_rate,
            ${codeValueOf("award_method")}, latest.base_amount, latest.planned_amount, latest.currency,
            case when latest.planned_amount > 0 then (floor(latest.floor_rate / 100 * latest.planned_amount * 100) / 100)::numeric(18, 2) end,
-           ${baseRelative(sql`latest.floor_rate`)}, ${baseRelative(sql`award.awarded_rate`)},
+           ${baseRelative(sql`latest.floor_rate`)}, ${baseRelative(sql`award.awarded_rate`, sql`abs(award.awarded_rate) < ${PLAUSIBLE_BID_RATE_LIMIT} and ${comparable}`)},
            nullif(latest.roster_submission_count, 0),
            ${regionOf("location_sido", source.translateRegionTo)}, ${regionOf("location_sigungu", source.translateRegionTo)},
            award.supplier_party_id,
            case when latest.opened_at > latest.announced_at + make_interval(days => ${IMPLAUSIBLE_OPENING_GAP_DAYS})
                 then 'opening-gap-over-45-days'::varchar end,
-           case when nullif(latest.roster_submission_count, 0) is null or prior.auction_attempt_id is null then null
+           case when nullif(latest.roster_submission_count, 0) is null then null
                 when prior.list_count is not null then prior.result_visible_at
                 else key.result_published_at end
       from ${keys} key(auction_attempt_id, result_published_at)

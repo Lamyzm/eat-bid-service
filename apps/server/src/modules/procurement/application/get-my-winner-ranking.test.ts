@@ -90,7 +90,7 @@ function harness(options: { readonly businesses?: readonly RegisteredBusinessRec
   const registered: RegisteredBusinessReader = { find: async () => { throw new Error("쓰지 않는다"); }, list: async () => businesses };
   const reads: string[] = [];
   const ledger: AuctionLedgerReader = {
-    roundSummaryBasis: async () => ({ buildId: 601n, collected: null }),
+    roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }),
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
@@ -233,6 +233,8 @@ describe("낙찰 업체 순위 getMyWinnerRanking", () => {
     expect("winner" in response).toBe(false);
     expect(response.top[0]).toEqual({ rank: 1, supplierPartyId: "7701", name: "가람푸드", auctionCount: 2, businessId: "3" });
     expect(response.basis.roundSummaryBuildId).toBe("601");
+    expect(response.basis).not.toHaveProperty("collected");
+    expect(toMyWinnerRankingResponse(await rankingOf(), { collected: true }).basis.collected).toEqual({ resultsThrough: null, publicationsAfterBuild: 0 });
   });
 
   test("같은 구간·사업장이면 넣은 공고는 결과 기간 집계와 같고 내 사업장 낙찰 수의 합은 결과의 낙찰과 같다", async () => {

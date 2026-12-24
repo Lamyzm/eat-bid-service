@@ -158,7 +158,7 @@ function harness(options: Options = {}) {
   const basisCalls: RoundSummaryBasis[] = [];
   const ledger: AuctionLedgerReader = {
     roundSummaryBasis: async () => {
-      const next = options.roundBases?.[basisCalls.length] ?? (options.roundBuild === null ? null : { buildId: options.roundBuild ?? 601n, collected: null });
+      const next = options.roundBases?.[basisCalls.length] ?? (options.roundBuild === null ? null : { buildId: options.roundBuild ?? 601n, publicationsAfterBuild: 0, resultsThrough: null });
       if (next !== null) basisCalls.push(next);
       return next;
     },
@@ -531,7 +531,7 @@ describe("홈 집계 getMyHome", () => {
 
   test("숫자와 줄이 서로 다른 회차 요약 build를 보면 한 번 더 읽어 같은 build로 낸다", async () => {
     // 첫 읽기는 숫자 601·줄 602로 어긋나고, 다시 읽으면 둘 다 602다.
-    const [old, next] = [{ buildId: 601n, collected: null }, { buildId: 602n, collected: null }];
+    const [old, next] = [{ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }, { buildId: 602n, publicationsAfterBuild: 0, resultsThrough: null }];
     const { home, basisCalls } = harness({ roundBases: [old, next, next, next] });
     const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
     if (result._tag !== "Right") throw new Error("성공해야 한다");
@@ -541,8 +541,8 @@ describe("홈 집계 getMyHome", () => {
   });
 
   test("build가 같아도 숫자와 줄 사이에 새 수집이 발행을 끝냈으면 한 번 더 읽는다", async () => {
-    const collected = (publicationCount: number, publishedThrough: string) =>
-      ({ buildId: 601n, collected: { publicationCount, publishedThrough: Temporal.Instant.from(publishedThrough) } });
+    const collected = (publicationsAfterBuild: number, resultsThrough: string) =>
+      ({ buildId: 601n, publicationsAfterBuild, resultsThrough: Temporal.Instant.from(resultsThrough) });
     const [first, second] = [collected(1, "2026-12-10T02:00:00Z"), collected(2, "2026-12-10T02:12:00Z")];
     const { home, basisCalls } = harness({ roundBases: [first, second, second, second] });
     const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));

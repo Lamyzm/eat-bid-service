@@ -11,7 +11,7 @@ import {
   type BaseRelativeBidRateWire,
   type BidRateWire,
   type CodeReference,
-  type CollectedAfterBuildWire,
+  type CollectedResultsWire,
   type MartBuildLineageWire,
   type MartCoverage,
   type ObservedBidRateWire,
@@ -85,10 +85,11 @@ interface MartBuildLineageLike {
   readonly regionScheme: string | null;
 }
 
-/** 회차 요약 build 뒤에 바로 읽은 수집의 범위다. `include=collected`로 물은 응답만 싣는다(ADR 0139). */
-export function collectedAfterBuildWire(basis: RoundSummaryBasis | null): CollectedAfterBuildWire | null {
-  const collected = basis?.collected ?? null;
-  return collected === null ? null : { publicationCount: collected.publicationCount, publishedThrough: instantText(collected.publishedThrough) };
+/** 회차 요약 숫자가 담은 결과 수집의 범위다. `include=collected`로 물은 응답만 싣고, 활성 build가 없으면 null이다(ADR 0139). */
+export function collectedResultsWire(basis: RoundSummaryBasis | null): CollectedResultsWire | null {
+  return basis === null
+    ? null
+    : { resultsThrough: instantText(basis.resultsThrough), publicationsAfterBuild: basis.publicationsAfterBuild };
 }
 
 /** 활성 build가 없으면 계보를 지어내지 않고 전부 null로 남긴다 — 파생물이 없는 것은 오류가 아니다(ADR 0011, ADR 0034). */

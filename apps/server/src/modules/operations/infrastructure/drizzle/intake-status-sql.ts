@@ -11,7 +11,7 @@
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
-import { RESULT_COLLECTION_MODES, ROUND_SUMMARY_MART } from "../../../../platform/database/round-summary/round-summary-source";
+import { resultsThrough, ROUND_SUMMARY_MART } from "../../../../platform/database/round-summary/round-summary-source";
 import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import type { IntakeLane } from "../../application/intake-status-reader";
 
@@ -59,26 +59,26 @@ const laneModeValues = sql.join(
  */
 export function intakeStatusQuery(asOf: Temporal.Instant): SQL {
   const now = instant(asOf);
-  // 화면이 담은 마지막 회차를 갈래마다 찾는다. 새 공고는 활성 build만 읽으므로 build를 계산하기 시작한 시각 앞에 끝난 회차까지고, 결과는 build 뒤의
-  // 수집도 바로 읽으므로(ADR 0139) 발행을 끝낸 마지막 회차다. 활성 build가 없으면 줄이 없으므로 둘 다 null이다.
-  const through = (modes: readonly string[], martName: string, limit: SQL) => sql`(
-      select max(picked.ended_at)
-        from mart.build b
-        cross join unnest(array[${sql.join(modes.map((mode) => sql`${mode}`), sql`, `)}]::text[]) through_mode(mode)
-        cross join lateral (
-          select r.ended_at from ingest.run r
-           where r.mode = through_mode.mode and r.status = 'published' and r.ended_at <= ${limit}
-           order by r.ended_at desc nulls last limit 1
-        ) picked
-       where b.mart_name = ${martName} and b.status = 'active'
-    )`;
   return sql`
     with lane_mode(lane, source, mode) as (values ${laneModeValues}),
-    -- build의 as_of는 촉발 회차의 계획 시각이라 그 회차 자신을 빼고, 활성화 시각은 계산 중에 끝난(build에 없는) 회차까지 넣는다. 그래서 계산을
-    -- 시작한 시각을 쓴다. 다른 갈래의 회차나 재처리로 build가 서도 이 갈래 회차가 멈췄으면 이 시각도 멈춘다(#1243).
+    -- 화면이 담은 마지막 회차를 갈래마다 찾는다. 활성 build가 없으면 줄이 없으므로 null이다.
+    --
+    -- 새 공고는 활성 build만 읽으므로 build를 계산하기 시작한 시각 앞에 끝난 회차까지다. build의 as_of는 촉발 회차의 계획 시각이라 그 회차 자신을
+    -- 빼고, 활성화 시각은 계산 중에 끝난(build에 없는) 회차까지 넣는다. 그래서 계산을 시작한 시각을 쓴다. 다른 갈래의 회차나 재처리로 build가
+    -- 서도 이 갈래 회차가 멈췄으면 이 시각도 멈춘다(#1243). 결과는 build 뒤의 수집도 바로 읽으므로 발행을 끝낸 마지막 회차다(ADR 0139).
     visible_through as (
-      select ${through(NOTICE_THROUGH_MODES, "open_auction_snapshot", sql`least(b.started_at, ${now})`)} as notices,
-             ${through(RESULT_COLLECTION_MODES, ROUND_SUMMARY_MART, now)} as results
+      select (
+               select max(picked.ended_at)
+                 from mart.build b
+                 cross join unnest(array[${sql.join(NOTICE_THROUGH_MODES.map((mode) => sql`${mode}`), sql`, `)}]::text[]) through_mode(mode)
+                 cross join lateral (
+                   select r.ended_at from ingest.run r
+                    where r.mode = through_mode.mode and r.status = 'published' and r.ended_at <= least(b.started_at, ${now})
+                    order by r.ended_at desc nulls last limit 1
+                 ) picked
+                where b.mart_name = 'open_auction_snapshot' and b.status = 'active'
+             ) as notices,
+             (select ${resultsThrough()} from mart.build b where b.mart_name = ${ROUND_SUMMARY_MART} and b.status = 'active') as results
     ),
     src as (
       select lm.lane, s.mode
@@ -129,7 +129,7 @@ export function intakeStatusQuery(asOf: Temporal.Instant): SQL {
            ${utc(sql`min(f.running_since)`)} as running_since,
            (select b.build_id::text from mart.build b where b.mart_name = 'open_auction_snapshot' and b.status = 'active')
              as open_auction_build_id,
-           (select b.build_id::text from mart.build b where b.mart_name = 'org_round_summary' and b.status = 'active')
+           (select b.build_id::text from mart.build b where b.mart_name = ${ROUND_SUMMARY_MART} and b.status = 'active')
              as round_summary_build_id,
            (select ${utc(sql`visible_through.notices`)} from visible_through) as notices_through,
            (select ${utc(sql`visible_through.results`)} from visible_through) as results_through

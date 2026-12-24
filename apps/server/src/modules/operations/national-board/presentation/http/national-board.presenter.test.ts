@@ -31,13 +31,13 @@ describe("전국 현황판 공개 응답", () => {
     expect(wire.meta.lineage.notices.buildId).toBeNull();
   });
 
-  test("build 뒤에 바로 읽은 수집의 범위는 물은 요청에만 싣고, 그런 수집이 없으면 null이다", () => {
+  test("담은 결과 수집의 범위는 물은 요청에만 싣고, 활성 build가 없으면 null이다", () => {
     const table = { ...regionCountTable([], []), ...BASIS, nextOpening: null };
-    const roundSummary = { buildId: 43n, collected: { publicationCount: 3, publishedThrough: Temporal.Instant.from("2026-12-24T05:12:03.4Z") } };
+    const roundSummary = { buildId: 43n, publicationsAfterBuild: 3, resultsThrough: Temporal.Instant.from("2026-12-24T05:12:03.4Z") };
 
     expect(toIntakeRegionsResponse({ ...table, roundSummary }).meta).not.toHaveProperty("collected");
     expect(intakeRegionsV1ResponseSchema.parse(toIntakeRegionsResponse({ ...table, roundSummary }, { collected: true })).meta.collected)
-      .toEqual({ publicationCount: 3, publishedThrough: "2026-12-24T05:12:03.4Z" });
+      .toEqual({ resultsThrough: "2026-12-24T05:12:03.4Z", publicationsAfterBuild: 3 });
     expect(toIntakeRegionsResponse(table, { collected: true }).meta.collected).toBeNull();
   });
 

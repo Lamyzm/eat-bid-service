@@ -6,7 +6,7 @@
   `listTodayIntake` 부분과 "현황판의 내 지역 보기는 `listTodayIntake`에 참가제한지역 거름을 opt-in query로 더한다"를 대체한다. 결정 4의 "현황판은 `listTodayIntake`"도 이 두
   읽기로 바뀐다. `getIntakeStatus` 폴링과 나머지는 그대로다.
 - 부분 대체: 결정 2의 결과 묶음 시각은 [ADR 0139](0139-round-summary-reads-fresh-collections.md) 결정 5부터 명단을 처음 실은 정기 수집의 발행이 끝난 시각이다(2026-12-24). 결과가 build를
-  기다리지 않으므로 결정 3에서 두 응답을 견줄 때도 build 번호와 함께 `include=collected`의 발행 시각을 본다. 새 공고 묶음은 그대로다.
+  기다리지 않으므로 결정 3에서 두 응답을 견줄 때도, Consequences의 "활성 build가 바뀔 때 다시 읽는다"에서도 build 번호와 함께 `resultsThrough`를 본다. 새 공고 묶음은 그대로다.
 - 제품 결정: [PDR-0039](../product/decisions/0039-national-board-one-tile.md)(Active)
 - 관련 결정: [ADR 0121](0121-map-merged-and-intake-shown-by-polling.md)(수집 표지 폴링, 시도 도형), [ADR 0125](0125-operation-performance-budget-declared-and-checked.md)(operation 등급),
   [ADR 0131](0131-server-feature-folders-own-their-wiring.md)(기능 폴더)

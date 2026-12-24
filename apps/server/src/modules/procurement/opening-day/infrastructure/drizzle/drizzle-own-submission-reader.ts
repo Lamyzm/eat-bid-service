@@ -31,7 +31,7 @@ export function ownSubmissionsQuery(rounds: RoundSummaryRelation, input: Auction
            bid.auction_attempt_id, bid.supplier_party_id, bid.effective_amount::text as effective_amount, bid.rank, bid.currency,
            winner.effective_amount::text as awarded_amount
       from core.bid_submission bid
-      cross join ${rounds.at(sql`bid.auction_attempt_id`, sql`picked.auction_revision_id = bid.auction_revision_id`)} summary
+      cross join ${rounds.at(sql`bid.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = bid.auction_revision_id`)} summary
       left join core.award_decision award on award.auction_revision_id = bid.auction_revision_id
       left join core.bid_submission winner
         on winner.auction_revision_id = award.auction_revision_id

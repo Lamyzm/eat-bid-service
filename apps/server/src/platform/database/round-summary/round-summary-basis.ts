@@ -6,17 +6,15 @@ import type { Temporal } from "@eatbid/domain";
 
 export interface RoundSummaryBasis {
   readonly buildId: bigint;
-  /** build가 core를 읽은 뒤 발행을 끝낸 정기 수집이다. 없으면 null이다. */
-  readonly collected: {
-    readonly publicationCount: number;
-    /** 가장 늦게 끝난 발행의 시각이다. */
-    readonly publishedThrough: Temporal.Instant;
-  } | null;
+  /** build가 core를 읽은 뒤 발행을 끝낸 정기 수집의 수다. 0이면 숫자가 모두 build에서 나왔다. */
+  readonly publicationsAfterBuild: number;
+  /** 정기 수집 가운데 마지막 발행이 끝난 시각이다(`resultsThrough`). 이때까지 발행을 끝낸 결과는 숫자에 모두 들어 있다. 발행이 하나도 없으면 null이다. */
+  readonly resultsThrough: Temporal.Instant | null;
 }
 
-/** build 뒤에 들어온 정기 수집이다. 배열 둘은 PostgreSQL이 낸 글자 그대로이고 같은 자리끼리 한 공고다. 서버는 풀어 읽지 않고 조회에 되넘긴다. */
-export interface CollectedRounds extends NonNullable<RoundSummaryBasis["collected"]> {
-  /** `bigint[]` 글자. 실은 공고가 없으면 `{}`다. */
+/** build 뒤에 들어온 정기 수집이 실은 공고다. 배열 둘은 PostgreSQL이 낸 글자 그대로이고 같은 자리끼리 한 공고다. 서버는 풀어 읽지 않고 조회에 되넘긴다. */
+export interface CollectedRounds {
+  /** `bigint[]` 글자다. */
   readonly auctionAttemptIds: string;
   /** `timestamptz[]` 글자. 그 공고의 명단을 처음 실은 발행의 시각이고, 명단이 없으면 null이다. */
   readonly resultPublishedAt: string;
@@ -30,9 +28,11 @@ export interface RoundSummarySource extends RoundSummaryBasis {
   readonly collected: CollectedRounds | null;
 }
 
-/** 두 기준이 같은 회차 요약인지 견주는 글자다. 발행은 순서대로 하나씩 끝나므로 build, 발행 수, 마지막 시각이 같으면 같은 발행들이다. */
+/**
+ * 두 기준이 같은 회차 요약인지 견주는 글자다. 같은 build에서 끝난 발행은 더해지기만 하므로 build와 발행 수가 같으면 같은 발행들이다. 발행 시각은 넣지
+ * 않는다 — 함께 읽을 수집이 없는데 시각만 다르면 같은 숫자를 다시 계산하게 된다.
+ */
 export function roundSummaryBasisKey(basis: RoundSummaryBasis | null): string {
   if (basis === null) return "none";
-  const { buildId, collected } = basis;
-  return collected === null ? buildId.toString(10) : `${buildId}+${collected.publicationCount}@${collected.publishedThrough.toString()}`;
+  return basis.publicationsAfterBuild === 0 ? basis.buildId.toString(10) : `${basis.buildId}+${basis.publicationsAfterBuild}`;
 }

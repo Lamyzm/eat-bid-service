@@ -7,14 +7,14 @@ import {
 } from "@eatbid/contracts";
 import { z } from "zod";
 
-import { baseRelativeBidRateWire, bigintText, codeReferenceWire, collectedAfterBuildWire, instantText, martBuildLineageWire } from "../../../../../platform/http/wire";
+import { baseRelativeBidRateWire, bigintText, codeReferenceWire, collectedResultsWire, instantText, martBuildLineageWire } from "../../../../../platform/http/wire";
 import type { IntakeNoticeFacts, IntakeResultFacts } from "../../../application/intake-today-reader";
 import type { FeedGroupRecord, RegionCounts } from "../../application/national-board-reader";
 import { INTAKE_NATIONAL_CALCULATION_VERSION, type NationalBasis } from "../../application/national-day";
 import type { NationalFeed } from "../../application/read-national-feed";
 import type { NationalRegionCounts } from "../../application/read-region-counts";
 
-/** `collected`가 참이면 build 뒤에 바로 읽은 수집의 범위를 싣는다(`include=collected`). 묻지 않으면 key가 없다 — 옛 web의 strict parse가 깨지지 않게 한다. */
+/** `collected`가 참이면 담은 결과 수집의 범위를 싣는다(`include=collected`). 묻지 않으면 key가 없다 — 옛 web의 strict parse가 깨지지 않게 한다. */
 interface NationalWire {
   readonly collected?: boolean;
 }
@@ -24,7 +24,7 @@ function metaWire({ window, day, builds, roundSummary }: NationalBasis, wire: Na
     asOf: instantText(window.asOf),
     day,
     lineage: { notices: martBuildLineageWire(builds.notices), results: martBuildLineageWire(builds.results) },
-    ...(wire.collected === true ? { collected: collectedAfterBuildWire(roundSummary) } : {}),
+    ...(wire.collected === true ? { collected: collectedResultsWire(roundSummary) } : {}),
     calculationVersion: INTAKE_NATIONAL_CALCULATION_VERSION,
   };
 }

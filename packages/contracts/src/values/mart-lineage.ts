@@ -1,4 +1,4 @@
-/** @module 책임: mart 파생물을 읽은 활성 build 하나의 계보·모집단 보유율과, 그 build 뒤에 바로 읽은 수집의 범위 wire value를 소유한다. */
+/** @module 책임: mart 파생물을 읽은 활성 build 하나의 계보·모집단 보유율과, 회차 요약이 어느 결과 수집까지 담았는지의 wire value를 소유한다. */
 import { z } from "zod";
 
 import { positiveBigintTextSchema, sourceReleaseIdTextSchema } from "../atoms/identifier";
@@ -32,15 +32,18 @@ export const martBuildLineageSchema = z.strictObject({
 });
 
 /**
- * 회차 요약 build가 읽은 뒤에 발행을 끝낸 정기 수집의 범위다(ADR 0139). 그 수집에 든 공고는 build가 아니라 업무 사실(`core`)에서 바로 읽는다.
- * `publishedThrough`는 그 가운데 마지막 발행이 끝난 시각이고, 그때까지의 결과가 응답의 숫자에 모두 들어 있다. 뒤에 끝난 수집이 없으면 통째로
- * null이다. 응답은 `include=collected`로 물은 요청에만 싣는다.
+ * 응답의 회차 요약 숫자가 어느 결과 수집까지 담았는지다(ADR 0139). 응답은 `include=collected`로 물은 요청에만 싣고, 회차 요약의 활성 build가 없으면
+ * 통째로 null이다.
+ *
+ * - `resultsThrough`: 정기 결과 수집 가운데 마지막 발행이 끝난 시각이다. 이때까지 발행을 끝낸 결과는 숫자에 모두 들어 있다. 새 결과가 없던 회차에서도 앞으로
+ *   간다. 끝난 발행이 하나도 없으면 null이다. 수집 표지(`getIntakeStatus`)의 `visible.resultsThrough`와 같은 식으로 낸다.
+ * - `publicationsAfterBuild`: 활성 build가 읽은 뒤에 끝나 업무 사실(`core`)에서 바로 읽은 발행의 수다. 0이면 숫자가 모두 build에서 나왔다.
  */
-export const collectedAfterBuildSchema = z.strictObject({
-  publicationCount: z.number().int().positive().max(2_147_483_647),
-  publishedThrough: instantTextSchema,
+export const collectedResultsSchema = z.strictObject({
+  resultsThrough: instantTextSchema.nullable(),
+  publicationsAfterBuild: z.number().int().nonnegative().max(2_147_483_647),
 });
 
-export type CollectedAfterBuildWire = z.infer<typeof collectedAfterBuildSchema>;
+export type CollectedResultsWire = z.infer<typeof collectedResultsSchema>;
 export type MartCoverage = z.infer<typeof martCoverageSchema>;
 export type MartBuildLineageWire = z.infer<typeof martBuildLineageSchema>;

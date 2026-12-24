@@ -98,12 +98,12 @@ export function resultFactsQuery(
         from (select distinct auction_attempt_id, auction_revision_id, opened_at from mine) candidate
         -- 업체 줄이 아니라 서로 다른 회차마다 찾는다. 그래야 추정 비용이 JIT 최적화 문턱(운영 50만) 아래에 머문다 — 넘으면 컴파일에만 0.9초가
         -- 든다(운영 측정 2026-12-20).
-        cross join ${rounds.at(sql`candidate.auction_attempt_id`, sql`
-          picked.auction_revision_id = candidate.auction_revision_id
-          and picked.opened_at = candidate.opened_at
+        cross join ${rounds.at(sql`candidate.auction_attempt_id`, (round) => sql`
+          ${round}.auction_revision_id = candidate.auction_revision_id
+          and ${round}.opened_at = candidate.opened_at
           -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 위 등호에서 이미 빠졌다.
-          and picked.quarantine_reason is null
-          and ${windowPredicate(sql`picked.opened_at`, input)}`)} summary
+          and ${round}.quarantine_reason is null
+          and ${windowPredicate(sql`${round}.opened_at`, input)}`)} summary
         join mine on mine.auction_revision_id = summary.auction_revision_id and mine.opened_at = summary.opened_at
        group by summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, mine.supplier_party_id
     )

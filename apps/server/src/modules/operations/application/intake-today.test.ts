@@ -30,7 +30,7 @@ function row(id: bigint): IntakeTodayRowRecord {
 }
 
 const build: IntakeTodayBuild = { lineage, rounds: null };
-const rounds: RoundSummarySource = { buildId: 42n, translateRegionTo: null, collected: null };
+const rounds: RoundSummarySource = { buildId: 42n, publicationsAfterBuild: 0, resultsThrough: null, translateRegionTo: null, collected: null };
 
 class FakeReader implements IntakeTodayReader {
   scopes: IntakeTodayScope[] = [];

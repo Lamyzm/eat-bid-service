@@ -55,7 +55,7 @@ const roundColumns = sql`
   rounds.winner_party_id, rounds.winner_label, rounds.item_label`;
 
 /**
- * 업체들의 투찰(업체·개찰 시각 색인)에서 출발해 활성 요약의 그 revision에 붙인다. 투찰이 그 요약 revision 명단에 있어야 그 업체의 공고다
+ * 업체들의 투찰(업체·개찰 시각 색인)에서 출발해 회차 요약이 고른 revision에 붙인다. 투찰이 그 요약 revision 명단에 있어야 그 업체의 공고다
  * — 사업장별 장부·복기와 같은 정의라 같은 달을 두 화면이 다르게 세지 않는다.
  */
 export function rosterFactsQuery(rounds: RoundSummaryRelation, input: AuctionLedgerWindow & {
@@ -72,7 +72,7 @@ export function rosterFactsQuery(rounds: RoundSummaryRelation, input: AuctionLed
          ${attemptFilter(sql`own_bid.auction_attempt_id`, input.auctionAttemptIds)}
     ), ${latestSoloBidCte(sql`select auction_attempt_id from mine`)},
     ${ledgerRoundsCte(
-      sql`mine cross join ${rounds.at(sql`mine.auction_attempt_id`, sql`picked.auction_revision_id = mine.auction_revision_id`)} summary`,
+      sql`mine cross join ${rounds.at(sql`mine.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = mine.auction_revision_id`)} summary`,
       input,
       soloJoin,
       true,
@@ -157,7 +157,7 @@ export function monthKeysQuery(rounds: RoundSummaryRelation, input: AuctionLedge
     select distinct 'roster' as source, summary.auction_attempt_id, own_bid.supplier_party_id, null::bigint as registered_business_id,
            to_char(summary.opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as month
       from core.bid_submission own_bid
-      cross join ${rounds.at(sql`own_bid.auction_attempt_id`, sql`picked.auction_revision_id = own_bid.auction_revision_id`)} summary
+      cross join ${rounds.at(sql`own_bid.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = own_bid.auction_revision_id`)} summary
      where own_bid.supplier_party_id = any(${ids(input.supplierPartyIds)})
        and ${windowPredicate(sql`own_bid.opened_at`, input)}
        -- 회차 사실 읽기는 명단을 요약 개찰 시각 등호로 붙인다. 열쇠도 같은 줄만 센다.

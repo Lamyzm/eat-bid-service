@@ -839,7 +839,7 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 ### 4.16 결과가 홈에 나오기까지 걸린 시간 재기 (2026-12-24, #1344, ADR 0139)
 
 홈, 전국 현황판, 결과 장부, 개찰 하루는 결과 회차의 발행이 끝나면 다음 요청부터 그 결과를 센다. 회차 요약 build(§4.11)를 기다리지 않는다. 목표는 **결과 회차가 시작한 때부터 홈에
-나올 때까지 10분 이내, 평일 09:00~18:00 회차의 95%**다. 화면은 수집 표지를 30초마다 읽으므로 아래 값에 30초 남짓을 더한 것이 화면에서 숫자가 바뀌는 시각이다.
+나올 때까지 10분 이내, 평일 09:00~18:00 회차의 95%**다. 열어 둔 화면은 수집 표지를 30초마다 읽어 `visible.resultsThrough`가 앞으로 갔을 때 다시 읽으므로 아래 값에 30초 남짓을 더한다.
 
 - 지난 7일에 결과 회차가 시작해서 발행을 끝내기까지 걸린 시간(읽기 전용). `p95`가 10분 이내인지 본다.
 
@@ -859,14 +859,15 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
    group by 1 order by 1;
   ```
 
-- 지금 서버가 build 밖에서 함께 읽는 발행과 공고의 수. 평일 저녁 20:40 build 직전이 하루에서 가장 많다. 응답에서는 `include=collected`로 물은 홈의 `collected`가 같은 값을 준다.
+- 지금 서버가 build 밖에서 함께 읽는 발행과 공고의 수. 평일 저녁 20:40 build 직전이 하루에서 가장 많다. 응답에서는 `include=collected`로 물은 홈의 `collected.publicationsAfterBuild`가
+  같은 발행 수다. `collected.resultsThrough`는 마지막 정기 결과 발행이 끝난 시각이고, build 뒤에 끝난 발행이 있으면 아래 `last_finished_at`과 같다.
 
   ```sql
   with active as (
     select coalesce(fill_started_at, started_at) as read_at from mart.build where mart_name = 'org_round_summary' and status = 'active'
   )
   select active.read_at, count(distinct p.publication_id) as publications, count(distinct v.auction_attempt_id) as auctions,
-         max(greatest(p.activated_at, p.projection_progressed_at)) as published_through
+         max(greatest(p.activated_at, p.projection_progressed_at)) as last_finished_at
     from active
     join ingest.run r on r.mode in ('poll-results', 'poll-open', 'daily-reconcile') and r.status = 'published'
      and r.ended_at >= active.read_at - interval '24 hours'

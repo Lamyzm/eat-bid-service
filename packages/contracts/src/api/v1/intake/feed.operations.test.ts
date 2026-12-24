@@ -52,10 +52,10 @@ describe("listIntakeFeed operation 계약(#1182)", () => {
     expect(intakeFeedV1ResponseSchema.safeParse(missing).success).toBe(false);
   });
 
-  test("build 뒤에 읽은 수집의 범위는 include=collected로 묻고 다른 거름과 함께 보낼 수 있다(#1344)", () => {
+  test("담은 결과 수집의 범위는 include=collected로 묻고 다른 거름과 함께 보낼 수 있다(#1344)", () => {
     expect(intakeFeedQuerySchema.parse({ include: "collected", kind: "results" })).toEqual({ include: ["collected"], kind: "results" });
     expect(intakeFeedQuerySchema.safeParse({ include: "lineage" }).success).toBe(false);
-    const collected = { publicationCount: 1, publishedThrough: "2026-12-14T01:05:00Z" };
+    const collected = { resultsThrough: "2026-12-14T01:05:00Z", publicationsAfterBuild: 1 };
     expect(intakeFeedV1ResponseSchema.parse({ ...response, meta: { ...response.meta, collected } }).meta.collected).toEqual(collected);
   });
 

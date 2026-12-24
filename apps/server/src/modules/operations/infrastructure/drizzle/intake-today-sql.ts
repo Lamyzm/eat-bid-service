@@ -1,6 +1,6 @@
 /**
- * @module 책임: 오늘 수집이 활성 mart build의 오늘 줄(`first_visible_at`·`result_visible_at`)과 `ingest.run` 회차를 잇는 SQL — 갈래 ↔ 모드 대응,
- * 회차 붙이기, 시도별 건수, 회차 묶음 쪽 읽기 — 을 소유한다(05 §5.5).
+ * @module 책임: 오늘 수집이 오늘 줄(새 공고는 활성 build의 `first_visible_at`, 결과는 build와 그 뒤 수집을 합친 회차 요약의 `result_visible_at`)과
+ * `ingest.run` 회차를 잇는 SQL — 갈래 ↔ 모드 대응, 회차 붙이기, 시도별 건수, 회차 묶음 쪽 읽기 — 을 소유한다(05 §5.5).
  *
  * 오늘 줄(`day_row`)이 무엇인지와 참가제한지역 거름은 `intake-today-day-rows-sql.ts`가 소유한다. 여기서는 그 CTE 위에 회차·시도·쪽을 얹는다.
  *
@@ -11,6 +11,7 @@ import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { roundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
+import { publicationFinishedAt } from "../../../../platform/database/round-summary/round-summary-source";
 import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import { SIDO_SHAPE_SCHEME } from "../../../procurement/infrastructure/drizzle/area-market-national-queries";
 import { itemAtomCte, searchPredicate } from "../../../procurement/infrastructure/drizzle/open-auction-queries";
@@ -80,11 +81,12 @@ export function shapeKeysJson(codeValueId: SQL, asOf: Temporal.Instant): SQL {
 /**
  * 공통 CTE 셋이다.
  * - `lane_run`: 이 갈래 모드의 발행 회차다. 회차는 workflow 하나이고(한 예약 실행이 run 둘을 남기는 일이 있다, #391) 대표 id는 가장 늦게
- *   끝난 run이다. 이름 없는 옛 run은 run 하나가 회차 하나다. 관측 시각 뒤에 끝난 회차는 보지 않는다.
- * - `day_row`: 활성 build에서 받은 시각이 그 날인 줄이다. 열린 공고 snapshot은 공고마다 관측이 여럿이라 가장 나중 관측 하나를 고른다.
+ *   끝난 run이다. 이름 없는 옛 run은 run 하나가 회차 하나다. 관측 시각 뒤에 끝난 회차는 보지 않는다. 회차가 끝난 시각은 발행이 끝난 시각이다 —
+ *   `run.ended_at`은 반영을 시작한 시각이라, 그 시각으로 고르면 반영이 겹친 다른 회차에 줄이 붙는다(ADR 0139).
+ * - `day_row`: 받은 시각이 그 날인 줄이다. 열린 공고 snapshot은 공고마다 관측이 여럿이라 가장 나중 관측 하나를 고른다.
  *   회차 요약은 격리된 회차를 화면에 내지 않는 규칙(`quarantine_reason is null`)을 따른다. 참가제한지역 거름을 보냈다면 거른 줄이다.
- * - `arrival_run`: 받은 시각(새 공고는 build 활성화, 결과는 명단을 처음 실은 발행을 끝낸 시각)마다 그 직전에 끝난 회차다. build와 발행은 회차가 끝난 뒤에 서므로 "시각을 담은 회차 구간"으로는 어느
- *   회차에도 걸리지 않는다(운영: 회차 끝 뒤 약 10초).
+ * - `arrival_run`: 받은 시각마다 그때까지 끝난 마지막 회차다. 결과는 명단을 처음 실은 발행이 끝난 시각이라 그 회차의 끝과 같다. 새 공고는 build
+ *   활성화 시각이고, build는 회차가 끝난 뒤에 서므로 "시각을 담은 회차 구간"으로는 어느 회차에도 걸리지 않는다(운영: 회차 끝 뒤 약 10초).
  */
 function baseCtes(scope: IntakeTodayScope): SQL {
   const modes = INTAKE_TODAY_LANE_MODES.filter((entry) => entry.lane === scope.kind);
@@ -95,10 +97,11 @@ function baseCtes(scope: IntakeTodayScope): SQL {
     lane_run as materialized (
       select (array_agg(run.run_id::text order by run.ended_at desc, run.run_id desc))[1] as run_id,
              min(run.started_at) as started_at,
-             max(run.ended_at) as ended_at,
+             max(coalesce(${publicationFinishedAt(sql`publication`)}, run.ended_at)) as ended_at,
              bool_or(lane_mode.reconcile) as reconcile
         from lane_mode
         join ingest.run run on run.mode = lane_mode.mode
+        left join ingest.publication publication on publication.run_id = run.run_id and publication.status = 'published'
        where run.status = 'published'
          and run.ended_at <= ${instant(asOf)}
          and run.ended_at >= ${instant(from)} - interval '${sql.raw(RUN_LOOKBACK)}'

@@ -38,6 +38,7 @@ ADR 0106은 지도 화면(`/map`)을 갈래 셋(학교와 공고·참가제한�
    - 화면이 보이는 동안 30초마다 공개 operation `intake.status` 하나를 읽는다. 응답은 갈래(새 공고·개찰 결과)마다 서버가 판정한 상태
      (`fresh | collecting | late | unknown`), 마지막 발행 시각, 도는 회차 시작 시각과 화면이 실제로 읽는 활성 mart build id다.
    - "새 줄이 있다"는 run 발행이 아니라 **활성 build 변화**로 판정한다(run이 발행돼도 build 전에는 화면에 줄이 없다).
+     2026-12-24부터 결과 갈래는 build 뒤에 발행된 결과도 화면에 나오므로 build 번호나 `resultsThrough`가 바뀌면 새 줄로 본다([ADR 0139](0139-round-summary-reads-fresh-collections.md) 결정 6).
    - 바뀐 줄은 화면마다 별도 operation(`sinceBuildId`)으로 **id만** 받고, 값 칸은 값 장부(ADR 0062)를 남기는 목록 읽기로 다시 받는다.
      비교 build가 보존 기한으로 지워졌거나 줄이 너무 많으면 `reload`를 돌려주고 화면은 목록을 갈아엎지 않고 다시 읽기 단추를 띄운다.
    - 줄이 화면에 처음 보인 시각은 mart 열(`first_visible_at`·`result_visible_at`, dataplane이 앞 build에서 이어 받음)로 싣는다.

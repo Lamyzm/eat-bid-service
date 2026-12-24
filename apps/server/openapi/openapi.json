@@ -11360,19 +11360,23 @@
             "additionalProperties": false,
             "nullable": true,
             "properties": {
-              "publicationCount": {
-                "exclusiveMinimum": true,
+              "publicationsAfterBuild": {
                 "maximum": 2147483647,
                 "minimum": 0,
                 "type": "integer"
               },
-              "publishedThrough": {
-                "$ref": "#/components/schemas/InstantText"
+              "resultsThrough": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
               }
             },
             "required": [
-              "publicationCount",
-              "publishedThrough"
+              "resultsThrough",
+              "publicationsAfterBuild"
             ],
             "type": "object"
           },
@@ -14745,19 +14749,23 @@
                 "additionalProperties": false,
                 "nullable": true,
                 "properties": {
-                  "publicationCount": {
-                    "exclusiveMinimum": true,
+                  "publicationsAfterBuild": {
                     "maximum": 2147483647,
                     "minimum": 0,
                     "type": "integer"
                   },
-                  "publishedThrough": {
-                    "$ref": "#/components/schemas/InstantText"
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
                   }
                 },
                 "required": [
-                  "publicationCount",
-                  "publishedThrough"
+                  "resultsThrough",
+                  "publicationsAfterBuild"
                 ],
                 "type": "object"
               },
@@ -17148,19 +17156,23 @@
                 "additionalProperties": false,
                 "nullable": true,
                 "properties": {
-                  "publicationCount": {
-                    "exclusiveMinimum": true,
+                  "publicationsAfterBuild": {
                     "maximum": 2147483647,
                     "minimum": 0,
                     "type": "integer"
                   },
-                  "publishedThrough": {
-                    "$ref": "#/components/schemas/InstantText"
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
                   }
                 },
                 "required": [
-                  "publicationCount",
-                  "publishedThrough"
+                  "resultsThrough",
+                  "publicationsAfterBuild"
                 ],
                 "type": "object"
               },
@@ -19047,6 +19059,30 @@
                 "maxLength": 64,
                 "minLength": 1,
                 "type": "string"
+              },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
               },
               "roundSummaryBuildId": {
                 "allOf": [
@@ -37929,11 +37965,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "cumulative"
+                  "cumulative",
+                  "collected"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }

@@ -19,7 +19,7 @@ function countingReader(): AuctionLedgerReader & { readonly calls: Call[]; basis
   const calls: Call[] = [];
   return {
     calls,
-    basis: { buildId: 7n, collected: null },
+    basis: { buildId: 7n, publicationsAfterBuild: 0, resultsThrough: null },
     userStateReads: 0,
     async roundSummaryBasis() {
       return this.basis;
@@ -155,7 +155,7 @@ describe("업체 장부의 닫힌 달 재사용", () => {
     const reader = new CachedAuctionLedgerReader(source, movingClock(NOW));
 
     await reader.findBySupplier(snapshot, yearWindow);
-    source.basis = { buildId: 8n, collected: null };
+    source.basis = { buildId: 8n, publicationsAfterBuild: 0, resultsThrough: null };
     await reader.findBySupplier(snapshot, yearWindow);
 
     expect(source.calls.filter((call) => call.openedBefore === DECEMBER)).toHaveLength(2);
@@ -164,8 +164,8 @@ describe("업체 장부의 닫힌 달 재사용", () => {
   test("build가 같아도 그 뒤에 새 수집이 발행을 끝내면 닫힌 달을 다시 읽는다(ADR 0139)", async () => {
     const source = countingReader();
     const reader = new CachedAuctionLedgerReader(source, movingClock(NOW));
-    const collected = (publicationCount: number, publishedThrough: string) =>
-      ({ buildId: 7n, collected: { publicationCount, publishedThrough: Temporal.Instant.from(publishedThrough) } });
+    const collected = (publicationsAfterBuild: number, resultsThrough: string) =>
+      ({ buildId: 7n, publicationsAfterBuild, resultsThrough: Temporal.Instant.from(resultsThrough) });
 
     source.basis = collected(1, "2026-12-10T02:00:00Z");
     await reader.findBySupplier(snapshot, yearWindow);

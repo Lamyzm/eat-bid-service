@@ -41,10 +41,10 @@ export const intakeVisibleBuildsSchema = z.strictObject({
    */
   noticesThrough: instantTextSchema.nullable().optional(),
   /**
-   * 화면이 담은 마지막 결과 수집 회차가 끝난 시각이다(`include=visible-through`). 결과를 싣는 정기 수집(`poll-results`·`poll-open`·
-   * `daily-reconcile`) 가운데 **발행까지 끝낸** 가장 늦은 회차의 `ended_at`이다. 이 시각까지 끝난 회차가 실은 결과는 build에 있든 없든 홈·전국
-   * 소식·결과 장부의 숫자에 모두 들어 있다(ADR 0139). 새 결과가 없던 회차에서도 앞으로 간다. 재처리와 백필은 세지 않는다. 활성 build나 그런
-   * 회차가 없으면 null이다.
+   * 결과를 싣는 정기 수집(`poll-results`·`poll-open`·`daily-reconcile`) 가운데 **마지막 발행이 끝난 시각**이다(`include=visible-through`). 이때까지
+   * 발행을 끝낸 결과는 build에 있든 없든 홈·전국 소식·결과 장부의 숫자에 모두 들어 있다(ADR 0139). 그 응답들의 `collected.resultsThrough`와 같은
+   * 식으로 내므로 화면은 이 값이 받은 응답의 값보다 늦으면 다시 읽는다. `results.lastPublishedAt`은 반영을 시작한 시각이라 이 값보다 이르다. 새 결과가
+   * 없던 회차에서도 앞으로 간다. 재처리와 백필은 세지 않는다. 활성 build나 그런 발행이 없으면 null이다.
    */
   resultsThrough: instantTextSchema.nullable().optional(),
 }).meta({ id: "EatbidApiV1IntakeVisibleBuilds" });

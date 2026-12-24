@@ -32,7 +32,7 @@ export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAw
       select distinct summary.auction_attempt_id, summary.auction_revision_id
         from core.auction_revision_code_value link
         join core.auction_revision revision on revision.auction_revision_id = link.auction_revision_id
-        cross join ${rounds.at(sql`revision.auction_attempt_id`, sql`picked.auction_revision_id = link.auction_revision_id`)} summary
+        cross join ${rounds.at(sql`revision.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = link.auction_revision_id`)} summary
        where link.code_value_id = any(${ids(query.areaIds)})
          and link.role = ${ELIGIBILITY_AREA_ROLE}
          and summary.quarantine_reason is null
@@ -56,7 +56,7 @@ export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAw
     ),
     ${ledgerRoundsCte(
       sql`area_rounds area_round
-          cross join ${rounds.at(sql`area_round.auction_attempt_id`, sql`picked.auction_revision_id = area_round.auction_revision_id`)} summary`,
+          cross join ${rounds.at(sql`area_round.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = area_round.auction_revision_id`)} summary`,
       query,
       // 단독입찰 처리 방법은 회차마다 (공고, 최신 관측) 색인을 앞에서 한 줄만 읽는다. 집합 CTE(latestSoloBidCte)로 붙이면 planner가
       // CTE 행 수를 1로 보고 회차마다 CTE 전체를 다시 훑는다 — 2,518회차에서 0.9초였다(2026-12-19 운영 측정, #1151).

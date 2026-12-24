@@ -73,7 +73,7 @@ export function myOpeningDayListQuery(rounds: RoundSummaryRelation, input: Openi
     )
     select ${openingDay}::text as day, summary.region_sido_code_value_id as sido_id, count(*)::integer as count
       from own_round
-      cross join ${rounds.at(sql`own_round.auction_attempt_id`, sql`picked.auction_revision_id = own_round.auction_revision_id`)} summary
+      cross join ${rounds.at(sql`own_round.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = own_round.auction_revision_id`)} summary
      where ${selectableRound(sourceStatusOf(sql`summary.auction_revision_id`))}
      group by 1, 2
      limit ${maxCountRows}`;

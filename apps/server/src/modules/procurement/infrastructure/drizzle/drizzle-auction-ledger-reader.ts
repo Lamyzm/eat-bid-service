@@ -261,7 +261,7 @@ export function auctionLedgerBySupplierQuery(rounds: RoundSummaryRelation, input
        where own_bid.supplier_party_id = ${input.supplierPartyId}::bigint
          and ${windowPredicate(sql`own_bid.opened_at`, input)}
     ) mine
-    cross join ${rounds.at(sql`mine.auction_attempt_id`, sql`picked.auction_revision_id = mine.auction_revision_id`)} summary`;
+    cross join ${rounds.at(sql`mine.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = mine.auction_revision_id`)} summary`;
   return ledgerFactsSql(selected, input, [input.supplierPartyId], input.withWinner === true);
 }
 

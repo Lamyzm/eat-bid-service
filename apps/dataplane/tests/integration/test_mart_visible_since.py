@@ -346,7 +346,7 @@ def test_명단이_새로_생긴_회차만_결과가_보인_시각을_받고_이
         fill_org_round_summary,
     )
     _add_roster(pipeline_services, evidence, arriving)
-    # 앞 build에 없던 회차가 명단을 들고 처음 나타나면 백필로 들어온 지난 회차라 모름이다.
+    # 앞 build에 없던 회차가 정기 수집 밖에서(백필, 재처리) 명단을 들고 처음 나타나면 지난 회차라 모름이다.
     backfilled = round_()
     _add_roster(pipeline_services, evidence, backfilled)
     second, _ = build_mart(
@@ -437,6 +437,45 @@ def _publish_roster(
             select %s, normalized_record_id from counted
             """,
             (attempt_id, publication_id),
+        )
+
+
+def test_앞_build에_없던_회차는_정기_수집이_명단을_실었을_때만_결과가_보인_시각을_받는다(
+    pipeline_services: PipelineServices, no_active_build: None
+) -> None:
+    evidence = seed_evidence(pipeline_services)
+    organization_id = seed_organization(pipeline_services, "처음 본 회차 시험 학교")
+    build_mart(
+        pipeline_services,
+        _plan(create_source_release(pipeline_services), SUMMARY, FIRST_AT),
+        fill_org_round_summary,
+    )
+    # 두 회차 모두 앞 build에 없었고 명단을 든 채 처음 들어왔다. 서버는 정기 수집이 실은 회차를 발행이 끝난 때부터 화면에 낸다.
+    collected, replayed = (
+        seed_round(
+            pipeline_services,
+            evidence,
+            organization_id=organization_id,
+            opened_at=MART_COMPUTED_AT - timedelta(days=1),
+            awarded_rate=None,
+        )
+        for _ in range(2)
+    )
+    finished_at = FIRST_AT + timedelta(minutes=7)
+    for attempt_id, mode in ((collected, "poll-results"), (replayed, "replay")):
+        _publish_roster(
+            pipeline_services, evidence, attempt_id, mode=mode, finished_at=finished_at
+        )
+    expected = {collected: finished_at, replayed: None}
+    for computed_at in (SECOND_AT, THIRD_AT):
+        build_id, _ = build_mart(
+            pipeline_services,
+            _plan(create_source_release(pipeline_services), SUMMARY, computed_at),
+            fill_org_round_summary,
+        )
+        assert (
+            _result_visible(pipeline_services, build_id, (collected, replayed))
+            == expected
         )
 
 

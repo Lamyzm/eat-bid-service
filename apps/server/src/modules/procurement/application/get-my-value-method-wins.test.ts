@@ -98,7 +98,7 @@ function harness() {
   const registered: RegisteredBusinessReader = { find: async () => { throw new Error("쓰지 않는다"); }, list: async () => businesses };
   const reads: string[] = [];
   const ledger: AuctionLedgerReader = {
-    roundSummaryBasis: async () => ({ buildId: 601n, collected: null }),
+    roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }),
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,

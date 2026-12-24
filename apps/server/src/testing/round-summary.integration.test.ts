@@ -64,7 +64,7 @@ const awarded = (attempt: number, step: number, party = MY_PARTY, more: Partial<
  * - 101 낮에 결과가 나와 둘째 build에 있다. 뒤에 다시 수집하지 않았다.
  * - 102 저녁에 낙찰. 103 저녁에 유찰(빈 명단). 111 저녁에 취소.
  * - 104 낮에 결과가 나왔고 새벽 대조가 낙찰 업체와 낙찰률을 고쳤다.
- * - 105 저녁에 처음 본 공고(내일 개찰). 106 명단을 든 채 처음 본 공고.
+ * - 105 저녁에 처음 본 공고(내일 개찰). 106 저녁에 처음 봤는데 이미 명단이 있는 공고(사흘 전 개찰).
  * - 107 재처리가 명단을 실었다. 다음 build까지 보이지 않는다.
  * - 108 저녁에 유찰, 109는 그 재공고(내일 개찰).
  * - 110 개찰이 공고보다 45일 넘게 뒤인 회차. 112 기초금액을 잃은 정정. 115 예정가격이 단가인 회차. 116 낙찰 결정이 없는 명단.
@@ -156,14 +156,13 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       const evening = await mergedRows(api);
       const source = await readRoundSummarySource(drizzle({ client: api }));
       // 여유 시간 안의 발행(114)과 저녁 발행 둘이다. 재처리는 세지 않는다.
-      expect(source?.collected).toMatchObject({ publicationCount: 2 });
-      expect(source?.collected?.publishedThrough.toString()).toBe(EVENING_AT);
-      // 낙찰, 예정가격이 단가인 회차, 낙찰 결정이 없는 명단이 모두 발행이 끝난 시각에 들어왔다.
-      expect(["102", "113", "115", "116"].map((attempt) => visibleAt(evening.get(attempt)))).toEqual([EVENING_AT, EVENING_AT, EVENING_AT, EVENING_AT]);
+      expect([source?.publicationsAfterBuild, source?.resultsThrough?.toString()]).toEqual([2, EVENING_AT]);
+      // 낙찰, 처음 본 공고의 명단, 예정가격이 단가인 회차, 낙찰 결정이 없는 명단이 모두 발행이 끝난 시각에 들어왔다.
+      expect(["102", "106", "113", "115", "116"].map((attempt) => visibleAt(evening.get(attempt)))).toEqual(Array.from({ length: 5 }, () => EVENING_AT));
       expect([evening.get("102")?.winner_supplier_party_id, evening.get("102")?.awarded_bid_rate]).toEqual([MY_PARTY.toString(), "89.6724"]);
       expect([evening.get("115")?.awarded_bid_rate, evening.get("115")?.day_floor_bid_rate]).toEqual([null, null]);
-      // 유찰과 취소는 명단이 없고 결과가 들어온 시각도 없다. 명단을 든 채 처음 본 회차는 언제 나온 결과인지 모른다.
-      expect(["103", "108", "111", "106"].map((attempt) => visibleAt(evening.get(attempt)))).toEqual([null, null, null, null]);
+      // 유찰과 취소는 명단이 없고 결과가 들어온 시각도 없다.
+      expect(["103", "108", "111"].map((attempt) => visibleAt(evening.get(attempt)))).toEqual([null, null, null]);
       expect([evening.get("103")?.list_count, evening.get("106")?.list_count]).toEqual([null, "2"].map((value) => value === null ? null : Number(value)));
       expect(evening.get("110")?.quarantine_reason).toBe("opening-gap-over-45-days");
       // 기초금액을 잃은 정정은 빌더처럼 줄을 내지 않는다. 재처리가 실은 명단은 아직 build의 줄 그대로다.
@@ -179,7 +178,9 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
 
       await buildRoundSummary(owner, { readAt: "2026-12-14T22:40:00Z", activatedAt: "2026-12-14T22:54:00Z" });
       const rebuilt = await mergedRows(api);
-      expect((await readRoundSummarySource(drizzle({ client: api })))?.collected).toBeNull();
+      // 새 build가 모두 읽었으므로 함께 읽을 공고가 없다. 반영한 결과의 시각은 뒤로 가지 않는다.
+      const settled = await readRoundSummarySource(drizzle({ client: api }));
+      expect([settled?.collected, settled?.publicationsAfterBuild, settled?.resultsThrough?.toString()]).toEqual([null, 0, "2026-12-14T21:31:00Z"]);
       expect(without(rebuilt, "107")).toEqual(without(dawn, "107"));
       // 재처리가 실은 명단은 이 build가 처음 보여 준다.
       expect(visibleAt(rebuilt.get("107"))).toBe("2026-12-14T22:54:00Z");
@@ -211,8 +212,41 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       expect(visibleAt((await mergedRows(api)).get("102"))).toBe("2026-12-14T22:39:00Z");
       await finishPublication(owner, publication, "2026-12-14T22:45:00Z");
       const finished = await mergedRows(api);
-      expect((await readRoundSummarySource(drizzle({ client: api })))?.collected?.publicationCount).toBe(1);
+      expect((await readRoundSummarySource(drizzle({ client: api })))?.publicationsAfterBuild).toBe(1);
       expect([visibleAt(finished.get("102")), visibleAt(finished.get("103"))]).toEqual(["2026-12-14T22:39:00Z", "2026-12-14T22:39:00Z"]);
+    });
+  }, 240_000);
+
+  test("발행이 겹쳐 나중에 시작한 쪽이 먼저 끝나도 반영한 시각은 늦게 끝난 쪽이고, 공고마다 결과를 처음 실은 발행의 시각이 다음 build에서도 같다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedThrough(owner);
+      await collect(owner, COLLECTIONS.replay);
+      // 새 공고 수집이 먼저 시작해 20분 뒤에 끝났고, 그 사이에 결과 수집이 시작해 1분 만에 끝났다. 117은 처음 봤는데 이미 결과가 있고 낙찰률이 비상식적으로 크다.
+      await collect(owner, {
+        mode: "poll-open", endedAt: "2026-12-14T13:30:00Z", progressedAt: "2026-12-14T13:50:00Z",
+        rounds: [before(118), awarded(102, 2), awarded(117, 1, OTHER_PARTY, { award: { party: OTHER_PARTY, rate: "100000000000.000" } })],
+      });
+      await collect(owner, { mode: "poll-results", endedAt: "2026-12-14T13:35:00Z", progressedAt: "2026-12-14T13:36:00Z", rounds: [awarded(102, 3), awarded(107, 3)] });
+      const database = drizzle({ client: api });
+      const through = async () => {
+        const source = await readRoundSummarySource(database);
+        const status = await new DrizzleIntakeStatusReader(database as never).read(Temporal.Instant.from("2026-12-14T14:30:00Z"));
+        expect(status.visible.resultsThrough?.toString()).toBe(source?.resultsThrough?.toString());
+        return source?.resultsThrough?.toString();
+      };
+      expect(await through()).toBe("2026-12-14T13:50:00Z");
+      const overlapped = await mergedRows(api);
+      // 107은 재처리가 먼저 실었지만 정기 수집이 실은 때부터 화면에 나왔다. 118은 아직 결과가 없다.
+      expect(["102", "107", "117", "118"].map((attempt) => visibleAt(overlapped.get(attempt))))
+        .toEqual(["2026-12-14T13:36:00Z", "2026-12-14T13:36:00Z", "2026-12-14T13:50:00Z", null]);
+      expect([overlapped.get("117")?.winner_supplier_party_id, overlapped.get("117")?.awarded_bid_rate]).toEqual([OTHER_PARTY.toString(), null]);
+
+      await collect(owner, { mode: "poll-results", endedAt: "2026-12-14T14:10:00Z", progressedAt: "2026-12-14T14:11:00Z", rounds: [awarded(118, 2)] });
+      expect(await through()).toBe("2026-12-14T14:11:00Z");
+      const merged = await mergedRows(api);
+      expect(visibleAt(merged.get("118"))).toBe("2026-12-14T14:11:00Z");
+      await buildRoundSummary(owner, { readAt: "2026-12-14T22:40:00Z", activatedAt: "2026-12-14T22:54:00Z" });
+      expect([...(await mergedRows(api)).values()]).toEqual([...merged.values()]);
     });
   }, 240_000);
 
@@ -228,15 +262,16 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
 
       // 20:40 build만 읽을 때다. 오늘 결과는 101·104·114 셋이고 내 업체의 낙찰은 101·104다.
       expect(await screen()).toEqual({
-        results: { counts: 3, feed: 3, today: 3 }, opened: { counts: 3, day: 3 }, opening: { counts: 11, dayList: 11 },
-        won: { home: 2, period: 2, ranking: 2 }, resultsThrough: "2026-12-14T11:34:00Z", nextOpening: null,
+        results: { counts: 3, feed: 3, today: 3 }, opened: 3, opening: { counts: 12, dayList: 12, day: 12 },
+        won: { home: 2, period: 2, ranking: 2 }, resultsThrough: "2026-12-14T11:35:00Z", nextOpening: null,
       });
 
       await collect(owner, COLLECTIONS.evening);
-      // 오늘 결과에 102·113·115·116이 더해진다. 격리된 110과 언제 나왔는지 모르는 106은 들어온 결과로 세지 않는다. 취소된 111은 개찰에서 빠진다.
+      // 오늘 결과에 102·106·113·115·116이 더해진다. 격리된 110은 세지 않는다. 결과가 나온 오늘 개찰에는 유찰된 103·108이 들고 사흘 전에 개찰한 106은 들지
+      // 않는다. 취소된 111과 기초금액을 잃은 112는 오늘 개찰에서 빠진다.
       expect(await screen()).toEqual({
-        results: { counts: 7, feed: 7, today: 7 }, opened: { counts: 9, day: 9 }, opening: { counts: 9, dayList: 9 },
-        won: { home: 3, period: 3, ranking: 3 }, resultsThrough: "2026-12-14T12:30:00Z", nextOpening: null,
+        results: { counts: 8, feed: 8, today: 8 }, opened: 9, opening: { counts: 10, dayList: 10, day: 10 },
+        won: { home: 3, period: 3, ranking: 3 }, resultsThrough: EVENING_AT, nextOpening: null,
       });
     });
   }, 240_000);
@@ -279,8 +314,8 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
     const status = await new DrizzleIntakeStatusReader(database as never).read(clock.now());
     return {
       results: { counts: regions.totals.results, feed: feed.total, today: today.overview.sampleCount },
-      opened: { counts: regions.totals.opened, day: day.auctions.length },
-      opening: { counts: regions.totals.openings, dayList: days.days.find((entry) => entry.day === "2026-12-14")?.total },
+      opened: regions.totals.opened,
+      opening: { counts: regions.totals.openings, dayList: days.days.find((entry) => entry.day === "2026-12-14")?.total, day: day.auctions.length },
       won: {
         home: home.thisMonth?.figures.won, period: periods.months.find((row) => row.month === "2026-12")?.figures.won,
         ranking: ranking.top.find((rank) => rank.supplierPartyId === MY_PARTY_ID)?.auctionCount,

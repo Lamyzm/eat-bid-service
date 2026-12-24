@@ -81,7 +81,7 @@ function harness(options: {
     }) as unknown as AuctionRecord,
   } as unknown as AuctionReader;
   const ledger: AuctionLedgerReader = {
-    roundSummaryBasis: async () => ({ buildId: 601n, collected: null }),
+    roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }),
     findBySupplier: async () => [],
     findByOrganization: async (_snapshot, input) => {
       reads.push("facts");

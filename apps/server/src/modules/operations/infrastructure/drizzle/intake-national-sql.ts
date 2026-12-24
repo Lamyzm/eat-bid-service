@@ -114,7 +114,7 @@ export function intakeFirstOpeningDayQuery(input: { readonly rounds: RoundSummar
  * 회차는 뺀다. 개찰 예정 수와 전국 현황판이 같은 줄을 센다.
  *
  * `opened`는 결과가 나온 공고다 — 명단이 있거나, 명단 없이 최신 개정본의 eaT 상태 이름이 `유찰`이다. 명단 투찰 수 0은 개찰 전 관측에도 있어 유찰의
- * 근거로 쓰지 않는다. 처음 보인 시각(`result_visible_at`)으로도 판정하지 않는다 — 명단을 가진 채 mart에 처음 들어온 회차는 그 시각을 몰라 null이다.
+ * 근거로 쓰지 않는다. 처음 보인 시각(`result_visible_at`)으로도 판정하지 않는다 — 재처리로 명단을 든 채 처음 들어온 회차는 그 시각을 몰라 null이다.
  */
 export function openingRowsSql(input: { readonly rounds: RoundSummarySource | null; readonly dayStart: Temporal.Instant; readonly dayEnd: Temporal.Instant }): SQL {
   return sql`

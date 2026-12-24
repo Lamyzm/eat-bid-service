@@ -13,7 +13,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { codeReferenceSchema } from "../../../values/code-reference";
-import { collectedAfterBuildSchema } from "../../../values/mart-lineage";
+import { collectedResultsSchema } from "../../../values/mart-lineage";
 import { moneyWireSchema } from "../../../values/money";
 import { auctionLedgerOutcomeSchema, auctionLedgerOwnBidSchema, auctionLedgerReplaySchema, auctionLedgerValueSchema } from "../../v1/me/auction-ledger.response";
 import { myAuctionLedgerResultSchema } from "../../v1/me/auction-ledger-mine.response";
@@ -251,8 +251,8 @@ export const myHomeV2ResponseSchema = z.strictObject({
     calculationVersion: z.string().min(1).max(64),
     /** 회차 요약 활성 build다. 없으면 null이고 결과 칸은 `no-rounds`·빈 상태다. */
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
-    /** build 뒤에 바로 읽은 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 그런 수집이 없으면 null이다. */
-    collected: collectedAfterBuildSchema.nullable().optional(),
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다. */
+    collected: collectedResultsSchema.nullable().optional(),
     /** 다시 계산한 값을 읽은 재생 성적 활성 build다. 성적 build가 없거나 값을 물을 공고가 없으면 null이다. */
     replayBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable(),
   }),

@@ -19,6 +19,7 @@ from eatbid.mart.plausibility import (
     COMPARABLE_PLANNED_TO_BASE_MIN,
     IMPLAUSIBLE_OPENING_GAP_DAYS,
     OPENING_GAP_QUARANTINE_REASON,
+    PLAUSIBLE_BID_RATE_LIMIT,
 )
 from eatbid.mart.region_axis import REGION_TRANSLATION_CTE
 from eatbid.mart.result_arrival import RESULT_ARRIVAL_CTE
@@ -40,7 +41,7 @@ from eatbid.mart.result_arrival import RESULT_ARRIVAL_CTE
 #
 # 기초금액 축의 두 값(그날 하한·낙찰)은 예정가격과 기초금액이 같은 것을 센 금액일 때만 만든다. 기초금액 430원·예정가격
 # 3,855만 원인 회차 하나가 투찰률 열을 넘쳐 build 전체를 실패시켰다(EAT-365, plausibility.py). 그날 하한 금액과 하한 미만 수는
-# 예정가격 축이라 그대로 만든다.
+# 예정가격 축이라 그대로 만든다. 원천이 사정률 자리에 다른 값을 적은 낙찰도 기초금액 축 값만 비운다.
 ORG_ROUND_SUMMARY_FILL_SQL = f"""
 insert into mart.org_round_summary (
   build_id, auction_attempt_id, auction_revision_id, organization_id,
@@ -121,7 +122,7 @@ select
     then round(latest.floor_rate * latest.planned_amount / latest.base_amount, 4)
   end,
   case
-    when award.awarded_rate is not null and latest.planned_amount > 0
+    when abs(award.awarded_rate) < {PLAUSIBLE_BID_RATE_LIMIT} and latest.planned_amount > 0
          and latest.base_amount > 0
          and latest.planned_amount >= latest.base_amount * %(comparable_min)s
          and latest.planned_amount <= latest.base_amount * %(comparable_max)s
@@ -160,16 +161,17 @@ select
          and latest.opened_at > latest.announced_at + make_interval(days => %(gap_days)s)
     then %(quarantine_reason)s
   end,
-  -- 결과(명단)가 화면에 처음 보인 시각이다. 앞 활성 build에서 이미 명단이 있던 회차는 그 값을 잇고(null이면 null — 이 열이
-  -- 생기기 전부터 있던 결과를 지금으로 찍지 않는다), 앞 build에 명단 없이 있던 회차는 명단을 처음 실은 정기 수집의 발행 시각을
-  -- 받는다. 화면은 그 발행부터 결과를 보여 왔다(ADR 0139). 재처리나 백필이 실은 명단은 이 build가 처음 보여 주므로 활성화 시각을
-  -- 받는다. 활성 전환이 `activated_at`에 `computed_at`을 적으므로 그 값을 쓴다. 앞 build에 없던 회차가 명단을 들고 처음 나타나면
-  -- 백필·재처리로 들어온 지난 회차라 모름(null)이다 — 지금으로 찍으면 지난 결과 수천 건이 오늘 들어온 것으로 보인다. 앞 활성
-  -- build가 없는 첫 build도 모두 null이다(AGENTS 3).
+  -- 결과(명단)가 화면에 처음 보인 시각이다. 앞 활성 build에서 이미 명단이 있던 회차는 그 값을 잇는다(null이면 null — 이 열이
+  -- 생기기 전부터 있던 결과를 지금으로 찍지 않는다). 그 밖에 정기 수집이 명단을 실은 회차는 그 발행이 끝난 시각을 받는다. 화면은
+  -- 그 발행부터 결과를 보여 왔고, 앞 build 뒤에 처음 수집한 공고도 같다(ADR 0139). 재처리나 백필이 실은 명단은 이 build가 처음 보여
+  -- 준다. 앞 build에 있던 회차면 활성화 시각을 받는다(활성 전환이 `activated_at`에 `computed_at`을 적으므로 그 값을 쓴다). 앞
+  -- build에 없던 회차면 지난 회차를 새로 들인 것이라 모름(null)이다 — 지금으로 찍으면 지난 결과 수천 건이 오늘 들어온 것으로 보인다.
+  -- 앞 활성 build가 없는 첫 build도 모두 null이다(AGENTS 3).
   case
-    when roster.list_count is null or prior.auction_attempt_id is null then null
+    when roster.list_count is null then null
     when prior.list_count is not null then prior.result_visible_at
-    else coalesce(arrival.published_at, %(visible_at)s::timestamptz)
+    when arrival.published_at is not null then arrival.published_at
+    when prior.auction_attempt_id is not null then %(visible_at)s::timestamptz
   end
 from latest
 cross join previous
