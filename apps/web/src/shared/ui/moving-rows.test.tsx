@@ -98,6 +98,14 @@ describe('차례가 바뀌는 줄(moving-rows)', () => {
     expect(underlays(container)).toEqual([['가'], ['나'], ['다']]);
   });
 
+  test('거의 다 옮긴 줄이 또 바뀌면, 두 번 전의 줄이 아니라 방금 그 자리에 보이던 줄을 깔아 둔다', () => {
+    const { container, rerender } = render(rows('가나다'));
+    rerender(rows('나가다'));
+    away.set('가', -10);
+    rerender(rows('나다가'));
+    expect(underlays(container)).toEqual([['가'], ['가'], ['다']]);
+  });
+
   test('늘 보이는 내 줄이 가려진 자리에서 위로 올라오면, 밀려난 줄의 자리에도 앞 그림을 깔아 둔다', () => {
     const { container, rerender } = render(rows('가나다라마', '마'));
     rerender(rows('가마나다라', '마'));

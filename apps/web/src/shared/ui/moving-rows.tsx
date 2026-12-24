@@ -30,6 +30,16 @@ interface SeenRow {
   readonly look: HTMLElement;
 }
 
+/** 지금 문서에 있는 줄 하나다. 움직이는 것은 `body`이고 `box`는 그것이 보이는 네모다. */
+interface ShownRow {
+  readonly key: string;
+  readonly row: Element;
+  readonly body: Element;
+  readonly box: DOMRect;
+  /** 다 옮긴 뒤 설 자리다. */
+  readonly rest: number;
+}
+
 /** class인 까닭은 `getSnapshotBeforeUpdate`다. 줄이 자리를 바꾸기 직전에 보이던 자리를 재는 일은 hook으로 할 수 없다. */
 export class MovingRows extends Component<MovingRowsProps> {
   private readonly list = createRef<HTMLUListElement>();
@@ -37,11 +47,11 @@ export class MovingRows extends Component<MovingRowsProps> {
   override getSnapshotBeforeUpdate(before: MovingRowsProps): readonly SeenRow[] | null {
     const keys = keysOf(before.children);
     if (keys.join() === keysOf(this.props.children).join()) return null;
-    return this.shownRows(keys).map(({ key, row, body, box }, line) => ({
-      key,
+    return this.shownRows(keys).map((row, line) => ({
+      key: row.key,
       line,
-      top: box.top,
-      look: lookOf(row, body, box.height)
+      top: row.box.top,
+      look: lookOf(row)
     }));
   }
 
@@ -78,8 +88,8 @@ export class MovingRows extends Component<MovingRowsProps> {
     }
   }
 
-  /** 자리가 모자라 가려진 줄은 뺀다. 앞서 깔아 둔 그림이 남아 있어도 움직이는 것은 맨 뒤에 있다. `rest`는 다 옮긴 뒤 설 자리다. */
-  private shownRows(keys: readonly string[]) {
+  /** 자리가 모자라 가려진 줄은 뺀다. 앞서 깔아 둔 그림이 남아 있어도 움직이는 것은 맨 뒤에 있다. */
+  private shownRows(keys: readonly string[]): readonly ShownRow[] {
     return [...(this.list.current?.children ?? [])].flatMap((row, index) => {
       const key = keys[index];
       const body = row.lastElementChild;
@@ -103,18 +113,19 @@ function keysOf(rows: ReactNode): readonly string[] {
 }
 
 /**
- * 두 줄이 엇갈리거나 가려졌던 줄이 올라오는 동안 자리가 비지 않게, 앞 줄의 그림을 그 자리에 깔아 둔다. 옮기던 도중이면 그 줄의 속은 아직 다른 자리에 있으므로
- * 이미 깔려 있던 그림을 이어 쓴다.
+ * 두 줄이 엇갈리거나 가려졌던 줄이 올라오는 동안 자리가 비지 않게, 그 자리에 보이던 그림을 깔아 둔다. 옮기던 도중이라 속이 아직 반 줄 넘게 떨어져 있으면 그
+ * 자리에 보이던 것은 이미 깔려 있던 그림이다.
  */
-function lookOf(row: Element, body: Element, height: number): HTMLElement {
+function lookOf({ row, body, box, rest }: ShownRow): HTMLElement {
   const under = row.firstElementChild;
-  if (under !== null && under !== body) return under.cloneNode(true) as HTMLElement;
+  if (under !== null && under !== body && Math.abs(box.top - rest) > box.height / 2)
+    return under.cloneNode(true) as HTMLElement;
   // 줄마다 다른 색을 `li`가 준다(내 사업장).
   const look = row.cloneNode(false) as HTMLElement;
   look.append(body.cloneNode(true));
   look.ariaHidden = 'true';
   look.classList.add('absolute', 'inset-x-0', 'top-0');
-  look.style.height = `${height}px`;
+  look.style.height = `${box.height}px`;
   keepGrown(look);
   return look;
 }
