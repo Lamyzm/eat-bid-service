@@ -115,22 +115,24 @@ test('품목 칸에서 직접 고르면 그 품목의 공고만 나오고 막대
   );
 });
 
-test('휴대폰에서 거름을 모두 풀어도 찾기 칸과 표가 올라오지 않는다', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openWork(page);
-  const places = () =>
-    page
-      .locator('#main-content')
-      .locator(
-        '[data-slot="notices-search"], [data-slot="notices-conditions"], [data-slot="notices-scroll"]'
-      )
-      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
-  const before = await places();
-  expect(before).toHaveLength(3);
-  await page.locator('#main-content [data-slot="notices-every"]').click();
-  await workReady(page);
-  expect(await places()).toEqual(before);
-});
+for (const width of [390, 768]) {
+  test(`거름을 모두 풀어도 찾기 칸과 표가 올라오지 않는다: 폭 ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openWork(page);
+    const places = () =>
+      page
+        .locator('#main-content')
+        .locator(
+          '[data-slot="notices-search"], [data-slot="notices-conditions"], [data-slot="notices-scroll"]'
+        )
+        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+    const before = await places();
+    expect(before).toHaveLength(3);
+    await page.locator('#main-content [data-slot="notices-every"]').click();
+    await workReady(page);
+    expect(await places()).toEqual(before);
+  });
+}
 
 test('작은 칸 넷의 숫자는 제목 아래 같은 자리에 서고, 방식의 막대가 빠지지 않는다', async ({
   page
