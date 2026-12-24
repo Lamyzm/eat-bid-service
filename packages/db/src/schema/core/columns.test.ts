@@ -143,6 +143,7 @@ describe("canonical column 계약", () => {
       "source_category_label",
       "lineage_observed",
       "posted_at",
+      "actual_opened_at",
     ]);
     expect(columnNullability(auctionRevision)).toEqual({
       auction_revision_id: true,
@@ -159,6 +160,7 @@ describe("canonical column 계약", () => {
       base_amount: false,
       planned_amount: false,
       posted_at: false,
+      actual_opened_at: false,
       floor_rate: false,
       currency: true,
       roster_submission_count: false,

@@ -140,6 +140,7 @@ def build_eat_auction_v2_projection(
         reserve_price_draw=_reserve_price_draw(record),
         attempt_links=_attempt_links(record),
         posted_at=instant_datetime(record.schedule.posted_at),
+        actual_opened_at=instant_datetime(record.schedule.actual_opened_at),
     )
 
 
