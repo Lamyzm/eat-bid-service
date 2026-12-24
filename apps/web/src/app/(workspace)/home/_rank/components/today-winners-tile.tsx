@@ -7,13 +7,14 @@
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { FlowText } from '@/shared/ui/flow-number';
+import { ChangedText } from '@/shared/ui/moving-rows';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useTodayWinners } from '../hooks/use-today-winners';
 import { todayWinnersView, type TodayWinnersView } from '../utils/present-today-winners';
 import { RANK_TILE } from '../utils/tile';
-import { GhostRankBars, RankBar, RankLines } from './rank-bar';
+import { GhostRankBars, RankLines } from './rank-bar';
 
 export function TodayWinnersTile() {
   const state = useTodayWinners();
@@ -40,16 +41,14 @@ function TodayWinnersFace({ view }: { readonly view: TodayWinnersView }) {
     case 'ranked':
       return (
         <>
-          <TileNumber size='name'>{view.first}</TileNumber>
+          <TileNumber size='name'>
+            <ChangedText>{view.first}</ChangedText>
+          </TileNumber>
           <TileCaption>
             <FlowText>{view.caption}</FlowText>
           </TileCaption>
           <TileFigure>
-            <RankLines>
-              {view.rows.map((row) => (
-                <RankBar key={row.key} row={row} />
-              ))}
-            </RankLines>
+            <RankLines rows={view.rows} />
           </TileFigure>
         </>
       );

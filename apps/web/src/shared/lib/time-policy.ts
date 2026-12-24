@@ -65,9 +65,11 @@ export const intakePoll = Object.freeze({
   arrivalLife: elapsedMinutes(30)
 });
 
-/** 홈의 남은 시간이 초마다 바뀌는 주기와, 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
+/** 홈의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
 export const homeBeat = Object.freeze({
   second: elapsedSeconds(1),
+  minute: elapsedMinutes(1),
+  bySecond: elapsedMinutes(10),
   raceMonth: elapsedSeconds(0.95)
 });
 
@@ -93,6 +95,11 @@ export const dotFlightTime = Object.freeze({
 
 /** 고른 표시가 옆 것으로 미끄러지는 시간이다. 누른 반응이 늦어 보이지 않게 펼침판이 옮겨 가는 시간(0.32초)보다 짧다. */
 export const pickedMarkTime = elapsedSeconds(0.24);
+
+/** 보는 동안 순위가 바뀐 줄이 새 자리로 가는 시간이다. 함께 바뀌는 막대(`--motion-duration-grow`)·숫자와 같이 끝난다(#1289). */
+export const changedRowTime = elapsedSeconds(0.44);
+/** 바뀐 이름이 서서히 서는 시간이다. */
+export const changedTextTime = elapsedSeconds(0.24);
 
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
 export const retryWait = Object.freeze({

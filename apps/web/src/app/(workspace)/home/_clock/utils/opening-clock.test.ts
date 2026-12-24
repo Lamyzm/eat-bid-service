@@ -48,7 +48,7 @@ const at = (text: string) => instantMilliseconds(text);
 
 describe('다음 개찰까지 칸의 말', () => {
   test('10시 42분에 11시 개찰이면 18분과 그 시각 공고 수를 보인다', () => {
-    expect(clockFace(view, NOW)).toEqual({ main: '18분', sub: '11:00에 1건' });
+    expect(clockFace(view, NOW)).toEqual({ main: '18분', sub: '11:00에 1건', countsTo: null });
   });
 
   test('응답을 받은 뒤 11시가 지나면 받은 줄에서 11시 30분을 다음으로 고른다', () => {
@@ -61,10 +61,23 @@ describe('다음 개찰까지 칸의 말', () => {
     expect(clockFace(view, later).main).toBe('30분');
   });
 
+  test('개찰이 10분 남으면 초까지 세고, 그 시각이 되면 다음 개찰로 넘어가 다시 분으로 센다', () => {
+    const countsTo = (text: string) => clockFace(view, at(text)).countsTo;
+    expect(countsTo('2026-11-23T01:49:00Z')).toBeNull();
+    expect(countsTo('2026-11-23T01:50:00Z')).toBe(ELEVEN);
+    expect(countsTo('2026-11-23T01:59:00Z')).toBe(ELEVEN);
+    expect(clockFace(view, at(ELEVEN))).toEqual({
+      main: '30분',
+      sub: '11:30에 1건',
+      countsTo: null
+    });
+  });
+
   test('오늘 개찰이 모두 끝나고 앞으로 개찰도 없으면 오늘은 끝이라고 한다', () => {
     expect(clockFace(view, at('2026-11-23T03:00:00Z'))).toEqual({
       main: '오늘은 끝',
-      sub: '오늘 3건'
+      sub: '오늘 3건',
+      countsTo: null
     });
   });
 
@@ -78,7 +91,8 @@ describe('다음 개찰까지 칸의 말', () => {
     };
     expect(clockFace({ kind: 'opening-day', openingDay: tomorrow }, NOW)).toEqual({
       main: '내일 9시',
-      sub: '09:30에 5건'
+      sub: '09:30에 5건',
+      countsTo: null
     });
   });
 
@@ -90,7 +104,8 @@ describe('다음 개찰까지 칸의 말', () => {
     };
     expect(clockFace({ kind: 'opening-day', openingDay: over }, NOW)).toEqual({
       main: '27일 9시',
-      sub: '09:30에 5건'
+      sub: '09:30에 5건',
+      countsTo: null
     });
   });
 });
@@ -163,7 +178,11 @@ describe('다음 개찰까지 칸의 갈래', () => {
   test('확장을 연결하지 않았으면 나온 결과만 센다', () => {
     const results = clockView(homeResponse({ businesses: disconnected, openingDay }));
     expect(clockTitle(results)).toBe('오늘 내 결과');
-    expect(clockFace(results, NOW)).toEqual({ main: '1건', sub: '오늘 나온 결과' });
+    expect(clockFace(results, NOW)).toEqual({
+      main: '1건',
+      sub: '오늘 나온 결과',
+      countsTo: null
+    });
   });
 
   test('확장을 연결하지 않았으면 명단을 기다리는 공고를 구슬과 목록에서도 뺀다', () => {
@@ -206,6 +225,10 @@ describe('다음 개찰까지 칸의 갈래', () => {
     expect(clockView(homeResponse({ businesses: never })).kind).toBe('no-notices');
     const connected = clockView(homeResponse());
     expect(clockTitle(connected)).toBe('오늘 내 공고');
-    expect(clockFace(connected, NOW)).toEqual({ main: '0건', sub: '넣은 공고' });
+    expect(clockFace(connected, NOW)).toEqual({
+      main: '0건',
+      sub: '넣은 공고',
+      countsTo: null
+    });
   });
 });

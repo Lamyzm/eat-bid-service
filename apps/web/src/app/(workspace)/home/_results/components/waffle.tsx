@@ -32,7 +32,14 @@ function gridVariables(count: number): CSSProperties {
   );
 }
 
-export function Waffle({ marks }: { readonly marks: readonly (WaffleMark | 'ghost')[] }) {
+interface WaffleProps {
+  readonly marks: readonly (WaffleMark | 'ghost')[];
+  /** 방금 늘어난 칸이다. 가운데서부터 제 색으로 채워진다. */
+  readonly filling?: ReadonlySet<number>;
+  readonly onFilled?: () => void;
+}
+
+export function Waffle({ marks, filling, onFilled }: WaffleProps) {
   return (
     <div aria-hidden data-slot='waffle-area'>
       <div
@@ -40,10 +47,15 @@ export function Waffle({ marks }: { readonly marks: readonly (WaffleMark | 'ghos
         data-dots
         data-dense={marks.length > DENSE}
         style={gridVariables(marks.length)}
+        onAnimationEnd={onFilled}
       >
         {marks.map((mark, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- 칸은 몇 번째인지가 전부인 그림이다.
-          <span key={index} className={cn('rounded-[18%]', MARK[mark])} />
+          <span
+            key={index}
+            data-filling={filling?.has(index) || undefined}
+            className={cn('rounded-[18%]', MARK[mark])}
+          />
         ))}
       </div>
     </div>

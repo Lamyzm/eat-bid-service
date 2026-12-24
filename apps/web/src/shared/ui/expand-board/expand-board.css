@@ -75,11 +75,13 @@
     background-color: var(--tile-ground);
     color: var(--tile-ink);
     /* 닫은 칸은 제자리로 다 줄어든 뒤에 앞에서 내려온다(`board-tile.tsx`의 움직임 320ms). 바로 내려오면 줄어드는 칸 위로 옆 칸이 겹친다. */
-    transition: z-index 0s 320ms;
+    transition:
+      z-index 0s 320ms,
+      translate var(--motion-duration-enter) var(--motion-easing-standard);
   }
   /* 다른 칸이 열린 채 닫히는 칸은 바로 내려온다. 기다리면 새로 여는 칸을 덮는다. */
   [data-slot='expand-board']:has([data-expanded]) [data-slot='board-tile'] {
-    transition: none;
+    transition: translate var(--motion-duration-enter) var(--motion-easing-standard);
   }
   [data-slot='tile-body'] {
     position: absolute;
@@ -269,10 +271,49 @@
       rotate: 90deg;
     }
   }
-  /* 누르는 동안만 줄어든다. 놓을 때 바로 돌아와야 Motion이 재는 처음 크기가 어긋나지 않아 전환은 `:active`에만 둔다. */
-  [data-slot='board-tile']:has(> * > [data-slot='tile-toggle'][aria-expanded='false']:active) {
+  /* 마우스를 올린 칸은 살짝 떠오른다. 움직이지 않는 자리(`board-cell`)에 올렸는지를 묻는다 — 칸에 물으면 아래 끝에 걸친 마우스 밑에서 칸이 달아나 떨린다.
+     그림자는 자리가 그리고 진하기만 바뀐다. */
+  @media (hover: hover) {
+    [data-slot='expand-board']:not(:has([data-expanded])) [data-slot='board-cell']::before {
+      position: absolute;
+      inset: 0;
+      border-radius: 24px;
+      box-shadow: var(--eb-shadow-lift);
+      opacity: 0;
+      transition:
+        opacity var(--motion-duration-enter) var(--motion-easing-standard),
+        translate var(--motion-duration-enter) var(--motion-easing-standard);
+      content: '';
+    }
+    [data-slot='expand-board']:not(:has([data-expanded]))
+      [data-slot='board-cell']:hover:has(> * > * > [data-slot='tile-toggle'])::before {
+      opacity: 1;
+      translate: 0 -0.1875rem;
+    }
+    [data-slot='expand-board']:not(:has([data-expanded]))
+      [data-slot='board-cell']:hover
+      > [data-slot='board-tile']:has(> * > [data-slot='tile-toggle']) {
+      translate: 0 -0.1875rem;
+    }
+    /* 옆으로 비킨 칸은 자리가 따로 없다(`contents`). 칸은 두고 안의 글만 떠오른다. */
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='board-tile']:not([data-expanded]):hover
+      > [data-slot='tile-body'] {
+      translate: 0 -0.125rem;
+    }
+  }
+  [data-slot='tile-body'] {
+    transition: translate var(--motion-duration-enter) var(--motion-easing-standard);
+  }
+  /* 누르는 동안만 내려앉아 줄어든다. 놓을 때 바로 돌아와야 Motion이 재는 처음 크기가 어긋나지 않아 크기의 전환은 `:active`에만 둔다. */
+  [data-slot='expand-board']
+    [data-slot='board-cell']
+    > [data-slot='board-tile']:has(> * > [data-slot='tile-toggle'][aria-expanded='false']:active) {
+    translate: 0 0;
     scale: 0.985;
-    transition: scale var(--motion-duration-press) var(--motion-easing-standard);
+    transition:
+      translate var(--motion-duration-press) var(--motion-easing-standard),
+      scale var(--motion-duration-press) var(--motion-easing-standard);
   }
 
   /* ── 읽기에 실패한 칸: 칸이 스스로 둔 경계의 실패만 다룬다(펼친 내용 안의 경계는 그 자리의 것). 다시 시도 단추는 칸 전체를 덮은 누름 자리보다 위에
@@ -467,6 +508,7 @@
     display: contents;
   }
   [data-slot='board-cell'] {
+    position: relative;
     display: grid;
   }
   [data-slot='board-cell'][data-phone='full'] {

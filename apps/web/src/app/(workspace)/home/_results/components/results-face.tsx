@@ -14,6 +14,7 @@ import {
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
+import { useFilledPlaces } from '../hooks/use-filled-places';
 import { useNewResults } from '../hooks/use-seen-results';
 import { monthCaption, openedCount, resultsView, type ResultFigures } from '../utils/month-results';
 import type { NewCount } from '../utils/new-results';
@@ -30,7 +31,13 @@ export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
     case 'no-entries':
       return <EmptyResults>넣은 공고가 개찰되면 나와요</EmptyResults>;
     case 'month':
-      return <MonthFace figures={view.figures} news={fresh} />;
+      return (
+        <MonthFace
+          figures={view.figures}
+          scope={home.businesses.map(({ businessId }) => businessId).join()}
+          news={fresh}
+        />
+      );
   }
 }
 
@@ -47,11 +54,14 @@ function EmptyResults({ children }: { readonly children: string }) {
 
 function MonthFace({
   figures,
+  scope,
   news
 }: {
   readonly figures: ResultFigures;
+  readonly scope: string;
   readonly news: NewCount | null;
 }) {
+  const filling = useFilledPlaces(figures, scope);
   return (
     <>
       <TileNumber unit='건'>{groupDigits(figures.won)}</TileNumber>
@@ -64,7 +74,11 @@ function MonthFace({
           <GhostWaffle />
         ) : (
           <>
-            <Waffle marks={waffleMarks(figures)} />
+            <Waffle
+              marks={waffleMarks(figures)}
+              filling={filling.places}
+              onFilled={filling.clear}
+            />
             <TileLegend>
               <LegendMark className='bg-tile-won'>
                 <FlowText>{`낙찰 ${groupDigits(figures.won)}`}</FlowText>

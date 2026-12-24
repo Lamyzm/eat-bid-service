@@ -19,6 +19,10 @@
     gap: var(--gap);
     align-content: end;
   }
+  /* 보는 동안 새 결과가 오면 늘어난 칸만 가운데서부터 제 색으로 채워진다(#1289). */
+  [data-slot='waffle'] > [data-filling] {
+    animation: waffle-fill var(--motion-duration-grow) var(--motion-easing-settle) backwards;
+  }
   /* 천 건이 넘어 줄 사이가 10px보다 좁아지면 사이도 그 3할로 함께 좁힌다. 사이를 그대로 두면 칸이 사이보다 작아져 색이 흐려진다. */
   [data-slot='waffle'][data-dense='true'] {
     --gap: min(0.1875rem, 30cqh / var(--rows));
@@ -371,5 +375,11 @@
       flex-direction: column;
       justify-content: flex-start;
     }
+  }
+}
+
+@keyframes waffle-fill {
+  from {
+    scale: 0;
   }
 }
