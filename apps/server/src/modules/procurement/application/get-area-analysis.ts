@@ -22,7 +22,7 @@ import {
   type ExploreReads,
 } from "./area-analysis-explore";
 import type { AreaAnalysisFactRecord, AreaAnalysisReader, EligibilityAreaRecord, SubmittedAreaRecord } from "./area-analysis-reader";
-import type { AuctionLedgerFactRecord } from "./auction-ledger-reader";
+import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import { AUCTION_LEDGER_CALCULATION_VERSION, ledgerRow, type AuctionLedgerRowRecord } from "./auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { AuctionLedgerWindowInvalid, MAX_AUCTION_LEDGER_MONTHS } from "./get-auction-ledger";
@@ -187,7 +187,7 @@ export class GetAreaAnalysis {
   constructor(
     private readonly snapshot: UnitOfWork,
     private readonly businesses: RegisteredBusinessReader,
-    private readonly ledger: { activeRoundSummaryBuildId(snapshot: TransactionHandle): Promise<bigint | null> },
+    private readonly ledger: Pick<AuctionLedgerReader, "roundSummaryBasis">,
     private readonly reader: AreaAnalysisReader,
     private readonly clock: Clock,
   ) {}
@@ -252,7 +252,7 @@ export class GetAreaAnalysis {
     const linked = supplierPartyId !== null;
     const requested = input.eligibilityAreaId === null ? null : await this.reader.findArea(handle, input.eligibilityAreaId);
     if (input.eligibilityAreaId !== null && requested === null) throw new EligibilityAreaNotFound(input.eligibilityAreaId);
-    const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
+    const roundSummaryBuildId = (await this.ledger.roundSummaryBasis(handle))?.buildId ?? null;
     if (roundSummaryBuildId === null) {
       return { linked, supplierPartyId, roundSummaryBuildId, area: null, submittedAreas: [], facts: [], explore: null };
     }

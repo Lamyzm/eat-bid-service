@@ -1,5 +1,5 @@
 /**
- * @module 책임: 홈 집계 줄 사실 port를 업체들의 명단 투찰에서 출발하는 활성 회차 요약 집합 SQL 하나와 행 매핑으로 구현한다(#1178). `내 지역`을
+ * @module 책임: 홈 집계 줄 사실 port를 업체들의 명단 투찰에서 출발하는 회차 요약 집합 SQL 하나와 행 매핑으로 구현한다(#1178). `내 지역`을
  * 고르는 SQL은 `home-region-sql.ts`가 소유한다.
  *
  * 회차 선택과 결과 판정 재료는 결과 기간 집계 SQL(`drizzle-result-period-reader.ts`의 `resultFactsQuery`)과 같은 꼴이다: 업체 투찰이 그 회차
@@ -13,6 +13,7 @@ import type { AuctionLedgerWindow } from "../../application/auction-ledger-reade
 import type { MyHomeReader, MyHomeRosterFactRecord } from "../../application/my-home-reader";
 import type { MyHomeSidoTally } from "../../home/application/home-region";
 import { homeTopSidoQuery } from "../../home/infrastructure/drizzle/home-region-sql";
+import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import {
@@ -25,7 +26,6 @@ import {
   windowPredicate,
 } from "./drizzle-auction-ledger-reader";
 import { postgresInstant } from "./drizzle-auction-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { bidRateValue, bigintValue, moneyValue, observedBidRateValue, observedLabel } from "./postgres-row-values";
 
@@ -63,7 +63,10 @@ type TopSidoRow = Readonly<{ sido_id: string | bigint; auction_count: number; co
 /** 낙찰 결정이 판정에 쓰일 만큼 관측됐는가다. 행 매핑(`awardDecisionOf`)이 결정으로 읽는 조건과 같아야 한다. */
 const decided = (award: SQL) => sql`(${award}.supplier_party_id is not null and ${award}.awarded_rate is not null)`;
 
-export function homeRosterFactsQuery(input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] }): SQL {
+export function homeRosterFactsQuery(
+  rounds: RoundSummaryRelation,
+  input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] },
+): SQL {
   const parties = sql`${bigintArrayLiteral(input.supplierPartyIds)}::bigint[]`;
   return sql`
     with mine as materialized (
@@ -81,18 +84,11 @@ export function homeRosterFactsQuery(input: AuctionLedgerWindow & { readonly sup
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)} and mine.bid_rate >= summary.floor_rate) as lowest_valid_rate,
              min(mine.rank) as own_rank
         from (select distinct auction_attempt_id, auction_revision_id, opened_at from mine) candidate
-        cross join lateral (
-          select picked.auction_attempt_id, picked.auction_revision_id, picked.opened_at, picked.floor_rate
-            from mart.org_round_summary picked
-           where picked.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-             and picked.auction_attempt_id = candidate.auction_attempt_id
-             and picked.auction_revision_id = candidate.auction_revision_id
-             and picked.opened_at = candidate.opened_at
-             and picked.quarantine_reason is null
-             and ${windowPredicate(sql`picked.opened_at`, input)}
-           -- PK(build, 공고)라 한 줄뿐이다. limit은 planner가 활성 요약 전체를 해시하는 계획으로 끌어올리지 못하게 막는다(결과 기간 집계와 같다).
-           limit 1
-        ) summary
+        cross join ${rounds.at(sql`candidate.auction_attempt_id`, (round) => sql`
+          ${round}.auction_revision_id = candidate.auction_revision_id
+          and ${round}.opened_at = candidate.opened_at
+          and ${round}.quarantine_reason is null
+          and ${windowPredicate(sql`${round}.opened_at`, input)}`)} summary
         join mine on mine.auction_revision_id = summary.auction_revision_id and mine.opened_at = summary.opened_at
        group by summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, mine.supplier_party_id
     )
@@ -110,9 +106,7 @@ export function homeRosterFactsQuery(input: AuctionLedgerWindow & { readonly sup
            own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate,
            own.own_rank, summary.result_visible_at
       from own
-      join mart.org_round_summary summary
-        on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-       and summary.auction_attempt_id = own.auction_attempt_id
+      cross join ${rounds.at(sql`own.auction_attempt_id`)} summary
       join core.auction_revision revision on revision.auction_revision_id = own.auction_revision_id
       left join core.award_decision award on award.auction_revision_id = own.auction_revision_id
       left join lateral (
@@ -170,16 +164,18 @@ export class DrizzleMyHomeReader implements MyHomeReader {
     snapshot: TransactionHandle,
     input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] },
   ): Promise<readonly MyHomeRosterFactRecord[]> {
-    if (input.supplierPartyIds.length === 0) return [];
-    return (await rowsOf<HomeFactRow>(snapshot, homeRosterFactsQuery(input))).map(factOf);
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null || input.supplierPartyIds.length === 0) return [];
+    return (await rowsOf<HomeFactRow>(snapshot, homeRosterFactsQuery(rounds, input))).map(factOf);
   }
 
   async findTopSido(
     snapshot: TransactionHandle,
     input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] },
   ): Promise<MyHomeSidoTally | null> {
-    if (input.supplierPartyIds.length === 0) return null;
-    const [top] = await rowsOf<TopSidoRow>(snapshot, homeTopSidoQuery(input));
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null || input.supplierPartyIds.length === 0) return null;
+    const [top] = await rowsOf<TopSidoRow>(snapshot, homeTopSidoQuery(rounds, input));
     return top === undefined
       ? null
       : { sidoId: bigintValue(top.sido_id), auctionCount: top.auction_count, countedAuctions: top.counted_auctions };

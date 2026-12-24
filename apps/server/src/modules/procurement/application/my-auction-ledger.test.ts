@@ -71,7 +71,7 @@ function harness(options: {
     list: async () => options.businesses ?? [business(3n, 7701n)],
   };
   const ledger: AuctionLedgerReader = {
-    activeRoundSummaryBuildId: async () => 601n,
+    roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }),
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,

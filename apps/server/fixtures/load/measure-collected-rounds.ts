@@ -1,0 +1,262 @@
+/**
+ * @module 책임: 회차 요약 build 뒤에 쌓인 수집이 늘 때 홈과 소식 조회가 얼마나 느려지는지 운영 크기의 합성 DB에서 HTTP로 잰다(ADR 0139).
+ *
+ * 쌓인 공고 수를 0에서 2만까지 늘려 가며 같은 요청을 보낸다. 합성 자료라 실제 업체와 공고가 들어 있지 않다. 컨테이너를 띄우고 몇 분 동안 디스크를
+ * 쓰므로 `pnpm heavy`로 부른다.
+ *
+ * 쓰는 법: `bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [느린 문장 계획을 둘 폴더]` (apps/server에서)
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+
+import { publicHttpOperationRegistry } from "@eatbid/contracts";
+import { fixedClock, Temporal } from "@eatbid/domain";
+import postgres from "postgres";
+
+import { createApp } from "../../src/bootstrap/create-app";
+import { parseEnvironment } from "../../src/platform/config/environment";
+import type { ObservedStatement } from "../../src/platform/database/managed-database";
+import { disposableDatabase, type DisposableDatabase, type TestSql } from "../disposable-database.fixture";
+import { withBusinessNumberCheckDigit } from "../read-plan/operation-check";
+import { signedInSessionAuthenticator } from "../session-authenticator.fixture";
+import { advanceAppIdentities } from "./synthetic-seed";
+
+const [resultPath, planDirectory] = process.argv.slice(2);
+if (resultPath === undefined) throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더]");
+
+const NOW = Temporal.Instant.from("2026-12-14T06:00:00Z");
+const TODAY = "2026-12-14";
+const ORIGIN = "http://localhost:3000";
+const FIRST_TODAY = 2_019_964;
+const [REUSED_RUNS, FRESH_RUNS] = [20, 8];
+
+/** build 뒤에 쌓인 수집이다. 앞 단계에 더해 간다. 결과는 오늘 개찰 공고이고 나머지는 상태가 그대로인 앞으로 열릴 공고다. */
+const STEPS = [
+  { name: "수집 없음", results: [0, 0], notices: [0, 0], publications: 0 },
+  { name: "결과 700건", results: [0, 700], notices: [0, 0], publications: 5 },
+  { name: "하루 최대 결과 4,037건", results: [700, 4_037], notices: [0, 0], publications: 20 },
+  { name: "결과 4,037건과 공고 6,000건", results: [0, 0], notices: [0, 6_000], publications: 20 },
+  { name: "결과 4,037건과 공고 16,000건", results: [0, 0], notices: [6_000, 16_000], publications: 20 },
+] as const;
+
+type Query = Readonly<Record<string, unknown>>;
+interface Shape { readonly operationId: string; readonly path?: Query; readonly query?: Query }
+/** 홈 첫 접속이 한꺼번에 보내는 조회다: 서버 렌더의 셋과 브라우저가 이어 부르는 칸들이다. */
+const HOME: readonly Shape[] = [
+  { operationId: "getMyHome", query: { include: ["region", "collected"] } },
+  { operationId: "getMyWinnerRanking", query: { include: ["cumulative"] } },
+  { operationId: "listMyBusinesses" },
+  { operationId: "getIntakeStatus", query: { include: ["visible-through"] } },
+  { operationId: "getIntakeRegionCounts", query: { include: ["collected"] } },
+  { operationId: "listIntakeFeed", query: { include: ["collected"] } },
+];
+const OTHERS: readonly Shape[] = [
+  { operationId: "listTodayIntake", query: { kind: "results" } },
+  { operationId: "getMyResultPeriods", query: { include: ["won-amount", "near-miss", "points", "point-methods"] } },
+  { operationId: "getMyAuctionLedger" },
+  { operationId: "listMyAreaAwards" },
+  { operationId: "listMyResultAuctions" },
+  { operationId: "listOpeningDays" },
+  { operationId: "getOpeningDay", path: { day: TODAY } },
+  { operationId: "getMyOpeningDay", path: { day: TODAY } },
+];
+
+function urlOf(shape: Shape): string {
+  const operation = publicHttpOperationRegistry.find((candidate) => candidate.operationId === shape.operationId);
+  if (operation === undefined) throw new Error(`계약에 없는 operation이다: ${shape.operationId}`);
+  const buildPath = operation.buildPath as (input: { readonly path: unknown; readonly query?: unknown }) => string;
+  const path = shape.path ?? (operation.pathSchema.safeParse(undefined).success ? undefined : {});
+  const query = shape.query ?? (operation.querySchema.safeParse(undefined).success ? undefined : {});
+  return buildPath({ path, query });
+}
+
+async function runServer<A>(database: DisposableDatabase, observe: (statement: ObservedStatement) => void, work: (base: string) => Promise<A>): Promise<A> {
+  const runtime = await createApp({
+    environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: database.apiUrl }),
+    clock: fixedClock(NOW),
+    logWriter: (line) => { if (line.includes('"level":"error"')) console.error(line.slice(0, 500)); },
+    sessionAuthenticator: signedInSessionAuthenticator,
+    testOnlyStatementObserver: (_requestId, statement) => observe(statement),
+  });
+  const server = await runtime.listen(0, "127.0.0.1");
+  try {
+    return await work(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+  } finally {
+    await runtime.shutdown();
+  }
+}
+
+async function timed(base: string, shape: Shape): Promise<{ readonly milliseconds: number; readonly bytes: number }> {
+  const started = performance.now();
+  const response = await fetch(base + urlOf(shape), { headers: { origin: ORIGIN } });
+  const body = await response.text();
+  if (!response.ok) throw new Error(`${shape.operationId}: ${response.status} ${body.slice(0, 300)}`);
+  return { milliseconds: performance.now() - started, bytes: body.length };
+}
+
+function summary(samples: readonly number[]) {
+  const sorted = [...samples].sort((left, right) => left - right);
+  const at = (ratio: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * ratio) - 1)] ?? 0);
+  return { p50: at(0.5), p95: at(0.95), max: at(1) };
+}
+
+async function registerBusinesses(owner: TestSql, base: string): Promise<void> {
+  const initialized = await fetch(`${base}/api/v1/me/initialization`, { method: "POST", headers: { origin: ORIGIN } });
+  if (!initialized.ok) throw new Error(`계정 첫 진입 ${initialized.status}: ${await initialized.text()}`);
+  const [account] = await owner<{ principal: string; workspace: string }[]>`
+    select principal_id::text as principal, workspace_id::text as workspace from app.workspace_membership order by workspace_id desc limit 1`;
+  if (account === undefined) throw new Error("작업공간이 없다");
+  await owner`insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
+    values (${account.workspace}::bigint, '2026-12-01T00:00:00Z', '2027-12-01T00:00:00Z', 'payment', ${account.principal}::bigint, '2026-12-01T00:00:00Z')`;
+  for (let party = 1; party <= 10; party += 1) {
+    const number = withBusinessNumberCheckDigit((1_000_000_000 + party * 37).toString());
+    await owner`update core.code_value set code = ${number} where code_value_id = ${50_000 + party}`;
+    await owner`with business as (
+        insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
+        values (${account.workspace}::bigint, ${number}, ${account.principal}::bigint) returning registered_business_id
+      )
+      insert into app.registered_business_eligibility_area (registered_business_id, eligibility_area_code_value_id, set_by_principal_id)
+      select registered_business_id, 400 + area, ${account.principal}::bigint from business cross join generate_series(1, 5) area`;
+  }
+}
+
+/** 공고 구간 하나를 새 개정본으로 수집해 발행 여러 개로 나눠 싣는다. 결과면 명단 40줄(내 업체 10곳 가운데 넷 포함)과 낙찰이 있다. */
+async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[number]): Promise<void> {
+  if (step.publications === 0) return;
+  const resultFrom = FIRST_TODAY + step.results[0];
+  const resultUntil = FIRST_TODAY + step.results[1];
+  const noticeFrom = 2_024_001 + step.notices[0];
+  const noticeUntil = 2_024_001 + step.notices[1];
+  await owner.unsafe(`
+    set session_replication_role = replica;
+    create temporary table collected as
+      select a.*, 6000000 + a.attempt_id as revision_id, a.attempt_id < 2024001 as result, 1 + a.attempt_id % ${step.publications} as publication
+        from measured_attempt a
+       where (a.attempt_id >= ${resultFrom} and a.attempt_id < ${resultUntil}) or (a.attempt_id >= ${noticeFrom} and a.attempt_id < ${noticeUntil});
+    insert into core.auction_revision (auction_revision_id, auction_attempt_id, normalized_record_id, observation_id, content_sha256, display_bid_no, source_status,
+        title, announced_at, deadline_at, opened_at, base_amount, planned_amount, floor_rate, currency, roster_submission_count, source_roster_size, source_category_label, lineage_observed)
+      overriding system value
+      select c.revision_id, c.attempt_id, c.revision_id, c.revision_id, md5(c.revision_id::text) || md5('r'), r.display_bid_no, case when c.result then '낙찰' else '진행중' end, r.title,
+             r.announced_at, r.deadline_at, r.opened_at, r.base_amount, case when c.result then r.base_amount * 0.998 end, r.floor_rate, 'KRW',
+             case when c.result then 40 end, null, '육류', true
+        from collected c join core.auction_revision r on r.auction_revision_id = c.attempt_id;
+    insert into core.auction_organization (auction_revision_id, organization_id, role) select revision_id, organization_id, 'purchaser' from collected;
+    insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
+      select c.revision_id, link.code_value_id, link.role from collected c join core.auction_revision_code_value link on link.auction_revision_id = c.attempt_id;
+    insert into core.bid_submission (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id, supplier_party_id, submitted_at,
+        amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observed_roster_size, observation_id, supplier_label)
+      select c.revision_id, c.attempt_id, c.opened_at, g, party, party, c.opened_at - interval '20 hours', 9000000 + g, null, 'KRW', (89.5 + g * 0.05)::numeric(15, 3), g + 1,
+             1326, 40, c.revision_id, '합성 업체 ' || party
+        from collected c cross join generate_series(0, 39) g
+       cross join lateral (select case when g < 4 then 1 + (c.attempt_id + g) % 10 else 1000 + (c.attempt_id * 37 + g * 101) % 9000 end as party) entrant
+       where c.result;
+    insert into core.award_decision (auction_revision_id, auction_attempt_id, awarded_roster_ordinal, source_supplier_account_id, supplier_party_id, awarded_at,
+        awarded_amount, currency, awarded_rate, runner_up_rate, source_status_code_value_id, observation_id)
+      select revision_id, attempt_id, 10, party, party, opened_at, 9000000, 'KRW', 90.0, 90.1, 1326, revision_id
+        from collected cross join lateral (select 1000 + (attempt_id * 37 + 1010) % 9000 as party) winner where result;
+    insert into ingest.run (run_id, mode, status, build_sha, parser_version, workflow_name, started_at, ended_at, expected_count, captured_count, published_count, excluded_count)
+      select md5('collected-run-${index}-' || publication)::uuid, 'poll-results', 'published', repeat('a', 40), 'eat-v1', 'collected-${index}-' || publication,
+             timestamptz '2026-12-14 10:00+09', timestamptz '2026-12-14 10:00+09' + (${index} * 60 + publication) * interval '1 minute', count(*), count(*), count(*), 0
+        from collected group by publication;
+    insert into ingest.publication (publication_id, run_id, status, validated_at, activated_at, expected_count, normalized_count, published_count, canonical_fingerprint,
+        projector_version, projected_member_count, projection_progressed_at)
+      select md5('collected-publication-${index}-' || publication)::uuid, md5('collected-run-${index}-' || publication)::uuid, 'published', timestamptz '2026-12-14 10:00+09',
+             timestamptz '2026-12-14 10:00+09' + (${index} * 60 + publication) * interval '1 minute', count(*), count(*), count(*), repeat('c', 64), 'projector-1', count(*),
+             timestamptz '2026-12-14 10:00+09' + (${index} * 60 + publication) * interval '1 minute'
+        from collected group by publication;
+    insert into ingest.publication_record (publication_id, normalized_record_id)
+      select md5('collected-publication-${index}-' || publication)::uuid, revision_id from collected;
+    drop table collected;
+    set session_replication_role = origin;
+  `);
+}
+
+/** 요청 하나가 보낸 문장을 같은 권한으로 다시 돌려, 오래 걸린 문장의 계획을 남긴다. */
+async function slowStatements(database: DisposableDatabase, statements: readonly ObservedStatement[], label: string) {
+  const session = postgres(database.apiUrl, { max: 1, prepare: false, connection: { work_mem: "16MB", effective_cache_size: "6GB" } as never });
+  const slow: { milliseconds: number; head: string }[] = [];
+  try {
+    for (const [index, statement] of statements.entries()) {
+      if (!/^\s*(\(?\s*select|with)\b/i.test(statement.text)) continue;
+      const rows = await session.unsafe<{ "QUERY PLAN": string }[]>(`explain (analyze, buffers) ${statement.text}`, statement.parameters as never[]);
+      const plan = rows.map((row) => row["QUERY PLAN"]).join("\n");
+      const milliseconds = Number(/Execution Time: ([\d.]+) ms/.exec(plan)?.[1] ?? 0);
+      const head = statement.text.replace(/\s+/g, " ").trim().slice(0, 110);
+      if (milliseconds >= 50) slow.push({ milliseconds: Math.round(milliseconds), head });
+      if (planDirectory !== undefined && milliseconds >= 50) writeFileSync(join(planDirectory, `${label}-${index}.txt`), `${head}\n\n${plan}\n`);
+    }
+  } finally {
+    await session.end();
+  }
+  return slow.sort((left, right) => right.milliseconds - left.milliseconds).slice(0, 4);
+}
+
+const log = (text: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${text}`);
+
+await disposableDatabase({
+  task: "1344-collected-volume",
+  migrationApplyCount: 1,
+  seed: async (owner) => {
+    // 일회용 DB라 내구성을 끈다. 계획에 영향을 주는 설정은 운영(`infra/base/app.yaml`)과 맞춘다. 공유 버퍼는 다시 띄워야 바뀌어 기본 128MB(운영 2GB)다.
+    for (const setting of ["fsync = off", "synchronous_commit = off", "full_page_writes = off", "max_wal_size = '8GB'", "maintenance_work_mem = '512MB'", "work_mem = '16MB'",
+      "effective_cache_size = '6GB'"]) await owner.unsafe(`alter system set ${setting}`);
+    await owner`select pg_reload_conf()`;
+    log("자료를 채운다");
+    await owner.unsafe(readFileSync(join(import.meta.dir, "collected-rounds-volume.sql"), "utf8"));
+    log("통계를 만든다");
+    await owner.unsafe("vacuum analyze");
+  },
+}).withDatabase(async (database) => {
+  const owner = database.owner;
+  await advanceAppIdentities(owner);
+  await runServer(database, () => undefined, (base) => registerBusinesses(owner, base));
+  const [size] = await owner<{ size: string }[]>`select pg_size_pretty(pg_database_size(current_database())) as size`;
+  const report: Record<string, unknown> = { now: NOW.toString(), databaseSize: size?.size, steps: [] };
+  for (const [index, step] of STEPS.entries()) {
+    await collectStep(owner, index, step);
+    log(step.name);
+    const measured: Record<string, unknown> = {};
+    // 서버를 다시 띄워 재사용 없이 첫 접속을 잰다. 연결만 미리 맺는다.
+    const [fresh, freshEach]: [number[], Record<string, number[]>] = [[], {}];
+    for (let run = 0; run < FRESH_RUNS; run += 1) {
+      await runServer(database, () => undefined, async (base) => {
+        await timed(base, { operationId: "listMyBusinesses" });
+        const started = performance.now();
+        await Promise.all(HOME.map(async (shape) => { (freshEach[shape.operationId] ??= []).push((await timed(base, shape)).milliseconds); }));
+        fresh.push(performance.now() - started);
+      });
+    }
+    measured["홈 첫 접속(재사용 없음, 한꺼번에)"] = summary(fresh);
+    for (const [operationId, samples] of Object.entries(freshEach)) measured[`  첫 접속 ${operationId}`] = summary(samples);
+    const statements: ObservedStatement[] = [];
+    let recording = false;
+    await runServer(database, (statement) => { if (recording) statements.push(statement); }, async (base) => {
+      const together: number[] = [];
+      await Promise.all(HOME.map((shape) => timed(base, shape)));
+      for (let run = 0; run < REUSED_RUNS; run += 1) {
+        const started = performance.now();
+        await Promise.all(HOME.map((shape) => timed(base, shape)));
+        together.push(performance.now() - started);
+      }
+      measured["홈 다시 접속(한꺼번에)"] = summary(together);
+      for (const shape of [...HOME, ...OTHERS]) {
+        statements.length = 0;
+        recording = true;
+        const first = await timed(base, shape);
+        recording = false;
+        const sent = [...statements];
+        await timed(base, shape);
+        const samples: number[] = [];
+        for (let run = 0; run < REUSED_RUNS; run += 1) samples.push((await timed(base, shape)).milliseconds);
+        measured[shape.operationId] = {
+          ...summary(samples), first: Math.round(first.milliseconds), kb: Math.round(first.bytes / 102.4) / 10, statements: sent.length,
+          slow: await slowStatements(database, sent, `${index}-${shape.operationId}`),
+        };
+      }
+    });
+    (report.steps as unknown[]).push({ step: step.name, measured });
+    writeFileSync(resultPath, `${JSON.stringify(report, null, 1)}\n`);
+  }
+});
+log("끝");

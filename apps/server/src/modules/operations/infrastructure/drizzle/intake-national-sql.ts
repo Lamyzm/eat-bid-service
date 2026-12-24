@@ -8,6 +8,8 @@
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { roundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
+import type { RoundSummarySource } from "../../../../platform/database/round-summary/round-summary-basis";
 import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import { itemAtomCte } from "../../../procurement/infrastructure/drizzle/open-auction-queries";
 import { supplierPartyLabelSql } from "../../../procurement/infrastructure/drizzle/organization-label-sql";
@@ -32,14 +34,13 @@ function utc(column: SQL): SQL {
  * 오늘 결과 줄의 낙찰 업체 순위다. 결과 줄의 `winner`와 같은 열(`winner_supplier_party_id`, eaT 낙찰 결정)로 세므로 오늘 결과 줄에서 업체마다 센
  * 수와 같다. 순위는 같은 수면 같은 순위(`rank()`, 1·2·2·4)이고, 싣는 순서는 수 많은 순 → 이름 → 업체 id다. 이름은 셈 뒤에 업체마다 한 번 읽는다.
  */
-export function intakeTodayWinnersQuery(scope: IntakeTodayScope & { readonly buildId: bigint }, limit: number): SQL {
+export function intakeTodayWinnersQuery(scope: IntakeTodayScope, limit: number): SQL {
   return sql`
     with ${dayRowCtes(scope)},
     winner_count as (
       select summary.winner_supplier_party_id as party, count(*)::integer as auction_count
         from day_row
-        join mart.org_round_summary summary
-          on summary.build_id = ${scope.buildId}::bigint and summary.auction_attempt_id = day_row.auction_attempt_id
+        cross join ${roundSummaryRelation(scope.rounds).at(sql`day_row.auction_attempt_id`)} summary
        where summary.winner_supplier_party_id is not null
        group by summary.winner_supplier_party_id
     ),
@@ -92,18 +93,17 @@ export function intakeLastArrivalBeforeQuery(scope: IntakeTodayScope & { readonl
 }
 
 /**
- * 개찰 예정 공고가 있는 첫 KST 날짜의 시작이다. 개찰 시각은 회차 요약의 `opened_at`(eaT 공고 상세의 개찰 일시, 개찰 전에도 있다)이다. (build,
- * opened_at) 색인을 `[from, until)` 앞에서부터 읽어 격리되지 않은 첫 회차 하나에서 멈춘다. 창 안에 없으면 행이 없다.
+ * 개찰 예정 공고가 있는 첫 KST 날짜의 시작이다. 개찰 시각은 회차 요약의 `opened_at`(eaT 공고 상세의 개찰 일시, 개찰 전에도 있다)이다. build에 든 공고는
+ * (build, opened_at) 색인을 `[from, until)` 앞에서부터 읽어 격리되지 않은 첫 회차 하나에서 멈춘다. 창 안에 없으면 행이 없다.
  *
  * 그날의 수(`intakeOpeningsDayQuery`)와 문장을 나눈 까닭: 한 문장에서 이 값을 CTE로 넘기면 planner가 둘째 범위가 하루인지 몰라 회차를 훨씬 많이
  * 잡고, 개정본 표를 통째로 훑어 붙이는 계획을 고른다(#1264 CI, 추정 386만 행). 날짜를 값으로 넘기면 하루 범위의 색인 읽기가 된다.
  */
-export function intakeFirstOpeningDayQuery(input: { readonly buildId: bigint; readonly from: Temporal.Instant; readonly until: Temporal.Instant }): SQL {
+export function intakeFirstOpeningDayQuery(input: { readonly rounds: RoundSummarySource | null; readonly from: Temporal.Instant; readonly until: Temporal.Instant }): SQL {
   return sql`
     select ${utc(sql`date_trunc('day', summary.opened_at at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'`)} as day_start
-      from mart.org_round_summary summary
-     where summary.build_id = ${input.buildId}::bigint
-       and summary.opened_at >= ${instant(input.from)} and summary.opened_at < ${instant(input.until)}
+      from ${roundSummaryRelation(input.rounds).rows} summary
+     where summary.opened_at >= ${instant(input.from)} and summary.opened_at < ${instant(input.until)}
        and summary.quarantine_reason is null
      order by summary.opened_at
      limit 1`;
@@ -114,16 +114,15 @@ export function intakeFirstOpeningDayQuery(input: { readonly buildId: bigint; re
  * 회차는 뺀다. 개찰 예정 수와 전국 현황판이 같은 줄을 센다.
  *
  * `opened`는 결과가 나온 공고다 — 명단이 있거나, 명단 없이 최신 개정본의 eaT 상태 이름이 `유찰`이다. 명단 투찰 수 0은 개찰 전 관측에도 있어 유찰의
- * 근거로 쓰지 않는다. 처음 보인 시각(`result_visible_at`)으로도 판정하지 않는다 — 명단을 가진 채 mart에 처음 들어온 회차는 그 시각을 몰라 null이다.
+ * 근거로 쓰지 않는다. 처음 보인 시각(`result_visible_at`)으로도 판정하지 않는다 — 재처리로 명단을 든 채 처음 들어온 회차는 그 시각을 몰라 null이다.
  */
-export function openingRowsSql(input: { readonly buildId: bigint; readonly dayStart: Temporal.Instant; readonly dayEnd: Temporal.Instant }): SQL {
+export function openingRowsSql(input: { readonly rounds: RoundSummarySource | null; readonly dayStart: Temporal.Instant; readonly dayEnd: Temporal.Instant }): SQL {
   return sql`
       select summary.region_sido_code_value_id as sido_id, summary.region_sigungu_code_value_id as sigungu_id,
              (summary.list_count is not null or revision.source_status = ${FAILED_STATUS_NAME}::text) as opened
-        from mart.org_round_summary summary
+        from ${roundSummaryRelation(input.rounds).rows} summary
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
-       where summary.build_id = ${input.buildId}::bigint
-         and summary.opened_at >= ${instant(input.dayStart)} and summary.opened_at < ${instant(input.dayEnd)}
+       where summary.opened_at >= ${instant(input.dayStart)} and summary.opened_at < ${instant(input.dayEnd)}
          and summary.quarantine_reason is null
          and revision.source_status <> ${CANCELLED_STATUS_NAME}::text`;
 }
@@ -133,7 +132,7 @@ export function openingRowsSql(input: { readonly buildId: bigint; readonly daySt
  * 날을 찾으려면 창을 다시 훑어야 한다.
  */
 export function intakeOpeningsDayQuery(input: {
-  readonly buildId: bigint;
+  readonly rounds: RoundSummarySource | null;
   readonly dayStart: Temporal.Instant;
   readonly dayEnd: Temporal.Instant;
   readonly asOf: Temporal.Instant;

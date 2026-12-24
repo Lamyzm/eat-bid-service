@@ -5,6 +5,7 @@
 import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
+import { roundSummaryBasisKey, type RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { ReadinessReader } from "../../account/application/readiness-reader";
@@ -39,9 +40,9 @@ export const MY_HOME_REPLAY_MONTHS = 12;
 /** 다음 개찰을 찾는 창이다. eaT 공고는 게시부터 마감까지 길어야 두세 주라 확장이 관측한 넣은 공고는 이 안에서 개찰한다. */
 const NEXT_OPENING_LOOKAHEAD = Temporal.Duration.from({ hours: 24 * 31 });
 /**
- * 숫자와 줄은 두 읽기 스냅샷에서 온다(숫자는 결과 화면과 같은 기간 셈 읽기가 자기 스냅샷을 연다). 그 사이 회차 요약·재생 성적 build가 바뀌면
- * 한 응답 안에서 숫자와 줄이 다른 build를 말하므로 한 번 더 읽는다. 두 번째도 어긋나면 그대로 내고 근거에는 숫자의 build를 싣는다 —
- * build는 30분마다 바뀌어 두 번 연달아 걸릴 일은 드물고, 끝없이 다시 읽으면 요청이 끝나지 않을 수 있다.
+ * 숫자와 줄은 두 읽기 스냅샷에서 온다(숫자는 결과 화면과 같은 기간 셈 읽기가 자기 스냅샷을 연다). 그 사이 회차 요약이나 재생 성적이 바뀌면
+ * 한 응답 안에서 숫자와 줄이 다른 시점을 말하므로 한 번 더 읽는다. 두 번째도 어긋나면 그대로 내고 근거에는 숫자의 기준을 싣는다 — 수집은
+ * 몇 분에 한 번 발행돼 두 번 연달아 걸릴 일은 드물고, 끝없이 다시 읽으면 요청이 끝나지 않을 수 있다.
  */
 const READ_ATTEMPTS = 2;
 
@@ -72,7 +73,8 @@ export interface MyHomeRecord {
   };
   /** `includeRegion`을 준 요청에만 있다. 넣은 공고의 시도를 하나도 읽지 못했으면 null이다. */
   readonly region?: MyHomeRegionRecord | null;
-  readonly roundSummaryBuildId: bigint | null;
+  /** 숫자가 읽은 회차 요약의 기준이다. 활성 build가 없으면 null이다. */
+  readonly roundSummary: RoundSummaryBasis | null;
   readonly replayBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
 }
 
@@ -174,18 +176,18 @@ export class GetMyHome {
           .map((each) => ({ month: each, comparison: replayComparisonOf(tally.tallies.auctions({ fromMonth: each, throughMonth: each }), "selected") })),
       },
       ...(input.includeRegion ? { region: lines.region } : {}),
-      roundSummaryBuildId: tally.roundSummaryBuildId,
-      // 숫자가 지표라 숫자의 build를 싣는다. 숫자 쪽이 재생 값을 물을 공고가 없어 build를 읽지 않았으면 줄 쪽 build다.
+      roundSummary: tally.roundSummary,
+      // 숫자가 지표라 숫자의 기준을 싣는다. 숫자 쪽이 재생 값을 물을 공고가 없어 build를 읽지 않았으면 줄 쪽 build다.
       replayBuild: tally.replayBuild ?? lines.replayBuild,
     };
     // 한쪽이 재생 성적을 읽지 않았으면(물을 공고가 없음) 견줄 것이 없다.
     const sameReplay = tally.replayBuild === null || lines.replayBuild === null || tally.replayBuild.buildId === lines.replayBuild.buildId;
-    return { record, consistent: lines.roundSummaryBuildId === tally.roundSummaryBuildId && sameReplay };
+    return { record, consistent: roundSummaryBasisKey(lines.roundSummary) === roundSummaryBasisKey(tally.roundSummary) && sameReplay };
   }
 
   /**
    * 홈 줄은 지난달 첫날부터 지금까지 개찰한 줄과 앞으로 31일 안에 개찰할 줄이다. 한 읽기 스냅샷에서 명단 줄과 확장 관측 줄을 읽는다 — 다른
-   * 시점을 보면 같은 (공고, 사업장)이 두 번 서거나 빠진다. 회차 요약 build가 없으면 장부처럼 줄이 없다.
+   * 시점을 보면 같은 (공고, 사업장)이 두 번 서거나 빠진다. 활성 회차 요약 build가 없으면 장부처럼 줄이 없다.
    *
    * 줄은 계정의 활성 사업장 전부로 읽는다 — 새 결과가 사업장 고르기와 상관없이 계정 단위다. 고르지 않은 요청이면 기간 셈 읽기가 이미
    * 전부를 골랐으므로 등록 목록을 다시 읽지 않는다.
@@ -198,14 +200,14 @@ export class GetMyHome {
   ): Promise<{
     readonly rows: readonly MyHomeRowRecord[];
     readonly region: MyHomeRegionRecord | null;
-    readonly roundSummaryBuildId: bigint | null;
+    readonly roundSummary: RoundSummaryBasis | null;
     readonly replayBuild: MyHomeRecord["replayBuild"];
   }> {
     const openedFrom = kstMonthStart(spans.rowsFrom);
     const read = await this.snapshot.run(async (handle) => {
-      const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
+      const roundSummary = await this.ledger.roundSummaryBasis(handle);
       const all = input.businessIds === null ? selected : await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, null);
-      if (roundSummaryBuildId === null || all.length === 0) return { roundSummaryBuildId, all, region: null, roster: [], observed: [] };
+      if (roundSummary === null || all.length === 0) return { roundSummary, all, region: null, roster: [], observed: [] };
       const supplierPartyIds = partiesOf(all);
       const roster = supplierPartyIds.length === 0 ? [] : await this.rows.findRosterFacts(handle, { openedFrom, openedBefore: asOf, supplierPartyIds });
       // 홈의 다른 최근 1년 칸(놓쳤지만 eatbid면 낙찰)과 같은 기간·같은 고른 사업장이다.
@@ -220,7 +222,7 @@ export class GetMyHome {
         registeredBusinessIds: all.map((business) => business.registeredBusinessId),
         withListedBidCount: true,
       });
-      return { roundSummaryBuildId, all, region, roster, observed };
+      return { roundSummary, all, region, roster, observed };
     });
     const opened = read.observed.filter((record) => Temporal.Instant.compare(record.round.openedAt, asOf) < 0);
     const upcoming = read.observed.filter((record) => Temporal.Instant.compare(record.round.openedAt, asOf) >= 0);
@@ -229,7 +231,7 @@ export class GetMyHome {
     return {
       rows: [...withReplay(candidates, replay.values), ...upcomingRowsOf(upcoming)],
       region: read.region,
-      roundSummaryBuildId: read.roundSummaryBuildId,
+      roundSummary: read.roundSummary,
       replayBuild: replay.build,
     };
   }

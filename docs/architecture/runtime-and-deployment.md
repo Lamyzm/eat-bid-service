@@ -53,6 +53,8 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 반영한 활성 build가 있으면 아무것도 하지 않고 성공한다. mutex는 `eatbid-mart-build`(스냅샷 단계는 쓰지 않는다), priority는 40이다. 발행마다
 세 mart를 다 만들던 때 poll-open 한 회차가 36~46분(그중 marts 16~29분)이 되어 하루 72회 계획 중 5~24회만 돌았다.
 시각의 근거(개찰 반영·기존 예약과의 분 충돌)는 ADR 0060 결정 4와 `history-marts.yaml` 주석이다.
+다음 예약까지 들어온 결과는 서버가 `core`에서 함께 읽으므로 홈의 결과 건수는 이 예약을 기다리지 않는다([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md)).
+예약이 밀리면 화면이 틀리는 대신 조회가 느려진다. 서버가 `core`에서 읽을 발행이 쌓이기 때문이다.
 업체 상세가 읽는 업체 회차 mart(`firm_round_entry`)는 이 묶음에 들지 않는다. CronWorkflow `eatbid-firm-marts`가 매일 21:36 KST에
 entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 만든다. 입력 고르기와 "이미 반영했으면 건너뛴다"는 같고, mutex도
 같은 `eatbid-mart-build`, priority는 학습 맞춤 값(30)보다 낮은 25다(#935, [ADR 0099](../adr/0099-firm-lookup-reads-firm-round-mart.md) 결정 3).
@@ -83,7 +85,7 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 고르고(성적이 없거나 끝 달이 지난 달보다 앞선 업체), 없으면 쓰지 않고 바로 끝난다.
 있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2·V6로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
 `eatbid-mart-build`이고 priority는 과거 기록 mart(40)·학습 맞춤(30)·재처리 전진(20)보다 낮고 회수(10)보다 높은 15다 — 정시 수집 뒤의 mart 짓기를 밀어내지 않는다. 회차마다
-대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상(확인 대상과 값 받는 등록 업체)을 알린다.
+대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 대상 수에 맞춘 시간 안에 성적에 오르지 않은 대상(확인 대상과 값 받는 등록 업체)을 알린다.
 DB 일시 오류로 실패한 계산은 다음 회차가 모두 세 번까지 다시 하고, 계산 오류는 같은 달에 되풀이하지 않는다(ADR 0123 2026-12-24 보완). 지난 달 K2 모형은
 이미지에 실린 연구 달별 모형(`value_check/archive/`)을 운영자 entrypoint `value-check-model-archive`로 한 번 보관한다(활성화하지 않음).
 절차는 [확인 대상 재생 운영](../operations/value-check-replay.md)이 소유한다.

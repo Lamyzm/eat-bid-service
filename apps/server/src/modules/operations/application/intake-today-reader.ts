@@ -1,13 +1,14 @@
 /**
  * @module 책임: 오늘 수집이 읽는 회차 띠·시도별 건수·회차에 붙은 줄 record와, 활성 build 하나를 고정해 그것을 읽는 port를 정의한다(05 §5.5).
  *
- * 회차에 줄을 붙이는 규칙은 adapter SQL이 한 곳에서 소유한다 — 줄의 받은 시각(build 활성화) 직전에 끝난 이 갈래의 발행 회차다. 발행 연결
- * (`mart.build.publication_id → ingest.publication.run_id`)이 더 직접적이지만 API 역할이 `ingest.publication`을 읽지 못하고, 권한을 열면
- * 배포 중 옛 서버 readiness가 떨어진다. 2026-12-16 운영 30일 실측에서 열린 공고 build 1,222개 중 1,217개가 두 규칙에서 같은 회차였다.
+ * 회차에 줄을 붙이는 규칙은 adapter SQL이 한 곳에서 소유한다 — 줄의 받은 시각 직전에 끝난 이 갈래의 발행 회차다. 받은 시각은 새 공고면 그 줄을 처음
+ * 실은 build의 활성화, 결과면 명단을 처음 실은 발행이 끝난 시각이다(ADR 0139). 2026-12-16 운영 30일 실측에서 열린 공고 build 1,222개 중 1,217개가
+ * 발행 연결(`mart.build.publication_id`)로 찾은 회차와 같았다.
  */
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { BaseRelativeBidRate, BidRate, Money, Temporal } from "@eatbid/domain";
 
+import type { RoundSummarySource } from "../../../platform/database/round-summary/round-summary-basis";
 import type { MartBuildLineage } from "../../procurement/application/mart-build-lineage";
 
 export type IntakeTodayKind = "notices" | "results";
@@ -105,6 +106,8 @@ export interface IntakeTodayWindow {
 export interface IntakeTodayScope {
   readonly kind: IntakeTodayKind;
   readonly buildId: bigint | null;
+  /** 결과 갈래가 읽을 회차 요약의 기준이다(ADR 0139). 새 공고 갈래이거나 활성 build가 없으면 null이다. */
+  readonly rounds: RoundSummarySource | null;
   readonly window: IntakeTodayWindow;
   /**
    * eaT 참가제한지역(`eat:eligibility-area`) code value id 목록이다. null이면 거르지 않는다. 고른 코드를 하나라도 포함한 줄만 남기며 코드를
@@ -170,9 +173,15 @@ export interface IntakeOpeningsRecord {
   readonly unknownRegionCount: number;
 }
 
+/** 갈래가 읽는 활성 build다. 한 요청의 모든 읽기가 이 하나를 받아, 읽는 사이에 새 수집이 끝나도 숫자와 줄이 같은 시점을 말한다. */
+export interface IntakeTodayBuild {
+  readonly lineage: MartBuildLineage;
+  readonly rounds: RoundSummarySource | null;
+}
+
 export interface IntakeTodayReader {
-  /** 갈래가 읽는 mart의 활성 build 계보다. 없으면 null — 그때 줄은 없고 회차 띠만 있다. */
-  activeBuild(kind: IntakeTodayKind): Promise<MartBuildLineage | null>;
+  /** 갈래가 읽는 mart의 활성 build다. 없으면 null — 그때 줄은 없고 회차 띠만 있다. */
+  activeBuild(kind: IntakeTodayKind): Promise<IntakeTodayBuild | null>;
   overview(scope: IntakeTodayScope): Promise<IntakeTodayOverviewRecord>;
   page(scope: IntakeTodayScope & { readonly buildId: bigint }, query: IntakeTodayPageQuery): Promise<IntakeTodayPage>;
   /** 오늘 결과 줄(참가제한지역 거름 포함, 시도 거름 없음)의 낙찰 업체 순위 앞 `limit`곳이다. */
@@ -182,8 +191,8 @@ export interface IntakeTodayReader {
   /** 활성 새 공고 build에서 그 날 앞에 처음 보인 공고 가운데 가장 늦은 받은 시각이다. 없으면 null이다. */
   lastArrivalBefore(scope: IntakeTodayScope & { readonly buildId: bigint }): Promise<Temporal.Instant | null>;
   /**
-   * 회차 요약 활성 build에서 `[from, until)`에 개찰하는 공고 가운데 가장 이른 KST 개찰일의 공고 수와 공고지역 시도별 수다. 격리된 회차와 최신
+   * 회차 요약에서 `[from, until)`에 개찰하는 공고 가운데 가장 이른 KST 개찰일의 공고 수와 공고지역 시도별 수다. 격리된 회차와 최신
    * 개정본의 eaT 상태 이름이 `공고취소`인 공고는 세지 않는다.
    */
-  openings(input: { readonly buildId: bigint; readonly from: Temporal.Instant; readonly until: Temporal.Instant; readonly asOf: Temporal.Instant }): Promise<IntakeOpeningsRecord>;
+  openings(input: { readonly rounds: RoundSummarySource | null; readonly from: Temporal.Instant; readonly until: Temporal.Instant; readonly asOf: Temporal.Instant }): Promise<IntakeOpeningsRecord>;
 }

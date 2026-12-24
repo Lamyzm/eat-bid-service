@@ -223,7 +223,7 @@ export const planScenarios: readonly PlanScenario[] = [
     run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
       const reader = new DrizzleAuctionLedgerReader();
       const window = windowBefore(samples, 365);
-      await reader.activeRoundSummaryBuildId(snapshot);
+      await reader.roundSummaryBasis(snapshot);
       await reader.findBySupplier(snapshot, { ...window, supplierPartyId: samples.supplierPartyId });
       await reader.findByOrganization(snapshot, {
         ...window,
@@ -456,7 +456,7 @@ export const planScenarios: readonly PlanScenario[] = [
       const reader = new DrizzleOpeningDayListReader();
       const window = { ...windowBefore(samples, openingDayListSpanDays), publishedThrough: samples.anchor };
       await reader.list(snapshot, window);
-      await reader.listOwn(snapshot, { ...window, buildId: samples.roundSummaryBuildId ?? 1n, supplierPartyIds: [samples.supplierPartyId] });
+      await reader.listOwn(snapshot, { ...window, supplierPartyIds: [samples.supplierPartyId] });
     }),
   },
   {
@@ -830,9 +830,8 @@ export const planScenarios: readonly PlanScenario[] = [
   {
     reader: procurement("drizzle-national-rule-round-reader.ts"),
     name: "상세 방식별 지난 값 — 전국 규칙 명단",
-    // 회차 요약 PK(build, 회차)로 개정본을 찾고 그 회차·개찰 시각의 명단 줄을 센다(#1197). 표본에 요약 build가 없으면 첫 번호로 잰다.
-    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
-      new DrizzleNationalRuleRoundReader().find(snapshot, samples.roundSummaryBuildId ?? 1n, [samples.auctionAttemptId])),
+    // 회차 요약 PK(build, 회차)로 개정본을 찾고 그 회차·개찰 시각의 명단 줄을 센다(#1197).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleNationalRuleRoundReader().find(snapshot, [samples.auctionAttemptId])),
   },
   {
     reader: procurement("drizzle-business-area-reader.ts"),
@@ -1033,8 +1032,8 @@ export const planScenarios: readonly PlanScenario[] = [
       // 표본 DB에 활성 build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다. 하루는 기준 시각 앞 24시간이다.
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
       for (const kind of ["notices", "results"] as const) {
-        const lineage = await reader.activeBuild(kind);
-        const scope = { kind, buildId: lineage?.buildId ?? 1n, window, eligibilityAreaIds: null };
+        const active = await reader.activeBuild(kind);
+        const scope = { kind, buildId: active?.lineage.buildId ?? 1n, rounds: active?.rounds ?? null, window, eligibilityAreaIds: null };
         await reader.overview(scope);
         await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
         await reader.page(scope, { sidoId: null, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });
@@ -1047,9 +1046,10 @@ export const planScenarios: readonly PlanScenario[] = [
     run: async ({ database, samples }) => {
       const reader = new DrizzleIntakeTodayReader(database);
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
-      const notices = { kind: "notices" as const, buildId: (await reader.activeBuild("notices"))?.buildId ?? 1n, window, eligibilityAreaIds: null };
-      const resultBuild = (await reader.activeBuild("results"))?.buildId ?? 1n;
-      const results = { kind: "results" as const, buildId: resultBuild, window, eligibilityAreaIds: null };
+      const notices = { kind: "notices" as const, buildId: (await reader.activeBuild("notices"))?.lineage.buildId ?? 1n, rounds: null, window, eligibilityAreaIds: null };
+      const active = await reader.activeBuild("results");
+      const rounds = active?.rounds ?? null;
+      const results = { kind: "results" as const, buildId: active?.lineage.buildId ?? 1n, rounds, window, eligibilityAreaIds: null };
       // 홈 새 공고 펼침의 가장 무거운 꼴이다 — 품목(미표시 포함)과 찾기를 함께 건 최근 60줄.
       await reader.page(notices, {
         sidoId: null, runId: null, cursor: null, perRun: null, limit: 60,
@@ -1059,7 +1059,7 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.lastArrivalBefore(notices);
       await reader.page(results, { sidoId: null, runId: null, cursor: null, perRun: null, limit: 60 });
       await reader.winners(results, 10);
-      await reader.openings({ buildId: resultBuild, from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
+      await reader.openings({ rounds, from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
     },
   },
   {
@@ -1086,9 +1086,9 @@ export const planScenarios: readonly PlanScenario[] = [
       const reader = new DrizzleIntakeTodayReader(database);
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
       for (const kind of ["notices", "results"] as const) {
-        const lineage = await reader.activeBuild(kind);
+        const active = await reader.activeBuild(kind);
         // 화면이 내 사업장 지역으로 보내는 목록이다. 표본 회차의 제한지역 하나로 거름이 실제 개정본을 짚게 한다.
-        const scope = { kind, buildId: lineage?.buildId ?? 1n, window, eligibilityAreaIds: [samples.eligibilityAreaCodeValueId] };
+        const scope = { kind, buildId: active?.lineage.buildId ?? 1n, rounds: active?.rounds ?? null, window, eligibilityAreaIds: [samples.eligibilityAreaCodeValueId] };
         await reader.overview(scope);
         await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
         await reader.page(scope, { sidoId: samples.sidoCodeValueId, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });

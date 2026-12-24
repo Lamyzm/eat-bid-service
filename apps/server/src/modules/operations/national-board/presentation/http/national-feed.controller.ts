@@ -48,7 +48,7 @@ export class NationalFeedController {
   @ResponseSchema(operation.successResponses[200].schema)
   async list(@Query(new StandardSchemaPipe(operation.querySchema)) query: IntakeFeedQuery): Promise<IntakeFeedV1Response> {
     try {
-      return toIntakeFeedResponse(await this.runner.run(this.feed.execute(inputOf(query))));
+      return toIntakeFeedResponse(await this.runner.run(this.feed.execute(inputOf(query))), { collected: query.include?.includes("collected") === true });
     } catch (error) {
       if (error instanceof NationalBoardUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
       throw error;

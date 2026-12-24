@@ -54,7 +54,13 @@ export {
   type IntakeRegionSigungu,
   type IntakeRegionsV1Response,
 } from "./regions.response";
-export { intakeRegionsV1OperationRegistry, intakeRegionsV1Operations } from "./regions.operations";
+export {
+  INTAKE_NATIONAL_INCLUDES,
+  intakeRegionsQuerySchema,
+  intakeRegionsV1OperationRegistry,
+  intakeRegionsV1Operations,
+  type IntakeRegionsQuery,
+} from "./regions.operations";
 export {
   intakeFeedGroupRows,
   intakeFeedPageInstants,

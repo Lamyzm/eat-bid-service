@@ -11,8 +11,9 @@ import { myHomeV2ResponseSchema } from "./home.response";
 /**
  * 홈 집계에 덧붙일 칸이다(#1182). 보낸 요청에만 싣는다. 한 값도 배열로 편다.
  * - `region` 고른 사업장이 최근 1년에 넣은 공고가 가장 많은 공고지역 시도(`region`). 화면은 전국 현황판의 시군구 타일을 이 시도로 연다.
+ * - `collected` 회차 요약 숫자가 담은 결과 수집의 범위(`basis.collected`, ADR 0139).
  */
-export const MY_HOME_INCLUDES = ["region"] as const;
+export const MY_HOME_INCLUDES = ["region", "collected"] as const;
 export const myHomeIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_HOME_INCLUDES)).min(1).max(MY_HOME_INCLUDES.length),

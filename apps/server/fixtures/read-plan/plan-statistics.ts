@@ -24,17 +24,20 @@ export interface ProductionStatistics {
   readonly distinctInherited: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }
 
+/** API가 읽는 ingest 표다(ADR 0092·0139). 나머지 ingest 표는 화면 조회가 읽지 않아 사진에 넣지 않는다. */
+const ledgerRelations = ["ingest.run", "ingest.publication", "ingest.publication_record"];
+
 /** 지금 연결된 DB(운영 또는 그 복원본)에서 사진을 뜬다. 읽기만 한다. */
 export async function captureStatistics(sql: ReturnType<typeof postgres>, source: string): Promise<ProductionStatistics> {
   const relations = await sql<{ relation: string; tuples: number }[]>`
     select n.nspname || '.' || c.relname as relation, greatest(c.reltuples, 0)::float8 as tuples
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where c.relkind = 'r' and n.nspname in ('core', 'mart', 'app')
+     where c.relkind = 'r' and (n.nspname in ('core', 'mart', 'app') or n.nspname || '.' || c.relname in ${sql(ledgerRelations)})
      order by 1`;
   const columns = await sql<{ relation: string; column: string; n_distinct: number; inherited: boolean }[]>`
     select schemaname || '.' || tablename as relation, attname as column, n_distinct::float8 as n_distinct, inherited
       from pg_stats
-     where schemaname in ('core', 'mart', 'app')
+     where schemaname in ('core', 'mart', 'app') or schemaname || '.' || tablename in ${sql(ledgerRelations)}
      order by 1, 2`;
   const distinct: Record<string, Record<string, number>> = {};
   const distinctInherited: Record<string, Record<string, number>> = {};
@@ -45,6 +48,15 @@ export async function captureStatistics(sql: ReturnType<typeof postgres>, source
     distinct,
     distinctInherited,
   };
+}
+
+/**
+ * 발행 원장의 운영 행 수는 사진에 없다. 사진을 뜬 때에는 API가 ingest를 읽지 않아 core·mart·app만 떴다. 개정본 하나는 자기를 실은 발행의
+ * 구성원이 하나 이상 있으므로 개정본 수를 하한으로 쓴다. 다음에 사진을 뜨면 `captureStatistics`가 이 표도 적으므로 이 값은 쓰이지 않는다.
+ */
+function withPublicationLedger(statistics: ProductionStatistics): Readonly<Record<string, number>> {
+  const revisions = statistics.relations["core.auction_revision"];
+  return revisions === undefined ? statistics.relations : { "ingest.publication_record": revisions, ...statistics.relations };
 }
 
 function quoted(qualified: string): string {
@@ -134,7 +146,7 @@ export async function applyStatistics(owner: ReturnType<typeof postgres>, statis
   const present = new Set((await owner<{ relation: string }[]>`
     select n.nspname || '.' || c.relname as relation
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where c.relkind = 'r' and n.nspname in ('core', 'mart', 'app')`).map((row) => row.relation));
+     where c.relkind = 'r' and (n.nspname in ('core', 'mart', 'app') or n.nspname || '.' || c.relname in ${owner(ledgerRelations)})`).map((row) => row.relation));
   const presentColumns = new Set((await owner<{ key: string }[]>`
     select table_schema || '.' || table_name || '.' || column_name as key
       from information_schema.columns where table_schema in ('core', 'mart', 'app')`).map((row) => row.key));
@@ -155,7 +167,7 @@ export async function applyStatistics(owner: ReturnType<typeof postgres>, statis
   }
   await sampleWholeTables(owner, statistics, presentColumns);
   await owner.unsafe("analyze");
-  for (const [relation, tuples] of Object.entries(statistics.relations)) {
+  for (const [relation, tuples] of Object.entries(withPublicationLedger(statistics))) {
     if (!present.has(relation) || tuples === 0) continue;
     const [schema, table] = relation.split(".");
     // 표와 그 표의 색인 모두 같은 행 수로 둔다. 색인 비용도 색인의 reltuples로 셈한다.

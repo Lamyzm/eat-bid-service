@@ -120,8 +120,9 @@ seed도 두 표에 행을 넣지 않으므로 운영 DB의 `core.code_mapping`·
 
 ## 4. 누가 읽는가
 
-- API(`apps/server`)는 `core`·`mart`·`app`만 읽는다. `ingest`를 읽는 server 코드는 테스트뿐이다
-  (2026-09-10 grep). 1절의 역할 모델과 같다.
+- API(`apps/server`)는 `core`·`mart`·`app`을 읽고, `ingest`에서는 아래 표만 읽는다(SELECT만). 권한은 `infra/base/db-provisioning.sql`이 소유한다.
+  - `ingest.collection_source`·`ingest.run`: 관제 화면과 수집 표지(ADR 0092 결정 6).
+  - `ingest.publication`·`ingest.publication_record`: 회차 요약 build 뒤에 발행한 공고 찾기([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md) 결정 8).
 - mart build는 `core`와 함께 `ingest.publication`·`publication_record`·`normalized_record`(발행이 실은
   record type)와 `ingest.run`(수집 mode)을 읽고, `open_auction_snapshot`은 봉인된 release의 목록 관측을
   R2에서 다시 읽는다.

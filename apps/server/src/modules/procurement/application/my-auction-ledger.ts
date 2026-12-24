@@ -8,6 +8,7 @@
 import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
+import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
@@ -103,7 +104,8 @@ export interface MyAuctionLedgerRecord {
   readonly beforeOpening: { readonly total: number; readonly rows: readonly AuctionLedgerRowRecord[] } | null;
   /** 개표판 하루다. 묻지 않았거나 첫 쪽이 아니면 `not-asked`, 고른 달에 줄이 없으면 null이다. */
   readonly openingDay: MyAuctionLedgerOpeningDayRecord | null | "not-asked";
-  readonly roundSummaryBuildId: bigint | null;
+  /** 결과 줄을 읽은 회차 요약의 기준이다(ADR 0139). 활성 build가 없으면 null이고 줄도 없다. */
+  readonly roundSummary: RoundSummaryBasis | null;
   readonly learnedValueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
   /** 다시 계산한 값을 물었을 때만 있다. 읽은 재생 성적 활성 build이고, 아직 없으면 null이다(AGENTS 7). */
   readonly replayBuild?: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
@@ -184,7 +186,7 @@ function withinDay(window: AuctionLedgerWindow, day: KstDate | null): AuctionLed
 
 interface SnapshotRead {
   readonly selected: readonly MyLedgerBusiness[];
-  readonly roundSummaryBuildId: bigint | null;
+  readonly roundSummary: RoundSummaryBasis | null;
   readonly roster: readonly AuctionLedgerFactRecord[];
   readonly observed: readonly ObservedLedgerRoundRecord[];
   readonly monthKeys: readonly LedgerMonthKeyRecord[];
@@ -267,7 +269,7 @@ export class GetMyAuctionLedger {
       },
       // 개표판은 결과 조건을 따르지 않는 그날 줄 전부다 — 결과 칩과 같은 `all`에서 센다.
       openingDay: upcoming === null || !query.includeOpeningDay ? "not-asked" : openingDayOf({ opened: all, upcoming, month, asOf }),
-      roundSummaryBuildId: read.roundSummaryBuildId,
+      roundSummary: read.roundSummary,
       learnedValueBuild: lookups.valueBuild,
       ...(replay === undefined ? {} : { replayBuild: replay.build }),
     };
@@ -284,14 +286,14 @@ export class GetMyAuctionLedger {
     // 소유 판정을 사실 조회보다 먼저 한다.
     const selected = await selectMyLedgerBusinesses(this.businesses, handle, workspaceId, businessIds);
     const passPeriods = await this.ledger.listPassPeriods(handle, workspaceId);
-    const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
+    const roundSummary = await this.ledger.roundSummaryBasis(handle);
     const supplierPartyIds = partiesOf(selected);
     const registeredBusinessIds = selected.map((business) => business.registeredBusinessId);
     // 개찰 전 줄은 첫 쪽에만 싣는다. 쪽 키·다시 읽기 요청까지 실으면 쪽마다 같은 줄을 다시 읽는다.
     // 개표판의 오늘도 개찰 전 줄을 쓰므로 둘 중 하나만 물어도 읽는다. 무엇을 실을지는 `read`가 가른다.
     const wantsUpcoming = (query.includeBeforeOpening || query.includeOpeningDay) && query.cursor === null && query.ids === null;
-    const empty = { selected, roundSummaryBuildId, roster: [], observed: [], monthKeys: [], passPeriods, upcoming: wantsUpcoming ? [] : null };
-    if (roundSummaryBuildId === null || selected.length === 0) return empty;
+    const empty = { selected, roundSummary, roster: [], observed: [], monthKeys: [], passPeriods, upcoming: wantsUpcoming ? [] : null };
+    if (roundSummary === null || selected.length === 0) return empty;
     const throughMonth = kstMonthOf(asOf);
     const monthKeys = await this.reader.listMonthKeys(handle, {
       ...monthWindow(shiftKstMonth(throughMonth, 1 - MY_AUCTION_LEDGER_CHIP_MONTHS), asOf),
@@ -306,7 +308,7 @@ export class GetMyAuctionLedger {
     if (isEmpty(window)) return { ...empty, monthKeys, upcoming };
     const roster = await this.reader.findRosterFacts(handle, { ...window, supplierPartyIds });
     const observed = await this.reader.findObservedRounds(handle, { ...window, registeredBusinessIds });
-    return { selected, roundSummaryBuildId, roster, observed, monthKeys, passPeriods, upcoming };
+    return { selected, roundSummary, roster, observed, monthKeys, passPeriods, upcoming };
   }
 
   /**

@@ -149,6 +149,13 @@ def test_예정가격과_기초금액이_다른_것을_센_회차는_기초금�
         assert derive() is None
 
 
+def test_원천이_다른_값을_적은_낙찰_사정률은_기초금액_축으로_옮기지_않는다() -> None:
+    amounts = {"planned_amount": Decimal("995000.00"), "base_amount": Decimal("1000000.00")}
+    assert awarded_bid_rate(assessment_rate=Decimal("9999.999"), **amounts) is not None
+    assert awarded_bid_rate(assessment_rate=Decimal("10000.000"), **amounts) is None
+    assert awarded_bid_rate(assessment_rate=Decimal("100000000000.000"), **amounts) is None
+
+
 def test_비교_가능한_금액_구간은_두_끝을_포함한다() -> None:
     base = Decimal("1000.00")
     assert amounts_comparable(planned_amount=Decimal("500.00"), base_amount=base)

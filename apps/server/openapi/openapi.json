@@ -11356,6 +11356,30 @@
             "minLength": 1,
             "type": "string"
           },
+          "collected": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "publicationsAfterBuild": {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "resultsThrough": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "resultsThrough",
+              "publicationsAfterBuild"
+            ],
+            "type": "object"
+          },
           "day": {
             "$ref": "#/components/schemas/KstDateText"
           },
@@ -14721,6 +14745,30 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
+              },
               "learnedValueBuild": {
                 "additionalProperties": false,
                 "nullable": true,
@@ -17104,6 +17152,30 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
+              },
               "replayBuild": {
                 "additionalProperties": false,
                 "nullable": true,
@@ -18987,6 +19059,30 @@
                 "maxLength": 64,
                 "minLength": 1,
                 "type": "string"
+              },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
               },
               "roundSummaryBuildId": {
                 "allOf": [
@@ -32494,6 +32590,21 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "collected"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -32608,6 +32719,23 @@
     "/api/v1/intake/regions": {
       "get": {
         "operationId": "getIntakeRegionCounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "collected"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -32618,6 +32746,16 @@
               }
             },
             "description": "공고지역별 건수 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음(모르는 덧붙임 값)"
           },
           "401": {
             "content": {
@@ -33307,11 +33445,12 @@
                   "opening-day",
                   "replay",
                   "winner-party",
-                  "item"
+                  "item",
+                  "collected"
                 ],
                 "type": "string"
               },
-              "maxItems": 6,
+              "maxItems": 7,
               "minItems": 1,
               "type": "array"
             }
@@ -37826,11 +37965,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "cumulative"
+                  "cumulative",
+                  "collected"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
@@ -43365,11 +43505,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "region"
+                  "region",
+                  "collected"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
