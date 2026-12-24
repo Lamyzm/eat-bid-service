@@ -1,6 +1,6 @@
 /**
- * @module 책임: 수집 표지로 홈이 고를 두 가지 — 수집이 늦었는지와 어디까지 반영됐는지, 칸이 읽은 응답이 지금 화면의 build보다 뒤처졌는지 — 를 정한다. 늦음
- * 판정은 서버가 하고 여기서는 글로만 옮긴다(ADR 0121 결정 5).
+ * @module 책임: 수집 표지로 홈이 고를 세 가지 — 수집이 늦었는지와 어디까지 반영됐는지, 0건이라고 말해도 되는 수인지, 칸이 읽은 응답이 지금 화면의 build보다
+ * 뒤처졌는지 — 를 정한다. 늦음 판정은 서버가 하고 여기서는 글로만 옮긴다(ADR 0121 결정 5).
  */
 import type { IntakeStatusV1Response } from '@/api/intake';
 import type { IntakeNoun } from '@/capabilities/live-intake';
@@ -34,6 +34,15 @@ export function lateLanes(marks: IntakeStatusV1Response | null): readonly LateLa
     lane,
     through: reached[lane]
   }));
+}
+
+/** 0건이라고 말할 수 없는 수인가다. 수집이 늦은 갈래의 0건은 없다는 뜻이 아니라 아직 읽지 못했다는 뜻이다. `all`은 두 갈래를 더한 수다. */
+export function isUnread(
+  count: number,
+  lane: IntakeLane | 'all',
+  late: readonly IntakeLane[]
+): boolean {
+  return count === 0 && (lane === 'all' ? late.length > 0 : late.includes(lane));
 }
 
 /**

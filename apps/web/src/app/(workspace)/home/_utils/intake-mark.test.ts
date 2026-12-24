@@ -1,7 +1,7 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import { describe, expect, test } from 'bun:test';
 
-import { buildsApart, isAhead, isBehind, lateLanes, lateReach } from './intake-mark';
+import { buildsApart, isAhead, isBehind, isUnread, lateLanes, lateReach } from './intake-mark';
 
 /** 2026-11-23(월) 10:42 KST다. */
 const AS_OF = '2026-11-23T01:42:00Z';
@@ -37,6 +37,14 @@ describe('수집 늦음', () => {
     expect(lateLanes({ ...fresh, results: late.results })).toEqual([lateResults]);
     expect(lateLanes({ ...fresh, notices: late.notices })).toEqual([lateNotices]);
     expect(lateLanes(late)).toEqual([lateNotices, lateResults]);
+  });
+
+  test('수집이 늦은 갈래의 0건만 아직 읽지 못한 수로 친다', () => {
+    expect(isUnread(0, 'notices', ['notices'])).toBe(true);
+    expect(isUnread(0, 'results', ['notices'])).toBe(false);
+    expect(isUnread(0, 'all', ['notices'])).toBe(true);
+    expect(isUnread(0, 'all', [])).toBe(false);
+    expect(isUnread(3, 'notices', ['notices'])).toBe(false);
   });
 
   test('표지를 못 읽었으면 늦었다고 하지 않는다', () => {
