@@ -99,6 +99,21 @@ export interface AuctionLedgerRowRecord {
   readonly replay?: LedgerReplay;
 }
 
+/** 금액 둘의 순서다. 부동소수로 견주지 않는다(AGENTS 15). */
+export function compareAmounts(left: Money, right: Money): number {
+  return compareScaled(left.amount, right.amount, 2);
+}
+
+/** 투찰률 둘의 순서다. 소수 셋째 자리까지 정수로 맞춰 견준다(`sameRate`와 같은 셈). */
+export function compareBidRates(left: string, right: string): number {
+  return compareScaled(left, right, 3);
+}
+
+function compareScaled(left: string, right: string, scale: number): number {
+  const difference = scaled(left, scale) - scaled(right, scale);
+  return difference < 0n ? -1 : difference > 0n ? 1 : 0;
+}
+
 /** 소수점을 떼어 정수 계수로 만든다. 자리수가 scale보다 길면 던진다 — 조용히 자르면 비교가 틀린다. */
 function scaled(text: string, scale: number): bigint {
   const [whole, fraction = ""] = text.split(".");
