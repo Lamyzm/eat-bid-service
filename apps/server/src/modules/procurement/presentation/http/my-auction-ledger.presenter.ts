@@ -10,7 +10,7 @@ import { replayBuildWire, rowWire } from "./auction-ledger.presenter";
 /**
  * `winnerParty`가 참이면 줄의 낙찰 업체에 업체 id를 싣는다(`include=winner-party`, #1242). 묻지 않은 요청은 이름만이다 — 그 key를 모르는 옛
  * web이 strict parse에서 장부를 거부하지 않게 한다(기관 장부와 같은 규칙, #1119). `item`(줄의 품목, #1182)과 `collected`
- * (build 뒤에 바로 읽은 수집의 범위, ADR 0139)도 물은 요청에만 싣는다.
+ * (build 뒤에 바로 읽은 수집의 범위, ADR 0140)도 물은 요청에만 싣는다.
  */
 export function toMyAuctionLedgerResponse(
   record: MyAuctionLedgerRecord,

@@ -5,7 +5,7 @@
 import type { IntakeRegionsV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { lookAgain, resultsArrive } from './support/home/home-intake';
+import { lookAgain, resultsArrive, stopRewriting } from './support/home/home-intake';
 import {
   documentHeight,
   homeReady,
@@ -37,6 +37,9 @@ import { USUAL_THROUGH } from './support/national/scene';
 import { NOTICE_SOURCE, RESULT_SOURCE, type NoticeSource } from './support/national/source';
 
 const OPEN = '?open=national';
+
+test.afterEach(stopRewriting);
+
 const shownRows = (group: Locator) =>
   group.locator('[data-slot="feed-row"]').filter({ visible: true });
 const rowOf = (page: Page, { auctionAttemptId }: { readonly auctionAttemptId: string }) =>
@@ -246,7 +249,12 @@ test.describe('목록', () => {
       .press('Enter');
     await expect(listTitle(page)).toHaveText('경기 전체');
     await expect.poll(() => listedCount(page)).toBe(countsOf(regionOf('경기')).results);
-    await more(sheet(page)).first().click();
+    // 나머지 줄은 누른 뒤에 받는다. 다 보이기 전에 자리를 재면 뒤늦게 끼어든 줄이 고른 줄을 밀어낸다.
+    const button = more(sheet(page)).first();
+    const left = numberIn(await button.innerText());
+    const opened = (await rows(page).count()) + left;
+    await button.click();
+    await expect(rows(page)).toHaveCount(opened);
     const row = rows(page).nth(9);
     await row.scrollIntoViewIfNeeded();
     const before = await listScroll(page).evaluate((node) => node.scrollTop);
@@ -503,7 +511,7 @@ test.describe('새 소식이 들어올 때', () => {
     ]);
   });
 
-  // 결과를 수집하면 요약 build는 그대로이고 담은 수집의 시각만 나아간다(ADR 0139). 요약을 새로 만들면 build가 바뀐다.
+  // 결과를 수집하면 요약 build는 그대로이고 담은 수집의 시각만 나아간다(ADR 0140). 요약을 새로 만들면 build가 바뀐다.
   for (const [how, renewed] of [
     ['요약을 새로 만들면', { build: '41', through: USUAL_THROUGH }],
     ['요약은 그대로이고 새 결과를 수집하면', { build: '40', through: '2026-12-23T02:24:20Z' }]

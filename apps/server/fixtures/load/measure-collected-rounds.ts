@@ -1,10 +1,11 @@
 /**
- * @module 책임: 회차 요약 build 뒤에 쌓인 수집이 늘 때 홈과 소식 조회가 얼마나 느려지는지 운영 크기의 합성 DB에서 HTTP로 잰다(ADR 0139).
+ * @module 책임: 회차 요약 build 뒤에 쌓인 수집이 늘 때 홈과 소식 조회가 얼마나 느려지는지 운영 크기의 합성 DB에서 HTTP로 잰다(ADR 0140).
  *
  * 쌓인 공고 수를 0에서 4만까지 늘려 가며 같은 요청을 보낸다. 합성 자료라 실제 업체와 공고가 들어 있지 않다. 컨테이너를 띄우고 몇 분 동안 디스크를
  * 쓰므로 `pnpm heavy`로 부른다.
  *
- * 쓰는 법: `bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [느린 문장 계획을 둘 폴더]` (apps/server에서)
+ * 쓰는 법: `bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [느린 문장 계획을 둘 폴더] [재기 시작할 단계 번호]` (apps/server에서). 단계 번호를
+ * 주면 앞 단계는 수집만 쌓고 재지 않는다. 결과 파일에는 이번에 잰 단계만 남으므로 앞에서 잰 파일과 다른 경로를 준다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
@@ -27,14 +28,17 @@ import { withBusinessNumberCheckDigit } from "../read-plan/operation-check";
 import { signedInSessionAuthenticator } from "../session-authenticator.fixture";
 import { advanceAppIdentities } from "./synthetic-seed";
 
-const [resultPath, planDirectory] = process.argv.slice(2);
-if (resultPath === undefined) throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더]");
+const [resultPath, planDirectory, firstMeasuredStep = "0"] = process.argv.slice(2);
+const measureFrom = Number(firstMeasuredStep);
+if (resultPath === undefined || !Number.isInteger(measureFrom)) throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더] [재기 시작할 단계 번호]");
 
 const NOW = Temporal.Instant.from("2026-12-14T06:00:00Z");
 const TODAY = "2026-12-14";
 const ORIGIN = "http://localhost:3000";
 const FIRST_TODAY = 2_019_964;
-const [REUSED_RUNS, FRESH_RUNS] = [20, 8];
+const RUNS = 20;
+/** 여덟 번을 잰 뒤 이 시간이 지났으면 멈춘다. 한 번에 몇 초씩 걸리는 조회는 표본이 스물보다 적고, 그 p95는 가장 느린 값이다. 잰 횟수는 결과에 남긴다. */
+const LONG_ENOUGH_MS = 40_000;
 
 /**
  * build 뒤에 쌓인 수집이다. 앞 단계에 더해 간다. 결과는 오늘 개찰 공고이고 나머지는 상태가 그대로인 앞으로 열릴 공고다.
@@ -43,7 +47,8 @@ const [REUSED_RUNS, FRESH_RUNS] = [20, 8];
  * 공고 수는 많은 쪽으로 잡았다. 개찰은 낮 몇 시간에 몰리므로 5시간에도 하루 최대 결과가 모두 들어올 수 있고, 하루면 열린 공고 전부가 한 번씩 바뀐 것으로 본다.
  *
  * 마지막은 며칠 멈췄다가 켜진 뒤의 새벽 대조다. 지난 이레의 공고를 발행 하나로 다시 싣는다. 학교가 여는 닷새가 모두 최대였다고 보아 결과 4,037건씩 다섯 날이고,
- * 그 가운데 뒤의 사흘 치는 build에 명단이 없어 오늘 처음 나온 결과가 된다. build가 한 주 내내 서지 못해 결과가 쌓인 경우와 양이 같다.
+ * 그 가운데 뒤의 사흘 치와, 앞의 이틀에서 유찰·취소로 끝났던 회차(여덟에 하나쯤)는 build에 결과가 없어 오늘 처음 나온 결과가 된다.
+ * build가 한 주 내내 서지 못해 결과가 쌓인 경우와 양이 같다.
  */
 const STEPS = [
   { name: "수집 없음", results: [0, 0], notices: [0, 0], publications: 0 },
@@ -112,7 +117,7 @@ async function timed(base: string, shape: Shape): Promise<{ readonly millisecond
 function summary(samples: readonly number[]) {
   const sorted = [...samples].sort((left, right) => left - right);
   const at = (ratio: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * ratio) - 1)] ?? 0);
-  return { p50: at(0.5), p95: at(0.95), max: at(1) };
+  return { runs: sorted.length, p50: at(0.5), p95: at(0.95), max: at(1) };
 }
 
 /** 사업장 10곳을 등록하고 첫 사업장의 번호를 돌려준다. */
@@ -140,14 +145,14 @@ async function registerBusinesses(owner: TestSql, base: string): Promise<string>
   return first.id;
 }
 
-/** 공고 구간 하나를 새 개정본으로 수집해 발행 여러 개로 나눠 싣는다. 결과면 명단 40줄(내 업체 10곳 가운데 넷 포함)과 낙찰이 있다. */
+/** 공고 구간 하나를 새 개정본으로 수집해 발행 여러 개로 나눠 싣는다. 결과면 명단 40줄과 낙찰이 있고, 내 업체 10곳은 지난 회차와 같은 시도 셋에 같은 비율로 넣었다. */
 async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[number]): Promise<void> {
   if (step.publications === 0) return;
   const resultFrom = FIRST_TODAY + step.results[0];
   const resultUntil = FIRST_TODAY + step.results[1];
   const noticeFrom = 2_024_001 + step.notices[0];
   const noticeUntil = 2_024_001 + step.notices[1];
-  // 오늘보다 앞의 공고를 싣는 단계는 새벽 대조다. 앞의 이틀은 이미 본 결과이고 뒤의 사흘은 멈춘 동안의 결과라 build에서 명단을 지운다.
+  // 오늘보다 앞의 공고를 싣는 단계는 새벽 대조다. 앞의 이틀은 낙찰이면 이미 본 결과이고 뒤의 사흘은 멈춘 동안의 결과라 build에서 명단을 지운다.
   const past = step.results[0] < 0;
   const mode = past ? "daily-reconcile" : step.results[1] > 0 ? "poll-results" : "poll-open";
   // 단계마다 한 시간 안에 고르게 끝난다. 모두 지금(15:00)보다 앞이다.
@@ -155,11 +160,13 @@ async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[n
     ? "timestamptz '2026-12-14 07:20+09'"
     : `timestamptz '2026-12-14 10:00+09' + (${index - 1} * 70 + publication * 60.0 / ${step.publications}) * interval '1 minute'`;
   if (past) await owner.unsafe(`
+    set session_replication_role = replica;
     update measured_attempt set opened_at = timestamptz '2026-12-07 10:00+09' + ((attempt_id - ${resultFrom}) / 4037) * interval '1 day' + (attempt_id % 9) * interval '30 minutes'
      where attempt_id >= ${resultFrom} and attempt_id < ${resultUntil};
     update mart.org_round_summary set list_count = null, winner_supplier_party_id = null, result_visible_at = null
      where build_id = (select build_id from mart.build where mart_name = 'org_round_summary' and status = 'active')
        and auction_attempt_id >= ${resultFrom + 2 * 4_037} and auction_attempt_id < ${resultUntil};
+    set session_replication_role = origin;
   `);
   await owner.unsafe(`
     set session_replication_role = replica;
@@ -183,7 +190,7 @@ async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[n
       select c.revision_id, c.attempt_id, c.opened_at, g, party, party, c.opened_at - interval '20 hours', 9000000 + g, null, 'KRW', (89.5 + g * 0.05)::numeric(15, 3), g + 1,
              1326, 40, c.revision_id, '합성 업체 ' || party
         from collected c cross join generate_series(0, 39) g
-       cross join lateral (select case when g < 4 then 1 + (c.attempt_id + g) % 10 else 1000 + (c.attempt_id * 37 + g * 101) % 9000 end as party) entrant
+       cross join lateral (select case when g < 10 and c.sido_id <= 3 and (c.attempt_id * 31 + (g + 1) * 17) % 37 = 0 then g + 1 else 1000 + (c.attempt_id * 37 + g * 101) % 9000 end as party) entrant
        where c.result;
     insert into core.award_decision (auction_revision_id, auction_attempt_id, awarded_roster_ordinal, source_supplier_account_id, supplier_party_id, awarded_at,
         awarded_amount, currency, awarded_rate, runner_up_rate, source_status_code_value_id, observation_id)
@@ -240,7 +247,7 @@ async function regionTranslationCost(api: TestSql) {
   const ids = source.collected.auctionAttemptIds;
   const read = async (regionTranslation: RegionTranslation | null) => {
     const samples: number[] = [];
-    for (let run = 0; run < FRESH_RUNS; run += 1) {
+    for (let run = 0; run < RUNS; run += 1) {
       const started = performance.now();
       await handle.execute(sql`
         select count(summary.region_sido_code_value_id), count(summary.region_sigungu_code_value_id)
@@ -259,14 +266,15 @@ await disposableDatabase({
   task: "1344-collected-volume",
   migrationApplyCount: 1,
   seed: async (owner) => {
-    // 일회용 DB라 내구성을 끈다. 계획에 영향을 주는 설정은 운영(`infra/base/app.yaml`)과 맞춘다. 공유 버퍼는 다시 띄워야 바뀌어 기본 128MB(운영 2GB)다.
+    // 일회용 DB라 내구성을 끈다. 계획에 영향을 주는 설정은 운영(`infra/base/app.yaml`)과 맞춘다. JIT는 API 연결에서 끄므로(#1362) 여기서도 끈다. 공유 버퍼는 다시 띄워야 바뀌어 기본 128MB(운영 2GB)다.
     for (const setting of ["fsync = off", "synchronous_commit = off", "full_page_writes = off", "max_wal_size = '8GB'", "maintenance_work_mem = '512MB'", "work_mem = '16MB'",
-      "effective_cache_size = '6GB'"]) await owner.unsafe(`alter system set ${setting}`);
+      "effective_cache_size = '6GB'", "jit = off"]) await owner.unsafe(`alter system set ${setting}`);
     await owner`select pg_reload_conf()`;
     log("자료를 채운다");
     await owner.unsafe(readFileSync(join(import.meta.dir, "collected-rounds-volume.sql"), "utf8"));
     log("통계를 만든다");
-    await owner.unsafe("vacuum analyze");
+    // 병렬 vacuum은 공유 메모리를 작업 메모리만큼 잡는데 컨테이너의 공유 메모리는 64MB다.
+    await owner.unsafe("vacuum (analyze, parallel 0)");
   },
 }).withDatabase(async (database) => {
   const owner = database.owner;
@@ -281,26 +289,27 @@ await disposableDatabase({
   for (const [index, step] of STEPS.entries()) {
     await collectStep(owner, index, step);
     log(step.name);
+    if (index < measureFrom) continue;
     const measured: Record<string, unknown> = {};
-    // 서버를 다시 띄워 재사용 없이 잰다. 연결만 미리 맺는다. 홈은 한꺼번에 보내고, 다른 화면의 조회는 그 뒤에 하나씩 보낸다.
+    // 서버를 다시 띄워 재사용 없이 잰다. 연결만 미리 맺고 홈의 조회를 한꺼번에 보낸다. 다른 화면의 조회는 아래에서 하나씩 잰다.
     const [fresh, freshEach]: [number[], Record<string, number[]>] = [[], {}];
-    for (let run = 0; run < FRESH_RUNS; run += 1) {
+    for (let run = 0; run < RUNS; run += 1) {
       await runServer(database, () => undefined, async (base) => {
         await timed(base, { operationId: "listMyBusinesses" });
         const started = performance.now();
         await Promise.all(HOME.map(async (shape) => { (freshEach[shape.operationId] ??= []).push((await timed(base, shape)).milliseconds); }));
         fresh.push(performance.now() - started);
-        for (const shape of [...OTHERS, businessLedger]) (freshEach[shape.operationId] ??= []).push((await timed(base, shape)).milliseconds);
       });
     }
     measured["홈 첫 접속(재사용 없음, 한꺼번에)"] = summary(fresh);
+    log("  재사용 없이 잰 것을 끝냈다");
     for (const [operationId, samples] of Object.entries(freshEach)) measured[`  재사용 없음 ${operationId}`] = summary(samples);
     const statements: ObservedStatement[] = [];
     let recording = false;
     await runServer(database, (statement) => { if (recording) statements.push(statement); }, async (base) => {
       const together: number[] = [];
       await Promise.all(HOME.map((shape) => timed(base, shape)));
-      for (let run = 0; run < REUSED_RUNS; run += 1) {
+      for (let run = 0; run < RUNS; run += 1) {
         const started = performance.now();
         await Promise.all(HOME.map((shape) => timed(base, shape)));
         together.push(performance.now() - started);
@@ -309,12 +318,14 @@ await disposableDatabase({
       for (const shape of [...HOME, ...OTHERS, businessLedger]) {
         statements.length = 0;
         recording = true;
+        // 홈을 여러 번 부른 서버의 첫 요청이라 닫힌 달 장부처럼 서버가 재사용하는 것이 이미 있다. 첫 접속 값이 아니다.
         const first = await timed(base, shape);
         recording = false;
         const sent = [...statements];
         await timed(base, shape);
         const samples: number[] = [];
-        for (let run = 0; run < REUSED_RUNS; run += 1) samples.push((await timed(base, shape)).milliseconds);
+        const started = performance.now();
+        for (let run = 0; run < RUNS && (run < 8 || performance.now() - started < LONG_ENOUGH_MS); run += 1) samples.push((await timed(base, shape)).milliseconds);
         measured[shape.operationId] = {
           ...summary(samples), first: Math.round(first.milliseconds), kb: Math.round(first.bytes / 102.4) / 10, statements: sent.length,
           slow: await slowStatements(database, sent, `${index}-${shape.operationId}`),

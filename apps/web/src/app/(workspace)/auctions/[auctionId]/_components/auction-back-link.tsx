@@ -43,7 +43,7 @@ export function AuctionBackLink() {
         );
         router.back();
       }}
-      className='-ml-2 inline-flex size-8 shrink-0 items-center justify-center rounded-chip text-ink-2 hover:bg-press hover:text-ink-1 md:absolute md:top-0 md:-left-8 md:ml-0'
+      className='inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-press text-ink-1 transition-colors hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
     >
       <Icons.chevronLeft aria-hidden className='size-5' />
     </Link>

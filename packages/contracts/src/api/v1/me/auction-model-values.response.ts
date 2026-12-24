@@ -100,7 +100,7 @@ export const myAuctionModelValuesV1ResponseSchema = z.strictObject({
    */
   modelIds: z.array(valueModelIdSchema).max(maxMyAuctionModelValueModels),
   basis: z.strictObject({
-    /** 하한율·기초금액·개찰 시각을 읽은 회차 요약의 활성 build다. 그 build 뒤에 수집한 공고는 업무 사실에서 읽는다(ADR 0139). */
+    /** 하한율·기초금액·개찰 시각을 읽은 회차 요약의 활성 build다. 그 build 뒤에 수집한 공고는 업무 사실에서 읽는다(ADR 0140). */
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
     /**
      * 재생 방식 값과 선정의 재료를 읽은 재생 성적 활성 build다. 하한 90% 회차가 없어도 선정을 내려고 읽는다. 산출 시각은 고른 사업장 업체들의

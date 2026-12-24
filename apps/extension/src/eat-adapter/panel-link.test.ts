@@ -118,6 +118,28 @@ describe('eaT 페이지 쪽 다리와 패널 잇기', () => {
     expect(question.answers).toEqual([{ outcome: 'done' }]);
   });
 
+  test('페이지 쪽이 거절하면 거절로, 넣다가 난 오류와 오지 않는 답은 모름으로 돌려준다', () => {
+    const page = fakeWindow();
+    const runtime = fakeRuntime();
+    linkEatPageToPanel(runtime.host, page.window);
+    const order = { type: FILL_EAT_AMOUNT, bidNo: 'E261204-702470-0', amount: '3532994' };
+    const refused = runtime.send(order);
+    page.deliver({ channel: EAT_STATE_CHANNEL, kind: 'fill-result', id: 'fill-1', reply: { outcome: 'refused', reason: 'locked' } });
+    expect(refused.answers).toMatchObject([{ outcome: 'refused' }]);
+    const broken = runtime.send(order);
+    page.deliver({ channel: EAT_STATE_CHANNEL, kind: 'fill-result', id: 'fill-2', reply: { outcome: 'unknown', reason: 'failed' } });
+    expect(broken.answers).toMatchObject([{ outcome: 'unknown' }]);
+  });
+
+  test('넣기 답이 마감까지 오지 않으면 거절이 아니라 모름으로 돌려준다', () => {
+    const page = fakeWindow();
+    const runtime = fakeRuntime();
+    linkEatPageToPanel(runtime.host, page.window);
+    const question = runtime.send({ type: FILL_EAT_AMOUNT, bidNo: 'E261204-702470-0', amount: '3532994' });
+    page.timeout();
+    expect(question.answers).toEqual([{ outcome: 'unknown', reason: 'timeout' }]);
+  });
+
   test('모양이 어긋난 넣기 부탁은 페이지 쪽에 건네지 않는다', () => {
     const page = fakeWindow();
     const runtime = fakeRuntime();

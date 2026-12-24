@@ -36,6 +36,14 @@ export async function watchBuild(page: Page) {
   return state;
 }
 
+/**
+ * 시험이 끝나면 답을 바꿔 쓰던 처리를 끊는다. 홈은 열려 있는 동안 수집 표지를 되풀이해 읽으므로, 끊지 않으면 처리 중이던 요청이 닫힌 응답을 읽어
+ * 다 지나간 시험을 실패로 만든다.
+ */
+export async function stopRewriting({ page }: { readonly page: Page }): Promise<void> {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 /** 로그인한 계정에 전국 결과 세 건이 새로 들어오게 하고, 수집 표지를 바로 다시 읽게 한다. */
 export async function resultsArrive(page: Page): Promise<void> {
   const { fixtureOrigin } = test.info().config.metadata;

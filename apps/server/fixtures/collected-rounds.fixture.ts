@@ -1,5 +1,5 @@
 /**
- * @module 책임: 회차 요약 build와 그 뒤 수집을 함께 읽는 검사의 PostgreSQL 자료다(ADR 0139). 수집 회차 하나를 원장(run, publication, publication_record)과
+ * @module 책임: 회차 요약 build와 그 뒤 수집을 함께 읽는 검사의 PostgreSQL 자료다(ADR 0140). 수집 회차 하나를 원장(run, publication, publication_record)과
  * core 개정본까지 심고, 회차 요약 build는 dataplane 빌더의 SQL 사본(`org-round-summary-fill.sql`)으로 채운다. 이름과 번호는 지어낸 것이다.
  *
  * 원본 관측 표는 읽지 않으므로 외래 키를 끄고 채우지 않는다. CHECK 제약은 켜져 있다.
@@ -43,7 +43,7 @@ export interface RoundObservation {
   readonly planned?: string | null;
   readonly sido?: number;
   readonly sigungu?: number;
-  readonly eligibilityArea?: number;
+  readonly eligibilityAreas?: readonly number[];
   /** 명단의 업체다. 0곳이면 빈 명단이고, null이면 명단을 말하지 않는 개정본이다. */
   readonly roster: readonly number[] | null;
   /** 낙찰 업체와 예정가격 대비 낙찰률이다. */
@@ -145,7 +145,11 @@ async function seedRevision(owner: TestSql, round: RoundObservation): Promise<vo
     values (${revision}, ${attempt}, ${revision}, ${observation}, ${revision.toString(16).padStart(64, "0")}, ${`가상-${attempt}`}, ${round.status},
       ${`합성 공고 ${attempt}`}, ' 육류 ', ${announcedAt}, ${round.openedAt}, ${base}, ${planned}, 90.000, 'KRW', ${roster?.length ?? null}, ${roster?.length ?? null}, true)`;
   await owner`insert into core.auction_organization (auction_revision_id, organization_id, role) values (${revision}, ${PURCHASER}, 'purchaser')`;
-  const codes = [[61, "award_method"], [round.eligibilityArea ?? ELIGIBILITY_AREA, "eligibility_area"], [round.sido ?? REGIONS.sido.one, "location_sido"], [round.sigungu ?? REGIONS.sigungu.one, "location_sigungu"]] as const;
+  const areas = round.eligibilityAreas ?? [ELIGIBILITY_AREA];
+  const codes = [
+    [61, "award_method"], [round.sido ?? REGIONS.sido.one, "location_sido"], [round.sigungu ?? REGIONS.sigungu.one, "location_sigungu"],
+    ...areas.map((area) => [area, "eligibility_area"] as const),
+  ] as const;
   for (const [code, role] of codes) {
     await owner`insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role) values (${revision}, ${code}, ${role})`;
   }

@@ -65,7 +65,7 @@ export function intakeStatusQuery(asOf: Temporal.Instant): SQL {
     --
     -- 새 공고는 활성 build만 읽으므로 build를 계산하기 시작한 시각 앞에 끝난 회차까지다. build의 as_of는 촉발 회차의 계획 시각이라 그 회차 자신을
     -- 빼고, 활성화 시각은 계산 중에 끝난(build에 없는) 회차까지 넣는다. 그래서 계산을 시작한 시각을 쓴다. 다른 갈래의 회차나 재처리로 build가
-    -- 서도 이 갈래 회차가 멈췄으면 이 시각도 멈춘다(#1243). 결과는 build 뒤의 수집도 바로 읽으므로 발행을 끝낸 마지막 회차다(ADR 0139).
+    -- 서도 이 갈래 회차가 멈췄으면 이 시각도 멈춘다(#1243). 결과는 build 뒤의 수집도 바로 읽으므로 발행을 끝낸 마지막 회차다(ADR 0140).
     visible_through as (
       select (
                select max(picked.ended_at)

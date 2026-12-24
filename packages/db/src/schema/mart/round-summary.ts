@@ -96,7 +96,7 @@ export const orgRoundSummary = martSchema.table(
     // 걸렸는지 mart에서 보여야 하기 때문이고, 화면 조회는 이 열이 null인 행만 읽는다(AGENTS 3, EAT-199).
     quarantineReason: varchar("quarantine_reason", { length: 32, enum: ["opening-gap-over-45-days"] }),
     /**
-     * 이 회차의 결과(명단)가 화면에 처음 보인 시각 — 명단을 처음 실은 정기 수집의 발행이 끝난 시각이다(ADR 0139 결정 5).
+     * 이 회차의 결과(명단)가 화면에 처음 보인 시각 — 명단을 처음 실은 정기 수집의 발행이 끝난 시각이다(ADR 0140 결정 5).
      * 서버가 build를 기다리지 않고 core에서 그 결과를 읽으므로 build의 활성화 시각을 적으면 이미 보인 결과가 다시 새 결과가
      * 된다. 재처리와 백필이 실은 명단은 서버가 build까지 보이지 않아 이 build의 활성화 시각을 받는다. 앞 활성 build에서 이미
      * 명단이 있던 회차는 그 값을 잇는다. 결과 화면의 `방금 들어옴`과 오늘 수집의 결과 칸이 읽는다.

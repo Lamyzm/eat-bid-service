@@ -133,6 +133,39 @@ test('2 채움: 넣은 뒤 eaT 칸을 다시 읽어 같게 넣음', async () => 
   await close(panel, eat);
 });
 
+test('2c 넣지 못함과 복사 결과: 단추와 확인표는 제자리에 남는다', async () => {
+  const eat = await openEat(HAEDEUL);
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-fill')).toBeEnabled();
+  await panel.evaluate(() => {
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs) as (tabId: number, message: unknown) => Promise<unknown>;
+    const refuse = async (tabId: number, message: { type?: string }) =>
+      message.type === 'eatbid:fill-eat-amount' ? { outcome: 'refused', reason: 'page' } : send(tabId, message);
+    Object.defineProperty(chrome.tabs, 'sendMessage', { value: refuse, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('권한 없음'); } }, configurable: true });
+  });
+  await panel.getByTestId('panel-fill').click();
+  await expect(panel.getByTestId('panel-fill-failed')).toBeVisible();
+  await shoot('02c-fill-failed', eat, panel);
+  await panel.getByTestId('panel-copy').click();
+  await expect(panel.getByTestId('panel-copy')).toHaveText('복사 실패');
+  await shoot('02d-copy-failed', eat, panel);
+  await close(panel, eat);
+
+  const copied = await openEat(HAEDEUL);
+  const copiedPanel = await openPanelFor(browser, copied);
+  await expect(copiedPanel.getByTestId('panel-copy')).toBeEnabled();
+  await copiedPanel.setViewportSize({ width: PANEL_WIDTH, height: WINDOW.height });
+  await copiedPanel.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined }, configurable: true });
+  });
+  await copiedPanel.getByTestId('panel-copy').click();
+  await expect(copiedPanel.getByTestId('panel-copy')).toHaveText('복사됨');
+  // 복사됨은 잠깐 보였다 돌아오므로 여러 폭을 찍지 않고 패널 한 장만 바로 남긴다.
+  await copiedPanel.screenshot({ path: path.join(SHOTS_DIRECTORY ?? '', '02e-copied-panel-360.png'), fullPage: true });
+  await close(copiedPanel, copied);
+});
+
 test('3 값 없음: 이용권 없음과 계산 전', async () => {
   const outside = await openEat({ ...YEOUBI, bidNo: 'E261204-702471-0' });
   const outsidePanel = await openPanelFor(browser, outside);

@@ -87,7 +87,9 @@ import { DrizzleMyFloorBidReader } from "../../src/modules/procurement/infrastru
 import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-filter-counts-reader";
 import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
+import { ENTERED_AUCTION_LIMIT, ENTERED_OBSERVATION_DAYS } from "../../src/modules/procurement/notice-board/application/list-my-entered-auctions";
 import { recentBidAreasQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
+import { enteredAuctionsQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-entered-auction-reader";
 import { bidHistoryTallyQuery } from "../../src/modules/procurement/bid-history-summary/infrastructure/drizzle/drizzle-bid-history-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
@@ -812,7 +814,7 @@ export const planScenarios: readonly PlanScenario[] = [
         floorRateFilter: "90",
         // 화면이 읽어 낸 품목까지 세는 꼴이 더 무겁다(ADR 0138).
         withItemReadings: true,
-        facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId] },
+        facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId], areaWithSido: true },
       });
     },
   },
@@ -896,6 +898,17 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "넣을 공고 — 최근 넣은 지역(석 달)",
     run: ({ database, samples }) =>
       database.execute(recentBidAreasQuery({ supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 90), limit: 6 })),
+  },
+  {
+    reader: procurementFeature("notice-board", "drizzle-entered-auction-reader.ts"),
+    name: "넣을 공고 — 개찰 전 넣은 공고",
+    run: ({ database, samples }) => database.execute(enteredAuctionsQuery({
+      workspaceId: samples.workspaceId,
+      registeredBusinessIds: [1n, 2n, 3n],
+      asOf: samples.anchor,
+      observedFrom: samples.anchor.subtract({ hours: 24 * ENTERED_OBSERVATION_DAYS }),
+      limit: ENTERED_AUCTION_LIMIT + 1,
+    })),
   },
   {
     reader: procurementFeature("bid-history-summary", "drizzle-bid-history-reader.ts"),

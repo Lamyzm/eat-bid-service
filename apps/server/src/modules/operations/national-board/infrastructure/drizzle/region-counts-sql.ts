@@ -18,7 +18,7 @@ import { codeJson, instant, shapeKeysJson, utc } from "../../../infrastructure/d
 export interface ActiveLane {
   readonly kind: IntakeTodayKind;
   readonly buildId: bigint;
-  /** 결과 갈래가 읽을 회차 요약의 기준이다(ADR 0139). 새 공고 갈래면 null이다. */
+  /** 결과 갈래가 읽을 회차 요약의 기준이다(ADR 0140). 새 공고 갈래면 null이다. */
   readonly rounds: RoundSummarySource | null;
 }
 

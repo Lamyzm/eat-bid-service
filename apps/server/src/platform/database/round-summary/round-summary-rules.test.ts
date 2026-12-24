@@ -7,7 +7,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { roundSummaryRelation } from "./round-summary-relation";
 import { collectedAfterBuildQuery, RESULT_COLLECTION_MODES } from "./round-summary-source";
 
-// 서버와 빌더가 같은 상수를 언어마다 따로 적는다. 한쪽만 바꾸면 같은 회차가 다음 build에서 다른 값이 되므로 여기서 견준다(ADR 0139).
+// 서버와 빌더가 같은 상수를 언어마다 따로 적는다. 한쪽만 바꾸면 같은 회차가 다음 build에서 다른 값이 되므로 여기서 견준다(ADR 0140).
 const repository = resolve(import.meta.dir, "../../../../../..");
 const builderSql = readFileSync(resolve(repository, "apps/server/fixtures/org-round-summary-fill.sql"), "utf8");
 const plausibility = readFileSync(resolve(repository, "apps/dataplane/src/eatbid/mart/plausibility.py"), "utf8");

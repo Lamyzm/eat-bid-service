@@ -82,11 +82,11 @@ export function shapeKeysJson(codeValueId: SQL, asOf: Temporal.Instant): SQL {
  * 공통 CTE 셋이다.
  * - `lane_run`: 이 갈래 모드의 발행 회차다. 회차는 workflow 하나이고(한 예약 실행이 run 둘을 남기는 일이 있다, #391) 대표 id는 가장 늦게
  *   끝난 run이다. 이름 없는 옛 run은 run 하나가 회차 하나다. 관측 시각 뒤에 끝난 회차는 보지 않는다. 회차가 끝난 시각은 발행이 끝난 시각이다 —
- *   `run.ended_at`은 반영을 시작한 시각이라, 그 시각으로 고르면 반영이 겹친 다른 회차에 줄이 붙는다(ADR 0139).
+ *   `run.ended_at`은 반영을 시작한 시각이라, 그 시각으로 고르면 반영이 겹친 다른 회차에 줄이 붙는다(ADR 0140).
  * - `day_row`: 받은 시각이 그 날인 줄이다. 열린 공고 snapshot은 공고마다 관측이 여럿이라 가장 나중 관측 하나를 고른다.
  *   회차 요약은 격리된 회차를 화면에 내지 않는 규칙(`quarantine_reason is null`)을 따른다. 참가제한지역 거름을 보냈다면 거른 줄이다.
  * - `arrival_run`: 받은 시각마다 그때까지 끝난 마지막 회차다. 결과는 명단을 처음 실은 발행이 끝난 시각이라 그 회차의 끝과 같다(반영 중에 읽은 build의
- *   줄은 더 이르러 앞 회차에 붙을 수 있다, ADR 0139 결정 5). 새 공고는 build 활성화 시각이고, build는 회차가 끝난 뒤에 서므로 "시각을 담은 회차 구간"으로는 어느 회차에도 걸리지 않는다(운영: 회차 끝 뒤 약 10초).
+ *   줄은 더 이르러 앞 회차에 붙을 수 있다, ADR 0140 결정 5). 새 공고는 build 활성화 시각이고, build는 회차가 끝난 뒤에 서므로 "시각을 담은 회차 구간"으로는 어느 회차에도 걸리지 않는다(운영: 회차 끝 뒤 약 10초).
  */
 function baseCtes(scope: IntakeTodayScope): SQL {
   const modes = INTAKE_TODAY_LANE_MODES.filter((entry) => entry.lane === scope.kind);

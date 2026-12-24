@@ -329,7 +329,7 @@ insert into mart.build_exclusion_month (build_id, month_kst, excluded_auction_co
 select 9001, (date '2015-01-01' + g * interval '1 month')::date, 1, 0 from generate_series(0, 142, 4) g;
 
 -- 발행 원장: 회차 요약 build(9001)가 core를 읽기 전에 끝난 발행이 개정본 대부분을 실었고, 그 뒤 정기 수집 4회가 마지막 800개를 실었다.
--- 회차 요약을 읽는 조회는 이 800개의 공고를 core에서 바로 읽는다(ADR 0139). 저녁 build와 아침 build 사이에 쌓이는 크기다.
+-- 회차 요약을 읽는 조회는 이 800개의 공고를 core에서 바로 읽는다(ADR 0140). 저녁 build와 아침 build 사이에 쌓이는 크기다.
 -- 발행 수는 운영 크기(약 5,000회)를 줄이지 않고 그대로 둔다. planner는 발행 하나의 구성원을 `구성원 행 수 / 발행 수`로 셈하므로, 수를 줄이면 운영 행 수를
 -- 주입했을 때 발행 하나가 수만 건을 실은 것으로 보인다. 관제 응답이 run ID를 UUID로 검사하므로 md5에 버전 자리를 맞춰 넣는다.
 create temporary table synthetic_publication as

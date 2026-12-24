@@ -1,4 +1,4 @@
-// docker PostgreSQL이 필요한 통합 시험이다. 회차 요약을 build와 core 두 곳에서 읽어도(ADR 0139) 한 공고는 한 번만 나오고, core에서 읽은 줄이 다음 build가
+// docker PostgreSQL이 필요한 통합 시험이다. 회차 요약을 build와 core 두 곳에서 읽어도(ADR 0140) 한 공고는 한 번만 나오고, core에서 읽은 줄이 다음 build가
 // 만들 줄과 모든 열에서 같으며, 화면 칸마다 다른 SQL이 같은 시각에 같은 수를 내는지는 여기서만 확인할 수 있다. build는 dataplane 빌더의 SQL
 // 사본으로 채운다.
 import { describe, expect, test } from "bun:test";
@@ -42,7 +42,7 @@ import { DrizzleOpeningDayListReader } from "../modules/procurement/opening-day/
 import { DrizzleOpeningDayReader } from "../modules/procurement/opening-day/infrastructure/drizzle/drizzle-opening-day-reader";
 import { roundSummaryRelation } from "../platform/database/round-summary/round-summary-relation";
 import { readRoundSummarySource } from "../platform/database/round-summary/round-summary-source";
-import { createUnitOfWork } from "../platform/database/unit-of-work";
+import { createUnitOfWork, type TransactionHandle } from "../platform/database/unit-of-work";
 
 const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
   task: "1344-round-summary",
@@ -70,7 +70,8 @@ const awarded = (attempt: number, step: number, party = MY_PARTY, more: Partial<
  * - 105 저녁에 처음 본 공고(내일 개찰). 106 저녁에 처음 봤는데 이미 명단이 있는 공고(사흘 전 개찰).
  * - 107 재처리가 명단을 실었다. 다음 build까지 보이지 않는다.
  * - 108 저녁에 유찰, 109는 그 재공고(내일 개찰).
- * - 110 개찰이 공고보다 45일 넘게 뒤인 회차. 112 기초금액을 잃은 정정. 115 예정가격이 단가인 회차. 116 낙찰 결정이 없는 명단.
+ * - 110 개찰이 공고보다 45일 넘게 뒤인 회차. 112 기초금액을 잃은 정정. 116 낙찰 결정이 없는 명단.
+ * - 115 예정가격이 단가인 회차. 참가제한지역이 둘이다.
  * - 113 저녁에 결과가 나왔고, 새벽 대조가 더 이른 관측을 늦게 실었다. 최신은 관측 번호로 고르므로 결과가 남는다.
  * - 114 둘째 build가 읽기 5분 전에 끝난 발행이 실었다. 이미 build에 있다.
  */
@@ -79,7 +80,7 @@ const COLLECTIONS: Readonly<Record<"noon" | "afternoon" | "margin" | "evening" |
     mode: "poll-open", endedAt: "2026-12-14T01:00:00Z", progressedAt: "2026-12-14T01:01:00Z",
     rounds: [
       ...[101, 103, 104, 107, 108, 111, 113, 114, 115, 116].map((attempt) => before(attempt)),
-      before(102, { eligibilityArea: OTHER_ELIGIBILITY_AREA }),
+      before(102, { eligibilityAreas: [OTHER_ELIGIBILITY_AREA] }),
       before(110, { openedAt: "2026-12-14T02:00:00Z", announcedAt: "2026-10-01T00:00:00Z" }),
       before(112, { sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
     ],
@@ -104,7 +105,7 @@ const COLLECTIONS: Readonly<Record<"noon" | "afternoon" | "margin" | "evening" |
       { ...before(111), revision: 2111, status: "공고취소" },
       { ...before(112), revision: 2112, base: null },
       awarded(113, 2, OTHER_PARTY, { observation: 5113, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
-      awarded(115, 2, OTHER_PARTY, { planned: "1250.00" }),
+      awarded(115, 2, OTHER_PARTY, { planned: "1250.00", eligibilityAreas: [ELIGIBILITY_AREA, OTHER_ELIGIBILITY_AREA] }),
       { ...before(116), revision: 2116, status: "입찰마감", roster: BOTH, planned: "9950000.00" },
     ],
   },
@@ -299,7 +300,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       expect(await screen()).toEqual({
         results: { counts: 3, feed: 3, feedDay: "2026-12-14", today: 3 }, opened: 3, opening: { counts: 12, dayList: 12, day: 12 },
         won: { home: 2, period: 2, ranking: 2 }, school: { head: 12, past: 12, area: 11 }, firm: { ledger: 3, shared: 3 },
-        area: { decided: 3, business: 11, sharedWithFirm: 3, sharedList: 3 },
+        area: { decided: 3, otherOnly: 0, business: 11, sharedWithFirm: 3, sharedList: 3 },
         resultsThrough: "2026-12-14T11:35:00Z", nextOpening: null,
       });
 
@@ -307,11 +308,12 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       // 오늘 결과에 102·106·113·115·116이 더해진다. 격리된 110은 세지 않는다. 결과가 나온 오늘 개찰에는 유찰된 103·108이 들고 사흘 전에 개찰한 106은 들지
       // 않는다. 취소된 111과 기초금액을 잃은 112는 오늘 개찰에서 빠진다. 학교와 업체의 장부는 취소된 회차도 지난 공고로 세어 112만 빠진다.
       // 내 낙찰에는 102와 116이 더해진다. 116은 낙찰 결정이 없지만 하한 위 최저를 내 업체가 냈다.
-      // 102는 결과 개정본의 참가제한지역이 내 지역이라 지역으로 세는 칸에 새로 든다.
+      // 102는 결과 개정본의 참가제한지역이 내 지역이라 지역으로 세는 칸에 새로 든다. 두 지역을 함께 물어도 지역이 둘인 115는 한 번만 센다. 다른 지역만 물으면
+      // 115 하나다. 앞 개정본만 그 지역이던 102는 들지 않는다.
       expect(await screen()).toEqual({
         results: { counts: 8, feed: 8, feedDay: "2026-12-14", today: 8 }, opened: 9, opening: { counts: 10, dayList: 10, day: 10 },
         won: { home: 4, period: 4, ranking: 4 }, school: { head: 11, past: 11, area: 11 }, firm: { ledger: 7, shared: 7 },
-        area: { decided: 9, business: 11, sharedWithFirm: 7, sharedList: 7 },
+        area: { decided: 9, otherOnly: 1, business: 11, sharedWithFirm: 7, sharedList: 7 },
         resultsThrough: EVENING_AT, nextOpening: null,
       });
     });
@@ -347,7 +349,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       expect(collected).toEqual({
         results: { counts: 4, feed: 4, feedDay: "2026-12-18", today: 4 }, opened: 0, opening: { counts: 1, dayList: 12, day: 12 },
         won: { home: 5, period: 5, ranking: 5 }, school: { head: 15, past: 15, area: 15 }, firm: { ledger: 7, shared: 7 },
-        area: { decided: 8, business: 15, sharedWithFirm: 7, sharedList: 7 },
+        area: { decided: 8, otherOnly: 0, business: 15, sharedWithFirm: 7, sharedList: 7 },
         resultsThrough: "2026-12-17T22:20:00Z", nextOpening: null,
       });
       const merged = await mergedRows(api);
@@ -416,10 +418,13 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
     const ranking = await Effect.runPromise(new GetMyWinnerRanking(snapshot, tallies, businesses, ledgerRows, new DrizzleSupplierPartyLabelReader(), clock)
       .execute({ workspaceId: mine.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, includeCumulative: false, winnerId: null }));
     const school = await organizations.readProfile({ organizationId, range: today });
-    const [past, firmLedger, areaRounds] = await snapshot.run(async (handle) => [
+    const areaRoundsOf = async (handle: TransactionHandle, ...areas: readonly number[]) => await new DrizzleAreaAwardsReader()
+      .findRounds(handle, { ...today, areaIds: areas.map(BigInt), supplierPartyIds: [], registeredBusinessIds: [] });
+    const [past, firmLedger, areaRounds, otherAreaRounds] = await snapshot.run(async (handle) => [
       await ledger.findByOrganization(handle, { ...today, organizationId, supplierPartyIds: [MY_PARTY_ID], withWinner: false }),
       await ledger.findBySupplier(handle, { ...today, supplierPartyId: MY_PARTY_ID }),
-      await new DrizzleAreaAwardsReader().findRounds(handle, { ...today, areaIds: [BigInt(ELIGIBILITY_AREA)], supplierPartyIds: [], registeredBusinessIds: [] }),
+      await areaRoundsOf(handle, ELIGIBILITY_AREA, OTHER_ELIGIBILITY_AREA),
+      await areaRoundsOf(handle, OTHER_ELIGIBILITY_AREA),
     ] as const);
     const shared = await sharedCustomers.compareFirm({ supplierPartyId: MY_PARTY_ID, counterpartWorkspaceIds: [areaWorkspaceId], window: today });
     const sharedList = await sharedCustomers.firmAttempts({ supplierPartyId: MY_PARTY_ID, counterpartWorkspaceId: areaWorkspaceId, window: today, limit: 50 });
@@ -435,7 +440,7 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
       school: { head: school?.summary.auctionCount, past: past.length, area: school?.areas[0]?.auctionCount },
       firm: { ledger: firmLedger.length, shared: shared?.attemptCount },
       // 결과가 나온 지역 공고, 넣을 지역만 정한 사업장의 공고, 그 가운데 내 업체도 넣은 공고(수와 목록)다.
-      area: { decided: areaRounds.length, business: shared?.businesses[0]?.attemptCount, sharedWithFirm: shared?.pairs[0]?.sharedCount, sharedList: sharedList.total },
+      area: { decided: areaRounds.length, otherOnly: otherAreaRounds.length, business: shared?.businesses[0]?.attemptCount, sharedWithFirm: shared?.pairs[0]?.sharedCount, sharedList: sharedList.total },
       resultsThrough: status.visible.resultsThrough?.toString() ?? null,
       nextOpening: regions.nextOpening,
     };

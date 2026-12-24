@@ -89,7 +89,7 @@ export interface BuiltRead {
   readonly asOf: string;
   readonly builds: Readonly<Partial<Record<IntakeLane, string | null>>>;
   /**
-   * 결과를 읽은 응답이 담은 마지막 결과 수집의 시각이다. build를 만든 뒤에 수집한 결과도 응답에 바로 들어오므로(ADR 0139) 번호가 같아도 이 시각이 다르면 건수가 다르다.
+   * 결과를 읽은 응답이 담은 마지막 결과 수집의 시각이다. build를 만든 뒤에 수집한 결과도 응답에 바로 들어오므로(ADR 0140) 번호가 같아도 이 시각이 다르면 건수가 다르다.
    * 결과를 읽지 않거나 시각을 모르면 없다.
    */
   readonly resultsThrough?: string | null | undefined;

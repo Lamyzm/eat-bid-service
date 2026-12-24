@@ -24,7 +24,7 @@ export interface ProductionStatistics {
   readonly distinctInherited: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }
 
-/** API가 읽는 ingest 표다(ADR 0092·0139). 나머지 ingest 표는 화면 조회가 읽지 않아 사진에 넣지 않는다. */
+/** API가 읽는 ingest 표다(ADR 0092·0140). 나머지 ingest 표는 화면 조회가 읽지 않아 사진에 넣지 않는다. */
 const ledgerRelations = ["ingest.run", "ingest.publication", "ingest.publication_record"];
 
 /** 지금 연결된 DB(운영 또는 그 복원본)에서 사진을 뜬다. 읽기만 한다. */

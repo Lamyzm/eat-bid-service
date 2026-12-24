@@ -1,6 +1,6 @@
 /**
  * @module 책임: 지금 보이는 홈 숫자가 낡았는지를 수집 표지와 견줘 정한다. 홈이 센 것보다 새 결과가 반영됐거나, 자정이 지나 `오늘`이 바뀌었으면 낡았다. 수집한 결과는
- * build를 기다리지 않고 홈에 들어오므로(ADR 0139) build 번호와 담은 결과 수집의 시각을 둘 다 본다. 재처리한 결과는 build로만 들어온다.
+ * build를 기다리지 않고 홈에 들어오므로(ADR 0140) build 번호와 담은 결과 수집의 시각을 둘 다 본다. 재처리한 결과는 build로만 들어온다.
  */
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 

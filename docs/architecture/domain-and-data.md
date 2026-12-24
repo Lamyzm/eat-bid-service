@@ -288,6 +288,12 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
 - **`posted_at`은 원천의 초 단위 등록 시각이다(#634, ADR 0115 결정 2).** `announced_at`은 날짜뿐인 `PBANC_YMD`라 하루 중 언제
   올라왔는지 말하지 못한다. eat-v7부터 `ds_info.FRST_REG_DT`를 `schedule.postedAt`(가산 optional)으로 읽어 이 열에 둔다. null은
   "그 해석이 읽지 않았거나 원천이 비웠다"이고 재파싱으로 채운다. 이 값이 "게시 순간"인지는 측정이 가른다.
+- **`opened_at`은 개찰 예정 시각이고 실제로 연 시각은 `actual_opened_at`이다(#1311).** 앞의 것은 `ds_info.OPNG_DT`, 뒤의 것은
+  `ds_info.RL_OPNG_HR`이며 대개 뒤의 것이 늦다. eat-v8부터 `schedule.actualOpenedAt`(가산 optional)으로 읽어 새 열에 둔다. 정렬·파티션·
+  기간 조건은 계속 `opened_at`을 쓴다. null은 "그 해석이 읽지 않았거나, 아직 열지 않았거나, 원천의 꼴이 달라 읽지 못했다"이다. 꼴이 다른
+  값은 공고를 격리하지 않고 정규화가 사유를 로그에 남긴다. null을 예정 시각으로 채워 보여 주지 않는다.
+- **품목 칸 밖의 품목 글자는 정규화 기록에만 남긴다(#1311).** eat-v8은 품목 내역(`ds_itemList.MLFD_CLASS_NM`)과 공동구매 학교 줄
+  (`ds_schList.ITEM_GB_NM`)의 글자를 `itemWording`에 원문 그대로 싣는다. core 열과 mart 해석은 없다. 제품은 제목만 읽는다(ADR 0138).
 - **`AwardDecision`은 revision당 0 또는 1이다.** 근거는 전수 리포트의 `multiple_award_rows = 0`이며,
   위반이 관측되면 두 행을 만드는 것이 아니라 격리한다.
 - **낙찰 행은 명단 행을 FK로 가리키지 않는다.** `awarded_roster_ordinal`은 같은 revision 명단의 관측
@@ -909,7 +915,7 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 
 **화면에 처음 보인 시각(#911).** 줄 표지 `N분 전 들어옴`과 오늘 수집 칸은 수집이 처음 본 시각(`ingest.attempt_first_seen`, API 역할은 못 읽음)이
 아니라 화면이 그 줄을 처음 읽을 수 있게 된 시각을 읽는다. 새 공고는 처음 실린 build의 활성화 시각이고, 결과는 명단을 처음 실은 발행이 끝난 시각이다
-([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md) 결정 5). 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래 안에서 값을 정한다.
+([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md) 결정 5). 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래 안에서 값을 정한다.
 
 - `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇는다. 거기 없는 공고는 보존 중인 물린 build
   가운데 가장 먼저 활성이 된 것의 값을 잇고(잠시 빠졌다 돌아온 공고), 어디에도 없던 공고만 이 build의 활성화 시각을 받는다. 실패한 build는
@@ -1037,7 +1043,7 @@ unique index로 강제된다. 표본 수(`sample_n`)는 조회 시점의 코호�
 예약 `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 가장 늦게 발행된 publication을 입력으로 만든다.
 그 build의 `publication_id`는 "여기까지 반영했다"는 계보이고 계산 범위는 여전히 core 전량이다.
 두 예약 사이에 발행한 결과는 오늘 결과를 세는 조회(홈, 전국 현황판, 결과 장부, 개찰 하루 등)가 `core`에서 함께 읽는다. 통계와 학교 회차는 build만
-읽는다([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md)). build 원장은
+읽는다([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md)). build 원장은
 workflow가 찍은 `started_at`·`computed_at`·`activated_at`과 별도로 채우기 트랜잭션의 실제 시작·끝
 `fill_started_at`·`fill_finished_at`(DB `clock_timestamp()`)을 갖는다. 끝이 null인 building build는 채우다 끊긴
 것이고, 이 열이 생기기 전의 build는 둘 다 null이다.

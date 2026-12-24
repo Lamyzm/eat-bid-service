@@ -7,7 +7,7 @@ import { intakeRegionsV1ResponseSchema } from "./regions.response";
 
 /**
  * 응답에 덧붙일 칸이다. 물은 요청에만 싣는다. 전국 소식 목록(`listIntakeFeed`)도 같은 값을 받는다.
- * - `collected` 결과와 개찰 줄이 담은 결과 수집의 범위(`meta.collected`, ADR 0139).
+ * - `collected` 결과와 개찰 줄이 담은 결과 수집의 범위(`meta.collected`, ADR 0140).
  */
 export const INTAKE_NATIONAL_INCLUDES = ["collected"] as const;
 export const intakeNationalIncludeSchema = z.preprocess(

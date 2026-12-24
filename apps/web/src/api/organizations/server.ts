@@ -11,11 +11,18 @@ import {
 } from './get-organization-profile';
 import {
   listOrganizationBiddersWith,
+  type OrganizationBiddersInput,
   type OrganizationBiddersRead
 } from './list-organization-bidders';
+import {
+  listOrganizationRoundsWith,
+  type OrganizationRoundsInput,
+  type OrganizationRoundsRead
+} from './list-organization-rounds';
 
 export { revalidateOrgRoundSummaryCache } from './revalidate';
-export type { OrganizationBiddersRead, OrganizationProfileRead };
+export { organizationQueryKeys } from './queries';
+export type { OrganizationBiddersRead, OrganizationProfileRead, OrganizationRoundsRead };
 
 /**
  * 학교 머리·요약이다. `ProviderSessionGuard` 뒤의 제품 데이터라 `use cache` 경계에서는 쿠키를 읽지 못해 401이 된다(ADR 0028 §4) —
@@ -28,8 +35,15 @@ export async function getOrganizationProfileFromServer(input: {
 }
 
 /** 이 학교에 자주 넣는 업체다. 머리·요약과 같은 까닭으로 세션 쿠키를 실어 읽는다. */
-export async function listOrganizationBiddersFromServer(input: {
-  readonly organizationId: string;
-}): Promise<OrganizationBiddersRead> {
+export async function listOrganizationBiddersFromServer(
+  input: Omit<OrganizationBiddersInput, 'signal'>
+): Promise<OrganizationBiddersRead> {
   return await listOrganizationBiddersWith(privateServerRequest, input);
+}
+
+/** 이 학교의 지난 회차다. 공고 상세의 지난 낙찰 그림이 읽는다. */
+export async function listOrganizationRoundsFromServer(
+  input: Omit<OrganizationRoundsInput, 'signal'>
+): Promise<OrganizationRoundsRead> {
+  return await listOrganizationRoundsWith(privateServerRequest, input);
 }

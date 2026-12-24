@@ -162,7 +162,7 @@ function winnerLateral(withWinner: boolean): { readonly join: SQL; readonly colu
 
 /**
  * 고른 회차(`summary` 별칭의 FROM 조각)를 업체 목록과 곱해 장부 사실 줄로 만든다. 어느 회차 요약을 읽을지는 조각을 주는 쪽이 정한다 — 결과를
- * 보이는 화면은 합친 관계(`roundSummaryOf`)를, 지난 회차 통계는 활성 build를 준다(ADR 0139). 회차 CTE는 `materialized`다 — 인라인되면 기관
+ * 보이는 화면은 합친 관계(`roundSummaryOf`)를, 지난 회차 통계는 활성 build를 준다(ADR 0140). 회차 CTE는 `materialized`다 — 인라인되면 기관
  * 이름과 명단 집계가 곱한 뒤 줄마다 다시 돈다. 업체 투찰도 회차마다 명단을 한 번만 훑어 (revision, 업체)로 묶는다 — 업체마다
  * lateral로 세면 기관별 장부가 같은 명단을 사업장 수만큼 다시 읽는다.
  *

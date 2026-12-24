@@ -6,7 +6,7 @@ import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test } from '@playwright/test';
 
 import { FIXTURE_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national-regions';
-import { lookAgain } from './support/home/home-intake';
+import { lookAgain, stopRewriting } from './support/home/home-intake';
 import { frame, homeReady, openHome, settled, sheet, toggle } from './support/home/home-page';
 import {
   board,
@@ -27,6 +27,8 @@ import { NOTICE_SOURCE, OPENING_SOURCE, RESULT_SOURCE } from './support/national
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const OPEN = '?open=national';
+
+test.afterEach(stopRewriting);
 
 test.use({ viewport: { width: 1366, height: 633 } });
 

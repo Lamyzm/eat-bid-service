@@ -46,7 +46,7 @@
    돌리므로 새 서버가 준비될 때까지 API 전체가 준비 아님이 된다. 리뷰가 잡았다. `monitoring.round`는 관제 보드가 평가기의 마지막
    회차 시각을 싣기 위해 더했다(평가기가 멈추면 원장은 마지막 상태로 굳는다).
 
-   추가(2026-12-24, [ADR 0139](0139-round-summary-reads-fresh-collections.md) 결정 8): 서버가 build 뒤에 발행한 결과를 찾느라 `ingest.publication`과 `ingest.publication_record`의 필요한 열을
+   추가(2026-12-24, [ADR 0140](0140-round-summary-reads-fresh-collections.md) 결정 8): 서버가 build 뒤에 발행한 결과를 찾느라 `ingest.publication`과 `ingest.publication_record`의 필요한 열을
    SELECT한다. 순서는 같다. 준비 검사가 두 표를 허용하는 서버(#1348)를 먼저 내고 GRANT는 그다음 릴리스에 낸다.
 
 ## Consequences

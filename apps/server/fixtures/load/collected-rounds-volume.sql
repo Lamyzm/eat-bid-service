@@ -1,4 +1,4 @@
--- 회차 요약과 그 뒤 수집을 함께 읽는 조회를 운영 크기로 재는 합성 자료다(ADR 0139). 표마다 행 수는 `production-statistics.json`의 운영 값을 따른다.
+-- 회차 요약과 그 뒤 수집을 함께 읽는 조회를 운영 크기로 재는 합성 자료다(ADR 0140). 표마다 행 수는 `production-statistics.json`의 운영 값을 따른다.
 -- 공고 204만 건, 개정본 406만 개, 회차 요약 build 둘에 408만 줄, 발행 구성원 406만 줄이다. 이름과 번호는 모두 지어낸 것이다.
 --
 -- 지금은 2026-12-14(월) 15:00(KST)이고 활성 build는 전날 20:40에 core를 읽었다. 오늘 build가 한 번도 서지 못한 날이라 하루 결과가 모두 core에 있다.
@@ -75,14 +75,15 @@ select revision_id, code_value_id, role from measured_latest
  cross join lateral (values (sido_id::bigint, 'location_sido'), (sigungu_id::bigint, 'location_sigungu'), (1301, 'award_method'), (1402, 'item'), (400 + sido_id, 'eligibility_area')) link(code_value_id, role)
  order by revision_id;
 
--- 등록 사업장 10곳(업체 1~10)이 회차의 약 2.5%에 넣었고(업체마다 해마다 4천 건 안팎), 최근 30일은 공고마다 20곳이 더 있다.
+-- 등록 사업장 10곳(업체 1~10)은 시도 셋에만 넣었다. 지난 투찰의 지역이 곧 그 사업장의 지역이라, 전국에 흩으면 `내 지역`이 전국이 된다(운영은 30일에 2,518회차).
+-- 업체마다 전 기간 8,700건, 1년 700건으로 운영에서 가장 많이 넣은 등록 업체(8,628건, 911건)와 비슷하다. 최근 30일은 공고마다 20곳이 더 있다.
 insert into core.bid_submission (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id, supplier_party_id, submitted_at,
   amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observed_roster_size, observation_id, supplier_label)
 select revision_id, attempt_id, opened_at, ordinal, party, party, opened_at - interval '20 hours', (1000000 + ordinal * 1000)::numeric(18, 2), null, 'KRW',
        (89.5 + random() * 2)::numeric(15, 3), ordinal + 1, 1326, 40, revision_id, '합성 업체 ' || party
   from (
     select l.*, 100 + firm as ordinal, firm as party from measured_latest l cross join generate_series(1, 10) firm
-     where l.attempt_id <= 2019963 and l.draw < 0.88 and (l.attempt_id * 31 + firm * 17) % 40 = 0
+     where l.attempt_id <= 2019963 and l.draw < 0.88 and l.sido_id <= 3 and (l.attempt_id * 31 + firm * 17) % 37 = 0
     union all
     select l.*, g, 1000 + (l.attempt_id * 37 + g * 101) % 9000 from measured_latest l cross join generate_series(1, 20) g
      where l.attempt_id between 2006500 and 2019963 and l.draw < 0.88

@@ -39,7 +39,7 @@ const RESULT_BUILD = 40;
 /** `unplaced`에서 지역을 읽지 못한 오늘 개찰 공고 수다. */
 export const UNPLACED_OPENINGS = 37;
 
-/** 계정마다 뒤늦게 결과가 들어온 횟수다. 횟수만큼 담은 결과 수집의 시각이 나아가고 build는 그대로다(ADR 0139). */
+/** 계정마다 뒤늦게 결과가 들어온 횟수다. 횟수만큼 담은 결과 수집의 시각이 나아가고 build는 그대로다(ADR 0140). */
 const arrivals = new Map<string, number>();
 
 export function resetNationalArrivals(): void {

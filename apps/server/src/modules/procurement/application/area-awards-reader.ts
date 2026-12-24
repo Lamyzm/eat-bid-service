@@ -37,7 +37,7 @@ export interface AreaUseRecord {
 }
 
 /**
- * 회차는 회차 요약(활성 build와 그 뒤 수집, ADR 0139)에서 고르고, 격리·개찰 시각 없음·명단 미관측 회차는 읽지 않는다. 낙찰 판정은 use case가
+ * 회차는 회차 요약(활성 build와 그 뒤 수집, ADR 0140)에서 고르고, 격리·개찰 시각 없음·명단 미관측 회차는 읽지 않는다. 낙찰 판정은 use case가
  * 장부 규칙으로 한다. 한 읽기 스냅샷에서 부른다 — 쪽 줄의 지역과 목록이 다른 build를 보면 안 된다.
  */
 export interface AreaAwardsReader {

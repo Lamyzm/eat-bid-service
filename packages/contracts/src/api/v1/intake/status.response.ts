@@ -26,7 +26,7 @@ export type IntakeLaneStatus = z.infer<typeof intakeLaneStatusSchema>;
 
 /**
  * 화면이 실제로 읽는 활성 mart build다. 새 공고 줄은 run이 발행돼도 build가 바뀌기 전에는 없으므로 "새 줄이 있다"를 `openAuctionBuildId`의
- * 변화로 판정한다(ADR 0121 결정 4). 결과 줄은 build 뒤의 수집도 바로 읽으므로(ADR 0139) `roundSummaryBuildId`나 `resultsThrough` 가운데 하나가
+ * 변화로 판정한다(ADR 0121 결정 4). 결과 줄은 build 뒤의 수집도 바로 읽으므로(ADR 0140) `roundSummaryBuildId`나 `resultsThrough` 가운데 하나가
  * 바뀌면 새로 읽는다. 활성 build가 아직 없으면 null.
  */
 export const intakeVisibleBuildsSchema = z.strictObject({
@@ -42,7 +42,7 @@ export const intakeVisibleBuildsSchema = z.strictObject({
   noticesThrough: instantTextSchema.nullable().optional(),
   /**
    * 결과를 싣는 정기 수집(`poll-results`·`poll-open`·`daily-reconcile`) 가운데 **마지막 발행이 끝난 시각**이다(`include=visible-through`). 이때까지
-   * 발행을 끝낸 결과는 build에 있든 없든 홈·전국 소식·결과 장부의 숫자에 모두 들어 있다(ADR 0139). 그 응답들의 `collected.resultsThrough`와 같은
+   * 발행을 끝낸 결과는 build에 있든 없든 홈·전국 소식·결과 장부의 숫자에 모두 들어 있다(ADR 0140). 그 응답들의 `collected.resultsThrough`와 같은
    * 식으로 내므로 화면은 이 값이 받은 응답의 값보다 늦으면 다시 읽는다. `results.lastPublishedAt`은 반영을 시작한 시각이라 이 값보다 이르다. 새 결과가
    * 없던 회차에서도 앞으로 간다. 재처리와 백필은 세지 않는다. 활성 build나 그런 발행이 없으면 null이다.
    */

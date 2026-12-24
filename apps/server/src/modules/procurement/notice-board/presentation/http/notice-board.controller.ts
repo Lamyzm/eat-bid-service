@@ -1,12 +1,15 @@
 /**
- * @module 책임: 넣을 공고의 계정 응답 두 operation — 보이는 쪽 값(`getMyNoticeValues`)과 최근 넣은 지역(`listMyRecentBidAreas`) — 의 세션 인가·입력·
- * 응답과 application 실패(남의 사업장 403·의존성 503)를 HTTP로 잇는다(#1246).
+ * @module 책임: 넣을 공고의 계정 응답 세 operation — 보이는 쪽 값(`getMyNoticeValues`), 최근 넣은 지역(`listMyRecentBidAreas`), 개찰 전 넣은 공고
+ * (`listMyEnteredAuctions`) — 의 세션 인가·입력·응답과 application 실패(남의 사업장 403·의존성 503)를 HTTP로 잇는다(#1246·#1334).
  */
 import { Controller, ForbiddenException, Get, Query, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
+  myEnteredAuctionsV1Operations,
   myNoticeValuesV1Operations,
   myRecentBidAreasV1Operations,
+  type MyEnteredAuctionsQuery,
+  type MyEnteredAuctionsV1Response,
   type MyNoticeValuesQuery,
   type MyNoticeValuesV1Response,
   type MyRecentBidAreasQuery,
@@ -22,11 +25,14 @@ import { StandardSchemaPipe } from "../../../../../platform/http/standard-schema
 import { RegisteredBusinessForbidden } from "../../../../account/application/account-repository";
 import { ProcurementDependencyUnavailable } from "../../../application/failures";
 import { GetMyNoticeValues } from "../../application/get-my-notice-values";
+import { ListMyEnteredAuctions } from "../../application/list-my-entered-auctions";
 import { ListMyRecentBidAreas } from "../../application/list-my-recent-bid-areas";
+import { toMyEnteredAuctionsResponse } from "./entered-auctions.presenter";
 import { toMyNoticeValuesResponse, toMyRecentBidAreasResponse } from "./notice-values.presenter";
 
 const values = myNoticeValuesV1Operations.getMyNoticeValues;
 const areas = myRecentBidAreasV1Operations.listMyRecentBidAreas;
+const entered = myEnteredAuctionsV1Operations.listMyEnteredAuctions;
 
 /** 남의 사업장은 403이다. 사업장이 있는지 없는지를 404로 가르지 않는다 — 남의 사업장 id가 있는지 알아낼 길이 된다. */
 function httpFailure(error: unknown): unknown {
@@ -41,7 +47,7 @@ function ids(values: readonly string[] | undefined): bigint[] | null {
 }
 
 /**
- * 값은 이용권에 걸리지만 그 판정은 use case가 공고마다 하므로 guard는 app 계정(principal)까지만 묻는다 — 넣을 공고·장부와 같다. 두 operation은
+ * 값은 이용권에 걸리지만 그 판정은 use case가 공고마다 하므로 guard는 app 계정(principal)까지만 묻는다 — 넣을 공고·장부와 같다. 세 operation은
  * 같은 resource(`me`)라 한 class에 둔다: guard를 한쪽만 바꾸는 일이 생기지 않는다.
  */
 @UseGuards(PrincipalGuard)
@@ -50,6 +56,7 @@ export class NoticeBoardController {
   constructor(
     private readonly getValues: GetMyNoticeValues,
     private readonly listAreas: ListMyRecentBidAreas,
+    private readonly listEntered: ListMyEnteredAuctions,
     private readonly runner: EffectRunner,
   ) {}
 
@@ -93,6 +100,29 @@ export class NoticeBoardController {
   ): Promise<MyRecentBidAreasV1Response> {
     try {
       return toMyRecentBidAreasResponse(await this.runner.run(this.listAreas.execute({
+        workspaceId: principal.workspace.workspaceId,
+        businessIds: ids(query.businessId),
+      })));
+    } catch (error) {
+      throw httpFailure(error);
+    }
+  }
+
+  @Get(entered.handlerPath)
+  @ApiOperation({ operationId: entered.operationId, summary: entered.summary })
+  @ApiResponse({ status: 200, description: entered.successResponses[200].description })
+  @ApiResponse({ status: 400, description: entered.problemResponses[400].description })
+  @ApiResponse({ status: 401, description: entered.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: entered.problemResponses[403].description })
+  @ApiResponse({ status: 500, description: entered.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: entered.problemResponses[503].description })
+  @ResponseSchema(entered.successResponses[200].schema)
+  async enteredAuctions(
+    @CurrentPrincipal() principal: ResolvedPrincipal,
+    @Query(new StandardSchemaPipe(entered.querySchema)) query: MyEnteredAuctionsQuery,
+  ): Promise<MyEnteredAuctionsV1Response> {
+    try {
+      return toMyEnteredAuctionsResponse(await this.runner.run(this.listEntered.execute({
         workspaceId: principal.workspace.workspaceId,
         businessIds: ids(query.businessId),
       })));

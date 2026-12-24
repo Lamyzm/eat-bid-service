@@ -43,7 +43,7 @@ export const intakeQueryKeys = {
 
 /**
  * 홈의 전국 칸이 읽는 조회다. 표지만 30초마다 읽고 나머지는 스스로 다시 읽지 않는다. 응답이 자기를 만든 build와 담은 결과 수집의 시각을
- * 말하므로, 표지보다 뒤처졌을 때 화면이 그 조회만 다시 부른다(ADR 0129 결정 4, ADR 0139).
+ * 말하므로, 표지보다 뒤처졌을 때 화면이 그 조회만 다시 부른다(ADR 0129 결정 4, ADR 0140).
  */
 function createNationalQueries(request: ContractRequest) {
   return {
