@@ -79,7 +79,7 @@ export class MyResultAuctionsController {
         cursor: query.cursor === undefined ? null : BigInt(query.cursor),
         ids: query.ids === undefined ? null : [...new Set(query.ids.map((value) => BigInt(value)))],
         withCounts: query.include?.includes("counts") === true,
-      })));
+      })), { withTitle: query.include?.includes("title") === true });
     } catch (error) {
       throw httpFailure(error);
     }

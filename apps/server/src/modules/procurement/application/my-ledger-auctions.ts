@@ -22,7 +22,7 @@ export interface LedgerAuctionRecord {
   readonly openedAt: Temporal.Instant;
   readonly organizationId: bigint;
   readonly organizationLabel: string | null;
-  /** 공고 제목·공고번호다. 결과 공고 목록의 찾기가 읽는다. */
+  /** 공고 제목·공고번호다. 결과 공고 목록의 찾기가 읽고, 제목은 `include=title`을 물은 응답에도 실린다. */
   readonly title: string | null;
   readonly displayBidNo: string | null;
   readonly itemLabel: string | null;

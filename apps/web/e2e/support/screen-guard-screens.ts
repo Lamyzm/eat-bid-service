@@ -39,6 +39,8 @@ export const MAIN_MENU: readonly { readonly label: string; readonly path: RegExp
 /** 펼침판 화면의 자료는 공고 하나하나를 지어낸 그 화면 전용 계정(사업장 10곳)만 가지고 있다. */
 const BOARD_ACCOUNTS: Readonly<Record<string, string>> = {
   '/home': `${HOME_SESSION_COOKIE_PREFIX}10`,
+  // 결과의 숫자도 홈 전용 계정의 공고에서 센다.
+  '/results': `${HOME_SESSION_COOKIE_PREFIX}10`,
   '/work': `${WORK_SESSION_COOKIE_PREFIX}10`
 };
 

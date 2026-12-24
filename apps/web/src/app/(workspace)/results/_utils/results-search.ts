@@ -1,67 +1,25 @@
 /**
- * @module 책임: 결과 화면 주소의 조건(개찰 달·사업장 하나·결과 말) nuqs parser와, 주소 값을 계약 조건으로 좁히는 규칙을 소유한다.
- *
- * 조건이 주소에 있어야 공고 상세로 갔다가 뒤로 돌아왔을 때 같은 달·같은 칩의 목록과 스크롤 자리로 돌아온다.
+ * @module 책임: `내 지역 최근 낙찰`(`/results/others`) 주소의 사업장 하나를 읽는 nuqs parser와, 그 값을 계약 조건으로 좁히는 규칙을 소유한다.
+ * 결과 첫 화면의 주소 상태는 `board-search.ts`가 갖는다.
  */
-import {
-  MY_AUCTION_LEDGER_RESULTS,
-  myAuctionLedgerConditionQuerySchema
-} from '@eatbid/contracts/api/v1/me';
-import { parseAsString, parseAsStringLiteral } from 'nuqs/server';
-
-import type { MyLedgerConditions } from '@/api/account';
-
-const RESULT_FILTERS = [...MY_AUCTION_LEDGER_RESULTS, 'before-opening'] as const;
+import { myAuctionLedgerConditionQuerySchema } from '@eatbid/contracts/api/v1/me';
+import { parseAsString } from 'nuqs/server';
 
 export const resultsSearchParsers = {
-  /** 개찰 KST 달 `YYYY-MM`. 없으면 이번 달이다. */
-  m: parseAsString,
   /** 고른 사업장 id 하나. 없으면 계정의 모든 사업장이다. */
-  biz: parseAsString,
-  /** 결과 칩이다. 서버 결과 말 여섯과 화면 값 `before-opening`(개찰 전)이다. */
-  result: parseAsStringLiteral(RESULT_FILTERS)
+  biz: parseAsString
 };
 
 export interface ResultsSearch {
-  readonly m: string | null;
   readonly biz: string | null;
-  readonly result: (typeof RESULT_FILTERS)[number] | null;
 }
 
-const shape = myAuctionLedgerConditionQuerySchema.shape;
-
 /**
- * 손으로 고친 주소의 틀린 값은 그 축을 버린다. 서버에 보내면 400이라 화면 전체가 실패가 된다. 남의 사업장 번호는 형식이 맞아 서버까지
- * 가고 서버가 403으로 막는다(화면이 가린 값을 믿지 않는다).
+ * 손으로 고친 주소의 틀린 값은 버린다. 서버에 보내면 400이라 화면 전체가 실패가 된다. 남의 사업장 번호는 형식이 맞아 서버까지 가고
+ * 서버가 403으로 막는다(화면이 가린 값을 믿지 않는다).
  */
-export function businessIdsOf(search: Pick<ResultsSearch, 'biz'>): readonly string[] {
+export function businessIdsOf(search: ResultsSearch): readonly string[] {
   if (search.biz === null) return [];
-  const parsed = shape.businessId.safeParse([search.biz]);
+  const parsed = myAuctionLedgerConditionQuerySchema.shape.businessId.safeParse([search.biz]);
   return parsed.success && parsed.data !== undefined ? parsed.data : [];
-}
-
-export function ledgerConditionsOf(search: ResultsSearch): MyLedgerConditions {
-  const month = search.m === null ? null : shape.month.safeParse(search.m);
-  return {
-    month: month?.success === true && month.data !== undefined ? month.data : null,
-    businessIds: businessIdsOf(search),
-    result: search.result
-  };
-}
-
-/**
- * 달 칩의 주소다. 이번 달 칩도 달을 싣는다 — 달 없는 `/results`는 첫 화면이라 이번 달이 비면 넣은 공고가 있는 지난달로 옮겨 가므로
- * (#1157 `landingMonthOf`), 달을 빼면 이번 달 칩을 눌러도 이번 달에 머물지 못한다. 고른 사업장은 이어 가고 결과 칩은 푼다(달마다 칩
- * 건수가 달라 0건 칩에 갇힐 수 있다).
- */
-export function monthHref(
-  month: string,
-  businessIds: readonly string[]
-): `/results` | `/results?${string}` {
-  const query = new URLSearchParams();
-  query.set('m', month);
-  const [business] = businessIds;
-  if (business !== undefined) query.set('biz', business);
-  const text = query.toString();
-  return text === '' ? '/results' : `/results?${text}`;
 }

@@ -1,0 +1,57 @@
+/* 넣은 값과 방식 값의 점 그림이다(#1180). 이름표는 글이라 HTML이고 점은 canvas다. 줄의 가장 낮은 높이는 `value-lanes.ts`가 정해 `--lane`으로 주고, 판에 남는
+   높이는 줄들이 고르게 나눠 갖는다. */
+@layer components {
+  [data-slot='value-plot'] {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    color: var(--eb-ink-3);
+    font-size: var(--text-table);
+    font-variant-numeric: tabular-nums;
+  }
+  /* 폭을 재기 전에는 줄 수를 모른다. 그동안 아래 목록을 가려, 줄이 선 뒤에 밀려 내려가는 모습이 보이지 않게 한다. */
+  :has(> [data-slot='value-plot'][data-measuring]) ~ * {
+    visibility: hidden;
+  }
+  [data-slot='value-lane'] {
+    position: relative;
+    min-height: var(--lane);
+    flex: 1;
+  }
+  [data-slot='value-lane'] > span {
+    position: absolute;
+    top: calc(var(--at) * 100%);
+    right: 0.5rem;
+    line-height: 1;
+    white-space: nowrap;
+    translate: 0 -50%;
+  }
+  /* 날짜는 하한 눈금과 같은 높이의 왼쪽이다. 눈금 글이 짧아 닿지 않는다. */
+  [data-slot='value-lane'] > [data-slot='value-days'] {
+    right: auto;
+    left: 0;
+    color: var(--eb-ink-2);
+    font-weight: 700;
+  }
+  [data-slot='value-names'] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-slot='value-field'] {
+    position: relative;
+  }
+  [data-slot='value-field'] > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  [data-slot='tile-sheet-scroll']:has([data-slot='value-swap']) {
+    container: value-sheet / size;
+  }
+  [data-slot='value-swap'] {
+    display: flex;
+    min-height: 100cqh;
+    flex-direction: column;
+  }
+}

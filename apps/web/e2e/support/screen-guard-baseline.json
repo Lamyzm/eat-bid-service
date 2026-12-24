@@ -9,9 +9,6 @@
     "/firms/3234|button[role=tab][tabs-trigger]",
     "/organizations/42|button[toggle]",
     "/organizations/42|span[role=radio][radio-group-segment]",
-    "/results|button[tooltip-trigger]",
-    "/results|span[role=radio][radio-group-chip]",
-    "/results|span[tooltip-trigger]",
     "/review|button \"가나식품\"",
     "/review|button \"접기 평창영월정선축산업협동조합 하나로마트 정\"",
     "/review|button[role=combobox][combobox-trigger]"
@@ -24,12 +21,9 @@
     "/firms/3234|button[role=tab][tabs-trigger]",
     "/organizations/42|span[role=radio][radio-group-segment]",
     "/results/others|a[main-menu-item]",
-    "/results|a \"내 공고\"",
     "/results|a[main-menu-item]",
-    "/results|span[role=radio][radio-group-chip]",
-    "/results|span[tooltip-trigger]",
     "/review|button[role=combobox][combobox-trigger]"
   ],
-  "shift-navigation": ["2560|넣을 공고→결과"],
+  "shift-navigation": [],
   "shift-selection": []
 }

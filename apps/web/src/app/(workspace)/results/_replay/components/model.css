@@ -1,0 +1,100 @@
+/* `eatbid 값이었다면 낙찰` 접은 칸의 막대다. 자리가 낮으면 실제 낙찰과 고른 방식만 남기고 나머지 방식은 펼친 표가 보인다(#1180). */
+@layer components {
+  [data-slot='method-bars'] {
+    display: grid;
+    gap: 0.25rem;
+    font-size: var(--text-table);
+  }
+  /* 줄의 `display`는 여기서만 정한다. 클래스로 주면 아래의 숨기는 규칙을 이긴다. */
+  [data-slot='method-bars'] > li {
+    display: grid;
+    grid-template-columns: 4.75rem 1fr;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  [data-slot='method-bars'] [data-tone='actual'] {
+    background-color: var(--eb-tile-won);
+  }
+  [data-slot='method-bars'] [data-tone='picked'] {
+    background-color: var(--tile-ink);
+  }
+  [data-slot='method-bars'] [data-tone='other'] {
+    background-color: var(--tile-mark);
+  }
+  @container figure (height >= 11rem) {
+    [data-slot='method-bars'] {
+      gap: 0.75rem;
+      font-size: var(--text-label);
+    }
+  }
+  @container figure (height < 6.25rem) {
+    [data-slot='method-bars'] > li:not([data-kept]) {
+      display: none;
+    }
+  }
+  /* 두 줄도 못 서면 칸의 큰 숫자가 이미 말한 고른 방식을 빼고 견줄 실제 낙찰만 남긴다. */
+  @container figure (height < 2.75rem) {
+    [data-slot='method-bars'] > li:not([data-kept='actual']) {
+      display: none;
+    }
+  }
+}
+
+/* 펼친 칸 왼쪽의 값 방식 표다. 고른 방식의 줄은 짙은 청록 바탕이고 줄 어디를 눌러도 고른다. */
+@layer components {
+  [data-slot='method-table'] {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  [data-slot='method-table'] tr {
+    position: relative;
+  }
+  [data-slot='method-table'] :is(th, td) {
+    padding: 0.4375rem 0;
+    vertical-align: top;
+    border-bottom: 1px solid var(--tile-line);
+    text-align: right;
+    white-space: nowrap;
+  }
+  [data-slot='method-table'] :is(th, td):first-child {
+    padding-left: 0.5rem;
+    text-align: left;
+  }
+  [data-slot='method-table'] :is(th, td):last-child {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
+  /* 칸마다 바탕을 칠하면 칸 사이에 실선이 비친다. 줄 크기의 바탕 하나를 깐다. */
+  [data-slot='method-table'] tr[data-picked] {
+    z-index: 0;
+    color: var(--tile-ground);
+  }
+  [data-slot='method-table'] tr[data-picked] > th::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: 0.625rem;
+    background-color: var(--tile-ink);
+  }
+  [data-slot='method-table'] tr[data-picked] > * {
+    border-color: transparent;
+  }
+  /* 설명은 숫자 아래까지 한 줄로 뻗는다. 이름 칸 안에서 꺾으면 줄마다 세 줄이 되어 낮은 창에 표가 다 서지 않는다. */
+  [data-slot='method-note'] {
+    display: block;
+    width: 0;
+    overflow: visible;
+  }
+  /* 태블릿에서는 이 표 아래에 공고 목록이 선다. 설명을 빼 목록이 첫 화면에 들어오게 한다. */
+  @container tile (47rem <= width < 62rem) {
+    [data-slot='method-note'] {
+      display: none;
+    }
+  }
+  @container tile-side (height < 25rem) {
+    [data-slot='method-note'] {
+      display: none;
+    }
+  }
+}

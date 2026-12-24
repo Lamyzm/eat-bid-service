@@ -7,6 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { RESULT_TILES, tile, toggleOf, type ResultTileId } from './support/result-board/page';
 import {
   compareWithBaseline,
   describeComparison,
@@ -81,17 +82,30 @@ const BOARDS = [
   }
 ] as const;
 
-const INTERACTIONS: readonly Interaction[] = BOARDS.flatMap(({ path, tiles }) =>
-  tiles.map(({ id, title }) => ({
-    key: `${path}|${title} 펼치기`,
-    path,
-    open: async (page: Page) => {
-      const tile = page.locator(`[data-tile="${id}"]`);
-      await tile.locator('[data-slot="tile-toggle"]').click();
-      await expect(tile).toHaveAttribute('data-expanded');
-    }
-  }))
-);
+/** 결과의 칸도 같은 펼침판이다. 첫 칸의 이름은 달마다 달라 자리로 찾는다(#1180). */
+const openResultTile = (id: ResultTileId) => async (page: Page) => {
+  await toggleOf(page, id).click();
+  await expect(tile(page, id)).toHaveAttribute('data-expanded');
+};
+
+const INTERACTIONS: readonly Interaction[] = [
+  ...RESULT_TILES.map(({ id, name }) => ({
+    key: `/results|${name} 펼치기`,
+    path: '/results',
+    open: openResultTile(id)
+  })),
+  ...BOARDS.flatMap(({ path, tiles }) =>
+    tiles.map(({ id, title }) => ({
+      key: `${path}|${title} 펼치기`,
+      path,
+      open: async (page: Page) => {
+        const board = page.locator(`[data-tile="${id}"]`);
+        await board.locator('[data-slot="tile-toggle"]').click();
+        await expect(board).toHaveAttribute('data-expanded');
+      }
+    }))
+  )
+];
 
 for (const interaction of INTERACTIONS) {
   test(`${interaction.key}: 한 번 누를 때 100ms 넘게 멈추지 않는다`, async ({ page }) => {
