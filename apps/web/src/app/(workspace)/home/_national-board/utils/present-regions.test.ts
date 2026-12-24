@@ -55,7 +55,7 @@ describe('지도와 타일의 건수', () => {
     }
   });
 
-  test('수집이 늦은 갈래의 0건은 읽어 줄 때도 0건이라고 하지 않는다', () => {
+  test('읽지 못한 갈래의 0건은 읽어 줄 때도 0건이라고 하지 않는다', () => {
     const texts = (unreadLanes: readonly ('notices' | 'results')[]) => {
       const news = { kind: 'results', unreadLanes } as const;
       return [

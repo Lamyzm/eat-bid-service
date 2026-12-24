@@ -81,7 +81,7 @@ describe('수집 늦음', () => {
     ).toEqual([]);
   });
 
-  test('수집이 늦은 갈래의 0건만 아직 읽지 못한 수로 친다', () => {
+  test('읽지 못한 갈래의 0건만 아직 읽지 못한 수로 친다', () => {
     expect(isUnread(0, 'notices', ['notices'])).toBe(true);
     expect(isUnread(0, 'results', ['notices'])).toBe(false);
     expect(isUnread(0, 'all', ['notices'])).toBe(true);
