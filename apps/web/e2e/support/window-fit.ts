@@ -1,5 +1,5 @@
 /**
- * @module 책임: 화면 하나를 실제 창 크기 열한 가지에서 재는 검사 — 가로 넘침, 글자 겹침, 글자 잘림, 12px보다 작은 글자 — 를 소유한다(#1236). 펼침판을
+ * @module 책임: 화면 하나를 실제 창 크기 열한 가지에서 재는 검사 — 가로 넘침, 글자 겹침, 글자 잘림, 12px보다 작은 글자, 두 줄로 나뉜 숫자 — 를 소유한다(#1236). 펼침판을
  * 쓰는 화면(홈·결과·공고 상세·넣을 공고)의 e2e가 함께 쓴다. 판정은 시안 도구 `tools/size.js`를 따르고 세로로 반쯤 가려진 줄을 더 잡는다. 재는 단위는 요소가 아니라 눈에 보이는 글 조각이다.
  */
 import { expect, type Page } from '@playwright/test';
@@ -28,6 +28,8 @@ export interface WindowFit {
   readonly cuts: readonly string[];
   /** 12px보다 작게 그려진 글이다. SVG 글자는 그림이 줄어든 만큼 작아진 크기로 잰다. */
   readonly small: readonly string[];
+  /** 자릿수 사이나 숫자와 단위(`건`·`원`·`%`) 사이에서 줄이 바뀌어 다른 수로 읽히는 글이다. */
+  readonly splits: readonly string[];
 }
 
 /** 겹침은 같은 자리 안의 글끼리만 본다. 떠 있는 판이 뒤의 글을 덮는 것은 겹침이 아니다. */
@@ -165,6 +167,7 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
       };
 
       const texts: {
+        readonly node: Text;
         readonly text: string;
         readonly element: Element;
         readonly place: Element | null;
@@ -174,7 +177,8 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
       }[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = (node.textContent ?? '').trim();
+        if (!(node instanceof Text)) continue;
+        const text = node.data.trim();
         const element = node.parentElement;
         if (text === '' || element === null || /^(SCRIPT|STYLE)$/i.test(element.tagName)) continue;
         if (!visible(element)) continue;
@@ -189,6 +193,7 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
         };
         if (box.right - box.left < 2 || box.bottom - box.top < 2) continue;
         texts.push({
+          node,
           text: text.slice(0, 24),
           element,
           place: element.closest(samePlace),
@@ -210,6 +215,49 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
           return overlapped ? [`${one.text} ✕ ${other.text}`] : [];
         })
       );
+      /** 한 상자 안에서 이어 흐르는 글 조각들이다. `{count}건`은 숫자와 단위가 다른 조각이라 함께 읽어야 한다. */
+      const flows = new Map<Element, Text[]>();
+      for (const { node, element } of texts) {
+        let flow = element;
+        while (flow.parentElement !== null && getComputedStyle(flow).display === 'inline')
+          flow = flow.parentElement;
+        flows.set(flow, [...(flows.get(flow) ?? []), node]);
+      }
+      const touching = (before: Text, after: Text) => {
+        const gap = document.createRange();
+        gap.setStart(before, before.length);
+        gap.setEnd(after, 0);
+        return gap.toString() === '' && gap.cloneContents().querySelector('br') === null;
+      };
+      /** 숫자와 바로 뒤 단위 한 글자다. 다음 글자가 앞 글자의 오른쪽 끝보다 왼쪽에서 시작하면 줄이 바뀐 것이다. */
+      const splits = [...flows.values()].flatMap((nodes) => {
+        const letters = nodes.flatMap((node, order) => {
+          const before = nodes[order - 1];
+          const own = [...Array(node.length).keys()].map((at) => ({
+            node,
+            at,
+            letter: node.data[at]
+          }));
+          return before === undefined || touching(before, node)
+            ? own
+            : [{ node, at: 0, letter: ' ' }, ...own];
+        });
+        const flowText = letters.map(({ letter }) => letter).join('');
+        return [...flowText.matchAll(/\d(?:[\d,.:]*\d)?[가-힣%]?/g)].flatMap(
+          ({ 0: number, index }) => {
+            // 글자마다 잰다. 여러 요소에 걸친 범위는 요소의 네모와 그 안 글의 네모를 함께 돌려줘 한 줄인 글도 겹쳐 보인다.
+            const boxes = letters.slice(index, index + number.length).map(({ node, at }) => {
+              const range = document.createRange();
+              range.setStart(node, at);
+              range.setEnd(node, at + 1);
+              return range.getBoundingClientRect();
+            });
+            return boxes.some((box, order) => order > 0 && box.left < boxes[order - 1]!.right - 2)
+              ? [number]
+              : [];
+          }
+        );
+      });
       const unique = (values: readonly string[]) => [...new Set(values)];
       return {
         overflowX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
@@ -224,20 +272,22 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
           texts
             .filter(({ size }) => size < SMALLEST_TEXT - 0.05)
             .map(({ size, text }) => `${size.toFixed(1)}px ${text}`)
-        )
+        ),
+        splits: unique(splits)
       };
     },
     { samePlace: SAME_PLACE, notScreen: NOT_SCREEN, controls: CONTROLS }
   );
 }
 
-/** 지금 창에서 넘침·겹침·잘림·작은 글자가 하나도 없다고 단언한다. `where`는 실패했을 때 어느 창의 어느 모습인지 말한다. */
+/** 지금 창에서 넘침·겹침·잘림·작은 글자·나뉜 숫자가 하나도 없다고 단언한다. `where`는 실패했을 때 어느 창의 어느 모습인지 말한다. */
 export async function expectWindowFit(page: Page, where: string): Promise<void> {
   expect({ where, ...(await measureWindowFit(page)) }).toEqual({
     where,
     overflowX: 0,
     overlaps: [],
     cuts: [],
-    small: []
+    small: [],
+    splits: []
   });
 }

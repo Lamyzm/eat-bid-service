@@ -128,6 +128,18 @@
   --eb-tile-grey-mark: #1b64da;
   --eb-tile-grey-track: #c3c9d1;
   --eb-tile-grey-line: #dfe3e8;
+  /* 파란 칸에서 지나간 시간대의 구슬과 그 위의 글자, 시각에 마우스를 올린 바탕, 청록 표에서 고른 줄의 바탕, 호박 칸에서 고르지 않은 업체의 선이다. 섞어
+     만든 색(`color-mix`와 `/40` 같은 투명도 utility)은 Chrome 109가 몰라 다 섞은 값이나 비치는 값을 그대로 적는다(ADR 0126). */
+  --eb-tile-blue-past: #adc7f2;
+  --eb-tile-blue-on-past: #0e326d;
+  --eb-tile-blue-hover: rgb(255 255 255 / 0.1);
+  --eb-tile-teal-picked: rgb(189 238 235 / 0.4);
+  --eb-tile-amber-line-other: #a87000;
+  /* 칸을 여는 `+`의 바탕(다섯 칸 색 위에 비친다)과, 닫는 `✕`가 흰 판 위에 설 때의 바탕·hover다. 까닭은 바로 위와 같다: 109에서 `color-mix`를 쓰면 바탕이
+     글자색 그대로 칠해져 `✕`가 검은 동그라미로 보인다. */
+  --eb-tile-open: rgb(255 255 255 / 0.6);
+  --eb-tile-close: #ededee;
+  --eb-tile-close-hover: #dfe0e1;
   /* 실제 낙찰 표지와 그 위의 글자다. 칸 색과 상관없이 같은 호박이다(이번 달 낙찰 칸의 네모, 그림의 낙찰 점). */
   --eb-tile-won: #f5a300;
   --eb-tile-on-won: #3d2600;
@@ -218,6 +230,14 @@
   --eb-tile-grey-mark: #5b95f0;
   --eb-tile-grey-track: #4a525e;
   --eb-tile-grey-line: #363c46;
+  --eb-tile-blue-past: #adc3e5;
+  --eb-tile-blue-on-past: #0e2c5c;
+  --eb-tile-blue-hover: rgb(255 255 255 / 0.1);
+  --eb-tile-teal-picked: rgb(20 58 56 / 0.4);
+  --eb-tile-amber-line-other: #fabf49;
+  --eb-tile-open: rgb(28 31 37 / 0.6);
+  --eb-tile-close: #2d3035;
+  --eb-tile-close-hover: #393c42;
   --eb-tile-won: #f5a300;
   --eb-tile-on-won: #3d2600;
 }

@@ -5,6 +5,7 @@ import { Temporal } from '@eatbid/domain';
 import {
   flowNumberFormat,
   formatCount,
+  formatEokWon,
   formatPercent,
   formatPercentPointDelta,
   formatSharePercent,
@@ -33,6 +34,15 @@ describe('숫자 표기 주인(number-format)', () => {
     expect(formatCount(3, '곳')).toBe('3곳');
     expect(formatWon('7761885')).toBe('7,761,885원');
     expect(formatPercent('89.685')).toBe('89.685%');
+  });
+
+  test('큰 합계 금액은 만 원에서 반올림해 억과 만으로 끊는다', () => {
+    expect(formatEokWon('183191234.00')).toBe('1억 8,319만 원');
+    expect(formatEokWon('300000000')).toBe('3억 원');
+    expect(formatEokWon('99995000')).toBe('1억 원');
+    expect(formatEokWon('18354999')).toBe('1,835만 원');
+    expect(formatEokWon('9999')).toBe('9,999원');
+    expect(formatEokWon('0.00')).toBe('0원');
   });
 
   test('값의 %는 소수 셋으로 맞추고 Number를 거치지 않는다', () => {

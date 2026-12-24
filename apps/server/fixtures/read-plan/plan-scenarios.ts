@@ -6,6 +6,7 @@
  * 새 reader를 만들면 여기에 한 줄을 더해야 하고, 더하지 않으면 적용 범위 시험이 실패한다.
  */
 import type { drizzle } from "drizzle-orm/postgres-js";
+import { openingDayListSpanDays } from "@eatbid/contracts";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
@@ -68,6 +69,10 @@ import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastruc
 import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-item-cells/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleOrganizationRoundReader } from "../../src/modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
 import { DrizzleAuctionRosterBundleReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
+import { DrizzleAuctionDrawReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-draw-reader";
+import { DrizzleOpeningDayReader } from "../../src/modules/procurement/opening-day/infrastructure/drizzle/drizzle-opening-day-reader";
+import { DrizzleOpeningDayListReader } from "../../src/modules/procurement/opening-day/infrastructure/drizzle/drizzle-opening-day-list-reader";
+import { DrizzleOwnSubmissionReader } from "../../src/modules/procurement/opening-day/infrastructure/drizzle/drizzle-own-submission-reader";
 import { DrizzleAnalysisOptionReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-option-reader";
 import { DrizzleAnalysisMonthlyReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
 import { DrizzleBeforeOpeningFactReader } from "../../src/modules/procurement/auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
@@ -104,6 +109,7 @@ import { DrizzleOwnBidReader } from "../../src/modules/procurement/infrastructur
 import { DrizzleCollectionMonitorReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import { DrizzleIntakeStatusReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
 import { DrizzleIntakeTodayReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader";
+import { DrizzleNationalBoardReader } from "../../src/modules/operations/national-board/infrastructure/drizzle/drizzle-national-board-reader";
 import { DrizzleCodeReader } from "../../src/modules/reference/infrastructure/drizzle/drizzle-code-reader";
 import type { PlanSamples } from "./plan-samples";
 
@@ -278,6 +284,14 @@ export const planScenarios: readonly PlanScenario[] = [
     })),
   },
   {
+    reader: procurement("drizzle-my-home-reader.ts"),
+    name: "홈 — 최근 1년에 넣은 공고가 가장 많은 시도",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleMyHomeReader().findTopSido(snapshot, {
+      ...windowBefore(samples, 365),
+      supplierPartyIds: [samples.supplierPartyId],
+    })),
+  },
+  {
     reader: procurement("drizzle-my-auction-ledger-reader.ts"),
     name: "결과 — 계정 단위 장부·달 칩·바뀐 줄",
     // 표본 작업공간에 사업장이 없을 수 있어 사업장 번호는 1로 둔다. 물러난 build가 없으면 reader가 build 확인에서 멈추므로 두 build 비교 SQL을
@@ -417,8 +431,39 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: procurementFeature("auction-roster", "drizzle-auction-roster-bundle-reader.ts"),
-    name: "공고 상세 — 여러 공고 명단(최대 12건)",
+    name: "공고 상세 — 여러 공고 명단",
     run: ({ database, samples }) => new DrizzleAuctionRosterBundleReader(database).readRosters(samples.recentOrganizationAttemptIds),
+  },
+  {
+    reader: procurementFeature("auction-roster", "drizzle-auction-draw-reader.ts"),
+    name: "공고 상세 — 예비가격 추첨",
+    run: ({ database, samples }) => new DrizzleAuctionDrawReader(database).findByRevision(samples.auctionRevisionId),
+  },
+  {
+    reader: procurementFeature("opening-day", "drizzle-opening-day-reader.ts"),
+    name: "개찰 하루 — 전국과 시도 하나",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleOpeningDayReader();
+      const day = windowBefore(samples, 1);
+      await reader.find(snapshot, { ...day, sidoCodeValueId: null });
+      await reader.find(snapshot, { ...day, sidoCodeValueId: samples.sidoCodeValueId });
+    }),
+  },
+  {
+    reader: procurementFeature("opening-day", "drizzle-opening-day-list-reader.ts"),
+    name: "개찰일 목록 — 1년 전체와 내가 넣은 공고",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleOpeningDayListReader();
+      const window = { ...windowBefore(samples, openingDayListSpanDays), publishedThrough: samples.anchor };
+      await reader.list(snapshot, window);
+      await reader.listOwn(snapshot, { ...window, buildId: samples.roundSummaryBuildId ?? 1n, supplierPartyIds: [samples.supplierPartyId] });
+    }),
+  },
+  {
+    reader: procurementFeature("opening-day", "drizzle-own-submission-reader.ts"),
+    name: "개찰 하루 — 내 사업장의 금액·순위와 낙찰 금액",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
+      new DrizzleOwnSubmissionReader().find(snapshot, { ...windowBefore(samples, 1), supplierPartyIds: [samples.supplierPartyId] })),
   },
   {
     reader: procurement("drizzle-area-market-reader.ts"),
@@ -1016,6 +1061,23 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.winners(results, 10);
       await reader.openings({ buildId: resultBuild, from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
     },
+  },
+  {
+    reader: "apps/server/src/modules/operations/national-board/infrastructure/drizzle/drizzle-national-board-reader.ts",
+    name: "홈 전국 현황판(지역 사전·지역별 건수·다음 개찰일, 가장 최근에 들어온 때, 시간순 목록의 첫 쪽·지역 거름·다음 쪽·묶음 이어 읽기)",
+    run: ({ database, samples }) => new DrizzleNationalBoardReader(database).inSnapshot(async (snapshot) => {
+      const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
+      const page = { before: null, instants: 30, rowsPerGroup: 7 };
+      const everything = { kind: null, sidoId: null, sigunguIds: null };
+      const picked = { kind: null, sidoId: samples.sidoCodeValueId, sigunguIds: [samples.sigunguCodeValueId] };
+      await snapshot.regionCodes(samples.anchor);
+      await snapshot.regionCounts(window);
+      await snapshot.nextOpening(window.from, window.from.add({ hours: 24 * 15 }));
+      await snapshot.latestArrival(window.from.subtract({ hours: 24 * 7 }), window.until);
+      await snapshot.feedPage(window, everything, page);
+      await snapshot.feedPage(window, picked, { ...page, before: samples.anchor });
+      await snapshot.feedGroup(window, { ...everything, kind: "results" }, { kind: "results", arrivedAt: samples.anchor, after: samples.auctionAttemptId, rows: 200 });
+    }),
   },
   {
     reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader.ts",

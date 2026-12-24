@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Activity, createContext, useContext } from 'react';
 import { render } from '@testing-library/react';
-import { DockSlot, DockSlotHost, DockSlotsProvider } from './workspace-dock-slots';
+import { DockSlot, DockSlotHost, DockSlotsProvider, HeaderSlot } from './workspace-dock-slots';
 
 const Selection = createContext('');
 function SelectedRecord() {
@@ -63,5 +63,49 @@ describe('전역 보조 공간의 표시 슬롯', () => {
     screen.rerender(<Workspace selected='5274' />);
     expect(screen.getByText('선택 회차 5274')).toBe(content);
     expect(host.contains(content)).toBe(true);
+  });
+});
+
+describe('위 머리에 끼우는 자리', () => {
+  function Shell({ open, hidden = false }: { open: boolean; hidden?: boolean }) {
+    return (
+      <DockSlotsProvider>
+        <header>
+          <DockSlotHost slot='header' />
+        </header>
+        <main>
+          {open && (
+            <Activity mode={hidden ? 'hidden' : 'visible'}>
+              <HeaderSlot>
+                <button type='button'>전체 사업장</button>
+              </HeaderSlot>
+            </Activity>
+          )}
+        </main>
+      </DockSlotsProvider>
+    );
+  }
+
+  test('화면의 조각은 머리에 서고, 본문에는 머리가 폭을 비워 둘 표지만 남는다', () => {
+    const screen = render(<Shell open />);
+    expect(screen.container.querySelector('header')?.textContent).toBe('전체 사업장');
+    expect(screen.container.querySelector('main')?.textContent).toBe('');
+    expect(screen.container.querySelector('main [data-header-slot]')).not.toBeNull();
+  });
+
+  test('화면을 떠나면 조각과 표지가 함께 사라진다', () => {
+    const screen = render(<Shell open />);
+    screen.rerender(<Shell open={false} />);
+    expect(screen.container.querySelector('[data-dock-host="header"]')?.childElementCount).toBe(0);
+    expect(screen.container.querySelector('[data-header-slot]')).toBeNull();
+  });
+
+  test('보관된 화면은 머리를 비우고, 남은 표지는 숨은 꼴이라 폭을 비우지 않는다', () => {
+    const screen = render(<Shell open />);
+    screen.rerender(<Shell open hidden />);
+    expect(screen.container.querySelector('[data-dock-host="header"]')?.childElementCount).toBe(0);
+    expect(screen.container.querySelector('[data-header-slot]')?.getAttribute('style')).toContain(
+      'display: none'
+    );
   });
 });

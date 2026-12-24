@@ -190,6 +190,20 @@ describe("값 방식 집계 getMyValueMethodWins", () => {
     expect(response.missed?.rows[1]?.mine.map((row) => [row.businessId, row.result])).toEqual([["3", "below-floor"], ["5", "above-floor"]]);
   });
 
+  test("놓친 공고의 제목은 include=title을 물은 응답에만 싣는다", async () => {
+    const record = await recordOf({ missedMethod: "selected" });
+    const asked = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record, { title: true }));
+    if (!asked.missed) throw new Error("놓친 공고가 있어야 한다");
+    expect(asked.missed.rows.map((row) => row.title)).toEqual(["축산물 구매", "축산물 구매", "축산물 구매"]);
+    const plain = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record));
+    // 묻지 않은 응답의 줄은 배포된 Web이 받던 칸 그대로다. 두 응답을 서로 견주기만 하면 둘 다 바뀐 것을 놓치므로 손으로 적는다.
+    expect(plain.missed?.rows.map((row) => Object.keys(row).sort())).toEqual(Array.from({ length: 3 }, () => [
+      "auctionId", "baseAmount", "bidderCount", "floor", "itemLabel", "methodValue", "mine", "openedAt", "organization", "winner", "winning",
+    ]));
+    const before = { ...asked, missed: { ...asked.missed, rows: asked.missed.rows.map(({ title: _title, ...row }) => row) } };
+    expect(JSON.stringify(plain)).toBe(JSON.stringify(before));
+  });
+
   test("쪽 키 다음 공고부터 내고, 목록에 없는 쪽 키는 입력 오류다", async () => {
     const next = await recordOf({ missedMethod: "selected", cursor: 8002n });
     expect(next.missed?.rows.map((row) => row.auctionAttemptId)).toEqual([8001n]);

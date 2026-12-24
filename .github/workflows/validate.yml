@@ -480,24 +480,27 @@ jobs:
         # helm·docker·kubectl은 ubuntu-latest에 있다. 이미지는 여기서 빌드한다 — GHCR은 익명 pull을 거부한다.
         run: pnpm workflow:argo-smoke
 
-  # 브라우저 검증은 조각 셋으로 나눠 돈다(#1036). 한 job에서 묶음 다섯을 차례로 돌리니 화면 묶음(test:e2e:today)만 13분을 넘겨
+  # 브라우저 검증은 조각 넷으로 나눠 돈다(#1036·#1182). 한 job에서 묶음 다섯을 차례로 돌리니 화면 묶음(test:e2e:today)만 13분을 넘겨
   # job 전체가 20분 제한에 걸렸다(2026-12-16). 필수 검사 이름은 아래 집계 job `frontend-browser`가 그대로 이어받는다.
   frontend-browser-shard:
-    name: 프론트엔드 browser 조각 ${{ matrix.shard }}/3
+    name: 프론트엔드 browser 조각 ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         # 화면 묶음은 Playwright --shard로 셋으로 나눈다. Playwright는 시간이 아니라 시험 수로 나누고, 폭을 훑는
         # layout-grammar·layout-width가 앞 조각에 몰려 1조각이 가장 길다. 그래서 1조각에는 다른 묶음을 싣지 않고,
-        # 나머지 묶음은 가벼운 2·3조각에 나눠 싣는다.
+        # 나머지 묶음은 가벼운 2·3조각에 나눠 싣는다. 홈 시험은 따로 묶어 4조각이 돈다 — 화면 묶음에 넣으니 2조각이
+        # 25분 제한에 걸렸다(#1182 PR, 2026-12-24). 2조각이 돌던 화면 결함 묶음은 4조각으로, 공고 상세는 3조각으로 옮긴다.
         include:
           - shard: 1
             extra: none
           - shard: 2
-            extra: foundation-decision
+            extra: foundation
           - shard: 3
-            extra: cache-auth
+            extra: decision-cache-auth
+          - shard: 4
+            extra: home-guards
     # 한글 파일명·문구를 다루는 브라우저 시험이 러너 이미지의 locale 기본값에 기대지 않게 박는다. 자체 러너로 옮긴
     # 저장소에서 LANG이 비어 Chromium이 한글 파일명을 `download`로 바꿔 시험 9개가 깨졌다(가이드 test-dev-release A2).
     # 지금 ubuntu-latest 기본값도 C.UTF-8이라 동작은 같고, 이미지가 바뀌어도 그대로이게 하는 고정이다.
@@ -531,23 +534,27 @@ jobs:
       - name: Chromium 설치
         run: pnpm --filter @eatbid/web exec playwright install --with-deps chromium
       - name: 공통 shell·loading·오류 경계 검증
-        if: matrix.extra == 'foundation-decision'
+        if: matrix.extra == 'foundation'
         run: pnpm --filter @eatbid/web test:e2e:foundation
+      - name: 홈 화면 검증
+        if: matrix.extra == 'home-guards'
+        run: pnpm --filter @eatbid/web test:e2e:home
       - name: 공고 상세 화면 검증
-        if: matrix.extra == 'foundation-decision'
+        if: matrix.extra == 'decision-cache-auth'
         run: pnpm --filter @eatbid/web test:e2e:decision
       - name: 화면 결함 막기(커서·hover·초점·흔들림·누를 때 멈춤)
         # #1166: 사장님이 12-20 운영에서 찾은 결함(cursor:auto 분절 단추, 화면 이동 때 머리띠 x 123→691px, 시도 바꿀 때 문서 높이
         # 1307→1453px, `전체 N곳` 열 때 345ms 멈춤)을 프로덕션 build와 운영 규모 fixture(사업장 12곳·긴 목록)에서 잰다. dev 모드는
         # 즉석 컴파일과 React 개발 검사가 메인 스레드를 잡아 숫자가 배포와 다르다. 옛 위반은 e2e/support/screen-guard-baseline.json.
-        if: matrix.extra == 'foundation-decision'
+        if: matrix.extra == 'home-guards'
         run: pnpm --filter @eatbid/web test:e2e:guards
       - name: 오늘 화면 폭별 밀림 검증
         # EAT-158: foundation·decision과 같은 dev 모드 fixture 서버라 비용이 같다(로컬 실측 8개 22.4초).
         # 화면 묶음 시험 파일에는 serial·beforeAll이 없어 시험 단위로 나눈다(--fully-parallel). 일꾼은 config대로 1이다.
+        if: matrix.shard <= 3
         run: pnpm --filter @eatbid/web test:e2e:today --fully-parallel --shard=${{ matrix.shard }}/3
       - name: 프로덕션 build 캐시·무효화·서버 read 재사용 검증
-        if: matrix.extra == 'cache-auth'
+        if: matrix.extra == 'decision-cache-auth'
         # EAT-158: next build && next start로 돈다(ADR 0036 §4 — dev는 `use cache` 수명이 달라 증거가
         # 되지 않는다). server-read-reuse.spec.ts의 핵심 단언(서버가 세션을 정확히 한 번 읽는다, EAT-143의
         # 보장)은 이 config에서만 조건이 참이 된다. "next build가 필요해 비싸다"고 가정했지만 실측하니
@@ -560,13 +567,13 @@ jobs:
         # 붙일 필요가 없다. ubuntu-latest에 이미 있는 Docker만 있으면 된다.
         # #530: 같은 harness가 새 업체 한 바퀴(가입→운영자 지역·이용권→넣을 공고 값→확장 값)를 이어서 돈다. 확장을 이 Nest에 붙여
         # 다시 빌드해 가짜 eaT로 확인하므로 별도 job·컨테이너가 없다. 로컬 실측 +25초(55→80초).
-        if: matrix.extra == 'cache-auth'
+        if: matrix.extra == 'decision-cache-auth'
         run: pnpm --filter @eatbid/web test:e2e:auth
       - name: 첫 접속 속도 예산(합성 운영 규모 DB·갓 띄운 서버)
         # #1166: warm 측정은 증거가 아니다(#1162가 0.35초로 보고한 화면이 운영 첫 접속 8.8초). 일회용 PostgreSQL에 읽기 계획 검사와 같은
         # 합성 운영 규모 자료를 채우고 사업장 10곳 계정으로, 갓 띄운 Nest와 프로덕션 build web에서 화면마다 캐시 빈 첫 접속을 한 번씩 잰다.
         # 예산은 e2e/support/first-visit-budgets.ts가 소유한다. 위 인증 검증과 같은 Docker만 쓴다.
-        if: matrix.extra == 'cache-auth'
+        if: matrix.extra == 'decision-cache-auth'
         run: pnpm --filter @eatbid/web test:e2e:first-visit
       # 실패한 브라우저 검증은 locator 한 줄만 남기고 사라졌다. 2026-09-12에 같은 실패를 두고 로컬은
       # 초록이고 CI는 빨간 상태였는데, 화면이 그 순간 무엇이었는지 볼 방법이 없어 코드로 역추적해야 했다.
@@ -585,7 +592,7 @@ jobs:
           if-no-files-found: ignore
 
   # 필수 검사 `프론트엔드 browser 기반 검증`을 그대로 잇는 집계 job이다(#1036). main ruleset의 필수 검사 목록과
-  # merge-train 시험은 이 이름을 본다 — 조각 job 이름(… 조각 N/3)을 필수 검사로 걸지 않는다.
+  # merge-train 시험은 이 이름을 본다 — 조각 job 이름(… 조각 N/4)을 필수 검사로 걸지 않는다.
   # 조각이 하나라도 실패·시간 초과(취소)면 빨개진다. 위 `repository` 집계와 같은 까닭으로 `if: always()`다 — 없으면 조각이
   # 실패할 때 이 job이 skipped가 되고, skipped인 required check는 병합을 막지 못한다.
   frontend-browser:
@@ -596,7 +603,7 @@ jobs:
     # 결과 한 줄만 보므로 수 초면 끝난다 → 3배는 최소값 아래라 하한 15분(EAT-292).
     timeout-minutes: 15
     steps:
-      - name: 조각 셋이 모두 통과했는지 본다
+      - name: 조각이 모두 통과했는지 본다
         env:
           SHARD_RESULT: ${{ needs.frontend-browser-shard.result }}
         run: |

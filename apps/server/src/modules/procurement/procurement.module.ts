@@ -116,6 +116,7 @@ import { FindFloorLineRegions, FindFloorLines } from "./application/find-floor-l
 import type { FloorLineReader } from "./application/floor-line-reader";
 import { FloorLinesController } from "./presentation/http/floor-lines.controller";
 import { AuctionItemCellsModule } from "./auction-item-cells/auction-item-cells.module";
+import { OpeningDayModule } from "./opening-day/opening-day.module";
 import { BidHistorySummaryModule } from "./bid-history-summary/bid-history-summary.module";
 import { FindMyFloorBids } from "./application/find-my-floor-bids";
 import { FindMyFloorRegion } from "./application/find-my-floor-region";
@@ -145,6 +146,7 @@ import { ListOrganizationRounds } from "./organization-detail/application/list-o
 import { DrizzleOrganizationRoundReader } from "./organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
 import { OrganizationRoundsController } from "./organization-detail/presentation/http/organization-rounds.controller";
 import { ListAuctionRosters } from "./auction-roster/application/list-auction-rosters";
+import { DrizzleAuctionDrawReader } from "./auction-roster/infrastructure/drizzle/drizzle-auction-draw-reader";
 import { DrizzleAuctionRosterBundleReader } from "./auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
 import { AuctionRostersController } from "./auction-roster/presentation/http/auction-rosters.controller";
 import { FindAnalysisMonthly } from "./analysis/application/find-analysis-monthly";
@@ -253,8 +255,9 @@ const cachedAuctionLedgerReaderProvider = {
 
 const getAuctionRosterProvider = {
   provide: GetAuctionRoster,
-  inject: [CACHED_AUCTION_ROSTER_READER],
-  useFactory: (reader: AuctionRosterReader) => new GetAuctionRoster(reader),
+  inject: [CACHED_AUCTION_ROSTER_READER, DATABASE, CLOCK],
+  useFactory: (reader: AuctionRosterReader, database: Database, clock: Clock) =>
+    new GetAuctionRoster(reader, new DrizzleAuctionDrawReader(database), clock),
 };
 
 const findAuctionProvider = {
@@ -900,6 +903,7 @@ const findMyBidObservationsProvider = {
     EntitlementModule,
     BusinessEatObservationModule,
     AuctionItemCellsModule,
+    OpeningDayModule,
     BidHistorySummaryModule,
   ],
   controllers: [

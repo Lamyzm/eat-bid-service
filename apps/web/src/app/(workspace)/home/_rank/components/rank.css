@@ -1,0 +1,72 @@
+/* `낙찰 1위 업체` 기본 칸의 줄 수와 높이를 그림 자리에 맞춘다(#1179). 자리 높이에 들어갈 줄 수를 먼저 고르고 높이를 그 수로 나눠 맨 아래에 반 줄짜리
+   빈틈이 남지 않는다. 가리는 것은 아래 줄부터이고, 내 사업장 줄(`data-pinned`)이 가려질 차례면 그 바로 위 줄을 대신 가려 순위 차례를 지킨다. */
+@layer components {
+  [data-slot='rank-lines'] > li {
+    /* 1px은 나눗셈의 끝수가 모여 자리를 넘지 않게 하는 여유다. */
+    height: min(3rem, (100cqh - 1px) / var(--lines));
+    padding-bottom: 0.3125rem;
+  }
+  @container figure (height < 5.4rem) {
+    [data-slot='rank-lines'] {
+      --lines: 2;
+    }
+    [data-slot='rank-lines'] > li:nth-child(n + 3):not([data-pinned]),
+    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 3)) > li:nth-child(2) {
+      display: none;
+    }
+  }
+  @container figure (5.4rem <= height < 7.2rem) {
+    [data-slot='rank-lines'] {
+      --lines: 3;
+    }
+    [data-slot='rank-lines'] > li:nth-child(n + 4):not([data-pinned]),
+    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 4)) > li:nth-child(3) {
+      display: none;
+    }
+  }
+  @container figure (7.2rem <= height < 9.5rem) {
+    [data-slot='rank-lines'] {
+      --lines: 4;
+    }
+    [data-slot='rank-lines'] > li:nth-child(n + 5):not([data-pinned]),
+    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 5)) > li:nth-child(4) {
+      display: none;
+    }
+  }
+  @container figure (9.5rem <= height < 12.5rem) {
+    [data-slot='rank-lines'] {
+      --lines: 5;
+    }
+    [data-slot='rank-lines'] > li:nth-child(n + 6):not([data-pinned]),
+    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 6)) > li:nth-child(5) {
+      display: none;
+    }
+  }
+  @container figure (12.5rem <= height < 16rem) {
+    [data-slot='rank-lines'] {
+      --lines: 6;
+    }
+    [data-slot='rank-lines'] > li:nth-child(n + 7):not([data-pinned]),
+    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 7)) > li:nth-child(6) {
+      display: none;
+    }
+  }
+  @container figure (16rem <= height < 20rem) {
+    [data-slot='rank-lines'] {
+      --lines: 7;
+    }
+    [data-slot='rank-lines'] > li:nth-child(n + 8):not([data-pinned]),
+    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 8)) > li:nth-child(7) {
+      display: none;
+    }
+  }
+  @container figure (height >= 20rem) {
+    [data-slot='rank-lines'] {
+      --lines: 8;
+    }
+    [data-slot='rank-lines'] > li:nth-child(n + 9):not([data-pinned]),
+    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 9)) > li:nth-child(8) {
+      display: none;
+    }
+  }
+}

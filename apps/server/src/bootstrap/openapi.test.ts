@@ -68,8 +68,12 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/firms",
       "/api/v1/firms/{supplierPartyId}",
       "/api/v1/firms/{supplierPartyId}/bids",
+      // 홈 전국 현황판의 시간순 목록이다(#1182). 새 공고와 결과를 섞은 차례와 묶음을 서버가 정한다.
+      "/api/v1/intake/feed",
       // 홈 `오늘 전국 개찰`의 개찰 예정 수다(#1243). 오늘 나온 결과가 아니라 오늘 개찰할 공고를 센다.
       "/api/v1/intake/openings",
+      // 홈 전국 현황판의 시도 지도·시군구 타일 건수다(#1182).
+      "/api/v1/intake/regions",
       // 화면 머리가 30초마다 읽는 수집 표지다. 계정과 무관한 사실이라 `me` 밖의 자기 resource다(ADR 0121).
       "/api/v1/intake/status",
       // 오늘 수집이다(#927). 회차 띠·시도별 건수·회차 묶음 줄을 한 응답으로 싣는다.
@@ -121,6 +125,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/initialization",
       // 넣을 공고 보이는 쪽(최대 100건)의 값이다. 목록(공개 사실)과 나눈다(#1246).
       "/api/v1/me/notice-values",
+      "/api/v1/me/opening-days",
+      "/api/v1/me/opening-days/{day}",
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
@@ -140,6 +146,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/value-method-wins",
       // 내가 넣은 공고의 낙찰 업체 순위다(#1242). 홈 `낙찰 1위 업체`와 결과 `가장 많이 낙찰받은 업체`가 함께 쓴다.
       "/api/v1/me/winner-ranking",
+      "/api/v1/opening-days",
+      "/api/v1/opening-days/{day}",
       // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
       "/api/v1/operator/account-pass-extensions",
       "/api/v1/operator/account-passes/{workspaceId}",
@@ -263,6 +271,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getExtensionCompatibility",
         "getFirmProfile",
         "getIntakeOpenings",
+        "getIntakeRegionCounts",
         "getIntakeStatus",
         "getMyAreaRecord",
         "getMyAreasOverview",
@@ -278,6 +287,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyContactPhone",
         "getMyHome",
         "getMyNoticeValues",
+        "getMyOpeningDay",
         "getMyOperatorContact",
         "getMyOrganizationRecord",
         "getMyReadiness",
@@ -286,6 +296,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyValueMethodWins",
         "getMyWinnerRanking",
         "getNationalAreas",
+        "getOpeningDay",
         "getOperatorAccountPass",
         "getOperatorBusinessAreas",
         "getOperatorContactSetting",
@@ -309,15 +320,18 @@ describe("canonical OpenAPI 산출물", () => {
         "listCodes",
         "listEligibilityAreas",
         "listFirmBids",
+        "listIntakeFeed",
         "listMyAreaAwards",
         "listMyAuctionLedgerArrivals",
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
+        "listMyOpeningDays",
         "listMyRecentBidAreas",
         "listMyResultAuctions",
         "listNationalAwardPoints",
         "listOpenAuctions",
+        "listOpeningDays",
         "listOperatorCustomerChanges",
         "listOperatorCustomerNoteMatches",
         "listOperatorCustomerNotes",

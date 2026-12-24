@@ -77,22 +77,22 @@ export function rosterFactsQuery(input: AuctionLedgerWindow & {
       input,
       soloJoin,
       true,
-    )}, own as (
-      -- 회차마다 명단을 한 번 훑어 (revision, 업체)로 묶는다. 업체마다 다시 읽지 않는다.
-      select bid.auction_revision_id, bid.supplier_party_id, count(*)::integer as bid_count,
-             min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as lowest_rate,
-             min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= rounds.floor_rate) as lowest_valid_rate
-        from rounds
-        join core.bid_submission bid
-          on bid.auction_revision_id = rounds.auction_revision_id
-         and bid.opened_at = rounds.opened_at
-       where bid.supplier_party_id = any(${parties})
-       group by bid.auction_revision_id, bid.supplier_party_id
-    )
+    )}
     select ${roundColumns}, own.supplier_party_id, own.bid_count as own_bid_count,
            own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate
       from rounds
-      join own on own.auction_revision_id = rounds.auction_revision_id
+      -- 회차마다 그 명단을 한 번 훑어 업체로 묶는다. 먼저 전부 묶어 두고 붙이면 planner가 CTE인 rounds를 한 줄로 보고 회차마다 묶음을 처음부터
+      -- 다시 세어, 줄 수의 제곱으로 느려진다(하루 4,452줄에서 3.4초, #1293).
+      cross join lateral (
+        select bid.supplier_party_id, count(*)::integer as bid_count,
+               min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as lowest_rate,
+               min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= rounds.floor_rate) as lowest_valid_rate
+          from core.bid_submission bid
+         where bid.auction_revision_id = rounds.auction_revision_id
+           and bid.opened_at = rounds.opened_at
+           and bid.supplier_party_id = any(${parties})
+         group by bid.supplier_party_id
+      ) own
      order by rounds.opened_at, rounds.auction_attempt_id, own.supplier_party_id
   `;
 }

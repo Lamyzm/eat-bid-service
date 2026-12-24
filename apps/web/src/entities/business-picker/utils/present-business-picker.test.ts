@@ -7,7 +7,6 @@ import {
   pendingOnOpen,
   pickerTag,
   pickerTriggerText,
-  toggleAllPending,
   togglePending,
   type PickerBusiness
 } from './present-business-picker';
@@ -54,7 +53,7 @@ describe('여러 곳 사업장 고르기 규칙', () => {
   test('홈·결과 단추 글은 전체·한 곳·처음 고른 곳 외 N곳이다', () => {
     expect(pickerTriggerText('account', [], TWELVE)).toEqual({
       lead: null,
-      text: '전체 사업장 · 12곳',
+      text: '전체 사업장 12곳',
       rest: null
     });
     expect(pickerTriggerText('account', ['103'], TWELVE)).toEqual({
@@ -73,7 +72,7 @@ describe('여러 곳 사업장 고르기 규칙', () => {
         TWELVE.map((business) => business.businessId),
         TWELVE
       ).text
-    ).toBe('전체 사업장 · 12곳');
+    ).toBe('전체 사업장 12곳');
   });
 
   test('공고 상세 단추 글은 한 곳이면 기준 사업장 이름표와 이름, 여럿이면 사업장 N곳이다', () => {
@@ -89,25 +88,15 @@ describe('여러 곳 사업장 고르기 규칙', () => {
     });
   });
 
-  test('홈·결과에서 전체는 모든 줄을 체크한 채로 열고, 계정에 없는 id는 버린다', () => {
-    expect(pendingOnOpen('account', [], TWELVE)).toHaveLength(12);
-    expect(pendingOnOpen('account', ['999', '102'], TWELVE)).toEqual(['102']);
-    expect(pendingOnOpen('auction', ['999'], TWELVE)).toEqual([]);
+  test('펼침은 적용된 값으로 열고 계정에 없는 id는 버린다 — 전체면 업체 줄은 체크하지 않는다', () => {
+    expect(pendingOnOpen([], TWELVE)).toEqual([]);
+    expect(pendingOnOpen(['999', '102'], TWELVE)).toEqual(['102']);
+    expect(pendingOnOpen(['999'], TWELVE)).toEqual([]);
   });
 
   test('새로 고른 곳은 끝에 붙어 고른 차례가 남고, 다시 누르면 빠진다', () => {
     expect(togglePending(['103'], '101')).toEqual(['103', '101']);
     expect(togglePending(['103', '101'], '103')).toEqual(['101']);
-  });
-
-  test('전체 사업장 줄은 모두 체크면 모두 풀고, 아니면 목록 차례로 모두 고른다', () => {
-    expect(
-      toggleAllPending(
-        TWELVE.map((business) => business.businessId),
-        TWELVE
-      )
-    ).toEqual([]);
-    expect(toggleAllPending(['105'], TWELVE)).toHaveLength(12);
   });
 
   test('홈·결과는 모두 고르거나 하나도 고르지 않고 닫으면 전체 사업장으로 돌아간다', () => {
@@ -127,9 +116,9 @@ describe('여러 곳 사업장 고르기 규칙', () => {
     expect(appliedOnClose('auction', ['103', '101'], TWELVE)).toEqual(['103', '101']);
   });
 
-  test('고른 수 글은 N곳 선택이고, 홈·결과에서 하나도 없으면 한 곳 이상 고르라고 한다', () => {
+  test('고른 수 글은 N곳 선택이고, 홈·결과에서 하나도 없으면 전체다', () => {
     expect(pendingCountText('account', ['101', '102'])).toBe('2곳 선택');
-    expect(pendingCountText('account', [])).toBe('한 곳 이상 고르세요');
+    expect(pendingCountText('account', [])).toBe('전체');
     expect(pendingCountText('auction', [])).toBe('');
   });
 });
