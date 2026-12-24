@@ -22,6 +22,8 @@ from eatbid.core.projection_models import (
     AuctionV2Projection,
     AwardProjection,
     CodeObservation,
+    ReservePriceCandidateProjection,
+    ReservePriceDrawProjection,
     RosterProjection,
     SubmissionProjection,
     SupplierAccountProjection,
@@ -135,6 +137,7 @@ def build_eat_auction_v2_projection(
         ),
         roster=_roster(record),
         award=_award(record),
+        reserve_price_draw=_reserve_price_draw(record),
         attempt_links=_attempt_links(record),
         posted_at=instant_datetime(record.schedule.posted_at),
     )
@@ -347,6 +350,27 @@ def _awarded_ordinal(
     if observed != award.supplier_account.account_code.code:
         raise ProjectionContractError("award decision supplier differs from roster row")
     return ordinal
+
+
+def _reserve_price_draw(
+    record: EatbidIngestionAuctionV2,
+) -> ReservePriceDrawProjection | None:
+    """추첨 후보를 관측 순서대로 옮긴다. 후보가 없으면 "추첨을 관측하지 못했다"라 값 자체를 두지 않는다."""
+    candidates = record.reserve_price_draw.candidates
+    if not candidates:
+        return None
+    return ReservePriceDrawProjection(
+        candidates=tuple(
+            ReservePriceCandidateProjection(
+                sequence=candidate.sequence,
+                ratio=Decimal(candidate.ratio.value),
+                amount=Decimal(candidate.amount.amount),
+                selection=_code(candidate.chosen),
+            )
+            for candidate in candidates
+        ),
+        currency=candidates[0].amount.currency,
+    )
 
 
 def _attempt_links(
