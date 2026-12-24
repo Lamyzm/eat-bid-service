@@ -107,7 +107,8 @@ export function toggleArea(
   const next = toggled(choice, scope, area);
   // 고른 지역을 모두 뺐으면 전국으로 넓히지 않고 처음(최근 넣은 지역)으로 돌아간다. 뺀 것이 최근 넣은 지역이면 곧바로 되살아나므로 그때만 전국이다.
   const back = next.chosen?.length === 0 && !basis.recent.some(({ id }) => id === area.id);
-  return tidy(back ? { ...next, chosen: null } : next, basis);
+  // 처음으로 돌아갈 때는 그동안 뺀 시도 전체도 잊는다.
+  return back ? { chosen: null, without: [] } : tidy(next, basis);
 }
 
 /** 켜진 지역이 없는 시도에서 뺀 `전체`는 지운다. 남겨 두면 그 시도를 다시 고를 때 말없이 빠진다. */

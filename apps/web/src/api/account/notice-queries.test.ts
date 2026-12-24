@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
 
-import { myNoticeQueryKeys } from './notice-queries';
+import { HttpProblemError } from '../_transport/http-problem';
+import type { ContractRequest } from '../_transport/request-contract';
+import { createMyNoticeQueries, myNoticeQueryKeys } from './notice-queries';
+import { listMyEnteredAuctionsWith } from './notices';
 
 const scope = { principalId: '11', workspaceId: '21' };
 
@@ -22,4 +25,35 @@ test('사업장을 고른 차례가 달라도 같은 물음이다', () => {
   expect(myNoticeQueryKeys.values(scope, ['2', '1'], ['900'])).toEqual(
     myNoticeQueryKeys.values(scope, ['1', '2'], ['900'])
   );
+});
+
+/** 그 HTTP 상태의 Problem으로만 답한다. */
+const failing = (status: number) =>
+  Object.assign(
+    async () => {
+      throw new HttpProblemError({
+        type: 'about:blank',
+        title: 'test',
+        status,
+        code: 'TEST',
+        requestId: 'test-request'
+      } as never);
+    },
+    { isProblem: (error: unknown) => error instanceof HttpProblemError }
+  ) as unknown as ContractRequest;
+
+test('사업장을 바꾸면 앞 사업장의 넣음을 이어 보이지 않는다', () => {
+  const queries = createMyNoticeQueries(failing(503));
+  const [first, second] = [['1'], ['2']].map((picked) => queries.entered(scope, picked));
+  expect(first!.queryKey).not.toEqual(second!.queryKey);
+  expect(second!).not.toHaveProperty('placeholderData');
+});
+
+test('남의 사업장(403)으로 물은 넣은 공고는 결과 값으로, 그 밖의 실패는 예외로 돌려준다', async () => {
+  const ask = (status: number) =>
+    listMyEnteredAuctionsWith(failing(status), { businessIds: ['3'] }).catch(
+      (error: unknown) => error
+    );
+  expect(await ask(403)).toEqual({ kind: 'forbidden' });
+  expect(await ask(503)).toBeInstanceOf(HttpProblemError);
 });

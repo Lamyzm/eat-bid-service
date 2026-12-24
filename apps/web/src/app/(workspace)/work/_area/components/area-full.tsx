@@ -18,6 +18,7 @@ import { toggleArea, type Area } from '@/app/(workspace)/work/_utils/areas';
 import { areaChange } from '@/app/(workspace)/work/_utils/notice-change';
 import {
   areaButtons,
+  countNote,
   firstSido,
   recentButtons,
   sidoViews,
@@ -65,7 +66,7 @@ function AreaPicker({
       </Refreshing>
       <TileSheet
         title={sidos.find(({ code }) => code === look)?.name ?? '시도'}
-        description='시군구 건수에는 시도 전체 공고도 들어 있어요'
+        description={countNote(summary, look) ?? undefined}
       >
         <Refreshing active={refreshing}>
           <AreaButtons

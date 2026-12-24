@@ -126,7 +126,7 @@ test("넣을 공고 화면에서만 복사·넘겨주기·완료 표시 말을 �
   }
 });
 
-test("넣을 공고 화면에서 읽기 전용 표시인 넣음은 지나가고 복사·넘겨·완료·넣었어요는 막는다", () => {
+test("넣을 공고 화면에서 읽기 전용 표시인 넣음은 지나가고 복사·넘겨·완료·넣었어요와 안 넣음은 막는다", () => {
   const base = "apps/web/src/app/(workspace)/work/_notices/components";
   const root = tree({
     [`${base}/entered.tsx`]: "export const Entered = () => <span>넣음</span>;\n",
@@ -134,12 +134,14 @@ test("넣을 공고 화면에서 읽기 전용 표시인 넣음은 지나가고 
     [`${base}/hand.tsx`]: "export const Hand = () => <span>넘겨주기</span>;\n",
     [`${base}/done.tsx`]: "export const Done = () => <span>완료</span>;\n",
     [`${base}/said.tsx`]: "export const Said = () => <span>넣었어요</span>;\n",
+    [`${base}/absent.tsx`]: "export const Absent = () => <span>안 넣음</span>;\n",
+    [`${base}/denied.tsx`]: "export const Denied = () => <span>넣지 않음</span>;\n",
   });
   try {
     const report = inspectWebCopy({ repoRoot: root, sourceRoot: "apps/web/src" });
     assert.deepEqual(
       report.findings.map((item) => `${item.rule} ${item.phrase} ${item.path}`).sort(),
-      [["완료", "done"], ["복사", "copy"], ["넘겨", "hand"], ["넣었어요", "said"]]
+      [["완료", "done"], ["복사", "copy"], ["넘겨", "hand"], ["넣었어요", "said"], ["안 넣음", "absent"], ["넣지 않음", "denied"]]
         .map(([word, file]) => `${COPY_RULES.SCREEN_WORD} ${word} ${base}/${file}.tsx`)
         .sort(),
     );

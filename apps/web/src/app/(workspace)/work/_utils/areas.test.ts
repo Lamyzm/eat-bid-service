@@ -70,6 +70,12 @@ describe('지역 켜고 끄기(toggleArea)', () => {
     expect(resolveAreas(off, BASIS).kind).toBe('recent');
   });
 
+  test('처음 거름으로 돌아가면 그동안 뺀 시도 전체도 잊는다', () => {
+    const off = press({ chosen: ['102'], without: ['100'] }, 'changwon');
+    expect(off).toEqual({ chosen: null, without: [] });
+    expect(resolveAreas(off, BASIS).ids).toEqual(['100', '101']);
+  });
+
   test('최근 넣은 지역까지 끄면 전국이다', () => {
     const off = press({ chosen: ['101'], without: [] }, 'gimhae');
     expect(resolveAreas(off, BASIS).kind).toBe('nationwide');

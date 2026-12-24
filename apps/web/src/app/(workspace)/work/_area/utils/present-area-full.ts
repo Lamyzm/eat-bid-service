@@ -17,7 +17,7 @@ export interface SidoView {
 export interface AreaButton {
   readonly area: Area;
   readonly name: string;
-  /** 이 지역을 골랐을 때의 공고 수다. 시군구에는 함께 켜지는 시도 전체 제한 공고도 들어 있다. */
+  /** 이 지역 하나만 골랐을 때의 공고 수다. 시군구에는 함께 켜지는 시도 전체 제한 공고도 들어 있다. */
   readonly count: number;
   readonly on: boolean;
 }
@@ -45,11 +45,29 @@ export function firstSido(summary: NoticeSummary): string | null {
   return sidoViews(summary).toSorted((left, right) => right.count - left.count)[0]?.code ?? null;
 }
 
+const litIds = ({ areas }: NoticeSummary): ReadonlySet<string> =>
+  new Set([...areas.picked, ...areas.added].map(({ id }) => id));
+
+/** 사용자가 뺀 시도 전체다. 시군구를 골라도 다시 켜지지 않는다. 최근 넣은 지역이라 다시 켜졌으면 뺀 것이 아니다. */
+const isRemoved = (summary: NoticeSummary, wholeId: string): boolean =>
+  summary.filter.search.without.includes(wholeId) && !litIds(summary).has(wholeId);
+
+/** 시군구 단추의 건수에 그 시도 전체 제한 공고가 들었는지 말한다. 그런 제한이 적힌 공고가 없으면 할 말이 없다. */
+export function countNote(summary: NoticeSummary, sidoCode: string | null): string | null {
+  const whole = summary.basis.catalog.find(
+    (area) => area.sidoCode === sidoCode && area.sigungu === null
+  );
+  if (whole === undefined) return null;
+  const which = `${areaFullName(whole)}에서 참가할 수 있는 공고`;
+  return isRemoved(summary, whole.id) ? `${which}는 뺀 건수예요` : `${which}도 포함한 건수예요`;
+}
+
 function buttonsOf(
-  { facets, areas, filter }: NoticeSummary,
+  summary: NoticeSummary,
   shown: readonly Area[],
   nameOf: (area: Area) => string
 ): readonly AreaButton[] {
+  const { facets } = summary;
   const counts = new Map(facets.eligibilityAreas.map((cell) => [cell.area.codeValueId, cell]));
   const wholes = new Map(
     facets.eligibilityAreas
@@ -60,12 +78,11 @@ function buttonsOf(
   const countOf = ({ id, sidoCode }: Area): number => {
     const cell = counts.get(id);
     const whole = wholes.get(sidoCode);
-    // 사용자가 뺀 시도 전체는 시군구를 골라도 다시 켜지지 않는다.
-    if (whole !== undefined && filter.search.without.includes(whole.id)) return cell?.count ?? 0;
+    if (whole !== undefined && isRemoved(summary, whole.id)) return cell?.count ?? 0;
     // 이 지역만 적힌 공고가 없으면 칸이 오지 않는다. 골랐을 때 남는 것은 시도 전체 제한 공고다.
     return cell === undefined ? (whole?.count ?? 0) : (cell.countWithSido ?? cell.count);
   };
-  const on = new Set([...areas.picked, ...areas.added].map(({ id }) => id));
+  const on = litIds(summary);
   return shown.map((area) => ({
     area,
     name: nameOf(area),

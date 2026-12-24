@@ -26,8 +26,8 @@ export const COPY_RULES = Object.freeze({
 export const SCREEN_FORBIDDEN_WORDS = Object.freeze([
   Object.freeze({
     prefix: "apps/web/src/app/(workspace)/work/",
-    words: Object.freeze(["복사", "넘겨", "완료", "넣었어요"]),
-    reason: "넣을 공고는 값만 보입니다. 복사·넘겨주기·누르는 완료 표시를 두지 않습니다(#241).",
+    words: Object.freeze(["복사", "넘겨", "완료", "넣었어요", "안 넣음", "넣지 않음"]),
+    reason: "넣을 공고는 값만 보입니다. 복사·넘겨주기·누르는 완료 표시를 두지 않고(#241), 기록이 없는 공고를 넣지 않았다고 적지 않습니다(PDR-0042).",
   }),
 ]);
 

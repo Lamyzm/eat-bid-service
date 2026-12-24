@@ -91,11 +91,15 @@ test('넣은 것을 확인한 공고에만 넣음이 붙고, 카드가 넣은 �
   const marks = rows(page).locator('[data-slot="notice-entered"]');
   const words = card(page).locator('[data-slot="card-entered"]');
   const boxes = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll('[data-slot="notice-row"], [data-slot="card-body"] > *')].map(
-        (node) => node.getBoundingClientRect().toJSON() as DOMRect
+    page.evaluate(() => [
+      ...[
+        ...document.querySelectorAll('[data-slot="notice-row"], [data-slot="card-body"] > *')
+      ].map((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+      // 품목 글은 끝이 줄어들 수는 있어도 시작하는 자리는 그대로다.
+      ...[...document.querySelectorAll('[data-slot="notice-subject"]')].map(
+        (node) => node.getBoundingClientRect().left
       )
-    );
+    ]);
   const ids = await rows(page)
     .locator('[data-notice]')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-notice')!));

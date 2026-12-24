@@ -47,14 +47,15 @@ export const NoticeRow = memo(function NoticeRow({
           {line.school}
         </Button>
         <span data-slot='notice-under'>
+          <span data-slot='notice-subject'>{line.subject}</span>
+          {/* 휴대폰에서는 기초금액 열을 접고 여기에 적는다. */}
+          <span data-slot='notice-base'>{line.baseAmount}</span>
+          {/* 늦게 읽혀도 품목 글이 옆으로 밀리지 않게 맨 뒤에 둔다. */}
           {entered ? (
             <Badge variant='kit' data-slot='notice-entered'>
               넣음
             </Badge>
           ) : null}
-          <span data-slot='notice-subject'>{line.subject}</span>
-          {/* 휴대폰에서는 기초금액 열을 접고 여기에 적는다. */}
-          <span data-slot='notice-base'>{line.baseAmount}</span>
         </span>
       </TableHead>
       <TableCell data-column='area' className='text-left'>
