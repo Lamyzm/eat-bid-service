@@ -33,7 +33,7 @@ export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAw
         -- 공고마다 한 줄씩 찾는 at()을 쓰지 않는다. 지역 코드에서 출발하면 큰 지역은 지난 개정본 수십만 건을 다 거친다. 개찰 기간이 상수라 회차 요약에서 출발한다.
         from ${rounds.rows} summary
         -- 기간 안의 회차마다 고른 지역이 있는지 한 줄만 찾는다. 그냥 join하거나 exists로 쓰면 planner가 지역 코드의 지난 개정본 전부를 hash로 읽는 길을
-        -- 고를 수 있다(#1344에서 204만 줄). limit이 있는 lateral은 그렇게 풀리지 않는다.
+        -- 고를 수 있다(#1344에서 전국을 고른 합성 자료로 204만 줄). limit이 있는 lateral은 그렇게 풀리지 않는다.
        cross join lateral (
          select 1 as found from core.auction_revision_code_value link
           where link.auction_revision_id = summary.auction_revision_id

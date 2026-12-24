@@ -5,7 +5,7 @@
  * 쓰므로 `pnpm heavy`로 부른다.
  *
  * 쓰는 법: `bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [느린 문장 계획을 둘 폴더] [재기 시작할 단계 번호]` (apps/server에서). 단계 번호를
- * 주면 앞 단계는 수집만 쌓고 재지 않는다.
+ * 주면 앞 단계는 수집만 쌓고 재지 않는다. 결과 파일에는 이번에 잰 단계만 남으므로 앞에서 잰 파일과 다른 경로를 준다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
@@ -29,14 +29,15 @@ import { signedInSessionAuthenticator } from "../session-authenticator.fixture";
 import { advanceAppIdentities } from "./synthetic-seed";
 
 const [resultPath, planDirectory, firstMeasuredStep = "0"] = process.argv.slice(2);
-if (resultPath === undefined) throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더] [재기 시작할 단계 번호]");
+const measureFrom = Number(firstMeasuredStep);
+if (resultPath === undefined || !Number.isInteger(measureFrom)) throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더] [재기 시작할 단계 번호]");
 
 const NOW = Temporal.Instant.from("2026-12-14T06:00:00Z");
 const TODAY = "2026-12-14";
 const ORIGIN = "http://localhost:3000";
 const FIRST_TODAY = 2_019_964;
 const RUNS = 20;
-/** 한 번에 몇 초씩 걸리는 조회는 이 시간이 지나면 여덟 번에서 멈춘다. 그 조회의 p95는 가장 느린 값이다. */
+/** 여덟 번을 잰 뒤 이 시간이 지났으면 멈춘다. 한 번에 몇 초씩 걸리는 조회는 표본이 스물보다 적고, 그 p95는 가장 느린 값이다. 잰 횟수는 결과에 남긴다. */
 const LONG_ENOUGH_MS = 40_000;
 
 /**
@@ -46,7 +47,8 @@ const LONG_ENOUGH_MS = 40_000;
  * 공고 수는 많은 쪽으로 잡았다. 개찰은 낮 몇 시간에 몰리므로 5시간에도 하루 최대 결과가 모두 들어올 수 있고, 하루면 열린 공고 전부가 한 번씩 바뀐 것으로 본다.
  *
  * 마지막은 며칠 멈췄다가 켜진 뒤의 새벽 대조다. 지난 이레의 공고를 발행 하나로 다시 싣는다. 학교가 여는 닷새가 모두 최대였다고 보아 결과 4,037건씩 다섯 날이고,
- * 그 가운데 뒤의 사흘 치는 build에 명단이 없어 오늘 처음 나온 결과가 된다. build가 한 주 내내 서지 못해 결과가 쌓인 경우와 양이 같다.
+ * 그 가운데 뒤의 사흘 치와, 앞의 이틀에서 유찰·취소로 끝났던 회차(여덟에 하나쯤)는 build에 결과가 없어 오늘 처음 나온 결과가 된다.
+ * build가 한 주 내내 서지 못해 결과가 쌓인 경우와 양이 같다.
  */
 const STEPS = [
   { name: "수집 없음", results: [0, 0], notices: [0, 0], publications: 0 },
@@ -115,7 +117,7 @@ async function timed(base: string, shape: Shape): Promise<{ readonly millisecond
 function summary(samples: readonly number[]) {
   const sorted = [...samples].sort((left, right) => left - right);
   const at = (ratio: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * ratio) - 1)] ?? 0);
-  return { p50: at(0.5), p95: at(0.95), max: at(1) };
+  return { runs: sorted.length, p50: at(0.5), p95: at(0.95), max: at(1) };
 }
 
 /** 사업장 10곳을 등록하고 첫 사업장의 번호를 돌려준다. */
@@ -150,7 +152,7 @@ async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[n
   const resultUntil = FIRST_TODAY + step.results[1];
   const noticeFrom = 2_024_001 + step.notices[0];
   const noticeUntil = 2_024_001 + step.notices[1];
-  // 오늘보다 앞의 공고를 싣는 단계는 새벽 대조다. 앞의 이틀은 이미 본 결과이고 뒤의 사흘은 멈춘 동안의 결과라 build에서 명단을 지운다.
+  // 오늘보다 앞의 공고를 싣는 단계는 새벽 대조다. 앞의 이틀은 낙찰이면 이미 본 결과이고 뒤의 사흘은 멈춘 동안의 결과라 build에서 명단을 지운다.
   const past = step.results[0] < 0;
   const mode = past ? "daily-reconcile" : step.results[1] > 0 ? "poll-results" : "poll-open";
   // 단계마다 한 시간 안에 고르게 끝난다. 모두 지금(15:00)보다 앞이다.
@@ -287,7 +289,7 @@ await disposableDatabase({
   for (const [index, step] of STEPS.entries()) {
     await collectStep(owner, index, step);
     log(step.name);
-    if (index < Number(firstMeasuredStep)) continue;
+    if (index < measureFrom) continue;
     const measured: Record<string, unknown> = {};
     // 서버를 다시 띄워 재사용 없이 잰다. 연결만 미리 맺고 홈의 조회를 한꺼번에 보낸다. 다른 화면의 조회는 아래에서 하나씩 잰다.
     const [fresh, freshEach]: [number[], Record<string, number[]>] = [[], {}];
@@ -316,6 +318,7 @@ await disposableDatabase({
       for (const shape of [...HOME, ...OTHERS, businessLedger]) {
         statements.length = 0;
         recording = true;
+        // 홈을 여러 번 부른 서버의 첫 요청이라 닫힌 달 장부처럼 서버가 재사용하는 것이 이미 있다. 첫 접속 값이 아니다.
         const first = await timed(base, shape);
         recording = false;
         const sent = [...statements];
