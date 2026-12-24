@@ -19111,6 +19111,13 @@
                 },
                 "count": {
                   "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "countWithSido": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/NonNegativeCount"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -29511,11 +29518,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "facets"
+                  "facets",
+                  "area-with-sido"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }

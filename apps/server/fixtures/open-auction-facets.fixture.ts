@@ -16,6 +16,8 @@ export const GIMHAE = 9_101n;
 export const CHANGWON = 9_102n;
 export const GYEONGBUK_ALL = 9_200n;
 export const POHANG = 9_201n;
+/** 같은 시도의 `전체` 코드가 없는 지역이다. 시도 전체를 더한 수가 그 지역 수 그대로인지 본다(#1334). */
+export const NO_WHOLE_AREA = 9_600n;
 
 const AREA_SCHEME = 21;
 const SHAPE_SCHEME = 22;
@@ -48,7 +50,7 @@ interface Seeded {
 export const FACET_AUCTIONS: readonly Seeded[] = [
   { id: 8001, floor: "90.000", change: null, closesAt: "2026-12-23T02:00:00Z", announcedAt: "2026-12-23T00:00:00Z", areas: [GIMHAE], items: "육류", title: "급식 육류 구매" },
   { id: 8002, floor: "90.000", change: REBID, closesAt: "2026-12-23T05:00:00Z", announcedAt: "2026-12-22T00:00:00Z", areas: [GIMHAE, GYEONGNAM_ALL], items: "육류 , 가금류", title: "급식 가금류 재공고" },
-  { id: 8003, floor: "88.000", change: null, closesAt: "2026-12-24T01:00:00Z", announcedAt: "2026-12-23T00:30:00Z", areas: [CHANGWON], items: "농산물", title: "농산물 구매" },
+  { id: 8003, floor: "88.000", change: null, closesAt: "2026-12-24T01:00:00Z", announcedAt: "2026-12-23T00:30:00Z", areas: [CHANGWON, NO_WHOLE_AREA], items: "농산물", title: "농산물 구매" },
   { id: 8004, floor: null, change: AMENDED, closesAt: "2026-12-23T02:30:00Z", announcedAt: null, areas: [], items: null, title: "식재료 변경공고" },
   { id: 8005, floor: "90.000", change: null, closesAt: null, announcedAt: "2026-12-20T00:00:00Z", areas: [POHANG], items: "수산물", title: "수산물 구매" },
   { id: 8006, floor: "88.000", change: REBID, closesAt: "2026-12-26T06:00:00Z", announcedAt: "2026-12-21T00:00:00Z", areas: [GYEONGBUK_ALL, POHANG], items: "가공식품", title: "가공식품 재입찰" },
@@ -97,6 +99,7 @@ export const openAuctionFacetsSeed = `
          (${CHANGWON}, ${AREA_SCHEME}, '15714'),
          (${GYEONGBUK_ALL}, ${AREA_SCHEME}, '14000'),
          (${POHANG}, ${AREA_SCHEME}, '14111'),
+         (${NO_WHOLE_AREA}, ${AREA_SCHEME}, '77110'),
          (${SOUTH_GYEONGSANG_SHAPE}, ${SHAPE_SCHEME}, 'south-gyeongsang'),
          (${REBID}, ${CHANGE_SCHEME}, '003'),
          (${AMENDED}, ${CHANGE_SCHEME}, '001'),

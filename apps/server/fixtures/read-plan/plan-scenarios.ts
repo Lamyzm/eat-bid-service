@@ -717,7 +717,7 @@ export const planScenarios: readonly PlanScenario[] = [
         calendarFrom: today,
         calendarTo: today,
         floorRateFilter: "90",
-        facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId] },
+        facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId], areaWithSido: true },
       });
     },
   },

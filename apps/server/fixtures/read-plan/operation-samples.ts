@@ -65,13 +65,13 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listOpenAuctions: () => ({
     query: { state: "open", limit: 100, floorRate: "90", eligibilityUnknown: "exclude", include: ["opens-at"] },
   }),
-  // 넣을 공고 칩·막대 수다. 지역을 고르지 않은 전국 범위에서 고른 지역 묶음 수까지 묻는 꼴이 가장 무겁다(#1246).
+  // 넣을 공고 칩·막대 수다. 지역을 고르지 않은 전국 범위에서 고른 지역 묶음 수와 시도 전체를 더한 수까지 묻는 꼴이 가장 무겁다(#1246·#1334).
   summarizeOpenAuctions: (context) => ({
     query: {
       state: "open",
       calendarFrom: context.today,
       calendarTo: context.today,
-      include: ["facets"],
+      include: ["facets", "area-with-sido"],
       facetAreas: [id(context.samples.eligibilityAreaCodeValueId)],
     },
   }),

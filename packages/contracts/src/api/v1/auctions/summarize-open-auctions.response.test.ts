@@ -77,6 +77,22 @@ describe("열린 공고 요약의 facet 수(#1246)", () => {
     }).success).toBe(false);
   });
 
+  test("시군구에 시도 전체를 더한 수는 지역 칸 안에 실리고 안 실어도 받는다(#1334)", () => {
+    const withSido = { ...facets, eligibilityAreas: [{ area, count: 3, countWithSido: 4 }, { area: whole, count: 2, countWithSido: 2 }] };
+    expect(openAuctionSummaryV1ResponseSchema.parse({ ...response, facets: withSido })).toEqual({ ...response, facets: withSido });
+    expect(openAuctionSummaryV1ResponseSchema.safeParse({
+      ...response,
+      facets: { ...facets, eligibilityAreas: [{ area, count: 3, countWithSido: null }] },
+    }).success).toBe(false);
+  });
+
+  test("시도 전체를 더한 수는 include=facets와 함께만 묻는다(#1334)", () => {
+    const base = { calendarFrom: "2026-12-23", calendarTo: "2026-12-30" };
+    expect(openAuctionSummaryQuerySchema.parse({ ...base, include: ["facets", "area-with-sido"] }).include).toEqual(["facets", "area-with-sido"]);
+    const orphan = openAuctionSummaryQuerySchema.safeParse({ ...base, include: "area-with-sido" });
+    expect(orphan.error?.issues.map((issue) => issue.path.join("."))).toEqual(["include"]);
+  });
+
   test("facet 입력은 include=facets와 함께만 받고 새 거름은 목록과 같은 짝 규칙이다", () => {
     const base = { calendarFrom: "2026-12-23", calendarTo: "2026-12-30" };
     expect(openAuctionSummaryQuerySchema.parse({ ...base, include: "facets", facetDay: "2026-12-24", facetAreas: ["7001", "7000"] }))
