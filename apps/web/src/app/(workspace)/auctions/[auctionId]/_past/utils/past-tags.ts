@@ -1,4 +1,4 @@
-/** @module 책임: 고른 공고의 값을 그림 오른쪽에 숫자로 적는 값표의 차례와 자리를 정한다. 겹치면 아래로 밀고, 아래로 넘치면 전체를 끌어올린다. */
+/** @module 책임: 고른 공고의 값을 그림 오른쪽에 숫자로 적는 값표의 차례와 자리를 정한다. 겹치면 아래로 밀고, 아래로 넘치면 전체를 끌어올리고, 그래도 다 서지 못하면 뒤 차례부터 뺀다. */
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import {
   gapDigits,
@@ -40,24 +40,25 @@ export function pastTags(input: {
   const { scale, round, series, floor, room = scale.height } = input;
   if (round === undefined) return [];
   const read = [
+    // 하한 줄은 차이를 볼 때도 하한의 값을 적는다. 0.000은 아무것도 말하지 않는다. 자리가 모자라도 남도록 맨 앞에 둔다.
+    ...(floor
+      ? [{ key: 'floor', look: LOOKS.floor, rate: round.floor, name: '하한', offset: false }]
+      : []),
     ...series.map((line) => ({
       key: line.key,
       look: line.look,
       rate: line.rateOf(round),
       name: line.tagOf(round),
       offset: scale.offset
-    })),
-    // 하한 줄은 차이를 볼 때도 하한의 값을 적는다. 0.000은 아무것도 말하지 않는다.
-    ...(floor
-      ? [{ key: 'floor', look: LOOKS.floor, rate: round.floor, name: '하한', offset: false }]
-      : [])
+    }))
   ].flatMap(({ key, look, rate, name, offset }) => {
     const place = rate === null ? null : scale.place(rate, round);
     return rate === null || place === null
       ? []
       : [{ key, look, name, text: valueText(rate, round, offset), from: place.y }];
   });
-  return stackTags(read, room);
+  // 뺀 값은 그림 아래 표의 같은 열에 그대로 있다.
+  return stackTags(read.slice(0, Math.floor((room - EDGE * 2) / TAG_STEP) + 1), room);
 }
 
 function stackTags(tags: readonly Omit<PastTag, 'at'>[], height: number): readonly PastTag[] {

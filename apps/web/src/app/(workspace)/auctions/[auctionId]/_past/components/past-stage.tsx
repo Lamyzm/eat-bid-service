@@ -17,7 +17,10 @@ import { PastAxis, PastTags } from './past-plot';
 import { PastSums } from './past-sums';
 import { PastTable } from './past-table';
 
-const HEAD = { time: '2.5rem', items: '3.5rem', compare: '2.75rem' } as const;
+/** 표 머리의 높이다. 그림과 같은 단위(16이 기준 글자 하나)로 적는다. */
+const HEAD = { time: 40, items: 56, compare: 44 } as const;
+/** 표의 처음 두 줄(실제 낙찰, 하한)은 줄 끝 요약이 없다. 가장 낮은 줄 높이로 셈한다. */
+const SUMLESS = 22 * 2;
 /** 이보다 좁은 값표에는 이름 없이 값만 선다. */
 const NAMED = 100;
 /** 이보다 좁으면 `낙찰인 자리`가 눈금에 닿는다. 한 줄 더 나눠 적는다. */
@@ -36,7 +39,6 @@ export function PastStage({
   readonly picture: PastPicture;
   /** 표 머리에 품목을 적는가다. */
   readonly items: boolean;
-  /** 명단을 다 받기 전이다. 건수를 덜 센 채로 적지 않는다. */
   /** 명단을 다 읽지 못해 건수를 말할 수 없다. */
   readonly uncounted: boolean;
   readonly nameOf: (round: Round, party: string) => string;
@@ -49,15 +51,11 @@ export function PastStage({
   const current = rounds[active];
   const read = lines.filter(({ kind, on }) => kind === 'value' && on);
   const floor = lines.some(({ kind, on }) => kind === 'floor' && on);
+  const head = compare ? HEAD.compare : items ? HEAD.items : HEAD.time;
   const scaleOf = (height: number) => pastScale({ rounds, height, offset, wide: compare });
 
   return (
-    <div
-      data-slot='past-stage'
-      style={
-        { '--past-head': compare ? HEAD.compare : items ? HEAD.items : HEAD.time } as CSSProperties
-      }
-    >
+    <div data-slot='past-stage' style={{ '--past-head': `${head / 16}rem` } as CSSProperties}>
       <div className='flex min-w-0 flex-col'>
         <BoardPlot
           label={offset ? '하한과의 차이 눈금' : '낙찰률 눈금'}
@@ -95,7 +93,13 @@ export function PastStage({
         <BoardPlot label='고른 공고의 값' minHeight={PAST_PLOT_HEIGHT}>
           {({ width, height }) => (
             <PastTags
-              tags={pastTags({ scale: scaleOf(height), round: current, series: read, floor })}
+              tags={pastTags({
+                scale: scaleOf(height),
+                round: current,
+                series: read,
+                floor,
+                room: height + head + SUMLESS
+              })}
               nameWidth={width < NAMED ? 0 : width - 70}
             />
           )}
