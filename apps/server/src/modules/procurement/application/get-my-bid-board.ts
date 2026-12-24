@@ -227,7 +227,9 @@ export class GetMyBidBoard {
       }),
     ]);
     // 옛 학습 칸 하나는 업체로 이어진 첫 사업장의 결정이다. 사업장 값 칸은 사업장마다 자기 업체의 결정을 쓴다(#827).
-    const learned = input.includeLearnedPick ? firstDecision(valued) : null;
+    // 값을 나누는 계정에서는 이 칸을 끈다. 첫 사업장의 나누기 전 값이 나가고 장부에도 남아, 그 공고가 켜기 전에 본 공고로 읽힌다(ADR 0142).
+    const splits = this.accountValues.enabled && (valued?.businesses.length ?? 0) > 1;
+    const learned = !input.includeLearnedPick ? null : splits ? { kind: "off" as const } : firstDecision(valued);
     const ledgerEntries: BidDisplayEntry[] = [];
     const ungated = listing.auctions.map((auction) => rowOf(auction, decision, habit, learned));
     // 값 칸은 막히기 전의 규칙 칸으로 고른다. 배정이 막힌 줄은 값 칸이 스스로 이용권 없음으로 닫는다.

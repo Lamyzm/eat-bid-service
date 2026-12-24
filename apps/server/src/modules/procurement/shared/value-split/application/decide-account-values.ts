@@ -42,7 +42,7 @@ export class DecideAccountValues {
       if (read.ok && planned === undefined) continue; // 나누기를 켜기 전에 본 공고다. 보인 값을 바꾸지 않는다.
       values.set(target.auctionAttemptId, new Map(valued.businesses.map((business) =>
         [business.registeredBusinessId, valueOf(business, target, planned, input)])));
-      if (planned !== undefined && planned.byBusiness.size > 0) splitAuctionIds.add(target.auctionAttemptId);
+      splitAuctionIds.add(target.auctionAttemptId);
     }
     return new AccountValues(values, splitAuctionIds);
   }

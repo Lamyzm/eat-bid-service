@@ -11,6 +11,10 @@ import type { SelectableValueModel } from "../../../domain/value-model-selection
 
 type Position = Extract<AccountValueRecord, { readonly kind: "value" }>["position"];
 
+export type SplitValue =
+  | { readonly kind: "withheld" }
+  | { readonly kind: "given"; readonly modelId: SelectableValueModel | null; readonly position: Position };
+
 export class AccountValues {
   constructor(
     private readonly values: ReadonlyMap<bigint, ReadonlyMap<bigint, AccountValueRecord>>,
@@ -32,14 +36,13 @@ export class AccountValues {
   }
 
   /**
-   * 값 모델 목록에서 배정한 값으로 바꿔 보일 줄이다: 그 값을 낸 모델 하나다. 나누지 않은 공고이거나 전국 규칙의 값이면 null이다. 다른 모델의 줄까지 옮기면
-   * 모델이 내지 않은 값을 그 모델 이름으로 보이게 된다.
+   * 값 모델 목록이 따라야 할 이 공고의 값이다. 나누지 않는 공고면 null이라 모델 줄을 그대로 둔다. `withheld`는 나누는 공고인데 값을 내지 않은 것이다
+   * (열지 않음, 배정을 읽거나 쓰지 못함). `modelId`가 null이면 전국 규칙의 값이다.
    */
-  assignedModelOf(auctionAttemptId: bigint, registeredBusinessId: bigint): { readonly modelId: SelectableValueModel; readonly position: Position } | null {
+  splitOf(auctionAttemptId: bigint, registeredBusinessId: bigint): SplitValue | null {
     if (!this.splitAuctionIds.has(auctionAttemptId)) return null;
     const value = this.of(auctionAttemptId, registeredBusinessId);
-    const modelId = value.kind === "value" ? METHOD_MODEL[value.method] : null;
-    return value.kind === "value" && modelId !== null ? { modelId, position: value.position } : null;
+    return value.kind === "value" ? { kind: "given", modelId: METHOD_MODEL[value.method], position: value.position } : { kind: "withheld" };
   }
 }
 

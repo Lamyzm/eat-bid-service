@@ -135,6 +135,16 @@ export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
 
 type RecentBidderRow = Readonly<{ auction_attempt_id: string; supplier_party_id: string }>;
 
+/** 개정본 하나의 지역과 품목이다. 배열 하위 조회라 개정본마다 PK 앞 열로 찾는다. 조인으로 붙이면 계획기가 코드 연결 표를 통째로 훑고 정렬한다. */
+function codesOf(revision: SQL): SQL {
+  return sql`
+             array(select area.code_value_id from core.auction_revision_code_value area
+                    where area.auction_revision_id = ${revision} and area.role = ${ELIGIBILITY_AREA_ROLE}) as area_ids,
+             array(select item.code_value_id from core.auction_revision_code_value item
+                    where item.auction_revision_id = ${revision} and item.role = 'item'
+                      and item.code_value_id in (select item_atom.code_value_id from item_atom)) as item_ids`;
+}
+
 /**
  * 공고마다 창 안에서 같은 지역·품목에 넣은 업체다. 공고의 지역·품목은 최신 개정본, 지난 투찰은 그 투찰이 달린 개정본에서 읽는다. 지난 투찰을 먼저
  * (업체, 지역, 품목) 짝으로 줄인 뒤 공고와 맞댄다 — 투찰을 그대로 맞대면 업체 투찰 수와 공고 수가 곱해진다. 품목이 비면 지역만 맞춘다.
@@ -148,30 +158,28 @@ export function recentBiddersQuery(query: RecentBidderQuery): SQL {
        where revision.auction_attempt_id = any(${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[])
        order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
     ), target_code as materialized (
-      select target.auction_attempt_id, area.code_value_id as area_id, item.code_value_id as item_id
+      select target.auction_attempt_id, ${codesOf(sql`target.auction_revision_id`)}
         from target
-        join core.auction_revision_code_value area
-          on area.auction_revision_id = target.auction_revision_id and area.role = ${ELIGIBILITY_AREA_ROLE}
-        left join (core.auction_revision_code_value item join item_atom on item_atom.code_value_id = item.code_value_id)
-          on item.auction_revision_id = target.auction_revision_id and item.role = 'item'
     ), past as materialized (
       select distinct bid.supplier_party_id, bid.auction_revision_id
         from core.bid_submission bid
        where bid.supplier_party_id = any(${bigintArrayLiteral(query.supplierPartyIds)}::bigint[])
          and bid.opened_at >= ${query.openedFrom.toString()}::timestamptz
          and bid.opened_at < ${query.openedBefore.toString()}::timestamptz
+    ), notice as materialized (
+      select revision.auction_revision_id, ${codesOf(sql`revision.auction_revision_id`)}
+        from (select distinct past.auction_revision_id from past) revision
     ), past_code as materialized (
       select distinct past.supplier_party_id, area.code_value_id as area_id, item.code_value_id as item_id
         from past
-        join core.auction_revision_code_value area
-          on area.auction_revision_id = past.auction_revision_id and area.role = ${ELIGIBILITY_AREA_ROLE}
-        left join (core.auction_revision_code_value item join item_atom on item_atom.code_value_id = item.code_value_id)
-          on item.auction_revision_id = past.auction_revision_id and item.role = 'item'
+        join notice on notice.auction_revision_id = past.auction_revision_id
+        cross join lateral unnest(notice.area_ids) as area(code_value_id)
+        left join lateral unnest(notice.item_ids) as item(code_value_id) on true
     )
     select distinct target_code.auction_attempt_id::text as auction_attempt_id, past_code.supplier_party_id::text as supplier_party_id
       from target_code
-      join past_code on past_code.area_id = target_code.area_id
-     where target_code.item_id is null or past_code.item_id is null or target_code.item_id = past_code.item_id`;
+      join past_code on past_code.area_id = any(target_code.area_ids)
+     where cardinality(target_code.item_ids) = 0 or past_code.item_id is null or past_code.item_id = any(target_code.item_ids)`;
 }
 
 function insertOf(input: Parameters<ValueSplitStore["append"]>[1]): SQL {

@@ -15,6 +15,9 @@ import type { MarketRound } from "../../../domain/market-position-pick";
 import type { ValueReadFailure } from "../../value-reads/application/value-reads";
 import { SplitGain } from "../domain/split-gain";
 import type { AccountValueAuction, DecideAccountValuesInput } from "./account-value-request";
+import type { DecideAccountValues } from "./decide-account-values";
+import { businessValueModelsFor } from "../../../application/value-models-cell";
+import { selectValueModel } from "../../../domain/value-model-selection";
 
 const NOW = Temporal.Instant.from("2026-12-06T01:00:00Z");
 const NINETY = bidRate(canonicalDecimal("90.000", 3));
@@ -419,18 +422,74 @@ describe("한 계정의 사업장 값 정하기", () => {
   });
 });
 
-describe("값 모델 목록에서 배정 값으로 바꿀 줄", () => {
-  test("값을 낸 모델 하나만 배정한 값으로 바꾸고, 나누지 않은 공고와 전국 규칙 값에는 바꿀 줄이 없다", async () => {
-    const shops: Shop[] = [...TEN.slice(0, 2), { id: 40n, firm: 540n }];
-    const values = await splitAccountValues(storeOf(shops)).decide(inputOf(shops, [rowOf(1n)]));
-    for (const shop of TEN.slice(0, 2)) {
-      const model = values.assignedModelOf(1n, shop.id)!;
-      expect(model.modelId).toBe("k2");
-      expect<string>(model.position.amount.amount).toBe(amountOf(values.of(1n, shop.id)));
-    }
-    const plain = await unsplitAccountValues().decide(inputOf(shops, [rowOf(1n)]));
-    expect(plain.assignedModelOf(1n, 21n)).toBeNull();
-    const ruleOnly = await splitAccountValues(storeOf(shops)).decide(inputOf([shops[2]!], [rowOf(1n)]));
-    expect(ruleOnly.assignedModelOf(1n, 40n)).toBeNull();
+describe("원래 값이 없는 사업장과 첫 값의 주인", () => {
+  test("원래 값이 없는 사업장은 형제보다 먼저 열든 나중에 열든 값이 없고, 목록도 같은 까닭을 낸다", async () => {
+    const shops: readonly Shop[] = [TEN[0]!, { id: 40n, firm: null }];
+    const row: AccountValueAuction = { ...rowOf(1n), rule: null };
+    const store = storeOf(shops);
+    const account = splitAccountValues(store);
+    const ask = async (purpose: DecideAccountValuesInput["purpose"]) => (await account.decide(inputOf(shops, [row], { purpose }))).of(1n, 40n).kind;
+    const before = await ask({ kind: "open", businessIds: [40n] });
+    await account.decide(inputOf(shops, [row], { purpose: { kind: "open", businessIds: [21n] } }));
+    expect(before).toBe("not-computed");
+    expect([await ask({ kind: "open", businessIds: [40n] }), await ask({ kind: "list" })]).toEqual([before, before]);
+    expect(store.assignments.map((entry) => entry.registeredBusinessId)).toEqual([21n]);
+  });
+
+  test("첫 값을 받은 사업장이 새 번호로 다시 등록돼도 그 업체의 회차로 다음 값을 고른다", async () => {
+    const [first, second] = [TEN[0]!, TEN[1]!];
+    const again: Shop = { ...first, id: 95n, number: `90000000${first.id}` };
+    const auctions = Array.from({ length: 20 }, (_, index) => BigInt(index + 1));
+    const store = storeOf([first, second, again]);
+    const account = splitAccountValues(store);
+    await account.decide(inputOf([first, second], auctions.map((id) => rowOf(id)), { purpose: { kind: "open", businessIds: [first.id] } }));
+    await account.decide(inputOf([second, again], auctions.map((id) => rowOf(id)), { purpose: { kind: "open", businessIds: [second.id] } }));
+    const next = store.assignments.filter((entry) => entry.registeredBusinessId === second.id);
+    expect(next).toHaveLength(auctions.length);
+    expect(new Set(next.map((entry) => entry.basisSupplierPartyId))).toEqual(new Set([first.firm]));
+  });
+});
+
+describe("나눈 공고의 값 모델 줄", () => {
+  const selection = selectValueModel([], kstMonth("2026-12"));
+  /** 선정과 모델 줄을 낼 수 있는 계정이다. 선정 모델은 성적이 없을 때의 기본인 K2다. */
+  const withModels = (input: DecideAccountValuesInput): DecideAccountValuesInput => ({
+    ...input,
+    valued: { ...input.valued, firms: new Map([...input.valued.firms].map(([firm, decision]) => [firm, decision.kind === "off" ? decision : {
+      ...decision, models: { selection: { selection, score: null, asOf: NOW }, segment: null } as never,
+    }])) },
+  });
+  const linesOf = async (account: DecideAccountValues, input: DecideAccountValuesInput) => {
+    const values = await account.decide(input);
+    return businessValueModelsFor(input.valued, input.rows[0]!.auction, input.rows[0]!.access, values).map((entry) => ({
+      shown: amountOf(values.of(1n, entry.registeredBusinessId)),
+      k2: entry.cell.models.find((line) => line.modelId === "k2")!.value?.amount.amount as string | undefined ?? null,
+    }));
+  };
+
+  test("값을 낸 모델의 줄은 배정한 값이고, 나누지 않으면 모델이 낸 값 그대로다", async () => {
+    const input = withModels(inputOf(TEN.slice(0, 2), [rowOf(1n)]));
+    const split = await linesOf(splitAccountValues(storeOf(TEN)), input);
+    expect(new Set(split.map((line) => line.shown)).size).toBe(2);
+    for (const line of split) expect(line.k2).toBe(line.shown);
+    const plain = await linesOf(unsplitAccountValues(), input);
+    expect(new Set(plain.map((line) => line.k2)).size).toBe(1);
+  });
+
+  test("배정을 쓰지 못했거나 열지 않은 공고는 모델 줄에도 나누기 전 금액을 내지 않는다", async () => {
+    const input = withModels(inputOf(TEN.slice(0, 2), [rowOf(1n)]));
+    const broken = storeOf(TEN);
+    broken.append = () => Promise.reject(new Error("쓰지 못함"));
+    expect(await linesOf(splitAccountValues(broken), input)).toEqual([{ shown: "not-computed", k2: null }, { shown: "not-computed", k2: null }]);
+    expect(await linesOf(splitAccountValues(storeOf(TEN)), { ...input, purpose: { kind: "list" } }))
+      .toEqual([{ shown: "not-opened", k2: null }, { shown: "not-opened", k2: null }]);
+  });
+
+  test("전국 규칙 값을 배정한 뒤 학습 값이 오면 선정 줄을 비워 큰 값과 다른 금액을 보이지 않는다", async () => {
+    const account = splitAccountValues(storeOf(TEN));
+    const pair = TEN.slice(0, 2);
+    const first = await account.decide(inputOf(pair.map((shop) => ({ id: shop.id, firm: shop.firm })), [rowOf(1n)]));
+    const later = await linesOf(account, withModels(inputOf(pair, [rowOf(1n)])));
+    expect(later).toEqual(pair.map((shop) => ({ shown: amountOf(first.of(1n, shop.id)), k2: null })));
   });
 });

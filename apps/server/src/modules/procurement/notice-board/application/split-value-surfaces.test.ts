@@ -129,4 +129,14 @@ describe("사업장끼리 나눈 값은 사이트와 확장에서 같다", () =>
     expect(new Set(expected.slice(0, 9).map(([, amount]) => amount)).size).toBe(1);
     for (const show of Object.values(opened)) expect(sorted(await show())).toEqual(expected);
   });
+
+  test("값을 나누는 계정에는 첫 사업장의 나누기 전 값을 내던 옛 학습 칸을 끄고, 스위치가 꺼졌으면 그대로 낸다", async () => {
+    const learnedCell = async (accountValues: DecideAccountValues) => {
+      const record = await runWith(board({ auctions: [notice], businesses, learnedValues, businessAreas: areas, accountValues }), { learnedPick: true });
+      if (record.state !== "confirmed") throw new Error("목록이 있어야 한다");
+      return [record.learned?.kind, record.rows[0]!.learnedPick === null];
+    };
+    expect(await learnedCell(splitAccountValues(newStore()))).toEqual(["off", true]);
+    expect(await learnedCell(unsplitAccountValues())).toEqual(["on", false]);
+  });
 });

@@ -123,6 +123,12 @@ function planOf(
   { ids: opened, recentIds }: { readonly ids: ReadonlySet<bigint>; readonly recentIds: ReadonlySet<bigint> },
 ): PlannedAuction {
   const members = valued.businesses;
+  const ownOf = (business: WorkspaceBusinessRecord) => target.own.get(business.registeredBusinessId)!;
+  // 원래 받을 값이 없는 사업장에는 형제의 회차로 값을 만들어 주지 않는다. 주면 여는 순서에 따라 값이 있다가 없다가 한다. 전에 받은 배수가 있으면 돌려준다.
+  const canReceive = (business: WorkspaceBusinessRecord) => {
+    const own = ownOf(business);
+    return own.kind === "value" || isUnread(own) || mine.some((assignment) => assignment.businessNumber === business.businessNumber);
+  };
   const current = atBase(mine, target);
   // 다시 등록한 사업장은 번호가 새로 붙지만 같은 사업장이다. 사업자번호로 찾아 전에 받은 값을 그대로 준다.
   const byNumber = new Map(current.map((assignment) => [assignment.businessNumber, assignment]));
@@ -131,11 +137,10 @@ function planOf(
   for (const business of members) {
     const assigned = byNumber.get(business.businessNumber);
     if (assigned !== undefined) byBusiness.set(business.registeredBusinessId, assigned);
-    else if (opened.has(business.registeredBusinessId)) unassigned.push(business);
+    else if (opened.has(business.registeredBusinessId) && canReceive(business)) unassigned.push(business);
   }
   const settled = (unread: boolean): PlannedAuction => ({ byBusiness, added: [], unread });
   if (unassigned.length === 0) return settled(false);
-  const ownOf = (business: WorkspaceBusinessRecord) => target.own.get(business.registeredBusinessId)!;
   // 한 사업장이라도 자기 값을 읽지 못했으면 이번에는 배정하지 않는다. 없는 줄 알고 다른 값을 배정하면 그 값이 굳는다.
   if (unassigned.some((business) => isUnread(ownOf(business)))) return settled(true);
   // 이번에 정하지 않는 사업장이 이 공고에서 전에 받은 배수는 비워 둔다. 그 값으로 이미 넣었을 수 있고, 다시 열거나 다시 등록하면 그대로 돌려준다.
@@ -146,18 +151,21 @@ function planOf(
   if (valued.rounds === null && unassigned.length + current.length + reservedCells.size > 1) return settled(true);
   const businesses = new Map(members.map((business) => [business.registeredBusinessId, business]));
   const { rule } = target;
+  const firstNumber = current.find((assignment) => assignment.sequence === 1)?.businessNumber;
   const planned = planValueSplit({
     auctionAttemptId: target.auctionAttemptId,
     businessIds: members.map((business) => business.registeredBusinessId),
     recentIds,
-    firstBusinessId: current.find((assignment) => assignment.sequence === 1)?.registeredBusinessId ?? null,
+    firstBusinessId: members.find((business) => business.businessNumber === firstNumber)?.registeredBusinessId ?? null,
     unassigned: unassigned.map((business) => {
       const own = ownOf(business);
+      // 다른 계정에서 기초금액이 정정돼 배수가 바뀌었을 수 있다. 이 기초금액으로 받은 것이 먼저다.
+      const theirs = elsewhere.filter((assignment) => assignment.businessNumber === business.businessNumber);
       return {
         registeredBusinessId: business.registeredBusinessId,
         ownCell: own.kind === "value" && own.method !== "national-rule" ? cellOf(own.position.baseRelativeRate, target.floorRate) : null,
         carriedCell: mine.filter((assignment) => assignment.businessNumber === business.businessNumber).at(-1)?.cell ?? null,
-        elsewhereCell: elsewhere.find((assignment) => assignment.businessNumber === business.businessNumber)?.cell ?? null,
+        elsewhereCell: (theirs.find((assignment) => amountKey(assignment.baseAmount) === amountKey(target.baseAmount)) ?? theirs.at(-1))?.cell ?? null,
       };
     }),
     takenCells: [...current.map((assignment) => assignment.cell), ...reservedCells.values()],

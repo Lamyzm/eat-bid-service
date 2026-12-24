@@ -13,7 +13,7 @@ import { SELECTABLE_VALUE_MODELS, type SelectableValueModel, type ValueModelSele
 import type { AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import { decisionForBusiness, learnedPickFor, type LearnedPickDecision, type WorkspaceLearnedPick } from "./decide-learned-pick";
 import { marketPickFor } from "./decide-market-pick";
-import type { AccountValues } from "../shared/value-split/application/account-values";
+import type { AccountValues, SplitValue } from "../shared/value-split/application/account-values";
 
 type Position = Omit<MarketPickPosition, "order">;
 
@@ -78,7 +78,7 @@ export interface BusinessValueModelsRecord {
 
 /**
  * 계정의 사업장마다 이 공고의 값 모델 목록 칸이다(넣을 공고·공고 상세·확장이 같이 쓴다). 모델 값도 금액이라 배정이 막힌 공고(`access`가
- * `granted`가 아님)에는 값을 싣지 않고 선정·성적만 둔다. 사업장끼리 값을 나눈 공고는 값을 낸 모델의 줄만 배정한 값으로 맞춘다(ADR 0142). 업체로 이어지지 않았거나 재료를 못 읽은 사업장은 빠진다.
+ * `granted`가 아님)에는 값을 싣지 않고 선정·성적만 둔다. 사업장끼리 값을 나눈 공고의 줄은 값 칸을 따른다(ADR 0142, `followSplit`). 업체로 이어지지 않았거나 재료를 못 읽은 사업장은 빠진다.
  */
 export function businessValueModelsFor(
   valued: WorkspaceLearnedPick,
@@ -90,13 +90,20 @@ export function businessValueModelsFor(
   return valued.businesses.flatMap((business) => {
     const cell = valueModelsCellFor(decisionForBusiness(valued, business), target);
     if (cell === null) return [];
-    // 열어야 정해지는 값을 모델 줄이 먼저 보이지 않게 한다.
-    if (values.of(auction.auctionAttemptId, business.registeredBusinessId).kind === "not-opened") {
-      return [{ registeredBusinessId: business.registeredBusinessId, cell: { ...cell, models: cell.models.map((line) => ({ ...line, value: null })) } }];
-    }
-    const assigned = values.assignedModelOf(auction.auctionAttemptId, business.registeredBusinessId);
-    // 그 모델이 값을 내지 못한 줄은 비워 둔다.
-    const models = cell.models.map((line) => line.value !== null && line.modelId === assigned?.modelId ? { ...line, value: assigned.position } : line);
-    return [{ registeredBusinessId: business.registeredBusinessId, cell: { ...cell, models } }];
+    const split = values.splitOf(auction.auctionAttemptId, business.registeredBusinessId);
+    return [{ registeredBusinessId: business.registeredBusinessId, cell: split === null ? cell : followSplit(cell, split) }];
   });
+}
+
+/**
+ * 나눈 공고의 모델 줄이다. 값 칸이 값을 내지 않았으면 모델 줄도 비운다 — 모델 줄이 나누기 전 금액을 먼저 보이면 안 된다. 값을 낸 모델의 줄은 배정한
+ * 값이다. 선정 모델이 다른 모델이면(배정한 뒤 학습 값이 오거나 달이 바뀜) 선정 줄을 비운다 — 선정 줄에 큰 값과 다른 금액이 서지 않게 한다.
+ */
+function followSplit(cell: ValueModelsCellRecord, split: SplitValue): ValueModelsCellRecord {
+  const valueOf = (line: ValueModelsCellRecord["models"][number]) => {
+    if (split.kind === "withheld" || line.value === null) return null;
+    if (line.modelId === split.modelId) return split.position;
+    return line.modelId === cell.selection.modelId ? null : line.value;
+  };
+  return { ...cell, models: cell.models.map((line) => ({ ...line, value: valueOf(line) })) };
 }
