@@ -80,6 +80,15 @@ describe("학교 지난 회차 계약(#1245)", () => {
     };
     expect(organizationRoundsV1ResponseSchema.parse(body)).toEqual(body);
     expect(organizationRoundsV1ResponseSchema.safeParse({ ...body, rounds: [{ ...body.rounds[0], customerAssigned: true }] }).success).toBe(false);
+    const collected = { ...body, meta: { ...body.meta, collected: { publicationsAfterBuild: 2, resultsThrough: "2026-12-15T02:31:00Z" } } };
+    expect(organizationRoundsV1ResponseSchema.parse(collected)).toEqual(collected);
+  });
+
+  test("결과 수집의 범위는 점과 따로 또는 함께 물을 수 있고, 물었을 때만 온다(#1359)", () => {
+    expect(organizationRoundsQuerySchema.parse({ include: "collected" })).toMatchObject({ include: ["collected"] });
+    expect(organizationRoundsQuerySchema.parse({ include: ["points", "collected"], pointsLimit: "3" })).toMatchObject({ include: ["points", "collected"], pointsLimit: 3 });
+    expect(organizationRoundsQuerySchema.safeParse({ include: "collected", pointsLimit: "3" }).success).toBe(false);
+    expect(organizationBiddersQuerySchema.parse({ include: ["floor-split", "collected"] })).toEqual({ include: ["floor-split", "collected"] });
   });
 });
 
@@ -101,6 +110,8 @@ describe("자주 넣는 업체 opt-in(#1245)", () => {
       meta: { ...meta, items: ["농산물"], itemUnknown: "include", roundSummaryBuild: lineage },
     };
     expect(organizationBiddersV1ResponseSchema.parse(split)).toEqual(split);
+    const collected = { ...old, meta: { ...meta, collected: { publicationsAfterBuild: 0, resultsThrough: null } } };
+    expect(organizationBiddersV1ResponseSchema.parse(collected)).toEqual(collected);
   });
 });
 

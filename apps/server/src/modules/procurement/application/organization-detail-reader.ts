@@ -6,6 +6,7 @@ import type { Money, Temporal } from "@eatbid/domain";
 import type { AnalysisItemFilter } from "./analysis-time-series-reader";
 import type { CodeReferenceRecord } from "./auction-reader";
 import type { MartBuildLineage } from "./mart-build-lineage";
+import type { FirmRoundBasis } from "../shared/firm-round/application/firm-round-source";
 
 /** 개찰 시각 창이다. 반열림 `[openedFrom, openedBefore)`이며 기관 장부와 같은 식으로 정한다. */
 export interface OrganizationOpenedRange {
@@ -51,8 +52,8 @@ export interface OrganizationBidderRecord {
 }
 
 export interface OrganizationBiddersRead {
-  /** 업체 회차 mart 활성 build다. 없으면 null이고 줄이 없다. */
-  readonly lineage: MartBuildLineage | null;
+  /** 업체 회차를 읽은 근거다. 활성 build가 없으면 null이고 줄이 없다. */
+  readonly basis: FirmRoundBasis | null;
   /** 품목을 거른 요청에만 있다. 품목을 가른 회차 요약 활성 build이고, 없으면 null이고 줄이 없다. */
   readonly roundSummaryLineage?: MartBuildLineage | null;
   /** 넣은 공고 많은 순·낙찰 많은 순·업체 id 순으로 `limit`까지다. */

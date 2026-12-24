@@ -4,17 +4,10 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 
-import { latestRevisionOrder } from "../latest-revision-order";
 import type { TransactionHandle } from "../unit-of-work";
+import { baseRelativeRate, codeValueOf, latestRevisionOf, openedImplausiblyLate, plausibleBidRate } from "./collected-round";
 import type { CollectedRounds, RegionTranslation, RoundSummarySource } from "./round-summary-basis";
 import { roundSummarySourceOf } from "./round-summary-source";
-
-/** 개찰이 공고보다 이만큼 넘게 뒤인 회차는 원천의 입력 오류로 보고 화면에서 뺀다. 빌더의 `plausibility.py`와 같은 값이다. */
-const IMPLAUSIBLE_OPENING_GAP_DAYS = sql.raw("45");
-/** 예정가격이 기초금액의 이 배수 밖이면 두 금액은 같은 것을 센 값이 아니라서 기초금액 기준 비율을 만들지 않는다. 역시 `plausibility.py`의 값이다. */
-const COMPARABLE_PLANNED_TO_BASE = { min: sql.raw("0.5"), max: sql.raw("2") };
-/** 낙찰 사정률의 절댓값이 이 수 이상이면 원천이 다른 값을 적은 것이다. 옮긴 값이 열(`numeric(9,4)`)을 넘쳐 조회 전체가 실패하므로 값만 비운다. 역시 `plausibility.py`의 값이다. */
-const PLAUSIBLE_BID_RATE_LIMIT = sql.raw("10000");
 
 /** 관계가 내는 열이다. 두 쪽이 같은 순서와 자료형이어야 바깥 조건이 양쪽으로 밀려 들어간다. 분석 전용 열은 build에만 있어 싣지 않는다. */
 const COLUMNS = [
@@ -94,32 +87,21 @@ function collectedRoundOf(attempt: SQL, collected: CollectedRounds): SQL {
  * hash로 읽어 조회가 몇 초로 뛴다.
  */
 function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
-  const comparable = sql`latest.planned_amount > 0 and latest.base_amount > 0
-    and latest.planned_amount >= latest.base_amount * ${COMPARABLE_PLANNED_TO_BASE.min}
-    and latest.planned_amount <= latest.base_amount * ${COMPARABLE_PLANNED_TO_BASE.max}`;
-  const baseRelative = (rate: SQL, condition: SQL = comparable) =>
-    sql`case when ${condition} then round(${rate} * latest.planned_amount / latest.base_amount, 4)::numeric(9, 4) end`;
   return sql`
     select key.auction_attempt_id, latest.auction_revision_id, purchaser.organization_id,
            nullif(btrim(coalesce(latest.source_category_label, '')), ''), latest.announced_at, latest.opened_at, latest.floor_rate,
            ${codeValueOf("award_method")}, latest.base_amount, latest.planned_amount, latest.currency,
            case when latest.planned_amount > 0 then (floor(latest.floor_rate / 100 * latest.planned_amount * 100) / 100)::numeric(18, 2) end,
-           ${baseRelative(sql`latest.floor_rate`)}, ${baseRelative(sql`award.awarded_rate`, sql`abs(award.awarded_rate) < ${PLAUSIBLE_BID_RATE_LIMIT} and ${comparable}`)},
+           ${baseRelativeRate(sql`latest.floor_rate`)}, ${baseRelativeRate(sql`award.awarded_rate`, plausibleBidRate(sql`award.awarded_rate`))},
            nullif(latest.roster_submission_count, 0),
            ${regionOf("location_sido", source.regionTranslation)}, ${regionOf("location_sigungu", source.regionTranslation)},
            award.supplier_party_id,
-           case when latest.opened_at > latest.announced_at + make_interval(days => ${IMPLAUSIBLE_OPENING_GAP_DAYS})
-                then 'opening-gap-over-45-days'::varchar end,
+           case when ${openedImplausiblyLate} then 'opening-gap-over-45-days'::varchar end,
            case when nullif(latest.roster_submission_count, 0) is null then null
                 when prior.list_count is not null then prior.result_visible_at
                 else key.result_published_at end
       from ${keys} key(auction_attempt_id, result_published_at)
-      cross join lateral (
-        select revision.* from core.auction_revision revision
-         where revision.auction_attempt_id = key.auction_attempt_id
-         order by ${latestRevisionOrder("revision")}
-         limit 1
-      ) latest
+      cross join ${latestRevisionOf(sql`key.auction_attempt_id`)}
       join core.auction_organization purchaser on purchaser.auction_revision_id = latest.auction_revision_id and purchaser.role = 'purchaser'
       left join core.award_decision award on award.auction_revision_id = latest.auction_revision_id
       left join lateral (
@@ -128,12 +110,6 @@ function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
          limit 1
       ) prior on true
      where latest.announced_at is not null and latest.base_amount is not null`;
-}
-
-/** 개정본의 역할마다 코드값은 하나다(빌더는 둘이면 표의 기본 키 위반으로 실패한다). 쓰지 않는 조회에서는 계산하지 않도록 join 대신 부분질의로 읽는다. */
-function codeValueOf(role: "award_method" | "location_sido" | "location_sigungu"): SQL {
-  return sql`(select observed.code_value_id from core.auction_revision_code_value observed
-               where observed.auction_revision_id = latest.auction_revision_id and observed.role = ${role} limit 1)`;
 }
 
 /** build가 선언한 체계의 지역 코드다. 같은 체계면 그대로, 다른 체계면 대응이 있을 때만 옮기고 아니면 null이다. */

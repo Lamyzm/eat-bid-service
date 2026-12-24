@@ -1,7 +1,8 @@
 /**
  * @module 책임: 업체 찾기·업체 상세(`searchFirms`·`getFirmProfile`·`listFirmBids`, #1005)를 재현하는 브라우저 검증 전용 fixture 응답기다. 제품
  * 코드는 import하지 않는다. 업체 이름·학교는 합성이다. `가람`은 이름 같은 업체 하나를 포함해 열두 곳, `영푸드`는 이름이 똑같은 업체가 시도마다
- * 열한 곳(주로 낸 지역으로만 갈리는 표본, #1110)이고, 업체 3234는 12달 249건의 넣은 공고를 낸다. `include=main-area`면 줄마다 주로 낸 지역을 싣는다.
+ * 열한 곳(주로 낸 지역으로만 갈리는 표본, #1110)이고, 업체 3234는 12달 249건의 넣은 공고를 낸다. `include=main-area`면 줄마다 주로 낸 지역을,
+ * `include=collected`면 숫자가 담은 결과 수집의 범위(#1359)를 싣는다.
  */
 import {
   firmBidsV1ResponseSchema,
@@ -26,6 +27,8 @@ const lineage = {
   coverage: 'complete' as const,
   regionScheme: null
 };
+/** 밤 build보다 늦게 끝난 결과 수집이다. 화면의 기준 시각은 둘 중 늦은 이 시각이어야 한다. */
+const collected = { resultsThrough: '2026-12-16T08:12:00Z', publicationsAfterBuild: 3 };
 const SCHOOLS = [
   '가람초등학교',
   '나래중학교',
@@ -149,7 +152,7 @@ function winnerAwardedBidRate(supplierPartyId: string) {
   };
 }
 
-function profileBody(includeTopDetails: boolean) {
+function profileBody(includeTopDetails: boolean, includeCollected = false) {
   const months = Array.from({ length: 12 }, (_, index) => {
     const month = `${index === 0 ? 2025 : 2026}-${String(index === 0 ? 12 : index).padStart(2, '0')}`;
     const rows = BIDS.filter((row) => row.openedAt.startsWith(month));
@@ -242,7 +245,8 @@ function profileBody(includeTopDetails: boolean) {
       asOf: AS_OF,
       window: { fromMonth: '2025-12', throughMonth: '2026-11' },
       lineage,
-      mainAreaLineage: lineage
+      mainAreaLineage: lineage,
+      ...(includeCollected ? { collected } : {})
     }
   };
 }
@@ -342,7 +346,8 @@ export function firmResponse(request: Request): Response | null {
     const q = (url.searchParams.get('q') ?? '').trim();
     // 오늘 검색 횟수를 다 쓴 계정을 흉내 낸다(429).
     if (q === '횟수끝') return problem(429);
-    const withArea = url.searchParams.get('include') === 'main-area';
+    const include = url.searchParams.getAll('include');
+    const withArea = include.includes('main-area');
     const rows = searchRows(q, withArea);
     return Response.json(
       firmSearchV1ResponseSchema.parse({
@@ -352,7 +357,12 @@ export function firmResponse(request: Request): Response | null {
         totalCount: rows.length,
         nextCursor: null,
         quota: { day: '2026-12-16', used: 12, limit: 100 },
-        meta: { asOf: AS_OF, lineage, ...(withArea ? { mainAreaLineage: lineage } : {}) }
+        meta: {
+          asOf: AS_OF,
+          lineage,
+          ...(withArea ? { mainAreaLineage: lineage } : {}),
+          ...(include.includes('collected') ? { collected } : {})
+        }
       })
     );
   }
@@ -373,9 +383,10 @@ export function firmResponse(request: Request): Response | null {
   const profile = PROFILE_PATTERN.exec(url.pathname);
   if (profile !== null) {
     if (profile[1] !== FIXTURE_FIRM_ID) return problem(404);
+    const include = url.searchParams.getAll('include');
     return Response.json(
       firmProfileV1ResponseSchema.parse(
-        profileBody(url.searchParams.get('include') === 'top-details')
+        profileBody(include.includes('top-details'), include.includes('collected'))
       )
     );
   }
