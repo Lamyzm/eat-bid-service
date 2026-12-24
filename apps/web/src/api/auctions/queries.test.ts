@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, skipToken } from '@tanstack/react-query';
 
 import { HttpProblemError } from '../_transport/http-problem';
 import type { ContractRequest } from '../_transport/request-contract';
@@ -70,6 +70,14 @@ describe('공고 Query Options', () => {
     ]);
     expect(queries.open({}).queryKey).toEqual(queries.open({ limit: 50 }).queryKey);
     expect(() => queries.open({ closesWithinHours: 721 })).toThrow();
+  });
+
+  test('조건을 만들 수 없으면 예외 없이 읽지 않는 조회가 된다', () => {
+    const queries = createAuctionQueries(requestDouble([]));
+    const skipped = queries.open(null);
+    expect(skipped.queryFn).toBe(skipToken);
+    // 조건 없는 전체 목록과 같은 key면 다른 화면이 받아 둔 목록이 이 학교의 공고로 보인다.
+    expect(skipped.queryKey).not.toEqual(queries.open({}).queryKey);
   });
 
   test('browser 공개 진입점은 server 전용 함수를 재수출하지 않는다', () => {

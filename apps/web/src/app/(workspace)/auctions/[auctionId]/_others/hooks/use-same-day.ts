@@ -23,11 +23,11 @@ export function useSameDay(beforeOpening: boolean | null): readonly SameDayNotic
   const known = organizationId !== null && openedAt !== null && beforeOpening !== null;
   const same = { day: openedAt === null ? '1970-01-01' : dayOf(openedAt), except: auctionId };
   const open = useQuery({
-    ...auctionQueries.open({
-      organization: organizationId ?? '0',
-      include: ['opens-at'],
-      limit: SCHOOL_OPEN
-    }),
+    ...auctionQueries.open(
+      organizationId === null
+        ? null
+        : { organization: organizationId, include: ['opens-at'], limit: SCHOOL_OPEN }
+    ),
     enabled: known && beforeOpening,
     select: (found) => openSameDay(found, same)
   });
