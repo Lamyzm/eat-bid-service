@@ -15,4 +15,9 @@ describe('사업장 이름 뒤 조사', () => {
     expect(toParticle('도란축산 (주)')).toBe('으로');
     expect(toParticle('(주)')).toBe('(으)로');
   });
+
+  test('괄호 안을 읽는 상호는 괄호 안의 마지막 글자로 고른다', () => {
+    expect(toParticle('해들푸드(바다점)')).toBe('으로');
+    expect(toParticle('도란축산(나루)')).toBe('로');
+  });
 });
