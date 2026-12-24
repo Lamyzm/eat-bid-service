@@ -45,7 +45,7 @@ const lineage = (buildId: bigint, computedAt: string): MartBuildLineage => ({
 
 const record = (overrides: Partial<OpeningDayRecord> = {}): OpeningDayRecord => ({
   asOf: Temporal.Instant.from("2026-03-01T00:00:00Z"),
-  calculationVersion: "opening-day-1",
+  calculationVersion: "opening-day-2",
   day: openingDayWindow("2026-02-24").day,
   sidoCodeValueId: null,
   lineage: null,
@@ -91,7 +91,7 @@ describe("개찰일 목록 응답 옮기기", () => {
   test("날짜마다 시도를 더한 수와 낙찰 수를 내고 공개 계약을 통과한다", () => {
     const response = toOpeningDaysResponse({
       asOf: Temporal.Instant.from("2026-03-01T00:00:00Z"),
-      calculationVersion: "opening-day-1",
+      calculationVersion: "opening-day-2",
       lineage: null,
       from: kstDate("2025-03-01"),
       to: kstDate("2026-03-01"),
@@ -124,7 +124,7 @@ describe("개찰 하루 ETag", () => {
       tag({ auctions: [awarded("0,80,121")] }),
       tag({ auctions: [awarded("0,80,120", "89.8201")] }),
       tag({ bySido: [{ sidoCodeValueId: 31n, counts: { ...NO_COUNTS, unknown: 1 } }] }),
-      tag({ calculationVersion: "opening-day-2" }),
+      tag({ calculationVersion: "opening-day-0" }),
       tag({ sidoCodeValueId: 31n }),
     ];
     expect(new Set([tag(), ...changed]).size).toBe(6);

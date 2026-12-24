@@ -1,11 +1,12 @@
 /**
- * @module 책임: 개찰 하루의 공고 줄과 상태를 셀 묶음을 활성 회차 요약 한 build에서 읽는 SQL, 그리고 하루 그림이 다루는 공고를 고르는 규칙을 소유한다
+ * @module 책임: 개찰 하루의 공고 줄과 상태를 셀 묶음을 회차 요약에서 읽는 SQL, 그리고 하루 그림이 다루는 공고를 고르는 규칙을 소유한다
  * (ADR 0134 결정 3).
  *
  * 줄, 묶음, 개찰일 목록이 공고를 고르는 규칙(`selectableRound`)을 함께 쓴다 — 따로 쓰면 달력의 수, 지역 단추의 수, 그림의 공고 수가 갈린다.
  */
 import { sql, type SQL } from "drizzle-orm";
 
+import type { RoundSummaryRelation } from "../../../../../platform/database/round-summary/round-summary-relation";
 import type { AuctionLedgerWindow } from "../../../application/auction-ledger-reader";
 import { windowPredicate } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { organizationLabelSql } from "../../../infrastructure/drizzle/organization-label-sql";
@@ -14,20 +15,15 @@ import { organizationLabelSql } from "../../../infrastructure/drizzle/organizati
 const CANCELLED_STATUS_NAME = "공고취소";
 const FAILED_STATUS_NAME = "유찰";
 
-export interface OpeningRoundsInput extends AuctionLedgerWindow {
-  readonly buildId: bigint;
-}
-
 /**
  * 창 안의 공고를 고르는 FROM·WHERE 조각이다(`summary`, `revision` 별칭). 격리와 취소를 빼는 규칙은 홈의 오늘 전국 개찰 수(`intake-openings`)와 같다.
- * 창은 시각 값으로 받아 (build, 개찰 시각) 색인 범위로 읽는다.
+ * 창은 시각 값으로 받아 build에 든 공고를 (build, 개찰 시각) 색인 범위로 읽는다.
  */
-export function openingRounds(input: OpeningRoundsInput): SQL {
+export function openingRounds(rounds: RoundSummaryRelation, input: AuctionLedgerWindow): SQL {
   return sql`
-        from mart.org_round_summary summary
+        from ${rounds.rows} summary
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
-       where summary.build_id = ${input.buildId}::bigint
-         and ${windowPredicate(sql`summary.opened_at`, input)}
+       where ${windowPredicate(sql`summary.opened_at`, input)}
          and ${selectableRound(sql`revision.source_status`)}`;
 }
 
@@ -59,12 +55,12 @@ function stateColumns(): SQL {
 }
 
 /** 시도와 상태 관측이 모두 같은 공고의 수다. 개찰 시각이 하루에 수십 개라 묶음도 수백 줄이다. */
-export function openingDayGroupsQuery(input: OpeningRoundsInput): SQL {
+export function openingDayGroupsQuery(rounds: RoundSummaryRelation, input: AuctionLedgerWindow): SQL {
   return sql`
     select day_round.sido_id, day_round.opened_at, day_round.awarded, day_round.source_failed, day_round.roster_observed, count(*)::integer as count
       from (
         select summary.region_sido_code_value_id as sido_id, ${stateColumns()}
-        ${openingRounds(input)}
+        ${openingRounds(rounds, input)}
       ) day_round
      group by day_round.sido_id, day_round.opened_at, day_round.awarded, day_round.source_failed, day_round.roster_observed`;
 }
@@ -79,7 +75,7 @@ export function openingDayGroupsQuery(input: OpeningRoundsInput): SQL {
  * - 0.1%p(100칸) 밖은 0.01%p(10칸) 단위로 내린다. 하한 위인지 아래인지는 원 금액으로 가르므로 거리가 0이어도 뒤집히지 않는다.
  * - 같은 칸의 값은 하나만 남긴다. 정렬한 앞 값과 같으면 버리는 식이라 `distinct`를 따로 돌리지 않는다.
  */
-export function openingDayRoundsQuery(input: OpeningRoundsInput & { readonly sidoCodeValueId: bigint | null }): SQL {
+export function openingDayRoundsQuery(rounds: RoundSummaryRelation, input: AuctionLedgerWindow & { readonly sidoCodeValueId: bigint | null }): SQL {
   const sidoFilter = input.sidoCodeValueId === null ? sql`` : sql`and summary.region_sido_code_value_id = ${input.sidoCodeValueId}::bigint`;
   return sql`
     with day_round as materialized (
@@ -88,7 +84,7 @@ export function openingDayRoundsQuery(input: OpeningRoundsInput & { readonly sid
              summary.day_floor_amount, summary.day_floor_bid_rate, summary.awarded_bid_rate, revision.title,
              -- 점은 낙찰이 나왔고 하한을 기초금액 대비로 옮길 수 있는 공고에만 있다.
              case when summary.winner_supplier_party_id is not null and summary.day_floor_bid_rate is not null then summary.day_floor_amount end as point_floor
-      ${openingRounds(input)}
+      ${openingRounds(rounds, input)}
          ${sidoFilter}
     ), organization_label as materialized (
       -- 한 기관이 하루에 공고를 여럿 낸다. 이름은 기관마다 한 번만 찾는다.
@@ -106,7 +102,10 @@ export function openingDayRoundsQuery(input: OpeningRoundsInput & { readonly sid
            roster.award_name
       from day_round
       left join organization_label on organization_label.organization_id = day_round.organization_id
-      left join core.award_decision award on award.auction_revision_id = day_round.auction_revision_id
+      -- 개정본마다 한 줄이라 limit이 답을 바꾸지 않는다. 그냥 join하면 수집한 공고가 쌓인 날 planner가 낙찰 결정 전체를 읽는 merge로 바꾼다.
+      left join lateral (
+        select decision.awarded_roster_ordinal from core.award_decision decision where decision.auction_revision_id = day_round.auction_revision_id limit 1
+      ) award on true
       cross join lateral (
         select count(*)::integer as bidder_count,
                count(*) filter (where bid.effective_amount is null)::integer as unobserved_amount_count,

@@ -160,7 +160,7 @@ export class ListMyResultAuctions {
       rows: rowsOf(page, pageLabels),
       days: daysOf(filtered, page),
       nextCursor: last !== undefined && start + pageIds.length < filtered.length ? last : null,
-      roundSummaryBuildId: rows.roundSummaryBuildId,
+      roundSummaryBuildId: rows.roundSummary?.buildId ?? null,
       replayBuild: valued.replayBuild,
     };
   }
@@ -178,7 +178,7 @@ export class ListMyResultAuctions {
       rows: rowsOf(page, labels),
       days: [],
       nextCursor: null,
-      roundSummaryBuildId: rows.roundSummaryBuildId,
+      roundSummaryBuildId: rows.roundSummary?.buildId ?? null,
       replayBuild: valued.replayBuild,
     };
   }

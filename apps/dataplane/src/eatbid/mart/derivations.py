@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from eatbid.mart.plausibility import (
     COMPARABLE_PLANNED_TO_BASE_MAX,
     COMPARABLE_PLANNED_TO_BASE_MIN,
+    PLAUSIBLE_BID_RATE_LIMIT,
 )
 
 KST = ZoneInfo("Asia/Seoul")
@@ -73,7 +74,9 @@ def day_floor_bid_rate(
 def awarded_bid_rate(
     *, assessment_rate: Decimal, planned_amount: Decimal, base_amount: Decimal
 ) -> Decimal | None:
-    """낙찰 사정률을 같은 투찰률 축으로 옮긴 표시값이다."""
+    """낙찰 사정률을 같은 투찰률 축으로 옮긴 표시값이다. 상한 밖의 사정률은 다른 값을 적은 관측이라 None이다(plausibility.py)."""
+    if abs(assessment_rate) >= PLAUSIBLE_BID_RATE_LIMIT:
+        return None
     return _to_bid_axis(assessment_rate, planned_amount=planned_amount, base_amount=base_amount)
 
 

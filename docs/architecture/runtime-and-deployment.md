@@ -53,6 +53,8 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 반영한 활성 build가 있으면 아무것도 하지 않고 성공한다. mutex는 `eatbid-mart-build`(스냅샷 단계는 쓰지 않는다), priority는 40이다. 발행마다
 세 mart를 다 만들던 때 poll-open 한 회차가 36~46분(그중 marts 16~29분)이 되어 하루 72회 계획 중 5~24회만 돌았다.
 시각의 근거(개찰 반영·기존 예약과의 분 충돌)는 ADR 0060 결정 4와 `history-marts.yaml` 주석이다.
+다음 예약까지 들어온 결과는 서버가 `core`에서 함께 읽으므로 홈의 결과 건수는 이 예약을 기다리지 않는다([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md)).
+예약이 밀리면 화면이 틀리는 대신 조회가 느려진다. 서버가 `core`에서 읽을 발행이 쌓이기 때문이다.
 업체 상세가 읽는 업체 회차 mart(`firm_round_entry`)는 이 묶음에 들지 않는다. CronWorkflow `eatbid-firm-marts`가 매일 21:36 KST에
 entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 만든다. 입력 고르기와 "이미 반영했으면 건너뛴다"는 같고, mutex도
 같은 `eatbid-mart-build`, priority는 학습 맞춤 값(30)보다 낮은 25다(#935, [ADR 0099](../adr/0099-firm-lookup-reads-firm-round-mart.md) 결정 3).

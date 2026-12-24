@@ -87,7 +87,7 @@ function harness(options: {
 } = {}) {
   const calls = {
     facts: [] as (readonly bigint[])[],
-    rules: [] as { buildId: bigint; ids: readonly bigint[] }[],
+    rules: [] as (readonly bigint[])[],
     replay: [] as { supplierPartyIds: readonly bigint[]; auctionAttemptIds: readonly bigint[] }[],
   };
   const businesses: RegisteredBusinessReader = {
@@ -101,8 +101,8 @@ function harness(options: {
     },
   };
   const ruleReader: NationalRuleRoundReader = {
-    find: async (_snapshot, buildId, ids) => {
-      calls.rules.push({ buildId, ids });
+    find: async (_snapshot, ids) => {
+      calls.rules.push(ids);
       return rules.filter((row) => ids.includes(row.auctionAttemptId));
     },
   };
@@ -229,7 +229,7 @@ describe("고른 사업장들의 방식별 지난 값", () => {
 
     const result = await success(await run([3n], [1n, 3n, 4n, 6n, 7n, 8n], ["national"]));
 
-    expect(calls.rules).toEqual([{ buildId: 601n, ids: [1n, 6n, 7n, 8n] }]);
+    expect(calls.rules).toEqual([[1n, 6n, 7n, 8n]]);
     expect(result.businesses[0]?.rows.map((row) => row.models[0]?.value)).toEqual([
       { state: "value", rate: pct("90.3600"), inSample: false, won: null, belowFloor: null },
       { state: "none", reason: "not-offered" },

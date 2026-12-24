@@ -995,3 +995,48 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 6. **다시 읽은 뒤 확인.** 4번의 첫 SQL에서 다시 낸 달의 `to_replay`가 0에 가까운지 보고, #496 댓글의 월별 채움률 SQL로 품목 코드도 함께 확인한다. 0이 되지
    않은 공고는 격리되었거나 발행에서 제외된 것이다(§4.10). `actual_opened_at`이 빈 공고 수로 세지 않는다. `eat-v8`로 읽었는데 원문에 값이 없는 공고도
    비어 있기 때문이다. mart는 따로 부르지 않는다. 다음 `history-marts`가 최신 해석을 따른다.
+
+### 4.17 결과가 홈에 나오기까지 걸린 시간 재기 (2026-12-24, #1344, ADR 0140)
+
+홈, 전국 현황판, 결과 장부, 개찰 하루는 결과 회차의 발행이 끝나면 다음 요청부터 그 결과를 센다. 회차 요약 build(§4.11)를 기다리지 않는다. 목표는 **결과 회차가 시작한 때부터 홈에
+나올 때까지 10분 이내, 평일 09:00~18:00 회차의 95%**다. 열어 둔 화면은 수집 표지를 30초마다 읽어 `visible.resultsThrough`가 앞으로 갔을 때 다시 읽으므로 아래 값에 30초 남짓을 더한다.
+
+- 지난 7일에 결과 회차가 시작해서 발행을 끝내기까지 걸린 시간(읽기 전용). `p95`가 10분 이내인지 본다.
+
+  ```sql
+  with finished as (
+    select r.started_at, greatest(p.activated_at, p.projection_progressed_at) - r.started_at as elapsed, p.published_count
+      from ingest.run r join ingest.publication p using (run_id)
+     where r.mode = 'poll-results' and r.status = 'published' and r.ended_at >= now() - interval '7 days'
+       and p.status = 'published' and p.published_count > 0
+  )
+  select (started_at at time zone 'Asia/Seoul')::date as day, count(*) as runs, sum(published_count) as records,
+         percentile_cont(0.5) within group (order by elapsed) as p50,
+         percentile_cont(0.95) within group (order by elapsed) as p95, max(elapsed) as slowest
+    from finished
+   where extract(isodow from started_at at time zone 'Asia/Seoul') < 6
+     and (started_at at time zone 'Asia/Seoul')::time between '09:00' and '18:00'
+   group by 1 order by 1;
+  ```
+
+- 지금 서버가 build 밖에서 함께 읽는 발행과 공고의 수. 평일 저녁 20:40 build 직전이 하루에서 가장 많다. 응답에서는 `include=collected`로 물은 홈의 `collected.publicationsAfterBuild`가
+  같은 발행 수다. `collected.resultsThrough`는 마지막 정기 결과 발행이 끝난 시각이고, build 뒤에 끝난 발행이 있으면 아래 `last_finished_at`과 같다.
+
+  ```sql
+  with active as (
+    select coalesce(fill_started_at, started_at) as read_at from mart.build where mart_name = 'org_round_summary' and status = 'active'
+  )
+  select active.read_at, count(distinct p.publication_id) as publications, count(distinct v.auction_attempt_id) as auctions,
+         max(greatest(p.activated_at, p.projection_progressed_at)) as last_finished_at
+    from active
+    join ingest.run r on r.mode in ('poll-results', 'poll-open', 'daily-reconcile') and r.status = 'published'
+     and r.ended_at >= active.read_at - interval '24 hours'
+    join ingest.publication p on p.run_id = r.run_id and p.status = 'published'
+     and greatest(p.activated_at, p.projection_progressed_at) >= active.read_at - interval '10 minutes'
+    left join ingest.publication_record m on m.publication_id = p.publication_id
+    left join core.auction_revision v on v.normalized_record_id = m.normalized_record_id
+   group by active.read_at;
+  ```
+
+- 숫자가 늦으면 `poll-results` 회차가 돌았는지(§4.4), 발행이 `projecting`에 멈췄는지, 회차 요약 build가 밀려 함께 읽을 공고가 쌓였는지 순서로 본다. build가 하루 넘게 밀리면 홈 조회가
+  느려진다. 재처리와 백필이 실은 결과는 다음 build가 반영하므로 여기서 재지 않는다.

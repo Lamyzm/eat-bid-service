@@ -24,7 +24,7 @@ import {
 import { ProcurementDependencyUnavailable } from "./failures";
 import { selectMyLedgerBusinesses } from "./my-auction-ledger";
 
-/** 활성 회차 요약 build에 든 회차 하나의 재생 재료다. 장부 줄이 쓰는 같은 열(하한율·기초금액·개찰 시각)이다. */
+/** 회차 요약(활성 build와 그 뒤 수집, ADR 0140)에 든 회차 하나의 재생 재료다. 장부 줄이 쓰는 같은 열(하한율·기초금액·개찰 시각)이다. */
 export interface ReplayAuctionFactRecord {
   readonly auctionAttemptId: bigint;
   /** 개찰 시각이다. 요약에 아직 없으면 null이고, 그 회차에는 재생 줄이 있을 수 없다. */
@@ -43,7 +43,7 @@ export interface ReplayAuctionFactsRecord {
 
 export interface ReplayAuctionFactReader {
   /**
-   * 물은 회차 가운데 활성 회차 요약 build에 있고 격리되지 않은 것만 낸다. 장부와 같은 build·같은 격리 규칙이라 같은 공고에서 같은 하한율과
+   * 물은 회차 가운데 회차 요약에 있고 격리되지 않은 것만 낸다. 장부와 같은 회차 요약·같은 격리 규칙이라 같은 공고에서 같은 하한율과
    * 기초금액을 읽는다. 사업장 소유 판정과 같은 스냅샷에서 부른다.
    */
   find(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReplayAuctionFactsRecord>;

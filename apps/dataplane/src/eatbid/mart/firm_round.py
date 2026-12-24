@@ -19,17 +19,13 @@ from eatbid.mart.plausibility import (
     COMPARABLE_PLANNED_TO_BASE_MAX,
     COMPARABLE_PLANNED_TO_BASE_MIN,
     IMPLAUSIBLE_OPENING_GAP_DAYS,
+    PLAUSIBLE_BID_RATE_LIMIT,
 )
 
 # 줄을 싣는 기간이다. 개찰 시각의 KST 날짜로 build `as_of` 날짜까지(포함) 거슬러 N달이다(참가제한지역 mart와 같은 경계 식).
 # 업체 상세의 기간 고르기가 12달·2년이라 그보다 오랜 줄은 아무도 읽지 않는다(넓히면 새 calc_version). 크기 문은 ADR 0099의
 # Consequences가 소유한다 — 사본이 5GB를 넘거나 빌드가 10분을 넘으면 12달로 줄인다.
 ROW_PERIOD_MONTHS = 24
-
-# 이 범위 밖의 사정률은 원천이 금액 자리에 다른 값을 적은 관측이다(`SAJEONG_PCT`에 정수부 12자리가 관측된다, core
-# `bid_submission.bid_rate` 주석). 기초금액 축으로 옮기면 투찰률 열(numeric(9,4))을 넘쳐 build 전체가 실패한다(EAT-365와
-# 같은 꼴). 값만 비우고 줄과 하한 위아래 판정은 원 사정률로 그대로 둔다 — 줄을 지우면 그 업체가 넣은 공고 수가 준다.
-_PLAUSIBLE_BID_RATE_LIMIT = 10000
 
 # 업체의 대표 투찰은 낙찰된 투찰이 먼저이고, 그다음 원천 순위(`rank`), 명단 순번이다. 한 업체가 한 공고에 여러 번 낸 회차는
 # 대표 하나의 값을 싣고 낸 수를 `submission_count`로 남긴다 — 여러 값을 평균하면 실제로 낸 적 없는 값이 생긴다.
@@ -97,8 +93,9 @@ select
   case when item.item_count = 1 then item.code_value_id end,
   picked.roster_size,
   picked.submission_count,
+  -- 상한 밖의 사정률은 값만 비운다. 줄과 하한 위아래 판정은 원 사정률로 그대로 둔다 — 줄을 지우면 그 업체가 넣은 공고 수가 준다.
   case
-    when in_period.comparable and abs(picked.bid_rate) < {_PLAUSIBLE_BID_RATE_LIMIT}
+    when in_period.comparable and abs(picked.bid_rate) < {PLAUSIBLE_BID_RATE_LIMIT}
     then round(picked.bid_rate * in_period.planned_amount / in_period.base_amount, 4)
   end,
   case

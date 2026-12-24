@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 기간 집계 port를 업체들의 명단 투찰에서 출발하는 활성 회차 요약 집합 SQL 하나와 행 매핑으로 구현한다(#1174).
+ * @module 책임: 결과 기간 집계 port를 업체들의 명단 투찰에서 출발하는 회차 요약 집합 SQL 하나와 행 매핑으로 구현한다(#1174).
  *
  * 회차 선택은 결과 장부(`rosterFactsQuery`)와 같다: 업체 투찰이 그 회차 요약 revision 명단에 있고, 격리되지 않았고, 개찰 시각이 창 안이며,
  * 명단을 요약 개찰 시각 등호로 붙인다. 하한 위 최저·업체 수는 같은 식(`validBidColumns`)으로 센다. 다른 점은 셋이다.
@@ -14,6 +14,7 @@ import { sql, type SQL } from "drizzle-orm";
 
 import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
 import type { LedgerResultFactRecord, ResultPeriodReader } from "../../application/result-period-reader";
+import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import {
@@ -26,7 +27,6 @@ import {
   windowPredicate,
 } from "./drizzle-auction-ledger-reader";
 import { postgresInstant } from "./drizzle-auction-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
 import { bidRateValue, bigintValue, moneyValue, observedBidRateValue } from "./postgres-row-values";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
@@ -76,7 +76,10 @@ function winnerColumns(withWinner: boolean): { readonly join: SQL; readonly colu
   };
 }
 
-export function resultFactsQuery(input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly withWinner?: boolean }): SQL {
+export function resultFactsQuery(
+  rounds: RoundSummaryRelation,
+  input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly withWinner?: boolean },
+): SQL {
   const parties = sql`${bigintArrayLiteral(input.supplierPartyIds)}::bigint[]`;
   const winner = winnerColumns(input.withWinner === true);
   return sql`
@@ -93,21 +96,14 @@ export function resultFactsQuery(input: AuctionLedgerWindow & { readonly supplie
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)}) as lowest_rate,
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)} and mine.bid_rate >= summary.floor_rate) as lowest_valid_rate
         from (select distinct auction_attempt_id, auction_revision_id, opened_at from mine) candidate
-        cross join lateral (
-          select picked.auction_attempt_id, picked.auction_revision_id, picked.opened_at, picked.floor_rate
-            from mart.org_round_summary picked
-           where picked.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-             and picked.auction_attempt_id = candidate.auction_attempt_id
-             and picked.auction_revision_id = candidate.auction_revision_id
-             and picked.opened_at = candidate.opened_at
-             -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 위 등호에서 이미 빠졌다.
-             and picked.quarantine_reason is null
-             and ${windowPredicate(sql`picked.opened_at`, input)}
-           -- PK(build, 공고)라 한 줄뿐이다. limit은 planner가 이 부분질의를 끌어올려 활성 요약 전체(운영 156만 줄)를 해시하는 것을 막는다.
-           -- 회차마다 PK 한 칸을 읽는 편이 9년 창에서도 몇 배 싸고, 업체 줄이 아니라 서로 다른 회차마다 찾아야 추정 비용이 JIT 최적화
-           -- 문턱(운영 50만) 아래에 머문다 — 넘으면 컴파일에만 0.9초가 든다(운영 측정 2026-12-20).
-           limit 1
-        ) summary
+        -- 업체 줄이 아니라 서로 다른 회차마다 찾는다. 그래야 추정 비용이 JIT 최적화 문턱(운영 50만) 아래에 머문다 — 넘으면 컴파일에만 0.9초가
+        -- 든다(운영 측정 2026-12-20).
+        cross join ${rounds.at(sql`candidate.auction_attempt_id`, (round) => sql`
+          ${round}.auction_revision_id = candidate.auction_revision_id
+          and ${round}.opened_at = candidate.opened_at
+          -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 위 등호에서 이미 빠졌다.
+          and ${round}.quarantine_reason is null
+          and ${windowPredicate(sql`${round}.opened_at`, input)}`)} summary
         join mine on mine.auction_revision_id = summary.auction_revision_id and mine.opened_at = summary.opened_at
        group by summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, mine.supplier_party_id
     )
@@ -123,9 +119,7 @@ export function resultFactsQuery(input: AuctionLedgerWindow & { readonly supplie
            own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate,
            ${winner.column}
       from own
-      join mart.org_round_summary summary
-        on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-       and summary.auction_attempt_id = own.auction_attempt_id
+      cross join ${rounds.at(sql`own.auction_attempt_id`)} summary
       join core.auction_revision revision on revision.auction_revision_id = own.auction_revision_id
       -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique).
       left join core.award_decision award on award.auction_revision_id = own.auction_revision_id
@@ -170,8 +164,9 @@ export class DrizzleResultPeriodReader implements ResultPeriodReader {
     snapshot: TransactionHandle,
     input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly withWinner?: boolean },
   ): Promise<readonly LedgerResultFactRecord[]> {
-    if (input.supplierPartyIds.length === 0) return [];
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null || input.supplierPartyIds.length === 0) return [];
     const withWinner = input.withWinner === true;
-    return (await rowsOf<ResultFactRow>(snapshot, resultFactsQuery(input))).map((row) => factOf(row, withWinner));
+    return (await rowsOf<ResultFactRow>(snapshot, resultFactsQuery(rounds, input))).map((row) => factOf(row, withWinner));
   }
 }

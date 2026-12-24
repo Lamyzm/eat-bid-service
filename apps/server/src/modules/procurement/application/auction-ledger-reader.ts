@@ -7,6 +7,7 @@
  */
 import type { BidRate, Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 
+import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
 import type { CodeReferenceRecord } from "./auction-reader";
 
@@ -82,14 +83,14 @@ export interface AuctionLedgerWindow {
 
 /**
  * 한 읽기 스냅샷에서 부른다. 회차 사실과 이용권 기간이 다른 시점을 보면 방금 해지한 계정의 값을 이용권 안으로 셀 수 있다.
- * 예외 하나: 업체 장부의 닫힌 달 사실은 모듈이 감싼 재사용(ADR 0113 결정 4)이 앞선 스냅샷에서 읽은 값일 수 있다. 키에 활성 회차
- * 요약 build가 들어가 회차 선택은 같고, 그 build에 묶이지 않은 core 칸(낙찰 결정·단독입찰 코드·명단 집계)의 정정만 최대 수명(15분)
- * 늦게 보인다. 이용권 기간과 학습 지정 이력은 늘 이 스냅샷에서 읽으므로 이용권 판정은 어긋나지 않는다.
- * 회차는 활성 회차 요약 build(최신 revision 고정)에서 고르고 격리된 회차는 읽지 않는다.
+ * 예외 하나: 업체 장부의 닫힌 달 사실은 모듈이 감싼 재사용(ADR 0113 결정 4)이 앞선 스냅샷에서 읽은 값일 수 있다. 키에 회차 요약 기준이
+ * 들어가 회차 선택은 같고, 그 기준에 묶이지 않은 core 칸(낙찰 결정·단독입찰 코드·명단 집계)의 정정만 최대 수명(15분) 늦게 보인다. 이용권
+ * 기간과 학습 지정 이력은 늘 이 스냅샷에서 읽으므로 이용권 판정은 어긋나지 않는다.
+ * 회차는 회차 요약(활성 build와 그 뒤에 수집된 공고, ADR 0140)에서 고르고 격리된 회차는 읽지 않는다.
  */
 export interface AuctionLedgerReader {
-  /** 활성 회차 요약 build다. 없으면 null이고 장부는 비어 있다. */
-  activeRoundSummaryBuildId(snapshot: TransactionHandle): Promise<bigint | null>;
+  /** 이 스냅샷의 회차 요약 기준이다. 활성 build가 없으면 null이고 장부는 비어 있다. */
+  roundSummaryBasis(snapshot: TransactionHandle): Promise<RoundSummaryBasis | null>;
   /** 이 업체가 그 회차의 요약 revision 명단에 줄을 낸 회차만이다(복기·맞춤 시장과 같은 "우리 공고" 정의). */
   findBySupplier(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly supplierPartyId: bigint;

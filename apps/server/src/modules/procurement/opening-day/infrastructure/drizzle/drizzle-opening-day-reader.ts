@@ -1,10 +1,11 @@
 /**
- * @module 책임: 개찰 하루 port를 활성 회차 요약 계보·상태 묶음·공고 줄·지역 코드의 네 문장으로 구현하고 행을 도메인 값으로 옮긴다.
+ * @module 책임: 개찰 하루 port를 회차 요약 계보·상태 묶음·공고 줄·지역 코드의 네 문장으로 구현하고 행을 도메인 값으로 옮긴다.
  *
  * 매핑은 좁히기만 한다. 금액·비율·시각이 계약 밖이면 추측해 메우지 않고 던져 503이 되게 한다(AGENTS 3).
  */
 import type { Temporal } from "@eatbid/domain";
 
+import { roundSummaryOf } from "../../../../../platform/database/round-summary/round-summary-relation";
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import type { AuctionLedgerWindow } from "../../../application/auction-ledger-reader";
 import { readCodeReferences, rowsOf } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
@@ -55,12 +56,12 @@ export class DrizzleOpeningDayReader implements OpeningDayReader {
     snapshot: TransactionHandle,
     input: AuctionLedgerWindow & { readonly sidoCodeValueId: bigint | null },
   ): Promise<OpeningDayFactsRecord> {
-    // build를 한 번 정해 계보와 줄이 같은 build를 말하게 한다.
+    // 한 스냅샷이라 계보와 줄이 같은 build를 말한다.
     const lineage = await readActiveMartBuildLineage(transactionDatabase(snapshot) as AuctionReadDatabase, ORG_ROUND_SUMMARY);
-    if (lineage === null) return { lineage, groups: [], rounds: [], regions: [] };
-    const day = { openedFrom: input.openedFrom, openedBefore: input.openedBefore, buildId: lineage.buildId };
-    const groups = (await rowsOf<GroupRow>(snapshot, openingDayGroupsQuery(day))).map(groupOf);
-    const rounds = (await rowsOf<RoundRow>(snapshot, openingDayRoundsQuery({ ...day, sidoCodeValueId: input.sidoCodeValueId }))).map(roundOf);
+    const summary = await roundSummaryOf(snapshot);
+    if (summary === null) return { lineage, groups: [], rounds: [], regions: [] };
+    const groups = (await rowsOf<GroupRow>(snapshot, openingDayGroupsQuery(summary, input))).map(groupOf);
+    const rounds = (await rowsOf<RoundRow>(snapshot, openingDayRoundsQuery(summary, input))).map(roundOf);
     const regionIds = [...groups.map((group) => group.sidoCodeValueId), ...rounds.map((round) => round.sigunguCodeValueId)];
     return { lineage, groups, rounds, regions: await referencesOf(regionIds, (ids) => readCodeReferences(snapshot, ids)) };
   }

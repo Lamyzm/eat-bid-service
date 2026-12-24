@@ -18,6 +18,14 @@ export interface AuctionReadDatabase {
   execute(query: SQL): Promise<unknown>;
 }
 
+/** 여러 문장을 한 스냅샷에서 읽는 adapter가 받는 연결이다. 문장 사이에 활성 build가 바뀌면 다른 build의 줄에 앞 build의 계보가 붙는다. */
+export interface AuctionSnapshotDatabase extends AuctionReadDatabase {
+  transaction<T>(
+    work: (transaction: AuctionReadDatabase) => Promise<T>,
+    config: { readonly isolationLevel: "repeatable read"; readonly accessMode: "read only" },
+  ): Promise<T>;
+}
+
 type CodeReferenceColumns<Prefix extends string> =
   & Record<`${Prefix}_code_value_id`, string | bigint | null>
   & Record<`${Prefix}_code` | `${Prefix}_scheme` | `${Prefix}_label`, string | null>;

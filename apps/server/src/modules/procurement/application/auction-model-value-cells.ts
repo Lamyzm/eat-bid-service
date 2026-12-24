@@ -68,10 +68,10 @@ export interface NationalRuleRoundRecord {
 
 export interface NationalRuleRoundReader {
   /**
-   * 물은 회차 가운데 그 회차 요약 build에 있고 격리되지 않았으며 개찰한 것만 낸다. 회차 사실과 같은 build를 받아 같은 개정본의 명단을 센다.
-   * 사업장 소유 판정과 같은 스냅샷에서 부른다.
+   * 물은 회차 가운데 회차 요약에 있고 격리되지 않았으며 개찰한 것만 낸다. 사업장 소유 판정·회차 사실과 같은 스냅샷에서 불러 같은 개정본의
+   * 명단을 센다.
    */
-  find(snapshot: TransactionHandle, roundSummaryBuildId: bigint, auctionAttemptIds: readonly bigint[]): Promise<readonly NationalRuleRoundRecord[]>;
+  find(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<readonly NationalRuleRoundRecord[]>;
 }
 
 /** 개찰한 회차의 사실이다. 개찰 전 회차는 지난 값이 없다 — 이번 공고 값은 값 칸(`include=value-models`)이 낸다. */
