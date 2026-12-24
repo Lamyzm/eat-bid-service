@@ -75,8 +75,11 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
 @media print, (forced-colors: active) { .big.locked { visibility: hidden; } }
 .when { font-size: 13px; line-height: 20px; color: var(--eb-ink-3); }
 
+/* 넣기 결과의 자리: 누르기 전에도 비워 두어 결과가 떠도 단추와 확인표가 밀리지 않는다. 좁으면 두 줄(20 + 4 + 20)까지 담는다. */
+.note { min-height: 44px; margin-top: 12px; }
+@container (min-width: 420px) { .note { min-height: 20px; } }
 /* 넣은 뒤: eaT 칸을 다시 읽은 한 줄. 줄 앞 모양은 `넣음`(빈 원 + 화살촉, 회색)이다 — 파랑 체크는 사이트에서 `낙찰` 전용이다. */
-.cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: var(--row); margin-top: 8px; font-size: 13px; color: var(--eb-ink-2); }
+.cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 20px; color: var(--eb-ink-2); }
 .cmp b { font-weight: 600; color: var(--eb-ink-1); }
 .cmp .tag { font-weight: 600; }
 .cmp .amt { display: inline-flex; gap: 8px; white-space: nowrap; }
@@ -105,6 +108,8 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
 }
 .btn.pri { background: var(--eb-brand); color: var(--eb-on-brand); }
 .btn.grow { flex: 1; }
+/* 가장 긴 결과 글(`복사 실패`)이 글꼴이 달라도 들어가는 고정 폭이다. 글이 바뀌어도 옆 넣기 단추가 밀리지 않는다. */
+.btn.copy { width: 88px; padding: 0 4px; }
 .acts.col .btn, .btn.full { width: 100%; }
 /* 세로로 쌓으면 grow의 flex-basis 0이 높이를 먹는다. 쌓인 단추는 늘 48로 둔다. */
 .acts.col .btn { flex: none; }

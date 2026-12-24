@@ -1,0 +1,1 @@
+ALTER TABLE "core"."auction_revision" ADD COLUMN "actual_opened_at" timestamp with time zone;

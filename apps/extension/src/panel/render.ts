@@ -7,6 +7,7 @@ import { CUSTOMER_STATES, customerStateCopy, type HelpAnchor } from '@eatbid/sta
 
 import type { FillOrder, PanelBody, PanelView, UpdateProgress } from '../judge/panel-view';
 import { button, element, outIcon, type Children } from './dom';
+import { giveFocusBack, rememberFocus } from './focus';
 import { modelsCard } from './models-card';
 import { goLink, noticeCard } from './notice-card';
 import { toParticle } from './particle';
@@ -82,12 +83,12 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
       return stateCard(document, customerStateCopy('eatbid.sign-in'), {
         ...base,
         firmName: null,
-        buttons: [button(document, [actionLabel('eatbid.sign-in')], act.signIn, 'pri grow')],
+        buttons: [button(document, [actionLabel('eatbid.sign-in')], act.signIn, 'pri grow', 'panel-sign-in')],
       });
     case 'eatbid-setup':
       return stateCard(document, customerStateCopy('eatbid.setup'), {
         ...base,
-        buttons: [button(document, [actionLabel('eatbid.setup'), outIcon(document)], act.openSetup, 'pri grow')],
+        buttons: [button(document, [actionLabel('eatbid.setup'), outIcon(document)], act.openSetup, 'pri grow', 'panel-setup')],
       });
     case 'eat-open-detail':
       return openDetailCard(document, view, act);
@@ -101,6 +102,7 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
           [actionLabel('business.unregistered'), outIcon(document)],
           () => act.register(state.businessNumber),
           'pri grow',
+          'panel-register',
         )],
       });
     case 'no-value': {
@@ -116,7 +118,7 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
     case 'forbidden':
       return stateCard(document, customerStateCopy('eatbid.forbidden'), {
         ...base,
-        buttons: [button(document, [actionLabel('eatbid.forbidden'), outIcon(document)], act.signOutOnSite, 'grow')],
+        buttons: [button(document, [actionLabel('eatbid.forbidden'), outIcon(document)], act.signOutOnSite, 'grow', 'panel-switch-account')],
       });
     case 'unavailable': {
       const failed = customerStateCopy('block.read-failed', { subject: '값' });
@@ -125,7 +127,7 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
       return stateCard(document, { ...failed, detail: reference }, {
         ...base,
         alert: true,
-        buttons: [button(document, [CUSTOMER_STATES['block.read-failed'].actions[0]?.label ?? ''], act.retry, 'pri grow')],
+        buttons: [button(document, [CUSTOMER_STATES['block.read-failed'].actions[0]?.label ?? ''], act.retry, 'pri grow', 'panel-retry')],
       });
     }
   }
@@ -146,7 +148,7 @@ function siteLink(document: Document, view: PanelView, act: PanelActions): HTMLE
 function foot(document: Document, view: PanelView, act: PanelActions): HTMLElement | null {
   if (!view.eatbidSignedIn) return null;
   // 이 계정으로 값을 볼 수 없으면 표지가 같은 로그아웃을 단추로 들고 있다. 같은 말을 두 번 두지 않는다.
-  const signOut = view.body.kind === 'forbidden' ? null : element(document, 'button', { className: 'lnk' }, ['사이트에서 로그아웃']);
+  const signOut = view.body.kind === 'forbidden' ? null : element(document, 'button', { className: 'lnk', testId: 'panel-sign-out' }, ['사이트에서 로그아웃']);
   if (signOut !== null) {
     signOut.type = 'button';
     signOut.addEventListener('click', act.signOutOnSite);
@@ -162,24 +164,18 @@ export function renderPanel(root: Element, view: PanelView, act: PanelActions): 
   // 사실이 바뀔 때마다 통째로 다시 그린다. 사장님이 펼쳐 둔 모델 목록은 펼친 채로 남긴다 — 사업장이 바뀌는 사이 목록 없는 상태(불러오는
   // 중)를 지나도 잃지 않게 판이 아니라 뿌리에 적어 둔다.
   const rootElement = root as HTMLElement;
-  // 통째로 다시 그리면 초점이 사라진다. 여는 줄에 초점이 있었으면 새 여는 줄로 돌려준다. 기억은 여는 줄의 focus·blur가 적고, 다시
-  // 그리는 동안 떼어 내며 생긴 blur는 무시한다 — 사장님이 다른 곳을 눌러 생긴 blur만 기억을 지운다.
   const remember = (open: boolean) => { rootElement.dataset.modelsOpen = String(open); };
-  const focusMemory = (focused: boolean) => {
-    if (rootElement.dataset.rendering !== 'true') rootElement.dataset.modelsFocus = String(focused);
-  };
   const parts: Children = [
     topCard(document, view, view.body, act),
     view.notice === null ? null : noticeCard(document, view.notice),
     view.body.kind === 'value' && view.body.models !== null
-      ? modelsCard(document, view.body.models, rootElement.dataset.modelsOpen === 'true', remember, focusMemory)
+      ? modelsCard(document, view.body.models, rootElement.dataset.modelsOpen === 'true', remember)
       : null,
     siteLink(document, view, act),
   ];
   const main = element(document, 'main', { testId: 'panel-body' }, parts);
   main.dataset.state = view.body.kind;
-  rootElement.dataset.rendering = 'true';
+  rememberFocus(root);
   root.replaceChildren(...[main, foot(document, view, act)].filter((node): node is HTMLElement => node !== null));
-  delete rootElement.dataset.rendering;
-  if (rootElement.dataset.modelsFocus === 'true') root.querySelector<HTMLElement>('[data-testid="panel-models-summary"]')?.focus();
+  giveFocusBack(root);
 }

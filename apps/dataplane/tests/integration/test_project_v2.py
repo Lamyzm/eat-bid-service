@@ -28,6 +28,9 @@ from .test_normalize_validate import (
 )
 from .test_project import ACTIVATED_AT
 
+PURCHASE_LINE_FIXTURE = (
+    Path(__file__).parents[1] / "fixtures" / "eat" / "bid-detail-purchase-line.xml"
+)
 ROSTER_FIXTURE = (
     Path(__file__).parents[1] / "fixtures" / "eat" / "bid-detail-roster.xml"
 )
@@ -602,3 +605,43 @@ def test_eat_v7_발행은_원천_등록_시각을_개정본의_게시_시각으�
         )
         (posted_at,) = cursor.fetchone()
     assert posted_at == datetime(2026, 12, 10, 9, 30, 15, tzinfo=UTC)
+
+
+def test_eat_v8_발행은_실제_개찰_시각을_따로_남기고_예정_시각을_덮지_않는다(
+    pipeline_services: PipelineServices,
+) -> None:
+    """`opened_at`은 이름과 달리 예정 시각이라 실제 시각을 새 열에 둔다(#1311). 개정본 대조 열에 들어가므로 같은 발행을
+    다시 투영해도 충돌 없이 그대로여야 하고, 이 칸을 읽지 않던 해석의 개정본은 null로 남아야 한다."""
+    body = PURCHASE_LINE_FIXTURE.read_bytes()
+    observed: dict[str, tuple[datetime | None, datetime | None]] = {}
+    for parser_version in ("eat-v7", "eat-v8"):
+        publication_id, external_bid_id = publish_v2_observation(
+            pipeline_services, body, parser_version=parser_version
+        )
+        for _ in range(2):
+            project_publication(
+                publication_id=publication_id,
+                projector_version=BUILD_SHA,
+                activated_at=ACTIVATED_AT,
+                repository=pipeline_services.projection_repository,
+            )
+        with pipeline_services.connection.cursor() as cursor:
+            cursor.execute(
+                """
+                select revision.opened_at, revision.actual_opened_at
+                  from core.auction_revision as revision
+                  join core.auction_attempt as attempt using (auction_attempt_id)
+                 where attempt.external_bid_id = %s
+                """,
+                (external_bid_id,),
+            )
+            row = cursor.fetchone()
+            assert row is not None
+            observed[parser_version] = (row[0], row[1])
+        pipeline_services.connection.commit()
+
+    scheduled = datetime(2024, 3, 6, 1, 30, tzinfo=UTC)
+    assert observed == {
+        "eat-v7": (scheduled, None),
+        "eat-v8": (scheduled, datetime(2024, 3, 6, 1, 45, 12, tzinfo=UTC)),
+    }

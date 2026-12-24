@@ -6,6 +6,7 @@ import { normalizedAuctionLineageSchema } from "./resources/attempt-link";
 import { normalizedAuctionTermsSchema } from "./resources/auction-terms";
 import { normalizedAwardDecisionSchema } from "./resources/award-decision";
 import { normalizedBidRosterSchema } from "./resources/bid-roster";
+import { normalizedItemWordingSchema } from "./resources/item-wording";
 import { normalizedLocationV2Schema } from "./resources/location";
 import { normalizedReservePriceDrawSchema } from "./resources/reserve-price-draw";
 import { normalizedAuctionScheduleV2Schema } from "./resources/schedule";
@@ -29,6 +30,8 @@ export const normalizedAuctionV2Schema = normalizedAuctionV1Schema.omit({ contra
   award: normalizedAwardDecisionSchema.nullable(),
   reservePriceDraw: normalizedReservePriceDrawSchema,
   lineage: normalizedAuctionLineageSchema,
+  // 품목 칸 밖의 품목 글자다(eat-v8부터). 키가 없는 봉인된 v2 payload는 바이트 그대로 남는다(ADR 0038·0135).
+  itemWording: normalizedItemWordingSchema.optional(),
 }).meta({
   id: "EatbidIngestionAuctionV2",
   description: "Versioned normalized eaT auction interchange contract including roster, draw and lineage blocks.",

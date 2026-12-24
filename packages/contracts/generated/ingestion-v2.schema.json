@@ -63,6 +63,9 @@
         "identity": {
           "$ref": "#/$defs/NormalizedAuctionIdentity"
         },
+        "itemWording": {
+          "$ref": "#/$defs/NormalizedItemWording"
+        },
         "lineage": {
           "$ref": "#/$defs/NormalizedAuctionLineage"
         },
@@ -328,8 +331,18 @@
     },
     "NormalizedAuctionScheduleV2": {
       "additionalProperties": false,
-      "description": "Nullable canonical UTC lifecycle instants plus, when the parser version observes it, the source registration instant of the announcement.",
+      "description": "Nullable canonical UTC lifecycle instants plus, when the parser version observes them, the source registration instant of the announcement and the instant the source says the opening actually took place.",
       "properties": {
+        "actualOpenedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstantText"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "announcedAt": {
           "anyOf": [
             {
@@ -660,6 +673,35 @@
       "required": [
         "sourceCategoryLabel",
         "categorySource"
+      ],
+      "type": "object"
+    },
+    "NormalizedItemWording": {
+      "additionalProperties": false,
+      "description": "Distinct source texts, in source order, that name the purchased items outside the item field: purchase lines and group-purchase school rows. No item is inferred here.",
+      "properties": {
+        "groupPurchaseItemLabels": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 512,
+          "type": "array"
+        },
+        "purchaseLineLabels": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 512,
+          "type": "array"
+        }
+      },
+      "required": [
+        "purchaseLineLabels",
+        "groupPurchaseItemLabels"
       ],
       "type": "object"
     },

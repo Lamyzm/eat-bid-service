@@ -127,6 +127,30 @@ describe("eaT 정규화 공고 V2 수집 계약", () => {
     expect("eligibilityAreas" in parsed.location).toBe(false);
   });
 
+  test("실제 개찰 시각은 없거나 null이거나 instant이고 예정 시각을 바꾸지 않는다", () => {
+    const withActual = (actualOpenedAt: unknown) => normalizedAuctionV2Schema.safeParse({
+      ...v2Fixture,
+      schedule: { ...v2Fixture.schedule, actualOpenedAt },
+    });
+
+    expect("actualOpenedAt" in normalizedAuctionV2Schema.parse(v2Fixture).schedule).toBe(false);
+    expect(withActual(null).success).toBe(true);
+    const parsed = withActual("2025-11-20T02:41:08Z");
+    expect(parsed.success && parsed.data.schedule.openedAt).toBe(v2Fixture.schedule.openedAt);
+    expect(withActual("20251120114108000").success).toBe(false);
+  });
+
+  test("품목 글자 블록은 없거나 두 목록을 모두 갖고, 빈 글자와 한쪽만 있는 블록은 거부한다", () => {
+    const withWording = (itemWording: unknown) => normalizedAuctionV2Schema.safeParse({ ...v2Fixture, itemWording }).success;
+
+    expect("itemWording" in normalizedAuctionV2Schema.parse(v2Fixture)).toBe(false);
+    expect(withWording({ purchaseLineLabels: ["농,공산품"], groupPurchaseItemLabels: [] })).toBe(true);
+    expect(withWording({ purchaseLineLabels: [], groupPurchaseItemLabels: [] })).toBe(true);
+    expect(withWording(null)).toBe(false);
+    expect(withWording({ purchaseLineLabels: ["농산물"] })).toBe(false);
+    expect(withWording({ purchaseLineLabels: [""], groupPurchaseItemLabels: [] })).toBe(false);
+  });
+
   test("참가제한지역 라벨은 SourceCodedValue 모양만 받고 문자열·null 배열은 거부한다", () => {
     const withAreas = (eligibilityAreas: unknown) => ({
       ...v2Fixture,
