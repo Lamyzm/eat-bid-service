@@ -97,8 +97,9 @@ export const MAX_FACET_CLOSING_DAYS = 62;
  *   코드가 없는 접두사는 시도 칸에 나오지 않는다.
  * - `eligibilityAreas[].countWithSido`: `include=area-with-sido`를 함께 보냈을 때만 싣는다(#1334). 그 지역 코드나 **같은 시도의 `전체` 코드**에
  *   열린 서로 다른 공고 수다. 화면은 시군구를 고를 때 그 시도의 `전체`를 함께 켜므로(ADR 0048 결정 2) 누른 뒤의 목록 수가 이 수다 —
- *   `eligibilityArea=그 코드,전체 코드`와 `eligibilityUnknown=exclude`를 보낸 목록과 같다. `전체` 코드 자신과 `전체` 코드가 없는 시도의 지역은 `count`와
- *   같다. 그 지역 **하나만** 골랐을 때의 수라 지역 둘의 수를 더하면 안 된다(여럿이면 `facetAreas`). 그 코드로 열린 공고가 없는 지역은 칸 자체가 없다.
+ *   `eligibilityArea`를 두 번 적어 두 코드를 보내고 `eligibilityUnknown=exclude`를 더한 목록과 같다. `전체` 코드 자신과 `전체` 코드가 없는 시도의
+ *   지역은 `count`와 같다. 그 지역 **하나만** 골랐을 때의 수라 지역 둘의 수를 더하면 안 된다(여럿이면 `facetAreas`).
+ *   그 코드로 열린 공고가 없는 지역은 칸 자체가 없다. 이때 누른 뒤의 수는 0이 아니라 그 시도 `전체` 칸의 `count`이고, 그 칸도 없으면 0이다.
  * - `areaSetCount`: `facetAreas` 코드들 가운데 어느 것에든 열린 서로 다른 공고 수다(그 코드들을 한꺼번에 켠 목록의 수, 미관측 규칙은 위와 같다).
  *   `facetAreas`를 보내지 않았으면 null이다.
  * - `items`: 품목 거름을 뺀 원자별 수(여덟 자리, 한 공고가 원자 여럿에 셈), `itemUnobserved`는 원자가 없는 공고 수다.

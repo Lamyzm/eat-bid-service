@@ -8,7 +8,7 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { maxRegisteredBusinesses } from "./business.resource";
 
-/** 싣는 공고 수의 상한이다. 하루에 넣는 공고 수보다 훨씬 많고, 넘으면 최근에 확인한 것부터 이만큼 싣고 `truncated`가 참이다. */
+/** 싣는 공고 수의 상한이다. 사업장을 많이 고르면 개찰 전 공고가 이보다 많을 수 있다. 넘으면 최근에 확인한 것부터 이만큼 싣고 `truncated`가 참이다. */
 export const maxEnteredAuctions = 1_000;
 
 /**
@@ -16,8 +16,8 @@ export const maxEnteredAuctions = 1_000;
  * 못한 공고도 싣는다. 공고 목록의 행에 붙이는 표시이지 건수가 아니다 — 취소된 공고를 따로 빼지 않는다.
  *
  * - **목록에 없는 공고는 `모름`이지 `넣지 않음`이 아니다**(AGENTS 3). 넣은 사실은 사용자의 확장이 eaT 공고 상세를 읽을 때만 남으므로, 확장 없이 넣었거나
- *   넣은 뒤 그 공고를 다시 열지 않았으면 여기 없다. 마지막으로 확인한 지 45일이 지난 공고도 없다. 확장이 한 번도 읽지 않은 사업장은
- *   `getMyReadiness`가 말한다.
+ *   넣은 뒤 그 공고를 다시 열지 않았으면 여기 없다. 마지막으로 확인한 지 45일이 지난 공고와, `truncated`가 참일 때 상한에 걸려 빠진 공고도 없다. 확장이
+ *   한 번도 읽지 않은 사업장은 `getMyReadiness`가 말한다.
  * - `businessIds`는 넣은 것을 확인한 사업장이고 등록 순서다. 고른 사업장 가운데 여기 없는 곳도 `모름`이다.
  * - `observedAt`은 그 공고에서 넣은 금액을 마지막으로 확인한 시각이다. 투찰한 시각이 아니다. 그 뒤에 금액 칸이 빈 것을 읽었어도 공고는 남는다 —
  *   홈·결과 장부처럼 금액을 한 번이라도 확인했으면 넣은 것으로 본다.
