@@ -151,14 +151,17 @@ def test_스냅샷은_품목_칸이_빈_공고만_읽고_eaT_품목_다리표를
 def test_읽어_낸_품목이_하나도_없어도_글을_읽은_build임을_남긴다(
     pipeline_services: PipelineServices,
 ) -> None:
-    _seed_notice(pipeline_services, title="가온중학교 꿀단지 구매")
+    # 회차 요약은 DB의 모든 회차를 담아 다른 시험의 공고가 섞인다. 스냅샷은 자기 release의 목록만 담으므로 0건인 build를 만들 수 있다.
+    unread = _seed_notice(pipeline_services, title="가온중학교 꿀단지 구매")
+    source_release_id = create_source_release(pipeline_services)
+    _seed_list_observation(pipeline_services, source_release_id, bid_id=unread)
     build_id, _ = build_mart(
         pipeline_services,
-        mart_plan(create_source_release(pipeline_services)),
-        fill_org_round_summary,
+        _plan(pipeline_services, source_release_id),
+        open_auction_snapshot_filler(pipeline_services.store),
     )
 
-    assert _summary_readings(pipeline_services, build_id) == {}
+    assert _snapshot_readings(pipeline_services, build_id) == {}
     assert _words_version(pipeline_services, build_id) == ITEM_WORDS_VERSION
 
 
