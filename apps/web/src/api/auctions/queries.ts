@@ -6,7 +6,11 @@ import type { ContractRequest } from '../_transport/request-contract';
 import { getAuctionWith } from './get-auction';
 import { getAuctionRosterWith } from './get-auction-roster';
 import { listAuctionRostersWith } from './list-auction-rosters';
-import { listOpenAuctionsWith, type OpenAuctionListInput } from './list-open-auctions';
+import {
+  listOpenAuctionsWith,
+  openAuctionListQuery,
+  type OpenAuctionListInput
+} from './list-open-auctions';
 
 export const auctionQueryKeys = {
   all: () => ['auctions'] as const,
@@ -48,15 +52,7 @@ export function createAuctionQueries(request: ContractRequest) {
       });
     },
     open(input: OpenAuctionListInput) {
-      const query = auctionV1Operations.listOpen.querySchema.parse({
-        sido: input.sido,
-        items: input.items,
-        closesWithinHours: input.closesWithinHours,
-        baseAmountMin: input.baseAmountMin,
-        baseAmountMax: input.baseAmountMax,
-        cursor: input.cursor,
-        limit: input.limit
-      });
+      const query = openAuctionListQuery(input);
       return queryOptions({
         queryKey: auctionQueryKeys.openList(query),
         queryFn: ({ signal }) => listOpenAuctionsWith(request, { ...query, signal })

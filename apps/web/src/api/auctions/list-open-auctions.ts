@@ -39,11 +39,9 @@ export type OpenAuctionListInput = {
   readonly include?: readonly 'opens-at'[];
 };
 
-export async function listOpenAuctionsWith(
-  request: ContractRequest,
-  input: OpenAuctionListInput & { readonly signal?: AbortSignal }
-): Promise<OpenAuctionListV1Response> {
-  const query = auctionV1Operations.listOpen.querySchema.parse({
+/** 보낼 조건을 계약의 꼴로 고정한다. 요청과 query key가 같은 조건을 말하게 둘이 함께 쓴다. */
+export function openAuctionListQuery(input: OpenAuctionListInput) {
+  return auctionV1Operations.listOpen.querySchema.parse({
     sido: input.sido,
     sigungu: input.sigungu,
     regionUnknown: input.regionUnknown,
@@ -67,6 +65,13 @@ export async function listOpenAuctionsWith(
     qMatch: input.qMatch,
     include: input.include
   });
+}
+
+export async function listOpenAuctionsWith(
+  request: ContractRequest,
+  input: OpenAuctionListInput & { readonly signal?: AbortSignal }
+): Promise<OpenAuctionListV1Response> {
+  const query = openAuctionListQuery(input);
   try {
     return await request({
       operation: auctionV1Operations.listOpen,

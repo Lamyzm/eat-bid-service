@@ -21,6 +21,18 @@ export const SINGLE_ID = '9306';
 /** 같은 날 이 학교의 다른 공고다. */
 export const SAME_DAY_ID = '9307';
 
+/** 학교, 지역, 명단 자료를 모두 못 읽는 공고와 그 학교다. */
+export const BROKEN_ID = '9308';
+export const BROKEN_ORGANIZATION_ID = '44';
+/** 학교와 지역 자료가 늦게 오는 공고와 그 학교다. */
+export const LATE_ID = '9309';
+export const LATE_ORGANIZATION_ID = '45';
+
+export function organizationOf(auctionId: string): string {
+  if (auctionId === BROKEN_ID) return BROKEN_ORGANIZATION_ID;
+  return auctionId === LATE_ID ? LATE_ORGANIZATION_ID : BOARD_ORGANIZATION_ID;
+}
+
 export interface Bid {
   readonly party: string;
   readonly rate: number;

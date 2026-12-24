@@ -17,17 +17,24 @@ import {
 } from '@eatbid/contracts/api/v1/organizations';
 
 import { businessesFor } from '../my-businesses-fixture';
+import { hasPass, isLinked, readinessResponse } from './account-scene';
+import { nearResponse } from './near-responses';
 import { SIDO, SIGUNGU, regionResponse } from './region-responses';
 import {
   BEFORE_ID,
   BOARD_ORGANIZATION_ID,
+  BROKEN_ID,
+  BROKEN_ORGANIZATION_ID,
   BOARD_SCHOOL,
   FAILED_ID,
+  LATE_ID,
+  LATE_ORGANIZATION_ID,
   WAITING_ID,
   firmName,
   kstAt,
   minutesFromNow,
   modelRate,
+  organizationOf,
   replayRank,
   schoolRounds,
   winnerOf,
@@ -75,6 +82,7 @@ function roundOf(auctionId: string): Round | undefined {
     return { ...sample, id: WAITING_ID, openedAt: minutesFromNow(-8), bids: sample.bids };
   if (auctionId === FAILED_ID)
     return { ...sample, id: FAILED_ID, openedAt: kstAt(-1, 11, 30), bids: sample.bids.slice(-3) };
+  if (auctionId === BROKEN_ID || auctionId === LATE_ID) return { ...sample, id: auctionId };
   return rounds.find((round) => round.id === auctionId);
 }
 
@@ -88,7 +96,7 @@ function auctionResponse(round: Round, withRebid: boolean) {
       title: `${BOARD_SCHOOL} 12월 급식 ${round.items.join('·')} 구매`,
       status: '진행중'
     },
-    organization: { organizationId: BOARD_ORGANIZATION_ID, name: BOARD_SCHOOL, type: 'school' },
+    organization: { organizationId: organizationOf(round.id), name: BOARD_SCHOOL, type: 'school' },
     schedule: { announcedAt: kstAt(-9), deadlineAt: round.openedAt, openedAt: round.openedAt },
     pricing: {
       baseAmount: won(round.base),
@@ -128,7 +136,7 @@ function beforeOpening(request: Request, round: Round) {
     calculationVersion: 'before-v1',
     rows: businessesFor(request).businesses.map(({ businessId, supplier }) => {
       const party = supplier.kind === 'linked' ? supplier.supplierPartyId : '';
-      const bid = round.bids.find((line) => line.party === party);
+      const bid = isLinked(request) ? round.bids.find((line) => line.party === party) : undefined;
       const own = modelRate(round, party, 'k2');
       const value = own ?? modelRate(round, party, 'national');
       const position = value === null ? null : at(round, value);
@@ -138,13 +146,16 @@ function beforeOpening(request: Request, round: Round) {
         eatbid:
           position === null
             ? { state: 'floor-rate-excluded' as const }
-            : {
-                state: 'value' as const,
-                modelId: own === null ? ('national' as const) : ('k2' as const),
-                position: { amount: position.amount, baseRelativeRate: position.rate },
-                nationalReason: own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
-                basis: 'live' as const
-              }
+            : !hasPass(request)
+              ? { state: 'no-pass' as const }
+              : {
+                  state: 'value' as const,
+                  modelId: own === null ? ('national' as const) : ('k2' as const),
+                  position: { amount: position.amount, baseRelativeRate: position.rate },
+                  nationalReason:
+                    own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
+                  basis: 'live' as const
+                }
       };
     })
   };
@@ -393,9 +404,38 @@ function modelValuesResponse(request: Request, url: URL) {
   });
 }
 
-export function auctionBoardResponse(request: Request): Response | undefined {
+const LATE_MILLISECONDS = 6_000;
+
+function unavailable(): Response {
+  return Response.json(
+    {
+      type: 'https://eatbid.dev/problems/dependency-unavailable',
+      title: '의존성을 사용할 수 없음',
+      status: 503,
+      code: 'DEPENDENCY_UNAVAILABLE',
+      requestId: 'fixture-request-503'
+    },
+    { status: 503 }
+  );
+}
+
+/** 학교 하나를 묻는 조회의 기관 번호다. */
+function askedOrganization(url: URL): string | null {
+  return (
+    /^\/api\/v1\/organizations\/(\d+)\/(?:rounds|bidders)$/.exec(url.pathname)?.[1] ??
+    url.searchParams.get('organizationId')
+  );
+}
+
+function schoolResponse(url: URL): Response | undefined {
+  if (url.pathname.endsWith('/rounds')) return Response.json(roundsResponse(url));
+  if (url.pathname.endsWith('/bidders')) return Response.json(biddersResponse(url));
+  return regionResponse(url);
+}
+
+export function auctionBoardResponse(request: Request): Response | Promise<Response> | undefined {
   const url = new URL(request.url);
-  const { pathname } = url;
+  const { pathname, searchParams } = url;
   if (pathname === BOARD_ROSTER_ARRIVE_PATH || pathname === BOARD_RESET_PATH) {
     arrived = pathname === BOARD_ROSTER_ARRIVE_PATH;
     return new Response(null, { status: 204 });
@@ -404,23 +444,32 @@ export function auctionBoardResponse(request: Request): Response | undefined {
   if (auction !== null) {
     const round = roundOf(auction[1]!);
     if (round === undefined) return undefined;
-    return Response.json(auctionResponse(round, url.searchParams.get('include') === 'rebid'));
+    return Response.json(auctionResponse(round, searchParams.get('include') === 'rebid'));
   }
   const outcome = /^\/api\/v1\/me\/auctions\/(93\d\d)\/outcome$/.exec(pathname);
   if (outcome !== null) {
     const round = roundOf(outcome[1]!);
     return round === undefined ? undefined : Response.json(outcomeResponse(request, round));
   }
-  switch (pathname) {
-    case `/api/v1/organizations/${BOARD_ORGANIZATION_ID}/rounds`:
-      return Response.json(roundsResponse(url));
-    case `/api/v1/organizations/${BOARD_ORGANIZATION_ID}/bidders`:
-      return Response.json(biddersResponse(url));
-    case '/api/v1/auction-rosters':
-      return Response.json(rostersResponse(url));
-    case '/api/v1/me/auction-model-values':
-      return Response.json(modelValuesResponse(request, url));
+  if (pathname === '/api/v1/auction-rosters')
+    return searchParams.getAll('ids').includes(BROKEN_ID)
+      ? unavailable()
+      : Response.json(rostersResponse(url));
+  if (pathname === '/api/v1/me/auction-model-values')
+    return searchParams.getAll('auctionId').includes(BROKEN_ID)
+      ? unavailable()
+      : Response.json(modelValuesResponse(request, url));
+  if (pathname === '/api/v1/me/readiness') return readinessResponse(request);
+  switch (askedOrganization(url)) {
+    case BOARD_ORGANIZATION_ID:
+      return schoolResponse(url);
+    case BROKEN_ORGANIZATION_ID:
+      return unavailable();
+    case LATE_ORGANIZATION_ID: {
+      const found = schoolResponse(url);
+      return found === undefined ? undefined : Bun.sleep(LATE_MILLISECONDS).then(() => found);
+    }
+    default:
+      return nearResponse(request, url);
   }
-  if (url.searchParams.get('organizationId') !== BOARD_ORGANIZATION_ID) return undefined;
-  return regionResponse(url);
 }
