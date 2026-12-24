@@ -13,7 +13,7 @@ import {
 const MINUTE = 60_000;
 const NOTICES = 894;
 const RESULTS = 340;
-/** `live`가 더할 수 있는 결과다. 한 번에 셋씩 붙는다. */
+/** 뒤늦게 들어올 수 있는 결과다. 한 번에 셋씩 들어온다. */
 const ARRIVALS = 300;
 
 const FRONT = ['새봄', '가온', '누리', '다솜', '라온', '마루', '바른', '한울', '사랑채', '아라'];
@@ -226,7 +226,7 @@ export const RESULT_SOURCE = resultSource(1244, RESULTS, 870_000, RESULT_REGIONS
   )
   .toSorted(latestFirst);
 
-/** `live`에서 뒤늦게 붙는 결과다. 셋씩 함께 들어오고 받은 시각이 모두 지금 줄보다 늦다. */
+/** 뒤늦게 들어오는 결과다. 셋씩 함께 들어오고 받은 시각이 모두 지금 줄보다 늦다. */
 export const ARRIVING_RESULTS = resultSource(
   77,
   ARRIVALS,
