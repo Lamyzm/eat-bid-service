@@ -180,7 +180,7 @@ export class DrizzleAnalysisOptionReader implements AnalysisOptionReader {
       scope.kind === "national"
         ? Promise.resolve([])
         : this.database.execute(analysisSelectedRegionSql(scope.scheme, scope.codeValueId)),
-      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
+      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY, query.itemFilter.withReadings),
     ]);
     return {
       selectedRegion: scope.kind === "national"
@@ -198,7 +198,7 @@ export class DrizzleAnalysisOptionReader implements AnalysisOptionReader {
   async readItemOptions(query: AnalysisCohortQuery): Promise<AnalysisItemOptionsReading> {
     const [items, lineage] = await Promise.all([
       this.database.execute(analysisItemCountSql(query)),
-      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
+      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY, query.itemFilter.withReadings),
     ]);
     const counted = mapItemRows(rows<ItemRow>(items));
     return { items: counted.items, unknownCount: counted.unknown, totalCount: counted.total, lineage };
@@ -207,7 +207,7 @@ export class DrizzleAnalysisOptionReader implements AnalysisOptionReader {
   async readOrganizationOptions(query: AnalysisOrganizationOptionsQuery): Promise<AnalysisOrganizationOptionsReading> {
     const [organizations, lineage] = await Promise.all([
       this.database.execute(analysisOrganizationOptionSql(query)),
-      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
+      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY, query.itemFilter.withReadings),
     ]);
     const read = rows<OrganizationRow>(organizations);
     return {

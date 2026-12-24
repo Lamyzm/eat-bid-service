@@ -1,6 +1,7 @@
 /** @module 책임: 열린 공고 목록 query를 listOpenAuctions operation 계약으로 검증하고 transport 독립 조회를 수행한다. */
 import {
   auctionV1Operations,
+  type OpenAuctionListQuery,
   type OpenAuctionListV1Response
 } from '@eatbid/contracts/api/v1/auctions';
 
@@ -35,8 +36,8 @@ export type OpenAuctionListInput = {
   readonly closesHour?: number;
   readonly eligibilityUnknown?: 'exclude';
   readonly qMatch?: 'words';
-  /** 줄에 덧붙일 칸이다. `opens-at`은 개찰 예정 시각이다. */
-  readonly include?: readonly 'opens-at'[];
+  /** 응답에 덧붙일 것이다. 고를 수 있는 값과 뜻은 계약이 정하고 여기서 따로 적지 않는다. */
+  readonly include?: Readonly<OpenAuctionListQuery['include']>;
 };
 
 export async function listOpenAuctionsWith(

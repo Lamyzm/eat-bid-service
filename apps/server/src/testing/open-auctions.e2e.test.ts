@@ -380,4 +380,60 @@ describe("넣을 공고 좁히기 opt-in HTTP 경로(#1246)", () => {
       expect(Object.keys(plain.body.meta)).not.toContain("floorRate");
     });
   });
+
+  test("읽어 낸 품목은 물은 요청에서만 거르기와 응답에 나타나고 묻지 않으면 응답 key도 없다", async () => {
+    const observed: OpenAuctionQuery[] = [];
+    const reader: OpenAuctionReader = {
+      listOpen: async (query) => {
+        observed.push(query);
+        const itemReading = {
+          state: "read",
+          source: "title",
+          wordsVersion: "item-words-1",
+          items: [
+            { item: "육류", certainty: "named", word: "축산물" },
+            { item: "가금류", certainty: "possible", word: "축산물" },
+          ],
+        } as const;
+        return {
+          kind: "page",
+          page: {
+            auctions: [{ ...record, itemLabel: null, ...(query.withItemReadings === true ? { itemReading } : {}) }],
+            nextCursor: null,
+            sampleCount: 1,
+            eligibilityMatchedCount: 0,
+            eligibilityUnobservedCount: 0,
+            ...(query.withItemReadings === true ? { itemUnobservedCount: 3 } : {}),
+            snapshotLineage: { ...lineage, ...(query.withItemReadings === true ? { itemWordsVersion: "item-words-1" } : {}) },
+            orgSummaryLineage: lineage,
+          },
+        };
+      },
+    };
+    await withServer(reader, async (server) => {
+      const asked = await request(server).get(listPath({ include: ["item-reading"] }));
+      expect(asked.status).toBe(200);
+      expect(observed[0]).toMatchObject({ withItemReadings: true });
+      expect(asked.body.auctions[0]).toMatchObject({
+        itemLabel: null,
+        itemReading: {
+          state: "read",
+          source: "title",
+          wordsVersion: "item-words-1",
+          items: [
+            { item: "육류", certainty: "named", word: "축산물" },
+            { item: "가금류", certainty: "possible", word: "축산물" },
+          ],
+        },
+      });
+      expect(asked.body.meta).toMatchObject({ itemUnobservedCount: 3, openAuctionSnapshotBuild: { itemWordsVersion: "item-words-1" } });
+
+      const plain = await request(server).get(listPath());
+      expect(plain.status).toBe(200);
+      expect(Object.keys(observed[1]!)).not.toContain("withItemReadings");
+      expect(Object.keys(plain.body.auctions[0])).not.toContain("itemReading");
+      expect(Object.keys(plain.body.meta)).not.toContain("itemUnobservedCount");
+      expect(Object.keys(plain.body.meta.openAuctionSnapshotBuild)).not.toContain("itemWordsVersion");
+    });
+  });
 });

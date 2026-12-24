@@ -9,6 +9,7 @@ import { auctionPricingSchema } from "../../../resources/procurement/pricing";
 import { auctionScheduleSchema } from "../../../resources/procurement/schedule";
 import { auctionTermsSchema } from "../../../resources/procurement/terms";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
+import { itemReadingSchema } from "../../../values/item-reading";
 import { auctionProvenanceSchema } from "../../../values/provenance";
 import { auctionLatestObservationSchema } from "./latest-observation.resource";
 import { auctionParticipationSchema } from "./participation.resource";
@@ -42,6 +43,8 @@ export const auctionResourceSchema = z.strictObject({
   latestObservation: auctionLatestObservationSchema,
   // `include=rebid`로 물었을 때만 있다. 재공고가 없으면 null이고 화면은 재공고 단계를 그리지 않는다. 묻지 않은 응답은 이 key가 없는 옛 모양이다.
   rebid: auctionRebidSchema.nullable().optional(),
+  // `include=item-reading`으로 물었을 때만 있다. `classification`은 eaT 품목 그대로이고 여기 값으로 채우지 않는다(ADR 0138 결정 1).
+  itemReading: itemReadingSchema.optional(),
 }).meta({ id: "EatbidApiV1Auction" });
 
 export type AuctionResource = z.infer<typeof auctionResourceSchema>;

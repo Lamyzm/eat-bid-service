@@ -163,7 +163,7 @@ export const auctionV1Operations = {
     route: { resource: "auctions", segments: [pathParameter("auctionId")] },
     operationId: "findAuction",
     implementationOwner: "server",
-    summary: "정규화된 공고를 조회한다. include=rebid면 이 회차를 잇는 재공고(없으면 null)를 함께 싣는다.",
+    summary: "정규화된 공고를 조회한다. include=rebid면 이 회차를 잇는 재공고(없으면 null)를, include=item-reading이면 공고 글에서 읽어 낸 품목을 함께 싣는다.",
     tags: ["공고와 분석"],
     pathSchema: z.strictObject({ auctionId: auctionIdPathSchema }),
     querySchema: findAuctionQuerySchema,

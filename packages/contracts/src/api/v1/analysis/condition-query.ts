@@ -127,6 +127,18 @@ export const analysisItemsQuerySchema = z.preprocess(
   z.array(auctionItemAtomSchema).min(1).max(AUCTION_ITEM_ATOMS.length),
 );
 
+const analysisIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.literal("item-reading")).length(1),
+);
+
+/** 분포만 요약(`summary`)을 더 받는다. */
+const ANALYSIS_DISTRIBUTION_INCLUDES = ["summary", "item-reading"] as const;
+const analysisDistributionIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(ANALYSIS_DISTRIBUTION_INCLUDES)).min(1).max(ANALYSIS_DISTRIBUTION_INCLUDES.length),
+);
+
 /**
  * 시간축 조회와 조건 선택지 조회가 **같은 코호트**를 말하려면 같은 조건을 받아야 한다. 한쪽에만 있는
  * 축이 생기는 순간 조건 막대의 건수와 그림의 표본 수가 서로 다른 집합을 세게 된다. 그래서 공통 필드는
@@ -155,6 +167,11 @@ const analysisConditionFields = {
    * 둘 다 없으면 원자 조건만 걸린다. 전체(조건 없음)는 `items`도 이 값도 없는 상태다.
    */
   itemUnknown: z.enum(["include", "only"]).optional(),
+  /**
+   * 더할 것이다. `item-reading`이면 공고 글에서 읽어 낸 품목(ADR 0138)도 품목 조건과 품목별 건수에 쓰고, 이력은 줄마다 그 품목을 싣는다. 이때 `품목
+   * 미확인`은 eaT 품목도 읽어 낸 품목도 없는 회차다. 보내지 않으면 eaT가 준 품목만 본다. 기관과 비교군에 같게 걸린다. 한 값도 배열로 편다.
+   */
+  include: analysisIncludeSchema.optional(),
   /**
    * 겹쳐 찍을 기관이다. 값 하나와 값 여럿을 query string이 구분하지 못하므로 품목과 같은 방식으로 한 번만
    * 배열로 편다. 모집단을 바꾸지 않으므로 이 값이 달라져도 표본 수는 그대로다.
@@ -256,7 +273,7 @@ const analysisHistoryQuerySchema = z.strictObject({
 
 type AnalysisDistributionSummaryQuery = {
   rateBasis?: "assessment" | "base";
-  include?: "summary";
+  include?: readonly string[];
   below?: string;
 };
 
@@ -268,7 +285,7 @@ function belowRule<Query extends AnalysisDistributionSummaryQuery>(ctx: z.core.P
   const { below, include, rateBasis } = ctx.value;
   if (below === undefined) return;
   const issue = (message: string) => ctx.issues.push({ code: "custom", message, input: ctx.value, path: ["below"] });
-  if (include !== "summary") issue("below는 include=summary와 함께 지정해야 합니다.");
+  if (include?.includes("summary") !== true) issue("below는 include=summary와 함께 지정해야 합니다.");
   const digits = below.split(".")[1]?.length ?? 0;
   if (rateBasis === "base" ? digits !== 4 : digits !== 3) issue("below의 소수 자릿수가 값 축과 맞지 않습니다.");
 }
@@ -280,7 +297,7 @@ function belowRule<Query extends AnalysisDistributionSummaryQuery>(ctx: z.core.P
 const analysisDistributionQuerySchema = z.strictObject({
   ...analysisConditionFields,
   ...analysisRateBasisFields,
-  include: z.literal("summary").optional(),
+  include: analysisDistributionIncludeSchema.optional(),
   below: z.union([observedBidRateTextSchema, baseRelativeBidRateTextSchema]).optional(),
 })
   .check(comparisonAxisRule)

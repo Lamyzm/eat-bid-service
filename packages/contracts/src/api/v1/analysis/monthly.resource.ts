@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { itemReadBuildLineageSchema } from "../../../values/item-reading";
 import { baseRelativeBidRateWireSchema, observedBidRateWireSchema } from "../../../values/rate";
 import { analysisBaseAmountRangeSchema } from "./filter.resource";
 
@@ -59,7 +59,7 @@ export const analysisMonthlyMetaSchema = z.strictObject({
   /** 각 집단의 기간 전체 회차 수다. 달마다 `count`의 합과 같다. */
   targetTotal: nonNegativeCountSchema,
   comparisonTotal: nonNegativeCountSchema,
-  build: martBuildLineageSchema,
+  build: itemReadBuildLineageSchema,
   // 요청이 `baseAmountNear`를 보냈을 때만 있다. 서버가 셈한 0.5배~2배 범위다.
   baseAmountRange: analysisBaseAmountRangeSchema.optional(),
 }).meta({ id: "AnalysisMonthlyMeta" });
