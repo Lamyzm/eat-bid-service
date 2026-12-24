@@ -1,0 +1,72 @@
+import { describe, expect, test } from "bun:test";
+
+import { operationBudgets } from "../../../operations/operation-budgets";
+import { publicHttpOperationRegistry } from "../../registry";
+import { myPanelNoticeQuerySchema, myPanelNoticeV1Operations } from "./panel-notice.operations";
+import { maxPanelPastAwards, myPanelNoticeV1ResponseSchema } from "./panel-notice.response";
+
+const value = { rate: { value: "88.9120", unit: "percentage-points" }, amount: { amount: "8891200.00", currency: "KRW" } };
+const past = { auctionId: "7", openedAt: "2026-11-20T05:00:00Z", winnerName: "라마식품", value };
+const found = {
+  auction: {
+    auctionId: "9",
+    organizationLabel: "가온중학교",
+    title: "1월 식재료(육류) 구입",
+    baseAmount: { amount: "10000000.00", currency: "KRW" },
+    floorRate: { value: "90.000", unit: "percentage-points" },
+    closesAt: "2026-12-28T01:00:00Z",
+    openedAt: "2026-12-28T02:00:00Z",
+  },
+  pastAwards: { openedFrom: "2024-12-24T15:00:00Z", openedBefore: "2026-12-25T02:40:00Z", rows: [past] },
+  meta: { asOf: "2026-12-25T03:00:00Z", calculationVersion: "panel-notice-1", roundSummaryBuildId: "61", replayBuildId: null },
+};
+const opened = {
+  state: "opened",
+  ...found,
+  outcome: "awarded",
+  floor: value,
+  bidderCount: 27,
+  belowFloorCount: 4,
+  own: { value, place: 6, belowFloor: false, won: false },
+  winner: { name: "라마식품", value },
+  runnerUp: { name: null, value },
+  eatbid: { state: "value", modelId: "k2", value, basis: "replay", verdict: "won" },
+};
+const accepts = (body: unknown) => myPanelNoticeV1ResponseSchema.safeParse(body).success;
+
+describe("확장 패널 공고 기록 operation 계약(#1389)", () => {
+  test("공개 registry가 한 번만 갖고 예산 등급이 있으며 path는 계약이 만든다", () => {
+    const read = myPanelNoticeV1Operations.getMyPanelNotice;
+    expect(Object.values(publicHttpOperationRegistry).filter(({ operationId }) => operationId === "getMyPanelNotice")).toHaveLength(1);
+    expect(operationBudgets.getMyPanelNotice).toBeDefined();
+    expect(read.buildPath({ path: { businessId: "41" }, query: { bidNo: "E261204-702470-0" } }))
+      .toBe("/api/v1/me/businesses/41/panel-notice?bidNo=E261204-702470-0");
+    expect(myPanelNoticeQuerySchema.safeParse({ bidNo: "2797346" }).success).toBe(false);
+    expect(myPanelNoticeQuerySchema.safeParse({ bidNo: "E261204-702470-0", businessNumber: "1" }).success).toBe(false);
+  });
+
+  test("이용권이 없으면 상태만 받고 공고 사실을 함께 실으면 거절한다", () => {
+    expect(accepts({ state: "no-pass" })).toBe(true);
+    expect(accepts({ state: "no-pass", ...found })).toBe(false);
+    expect(accepts({ state: "auction-not-found", auction: found.auction })).toBe(false);
+  });
+
+  test("열린·개찰 대기·개찰 상태는 공고·지난 낙찰을 함께 싣고 상태에 없는 칸은 거절한다", () => {
+    expect(accepts({ state: "open", ...found })).toBe(true);
+    expect(accepts({ state: "open", ...found, pastAwards: null })).toBe(true);
+    expect(accepts({ state: "open", ...found, winner: null })).toBe(false);
+    const waiting = {
+      state: "waiting", ...found, rosterExpectedAt: "2026-12-28T02:20:00Z", bid: null, eatbid: { state: "none", reason: "not-computed" },
+    };
+    expect(accepts(waiting)).toBe(true);
+    expect(accepts({ ...waiting, winner: null })).toBe(false);
+    expect(accepts(opened)).toBe(true);
+  });
+
+  test("지난 낙찰은 정한 수를 넘지 않고, 판정은 값이 있을 때만 있다", () => {
+    const rows = (count: number) => ({ ...found.pastAwards, rows: Array.from({ length: count }, () => past) });
+    expect(accepts({ state: "open", ...found, pastAwards: rows(maxPanelPastAwards) })).toBe(true);
+    expect(accepts({ state: "open", ...found, pastAwards: rows(maxPanelPastAwards + 1) })).toBe(false);
+    expect(accepts({ ...opened, eatbid: { state: "none", reason: "floor-rate-excluded", verdict: "won" } })).toBe(false);
+  });
+});

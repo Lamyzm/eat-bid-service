@@ -1,0 +1,135 @@
+/**
+ * @module 책임: 확장 사이드 패널이 지금 보는 공고 하나의 기록 — 이 학교 지난 낙찰, 마감 뒤 eatbid 값, 개찰 뒤 내 결과와 낙찰 업체 — 응답
+ * (`getMyPanelNotice`)을 소유한다(#1389).
+ */
+import { z } from "zod";
+
+import { nonNegativeCountSchema } from "../../../atoms/count";
+import { positiveBigintTextSchema } from "../../../atoms/identifier";
+import { instantTextSchema } from "../../../atoms/instant";
+import { moneyWireSchema } from "../../../values/money";
+import { bidRateWireSchema } from "../../../values/rate";
+import { auctionLedgerValueSchema } from "./auction-ledger.response";
+
+/** 패널이 싣는 지난 낙찰 수의 상한이다. 가장 최근 하나를 먼저 보이고 나머지는 펼치면 보인다. */
+export const maxPanelPastAwards = 5;
+
+/** 같은 기관에서 낙찰로 끝난 공고 하나다. 이름은 그 업체의 가장 최근 명단 라벨이고 관측하지 못했으면 null이다(AGENTS 2). */
+export const panelPastAwardSchema = z.strictObject({
+  auctionId: positiveBigintTextSchema,
+  openedAt: instantTextSchema,
+  winnerName: z.string().min(1).max(512).nullable(),
+  value: auctionLedgerValueSchema,
+}).meta({ id: "PanelPastAward" });
+
+/**
+ * 이 공고와 하한율이 같은 지난 낙찰이다. 하한율이 다르면 낙찰값의 자리가 달라 나란히 둘 수 없다. 최근 것부터 싣고, 이 공고는 뺀다. 기관이나 하한율을
+ * 모르는 공고는 고를 기준이 없어 null이고, 빈 목록은 창 안에 그런 낙찰이 없다는 뜻이다(AGENTS 3).
+ */
+export const panelPastAwardsSchema = z.strictObject({
+  openedFrom: instantTextSchema,
+  openedBefore: instantTextSchema,
+  rows: z.array(panelPastAwardSchema).max(maxPanelPastAwards),
+}).meta({ id: "PanelPastAwards" });
+
+export const panelNoticeAuctionSchema = z.strictObject({
+  auctionId: positiveBigintTextSchema,
+  organizationLabel: z.string().min(1).max(512).nullable(),
+  title: z.string().min(1).max(500),
+  baseAmount: moneyWireSchema,
+  floorRate: bidRateWireSchema.nullable(),
+  closesAt: instantTextSchema.nullable(),
+  openedAt: instantTextSchema.nullable(),
+}).meta({ id: "PanelNoticeAuction" });
+
+const panelValueModelSchema = z.enum(["k2", "v6", "b0", "national"]);
+const panelNoValueReasonSchema = z.enum(["floor-rate-excluded", "not-computed", "not-offered"]);
+
+/** 마감 뒤 개찰 결과를 기다리는 공고의 eatbid 값이다. 마감 전에 보인 값이고, 보인 적이 없으면 마감 시각 기준으로 고른 값이다. */
+export const panelNoticeEatbidSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("value"), modelId: panelValueModelSchema, value: auctionLedgerValueSchema }),
+  z.strictObject({ state: z.literal("none"), reason: panelNoValueReasonSchema }),
+]).meta({ id: "PanelNoticeEatbid" });
+
+/**
+ * 개찰 뒤 eatbid 값과, 그 값을 넣었다면 어땠을지다. `replay`는 결과 화면과 같은 다시 계산한 값이고(PDR-0034), 아직 계산하지 않은 공고는 마감 전에 준
+ * 값(`given`)을 실제 명단에 대본다. `verdict`는 하한이나 다른 업체의 값을 몰라 가릴 수 없으면 null이다.
+ */
+export const panelNoticeReplayedEatbidSchema = z.discriminatedUnion("state", [
+  z.strictObject({
+    state: z.literal("value"),
+    modelId: panelValueModelSchema,
+    value: auctionLedgerValueSchema,
+    basis: z.enum(["replay", "given"]),
+    verdict: z.enum(["won", "lost", "below-floor"]).nullable(),
+  }),
+  z.strictObject({ state: z.literal("none"), reason: panelNoValueReasonSchema }),
+]).meta({ id: "PanelNoticeReplayedEatbid" });
+
+/**
+ * 이 사업장이 넣은 값과 결과다. `place`는 하한 이상 가운데 낮은 값부터 센 등수이고, 하한미달이거나 하한을 모르면 null이다. 사이트의 공고 상세와 같은
+ * 셈이다. eaT 순위는 하한미달 업체에도 붙어 있어 쓰지 않는다.
+ */
+export const panelNoticeOwnBidSchema = z.strictObject({
+  value: auctionLedgerValueSchema,
+  place: nonNegativeCountSchema.nullable(),
+  belowFloor: z.boolean().nullable(),
+  won: z.boolean(),
+}).meta({ id: "PanelNoticeOwnBid" });
+
+export const panelNoticeFirmSchema = z.strictObject({
+  name: z.string().min(1).max(512).nullable(),
+  value: auctionLedgerValueSchema,
+}).meta({ id: "PanelNoticeFirm" });
+
+/** 값을 낸 규칙의 판과 자료 build다(AGENTS 7). */
+const panelNoticeMetaSchema = z.strictObject({
+  asOf: instantTextSchema,
+  calculationVersion: z.string().min(1).max(64),
+  roundSummaryBuildId: positiveBigintTextSchema.nullable(),
+  replayBuildId: positiveBigintTextSchema.nullable(),
+}).meta({ id: "PanelNoticeMeta" });
+
+/** 공고를 찾은 세 상태가 함께 싣는 사실이다. */
+const foundNoticeSchema = z.strictObject({
+  auction: panelNoticeAuctionSchema,
+  pastAwards: panelPastAwardsSchema.nullable(),
+  meta: panelNoticeMetaSchema,
+});
+
+/**
+ * 공고가 어디까지 왔는지로 가른다.
+ * - `no-pass`: 이용권이 없다. 다른 사실은 싣지 않는다 — 숨김을 확장 화면에 맡기지 않는다.
+ * - `auction-not-found`: 열린 공고에도, 이 사업장이 넣었거나 확장이 본 마감 공고에도 없다.
+ * - `open`: 마감 전이다. 값은 `getMyBusinessBidValue`가 준다.
+ * - `waiting`: 마감했지만 결과를 아직 싣지 않는다. 개찰 + 20분 전에는 받아 둔 명단이 있어도 이 상태다.
+ * - `opened`: 명단을 관측했다. `winner`는 낙찰 업체, `runnerUp`은 낙찰 업체를 뺀 하한 이상 가운데 가장 낮은 업체다.
+ */
+export const myPanelNoticeV1ResponseSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("no-pass") }),
+  z.strictObject({ state: z.literal("auction-not-found") }),
+  foundNoticeSchema.safeExtend({ state: z.literal("open") }),
+  foundNoticeSchema.safeExtend({
+    state: z.literal("waiting"),
+    /** 명단을 공개하는 경계(개찰 + 20분)다. 개찰 시각을 모르면 null이다. */
+    rosterExpectedAt: instantTextSchema.nullable(),
+    /** 확장이 이 사업장의 eaT 화면에서 본 마지막 넣은 금액이다. 본 적이 없으면 null이다. */
+    bid: auctionLedgerValueSchema.nullable(),
+    eatbid: panelNoticeEatbidSchema,
+  }),
+  foundNoticeSchema.safeExtend({
+    state: z.literal("opened"),
+    outcome: z.enum(["awarded", "failed", "undetermined"]),
+    floor: auctionLedgerValueSchema.nullable(),
+    bidderCount: nonNegativeCountSchema,
+    belowFloorCount: nonNegativeCountSchema.nullable(),
+    own: panelNoticeOwnBidSchema.nullable(),
+    winner: panelNoticeFirmSchema.nullable(),
+    runnerUp: panelNoticeFirmSchema.nullable(),
+    eatbid: panelNoticeReplayedEatbidSchema,
+  }),
+]).meta({ id: "MyPanelNoticeV1Response" });
+
+export type MyPanelNoticeV1Response = z.output<typeof myPanelNoticeV1ResponseSchema>;
+export type PanelPastAwardsWire = z.output<typeof panelPastAwardsSchema>;
+export type PanelNoticeReplayedEatbidWire = z.output<typeof panelNoticeReplayedEatbidSchema>;

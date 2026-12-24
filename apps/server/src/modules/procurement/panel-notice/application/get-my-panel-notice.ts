@@ -1,0 +1,281 @@
+/**
+ * @module 책임: 확장 사이드 패널이 보는 공고 하나를 이 사업장의 눈으로 읽는 use case — 소유 판정, 이용권 문, 마감 공고까지 찾는 순서, 공고가 어디까지
+ * 왔는지에 따라 실을 사실 — 를 소유한다(#1389).
+ *
+ * 결과·명단·다시 계산한 값은 사이트가 쓰는 use case에 그대로 묻는다. 여기서 따로 세면 같은 공고가 사이트와 패널에서 다르게 보인다(#307).
+ */
+import { Temporal, type Clock } from "@eatbid/domain";
+import { Effect } from "effect";
+
+import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
+import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
+import type { RegisteredBusinessReader } from "../../../account/application/registered-business-reader";
+import type { CheckAuctionAmountAccess } from "../../../entitlement/application/auction-amount-access";
+import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "../../application/auction-ledger-reader";
+import { belowFloorAmount, roundOutcomeOf, roundWinnerOf } from "../../application/auction-ledger-row";
+import type { GetMyAuctionOutcome, MyAuctionOutcomeRecord } from "../../application/auction-outcome";
+import type { AuctionReader, AuctionRecord } from "../../application/auction-reader";
+import type { AuctionRosterIntegrityError } from "../../application/auction-roster-reader";
+import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { AuctionNotFound } from "../../application/find-auction";
+import { ledgerOpenedRange, organizationLedgerWindow } from "../../application/get-auction-ledger";
+import type { AuctionRosterView, GetAuctionRoster } from "../../application/get-auction-roster";
+import { selectMyLedgerBusinesses, type MyLedgerBusiness } from "../../application/my-auction-ledger";
+import type { GetMyAuctionReplayValues } from "../../application/my-auction-replay-values";
+import { findOpenAuctionByBidNo } from "../../application/open-auction-by-bid-number";
+import type { OpenAuctionReader } from "../../application/open-auction-reader";
+import { auctionId } from "../../domain/auction-id";
+import { LEARNED_PICK_FLOOR_RATE } from "../../domain/learned-pick-table";
+import { latestPublishedOpening } from "../../shared/roster-publication/application/roster-publication";
+import type { ClosedNoticeReader } from "./closed-notice-reader";
+import { belowFloorCountOf, placeOf, runnerUpOf, verdictOf, type OpenedRoster } from "./opened-roster";
+import type {
+  BeforeOpening,
+  GivenEatbid,
+  MyPanelNoticeRecord,
+  OpenedOutcome,
+  OpenedPanelNotice,
+  PanelNoticeBase,
+  PanelNoticeEatbid,
+  PanelNoticeReplayedEatbid,
+} from "./panel-notice-record";
+import { pastAwardsOf } from "./past-awards";
+
+/** 지난 낙찰을 고르는 기간·순서, 등수·하한미달 셈, eatbid 값 판정 가운데 하나라도 바꾸면 올린다(AGENTS 7). */
+export const PANEL_NOTICE_CALCULATION_VERSION = "panel-notice-1";
+/** 지난 낙찰을 찾는 개찰 달 수다. 방학이 끼거나 88% 공고가 드문 학교에서도 몇 건은 나오도록 학교 화면의 긴 기간을 쓴다. */
+const PAST_AWARD_MONTHS = 24;
+/** 마감 공고를 찾아 거슬러 가는 길이다. 사장님이 eaT에서 다시 여는 공고는 대개 최근 것이라 한 해만 본다. */
+const CLOSED_NOTICE_LOOKBACK = Temporal.Duration.from({ hours: 24 * 365 });
+
+/** 마감 전에 준 값을 읽는 port다. 공고 상세 개찰 전 칸과 같은 구현을 받는다. 마감된 공고에만 물으므로 화면 장부에 쓰지 않는다. */
+export interface GivenValueReader {
+  decide(input: {
+    readonly workspaceId: bigint;
+    readonly auction: AuctionRecord;
+    readonly asOf: Temporal.Instant;
+    readonly businesses: readonly MyLedgerBusiness[];
+  }): Promise<BeforeOpening>;
+}
+
+export interface GetMyPanelNoticeInput {
+  readonly workspaceId: bigint;
+  readonly registeredBusinessId: bigint;
+  /** eaT 화면에서 읽은 공고번호-차수다. 계약 schema가 꼴을 이미 확인했다. */
+  readonly bidNo: string;
+}
+
+export type GetMyPanelNoticeFailure = RegisteredBusinessForbidden | ProcurementDependencyUnavailable | AuctionRosterIntegrityError;
+
+interface NoticeRead {
+  readonly input: GetMyPanelNoticeInput;
+  readonly business: MyLedgerBusiness;
+  readonly base: PanelNoticeBase;
+  /** 이 공고의 회차 사실이다. 개찰 전이거나 회차 요약에 아직 없으면 undefined다. */
+  readonly round: AuctionLedgerFactRecord | undefined;
+}
+
+export class GetMyPanelNotice {
+  constructor(private readonly ports: {
+    readonly snapshot: UnitOfWork;
+    readonly businesses: RegisteredBusinessReader;
+    readonly access: Pick<CheckAuctionAmountAccess, "holdsPass">;
+    readonly openAuctions: OpenAuctionReader;
+    readonly closedNotices: ClosedNoticeReader;
+    readonly auctions: AuctionReader;
+    readonly ledger: Pick<AuctionLedgerReader, "findByOrganization" | "roundSummaryBasis">;
+    readonly outcome: Pick<GetMyAuctionOutcome, "execute">;
+    readonly roster: Pick<GetAuctionRoster, "execute">;
+    readonly replay: Pick<GetMyAuctionReplayValues, "execute">;
+    readonly given: GivenValueReader;
+    readonly clock: Clock;
+  }) {}
+
+  execute(input: GetMyPanelNoticeInput): Effect.Effect<MyPanelNoticeRecord, GetMyPanelNoticeFailure> {
+    const { ports } = this;
+    const self = this;
+    return Effect.gen(function* () {
+      const asOf = ports.clock.now();
+      const read = yield* fromPromise(() => self.readNotice(input, asOf));
+      if ("state" in read) return read;
+      const { base } = read;
+      const closesAt = base.auction.deadlineAt;
+      if (closesAt === null || Temporal.Instant.compare(asOf, closesAt) < 0) return { state: "open" as const, ...base };
+      const outcome = yield* ports.outcome.execute({
+        workspaceId: input.workspaceId, auctionAttemptId: BigInt(base.auction.auctionId), withBeforeOpening: true,
+      });
+      if (outcome.state !== "opened") return waitingOf(read, outcome);
+      const roster = yield* ports.roster.execute({ auctionId: base.auction.auctionId, revisionId: null, includeDraw: true });
+      return { state: "opened" as const, ...base, ...(yield* self.openedOf(read, outcome, roster)) };
+    }).pipe(Effect.catch((failure): Effect.Effect<MyPanelNoticeRecord, GetMyPanelNoticeFailure> =>
+      failure instanceof AuctionNotFound ? Effect.succeed({ state: "auction-not-found" }) : Effect.fail(failure)));
+  }
+
+  /** 순서가 권한 경계다. 등록 소유를 먼저, 이용권을 그다음에 보고, 공고가 있는지는 둘을 지난 뒤에만 답한다. */
+  private async readNotice(
+    input: GetMyPanelNoticeInput,
+    asOf: Temporal.Instant,
+  ): Promise<NoticeRead | Extract<MyPanelNoticeRecord, { state: "no-pass" | "auction-not-found" }>> {
+    const { ports } = this;
+    const [business] = await ports.snapshot.run((handle) =>
+      selectMyLedgerBusinesses(ports.businesses, handle, input.workspaceId, [input.registeredBusinessId]));
+    if (business === undefined) throw new RegisteredBusinessForbidden();
+    if (!await ports.access.holdsPass(input.workspaceId)) return { state: "no-pass" };
+    const auctionAttemptId = await this.locate(input, business, asOf);
+    const auction = auctionAttemptId === null ? null : await ports.auctions.findById(auctionId(auctionAttemptId));
+    if (auction === null) return { state: "auction-not-found" };
+    return { input, business, ...await this.roundsOf(auction, asOf) };
+  }
+
+  private async locate(input: GetMyPanelNoticeInput, business: MyLedgerBusiness, asOf: Temporal.Instant): Promise<bigint | null> {
+    const open = await findOpenAuctionByBidNo(this.ports.openAuctions, asOf, input.bidNo);
+    if (open !== null) return open.auctionAttemptId;
+    const found = await this.ports.snapshot.run((handle) => this.ports.closedNotices.findByBidNo(handle, {
+      workspaceId: input.workspaceId,
+      registeredBusinessId: business.registeredBusinessId,
+      supplierPartyId: business.supplierPartyId,
+      bidNo: input.bidNo,
+      since: asOf.subtract(CLOSED_NOTICE_LOOKBACK),
+    }));
+    return found.length === 1 ? found[0]! : null;
+  }
+
+  /** 이 기관의 회차를 한 번 읽어 지난 낙찰과 이 공고의 회차 사실을 함께 얻는다. 명단 공개 전 회차는 창의 끝이 잘라 낸다. */
+  private async roundsOf(auction: AuctionRecord, asOf: Temporal.Instant): Promise<Pick<NoticeRead, "base" | "round">> {
+    const auctionAttemptId = BigInt(auction.auctionId);
+    const floorRate = auction.terms?.floorRate ?? null;
+    const organizationId = auction.organization?.organizationId ?? null;
+    if (organizationId === null) return { base: { asOf, auction, pastAwards: null, roundSummaryBuildId: null }, round: undefined };
+    const window = {
+      openedFrom: ledgerOpenedRange(organizationLedgerWindow(PAST_AWARD_MONTHS, asOf), asOf).openedFrom,
+      openedBefore: latestPublishedOpening(asOf),
+    };
+    const { buildId, rounds } = await this.ports.snapshot.run(async (handle) => ({
+      buildId: (await this.ports.ledger.roundSummaryBasis(handle))?.buildId ?? null,
+      rounds: await this.ports.ledger.findByOrganization(handle, {
+        ...window, organizationId, supplierPartyIds: [ROUND_PROBE_PARTY], withWinner: true,
+      }),
+    }));
+    return {
+      base: {
+        asOf,
+        auction,
+        pastAwards: floorRate === null ? null : { ...window, rows: pastAwardsOf(rounds, { auctionAttemptId, floorRate }) },
+        roundSummaryBuildId: buildId,
+      },
+      round: rounds.find((entry) => entry.auctionAttemptId === auctionAttemptId),
+    };
+  }
+
+  private openedOf(read: NoticeRead, outcome: OpenedOutcome, view: AuctionRosterView) {
+    const { input, business, base, round } = read;
+    const roster = openedRosterOf(view, base.auction, outcome.bidderCount);
+    const self = this;
+    return Effect.gen(function* () {
+      const { eatbid, replayBuildId } = yield* self.replayedOf(read, roster);
+      const row = outcome.rows.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
+      const belowFloor = row === undefined ? null : belowFloorOf(row.result);
+      const winner = round === undefined ? null : roundWinnerOf(round, roundOutcomeOf(round)) ?? null;
+      const winning = outcome.outcome.state === "awarded" ? outcome.outcome.winning : null;
+      const opened: OpenedPanelNotice = {
+        outcome: outcome.outcome.state,
+        floor: outcome.floor,
+        bidderCount: outcome.bidderCount,
+        belowFloorCount: roster === null ? null : belowFloorCountOf(roster),
+        own: row === undefined || row.bid === null ? null : {
+          value: row.bid,
+          place: roster === null || business.supplierPartyId === null || belowFloor !== false ? null : placeOf(roster, business.supplierPartyId),
+          belowFloor,
+          won: row.result === "won",
+        },
+        winner: winning === null ? null : { name: winner?.label ?? null, value: winning },
+        runnerUp: roster === null || winner === null ? null : runnerUpOf(roster, winner.supplierPartyId),
+        eatbid,
+        replayBuildId,
+      };
+      return opened;
+    });
+  }
+
+  /**
+   * 결과 화면과 같은 다시 계산한 값을 먼저 쓴다. 재생 성적은 하루 몇 번 만들어져 방금 개찰한 공고에는 아직 없다. 그때는 마감 전에 준 값을 실제 명단에
+   * 대본다.
+   */
+  private replayedOf(read: NoticeRead, roster: OpenedRoster | null) {
+    const { input, business, base } = read;
+    const { ports } = this;
+    const auctionAttemptId = BigInt(base.auction.auctionId);
+    const floorRate = base.auction.terms?.floorRate ?? null;
+    return Effect.gen(function* () {
+      if (floorRate !== null && floorRate !== LEARNED_PICK_FLOOR_RATE) {
+        return { eatbid: { state: "none", reason: "floor-rate-excluded" } as const, replayBuildId: null };
+      }
+      const replayed = yield* ports.replay.execute({
+        workspaceId: input.workspaceId,
+        query: { registeredBusinessId: input.registeredBusinessId, auctionAttemptIds: [auctionAttemptId] },
+      });
+      const replayBuildId = replayed.replayBuild?.buildId ?? null;
+      const replay = replayed.values[0]?.replay;
+      if (replay?.state === "value") {
+        const below = roster !== null && belowFloorAmount(replay.value.amount, roster.floorFacts) === true;
+        const eatbid: PanelNoticeReplayedEatbid = {
+          state: "value", modelId: replay.modelId, value: replay.value, basis: "replay",
+          verdict: replay.won ? "won" : below ? "below-floor" : "lost",
+        };
+        return { eatbid, replayBuildId };
+      }
+      const given = yield* fromPromise(() => ports.given.decide({
+        workspaceId: input.workspaceId, auction: base.auction, asOf: base.asOf, businesses: [business],
+      }));
+      const cell = eatbidOf(given.rows[0]?.eatbid);
+      const eatbid: PanelNoticeReplayedEatbid = cell.state === "none" ? cell : {
+        ...cell, basis: "given", verdict: roster === null ? null : verdictOf(roster, cell.value.amount, business.supplierPartyId),
+      };
+      return { eatbid, replayBuildId };
+    });
+  }
+}
+
+/**
+ * 기관별 장부 읽기는 업체를 하나는 물어야 회차 줄을 낸다. 회차 칸은 업체와 상관없으므로 이 계정과 무관한 업체 하나로 읽고 업체 칸은 버린다
+ * (`GetMyAuctionOutcome`과 같은 방법).
+ */
+const ROUND_PROBE_PARTY = 1n;
+
+function fromPromise<Value>(run: () => Promise<Value>): Effect.Effect<Value, RegisteredBusinessForbidden | ProcurementDependencyUnavailable> {
+  return Effect.tryPromise({
+    try: run,
+    catch: (cause) => cause instanceof RegisteredBusinessForbidden ? cause : new ProcurementDependencyUnavailable(cause),
+  });
+}
+
+function waitingOf({ input, base }: NoticeRead, outcome: Exclude<MyAuctionOutcomeRecord, OpenedOutcome>): MyPanelNoticeRecord {
+  const row = outcome.beforeOpening?.rows.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
+  return { state: "waiting", ...base, rosterExpectedAt: outcome.rosterExpectedAt ?? null, bid: row?.bid ?? null, eatbid: eatbidOf(row?.eatbid) };
+}
+
+function eatbidOf(cell: GivenEatbid | undefined): PanelNoticeEatbid {
+  if (cell?.kind === "value") {
+    return { state: "value", modelId: cell.modelId, value: { rate: cell.position.baseRelativeRate, amount: cell.position.amount } };
+  }
+  // 이용권은 앞에서 확인했다. 그 사이에 끝났거나 줄이 없으면 값을 만들지 못한 것으로만 말한다.
+  return { state: "none", reason: cell === undefined || cell.kind === "no-pass" ? "not-computed" : cell.kind };
+}
+
+/** 하한미달인지다. 하한을 모르는 회차의 결과 말에서는 가릴 수 없어 null이다. */
+function belowFloorOf(result: OpenedOutcome["rows"][number]["result"]): boolean | null {
+  if (result === "below-floor") return true;
+  return result === "won" || result === "above-floor" ? false : null;
+}
+
+/**
+ * 결과는 회차 요약이 고정한 개정본에서, 명단은 가장 새 개정본에서 온다. 줄 수가 다르면 다른 명단이라 등수와 업체를 이 결과에 붙이지 않는다
+ * (`GetMyAuctionOutcome`의 순위와 같은 규칙).
+ */
+function openedRosterOf(view: AuctionRosterView, auction: AuctionRecord, bidderCount: number): OpenedRoster | null {
+  if (view.draw === undefined || view.draw.state === "pending" || view.roster.rows.length !== bidderCount) return null;
+  return {
+    rows: view.roster.rows,
+    floorFacts: { floorRate: auction.terms?.floorRate ?? null, baseAmount: auction.baseAmount, plannedAmount: view.draw.plannedAmount },
+  };
+}
