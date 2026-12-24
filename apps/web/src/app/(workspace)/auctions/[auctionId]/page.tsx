@@ -1,77 +1,204 @@
 /**
- * @module 책임: 공고 상세 route에서 주소의 공고 id와 요청 시각을 읽고, 공고 상세 조회를 Suspense 안에서 조립해 화면에 넘긴다. 주소 검색 상태(탭·
- * 사업장·조건)는 이 경계 안에서 nuqs adapter를 새로 단다.
+ * @module 책임: 공고 상세(`/auctions/[auctionId]`)에서 주소의 공고와 사업장을 읽고 첫 읽기를 브라우저 캐시로 넘긴 뒤, 칸 다섯을 판에 놓는다. 칸 하나는 폴더
+ * 하나이고, 칸의 자리(`AuctionTiles`)는 읽는 동안의 뼈대와 읽은 뒤가 함께 쓴다(#1181, #1183).
  */
 import { systemClock } from '@eatbid/domain';
+import { HydrationBoundary } from '@tanstack/react-query';
 import { notFound } from 'next/navigation';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
-import { Suspense } from 'react';
+import { createLoader } from 'nuqs/server';
+import { Suspense, type ReactNode } from 'react';
 
-import type { PrivateWorkspaceScope } from '@/api/account';
 import {
   getCurrentSessionFromServer,
-  getMyAuctionBidValuesFromServer,
+  getMyAuctionModelValuesFromServer,
   getMyAuctionOutcomeFromServer,
-  getOrganizationAuctionLedgerFromServer,
   listMyBusinessesFromServer,
-  type CurrentSessionRead
+  myAuctionQueryKeys,
+  myBusinessesCacheKey
 } from '@/api/account/server';
+import { analysisQueryKeys, findAnalysisDistributionFromServer } from '@/api/analysis/server';
 import {
+  auctionQueryKeys,
   getAuctionFromServer,
-  getAuctionRosterFromServer,
-  listOpenAuctionsFromServer,
+  listAuctionRostersFromServer,
   parseAuctionId
 } from '@/api/auctions/server';
+import {
+  listOrganizationBiddersFromServer,
+  listOrganizationRoundsFromServer,
+  organizationQueryKeys
+} from '@/api/organizations/server';
+import { firmPagesOpen } from '@/shared/lib/firm-pages';
+import { ReadFailure } from '@/shared/ui/empty-state';
+import {
+  BoardCell,
+  BoardColumn,
+  BoardRow,
+  BoardScreen
+} from '@/shared/ui/expand-board/board-layout';
+import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
 
-import { AuctionScreen } from './_components/auction-screen';
-import { AuctionScreenSkeleton } from './_components/auction-screen-skeleton';
-import { loadAuction } from './load-auction';
+import { AuctionBoard } from './_components/auction-board';
+import { AuctionHeaderRow } from './_components/auction-header-row';
+import { AuctionProvider } from './_components/auction-provider';
+import { AuctionSkeleton, AuctionTileSkeleton } from './_components/auction-skeleton';
+import { FirmsTile } from './_firms/components/firms-tile';
+import { FIRMS_TILE } from './_firms/utils/tile';
+import { PastTile } from './_past/components/past-tile';
+import { PAST_TILE } from './_past/utils/tile';
+import { RegionTile } from './_region/components/region-tile';
+import { REGION_TILE } from './_region/utils/tile';
+import { ReplayTile } from './_replay/components/replay-tile';
+import { REPLAY_TILE } from './_replay/utils/tile';
+import { RosterTile } from './_roster/components/roster-tile';
+import { ROSTER_TILE } from './_roster/utils/tile';
+import { auctionSearchParsers } from './_utils/auction-search';
+import { loadAuction, type AuctionLoad } from './load-auction';
 
 export const metadata = constructMetadata({ title: '공고' });
 
 type Props = PageProps<'/auctions/[auctionId]'>;
+const loadSearch = createLoader(auctionSearchParsers);
 
-function scopeOf(read: CurrentSessionRead): PrivateWorkspaceScope | null {
-  if (read.kind !== 'session' || read.response.state !== 'active') return null;
-  return {
-    principalId: read.response.principalId,
-    workspaceId: read.response.workspace.workspaceId
-  };
-}
-
-async function AuctionLoader({ params }: Props) {
-  const { auctionId } = await params;
-  // 요청 시각은 여기서 한 번 정한다. 남은 시간·지난 6달 창·계산 시각 글이 같은 시각을 본다.
-  const now = systemClock.now().toString();
-  const [view, session] = await Promise.all([
-    loadAuction({
-      auctionId,
-      now,
-      parseId: parseAuctionId,
-      readAuction: getAuctionFromServer,
-      readBusinesses: listMyBusinessesFromServer,
-      readOutcome: getMyAuctionOutcomeFromServer,
-      readBidValues: getMyAuctionBidValuesFromServer,
-      readLedger: getOrganizationAuctionLedgerFromServer,
-      readRoster: getAuctionRosterFromServer,
-      readOpenAuctions: listOpenAuctionsFromServer
-    }),
-    getCurrentSessionFromServer()
-  ]);
-  if (view.kind === 'not-found') notFound();
-  const scope = scopeOf(session);
+/** 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. */
+function AuctionTiles({
+  roster,
+  past,
+  region,
+  replay,
+  firms
+}: Readonly<Record<'roster' | 'past' | 'region' | 'replay' | 'firms', ReactNode>>) {
   return (
-    <NuqsAdapter>
-      <AuctionScreen view={view} scope={scope} />
-    </NuqsAdapter>
+    <>
+      <BoardCell share={7} phone='tall' tile={roster} />
+      <BoardColumn share={17}>
+        <BoardRow share={57}>
+          <BoardCell share={1} phone='tall' tile={past} />
+        </BoardRow>
+        <BoardRow share={43}>
+          <BoardCell share={6} tile={region} />
+          <BoardCell share={5} tile={replay} />
+          <BoardCell share={6} tile={firms} />
+        </BoardRow>
+      </BoardColumn>
+    </>
   );
 }
 
-// params를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다.
+function AuctionFallback() {
+  return (
+    <AuctionSkeleton>
+      <AuctionTiles
+        roster={<AuctionTileSkeleton {...ROSTER_TILE} />}
+        past={<AuctionTileSkeleton {...PAST_TILE} />}
+        region={<AuctionTileSkeleton {...REGION_TILE} />}
+        replay={<AuctionTileSkeleton {...REPLAY_TILE} />}
+        firms={<AuctionTileSkeleton {...FIRMS_TILE} />}
+      />
+    </AuctionSkeleton>
+  );
+}
+
+/** 읽은 것만 넘긴다. 못 읽은 것은 비워 두어 브라우저가 다시 부르고, 그래도 실패하면 그 칸이 말한다. */
+function hydrationOf({
+  scope,
+  notice,
+  reads,
+  valued,
+  first
+}: Extract<AuctionLoad, { kind: 'ready' }>) {
+  const { auctionId } = notice;
+  return dehydrateServerReads(
+    [
+      { queryKey: myAuctionQueryKeys.outcome(scope, auctionId), data: first.outcome },
+      { queryKey: myBusinessesCacheKey(scope), data: first.businesses },
+      { queryKey: auctionQueryKeys.rosters([auctionId]), data: first.roster },
+      { queryKey: analysisQueryKeys.distribution(reads.market), data: first.market },
+      { queryKey: myAuctionQueryKeys.modelValues(scope, valued), data: first.values },
+      ...(reads.rounds === null
+        ? []
+        : [
+            {
+              queryKey: organizationQueryKeys.rounds(
+                reads.rounds.organizationId,
+                reads.rounds.query
+              ),
+              data: first.rounds
+            }
+          ]),
+      ...(reads.bidders === null
+        ? []
+        : [
+            {
+              queryKey: organizationQueryKeys.bidders(
+                reads.bidders.organizationId,
+                reads.bidders.query
+              ),
+              data: first.bidders
+            }
+          ])
+    ].filter((entry) => entry.data !== null)
+  );
+}
+
+async function AuctionLoader({ params, searchParams }: Props) {
+  const [{ auctionId }, { biz }] = await Promise.all([params, loadSearch(searchParams)]);
+  // 요청 시각은 여기서 한 번 정한다. 지난 1년의 끝과 남은 시간이 같은 시각을 본다.
+  const asOf = systemClock.now().toString();
+  const load = await loadAuction({
+    auctionId,
+    asOf,
+    picked: biz,
+    parseId: parseAuctionId,
+    readAuction: getAuctionFromServer,
+    readSession: getCurrentSessionFromServer,
+    readBusinesses: listMyBusinessesFromServer,
+    readOutcome: getMyAuctionOutcomeFromServer,
+    readRounds: listOrganizationRoundsFromServer,
+    readBidders: listOrganizationBiddersFromServer,
+    readMarket: findAnalysisDistributionFromServer,
+    readRosters: listAuctionRostersFromServer,
+    readValues: getMyAuctionModelValuesFromServer
+  });
+  switch (load.kind) {
+    case 'not-found':
+      notFound();
+    case 'failed':
+      return (
+        <BoardScreen header={<AuctionHeaderRow title='공고' />}>
+          <ReadFailure subject='공고' />
+        </BoardScreen>
+      );
+    case 'ready': {
+      const { scope, notice, reads } = load;
+      return (
+        <HydrationBoundary state={hydrationOf(load)}>
+          <NuqsAdapter>
+            <AuctionProvider value={{ scope, notice, reads, asOf, firmPages: firmPagesOpen() }}>
+              <AuctionBoard>
+                <AuctionTiles
+                  roster={<RosterTile />}
+                  past={<PastTile />}
+                  region={<RegionTile />}
+                  replay={<ReplayTile />}
+                  firms={<FirmsTile />}
+                />
+              </AuctionBoard>
+            </AuctionProvider>
+          </NuqsAdapter>
+        </HydrationBoundary>
+      );
+    }
+  }
+}
+
+// params와 searchParams를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다. 첫 읽기 뼈대는 이
+// Suspense 하나가 맡고 `loading.tsx`는 두지 않는다 — 칸의 배치와 뼈대를 이 파일 한 곳에서 고치게 한다.
 export default function AuctionPage(props: Props) {
   return (
-    <Suspense fallback={<AuctionScreenSkeleton />}>
+    <Suspense fallback={<AuctionFallback />}>
       <AuctionLoader {...props} />
     </Suspense>
   );

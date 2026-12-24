@@ -18,6 +18,7 @@ import {
   areaDetailPointsResponse
 } from './analysis-area-detail-fixture';
 import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
+import { auctionBoardResponse } from './auction-board/responses';
 import { auctionDetailResponse } from './auction-detail-fixture';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
@@ -357,6 +358,10 @@ Bun.serve({
     // 운영자 성적 화면은 고른 업체의 장부 12달을 읽는다(#403·#444).
     const firmLedger = operatorFirmLedgerResponse(request);
     if (firmLedger) return firmLedger;
+
+    // 새 공고 상세(#1181·#1183)의 학교(43)와 공고(93xx)다. 학교 화면과 옛 상세의 응답기보다 먼저 답한다.
+    const auctionBoard = auctionBoardResponse(request);
+    if (auctionBoard) return auctionBoard;
 
     // 학교 화면(#315)은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다. 공고 상세의 기관(41)은 아래 응답기가 답한다.
     const organizationLedger = organizationLedgerResponse(request);

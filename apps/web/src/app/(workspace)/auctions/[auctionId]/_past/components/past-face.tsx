@@ -1,0 +1,143 @@
+/** @module 책임: 지난 낙찰 칸의 기본 모습 — 가장 최근 낙찰값과 하한과의 차이, 최근 공고들의 그림 — 을 그린다. 폭이 좁으면 보이는 공고 수와 값표의 이름을 줄인다. */
+'use client';
+
+import { formatValuePercent } from '@/shared/lib/number-format';
+import {
+  LegendMark,
+  TileCaption,
+  TileFigure,
+  TileLegend,
+  TileNumber
+} from '@/shared/ui/expand-board/tile-face';
+
+import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
+import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { gapOf, gapSize } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { pastPlot } from '../utils/past-plot';
+import { faceSeries } from '../utils/past-series';
+import { PastAxis, PastPlotLayers, PastTags } from './past-plot';
+
+const WIDE_COUNT = 12;
+const NARROW_COUNT = 6;
+const NARROW = 560;
+/** 그림 아래 달과 낙찰값 두 줄의 높이다. */
+const FOOT = 46;
+
+export function PastFace({
+  rounds,
+  standing,
+  values
+}: {
+  readonly rounds: readonly Round[];
+  readonly standing: OwnBusiness | null;
+  readonly values: EatbidValues;
+}) {
+  const awarded = rounds.filter(({ win }) => win !== null);
+  const last = awarded.at(-1);
+  if (last === undefined || last.win === null)
+    return (
+      <>
+        <TileNumber size='fact'>
+          <span aria-hidden>–</span>
+          <span className='sr-only'>아직 없음</span>
+        </TileNumber>
+        <TileCaption>이 학교에 낙찰된 공고가 아직 없어요</TileCaption>
+      </>
+    );
+  const recent = awarded.slice(-WIDE_COUNT);
+  // 옆으로 벌려 서는 차례와 달리 범례는 이 칸의 주인공인 낙찰이 먼저다.
+  const legend = faceSeries(recent, standing, values).toSorted(
+    (left, right) => Number(right.key === 'won') - Number(left.key === 'won')
+  );
+  return (
+    <>
+      <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
+      <TileCaption>
+        {last.monthDay} {last.win.name} 낙찰
+        {last.floor === null
+          ? null
+          : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
+      </TileCaption>
+      <TileLegend place='head'>
+        {legend.map(({ key, name, look }) => (
+          <LegendMark
+            key={key}
+            className={
+              look.shape === 'diamond' ? `${look.swatch} rotate-45` : `${look.swatch} rounded-full`
+            }
+          >
+            {name}
+          </LegendMark>
+        ))}
+        <LegendMark className='bg-plot-room'>넣었으면 낙찰인 자리</LegendMark>
+        <LegendMark className='rounded-full border-2 border-plot-floor bg-panel'>
+          하한미달
+        </LegendMark>
+      </TileLegend>
+      <TileFigure>
+        <BoardPlot label={`이 학교 최근 낙찰 ${recent.length}건의 낙찰값, 하한, 참여 업체 값`}>
+          {({ width, height }) => (
+            <FacePlot
+              width={width}
+              height={height}
+              rounds={recent.slice(width < NARROW ? -NARROW_COUNT : -WIDE_COUNT)}
+              standing={standing}
+              values={values}
+            />
+          )}
+        </BoardPlot>
+      </TileFigure>
+    </>
+  );
+}
+
+function FacePlot({
+  width,
+  height,
+  rounds,
+  standing,
+  values
+}: {
+  readonly width: number;
+  readonly height: number;
+  readonly rounds: readonly Round[];
+  readonly standing: OwnBusiness | null;
+  readonly values: EatbidValues;
+}) {
+  const narrow = width < NARROW;
+  const left = narrow ? 0 : 46;
+  const right = narrow ? 70 : 150;
+  const inner = { width: width - left - right, height: Math.max(20, height - FOOT) };
+  const active = rounds.length - 1;
+  const plot = pastPlot({
+    ...inner,
+    rounds,
+    active,
+    series: faceSeries(rounds, standing, values),
+    floorLook: LOOKS.floor
+  });
+  return (
+    <>
+      {narrow ? null : <PastAxis plot={plot} x={left - 8} />}
+      <g transform={`translate(${left} 0)`}>
+        <PastPlotLayers plot={plot} {...inner} active={active} band='fill-plot-focus' />
+        {plot.columns.map(({ round, x, note }) => (
+          <g key={round.auctionId} textAnchor='middle' className='text-table tabular-nums'>
+            <text x={x} y={height - 26} className='fill-tile-sub font-medium'>
+              {round.month}월{note === null ? null : ` ${note}`}
+            </text>
+            <text x={x} y={height - 7} className='fill-plot-won-ink font-bold'>
+              {round.win?.rate.at.toFixed(plot.column < 48 ? 2 : 3)}
+            </text>
+          </g>
+        ))}
+      </g>
+      <g transform={`translate(${width - right} 0)`}>
+        <PastTags plot={plot} named={!narrow} />
+      </g>
+    </>
+  );
+}

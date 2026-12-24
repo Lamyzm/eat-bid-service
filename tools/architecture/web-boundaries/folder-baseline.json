@@ -22,8 +22,6 @@
     "apps/web/src/app/(landing)/_faq/components/faq-tabs.tsx",
     "apps/web/src/app/(workspace)/analysis/(tabs)/_national/components/sido-table.tsx",
     "apps/web/src/app/(workspace)/analysis/(tabs)/_today/components/sido-filter-panel.tsx",
-    "apps/web/src/app/(workspace)/auctions/[auctionId]/_past/components/past-awards-table.tsx",
-    "apps/web/src/app/(workspace)/auctions/[auctionId]/_post/components/my-results-rail.tsx",
     "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_bids/components/firm-bids-table.tsx",
     "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_rail/components/frequent-schools.tsx",
     "apps/web/src/app/(workspace)/review/_monthly/components/business-lines.tsx",

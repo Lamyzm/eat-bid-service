@@ -1,0 +1,131 @@
+/** @module 책임: 명단 표를 그린다. 줄을 누르면 돋보기가 그 값으로 가고, 돋보기를 끌면 표가 그 값의 줄로 따라온다. 돋보기 안에 든 줄은 바탕이 다르다. */
+'use client';
+
+import { memo, useLayoutEffect, useRef } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+import { formatValuePercent } from '@/shared/lib/number-format';
+import { Button } from '@/shared/ui/button';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+
+import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-go';
+import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/sheet-table';
+import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
+import type { LensWindow } from '../utils/lens';
+import type { LineKind, RosterLine } from '../utils/roster-lines';
+
+const INK = {
+  won: 'text-plot-won-ink',
+  mine: 'text-plot-mine-ink',
+  eatbid: 'text-plot-k2-ink',
+  national: 'text-plot-national-ink',
+  other: 'text-ink-1'
+} as const satisfies Record<LineKind, string>;
+
+/** 돋보기 안에 든 줄이다. 마우스를 올려도 이 바탕이 남는다. */
+const SEEN = 'bg-brand-weak group-hover/row:bg-brand-weak';
+
+export function RosterTable({
+  lines,
+  look,
+  follow,
+  onPick
+}: {
+  readonly lines: readonly RosterLine[];
+  readonly look: LensWindow;
+  readonly follow: boolean;
+  readonly onPick: (center: number) => void;
+}) {
+  const body = useRef<HTMLTableSectionElement>(null);
+  const { center, span } = look;
+  const nearest = lines.reduce(
+    (best, line, index) =>
+      Math.abs(line.rate.at - center) < Math.abs((lines[best]?.rate.at ?? 0) - center)
+        ? index
+        : best,
+    0
+  );
+  useLayoutEffect(() => {
+    const row = body.current?.children[nearest]?.getBoundingClientRect();
+    const sheet = body.current?.closest('[data-slot=tile-sheet-scroll]');
+    if (!follow || row === undefined || !sheet) return;
+    // scrollIntoView는 바깥 화면까지 함께 밀어 내린다. 명단 판만 움직여 그 줄을 가운데에 둔다.
+    const view = sheet.getBoundingClientRect();
+    sheet.scrollTop += (row.top + row.bottom - view.top - view.bottom) / 2;
+  }, [follow, nearest]);
+  return (
+    <SheetTable label='이 공고 명단'>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope='col'>순위</TableHead>
+          <TableHead scope='col' className='w-full text-left'>
+            업체
+          </TableHead>
+          <TableHead scope='col'>낙찰률</TableHead>
+          <TableHead scope='col' className='hidden @lg/table:table-cell'>
+            금액
+          </TableHead>
+          <TableHead scope='col'>낙찰과 차이</TableHead>
+          <TableHead scope='col'>
+            <span className='sr-only'>업체 보기</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody ref={body}>
+        {lines.map((line) => (
+          <Line
+            key={line.key}
+            line={line}
+            seen={Math.abs(line.rate.at - center) <= span / 2}
+            onPick={onPick}
+          />
+        ))}
+      </TableBody>
+    </SheetTable>
+  );
+}
+
+const Line = memo(function Line({
+  line: { kind, place, name, party, rate, amount, gap },
+  seen,
+  onPick
+}: {
+  readonly line: RosterLine;
+  readonly seen: boolean;
+  readonly onPick: (center: number) => void;
+}) {
+  const cell = seen ? SEEN : undefined;
+  return (
+    <TableRow className='relative'>
+      <TableCell
+        className={cn(cell, place === '낙찰' ? 'font-bold text-plot-won-ink' : 'text-ink-3')}
+      >
+        {place}
+      </TableCell>
+      <TableHead scope='row' className={cn('max-w-0 text-left', cell)}>
+        {/* 줄 어디를 눌러도 이 단추가 받는다. 업체 화살표만 그 위에 선다. */}
+        <Button
+          variant='ghost'
+          interaction='quiet'
+          className={cn(
+            'h-auto max-w-full justify-start rounded-focus p-0 text-label font-semibold hover:bg-transparent after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:rounded-row focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand',
+            INK[kind === 'won' ? 'other' : kind]
+          )}
+          onClick={() => onPick(rate.at)}
+        >
+          <span className='truncate'>{name}</span>
+        </Button>
+      </TableHead>
+      <TableCell className={cn('font-bold', INK[kind], cell)}>
+        {formatValuePercent(rate.text)}
+      </TableCell>
+      <TableCell className={cn('hidden text-ink-2 @lg/table:table-cell', cell)}>
+        {amount === null ? '–' : wonText(amount)}
+      </TableCell>
+      <TableCell className={cn('font-semibold', cell)}>{gap ?? '–'}</TableCell>
+      <TableCell className={cn('pl-0', cell)}>
+        <FirmGo party={party} name={name} />
+      </TableCell>
+    </TableRow>
+  );
+});
