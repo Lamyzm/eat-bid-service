@@ -4,6 +4,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
@@ -17,18 +18,17 @@ test.use({
 const UPCOMING_AUCTION_ID = '9302';
 const UPCOMING_SCHOOL = '가온중학교';
 
+// dev 서버는 처음 여는 화면을 그때 컴파일한다. 줄을 누른 뒤에 컴파일하면 느린 러너에서 주소가 5초 안에 바뀌지 않아(#1352) 먼저 한 번 연다.
+test.beforeAll(async ({ request }) => {
+  await expect(await request.get(`/auctions/${UPCOMING_AUCTION_ID}`)).toBeOK();
+});
+
 const chevron = (page: Page) => page.getByRole('link', { name: '돌아가기', exact: true });
 const scrollTop = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
 /** 서버가 그린 링크는 붙기 전에도 눌려 `/work`로 간다. 판정을 검사하려면 React가 붙은 뒤에 눌러야 한다. */
 async function clickChevron(page: Page) {
-  await expect
-    .poll(() =>
-      chevron(page).evaluate((node) =>
-        Object.keys(node).some((key) => key.startsWith('__reactProps'))
-      )
-    )
-    .toBe(true);
+  await hydrated(chevron(page));
   await chevron(page).click();
 }
 
