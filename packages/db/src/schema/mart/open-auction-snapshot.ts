@@ -101,8 +101,8 @@ export const openAuctionSnapshot = martSchema.table(
       .references(() => auctionRevision.auctionRevisionId),
     /**
      * 이 공고가 화면에 처음 보인 시각 — 공고를 처음 실은 build의 활성화 시각이다. 빌더가 앞 활성 build의 같은 공고 값을
-     * 이어 받고, 앞 build에 없던 공고만 이 build의 활성화 시각을 받는다. 수집이 처음 본 시각(`ingest.attempt_first_seen`)은
-     * API 역할이 읽지 못하므로 화면의 `N분 전 들어옴`은 이 열을 읽는다.
+     * 이어 받고, 거기 없으면 보존 중인 물린 build의 값을 받으며, 어디에도 없던 공고만 이 build의 활성화 시각을 받는다.
+     * 수집이 처음 본 시각(`ingest.attempt_first_seen`)은 API 역할이 읽지 못하므로 화면의 `N분 전 들어옴`은 이 열을 읽는다.
      *
      * null은 "모른다"다. 앞 활성 build가 없던 첫 build의 줄과 이 열이 생기기 전부터 열려 있던 공고가 그렇다 — 그 줄들에
      * 지금 시각을 찍으면 이미 있던 공고 수천 건이 한꺼번에 방금 들어온 것으로 보인다(AGENTS 3).
