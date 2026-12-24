@@ -43,7 +43,7 @@ type Flow =
   /** 앞 숫자를 NumberFlow에 먼저 세운다. 이 모습은 그려지기 전에 `rolling`으로 넘어간다. */
   | { readonly phase: 'set'; readonly next: string; readonly from: string }
   | { readonly phase: 'rolling'; readonly text: string; readonly from: string }
-  /** 숫자가 통째로 한 칸 밀려 바뀐다. `roll='step'`인 자리와 굴릴 수 없는 브라우저(지원 하한 Chrome 109)다. */
+  /** 숫자가 한 칸 밀려 바뀐다. `roll`이 `digits`가 아닌 자리와 굴릴 수 없는 브라우저(지원 하한 Chrome 109)다. */
   | { readonly phase: 'step'; readonly text: string; readonly from: string };
 
 function useFlow(text: string, arrive: boolean, roll: Roll): Flow {
@@ -75,8 +75,10 @@ function useFlow(text: string, arrive: boolean, roll: Roll): Flow {
 /**
  * `step`은 숫자를 통째로 한 칸 밀고, `digits`는 자리마다 굴린다(NumberFlow). 칸과 판의 주인공 숫자만 `digits`다. 자리마다 굴리면 자리 하나가 프레임마다
  * 스타일을 새로 셈하는 요소 열 개라, 막대 위 숫자처럼 수십 개가 한꺼번에 바뀌는 자리까지 굴리면 화면이 끊긴다(#1289).
+ *
+ * `places`는 바뀐 자리만 한 칸 민다. 초를 세는 시계처럼 쉬지 않고 바뀌는 숫자에 준다. `digits`로 10분을 세면 그동안 CPU를 계속 쓴다.
  */
-type Roll = 'digits' | 'step';
+type Roll = 'digits' | 'step' | 'places';
 
 interface FlowTextProps {
   /** 다 맞춘 글이다(`number-format`의 표기 함수가 낸 글자나 그 글자가 든 짧은 문장). */
@@ -92,19 +94,19 @@ export function FlowText({ children, arrive = false, roll = 'step', className }:
   const flow = useFlow(children, arrive, roll);
   return (
     <span data-slot='flow-number' data-flow={flow.phase} className={className}>
-      {drawn(flow)}
+      {drawn(flow, roll)}
     </span>
   );
 }
 
-function drawn(flow: Flow) {
+function drawn(flow: Flow, roll: Roll) {
   switch (flow.phase) {
     case 'still':
       return flow.text;
     case 'arrive':
       return <ArrivingRuns text={flow.text} />;
     default:
-      return <Runs flow={flow} />;
+      return <Runs flow={flow} onlyPlaces={roll === 'places'} />;
   }
 }
 
@@ -139,14 +141,21 @@ function ArrivingRuns({ text }: { readonly text: string }) {
  * 굴러가기 시작할 때부터 새 글의 자리에 그린다. 앞 숫자를 옛 글의 자리에 세우면 NumberFlow가 그 자리에서 미끄러져 오며 옆 글자를 덮는다. 앞 글에
  * 없던 숫자는 한 바퀴 돌아 나타난다.
  */
-function Runs({ flow }: { readonly flow: Exclude<Flow, { phase: 'still' | 'arrive' }> }) {
+function Runs({
+  flow,
+  onlyPlaces
+}: {
+  readonly flow: Exclude<Flow, { phase: 'still' | 'arrive' }>;
+  readonly onlyPlaces: boolean;
+}) {
   const runs = flowRuns(flow.phase === 'set' ? flow.next : flow.text);
   const from = numbersOf(flow.from);
   return runs.map((run, index) => {
     // oxlint-disable-next-line react/no-array-index-key -- 숫자 사이의 글은 몇 번째인지 말고 이름이 없다.
     if (run.kind === 'text') return <span key={`text/${index}`}>{run.text}</span>;
     const before = from.get(run.key) ?? null;
-    if (flow.phase === 'step') return <SteppingRun key={run.key} run={run} from={before} />;
+    if (flow.phase === 'step')
+      return <SteppingRun key={run.key} run={run} from={before} onlyPlaces={onlyPlaces} />;
     return (
       <RollingRun
         key={run.key}
@@ -164,20 +173,47 @@ function numbersOf(text: string): ReadonlyMap<string, NumberRun> {
 }
 
 /** 앞 숫자가 밀려 나가고 새 숫자가 들어온다. 커지면 아래에서, 작아지면 위에서 들어온다. 겹치는 두 글은 CSS가 그려 문서의 글자에는 새 값만 남는다. */
-function SteppingRun({ run, from }: { readonly run: NumberRun; readonly from: NumberRun | null }) {
+function SteppingRun({
+  run,
+  from,
+  onlyPlaces
+}: {
+  readonly run: NumberRun;
+  readonly from: NumberRun | null;
+  readonly onlyPlaces: boolean;
+}) {
   if (from?.text === run.text) return <span>{run.text}</span>;
   const isDown = from !== null && Number(from.value) > Number(run.value);
+  const { head, before, after, tail } = changedPart(from?.text ?? '', run.text, onlyPlaces);
   return (
-    <span
-      key={run.text}
-      data-slot='flow-step'
-      data-in={run.text}
-      data-out={from?.text ?? ''}
-      data-trend={isDown ? 'down' : 'up'}
-    >
-      <span data-slot='flow-place'>{run.text}</span>
-    </span>
+    <>
+      {head}
+      <span
+        key={run.text}
+        data-slot='flow-step'
+        data-in={after}
+        data-out={before}
+        data-trend={isDown ? 'down' : 'up'}
+      >
+        <span data-slot='flow-place'>{after}</span>
+      </span>
+      {tail}
+    </>
   );
+}
+
+/** 밀 글자와 그대로 둘 앞뒤다. 자릿수가 다르면 같은 자리를 견줄 수 없어 통째로 민다. */
+function changedPart(before: string, after: string, onlyPlaces: boolean) {
+  if (!onlyPlaces || before.length !== after.length) return { head: '', before, after, tail: '' };
+  const isChanged = (char: string, place: number) => char !== before[place];
+  const start = [...after].findIndex(isChanged);
+  const end = [...after].findLastIndex(isChanged) + 1;
+  return {
+    head: after.slice(0, start),
+    before: before.slice(start, end),
+    after: after.slice(start, end),
+    tail: after.slice(end)
+  };
 }
 
 /**

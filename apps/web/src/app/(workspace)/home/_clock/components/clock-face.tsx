@@ -109,10 +109,9 @@ function MainText({
   readonly asOf: string;
 }) {
   const now = useServerNow(asOf, countsTo === null ? 'minute' : 'second');
+  if (countsTo === null) return <EntryNumber>{main}</EntryNumber>;
   return (
-    <EntryNumber>
-      {countsTo === null ? main : leftSecondsText(instantMilliseconds(countsTo) - now)}
-    </EntryNumber>
+    <EntryNumber roll='places'>{leftSecondsText(instantMilliseconds(countsTo) - now)}</EntryNumber>
   );
 }
 

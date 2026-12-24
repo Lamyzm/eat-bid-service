@@ -5,10 +5,17 @@ import { FlowText } from '@/shared/ui/flow-number';
 
 import { useIsEntering } from './expand-board';
 
-export function EntryNumber({ children }: { readonly children: string }) {
+export function EntryNumber({
+  children,
+  roll = 'digits'
+}: {
+  readonly children: string;
+  /** 초마다 바뀌는 동안에는 `places`를 준다. 자리마다 굴리면 그동안 CPU를 계속 쓴다. */
+  readonly roll?: 'digits' | 'places';
+}) {
   const isEntering = useIsEntering();
   return (
-    <FlowText roll='digits' arrive={isEntering}>
+    <FlowText roll={roll} arrive={isEntering}>
       {children}
     </FlowText>
   );
