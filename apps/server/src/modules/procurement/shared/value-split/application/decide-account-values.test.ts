@@ -102,6 +102,39 @@ describe("한 계정의 사업장 값 정하기", () => {
     expect(store.calls.append).toBe(1);
   });
 
+  test("최근 1년 그 지역·품목에 넣은 사업장이 첫 값을 받고, 이어지지 않은 사업장은 뒤 번호를 받는다", async () => {
+    const shops: readonly Shop[] = [...TEN.slice(0, 5), { id: 40n, firm: null }];
+    const auctions = [1n, 2n, 3n, 4n, 5n, 6n];
+    const store = storeOf(shops);
+    for (const id of auctions) store.recent.set(id, new Set([503n, 505n]));
+    await splitAccountValues(store).decide(inputOf(shops, auctions.map((id) => rowOf(id))));
+    for (const id of auctions) {
+      const order = store.assignments.filter((assignment) => assignment.auctionAttemptId === id).map((assignment) => assignment.registeredBusinessId);
+      expect(new Set(order.slice(0, 2))).toEqual(new Set([23n, 25n]));
+      expect(order).toHaveLength(shops.length);
+    }
+  });
+
+  test("지난 투찰은 배정하는 시각 앞 1년만 새로 배정할 공고에 대해 읽고, 배정한 뒤에 바뀌어도 번호는 그대로다", async () => {
+    const store = storeOf(TEN);
+    const account = splitAccountValues(store);
+    const first = await account.decide(inputOf(TEN, [rowOf(1n)]));
+    expect(store.recentQueries).toEqual([{
+      auctionAttemptIds: [1n], supplierPartyIds: TEN.map((shop) => shop.firm!),
+      openedFrom: Temporal.Instant.from("2025-12-06T01:00:00Z"), openedBefore: NOW,
+    }]);
+    store.recent.set(1n, new Set([510n]));
+    const again = await account.decide(inputOf(TEN, [rowOf(1n), rowOf(2n)], { asOf: NOW.add({ hours: 24 * 30 }) }));
+    expect(store.recentQueries.slice(1).map((query) => query.auctionAttemptIds)).toEqual([[2n]]);
+    for (const shop of TEN) expect(amountOf(again.of(1n, shop.id))).toBe(amountOf(first.of(1n, shop.id)));
+  });
+
+  test("사업장이 하나면 지난 투찰을 읽지 않는다", async () => {
+    const store = storeOf(TEN.slice(0, 1));
+    await splitAccountValues(store).decide(inputOf(TEN.slice(0, 1), [rowOf(1n)]));
+    expect(store.recentQueries).toEqual([]);
+  });
+
   test("같은 공고를 다시 물으면 모델 값이 바뀌었어도 처음 배정한 값이고 새로 쓰지 않는다", async () => {
     const store = storeOf(TEN);
     const first = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n)]));

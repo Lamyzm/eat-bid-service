@@ -4,11 +4,14 @@
 import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { latestRevisionOrder } from "../../../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
+import { ELIGIBILITY_AREA_ROLE } from "../../../../infrastructure/drizzle/eligibility-area-sql";
+import { itemAtomCte } from "../../../../infrastructure/drizzle/open-auction-queries";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
-import type { StoredValueSplitAssignment, ValueSplitQuery, ValueSplitState, ValueSplitStore } from "../../application/value-split-store";
+import type { RecentBidderQuery, StoredValueSplitAssignment, ValueSplitQuery, ValueSplitState, ValueSplitStore } from "../../application/value-split-store";
 
 type StateRow = Readonly<{
   /** 배정 줄이 아니라 "이미 본 공고" 표지면 null이다. */
@@ -63,6 +66,16 @@ export class DrizzleValueSplitStore implements ValueSplitStore {
         ) lock_key`);
   }
 
+  async recentBidders(transaction: TransactionHandle, query: RecentBidderQuery): Promise<ReadonlyMap<bigint, ReadonlySet<bigint>>> {
+    const result = await execute(transaction, recentBiddersQuery(query));
+    const bidders = new Map<bigint, Set<bigint>>();
+    for (const row of Array.isArray(result) ? result as RecentBidderRow[] : []) {
+      const auction = bigintValue(row.auction_attempt_id);
+      bidders.set(auction, (bidders.get(auction) ?? new Set()).add(bigintValue(row.supplier_party_id)));
+    }
+    return bidders;
+  }
+
   async append(transaction: TransactionHandle, input: Parameters<ValueSplitStore["append"]>[1]): Promise<void> {
     for (let start = 0; start < input.assignments.length; start += ROWS_PER_INSERT) {
       await execute(transaction, insertOf({ ...input, assignments: input.assignments.slice(start, start + ROWS_PER_INSERT) }));
@@ -109,6 +122,47 @@ export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
            and record.method in ('learned', 'segment-pick', 'market-pick')
       ) shown
      order by sort_id`;
+}
+
+type RecentBidderRow = Readonly<{ auction_attempt_id: string; supplier_party_id: string }>;
+
+/**
+ * 공고마다 창 안에서 같은 지역·품목에 넣은 업체다. 공고의 지역·품목은 최신 개정본, 지난 투찰은 그 투찰이 달린 개정본에서 읽는다. 지난 투찰을 먼저
+ * (업체, 지역, 품목) 짝으로 줄인 뒤 공고와 맞댄다 — 투찰을 그대로 맞대면 업체 투찰 수와 공고 수가 곱해진다. 품목이 비면 지역만 맞춘다.
+ */
+export function recentBiddersQuery(query: RecentBidderQuery): SQL {
+  return sql`
+    with ${itemAtomCte()},
+    target as materialized (
+      select distinct on (revision.auction_attempt_id) revision.auction_attempt_id, revision.auction_revision_id
+        from core.auction_revision revision
+       where revision.auction_attempt_id = any(${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[])
+       order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
+    ), target_code as materialized (
+      select target.auction_attempt_id, area.code_value_id as area_id, item.code_value_id as item_id
+        from target
+        join core.auction_revision_code_value area
+          on area.auction_revision_id = target.auction_revision_id and area.role = ${ELIGIBILITY_AREA_ROLE}
+        left join (core.auction_revision_code_value item join item_atom on item_atom.code_value_id = item.code_value_id)
+          on item.auction_revision_id = target.auction_revision_id and item.role = 'item'
+    ), past as materialized (
+      select distinct bid.supplier_party_id, bid.auction_revision_id
+        from core.bid_submission bid
+       where bid.supplier_party_id = any(${bigintArrayLiteral(query.supplierPartyIds)}::bigint[])
+         and bid.opened_at >= ${query.openedFrom.toString()}::timestamptz
+         and bid.opened_at < ${query.openedBefore.toString()}::timestamptz
+    ), past_code as materialized (
+      select distinct past.supplier_party_id, area.code_value_id as area_id, item.code_value_id as item_id
+        from past
+        join core.auction_revision_code_value area
+          on area.auction_revision_id = past.auction_revision_id and area.role = ${ELIGIBILITY_AREA_ROLE}
+        left join (core.auction_revision_code_value item join item_atom on item_atom.code_value_id = item.code_value_id)
+          on item.auction_revision_id = past.auction_revision_id and item.role = 'item'
+    )
+    select distinct target_code.auction_attempt_id::text as auction_attempt_id, past_code.supplier_party_id::text as supplier_party_id
+      from target_code
+      join past_code on past_code.area_id = target_code.area_id
+     where target_code.item_id is null or past_code.item_id is null or target_code.item_id = past_code.item_id`;
 }
 
 function insertOf(input: Parameters<ValueSplitStore["append"]>[1]): SQL {

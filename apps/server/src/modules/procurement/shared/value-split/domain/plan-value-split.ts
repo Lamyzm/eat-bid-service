@@ -37,6 +37,8 @@ export interface SplitPlanInput {
   readonly unassigned: readonly SplitBusiness[];
   /** 계정의 활성 사업장 전부다(등록 순). 번호를 돌리는 단위다. */
   readonly businessIds: readonly bigint[];
+  /** 최근 1년 그 지역·품목에 넣은 사업장이다. 앞 번호를 받는다. */
+  readonly recentIds: ReadonlySet<bigint>;
   /** 새 배정에 쓰지 못하는 칸이다: 이 공고·기초금액에 이미 배정한 칸과, 빠진 사업장이 전에 받은 칸(그 값으로 이미 넣었을 수 있다). */
   readonly takenCells: readonly number[];
   /** 전국 규칙의 칸(1순위부터)이다. 규칙이 서지 않으면 비어 있다. */
@@ -80,7 +82,7 @@ export function planValueSplit(input: SplitPlanInput): readonly PlannedSplit[] {
       give(business!, business!.ownCell!, "own", null);
     }
   }
-  const basis = turnOf(input.auctionAttemptId, input.businessIds).find((id) => input.gainOf(id) !== null) ?? null;
+  const basis = turnOf(input.auctionAttemptId, input.businessIds, input.recentIds).find((id) => input.gainOf(id) !== null) ?? null;
   const headBasis = planned.find((entry) => entry.reason === "own" && input.gainOf(entry.registeredBusinessId) !== null)?.registeredBusinessId;
   const gainBusiness = headBasis ?? basis;
   const gain = gainBusiness === null ? null : input.gainOf(gainBusiness);
@@ -104,14 +106,17 @@ export function planValueSplit(input: SplitPlanInput): readonly PlannedSplit[] {
 
 function inTurn(input: SplitPlanInput): readonly SplitBusiness[] {
   const byId = new Map(input.unassigned.map((business) => [business.registeredBusinessId, business]));
-  return turnOf(input.auctionAttemptId, input.businessIds).flatMap((id) => byId.get(id) ?? []);
+  return turnOf(input.auctionAttemptId, input.businessIds, input.recentIds).flatMap((id) => byId.get(id) ?? []);
 }
 
-/** 이 공고의 번호 순서다. 등록 순을 공고 번호로 정한 만큼 돌린다 — 공고가 쌓이면 사업장마다 같은 횟수로 첫 번호를 받는다. */
-export function turnOf(auctionAttemptId: bigint, businessIds: readonly bigint[]): readonly bigint[] {
-  if (businessIds.length === 0) return [];
-  const offset = spread(auctionAttemptId) % businessIds.length;
-  return [...businessIds.slice(offset), ...businessIds.slice(0, offset)];
+/**
+ * 이 공고의 번호 순서다. 최근 1년 그 지역·품목에 넣은 사업장이 먼저이고, 두 묶음 안에서는 등록 순을 공고 번호로 정한 만큼 돌린다 — 공고가 쌓이면 같은
+ * 묶음의 사업장이 같은 횟수로 앞 번호를 받는다. 넣지 않을 공고의 앞 번호를 받아 다른 사업장의 값만 밀리는 일을 줄인다.
+ */
+export function turnOf(auctionAttemptId: bigint, businessIds: readonly bigint[], recentIds: ReadonlySet<bigint>): readonly bigint[] {
+  const start = spread(auctionAttemptId);
+  const rotated = (ids: readonly bigint[]) => ids.length === 0 ? [] : [...ids.slice(start % ids.length), ...ids.slice(0, start % ids.length)];
+  return [...rotated(businessIds.filter((id) => recentIds.has(id))), ...rotated(businessIds.filter((id) => !recentIds.has(id)))];
 }
 
 /** 공고 번호를 흩는 FNV-1a다. 번호를 그대로 나누면 같은 날 잇달아 올라온 공고의 순서가 규칙적으로 이어진다. */

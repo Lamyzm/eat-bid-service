@@ -10,6 +10,7 @@ const rounds = Array.from({ length: 40 }, (_, index) => ({
 }) as unknown as MarketRound);
 const gain = new SplitGain(rounds, PLANNED_RATIO_DISTRIBUTION);
 const IDS = [11n, 12n, 13n, 14n, 15n, 16n, 17n, 18n, 19n, 20n];
+const NONE: ReadonlySet<bigint> = new Set();
 const RULE = [9925, 9970, 10000];
 /** 기초금액 100만 원, 하한 90%다. 칸 하나가 90원이라 금액이 겹치지 않는다. */
 const fine = (cell: number) => String(Math.ceil((900_000 * cell) / 10_000));
@@ -19,6 +20,7 @@ function plan(overrides: Partial<SplitPlanInput> & { own?: Readonly<Record<strin
   return planValueSplit({
     auctionAttemptId: 900n,
     businessIds,
+    recentIds: NONE,
     unassigned: businessIds.map((id) => ({
       registeredBusinessId: id, ownCell: overrides.own?.[String(id)] ?? null, carriedCell: overrides.carried?.[String(id)] ?? null,
       elsewhereCell: overrides.elsewhere?.[String(id)] ?? null,
@@ -34,8 +36,8 @@ const everyone = (cell: number) => Object.fromEntries(IDS.map((id) => [String(id
 
 describe("한 공고의 번호 순서", () => {
   test("같은 공고는 늘 같은 순서이고 등록 순을 돌린 것이다", () => {
-    const turn = turnOf(900n, IDS);
-    expect(turnOf(900n, IDS)).toEqual(turn);
+    const turn = turnOf(900n, IDS, NONE);
+    expect(turnOf(900n, IDS, NONE)).toEqual(turn);
     const start = IDS.indexOf(turn[0]!);
     expect(turn).toEqual([...IDS.slice(start), ...IDS.slice(0, start)]);
   });
@@ -43,7 +45,7 @@ describe("한 공고의 번호 순서", () => {
   test("잇단 공고 3천 건에서 사업장마다 첫 번호를 받는 횟수가 고르다", () => {
     const counts = new Map(IDS.map((id) => [id, 0]));
     for (let auction = 5_000_000n; auction < 5_003_000n; auction += 1n) {
-      const head = turnOf(auction, IDS)[0]!;
+      const head = turnOf(auction, IDS, NONE)[0]!;
       counts.set(head, counts.get(head)! + 1);
     }
     for (const count of counts.values()) {
@@ -53,9 +55,34 @@ describe("한 공고의 번호 순서", () => {
   });
 });
 
+describe("최근 1년에 넣은 사업장이 있는 공고의 번호 순서", () => {
+  const recent = new Set([13n, 17n, 20n]);
+
+  test("넣은 사업장이 모두 앞에 서고 두 묶음 안에서는 각각 등록 순을 돌린 것이다", () => {
+    for (let auction = 900n; auction < 930n; auction += 1n) {
+      const turn = turnOf(auction, IDS, recent);
+      expect(new Set(turn.slice(0, 3))).toEqual(recent);
+      expect(turn.slice(3)).toEqual([...turnOf(auction, IDS.filter((id) => !recent.has(id)), NONE)]);
+      expect(turn.slice(0, 3)).toEqual([...turnOf(auction, [13n, 17n, 20n], NONE)]);
+    }
+  });
+
+  test("잇단 공고 3천 건에서 넣은 사업장끼리 첫 번호를 받는 횟수가 고르고 나머지는 첫 번호를 받지 않는다", () => {
+    const counts = new Map(IDS.map((id) => [id, 0]));
+    for (let auction = 5_000_000n; auction < 5_003_000n; auction += 1n) {
+      const head = turnOf(auction, IDS, recent)[0]!;
+      counts.set(head, counts.get(head)! + 1);
+    }
+    for (const [id, count] of counts) {
+      if (!recent.has(id)) expect(count).toBe(0);
+      else expect(Math.abs(count - 1000)).toBeLessThan(120);
+    }
+  });
+});
+
 describe("한 계정의 공고별 배정", () => {
   test("다른 계정에서 받은 배수는 번호가 앞이어도 이 계정에서 이미 보인 배수를 가져가지 못한다", () => {
-    const [first, last] = [turnOf(900n, IDS)[0]!, turnOf(900n, IDS).at(-1)!];
+    const [first, last] = [turnOf(900n, IDS, NONE)[0]!, turnOf(900n, IDS, NONE).at(-1)!];
     const planned = plan({ own: everyone(9956), gainOf: () => gain, elsewhere: { [String(first)]: 9940 }, carried: { [String(last)]: 9940 } });
     expect(planned.find((entry) => entry.registeredBusinessId === last)).toMatchObject({ cell: 9940, reason: "carried" });
     expect(planned.find((entry) => entry.registeredBusinessId === first)!.cell).not.toBe(9940);
@@ -63,7 +90,7 @@ describe("한 계정의 공고별 배정", () => {
 
   test("첫 번호 사업장은 자기 값을 받고 나머지는 앞선 값들 위에서 고른 서로 다른 값을 받는다", () => {
     const planned = plan({ own: everyone(9956), gainOf: () => gain });
-    const turn = turnOf(900n, IDS);
+    const turn = turnOf(900n, IDS, NONE);
     expect(planned.map((entry) => entry.registeredBusinessId)).toEqual([...turn]);
     expect(planned[0]).toEqual({ registeredBusinessId: turn[0]!, cell: 9956, reason: "own", basisBusinessId: null });
     const taken = [9956];
@@ -82,7 +109,7 @@ describe("한 계정의 공고별 배정", () => {
   });
 
   test("첫 번호 사업장에 자기 값이 없으면 번호 순서로 처음 만나는 자기 값이 첫 값이다", () => {
-    const turn = turnOf(900n, IDS);
+    const turn = turnOf(900n, IDS, NONE);
     const planned = plan({ own: { [String(turn[3]!)]: 9942 }, gainOf: (id) => id === turn[3] ? gain : null });
     expect(planned[0]).toMatchObject({ registeredBusinessId: turn[3]!, cell: 9942, reason: "own" });
     expect(planned.slice(1).every((entry) => entry.basisBusinessId === turn[3])).toBe(true);

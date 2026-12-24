@@ -4,6 +4,7 @@
  */
 import { DecideAccountValues } from "../src/modules/procurement/shared/value-split/application/decide-account-values";
 import type {
+  RecentBidderQuery,
   StoredValueSplitAssignment,
   ValueSplitQuery,
   ValueSplitState,
@@ -17,7 +18,7 @@ const directTransactions: UnitOfWork = { run: (work) => work({} as TransactionHa
 const untouchable = () => Promise.reject(new Error("값 나누기가 꺼졌는데 배정 저장소를 불렀다"));
 
 export function unsplitAccountValues(): DecideAccountValues {
-  return new DecideAccountValues({ run: untouchable }, { read: untouchable, lock: untouchable, append: untouchable }, valueReads(), false);
+  return new DecideAccountValues({ run: untouchable }, { read: untouchable, lock: untouchable, recentBidders: untouchable, append: untouchable }, valueReads(), false);
 }
 
 /** 배정을 메모리에 쌓는다. 사업자번호는 `numbers`(등록 사업장 번호 → 사업자번호)에서 찾는다. */
@@ -44,6 +45,15 @@ export class MemoryValueSplitStore implements ValueSplitStore {
     this.beforeLock?.();
     this.beforeLock = null;
     return Promise.resolve();
+  }
+
+  /** 공고마다 최근 1년 그 지역·품목에 넣은 업체다. */
+  readonly recent = new Map<bigint, ReadonlySet<bigint>>();
+  readonly recentQueries: RecentBidderQuery[] = [];
+
+  recentBidders(_transaction: TransactionHandle, query: RecentBidderQuery): Promise<ReadonlyMap<bigint, ReadonlySet<bigint>>> {
+    this.recentQueries.push(query);
+    return Promise.resolve(this.recent);
   }
 
   append(_transaction: TransactionHandle, input: Parameters<ValueSplitStore["append"]>[1]): Promise<void> {

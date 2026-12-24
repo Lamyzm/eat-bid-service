@@ -20,6 +20,7 @@ import type { ValueReads } from "../../value-reads/application/value-reads";
 import { planValueSplit, VALUE_SPLIT_RULE_VERSION } from "../domain/plan-value-split";
 import { SplitGain } from "../domain/split-gain";
 import { AccountValues, amountKey } from "./account-values";
+import { readRecentBidders, recentBusinessIds, type RecentBidders } from "./recent-bidders";
 import { assignedValueOf, assignmentOf, cellOf } from "./value-split-record";
 import type { StoredValueSplitAssignment, ValueSplitAssignment, ValueSplitState, ValueSplitStore } from "./value-split-store";
 
@@ -91,14 +92,20 @@ export class DecideAccountValues {
       auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
       businessNumbers: input.valued.businesses.map((business) => business.businessNumber),
     };
-    const before = await this.transactions.run((transaction) => this.store.read(transaction, query));
+    const { businesses } = splitScopeOf(input);
+    const { before, recent } = await this.transactions.run(async (transaction) => {
+      const state = await this.store.read(transaction, query);
+      return { before: state, recent: await readRecentBidders(this.store, transaction, {
+        businesses, asOf: input.asOf, auctionAttemptIds: input.mode === "preview" ? [] : unassignedAuctionIds(input, targets, byAuctionOf(state)),
+      }) };
+    });
     const beforeByAuction = byAuctionOf(before);
     const seen = new Map<bigint, PlannedAuction>();
     for (const target of targets) {
       // 처음 배정하는 공고가 수백 건이면 계산이 1초 안팎 걸린다. 공고마다 밀린 요청을 먼저 처리하게 한다. 잠근 뒤의 계산에서는 차례를 주지 않는다 —
       // 앞에서 기억한 합을 다시 써서 짧고, 잠금을 오래 쥐면 안 된다.
       if (seen.size > 0) await new Promise((resolve) => setImmediate(resolve));
-      const plan = planFor(input, target, before, beforeByAuction, gains);
+      const plan = planFor(input, target, before, beforeByAuction, gains, recent);
       if (plan !== null) seen.set(target.auctionAttemptId, plan);
     }
     const pending = targets.filter((target) => (seen.get(target.auctionAttemptId)?.added.length ?? 0) > 0);
@@ -109,7 +116,7 @@ export class DecideAccountValues {
       const state = await this.store.read(transaction, { ...query, auctionAttemptIds: pending.map((target) => target.auctionAttemptId) });
       const byAuction = byAuctionOf(state);
       const plans = new Map(pending.flatMap((target) => {
-        const plan = planFor(input, target, state, byAuction, gains);
+        const plan = planFor(input, target, state, byAuction, gains, recent);
         return plan === null ? [] : [[target.auctionAttemptId, plan] as const];
       }));
       const assignments = [...plans.values()].flatMap((plan) => plan.added);
@@ -184,6 +191,16 @@ function splitScopeOf(input: DecideAccountValuesInput): {
   return { businesses: input.valued.businesses, includes: (assignment) => assignment.workspaceId === input.workspaceId };
 }
 
+/** 아직 배정받지 못한 사업장이 있는 공고다. */
+function unassignedAuctionIds(input: DecideAccountValuesInput, targets: readonly SplitTarget[], byAuction: AssignmentsByAuction): readonly bigint[] {
+  const { businesses, includes } = splitScopeOf(input);
+  return targets.flatMap((target) => {
+    const assigned = new Set((byAuction.get(target.auctionAttemptId) ?? []).flatMap((assignment) =>
+      includes(assignment) && amountKey(assignment.baseAmount) === amountKey(target.baseAmount) ? [assignment.businessNumber] : []));
+    return businesses.every((business) => assigned.has(business.businessNumber)) ? [] : [target.auctionAttemptId];
+  });
+}
+
 /** 공고 하나의 배정이다. 나누기를 켜기 전에 본 공고면 null이다. */
 function planFor(
   input: DecideAccountValuesInput,
@@ -191,11 +208,14 @@ function planFor(
   state: ValueSplitState,
   byAuction: AssignmentsByAuction,
   gains: GainOf,
+  recent: RecentBidders,
 ): PlannedAuction | null {
   const assignments = byAuction.get(target.auctionAttemptId) ?? [];
   const mine = assignments.filter(splitScopeOf(input).includes);
   if (mine.length === 0 && state.shownAuctionIds.has(target.auctionAttemptId)) return null;
-  return planOf(input.mode, splitScopeOf(input).businesses, input.valued, target, mine, assignments, gains);
+  const { businesses } = splitScopeOf(input);
+  const recentIds = recentBusinessIds(businesses, recent.get(target.auctionAttemptId));
+  return planOf(input.mode, businesses, input.valued, target, mine, assignments, gains, recentIds);
 }
 
 function planOf(
@@ -206,6 +226,7 @@ function planOf(
   mine: readonly StoredValueSplitAssignment[],
   assignments: readonly StoredValueSplitAssignment[],
   gains: GainOf,
+  recentIds: ReadonlySet<bigint>,
 ): PlannedAuction {
   const current = mine.filter((assignment) => amountKey(assignment.baseAmount) === amountKey(target.baseAmount));
   // 다시 등록한 사업장은 번호가 새로 붙지만 같은 사업장이다. 사업자번호로 찾아 전에 받은 값을 그대로 준다.
@@ -234,6 +255,7 @@ function planOf(
   const planned = planValueSplit({
     auctionAttemptId: target.auctionAttemptId,
     businessIds: members.map((business) => business.registeredBusinessId),
+    recentIds,
     unassigned: unassigned.map((business) => {
       const own = ownOf(business);
       return {
