@@ -124,7 +124,7 @@ export const myPanelNoticeV1ResponseSchema = z.discriminatedUnion("state", [
     state: z.literal("waiting"),
     /** 명단을 공개하는 경계(개찰 + 20분)다. 개찰 시각을 모르면 null이다. */
     rosterExpectedAt: instantTextSchema.nullable(),
-    /** 확장이 이 사업장의 eaT 화면에서 본 마지막 넣은 금액이다. 본 적이 없으면 null이다. */
+    /** 확장이 이 사업장의 eaT 화면에서 본 마지막 넣은 금액이다. 본 적이 없거나 마감 시각을 모르는 공고면 null이다. */
     bid: auctionLedgerValueSchema.nullable(),
     eatbid: panelNoticeEatbidSchema,
   }),

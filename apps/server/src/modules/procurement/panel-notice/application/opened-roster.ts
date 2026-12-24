@@ -4,7 +4,7 @@
  */
 import type { Money } from "@eatbid/domain";
 
-import { baseRelativeOf, belowFloorAmount, compareAmounts, compareRates, ledgerAmount, type LedgerValue } from "../../application/auction-ledger-row";
+import { baseRelativeOf, belowFloorAmount, compareAmounts, compareBidRates, ledgerAmount, type LedgerValue } from "../../application/auction-ledger-row";
 import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-reader";
 import type { AuctionRosterRecord, RosterSubmissionRecord } from "../../application/auction-roster-reader";
 
@@ -55,7 +55,7 @@ export function placeOf(roster: OpenedRoster, supplierPartyId: bigint): number |
   const standing = standingBids(roster);
   const own = standing?.find(({ row }) => row.supplierPartyId === supplierPartyId);
   if (standing === null || own === undefined) return null;
-  const ahead = standing.filter(({ row }) => row.supplierPartyId !== supplierPartyId && compareRates(row.bidRate, own.row.bidRate) < 0);
+  const ahead = standing.filter(({ row }) => row.supplierPartyId !== supplierPartyId && compareBidRates(row.bidRate, own.row.bidRate) < 0);
   return 1 + new Set(ahead.map(({ row }) => row.supplierPartyId)).size;
 }
 

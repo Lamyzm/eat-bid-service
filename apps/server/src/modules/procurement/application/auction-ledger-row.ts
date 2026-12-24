@@ -105,7 +105,7 @@ export function compareAmounts(left: Money, right: Money): number {
 }
 
 /** 투찰률 둘의 순서다. 소수 셋째 자리까지 정수로 맞춰 견준다(`sameRate`와 같은 셈). */
-export function compareRates(left: string, right: string): number {
+export function compareBidRates(left: string, right: string): number {
   return compareScaled(left, right, 3);
 }
 
