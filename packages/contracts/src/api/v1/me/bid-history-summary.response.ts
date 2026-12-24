@@ -61,8 +61,9 @@ export const bidHistoryTallySchema = z.strictObject({
  *
  * - "넣은 공고"는 그 사업장 업체의 투찰이 개찰 명단에 있는 공고다(결과 장부의 명단 줄과 같은 정의). 개찰 전 공고는 들지 않는다.
  * - `window`는 개찰 시각 기준이다. 시작은 KST 오늘에서 12달 거슬러 간 날의 다음 날 0시이고 끝은 요청 시각이다.
- * - `total`은 합친 수다. 같은 공고에 사업장 둘이 넣어도 1이라 `businesses`를 더하면 `total`보다 클 수 있다. `not-linked` 사업장이 섞여 있으면
- *   그 사업장을 뺀 나머지의 수다.
+ * - `total`은 합친 수다. 같은 공고에 사업장 둘이 넣어도 1이라 `businesses`를 더하면 `total`보다 클 수 있다. `total.state`가
+ *   `counted`여도 `not-linked` 사업장이 섞여 있을 수 있고, 그때는 그 사업장을 뺀 나머지의 수다. 어느 사업장이 빠졌는지는 `businesses`의 `state`로 안다.
+ *   `not-computed`는 근거 mart가 모든 사업장에 함께 쓰여 이어진 사업장 전부와 `total`에 같이 나온다.
  * - `businesses`는 고른 사업장마다 한 줄이며 기록이 없는 사업장도 빠지지 않는다. 까닭은 `state`가 말한다.
  * - 내 기록이라 이용권과 상관없이 같다.
  * - 근거(AGENTS 7): 넣은 공고는 업체 회차 mart, 지역은 참가제한지역 회차 mart, 품목은 회차 요약 mart의 활성 build에서 읽는다. 그 build 뒤에
