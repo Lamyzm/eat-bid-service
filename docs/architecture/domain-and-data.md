@@ -501,7 +501,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 계산 상태(대기·계산 중·끝·실패)는 열로 두지 않는다. dataplane은 app에 쓰지 않으므로 서버가 `mart.value_model_score_target`과
 `mart.build`에서 파생한다 — 활성 성적에 그 기간을 담은 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
-`failed`면 실패, 없으면 대기다. 실패한 대상은 운영자가 빼고 다시 넣어야 다시 계산된다.
+`failed`면 실패, 없으면 대기다. DB 일시 오류로 실패한 대상은 모두 세 번까지 저절로 다시 계산되고, 그 밖의 실패는 다음 달이 되거나 운영자가 빼고
+다시 넣어야 다시 계산된다(ADR 0123 2026-12-24 보완).
 
 #### 운영 사건 (`app.operator_event`)
 

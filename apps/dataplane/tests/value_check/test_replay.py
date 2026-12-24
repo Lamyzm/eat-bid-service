@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -21,7 +22,7 @@ from eatbid.value_check.job import (
     score_firm,
 )
 from eatbid.value_check.model_archive import archived_models
-from eatbid.value_check.reader import (
+from eatbid.value_check.pending import (
     CheckState,
     CheckTarget,
     LastRun,
@@ -246,6 +247,71 @@ def test_모두_지난_달까지_성적에_있으면_할_일이_없다() -> None
     ).is_empty
 
 
+def _failed(category: str, starts: list[datetime]) -> LastRun:
+    """지난 달까지 계산하다 실패한 마지막 실행이다. `starts`는 이어진 일시 오류 실행들의 시작 시각이다."""
+    return LastRun(
+        status="failed",
+        to_month=NOVEMBER,
+        started_at=starts[-1] if starts else _AT + timedelta(minutes=1),
+        failure_category=category,
+        transient_failures=tuple(starts),
+    )
+
+
+@pytest.mark.parametrize(("attempts", "again"), [(1, True), (2, True), (3, False)])
+def test_일시_오류로_실패한_업체는_모두_세_번까지만_다시_집는다(
+    attempts: int, again: bool
+) -> None:
+    starts = [_AT + timedelta(minutes=5 * n) for n in range(1, attempts + 1)]
+    state = replace(
+        _state([2], active={}, last={}),
+        last_runs={2: _failed("TRANSIENT_NETWORK", starts)},
+    )
+    assert (pending_work(state, NOVEMBER).compute is not None) is again
+
+
+def test_계산_오류로_실패한_업체는_한_번도_다시_집지_않는다() -> None:
+    state = replace(
+        _state([2], active={}, last={}), last_runs={2: _failed("CONFIGURATION", [])}
+    )
+    assert pending_work(state, NOVEMBER).compute is None
+
+
+def test_운영자가_다시_넣으면_그_앞의_일시_오류는_세지_않는다() -> None:
+    starts = [_AT + timedelta(minutes=5 * n) for n in range(1, 5)]
+    state = replace(
+        _state([2], active={}, last={}, last_since=starts[2]),
+        last_runs={2: _failed("TRANSIENT_NETWORK", starts)},
+    )
+    # 다시 넣은 시각부터 두 번 실패했다. 앞의 두 번까지 세면 이미 네 번이라 멈췄을 것이다.
+    assert pending_work(state, NOVEMBER).compute is not None
+
+
+@pytest.mark.parametrize(
+    ("failures", "empty"),
+    [
+        ((), False),
+        (("TRANSIENT_NETWORK",) * 2, False),
+        (("TRANSIENT_NETWORK",) * 3, True),
+        (("CONFIGURATION",), True),
+    ],
+)
+def test_빼기만_하는_회차도_일시_오류만_세_번까지_다시_한다(
+    failures: tuple[str, ...], empty: bool
+) -> None:
+    state = replace(_state([], active={1: NOVEMBER}, last={}), drop_failures=failures)
+    work = pending_work(state, NOVEMBER)
+    assert work.dropped == (1,) and work.is_empty is empty
+
+
+def test_빼기가_막혀_있어도_새로_계산할_업체가_있으면_그_회차가_함께_뺀다() -> None:
+    state = replace(
+        _state([2], active={1: NOVEMBER}, last={}), drop_failures=("CONFIGURATION",)
+    )
+    work = pending_work(state, NOVEMBER)
+    assert work.compute is not None and work.dropped == (1,) and not work.is_empty
+
+
 def test_달이_넘어가면_성적에_있는_업체도_다시_계산하고_그_업체_줄은_옮기지_않는다() -> (
     None
 ):
@@ -380,6 +446,16 @@ def test_성적_build_키는_대상_묶음과_직전_build와_재생_달마다_�
     assert base != score_calc_version(3, [1, 2], [], 6, 100)
     assert base != score_calc_version(3, [1, 2], [], 5, 101)
     assert base != score_calc_version(None, [1, 2], [3], 5, 100)
+
+
+def test_실패한_build가_없으면_키는_전과_같고_실패할_때마다_다른_키가_된다() -> None:
+    # 실패 번호를 싣기 전 코드가 낸 값이다. 정상 회차의 키가 바뀌면 배포 전에 죽은 build를 이어받지 못한다.
+    fingerprint = score_calc_version(3, [1, 2], [], 5, 100).split("-")[1]
+    assert fingerprint == "c146cd33b5450bf1"
+    keys = {
+        score_calc_version(None, [1, 2], [3], 5, 100, failed) for failed in (None, 6, 7)
+    }
+    assert len(keys) == 3 and all(len(key) <= 32 for key in keys)
 
 
 def test_이미지에_실린_달별_모형은_모두_메타와_맞고_달이_이어진다() -> None:

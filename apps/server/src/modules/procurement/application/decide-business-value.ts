@@ -19,8 +19,9 @@ import type { MarketPickPosition } from "../domain/market-position-pick";
 import { learnedDisplayEntry, ruleDisplayEntry, type BidDisplayEntry } from "./bid-display-ledger";
 import { positionBaseRelativeRate } from "../domain/bid-position-rule";
 import { SEGMENT_POSITION_PICK } from "../domain/segment-position-pick-table";
+import type { SelectableValueModel } from "../domain/value-model-selection";
 import { learnedPickFor, type LearnedFirmCellRecord, type LearnedPickDecision } from "./decide-learned-pick";
-import { marketPickFor } from "./decide-market-pick";
+import { marketPickFor, type MarketPickDecision } from "./decide-market-pick";
 import type { SegmentPickDecision } from "./decide-segment-pick";
 
 type Position = Omit<MarketPickPosition, "order">;
@@ -55,7 +56,11 @@ export type BusinessValueRecord =
   }
   | { readonly kind: "value"; readonly method: "national-rule"; readonly position: Position; readonly source: { readonly kind: "rule" } }
   | { readonly kind: "no-pass" }
-  | { readonly kind: "not-computed" }
+  /**
+   * `readFailed`는 이 업체가 받을 방식을 정할 재료를 읽지 못한 것이다. 공개 응답은 다른 계산 전과 같은 상태로 나가고(다시 부르면 온다), 서버 안에서만
+   * 구분한다 — 이 표시가 있는 칸을 장부의 전국 값으로 메우면 다시 다른 방식의 금액이 나간다(`before-opening-values.ts`, #1308).
+   */
+  | { readonly kind: "not-computed"; readonly readFailed?: true }
   | { readonly kind: "not-offered" };
 
 /** 계정의 활성 등록 사업장 하나다. 원본 업체로 아직 이어지지 않은 번호는 `supplierPartyId`가 null이다. */
@@ -91,6 +96,8 @@ const RULE_REASON: Record<BidPositionNotApplicableReason, "not-computed" | "not-
  * 2. 금액은 이용권이 있는 계정에만 나간다(ADR 0089 결정 1). 판정 실패(`unavailable`)는 이용권 없음이라 말하지 않는다 — 거짓이다.
  * 3. 업체로 이어진 사업장은 모두 자기 업체의 학습 값, 없으면 그 업체 혼자의 이번 달 맞춤 한 장이다(#827). 계정마다 값 받는 업체 하나를
  *    고르지 않는다 — 등록한 사업장은 모두 받는다.
+ *    그 차례에 필요한 재료(이번 달 선정, 선정 모델의 값, 그 업체의 시장)를 읽지 못했으면 다음 방법으로 넘어가지 않고 닫는다. "값이 없다"를
+ *    확인하지 못한 채 넘어가면 고객이 선정과 다른 방식의 금액을 자기 값으로 본다(ADR 0124 읽기 실패 보완, #1308).
  * 4. 그래도 없으면(기록이 맞춤 문턱 아래, 원본 업체와 아직 안 이어진 번호, 하한율 미관측) 전국 규칙 1순위다(#497). 규칙은 업체를 보지
  *    않으므로 기록 없는 업체도 받는다 — 업체 연결 여부로 값을 닫지 않는다(#533 ④). 등록 순서로 자리를 나누지 않는다 — 순서는 계정마다
  *    달라 같은 사업장이 계정마다 다른 값을 받게 된다(#827).
@@ -108,6 +115,7 @@ export function businessValueFor(input: BusinessValueInput): BusinessValueRecord
   if (floorRate === LEARNED_PICK_FLOOR_RATE && learned.kind === "on" && business.supplierPartyId === learned.supplierPartyId) {
     const selected = selectedValueOf(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
     if (selected !== null) return selected;
+    if (modelIdOf(learned) === "k2" && learned.values === null) return READ_FAILED;
     const firm = learnedPickFor(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate })?.firm ?? null;
     if (firm !== null && firm.state !== "not-applicable") {
       return {
@@ -117,6 +125,8 @@ export function businessValueFor(input: BusinessValueInput): BusinessValueRecord
         source: { kind: "learned-firm", firm, decision: learned },
       };
     }
+    // 자기 값이 없는 까닭이 기록 부족이 아니라 업체 시장을 읽지 못한 것이면 전국 규칙으로 가지 않는다.
+    if (marketUnread(learned.fallback)) return READ_FAILED;
   }
   return ruleValueOf(input.rule);
 }
@@ -128,23 +138,37 @@ type PickedSegment = {
   readonly multiple: string;
 };
 
+const READ_FAILED: BusinessValueRecord = { kind: "not-computed", readFailed: true };
+
+function marketUnread(fallback: MarketPickDecision): boolean {
+  return fallback.kind === "not-applicable" && fallback.reasons.includes("market-data-unavailable");
+}
+
+/** 이 업체가 먼저 볼 모델이다. 선정을 읽지 못했으면 null이고, 선정 재료를 주입받지 않은 결정은 처음 차례인 K2다. */
+function modelIdOf(decision: OnDecision): SelectableValueModel | null {
+  if (decision.models === undefined) return "k2";
+  return decision.models?.selection.selection.modelId ?? null;
+}
+
 /**
  * 이번 달 선정이 K2가 아니면 그 모델 값을 먼저 낸다(ADR 0124 결정 4). K2면 null을 돌려 지금 차례(K2 → 그 업체 B0)를 그대로 탄다.
  * 선정 모델 값이 이 공고에 없으면(V6 기억 문턱 미달, 새 공고가 계산 전) 그 업체 B0, 그것도 없으면 null로 돌려 호출자가 전국 규칙을 낸다.
- * 선정을 읽지 못한 결정(`models`가 null·없음)은 선정이 없다고 보고 지금 차례를 탄다 — 선정을 지어내지 않는다.
+ * 선정이나 V6 재료를 읽지 못했으면 물러서지 않고 읽지 못함으로 닫는다. 성적이 없는 업체는 읽기 실패가 아니다 — 선정이 `few-records`로 K2를 답한다.
  */
 function selectedValueOf(
   decision: OnDecision,
   auction: { readonly auctionAttemptId: bigint; readonly baseAmount: Money; readonly floorRate: BidRate },
 ): BusinessValueRecord | null {
-  const modelId = decision.models?.selection.selection.modelId;
-  if (modelId === undefined || modelId === "k2") return null;
+  const modelId = modelIdOf(decision);
+  if (modelId === null) return READ_FAILED;
+  if (modelId === "k2") return null;
   if (modelId === "v6") {
-    const segment = decision.models?.segment;
-    const picked = segment?.kind === "picked"
+    const segment = decision.models?.segment ?? null;
+    if (segment === null) return READ_FAILED;
+    const picked = segment.kind === "picked"
       ? segment.values.find((value) => value.auctionAttemptId === auction.auctionAttemptId)
       : undefined;
-    if (segment?.kind === "picked" && picked?.state === "picked") {
+    if (segment.kind === "picked" && picked?.state === "picked") {
       return {
         kind: "value",
         method: "segment-pick",
@@ -157,6 +181,8 @@ function selectedValueOf(
       };
     }
   }
+  // 닫지 않으면 호출자가 K2 칸으로 넘어가 선정하지 않은 모델의 값을 낸다.
+  if (marketUnread(decision.fallback)) return READ_FAILED;
   const market = marketPickFor(decision.fallback, auction);
   return market.state === "applicable"
     ? {
