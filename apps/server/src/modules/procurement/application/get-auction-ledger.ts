@@ -200,7 +200,7 @@ export class GetAuctionLedger {
       };
     };
     const { businesses, linked } = await linkedOf();
-    const roundSummaryBuildId = await this.reader.activeRoundSummaryBuildId(handle);
+    const roundSummaryBuildId = (await this.reader.roundSummaryBasis(handle))?.buildId ?? null;
     const parties = [...new Set(linked.map((business) => business.supplierPartyId))];
     if (roundSummaryBuildId === null || parties.length === 0) {
       return { businesses, linked, roundSummaryBuildId, facts: [], passPeriods: [] };

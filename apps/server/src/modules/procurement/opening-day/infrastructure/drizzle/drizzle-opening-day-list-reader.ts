@@ -1,4 +1,5 @@
-/** @module 책임: 개찰일 목록 port를 활성 회차 요약 계보, 날짜·시도별 수, 시도 이름의 문장으로 구현하고 행을 도메인 값으로 옮긴다. */
+/** @module 책임: 개찰일 목록 port를 회차 요약 계보, 날짜·시도별 수, 시도 이름의 문장으로 구현하고 행을 도메인 값으로 옮긴다. */
+import { roundSummaryOf } from "../../../../../platform/database/round-summary/round-summary-relation";
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import { kstDate } from "../../../domain/kst-day";
 import { readCodeReferences, rowsOf } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
@@ -26,17 +27,20 @@ const countOf = (row: CountRow): OpeningDaySidoCountRecord => ({
 export class DrizzleOpeningDayListReader implements OpeningDayListReader {
   async list(snapshot: TransactionHandle, input: OpeningDayListWindow): Promise<OpeningDayListFactsRecord> {
     const lineage = await readActiveMartBuildLineage(transactionDatabase(snapshot) as AuctionReadDatabase, ORG_ROUND_SUMMARY);
-    if (lineage === null) return { lineage, counts: [], regions: [] };
-    const rows = await rowsOf<CountRow & Readonly<{ awarded_count: number }>>(snapshot, openingDayListQuery({ ...input, buildId: lineage.buildId }));
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null) return { lineage, counts: [], regions: [] };
+    const rows = await rowsOf<CountRow & Readonly<{ awarded_count: number }>>(snapshot, openingDayListQuery(rounds, input));
     const counts = rows.map((row) => ({ ...countOf(row), awardedCount: row.awarded_count }));
     return { lineage, counts, regions: await this.regions(snapshot, counts) };
   }
 
   async listOwn(
     snapshot: TransactionHandle,
-    input: OpeningDayListWindow & { readonly buildId: bigint; readonly supplierPartyIds: readonly bigint[] },
+    input: OpeningDayListWindow & { readonly supplierPartyIds: readonly bigint[] },
   ): Promise<MyOpeningDayListFactsRecord> {
-    const counts = (await rowsOf<CountRow>(snapshot, myOpeningDayListQuery(input))).map(countOf);
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null) return { counts: [], regions: [] };
+    const counts = (await rowsOf<CountRow>(snapshot, myOpeningDayListQuery(rounds, input))).map(countOf);
     return { counts, regions: await this.regions(snapshot, counts) };
   }
 

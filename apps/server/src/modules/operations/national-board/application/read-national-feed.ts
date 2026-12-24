@@ -66,6 +66,7 @@ export class ReadNationalFeed {
         window,
         listedDay,
         builds: snapshot.builds,
+        roundSummary: snapshot.roundSummary,
         total: feed.total,
         groups: feed.groups,
         before: feed.hasMore ? feed.groups.at(-1)?.arrivedAt ?? null : null,

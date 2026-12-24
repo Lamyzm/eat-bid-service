@@ -8,6 +8,8 @@
   빌드·보존)는 그대로다.
 - 부분 대체: 발행 DAG의 `marts` 단계는 [ADR 0133](0133-collect-all-day-every-day.md) 결정 3부터 전용 mutex `eatbid-open-snapshot-build`를 쓴다(2026-12-24).
   위 "같은 mutex", 결정 2의 mutex·priority 이유, 결정 4의 07:40·20:40 항목, 기각 대안 "별도 mutex"가 여기에 든다. 과거 기록 mart의 예약 시각은 그대로다.
+- 부분 대체: 홈, 전국 현황판, 결과 장부, 개찰 하루처럼 오늘 결과를 세는 조회는 [ADR 0140](0140-round-summary-reads-fresh-collections.md)부터 활성 build 뒤에 수집한 공고를 core에서
+  함께 읽는다(2026-12-24). Consequences의 "신선도가 하루 네 번으로 바뀐다"는 통계와 학교 회차 화면에만 남는다. 만드는 시각과 방법은 그대로다.
 - 관련 작업: EAT-300
 - 승인: 총괄 Tech Lead 결정(사용자 위임, 2026-09-29)
 

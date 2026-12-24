@@ -1,14 +1,16 @@
 /**
  * @module 책임: 함께 넣은 고객 port를 사업장 공고 집합(투찰 → 넣을 지역)과 그 교집합의 집합 SQL로 구현한다(admin-ia spec §3, #707).
  *
- * 투찰 집합은 업체 장부(`auctionLedgerBySupplierQuery`)와 같은 선택이다 — 활성 회차 요약이 고른 개정본 명단에 그 업체 투찰이 있는 회차. 같은
- * 업체 화면의 장부와 이 판이 다른 공고를 세지 않게 한다. 사업자번호→업체 대조는 계정 모듈의 조각 하나를 그대로 쓴다(ADR 0032 §7).
+ * 투찰 집합은 업체 장부(`auctionLedgerBySupplierQuery`)와 같은 규칙으로 고른다 — 회차 요약이 고른 개정본 명단에 그 업체 투찰이 있는 회차. 업체 화면이 두
+ * 수를 나란히 보이므로 build 뒤에 수집한 결과도 장부와 같은 관계(ADR 0140)로 읽는다. 사업자번호→업체 대조는 계정 모듈의 조각 하나를 그대로 쓴다(ADR 0032 §7).
  */
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
 import { supplierPartyOf } from "../../../account/infrastructure/drizzle/registered-business-queries";
 import { rows, type AccountDatabase } from "../../../account/infrastructure/drizzle/account-sql";
+import { roundSummaryRelation, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
+import { readRoundSummarySource } from "../../../../platform/database/round-summary/round-summary-source";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
 import type {
@@ -22,7 +24,6 @@ import type {
 } from "../../application/shared-customer-reader";
 import { postgresInstant } from "./drizzle-auction-reader";
 import { windowPredicate } from "./drizzle-auction-ledger-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
 import { ELIGIBILITY_AREA_ROLE } from "./eligibility-area-sql";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { bigintValue, observedLabel } from "./postgres-row-values";
@@ -53,10 +54,9 @@ type AttemptRow = Readonly<{
   total: string | number;
 }>;
 
-/** 활성 요약에서 격리되지 않았고 개찰 시각이 창 안인 회차만 센다. 장부의 `ledgerRoundsCte` 거르기와 같은 조건이다. */
+/** 격리되지 않았고 개찰 시각이 창 안인 회차만 센다. 장부의 `ledgerRoundsCte` 거르기와 같은 조건이다. */
 function usableSummary(window: AuctionLedgerWindow): SQL {
-  return sql`summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-     and summary.quarantine_reason is null
+  return sql`summary.quarantine_reason is null
      and summary.opened_at is not null
      and ${windowPredicate(sql`summary.opened_at`, window)}`;
 }
@@ -66,7 +66,7 @@ function usableSummary(window: AuctionLedgerWindow): SQL {
  * 코드로 열린 회차(참가제한지역 색인)다. 지역 코드는 참가제한지역 체계일 때만 쓴다 — `code_value_id`는 체계를 넘나드는 정수다(AGENTS 6).
  * 개정본이 여럿이어도 회차 요약은 공고 하나에 한 줄이라 공고 하나는 한 건이다.
  */
-function attemptSetCtes(window: AuctionLedgerWindow): SQL {
+function attemptSetCtes(rounds: RoundSummaryRelation, window: AuctionLedgerWindow): SQL {
   return sql`
     bid_attempt as materialized (
       select distinct business.registered_business_id, summary.auction_attempt_id, summary.opened_at
@@ -74,9 +74,7 @@ function attemptSetCtes(window: AuctionLedgerWindow): SQL {
         join core.bid_submission own_bid
           on own_bid.supplier_party_id = business.supplier_party_id
          and ${windowPredicate(sql`own_bid.opened_at`, window)}
-        join mart.org_round_summary summary
-          on summary.auction_attempt_id = own_bid.auction_attempt_id
-         and summary.auction_revision_id = own_bid.auction_revision_id
+        cross join ${rounds.at(sql`own_bid.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = own_bid.auction_revision_id`)} summary
        where ${usableSummary(window)}
     ), area_attempt as materialized (
       select distinct business.registered_business_id, summary.auction_attempt_id, summary.opened_at
@@ -89,9 +87,10 @@ function attemptSetCtes(window: AuctionLedgerWindow): SQL {
         join core.auction_revision_code_value link
           on link.code_value_id = chosen.eligibility_area_code_value_id
          and link.role = ${ELIGIBILITY_AREA_ROLE}
-        -- 요약에는 개정본 색인이 없다. 개정본에서 회차를 얻어 요약 기본키(build·회차)로 붙이고, 요약이 고른 개정본인지는 그 뒤에 본다.
+        -- 공고마다 한 줄씩 찾는 at()을 쓰지 않는다. 지역 코드의 지난 개정본을 모두 거치게 된다. 개찰 기간이 상수라 회차 요약을 기간으로 먼저 좁힐 수 있다.
+        -- 요약에는 개정본 색인이 없어, 개정본에서 얻은 공고 번호도 조건에 넣는다. 지역이 좁고 기간이 길면 planner가 기본키로 찾는 쪽을 고를 수 있다.
         join core.auction_revision revision on revision.auction_revision_id = link.auction_revision_id
-        join mart.org_round_summary summary
+        join ${rounds.rows} summary
           on summary.auction_attempt_id = revision.auction_attempt_id
          and summary.auction_revision_id = link.auction_revision_id
        where not exists (select 1 from bid_attempt bid where bid.registered_business_id = business.registered_business_id)
@@ -128,12 +127,12 @@ function businessCte(filter: SQL): SQL {
 
 const instantText = (column: SQL) => sql`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
-function compareQuery(targets: readonly bigint[], counterparts: readonly bigint[], window: AuctionLedgerWindow): SQL {
+function compareQuery(rounds: RoundSummaryRelation, targets: readonly bigint[], counterparts: readonly bigint[], window: AuctionLedgerWindow): SQL {
   const targetIds = sql`${bigintArrayLiteral(targets)}::bigint[]`;
   const counterpartIds = sql`${bigintArrayLiteral(counterparts)}::bigint[]`;
   return sql`
     with ${businessCte(sql`(registration.workspace_id = any(${targetIds}) or registration.workspace_id = any(${counterpartIds}))`)},
-    ${attemptSetCtes(window)},
+    ${attemptSetCtes(rounds, window)},
     sized as (
       select registered_business_id, min(basis) as basis, count(*)::integer as attempt_count
         from attempt group by registered_business_id
@@ -182,11 +181,11 @@ function compareQuery(targets: readonly bigint[], counterparts: readonly bigint[
 /**
  * 업체 하나와 상대 계정 사업장의 쌍이다. 같은 업체(업체 번호나 사업자번호가 같음)인 상대 사업장은 세지 않는다 — 그 계정은 이 업체의 우리 고객이다.
  */
-function compareFirmQuery(supplierPartyId: bigint, counterparts: readonly bigint[], window: AuctionLedgerWindow): SQL {
+function compareFirmQuery(rounds: RoundSummaryRelation, supplierPartyId: bigint, counterparts: readonly bigint[], window: AuctionLedgerWindow): SQL {
   const counterpartIds = sql`${bigintArrayLiteral(counterparts)}::bigint[]`;
   return sql`
     with ${firmBusinessCte(supplierPartyId, counterpartIds)},
-    ${attemptSetCtes(window)},
+    ${attemptSetCtes(rounds, window)},
     sized as (
       select registered_business_id, min(basis) as basis, count(*)::integer as attempt_count
         from attempt group by registered_business_id
@@ -265,12 +264,14 @@ function firmBusinessCte(supplierPartyId: bigint, counterpartIds: SQL): SQL {
 }
 
 function attemptsQuery(
+  rounds: RoundSummaryRelation,
   registeredBusinessId: bigint,
   counterpartWorkspaceId: bigint,
   window: AuctionLedgerWindow,
   limit: number,
 ): SQL {
   return sharedAttemptsQuery(
+    rounds,
     businessCte(sql`(registration.registered_business_id = ${registeredBusinessId}::bigint
                      or registration.workspace_id = ${counterpartWorkspaceId}::bigint)`),
     registeredBusinessId,
@@ -281,6 +282,7 @@ function attemptsQuery(
 }
 
 function sharedAttemptsQuery(
+  rounds: RoundSummaryRelation,
   business: SQL,
   targetBusinessId: bigint,
   counterpartWorkspaceId: bigint,
@@ -289,7 +291,7 @@ function sharedAttemptsQuery(
 ): SQL {
   return sql`
     with ${business},
-    ${attemptSetCtes(window)},
+    ${attemptSetCtes(rounds, window)},
     target as (
       select * from business where registered_business_id = ${targetBusinessId}::bigint
     ), shared as (
@@ -314,9 +316,7 @@ function sharedAttemptsQuery(
            ${organizationLabelSql(sql`summary.organization_id`)} as organization_label,
            revision.display_bid_no, revision.title
       from page
-      join mart.org_round_summary summary
-        on summary.auction_attempt_id = page.auction_attempt_id
-       and summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
+      cross join ${rounds.at(sql`page.auction_attempt_id`)} summary
       join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
      order by page.opened_at desc, page.auction_attempt_id desc`;
 }
@@ -358,7 +358,7 @@ export class DrizzleSharedCustomerReader implements SharedCustomerReader {
   }): Promise<SharedComparisonRecord> {
     if (input.targetWorkspaceIds.length === 0) return { businesses: [], pairs: [] };
     const [row] = rows<{ businesses: readonly BusinessJson[]; pairs: readonly PairJson[] }>(await this.database.execute(
-      compareQuery(input.targetWorkspaceIds, input.counterpartWorkspaceIds, input.window),
+      compareQuery(await this.rounds(), input.targetWorkspaceIds, input.counterpartWorkspaceIds, input.window),
     ));
     return { businesses: (row?.businesses ?? []).map(businessOf), pairs: (row?.pairs ?? []).map(pairOf) };
   }
@@ -373,7 +373,7 @@ export class DrizzleSharedCustomerReader implements SharedCustomerReader {
       firm_attempt_count: number | null;
       businesses: readonly BusinessJson[];
       pairs: readonly Omit<PairJson, "target_business_id">[];
-    }>(await this.database.execute(compareFirmQuery(input.supplierPartyId, input.counterpartWorkspaceIds, input.window)));
+    }>(await this.database.execute(compareFirmQuery(await this.rounds(), input.supplierPartyId, input.counterpartWorkspaceIds, input.window)));
     if (row === undefined || Number(row.firm_found) === 0) return null;
     return {
       attemptCount: Number(row.firm_attempt_count ?? 0),
@@ -393,6 +393,7 @@ export class DrizzleSharedCustomerReader implements SharedCustomerReader {
     readonly limit: number;
   }): Promise<{ readonly total: number; readonly rows: readonly SharedAttemptRecord[] }> {
     return this.attemptRows(sharedAttemptsQuery(
+      await this.rounds(),
       firmBusinessCte(input.supplierPartyId, sql`array[${input.counterpartWorkspaceId}::bigint]`),
       FIRM_ROW_ID,
       input.counterpartWorkspaceId,
@@ -407,7 +408,12 @@ export class DrizzleSharedCustomerReader implements SharedCustomerReader {
     readonly window: AuctionLedgerWindow;
     readonly limit: number;
   }): Promise<{ readonly total: number; readonly rows: readonly SharedAttemptRecord[] }> {
-    return this.attemptRows(attemptsQuery(input.registeredBusinessId, input.counterpartWorkspaceId, input.window, input.limit));
+    return this.attemptRows(attemptsQuery(await this.rounds(), input.registeredBusinessId, input.counterpartWorkspaceId, input.window, input.limit));
+  }
+
+  /** 이 요청이 읽을 회차 요약이다. build 번호와 공고 목록을 값으로 넘기므로 뒤이은 문장이 다른 build를 보지 않는다. 활성 build가 없으면 줄이 없다. */
+  private async rounds(): Promise<RoundSummaryRelation> {
+    return roundSummaryRelation(await readRoundSummarySource(this.database));
   }
 
   private async attemptRows(query: SQL): Promise<{ readonly total: number; readonly rows: readonly SharedAttemptRecord[] }> {

@@ -25,8 +25,12 @@ export interface IntakeLaneRecord {
 export interface IntakeVisibleBuildsRecord {
   readonly openAuctionBuildId: bigint | null;
   readonly roundSummaryBuildId: bigint | null;
-  /** 활성 build가 담은 마지막 수집 회차(정리 회차 포함)가 끝난 시각이다 — build 계산 시작 앞에 발행을 끝낸 가장 늦은 갈래 회차. 없으면 null이다. */
+  /** 활성 build가 담은 마지막 새 공고 회차(정리 회차 포함)가 끝난 시각이다 — build 계산 시작 앞에 발행을 끝낸 가장 늦은 회차. 없으면 null이다. */
   readonly noticesThrough: Temporal.Instant | null;
+  /**
+   * 정기 결과 수집(정리 회차 포함) 가운데 마지막 발행이 끝난 시각이다. 회차 요약은 build 뒤의 수집도 바로 읽으므로(ADR 0140) 이때까지 발행을 끝낸
+   * 결과는 build에 있든 없든 화면 숫자에 들어 있다. 새 결과가 없던 회차에서도 앞으로 간다. 활성 build가 없으면 null이다.
+   */
   readonly resultsThrough: Temporal.Instant | null;
 }
 
@@ -37,6 +41,9 @@ export interface IntakeStatusRecord {
 }
 
 export interface IntakeStatusReader {
-  /** `asOf` 뒤에 시작하거나 끝난 run은 보지 않는다. 같은 시각으로 두 번 읽으면 같은 답이어야 판정이 재현된다. */
+  /**
+   * `asOf` 뒤에 시작하거나 끝난 run은 보지 않는다. 같은 시각으로 두 번 읽으면 같은 답이어야 판정이 재현된다. `visible`은 예외다 — 화면 조회가 지금
+   * 읽는 build와 발행을 그대로 옮기므로 `asOf`로 자르지 않는다. 자르면 표지가 화면 숫자보다 앞선 시각을 말할 수 있다.
+   */
   read(asOf: Temporal.Instant): Promise<IntakeStatusRecord>;
 }

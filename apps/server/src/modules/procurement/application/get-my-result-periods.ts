@@ -167,7 +167,7 @@ export class GetMyResultPeriods {
       })),
       nearMiss: nearMiss === null ? null : await this.withOrganizations(nearMiss, { span, asOf, selected: read.selected }),
       points: include.points ? resultPointsOf(read.tallies, span, { withMethods }) : null,
-      roundSummaryBuildId: read.roundSummaryBuildId,
+      roundSummaryBuildId: read.roundSummary?.buildId ?? null,
       replayBuild: read.replayBuild,
     };
   }

@@ -6,6 +6,7 @@ import { instantTextSchema } from "../../../atoms/instant";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation } from "../../operation";
 import { intakeFeedV1ResponseSchema } from "./feed.response";
+import { intakeNationalIncludeSchema } from "./regions.operations";
 import { intakeRegionMaxSigungus } from "./regions.response";
 import { intakeTodayKindSchema } from "./today.response";
 
@@ -33,7 +34,7 @@ function intakeFeedRule<Query extends IntakeFeedRuleQuery>(ctx: z.core.ParsePayl
  *
  * 쪽 읽기는 `before`(앞 쪽 응답의 값)보다 이른 묶음을 잇는다. 시각으로 잇기 때문에 새 묶음이 들어와도 앞 쪽과 겹치거나 빠지지 않는다.
  * 묶음 하나의 나머지는 `kind`+`group`(그 묶음의 `arrivedAt` 그대로)+`after`(보이는 마지막 줄의 공고 id)로 읽는다. 응답은 그 묶음 하나이고
- * `total`은 거름 전체의 수 그대로다. 그 사이 묶음이 사라졌으면 `groups`가 빈다.
+ * `total`은 거름 전체의 수 그대로다. 그 사이 묶음이 사라졌으면 `groups`가 빈다. `include`는 지역 건수(`getIntakeRegionCounts`)와 같다.
  */
 export const intakeFeedQuerySchema = z.strictObject({
   kind: intakeTodayKindSchema.optional(),
@@ -42,6 +43,7 @@ export const intakeFeedQuerySchema = z.strictObject({
   before: instantTextSchema.optional(),
   group: instantTextSchema.optional(),
   after: positiveBigintTextSchema.optional(),
+  include: intakeNationalIncludeSchema.optional(),
 }).check(intakeFeedRule).meta({ id: "IntakeFeedQuery" });
 export type IntakeFeedQuery = z.infer<typeof intakeFeedQuerySchema>;
 

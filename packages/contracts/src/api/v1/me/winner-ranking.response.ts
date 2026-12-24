@@ -9,6 +9,7 @@ import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { collectedResultsSchema } from "../../../values/mart-lineage";
 import { percentagePointDifferenceWireSchema } from "../../../values/rate";
 import { auctionLedgerValueSchema } from "./auction-ledger.response";
 import { myAuctionLedgerResultSchema } from "./auction-ledger-mine.response";
@@ -136,6 +137,8 @@ export const myWinnerRankingV1ResponseSchema = z.strictObject({
     calculationVersion: z.string().min(1).max(64),
     /** 회차 요약 활성 build다. 없으면 null이고 숫자는 모두 0이다. */
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다. */
+    collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "MyWinnerRankingV1Response" });
 

@@ -25,20 +25,27 @@ export const intakeLaneStatusSchema = z.strictObject({
 export type IntakeLaneStatus = z.infer<typeof intakeLaneStatusSchema>;
 
 /**
- * 화면이 실제로 읽는 활성 mart build다. run이 발행돼도 build가 바뀌기 전에는 화면에 줄이 없으므로 "새 줄이 있다"는 이 값의
- * 변화로 판정한다(ADR 0121 결정 4). 활성 build가 아직 없으면 null.
+ * 화면이 실제로 읽는 활성 mart build다. 새 공고 줄은 run이 발행돼도 build가 바뀌기 전에는 없으므로 "새 줄이 있다"를 `openAuctionBuildId`의
+ * 변화로 판정한다(ADR 0121 결정 4). 결과 줄은 build 뒤의 수집도 바로 읽으므로(ADR 0140) `roundSummaryBuildId`나 `resultsThrough` 가운데 하나가
+ * 바뀌면 새로 읽는다. 활성 build가 아직 없으면 null.
  */
 export const intakeVisibleBuildsSchema = z.strictObject({
   openAuctionBuildId: positiveBigintTextSchema.nullable(),
   roundSummaryBuildId: positiveBigintTextSchema.nullable(),
   /**
-   * 활성 build가 담은 마지막 수집 회차가 끝난 시각이다(`include=visible-through`, 화면 `○○까지 반영`, #1243). 갈래의 수집 회차(정리 회차 포함)
-   * 가운데 그 build를 **계산하기 시작한 시각** 앞에 발행을 끝낸 가장 늦은 회차다. `lastPublishedAt`(마지막으로 끝난 회차)과 다르다 — 회차가
+   * 화면이 담은 마지막 새 공고 수집 회차가 끝난 시각이다(`include=visible-through`, 화면 `○○까지 반영`, #1243). 새 공고 회차(정리 회차 포함)
+   * 가운데 활성 build를 **계산하기 시작한 시각** 앞에 발행을 끝낸 가장 늦은 회차다. `lastPublishedAt`(마지막으로 끝난 회차)과 다르다 — 회차가
    * 끝나도 build가 서기 전에는 화면에 없다. build의 `as_of`를 쓰지 않는 까닭은 그 값이 build를 촉발한 회차의 계획 시각이라 그 회차 자신을 빼고,
    * 다른 갈래의 회차나 재처리로 build가 서도 앞으로 가지 않아야 하는데 시작 시각과 갈래 회차로 고르면 그 갈래가 멈춘 동안 이 값도 멈춘다.
    * 활성 build나 그런 회차가 없으면 null이다.
    */
   noticesThrough: instantTextSchema.nullable().optional(),
+  /**
+   * 결과를 싣는 정기 수집(`poll-results`·`poll-open`·`daily-reconcile`) 가운데 **마지막 발행이 끝난 시각**이다(`include=visible-through`). 이때까지
+   * 발행을 끝낸 결과는 build에 있든 없든 홈·전국 소식·결과 장부의 숫자에 모두 들어 있다(ADR 0140). 그 응답들의 `collected.resultsThrough`와 같은
+   * 식으로 내므로 화면은 이 값이 받은 응답의 값보다 늦으면 다시 읽는다. `results.lastPublishedAt`은 반영을 시작한 시각이라 이 값보다 이르다. 새 결과가
+   * 없던 회차에서도 앞으로 간다. 재처리와 백필은 세지 않는다. 활성 build나 그런 발행이 없으면 null이다.
+   */
   resultsThrough: instantTextSchema.nullable().optional(),
 }).meta({ id: "EatbidApiV1IntakeVisibleBuilds" });
 export type IntakeVisibleBuilds = z.infer<typeof intakeVisibleBuildsSchema>;

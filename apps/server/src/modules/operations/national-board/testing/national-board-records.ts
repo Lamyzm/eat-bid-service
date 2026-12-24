@@ -46,6 +46,7 @@ export function readerOf(snapshot: Partial<NationalBoardSnapshot>): NationalBoar
   return {
     inSnapshot: (read) => read({
       builds: { notices: null, results: null },
+      roundSummary: null,
       regionCodes: unexpected("regionCodes"),
       regionCounts: unexpected("regionCounts"),
       nextOpening: unexpected("nextOpening"),

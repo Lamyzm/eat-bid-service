@@ -64,7 +64,7 @@ function harness(options: { readonly rounds?: readonly AreaAwardRoundRecord[] } 
   ];
   const businessAreas: BusinessAreaReader = { read: async () => areas };
   const ledger: AuctionLedgerReader = {
-    activeRoundSummaryBuildId: async () => 601n,
+    roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }),
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,

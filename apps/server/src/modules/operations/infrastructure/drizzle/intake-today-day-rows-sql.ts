@@ -8,6 +8,7 @@
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { roundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import {
   eligibilityMatchedExpression,
   eligibilityObservedExpression,
@@ -42,9 +43,8 @@ export function dayRowsSql(scope: IntakeTodayScope): SQL {
   return sql`
       select summary.auction_attempt_id, summary.result_visible_at as arrived_at, summary.region_sido_code_value_id as sido_id,
              summary.region_sigungu_code_value_id as sigungu_id, summary.auction_revision_id as revision_id, null::bigint as open_auction_snapshot_id
-        from mart.org_round_summary summary
-       where summary.build_id = ${scope.buildId}::bigint
-         and summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
+        from ${roundSummaryRelation(scope.rounds).rows} summary
+       where summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
          and summary.quarantine_reason is null`;
 }
 

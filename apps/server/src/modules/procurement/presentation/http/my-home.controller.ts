@@ -57,7 +57,7 @@ export class MyHomeController {
         // id는 계약이 양의 10진 문자열로 이미 검증했다. 중복은 한 번으로 접는다.
         businessIds: query.businessId === undefined ? null : [...new Set(query.businessId.map((value) => BigInt(value)))],
         includeRegion: query.include?.includes("region") ?? false,
-      })));
+      })), { collected: query.include?.includes("collected") === true });
     } catch (error) {
       throw httpFailure(error);
     }

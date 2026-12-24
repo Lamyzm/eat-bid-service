@@ -37,7 +37,6 @@ export interface OpeningDayListReader {
   list(snapshot: TransactionHandle, input: OpeningDayListWindow): Promise<OpeningDayListFactsRecord>;
   /** 업체들이 넣었고 명단이 공개된 공고를 센다. 업체 여럿이 넣은 공고도 1건이다. */
   listOwn(snapshot: TransactionHandle, input: OpeningDayListWindow & {
-    readonly buildId: bigint;
     readonly supplierPartyIds: readonly bigint[];
   }): Promise<MyOpeningDayListFactsRecord>;
 }

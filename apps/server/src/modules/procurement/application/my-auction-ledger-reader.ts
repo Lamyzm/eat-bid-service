@@ -52,7 +52,7 @@ export type MyLedgerArrivals =
   | { readonly kind: "too-many" };
 
 /**
- * 회차는 모두 활성 회차 요약 build(최신 revision 고정)에서 고르고, 격리된 회차·개찰 시각 없는 회차는 읽지 않는다. 창은 회차 요약의 개찰
+ * 회차는 모두 회차 요약(활성 build와 그 뒤 수집, ADR 0140)에서 고르고, 격리된 회차·개찰 시각 없는 회차는 읽지 않는다. 창은 회차 요약의 개찰
  * 시각으로 자른다. 한 읽기 스냅샷에서 부른다 — 달 칩과 표가 다른 시점을 보면 칩 수와 줄 수가 어긋난다.
  */
 export interface MyAuctionLedgerReader {

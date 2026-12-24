@@ -31,7 +31,7 @@ export class ListMyOpeningDays {
   constructor(
     private readonly snapshot: UnitOfWork,
     private readonly businesses: RegisteredBusinessReader,
-    private readonly summary: Pick<AuctionLedgerReader, "activeRoundSummaryBuildId">,
+    private readonly summary: Pick<AuctionLedgerReader, "roundSummaryBasis">,
     private readonly reader: OpeningDayListReader,
     private readonly clock: Clock,
   ) {}
@@ -52,11 +52,11 @@ export class ListMyOpeningDays {
     const { from, to, openedFrom, openedBefore } = openingDayListWindow(asOf);
     const read = await this.snapshot.run(async (handle) => {
       const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, input.businessIds);
-      const buildId = await this.summary.activeRoundSummaryBuildId(handle);
+      const buildId = (await this.summary.roundSummaryBasis(handle))?.buildId ?? null;
       const supplierPartyIds = partiesOf(selected);
       const facts: MyOpeningDayListFactsRecord = buildId === null || supplierPartyIds.length === 0
         ? { counts: [], regions: [] }
-        : await this.reader.listOwn(handle, { openedFrom, openedBefore, publishedThrough: latestPublishedOpening(asOf), buildId, supplierPartyIds });
+        : await this.reader.listOwn(handle, { openedFrom, openedBefore, publishedThrough: latestPublishedOpening(asOf), supplierPartyIds });
       return { buildId, facts };
     });
     return {
