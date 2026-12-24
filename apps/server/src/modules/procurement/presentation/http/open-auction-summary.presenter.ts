@@ -17,7 +17,12 @@ function facetsWire(facets: OpenAuctionFacetsRecord): OpenAuctionFacets {
     closingUnobserved: facets.closingUnobserved,
     closingHours: { day: facets.closingHours.day, counts: [...facets.closingHours.counts] },
     eligibilitySidos: facets.eligibilitySidos.map((entry) => ({ sido: codeReferenceWire(entry.sido), shapeKeys: [...entry.shapeKeys], count: entry.count })),
-    eligibilityAreas: facets.eligibilityAreas.map((entry) => ({ area: codeReferenceWire(entry.area), count: entry.count })),
+    eligibilityAreas: facets.eligibilityAreas.map((entry) => ({
+      area: codeReferenceWire(entry.area),
+      count: entry.count,
+      // 물은 요청에만 싣는다. 옛 화면이 받던 지역 칸과 같다(#1334).
+      ...(entry.countWithSido === undefined ? {} : { countWithSido: entry.countWithSido }),
+    })),
     eligibilityUnobserved: facets.eligibilityUnobserved,
     areaSetCount: facets.areaSetCount,
     items: facets.items.map(({ item, count }) => ({ item, count })),

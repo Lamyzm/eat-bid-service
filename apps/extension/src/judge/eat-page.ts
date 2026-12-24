@@ -44,6 +44,19 @@ export function submissionFromState(raw: string | null): EatSubmission | null {
   return won === null || won === '0' ? null : { kind: 'submitted', won };
 }
 
+/** eaT가 이미 투찰한 업체에게 보이는 사유다("이미 응찰하셨습니다.", 2026-12 운영 관측). */
+const ALREADY_BID = /이미\s*응찰/u;
+
+/**
+ * eaT는 이미 응찰했다고 하는데 금액이 비어 있으면 안 넣은 것이 아니라 금액을 못 읽은 것이다. Nexacro는 금액 열에 숫자가 아닌
+ * 글자(가린 금액)가 오면 버리므로 빈 값만 보고는 가를 수 없다(#1351).
+ */
+function submissionBeside(ability: EatBidAbility | null, raw: string | null): EatSubmission | null {
+  const submission = submissionFromState(raw);
+  const alreadyBid = ability?.able === false && ALREADY_BID.test(ability.reason ?? '');
+  return alreadyBid && submission?.kind === 'none' ? null : submission;
+}
+
 /**
  * 탭 하나에서 읽은 것이다. 공고 상세가 아니면 화면·공고번호·판정·금액 쪽이, eaT에 로그인하지 않았으면 업체가 null이다.
  * 금액 쪽(`amount`)은 사용자가 칸에 치는 동안에도 바뀐다 — 어느 공고·어느 업체인지(앞의 넷)와 따로 본다.
@@ -91,7 +104,7 @@ export function readingFromState(state: EatPageState): EatPageReading {
     firm,
     ability,
     amount: onDetail ? amountFromState(state, screen === 'bid') : null,
-    submission: onDetail ? submissionFromState(state.submittedAmount) : null,
+    submission: onDetail ? submissionBeside(ability, state.submittedAmount) : null,
   };
 }
 

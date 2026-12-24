@@ -222,6 +222,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyValueMethodWins: tier("analysis"),
   getMyNoticeValues: tier("analysis"),
   listMyRecentBidAreas: tier("list"),
+  listMyEnteredAuctions: tier("list"),
   // 예상 행은 목록 상한 안이지만 실제 시간은 넣은 공고 수에 비례한다. 많이 넣는 사업장 10곳이면 0.2~0.8초라 목록 목표(300ms)를 약속할 수 없다(#1325).
   summarizeMyBidHistory: tier("analysis"),
   listMyResultAuctions: tier("analysis"),

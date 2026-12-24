@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test';
 
 import { readingFromState } from '../judge/eat-page';
 import { EMPTY_EAT_PAGE_STATE } from '../judge/eat-page-state';
-import { EFT_INFO_SAMPLES } from './eft-info-samples.fixture';
+import { EFT_INFO_SAMPLES, FakeDecimal, type EftInfoRow } from './eft-info-samples.fixture';
 import { readNexacroState } from './read-nexacro';
 
 /** 실측 구조만 흉내 낸 가짜 Nexacro Dataset이다. 값은 가짜다. */
-function dataset(row: Readonly<Record<string, string | number | null>> | null) {
+function dataset(row: EftInfoRow | null) {
   return {
     getRowCount: () => (row === null ? 0 : 1),
     getColumn: (_row: number, column: string) => row?.[column],
@@ -19,13 +19,15 @@ function nexacroApp(options: {
   url: string;
   bidNumber: string;
   user: Record<string, string> | null;
-  eftInfo?: Readonly<Record<string, string | number | null>>;
+  eftInfo?: EftInfoRow;
+  info?: EftInfoRow;
 }) {
   const sub1 = { form: { edt_elctrnBidNo: { value: options.bidNumber } } };
   const screenForm = {
     div_main: { form: { div_baseInfo1: { form: { div_sub1: sub1 } } } },
     ds_brNo: dataset({ CNPT_NM: '해들푸드', CNPT_CD: '900016', BRNO: '9000000016', CRNO: '0000000000000' }),
     ds_eftInfo: dataset(options.eftInfo ?? { BID_ABLE_YN: 'N', BID_LIMIT_RES: '마감된 공고', EFT_STAT_CD: '000', EFT_ALL_AMT: null }),
+    ds_info: dataset(options.info ?? null),
   };
   const activeFrame = { form: { div_work: { url: options.url, form: screenForm } } };
   const fsWork = {
@@ -78,7 +80,7 @@ describe('Nexacro 상태 읽기', () => {
 });
 
 describe('넣은 금액과 eaT 판정 읽기(#272)', () => {
-  const read = (eftInfo: Readonly<Record<string, string | number | null>>) => {
+  const read = (eftInfo: EftInfoRow) => {
     const app = nexacroApp({ url: 'ep::tm/EPTM300M02.xfdl', bidNumber: 'E261202-706533-0', user: { CNPT_CD: '900016', CNPT_NM: '해들푸드' }, eftInfo });
     return readingFromState(readNexacroState({ nexacro: { getApplication: () => app } }));
   };
@@ -95,15 +97,54 @@ describe('넣은 금액과 eaT 판정 읽기(#272)', () => {
     });
   });
 
-  test('넣은 공고는 숫자 열을 원 단위 금액으로 읽는다', () => {
+  test('넣은 공고는 Decimal 객체로 온 금액을 원 단위 금액으로 읽는다(#1351)', () => {
     expect(read(EFT_INFO_SAMPLES.submitted).submission).toEqual({ kind: 'submitted', won: '3532994' });
-    expect(read({ ...EFT_INFO_SAMPLES.submitted, EFT_ALL_AMT: '3,532,994' }).submission).toEqual({ kind: 'submitted', won: '3532994' });
+  });
+
+  test('부동소수로는 뭉개지는 큰 Decimal도 한 자리도 바꾸지 않고 읽는다', () => {
+    const digits = '9007199254740993';
+    expect(String(Number(digits))).not.toBe(digits);
+    expect(read({ ...EFT_INFO_SAMPLES.submitted, EFT_ALL_AMT: new FakeDecimal(digits) }).submission).toEqual({ kind: 'submitted', won: digits });
+  });
+
+  test('금액 열이 숫자나 글자로 와도 같은 금액으로 읽는다', () => {
+    for (const amount of [3532994, '3532994', '3,532,994']) {
+      expect(read({ ...EFT_INFO_SAMPLES.submitted, EFT_ALL_AMT: amount }).submission).toEqual({ kind: 'submitted', won: '3532994' });
+    }
   });
 
   test('금액 꼴이 어긋나면 안 넣음으로 고치지 않고 못 읽은 것으로 둔다', () => {
-    for (const amount of [0, '0', -1, 3532994.5, '삼백만']) {
-      expect(read({ ...EFT_INFO_SAMPLES.submitted, EFT_ALL_AMT: amount }).submission).toBeNull();
+    const wrong = [0, '0', -1, 3532994.5, '삼백만', ...['0', '-1', '3532994.5', 'NaN', 'Infinity', '1e+25'].map((text) => new FakeDecimal(text))];
+    for (const amount of wrong) {
+      expect(read({ ...EFT_INFO_SAMPLES.open, EFT_ALL_AMT: amount }).submission).toBeNull();
     }
+  });
+
+  test('값은 있는데 모르는 형식이면 안 넣음이 아니라 못 읽은 것으로 둔다', () => {
+    for (const amount of [{ hi: 3532994, lo: 0 }, ['3532994'], true, Number.NaN]) {
+      expect(read({ ...EFT_INFO_SAMPLES.open, EFT_ALL_AMT: amount }).submission).toBeNull();
+    }
+  });
+
+  test('eaT가 이미 응찰했다고 하는데 금액이 비었으면 안 넣음이 아니라 못 읽은 것으로 둔다', () => {
+    // Nexacro는 bigdecimal 열에 숫자가 아닌 글자(가린 금액)가 오면 undefined로 버려, 빈 값과 가를 수 없다.
+    for (const amount of [undefined, null, '']) {
+      expect(read({ ...EFT_INFO_SAMPLES.submitted, EFT_ALL_AMT: amount })).toMatchObject({
+        ability: { able: false, reason: '이미 응찰하셨습니다.' },
+        submission: null,
+      });
+    }
+  });
+
+  test('기초가격도 Decimal 객체에서 읽는다(#1351)', () => {
+    const app = nexacroApp({
+      url: 'ep::tm/EPTM300M02.xfdl',
+      bidNumber: 'E261202-706533-0',
+      user: { CNPT_CD: '900016', CNPT_NM: '해들푸드' },
+      eftInfo: EFT_INFO_SAMPLES.open,
+      info: { BGNG_PRC: new FakeDecimal('3960000') },
+    });
+    expect(readingFromState(readNexacroState({ nexacro: { getApplication: () => app } })).amount?.baseAmount).toBe('3960000');
   });
 
   test('넣은 금액 열이 아예 없으면(eaT가 열 이름을 바꾸면) 안 넣음이 아니라 못 읽은 것으로 둔다', () => {
