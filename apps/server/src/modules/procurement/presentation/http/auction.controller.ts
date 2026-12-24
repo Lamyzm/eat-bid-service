@@ -220,7 +220,13 @@ export class AuctionController {
         ...(query.closesOn === undefined ? {} : { closesOnKst: query.closesOn }),
         ...(query.announcedOn === undefined ? {} : { announcedOnKst: query.announcedOn }),
         ...(query.include?.includes("facets") === true
-          ? { facets: { day: query.facetDay ?? null, areaCodeValueIds: query.facetAreas?.map((value) => BigInt(value)) ?? null } }
+          ? {
+            facets: {
+              day: query.facetDay ?? null,
+              areaCodeValueIds: query.facetAreas?.map((value) => BigInt(value)) ?? null,
+              areaWithSido: query.include.includes("area-with-sido"),
+            },
+          }
           : {}),
       })));
     } catch (error) {

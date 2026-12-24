@@ -75,13 +75,28 @@ test('투찰 뒤 eaT가 넣은 금액을 보이면 그 금액으로 새 관측�
   await expect.poll(async () => (await observations(panel)).length).toBe(1);
 
   // eaT는 투찰을 저장하면 상세를 다시 읽어 ds_eftInfo에 금액을 싣는다. 가짜 eaT는 그 결과만 흉내 낸다.
-  await eat.evaluate(() => (window as unknown as { fakeEat: { set(next: unknown): void } }).fakeEat.set({ submitted: '3503135' }));
+  await eat.evaluate(() => (window as unknown as { fakeEat: { set(next: unknown): void } }).fakeEat.set({ submitted: '3503135', able: 'N', reason: '이미 응찰하셨습니다.' }));
   await expect.poll(async () => (await observations(panel)).length).toBe(2);
   expect((await observations(panel))[1]?.body).toEqual({
     bidNo: 'E261204-702470-0',
-    ability: { able: true },
+    ability: { able: false, reason: '이미 응찰하셨습니다.' },
     submittedAmount: { amount: '3503135.00', currency: 'KRW' },
   });
+  await panel.close();
+  await eat.close();
+});
+
+test('eaT가 이미 응찰했다는데 금액을 못 읽으면 안 넣음으로 남기지 않는다(#1351)', async () => {
+  const eat = await openEat({ ...HAEDEUL, bidNo: 'E261204-702470-0', able: 'N', reason: '이미 응찰하셨습니다.', submitted: '*******' });
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-percent')).toBeVisible();
+  await panel.waitForTimeout(500);
+  expect(await observations(panel)).toEqual([]);
+
+  // 금액이 읽히면 그때 남긴다. 위에서 보내지 않은 것이 관측 길이 끊겨서가 아님을 함께 본다.
+  await eat.evaluate(() => (window as unknown as { fakeEat: { set(next: unknown): void } }).fakeEat.set({ submitted: '3503135' }));
+  await expect.poll(async () => (await observations(panel)).length).toBe(1);
+  expect((await observations(panel))[0]?.body).toMatchObject({ submittedAmount: { amount: '3503135.00', currency: 'KRW' } });
   await panel.close();
   await eat.close();
 });

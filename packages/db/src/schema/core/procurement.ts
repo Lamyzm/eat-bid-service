@@ -76,6 +76,10 @@ export const auctionRevision = coreSchema.table(
     // 원천의 초 단위 등록 시각(`ds_info.FRST_REG_DT`, eat-v7부터)이다. `announced_at`은 날짜뿐이라 끝에서 끝까지 지연의
     // 시작점이 못 된다(ADR 0115 결정 2). null은 "그 해석이 이 칸을 읽지 않았거나 원천이 비웠다"이고 재파싱으로 채운다.
     postedAt: timestamp("posted_at", { withTimezone: true }),
+    // 원천이 적은 실제 개찰 시각(`ds_info.RL_OPNG_HR`, eat-v8부터)이다. `opened_at`은 이름과 달리 예정 시각(`OPNG_DT`)이고 대개
+    // 그보다 늦게 열리므로 덮지 않고 따로 둔다(#1311). null은 "그 해석이 이 칸을 읽지 않았거나, 아직 열지 않았거나, 원천의 꼴이
+    // 달라 읽지 못했다"이다. 앞의 경우는 재파싱으로 채운다.
+    actualOpenedAt: timestamp("actual_opened_at", { withTimezone: true }),
   },
   (table) => [
     unique("auction_revision_normalized_record_key").on(table.normalizedRecordId),

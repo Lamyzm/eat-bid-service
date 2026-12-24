@@ -97,6 +97,7 @@ describe('패널 한 장', () => {
         percent: '89.217',
         won: '3,532,994',
         copy: '3532994',
+        copied: null,
         // 이 읽기에는 금액 칸이 없어 넣기는 꺼지고 복사만 남는다.
         fill: null,
         result: null,
@@ -341,8 +342,9 @@ describe('eaT가 사업자번호를 상세 화면에만 둘 때', () => {
 describe('금액 넣기와 넣은 뒤', () => {
   const FIELD = { contract: 'total', editable: true, value: '0', text: '0', bidRate: null } as const;
   const BID = { ...READING, amount: { baseAmount: '3960000', field: FIELD } };
-  const facts = (reading: EatPageReading, filledBidNo?: string): Facts =>
-    ({ reading, session: SIGNED_IN, match: MATCHED, value: answered(VALUE), ...(filledBidNo === undefined ? {} : { filledBidNo }) });
+  const facts = (reading: EatPageReading, fillAttempt?: Facts['fillAttempt']): Facts =>
+    ({ reading, session: SIGNED_IN, match: MATCHED, value: answered(VALUE), ...(fillAttempt === undefined ? {} : { fillAttempt }) });
+  const DONE = { bidNo: 'E261204-702470-0', amount: '3532994', outcome: 'done' } as const;
   const valueBody = (view: ReturnType<typeof panelView>) => (view.body.kind === 'value' ? view.body : null);
 
   test('넣을 조건이 맞으면 그 공고번호와 원 금액으로 넣기를 켠다', () => {
@@ -353,8 +355,17 @@ describe('금액 넣기와 넣은 뒤', () => {
   test('넣기를 누른 공고에서만 다시 읽은 칸과 대조한다', () => {
     const filled = { ...BID, amount: { baseAmount: '3960000', field: { ...FIELD, value: '3532994', text: '3532994', bidRate: '89.217' } } };
     expect(valueBody(panelView(facts(filled)))?.result).toBeNull();
-    expect(valueBody(panelView(facts(filled, 'E261204-702470-0')))?.result).toEqual({ state: 'filled', fieldAmount: '3532994', fieldRate: '89.217' });
-    expect(valueBody(panelView(facts(BID, 'E261204-702470-0')))?.result).toEqual({ state: 'differs', fieldAmount: '0', fieldRate: '0' });
+    expect(valueBody(panelView(facts(filled, DONE)))?.result).toEqual({ state: 'filled', fieldAmount: '3532994', fieldRate: '89.217' });
+    expect(valueBody(panelView(facts(BID, DONE)))?.result).toEqual({ state: 'differs', fieldAmount: '0', fieldRate: '0' });
+    expect(valueBody(panelView(facts(BID, { ...DONE, outcome: 'refused' })))?.result).toEqual({ state: 'failed' });
+  });
+
+  test('복사 결과는 지금 보이는 금액을 복사했을 때만 붙인다', () => {
+    const copied = (text: string, outcome: 'done' | 'failed') => valueBody(panelView({ ...facts(BID), copyAttempt: { text, outcome } }))?.copied;
+    expect(valueBody(panelView(facts(BID)))?.copied).toBeNull();
+    expect(copied('3532994', 'done')).toBe('done');
+    expect(copied('3532994', 'failed')).toBe('failed');
+    expect(copied('3489830', 'done')).toBeNull();
   });
 });
 

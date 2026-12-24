@@ -21,5 +21,21 @@ export const EAT_AMOUNT_CHANGED = 'eatbid:eat-amount-changed';
  */
 export const FILL_EAT_AMOUNT = 'eatbid:fill-eat-amount';
 
-/** 넣기 부탁의 답이다. 넣었는지는 이 답이 아니라 칸을 다시 읽어 판정한다(조건 4). `refused`의 `reason`은 기록용이다. */
-export type FillReply = { readonly outcome: 'done' } | { readonly outcome: 'refused'; readonly reason: string };
+/**
+ * 넣기 부탁의 답이다. `reason`은 기록용이다. 값이 우리 것과 같게 들어갔는지는 이 답이 아니라 칸을 다시 읽어 판정한다(조건 4).
+ * - `done`: 칸에 넣는 일을 끝냈다.
+ * - `refused`: 넣기 직전 확인에서 걸려 칸을 건드리지 않았다.
+ * - `unknown`: 넣는 도중 오류가 났거나 답이 오지 않아 들어갔는지 모른다. 거절로 뭉치면 들어간 금액을 못 넣었다고 보이게 된다.
+ */
+export type FillReply =
+  | { readonly outcome: 'done' }
+  | { readonly outcome: 'refused'; readonly reason: string }
+  | { readonly outcome: 'unknown'; readonly reason: string };
+
+export type FillOutcome = FillReply['outcome'];
+
+/** 다른 실행 맥락에서 건너온 넣기 답을 읽는다. 답이 없거나 모르는 꼴이면 들어갔는지 모르는 것이다. */
+export function fillOutcomeOf(reply: unknown): FillOutcome {
+  const outcome = typeof reply === 'object' && reply !== null ? (reply as { outcome?: unknown }).outcome : undefined;
+  return outcome === 'done' || outcome === 'refused' ? outcome : 'unknown';
+}

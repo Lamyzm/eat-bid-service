@@ -89,15 +89,20 @@ for (const path of ROUTES) {
     await expect(page.locator('#main-content [data-page-frame] h1').first()).toBeAttached();
     await page.waitForLoadState('networkidle');
     const failures: string[] = [];
-    const live = (await page.locator('.live-list').count()) > 0;
     // 목록이 짧아 줄기를 하나도 더 채우지 못하는 날은 펼치지 않고 1360 가운데에 선다(screen-system §4). 그 바깥 여백은 자료 상태라
     // 줄기 없는 화면과 같은 폭까지만 잰다. 줄기로 펼친 경로는 긴 목록(EATBID_FIXTURE_LONG_BOARD)으로 같은 시험을 돌려 잰다.
     const short = (await page.locator('.live-list[data-streams-max="1"]').count()) > 0;
     for (const width of new Set(WIDTHS)) {
       await page.setViewportSize({ width, height: 900 });
-      // 즉시 반영 목록은 자리를 200ms 움직임으로 옮긴다. 폭을 바꾼 직전의 움직임 한가운데를 재지 않게 끝나길 기다린다.
       // 그림(SVG)은 폭이 바뀐 뒤 한 번 더 그려진다. 다시 그리는 한가운데를 재지 않게 잠깐 기다린다.
-      await page.waitForTimeout(live ? 260 : 150);
+      await page.waitForTimeout(150);
+      // 즉시 반영 목록은 줄 높이가 바뀌는 폭에서 줄의 자리를 움직임으로 옮긴다. 느린 러너에서는 움직임이 늦게 시작해, 정한 시간만
+      // 기다리면 끝쪽 줄이 목록 아래 단추 위를 지나는 순간을 잰다. 시간이 아니라 움직임이 끝난 것을 보고 잰다.
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('.live-list__slot')].every(
+          (slot) => slot.getAnimations().length === 0
+        )
+      );
       const m: Measure = await page.evaluate(() => {
         const frame = document.querySelector('#main-content [data-page-frame]');
         const mainBox = (

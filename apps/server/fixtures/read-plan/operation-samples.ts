@@ -75,13 +75,13 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       include: ["opens-at", "item-reading"],
     },
   }),
-  // 넣을 공고 칩·막대 수다. 지역을 고르지 않은 전국 범위에서 고른 지역 묶음 수까지 묻는 꼴이 가장 무겁다(#1246).
+  // 넣을 공고 칩·막대 수다. 지역을 고르지 않은 전국 범위에서 고른 지역 묶음 수와 시도 전체를 더한 수까지 묻는 꼴이 가장 무겁다(#1246·#1334).
   summarizeOpenAuctions: (context) => ({
     query: {
       state: "open",
       calendarFrom: context.today,
       calendarTo: context.today,
-      include: ["facets", "item-reading"],
+      include: ["facets", "area-with-sido", "item-reading"],
       facetAreas: [id(context.samples.eligibilityAreaCodeValueId)],
     },
   }),
@@ -211,6 +211,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     query: { ids: [id(context.openAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 100) },
   }),
   listMyRecentBidAreas: () => ({ query: {} }),
+  listMyEnteredAuctions: () => ({ query: {} }),
   // 사업장을 고르지 않은 꼴이 계정의 사업장 전부다. 합성 자료에 업체 회차·참가제한지역 회차 build가 없어 계보 셋만 읽고 끝나며, 세는 SQL은
   // 읽기 시나리오(plan-scenarios)가 업체 하나로 본다(#1325).
   summarizeMyBidHistory: () => ({ query: {} }),
