@@ -22,9 +22,10 @@ import {
 
 /**
  * 요약에 더할 것이다. `facets`는 칸마다 **그 칸의 거름만 빼고** 센 수다(넣을 공고 펼침판, #1246) — 칩·막대·단추를 누르면 목록이 그 수가 된다.
- * `item-reading`은 목록의 같은 값과 같다. 목록이 읽어 낸 품목으로 거르면 요약과 칩 수도 같은 품목을 센다(ADR 0138). 한 값도 배열로 편다.
+ * `area-with-sido`는 `facets`의 지역 칸마다 그 시도의 `전체` 코드까지 함께 켰을 때의 수(`countWithSido`)를 더한다(#1334). `item-reading`은
+ * 목록의 같은 값과 같다. 목록이 읽어 낸 품목으로 거르면 요약과 칩 수도 같은 품목을 센다(ADR 0138). 한 값도 배열로 편다.
  */
-export const OPEN_AUCTION_SUMMARY_INCLUDES = ["facets", "item-reading"] as const;
+export const OPEN_AUCTION_SUMMARY_INCLUDES = ["facets", "area-with-sido", "item-reading"] as const;
 export const openAuctionSummaryIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(OPEN_AUCTION_SUMMARY_INCLUDES)).min(1).max(OPEN_AUCTION_SUMMARY_INCLUDES.length),
@@ -32,9 +33,18 @@ export const openAuctionSummaryIncludeSchema = z.preprocess(
 
 type OpenAuctionSummaryFacetQuery = { include?: readonly string[]; facetDay?: string; facetAreas?: readonly string[] };
 
-/** facet 입력(`facetDay`·`facetAreas`)은 `include=facets`와 함께만 뜻이 있다. 혼자 오면 무엇을 셌는지 응답이 말하지 못해 400이다. */
+/**
+ * facet 입력(`facetDay`·`facetAreas`)과 `area-with-sido`는 `include=facets`와 함께만 뜻이 있다. 혼자 오면 무엇을 셌는지 응답이 말하지 못해
+ * 400이다.
+ */
 function openAuctionSummaryFacetRule<Query extends OpenAuctionSummaryFacetQuery>(ctx: z.core.ParsePayload<Query>): void {
   const facets = ctx.value.include?.includes("facets") === true;
+  if (ctx.value.include !== undefined && new Set(ctx.value.include).size !== ctx.value.include.length) {
+    ctx.issues.push({ code: "custom", message: "include에 같은 값을 두 번 보낼 수 없습니다.", input: ctx.value, path: ["include"] });
+  }
+  if (ctx.value.include?.includes("area-with-sido") === true && !facets) {
+    ctx.issues.push({ code: "custom", message: "area-with-sido는 include=facets와 함께 보냅니다.", input: ctx.value, path: ["include"] });
+  }
   for (const key of ["facetDay", "facetAreas"] as const) {
     if (ctx.value[key] !== undefined && !facets) {
       ctx.issues.push({ code: "custom", message: "facet 입력은 include=facets와 함께 보냅니다.", input: ctx.value, path: [key] });

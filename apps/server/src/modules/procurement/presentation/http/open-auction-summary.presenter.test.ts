@@ -211,7 +211,8 @@ describe("열린 공고 요약 presenter", () => {
           closingUnobserved: 1,
           closingHours: { day: "2026-09-14", counts: Array.from({ length: 24 }, (_, hour) => (hour === 11 ? 2 : 0)) },
           eligibilitySidos: [{ sido, shapeKeys: ["south-gyeongsang"], count: 4 }],
-          eligibilityAreas: [{ area, count: 3 }],
+          // 시도 전체를 더한 수는 물은 조회의 줄에만 있다(#1334). 없는 줄에 null을 싣지 않는다.
+          eligibilityAreas: [{ area, count: 3, countWithSido: 4 }, { area: sido, count: 2 }],
           eligibilityUnobserved: 2,
           areaSetCount: 5,
           items: summary.itemCounts,
@@ -220,7 +221,10 @@ describe("열린 공고 요약 presenter", () => {
       },
     });
     expect(openAuctionSummaryV1ResponseSchema.parse(response)).toEqual(response);
-    expect(response.facets?.eligibilityAreas).toEqual([{ area: { ...area, codeValueId: "9101" }, count: 3 }]);
+    expect(response.facets?.eligibilityAreas).toEqual([
+      { area: { ...area, codeValueId: "9101" }, count: 3, countWithSido: 4 },
+      { area: { ...sido, codeValueId: "9100" }, count: 2 },
+    ]);
     expect(response.facets?.closingHours.counts).toHaveLength(24);
   });
 });

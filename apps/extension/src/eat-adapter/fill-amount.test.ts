@@ -99,6 +99,13 @@ describe('eaT 입찰금액 칸 하나에 넣기(ADR 0077)', () => {
     }
   });
 
+  test('칸에 값을 쓴 뒤 오류가 나면 거절이 아니라 들어갔는지 모른다고 답한다', () => {
+    const eat = fakeEat();
+    const host = { ...eat.host, KeyboardEvent: class { constructor() { throw new Error('키를 만들지 못함'); } } as unknown as typeof KeyboardEvent };
+    expect(fillAmount(host, ORDER)).toEqual({ outcome: 'unknown', reason: 'failed' });
+    expect(eat.amount.value).toBe(3532994);
+  });
+
   test('원 단위 양의 정수가 아닌 금액은 넣지 않는다', () => {
     for (const amount of ['0', '3532994.5', '-1', '1234567890123456']) {
       const eat = fakeEat();

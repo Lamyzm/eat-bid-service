@@ -8,6 +8,7 @@ import { KST_TIME_ZONE } from "../domain/kst-month";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { OpenAuctionNarrowing } from "./open-auction-reader";
 import type {
+  OpenAuctionFacetQuery,
   OpenAuctionSummaryQuery,
   OpenAuctionSummaryReader,
   OpenAuctionSummaryRecord,
@@ -31,7 +32,7 @@ export interface SummarizeOpenAuctionsInput extends OpenAuctionNarrowing {
   readonly closesOnKst?: string | null;
   readonly announcedOnKst?: string | null;
   /** 칩·막대 수(`include=facets`)다. 묻지 않으면 세지 않는다. `day`가 null이면 use case가 정한다. */
-  readonly facets?: { readonly day: string | null; readonly areaCodeValueIds: readonly bigint[] | null };
+  readonly facets?: Omit<OpenAuctionFacetQuery, "day"> & { readonly day: string | null };
 }
 
 /**
@@ -61,10 +62,7 @@ export class SummarizeOpenAuctions {
       : {
         ...filters,
         asOf,
-        facets: {
-          day: facets.day ?? input.closesOnKst ?? asOf.toZonedDateTimeISO(KST_TIME_ZONE).toPlainDate().toString(),
-          areaCodeValueIds: facets.areaCodeValueIds,
-        },
+        facets: { ...facets, day: facets.day ?? input.closesOnKst ?? asOf.toZonedDateTimeISO(KST_TIME_ZONE).toPlainDate().toString() },
       };
     return Effect.tryPromise({
       try: () => this.reader.summarizeOpen(query),

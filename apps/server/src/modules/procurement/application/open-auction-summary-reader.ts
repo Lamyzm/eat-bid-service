@@ -35,7 +35,15 @@ export interface OpenAuctionSummaryQuery extends OpenAuctionNarrowing {
   readonly closesOnKst?: string | null;
   readonly announcedOnKst?: string | null;
   /** facet 수를 함께 센다(`include=facets`). `day`는 시 막대를 셀 KST 날이고 use case가 정한다. */
-  readonly facets?: { readonly day: string; readonly areaCodeValueIds: readonly bigint[] | null };
+  readonly facets?: OpenAuctionFacetQuery;
+}
+
+export interface OpenAuctionFacetQuery {
+  readonly day: string;
+  /** 고른 지역 묶음 코드다. 없으면 묶음 수를 세지 않는다. */
+  readonly areaCodeValueIds: readonly bigint[] | null;
+  /** 지역 칸마다 같은 시도의 `전체`까지 함께 켰을 때의 수를 센다(`include=area-with-sido`, #1334). */
+  readonly areaWithSido?: boolean;
 }
 
 /** facet 수다(`include=facets`). 칸마다 그 칸의 거름만 뺀 집합에서 센다. 지역 수는 서로 다른 공고 수다. */
@@ -48,7 +56,8 @@ export interface OpenAuctionFacetsRecord {
   readonly closingUnobserved: number;
   readonly closingHours: { readonly day: string; readonly counts: readonly number[] };
   readonly eligibilitySidos: readonly { readonly sido: CodeReferenceRecord; readonly shapeKeys: readonly string[]; readonly count: number }[];
-  readonly eligibilityAreas: readonly { readonly area: CodeReferenceRecord; readonly count: number }[];
+  /** `countWithSido`는 `areaWithSido`를 물은 조회에만 있다. */
+  readonly eligibilityAreas: readonly { readonly area: CodeReferenceRecord; readonly count: number; readonly countWithSido?: number }[];
   readonly eligibilityUnobserved: number;
   readonly areaSetCount: number | null;
   readonly items: readonly OpenAuctionItemCountRecord[];
