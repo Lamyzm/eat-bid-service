@@ -26272,6 +26272,12 @@
           "result": {
             "$ref": "#/components/schemas/MyAuctionLedgerResult"
           },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
           "winner": {
             "additionalProperties": false,
             "nullable": true,
@@ -27674,6 +27680,12 @@
               "label"
             ],
             "type": "object"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
           "winning": {
             "allOf": [
@@ -37926,11 +37938,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "counts"
+                  "counts",
+                  "title"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
@@ -38402,11 +38415,12 @@
               "items": {
                 "enum": [
                   "cumulative",
-                  "collected"
+                  "collected",
+                  "title"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }

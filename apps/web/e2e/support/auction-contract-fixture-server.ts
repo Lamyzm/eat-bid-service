@@ -45,6 +45,7 @@ import { myResultsFixtureResponse } from './my-results-fixture';
 import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
+import { resultBoardResponse } from './result-board-fixture';
 import { sessionResponse } from './session-fixture';
 import { todayIntakeFixtureResponse } from './today-intake-fixture';
 
@@ -310,6 +311,10 @@ Bun.serve({
     // 막히지 않게 여기 둔다.
     const valueCheck = valueCheckResponse(request);
     if (valueCheck) return valueCheck;
+
+    // 결과 펼침판(#1180)은 새 홈과 같은 계정을 쓰고, 달 구간을 물은 요청에만 답한다.
+    const resultBoard = await resultBoardResponse(request);
+    if (resultBoard) return resultBoard;
 
     // 새 홈(#1179)은 `fixture-home-` 계정에만 답한다. 새 결과 확인이 POST라 GET 문턱 앞에 둔다.
     const myHome = await myHomeResponse(request);

@@ -111,6 +111,22 @@ export const toastTimeout = Object.freeze({
 });
 
 /**
+ * 찾기 칸에 적던 손을 멈추고 목록을 부르기까지(#1180). 글자마다 부르면 한 이름을 적는 동안 서버 조회와 주소가 여러 번 바뀐다. 0.3초는 이어 치는
+ * 손을 끊지 않으면서 멈춘 뒤 바로 바뀌었다고 느끼는 만큼이다.
+ */
+export const searchPause = Object.freeze({
+  typing: elapsedSeconds(0.3)
+});
+
+/**
+ * 결과의 점이 내 값에서 eatbid 값으로 옮겨 가는 시간(#1180). 사장님이 시안에서 고른 0.45~0.50초다. 짧으면 점을 눈으로 따라가지 못하고, 길면 바뀐
+ * 숫자를 읽으려고 기다린다.
+ */
+export const dotTravel = Object.freeze({
+  move: elapsedSeconds(0.48)
+});
+
+/**
  * 크게 보기 판을 닫으며 쌓은 주소 칸을 뒤로 가기로 지운 뒤 그 끝(popstate)을 기다리는 한도. 사건이 오지 않아도 닫기가 멈춰 서지 않게
  * 넘어간다. 뒤로 가기는 같은 화면 안이라 한 박자 안에 끝나므로 1초면 넉넉하다.
  */

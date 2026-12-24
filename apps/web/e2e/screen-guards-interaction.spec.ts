@@ -7,6 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { RESULT_TILES, tile, toggleOf, type ResultTileId } from './support/result-board/page';
 import {
   compareWithBaseline,
   describeComparison,
@@ -66,7 +67,18 @@ const HOME_TILES = [
   { id: 'national', title: '전국 현황판' }
 ] as const;
 
+/** 결과의 칸도 같은 펼침판이다. 첫 칸의 이름은 달마다 달라 자리로 찾는다(#1180). */
+const openResultTile = (id: ResultTileId) => async (page: Page) => {
+  await toggleOf(page, id).click();
+  await expect(tile(page, id)).toHaveAttribute('data-expanded');
+};
+
 const INTERACTIONS: readonly Interaction[] = [
+  ...RESULT_TILES.map(({ id, name }) => ({
+    key: `/results|${name} 펼치기`,
+    path: '/results',
+    open: openResultTile(id)
+  })),
   ...HOME_TILES.map(({ id, title }) => ({
     key: `/home|${title} 펼치기`,
     path: '/home',

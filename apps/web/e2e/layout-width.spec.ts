@@ -15,10 +15,10 @@ test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOK
 // 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시),
 // panels는 학교 상세·업체 상세다. 공고 상세와 홈은 창에 꼭 맞는 펼침판이라 이 틀을 쓰지 않는다(auction-detail-fit·home-screen이 잰다). 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
 // 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
+// 결과(`/results`)는 홈처럼 펼침판 틀이라 여기에 없다. 창 크기마다의 넘침과 겹침은 `result-windows.spec.ts`가 잰다(#1180).
 const ROUTES = [
   '/terms',
   '/privacy',
-  '/results',
   '/results/others',
   '/work',
   '/review',
@@ -189,14 +189,14 @@ test('넓은 창에서 꽉 채움 화면과 가운데 화면을 메뉴로 오가
     page
       .locator('[data-slot="workspace-header-inner"]')
       .evaluate((element) => Math.round(element.getBoundingClientRect().left));
-  await page.goto('/results');
+  await page.goto('/work');
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '가운데 화면의 머리').toBe(0);
   await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
   await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
-  await page.getByRole('link', { name: '결과', exact: true }).click();
-  await expect(page).toHaveURL(/\/results/);
+  await page.getByRole('link', { name: '넣을 공고', exact: true }).click();
+  await expect(page).toHaveURL(/\/work/);
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '돌아온 가운데 화면의 머리').toBe(0);
 });

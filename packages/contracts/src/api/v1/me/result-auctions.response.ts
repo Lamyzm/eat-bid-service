@@ -50,6 +50,7 @@ export const resultAuctionMethodsSchema = z.strictObject({
  *   방식 대표 값의 금액은 값 방식 집계의 금액과 같다(낙찰인 값이 여럿이면 가장 낮은 값).
  * - `bidderCount`는 명단 줄 수이고, 명단을 관측하지 못했으면 0이 아니라 null이다. `floor`·`winning`은 장부와 같은 값이고 옮길 수 없거나 결과가
  *   낙찰이 아니면 null이다. `winner`는 장부 `winner`와 같은 규칙이고 가리지 못하면 null이다.
+ * - `title`은 공고 제목이고 `include=title`을 보낸 요청에만 있다. 제목을 모르면 null이다.
  * - `mine`은 이 공고에 넣은 고른 사업장마다이고 낙찰값에 가까운 순이다(낙찰값을 모르면 사업장 id 작은 순).
  */
 export const resultAuctionRowSchema = z.strictObject({
@@ -60,6 +61,7 @@ export const resultAuctionRowSchema = z.strictObject({
     label: z.string().min(1).max(200).nullable(),
   }),
   itemLabel: z.string().min(1).max(512).nullable(),
+  title: z.string().min(1).max(500).nullable().optional(),
   bidderCount: nonNegativeCountSchema.nullable(),
   baseAmount: moneyWireSchema,
   floorRate: bidRateWireSchema.nullable(),

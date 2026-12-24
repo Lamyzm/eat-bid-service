@@ -20,7 +20,8 @@ function methodsWire(methods: ResultAuctionMethods): ResultAuctionMethodsWire {
   };
 }
 
-export function toMyResultAuctionsResponse(record: MyResultAuctionsRecord): MyResultAuctionsV1Response {
+/** @param withTitle 요청이 `include=title`로 공고 제목을 물었는가다. 묻지 않은 응답에는 key를 싣지 않는다. */
+export function toMyResultAuctionsResponse(record: MyResultAuctionsRecord, { withTitle }: { readonly withTitle: boolean }): MyResultAuctionsV1Response {
   return {
     fromMonth: record.span.fromMonth,
     throughMonth: record.span.throughMonth,
@@ -34,6 +35,7 @@ export function toMyResultAuctionsResponse(record: MyResultAuctionsRecord): MyRe
       openedAt: instantText(row.openedAt),
       organization: { organizationId: bigintText(row.organizationId), label: row.organizationLabel },
       itemLabel: row.itemLabel,
+      ...(withTitle ? { title: row.title } : {}),
       bidderCount: row.bidderCount,
       baseAmount: z.encode(moneyCodec, row.baseAmount),
       floorRate: bidRateWire(row.floorRate),
