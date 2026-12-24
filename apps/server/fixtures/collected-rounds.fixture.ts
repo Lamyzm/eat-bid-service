@@ -20,7 +20,7 @@ export const EAT_REGION_SCHEME = "eat:auction-location-sigungu";
 export const GOVERNMENT_REGION_SCHEME = "test:government-region";
 
 const SOURCE_RELEASE_ID = "00000000-0000-4000-9000-000000001344";
-const PURCHASER = 301;
+export const PURCHASER = 301;
 
 export interface RoundObservation {
   readonly attempt: number;

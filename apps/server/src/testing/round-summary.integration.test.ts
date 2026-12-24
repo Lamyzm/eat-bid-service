@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
 import {
-  buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_PARTY, REGIONS, seedCollectedIdentities,
+  buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_PARTY, PURCHASER, REGIONS, seedCollectedIdentities,
   type Collection, type RoundObservation,
 } from "../../fixtures/collected-rounds.fixture";
 import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
@@ -29,8 +29,10 @@ import { MyResultTallyReader } from "../modules/procurement/application/my-resul
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { DrizzleMyAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleMyHomeReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
+import { DrizzleOrganizationDetailReader } from "../modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
 import { DrizzleReplayValueReader } from "../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
 import { DrizzleResultPeriodReader } from "../modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
+import { DrizzleSharedCustomerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import { DrizzleSupplierPartyLabelReader } from "../modules/procurement/infrastructure/drizzle/drizzle-supplier-party-label-reader";
 import { DrizzleValueCheckScoreReader } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import { GetOpeningDay } from "../modules/procurement/opening-day/application/get-opening-day";
@@ -284,7 +286,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
     });
   }, 240_000);
 
-  test("저녁에 나온 결과를 다음 build 전에도 전국 건수, 새 소식, 오늘 결과, 개찰 하루, 홈, 결과 기간, 낙찰 순위가 같은 수로 낸다", async () => {
+  test("저녁에 나온 결과를 다음 build 전에도 전국 건수, 새 소식, 오늘 결과, 개찰 하루, 홈, 결과 기간, 낙찰 순위, 학교 상세, 운영자 업체 화면이 같은 수로 낸다", async () => {
     await withDatabase(async ({ owner, api }) => {
       await seedThrough(owner);
       const database = drizzle({ client: api });
@@ -297,15 +299,17 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       // 20:40 build만 읽을 때다. 오늘 결과는 101·104·114 셋이고 내 업체의 낙찰은 101·104다.
       expect(await screen()).toEqual({
         results: { counts: 3, feed: 3, today: 3 }, opened: 3, opening: { counts: 12, dayList: 12, day: 12 },
-        won: { home: 2, period: 2, ranking: 2 }, resultsThrough: "2026-12-14T11:35:00Z", nextOpening: null,
+        won: { home: 2, period: 2, ranking: 2 }, school: { head: 12, past: 12 }, firm: { ledger: 3, shared: 3 },
+        resultsThrough: "2026-12-14T11:35:00Z", nextOpening: null,
       });
 
       await collect(owner, COLLECTIONS.evening);
       // 오늘 결과에 102·106·113·115·116이 더해진다. 격리된 110은 세지 않는다. 결과가 나온 오늘 개찰에는 유찰된 103·108이 들고 사흘 전에 개찰한 106은 들지
-      // 않는다. 취소된 111과 기초금액을 잃은 112는 오늘 개찰에서 빠진다.
+      // 않는다. 취소된 111과 기초금액을 잃은 112는 오늘 개찰에서 빠진다. 학교와 업체의 장부는 취소된 회차도 지난 공고로 세어 112만 빠진다.
       expect(await screen()).toEqual({
         results: { counts: 8, feed: 8, today: 8 }, opened: 9, opening: { counts: 10, dayList: 10, day: 10 },
-        won: { home: 3, period: 3, ranking: 3 }, resultsThrough: EVENING_AT, nextOpening: null,
+        won: { home: 3, period: 3, ranking: 3 }, school: { head: 11, past: 11 }, firm: { ledger: 7, shared: 7 },
+        resultsThrough: EVENING_AT, nextOpening: null,
       });
     });
   }, 240_000);
@@ -330,12 +334,16 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
   const replay = new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database));
   const tallies = new MyResultTallyReader(businesses, ledger, ledgerRows, new DrizzleResultPeriodReader(), replay);
   const board = new DrizzleNationalBoardReader(intakeDatabase);
+  const organizations = new DrizzleOrganizationDetailReader(database);
+  const sharedCustomers = new DrizzleSharedCustomerReader(accountDatabase);
+  const today = { openedFrom: Temporal.Instant.from("2026-12-13T15:00:00Z"), openedBefore: clock.now() };
+  const organizationId = BigInt(PURCHASER);
   const everything = { kind: "results", sidoId: null, sigunguIds: null } as const;
   return async () => {
     const regions = await Effect.runPromise(new ReadNationalRegionCounts(board, clock).execute());
     const feed = await Effect.runPromise(new ReadNationalFeed(board, clock, { instants: 30, rowsPerGroup: 30, groupRows: 30 })
       .execute({ filter: everything, pick: { kind: "page", before: null } }));
-    const today = await Effect.runPromise(new ReadIntakeToday(new DrizzleIntakeTodayReader(intakeDatabase), clock, { pageSize: 30, perRun: 30 })
+    const todayResults = await Effect.runPromise(new ReadIntakeToday(new DrizzleIntakeTodayReader(intakeDatabase), clock, { pageSize: 30, perRun: 30 })
       .execute({ kind: "results", sidoId: null, eligibilityAreaIds: null, runId: null, cursor: null }));
     const day = await Effect.runPromise(new GetOpeningDay(snapshot, new DrizzleOpeningDayReader(), clock).execute({ day: "2026-12-14", sidoCodeValueId: null }));
     const days = await Effect.runPromise(new ListOpeningDays(snapshot, new DrizzleOpeningDayListReader(), clock).execute());
@@ -345,15 +353,23 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
       .execute({ workspaceId: mine.workspaceId, businessIds: null, daysOfMonth: null }));
     const ranking = await Effect.runPromise(new GetMyWinnerRanking(snapshot, tallies, businesses, ledgerRows, new DrizzleSupplierPartyLabelReader(), clock)
       .execute({ workspaceId: mine.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, includeCumulative: false, winnerId: null }));
+    const school = await organizations.readProfile({ organizationId, range: today });
+    const [past, firmLedger] = await snapshot.run(async (handle) => [
+      await ledger.findByOrganization(handle, { ...today, organizationId, supplierPartyIds: [MY_PARTY_ID], withWinner: false }),
+      await ledger.findBySupplier(handle, { ...today, supplierPartyId: MY_PARTY_ID }),
+    ] as const);
+    const shared = await sharedCustomers.compareFirm({ supplierPartyId: MY_PARTY_ID, counterpartWorkspaceIds: [mine.workspaceId], window: today });
     const status = await new DrizzleIntakeStatusReader(database as never).read(clock.now());
     return {
-      results: { counts: regions.totals.results, feed: feed.total, today: today.overview.sampleCount },
+      results: { counts: regions.totals.results, feed: feed.total, today: todayResults.overview.sampleCount },
       opened: regions.totals.opened,
       opening: { counts: regions.totals.openings, dayList: days.days.find((entry) => entry.day === "2026-12-14")?.total, day: day.auctions.length },
       won: {
         home: home.thisMonth?.figures.won, period: periods.months.find((row) => row.month === "2026-12")?.figures.won,
         ranking: ranking.top.find((rank) => rank.supplierPartyId === MY_PARTY_ID)?.auctionCount,
       },
+      school: { head: school?.summary.auctionCount, past: past.length },
+      firm: { ledger: firmLedger.length, shared: shared?.attemptCount },
       resultsThrough: status.visible.resultsThrough?.toString() ?? null,
       nextOpening: regions.nextOpening,
     };
