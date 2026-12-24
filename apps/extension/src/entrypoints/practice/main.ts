@@ -71,8 +71,37 @@ bidButton?.addEventListener('click', () => {
   presses.count += 1;
 });
 
+/**
+ * `nexacro.Decimal`의 흉내다. eaT 응답의 금액 열은 `bigdecimal`이라 진짜 Dataset은 글자나 숫자가 아니라 이 객체를 준다(#1351). 글자로
+ * 내주면 확장이 진짜 eaT에서 금액을 못 읽는 것을 시험이 놓친다.
+ */
+class FakeDecimal {
+  readonly #digits: string;
+
+  constructor(digits: string) {
+    this.#digits = digits;
+  }
+
+  get _type_name() {
+    return 'Decimal';
+  }
+
+  toString() {
+    return this.#digits;
+  }
+
+  valueOf() {
+    return Number(this.#digits);
+  }
+}
+
+/** `bigdecimal` 열의 값이다. Nexacro처럼 빈 값과 숫자가 아닌 글자(가린 금액)는 둘 다 undefined로 버린다. */
+function decimalColumn(text: string | null): FakeDecimal | undefined {
+  return text === null || text.trim() === '' || Number.isNaN(Number(text)) ? undefined : new FakeDecimal(text);
+}
+
 /** 가짜 Dataset이다. 행이 없으면 getColumn이 undefined를 준다(Nexacro처럼). */
-function dataset(row: () => Record<string, string | null> | null) {
+function dataset(row: () => Record<string, string | FakeDecimal | null | undefined> | null) {
   return {
     getRowCount: () => (row() === null ? 0 : 1),
     getColumn: (index: number, column: string) => (index === 0 ? row()?.[column] : undefined),
@@ -170,9 +199,9 @@ const screenForm = {
     ? { CNPT_NM: state.firm, CNPT_CD: (digits() ?? '').slice(-6), BRNO: digits() ?? '', CRNO: '0000000000000' }
     : null)),
   ds_eftInfo: dataset(() => (onDetail() && state.firm !== null
-    ? { BID_ABLE_YN: state.able, BID_LIMIT_RES: state.able === 'Y' ? '' : state.reason, EFT_STAT_CD: '000', EFT_ALL_AMT: state.submitted }
+    ? { BID_ABLE_YN: state.able, BID_LIMIT_RES: state.able === 'Y' ? '' : state.reason, EFT_STAT_CD: '000', EFT_ALL_AMT: decimalColumn(state.submitted) }
     : null)),
-  ds_info: dataset(() => (onDetail() ? { BGNG_PRC: state.base } : null)),
+  ds_info: dataset(() => (onDetail() ? { BGNG_PRC: decimalColumn(state.base) } : null)),
 };
 const activeFrame = { name: FRAME_NAME, form: { div_work: { get url() { return FORM_URLS[state.screen]; }, form: screenForm } } };
 const frameSet = {
