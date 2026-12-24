@@ -352,6 +352,22 @@ export async function rowsOf<Row>(snapshot: TransactionHandle, query: SQL): Prom
   return Array.isArray(result) ? result as Row[] : [];
 }
 
+/** 코드 값 id의 코드·체계·가장 나중 관측 이름이다. 장부와 개찰 하루가 같은 코드를 같은 이름으로 부르게 한 함수로 읽는다. 없는 id는 열쇠가 없다. */
+export async function readCodeReferences(snapshot: TransactionHandle, codeValueIds: readonly bigint[]): Promise<ReadonlyMap<bigint, CodeReferenceRecord>> {
+  if (codeValueIds.length === 0) return new Map();
+  const rows = await rowsOf<{ code_value_id: string | bigint; code: string; scheme: string; label: string | null }>(snapshot, sql`
+    select code.code_value_id, code.code, scheme.namespace as scheme, ${codeLabel(sql`code.code_value_id`)} as label
+      from core.code_value code
+      join core.code_scheme scheme on scheme.code_scheme_id = code.code_scheme_id
+     where code.code_value_id = any(${bigintArrayLiteral(codeValueIds)}::bigint[])`);
+  const references = new Map<bigint, CodeReferenceRecord>();
+  for (const row of rows) {
+    const reference = codeReferenceRecord(row.code_value_id, row.code, row.scheme, row.label);
+    if (reference !== null) references.set(reference.codeValueId, reference);
+  }
+  return references;
+}
+
 export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
   async activeRoundSummaryBuildId(snapshot: TransactionHandle): Promise<bigint | null> {
     const [row] = await rowsOf<{ build_id: string | bigint | null }>(snapshot, sql`select ${activeMartBuildId(ORG_ROUND_SUMMARY)} as build_id`);
@@ -384,19 +400,8 @@ export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
     return rows.length > 0;
   }
 
-  async findCodeReferences(snapshot: TransactionHandle, codeValueIds: readonly bigint[]): Promise<ReadonlyMap<bigint, CodeReferenceRecord>> {
-    if (codeValueIds.length === 0) return new Map();
-    const rows = await rowsOf<{ code_value_id: string | bigint; code: string; scheme: string; label: string | null }>(snapshot, sql`
-      select code.code_value_id, code.code, scheme.namespace as scheme, ${codeLabel(sql`code.code_value_id`)} as label
-        from core.code_value code
-        join core.code_scheme scheme on scheme.code_scheme_id = code.code_scheme_id
-       where code.code_value_id = any(${bigintArrayLiteral(codeValueIds)}::bigint[])`);
-    const references = new Map<bigint, CodeReferenceRecord>();
-    for (const row of rows) {
-      const reference = codeReferenceRecord(row.code_value_id, row.code, row.scheme, row.label);
-      if (reference !== null) references.set(reference.codeValueId, reference);
-    }
-    return references;
+  findCodeReferences(snapshot: TransactionHandle, codeValueIds: readonly bigint[]): Promise<ReadonlyMap<bigint, CodeReferenceRecord>> {
+    return readCodeReferences(snapshot, codeValueIds);
   }
 
   async listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]> {

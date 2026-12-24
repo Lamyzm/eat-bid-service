@@ -408,6 +408,27 @@ describe("계정 단위 장부의 하루와 낙찰 업체 id(#1242)", () => {
     const plain = myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(result.right));
     expect(plain.rows.find((row) => row.auctionId === "8101")?.winner).toEqual({ name: "가나푸드" });
   });
+
+  test("줄의 품목은 include=item을 물은 응답에만 싣고, 원천이 품목을 적지 않았으면 null이다", async () => {
+    const { run } = harness({ roster: [
+      fact(8101n, 7701n, { ...at("2026-11-05T05:00:00Z"), itemLabel: "육류" }),
+      fact(8102n, 7701n, { ...at("2026-11-05T06:00:00Z"), itemLabel: null }),
+    ] });
+    const result = await run({ day: kstDate("2026-11-05") });
+    if (result._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+
+    const asked = myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(result.right, { item: true }));
+    expect(new Map(asked.rows.map((row) => [row.auctionId, row.itemLabel]))).toEqual(new Map([["8101", "육류"], ["8102", null]]));
+    const plain = myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(result.right));
+    // 묻지 않은 응답의 줄은 배포된 화면이 받던 칸 그대로다. 그 화면은 모르는 칸을 받으면 응답을 거절한다. 두 응답을 서로 견주기만 하면 둘 다 바뀐 것을
+    // 놓치므로 손으로 적는다.
+    expect(plain.rows.map((row) => Object.keys(row).sort())).toEqual(Array.from({ length: 2 }, () => [
+      "auctionId", "baseAmount", "bidderCount", "businessId", "displayBidNo", "eatbid", "floor", "floorRate",
+      "openedAt", "openedMonth", "organization", "outcome", "own", "result", "title", "winner",
+    ]));
+    const before = { ...asked, rows: asked.rows.map(({ itemLabel: _itemLabel, ...row }) => row) };
+    expect(JSON.stringify(plain)).toBe(JSON.stringify(before));
+  });
 });
 
 describe("계정 단위 장부의 바뀐 줄", () => {

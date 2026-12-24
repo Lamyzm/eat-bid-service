@@ -80,6 +80,8 @@ export interface AuctionLedgerRowRecord {
   readonly organizationLabel: string | null;
   readonly displayBidNo: string | null;
   readonly title: string | null;
+  /** 공고가 적은 품목 라벨이다. 사실을 읽은 길이 품목을 함께 읽었을 때만 있고, 응답에는 `include=item`을 물었을 때만 싣는다. */
+  readonly itemLabel?: string | null;
   readonly baseAmount: Money;
   readonly floorRate: BidRate | null;
   readonly floor: LedgerValue | null;
@@ -147,6 +149,21 @@ export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue 
 /** 이 공고 하한 값(하한율을 기초금액 대비 %·원으로 옮긴 값)이다. 장부 줄의 `floor`와 같은 셈이다. 옮길 수 없으면 null이다. */
 export function ledgerFloorOf(fact: Pick<AuctionLedgerFactRecord, "floorRate" | "baseAmount" | "plannedAmount">): LedgerValue | null {
   return valueOf(fact.floorRate, fact);
+}
+
+/**
+ * 넣은 금액이 이 공고의 하한 금액보다 낮은가다. 하한 금액은 하한율 × 예정가격을 원 아래 둘째 자리까지 내린 값이고 mart `day_floor_amount`와 같은 셈이다.
+ * 투찰률이나 기초금액 대비 %(`ledgerFloorOf`)끼리 견주면 반올림 때문에 하한에 딱 붙은 값의 판정이 뒤집힌다. 금액을 모르거나 하한을 화면에 내지 못하는
+ * 공고에서는 무엇에 못 미쳤는지 말할 수 없어 null이다.
+ */
+export function belowFloorAmount(
+  amount: Money | null,
+  fact: Pick<AuctionLedgerFactRecord, "floorRate" | "baseAmount" | "plannedAmount">,
+): boolean | null {
+  if (amount === null || fact.floorRate === null || fact.plannedAmount === null || ledgerFloorOf(fact) === null) return null;
+  // 하한율 % 소수 셋째 × 예정가격 소수 둘째는 10^5, % 단위까지 10^7이 분모다. 소수 둘째 계수로 내리려면 10^5으로 나눈다.
+  const floor = scaled(fact.floorRate, 3) * scaled(fact.plannedAmount.amount, 2) / 10n ** 5n;
+  return scaled(amount.amount, 2) < floor;
 }
 
 /** 값 환산이 읽는 금액 칸이다. 회차 사실만 가진 조회(업체 칸 없음)도 같은 식을 쓰도록 업체 칸을 요구하지 않는다. */
@@ -355,6 +372,7 @@ function roundRowFacts(fact: Omit<AuctionLedgerFactRecord, "supplierPartyId">, o
     organizationLabel: fact.organizationLabel,
     displayBidNo: fact.displayBidNo,
     title: fact.title,
+    ...(fact.itemLabel === undefined ? {} : { itemLabel: fact.itemLabel }),
     baseAmount: fact.baseAmount,
     floorRate,
     floor: valueOf(floorRate, fact),

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 계약이 주는 정확한 십진 문자열들을 Number를 거치지 않고 더해 천 단위로 끊은 표시 문자열로 바꾼다.
+ * @module 책임: 계약이 주는 정확한 십진 문자열들을 Number를 거치지 않고 더해 천 단위로 끊은 표시 문자열로 바꾸고, 두 값의 크기를 견준다.
  *
  * 표시용 합계라도 Number로 더하면 95.0이 95.00000000000001이 된다. 같은 자릿수의 정수로 바꿔 더하면 비교·정렬도 정확하다.
  * web 빌드 대상이 ES2020 미만이라 BigInt 리터럴 대신 생성자로 만든다.
@@ -24,4 +24,11 @@ export function scaledText(units: bigint, scale: number): string {
   const digits = units.toString().padStart(scale + 1, '0');
   const whole = groupDigits(digits.slice(0, digits.length - scale));
   return scale === 0 ? whole : `${whole}.${digits.slice(-scale)}`;
+}
+
+/** 두 값의 크기 차례다(작은 값부터 세우는 정렬에 쓴다). */
+export function compareDecimals(left: string, right: string): number {
+  const scale = decimalScale([left, right]);
+  const units = sumAtScale([left], scale) - sumAtScale([right], scale);
+  return units === BigInt(0) ? 0 : units < BigInt(0) ? -1 : 1;
 }

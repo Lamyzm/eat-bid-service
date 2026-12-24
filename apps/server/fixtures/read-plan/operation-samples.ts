@@ -5,6 +5,8 @@
  * 대표 요청은 화면이 실제로 보내는 꼴 중 무거운 쪽을 고른다(업체 10곳 계정, 가장 바쁜 업체·기관·지역, 열두 달 창). 새 읽기 operation이
  * 여기 없으면 검사가 실패한다 — 기준을 선언만 하고 재지 않는 operation을 남기지 않는다.
  */
+import { maxAuctionRosterIds } from "@eatbid/contracts";
+
 import type { PlanSamples } from "./plan-samples";
 
 export interface OperationSampleContext {
@@ -77,10 +79,14 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   }),
   // 공고 상세 머리가 재공고까지 묻는 꼴이다(#1245).
   findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) }, query: { include: "rebid" } }),
-  getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
-  // 공고 비교·최다 낙찰이 한 번에 읽는 최대 12건이다. 표본 기관의 최근 회차로 채운다(#1245).
+  // 다시 보기가 번호와 후보까지 묻는 꼴이다(#1293).
+  getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) }, query: { include: "draw" } }),
+  // 시도를 고르지 않은 전국 하루가 가장 무겁다(#1293).
+  getOpeningDay: (context) => ({ path: { day: context.today } }),
+  listOpeningDays: () => ({}),
+  // 하루 그림이 넣은 순서를 읽을 때의 최대 48건이다(#1293). 표본 기관의 최근 회차로 채우며, 회차가 모자라면 있는 만큼 묻는다.
   listAuctionRosters: (context) => ({
-    query: { ids: [id(context.samples.auctionAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 12) },
+    query: { ids: [id(context.samples.auctionAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, maxAuctionRosterIds) },
   }),
   getAuctionItemCells: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getAuctionBidPosition: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: "morning-habit" } }),
@@ -138,6 +144,10 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listTodayIntake: () => ({ query: { kind: "notices", include: ["item", "recent", "item-counts"], items: ["육류"] } }),
   // 개찰 예정 수는 입력이 없다. 회차 요약 (build, 개찰 시각) 색인 범위 두 번이다(#1243).
   getIntakeOpenings: () => ({}),
+  // 홈 전국 현황판의 지도·타일 건수다. 입력이 없고 두 갈래의 오늘 줄과 오늘 개찰 줄을 한 번에 센다(#1182).
+  getIntakeRegionCounts: () => ({}),
+  // 홈 전국 현황판의 첫 목록이다. 거르지 않은 첫 쪽이 가장 무겁다 — 두 갈래의 오늘 줄 전부를 묶고 묶음마다 앞줄에 공고 사실을 붙인다(#1182).
+  listIntakeFeed: () => ({}),
   // 내 계정
   listMyBusinesses: () => ({ query: { include: "supplier-label" } }),
   getMyRegionPreference: () => ({}),
@@ -174,11 +184,12 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 낙찰 업체 순위는 홈 펼침이 보내는 꼴이 가장 무겁다 — 사업장 10곳 12달에 달마다 누적 순위까지 센다(#1242).
   getMyWinnerRanking: () => ({ query: { include: ["cumulative"] } }),
   // 값 방식 집계는 홈 펼침이 놓친 공고 첫 쪽까지 함께 보내는 꼴이 가장 무겁다 — 방식 넷의 12달 셈과 장부 읽기 한 번이다(#1241).
-  getMyValueMethodWins: () => ({ query: { missedMethod: "selected", include: ["businesses", "years"] } }),
+  getMyValueMethodWins: () => ({ query: { missedMethod: "selected", include: ["businesses", "years", "title"] } }),
   // 결과 공고 목록은 `전체` 기간에 찾기와 비교 거름, 건수를 함께 쓴 꼴이 가장 무겁다 — 구간 전체의 기관 이름과 방식 넷의 재생 값을 읽는다(#1244).
   listMyResultAuctions: () => ({ query: { q: "학교", compare: "differs", method: "k2", include: "counts" } }),
-  // 홈은 사업장 10곳 전부를 고른 꼴이 가장 무겁다(놓쳤지만 eatbid면 낙찰 12달 셈과 지난달 첫날부터의 줄·개찰 전 참여 수, #1240).
-  getMyHome: () => ({}),
+  // 홈은 사업장 10곳 전부를 고르고 내 지역까지 묻는 꼴이 가장 무겁다(놓쳤지만 eatbid면 낙찰 12달 셈, 지난달 첫날부터의 줄·개찰 전 참여 수, 최근 1년
+  // 넣은 공고의 시도, #1240·#1182). 화면이 보내는 꼴이기도 하다.
+  getMyHome: () => ({ query: { include: "region" } }),
   listMyAreaAwards: () => ({}),
   getMyAreasOverview: () => ({}),
   getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
@@ -189,6 +200,9 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   }),
   listMyRecentBidAreas: () => ({ query: {} }),
   listMyEnteredAuctions: () => ({ query: {} }),
+  // 사업장을 고르지 않은 꼴이 계정의 사업장 전부다. 합성 자료에 업체 회차·참가제한지역 회차 build가 없어 계보 셋만 읽고 끝나며, 세는 SQL은
+  // 읽기 시나리오(plan-scenarios)가 업체 하나로 본다(#1325).
+  summarizeMyBidHistory: () => ({ query: {} }),
   getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["value-models"] } }),
   // 개찰 전 칸까지 묻는 열린 공고다(#1245). 넣을 공고와 같은 값 고르기·장부 쓰기를 타는 가장 무거운 꼴이고, 개찰 뒤 결과 경로는 읽기 시나리오가 잰다.
   getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["before-pass", "before-opening"] } }),
@@ -203,6 +217,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       ])].slice(0, 100),
     },
   }),
+  getMyOpeningDay: (context) => ({ path: { day: context.today } }),
+  listMyOpeningDays: () => ({}),
   // 상세 방식별 지난 값(#1197)이 보내는 가장 무거운 꼴이다: 사업장 10곳 전부에 같은 공고 묶음을 모든 방식으로 한 번에 묻는다.
   getMyAuctionModelValues: (context) => ({
     query: {

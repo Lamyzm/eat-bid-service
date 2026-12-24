@@ -67,7 +67,11 @@ export function auctionRosterQuery(query: AuctionRosterQuery) {
     ), chosen as (
       -- 명단 줄 수와 원본 명단 크기는 revision 열이다(EAT-308). 줄 수가 null이면 명단 계약이 없는 v1 해석이다.
       select selected.*, observation.observed_at_count, observation.observed_at,
-        selected.roster_submission_count as expected_count
+        selected.roster_submission_count as expected_count,
+        -- 옛 개정본을 물어도 공개 판정은 가장 새 개정본의 개찰 예정 시각을 함께 본다(ADR 0134 결정 5).
+        (select newest.opened_at from core.auction_revision newest
+          where newest.auction_attempt_id = selected.auction_attempt_id
+          order by ${latestRevisionOrder("newest")} limit 1) as latest_opened_at
       from selected
       ${purchaserObservedAtJoin(sql.raw("selected"))}
     ), submissions as (
@@ -100,9 +104,10 @@ export function auctionRosterQuery(query: AuctionRosterQuery) {
     select r.auction_attempt_id as auction_id, r.auction_revision_id as revision_id,
       r.observation_id, r.normalized_record_id, r.content_sha256, r.source_system,
       r.observed_at, r.observed_at_count, r.expected_count, r.source_roster_size,
+      r.opened_at, r.latest_opened_at,
       b.bid_submission_id as submission_id, b.roster_ordinal, b.supplier_party_id,
       b.source_supplier_account_id, b.amount, b.effective_amount, b.currency,
-      b.bid_rate, b.rank, b.submitted_at, b.supplier_label as supplier_name,
+      b.bid_rate, b.rank, b.submitted_at, b.supplier_label as supplier_name, b.draw_numbers,
       status.code_value_id as status_id, status.code as status_code,
       status_scheme.namespace as status_scheme, status_label.label as status_label,
       withdrawal.code_value_id as withdrawal_id, withdrawal.code as withdrawal_code,

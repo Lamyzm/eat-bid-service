@@ -1,0 +1,80 @@
+/* 기본 `놓쳤지만` 칸의 글과 막대가 칸 크기에 맞춰 줄어드는 차례다(#1179). 옆 칸 수와 창에 따라 칸 폭이 달라지므로 창이 아니라 칸과 막대 자리의 크기를 본다. */
+@layer components {
+  /* 한 단어를 빼면 보조 글이 한 줄에 드는 폭이다. */
+  @container tile (12rem <= width < 14.5rem) {
+    [data-slot='missed-notice-word'] {
+      display: none;
+    }
+  }
+  /* 좁고 낮은 칸(휴대폰, 1024 창)에서 두 줄이 서면 막대가 납작해진다. 기간은 달 이름이 말하므로 여기서는 분모만 한 줄로 남긴다. */
+  @container tile (width < 12rem) and (height < 14rem) {
+    :is([data-slot='missed-period'], [data-slot='missed-notice-word']) {
+      display: none;
+    }
+    [data-slot='tile-caption']:has(> [data-slot='missed-period']) {
+      font-size: 0.8125rem;
+      letter-spacing: -0.02em;
+    }
+  }
+  /* 아주 좁은 휴대폰(360)에서는 분모도 두 줄이 되어 막대가 선으로 눌린다. 펼친 칸이 같은 글을 보인다. */
+  @container tile (width < 8.25rem) and (height < 14rem) {
+    [data-slot='tile-caption']:has(> [data-slot='missed-period']) {
+      display: none;
+    }
+  }
+  /* 금액 줄은 막대가 설 높이가 넉넉할 때만 선다. 노트북(1366×633)에서는 분모 한 줄만 남기고 막대를 키운다. */
+  [data-slot='missed-amount'] {
+    display: none;
+  }
+  @container tile (height >= 18rem) {
+    [data-slot='missed-amount'] {
+      display: block;
+    }
+  }
+
+  /* 막대 위 건수는 어느 폭에서나 한 줄이고 이웃한 수와 붙지 않는다. `24`와 `27`이 붙으면 `2427`로 읽힌다. 자리가 좁아지면 글자를 12px로 줄이고, 다음에는 한 달
+     걸러 적고, 세 자리 수는 끝내 가장 높은 달과 이번 달만 적는다. 달 이름은 두 자리까지라 두 자리 건수와 같은 폭에서 한 달을 거른다. */
+  [data-slot='month-bars'] {
+    font-size: var(--text-table);
+  }
+  /* 숫자가 막대보다 넓고 옆 막대가 더 높으면 둘이 겹친다. 숫자를 앞에 세우고 칸 색을 둘러 막대와 떼어 놓는다. */
+  [data-slot='month-count'] {
+    position: relative;
+    z-index: 1;
+    text-shadow:
+      1.5px 0 var(--tile-ground),
+      -1.5px 0 var(--tile-ground),
+      0 1.5px var(--tile-ground),
+      0 -1.5px var(--tile-ground),
+      1px 1px var(--tile-ground),
+      -1px 1px var(--tile-ground),
+      1px -1px var(--tile-ground),
+      -1px -1px var(--tile-ground);
+  }
+  @container figure (width < 14.5rem) {
+    [data-slot='month-bars'] {
+      font-size: 0.75rem;
+    }
+  }
+  @container figure (width < 13.25rem) {
+    [data-slot='month-label']:not([data-every-other]),
+    [data-digits='2'] [data-slot='month-count']:not([data-every-other]) {
+      visibility: hidden;
+    }
+  }
+  @container figure (width < 20.5rem) {
+    [data-slot='month-bars'][data-digits='3'] {
+      font-size: 0.75rem;
+    }
+  }
+  @container figure (10.5rem <= width < 19rem) {
+    [data-digits='3'] [data-slot='month-count']:not([data-every-other]) {
+      visibility: hidden;
+    }
+  }
+  @container figure (width < 10.5rem) {
+    [data-digits='3'] [data-slot='month-count']:not([data-landmark]) {
+      visibility: hidden;
+    }
+  }
+}

@@ -48,7 +48,7 @@ export interface PickerTriggerText {
 }
 
 /**
- * 단추 글을 짓는다. 홈·결과는 전체면 `전체 사업장 · N곳`, 한 곳이면 그 이름, 여럿이면 처음 고른 곳을 앞세운 `해들푸드 외 N곳`이다(#1177 인수
+ * 단추 글을 짓는다. 홈·결과는 전체면 `전체 사업장 N곳`, 한 곳이면 그 이름, 여럿이면 처음 고른 곳을 앞세운 `해들푸드 외 N곳`이다(#1177 인수
  * 기준 — 고른 곳이 몇이어도 단추 폭 안에 든다). 공고 상세는 한 곳이면 `기준 사업장` 이름표와 그 이름, 여럿이면 `사업장 N곳`이다(PDR-0036 결정 3).
  */
 export function pickerTriggerText(
@@ -68,7 +68,7 @@ export function pickerTriggerText(
   if (first === undefined || names.length === businesses.length)
     return {
       lead: null,
-      text: `전체 사업장 · ${formatCount(businesses.length, '곳')}`,
+      text: `전체 사업장 ${formatCount(businesses.length, '곳')}`,
       rest: null
     };
   if (names.length === 1) return { lead: null, text: first, rest: null };
@@ -76,18 +76,17 @@ export function pickerTriggerText(
 }
 
 /**
- * 펼침을 열 때의 체크다. 홈·결과에서 아무것도 고르지 않은 값은 전체라 모든 줄이 체크된 채로 연다. 계정에 없는 id(지워진 사업장·남의 번호)는
- * 버린다.
+ * 펼침 안의 `전체 사업장`이다. 홈·결과에서 체크한 업체가 하나도 없다는 뜻이고, 이때는 맨 위 전체 줄만 체크로 보인다. 업체 줄까지 모두 체크해 두면
+ * 한 곳을 보려고 이름을 누른 사람에게서 거꾸로 그 업체가 빠진다(#1179 인수 기준).
  */
+export const ALL_BUSINESSES: readonly string[] = [];
+
+/** 펼침을 열 때의 체크다. 적용된 값 그대로이고, 계정에 없는 id(지워진 사업장·남의 번호)는 버린다. 홈·결과의 빈 값은 `ALL_BUSINESSES`다. */
 export function pendingOnOpen(
-  mode: PickerMode,
   applied: readonly string[],
   businesses: readonly PickerBusiness[]
 ): readonly string[] {
-  const known = applied.filter((id) => businesses.some((business) => business.businessId === id));
-  if (mode === 'account' && known.length === 0)
-    return businesses.map((business) => business.businessId);
-  return known;
+  return applied.filter((id) => businesses.some((business) => business.businessId === id));
 }
 
 /** 줄 하나를 누른 뒤의 체크다. 새로 고른 곳은 끝에 붙어 고른 차례가 남는다. */
@@ -95,19 +94,9 @@ export function togglePending(pending: readonly string[], businessId: string): r
   return togglePick(pending, businessId);
 }
 
-/** `전체 사업장` 줄을 누른 뒤의 체크다. 모두 체크돼 있으면 모두 풀고, 아니면 목록 차례로 모두 고른다. */
-export function toggleAllPending(
-  pending: readonly string[],
-  businesses: readonly PickerBusiness[]
-): readonly string[] {
-  return pending.length === businesses.length
-    ? []
-    : businesses.map((business) => business.businessId);
-}
-
 /**
  * 닫을 때 적용할 값이다. null이면 적용하지 않고 원래 값을 둔다.
- * - 홈·결과: 모두 고르거나 하나도 고르지 않으면 전체(빈 목록)로 돌아간다 — 주소에서 `biz`가 빠진다.
+ * - 홈·결과: 하나도 고르지 않았거나 하나씩 눌러 모두 골랐으면 전체(빈 목록)다 — 주소에서 `biz`가 빠진다.
  * - 공고 상세: 하나도 고르지 않으면 적용하지 않는다. 결론 줄과 숫자 카드는 기준 사업장이 없으면 그릴 수 없다.
  */
 export function appliedOnClose(
@@ -116,15 +105,15 @@ export function appliedOnClose(
   businesses: readonly PickerBusiness[]
 ): readonly string[] | null {
   if (mode === 'auction') return pending.length === 0 ? null : pending;
-  if (pending.length === 0 || pending.length === businesses.length) return [];
+  if (pending.length === 0 || pending.length === businesses.length) return ALL_BUSINESSES;
   return pending;
 }
 
 /**
- * 펼침 머리·아래 줄의 고른 수 글이다. 하나도 없으면 홈·결과는 안내를, 공고 상세는 빈 글을 낸다. 시안의 `N곳 고름`은 소리 내 읽으면 상처의
+ * 펼침 머리의 고른 수 글이다. 하나도 없으면 홈·결과는 `전체`이고, 공고 상세는 빈 글이다. 시안의 `N곳 고름`은 소리 내 읽으면 상처의
  * `고름`으로 들려(#1177 소리 내 읽기 리뷰) 국내 서비스가 쓰는 `N곳 선택`으로 쓴다.
  */
 export function pendingCountText(mode: PickerMode, pending: readonly string[]): string {
   if (pending.length > 0) return `${formatCount(pending.length, '곳')} 선택`;
-  return mode === 'account' ? '한 곳 이상 고르세요' : '';
+  return mode === 'account' ? '전체' : '';
 }

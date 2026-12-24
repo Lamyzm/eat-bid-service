@@ -29,7 +29,11 @@ function figuresWire(comparison: ResultReplayComparison | null): ValueMethodFigu
   };
 }
 
-export function toMyValueMethodWinsResponse(record: MyValueMethodWinsRecord): MyValueMethodWinsV1Response {
+/** `title`이 참이면 놓친 공고 줄에 공고 제목을 싣는다(`include=title`, #1182). 묻지 않은 요청에 실으면 옛 web이 strict 검증에서 응답을 거부한다. */
+export function toMyValueMethodWinsResponse(
+  record: MyValueMethodWinsRecord,
+  wire: { readonly title?: boolean } = {},
+): MyValueMethodWinsV1Response {
   const { missed } = record;
   return {
     fromMonth: record.span.fromMonth,
@@ -60,6 +64,7 @@ export function toMyValueMethodWinsResponse(record: MyValueMethodWinsRecord): My
           openedAt: instantText(row.openedAt),
           organization: { organizationId: bigintText(row.organizationId), label: row.organizationLabel },
           itemLabel: row.itemLabel,
+          ...(wire.title === true ? { title: row.title } : {}),
           bidderCount: row.bidderCount,
           baseAmount: moneyWire(row.baseAmount),
           floor: valueWire(row.floor),
