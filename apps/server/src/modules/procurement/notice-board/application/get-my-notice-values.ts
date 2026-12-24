@@ -31,7 +31,7 @@ export type { NoticeValueRowRecord } from "../../shared/notice-value/application
 /**
  * 보이는 쪽 값의 판이다. 문(이용권 먼저)·표 한 칸 규칙을 바꾸면 올린다. 값 고르기 자체의 판은 장부 줄(방법·판)이 따로 남긴다(AGENTS 7).
  */
-export const NOTICE_VALUES_CALCULATION_VERSION = "notice-values-1";
+export const NOTICE_VALUES_CALCULATION_VERSION = "notice-values-2";
 
 export interface MyNoticeValuesRecord {
   readonly asOf: Temporal.Instant;

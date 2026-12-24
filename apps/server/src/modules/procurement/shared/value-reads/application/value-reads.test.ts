@@ -11,7 +11,7 @@ import { DecideLearnedPick } from "../../../application/decide-learned-pick";
 import { DecideMarketPick } from "../../../application/decide-market-pick";
 import type { DecideSegmentPick } from "../../../application/decide-segment-pick";
 import { DecideValueModelSelection } from "../../../application/decide-value-model-selection";
-import type { ValueCheckScoreReader } from "../../../application/value-check-score-reader";
+import { ValueCheckScoreRowsInvalid, type ValueCheckScoreReader } from "../../../application/value-check-score-reader";
 import { ValueReads, type ValueReadFailure } from "./value-reads";
 
 const NOW = Temporal.Instant.from("2026-12-06T01:00:00Z");
@@ -121,6 +121,23 @@ describe("값 결정이 재료마다 읽기 실패를 기록한다(#1308)", () =
       .decide({ scope: { kind: "firm", supplierPartyId: FIRM }, month, auctionAttemptIds: [BigInt(1)], withModels: true });
     expect(decision).toMatchObject({ kind: "on", models: { selection: { selection: { reason: "few-records" } }, segment: null } });
     expect(failures.map((failure) => failure.source).sort()).toEqual(["learned", "market", "segment"]);
+  });
+
+  test("업체 하나의 성적 줄만 계약을 어기면 그 업체의 선정만 읽지 못함으로 닫고 한 번 기록하며, 다른 업체의 선정은 그대로 낸다(#1323)", async () => {
+    const OTHER = BigInt(8005);
+    const failures: ValueReadFailure[] = [];
+    const scores = {
+      readActiveForFirms: async () => new Map([[FIRM, new ValueCheckScoreRowsInvalid(new RangeError("행 계약 위반"))], [OTHER, null]]),
+    } as unknown as ValueCheckScoreReader;
+    const models = new DecideFirmValueModels(
+      new DecideValueModelSelection(scores, fixedClock(NOW)),
+      { decide: broken, decideFromRounds: broken } as unknown as DecideSegmentPick,
+      valueReads({ failures }),
+    );
+    const decided = await models.decideFirms({ supplierPartyIds: [FIRM, OTHER], auctionAttemptIds: [BigInt(1)], allModels: false, roundsByFirm: null });
+    expect(decided.get(FIRM)).toBeNull();
+    expect(decided.get(OTHER)).toMatchObject({ selection: { selection: { reason: "few-records" } } });
+    expect(failures).toMatchObject([{ source: "selection", outcome: "failed", error: { name: "ValueCheckScoreRowsInvalid" } }]);
   });
 
   test("업체 하나의 K2 값 줄만 계약을 어겨도 그 업체의 실패를 기록한다", async () => {
