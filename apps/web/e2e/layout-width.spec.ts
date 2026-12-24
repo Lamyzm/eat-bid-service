@@ -180,7 +180,7 @@ for (const [width, height] of SIZES) {
 
 // 화면 안에서 메뉴로 옮기면 Cache Components가 앞 화면을 숨긴 채 DOM에 보관한다. 머리가 화면 꼴을 따르면 숨은 사본이나 새 화면 뼈대가
 // 머리를 끌고 가 로고가 튄다(#971, #1171). 머리는 꼴과 상관없이 한 자리다.
-test('넓은 창에서 꽉 채움 화면과 가운데 화면을 메뉴로 오가도 머리 안쪽이 한 자리다', async ({
+test('넓은 창에서 가운데 화면과 꽉 채움 화면을 앱 안에서 오가도 머리 안쪽이 한 자리다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
@@ -188,14 +188,17 @@ test('넓은 창에서 꽉 채움 화면과 가운데 화면을 메뉴로 오가
     page
       .locator('[data-slot="workspace-header-inner"]')
       .evaluate((element) => Math.round(element.getBoundingClientRect().left));
-  await page.goto('/work');
+  // 위 메뉴의 화면은 모두 꽉 채움이거나 펼침판이다. 가운데 화면에서 메뉴로 나갔다가 뒤로 돌아와 앱 안 이동 두 방향을 모두 지난다.
+  await page.goto('/results/others');
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '가운데 화면의 머리').toBe(0);
-  await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
+  await page.getByRole('link', { name: '성적', exact: true }).click();
+  await expect(page).toHaveURL(/\/review/);
   await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
-  await page.getByRole('link', { name: '넣을 공고', exact: true }).click();
-  await expect(page).toHaveURL(/\/work/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results\/others/);
+  await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeHidden();
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '돌아온 가운데 화면의 머리').toBe(0);
 });
