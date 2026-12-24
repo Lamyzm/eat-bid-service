@@ -9,14 +9,7 @@
 
 import type { ElapsedMilliseconds } from '@eatbid/domain';
 import NumberFlow, { useIsSupported, type NumberFlowProps } from '@number-flow/react';
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type RefObject
-} from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import {
@@ -34,7 +27,7 @@ const SPIN = { duration: flowNumberTime.roll, easing: 'cubic-bezier(0.25, 0.95, 
 const FADE = { duration: flowNumberTime.fade, easing: 'ease-out' };
 const SETTLE: ElapsedMilliseconds = flowNumberTime.settle;
 
-/** 값이 같아도 자리마다 한 바퀴를 돌아 제자리에 선다. 처음 보이는 숫자를 0에서 올리면 맞지 않는 수가 잠깐 보인다. */
+/** 앞 글에 없던 숫자는 값이 같아도 자리마다 한 바퀴를 돌아 제자리에 선다. 0에서 올리면 맞지 않는 수가 잠깐 보인다. */
 const WHOLE_TURN: NonNullable<NumberFlowProps['plugins']> = [
   {
     getDelta: (value: number, previous: number, digit: { readonly length: number }) =>
@@ -42,61 +35,28 @@ const WHOLE_TURN: NonNullable<NumberFlowProps['plugins']> = [
   }
 ];
 
-/** `from`은 앞 글이다. 앞 글이 없으면(`null`) 값은 그대로이고 한 바퀴 돌아 제자리에 선다. */
+/** `from`은 앞 글이다. */
 type Flow =
   | { readonly phase: 'still'; readonly text: string }
+  /** 처음 보이는 숫자다. 서버가 그린 글에서부터 CSS가 굴려, 화면 코드가 늦게 붙어도 첫 프레임부터 돈다. */
+  | { readonly phase: 'arrive'; readonly text: string }
   /** 앞 숫자를 NumberFlow에 먼저 세운다. 이 모습은 그려지기 전에 `rolling`으로 넘어간다. */
-  | { readonly phase: 'set'; readonly next: string; readonly from: string | null }
-  | { readonly phase: 'rolling'; readonly text: string; readonly from: string | null }
+  | { readonly phase: 'set'; readonly next: string; readonly from: string }
+  | { readonly phase: 'rolling'; readonly text: string; readonly from: string }
   /** 숫자가 통째로 한 칸 밀려 바뀐다. `roll='step'`인 자리와 굴릴 수 없는 브라우저(지원 하한 Chrome 109)다. */
-  | { readonly phase: 'step'; readonly text: string; readonly from: string | null };
+  | { readonly phase: 'step'; readonly text: string; readonly from: string };
 
-const subscribeNothing = () => () => undefined;
-
-/** 서버가 그린 글을 이어받는 동안(hydration)에는 거짓이고, 브라우저에서 새로 붙은 자리에서는 첫 그림부터 참이다. */
-const useIsHydrated = () =>
-  useSyncExternalStore(
-    subscribeNothing,
-    () => true,
-    () => false
-  );
-
-/**
- * `flow-number.css`의 `flow-fresh`가 아직 도는지 본다. 숫자가 화면에 보이기 시작할 때부터 잠깐만 돌고 아무것도 바꾸지 않는 애니메이션이다. 화면이 긴
- * 일을 하는 동안에는 애니메이션의 시계가 멈춰 있어 한참 보인 숫자도 막 보인 것으로 나오므로, 그동안 실제로 흐른 시간을 더해 견준다.
- */
-const isJustShown = (place: Element | null) => {
-  const fresh = place
-    ?.getAnimations()
-    .find((it) => 'animationName' in it && it.animationName === 'flow-fresh');
-  if (!fresh) return false;
-  const now = performance.now();
-  const stalled = now - Number(fresh.timeline?.currentTime ?? now);
-  return Number(fresh.currentTime) + stalled < Number(fresh.effect?.getComputedTiming().endTime);
-};
-
-function useFlow(
-  place: RefObject<HTMLElement | null>,
-  text: string,
-  arrive: boolean,
-  roll: Roll
-): Flow {
+function useFlow(text: string, arrive: boolean, roll: Roll): Flow {
   const canRoll = useIsSupported() && roll === 'digits';
-  const isHydrated = useIsHydrated();
-  const moved = (from: string | null): Flow =>
-    canRoll ? { phase: 'set', next: text, from } : { phase: 'step', text, from };
-  // 새로 붙은 숫자는 첫 그림부터 굴린다. 한 번 그린 뒤에 굴리면 다 보인 값이 잠시 뒤에 다시 돈다.
-  const [flow, setFlow] = useState<Flow>(() =>
-    arrive && isHydrated ? moved(null) : { phase: 'still', text }
-  );
-  const [isDue, setDue] = useState(false);
-  const arrived = useRef(flow.phase !== 'still');
+  const [flow, setFlow] = useState<Flow>({ phase: arrive ? 'arrive' : 'still', text });
 
   const shown = flow.phase === 'set' ? flow.next : flow.text;
-  if (isDue) {
-    setDue(false);
-    if (flow.phase === 'still') setFlow(moved(null));
-  } else if (text !== shown) setFlow(moved(shown));
+  if (text !== shown)
+    setFlow(
+      canRoll ? { phase: 'set', next: text, from: shown } : { phase: 'step', text, from: shown }
+    );
+  // 구르기 전에 자격을 잃었다(칸을 여닫았다). 표지만 남겨 두면 숨었다 다시 보일 때 돈다.
+  else if (flow.phase === 'arrive' && !arrive) setFlow({ phase: 'still', text });
 
   useLayoutEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- NumberFlow는 이미 문서에 붙은 앞 값이 새 값으로 바뀔 때만 움직인다. 두 번 그리되 그 사이를 화면에 내지 않는다.
@@ -104,19 +64,10 @@ function useFlow(
   }, [flow]);
 
   useEffect(() => {
-    if (flow.phase !== 'rolling' && flow.phase !== 'step') return;
+    if (flow.phase === 'still' || flow.phase === 'set') return;
     const timer = window.setTimeout(() => setFlow({ phase: 'still', text: flow.text }), SETTLE);
     return () => window.clearTimeout(timer);
   }, [flow]);
-
-  // 서버가 그린 숫자는 이어받은 뒤에 굴린다. 굴릴 수 있는 브라우저인지도 그때 알므로 여기서 바로 정하지 않고 다음 그림에서 정한다. 이어받기가 늦어 이미
-  // 읽고 있는 숫자는 굴리지 않는다. 값이 그대로인데 뒤늦게 돌면 숫자가 바뀐 것으로 읽힌다.
-  useEffect(() => {
-    if (!arrive || arrived.current) return;
-    arrived.current = true;
-    // oxlint-disable-next-line react/set-state-in-effect -- 화면에 언제 보였는지는 이어받은 뒤에 문서에서만 알 수 있다.
-    if (isJustShown(place.current)) setDue(true);
-  }, [arrive, place]);
 
   return flow;
 }
@@ -130,7 +81,7 @@ type Roll = 'digits' | 'step';
 interface FlowTextProps {
   /** 다 맞춘 글이다(`number-format`의 표기 함수가 낸 글자나 그 글자가 든 짧은 문장). */
   readonly children: string;
-  /** 처음 보일 때 자리마다 한 바퀴 돌아 제자리에 선다. 칸의 주인공 숫자에만 준다. */
+  /** 처음 보일 때 자리마다 한 바퀴 돌아 제자리에 선다. 칸의 주인공 숫자에만 준다. 붙은 뒤에 바꿔도 다시 굴리지 않는다. */
   readonly arrive?: boolean;
   readonly roll?: Roll;
   readonly className?: string;
@@ -138,18 +89,49 @@ interface FlowTextProps {
 
 /** 글 속 숫자만 움직인다. `2시간 5분`·`1억 8,319만 원`처럼 단위가 여럿인 글도 숫자끼리 이어진다. */
 export function FlowText({ children, arrive = false, roll = 'step', className }: FlowTextProps) {
-  const place = useRef<HTMLSpanElement>(null);
-  const flow = useFlow(place, children, arrive, roll);
+  const flow = useFlow(children, arrive, roll);
   return (
-    <span
-      ref={place}
-      data-slot='flow-number'
-      data-flow={flow.phase}
-      data-arrive={arrive || undefined}
-      className={className}
-    >
-      {flow.phase === 'still' ? flow.text : <Runs flow={flow} />}
+    <span data-slot='flow-number' data-flow={flow.phase} className={className}>
+      {drawn(flow)}
     </span>
+  );
+}
+
+function drawn(flow: Flow) {
+  switch (flow.phase) {
+    case 'still':
+      return flow.text;
+    case 'arrive':
+      return <ArrivingRuns text={flow.text} />;
+    default:
+      return <Runs flow={flow} />;
+  }
+}
+
+/** 자리마다 숫자 띠가 한 바퀴 돌아 제 숫자에 선다. 띠와 겹친 글자는 CSS가 그려 문서의 글자에는 값이 한 번만 남는다. */
+function ArrivingRuns({ text }: { readonly text: string }) {
+  return flowRuns(text).map((run, index) =>
+    run.kind === 'text' ? (
+      // oxlint-disable-next-line react/no-array-index-key -- 숫자 사이의 글은 몇 번째인지 말고 이름이 없다.
+      <span key={`text/${index}`}>{run.text}</span>
+    ) : (
+      <span key={run.key} data-slot='flow-run'>
+        <span data-slot='flow-under'>{run.text}</span>
+        <span aria-hidden data-slot='flow-wheels'>
+          {[...run.text].map((char, place) => (
+            <span
+              // oxlint-disable-next-line react/no-array-index-key -- 자리는 몇 번째인지가 곧 이름이다.
+              key={place}
+              data-char={char}
+              {...(/\d/.test(char) && {
+                'data-digit': '',
+                style: { '--digit': char } as CSSProperties
+              })}
+            />
+          ))}
+        </span>
+      </span>
+    )
   );
 }
 
@@ -157,13 +139,13 @@ export function FlowText({ children, arrive = false, roll = 'step', className }:
  * 굴러가기 시작할 때부터 새 글의 자리에 그린다. 앞 숫자를 옛 글의 자리에 세우면 NumberFlow가 그 자리에서 미끄러져 오며 옆 글자를 덮는다. 앞 글에
  * 없던 숫자는 한 바퀴 돌아 나타난다.
  */
-function Runs({ flow }: { readonly flow: Exclude<Flow, { phase: 'still' }> }) {
+function Runs({ flow }: { readonly flow: Exclude<Flow, { phase: 'still' | 'arrive' }> }) {
   const runs = flowRuns(flow.phase === 'set' ? flow.next : flow.text);
-  const from = flow.from === null ? null : numbersOf(flow.from);
+  const from = numbersOf(flow.from);
   return runs.map((run, index) => {
     // oxlint-disable-next-line react/no-array-index-key -- 숫자 사이의 글은 몇 번째인지 말고 이름이 없다.
     if (run.kind === 'text') return <span key={`text/${index}`}>{run.text}</span>;
-    const before = from?.get(run.key) ?? null;
+    const before = from.get(run.key) ?? null;
     if (flow.phase === 'step') return <SteppingRun key={run.key} run={run} from={before} />;
     return (
       <RollingRun

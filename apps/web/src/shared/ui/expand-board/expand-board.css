@@ -56,6 +56,15 @@
     --tile-line: var(--eb-tile-grey-line);
   }
 
+  /* ── 첫 움직임: 뒤로 가기로 다시 받은 문서(`entry-roll.ts`)는 숫자와 막대가 다 선 모습으로 시작한다. 숫자·막대·시계 고리의 CSS가 이 이름을 읽는다. 거기서
+     칸을 펴면 펼친 내용은 처음 서는 것이라 움직인다. ── */
+  html[data-returning] [data-slot='expand-board'] {
+    --entry-name: none;
+  }
+  html[data-returning] [data-slot='expand-board'][data-moved] [data-expanded] {
+    --entry-name: initial;
+  }
+
   /* ── 칸 ── */
   [data-slot='board-tile'] {
     position: relative;

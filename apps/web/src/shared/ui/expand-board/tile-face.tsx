@@ -4,9 +4,8 @@
  */
 import type { ReactNode } from 'react';
 
-import { FlowText } from '@/shared/ui/flow-number';
-
 import type { TileTone } from './board-tile';
+import { EntryNumber } from './entry-number';
 
 interface TileNumberProps {
   /**
@@ -29,11 +28,9 @@ export function TileNumber({ size = 'lead', unit, asideOnly = false, children }:
       data-aside-only={asideOnly || undefined}
       className='tabular-nums'
     >
-      {/* 글자로 받은 숫자는 처음 보일 때와 바뀔 때 굴러간다. 이름은 굴리지 않는다. */}
+      {/* 글자로 받은 숫자는 화면에 처음 들어올 때와 바뀔 때 굴러간다. 이름은 굴리지 않는다. */}
       {typeof children === 'string' && size !== 'name' ? (
-        <FlowText roll='digits' arrive>
-          {children}
-        </FlowText>
+        <EntryNumber>{children}</EntryNumber>
       ) : (
         children
       )}

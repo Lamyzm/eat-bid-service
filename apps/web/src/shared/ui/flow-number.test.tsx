@@ -73,32 +73,22 @@ describe('글이 바뀔 때(FlowText)', () => {
     ]);
   });
 
-  test('새로 붙는 주인공 숫자(arrive)는 첫 그림부터 움직이고, 움직이는 동안에도 글자는 최종 값이다', () => {
-    const { container } = render(<FlowText arrive>377건</FlowText>);
-    expect(shown(container)).toEqual({ text: '377건', phase: 'step' });
-    expect(steps(container)).toEqual([['', '377건', 'up']]);
+  test('처음 보이는 주인공 숫자(arrive)는 서버가 그린 글에 자리마다 도는 띠를 이미 담고, 글자는 값 하나뿐이다', () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<FlowText arrive>1,204건 중 9건</FlowText>);
+    expect(shown(container)).toEqual({ text: '1,204건 중 9건', phase: 'arrive' });
+    const digits = [...container.querySelectorAll<HTMLElement>('[data-digit]')];
+    expect(digits.map((digit) => digit.style.getPropertyValue('--digit')).join('')).toBe('12049');
   });
 
-  test('서버가 먼저 보인 주인공 숫자는 방금 보였을 때만 움직이고, 이미 읽고 있던 숫자는 그대로 둔다', () => {
-    /** 처음 보일 때부터 도는 애니메이션이다. `stalled`는 화면이 긴 일을 하느라 애니메이션의 시계가 멈춰 있던 시간이다. */
-    const fresh = (stalled: number) => ({
-      animationName: 'flow-fresh',
-      currentTime: 16,
-      timeline: { currentTime: performance.now() - stalled },
-      effect: { getComputedTiming: () => ({ endTime: 120 }) }
-    });
-    const takeOver = (running: readonly object[]) => {
-      const container = document.createElement('div');
-      container.innerHTML = renderToString(<FlowText arrive>377건</FlowText>);
-      const place = container.querySelector('[data-slot="flow-number"]')!;
-      Object.assign(place, { getAnimations: () => running });
-      document.body.append(container);
-      render(<FlowText arrive>377건</FlowText>, { container, hydrate: true });
-      return shown(container);
-    };
-    expect(takeOver([fresh(0)])).toEqual({ text: '377건', phase: 'step' });
-    expect(takeOver([fresh(280)])).toEqual({ text: '377건', phase: 'still' });
-    expect(takeOver([])).toEqual({ text: '377건', phase: 'still' });
+  test('다 구른 뒤와 자격을 잃은 뒤에는 보통 글자만 남아, 숨었다 다시 보여도 돌 것이 없다', async () => {
+    const rolled = render(<FlowText arrive>377건</FlowText>);
+    await settle();
+    expect(shown(rolled.container)).toEqual({ text: '377건', phase: 'still' });
+
+    const left = render(<FlowText arrive>377건</FlowText>);
+    left.rerender(<FlowText>377건</FlowText>);
+    expect(shown(left.container)).toEqual({ text: '377건', phase: 'still' });
   });
 
   test('움직이는 도중에 다시 바뀌면 방금 보이던 값에서 마지막 값으로 간다', () => {

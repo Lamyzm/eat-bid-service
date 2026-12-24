@@ -1,6 +1,6 @@
 /**
  * @module 책임: 펼침판의 상태 주인 — 어느 칸이 열려 있는지(주소)와 여닫기 — 와 판 틀을 소유한다. 칸(`BoardTile`)만 `useBoard`로 이 상태를 읽으므로
- * 화면과 칸 내용은 열림을 props로 주고받지 않는다. 배치 조각은 `board-layout`, 칸은 `board-tile`이 맡는다(#1236).
+ * 화면과 칸 내용은 열림을 props로 주고받지 않는다. 처음 들어온 화면인지도 여기서 알려 준다. 배치 조각은 `board-layout`, 칸은 `board-tile`이 맡는다(#1236).
  *
  * 판이 서는 데 필요한 것은 앱 뿌리의 `NuqsAdapter`(주소 값)와, 정적으로 미리 그리는 화면이면 판을 감싼 `Suspense`(검색 값을 읽으므로)다. 자리와 크기를
  * 옮기는 움직임 묶음은 판이 스스로 싣는다.
@@ -8,8 +8,18 @@
 'use client';
 
 import './expand-board.css';
-import { createContext, use, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react';
 
+import { isFirstEntry, markEntered } from '@/shared/ui/entry-roll';
 import { MotionProvider } from '@/shared/ui/motion';
 
 import { useBoardDismiss } from './use-board-dismiss';
@@ -18,6 +28,8 @@ import { useOpenTile } from './use-open-tile';
 interface BoardState {
   /** 주소에 적힌 열린 칸 id다. 이 판에 없는 id일 수 있다 — 그때는 아무 칸도 자기 id와 맞지 않아 판이 닫힌 모습으로 선다. */
   readonly openId: string | null;
+  /** 화면에 처음 들어와 아직 칸을 여닫지 않았다. 칸의 큰 숫자는 이때 한 번만 굴러 선다. */
+  readonly isEntering: boolean;
   readonly open: (tileId: string) => void;
   readonly close: () => void;
 }
@@ -28,6 +40,11 @@ export function useBoard(): BoardState {
   const board = use(BoardContext);
   if (board === null) throw new Error('BoardTile은 ExpandBoard 안에서만 씁니다.');
   return board;
+}
+
+/** 칸의 큰 숫자가 처음 보일 때 굴러 설지다. 판 밖에 놓은 칸 조각(뼈대, 부품 미리보기)은 굴리지 않는다. */
+export function useIsEntering(): boolean {
+  return use(BoardContext)?.isEntering ?? false;
 }
 
 export function ExpandBoard({
@@ -41,8 +58,12 @@ export function ExpandBoard({
 }) {
   const { openId, open, close } = useOpenTile();
   const frame = useMovedMark(openId);
+  const isEntering = useEntry(label, openId);
   useBoardDismiss(openId !== null, () => void close());
-  const board = useMemo(() => ({ openId, open, close: () => void close() }), [openId, open, close]);
+  const board = useMemo(
+    () => ({ openId, isEntering, open, close: () => void close() }),
+    [openId, isEntering, open, close]
+  );
   return (
     <BoardContext value={board}>
       <MotionProvider features='layout'>
@@ -54,9 +75,18 @@ export function ExpandBoard({
   );
 }
 
+/** 처음 들어온 때부터 칸을 처음 여닫기 전까지만 참이다. 닫은 칸의 기본 모습은 새로 붙지만 값은 그대로라 다시 굴리지 않는다. */
+function useEntry(label: string, openId: string | null): boolean {
+  const [entry, setEntry] = useState(() => ({ openId, isEntering: isFirstEntry(label) }));
+  if (entry.isEntering && entry.openId !== openId) setEntry({ openId, isEntering: false });
+  useEffect(() => markEntered(label), [label]);
+  return entry.isEntering;
+}
+
 /**
  * 사용자가 여닫은 뒤에만 새로 나타난 내용이 떠오르게 표지(`data-moved`)를 단다. 서버가 그린 첫 그림과 다른 화면에서 돌아온 판은 떠오르지 않고 바로 선다.
- * 떠난 화면은 지워지지 않고 숨으므로(Activity) 숨을 때 불리는 effect 정리에서 뗀다.
+ * 떠난 화면은 지워지지 않고 숨으므로(Activity) 숨을 때 불리는 effect 정리에서 뗀다. 숨었던 화면이 다시 보이면 막대와 시계 고리가 자라는 CSS 애니메이션이
+ * 처음부터 다시 돈다. 바뀐 것이 없으므로 그려지기 전에 다 자란 모습으로 세운다.
  */
 function useMovedMark(openId: string | null) {
   const frame = useRef<HTMLElement>(null);
@@ -67,12 +97,23 @@ function useMovedMark(openId: string | null) {
       frame.current?.setAttribute('data-moved', '');
     shown.current = openId;
   }, [openId]);
+  const hasLeft = useRef(false);
   useLayoutEffect(() => {
     const board = frame.current;
+    if (hasLeft.current) finishEntry(board);
     return () => {
       shown.current = undefined;
+      // 개발 모드(StrictMode)는 붙자마자 정리와 effect를 한 번 더 부른다. 그것을 떠난 것으로 세면 첫 움직임이 사라진다.
+      queueMicrotask(() => (hasLeft.current = true));
       board?.removeAttribute('data-moved');
     };
   }, []);
   return frame;
+}
+
+/** 끝이 없는 애니메이션(받는 동안의 뼈대)은 그대로 돈다. */
+function finishEntry(board: HTMLElement | null) {
+  for (const it of board?.getAnimations({ subtree: true }) ?? []) {
+    if (Number.isFinite(Number(it.effect?.getComputedTiming().endTime))) it.finish();
+  }
 }

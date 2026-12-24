@@ -7,6 +7,7 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { FlowText } from '@/shared/ui/flow-number';
+import { stayGrown } from '@/shared/ui/stay-grown';
 
 import {
   beadRadius,
@@ -122,6 +123,7 @@ export function OpeningDial({ hours, hour, nowHour, children, ref }: OpeningDial
                 strokeDasharray='1 1'
                 className='stroke-tile-mark'
                 style={{ strokeDashoffset: (1 - dialShare(nowHour, range)).toFixed(4) }}
+                onAnimationEnd={stayGrown}
               />
             )}
           </g>
@@ -138,6 +140,7 @@ export function OpeningDial({ hours, hour, nowHour, children, ref }: OpeningDial
                   '--dial-start': `${start}deg`
                 } as CSSProperties
               }
+              onAnimationEnd={stayGrown}
             />
           )}
           {hours.map((entry) => {
