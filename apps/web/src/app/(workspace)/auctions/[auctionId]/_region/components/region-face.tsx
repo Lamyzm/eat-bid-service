@@ -23,7 +23,7 @@ export function RegionFace({
     return (
       <>
         <TileNumber size='name'>모름</TileNumber>
-        <TileCaption>공고에 지역이나 하한율이 없어 비교할 낙찰을 찾지 못했어요</TileCaption>
+        <TileCaption>공고에 지역이나 하한율이 없어 비교할 낙찰 기록을 찾지 못했어요</TileCaption>
       </>
     );
   if (market.total === 0 || market.median === null)

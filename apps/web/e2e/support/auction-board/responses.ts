@@ -23,6 +23,8 @@ import { SIDO, SIGUNGU, regionResponse } from './region-responses';
 import {
   BEFORE_ID,
   BOARD_ORGANIZATION_ID,
+  BOARD_RESET_PATH,
+  BOARD_ROSTER_ARRIVE_PATH,
   BROKEN_ID,
   BROKEN_ORGANIZATION_ID,
   BOARD_SCHOOL,
@@ -41,9 +43,6 @@ import {
   type Round
 } from './world';
 
-/** 명단 대기 공고(9303)의 명단을 들인다. 계약 경로가 아니라 시험이 부르는 제어 경로다. */
-export const BOARD_ROSTER_ARRIVE_PATH = '/__auction-board-arrive';
-export const BOARD_RESET_PATH = '/__auction-board-reset';
 let arrived = false;
 
 const MODELS = ['k2', 'v6', 'b0', 'national'] as const;
@@ -202,10 +201,14 @@ function outcomeResponse(request: Request, round: Round) {
                 ? 'won'
                 : 'above-floor',
         bid: bid === undefined ? null : at(round, bid.rate),
+        // 원천은 하한미달 줄에도 순위를 적는다. 화면이 순위만 보고 등수라 하지 않는지 이 줄이 잡는다.
         rank:
-          rank === 0
+          bid === undefined
             ? null
-            : { rank, of: round.bids.filter((line) => line.rate >= round.floor).length },
+            : {
+                rank: Math.max(1, rank),
+                of: round.bids.filter((line) => line.rate >= round.floor).length
+              },
         gapPp: bid === undefined || winner === null ? null : rate(bid.rate - winner.rate),
         shownValue: { state: 'none', reason: 'not-computed' },
         sameAsShown: null

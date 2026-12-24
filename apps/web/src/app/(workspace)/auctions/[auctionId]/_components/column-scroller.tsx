@@ -135,7 +135,7 @@ function TurnButton({
   return (
     <Button
       variant='neutral'
-      aria-label={way < 0 ? '왼쪽으로 넘기기' : '오른쪽으로 넘기기'}
+      aria-label={way < 0 ? '이전 보기' : '다음 보기'}
       onClick={() => onTurn(way)}
       className={cn(
         'absolute top-1 z-2 size-8 rounded-full p-0 max-md:size-11',

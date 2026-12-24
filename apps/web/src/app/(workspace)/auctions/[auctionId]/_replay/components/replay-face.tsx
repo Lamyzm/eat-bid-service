@@ -45,7 +45,7 @@ export function ReplayFace({
       </TileNumber>
       <TileCaption>
         <span className='max-sm:hidden'>eatbid 값이 있는 </span>
-        {item ?? '공고'} {groupDigits(count.notices)}건 중
+        {item === null ? '' : `${item} `}공고 {groupDigits(count.notices)}건 중
       </TileCaption>
       <TileFigure>
         <ul className='flex gap-1.5 max-sm:flex-wrap max-sm:gap-1'>

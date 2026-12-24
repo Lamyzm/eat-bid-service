@@ -28,6 +28,10 @@ export const BROKEN_ORGANIZATION_ID = '44';
 export const LATE_ID = '9309';
 export const LATE_ORGANIZATION_ID = '45';
 
+/** 명단 대기 공고(9303)의 명단을 들인다. 계약 경로가 아니라 시험이 부르는 제어 경로다. */
+export const BOARD_ROSTER_ARRIVE_PATH = '/__auction-board-arrive';
+export const BOARD_RESET_PATH = '/__auction-board-reset';
+
 export function organizationOf(auctionId: string): string {
   if (auctionId === BROKEN_ID) return BROKEN_ORGANIZATION_ID;
   return auctionId === LATE_ID ? LATE_ORGANIZATION_ID : BOARD_ORGANIZATION_ID;

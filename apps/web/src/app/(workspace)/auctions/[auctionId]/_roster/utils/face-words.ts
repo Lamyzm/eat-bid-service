@@ -85,7 +85,7 @@ export function faceWords(input: {
 /** 1등이 철회하면 낙찰 업체보다 낮게 넣고도 낙찰하지 못한다. */
 function againstWinner(mine: RosterRow, won: RosterRow): string {
   const gap = gapOf(mine.rate, won.rate);
-  if (gap.at === 0) return `${withJosa(won.name, '와/과')} 같은 값이에요`;
+  if (gap.at === 0) return `${withJosa(won.name, '와/과')} 같은 값을 넣었어요`;
   return `${won.name}보다 ${gapSize(gap)} ${gap.at < 0 ? '낮았어요' : '높았어요'}`;
 }
 

@@ -40,7 +40,7 @@ export function ReplayBoard({
         <ReplaySummary lines={sheet.lines} />
         <p className='text-label text-tile-sub'>
           다른 업체가 넣은 값은 그대로 두고 {name} 값만 바꿔 등수를 다시 매겼어요. 낙찰값과 차이는
-          하한 이상인 공고의 가운데 값이에요.
+          하한 이상으로 넣은 공고만 모은 가운데 값이에요.
         </p>
       </TileSide>
       <TileSheet title='공고마다 넣은 값과 등수' description='색칠한 칸이 낙찰 자리예요'>
