@@ -7,6 +7,7 @@ import {
   adminMenu,
   analysisTabs,
   adminNavGroups,
+  groupMenus,
   isCurrentNavItem,
   mainMenu,
   menuGroups,
@@ -44,6 +45,29 @@ describe('메뉴 묶음(#997 안 1+2)', () => {
       const group = menuGroups.find((entry) => entry.label === menu.title);
       expect(group?.items[0]?.url).toBe(menu.url);
     }
+  });
+
+  test('화면 바로 가기에 나오는 줄의 이름·주소·차례가 정해진 여덟 줄이다', () => {
+    expect(
+      menuGroups.flatMap((group) => group.items.map((item) => [group.label, item.title, item.url]))
+    ).toEqual([
+      ['결과', '내 공고', '/results'],
+      ['결과', '내 지역 다른 공고', '/results/others'],
+      ['넣을 공고', '넣을 공고', '/work'],
+      ['성적', '사업장별 성적', '/review'],
+      ['심화 분석', '오늘 수집', '/analysis/today'],
+      ['심화 분석', '내 지역', '/analysis'],
+      ['심화 분석', '전국', '/analysis/national'],
+      ['내 계정', '사업장', '/account']
+    ]);
+  });
+
+  test('위 메뉴에서 빼고 찾기에만 둔 화면도 탭까지 그대로 나오고, 새 화면은 한 줄로 더한다', () => {
+    const top = mainMenu.filter((menu) => menu.title === '결과' || menu.title === '넣을 공고');
+    const rest = mainMenu.filter((menu) => !top.includes(menu));
+    expect(groupMenus(top, rest)).toEqual(menuGroups);
+    const added = { title: '새 화면', url: '/help' } as const;
+    expect(groupMenus(top, [...rest, added]).at(-2)).toEqual({ label: '새 화면', items: [added] });
   });
 
   test('주소가 아직 없는 탭은 묶음에 없고, 그 탭의 묶음 이름은 있는 묶음이다', () => {
