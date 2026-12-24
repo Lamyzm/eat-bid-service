@@ -35,7 +35,8 @@ export interface OperationBudgetTier {
   readonly maxEstimatedRowsRead: EstimatedRowCount;
   /**
    * 캐시 선언이다. 정책 자체는 ADR 0113이 소유하고, 여기서는 그 결정을 operation 등급에 옮겨 적을 뿐 바꾸지 않는다.
-   * `private-no-store`는 `/api/v1` 전부에 붙는 응답 헤더, 서버 재사용은 결정 3의 공개 사실 port만이다.
+   * `private-no-store`는 `/api/v1` 응답에 붙는 헤더, 서버 재사용은 결정 3의 공개 사실 port만이다. 헤더의 예외는 `getOpeningDay`의 200 응답 하나로,
+   * 브라우저가 두었다가 매번 ETag로 다시 묻는다(`private, no-cache`, ADR 0134 결정 7).
    */
   readonly cache: "none" | "private-no-store";
   readonly serverReuse: "none" | "public-fact-port-only" | "forbidden";
@@ -138,6 +139,9 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   findAuction: tier("detail"),
   getAuctionRoster: tier("detail"),
   getAuctionItemCells: tier("detail"),
+  // 전국 하루는 명단을 공고마다 훑는다. 가장 많은 날(공고 4천 건)이 이 등급 안에 들어야 한다(ADR 0134 결정 7).
+  getOpeningDay: tier("analysis"),
+  listOpeningDays: tier("analysis"),
   getAuctionBidPosition: tier("analysis"),
   listCodes: tier("list"),
   listEligibilityAreas: tier("list"),
@@ -176,7 +180,9 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getCurrentSession: tier("session"),
   getExtensionCompatibility: tier("session"),
   getIntakeOpenings: tier("list"),
+  getIntakeRegionCounts: tier("list"),
   getIntakeStatus: tier("session"),
+  listIntakeFeed: tier("list"),
   listTodayIntake: tier("list"),
   // 내 계정
   initializeCurrentAccount: tier("write"),
@@ -210,6 +216,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyValueMethodWins: tier("analysis"),
   getMyNoticeValues: tier("analysis"),
   listMyRecentBidAreas: tier("list"),
+  // 예상 행은 목록 상한 안이지만 실제 시간은 넣은 공고 수에 비례한다. 많이 넣는 사업장 10곳이면 0.2~0.8초라 목록 목표(300ms)를 약속할 수 없다(#1325).
+  summarizeMyBidHistory: tier("analysis"),
   listMyResultAuctions: tier("analysis"),
   getMyHome: tier("analysis"),
   listMyAreaAwards: tier("analysis"),
@@ -218,6 +226,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyAuctionBidValues: tier("analysis"),
   getMyAuctionOutcome: tier("analysis"),
   getMyAuctionReplayValues: tier("analysis"),
+  getMyOpeningDay: tier("analysis"),
+  listMyOpeningDays: tier("analysis"),
   getMyAuctionModelValues: tier("analysis"),
   getMyOrganizationRecord: tier("analysis"),
   getBusinessAreaAnalysis: tier("analysis"),

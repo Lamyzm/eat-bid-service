@@ -8,6 +8,7 @@
       "effect/*": ["./node_modules/effect/dist/*.d.ts"]
     }
   },
+  // 기능 폴더의 testing/에는 시험 자료도 있다(ADR 0131). 자료는 src 밖의 bun fixture를 끌어오므로 운영 build에서 폴더째 뺀다.
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts"]
+  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts", "src/**/testing/**"]
 }

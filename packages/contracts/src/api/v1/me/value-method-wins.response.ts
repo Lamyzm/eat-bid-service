@@ -96,6 +96,8 @@ export const valueMethodMissedAuctionSchema = z.strictObject({
     label: z.string().min(1).max(200).nullable(),
   }),
   itemLabel: z.string().min(1).max(512).nullable(),
+  /** 공고 제목 관측이다. `include=title`을 물은 요청에만 있고, 관측이 없으면 null이다(#1182). */
+  title: z.string().min(1).max(500).nullable().optional(),
   bidderCount: nonNegativeCountSchema.nullable(),
   baseAmount: moneyWireSchema,
   floor: auctionLedgerValueSchema.nullable(),

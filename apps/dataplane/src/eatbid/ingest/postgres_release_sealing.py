@@ -184,9 +184,9 @@ def fail_release_locked(
     failure_category: str,
     failed_at: datetime,
 ) -> FailedSourceRelease:
-    """왜: 결론 없이 끝난 실행은 자동으로 닫지 않는다. planned는 같은 run으로 이어 갈 수 있는 상태라
-    닫는 순간 재개가 막히므로, 운영자가 포기를 정한 그 한 transaction에서 release와 아직 열린 run을
-    같은 category로 함께 닫는다(ADR 0025의 planned → failed 전이, EAT-122)."""
+    """왜: planned는 같은 run으로 이어 갈 수 있는 상태라 닫는 순간 재개가 막힌다. 그래서 끝난 까닭만 보고 닫지 않고, 운영자가
+    포기를 정했거나(EAT-122) 같은 모드의 더 늦은 회차가 봉인돼 이어 갈 이유가 없어졌을 때(ADR 0135)만 닫는다. release와 아직
+    열린 run은 한 transaction에서 같은 category로 함께 닫는다(ADR 0025의 planned → failed 전이)."""
     cursor.execute(
         """
         select source, status, as_of, failure_category

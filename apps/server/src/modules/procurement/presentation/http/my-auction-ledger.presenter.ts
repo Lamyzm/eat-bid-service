@@ -2,27 +2,34 @@
 import type { MyAuctionLedgerArrivalsV1Response, MyAuctionLedgerV1Response } from "@eatbid/contracts";
 
 import { bigintText, instantText } from "../../../../platform/http/wire";
+import type { AuctionLedgerRowRecord } from "../../application/auction-ledger-row";
 import type { MyAuctionLedgerRecord } from "../../application/my-auction-ledger";
 import type { MyAuctionLedgerArrivalsRecord } from "../../application/my-auction-ledger-arrivals";
 import { replayBuildWire, rowWire } from "./auction-ledger.presenter";
 
 /**
  * `winnerParty`가 참이면 줄의 낙찰 업체에 업체 id를 싣는다(`include=winner-party`, #1242). 묻지 않은 요청은 이름만이다 — 그 key를 모르는 옛
- * web이 strict parse에서 장부를 거부하지 않게 한다(기관 장부와 같은 규칙, #1119).
+ * web이 strict parse에서 장부를 거부하지 않게 한다(기관 장부와 같은 규칙, #1119). `item`도 같다: 물은 요청에만 줄의 품목을 싣는다(#1182).
  */
-export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord, wire: { readonly winnerParty?: boolean } = {}): MyAuctionLedgerV1Response {
-  const winnerParty = wire.winnerParty === true;
+export function toMyAuctionLedgerResponse(
+  record: MyAuctionLedgerRecord,
+  wire: { readonly winnerParty?: boolean; readonly item?: boolean } = {},
+): MyAuctionLedgerV1Response {
+  const ledgerRowWire = (row: AuctionLedgerRowRecord) => ({
+    ...rowWire(row, wire.winnerParty === true),
+    ...(wire.item === true ? { itemLabel: row.itemLabel ?? null } : {}),
+  });
   return {
     month: record.month,
     months: record.months.map(({ month, count }) => ({ month, count })),
     pass: { state: record.insidePass ? "inside-pass" : "outside-pass" },
     businesses: record.businesses.map((business) => ({ businessId: bigintText(business.registeredBusinessId), linked: business.linked })),
     summary: { ...record.summary },
-    rows: record.rows.map((row) => ({ ...rowWire(row, winnerParty), result: row.result })),
+    rows: record.rows.map((row) => ({ ...ledgerRowWire(row), result: row.result })),
     nextCursor: record.nextCursor === null ? null : `${record.nextCursor.auctionAttemptId}-${record.nextCursor.registeredBusinessId}`,
     // 묻지 않은 요청에는 key 자체를 싣지 않는다 — 옛 web의 strict parse가 모르는 key에서 깨진다(#1113).
     ...(record.beforeOpening === null ? {} : {
-      beforeOpening: { total: record.beforeOpening.total, rows: record.beforeOpening.rows.map((row) => rowWire(row, winnerParty)) },
+      beforeOpening: { total: record.beforeOpening.total, rows: record.beforeOpening.rows.map(ledgerRowWire) },
     }),
     ...(record.openingDay === "not-asked" ? {} : {
       openingDay: record.openingDay === null ? null : {

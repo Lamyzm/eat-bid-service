@@ -105,6 +105,9 @@ const round = (record: AuctionLedgerFactRecord): ObservedLedgerRoundRecord["roun
  */
 const observed = (registeredBusinessId: bigint, auctionAttemptId: bigint, openedAt: string, extra: Partial<ObservedLedgerRoundRecord> = {}): ObservedLedgerRoundRecord =>
   ({ registeredBusinessId, round: { ...round(fact(auctionAttemptId, 0n, openedAt)), rosterObserved: false, itemLabel: "육류, 가금류" }, ...extra });
+/** 넣은 공고가 가장 많은 공고지역 시도와 그 표본이다. 고르는 셈은 SQL이 하고 통합 시험이 확인한다. */
+const TOP_SIDO = { sidoId: 9101n, auctionCount: 3, countedAuctions: 5 };
+const SIDOS = new Map([[TOP_SIDO.sidoId, { codeValueId: TOP_SIDO.sidoId, code: "48", scheme: "eat:auction-location-sido", label: "경남" }]]);
 const LISTED = { count: 55, observedAt: Temporal.Instant.from("2026-12-03T02:40:00Z") };
 const OBSERVED: ObservedLedgerRoundRecord[] = [
   observed(5n, 8112n, "2026-12-03T00:30:00Z"),
@@ -137,6 +140,7 @@ interface Options {
   readonly roundBuild?: bigint | null;
   /** 활성 회차 요약 build를 부를 때마다 차례로 낸다(build가 읽기 사이에 바뀌는 경우). */
   readonly roundBuilds?: readonly bigint[];
+  readonly topSido?: null;
   readonly cursor?: Temporal.Instant | null;
   readonly now?: Temporal.Instant;
   readonly replay?: ReplayValueReader;
@@ -160,7 +164,7 @@ function harness(options: Options = {}) {
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
-    findCodeReferences: async () => new Map(),
+    findCodeReferences: async (_snapshot, ids) => new Map([...SIDOS].filter(([id]) => ids.includes(id))),
     // 이용권이 없는 계정이다. 홈은 이용권을 묻지 않는다.
     listPassPeriods: async () => [],
   };
@@ -180,7 +184,12 @@ function harness(options: Options = {}) {
     listChangedKeys: async () => ({ kind: "unknown-build" }),
   };
   const results: ResultPeriodReader = { findRosterResultFacts: async (_snapshot, input) => rosterIn(input) };
+  const topSidoCalls: Parameters<MyHomeReader["findTopSido"]>[1][] = [];
   const homeRows: MyHomeReader = {
+    findTopSido: async (_snapshot, input) => {
+      topSidoCalls.push(input);
+      return options.topSido === undefined ? TOP_SIDO : options.topSido;
+    },
     findRosterFacts: async (_snapshot, input) => rosterIn(input).map((row) => ({
       ...row,
       rosterSize: row.bidderCount,
@@ -203,7 +212,7 @@ function harness(options: Options = {}) {
   };
   const home = new GetMyHome(snapshot, tallies, registered, ledger, homeRows, ledgerRows, replay, cursors, readiness, clock);
   const periods = new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock);
-  return { home, periods, buildCalls };
+  return { home, periods, buildCalls, topSidoCalls };
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.match(effect, {
@@ -219,7 +228,44 @@ async function homeOf(options: Options = {}, businessIds: readonly bigint[] | nu
 
 const krwOf = (amount: string) => krw(canonicalDecimal(amount, 2));
 
+async function withRegion(businessIds: readonly bigint[] | null, options: Options = {}) {
+  const { home, topSidoCalls } = harness(options);
+  const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds, includeRegion: true }));
+  if (result._tag !== "Right") throw new Error(`성공해야 한다: ${String(result.left)}`);
+  return { response: myHomeV2ResponseSchema.parse(toMyHomeResponse(result.right)), topSidoCalls };
+}
+
 describe("홈 집계 getMyHome", () => {
+  test("내 지역은 고른 사업장이 이번 달까지 12달에 넣은 공고로 묻고, 고른 시도에 이름과 표본을 붙인다", async () => {
+    const all = await withRegion(null);
+    expect(all.response.region).toEqual({
+      sido: { codeValueId: "9101", code: "48", scheme: "eat:auction-location-sido", label: "경남" }, auctionCount: 3, countedAuctions: 5,
+    });
+    // 놓쳤지만 eatbid면 낙찰과 같은 기간이다: 2026-01-01 0시(KST)부터 지금까지.
+    const year = { openedFrom: Temporal.Instant.from("2025-12-31T15:00:00Z"), openedBefore: NOW };
+    expect(all.topSidoCalls).toEqual([{ ...year, supplierPartyIds: [7701n, 7702n] }]);
+    expect((await withRegion([5n])).topSidoCalls).toEqual([{ ...year, supplierPartyIds: [7702n] }]);
+  });
+
+  test("내 지역은 물어본 요청에만 싣고, 묻지 않은 응답의 칸은 내 지역이 생기기 전과 같다", async () => {
+    const { home, topSidoCalls } = harness();
+    const plain = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
+    if (plain._tag !== "Right") throw new Error("성공해야 한다");
+    expect(topSidoCalls).toEqual([]);
+
+    const { region, ...rest } = (await withRegion(null)).response;
+    expect(region).not.toBeUndefined();
+    const response = myHomeV2ResponseSchema.parse(toMyHomeResponse(plain.right));
+    // 배포된 Web이 받던 칸을 손으로 적는다. 두 응답을 서로 견주기만 하면 둘 다 바뀐 것을 놓친다.
+    expect(Object.keys(response).sort()).toEqual(["basis", "businesses", "month", "openingDay", "replayWins", "situation", "thisMonth", "today"]);
+    expect(JSON.stringify(response)).toBe(JSON.stringify(rest));
+  });
+
+  test("넣은 공고의 시도를 하나도 읽지 못했거나 회차 요약 build가 없으면 내 지역은 null이다", async () => {
+    expect((await withRegion(null, { topSido: null })).response.region).toBeNull();
+    expect((await withRegion(null, { roundBuild: null })).response.region).toBeNull();
+  });
+
   test("이번 달 숫자와 날짜별 숫자는 결과 화면 기간 집계의 같은 달·같은 날 숫자와 같은 공고 단위 숫자다", async () => {
     const { home, periods } = harness();
     const homeResult = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));

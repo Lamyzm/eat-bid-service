@@ -43,7 +43,9 @@ export const queryFreshness = Object.freeze({
  * 다시 보이므로 남기지 않는다 — 돌아오면 그때 다시 읽는다(web redesign 05 §5.5).
  */
 export const queryKeep = Object.freeze({
-  intakeTodayList: elapsedSeconds(0)
+  intakeTodayList: elapsedSeconds(0),
+  /** 홈에서 펼쳐 둔 칸의 자료다. 공고를 보러 간 사이 지워지면 돌아왔을 때 펼친 판과 고른 지역이 처음으로 돌아간다. */
+  openTile: elapsedMinutes(60)
 });
 
 /**
@@ -63,6 +65,12 @@ export const intakePoll = Object.freeze({
   interval: elapsedSeconds(30),
   flashSweep: elapsedSeconds(2.1),
   arrivalLife: elapsedMinutes(30)
+});
+
+/** 홈의 남은 시간이 초마다 바뀌는 주기와, 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
+export const homeBeat = Object.freeze({
+  second: elapsedSeconds(1),
+  raceMonth: elapsedSeconds(0.95)
 });
 
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */

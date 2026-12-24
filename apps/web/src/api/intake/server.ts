@@ -1,10 +1,16 @@
-/** @module 책임: RSC에서만 쓰는, 세션 쿠키를 실어 나르는 오늘 수집 첫 읽기를 제공한다(web redesign 05 §5.5). */
+/** @module 책임: RSC에서만 쓰는, 세션 쿠키를 실어 나르는 오늘 수집과 홈 전국 칸의 첫 읽기를 제공한다(web redesign 05 §5.5, #1182). */
 import 'server-only';
 
-import type { IntakeTodayV1Response } from '@eatbid/contracts/api/v1/intake';
+import type {
+  IntakeRegionsV1Response,
+  IntakeStatusV1Response,
+  IntakeTodayV1Response
+} from '@eatbid/contracts/api/v1/intake';
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
+import { getIntakeMarksWith } from './get-intake-status';
 import { listTodayIntakeWith, type TodayIntakeInput } from './list-today-intake';
+import { getIntakeRegionCountsWith } from './read-national-board';
 
 export { intakeQueryKeys } from './queries';
 
@@ -16,4 +22,13 @@ export async function listTodayIntakeFromServer(
   input: Omit<TodayIntakeInput, 'signal'>
 ): Promise<IntakeTodayV1Response> {
   return await listTodayIntakeWith(privateServerRequest, input);
+}
+
+/** 홈의 전국 현황판이 처음 그릴 두 읽기다. 위와 같은 까닭으로 캐시하지 않는다. */
+export async function getIntakeRegionCountsFromServer(): Promise<IntakeRegionsV1Response> {
+  return await getIntakeRegionCountsWith(privateServerRequest);
+}
+
+export async function getIntakeMarksFromServer(): Promise<IntakeStatusV1Response> {
+  return await getIntakeMarksWith(privateServerRequest);
 }

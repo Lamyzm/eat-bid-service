@@ -26,6 +26,7 @@ from eatbid.ingest.postgres_release_sealing import (
     fail_release_transaction,
     seal_release_transaction,
 )
+from eatbid.ingest.postgres_superseded_releases import close_superseded_releases
 from eatbid.ingest.release_models import (
     FailedSourceRelease,
     ReleaseCompleteness,
@@ -221,6 +222,14 @@ class PsycopgSourceReleaseRepository(PostgresReleaseGuardMixin):
                     sqlstate=error.sqlstate,
                 ) from error
             raise
+
+    def close_superseded_releases(
+        self, sealed_release_id: UUID, *, now: datetime
+    ) -> tuple[UUID, ...]:
+        require_terminal_scope(self._connection)
+        return close_superseded_releases(
+            self._connection, sealed_release_id=sealed_release_id, now=now
+        )
 
     def _attach_member(
         self,

@@ -13,7 +13,7 @@ import {
   readScreenGuardBaseline,
   recordFound
 } from './support/screen-guard-baseline';
-import { forwardApi, waitForScreenSettled } from './support/screen-guard-screens';
+import { forwardApi, openGuardScreen } from './support/screen-guard-screens';
 
 const baseline = readScreenGuardBaseline();
 
@@ -57,7 +57,25 @@ type Interaction = {
   readonly open: (page: Page, attempt: number) => Promise<void>;
 };
 
+/** 홈의 칸은 누르면 판 전체로 커지며 무거운 그림과 표를 새로 그린다. 칸마다 따로 재야 어느 칸이 멈추는지 보인다. */
+const HOME_TILES = [
+  { id: 'clock', title: '다음 개찰까지' },
+  { id: 'results', title: '이번 달 낙찰' },
+  { id: 'missed', title: '놓쳤지만 eatbid면 낙찰' },
+  { id: 'rank', title: '낙찰 1위 업체' },
+  { id: 'national', title: '전국 현황판' }
+] as const;
+
 const INTERACTIONS: readonly Interaction[] = [
+  ...HOME_TILES.map(({ id, title }) => ({
+    key: `/home|${title} 펼치기`,
+    path: '/home',
+    open: async (page: Page) => {
+      const tile = page.locator(`[data-tile="${id}"]`);
+      await tile.getByRole('button', { name: title, exact: true }).click();
+      await expect(tile).toHaveAttribute('data-expanded');
+    }
+  })),
   {
     key: '/work|전체 N곳 열기',
     path: '/work',
@@ -77,8 +95,7 @@ for (const interaction of INTERACTIONS) {
   test(`${interaction.key}: 한 번 누를 때 100ms 넘게 멈추지 않는다`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1366, height: 900 });
-    await page.goto(interaction.path);
-    await waitForScreenSettled(page);
+    await openGuardScreen(page, interaction.path);
     await armLongTasks(page);
     const durations: number[] = [];
     for (let attempt = 0; attempt < OPEN_TIMES; attempt += 1) {

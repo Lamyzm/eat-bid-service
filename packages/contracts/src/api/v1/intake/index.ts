@@ -46,6 +46,27 @@ export {
 } from "./openings.response";
 export { intakeOpeningsV1OperationRegistry, intakeOpeningsV1Operations } from "./openings.operations";
 export {
+  intakeNationalMetaSchema,
+  intakeRegionCountsSchema,
+  intakeRegionsV1ResponseSchema,
+  type IntakeRegionCounts,
+  type IntakeRegionSido,
+  type IntakeRegionSigungu,
+  type IntakeRegionsV1Response,
+} from "./regions.response";
+export { intakeRegionsV1OperationRegistry, intakeRegionsV1Operations } from "./regions.operations";
+export {
+  intakeFeedGroupRows,
+  intakeFeedPageInstants,
+  intakeFeedPreviewRows,
+  intakeFeedV1ResponseSchema,
+  type IntakeFeedGroup,
+  type IntakeFeedNoticeRow,
+  type IntakeFeedResultRow,
+  type IntakeFeedV1Response,
+} from "./feed.response";
+export { intakeFeedQuerySchema, intakeFeedV1OperationRegistry, intakeFeedV1Operations, type IntakeFeedQuery } from "./feed.operations";
+export {
   INTAKE_TODAY_INCLUDES,
   intakeTodayItemUnknownSchema,
   intakeTodayQuerySchema,
