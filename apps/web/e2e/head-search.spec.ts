@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { menuGroups } from '../src/shell/layout/nav-config';
+import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { collectConsoleErrors, expectNoComputedGreen } from './support/screen-checks';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
@@ -19,8 +20,11 @@ async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: width >= 3840 ? 2160 : 900 });
   await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // 글쇠 듣기는 hydration 뒤에 붙는다. 그 전에 누른 Ctrl K는 브라우저 기본 동작으로 간다.
   await page.waitForLoadState('networkidle');
+  // 글쇠 듣기는 hydration 뒤의 effect에서 붙고, 그 전에 누른 Ctrl K는 브라우저 기본 동작으로 간다. 느린 러너에서는 요청이 멎고도 늦게 붙는다(#1343). 계정까지 읽은
+  // 칸에 React가 붙은 것을 보고, 밀린 effect까지 끝나 브라우저가 쉴 때를 기다린다. 375 폭에서는 칸이 숨어 있어 역할이 아니라 자리로 찾는다.
+  await hydrated(page.locator('[data-slot="workspace-search"]', { hasText: FIELD_NAME }));
+  await page.evaluate(() => new Promise((resolve) => requestIdleCallback(resolve)));
 }
 
 async function documentOverflow(page: Page): Promise<number> {
