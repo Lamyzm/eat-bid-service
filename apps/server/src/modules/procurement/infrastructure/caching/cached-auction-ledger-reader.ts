@@ -20,7 +20,7 @@ import { kstMonthOf, kstMonthStart } from "../../domain/kst-month";
 import { BoundedLifetimeCache } from "./bounded-lifetime-cache";
 
 /**
- * 키에 활성 build와 그 뒤 마지막 발행이 들어가므로 회차 요약이 바뀌면 저절로 새로 읽는다. 수명은 그 밖의 정정 — 같은 revision에 늦게 붙는 낙찰 결정·단독입찰
+ * 키에 활성 build와 그 뒤에 끝난 발행의 수가 들어가므로 회차 요약이 바뀌면 저절로 새로 읽는다. 수명은 그 밖의 정정 — 같은 revision에 늦게 붙는 낙찰 결정·단독입찰
  * 코드처럼 core에서 바로 붙이는 칸 — 이 보이기까지의 상한이다. 명단 재사용과 같은 수집 주기 15분이다.
  */
 const ENTRY_LIFETIME: ElapsedMilliseconds = minutes(15);

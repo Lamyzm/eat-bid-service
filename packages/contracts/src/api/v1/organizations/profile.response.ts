@@ -41,8 +41,8 @@ export const organizationProfileSummarySchema = z.strictObject({
  * 학교(구매기관) 하나의 머리와 요약이다. 학교는 기관 유형일 뿐이라 응답은 `Organization`이다(AGENTS 5). 주소는 싣지 않는다 — `core`에 기관
  * 주소를 관측해 둔 자리가 아직 없다.
  *
- * 창은 기관 장부(`getOrganizationAuctionLedger`)와 같은 "지난 12달"(이번 KST 달 포함, 개찰 KST 달)이고, 공고는 그 창에 개찰한 회차 요약
- * 활성 build의 회차다 — 같은 화면의 지난 공고 표와 공고 수가 어긋나지 않는다. 근거(AGENTS 7): 산출 시각, 창, 읽은 build 계보 둘
+ * 창은 기관 장부(`getOrganizationAuctionLedger`)와 같은 "지난 12달"(이번 KST 달 포함, 개찰 KST 달)이고, 공고는 그 창에 개찰한 회차 요약의
+ * 회차다. 회차 요약은 활성 build에 그 뒤 수집한 공고를 더한 것이다(ADR 0139) — 같은 화면의 지난 공고 표와 공고 수가 어긋나지 않는다. 근거(AGENTS 7): 산출 시각, 창, 읽은 build 계보 둘
  * (회차 요약, 참여 업체 수를 읽은 참가제한지역 회차 mart). 활성 build가 없으면 계보가 null이고 요약이 0이다.
  */
 export const organizationProfileV1ResponseSchema = z.strictObject({

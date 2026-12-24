@@ -61,12 +61,14 @@ begin
   -- 수집 관제(ADR 0092 결정 6)가 읽는 네 표와, 회차 요약 build 뒤에 수집된 공고를 찾는 발행 원장 두 표(ADR 0139)만 SELECT로
   -- 연다. 먼저 ingest·monitoring 표 전체를 회수해 옛 권한이 남지 않게 하고, default privilege는 주지 않는다 — 표가 늘어도
   -- 서버가 저절로 읽지 못하게 하는 것이 경계다. 서버 준비 검사의 허용 목록(`database-readiness.ts`)이 이 목록보다 먼저 배포돼야 한다.
+  -- 발행 원장 두 표는 서버가 읽는 열만 연다. 위의 표 전체 회수가 옛 열 권한도 함께 거둔다.
   -- raw 관측·정규화 본문과 알림 원장은 서버가 읽을 이유가 없고, 쓰기는 수집기·감시 평가기의 몫이다.
   execute 'revoke all on schema monitoring from eatbid_api';
   execute 'grant usage on schema ingest, monitoring to eatbid_api';
   execute 'revoke all on all tables in schema monitoring from eatbid_api';
   execute 'grant select on ingest.run, monitoring.violation, monitoring.round to eatbid_api';
-  execute 'grant select on ingest.publication, ingest.publication_record to eatbid_api';
+  execute 'grant select (publication_id, run_id, status, activated_at, projection_progressed_at) on ingest.publication to eatbid_api';
+  execute 'grant select (publication_id, normalized_record_id) on ingest.publication_record to eatbid_api';
   -- 수집 모드 표는 #574 무렵의 migration이 만든다. 그보다 옛 DB에도 이 파일이 실패 없이 닿게 표가 있을 때만 준다.
   if to_regclass('ingest.collection_source') is not null then
     execute 'grant select on ingest.collection_source to eatbid_api';

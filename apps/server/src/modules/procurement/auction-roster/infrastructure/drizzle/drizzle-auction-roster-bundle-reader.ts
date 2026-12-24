@@ -11,7 +11,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { roundSummaryRelation, type RoundSummaryRelation } from "../../../../../platform/database/round-summary/round-summary-relation";
 import { readRoundSummarySource } from "../../../../../platform/database/round-summary/round-summary-source";
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
-import { postgresInstant, type AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
+import { postgresInstant, type AuctionReadDatabase, type AuctionSnapshotDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { usableRate } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import { bigintValue, moneyValue, observedBidRateValue, observedLabel } from "../../../infrastructure/drizzle/postgres-row-values";
@@ -67,15 +67,8 @@ export function auctionRosterBundleQuery(rounds: RoundSummaryRelation, auctionAt
       ) roster on picked.opened_at is not null`;
 }
 
-export interface AuctionRosterBundleDatabase {
-  transaction<T>(
-    work: (transaction: AuctionReadDatabase) => Promise<T>,
-    config: { readonly isolationLevel: "repeatable read"; readonly accessMode: "read only" },
-  ): Promise<T>;
-}
-
 export class DrizzleAuctionRosterBundleReader implements AuctionRosterBundleReader {
-  constructor(private readonly database: AuctionRosterBundleDatabase) {}
+  constructor(private readonly database: AuctionSnapshotDatabase) {}
 
   /** 계보, 회차 요약 기준, 명단을 한 스냅샷에서 읽는다. 문장 사이에 build가 바뀌면 다른 build의 명단에 앞 build의 계보를 붙이게 된다. */
   async readRosters(auctionAttemptIds: readonly bigint[]): ReturnType<AuctionRosterBundleReader["readRosters"]> {

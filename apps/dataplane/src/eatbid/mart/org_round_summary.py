@@ -25,8 +25,8 @@ from eatbid.mart.plausibility import (
 from eatbid.mart.region_axis import REGION_TRANSLATION_CTE
 from eatbid.mart.result_arrival import RESULT_ARRIVAL_CTE
 
-# 한 attempt의 "최신 revision"은 `auction_revision_id` 최대값이다. 관측 시각으로 고르지 않는 이유는
-# 같은 raw의 replay가 시각을 되돌릴 수 있기 때문이고, revision id는 identity라 append 순서로 단조롭다.
+# 한 attempt의 "최신 revision"은 관측 번호가 가장 큰 개정본이다(ADR 0065). 개정본 번호는 재처리한 순서를 따르고 관측 시각은 같은 raw의
+# replay가 되돌릴 수 있어 쓰지 않는다.
 #
 # revision이 0개인 attempt는 행을 만들지 않는다. 관계로만 알려진 공고를 회차로 발표하면 안 된다.
 # 공고 시각이나 기초금액을 관측하지 못한 revision도 제외한다 — 화면의 회차 표는 그 둘을 요구하고,

@@ -20,10 +20,20 @@ export interface CollectedRounds {
   readonly resultPublishedAt: string;
 }
 
+/**
+ * build가 선언한 지역 코드 체계와, 다른 체계의 코드를 그 체계로 옮기는 대응이다. `exact` 대응이 하나뿐인 코드만 든다(ADR 0035 결정 6). 배열 둘은
+ * `bigint[]` 글자이고 같은 자리끼리 한 쌍이다.
+ */
+export interface RegionTranslation {
+  readonly codeSchemeId: bigint;
+  readonly fromCodeValueIds: string;
+  readonly toCodeValueIds: string;
+}
+
 /** 조회가 회차 요약을 읽는 자리다. application은 받은 값을 풀어 보지 않고 다음 조회에 넘긴다. */
 export interface RoundSummarySource extends RoundSummaryBasis {
-  /** 이 build의 지역 코드 체계다. 체계의 code release가 없으면 build가 관측 코드를 그대로 실었으므로 번역하지 않는다. */
-  readonly translateRegionTo: string | null;
+  /** 체계의 code release가 없으면 build가 관측 코드를 그대로 실었으므로 번역하지 않고 null이다. */
+  readonly regionTranslation: RegionTranslation | null;
   /** null이면 조회는 build만 읽는다. */
   readonly collected: CollectedRounds | null;
 }

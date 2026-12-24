@@ -63,7 +63,7 @@ export interface OpeningDayFactsRecord {
 
 export interface OpeningDayReader {
   /**
-   * 활성 회차 요약 build에서 그날 개찰(예정)인 공고를 읽는다. 격리된 회차와 원천 상태가 `공고취소`인 공고는 뺀다 — 홈의 오늘 전국 개찰 수와 같은
+   * 회차 요약(활성 build와 그 뒤 수집, ADR 0139)에서 그날 개찰(예정)인 공고를 읽는다. 격리된 회차와 원천 상태가 `공고취소`인 공고는 뺀다 — 홈의 오늘 전국 개찰 수와 같은
    * 규칙이라 두 화면의 수가 맞는다. 문장 여럿이 같은 시점을 보도록 읽기 스냅샷 하나에서 부른다.
    */
   find(snapshot: TransactionHandle, input: AuctionLedgerWindow & {

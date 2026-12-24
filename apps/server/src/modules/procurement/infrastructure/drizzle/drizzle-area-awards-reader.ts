@@ -30,9 +30,9 @@ export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAw
   return sql`
     with area_rounds as materialized (
       select distinct summary.auction_attempt_id, summary.auction_revision_id
-        from core.auction_revision_code_value link
-        join core.auction_revision revision on revision.auction_revision_id = link.auction_revision_id
-        cross join ${rounds.at(sql`revision.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = link.auction_revision_id`)} summary
+        -- 공고마다 한 줄씩 찾는 at()을 쓰지 않는다. 지역 코드에서 출발하면 큰 지역은 지난 개정본 수십만 건을 다 거친다. 개찰 기간이 상수라 회차 요약에서 출발한다.
+        from ${rounds.rows} summary
+        join core.auction_revision_code_value link on link.auction_revision_id = summary.auction_revision_id
        where link.code_value_id = any(${ids(query.areaIds)})
          and link.role = ${ELIGIBILITY_AREA_ROLE}
          and summary.quarantine_reason is null

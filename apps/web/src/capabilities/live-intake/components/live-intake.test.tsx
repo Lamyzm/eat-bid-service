@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
+import { Activity, type ReactElement } from 'react';
 
 import type { IntakeStatusV1Response } from '@/api/intake';
 import { DemoIntakeServer, LiveIntakeDemo, type DemoRow } from '../__fixtures__/live-intake-demo';
@@ -30,21 +30,38 @@ const first = [row('10', '김해중앙초등학교', 10), row('11', '장유중�
 function mount(server: DemoIntakeServer, initial: IntakeStatusV1Response) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let reloads = 0;
-  const ui = (current: IntakeStatusV1Response, rows: readonly DemoRow[] = first): ReactElement => (
+  let current = initial;
+  let rows: readonly DemoRow[] = first;
+  let mode: 'visible' | 'hidden' = 'visible';
+  const ui = (): ReactElement => (
     <QueryClientProvider client={client}>
-      <LiveIntakeDemo
-        server={server}
-        status={current}
-        initialRows={rows}
-        onReload={() => {
-          reloads += 1;
-        }}
-      />
+      <Activity mode={mode}>
+        <LiveIntakeDemo
+          server={server}
+          status={current}
+          initialRows={rows}
+          onReload={() => {
+            reloads += 1;
+          }}
+        />
+      </Activity>
     </QueryClientProvider>
   );
-  const view = render(ui(initial));
+  const view = render(ui());
   return {
-    poll: (next: IntakeStatusV1Response) => view.rerender(ui(next)),
+    poll: (next: IntakeStatusV1Response) => {
+      current = next;
+      view.rerender(ui());
+    },
+    /** 화면이 목록을 새로 읽는다. 받아 둔 줄은 모두 버린다. */
+    reread: (next: readonly DemoRow[]) => {
+      rows = next;
+      view.rerender(ui());
+    },
+    /** Next처럼 화면을 감춰 두었다가 다시 보인다. */
+    leaveAndReturn: () => {
+      for (mode of ['hidden', 'visible'] as const) view.rerender(ui());
+    },
     reloads: () => reloads
   };
 }
@@ -120,6 +137,28 @@ describe('수집 즉시 반영 — 화면에 꽂은 꼴', () => {
 
     await user.click(chip);
     await waitFor(() => expect(document.activeElement?.textContent).toBe('김해외동초등학교'));
+  });
+
+  test('`맨 위로`로 옮긴 초점은 다른 화면에 다녀와도 다시 옮기지 않고, 목록을 새로 읽은 뒤의 `맨 위로`는 다시 옮긴다', async () => {
+    const user = userEvent.setup();
+    const server = new DemoIntakeServer();
+    const app = mount(server, status('41', '2026-12-14T01:40:00Z'));
+    await user.click(ui().getByRole('button', { name: '자동 반영 멈춤' }));
+    server.publish('41', '42', '2026-12-14T01:40:30Z', [row('12', '김해외동초등학교', 5)]);
+    app.poll(status('42', '2026-12-14T01:41:00Z'));
+    await user.click(await ui().findByRole('button', { name: '새 공고 1건 · 맨 위로' }));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('김해외동초등학교'));
+
+    act(() => ui().getByRole('link', { name: '장유중학교' }).focus());
+    app.leaveAndReturn();
+    expect(document.activeElement?.textContent).toBe('장유중학교');
+
+    // 목록을 새로 읽으면 끼운 차례를 1부터 다시 센다. 차례가 같아도 새로 누른 것이라 초점이 간다.
+    app.reread([...first]);
+    server.publish('42', '43', '2026-12-14T01:42:30Z', [row('13', '김해삼문초등학교', 5)]);
+    app.poll(status('43', '2026-12-14T01:43:00Z'));
+    await user.click(await ui().findByRole('button', { name: '새 공고 1건 · 맨 위로' }));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('김해삼문초등학교'));
   });
 
   test('서버가 `reload`를 돌려주면 목록을 그대로 두고 배너를 띄워 누를 때만 다시 읽는다', async () => {

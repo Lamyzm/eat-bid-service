@@ -54,6 +54,7 @@ const roundColumns = sql`
   rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
   rounds.winner_party_id, rounds.winner_label, rounds.item_label`;
 
+// @plan-waiver large-result owner=#1363 reason="계정의 사업장이 구간 안에 넣은 (공고, 업체) 줄을 모두 받아 장부 규칙이 서버에서 결과를 판정한다. planner는 거르기 전 투찰 수로 예상한다" moveTrigger="한 계정의 한 해 줄이 실제로 5만을 넘거나 운영 평균 3초를 넘으면 판정을 mart로 옮김(docs/operations/read-plan-check.md)"
 /**
  * 업체들의 투찰(업체·개찰 시각 색인)에서 출발해 회차 요약이 고른 revision에 붙인다. 투찰이 그 요약 revision 명단에 있어야 그 업체의 공고다
  * — 사업장별 장부·복기와 같은 정의라 같은 달을 두 화면이 다르게 세지 않는다.

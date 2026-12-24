@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
-import type { RoundSummarySource } from "../../../platform/database/round-summary/round-summary-basis";
 import { kstDate } from "../../procurement/domain/kst-day";
 import { ReadIntakeOpenings } from "./intake-openings";
 import { IntakeTodayCursorMissing, IntakeTodayUnavailable, ReadIntakeToday } from "./intake-today";
@@ -30,7 +29,6 @@ function row(id: bigint): IntakeTodayRowRecord {
 }
 
 const build: IntakeTodayBuild = { lineage, rounds: null };
-const rounds: RoundSummarySource = { buildId: 42n, publicationsAfterBuild: 0, resultsThrough: null, translateRegionTo: null, collected: null };
 
 class FakeReader implements IntakeTodayReader {
   scopes: IntakeTodayScope[] = [];
@@ -41,7 +39,7 @@ class FakeReader implements IntakeTodayReader {
     private readonly active: IntakeTodayBuild | null,
     private readonly page_: IntakeTodayPage,
     private readonly broken = false,
-    private readonly opening: IntakeOpeningsRecord = { dayStart: null, total: 0, sidos: [], unknownRegionCount: 0 },
+    private readonly opening: IntakeOpeningsRecord | null = { lineage, dayStart: null, total: 0, sidos: [], unknownRegionCount: 0 },
   ) {}
   async activeBuild() {
     if (this.broken) throw new Error("연결 끊김");
@@ -177,25 +175,25 @@ describe("전국 개찰 예정 수 use case", () => {
   const sido = { sido: { codeValueId: 15n, code: "26", scheme: "eat:auction-location-sido", label: "부산" }, shapeKeys: ["26"], count: 30 };
 
   test("회차 요약 활성 build에서 오늘 0시부터 15일 창을 묻고 첫 개찰일이 오늘이 아니면 그 날을 오늘이 아님으로 낸다", async () => {
-    const reader = new FakeReader({ lineage, rounds }, page([]), false, {
-      dayStart: Temporal.Instant.from("2026-12-13T15:00:00Z"), total: 31, sidos: [sido], unknownRegionCount: 1,
+    const reader = new FakeReader(build, page([]), false, {
+      lineage, dayStart: Temporal.Instant.from("2026-12-13T15:00:00Z"), total: 31, sidos: [sido], unknownRegionCount: 1,
     });
     const openings = await Effect.runPromise(new ReadIntakeOpenings(reader, saturday).execute());
 
     expect(reader.openingsInput).toMatchObject({
-      rounds, from: Temporal.Instant.from("2026-12-11T15:00:00Z"), until: Temporal.Instant.from("2026-12-26T15:00:00Z"),
+      from: Temporal.Instant.from("2026-12-11T15:00:00Z"), until: Temporal.Instant.from("2026-12-26T15:00:00Z"),
     });
     // 토요일에 열면 다음 개찰일은 월요일(12-14)이다.
+    expect(openings.lineage).toBe(lineage);
     expect(openings.opening).toEqual({ day: kstDate("2026-12-14"), today: false, total: 31, sidos: [sido], unknownRegionCount: 1 });
   });
 
   test("오늘 개찰이 있으면 오늘이고, 창 안에 없거나 활성 build가 없으면 없음이다", async () => {
-    const todayReader = new FakeReader(build, page([]), false, { dayStart: Temporal.Instant.from("2026-12-11T15:00:00Z"), total: 5, sidos: [], unknownRegionCount: 5 });
+    const todayReader = new FakeReader(build, page([]), false, { lineage, dayStart: Temporal.Instant.from("2026-12-11T15:00:00Z"), total: 5, sidos: [], unknownRegionCount: 5 });
     expect((await Effect.runPromise(new ReadIntakeOpenings(todayReader, saturday).execute())).opening).toMatchObject({ day: "2026-12-12", today: true });
 
-    expect((await Effect.runPromise(new ReadIntakeOpenings(new FakeReader(build, page([])), saturday).execute())).opening).toBeNull();
-    const noBuild = new FakeReader(null, page([]));
+    expect(await Effect.runPromise(new ReadIntakeOpenings(new FakeReader(build, page([])), saturday).execute())).toMatchObject({ lineage, opening: null });
+    const noBuild = new FakeReader(null, page([]), false, null);
     expect(await Effect.runPromise(new ReadIntakeOpenings(noBuild, saturday).execute())).toMatchObject({ lineage: null, opening: null });
-    expect(noBuild.openingsInput).toBeNull();
   });
 });
