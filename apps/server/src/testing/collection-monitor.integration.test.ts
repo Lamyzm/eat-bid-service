@@ -77,7 +77,7 @@ function readerOf(api: TestSql): DrizzleCollectionMonitorReader {
 }
 
 describe("수집 관제 reader(PostgreSQL)", () => {
-  test("예약 실행 하나의 run 둘을 회차 하나로 묶고 평가기와 같은 정의로 생산적 시각·빈 발행 수·중앙값을 읽는다", async () => {
+  test("예약 실행 하나의 run 둘을 회차 하나로 묶고 상세를 낸 회차를 기준으로 생산적 시각·빈 발행 수·중앙값을 읽는다", async () => {
     await withDatabase(async ({ owner, api }) => {
       await grantCollectionMonitorRead(owner);
       const mode = "poll-open";

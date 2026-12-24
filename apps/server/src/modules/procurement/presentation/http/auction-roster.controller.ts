@@ -45,7 +45,9 @@ export class AuctionRosterController {
     } catch { throw new BadRequestException({ code: "VALIDATION_ERROR" }); }
     try {
       // use case는 내부 record를 돌려주고 wire 직렬화는 presenter가 한다(ADR 0045 결정 1).
-      return toAuctionRosterResponse(await this.runner.run(this.getRoster.execute({ auctionId: auctionId(id), revisionId })));
+      return toAuctionRosterResponse(await this.runner.run(this.getRoster.execute({
+        auctionId: auctionId(id), revisionId, includeDraw: query.include?.includes("draw") ?? false,
+      })));
     } catch (error) {
       if (error instanceof AuctionNotFound) throw new NotFoundException({ code: "AUCTION_NOT_FOUND" });
       if (error instanceof ProcurementDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });

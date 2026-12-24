@@ -18,8 +18,8 @@ _SCHEDULED_BASELINE_MODES: tuple[str, ...] = ("poll-open", "daily-reconcile")
 def baseline_run_modes(mode: DiscoveryRunMode) -> tuple[str, ...]:
     """이 모드가 비교 기준으로 삼을 봉인 release의 모드다(ADR 0064).
 
-    결과 줄 release는 목록을 다 담지만 상세는 상태가 바뀐 공고만 불렀다. 그 신호가 정시 수집의 기준이 되면 투찰 수만
-    바뀐 공고를 다음 정시 수집이 unchanged로 보고 놓친다 — 그래서 정시 수집 기준에는 넣지 않는다. 결과 줄 자신은
+    결과 줄 release는 목록을 다 담지만 상세는 상태가 바뀐 공고만 불렀다. 그 신호가 정시 수집의 기준이 되면 새 공고와
+    마감 연장·정정을 다음 정시 수집이 unchanged로 보고 놓친다 — 그래서 정시 수집 기준에는 넣지 않는다. 결과 줄 자신은
     자기 release까지 기준으로 삼는다. 빼면 정시 수집이 새 기준을 봉인하기 전까지(성수기 몇 시간) 이미 받은 낙찰
     공고를 5분마다 다시 부른다.
     """

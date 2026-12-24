@@ -45,6 +45,18 @@ const more = (scope: Page | Locator) => scope.getByRole('button', { name: /더 �
 const latestNotices = NOTICE_SOURCE.filter(
   ({ arrivedAt }) => arrivedAt === NOTICE_SOURCE[0]!.arrivedAt
 );
+/** 원천의 묶음 수다. 같은 시각에 들어온 새 공고와 결과는 다른 묶음이다. */
+const SOURCE_GROUPS = [NOTICE_SOURCE, RESULT_SOURCE].reduce(
+  (sum, source) => sum + new Set(source.map(({ arrivedAt }) => arrivedAt)).size,
+  0
+);
+/** 다 그린 목록의 묶음 수다. 목록은 앞의 몇 묶음부터 이어 붙이고, 그동안 `aria-busy`로 알린다. */
+async function groupCount(page: Page): Promise<number> {
+  await expect(sheet(page).locator('[data-live-region][aria-busy=false]')).toBeAttached();
+  return groups(page).count();
+}
+/** 이어 받기를 볼 때 첫 답에 남길 시각의 수다. 노트북 창보다 길다. */
+const FIRST_PAGE = 8;
 /** 오늘 들어온 소식이 없어 어제의 목록을 보이는 계정이다. */
 const PAST_LIST = '3-off-holiday';
 const pastDay = (page: Page) => sheet(page).getByRole('heading', { name: '12월 22일 화요일' });
@@ -94,6 +106,7 @@ test.describe('목록', () => {
     page
   }) => {
     await openHome(page, { search: OPEN });
+    await expect(groups(page)).toHaveCount(SOURCE_GROUPS);
     const heads = await groups(page).getByRole('heading').allTextContents();
     const instants = [...NOTICE_SOURCE, ...RESULT_SOURCE].map(({ arrivedAt }) => arrivedAt);
     const latest = [...new Set(instants)].toSorted().toReversed();
@@ -180,6 +193,42 @@ test.describe('목록', () => {
     }
   });
 
+  test('목록 끝에 닿기 전에는 더 이른 소식을 받지 않고, 끝까지 내리면 이어 받는다', async ({
+    page
+  }) => {
+    const asked: string[] = [];
+    let firstEnd = '';
+    await page.route('**/api/v1/intake/feed*', async (route) => {
+      const before = new URL(route.request().url()).searchParams.get('before');
+      if (before !== null) {
+        asked.push(before);
+        return route.continue();
+      }
+      const response = await route.fetch();
+      const feed = await response.json();
+      const instants = feed.groups.map(
+        ({ arrivedAt }: { readonly arrivedAt: string }) => arrivedAt
+      );
+      firstEnd = [...new Set<string>(instants)][FIRST_PAGE - 1]!;
+      feed.groups = feed.groups.filter(
+        ({ arrivedAt }: { readonly arrivedAt: string }) => arrivedAt >= firstEnd
+      );
+      feed.before = firstEnd;
+      await route.fulfill({ response, json: feed });
+    });
+    await openHome(page, { search: OPEN });
+    const earlier = sheet(page).getByRole('button', { name: '이전 소식 더 보기' });
+    await expect(earlier).toBeAttached();
+    expect(await groupCount(page)).toBeLessThan(SOURCE_GROUPS);
+    await settled(page);
+    expect(asked).toEqual([]);
+
+    await listScroll(page).evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
+    await expect(groups(page)).toHaveCount(SOURCE_GROUPS);
+    await expect(earlier).toHaveCount(0);
+    expect(asked).toEqual([firstEnd]);
+  });
+
   test('공고에 다녀오면 고른 소식과 지역, 펴 둔 묶음, 보던 자리가 그대로다', async ({ page }) => {
     await openHome(page, { search: OPEN });
     await newsButton(page, '결과').click();
@@ -187,6 +236,7 @@ test.describe('목록', () => {
       .getByRole('button', { name: /^경기 / })
       .press('Enter');
     await expect(listTitle(page)).toHaveText('경기 전체');
+    await expect.poll(() => listedCount(page)).toBe(countsOf(regionOf('경기')).results);
     await more(sheet(page)).first().click();
     const row = rows(page).nth(9);
     await row.scrollIntoViewIfNeeded();
@@ -212,7 +262,7 @@ for (const [width, height, low] of [
   test(`${width}×${height}에서 목록의 링크마다 누를 높이가 ${low}px 이상이다`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openHome(page, { search: OPEN });
-    await expect(rows(page).nth(20)).toBeAttached();
+    expect(await groupCount(page)).toBe(SOURCE_GROUPS);
     const short = await sheet(page)
       .getByRole('link')
       .evaluateAll(
@@ -276,7 +326,7 @@ test.describe('새 소식이 들어올 때', () => {
     const first = groups(page).first();
     const waiting = sheet(page).getByRole('button', { name: /^새로 들어온/ });
     await page.mouse.move(2, 2);
-    const before = await groups(page).count();
+    const before = await groupCount(page);
     await lookAgain(page);
     await expect(groups(page)).toHaveCount(before + 1);
     await expect(first).toHaveAccessibleName(/ 결과 3건$/);
@@ -303,7 +353,7 @@ test.describe('새 소식이 들어올 때', () => {
     await page.goBack();
     await homeReady(page);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    const before = await groups(page).count();
+    const before = await groupCount(page);
     await lookAgain(page);
     await expect(groups(page)).toHaveCount(before + 1);
     await expect(sheet(page).getByRole('button', { name: /^새로 들어온/ })).toHaveCount(0);
@@ -360,7 +410,7 @@ test.describe('새 소식이 들어올 때', () => {
     await listScroll(page).evaluate((node) => node.scrollTo({ top: 400 }));
     await settled(page);
     await expect(day).toBeInViewport();
-    const [count, name] = [await groups(page).count(), await rows(page).nth(9).textContent()];
+    const [count, name] = [await groupCount(page), await rows(page).nth(9).textContent()];
 
     turnDay();
     await lookAgain(page);
@@ -385,7 +435,7 @@ test.describe('새 소식이 들어올 때', () => {
     await expect(groups(page).first()).toHaveAccessibleName(/ 결과 \d+건$/);
     await listScroll(page).evaluate((node) => node.scrollTo({ top: 200 }));
     await settled(page);
-    const count = await groups(page).count();
+    const count = await groupCount(page);
 
     turnDay();
     await lookAgain(page);

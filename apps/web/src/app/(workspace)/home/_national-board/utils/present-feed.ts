@@ -39,6 +39,19 @@ export function firstRowsOf(count: number): FirstRows {
   return { low: firstRows(count, 4), tall: firstRows(count, 6) };
 }
 
+/** 앞에서부터 처음 보일 줄을 세어, `rows`줄이 찰 때까지의 묶음 수다. 모두 합쳐도 모자라면 전부다. */
+export function groupsToFill(
+  groups: readonly Pick<IntakeFeedGroup, 'count'>[],
+  rows: number
+): number {
+  let filled = 0;
+  for (const [index, { count }] of groups.entries()) {
+    filled += firstRowsOf(count).tall;
+    if (filled >= rows) return index + 1;
+  }
+  return groups.length;
+}
+
 /** 한 줄의 지역이다. 이미 고른 만큼은 되풀이하지 않는다 — 시도를 골랐으면 시군구만, 시군구 하나를 골랐으면 쓰지 않는다. */
 export function rowRegion(
   { sido, sigungu }: IntakeFeedNoticeRow['region'],
