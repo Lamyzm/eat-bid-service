@@ -6,10 +6,11 @@ DB를 다른 test 파일과 함께 쓰므로 test마다 시작할 때 이 mart�
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -26,6 +27,7 @@ from .mart_support import (
     create_source_release,
     fetch_all,
     mart_plan,
+    open_build,
 )
 from .test_mart_open_auction import LIST_PARSER_VERSION, _seed_list_observation
 
@@ -34,11 +36,21 @@ SUMMARY: MartName = "org_round_summary"
 # 이 파일 전용 외부 식별자다. 다른 파일의 목록 관측과 섞이지 않는다.
 STAYING_BID_ID = "9611601"
 ARRIVING_BID_ID = "9611602"
+# 물린 build까지 보는 시험은 다른 시험이 남긴 build와 섞이지 않게 공고를 따로 쓴다.
+KEPT_BID_ID = "9611611"
+RETURNING_BID_ID = "9611612"
+UNKNOWN_BID_ID = "9611613"
+NEVER_SHOWN_BID_ID = "9611614"
+ALWAYS_BID_ID = "9611621"
+MISSTAMPED_BID_ID = "9611622"
 STAYING_ORGANIZATION_CODE = "199161"
 ARRIVING_ORGANIZATION_CODE = "199162"
 FIRST_AT = MART_COMPUTED_AT + timedelta(hours=1)
 SECOND_AT = MART_COMPUTED_AT + timedelta(hours=2)
 THIRD_AT = MART_COMPUTED_AT + timedelta(hours=3)
+FOURTH_AT = MART_COMPUTED_AT + timedelta(hours=4)
+FIFTH_AT = MART_COMPUTED_AT + timedelta(hours=5)
+SIXTH_AT = MART_COMPUTED_AT + timedelta(hours=6)
 
 
 def _retire_active(services: PipelineServices, mart_name: MartName) -> None:
@@ -80,7 +92,10 @@ def _release_with(services: PipelineServices, *bid_ids: str) -> UUID:
     }
     for bid_id in bid_ids:
         _seed_list_observation(
-            services, release, bid_id=bid_id, organization_code=codes[bid_id]
+            services,
+            release,
+            bid_id=bid_id,
+            organization_code=codes.get(bid_id, STAYING_ORGANIZATION_CODE),
         )
     return release
 
@@ -161,6 +176,102 @@ def test_새로_들어온_공고만_그_build의_활성화_시각을_받고_다�
         (second,),
     )
     assert activated_at == SECOND_AT
+
+
+def test_활성_build에서_빠졌다_돌아온_공고는_물린_build의_처음_보인_시각을_이어_받는다(
+    pipeline_services: PipelineServices, no_active_build: None
+) -> None:
+    filler = open_auction_snapshot_filler(pipeline_services.store)
+
+    def snapshot(computed_at: datetime, *bid_ids: str) -> int:
+        release = _release_with(pipeline_services, *bid_ids)
+        build_id, _ = build_mart(
+            pipeline_services, _plan(release, SNAPSHOT, computed_at), filler
+        )
+        return build_id
+
+    snapshot(FIRST_AT, KEPT_BID_ID, UNKNOWN_BID_ID)
+    second = snapshot(SECOND_AT, KEPT_BID_ID, UNKNOWN_BID_ID, RETURNING_BID_ID)
+    # 재대조가 옛 목록으로 지은 스냅숏을 뒤늦게 올린 자리다. 두 공고가 잠시 빠진다.
+    snapshot(THIRD_AT, KEPT_BID_ID)
+    # 활성이 되지 못하고 실패한 build에만 있던 공고는 화면에 나온 적이 없다.
+    failed_plan = _plan(
+        _release_with(pipeline_services, KEPT_BID_ID, NEVER_SHOWN_BID_ID),
+        SNAPSHOT,
+        THIRD_AT + timedelta(minutes=10),
+    )
+    failed = open_build(pipeline_services, failed_plan)
+    filler(pipeline_services.connection, plan=failed_plan, build_id=failed)
+    pipeline_services.connection.commit()
+    with (
+        pipeline_services.connection.transaction(),
+        pipeline_services.connection.cursor() as cursor,
+    ):
+        cursor.execute(
+            "update mart.build set status = 'failed', failure_category = 'CONFIGURATION' where build_id = %s",
+            (failed,),
+        )
+
+    returned = snapshot(
+        FOURTH_AT, KEPT_BID_ID, UNKNOWN_BID_ID, RETURNING_BID_ID, NEVER_SHOWN_BID_ID
+    )
+
+    assert _first_visible(pipeline_services, second)[RETURNING_BID_ID] == SECOND_AT
+    assert _first_visible(pipeline_services, returned) == {
+        KEPT_BID_ID: None,
+        # 첫 build부터 있던 공고의 모름은 잠시 빠졌다 돌아와도 모름이다.
+        UNKNOWN_BID_ID: None,
+        RETURNING_BID_ID: SECOND_AT,
+        NEVER_SHOWN_BID_ID: FOURTH_AT,
+    }
+
+
+def test_물린_build마다_값이_다르면_가장_먼저_활성이_된_build의_시각을_잇는다(
+    pipeline_services: PipelineServices, no_active_build: None
+) -> None:
+    filler = open_auction_snapshot_filler(pipeline_services.store)
+
+    def snapshot(
+        computed_at: datetime, *bid_ids: str, fill: Callable[..., int] = filler
+    ) -> int:
+        release = _release_with(pipeline_services, *bid_ids)
+        build_id, _ = build_mart(
+            pipeline_services, _plan(release, SNAPSHOT, computed_at), fill
+        )
+        return build_id
+
+    def misstamping_filler(connection: Any, *, plan: Any, build_id: int) -> int:
+        """바로 앞 build만 보던 때처럼, 돌아온 공고에 돌아온 시각을 남긴다."""
+        row_count = filler(connection, plan=plan, build_id=build_id)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                update mart.open_auction_snapshot as snapshot
+                   set first_visible_at = %s
+                  from core.auction_attempt as attempt
+                 where attempt.auction_attempt_id = snapshot.auction_attempt_id
+                   and snapshot.build_id = %s
+                   and attempt.external_bid_id = %s
+                """,
+                (plan.computed_at, build_id, MISSTAMPED_BID_ID),
+            )
+            assert cursor.rowcount == 1
+        return row_count
+
+    snapshot(FIRST_AT, ALWAYS_BID_ID)
+    snapshot(SECOND_AT, ALWAYS_BID_ID, MISSTAMPED_BID_ID)
+    snapshot(THIRD_AT, ALWAYS_BID_ID)
+    misstamped = snapshot(
+        FOURTH_AT, ALWAYS_BID_ID, MISSTAMPED_BID_ID, fill=misstamping_filler
+    )
+    snapshot(FIFTH_AT, ALWAYS_BID_ID)
+    returned = snapshot(SIXTH_AT, ALWAYS_BID_ID, MISSTAMPED_BID_ID)
+
+    assert _first_visible(pipeline_services, misstamped)[MISSTAMPED_BID_ID] == FOURTH_AT
+    assert _first_visible(pipeline_services, returned) == {
+        ALWAYS_BID_ID: None,
+        MISSTAMPED_BID_ID: SECOND_AT,
+    }
 
 
 def _add_roster(
