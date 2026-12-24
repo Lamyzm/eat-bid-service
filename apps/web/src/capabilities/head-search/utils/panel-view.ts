@@ -1,20 +1,35 @@
 /**
- * @module 책임: 칸에 친 글과 서버 찾기 상태로 판 한 장(위 안내 한 줄·묶음·놓는 꼴·상태 한 줄)을 정한다(#997 안 2: 빈 칸·한 글자·두 글자 이상).
- * 업체 화면이 열렸으면(#1005) 칸 이름과 안내 글에 업체를 더한다.
+ * @module 책임: 친 글과 서버 찾기 상태로 찾기 판 한 장을 정한다(#1326) — 빈 칸(최근 찾은 것·화면 바로 가기·내 사업장), 찾은 결과와 탭, 결과가
+ * 없을 때의 까닭과 다음 할 일.
  */
-import type { HeadSearchV1Response } from '@eatbid/contracts/api/v1/search';
+import {
+  HEAD_SEARCH_BID_NUMBER_MIN_DIGITS,
+  type HeadSearchV1Response
+} from '@eatbid/contracts/api/v1/search';
 import { customerStateCopy } from '@eatbid/state-words';
 
+import { pickJosa } from '@/shared/lib/josa';
+
+import type { RecentPlace } from './recent-place';
+import { recentGroup, resultGroups } from './result-groups';
+import { oneCharTip } from './search-kinds';
 import {
-  allMenuGroups,
   businessGroup,
   matchMenus,
-  resultGroups,
+  menuShortcuts,
   TYPED_MENU_LIMIT,
   type HeadSearchBusiness,
   type HeadSearchMenuGroup,
-  type SearchGroup
+  type SearchGroup,
+  type SearchOption
 } from './search-options';
+import {
+  groupsInTab,
+  searchTabs,
+  shownTab,
+  type SearchTab,
+  type SearchTabKey
+} from './search-tabs';
 
 /** 서버 찾기 상태다. 두 글자 아래는 서버를 부르지 않는다(`short`). */
 export type HeadSearchState =
@@ -23,82 +38,241 @@ export type HeadSearchState =
   | { readonly kind: 'failed' }
   | { readonly kind: 'found'; readonly response: HeadSearchV1Response; readonly stale: boolean };
 
-export interface PanelView {
-  /** 묶음 위 안내 한 줄이다. */
-  readonly hint: string | null;
+/** 빈 칸이다. 최근 찾은 것이 없으면(`null`) 판이 찾는 법을 대신 보인다. */
+export interface HomeView {
+  readonly kind: 'home';
+  readonly recent: SearchGroup | null;
+  readonly menu: SearchGroup;
+  readonly businesses: SearchGroup | null;
+}
+
+/** 친 글로 찾은 결과다. `tabs`가 비면 탭 줄을 세우지 않는다. */
+export interface ResultsView {
+  readonly kind: 'results';
+  readonly tabs: readonly SearchTab[];
+  readonly tab: SearchTabKey;
   readonly groups: readonly SearchGroup[];
-  /** 빈 칸은 메뉴 묶음을 칸으로 나란히(`grid`), 친 글이 있으면 한 줄로 내린다(`list`). */
-  readonly layout: 'grid' | 'list';
-  /** 묶음 아래 상태 한 줄이다. 화면 낭독기에 읽히도록 판이 `status` 자리에 둔다. */
+  /** 묶음 아래 안내 한 줄이다(한 글자·실패). */
+  readonly tip: string | null;
   readonly status: string | null;
 }
 
-/** 칸의 이름이자 빈 칸 안내 글이다. 업체는 업체 화면 플래그가 켜졌을 때만 더한다(#1005, ADR 0099 결정 7). */
-export const SEARCH_PLACEHOLDER = '메뉴·학교·지역 찾기';
-export const SEARCH_PLACEHOLDER_WITH_FIRMS = '메뉴·학교·업체·지역 찾기';
-
-export const EMPTY_HINT = '학교·지역 이름이나 공고번호를 넣으면 바로 찾아요.';
-export const EMPTY_HINT_WITH_FIRMS = '학교·업체·지역 이름이나 공고번호를 넣으면 바로 찾아요.';
-export const ONE_CHAR_HINT = '두 글자부터 학교·지역·공고번호를 찾아요.';
-export const ONE_CHAR_HINT_WITH_FIRMS = '두 글자부터 학교·업체·지역·공고번호를 찾아요.';
-
-export function searchPlaceholder(firms: boolean): string {
-  return firms ? SEARCH_PLACEHOLDER_WITH_FIRMS : SEARCH_PLACEHOLDER;
+/** 맞는 것이 없다. 까닭(`title`·`detail`)과 바로 누를 다음 일(`actions`)을 둔다. */
+export interface NoneView {
+  readonly kind: 'none';
+  readonly tabs: readonly SearchTab[];
+  readonly tab: SearchTabKey;
+  readonly title: string;
+  readonly detail: string;
+  /** 없으면(`null`) 어느 줄도 미리 고르지 않는다 — 번호를 치는 중의 Enter가 최근 찾은 곳으로 데려가지 않게 한다. */
+  readonly actions: SearchGroup | null;
+  readonly recent: SearchGroup | null;
 }
+
+export type PanelView = HomeView | ResultsView | NoneView;
+
+export interface PanelInput {
+  readonly text: string;
+  readonly search: HeadSearchState;
+  readonly menus: readonly HeadSearchMenuGroup[];
+  readonly businesses?: readonly HeadSearchBusiness[];
+  readonly recent?: readonly RecentPlace[];
+  /** 업체 화면 플래그다(#1005). */
+  readonly firms?: boolean;
+  readonly tab?: SearchTabKey;
+  /** 지금 주소다. 빈 칸에서 지금 화면을 칠한다. */
+  readonly pathname?: string | null;
+}
+
 export const SEARCHING_STATUS = '찾는 중이에요.';
 export const FAILED_STATUS = customerStateCopy('cell.read-failed', { subject: '검색 결과' }).title;
 
-export function noMatchStatus(text: string): string {
-  return `‘${text.trim()}’ 검색 결과가 없어요.`;
+/** 결과가 없는 판에 함께 두는 최근 찾은 것의 수다. 까닭과 할 일이 위에 서므로 빈 칸보다 하나 적다. */
+const RECENT_BELOW_NONE = 4;
+
+const OPEN_WORK: SearchOption = {
+  id: 'action:work',
+  kind: 'action',
+  label: '넣을 공고 보기',
+  sub: null,
+  href: '/work'
+};
+
+/** 공고번호 꼴(`E261215-123456-0`·`123456`)이면 숫자 수, 아니면 null이다. 서버가 번호로 찾는 꼴과 같다. */
+function bidNumberDigits(typed: string): number | null {
+  const key = typed.replace(/\s+/gu, '');
+  if (!/^E?[\d-]+$/iu.test(key)) return null;
+  const digits = key.replace(/\D/gu, '').length;
+  return digits === 0 ? null : digits;
 }
 
-export function panelView(
-  text: string,
-  menus: readonly HeadSearchMenuGroup[],
-  search: HeadSearchState,
-  businesses: readonly HeadSearchBusiness[] = [],
-  businessChips?: number,
-  pathname: string | null = null,
-  firms = false
-): PanelView {
+type NoneCopy = Pick<NoneView, 'title' | 'detail' | 'actions'>;
+
+function shortNumberCopy(): NoneCopy {
+  return {
+    title: '공고번호는 여섯 자리부터 찾아요',
+    detail: '예를 들어 E261223-123456-0이면 가운데 123456을 입력해 주세요.',
+    actions: null
+  };
+}
+
+function noNoticeCopy(typed: string): NoneCopy {
+  return {
+    title: `‘${typed}’ 공고가 없어요`,
+    detail: '지금 넣을 수 있는 공고만 나와요. 마감한 공고는 학교 이름으로 찾아 주세요.',
+    actions: { value: '다음 할 일', items: [OPEN_WORK] }
+  };
+}
+
+/** 이름 전체로 못 찾으면 앞 두 글자로 다시 찾게 한다. 붙여 쓴 긴 이름이나 끝이 틀린 이름이 이 한 번으로 걸린다. */
+function noNameCopy(typed: string): NoneCopy {
+  const letters = [...typed.replace(/\s+/gu, '')];
+  const head = letters.slice(0, 2).join('');
+  const shorter: SearchOption[] =
+    letters.length <= 2
+      ? []
+      : [
+          {
+            id: 'action:refine',
+            kind: 'action',
+            label: `‘${head}’${pickJosa(head, '으로/로')} 다시 찾기`,
+            sub: null,
+            href: null,
+            refine: head
+          }
+        ];
+  return {
+    title: `‘${typed}’ 검색 결과가 없어요`,
+    detail:
+      shorter.length === 0 ? '이름이 맞는지 확인해 주세요.' : '이름을 줄여서 다시 찾아보세요.',
+    actions: { value: '다음 할 일', items: [...shorter, OPEN_WORK] }
+  };
+}
+
+/** 첫 답을 기다리는 자리다. 이 줄이 첫 결과의 자리를 지켜, 답이 오면 첫 결과가 바로 골라진 채로 선다. */
+const WAITING: SearchGroup = {
+  value: SEARCHING_STATUS,
+  items: [
+    {
+      id: 'waiting',
+      kind: 'waiting',
+      label: SEARCHING_STATUS,
+      sub: null,
+      href: null,
+      disabled: true
+    }
+  ]
+};
+
+export function panelView({
+  text,
+  search,
+  menus,
+  businesses = [],
+  recent = [],
+  firms = false,
+  tab: picked = 'all',
+  pathname = null
+}: PanelInput): PanelView {
   const typed = text.trim();
   if (typed === '')
     return {
-      hint: firms ? EMPTY_HINT_WITH_FIRMS : EMPTY_HINT,
-      groups: [
-        ...allMenuGroups(menus, pathname),
-        ...[businessGroup(businesses, businessChips)].filter((group) => group !== null)
-      ],
-      layout: 'grid',
-      status: null
+      kind: 'home',
+      recent: recentGroup(recent, firms),
+      menu: menuShortcuts(menus, pathname),
+      businesses: businessGroup(businesses)
     };
-  if (search.kind === 'short') {
-    const menu = matchMenus(menus, typed);
-    return {
-      hint: firms ? ONE_CHAR_HINT_WITH_FIRMS : ONE_CHAR_HINT,
-      groups: menu === null ? [] : [menu],
-      layout: 'list',
-      status: null
-    };
-  }
-  const menu = matchMenus(menus, typed, TYPED_MENU_LIMIT);
+
+  const digits = bidNumberDigits(typed);
+  const byNumber = digits !== null && digits >= HEAD_SEARCH_BID_NUMBER_MIN_DIGITS;
+  const menu = matchMenus(menus, typed, search.kind === 'short' ? undefined : TYPED_MENU_LIMIT);
   const menuGroups = menu === null ? [] : [menu];
-  if (search.kind === 'searching')
-    return { hint: null, groups: menuGroups, layout: 'list', status: SEARCHING_STATUS };
-  if (search.kind === 'failed')
-    return { hint: null, groups: menuGroups, layout: 'list', status: FAILED_STATUS };
-  // 앞 검색어의 결과는 자리를 지키되 고를 수 없게 흐린다. 판 높이가 글자마다 흔들리지 않고, Enter가 앞 결과로 데려가지 않는다.
-  const results = resultGroups(search.response, typed).map((group) =>
+
+  const results = (
+    found: readonly SearchGroup[],
+    tip: string | null = null,
+    status: string | null = null
+  ): ResultsView => {
+    const tabs = byNumber ? [] : searchTabs(found, firms);
+    const tab = shownTab(tabs, picked);
+    return { kind: 'results', tabs, tab, groups: groupsInTab(found, tab), tip, status };
+  };
+  const none = (copy: NoneCopy): NoneView => ({
+    kind: 'none',
+    tabs: byNumber ? [] : searchTabs([], firms),
+    tab: 'all',
+    ...copy,
+    recent: recentGroup(recent, firms, RECENT_BELOW_NONE)
+  });
+
+  if (search.kind === 'short')
+    return digits !== null && menu === null
+      ? none(shortNumberCopy())
+      : results(menuGroups, oneCharTip(firms));
+  if (search.kind === 'searching') return results([...menuGroups, WAITING], null, SEARCHING_STATUS);
+  if (search.kind === 'failed') return results(menuGroups, FAILED_STATUS, FAILED_STATUS);
+
+  // 앞 검색어의 결과는 자리를 지키되 고를 수 없게 한다. 글자마다 줄이 사라졌다 나타나지 않고, Enter가 앞 결과로 데려가지 않는다.
+  const answered = resultGroups(search.response, typed).map((group) =>
     search.stale
       ? { ...group, items: group.items.map((item) => ({ ...item, disabled: true })) }
       : group
   );
-  const groups = [...menuGroups, ...results];
-  if (search.stale) return { hint: null, groups, layout: 'list', status: SEARCHING_STATUS };
-  return {
-    hint: null,
-    groups,
-    layout: 'list',
-    status: groups.length === 0 ? noMatchStatus(typed) : null
-  };
+  const groups = [...menuGroups, ...answered];
+  if (search.stale)
+    return results(groups.length === 0 ? [WAITING] : groups, null, SEARCHING_STATUS);
+  if (groups.length > 0) return results(groups);
+  if (digits === null) return none(noNameCopy(typed));
+  return none(byNumber ? noNoticeCopy(typed) : shortNumberCopy());
+}
+
+/** 판에 서는 묶음을 보이는 차례로 잇는다. 방향키가 이 차례로 오간다. */
+export function groupsOf(view: PanelView): readonly SearchGroup[] {
+  switch (view.kind) {
+    case 'home':
+      return [view.recent, view.menu, view.businesses].filter((group) => group !== null);
+    case 'results':
+      return view.groups;
+    case 'none':
+      return [view.actions, view.recent].filter((group) => group !== null);
+  }
+}
+
+/**
+ * 찾을 글이다. 한글을 치는 도중의 끝 낱자(`김ㅎ`의 `ㅎ`)는 뺀다 — 그대로 찾으면 다음 글자를 칠 때마다 `검색 결과가 없어요`가 잠깐 보인다.
+ */
+export function searchTerm(typed: string): string {
+  return typed.replace(/[ㄱ-ㅎㅏ-ㅣ]+$/u, '');
+}
+
+/** 첫 줄을 미리 고를지다. 미리 고른 줄은 Enter 한 번에 열리므로 친 글로 찾은 줄이나 다시 찾기가 있을 때만 고른다. */
+export function picksFirst(view: PanelView): boolean {
+  return (
+    view.kind === 'results' ||
+    (view.kind === 'none' && view.actions?.items[0]?.refine !== undefined)
+  );
+}
+
+/** 결과가 나왔다는 말이다. `모두 보기`는 결과가 아니라 다른 화면으로 가는 줄이라 세지 않는다. */
+function shownCount(groups: readonly SearchGroup[]): string | null {
+  const count = groups
+    .flatMap((group) => group.items)
+    .filter((item) => item.kind !== 'more').length;
+  return count === 0 ? null : `검색 결과 ${count}개가 보여요.`;
+}
+
+/** 화면 낭독기에 읽어 주는 상태 한 줄이다. */
+export function statusOf(view: PanelView): string | null {
+  switch (view.kind) {
+    case 'home':
+      return null;
+    case 'results':
+      // 한 글자 안내도 함께 읽는다. 맞는 화면이 없으면 결과가 없는 까닭이 이 안내뿐이다.
+      return (
+        view.status ??
+        ([shownCount(view.groups), view.tip].filter((line) => line !== null).join(' ') || null)
+      );
+    case 'none':
+      return view.title;
+  }
 }

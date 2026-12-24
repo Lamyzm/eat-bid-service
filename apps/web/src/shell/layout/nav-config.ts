@@ -111,20 +111,38 @@ export const analysisTabs: readonly NavItem[] = [
   { title: '전국', url: '/analysis/national' }
 ];
 
+/** 위 메뉴에는 두지 않고 머리 찾기의 `화면 바로 가기`에만 두는 화면이다. 한 줄 더하면 위 메뉴 묶음 뒤, 내 계정 앞에 나온다. */
+const searchOnlyMenu: readonly NavItem[] = [];
+
+/** 화면 안 탭이 있거나 그 줄의 이름을 따로 짓는 메뉴다. 여기 없는 메뉴는 메뉴 이름 한 줄로 묶음에 든다. */
+const screenTabs = new Map<Route, readonly NavItem[]>([
+  ['/results', resultsTabs],
+  ['/review', [{ title: '사업장별 성적', url: '/review' }]],
+  ['/analysis/today', analysisTabs]
+]);
+
+/** 위 메뉴, 머리 찾기에만 두는 화면, 내 계정 차례로 묶음을 만든다. */
+export function groupMenus(
+  topMenu: readonly NavItem[],
+  searchOnly: readonly NavItem[]
+): readonly NavGroup[] {
+  return [
+    ...[...topMenu, ...searchOnly].map((menu) => ({
+      label: menu.title,
+      items: screenTabs.get(menu.url) ?? [menu]
+    })),
+    { label: '내 계정', items: accountTabs }
+  ];
+}
+
 /**
- * 메뉴 묶음이다(#997 안 1+2, 사장님 12-16). 묶음 이름은 위 메뉴 넷과 내 계정이고, 묶음 안 줄은 그 화면 안 탭이다. 탭이 하나뿐인 화면(넣을
- * 공고·성적)은 화면 안 탭 줄을 그리지 않고 이 묶음에만 그 화면 이름 한 줄을 둔다. 머리 찾기 판이 빈 칸·한 글자에서 이 묶음을 그린다.
+ * 메뉴 묶음이다(#997 안 1+2, 사장님 12-16). 묶음은 `mainMenu`와 `searchOnlyMenu`에서 만들어, 둘 가운데 한 곳에 한 줄 더하면 머리 찾기 판에도
+ * 나온다(#1326). 묶음 안 줄은 그 화면 안 탭이다. 탭이 하나뿐인 화면(넣을 공고·성적)은 화면 안 탭 줄을 그리지 않고 이 묶음에만 그 화면 이름 한 줄을 둔다. 머리 찾기 판이 빈 칸·한 글자에서 이 묶음을 그린다.
  *
- * 주소가 아직 없는 탭(`upcomingTabs`)은 넣지 않는다 — 없는 화면으로 가는 줄을 만들지 않는다. 그 화면을 만드는 변경이 주소와 함께 이 묶음에
- * 한 줄 더한다.
+ * 주소가 아직 없는 탭(`upcomingTabs`)은 넣지 않는다 — 없는 화면으로 가는 줄을 만들지 않는다. 그 화면을 만드는 변경이 주소와 함께
+ * 위 목록에 한 줄 더한다.
  */
-export const menuGroups: readonly NavGroup[] = [
-  { label: '결과', items: resultsTabs },
-  { label: '넣을 공고', items: [{ title: '넣을 공고', url: '/work' }] },
-  { label: '성적', items: [{ title: '사업장별 성적', url: '/review' }] },
-  { label: '심화 분석', items: analysisTabs },
-  { label: '내 계정', items: accountTabs }
-];
+export const menuGroups: readonly NavGroup[] = groupMenus(mainMenu, searchOnlyMenu);
 
 /**
  * 메뉴가 늘 때 들어올 탭이다(#997). 주소가 없어 어디에도 그리지 않는다 — 화면을 만드는 issue가 주소를 얻으면 위 묶음으로 옮긴다. 묶음 이름은
