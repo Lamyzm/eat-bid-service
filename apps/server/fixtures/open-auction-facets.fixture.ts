@@ -198,11 +198,12 @@ const itemReadingSeed = `
    where snapshot.open_auction_snapshot_id = item.open_auction_snapshot_id
      and snapshot.build_id = ${BUILD_ID} and snapshot.auction_attempt_id = 8005;
   insert into mart.open_auction_snapshot_item_reading
-    (open_auction_snapshot_id, item_code_value_id, source, certainty, word, words_version)
-  select snapshot.open_auction_snapshot_id, reading.item, 'title', reading.certainty, '축산물', 'item-words-1'
+    (open_auction_snapshot_id, item_code_value_id, source, certainty, word)
+  select snapshot.open_auction_snapshot_id, reading.item, 'title', reading.certainty, '축산물'
     from mart.open_auction_snapshot snapshot
     cross join (values (${itemId("가금류")}, 'possible'), (${itemId("육류")}, 'named')) as reading (item, certainty)
    where snapshot.build_id = ${BUILD_ID} and snapshot.auction_attempt_id = 8004;
+  insert into mart.build_item_words (build_id, words_version) values (${BUILD_ID}, 'item-words-1');
 `;
 
 export const itemReadingFacetsDatabase = disposableDatabase({

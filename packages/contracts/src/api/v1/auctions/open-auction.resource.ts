@@ -145,10 +145,9 @@ export const openAuctionRowSchema = z.strictObject({
    */
   opensAt: instantTextSchema.nullable().optional(),
   /**
-   * 공고 글에서 읽어 낸 품목이다(`include=item-reading`에만, ADR 0138). eaT가 준 품목은 위 `itemLabel`이고 여기 값으로 채우지 않는다. eaT 품목 칸이 이미
-   * 다 말했거나 글이 품목을 말하지 않은 공고는 null이다.
+   * 공고 글에서 읽어 낸 품목이다(`include=item-reading`에만, ADR 0138). eaT가 준 품목은 위 `itemLabel`이고 여기 값으로 채우지 않는다.
    */
-  itemReading: itemReadingSchema.nullable().optional(),
+  itemReading: itemReadingSchema.optional(),
 }).meta({ id: "OpenAuction", description: "One open auction observed in mart.open_auction_snapshot with the round summary for its (organization, floor rate) cohort." });
 
 export type OpenAuction = z.infer<typeof openAuctionRowSchema>;

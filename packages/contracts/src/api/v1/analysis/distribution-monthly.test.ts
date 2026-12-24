@@ -60,6 +60,19 @@ describe("분석 분포·달마다 값의 조건 계약", () => {
     expect(실패한자리(distribution, { ...기본질의, include: "summary", rateBasis: "base", below: "88.100" })).toContain("below");
     expect(실패한자리(distribution, { ...기본질의, include: "summary", below: "88.1000" })).toContain("below");
     expect(distribution.safeParse({ ...기본질의, include: "summary" }).success).toBe(true);
+    // 읽어 낸 품목만 켠 요청은 요약을 켠 것이 아니다.
+    expect(실패한자리(distribution, { ...기본질의, include: "item-reading", below: "88.100" })).toContain("below");
+  });
+
+  test("읽어 낸 품목은 모든 분석 조회가 include=item-reading으로 받고, 분포는 요약과 함께 받는다(ADR 0138)", () => {
+    for (const operation of Object.values(analysisV1Operations)) {
+      const extra = operation.operationId === "findAnalysisHistory" ? { population: "target" } : {};
+      expect(operation.querySchema.parse({ ...기본질의, ...extra, include: "item-reading" })).toMatchObject({ include: ["item-reading"] });
+      expect(operation.querySchema.safeParse({ ...기본질의, ...extra, include: "roster" }).success).toBe(false);
+    }
+    expect(distribution.parse({ ...기본질의, include: ["summary", "item-reading"], below: "88.100" }))
+      .toMatchObject({ include: ["summary", "item-reading"] });
+    expect(monthly.safeParse({ ...기본질의, include: "summary" }).success).toBe(false);
   });
 
   test("공개 registry가 달마다 값을 한 번만 갖고 분석 resource 아래에 둔다", () => {

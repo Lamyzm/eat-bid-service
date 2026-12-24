@@ -14,7 +14,7 @@ import {
   instantText,
   martBuildLineageWire,
 } from "../../../../platform/http/wire";
-import { itemReadingWire } from "../../shared/item-reading/presentation/http/item-reading-wire";
+import { itemReadBuildLineageWire, itemReadingWire } from "../../shared/item-reading/presentation/http/item-reading-wire";
 import type { OpenAuctionListResult } from "../../application/list-open-auctions";
 import type { OpenAuctionOrgSummaryRecord, OpenAuctionRecord } from "../../application/open-auction-reader";
 
@@ -109,9 +109,8 @@ export function toOpenAuctionListResponse(result: OpenAuctionListResult): OpenAu
       ...(query.closesHourKst === undefined || query.closesHourKst === null ? {} : { closesHour: query.closesHourKst }),
       ...(query.excludeUnknownEligibility === true ? { eligibilityUnknown: "exclude" as const } : {}),
       ...(query.searchWords === true ? { qMatch: "words" as const } : {}),
-      ...(query.matchItemReadings === true ? { itemReading: "include" as const } : {}),
       ...(page.itemUnobservedCount === undefined ? {} : { itemUnobservedCount: page.itemUnobservedCount }),
-      openAuctionSnapshotBuild: martBuildLineageWire(page.snapshotLineage),
+      openAuctionSnapshotBuild: itemReadBuildLineageWire(page.snapshotLineage),
       orgRoundSummaryBuild: martBuildLineageWire(page.orgSummaryLineage),
     },
   };

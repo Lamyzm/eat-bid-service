@@ -130,10 +130,13 @@ select snapshot.open_auction_snapshot_id, atom.code_value_id
     on scheme.code_scheme_id = atom.code_scheme_id and scheme.namespace = 'eatbid:auction-item'
  where snapshot.build_id in (995001, 995002);
 
--- 품목 칸이 빈 공고 가운데 제목이 `축산물`을 말하는 것은 낱말 표가 읽어 낸 품목을 갖는다. eaT 품목과 다른 표다(ADR 0138).
+-- 품목 칸이 빈 공고 가운데 제목이 `축산물`을 말하는 것은 낱말 표가 읽어 낸 품목을 갖는다. eaT 품목과 다른 표다(ADR 0138). 어느 표로 읽었는지는
+-- build가 말한다. 회차 요약 build(995003)에는 그 줄을 두지 않아, 글을 아직 읽지 않은 build의 화면도 개발에서 본다.
+insert into mart.build_item_words (build_id, words_version)
+values (995001, 'item-words-1'), (995002, 'item-words-1');
 insert into mart.open_auction_snapshot_item_reading
-  (open_auction_snapshot_id, item_code_value_id, source, certainty, word, words_version)
-select snapshot.open_auction_snapshot_id, atom.code_value_id, 'title', reading.certainty, '축산물', 'item-words-1'
+  (open_auction_snapshot_id, item_code_value_id, source, certainty, word)
+select snapshot.open_auction_snapshot_id, atom.code_value_id, 'title', reading.certainty, '축산물'
   from mart.open_auction_snapshot snapshot
   cross join (values ('육류', 'named'), ('가금류', 'possible')) as reading(item, certainty)
   join core.code_value atom on atom.code = reading.item

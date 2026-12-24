@@ -1,6 +1,6 @@
 /** @module 책임: 분석 달마다 값 application 결과를 값 축별 공개 V1 응답(달 줄·집단 요약·기준 build)으로 직렬화하는 순수 presenter다. */
 import type { AnalysisMonthlyV1Response } from "@eatbid/contracts";
-import { martBuildLineageWire } from "../../../../../platform/http/wire";
+import { itemReadBuildLineageWire } from "../../../shared/item-reading/presentation/http/item-reading-wire";
 import { axisRateWire, baseAmountRangeWire } from "./analysis-axis-wire";
 import type { AnalysisMonthStatsRecord } from "../../application/analysis-monthly-reader";
 import type { AnalysisMonthlyResult } from "../../application/find-analysis-monthly";
@@ -29,7 +29,7 @@ export function toAnalysisMonthlyResponse(result: AnalysisMonthlyResult): Analys
   const meta = {
     targetTotal: result.targetTotal,
     comparisonTotal: result.comparisonTotal,
-    build: martBuildLineageWire(result.lineage),
+    build: itemReadBuildLineageWire(result.lineage),
     ...(baseAmountRange === undefined ? {} : { baseAmountRange }),
   };
   // 두 갈래의 값 wire는 모양이 같고 atom(자릿수)만 다르다. 값의 축은 use case가 요청의 `rateBasis` 하나로 맞췄다.

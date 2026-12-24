@@ -8,7 +8,7 @@ import { AUCTION_ITEM_ATOMS, CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
 import { textArrayLiteral } from "../../../../../../platform/database/sql-values";
-import type { ItemReadingRecord } from "../../application/item-reading-record";
+import type { ItemReadingItemRecord, ItemReadingRecord } from "../../application/item-reading-record";
 
 /**
  * 열린 공고 스냅샷 줄의 품목이다(`open_auction_snapshot_id`, `item_code_value_id`). 켜지 않으면 eaT 품목 다리표 그대로라 옛 요청의 SQL이 바뀌지 않는다.
@@ -92,23 +92,38 @@ export function roundHasNoItem(withReadings: boolean | undefined, round: SQL): S
 }
 
 /**
- * 읽기 줄들을 JSON 하나로 접는 식이다. `from`에 `reading`(읽기 줄)과 `item`(품목 코드값)이 있어야 한다. 한 공고의 품목은 한 칸, 한 표 버전에서만
- * 오므로(빌더 규칙) `min`은 고르는 것이지 섞는 것이 아니다. 품목 순서는 어휘가 정하므로 여기서 정렬하지 않는다.
+ * 읽기 줄들을 JSON 하나로 접는 식이다. `from`에 `reading`(읽기 줄)과 `item`(품목 코드값)이 있어야 한다. 한 공고의 품목은 한 칸에서만 오므로(빌더 규칙)
+ * `min`은 고르는 것이지 섞는 것이 아니다. 품목 순서는 어휘가 정하므로 여기서 정렬하지 않는다.
  */
-export function itemReadingJson(): SQL {
+export function readItemsJson(): SQL {
   return sql`json_build_object(
     'source', min(reading.source),
-    'wordsVersion', min(reading.words_version),
     'items', json_agg(json_build_object('item', item.code, 'certainty', reading.certainty, 'word', reading.word)))`;
 }
 
+/**
+ * 한 build가 글을 읽은 낱말 표의 버전이다. 줄이 없으면 null이고, 그 build는 글을 읽지 않았다. 읽어 낸 품목이 0건인 공고와 아직 읽지 않은 공고는 읽기 표만
+ * 봐서는 똑같이 비어 있어, 두 상태를 나누는 근거가 이 표 하나다(ADR 0138 결정 11).
+ */
+export function buildItemWordsVersion(buildId: SQL): SQL {
+  return sql`(select words.words_version from mart.build_item_words words where words.build_id = ${buildId})`;
+}
+
+/** 읽은 표와 읽은 품목을 한 값으로 묶는다. `itemReadingRecord`가 이 값에서 세 상태를 정한다. */
+export function itemReadingJson(buildId: SQL, readItems: SQL): SQL {
+  return sql`json_build_object('wordsVersion', ${buildItemWordsVersion(buildId)}, 'read', ${readItems})`;
+}
+
 /** 줄에 붙일 칸과 조인이다. 묻지 않은 요청은 조인하지 않고 null을 싣는다(`opensAtJoin`과 같은 규칙). */
-function itemReadingJoin(table: SQL, matched: SQL, wanted: boolean): { readonly column: SQL; readonly join: SQL } {
+function itemReadingJoin(
+  { table, matched, buildId }: { readonly table: SQL; readonly matched: SQL; readonly buildId: SQL },
+  wanted: boolean,
+): { readonly column: SQL; readonly join: SQL } {
   if (!wanted) return { column: sql`null::json`, join: sql`` };
   return {
-    column: sql`item_reading.value`,
+    column: itemReadingJson(buildId, sql`item_reading.value`),
     join: sql`left join lateral (
-      select ${itemReadingJson()} as value
+      select ${readItemsJson()} as value
         from ${table} reading
         join core.code_value item on item.code_value_id = reading.item_code_value_id
        where ${matched}
@@ -117,31 +132,45 @@ function itemReadingJoin(table: SQL, matched: SQL, wanted: boolean): { readonly 
   };
 }
 
-/** 열린 공고 한 줄의 읽기다. `snapshotId`는 그 줄의 `open_auction_snapshot_id` 열이다. */
-export function snapshotItemReadingJoin(snapshotId: SQL, wanted: boolean): { readonly column: SQL; readonly join: SQL } {
-  return itemReadingJoin(sql`mart.open_auction_snapshot_item_reading`, sql`reading.open_auction_snapshot_id = ${snapshotId}`, wanted);
+/** 열린 공고 한 줄의 읽기다. `snapshotId`는 그 줄의 `open_auction_snapshot_id` 열이고 `buildId`는 그 줄이 든 build다. */
+export function snapshotItemReadingJoin(snapshotId: SQL, buildId: SQL, wanted: boolean): { readonly column: SQL; readonly join: SQL } {
+  return itemReadingJoin({
+    table: sql`mart.open_auction_snapshot_item_reading`,
+    matched: sql`reading.open_auction_snapshot_id = ${snapshotId}`,
+    buildId,
+  }, wanted);
 }
 
 /** 회차 한 줄의 읽기다. `row`는 `build_id`와 `auction_attempt_id`를 가진 CTE 이름이다. */
 export function roundItemReadingJoin(row: SQL, wanted: boolean): { readonly column: SQL; readonly join: SQL } {
-  return itemReadingJoin(
-    sql`mart.org_round_summary_item_reading`,
-    sql`reading.build_id = ${row}.build_id and reading.auction_attempt_id = ${row}.auction_attempt_id`,
-    wanted,
-  );
+  return itemReadingJoin({
+    table: sql`mart.org_round_summary_item_reading`,
+    matched: sql`reading.build_id = ${row}.build_id and reading.auction_attempt_id = ${row}.auction_attempt_id`,
+    buildId: sql`${row}.build_id`,
+  }, wanted);
 }
 
 /** `itemReadingJson`이 만든 값이다. 출처·확실성의 허용값은 표의 check가 강제한다. */
 export type ItemReadingJson = Readonly<{
-  source: ItemReadingRecord["source"];
-  wordsVersion: string;
-  items: readonly Readonly<{ item: string; certainty: ItemReadingRecord["items"][number]["certainty"]; word: string }>[];
+  wordsVersion: string | null;
+  read:
+    | Readonly<{
+      source: Extract<ItemReadingRecord, { readonly state: "read" }>["source"];
+      items: readonly Readonly<{ item: string; certainty: ItemReadingItemRecord["certainty"]; word: string }>[];
+    }>
+    | null;
 }>;
 
-/** 품목을 어휘 순서로 세운다. 어휘 밖 코드는 원자인 척 내보내지 않고 빼며, 남는 품목이 없으면 읽기가 없는 것이다. */
-export function itemReadingRecord(value: ItemReadingJson | null): ItemReadingRecord | null {
-  if (value === null) return null;
-  const items = AUCTION_ITEM_ATOMS.flatMap((atom) =>
-    value.items.filter((entry) => entry.item === atom).map((entry) => ({ item: atom, certainty: entry.certainty, word: entry.word })));
-  return items.length === 0 ? null : { source: value.source, wordsVersion: value.wordsVersion, items };
+/**
+ * 세 상태를 정하고 품목을 어휘 순서로 세운다. 값이 아예 없으면 그 공고가 어느 build에도 없는 것이라 `not-read`다. 어휘 밖 코드는 원자인 척 내보내지 않고
+ * 빼며, 남는 품목이 없으면 `none`이다.
+ */
+export function itemReadingRecord(value: ItemReadingJson | null): ItemReadingRecord {
+  if (value === null || value.wordsVersion === null) return { state: "not-read" };
+  const { wordsVersion, read } = value;
+  const items = read === null ? [] : AUCTION_ITEM_ATOMS.flatMap((atom) =>
+    read.items.filter((entry) => entry.item === atom).map((entry) => ({ item: atom, certainty: entry.certainty, word: entry.word })));
+  return read === null || items.length === 0
+    ? { state: "none", wordsVersion }
+    : { state: "read", source: read.source, wordsVersion, items };
 }

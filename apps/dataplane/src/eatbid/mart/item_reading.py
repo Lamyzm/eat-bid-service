@@ -1,4 +1,4 @@
-"""모듈 책임: 품목 칸이 비었거나 옛 낱말인 공고의 글을 읽어 build의 `…_item_reading` 표에 넣고 모르는 낱말을 센다.
+"""모듈 책임: 품목 칸이 비었거나 옛 낱말인 공고의 글을 읽어 build의 `…_item_reading` 표에 넣고, 읽은 낱말 표와 모르는 낱말을 남긴다.
 
 eaT 품목 다리표(`item_bridge`)를 먼저 채운 뒤에 부른다. 여기서 읽은 품목은 다리표에 넣지 않는다 — 자리 배정과 K2가
 짐작한 품목을 eaT 품목으로 읽게 된다(ADR 0138 결정 1).
@@ -46,9 +46,9 @@ select snapshot.open_auction_snapshot_id, snapshot.item_label, revision.title
 """,
     insert_sql="""
 insert into mart.open_auction_snapshot_item_reading (
-  open_auction_snapshot_id, item_code_value_id, source, certainty, word, words_version
+  open_auction_snapshot_id, item_code_value_id, source, certainty, word
 )
-select reading.key, value.code_value_id, reading.source, reading.certainty, reading.word, %(words_version)s
+select reading.key, value.code_value_id, reading.source, reading.certainty, reading.word
   from unnest(%(keys)s::bigint[], %(codes)s::text[], %(sources)s::text[], %(certainties)s::text[], %(words)s::text[])
        as reading(key, code, source, certainty, word)
   join core.code_value as value on value.code = reading.code
@@ -72,9 +72,9 @@ select summary.auction_attempt_id, summary.item_label, revision.title
 """,
     insert_sql="""
 insert into mart.org_round_summary_item_reading (
-  build_id, auction_attempt_id, item_code_value_id, source, certainty, word, words_version
+  build_id, auction_attempt_id, item_code_value_id, source, certainty, word
 )
-select %(build_id)s, reading.key, value.code_value_id, reading.source, reading.certainty, reading.word, %(words_version)s
+select %(build_id)s, reading.key, value.code_value_id, reading.source, reading.certainty, reading.word
   from unnest(%(keys)s::bigint[], %(codes)s::text[], %(sources)s::text[], %(certainties)s::text[], %(words)s::text[])
        as reading(key, code, source, certainty, word)
   join core.code_value as value on value.code = reading.code
@@ -84,6 +84,10 @@ on conflict do nothing
 """,
 )
 
+_INSERT_BUILD_WORDS_SQL: Final = """
+insert into mart.build_item_words (build_id, words_version) values (%s, %s)
+"""
+
 
 def fill_item_readings(
     cursor: Any, *, build_id: int, target: ReadingTarget, relabel: Collection[int]
@@ -92,6 +96,9 @@ def fill_item_readings(
 
     같은 build에 다시 돌리면 같은 줄이 나오므로 재개한 빌드가 결과를 바꾸지 않는다. 시드에 없는 품목은 줄이 생기지
     않으며 다리표와 같은 규칙이다.
+
+    읽어 낸 품목이 하나도 없어도 읽은 낱말 표는 남긴다. 그 줄이 없으면 화면이 "글이 품목을 말하지 않았다"와 "아직 읽지
+    않았다"를 나누지 못한다(ADR 0138 결정 11).
     """
     gap: Counter[str] = Counter()
     for batch in _batches(cursor, build_id=build_id, target=target, relabel=relabel):
@@ -104,6 +111,7 @@ def fill_item_readings(
         if readings:
             cursor.execute(target.insert_sql, _columns(readings, build_id=build_id))
     record_vocabulary_gap(cursor, build_id=build_id, namespace=ITEM_WORDS_GAP_NAMESPACE, gap=gap)
+    cursor.execute(_INSERT_BUILD_WORDS_SQL, (build_id, ITEM_WORDS_VERSION))
 
 
 def _batches(
@@ -130,7 +138,6 @@ def _columns(
     return {
         "build_id": build_id,
         "namespace": AUCTION_ITEM_SCHEME,
-        "words_version": ITEM_WORDS_VERSION,
         "keys": [key for key, _, _ in readings],
         "sources": [source for _, source, _ in readings],
         "codes": [item.atom for _, _, item in readings],

@@ -70,7 +70,6 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       eligibilityUnknown: "exclude",
       items: ["육류"],
       itemUnknown: "include",
-      itemReading: "include",
       include: ["opens-at", "item-reading"],
     },
   }),
@@ -80,8 +79,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       state: "open",
       calendarFrom: context.today,
       calendarTo: context.today,
-      itemReading: "include",
-      include: ["facets"],
+      include: ["facets", "item-reading"],
       facetAreas: [id(context.samples.eligibilityAreaCodeValueId)],
     },
   }),
@@ -105,12 +103,12 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 조건 막대의 판 셋이다(#1011). 지역 판은 시도를 펼친 꼴(시군구까지 센다)로 잰다.
   findAnalysisRegionOptions: (context) => ({ query: { ...analysisQuery(context), sido: id(context.samples.sidoCodeValueId) } }),
   // 읽어 낸 품목까지 세는 꼴이 더 무겁다(ADR 0138).
-  findAnalysisItemOptions: (context) => ({ query: { ...analysisQuery(context), itemReading: "include" } }),
+  findAnalysisItemOptions: (context) => ({ query: { ...analysisQuery(context), include: ["item-reading"] } }),
   findAnalysisOrganizationOptions: (context) => ({ query: analysisQuery(context) }),
-  findAnalysisHistory: (context) => ({ query: { ...analysisQuery(context), population: "comparison", itemReading: "include" } }),
-  // 공고 상세 첫 화면의 꼴이다 — 기초금액 대비 축과 요약(가운데 값·기준보다 낮은 수)(#1245).
+  findAnalysisHistory: (context) => ({ query: { ...analysisQuery(context), population: "comparison", include: ["item-reading"] } }),
+  // 공고 상세 첫 화면의 꼴이다 — 기초금액 대비 축과 요약(가운데 값·기준보다 낮은 수)(#1245). 읽어 낸 품목까지 보는 꼴이 더 무겁다(ADR 0138).
   findAnalysisDistribution: (context) => ({
-    query: { ...analysisQuery(context), rateBasis: "base", include: "summary", below: "88.0000" },
+    query: { ...analysisQuery(context), rateBasis: "base", include: ["summary", "item-reading"], below: "88.0000" },
   }),
   findAnalysisMonthly: (context) => ({ query: { ...analysisQuery(context), rateBasis: "base" } }),
   findFloorLineRegions: (context) => ({ query: floorQuery(context) }),

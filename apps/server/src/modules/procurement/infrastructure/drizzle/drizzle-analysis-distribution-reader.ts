@@ -76,7 +76,7 @@ export class DrizzleAnalysisDistributionReader implements AnalysisDistributionRe
   constructor(private readonly database: AuctionReadDatabase) {}
 
   async readDistribution(query: AnalysisDistributionQuery): Promise<AnalysisDistributionReading> {
-    const lineage = await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY);
+    const lineage = await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY, query.itemFilter.withReadings);
     // 자료가 없으면 셀 것도 없다. 빈 집계를 "관측 0건"으로 만들지 않도록 use case가 lineage null을 보고 칸·요약을 비운다.
     if (lineage === null) return { lineage, target: new Map(), comparison: new Map(), targetSummary: null, comparisonSummary: null };
     const build = sql`${lineage.buildId}::bigint`;

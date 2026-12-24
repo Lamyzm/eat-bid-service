@@ -132,12 +132,17 @@ describe("공고 조회 presenter", () => {
 
   test("읽어 낸 품목은 물었을 때만 싣고, 재공고와 따로 묻는다(ADR 0138)", () => {
     const itemReading = {
+      state: "read",
       source: "title",
       wordsVersion: "item-words-1",
       items: [{ item: "농산물", certainty: "named", word: "농산물" }],
     } as const;
     expect(toAuctionResponse(auction)).not.toHaveProperty("itemReading");
-    expect(toAuctionResponse(auction, { itemReading: null }).itemReading).toBeNull();
+    for (const empty of [{ state: "none", wordsVersion: "item-words-1" }, { state: "not-read" }] as const) {
+      const answered = toAuctionResponse(auction, { itemReading: empty });
+      expect(answered.itemReading).toEqual(empty);
+      expect(auctionV1ResponseSchema.safeParse(answered).success).toBe(true);
+    }
     const response = toAuctionResponse(auction, { itemReading });
     expect(response.itemReading).toEqual({ ...itemReading, items: [...itemReading.items] });
     expect(response).not.toHaveProperty("rebid");

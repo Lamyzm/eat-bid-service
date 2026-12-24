@@ -59,13 +59,6 @@ describe("공통 분석 필터 계약", () => {
     expect(analysisFilterValueSchema.safeParse({ ...analysisFilterFixture, itemFilter: { kind: "atoms", atoms: [], unknown: false } }).success).toBe(false);
   });
 
-  test("읽어 낸 품목으로도 거르기는 보낸 요청에만 되돌리고, 끄는 값은 받지 않는다(ADR 0138)", () => {
-    expect(analysisFilterValueSchema.safeParse(analysisFilterFixture).success).toBe(true);
-    expect(analysisFilterValueSchema.safeParse({ ...analysisFilterFixture, itemReading: "include" }).success).toBe(true);
-    // 보내지 않은 것이 곧 끈 것이다. 끄는 값을 따로 두면 같은 상태가 두 가지 응답으로 온다.
-    expect(analysisFilterValueSchema.safeParse({ ...analysisFilterFixture, itemReading: "exclude" }).success).toBe(false);
-  });
-
   test("비활성 지역·지원 밖 하한율과 방식은 거부한다", () => {
     const options = analysisFilterOptionsSchema.parse(analysisOptionsFixture);
     const filter = parseAnalysisFilterValue({ ...analysisFilterFixture, itemFilter: { kind: "atoms", atoms: ["육류"], unknown: false } });

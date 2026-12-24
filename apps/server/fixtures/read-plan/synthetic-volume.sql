@@ -247,6 +247,10 @@ select 9001, r.auction_attempt_id, r.auction_revision_id, o.organization_id, r.s
  -- 운영 요약 표는 시군구 순으로 채워져 그 열의 물리 상관이 1에 가깝다.
  order by sigungu.code_value_id, r.opened_at;
 
+-- 회차 요약과 열린 공고 build는 글을 읽은 build다(ADR 0138 결정 11).
+insert into mart.build_item_words (build_id, words_version)
+select build_id, 'item-words-1' from mart.build where mart_name in ('org_round_summary', 'open_auction_snapshot');
+
 insert into mart.org_round_summary_item (build_id, auction_attempt_id, item_code_value_id)
 select distinct 9001, r.auction_attempt_id, item.code_value_id
   from core.auction_revision r
@@ -254,8 +258,8 @@ select distinct 9001, r.auction_attempt_id, item.code_value_id
   join core.auction_revision_code_value item on item.auction_revision_id = r.auction_revision_id and item.role = 'item';
 
 -- 품목 칸이 빈 회차에서 읽어 낸 품목이다(ADR 0138). 한두 개씩 읽는다(실측 평균 1.35개).
-insert into mart.org_round_summary_item_reading (build_id, auction_attempt_id, item_code_value_id, source, certainty, word, words_version)
-select summary.build_id, summary.auction_attempt_id, 1401 + ((summary.auction_attempt_id + atom) % 8)::int, 'title', 'named', '합성 낱말', 'item-words-1'
+insert into mart.org_round_summary_item_reading (build_id, auction_attempt_id, item_code_value_id, source, certainty, word)
+select summary.build_id, summary.auction_attempt_id, 1401 + ((summary.auction_attempt_id + atom) % 8)::int, 'title', 'named', '합성 낱말'
   from mart.org_round_summary summary
   cross join generate_series(0, 1) atom
  where (atom = 0 or summary.auction_attempt_id % 3 = 0)
@@ -299,8 +303,8 @@ select 9200 + snap, row_number() over (), r.auction_attempt_id, timestamptz '202
 insert into mart.open_auction_snapshot_item (open_auction_snapshot_id, item_code_value_id)
 select snapshot.open_auction_snapshot_id, 1401 + (snapshot.open_auction_snapshot_id % 8)::int from mart.open_auction_snapshot snapshot;
 -- 품목 글이 없는 줄에서 읽어 낸 품목이다(ADR 0138). 위 품목과 겹치지 않는 다음 코드를 쓴다.
-insert into mart.open_auction_snapshot_item_reading (open_auction_snapshot_id, item_code_value_id, source, certainty, word, words_version)
-select snapshot.open_auction_snapshot_id, 1401 + ((snapshot.open_auction_snapshot_id + 1) % 8)::int, 'title', 'named', '합성 낱말', 'item-words-1'
+insert into mart.open_auction_snapshot_item_reading (open_auction_snapshot_id, item_code_value_id, source, certainty, word)
+select snapshot.open_auction_snapshot_id, 1401 + ((snapshot.open_auction_snapshot_id + 1) % 8)::int, 'title', 'named', '합성 낱말'
   from mart.open_auction_snapshot snapshot where snapshot.item_label is null;
 
 insert into mart.build_coverage (build_id, region_code_value_id, month_kst, expected_count, observed_count, normalized_count, quarantined_count, coverage)

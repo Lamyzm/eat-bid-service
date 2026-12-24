@@ -9,7 +9,6 @@ import {
   closesHourSchema,
   eligibilityAreaFilterSchema,
   eligibilityUnknownFilterSchema,
-  itemReadingFilterSchema,
   itemsFilterSchema,
   itemUnknownFilterSchema,
   openAuctionFloorRateFilterSchema,
@@ -22,10 +21,10 @@ import {
 } from "./list-open-auctions.query";
 
 /**
- * 요약에 덧붙일 칸이다. `facets`는 칸마다 **그 칸의 거름만 빼고** 센 수다(넣을 공고 펼침판, #1246) — 칩·막대·단추를 누르면 목록이 그 수가
- * 된다. 한 값도 배열로 편다.
+ * 요약에 더할 것이다. `facets`는 칸마다 **그 칸의 거름만 빼고** 센 수다(넣을 공고 펼침판, #1246) — 칩·막대·단추를 누르면 목록이 그 수가 된다.
+ * `item-reading`은 목록의 같은 값과 같다. 목록이 읽어 낸 품목으로 거르면 요약과 칩 수도 같은 품목을 센다(ADR 0138). 한 값도 배열로 편다.
  */
-export const OPEN_AUCTION_SUMMARY_INCLUDES = ["facets"] as const;
+export const OPEN_AUCTION_SUMMARY_INCLUDES = ["facets", "item-reading"] as const;
 export const openAuctionSummaryIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(OPEN_AUCTION_SUMMARY_INCLUDES)).min(1).max(OPEN_AUCTION_SUMMARY_INCLUDES.length),
@@ -71,8 +70,6 @@ export const openAuctionSummaryQuerySchema = z.strictObject({
   // 목록이 받는 축이면 요약도 받는다. 빠지면 `품목 미상 포함`을 켰을 때 표의 행과 탭·달력·배지 수가
   // 서로 다른 집합을 말한다(2026-09-16 EAT-241에서 발견).
   itemUnknown: itemUnknownFilterSchema.optional(),
-  // 목록이 읽어 낸 품목으로 거르면 요약과 칩 수도 같은 품목을 센다(ADR 0138).
-  itemReading: itemReadingFilterSchema.optional(),
   // 검색도 목록이 받는 축이다. 요약이 안 받으면 검색 중에 탭·달력·배지가 검색 전 집합을 센다(EAT-247).
   q: searchTextSchema.optional(),
   baseAmountMin: canonicalMoneyAmountSchema.optional(),

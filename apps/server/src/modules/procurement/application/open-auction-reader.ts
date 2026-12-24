@@ -69,8 +69,8 @@ export interface OpenAuctionRecord {
   readonly orgSummary: OpenAuctionOrgSummaryRecord | null;
   /** 개찰 예정 시각이다. 물은 조회(`includeOpensAt`)에만 있고, 개정본이 그 칸을 관측하지 못했으면 null이다. */
   readonly opensAt?: Temporal.Instant | null;
-  /** 공고 글에서 읽어 낸 품목이다. 물은 조회(`includeItemReading`)에만 있고, 읽어 낸 것이 없으면 null이다. eaT 품목은 `itemLabel`이다(ADR 0138). */
-  readonly itemReading?: ItemReadingRecord | null;
+  /** 공고 글에서 읽어 낸 품목이다. 물은 조회(`withItemReadings`)에만 있고, 없는 까닭은 상태가 말한다. eaT 품목은 `itemLabel`이다(ADR 0138). */
+  readonly itemReading?: ItemReadingRecord;
 }
 
 /** 하한율 거름 값이다. 공개 계약 `openAuctionFloorRateFilterSchema`와 같다. */
@@ -84,7 +84,7 @@ export type AnnouncementChangeKindFilter = "rebid" | "amended";
  */
 export type OpenAuctionNarrowing = Pick<
   OpenAuctionQuery,
-  "floorRateFilter" | "changeKindFilter" | "closesHourKst" | "excludeUnknownEligibility" | "searchWords" | "matchItemReadings"
+  "floorRateFilter" | "changeKindFilter" | "closesHourKst" | "excludeUnknownEligibility" | "searchWords" | "withItemReadings"
 >;
 
 export interface OpenAuctionQuery {
@@ -147,11 +147,10 @@ export interface OpenAuctionQuery {
   /** 참이면 줄마다 개찰 예정 시각(`opensAt`)을 붙인다. */
   readonly includeOpensAt?: boolean;
   /**
-   * 참이면 품목 축이 공고 글에서 읽어 낸 품목도 본다(ADR 0138). 이때 품목 미관측은 eaT 품목도 읽어 낸 품목도 없는 행이다. 없으면 eaT 품목만 본다.
+   * 참이면 공고 글에서 읽어 낸 품목도 본다(ADR 0138). 줄마다 `itemReading`이 붙고, 품목 축과 품목별 건수가 읽어 낸 품목까지 세며, 품목 미관측은 eaT 품목도
+   * 읽어 낸 품목도 없는 행이 된다. 줄과 거름을 한 스위치로 켜는 까닭은 따로 켜면 줄에 보이는 품목으로 걸렀을 때 그 줄이 사라지기 때문이다.
    */
-  readonly matchItemReadings?: boolean;
-  /** 참이면 줄마다 읽어 낸 품목(`itemReading`)을 붙인다. 거름과 따로 켠다 — 거르지 않고 보이기만 하는 화면이 있다. */
-  readonly includeItemReading?: boolean;
+  readonly withItemReadings?: boolean;
 }
 
 /**
@@ -166,7 +165,7 @@ export interface OpenAuctionPage {
   /** 표본 안에서 고른 지역이 실제로 잡은 행 수와, 제한지역을 관측하지 못해 남긴 행 수다. 합이 표본 수다. */
   readonly eligibilityMatchedCount: number;
   readonly eligibilityUnobservedCount: number;
-  /** 품목 거름만 뺀 같은 조건에서 eaT 품목도 읽어 낸 품목도 없는 행 수다. `matchItemReadings`를 켠 조회만 센다(ADR 0138). */
+  /** 품목 거름만 뺀 같은 조건에서 eaT 품목도 읽어 낸 품목도 없는 행 수다. `withItemReadings`를 켠 조회만 센다(ADR 0138). */
   readonly itemUnobservedCount?: number;
   readonly snapshotLineage: MartBuildLineage | null;
   readonly orgSummaryLineage: MartBuildLineage | null;

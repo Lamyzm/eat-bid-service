@@ -30,7 +30,7 @@ function latestObservationResource(value: LatestObservationRecord): AuctionV1Res
 /** `include`로 물은 칸이다. undefined는 묻지 않은 것이고 null은 물었는데 없는 것이다. */
 interface AuctionExtras {
   readonly rebid?: AuctionRebidRecord | null | undefined;
-  readonly itemReading?: ItemReadingRecord | null | undefined;
+  readonly itemReading?: ItemReadingRecord | undefined;
 }
 
 /** 묻지 않은 칸은 key를 싣지 않는다 — 옛 web의 strict parse가 모르는 key에서 깨진다. 물었는데 없으면 null이다. */

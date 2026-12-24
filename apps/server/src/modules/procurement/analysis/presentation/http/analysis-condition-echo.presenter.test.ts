@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { analysisV1Operations } from "@eatbid/contracts";
-import { baseRelativeBidRate, bidRate, canonicalDecimal, krw } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 import type { AnalysisMonthlyResult } from "../../application/find-analysis-monthly";
 import type { FindAnalysisTimeSeriesInput } from "../../../application/find-analysis-time-series";
+import type { MartBuildLineage } from "../../../application/mart-build-lineage";
 import { kstDate } from "../../../domain/kst-day";
 import { kstMonth } from "../../../domain/kst-month";
 import { organizationId } from "../../../domain/organization-id";
@@ -34,7 +35,7 @@ describe("분석 응답의 조건 되돌림", () => {
     expect(timeSeries({ ...condition, baseAmountRange: range, overlayOrganizationIds: [] }).baseAmountRange).toEqual(wireRange);
   });
 
-  test("시간축은 읽어 낸 품목으로도 거른 요청에만 그 사실을 되돌리고, 거름 값 안에는 새 key를 섞지 않는다(ADR 0138)", () => {
+  test("시간축이 되돌리는 품목 거름에는 읽어 낸 품목을 물었다는 새 key를 섞지 않는다(ADR 0138)", () => {
     const timeSeries = (itemFilter: FindAnalysisTimeSeriesInput["itemFilter"]) => {
       const response = toAnalysisTimeSeriesResponse({
         state: "unavailable",
@@ -44,12 +45,9 @@ describe("분석 응답의 조건 되돌림", () => {
       expect(analysisV1Operations.findTimeSeries.successResponses[200].schema.safeParse(response).success).toBe(true);
       return response.meta.effectiveFilter;
     };
-    expect(timeSeries({ kind: "unknown" })).not.toHaveProperty("itemReading");
-    for (const kind of ["all", "unknown"] as const) {
-      expect(timeSeries({ kind, withReadings: true })).toMatchObject({ itemFilter: { kind }, itemReading: "include" });
-    }
-    expect(timeSeries({ kind: "atoms", atoms: ["육류"], unknown: false, withReadings: true }))
-      .toMatchObject({ itemFilter: { kind: "atoms", atoms: ["육류"], unknown: false }, itemReading: "include" });
+    for (const kind of ["all", "unknown"] as const) expect(timeSeries({ kind, withReadings: true })).toEqual(timeSeries({ kind }));
+    expect(timeSeries({ kind: "atoms", atoms: ["육류"], unknown: false, withReadings: true }).itemFilter)
+      .toEqual({ kind: "atoms", atoms: ["육류"], unknown: false });
   });
 
   test("달마다 값은 축의 atom으로 값을 내고 기초금액 범위는 보낸 요청에만 meta에 싣는다", () => {
@@ -76,5 +74,28 @@ describe("분석 응답의 조건 되돌림", () => {
     expect(analysisV1Operations.findMonthly.successResponses[200].schema.safeParse(response).success).toBe(true);
     const plain = toAnalysisMonthlyResponse({ ...result, input: { ...result.input, baseAmountRange: null } });
     expect(plain.meta).not.toHaveProperty("baseAmountRange");
+  });
+
+  // 건수만 주는 응답은 줄이 없어, 이 칸이 없으면 "품목 미상 0건"과 "아직 글을 읽지 않았다"를 화면이 나눌 수 없다.
+  test("건수만 주는 응답의 계보는 물은 요청에만 낱말 표 버전을 싣고, 글을 읽지 않은 build는 null이라고 말한다(ADR 0138)", () => {
+    const lineage: MartBuildLineage = {
+      buildId: 501n,
+      sourceReleaseId: "00000000-0000-0000-0000-000000000501",
+      calcVersion: "mart-r14",
+      computedAt: Temporal.Instant.from("2026-09-20T00:00:00Z"),
+      coverage: null,
+      regionScheme: null,
+    };
+    const buildOf = (built: MartBuildLineage | null) => {
+      const response = toAnalysisMonthlyResponse({
+        input: { ...condition, rateBasis: "base" }, lineage: built, months: [], targetTotal: 0, comparisonTotal: 0,
+      });
+      expect(analysisV1Operations.findMonthly.successResponses[200].schema.safeParse(response).success).toBe(true);
+      return response.meta.build;
+    };
+    expect(buildOf(lineage)).not.toHaveProperty("itemWordsVersion");
+    expect(buildOf(null)).not.toHaveProperty("itemWordsVersion");
+    expect(buildOf({ ...lineage, itemWordsVersion: null })).toMatchObject({ buildId: "501", itemWordsVersion: null });
+    expect(buildOf({ ...lineage, itemWordsVersion: "item-words-1" })).toMatchObject({ itemWordsVersion: "item-words-1" });
   });
 });

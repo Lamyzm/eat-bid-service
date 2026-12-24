@@ -124,8 +124,6 @@ function filterResource(input: FindAnalysisTimeSeriesInput): AnalysisFilterValue
     overlayOrganizationIds: input.overlayOrganizationIds.map((value) => bigintText(value)),
     // 요청이 기준 기초금액을 보냈을 때만 싣는다. 보내지 않은 요청의 응답은 옛 모양 그대로다(응답 key 호환).
     ...(input.baseAmountRange === null ? {} : { baseAmountRange: baseAmountRangeWire(input.baseAmountRange) }),
-    // 읽어 낸 품목으로도 거른 요청에만 되돌린다(ADR 0138).
-    ...(input.itemFilter.withReadings === true ? { itemReading: "include" as const } : {}),
   };
 }
 
@@ -148,6 +146,8 @@ function snapshotResource(snapshot: AnalysisSnapshotResult): AnalysisSnapshot {
         computedAt: instantText(snapshot.lineage.computedAt),
         coverage: snapshot.lineage.coverage ?? "unknown",
         regionScheme: snapshot.lineage.regionScheme,
+        // 읽어 낸 품목도 본 요청에만 있다. null이면 이 build는 공고 글을 읽지 않아 품목 거름이 eaT 품목만으로 걸렸다(ADR 0138 결정 11).
+        ...(snapshot.lineage.itemWordsVersion === undefined ? {} : { itemWordsVersion: snapshot.lineage.itemWordsVersion }),
       },
     }],
   };

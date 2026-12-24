@@ -39,7 +39,7 @@ type Narrowing = Partial<Pick<OpenAuctionQuery,
   | "excludeUnknownEligibility"
   | "itemAtoms"
   | "includeUnknownItem"
-  | "matchItemReadings"
+  | "withItemReadings"
   | "searchText"
   | "searchWords"
 >>;
@@ -206,6 +206,12 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
       expect(withOpening.auctions.find((auction) => auction.auctionAttemptId === 8005n)?.opensAt).toBeNull();
       const plain = pageOf(await lists.listOpen(listBase));
       expect(plain.auctions.every((auction) => auction.opensAt === undefined)).toBe(true);
+
+      // 이 표본의 build는 공고 글을 읽지 않았다. 배포한 뒤 새 build가 서기 전까지의 상태다(ADR 0138 결정 11).
+      const unread = pageOf(await lists.listOpen({ ...listBase, withItemReadings: true }));
+      expect(unread.auctions.length).toBeGreaterThan(0);
+      expect(unread.auctions.every((auction) => auction.itemReading?.state === "not-read")).toBe(true);
+      expect(unread.snapshotLineage?.itemWordsVersion).toBeNull();
     });
     await expectOwnedContainersCleanedUp();
   }, 240_000);
@@ -220,36 +226,40 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
 
       // 8004는 제목의 `축산물`에서 육류와 가금류를 읽었다. 가금류는 섞였을 수 있다는 뜻(`possible`)이지만 거르기에서는 남긴다(ADR 0138 결정 4).
       expect(await ids({ itemAtoms: ["가금류"] })).toEqual([8002n]);
-      expect(await ids({ itemAtoms: ["가금류"], matchItemReadings: true })).toEqual([8002n, 8004n]);
+      expect(await ids({ itemAtoms: ["가금류"], withItemReadings: true })).toEqual([8002n, 8004n]);
       // 품목 미상은 켠 요청에서 "eaT 품목도 읽어 낸 품목도 없는 공고"다.
       expect(await ids({ itemAtoms: ["농산물"], includeUnknownItem: true })).toEqual([8003n, 8004n, 8005n]);
-      expect(await ids({ itemAtoms: ["농산물"], includeUnknownItem: true, matchItemReadings: true })).toEqual([8003n, 8005n]);
+      expect(await ids({ itemAtoms: ["농산물"], includeUnknownItem: true, withItemReadings: true })).toEqual([8003n, 8005n]);
 
       // 품목으로 걸러 빠진 공고 가운데 품목을 모르는 것의 수를 목록이 함께 말한다. 품목 거름과 `미상 포함`은 이 수를 바꾸지 않고 다른 거름은 바꾼다.
       const unobserved = async (narrowing: Narrowing) => pageOf(await lists.listOpen({ ...listBase, ...narrowing })).itemUnobservedCount;
-      expect(await unobserved({ itemAtoms: ["농산물"], matchItemReadings: true })).toBe(1);
-      expect(await unobserved({ itemAtoms: ["농산물"], includeUnknownItem: true, matchItemReadings: true })).toBe(1);
-      expect(await unobserved({ matchItemReadings: true })).toBe(1);
-      expect(await unobserved({ itemAtoms: ["농산물"], matchItemReadings: true, searchText: "없는 글자" })).toBe(0);
+      expect(await unobserved({ itemAtoms: ["농산물"], withItemReadings: true })).toBe(1);
+      expect(await unobserved({ itemAtoms: ["농산물"], includeUnknownItem: true, withItemReadings: true })).toBe(1);
+      expect(await unobserved({ withItemReadings: true })).toBe(1);
+      expect(await unobserved({ itemAtoms: ["농산물"], withItemReadings: true, searchText: "없는 글자" })).toBe(0);
       expect(await unobserved({ itemAtoms: ["농산물"] })).toBeUndefined();
 
       const plain = await expectFacetsMatchList(lists, summaries, {}, [GIMHAE]);
-      const read = await expectFacetsMatchList(lists, summaries, { matchItemReadings: true }, [GIMHAE]);
+      const read = await expectFacetsMatchList(lists, summaries, { withItemReadings: true }, [GIMHAE]);
       const countOf = (facets: OpenAuctionFacetsRecord, item: string) => facets.items.find((entry) => entry.item === item)?.count;
       expect([countOf(plain, "육류"), countOf(plain, "가금류"), plain.itemUnobserved]).toEqual([3, 1, 2]);
       expect([countOf(read, "육류"), countOf(read, "가금류"), read.itemUnobserved]).toEqual([4, 2, 1]);
 
-      const withReading = pageOf(await lists.listOpen({ ...listBase, includeItemReading: true })).auctions;
-      const readingOf = (id: bigint) => withReading.find((auction) => auction.auctionAttemptId === id)?.itemReading;
+      const asked = pageOf(await lists.listOpen({ ...listBase, withItemReadings: true }));
+      const readingOf = (id: bigint) => asked.auctions.find((auction) => auction.auctionAttemptId === id)?.itemReading;
       // 품목은 넣은 순서가 아니라 어휘 순서로 온다.
       expect(readingOf(8004n)).toEqual({
+        state: "read",
         source: "title",
         wordsVersion: "item-words-1",
         items: [{ item: "육류", certainty: "named", word: "축산물" }, { item: "가금류", certainty: "possible", word: "축산물" }],
       });
-      expect(readingOf(8001n)).toBeNull();
-      expect(readingOf(8005n)).toBeNull();
-      expect(pageOf(await lists.listOpen(listBase)).auctions.every((auction) => auction.itemReading === undefined)).toBe(true);
+      expect(readingOf(8001n)).toEqual({ state: "none", wordsVersion: "item-words-1" });
+      expect(readingOf(8005n)).toEqual({ state: "none", wordsVersion: "item-words-1" });
+      expect(asked.snapshotLineage?.itemWordsVersion).toBe("item-words-1");
+      const untouched = pageOf(await lists.listOpen(listBase));
+      expect(untouched.auctions.every((auction) => auction.itemReading === undefined)).toBe(true);
+      expect(untouched.snapshotLineage).not.toHaveProperty("itemWordsVersion");
     });
     await itemReadingFacetsDatabase.expectOwnedContainersCleanedUp();
   }, 240_000);

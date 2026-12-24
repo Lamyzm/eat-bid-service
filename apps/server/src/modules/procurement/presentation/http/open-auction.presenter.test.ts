@@ -184,6 +184,7 @@ describe("열린 공고 목록 presenter", () => {
 
   test("읽어 낸 품목은 물은 요청의 줄과 meta에만 있고 eaT 품목 칸을 바꾸지 않는다(ADR 0138)", () => {
     const itemReading = {
+      state: "read",
       source: "title",
       wordsVersion: "item-words-1",
       items: [
@@ -193,17 +194,22 @@ describe("열린 공고 목록 presenter", () => {
     } as const;
     const read = { ...record, itemLabel: null };
     const response = toOpenAuctionListResponse({
-      query: { ...query, matchItemReadings: true, includeItemReading: true },
-      page: pageOf({ auctions: [{ ...read, itemReading }, { ...record, itemReading: null }], sampleCount: 2, itemUnobservedCount: 4, snapshotLineage: lineage }),
+      query: { ...query, withItemReadings: true },
+      page: pageOf({
+        auctions: [{ ...read, itemReading }, { ...record, itemReading: { state: "none", wordsVersion: "item-words-1" } }],
+        sampleCount: 2,
+        itemUnobservedCount: 4,
+        snapshotLineage: { ...lineage, itemWordsVersion: "item-words-1" },
+      }),
     });
     expect(openAuctionListV1ResponseSchema.parse(response)).toEqual(response);
-    expect(response.auctions[0]).toMatchObject({ itemLabel: null, itemReading: { source: "title", items: [{ item: "육류" }, { item: "가금류" }] } });
-    expect(response.auctions[1]!.itemReading).toBeNull();
-    expect(response.meta).toMatchObject({ itemReading: "include", itemUnobservedCount: 4 });
+    expect(response.auctions[0]).toMatchObject({ itemLabel: null, itemReading: { state: "read", source: "title", items: [{ item: "육류" }, { item: "가금류" }] } });
+    expect(response.auctions[1]!.itemReading).toEqual({ state: "none", wordsVersion: "item-words-1" });
+    expect(response.meta).toMatchObject({ itemUnobservedCount: 4, openAuctionSnapshotBuild: { itemWordsVersion: "item-words-1" } });
 
     const plain = toOpenAuctionListResponse({ query, page: pageOf({ auctions: [read], sampleCount: 1, snapshotLineage: lineage }) });
     expect(plain.auctions[0]).not.toHaveProperty("itemReading");
-    expect(plain.meta).not.toHaveProperty("itemReading");
+    expect(plain.meta.openAuctionSnapshotBuild).not.toHaveProperty("itemWordsVersion");
     expect(plain.meta).not.toHaveProperty("itemUnobservedCount");
   });
 

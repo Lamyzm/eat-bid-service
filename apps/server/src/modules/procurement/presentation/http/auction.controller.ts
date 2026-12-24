@@ -51,7 +51,7 @@ type OpenAuctionSummaryQueryInput = z.output<typeof summaryOperation.querySchema
  * 싣는다 — 안 건 요청의 use case 입력은 옛 꼴 그대로다.
  */
 function narrowingInput(
-  query: Pick<OpenAuctionQuery, "floorRate" | "changeKind" | "closesHour" | "eligibilityUnknown" | "qMatch" | "itemReading">,
+  query: Pick<OpenAuctionQuery, "floorRate" | "changeKind" | "closesHour" | "eligibilityUnknown" | "qMatch"> & { readonly include?: readonly string[] },
 ): OpenAuctionNarrowing {
   return {
     ...(query.floorRate === undefined ? {} : { floorRateFilter: query.floorRate }),
@@ -59,7 +59,7 @@ function narrowingInput(
     ...(query.closesHour === undefined ? {} : { closesHourKst: query.closesHour }),
     ...(query.eligibilityUnknown === undefined ? {} : { excludeUnknownEligibility: true }),
     ...(query.qMatch === undefined ? {} : { searchWords: true }),
-    ...(query.itemReading === undefined ? {} : { matchItemReadings: true }),
+    ...(query.include?.includes("item-reading") === true ? { withItemReadings: true } : {}),
   };
 }
 
@@ -155,7 +155,6 @@ export class AuctionController {
         // 넣을 공고 펼침판 거름과 칸(#1246)도 건 요청에만 싣는다. 짝 규칙(시는 날짜와, 낱말 찾기는 검색어와)은 계약이 검사했다.
         ...narrowingInput(query),
         ...(query.include?.includes("opens-at") === true ? { includeOpensAt: true } : {}),
-        ...(query.include?.includes("item-reading") === true ? { includeItemReading: true } : {}),
       })));
     } catch (error) {
       // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.

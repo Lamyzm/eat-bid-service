@@ -80,8 +80,6 @@ export const analysisFilterValueSchema = z.strictObject({
   overlayOrganizationIds: analysisOverlayOrganizationIdsSchema,
   // 요청이 `baseAmountNear`를 보냈을 때만 있다. 보내지 않은 요청의 응답은 이 key가 없는 옛 모양 그대로다.
   baseAmountRange: analysisBaseAmountRangeSchema.optional(),
-  // 읽어 낸 품목으로도 거른 요청(`itemReading=include`, ADR 0138)에만 있다. `itemFilter`가 어느 품목으로 센 것인지 이 칸이 말한다.
-  itemReading: z.literal("include").optional(),
 }).meta({ id: "AnalysisFilterValue" });
 
 export type AnalysisFilterValue = z.infer<typeof analysisFilterValueSchema>;

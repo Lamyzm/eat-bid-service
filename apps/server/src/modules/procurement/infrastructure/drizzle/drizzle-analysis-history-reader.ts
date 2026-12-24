@@ -76,8 +76,8 @@ function rowRecord(row: PageRow, withReadings: boolean): AnalysisHistoryRowRecor
 export class DrizzleAnalysisHistoryReader implements AnalysisHistoryReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
-  activeLineage(): Promise<MartBuildLineage | null> {
-    return readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY);
+  activeLineage(withItemReadings: boolean): Promise<MartBuildLineage | null> {
+    return readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY, withItemReadings);
   }
 
   async readPage(query: AnalysisHistoryQuery): Promise<AnalysisHistoryPageReading> {

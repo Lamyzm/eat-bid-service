@@ -1,7 +1,7 @@
 """품목 칸이 빈 공고의 품목이 두 mart의 읽기 표에 어떻게 앉는지 실제 PostgreSQL에서 확인한다(ADR 0138).
 
 무엇을 어떻게 읽는지는 단위 시험이 본다. 여기는 어느 줄에 붙는지, eaT 품목 다리표를 건드리지 않는지, 모르는 낱말의 수,
-build를 회수할 때 함께 지워지는지다. 기관 이름과 공고 제목은 지어냈다.
+읽은 낱말 표가 build에 남는지, build를 회수할 때 함께 지워지는지다. 기관 이름과 공고 제목은 지어냈다.
 """
 
 from __future__ import annotations
@@ -81,6 +81,14 @@ def _word_gap(services: PipelineServices, build_id: int) -> dict[tuple[str, str]
     return {(namespace, fragment): count for namespace, fragment, count in rows}
 
 
+def _words_version(services: PipelineServices, build_id: int) -> str | None:
+    """이 build의 글을 읽은 낱말 표다. `None`이면 화면은 그 build를 "아직 읽지 않음"으로 읽는다."""
+    rows = fetch_all(
+        services, "select words_version from mart.build_item_words where build_id = %s", (build_id,)
+    )
+    return rows[0][0] if rows else None
+
+
 def _seed_notice(services: PipelineServices, *, title: str, item_label: str | None = None) -> str:
     bid_id = str(uuid4().int)[:12]
     seed_round(
@@ -137,16 +145,21 @@ def test_스냅샷은_품목_칸이_빈_공고만_읽고_eaT_품목_다리표를
     # 못 읽은 낱말은 낱말 표의 빈틈으로, 품목 칸의 옛 낱말은 지금처럼 eaT 어휘의 빈틈으로 따로 센다(#390).
     assert gap[("eatbid:item-words", "꿀단지")] == 1
     assert gap[("eatbid:auction-item", "축산물")] == 1
-    assert fetch_all(
+    assert _words_version(pipeline_services, build_id) == ITEM_WORDS_VERSION
+
+
+def test_읽어_낸_품목이_하나도_없어도_글을_읽은_build임을_남긴다(
+    pipeline_services: PipelineServices,
+) -> None:
+    _seed_notice(pipeline_services, title="가온중학교 꿀단지 구매")
+    build_id, _ = build_mart(
         pipeline_services,
-        """
-        select distinct reading.words_version
-          from mart.open_auction_snapshot_item_reading as reading
-          join mart.open_auction_snapshot as snapshot using (open_auction_snapshot_id)
-         where snapshot.build_id = %s
-        """,
-        (build_id,),
-    ) == [(ITEM_WORDS_VERSION,)]
+        mart_plan(create_source_release(pipeline_services)),
+        fill_org_round_summary,
+    )
+
+    assert _summary_readings(pipeline_services, build_id) == {}
+    assert _words_version(pipeline_services, build_id) == ITEM_WORDS_VERSION
 
 
 def test_같은_release로_다시_만든_build도_읽은_품목이_같고_줄을_지우면_읽은_품목도_지워진다(
@@ -174,7 +187,7 @@ def test_같은_release로_다시_만든_build도_읽은_품목이_같고_줄을
 def test_채운_뒤에_실패한_build도_같은_입력으로_다시_열_수_있다(
     pipeline_services: PipelineServices, migrated_db: MigratedDatabase
 ) -> None:
-    """모르는 낱말 줄이 남으면 그 FK가 실패한 build의 삭제를 막아, 새 발행이 올 때까지 재시도가 계속 실패한다."""
+    """모르는 낱말이나 읽은 낱말 표 줄이 남으면 그 FK가 실패한 build의 삭제를 막아, 새 발행이 올 때까지 재시도가 계속 실패한다."""
     _seed_notice(pipeline_services, title="가온중학교 꿀단지 구매")
     plan = mart_plan(create_source_release(pipeline_services))
     repository = PsycopgMartBuildRepository(
@@ -185,6 +198,7 @@ def test_채운_뒤에_실패한_build도_같은_입력으로_다시_열_수_있
     failed = repository.open_build(plan)
     repository.fill_build(plan, failed.build_id)
     assert ("eatbid:item-words", "꿀단지") in _word_gap(pipeline_services, failed.build_id)
+    assert _words_version(pipeline_services, failed.build_id) == ITEM_WORDS_VERSION
     repository.fail_build(failed.build_id, "CONFIGURATION")
 
     reopened = repository.open_build(plan)
@@ -192,9 +206,12 @@ def test_채운_뒤에_실패한_build도_같은_입력으로_다시_열_수_있
     assert reopened.status == "building"
     assert reopened.build_id != failed.build_id
     assert _word_gap(pipeline_services, failed.build_id) == {}
+    assert _words_version(pipeline_services, failed.build_id) is None
 
 
-def test_회수한_build는_모르는_낱말_줄도_남기지_않는다(pipeline_services: PipelineServices) -> None:
+def test_회수한_build는_모르는_낱말과_읽은_낱말_표도_남기지_않는다(
+    pipeline_services: PipelineServices,
+) -> None:
     _seed_notice(pipeline_services, title="가온중학교 꿀단지 구매")
     plan = mart_plan(create_source_release(pipeline_services))
     previous, _ = build_mart(pipeline_services, plan, fill_org_round_summary)
@@ -206,4 +223,5 @@ def test_회수한_build는_모르는_낱말_줄도_남기지_않는다(pipeline
     reap_expired_builds(pipeline_services.connection, as_of=MART_COMPUTED_AT + timedelta(days=8))
 
     assert _word_gap(pipeline_services, previous) == {}
+    assert _words_version(pipeline_services, previous) is None
     assert ("eatbid:item-words", "꿀단지") in _word_gap(pipeline_services, latest)

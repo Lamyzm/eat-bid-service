@@ -148,7 +148,7 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
       select scope.*
       from open_scope scope
       where ${amountFilter}
-        and ${itemAtomPredicate(sql`scope`, query.itemAtoms, query.includeUnknownItem, query.matchItemReadings)}
+        and ${itemAtomPredicate(sql`scope`, query.itemAtoms, query.includeUnknownItem, query.withItemReadings)}
     ),
     item_released as (
       select scope.*
@@ -158,7 +158,7 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
     scoped as (
       select scope.*
       from item_released scope
-      where ${itemAtomPredicate(sql`scope`, query.itemAtoms, query.includeUnknownItem, query.matchItemReadings)}
+      where ${itemAtomPredicate(sql`scope`, query.itemAtoms, query.includeUnknownItem, query.withItemReadings)}
     ),
     -- 어휘의 시도 전부가 0건까지 선다. 관측된 것만 세우면 화면이 "오늘 없다"와 "어휘에 없다"를 가르지 못한다
     -- (사용자 결정 2026-09-17, EAT-260). 소스가 그만 쓴다고 말한 코드는 행이 있을 때만 남는다.
@@ -203,7 +203,7 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
     counted_items as (
       select item_atom.code as item, count(*) as count
         from item_released released
-        join ${snapshotItemRows(query.matchItemReadings)} bridge
+        join ${snapshotItemRows(query.withItemReadings)} bridge
           on bridge.open_auction_snapshot_id = released.open_auction_snapshot_id
         join item_atom on item_atom.code_value_id = bridge.item_code_value_id
        group by item_atom.code
@@ -280,7 +280,7 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
       (select jsonb_agg(jsonb_build_object('item', item_counts.item, 'count', item_counts.count)
                         order by item_counts.ordinal)
          from item_counts) as item_counts,
-      (select count(*) from item_released where ${itemUnobservedPredicate(sql`item_released`, query.matchItemReadings)})::int as item_unobserved_count,
+      (select count(*) from item_released where ${itemUnobservedPredicate(sql`item_released`, query.withItemReadings)})::int as item_unobserved_count,
       (select jsonb_build_object('date', next_day.date, 'count', next_day.count) from next_day) as next_closing_day
   `;
 }

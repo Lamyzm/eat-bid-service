@@ -254,7 +254,7 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
         and (${query.announcedOnKst}::date is null
              or (open_scope.announced_at at time zone ${KST_TIME_ZONE})::date = ${query.announcedOnKst}::date)
         and ${regionPredicate(sql`open_scope`, query.sidoCodeValueId, sigungu, query.includeUnknownRegion)}
-        and ${itemAtomPredicate(sql`open_scope`, query.itemAtoms, query.includeUnknownItem, query.matchItemReadings)}
+        and ${itemAtomPredicate(sql`open_scope`, query.itemAtoms, query.includeUnknownItem, query.withItemReadings)}
         and ${search}
         and ${changeKindPredicate(sql`open_scope`, query.changeKindFilter)}
         and ${closesHourPredicate(sql`open_scope`, query.closesHourKst)}
@@ -352,7 +352,8 @@ export function pageQuery(query: OpenAuctionQuery): SQL {
   const asOf = instantParameter(query.asOf);
   const orgBuild = activeMartBuildId(ORG_ROUND_SUMMARY);
   const opensAt = opensAtJoin(sql`page_rows.terms_revision_id`, query.includeOpensAt === true);
-  const itemReading = snapshotItemReadingJoin(sql`page_rows.open_auction_snapshot_id`, query.includeItemReading === true);
+  const itemReading = snapshotItemReadingJoin(
+    sql`page_rows.open_auction_snapshot_id`, activeMartBuildId(OPEN_AUCTION_SNAPSHOT), query.withItemReadings === true);
   return sql`
     ${openRowsCte(query, pageRowsCte(query))}
     select

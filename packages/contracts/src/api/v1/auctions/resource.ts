@@ -43,9 +43,8 @@ export const auctionResourceSchema = z.strictObject({
   latestObservation: auctionLatestObservationSchema,
   // `include=rebid`로 물었을 때만 있다. 재공고가 없으면 null이고 화면은 재공고 단계를 그리지 않는다. 묻지 않은 응답은 이 key가 없는 옛 모양이다.
   rebid: auctionRebidSchema.nullable().optional(),
-  // `include=item-reading`으로 물었을 때만 있다. eaT 품목 칸이 이미 다 말했거나 글이 품목을 말하지 않은 공고는 null이다. `classification`은 eaT 품목
-  // 그대로이고 여기 값으로 채우지 않는다(ADR 0138 결정 1).
-  itemReading: itemReadingSchema.nullable().optional(),
+  // `include=item-reading`으로 물었을 때만 있다. `classification`은 eaT 품목 그대로이고 여기 값으로 채우지 않는다(ADR 0138 결정 1).
+  itemReading: itemReadingSchema.optional(),
 }).meta({ id: "EatbidApiV1Auction" });
 
 export type AuctionResource = z.infer<typeof auctionResourceSchema>;

@@ -118,7 +118,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
              (${query.closesOnKst ?? null}::date is null or base.closes_on_kst = ${query.closesOnKst ?? null}::date) as f_day,
              ${closesHourPredicate(sql`base`, query.closesHourKst)} as f_hour,
              ${eligibilityFilterPredicate(sql`base`, eligibility !== null, excludeUnknown)} as f_area,
-             ${itemAtomPredicate(sql`base`, query.itemAtoms, query.includeUnknownItem, query.matchItemReadings)} as f_item
+             ${itemAtomPredicate(sql`base`, query.itemAtoms, query.includeUnknownItem, query.withItemReadings)} as f_item
         from base
     ),
     area_rows as (
@@ -140,7 +140,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
     item_counts as (
       select item_atom.code as item, count(*)::int as count
         from scope
-        join ${snapshotItemRows(query.matchItemReadings)} bridge on bridge.open_auction_snapshot_id = scope.open_auction_snapshot_id
+        join ${snapshotItemRows(query.withItemReadings)} bridge on bridge.open_auction_snapshot_id = scope.open_auction_snapshot_id
         join item_atom on item_atom.code_value_id = bridge.item_code_value_id
        where ${others("scope", "f_item")}
        group by item_atom.code
@@ -192,7 +192,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
       (select json_agg(json_build_object('item', atoms.item, 'count', coalesce(item_counts.count, 0)) order by atoms.ordinal)
          from unnest(${atoms}::text[]) with ordinality as atoms(item, ordinal)
          left join item_counts on item_counts.item = atoms.item) as items,
-      (select count(*) filter (where ${itemUnobservedPredicate(sql`scope`, query.matchItemReadings)} and ${others("scope", "f_item")}) from scope)::int as item_unobserved
+      (select count(*) filter (where ${itemUnobservedPredicate(sql`scope`, query.withItemReadings)} and ${others("scope", "f_item")}) from scope)::int as item_unobserved
   `;
 }
 

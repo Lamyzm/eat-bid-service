@@ -619,7 +619,7 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "분석 — 이력 표",
     run: async ({ database, samples }) => {
       const reader = new DrizzleAnalysisHistoryReader(database);
-      await reader.activeLineage();
+      await reader.activeLineage(true);
       await reader.readPage({ ...cohort(samples), population: "target", buildId: samples.roundSummaryBuildId ?? 0n, cursorAttemptId: null, limit: 50 });
     },
   },
@@ -737,8 +737,7 @@ export const planScenarios: readonly PlanScenario[] = [
       includeUnknownRegion: false,
       eligibilityAreaCodeValueIds: null,
       includeUnknownItem: true,
-      matchItemReadings: true,
-      includeItemReading: true,
+      withItemReadings: true,
       onlyWithoutBids: false,
       closesWithinHours: null,
       closesOnKst: null,
@@ -766,7 +765,7 @@ export const planScenarios: readonly PlanScenario[] = [
         calendarTo: today,
         floorRateFilter: "90",
         // 화면이 읽어 낸 품목까지 세는 꼴이 더 무겁다(ADR 0138).
-        matchItemReadings: true,
+        withItemReadings: true,
         facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId] },
       });
     },

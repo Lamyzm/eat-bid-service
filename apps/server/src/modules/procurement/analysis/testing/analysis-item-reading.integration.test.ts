@@ -35,12 +35,18 @@ const history = {
 /** 0건인 품목은 뺀 건수다. */
 type ItemCounts = Readonly<{ atoms: [item: string, count: number][]; unknown: number; total: number }>;
 
-/** 203~205는 eaT 품목이 없는 회차다. 203은 제목에서 육류를, 204는 농산물을 읽었고 205는 읽지 못했다. */
+/**
+ * 203~205는 eaT 품목이 없는 회차다. 203은 제목에서 육류를, 204는 농산물을 읽었고 205는 읽지 못했다. 기본 표본이 build 501을 이미 활성으로 올려 두어,
+ * 빌드 중에만 쓸 수 있는 `build_item_words`(봉인 trigger)는 trigger를 끄고 채운다.
+ */
 const readingSeed = `
   insert into mart.org_round_summary_item_reading
-    (build_id, auction_attempt_id, item_code_value_id, source, certainty, word, words_version)
-  values (501, 203, 7, 'title', 'named', '축산물', 'item-words-1'),
-         (501, 204, 9, 'title', 'named', '농산물', 'item-words-1');
+    (build_id, auction_attempt_id, item_code_value_id, source, certainty, word)
+  values (501, 203, 7, 'title', 'named', '축산물'),
+         (501, 204, 9, 'title', 'named', '농산물');
+  set session_replication_role = replica;
+  insert into mart.build_item_words (build_id, words_version) values (501, 'item-words-1');
+  set session_replication_role = origin;
 `;
 
 test("읽어 낸 품목을 켜면 분석 조건·품목 선택지·이력 줄이 같은 회차를 세고, 끄면 옛 답과 같다", async () => {
@@ -82,12 +88,33 @@ test("읽어 낸 품목을 켜면 분석 조건·품목 선택지·이력 줄이
     // 읽어 낸 품목은 eaT 품목 칸(`items`)에 섞지 않고 따로 싣는다.
     expect(readingOf(203n)).toMatchObject({
       items: null,
-      itemReading: { source: "title", wordsVersion: "item-words-1", items: [{ item: "육류", certainty: "named", word: "축산물" }] },
+      itemReading: { state: "read", source: "title", wordsVersion: "item-words-1", items: [{ item: "육류", certainty: "named", word: "축산물" }] },
     });
-    expect(readingOf(200n)).toMatchObject({ items: ["육류"], itemReading: null });
-    expect(readingOf(205n)).toMatchObject({ items: null, itemReading: null });
+    const none = { state: "none", wordsVersion: "item-words-1" };
+    expect(readingOf(200n)).toMatchObject({ items: ["육류"], itemReading: none });
+    expect(readingOf(205n)).toMatchObject({ items: null, itemReading: none });
+    expect((await rows.activeLineage(true))?.itemWordsVersion).toBe("item-words-1");
+    expect(await rows.activeLineage(false)).not.toHaveProperty("itemWordsVersion");
   }, async (client) => {
     await client.unsafe(analysisExtraSeed);
     await client.unsafe(readingSeed);
+  });
+}, 180_000);
+
+// 배포한 뒤 새 build가 활성이 되기 전의 상태다. 이때 품목이 없는 줄을 "품목 없음"이라고 답하면 공고의 1/3이 품목 미상으로 보인다.
+test("글을 읽지 않은 build에서는 이력 줄이 읽지 않음이라 답하고 건수의 계보가 그 사실을 함께 말한다", async () => {
+  await withSeededDatabase(async ({ client }) => {
+    const database = drizzle({ client });
+    const itemFilter = { kind: "all", withReadings: true } as const;
+    const rows = new DrizzleAnalysisHistoryReader(database);
+    const page = await rows.readPage({ ...history, itemFilter });
+    if (page.kind !== "page") throw new Error("page여야 한다");
+    expect(page.rows.length).toBeGreaterThan(0);
+    expect(page.rows.every((row) => row.itemReading?.state === "not-read")).toBe(true);
+    expect((await rows.activeLineage(true))?.itemWordsVersion).toBeNull();
+    const options = await new DrizzleAnalysisOptionReader(database).readItemOptions({ ...history, itemFilter });
+    expect(options.lineage).toMatchObject({ buildId: 501n, itemWordsVersion: null });
+  }, async (client) => {
+    await client.unsafe(analysisExtraSeed);
   });
 }, 180_000);

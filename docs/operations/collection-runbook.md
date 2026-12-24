@@ -605,10 +605,13 @@ select gap.fragment, gap.row_count
 제목으로 읽혔으므로 `title`이 가장 많아야 한다.
 
 ```sql
-select r.source, r.certainty, r.words_version, count(*) as items, count(distinct r.auction_attempt_id) as rounds
+select b.mart_name, b.build_id, w.words_version  -- null이면 아직 글을 읽지 않은 build다
+  from mart.build b left join mart.build_item_words w using (build_id)
+ where b.status = 'active' and b.mart_name in ('open_auction_snapshot', 'org_round_summary');
+select r.source, r.certainty, count(*) as items, count(distinct r.auction_attempt_id) as rounds
   from mart.org_round_summary_item_reading r join mart.build b using (build_id)
  where b.status = 'active' and b.mart_name = 'org_round_summary'
- group by 1, 2, 3 order by items desc;
+ group by 1, 2 order by items desc;
 select build_id, fill_finished_at - fill_started_at as fill_duration, row_count
   from mart.build where mart_name = 'org_round_summary' order by build_id desc limit 5;
 ```

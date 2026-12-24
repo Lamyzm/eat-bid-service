@@ -64,7 +64,7 @@ export type OpenAuctionRow = Readonly<
     last_round_below_day_floor_count: number | null;
     /** 개찰 예정 시각이다. `includeOpensAt`가 없으면 SQL이 null을 싣는다(#1246). */
     opens_at?: PostgresTimestamp;
-    /** 읽어 낸 품목이다. `includeItemReading`이 없으면 SQL이 null을 싣는다(ADR 0138). */
+    /** 읽어 낸 품목이다. `withItemReadings`가 없으면 SQL이 null을 싣는다(ADR 0138). */
     item_reading?: ItemReadingJson | null;
   }
   & RegionColumns<"region_sido">
@@ -96,7 +96,7 @@ function orgSummary(row: OpenAuctionRow, hasOrgBuild: boolean): OpenAuctionOrgSu
 }
 
 /** 줄에 덧붙이기를 물은 칸이다. 묻지 않은 칸은 record에 key가 없다. */
-export type OpenAuctionRowExtras = Pick<OpenAuctionQuery, "includeOpensAt" | "includeItemReading">;
+export type OpenAuctionRowExtras = Pick<OpenAuctionQuery, "includeOpensAt" | "withItemReadings">;
 
 export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean, extras: OpenAuctionRowExtras = {}): OpenAuctionRecord {
   const observedAt = postgresInstant(row.observed_at);
@@ -147,7 +147,7 @@ export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean, ext
     orgSummary: orgSummary(row, hasOrgBuild),
     // 물은 조회에만 칸을 둔다 — 묻지 않은 응답의 줄 꼴은 그대로다.
     ...(extras.includeOpensAt === true ? { opensAt: postgresInstant(row.opens_at ?? null) } : {}),
-    ...(extras.includeItemReading === true ? { itemReading: itemReadingRecord(row.item_reading ?? null) } : {}),
+    ...(extras.withItemReadings === true ? { itemReading: itemReadingRecord(row.item_reading ?? null) } : {}),
   };
 }
 
@@ -174,8 +174,8 @@ export class DrizzleOpenAuctionReader implements OpenAuctionReader {
     const [rows, counts, itemUnobservedCount, snapshotLineage, orgSummaryLineage] = await Promise.all([
       this.pageRows(query),
       this.countRows(query),
-      query.matchItemReadings === true ? this.countItemUnobserved(query) : undefined,
-      readActiveMartBuildLineage(this.database, OPEN_AUCTION_SNAPSHOT),
+      query.withItemReadings === true ? this.countItemUnobserved(query) : undefined,
+      readActiveMartBuildLineage(this.database, OPEN_AUCTION_SNAPSHOT, query.withItemReadings),
       readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
     ]);
     // 한 행을 더 읽어 다음 페이지 유무를 판단한다. 별도 count로는 keyset 경계를 알 수 없다.

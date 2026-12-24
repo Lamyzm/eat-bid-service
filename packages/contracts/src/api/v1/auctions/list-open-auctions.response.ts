@@ -8,13 +8,13 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
 import { maxEligibilityAreaSelection } from "../../../values/eligibility-area";
+import { itemReadBuildLineageSchema } from "../../../values/item-reading";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
 import {
   announcementChangeKindFilterSchema,
   closesHourSchema,
   closesWithinHoursSchema,
   eligibilityUnknownFilterSchema,
-  itemReadingFilterSchema,
   MAX_OPEN_AUCTION_LIMIT,
   openAuctionFloorRateFilterSchema,
   searchMatchSchema,
@@ -67,14 +67,12 @@ export const openAuctionListMetaSchema = z.strictObject({
   closesHour: closesHourSchema.optional(),
   eligibilityUnknown: eligibilityUnknownFilterSchema.optional(),
   qMatch: searchMatchSchema.optional(),
-  // 읽어 낸 품목으로도 거른 요청에만 되돌린다(ADR 0138). `items`의 수가 어느 품목으로 센 것인지 이 칸이 말한다.
-  itemReading: itemReadingFilterSchema.optional(),
   /**
    * 품목 미표시 건수다. 품목 거름만 뺀 같은 조건에서 eaT 품목도 읽어 낸 품목도 없는 공고를 센다. 품목으로 거르면 이 공고들은 목록에서
-   * 빠지므로, 화면이 몇 건이 빠졌는지 말하고 펼칠 수 있게 `itemReading=include`를 보낸 요청에만 함께 싣는다.
+   * 빠지므로, 화면이 몇 건이 빠졌는지 말하고 펼칠 수 있게 `include=item-reading`을 보낸 요청에만 함께 싣는다.
    */
   itemUnobservedCount: nonNegativeCountSchema.optional(),
-  openAuctionSnapshotBuild: martBuildLineageSchema,
+  openAuctionSnapshotBuild: itemReadBuildLineageSchema,
   orgRoundSummaryBuild: martBuildLineageSchema,
 }).meta({ id: "OpenAuctionListMeta" });
 

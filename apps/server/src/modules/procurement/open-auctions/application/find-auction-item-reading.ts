@@ -9,8 +9,8 @@ import type { AuctionItemReadingReader } from "./auction-item-reading-reader";
 export class FindAuctionItemReading {
   constructor(private readonly reader: AuctionItemReadingReader) {}
 
-  /** 읽어 낸 품목이 없으면 null이다. 공고가 있는지는 같은 요청의 공고 조회가 먼저 가렸다. */
-  execute(auctionId: AuctionId): Effect.Effect<ItemReadingRecord | null, AuctionDependencyUnavailable> {
+  /** 공고가 있는지는 같은 요청의 공고 조회가 먼저 가렸으므로 여기서 404를 만들지 않는다. */
+  execute(auctionId: AuctionId): Effect.Effect<ItemReadingRecord, AuctionDependencyUnavailable> {
     return Effect.tryPromise({
       try: () => this.reader.findItemReading(BigInt(auctionId)),
       catch: (cause) => new AuctionDependencyUnavailable(cause),

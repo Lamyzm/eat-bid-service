@@ -387,6 +387,7 @@ describe("넣을 공고 좁히기 opt-in HTTP 경로(#1246)", () => {
       listOpen: async (query) => {
         observed.push(query);
         const itemReading = {
+          state: "read",
           source: "title",
           wordsVersion: "item-words-1",
           items: [
@@ -397,25 +398,26 @@ describe("넣을 공고 좁히기 opt-in HTTP 경로(#1246)", () => {
         return {
           kind: "page",
           page: {
-            auctions: [{ ...record, itemLabel: null, ...(query.includeItemReading === true ? { itemReading } : {}) }],
+            auctions: [{ ...record, itemLabel: null, ...(query.withItemReadings === true ? { itemReading } : {}) }],
             nextCursor: null,
             sampleCount: 1,
             eligibilityMatchedCount: 0,
             eligibilityUnobservedCount: 0,
-            ...(query.matchItemReadings === true ? { itemUnobservedCount: 3 } : {}),
-            snapshotLineage: lineage,
+            ...(query.withItemReadings === true ? { itemUnobservedCount: 3 } : {}),
+            snapshotLineage: { ...lineage, ...(query.withItemReadings === true ? { itemWordsVersion: "item-words-1" } : {}) },
             orgSummaryLineage: lineage,
           },
         };
       },
     };
     await withServer(reader, async (server) => {
-      const asked = await request(server).get(listPath({ itemReading: "include", include: ["item-reading"] }));
+      const asked = await request(server).get(listPath({ include: ["item-reading"] }));
       expect(asked.status).toBe(200);
-      expect(observed[0]).toMatchObject({ matchItemReadings: true, includeItemReading: true });
+      expect(observed[0]).toMatchObject({ withItemReadings: true });
       expect(asked.body.auctions[0]).toMatchObject({
         itemLabel: null,
         itemReading: {
+          state: "read",
           source: "title",
           wordsVersion: "item-words-1",
           items: [
@@ -424,13 +426,14 @@ describe("넣을 공고 좁히기 opt-in HTTP 경로(#1246)", () => {
           ],
         },
       });
-      expect(asked.body.meta).toMatchObject({ itemReading: "include", itemUnobservedCount: 3 });
+      expect(asked.body.meta).toMatchObject({ itemUnobservedCount: 3, openAuctionSnapshotBuild: { itemWordsVersion: "item-words-1" } });
 
       const plain = await request(server).get(listPath());
       expect(plain.status).toBe(200);
-      for (const key of ["matchItemReadings", "includeItemReading"]) expect(Object.keys(observed[1]!)).not.toContain(key);
+      expect(Object.keys(observed[1]!)).not.toContain("withItemReadings");
       expect(Object.keys(plain.body.auctions[0])).not.toContain("itemReading");
-      for (const key of ["itemReading", "itemUnobservedCount"]) expect(Object.keys(plain.body.meta)).not.toContain(key);
+      expect(Object.keys(plain.body.meta)).not.toContain("itemUnobservedCount");
+      expect(Object.keys(plain.body.meta.openAuctionSnapshotBuild)).not.toContain("itemWordsVersion");
     });
   });
 });
