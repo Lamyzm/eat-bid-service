@@ -12,7 +12,7 @@ from typing import Literal
 @dataclass(frozen=True, slots=True)
 class ValueCheckReplayResult:
     status: Literal["active", "skipped"]
-    # skipped의 까닭이다: no-pending(할 일 없음), no-publication(발행 없음).
+    # skipped의 까닭이다: no-pending(할 일 없음), no-publication(발행 없음), drop-failed(뺄 줄이 남았지만 빼기가 실패해 멈춤).
     reason: str | None
     build_id: int | None
     supplier_party_id: int | None

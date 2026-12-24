@@ -22,7 +22,7 @@ type ValueRecord = Extract<BusinessValueRecord, { readonly kind: "value" }>;
 export type BidBoardCellRecord =
   | { readonly kind: "value"; readonly value: ValueRecord; readonly nationalReason: BidBoardNationalReason | null }
   | { readonly kind: "no-pass" }
-  | { readonly kind: "not-computed" }
+  | Extract<BusinessValueRecord, { readonly kind: "not-computed" }>
   | { readonly kind: "not-offered" }
   | { readonly kind: "not-receiving"; readonly reason: "area-unset" }
   | { readonly kind: "out-of-area" };
