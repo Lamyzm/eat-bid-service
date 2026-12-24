@@ -15,6 +15,18 @@ import { RecordingJsonLogger } from "../logging/logging.module";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { ProblemDetailsFilter } from "./problem-details.filter";
 import { claimCompletionLog } from "./request-completion-log";
+import { ResponseSchemaViolation } from "./response-schema.interceptor";
+
+/** filter가 읽고 지우는 응답 머리다. 이름은 Node처럼 대소문자를 가리지 않는다. */
+function responseHeaders(initial: Readonly<Record<string, string>> = {}) {
+  const headers = new Map(Object.entries(initial));
+  return {
+    headers,
+    hasHeader: (name: string) => headers.has(name.toLowerCase()),
+    setHeader: (name: string, value: string) => { headers.set(name.toLowerCase(), value); },
+    removeHeader: (name: string) => { headers.delete(name.toLowerCase()); },
+  };
+}
 
 describe("Problem Details 상태 매핑", () => {
   test("예외 detail을 반사하지 않고 전체 운영 status taxonomy로 매핑한다", async () => {
@@ -54,6 +66,7 @@ describe("Problem Details 상태 매핑", () => {
     for (const [exception, expectedStatus, expectedCode] of cases) {
       const observed: { status?: number; type?: string; body?: unknown } = {};
       const response = {
+        ...responseHeaders(),
         locals: {} as Record<string, unknown>,
         status(value: number) { observed.status = value; return this; },
         type(value: string) { observed.type = value; return this; },
@@ -71,6 +84,32 @@ describe("Problem Details 상태 매핑", () => {
       expect(observed.body).toEqual(expect.objectContaining({ status: expectedStatus, code: expectedCode }));
     }
     expect(JSON.stringify(logger.records)).not.toContain("person@example.com");
+  });
+
+  test("handler가 붙인 ETag와 재검증 정책을 실패 응답에 남기지 않고, 캐시 정책이 없던 응답에는 새로 붙이지 않는다", () => {
+    const logger = new RecordingJsonLogger({
+      buildSha: "d".repeat(40),
+      clock: fixedClock(Temporal.Instant.from("2026-12-24T09:00:00Z")),
+      write: () => undefined,
+    });
+    const filter = new ProblemDetailsFilter(logger);
+    const headersAfter = (initial: Readonly<Record<string, string>>) => {
+      const response = {
+        ...responseHeaders(initial),
+        locals: {} as Record<string, unknown>,
+        status() { return this; },
+        type() { return this; },
+        send() { return this; },
+      };
+      filter.catch(new ResponseSchemaViolation(), {
+        switchToHttp: () => ({ getRequest: () => ({ method: "GET", baseUrl: "", route: { path: "/api/v1/test" } }), getResponse: () => response }),
+      } as unknown as ArgumentsHost);
+      return Object.fromEntries(response.headers);
+    };
+    expect(headersAfter({ "cache-control": "private, no-cache", etag: 'W/"facts"', vary: "Cookie" })).toEqual({
+      "cache-control": "private, no-store", vary: "Cookie",
+    });
+    expect(headersAfter({})).toEqual({});
   });
 
   test("응답 머리가 이미 나갔으면 기록하고 소켓을 끊을 뿐 본문을 다시 쓰지 않는다", () => {
@@ -110,6 +149,7 @@ describe("Problem Details 상태 매핑", () => {
     const filter = new ProblemDetailsFilter(logger);
     const respond = (exception: unknown, claimed: boolean, route?: string): void => {
       const response = {
+        ...responseHeaders(),
         locals: {} as Record<string, unknown>,
         status() { return this; },
         type() { return this; },
@@ -161,6 +201,7 @@ describe("Problem Details 상태 매핑", () => {
     });
     const filter = new ProblemDetailsFilter(logger);
     const response = {
+      ...responseHeaders(),
       locals: {} as Record<string, unknown>,
       status() { return this; },
       type() { return this; },

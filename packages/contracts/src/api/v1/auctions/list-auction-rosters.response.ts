@@ -1,6 +1,6 @@
 /**
- * @module 책임: 공고 상세의 `공고 비교`·`이 학교 최다 낙찰` 펼침이 쓰는 여러 공고의 명단(`listAuctionRosters`) 공개 응답 — 공고마다 명단 줄의
- * 업체·넣은 금액·기초금액 대비 %·원천 등수 — 을 소유한다(#1245).
+ * @module 책임: 공고 상세의 `공고 비교`·`이 학교 최다 낙찰` 펼침과 하루 개찰 그림의 넣은 순서가 쓰는 여러 공고의 명단(`listAuctionRosters`) 공개
+ * 응답 — 공고마다 명단 줄의 업체·넣은 금액·기초금액 대비 %·원천 등수·넣은 시각 — 을 소유한다(#1245, #1293).
  */
 import { z } from "zod";
 
@@ -11,8 +11,11 @@ import { martBuildLineageSchema } from "../../../values/mart-lineage";
 import { moneyWireSchema } from "../../../values/money";
 import { baseRelativeBidRateWireSchema } from "../../../values/rate";
 
-/** 한 번에 물을 공고 수다. 공고 비교 2~5건과 최다 낙찰의 최근 12건을 한 번에 읽는다. */
-export const maxAuctionRosterIds = 12;
+/**
+ * 한 번에 물을 공고 수다. 공고 비교 2~5건, 최다 낙찰의 최근 12건, 하루 그림에서 점을 넣은 순서로 펼치는 날(줄 너비 40px 이상, 가장 넓은 창에서
+ * 46건쯤)의 공고 전부를 한 번에 읽는다(ADR 0134 결정 3).
+ */
+export const maxAuctionRosterIds = 48;
 
 /** 공고 하나의 명단 줄 상한이다. 원천 명단 계약과 같다. */
 export const maxAuctionRosterBundleRows = 2_048;

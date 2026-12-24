@@ -5,6 +5,8 @@
  * 대표 요청은 화면이 실제로 보내는 꼴 중 무거운 쪽을 고른다(업체 10곳 계정, 가장 바쁜 업체·기관·지역, 열두 달 창). 새 읽기 operation이
  * 여기 없으면 검사가 실패한다 — 기준을 선언만 하고 재지 않는 operation을 남기지 않는다.
  */
+import { maxAuctionRosterIds } from "@eatbid/contracts";
+
 import type { PlanSamples } from "./plan-samples";
 
 export interface OperationSampleContext {
@@ -77,10 +79,14 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   }),
   // 공고 상세 머리가 재공고까지 묻는 꼴이다(#1245).
   findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) }, query: { include: "rebid" } }),
-  getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
-  // 공고 비교·최다 낙찰이 한 번에 읽는 최대 12건이다. 표본 기관의 최근 회차로 채운다(#1245).
+  // 다시 보기가 번호와 후보까지 묻는 꼴이다(#1293).
+  getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) }, query: { include: "draw" } }),
+  // 시도를 고르지 않은 전국 하루가 가장 무겁다(#1293).
+  getOpeningDay: (context) => ({ path: { day: context.today } }),
+  listOpeningDays: () => ({}),
+  // 하루 그림이 넣은 순서를 읽을 때의 최대 48건이다(#1293). 표본 기관의 최근 회차로 채우며, 회차가 모자라면 있는 만큼 묻는다.
   listAuctionRosters: (context) => ({
-    query: { ids: [id(context.samples.auctionAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 12) },
+    query: { ids: [id(context.samples.auctionAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, maxAuctionRosterIds) },
   }),
   getAuctionItemCells: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getAuctionBidPosition: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: "morning-habit" } }),
@@ -205,6 +211,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       ])].slice(0, 100),
     },
   }),
+  getMyOpeningDay: (context) => ({ path: { day: context.today } }),
+  listMyOpeningDays: () => ({}),
   // 상세 방식별 지난 값(#1197)이 보내는 가장 무거운 꼴이다: 사업장 10곳 전부에 같은 공고 묶음을 모든 방식으로 한 번에 묻는다.
   getMyAuctionModelValues: (context) => ({
     query: {

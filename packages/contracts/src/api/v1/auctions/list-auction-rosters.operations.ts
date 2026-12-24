@@ -19,7 +19,7 @@ export const auctionRostersQuerySchema = z.strictObject({
 }).meta({ id: "AuctionRostersQuery" });
 
 /**
- * 공고 하나씩 묻는 `getAuctionRoster`를 열두 번 부르지 않게 한 번에 읽는다. 자원 이름을 `auctions` 아래(`auctions/rosters`)에 두지 않는 까닭은
+ * 공고 하나씩 묻는 `getAuctionRoster`를 공고 수만큼 부르지 않게 한 번에 읽는다. 자원 이름을 `auctions` 아래(`auctions/rosters`)에 두지 않는 까닭은
  * `auctions/{auctionId}`와 길이 겹쳐서다 — `rosters`가 공고 id로 읽히면 400이 난다. 로그인만 묻는 공개 사실이다(ADR 0032 §5).
  */
 export const auctionRostersV1Operations = {
@@ -29,7 +29,7 @@ export const auctionRostersV1Operations = {
     route: { resource: "auction-rosters", segments: [] },
     operationId: "listAuctionRosters",
     implementationOwner: "server",
-    summary: "고른 공고(최대 12건)마다 명단 줄의 업체·넣은 금액·기초금액 대비 %·원천 등수를 한 번에 조회한다. 개찰 + 20분 전이면 줄을 싣지 않는다.",
+    summary: "고른 공고(최대 48건)마다 명단 줄의 업체·넣은 금액·기초금액 대비 %·원천 등수를 한 번에 조회한다. 개찰 + 20분 전이면 줄을 싣지 않는다.",
     tags: ["공고와 분석"],
     pathSchema: z.undefined(),
     querySchema: auctionRostersQuerySchema,
@@ -38,7 +38,7 @@ export const auctionRostersV1Operations = {
       200: { description: "조회 성공. 공고마다 명단·대기·없음 가운데 하나다", schema: auctionRostersV1ResponseSchema },
     },
     problemResponses: {
-      400: { description: "query가 유효하지 않음(공고 id 없음·12건 넘음)", schema: problemDetailsSchema },
+      400: { description: "query가 유효하지 않음(공고 id 없음·48건 넘음)", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
       500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
       503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },
