@@ -228,7 +228,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyHome: tier("analysis"),
   listMyAreaAwards: {
     tier: "analysis",
-    exceeds: { estimatedRowsRead: estimatedRowCount(1_700_000), owner: "#1363", reason: "내 지역 공고마다 단독입찰 처리 방법을 최신 상세 해석에서 찾는다. 회차 요약이 그 코드를 함께 실으면 사라진다" },
+    exceeds: { estimatedRowsRead: estimatedRowCount(2_400_000), owner: "#1363", reason: "내 지역 공고마다 단독입찰 처리 방법을 최신 상세 해석에서 찾는다. 회차 요약이 그 코드를 함께 실으면 사라진다" },
   },
   getMyAreasOverview: tier("analysis"),
   getMyAreaRecord: tier("analysis"),

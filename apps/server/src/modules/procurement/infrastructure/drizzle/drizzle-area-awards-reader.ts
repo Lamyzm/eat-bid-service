@@ -36,8 +36,9 @@ export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAw
          and summary.opened_at is not null
          and ${windowPredicate(sql`summary.opened_at`, query)}
          -- 기간 안의 회차마다 고른 지역이 있는지 한 줄만 찾는다. 그냥 join하거나 exists로 쓰면 planner가 지역 코드의 지난 개정본 전부를 hash로 읽는 길을
-         -- 고를 수 있다(전국을 고른 합성 자료, #1344). limit이 있는 부분질의는 그렇게 풀리지 않는다. 찾은 코드를 고른 지역과 다시 견주는 것은 답을 바꾸지
-         -- 않는다. planner가 남는 회차를 고른 지역 수에 비례해 셈하게 하려는 것이고, is not null로 쓰면 기간 안의 회차가 모두 남는다고 셈한다.
+         -- 고를 수 있다(전국을 고른 합성 자료, #1344). 값 하나로 쓰는 부분질의는 그렇게 풀리지 않는다. 고른 지역이 둘 이상 걸린 회차가 있어 limit이 있어야 한다.
+         -- 찾은 코드를 고른 지역과 다시 견주는 것은 답을 바꾸지 않는다. planner가 남는 회차를 고른 지역 수에 비례해 셈하게 하려는 것이고, is not null로
+         -- 쓰면 기간 안의 회차가 모두 남는다고 셈한다.
          and (
            select link.code_value_id from core.auction_revision_code_value link
             where link.auction_revision_id = summary.auction_revision_id
