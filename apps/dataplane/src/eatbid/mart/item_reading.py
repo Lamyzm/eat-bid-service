@@ -84,8 +84,10 @@ on conflict do nothing
 """,
 )
 
+# 같은 build를 다시 채우면 줄이 이미 있다. 재개는 이 줄과 읽은 품목을 먼저 지우므로(`postgres_repository`) 두 낱말 표의 결과가 섞이지 않는다.
 _INSERT_BUILD_WORDS_SQL: Final = """
 insert into mart.build_item_words (build_id, words_version) values (%s, %s)
+on conflict on constraint build_item_words_pkey do nothing
 """
 
 
