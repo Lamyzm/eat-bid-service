@@ -4,6 +4,7 @@ import {
   ACTIVATE_BUILD_PATH,
   COUNTS_PATH,
   LINEAGE_PATH,
+  NATIONAL_ARRIVAL_PATH,
   RESET_PATH,
   activateNextBuild,
   countRequest,
@@ -35,7 +36,11 @@ import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myHomeResponse, resetHomeSeen } from './my-home-fixture';
-import { nationalHomeResponse, resetNationalArrivals } from './home-national-fixture';
+import {
+  nationalArrivalResponse,
+  nationalHomeResponse,
+  resetNationalArrivals
+} from './home-national-fixture';
 import { myWorkResponse } from './my-work-fixture';
 import { myResultsFixtureResponse } from './my-results-fixture';
 import { nationalAwardPointsResponse } from './national-award-points-fixture';
@@ -287,6 +292,7 @@ Bun.serve({
     if (pathname === LINEAGE_PATH) return Response.json(observedLineage());
     if (pathname === ACTIVATE_BUILD_PATH)
       return Response.json({ activations: activateNextBuild() });
+    if (pathname === NATIONAL_ARRIVAL_PATH) return nationalArrivalResponse(request);
     if (pathname === RESET_PATH) {
       resetObservations();
       resetValueChecks();

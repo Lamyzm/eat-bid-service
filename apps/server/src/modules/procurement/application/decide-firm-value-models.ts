@@ -10,6 +10,7 @@ import { Effect } from "effect";
 import type { DecideSegmentPick, SegmentPickDecision } from "./decide-segment-pick";
 import type { FirmMarketRound } from "./market-round-reader";
 import type { DecideValueModelSelection, ValueModelSelectionView } from "./decide-value-model-selection";
+import { ValueCheckScoreRowsInvalid } from "./value-check-score-reader";
 import type { ValueReads } from "../shared/value-reads/application/value-reads";
 
 export interface FirmValueModels {
@@ -48,7 +49,7 @@ export class DecideFirmValueModels {
 
   /**
    * 업체 묶음의 재료를 업체 수와 무관한 읽기로 낸다(ADR 0125). 선정은 성적 한 번, V6는 B0가 이미 읽은 업체 시장 회차(`roundsByFirm`)에
-   * 대상 특징·시장 집계 한 번을 더한다. 회차를 못 받았으면(B0 시장 읽기 실패) V6는 null이고 선정은 그대로 낸다.
+   * 대상 특징·시장 집계 한 번을 더한다. 성적 줄이 계약을 어긴 업체만 null이고 다른 업체는 그대로 낸다(#1323). 회차를 못 받았으면(B0 시장 읽기 실패) V6는 null이고 선정은 그대로 낸다.
    */
   async decideFirms(input: {
     readonly supplierPartyIds: readonly bigint[];
@@ -58,9 +59,16 @@ export class DecideFirmValueModels {
   }): Promise<ReadonlyMap<bigint, FirmValueModels | null>> {
     const read = await this.reads.read("selection", () => Effect.runPromise(this.selection.decideFirms(input.supplierPartyIds)));
     if (!read.ok) return new Map(input.supplierPartyIds.map((id) => [id, null] as const));
-    const selections = read.value;
+    const selections = new Map<bigint, ValueModelSelectionView>();
+    let invalid: ValueCheckScoreRowsInvalid | null = null;
+    for (const [id, answer] of read.value) {
+      if (answer instanceof ValueCheckScoreRowsInvalid) invalid ??= answer;
+      else selections.set(id, answer);
+    }
+    // K2 값 줄(`LearnedPickRowsInvalid`)과 같이 요청마다 한 번만 남긴다. 업체 수로 세면 한 번의 잘못된 적재가 업체 많은 계정에서만 크게 보인다.
+    if (invalid !== null) this.reads.fail("selection", invalid);
     const needing = input.supplierPartyIds.filter((id) =>
-      input.allModels || selections.get(id)?.selection.modelId === "v6");
+      selections.has(id) && (input.allModels || selections.get(id)?.selection.modelId === "v6"));
     const rounds = input.roundsByFirm;
     // 회차를 못 받은 까닭은 B0 시장 읽기가 이미 남겼다. 여기서 다시 남기면 한 실패를 두 번 센다.
     const segments = needing.length === 0 || rounds === null

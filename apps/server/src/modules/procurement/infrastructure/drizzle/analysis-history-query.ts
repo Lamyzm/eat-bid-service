@@ -12,6 +12,7 @@ import {
   analysisTargetPredicate,
   dateColumn,
 } from "./analysis-time-series-query";
+import { roundItemReadingJoin } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 
 function populationPredicate(query: AnalysisHistoryQuery): SQL {
@@ -31,6 +32,7 @@ export function analysisHistoryPageSql(query: AnalysisHistoryQuery): SQL {
   const date = dateColumn(query.dateBasis);
   const cohort = sql`${analysisBasePredicate(query, sql`${query.buildId}::bigint`)} ${populationPredicate(query)}`;
   const cursorId = query.cursorAttemptId;
+  const itemReading = roundItemReadingJoin(sql`page`, query.itemFilter.withReadings === true);
   return sql`
     with filtered as (
       select summary.build_id, summary.auction_attempt_id, summary.auction_revision_id, summary.organization_id,
@@ -70,8 +72,10 @@ export function analysisHistoryPageSql(query: AnalysisHistoryQuery): SQL {
          from mart.org_round_summary_item bridge
          join core.code_value code on code.code_value_id = bridge.item_code_value_id
         where bridge.build_id = page.build_id and bridge.auction_attempt_id = page.auction_attempt_id) as items,
+      ${itemReading.column} as item_reading,
       page.base_amount, page.currency
     from (select 1) anchor
     left join page on true
+    ${itemReading.join}
     order by page.sort_at desc nulls last, page.auction_attempt_id desc nulls last`;
 }

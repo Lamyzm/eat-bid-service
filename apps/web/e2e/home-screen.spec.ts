@@ -277,6 +277,30 @@ test.describe('빈 상황', () => {
     );
   });
 
+  test('확장을 연결하지 않은 계정에서 오늘 결과를 하나도 못 읽었으면 0건이라 하지 않고, 오늘 개찰이 없는 날에는 0건이라 한다', async ({
+    page
+  }) => {
+    const middle = frame(page, 'clock').locator('[data-slot="tile-figure"]');
+    await openHome(page, { account: '3-off-stalled' });
+    await expect(middle).toContainText('–건수 모름오늘 나온 결과');
+    await expect(middle).not.toContainText('0건');
+    await openHome(page, { account: '3-off-holiday' });
+    await expect(middle).toContainText(exactly('0건오늘 나온 결과'));
+  });
+
+  test('오늘 개찰이 모두 끝났는데 결과를 하나도 못 읽었으면 펼친 목록의 머리에 들어온 결과가 없다고 쓴다', async ({
+    page
+  }) => {
+    await page.clock.install();
+    await openHome(page, { account: '3-usual-stalled' });
+    await toggle(page, 'clock').click();
+    const list = frame(page, 'clock');
+    await expect(list).toContainText(/다음 개찰 \d+:\d+/);
+    await page.clock.fastForward('08:00:00');
+    await expect(list).toContainText('들어온 결과가 아직 없어요');
+    await expect(list).not.toContainText('결과는 아직 안 나왔어요');
+  });
+
   test('크롬 확장을 연결하지 않은 계정은 오늘 나온 결과를 세고 확장을 연결하라고 안내한다', async ({
     page
   }) => {

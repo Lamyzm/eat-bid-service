@@ -7,6 +7,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { martCoverageSchema, type MartCoverage } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
+import { buildItemWordsVersion } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { bigintValue } from "./postgres-row-values";
 
@@ -30,6 +31,7 @@ type MartBuildLineageRow = Readonly<{
   computed_at: PostgresTimestamp;
   region_scheme: string | null;
   coverage: string | null;
+  item_words_version?: string | null;
 }>;
 
 /**
@@ -75,9 +77,14 @@ export async function readActiveMartBuildAsOf(
   return row === undefined ? null : postgresInstant(row.as_of);
 }
 
+/**
+ * `withItemWords`는 읽어 낸 품목으로 거르거나 센 조회만 켠다. 그 build가 글을 읽지 않았으면 품목 건수가 eaT 품목만의 수라서, 응답이 그 사실을 함께
+ * 말해야 한다(ADR 0138 결정 11). 켜지 않은 조회의 SQL과 record는 옛 꼴 그대로다.
+ */
 export async function readActiveMartBuildLineage(
   database: AuctionReadDatabase,
   martName: string,
+  withItemWords = false,
 ): Promise<MartBuildLineage | null> {
   const result = await database.execute(sql`
     select
@@ -91,6 +98,7 @@ export async function readActiveMartBuildLineage(
         where worst.build_id = build.build_id
         order by ${WORST_COVERAGE_ORDER}
         limit 1) as coverage
+      ${withItemWords ? sql`, ${buildItemWordsVersion(sql`build.build_id`)} as item_words_version` : sql``}
     from mart.build build
     where build.mart_name = ${martName} and build.status = 'active'
   `);
@@ -107,5 +115,6 @@ export async function readActiveMartBuildLineage(
     computedAt,
     coverage: coverageValue(row.coverage),
     regionScheme: row.region_scheme,
+    ...(withItemWords ? { itemWordsVersion: row.item_words_version ?? null } : {}),
   };
 }
