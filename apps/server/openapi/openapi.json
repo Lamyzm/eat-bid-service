@@ -6079,6 +6079,89 @@
         ],
         "type": "object"
       },
+      "BidHistoryState": {
+        "enum": [
+          "counted",
+          "no-bids",
+          "not-linked",
+          "not-computed"
+        ],
+        "type": "string"
+      },
+      "BidHistoryTally": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "$ref": "#/components/schemas/EligibilityArea"
+                },
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                }
+              },
+              "required": [
+                "area",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "emptyItemCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "item": {
+                  "$ref": "#/components/schemas/AuctionItemAtom"
+                },
+                "itemCodeValueId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              },
+              "required": [
+                "itemCodeValueId",
+                "item",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "noticeCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BidHistoryState"
+          },
+          "unknownAreaCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "unknownItemCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "state",
+          "noticeCount",
+          "areas",
+          "unknownAreaCount",
+          "items",
+          "emptyItemCount",
+          "unknownItemCount"
+        ],
+        "type": "object"
+      },
       "BidPosition": {
         "additionalProperties": false,
         "properties": {
@@ -6951,6 +7034,84 @@
         "required": [
           "requestId",
           "items"
+        ],
+        "type": "object"
+      },
+      "BusinessBidHistoryTally": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "$ref": "#/components/schemas/EligibilityArea"
+                },
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                }
+              },
+              "required": [
+                "area",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "emptyItemCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "item": {
+                  "$ref": "#/components/schemas/AuctionItemAtom"
+                },
+                "itemCodeValueId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              },
+              "required": [
+                "itemCodeValueId",
+                "item",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "noticeCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BidHistoryState"
+          },
+          "unknownAreaCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "unknownItemCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "state",
+          "noticeCount",
+          "areas",
+          "unknownAreaCount",
+          "items",
+          "emptyItemCount",
+          "unknownItemCount",
+          "businessId"
         ],
         "type": "object"
       },
@@ -15007,6 +15168,239 @@
           "roster-value-invalid"
         ],
         "type": "string"
+      },
+      "MyBidHistorySummaryV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/BusinessBidHistoryTally"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "calculationVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              "eligibilityRoundBuild": {
+                "additionalProperties": false,
+                "properties": {
+                  "buildId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "calcVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "computedAt": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "coverage": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/MartCoverage"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "regionScheme": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "sourceReleaseId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SourceReleaseIdText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "sourceReleaseId",
+                  "calcVersion",
+                  "computedAt",
+                  "coverage",
+                  "regionScheme"
+                ],
+                "type": "object"
+              },
+              "firmRoundBuild": {
+                "additionalProperties": false,
+                "properties": {
+                  "buildId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "calcVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "computedAt": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "coverage": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/MartCoverage"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "regionScheme": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "sourceReleaseId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SourceReleaseIdText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "sourceReleaseId",
+                  "calcVersion",
+                  "computedAt",
+                  "coverage",
+                  "regionScheme"
+                ],
+                "type": "object"
+              },
+              "roundSummaryBuild": {
+                "additionalProperties": false,
+                "properties": {
+                  "buildId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "calcVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "computedAt": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "coverage": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/MartCoverage"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "regionScheme": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "sourceReleaseId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SourceReleaseIdText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "sourceReleaseId",
+                  "calcVersion",
+                  "computedAt",
+                  "coverage",
+                  "regionScheme"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "asOf",
+              "calculationVersion",
+              "firmRoundBuild",
+              "eligibilityRoundBuild",
+              "roundSummaryBuild"
+            ],
+            "type": "object"
+          },
+          "total": {
+            "$ref": "#/components/schemas/BidHistoryTally"
+          },
+          "window": {
+            "additionalProperties": false,
+            "properties": {
+              "openedBefore": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "openedFrom": {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            },
+            "required": [
+              "openedFrom",
+              "openedBefore"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "window",
+          "total",
+          "businesses",
+          "meta"
+        ],
+        "type": "object"
       },
       "MyBidObservationSupplier": {
         "oneOf": [
@@ -33248,6 +33642,91 @@
           }
         },
         "summary": "넣을 공고 조건 판의 사업장·참가제한지역·품목·마감 칩마다, 그 축만 뺀 나머지 조건 아래 걸리는 열린 공고 수를 조회한다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/bid-history-summary": {
+      "get": {
+        "operationId": "summarizeMyBidHistory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyBidHistorySummaryV1Response"
+                }
+              }
+            },
+            "description": "지난 1년 넣은 공고 요약 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 고른 사업장들이 지난 1년 개찰 명단에 낸 공고를 참가제한지역과 품목마다 센 수를 사업장마다와 합쳐서 낸다.",
         "tags": [
           "내 계정과 조건"
         ]
