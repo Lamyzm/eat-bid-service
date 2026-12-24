@@ -1,5 +1,5 @@
 /**
- * @module 책임: 어느 화면에서나 Ctrl K(맥은 ⌘K)를 받아 머리 찾기 칸을 부르는 한 가지 글쇠를 소유한다. 가운데 명령 창은 걷었다(#997 안 2).
+ * @module 책임: 어느 화면에서나 Ctrl K(맥은 ⌘K)를 받아 머리 찾기 판을 여는 한 가지 글쇠를 소유한다(PDR-0041).
  */
 import { useEffect, useEffectEvent } from 'react';
 

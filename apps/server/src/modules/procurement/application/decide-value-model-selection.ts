@@ -17,7 +17,7 @@ import {
   type ValueModelSelection,
 } from "../domain/value-model-selection";
 import { ProcurementDependencyUnavailable } from "./failures";
-import type { ValueCheckScoreReader, ValueCheckScoreRecord } from "./value-check-score-reader";
+import { ValueCheckScoreRowsInvalid, type ValueCheckScoreReader, type ValueCheckScoreRecord } from "./value-check-score-reader";
 
 export interface ValueModelSelectionView {
   readonly selection: ValueModelSelection;
@@ -47,13 +47,21 @@ export function monthModelWinsOf(record: ValueCheckScoreRecord | null): readonly
 export class DecideValueModelSelection {
   constructor(private readonly reader: ValueCheckScoreReader, private readonly clock: Clock) {}
 
-  /** 업체 묶음의 선정을 성적 한 번 읽기로 낸다(ADR 0125). 성적이 없는 업체도 답이 있다(기록이 적어 전국 1등). */
-  decideFirms(supplierPartyIds: readonly bigint[]): Effect.Effect<ReadonlyMap<bigint, ValueModelSelectionView>, ProcurementDependencyUnavailable> {
+  /**
+   * 업체 묶음의 선정을 성적 한 번 읽기로 낸다(ADR 0125). 성적이 없는 업체도 답이 있다(기록이 적어 전국 1등). 성적 줄이 계약을 어긴 업체는 선정을
+   * 지어내지 않고 그 까닭(`ValueCheckScoreRowsInvalid`)을 그대로 돌려준다(#1323).
+   */
+  decideFirms(
+    supplierPartyIds: readonly bigint[],
+  ): Effect.Effect<ReadonlyMap<bigint, ValueModelSelectionView | ValueCheckScoreRowsInvalid>, ProcurementDependencyUnavailable> {
     const asOf = this.clock.now();
     return Effect.tryPromise({
       try: () => this.reader.readActiveForFirms(supplierPartyIds),
       catch: (cause) => new ProcurementDependencyUnavailable(cause),
-    }).pipe(Effect.map((records) => new Map(supplierPartyIds.map((id) => [id, viewOf(records.get(id) ?? null, asOf)] as const))));
+    }).pipe(Effect.map((records) => new Map(supplierPartyIds.map((id) => {
+      const record = records.get(id) ?? null;
+      return [id, record instanceof ValueCheckScoreRowsInvalid ? record : viewOf(record, asOf)] as const;
+    }))));
   }
 
   decide(supplierPartyId: bigint): Effect.Effect<ValueModelSelectionView, ProcurementDependencyUnavailable> {
