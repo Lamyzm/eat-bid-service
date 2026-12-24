@@ -63,34 +63,35 @@ function others(alias: string, ...released: FacetFlag[]): SQL {
 }
 
 /**
- * 지역마다 같은 시도의 `전체` 코드까지 함께 켰을 때의 서로 다른 공고 수다(#1334). 그 지역 공고 수에 `전체` 공고 수를 더하고 둘 다에 열린 공고를 한
- * 번 뺀다 — 지역마다 두 코드의 합집합을 따로 세면 `전체` 공고 줄이 시군구 수만큼 되풀이된다. `전체` 코드 자신은 더한 만큼 빠져 `area_counts`와
- * 같고, `전체` 코드가 없는 시도는 더하는 줄이 없어 역시 같다. `area_rows`·`area_counts`·`eligibility_sido` CTE가 앞에 있어야 한다.
+ * 지역마다 같은 시도의 `전체` 코드까지 함께 켰을 때의 서로 다른 공고 수다(#1334). 그 시도의 `전체` 공고 수에, 그 지역에는 열렸고 `전체`에는 열리지
+ * 않은 공고 수를 더한다. `전체` 코드 자신은 더할 공고가 없고, `전체` 공고가 없는 시도는 모든 줄이 더할 공고라 둘 다 `area_counts`와 같다.
+ *
+ * `전체`에도 열렸는지는 공고·시도마다 window로 한 번에 표시한다. `area_rows`를 자기 자신과 이으면 CTE라 통계가 없어 줄 수의 곱만큼 견준다(열린
+ * 공고 4,000건에서 요약이 0.12초에서 1초를 넘었다). `area_rows`와 `eligibility_sido` CTE가 앞에 있어야 한다. 묻지 않았으면 세지 않고 null이다.
  */
-function areaWithSidoCtes(): SQL {
-  return sql`
-    whole_rows as (
-      select area_rows.auction_attempt_id, area_rows.sido_prefix
+function areaWithSido(asked: boolean): { readonly ctes: SQL; readonly count: SQL; readonly join: SQL } {
+  if (!asked) return { ctes: sql``, count: sql`null::int`, join: sql`` };
+  const ctes = sql`
+    sido_marked_rows as (
+      select area_rows.code_value_id, area_rows.sido_prefix, sido.code_value_id is not null as is_whole,
+             bool_or(sido.code_value_id is not null) over (partition by area_rows.auction_attempt_id, area_rows.sido_prefix) as in_whole
         from area_rows
-        join eligibility_sido sido on sido.code_value_id = area_rows.code_value_id
+        left join eligibility_sido sido on sido.code_value_id = area_rows.code_value_id
     ),
     whole_counts as (
-      select whole_rows.sido_prefix, count(*)::int as count from whole_rows group by whole_rows.sido_prefix
-    ),
-    whole_overlaps as (
-      select area_rows.code_value_id, count(*)::int as count
-        from area_rows
-        join whole_rows on whole_rows.auction_attempt_id = area_rows.auction_attempt_id and whole_rows.sido_prefix = area_rows.sido_prefix
-       group by area_rows.code_value_id
+      select marked.sido_prefix, count(*)::int as count from sido_marked_rows marked where marked.is_whole group by marked.sido_prefix
     ),
     area_with_sido as (
-      select area_counts.code_value_id,
-             area_counts.count + coalesce(whole_counts.count, 0) - coalesce(whole_overlaps.count, 0) as count
-        from area_counts
-        join eligibility_area_code code on code.code_value_id = area_counts.code_value_id
-        left join whole_counts on whole_counts.sido_prefix = code.sido_prefix
-        left join whole_overlaps on whole_overlaps.code_value_id = area_counts.code_value_id
+      select marked.code_value_id, coalesce(max(whole_counts.count), 0) + (count(*) filter (where not marked.in_whole))::int as count
+        from sido_marked_rows marked
+        left join whole_counts on whole_counts.sido_prefix = marked.sido_prefix
+       group by marked.code_value_id
     ),`;
+  return {
+    ctes,
+    count: sql`area_with_sido.count`,
+    join: sql`join area_with_sido on area_with_sido.code_value_id = area_counts.code_value_id`,
+  };
 }
 
 export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet: OpenAuctionFacetQuery): SQL {
@@ -108,6 +109,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
        and link.role = ${ELIGIBILITY_AREA_ROLE}
        and link.code_value_id = any(${areaSet}::bigint[]))`;
   const areaSetPredicate = excludeUnknown ? areaSetMatch : sql`(${areaSetMatch} or not scope.eligibility_observed)`;
+  const withSido = areaWithSido(facet.areaWithSido === true);
   return sql`
     with ${eligibilityAreaCodeCte()},
     ${eligibilitySidoCte()},
@@ -160,7 +162,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
     area_counts as (
       select area_rows.code_value_id, count(*)::int as count from area_rows group by area_rows.code_value_id
     ),
-    ${facet.areaWithSido === true ? areaWithSidoCtes() : sql``}
+    ${withSido.ctes}
     sido_counts as (
       select area_rows.sido_prefix, count(distinct area_rows.auction_attempt_id)::int as count from area_rows group by area_rows.sido_prefix
     ),
@@ -210,11 +212,11 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
          left join sido_shape on sido_shape.from_code_value_id = sido.code_value_id) as eligibility_sidos,
       (select coalesce(json_agg(json_build_object(
                  'codeValueId', code.code_value_id::text, 'code', code.code, 'scheme', code.scheme, 'label', code.label,
-                 'count', area_counts.count, 'countWithSido', ${facet.areaWithSido === true ? sql`area_with_sido.count` : sql`null::int`}
+                 'count', area_counts.count, 'countWithSido', ${withSido.count}
                ) order by area_counts.count desc, code.code), '[]'::json)
          from area_counts
          join eligibility_area_code code on code.code_value_id = area_counts.code_value_id
-         ${facet.areaWithSido === true ? sql`join area_with_sido on area_with_sido.code_value_id = area_counts.code_value_id` : sql``}
+         ${withSido.join}
        ) as eligibility_areas,
       (select count(*) filter (where not scope.eligibility_observed and ${others("scope", "f_area")}) from scope)::int as eligibility_unobserved,
       (select case when ${areaSet}::text is null then null

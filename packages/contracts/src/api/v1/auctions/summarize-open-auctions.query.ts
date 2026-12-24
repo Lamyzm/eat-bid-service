@@ -39,6 +39,9 @@ type OpenAuctionSummaryFacetQuery = { include?: readonly string[]; facetDay?: st
  */
 function openAuctionSummaryFacetRule<Query extends OpenAuctionSummaryFacetQuery>(ctx: z.core.ParsePayload<Query>): void {
   const facets = ctx.value.include?.includes("facets") === true;
+  if (ctx.value.include !== undefined && new Set(ctx.value.include).size !== ctx.value.include.length) {
+    ctx.issues.push({ code: "custom", message: "include에 같은 값을 두 번 보낼 수 없습니다.", input: ctx.value, path: ["include"] });
+  }
   if (ctx.value.include?.includes("area-with-sido") === true && !facets) {
     ctx.issues.push({ code: "custom", message: "area-with-sido는 include=facets와 함께 보냅니다.", input: ctx.value, path: ["include"] });
   }
