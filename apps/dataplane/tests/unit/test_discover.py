@@ -302,7 +302,7 @@ def test_poll_open은_기준과_신호가_같은_공고의_상세를_계획하�
     )
 
 
-def test_poll_open은_BID_CNT가_오른_공고와_기준에_없던_공고만_상세를_계획한다() -> None:
+def test_poll_open은_BID_CNT만_오른_공고는_두고_기준에_없던_공고만_상세를_계획한다() -> None:
     repository = _기록저장소(baseline=_기준({"1": 0, "3": 5}))
     client = _쪽클라이언트(
         (_목록_xml(3, ("3", "1"), bid_counts={"3": 6}), _목록_xml(3, ("2",)))
@@ -310,18 +310,17 @@ def test_poll_open은_BID_CNT가_오른_공고와_기준에_없던_공고만_상
 
     result = discover_release(_계획(mode="poll-open"), repository, client)
 
-    assert result.detail_external_bid_ids == ("2", "3")
-    assert repository.detail_ids == ["2", "3"]
+    assert result.detail_external_bid_ids == ("2",)
+    assert repository.detail_ids == ["2"]
     assert result.refetch_reason_counts == {
         "new": 1,
-        "signal-changed": 1,
-        "unchanged": 1,
+        "unchanged": 2,
     }
     assert result.discovered_manifest_sha256 == sha256(b'["1","2","3"]').hexdigest()
     assert repository.release_plan is not None
     assert [
         (item.endpoint, item.expected_count) for item in repository.release_plan.datasets
-    ] == [("bid-list", 3), ("bid-detail", 2)]
+    ] == [("bid-list", 3), ("bid-detail", 1)]
 
 
 def test_poll_open이라도_봉인된_기준이_없으면_전부_상세를_계획한다() -> None:

@@ -36,18 +36,21 @@ _MART_COMPANION_DELETES: Mapping[MartName, tuple[str, ...]] = {
     ),
 }
 
-# 어느 mart든 build마다 함께 적는 부속 표(보유율·제외)다. 재개·회수가 build의 행을 지울 때 함께 지운다 — 하나라도
+# 어느 mart든 build마다 함께 적는 부속 표(보유율·제외·모르는 낱말·읽은 낱말 표)다. 재개·회수가 build의 행을 지울 때 함께 지운다 — 하나라도
 # 빠지면 재개한 build가 같은 grain을 다시 넣다 끊기거나 남은 부속 행의 FK가 build 삭제를 막는다. 쓰기 지도 검사가
 # 표 이름을 리터럴로 읽으므로 문장을 그대로 적는다.
 _BUILD_SIDE_DELETES: tuple[str, ...] = (
     "delete from mart.build_coverage where build_id = %s",
     "delete from mart.build_exclusion_month where build_id = %s",
     "delete from mart.build_stale_auction where build_id = %s",
+    "delete from mart.build_vocabulary_gap where build_id = %s",
+    "delete from mart.build_item_words where build_id = %s",
 )
 
-# 물린 build의 행을 얼마나 오래 남기는가. 참여 수 추이가 지난 관측점을 읽는 mart만 길게 잡는다.
+# 물린 build의 행을 얼마나 오래 남기는가. 지난 build를 다시 읽는 열린 공고 스냅숏만 길게 잡는다.
 #
-# 회차 요약·분포의 물린 build는 아무도 읽지 않는다(지난 build를 읽는 것은 참여 수 추이의 스냅샷뿐이다).
+# 회차 요약·분포의 물린 build는 아무도 읽지 않는다. 지난 build를 읽는 것은 스냅숏뿐이고 읽는 곳은 둘이다 — 참여 수 추이의 관측점과,
+# 활성 build에서 빠졌다 돌아온 공고가 처음 보인 시각을 이어 받는 규칙(`visible_since.py`). 스냅숏의 보존을 줄이면 둘 다 짧아진다.
 # 그래도 0이 아닌 이유는 전환 직전에 활성 build id를 읽은 요청이 행을 다 읽을 시간이다. 예전에는 1일이었는데,
 # 정시 수집이 30분마다 build를 물리고 백필로 한 벌이 열 배쯤 커지자(회차 요약 87만 행) 1일치 사본 40여 벌이
 # 55GB를 들고 노드 디스크를 채웠다(2026-10-07, EAT-303). 3시간이면 사본은 대여섯 벌이다.

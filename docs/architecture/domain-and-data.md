@@ -2,7 +2,7 @@
 id: DOMAIN-AND-DATA
 status: active
 canonical_for: domain-model-ssot-and-code-schemes
-last_reviewed: 2026-10-07
+last_reviewed: 2026-12-24
 review_trigger: authority-schema-identity-or-code-scheme-change
 ---
 
@@ -238,6 +238,7 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
 
 - `BidSubmission`: 업체, 제출/취소 상태, 제출 시각, 금액, 투찰률, 순위, source status
 - `AwardDecision`: 낙찰/유찰/재공고 등 결정, 결정 시각, 선택된 submission/업체, 원본 근거
+- `ReservePriceDraw`: 복수예정가격 추첨 후보(번호·배율·금액)와 원천이 말한 뽑힘 표시
 - withdrawal은 낙찰 실패와 다른 상태다.
 - 동일 공고의 source revision에 따라 결과가 정정될 수 있으므로 관측 이력을 보존한다.
 
@@ -299,6 +300,13 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
   좌표다. 파티션 테이블을 참조하는 FK는 동작하지만 연도 추가 때마다의 `DETACH`/`ATTACH`와 씨름하게
   되므로 운영 절차의 단순함을 참조 무결성 위에 둔다. 대신 projector가 같은 트랜잭션에서 좌표의 존재와
   그 행의 판정 코드가 `002`인지 검증한다.
+- **추첨 후보는 revision당 한 줄이고 배열 넷이 같은 자리끼리 후보 하나다**(#1293,
+  [ADR 0134](../adr/0134-reserve-price-draw-and-opening-day.md) 결정 1). `core.reserve_price_draw`가 번호
+  (`candidate_sequences`, 명단의 `draw_numbers`가 가리키는 코드), 기초금액 대비 배율(`candidate_ratios`), 금액
+  (`candidate_amounts`)과 뽑힘 표시의 코드값 id(`selection_code_value_ids`, `eat:reserve-price-selection-flag`)를 갖는다.
+  길이가 어긋나거나 빈 자리가 있으면 check 제약이 거절한다. 뽑힘은 원천 표시 그대로다. 업체가 고른 번호 수로 다시 세지 않고,
+  예정가격(`planned_amount`)을 후보의 평균으로 채우지 않는다. 줄이 없으면 그 revision에서 추첨을 관측하지 못했거나, 표가 생기기
+  전에 공개한 revision이라 옮기지 않은 것이다. 지난 공고는 가장 새 revision만 옮긴다(결정 2).
 - **재발행은 upsert 멱등이다.** `on conflict ... do nothing` 뒤 기존 행을 읽어 값이 같은지 확인하고
   다르면 실패로 끊는다. 삭제-재삽입은 봉인된 발행물의 append-only 계약과 어긋나고 부분 실패가 현재
   공개 뷰를 비운다.
@@ -908,7 +916,9 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 아니라 그 줄이 처음 실린 build의 활성화 시각을 읽는다. 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래
 안에서 값을 정한다.
 
-- `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇고, 없던 공고만 이 build의 활성화 시각을 받는다.
+- `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇는다. 거기 없는 공고는 보존 중인 물린 build
+  가운데 가장 먼저 활성이 된 것의 값을 잇고(잠시 빠졌다 돌아온 공고), 어디에도 없던 공고만 이 build의 활성화 시각을 받는다. 실패한 build는
+  보지 않는다.
 - `mart.org_round_summary.result_visible_at`: 앞 활성 회차 요약 build에 명단 없이 있던 회차에 명단(`list_count`)이 생긴 때 그 build의 활성화
   시각을 받고, 이미 명단이 있던 회차는 값을 잇는다. 명단이 없으면 null이다.
 - 둘 다 null은 "모름"이다. 앞 활성 build가 없는 첫 build, 열이 생기기 전부터 있던 줄, 앞 build에 없다가 명단을 들고 처음 나타난 회차(백필·재처리로
@@ -948,6 +958,14 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 강조·흐름 차트의 "같은 조건" 판정은 이 집합으로 한다. 낙찰률 분포의 `item_code_value_id` 자리는 어떤 규칙도 채우지
 않던 죽은 코호트 축이라 같은 판에서 지웠다 — 품목 코호트가 필요해지면 새 calc_version에서 명시 축으로 다시 세운다
 (PDR-0004: 품목은 코호트를 좁히지 않는다).
+
+**읽어 낸 품목은 다리표와 다른 표에 있다([ADR 0138](../adr/0138-item-reading-from-word-table.md)).** eaT 품목 칸이 빈 공고(약 1/3)와 품목 칸에 옛 낱말(`축산물`)이
+남은 공고는 빌더가 품목 칸의 옛 낱말, 제목 순서로 낱말 표(`core/item_words.py`)를 적용해 읽는다. 제목은 이미 core에 있어 원문을 다시 파싱하지 않는다. 결과는 `mart.open_auction_snapshot_item_reading`과
+`mart.org_round_summary_item_reading`에 품목마다 한 줄로 두고, 줄은 출처(`source`), 확실성(`certainty`: `named`는 글이 그 품목을 말함, `possible`은 묶음 이름이라
+섞일 수 있음), 읽은 낱말(`word`)을 갖는다. 읽은 표의 버전은 `mart.build_item_words(build_id, words_version)`에 build마다 한 줄로 둔다. 줄이 없는 build는 공고 글을 읽지
+않은 build이고, 그래서 "글이 품목을 말하지 않았다"와 "아직 읽지 않았다"가 나뉜다. 다리표는 eaT의 관측이고 이 표는 우리의 해석이라 섞지 않는다. 자리 배정과 K2는 이 표를
+읽지 않는다. 표에 없는 낱말은 `build_vocabulary_gap`에 체계 이름 `eatbid:item-words`로 세며 `item-vocabulary-gap` 경보와 무관하다. API는
+요청이 `include=item-reading`을 보낼 때만 이 표들을 쓴다.
 
 **학습 맞춤 mart 둘([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 연구 실험실의 학습 모형 K2를 옮긴 것이고 core 사실과 계산 대상 view에서
 만든다. 값 build마다 대상 업체의 결과를 부속 표 하나에 남긴다.

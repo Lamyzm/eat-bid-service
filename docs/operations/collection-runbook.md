@@ -2,7 +2,7 @@
 id: COLLECTION-RUNBOOK
 status: active
 canonical_for: collection-workflow-recovery-procedures
-last_reviewed: 2026-09-18
+last_reviewed: 2026-12-24
 review_trigger: workflow-template-stage-or-publication-lineage-change
 ---
 
@@ -586,10 +586,35 @@ mart는 발행마다 새 build로 통째 다시 만들고 이전 활성 build를
 1. 조각을 본다(읽기 전용). `select fragment, row_count from mart.build_vocabulary_gap gap join mart.build b using (build_id) where b.status = 'active' and b.mart_name in ('open_auction_snapshot', 'org_round_summary')`. 스냅샷과 회차 요약이 같은 규칙으로 다리표를 채우므로 둘 다 본다(EAT-256).
 2. 원천이 새 원자를 보내기 시작한 것이면 `packages/db/src/seeds/auction-items.ts`와 `packages/contracts/src/values/auction-item.ts`,
    `apps/dataplane/src/eatbid/source/eat/code_schemes.py`의 목록을 함께 늘린다(셋이 같은 여덟을 읽는지 단위 시험이 고정한다).
-   묶음 이름(`축산`)이나 오타처럼 원자가 아닌 것은 어휘에 넣지 않는다 — 그 판단은 설계 문서 §4.6(제목 추정) 층의 일이다.
+   묶음 이름(`축산물`)이나 오타처럼 원자가 아닌 것은 어휘에 넣지 않는다. 그런 낱말은 낱말 표(`core/item_words.py`, ADR 0138)에 더하면 다음 build부터
+   `…_item_reading` 표에 읽힌다. 표를 고치면 `ITEM_WORDS_VERSION`을 올린다.
 3. 시드가 든 이미지가 배포되면 다음 build부터 다리 행이 생기고 격리 행이 사라져 위반이 닫힌다. 재수집·replay는 필요 없다
    (원본 라벨은 `item_label`에 그대로 있다).
 
+낱말 표가 옛 낱말을 읽어 내도 이 위반은 닫히지 않는다. 위반은 eaT 품목 어휘(`scheme_namespace = 'eatbid:auction-item'`)의 빈틈을 세고, 옛 낱말은 여전히
+그 어휘 밖이기 때문이다. 낱말 표에도 없는 낱말은 같은 표에 `eatbid:item-words`로 따로 세며 경보를 울리지 않는다. 표를 넓힐 때 본다(읽기 전용).
+
+```sql
+select gap.fragment, gap.row_count
+  from mart.build_vocabulary_gap gap join mart.build b using (build_id)
+ where b.status = 'active' and b.mart_name = 'org_round_summary' and gap.scheme_namespace = 'eatbid:item-words'
+ order by gap.row_count desc limit 50;
+```
+
+읽은 수와 채운 시간은 다음 SQL로 본다(읽기 전용). 이 표가 처음 든 이미지가 배포된 뒤 첫 `history-marts`(§4.11)에서 한 번 확인한다. 원문 표본에서 품목 칸이 빈 공고의 94%가
+제목으로 읽혔으므로 `title`이 가장 많아야 한다.
+
+```sql
+select b.mart_name, b.build_id, w.words_version  -- null이면 아직 글을 읽지 않은 build다
+  from mart.build b left join mart.build_item_words w using (build_id)
+ where b.status = 'active' and b.mart_name in ('open_auction_snapshot', 'org_round_summary');
+select r.source, r.certainty, count(*) as items, count(distinct r.auction_attempt_id) as rounds
+  from mart.org_round_summary_item_reading r join mart.build b using (build_id)
+ where b.status = 'active' and b.mart_name = 'org_round_summary'
+ group by 1, 2 order by items desc;
+select build_id, fill_finished_at - fill_started_at as fill_duration, row_count
+  from mart.build where mart_name = 'org_round_summary' order by build_id desc limit 5;
+```
 
 ### 4.10 발행에서 뺀 공고가 남아 있다 — `unresolved-exclusion` (2026-09-29, EAT-294, ADR 0061)
 
@@ -765,6 +790,60 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
   보임(`first_visible_at`) → 값(`first_valued_at`) 가운데 어디서 벌어졌는지가 원인이다. 감지가 늦으면 수집 회차가 돌지 않은 것이고
   (§4.4, `cron-workflow`), 발행 뒤 보임이 늦으면 `marts` 단계(`eatbid-open-snapshot-build` mutex)를 본다.
 - 처음 본 시각은 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover만 적는다. 백필은 적지 않는다.
+
+### 4.15 지난 공고의 예비가격 후보 옮기기 — `backfill-reserve-price-draws` (2026-12-24, #1293, ADR 0134)
+
+`core.reserve_price_draw`는 새로 투영하는 공고부터 채워진다. 그 전에 공개한 공고는 이 명령이 공고마다 가장 새 개정본 하나씩 옮긴다. **옮기기는
+운영 DB 쓰기라 사장님 승인을 받은 뒤 사람이 제출한다.** 예약하지 않는다. 옮기지 않아도 화면은 열리고, 지난 공고의 다시 보기에서 번호 단계만
+빠진다.
+
+| 인자 | 값 | 비우면 |
+| --- | --- | --- |
+| `draw-mode` | `count`(옮길 양만 셈, 쓰지 않음), `copy`(옮김) | `count` |
+| `opened-from` | 개찰 예정일의 시작(한국 시간, `YYYY-MM-DD`). 그날부터 열린 공고만 다룬다. 모든 공고는 `all` | 명령이 거절하고 끝난다 |
+
+1. 릴리스를 확인한다. 표를 만든 마이그레이션과 투영이 함께 나가 있어야 한다. 새 공고의 줄이 생기고 있으면 된다. 배포 전에 시작한
+   재처리(`replay`)가 남아 있으면 끝난 뒤에 제출한다. 옛 이미지는 줄을 만들지 않으므로 옮기기가 지나간 범위에 줄 없는 공고를 늦게 남길 수 있다.
+
+   ```sql
+   select count(*) as draws, max(auction_revision_id) as last_revision_id from core.reserve_price_draw;
+   ```
+
+2. 옮길 양을 센다. 아무것도 쓰지 않는다. 날짜는 화면이 여는 최근 1년(366일)의 첫날로 바꾼다.
+
+   ```powershell
+   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws -p draw-mode=count -p opened-from=2025-12-24
+   ```
+
+   결과의 `draws`가 옮길 줄 수이고 `estimated-bytes`가 표와 색인의 예상 크기다. 한 줄은 860바이트로 어림한다(합성 7만 5천 줄 실측). WAL도 비슷한
+   크기로 쌓인다. 노드 여유가 `estimated-bytes`의 세 배에 5GB를 더한 것보다 적으면 시작하지 않는다.
+   최근 1년은 로컬 합성 자료로 세기 20초, 옮기기 1분쯤이다. 운영은 디스크에서 읽어 더 걸린다. 여기서 걸린 시간의 네 배를 옮기는 시간으로 본다.
+   **승인을 여쭙기 전에 `opened-from`, `draws`, `estimated-bytes`, 걸린 시간을 적어 둔다.** 성공한 Workflow는 1시간 뒤 지워진다.
+   `auctions-without-candidates`는 정규화 기록에 후보가 없는 공고다. 유찰과 개찰 전 공고가 여기에 들어가므로 0이 아닌 것이 정상이다.
+3. 승인을 받고 최근 1년을 옮긴다. 날짜는 2번과 같게 적는다.
+
+   ```powershell
+   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws -p draw-mode=copy -p opened-from=2025-12-24
+   ```
+
+   공고 id 5,000개마다 커밋하고 로그에 `mode=copy opened-from=… auction=<지금>/<끝> draws=…` 한 줄을 남긴다. 발행 mutex를 잡지 않으므로 정시 수집은
+   그대로 돈다. 공고 id는 개찰일 순서가 아니고 빈 번호도 많아 `draws`가 고르게 늘지 않는다. 진행은 `auction`으로 본다.
+4. 끊기면 같은 명령을 다시 제출한다. 이미 있는 줄은 건너뛰고 빠진 줄만 채운다. 풀어야 할 자물쇠는 없다. exit 69는 같은 개정본을 다시
+   투영하는 재처리와 부딪혔다는 뜻이다. 고칠 것 없이 다시 제출하면 된다.
+5. 끝나면 2번을 다시 제출해 `draws`가 0인지 확인한다. 0이 아니면 3번을 한 번 더 제출한다.
+6. 옛 공고까지 옮기기로 하면 `opened-from=all`로 2~5번을 되풀이한다. 이미 옮긴 최근 1년은 건너뛴다.
+
+- 뽑힘 표시(`CHC_YN`)가 Y·N이 아닌 후보도 투영과 똑같이 새 코드값으로 옮긴다. 응답에서는 뽑힘 여부가 null로 나간다. 아래 조회에 Y·N 말고 다른 코드가
+  있으면 뜻부터 확인한다.
+
+  ```sql
+  select value.code, value.code_value_id from core.code_value value join core.code_scheme scheme using (code_scheme_id)
+   where scheme.namespace = 'eat:reserve-price-selection-flag';
+  ```
+
+- `reserve_price_draw_candidates_present` 위반으로 멈추면 번호·배율·금액 가운데 빈 칸이 있는 정규화 기록이 있다는 뜻이다. 그 묶음만 취소되고
+  앞 묶음은 남는다. 값을 채워 넣지 말고 그 기록부터 확인한다.
+- 잘못 옮겼으면 `core.reserve_price_draw`에서 그 개정본의 줄을 지우고 다시 제출한다. 원본은 정규화 기록에 그대로 있다.
 
 ### 4.16 실제 개찰 시각을 켜고 지난 공고를 한 번에 다시 읽기 — `eat-v8` (2026-12-24, #1311, #496, #635)
 

@@ -65,7 +65,7 @@ export class FindAnalysisHistory {
 
   execute(input: FindAnalysisHistoryInput): Effect.Effect<AnalysisHistoryResult, HistoryFailure, never> {
     return assertAnalysisAxesExist(this.axes, input.targetOrganizationId, input.comparisonScope).pipe(
-      Effect.flatMap(() => this.dependency(() => this.reader.activeLineage())),
+      Effect.flatMap(() => this.dependency(() => this.reader.activeLineage(input.itemFilter.withReadings === true))),
       Effect.flatMap((lineage): Effect.Effect<AnalysisHistoryResult, HistoryFailure, never> => {
         if (lineage === null) {
           // 활성 build가 없는데 다음 페이지를 달라면 그 build는 사라진 것이다. 빈 목록으로 답하면 사용자가
