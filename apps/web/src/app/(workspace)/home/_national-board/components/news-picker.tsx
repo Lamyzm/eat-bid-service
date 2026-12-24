@@ -20,13 +20,13 @@ import { TILE_FOCUS } from '../utils/tile-focus';
 
 export function NewsPicker({
   totals,
-  late,
+  unreadLanes,
   picked,
   onPick
 }: {
   readonly totals: IntakeRegionCounts;
-  /** 수집이 늦은 갈래다. */
-  readonly late: readonly IntakeLane[];
+  /** 소식을 읽지 못한 갈래다. */
+  readonly unreadLanes: readonly IntakeLane[];
   readonly picked: NewsKind;
   readonly onPick: (kind: NewsKind) => void;
 }) {
@@ -45,7 +45,7 @@ export function NewsPicker({
           <ToggleGroupItem
             key={kind}
             value={kind}
-            aria-label={`${NEWS_NAME[kind]} ${newsCountText(count, kind, late)}`}
+            aria-label={`${NEWS_NAME[kind]} ${newsCountText(count, kind, unreadLanes)}`}
             className={cn(
               'pressable relative isolate h-10 cursor-pointer gap-1.5 rounded-nav px-3.5 text-control font-semibold whitespace-nowrap text-tile-sub hover:bg-transparent hover:text-tile-ink aria-pressed:z-1 aria-pressed:bg-transparent aria-pressed:text-tile-ink max-lg:h-11 max-lg:flex-1 max-lg:px-2 dark:aria-pressed:text-tile-ground',
               TILE_FOCUS
@@ -60,7 +60,7 @@ export function NewsPicker({
             ) : null}
             {NEWS_NAME[kind]}
             <FlowText roll='digits' className='text-heading font-bold tracking-number tabular-nums'>
-              {newsDigits(count, kind, late)}
+              {newsDigits(count, kind, unreadLanes)}
             </FlowText>
           </ToggleGroupItem>
         );

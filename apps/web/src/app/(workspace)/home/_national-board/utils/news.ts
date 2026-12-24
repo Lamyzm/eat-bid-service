@@ -27,13 +27,21 @@ export function newsCount(
 }
 
 /** 화면에 쓰는 건수의 숫자다. 아직 읽지 못한 갈래는 0 대신 `–`다. */
-export function newsDigits(count: number, kind: NewsKind, late: readonly IntakeLane[]): string {
-  return isUnread(count, kind, late) ? '–' : groupDigits(count);
+export function newsDigits(
+  count: number,
+  kind: NewsKind,
+  unreadLanes: readonly IntakeLane[]
+): string {
+  return isUnread(count, kind, unreadLanes) ? '–' : groupDigits(count);
 }
 
 /** 읽어 줄 건수다. */
-export function newsCountText(count: number, kind: NewsKind, late: readonly IntakeLane[]): string {
-  return isUnread(count, kind, late) ? '건수 모름' : formatCount(count);
+export function newsCountText(
+  count: number,
+  kind: NewsKind,
+  unreadLanes: readonly IntakeLane[]
+): string {
+  return isUnread(count, kind, unreadLanes) ? '건수 모름' : formatCount(count);
 }
 
 const EMPTY_SUBJECT: Readonly<Record<NewsKind, string>> = {

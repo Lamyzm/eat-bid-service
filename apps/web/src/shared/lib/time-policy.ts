@@ -67,6 +67,15 @@ export const intakePoll = Object.freeze({
   arrivalLife: elapsedMinutes(30)
 });
 
+/**
+ * 반영한 지 이만큼이 넘은 갈래의 소식은 읽지 못한 것으로 보고 `0건`이라고 하지 않는다(#1332). 서버의 `수집 늦음` 판정(ADR 0121 결정 5)과는
+ * 따로 정한 값이다. 서버는 도는 회차의 시작부터, 여기서는 마지막으로 반영한 때부터 잰다. 그래서 회차가 길어지면 `수집 늦음` 표지가 없어도 그 사이의 소식은 아직
+ * 읽지 못한 것이다.
+ */
+export const intakeUnread = Object.freeze({
+  after: elapsedMinutes(90)
+});
+
 /** 홈의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
 export const homeBeat = Object.freeze({
   second: elapsedSeconds(1),
@@ -142,6 +151,22 @@ export const requestBudget = Object.freeze({
  */
 export const toastTimeout = Object.freeze({
   failure: elapsedSeconds(4)
+});
+
+/**
+ * 찾기 칸에 적던 손을 멈추고 목록을 부르기까지(#1180). 글자마다 부르면 한 이름을 적는 동안 서버 조회와 주소가 여러 번 바뀐다. 0.3초는 이어 치는
+ * 손을 끊지 않으면서 멈춘 뒤 바로 바뀌었다고 느끼는 만큼이다.
+ */
+export const searchPause = Object.freeze({
+  typing: elapsedSeconds(0.3)
+});
+
+/**
+ * 결과의 점이 내 값에서 eatbid 값으로 옮겨 가는 시간(#1180). 사장님이 시안에서 고른 0.45~0.50초다. 짧으면 점을 눈으로 따라가지 못하고, 길면 바뀐
+ * 숫자를 읽으려고 기다린다.
+ */
+export const dotTravel = Object.freeze({
+  move: elapsedSeconds(0.48)
 });
 
 /**

@@ -32,10 +32,10 @@ import { GhostWaffle, Waffle } from './waffle';
 
 export function ResultsFace({
   home,
-  late
+  unreadLanes
 }: {
   readonly home: MyHomeV2Response;
-  readonly late: readonly IntakeLane[];
+  readonly unreadLanes: readonly IntakeLane[];
 }) {
   const fresh = useNewResults(home);
   const view = resultsView(home);
@@ -48,7 +48,7 @@ export function ResultsFace({
       return (
         <MonthFace
           figures={view.figures}
-          unread={isMonthUnread(home, late)}
+          unread={isMonthUnread(home, unreadLanes)}
           scope={home.businesses.map(({ businessId }) => businessId).join()}
           news={fresh}
         />
@@ -74,7 +74,7 @@ function MonthFace({
   news
 }: {
   readonly figures: ResultFigures;
-  /** 수집이 늦어 이번 달 결과를 하나도 읽지 못했는가다. */
+  /** 이번 달 결과를 하나도 읽지 못했는가다. */
   readonly unread: boolean;
   readonly scope: string;
   readonly news: NewCount | null;

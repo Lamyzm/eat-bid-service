@@ -29,7 +29,12 @@ import {
   type SourceAuction
 } from './home/source';
 import type { NameOf } from './home/tally';
-import { COLLECTED_THROUGH, nationalSceneOf, type NationalScene } from './national/scene';
+import {
+  COLLECTED_THROUGH,
+  USUAL_THROUGH,
+  nationalSceneOf,
+  type NationalScene
+} from './national/scene';
 
 /** 어제 오후 3시(KST)에 마지막으로 확인한 사람이다. 어제 늦은 결과와 오늘 결과가 새 결과로 남는다. */
 export const LAST_SEEN = '2026-12-22T06:00:00Z';
@@ -140,36 +145,23 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
     return Response.json({ seenThrough });
   }
 
-  const { linked, auctions } = homeAccountSource(account);
-  const chosen = searchParams.getAll('businessId');
-  if (chosen.some((id) => !linked.some((business) => business.businessId === id)))
-    return forbidden();
-  const businesses =
-    chosen.length === 0
-      ? linked
-      : linked.filter((business) => chosen.includes(business.businessId));
-  const picked = auctions.flatMap((auction) => {
-    const bids = auction.bids.filter((bid) =>
-      businesses.some((business) => business.businessId === bid.businessId)
-    );
-    return bids.length === 0 ? [] : [narrowed(auction, bids)];
-  });
-  const input = {
-    auctions: picked,
-    businesses,
-    linked: account.scene !== 'zero',
-    nameOf: nameOfAccount(account, auctions)
-  };
+  const { auctions } = homeAccountSource(account);
+  const input = homeAccountInput(account, searchParams.getAll('businessId'));
+  if (input === 'forbidden') return forbidden();
 
   if (operation === myHomeV2Operations.getMyHome) {
     if (account.scene === 'down') return unavailable();
+    const include = searchParams.getAll('include');
     return Response.json(
       homeResponse({
         ...input,
         all: auctions,
         connected: account.scene !== 'off',
         seenThrough: seen.get(account.key) ?? firstSeen(account.scene),
-        withRegion: searchParams.getAll('include').includes('region')
+        withRegion: include.includes('region'),
+        resultsThrough: include.includes('collected')
+          ? (COLLECTED_THROUGH[nationalSceneOf(account)] ?? USUAL_THROUGH)
+          : null
       })
     );
   }
@@ -198,10 +190,33 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
     : Response.json(dayResponse({ ...input, day, cursor: searchParams.get('cursor') }));
 }
 
+/** 고른 사업장(없으면 전부)만 남긴 원천이다. 결과 화면의 응답기도 같은 줄을 센다. */
+export function homeAccountInput(account: HomeAccount, chosen: readonly string[]) {
+  const { linked, auctions } = homeAccountSource(account);
+  if (chosen.some((id) => !linked.some((business) => business.businessId === id)))
+    return 'forbidden' as const;
+  const businesses =
+    chosen.length === 0
+      ? linked
+      : linked.filter((business) => chosen.includes(business.businessId));
+  const picked = auctions.flatMap((auction) => {
+    const bids = auction.bids.filter((bid) =>
+      businesses.some((business) => business.businessId === bid.businessId)
+    );
+    return bids.length === 0 ? [] : [narrowed(auction, bids)];
+  });
+  return {
+    auctions: picked,
+    businesses,
+    linked: account.scene !== 'zero',
+    nameOf: nameOfAccount(account, auctions)
+  };
+}
+
 /**
  * 고른 사업장의 투찰만 남긴다. 고르지 않은 내 사업장이 낙찰한 공고는 그 업체를 다른 업체로 옮겨야 낙찰 업체가 바뀌지 않는다.
  */
-function narrowed(auction: SourceAuction, bids: SourceAuction['bids']): SourceAuction {
+export function narrowed(auction: SourceAuction, bids: SourceAuction['bids']): SourceAuction {
   const others = auction.bids
     .filter((bid) => !bids.includes(bid) && bid.rate >= auction.floor)
     .toSorted((left, right) => left.rate - right.rate);

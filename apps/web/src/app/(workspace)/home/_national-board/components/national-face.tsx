@@ -14,11 +14,11 @@ const FACE_KINDS = ['notices', 'results'] as const;
 
 export function NationalFace({
   regions,
-  late
+  unreadLanes
 }: {
   readonly regions: IntakeRegionsV1Response;
-  /** 수집이 늦은 갈래다. */
-  readonly late: readonly IntakeLane[];
+  /** 소식을 읽지 못한 갈래다. */
+  readonly unreadLanes: readonly IntakeLane[];
 }) {
   const unplaced = newsCount(regions.unknownRegion, 'all');
   return (
@@ -30,10 +30,12 @@ export function NationalFace({
               <dt className='text-label font-semibold text-tile-sub'>{NEWS_NAME[kind]}</dt>
               <dd>
                 <TileNumber size='fact'>
-                  <span className='sr-only'>{newsCountText(regions.totals[kind], kind, late)}</span>
+                  <span className='sr-only'>
+                    {newsCountText(regions.totals[kind], kind, unreadLanes)}
+                  </span>
                   <span aria-hidden>
                     <EntryNumber followed={false}>
-                      {newsDigits(regions.totals[kind], kind, late)}
+                      {newsDigits(regions.totals[kind], kind, unreadLanes)}
                     </EntryNumber>
                   </span>
                 </TileNumber>
@@ -49,7 +51,7 @@ export function NationalFace({
         )}
       </div>
       <TileFigure>
-        <SidoPicture sidos={sidoViews(regions, { kind: 'all', late })} counted='all' />
+        <SidoPicture sidos={sidoViews(regions, { kind: 'all', unreadLanes })} counted='all' />
       </TileFigure>
     </>
   );

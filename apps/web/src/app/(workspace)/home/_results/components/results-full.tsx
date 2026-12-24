@@ -26,17 +26,17 @@ import { SheetRowsSkeleton } from './sheet-rows-skeleton';
 
 export default function ResultsFull({
   home,
-  late,
+  unreadLanes,
   refreshing
 }: {
   readonly home: MyHomeV2Response;
-  readonly late: readonly IntakeLane[];
+  readonly unreadLanes: readonly IntakeLane[];
   readonly refreshing: boolean;
 }) {
   const fresh = useSeenResults(home, refreshing);
   const [picked, setPicked] = useState(() => firstLanding(home, fresh));
   const { month } = picked;
-  const unread = month === home.month && isMonthUnread(home, late);
+  const unread = month === home.month && isMonthUnread(home, unreadLanes);
   const { state, prepare } = useMonthDays(home, month);
   const days = state.kind === 'ready' ? state.value : [];
   const day =
@@ -84,7 +84,7 @@ function ResultsSheet({
 }: {
   readonly state: ReadState<MonthDays>;
   readonly picked: Landing;
-  /** 수집이 늦어 이 달의 결과를 하나도 읽지 못했는가다. */
+  /** 이 달의 결과를 하나도 읽지 못했는가다. */
   readonly unread: boolean;
   readonly home: MyHomeV2Response;
   readonly fresh: NewResults | null;

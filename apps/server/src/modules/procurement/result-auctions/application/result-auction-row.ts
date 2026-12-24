@@ -22,6 +22,7 @@ export interface ResultAuctionRowRecord {
   readonly organizationId: bigint;
   readonly organizationLabel: string | null;
   readonly itemLabel: string | null;
+  readonly title: string | null;
   readonly bidderCount: number | null;
   readonly baseAmount: Money;
   readonly floorRate: BidRate | null;
@@ -51,6 +52,7 @@ export function resultAuctionRowOf(auction: ResultTallyAuction, ledger: LedgerAu
     organizationId: ledger.organizationId,
     organizationLabel: ledger.organizationLabel,
     itemLabel: ledger.itemLabel,
+    title: ledger.title,
     bidderCount: ledger.bidderCount,
     baseAmount: ledger.baseAmount,
     floorRate: ledger.floorRate,

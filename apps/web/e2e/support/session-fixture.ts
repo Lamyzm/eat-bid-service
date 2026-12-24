@@ -83,3 +83,18 @@ export function sessionResponse(request: Request): Response | undefined {
   const signedIn = cookie.includes(`${SESSION_COOKIE_NAME}=`);
   return Response.json(signedIn ? ACTIVE_SESSION : UNAUTHENTICATED_SESSION);
 }
+
+/** 기본 계정에 등록된 사업장 수다(`my-businesses-fixture.ts`의 표본). */
+const ACTIVE_BUSINESS_COUNT = 2;
+
+/** 요청 쿠키가 고른 계정의 등록 사업장 수다. 로그인한 표본 계정이 아니면 null이다. */
+export function ownerBusinessCountOf(request: Request): number | null {
+  const cookie = request.headers.get('cookie') ?? '';
+  const owner = new RegExp(`${SESSION_COOKIE_NAME}=${OWNER_SESSION_COOKIE_PREFIX}(\\d+)`).exec(
+    cookie
+  );
+  if (owner !== null) return Number(owner[1]);
+  return cookie.includes(`${SESSION_COOKIE_NAME}=${ACTIVE_SESSION_COOKIE_VALUE}`)
+    ? ACTIVE_BUSINESS_COUNT
+    : null;
+}

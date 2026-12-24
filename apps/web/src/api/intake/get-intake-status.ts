@@ -18,7 +18,7 @@ export async function getIntakeStatusWith(
   });
 }
 
-/** 홈이 30초마다 읽는 표지다. 화면이 읽는 build가 몇 시 수집까지 담았는지(`noticesThrough`·`resultsThrough`)를 함께 묻는다(#1243). */
+/** 홈이 30초마다 읽는 표지다. 화면에 보이는 공고와 결과가 몇 시 수집까지 담았는지(`noticesThrough`·`resultsThrough`)를 함께 묻는다(#1243). */
 export async function getIntakeMarksWith(
   request: ContractRequest,
   input: { readonly signal?: AbortSignal } = {}

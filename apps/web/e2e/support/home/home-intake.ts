@@ -1,23 +1,36 @@
-/** 홈을 보는 동안 새 결과가 들어오는 일을 시험이 만든다. 수집 표지와 홈 응답을 가로채 같은 build를 가리키게 한다. */
+/** 홈을 보는 동안 새 결과가 들어오는 일을 시험이 만든다. 수집 표지와 홈 응답을 가로채 같은 build와 같은 결과 수집을 가리키게 한다. */
 import { expect, test, type Page } from '@playwright/test';
 
-import type { IntakeRegionsV1Response } from '@eatbid/contracts/api/v1/intake';
+import type {
+  IntakeRegionsV1Response,
+  IntakeStatusV1Response
+} from '@eatbid/contracts/api/v1/intake';
 import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { NATIONAL_ARRIVAL_PATH } from '../cache-observability';
+import { USUAL_THROUGH } from '../national/scene';
 
-/** 수집 표지와 홈 응답이 가리키는 build를 시험이 정한다. 홈은 앞 build보다 낙찰을 한 건 더 세고, `failing`이면 다시 묻지 않는 실패를 답한다. */
+/**
+ * 수집 표지와 홈 응답이 가리키는 build와, 담은 마지막 결과 수집의 시각을 시험이 정한다. 홈은 앞 응답보다 낙찰을 한 건 더 세고, `failing`이면 다시 묻지 않는 실패를
+ * 답한다.
+ */
 export async function watchBuild(page: Page) {
-  /** 가짜 홈 응답이 센 build다. */
-  const state = { buildId: '40', homeReads: 0, failing: false };
-  await answerStatus(page, () => state.buildId);
+  const state = { buildId: '40', resultsThrough: USUAL_THROUGH, homeReads: 0, failing: false };
+  await answerStatus(page, ({ visible }) => ({
+    visible: {
+      ...visible,
+      roundSummaryBuildId: state.buildId,
+      resultsThrough: state.resultsThrough
+    }
+  }));
   await page.route('**/api/v2/me/home*', async (route) => {
     state.homeReads += 1;
     if (state.failing) return await route.fulfill({ status: 400 });
     const response = await route.fetch();
     const home = await response.json();
     home.basis.roundSummaryBuildId = state.buildId;
+    home.basis.collected.resultsThrough = state.resultsThrough;
     home.thisMonth.figures.won += 1;
     await route.fulfill({ response, json: home });
   });
@@ -41,11 +54,10 @@ export async function watchAnswers(page: Page) {
     regions: (answer) => answer,
     late: false
   };
-  await answerStatus(
-    page,
-    () => String(buildId),
-    () => answers.late
-  );
+  await answerStatus(page, ({ visible, results }) => ({
+    visible: { ...visible, roundSummaryBuildId: String(buildId) },
+    results: answers.late ? { ...results, state: 'late' } : results
+  }));
   await page.route('**/api/v2/me/home*', async (route) => {
     const response = await route.fetch();
     const answer = answers.home(await response.json());
@@ -90,23 +102,21 @@ export const moreWon =
     };
   };
 
+/** 수집 표지에서 `next`가 준 것만 바꿔 답한다. */
 async function answerStatus(
   page: Page,
-  buildId: () => string,
-  isLate = () => false
+  next: (status: IntakeStatusV1Response) => Partial<IntakeStatusV1Response>
 ): Promise<void> {
   let statusReads = 0;
   await page.route('**/api/v1/intake/status*', async (route) => {
     const response = await route.fetch();
-    const status = await response.json();
-    const visible = { ...status.visible, roundSummaryBuildId: buildId() };
+    const status: IntakeStatusV1Response = await response.json();
     // 실제 표지는 읽을 때마다 읽은 시각이 다르다.
     statusReads += 1;
     const asOf = new Date(Date.parse(status.asOf) + statusReads * 1_000)
       .toISOString()
       .replace('.000Z', 'Z');
-    const results = { ...status.results, state: isLate() ? 'late' : status.results.state };
-    await route.fulfill({ response, json: { ...status, results, visible, asOf } });
+    await route.fulfill({ response, json: { ...status, ...next(status), asOf } });
   });
 }
 

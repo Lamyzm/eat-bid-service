@@ -20,18 +20,23 @@ function requestDouble(response: unknown) {
 }
 
 describe('전국 현황판 목록 읽기', () => {
-  test('거르지 않은 첫 쪽은 아무 조건도 묻지 않고, 다음 쪽은 앞 쪽의 시각만 더한다', async () => {
+  test('거르지 않은 첫 쪽은 담은 결과 수집의 시각만 묻고, 다음 쪽은 앞 쪽의 시각만 더한다', async () => {
     const { request, queries } = requestDouble(page);
     await listIntakeFeedWith(request, WHOLE_FEED, { before: null });
     await listIntakeFeedWith(request, WHOLE_FEED, { before: ARRIVED_AT });
-    expect(queries).toEqual([{}, { before: ARRIVED_AT }]);
+    expect(queries).toEqual([
+      { include: ['collected'] },
+      { include: ['collected'], before: ARRIVED_AT }
+    ]);
   });
 
   test('갈래와 시도와 시군구를 고르면 함께 묻고, 답에 어느 조건인지 적는다', async () => {
     const { request, queries } = requestDouble(page);
     const input = { kind: 'results', sido: '612', sigungus: ['801', '802'] } as const;
     const read = await listIntakeFeedWith(request, input, { before: null });
-    expect(queries).toEqual([{ kind: 'results', sido: '612', sigungu: ['801', '802'] }]);
+    expect(queries).toEqual([
+      { kind: 'results', sido: '612', sigungu: ['801', '802'], include: ['collected'] }
+    ]);
     expect(read.asked).toEqual(input);
   });
 

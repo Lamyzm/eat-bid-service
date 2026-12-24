@@ -31,16 +31,16 @@ import { DialText, OpeningDial, type OpeningDialProps } from './opening-dial';
 
 export function ClockFace({
   home,
-  late
+  unreadLanes
 }: {
   readonly home: MyHomeV2Response;
-  /** 수집이 늦은 갈래다. */
-  readonly late: readonly IntakeLane[];
+  /** 소식을 읽지 못한 갈래다. */
+  readonly unreadLanes: readonly IntakeLane[];
 }) {
   const { asOf } = home.basis;
   const now = useServerNow(asOf, 'minute');
   const view = clockView(home);
-  const face = clockFace(view, now, late);
+  const face = clockFace(view, now, unreadLanes);
   switch (view.kind) {
     case 'no-business':
       return (

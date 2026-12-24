@@ -32,12 +32,12 @@ import { SigunguPicker } from './sigungu-picker';
 
 export default function NationalFull({
   regions,
-  late,
+  unreadLanes,
   homeSido
 }: {
   readonly regions: IntakeRegionsV1Response;
-  /** 수집이 늦은 갈래다. */
-  readonly late: readonly IntakeLane[];
+  /** 소식을 읽지 못한 갈래다. */
+  readonly unreadLanes: readonly IntakeLane[];
   /** 내가 넣은 공고가 가장 많은 시도다. 처음 타일에 보인다. */
   readonly homeSido: string | null;
 }) {
@@ -45,14 +45,19 @@ export default function NationalFull({
   const [pick, setPick] = useState(() => openingPick(openingLook(regions, homeSido)));
   const feed = useFeed({ kind: kind === 'all' ? null : kind, ...filterOf(pick) });
   useRereadMarksWhenApart(regionsBuilt(regions), feed.built);
-  const news = { kind, late };
+  const news = { kind, unreadLanes };
   const sidos = sidoViews(regions, news);
   const unplaced = newsCount(regions.unknownRegion, kind);
   const name = pickedName(regions, pick);
   return (
     <TileFull>
       <TileSide>
-        <NewsPicker totals={regions.totals} late={late} picked={kind} onPick={setKind} />
+        <NewsPicker
+          totals={regions.totals}
+          unreadLanes={unreadLanes}
+          picked={kind}
+          onPick={setKind}
+        />
         <div data-slot='national-maps'>
           <SidoPicker
             sidos={sidos}
@@ -88,7 +93,7 @@ export default function NationalFull({
             {name}
           </span>
         }
-        description={<OpeningLine progress={openingProgress(regions, pick, late)} />}
+        description={<OpeningLine progress={openingProgress(regions, pick, unreadLanes)} />}
       >
         <FeedList {...feed} />
       </TileSheet>

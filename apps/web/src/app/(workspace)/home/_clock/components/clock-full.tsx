@@ -20,8 +20,8 @@ interface DayProps {
   /** 크롬 확장을 연결했는가다. 연결하지 않은 계정은 개찰한 공고만 안다. */
   readonly connected: boolean;
   readonly asOf: string;
-  /** 수집이 늦은 갈래다. */
-  readonly late: readonly IntakeLane[];
+  /** 소식을 읽지 못한 갈래다. */
+  readonly unreadLanes: readonly IntakeLane[];
 }
 
 export default function ClockFull({
@@ -43,7 +43,7 @@ export default function ClockFull({
   );
 }
 
-function DayBoard({ openingDay, connected, asOf, late }: DayProps) {
+function DayBoard({ openingDay, connected, asOf, unreadLanes }: DayProps) {
   const now = useServerNow(asOf, 'minute');
   const [turned, setTurned] = useState<number | null>(null);
   const next = nextTime(openingDay, now);
@@ -52,7 +52,7 @@ function DayBoard({ openingDay, connected, asOf, late }: DayProps) {
   const hour = turned ?? firstHour(openingDay, now);
   if (hour === null) return null;
   const hours = dialHours(openingDay, now);
-  const notices = openingList(openingDay, now, late);
+  const notices = openingList(openingDay, now, unreadLanes);
   return (
     <>
       <TileSide

@@ -6,7 +6,7 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
-import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
+import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
 import { homeBuilt } from '@/app/(workspace)/home/_utils/refresh-mark';
 import { useResultDots } from '../hooks/use-result-dots';
 import { resultsView } from '../utils/month-results';
@@ -18,7 +18,7 @@ const ResultsFull = lazyFull(() => import('./results-full'));
 export function ResultsTile() {
   const state = useHome();
   const home = state.kind === 'ready' ? state.value : null;
-  const late = useLateLanes(home === null ? null : homeBuilt(home));
+  const unreadLanes = useUnreadLanes(home === null ? null : homeBuilt(home));
   const dots = useResultDots(home);
   return (
     <BoardTile
@@ -28,11 +28,13 @@ export function ResultsTile() {
       dots={dots}
       full={
         state.kind === 'ready' && resultsView(state.value).kind === 'month' ? (
-          <ResultsFull home={state.value} late={late} refreshing={state.refreshing} />
+          <ResultsFull home={state.value} unreadLanes={unreadLanes} refreshing={state.refreshing} />
         ) : null
       }
     >
-      <ReadFace state={state}>{(value) => <ResultsFace home={value} late={late} />}</ReadFace>
+      <ReadFace state={state}>
+        {(value) => <ResultsFace home={value} unreadLanes={unreadLanes} />}
+      </ReadFace>
     </BoardTile>
   );
 }
