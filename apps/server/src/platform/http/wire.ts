@@ -85,11 +85,17 @@ interface MartBuildLineageLike {
   readonly regionScheme: string | null;
 }
 
-/** 회차 요약 숫자가 담은 결과 수집의 범위다. `include=collected`로 물은 응답만 싣고, 활성 build가 없으면 null이다(ADR 0140). */
-export function collectedResultsWire(basis: RoundSummaryBasis | null): CollectedResultsWire | null {
-  return basis === null
-    ? null
-    : { resultsThrough: instantText(basis.resultsThrough), publicationsAfterBuild: basis.publicationsAfterBuild };
+/**
+ * 숫자가 담은 결과 수집의 범위다. `include=collected`로 물은 응답만 싣는다 — 묻지 않으면 key가 없어야 strict한 옛 Web이 그대로 읽는다. 활성 build가 없으면
+ * null이다(ADR 0140, 0141).
+ */
+export function collectedIfAsked(asked: boolean | undefined, basis: RoundSummaryBasis | null): { readonly collected?: CollectedResultsWire | null } {
+  if (asked !== true) return {};
+  return {
+    collected: basis === null
+      ? null
+      : { resultsThrough: instantText(basis.resultsThrough), publicationsAfterBuild: basis.publicationsAfterBuild },
+  };
 }
 
 /** 활성 build가 없으면 계보를 지어내지 않고 전부 null로 남긴다 — 파생물이 없는 것은 오류가 아니다(ADR 0011, ADR 0034). */

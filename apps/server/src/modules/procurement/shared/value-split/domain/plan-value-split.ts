@@ -1,6 +1,6 @@
 /**
  * @module 책임: 공고 하나에서 계정의 사업장마다 어느 배수 칸을 받을지 정하는 순서(번호 돌리기, 이어받기, 첫 값, 다음 값)와 원 단위 올림 뒤에도 금액이
- * 겹치지 않는다는 규칙을 소유한다(ADR 0141, #1347). 읽기·쓰기와 화면 칸은 모른다.
+ * 겹치지 않는다는 규칙을 소유한다(ADR 0142, #1347). 읽기·쓰기와 화면 칸은 모른다.
  */
 import { widestGapCell, type SplitGain } from "./split-gain";
 
@@ -9,7 +9,7 @@ export const VALUE_SPLIT_RULE_VERSION = "split-1";
 
 /**
  * 값을 정한 까닭이다. `own`은 그 사업장이 원래 받을 값 그대로, `next`는 이미 배정한 값 위에서 고른 다음 값, `carried`는 이 공고에서 전에 받은 배수를
- * 이어받은 것(기초금액 정정, 다시 등록, 다른 계정에서 먼저 받음)이다.
+ * 이어받은 것(기초금액 정정, 다시 등록)이다.
  */
 export type SplitReason = "own" | "next" | "carried";
 
@@ -19,8 +19,6 @@ export interface SplitBusiness {
   readonly ownCell: number | null;
   /** 같은 사업자번호가 이 계정의 이 공고에서 전에 받은 칸이다. */
   readonly carriedCell: number | null;
-  /** 이 계정에서는 받은 적이 없고 다른 계정에서 먼저 받은 칸이다. */
-  readonly elsewhereCell: number | null;
 }
 
 export interface PlannedSplit {
@@ -33,10 +31,12 @@ export interface PlannedSplit {
 
 export interface SplitPlanInput {
   readonly auctionAttemptId: bigint;
-  /** 아직 이 공고·기초금액의 배정이 없는 사업장이다. 등록 순이다. */
+  /** 지금 공고를 열어 새로 배정할 사업장이다. 등록 순이다. */
   readonly unassigned: readonly SplitBusiness[];
   /** 계정의 활성 사업장 전부다(등록 순). 번호를 돌리는 단위다. */
   readonly businessIds: readonly bigint[];
+  /** 이 공고·기초금액에서 첫 값을 이미 받은 사업장이다. 그 회차로 다음 값을 이어 고른다. 아직 없으면 null이다. */
+  readonly firstBusinessId: bigint | null;
   /** 최근 1년 그 지역·품목에 넣은 사업장이다. 앞 번호를 받는다. */
   readonly recentIds: ReadonlySet<bigint>;
   /** 새 배정에 쓰지 못하는 칸이다: 이 공고·기초금액에 이미 배정한 칸과, 빠진 사업장이 전에 받은 칸(그 값으로 이미 넣었을 수 있다). */
@@ -51,8 +51,7 @@ export interface SplitPlanInput {
 
 /**
  * 순서가 결정이다.
- * 1. 이 공고에서 전에 받은 배수가 있으면 이어받는다. 이 계정에서 받은 배수를 모두 준 뒤에 다른 계정에서 받은 배수를 준다 — 섞으면 새로 등록한
- *    사업장이 이 계정에서 이미 보인 배수를 가져간다. 금액이 겹칠 때만 아래로 간다.
+ * 1. 이 공고에서 전에 받은 배수가 있으면 이어받는다. 금액이 겹칠 때만 아래로 간다.
  * 2. 아직 배정한 값이 없으면 번호 순서로 처음 만나는 "자기 값 있는 사업장"이 그 값을 받는다. 자기 값이 아무도 없으면 전국 규칙 칸을 순서대로 쓴다.
  * 3. 나머지는 번호 순서로, 이미 배정한 값 위에서 낙찰 기대를 가장 많이 늘리는 칸을 받는다.
  * 줄 값이 하나도 없는 공고(자기 값도 전국 규칙도 없음)는 빈 목록이다 — 배정하지 않고 지금 상태를 그대로 둔다.
@@ -68,13 +67,11 @@ export function planValueSplit(input: SplitPlanInput): readonly PlannedSplit[] {
     planned.push({ registeredBusinessId: business.registeredBusinessId, cell, reason, basisBusinessId });
   };
 
-  const carry = (businesses: readonly SplitBusiness[], cellOf: (business: SplitBusiness) => number | null) => businesses.filter((business) => {
-    const cell = cellOf(business);
-    if (cell === null || blocked(cell)) return true;
-    give(business, cell, "carried", null);
+  const waiting = inTurn(input).filter((business) => {
+    if (business.carriedCell === null || blocked(business.carriedCell)) return true;
+    give(business, business.carriedCell, "carried", null);
     return false;
   });
-  const waiting = carry(carry(inTurn(input), (business) => business.carriedCell), (business) => business.elsewhereCell);
   if (taken.length === 0) {
     const head = waiting.findIndex((business) => business.ownCell !== null);
     if (head >= 0) {
@@ -84,7 +81,8 @@ export function planValueSplit(input: SplitPlanInput): readonly PlannedSplit[] {
   }
   const basis = turnOf(input.auctionAttemptId, input.businessIds, input.recentIds).find((id) => input.gainOf(id) !== null) ?? null;
   const headBasis = planned.find((entry) => entry.reason === "own" && input.gainOf(entry.registeredBusinessId) !== null)?.registeredBusinessId;
-  const gainBusiness = headBasis ?? basis;
+  const first = input.firstBusinessId !== null && input.gainOf(input.firstBusinessId) !== null ? input.firstBusinessId : null;
+  const gainBusiness = headBasis ?? first ?? basis;
   const gain = gainBusiness === null ? null : input.gainOf(gainBusiness);
   for (const business of waiting) {
     const fromRounds = gain !== null && taken.length > 0 ? gain.next(taken, blocked) : null;

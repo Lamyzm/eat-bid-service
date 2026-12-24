@@ -7,7 +7,7 @@ import {
 } from "@eatbid/contracts";
 import { z } from "zod";
 
-import { baseRelativeBidRateWire, bigintText, codeReferenceWire, collectedResultsWire, instantText, martBuildLineageWire } from "../../../../../platform/http/wire";
+import { baseRelativeBidRateWire, bigintText, codeReferenceWire, collectedIfAsked, instantText, martBuildLineageWire } from "../../../../../platform/http/wire";
 import type { IntakeNoticeFacts, IntakeResultFacts } from "../../../application/intake-today-reader";
 import type { FeedGroupRecord, RegionCounts } from "../../application/national-board-reader";
 import { INTAKE_NATIONAL_CALCULATION_VERSION, type NationalBasis } from "../../application/national-day";
@@ -24,7 +24,7 @@ function metaWire({ window, day, builds, roundSummary }: NationalBasis, wire: Na
     asOf: instantText(window.asOf),
     day,
     lineage: { notices: martBuildLineageWire(builds.notices), results: martBuildLineageWire(builds.results) },
-    ...(wire.collected === true ? { collected: collectedResultsWire(roundSummary) } : {}),
+    ...collectedIfAsked(wire.collected, roundSummary),
     calculationVersion: INTAKE_NATIONAL_CALCULATION_VERSION,
   };
 }

@@ -1,12 +1,12 @@
 /**
- * @module 책임: 한 계정의 등록 사업장끼리 공고마다 나눠 배정한 추천 값(ADR 0141)을 추가 전용 기록으로 소유한다.
+ * @module 책임: 한 계정의 등록 사업장끼리 공고마다 나눠 배정한 추천 값(ADR 0142)을 추가 전용 기록으로 소유한다.
  *
  * 화면 장부(`bid_display_record`)와 나눈 이유는 묻는 것이 달라서다. 장부는 "무엇을 보였는가"를 응답 뒤에 남기고 실패해도 응답이 나간다. 배정은 값을
  * 보이기 전에 남겨야 다음 요청이 같은 값을 다른 사업장에 주지 않는다. 줄은 고치거나 지우지 않는다 — 값을 다시 계산하거나 사업장을 더하거나 빼도
  * 이미 보인 값이 그대로여야 한다.
  */
 import { sql } from "drizzle-orm";
-import { bigint, check, foreignKey, index, integer, numeric, timestamp, unique, varchar } from "drizzle-orm/pg-core";
+import { bigint, check, foreignKey, integer, numeric, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 import { appSchema } from "../namespaces.js";
 import { registeredBusiness } from "./registered-businesses.js";
 import { workspace } from "./workspaces.js";
@@ -14,7 +14,7 @@ import { workspace } from "./workspaces.js";
 export const valueSplitAssignment = appSchema.table(
   "value_split_assignment",
   {
-    // 번호가 작을수록 먼저 배정했다. 다른 계정에서 먼저 받은 배수를 이어받을 때 이 순서로 고른다.
+    // 번호가 작을수록 먼저 배정했다.
     valueSplitAssignmentId: bigint("value_split_assignment_id", { mode: "bigint" })
       .generatedAlwaysAsIdentity()
       .primaryKey(),
@@ -40,6 +40,13 @@ export const valueSplitAssignment = appSchema.table(
     basisCount: integer("basis_count"),
     // 다음 값을 고를 때 지난 회차를 쓴 업체(`core.supplier_party`)다. 회차 없이 정했으면 비어 있다.
     basisSupplierPartyId: bigint("basis_supplier_party_id", { mode: "bigint" }),
+    // 받을 때의 기대 낙찰(0~1)이다. 이 업체의 지난 회차에 이 계정의 다른 배정과 함께 넣은 평균 확률이고, 회차가 모자라면 비어 있다.
+    expectedWinRatio: numeric("expected_win_ratio", { precision: 9, scale: 8 }),
+    // 첫 번째로 받았다면 받을 배수와, 혼자 넣었을 때의 기대 낙찰이다.
+    firstMultipleTenThousandths: integer("first_multiple_ten_thousandths"),
+    firstExpectedWinRatio: numeric("first_expected_win_ratio", { precision: 9, scale: 8 }),
+    // 두 기대 낙찰을 센 지난 회차 수다.
+    expectedRoundCount: integer("expected_round_count"),
     // 배정 규칙의 판이다.
     ruleVersion: varchar("rule_version", { length: 32 }).notNull(),
     assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull(),
@@ -62,14 +69,19 @@ export const valueSplitAssignment = appSchema.table(
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.amount),
     unique("value_split_assignment_sequence_key")
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.assignmentSequence),
-    // 다른 계정이 같은 사업장에 먼저 준 배수를 공고로 찾는다.
-    index("value_split_assignment_auction_idx").on(table.auctionAttemptId),
     check("value_split_assignment_reason_known", sql`${table.reason} in ('own', 'next', 'carried')`),
     check(
       "value_split_assignment_method_known",
       sql`${table.method} in ('learned', 'segment-pick', 'market-pick', 'national-rule')`,
     ),
     check("value_split_assignment_sequence_positive", sql`${table.assignmentSequence} > 0`),
+    check(
+      "value_split_assignment_expectation_whole",
+      sql`(${table.expectedWinRatio} is null) = (${table.expectedRoundCount} is null)
+        and (${table.expectedWinRatio} is null or ${table.expectedWinRatio} between 0 and 1)
+        and (${table.firstExpectedWinRatio} is null or (${table.firstExpectedWinRatio} between 0 and 1
+          and ${table.firstMultipleTenThousandths} is not null and ${table.expectedRoundCount} is not null))`,
+    ),
     check("value_split_assignment_multiple_positive", sql`${table.multipleTenThousandths} > 0`),
   ],
 );

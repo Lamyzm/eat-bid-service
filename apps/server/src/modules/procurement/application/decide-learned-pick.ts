@@ -3,7 +3,7 @@
  * 이번 달 맞춤을 한 번 모은 뒤, 그것을 공고 한 줄의 학습 맞춤 칸으로 바꾸는 일을 소유한다(ADR 0076 결정 6·7, #827).
  *
  * 값 자체는 dataplane이 계산해 mart에 두었다. 이 모듈은 고르지 않고, 그 값을 낼지 물러설지만 정한다. 결정은 업체 하나의 것이고 계정의 다른
- * 사업장을 보지 않는다. 한 계정의 사업장끼리 값을 나누는 일은 이 결정 위에서 `shared/value-split`이 한다(ADR 0141).
+ * 사업장을 보지 않는다. 한 계정의 사업장끼리 값을 나누는 일은 이 결정 위에서 `shared/value-split`이 한다(ADR 0142).
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
@@ -105,7 +105,7 @@ export interface WorkspaceBusinessRecord {
 export interface WorkspaceLearnedPick {
   readonly businesses: readonly WorkspaceBusinessRecord[];
   readonly firms: ReadonlyMap<bigint, LearnedPickDecision>;
-  /** 업체마다 읽은 이번 달 맞춤 창의 시장 회차다. 값을 나눌 때 다시 읽지 않고 쓴다(ADR 0141). 시장을 읽지 못했으면 null이다. */
+  /** 업체마다 읽은 이번 달 맞춤 창의 시장 회차다. 값을 나눌 때 다시 읽지 않고 쓴다(ADR 0142). 시장을 읽지 못했으면 null이다. */
   readonly rounds: ReadonlyMap<bigint, readonly FirmMarketRound[]> | null;
 }
 

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 이미 배정한 값들 위에 한 장을 더 넣을 때 낙찰 기대가 가장 많이 느는 배수 칸을 하나 고르는 계산을 소유한다(ADR 0141, #1347).
+ * @module 책임: 이미 배정한 값들 위에 한 장을 더 넣을 때 낙찰 기대가 가장 많이 느는 배수 칸을 하나 고르는 계산을 소유한다(ADR 0142, #1347).
  *
  * 연구의 자리 나누기 계산과 식·덧셈 순서·동점 처리를 같게 둔다. 식을 고치면 연구와 견준 낙찰 배수가 이 값의 근거가 되지 못한다.
  * 칸 단위는 0.0001이다(10000 = 하한 기준액의 1배).
@@ -8,6 +8,9 @@ import { cumulativeAt, type MarketRound, type PlannedRatioDistribution } from ".
 
 /** 다음 값을 찾는 칸 범위 `[from, to]`다. 연구가 채점한 격자와 같다. */
 export const SPLIT_CELLS = { from: 9800, to: 10200 } as const;
+
+/** 기대 낙찰 확률을 적는 소수 자릿수다. */
+export const WIN_RATIO_DIGITS = 8;
 
 const CELL_COUNT = SPLIT_CELLS.to - SPLIT_CELLS.from + 1;
 
@@ -49,6 +52,19 @@ export class SplitGain {
       if (!blocked(SPLIT_CELLS.from + best)) return SPLIT_CELLS.from + best;
       gains[best] = Number.NEGATIVE_INFINITY;
     }
+  }
+
+  /** 지난 회차 수다. */
+  get roundCount(): number {
+    return this.ratios.length;
+  }
+
+  /** 이 칸을 `others`(같은 계정이 함께 낸 칸)와 함께 넣었을 때, 이 칸이 따내는 회차당 평균 확률(0~1)이다. 회차가 없으면 null이다. */
+  winRatio(cell: number, others: readonly number[]): number | null {
+    if (this.ratios.length === 0) return null;
+    const lower = others.filter((other) => other < cell);
+    const lowCdf = lower.length === 0 ? 0 : this.cdf(Math.max(...lower));
+    return (this.ratios.length * this.cdf(cell) - sumOfMax(this.column(cell), lowCdf)) / this.ratios.length;
   }
 
   /** 칸마다의 이득이다. 이미 배정한 칸은 음의 무한대다. */

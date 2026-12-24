@@ -1,9 +1,8 @@
 /**
  * @module 책임: 계정의 사업장 × 공고 값을 한 번에 정한다. 나누기 스위치가 켜졌으면 사업장마다 원래 받을 값을 재료로 서로 다른 값을 배정해 기록하고, 이미
- * 배정한 공고는 기록한 값을 그대로 낸다(ADR 0141, #1347).
+ * 배정한 공고는 기록한 값을 그대로 낸다(ADR 0142, #1347).
  *
- * 배정은 그 공고의 값을 처음 정할 때 계정의 활성 사업장 전부에 한 transaction으로 한다. 화면이 사업장 하나만 물어도 같으므로 먼저 연 사업장이 좋은
- * 값을 가져가지 않는다. 기록하지 못하면 값을 내지 않는다 — 기록 없는 값을 보이면 다음 요청이 그 값을 다른 사업장에 줄 수 있다.
+ * 배정은 공고를 연 사업장에만 한다. 함께 연 사업장은 한 transaction에서 공고마다 돌린 순서로 받고, 나중에 연 사업장은 그 위의 다음 값을 받는다. 기록하지 못하면 값을 내지 않는다 — 기록 없는 값을 보이면 다음 요청이 그 값을 다른 사업장에 줄 수 있다.
  */
 import type { BidRate, Money, Temporal } from "@eatbid/domain";
 
@@ -21,7 +20,7 @@ import { planValueSplit, VALUE_SPLIT_RULE_VERSION } from "../domain/plan-value-s
 import { SplitGain } from "../domain/split-gain";
 import { AccountValues, amountKey } from "./account-values";
 import { readRecentBidders, recentBusinessIds, type RecentBidders } from "./recent-bidders";
-import { assignedValueOf, assignmentOf, cellOf } from "./value-split-record";
+import { assignedValueOf, assignmentOf, cellOf, expectationOf } from "./value-split-record";
 import type { StoredValueSplitAssignment, ValueSplitAssignment, ValueSplitState, ValueSplitStore } from "./value-split-store";
 
 export interface AccountValueAuction {
@@ -35,8 +34,11 @@ export interface DecideAccountValuesInput {
   readonly asOf: Temporal.Instant;
   readonly valued: WorkspaceLearnedPick;
   readonly rows: readonly AccountValueAuction[];
-  /** `preview`는 기록한 배정만 읽고, 배정이 없는 사업장에는 원래 값을 낸다. 마감 뒤에 새로 나눈 값은 고객이 본 적 없는 값이다. */
-  readonly mode: "assign" | "preview";
+  /**
+   * 공고를 연 사업장이다. 배정이 없으면 이번에 배정한다. 확장은 로그인한 사업장 하나, 공고 상세는 함께 보이는 사업장 전부다. null이면 연 것이 아니라 목록이나
+   * 마감 뒤처럼 훑어보는 요청이라, 기록한 배정만 읽고 배정이 없는 사업장에는 원래 값을 낸다.
+   */
+  readonly openedBusinessIds: readonly bigint[] | null;
 }
 
 /** 값을 나눌 수 있는 공고다: 하한 90%, 기초금액 있음, 이용권 있음. */
@@ -79,7 +81,7 @@ export class DecideAccountValues {
       const planned = read.ok ? read.value.get(target.auctionAttemptId) : undefined;
       if (read.ok && planned === undefined) continue; // 나누기를 켜기 전에 본 공고다. 보인 값을 바꾸지 않는다.
       values.set(target.auctionAttemptId, new Map(valued.businesses.map((business) =>
-        [business.registeredBusinessId, valueOf(business, target, planned, input.mode)])));
+        [business.registeredBusinessId, valueOf(business, target, planned, input)])));
       if (planned !== undefined && planned.byBusiness.size > 0) splitAuctionIds.add(target.auctionAttemptId);
     }
     return new AccountValues(values, splitAuctionIds);
@@ -90,13 +92,12 @@ export class DecideAccountValues {
     const query = {
       workspaceId: input.workspaceId,
       auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
-      businessNumbers: input.valued.businesses.map((business) => business.businessNumber),
     };
-    const { businesses } = splitScopeOf(input);
+    const opened = openedBusinessesOf(input);
     const { before, recent } = await this.transactions.run(async (transaction) => {
       const state = await this.store.read(transaction, query);
       return { before: state, recent: await readRecentBidders(this.store, transaction, {
-        businesses, asOf: input.asOf, auctionAttemptIds: input.mode === "preview" ? [] : unassignedAuctionIds(input, targets, byAuctionOf(state)),
+        businesses: opened, asOf: input.asOf, auctionAttemptIds: unassignedAuctionIds(input, targets, byAuctionOf(state)),
       }) };
     });
     const beforeByAuction = byAuctionOf(before);
@@ -109,9 +110,9 @@ export class DecideAccountValues {
       if (plan !== null) seen.set(target.auctionAttemptId, plan);
     }
     const pending = targets.filter((target) => (seen.get(target.auctionAttemptId)?.added.length ?? 0) > 0);
-    if (input.mode === "preview" || pending.length === 0) return seen;
+    if (pending.length === 0) return seen;
     const written = await this.transactions.run(async (transaction) => {
-      await this.store.lock(transaction, query);
+      await this.store.lock(transaction, input.workspaceId);
       // 잠그기 전에 다른 요청이 배정했을 수 있어 다시 읽고 다시 정한다.
       const state = await this.store.read(transaction, { ...query, auctionAttemptIds: pending.map((target) => target.auctionAttemptId) });
       const byAuction = byAuctionOf(state);
@@ -180,24 +181,18 @@ function byAuctionOf(state: ValueSplitState): AssignmentsByAuction {
   return byAuction;
 }
 
-/**
- * 값을 함께 나누는 범위다: 새로 배정할 사업장과, 그 범위에 이미 준 배정인지의 판정. 지금은 한 계정이다. 범위를 바꾸면 `ValueSplitStore`의 조회·잠금과
- * 배정 표의 unique 제약도 같은 범위로 바꿔야 한다. 번호 순서는 `turnOf`가 정한다.
- */
-function splitScopeOf(input: DecideAccountValuesInput): {
-  readonly businesses: readonly WorkspaceBusinessRecord[];
-  readonly includes: (assignment: StoredValueSplitAssignment) => boolean;
-} {
-  return { businesses: input.valued.businesses, includes: (assignment) => assignment.workspaceId === input.workspaceId };
+/** 이번에 연 사업장이다(등록 순). 값을 함께 나누는 범위는 한 계정이고, 저장소도 이 계정의 배정만 읽고 잠근다. */
+function openedBusinessesOf(input: DecideAccountValuesInput): readonly WorkspaceBusinessRecord[] {
+  return input.valued.businesses.filter((business) => input.openedBusinessIds?.includes(business.registeredBusinessId) === true);
 }
 
-/** 아직 배정받지 못한 사업장이 있는 공고다. */
+/** 이번에 연 사업장 가운데 아직 배정받지 못한 곳이 있는 공고다. */
 function unassignedAuctionIds(input: DecideAccountValuesInput, targets: readonly SplitTarget[], byAuction: AssignmentsByAuction): readonly bigint[] {
-  const { businesses, includes } = splitScopeOf(input);
+  const opened = openedBusinessesOf(input);
   return targets.flatMap((target) => {
     const assigned = new Set((byAuction.get(target.auctionAttemptId) ?? []).flatMap((assignment) =>
-      includes(assignment) && amountKey(assignment.baseAmount) === amountKey(target.baseAmount) ? [assignment.businessNumber] : []));
-    return businesses.every((business) => assigned.has(business.businessNumber)) ? [] : [target.auctionAttemptId];
+      amountKey(assignment.baseAmount) === amountKey(target.baseAmount) ? [assignment.businessNumber] : []));
+    return opened.every((business) => assigned.has(business.businessNumber)) ? [] : [target.auctionAttemptId];
   });
 }
 
@@ -210,24 +205,24 @@ function planFor(
   gains: GainOf,
   recent: RecentBidders,
 ): PlannedAuction | null {
-  const assignments = byAuction.get(target.auctionAttemptId) ?? [];
-  const mine = assignments.filter(splitScopeOf(input).includes);
-  if (mine.length === 0 && state.shownAuctionIds.has(target.auctionAttemptId)) return null;
-  const { businesses } = splitScopeOf(input);
-  const recentIds = recentBusinessIds(businesses, recent.get(target.auctionAttemptId));
-  return planOf(input.mode, businesses, input.valued, target, mine, assignments, gains, recentIds);
+  const mine = byAuction.get(target.auctionAttemptId) ?? [];
+  // 사업장이 하나면 배정하는 값이 지금 보이는 값과 같아, 전에 본 공고도 배정해 남긴다.
+  if (mine.length === 0 && input.valued.businesses.length > 1 && state.shownAuctionIds.has(target.auctionAttemptId)) return null;
+  const opened = openedBusinessesOf(input);
+  return planOf(input.valued, target, mine, gains, {
+    ids: new Set(opened.map((business) => business.registeredBusinessId)),
+    recentIds: recentBusinessIds(opened, recent.get(target.auctionAttemptId)),
+  });
 }
 
 function planOf(
-  mode: DecideAccountValuesInput["mode"],
-  members: readonly WorkspaceBusinessRecord[],
   valued: WorkspaceLearnedPick,
   target: SplitTarget,
   mine: readonly StoredValueSplitAssignment[],
-  assignments: readonly StoredValueSplitAssignment[],
   gains: GainOf,
-  recentIds: ReadonlySet<bigint>,
+  { ids: opened, recentIds }: { readonly ids: ReadonlySet<bigint>; readonly recentIds: ReadonlySet<bigint> },
 ): PlannedAuction {
+  const members = valued.businesses;
   const current = mine.filter((assignment) => amountKey(assignment.baseAmount) === amountKey(target.baseAmount));
   // 다시 등록한 사업장은 번호가 새로 붙지만 같은 사업장이다. 사업자번호로 찾아 전에 받은 값을 그대로 준다.
   const byNumber = new Map(current.map((assignment) => [assignment.businessNumber, assignment]));
@@ -235,11 +230,11 @@ function planOf(
   const unassigned: WorkspaceBusinessRecord[] = [];
   for (const business of members) {
     const assigned = byNumber.get(business.businessNumber);
-    if (assigned === undefined) unassigned.push(business);
-    else byBusiness.set(business.registeredBusinessId, assigned);
+    if (assigned !== undefined) byBusiness.set(business.registeredBusinessId, assigned);
+    else if (opened.has(business.registeredBusinessId)) unassigned.push(business);
   }
   const settled = (unread: boolean): PlannedAuction => ({ byBusiness, added: [], unread });
-  if (unassigned.length === 0 || mode === "preview") return settled(false);
+  if (unassigned.length === 0) return settled(false);
   const ownOf = (business: WorkspaceBusinessRecord) => target.own.get(business.registeredBusinessId)!;
   // 한 사업장이라도 자기 값을 읽지 못했으면 이번에는 배정하지 않는다. 없는 줄 알고 다른 값을 배정하면 그 값이 굳는다.
   if (unassigned.some((business) => isUnread(ownOf(business)))) return settled(true);
@@ -256,12 +251,13 @@ function planOf(
     auctionAttemptId: target.auctionAttemptId,
     businessIds: members.map((business) => business.registeredBusinessId),
     recentIds,
+    firstBusinessId: current.find((assignment) => assignment.sequence === 1)?.registeredBusinessId ?? null,
     unassigned: unassigned.map((business) => {
       const own = ownOf(business);
       return {
         registeredBusinessId: business.registeredBusinessId,
         ownCell: own.kind === "value" && own.method !== "national-rule" ? cellOf(own.position.baseRelativeRate, target.floorRate) : null,
-        ...carriedCellsOf(business.businessNumber, mine, assignments),
+        carriedCell: mine.filter((assignment) => assignment.businessNumber === business.businessNumber).at(-1)?.cell ?? null,
       };
     }),
     takenCells: [...current.map((assignment) => assignment.cell), ...departedCells.values()],
@@ -269,36 +265,30 @@ function planOf(
     amountOf: (cell) => amountKey(positionAmount(target.baseAmount, target.floorRate, multipleText(cell))),
     gainOf: gains,
   });
+  const cells = [...current.map((assignment) => assignment.cell), ...planned.map((plan) => plan.cell)];
   const added = planned.map((plan, index) => {
     const business = businesses.get(plan.registeredBusinessId)!;
     const basisSupplierPartyId = plan.basisBusinessId === null ? null : businesses.get(plan.basisBusinessId)?.supplierPartyId ?? null;
-    return assignmentOf({ plan, sequence: current.length + index + 1, target, business, own: ownOf(business), basisSupplierPartyId, valued });
+    const own = ownOf(business);
+    return assignmentOf({
+      plan, sequence: current.length + index + 1, target, business, own, basisSupplierPartyId, valued,
+      expectation: expectationOf(gains(business.registeredBusinessId), plan.cell, cells, own, target),
+    });
   });
   for (const assignment of added) byBusiness.set(assignment.registeredBusinessId, assignment);
   return { byBusiness, added, unread: false };
-}
-
-/** 이 계정에서 가장 나중에 받은 배수와, 그것이 없을 때 다른 계정에서 같은 사업장이 가장 먼저 받은 배수다. */
-function carriedCellsOf(
-  businessNumber: string,
-  mine: readonly StoredValueSplitAssignment[],
-  assignments: readonly StoredValueSplitAssignment[],
-): { readonly carriedCell: number | null; readonly elsewhereCell: number | null } {
-  const same = (assignment: StoredValueSplitAssignment) => assignment.businessNumber === businessNumber;
-  const here = mine.filter(same).at(-1);
-  return { carriedCell: here?.cell ?? null, elsewhereCell: here === undefined ? assignments.find(same)?.cell ?? null : null };
 }
 
 function isUnread(value: BusinessValueRecord): boolean {
   return value.kind === "not-computed" && value.readFailed === true;
 }
 
-function valueOf(business: WorkspaceBusinessRecord, target: SplitTarget, planned: PlannedAuction | undefined, mode: DecideAccountValuesInput["mode"]): BusinessValueRecord {
+function valueOf(business: WorkspaceBusinessRecord, target: SplitTarget, planned: PlannedAuction | undefined, input: DecideAccountValuesInput): BusinessValueRecord {
   const own = target.own.get(business.registeredBusinessId)!;
   const assigned = planned?.byBusiness.get(business.registeredBusinessId);
   if (assigned !== undefined) return assignedValueOf(assigned, business.supplierPartyId);
   if (planned === undefined || planned.unread) return READ_FAILED;
-  if (mode === "preview") return own;
+  if (input.openedBusinessIds?.includes(business.registeredBusinessId) !== true) return own;
   // 줄 값이 없는 공고는 원래 까닭을 그대로 낸다. 값이 있는데 배정하지 못했으면(남은 금액이 없음) 겹치는 값을 보이지 않는다.
   return own.kind === "value" ? { kind: "not-computed" } : own;
 }

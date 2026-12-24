@@ -123,7 +123,7 @@ export class GetMyAuctionBidValues {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
-    const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], mode: "assign" });
+    const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], openedBusinessIds: null });
     const rows = await businessCellRows({
       rows: [{ auction, rule }],
       valued,

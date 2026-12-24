@@ -63,7 +63,7 @@ function inputOf(shopNumbers: readonly number[], auctions: readonly bigint[], ce
     rounds: new Map(businesses.map((business) => [business.supplierPartyId, market])),
   };
   return {
-    workspaceId: 1n, asOf: NOW, valued, mode: "assign",
+    workspaceId: 1n, asOf: NOW, valued, openedBusinessIds: businesses.map((business) => business.registeredBusinessId),
     rows: auctions.map((auctionAttemptId) => ({
       auction: { auctionAttemptId, baseAmount: krw(canonicalDecimal(baseAmount, 2)), floorRate: NINETY },
       access: { kind: "granted" }, rule: null,
@@ -88,12 +88,12 @@ async function amountsOf(api: TestSql, input: DecideAccountValuesInput): Promise
 function secondAccountInput(auctions: readonly bigint[], cell: number): DecideAccountValuesInput {
   const input = inputOf([1], auctions, cell);
   return {
-    ...input, workspaceId: 2n,
+    ...input, workspaceId: 2n, openedBusinessIds: [91n],
     valued: { ...input.valued, businesses: input.valued.businesses.map((business) => ({ ...business, registeredBusinessId: 91n })) },
   };
 }
 
-const query = { workspaceId: 1n, auctionAttemptIds: [1n, 2n, 3n], businessNumbers: TEN.map((n) => String(9_000_000_000 + n)) };
+const query = { workspaceId: 1n, auctionAttemptIds: [1n, 2n, 3n] };
 
 describe("값 나누기 배정 PostgreSQL 경계", () => {
   test("동시에 처음 연 요청 여덟이 같은 값을 받고 사업장마다 한 줄만 남으며 모델 값이 바뀌어도 그대로다", async () => {
@@ -108,17 +108,14 @@ describe("값 나누기 배정 PostgreSQL 경계", () => {
     await expectOwnedContainersCleanedUp();
   }, 300_000);
 
-  test("같은 사업장을 가진 두 계정이 동시에 처음 열어도 그 사업장은 두 계정에서 같은 금액이다", async () => {
-    await withDatabase(async ({ api }) => {
-      const auctions = Array.from({ length: 12 }, (_, index) => BigInt(100 + index));
-      // 공고마다 두 계정이 한꺼번에 연다. 두 계정의 모델 값은 일부러 다르게 둔다 — 줄 세우지 않으면 각자의 값이 남는다.
-      await Promise.all(auctions.map(async (auction) => {
-        const [first, second] = await Promise.all([
-          amountsOf(api, inputOf(TEN, [auction])), amountsOf(api, secondAccountInput([auction], 9931)),
-        ]);
-        expect(second).toEqual([first[0]!]);
-        expect(new Set(first).size).toBe(10);
-      }));
+  test("사업장마다 따로, 동시에 공고를 열어도 금액이 겹치지 않고 번호가 빠짐없이 이어진다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      await Promise.all(TEN.map((n) => splitOn(api).decide({ ...inputOf(TEN, [1n, 2n]), openedBusinessIds: [BigInt(20 + n)] })));
+      expect(await owner.unsafe(`
+        select auction_attempt_id::int as auction, count(distinct amount)::int as amounts, array_agg(assignment_sequence order by assignment_sequence) as sequence
+          from app.value_split_assignment group by auction_attempt_id order by auction_attempt_id`)).toEqual<object[]>([
+        { auction: 1, amounts: 10, sequence: TEN }, { auction: 2, amounts: 10, sequence: TEN },
+      ]);
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);
@@ -151,8 +148,9 @@ describe("값 나누기 배정 PostgreSQL 경계", () => {
         registeredBusinessId: 21n, auctionAttemptId: 3n, baseAmount: krw(canonicalDecimal("1234567.00", 2)), sequence: 1, floorRate: NINETY,
         cell: 9956, amount: krw(canonicalDecimal("1106222.00", 2)), reason: "next", method: "market-pick", methodVersion: "k2-1+split-1",
         basisPeriod: "2026-09~2026-11", basisObservedThrough: NOW, basisCount: 80, basisSupplierPartyId: 502n,
+        expectation: { winRatio: canonicalDecimal("0.01234567", 8), firstCell: 9956, firstWinRatio: canonicalDecimal("0.02345678", 8), roundCount: 80 },
       };
-      const many = Array.from({ length: 4500 }, (_, index) => ({ ...assignment, auctionAttemptId: BigInt(10_000 + index), basisPeriod: null, basisObservedThrough: null, basisCount: null, basisSupplierPartyId: null }));
+      const many = Array.from({ length: 4500 }, (_, index) => ({ ...assignment, auctionAttemptId: BigInt(10_000 + index), basisPeriod: null, basisObservedThrough: null, basisCount: null, basisSupplierPartyId: null, expectation: { winRatio: null, firstCell: null, firstWinRatio: null, roundCount: null } }));
       await transactions.run((transaction) => store.append(transaction, { workspaceId: 1n, assignedAt: NOW, ruleVersion: "split-1", assignments: [assignment, ...many] }));
       const state = await transactions.run((transaction) => store.read(transaction, query));
       expect(state.assignments).toEqual([{ ...assignment, assignmentId: state.assignments[0]!.assignmentId, workspaceId: 1n, businessNumber: "9000000001" }]);
@@ -166,12 +164,13 @@ describe("값 나누기 배정 PostgreSQL 경계", () => {
     await expectOwnedContainersCleanedUp();
   }, 300_000);
 
-  test("다른 계정이 먼저 받은 같은 사업장의 값을 이어받고, 켜기 전에 업체 값을 본 공고만 이미 본 공고로 읽는다", async () => {
+  test("다른 계정이 같은 공고를 먼저 열었어도 읽지 않고, 켜기 전에 업체 값을 본 공고만 이미 본 공고로 읽는다", async () => {
     await withDatabase(async ({ api, owner }) => {
-      const [first] = await amountsOf(api, secondAccountInput([1n], 9931));
-      const mine = await amountsOf(api, inputOf(TEN, [1n]));
-      expect(mine[0]).toBe(first!);
-      expect(new Set(mine).size).toBe(10);
+      await amountsOf(api, secondAccountInput([1n], 9931));
+      const read = () => transactionsOf(api).run((transaction) => new DrizzleValueSplitStore().read(transaction, query));
+      expect((await read()).assignments).toEqual([]);
+      await amountsOf(api, inputOf(TEN, [1n]));
+      expect((await read()).assignments.every((assignment) => assignment.workspaceId === 1n)).toBe(true);
 
       await owner.unsafe(`
         insert into app.bid_display_record (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
@@ -179,8 +178,7 @@ describe("값 나누기 배정 PostgreSQL 경계", () => {
         values (1, 2, 501, 'learned', 'k2-1', 90, 89.6, now(), now()),
                (1, 3, null, 'national-rule', 'r-1', 90, 89.6, now(), now()),
                (2, 1, 501, 'learned', 'k2-1', 90, 89.6, now(), now())`);
-      const state = await transactionsOf(api).run((transaction) => new DrizzleValueSplitStore().read(transaction, query));
-      expect([...state.shownAuctionIds]).toEqual([2n]);
+      expect([...(await read()).shownAuctionIds]).toEqual([2n]);
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);

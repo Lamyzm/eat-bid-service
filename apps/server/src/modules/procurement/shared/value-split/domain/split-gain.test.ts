@@ -46,6 +46,30 @@ function syntheticRounds(seed: number, count: number): MarketRound[] {
 
 const numbers = (rounds: readonly MarketRound[]) => rounds.map((round) => round.competitorRatios.map(Number));
 
+describe("기대 낙찰", () => {
+  test("회차마다 예정가격이 바로 아래 값과 이 칸 사이에 올 확률의 평균이고, 함께 낸 값의 합은 다음 값을 더할 때마다 늘어난다", () => {
+    const rounds = syntheticRounds(7, 60);
+    const gain = new SplitGain(rounds, PLANNED_RATIO_DISTRIBUTION);
+    const F = (ratio: number) => cumulativeAt(PLANNED_RATIO_DISTRIBUTION, ratio);
+    const byHand = (cell: number, others: readonly number[]) => numbers(rounds).reduce((sum, round) => {
+      const below = [...round, ...others.map((other) => other / 10000)].filter((ratio) => ratio < cell / 10000);
+      return sum + F(cell / 10000) - (below.length === 0 ? 0 : F(Math.max(...below)));
+    }, 0) / rounds.length;
+    const chosen = [9956];
+    let total = 0;
+    for (let index = 0; index < 5; index += 1) {
+      const ratios = chosen.map((cell) => gain.winRatio(cell, chosen)!);
+      chosen.forEach((cell, at) => expect(ratios[at]!).toBeCloseTo(byHand(cell, chosen), 10));
+      const sum = ratios.reduce((left, right) => left + right, 0);
+      expect(sum).toBeGreaterThan(total);
+      total = sum;
+      chosen.push(gain.next(chosen, () => false)!);
+    }
+    expect(gain.roundCount).toBe(60);
+    expect(new SplitGain([], PLANNED_RATIO_DISTRIBUTION).winRatio(9956, [])).toBeNull();
+  });
+});
+
 describe("다음 값 칸", () => {
   test("첫 값에서 열 장까지 이어 고른 칸이 연구 계산과 모두 같다", () => {
     for (const [seed, first] of [[7, 9956], [11, 9800], [23, 10010], [31, 10200]] as const) {

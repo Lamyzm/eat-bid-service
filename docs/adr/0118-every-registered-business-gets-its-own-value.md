@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-11
 - Superseded-in-part-by: [0124](0124-value-model-month-selection-rule.md) — 결정 1의 값 차례(K2 → B0 → 전국 규칙)를 "이번 달 선정 모델 → 그 업체 B0 → 전국 규칙"으로 바꾼다(2026-12-17, #1004).
-  [0141](0141-split-values-across-one-accounts-businesses.md) — 결정 3(형제 사업장끼리 비키지 않음)과 결정 2의 "계정의 다른 사업장을 보지 않는다"를 바꾼다(2026-12-24, #1347).
+  [0142](0142-opened-businesses-in-one-account-get-different-values.md) — 결정 3(형제 사업장끼리 비키지 않음)과 결정 2의 "계정의 다른 사업장을 보지 않는다", "어느 계정에서 봐도 같은 값"을 바꾼다(2026-12-25, #1347).
 - Supersedes:
   - [ADR 0089](0089-account-pass-gates-values.md) 결정 4 — "학습 맞춤은 계정의 한 업체, 나머지 사업장은 그 업체를 뺀 집 안 조율 값"과
     "학습 지정 표가 값 모양을 정한다". 지정 표는 남기되 값 판정·장부·계산 대상에 쓰지 않는다(결정 4).

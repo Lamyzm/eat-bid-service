@@ -1,16 +1,17 @@
 /**
- * @module 책임: 값 나누기 배정 port를 `app.value_split_assignment`의 조회·잠금·INSERT로 구현한다(ADR 0141). 고치거나 지우는 문장은 두지 않는다.
+ * @module 책임: 값 나누기 배정 port를 `app.value_split_assignment`의 조회·잠금·INSERT로 구현한다(ADR 0142). 고치거나 지우는 문장은 두지 않는다.
  */
 import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { latestRevisionOrder } from "../../../../../../platform/database/latest-revision-order";
-import { bigintArrayLiteral, textArrayLiteral } from "../../../../../../platform/database/sql-values";
+import { bigintArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
 import { ELIGIBILITY_AREA_ROLE } from "../../../../infrastructure/drizzle/eligibility-area-sql";
 import { itemAtomCte } from "../../../../infrastructure/drizzle/open-auction-queries";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
+import { WIN_RATIO_DIGITS } from "../../domain/split-gain";
 import type { RecentBidderQuery, StoredValueSplitAssignment, ValueSplitQuery, ValueSplitState, ValueSplitStore } from "../../application/value-split-store";
 
 type StateRow = Readonly<{
@@ -32,12 +33,16 @@ type StateRow = Readonly<{
   basis_observed_through: string | null;
   basis_count: number | null;
   basis_supplier_party_id: string | null;
+  expected_win_ratio: string | null;
+  first_multiple_ten_thousandths: number | null;
+  first_expected_win_ratio: string | null;
+  expected_round_count: number | null;
 }>;
 
 // 시각을 UTC 글자로 좁혀 받는다. driver의 시간 표현을 다룰 수 있는 파일은 `drizzle-auction-reader.ts` 하나다(AGENTS 17).
 const UTC_INSTANT_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
 
-/** 한 문장에 넣을 배정 줄 수다. 줄마다 값이 17개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
+/** 한 문장에 넣을 배정 줄 수다. 줄마다 값이 21개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
 const ROWS_PER_INSERT = 2000;
 
 export class DrizzleValueSplitStore implements ValueSplitStore {
@@ -50,20 +55,9 @@ export class DrizzleValueSplitStore implements ValueSplitStore {
     };
   }
 
-  async lock(transaction: TransactionHandle, query: Pick<ValueSplitQuery, "workspaceId" | "businessNumbers">): Promise<void> {
-    // 계정 열쇠를 먼저, 사업자번호 열쇠를 글자 순으로 얻는다. 이름 공간 문자열을 섞어 다른 advisory lock과 겹치지 않게 한다.
-    const keys = [
-      `value_split:workspace:${query.workspaceId}`,
-      ...[...new Set(query.businessNumbers)].sort().map((number) => `value_split:number:${number}`),
-    ];
-    await execute(transaction, sql`
-      select pg_advisory_xact_lock(hashtextextended(lock_key.value, 0))
-        from (
-          select entry.value
-            from unnest(${textArrayLiteral(keys)}::text[]) with ordinality as entry(value, position)
-           order by entry.position
-          offset 0
-        ) lock_key`);
+  async lock(transaction: TransactionHandle, workspaceId: bigint): Promise<void> {
+    // 이름 공간 문자열을 섞어 다른 advisory lock과 겹치지 않게 한다.
+    await execute(transaction, sql`select pg_advisory_xact_lock(hashtextextended(${`value_split:workspace:${workspaceId}`}, 0))`);
   }
 
   async recentBidders(transaction: TransactionHandle, query: RecentBidderQuery): Promise<ReadonlyMap<bigint, ReadonlySet<bigint>>> {
@@ -105,14 +99,15 @@ export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
            to_char(assignment.basis_observed_through at time zone 'utc', ${UTC_INSTANT_FORMAT}) as basis_observed_through,
            assignment.basis_count,
            assignment.basis_supplier_party_id::text as basis_supplier_party_id,
+           assignment.expected_win_ratio::text as expected_win_ratio, assignment.first_multiple_ten_thousandths,
+           assignment.first_expected_win_ratio::text as first_expected_win_ratio, assignment.expected_round_count,
            assignment.value_split_assignment_id as sort_id
       from app.value_split_assignment assignment
       join app.registered_business registration on registration.registered_business_id = assignment.registered_business_id
      where assignment.auction_attempt_id = any(${auctions})
-       and (assignment.workspace_id = ${query.workspaceId}::bigint
-            or registration.business_number = any(${textArrayLiteral(query.businessNumbers)}::text[]))
+       and assignment.workspace_id = ${query.workspaceId}::bigint
     union all
-    select null, shown.auction_attempt_id::text, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
+    select null, shown.auction_attempt_id::text, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
       from (
         select distinct record.auction_attempt_id
           from app.bid_display_record record
@@ -171,12 +166,14 @@ function insertOf(input: Parameters<ValueSplitStore["append"]>[1]): SQL {
     ${assignment.baseAmount.amount}::numeric, ${assignment.sequence}::integer, ${assignment.floorRate}::numeric, ${assignment.cell}::integer, ${assignment.amount.amount}::numeric,
     ${assignment.reason}, ${assignment.method}, ${assignment.methodVersion}, ${assignment.basisPeriod},
     ${assignment.basisObservedThrough?.toString() ?? null}::timestamptz, ${assignment.basisCount}::integer,
-    ${assignment.basisSupplierPartyId}::bigint, ${input.ruleVersion}, ${input.assignedAt.toString()}::timestamptz
+    ${assignment.basisSupplierPartyId}::bigint, ${assignment.expectation.winRatio}::numeric, ${assignment.expectation.firstCell}::integer,
+    ${assignment.expectation.firstWinRatio}::numeric, ${assignment.expectation.roundCount}::integer, ${input.ruleVersion}, ${input.assignedAt.toString()}::timestamptz
   )`);
   return sql`
     insert into app.value_split_assignment (
       workspace_id, registered_business_id, auction_attempt_id, base_amount, assignment_sequence, floor_rate, multiple_ten_thousandths, amount,
-      reason, method, method_version, basis_period, basis_observed_through, basis_count, basis_supplier_party_id, rule_version, assigned_at
+      reason, method, method_version, basis_period, basis_observed_through, basis_count, basis_supplier_party_id,
+      expected_win_ratio, first_multiple_ten_thousandths, first_expected_win_ratio, expected_round_count, rule_version, assigned_at
     )
     values ${sql.join(values, sql`, `)}`;
 }
@@ -200,5 +197,11 @@ function assignmentOf(row: StateRow, assignmentId: string): StoredValueSplitAssi
     basisObservedThrough: row.basis_observed_through === null ? null : Temporal.Instant.from(row.basis_observed_through),
     basisCount: row.basis_count,
     basisSupplierPartyId: row.basis_supplier_party_id === null ? null : bigintValue(row.basis_supplier_party_id),
+    expectation: {
+      winRatio: row.expected_win_ratio === null ? null : canonicalDecimal(row.expected_win_ratio, WIN_RATIO_DIGITS),
+      firstCell: row.first_multiple_ten_thousandths,
+      firstWinRatio: row.first_expected_win_ratio === null ? null : canonicalDecimal(row.first_expected_win_ratio, WIN_RATIO_DIGITS),
+      roundCount: row.expected_round_count,
+    },
   };
 }

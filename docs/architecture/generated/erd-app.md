@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261224211032_value_split_assignment/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261224223403_value_split_assignment/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261224211032_value_split_assignment`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 43개.
+Drizzle 마이그레이션 `20261224223403_value_split_assignment`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 43개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -339,6 +339,10 @@ erDiagram
         timestamptz basis_observed_through
         integer basis_count
         bigint basis_supplier_party_id
+        numeric_9_8 expected_win_ratio
+        integer first_multiple_ten_thousandths
+        numeric_9_8 first_expected_win_ratio
+        integer expected_round_count
         varchar_32 rule_version
         timestamptz assigned_at
     }

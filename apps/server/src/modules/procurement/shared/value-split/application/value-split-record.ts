@@ -1,7 +1,7 @@
 /**
- * @module 책임: 정한 배수 칸을 배정 기록(방법·판·근거·금액)으로, 배정 기록을 화면 값 칸과 화면 장부 줄로 바꾸는 일을 소유한다(ADR 0141).
+ * @module 책임: 정한 배수 칸을 배정 기록(방법·판·근거·금액)으로, 배정 기록을 화면 값 칸과 화면 장부 줄로 바꾸는 일을 소유한다(ADR 0142).
  */
-import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
+import { canonicalDecimal, type BaseRelativeBidRate, type BidRate, type Money } from "@eatbid/domain";
 
 import type { BidDisplayEntry } from "../../../application/bid-display-ledger";
 import { businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
@@ -10,7 +10,8 @@ import { BID_POSITION_RULE, positionAmount, positionBaseRelativeRate, scaled, ty
 import { multipleText } from "../../../domain/market-position-pick";
 import { MARKET_POSITION_PICK } from "../../../domain/market-position-pick-table";
 import { VALUE_SPLIT_RULE_VERSION, type PlannedSplit } from "../domain/plan-value-split";
-import type { ValueSplitAssignment } from "./value-split-store";
+import { WIN_RATIO_DIGITS, type SplitGain } from "../domain/split-gain";
+import type { SplitExpectation, ValueSplitAssignment } from "./value-split-store";
 
 /** 기초금액 대비 %를 하한 기준 배수 칸으로 되돌린다. 값은 모두 `하한율 × 칸`으로 만들었으므로 나누어떨어지고, 아니면 다른 식의 값이다. */
 export function cellOf(rate: BaseRelativeBidRate, floorRate: BidRate): number {
@@ -18,6 +19,29 @@ export function cellOf(rate: BaseRelativeBidRate, floorRate: BidRate): number {
   const floor = scaled(floorRate, 3);
   if (product % floor !== 0n) throw new RangeError("값이 하한율 배수의 0.0001 칸 위에 있지 않다");
   return Number(product / floor);
+}
+
+/**
+ * 받은 값과 첫 값의 기대 낙찰이다. 이 사업장 업체의 지난 회차로만 센다 — 형제 업체의 회차로 대신하면 그 업체의 기대가 아니다. 회차가 모자라면 비워 둔다.
+ * `cells`는 지금 함께 나가는 값까지 든 이 계정의 칸 전부다.
+ */
+export function expectationOf(
+  gain: SplitGain | null,
+  cell: number,
+  cells: readonly number[],
+  own: BusinessValueRecord,
+  target: { readonly floorRate: BidRate; readonly rule: BidPositionResult | null },
+): SplitExpectation {
+  const firstRule = target.rule?.state === "applicable" ? target.rule.positions[0] : undefined;
+  const firstRate = own.kind === "value" ? own.position.baseRelativeRate : firstRule?.baseRelativeRate;
+  const firstCell = firstRate === undefined ? null : cellOf(firstRate, target.floorRate);
+  const ratioOf = (value: number | null | undefined) => value === null || value === undefined ? null : canonicalDecimal(value.toFixed(WIN_RATIO_DIGITS), WIN_RATIO_DIGITS);
+  return {
+    winRatio: ratioOf(gain?.winRatio(cell, cells)),
+    firstCell,
+    firstWinRatio: ratioOf(firstCell === null ? null : gain?.winRatio(firstCell, [])),
+    roundCount: gain?.roundCount ?? null,
+  };
 }
 
 interface AssignmentBasis {
@@ -36,6 +60,7 @@ export function assignmentOf(input: {
   readonly own: BusinessValueRecord;
   readonly basisSupplierPartyId: bigint | null;
   readonly valued: WorkspaceLearnedPick;
+  readonly expectation: SplitExpectation;
 }): ValueSplitAssignment {
   const { plan, target } = input;
   return {
@@ -49,6 +74,7 @@ export function assignmentOf(input: {
     reason: plan.reason,
     ...basisOf(input),
     basisSupplierPartyId: input.basisSupplierPartyId,
+    expectation: input.expectation,
   };
 }
 

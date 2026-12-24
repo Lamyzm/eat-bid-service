@@ -77,7 +77,7 @@ function surfaces(accountValues: DecideAccountValues): Readonly<Record<string, (
   return {
     "확장": async () => {
       const shown = new Map<bigint, string>();
-      // 확장은 로그인한 사업장 하나씩 묻는다. 늦게 등록한 사업장부터 물어도 배정이 달라지지 않아야 한다.
+      // 확장은 로그인한 사업장 하나씩 묻는다. 늦게 등록한 사업장부터 연다.
       for (const registeredBusinessId of [...ids].reverse()) {
         const record = await runner.run(extension.execute({ principal, registeredBusinessId, bidNo: notice.displayBidNo ?? "" }));
         if (record.state !== "valued") throw new Error("공고가 있어야 한다");
@@ -103,17 +103,19 @@ function surfaces(accountValues: DecideAccountValues): Readonly<Record<string, (
 const sorted = (shown: Shown) => [...shown].sort(([left], [right]) => Number(left - right));
 
 describe("사업장끼리 나눈 값은 사이트와 확장에서 같다", () => {
-  test("어느 화면을 먼저 열어도 다섯 자리가 같은 값을 내고 사업장 열 곳의 금액이 모두 다르다", async () => {
-    const names = Object.keys(surfaces(unsplitAccountValues()));
-    const expected = sorted(await surfaces(splitAccountValues(newStore()))["확장"]!());
+  test("확장에서 연 사업장의 값은 나머지 네 자리에서도 같고 사업장 열 곳의 금액이 모두 다르다", async () => {
+    const together = surfaces(splitAccountValues(newStore()));
+    const expected = sorted(await together["확장"]!());
     expect(new Set(expected.map(([, amount]) => amount)).size).toBe(businesses.length);
     expect(expected.every(([, amount]) => /^\d+\.00$/u.test(amount))).toBe(true);
-    // 화면마다 빈 배정에서 처음 연 값과, 한 배정에서 차례로 연 값을 모두 본다.
-    const together = surfaces(splitAccountValues(newStore()));
-    for (const name of names) {
-      if (name !== "확장") expect([name, sorted(await surfaces(splitAccountValues(newStore()))[name]!())]).toEqual([name, expected]);
-      expect([name, sorted(await together[name]!())]).toEqual([name, expected]);
-    }
+    for (const [name, show] of Object.entries(together)) expect([name, sorted(await show())]).toEqual([name, expected]);
+  });
+
+  test("공고를 열지 않은 네 자리는 몇 번을 보아도 배정하지 않는다", async () => {
+    const store = newStore();
+    const { 확장: _extension, ...lists } = surfaces(splitAccountValues(store));
+    for (const show of Object.values(lists)) await show();
+    expect(store.assignments).toEqual([]);
   });
 
   test("스위치가 꺼졌으면 다섯 자리가 모두 사업장의 원래 값을 내고 배정 저장소를 부르지 않는다", async () => {

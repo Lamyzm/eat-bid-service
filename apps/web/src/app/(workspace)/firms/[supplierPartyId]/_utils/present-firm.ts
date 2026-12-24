@@ -11,6 +11,7 @@ import { buildFirmRoute } from '@/routing/firm';
 import { formatCount, formatValuePercent, groupDigits } from '@/shared/lib/number-format';
 import type { FactItem } from '@/shared/ui/fact-list';
 
+import { basisInstant } from '@/app/(workspace)/firms/_utils/basis-instant';
 import type {
   FirmHeadingView,
   FirmItemsView,
@@ -164,14 +165,9 @@ export function presentSummary(
     ...(filtered ? [{ term: '이 묶음 공고', detail: formatCount(summary.auctionCount) }] : []),
     { term: '모든 묶음 공고', detail: formatCount(total) }
   ];
-  if (meta.lineage.computedAt !== null)
-    basis.push({
-      term: '기준',
-      detail: timeText(
-        Temporal.Instant.from(meta.lineage.computedAt).toZonedDateTimeISO(KST),
-        today
-      )
-    });
+  const basisAt = basisInstant(meta);
+  if (basisAt !== null)
+    basis.push({ term: '기준', detail: timeText(basisAt.toZonedDateTimeISO(KST), today) });
   return {
     auctionNumber: groupDigits(summary.auctionCount),
     failedText: `그중 유찰 ${formatCount(summary.results.notAwarded)}`,

@@ -58,6 +58,7 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 업체 상세가 읽는 업체 회차 mart(`firm_round_entry`)는 이 묶음에 들지 않는다. CronWorkflow `eatbid-firm-marts`가 매일 21:36 KST에
 entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 만든다. 입력 고르기와 "이미 반영했으면 건너뛴다"는 같고, mutex도
 같은 `eatbid-mart-build`, priority는 학습 맞춤 값(30)보다 낮은 25다(#935, [ADR 0099](../adr/0099-firm-lookup-reads-firm-round-mart.md) 결정 3).
+그 뒤에 수집한 공고는 회차 요약과 같은 방법으로 서버가 `core`에서 함께 읽는다([ADR 0141](../adr/0141-firm-rounds-read-fresh-collections.md)).
 
 **학습 맞춤은 수집 DAG 밖의 entrypoint 둘이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 같은 `WorkflowTemplate`의
 `learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 2025-06부터 M−2달까지의 자료로 학습하고 M−1달로 검증해

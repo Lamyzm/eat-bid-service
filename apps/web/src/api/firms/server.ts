@@ -3,7 +3,11 @@
  */
 import 'server-only';
 
-import type { FirmBidsQuery, FirmProfileQuery } from '@eatbid/contracts/api/v1/firms';
+import type {
+  FirmBidsQuery,
+  FirmProfileQuery,
+  FirmSearchQuery
+} from '@eatbid/contracts/api/v1/firms';
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
 import { getFirmProfileWith, type FirmProfileRead } from './get-firm-profile';
@@ -19,7 +23,7 @@ export type { FirmBidsRead, FirmProfileRead, FirmSearchRead };
 export async function searchFirmsFromServer(input: {
   readonly q: string;
   readonly cursor?: string;
-  readonly include?: 'main-area';
+  readonly include?: FirmSearchQuery['include'];
 }): Promise<FirmSearchRead> {
   return await searchFirmsWith(privateServerRequest, input);
 }

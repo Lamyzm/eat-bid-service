@@ -232,14 +232,14 @@ export class GetMyBidBoard {
     const ungated = listing.auctions.map((auction) => rowOf(auction, decision, habit, learned));
     // 값 칸은 막히기 전의 규칙 칸으로 고른다. 배정이 막힌 줄은 값 칸이 스스로 이용권 없음으로 닫는다.
     const rowAccessOf = (auction: OpenAuctionRecord) => auction.baseAmount === null ? null : accessOf(access, auction.auctionAttemptId);
-    // 사업장 값 칸과 모델 목록은 계정의 사업장 전부로 한 번 정한 값을 함께 쓴다(ADR 0141). 고른 사업장만으로 정하면 고를 때마다 배정이 달라진다.
+    // 사업장 값 칸과 모델 목록은 계정의 사업장 전부로 한 번 정한 값을 함께 쓴다(ADR 0142). 목록은 공고를 연 것이 아니라 배정하지 않는다.
     const values = valued !== null && (input.includeBusinessValues || input.includeBusinessCells || wantsModels)
       ? await this.accountValues.decide({
         workspaceId,
         asOf,
         valued,
         rows: ungated.map((row) => ({ auction: row.auction, access: rowAccessOf(row.auction), rule: row.rule })),
-        mode: "assign",
+        openedBusinessIds: null,
       })
       : null;
     const cellRows = input.includeBusinessCells && valued !== null && values !== null && areas.businessAreas !== null

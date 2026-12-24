@@ -1,7 +1,7 @@
 /**
  * @module 책임: 학교(구매기관) 상세의 공개 사실 port를 기관 색인 범위 SQL로 구현한다 — 요약과 참가제한지역은 회차 요약의 기관
- * 색인, 자주 넣는 업체는 업체 회차 mart 활성 build의 기관 색인으로 읽는다(#933). 같은 화면의 지난 공고 목록과 공고 수가 맞도록 앞의 둘은 기관 장부와 같은 관계로
- * build 뒤의 수집까지 읽는다(ADR 0140).
+ * 색인, 자주 넣는 업체는 업체 회차의 기관 색인으로 읽는다(#933). 같은 화면의 지난 공고 목록·내 성적과 공고 수, 낙찰 수가 맞도록 셋 모두
+ * build 뒤의 수집까지 읽는다(ADR 0140·0141).
  *
  * 참여 업체 수는 참가제한지역 회차 mart에서 회차 PK로 짚는다 — 심화 분석의 보통 참여와 같은 열이다. 이 mart에는 기관 색인이 없어 기관으로
  * 거르면 build 하나를 통째로 훑는다.
@@ -17,6 +17,9 @@ import type {
 } from "../../application/organization-detail-reader";
 import { roundSummaryRelation, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import { readRoundSummarySource } from "../../../../platform/database/round-summary/round-summary-source";
+import type { FirmRoundSource } from "../../shared/firm-round/application/firm-round-source";
+import { firmRoundRelation } from "../../shared/firm-round/infrastructure/drizzle/firm-round-relation";
+import { readFirmRoundBasis } from "../../shared/firm-round/infrastructure/drizzle/firm-round-source-reader";
 import type { AuctionReadDatabase, AuctionSnapshotDatabase } from "./drizzle-auction-reader";
 import { windowPredicate } from "./drizzle-auction-ledger-reader";
 import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
@@ -26,9 +29,6 @@ import { itemPredicate } from "./analysis-time-series-query";
 import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte } from "./eligibility-area-sql";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { bigintValue, moneyValue, observedLabel } from "./postgres-row-values";
-
-/** 업체 회차 mart 이름이다(ADR 0099). */
-export const FIRM_ROUND_ENTRY = "firm_round_entry";
 
 /** 한 기관 공고에 걸린 참가제한지역의 응답 상한이다. 공개 계약 `maxOrganizationProfileAreas`와 같다. */
 const MAX_PROFILE_AREAS = 50;
@@ -98,37 +98,39 @@ export function organizationAreasQuery(rounds: RoundSummaryRelation, organizatio
 
 /**
  * 자주 넣는 업체다. 업체 회차 mart 한 줄이 (업체, 공고)라 줄 수가 곧 넣은 공고 수다. 낙찰은 그 줄의 결과가 `awarded`(eaT 낙찰 결정이 이 업체)인
- * 것이다. 계보를 읽은 build id를 그대로 받아 계보와 줄이 다른 build를 보지 않는다. 순서를 먼저 정해 `limit`으로 자른 뒤에만 이름을 찾는다 — 이름 lateral이 잘린 줄에서만 돈다. 업체가 없어도 합계 줄 하나는 남는다.
+ * 것이다. 순서를 먼저 정해 `limit`으로 자른 뒤에만 이름을 찾는다 — 이름 lateral이 잘린 줄에서만 돈다. 업체가 없어도 합계 줄 하나는 남는다.
  */
 export function organizationBiddersQuery(
-  buildId: bigint,
+  rounds: FirmRoundSource,
   organizationId: bigint,
   range: OrganizationOpenedRange,
   limit: number,
   items: { readonly filter: AnalysisItemFilter; readonly roundSummaryBuildId: bigint } | null = null,
 ): SQL {
   // 품목은 업체 회차 mart의 단일 원자 열이 아니라 회차 요약의 품목 다리표로 가른다 — 원자가 여럿인 공고도 잡힌다(#1245). 같은 공고 상세의 지난
-  // 회차 목록과 같은 정의다. 회차 요약 build는 계보로 읽은 id를 그대로 받아 계보와 줄이 다른 build를 보지 않는다.
+  // 회차 목록과 같은 정의다. 회차 요약 build는 계보로 읽은 id를 그대로 받아 계보와 줄이 다른 build를 보지 않는다. 그 build 뒤에 처음 본 공고는
+  // 품목 모름이다. 회차 목록도 그렇게 센다.
   const item = items === null ? null : itemPredicate(items.filter);
-  const itemFilterSql = items === null || item === null ? sql`` : sql`
-         and exists (
-           select 1 from mart.org_round_summary summary
-            where summary.build_id = ${items.roundSummaryBuildId}
-              and summary.auction_attempt_id = entry.auction_attempt_id
-              ${item}
-         )`;
+  // 품목은 공고에 붙으므로 공고마다 한 번만 판정한다. 투찰마다 판정하면 투찰이 많은 기관에서 같은 공고를 수백 번 판정한다.
+  const namedItems = items === null || item === null ? sql`` : sql`
+    where bids.auction_attempt_id in (
+      select summary.auction_attempt_id
+        from (select ${items.roundSummaryBuildId}::bigint as build_id, seen.auction_attempt_id
+                from (select distinct bids.auction_attempt_id from bids) seen) summary
+       where true ${item}
+    )`;
   // 결과 칸이 하한 위아래를 말하지 않는 줄(낙찰 결정 미관측)은 같은 줄의 기초금액 대비 대표 투찰과 그날 하한으로 가른다. 모두가 하한 아래로
   // 넣어 유찰된 공고의 투찰을 "가를 수 없음"으로 뭉개지 않는다.
   const undecided = sql`entries.result in ('not-awarded', 'unknown')`;
   const comparable = sql`entries.bid_base_rate is not null and entries.day_floor_bid_rate is not null`;
   return sql`
-    with entries as materialized (
+    with bids as materialized (
       select entry.supplier_party_id, entry.auction_attempt_id, entry.result, entry.bid_base_rate, entry.day_floor_bid_rate
-        from mart.firm_round_entry entry
-       where entry.build_id = ${buildId}
-         and entry.organization_id = ${organizationId}
-         and ${windowPredicate(sql`entry.opened_at`, range)}
-         ${itemFilterSql}
+        from ${firmRoundRelation(rounds).ofOrganization(sql`${organizationId}::bigint`)} entry
+       where ${windowPredicate(sql`entry.opened_at`, range)}
+    ),
+    entries as materialized (
+      select bids.* from bids${namedItems}
     ),
     counted as (
       select entries.supplier_party_id, count(*)::integer as bid_count,
@@ -240,20 +242,20 @@ export class DrizzleOrganizationDetailReader implements OrganizationDetailReader
     const [present] = await rowsOf<{ found: boolean }>(this.database, sql`
       select exists (select 1 from core.organization where organization_id = ${input.organizationId}) as found`);
     if (present?.found !== true) return null;
-    const lineage = await readActiveMartBuildLineage(this.database, FIRM_ROUND_ENTRY);
+    const basis = await readFirmRoundBasis(this.database);
     const filtered = input.itemFilter.kind !== "all";
     const roundSummaryLineage = filtered ? await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY) : undefined;
-    const empty = { lineage, bidders: [], bidderCount: 0, auctionCount: 0, ...(filtered ? { roundSummaryLineage: roundSummaryLineage ?? null } : {}) };
+    const empty = { basis, bidders: [], bidderCount: 0, auctionCount: 0, ...(filtered ? { roundSummaryLineage: roundSummaryLineage ?? null } : {}) };
     // 품목을 가를 회차 요약 build가 없으면 어느 공고가 그 품목인지 모른다. 거르지 않은 수를 내지 않고 빈 결과로 답한다(AGENTS 3).
-    if (lineage === null || (filtered && (roundSummaryLineage ?? null) === null)) return empty;
+    if (basis === null || (filtered && (roundSummaryLineage ?? null) === null)) return empty;
     const items = filtered && roundSummaryLineage ? { filter: input.itemFilter, roundSummaryBuildId: roundSummaryLineage.buildId } : null;
     const rows = await rowsOf<BidderRow>(
       this.database,
-      organizationBiddersQuery(lineage.buildId, input.organizationId, input.range, input.limit, items),
+      organizationBiddersQuery(basis.source, input.organizationId, input.range, input.limit, items),
     );
     const first = rows[0];
     return {
-      lineage,
+      basis,
       bidders: rows.flatMap((row) => row.supplier_party_id === null ? [] : [{
         supplierPartyId: bigintValue(row.supplier_party_id),
         name: observedLabel(row.name),

@@ -334,7 +334,7 @@ eaT 명단 행의 판정 코드 `BID_STT`는 레이크 전수 11,080,463행에�
 하한 비율과 투찰률 축 낙찰률은 `null`이다(2026-10-16 최신 개정본 1,885,705회차 중 198회차, `mart-r13`). 예정가격이 단가로
 적힌 꼴이거나 원천 입력 오류(기초금액 430원)라 옮긴 값에 뜻이 없고, 그런 값 하나가 투찰률 열을 넘쳐 과거 기록 mart build 전체를
 실패시켰다(EAT-365). 그날 하한 금액과 하한 미만 수는 예정가격 축이라 그대로 만들고, 행은 격리하지 않는다. 낙찰 사정률의 절댓값이 10,000 이상인 회차도
-같은 까닭으로 투찰률 축 낙찰률만 `null`이다(`mart-r14`).
+같은 까닭으로 투찰률 축 낙찰률만 `null`이다(회차 요약 `mart-r14`, 업체 회차 `mart-r15`).
 
 #### 사정률의 값 범위와 정밀도 한계
 
@@ -401,14 +401,17 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 #### 값 나누기 배정 (`app.value_split_assignment`)
 
-한 계정의 등록 사업장이 공고마다 배정받은 추천 값이다([ADR 0141](../adr/0141-split-values-across-one-accounts-businesses.md)). 스위치 `EATBID_VALUE_SPLIT=on`일 때만 읽고 쓴다.
+한 계정의 등록 사업장이 공고마다 배정받은 추천 값이다([ADR 0142](../adr/0142-opened-businesses-in-one-account-get-different-values.md)). 스위치 `EATBID_VALUE_SPLIT=on`일 때만 읽고 쓴다.
 
 - **값을 보이기 전에 쓰고, 고치거나 지우지 않는다.** 화면 장부는 응답 뒤에 남는 기록이라 이 표를 대신하지 못한다.
 - grain은 (워크스페이스, 공고, 기초금액, 등록 사업장)이다. 기초금액이 정정되면 같은 배수로 만든 금액을 새 줄로 남긴다. 같은 워크스페이스·공고·기초금액에서 같은 금액 둘은 unique
   제약이 막는다. `assignment_sequence`는 그 안에서 몇 번째로 배정한 값인가다(1부터).
 - 권위 있는 값은 배수(`multiple_ten_thousandths`, 하한 기준액에 곱하는 0.0001 단위 정수)와 하한율이다. 금액은 여기서 같은 식으로 다시 나온다.
-- `reason`은 `own`(모델이 고른 값 그대로), `next`(이미 배정한 값 위에서 고른 다음 값), `carried`(같은 사업자번호가 전에 받은 배수)다. 다음 값을 고를 때 지난 회차를 쓴 업체는
+- `reason`은 `own`(모델이 고른 값 그대로), `next`(이미 배정한 값 위에서 고른 다음 값), `carried`(같은 사업자번호가 이 계정에서 전에 받은 배수)다. 다음 값을 고를 때 지난 회차를 쓴 업체는
   `basis_supplier_party_id`, 규칙의 판은 `rule_version`에 남는다.
+- 공고 상세나 확장에서 공고를 열 때 연 사업장에만 쓴다. 목록은 읽기만 하고, 다른 계정의 줄은 읽지 않는다.
+- `expected_win_ratio`는 받은 값, `first_expected_win_ratio`는 첫 번째로 받았다면 받을 값(`first_multiple_ten_thousandths`)의 기대 낙찰(0~1)이다. 그 업체의 지난 회차
+  `expected_round_count`건으로 세고, 회차가 모자라면 비어 있다.
 - 공고 번호와 업체 번호에 FK를 걸지 않는 까닭은 화면 장부와 같다.
 
 #### 확장이 읽은 eaT 관측 (`app.business_eat_observation`)
@@ -511,7 +514,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **사업장마다의 값(ADR 0118, 2026-12-11):** 등록 사업장은 모두 자기 업체의 학습 값, 없으면 그 업체 혼자의 이번 달 맞춤 한 장, 그래도
   없으면 전국 규칙 1순위를 받는다. 계정의 다른 사업장·등록 순서·값 받는 업체 지정을 보지 않아 같은 사업장은 어느 계정에서 봐도 같은 값이다.
   집 안 조율(옛 사용자 결정 A)은 걷었다.
-  값 나누기(ADR 0141, `EATBID_VALUE_SPLIT=on`)를 켜면 이 값은 배정의 재료이고, 한 계정의 사업장은 같은 공고에서 서로 다른 금액을 받는다.
+  값 나누기(ADR 0142, `EATBID_VALUE_SPLIT=on`)를 켜면 이 값은 배정의 재료이고, 한 계정에서 공고를 연 사업장들은 서로 다른 금액을 받는다.
 - **값 모델 V6(ADR 0122, 2026-12-16, 계산만):** 서버가 B0와 같은 업체 자기 공고 창에서 기초금액 대역 × 예상 참여 수 대역 칸마다 따로 고른
   공고별 배수다. 예상 참여 수는 대상 달 앞 석 달 전국 하한 90% 공고의 참여 수 평균(기관 → 참가제한지역 → 공고지역 → 전체)이라 입찰 시점에
   관측 가능하다. 저장하는 표가 없고 core에서 매번 계산한다. 고객 값 차례에는 들지 않는다 — 업체·달 성적과 선정이 정해질 때 그 ADR이 넣는다.
@@ -904,7 +907,8 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 약 8.7행이라, 요청마다 개정본 정리·단위 변환·낙찰 판정을 다시 하지 않도록 이 mart가 한 번 정리한다. 표 하나(`mart.firm_round_entry`)이고
 build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이고, 과거 기록 예약이 아니라 밤 예약 `eatbid-firm-marts`(매일 21:36 KST,
 `build-history-marts --set firm`)가 하루 한 번 만든다 — 업체 상세는 마감 전날 밤에 쓰여 그날 낮 개찰까지 담으면 되고, 24달 줄을 하루 네 번
-다시 쓰면 같은 mutex를 오래 잡는다. 물린 build는 3시간 뒤 회수한다. web 읽기 캐시가 없는 mart라 캐시 무효화 범위에 싣지 않는다.
+다시 쓰면 같은 mutex를 오래 잡는다. build 뒤에 수집한 공고는 서버가 `core`에서 함께 읽으므로 업체 상세와 `자주 넣는 업체`의 수는 이 예약을 기다리지 않는다
+([ADR 0141](../adr/0141-firm-rounds-read-fresh-collections.md)). 물린 build는 3시간 뒤 회수한다. web 읽기 캐시가 없는 mart라 캐시 무효화 범위에 싣지 않는다.
 
 | 표 | grain | 담는 것 |
 |---|---|---|
@@ -1055,8 +1059,8 @@ unique index로 강제된다. 표본 수(`sample_n`)는 조회 시점의 코호�
 과거 기록 mart(`org_round_summary`+`org_round_summary_item`, `win_rate_distribution_monthly`)는 발행마다 만들지 않고
 예약 `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 가장 늦게 발행된 publication을 입력으로 만든다.
 그 build의 `publication_id`는 "여기까지 반영했다"는 계보이고 계산 범위는 여전히 core 전량이다.
-두 예약 사이에 발행한 결과는 오늘 결과를 세는 조회(홈, 전국 현황판, 결과 장부, 개찰 하루 등)가 `core`에서 함께 읽는다. 통계와 학교 회차는 build만
-읽는다([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md)). build 원장은
+두 예약 사이에 발행한 결과는 오늘 결과를 세는 조회(홈, 전국 현황판, 결과 장부, 개찰 하루, 학교 회차 등)가 `core`에서 함께 읽는다. 통계는 build만
+읽는다([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md), [ADR 0141](../adr/0141-firm-rounds-read-fresh-collections.md)). build 원장은
 workflow가 찍은 `started_at`·`computed_at`·`activated_at`과 별도로 채우기 트랜잭션의 실제 시작·끝
 `fill_started_at`·`fill_finished_at`(DB `clock_timestamp()`)을 갖는다. 끝이 null인 building build는 채우다 끊긴
 것이고, 이 열이 생기기 전의 build는 둘 다 null이다.

@@ -19,7 +19,7 @@ import { businessValueModelsFor, type BusinessValueModelsRecord } from "../../..
 import { positionBids, type BidPositionResult } from "../../../domain/bid-position-rule";
 import type { KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
-import type { DecideAccountValues, DecideAccountValuesInput } from "../../value-split/application/decide-account-values";
+import type { DecideAccountValues } from "../../value-split/application/decide-account-values";
 import {
   floorRateExcluded,
   nationalValueFor,
@@ -77,8 +77,8 @@ export interface NoticeValueRowsInput {
    * 기록이라 보이지 않은 값을 남기면 복기가 보이지 않은 값을 대조한다(ADR 0068). 사업장 칸이 전국 규칙으로 물러선 값은 그 칸이 보이므로 남는다.
    */
   readonly shownNational: boolean;
-  /** 지금 보이는 값이면 `assign`(배정을 기록), 마감 뒤에 마감 시각 기준으로 다시 고르면 `preview`(기록하지 않음)다. */
-  readonly valueMode: DecideAccountValuesInput["mode"];
+  /** 공고를 연 요청인가다. 참이면 고른 사업장에 값을 배정해 기록한다(ADR 0142). 목록과 마감 뒤에 다시 고르는 값은 거짓이다. */
+  readonly opensAuctions: boolean;
 }
 
 export interface NoticeValueRows {
@@ -120,13 +120,12 @@ export class ComputeNoticeValueRows {
     const accessOf = (auction: NoticeValueAuction) => access.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const };
     const rules = new Map(auctions.map((auction) => [auction.auctionAttemptId, ruleOf(auction)]));
     const ruleFor = (auction: NoticeValueAuction) => rules.get(auction.auctionAttemptId) ?? null;
-    // 고른 사업장이 아니라 계정의 사업장 전부로 정한다. 고른 사업장만으로 정하면 고를 때마다 배정이 달라진다(ADR 0141).
     const values = await this.accountValues.decide({
       workspaceId,
       asOf: input.asOf,
       valued,
       rows: auctions.map((auction) => ({ auction, access: accessOf(auction), rule: ruleFor(auction) })),
-      mode: input.valueMode,
+      openedBusinessIds: input.opensAuctions ? targets.map((business) => business.registeredBusinessId) : null,
     });
     const base = auctions.map((auction) => {
       const rule = ruleFor(auction);
