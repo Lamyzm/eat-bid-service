@@ -391,38 +391,95 @@ EXPECTATIONS: tuple[Expectation, ...] = (
     ),
     Expectation(
         key="value-check-target-waiting",
-        title="운영자가 넣은 확인 대상이 30분 안에 성적에 오른다",
-        what="운영자가 넣은 확인 대상 업체의 지난 12달 성적이 30분 넘게 계산되지 않았습니다",
-        impact="운영 성적 화면에 그 업체가 대기·계산 중·실패로만 보이고 숫자가 나오지 않습니다",
+        title="확인 대상과 값을 받는 업체가 30분 안에 성적에 오른다",
+        what="확인 대상이나 값을 받는 업체의 지난 12달 성적이 제때 계산되지 않았습니다",
+        impact="운영 성적 화면에 그 업체의 새 성적이 나오지 않고, 값을 받는 업체는 값 방식을 고를 성적이 없거나 옛것입니다",
         runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
-        # 재생 예약은 5분마다 대기 줄 하나를 집고 한 업체 재생은 몇 분이면 끝난다(ADR 0090 결정 8). 30분이 지나도 활성 성적에
-        # 없으면 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 계산이 실패했거나, 앞 줄이 밀린 것이다. 마지막 계산 build의 상태를
-        # 함께 실어 셋을 가른다. 실패한 대상은 다시 집지 않으므로 운영자가 빼고 다시 넣을 때까지 열려 있는 것이 맞다.
+        # 재생 예약은 5분마다 업체 하나를 집고 한 업체 재생은 몇 분이면 끝난다(ADR 0090 결정 8). 대상은 재생이 읽는 것과 같은 두 갈래
+        # (운영자 확인 대상 + 값 받는 등록 업체, ADR 0123 결정 2)다 — 확인 대상만 보면 고객 업체의 실패가 조용히 지나간다(#1308).
+        # 세 경우에 울린다.
+        #   1. 대상이 된 지 30분이 지나도 활성 성적에 없다: 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 실패했거나, 앞 줄이 밀렸다.
+        #   2. 활성 성적은 있는데 그 뒤의 다시 계산이 실패한 채 30분이 지났다: 달이 넘어간 계산이 멈춰 옛 성적이 남았다. 일시 오류로 곧
+        #      다시 계산될 것은 마지막 실행이 30분보다 새것이라 울리지 않는다. 지금 고른 기간보다 긴 기간을 계산하다 실패한 것은 뺀다 —
+        #      운영자가 긴 기간을 거두었으면 할 일이 없다.
+        #   3. 달이 넘어간 지 하루가 지나도 끝 달이 지난 달이 아니다. 첫날은 업체를 5분에 하나씩 다시 매기므로 기다린다.
+        # 마지막 계산 build의 상태와 실패 분류를 함께 실어 가른다.
         sql="""
-            with active as (
-              select s.supplier_party_id
+            with target as (
+              select supplier_party_id, max(since) as target_since, max(period_months) as period_months
+                from (select supplier_party_id, added_at as since, period_months
+                        from app.value_check_target
+                       where removed_at is null
+                      union all
+                      select supplier_party_id, target_since, 12
+                        from app.learned_pick_value_target) source
+               group by supplier_party_id
+            ),
+            active as (
+              select s.supplier_party_id, s.computed_in_build_id, s.to_month_kst
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where b.mart_name = 'value_model_score' and b.status = 'active'
             ),
             last_run as (
-              select distinct on (s.supplier_party_id) s.supplier_party_id, b.status
+              select distinct on (s.supplier_party_id) s.supplier_party_id, b.build_id, b.status, b.started_at,
+                     b.failure_category, s.from_month_kst, s.to_month_kst
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where s.computed_in_build_id = s.build_id
                order by s.supplier_party_id, s.build_id desc
             )
-            select t.value_check_target_id, t.supplier_party_id, t.added_at,
-                   coalesce(r.status, 'never-picked') as last_run_status
-              from app.value_check_target t
+            select t.supplier_party_id, t.target_since,
+                   coalesce(r.status, 'never-picked') as last_run_status,
+                   r.failure_category as last_failure_category,
+                   a.to_month_kst as scored_to_month
+              from target t
+              left join active a on a.supplier_party_id = t.supplier_party_id
               left join last_run r on r.supplier_party_id = t.supplier_party_id
-             where t.removed_at is null
-               and t.added_at < now() - interval '30 minutes'
-               and not exists (select 1 from active a where a.supplier_party_id = t.supplier_party_id)
-             order by t.added_at
+             where (a.supplier_party_id is null and t.target_since < now() - interval '30 minutes')
+                or (r.status = 'failed' and r.build_id > a.computed_in_build_id
+                    and r.from_month_kst >= r.to_month_kst - (t.period_months - 1) * interval '1 month'
+                    and r.started_at < now() - interval '30 minutes')
+                or a.to_month_kst < (date_trunc('month', (now() at time zone 'Asia/Seoul') - interval '1 day')
+                                     - interval '1 month')::date
+             order by t.target_since, t.supplier_party_id
         """,
         parameters={},
-        key_columns=("value_check_target_id",),
+        key_columns=("supplier_party_id",),
+    ),
+    Expectation(
+        key="value-check-drop-stuck",
+        title="대상에서 뺀 업체가 성적에서 30분 안에 빠진다",
+        what="성적 대상이 아닌 업체를 성적에서 빼는 일이 실패해 멈췄습니다",
+        impact="운영 성적 화면에 뺀 업체의 옛 성적이 남아 있습니다. 고객에게 주는 값에는 영향이 없습니다",
+        runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
+        # 빼기만 하는 회차도 일시 오류만 세 번까지 다시 하고 멈춘다. 멈춘 뒤의 회차는 건너뜀으로 성공하므로 예약 실패 알림이 닫힌다.
+        # 그래서 남은 줄을 여기서 본다(#1308). 어떤 업체든 새로 계산한 회차가 성공하면 함께 빠져 닫힌다.
+        sql="""
+            with active as (
+              select build_id from mart.build where mart_name = 'value_model_score' and status = 'active'
+            ),
+            drop_failure as (
+              select b.build_id, b.status, b.failure_category, b.started_at
+                from mart.build b
+               where b.mart_name = 'value_model_score' and b.status = 'failed'
+                 and b.build_id > (select build_id from active)
+                 and not exists (select 1 from mart.value_model_score_target s where s.build_id = b.build_id and s.computed_in_build_id = b.build_id)
+               order by b.build_id desc
+               limit 1
+            )
+            select s.supplier_party_id, f.status as last_run_status, f.failure_category as last_failure_category
+              from mart.value_model_score_target s
+              join active a on a.build_id = s.build_id
+              join drop_failure f on f.started_at < now() - interval '30 minutes'
+             where not exists (select 1 from app.value_check_target t
+                                where t.supplier_party_id = s.supplier_party_id and t.removed_at is null)
+               and not exists (select 1 from app.learned_pick_value_target v
+                                where v.supplier_party_id = s.supplier_party_id)
+             order by s.supplier_party_id
+        """,
+        parameters={},
+        key_columns=("supplier_party_id",),
     ),
     Expectation(
         key="failed-publication-window",

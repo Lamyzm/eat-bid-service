@@ -28,6 +28,10 @@ from eatbid.cache_revalidation import (
 from eatbid.config import ApplicationSettings
 from eatbid.core.build_identity import validate_build_sha
 from eatbid.core.postgres_repository import PsycopgCanonicalProjectionRepository
+from eatbid.core.reserve_price_backfill import (
+    backfill_reserve_price_draws,
+    opened_from_label,
+)
 from eatbid.failures.errors import PublicationFailedError, SourceThrottledError
 from eatbid.failures.report import ApplicationConfigurationError
 from eatbid.ingest.models import CaptureRequest
@@ -778,6 +782,24 @@ class Application:
         superseded가 종착 상태이고 행 삭제는 표의 trigger가 build 상태로 다시 거르기 때문이다(ADR 0034).
         """
         return reap_expired_builds(self._connection, as_of=args.as_of)
+
+    def backfill_reserve_price_draws(self, args: argparse.Namespace) -> Any:
+        """운영자 entrypoint다. 표가 생기기 전에 공개한 공고의 추첨 후보를 정규화 기록에서 세거나 옮긴다(#1293).
+
+        발행 mutex를 잡지 않는다. 잡으면 옮기는 동안 수집 발행이 멈춘다. 투영과 겹치는 것은 같은 개정본을 다시
+        투영하는 재처리뿐이다. 그때는 한쪽이 다른 쪽의 커밋을 기다리고 먼저 넣은 줄이 남는다(ADR 0134 결정 2).
+        """
+        return backfill_reserve_price_draws(
+            self._connection,
+            mode=args.mode,
+            opened_from=args.opened_from,
+            on_progress=lambda progress: print(
+                f"mode={args.mode} opened-from={opened_from_label(args.opened_from)}"
+                f" auction={progress.last_auction_id}/{progress.max_auction_id} draws={progress.draws}",
+                file=sys.stderr,
+                flush=True,
+            ),
+        )
 
     def next_replay_target(self, args: argparse.Namespace) -> Any:
         """다시 시도할 가치가 있는 실패·멈춤·제외 창 하나를 고른다. 아무것도 바꾸지 않는 읽기다(EAT-274,

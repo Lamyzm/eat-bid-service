@@ -83,7 +83,8 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 고르고(성적이 없거나 끝 달이 지난 달보다 앞선 업체), 없으면 쓰지 않고 바로 끝난다.
 있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2·V6로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
 `eatbid-mart-build`이고 priority는 과거 기록 mart(40)·학습 맞춤(30)·재처리 전진(20)보다 낮고 회수(10)보다 높은 15다 — 정시 수집 뒤의 mart 짓기를 밀어내지 않는다. 회차마다
-대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상을 알린다. 지난 달 K2 모형은
+대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상(확인 대상과 값 받는 등록 업체)을 알린다.
+DB 일시 오류로 실패한 계산은 다음 회차가 모두 세 번까지 다시 하고, 계산 오류는 같은 달에 되풀이하지 않는다(ADR 0123 2026-12-24 보완). 지난 달 K2 모형은
 이미지에 실린 연구 달별 모형(`value_check/archive/`)을 운영자 entrypoint `value-check-model-archive`로 한 번 보관한다(활성화하지 않음).
 절차는 [확인 대상 재생 운영](../operations/value-check-replay.md)이 소유한다.
 
@@ -121,6 +122,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
 | `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115(Accepted)를 구현하면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
+| `backfill-reserve-price-draws` | 지난 공고의 예비가격 후보를 정규화 기록에서 `core.reserve_price_draw`로 옮김(한 번, [ADR 0134](../adr/0134-reserve-price-draw-and-opening-day.md)) | 승인받아 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
 `daily-reconcile`)이 ad hoc `backfill`에 밀리지 않는 보장은 `workflowSpec.priority`가 아니라 source

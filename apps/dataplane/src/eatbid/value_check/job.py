@@ -2,7 +2,7 @@
 
 한 회차의 흐름(ADR 0090 결정 6·8):
 
-1. 성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체, ADR 0123)와 활성 성적을 읽어 할 일을 정한다(`reader.pending_work`). 성적이 없거나
+1. 성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체, ADR 0123)와 활성 성적을 읽어 할 일을 정한다(`pending.pending_work`). 성적이 없거나
    끝 달이 지난 달보다 앞선 업체가 계산 대상이다 — 달이 넘어가면 업체마다 한 번씩 다시 계산된다. 할 일이 없으면 아무것도 쓰지 않고 끝난다.
    5분마다 도는 예약이라 대부분의 회차가 여기서 끝난다.
 2. build를 열 때 새로 계산할 대상의 기록 줄을 함께 넣는다. 운영 화면은 이 줄로 "계산 중"을 안다.
@@ -12,10 +12,12 @@
    한 번에 42달 읽으면 재생 단계 한도(3Gi)를 넘을 수 있고, 덩이마다 같은 창이면 기간이 길어도 최대 메모리는 지금과 같다.
 4. 달마다 업체가 실제로 낸 하한 90% 공고를 B0(지금 서버 계산식), V6(서버와 같은 실험실 동결본), 그 달의 K2 보관 모형으로 다시 굴리고, 업체 실제 값의 같은 숫자를 함께 낸다.
    값을 낸 모델은 공고마다의 배수·재생 낙찰·표본 안 여부도 함께 낸다(`mart.value_model_score_round`, ADR 0128) — 화면의 `eatbid 값이었다면`이 읽는다.
-5. 채움·검증·활성화. 도중에 실패하면 build를 `failed`로 남긴다 — 그 대상은 운영자가 빼고 다시 넣을 때까지 다시 집지 않는다.
+5. 채움·검증·활성화. 도중에 실패하면 build를 원인 분류와 함께 `failed`로 남긴다. 다시 할지는 다음 회차가 그 분류로 정한다(`pending.py`) —
+   DB 일시 오류만 정한 횟수까지 다시 계산하고, 계산 오류는 달이 넘어가거나 운영자가 빼고 다시 넣을 때까지 다시 집지 않는다.
 
-`calc_version`은 (규칙 판, 새로 계산할 대상, 옮길 대상, 뺄 대상, 직전 활성 build)의 지문이다. 직전 활성 build를 싣는 까닭은 값 build와
-같다 — 같은 대상 묶음으로 돌아왔을 때 이미 물린 build의 키와 겹치지 않게 하려는 것이다.
+`calc_version`은 (규칙 판, 새로 계산할 대상, 옮길 대상, 뺄 대상, 직전 활성 build, 그 뒤에 실패한 build)의 지문이다. 직전 활성 build를 싣는
+까닭은 값 build와 같다 — 같은 대상 묶음으로 돌아왔을 때 이미 물린 build의 키와 겹치지 않게 하려는 것이다. 실패한 build를 싣는 까닭도 같다:
+`mart.build`에는 `failed → building` 전이가 없어, 같은 일을 다시 하려면 키가 달라야 한다(#1308).
 """
 
 from __future__ import annotations
@@ -30,6 +32,11 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from eatbid.failures.categories import (
+    CONFIGURATION,
+    TRANSIENT_NETWORK,
+    is_transient_database_error,
+)
 from eatbid.learned_pick.engine import LearnedPickEngine
 from eatbid.learned_pick.grid import WINDOW_MONTHS
 from eatbid.learned_pick.market import AuctionInput, PastMarket, month_name_of
@@ -42,10 +49,9 @@ from eatbid.learned_pick.model import (
 from eatbid.learned_pick.reader import read_value_inputs
 from eatbid.learned_pick.values_job import VALUE_RULE_VERSION, WEIGHTS_FORMAT
 from eatbid.mart.history_schedule import read_history_schedule
+from eatbid.value_check.pending import PendingWork, pending_work
 from eatbid.value_check.reader import (
     ArchivedModel,
-    PendingWork,
-    pending_work,
     read_check_state,
     read_models,
     read_revision_prices,
@@ -121,17 +127,20 @@ def score_calc_version(
     dropped: Sequence[int],
     previous_active_build_id: int,
     first_month: int,
+    last_failed_build_id: int | None = None,
 ) -> str:
-    """`<재생 규칙 판>-<지문 16자>`. `mart.build.calc_version`(32자) 안에 든다. 재생 달이 바뀌면(달이 넘어가면) 같은 대상이라도 다른 키다."""
-    text = "|".join(
-        [
-            "" if compute is None else str(compute),
-            ",".join(str(t) for t in sorted(keep)),
-            ",".join(str(t) for t in sorted(dropped)),
-            str(previous_active_build_id),
-            str(first_month),
-        ]
-    )
+    """`<재생 규칙 판>-<지문 16자>`. `mart.build.calc_version`(32자) 안에 든다. 재생 달이 바뀌면(달이 넘어가면) 같은 대상이라도 다른 키다.
+    직전 활성 build 뒤에 실패한 build가 없으면 지문은 그 번호를 싣기 전과 같다."""
+    parts = [
+        "" if compute is None else str(compute),
+        ",".join(str(t) for t in sorted(keep)),
+        ",".join(str(t) for t in sorted(dropped)),
+        str(previous_active_build_id),
+        str(first_month),
+    ]
+    if last_failed_build_id is not None:
+        parts.append(f"after-failed-{last_failed_build_id}")
+    text = "|".join(parts)
     return f"{REPLAY_RULE_VERSION}-{hashlib.sha256(text.encode()).hexdigest()[:16]}"
 
 
@@ -380,7 +389,6 @@ def run_value_check_replay(
     as_of: datetime,
     built_at: datetime,
     build_sha: str,
-    failure_category: str = "CONFIGURATION",
 ) -> ValueCheckReplayResult:
     _, last = replay_month_range(as_of)
     state = read_check_state(connection)
@@ -397,7 +405,7 @@ def run_value_check_replay(
         1 for target in state.targets if target.supplier_party_id not in current
     )
     if work.is_empty:
-        return _skipped("no-pending", waiting, work)
+        return _skipped("drop-failed" if work.dropped else "no-pending", waiting, work)
     latest = read_history_schedule(connection).latest
     if latest is None:
         return _skipped("no-publication", waiting, work)
@@ -411,6 +419,7 @@ def run_value_check_replay(
             work.dropped,
             state.active_build_id or 0,
             first,
+            state.last_failed_build_id,
         ),
         builder_version=build_sha,
         as_of=as_of,
@@ -472,8 +481,11 @@ def run_value_check_replay(
             )
             store.verify_build(plan, opened.build_id, row_count, target_count)
         store.activate_build(plan, opened.build_id)
-    except Exception:
-        store.fail_build(opened.build_id, failure_category)
+    except Exception as error:
+        store.fail_build(
+            opened.build_id,
+            TRANSIENT_NETWORK if is_transient_database_error(error) else CONFIGURATION,
+        )
         raise
     return ValueCheckReplayResult(
         status="active",
