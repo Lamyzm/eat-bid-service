@@ -1,7 +1,7 @@
 /** @module 책임: 낙찰 업체 순위 record를 공개 V1 응답으로 옮긴다. 순위·수·구간은 use case가 정한 그대로 싣고 다시 셈하지 않는다. */
 import type { MyWinnerRankingV1Response, WinnerRankWire } from "@eatbid/contracts";
 
-import { bigintText, collectedResultsWire, instantText } from "../../../../platform/http/wire";
+import { bigintText, collectedIfAsked, instantText } from "../../../../platform/http/wire";
 import type { LabeledWinnerRank, MyWinnerRankingRecord } from "../../application/get-my-winner-ranking";
 import { valueWire } from "./auction-ledger.presenter";
 
@@ -76,7 +76,7 @@ export function toMyWinnerRankingResponse(
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,
       roundSummaryBuildId: bigintText(record.roundSummary?.buildId ?? null),
-      ...(collected ? { collected: collectedResultsWire(record.roundSummary) } : {}),
+      ...collectedIfAsked(collected, record.roundSummary),
     },
   };
 }

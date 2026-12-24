@@ -77,7 +77,7 @@ describe("업체 상세·업체 찾기 계약(#936)", () => {
 
   test("include=top-details만 받고 그때 학교 마지막 날과 가져간 업체 낙찰 값 가운데를 싣는다(#1118)", () => {
     const query = firmV1Operations.getFirmProfile.querySchema;
-    expect(query.parse({ include: "top-details" })).toEqual({ bundle: "most-entered", include: "top-details" });
+    expect(query.parse({ include: "top-details" })).toEqual({ bundle: "most-entered", include: ["top-details"] });
     expect(query.safeParse({ include: "everything" }).success).toBe(false);
     const detailed = {
       ...profile,
@@ -90,6 +90,17 @@ describe("업체 상세·업체 찾기 계약(#936)", () => {
     expect(firmProfileV1ResponseSchema.parse(detailed)).toEqual(detailed);
     const four = { ...detailed.topWinners[0], awardedBidRate: { median: null, sampleCount: 0, latest: [pp("87.1000"), pp("87.2000"), pp("87.3000"), pp("87.4000")] } };
     expect(firmProfileV1ResponseSchema.safeParse({ ...profile, topWinners: [four] }).success).toBe(false);
+  });
+
+  test("include=collected로 부를 때만 숫자가 담은 결과 수집의 범위를 싣고 그 칸이 없는 응답도 그대로 읽는다(#1359)", () => {
+    const query = firmV1Operations.getFirmProfile.querySchema;
+    expect(query.parse({ include: ["top-details", "collected"] })).toEqual({ bundle: "most-entered", include: ["top-details", "collected"] });
+    expect(firmBidsQuerySchema.parse({ include: "collected" }).include).toEqual(["collected"]);
+    expect(firmSearchQuerySchema.parse({ q: "축산", include: ["main-area", "collected"] }).include).toEqual(["main-area", "collected"]);
+    const collected = { resultsThrough: "2026-12-15T12:10:00Z", publicationsAfterBuild: 3 };
+    const answered = { ...profile, meta: { ...profile.meta, collected } };
+    expect(firmProfileV1ResponseSchema.parse(answered)).toEqual(answered);
+    expect(firmProfileV1ResponseSchema.parse(profile)).toEqual(profile);
   });
 
   test("넣은 공고 query는 기본 12달·전체·20줄이고 한 쪽은 1,000줄까지다", () => {
@@ -152,7 +163,7 @@ describe("업체 상세·업체 찾기 계약(#936)", () => {
   });
 
   test("업체 찾기는 include=main-area로 부를 때만 줄마다 주로 낸 지역과 그 근거를 받고 그 칸이 없는 옛 응답도 그대로 읽는다", () => {
-    expect(firmSearchQuerySchema.parse({ q: "축산", include: "main-area" })).toEqual({ q: "축산", include: "main-area" });
+    expect(firmSearchQuerySchema.parse({ q: "축산", include: "main-area" })).toEqual({ q: "축산", include: ["main-area"] });
     expect(firmSearchQuerySchema.safeParse({ q: "축산", include: "winner" }).success).toBe(false);
     const area = { codeValueId: "7651", code: "15653", scheme: "eat:eligibility-area", label: "경남/양산시" };
     const row = {

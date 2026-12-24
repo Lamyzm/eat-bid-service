@@ -16,7 +16,7 @@ import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzl
 import { ELIGIBILITY_ROUND } from "../../../infrastructure/drizzle/drizzle-award-points-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import { eligibilityAreaCodeCte } from "../../../infrastructure/drizzle/eligibility-area-sql";
-import { FIRM_ROUND_ENTRY_MART } from "../../../infrastructure/drizzle/firm-detail-queries";
+import { FIRM_ROUND_ENTRY_MART } from "../../../shared/firm-round/infrastructure/drizzle/firm-round-source-reader";
 import { itemAtomCte } from "../../../infrastructure/drizzle/open-auction-queries";
 import { bigintValue, observedLabel, type EligibilityAreaJson } from "../../../infrastructure/drizzle/postgres-row-values";
 import type { BidHistoryReader, BidHistoryRecord, BidHistoryTallyRecord } from "../../application/bid-history-reader";

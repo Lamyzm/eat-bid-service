@@ -132,7 +132,7 @@ describe("학교 상세 PostgreSQL 읽기(#933)", () => {
       expect(profile.meta.eligibilityRoundBuild.buildId).toBe("933");
 
       const bidders = organizationBiddersV1ResponseSchema.parse(
-        toOrganizationBiddersResponse(await Effect.runPromise(detail.bidders(TARGET_ORGANIZATION_ID))),
+        toOrganizationBiddersResponse(await Effect.runPromise(detail.bidders(TARGET_ORGANIZATION_ID)), { collected: false }),
       );
       // 넣은 횟수 순이고, 7703의 창 밖 줄과 다른 기관 줄은 세지 않는다.
       expect(bidders.bidders.map((row) => [row.supplierPartyId, row.bidCount, row.wonCount]))

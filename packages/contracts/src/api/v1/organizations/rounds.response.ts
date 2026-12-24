@@ -8,7 +8,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { auctionItemAtomSchema, AUCTION_ITEM_ATOMS } from "../../../values/auction-item";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { collectedResultsSchema, martBuildLineageSchema } from "../../../values/mart-lineage";
 import { moneyWireSchema } from "../../../values/money";
 import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
 import { auctionLedgerOutcomeSchema, auctionLedgerValueSchema } from "../me/auction-ledger.response";
@@ -81,6 +81,8 @@ export const organizationRoundsV1ResponseSchema = z.strictObject({
     window: z.strictObject({ openedFrom: instantTextSchema, openedBefore: instantTextSchema }),
     lineage: martBuildLineageSchema,
     sampleCount: nonNegativeCountSchema,
+    /** 회차가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다(ADR 0141). */
+    collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "OrganizationRoundsV1Response" });
 
