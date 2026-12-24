@@ -8,7 +8,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
 import { codeReferenceSchema } from "../../../values/code-reference";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { itemReadBuildLineageSchema } from "../../../values/item-reading";
 
 /**
  * 기관 선택지 목록의 상한이다. 화면이 여섯을 고르게 하므로 목록은 고를 것을 찾을 만큼만 있으면 되고, 넘으면 잘렸다고 말해 검색어를
@@ -58,7 +58,7 @@ export const analysisSelectedRegionSchema = z.strictObject({
 
 /** 건수도 지표이므로 어느 mart build에서 나왔는지 없이 내보내지 않는다(AGENTS 7). 세 응답이 같은 모양으로 싣는다. */
 const analysisOptionsMetaSchema = z.strictObject({
-  observationBuild: martBuildLineageSchema,
+  observationBuild: itemReadBuildLineageSchema,
 });
 
 export const analysisRegionOptionsV1ResponseSchema = z.strictObject({

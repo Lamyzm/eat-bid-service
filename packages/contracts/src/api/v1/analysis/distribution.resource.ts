@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { nonNegativeCountSchema } from "../../../atoms/count";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { itemReadBuildLineageSchema } from "../../../values/item-reading";
 import { baseRelativeBidRateWireSchema, observedBidRateWireSchema } from "../../../values/rate";
 import { analysisBaseAmountRangeSchema } from "./filter.resource";
 
@@ -55,7 +55,7 @@ export const analysisDistributionMetaSchema = z.strictObject({
   /** 각 집단의 전체 회차 수다. 구간 합 + 구간 밖 합과 같다. */
   targetTotal: nonNegativeCountSchema,
   comparisonTotal: nonNegativeCountSchema,
-  build: martBuildLineageSchema,
+  build: itemReadBuildLineageSchema,
   // 요청이 `baseAmountNear`를 보냈을 때만 있다. 서버가 셈한 0.5배~2배 범위다.
   baseAmountRange: analysisBaseAmountRangeSchema.optional(),
 }).meta({ id: "AnalysisDistributionMeta" });

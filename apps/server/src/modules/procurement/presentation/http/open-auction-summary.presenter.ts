@@ -1,7 +1,8 @@
 /** @module 책임: 열린 공고 요약 결과(reader query와 집계)를 공개 V1 응답으로 직렬화하는 순수 presenter다. */
 import type { OpenAuctionFacets, OpenAuctionSummaryV1Response } from "@eatbid/contracts";
 
-import { bidRateWire, codeReferenceWire, instantText, martBuildLineageWire } from "../../../../platform/http/wire";
+import { bidRateWire, codeReferenceWire, instantText } from "../../../../platform/http/wire";
+import { itemReadBuildLineageWire } from "../../shared/item-reading/presentation/http/item-reading-wire";
 import type { OpenAuctionFacetsRecord } from "../../application/open-auction-summary-reader";
 import type { OpenAuctionSummaryResult } from "../../application/summarize-open-auctions";
 
@@ -65,7 +66,7 @@ export function toOpenAuctionSummaryResponse(result: OpenAuctionSummaryResult): 
       asOf: instantText(query.asOf),
       calendarFrom: query.calendarFrom,
       calendarTo: query.calendarTo,
-      openAuctionSnapshotBuild: martBuildLineageWire(summary.snapshotLineage),
+      openAuctionSnapshotBuild: itemReadBuildLineageWire(summary.snapshotLineage),
     },
   };
 }

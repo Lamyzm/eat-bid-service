@@ -5,7 +5,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { auctionItemAtomSchema } from "../../../values/auction-item";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { itemReadBuildLineageSchema, itemReadingSchema } from "../../../values/item-reading";
 import { moneyWireSchema } from "../../../values/money";
 import { observedBidRateWireSchema } from "../../../values/rate";
 
@@ -32,6 +32,8 @@ export const analysisHistoryRowSchema = z.strictObject({
   openedAt: instantTextSchema.nullable(),
   /** 품목 원자다. 공고가 품목을 말하지 않았으면 null이다 — 빈 배열로 뭉개지 않는다(PDR-0007). */
   items: z.array(auctionItemAtomSchema).max(16).nullable(),
+  /** 공고 글에서 읽어 낸 품목이다(`include=item-reading`에만, ADR 0138). `items`는 eaT 품목 그대로다. */
+  itemReading: itemReadingSchema.optional(),
   assessmentRate: observedBidRateWireSchema,
   /** 원천 `RNK=2` 행의 사정률이다. 낙찰보다 낮을 수 있고 그대로 싣는다. */
   secondRate: observedBidRateWireSchema.nullable(),
@@ -53,7 +55,7 @@ export const analysisHistoryMetaSchema = z.strictObject({
   population: analysisHistoryPopulationSchema,
   /** 이 조건·이 집단의 전체 회차 수다. 페이지로 나눠 받아도 몇 건 중 몇 건을 봤는지 말할 수 있어야 한다. */
   totalCount: nonNegativeCountSchema,
-  build: martBuildLineageSchema,
+  build: itemReadBuildLineageSchema,
 }).meta({ id: "AnalysisHistoryMeta" });
 
 export type AnalysisHistoryPopulation = z.infer<typeof analysisHistoryPopulationSchema>;
