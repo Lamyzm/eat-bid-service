@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 펼침판 주소가 갖는 화면 상태 — 기간 `m`, 사업장 `biz`, 값 방식 `v`, 견준 결과 `c`, 넣은 공고의 칩 `f`와 찾기 `q` — 의 이름과 읽는 법을
+ * @module 책임: 결과 펼침판 주소가 갖는 화면 상태 — 기간 `m`, 사업장 `biz`, 값 방식 `v`, 견준 결과 `c`, 넣은 공고의 칩 `f`와 찾기 `q`, 보는 꼴 `s` — 의 이름과 읽는 법을
  * 소유한다. 열린 칸(`open`)은 펼침판 부품이 스스로 읽고 쓴다.
  */
 import { VALUE_METHODS } from '@eatbid/contracts/api/v1/me';
@@ -34,5 +34,7 @@ export const boardSearchParsers = {
   /** `넣은 공고`의 칩이다. */
   f: parseAsStringLiteral(LIST_FILTERS).withDefault('all'),
   /** `넣은 공고`에서 찾는 학교 이름이다. */
-  q: parseAsString.withDefault('')
+  q: parseAsString.withDefault(''),
+  /** `넣은 공고`를 목록으로 볼지 점 그림으로 볼지다. */
+  s: parseAsStringLiteral(['list', 'dots']).withDefault('list')
 };

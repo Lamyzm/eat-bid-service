@@ -7,7 +7,7 @@ import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 test.describe.configure({ mode: 'parallel' });
 
-const FULLS = RESULT_TILES.map(({ id }) => id);
+const FULLS = [...RESULT_TILES.map(({ id }) => id), 'mylist&s=dots'];
 
 for (const account of ['10', '3']) {
   for (const open of ['', ...FULLS]) {
