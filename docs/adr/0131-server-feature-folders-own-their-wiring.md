@@ -138,6 +138,7 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
 | `modules/operations`의 `intake-openings` | getIntakeOpenings, 시도별 개찰 예정 공고 수 (#1243) | 새 operation이라 자기 폴더를 갖는다 |
 | `modules/operations/national-board` | getIntakeRegionCounts, listIntakeFeed (#1182) | 처음부터 기능 폴더에 만들었다. 오늘 줄을 고르는 SQL 조각은 `intake-today`의 옛 파일에서 가져다 쓴다 |
 | `result-auctions` | listMyResultAuctions (#1244) | 처음부터 기능 폴더에 만들었다. `MyResultTallyReader`를 주입받으므로 배선은 `shared/result-tally`가 생긴 뒤 이 폴더로 옮긴다 |
+| `panel-notice` | getMyPanelNotice (#1389) | 처음부터 기능 폴더에 만들었다. 결과·명단·다시 계산한 값·개찰 전 값을 사이트와 같은 use case에 묻는데 넷의 provider가 아직 procurement 모듈에만 있다. 넷이 `shared` 모듈로 옮겨 가면 배선도 이 폴더로 옮긴다 |
 
 Web과 확장에 부르는 코드가 없는 endpoint는 16개다(계약 객체 이름으로 찾은 결과, 시험과 fixture 제외). 그중 넷은 새 화면이 쓸 것이라 위 표대로 옮긴다.
 `home`의 getMyHome과 `result`의 getMyResultPeriods는 홈 재설계가, `auction-past-values`의 getMyAuctionModelValues와 getMyAuctionReplayValues는 공고 상세
