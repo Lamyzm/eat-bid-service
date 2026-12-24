@@ -5,7 +5,7 @@ export type AuctionStage = 'before' | 'waiting' | 'opened' | 'failed';
 
 export const STAGE_TEXT = {
   before: '개찰 전',
-  waiting: '명단 대기',
+  waiting: '명단 나오기 전',
   opened: '명단 공개',
   failed: '유찰'
 } as const satisfies Record<AuctionStage, string>;

@@ -44,6 +44,7 @@ import { AuctionBoard } from './_components/auction-board';
 import { AuctionHeaderRow } from './_components/auction-header-row';
 import { AuctionProvider } from './_components/auction-provider';
 import { AuctionSkeleton, AuctionTileSkeleton } from './_components/auction-skeleton';
+import { NoticeTile } from './_components/notice-tile';
 import { FirmsTile } from './_firms/components/firms-tile';
 import { FIRMS_TILE } from './_firms/utils/tile';
 import { PastTile } from './_past/components/past-tile';
@@ -52,7 +53,6 @@ import { RegionTile } from './_region/components/region-tile';
 import { REGION_TILE } from './_region/utils/tile';
 import { ReplayTile } from './_replay/components/replay-tile';
 import { REPLAY_TILE } from './_replay/utils/tile';
-import { RosterTile } from './_roster/components/roster-tile';
 import { ROSTER_TILE } from './_roster/utils/tile';
 import { auctionSearchParsers } from './_utils/auction-search';
 import { loadAuction, type AuctionLoad } from './load-auction';
@@ -179,7 +179,7 @@ async function AuctionLoader({ params, searchParams }: Props) {
             <AuctionProvider value={{ scope, notice, reads, asOf, firmPages: firmPagesOpen() }}>
               <AuctionBoard>
                 <AuctionTiles
-                  roster={<RosterTile />}
+                  roster={<NoticeTile />}
                   past={<PastTile />}
                   region={<RegionTile />}
                   replay={<ReplayTile />}
