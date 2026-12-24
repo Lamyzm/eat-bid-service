@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
@@ -7,12 +8,14 @@ from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from threading import Barrier
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import psycopg
 import pytest
 from psycopg.types.json import Jsonb
 
+from eatbid.composition import Application
 from eatbid.core.repository import ProjectionContractError
 from eatbid.failures.errors import SourceContractError
 from eatbid.ingest.models import CaptureRequest
@@ -1373,6 +1376,61 @@ def test_일시적_database_failure는_terminal_state를_남기지_않고_전파
             (run_id,),
         )
         assert cursor.fetchone() == (0,)
+
+
+class SealedRelease:
+    """봉인과 소속 검사는 release 시험이 본다. 여기서는 준 관측을 그대로 통과시킨다."""
+
+    def require_sealed(self, _source_release_id: UUID) -> None:
+        return None
+
+    def require_observation_members(
+        self, _source_release_id: UUID, _observation_ids: tuple[int, ...]
+    ) -> None:
+        return None
+
+
+def test_재처리도_읽지_못한_칸을_관측_번호와_사유로_로그에_남긴다(
+    pipeline_services: PipelineServices, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """새 parser version으로 지난 원문을 다시 읽는 자리라 처음 보는 꼴이 여기서 가장 많이 나온다(ADR 0056 결정 3)."""
+    purchase_line = FIXTURE.with_name("bid-detail-purchase-line.xml").read_bytes()
+    actual = b'<Col id="RL_OPNG_HR">20240306104512000</Col>'
+    assert purchase_line.count(actual) == 1
+    (observation_id,) = _capture(
+        pipeline_services,
+        body=purchase_line.replace(actual, '<Col id="RL_OPNG_HR">개찰완료</Col>'.encode()),
+    )
+    application = Application(
+        connection=pipeline_services.connection,
+        http_client=None,
+        raw_store=pipeline_services.store,
+        release_repository=SealedRelease(),
+        normalization_repository=pipeline_services.normalization_repository,
+        publication_repository=pipeline_services.publication_repository,
+        replay_repository=pipeline_services.replay_repository,
+        projection_repository=pipeline_services.projection_repository,
+    )
+
+    application.replay(
+        SimpleNamespace(
+            source_release_id=uuid4(),
+            run_id=uuid4(),
+            publication_id=uuid4(),
+            observation_id=[observation_id],
+            build_sha=BUILD_SHA,
+            parser_version="eat-v8",
+            started_at=REPLAY_STARTED_AT,
+            normalized_at=NORMALIZED_AT,
+            validated_at=VALIDATED_AT,
+            activated_at=ACTIVATED_AT,
+        )
+    )
+
+    (event,) = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert event["event"] == "tolerated-out-of-contract-field"
+    assert event["observation_id"] == observation_id
+    assert "RL_OPNG_HR" in event["reason"]
 
 
 def test_quarantined_replay가_data_failure를_저장하고_다시_던진다(
