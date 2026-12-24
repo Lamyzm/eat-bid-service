@@ -1,7 +1,7 @@
 /** @module 책임: 품목마다의 건수를 많은 차례의 막대로 옮기고, 고른 품목의 이름을 정한다. */
 import type { AuctionItemAtom, OpenAuctionFacets } from '@eatbid/contracts/api/v1/auctions';
 
-import type { ItemScope } from '@/app/(workspace)/work/_utils/items';
+import { itemsName, type ItemScope } from '@/app/(workspace)/work/_utils/items';
 
 export interface ItemBar {
   readonly item: AuctionItemAtom;
@@ -25,11 +25,14 @@ export function itemBars(
     }));
 }
 
-export function itemFaceName(picked: readonly AuctionItemAtom[]): string {
-  const [first] = picked;
-  if (first === undefined) return '전체';
-  return picked.length === 1 ? first : `${first} 외\u00a0${picked.length - 1}개`;
-}
+/** 접힌 칸에는 몇 줄만 선다. 고른 품목이 줄 밖으로 밀리지 않게 앞에 세운다. */
+export const pickedFirst = (bars: readonly ItemBar[]): readonly ItemBar[] => [
+  ...bars.filter(({ picked }) => picked),
+  ...bars.filter(({ picked }) => !picked)
+];
+
+export const itemFaceName = (picked: readonly AuctionItemAtom[]): string =>
+  itemsName(picked) ?? '전체';
 
 /** 품목이 적히지 않은 공고다. 품목으로 거르는 동안에만 더할지 고를 수 있다 — 거르지 않으면 이미 목록에 있다. */
 export function unknownBar(

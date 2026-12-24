@@ -91,12 +91,45 @@ test('거름을 바꾸고 새 자료가 들어와도 다른 칸이 밀리지 않
         })
       );
   const stood = await places();
-  for (const key of ['fresh', 'floor-88', 'recent']) {
+  for (const key of ['floor-88', 'recent', 'fresh']) {
     await chip(page, key).click();
     await workReady(page);
     expect(await tileBoxes(page), key).toEqual(before);
     expect(await places(), key).toEqual(stood);
   }
+});
+
+test('품목 칸에서 직접 고르면 그 품목의 공고만 나오고 막대의 수와 목록 수가 같다', async ({
+  page
+}) => {
+  await openWork(page, { search: '?open=item' });
+  const picks = tile(page, 'item').getByRole('group', { name: '품목 고르기' });
+  for (const name of ['수산물', '육류', '가금류']) {
+    await picks.getByRole('button', { name: new RegExp(`^${name} `) }).click();
+    await workReady(page);
+  }
+  await expect(picks.getByRole('button', { pressed: true })).toHaveCount(1);
+  const count = await picks.getByRole('button', { pressed: true }).locator('b').innerText();
+  await expect(tile(page, 'item').getByRole('heading', { level: 3 }).last()).toHaveText(
+    `수산물 ${count}건`
+  );
+});
+
+test('휴대폰에서 거름을 모두 풀어도 찾기 칸과 표가 올라오지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWork(page);
+  const places = () =>
+    page
+      .locator('#main-content')
+      .locator(
+        '[data-slot="notices-search"], [data-slot="notices-conditions"], [data-slot="notices-scroll"]'
+      )
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+  const before = await places();
+  expect(before).toHaveLength(3);
+  await page.locator('#main-content [data-slot="notices-every"]').click();
+  await workReady(page);
+  expect(await places()).toEqual(before);
 });
 
 test('작은 칸 넷의 숫자는 제목 아래 같은 자리에 서고, 방식의 막대가 빠지지 않는다', async ({
@@ -174,7 +207,6 @@ test('값이 늦게 와도 카드는 한 번 선 공고에서 바뀌지 않는�
 
 test('줄을 고르면 카드가 그 공고로 바뀌고 표와 카드의 값이 같다', async ({ page }) => {
   await openWork(page);
-  await expect(rows(page).first().locator('[data-notice]')).toHaveAttribute('aria-current', 'true');
   const seen = { value: 0, range: 0, dash: 0, notYet: 0 };
   for (let index = 0; index < 24; index += 1) {
     const row = rows(page).nth(index);
@@ -228,7 +260,7 @@ test('사업장이 한 곳이면 표와 카드의 % 와 금액이 같고 사업�
 
 test('방향키로 줄을 옮기면 카드가 따라오고 Enter를 누르면 카드 제목으로 간다', async ({ page }) => {
   await openWork(page);
-  await rows(page).first().locator('[data-notice]').focus();
+  await rows(page).first().locator('[data-notice]').click();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   const third = rows(page).nth(2).locator('[data-notice]');

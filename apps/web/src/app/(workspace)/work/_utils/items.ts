@@ -20,6 +20,12 @@ export function resolveItems(
   return { picked, unknown: picked.length > 0 && (itemUnknown ?? item === null) };
 }
 
+/** `육류 외 1개`. 고른 것이 없으면 null이다. */
+export function itemsName([first, ...rest]: readonly AuctionItemAtom[]): string | null {
+  if (first === undefined) return null;
+  return rest.length === 0 ? first : `${first} 외\u00a0${rest.length}개`;
+}
+
 /** 최근 1년 동안 넣은 품목이다. 모든 품목을 넣었으면 거를 것이 없다. */
 export function recentItems({ total }: MyBidHistorySummaryV1Response): readonly AuctionItemAtom[] {
   return total.items.length === AUCTION_ITEM_ATOMS.length

@@ -369,9 +369,16 @@
       order: 1;
     }
     > small {
-      overflow: hidden;
-      text-overflow: ellipsis;
+      display: flex;
+      min-width: 0;
       white-space: nowrap;
+      > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      > :not(:first-child) {
+        flex-shrink: 0;
+      }
     }
   }
   [data-slot='card-without'] > li {
@@ -620,15 +627,27 @@
       }
     }
   }
-  /* 휴대폰에서는 두 칩 옆에 찾기 안내 글이 다 서지 못한다. */
+  /* 휴대폰에서는 두 칩 옆에 찾기 안내 글이 다 서지 못해 찾기 칸이 셋째 줄로 내려간다. 거름이 풀려 두 칩이 없어져도 둘째 줄의 높이를 남겨 표가 올라오지 않게 한다. */
   @media (width < 640px) {
-    [data-slot='notices-head'] > [data-slot='notices-search'] {
-      flex-basis: 100%;
+    [data-slot='notices-head'] {
+      &::before {
+        width: 0;
+        height: 2.75rem;
+        order: 3;
+        content: '';
+      }
+      > [data-slot='notices-search'] {
+        order: 4;
+        flex-basis: 100%;
+      }
     }
   }
   @media (1024px <= width <= 1240px) {
     [data-slot='notices-full'] {
       grid-template-columns: minmax(0, 1fr) 17.625rem;
+    }
+    [data-slot='card-values'][data-thin] > li {
+      column-gap: 0.25rem;
     }
     [data-slot='notices-scroll'] [data-column='floor'] {
       display: none;

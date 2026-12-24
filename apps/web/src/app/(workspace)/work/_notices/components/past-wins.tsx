@@ -55,7 +55,7 @@ export function PastWins({
             )}
           </h4>
           {view.wins.length === 0 ? (
-            <p data-slot='card-note'>최근 1년 동안 하한율이 같은 낙찰 공고가 없어요</p>
+            <p data-slot='card-note'>최근 1년 동안 하한율이 같은 공고의 낙찰 기록이 없어요</p>
           ) : (
             <WinTrack view={view} />
           )}

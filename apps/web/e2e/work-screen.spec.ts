@@ -364,6 +364,8 @@ test('여러 시도에 있는 지역 이름을 적고 Enter를 누르면 대신 
   expect(await lines.count()).toBeGreaterThan(1);
   await nameSearch(page).press('Enter');
   await expect(lines.first()).toBeFocused();
+  // 같은 Enter가 옮겨 간 단추까지 누르지 않는다.
+  await expect(lines).not.toHaveCount(0);
   expect(new URL(page.url()).searchParams.get('area')).toBeNull();
 });
 

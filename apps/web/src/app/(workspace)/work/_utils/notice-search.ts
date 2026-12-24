@@ -50,10 +50,16 @@ const itemParser = createParser<readonly AuctionItemAtom[]>({
     if (text === EVERYTHING) return [];
     const items = itemsParser.parse(text);
     // 모르는 이름만 적힌 주소다. 빈 목록으로 읽으면 모든 품목을 고른 것이 된다.
-    return items === null || items.length === 0 ? null : items;
+    return items === null || items.length === 0 ? null : [...new Set(items)];
   },
   serialize: (items) => (items.length === 0 ? EVERYTHING : itemsParser.serialize([...items])),
   eq: same
+});
+
+/** `true`·`false`만 읽는다. nuqs의 boolean은 다른 글자를 모두 `false`로 읽어 공고가 말없이 빠진다. */
+const choiceParser = createParser<boolean>({
+  parse: (text) => (text === 'true' ? true : text === 'false' ? false : null),
+  serialize: String
 });
 
 const dayParser = createParser<string>({
@@ -83,7 +89,7 @@ export const noticeSearchParsers = {
   areaUnknown: parseAsBoolean.withDefault(false),
   item: itemParser,
   /** 품목이 적히지 않은 공고도 함께 볼지다. 적히지 않았으면 처음 거름에서만 함께 본다(`resolveItems`). */
-  itemUnknown: parseAsBoolean,
+  itemUnknown: choiceParser,
   day: dayParser,
   hour: hourParser,
   q: parseAsString.withDefault(''),

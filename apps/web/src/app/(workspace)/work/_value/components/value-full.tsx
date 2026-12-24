@@ -20,7 +20,7 @@ export default function ValueFull() {
       {({ methods }, refreshing) => (
         <TileFull>
           <Refreshing active={refreshing}>
-            <TileSide description='최근 1년 동안 넣은 공고에서 이 방식의 값이었다면 낙찰됐을 건수예요'>
+            <TileSide description='최근 1년 동안 넣은 공고에서 이 방식의 값이었다면 낙찰받았을 건수예요'>
               <MethodTable methods={methods} />
               <p data-slot='value-note-88'>하한율 88% 공고에는 아직 eatbid 값을 제공하지 않아요</p>
             </TileSide>

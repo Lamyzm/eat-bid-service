@@ -59,6 +59,8 @@ export function NoticeSearchBox({
           closeOnEscape(event);
           // `김해`를 적고 Enter를 누른 사람은 김해 공고를 찾는다. 글자로만 찾으면 학교 이름에 `김해`가 없는 공고가 빠진다.
           if (event.key !== 'Enter' || event.nativeEvent.isComposing || !open || !first) return;
+          // 막지 않으면 같은 Enter가 초점이 옮겨 간 첫 줄의 단추까지 누른다.
+          event.preventDefault();
           const only = enterPick(picks);
           if (only !== null) pick(only);
           // 같은 이름이 여럿이면 대신 고르지 않고 첫 줄로 초점을 옮겨 고르게 한다.

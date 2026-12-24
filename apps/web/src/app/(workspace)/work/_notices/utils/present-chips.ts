@@ -1,5 +1,10 @@
 /** @module 책임: 표 위의 두 가지 칩 — 누르면 걸리는 거름(건수와 함께)과 이미 고른 조건(누르면 빠진다) — 을 정한다. 건수는 모두 눌렀을 때의 목록 수다. */
-import { areaChange, EVERY_ITEM } from '@/app/(workspace)/work/_utils/notice-change';
+import { itemsName } from '@/app/(workspace)/work/_utils/items';
+import {
+  areaChange,
+  EVERY_ITEM,
+  toggleItemUnknown
+} from '@/app/(workspace)/work/_utils/notice-change';
 import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import {
   areaFullName,
@@ -55,16 +60,20 @@ const rebidCount = ({ changeKinds }: NoticeSummary['facets']) =>
 const floorCount = ({ floorRates }: NoticeSummary['facets'], rate: '90' | '88') =>
   floorRates.find(({ floorRate }) => floorRate === rate)?.count ?? 0;
 
-export function filterChips({
-  filter: { search },
-  areas,
-  basis,
-  open,
-  facets,
-  unknownCounted
-}: NoticeSummary): readonly FilterChip[] {
+/** 최근 넣은 지역을 하나도 빼지 않고 보고 있다. 함께 켜진 시도 전체를 뺐으면 칩에 적힌 수의 목록이 아니다. */
+const wholeRecent = ({ areas, recentIds }: NoticeSummary): boolean =>
+  areas.kind === 'recent' && areas.ids.length === recentIds.length;
+
+export function filterChips(summary: NoticeSummary): readonly FilterChip[] {
+  const {
+    filter: { search },
+    basis,
+    open,
+    facets,
+    unknownCounted
+  } = summary;
   const { fresh, rebid, floor } = search;
-  const recentOn = areas.kind === 'recent' && search.without.length === 0;
+  const recentOn = wholeRecent(summary);
   return [
     ...(basis.recent.length === 0
       ? []
@@ -106,9 +115,9 @@ export function filterChips({
   ];
 }
 
-/** 넣은 기록이 없어 지역으로 거르지 못한 처음 목록이다. 사용자가 고른 전국과는 다른 사실이다. */
-export const widenedForNoRecord = ({ areas, basis, filter }: NoticeSummary): boolean =>
-  areas.kind === 'nationwide' && basis.recent.length === 0 && filter.search.area === null;
+/** 넣은 기록이 없어 지역으로 거르지 못한 목록이다. 넣은 지역이 있는 사용자가 고른 전국과는 다른 사실이다. */
+export const widenedForNoRecord = ({ areas, basis }: NoticeSummary): boolean =>
+  areas.kind === 'nationwide' && basis.recent.length === 0;
 
 /** 지역이나 품목으로 거르면 그 칸이 적히지 않은 공고가 빠진다. 몇 건이 빠졌는지 보이고 눌러 함께 본다. */
 export function includeChips({
@@ -140,14 +149,19 @@ export function includeChips({
             count: facets.itemUnobserved,
             most: open.facets.itemUnobserved,
             on: items.unknown,
-            patch: { itemUnknown: !items.unknown }
+            patch: toggleItemUnknown(items, search)
           }
         ])
   ];
 }
 
 /** 고른 지역이 둘 이상이면 한 칩으로 묶는다. 하나씩 세우면 1366 창에서 뒤의 조건이 줄 밖으로 밀린다. 하나씩 빼는 일은 `참가 제한 지역` 칸에서 한다. 품목도 같다. */
-function areaChips({ filter: { search }, areas, basis }: NoticeSummary): readonly ConditionChip[] {
+function areaChips(summary: NoticeSummary): readonly ConditionChip[] {
+  const {
+    filter: { search },
+    areas,
+    basis
+  } = summary;
   const choice = { chosen: search.area, without: search.without };
   const chip = (
     key: string,
@@ -167,8 +181,13 @@ function areaChips({ filter: { search }, areas, basis }: NoticeSummary): readonl
           }
         ];
   return [
-    // 최근 넣은 지역은 앞의 칩 하나가 말한다. 그 때문에 함께 켜진 시도 전체만 따로 보이고 뺄 수 있다.
-    ...(areas.kind === 'recent' ? [] : chip('areas', areas.picked, { chosen: null, without: [] })),
+    // 최근 넣은 지역은 앞의 칩 하나가 말하고, 함께 켜진 시도 전체만 따로 보인다. 그 전체를 빼면 앞의 칩이 꺼지므로 남은 지역을 여기서 말한다.
+    ...(wholeRecent(summary)
+      ? []
+      : chip('areas', areas.picked, {
+          chosen: areas.kind === 'recent' ? [] : null,
+          without: []
+        })),
     ...chip('sidos', areas.added, {
       ...choice,
       without: [...new Set([...choice.without, ...areas.added.map(({ id }) => id)])]
@@ -178,18 +197,10 @@ function areaChips({ filter: { search }, areas, basis }: NoticeSummary): readonl
 
 export function conditionChips(summary: NoticeSummary): readonly ConditionChip[] {
   const { search, items, today } = summary.filter;
-  const [first, ...rest] = items.picked;
+  const picked = itemsName(items.picked);
   return [
     ...areaChips(summary),
-    ...(first === undefined
-      ? []
-      : [
-          {
-            key: 'items',
-            label: `${first}${rest.length > 0 ? ` 외 ${rest.length}개` : ''}`,
-            patch: EVERY_ITEM
-          }
-        ]),
+    ...(picked === null ? [] : [{ key: 'items', label: picked, patch: EVERY_ITEM }]),
     ...(search.day === null
       ? []
       : [

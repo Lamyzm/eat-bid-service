@@ -19,7 +19,12 @@ export function usePickedBusinesses(): PickedBusinesses {
   const [search, setSearch] = useQueryStates(noticeSearchParsers, { history: 'replace' });
   const pick = useCallback(
     (businessIds: readonly string[]) =>
-      void setSearch({ biz: businessIds.length === 0 ? null : [...businessIds] }),
+      void setSearch(({ area, item }) => ({
+        biz: businessIds.length === 0 ? null : [...businessIds],
+        // 처음 거름은 사업장마다 다르다. 앞 사업장의 처음 거름에서 빼거나 더한 것은 따라가지 않는다. 직접 고른 지역과 품목은 그대로 둔다.
+        ...(area === null ? { without: null, areaUnknown: null } : {}),
+        ...(item === null ? { itemUnknown: null } : {})
+      })),
     [setSearch]
   );
   return { picked: search.biz, pick };

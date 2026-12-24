@@ -151,10 +151,10 @@ function CardWaiting() {
 
 function RowsSkeleton() {
   return (
-    <div aria-busy='true'>
+    <div aria-busy='true' className='flex flex-col gap-1.5 py-1.5'>
       <span className='sr-only'>공고를 불러오는 중</span>
       {Array.from({ length: 9 }, (_, index) => (
-        <Skeleton key={index} className='my-1.5 h-10 w-full' />
+        <Skeleton key={index} className='h-10 w-full shrink-0' />
       ))}
     </div>
   );

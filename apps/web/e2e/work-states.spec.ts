@@ -54,13 +54,13 @@ test('값을 묻는 사이 마감된 공고는 그 줄과 카드에서 마감이
   await signInWork(page, '3');
   await page.route('**/notice-values?*', async (route) => {
     const response = await route.fetch();
-    const body = (await response.json()) as { notices: { auctionAttemptId: string }[] };
-    gone ||= body.notices[1]!.auctionAttemptId;
+    const body = (await response.json()) as { rows: { auctionId: string }[] };
+    gone ||= body.rows[1]!.auctionId;
     await route.fulfill({
       response,
       json: {
         ...body,
-        notices: body.notices.filter(({ auctionAttemptId }) => auctionAttemptId !== gone)
+        rows: body.rows.filter(({ auctionId }) => auctionId !== gone)
       }
     });
   });
@@ -111,7 +111,7 @@ test('이용권이 없으면 응답과 화면 어디에도 이용권이 있을 �
   const amounts = [
     ...new Set(
       values.flatMap((body) =>
-        [...body.matchAll(/"baseRelativeRate":\{[^}]*\},"amount":\{"amount":"(\d{6,})/g)].map(
+        [...body.matchAll(/"position":\{"amount":\{"amount":"(\d{6,})/g)].map(
           ([, amount]) => amount ?? ''
         )
       )

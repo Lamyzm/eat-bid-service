@@ -54,7 +54,7 @@ function Values({ view }: { readonly view: CardValues }) {
             <span>{group.amount}</span>
             {group.businesses.length === 0 && !group.national ? null : (
               <small>
-                {businessesText(group.businesses, sameFor, thin)}
+                <span>{businessesText(group.businesses, sameFor, thin)}</span>
                 {group.national ? <NationalMark /> : null}
               </small>
             )}

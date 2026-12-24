@@ -1,5 +1,5 @@
 /**
- * @module 책임: 넣을 공고 펼침판의 개인 조회(보이는 쪽의 값, 최근 넣은 지역)의 query key와 queryOptions를 계정 하위 트리 아래에서 소유한다(#1249).
+ * @module 책임: 넣을 공고 펼침판의 개인 조회(보이는 쪽의 값, 최근 1년 동안 넣은 지역과 품목)의 query key와 queryOptions를 계정 하위 트리 아래에서 소유한다(#1249).
  */
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 

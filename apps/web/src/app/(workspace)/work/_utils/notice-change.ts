@@ -15,8 +15,17 @@ export function areaChange(
 
 export const EVERY_ITEM: Partial<NoticeSearch> = { item: [], itemUnknown: null };
 
-/** 품목 하나를 켜거나 끈다. 품목 미표시를 함께 보고 있었으면 그대로 함께 본다. 처음 거름에서 품목을 더했는데 공고가 줄지 않게 한다. */
-export function toggleItem({ picked, unknown }: ItemScope, item: AuctionItemAtom) {
+/** 품목 하나를 켜거나 끈다. 이때부터는 직접 고른 품목이라 그 품목의 공고만 나온다. `품목 미표시`는 사용자가 따로 켠 때만 함께 본다. */
+export function toggleItem({ picked }: ItemScope, item: AuctionItemAtom): Partial<NoticeSearch> {
   const next = picked.includes(item) ? picked.filter((other) => other !== item) : [...picked, item];
-  return next.length === 0 ? EVERY_ITEM : { item: next, itemUnknown: unknown };
+  return next.length === 0 ? EVERY_ITEM : { item: next };
+}
+
+/** `품목 미표시`를 함께 볼지 바꾼다. 처음 상태로 돌아왔으면 주소에 남기지 않는다. */
+export function toggleItemUnknown(
+  { unknown }: ItemScope,
+  { item }: Pick<NoticeSearch, 'item'>
+): Partial<NoticeSearch> {
+  const next = !unknown;
+  return { itemUnknown: next === (item === null) ? null : next };
 }

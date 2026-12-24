@@ -16,7 +16,7 @@ import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
-import { toggleItem } from '@/app/(workspace)/work/_utils/notice-change';
+import { toggleItem, toggleItemUnknown } from '@/app/(workspace)/work/_utils/notice-change';
 import { itemBars, itemFaceName, unknownBar } from '../utils/present-items';
 import { soonNotices } from '../utils/present-soon';
 import './item.css';
@@ -54,7 +54,7 @@ export default function ItemFull() {
 
 function ItemBars({ summary }: { readonly summary: NoticeSummary }) {
   const { change } = useNoticeSearch();
-  const { items } = summary.filter;
+  const { items, search } = summary.filter;
   const unknown = unknownBar(summary.facets, items);
   return (
     <div data-slot='item-buttons' role='group' aria-label='품목 고르기'>
@@ -75,7 +75,7 @@ function ItemBars({ summary }: { readonly summary: NoticeSummary }) {
         ratio={unknown.ratio}
         pressed={unknown.picked}
         disabled={!unknown.canPick}
-        onPress={() => change({ itemUnknown: !items.unknown })}
+        onPress={() => change(toggleItemUnknown(items, search))}
       />
     </div>
   );

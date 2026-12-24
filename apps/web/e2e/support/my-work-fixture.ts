@@ -67,7 +67,12 @@ function intakeStatus(late: boolean) {
   return intakeStatusV1ResponseSchema.parse({
     notices: lane,
     results: lane,
-    visible: { openAuctionBuildId: '30001', roundSummaryBuildId: '30002' },
+    visible: {
+      openAuctionBuildId: '30001',
+      roundSummaryBuildId: '30002',
+      noticesThrough: last,
+      resultsThrough: last
+    },
     asOf: instantSecondsIso(now)
   });
 }
