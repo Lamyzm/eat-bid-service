@@ -30,7 +30,7 @@ export function TileNumber({ size = 'lead', unit, asideOnly = false, children }:
     >
       {/* 글자로 받은 숫자는 화면에 처음 들어올 때와 바뀔 때 굴러간다. 이름은 굴리지 않는다. */}
       {typeof children === 'string' && size !== 'name' ? (
-        <EntryNumber>{children}</EntryNumber>
+        <EntryNumber followed={unit !== undefined}>{children}</EntryNumber>
       ) : (
         children
       )}

@@ -25,11 +25,11 @@ const OPENED_NUMBERS = {
 } as const;
 const ROLLING = ':is(number-flow-react, [data-slot="flow-step"], [data-digit])';
 /**
- * 글의 폭만큼 넓어지는 두 상자다. 둘 다 오른쪽 끝이 제자리라 왼쪽 끝만 옮겨진다. 머리에는 `수집 늦음`이 찾기 칸 왼쪽에 서고, 소식 단추는 건수의 자릿수를
- * 따라 넓어진다.
+ * 글의 폭을 따라 자리가 정해지는 셋이다. 머리에는 `수집 늦음`이 찾기 칸 왼쪽에 서고, 소식 단추는 건수의 자릿수를 따라 넓어지며, `새 결과` 표지는 칸의 설명 글
+ * 바로 뒤에 선다. 글이 다른 문장으로 바뀌면 함께 옮겨진다.
  */
-const GROWS_WITH_TEXT =
-  ':is([data-slot="workspace-header-inner"] > div, [data-slot="news-picker"])';
+const FOLLOWS_TEXT =
+  ':is([data-slot="workspace-header-inner"] > div, [data-slot="news-picker"], [data-slot="new-badge"])';
 /** 숫자가 바뀌는 동안 제자리에 있어야 하는 것들이다. */
 const STAYING = {
   칸: { selector: '[data-slot="board-tile"]', read: 'box' },
@@ -89,7 +89,7 @@ for (const [where, search, numbers] of [
       .map((place) => `${place} ${ROLLING}`)
       .join();
     const before = await texts();
-    const shifted = await watchShifts(page, GROWS_WITH_TEXT);
+    const shifted = await watchShifts(page, FOLLOWS_TEXT);
     for (const [answer, after] of [
       [UNREAD, null],
       [READ, before]

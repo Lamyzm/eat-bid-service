@@ -83,7 +83,7 @@ function MonthFace({
   return (
     <>
       <TileNumber unit={unread ? undefined : '건'}>
-        <ReadCount>{unread ? null : groupDigits(figures.won)}</ReadCount>
+        <ReadCount followed>{unread ? null : groupDigits(figures.won)}</ReadCount>
       </TileNumber>
       <TileCaption>
         {/* 옆에 지난달의 새 결과가 함께 설 수 있어 어느 달의 결과가 없는지 밝힌다. */}

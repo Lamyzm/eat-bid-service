@@ -519,6 +519,21 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(heading).toHaveText(schools[1]!);
   });
 
+  test('옆으로 비킨 칸은 맨 아래 끝을 눌러도 판이 닫히지 않고 그 칸이 열린다', async ({ page }) => {
+    await openHome(page);
+    await toggle(page, 'results').click();
+    await settled(page);
+    const { x, y, width, height } = (await frame(page, 'missed').boundingBox())!;
+    // 마우스를 올리면 글이 떠오른다. 다 떠오른 뒤에 누른다.
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await expect(frame(page, 'missed').locator('[data-slot="tile-title"]')).toHaveCSS(
+      'translate',
+      '0px -2px'
+    );
+    await page.mouse.click(x + width / 2, y + height - 0.5);
+    await expect(toggle(page, 'missed')).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('놓쳤지만 칸의 값 자에 적힌 값은 두 번 눌러 고르고 복사할 수 있다', async ({ page }) => {
     await openHome(page, { search: '?open=missed' });
     const values = sheet(page)

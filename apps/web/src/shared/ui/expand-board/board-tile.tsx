@@ -108,8 +108,9 @@ export function BoardTile({
         transition={MOVE}
         data-slot='tile-body'
       >
+        {/* 접힌 제목은 사업장 이름일 수 있어 굴리지 않는다. */}
         <h2 data-slot='tile-title'>
-          <FlowText roll='digits'>{isOpen ? fullTitle : title}</FlowText>
+          {isOpen ? <FlowText roll='digits'>{fullTitle}</FlowText> : title}
         </h2>
         {/* 단추가 내용보다 앞에 있어야 펼친 뒤 Tab이 펼친 내용으로 들어간다. */}
         {canExpand ? (

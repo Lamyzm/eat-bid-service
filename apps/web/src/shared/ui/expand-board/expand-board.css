@@ -277,7 +277,7 @@
     }
   }
   /* 마우스를 올린 칸은 살짝 떠오른다. 움직이지 않는 자리(`board-cell`)에 올렸는지를 묻는다 — 칸에 물으면 아래 끝에 걸친 마우스 밑에서 칸이 달아나 떨린다.
-     그림자는 자리가 그리고 진하기만 바뀐다. */
+     그림자는 자리가 그리고 진하기만 바뀐다. 내려앉을 자리를 미리 세는 움직임이 도는 칸은 `--tile-lift`를 0으로 두어 그동안 떠오르지 않게 한다. */
   @media (hover: hover) {
     [data-slot='expand-board']:not(:has([data-expanded])) [data-slot='board-cell']::before {
       position: absolute;
@@ -293,21 +293,22 @@
     [data-slot='expand-board']:not(:has([data-expanded]))
       [data-slot='board-cell']:hover:has(> * > * > [data-slot='tile-toggle'])::before {
       opacity: 1;
-      translate: 0 -0.1875rem;
+      translate: 0 var(--tile-lift, -0.1875rem);
     }
     [data-slot='expand-board']:not(:has([data-expanded]))
       [data-slot='board-cell']:hover
       > [data-slot='board-tile']:has(> * > [data-slot='tile-toggle']) {
-      translate: 0 -0.1875rem;
+      translate: 0 var(--tile-lift, -0.1875rem);
     }
-    /* 옆으로 비킨 칸은 자리가 따로 없다(`contents`). 칸은 두고 안의 글만 떠오른다. */
+    /* 옆으로 비킨 칸은 자리가 따로 없다(`contents`). 칸과 누름 단추는 두고 글만 떠오른다. 단추까지 올리면 칸의 아래 끝을 눌렀을 때 판이 닫힌다. */
     [data-slot='expand-board']:has([data-expanded])
       [data-slot='board-tile']:not([data-expanded]):hover
-      > [data-slot='tile-body'] {
+      > [data-slot='tile-body']
+      > :is([data-slot='tile-title'], [data-slot='tile-face']) {
       translate: 0 -0.125rem;
     }
   }
-  [data-slot='tile-body'] {
+  [data-slot='tile-body'] > :is([data-slot='tile-title'], [data-slot='tile-face']) {
     transition: translate var(--motion-duration-enter) var(--motion-easing-standard);
   }
   /* 누르는 동안만 내려앉아 줄어든다. 놓을 때 바로 돌아와야 Motion이 재는 처음 크기가 어긋나지 않아 크기의 전환은 `:active`에만 둔다. `:active`를 `:has()`
