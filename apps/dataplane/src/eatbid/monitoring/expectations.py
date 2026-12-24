@@ -207,23 +207,30 @@ EXPECTATIONS: tuple[Expectation, ...] = (
     Expectation(
         key="productive-freshness",
         title="정해진 시간대의 수집이 공고를 실제로 낸다",
-        what="수집 회차는 돌고 있는데 정해 둔 시간 넘게 공고를 하나도 가져오지 못했습니다",
+        what="수집 회차는 돌고 있는데 정해 둔 시간 넘게 공고를 하나도 가져오지 못했습니다. 바뀐 공고만 부르는 수집이면 eaT 목록도 그대로입니다",
         impact="회차는 성공으로 끝나도 새 공고와 변경 내용이 화면에 들어오지 않습니다",
         # 회차가 '성공'해도 데이터가 정상이라는 뜻은 아니다(방법론 §4-1 원칙 5). capture-freshness는 회차가
-        # 시작됐는지만 봐서, 소스가 빈 목록을 주거나 파서가 아무것도 못 고르는 조용한 실패를 못 본다.
+        # 시작됐는지만 봐서, 소스가 빈 목록이나 낡은 목록만 돌려주는 조용한 실패를 못 본다.
         # 그래서 신선도를 "공고가 실제로 나온 회차"로 따로 잰다(#549).
         #
         # 기준(기준 시간·빈 회차 수·판정 창)은 코드가 아니라 `ingest.collection_source` 행이 소유한다(#551). 관제 화면이
         # 같은 행을 읽어 같은 판정을 보여 주므로, 값을 여기 적으면 두 벌이 된다. 행마다 근거 실측이 함께 있다.
         # 빈 회차 수 조건은 "회차 자체가 없는 공백"(capture-freshness 몫)과 겹쳐 울리지 않게 하려는 것이다.
+        #
+        # 바뀐 것만 가져오는 모드(`min_items = 0`인 poll-open)는 상세 0건이 정상이다. 마감 전에 투찰 수만 바뀐 공고는 상세를 부르지
+        # 않으므로(ADR 0136) 낮에도 0건이 이어진다. 그래서 이 모드는 목록 원본이 앞 회차와 달라졌으면 살아 있는 회차로 친다. 평일
+        # 낮에는 투찰 수가 늘 움직여 목록이 회차마다 달라지고, 소스가 같은 목록만 돌려주면 그대로다(2026-09 운영 275회차에서 확인).
+        # 앞 회차와 견주려고 마지막으로 공고를 낸 회차부터 센다. 전량을 부르는 모드는 목록이 달라져도 0건이면 고장이라 넣지 않는다.
+        # 목록 관측은 발견 run의 것이고 발행되는 것은 상세 run이라, 둘을 묶는 release로 잇는다.
         severity="critical",
         runbook="docs/operations/collection-runbook.md#4-capturenormalize-단계가-죽은-실행-복구-2026-09-10-eat-122",
         sql="""
-            with judged as (
-                select s.source, s.mode, s.productive_stale_after_minutes, s.productive_stale_min_runs, s.rule_version,
+            with fetching as (
+                select s.source, s.mode, s.min_items, s.productive_stale_after_minutes, s.productive_stale_min_runs,
+                       s.rule_version,
                        (select max(r.started_at)
                           from ingest.run r
-                         where r.mode = s.mode and r.status = 'published' and r.expected_count > 0) as last_productive_at
+                         where r.mode = s.mode and r.status = 'published' and r.expected_count > 0) as last_fetched_at
                   from ingest.collection_source s
                  where s.productive_stale_after_minutes is not null
                    and (not s.judge_weekdays_only
@@ -231,8 +238,35 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                    and (s.judge_start_hour is null
                         or extract(hour from now() at time zone 'Asia/Seoul')
                            between s.judge_start_hour and s.judge_end_hour)
+            ),
+            listed as (
+                select r.mode, r.run_id, r.started_at,
+                       string_agg(distinct o.content_sha256, ',' order by o.content_sha256) as list_digest
+                  from fetching f
+                  join ingest.run r
+                    on r.mode = f.mode and r.status = 'published'
+                   and r.started_at >= coalesce(f.last_fetched_at, '-infinity'::timestamptz)
+                  join ingest.source_release_run member on member.run_id = r.run_id
+                  join ingest.source_release_observation kept on kept.source_release_id = member.source_release_id
+                  join ingest.raw_observation o
+                    on o.observation_id = kept.observation_id and o.endpoint = 'bid-list'
+                 where f.min_items = 0
+                 group by r.mode, r.run_id, r.started_at
+            ),
+            moved as (
+                select c.mode, max(c.started_at) as last_moved_at
+                  from (select l.mode, l.started_at, l.list_digest,
+                               lag(l.list_digest) over (partition by l.mode order by l.started_at, l.run_id) as before
+                          from listed l) c
+                 where c.list_digest <> c.before
+                 group by c.mode
+            ),
+            judged as (
+                select f.*, greatest(f.last_fetched_at, m.last_moved_at) as last_productive_at
+                  from fetching f
+                  left join moved m on m.mode = f.mode
             )
-            select j.mode, j.last_productive_at, j.rule_version,
+            select j.mode, j.last_productive_at, j.last_fetched_at, j.rule_version,
                    (select count(*)
                       from ingest.run r
                      where r.mode = j.mode and r.status = 'published'
