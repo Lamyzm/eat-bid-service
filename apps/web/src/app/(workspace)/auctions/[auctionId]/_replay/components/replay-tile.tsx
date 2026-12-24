@@ -2,6 +2,7 @@
 'use client';
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
+import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/auctions/[auctionId]/_components/read-face';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
@@ -13,12 +14,14 @@ import { joinReads } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-st
 import { REPLAY_TILE } from '../utils/tile';
 import { ReplayFace } from './replay-face';
 
+const ReplayFull = lazyFull(() => import('./replay-full'));
+
 export function ReplayTile() {
   const { notice } = useAuctionScope();
   const { standing } = useStanding();
   const state = joinReads(useRounds(), useEatbidValues());
   return (
-    <BoardTile {...REPLAY_TILE}>
+    <BoardTile {...REPLAY_TILE} onIntent={ReplayFull.preload} full={<ReplayFull />}>
       <ReadFace state={state}>
         {([rounds, values]) => (
           <ReplayFace

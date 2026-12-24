@@ -9,7 +9,7 @@ import { PickRow } from '@/app/(workspace)/auctions/[auctionId]/_components/pick
 import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { COMPARE_MAX, toggleCompared } from '../utils/past-view';
-import { PICK_TRIGGER } from '../utils/pick-trigger';
+import { PICK_TRIGGER } from '@/app/(workspace)/auctions/[auctionId]/_utils/pick-trigger';
 import { yearOf } from '../utils/round-head';
 
 export function ComparePicker({

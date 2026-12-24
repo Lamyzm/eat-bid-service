@@ -1,7 +1,7 @@
 /** @module 책임: 달마다 보기의 값 표에 어떤 줄이 서는지와 달마다의 칸 글을 정한다. 줄은 그림에 그린 값과 같다. */
-import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { formatCount } from '@/shared/lib/number-format';
 
-import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { rateDigits, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { MarketMonth, MonthSpread } from './months';
 
 export interface MonthRow {
@@ -10,11 +10,6 @@ export interface MonthRow {
   readonly icon: 'mean' | 'box' | 'school' | null;
   /** 칸의 글이다. 없으면 null이다. */
   readonly textOf: (month: MarketMonth) => string | null;
-}
-
-/** 표는 열이 좁아 % 글자를 뗀다. 단위는 줄 이름과 축이 말한다. */
-function plain(rate: Rate): string {
-  return formatValuePercent(rate.text).replace('%', '');
 }
 
 function spreadRow(
@@ -27,7 +22,7 @@ function spreadRow(
     key,
     name,
     icon,
-    textOf: ({ spread }) => (spread === null ? null : plain(pick(spread)))
+    textOf: ({ spread }) => (spread === null ? null : rateDigits(pick(spread)))
   };
 }
 
@@ -38,7 +33,7 @@ const SCHOOL: MonthRow = {
   textOf: ({ school }) => {
     const [first] = school;
     if (first === undefined) return null;
-    return school.length === 1 ? plain(first) : formatCount(school.length);
+    return school.length === 1 ? rateDigits(first) : formatCount(school.length);
   }
 };
 const COUNT: MonthRow = {

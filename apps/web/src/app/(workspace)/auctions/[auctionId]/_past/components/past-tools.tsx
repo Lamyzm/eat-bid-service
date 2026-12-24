@@ -6,11 +6,14 @@ import { useId } from 'react';
 import { Switch } from '@/shared/ui/switch';
 
 import { BoardSegments } from '@/app/(workspace)/auctions/[auctionId]/_components/board-segments';
+import { ItemPicker } from '@/app/(workspace)/auctions/[auctionId]/_components/item-picker';
+import { hasItem } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { formatCount } from '@/shared/lib/number-format';
 import type { PastPicks } from '../hooks/use-past-view';
-import { toCompare, type PastView } from '../utils/past-view';
+import { RECENT_COUNT, toCompare, type PastView } from '../utils/past-view';
 import { ComparePicker } from './compare-picker';
-import { ItemPicker } from './item-picker';
+import { RecentPick } from './recent-pick';
 
 const MODES = [
   { value: 'time', text: '날짜순' },
@@ -38,6 +41,8 @@ export function PastTools({
   readonly firstItems: PastView['items'];
 }) {
   const joinId = useId();
+  const countOf = (items: PastView['items']) => all.filter((round) => hasItem(round, items)).length;
+  const total = countOf(view.items);
   return (
     <div data-slot='past-tools'>
       <BoardSegments
@@ -56,13 +61,21 @@ export function PastTools({
         />
       ) : (
         <ItemPicker
-          all={all}
+          countOf={(item) => countOf(item === null ? [] : [item])}
           items={view.items}
-          recent={view.recent}
+          amount={
+            view.recent && total > RECENT_COUNT ? `최근 ${RECENT_COUNT}건` : formatCount(total)
+          }
+          note='이 학교 최근 2년 낙찰'
           onItems={(items) => change({ items })}
-          onRecent={(recent) => change({ recent })}
           onReset={() => change({ items: firstItems, recent: true })}
-        />
+        >
+          <RecentPick
+            recent={view.recent}
+            total={total}
+            onRecent={(recent) => change({ recent })}
+          />
+        </ItemPicker>
       )}
       <BoardSegments
         label='세로축'

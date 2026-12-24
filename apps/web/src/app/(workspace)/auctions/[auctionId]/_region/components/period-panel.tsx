@@ -10,8 +10,9 @@ import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select';
 
 import { BoardSegments } from '@/app/(workspace)/auctions/[auctionId]/_components/board-segments';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
+import { dotDate } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { calendarMonths, spanOf } from '../utils/calendar';
-import { dotDate, rangeOf, RECENTS, type RegionCondition } from '../utils/condition';
+import { rangeOf, RECENTS, type RegionCondition } from '../utils/condition';
 import { DayGrid } from './day-grid';
 
 type Period = RegionCondition['period'];

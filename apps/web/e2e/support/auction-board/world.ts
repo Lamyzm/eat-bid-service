@@ -166,7 +166,8 @@ function round(input: {
   const floorRate = input.floorRate ?? '90.000';
   const floor = fixed(Number(floorRate) * (0.978 + next() * 0.021));
   const count = input.count ?? 14 + Math.floor(next() * 32);
-  const own = input.own ?? (next() < 0.86 ? Math.floor(next() * 10) + 1 : 0);
+  // 열째 사업장은 어디에도 넣지 않는다. 넣은 기록이 없는 사업장의 화면을 이 사업장으로 본다.
+  const own = input.own ?? (next() < 0.86 ? Math.floor(next() * 9) + 1 : 0);
   return {
     id: input.id,
     openedAt: input.openedAt,

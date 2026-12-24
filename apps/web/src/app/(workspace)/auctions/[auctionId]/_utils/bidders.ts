@@ -8,6 +8,8 @@ export interface SchoolBidder {
   readonly name: string;
   readonly bids: number;
   readonly wins: number;
+  /** 하한 이상으로 넣은 공고 수다(낙찰 포함). 물어본 조회에만 있다. */
+  readonly above: number | null;
 }
 
 export interface SchoolBidders {
@@ -24,11 +26,12 @@ export function presentBidders(
   return {
     notices: response.meta.auctionCount,
     firms: response.bidders
-      .map(({ supplierPartyId, name, bidCount, wonCount }) => ({
+      .map(({ supplierPartyId, name, bidCount, wonCount, aboveFloorCount }) => ({
         party: supplierPartyId,
         name: firmNameOf(name),
         bids: bidCount,
-        wins: wonCount
+        wins: wonCount,
+        above: aboveFloorCount ?? null
       }))
       .toSorted((left, right) => right.wins - left.wins || right.bids - left.bids)
   };

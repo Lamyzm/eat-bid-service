@@ -24,3 +24,19 @@ export function dayClockText(instant: string): string {
   const weekday = WEEKDAYS[(kstDateDays(kstDateTextOf(at)) + 4) % 7] ?? '';
   return `${kstMonthDayOf(at)} ${weekday} ${clockText(instant)}`;
 }
+
+/** `2025년 9월` */
+export function yearMonthText(instant: string): string {
+  const [year = '', month] = kstDateTextOf(instantMilliseconds(instant)).split('-');
+  return `${year}년 ${Number(month)}월`;
+}
+
+/** `26.11.20` */
+export function dotDate(date: string): string {
+  const [year = '', month, day] = date.split('-');
+  return `${year.slice(2)}.${Number(month)}.${Number(day)}`;
+}
+
+export function dotDateOf(instant: string): string {
+  return dotDate(kstDateTextOf(instantMilliseconds(instant)));
+}

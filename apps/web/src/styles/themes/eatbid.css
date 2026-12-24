@@ -147,6 +147,11 @@
      네모, V6 하늘 세모, 전국 값 남회색 마름모. `-ink`는 글자와 값표 바탕(흰 글자 4.5:1)이다. 시안의 초록 둘(K2·B0)은 초록 판정에 걸려 옮겼다. */
   --eb-plot-won: #f5a300;
   --eb-plot-won-ink: #8a5a00;
+  /* 등수 표의 칸 바탕이다. 낙찰, 5등 안, 15등 안의 차례로 옅어진다. */
+  --eb-plot-won-weak: #ffd78c;
+  --eb-plot-won-faint: #ffebc4;
+  --eb-plot-on-won: #191f28;
+  --eb-plot-firm: #4a3100;
   --eb-plot-mine: #1b64da;
   --eb-plot-mine-ink: #1b64da;
   --eb-plot-own: #6ea0f2;
@@ -277,6 +282,10 @@
   --eb-tile-on-won: #3d2600;
   --eb-plot-won: #d08a00;
   --eb-plot-won-ink: #ffc65c;
+  --eb-plot-won-weak: #75510f;
+  --eb-plot-won-faint: #453414;
+  --eb-plot-on-won: #10151c;
+  --eb-plot-firm: #ffd78c;
   --eb-plot-mine: #5b95f0;
   --eb-plot-mine-ink: #8fb8fa;
   --eb-plot-own: #3f69ad;
@@ -414,6 +423,10 @@
   /* 공고 상세 그림의 색이다. 그림은 `fill-plot-won`처럼 대상 이름으로만 고른다. */
   --color-plot-won: var(--eb-plot-won);
   --color-plot-won-ink: var(--eb-plot-won-ink);
+  --color-plot-won-weak: var(--eb-plot-won-weak);
+  --color-plot-won-faint: var(--eb-plot-won-faint);
+  --color-plot-on-won: var(--eb-plot-on-won);
+  --color-plot-firm: var(--eb-plot-firm);
   --color-plot-mine: var(--eb-plot-mine);
   --color-plot-mine-ink: var(--eb-plot-mine-ink);
   --color-plot-own: var(--eb-plot-own);

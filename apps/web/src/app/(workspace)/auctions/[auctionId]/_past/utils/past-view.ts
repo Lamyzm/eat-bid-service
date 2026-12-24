@@ -91,10 +91,3 @@ export function toggleAdded(
   );
   return [...kept, { party, name, tone: tone ?? 0 }];
 }
-
-export function hasItem(round: Round, items: readonly ItemPick[]): boolean {
-  if (items.length === 0) return true;
-  return round.items.length === 0
-    ? items.includes('unknown')
-    : round.items.some((item) => items.some((pick) => pick === item));
-}

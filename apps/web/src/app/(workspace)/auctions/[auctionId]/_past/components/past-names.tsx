@@ -17,7 +17,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-go';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import type { FoundFirm } from '../utils/round-book';
+import type { FoundFirm } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 import type { NameRow } from '../utils/round-names';
 
 /** 찾은 업체를 이만큼까지만 세운다. 더 적으면 좁혀진다. */

@@ -9,7 +9,7 @@ import {
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import type { BookRow } from './round-book';
+import type { BookRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 
 export interface NameRow {
   readonly key: string;

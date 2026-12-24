@@ -7,7 +7,7 @@ import type { AuctionRostersV1Response } from '@eatbid/contracts/api/v1/auctions
 
 import { auctionQueries } from '@/api/auctions';
 
-import { presentBook, type RoundBook } from '../utils/round-book';
+import { presentBook, type RoundBook } from '../_utils/round-book';
 
 /** 한 번에 묻는 명단 수의 끝이다(계약의 상한). */
 const PER_READ = 12;
@@ -16,13 +16,17 @@ export interface BookRead {
   readonly book: RoundBook;
   readonly waiting: boolean;
   readonly failed: boolean;
+  readonly retry: () => void;
 }
 
 function together(results: UseQueryResult<AuctionRostersV1Response>[]) {
   return {
     responses: results.flatMap(({ data }) => (data === undefined ? [] : [data])),
     waiting: results.some(({ isPending }) => isPending),
-    failed: results.some(({ isError }) => isError)
+    failed: results.some(({ isError }) => isError),
+    retry: () => {
+      for (const { isError, refetch } of results) if (isError) void refetch();
+    }
   };
 }
 
@@ -31,10 +35,10 @@ export function useRoundBook(newestFirst: readonly string[]): BookRead {
   const reads = Array.from({ length: Math.ceil(newestFirst.length / PER_READ) }, (_, index) =>
     newestFirst.slice(index * PER_READ, (index + 1) * PER_READ)
   );
-  const { responses, waiting, failed } = useQueries({
+  const { responses, waiting, failed, retry } = useQueries({
     queries: reads.map((ids) => auctionQueries.rosters(ids)),
     combine: together
   });
   const book = useMemo(() => presentBook(responses), [responses]);
-  return { book, waiting, failed };
+  return { book, waiting, failed, retry };
 }

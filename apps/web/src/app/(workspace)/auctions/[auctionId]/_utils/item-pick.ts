@@ -22,6 +22,16 @@ export function toggleItem(items: readonly ItemPick[], item: ItemPick): readonly
   return items.includes(item) ? items.filter((each) => each !== item) : [...items, item];
 }
 
+export function hasItem(
+  round: { readonly items: readonly string[] },
+  picks: readonly ItemPick[]
+): boolean {
+  if (picks.length === 0) return true;
+  return round.items.length === 0
+    ? picks.includes('unknown')
+    : round.items.some((item) => picks.some((pick) => pick === item));
+}
+
 export interface ItemsQuery {
   readonly items?: AuctionItemAtom[];
   readonly itemUnknown?: 'include' | 'only';

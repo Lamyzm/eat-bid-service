@@ -17,11 +17,11 @@ import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_uti
 import { usePastRegion } from '../hooks/use-past-region';
 import { usePastRounds } from '../hooks/use-past-rounds';
 import { usePastView, type PastPicks } from '../hooks/use-past-view';
-import { useRoundBook } from '../hooks/use-round-book';
+import { useRoundBook } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-round-book';
 import { isMixed } from '../utils/past-cells';
 import { lineKeyOf, pastLines } from '../utils/past-lines';
 import { comparedOf, RECENT_COUNT } from '../utils/past-view';
-import { firmsOf, withPoints } from '../utils/round-book';
+import { firmsOf, withPoints } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 import { nameRows } from '../utils/round-names';
 import { PastNames, type NamePick } from './past-names';
 import { PastRead } from './past-read';

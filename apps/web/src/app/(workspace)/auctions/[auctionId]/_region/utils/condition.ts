@@ -2,6 +2,7 @@
  * @module 책임: 지역 낙찰률에서 고르는 분석 조건(지역, 품목, 기간, 하한율, 참여 업체 수, 기초금액)의 꼴과 처음 값, 바뀐 개수, 화면 글, 조회 조건으로 옮기는 셈을
  * 갖는다. 처음 값은 접힌 칸이 물은 조건과 같다.
  */
+import { dotDate } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { CODE_SCHEME_NAMES } from '@eatbid/contracts/atoms/code-scheme-names';
 
 import type { AnalysisDistributionQueryInput } from '@/api/analysis';
@@ -116,12 +117,6 @@ export function rangeOf(period: RegionCondition['period'], today: string): DayRa
   if (typeof period !== 'string') return period;
   const days = RECENTS.find(({ value }) => value === period)?.days ?? 365;
   return { from: kstDateTextOfDays(kstDateDays(today) - days), to: today };
-}
-
-/** `26.11.20` */
-export function dotDate(date: string): string {
-  const [year = '', month, day] = date.split('-');
-  return `${year.slice(2)}.${Number(month)}.${Number(day)}`;
 }
 
 export const CONDITION_NAMES: Readonly<Record<ConditionKey, string>> = {

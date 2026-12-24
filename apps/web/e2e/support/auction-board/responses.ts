@@ -265,13 +265,15 @@ function roundsResponse(url: URL) {
 
 function biddersResponse(url: URL) {
   const rounds = matching(url);
-  const tally = new Map<string, { bids: number; won: number }>();
+  const split = url.searchParams.getAll('include').includes('floor-split');
+  const tally = new Map<string, { bids: number; won: number; above: number }>();
   for (const round of rounds)
     for (const bid of round.bids) {
-      const line = tally.get(bid.party) ?? { bids: 0, won: 0 };
+      const line = tally.get(bid.party) ?? { bids: 0, won: 0, above: 0 };
       tally.set(bid.party, {
         bids: line.bids + 1,
-        won: line.won + Number(round.bids.length > 1 && winnerOf(round)?.party === bid.party)
+        won: line.won + Number(round.bids.length > 1 && winnerOf(round)?.party === bid.party),
+        above: line.above + Number(bid.rate >= round.floor)
       });
     }
   const items = url.searchParams.getAll('items');
@@ -282,7 +284,14 @@ function biddersResponse(url: URL) {
         supplierPartyId: party,
         name: firmName(party),
         bidCount: line.bids,
-        wonCount: line.won
+        wonCount: line.won,
+        ...(split
+          ? {
+              aboveFloorCount: line.above,
+              belowFloorCount: line.bids - line.above,
+              undeterminedCount: 0
+            }
+          : {})
       })),
     meta: {
       asOf: minutesFromNow(0),
