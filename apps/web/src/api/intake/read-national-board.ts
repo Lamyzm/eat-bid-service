@@ -1,6 +1,6 @@
 /**
  * @module 책임: 홈 전국 현황판이 읽는 두 가지 — 공고지역별 건수(getIntakeRegionCounts)와 새 공고·결과가 섞인 목록(listIntakeFeed) — 를 operation 계약으로
- * 검증하고 transport 독립으로 수행한다(#1182).
+ * 검증하고 transport 독립으로 수행한다(#1182). 다시 읽을 때를 정하도록 담은 결과 수집의 시각(`collected`)도 함께 묻는다.
  */
 import {
   intakeFeedV1Operations,
@@ -17,9 +17,11 @@ export async function getIntakeRegionCountsWith(
   request: ContractRequest,
   { signal }: { readonly signal?: AbortSignal } = {}
 ): Promise<IntakeRegionsV1Response> {
+  const operation = intakeRegionsV1Operations.getIntakeRegionCounts;
   return await request({
-    operation: intakeRegionsV1Operations.getIntakeRegionCounts,
+    operation,
     path: undefined,
+    query: operation.querySchema.parse({ include: 'collected' }),
     signal
   });
 }
@@ -76,7 +78,11 @@ export async function listIntakeFeedWith(
   { before, signal }: { readonly before: string | null; readonly signal?: AbortSignal }
 ): Promise<IntakeFeedPage> {
   const asked = { kind: input.kind, sido: input.sido, sigungus: input.sigungus };
-  const query = { ...conditions(input), ...(before === null ? {} : { before }) };
+  const query: IntakeFeedQuery = {
+    ...conditions(input),
+    include: ['collected'],
+    ...(before === null ? {} : { before })
+  };
   return { asked, ...(await readFeed(request, query, signal)) };
 }
 

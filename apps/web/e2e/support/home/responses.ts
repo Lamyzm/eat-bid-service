@@ -137,6 +137,8 @@ export function homeResponse(
     readonly seenThrough: string;
     /** `include=region`을 물었는가다. */
     readonly withRegion: boolean;
+    /** 담은 마지막 결과 수집의 시각이다. 묻지 않았으면 null이고, 그때는 응답에 싣지 않는다. */
+    readonly resultsThrough: string | null;
   }
 ) {
   const { auctions, nameOf } = input;
@@ -181,6 +183,9 @@ export function homeResponse(
       asOf: HOME_NOW,
       calculationVersion: 'home-2',
       roundSummaryBuildId: '40',
+      ...(input.resultsThrough === null
+        ? {}
+        : { collected: { resultsThrough: input.resultsThrough, publicationsAfterBuild: 0 } }),
       replayBuild: BUILD
     }
   });

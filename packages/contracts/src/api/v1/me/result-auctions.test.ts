@@ -55,6 +55,7 @@ describe("결과 공고 목록 operation 계약(#1244)", () => {
     expect(parse({ compare: "both", method: "v6" }).success).toBe(true);
     expect(parse({ ids: "8001" })).toMatchObject({ success: true, data: { ids: ["8001"] } });
     expect(parse({ include: "counts" })).toMatchObject({ success: true, data: { include: ["counts"] } });
+    expect(parse({ include: ["counts", "title"] })).toMatchObject({ success: true, data: { include: ["counts", "title"] } });
   });
 
   test("거름 둘을 함께 고르거나 비교 없이 방식을 고르면 400 대상이다", () => {
@@ -72,8 +73,17 @@ describe("결과 공고 목록 operation 계약(#1244)", () => {
     expect(issuePaths({ ids: "8001", compare: "differs" })).toEqual(["ids"]);
     expect(issuePaths({ ids: "8001", q: "다래" })).toEqual(["ids"]);
     expect(issuePaths({ ids: "8001", include: "counts" })).toEqual(["ids"]);
+    expect(issuePaths({ ids: "8001", include: ["title", "counts"] })).toEqual(["ids"]);
     expect(parse({ ids: Array.from({ length: maxResultAuctionIds }, (_, index) => String(index + 1)) }).success).toBe(true);
     expect(parse({ ids: Array.from({ length: maxResultAuctionIds + 1 }, (_, index) => String(index + 1)) }).success).toBe(false);
+  });
+
+  test("공고 제목은 다시 읽기에서도 물을 수 있고 묻지 않은 줄에는 칸이 없다", () => {
+    expect(parse({ ids: "8001", include: "title" })).toMatchObject({ success: true, data: { ids: ["8001"], include: ["title"] } });
+    expect(Object.keys(myResultAuctionsV1ResponseSchema.parse(response).rows[0] ?? {})).not.toContain("title");
+    for (const title of ["12월 급식용 식재료 구매", null]) {
+      expect(myResultAuctionsV1ResponseSchema.parse({ ...response, rows: [{ ...row, title }] }).rows[0]?.title).toBe(title);
+    }
   });
 
   test("찾기 글은 길이를 묶는다", () => {

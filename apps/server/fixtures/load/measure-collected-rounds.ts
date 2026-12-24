@@ -325,6 +325,8 @@ await disposableDatabase({
     if (!firmsOnly) measured["홈 첫 접속(재사용 없음, 한꺼번에)"] = summary(fresh);
     log("  재사용 없이 잰 것을 끝냈다");
     for (const [operationId, samples] of Object.entries(freshEach)) measured[`  재사용 없음 ${operationId}`] = summary(samples);
+    // 업체 찾기는 계정마다 하루 횟수가 있어 단계가 쌓이면 429가 된다.
+    await owner`delete from app.firm_search_usage`;
     const statements: ObservedStatement[] = [];
     let recording = false;
     await runServer(database, (statement) => { if (recording) statements.push(statement); }, async (base) => {

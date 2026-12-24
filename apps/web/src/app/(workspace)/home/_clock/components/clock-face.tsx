@@ -13,7 +13,7 @@ import { buttonVariants } from '@/shared/ui/button';
 import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
-import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
+import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import {
   clockFace,
@@ -28,9 +28,9 @@ import { DialText, OpeningDial, type OpeningDialProps } from './opening-dial';
 
 export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
   const now = useServerNow(home.basis.asOf, 'minute');
-  const late = useLateLanes();
+  const unreadLanes = useUnreadLanes();
   const view = clockView(home);
-  const face = clockFace(view, now, late);
+  const face = clockFace(view, now, unreadLanes);
   switch (view.kind) {
     case 'no-business':
       return (

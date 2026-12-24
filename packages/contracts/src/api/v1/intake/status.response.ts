@@ -5,7 +5,7 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 
 /**
- * 서버가 판정한 수집 상태다. 화면은 문턱 숫자를 갖지 않고 이 값만 그린다(ADR 0121 결정 5).
+ * 서버가 판정한 수집 상태다. 화면의 `수집 늦음` 표지는 문턱 숫자를 갖지 않고 이 값만 그린다(ADR 0121 결정 5).
  * - `fresh`: 마지막 발행 회차가 끝난 지 30분 안이거나, 업무 시간(07~21시 KST) 밖이라 늦음을 판정하지 않는다.
  * - `collecting`: 도는 회차가 있고 시작 90분 안이다.
  * - `late`: 업무 시간 안에서 요일과 상관없이 마지막 발행 회차 끝 + 30분이 지났고, 도는 회차가 없거나 도는 회차가 90분을 넘었다.

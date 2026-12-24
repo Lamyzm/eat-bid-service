@@ -157,15 +157,19 @@ export function dialHours(openingDay: OpeningDay, now: number): readonly DialHou
 
 /** 기본 칸 가운데의 큰 글과 그 아래 한 줄이다. */
 export interface ClockFace {
-  /** 수집이 늦어 아직 읽지 못한 건수면 null이다. */
+  /** 아직 읽지 못한 건수면 null이다. */
   readonly main: string | null;
   readonly sub: string;
 }
 
-/** `late`는 수집이 늦은 갈래다. */
-export function clockFace(view: ClockView, now: number, late: readonly IntakeLane[]): ClockFace {
+/** `unreadLanes`는 소식을 읽지 못한 갈래다. */
+export function clockFace(
+  view: ClockView,
+  now: number,
+  unreadLanes: readonly IntakeLane[]
+): ClockFace {
   const resultedText = (count: number) =>
-    isUnread(count, 'results', late) ? null : formatCount(count);
+    isUnread(count, 'results', unreadLanes) ? null : formatCount(count);
   if (view.kind === 'no-business') return { main: formatCount(0), sub: '넣은 공고' };
   if (view.kind === 'no-notices')
     return { main: view.hasEntered ? resultedText(0) : formatCount(0), sub: '넣은 공고' };

@@ -14,7 +14,7 @@ import {
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
-import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
+import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
 import { useNewResults } from '../hooks/use-seen-results';
 import {
   isMonthUnread,
@@ -30,7 +30,7 @@ import { GhostWaffle, Waffle } from './waffle';
 
 export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
   const fresh = useNewResults(home);
-  const late = useLateLanes();
+  const unreadLanes = useUnreadLanes();
   const view = resultsView(home);
   switch (view.kind) {
     case 'no-business':
@@ -38,7 +38,9 @@ export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
     case 'no-entries':
       return <EmptyResults>넣은 공고가 개찰되면 나와요</EmptyResults>;
     case 'month':
-      return <MonthFace figures={view.figures} unread={isMonthUnread(home, late)} news={fresh} />;
+      return (
+        <MonthFace figures={view.figures} unread={isMonthUnread(home, unreadLanes)} news={fresh} />
+      );
   }
 }
 
@@ -59,7 +61,7 @@ function MonthFace({
   news
 }: {
   readonly figures: ResultFigures;
-  /** 수집이 늦어 이번 달 결과를 하나도 읽지 못했는가다. */
+  /** 이번 달 결과를 하나도 읽지 못했는가다. */
   readonly unread: boolean;
   readonly news: NewCount | null;
 }) {

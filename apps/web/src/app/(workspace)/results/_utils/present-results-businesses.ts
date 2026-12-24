@@ -30,13 +30,8 @@ export function presentResultsBusinesses(
  * 10곳이 모두 `농업회사법인 주식회사 …`로 잘리면 어느 사업장인지 가릴 수 없다(#925 리뷰). 전체 이름은 칸의 `title`과 낭독에 둔다.
  */
 export function shortFirmName(name: string): string {
-  const short = name.replace(/^(?:\s*(?:농업회사법인|영농조합법인|주식회사|유한회사|\(주\)|㈜))+\s*/u, '').trim();
+  const short = name
+    .replace(/^(?:\s*(?:농업회사법인|영농조합법인|주식회사|유한회사|\(주\)|㈜))+\s*/u, '')
+    .trim();
   return short === '' ? name : short;
-}
-
-export function businessNameOf(
-  businesses: readonly ResultsBusiness[]
-): (businessId: string) => string {
-  const names = new Map(businesses.map((business) => [business.id, business.name]));
-  return (businessId) => names.get(businessId) ?? '사업장';
 }

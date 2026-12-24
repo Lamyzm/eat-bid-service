@@ -58,7 +58,7 @@ const ORDER: readonly MyAuctionLedgerResult[] = [
   'unknown'
 ];
 
-function auctionResult(auction: SourceAuction): MyAuctionLedgerResult {
+export function auctionResult(auction: SourceAuction): MyAuctionLedgerResult {
   const results = auction.bids.map((bid) => resultOf(auction, bid));
   return ORDER.find((result) => results.includes(result)) ?? 'unknown';
 }

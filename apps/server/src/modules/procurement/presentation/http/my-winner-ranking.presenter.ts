@@ -15,8 +15,15 @@ function rankWire(rank: LabeledWinnerRank): WinnerRankWire {
   };
 }
 
-/** `collected`가 참이면 회차 요약 숫자가 담은 결과 수집의 범위를 근거에 싣는다(`include=collected`, ADR 0140). */
-export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord, wire: { readonly collected?: boolean } = {}): MyWinnerRankingV1Response {
+/**
+ * 묻지 않은 응답에는 key를 싣지 않는다.
+ * @param collected 회차 요약 숫자가 담은 결과 수집의 범위를 근거에 싣는다(`include=collected`, ADR 0140).
+ * @param withTitle 고른 업체의 공고마다 제목을 싣는다(`include=title`).
+ */
+export function toMyWinnerRankingResponse(
+  record: MyWinnerRankingRecord,
+  { collected = false, withTitle = false }: { readonly collected?: boolean; readonly withTitle?: boolean } = {},
+): MyWinnerRankingV1Response {
   const { cumulative, winner } = record;
   return {
     fromMonth: record.span.fromMonth,
@@ -57,6 +64,7 @@ export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord, wire: {
           openedAt: instantText(auction.openedAt),
           organization: { organizationId: bigintText(auction.organizationId), label: auction.organizationLabel },
           itemLabel: auction.itemLabel,
+          ...(withTitle ? { title: auction.title } : {}),
           bidderCount: auction.bidderCount,
           floor: valueWire(auction.floor),
           winning: valueWire(auction.winning),
@@ -68,7 +76,7 @@ export function toMyWinnerRankingResponse(record: MyWinnerRankingRecord, wire: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,
       roundSummaryBuildId: bigintText(record.roundSummary?.buildId ?? null),
-      ...collectedIfAsked(wire.collected, record.roundSummary),
+      ...collectedIfAsked(collected, record.roundSummary),
     },
   };
 }
