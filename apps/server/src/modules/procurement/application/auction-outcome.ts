@@ -133,12 +133,14 @@ export class GetMyAuctionOutcome {
      * 쓴다(ADR 0068).
      */
     readonly withBeforeOpening?: boolean;
+    /** 이 사업장들만 읽는다. 없으면 계정의 활성 등록 전부다. 한 사업장만 보이는 패널이 다른 사업장의 값까지 고르지 않게 한다(#1389). */
+    readonly businessIds?: readonly bigint[];
   }): Effect.Effect<
     MyAuctionOutcomeRecord,
     AuctionNotFound | ProcurementDependencyUnavailable
   > {
     return Effect.tryPromise({
-      try: () => this.read(input.workspaceId, input.auctionAttemptId, input.withBeforePass === true, input.withBeforeOpening === true),
+      try: () => this.read(input.workspaceId, input.auctionAttemptId, input.withBeforePass === true, input.withBeforeOpening === true, input.businessIds ?? null),
       catch: (cause) => cause instanceof AuctionNotFound ? cause : new ProcurementDependencyUnavailable(cause),
     });
   }
@@ -148,6 +150,7 @@ export class GetMyAuctionOutcome {
     auctionAttemptId: bigint,
     withBeforePass: boolean,
     withBeforeOpening: boolean,
+    businessIds: readonly bigint[] | null,
   ): Promise<MyAuctionOutcomeRecord> {
     // 요청당 한 번 읽는다. 개찰·명단 공개 경계와 이용권 달이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
@@ -156,8 +159,8 @@ export class GetMyAuctionOutcome {
     const { openedAt } = auction;
     if (openedAt === null || Temporal.Instant.compare(asOf, openedAt) < 0) {
       if (!withBeforeOpening) return { state: "not-opened", asOf };
-      // 소유 판정은 결과 경로와 같다 — 사업장은 계정의 활성 등록 전부다.
-      const selected = await this.snapshot.run((handle) => selectMyLedgerBusinesses(this.businesses, handle, workspaceId, null));
+      // 소유 판정은 결과 경로와 같다.
+      const selected = await this.snapshot.run((handle) => selectMyLedgerBusinesses(this.businesses, handle, workspaceId, businessIds));
       return {
         state: "not-opened",
         asOf,
@@ -169,7 +172,7 @@ export class GetMyAuctionOutcome {
     const published = rosterPublished(openedAt, asOf);
     const organizationId = auction.organization?.organizationId ?? null;
     const read = await this.snapshot.run((handle) => this.readRound(handle, {
-      workspaceId, auctionAttemptId, openedAt, organizationId: published ? organizationId : null,
+      workspaceId, businessIds, auctionAttemptId, openedAt, organizationId: published ? organizationId : null,
     }));
     const pending = {
       state: "roster-pending", asOf, openedAt, rosterExpectedAt,
@@ -199,13 +202,14 @@ export class GetMyAuctionOutcome {
 
   private async readRound(handle: TransactionHandle, input: {
     readonly workspaceId: bigint;
+    readonly businessIds: readonly bigint[] | null;
     readonly auctionAttemptId: bigint;
     readonly openedAt: Temporal.Instant;
     /** null이면 회차 사실을 읽지 않는다(명단 공개 전이거나 기관을 모름). */
     readonly organizationId: bigint | null;
   }): Promise<RoundRead> {
-    // 소유 판정을 사실 조회보다 먼저 한다. 사업장은 계정의 활성 등록 전부다.
-    const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, null);
+    // 소유 판정을 사실 조회보다 먼저 한다.
+    const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, input.businessIds);
     const parties = partiesOf(selected);
     const empty = { selected, roundSummaryBuildId: null, facts: [], parties: new Set(parties), observed: new Set<bigint>(), passPeriods: [] };
     if (input.organizationId === null) return empty;
