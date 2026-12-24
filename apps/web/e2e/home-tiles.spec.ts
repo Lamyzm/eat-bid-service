@@ -546,6 +546,40 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(toggle(page, 'missed')).toHaveAttribute('aria-expanded', 'true');
   });
 
+  test('마우스를 둔 자리로 칸이 돌아오는 동안에는 떠오름 그림자가 먼저 뜨지 않는다', async ({
+    page
+  }) => {
+    await openHome(page);
+    const place = page.locator('[data-slot="board-cell"]:has(> [data-tile="national"])');
+    const { x, y, width, height } = (await place.boundingBox())!;
+    await toggle(page, 'rank').click();
+    await settled(page);
+    await page.mouse.move(x + width / 2, y + height / 2);
+    const frames = await place.evaluateHandle((node) => {
+      const seen: { readonly away: number; readonly shadow: number }[] = [];
+      const look = () => {
+        // 펼쳐 둔 동안에는 자리가 네모를 갖지 않아 잴 것이 없다.
+        if (!document.querySelector('[data-expanded]')) {
+          const [here, tile] = [node, node.firstElementChild!].map((it) =>
+            it.getBoundingClientRect()
+          );
+          seen.push({
+            away: Math.hypot(tile!.x - here!.x, tile!.y - here!.y),
+            shadow: Number(getComputedStyle(node, '::before').opacity)
+          });
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+      return seen;
+    });
+    await page.keyboard.press('Escape');
+    await expect.poll(() => frames.evaluate((seen) => seen.at(-1)?.shadow)).toBe(1);
+    const coming = (await frames.jsonValue()).filter(({ away }) => away > 10);
+    expect(coming.length).toBeGreaterThan(0);
+    expect(coming.filter(({ shadow }) => shadow > 0)).toEqual([]);
+  });
+
   test('놓쳤지만 칸의 값 자에 적힌 값은 두 번 눌러 고르고 복사할 수 있다', async ({ page }) => {
     await openHome(page, { search: '?open=missed' });
     const values = sheet(page)

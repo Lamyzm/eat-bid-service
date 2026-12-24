@@ -23,6 +23,11 @@ const DIGITS = 'number-flow-react';
 const SECOND = 1_000;
 const BIG_DIGITS = `[data-slot="tile-number"] ${DIGITS}`;
 const LINES = '[data-tile="rank"] [data-slot="rank-lines"]';
+/** 결과 화면의 숫자도 같은 방식으로 구르므로 홈의 판 안에서만 본다. */
+const HOME_ROLL = {
+  ...FIRST_ROLL,
+  selector: `[data-slot="expand-board"]:has([data-tile="rank"]) ${FIRST_ROLL.selector}`
+};
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -230,7 +235,7 @@ test('뒤로 가기로 돌아온 홈과 칸을 닫은 홈에서는 큰 숫자가
   const inApp = await looksDuring(
     page,
     {
-      숫자: FIRST_ROLL,
+      숫자: HOME_ROLL,
       막대: { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
     },
     async () => {
@@ -240,6 +245,21 @@ test('뒤로 가기로 돌아온 홈과 칸을 닫은 홈에서는 큰 숫자가
   );
   expect(inApp.숫자).toBe(0);
   expect(inApp.막대).toBeLessThanOrEqual(2);
+});
+
+test('들어오자마자 떠났다가 뒤로 가기로 돌아온 홈에서도 큰 숫자가 다시 구르지 않는다', async ({
+  page
+}) => {
+  await openHome(page, { account: ACCOUNT });
+  // 첫 굴림을 마치기 전에 떠나면 숫자 띠가 남은 채 숨는다.
+  await page.getByRole('link', { name: '결과', exact: true }).first().click();
+  await page.waitForURL(/\/results/);
+  const seen = await looksDuring(page, { 숫자: HOME_ROLL }, async () => {
+    await page.goBack();
+    await homeReady(page);
+  });
+  // 숨어 있을 때의 모습 하나와 다 선 모습 하나뿐이다.
+  expect(seen.숫자).toBeLessThanOrEqual(2);
 });
 
 test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와 막대가 다시 움직이지 않고, 펼친 칸은 움직인다', async ({

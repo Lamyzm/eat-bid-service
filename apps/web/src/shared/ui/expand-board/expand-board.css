@@ -488,6 +488,11 @@
   [data-slot='expand-board'][data-moved] [data-slot='tile-toggle'][aria-expanded='false'] {
     animation: tile-ring-wait 320ms step-end;
   }
+  /* 떠오름 그림자는 자리가 그린다. 판을 닫자마자 뜨면 칸이 아직 오지 않은 자리에 빈 네모로 보인다. */
+  [data-slot='expand-board'][data-moved]:not(:has([data-expanded]))
+    [data-slot='board-cell']::before {
+    animation: tile-appear var(--motion-duration-enter) 320ms var(--motion-easing-enter) backwards;
+  }
   @variant lg {
     [data-slot='expand-board'][data-moved]
       [data-slot='tile-face']
