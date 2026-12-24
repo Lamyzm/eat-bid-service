@@ -87,7 +87,7 @@ export class GetMyNoticeValues {
       businessIds: input.businessIds,
       includeValueModels: input.includeValueModels,
       shownNational: true,
-      opensAuctions: false,
+      purpose: "list",
     });
     // 응답에 실은 금액은 모두 장부에 남긴다(ADR 0068). 장부는 던지지 않는다.
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });

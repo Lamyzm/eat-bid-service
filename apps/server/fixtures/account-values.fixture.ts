@@ -33,9 +33,10 @@ export class MemoryValueSplitStore implements ValueSplitStore {
 
   read(_transaction: TransactionHandle, query: ValueSplitQuery): Promise<ValueSplitState> {
     this.calls.read += 1;
+    const asked = this.assignments.filter((assignment) => query.auctionAttemptIds.includes(assignment.auctionAttemptId));
     return Promise.resolve({
-      assignments: this.assignments.filter((assignment) => query.auctionAttemptIds.includes(assignment.auctionAttemptId)
-        && assignment.workspaceId === query.workspaceId),
+      assignments: asked.filter((assignment) => assignment.workspaceId === query.workspaceId),
+      elsewhere: asked.filter((assignment) => assignment.workspaceId !== query.workspaceId && query.businessNumbers.includes(assignment.businessNumber)),
       shownAuctionIds: new Set(query.auctionAttemptIds.filter((id) => this.shown.has(id))),
     });
   }

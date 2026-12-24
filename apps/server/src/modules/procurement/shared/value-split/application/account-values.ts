@@ -6,44 +6,40 @@
  */
 import type { Money } from "@eatbid/domain";
 
-import type { BusinessValueRecord } from "../../../application/decide-business-value";
+import { METHOD_MODEL, type AccountValueRecord, type BusinessValueRecord } from "../../../application/decide-business-value";
 import type { SelectableValueModel } from "../../../domain/value-model-selection";
 
-type ValueRecord = Extract<BusinessValueRecord, { readonly kind: "value" }>;
-type Position = ValueRecord["position"];
-export type ModelPositions = Readonly<Record<SelectableValueModel, Position | null>>;
-
-const METHOD_MODEL: Readonly<Record<ValueRecord["method"], SelectableValueModel | null>> = {
-  learned: "k2",
-  "segment-pick": "v6",
-  "market-pick": "b0",
-  "national-rule": null,
-};
+type Position = Extract<AccountValueRecord, { readonly kind: "value" }>["position"];
 
 export class AccountValues {
   constructor(
-    private readonly values: ReadonlyMap<bigint, ReadonlyMap<bigint, BusinessValueRecord>>,
+    private readonly values: ReadonlyMap<bigint, ReadonlyMap<bigint, AccountValueRecord>>,
     private readonly splitAuctionIds: ReadonlySet<bigint> = new Set(),
   ) {}
 
   /** 이 사업장이 이 공고에서 볼 값이다. 묻지 않은 공고나 사업장이면 던진다 — 조용히 비우면 값이 사라진 것을 아무도 모른다. */
-  of(auctionAttemptId: bigint, registeredBusinessId: bigint): BusinessValueRecord {
+  of(auctionAttemptId: bigint, registeredBusinessId: bigint): AccountValueRecord {
     const value = this.values.get(auctionAttemptId)?.get(registeredBusinessId);
     if (value === undefined) throw new Error("이 응답에서 정하지 않은 공고나 사업장의 값을 물었다");
     return value;
   }
 
+  /** 공고를 연 사업장의 값이다. 열었으면 값이 정해져 있으므로 `not-opened`가 나오면 부르는 쪽의 결함이다. */
+  opened(auctionAttemptId: bigint, registeredBusinessId: bigint): BusinessValueRecord {
+    const value = this.of(auctionAttemptId, registeredBusinessId);
+    if (value.kind === "not-opened") throw new Error("공고를 연 요청에서 열지 않은 값을 받았다");
+    return value;
+  }
+
   /**
-   * 모델별 값이다. 배정한 값을 낸 모델의 줄은 배정 값과 같고, 다른 모델의 값은 그 모델이 낸 그대로다. 값을 내지 못한 모델의 줄은 비워 둔다. 다른 모델의 줄은 참고로 보이는 숫자라 옮기면
+   * 값 모델 목록에서 배정한 값으로 바꿔 보일 줄이다: 그 값을 낸 모델 하나다. 나누지 않은 공고이거나 전국 규칙의 값이면 null이다. 다른 모델의 줄까지 옮기면
    * 모델이 내지 않은 값을 그 모델 이름으로 보이게 된다.
    */
-  modelsOf(auctionAttemptId: bigint, raw: ReadonlyMap<bigint, ModelPositions>): ReadonlyMap<bigint, ModelPositions> {
-    if (!this.splitAuctionIds.has(auctionAttemptId)) return raw;
-    return new Map([...raw].map(([id, positions]) => {
-      const value = this.of(auctionAttemptId, id);
-      const modelId = value.kind === "value" ? METHOD_MODEL[value.method] : null;
-      return [id, value.kind === "value" && modelId !== null && positions[modelId] !== null ? { ...positions, [modelId]: value.position } : positions];
-    }));
+  assignedModelOf(auctionAttemptId: bigint, registeredBusinessId: bigint): { readonly modelId: SelectableValueModel; readonly position: Position } | null {
+    if (!this.splitAuctionIds.has(auctionAttemptId)) return null;
+    const value = this.of(auctionAttemptId, registeredBusinessId);
+    const modelId = value.kind === "value" ? METHOD_MODEL[value.method] : null;
+    return value.kind === "value" && modelId !== null ? { modelId, position: value.position } : null;
   }
 }
 

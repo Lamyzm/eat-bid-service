@@ -34,5 +34,6 @@ CREATE TABLE "app"."value_split_assignment" (
 	CONSTRAINT "value_split_assignment_multiple_positive" CHECK ("multiple_ten_thousandths" > 0)
 );
 --> statement-breakpoint
+CREATE INDEX "value_split_assignment_auction_idx" ON "app"."value_split_assignment" ("auction_attempt_id");--> statement-breakpoint
 ALTER TABLE "app"."value_split_assignment" ADD CONSTRAINT "value_split_assignment_workspace_fkey" FOREIGN KEY ("workspace_id") REFERENCES "app"."workspace"("workspace_id");--> statement-breakpoint
 ALTER TABLE "app"."value_split_assignment" ADD CONSTRAINT "value_split_assignment_business_fkey" FOREIGN KEY ("registered_business_id") REFERENCES "app"."registered_business"("registered_business_id");

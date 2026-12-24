@@ -13,11 +13,11 @@ import { beforePassWire, valueWire } from "./auction-ledger.presenter";
 import { businessCellWire } from "./bid-board-cell.presenter";
 import { beforeOpeningWire } from "../../auction-detail/presentation/http/before-opening.presenter";
 
-export function toMyAuctionBidValuesResponse(record: MyAuctionBidValuesRecord): MyAuctionBidValuesV1Response {
+export function toMyAuctionBidValuesResponse(record: MyAuctionBidValuesRecord, showsNotOpened: boolean): MyAuctionBidValuesV1Response {
   if (record.state === "not-open") return { state: "not-open" };
   return {
     state: "open",
-    cells: record.cells.map(businessCellWire),
+    cells: record.cells.map((entry) => businessCellWire(entry, showsNotOpened)),
     computedAt: instantText(record.computedAt),
     asOf: instantText(record.asOf),
     // `include=value-models`일 때만 key를 싣는다(ADR 0124).

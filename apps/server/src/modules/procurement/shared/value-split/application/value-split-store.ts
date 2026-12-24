@@ -49,14 +49,18 @@ export interface StoredValueSplitAssignment extends ValueSplitAssignment {
 }
 
 export interface ValueSplitState {
-  /** 이 계정의 배정 전부(빠진 사업장 포함)다. 번호 순이다. 다른 계정의 배정은 읽지 않는다. */
+  /** 이 계정의 배정 전부(빠진 사업장 포함)다. 번호 순이다. */
   readonly assignments: readonly StoredValueSplitAssignment[];
+  /** `businessNumbers`의 사업장이 다른 계정에서 받은 자기 배정이다. 번호 순이다. 그 계정에 있는 다른 업체의 배정은 담지 않는다. */
+  readonly elsewhere: readonly StoredValueSplitAssignment[];
   /** 이 계정이 업체 값을 이미 본 공고다. 배정이 없는데 여기 있으면 나누기를 켜기 전에 본 공고다. */
   readonly shownAuctionIds: ReadonlySet<bigint>;
 }
 
 export interface ValueSplitQuery {
   readonly workspaceId: bigint;
+  /** 이번에 값을 정할 사업장의 사업자번호다. 같은 번호가 다른 계정에서 받은 배정을 이어받는 데만 쓴다. */
+  readonly businessNumbers: readonly string[];
   readonly auctionAttemptIds: readonly bigint[];
 }
 
@@ -71,8 +75,8 @@ export interface RecentBidderQuery {
 export interface ValueSplitStore {
   /** 배정과 "이미 본 공고"를 한 문장 시점에서 읽는다. 따로 읽으면 다른 요청이 그 사이에 배정하고 보인 공고를 옛 공고로 잘못 본다. */
   read(transaction: TransactionHandle, query: ValueSplitQuery): Promise<ValueSplitState>;
-  /** 이 계정의 배정을 transaction이 끝날 때까지 줄 세운다. */
-  lock(transaction: TransactionHandle, workspaceId: bigint): Promise<void>;
+  /** 이 계정과, 이 사업자번호들의 배정을 transaction이 끝날 때까지 줄 세운다. 얻는 순서가 늘 같아 서로 기다리다 멈추지 않는다. */
+  lock(transaction: TransactionHandle, query: Pick<ValueSplitQuery, "workspaceId" | "businessNumbers">): Promise<void>;
   /**
    * 공고마다, 창 안에서 그 공고와 참가제한지역이 겹치고 품목도 겹치는 공고에 넣은 업체다. 어느 한쪽의 품목을 모르면 지역만 본다. 참가제한지역을 모르는
    * 공고는 map에 없다.

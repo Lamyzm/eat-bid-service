@@ -176,7 +176,7 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
       unreadFirms: [102n],
     }), [1n]);
     expect(shape(record)[0]).toMatchObject({ cells: [[101n, "learned"], [102n, "not-computed"]], summary: "business" });
-    const wire = toMyNoticeValuesResponse(record).rows[0]!;
+    const wire = toMyNoticeValuesResponse(record, false).rows[0]!;
     expect(wire.businesses.map((entry) => entry.cell.state)).toEqual(["value", "not-computed"]);
   });
 
@@ -232,7 +232,7 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
     ]);
     expect(leaks.length).toBeGreaterThan(0);
     const hidden = await run(subject({ ...input, access: noSeatGate() }), [1n]);
-    const text = JSON.stringify(toMyNoticeValuesResponse(hidden));
+    const text = JSON.stringify(toMyNoticeValuesResponse(hidden, false));
     for (const leak of leaks) expect(text.includes(leak)).toBe(false);
   });
 

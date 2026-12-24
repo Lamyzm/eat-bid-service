@@ -13,8 +13,8 @@ import type { RegisteredBusinessRecord } from "../../../account/application/acco
 import type { RegisteredBusinessReader } from "../../../account/application/registered-business-reader";
 import { GetMyAuctionBidValues } from "../../application/auction-bid-values";
 import { EMPTY_ITEM_HISTORY } from "../../application/bid-board-item-history-reader";
-import { NO_BID_DISPLAY_LEDGER } from "../../application/bid-display-ledger";
-import type { BusinessValueRecord } from "../../application/decide-business-value";
+import { NO_BID_DISPLAY_LEDGER, type BidDisplayLedger } from "../../application/bid-display-ledger";
+import type { AccountValueRecord } from "../../application/decide-business-value";
 import { DecideLearnedPick } from "../../application/decide-learned-pick";
 import { DecideMarketPick } from "../../application/decide-market-pick";
 import { GetBusinessBidValue } from "../../application/get-business-bid-value";
@@ -34,9 +34,9 @@ const areas = ids.map((registeredBusinessId) => ({ registeredBusinessId, source:
 const newStore = () => new MemoryValueSplitStore(new Map(businesses.map((business) => [business.registeredBusinessId, business.businessNumber])));
 
 type Shown = ReadonlyMap<bigint, string>;
-const amountOf = (value: BusinessValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
+const amountOf = (value: AccountValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
 
-function surfaces(accountValues: DecideAccountValues): Readonly<Record<string, () => Promise<Shown>>> {
+function surfaces(accountValues: DecideAccountValues, ledger: BidDisplayLedger = NO_BID_DISPLAY_LEDGER): Readonly<Record<string, () => Promise<Shown>>> {
   const clock = fixedClock(Temporal.Instant.from("2026-10-12T14:50:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const registrations: RegisteredBusinessReader = {
@@ -62,9 +62,9 @@ function surfaces(accountValues: DecideAccountValues): Readonly<Record<string, (
   const access = amountAccessGate();
   const items = { read: async () => EMPTY_ITEM_HISTORY };
   const runner = new EffectRunner();
-  const extension = new GetBusinessBidValue(snapshot, registrations, reader, learned, clock, NO_BID_DISPLAY_LEDGER, access, accountValues);
-  const notices = new GetMyNoticeValues(reader, learned, access, items, NO_BID_DISPLAY_LEDGER, clock, accountValues);
-  const detail = new GetMyAuctionBidValues(reader, learned, access, { read: async () => areas }, items, NO_BID_DISPLAY_LEDGER, clock, accountValues);
+  const extension = new GetBusinessBidValue(snapshot, registrations, reader, learned, clock, ledger, access, accountValues);
+  const notices = new GetMyNoticeValues(reader, learned, access, items, ledger, clock, accountValues);
+  const detail = new GetMyAuctionBidValues(reader, learned, access, { read: async () => areas }, items, ledger, clock, accountValues);
   const list = (cells: boolean) => async () => {
     const subject = board({ auctions: [notice], businesses, learnedValues, businessAreas: areas, accountValues });
     const record = await runWith(subject, cells ? { businessCells: true } : { businessValues: true });
@@ -111,11 +111,16 @@ describe("사업장끼리 나눈 값은 사이트와 확장에서 같다", () =>
     for (const [name, show] of Object.entries(together)) expect([name, sorted(await show())]).toEqual([name, expected]);
   });
 
-  test("공고를 열지 않은 네 자리는 몇 번을 보아도 배정하지 않는다", async () => {
+  test("공고를 열지 않은 네 자리는 값 대신 열지 않음을 내고 배정하지 않으며, 그 뒤에 연 사업장은 서로 다른 값을 받는다", async () => {
     const store = newStore();
-    const { 확장: _extension, ...lists } = surfaces(splitAccountValues(store));
-    for (const show of Object.values(lists)) await show();
+    // 화면 장부에 업체 값이 남은 공고는 나누기를 켜기 전에 본 공고로 읽힌다. 목록이 남긴 줄이 그 판정을 흐리지 않아야 한다.
+    const ledger: BidDisplayLedger = {
+      record: async ({ entries }) => { for (const entry of entries) if (entry.supplierPartyId !== null) store.shown.add(entry.auctionAttemptId); },
+    };
+    const { 확장: extension, ...lists } = surfaces(splitAccountValues(store), ledger);
+    for (const show of Object.values(lists)) expect(new Set((await show()).values())).toEqual(new Set(["not-opened"]));
     expect(store.assignments).toEqual([]);
+    expect(new Set((await extension!()).values()).size).toBe(businesses.length);
   });
 
   test("스위치가 꺼졌으면 다섯 자리가 모두 사업장의 원래 값을 내고 배정 저장소를 부르지 않는다", async () => {

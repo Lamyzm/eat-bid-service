@@ -178,7 +178,7 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     const rows = await read();
     expect(rows.map((row) => row.eatbid.kind === "value" ? String(row.eatbid.position.baseRelativeRate) : row.eatbid.kind))
       .toEqual(["88.1000", "88.0500", "88.5500"]);
-    expect(computeCalls[0]).toMatchObject({ opensAuctions: false, businessIds: [1n, 2n, 3n] });
+    expect(computeCalls[0]).toMatchObject({ purpose: "closed", businessIds: [1n, 2n, 3n] });
   });
 
   test("마감 뒤 재료를 읽지 못한 사업장은 전국 줄이 있어도 전국 값으로 메우지 않는다(#1308)", async () => {

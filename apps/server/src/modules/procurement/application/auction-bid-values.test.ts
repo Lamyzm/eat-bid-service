@@ -159,7 +159,7 @@ describe("공고 상세 사업장별 값 칸(getMyAuctionBidValues, #931)", () =
       entry.cell.kind === "value" ? [entry.cell.value.position.amount.amount, entry.cell.value.position.baseRelativeRate] : []);
     expect(leaks.length).toBeGreaterThan(0);
     const hidden = await run(subject({ ...input, access: amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) }) }));
-    const text = JSON.stringify(toMyAuctionBidValuesResponse(hidden));
+    const text = JSON.stringify(toMyAuctionBidValuesResponse(hidden, false));
     for (const leak of leaks) expect(text.includes(leak)).toBe(false);
   });
 

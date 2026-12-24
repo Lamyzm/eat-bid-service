@@ -920,7 +920,7 @@ export const planScenarios: readonly PlanScenario[] = [
     // 배정 읽기와, 처음 배정할 때 번호 순서를 정하는 지난 1년 투찰 조회다(#1347).
     run: async ({ database, samples }) => {
       const auctionAttemptIds = [samples.auctionAttemptId];
-      await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, auctionAttemptIds }));
+      await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, businessNumbers: ["0000000000"], auctionAttemptIds }));
       await database.execute(recentBiddersQuery({ auctionAttemptIds, supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) }));
     },
   },

@@ -12,7 +12,8 @@ import { marketPickWindowOf } from "../modules/procurement/application/decide-ma
 import type { LearnedPickDecision, WorkspaceLearnedPick } from "../modules/procurement/application/decide-learned-pick";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { MarketRound } from "../modules/procurement/domain/market-position-pick";
-import { DecideAccountValues, type DecideAccountValuesInput } from "../modules/procurement/shared/value-split/application/decide-account-values";
+import type { DecideAccountValuesInput } from "../modules/procurement/shared/value-split/application/account-value-request";
+import { DecideAccountValues } from "../modules/procurement/shared/value-split/application/decide-account-values";
 import type { ValueSplitAssignment } from "../modules/procurement/shared/value-split/application/value-split-store";
 import { DrizzleValueSplitStore } from "../modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
 import { createUnitOfWork, type TransactionDriver } from "../platform/database/unit-of-work";
@@ -63,7 +64,7 @@ function inputOf(shopNumbers: readonly number[], auctions: readonly bigint[], ce
     rounds: new Map(businesses.map((business) => [business.supplierPartyId, market])),
   };
   return {
-    workspaceId: 1n, asOf: NOW, valued, openedBusinessIds: businesses.map((business) => business.registeredBusinessId),
+    workspaceId: 1n, asOf: NOW, valued, purpose: { kind: "open", businessIds: businesses.map((business) => business.registeredBusinessId) },
     rows: auctions.map((auctionAttemptId) => ({
       auction: { auctionAttemptId, baseAmount: krw(canonicalDecimal(baseAmount, 2)), floorRate: NINETY },
       access: { kind: "granted" }, rule: null,
@@ -88,12 +89,12 @@ async function amountsOf(api: TestSql, input: DecideAccountValuesInput): Promise
 function secondAccountInput(auctions: readonly bigint[], cell: number): DecideAccountValuesInput {
   const input = inputOf([1], auctions, cell);
   return {
-    ...input, workspaceId: 2n, openedBusinessIds: [91n],
+    ...input, workspaceId: 2n, purpose: { kind: "open", businessIds: [91n] },
     valued: { ...input.valued, businesses: input.valued.businesses.map((business) => ({ ...business, registeredBusinessId: 91n })) },
   };
 }
 
-const query = { workspaceId: 1n, auctionAttemptIds: [1n, 2n, 3n] };
+const query = { workspaceId: 1n, businessNumbers: ["9000000001"], auctionAttemptIds: [1n, 2n, 3n] };
 
 describe("값 나누기 배정 PostgreSQL 경계", () => {
   test("동시에 처음 연 요청 여덟이 같은 값을 받고 사업장마다 한 줄만 남으며 모델 값이 바뀌어도 그대로다", async () => {
@@ -110,12 +111,26 @@ describe("값 나누기 배정 PostgreSQL 경계", () => {
 
   test("사업장마다 따로, 동시에 공고를 열어도 금액이 겹치지 않고 번호가 빠짐없이 이어진다", async () => {
     await withDatabase(async ({ api, owner }) => {
-      await Promise.all(TEN.map((n) => splitOn(api).decide({ ...inputOf(TEN, [1n, 2n]), openedBusinessIds: [BigInt(20 + n)] })));
+      await Promise.all(TEN.map((n) => splitOn(api).decide({ ...inputOf(TEN, [1n, 2n]), purpose: { kind: "open", businessIds: [BigInt(20 + n)] } })));
       expect(await owner.unsafe(`
         select auction_attempt_id::int as auction, count(distinct amount)::int as amounts, array_agg(assignment_sequence order by assignment_sequence) as sequence
           from app.value_split_assignment group by auction_attempt_id order by auction_attempt_id`)).toEqual<object[]>([
         { auction: 1, amounts: 10, sequence: TEN }, { auction: 2, amounts: 10, sequence: TEN },
       ]);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
+  test("같은 사업자번호의 두 계정이 동시에 처음 열어도 서로 기다리다 멈추지 않고 같은 배수를 받는다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      const auctions = [1n, 2n, 3n];
+      await Promise.all(auctions.flatMap((id) => [
+        splitOn(api).decide(inputOf([1], [id])), splitOn(api).decide(secondAccountInput([id], 9931)),
+      ]));
+      expect(await owner.unsafe(`
+        select auction_attempt_id::int as auction, count(*)::int as lines, count(distinct multiple_ten_thousandths)::int as multiples
+          from app.value_split_assignment group by auction_attempt_id order by auction_attempt_id`))
+        .toEqual<object[]>(auctions.map((id) => ({ auction: Number(id), lines: 2, multiples: 1 })));
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);
@@ -164,11 +179,15 @@ describe("값 나누기 배정 PostgreSQL 경계", () => {
     await expectOwnedContainersCleanedUp();
   }, 300_000);
 
-  test("다른 계정이 같은 공고를 먼저 열었어도 읽지 않고, 켜기 전에 업체 값을 본 공고만 이미 본 공고로 읽는다", async () => {
+  test("다른 계정의 배정은 같은 사업자번호가 받은 것만 읽고, 켜기 전에 업체 값을 본 공고만 이미 본 공고로 읽는다", async () => {
     await withDatabase(async ({ api, owner }) => {
       await amountsOf(api, secondAccountInput([1n], 9931));
       const read = () => transactionsOf(api).run((transaction) => new DrizzleValueSplitStore().read(transaction, query));
-      expect((await read()).assignments).toEqual([]);
+      const first = await read();
+      expect(first.assignments).toEqual([]);
+      expect(first.elsewhere).toMatchObject([{ workspaceId: 2n, registeredBusinessId: 91n, businessNumber: "9000000001", cell: 9931 }]);
+      const others = await transactionsOf(api).run((transaction) => new DrizzleValueSplitStore().read(transaction, { ...query, businessNumbers: ["9000000002"] }));
+      expect(others.elsewhere).toEqual([]);
       await amountsOf(api, inputOf(TEN, [1n]));
       expect((await read()).assignments.every((assignment) => assignment.workspaceId === 1n)).toBe(true);
 

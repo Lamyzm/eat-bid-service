@@ -7,7 +7,7 @@
  */
 import { isFirstItem, type BidBoardItemHistory } from "./bid-board-item-history-reader";
 import type { BusinessAreaRecord } from "./business-area-reader";
-import type { BusinessValueRecord } from "./decide-business-value";
+import type { AccountValueRecord, BusinessValueRecord } from "./decide-business-value";
 import type { LearnedPickDecision, WorkspaceBusinessRecord } from "./decide-learned-pick";
 import type { OpenAuctionRecord } from "./open-auction-reader";
 
@@ -22,6 +22,8 @@ export type BidBoardCellRecord =
   | { readonly kind: "no-pass" }
   | Extract<BusinessValueRecord, { readonly kind: "not-computed" }>
   | { readonly kind: "not-offered" }
+  /** 공고를 열어야 정해지는 값이다(ADR 0142). */
+  | { readonly kind: "not-opened" }
   | { readonly kind: "not-receiving"; readonly reason: "area-unset" }
   | { readonly kind: "out-of-area" };
 
@@ -46,7 +48,7 @@ export interface BidBoardCellInput {
   readonly area: Pick<BusinessAreaRecord, "areas"> | undefined;
   readonly learned: LearnedPickDecision;
   /** 이 사업장이 이 공고에서 받을 값이다. 고객 화면은 `AccountValues`에서, 운영자 둘러보기는 `businessValueFor`에서 온다. */
-  readonly value: BusinessValueRecord;
+  readonly value: AccountValueRecord;
 }
 
 /**

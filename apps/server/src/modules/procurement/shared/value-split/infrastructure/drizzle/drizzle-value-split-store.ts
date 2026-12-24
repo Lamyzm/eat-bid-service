@@ -5,7 +5,7 @@ import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { latestRevisionOrder } from "../../../../../../platform/database/latest-revision-order";
-import { bigintArrayLiteral } from "../../../../../../platform/database/sql-values";
+import { bigintArrayLiteral, textArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
 import { ELIGIBILITY_AREA_ROLE } from "../../../../infrastructure/drizzle/eligibility-area-sql";
@@ -49,15 +49,28 @@ export class DrizzleValueSplitStore implements ValueSplitStore {
   async read(transaction: TransactionHandle, query: ValueSplitQuery): Promise<ValueSplitState> {
     const result = await execute(transaction, valueSplitStateQuery(query));
     const rows = Array.isArray(result) ? result as StateRow[] : [];
+    const assignments = rows.flatMap((row) => row.assignment_id === null ? [] : [assignmentOf(row, row.assignment_id)]);
     return {
-      assignments: rows.flatMap((row) => row.assignment_id === null ? [] : [assignmentOf(row, row.assignment_id)]),
+      assignments: assignments.filter((assignment) => assignment.workspaceId === query.workspaceId),
+      elsewhere: assignments.filter((assignment) => assignment.workspaceId !== query.workspaceId),
       shownAuctionIds: new Set(rows.filter((row) => row.assignment_id === null).map((row) => bigintValue(row.auction_attempt_id))),
     };
   }
 
-  async lock(transaction: TransactionHandle, workspaceId: bigint): Promise<void> {
-    // 이름 공간 문자열을 섞어 다른 advisory lock과 겹치지 않게 한다.
-    await execute(transaction, sql`select pg_advisory_xact_lock(hashtextextended(${`value_split:workspace:${workspaceId}`}, 0))`);
+  async lock(transaction: TransactionHandle, query: Pick<ValueSplitQuery, "workspaceId" | "businessNumbers">): Promise<void> {
+    // 계정 열쇠를 먼저, 사업자번호 열쇠를 글자 순으로 얻는다. 이름 공간 문자열을 섞어 다른 advisory lock과 겹치지 않게 한다.
+    const keys = [
+      `value_split:workspace:${query.workspaceId}`,
+      ...[...new Set(query.businessNumbers)].sort().map((number) => `value_split:number:${number}`),
+    ];
+    await execute(transaction, sql`
+      select pg_advisory_xact_lock(hashtextextended(lock_key.value, 0))
+        from (
+          select entry.value
+            from unnest(${textArrayLiteral(keys)}::text[]) with ordinality as entry(value, position)
+           order by entry.position
+          offset 0
+        ) lock_key`);
   }
 
   async recentBidders(transaction: TransactionHandle, query: RecentBidderQuery): Promise<ReadonlyMap<bigint, ReadonlySet<bigint>>> {
@@ -81,7 +94,7 @@ function execute(transaction: TransactionHandle, query: SQL): Promise<unknown> {
   return (transactionDatabase(transaction) as AuctionReadDatabase).execute(query);
 }
 
-/** 배정 줄과 "이 계정이 업체 값을 이미 본 공고" 표지를 한 문장으로 읽는다. 업체 값이 아닌 계정 줄(전국 규칙·아침 갱신)은 표지로 세지 않는다. */
+/** 이 계정의 배정 줄, 물은 사업자번호가 다른 계정에서 받은 자기 배정 줄, "이 계정이 업체 값을 이미 본 공고" 표지를 한 문장으로 읽는다. 업체 값이 아닌 계정 줄(전국 규칙·아침 갱신)은 표지로 세지 않는다. */
 export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
   const auctions = sql`${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[]`;
   return sql`
@@ -105,7 +118,8 @@ export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
       from app.value_split_assignment assignment
       join app.registered_business registration on registration.registered_business_id = assignment.registered_business_id
      where assignment.auction_attempt_id = any(${auctions})
-       and assignment.workspace_id = ${query.workspaceId}::bigint
+       and (assignment.workspace_id = ${query.workspaceId}::bigint
+            or registration.business_number = any(${textArrayLiteral(query.businessNumbers)}::text[]))
     union all
     select null, shown.auction_attempt_id::text, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
       from (

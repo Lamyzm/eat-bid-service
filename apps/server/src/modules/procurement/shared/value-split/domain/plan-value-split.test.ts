@@ -15,7 +15,7 @@ const RULE = [9925, 9970, 10000];
 /** 기초금액 100만 원, 하한 90%다. 칸 하나가 90원이라 금액이 겹치지 않는다. */
 const fine = (cell: number) => String(Math.ceil((900_000 * cell) / 10_000));
 
-function plan(overrides: Partial<SplitPlanInput> & { own?: Readonly<Record<string, number>>; carried?: Readonly<Record<string, number>> } = {}) {
+function plan(overrides: Partial<SplitPlanInput> & { own?: Readonly<Record<string, number>>; carried?: Readonly<Record<string, number>>; elsewhere?: Readonly<Record<string, number>> } = {}) {
   const businessIds = overrides.businessIds ?? IDS;
   return planValueSplit({
     auctionAttemptId: 900n,
@@ -24,6 +24,7 @@ function plan(overrides: Partial<SplitPlanInput> & { own?: Readonly<Record<strin
     firstBusinessId: null,
     unassigned: businessIds.map((id) => ({
       registeredBusinessId: id, ownCell: overrides.own?.[String(id)] ?? null, carriedCell: overrides.carried?.[String(id)] ?? null,
+      elsewhereCell: overrides.elsewhere?.[String(id)] ?? null,
     })),
     takenCells: [],
     ruleCells: RULE,
@@ -123,17 +124,24 @@ describe("한 계정의 공고별 배정", () => {
   test("이미 배정한 값이 있으면 나중에 등록한 사업장은 그 위의 다음 값을 받는다", () => {
     const planned = plan({
       own: everyone(9956), gainOf: () => gain, takenCells: [9956, 9990],
-      unassigned: [{ registeredBusinessId: 20n, ownCell: 9956, carriedCell: null }],
+      unassigned: [{ registeredBusinessId: 20n, ownCell: 9956, carriedCell: null, elsewhereCell: null }],
     });
     expect(planned).toEqual([{ registeredBusinessId: 20n, cell: gain.next([9956, 9990], () => false)!, reason: "next", basisBusinessId: expect.any(BigInt) }]);
   });
 
   test("나중에 연 사업장의 다음 값은 첫 값을 받은 사업장의 회차로 고르고, 그 회차가 없으면 번호 순서로 찾는다", () => {
-    const only = { registeredBusinessId: 20n, ownCell: 9956, carriedCell: null };
+    const only = { registeredBusinessId: 20n, ownCell: 9956, carriedCell: null, elsewhereCell: null };
     const planned = plan({ gainOf: (id) => id === 13n || id === 20n ? gain : null, takenCells: [9956], unassigned: [only], firstBusinessId: 13n });
     expect(planned[0]!.basisBusinessId).toBe(13n);
     const fallback = plan({ gainOf: (id) => id === 20n ? gain : null, takenCells: [9956], unassigned: [only], firstBusinessId: 13n });
     expect(fallback[0]!.basisBusinessId).toBe(20n);
+  });
+
+  test("다른 계정에서 받은 배수는 번호가 앞이어도 이 계정에서 이미 보인 배수를 가져가지 못한다", () => {
+    const [first, last] = [turnOf(900n, IDS, NONE)[0]!, turnOf(900n, IDS, NONE).at(-1)!];
+    const planned = plan({ own: everyone(9956), gainOf: () => gain, elsewhere: { [String(first)]: 9940 }, carried: { [String(last)]: 9940 } });
+    expect(planned.find((entry) => entry.registeredBusinessId === last)).toMatchObject({ cell: 9940, reason: "carried" });
+    expect(planned.find((entry) => entry.registeredBusinessId === first)!.cell).not.toBe(9940);
   });
 
   test("전에 받은 배수는 이어받고 이 계정 안에서 금액이 겹칠 때만 다음 값으로 간다", () => {

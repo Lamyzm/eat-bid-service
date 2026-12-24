@@ -13,7 +13,7 @@ import { SELECTABLE_VALUE_MODELS, type SelectableValueModel, type ValueModelSele
 import type { AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import { decisionForBusiness, learnedPickFor, type LearnedPickDecision, type WorkspaceLearnedPick } from "./decide-learned-pick";
 import { marketPickFor } from "./decide-market-pick";
-import type { AccountValues, ModelPositions } from "../shared/value-split/application/account-values";
+import type { AccountValues } from "../shared/value-split/application/account-values";
 
 type Position = Omit<MarketPickPosition, "order">;
 
@@ -87,21 +87,16 @@ export function businessValueModelsFor(
   values: AccountValues,
 ): readonly BusinessValueModelsRecord[] {
   const target = { ...auction, baseAmount: access?.kind === "granted" ? auction.baseAmount : null };
-  const cells = valued.businesses.flatMap((business) => {
+  return valued.businesses.flatMap((business) => {
     const cell = valueModelsCellFor(decisionForBusiness(valued, business), target);
-    return cell === null ? [] : [{ registeredBusinessId: business.registeredBusinessId, cell }];
+    if (cell === null) return [];
+    // 열어야 정해지는 값을 모델 줄이 먼저 보이지 않게 한다.
+    if (values.of(auction.auctionAttemptId, business.registeredBusinessId).kind === "not-opened") {
+      return [{ registeredBusinessId: business.registeredBusinessId, cell: { ...cell, models: cell.models.map((line) => ({ ...line, value: null })) } }];
+    }
+    const assigned = values.assignedModelOf(auction.auctionAttemptId, business.registeredBusinessId);
+    // 그 모델이 값을 내지 못한 줄은 비워 둔다.
+    const models = cell.models.map((line) => line.value !== null && line.modelId === assigned?.modelId ? { ...line, value: assigned.position } : line);
+    return [{ registeredBusinessId: business.registeredBusinessId, cell: { ...cell, models } }];
   });
-  const positions = values.modelsOf(auction.auctionAttemptId, new Map(cells.map((entry) => [entry.registeredBusinessId, positionsOf(entry.cell)])));
-  return cells.map((entry) => ({
-    ...entry,
-    cell: {
-      ...entry.cell,
-      models: entry.cell.models.map((line) => ({ ...line, value: positions.get(entry.registeredBusinessId)?.[line.modelId] ?? null })),
-    },
-  }));
-}
-
-function positionsOf(cell: ValueModelsCellRecord): ModelPositions {
-  const valueOf = (modelId: SelectableValueModel) => cell.models.find((line) => line.modelId === modelId)?.value ?? null;
-  return { k2: valueOf("k2"), v6: valueOf("v6"), b0: valueOf("b0") };
 }

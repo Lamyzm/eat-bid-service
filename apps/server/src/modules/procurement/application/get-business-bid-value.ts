@@ -110,8 +110,8 @@ export class GetBusinessBidValue {
       deadlineAt: auction.closesAt,
     });
     // 확장이 연 사업장 하나만 배정한다. 열지 않은 사업장에 미리 값을 주지 않는다(ADR 0142).
-    const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], openedBusinessIds: [business.registeredBusinessId] });
-    const value = values.of(auction.auctionAttemptId, business.registeredBusinessId);
+    const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], purpose: { kind: "open", businessIds: [business.registeredBusinessId] } });
+    const value = values.opened(auction.auctionAttemptId, business.registeredBusinessId);
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: businessValueLedgerEntries(auction, rule, [value]) });
     if (input.includeValueModels !== true) return { state: "valued", auction, value };

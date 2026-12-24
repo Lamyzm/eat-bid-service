@@ -6,7 +6,7 @@
  * 이미 보인 값이 그대로여야 한다.
  */
 import { sql } from "drizzle-orm";
-import { bigint, check, foreignKey, integer, numeric, timestamp, unique, varchar } from "drizzle-orm/pg-core";
+import { bigint, check, foreignKey, index, integer, numeric, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 import { appSchema } from "../namespaces.js";
 import { registeredBusiness } from "./registered-businesses.js";
 import { workspace } from "./workspaces.js";
@@ -69,6 +69,8 @@ export const valueSplitAssignment = appSchema.table(
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.amount),
     unique("value_split_assignment_sequence_key")
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.assignmentSequence),
+    // 같은 사업자번호가 다른 계정에서 받은 배수를 공고로 찾는다.
+    index("value_split_assignment_auction_idx").on(table.auctionAttemptId),
     check("value_split_assignment_reason_known", sql`${table.reason} in ('own', 'next', 'carried')`),
     check(
       "value_split_assignment_method_known",

@@ -13,12 +13,13 @@ import { myBidBoardV1ResponseSchema } from "./bid-board.response";
  * 응답에 더 실을 칸이다. 하나만 보낸 옛 web(`include=morning-habit`)도 그대로 받도록 홑값을 목록으로 펴서 읽는다 — 아침 갱신과
  * 학습 맞춤을 한 요청에 함께 받아야 화면이 두 번 부르지 않는다. `amount-access`는 줄마다 금액을 받는지와 받지 않는 까닭이다
  * (ADR 0071 결정 9). `business-values`는 사업장마다 서버가 고른 값 한 칸이다(#533). `firm-cell`은 운영자 둘러보기(`firm`)에서 그 업체가
- * 고객으로 받을 값 칸 하나다(#963). `value-models`는 사업장마다 이번 달 선정과 모델별 값·성적이다(ADR 0124). 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
+ * 고객으로 받을 값 칸 하나다(#963). `value-models`는 사업장마다 이번 달 선정과 모델별 값·성적이다(ADR 0124). `not-opened`는 칸을 더하지 않고, 공고를
+ * 열어야 정해지는 값의 칸을 `not-computed` 대신 `not-opened`로 받는다(ADR 0142). 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
  */
 export const bidBoardIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-  z.array(z.enum(["morning-habit", "learned-pick", "amount-access", "business-values", "business-cells", "firm-cell", "value-models"]))
-    .min(1).max(7),
+  z.array(z.enum(["morning-habit", "learned-pick", "amount-access", "business-values", "business-cells", "firm-cell", "value-models", "not-opened"]))
+    .min(1).max(8),
 );
 
 /** 바뀐 줄 다시 읽기에 한 번에 받는 공고 수의 상한이다. 바뀐 줄 읽기가 이보다 많으면 `reload`를 내므로 같은 수다. */

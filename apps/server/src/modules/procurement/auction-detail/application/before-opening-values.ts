@@ -12,7 +12,7 @@ import type { AuctionRecord } from "../../application/auction-reader";
 import { ledgerAmount, submittedValueOf, type LedgerValue } from "../../application/auction-ledger-row";
 import type { BidBoardNationalReason } from "../../application/bid-board-cells";
 import type { BidDisplayLedger } from "../../application/bid-display-ledger";
-import type { BusinessValueRecord } from "../../application/decide-business-value";
+import { METHOD_MODEL, type BusinessValueRecord } from "../../application/decide-business-value";
 import type { MyLedgerBusiness } from "../../application/my-auction-ledger";
 import type { OpenAuctionReader } from "../../application/open-auction-reader";
 import { kstMonthOf } from "../../domain/kst-month";
@@ -23,7 +23,7 @@ import {
   type NoticeValueAuction,
 } from "../../shared/notice-value/application/notice-value-rows";
 import { openAuctionsById } from "../../shared/open-auction/application/open-auctions-by-id";
-import type { BeforeOpeningFactReader, ServedValueMethod, ServedValueRecord } from "./before-opening-fact-reader";
+import type { BeforeOpeningFactReader, ServedValueRecord } from "./before-opening-fact-reader";
 
 /**
  * 개찰 전 칸 규칙의 판이다. 세 갈래(지금·장부·마감 시각)의 순서, 방식 id 대응, 그리고 넣을 공고와 함께 쓰는 칸 규칙(`notice-value-cells`의 이용권 문·
@@ -64,13 +64,6 @@ export interface BeforeOpeningRecord {
   readonly rows: readonly BeforeOpeningRowRecord[];
   readonly calculationVersion: string;
 }
-
-const METHOD_MODEL: Readonly<Record<ServedValueMethod, BeforeOpeningModelId>> = {
-  learned: "k2",
-  "segment-pick": "v6",
-  "market-pick": "b0",
-  "national-rule": "national",
-};
 
 const NOT_COMPUTED: BeforeOpeningEatbidRecord = { kind: "not-computed" };
 
@@ -141,7 +134,7 @@ export class DecideBeforeOpeningValues {
       businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
-      opensAuctions: true,
+      purpose: "open",
     });
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });
     return cellsOf(computed.rows[0]?.businesses ?? [], "live");
@@ -211,7 +204,7 @@ export class DecideBeforeOpeningValues {
       businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
-      opensAuctions: false,
+      purpose: "closed",
     });
     return cellsOf(computed.rows[0]?.businesses ?? [], "at-close");
   }
@@ -221,7 +214,7 @@ export class DecideBeforeOpeningValues {
 function servedValueOf(record: ServedValueRecord, baseAmount: Money, nationalReason: BidBoardNationalReason | null): BeforeOpeningEatbidRecord {
   return {
     kind: "value",
-    modelId: METHOD_MODEL[record.method],
+    modelId: METHOD_MODEL[record.method] ?? "national",
     position: { amount: ledgerAmount(baseAmount, record.baseRelativeRate), baseRelativeRate: record.baseRelativeRate },
     nationalReason,
     basis: "served-before-close",
@@ -236,6 +229,8 @@ function cellsOf(
 }
 
 function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningBasis, "served-before-close">): BeforeOpeningEatbidRecord {
+  // 열었거나 마감 뒤라 열지 않음은 나오지 않는다. 나오면 전국 값으로 메우지 않게 읽지 못함으로 닫는다.
+  if (cell.kind === "not-opened") return { kind: "not-computed", readFailed: true };
   if (cell.kind !== "value") return cell;
   return {
     kind: "value",
@@ -248,5 +243,5 @@ function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningB
 }
 
 function modelOf(value: Extract<BusinessValueRecord, { readonly kind: "value" }>): BeforeOpeningModelId {
-  return METHOD_MODEL[value.method];
+  return METHOD_MODEL[value.method] ?? "national";
 }

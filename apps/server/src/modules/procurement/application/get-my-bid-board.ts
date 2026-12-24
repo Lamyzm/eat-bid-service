@@ -20,7 +20,7 @@ import { businessCellRows, firmCellRows } from "./bid-board-cell-rows";
 import type { BidBoardItemHistoryReader } from "./bid-board-item-history-reader";
 import { BidBoardBusinessNotOwned, resolveBidBoardScope, type BidBoardConditions } from "./bid-board-scope";
 import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
-import { businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
+import { businessValueLedgerEntries, type AccountValueRecord } from "./decide-business-value";
 import {
   learnedPickFor,
   type DecideLearnedPick,
@@ -87,7 +87,7 @@ export interface MyBidBoardRowRecord {
 
 export interface BusinessValueCellRecord {
   readonly registeredBusinessId: bigint;
-  readonly value: BusinessValueRecord;
+  readonly value: AccountValueRecord;
 }
 
 export type MyBidBoardRecord =
@@ -239,7 +239,7 @@ export class GetMyBidBoard {
         asOf,
         valued,
         rows: ungated.map((row) => ({ auction: row.auction, access: rowAccessOf(row.auction), rule: row.rule })),
-        openedBusinessIds: null,
+        purpose: { kind: "list" },
       })
       : null;
     const cellRows = input.includeBusinessCells && valued !== null && values !== null && areas.businessAreas !== null
