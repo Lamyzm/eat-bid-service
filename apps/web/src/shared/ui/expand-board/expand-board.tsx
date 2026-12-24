@@ -28,7 +28,7 @@ import { useOpenTile } from './use-open-tile';
 interface BoardState {
   /** 주소에 적힌 열린 칸 id다. 이 판에 없는 id일 수 있다 — 그때는 아무 칸도 자기 id와 맞지 않아 판이 닫힌 모습으로 선다. */
   readonly openId: string | null;
-  /** 화면에 처음 들어와 아직 칸을 여닫지 않았다. 칸의 큰 숫자는 이때 한 번만 굴러 선다. */
+  /** 화면에 처음 들어와 아직 칸을 여닫지 않았다. 이때 새로 서는 큰 숫자는 굴러 선다. 늦게 받았거나 기간을 바꿔 다시 받은 숫자도 그렇다. */
   readonly isEntering: boolean;
   readonly open: (tileId: string) => void;
   readonly close: () => void;
