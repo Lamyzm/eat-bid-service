@@ -4,7 +4,8 @@
  * 쌓인 공고 수를 0에서 4만까지 늘려 가며 같은 요청을 보낸다. 합성 자료라 실제 업체와 공고가 들어 있지 않다. 컨테이너를 띄우고 몇 분 동안 디스크를
  * 쓰므로 `pnpm heavy`로 부른다.
  *
- * 쓰는 법: `bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [느린 문장 계획을 둘 폴더]` (apps/server에서)
+ * 쓰는 법: `bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [느린 문장 계획을 둘 폴더] [재기 시작할 단계 번호]` (apps/server에서). 단계 번호를
+ * 주면 앞 단계는 수집만 쌓고 재지 않는다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
@@ -27,8 +28,8 @@ import { withBusinessNumberCheckDigit } from "../read-plan/operation-check";
 import { signedInSessionAuthenticator } from "../session-authenticator.fixture";
 import { advanceAppIdentities } from "./synthetic-seed";
 
-const [resultPath, planDirectory] = process.argv.slice(2);
-if (resultPath === undefined) throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더]");
+const [resultPath, planDirectory, firstMeasuredStep = "0"] = process.argv.slice(2);
+if (resultPath === undefined) throw new Error("쓰는 법: bun fixtures/load/measure-collected-rounds.ts <결과 JSON 경로> [계획 폴더] [재기 시작할 단계 번호]");
 
 const NOW = Temporal.Instant.from("2026-12-14T06:00:00Z");
 const TODAY = "2026-12-14";
@@ -157,11 +158,13 @@ async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[n
     ? "timestamptz '2026-12-14 07:20+09'"
     : `timestamptz '2026-12-14 10:00+09' + (${index - 1} * 70 + publication * 60.0 / ${step.publications}) * interval '1 minute'`;
   if (past) await owner.unsafe(`
+    set session_replication_role = replica;
     update measured_attempt set opened_at = timestamptz '2026-12-07 10:00+09' + ((attempt_id - ${resultFrom}) / 4037) * interval '1 day' + (attempt_id % 9) * interval '30 minutes'
      where attempt_id >= ${resultFrom} and attempt_id < ${resultUntil};
     update mart.org_round_summary set list_count = null, winner_supplier_party_id = null, result_visible_at = null
      where build_id = (select build_id from mart.build where mart_name = 'org_round_summary' and status = 'active')
        and auction_attempt_id >= ${resultFrom + 2 * 4_037} and auction_attempt_id < ${resultUntil};
+    set session_replication_role = origin;
   `);
   await owner.unsafe(`
     set session_replication_role = replica;
@@ -284,6 +287,7 @@ await disposableDatabase({
   for (const [index, step] of STEPS.entries()) {
     await collectStep(owner, index, step);
     log(step.name);
+    if (index < Number(firstMeasuredStep)) continue;
     const measured: Record<string, unknown> = {};
     // 서버를 다시 띄워 재사용 없이 잰다. 연결만 미리 맺고 홈의 조회를 한꺼번에 보낸다. 다른 화면의 조회는 아래에서 하나씩 잰다.
     const [fresh, freshEach]: [number[], Record<string, number[]>] = [[], {}];
