@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체 상세·업체 찾기가 업체 회차 mart(`mart.firm_round_entry`) 한 build를 업체 PK 범위로 읽는 SQL을 소유한다(#936, ADR 0099).
+ * @module 책임: 업체 상세·업체 찾기가 업체 하나의 회차 — 업체 회차 mart의 활성 build와 그 뒤에 수집한 공고 — 를 읽는 SQL을 소유한다(#936, ADR 0099·0141).
  *
  * 셈은 업체 하나(주로 낸 지역은 업체 찾기 한 쪽, 많아야 100곳)의 줄 범위(PK `(build_id, supplier_party_id, opened_at, …)`)에서 그 자리에서
  * 센다 — 묶음·기간을 바꿔도 표를 더 훑지 않는다. 이름 라벨·코드 라벨은 셈과 자르기가 끝난 줄에서만 찾는다(lateral이 잘린 줄에서만 돈다).
@@ -9,12 +9,11 @@ import { sql, type SQL } from "drizzle-orm";
 import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import type { FirmBidsPageInput, FirmOpenedRange, FirmReadScope, FirmSearchInput } from "../../application/firm-detail-reader";
 import { codeLabel } from "./area-market-queries";
+import { firmRoundRelation } from "../../shared/firm-round/infrastructure/drizzle/firm-round-relation";
+import type { FirmRoundSource } from "../../shared/firm-round/application/firm-round-source";
 import { windowPredicate } from "./drizzle-auction-ledger-reader";
 import { latestSupplierLabelLateral } from "./operator-firm-queries";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
-
-/** 업체 회차 mart 이름이다(ADR 0099). */
-export const FIRM_ROUND_ENTRY_MART = "firm_round_entry";
 
 function instantText(column: SQL): SQL {
   return sql`to_char(${column} at time zone 'utc', ${UTC_INSTANT_FORMAT})`;
@@ -39,11 +38,9 @@ function organizationJson(organizationId: SQL): SQL {
                where organization.organization_id = ${organizationId})`;
 }
 
-/** 업체 하나·창 하나의 줄이다. */
-function firmRange(buildId: bigint, supplierPartyId: bigint, range: FirmOpenedRange): SQL {
-  return sql`entry.build_id = ${buildId}
-         and entry.supplier_party_id = ${supplierPartyId}
-         and ${windowPredicate(sql`entry.opened_at`, range)}`;
+/** 업체 하나의 회차다. */
+function firmRounds(rounds: FirmRoundSource, supplierPartyId: bigint): SQL {
+  return firmRoundRelation(rounds).ofFirm(sql`${supplierPartyId}::bigint`);
 }
 
 /** 묶음 축이다. null인 축은 걸지 않는다. 하한율은 mart `numeric(6,3)`과 같은 자리로 비교한다. */
@@ -53,22 +50,20 @@ function bundlePredicate(scope: Pick<FirmReadScope, "awardMethodId" | "floorRate
   return sql`${method}${floor}`;
 }
 
-/** 업체 머리의 mart 쪽 사실이다. 이전 이름은 24달 build 전체에서 상호마다 마지막으로 본 개찰 시각이다. */
-export function firmHeadFactsQuery(buildId: bigint, supplierPartyId: bigint): SQL {
+/** 업체 머리의 회차 쪽 사실이다. 이전 이름은 회차가 남은 24달 전체에서 상호마다 마지막으로 본 개찰 시각이다. */
+export function firmHeadFactsQuery(rounds: FirmRoundSource, supplierPartyId: bigint): SQL {
   return sql`
-    with names as (
+    with entries as materialized (
+      select entry.supplier_label, entry.opened_at from ${firmRounds(rounds, supplierPartyId)} entry
+    ), names as (
       select btrim(entry.supplier_label) as name, max(entry.opened_at) as last_seen_at
-        from mart.firm_round_entry entry
-       where entry.build_id = ${buildId}
-         and entry.supplier_party_id = ${supplierPartyId}
-         and btrim(coalesce(entry.supplier_label, '')) <> ''
+        from entries entry
+       where btrim(coalesce(entry.supplier_label, '')) <> ''
        group by btrim(entry.supplier_label)
        order by last_seen_at desc
        limit 21
     )
-    select (select ${instantText(sql`max(entry.opened_at)`)}
-              from mart.firm_round_entry entry
-             where entry.build_id = ${buildId} and entry.supplier_party_id = ${supplierPartyId}) as last_bid_at,
+    select (select ${instantText(sql`max(entry.opened_at)`)} from entries entry) as last_bid_at,
            (select json_agg(json_build_object('name', names.name, 'last_seen_at', ${instantText(sql`names.last_seen_at`)})
                             order by names.last_seen_at desc)
               from names) as names`;
@@ -128,12 +123,12 @@ export function firmMainAreasQuery(input: {
 }
 
 /** 창 안 묶음이다. 넣은 공고 많은 순, 같으면 관측된 축 먼저, 그다음 코드·하한율 순이다. */
-export function firmBundlesQuery(buildId: bigint, supplierPartyId: bigint, range: FirmOpenedRange, limit: number): SQL {
+export function firmBundlesQuery(rounds: FirmRoundSource, supplierPartyId: bigint, range: FirmOpenedRange, limit: number): SQL {
   return sql`
     with bundles as (
       select entry.award_method_code_value_id, entry.floor_rate, count(*)::integer as auction_count
-        from mart.firm_round_entry entry
-       where ${firmRange(buildId, supplierPartyId, range)}
+        from ${firmRounds(rounds, supplierPartyId)} entry
+       where ${windowPredicate(sql`entry.opened_at`, range)}
        group by entry.award_method_code_value_id, entry.floor_rate
        order by auction_count desc, entry.award_method_code_value_id nulls last, entry.floor_rate nulls last
        limit ${limit}
@@ -157,8 +152,8 @@ export function firmProfileFactsQuery(scope: FirmReadScope, itemsFrom: string, t
     with entries as materialized (
       select entry.auction_attempt_id, entry.opened_at, entry.organization_id, entry.item_class_code_value_id,
              entry.roster_size, entry.bid_base_rate, entry.awarded_bid_rate, entry.result, entry.winner_supplier_party_id
-        from mart.firm_round_entry entry
-       where ${firmRange(scope.buildId, scope.supplierPartyId, scope.range)}${bundlePredicate(scope)}
+        from ${firmRounds(scope.rounds, scope.supplierPartyId)} entry
+       where ${windowPredicate(sql`entry.opened_at`, scope.range)}${bundlePredicate(scope)}
     ), months as (
       select to_char(entries.opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as month, count(*)::integer as auction_count,
              count(*) filter (where entries.result = 'awarded')::integer as won_count
@@ -235,8 +230,8 @@ export function firmBidsQuery(input: FirmBidsPageInput): SQL {
   return sql`
     with filtered as materialized (
       select entry.*
-        from mart.firm_round_entry entry
-       where ${firmRange(input.buildId, input.supplierPartyId, input.range)}${bundlePredicate(input)}${awarded}${organization}
+        from ${firmRounds(input.rounds, input.supplierPartyId)} entry
+       where ${windowPredicate(sql`entry.opened_at`, input.range)}${bundlePredicate(input)}${awarded}${organization}
     ), anchor as (
       select filtered.opened_at, filtered.auction_attempt_id from filtered
        where filtered.auction_attempt_id = ${cursor ?? 0n}
@@ -286,10 +281,10 @@ function likeLiteral(text: string): string {
 /**
  * 이름 검색이다. 업체마다 가장 최근 명단 줄 하나(`labelSince` 뒤)를 (업체, 개찰 시각) 색인 역순으로 읽어 그 상호로 거른다 — 운영자 업체
  * 검색과 같은 읽기다(2026-12-05 운영 측정 75~110ms). 순서는 상호가 검색어와 똑같은 업체 먼저, 그다음 마지막 투찰 늦은 순, 업체 id 순이고
- * 커서는 그 순서의 자리 번호로 잇는다. 지난 12달 셈과 자주 넣은 학교는 자른 쪽의 업체에만 업체 회차 mart PK 범위로 센다.
+ * 커서는 그 순서의 자리 번호로 잇는다. 지난 12달 셈과 자주 넣은 학교는 자른 쪽의 업체에만 센다.
  */
 export function firmSearchQuery(input: FirmSearchInput): SQL {
-  const recent = input.buildId === null
+  const recent = input.rounds === null
     ? sql`select 0 as auction_count, 0 as won_count, null::bigint as top_organization_id`
     : sql`
       select coalesce(sum(grouped.auction_count), 0)::integer as auction_count,
@@ -298,10 +293,8 @@ export function firmSearchQuery(input: FirmSearchInput): SQL {
         from (
           select entry.organization_id, count(*) as auction_count,
                  count(*) filter (where entry.result = 'awarded') as won_count
-            from mart.firm_round_entry entry
-           where entry.build_id = ${input.buildId}
-             and entry.supplier_party_id = page.supplier_party_id
-             and ${windowPredicate(sql`entry.opened_at`, input.recentRange)}
+            from ${firmRoundRelation(input.rounds).ofFirm(sql`page.supplier_party_id`)} entry
+           where ${windowPredicate(sql`entry.opened_at`, input.recentRange)}
            group by entry.organization_id
         ) grouped`;
   const after = input.afterSupplierPartyId === null

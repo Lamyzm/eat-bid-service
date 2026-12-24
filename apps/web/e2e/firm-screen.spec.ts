@@ -66,6 +66,8 @@ test.describe('업체 찾기', () => {
     await expect(table.getByRole('rowheader', { name: '이름 같은 업체 1곳' })).toBeVisible();
     await expect(table.locator('[data-firm-row]')).toHaveCount(12);
     await expect(page.locator('[data-slot="firm-search-answer"]')).toContainText('12곳');
+    // 밤 build 뒤에 끝난 결과 수집이 숫자의 기준 시각이다(#1359).
+    await expect(page.getByText('넣은 공고·낙찰은 최근 12달 · 17:12 기준')).toBeVisible();
     await expectOneAnswerNumber(page);
     await expectNoComputedGreen(page);
     await table.getByRole('link', { name: FIXTURE_FIRM_NAME }).click();
@@ -162,6 +164,7 @@ test.describe('업체 상세', () => {
     await expect(page.getByRole('link', { name: '돌아가기' })).toBeVisible();
     const summary = page.locator('[data-slot="firm-summary"]');
     await expect(summary).toContainText(/그중 유찰 \d+건/u);
+    await expect(summary).toContainText('17:12');
     await expect(summary.getByRole('link', { name: '도움말' })).toHaveAttribute('href', '/help');
     await expect(summary.locator('[data-slot="firm-summary-cells"]')).toContainText('보통 참여');
   });
