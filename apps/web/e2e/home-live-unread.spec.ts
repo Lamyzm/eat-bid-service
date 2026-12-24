@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import type { IntakeRegionsV1Response } from '@eatbid/contracts/api/v1/intake';
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
-import { watchAnswers } from './support/home/home-intake';
+import { stopRewriting, watchAnswers } from './support/home/home-intake';
 import { looksDuring, watchShifts } from './support/home/home-motion';
 import { openHome, sheet, toggle } from './support/home/home-page';
 
@@ -38,6 +38,8 @@ const STAYING = {
 } as const;
 
 test.use({ viewport: { width: 1366, height: 768 } });
+
+test.afterEach(stopRewriting);
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

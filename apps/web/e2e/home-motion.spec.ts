@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { lookAgain, watchBuild } from './support/home/home-intake';
+import { lookAgain, stopRewriting, watchBuild } from './support/home/home-intake';
 import {
   FIRST_ROLL,
   looksDuring,
@@ -29,6 +29,8 @@ const DIGITS = 'number-flow-react';
 const SLOW_CODE = 1_200;
 
 test.use({ viewport: { width: 1366, height: 633 } });
+
+test.afterEach(stopRewriting);
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -95,6 +95,11 @@ export const MAX_FACET_CLOSING_DAYS = 62;
  *   서버는 코드를 넓히지 않으므로(ADR 0048 결정 2) 시도 칩을 누른 목록이 그 수가 되려면 화면이 그 시도 접두사(코드 앞 두 자리)의 코드를
  *   `eligibilityAreas`에서 모두 골라 `eligibilityArea`로 보내야 한다. `전체` 코드 하나만 보내면 그 코드로 열린 공고만 남는다. 체계에 시도 `전체`
  *   코드가 없는 접두사는 시도 칸에 나오지 않는다.
+ * - `eligibilityAreas[].countWithSido`: `include=area-with-sido`를 함께 보냈을 때만 싣는다(#1334). 그 지역 코드나 **같은 시도의 `전체` 코드**에
+ *   열린 서로 다른 공고 수다. 화면은 시군구를 고를 때 그 시도의 `전체`를 함께 켜므로(ADR 0048 결정 2) 누른 뒤의 목록 수가 이 수다 —
+ *   `eligibilityArea`를 두 번 적어 두 코드를 보내고 `eligibilityUnknown=exclude`를 더한 목록과 같다. `전체` 코드 자신과 `전체` 코드가 없는 시도의
+ *   지역은 `count`와 같다. 그 지역 **하나만** 골랐을 때의 수라 지역 둘의 수를 더하면 안 된다(여럿이면 `facetAreas`).
+ *   그 코드로 열린 공고가 없는 지역은 칸 자체가 없다. 이때 누른 뒤의 수는 0이 아니라 그 시도 `전체` 칸의 `count`이고, 그 칸도 없으면 0이다.
  * - `areaSetCount`: `facetAreas` 코드들 가운데 어느 것에든 열린 서로 다른 공고 수다(그 코드들을 한꺼번에 켠 목록의 수, 미관측 규칙은 위와 같다).
  *   `facetAreas`를 보내지 않았으면 null이다.
  * - `items`: 품목 거름을 뺀 원자별 수(여덟 자리, 한 공고가 원자 여럿에 셈), `itemUnobserved`는 원자가 없는 공고 수다.
@@ -112,7 +117,11 @@ export const openAuctionFacetsSchema = z.strictObject({
     shapeKeys: z.array(sidoShapeKeySchema).max(4),
     count: nonNegativeCountSchema,
   })).max(32),
-  eligibilityAreas: z.array(z.strictObject({ area: eligibilityAreaSchema, count: nonNegativeCountSchema })).max(maxEligibilityAreaSelection),
+  eligibilityAreas: z.array(z.strictObject({
+    area: eligibilityAreaSchema,
+    count: nonNegativeCountSchema,
+    countWithSido: nonNegativeCountSchema.optional(),
+  })).max(maxEligibilityAreaSelection),
   eligibilityUnobserved: nonNegativeCountSchema,
   areaSetCount: nonNegativeCountSchema.nullable(),
   items: z.array(openAuctionItemCountSchema).length(AUCTION_ITEM_ATOMS.length),

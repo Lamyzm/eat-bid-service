@@ -83,11 +83,14 @@ class NormalizedAuctionPricing(BaseModel):
 
 
 class NormalizedAuctionScheduleV2(BaseModel):
-    """Nullable canonical UTC lifecycle instants plus, when the parser version observes it, the source registration instant of the announcement."""
+    """Nullable canonical UTC lifecycle instants plus, when the parser version observes them, the source registration instant of the announcement and the instant the source says the opening actually took place."""
 
     model_config = ConfigDict(
         extra='forbid',
         populate_by_name=True,
+    )
+    actual_opened_at: Annotated[InstantText | None, Field(alias='actualOpenedAt')] = (
+        None
     )
     announced_at: Annotated[InstantText | None, Field(alias='announcedAt')]
     deadline_at: Annotated[InstantText | None, Field(alias='deadlineAt')]
@@ -115,6 +118,30 @@ class NormalizedClassification(BaseModel):
     category_source: Annotated[CategorySource, Field(alias='categorySource')]
     source_category_label: Annotated[
         SourceCategoryLabel | None, Field(alias='sourceCategoryLabel')
+    ]
+
+
+class GroupPurchaseItemLabel(RootModel[str]):
+    root: Annotated[str, Field(max_length=512, min_length=1)]
+
+
+class PurchaseLineLabel(RootModel[str]):
+    root: Annotated[str, Field(max_length=512, min_length=1)]
+
+
+class NormalizedItemWording(BaseModel):
+    """Distinct source texts, in source order, that name the purchased items outside the item field: purchase lines and group-purchase school rows. No item is inferred here."""
+
+    model_config = ConfigDict(
+        extra='forbid',
+        populate_by_name=True,
+    )
+    group_purchase_item_labels: Annotated[
+        list[GroupPurchaseItemLabel],
+        Field(alias='groupPurchaseItemLabels', max_length=512),
+    ]
+    purchase_line_labels: Annotated[
+        list[PurchaseLineLabel], Field(alias='purchaseLineLabels', max_length=512)
     ]
 
 
@@ -386,6 +413,9 @@ class EatbidIngestionAuctionV2(BaseModel):
         Literal['eatbid.ingestion.auction.v2'], Field(alias='contractVersion')
     ]
     identity: NormalizedAuctionIdentity
+    item_wording: Annotated[NormalizedItemWording | None, Field(alias='itemWording')] = (
+        None
+    )
     lineage: NormalizedAuctionLineage
     location: NormalizedLocationV2
     pricing: NormalizedAuctionPricing

@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { moreWon, watchAnswers } from './support/home/home-intake';
+import { moreWon, stopRewriting, watchAnswers } from './support/home/home-intake';
 import {
   FIRST_ROLL,
   looksDuring,
@@ -25,6 +25,8 @@ const BIG_DIGITS = `[data-slot="tile-number"] ${DIGITS}`;
 const LINES = '[data-tile="rank"] [data-slot="rank-lines"]';
 
 test.use({ viewport: { width: 1366, height: 768 } });
+
+test.afterEach(stopRewriting);
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

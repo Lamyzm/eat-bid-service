@@ -6,7 +6,7 @@
  */
 import { sameAmount } from '../judge/eat-amount';
 import { readingFromState, sameReading, type EatPageReading } from '../judge/eat-page';
-import { EAT_AMOUNT_CHANGED, EAT_PAGE_CHANGED, FILL_EAT_AMOUNT, READ_EAT_PAGE, type FillReply } from '../judge/eat-page-messages';
+import { EAT_AMOUNT_CHANGED, EAT_PAGE_CHANGED, FILL_EAT_AMOUNT, fillOutcomeOf, READ_EAT_PAGE, type FillReply } from '../judge/eat-page-messages';
 import { EMPTY_EAT_PAGE_STATE, parseEatPageState } from '../judge/eat-page-state';
 import { channelMessage, EAT_STATE_CHANNEL, type EatFillRequest, type EatStateRequest } from './eat-state-channel';
 
@@ -27,7 +27,7 @@ export interface ContentRuntimeHost {
  * 사용자에게 "eaT 로그인 안 됨"이 잠깐 비친다.
  */
 const FIRST_STATE_WAIT_MS = 1500;
-/** 넣기 답을 이만큼 기다린다. 답이 없으면 넣지 못한 것으로 답한다 — 칸을 다시 읽는 판정은 그대로 패널이 한다. */
+/** 넣기 답을 이만큼 기다린다. 답이 없으면 들어갔는지 모른다고 답한다 — 늦게라도 들어갈 수 있어 패널이 칸을 다시 읽어 정한다. */
 const FILL_WAIT_MS = 3000;
 const AMOUNT = /^[0-9]+$/u;
 
@@ -58,8 +58,8 @@ export function linkEatPageToPanel(host: ContentRuntimeHost, window: Window): ()
   const onMessage = (event: MessageEvent) => {
     const message = channelMessage(event, window);
     if (message?.kind === 'fill-result' && typeof message.id === 'string') {
-      const reply = message.reply as FillReply | undefined;
-      pendingFills.get(message.id)?.(reply?.outcome === 'done' ? { outcome: 'done' } : { outcome: 'refused', reason: 'page' });
+      const outcome = fillOutcomeOf(message.reply);
+      pendingFills.get(message.id)?.(outcome === 'done' ? { outcome } : { outcome, reason: 'page' });
       pendingFills.delete(message.id);
       return;
     }
@@ -82,7 +82,7 @@ export function linkEatPageToPanel(host: ContentRuntimeHost, window: Window): ()
     const id = `fill-${fills}`;
     const timer = window.setTimeout(() => {
       pendingFills.delete(id);
-      respond({ outcome: 'refused', reason: 'timeout' });
+      respond({ outcome: 'unknown', reason: 'timeout' });
     }, FILL_WAIT_MS);
     pendingFills.set(id, (reply) => {
       window.clearTimeout(timer);

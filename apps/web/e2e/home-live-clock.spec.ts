@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
-import { hideTab, watchAnswers } from './support/home/home-intake';
+import { hideTab, stopRewriting, watchAnswers } from './support/home/home-intake';
 import {
   countTurns,
   framesInMotion,
@@ -23,6 +23,8 @@ const HAND = '[data-tile="clock"] [data-slot="dial-hand"]';
 const MAIN_DIGITS = '[data-tile="clock"] [data-slot="tile-figure"] number-flow-react';
 
 test.use({ viewport: { width: 1366, height: 768 } });
+
+test.afterEach(stopRewriting);
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
