@@ -114,6 +114,7 @@ import { FindFloorLineRegions, FindFloorLines } from "./application/find-floor-l
 import type { FloorLineReader } from "./application/floor-line-reader";
 import { FloorLinesController } from "./presentation/http/floor-lines.controller";
 import { AuctionItemCellsModule } from "./auction-item-cells/auction-item-cells.module";
+import { BidHistorySummaryModule } from "./bid-history-summary/bid-history-summary.module";
 import { FindMyFloorBids } from "./application/find-my-floor-bids";
 import { FindMyFloorRegion } from "./application/find-my-floor-region";
 import type { MyFloorBidReader, MyFloorRegionReader } from "./application/my-floor-bid-reader";
@@ -888,6 +889,7 @@ const findMyBidObservationsProvider = {
     EntitlementModule,
     BusinessEatObservationModule,
     AuctionItemCellsModule,
+    BidHistorySummaryModule,
   ],
   controllers: [
     AnalysisController,

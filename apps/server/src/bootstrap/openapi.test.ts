@@ -93,6 +93,8 @@ describe("canonical OpenAPI 산출물", () => {
       // 넣을 공고 조건 판의 칸 수와 build 사이 새 줄이다(#919). 목록 응답에 넣으면 쪽마다 같은 집계를 다시 한다.
       "/api/v1/me/bid-board/arrivals",
       "/api/v1/me/bid-board/facets",
+      // 새 넣을 공고가 처음 목록을 거르는 재료인 지난 1년 넣은 공고의 지역·품목 수다(#1325).
+      "/api/v1/me/bid-history-summary",
       "/api/v1/me/bid-review",
       "/api/v1/me/businesses",
       "/api/v1/me/businesses/{businessId}",
@@ -359,6 +361,7 @@ describe("canonical OpenAPI 산출물", () => {
         "setOperatorBusinessAreas",
         "setOperatorFirmDecline",
         "setOperatorFirmPhone",
+        "summarizeMyBidHistory",
         "summarizeOpenAuctions",
         "terminateAccountPass",
       ]);
