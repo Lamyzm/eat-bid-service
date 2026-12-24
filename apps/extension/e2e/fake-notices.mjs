@@ -86,6 +86,9 @@ export const PANEL_NOTICES = new Map(
     "E261204-702494-0": opened({ own: { result: "below-floor", value: rated("88.100", "3488760"), place: null, belowFloor: true } }),
     "E261204-702495-0": opened({ own: null }),
     "E261204-702496-0": opened({ outcome: "failed", own: { result: "failed", value: MINE, place: null, belowFloor: null }, winner: null, runnerUp: null, floor: null, belowFloorCount: null, eatbid: eatbid({ basis: "at-close", verdict: null }) }),
+    // 이름표가 선 아래 양 끝에 함께 서는 긴 상호다. 좁은 패널에서 겹치지 않는지 본다.
+    "E261204-702487-0": opened({ own: null, winner: { name: "라마바사식품유통", value: rated("88.350", "3498660") }, runnerUp: { name: "마바사아축산식품", value: rated("88.900", "3520440") } }),
+    "E261204-702488-0": opened({ own: { result: "above-floor", value: rated("88.700", "3512520"), place: 3, belowFloor: false }, winner: { name: "라마바사식품유통", value: rated("88.900", "3520440") } }),
     "E261204-702497-0": { state: "cancelled", ...notice(PAST_CLOSES_AT) },
   }).map(([bidNo, body]) => [bidNo, myPanelNoticeV1ResponseSchema.parse(body)]),
 );

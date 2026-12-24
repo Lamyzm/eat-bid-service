@@ -23,13 +23,13 @@ export function rememberFocus(root: Element): void {
 }
 
 /** 누르면 화면이 바뀌어 사라지는 단추다. 다시 생기지 않으므로 이어 줄 자리를 따로 정한다. */
-const LEAVING_BUTTONS: ReadonlySet<string> = new Set(['panel-retry', 'panel-sign-in']);
+const LEAVING_BUTTONS: ReadonlySet<string> = new Set(['panel-retry', 'panel-sign-in', 'panel-setup', 'panel-register', 'panel-switch-account']);
 
 /** 제목에 초점을 둔 뒤 공고 기록이 늦게 와 판이 갈리면 새 제목으로 다시 잇는다. */
 const TO_TITLE: ReadonlySet<string> = new Set([TITLE, ...LEAVING_BUTTONS]);
 
 /**
- * 다시 시도나 로그인이 끝나 그 단추가 없으면 바뀐 판의 제목으로 잇는다. 넣기 단추로 바로 보내지 않는다 — Enter를 누르고 있으면 되풀이된 키가
+ * 다시 시도나 로그인, 사이트에서 할 일이 끝나 그 단추가 없으면 바뀐 판의 제목으로 잇는다. 넣기 단추로 바로 보내지 않는다 — Enter를 누르고 있으면 되풀이된 키가
  * 넣기까지 누른다(ADR 0077 조건 1, 사용자가 누를 때만). 제목 다음 Tab이 그 판의 첫 단추다. 불러오는 중에는 기억만 한다.
  */
 function nextTitle(root: Element, wanted: string): HTMLElement | null {

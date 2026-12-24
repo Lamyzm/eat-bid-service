@@ -11,12 +11,18 @@ import { skeleton } from './hero';
 /** 펼칠 수 있는 색 칸이다. */
 export type TileId = 'models' | 'past';
 
-function row(document: Document, label: string, value: string | null, testId: string, waiting: boolean): HTMLElement | null {
-  if (value === null && !waiting) return null;
-  return element(document, 'div', {}, [
+/** 학교 이름을 아직 모르는 공고의 제목이다. */
+const UNKNOWN_NOTICE = '지금 보는 공고';
+
+/** `placeholder`는 불러오는 동안 자리를 지킬 글이다. null이면 모르는 줄을 빼고, 있으면 읽는 도구에서만 뺀다. */
+function row(document: Document, label: string, value: string | null, testId: string, placeholder: string | null = null): HTMLElement | null {
+  if (value === null && placeholder === null) return null;
+  const node = element(document, 'div', {}, [
     element(document, 'dt', {}, [label]),
-    element(document, 'dd', { testId }, [value ?? skeleton(document, '12-28 10:00')]),
+    element(document, 'dd', { testId }, [value ?? skeleton(document, placeholder ?? '')]),
   ]);
+  if (value === null) node.setAttribute('aria-hidden', 'true');
+  return node;
 }
 
 /**
@@ -25,19 +31,20 @@ function row(document: Document, label: string, value: string | null, testId: st
  */
 export function noticeRows(document: Document, notice: NoticeFacts, waiting: boolean): HTMLElement {
   const known = notice.school ?? notice.title;
-  const heading = known ?? (waiting ? skeleton(document, '학교 이름 자리') : '지금 보는 공고');
+  const heading: Children = known !== null ? [known]
+    : waiting ? [skeleton(document, '학교 이름 자리'), element(document, 'span', { className: 'sr' }, [UNKNOWN_NOTICE])] : [UNKNOWN_NOTICE];
   const subline = notice.school !== null ? notice.title : null;
   return element(document, 'section', { testId: 'panel-notice' }, [
-    element(document, 'h2', { className: 'sch', testId: 'panel-notice-head' }, [heading]),
+    element(document, 'h2', { className: 'sch', testId: 'panel-notice-head' }, heading),
     subline === null
       ? (waiting && known === null ? element(document, 'p', { className: 'cap' }, [skeleton(document, '2026년 12월 구매 공고')]) : null)
       : element(document, 'p', { className: 'cap', testId: 'panel-notice-title' }, [subline]),
     element(document, 'dl', { className: 'ls' }, [
-      row(document, '기초금액', notice.baseAmount, 'panel-notice-base', false),
-      row(document, '마감', notice.closes, 'panel-notice-closes', waiting),
-      row(document, '공고번호', notice.bidNo, 'panel-notice-bid-no', false),
-      row(document, '하한율', notice.floorRate, 'panel-notice-floor', waiting),
-      row(document, '참여 업체 수', notice.bidders, 'panel-notice-bidders', false),
+      row(document, '기초금액', notice.baseAmount, 'panel-notice-base'),
+      row(document, '마감', notice.closes, 'panel-notice-closes', waiting ? '12-28 10:00' : null),
+      row(document, '공고번호', notice.bidNo, 'panel-notice-bid-no'),
+      row(document, '하한율', notice.floorRate, 'panel-notice-floor', waiting ? '90%' : null),
+      row(document, '참여 업체 수', notice.bidders, 'panel-notice-bidders'),
     ]),
   ]);
 }
@@ -75,13 +82,17 @@ function pastFace(document: Document, past: Extract<PastAwards, { state: 'rows' 
   const face = { id: 'past', tone: 'amber', title: '이 학교 지난 낙찰' } as const;
   if (past.state === 'none') return { ...face, inner: [element(document, 'span', { className: 'cap' }, ['낙찰 기록 없음'])], more: null };
   const { latest, rest } = past;
+  // 한 줄이라도 지난해면 모든 줄의 날짜 칸을 넓혀 업체 이름이 같은 자리에서 시작한다.
+  const lineClass = rest.some((line) => line.day.length > 5) ? 'pw year' : 'pw';
+  const newest = element(document, 'span', { className: 'cap one' }, [`${latest.day} ${latest.winner}`]);
+  newest.title = latest.winner;
   return {
     ...face,
     inner: [
       element(document, 'span', { className: 'n' }, [latest.percent, element(document, 'small', {}, ['%'])]),
-      element(document, 'span', { className: 'cap one' }, [`${latest.day} ${latest.winner}`]),
+      newest,
     ],
-    more: rest.length === 0 ? null : () => rest.map((line) => element(document, 'div', { className: line.day.length > 5 ? 'pw year' : 'pw', testId: 'panel-past-row' }, [
+    more: rest.length === 0 ? null : () => rest.map((line) => element(document, 'div', { className: lineClass, testId: 'panel-past-row' }, [
       element(document, 'span', {}, [line.day]), element(document, 'span', {}, [line.winner]), element(document, 'b', {}, [`${line.percent}%`]),
     ])),
   };

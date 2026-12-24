@@ -9,4 +9,10 @@ describe('사업장 이름 뒤 조사', () => {
     expect(toParticle('한결')).toBe('로');
     expect(toParticle('(주)ABC')).toBe('(으)로');
   });
+
+  test('끝에 붙은 (주)는 건너뛰고 상호의 마지막 글자로 고른다', () => {
+    expect(toParticle('해들푸드(주)')).toBe('로');
+    expect(toParticle('도란축산 (주)')).toBe('으로');
+    expect(toParticle('(주)')).toBe('(으)로');
+  });
 });

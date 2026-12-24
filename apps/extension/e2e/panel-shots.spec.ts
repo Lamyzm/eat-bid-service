@@ -7,10 +7,11 @@ import { launchExtension, openPanelFor, shootSideBySide, type ExtensionBrowser }
 import { CONFIRMED_STATES, UNDRAWN_STATES } from './panel-states.mjs';
 
 // 확정 시안(#1390)과 나란히 놓고 보는 화면 모음이다. 시안의 19개 상태와 시안에 없는 상태를 같은 이름으로 찍는다. 상태마다 패널을 폭 360·480px,
-// 높이 640·760px로 찍고, 760px보다 긴 화면은 전체 길이로 한 장 더 남긴다. 1366×768 창에 eaT 화면과 붙인 한 장도 저장한다.
+// 높이 640·760px로 찍고, 760px보다 긴 화면은 전체 길이로 한 장 더 남긴다. 1366×768, 1920×1080, 2560×1440 창에 eaT 화면과 붙인 사진도 저장한다.
 // 대조할 때만 `EATBID_PANEL_SHOTS_DIR`에 저장 폴더를 주고 돌린다 — 평소 e2e에서는 건너뛴다. 가짜 eaT·가짜 Server만 쓴다.
 const SHOTS_DIRECTORY = process.env.EATBID_PANEL_SHOTS_DIR;
 const WINDOW = { width: 1366, height: 768 } as const;
+const WIDE_WINDOWS = [{ width: 1920, height: 1080 }, { width: 2560, height: 1440 }] as const;
 const PANEL_WIDTH = 360;
 const PANEL_WIDTHS = [PANEL_WIDTH, 480] as const;
 const PANEL_HEIGHTS = [640, 760] as const;
@@ -64,7 +65,10 @@ async function shoot(name: string, eat: Page, panel: Page): Promise<void> {
     }
     await panel.screenshot({ path: path.join(directory, `${name}-${width}-full.png`), fullPage: true });
   }
-  await shootSideBySide(browser, eat, panel, WINDOW, PANEL_WIDTH, path.join(directory, `${name}-window.png`));
+  // 패널 폭은 창 폭과 상관없다. 창이 커지면 패널의 세로만 길어지므로 넓은 창에서도 한 장씩 남긴다.
+  for (const window of [WINDOW, ...WIDE_WINDOWS]) {
+    await shootSideBySide(browser, eat, panel, window, PANEL_WIDTH, path.join(directory, `${name}-window-${window.width}.png`));
+  }
 }
 
 type Act = (panel: Page, eat: Page) => Promise<void>;

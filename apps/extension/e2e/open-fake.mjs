@@ -14,6 +14,7 @@ import { E2E_FAKE_EAT_ORIGIN, E2E_FAKE_EAT_PORT, E2E_FAKE_SERVER_PORT, E2E_SITE_
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extension = path.join(root, ".output/chrome-mv3");
 const PANEL_WIDTH = 360;
+const EAT_WIDTH = 760;
 const HEIGHT = 760;
 const states = [...CONFIRMED_STATES, ...UNDRAWN_STATES].filter((state) => state.testOnly !== true);
 
@@ -48,6 +49,11 @@ const control = (route) => context.request.get(`${E2E_SITE_ORIGIN}${route}`);
 let opened = [];
 let restore = null;
 
+const [list] = context.pages();
+// 창이 화면 밖으로 나가면 크롬이 열지 않는다. 작은 화면에서는 패널을 오른쪽 끝에 붙이고 eaT 창을 남은 자리에 맞춘다.
+const screenSize = await list.evaluate(() => ({ width: screen.availWidth, height: screen.availHeight }));
+const panelLeft = Math.min(1230, screenSize.width - PANEL_WIDTH - 16);
+
 /** 앞에 연 두 창을 닫고 Server 스위치를 되돌린 뒤 고른 상태를 연다. */
 async function openState(name) {
   const state = states.find((candidate) => candidate.name === name);
@@ -58,17 +64,16 @@ async function openState(name) {
   if (state.control !== undefined) await control(state.control[0]);
   const open = async (url, left, width) => {
     const page = context.waitForEvent("page");
-    const tabId = await worker.evaluate(async (window) => (await chrome.windows.create(window))?.tabs?.[0]?.id, { url, left, width, top: 40, height: HEIGHT + 90, type: "popup" });
+    const tabId = await worker.evaluate(async (window) => (await chrome.windows.create(window))?.tabs?.[0]?.id, { url, left, width, top: 0, height: Math.min(HEIGHT + 90, screenSize.height), type: "popup" });
     return { page: await page, tabId };
   };
-  const eat = await open(`${E2E_FAKE_EAT_ORIGIN}/eat/detail?${new URLSearchParams(state.eat)}`, 460, 760);
+  const eat = await open(`${E2E_FAKE_EAT_ORIGIN}/eat/detail?${new URLSearchParams(state.eat)}`, Math.max(0, panelLeft - EAT_WIDTH - 10), Math.min(EAT_WIDTH, panelLeft - 10));
   await eat.page.waitForLoadState();
-  const panel = await open(`chrome-extension://${extensionId}/sidepanel.html?tab=${eat.tabId}`, 1230, PANEL_WIDTH + 16);
+  const panel = await open(`chrome-extension://${extensionId}/sidepanel.html?tab=${eat.tabId}`, panelLeft, PANEL_WIDTH + 16);
   opened = [eat.page, panel.page];
 }
 
 const rows = (list) => list.map(({ name, label, step }) => `<li><button data-name="${name}">${name} ${label}</button>${step === undefined ? "" : `<small> 연 뒤 ${step}</small>`}</li>`).join("");
-const [list] = context.pages();
 await list.exposeFunction("openState", openState);
 await control("/login");
 await list.setContent(`<!doctype html><meta charset="utf-8"><title>패널 상태</title><body style="font:15px sans-serif;line-height:2">
@@ -81,6 +86,7 @@ await list.evaluate(() => document.addEventListener("click", (event) => {
 console.log("상태 목록을 열었습니다. 목록 창을 닫으면 끝납니다.");
 if (process.env.EATBID_FAKE_HEADLESS === "1") {
   await openState("15-result");
+  await opened[1].getByTestId("panel-track").waitFor();
   console.log((await opened[1].locator("body").innerText()).slice(0, 200));
   await list.close();
 } else {

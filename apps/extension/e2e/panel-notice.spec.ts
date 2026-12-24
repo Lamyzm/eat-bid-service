@@ -173,3 +173,26 @@ test('다시 시도 뒤 값이 없는 공고의 기록이 늦게 와 판이 갈�
   await panel.close();
   await eat.close();
 });
+
+for (const bidNo of ['E261204-702487-0', 'E261204-702488-0']) {
+  test(`긴 상호 둘이 선의 양 끝에 서도 폭 360에서 이름표가 겹치지 않는다: ${bidNo}`, async () => {
+    const { eat, panel } = await openPair({ bidNo });
+    await expect(panel.getByTestId('panel-track')).toBeVisible();
+    const boxes = await panel.locator('.dn .lb').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()).map(({ left, right }) => ({ left, right })).sort((a, b) => a.left - b.left));
+    expect(boxes).toHaveLength(2);
+    expect(boxes[1]!.left - boxes[0]!.right).toBeGreaterThanOrEqual(2);
+    await panel.close();
+    await eat.close();
+  });
+}
+
+test('검정 주 단추의 초점 테두리는 판의 글자색이라 밝은 판에서도 보인다', async () => {
+  const { eat, panel } = await openPair();
+  await panel.getByTestId('panel-copy').focus();
+  await panel.keyboard.press('Shift+Tab');
+  const fill = panel.getByTestId('panel-fill');
+  await expect(fill).toBeFocused();
+  expect(await fill.evaluate((node) => getComputedStyle(node).outlineColor)).toBe(await panel.locator('.hero').evaluate((node) => getComputedStyle(node).color));
+  await panel.close();
+  await eat.close();
+});

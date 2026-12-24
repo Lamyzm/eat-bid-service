@@ -15,6 +15,8 @@ import { cancelledCard, closedCard, mineCard, resultCard } from './result-card';
 import { actionLabel, noValueCopy, pastSlot, stateCard } from './state-card';
 import { loadingCard, valueCard } from './value-card';
 
+const FETCHING = '받는 중이에요';
+
 const UPDATE_NOTE: Record<UpdateProgress, string | null> = {
   idle: null,
   fetching: null,
@@ -28,8 +30,9 @@ const UPDATE_NOTE: Record<UpdateProgress, string | null> = {
  */
 function updateCard(document: Document, progress: UpdateProgress, act: PanelActions): HTMLElement {
   const fetching = progress === 'fetching';
-  const update = button(document, [fetching ? '받는 중이에요' : '새 버전 받기'], act.update, 'pri', 'panel-update');
-  update.disabled = fetching;
+  // `disabled`로 끄면 누른 사람의 초점이 사라진다. 눌리지 않는다고만 알리고 자리는 지킨다.
+  const update = button(document, [fetching ? FETCHING : '새 버전 받기'], fetching ? () => undefined : act.update, 'pri', 'panel-update');
+  if (fetching) update.setAttribute('aria-disabled', 'true');
   const text = UPDATE_NOTE[progress];
   const note = text === null ? null : caption(document, [text], 'panel-update-note');
   if (note !== null) {
@@ -38,7 +41,7 @@ function updateCard(document: Document, progress: UpdateProgress, act: PanelActi
     note.id = 'panel-update-note';
     update.setAttribute('aria-describedby', note.id);
   }
-  const message = element(document, 'p', { className: 'msg', testId: 'panel-message' }, ['새 버전이 필요해요']);
+  const message = element(document, 'p', { className: 'msg', testId: 'panel-message' }, ['새 버전이 필요해요', fetching ? element(document, 'span', { className: 'sr' }, [`, ${FETCHING}`]) : null]);
   message.setAttribute('role', 'status');
   return hero(document, { tone: 'teal', title: firmTitle(document, null, 'eatbid 값'), body: [message, note], actions: [update] });
 }
