@@ -39,10 +39,19 @@ const USUAL_THROUGH = '2026-12-23T02:21:00Z';
 /** `unplaced`에서 지역을 읽지 못한 오늘 개찰 공고 수다. */
 export const UNPLACED_OPENINGS = 37;
 
+/** 계정마다 뒤늦게 결과가 들어온 횟수다. 횟수만큼 결과 갈래의 build가 바뀐다. */
 const arrivals = new Map<string, number>();
 
 export function resetNationalArrivals(): void {
   arrivals.clear();
+}
+
+/** 새 결과 셋이 들어온다. 시험이 부를 때만 들어온다 — 표지를 읽을 때마다 들어오게 하면 화면이 표지를 몇 번 읽었는지에 따라 소식의 수가 달라진다(#1343). */
+export function nationalArrivalResponse(request: Request): Response {
+  const account = nationalAccountOf(request);
+  if (account === undefined) return new Response(null, { status: 404 });
+  arrivals.set(account.key, (arrivals.get(account.key) ?? 0) + 1);
+  return new Response(null, { status: 204 });
 }
 
 const unavailable = () =>
@@ -108,10 +117,8 @@ export async function nationalHomeResponse(request: Request): Promise<Response |
   return Response.json(listTodayIntake.successResponses[200].schema.parse(winnersToday(account)));
 }
 
-/** 표지를 읽을 때마다 `live`에만 새 결과 셋이 붙는다. 붙은 만큼 결과 갈래의 build가 바뀐다. */
 function statusOf(account: NationalAccount, visibleThrough: boolean) {
   const late = COLLECTED_THROUGH[account.scene];
-  if (account.scene === 'live') arrivals.set(account.key, (arrivals.get(account.key) ?? 0) + 1);
   const through = late ?? USUAL_THROUGH;
   const lane = {
     state: late === undefined ? 'fresh' : 'late',
@@ -143,7 +150,7 @@ const lineageOf = (buildId: string) => ({
   regionScheme: 'eat.notice-region'
 });
 
-/** 상황마다 화면이 읽을 수 있는 줄이다. `arrived`는 `live`에서 뒤늦게 붙은 결과 수다. */
+/** 상황마다 화면이 읽을 수 있는 줄이다. `arrived`는 뒤늦게 들어온 결과 수다. */
 export function nationalRows(scene: NationalScene, arrived = 0): NationalRows {
   if (scene === 'holiday' || scene === 'blank') return { notices: [], results: [], openings: [] };
   const through = COLLECTED_THROUGH[scene] ?? HOME_NOW;

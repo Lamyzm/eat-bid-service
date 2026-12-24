@@ -199,7 +199,8 @@ const readinessQuery = sql`
         and relation.relkind = 'S'
         and has_sequence_privilege(current_user, relation.oid, 'USAGE,SELECT,UPDATE')
     ) as has_sequence_privilege,
-    -- 수집 관제(ADR 0092 결정 6)가 읽는 네 표의 SELECT만 허용한다. 그 밖의 ingest·monitoring 표는 SELECT도, 네 표에도 쓰기는 거부한다.
+    -- 수집 관제(ADR 0092 결정 6)가 읽는 네 표와, build 뒤에 수집된 결과를 찾는 발행 원장 두 표(#1344)의 SELECT만 허용한다. 그 밖의
+    -- ingest·monitoring 표는 SELECT도, 이 여섯 표에도 쓰기는 거부한다. 발행 원장 두 표의 권한은 이 검사가 배포된 다음 버전이 준다(#1348).
     -- raw 관측·정규화 본문은 서버가 읽을 이유가 없고 쓰기는 수집기·감시 평가기의 몫이다.
     exists (
       select 1
@@ -213,7 +214,8 @@ const readinessQuery = sql`
           or has_any_column_privilege(current_user, relation.oid, 'UPDATE')
           or has_any_column_privilege(current_user, relation.oid, 'REFERENCES')
           or (namespace.nspname, relation.relname) not in (
-              ('ingest', 'collection_source'), ('ingest', 'run'), ('monitoring', 'violation'), ('monitoring', 'round')
+              ('ingest', 'collection_source'), ('ingest', 'run'), ('ingest', 'publication'), ('ingest', 'publication_record'),
+              ('monitoring', 'violation'), ('monitoring', 'round')
             )
             and (
               has_table_privilege(current_user, relation.oid, 'SELECT')
