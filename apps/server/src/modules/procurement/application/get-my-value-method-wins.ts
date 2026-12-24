@@ -133,7 +133,7 @@ export class GetMyValueMethodWins {
         return { method, compared: comparison?.compared ?? 0, replayWon: comparison?.replayWon ?? 0 };
       }),
     }));
-    const head = { asOf, calculationVersion: VALUE_METHOD_CALCULATION_VERSION, span, methods, businesses, roundSummaryBuildId: tally.roundSummaryBuildId, replayBuild: tally.replayBuild };
+    const head = { asOf, calculationVersion: VALUE_METHOD_CALCULATION_VERSION, span, methods, businesses, roundSummaryBuildId: tally.roundSummary?.buildId ?? null, replayBuild: tally.replayBuild };
     if (input.missedMethod === null) return { ...head, missed: null };
     // 놓친 공고는 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다 — 숫자의 `replayWonMissed`와 같은 공고다.
     const missed = [...comparisonsOf(tally.tallies.auctions(span), input.missedMethod)]

@@ -17,7 +17,7 @@ function row(auctionAttemptId: bigint, registeredBusinessId: bigint, own: { won:
 
 const ledger = (rows: readonly AuctionLedgerRowRecord[]): AuctionLedgerRecord => ({
   asOf: Temporal.Instant.from("2026-12-15T03:00:00Z"),
-  calculationVersion: "auction-ledger-4",
+  calculationVersion: "auction-ledger-5",
   window: { fromMonth: kstMonth("2026-01"), throughMonth: kstMonth("2026-12") },
   roundSummaryBuildId: 40n,
   learnedValueBuild: null,
@@ -57,6 +57,6 @@ describe("학교 상세 내 성적 셈(#933)", () => {
   test("근거(창·계산 판·회차 요약 build)는 장부 그대로다", () => {
     const record = countOrganizationRecord(ledger([]));
     expect(record.window).toEqual({ fromMonth: kstMonth("2026-01"), throughMonth: kstMonth("2026-12") });
-    expect([record.calculationVersion, record.roundSummaryBuildId]).toEqual(["auction-ledger-4", 40n]);
+    expect([record.calculationVersion, record.roundSummaryBuildId]).toEqual(["auction-ledger-5", 40n]);
   });
 });

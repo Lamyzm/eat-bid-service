@@ -1,6 +1,7 @@
 /**
- * @module 책임: 학교(구매기관) 상세의 공개 사실 port를 기관 색인 범위 SQL로 구현한다 — 머리·참가제한지역·요약은 회차 요약 활성 build의 기관
- * 색인, 자주 넣는 업체는 업체 회차 mart 활성 build의 기관 색인으로 읽는다(#933).
+ * @module 책임: 학교(구매기관) 상세의 공개 사실 port를 기관 색인 범위 SQL로 구현한다 — 요약과 참가제한지역은 회차 요약의 기관
+ * 색인, 자주 넣는 업체는 업체 회차 mart 활성 build의 기관 색인으로 읽는다(#933). 같은 화면의 지난 공고 목록과 공고 수가 맞도록 앞의 둘은 기관 장부와 같은 관계로
+ * build 뒤의 수집까지 읽는다(ADR 0140).
  *
  * 참여 업체 수는 참가제한지역 회차 mart에서 회차 PK로 짚는다 — 심화 분석의 보통 참여와 같은 열이다. 이 mart에는 기관 색인이 없어 기관으로
  * 거르면 build 하나를 통째로 훑는다.
@@ -14,7 +15,9 @@ import type {
   OrganizationOpenedRange,
   OrganizationProfileRead,
 } from "../../application/organization-detail-reader";
-import type { AuctionReadDatabase } from "./drizzle-auction-reader";
+import { roundSummaryRelation, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
+import { readRoundSummarySource } from "../../../../platform/database/round-summary/round-summary-source";
+import type { AuctionReadDatabase, AuctionSnapshotDatabase } from "./drizzle-auction-reader";
 import { windowPredicate } from "./drizzle-auction-ledger-reader";
 import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
@@ -41,13 +44,12 @@ const count = (value: string | number): number => Number(value);
  * 창 안 기관 회차다. 격리된 회차와 개찰 시각이 없는 회차는 화면이 읽지 않는다(EAT-199) — 기관 장부와 같은 고르기다. `materialized`라
  * 요약 셈 여럿이 같은 회차 집합을 한 번만 만든다.
  */
-function organizationRoundsCte(organizationId: bigint, range: OrganizationOpenedRange): SQL {
+function organizationRoundsCte(rounds: RoundSummaryRelation, organizationId: bigint, range: OrganizationOpenedRange): SQL {
   return sql`
     rounds as materialized (
       select summary.auction_attempt_id, summary.auction_revision_id, summary.base_amount, summary.currency
-        from mart.org_round_summary summary
-       where summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-         and summary.organization_id = ${organizationId}
+        from ${rounds.rows} summary
+       where summary.organization_id = ${organizationId}
          and summary.quarantine_reason is null
          and summary.opened_at is not null
          and ${windowPredicate(sql`summary.opened_at`, range)}
@@ -56,11 +58,11 @@ function organizationRoundsCte(organizationId: bigint, range: OrganizationOpened
 
 /**
  * 요약 셈이다. 가운데 값은 `percentile_disc(0.5)`(아래쪽 가운데)라 실제 회차 하나의 값이다. 참여 업체 수는 회차마다 지역 줄 하나에서 읽고(한
- * 회차의 지역 줄은 같은 명단이다), 명단을 관측하지 못한 회차(null)와 0은 모름이라 표본에서 뺀다(AGENTS 3).
+ * 회차의 지역 줄은 같은 명단이다), 명단을 관측하지 못한 회차(null)와 0은 모름이라 표본에서 뺀다(AGENTS 3). 그 mart에 아직 없는 회차도 같다.
  */
-export function organizationSummaryQuery(organizationId: bigint, range: OrganizationOpenedRange): SQL {
+export function organizationSummaryQuery(rounds: RoundSummaryRelation, organizationId: bigint, range: OrganizationOpenedRange): SQL {
   return sql`
-    with ${organizationRoundsCte(organizationId, range)},
+    with ${organizationRoundsCte(rounds, organizationId, range)},
     participants as (
       select (select round_row.participant_count
                 from mart.eligibility_round round_row
@@ -80,9 +82,9 @@ export function organizationSummaryQuery(organizationId: bigint, range: Organiza
 }
 
 /** 창 안 기관 회차에 걸린 참가제한지역과 그 회차 수다. 회차마다 요약이 고정한 revision의 지역 코드를 읽는다. */
-export function organizationAreasQuery(organizationId: bigint, range: OrganizationOpenedRange): SQL {
+export function organizationAreasQuery(rounds: RoundSummaryRelation, organizationId: bigint, range: OrganizationOpenedRange): SQL {
   return sql`
-    with ${eligibilityAreaCodeCte()}, ${organizationRoundsCte(organizationId, range)}
+    with ${eligibilityAreaCodeCte()}, ${organizationRoundsCte(rounds, organizationId, range)}
     select code.code_value_id, code.code, code.scheme, code.label, count(distinct rounds.auction_attempt_id)::integer as auction_count
       from rounds
       join core.auction_revision_code_value link
@@ -187,36 +189,45 @@ function areaOf(row: AreaRow): { readonly area: CodeReferenceRecord; readonly au
   };
 }
 
-export class DrizzleOrganizationDetailReader implements OrganizationDetailReader {
-  constructor(private readonly database: AuctionReadDatabase) {}
+async function profileIn(
+  snapshot: AuctionReadDatabase,
+  input: { readonly organizationId: bigint; readonly range: OrganizationOpenedRange },
+): Promise<OrganizationProfileRead | null> {
+  const [head] = await rowsOf<HeadRow>(snapshot, sql`
+    select organization.organization_id, organization.type,
+           ${organizationLabelSql(sql`organization.organization_id`)} as name
+      from core.organization organization
+     where organization.organization_id = ${input.organizationId}`);
+  if (head === undefined) return null;
+  const roundSummaryLineage = await readActiveMartBuildLineage(snapshot, ORG_ROUND_SUMMARY);
+  const eligibilityRoundLineage = await readActiveMartBuildLineage(snapshot, ELIGIBILITY_ROUND);
+  const rounds = roundSummaryRelation(await readRoundSummarySource(snapshot));
+  const [summary] = await rowsOf<SummaryRow>(snapshot, organizationSummaryQuery(rounds, input.organizationId, input.range));
+  const areas = await rowsOf<AreaRow>(snapshot, organizationAreasQuery(rounds, input.organizationId, input.range));
+  if (summary === undefined) throw new TypeError("Organization summary query returned no row");
+  return {
+    head: { organizationId: bigintValue(head.organization_id), name: observedLabel(head.name), type: head.type },
+    areas: areas.map(areaOf),
+    summary: {
+      auctionCount: count(summary.auction_count),
+      participantMedian: summary.participant_median === null ? null : count(summary.participant_median),
+      participantSampleCount: count(summary.participant_sample),
+      baseAmountMedian: summary.base_amount_median === null || summary.currency === null
+        ? null
+        : moneyValue(summary.base_amount_median, summary.currency, true),
+      baseAmountSampleCount: count(summary.base_amount_sample),
+    },
+    roundSummaryLineage,
+    eligibilityRoundLineage,
+  };
+}
 
+export class DrizzleOrganizationDetailReader implements OrganizationDetailReader {
+  constructor(private readonly database: AuctionSnapshotDatabase) {}
+
+  /** 계보, 요약, 참가제한지역을 한 스냅샷에서 읽는다. 문장 사이에 build가 바뀌면 공고 수와 지역별 공고 수가 다른 build에서 나온다. */
   async readProfile(input: { readonly organizationId: bigint; readonly range: OrganizationOpenedRange }): Promise<OrganizationProfileRead | null> {
-    const [head] = await rowsOf<HeadRow>(this.database, sql`
-      select organization.organization_id, organization.type,
-             ${organizationLabelSql(sql`organization.organization_id`)} as name
-        from core.organization organization
-       where organization.organization_id = ${input.organizationId}`);
-    if (head === undefined) return null;
-    const roundSummaryLineage = await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY);
-    const eligibilityRoundLineage = await readActiveMartBuildLineage(this.database, ELIGIBILITY_ROUND);
-    const [summary] = await rowsOf<SummaryRow>(this.database, organizationSummaryQuery(input.organizationId, input.range));
-    const areas = await rowsOf<AreaRow>(this.database, organizationAreasQuery(input.organizationId, input.range));
-    if (summary === undefined) throw new TypeError("Organization summary query returned no row");
-    return {
-      head: { organizationId: bigintValue(head.organization_id), name: observedLabel(head.name), type: head.type },
-      areas: areas.map(areaOf),
-      summary: {
-        auctionCount: count(summary.auction_count),
-        participantMedian: summary.participant_median === null ? null : count(summary.participant_median),
-        participantSampleCount: count(summary.participant_sample),
-        baseAmountMedian: summary.base_amount_median === null || summary.currency === null
-          ? null
-          : moneyValue(summary.base_amount_median, summary.currency, true),
-        baseAmountSampleCount: count(summary.base_amount_sample),
-      },
-      roundSummaryLineage,
-      eligibilityRoundLineage,
-    };
+    return this.database.transaction((snapshot) => profileIn(snapshot, input), { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
   async readBidders(input: {

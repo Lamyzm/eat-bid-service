@@ -32,7 +32,7 @@ export const AREA_AWARDS_PAGE_SIZE = 30;
  */
 export const AREA_IN_USE_DAYS = 90;
 /** 줄 판정 규칙의 판이다. 낙찰 판정·창·anti-join 가운데 하나라도 바꾸면 올린다(AGENTS 7). */
-export const AREA_AWARDS_CALCULATION_VERSION = "area-awards-1";
+export const AREA_AWARDS_CALCULATION_VERSION = "area-awards-2";
 
 export interface AreaAwardRowRecord {
   readonly auctionAttemptId: bigint;
@@ -110,7 +110,7 @@ export class ListMyAreaAwards {
       const selected = pickMyLedgerBusinesses(all, query.businessIds);
       const chosen = selectedAreas(areaRecords, selected.map((business) => business.registeredBusinessId));
       const areaIds = areaIdsOf(chosen);
-      const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
+      const roundSummaryBuildId = (await this.ledger.roundSummaryBasis(handle))?.buildId ?? null;
       const areas = await this.reader.findAreaUse(handle, {
         areaIds,
         usedSince: today.subtract({ days: AREA_IN_USE_DAYS }).toZonedDateTime(KST_TIME_ZONE).toInstant(),

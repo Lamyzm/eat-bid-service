@@ -95,6 +95,7 @@ export class ReadNationalRegionCounts {
         day,
         window,
         builds: snapshot.builds,
+        roundSummary: snapshot.roundSummary,
         nextOpening: next === null ? null : { day: kstDateOf(next.dayStart), openings: next.openings },
       };
     }));

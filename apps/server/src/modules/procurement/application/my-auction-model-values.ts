@@ -162,9 +162,7 @@ export class GetMyAuctionModelValues {
     const opened = facts.rounds.flatMap((round) => round.openedAt === null ? [] : [{ ...round, openedAt: round.openedAt }]);
     // 전국 규칙은 하한 90% 개찰 회차만 센다. 다른 회차는 명단을 읽지 않아도 답이 정해진다(드리지 않는 값·계산 전).
     const ruleTargets = opened.filter((fact) => fact.floorRate === LEARNED_PICK_FLOOR_RATE).map((fact) => fact.auctionAttemptId);
-    const rules = needsRule && facts.roundSummaryBuildId !== null && ruleTargets.length > 0
-      ? await this.rules.find(handle, facts.roundSummaryBuildId, ruleTargets)
-      : [];
+    const rules = needsRule && ruleTargets.length > 0 ? await this.rules.find(handle, ruleTargets) : [];
     return {
       businesses,
       roundSummaryBuildId: facts.roundSummaryBuildId,

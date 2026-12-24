@@ -61,7 +61,7 @@ export class GetMyOpeningDay {
   constructor(
     private readonly snapshot: UnitOfWork,
     private readonly businesses: RegisteredBusinessReader,
-    private readonly summary: Pick<AuctionLedgerReader, "activeRoundSummaryBuildId">,
+    private readonly summary: Pick<AuctionLedgerReader, "roundSummaryBasis">,
     private readonly ledger: Pick<MyAuctionLedgerReader, "findRosterFacts">,
     private readonly submissions: OwnSubmissionReader,
     private readonly replay: ReplayValueReader,
@@ -110,7 +110,7 @@ export class GetMyOpeningDay {
     return this.snapshot.run(async (handle) => {
       // 계정의 활성 등록 전부다. 남의 업체는 묻지 않으므로 이 응답으로 다른 업체의 값을 볼 길이 없다.
       const businesses = await selectMyLedgerBusinesses(this.businesses, handle, workspaceId, null);
-      const roundSummaryBuildId = await this.summary.activeRoundSummaryBuildId(handle);
+      const roundSummaryBuildId = (await this.summary.roundSummaryBasis(handle))?.buildId ?? null;
       const supplierPartyIds = partiesOf(businesses);
       if (roundSummaryBuildId === null || supplierPartyIds.length === 0) return { businesses, roundSummaryBuildId, facts: [], submissions: [] };
       const { openedFrom, openedBefore } = window;

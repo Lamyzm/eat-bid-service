@@ -1,5 +1,5 @@
 /**
- * @module 책임: `내 지역 다른 공고` port를 활성 회차 요약의 개찰 기간에서 출발하는 집합 SQL(계정 투찰·관측 anti-join, 장부 회차 사실), 한 쪽
+ * @module 책임: `내 지역 다른 공고` port를 회차 요약의 개찰 기간에서 출발하는 집합 SQL(계정 투찰·관측 anti-join, 장부 회차 사실), 한 쪽
  * 회차의 낙찰 업체·참여 수 SQL과 코드 사용 여부 SQL로 구현한다.
  *
  * 지역 회차는 30일에 수천 건이다. 낙찰 판정에 드는 칸만 전부 읽고, 낙찰 업체·참여 수처럼 명단을 다시 훑는 칸은 보이는 쪽의 회차만 읽는다 —
@@ -9,11 +9,11 @@ import { sql, type SQL } from "drizzle-orm";
 
 import type { CodeReferenceRecord } from "../../application/auction-reader";
 import type { AreaAwardRoundQuery, AreaAwardRoundRecord, AreaAwardsReader, AreaRoundWinnerRecord, AreaUseRecord } from "../../application/area-awards-reader";
+import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import type { Temporal } from "@eatbid/domain";
 import { latestSoloBidLateral, ledgerRoundsCte, roundFactOf, rowsOf, windowPredicate, type FactRow } from "./drizzle-auction-ledger-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
 import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte } from "./eligibility-area-sql";
 import { bigintValue, observedLabel } from "./postgres-row-values";
 
@@ -26,21 +26,26 @@ const ids = (values: readonly bigint[]): SQL => sql`${bigintArrayLiteral(values)
  */
 const AREA_USE_RECENT_REVISIONS = 200;
 
-export function areaAwardRoundsQuery(query: AreaAwardRoundQuery): SQL {
+export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAwardRoundQuery): SQL {
   return sql`
     with area_rounds as materialized (
-      select distinct summary.auction_attempt_id, summary.auction_revision_id
-        from core.auction_revision_code_value link
-        join core.auction_revision revision on revision.auction_revision_id = link.auction_revision_id
-        join mart.org_round_summary summary
-          on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-         and summary.auction_attempt_id = revision.auction_attempt_id
-         and summary.auction_revision_id = link.auction_revision_id
-       where link.code_value_id = any(${ids(query.areaIds)})
-         and link.role = ${ELIGIBILITY_AREA_ROLE}
-         and summary.quarantine_reason is null
+      select summary.auction_attempt_id, summary.auction_revision_id
+        -- 공고마다 한 줄씩 찾는 at()을 쓰지 않는다. 지역 코드에서 출발하면 큰 지역은 지난 개정본 수십만 건을 다 거친다. 개찰 기간이 상수라 회차 요약에서 출발한다.
+        from ${rounds.rows} summary
+       where summary.quarantine_reason is null
          and summary.opened_at is not null
          and ${windowPredicate(sql`summary.opened_at`, query)}
+         -- 기간 안의 회차마다 고른 지역이 있는지 한 줄만 찾는다. 그냥 join하거나 exists로 쓰면 planner가 지역 코드의 지난 개정본 전부를 hash로 읽는 길을
+         -- 고를 수 있다(전국을 고른 합성 자료, #1344). 값 하나로 쓰는 부분질의는 그렇게 풀리지 않는다. 고른 지역이 둘 이상 걸린 회차가 있어 limit이 있어야 한다.
+         -- 찾은 코드를 고른 지역과 다시 견주는 것은 답을 바꾸지 않는다. planner가 남는 회차를 고른 지역 수에 비례해 셈하게 하려는 것이고, is not null로
+         -- 쓰면 기간 안의 회차가 모두 남는다고 셈한다.
+         and (
+           select link.code_value_id from core.auction_revision_code_value link
+            where link.auction_revision_id = summary.auction_revision_id
+              and link.role = ${ELIGIBILITY_AREA_ROLE}
+              and link.code_value_id = any(${ids(query.areaIds)})
+            limit 1
+         ) = any(${ids(query.areaIds)})
          -- 내가 넣은 공고는 뺀다. 장부(내 공고)와 같은 정의다 — 계정 업체의 투찰이 요약 revision 명단에 같은 개찰 시각으로 있으면 넣은
          -- 공고다. 그래서 한 회차는 두 목록 중 정확히 하나에 든다. 개찰 시각 등호가 연도 파티션을 하나로 줄인다 — 회차 id로 찾으면 회차마다
          -- 파티션 열둘을 훑는다(2026-12-14 운영 11월 측정).
@@ -58,9 +63,8 @@ export function areaAwardRoundsQuery(query: AreaAwardRoundQuery): SQL {
          )
     ),
     ${ledgerRoundsCte(
-      sql`area_rounds picked join mart.org_round_summary summary
-            on summary.auction_attempt_id = picked.auction_attempt_id
-           and summary.auction_revision_id = picked.auction_revision_id`,
+      sql`area_rounds area_round
+          cross join ${rounds.at(sql`area_round.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = area_round.auction_revision_id`)} summary`,
       query,
       // 단독입찰 처리 방법은 회차마다 (공고, 최신 관측) 색인을 앞에서 한 줄만 읽는다. 집합 CTE(latestSoloBidCte)로 붙이면 planner가
       // CTE 행 수를 1로 보고 회차마다 CTE 전체를 다시 훑는다 — 2,518회차에서 0.9초였다(2026-12-19 운영 측정, #1151).
@@ -88,13 +92,11 @@ const roundColumns = sql`rounds.auction_attempt_id, rounds.opened_at, rounds.org
  * 한 쪽 회차의 낙찰 업체 후보와 참여 업체 수다. 낙찰 업체는 목록과 같은 장부 조각(`ledgerRoundsCte`의 낙찰 업체 lateral)이 고르므로 두
  * 읽기가 다른 업체를 고르지 않는다. 같은 읽기 스냅샷에서 부른다.
  */
-export function roundWinnersQuery(query: AreaAwardRoundQuery & { readonly auctionAttemptIds: readonly bigint[] }): SQL {
+export function roundWinnersQuery(rounds: RoundSummaryRelation, query: AreaAwardRoundQuery & { readonly auctionAttemptIds: readonly bigint[] }): SQL {
   return sql`
     with ${ledgerRoundsCte(
       sql`(
-        select * from mart.org_round_summary page
-         where page.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-           and page.auction_attempt_id = any(${ids(query.auctionAttemptIds)})
+        select * from ${rounds.rows} page where page.auction_attempt_id = any(${ids(query.auctionAttemptIds)})
       ) summary`,
       query,
       latestSoloBidLateral(),
@@ -112,17 +114,16 @@ export function roundWinnersQuery(query: AreaAwardRoundQuery & { readonly auctio
   `;
 }
 
-export function roundAreasQuery(auctionAttemptIds: readonly bigint[]): SQL {
+export function roundAreasQuery(rounds: RoundSummaryRelation, auctionAttemptIds: readonly bigint[]): SQL {
   return sql`
     with ${eligibilityAreaCodeCte()}
     select summary.auction_attempt_id, code.code_value_id, code.code, code.scheme, code.label
-      from mart.org_round_summary summary
+      from ${rounds.rows} summary
       join core.auction_revision_code_value link
         on link.auction_revision_id = summary.auction_revision_id
        and link.role = ${ELIGIBILITY_AREA_ROLE}
       join eligibility_area_code code on code.code_value_id = link.code_value_id
-     where summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-       and summary.auction_attempt_id = any(${ids(auctionAttemptIds)})
+     where summary.auction_attempt_id = any(${ids(auctionAttemptIds)})
      order by summary.auction_attempt_id, code.code
   `;
 }
@@ -164,8 +165,9 @@ function codeOf(row: CodeRow): CodeReferenceRecord {
 
 export class DrizzleAreaAwardsReader implements AreaAwardsReader {
   async findRounds(snapshot: TransactionHandle, query: AreaAwardRoundQuery): Promise<readonly AreaAwardRoundRecord[]> {
-    if (query.areaIds.length === 0) return [];
-    return (await rowsOf<RoundRow>(snapshot, areaAwardRoundsQuery(query))).map((row) => ({ round: roundFactOf(row) }));
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null || query.areaIds.length === 0) return [];
+    return (await rowsOf<RoundRow>(snapshot, areaAwardRoundsQuery(rounds, query))).map((row) => ({ round: roundFactOf(row) }));
   }
 
   async findRoundWinners(
@@ -173,8 +175,9 @@ export class DrizzleAreaAwardsReader implements AreaAwardsReader {
     query: AreaAwardRoundQuery & { readonly auctionAttemptIds: readonly bigint[] },
   ): Promise<ReadonlyMap<bigint, AreaRoundWinnerRecord>> {
     const byRound = new Map<bigint, AreaRoundWinnerRecord>();
-    if (query.auctionAttemptIds.length === 0) return byRound;
-    for (const row of await rowsOf<WinnerRow>(snapshot, roundWinnersQuery(query))) {
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null || query.auctionAttemptIds.length === 0) return byRound;
+    for (const row of await rowsOf<WinnerRow>(snapshot, roundWinnersQuery(rounds, query))) {
       byRound.set(bigintValue(row.auction_attempt_id), {
         winner: row.winner_party_id === null
           ? null
@@ -187,8 +190,9 @@ export class DrizzleAreaAwardsReader implements AreaAwardsReader {
 
   async findRoundAreas(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, readonly CodeReferenceRecord[]>> {
     const byRound = new Map<bigint, CodeReferenceRecord[]>();
-    if (auctionAttemptIds.length === 0) return byRound;
-    for (const row of await rowsOf<CodeRow & Readonly<{ auction_attempt_id: string | bigint }>>(snapshot, roundAreasQuery(auctionAttemptIds))) {
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null || auctionAttemptIds.length === 0) return byRound;
+    for (const row of await rowsOf<CodeRow & Readonly<{ auction_attempt_id: string | bigint }>>(snapshot, roundAreasQuery(rounds, auctionAttemptIds))) {
       const id = bigintValue(row.auction_attempt_id);
       byRound.set(id, [...byRound.get(id) ?? [], codeOf(row)]);
     }

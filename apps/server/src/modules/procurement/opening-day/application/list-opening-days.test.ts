@@ -84,7 +84,7 @@ describe("개찰일 목록 조회", () => {
     const useCase = new ListMyOpeningDays(
       snapshot,
       { find: async () => ({ kind: "not-found" }), list: async () => [business(3n, 7701n), business(4n, null), business(5n, 7702n)] },
-      { activeRoundSummaryBuildId: async () => 601n },
+      { roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }) },
       port,
       fixedClock(NOW),
     );

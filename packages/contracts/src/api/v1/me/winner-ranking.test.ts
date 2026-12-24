@@ -36,6 +36,7 @@ describe("낙찰 업체 순위 operation 계약(#1242)", () => {
       .toMatchObject({ success: true, data: { businessId: ["3"], include: ["cumulative"], winnerId: "9001" } });
     expect(parse({ include: ["title"], winnerId: "9001" })).toMatchObject({ success: true, data: { include: ["title"] } });
     expect(parse({ fromMonth: "2026-01", throughMonth: "2026-12" }).success).toBe(true);
+    expect(parse({ include: ["cumulative", "collected"] })).toMatchObject({ success: true, data: { include: ["cumulative", "collected"] } });
   });
 
   test("시간순이 아닌 구간·기록 첫 달보다 앞에서 끝나는 구간·모르는 덧붙임·0 업체 id는 400 대상이다", () => {
@@ -49,6 +50,8 @@ describe("낙찰 업체 순위 operation 계약(#1242)", () => {
 
   test("응답은 순위 줄과 사업장 순위를 싣고 누적·고른 업체 칸은 물었을 때만 있다", () => {
     expect(myWinnerRankingV1ResponseSchema.parse(response)).toEqual(response);
+    const collected = { resultsThrough: "2026-12-03T02:41:07.12Z", publicationsAfterBuild: 2 };
+    expect(myWinnerRankingV1ResponseSchema.parse({ ...response, basis: { ...response.basis, collected } }).basis.collected).toEqual(collected);
     expect(myWinnerRankingV1ResponseSchema.safeParse({ ...response, top: [rank(0, "7701", 2)] }).success).toBe(false);
     expect(myWinnerRankingV1ResponseSchema.safeParse({ ...response, top: Array.from({ length: maxWinnerRankingTop + 1 }, (_, index) => rank(1, String(index + 1), 1)) }).success)
       .toBe(false);
