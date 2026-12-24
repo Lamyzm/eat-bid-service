@@ -52,8 +52,18 @@ function asDataset(value: unknown): NexacroDataset | null {
     : null;
 }
 
+/**
+ * eaT 응답의 금액 열(`EFT_ALL_AMT`·`BGNG_PRC`)은 `bigdecimal`이고, Nexacro Dataset은 그 값을 글자나 숫자가 아니라 `nexacro.Decimal`
+ * 객체로 준다(#1351, 공개 nexacro17 런타임 `Data.js`의 `toDecimalFromText`). 런타임도 이 객체를 `_type_name`으로 가린다.
+ */
+function isDecimal(value: unknown): value is { toString(): string } {
+  return property(value, '_type_name') === 'Decimal';
+}
+
 function text(value: unknown): string | null {
   if (typeof value === 'string') return value;
+  // 개발자 안내서가 정한 꺼내는 길은 toString()이다. valueOf()·Number()는 부동소수로 뭉개므로 쓰지 않는다.
+  if (isDecimal(value)) return value.toString();
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : null;
 }
 
@@ -64,15 +74,19 @@ function firstRow(dataset: unknown, column: string): string | null {
 }
 
 /**
- * 열이 아예 없으면 null(안 넣음)과 가를 수 없으니 숫자가 아닌 글자를 돌려 판정이 "못 읽음"으로 두게 한다. eaT가 열 이름을 바꾸면
- * 넣은 공고를 "안 넣음"으로 남기는 대신 관측을 내지 않는다(AGENTS 3).
+ * 열이 아예 없거나 값이 모르는 형식이면 null(안 넣음)과 가를 수 없으니 숫자가 아닌 글자를 돌려 판정이 "못 읽음"으로 두게 한다. eaT가
+ * 열 이름이나 형식을 바꾸면 넣은 공고를 "안 넣음"으로 남기는 대신 관측을 내지 않는다(AGENTS 3).
  */
 export const MISSING_COLUMN = '열 없음';
+const UNKNOWN_FORMAT = '모르는 형식';
 
 function firstRowColumn(dataset: unknown, column: string): string | null {
   const rows = asDataset(dataset);
-  if (rows !== null && typeof rows.getColIndex === 'function' && rows.getColIndex(column) < 0) return MISSING_COLUMN;
-  return firstRow(dataset, column);
+  if (rows === null) return null;
+  if (typeof rows.getColIndex === 'function' && rows.getColIndex(column) < 0) return MISSING_COLUMN;
+  if (rows.getRowCount() < 1) return null;
+  const value = rows.getColumn(0, column);
+  return value === null || value === undefined ? null : text(value) ?? UNKNOWN_FORMAT;
 }
 
 /** `form` 아래로 Div 이름을 따라 내려간다. Nexacro Div는 불러온 폼을 `form`에 둔다. */
