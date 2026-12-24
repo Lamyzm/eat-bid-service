@@ -138,7 +138,7 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         expect(await reader.readActiveForFirm(supplierPartyId - 2n)).toBeNull();
         // 업체 묶음 읽기는 한 문장이고, 성적 없는 업체도 열쇠로 남는다(ADR 0125). 선정 읽기는 끝 12달만이다.
         const firms = await reader.readActiveForFirms([supplierPartyId, supplierPartyId - 2n]);
-        expect(firms.get(supplierPartyId)?.rows.length).toBe(3);
+        expect(firms.get(supplierPartyId)).toMatchObject({ buildId: BigInt(live), rows: [{}, {}, {}] });
         expect(firms.get(supplierPartyId - 2n)).toBeNull();
         // 확인 대상 상태: 활성 성적이 2025-10~2026-11(14달)을 담으므로 1년은 끝이고, 3년으로 고르면 아직 끝이 아니다(#1041).
         const store = new DrizzleValueCheckStore();
