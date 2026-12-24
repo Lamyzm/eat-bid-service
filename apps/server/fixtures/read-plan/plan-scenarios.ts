@@ -76,6 +76,7 @@ import { DrizzleOwnSubmissionReader } from "../../src/modules/procurement/openin
 import { DrizzleAnalysisOptionReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-option-reader";
 import { DrizzleAnalysisMonthlyReader } from "../../src/modules/procurement/analysis/infrastructure/drizzle/drizzle-analysis-monthly-reader";
 import { DrizzleBeforeOpeningFactReader } from "../../src/modules/procurement/auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
+import { DrizzleAuctionItemReadingReader } from "../../src/modules/procurement/open-auctions/infrastructure/drizzle/drizzle-auction-item-reading-reader";
 import { DrizzleAuctionRebidReader } from "../../src/modules/procurement/open-auctions/infrastructure/drizzle/drizzle-auction-rebid-reader";
 import { DrizzleResultAuctionLabelReader } from "../../src/modules/procurement/result-auctions/infrastructure/drizzle/drizzle-result-auction-label-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
@@ -86,7 +87,9 @@ import { DrizzleMyFloorBidReader } from "../../src/modules/procurement/infrastru
 import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-filter-counts-reader";
 import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
+import { ENTERED_AUCTION_LIMIT, ENTERED_OBSERVATION_DAYS } from "../../src/modules/procurement/notice-board/application/list-my-entered-auctions";
 import { recentBidAreasQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
+import { enteredAuctionsQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-entered-auction-reader";
 import { bidHistoryTallyQuery } from "../../src/modules/procurement/bid-history-summary/infrastructure/drizzle/drizzle-bid-history-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
@@ -223,7 +226,7 @@ export const planScenarios: readonly PlanScenario[] = [
     run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
       const reader = new DrizzleAuctionLedgerReader();
       const window = windowBefore(samples, 365);
-      await reader.activeRoundSummaryBuildId(snapshot);
+      await reader.roundSummaryBasis(snapshot);
       await reader.findBySupplier(snapshot, { ...window, supplierPartyId: samples.supplierPartyId });
       await reader.findByOrganization(snapshot, {
         ...window,
@@ -456,7 +459,7 @@ export const planScenarios: readonly PlanScenario[] = [
       const reader = new DrizzleOpeningDayListReader();
       const window = { ...windowBefore(samples, openingDayListSpanDays), publishedThrough: samples.anchor };
       await reader.list(snapshot, window);
-      await reader.listOwn(snapshot, { ...window, buildId: samples.roundSummaryBuildId ?? 1n, supplierPartyIds: [samples.supplierPartyId] });
+      await reader.listOwn(snapshot, { ...window, supplierPartyIds: [samples.supplierPartyId] });
     }),
   },
   {
@@ -645,6 +648,11 @@ export const planScenarios: readonly PlanScenario[] = [
     run: ({ database, samples }) => new DrizzleAuctionRebidReader(database).findRebid(samples.auctionAttemptId),
   },
   {
+    reader: procurementFeature("open-auctions", "drizzle-auction-item-reading-reader.ts"),
+    name: "공고 상세 — 읽어 낸 품목",
+    run: ({ database, samples }) => new DrizzleAuctionItemReadingReader(database).findItemReading(samples.auctionAttemptId),
+  },
+  {
     reader: procurementFeature("analysis", "drizzle-analysis-monthly-reader.ts"),
     name: "분석 — 달마다 값",
     // 공고 상세 지역 낙찰률을 펼친 꼴이다 — 기초금액 대비 축과 기초금액 비슷한 공고(#1245).
@@ -659,9 +667,21 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "분석 — 이력 표",
     run: async ({ database, samples }) => {
       const reader = new DrizzleAnalysisHistoryReader(database);
-      await reader.activeLineage();
+      await reader.activeLineage(true);
       await reader.readPage({ ...cohort(samples), population: "target", buildId: samples.roundSummaryBuildId ?? 0n, cursorAttemptId: null, limit: 50 });
     },
+  },
+  {
+    reader: procurement("drizzle-analysis-history-reader.ts"),
+    name: "분석 — 이력(읽어 낸 품목으로도 거르기)",
+    run: ({ database, samples }) => new DrizzleAnalysisHistoryReader(database).readPage({
+      ...cohort(samples),
+      itemFilter: { kind: "atoms", atoms: ["육류"], unknown: true, withReadings: true },
+      population: "comparison",
+      buildId: samples.roundSummaryBuildId ?? 0n,
+      cursorAttemptId: null,
+      limit: 50,
+    }),
   },
   // 조건 막대의 판 셋이다(#1011). 판마다 따로 재야 한 판의 읽기가 다른 판에 묻히지 않는다.
   {
@@ -676,6 +696,14 @@ export const planScenarios: readonly PlanScenario[] = [
     reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
     name: "분석 — 품목 선택지",
     run: ({ database, samples }) => new DrizzleAnalysisOptionReader(database).readItemOptions(cohort(samples)),
+  },
+  {
+    reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
+    name: "분석 — 품목 선택지(읽어 낸 품목까지)",
+    run: ({ database, samples }) => new DrizzleAnalysisOptionReader(database).readItemOptions({
+      ...cohort(samples),
+      itemFilter: { kind: "all", withReadings: true },
+    }),
   },
   {
     reader: procurementFeature("analysis", "drizzle-analysis-option-reader.ts"),
@@ -746,6 +774,27 @@ export const planScenarios: readonly PlanScenario[] = [
     },
   },
   {
+    reader: procurement("drizzle-open-auction-reader.ts"),
+    name: "열린 공고 목록 — 읽어 낸 품목으로도 거르고 줄에 싣기",
+    run: ({ database, samples }) => new DrizzleOpenAuctionReader(database).listOpen({
+      asOf: openAsOf(samples),
+      ...openFilters(samples),
+      sidoCodeValueId: null,
+      sigunguCodeValueIds: null,
+      itemAtoms: ["육류"],
+      includeUnknownRegion: false,
+      eligibilityAreaCodeValueIds: null,
+      includeUnknownItem: true,
+      withItemReadings: true,
+      onlyWithoutBids: false,
+      closesWithinHours: null,
+      closesOnKst: null,
+      announcedOnKst: null,
+      cursor: null,
+      limit: 100,
+    }),
+  },
+  {
     reader: procurement("drizzle-open-auction-summary-reader.ts"),
     name: "열린 공고 요약 — 넣을 공고 칩·막대 수(facets, 전국 범위)",
     run: ({ database, samples }) => {
@@ -763,7 +812,9 @@ export const planScenarios: readonly PlanScenario[] = [
         calendarFrom: today,
         calendarTo: today,
         floorRateFilter: "90",
-        facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId] },
+        // 화면이 읽어 낸 품목까지 세는 꼴이 더 무겁다(ADR 0138).
+        withItemReadings: true,
+        facets: { day: today, areaCodeValueIds: [samples.eligibilityAreaCodeValueId], areaWithSido: true },
       });
     },
   },
@@ -830,9 +881,8 @@ export const planScenarios: readonly PlanScenario[] = [
   {
     reader: procurement("drizzle-national-rule-round-reader.ts"),
     name: "상세 방식별 지난 값 — 전국 규칙 명단",
-    // 회차 요약 PK(build, 회차)로 개정본을 찾고 그 회차·개찰 시각의 명단 줄을 센다(#1197). 표본에 요약 build가 없으면 첫 번호로 잰다.
-    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
-      new DrizzleNationalRuleRoundReader().find(snapshot, samples.roundSummaryBuildId ?? 1n, [samples.auctionAttemptId])),
+    // 회차 요약 PK(build, 회차)로 개정본을 찾고 그 회차·개찰 시각의 명단 줄을 센다(#1197).
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleNationalRuleRoundReader().find(snapshot, [samples.auctionAttemptId])),
   },
   {
     reader: procurement("drizzle-business-area-reader.ts"),
@@ -848,6 +898,17 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "넣을 공고 — 최근 넣은 지역(석 달)",
     run: ({ database, samples }) =>
       database.execute(recentBidAreasQuery({ supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 90), limit: 6 })),
+  },
+  {
+    reader: procurementFeature("notice-board", "drizzle-entered-auction-reader.ts"),
+    name: "넣을 공고 — 개찰 전 넣은 공고",
+    run: ({ database, samples }) => database.execute(enteredAuctionsQuery({
+      workspaceId: samples.workspaceId,
+      registeredBusinessIds: [1n, 2n, 3n],
+      asOf: samples.anchor,
+      observedFrom: samples.anchor.subtract({ hours: 24 * ENTERED_OBSERVATION_DAYS }),
+      limit: ENTERED_AUCTION_LIMIT + 1,
+    })),
   },
   {
     reader: procurementFeature("bid-history-summary", "drizzle-bid-history-reader.ts"),
@@ -1033,8 +1094,8 @@ export const planScenarios: readonly PlanScenario[] = [
       // 표본 DB에 활성 build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다. 하루는 기준 시각 앞 24시간이다.
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
       for (const kind of ["notices", "results"] as const) {
-        const lineage = await reader.activeBuild(kind);
-        const scope = { kind, buildId: lineage?.buildId ?? 1n, window, eligibilityAreaIds: null };
+        const active = await reader.activeBuild(kind);
+        const scope = { kind, buildId: active?.lineage.buildId ?? 1n, rounds: active?.rounds ?? null, window, eligibilityAreaIds: null };
         await reader.overview(scope);
         await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
         await reader.page(scope, { sidoId: null, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });
@@ -1047,9 +1108,10 @@ export const planScenarios: readonly PlanScenario[] = [
     run: async ({ database, samples }) => {
       const reader = new DrizzleIntakeTodayReader(database);
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
-      const notices = { kind: "notices" as const, buildId: (await reader.activeBuild("notices"))?.buildId ?? 1n, window, eligibilityAreaIds: null };
-      const resultBuild = (await reader.activeBuild("results"))?.buildId ?? 1n;
-      const results = { kind: "results" as const, buildId: resultBuild, window, eligibilityAreaIds: null };
+      const notices = { kind: "notices" as const, buildId: (await reader.activeBuild("notices"))?.lineage.buildId ?? 1n, rounds: null, window, eligibilityAreaIds: null };
+      const active = await reader.activeBuild("results");
+      const rounds = active?.rounds ?? null;
+      const results = { kind: "results" as const, buildId: active?.lineage.buildId ?? 1n, rounds, window, eligibilityAreaIds: null };
       // 홈 새 공고 펼침의 가장 무거운 꼴이다 — 품목(미표시 포함)과 찾기를 함께 건 최근 60줄.
       await reader.page(notices, {
         sidoId: null, runId: null, cursor: null, perRun: null, limit: 60,
@@ -1059,7 +1121,7 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.lastArrivalBefore(notices);
       await reader.page(results, { sidoId: null, runId: null, cursor: null, perRun: null, limit: 60 });
       await reader.winners(results, 10);
-      await reader.openings({ buildId: resultBuild, from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
+      await reader.openings({ from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
     },
   },
   {
@@ -1086,9 +1148,9 @@ export const planScenarios: readonly PlanScenario[] = [
       const reader = new DrizzleIntakeTodayReader(database);
       const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
       for (const kind of ["notices", "results"] as const) {
-        const lineage = await reader.activeBuild(kind);
+        const active = await reader.activeBuild(kind);
         // 화면이 내 사업장 지역으로 보내는 목록이다. 표본 회차의 제한지역 하나로 거름이 실제 개정본을 짚게 한다.
-        const scope = { kind, buildId: lineage?.buildId ?? 1n, window, eligibilityAreaIds: [samples.eligibilityAreaCodeValueId] };
+        const scope = { kind, buildId: active?.lineage.buildId ?? 1n, rounds: active?.rounds ?? null, window, eligibilityAreaIds: [samples.eligibilityAreaCodeValueId] };
         await reader.overview(scope);
         await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
         await reader.page(scope, { sidoId: samples.sidoCodeValueId, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });

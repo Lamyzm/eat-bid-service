@@ -14,7 +14,13 @@ import {
 import { HOME_NOW, HOME_TODAY } from './home/source';
 import { feedOf } from './national/feed';
 import { regionCounts, type NationalRows } from './national/regions';
-import { nationalAccountOf, type NationalAccount, type NationalScene } from './national/scene';
+import {
+  COLLECTED_THROUGH,
+  USUAL_THROUGH,
+  nationalAccountOf,
+  type NationalAccount,
+  type NationalScene
+} from './national/scene';
 import {
   ARRIVING_RESULTS,
   NOTICE_SOURCE,
@@ -30,19 +36,22 @@ const SLOW_MILLISECONDS = 1_800;
 const NOTICE_BUILD = 7_001;
 /** 새 홈의 내 칸이 센 build와 같다(`home/responses.ts`). 다르면 홈이 열리자마자 내 칸을 다시 읽는다. */
 const RESULT_BUILD = 40;
-/** 상황마다 화면이 반영한 마지막 수집 시각이다. */
-const THROUGH: Partial<Record<NationalScene, string>> = {
-  late: '2026-12-23T01:30:00Z',
-  stalled: '2026-12-22T09:30:00Z'
-};
-const USUAL_THROUGH = '2026-12-23T02:21:00Z';
 /** `unplaced`에서 지역을 읽지 못한 오늘 개찰 공고 수다. */
 export const UNPLACED_OPENINGS = 37;
 
+/** 계정마다 뒤늦게 결과가 들어온 횟수다. 횟수만큼 담은 결과 수집의 시각이 나아가고 build는 그대로다(ADR 0140). */
 const arrivals = new Map<string, number>();
 
 export function resetNationalArrivals(): void {
   arrivals.clear();
+}
+
+/** 새 결과 셋이 들어온다. 시험이 부를 때만 들어온다 — 표지를 읽을 때마다 들어오게 하면 화면이 표지를 몇 번 읽었는지에 따라 소식의 수가 달라진다(#1343). */
+export function nationalArrivalResponse(request: Request): Response {
+  const account = nationalAccountOf(request);
+  if (account === undefined) return new Response(null, { status: 404 });
+  arrivals.set(account.key, (arrivals.get(account.key) ?? 0) + 1);
+  return new Response(null, { status: 204 });
 }
 
 const unavailable = () =>
@@ -88,10 +97,15 @@ export async function nationalHomeResponse(request: Request): Promise<Response |
         statusOf(account, searchParams.has('include'))
       )
     );
-  if (operation === getIntakeRegionCounts)
+  if (operation === getIntakeRegionCounts) {
+    const asked = getIntakeRegionCounts.querySchema.safeParse(queryOf(searchParams));
+    if (!asked.success) return Response.json({ title: 'bad query' }, { status: 400 });
     return Response.json(
-      getIntakeRegionCounts.successResponses[200].schema.parse(regionsOf(account))
+      getIntakeRegionCounts.successResponses[200].schema.parse(
+        regionsOf(account, asked.data.include !== undefined)
+      )
     );
+  }
   if (operation === listIntakeFeed) {
     const asked = listIntakeFeed.querySchema.safeParse(queryOf(searchParams));
     if (!asked.success) return Response.json({ title: 'bad query' }, { status: 400 });
@@ -99,7 +113,7 @@ export async function nationalHomeResponse(request: Request): Promise<Response |
       listIntakeFeed.successResponses[200].schema.parse({
         ...feedOf(listedRows(account), asked.data),
         listedDay: IS_EMPTY_TODAY.has(account.scene) ? HOME_YESTERDAY : HOME_TODAY,
-        meta: metaOf(account, 'intake-feed-v1')
+        meta: metaOf(account, 'intake-feed-v1', asked.data.include !== undefined)
       })
     );
   }
@@ -108,10 +122,8 @@ export async function nationalHomeResponse(request: Request): Promise<Response |
   return Response.json(listTodayIntake.successResponses[200].schema.parse(winnersToday(account)));
 }
 
-/** 표지를 읽을 때마다 `live`에만 새 결과 셋이 붙는다. 붙은 만큼 결과 갈래의 build가 바뀐다. */
 function statusOf(account: NationalAccount, visibleThrough: boolean) {
-  const late = THROUGH[account.scene];
-  if (account.scene === 'live') arrivals.set(account.key, (arrivals.get(account.key) ?? 0) + 1);
+  const late = COLLECTED_THROUGH[account.scene];
   const through = late ?? USUAL_THROUGH;
   const lane = {
     state: late === undefined ? 'fresh' : 'late',
@@ -123,15 +135,26 @@ function statusOf(account: NationalAccount, visibleThrough: boolean) {
     results: lane,
     visible: {
       openAuctionBuildId: String(NOTICE_BUILD),
-      roundSummaryBuildId: resultBuildOf(account),
-      ...(visibleThrough ? { noticesThrough: through, resultsThrough: through } : {})
+      roundSummaryBuildId: String(RESULT_BUILD),
+      ...(visibleThrough
+        ? { noticesThrough: through, resultsThrough: resultsThroughOf(account) }
+        : {})
     },
-    asOf: HOME_NOW
+    asOf: readAt(account)
   };
 }
 
-function resultBuildOf({ key }: NationalAccount): string {
-  return String(RESULT_BUILD + (arrivals.get(key) ?? 0));
+/** 서버가 답한 시각이다. 새 결과가 들어올 때마다 1초씩 나아간다. 화면은 표지의 시각이 바뀔 때마다 뒤처진 조회를 한 번 다시 읽는다. */
+function readAt({ key }: NationalAccount): string {
+  const at = new Date(Date.parse(HOME_NOW) + (arrivals.get(key) ?? 0) * 1_000);
+  return at.toISOString().replace('.000Z', 'Z');
+}
+
+/** 응답이 담은 마지막 결과 수집의 시각이다. 새 결과가 들어올 때마다 1초씩 나아간다. */
+function resultsThroughOf({ key, scene }: NationalAccount): string {
+  const from = Date.parse(COLLECTED_THROUGH[scene] ?? USUAL_THROUGH);
+  const through = new Date(from + (arrivals.get(key) ?? 0) * 1_000);
+  return through.toISOString().replace('.000Z', 'Z');
 }
 
 const lineageOf = (buildId: string) => ({
@@ -143,10 +166,10 @@ const lineageOf = (buildId: string) => ({
   regionScheme: 'eat.notice-region'
 });
 
-/** 상황마다 화면이 읽을 수 있는 줄이다. `arrived`는 `live`에서 뒤늦게 붙은 결과 수다. */
+/** 상황마다 화면이 읽을 수 있는 줄이다. `arrived`는 뒤늦게 들어온 결과 수다. */
 export function nationalRows(scene: NationalScene, arrived = 0): NationalRows {
   if (scene === 'holiday' || scene === 'blank') return { notices: [], results: [], openings: [] };
-  const through = THROUGH[scene] ?? HOME_NOW;
+  const through = COLLECTED_THROUGH[scene] ?? HOME_NOW;
   const notices = arrivedBy(NOTICE_SOURCE, through);
   const fresh = ARRIVING_RESULTS.slice(0, arrived).toReversed();
   const results = [...fresh, ...arrivedBy(RESULT_SOURCE, through)];
@@ -172,24 +195,32 @@ function listedRows(account: NationalAccount): NationalRows {
 
 const arrivedCount = ({ key }: NationalAccount) => (arrivals.get(key) ?? 0) * 3;
 
-function metaOf(account: NationalAccount, calculationVersion: string) {
+function metaOf(account: NationalAccount, calculationVersion: string, withCollected: boolean) {
   return {
-    asOf: HOME_NOW,
+    asOf: readAt(account),
     day: HOME_TODAY,
     lineage: {
       notices: lineageOf(String(NOTICE_BUILD)),
-      results: lineageOf(resultBuildOf(account))
+      results: lineageOf(String(RESULT_BUILD))
     },
+    ...(withCollected
+      ? {
+          collected: {
+            resultsThrough: resultsThroughOf(account),
+            publicationsAfterBuild: arrivals.get(account.key) ?? 0
+          }
+        }
+      : {}),
     calculationVersion
   };
 }
 
-function regionsOf(account: NationalAccount) {
+function regionsOf(account: NationalAccount, withCollected: boolean) {
   return {
     ...regionCounts(nationalRows(account.scene, arrivedCount(account)), HOME_TODAY),
     nextOpening:
       account.scene === 'holiday' ? { day: '2026-12-24', openings: OPENING_SOURCE.length } : null,
-    meta: metaOf(account, 'intake-regions-v1')
+    meta: metaOf(account, 'intake-regions-v1', withCollected)
   };
 }
 
@@ -203,9 +234,9 @@ function winnersToday(account: NationalAccount) {
     nextCursor: null,
     bySido: { sidos: [], unknownRegionCount: 0 },
     meta: {
-      asOf: HOME_NOW,
+      asOf: readAt(account),
       day: HOME_TODAY,
-      lineage: lineageOf(resultBuildOf(account)),
+      lineage: lineageOf(String(RESULT_BUILD)),
       calculationVersion: 'intake-today-v1',
       sampleCount: results.length
     },

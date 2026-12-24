@@ -21,10 +21,12 @@ export const RESULT_AUCTION_COMPARES = ["replay-only", "mine-only", "both", "dif
 export const resultAuctionCompareFilterSchema = z.enum(RESULT_AUCTION_COMPARES).meta({ id: "ResultAuctionCompareFilter" });
 
 /**
- * 덧붙일 칸이다. `counts` 공고 단위 결과 건수와 방식 넷의 비교 건수(`counts`·`compare`). 기간 전체를 방식 넷으로 세므로 거름 칩을 그릴 때만
- * 보낸다 — 닫힌 칸과 다음 쪽 읽기에는 필요 없다.
+ * 덧붙일 칸이다.
+ * - `counts` 공고 단위 결과 건수와 방식 넷의 비교 건수(`counts`·`compare`). 기간 전체를 방식 넷으로 세므로 거름 칩을 그릴 때만 보낸다 — 닫힌 칸과
+ *   다음 쪽 읽기에는 필요 없다.
+ * - `title` 줄마다 공고 제목(`title`). 품목을 적지 않은 공고가 무엇인지 제목으로 말하는 화면이 보낸다(#1180).
  */
-export const MY_RESULT_AUCTIONS_INCLUDES = ["counts"] as const;
+export const MY_RESULT_AUCTIONS_INCLUDES = ["counts", "title"] as const;
 export const myResultAuctionsIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_RESULT_AUCTIONS_INCLUDES)).min(1).max(MY_RESULT_AUCTIONS_INCLUDES.length),
@@ -56,7 +58,8 @@ type ResultAuctionsQuery = {
 
 /**
  * 결과 기간 집계와 같은 구간 규칙이고, 거름 둘(`result`·`compare`)은 하나만 고른다. 방식은 비교 거름에만 뜻이 있다. `ids` 다시 읽기는 쪽·거름·
- * 찾기·건수와 함께 오지 못한다 — 함께 오면 어느 쪽을 따랐는지 응답이 말하지 못한다. 모두 화면의 결함이라 400이다.
+ * 찾기·건수와 함께 오지 못한다 — 함께 오면 어느 쪽을 따랐는지 응답이 말하지 못한다. 줄에 칸을 더할 뿐인 `title`은 함께 온다. 모두 화면의 결함이라
+ * 400이다.
  */
 function resultAuctionsRule<Query extends ResultAuctionsQuery>(ctx: z.core.ParsePayload<Query>): void {
   const { fromMonth, throughMonth, result, method, compare, q, cursor, ids, include } = ctx.value;
@@ -69,7 +72,8 @@ function resultAuctionsRule<Query extends ResultAuctionsQuery>(ctx: z.core.Parse
   if (result !== undefined && compare !== undefined) issue("결과 거름과 비교 거름은 하나만 고릅니다.", "compare");
   if (method !== undefined && compare === undefined) issue("방식은 비교 거름과 함께 고릅니다.", "method");
   if (ids === undefined) return;
-  const pageOrFilter = cursor !== undefined || result !== undefined || compare !== undefined || q !== undefined || include !== undefined;
+  const pageOrFilter = cursor !== undefined || result !== undefined || compare !== undefined || q !== undefined
+    || include?.includes("counts") === true;
   if (pageOrFilter) issue("다시 읽기는 쪽·거름·찾기·건수와 함께 보내지 않습니다.", "ids");
 }
 

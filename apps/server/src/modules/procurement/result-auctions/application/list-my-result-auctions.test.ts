@@ -103,7 +103,7 @@ function harness() {
   const labelReads: string[] = [];
   const replayReads: string[] = [];
   const ledger: AuctionLedgerReader = {
-    activeRoundSummaryBuildId: async () => 601n,
+    roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }),
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
@@ -268,12 +268,14 @@ describe("결과 공고 목록(#1244)", () => {
 
   test("응답은 공개 계약을 통과하고 이용권과 상관없는 값만 싣는다", async () => {
     const { list } = harness();
-    const response = toMyResultAuctionsResponse(await run(list, input({ compare: { filter: "differs", method: "selected" }, withCounts: true })));
+    const response = toMyResultAuctionsResponse(await run(list, input({ compare: { filter: "differs", method: "selected" }, withCounts: true })), { withTitle: true });
     expect(myResultAuctionsV1ResponseSchema.parse(response)).toEqual(response);
     expect(response.compare?.map((row) => row.method)).toEqual(["selected", "k2", "b0", "v6"]);
-    const plain = toMyResultAuctionsResponse(await run(list, input()));
+    expect(response.rows.map((row) => row.title)).toEqual(response.rows.map(() => "축산물 구매"));
+    const plain = toMyResultAuctionsResponse(await run(list, input()), { withTitle: false });
     expect(myResultAuctionsV1ResponseSchema.parse(plain)).toEqual(plain);
     expect("counts" in plain).toBe(false);
+    expect(plain.rows.some((row) => "title" in row)).toBe(false);
     expect(plain.rows.find((row) => row.auctionId === "8005")?.itemLabel).toBeNull();
   });
 });

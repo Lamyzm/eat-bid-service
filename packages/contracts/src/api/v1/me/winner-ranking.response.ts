@@ -9,6 +9,7 @@ import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { collectedResultsSchema } from "../../../values/mart-lineage";
 import { percentagePointDifferenceWireSchema } from "../../../values/rate";
 import { auctionLedgerValueSchema } from "./auction-ledger.response";
 import { myAuctionLedgerResultSchema } from "./auction-ledger-mine.response";
@@ -71,6 +72,7 @@ export const winnerRankingCumulativeSchema = z.strictObject({
 /**
  * 고른 업체가 낙찰한 내 공고 하나다(`winnerId`). 값은 결과 장부와 같은 규칙이다.
  *
+ * - `title`: 공고 제목이고 `include=title`을 보낸 요청에만 있다. 제목을 모르면 null이다.
  * - `bidderCount`: 명단 줄 수다. 명단을 관측하지 못했으면 null이다.
  * - `floor`·`winning`: 하한과 낙찰 값(기초금액 대비 %·원)이다. 옮길 수 없으면 null이다.
  * - `mine`: 이 공고에 넣은 고른 사업장마다 내 값과 결과다. 화면은 낙찰 값에 가장 가까운 줄을 `내 값`으로 쓴다.
@@ -83,6 +85,7 @@ export const winnerRankingAuctionSchema = z.strictObject({
     label: z.string().min(1).max(200).nullable(),
   }),
   itemLabel: z.string().min(1).max(512).nullable(),
+  title: z.string().min(1).max(500).nullable().optional(),
   bidderCount: nonNegativeCountSchema.nullable(),
   floor: auctionLedgerValueSchema.nullable(),
   winning: auctionLedgerValueSchema.nullable(),
@@ -136,6 +139,8 @@ export const myWinnerRankingV1ResponseSchema = z.strictObject({
     calculationVersion: z.string().min(1).max(64),
     /** 회차 요약 활성 build다. 없으면 null이고 숫자는 모두 0이다. */
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
+    /** 숫자가 담은 결과 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 활성 build가 없으면 null이다. */
+    collected: collectedResultsSchema.nullable().optional(),
   }),
 }).meta({ id: "MyWinnerRankingV1Response" });
 

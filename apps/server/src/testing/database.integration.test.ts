@@ -148,11 +148,17 @@ describe("owner 범위 PostgreSQL 경계", () => {
         ["core write", () => api`insert into core.auction_attempt (source_system, external_bid_id) values ('x', 'x')`],
         ["mart write", () => api`update mart.api_read_probe set probe_id = 2`],
         ["raw 관측 read", () => api`select * from ingest.raw_observation`],
+        ["정규화 본문 read", () => api`select normalized_payload from ingest.normalized_record`],
+        // 발행 원장 두 표는 필요한 열만 읽는다(ADR 0140 결정 8). 나머지 열과 표 전체는 막힌다.
+        ["발행의 나머지 열 read", () => api`select canonical_fingerprint from ingest.publication`],
+        ["발행 표 전체 read", () => api`select * from ingest.publication`],
         ["알림 원장 read", () => api`select * from monitoring.notification`],
         ["수집 실행 write", () => api`delete from ingest.run`],
         ["수집 모드 write", () => api`delete from ingest.collection_source`],
         ["경보 write", () => api`update monitoring.violation set resolved_at = null`],
         ["감시 회차 write", () => api`delete from monitoring.round`],
+        ["발행 write", () => api`update ingest.publication set status = 'failed'`],
+        ["발행 구성원 write", () => api`delete from ingest.publication_record`],
         ["monitoring DDL", () => api`create table monitoring.api_attack (id bigint)`],
         ["role change", () => api`create role api_escalation`],
         ["migration write", () => api`update drizzle.__drizzle_migrations set name = 'tampered'`],
@@ -179,15 +185,25 @@ describe("owner 범위 PostgreSQL 경계", () => {
       await expect(readiness.isReady()).resolves.toBe(false);
       await owner`revoke update on mart.api_read_probe from eatbid_api`;
       await expect(readiness.isReady()).resolves.toBe(true);
-      // provisioning이 준 수집 관제 네 표 읽기(ADR 0092 결정 6)로 준비이고, 그 네 표 밖의 읽기나 네 표의 쓰기는 준비 아님이다.
+      // provisioning이 준 여섯 표 읽기(수집 관제 넷은 ADR 0092 결정 6, 발행 원장 둘은 ADR 0140 결정 8)로 준비이고, 그 밖의 읽기나 쓰기는 준비 아님이다.
       for (const read of [
         api`select count(*)::int as count from ingest.collection_source`,
         api`select count(*)::int as count from ingest.run`,
         api`select count(*)::int as count from monitoring.violation`,
         api`select count(*)::int as count from monitoring.round`,
+        api`select count(*)::int as count, max(greatest(activated_at, projection_progressed_at)) as finished_at from ingest.publication
+             where status = 'published' and run_id is not null and publication_id is not null`,
+        api`select count(normalized_record_id)::int as count from ingest.publication_record where publication_id is not null`,
       ]) {
         expect(await read).toHaveLength(1);
       }
+      // 발행 원장 두 표도 읽기만 준비다. 쓰기가 생기면 준비 아님이다(#1348). 정규화 본문을 읽게 되면 역시 준비 아님이다.
+      await owner`grant select (normalized_payload) on ingest.normalized_record to eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(false);
+      await owner`revoke select (normalized_payload) on ingest.normalized_record from eatbid_api`;
+      await owner`grant delete on ingest.publication_record to eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(false);
+      await owner`revoke delete on ingest.publication_record from eatbid_api`;
       await owner`grant select on ingest.raw_observation to eatbid_api`;
       await expect(readiness.isReady()).resolves.toBe(false);
       await owner`revoke select on ingest.raw_observation from eatbid_api`;
@@ -198,8 +214,9 @@ describe("owner 범위 PostgreSQL 경계", () => {
       await expect(readiness.isReady()).resolves.toBe(false);
       await owner`revoke update (title) on monitoring.violation from eatbid_api`;
       await expect(readiness.isReady()).resolves.toBe(true);
-      // 권한이 없던 옛 운영 상태로 돌아가도 준비다. 그 동안은 관제 조회만 503이다.
-      await owner`revoke select on ingest.collection_source, ingest.run, monitoring.violation, monitoring.round from eatbid_api`;
+      // 권한이 없던 옛 운영 상태로 돌아가도 준비다. 권한은 앱보다 먼저 배포되므로 실제로는 이 상태에서 조회하지 않는다.
+      await owner`revoke select on ingest.collection_source, ingest.run, ingest.publication, ingest.publication_record, monitoring.violation, monitoring.round
+        from eatbid_api`;
       await owner`revoke usage on schema ingest, monitoring from eatbid_api`;
       await expect(readiness.isReady()).resolves.toBe(true);
       const after = await owner`

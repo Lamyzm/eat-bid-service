@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { BREAKPOINT_PX } from '../src/shared/lib/breakpoints';
+import { hydrated } from './support/hydrated';
 import { expectWindowFit, measureWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const HOME = '/preview/parts/expand-board';
@@ -41,11 +42,7 @@ async function settled(page: Page): Promise<void> {
 async function boardReady(page: Page): Promise<void> {
   const toggle = page.locator('[data-slot="tile-toggle"]').first();
   await expect(toggle).toBeVisible();
-  await expect
-    .poll(() =>
-      toggle.evaluate((node) => Object.keys(node).some((key) => key.startsWith('__reactProps')))
-    )
-    .toBe(true);
+  await hydrated(toggle);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await settled(page);
 }
@@ -122,8 +119,10 @@ test.describe('여닫기', () => {
   test('쉬지 않고 여러 칸을 눌러도 마지막에 누른 칸 하나만 열려 있고 닫힌다', async ({ page }) => {
     await openBoard(page, HOME);
     const names = ['다음 개찰까지', '이번 달 낙찰', '오늘 전국 개찰', '낙찰 1위 업체'];
+    // 마우스로 누르면 자리를 잰 뒤 누르기까지 칸이 움직여, 누름이 옆 칸이나 칸 사이의 빈 바탕에 떨어지기도 한다. 빈 바탕을 누르면 판이 닫힌다(#1381).
+    // 글쇠는 칸이 움직이는 중에도 초점이 있는 단추로 들어간다.
     for (let round = 0; round < 3; round += 1)
-      for (const name of names) await tile(page, name).click({ force: true });
+      for (const name of names) await tile(page, name).press('Enter');
     await expect(tile(page, '낙찰 1위 업체')).toHaveAttribute('aria-expanded', 'true');
     await expect(page).toHaveURL(/\?open=rank$/);
     await expect(expanded(page)).toHaveCount(1);

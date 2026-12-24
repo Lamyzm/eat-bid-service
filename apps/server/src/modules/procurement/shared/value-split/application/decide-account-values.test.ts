@@ -151,6 +151,17 @@ describe("한 계정의 사업장 값 정하기", () => {
     expect(store.assignments.filter((entry) => entry.baseAmount.amount === "2000000.00").every((entry) => entry.reason === "carried")).toBe(true);
   });
 
+  test("기초금액이 정정된 뒤에도 빠진 사업장의 배수는 비워 두고 다시 등록하면 돌려준다", async () => {
+    const store = storeOf(TEN);
+    const [stays, leaves, newcomer] = [TEN[0]!, TEN[1]!, TEN[5]!];
+    await splitAccountValues(store).decide(inputOf([stays, leaves], [rowOf(1n)]));
+    const cellFor = (id: bigint, base: string) => store.assignments.find((entry) => entry.registeredBusinessId === id && entry.baseAmount.amount === base)?.cell;
+    await splitAccountValues(store).decide(inputOf([stays, newcomer], [rowOf(1n, "2000000")]));
+    expect(cellFor(newcomer.id, "2000000.00")).not.toBe(cellFor(leaves.id, "1000000.00"));
+    await splitAccountValues(store).decide(inputOf([stays, newcomer, leaves], [rowOf(1n, "2000000")]));
+    expect(cellFor(leaves.id, "2000000.00")).toBe(cellFor(leaves.id, "1000000.00"));
+  });
+
   test("같은 사업장을 다른 계정이 먼저 봤으면 그 값을 이어받아 두 계정에서 같은 값이다", async () => {
     const store = storeOf(TEN);
     const first = await splitAccountValues(store).decide(inputOf(TEN.slice(0, 3), [rowOf(1n)]));
@@ -246,12 +257,12 @@ describe("한 계정의 사업장 값 정하기", () => {
     expect(new Set(TEN.map((shop) => amountOf(values.of(2n, shop.id)))).size).toBe(TEN.length);
   });
 
-  test("마감 뒤 미리 보기는 배정한 값을 읽고 없으면 계산만 하며 기록하지 않는다", async () => {
+  test("마감 뒤 미리 보기는 배정한 값을 읽고 배정이 없으면 원래 값을 내며 기록하지 않는다", async () => {
     const store = storeOf(TEN);
     const assigned = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n)]));
     const preview = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n), rowOf(2n)], { mode: "preview" }));
     expect(preview.of(1n, 21n)).toEqual(assigned.of(1n, 21n));
-    expect(preview.of(2n, 21n)).toMatchObject({ kind: "value", source: { kind: "assigned", stored: false } });
+    for (const shop of TEN) expect(preview.of(2n, shop.id)).toMatchObject({ kind: "value", method: "learned", source: { kind: "learned-firm" } });
     expect(store.calls.append).toBe(1);
   });
 });
@@ -270,5 +281,8 @@ describe("값 모델 목록의 모델별 값", () => {
     expect(TEN.map((shop) => models.get(shop.id)!.b0)).toEqual(TEN.map((shop) => raw.get(shop.id)!.b0));
     expect(TEN.every((shop) => models.get(shop.id)!.v6 === null)).toBe(true);
     expect(own.modelsOf(1n, raw)).toBe(raw);
+    // 자기 값을 내지 못한 모델의 줄은 형제의 회차로 고른 값으로 채우지 않는다.
+    const silent = new Map(TEN.map((shop) => [shop.id, { k2: null, v6: null, b0: null }] as const));
+    expect([...values.modelsOf(1n, silent).values()]).toEqual([...silent.values()]);
   });
 });

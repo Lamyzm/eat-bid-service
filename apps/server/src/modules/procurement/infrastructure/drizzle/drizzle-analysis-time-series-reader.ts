@@ -206,7 +206,7 @@ export class DrizzleAnalysisTimeSeriesReader implements AnalysisTimeSeriesReader
         this.database.execute(analysisCoverageSql(query, fromMonth, toMonth)),
         this.database.execute(analysisExclusionSql(fromMonth, toMonth)),
         this.overlays(query),
-        readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
+        readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY, query.itemFilter.withReadings),
         readActiveMartBuildAsOf(this.database, ORG_ROUND_SUMMARY),
       ]);
     const pointRows = rows<PointRow>(pointResult);

@@ -7,6 +7,8 @@
 - Supersedes: [ADR 0058](0058-analysis-charts-use-echarts.md) 결정 1("분석 그림(시간별 추이와 앞으로의 분포·비교
   그림)은 Apache ECharts로 그린다")을 **아래 결정 1의 기준에 드는 그림에 한해** 대체한다. 그 밖의 분석 그림은 0058 그대로
   ECharts로 그리고, 0058 결정 2~6도 그 그림에 그대로 걸린다.
+- Superseded-in-part-by: [0139](0139-expand-board-plots-stay-inline-svg.md) — 결정 1의 범위를 펼침판 칸 안의 그림에 한해 넓혀 대체한다(2026-12-24).
+  결정 2~4는 펼침판 그림에도 적용하되, Tab 정지와 표를 두는 방법은 0139 결정 3이 정한다.
 - 관련 작업: #720(상위 #563, [PDR-0021](../product/decisions/0021-analysis-chart-bundle.md), 명세
   [analysis-charts.md](../product/analysis-charts.md) §5·§8.4)
 - 승인: 총괄(2026-12-11), 사장님 위임(2026-12-10)에 근거. 0058은 사용자가 승인했고(2026-09-28) 결정 2는 "번들보다 조작과

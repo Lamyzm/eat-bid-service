@@ -1,4 +1,4 @@
-/** @module 책임: mart 파생물을 읽은 활성 build 하나의 계보와 모집단 보유율 wire value를 소유한다. */
+/** @module 책임: mart 파생물을 읽은 활성 build 하나의 계보·모집단 보유율과, 회차 요약이 어느 결과 수집까지 담았는지의 wire value를 소유한다. */
 import { z } from "zod";
 
 import { positiveBigintTextSchema, sourceReleaseIdTextSchema } from "../atoms/identifier";
@@ -31,5 +31,19 @@ export const martBuildLineageSchema = z.strictObject({
   regionScheme: z.string().min(1).max(64).nullable(),
 });
 
+/**
+ * 응답의 회차 요약 숫자가 어느 결과 수집까지 담았는지다(ADR 0140). 응답은 `include=collected`로 물은 요청에만 싣고, 회차 요약의 활성 build가 없으면
+ * 통째로 null이다.
+ *
+ * - `resultsThrough`: 정기 결과 수집 가운데 마지막 발행이 끝난 시각이다. 이때까지 발행을 끝낸 결과는 숫자에 모두 들어 있다. 새 결과가 없던 회차에서도 앞으로
+ *   간다. 끝난 발행이 하나도 없으면 null이다. 수집 표지(`getIntakeStatus`)의 `visible.resultsThrough`와 같은 식으로 낸다.
+ * - `publicationsAfterBuild`: 활성 build가 읽은 뒤에 끝나 업무 사실(`core`)에서 바로 읽은 발행의 수다. 0이면 숫자가 모두 build에서 나왔다.
+ */
+export const collectedResultsSchema = z.strictObject({
+  resultsThrough: instantTextSchema.nullable(),
+  publicationsAfterBuild: z.number().int().nonnegative().max(2_147_483_647),
+});
+
+export type CollectedResultsWire = z.infer<typeof collectedResultsSchema>;
 export type MartCoverage = z.infer<typeof martCoverageSchema>;
 export type MartBuildLineageWire = z.infer<typeof martBuildLineageSchema>;

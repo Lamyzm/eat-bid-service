@@ -34,6 +34,8 @@ async function run(
     readonly startedAt: string;
     readonly endedAt?: string;
     readonly status: "published" | "validated" | "running" | "planned" | "failed";
+    /** 발행이 마지막 묶음을 반영한 시각이다. 적으면 발행도 심는다. run의 `endedAt`은 반영을 시작한 시각이다. */
+    readonly finishedAt?: string;
   },
 ): Promise<void> {
   runSequence += 1;
@@ -47,6 +49,13 @@ async function run(
     values (${id}::uuid, ${input.mode}, ${input.status}, ${"a".repeat(40)}, 'eat-parser-1', ${input.workflow},
       ${input.startedAt}::timestamptz, ${ended}::timestamptz, ${input.status === "failed" ? "SOURCE_CONTRACT" : null},
       1, 1, ${input.status === "published" ? 1 : 0}, 0)`;
+  if (input.finishedAt === undefined) return;
+  await owner`
+    insert into ingest.publication
+      (publication_id, run_id, status, validated_at, activated_at, expected_count, normalized_count, published_count, canonical_fingerprint,
+       projector_version, projected_member_count, projection_progressed_at)
+    values (${id}::uuid, ${id}::uuid, 'published', ${ended}::timestamptz, ${ended}::timestamptz, 1, 1, 1, ${"c".repeat(64)}, 'projector-1', 1,
+      ${input.finishedAt}::timestamptz)`;
 }
 
 async function activeBuild(owner: TestSql, martName: string, startedAt?: string): Promise<string> {
@@ -163,25 +172,29 @@ describe("수집 표지 reader·판정(PostgreSQL)", () => {
     });
   }, 180_000);
 
-  test("화면이 받은 마지막 수집 회차는 build를 계산하기 시작한 앞에 끝난 갈래 회차라 결과 수집이 멈추면 다른 이유로 build가 서도 멈춘다(#1243)", async () => {
+  test("화면이 반영한 시각은 새 공고면 build 계산 앞에 끝난 회차까지, 개찰 결과면 build 뒤라도 발행을 끝낸 마지막 회차까지이고 재처리로는 바뀌지 않는다(#1243, #1344)", async () => {
     await withDatabase(async ({ owner, api }) => {
       await owner`truncate table ingest.run cascade`;
       const kst = (time: string) => Temporal.PlainDateTime.from(`2026-12-14T${time}`).toZonedDateTime("Asia/Seoul").toInstant().toString();
-      // 결과 수집은 08:30에 멈췄다. 09:05에 끝난 재처리가 09:10에 회차 요약 build를 세웠고, 09:20에 끝난 결과 회차는 그 build 계산 뒤라 없다.
-      await run(owner, { mode: "poll-results", workflow: "r-0825", startedAt: kst("08:25:00"), endedAt: kst("08:30:00"), status: "published" });
-      await run(owner, { mode: "replay", workflow: "replay-1", startedAt: kst("08:40:00"), endedAt: kst("09:05:00"), status: "published" });
-      await run(owner, { mode: "poll-results", workflow: "r-0915", startedAt: kst("09:15:00"), endedAt: kst("09:20:00"), status: "published" });
+      // 결과 회차는 08:30에 반영을 시작해 08:31에 끝냈다. 09:05에 끝난 재처리가 09:10에 회차 요약 build를 세웠다.
+      await run(owner, { mode: "poll-results", workflow: "r-0825", startedAt: kst("08:25:00"), endedAt: kst("08:30:00"), finishedAt: kst("08:31:00"), status: "published" });
+      await run(owner, { mode: "replay", workflow: "replay-1", startedAt: kst("08:40:00"), endedAt: kst("09:05:00"), finishedAt: kst("09:06:00"), status: "published" });
       // 새 공고 갈래는 정리 회차도 화면 줄을 싣는 회차다.
       await run(owner, { mode: "daily-reconcile", workflow: "reconcile-1", startedAt: kst("05:00:00"), endedAt: kst("07:10:00"), status: "published" });
       await activeBuild(owner, "org_round_summary", kst("09:10:00"));
       await activeBuild(owner, "open_auction_snapshot", kst("07:15:00"));
 
-      const status = await Effect.runPromise(useCaseOf(api).execute());
+      const status = async () => Effect.runPromise(useCaseOf(api).execute());
 
-      expect(status.visible.resultsThrough?.toString()).toBe(kst("08:30:00"));
-      expect(status.visible.noticesThrough?.toString()).toBe(kst("07:10:00"));
-      // 마지막으로 끝난 결과 회차(`lastPublishedAt`)는 09:20이다 — 두 시각은 뜻이 다르다.
-      expect(status.results.lastPublishedAt?.toString()).toBe(kst("09:20:00"));
+      // 결과 수집이 멈춘 동안에는 재처리로 build가 서도 이 시각이 그대로다.
+      const stopped = await status();
+      expect([stopped.visible.resultsThrough?.toString(), stopped.visible.noticesThrough?.toString()]).toEqual([kst("08:31:00"), kst("07:10:00")]);
+
+      // build 뒤에 끝난 결과 회차도 화면이 바로 읽는다. 마지막 회차(`lastPublishedAt`)는 반영을 시작한 시각이라 1분 앞이다.
+      await run(owner, { mode: "poll-results", workflow: "r-0915", startedAt: kst("09:15:00"), endedAt: kst("09:20:00"), finishedAt: kst("09:21:00"), status: "published" });
+      const collected = await status();
+      expect([collected.visible.resultsThrough?.toString(), collected.results.lastPublishedAt?.toString()]).toEqual([kst("09:21:00"), kst("09:20:00")]);
+      expect(collected.visible.noticesThrough?.toString()).toBe(kst("07:10:00"));
     });
   }, 120_000);
 

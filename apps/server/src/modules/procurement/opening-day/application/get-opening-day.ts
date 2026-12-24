@@ -16,7 +16,7 @@ import { OpeningDayBeforeList, openingDayListWindow, OpeningDayNotOnCalendar, op
  * 상태 판정·건수·점 셈·공고를 고르는 규칙의 판이다. 하나라도 바꾸면 올린다(AGENTS 7). ETag에도 들어가 화면이 옛 셈의 본문을 계속 쓰지 않는다.
  * 개찰일 목록도 같은 판을 쓴다.
  */
-export const OPENING_DAY_CALCULATION_VERSION = "opening-day-1";
+export const OPENING_DAY_CALCULATION_VERSION = "opening-day-2";
 
 /** 개찰 전에도 공고문에 있는 사실이다. 명단에서 온 값은 여기 두지 않는다. */
 export type OpeningDayNoticeRecord = Pick<

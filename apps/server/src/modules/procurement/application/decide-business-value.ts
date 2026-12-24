@@ -64,8 +64,6 @@ export type BusinessValueRecord =
     readonly position: Position;
     readonly source: {
       readonly kind: "assigned";
-      /** 기록으로 남은 배정인가다. 마감 뒤에 마감 시각 기준으로 계산만 한 값이면 거짓이고, 고객이 그 값을 봤다는 뜻이 아니다. */
-      readonly stored: boolean;
       readonly entry: BidDisplayEntry | null;
     };
   }

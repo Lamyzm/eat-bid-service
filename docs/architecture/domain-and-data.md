@@ -288,6 +288,12 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
 - **`posted_at`은 원천의 초 단위 등록 시각이다(#634, ADR 0115 결정 2).** `announced_at`은 날짜뿐인 `PBANC_YMD`라 하루 중 언제
   올라왔는지 말하지 못한다. eat-v7부터 `ds_info.FRST_REG_DT`를 `schedule.postedAt`(가산 optional)으로 읽어 이 열에 둔다. null은
   "그 해석이 읽지 않았거나 원천이 비웠다"이고 재파싱으로 채운다. 이 값이 "게시 순간"인지는 측정이 가른다.
+- **`opened_at`은 개찰 예정 시각이고 실제로 연 시각은 `actual_opened_at`이다(#1311).** 앞의 것은 `ds_info.OPNG_DT`, 뒤의 것은
+  `ds_info.RL_OPNG_HR`이며 대개 뒤의 것이 늦다. eat-v8부터 `schedule.actualOpenedAt`(가산 optional)으로 읽어 새 열에 둔다. 정렬·파티션·
+  기간 조건은 계속 `opened_at`을 쓴다. null은 "그 해석이 읽지 않았거나, 아직 열지 않았거나, 원천의 꼴이 달라 읽지 못했다"이다. 꼴이 다른
+  값은 공고를 격리하지 않고 정규화가 사유를 로그에 남긴다. null을 예정 시각으로 채워 보여 주지 않는다.
+- **품목 칸 밖의 품목 글자는 정규화 기록에만 남긴다(#1311).** eat-v8은 품목 내역(`ds_itemList.MLFD_CLASS_NM`)과 공동구매 학교 줄
+  (`ds_schList.ITEM_GB_NM`)의 글자를 `itemWording`에 원문 그대로 싣는다. core 열과 mart 해석은 없다. 제품은 제목만 읽는다(ADR 0138).
 - **`AwardDecision`은 revision당 0 또는 1이다.** 근거는 전수 리포트의 `multiple_award_rows = 0`이며,
   위반이 관측되면 두 행을 만드는 것이 아니라 격리한다.
 - **낙찰 행은 명단 행을 FK로 가리키지 않는다.** `awarded_roster_ordinal`은 같은 revision 명단의 관측
@@ -327,7 +333,8 @@ eaT 명단 행의 판정 코드 `BID_STT`는 레이크 전수 11,080,463행에�
 **예정가격과 기초금액이 다른 것을 센 회차는 기초금액 축으로 옮기지 않는다.** 예정가격 ÷ 기초금액이 0.5~2배 밖이면 그날
 하한 비율과 투찰률 축 낙찰률은 `null`이다(2026-10-16 최신 개정본 1,885,705회차 중 198회차, `mart-r13`). 예정가격이 단가로
 적힌 꼴이거나 원천 입력 오류(기초금액 430원)라 옮긴 값에 뜻이 없고, 그런 값 하나가 투찰률 열을 넘쳐 과거 기록 mart build 전체를
-실패시켰다(EAT-365). 그날 하한 금액과 하한 미만 수는 예정가격 축이라 그대로 만들고, 행은 격리하지 않는다.
+실패시켰다(EAT-365). 그날 하한 금액과 하한 미만 수는 예정가격 축이라 그대로 만들고, 행은 격리하지 않는다. 낙찰 사정률의 절댓값이 10,000 이상인 회차도
+같은 까닭으로 투찰률 축 낙찰률만 `null`이다(`mart-r14`).
 
 #### 사정률의 값 범위와 정밀도 한계
 
@@ -920,16 +927,17 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 - **상호**는 그 줄 명단의 원문이다. 상호가 바뀐 업체도 숫자 id 하나로 묶이고, 줄마다 그때의 상호를 갖는다(ADR 0063). 이름으로 묶지 않는다(AGENTS 2).
 
 **화면에 처음 보인 시각(#911).** 줄 표지 `N분 전 들어옴`과 오늘 수집 칸은 수집이 처음 본 시각(`ingest.attempt_first_seen`, API 역할은 못 읽음)이
-아니라 그 줄이 처음 실린 build의 활성화 시각을 읽는다. 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래
-안에서 값을 정한다.
+아니라 화면이 그 줄을 처음 읽을 수 있게 된 시각을 읽는다. 새 공고는 처음 실린 build의 활성화 시각이고, 결과는 명단을 처음 실은 발행이 끝난 시각이다
+([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md) 결정 5). 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래 안에서 값을 정한다.
 
 - `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇는다. 거기 없는 공고는 보존 중인 물린 build
   가운데 가장 먼저 활성이 된 것의 값을 잇고(잠시 빠졌다 돌아온 공고), 어디에도 없던 공고만 이 build의 활성화 시각을 받는다. 실패한 build는
   보지 않는다.
-- `mart.org_round_summary.result_visible_at`: 앞 활성 회차 요약 build에 명단 없이 있던 회차에 명단(`list_count`)이 생긴 때 그 build의 활성화
-  시각을 받고, 이미 명단이 있던 회차는 값을 잇는다. 명단이 없으면 null이다.
-- 둘 다 null은 "모름"이다. 앞 활성 build가 없는 첫 build, 열이 생기기 전부터 있던 줄, 앞 build에 없다가 명단을 들고 처음 나타난 회차(백필·재처리로
-  들어온 지난 회차)가 그렇다 — 지금 시각으로 메우면 이미 있던 줄 수천 건이 방금 들어온 것으로 보인다(AGENTS 3). 활성 build 안에서 최근 줄부터
+- `mart.org_round_summary.result_visible_at`(`mart-r14`): 앞 활성 회차 요약 build에서 이미 명단(`list_count`)이 있던 회차는 그 값을 잇는다. 명단이 없었거나 회차 자체가 없었으면,
+  명단을 처음 실은 정기 수집(`poll-results`·`poll-open`·`daily-reconcile`)의 발행이 끝난 시각을 받는다. 재처리와 백필이 실은 명단은 앞 build에 회차가 있었을 때만 이 build의
+  활성화 시각을 받는다. 명단이 없으면 null이다. 서버가 build를 기다리지 않고 core에서 읽은 줄도 같은 규칙으로 이 값을 낸다.
+- 둘 다 null은 "모름"이다. 앞 활성 build가 없는 첫 build, 열이 생기기 전부터 있던 줄, 앞 build에 없다가 재처리나 백필로 명단을 들고 처음 나타난 지난
+  회차가 그렇다 — 지금 시각으로 메우면 이미 있던 줄 수천 건이 방금 들어온 것으로 보인다(AGENTS 3). 활성 build 안에서 최근 줄부터
   읽는 인덱스 `(build_id, *_visible_at desc)`가 각각 있다.
 
 `ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`와,
@@ -965,6 +973,14 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 강조·흐름 차트의 "같은 조건" 판정은 이 집합으로 한다. 낙찰률 분포의 `item_code_value_id` 자리는 어떤 규칙도 채우지
 않던 죽은 코호트 축이라 같은 판에서 지웠다 — 품목 코호트가 필요해지면 새 calc_version에서 명시 축으로 다시 세운다
 (PDR-0004: 품목은 코호트를 좁히지 않는다).
+
+**읽어 낸 품목은 다리표와 다른 표에 있다([ADR 0138](../adr/0138-item-reading-from-word-table.md)).** eaT 품목 칸이 빈 공고(약 1/3)와 품목 칸에 옛 낱말(`축산물`)이
+남은 공고는 빌더가 품목 칸의 옛 낱말, 제목 순서로 낱말 표(`core/item_words.py`)를 적용해 읽는다. 제목은 이미 core에 있어 원문을 다시 파싱하지 않는다. 결과는 `mart.open_auction_snapshot_item_reading`과
+`mart.org_round_summary_item_reading`에 품목마다 한 줄로 두고, 줄은 출처(`source`), 확실성(`certainty`: `named`는 글이 그 품목을 말함, `possible`은 묶음 이름이라
+섞일 수 있음), 읽은 낱말(`word`)을 갖는다. 읽은 표의 버전은 `mart.build_item_words(build_id, words_version)`에 build마다 한 줄로 둔다. 줄이 없는 build는 공고 글을 읽지
+않은 build이고, 그래서 "글이 품목을 말하지 않았다"와 "아직 읽지 않았다"가 나뉜다. 다리표는 eaT의 관측이고 이 표는 우리의 해석이라 섞지 않는다. 자리 배정과 K2는 이 표를
+읽지 않는다. 표에 없는 낱말은 `build_vocabulary_gap`에 체계 이름 `eatbid:item-words`로 세며 `item-vocabulary-gap` 경보와 무관하다. API는
+요청이 `include=item-reading`을 보낼 때만 이 표들을 쓴다.
 
 **학습 맞춤 mart 둘([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 연구 실험실의 학습 모형 K2를 옮긴 것이고 core 사실과 계산 대상 view에서
 만든다. 값 build마다 대상 업체의 결과를 부속 표 하나에 남긴다.
@@ -1037,14 +1053,16 @@ unique index로 강제된다. 표본 수(`sample_n`)는 조회 시점의 코호�
 **언제 다시 만드는가(ADR 0060, EAT-300).** 열린 공고 스냅샷은 poll-open·daily-reconcile 발행마다 새 build가 된다. 새로 지어도 같은 내용이면
 활성 build를 최대 25분 동안 그대로 쓴다([ADR 0133](../adr/0133-collect-all-day-every-day.md) 결정 2).
 과거 기록 mart(`org_round_summary`+`org_round_summary_item`, `win_rate_distribution_monthly`)는 발행마다 만들지 않고
-예약 `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 가장 늦게 발행된 publication을 입력으로 만든다 —
-그 build의 `publication_id`는 "여기까지 반영했다"는 계보이고 계산 범위는 여전히 core 전량이다. build 원장은
+예약 `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 가장 늦게 발행된 publication을 입력으로 만든다.
+그 build의 `publication_id`는 "여기까지 반영했다"는 계보이고 계산 범위는 여전히 core 전량이다.
+두 예약 사이에 발행한 결과는 오늘 결과를 세는 조회(홈, 전국 현황판, 결과 장부, 개찰 하루 등)가 `core`에서 함께 읽는다. 통계와 학교 회차는 build만
+읽는다([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md)). build 원장은
 workflow가 찍은 `started_at`·`computed_at`·`activated_at`과 별도로 채우기 트랜잭션의 실제 시작·끝
 `fill_started_at`·`fill_finished_at`(DB `clock_timestamp()`)을 갖는다. 끝이 null인 building build는 채우다 끊긴
 것이고, 이 열이 생기기 전의 build는 둘 다 null이다.
 
 build마다 발행 제외 원장에서 파생한 부속 표 둘이 함께 실린다(`mart-r11`, EAT-295, [ADR 0061](../adr/0061-record-scoped-exclusion.md)
-결정 5·6). 서버는 core·mart만 읽고 원장과 관측 수신 시각은 ingest에만 있으므로, 화면이 제외를 말할 재료는 빌더가
+결정 5·6). 제외 원장과 관측 수신 시각은 ingest에 있고 서버 역할은 그 표를 읽지 못하므로, 화면이 제외를 말할 재료는 빌더가
 옮겨 싣는 수밖에 없다. 두 표 모두 이 build의 release가 아니라 원장 전체를 읽는다 — 제외는 발행마다 쌓이고 재파싱이
 해소하는 누적 상태라 촉발한 release만 보면 다른 창의 미해소 제외가 사라진다.
 

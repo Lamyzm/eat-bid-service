@@ -9,6 +9,7 @@ import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/ti
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
+import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
 import { useTodayWinners } from '../hooks/use-today-winners';
 import { todayWinnersView, type TodayWinnersView } from '../utils/present-today-winners';
 import { RANK_TILE } from '../utils/tile';
@@ -16,10 +17,11 @@ import { GhostRankBars, RankBar, RankLines } from './rank-bar';
 
 export function TodayWinnersTile() {
   const state = useTodayWinners();
+  const unreadLanes = useUnreadLanes();
   return (
     <BoardTile {...RANK_TILE} title='오늘 전국 낙찰 1위' full={null}>
       <ReadFace state={state}>
-        {(read) => <TodayWinnersFace view={todayWinnersView(read)} />}
+        {(read) => <TodayWinnersFace view={todayWinnersView(read, unreadLanes)} />}
       </ReadFace>
     </BoardTile>
   );
@@ -30,7 +32,7 @@ function TodayWinnersFace({ view }: { readonly view: TodayWinnersView }) {
     case 'no-results':
       return (
         <>
-          <EmptyFace>개찰이 끝나면 나와요</EmptyFace>
+          <EmptyFace>{view.caption}</EmptyFace>
           <TileFigure>
             <GhostRankBars />
           </TileFigure>

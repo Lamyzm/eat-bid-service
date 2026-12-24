@@ -29,6 +29,8 @@ test.beforeEach(async ({ page }) => {
 const SHOTS = 'test-results/work-screen';
 const ARRIVED_AT = kst('2026-12-14', '07:31');
 const NEXT_BUILD = String(Number(WORK_BUILD_ID) + 1);
+/** 마감이 가장 늦어 목록 끝에 서는 공고다. 시험 자료에 상세가 없어 읽기 실패 화면이 뜨지만, 떠났다 돌아오는 것만 보면 된다. */
+const LEAVE_FOR = '/auctions/507';
 
 const list = (page: Page) =>
   page.locator('#main-content').getByRole('table', { name: '넣을 공고' });
@@ -215,6 +217,52 @@ test('자동 반영을 멈추면 새 공고를 끼우지 않고 기다리는 건
 
   await waiting.click();
   await expect(list(page).getByText('김해대청초등학교', { exact: true })).toBeVisible();
+});
+
+test.describe('공고에 다녀온 뒤', () => {
+  // dev 서버는 처음 여는 화면을 그때 컴파일한다. 공고를 누른 뒤에 컴파일하면 느린 러너에서 주소가 늦게 바뀌어 먼저 한 번 연다.
+  test.beforeAll(async ({ request }) => {
+    await request.get(LEAVE_FOR);
+  });
+
+  test('`맨 위로`로 새 공고를 끼웠어도 초점과 보던 자리가 새 공고로 옮겨 가지 않는다', async ({
+    page
+  }) => {
+    await page.clock.install({ time: new Date('2026-12-13T22:30:00Z') });
+    const firstIntake = intakeRead(page);
+    await openWork(page, 1366);
+    // 목록이 창보다 길어야 내려 볼 자리가 있다.
+    await page.setViewportSize({ width: 1366, height: 520 });
+    await stageArrivals(page, firstIntake);
+    await page.getByRole('button', { name: '자동 반영 멈춤' }).click();
+    const waiting = page.getByRole('button', { name: /새 공고 2건 · 맨 위로/ });
+    await pollUntil(page, waiting);
+    await waiting.click();
+    // eaT에서 여는 링크의 이름에도 학교 이름이 들어 있어 이름을 통째로 견준다.
+    const arrived = list(page).getByRole('link', { name: '김해대청초등학교', exact: true });
+    await expect(arrived).toBeFocused();
+
+    const last = list(page).locator(`a[href="${LEAVE_FOR}"]`);
+    await last.scrollIntoViewIfNeeded();
+    // 누르기 직전의 자동 스크롤까지 담으려고 누르는 순간의 자리를 잰다.
+    await page.evaluate(() =>
+      document.addEventListener(
+        'click',
+        () => sessionStorage.setItem('scroll-at-leave', String(window.scrollY)),
+        { capture: true, once: true }
+      )
+    );
+    await last.click();
+    await expect(page).toHaveURL(LEAVE_FOR);
+    const seen = Number(await page.evaluate(() => sessionStorage.getItem('scroll-at-leave')));
+    expect(seen).toBeGreaterThan(0);
+    await page.goBack();
+    await expect
+      .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - seen))
+      .toBeLessThanOrEqual(2);
+    await expect(last).toBeInViewport();
+    await expect(arrived).not.toBeFocused();
+  });
 });
 
 test('걸어 둔 조건 밖의 새 공고는 끼우지 않고 숨긴 건수와 조건 지우기를 보인다', async ({

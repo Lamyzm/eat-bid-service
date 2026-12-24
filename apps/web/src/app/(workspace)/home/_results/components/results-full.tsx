@@ -8,12 +8,14 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
+import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
+import { UNREAD_RESULTS_TEXT } from '@/app/(workspace)/home/_utils/intake-mark';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useMonthDays } from '../hooks/use-month-days';
 import { useSeenResults } from '../hooks/use-seen-results';
 import { calendarMonth } from '../utils/calendar';
-import { landingDay, type MonthDays } from '../utils/month-results';
+import { isMonthUnread, landingDay, type MonthDays } from '../utils/month-results';
 import type { NewResults } from '../utils/new-results';
 import { figuresOfDay, firstLanding, type Landing } from '../utils/result-days';
 import { DaySheet } from './day-sheet';
@@ -32,6 +34,8 @@ export default function ResultsFull({
   const fresh = useSeenResults(home, refreshing);
   const [picked, setPicked] = useState(() => firstLanding(home, fresh));
   const { month } = picked;
+  const unreadLanes = useUnreadLanes();
+  const unread = month === home.month && isMonthUnread(home, unreadLanes);
   const { state, prepare } = useMonthDays(home, month);
   const days = state.kind === 'ready' ? state.value : [];
   const day =
@@ -47,7 +51,7 @@ export default function ResultsFull({
               onIntent={prepare}
               onMove={(next) => setPicked({ month: next, day: null })}
             />
-            {state.kind === 'ready' ? <MonthSummary days={days} /> : null}
+            {state.kind === 'ready' && !unread ? <MonthSummary days={days} /> : null}
           </div>
           <MonthCalendar
             calendar={calendarMonth(month, days)}
@@ -57,7 +61,13 @@ export default function ResultsFull({
             onPick={(next) => setPicked({ month, day: next })}
           />
         </TileSide>
-        <ResultsSheet state={state} picked={{ month, day }} home={home} fresh={fresh} />
+        <ResultsSheet
+          state={state}
+          picked={{ month, day }}
+          unread={unread}
+          home={home}
+          fresh={fresh}
+        />
       </Refreshing>
     </TileFull>
   );
@@ -66,11 +76,14 @@ export default function ResultsFull({
 function ResultsSheet({
   state,
   picked: { month, day },
+  unread,
   home,
   fresh
 }: {
   readonly state: ReadState<MonthDays>;
   readonly picked: Landing;
+  /** 이 달의 결과를 하나도 읽지 못했는가다. */
+  readonly unread: boolean;
   readonly home: MyHomeV2Response;
   readonly fresh: NewResults | null;
 }) {
@@ -91,7 +104,10 @@ function ResultsSheet({
       const figures = day === null ? null : figuresOfDay(state.value, day);
       if (day === null || figures === null)
         return (
-          <TileSheet title={monthTitle(month)} description='이 달에는 넣은 공고가 없어요'>
+          <TileSheet
+            title={monthTitle(month)}
+            description={unread ? UNREAD_RESULTS_TEXT : '이 달에는 넣은 공고가 없어요'}
+          >
             {null}
           </TileSheet>
         );

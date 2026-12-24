@@ -143,6 +143,8 @@ import { AuctionController } from "./presentation/http/auction.controller";
 import { GetMyNoticeValues } from "./notice-board/application/get-my-notice-values";
 import { ListMyRecentBidAreas } from "./notice-board/application/list-my-recent-bid-areas";
 import { DrizzleRecentBidAreaReader } from "./notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
+import { ListMyEnteredAuctions } from "./notice-board/application/list-my-entered-auctions";
+import { DrizzleEnteredAuctionReader } from "./notice-board/infrastructure/drizzle/drizzle-entered-auction-reader";
 import { NoticeBoardController } from "./notice-board/presentation/http/notice-board.controller";
 import { ListOrganizationRounds } from "./organization-detail/application/list-organization-rounds";
 import { DrizzleOrganizationRoundReader } from "./organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
@@ -164,7 +166,9 @@ import { AnalysisOptionsController } from "./analysis/presentation/http/analysis
 import { DecideBeforeOpeningValues } from "./auction-detail/application/before-opening-values";
 import { DrizzleBeforeOpeningFactReader } from "./auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
 import { ComputeNoticeValueRows } from "./shared/notice-value/application/notice-value-rows";
+import { FindAuctionItemReading } from "./open-auctions/application/find-auction-item-reading";
 import { FindAuctionRebid } from "./open-auctions/application/find-auction-rebid";
+import { DrizzleAuctionItemReadingReader } from "./open-auctions/infrastructure/drizzle/drizzle-auction-item-reading-reader";
 import { DrizzleAuctionRebidReader } from "./open-auctions/infrastructure/drizzle/drizzle-auction-rebid-reader";
 import { MyBidObservationsController } from "./presentation/http/my-bid-observations.controller";
 import { AnalysisController } from "./presentation/http/analysis.controller";
@@ -821,6 +825,13 @@ const listMyRecentBidAreasProvider = {
     new ListMyRecentBidAreas(snapshot, businesses, new DrizzleRecentBidAreaReader(), clock),
 };
 
+const listMyEnteredAuctionsProvider = {
+  provide: ListMyEnteredAuctions,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, businesses: RegisteredBusinessReader, clock: Clock) =>
+    new ListMyEnteredAuctions(snapshot, businesses, new DrizzleEnteredAuctionReader(), clock),
+};
+
 // 공고 상세 결과 칸은 결과 화면 장부와 같은 회차 사실·같은 결과 말을 읽는다. 순위만 명단(캐시)에서 더한다(#931).
 const getMyAuctionOutcomeProvider = {
   provide: GetMyAuctionOutcome,
@@ -846,6 +857,13 @@ const findAuctionRebidProvider = {
   provide: FindAuctionRebid,
   inject: [DATABASE],
   useFactory: (database: Database) => new FindAuctionRebid(new DrizzleAuctionRebidReader(database)),
+};
+
+// 공고 하나의 읽어 낸 품목이다(ADR 0138). 재공고와 같은 이유로 이 모듈에 둔다.
+const findAuctionItemReadingProvider = {
+  provide: FindAuctionItemReading,
+  inject: [DATABASE],
+  useFactory: (database: Database) => new FindAuctionItemReading(new DrizzleAuctionItemReadingReader(database)),
 };
 
 // 공고 상세 개찰 전 칸이다(#1245). `auction-detail/` 기능 폴더는 옛 자리 결과 use case와 함께 옮기는 중이라 이 모듈에 둔다(ADR 0131 결정 5).
@@ -1040,7 +1058,9 @@ const findMyBidObservationsProvider = {
     findAnalysisOrganizationOptionsProvider,
     decideBeforeOpeningValuesProvider,
     findAuctionRebidProvider,
+    findAuctionItemReadingProvider,
     listMyRecentBidAreasProvider,
+    listMyEnteredAuctionsProvider,
   ],
 })
 export class ProcurementModule {}

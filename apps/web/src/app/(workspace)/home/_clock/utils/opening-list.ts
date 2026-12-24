@@ -5,6 +5,11 @@
 import { compareInstants, kstDateTextOf } from '@/shared/lib/instant-clock';
 import { formatCount } from '@/shared/lib/number-format';
 
+import {
+  isUnread,
+  UNREAD_RESULTS_TEXT,
+  type IntakeLane
+} from '@/app/(workspace)/home/_utils/intake-mark';
 import { relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
 import {
   byResultThenTime,
@@ -54,8 +59,10 @@ function byTime<Notice extends { readonly openedAt: string }>(
 /** 결과가 다 나왔으면 달력의 하루와 같은 요약을 쓴다. 확장을 연결하지 않은 계정은 결과가 나온 공고만 보이므로 늘 이 글이다. */
 function resultText(
   { auctionCount, resulted }: OpeningDay,
-  opened: readonly OpenedNotice[]
+  opened: readonly OpenedNotice[],
+  unreadLanes: readonly IntakeLane[]
 ): string {
+  if (isUnread(resulted, 'results', unreadLanes)) return UNREAD_RESULTS_TEXT;
   if (resulted === 0) return '개찰은 끝났고 결과는 아직 안 나왔어요';
   if (resulted < auctionCount)
     return `${formatCount(auctionCount)} 중 ${formatCount(resulted)}은 결과가 나왔어요`;
@@ -63,9 +70,14 @@ function resultText(
 }
 
 /** 보이는 날에 남은 개찰이 있으면 그 시각을, 없으면 결과가 어떻게 나왔는지를 제목으로 쓴다. */
-function listHead(openingDay: OpeningDay, opened: readonly OpenedNotice[], now: number): ListHead {
+function listHead(
+  openingDay: OpeningDay,
+  opened: readonly OpenedNotice[],
+  now: number,
+  unreadLanes: readonly IntakeLane[]
+): ListHead {
   const next = nextOpening(openingDay, now);
-  if (next === null) return { title: resultText(openingDay, opened), note: null };
+  if (next === null) return { title: resultText(openingDay, opened, unreadLanes), note: null };
   const today = kstDateTextOf(now);
   const time = timeText(next.openedAt);
   if (next.day === today)
@@ -76,13 +88,18 @@ function listHead(openingDay: OpeningDay, opened: readonly OpenedNotice[], now: 
   const later = `다음 개찰 ${relativeDay(next.day, today)} ${time}`;
   return next.day === openingDay.day
     ? { title: later, note: null }
-    : { title: resultText(openingDay, opened), note: { kind: 'text', text: later } };
+    : { title: resultText(openingDay, opened, unreadLanes), note: { kind: 'text', text: later } };
 }
 
-export function openingList(openingDay: OpeningDay, now: number): OpeningList {
+/** `unreadLanes`는 소식을 읽지 못한 갈래다. */
+export function openingList(
+  openingDay: OpeningDay,
+  now: number,
+  unreadLanes: readonly IntakeLane[]
+): OpeningList {
   const opened = openedNoticesOfHome(openingDay.rows);
   return {
-    head: listHead(openingDay, opened, now),
+    head: listHead(openingDay, opened, now, unreadLanes),
     opened: byTime(opened.toSorted(byResultThenTime)),
     waiting: byTime(waitingNoticesOfHome(openingDay.rows))
   };

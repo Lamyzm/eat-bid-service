@@ -7,8 +7,8 @@ import { AUCTION_ITEM_ATOMS } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 import type { SQL } from "drizzle-orm";
 
+import { readRoundSummarySource, ROUND_SUMMARY_MART } from "../../../../platform/database/round-summary/round-summary-source";
 import { identifier, instantOf, rows } from "../../../account/infrastructure/drizzle/account-sql";
-import type { MartBuildLineage } from "../../../procurement/application/mart-build-lineage";
 import { readActiveMartBuildLineage } from "../../../procurement/infrastructure/drizzle/drizzle-mart-build-reader";
 import {
   baseRelativeBidRateValue,
@@ -20,6 +20,7 @@ import type {
   IntakeNoticeFacts,
   IntakeOpeningsRecord,
   IntakeResultFacts,
+  IntakeTodayBuild,
   IntakeTodayCodeRecord,
   IntakeTodayItemCountsRecord,
   IntakeTodayKind,
@@ -44,7 +45,7 @@ import { intakeTodayOverviewQuery, intakeTodayPageQuery } from "./intake-today-s
 export interface IntakeTodayDatabase {
   execute(query: SQL): Promise<unknown>;
   /**
-   * 문장 둘을 한 스냅샷에서 읽는다(개찰 예정의 날짜 찾기와 그날 세기). 회차 요약 build는 활성된 뒤 바뀌지 않지만, 둘째 문장이 붙이는 개정본의 eaT
+   * 여러 문장을 한 스냅샷에서 읽는다(활성 build의 계보와 기준, 개찰 예정의 날짜 찾기와 그날 세기). 회차 요약 build는 활성된 뒤 바뀌지 않지만, 둘째 문장이 붙이는 개정본의 eaT
    * 상태는 그 사이 바뀔 수 있어 두 문장이 같은 시점을 보게 한다.
    */
   transaction<T>(
@@ -56,7 +57,7 @@ export interface IntakeTodayDatabase {
 /** 갈래가 읽는 mart다. 새 공고는 열린 공고 snapshot, 개찰 결과는 회차 요약이다. */
 const MART_OF: Readonly<Record<IntakeTodayKind, string>> = {
   notices: "open_auction_snapshot",
-  results: "org_round_summary",
+  results: ROUND_SUMMARY_MART,
 };
 
 export type IntakeCodeJson = Readonly<{ code_value_id: string; code: string; scheme: string; label: string | null }>;
@@ -172,16 +173,19 @@ function rowOf(kind: IntakeTodayKind, json: RowJson): IntakeTodayRowRecord {
   return { ...facts, runId: json.run_id, runRowCount: json.run_row_count, arrivedAt: instantOf(json.arrived_at) };
 }
 
-/** 갈래가 읽는 mart의 활성 build 계보다. 전국 현황판도 같은 build를 읽는다. */
-export function activeIntakeBuild(database: Pick<IntakeTodayDatabase, "execute">, kind: IntakeTodayKind): Promise<MartBuildLineage | null> {
-  return readActiveMartBuildLineage(database, MART_OF[kind]);
+/** 갈래가 읽는 활성 build와, 결과 갈래면 그 뒤에 들어온 수집이다. 전국 현황판도 같은 것을 읽는다. 둘이 어긋나지 않게 한 스냅샷 안에서 부른다. */
+export async function activeIntakeBuild(database: Pick<IntakeTodayDatabase, "execute">, kind: IntakeTodayKind): Promise<IntakeTodayBuild | null> {
+  const lineage = await readActiveMartBuildLineage(database, MART_OF[kind]);
+  if (lineage === null) return null;
+  return { lineage, rounds: kind === "results" ? await readRoundSummarySource(database) : null };
 }
 
 export class DrizzleIntakeTodayReader implements IntakeTodayReader {
   constructor(private readonly database: IntakeTodayDatabase) {}
 
-  activeBuild(kind: IntakeTodayKind): Promise<MartBuildLineage | null> {
-    return activeIntakeBuild(this.database, kind);
+  activeBuild(kind: IntakeTodayKind): Promise<IntakeTodayBuild | null> {
+    // 계보와 회차 요약 기준이 같은 build를 말하도록 한 스냅샷에서 읽는다.
+    return this.database.transaction((snapshot) => activeIntakeBuild(snapshot, kind), { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
   async overview(scope: IntakeTodayScope): Promise<IntakeTodayOverviewRecord> {
@@ -241,15 +245,18 @@ export class DrizzleIntakeTodayReader implements IntakeTodayReader {
    * 개찰 예정 공고가 있는 첫 날을 찾고 그날을 센다. 두 문장으로 나눈다 — 날짜를 값으로 받아야 planner가 둘째 범위를 하루로 보고 색인으로 읽는다
    * (`intakeFirstOpeningDayQuery`). 창 안에 개찰이 없으면 둘째 문장을 보내지 않는다.
    */
-  async openings(input: { readonly buildId: bigint; readonly from: Temporal.Instant; readonly until: Temporal.Instant; readonly asOf: Temporal.Instant }): Promise<IntakeOpeningsRecord> {
+  async openings(input: Parameters<IntakeTodayReader["openings"]>[0]): Promise<IntakeOpeningsRecord | null> {
     return this.database.transaction(async (snapshot) => {
-      const first = rows<{ day_start: string }>(await snapshot.execute(intakeFirstOpeningDayQuery(input)))[0];
+      const active = await activeIntakeBuild(snapshot, "results");
+      if (active === null) return null;
+      const { lineage, rounds } = active;
+      const first = rows<{ day_start: string }>(await snapshot.execute(intakeFirstOpeningDayQuery({ rounds, from: input.from, until: input.until })))[0];
       const dayStart = first === undefined ? null : optionalInstant(first.day_start);
-      if (dayStart === null) return { dayStart: null, total: 0, sidos: [], unknownRegionCount: 0 };
+      if (dayStart === null) return { lineage, dayStart: null, total: 0, sidos: [], unknownRegionCount: 0 };
       // KST에는 일광 절약 시간이 없어 하루는 늘 24시간이다.
       const dayEnd = dayStart.add({ hours: 24 });
-      const row = singleRow<OpeningsRow>(await snapshot.execute(intakeOpeningsDayQuery({ buildId: input.buildId, dayStart, dayEnd, asOf: input.asOf })), "Intake openings");
-      return { dayStart, total: row.total, sidos: row.sidos.map(sidoOf), unknownRegionCount: row.unknown_region_count };
+      const row = singleRow<OpeningsRow>(await snapshot.execute(intakeOpeningsDayQuery({ rounds, dayStart, dayEnd, asOf: input.asOf })), "Intake openings");
+      return { lineage, dayStart, total: row.total, sidos: row.sidos.map(sidoOf), unknownRegionCount: row.unknown_region_count };
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 }

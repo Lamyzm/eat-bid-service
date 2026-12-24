@@ -4,6 +4,7 @@ import {
   ACTIVATE_BUILD_PATH,
   COUNTS_PATH,
   LINEAGE_PATH,
+  NATIONAL_ARRIVAL_PATH,
   RESET_PATH,
   activateNextBuild,
   countRequest,
@@ -18,7 +19,7 @@ import {
   areaDetailPointsResponse
 } from './analysis-area-detail-fixture';
 import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
-import { auctionDetailResponse } from './auction-detail-fixture';
+import { auctionBoardResponse } from './auction-board/responses';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
@@ -35,11 +36,16 @@ import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myHomeResponse, resetHomeSeen } from './my-home-fixture';
-import { nationalHomeResponse, resetNationalArrivals } from './home-national-fixture';
+import {
+  nationalArrivalResponse,
+  nationalHomeResponse,
+  resetNationalArrivals
+} from './home-national-fixture';
 import { myResultsFixtureResponse } from './my-results-fixture';
 import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
+import { resultBoardResponse } from './result-board-fixture';
 import { sessionResponse } from './session-fixture';
 import { todayIntakeFixtureResponse } from './today-intake-fixture';
 
@@ -286,6 +292,7 @@ Bun.serve({
     if (pathname === LINEAGE_PATH) return Response.json(observedLineage());
     if (pathname === ACTIVATE_BUILD_PATH)
       return Response.json({ activations: activateNextBuild() });
+    if (pathname === NATIONAL_ARRIVAL_PATH) return nationalArrivalResponse(request);
     if (pathname === RESET_PATH) {
       resetObservations();
       resetValueChecks();
@@ -304,6 +311,10 @@ Bun.serve({
     // 막히지 않게 여기 둔다.
     const valueCheck = valueCheckResponse(request);
     if (valueCheck) return valueCheck;
+
+    // 결과 펼침판(#1180)은 새 홈과 같은 계정을 쓰고, 달 구간을 물은 요청에만 답한다.
+    const resultBoard = await resultBoardResponse(request);
+    if (resultBoard) return resultBoard;
 
     // 새 홈(#1179)은 `fixture-home-` 계정에만 답한다. 새 결과 확인이 POST라 GET 문턱 앞에 둔다.
     const myHome = await myHomeResponse(request);
@@ -358,15 +369,15 @@ Bun.serve({
     const firmLedger = operatorFirmLedgerResponse(request);
     if (firmLedger) return firmLedger;
 
-    // 학교 화면(#315)은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다. 공고 상세의 기관(41)은 아래 응답기가 답한다.
+    // 새 공고 상세(#1181·#1183)의 학교(43)와 공고(93xx)다. 학교 화면의 응답기보다 먼저 답한다.
+    const auctionBoard = auctionBoardResponse(request);
+    if (auctionBoard) return auctionBoard;
+
+    // 학교 화면(#315)은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다.
     const organizationLedger = organizationLedgerResponse(request);
     if (organizationLedger) return organizationLedger;
 
-    // 공고 상세(#932)는 공고·명단에 더해 기관 장부·내 결과·값 칸·열린 공고 줄·지역 낙찰 점을 읽는다. 명단은 아래 회차 명단 응답기보다 먼저 답한다.
-    const detail = await auctionDetailResponse(request);
-    if (detail) return detail;
-
-    // 지역 상세 낙찰 점(#930)이다. 공고 상세의 양산시 점은 위 응답기가 먼저 답한다.
+    // 지역 상세 낙찰 점(#930)이다.
     const areaPoints = areaDetailPointsResponse(request);
     if (areaPoints) return areaPoints;
 

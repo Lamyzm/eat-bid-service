@@ -5,7 +5,6 @@
 import 'server-only';
 
 import type {
-  MyAuctionBidValuesV1Response,
   MyBusinessesV1Response,
   MyFilterCombinationCountsV1Response,
   MyFilterCombinationsV1Response
@@ -30,26 +29,19 @@ import {
   type MyAreasOverviewRead
 } from './my-areas';
 import {
-  getBusinessBidValueWith,
-  type BusinessBidValueInput,
-  type BusinessBidValueRead
-} from './get-business-bid-value';
-import {
   getOrganizationAuctionLedgerWith,
   type OrganizationAuctionLedgerInput
 } from './get-organization-auction-ledger';
 import { homeServerReadsWith } from './home-reads';
+import { resultBoardServerReadsWith } from './result-board-reads';
 import { listMyBusinessesWith } from './my-businesses';
 import {
   accountBoardReadsWith,
   readMyReadinessWith,
   type MyReadinessRead
 } from './readiness-reads';
-import {
-  getMyAuctionBidValuesWith,
-  getMyAuctionOutcomeWith,
-  type MyAuctionOutcomeRead
-} from './my-auction';
+import type { MyAuctionOutcomeRead } from './my-auction';
+import { auctionServerReadsWith } from './auction-reads';
 import {
   countFilterCombinationsWith,
   listFilterCombinationsWith,
@@ -57,13 +49,7 @@ import {
 } from './filter-combinations';
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
-import {
-  getMyLedgerWith,
-  listMyAreaAwardsWith,
-  type MyAreaAwardsRead,
-  type MyLedgerConditions,
-  type MyLedgerRead
-} from './my-results';
+import { listMyAreaAwardsWith, type MyAreaAwardsRead } from './my-results';
 import {
   getWorkBoardWith,
   getWorkFacetsWith,
@@ -224,31 +210,11 @@ export async function getOrganizationAuctionLedgerFromServer(
   return await getOrganizationAuctionLedgerWith(privateServerHeavyRequest, input);
 }
 
-/** 개찰 전 공고 하나의 사업장 값이다. 확장과 같은 조회라 같은 숫자가 나온다. 권한 없음·사라진 사업장은 결과 값이다. */
-export async function getBusinessBidValueFromServer(
-  input: Omit<BusinessBidValueInput, 'signal'>
-): Promise<BusinessBidValueRead> {
-  return await getBusinessBidValueWith(privateServerRequest, input);
-}
-
-export type { BusinessBidValueRead };
-
-/**
- * 공고 하나에 계정의 사업장마다 값 칸이다(공고 상세 오른쪽 칸). 사업장 하나씩 묻던 길을 한 번에 묻는다. 열린 공고가 아니면 `not-open`이다.
- */
-export async function getMyAuctionBidValuesFromServer(input: {
-  readonly auctionId: string;
-}): Promise<MyAuctionBidValuesV1Response> {
-  return await getMyAuctionBidValuesWith(privateServerRequest, input);
-}
-
-/** 공고 하나에 계정의 사업장마다 결과다. 개찰 전·명단 대기도 그 상태로 오고, 없는 공고만 결과 값 `not-found`다. */
-export async function getMyAuctionOutcomeFromServer(input: {
-  readonly auctionId: string;
-}): Promise<MyAuctionOutcomeRead> {
-  return await getMyAuctionOutcomeWith(privateServerRequest, input);
-}
-
+export const {
+  getMyAuctionBidValuesFromServer,
+  getMyAuctionOutcomeFromServer,
+  getMyAuctionModelValuesFromServer
+} = auctionServerReadsWith(privateServerRequest);
 export type { MyAuctionOutcomeRead };
 export { myAuctionQueryKeys } from './my-auction-queries';
 
@@ -280,11 +246,6 @@ export async function getWorkFacetsFromServer(
 export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead };
 export { workBoardQueryKeys } from './work-board-queries';
 
-/** 결과 화면 `내 공고` 첫 쪽이다. 계정 사업장 전부의 한 달 장부라 무거운 읽기 길을 쓴다. */
-export async function getMyLedgerFromServer(conditions: MyLedgerConditions): Promise<MyLedgerRead> {
-  return await getMyLedgerWith(privateServerHeavyRequest, { conditions });
-}
-
 /** 결과 화면 `내 지역 다른 공고` 첫 쪽이다. */
 export async function listMyAreaAwardsFromServer(
   businessIds: readonly string[]
@@ -292,9 +253,17 @@ export async function listMyAreaAwardsFromServer(
   return await listMyAreaAwardsWith(privateServerHeavyRequest, { businessIds });
 }
 
-export type { MyAreaAwardsRead, MyLedgerConditions, MyLedgerRead };
+export type { MyAreaAwardsRead };
 export { myResultsQueryKeys } from './my-results-queries';
 /** 사업장 열 곳의 한 달 줄과 열두 달 셈이라 무거운 읽기 길을 쓴다. */
 export const { getMyHomeFromServer, getMyWinnerRankingFromServer } =
   homeServerReadsWith(privateServerHeavyRequest);
 export { myHomeQueryKeys } from './home-queries';
+/** 결과 펼침판의 접은 칸 여섯이다. 사업장 열 곳의 한 해 줄까지 세므로 무거운 읽기 길을 쓴다. */
+export const {
+  getResultPeriodsFromServer,
+  getResultMethodsFromServer,
+  getResultWinnersFromServer,
+  listResultAuctionsFromServer
+} = resultBoardServerReadsWith(privateServerHeavyRequest);
+export { resultBoardQueryKeys } from './result-board-queries';

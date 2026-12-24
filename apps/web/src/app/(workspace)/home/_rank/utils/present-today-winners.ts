@@ -4,11 +4,16 @@ import type { TodayWinnersRead } from '@/api/intake';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
+import {
+  isUnread,
+  UNREAD_RESULTS_TEXT,
+  type IntakeLane
+} from '@/app/(workspace)/home/_utils/intake-mark';
 import type { RankRow } from './present-ranking';
 
 export type TodayWinnersView =
-  /** 오늘 낙찰 업체가 정해진 결과가 아직 없다. */
-  | { readonly kind: 'no-results' }
+  /** 오늘 낙찰 업체가 정해진 결과가 아직 없다. `caption`은 언제 나오는지, 결과를 아직 읽지 못했으면 들어온 것이 없다고 말한다. */
+  | { readonly kind: 'no-results'; readonly caption: string }
   | {
       readonly kind: 'ranked';
       readonly first: string;
@@ -18,9 +23,19 @@ export type TodayWinnersView =
       readonly rows: readonly RankRow[];
     };
 
-export function todayWinnersView({ winners }: TodayWinnersRead): TodayWinnersView {
+/** `unreadLanes`는 소식을 읽지 못한 갈래다. */
+export function todayWinnersView(
+  { winners }: TodayWinnersRead,
+  unreadLanes: readonly IntakeLane[]
+): TodayWinnersView {
   const [first, ...others] = winners.top;
-  if (first === undefined) return { kind: 'no-results' };
+  if (first === undefined)
+    return {
+      kind: 'no-results',
+      caption: isUnread(winners.results, 'results', unreadLanes)
+        ? UNREAD_RESULTS_TEXT
+        : '개찰이 끝나면 나와요'
+    };
   const share = `개찰 결과 ${formatCount(winners.results)} 중 ${formatCount(first.auctionCount)} 낙찰`;
   return {
     kind: 'ranked',

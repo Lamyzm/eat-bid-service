@@ -11,12 +11,15 @@ import {
   type BaseRelativeBidRateWire,
   type BidRateWire,
   type CodeReference,
+  type CollectedResultsWire,
   type MartBuildLineageWire,
   type MartCoverage,
   type ObservedBidRateWire,
 } from "@eatbid/contracts";
 import type { BaseRelativeBidRate, BidRate, ObservedBidRate, Temporal } from "@eatbid/domain";
 import { z } from "zod";
+
+import type { RoundSummaryBasis } from "../database/round-summary/round-summary-basis";
 
 /** 시각은 contracts의 `instantCodec` 한 벌로만 encode한다. `toString`을 직접 부르면 canonical 형태 검증이 빠진다. */
 export function instantText(value: Temporal.Instant): string;
@@ -80,6 +83,13 @@ interface MartBuildLineageLike {
   readonly computedAt: Temporal.Instant;
   readonly coverage: MartCoverage | null;
   readonly regionScheme: string | null;
+}
+
+/** 회차 요약 숫자가 담은 결과 수집의 범위다. `include=collected`로 물은 응답만 싣고, 활성 build가 없으면 null이다(ADR 0140). */
+export function collectedResultsWire(basis: RoundSummaryBasis | null): CollectedResultsWire | null {
+  return basis === null
+    ? null
+    : { resultsThrough: instantText(basis.resultsThrough), publicationsAfterBuild: basis.publicationsAfterBuild };
 }
 
 /** 활성 build가 없으면 계보를 지어내지 않고 전부 null로 남긴다 — 파생물이 없는 것은 오류가 아니다(ADR 0011, ADR 0034). */

@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261224002325_reserve_price_draw/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261224211032_value_split_assignment/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261224002325_reserve_price_draw`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 42개.
+Drizzle 마이그레이션 `20261224211032_value_split_assignment`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 43개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -322,6 +322,26 @@ erDiagram
         bigint removed_by_principal_id FK
         smallint period_months
     }
+    value_split_assignment {
+        bigint value_split_assignment_id PK
+        bigint workspace_id FK, UK
+        bigint registered_business_id FK, UK
+        bigint auction_attempt_id UK
+        numeric_18_2 base_amount UK
+        integer assignment_sequence UK
+        numeric_6_3 floor_rate
+        integer multiple_ten_thousandths
+        numeric_18_2 amount UK
+        varchar_16 reason
+        varchar_32 method
+        varchar_32 method_version
+        varchar_32 basis_period
+        timestamptz basis_observed_through
+        integer basis_count
+        bigint basis_supplier_party_id
+        varchar_32 rule_version
+        timestamptz assigned_at
+    }
     workspace {
         bigint workspace_id PK
         text name
@@ -422,6 +442,7 @@ erDiagram
     registered_business ||--o{ registered_business_area_change : "registered_business_id"
     registered_business ||--o{ registered_business_eligibility_area : "registered_business_id"
     registered_business ||--o{ registered_business_location : "registered_business_id"
+    registered_business ||--o{ value_split_assignment : "registered_business_id"
     workspace ||--o{ account_pass : "workspace_id"
     workspace ||--o{ account_pass_event : "workspace_id"
     workspace ||--o{ auction_amount_assignment : "workspace_id"
@@ -437,6 +458,7 @@ erDiagram
     workspace ||--o{ principal_default_workspace : "workspace_id"
     workspace ||--o{ registered_business : "workspace_id"
     workspace ||--o{ seat_business_claim : "workspace_id"
+    workspace ||--o{ value_split_assignment : "workspace_id"
     workspace ||--o{ workspace_contact_phone : "workspace_id"
     workspace ||--o{ workspace_filter_combination : "workspace_id"
     workspace ||--o{ workspace_membership : "workspace_id"

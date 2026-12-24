@@ -34,7 +34,7 @@ export interface DecideAccountValuesInput {
   readonly asOf: Temporal.Instant;
   readonly valued: WorkspaceLearnedPick;
   readonly rows: readonly AccountValueAuction[];
-  /** `preview`는 기록한 배정만 읽고 새로 쓰지 않는다. 마감 뒤에 마감 시각 기준으로 고르는 값은 고객이 그때 본 값이 아니다. */
+  /** `preview`는 기록한 배정만 읽고, 배정이 없는 사업장에는 원래 값을 낸다. 마감 뒤에 새로 나눈 값은 고객이 본 적 없는 값이다. */
   readonly mode: "assign" | "preview";
 }
 
@@ -173,6 +173,17 @@ function byAuctionOf(state: ValueSplitState): AssignmentsByAuction {
   return byAuction;
 }
 
+/**
+ * 값을 함께 나누는 범위다: 새로 배정할 사업장과, 그 범위에 이미 준 배정인지의 판정. 지금은 한 계정이다. 범위를 바꾸면 `ValueSplitStore`의 조회·잠금과
+ * 배정 표의 unique 제약도 같은 범위로 바꿔야 한다. 번호 순서는 `turnOf`가 정한다.
+ */
+function splitScopeOf(input: DecideAccountValuesInput): {
+  readonly businesses: readonly WorkspaceBusinessRecord[];
+  readonly includes: (assignment: StoredValueSplitAssignment) => boolean;
+} {
+  return { businesses: input.valued.businesses, includes: (assignment) => assignment.workspaceId === input.workspaceId };
+}
+
 /** 공고 하나의 배정이다. 나누기를 켜기 전에 본 공고면 null이다. */
 function planFor(
   input: DecideAccountValuesInput,
@@ -182,12 +193,14 @@ function planFor(
   gains: GainOf,
 ): PlannedAuction | null {
   const assignments = byAuction.get(target.auctionAttemptId) ?? [];
-  const mine = assignments.filter((assignment) => assignment.workspaceId === input.workspaceId);
+  const mine = assignments.filter(splitScopeOf(input).includes);
   if (mine.length === 0 && state.shownAuctionIds.has(target.auctionAttemptId)) return null;
-  return planOf(input.valued, target, mine, assignments, gains);
+  return planOf(input.mode, splitScopeOf(input).businesses, input.valued, target, mine, assignments, gains);
 }
 
 function planOf(
+  mode: DecideAccountValuesInput["mode"],
+  members: readonly WorkspaceBusinessRecord[],
   valued: WorkspaceLearnedPick,
   target: SplitTarget,
   mine: readonly StoredValueSplitAssignment[],
@@ -199,33 +212,37 @@ function planOf(
   const byNumber = new Map(current.map((assignment) => [assignment.businessNumber, assignment]));
   const byBusiness = new Map<bigint, ValueSplitAssignment>();
   const unassigned: WorkspaceBusinessRecord[] = [];
-  for (const business of valued.businesses) {
+  for (const business of members) {
     const assigned = byNumber.get(business.businessNumber);
     if (assigned === undefined) unassigned.push(business);
     else byBusiness.set(business.registeredBusinessId, assigned);
   }
   const settled = (unread: boolean): PlannedAuction => ({ byBusiness, added: [], unread });
-  if (unassigned.length === 0) return settled(false);
+  if (unassigned.length === 0 || mode === "preview") return settled(false);
   const ownOf = (business: WorkspaceBusinessRecord) => target.own.get(business.registeredBusinessId)!;
   // 한 사업장이라도 자기 값을 읽지 못했으면 이번에는 배정하지 않는다. 없는 줄 알고 다른 값을 배정하면 그 값이 굳는다.
   if (unassigned.some((business) => isUnread(ownOf(business)))) return settled(true);
   // 다음 값을 고를 지난 회차를 읽지 못했다. 회차가 부족한 것과 다르다.
   if (valued.rounds === null && unassigned.length + current.length > 1) return settled(true);
 
-  const businesses = new Map(valued.businesses.map((business) => [business.registeredBusinessId, business]));
+  // 정정된 기초금액에서도 빠진 사업장의 배수를 비워 둔다. 그 값으로 이미 넣었을 수 있고, 다시 등록하면 그대로 돌려준다.
+  const active = new Set(members.map((business) => business.businessNumber));
+  const departedCells = new Map(mine.flatMap((assignment) =>
+    active.has(assignment.businessNumber) || byNumber.has(assignment.businessNumber) ? [] : [[assignment.businessNumber, assignment.cell]]));
+  const businesses = new Map(members.map((business) => [business.registeredBusinessId, business]));
   const { rule } = target;
   const planned = planValueSplit({
     auctionAttemptId: target.auctionAttemptId,
-    businessIds: valued.businesses.map((business) => business.registeredBusinessId),
+    businessIds: members.map((business) => business.registeredBusinessId),
     unassigned: unassigned.map((business) => {
       const own = ownOf(business);
       return {
         registeredBusinessId: business.registeredBusinessId,
         ownCell: own.kind === "value" && own.method !== "national-rule" ? cellOf(own.position.baseRelativeRate, target.floorRate) : null,
-        carriedCell: carriedCellOf(business.businessNumber, mine, assignments),
+        ...carriedCellsOf(business.businessNumber, mine, assignments),
       };
     }),
-    takenCells: current.map((assignment) => assignment.cell),
+    takenCells: [...current.map((assignment) => assignment.cell), ...departedCells.values()],
     ruleCells: rule?.state === "applicable" ? rule.positions.map((position) => cellOf(position.baseRelativeRate, target.floorRate)) : [],
     amountOf: (cell) => amountKey(positionAmount(target.baseAmount, target.floorRate, multipleText(cell))),
     gainOf: gains,
@@ -239,14 +256,15 @@ function planOf(
   return { byBusiness, added, unread: false };
 }
 
-/** 이 계정에서 가장 나중에 받은 배수가 먼저다. 없으면 다른 계정에서 같은 사업장이 가장 먼저 받은 배수다. */
-function carriedCellOf(
+/** 이 계정에서 가장 나중에 받은 배수와, 그것이 없을 때 다른 계정에서 같은 사업장이 가장 먼저 받은 배수다. */
+function carriedCellsOf(
   businessNumber: string,
   mine: readonly StoredValueSplitAssignment[],
   assignments: readonly StoredValueSplitAssignment[],
-): number | null {
+): { readonly carriedCell: number | null; readonly elsewhereCell: number | null } {
   const same = (assignment: StoredValueSplitAssignment) => assignment.businessNumber === businessNumber;
-  return (mine.filter(same).at(-1) ?? assignments.find(same))?.cell ?? null;
+  const here = mine.filter(same).at(-1);
+  return { carriedCell: here?.cell ?? null, elsewhereCell: here === undefined ? assignments.find(same)?.cell ?? null : null };
 }
 
 function isUnread(value: BusinessValueRecord): boolean {
@@ -256,8 +274,9 @@ function isUnread(value: BusinessValueRecord): boolean {
 function valueOf(business: WorkspaceBusinessRecord, target: SplitTarget, planned: PlannedAuction | undefined, mode: DecideAccountValuesInput["mode"]): BusinessValueRecord {
   const own = target.own.get(business.registeredBusinessId)!;
   const assigned = planned?.byBusiness.get(business.registeredBusinessId);
-  if (assigned !== undefined) return assignedValueOf(assigned, business.supplierPartyId, !planned!.added.includes(assigned) || mode === "assign");
+  if (assigned !== undefined) return assignedValueOf(assigned, business.supplierPartyId);
   if (planned === undefined || planned.unread) return READ_FAILED;
+  if (mode === "preview") return own;
   // 줄 값이 없는 공고는 원래 까닭을 그대로 낸다. 값이 있는데 배정하지 못했으면(남은 금액이 없음) 겹치는 값을 보이지 않는다.
   return own.kind === "value" ? { kind: "not-computed" } : own;
 }

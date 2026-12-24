@@ -35,9 +35,12 @@ export const MAIN_MENU: readonly { readonly label: string; readonly path: RegExp
   { label: '성적', path: /\/review$/ }
 ];
 
-/** 화면을 연다. 홈의 숫자는 공고 하나하나를 지어낸 홈 전용 계정(사업장 10곳)만 가지고 있어, 홈을 열 때만 계정을 바꾼다. */
+/** 홈과 결과의 숫자는 공고 하나하나를 지어낸 홈 전용 계정(사업장 10곳)만 가지고 있어, 두 화면을 열 때만 계정을 바꾼다. */
+const BOARD_PATHS: ReadonlySet<string> = new Set(['/home', '/results']);
+
+/** 화면을 연다. */
 export async function openGuardScreen(page: Page, path: string): Promise<void> {
-  if (path === '/home') {
+  if (BOARD_PATHS.has(path)) {
     const host = new URL(String(test.info().project.use.baseURL)).hostname;
     const { cookies } = signedInStorageState(host, `${HOME_SESSION_COOKIE_PREFIX}10`);
     await page.context().addCookies(cookies);

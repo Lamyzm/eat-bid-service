@@ -5,6 +5,7 @@
 import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
+import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
@@ -84,7 +85,7 @@ export interface MyWinnerRankingRecord {
     readonly medianCount: number;
     readonly auctions: readonly WinnerRankingAuctionRecord[];
   } | null;
-  readonly roundSummaryBuildId: bigint | null;
+  readonly roundSummary: RoundSummaryBasis | null;
 }
 
 export interface GetMyWinnerRankingInput {
@@ -189,7 +190,7 @@ export class GetMyWinnerRanking {
         medianCount: median.count,
         auctions: winnerAuctions.slice(0, WINNER_RANKING_MAX_AUCTIONS),
       },
-      roundSummaryBuildId: tally.roundSummaryBuildId,
+      roundSummary: tally.roundSummary,
     };
   }
 }

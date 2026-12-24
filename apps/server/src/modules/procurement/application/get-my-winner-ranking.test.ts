@@ -90,7 +90,7 @@ function harness(options: { readonly businesses?: readonly RegisteredBusinessRec
   const registered: RegisteredBusinessReader = { find: async () => { throw new Error("쓰지 않는다"); }, list: async () => businesses };
   const reads: string[] = [];
   const ledger: AuctionLedgerReader = {
-    activeRoundSummaryBuildId: async () => 601n,
+    roundSummaryBasis: async () => ({ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }),
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
@@ -203,7 +203,7 @@ describe("낙찰 업체 순위 getMyWinnerRanking", () => {
     // 두 공고 모두 낙찰 90.2880% − 하한 89.1000% = 1.1880%p다.
     expect(record.winner).toMatchObject({ supplierPartyId: 9001n, label: "다온식품", rank: 1, auctionCount: 2, total: 2, medianAboveFloor: "1.1880", medianCount: 2 });
     expect(record.winner.auctions.map((auction) => auction.auctionAttemptId)).toEqual([8001n, 8007n]);
-    const november = myWinnerRankingV1ResponseSchema.parse(toMyWinnerRankingResponse(record)).winner?.auctions[0];
+    const november = myWinnerRankingV1ResponseSchema.parse(toMyWinnerRankingResponse(record, { withTitle: false })).winner?.auctions[0];
     expect(november).toMatchObject({
       auctionId: "8001",
       organization: { organizationId: "41", label: "학교-8001" },
@@ -212,6 +212,11 @@ describe("낙찰 업체 순위 getMyWinnerRanking", () => {
       floor: { rate: { value: "89.1000", unit: "percentage-points" }, amount: { amount: "891000.00", currency: "KRW" } },
       winning: { rate: { value: "90.2880", unit: "percentage-points" } },
     });
+    // 제목은 물은 응답에만 key가 있다.
+    expect(Object.keys(november ?? {})).not.toContain("title");
+    const titled = myWinnerRankingV1ResponseSchema.parse(toMyWinnerRankingResponse(record, { withTitle: true })).winner?.auctions[0];
+    expect(titled).toEqual({ ...november!, title: record.winner.auctions[0]!.title });
+    expect(titled?.title).toBeTruthy();
     expect(november?.mine.map((row) => [row.businessId, row.result, row.value?.rate.value ?? null])).toEqual([
       ["3", "below-floor", "88.2090"],
       ["5", "above-floor", "89.5950"],
@@ -227,12 +232,14 @@ describe("낙찰 업체 순위 getMyWinnerRanking", () => {
   });
 
   test("응답은 계약대로이고 묻지 않은 칸은 key가 없다", async () => {
-    const response = myWinnerRankingV1ResponseSchema.parse(toMyWinnerRankingResponse(await rankingOf()));
+    const response = myWinnerRankingV1ResponseSchema.parse(toMyWinnerRankingResponse(await rankingOf(), { withTitle: false }));
 
     expect("cumulative" in response).toBe(false);
     expect("winner" in response).toBe(false);
     expect(response.top[0]).toEqual({ rank: 1, supplierPartyId: "7701", name: "가람푸드", auctionCount: 2, businessId: "3" });
     expect(response.basis.roundSummaryBuildId).toBe("601");
+    expect(response.basis).not.toHaveProperty("collected");
+    expect(toMyWinnerRankingResponse(await rankingOf(), { collected: true }).basis.collected).toEqual({ resultsThrough: null, publicationsAfterBuild: 0 });
   });
 
   test("같은 구간·사업장이면 넣은 공고는 결과 기간 집계와 같고 내 사업장 낙찰 수의 합은 결과의 낙찰과 같다", async () => {

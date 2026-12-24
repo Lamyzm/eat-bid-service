@@ -36,9 +36,9 @@ export const intakeFeedResultRowSchema = intakeTodayResultRowSchema
 export type IntakeFeedResultRow = z.infer<typeof intakeFeedResultRowSchema>;
 
 /**
- * 함께 들어온 한 갈래의 줄이다. `arrivedAt`은 줄을 처음 실은 build의 활성화 시각이라 함께 들어온 줄은 값이 같다. 활성화 시각에는 그 build의
- * 계산을 시작한 때를 적으므로, 오래 걸린 build의 묶음은 먼저 보인 묶음보다 이른 시각으로 나중에 나타날 수 있다. `count`는 지역 거름을 통과한 이
- * 묶음의 줄 수이고 `rows`는 그 앞부분이다. 줄 차례는 공고 id 큰 순이다.
+ * 함께 들어온 한 갈래의 줄이다. `arrivedAt`은 새 공고면 줄을 처음 실은 build의 활성화 시각, 결과면 그 명단을 처음 실은 수집의 발행이 끝난 시각이라
+ * (ADR 0140) 함께 들어온 줄은 값이 같다. 활성화 시각에는 그 build의 계산을 시작한 때를 적으므로, 새 공고 묶음은 먼저 보인 묶음보다 이른 시각으로
+ * 나중에 나타날 수 있다. `count`는 지역 거름을 통과한 이 묶음의 줄 수이고 `rows`는 그 앞부분이다. 줄 차례는 공고 id 큰 순이다.
  */
 const feedGroupBase = { arrivedAt: instantTextSchema, count: nonNegativeCountSchema };
 export const intakeFeedGroupSchema = z.discriminatedUnion("kind", [

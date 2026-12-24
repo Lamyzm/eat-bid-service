@@ -15,16 +15,13 @@ test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOK
  * 새 규칙을 더하지 않는다. 숫자는 그 규칙을 지키는 창 폭의 끝이다.
  * - margins: 흐름을 아직 줄기로 나누지 않아 본문이 1360에서 멈춘다. 바깥 여백 20%를 그 폭까지만 지킨다.
  * - overflowBelow: 휴대폰 꼴을 아직 짓지 않아 그 폭 아래에서 표가 넘친다(PC 먼저, 사장님 2026-12 결정).
- * - gaps: 칸이 적은 표가 넓은 판을 혼자 채워 이름과 숫자 사이가 빈다. 판 꼴로 판을 나란히 세우는 화면을 지으며 푼다.
- * - collisions: 이웃한 글이 겹친다(바꾸기 전 코드에도 있던 것). overflowBelow 아래의 겹침은 휴대폰 꼴과 함께 갚는다.
+ *   그 아래의 글 겹침도 휴대폰 꼴과 함께 갚는다.
  */
 /** 본문이 1360에서 멈추는 화면이 바깥 여백 20%를 지키는 마지막 창 폭이다. */
 const PENDING_MARGINS_UNTIL = 2240;
 type Pending = {
   readonly margins?: number;
   readonly overflowBelow?: number;
-  readonly gaps?: boolean;
-  readonly collisions?: boolean;
   readonly why: string;
 };
 const PENDING: Readonly<Record<string, Pending>> = {
@@ -36,12 +33,6 @@ const PENDING: Readonly<Record<string, Pending>> = {
   '/admin': {
     margins: Number.NEGATIVE_INFINITY,
     why: '운영 화면 시험 자료(fixture)가 없어 읽기 실패 칸만 선다. #976이 자료와 함께 잰다'
-  },
-  '/auctions/9105': {
-    overflowBelow: 1024,
-    gaps: true,
-    collisions: true,
-    why: '지난 낙찰 표가 칸을 비율로 나눠 비고, 값 칸 조건 칩·낙찰 업체 이름과 표지가 겹친다(바꾸기 전에도 있음) — #976. 휴대폰은 #416'
   }
 };
 /** 읽는 글 화면(672)은 바깥 여백 기준의 예외다 — 글을 넓히면 읽기 어렵다(screen-system §4). */
@@ -49,15 +40,14 @@ const READING = new Set(['/terms']);
 /** 휴대폰·태블릿 폭의 두 줄 꼴은 이름 왼쪽·숫자 오른쪽이 본디 모양이라 줄 안 빈칸은 이 폭부터 잰다. */
 const GAPS_FROM = 1024;
 
+// 결과(`/results`)는 홈처럼 펼침판 틀이라 여기에 없다. 창 크기마다의 넘침과 겹침은 `result-windows.spec.ts`가 잰다(#1180).
 const ROUTES = [
   '/work',
-  '/results',
   '/results/others',
   '/review',
   '/analysis',
   '/analysis/national',
   '/analysis/areas/4901',
-  '/auctions/9105',
   '/organizations/42',
   '/admin',
   '/terms'
@@ -90,15 +80,20 @@ for (const path of ROUTES) {
     await expect(page.locator('#main-content [data-page-frame] h1').first()).toBeAttached();
     await page.waitForLoadState('networkidle');
     const failures: string[] = [];
-    const live = (await page.locator('.live-list').count()) > 0;
     // 목록이 짧아 줄기를 하나도 더 채우지 못하는 날은 펼치지 않고 1360 가운데에 선다(screen-system §4). 그 바깥 여백은 자료 상태라
     // 줄기 없는 화면과 같은 폭까지만 잰다. 줄기로 펼친 경로는 긴 목록(EATBID_FIXTURE_LONG_BOARD)으로 같은 시험을 돌려 잰다.
     const short = (await page.locator('.live-list[data-streams-max="1"]').count()) > 0;
     for (const width of new Set(WIDTHS)) {
       await page.setViewportSize({ width, height: 900 });
-      // 즉시 반영 목록은 자리를 200ms 움직임으로 옮긴다. 폭을 바꾼 직전의 움직임 한가운데를 재지 않게 끝나길 기다린다.
       // 그림(SVG)은 폭이 바뀐 뒤 한 번 더 그려진다. 다시 그리는 한가운데를 재지 않게 잠깐 기다린다.
-      await page.waitForTimeout(live ? 260 : 150);
+      await page.waitForTimeout(150);
+      // 즉시 반영 목록은 줄 높이가 바뀌는 폭에서 줄의 자리를 움직임으로 옮긴다. 느린 러너에서는 움직임이 늦게 시작해, 정한 시간만
+      // 기다리면 끝쪽 줄이 목록 아래 단추 위를 지나는 순간을 잰다. 시간이 아니라 움직임이 끝난 것을 보고 잰다.
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('.live-list__slot')].every(
+          (slot) => slot.getAnimations().length === 0
+        )
+      );
       const m: Measure = await page.evaluate(() => {
         const frame = document.querySelector('#main-content [data-page-frame]');
         const mainBox = (
@@ -328,14 +323,10 @@ for (const path of ROUTES) {
         if (m.left > m.base * 0.2) failures.push(`${width}: 왼쪽 바깥 여백 ${m.left}`);
         if (m.right > m.base * 0.2) failures.push(`${width}: 오른쪽 바깥 여백 ${m.right}`);
       }
-      if (width >= GAPS_FROM && pending?.gaps !== true && m.gap.size > m.gap.panel / 4)
+      if (width >= GAPS_FROM && m.gap.size > m.gap.panel / 4)
         failures.push(`${width}: 줄 안 빈칸 ${m.gap.size}/${m.gap.panel} "${m.gap.where}"`);
       if (m.overlaps > 0) failures.push(`${width}: 겹친 목록 자리 ${m.overlaps}`);
-      if (
-        m.collisions > 0 &&
-        pending?.collisions !== true &&
-        width >= (pending?.overflowBelow ?? 0)
-      )
+      if (m.collisions > 0 && width >= (pending?.overflowBelow ?? 0))
         failures.push(`${width}: 겹친 글 ${m.collisions}곳(${m.collisionText})`);
       if (m.legendOverflow !== '') failures.push(`${width}: 범례 넘침 ${m.legendOverflow}`);
       if (m.widestText > 960) failures.push(`${width}: 글 한 줄 ${m.widestText}`);

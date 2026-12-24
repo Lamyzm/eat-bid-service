@@ -6,6 +6,7 @@ import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test } from '@playwright/test';
 
 import { FIXTURE_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national-regions';
+import { lookAgain, stopRewriting } from './support/home/home-intake';
 import { frame, homeReady, openHome, settled, sheet, toggle } from './support/home/home-page';
 import {
   board,
@@ -19,12 +20,15 @@ import {
   rows,
   sidoLabels,
   sidoMap,
-  tiles
+  tiles,
+  watchIntakeReads
 } from './support/home/national-board';
 import { NOTICE_SOURCE, OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const OPEN = '?open=national';
+
+test.afterEach(stopRewriting);
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
@@ -97,6 +101,31 @@ test.describe('수집 늦음', () => {
       '수집이 늦어 공고와 결과는 어제 18:30까지만 반영했어요'
     );
   });
+
+  for (const [when, state] of [
+    ['밤이 되어 늦음 표지가 사라져도', 'fresh'],
+    ['수집을 다시 시작한 직후에도', 'collecting']
+  ] as const)
+    test(`멈춘 동안의 소식을 읽지 못했으면 ${when} 0건이라고 하지 않는다`, async ({ page }) => {
+      await page.route('**/api/v1/intake/status*', async (route) => {
+        const response = await route.fetch();
+        const marks = (await response.json()) as IntakeStatusV1Response;
+        const notices = { ...marks.notices, state };
+        const results = { ...marks.results, state };
+        await route.fulfill({ response, json: { ...marks, notices, results } });
+      });
+      await openHome(page, { account: '3-off-stalled' });
+      const counts = board(page).locator('[data-slot="national-counts"]');
+      await expect(counts.locator('dd')).toHaveText(['건수 모름–', '건수 모름–']);
+      await expect(frame(page, 'clock').locator('[data-slot="tile-figure"]')).toContainText(
+        '–건수 모름오늘 나온 결과'
+      );
+      await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
+      await toggle(page, 'national').click();
+      await expect(board(page).locator('[data-slot="collected-note"]')).toHaveText(
+        '마지막 수집 어제 18:30'
+      );
+    });
 });
 
 test('공고와 결과를 반영한 시각이 다르면 따로 말하고, 휴대폰에서도 그 글이 시군구 줄에 닿지 않는다', async ({
@@ -196,6 +225,17 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
     await expect(sheet(page).locator('[data-slot="feed-day"]')).toHaveCount(0);
   });
 
+  test('1위 칸은 오늘 결과가 아직 없으면 개찰이 끝나면 나온다고 하고, 수집이 멈춰 못 읽었으면 들어온 결과가 없다고 한다', async ({
+    page
+  }) => {
+    const rank = frame(page, 'rank');
+    await openHome(page, { account: '3-zero-holiday' });
+    await expect(rank).toContainText('개찰이 끝나면 나와요');
+    await openHome(page, { account: '3-zero-stalled' });
+    await expect(rank).toContainText('들어온 결과가 아직 없어요');
+    await expect(rank).not.toContainText('개찰이 끝나면');
+  });
+
   for (const [account, who] of [
     ['0', '등록한 사업장이 없는 계정'],
     ['3-zero', '넣은 기록이 없는 계정']
@@ -222,6 +262,43 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
       await homeReady(page);
       await expect(board(page).getByRole('button', { name: '경기 전체' })).toBeVisible();
     });
+
+  test('요약은 그대로이고 새 결과만 수집했어도 오늘 전국 1위를 다시 읽는다', async ({ page }) => {
+    let isCollected = false;
+    await page.route('**/api/v1/intake/status*', async (route) => {
+      const response = await route.fetch();
+      const status = await response.json();
+      if (isCollected) {
+        // 앞의 순위를 읽은 때(`HOME_NOW`)보다 나중에 끝난 수집이다.
+        status.asOf = '2026-12-23T02:30:00Z';
+        status.visible.resultsThrough = '2026-12-23T02:29:00Z';
+      }
+      await route.fulfill({ response, json: status });
+    });
+    await page.route('**/api/v1/intake/today*', async (route) => {
+      const response = await route.fetch();
+      const today = await response.json();
+      if (isCollected) {
+        today.meta.asOf = '2026-12-23T02:30:01Z';
+        today.winners.results += 5;
+      }
+      await route.fulfill({ response, json: today });
+    });
+    const rank = frame(page, 'rank');
+    await openHome(page, { account: '3-zero' });
+    await expect(rank).toContainText(`개찰 결과 ${items(RESULT_SOURCE.length)} 중`);
+    const reads = watchIntakeReads(page);
+
+    await lookAgain(page);
+    await settled(page);
+    expect(reads.sent.filter((read) => read.startsWith('today'))).toEqual([]);
+
+    isCollected = true;
+    await lookAgain(page);
+    await expect(rank).toContainText(`개찰 결과 ${items(RESULT_SOURCE.length + 5)} 중`);
+    await settled(page);
+    expect(reads.sent.filter((read) => read.startsWith('today'))).toHaveLength(1);
+  });
 
   test('전국 읽기가 끊기면 현황판만 다시 시도를 내고 내 칸은 그대로 선다', async ({ page }) => {
     await openHome(page, { account: '3-usual-cut' });

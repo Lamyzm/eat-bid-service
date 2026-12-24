@@ -14,7 +14,7 @@ import { intakeTodayBySidoSchema } from "./today.response";
 export const intakeOpeningsLookaheadDays = 14;
 
 /**
- * 계보다. `lineage`는 수를 읽은 회차 요약 활성 build이고 없으면 `none`이다. `calculationVersion`은 개찰 예정 공고를 고르는 규칙(격리 제외, 취소 제외,
+ * 계보다. `lineage`는 회차 요약의 활성 build이고 없으면 `none`이다. 그 build 뒤에 수집한 공고도 함께 센다(ADR 0140). `calculationVersion`은 개찰 예정 공고를 고르는 규칙(격리 제외, 취소 제외,
  * KST 날짜 경계)의 판이다(AGENTS 7).
  */
 export const intakeOpeningsMetaSchema = z.strictObject({
@@ -24,7 +24,7 @@ export const intakeOpeningsMetaSchema = z.strictObject({
 }).meta({ id: "IntakeOpeningsMeta" });
 
 /**
- * 개찰 예정 공고 수다. 개찰 시각은 eaT 공고 상세의 개찰 일시이고(개찰 전에도 있다), 회차 요약 활성 build에서 공고마다 최신 개정본 한 줄로 센다.
+ * 개찰 예정 공고 수다. 개찰 시각은 eaT 공고 상세의 개찰 일시이고(개찰 전에도 있다), 회차 요약에서 공고마다 최신 개정본 한 줄로 센다.
  *
  * - `day`: 오늘(KST) 개찰 공고가 있으면 오늘, 없으면 `intakeOpeningsLookaheadDays`일 안의 가장 이른 개찰일이다. 화면은 오늘이 아니면 요일을
  *   붙인다(토요일이면 월요일). 그 안에도 없으면 `none`이다.

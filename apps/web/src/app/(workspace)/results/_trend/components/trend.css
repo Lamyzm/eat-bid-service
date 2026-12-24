@@ -1,0 +1,71 @@
+/* `월별 낙찰` 접은 칸의 막대 위 숫자다. 막대보다 넓은 숫자는 줄을 바꾸지 않고, 칸이 좁아지면 글자를 12px로 줄인 뒤 세 자리 수를 한 달 걸러 적는다(#1180). */
+@layer components {
+  [data-slot='trend-bars'] {
+    font-size: var(--text-table);
+  }
+  @container figure (width < 16rem) {
+    [data-slot='trend-bars'] {
+      font-size: 0.75rem;
+    }
+  }
+  @container figure (width < 21rem) {
+    [data-slot='trend-bars'][data-wide] > li:not([data-picked]):nth-last-child(even) b {
+      visibility: hidden;
+    }
+  }
+}
+
+/* 펼친 `월별 낙찰`의 표다. 열 머리가 막대 그림이라 남는 높이를 모두 쓴다. 판이 낮으면 줄을 24px까지 줄이고, 좁으면 이름 열을 고정한 채 옆으로 넘긴다. */
+@layer components {
+  [data-slot='trend-room'] {
+    --row: clamp(1.5rem, 5.4cqh, 2.125rem);
+    height: 100%;
+    overflow-x: auto;
+    container-type: size;
+  }
+  [data-slot='trend-table'] {
+    --bar: clamp(0.75rem, 34cqw / var(--columns), 2.75rem);
+    width: 100%;
+    min-width: calc(7rem + var(--columns) * 2.875rem);
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  [data-slot='trend-table'] thead > tr {
+    height: max(7.25rem, 100cqh - var(--rows) * var(--row) - 0.25rem);
+  }
+  [data-slot='trend-table'] thead :is(th, td) {
+    position: relative;
+    padding: 0;
+  }
+  [data-slot='trend-table'] tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 7rem;
+    padding-left: 0.75rem;
+    background-color: var(--eb-panel);
+    text-align: left;
+    font-weight: inherit;
+  }
+  [data-slot='trend-table'] tbody :is(th, td) {
+    height: var(--row);
+    border-top: 1px solid var(--eb-line);
+    text-align: center;
+  }
+  [data-slot='trend-table'] tbody th {
+    text-align: left;
+  }
+  [data-slot='trend-table'] :is(th, td)[data-picked] {
+    background-color: var(--eb-brand-weak);
+  }
+  @container (width < 40rem) {
+    [data-slot='trend-table'] {
+      min-width: calc(5.25rem + var(--columns) * 2.875rem);
+    }
+    [data-slot='trend-table'] tr > :first-child {
+      width: 5.25rem;
+      padding-left: 0.25rem;
+    }
+  }
+}

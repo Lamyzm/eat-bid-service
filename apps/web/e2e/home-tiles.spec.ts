@@ -4,7 +4,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { lookAgain, watchBuild } from './support/home/home-intake';
+import { lookAgain, stopRewriting, watchBuild } from './support/home/home-intake';
 import {
   frame,
   homeReady,
@@ -29,6 +29,8 @@ import { AWAY_SEEN, LAST_SEEN } from './support/my-home-fixture';
 
 /** 확인한 결과는 계정에 남으므로 시험마다, 다시 돌릴 때마다 새 계정을 쓴다. */
 const freshAccount = (account = '10-usual') => `${account}-${crypto.randomUUID().slice(0, 8)}`;
+
+test.afterEach(stopRewriting);
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
@@ -150,12 +152,31 @@ test.describe('새 결과', () => {
     await page.getByRole('button', { name: '다음 달' }).click();
     await homeReady(page);
     await expect(sheet(page)).toContainText('이 달에는 넣은 공고가 없어요');
+    await expect(results).toContainText('개찰 0건 중 낙찰 0건');
     await page.getByRole('button', { name: '이전 달' }).click();
     await homeReady(page);
     for (const [day, count] of days)
       await expect(calendarDay(page, day)).toHaveAccessibleName(
         new RegExp(`새 결과 ${items(count)}$`)
       );
+  });
+
+  test('수집이 멈춰 이번 달 결과를 하나도 못 읽었으면 0건이나 넣은 공고가 없다고 하지 않는다', async ({
+    page
+  }) => {
+    await openHome(page, { account: freshAccount('1-away-stalled') });
+    const results = frame(page, 'results');
+    await expect(results.locator('[data-slot="tile-number"]')).toHaveText('–건수 모름');
+    // 지난달의 새 결과가 함께 서므로 어느 달의 결과가 없는지 밝힌다.
+    await expect(results).toContainText(/이번 달 결과는 아직 안 들어왔어요새 결과 \d+건/);
+    await toggle(page, 'results').click();
+    await homeReady(page);
+    // 새 결과가 있는 지난달이 먼저 열린다. 지난달은 다 읽은 달이라 합계를 그대로 쓴다.
+    await expect(results).toContainText(/개찰 \d+건 중/);
+    await page.getByRole('button', { name: '다음 달' }).click();
+    await homeReady(page);
+    await expect(sheet(page)).toContainText('들어온 결과가 아직 없어요');
+    await expect(results).not.toContainText('개찰 0건 중');
   });
 
   test('사업장을 좁혀 보는 동안에는 새 결과를 말하지 않고, 펼쳐도 확인한 것이 되지 않는다', async ({
@@ -192,28 +213,33 @@ test.describe('새 결과', () => {
 });
 
 test.describe('보는 동안 들어온 결과', () => {
-  test('수집 표지가 새 결과를 가리키면 새로고침 없이 숫자를 다시 읽고 칸은 움직이지 않는다', async ({
-    page
-  }) => {
-    const build = await watchBuild(page);
-    const firstStatus = page.waitForResponse('**/api/v1/intake/status*');
-    await openHome(page, { account: freshAccount() });
-    await firstStatus;
-    const { won } = recountMonth(sourceOf(10));
-    await expect(frame(page, 'results')).toContainText(exactly(items(won)));
-    const before = await tileBoxes(page);
-    await lookAgain(page);
-    await settled(page);
-    expect(build.homeReads).toBe(0);
+  for (const [what, arrived] of [
+    ['다시 만든 요약을 가리키면', { buildId: '41' }],
+    ['요약은 그대로이고 방금 수집한 결과를 담았으면', { resultsThrough: '2026-12-23T02:24:00Z' }]
+  ] as const) {
+    test(`수집 표지가 ${what} 새로고침 없이 숫자를 다시 읽고 칸은 움직이지 않는다`, async ({
+      page
+    }) => {
+      const build = await watchBuild(page);
+      const firstStatus = page.waitForResponse('**/api/v1/intake/status*');
+      await openHome(page, { account: freshAccount() });
+      await firstStatus;
+      const { won } = recountMonth(sourceOf(10));
+      await expect(frame(page, 'results')).toContainText(exactly(items(won)));
+      const before = await tileBoxes(page);
+      await lookAgain(page);
+      await settled(page);
+      expect(build.homeReads).toBe(0);
 
-    build.buildId = '41';
-    const shifts = await watchShifts(page);
-    await lookAgain(page);
-    await expect(frame(page, 'results')).toContainText(exactly(items(won + 1)));
-    expect(build.homeReads).toBe(1);
-    expect(await tileBoxes(page)).toEqual(before);
-    expect(await shifts()).toEqual(0);
-  });
+      Object.assign(build, arrived);
+      const shifts = await watchShifts(page);
+      await lookAgain(page);
+      await expect(frame(page, 'results')).toContainText(exactly(items(won + 1)));
+      expect(build.homeReads).toBe(1);
+      expect(await tileBoxes(page)).toEqual(before);
+      expect(await shifts()).toEqual(0);
+    });
+  }
 
   test('칸을 펼쳐 보는 동안 다시 읽어도 고른 달과 날, 내려 둔 자리가 그대로다', async ({
     page

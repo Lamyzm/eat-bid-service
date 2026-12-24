@@ -110,7 +110,8 @@ export type BidPositionResult =
   | { readonly state: "not-applicable"; readonly reasons: readonly BidPositionNotApplicableReason[] };
 
 /** 소수점을 떼어 정수 계수로 만든다. 자리수는 호출자가 아는 고정 scale이라 여기서 맞춘다. */
-function scaled(text: string, scale: number): bigint {
+/** 소수 글자를 `scale` 자리 정수로 옮긴다. 금액·비율 계산이 부동소수를 거치지 않게 한다. */
+export function scaled(text: string, scale: number): bigint {
   const [integer, fraction = ""] = text.split(".");
   return BigInt(`${integer}${fraction.padEnd(scale, "0")}`);
 }

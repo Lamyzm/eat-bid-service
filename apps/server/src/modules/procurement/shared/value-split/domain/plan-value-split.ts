@@ -17,8 +17,10 @@ export interface SplitBusiness {
   readonly registeredBusinessId: bigint;
   /** 이 사업장 모델 값(K2·V6·B0)의 칸이다. 자기 기록으로 고른 값이 없으면 null이다. */
   readonly ownCell: number | null;
-  /** 같은 사업자번호가 이 공고에서 전에 받은 칸이다. */
+  /** 같은 사업자번호가 이 계정의 이 공고에서 전에 받은 칸이다. */
   readonly carriedCell: number | null;
+  /** 이 계정에서는 받은 적이 없고 다른 계정에서 먼저 받은 칸이다. */
+  readonly elsewhereCell: number | null;
 }
 
 export interface PlannedSplit {
@@ -35,7 +37,7 @@ export interface SplitPlanInput {
   readonly unassigned: readonly SplitBusiness[];
   /** 계정의 활성 사업장 전부다(등록 순). 번호를 돌리는 단위다. */
   readonly businessIds: readonly bigint[];
-  /** 이 공고·기초금액에 이미 배정한 칸이다. 빠진 사업장의 것도 든다 — 그 금액이 이미 쓰였을 수 있다. */
+  /** 새 배정에 쓰지 못하는 칸이다: 이 공고·기초금액에 이미 배정한 칸과, 빠진 사업장이 전에 받은 칸(그 값으로 이미 넣었을 수 있다). */
   readonly takenCells: readonly number[];
   /** 전국 규칙의 칸(1순위부터)이다. 규칙이 서지 않으면 비어 있다. */
   readonly ruleCells: readonly number[];
@@ -47,7 +49,8 @@ export interface SplitPlanInput {
 
 /**
  * 순서가 결정이다.
- * 1. 이 공고에서 전에 받은 배수가 있으면 이어받는다. 금액이 겹칠 때만 아래로 간다.
+ * 1. 이 공고에서 전에 받은 배수가 있으면 이어받는다. 이 계정에서 받은 배수를 모두 준 뒤에 다른 계정에서 받은 배수를 준다 — 섞으면 새로 등록한
+ *    사업장이 이 계정에서 이미 보인 배수를 가져간다. 금액이 겹칠 때만 아래로 간다.
  * 2. 아직 배정한 값이 없으면 번호 순서로 처음 만나는 "자기 값 있는 사업장"이 그 값을 받는다. 자기 값이 아무도 없으면 전국 규칙 칸을 순서대로 쓴다.
  * 3. 나머지는 번호 순서로, 이미 배정한 값 위에서 낙찰 기대를 가장 많이 늘리는 칸을 받는다.
  * 줄 값이 하나도 없는 공고(자기 값도 전국 규칙도 없음)는 빈 목록이다 — 배정하지 않고 지금 상태를 그대로 둔다.
@@ -63,11 +66,13 @@ export function planValueSplit(input: SplitPlanInput): readonly PlannedSplit[] {
     planned.push({ registeredBusinessId: business.registeredBusinessId, cell, reason, basisBusinessId });
   };
 
-  const waiting: SplitBusiness[] = [];
-  for (const business of inTurn(input)) {
-    if (business.carriedCell !== null && !blocked(business.carriedCell)) give(business, business.carriedCell, "carried", null);
-    else waiting.push(business);
-  }
+  const carry = (businesses: readonly SplitBusiness[], cellOf: (business: SplitBusiness) => number | null) => businesses.filter((business) => {
+    const cell = cellOf(business);
+    if (cell === null || blocked(cell)) return true;
+    give(business, cell, "carried", null);
+    return false;
+  });
+  const waiting = carry(carry(inTurn(input), (business) => business.carriedCell), (business) => business.elsewhereCell);
   if (taken.length === 0) {
     const head = waiting.findIndex((business) => business.ownCell !== null);
     if (head >= 0) {

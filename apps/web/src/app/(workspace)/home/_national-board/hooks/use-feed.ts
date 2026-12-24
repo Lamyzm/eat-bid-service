@@ -1,4 +1,4 @@
-/** @module 책임: 새 공고와 결과가 섞인 목록을 고른 조건으로 읽고, 끝에 닿으면 더 이른 묶음을 잇는다. 읽은 갈래의 build가 바뀌면 다시 읽는다. */
+/** @module 책임: 새 공고와 결과가 섞인 목록을 고른 조건으로 읽고, 끝에 닿으면 더 이른 묶음을 잇는다. 목록이 표지보다 뒤처졌으면 다시 읽는다. */
 'use client';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,20 +38,21 @@ export interface FeedState {
   readonly read: ReadState<FeedRead>;
   /** 더 이른 묶음이 없으면 null이다. */
   readonly earlier: EarlierGroups | null;
-  /** 고른 조건의 목록이 나온 build다. 아직 받지 못했거나 앞 조건의 목록을 보이는 중이면 null이다. */
+  /** 고른 조건의 목록이 나온 build와 담은 결과 수집의 시각이다. 아직 받지 못했거나 앞 조건의 목록을 보이는 중이면 null이다. */
   readonly built: BuiltRead | null;
 }
 
 function builtOf({ asked, meta }: IntakeFeedPage): BuiltRead {
   const notices = meta.lineage.notices.buildId;
   const results = meta.lineage.results.buildId;
+  const resultsThrough = meta.collected?.resultsThrough;
   switch (asked.kind) {
     case null:
-      return { asOf: meta.asOf, builds: { notices, results } };
+      return { asOf: meta.asOf, builds: { notices, results }, resultsThrough };
     case 'notices':
       return { asOf: meta.asOf, builds: { notices } };
     case 'results':
-      return { asOf: meta.asOf, builds: { results } };
+      return { asOf: meta.asOf, builds: { results }, resultsThrough };
   }
 }
 
@@ -93,8 +94,8 @@ function feedReadOf(pages: readonly IntakeFeedPage[]): FeedRead | null {
 type Refetch = Parameters<typeof useRereadWhenBehind>[2];
 
 /**
- * 목록을 다시 읽을 때 펴 둔 묶음의 나머지 줄도 다시 읽는다. 한쪽만 읽으면 한 묶음 안에 두 build의 줄이 섞인다. 나머지를 받던 요청은 취소하고 새로 부른다. 앞
- * build의 답으로 끝나면 빠진 공고가 다음 build까지 남는다.
+ * 목록을 다시 읽을 때 펴 둔 묶음의 나머지 줄도 다시 읽는다. 한쪽만 읽으면 한 묶음 안에 서로 다른 때 읽은 줄이 섞인다. 나머지를 받던 요청은 취소하고 새로 부른다. 앞
+ * 답으로 끝나면 빠진 공고가 다음에 다시 읽을 때까지 남는다.
  */
 function useRereadAll(refetch: Refetch): Refetch {
   const client = useQueryClient();

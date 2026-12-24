@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import type { HeadSearchV1Response } from '@eatbid/contracts/api/v1/search';
 
 import { firmGroup } from './firm-group';
-import { EMPTY_HINT, EMPTY_HINT_WITH_FIRMS, panelView } from './panel-view';
-import { resultGroups } from './search-options';
+import { resultGroups } from './result-groups';
+import { closedFieldText, searchPlaceholder } from './search-kinds';
 
 const row = (id: number, name: string, auctionCount: number) => ({
   supplierPartyId: String(id),
@@ -61,10 +61,10 @@ describe('머리 찾기 업체 묶음(#1005)', () => {
     expect(resultGroups(base, '도란').map((group) => group.value)).toEqual(['학교']);
   });
 
-  test('업체 화면이 열렸을 때만 빈 칸 안내 글에 업체를 더한다', () => {
-    expect(panelView('', [], { kind: 'short' }).hint).toBe(EMPTY_HINT);
-    expect(panelView('', [], { kind: 'short' }, [], undefined, null, true).hint).toBe(
-      EMPTY_HINT_WITH_FIRMS
-    );
+  test('업체 화면이 열렸을 때만 칸 이름과 칸 글에 업체를 더한다', () => {
+    for (const words of [searchPlaceholder, closedFieldText]) {
+      expect(words(true)).toContain('업체');
+      expect(words(false)).not.toContain('업체');
+    }
   });
 });

@@ -65,6 +65,7 @@ export function fillAmount(host: FillHost, order: FillOrder): FillReply {
     }
     return { outcome: 'done' };
   } catch {
-    return refused('failed');
+    // 칸에 값을 쓴 뒤에 난 오류일 수 있어 거절이라고 하지 않는다. 패널이 칸을 다시 읽어 정한다.
+    return { outcome: 'unknown', reason: 'failed' };
   }
 }

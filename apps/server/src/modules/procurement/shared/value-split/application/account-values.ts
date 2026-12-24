@@ -34,7 +34,7 @@ export class AccountValues {
   }
 
   /**
-   * 모델별 값이다. 배정한 값을 낸 모델의 줄은 배정 값과 같고, 다른 모델의 값은 그 모델이 낸 그대로다. 다른 모델의 줄은 참고로 보이는 숫자라 옮기면
+   * 모델별 값이다. 배정한 값을 낸 모델의 줄은 배정 값과 같고, 다른 모델의 값은 그 모델이 낸 그대로다. 값을 내지 못한 모델의 줄은 비워 둔다. 다른 모델의 줄은 참고로 보이는 숫자라 옮기면
    * 모델이 내지 않은 값을 그 모델 이름으로 보이게 된다.
    */
   modelsOf(auctionAttemptId: bigint, raw: ReadonlyMap<bigint, ModelPositions>): ReadonlyMap<bigint, ModelPositions> {
@@ -42,7 +42,7 @@ export class AccountValues {
     return new Map([...raw].map(([id, positions]) => {
       const value = this.of(auctionAttemptId, id);
       const modelId = value.kind === "value" ? METHOD_MODEL[value.method] : null;
-      return [id, value.kind === "value" && modelId !== null ? { ...positions, [modelId]: value.position } : positions];
+      return [id, value.kind === "value" && modelId !== null && positions[modelId] !== null ? { ...positions, [modelId]: value.position } : positions];
     }));
   }
 }

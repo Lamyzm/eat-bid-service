@@ -1,0 +1,8 @@
+/* 명단이 나오기 전 첫 칸의 펼침이다. 휴대폰에서 시간, 참여 업체 수, 단계 셋이 겹치지 않고 서는 높이를 준다. 자료 판은 남은 높이에서 스크롤한다. */
+@layer components {
+  @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
+    [data-slot='tile-full']:has(> [data-slot='tile-side'] [data-slot='progress-steps']) {
+      grid-template-rows: min(26rem, 64%) minmax(0, 1fr);
+    }
+  }
+}

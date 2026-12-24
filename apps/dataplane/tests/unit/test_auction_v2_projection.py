@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -421,3 +422,21 @@ def test_예정가격_0은_payload에_관측으로_남기되_core_해석은_null
     assert build_eat_auction_v2_projection(frozen_member()).planned_amount == Decimal(
         "6762461.00"
     )
+
+
+def test_eat_v8_구성원은_실제_개찰_시각을_옮기고_옛_구성원은_비워_둔다() -> None:
+    observed = build_eat_auction_v2_projection(
+        frozen_member(
+            run_parser_version="eat-v8",
+            parser_version="eat-v8",
+            normalized_payload=normalized_payload(
+                "bid-detail-purchase-line.xml", ROSTER_BID_ID, parser_version="eat-v8"
+            ),
+        )
+    )
+    unobserved = build_eat_auction_v2_projection(frozen_member())
+    validate_projection(observed)
+
+    assert observed.opened_at == datetime(2024, 3, 6, 1, 30, tzinfo=UTC)
+    assert observed.actual_opened_at == datetime(2024, 3, 6, 1, 45, 12, tzinfo=UTC)
+    assert unobserved.actual_opened_at is None

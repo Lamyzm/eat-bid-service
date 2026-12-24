@@ -165,15 +165,15 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     expect(computeCalls.map((call) => call.businessIds)).toEqual([[1n, 2n]]);
   });
 
-  test("배정해 기록한 값은 계정 장부의 전국 줄보다 앞서고, 계산만 한 값은 앞서지 않는다(#1347)", async () => {
+  test("배정해 기록한 값은 계정 장부의 전국 줄보다 앞서고, 배정하지 않은 전국 값은 앞서지 않는다(#1347)", async () => {
     const served: ServedValueRecord[] = [
       { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
-    const assigned = (text: string, stored: boolean) => {
+    const assigned = (text: string) => {
       const cell = valueCell("national-rule", text) as Extract<NoticeValueCellRecord, { kind: "value" }>;
-      return { ...cell, value: { ...cell.value, source: { kind: "assigned", stored, entry: null } } } as NoticeValueCellRecord;
+      return { ...cell, value: { ...cell.value, source: { kind: "assigned", entry: null } } } as NoticeValueCellRecord;
     };
-    const cells = { 1: valueCell("learned", "88.1000"), 2: assigned("88.4400", false), 3: assigned("88.5500", true) };
+    const cells = { 1: valueCell("learned", "88.1000"), 2: valueCell("national-rule", "88.4400"), 3: assigned("88.5500") };
     const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", served, cells, splitsValues: true });
     const rows = await read();
     expect(rows.map((row) => row.eatbid.kind === "value" ? String(row.eatbid.position.baseRelativeRate) : row.eatbid.kind))

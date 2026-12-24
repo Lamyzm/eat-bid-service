@@ -243,7 +243,7 @@ function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningB
     position: { amount: cell.value.position.amount, baseRelativeRate: cell.value.position.baseRelativeRate },
     nationalReason: cell.nationalReason,
     basis,
-    ...(cell.value.source.kind === "assigned" && cell.value.source.stored ? { assigned: true as const } : {}),
+    ...(cell.value.source.kind === "assigned" ? { assigned: true as const } : {}),
   };
 }
 

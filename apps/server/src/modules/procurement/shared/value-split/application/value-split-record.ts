@@ -6,7 +6,7 @@ import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
 import type { BidDisplayEntry } from "../../../application/bid-display-ledger";
 import { businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
 import type { WorkspaceBusinessRecord, WorkspaceLearnedPick } from "../../../application/decide-learned-pick";
-import { BID_POSITION_RULE, positionAmount, positionBaseRelativeRate, type BidPositionResult } from "../../../domain/bid-position-rule";
+import { BID_POSITION_RULE, positionAmount, positionBaseRelativeRate, scaled, type BidPositionResult } from "../../../domain/bid-position-rule";
 import { multipleText } from "../../../domain/market-position-pick";
 import { MARKET_POSITION_PICK } from "../../../domain/market-position-pick-table";
 import { VALUE_SPLIT_RULE_VERSION, type PlannedSplit } from "../domain/plan-value-split";
@@ -18,11 +18,6 @@ export function cellOf(rate: BaseRelativeBidRate, floorRate: BidRate): number {
   const floor = scaled(floorRate, 3);
   if (product % floor !== 0n) throw new RangeError("값이 하한율 배수의 0.0001 칸 위에 있지 않다");
   return Number(product / floor);
-}
-
-function scaled(text: string, scale: number): bigint {
-  const [integer, fraction = ""] = text.split(".");
-  return BigInt(`${integer}${fraction.padEnd(scale, "0")}`);
 }
 
 interface AssignmentBasis {
@@ -90,8 +85,8 @@ function basisOf(input: Parameters<typeof assignmentOf>[0]): AssignmentBasis {
   };
 }
 
-/** 배정을 화면 값으로 바꾼다. 금액과 %는 배정할 때와 같은 식으로 만든다. `stored`는 기록으로 남은 배정인가다(마감 뒤 미리 보기 계산은 남기지 않는다). */
-export function assignedValueOf(assignment: ValueSplitAssignment, supplierPartyId: bigint | null, stored: boolean): BusinessValueRecord {
+/** 배정을 화면 값으로 바꾼다. 금액과 %는 배정할 때와 같은 식으로 만든다. */
+export function assignedValueOf(assignment: ValueSplitAssignment, supplierPartyId: bigint | null): BusinessValueRecord {
   const multiple = multipleText(assignment.cell);
   const baseRelativeRate = positionBaseRelativeRate(assignment.floorRate, multiple);
   return {
@@ -100,19 +95,19 @@ export function assignedValueOf(assignment: ValueSplitAssignment, supplierPartyI
     position: { amount: assignment.amount, baseRelativeRate },
     source: {
       kind: "assigned",
-      stored,
       entry: ledgerEntryOf(assignment, supplierPartyId, baseRelativeRate),
     },
   };
 }
 
 /**
- * 화면 장부 줄이다. 전국 규칙 1순위 그대로인 값은 지금처럼 계정 줄이고, 나머지는 업체 줄이다. 업체로 이어지지 않은 사업장이 나눈 값을 받았으면 줄을
- * 남기지 않는다 — 계정 줄로 남기면 계정 전체에 보인 전국 값으로 읽힌다. 그 값은 배정 기록에 있다.
+ * 화면 장부 줄이다. 전국 규칙 1순위 그대로인 값은 지금처럼 계정 줄이고, 자기 기록이나 형제 사업장의 기록으로 고른 값은 업체 줄이다. 나눈 전국 규칙 값과
+ * 업체로 이어지지 않은 사업장의 나눈 값은 줄을 남기지 않는다 — 장부를 읽는 복기와 마감 뒤 상세는 전국 규칙 줄을 계정 전체에 보인 값으로 읽는다. 그 값은
+ * 배정 기록에 있다.
  */
 function ledgerEntryOf(assignment: ValueSplitAssignment, supplierPartyId: bigint | null, rate: BaseRelativeBidRate): BidDisplayEntry | null {
   const plainRule = assignment.method === "national-rule" && assignment.reason === "own";
-  if (supplierPartyId === null && !plainRule) return null;
+  if (!plainRule && (supplierPartyId === null || assignment.method === "national-rule")) return null;
   return {
     auctionAttemptId: assignment.auctionAttemptId,
     supplierPartyId: plainRule ? null : supplierPartyId,

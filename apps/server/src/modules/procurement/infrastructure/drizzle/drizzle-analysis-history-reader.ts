@@ -7,6 +7,7 @@ import type {
   AnalysisHistoryRowRecord,
 } from "../../application/analysis-history-reader";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
+import { itemReadingRecord, type ItemReadingJson } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 import { analysisHistoryPageSql } from "./analysis-history-query";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
@@ -31,6 +32,7 @@ type PageRow = Readonly<{
   winner_supplier_party_id: string | bigint | null;
   winner_name: string | null;
   items: readonly string[] | null;
+  item_reading: ItemReadingJson | null;
   base_amount: string | null;
   currency: string | null;
 }>;
@@ -43,7 +45,7 @@ function itemAtoms(codes: readonly string[] | null): readonly AuctionItemAtom[] 
   return codes.filter((code): code is AuctionItemAtom => ATOMS.has(code));
 }
 
-function rowRecord(row: PageRow): AnalysisHistoryRowRecord {
+function rowRecord(row: PageRow, withReadings: boolean): AnalysisHistoryRowRecord {
   const announcedAt = postgresInstant(row.announced_at);
   const rate = observedBidRateValue(row.awarded_assessment_rate);
   if (row.auction_attempt_id === null || row.auction_revision_id === null || row.organization_id === null
@@ -59,6 +61,7 @@ function rowRecord(row: PageRow): AnalysisHistoryRowRecord {
     announcedAt,
     openedAt: postgresInstant(row.opened_at),
     items: itemAtoms(row.items),
+    ...(withReadings ? { itemReading: itemReadingRecord(row.item_reading) } : {}),
     assessmentRate: rate,
     secondRate: observedBidRateValue(row.runner_up_assessment_rate),
     listCount: row.list_count,
@@ -73,8 +76,8 @@ function rowRecord(row: PageRow): AnalysisHistoryRowRecord {
 export class DrizzleAnalysisHistoryReader implements AnalysisHistoryReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
-  activeLineage(): Promise<MartBuildLineage | null> {
-    return readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY);
+  activeLineage(withItemReadings: boolean): Promise<MartBuildLineage | null> {
+    return readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY, withItemReadings);
   }
 
   async readPage(query: AnalysisHistoryQuery): Promise<AnalysisHistoryPageReading> {
@@ -84,7 +87,8 @@ export class DrizzleAnalysisHistoryReader implements AnalysisHistoryReader {
     // 집합이 비어도 anchor 한 줄이 온다. 그 줄이 없으면 질의 모양이 깨진 것이다.
     if (head === undefined) throw new TypeError("Analysis history query returned no anchor row");
     if (!head.cursor_found) return { kind: "cursor-not-found" };
-    const records = rows.filter((row) => row.auction_attempt_id !== null).map(rowRecord);
+    const withReadings = query.itemFilter.withReadings === true;
+    const records = rows.filter((row) => row.auction_attempt_id !== null).map((row) => rowRecord(row, withReadings));
     return {
       kind: "page",
       rows: records.slice(0, query.limit),
