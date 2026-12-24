@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
+import { TileCount } from '@/app/(workspace)/auctions/[auctionId]/_components/tile-count';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
@@ -38,7 +39,9 @@ export function ReplayFace({
   if (count.notices === 0) return <NoRecord item={item} rounds={rounds} values={values} />;
   return (
     <>
-      <TileNumber unit='건'>{groupDigits(count.picked)}</TileNumber>
+      <TileNumber unit='건'>
+        <TileCount value={count.picked} />
+      </TileNumber>
       <TileCaption>
         이 학교 {item} {groupDigits(count.notices)}건 중
       </TileCaption>

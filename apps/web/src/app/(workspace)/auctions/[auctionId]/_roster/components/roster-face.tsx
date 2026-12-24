@@ -4,6 +4,7 @@
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { TileCount } from '@/app/(workspace)/auctions/[auctionId]/_components/tile-count';
 import type { NoticeValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
@@ -37,7 +38,7 @@ export function RosterFace({
     <>
       {words.number.kind === 'place' ? (
         <TileNumber size='hero' unit='등'>
-          {words.number.place}
+          <TileCount value={words.number.place} />
         </TileNumber>
       ) : (
         <TileNumber size='lead'>{words.number.text}</TileNumber>

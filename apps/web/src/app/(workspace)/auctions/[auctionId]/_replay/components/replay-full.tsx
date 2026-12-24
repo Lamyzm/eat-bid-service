@@ -23,6 +23,7 @@ import { nationalRows } from '../utils/national-rows';
 import { presentReplay, replayedRounds } from '../utils/replay-rows';
 import { NationalBoard } from './national-board';
 import { ReplayBoard } from './replay-board';
+import './replay-full.css';
 
 const SHEET = '공고마다 넣은 값과 등수';
 

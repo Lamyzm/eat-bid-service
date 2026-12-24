@@ -118,13 +118,13 @@ export function LensStage({
         value={span}
         onValueChange={(next) => onZoom(Number(next))}
         // 휴대폰은 높이가 모자라 배율을 유리 오른쪽에 세운다. 유리 자리는 stageOf가 비킨다.
-        className='flex w-auto shrink-0 justify-center gap-1.5 max-md:absolute max-md:right-0 max-md:bottom-1 max-md:flex-col'
+        className='flex w-auto shrink-0 justify-center gap-1.5 max-md:absolute max-md:right-0 max-md:-bottom-3 max-md:flex-col max-md:gap-1'
       >
         {ZOOMS.map((zoom) => (
           <RadioGroupChip
             key={zoom.span}
             value={zoom.span}
-            className='h-11 bg-tile-track px-4 text-label font-bold text-tile-ink hover:bg-tile-mark data-checked:bg-tile-ink data-checked:text-tile-ground focus-visible:ring-tile-ink'
+            className='h-11 max-md:h-10.5 bg-tile-track px-4 text-label font-bold text-tile-ink hover:bg-tile-mark data-checked:bg-tile-ink data-checked:text-tile-ground focus-visible:ring-tile-ink'
           >
             {zoom.label}
           </RadioGroupChip>

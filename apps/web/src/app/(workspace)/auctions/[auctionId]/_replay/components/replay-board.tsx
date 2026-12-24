@@ -4,6 +4,7 @@ import { withJosa } from '@/shared/lib/josa';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
+import { TileCount } from '@/app/(workspace)/auctions/[auctionId]/_components/tile-count';
 import { yearMonthText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import type { ReplaySheet } from '../utils/replay-rows';
 import { ReplaySummary } from './replay-summary';
@@ -28,7 +29,7 @@ export function ReplayBoard({
     <TileFull>
       <TileSide>
         <TileNumber size='hero' unit='건'>
-          {groupDigits(picked)}
+          <TileCount value={picked} />
         </TileNumber>
         <p className='text-label text-tile-sub'>
           {from}

@@ -77,7 +77,7 @@ function Eatbid({ cell, tagged }: { readonly cell: EatbidCell; readonly tagged: 
       return <Empty />;
     case 'locked':
       return (
-        <span className='inline-flex text-ink-3'>
+        <span data-value-locked='' className='inline-flex text-ink-3'>
           <Icons.lock aria-hidden className='size-4' />
           <span className='sr-only'>이용권 없음</span>
         </span>

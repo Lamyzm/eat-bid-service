@@ -1,0 +1,12 @@
+/* 펼친 `eatbid 값이었다면`의 배치다(#1183). 좁은 창에서는 방식별 요약이 다 보이도록 위쪽을 넓히고, 그래도 모자라면 위쪽만 스크롤한다. */
+@layer components {
+  @media (width < 1024px) {
+    [data-tile='rec'] [data-slot='tile-full'] {
+      grid-template-rows: minmax(0, 58fr) minmax(0, 42fr);
+    }
+    [data-tile='rec'] [data-slot='tile-side'] {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+  }
+}

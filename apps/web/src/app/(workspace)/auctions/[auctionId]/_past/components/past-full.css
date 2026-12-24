@@ -19,7 +19,8 @@
   [data-slot='past-read'] {
     min-height: 3.125rem;
     flex: 1 0 100%;
-    padding-right: 3rem;
+    /* 전체 화면을 덮은 칸의 `✕`가 오른쪽 위에 선다. */
+    padding-right: 4rem;
   }
   [data-slot='past-tools'] {
     display: flex;
@@ -46,6 +47,12 @@
       grid-template-rows: minmax(0, 66%) minmax(0, 1fr);
     }
   }
+  /* 줄 끝 요약(`낙찰 1 / 11건`)이 보이는 폭이다. */
+  @media (768px <= width < 1024px) {
+    [data-slot='past-stage'] {
+      grid-template-columns: 6.5rem minmax(0, 1fr) 6rem;
+    }
+  }
   @media (width >= 1024px), ((width >= 640px) and (height < 576px)) {
     [data-tile='past'] [data-slot='tile-full'] {
       grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(15.25rem, 22%, 17.5rem);
@@ -69,13 +76,15 @@
       grid-template-columns: 8.375rem minmax(0, 1fr) 7.875rem;
     }
   }
-  /* 머리글과 고르는 줄이 한 줄에 함께 설 수 있는 폭이다. */
-  @container tile-side (width >= 49rem) {
-    [data-slot='past-read'] {
-      flex: 1 1 0;
-    }
-    [data-slot='past-tools'] {
-      flex-wrap: nowrap;
+  /* 머리글과 고르는 줄이 한 줄에 함께 설 수 있는 폭이다. 좁은 창에서는 그 줄 끝을 `✕`가 덮으므로 두 줄로 둔다. */
+  @media (width >= 1024px) {
+    @container tile-side (width >= 49rem) {
+      [data-slot='past-read'] {
+        flex: 1 1 0;
+      }
+      [data-slot='past-tools'] {
+        flex-wrap: nowrap;
+      }
     }
   }
   @container tile-side (width >= 68rem) {

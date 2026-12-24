@@ -47,6 +47,8 @@ export interface LensView {
 }
 
 const LINE = 44;
+/** 눈금 글(`88.65`) 둘이 나란히 설 수 있는 간격이다. */
+const TICK_TEXT = 44;
 /** `하한미달` 글의 폭, 하한에서 떨어진 거리, 줄에서 올라간 높이다. */
 const FLOOR_WORD = { width: 50, gap: 8, rise: 22 } as const;
 /** 유리 아래쪽 눈금 글의 높이다. */
@@ -85,12 +87,13 @@ export function lensView(input: {
   const reach = (dy: number) => Math.sqrt(Math.max(0, radius * radius - dy * dy));
 
   const step = tickStep(window.span);
+  const gap = xOf(step) - xOf(0);
   const first = Math.ceil((window.center - window.span / 2) / step);
   const last = Math.floor((window.center + window.span / 2) / step);
   const ticks = Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => {
     const value = (first + index) * step;
     const x = xOf(value);
-    return { x, value, named: roomy && Math.abs(x - cx) < radius * 0.42 };
+    return { x, value, named: roomy && gap >= TICK_TEXT && Math.abs(x - cx) < radius * 0.42 };
   }).filter(({ x }) => reach(x - cx) > radius * 0.45);
 
   const distance = (spot: Spot) => Math.abs(spot.rate.at - window.center);
