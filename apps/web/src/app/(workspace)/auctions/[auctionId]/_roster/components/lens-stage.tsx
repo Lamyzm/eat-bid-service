@@ -168,6 +168,7 @@ function Drawing({
         view={beamView({ from, to, y: STRIP_Y, radius: 3.4, floorRate, floor, spots })}
         y={STRIP_Y}
         floor={floor}
+        left
       />
       <rect
         x={middle - grab / 2}

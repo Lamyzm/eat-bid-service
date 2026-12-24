@@ -1,4 +1,4 @@
-/** @module 책임: 명단 전체의 점 띠를 파란 칸 위에 그린다. 낙찰은 호박, 내 사업장은 흰 점이고 하한은 세로선이다. */
+/** @module 책임: 명단 전체의 점 띠를 파란 칸 위에 그린다. 낙찰은 호박, 내 사업장은 흰 점이고 하한은 세로선이다. 점이 명단으로 옮겨 간 펼친 칸에서는 떠난 자리를 빈 동그라미로 남긴다. */
 import { cn } from '@/shared/lib/cn';
 import { formatValuePercent } from '@/shared/lib/number-format';
 
@@ -14,16 +14,29 @@ const DOT = {
   other: 'fill-plot-beam-dot'
 } as const satisfies Record<SpotKind, string>;
 
+/** 점이 떠난 자리다. */
+const RING = {
+  won: 'stroke-plot-won',
+  mine: 'stroke-tile-ink',
+  own: 'stroke-tile-ink',
+  eatbid: 'stroke-plot-k2',
+  other: 'stroke-plot-beam-dot'
+} as const satisfies Record<SpotKind, string>;
+const RING_WIDTH = 1.5;
+
 const TEXT = 'fill-tile-ink text-table font-semibold tabular-nums';
 
 export function Beam({
   view,
   y,
-  floor
+  floor,
+  left = false
 }: {
   readonly view: BeamView;
   readonly y: number;
   readonly floor: Rate | null;
+  /** 점이 명단으로 옮겨 갔다. */
+  readonly left?: boolean;
 }) {
   return (
     <>
@@ -52,7 +65,15 @@ export function Beam({
         </text>
       )}
       {view.dots.map(({ spot, x, y: at, radius }) => (
-        <circle key={spot.key} cx={x} cy={at} r={radius} className={cn(DOT[spot.kind])} />
+        <circle
+          key={spot.key}
+          cx={x}
+          cy={at}
+          r={left ? radius - RING_WIDTH / 2 : radius}
+          strokeWidth={left ? RING_WIDTH : undefined}
+          data-flight={left ? undefined : spot.key}
+          className={left ? cn('fill-none', RING[spot.kind]) : DOT[spot.kind]}
+        />
       ))}
     </>
   );

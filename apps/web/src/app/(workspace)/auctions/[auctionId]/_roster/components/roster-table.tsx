@@ -10,6 +10,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared
 
 import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-go';
 import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/sheet-table';
+import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 import type { LensWindow } from '../utils/lens';
 import type { LineKind, RosterLine } from '../utils/roster-lines';
@@ -21,6 +22,18 @@ const INK = {
   national: 'text-plot-national-ink',
   other: 'text-ink-1'
 } as const satisfies Record<LineKind, string>;
+
+/** 접힌 칸의 점과 같은 업체다. 낙찰과 내 사업장은 조금 크다. */
+const DOT = {
+  won: `size-2.5 ${LOOKS.won.swatch}`,
+  mine: `size-2.5 ${LOOKS.mine.swatch}`,
+  eatbid: `size-2.5 ${LOOKS.k2.swatch}`,
+  national: `size-2 rotate-45 rounded-none ${LOOKS.national.swatch}`,
+  other: `size-2 ${LOOKS.crowd.swatch}`
+} as const satisfies Record<LineKind, string>;
+
+/** 휴대폰에서는 칸 사이를 좁혀 업체 이름에 자리를 준다. */
+const TIGHT = 'max-sm:*:px-1 max-sm:*:first:pl-2';
 
 /** 돋보기 안에 든 줄이다. 마우스를 올려도 이 바탕이 남는다. */
 const SEEN = 'bg-brand-weak group-hover/row:bg-brand-weak';
@@ -56,7 +69,7 @@ export function RosterTable({
   return (
     <SheetTable label='이 공고 명단'>
       <TableHeader>
-        <TableRow>
+        <TableRow className={TIGHT}>
           <TableHead scope='col'>순위</TableHead>
           <TableHead scope='col' className='w-full text-left'>
             업체
@@ -86,7 +99,7 @@ export function RosterTable({
 }
 
 const Line = memo(function Line({
-  line: { kind, place, name, party, rate, amount, gap },
+  line: { key, kind, place, name, party, rate, amount, gap },
   seen,
   onPick
 }: {
@@ -96,7 +109,7 @@ const Line = memo(function Line({
 }) {
   const cell = seen ? SEEN : undefined;
   return (
-    <TableRow className='relative'>
+    <TableRow className={cn('relative', TIGHT)}>
       <TableCell
         className={cn(cell, place === '낙찰' ? 'font-bold text-plot-won-ink' : 'text-ink-3')}
       >
@@ -108,11 +121,18 @@ const Line = memo(function Line({
           variant='ghost'
           interaction='quiet'
           className={cn(
-            'h-auto max-w-full justify-start rounded-focus p-0 text-label font-semibold hover:bg-transparent after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:rounded-row focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand',
+            'h-auto max-w-full justify-start gap-2 rounded-focus p-0 text-label font-semibold hover:bg-transparent after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:rounded-row focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand',
             INK[kind === 'won' ? 'other' : kind]
           )}
           onClick={() => onPick(rate.at)}
         >
+          <span className='grid w-2.5 shrink-0 place-items-center'>
+            <span
+              aria-hidden
+              data-flight={kind === 'eatbid' || kind === 'national' ? undefined : key}
+              className={cn('rounded-full', DOT[kind])}
+            />
+          </span>
           <span className='truncate'>{name}</span>
         </Button>
       </TableHead>
