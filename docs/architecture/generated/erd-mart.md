@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261224002325_reserve_price_draw/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261224010248_item_reading/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261224002325_reserve_price_draw`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 19개.
+Drizzle 마이그레이션 `20261224010248_item_reading`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 22개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -43,6 +43,10 @@ erDiagram
         date month_kst PK
         bigint excluded_auction_count
         bigint unresolved_auction_count
+    }
+    build_item_words {
+        bigint build_id PK, FK
+        varchar_32 words_version
     }
     build_stale_auction {
         bigint build_id PK, FK
@@ -183,6 +187,13 @@ erDiagram
         bigint open_auction_snapshot_id PK, FK
         bigint item_code_value_id PK, FK
     }
+    open_auction_snapshot_item_reading {
+        bigint open_auction_snapshot_id PK, FK
+        bigint item_code_value_id PK, FK
+        varchar_16 source
+        varchar_8 certainty
+        text word
+    }
     org_round_summary {
         bigint build_id PK, FK
         bigint auction_attempt_id PK, FK
@@ -218,6 +229,14 @@ erDiagram
         bigint build_id PK, FK
         bigint auction_attempt_id PK, FK
         bigint item_code_value_id PK, FK
+    }
+    org_round_summary_item_reading {
+        bigint build_id PK, FK
+        bigint auction_attempt_id PK, FK
+        bigint item_code_value_id PK, FK
+        varchar_16 source
+        varchar_8 certainty
+        text word
     }
     value_model_score {
         bigint build_id PK, FK
@@ -290,6 +309,7 @@ erDiagram
     }
     build ||--o{ build_coverage : "build_id"
     build ||--o{ build_exclusion_month : "build_id"
+    build ||--o{ build_item_words : "build_id"
     build ||--o{ build_stale_auction : "build_id"
     build ||--o{ build_vocabulary_gap : "build_id"
     build ||--o{ eligibility_area_period_summary : "build_id"
@@ -320,10 +340,12 @@ erDiagram
     core__code_value ||--o{ open_auction_snapshot : "solo_bid_method_code_value_id"
     core__code_value ||--o{ open_auction_snapshot : "source_status_code_value_id"
     core__code_value ||--o{ open_auction_snapshot_item : "item_code_value_id"
+    core__code_value ||--o{ open_auction_snapshot_item_reading : "item_code_value_id"
     core__code_value ||--o{ org_round_summary : "award_method_code_value_id"
     core__code_value ||--o{ org_round_summary : "region_sido_code_value_id"
     core__code_value ||--o{ org_round_summary : "region_sigungu_code_value_id"
     core__code_value ||--o{ org_round_summary_item : "item_code_value_id"
+    core__code_value ||--o{ org_round_summary_item_reading : "item_code_value_id"
     core__code_value ||--o{ win_rate_distribution_monthly : "award_method_code_value_id"
     core__code_value ||--o{ win_rate_distribution_monthly : "region_code_value_id"
     core__organization ||--o{ open_auction_snapshot : "organization_id"
@@ -334,5 +356,7 @@ erDiagram
     ingest__raw_observation ||--o{ open_auction_snapshot : "observation_id"
     ingest__source_release ||--o{ build : "source_release_id"
     open_auction_snapshot ||--o{ open_auction_snapshot_item : "open_auction_snapshot_id"
+    open_auction_snapshot ||--o{ open_auction_snapshot_item_reading : "open_auction_snapshot_id"
     org_round_summary ||--o{ org_round_summary_item : "build_id, auction_attempt_id"
+    org_round_summary ||--o{ org_round_summary_item_reading : "build_id, auction_attempt_id"
 ```

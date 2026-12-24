@@ -90,8 +90,9 @@ describe("열린 공고 목록 계약", () => {
    * (2026-09-15 `itemUnknown`·`bidState`가 그랬다).
    */
   test("표본 meta는 계약이 요구하는 키를 하나도 빠뜨리지 않는다", () => {
-    // `organization`은 기관 필터를 건 요청에만 싣는 opt-in key라 늘 있는 키가 아니다(#933). 넣을 공고 펼침판 거름(#1246)도 보낸 요청에만 싣는다.
-    const optIn = new Set(["organization", "floorRate", "changeKind", "closesHour", "eligibilityUnknown", "qMatch"]);
+    // `organization`은 기관 필터를 건 요청에만 싣는 opt-in key라 늘 있는 키가 아니다(#933). 넣을 공고 펼침판 거름(#1246)과 품목 미표시
+    // 건수(ADR 0138)도 보낸 요청에만 싣는다.
+    const optIn = new Set(["organization", "floorRate", "changeKind", "closesHour", "eligibilityUnknown", "qMatch", "itemUnobservedCount"]);
     const required = Object.keys(openAuctionListMetaSchema.shape).filter((key) => !optIn.has(key));
     expect(Object.keys(meta).toSorted()).toEqual(required.toSorted());
   });
@@ -240,5 +241,40 @@ describe("열린 공고 목록 계약", () => {
   test("되돌려 싣는 거름과 개찰 예정 시각은 보낸 요청에만 있다(#1246)", () => {
     expect(openAuctionListMetaSchema.safeParse({ ...meta, floorRate: "88", closesHour: 14, eligibilityUnknown: "exclude" }).success).toBe(true);
     expect(openAuctionListMetaSchema.safeParse({ ...meta, floorRate: "89" }).success).toBe(false);
+  });
+
+  test("읽어 낸 품목은 물은 줄에만 있고, 읽었지만 없음과 아직 읽지 않음을 다른 상태로 싣는다(ADR 0138)", () => {
+    expect(openAuctionListQuerySchema.parse({ include: ["opens-at", "item-reading"] })).toMatchObject({ include: ["opens-at", "item-reading"] });
+    expect(openAuctionSummaryQuerySchema.parse({ calendarFrom: "2026-12-24", calendarTo: "2026-12-31", include: ["facets", "item-reading"] }))
+      .toMatchObject({ include: ["facets", "item-reading"] });
+    expect(openAuctionListMetaSchema.safeParse({ ...meta, itemUnobservedCount: 4 }).success).toBe(true);
+    expect(openAuctionListMetaSchema.safeParse({ ...meta, itemUnobservedCount: -1 }).success).toBe(false);
+    // 건수만 보는 화면은 build 계보의 이 칸으로 "글을 읽지 않은 자료"를 안다.
+    for (const itemWordsVersion of ["item-words-1", null]) {
+      const openAuctionSnapshotBuild = { ...meta.openAuctionSnapshotBuild, itemWordsVersion };
+      expect(openAuctionListMetaSchema.safeParse({ ...meta, openAuctionSnapshotBuild }).success).toBe(true);
+    }
+
+    const itemReading = {
+      state: "read",
+      source: "title",
+      wordsVersion: "item-words-1",
+      items: [
+        { item: "육류", certainty: "named", word: "축산물" },
+        { item: "가금류", certainty: "possible", word: "축산물" },
+      ],
+    };
+    const accepts = (value: unknown) => openAuctionRowSchema.safeParse({ ...row, itemReading: value }).success;
+    expect(openAuctionRowSchema.safeParse(row).success).toBe(true);
+    expect(accepts(itemReading)).toBe(true);
+    expect(accepts({ state: "none", wordsVersion: "item-words-1" })).toBe(true);
+    expect(accepts({ state: "not-read" })).toBe(true);
+    // 어느 쪽인지 말하지 않는 빈 값은 받지 않는다. 읽지 않은 자료에 표 버전이 붙는 일도 없다.
+    expect(accepts(null)).toBe(false);
+    expect(accepts({ state: "not-read", wordsVersion: "item-words-1" })).toBe(false);
+    expect(accepts({ ...itemReading, items: [] })).toBe(false);
+    expect(accepts({ ...itemReading, source: "school-name" })).toBe(false);
+    expect(accepts({ ...itemReading, items: [{ item: "축산물", certainty: "named", word: "축산물" }] })).toBe(false);
+    expect(accepts({ ...itemReading, items: [{ item: "육류", certainty: "sure", word: "축산물" }] })).toBe(false);
   });
 });

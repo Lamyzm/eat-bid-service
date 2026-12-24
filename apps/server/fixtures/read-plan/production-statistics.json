@@ -1,5 +1,5 @@
 {
-  "source": "2026-12-06 운영 매시 백업의 로컬 복원본(eatbid-restore)에 #338 색인을 더하고 ANALYZE한 뒤 2026-12-09에 떴다. 운영 표 크기·열 분포(#375 노트, 2026-12-09 운영 읽기 전용)와 약 2% 안에서 같다.",
+  "source": "2026-12-06 운영 매시 백업의 로컬 복원본(eatbid-restore)에 #338 색인을 더하고 ANALYZE한 뒤 2026-12-09에 떴다. 운영 표 크기·열 분포(#375 노트, 2026-12-09 운영 읽기 전용)와 약 2% 안에서 같다. 읽어 낸 품목의 세 표(mart.*_item_reading, mart.build_item_words)는 그때 없던 표라 예상 값이다 — 품목 칸이 빈 공고 36.5%, 그런 공고당 읽은 품목 1.35개(ADR 0138 실측, 2026-12-24)로 셈했다.",
   "relations": {
     "app.auction_amount_assignment": 0,
     "app.auth_account": 4,
@@ -60,14 +60,17 @@
     "mart.build": 4620,
     "mart.build_coverage": 376,
     "mart.build_exclusion_month": 3680,
+    "mart.build_item_words": 368,
     "mart.build_stale_auction": 0,
     "mart.build_vocabulary_gap": 2199,
     "mart.learned_pick_model": 0,
     "mart.learned_pick_value": 0,
     "mart.open_auction_snapshot": 78170,
     "mart.open_auction_snapshot_item": 120185,
+    "mart.open_auction_snapshot_item_reading": 38400,
     "mart.org_round_summary": 2037436,
     "mart.org_round_summary_item": 1074476,
+    "mart.org_round_summary_item_reading": 1000000,
     "mart.win_rate_distribution_monthly": 3331314
   },
   "distinct": {
@@ -513,6 +516,10 @@
       "month_kst": 10,
       "unresolved_auction_count": 2
     },
+    "mart.build_item_words": {
+      "build_id": -1,
+      "words_version": 1
+    },
     "mart.build_vocabulary_gap": {
       "build_id": -0.23192359507083893,
       "fragment": 5,
@@ -551,6 +558,12 @@
       "item_code_value_id": 8,
       "open_auction_snapshot_id": -0.2560136318206787
     },
+    "mart.open_auction_snapshot_item_reading": {
+      "certainty": 2,
+      "item_code_value_id": 8,
+      "open_auction_snapshot_id": -0.7,
+      "source": 4
+    },
     "mart.org_round_summary": {
       "announced_at": 2437,
       "auction_attempt_id": -1,
@@ -585,6 +598,13 @@
       "auction_attempt_id": -0.43755003809928894,
       "build_id": 1,
       "item_code_value_id": 8
+    },
+    "mart.org_round_summary_item_reading": {
+      "auction_attempt_id": -0.7,
+      "build_id": 1,
+      "certainty": 2,
+      "item_code_value_id": 8,
+      "source": 4
     },
     "mart.win_rate_distribution_monthly": {
       "attempt_count": 109,

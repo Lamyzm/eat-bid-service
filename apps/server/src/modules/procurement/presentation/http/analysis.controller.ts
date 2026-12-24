@@ -55,7 +55,7 @@ function distributionInputOf(query: DistributionQuery): FindAnalysisDistribution
   return {
     ...analysisConditionInputOf(query),
     rateBasis,
-    summary: query.include === "summary" ? { below } : null,
+    summary: query.include?.includes("summary") === true ? { below } : null,
   };
 }
 

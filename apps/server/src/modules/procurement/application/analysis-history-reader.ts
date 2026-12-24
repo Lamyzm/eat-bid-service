@@ -2,6 +2,7 @@
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 import type { AnalysisCohortQuery } from "./analysis-time-series-reader";
+import type { ItemReadingRecord } from "../shared/item-reading/application/item-reading-record";
 import type { MartBuildLineage } from "./mart-build-lineage";
 
 /**
@@ -27,6 +28,8 @@ export interface AnalysisHistoryRowRecord {
   readonly openedAt: Temporal.Instant | null;
   /** 품목 원자다. 다리 행이 없으면 null — 공고가 품목을 말하지 않은 것이다. */
   readonly items: readonly AuctionItemAtom[] | null;
+  /** 공고 글에서 읽어 낸 품목이다. 읽어 낸 품목도 보는 조회에만 있고, 없는 까닭은 상태가 말한다(ADR 0138). */
+  readonly itemReading?: ItemReadingRecord;
   readonly assessmentRate: ObservedBidRate;
   readonly secondRate: ObservedBidRate | null;
   readonly listCount: number | null;
@@ -47,7 +50,7 @@ export type AnalysisHistoryPageReading =
   | { readonly kind: "cursor-not-found" };
 
 export interface AnalysisHistoryReader {
-  /** 지금 활성인 회차 요약 build의 계보다. 없으면 파생물이 아직 없는 것이다. */
-  activeLineage(): Promise<MartBuildLineage | null>;
+  /** 지금 활성인 회차 요약 build의 계보다. 없으면 파생물이 아직 없는 것이다. `withItemReadings`면 그 build가 글을 읽은 표의 버전도 싣는다(ADR 0138). */
+  activeLineage(withItemReadings: boolean): Promise<MartBuildLineage | null>;
   readPage(query: AnalysisHistoryQuery): Promise<AnalysisHistoryPageReading>;
 }

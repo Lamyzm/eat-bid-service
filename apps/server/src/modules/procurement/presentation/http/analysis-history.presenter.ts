@@ -1,8 +1,9 @@
 /** @module 책임: 분석 전체 개찰 이력 application 결과를 공개 V1 이력 응답으로 직렬화하는 순수 presenter다. */
 import { moneyCodec, type AnalysisHistoryV1Response } from "@eatbid/contracts";
 import { z } from "zod";
-import { bigintText, instantText, martBuildLineageWire, observedBidRateWire } from "../../../../platform/http/wire";
+import { bigintText, instantText, observedBidRateWire } from "../../../../platform/http/wire";
 import type { AnalysisHistoryResult } from "../../application/find-analysis-history";
+import { itemReadBuildLineageWire, itemReadingWire } from "../../shared/item-reading/presentation/http/item-reading-wire";
 
 export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): AnalysisHistoryV1Response {
   if (result.kind === "empty") {
@@ -10,7 +11,7 @@ export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): Analys
     return {
       rows: [],
       nextCursor: null,
-      meta: { population: result.input.population, totalCount: 0, build: martBuildLineageWire(null) },
+      meta: { population: result.input.population, totalCount: 0, build: itemReadBuildLineageWire(null) },
     };
   }
   const { page, lineage, input } = result;
@@ -24,6 +25,8 @@ export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): Analys
       announcedAt: instantText(row.announcedAt),
       openedAt: instantText(row.openedAt),
       items: row.items === null ? null : [...row.items],
+      // 읽어 낸 품목도 보는 요청에만 싣는다(ADR 0138). 늘 실으면 옛 web이 모르는 key로 응답을 거부한다.
+      ...(row.itemReading === undefined ? {} : { itemReading: itemReadingWire(row.itemReading) }),
       assessmentRate: observedBidRateWire(row.assessmentRate),
       secondRate: observedBidRateWire(row.secondRate),
       listCount: row.listCount,
@@ -34,6 +37,6 @@ export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): Analys
       baseAmount: z.encode(moneyCodec, row.baseAmount),
     })),
     nextCursor: page.hasMore && last !== undefined ? bigintText(last.attemptId) : null,
-    meta: { population: input.population, totalCount: page.totalCount, build: martBuildLineageWire(lineage) },
+    meta: { population: input.population, totalCount: page.totalCount, build: itemReadBuildLineageWire(lineage) },
   };
 }
