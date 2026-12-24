@@ -17,3 +17,16 @@ export async function getIntakeStatusWith(
     signal: input.signal
   });
 }
+
+/** 홈이 30초마다 읽는 표지다. 화면이 읽는 build가 몇 시 수집까지 담았는지(`noticesThrough`·`resultsThrough`)를 함께 묻는다(#1243). */
+export async function getIntakeMarksWith(
+  request: ContractRequest,
+  input: { readonly signal?: AbortSignal } = {}
+): Promise<IntakeStatusV1Response> {
+  return await request({
+    operation: intakeV1Operations.getIntakeStatus,
+    path: undefined,
+    query: { include: ['visible-through'] },
+    signal: input.signal
+  });
+}

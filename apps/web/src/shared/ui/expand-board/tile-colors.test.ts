@@ -76,6 +76,21 @@ describe('펼침판 칸 색', () => {
     ).toEqual([]);
   });
 
+  test('닫는 ✕의 그림은 흰 판과 그 위 회색 바탕, hover 바탕에서 모두 3:1 이상이다', () => {
+    expect(
+      tooLow(
+        ['--eb-panel', '--eb-tile-close', '--eb-tile-close-hover'].map(
+          (ground) => ['--eb-ink-1', ground] as const
+        ),
+        3
+      )
+    ).toEqual([]);
+  });
+
+  test('판 스타일은 Chrome 109가 모르는 color-mix로 색을 섞지 않는다', () => {
+    expect(BOARD).not.toContain('color-mix');
+  });
+
   test('판 스타일은 칸 색 다섯의 여섯 이름을 빠짐없이 잇는다', () => {
     const PARTS = ['ground', 'ink', 'sub', 'mark', 'track', 'line'] as const;
     for (const tone of TONES) {

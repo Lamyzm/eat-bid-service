@@ -38,6 +38,7 @@ import {
   getOrganizationAuctionLedgerWith,
   type OrganizationAuctionLedgerInput
 } from './get-organization-auction-ledger';
+import { homeServerReadsWith } from './home-reads';
 import { listMyBusinessesWith } from './my-businesses';
 import {
   accountBoardReadsWith,
@@ -293,3 +294,7 @@ export async function listMyAreaAwardsFromServer(
 
 export type { MyAreaAwardsRead, MyLedgerConditions, MyLedgerRead };
 export { myResultsQueryKeys } from './my-results-queries';
+/** 사업장 열 곳의 한 달 줄과 열두 달 셈이라 무거운 읽기 길을 쓴다. */
+export const { getMyHomeFromServer, getMyWinnerRankingFromServer } =
+  homeServerReadsWith(privateServerHeavyRequest);
+export { myHomeQueryKeys } from './home-queries';

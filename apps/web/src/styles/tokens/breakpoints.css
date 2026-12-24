@@ -18,3 +18,17 @@
   --breakpoint-xl: 1280px;
   --breakpoint-2xl: 1536px;
 }
+
+/* 노트북처럼 넓지만 낮은 창이다(1366×633·1280×585, PDR-0038 결정 5의 높이 800). 펼침판이 글과 여백을 더 덜어내는 자리이고 `short:`로 쓴다. */
+@custom-variant short {
+  @media (width >= 1024px) and (height <= 800px) {
+    @slot;
+  }
+}
+
+/* 그보다 높은 모니터다. 낮은 창과 휴대폰에만 있는 것을 감출 때 `tall:`로 쓴다. */
+@custom-variant tall {
+  @media (width >= 1024px) and (height > 800px) {
+    @slot;
+  }
+}

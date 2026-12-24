@@ -516,7 +516,7 @@ const box = (inner: string) =>
   `<body style="margin:0;font:16px sans-serif"><section data-slot="board-tile" style="width:300px;height:200px;position:relative">${inner}</section></body>`;
 
 test.describe('창 크기 검사 함수', () => {
-  const CLEAN = { overflowX: 0, overlaps: [], cuts: [], small: [] };
+  const CLEAN = { overflowX: 0, overlaps: [], cuts: [], small: [], splits: [] };
 
   test('문제가 없는 화면과 말줄임한 글은 지나간다', async ({ page }) => {
     await page.setContent(
@@ -580,5 +580,23 @@ test.describe('창 크기 검사 함수', () => {
       )
     );
     expect((await measureWindowFit(page)).small).toEqual(['11.0px 작은 글', '8.0px 절반']);
+  });
+
+  test('자릿수 사이나 숫자와 단위 사이에서 줄이 바뀐 글을 잡아내고, 숫자 앞뒤에서 바뀐 줄은 지나간다', async ({
+    page
+  }) => {
+    const inWidth = (width: number, inner: string) =>
+      box(`<p style="width:${width}px;margin:0;overflow-wrap:anywhere">${inner}</p>`);
+    await page.setContent(inWidth(44, '1,234,567원'));
+    expect((await measureWindowFit(page)).splits).toEqual(['1,234,567원']);
+    const amount = '<b>12,34</b><!-- --><small style="font-size:14px">건</small>';
+    await page.setContent(inWidth(44, amount));
+    expect((await measureWindowFit(page)).splits).toEqual(['12,34건']);
+    for (const oneLine of [amount, '3<b>.</b>5%']) {
+      await page.setContent(inWidth(120, oneLine));
+      expect(await measureWindowFit(page)).toEqual(CLEAN);
+    }
+    await page.setContent(inWidth(44, '낙찰 12건 개찰 34건'));
+    expect(await measureWindowFit(page)).toEqual(CLEAN);
   });
 });

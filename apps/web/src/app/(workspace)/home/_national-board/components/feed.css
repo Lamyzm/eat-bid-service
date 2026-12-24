@@ -1,0 +1,73 @@
+/* 소식 목록의 묶음과 줄이다(#1182). 스크롤은 자료 판 하나가 하고, 묶음의 머리는 그 묶음을 읽는 동안 위에 남는다. */
+@layer components {
+  [data-slot='feed'] {
+    --feed-inset: 0.625rem;
+    /* 묶음의 머리가 붙을 자리다. 지난 날의 목록에서는 날짜 아래다. */
+    --feed-top: 0rem;
+    /* 자료 판의 양옆 여백까지 쓴다. 묶음 사이의 띠가 판 끝에 닿아야 묶음이 나뉘어 보인다. */
+    margin-inline: -0.75rem;
+  }
+  [data-slot='feed']:has([data-slot='feed-day']) {
+    --feed-top: 2.5rem;
+  }
+  /* 지난 날의 날짜다. 내려 읽는 동안에도 위에 남아 오늘 소식으로 읽히지 않게 한다. 묶음의 머리와 글자를 맞춘다. */
+  [data-slot='feed-day'] {
+    position: sticky;
+    /* 묶음이 끝나면 그 머리가 밀려 올라와 이 자리를 지난다. 머리보다 위에 있어야 날짜가 가리지 않는다. */
+    z-index: 3;
+    top: 0;
+    display: flex;
+    height: var(--feed-top);
+    align-items: center;
+    background-color: var(--eb-panel);
+    padding-inline: calc(var(--feed-inset) * 2);
+  }
+  /* 키보드로 거슬러 올라갈 때 초점 받은 줄이 붙어 있는 머리 아래에 가리지 않게 한다. */
+  [data-slot='tile-sheet-scroll']:has(> [data-slot='feed']) {
+    scroll-padding-top: 3.25rem;
+  }
+  [data-slot='tile-sheet-scroll']:has([data-slot='feed-day']) {
+    scroll-padding-top: 5.75rem;
+  }
+  [data-slot='feed-group'] {
+    padding-inline: var(--feed-inset);
+  }
+  [data-slot='feed-group'] + [data-slot='feed-group'] {
+    border-top: 0.5rem solid var(--eb-press);
+  }
+  [data-slot='feed-group-head'] {
+    position: sticky;
+    z-index: 2;
+    top: var(--feed-top);
+    display: flex;
+    align-items: center;
+    gap: 0.5625rem;
+    background-color: var(--eb-panel);
+    padding: 0.625rem var(--feed-inset) 0.375rem;
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+    font-weight: 700;
+  }
+  [data-slot='feed-row'] {
+    position: relative;
+    border-top: 1px solid var(--eb-line);
+    padding: 0.625rem;
+  }
+  [data-slot='feed-row']:first-child {
+    border-top-color: transparent;
+  }
+  @media (hover: hover) {
+    [data-slot='feed-row']:hover {
+      background-color: var(--eb-press);
+    }
+  }
+  /* 기다리는 묶음을 알리는 단추다. 높이가 없는 자리에 떠서 아래 줄을 밀지 않는다. */
+  [data-slot='feed-waiting'] {
+    position: sticky;
+    z-index: 3;
+    top: calc(var(--feed-top) + 3rem);
+    display: flex;
+    height: 0;
+    justify-content: center;
+  }
+}

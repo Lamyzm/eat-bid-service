@@ -144,6 +144,10 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listTodayIntake: () => ({ query: { kind: "notices", include: ["item", "recent", "item-counts"], items: ["육류"] } }),
   // 개찰 예정 수는 입력이 없다. 회차 요약 (build, 개찰 시각) 색인 범위 두 번이다(#1243).
   getIntakeOpenings: () => ({}),
+  // 홈 전국 현황판의 지도·타일 건수다. 입력이 없고 두 갈래의 오늘 줄과 오늘 개찰 줄을 한 번에 센다(#1182).
+  getIntakeRegionCounts: () => ({}),
+  // 홈 전국 현황판의 첫 목록이다. 거르지 않은 첫 쪽이 가장 무겁다 — 두 갈래의 오늘 줄 전부를 묶고 묶음마다 앞줄에 공고 사실을 붙인다(#1182).
+  listIntakeFeed: () => ({}),
   // 내 계정
   listMyBusinesses: () => ({ query: { include: "supplier-label" } }),
   getMyRegionPreference: () => ({}),
@@ -180,11 +184,12 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 낙찰 업체 순위는 홈 펼침이 보내는 꼴이 가장 무겁다 — 사업장 10곳 12달에 달마다 누적 순위까지 센다(#1242).
   getMyWinnerRanking: () => ({ query: { include: ["cumulative"] } }),
   // 값 방식 집계는 홈 펼침이 놓친 공고 첫 쪽까지 함께 보내는 꼴이 가장 무겁다 — 방식 넷의 12달 셈과 장부 읽기 한 번이다(#1241).
-  getMyValueMethodWins: () => ({ query: { missedMethod: "selected", include: ["businesses", "years"] } }),
+  getMyValueMethodWins: () => ({ query: { missedMethod: "selected", include: ["businesses", "years", "title"] } }),
   // 결과 공고 목록은 `전체` 기간에 찾기와 비교 거름, 건수를 함께 쓴 꼴이 가장 무겁다 — 구간 전체의 기관 이름과 방식 넷의 재생 값을 읽는다(#1244).
   listMyResultAuctions: () => ({ query: { q: "학교", compare: "differs", method: "k2", include: "counts" } }),
-  // 홈은 사업장 10곳 전부를 고른 꼴이 가장 무겁다(놓쳤지만 eatbid면 낙찰 12달 셈과 지난달 첫날부터의 줄·개찰 전 참여 수, #1240).
-  getMyHome: () => ({}),
+  // 홈은 사업장 10곳 전부를 고르고 내 지역까지 묻는 꼴이 가장 무겁다(놓쳤지만 eatbid면 낙찰 12달 셈, 지난달 첫날부터의 줄·개찰 전 참여 수, 최근 1년
+  // 넣은 공고의 시도, #1240·#1182). 화면이 보내는 꼴이기도 하다.
+  getMyHome: () => ({ query: { include: "region" } }),
   listMyAreaAwards: () => ({}),
   getMyAreasOverview: () => ({}),
   getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
