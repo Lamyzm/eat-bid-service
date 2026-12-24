@@ -187,9 +187,9 @@ test('칸은 마우스를 올리면 살짝 떠오르고, 누르고 있으면 살
   const tile = page.locator('[data-slot="board-tile"][data-tile="results"]');
   const at = () =>
     tile.evaluate((node) => [getComputedStyle(node).translate, getComputedStyle(node).scale]);
-  expect(await at()).toEqual(['none', 'none']);
+  expect(await at()).toEqual(['none', '1']);
   await tile.hover();
-  await expect.poll(at).toEqual(['0px -3px', 'none']);
+  await expect.poll(at).toEqual(['0px -3px', '1']);
   await page.mouse.down();
   await expect.poll(at).toEqual(['0px', '0.985']);
   await page.mouse.up();
@@ -197,5 +197,5 @@ test('칸은 마우스를 올리면 살짝 떠오르고, 누르고 있으면 살
   await page.keyboard.press('Escape');
   await page.mouse.move(2, 2);
   await settled(page);
-  await expect.poll(at).toEqual(['none', 'none']);
+  await expect.poll(at).toEqual(['none', '1']);
 });
