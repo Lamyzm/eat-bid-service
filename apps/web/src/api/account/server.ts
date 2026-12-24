@@ -39,6 +39,7 @@ import {
   type OrganizationAuctionLedgerInput
 } from './get-organization-auction-ledger';
 import { homeServerReadsWith } from './home-reads';
+import { noticeServerReadsWith } from './notices';
 import { listMyBusinessesWith } from './my-businesses';
 import {
   accountBoardReadsWith,
@@ -184,7 +185,6 @@ export async function getMyBidBoardFromServer(
 ): Promise<MyBidBoardRead> {
   return await getMyBidBoardWith(privateServerHeavyRequest, input);
 }
-
 export type { MyBidBoardRead };
 
 /**
@@ -196,7 +196,6 @@ export async function getBusinessAuctionLedgerFromServer(
 ): Promise<BusinessAuctionLedgerRead> {
   return await getBusinessAuctionLedgerWith(privateServerHeavyRequest, input);
 }
-
 export type { BusinessAuctionLedgerRead };
 
 /** 심화 분석 내 지역 목록이다. 계정 사업장의 참가제한지역 합집합마다 미리 센 요약 한 줄이라 가볍다. */
@@ -212,7 +211,6 @@ export async function getMyAreaRecordFromServer(
 ): Promise<MyAreaRecordRead> {
   return await getMyAreaRecordWith(privateServerRequest, input);
 }
-
 export type { MyAreaRecordRead, MyAreasOverviewRead };
 
 /**
@@ -230,7 +228,6 @@ export async function getBusinessBidValueFromServer(
 ): Promise<BusinessBidValueRead> {
   return await getBusinessBidValueWith(privateServerRequest, input);
 }
-
 export type { BusinessBidValueRead };
 
 /**
@@ -291,10 +288,12 @@ export async function listMyAreaAwardsFromServer(
 ): Promise<MyAreaAwardsRead> {
   return await listMyAreaAwardsWith(privateServerHeavyRequest, { businessIds });
 }
-
 export type { MyAreaAwardsRead, MyLedgerConditions, MyLedgerRead };
 export { myResultsQueryKeys } from './my-results-queries';
 /** 사업장 열 곳의 한 달 줄과 열두 달 셈이라 무거운 읽기 길을 쓴다. */
 export const { getMyHomeFromServer, getMyWinnerRankingFromServer } =
   homeServerReadsWith(privateServerHeavyRequest);
 export { myHomeQueryKeys } from './home-queries';
+/** 넣을 공고의 목록과 건수가 이 답(최근 넣은 지역)을 기다려 첫 화면에서 가장 먼저 읽는다. */
+export const { listMyRecentBidAreasFromServer } = noticeServerReadsWith(privateServerRequest);
+export { myNoticeQueryKeys } from './notice-queries';

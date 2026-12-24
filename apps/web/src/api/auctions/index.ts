@@ -7,6 +7,7 @@ import type {
 import { browserRequest } from '../_transport/browser-request';
 import { getAuctionWith } from './get-auction';
 import { listOpenAuctionsWith, type OpenAuctionListInput } from './list-open-auctions';
+import { createNoticeQueries } from './notice-queries';
 import { createAuctionQueries } from './queries';
 
 export type {
@@ -15,6 +16,8 @@ export type {
   OpenAuctionListV1Response
 } from '@eatbid/contracts/api/v1/auctions';
 export type { OpenAuctionListInput } from './list-open-auctions';
+export type { NoticeListInput, NoticeSummaryInput } from './notice-queries';
+export type { OpenAuctionSummaryV1Response } from '@eatbid/contracts/api/v1/auctions';
 
 export function getAuction(input: {
   readonly auctionId: string;
@@ -30,3 +33,6 @@ export function listOpenAuctions(
 }
 
 export const auctionQueries = createAuctionQueries(browserRequest);
+
+/** 넣을 공고 펼침판의 목록과 칸마다의 건수다. */
+export const noticeQueries = createNoticeQueries(browserRequest);

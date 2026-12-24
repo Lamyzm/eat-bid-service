@@ -33,6 +33,7 @@ import { createMyAuctionQueries } from './my-auction-queries';
 import { createMyResultsQueries } from './my-results-queries';
 import { markMyResultsSeenWith } from './home';
 import { createMyHomeQueries } from './home-queries';
+import { createMyNoticeQueries } from './notice-queries';
 
 export type { AccountLabel, CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 export type {
@@ -64,6 +65,7 @@ export type {
 } from './my-results';
 export type { MyBidObservationsInput } from './find-my-bid-observations';
 export type { MyHomeRead, MyWinnerRankingRead } from './home';
+export type { MyNoticeValuesRead, MyRecentBidAreasRead } from './notices';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type {
@@ -166,6 +168,9 @@ export const myResultsQueries = createMyResultsQueries(browserRequest);
 
 /** 홈 펼침판 읽기다. 사업장을 바꿀 때와 칸을 펼칠 때 브라우저가 부른다. */
 export const myHomeQueries = createMyHomeQueries(browserRequest);
+
+/** 넣을 공고 펼침판의 개인 읽기다. 값은 보이는 쪽마다 부른다. */
+export const myNoticeQueries = createMyNoticeQueries(browserRequest);
 
 export function markMyResultsSeen(input: { readonly seenThrough: string }) {
   return markMyResultsSeenWith(browserRequest, input);

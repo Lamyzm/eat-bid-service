@@ -23,6 +23,18 @@ export type OpenAuctionSummaryInput = {
   readonly baseAmountMax?: string;
   readonly calendarFrom: string;
   readonly calendarTo: string;
+  /** 넣을 공고 펼침판의 거름이다(#1246). 목록과 같은 값을 보내야 수와 줄이 같은 집합을 말한다. */
+  readonly floorRate?: '90' | '88';
+  readonly changeKind?: 'rebid' | 'amended';
+  readonly closesOn?: string;
+  readonly closesHour?: number;
+  readonly announcedOn?: string;
+  readonly eligibilityUnknown?: 'exclude';
+  readonly qMatch?: 'words';
+  /** `facets`는 칸마다 그 칸의 거름만 빼고 센 수다. 아래 둘은 `facets`와 함께만 보낸다. */
+  readonly include?: readonly 'facets'[];
+  readonly facetDay?: string;
+  readonly facetAreas?: readonly string[];
 };
 
 export async function summarizeOpenAuctionsWith(
@@ -40,7 +52,17 @@ export async function summarizeOpenAuctionsWith(
     baseAmountMin: input.baseAmountMin,
     baseAmountMax: input.baseAmountMax,
     calendarFrom: input.calendarFrom,
-    calendarTo: input.calendarTo
+    calendarTo: input.calendarTo,
+    floorRate: input.floorRate,
+    changeKind: input.changeKind,
+    closesOn: input.closesOn,
+    closesHour: input.closesHour,
+    announcedOn: input.announcedOn,
+    eligibilityUnknown: input.eligibilityUnknown,
+    qMatch: input.qMatch,
+    include: input.include,
+    facetDay: input.facetDay,
+    facetAreas: input.facetAreas
   });
   return await request({
     operation: auctionV1Operations.summarizeOpen,

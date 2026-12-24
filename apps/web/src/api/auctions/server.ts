@@ -136,4 +136,5 @@ export type AuctionItemCellsRead =
   | { readonly kind: 'cells'; readonly response: AuctionItemCellsV1Response }
   | { readonly kind: 'not-found' };
 
+export { noticePageInput, noticeQueryKeys } from './notice-queries';
 export { revalidateAuctionCache, revalidateOpenAuctionSnapshotCache } from './revalidate';
