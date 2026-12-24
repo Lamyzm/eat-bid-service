@@ -14,7 +14,7 @@ import type {
   ReplayValueReader,
   ReplayValuesRecord,
 } from "../../application/auction-ledger-replay";
-import type { ValueCheckScoreReader } from "../../application/value-check-score-reader";
+import { ValueCheckScoreRowsInvalid, type ValueCheckScoreReader } from "../../application/value-check-score-reader";
 import { monthModelWinsOf } from "../../application/decide-value-model-selection";
 import type { SelectableValueModel } from "../../domain/value-model-selection";
 import { bigintValue } from "./postgres-row-values";
@@ -54,7 +54,11 @@ export class DrizzleReplayValueReader implements ReplayValueReader {
     if (input.supplierPartyIds.length === 0 || input.auctionAttemptIds.length === 0) return { build: null, byParty: new Map() };
     // 선정이 읽는 같은 길(끝 12달)이다. 넣을 공고의 이번 달 선정과 지난 달의 선정이 같은 성적 사슬에서 나와야 같은 업체가 같은 모델을 받는다.
     const scores = await this.scores.readActiveForFirms(input.supplierPartyIds);
-    const found = [...scores.values()].flatMap((record) => record === null ? [] : [record]);
+    const found = [...scores.values()].flatMap((record) => {
+      // 장부와 집계는 읽지 못한 업체를 `계산 전`으로 삼키면 있는 값을 없다고 말하고 합계도 틀린다. 그래서 여기서는 통째로 실패한다(`readReplayValues`).
+      if (record instanceof ValueCheckScoreRowsInvalid) throw record;
+      return record === null ? [] : [record];
+    });
     const first = found[0];
     if (first === undefined) return { build: null, byParty: new Map() };
     const computedAt = found.reduce((late, record) => record.computedAt.epochMilliseconds > late.epochMilliseconds ? record.computedAt : late, first.computedAt);
@@ -76,7 +80,7 @@ export class DrizzleReplayValueReader implements ReplayValueReader {
     }
     const byParty = new Map<bigint, FirmReplayRecord>();
     for (const [party, record] of scores) {
-      if (record === null) continue;
+      if (record === null || record instanceof ValueCheckScoreRowsInvalid) continue;
       byParty.set(party, { months: monthModelWinsOf(record), rounds: rounds.get(party) ?? new Map() });
     }
     return { build: { buildId: first.buildId, computedAt }, byParty };

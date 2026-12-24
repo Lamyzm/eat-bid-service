@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  품목 칸이 비고 품목 내역(ds_itemList) 한 줄에만 품목을 적은 단독 공고다.
+  dataset과 column의 이름·순서·type은 실제 응답에서 옮겼고 값은 모두 지어냈다(#1311, ADR 0138).
+  품목 칸 `MAIN_ITEMS`는 실제처럼 column만 선언되고 행에는 없다.
+-->
+<Root xmlns="http://www.nexacroplatform.com/platform/dataset">
+  <Dataset id="ds_itemList">
+    <ColumnInfo>
+      <Column id="MLFD_STT" type="string" size="32"/>
+      <Column id="STO_MNL_FILEPATH" type="undefined" size="0"/>
+      <Column id="MLFD_CLASS_CD" type="string" size="32"/>
+      <Column id="STO_MNL_FILENAME" type="undefined" size="0"/>
+      <Column id="MLFD_CLASS_NM" type="string" size="32"/>
+      <Column id="MLFD_NM" type="string" size="32"/>
+      <Column id="MEAL_STRT_DT" type="string" size="32"/>
+      <Column id="PURR_NM" type="string" size="32"/>
+      <Column id="PURR_CD" type="string" size="32"/>
+      <Column id="MRKT_SURV_PRCE" type="bigdecimal" size="16"/>
+      <Column id="MEAL_END_DT" type="string" size="32"/>
+      <Column id="MLFD_DT" type="string" size="32"/>
+      <Column id="ETN_BID_LINE_ID" type="bigdecimal" size="16"/>
+      <Column id="RENEW_YN" type="string" size="32"/>
+      <Column id="CNSLT_NO" type="string" size="32"/>
+      <Column id="MESG_SN" type="string" size="32"/>
+    </ColumnInfo>
+    <Rows>
+      <Row>
+        <Col id="MLFD_STT">004</Col>
+        <Col id="MLFD_CLASS_CD">04</Col>
+        <Col id="MLFD_CLASS_NM">농,공산품</Col>
+        <Col id="MLFD_NM">2024년&#32;3월&#32;식재료&#32;구입</Col>
+        <Col id="MEAL_STRT_DT">20240304</Col>
+        <Col id="PURR_NM">가온중학교</Col>
+        <Col id="PURR_CD">900311</Col>
+        <Col id="MRKT_SURV_PRCE">10000000</Col>
+        <Col id="MEAL_END_DT">20240329</Col>
+        <Col id="MLFD_DT">20240226</Col>
+        <Col id="ETN_BID_LINE_ID">1</Col>
+        <Col id="RENEW_YN">Y</Col>
+        <Col id="CNSLT_NO">2024J100000000000001</Col>
+        <Col id="MESG_SN">1000001</Col>
+      </Row>
+    </Rows>
+  </Dataset>
+  <Dataset id="ds_info">
+    <ColumnInfo>
+      <Column id="ELCTRN_BID_NO" type="string" size="32"/>
+      <Column id="BID_NM" type="string" size="32"/>
+      <Column id="ELCTRN_BID_STT_NM" type="string" size="32"/>
+      <Column id="PURR_CD" type="string" size="32"/>
+      <Column id="PURR_NM" type="string" size="32"/>
+      <Column id="SIDO_CD" type="string" size="32"/>
+      <Column id="SIGUNGU_CD" type="string" size="32"/>
+      <Column id="PBANC_YMD" type="string" size="32"/>
+      <Column id="BID_END_DT" type="string" size="32"/>
+      <Column id="OPNG_DT" type="string" size="32"/>
+      <Column id="RL_OPNG_HR" type="datetime" size="17"/>
+      <Column id="BGNG_PRC" type="bigdecimal" size="16"/>
+      <Column id="MN_TRMT_LMT_YN" type="string" size="32"/>
+      <Column id="MAIN_ITEMS" type="string" size="32"/>
+    </ColumnInfo>
+    <Rows>
+      <Row>
+        <Col id="ELCTRN_BID_NO">E240301-000001-0</Col>
+        <Col id="BID_NM">2024년&#32;3월&#32;가온중학교&#32;식재료&#32;구입</Col>
+        <Col id="ELCTRN_BID_STT_NM">낙찰</Col>
+        <Col id="PURR_CD">900311</Col>
+        <Col id="PURR_NM">가온중학교</Col>
+        <Col id="SIDO_CD">15</Col>
+        <Col id="SIGUNGU_CD">653</Col>
+        <Col id="PBANC_YMD">20240301</Col>
+        <Col id="BID_END_DT">20240305150000</Col>
+        <Col id="OPNG_DT">20240306103000</Col>
+        <Col id="RL_OPNG_HR">20240306104512000</Col>
+        <Col id="BGNG_PRC">10000000</Col>
+        <Col id="MN_TRMT_LMT_YN">N</Col>
+      </Row>
+    </Rows>
+  </Dataset>
+</Root>

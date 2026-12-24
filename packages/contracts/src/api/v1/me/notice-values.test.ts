@@ -31,7 +31,7 @@ const response = {
     summary: { kind: "business-range", low: position("89.2100", "892100.00"), high: position("89.5000", "895000.00") },
   }],
   businesses: [{ businessId: "3", linked: true }, { businessId: "5", linked: true }],
-  meta: { asOf: "2026-12-23T03:00:00Z", calculationVersion: "notice-values-1", openAuctionSnapshotBuild: lineage },
+  meta: { asOf: "2026-12-23T03:00:00Z", calculationVersion: "notice-values-2", openAuctionSnapshotBuild: lineage },
 };
 
 describe("넣을 공고 보이는 쪽 값 operation 계약(#1246)", () => {

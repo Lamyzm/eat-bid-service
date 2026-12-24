@@ -73,7 +73,7 @@ export class DrizzleAnalysisMonthlyReader implements AnalysisMonthlyReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
   async readMonthly(query: AnalysisCohortQuery): Promise<AnalysisMonthlyReading> {
-    const lineage = await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY);
+    const lineage = await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY, query.itemFilter.withReadings);
     if (lineage === null) return { lineage, target: [], comparison: [] };
     const build = sql`${lineage.buildId}::bigint`;
     const [target, comparison] = await Promise.all([

@@ -23,11 +23,13 @@ import {
 import {
   HOME_NOW,
   HOME_SCENES,
+  HOME_TODAY,
   homeSource,
   linkedBusinesses,
   type SourceAuction
 } from './home/source';
 import type { NameOf } from './home/tally';
+import { COLLECTED_THROUGH, nationalSceneOf, type NationalScene } from './national/scene';
 
 /** 어제 오후 3시(KST)에 마지막으로 확인한 사람이다. 어제 늦은 결과와 오늘 결과가 새 결과로 남는다. */
 export const LAST_SEEN = '2026-12-22T06:00:00Z';
@@ -42,12 +44,29 @@ export function resetHomeSeen(): void {
   seen.clear();
 }
 
+/** 내 칸도 전국 칸과 같은 수집분을 읽는다. 개찰이 없는 날에는 오늘 공고가 없고, 수집이 멈춘 뒤에 나온 결과는 아직 읽지 못했다. */
+function collectedIn(
+  scene: NationalScene,
+  auctions: readonly SourceAuction[]
+): readonly SourceAuction[] {
+  if (scene === 'holiday' || scene === 'blank')
+    return auctions.filter(({ day }) => day !== HOME_TODAY);
+  const through = COLLECTED_THROUGH[scene];
+  if (through === undefined) return auctions;
+  return auctions.map((auction) =>
+    auction.publishedAt === null || auction.publishedAt <= through
+      ? auction
+      : { ...auction, stage: 'roster-pending', publishedAt: null }
+  );
+}
+
 /** 화면 숫자를 원천에서 다시 세는 시험도 같은 줄을 읽는다. */
 export function homeAccountSource(account: HomeAccount) {
   const linked = linkedBusinesses(homeBusinesses(account.count).businesses);
   const scene = HOME_SCENES.find((each) => each === account.scene) ?? 'usual';
-  const key = `${account.count}-${scene}`;
-  const auctions = sources.get(key) ?? homeSource(linked, scene);
+  const national = nationalSceneOf(account);
+  const key = `${account.count}-${scene}-${national}`;
+  const auctions = sources.get(key) ?? collectedIn(national, homeSource(linked, scene));
   sources.set(key, auctions);
   return { linked, auctions };
 }

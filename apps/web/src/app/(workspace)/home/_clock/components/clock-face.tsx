@@ -12,6 +12,8 @@ import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
+import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
+import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import {
   clockFace,
@@ -26,8 +28,9 @@ import { DialText, OpeningDial, type OpeningDialProps } from './opening-dial';
 
 export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
   const now = useServerNow(home.basis.asOf, 'minute');
+  const late = useLateLanes();
   const view = clockView(home);
-  const face = clockFace(view, now);
+  const face = clockFace(view, now, late);
   switch (view.kind) {
     case 'no-business':
       return (
@@ -83,8 +86,8 @@ export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
 }
 
 /** 글이 길수록 작게 써서 고리 안에 들고 옆으로 누운 바늘에 닿지 않는다(`18분`, `내일 9시`, `2시간 36분`, `10시간 36분`). */
-function mainUnits(text: string): number {
-  if (text.length <= 3) return 66;
+function mainUnits(text: string | null): number {
+  if (text === null || text.length <= 3) return 66;
   if (text.length <= 6) return 54;
   return text.length <= 7 ? 42 : 38;
 }
@@ -101,8 +104,8 @@ function FaceDial({
   return (
     <>
       {/* `1시간 36분`은 옆으로 비킨 좁은 칸에서 큰 글로 다 들어가지 않는다. 이름 크기는 한 단 작고 잘리지 않는다. */}
-      <TileNumber asideOnly size={face.main.length > 5 ? 'name' : 'lead'}>
-        {face.main}
+      <TileNumber asideOnly size={face.main !== null && face.main.length > 5 ? 'name' : 'lead'}>
+        {face.main ?? <UnreadCount />}
       </TileNumber>
       <TileFigure>
         <OpeningDial {...dial}>
@@ -112,7 +115,7 @@ function FaceDial({
             units={mainUnits(face.main)}
             className='font-extrabold tracking-tighter'
           >
-            {face.main}
+            {face.main ?? <UnreadCount />}
           </DialText>
           <DialText x={200} y={234} units={17} className='text-tile-sub'>
             {face.sub}

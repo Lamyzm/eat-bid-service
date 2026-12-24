@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -72,7 +73,13 @@ def replay_observations(
     validated_at: datetime,
     activated_at: datetime,
     services: ReplayServices,
+    on_tolerated: Callable[[int, str], None] | None = None,
 ) -> ReplayResult:
+    """모름으로 내린 칸도 정시 수집과 똑같이 `on_tolerated`로 알린다(ADR 0056 결정 3).
+
+    새 parser version으로 지난 원문을 다시 읽는 자리라 처음 보는 꼴이 여기서 가장 많이 나온다. 알리지 않으면 비어 있는 칸이
+    원래 없던 것인지 읽지 못한 것인지 다시 읽은 뒤에는 구분할 수 없다.
+    """
     manifest = validate_replay_start(
         run_id=run_id,
         publication_id=publication_id,
@@ -120,6 +127,7 @@ def replay_observations(
                     normalized_at=normalized_at,
                     store=services.store,
                     repository=services.normalization_repository,
+                    on_tolerated=on_tolerated,
                 )
             except DataQuarantinedError as error:
                 if quarantined is None:
