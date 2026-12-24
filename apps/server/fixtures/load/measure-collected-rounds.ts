@@ -34,7 +34,9 @@ const NOW = Temporal.Instant.from("2026-12-14T06:00:00Z");
 const TODAY = "2026-12-14";
 const ORIGIN = "http://localhost:3000";
 const FIRST_TODAY = 2_019_964;
-const [REUSED_RUNS, FRESH_RUNS] = [20, 8];
+const RUNS = 20;
+/** 한 번에 몇 초씩 걸리는 조회는 이 시간이 지나면 여덟 번에서 멈춘다. 그 조회의 p95는 가장 느린 값이다. */
+const LONG_ENOUGH_MS = 40_000;
 
 /**
  * build 뒤에 쌓인 수집이다. 앞 단계에 더해 간다. 결과는 오늘 개찰 공고이고 나머지는 상태가 그대로인 앞으로 열릴 공고다.
@@ -140,7 +142,7 @@ async function registerBusinesses(owner: TestSql, base: string): Promise<string>
   return first.id;
 }
 
-/** 공고 구간 하나를 새 개정본으로 수집해 발행 여러 개로 나눠 싣는다. 결과면 명단 40줄(내 업체 10곳 가운데 넷 포함)과 낙찰이 있다. */
+/** 공고 구간 하나를 새 개정본으로 수집해 발행 여러 개로 나눠 싣는다. 결과면 명단 40줄과 낙찰이 있고, 내 업체 10곳은 지난 회차와 같은 시도 셋에 같은 비율로 넣었다. */
 async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[number]): Promise<void> {
   if (step.publications === 0) return;
   const resultFrom = FIRST_TODAY + step.results[0];
@@ -183,7 +185,7 @@ async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[n
       select c.revision_id, c.attempt_id, c.opened_at, g, party, party, c.opened_at - interval '20 hours', 9000000 + g, null, 'KRW', (89.5 + g * 0.05)::numeric(15, 3), g + 1,
              1326, 40, c.revision_id, '합성 업체 ' || party
         from collected c cross join generate_series(0, 39) g
-       cross join lateral (select case when g < 4 then 1 + (c.attempt_id + g) % 10 else 1000 + (c.attempt_id * 37 + g * 101) % 9000 end as party) entrant
+       cross join lateral (select case when g < 10 and c.sido_id <= 3 and (c.attempt_id * 31 + (g + 1) * 17) % 37 = 0 then g + 1 else 1000 + (c.attempt_id * 37 + g * 101) % 9000 end as party) entrant
        where c.result;
     insert into core.award_decision (auction_revision_id, auction_attempt_id, awarded_roster_ordinal, source_supplier_account_id, supplier_party_id, awarded_at,
         awarded_amount, currency, awarded_rate, runner_up_rate, source_status_code_value_id, observation_id)
@@ -240,7 +242,7 @@ async function regionTranslationCost(api: TestSql) {
   const ids = source.collected.auctionAttemptIds;
   const read = async (regionTranslation: RegionTranslation | null) => {
     const samples: number[] = [];
-    for (let run = 0; run < FRESH_RUNS; run += 1) {
+    for (let run = 0; run < RUNS; run += 1) {
       const started = performance.now();
       await handle.execute(sql`
         select count(summary.region_sido_code_value_id), count(summary.region_sigungu_code_value_id)
@@ -259,14 +261,15 @@ await disposableDatabase({
   task: "1344-collected-volume",
   migrationApplyCount: 1,
   seed: async (owner) => {
-    // 일회용 DB라 내구성을 끈다. 계획에 영향을 주는 설정은 운영(`infra/base/app.yaml`)과 맞춘다. 공유 버퍼는 다시 띄워야 바뀌어 기본 128MB(운영 2GB)다.
+    // 일회용 DB라 내구성을 끈다. 계획에 영향을 주는 설정은 운영(`infra/base/app.yaml`)과 맞춘다. JIT는 API 연결에서 끄므로(#1362) 여기서도 끈다. 공유 버퍼는 다시 띄워야 바뀌어 기본 128MB(운영 2GB)다.
     for (const setting of ["fsync = off", "synchronous_commit = off", "full_page_writes = off", "max_wal_size = '8GB'", "maintenance_work_mem = '512MB'", "work_mem = '16MB'",
-      "effective_cache_size = '6GB'"]) await owner.unsafe(`alter system set ${setting}`);
+      "effective_cache_size = '6GB'", "jit = off"]) await owner.unsafe(`alter system set ${setting}`);
     await owner`select pg_reload_conf()`;
     log("자료를 채운다");
     await owner.unsafe(readFileSync(join(import.meta.dir, "collected-rounds-volume.sql"), "utf8"));
     log("통계를 만든다");
-    await owner.unsafe("vacuum analyze");
+    // 병렬 vacuum은 공유 메모리를 작업 메모리만큼 잡는데 컨테이너의 공유 메모리는 64MB다.
+    await owner.unsafe("vacuum (analyze, parallel 0)");
   },
 }).withDatabase(async (database) => {
   const owner = database.owner;
@@ -282,25 +285,25 @@ await disposableDatabase({
     await collectStep(owner, index, step);
     log(step.name);
     const measured: Record<string, unknown> = {};
-    // 서버를 다시 띄워 재사용 없이 잰다. 연결만 미리 맺는다. 홈은 한꺼번에 보내고, 다른 화면의 조회는 그 뒤에 하나씩 보낸다.
+    // 서버를 다시 띄워 재사용 없이 잰다. 연결만 미리 맺고 홈의 조회를 한꺼번에 보낸다. 다른 화면의 조회는 아래에서 하나씩 잰다.
     const [fresh, freshEach]: [number[], Record<string, number[]>] = [[], {}];
-    for (let run = 0; run < FRESH_RUNS; run += 1) {
+    for (let run = 0; run < RUNS; run += 1) {
       await runServer(database, () => undefined, async (base) => {
         await timed(base, { operationId: "listMyBusinesses" });
         const started = performance.now();
         await Promise.all(HOME.map(async (shape) => { (freshEach[shape.operationId] ??= []).push((await timed(base, shape)).milliseconds); }));
         fresh.push(performance.now() - started);
-        for (const shape of [...OTHERS, businessLedger]) (freshEach[shape.operationId] ??= []).push((await timed(base, shape)).milliseconds);
       });
     }
     measured["홈 첫 접속(재사용 없음, 한꺼번에)"] = summary(fresh);
+    log("  재사용 없이 잰 것을 끝냈다");
     for (const [operationId, samples] of Object.entries(freshEach)) measured[`  재사용 없음 ${operationId}`] = summary(samples);
     const statements: ObservedStatement[] = [];
     let recording = false;
     await runServer(database, (statement) => { if (recording) statements.push(statement); }, async (base) => {
       const together: number[] = [];
       await Promise.all(HOME.map((shape) => timed(base, shape)));
-      for (let run = 0; run < REUSED_RUNS; run += 1) {
+      for (let run = 0; run < RUNS; run += 1) {
         const started = performance.now();
         await Promise.all(HOME.map((shape) => timed(base, shape)));
         together.push(performance.now() - started);
@@ -314,7 +317,8 @@ await disposableDatabase({
         const sent = [...statements];
         await timed(base, shape);
         const samples: number[] = [];
-        for (let run = 0; run < REUSED_RUNS; run += 1) samples.push((await timed(base, shape)).milliseconds);
+        const started = performance.now();
+        for (let run = 0; run < RUNS && (run < 8 || performance.now() - started < LONG_ENOUGH_MS); run += 1) samples.push((await timed(base, shape)).milliseconds);
         measured[shape.operationId] = {
           ...summary(samples), first: Math.round(first.milliseconds), kb: Math.round(first.bytes / 102.4) / 10, statements: sent.length,
           slow: await slowStatements(database, sent, `${index}-${shape.operationId}`),

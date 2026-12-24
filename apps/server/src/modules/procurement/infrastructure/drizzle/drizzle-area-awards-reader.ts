@@ -29,13 +29,19 @@ const AREA_USE_RECENT_REVISIONS = 200;
 export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAwardRoundQuery): SQL {
   return sql`
     with area_rounds as materialized (
-      select distinct summary.auction_attempt_id, summary.auction_revision_id
+      select summary.auction_attempt_id, summary.auction_revision_id
         -- 공고마다 한 줄씩 찾는 at()을 쓰지 않는다. 지역 코드에서 출발하면 큰 지역은 지난 개정본 수십만 건을 다 거친다. 개찰 기간이 상수라 회차 요약에서 출발한다.
         from ${rounds.rows} summary
-        join core.auction_revision_code_value link on link.auction_revision_id = summary.auction_revision_id
-       where link.code_value_id = any(${ids(query.areaIds)})
-         and link.role = ${ELIGIBILITY_AREA_ROLE}
-         and summary.quarantine_reason is null
+        -- 기간 안의 회차마다 고른 지역이 있는지 한 줄만 찾는다. 그냥 join하거나 exists로 쓰면 planner가 지역 코드의 지난 개정본 전부를 hash로 읽는 길을
+        -- 고를 수 있다(#1344에서 204만 줄). limit이 있는 lateral은 그렇게 풀리지 않는다.
+       cross join lateral (
+         select 1 as found from core.auction_revision_code_value link
+          where link.auction_revision_id = summary.auction_revision_id
+            and link.role = ${ELIGIBILITY_AREA_ROLE}
+            and link.code_value_id = any(${ids(query.areaIds)})
+          limit 1
+       ) area_link
+       where summary.quarantine_reason is null
          and summary.opened_at is not null
          and ${windowPredicate(sql`summary.opened_at`, query)}
          -- 내가 넣은 공고는 뺀다. 장부(내 공고)와 같은 정의다 — 계정 업체의 투찰이 요약 revision 명단에 같은 개찰 시각으로 있으면 넣은
