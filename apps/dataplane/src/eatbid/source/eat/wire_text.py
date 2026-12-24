@@ -68,8 +68,14 @@ def optional_count(row: Mapping[str, str], field: str) -> int | None:
 
 
 def canonical_instant_text(
-    row: Mapping[str, str], field: str, source_format: str
+    row: Mapping[str, str], field: str, source_format: str, *, exact: bool = False
 ) -> str | None:
+    """원천 벽시각 칸을 canonical UTC text로 읽는다.
+
+    `exact`는 읽은 시각을 원문 꼴로 되돌려 한 글자도 다르지 않은지 확인한다. `strptime`의 숫자 지시자는 폭이 고정이 아니라서
+    `20241306…`처럼 없는 달을 거절하지 않고 1월 30일로 당겨 읽는다. 이미 배포된 parser version은 같은 원문에서 같은 바이트를
+    내야 하므로(ADR 0038) 그들이 읽던 칸의 동작은 바꾸지 않고, 새로 읽기 시작하는 칸만 켠다(#1311).
+    """
     value = optional_text(row, field)
     if value is None:
         return None
@@ -89,6 +95,8 @@ def canonical_instant_text(
         wall_time = datetime.strptime(value, strptime_format)  # noqa: DTZ007
     except ValueError as error:
         raise ValueError(f"{field} does not match {strptime_format}") from error
+    if exact and wall_time.strftime(strptime_format)[: len(value)] != value:
+        raise ValueError(f"{field} does not match {strptime_format}")
     return _canonical_instant_text(_resolve_seoul_wall_time(wall_time, field))
 
 
