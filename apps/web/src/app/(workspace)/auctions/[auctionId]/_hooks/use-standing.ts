@@ -19,6 +19,8 @@ export interface Standing {
   readonly businesses: readonly OwnBusiness[];
   /** 등록한 사업장이 없거나 목록을 못 읽었으면 null이다. */
   readonly standing: OwnBusiness | null;
+  /** 사업장 목록을 읽었고 등록한 곳이 없다. 못 읽은 것과 다르다. */
+  readonly none: boolean;
   readonly pick: (businessId: string) => void;
 }
 
@@ -35,6 +37,7 @@ export function useStanding(): Standing {
   return {
     businesses,
     standing: standingOf(businesses, search.biz, outcome.kind === 'ready' ? outcome.value : null),
+    none: data !== undefined && businesses.length === 0,
     pick
   };
 }

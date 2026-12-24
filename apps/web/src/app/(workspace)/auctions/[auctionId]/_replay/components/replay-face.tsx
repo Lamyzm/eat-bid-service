@@ -1,4 +1,6 @@
 /** @module 책임: `eatbid 값이었다면 낙찰` 칸의 기본 모습을 그린다. 넣은 기록이 있으면 사업장과 방식마다의 낙찰 수, 없으면 최근 공고의 전국 값과 실제 낙찰이다. */
+import { customerStateCopy } from '@eatbid/state-words';
+
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
@@ -14,15 +16,25 @@ export function ReplayFace({
   item,
   rounds,
   values,
-  standing
+  standing,
+  registered
 }: {
   /** `육류`, 품목을 모르면 `공고`다. */
   readonly item: string;
   readonly rounds: readonly Round[];
   readonly values: EatbidValues;
   readonly standing: OwnBusiness | null;
+  /** 등록한 사업장이 없으면 넣은 공고를 말할 수 없다. */
+  readonly registered: boolean;
 }) {
   const count = countReplay(rounds, values, standing);
+  if (!registered)
+    return (
+      <>
+        <TileNumber size='name'>기록 없음</TileNumber>
+        <TileCaption>{customerStateCopy('block.no-business').title}</TileCaption>
+      </>
+    );
   if (count.notices === 0) return <NoRecord item={item} rounds={rounds} values={values} />;
   return (
     <>

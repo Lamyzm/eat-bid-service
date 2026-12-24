@@ -29,14 +29,16 @@ export function Lens({ place, view }: { readonly place: LensPlace; readonly view
               height={2 * radius}
               className='fill-plot-under'
             />
-            <text
-              x={view.floorX - 8}
-              y={cy - 10}
-              textAnchor='end'
-              className='fill-ink-3 text-table font-medium'
-            >
-              하한미달
-            </text>
+            {view.floorNamed ? (
+              <text
+                x={view.floorX - 8}
+                y={cy - 10}
+                textAnchor='end'
+                className='fill-ink-3 text-table font-medium'
+              >
+                하한미달
+              </text>
+            ) : null}
           </>
         )}
         <path

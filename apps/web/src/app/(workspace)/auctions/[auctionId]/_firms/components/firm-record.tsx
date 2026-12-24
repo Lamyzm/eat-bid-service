@@ -63,7 +63,7 @@ export function FirmRecord({
           </div>
         ))}
       </dl>
-      <div className='flex max-h-72 min-h-0 flex-1 flex-col'>
+      <div className='flex max-h-140 min-h-0 flex-1 flex-col'>
         {gaps === null ? (
           <Skeleton className='min-h-0 flex-1 bg-tile-track' />
         ) : (

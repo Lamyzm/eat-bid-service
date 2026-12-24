@@ -84,8 +84,8 @@ export function RankTable({
   );
 }
 
-function paintOf(place: number): string {
-  if (place === 1) return 'bg-plot-won font-extrabold text-plot-on-won';
+function paintOf({ place, won }: { readonly place: number; readonly won: boolean }): string {
+  if (won) return 'bg-plot-won font-extrabold text-plot-on-won';
   if (place <= 5) return 'bg-plot-won-weak text-ink-1';
   if (place <= 15) return 'bg-plot-won-faint text-ink-1';
   return 'bg-press text-ink-2';
@@ -97,7 +97,7 @@ function PlaceCell({ place }: { readonly place: FirmPlace }) {
     <span
       className={cn(
         'grid h-8.5 min-w-9 place-items-center rounded-row font-bold',
-        place.kind === 'place' ? paintOf(place.place) : 'text-table font-medium text-ink-2'
+        place.kind === 'place' ? paintOf(place) : 'text-table font-medium text-ink-2'
       )}
     >
       {place.kind === 'place' ? (

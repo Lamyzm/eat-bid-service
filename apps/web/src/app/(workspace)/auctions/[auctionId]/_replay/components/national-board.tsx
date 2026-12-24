@@ -1,4 +1,7 @@
 /** @module 책임: 이 학교에 넣은 기록이 없는 사업장의 펼친 칸이다. 왼쪽은 하한에서 전국 값과 실제 낙찰까지의 차이, 오른쪽은 공고마다의 두 값이다. */
+import { customerStateCopy } from '@eatbid/state-words';
+
+import { NoBusinessNotice } from '@/entities/business/components/business-notices';
 import { cn } from '@/shared/lib/cn';
 import { withJosa } from '@/shared/lib/josa';
 import { formatPercentPointDelta } from '@/shared/lib/number-format';
@@ -37,8 +40,9 @@ export function NationalBoard({
       <TileSide>
         <TileNumber size='lead'>기록 없음</TileNumber>
         <p className='text-label text-tile-sub'>
-          {name === null ? '' : `${withJosa(name, '이/가')} `}
-          {target} 넣은 공고가 없어요
+          {name === null
+            ? customerStateCopy('block.no-business').title
+            : `${withJosa(name, '이/가')} ${target} 넣은 공고가 없어요`}
         </p>
         <p className='text-label text-tile-sub'>
           {modelIds.length === 0
@@ -50,7 +54,11 @@ export function NationalBoard({
         {rows.length === 0 ? null : <NationalPlot rows={rows.slice(-DRAWN)} />}
       </TileSide>
       <TileSheet title='공고마다 전국 값과 실제 낙찰'>
-        {rows.length === 0 ? (
+        {name === null ? (
+          <div className='grid h-full place-content-center'>
+            <NoBusinessNotice />
+          </div>
+        ) : rows.length === 0 ? (
           <p className='grid h-full place-content-center text-control text-ink-3'>
             이 학교의 지난 낙찰이 아직 없어요
           </p>

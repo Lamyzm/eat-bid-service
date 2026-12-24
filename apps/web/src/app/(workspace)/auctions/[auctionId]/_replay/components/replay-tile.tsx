@@ -18,7 +18,7 @@ const ReplayFull = lazyFull(() => import('./replay-full'));
 
 export function ReplayTile() {
   const { notice } = useAuctionScope();
-  const { standing } = useStanding();
+  const { standing, none } = useStanding();
   const state = joinReads(useRounds(), useEatbidValues());
   return (
     <BoardTile {...REPLAY_TILE} onIntent={ReplayFull.preload} full={<ReplayFull />}>
@@ -29,6 +29,7 @@ export function ReplayTile() {
             rounds={rounds}
             values={values}
             standing={standing}
+            registered={!none}
           />
         )}
       </ReadFace>

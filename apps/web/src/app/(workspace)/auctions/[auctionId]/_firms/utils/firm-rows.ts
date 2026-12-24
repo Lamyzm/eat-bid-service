@@ -18,7 +18,8 @@ export type FirmPlace =
   | { readonly kind: 'low' }
   /** 하한을 모르는 공고라 등수를 매길 수 없다. */
   | { readonly kind: 'unknown' }
-  | { readonly kind: 'place'; readonly place: number };
+  /** 유찰된 공고에서는 1등이어도 낙찰이 아니다. */
+  | { readonly kind: 'place'; readonly place: number; readonly won: boolean };
 
 export interface FirmColumn {
   readonly auctionId: string;
@@ -50,7 +51,9 @@ export function firmPlace(round: Round, party: string): FirmPlace {
   if (rate === null) return { kind: 'absent' };
   const place = placeOf(rate, round, party);
   if (place === null) return { kind: 'unknown' };
-  return place === 0 ? { kind: 'low' } : { kind: 'place', place };
+  return place === 0
+    ? { kind: 'low' }
+    : { kind: 'place', place, won: place === 1 && round.win !== null };
 }
 
 const ORDERS: Record<FirmSort, (left: SchoolBidder, right: SchoolBidder) => number> = {

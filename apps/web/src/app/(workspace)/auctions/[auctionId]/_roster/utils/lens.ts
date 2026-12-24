@@ -40,11 +40,15 @@ export interface LensView {
   }[];
   /** 하한의 가로 자리다. 유리 안에 하한이 없고 모두 하한 이상이면 null이다. */
   readonly floorX: number | null;
+  /** `하한미달` 글이 유리 안에 다 들고 이름표와 겹치지 않는가다. */
+  readonly floorNamed: boolean;
   readonly dots: readonly LensDot[];
   readonly tags: readonly LensTag[];
 }
 
 const LINE = 44;
+/** `하한미달` 글의 폭, 하한에서 떨어진 거리, 줄에서 올라간 높이다. */
+const FLOOR_WORD = { width: 50, gap: 8, rise: 22 } as const;
 /** 유리 아래쪽 눈금 글의 높이다. */
 export function tickTextY({ cy, radius }: LensPlace): number {
   return cy + radius * 0.86;
@@ -118,11 +122,18 @@ export function lensView(input: {
   });
 
   const floorX = floor === null ? null : xOf(floor.at);
+  const wordEnd = (floorX ?? 0) - FLOOR_WORD.gap;
+  const wordStart = wordEnd - FLOOR_WORD.width;
+  const floorNamed =
+    floorX !== null &&
+    wordStart > cx - reach(FLOOR_WORD.rise) &&
+    !(taken.get(-1) ?? []).some(([from, to]) => from < wordEnd && to > wordStart);
   // 작은 유리에서는 아래 이름표가 눈금 글 자리까지 내려온다. 이름표가 먼저다.
   const covered = tags.some(({ y }) => y + 18 > tickTextY(place) - 18);
   return {
     ticks: covered ? ticks.map((tick) => ({ ...tick, named: false })) : ticks,
     floorX: floorX === null || floorX < cx - radius ? null : Math.min(floorX, cx + radius),
+    floorNamed,
     // 차례가 앞선 점이 맨 위에 서도록 나중에 그린다.
     dots: shown
       .toReversed()
