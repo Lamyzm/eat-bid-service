@@ -15,6 +15,12 @@ type Probes = Readonly<Record<string, Probe>>;
 /** 요소 하나가 보인 서로 다른 모습의 수다. 바로 바뀌면 둘(앞과 뒤)이고, 그 사이를 지나면 셋을 넘는다. */
 export type Seen<P extends Probes> = Readonly<Record<keyof P, number>>;
 
+/** 처음 보이는 숫자의 자리마다 도는 숫자 띠다(`flow-number`의 `arrive`). */
+export const FIRST_ROLL = {
+  selector: '[data-slot="tile-number"] [data-digit]::before',
+  read: 'transform'
+} as const;
+
 /** 앞과 뒤 사이에 둘은 더 보여야 움직인 것이다. 하나로 두면 값이 두 번에 나뉘어 바뀐 것을 움직임으로 센다. */
 export const MOVING = 4;
 const SLOW_RATE = 0.2;

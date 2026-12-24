@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { lookAgain, watchBuild } from './support/home/home-intake';
 import {
+  FIRST_ROLL,
   looksDuring,
   movementFromStart,
   movementOf,
@@ -19,6 +20,7 @@ import {
   pickBusiness,
   settled,
   sheet,
+  signInHome,
   toggle
 } from './support/home/home-page';
 
@@ -49,13 +51,22 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
     const seen = await movementFromStart(
       page,
       {
-        '큰 숫자': { selector: `[data-slot="tile-number"] ${DIGITS}`, read: 'digits' },
+        '큰 숫자': FIRST_ROLL,
         '시계 고리': { selector: '[data-slot="dial-fill"]', read: 'stroke-dashoffset' },
         '시계 바늘': { selector: '[data-slot="dial-hand"]', read: 'rotate' },
         막대: { selector: '[data-slot="row-fill"]', read: 'translate' }
       },
       () => open(page)
     );
+    expectAllMoved(seen);
+  });
+
+  test('화면 코드를 하나도 받지 못해도 서버가 그린 큰 숫자는 보이는 순간부터 굴러 선다', async ({
+    page
+  }) => {
+    await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+    await signInHome(page, ACCOUNT);
+    const seen = await movementFromStart(page, { '큰 숫자': FIRST_ROLL }, () => page.goto('/home'));
     expectAllMoved(seen);
   });
 
