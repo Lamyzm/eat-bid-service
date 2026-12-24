@@ -43,6 +43,10 @@ export class ManagedDatabase implements OnApplicationShutdown {
       connection: {
         application_name: "eatbid-api",
         statement_timeout: toMilliseconds(apiStatementTimeout),
+        // API가 보내는 문장은 줄을 조금 읽고 짧게 끝나는데, 예상 비용이 PostgreSQL 기본 문턱을 넘으면 실행 전에 JIT 컴파일부터 한다. 사업장별 학습 값
+        // 읽기는 줄을 읽는 데 1ms도 쓰지 않으면서 컴파일에 약 2.2초를 썼다(합성 운영 규모 DB, 2026-12-24, #1362). 이 연결에서만 끈다 — 많은 줄을 도는
+        // dataplane 집계는 자기 연결에서 DB 기본값을 그대로 쓴다.
+        jit: "off",
       },
     });
     const onStatement = options.onStatement;
