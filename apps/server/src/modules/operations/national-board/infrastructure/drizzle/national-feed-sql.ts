@@ -8,6 +8,7 @@
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { roundSummaryRelation } from "../../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
 import type { IntakeTodayWindow } from "../../../application/intake-today-reader";
 import { instant, pageDetailSql, rowFactsJsonEntries, utc } from "../../../infrastructure/drizzle/intake-today-sql";
@@ -32,14 +33,13 @@ function regionPredicate({ sidoId, sigunguIds }: FeedFilter): SQL {
  * 시각이 든 날에는 줄이 하나 이상 있다. 정렬을 `desc nulls last`로 색인과 같게 적어야 한 줄에서 멈춘다. 그냥 `desc`는 nulls first라 구간의 줄을 모두 읽어 정렬한다.
  */
 export function latestArrivalQuery(lanes: readonly ActiveLane[], from: Temporal.Instant, until: Temporal.Instant): SQL {
-  const latest = lanes.map(({ kind, buildId }) => kind === "notices"
+  const latest = lanes.map(({ kind, buildId, rounds }) => kind === "notices"
     ? sql`(select snapshot.first_visible_at as arrived_at from mart.open_auction_snapshot snapshot
             where snapshot.build_id = ${buildId}::bigint
               and snapshot.first_visible_at >= ${instant(from)} and snapshot.first_visible_at < ${instant(until)}
             order by snapshot.first_visible_at desc nulls last limit 1)`
-    : sql`(select summary.result_visible_at as arrived_at from mart.org_round_summary summary
-            where summary.build_id = ${buildId}::bigint
-              and summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
+    : sql`(select summary.result_visible_at as arrived_at from ${roundSummaryRelation(rounds).rows} summary
+            where summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
               and summary.quarantine_reason is null
             order by summary.result_visible_at desc nulls last limit 1)`);
   return sql`select ${utc(sql`max(lane.arrived_at)`)} as arrived_at from (${sql.join(latest, sql` union all `)}) lane`;
@@ -65,7 +65,7 @@ function feedCtes({ lanes, window, filter }: FeedScope): SQL {
 function feedSelect(lanes: readonly ActiveLane[], hasMore: SQL): SQL {
   const facts = lanes.map((lane) => sql`
       select detail_row.kind, detail_row.arrived_at, detail_row.auction_attempt_id, json_build_object(${rowFactsJsonEntries(sql`detail_row`)}) as facts
-        from (${pageDetailSql(lane.kind, lane.buildId, sql`(select * from shown_row where shown_row.kind = ${lane.kind}::text)`)}) detail_row`);
+        from (${pageDetailSql(lane, sql`(select * from shown_row where shown_row.kind = ${lane.kind}::text)`)}) detail_row`);
   return sql`
     row_fact as (${sql.join(facts, sql` union all `)}),
     group_rows as (

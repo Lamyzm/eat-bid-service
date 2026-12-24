@@ -7,6 +7,8 @@ import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { roundSummaryRelation } from "../../../../../platform/database/round-summary/round-summary-relation";
+import type { RoundSummarySource } from "../../../../../platform/database/round-summary/round-summary-basis";
 import type { IntakeTodayKind, IntakeTodayWindow } from "../../../application/intake-today-reader";
 import { CANCELLED_STATUS_NAME, openingRowsSql } from "../../../infrastructure/drizzle/intake-national-sql";
 import { dayRowsSql } from "../../../infrastructure/drizzle/intake-today-day-rows-sql";
@@ -16,6 +18,8 @@ import { codeJson, instant, shapeKeysJson, utc } from "../../../infrastructure/d
 export interface ActiveLane {
   readonly kind: IntakeTodayKind;
   readonly buildId: bigint;
+  /** 결과 갈래가 읽을 회차 요약의 기준이다(ADR 0139). 새 공고 갈래면 null이다. */
+  readonly rounds: RoundSummarySource | null;
 }
 
 /** 한 갈래의 오늘 줄이다. 전국 현황판은 참가제한지역으로 거르지 않는다 — 공고지역과 다른 체계다(AGENTS 6). */
@@ -62,7 +66,7 @@ export function regionCountsQuery(lanes: readonly ActiveLane[], window: IntakeTo
   const facts = lanes.flatMap((lane) => {
     const rows = sql`select ${lane.kind}::text as fact, lane.sido_id, lane.sigungu_id, false as opened from (${laneRowsSql(lane, window)}) lane`;
     if (lane.kind === "notices") return [rows];
-    const openings = openingRowsSql({ buildId: lane.buildId, dayStart: window.from, dayEnd: window.until });
+    const openings = openingRowsSql({ rounds: lane.rounds, dayStart: window.from, dayEnd: window.until });
     return [rows, sql`select 'openings'::text as fact, opening.sido_id, opening.sigungu_id, opening.opened from (${openings}) opening`];
   });
   return sql`
@@ -81,12 +85,11 @@ export function regionCountsQuery(lanes: readonly ActiveLane[], window: IntakeTo
  * 취소인지는 join이 아니라 줄마다 개정본 하나를 찾아 본다. 회차를 개찰 시각 차례로 읽다가 첫 줄에서 멈춰야 하는데, join으로 쓰면 planner가 개정본 표를
  * 통째로 훑는 계획을 고를 수 있다(`intakeFirstOpeningDayQuery`와 같은 까닭, #1264).
  */
-export function nextOpeningDayQuery(input: { readonly buildId: bigint; readonly from: Temporal.Instant; readonly until: Temporal.Instant }): SQL {
+export function nextOpeningDayQuery(input: { readonly rounds: RoundSummarySource; readonly from: Temporal.Instant; readonly until: Temporal.Instant }): SQL {
   return sql`
     select ${utc(sql`date_trunc('day', summary.opened_at at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'`)} as day_start
-      from mart.org_round_summary summary
-     where summary.build_id = ${input.buildId}::bigint
-       and summary.opened_at >= ${instant(input.from)} and summary.opened_at < ${instant(input.until)}
+      from ${roundSummaryRelation(input.rounds).rows} summary
+     where summary.opened_at >= ${instant(input.from)} and summary.opened_at < ${instant(input.until)}
        and summary.quarantine_reason is null
        and (select revision.source_status from core.auction_revision revision
              where revision.auction_revision_id = summary.auction_revision_id) <> ${CANCELLED_STATUS_NAME}::text

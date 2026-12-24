@@ -189,7 +189,7 @@ export class GetMyWinnerRanking {
         medianCount: median.count,
         auctions: winnerAuctions.slice(0, WINNER_RANKING_MAX_AUCTIONS),
       },
-      roundSummaryBuildId: tally.roundSummaryBuildId,
+      roundSummaryBuildId: tally.roundSummary?.buildId ?? null,
     };
   }
 }

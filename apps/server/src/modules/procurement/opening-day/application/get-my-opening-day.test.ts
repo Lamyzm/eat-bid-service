@@ -91,7 +91,7 @@ function harness(options: {
   const useCase = new GetMyOpeningDay(
     createUnitOfWork({ transaction: (work) => work({} as never) }),
     businesses,
-    { activeRoundSummaryBuildId: async () => options.buildId === undefined ? 601n : options.buildId },
+    { roundSummaryBasis: async () => options.buildId === null ? null : { buildId: options.buildId ?? 601n, collected: null } },
     ledger,
     submissions,
     replay,

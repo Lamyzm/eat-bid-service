@@ -30,7 +30,7 @@ import {
 /**
  * 회차에 줄을 붙이는 규칙의 판이다(AGENTS 7). 규칙(받은 시각 직전에 끝난 갈래 회차, 갈래 ↔ 모드 대응)이 바뀌면 올린다.
  */
-export const INTAKE_TODAY_CALCULATION_VERSION = "intake-today-1";
+export const INTAKE_TODAY_CALCULATION_VERSION = "intake-today-2";
 
 /** 수집 원장이나 mart를 읽지 못했다. 공개 응답은 `DEPENDENCY_UNAVAILABLE` 503 하나다. */
 export class IntakeTodayUnavailable extends Error {
@@ -137,9 +137,10 @@ export class ReadIntakeToday {
   }
 
   private async read(input: IntakeTodayInput, day: KstDate, window: IntakeTodayWindow): Promise<IntakeToday | "cursor-missing"> {
-    const lineage = await this.reader.activeBuild(input.kind);
+    const build = await this.reader.activeBuild(input.kind);
+    const lineage = build?.lineage ?? null;
     const buildId = lineage?.buildId ?? null;
-    const scope = { kind: input.kind, buildId, window, eligibilityAreaIds: input.eligibilityAreaIds };
+    const scope = { kind: input.kind, buildId, rounds: build?.rounds ?? null, window, eligibilityAreaIds: input.eligibilityAreaIds };
     const overview = await this.reader.overview(scope);
     const base = { kind: input.kind, day, asOf: window.asOf, lineage, overview };
     // 활성 build가 없으면 줄이 없다. run이 끝나도 build 전에는 화면 줄이 생기지 않는다(05 §5.5). 쪽 키를 보냈다면 그 줄도 없다.

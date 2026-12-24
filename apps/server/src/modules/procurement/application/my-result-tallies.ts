@@ -11,6 +11,7 @@
  */
 import { Temporal, type Clock, type Money } from "@eatbid/domain";
 
+import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstDateOf, type KstDate } from "../domain/kst-day";
@@ -50,8 +51,8 @@ export interface MyResultTallyInput {
 export interface MyResultTallyRecord {
   readonly selected: readonly MyLedgerBusiness[];
   readonly tallies: ResultTallies;
-  /** 회차 요약 활성 build다. 없으면 null이고 칸이 비어 있다. */
-  readonly roundSummaryBuildId: bigint | null;
+  /** 읽은 회차 요약의 기준이다. 활성 build가 없으면 null이고 칸이 비어 있다. */
+  readonly roundSummary: RoundSummaryBasis | null;
   /** 다시 계산한 값을 읽은 재생 성적 활성 build다. 물을 공고가 없었거나 성적 build가 없으면 null이다. */
   readonly replayBuild: ReplayValuesRecord["build"];
 }
@@ -63,7 +64,7 @@ export function resultWindow(span: ResultSpan, asOf: Temporal.Instant): AuctionL
 
 interface SnapshotRead {
   readonly selected: readonly MyLedgerBusiness[];
-  readonly roundSummaryBuildId: bigint | null;
+  readonly roundSummary: RoundSummaryBasis | null;
   readonly roster: readonly LedgerResultFactRecord[];
   readonly observed: readonly ObservedLedgerRoundRecord[];
 }
@@ -93,7 +94,7 @@ export interface ResultRow {
 /** 사실 읽기 한 번의 결과다. 칸은 `readTallies`가 만든다. */
 export interface MyResultRowsRecord {
   readonly selected: readonly MyLedgerBusiness[];
-  readonly roundSummaryBuildId: bigint | null;
+  readonly roundSummary: RoundSummaryBasis | null;
   readonly rows: readonly ResultRow[];
 }
 
@@ -151,7 +152,7 @@ export class MyResultTallyReader {
         partyFact: party === null ? null : { ...round, supplierPartyId: party },
       }),
     });
-    return { selected: read.selected, roundSummaryBuildId: read.roundSummaryBuildId, rows };
+    return { selected: read.selected, roundSummary: read.roundSummary, rows };
   }
 
   /**
@@ -185,25 +186,25 @@ export class MyResultTallyReader {
         ...(options.withModels === true && row.partyFact !== null ? { models: valued ? modelsOf(row.partyFact, replay.read) : NO_MODELS } : {}),
       });
     }
-    return { selected: read.selected, tallies, roundSummaryBuildId: read.roundSummaryBuildId, replayBuild: replay.build };
+    return { selected: read.selected, tallies, roundSummary: read.roundSummary, replayBuild: replay.build };
   }
 
   private async readSnapshot(handle: TransactionHandle, input: MyResultTallyInput): Promise<SnapshotRead> {
     // 소유 판정을 사실 조회보다 먼저 한다.
     const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, input.businessIds);
-    const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
+    const roundSummary = await this.ledger.roundSummaryBasis(handle);
     const window = resultWindow(input.span, input.asOf);
-    const noRounds = roundSummaryBuildId === null;
+    const noRounds = roundSummary === null;
     const noBusinesses = selected.length === 0;
     const emptyWindow = Temporal.Instant.compare(window.openedFrom, window.openedBefore) >= 0;
-    if (noRounds || noBusinesses || emptyWindow) return { selected, roundSummaryBuildId, roster: [], observed: [] };
+    if (noRounds || noBusinesses || emptyWindow) return { selected, roundSummary, roster: [], observed: [] };
     const supplierPartyIds = partiesOf(selected);
     const roster = supplierPartyIds.length === 0
       ? []
       : await this.results.findRosterResultFacts(handle, { ...window, supplierPartyIds, withWinner: input.withWinner === true });
     // 확장 관측 줄은 장부와 같은 읽기다. 관측은 확장이 나온 뒤의 공고에만 있어 구간이 길어도 줄이 적다.
     const observed = await this.ledgerRows.findObservedRounds(handle, { ...window, registeredBusinessIds: selected.map((business) => business.registeredBusinessId) });
-    return { selected, roundSummaryBuildId, roster, observed };
+    return { selected, roundSummary, roster, observed };
   }
 }
 

@@ -35,6 +35,8 @@ ADR 0084 결정 4와 이전 순서 5단계를 구현한 검사다(#375). 화면 
 2. `fixtures/read-plan/synthetic-volume.sql`로 운영의 약 1/100 규모 합성 자료를 채운다. 회차 19,700개, 개정본, 코드 연결,
    명단, 낙찰, mart 요약, 사용자 상태를 넣는다. 코드 체계 ID·연도 비율·상태 분포는 운영을 따른다. 채우기 전에 표마다
    autovacuum을 끈다. 커밋 직후 autovacuum이 끼면 visibility map이 채워진 표만 index-only scan이 싸진다(#1199).
+   발행 원장(`ingest.run`·`ingest.publication`·`ingest.publication_record`)도 채운다. 회차 요약 build 뒤에 발행한 정기 수집이 네 번 있어, 회차 요약을 읽는
+   질의는 build와 core를 합친 모양으로 계획된다(ADR 0139).
 3. `fixtures/read-plan/production-statistics.json`의 운영 통계를 주입한다(`plan-statistics.ts`). PostgreSQL 16에는 통계
    주입 함수가 없어 다음 두 손잡이를 쓴다.
    - 열마다 `n_distinct`를 고정한다.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Temporal, minutes, type Clock } from "@eatbid/domain";
+import type { RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "../../application/auction-ledger-reader";
 import { CachedAuctionLedgerReader } from "./cached-auction-ledger-reader";
@@ -14,14 +15,14 @@ interface Call {
  * 읽은 창을 세는 대역이다. 줄은 창 시작과 창 끝 1초 전 두 줄이라 몫마다 개찰 시각이 다르고, 어느 몫에서 왔는지와 이어 붙인
  * 순서가 결과에서 보인다.
  */
-function countingReader(): AuctionLedgerReader & { readonly calls: Call[]; buildId: bigint | null; userStateReads: number } {
+function countingReader(): AuctionLedgerReader & { readonly calls: Call[]; basis: RoundSummaryBasis | null; userStateReads: number } {
   const calls: Call[] = [];
   return {
     calls,
-    buildId: 7n,
+    basis: { buildId: 7n, collected: null },
     userStateReads: 0,
-    async activeRoundSummaryBuildId() {
-      return this.buildId;
+    async roundSummaryBasis() {
+      return this.basis;
     },
     async findBySupplier(_snapshot, input) {
       calls.push({
@@ -154,9 +155,25 @@ describe("업체 장부의 닫힌 달 재사용", () => {
     const reader = new CachedAuctionLedgerReader(source, movingClock(NOW));
 
     await reader.findBySupplier(snapshot, yearWindow);
-    source.buildId = 8n;
+    source.basis = { buildId: 8n, collected: null };
     await reader.findBySupplier(snapshot, yearWindow);
 
+    expect(source.calls.filter((call) => call.openedBefore === DECEMBER)).toHaveLength(2);
+  });
+
+  test("build가 같아도 그 뒤에 새 수집이 발행을 끝내면 닫힌 달을 다시 읽는다(ADR 0139)", async () => {
+    const source = countingReader();
+    const reader = new CachedAuctionLedgerReader(source, movingClock(NOW));
+    const collected = (publicationCount: number, publishedThrough: string) =>
+      ({ buildId: 7n, collected: { publicationCount, publishedThrough: Temporal.Instant.from(publishedThrough) } });
+
+    source.basis = collected(1, "2026-12-10T02:00:00Z");
+    await reader.findBySupplier(snapshot, yearWindow);
+    await reader.findBySupplier(snapshot, yearWindow);
+    expect(source.calls.filter((call) => call.openedBefore === DECEMBER)).toHaveLength(1);
+
+    source.basis = collected(2, "2026-12-10T02:12:00Z");
+    await reader.findBySupplier(snapshot, yearWindow);
     expect(source.calls.filter((call) => call.openedBefore === DECEMBER)).toHaveLength(2);
   });
 
@@ -174,7 +191,7 @@ describe("업체 장부의 닫힌 달 재사용", () => {
 
   test("활성 build가 없으면 나누지도 넣어 두지도 않는다", async () => {
     const source = countingReader();
-    source.buildId = null;
+    source.basis = null;
     const reader = new CachedAuctionLedgerReader(source, movingClock(NOW));
 
     await reader.findBySupplier(snapshot, yearWindow);

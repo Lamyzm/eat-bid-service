@@ -25,8 +25,12 @@ export interface IntakeLaneRecord {
 export interface IntakeVisibleBuildsRecord {
   readonly openAuctionBuildId: bigint | null;
   readonly roundSummaryBuildId: bigint | null;
-  /** 활성 build가 담은 마지막 수집 회차(정리 회차 포함)가 끝난 시각이다 — build 계산 시작 앞에 발행을 끝낸 가장 늦은 갈래 회차. 없으면 null이다. */
+  /** 활성 build가 담은 마지막 새 공고 회차(정리 회차 포함)가 끝난 시각이다 — build 계산 시작 앞에 발행을 끝낸 가장 늦은 회차. 없으면 null이다. */
   readonly noticesThrough: Temporal.Instant | null;
+  /**
+   * 발행을 끝낸 마지막 결과 회차(정리 회차 포함)가 끝난 시각이다. 회차 요약은 build 뒤의 수집도 바로 읽으므로(ADR 0139) 이 시각까지 끝난 회차의
+   * 결과는 build에 있든 없든 화면 숫자에 들어 있다. 새 결과가 없던 회차에서도 앞으로 간다. 활성 build가 없으면 null이다.
+   */
   readonly resultsThrough: Temporal.Instant | null;
 }
 

@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
+import type { RoundSummarySource } from "../../../platform/database/round-summary/round-summary-basis";
 import { kstDate } from "../../procurement/domain/kst-day";
 import { ReadIntakeOpenings } from "./intake-openings";
 import { IntakeTodayCursorMissing, IntakeTodayUnavailable, ReadIntakeToday } from "./intake-today";
 import type {
   IntakeOpeningsRecord,
+  IntakeTodayBuild,
   IntakeTodayPage,
   IntakeTodayPageQuery,
   IntakeTodayReader,
@@ -27,20 +29,23 @@ function row(id: bigint): IntakeTodayRowRecord {
   };
 }
 
+const build: IntakeTodayBuild = { lineage, rounds: null };
+const rounds: RoundSummarySource = { buildId: 42n, translateRegionTo: null, collected: null };
+
 class FakeReader implements IntakeTodayReader {
   scopes: IntakeTodayScope[] = [];
   queries: IntakeTodayPageQuery[] = [];
   calls: string[] = [];
   openingsInput: Parameters<IntakeTodayReader["openings"]>[0] | null = null;
   constructor(
-    private readonly build: typeof lineage | null,
+    private readonly active: IntakeTodayBuild | null,
     private readonly page_: IntakeTodayPage,
     private readonly broken = false,
     private readonly opening: IntakeOpeningsRecord = { dayStart: null, total: 0, sidos: [], unknownRegionCount: 0 },
   ) {}
   async activeBuild() {
     if (this.broken) throw new Error("연결 끊김");
-    return this.build;
+    return this.active;
   }
   async overview(scope: IntakeTodayScope) {
     this.scopes.push(scope);
@@ -76,7 +81,7 @@ const input = { kind: "notices", sidoId: null, eligibilityAreaIds: null, runId: 
 describe("오늘 수집 use case", () => {
   test("오늘은 서버 시계의 KST 달력일이고 그 날 00시부터 다음 날 00시까지 반열림 구간이다", async () => {
     // 2026-12-14 08:30 KST는 UTC로 앞날이다. UTC 날짜로 자르면 오늘 아침 줄이 어제로 간다.
-    const reader = new FakeReader(lineage, page([]));
+    const reader = new FakeReader(build, page([]));
     const today = await Effect.runPromise(
       new ReadIntakeToday(reader, fixedClock(Temporal.Instant.from("2026-12-13T23:30:00Z")), { pageSize: 20, perRun: 3 }).execute(input),
     );
@@ -88,7 +93,7 @@ describe("오늘 수집 use case", () => {
 
   test("참가제한지역 목록은 줄뿐 아니라 회차 띠·시도별 건수를 읽는 scope에도 같이 실린다", async () => {
     const clock = fixedClock(Temporal.Instant.from("2026-12-14T01:30:00Z"));
-    const reader = new FakeReader(lineage, page([]));
+    const reader = new FakeReader(build, page([]));
     await Effect.runPromise(new ReadIntakeToday(reader, clock, { pageSize: 20, perRun: 3 }).execute({ ...input, eligibilityAreaIds: [15653n, 15000n] }));
     expect(reader.scopes[0]?.eligibilityAreaIds).toEqual([15653n, 15000n]);
     // 시도(공고지역)는 scope가 아니라 줄 쪽 query에만 걸린다 — 두 체계가 한 필드에 섞이지 않는다.
@@ -99,9 +104,9 @@ describe("오늘 수집 use case", () => {
 
   test("더 있으면 이 쪽 마지막 줄의 공고 id가 다음 쪽 키이고, 없으면 null이다", async () => {
     const clock = fixedClock(Temporal.Instant.from("2026-12-14T01:30:00Z"));
-    const more = new ReadIntakeToday(new FakeReader(lineage, page([row(9n), row(8n)], true)), clock, { pageSize: 2, perRun: 3 });
+    const more = new ReadIntakeToday(new FakeReader(build, page([row(9n), row(8n)], true)), clock, { pageSize: 2, perRun: 3 });
     expect((await Effect.runPromise(more.execute(input))).nextCursor).toBe(8n);
-    const last = new ReadIntakeToday(new FakeReader(lineage, page([row(9n)])), clock, { pageSize: 2, perRun: 3 });
+    const last = new ReadIntakeToday(new FakeReader(build, page([row(9n)])), clock, { pageSize: 2, perRun: 3 });
     expect((await Effect.runPromise(last.execute(input))).nextCursor).toBeNull();
   });
 
@@ -117,7 +122,7 @@ describe("오늘 수집 use case", () => {
 
   test("최근 목록을 물으면 회차로 자르지 않은 60줄 쪽을 거름과 함께 한 번 더 읽고 앞날 마지막 새 공고 날을 KST로 싣는다", async () => {
     const clock = fixedClock(Temporal.Instant.from("2026-12-14T01:30:00Z"));
-    const reader = new FakeReader(lineage, page([row(9n)], false, 41));
+    const reader = new FakeReader(build, page([row(9n)], false, 41));
     const filter = { items: ["육류" as const], itemUnknown: "include" as const, searchText: "가나" };
     const today = await Effect.runPromise(new ReadIntakeToday(reader, clock, { pageSize: 20, perRun: 3 }).execute({
       ...input, sidoId: 15n, include: { recent: true, winners: true, itemCounts: true }, filter,
@@ -136,7 +141,7 @@ describe("오늘 수집 use case", () => {
 
   test("결과 갈래는 최근 목록에 품목 거름을 걸지 않고 낙찰 업체 순위를 싣는다", async () => {
     const clock = fixedClock(Temporal.Instant.from("2026-12-14T01:30:00Z"));
-    const reader = new FakeReader(lineage, page([]));
+    const reader = new FakeReader(build, page([]));
     const today = await Effect.runPromise(new ReadIntakeToday(reader, clock, { pageSize: 20, perRun: 3 }).execute({
       ...input, kind: "results", include: { recent: true, winners: true, itemCounts: true },
     }));
@@ -160,7 +165,7 @@ describe("오늘 수집 use case", () => {
 
   test("원장을 못 읽으면 원인을 감싼 의존성 실패 하나로 낸다", async () => {
     const clock = fixedClock(Temporal.Instant.from("2026-12-14T01:30:00Z"));
-    const reader = new FakeReader(lineage, page([]), true);
+    const reader = new FakeReader(build, page([]), true);
     const failure = await Effect.runPromise(Effect.flip(new ReadIntakeToday(reader, clock, { pageSize: 20, perRun: 3 }).execute(input)));
     expect(failure).toBeInstanceOf(IntakeTodayUnavailable);
   });
@@ -172,23 +177,23 @@ describe("전국 개찰 예정 수 use case", () => {
   const sido = { sido: { codeValueId: 15n, code: "26", scheme: "eat:auction-location-sido", label: "부산" }, shapeKeys: ["26"], count: 30 };
 
   test("회차 요약 활성 build에서 오늘 0시부터 15일 창을 묻고 첫 개찰일이 오늘이 아니면 그 날을 오늘이 아님으로 낸다", async () => {
-    const reader = new FakeReader(lineage, page([]), false, {
+    const reader = new FakeReader({ lineage, rounds }, page([]), false, {
       dayStart: Temporal.Instant.from("2026-12-13T15:00:00Z"), total: 31, sidos: [sido], unknownRegionCount: 1,
     });
     const openings = await Effect.runPromise(new ReadIntakeOpenings(reader, saturday).execute());
 
     expect(reader.openingsInput).toMatchObject({
-      buildId: 42n, from: Temporal.Instant.from("2026-12-11T15:00:00Z"), until: Temporal.Instant.from("2026-12-26T15:00:00Z"),
+      rounds, from: Temporal.Instant.from("2026-12-11T15:00:00Z"), until: Temporal.Instant.from("2026-12-26T15:00:00Z"),
     });
     // 토요일에 열면 다음 개찰일은 월요일(12-14)이다.
     expect(openings.opening).toEqual({ day: kstDate("2026-12-14"), today: false, total: 31, sidos: [sido], unknownRegionCount: 1 });
   });
 
   test("오늘 개찰이 있으면 오늘이고, 창 안에 없거나 활성 build가 없으면 없음이다", async () => {
-    const todayReader = new FakeReader(lineage, page([]), false, { dayStart: Temporal.Instant.from("2026-12-11T15:00:00Z"), total: 5, sidos: [], unknownRegionCount: 5 });
+    const todayReader = new FakeReader(build, page([]), false, { dayStart: Temporal.Instant.from("2026-12-11T15:00:00Z"), total: 5, sidos: [], unknownRegionCount: 5 });
     expect((await Effect.runPromise(new ReadIntakeOpenings(todayReader, saturday).execute())).opening).toMatchObject({ day: "2026-12-12", today: true });
 
-    expect((await Effect.runPromise(new ReadIntakeOpenings(new FakeReader(lineage, page([])), saturday).execute())).opening).toBeNull();
+    expect((await Effect.runPromise(new ReadIntakeOpenings(new FakeReader(build, page([])), saturday).execute())).opening).toBeNull();
     const noBuild = new FakeReader(null, page([]));
     expect(await Effect.runPromise(new ReadIntakeOpenings(noBuild, saturday).execute())).toMatchObject({ lineage: null, opening: null });
     expect(noBuild.openingsInput).toBeNull();

@@ -195,7 +195,7 @@ describe("장부 include=replay와 같은 값", () => {
     const { run } = harness();
     const replay: ReplayValueReader = { read: async () => ({ build: BUILD, byParty: new Map([[7701n, firm]]) }) };
     const ledgerReader: AuctionLedgerReader = {
-      activeRoundSummaryBuildId: async () => 601n,
+      roundSummaryBasis: async () => ({ buildId: 601n, collected: null }),
       findBySupplier: async () => opened.map(ledgerFact),
       findByOrganization: async () => [],
       organizationExists: async () => true,

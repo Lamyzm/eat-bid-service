@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체 장부 조회를 닫힌 달 몫과 이번 달 몫으로 나눠, 닫힌 달 몫만 (업체, 창, 활성 회차 요약 build) 키로 프로세스 안에서
+ * @module 책임: 업체 장부 조회를 닫힌 달 몫과 이번 달 몫으로 나눠, 닫힌 달 몫만 (업체, 창, 회차 요약 기준) 키로 프로세스 안에서
  * 재사용하는 port 장식자이며, 그 나누는 경계와 재사용 수명을 소유한다(ADR 0113 결정 3).
  *
  * 장부 창은 늘 "지금"에서 끝나므로 창을 통째로 키로 쓰면 같은 질문이 두 번 오지 않는다. 회차 줄은 개찰 시각 하나로 어느 몫에 드는지가
@@ -7,6 +7,7 @@
  * 나온다. 무거운 것은 지난 달들의 명단 집계이고, 이번 달 몫은 한 달이라 늘 새로 읽는다.
  */
 import { Temporal, minutes, type Clock, type ElapsedMilliseconds } from "@eatbid/domain";
+import { roundSummaryBasisKey, type RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import type {
   AccountPassPeriod,
@@ -19,7 +20,7 @@ import { kstMonthOf, kstMonthStart } from "../../domain/kst-month";
 import { BoundedLifetimeCache } from "./bounded-lifetime-cache";
 
 /**
- * 키에 활성 build가 들어가므로 회차 요약이 바뀌면 저절로 새로 읽는다. 수명은 그 밖의 정정 — 같은 revision에 늦게 붙는 낙찰 결정·단독입찰
+ * 키에 활성 build와 그 뒤 마지막 발행이 들어가므로 회차 요약이 바뀌면 저절로 새로 읽는다. 수명은 그 밖의 정정 — 같은 revision에 늦게 붙는 낙찰 결정·단독입찰
  * 코드처럼 core에서 바로 붙이는 칸 — 이 보이기까지의 상한이다. 명단 재사용과 같은 수집 주기 15분이다.
  */
 const ENTRY_LIFETIME: ElapsedMilliseconds = minutes(15);
@@ -43,8 +44,8 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
     this.#closedMonths = new BoundedLifetimeCache(clock, lifetime, maxEntries);
   }
 
-  activeRoundSummaryBuildId(snapshot: TransactionHandle): Promise<bigint | null> {
-    return this.source.activeRoundSummaryBuildId(snapshot);
+  roundSummaryBasis(snapshot: TransactionHandle): Promise<RoundSummaryBasis | null> {
+    return this.source.roundSummaryBasis(snapshot);
   }
 
   findCodeReferences(snapshot: TransactionHandle, codeValueIds: readonly bigint[]): Promise<ReadonlyMap<bigint, CodeReferenceRecord>> {
@@ -62,16 +63,16 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
     const boundary = kstMonthStart(kstMonthOf(this.clock.now()));
     // 창이 이번 달 안에서 시작하면 닫힌 달 몫이 없다.
     if (Temporal.Instant.compare(input.openedFrom, boundary) >= 0) return this.source.findBySupplier(snapshot, input);
-    const buildId = await this.source.activeRoundSummaryBuildId(snapshot);
+    const basis = await this.source.roundSummaryBasis(snapshot);
     // build가 없으면 장부가 비어 있다. 비어 있음을 넣어 두면 첫 build가 생긴 뒤에도 수명 동안 비어 보인다.
-    if (buildId === null) return this.source.findBySupplier(snapshot, input);
+    if (basis === null) return this.source.findBySupplier(snapshot, input);
 
     const closedBefore = Temporal.Instant.compare(input.openedBefore, boundary) <= 0 ? input.openedBefore : boundary;
     const key = [
       input.supplierPartyId.toString(10),
       input.openedFrom.toString(),
       closedBefore.toString(),
-      buildId.toString(10),
+      roundSummaryBasisKey(basis),
       // 낙찰 업체를 읽은 줄과 안 읽은 줄은 모양이 다르다. 한 키로 나눠 쓰면 먼저 넣은 쪽의 모양이 다른 호출자에게 간다.
       input.withWinner === true ? "winner" : "plain",
     ].join("|");

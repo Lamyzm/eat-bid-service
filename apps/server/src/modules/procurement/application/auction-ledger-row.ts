@@ -30,7 +30,7 @@ import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-r
  * 장부 규칙의 판이다. 낙찰 정의·값 환산·이용권 판정 가운데 하나라도 바꾸면 올린다 — 같은 판이면 같은 사실에서 같은 줄이 나와야
  * 지표를 되짚을 수 있다(AGENTS 7).
  */
-export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-4";
+export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-5";
 
 export interface LedgerValue {
   readonly rate: BaseRelativeBidRate;

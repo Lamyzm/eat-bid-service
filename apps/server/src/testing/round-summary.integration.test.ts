@@ -1,0 +1,294 @@
+// docker PostgreSQL이 필요한 통합 시험이다. 회차 요약을 build와 core 두 곳에서 읽어도(ADR 0139) 한 공고는 한 번만 나오고, core에서 읽은 줄이 다음 build가
+// 만들 줄과 모든 열에서 같으며, 화면 칸마다 다른 SQL이 같은 시각에 같은 수를 내는지는 여기서만 확인할 수 있다. build는 dataplane 빌더의 SQL
+// 사본으로 채운다.
+import { describe, expect, test } from "bun:test";
+import { fixedClock, Temporal } from "@eatbid/domain";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { Effect } from "effect";
+
+import {
+  buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_PARTY, REGIONS, seedCollectedIdentities,
+  type Collection, type RoundObservation,
+} from "../../fixtures/collected-rounds.fixture";
+import { disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
+import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
+import { DrizzleReadinessReader } from "../modules/account/infrastructure/drizzle/drizzle-readiness-reader";
+import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
+import { DrizzleResultSeenCursorStore } from "../modules/account/infrastructure/drizzle/drizzle-result-seen-cursor-store";
+import { ReadIntakeToday } from "../modules/operations/application/intake-today";
+import { DrizzleIntakeStatusReader } from "../modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
+import { DrizzleIntakeTodayReader, type IntakeTodayDatabase } from "../modules/operations/infrastructure/drizzle/drizzle-intake-today-reader";
+import { ReadNationalFeed } from "../modules/operations/national-board/application/read-national-feed";
+import { ReadNationalRegionCounts } from "../modules/operations/national-board/application/read-region-counts";
+import { DrizzleNationalBoardReader } from "../modules/operations/national-board/infrastructure/drizzle/drizzle-national-board-reader";
+import { GetMyHome } from "../modules/procurement/application/get-my-home";
+import { GetMyResultPeriods } from "../modules/procurement/application/get-my-result-periods";
+import { GetMyWinnerRanking } from "../modules/procurement/application/get-my-winner-ranking";
+import { MyResultTallyReader } from "../modules/procurement/application/my-result-tallies";
+import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
+import { DrizzleMyAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
+import { DrizzleMyHomeReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
+import { DrizzleReplayValueReader } from "../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
+import { DrizzleResultPeriodReader } from "../modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
+import { DrizzleSupplierPartyLabelReader } from "../modules/procurement/infrastructure/drizzle/drizzle-supplier-party-label-reader";
+import { DrizzleValueCheckScoreReader } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
+import { GetOpeningDay } from "../modules/procurement/opening-day/application/get-opening-day";
+import { ListOpeningDays } from "../modules/procurement/opening-day/application/list-opening-days";
+import { DrizzleOpeningDayListReader } from "../modules/procurement/opening-day/infrastructure/drizzle/drizzle-opening-day-list-reader";
+import { DrizzleOpeningDayReader } from "../modules/procurement/opening-day/infrastructure/drizzle/drizzle-opening-day-reader";
+import { roundSummaryRelation } from "../platform/database/round-summary/round-summary-relation";
+import { readRoundSummarySource } from "../platform/database/round-summary/round-summary-source";
+import { createUnitOfWork } from "../platform/database/unit-of-work";
+
+const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
+  task: "1344-round-summary",
+  migrationApplyCount: 1,
+  seed: async () => undefined,
+});
+
+type Row = Readonly<Record<string, unknown>> & { readonly auction_attempt_id: string; readonly list_count: number | string | null; readonly result_visible_at: string | null };
+
+const BOTH = [MY_PARTY, OTHER_PARTY];
+/** 2026-12-14(월) 11시(KST) 개찰이다. */
+const OPENED = "2026-12-14T02:00:00Z";
+/** 다음 날 11시(KST) 개찰이다. */
+const TOMORROW = "2026-12-15T02:00:00Z";
+const before = (attempt: number, more: Partial<RoundObservation> = {}): RoundObservation =>
+  ({ attempt, revision: attempt + 1000, status: "진행중", openedAt: OPENED, planned: null, roster: null, ...more });
+const awarded = (attempt: number, step: number, party = MY_PARTY, more: Partial<RoundObservation> = {}): RoundObservation =>
+  ({ attempt, revision: attempt + step * 1000, status: "낙찰", openedAt: OPENED, roster: BOTH, award: { party, rate: "90.123" }, ...more });
+
+/**
+ * 첫 build는 12:40(KST), 둘째 build는 20:40에 core를 읽었다. 그 뒤 결과가 21:30에, 새벽 대조가 다음 날 06:30에 들어왔고 다음 build는 07:40이다.
+ * - 101 낮에 결과가 나와 둘째 build에 있다. 뒤에 다시 수집하지 않았다.
+ * - 102 저녁에 낙찰. 103 저녁에 유찰(빈 명단). 111 저녁에 취소.
+ * - 104 낮에 결과가 나왔고 새벽 대조가 낙찰 업체와 낙찰률을 고쳤다.
+ * - 105 저녁에 처음 본 공고(내일 개찰). 106 명단을 든 채 처음 본 공고.
+ * - 107 재처리가 명단을 실었다. 다음 build까지 보이지 않는다.
+ * - 108 저녁에 유찰, 109는 그 재공고(내일 개찰).
+ * - 110 개찰이 공고보다 45일 넘게 뒤인 회차. 112 기초금액을 잃은 정정. 115 예정가격이 단가인 회차. 116 낙찰 결정이 없는 명단.
+ * - 113 저녁에 결과가 나왔고, 새벽 대조가 더 이른 관측을 늦게 실었다. 최신은 관측 번호로 고르므로 결과가 남는다.
+ * - 114 둘째 build가 읽기 5분 전에 끝난 발행이 실었다. 이미 build에 있다.
+ */
+const COLLECTIONS: Readonly<Record<"noon" | "afternoon" | "margin" | "evening" | "replay" | "dawn", Collection>> = {
+  noon: {
+    mode: "poll-open", endedAt: "2026-12-14T01:00:00Z", progressedAt: "2026-12-14T01:01:00Z",
+    rounds: [
+      ...[101, 102, 103, 104, 107, 108, 111, 113, 114, 115, 116].map((attempt) => before(attempt)),
+      before(110, { openedAt: "2026-12-14T02:00:00Z", announcedAt: "2026-10-01T00:00:00Z" }),
+      before(112, { sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
+    ],
+  },
+  afternoon: {
+    mode: "poll-results", endedAt: "2026-12-14T05:00:00Z", progressedAt: "2026-12-14T05:01:02.345678Z",
+    rounds: [awarded(101, 2), awarded(104, 2)],
+  },
+  margin: {
+    mode: "poll-results", endedAt: "2026-12-14T11:34:00Z", progressedAt: "2026-12-14T11:35:00Z",
+    rounds: [awarded(114, 2, OTHER_PARTY)],
+  },
+  evening: {
+    mode: "poll-results", endedAt: "2026-12-14T12:30:00Z", progressedAt: "2026-12-14T12:31:02.345678Z",
+    rounds: [
+      awarded(102, 2),
+      { ...before(103), revision: 2103, status: "유찰", roster: [] },
+      before(105, { openedAt: TOMORROW, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
+      awarded(106, 1, OTHER_PARTY, { openedAt: "2026-12-11T02:00:00Z" }),
+      { ...before(108), revision: 2108, status: "유찰", roster: [] },
+      awarded(110, 2, MY_PARTY, { announcedAt: "2026-10-01T00:00:00Z" }),
+      { ...before(111), revision: 2111, status: "공고취소" },
+      { ...before(112), revision: 2112, base: null },
+      awarded(113, 2, OTHER_PARTY, { observation: 5113, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
+      awarded(115, 2, OTHER_PARTY, { planned: "1250.00" }),
+      { ...before(116), revision: 2116, status: "입찰마감", roster: BOTH, planned: "9950000.00" },
+    ],
+  },
+  replay: { mode: "replay", endedAt: "2026-12-14T13:00:00Z", progressedAt: "2026-12-14T13:05:00Z", rounds: [awarded(107, 2)] },
+  dawn: {
+    mode: "daily-reconcile", endedAt: "2026-12-14T21:30:00Z", progressedAt: "2026-12-14T21:31:00Z",
+    rounds: [
+      awarded(104, 3, OTHER_PARTY, { award: { party: OTHER_PARTY, rate: "90.321" } }),
+      { ...before(113), revision: 3113, observation: 4113 },
+      before(109, { openedAt: TOMORROW, parent: 108 }),
+    ],
+  },
+};
+const EVENING_AT = "2026-12-14T12:31:02.345Z";
+
+/** 배포 권한 파일이 준 권한만으로 합친 관계를 읽는다. 두 꼴(전체와 공고 하나씩)이 같은 줄을 내는지도 함께 본다. */
+async function mergedRows(api: TestSql): Promise<ReadonlyMap<string, Row>> {
+  const database = drizzle({ client: api });
+  const relation = roundSummaryRelation(await readRoundSummarySource(database));
+  const all = await database.execute<Row>(sql`select summary.* from ${relation.rows} summary order by summary.auction_attempt_id`);
+  const one = await database.execute<Row>(sql`
+    select summary.* from core.auction_attempt attempt cross join ${relation.at(sql`attempt.auction_attempt_id`)} summary order by summary.auction_attempt_id`);
+  expect([...one]).toEqual([...all]);
+  const byAttempt = new Map([...all].map((row) => [row.auction_attempt_id, row]));
+  expect(byAttempt.size).toBe(all.length);
+  return byAttempt;
+}
+
+const visibleAt = (row: Row | undefined): string | null | undefined =>
+  row === undefined || row.result_visible_at === null ? row?.result_visible_at : Temporal.Instant.from(row.result_visible_at.replace(" ", "T").replace(/\+00$/, "Z")).toString();
+
+const without = (rows: ReadonlyMap<string, Row>, ...attempts: readonly string[]) => [...rows.values()].filter((row) => !attempts.includes(row.auction_attempt_id));
+
+async function seedThrough(owner: TestSql, regionScheme?: string): Promise<void> {
+  await seedCollectedIdentities(owner);
+  await collect(owner, COLLECTIONS.noon);
+  await buildRoundSummary(owner, { readAt: "2026-12-14T03:40:00Z", activatedAt: "2026-12-14T03:54:00Z", ...(regionScheme === undefined ? {} : { regionScheme }) });
+  await collect(owner, COLLECTIONS.afternoon);
+  await collect(owner, COLLECTIONS.margin);
+  await buildRoundSummary(owner, { readAt: "2026-12-14T11:40:00Z", activatedAt: "2026-12-14T11:54:00Z", ...(regionScheme === undefined ? {} : { regionScheme }) });
+}
+
+describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
+  test("build 뒤에 수집한 공고를 core에서 한 번만 읽고, 그 줄은 다음 build가 만들 줄과 모든 열에서 같다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedThrough(owner);
+      const built = await mergedRows(api);
+      expect([visibleAt(built.get("101")), visibleAt(built.get("114"))]).toEqual(["2026-12-14T05:01:02.345Z", "2026-12-14T11:35:00Z"]);
+      expect([built.get("102")?.list_count, built.has("105")]).toEqual([null, false]);
+
+      await collect(owner, COLLECTIONS.evening);
+      await collect(owner, COLLECTIONS.replay);
+      const evening = await mergedRows(api);
+      const source = await readRoundSummarySource(drizzle({ client: api }));
+      // 여유 시간 안의 발행(114)과 저녁 발행 둘이다. 재처리는 세지 않는다.
+      expect(source?.collected).toMatchObject({ publicationCount: 2 });
+      expect(source?.collected?.publishedThrough.toString()).toBe(EVENING_AT);
+      // 낙찰, 예정가격이 단가인 회차, 낙찰 결정이 없는 명단이 모두 발행이 끝난 시각에 들어왔다.
+      expect(["102", "113", "115", "116"].map((attempt) => visibleAt(evening.get(attempt)))).toEqual([EVENING_AT, EVENING_AT, EVENING_AT, EVENING_AT]);
+      expect([evening.get("102")?.winner_supplier_party_id, evening.get("102")?.awarded_bid_rate]).toEqual([MY_PARTY.toString(), "89.6724"]);
+      expect([evening.get("115")?.awarded_bid_rate, evening.get("115")?.day_floor_bid_rate]).toEqual([null, null]);
+      // 유찰과 취소는 명단이 없고 결과가 들어온 시각도 없다. 명단을 든 채 처음 본 회차는 언제 나온 결과인지 모른다.
+      expect(["103", "108", "111", "106"].map((attempt) => visibleAt(evening.get(attempt)))).toEqual([null, null, null, null]);
+      expect([evening.get("103")?.list_count, evening.get("106")?.list_count]).toEqual([null, "2"].map((value) => value === null ? null : Number(value)));
+      expect(evening.get("110")?.quarantine_reason).toBe("opening-gap-over-45-days");
+      // 기초금액을 잃은 정정은 빌더처럼 줄을 내지 않는다. 재처리가 실은 명단은 아직 build의 줄 그대로다.
+      expect([evening.has("112"), evening.get("107")?.list_count]).toEqual([false, null]);
+
+      await collect(owner, COLLECTIONS.dawn);
+      const dawn = await mergedRows(api);
+      // 정정은 새 낙찰 업체와 낙찰률을 내고, 결과가 처음 보인 시각은 그대로다.
+      expect([dawn.get("104")?.winner_supplier_party_id, dawn.get("104")?.awarded_bid_rate, visibleAt(dawn.get("104"))])
+        .toEqual([OTHER_PARTY.toString(), "89.8694", "2026-12-14T05:01:02.345Z"]);
+      expect([visibleAt(dawn.get("113")), dawn.get("113")?.auction_revision_id]).toEqual([EVENING_AT, "2113"]);
+      expect([dawn.has("109"), dawn.get("108")?.list_count]).toEqual([true, null]);
+
+      await buildRoundSummary(owner, { readAt: "2026-12-14T22:40:00Z", activatedAt: "2026-12-14T22:54:00Z" });
+      const rebuilt = await mergedRows(api);
+      expect((await readRoundSummarySource(drizzle({ client: api })))?.collected).toBeNull();
+      expect(without(rebuilt, "107")).toEqual(without(dawn, "107"));
+      // 재처리가 실은 명단은 이 build가 처음 보여 준다.
+      expect(visibleAt(rebuilt.get("107"))).toBe("2026-12-14T22:54:00Z");
+    });
+  }, 240_000);
+
+  test("지역 체계를 번역한 build에서도 core에서 읽은 줄의 지역이 다음 build와 같고, 하나로 정해지지 않는 지역은 비운다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedThrough(owner, GOVERNMENT_REGION_SCHEME);
+      await collect(owner, COLLECTIONS.evening);
+      await collect(owner, COLLECTIONS.dawn);
+      const merged = await mergedRows(api);
+      const regionOf = (attempt: string) => [merged.get(attempt)?.region_sido_code_value_id, merged.get(attempt)?.region_sigungu_code_value_id];
+      expect([regionOf("102"), regionOf("113")]).toEqual([["91", "92"], [null, null]]);
+      await buildRoundSummary(owner, { readAt: "2026-12-14T22:40:00Z", activatedAt: "2026-12-14T22:54:00Z", regionScheme: GOVERNMENT_REGION_SCHEME });
+      expect([...(await mergedRows(api)).values()]).toEqual([...merged.values()]);
+    });
+  }, 240_000);
+
+  test("반영이 끝나지 않은 발행은 보지 않고, 반영 도중에 읽은 build가 그 명단을 가졌으면 결과가 보인 시각을 바꾸지 않는다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedThrough(owner);
+      const publication = await collect(owner, {
+        mode: "poll-results", endedAt: "2026-12-14T22:38:00Z", progressedAt: "2026-12-14T22:39:00Z", state: "projecting", rounds: [awarded(102, 2), awarded(103, 2)],
+      });
+      expect((await mergedRows(api)).get("102")?.list_count).toBeNull();
+
+      await buildRoundSummary(owner, { readAt: "2026-12-14T22:40:00Z", activatedAt: "2026-12-14T22:54:00Z" });
+      expect(visibleAt((await mergedRows(api)).get("102"))).toBe("2026-12-14T22:39:00Z");
+      await finishPublication(owner, publication, "2026-12-14T22:45:00Z");
+      const finished = await mergedRows(api);
+      expect((await readRoundSummarySource(drizzle({ client: api })))?.collected?.publicationCount).toBe(1);
+      expect([visibleAt(finished.get("102")), visibleAt(finished.get("103"))]).toEqual(["2026-12-14T22:39:00Z", "2026-12-14T22:39:00Z"]);
+    });
+  }, 240_000);
+
+  test("저녁에 나온 결과를 다음 build 전에도 전국 건수, 새 소식, 오늘 결과, 개찰 하루, 홈, 결과 기간, 낙찰 순위가 같은 수로 낸다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await seedThrough(owner);
+      const database = drizzle({ client: api });
+      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
+      const { workspace, principalId } = await account.initializeAccount({ subject: "rounds-1344", workspaceName: "회차 요약 시험" });
+      const mine = await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: COLLECTED_BUSINESS_NUMBER });
+      if (mine.kind !== "registered") throw new Error("시험 사업장 등록이 실패했다");
+      const screen = screenOf(api, "2026-12-14T13:30:00Z", { workspaceId: workspace.workspaceId, principalId });
+
+      // 20:40 build만 읽을 때다. 오늘 결과는 101·104·114 셋이고 내 업체의 낙찰은 101·104다.
+      expect(await screen()).toEqual({
+        results: { counts: 3, feed: 3, today: 3 }, opened: { counts: 3, day: 3 }, opening: { counts: 11, dayList: 11 },
+        won: { home: 2, period: 2, ranking: 2 }, resultsThrough: "2026-12-14T11:34:00Z", nextOpening: null,
+      });
+
+      await collect(owner, COLLECTIONS.evening);
+      // 오늘 결과에 102·113·115·116이 더해진다. 격리된 110과 언제 나왔는지 모르는 106은 들어온 결과로 세지 않는다. 취소된 111은 개찰에서 빠진다.
+      expect(await screen()).toEqual({
+        results: { counts: 7, feed: 7, today: 7 }, opened: { counts: 9, day: 9 }, opening: { counts: 9, dayList: 9 },
+        won: { home: 3, period: 3, ranking: 3 }, resultsThrough: "2026-12-14T12:30:00Z", nextOpening: null,
+      });
+    });
+  }, 240_000);
+
+  test("시험이 띄운 컨테이너를 남기지 않는다", async () => {
+    await expectOwnedContainersCleanedUp();
+  });
+});
+
+/** 같은 시각의 화면 숫자를 칸마다 자기 조회로 읽는다. */
+function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigint; readonly principalId: bigint }) {
+  const database = drizzle({ client: api });
+  const accountDatabase = database as unknown as AccountDatabase;
+  const intakeDatabase = database as unknown as IntakeTodayDatabase;
+  const clock = fixedClock(Temporal.Instant.from(now));
+  const snapshot = createUnitOfWork({
+    transaction: (work) => database.transaction((transaction) => work(transaction), { isolationLevel: "repeatable read", accessMode: "read only" }),
+  });
+  const businesses = new DrizzleRegisteredBusinessReader();
+  const ledger = new DrizzleAuctionLedgerReader();
+  const ledgerRows = new DrizzleMyAuctionLedgerReader(database);
+  const replay = new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database));
+  const tallies = new MyResultTallyReader(businesses, ledger, ledgerRows, new DrizzleResultPeriodReader(), replay);
+  const board = new DrizzleNationalBoardReader(intakeDatabase);
+  const everything = { kind: "results", sidoId: null, sigunguIds: null } as const;
+  return async () => {
+    const regions = await Effect.runPromise(new ReadNationalRegionCounts(board, clock).execute());
+    const feed = await Effect.runPromise(new ReadNationalFeed(board, clock, { instants: 30, rowsPerGroup: 30, groupRows: 30 })
+      .execute({ filter: everything, pick: { kind: "page", before: null } }));
+    const today = await Effect.runPromise(new ReadIntakeToday(new DrizzleIntakeTodayReader(intakeDatabase), clock, { pageSize: 30, perRun: 30 })
+      .execute({ kind: "results", sidoId: null, eligibilityAreaIds: null, runId: null, cursor: null }));
+    const day = await Effect.runPromise(new GetOpeningDay(snapshot, new DrizzleOpeningDayReader(), clock).execute({ day: "2026-12-14", sidoCodeValueId: null }));
+    const days = await Effect.runPromise(new ListOpeningDays(snapshot, new DrizzleOpeningDayListReader(), clock).execute());
+    const home = await Effect.runPromise(new GetMyHome(snapshot, tallies, businesses, ledger, new DrizzleMyHomeReader(), ledgerRows, replay,
+      new DrizzleResultSeenCursorStore(accountDatabase), new DrizzleReadinessReader(accountDatabase), clock).execute({ ...mine, businessIds: null }));
+    const periods = await Effect.runPromise(new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock)
+      .execute({ workspaceId: mine.workspaceId, businessIds: null, daysOfMonth: null }));
+    const ranking = await Effect.runPromise(new GetMyWinnerRanking(snapshot, tallies, businesses, ledgerRows, new DrizzleSupplierPartyLabelReader(), clock)
+      .execute({ workspaceId: mine.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, includeCumulative: false, winnerId: null }));
+    const status = await new DrizzleIntakeStatusReader(database as never).read(clock.now());
+    return {
+      results: { counts: regions.totals.results, feed: feed.total, today: today.overview.sampleCount },
+      opened: { counts: regions.totals.opened, day: day.auctions.length },
+      opening: { counts: regions.totals.openings, dayList: days.days.find((entry) => entry.day === "2026-12-14")?.total },
+      won: {
+        home: home.thisMonth?.figures.won, period: periods.months.find((row) => row.month === "2026-12")?.figures.won,
+        ranking: ranking.top.find((rank) => rank.supplierPartyId === MY_PARTY_ID)?.auctionCount,
+      },
+      resultsThrough: status.visible.resultsThrough?.toString() ?? null,
+      nextOpening: regions.nextOpening,
+    };
+  };
+}
+
+const MY_PARTY_ID = BigInt(MY_PARTY);

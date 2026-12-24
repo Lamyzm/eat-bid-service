@@ -1,13 +1,13 @@
 /**
- * @module 책임: 업체들이 하루에 낸 명단 줄 port를 업체·개찰 시각 색인에서 출발해 활성 회차 요약의 개정본과 낙찰 줄에 붙는 SQL 하나로 구현한다.
+ * @module 책임: 업체들이 하루에 낸 명단 줄 port를 업체·개찰 시각 색인에서 출발해 회차 요약의 개정본과 낙찰 줄에 붙는 SQL 하나로 구현한다.
  */
 import { sql, type SQL } from "drizzle-orm";
 
 import type { AuctionLedgerWindow } from "../../../application/auction-ledger-reader";
+import { roundSummaryOf, type RoundSummaryRelation } from "../../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import { rowsOf, usableRate, windowPredicate } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import { bigintValue, moneyValue } from "../../../infrastructure/drizzle/postgres-row-values";
 import type { OwnSubmissionReader, OwnSubmissionRecord } from "../../application/own-submission-reader";
 
@@ -25,16 +25,13 @@ type SubmissionRow = Readonly<{
  * 값이 서로 다른 투찰을 가리킨다. 낙찰 금액도 명단 줄의 `effective_amount`에서 읽는다 — 낙찰 결정 표의 금액과 넣은 금액의 열이 다르면 원 차이가 0인
  * 낙찰이 0으로 보이지 않을 수 있다.
  */
-export function ownSubmissionsQuery(input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] }): SQL {
+export function ownSubmissionsQuery(rounds: RoundSummaryRelation, input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] }): SQL {
   return sql`
     select distinct on (bid.supplier_party_id, bid.auction_attempt_id)
            bid.auction_attempt_id, bid.supplier_party_id, bid.effective_amount::text as effective_amount, bid.rank, bid.currency,
            winner.effective_amount::text as awarded_amount
       from core.bid_submission bid
-      join mart.org_round_summary summary
-        on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-       and summary.auction_attempt_id = bid.auction_attempt_id
-       and summary.auction_revision_id = bid.auction_revision_id
+      cross join ${rounds.at(sql`bid.auction_attempt_id`, sql`picked.auction_revision_id = bid.auction_revision_id`)} summary
       left join core.award_decision award on award.auction_revision_id = bid.auction_revision_id
       left join core.bid_submission winner
         on winner.auction_revision_id = award.auction_revision_id
@@ -50,8 +47,9 @@ export class DrizzleOwnSubmissionReader implements OwnSubmissionReader {
     snapshot: TransactionHandle,
     input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] },
   ): Promise<readonly OwnSubmissionRecord[]> {
-    if (input.supplierPartyIds.length === 0) return [];
-    return (await rowsOf<SubmissionRow>(snapshot, ownSubmissionsQuery(input))).map((row) => ({
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null || input.supplierPartyIds.length === 0) return [];
+    return (await rowsOf<SubmissionRow>(snapshot, ownSubmissionsQuery(rounds, input))).map((row) => ({
       auctionAttemptId: bigintValue(row.auction_attempt_id),
       supplierPartyId: bigintValue(row.supplier_party_id),
       amount: moneyValue(row.effective_amount, row.currency, false),

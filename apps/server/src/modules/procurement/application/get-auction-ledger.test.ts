@@ -85,7 +85,7 @@ function harness(options: {
   };
   const facts = options.facts ?? [];
   const reader: AuctionLedgerReader = {
-    activeRoundSummaryBuildId: async () => 601n,
+    roundSummaryBasis: async () => ({ buildId: 601n, collected: null }),
     findBySupplier: async (_snapshot, input) => {
       calls.bySupplier.push({
         supplierPartyId: input.supplierPartyId,

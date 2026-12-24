@@ -21,8 +21,10 @@ export * from "./values/coordinate";
 export * from "./values/eligibility-area";
 export * from "./values/region-code";
 export {
+  collectedAfterBuildSchema,
   martBuildLineageSchema,
   martCoverageSchema,
+  type CollectedAfterBuildWire,
   type MartBuildLineageWire,
   type MartCoverage,
 } from "./values/mart-lineage";

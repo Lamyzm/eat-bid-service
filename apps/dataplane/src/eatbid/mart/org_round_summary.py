@@ -21,6 +21,7 @@ from eatbid.mart.plausibility import (
     OPENING_GAP_QUARANTINE_REASON,
 )
 from eatbid.mart.region_axis import REGION_TRANSLATION_CTE
+from eatbid.mart.result_arrival import RESULT_ARRIVAL_CTE
 
 # 한 attempt의 "최신 revision"은 `auction_revision_id` 최대값이다. 관측 시각으로 고르지 않는 이유는
 # 같은 raw의 replay가 시각을 되돌릴 수 있기 때문이고, revision id는 identity라 append 순서로 단조롭다.
@@ -53,12 +54,15 @@ insert into mart.org_round_summary (
   quarantine_reason, result_visible_at
 )
 with {REGION_TRANSLATION_CTE.strip()},
--- 이 build가 채워지는 동안 아직 활성인 앞 build다. 없으면 한 줄의 null이라 아래 cross join이 행을 지우지 않는다.
+-- 이 build가 채워지는 동안 아직 활성인 앞 build와 그 build가 core를 읽은 시각이다. 없으면 한 줄의 null이라 아래 cross join이 행을
+-- 지우지 않는다. 활성 build는 하나라 두 max가 같은 줄에서 나온다.
 previous as (
-  select max(build_id) as build_id
+  select max(build_id) as build_id,
+         max(coalesce(fill_started_at, started_at)) as read_at
     from mart.build
    where mart_name = 'org_round_summary' and status = 'active'
 ),
+{RESULT_ARRIVAL_CTE.strip()},
 latest as (
   select distinct on (revision.auction_attempt_id)
          revision.auction_revision_id,
@@ -157,20 +161,22 @@ select
     then %(quarantine_reason)s
   end,
   -- 결과(명단)가 화면에 처음 보인 시각이다. 앞 활성 build에서 이미 명단이 있던 회차는 그 값을 잇고(null이면 null — 이 열이
-  -- 생기기 전부터 있던 결과를 지금으로 찍지 않는다), 앞 build에 명단 없이 있던 회차에 명단이 생긴 때만 이 build의 활성화
-  -- 시각을 받는다. 활성 전환이 `activated_at`에 `computed_at`을 적으므로 그 값을 쓴다. 앞 build에 없던 회차가 명단을 들고
-  -- 처음 나타나면 백필·재처리로 들어온 지난 회차라 모름(null)이다 — 지금으로 찍으면 지난 결과 수천 건이 오늘 들어온 것으로
-  -- 보인다. 앞 활성 build가 없는 첫 build도 모두 null이다(AGENTS 3).
+  -- 생기기 전부터 있던 결과를 지금으로 찍지 않는다), 앞 build에 명단 없이 있던 회차는 명단을 처음 실은 정기 수집의 발행 시각을
+  -- 받는다. 화면은 그 발행부터 결과를 보여 왔다(ADR 0139). 재처리나 백필이 실은 명단은 이 build가 처음 보여 주므로 활성화 시각을
+  -- 받는다. 활성 전환이 `activated_at`에 `computed_at`을 적으므로 그 값을 쓴다. 앞 build에 없던 회차가 명단을 들고 처음 나타나면
+  -- 백필·재처리로 들어온 지난 회차라 모름(null)이다 — 지금으로 찍으면 지난 결과 수천 건이 오늘 들어온 것으로 보인다. 앞 활성
+  -- build가 없는 첫 build도 모두 null이다(AGENTS 3).
   case
     when roster.list_count is null or prior.auction_attempt_id is null then null
     when prior.list_count is not null then prior.result_visible_at
-    else %(visible_at)s::timestamptz
+    else coalesce(arrival.published_at, %(visible_at)s::timestamptz)
   end
 from latest
 cross join previous
 left join mart.org_round_summary as prior
   on prior.build_id = previous.build_id
  and prior.auction_attempt_id = latest.auction_attempt_id
+left join arrival on arrival.auction_attempt_id = latest.auction_attempt_id
 join core.auction_organization as purchaser
   on purchaser.auction_revision_id = latest.auction_revision_id
  and purchaser.role = 'purchaser'

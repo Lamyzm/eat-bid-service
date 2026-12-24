@@ -12,6 +12,7 @@ const BASIS: NationalBasis = {
   day: kstDateOf(NOW),
   window: { from: TODAY_START, until: TOMORROW_START, asOf: NOW },
   builds: { notices: null, results: null },
+  roundSummary: null,
 };
 
 describe("전국 현황판 공개 응답", () => {
@@ -26,8 +27,18 @@ describe("전국 현황판 공개 응답", () => {
       sigungus: [{ sigungu: { codeValueId: "2001", code: "2001", scheme: "eat:auction-location-sigungu", label: "김해시" }, counts: counts(1, 2, 3, 2) }],
       unknownSigungu: counts(),
     });
-    expect(wire.meta).toMatchObject({ day: "2026-12-24", calculationVersion: "intake-national-1" });
+    expect(wire.meta).toMatchObject({ day: "2026-12-24", calculationVersion: "intake-national-2" });
     expect(wire.meta.lineage.notices.buildId).toBeNull();
+  });
+
+  test("build 뒤에 바로 읽은 수집의 범위는 물은 요청에만 싣고, 그런 수집이 없으면 null이다", () => {
+    const table = { ...regionCountTable([], []), ...BASIS, nextOpening: null };
+    const roundSummary = { buildId: 43n, collected: { publicationCount: 3, publishedThrough: Temporal.Instant.from("2026-12-24T05:12:03.4Z") } };
+
+    expect(toIntakeRegionsResponse({ ...table, roundSummary }).meta).not.toHaveProperty("collected");
+    expect(intakeRegionsV1ResponseSchema.parse(toIntakeRegionsResponse({ ...table, roundSummary }, { collected: true })).meta.collected)
+      .toEqual({ publicationCount: 3, publishedThrough: "2026-12-24T05:12:03.4Z" });
+    expect(toIntakeRegionsResponse(table, { collected: true }).meta.collected).toBeNull();
   });
 
   test("묶음의 시각은 마이크로초까지 그대로 실어, 화면이 그 시각으로 묶음을 다시 물을 수 있다", () => {

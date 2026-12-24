@@ -6,6 +6,7 @@
  */
 import type { Temporal } from "@eatbid/domain";
 
+import type { RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
 import type { MartBuildLineage } from "../../../procurement/application/mart-build-lineage";
 import type {
   IntakeNoticeFacts,
@@ -82,6 +83,8 @@ export interface FeedGroupPick {
 
 export interface NationalBoardSnapshot {
   readonly builds: NationalBuilds;
+  /** 결과와 개찰 줄이 어느 build와 그 뒤 어느 수집까지 담았는지다. 활성 build가 없으면 null이다. */
+  readonly roundSummary: RoundSummaryBasis | null;
   regionCodes(asOf: Temporal.Instant): Promise<readonly SidoCodeRecord[]>;
   regionCounts(window: IntakeTodayWindow): Promise<readonly RegionCountRecord[]>;
   /** `[from, until)`에서 취소되지 않은 개찰이 있는 첫 KST 날의 0시와 그날 공고 수다. 없으면 null이다. */

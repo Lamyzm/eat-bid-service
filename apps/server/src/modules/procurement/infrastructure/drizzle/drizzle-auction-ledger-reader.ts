@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 장부 port를 활성 회차 요약·명단 투찰률·단독입찰 처리 방법·낙찰 결정·계정 이용권 기간에 대한 집합 SQL로
+ * @module 책임: 공고 장부 port를 회차 요약·명단 투찰률·단독입찰 처리 방법·낙찰 결정·계정 이용권 기간에 대한 집합 SQL로
  * 구현한다.
  *
  * 사업장별과 기관별은 회차를 고르는 FROM 조각만 다르고, 회차 하나의 사실(하한 위 최저·명단 줄 수)과 업체 하나의 사실(최저 투찰)은
@@ -17,10 +17,12 @@ import type {
 } from "../../application/auction-ledger-reader";
 import type { CodeReferenceRecord } from "../../application/auction-reader";
 import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
+import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
+import type { RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
+import { roundSummarySourceOf } from "../../../../platform/database/round-summary/round-summary-source";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { codeLabel } from "./area-market-queries";
 import { bidRateValue, bigintValue, codeReferenceRecord, moneyValue, observedBidRateValue, observedLabel } from "./postgres-row-values";
@@ -159,7 +161,8 @@ function winnerLateral(withWinner: boolean): { readonly join: SQL; readonly colu
 }
 
 /**
- * 고른 회차(`summary` 별칭의 FROM 조각)를 업체 목록과 곱해 장부 사실 줄로 만든다. 회차 CTE는 `materialized`다 — 인라인되면 기관
+ * 고른 회차(`summary` 별칭의 FROM 조각)를 업체 목록과 곱해 장부 사실 줄로 만든다. 어느 회차 요약을 읽을지는 조각을 주는 쪽이 정한다 — 결과를
+ * 보이는 화면은 합친 관계(`roundSummaryOf`)를, 지난 회차 통계는 활성 build를 준다(ADR 0139). 회차 CTE는 `materialized`다 — 인라인되면 기관
  * 이름과 명단 집계가 곱한 뒤 줄마다 다시 돈다. 업체 투찰도 회차마다 명단을 한 번만 훑어 (revision, 업체)로 묶는다 — 업체마다
  * lateral로 세면 기관별 장부가 같은 명단을 사업장 수만큼 다시 읽는다.
  *
@@ -198,9 +201,8 @@ export function ledgerRoundsCte(
         -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique). 명단 화면과 같은 연결이다.
         left join core.award_decision award on award.auction_revision_id = summary.auction_revision_id
         ${winner.join}
-       where summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-         -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 결과가 없다.
-         and summary.quarantine_reason is null
+       -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 결과가 없다.
+       where summary.quarantine_reason is null
          and summary.opened_at is not null
          and ${windowPredicate(sql`summary.opened_at`, window)}
     )`;
@@ -246,10 +248,10 @@ function ledgerFactsSql(
 }
 
 /**
- * 업체의 투찰(업체·개찰 시각 색인)에서 출발해 활성 요약의 그 revision에 붙인다. 요약을 먼저 훑으면 전국 회차를 읽는다. 투찰이 그
+ * 업체의 투찰(업체·개찰 시각 색인)에서 출발해 회차 요약의 그 revision에 붙인다. 요약을 먼저 훑으면 전국 회차를 읽는다. 투찰이 그
  * 요약 revision 명단에 있어야 그 업체의 공고다 — 복기와 같은 정의라 같은 달을 두 화면이 다르게 세지 않는다.
  */
-export function auctionLedgerBySupplierQuery(input: AuctionLedgerWindow & {
+export function auctionLedgerBySupplierQuery(rounds: RoundSummaryRelation, input: AuctionLedgerWindow & {
   readonly supplierPartyId: bigint;
   readonly withWinner?: boolean;
 }): SQL {
@@ -259,22 +261,19 @@ export function auctionLedgerBySupplierQuery(input: AuctionLedgerWindow & {
        where own_bid.supplier_party_id = ${input.supplierPartyId}::bigint
          and ${windowPredicate(sql`own_bid.opened_at`, input)}
     ) mine
-    join mart.org_round_summary summary
-      on summary.auction_attempt_id = mine.auction_attempt_id
-     and summary.auction_revision_id = mine.auction_revision_id`;
+    cross join ${rounds.at(sql`mine.auction_attempt_id`, sql`picked.auction_revision_id = mine.auction_revision_id`)} summary`;
   return ledgerFactsSql(selected, input, [input.supplierPartyId], input.withWinner === true);
 }
 
-/** 기관의 회차는 (build, 기관) 색인으로 고른다. 업체가 넣지 않은 회차도 싣는다 — 학교 화면은 안 넣은 공고도 센다. */
-export function auctionLedgerByOrganizationQuery(input: AuctionLedgerWindow & {
+/** build에 든 기관의 회차는 (build, 기관) 색인으로 고른다. 업체가 넣지 않은 회차도 싣는다 — 학교 화면은 안 넣은 공고도 센다. */
+export function auctionLedgerByOrganizationQuery(rounds: RoundSummaryRelation, input: AuctionLedgerWindow & {
   readonly organizationId: bigint;
   readonly supplierPartyIds: readonly bigint[];
   readonly withWinner: boolean;
 }): SQL {
   const selected = sql`(
-      select * from mart.org_round_summary by_organization
-       where by_organization.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-         and by_organization.organization_id = ${input.organizationId}::bigint
+      select * from ${rounds.rows} by_organization
+       where by_organization.organization_id = ${input.organizationId}::bigint
     ) summary`;
   return ledgerFactsSql(selected, input, input.supplierPartyIds, input.withWinner);
 }
@@ -369,17 +368,18 @@ export async function readCodeReferences(snapshot: TransactionHandle, codeValueI
 }
 
 export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
-  async activeRoundSummaryBuildId(snapshot: TransactionHandle): Promise<bigint | null> {
-    const [row] = await rowsOf<{ build_id: string | bigint | null }>(snapshot, sql`select ${activeMartBuildId(ORG_ROUND_SUMMARY)} as build_id`);
-    return row?.build_id === null || row?.build_id === undefined ? null : bigintValue(row.build_id);
+  roundSummaryBasis(snapshot: TransactionHandle): Promise<RoundSummaryBasis | null> {
+    return roundSummarySourceOf(snapshot);
   }
 
   async findBySupplier(
     snapshot: TransactionHandle,
     input: AuctionLedgerWindow & { readonly supplierPartyId: bigint; readonly withWinner?: boolean },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null) return [];
     const withWinner = input.withWinner === true;
-    return (await rowsOf<FactRow>(snapshot, auctionLedgerBySupplierQuery(input))).map((row) => factOf(row, withWinner));
+    return (await rowsOf<FactRow>(snapshot, auctionLedgerBySupplierQuery(rounds, input))).map((row) => factOf(row, withWinner));
   }
 
   async findByOrganization(
@@ -390,8 +390,9 @@ export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
       readonly withWinner: boolean;
     },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
-    if (input.supplierPartyIds.length === 0) return [];
-    return (await rowsOf<FactRow>(snapshot, auctionLedgerByOrganizationQuery(input))).map((row) => factOf(row, input.withWinner));
+    const rounds = await roundSummaryOf(snapshot);
+    if (rounds === null || input.supplierPartyIds.length === 0) return [];
+    return (await rowsOf<FactRow>(snapshot, auctionLedgerByOrganizationQuery(rounds, input))).map((row) => factOf(row, input.withWinner));
   }
 
   async organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean> {

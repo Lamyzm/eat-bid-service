@@ -7,6 +7,7 @@ import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { collectedAfterBuildSchema } from "../../../values/mart-lineage";
 import { auctionLedgerRowSchema } from "./auction-ledger.response";
 import { maxRegisteredBusinesses } from "./business.resource";
 
@@ -120,6 +121,8 @@ export const myAuctionLedgerV1ResponseSchema = z.strictObject({
     calculationVersion: z.string().min(1).max(32),
     /** 회차 요약 활성 build다. 없으면 null이고 줄도 없다. */
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
+    /** build 뒤에 바로 읽은 수집의 범위다. `include=collected`를 보낸 요청에만 있고, 그런 수집이 없으면 null이다. */
+    collected: collectedAfterBuildSchema.nullable().optional(),
     /** 학습 맞춤 값 활성 build다. 쪽 줄에 값을 물은 적이 없거나 아직 계산한 적이 없으면 null이다. */
     learnedValueBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable(),
     /** 다시 계산한 값을 읽은 재생 성적 활성 build다. `include=replay`로 부를 때만 싣고, 성적 build가 없으면 null이다. */

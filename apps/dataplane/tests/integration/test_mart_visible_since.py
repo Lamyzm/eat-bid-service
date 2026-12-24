@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -372,3 +372,138 @@ def test_명단이_새로_생긴_회차만_결과가_보인_시각을_받고_이
     assert (
         _result_visible(pipeline_services, third, (*attempts, backfilled)) == expected
     )
+
+
+def _publish_roster(
+    services: PipelineServices,
+    evidence: SeededEvidence,
+    attempt_id: int,
+    *,
+    mode: str,
+    finished_at: datetime,
+    status: str = "published",
+) -> None:
+    """회차의 개정본에 명단을 달고, 그 개정본을 실은 발행을 원장에 심는다. 발행은 `finished_at`에 마지막 묶음을 반영했다."""
+    _add_roster(services, evidence, attempt_id)
+    published = status == "published"
+    run_id, publication_id = uuid4(), uuid4()
+    started_at = finished_at - timedelta(minutes=5)
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            insert into ingest.run
+              (run_id, mode, status, build_sha, parser_version, started_at, ended_at,
+               expected_count, captured_count, published_count)
+            values (%s, %s, %s, %s, 'eat-v7', %s, %s, 1, 1, %s)
+            """,
+            (
+                run_id,
+                mode,
+                "published" if published else "validated",
+                "f" * 64,
+                started_at,
+                started_at if published else None,
+                int(published),
+            ),
+        )
+        cursor.execute(
+            """
+            insert into ingest.publication
+              (publication_id, run_id, status, validated_at, activated_at, expected_count,
+               normalized_count, published_count, canonical_fingerprint, projector_version,
+               projected_member_count, projection_progressed_at)
+            values (%s, %s, %s, %s, %s, 1, 1, %s, %s, %s, 1, %s)
+            """,
+            (
+                publication_id,
+                run_id,
+                status,
+                started_at,
+                started_at if published else None,
+                int(published),
+                "e" * 64 if published else None,
+                "projector-1" if published else None,
+                finished_at,
+            ),
+        )
+        cursor.execute(
+            """
+            with counted as (
+              update core.auction_revision set roster_submission_count = 1
+               where auction_attempt_id = %s
+              returning normalized_record_id
+            )
+            insert into ingest.publication_record (publication_id, normalized_record_id)
+            select %s, normalized_record_id from counted
+            """,
+            (attempt_id, publication_id),
+        )
+
+
+def test_정기_수집이_실은_명단은_발행이_끝난_시각을_받고_재처리는_build_활성화_시각을_받는다(
+    pipeline_services: PipelineServices, no_active_build: None
+) -> None:
+    evidence = seed_evidence(pipeline_services)
+    organization_id = seed_organization(pipeline_services, "발행 시각 시험 학교")
+    collected, replayed, projecting, repeated = (
+        seed_round(
+            pipeline_services,
+            evidence,
+            organization_id=organization_id,
+            opened_at=MART_COMPUTED_AT - timedelta(days=1),
+            awarded_rate=None,
+        )
+        for _ in range(4)
+    )
+    attempts = (collected, replayed, projecting, repeated)
+    build_mart(
+        pipeline_services,
+        _plan(create_source_release(pipeline_services), SUMMARY, FIRST_AT),
+        fill_org_round_summary,
+    )
+    finished_at = FIRST_AT + timedelta(minutes=7, microseconds=345_678)
+    until_millisecond = finished_at.replace(microsecond=345_000)
+    _publish_roster(
+        pipeline_services,
+        evidence,
+        collected,
+        mode="poll-results",
+        finished_at=finished_at,
+    )
+    _publish_roster(
+        pipeline_services, evidence, replayed, mode="replay", finished_at=finished_at
+    )
+    # build가 읽는 동안 묶음을 반영하던 발행이다. 마지막 묶음의 시각을 쓴다.
+    _publish_roster(
+        pipeline_services,
+        evidence,
+        projecting,
+        mode="poll-open",
+        finished_at=finished_at,
+        status="projecting",
+    )
+    _publish_roster(
+        pipeline_services,
+        evidence,
+        repeated,
+        mode="daily-reconcile",
+        finished_at=finished_at,
+    )
+    second, _ = build_mart(
+        pipeline_services,
+        _plan(create_source_release(pipeline_services), SUMMARY, SECOND_AT),
+        fill_org_round_summary,
+    )
+    expected = {
+        collected: until_millisecond,
+        replayed: SECOND_AT,
+        projecting: until_millisecond,
+        repeated: until_millisecond,
+    }
+    assert _result_visible(pipeline_services, second, attempts) == expected
+    third, _ = build_mart(
+        pipeline_services,
+        _plan(create_source_release(pipeline_services), SUMMARY, THIRD_AT),
+        fill_org_round_summary,
+    )
+    assert _result_visible(pipeline_services, third, attempts) == expected

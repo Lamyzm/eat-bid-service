@@ -3,6 +3,7 @@ import { myHomeV2ResponseSchema, myResultPeriodsV1ResponseSchema } from "@eatbid
 import { bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
+import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, type RegisteredBusinessRecord } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
@@ -138,8 +139,8 @@ const REPLAY: ReplayValueReader = {
 interface Options {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   readonly roundBuild?: bigint | null;
-  /** 활성 회차 요약 build를 부를 때마다 차례로 낸다(build가 읽기 사이에 바뀌는 경우). */
-  readonly roundBuilds?: readonly bigint[];
+  /** 회차 요약의 기준을 부를 때마다 차례로 낸다(build가 바뀌거나 새 수집이 발행을 끝내 읽기 사이에 기준이 바뀌는 경우). */
+  readonly roundBases?: readonly RoundSummaryBasis[];
   readonly topSido?: null;
   readonly cursor?: Temporal.Instant | null;
   readonly now?: Temporal.Instant;
@@ -154,11 +155,11 @@ interface Options {
 function harness(options: Options = {}) {
   const businesses = options.businesses ?? [business(3n, 7701n), business(5n, 7702n)];
   const registered: RegisteredBusinessReader = { find: async () => { throw new Error("쓰지 않는다"); }, list: async () => businesses };
-  const buildCalls: bigint[] = [];
+  const basisCalls: RoundSummaryBasis[] = [];
   const ledger: AuctionLedgerReader = {
-    activeRoundSummaryBuildId: async () => {
-      const next = options.roundBuilds?.[buildCalls.length] ?? (options.roundBuild === undefined ? 601n : options.roundBuild);
-      if (next !== null) buildCalls.push(next);
+    roundSummaryBasis: async () => {
+      const next = options.roundBases?.[basisCalls.length] ?? (options.roundBuild === null ? null : { buildId: options.roundBuild ?? 601n, collected: null });
+      if (next !== null) basisCalls.push(next);
       return next;
     },
     findBySupplier: async () => [],
@@ -212,7 +213,7 @@ function harness(options: Options = {}) {
   };
   const home = new GetMyHome(snapshot, tallies, registered, ledger, homeRows, ledgerRows, replay, cursors, readiness, clock);
   const periods = new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock);
-  return { home, periods, buildCalls, topSidoCalls };
+  return { home, periods, basisCalls, topSidoCalls };
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.match(effect, {
@@ -530,19 +531,32 @@ describe("홈 집계 getMyHome", () => {
 
   test("숫자와 줄이 서로 다른 회차 요약 build를 보면 한 번 더 읽어 같은 build로 낸다", async () => {
     // 첫 읽기는 숫자 601·줄 602로 어긋나고, 다시 읽으면 둘 다 602다.
-    const { home, buildCalls } = harness({ roundBuilds: [601n, 602n, 602n, 602n] });
+    const [old, next] = [{ buildId: 601n, collected: null }, { buildId: 602n, collected: null }];
+    const { home, basisCalls } = harness({ roundBases: [old, next, next, next] });
     const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
     if (result._tag !== "Right") throw new Error("성공해야 한다");
 
-    expect(buildCalls).toEqual([601n, 602n, 602n, 602n]);
-    expect(result.right.roundSummaryBuildId).toBe(602n);
+    expect(basisCalls).toEqual([old, next, next, next]);
+    expect(result.right.roundSummary).toEqual(next);
+  });
+
+  test("build가 같아도 숫자와 줄 사이에 새 수집이 발행을 끝냈으면 한 번 더 읽는다", async () => {
+    const collected = (publicationCount: number, publishedThrough: string) =>
+      ({ buildId: 601n, collected: { publicationCount, publishedThrough: Temporal.Instant.from(publishedThrough) } });
+    const [first, second] = [collected(1, "2026-12-10T02:00:00Z"), collected(2, "2026-12-10T02:12:00Z")];
+    const { home, basisCalls } = harness({ roundBases: [first, second, second, second] });
+    const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+
+    expect(basisCalls).toHaveLength(4);
+    expect(result.right.roundSummary).toEqual(second);
   });
 
   test("남의 사업장을 고르면 읽기 전에 403이다", async () => {
-    const { home, buildCalls } = harness();
+    const { home, basisCalls } = harness();
     const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: [99n] }));
 
     expect(result._tag === "Left" && result.left).toBeInstanceOf(RegisteredBusinessForbidden);
-    expect(buildCalls).toEqual([]);
+    expect(basisCalls).toEqual([]);
   });
 });

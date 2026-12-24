@@ -97,7 +97,7 @@ function harness(businesses: readonly RegisteredBusinessRecord[] = [business(3n,
     list: async () => businesses,
   };
   const ledger: AuctionLedgerReader = {
-    activeRoundSummaryBuildId: async () => 601n,
+    roundSummaryBasis: async () => ({ buildId: 601n, collected: null }),
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
