@@ -12,7 +12,9 @@ import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
+import { useIntakeMarks } from '@/app/(workspace)/home/_hooks/use-intake-marks';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
+import { lateLanes } from '@/app/(workspace)/home/_utils/intake-mark';
 import {
   clockFace,
   clockView,
@@ -26,8 +28,9 @@ import { DialText, OpeningDial, type OpeningDialProps } from './opening-dial';
 
 export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
   const now = useServerNow(home.basis.asOf, 'minute');
+  const late = lateLanes(useIntakeMarks()).map(({ lane }) => lane);
   const view = clockView(home);
-  const face = clockFace(view, now);
+  const face = clockFace(view, now, late);
   switch (view.kind) {
     case 'no-business':
       return (
@@ -82,9 +85,20 @@ export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
   }
 }
 
+/** 가운데 큰 글이다. 아직 읽지 못한 건수는 현황판처럼 `–`로 쓰고 읽어 주는 말은 따로 둔다. */
+function MainText({ main }: Pick<Face, 'main'>) {
+  if (main !== null) return main;
+  return (
+    <>
+      <span aria-hidden>–</span>
+      <span className='sr-only'>건수 모름</span>
+    </>
+  );
+}
+
 /** 글이 길수록 작게 써서 고리 안에 들고 옆으로 누운 바늘에 닿지 않는다(`18분`, `내일 9시`, `2시간 36분`, `10시간 36분`). */
-function mainUnits(text: string): number {
-  if (text.length <= 3) return 66;
+function mainUnits(text: string | null): number {
+  if (text === null || text.length <= 3) return 66;
   if (text.length <= 6) return 54;
   return text.length <= 7 ? 42 : 38;
 }
@@ -101,8 +115,8 @@ function FaceDial({
   return (
     <>
       {/* `1시간 36분`은 옆으로 비킨 좁은 칸에서 큰 글로 다 들어가지 않는다. 이름 크기는 한 단 작고 잘리지 않는다. */}
-      <TileNumber asideOnly size={face.main.length > 5 ? 'name' : 'lead'}>
-        {face.main}
+      <TileNumber asideOnly size={face.main !== null && face.main.length > 5 ? 'name' : 'lead'}>
+        <MainText main={face.main} />
       </TileNumber>
       <TileFigure>
         <OpeningDial {...dial}>
@@ -112,7 +126,7 @@ function FaceDial({
             units={mainUnits(face.main)}
             className='font-extrabold tracking-tighter'
           >
-            {face.main}
+            <MainText main={face.main} />
           </DialText>
           <DialText x={200} y={234} units={17} className='text-tile-sub'>
             {face.sub}
