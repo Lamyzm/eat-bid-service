@@ -16,7 +16,8 @@ import {
 import { cn } from '@/shared/lib/cn';
 
 import type { HomeView, NoneView, PanelView, ResultsView } from '../utils/panel-view';
-import type { SearchGroup, SearchOption, SearchOptionKind } from '../utils/search-options';
+import { openPlaceKinds, PLACES } from '../utils/search-kinds';
+import type { SearchGroup, SearchOption } from '../utils/search-options';
 import { ChipRow, KindTile, MenuRow, SearchRow } from './search-row';
 
 const GROUP_HEAD = 'flex h-8 items-center gap-1.5 px-3 py-0 text-table font-semibold text-ink-3';
@@ -48,17 +49,6 @@ function Group({
   );
 }
 
-const HOW_TO: readonly {
-  readonly kind: SearchOptionKind;
-  readonly name: string;
-  readonly sample: string;
-}[] = [
-  { kind: 'school', name: '학교', sample: '가온중' },
-  { kind: 'firm', name: '업체', sample: '가나푸드' },
-  { kind: 'area', name: '지역', sample: '경남 김해' },
-  { kind: 'auction', name: '공고번호', sample: '123456' }
-];
-
 /** 아직 찾은 것이 없는 사람에게 칠 수 있는 것과 치는 법을 보인다. */
 function HowTo({ firms }: { readonly firms: boolean }) {
   return (
@@ -67,11 +57,13 @@ function HowTo({ firms }: { readonly firms: boolean }) {
         이렇게 찾아요
       </p>
       <dl>
-        {HOW_TO.filter((row) => firms || row.kind !== 'firm').map((row) => (
-          <div key={row.kind} className='flex min-h-13 items-center gap-3 px-3'>
-            <KindTile kind={row.kind} />
-            <dt className='w-18 shrink-0 text-control font-semibold text-ink-1'>{row.name}</dt>
-            <dd className='text-label text-ink-3'>예: {row.sample}</dd>
+        {openPlaceKinds(firms).map((kind) => (
+          <div key={kind} className='flex min-h-13 items-center gap-3 px-3'>
+            <KindTile kind={kind} />
+            <dt className='w-18 shrink-0 text-control font-semibold text-ink-1'>
+              {PLACES[kind].typed}
+            </dt>
+            <dd className='text-label text-ink-3'>예: {PLACES[kind].sample}</dd>
           </div>
         ))}
       </dl>
@@ -104,7 +96,7 @@ function Home({
           size='chip'
           aria-label='최근 찾은 것 모두 지우기'
           onClick={onForget}
-          className='z-10 col-start-1 row-start-1 mr-1 h-8 self-start justify-self-end px-2 font-medium text-ink-3 hover:bg-transparent hover:text-ink-1 lg:col-end-6'
+          className='relative z-10 col-start-1 row-start-1 mr-1 h-8 before:absolute before:inset-x-0 before:-top-2.25 before:-bottom-px lg:before:hidden self-start justify-self-end px-2 font-medium text-ink-3 hover:bg-transparent hover:text-ink-1 lg:col-end-6'
         >
           모두 지우기
         </Button>

@@ -33,7 +33,7 @@ export function SearchTabRow({
             disabled={empty}
             // 누르는 동안 초점을 칸에 남긴다. 탭으로 좁힌 뒤 곧바로 방향키로 고르거나 이어서 친다.
             onMouseDown={(event) => event.preventDefault()}
-            className='h-10 flex-none rounded-none border-0 px-0 text-label font-medium text-ink-3 group-data-horizontal/tabs:after:bottom-0 data-active:font-bold data-active:text-ink-1'
+            className='relative h-10 flex-none before:absolute before:-inset-x-2.5 before:-inset-y-0.5 lg:before:hidden rounded-none border-0 px-0 text-label font-medium text-ink-3 group-data-horizontal/tabs:after:bottom-0 data-active:font-bold data-active:text-ink-1'
           >
             {label}
           </TabsTrigger>

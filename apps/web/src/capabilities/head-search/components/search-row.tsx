@@ -5,20 +5,18 @@ import { ComboboxItem } from '@/shared/ui/combobox';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 
+import { PLACES, type PlaceKind } from '../utils/search-kinds';
 import { highlightOf, type SearchOption, type SearchOptionKind } from '../utils/search-options';
 
-const KIND_ICON: Partial<Record<SearchOptionKind, keyof typeof Icons>> = {
-  school: 'school',
-  firm: 'store',
-  area: 'mapPin',
-  auction: 'post',
-  menu: 'panelLeft'
-};
+function iconOf(kind: SearchOptionKind): keyof typeof Icons | null {
+  if (kind === 'menu') return 'panelLeft';
+  return kind in PLACES ? PLACES[kind as PlaceKind].icon : null;
+}
 
 /** 종류 그림이다. 찾는 법 안내도 같은 그림을 쓴다. */
 export function KindTile({ kind }: { readonly kind: SearchOptionKind }) {
-  const name = KIND_ICON[kind];
-  if (name === undefined) return null;
+  const name = iconOf(kind);
+  if (name === null) return null;
   const Icon = Icons[name];
   return (
     <span
@@ -42,12 +40,15 @@ function Marked({ label, text }: { readonly label: string; readonly text: string
   );
 }
 
-/** 고른 줄에만 보이는 Enter 표시다. 자리는 늘 비워 두어 고른 줄이 바뀌어도 글이 밀리지 않는다. */
-function EnterMark() {
+/** 고른 줄에만 보이는 Enter 표시다. PC에서는 자리를 늘 비워 두어 고른 줄이 바뀌어도 글이 밀리지 않는다. 열 수 없는 줄(`off`)은 자리만 지킨다. */
+function EnterMark({ off = false }: { readonly off?: boolean }) {
   return (
     <span
       aria-hidden
-      className='invisible grid size-6 shrink-0 place-items-center rounded-badge bg-panel text-table text-ink-2 in-data-highlighted:lg:visible'
+      className={cn(
+        'invisible hidden size-6 shrink-0 place-items-center rounded-badge bg-panel text-table text-ink-2 lg:grid',
+        !off && 'in-data-highlighted:visible'
+      )}
     >
       ↵
     </span>
@@ -69,7 +70,11 @@ export function SearchRow({ option, text }: SearchRowProps) {
     <ComboboxItem
       value={option}
       disabled={option.disabled === true}
-      className={cn(ROW, 'min-h-13 gap-3 rounded-cta px-3 py-1.5 data-disabled:opacity-100')}
+      className={cn(
+        ROW,
+        'min-h-13 gap-3 rounded-cta px-3 py-1.5 data-disabled:opacity-100',
+        option.kind === 'waiting' && 'data-highlighted:bg-transparent'
+      )}
     >
       <KindTile kind={option.kind} />
       <span className='flex min-w-0 flex-1 flex-col'>
@@ -98,7 +103,7 @@ export function SearchRow({ option, text }: SearchRowProps) {
           {option.deadline.text}
         </span>
       )}
-      <EnterMark />
+      <EnterMark off={option.disabled === true} />
     </ComboboxItem>
   );
 }

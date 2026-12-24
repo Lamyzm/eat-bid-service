@@ -4,13 +4,10 @@
  */
 import type { Route } from 'next';
 
-import type { AnalysisRoute } from '@/routing/analysis';
-import type { AuctionRoute } from '@/routing/auction';
-import type { FirmRoute, FirmSearchRoute } from '@/routing/firm';
-import { buildResultsRoute, type ResultsRoute } from '@/routing/results';
-import type { SchoolRoute } from '@/routing/school';
+import { buildResultsRoute } from '@/routing/results';
 
 import type { RecentPlace } from './recent-place';
+import { PLACES, type PlaceKind, type SearchHref } from './search-kinds';
 
 /** 판이 그리는 메뉴 한 칸이다. 위 머리의 메뉴 정의(`nav-config`)가 이 꼴로 들어온다 — capability는 shell을 부르지 않는다. */
 export interface HeadSearchMenuItem {
@@ -31,27 +28,8 @@ export interface HeadSearchBusiness {
   readonly name: string;
 }
 
-/** 줄이 갈 주소다. 메뉴는 화면 주소, 찾기 결과는 routing builder가 만든 값 붙은 주소다. */
-export type SearchHref =
-  | Route
-  | AnalysisRoute
-  | SchoolRoute
-  | AuctionRoute
-  | ResultsRoute
-  | FirmRoute
-  | FirmSearchRoute;
-
-/** 줄의 종류다. 앞의 다섯은 종류 그림을 달고, `more`·`business`·`action`·`waiting`은 그림이 없다. */
-export type SearchOptionKind =
-  | 'school'
-  | 'firm'
-  | 'area'
-  | 'auction'
-  | 'menu'
-  | 'business'
-  | 'more'
-  | 'action'
-  | 'waiting';
+/** 줄의 종류다. 찾은 곳(`PlaceKind`)과 화면(`menu`)은 종류 그림을 달고 나머지는 그림이 없다. */
+export type SearchOptionKind = PlaceKind | 'menu' | 'business' | 'more' | 'action' | 'waiting';
 
 /** 판의 한 줄이다. `label`은 줄 이름, `sub`은 이름 아래 작은 글(없으면 null)이다. */
 export interface SearchOption {
@@ -81,6 +59,32 @@ export interface SearchGroup {
   readonly note?: string;
 }
 
+/** 찾은 곳 한 줄이다. 결과와 최근 찾은 것이 같은 꼴을 쓴다. 주소는 종류의 표가 정한다. */
+export function placeOption(place: RecentPlace, sub: string | null): SearchOption {
+  return {
+    id: `${place.kind}:${place.id}`,
+    kind: place.kind,
+    label: place.label,
+    sub,
+    href: PLACES[place.kind].href(place.id),
+    place
+  };
+}
+
+function menuOption(
+  group: HeadSearchMenuGroup,
+  item: HeadSearchMenuItem,
+  sub: string | null
+): SearchOption {
+  return {
+    id: `menu:${group.label}:${item.url}`,
+    kind: 'menu',
+    label: item.title,
+    sub,
+    href: item.url
+  };
+}
+
 /** 두 글자 넘게 친 판에서 맞는 화면은 세 줄까지만 위에 둔다 — 찾기 결과가 첫 화면에서 밀려나지 않게 한다(#997 안 2). */
 export const TYPED_MENU_LIMIT = 3;
 
@@ -107,14 +111,7 @@ export function menuShortcuts(
   return {
     value: '화면 바로 가기',
     items: groups.flatMap((group) =>
-      group.items.map((item) => ({
-        id: `menu:${group.label}:${item.url}`,
-        kind: 'menu' as const,
-        label: item.title,
-        sub: null,
-        href: item.url,
-        current: item === current
-      }))
+      group.items.map((item) => ({ ...menuOption(group, item, null), current: item === current }))
     )
   };
 }
@@ -142,13 +139,7 @@ export function matchMenus(
     };
     const tabs = group.items
       .filter((item) => item.title !== group.label)
-      .map((item) => ({
-        id: `menu:${group.label}:${item.url}`,
-        kind: 'menu' as const,
-        label: item.title,
-        sub: `${group.label} 화면`,
-        href: item.url
-      }));
+      .map((item) => menuOption(group, item, `${group.label} 화면`));
     return [head, ...tabs];
   });
   const items = entries.filter((entry) => searchKey(entry.label).includes(key)).slice(0, limit);

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 친 글과 서버 찾기 상태로 찾기 판 한 장을 정한다(#1326) — 빈 칸(최근 찾은 것·화면 바로 가기·내 사업장), 찾은 결과와 탭, 결과가
- * 없을 때의 까닭과 다음 할 일. 업체 화면이 열렸으면(#1005) 칸 이름과 안내 글에 업체를 더한다.
+ * 없을 때의 까닭과 다음 할 일.
  */
 import {
   HEAD_SEARCH_BID_NUMBER_MIN_DIGITS,
@@ -10,6 +10,7 @@ import { customerStateCopy } from '@eatbid/state-words';
 
 import type { RecentPlace } from './recent-place';
 import { recentGroup, resultGroups } from './result-groups';
+import { oneCharTip } from './search-kinds';
 import {
   businessGroup,
   matchMenus,
@@ -81,22 +82,8 @@ export interface PanelInput {
   readonly pathname?: string | null;
 }
 
-/** 판의 이름이자 판 안 칸의 이름과 안내 글이다. 업체는 업체 화면 플래그가 켜졌을 때만 더한다(#1005, ADR 0099 결정 7). */
-export function searchPlaceholder(firms: boolean): string {
-  return firms ? '학교·업체·지역·공고번호 찾기' : '학교·지역·공고번호 찾기';
-}
-
-/** 위 머리의 닫힌 칸에 적는 글이다. 폭 200에 드는 만큼만 적는다. */
-export function closedFieldText(firms: boolean): string {
-  return firms ? '학교·업체·공고번호 찾기' : '학교·지역·공고번호 찾기';
-}
-
 export const SEARCHING_STATUS = '찾는 중이에요.';
 export const FAILED_STATUS = customerStateCopy('cell.read-failed', { subject: '검색 결과' }).title;
-
-export function oneCharTip(firms: boolean): string {
-  return firms ? '학교·업체·지역은 두 글자부터 찾아요.' : '학교·지역은 두 글자부터 찾아요.';
-}
 
 /** 결과가 없는 판에 함께 두는 최근 찾은 것의 수다. 까닭과 할 일이 위에 서므로 빈 칸보다 하나 적다. */
 const RECENT_BELOW_NONE = 4;
@@ -278,7 +265,11 @@ export function statusOf(view: PanelView): string | null {
     case 'home':
       return null;
     case 'results':
-      return view.status ?? shownCount(view.groups);
+      // 한 글자 안내도 함께 읽는다. 맞는 화면이 없으면 결과가 없는 까닭이 이 안내뿐이다.
+      return (
+        view.status ??
+        ([shownCount(view.groups), view.tip].filter((line) => line !== null).join(' ') || null)
+      );
     case 'none':
       return view.title;
   }

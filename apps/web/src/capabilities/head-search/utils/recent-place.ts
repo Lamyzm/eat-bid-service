@@ -4,6 +4,8 @@
  */
 import { z } from 'zod';
 
+import { placeKinds } from './search-kinds';
+
 /** 남기는 수다. 빈 칸 판의 왼쪽 단이 스크롤 없이 다 보이는 크기다. */
 export const RECENT_LIMIT = 5;
 
@@ -12,7 +14,7 @@ export const RECENT_LIMIT = 5;
  * 데려가지 못한다. `detail`은 시간이 지나도 바뀌지 않는 글(학교 지역·공고번호)만 둔다. 마감이나 넣은 공고 수를 남기면 낡은 값이 보인다.
  */
 const recentPlaceSchema = z.strictObject({
-  kind: z.enum(['school', 'firm', 'area', 'auction']),
+  kind: z.enum(placeKinds),
   id: z.string().regex(/^[1-9]\d{0,18}$/u),
   label: z.string().min(1).max(512),
   detail: z.string().min(1).max(512).nullable()

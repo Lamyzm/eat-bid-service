@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import type { HeadSearchV1Response } from '@eatbid/contracts/api/v1/search';
 
 import { firmGroup } from './firm-group';
-import { closedFieldText, searchPlaceholder } from './panel-view';
 import { resultGroups } from './result-groups';
+import { closedFieldText, searchPlaceholder } from './search-kinds';
 
 const row = (id: number, name: string, auctionCount: number) => ({
   supplierPartyId: String(id),

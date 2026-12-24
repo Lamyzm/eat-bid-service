@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { menuGroups } from '../src/shell/layout/nav-config';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { collectConsoleErrors, expectNoComputedGreen } from './support/screen-checks';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
@@ -257,6 +258,17 @@ test.describe('키보드', () => {
     await expect(box).toHaveValue('가람');
     await expect(box).toBeFocused();
     await expect(dialog.getByRole('option', { name: '업체 12곳 모두 보기' })).toBeVisible();
+  });
+
+  test('메뉴 묶음에 있는 화면이 모두 화면 바로 가기에 같은 차례로 나온다', async ({ page }) => {
+    await open(page, 1366);
+    const { dialog } = await openWithField(page);
+    const rows = dialog.getByRole('group', { name: '화면 바로 가기' }).getByRole('option');
+    await expect(rows.first()).toBeVisible();
+    const shown = (await rows.allInnerTexts()).map((row) => row.trim());
+    // 목록을 시험에 따로 적지 않고 nav-config에서 읽는다. 메뉴를 더하면 이 시험을 고치지 않아도 새 줄까지 본다. 운영자 묶음은 그 뒤에 붙는다.
+    const titles = menuGroups.flatMap((group) => group.items.map((item) => item.title));
+    expect(shown.slice(0, titles.length)).toEqual(titles);
   });
 
   test('결과가 있는 종류의 탭만 눌리고 누르면 그 종류만 보인다', async ({ page }) => {

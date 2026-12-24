@@ -13,7 +13,7 @@ import { Icons } from '@/shared/ui/icons';
 
 import { useSearchAccount } from '../hooks/use-search-account';
 import { useSearchShortcut } from '../hooks/use-search-shortcut';
-import { closedFieldText } from '../utils/panel-view';
+import { closedFieldText } from '../utils/search-kinds';
 import type { HeadSearchBusiness, HeadSearchMenuGroup } from '../utils/search-options';
 import { SearchDialog } from './search-dialog';
 

@@ -4,7 +4,6 @@ import type { HeadSearchV1Response } from '@eatbid/contracts/api/v1/search';
 import {
   FAILED_STATUS,
   groupsOf,
-  oneCharTip,
   panelView,
   picksFirst,
   SEARCHING_STATUS,
@@ -14,6 +13,7 @@ import {
   type PanelInput
 } from './panel-view';
 import type { RecentPlace } from './recent-place';
+import { oneCharTip } from './search-kinds';
 import { highlightOf, type HeadSearchMenuGroup } from './search-options';
 
 const menus: HeadSearchMenuGroup[] = [
@@ -136,6 +136,7 @@ describe('친 글로 찾은 판(#1326)', () => {
   test('한 글자는 맞는 화면과 두 글자부터 찾는다는 안내를 둔다', () => {
     const shown = view('성', { kind: 'short' }, { firms: true });
     expect(shown).toMatchObject({ kind: 'results', tip: oneCharTip(true) });
+    expect(statusOf(shown)).toEndWith(oneCharTip(true));
     expect(groupsOf(shown)[0]?.items.map((item) => [item.label, item.sub, item.href])).toEqual([
       ['성적', '메뉴', '/review'],
       ['사업장별 성적', '성적 화면', '/review']

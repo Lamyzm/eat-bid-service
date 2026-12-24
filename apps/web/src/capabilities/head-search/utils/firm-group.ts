@@ -5,9 +5,10 @@
 import type { HeadSearchFirmsWire } from '@eatbid/contracts/api/v1/search';
 
 import { formatCount } from '@/shared/lib/number-format';
-import { buildFirmRoute, buildFirmSearchRoute } from '@/routing/firm';
+import { buildFirmSearchRoute } from '@/routing/firm';
 
-import type { SearchGroup } from './search-options';
+import { PLACES } from './search-kinds';
+import { placeOption, type SearchGroup } from './search-options';
 
 /**
  * 업체 묶음이다. 응답에 `firms`가 없거나(플래그 꺼짐·옛 server) 이용권이 없거나 맞는 업체가 없으면 묶음째 뺀다. 이름 아래 글은 지난 1년 넣은
@@ -19,19 +20,14 @@ export function firmGroup(
 ): SearchGroup | null {
   if (firms === undefined || firms.state !== 'ready' || firms.rows.length === 0) return null;
   return {
-    value: '업체',
+    value: PLACES.firm.name,
     items: [
-      ...firms.rows.map((row) => ({
-        id: `firm:${row.supplierPartyId}`,
-        kind: 'firm' as const,
-        label: row.name,
-        sub:
-          row.recent.auctionCount === 0
-            ? null
-            : `넣은 공고 ${formatCount(row.recent.auctionCount)}`,
-        href: buildFirmRoute({ supplierPartyId: row.supplierPartyId }),
-        place: { kind: 'firm' as const, id: row.supplierPartyId, label: row.name, detail: null }
-      })),
+      ...firms.rows.map((row) =>
+        placeOption(
+          { kind: 'firm', id: row.supplierPartyId, label: row.name, detail: null },
+          row.recent.auctionCount === 0 ? null : `넣은 공고 ${formatCount(row.recent.auctionCount)}`
+        )
+      ),
       {
         id: 'firm:all',
         kind: 'more',

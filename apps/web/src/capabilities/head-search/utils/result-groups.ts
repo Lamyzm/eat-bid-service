@@ -1,19 +1,15 @@
 /**
- * @module 책임: 서버 찾기 응답과 최근 찾은 것을 판의 묶음으로 만든다 — 묶음 차례, 줄의 이름·아래 글·마감, 줄마다 갈 주소를 정한다.
+ * @module 책임: 서버 찾기 응답과 최근 찾은 것을 판의 묶음으로 만든다 — 묶음 차례와 줄의 이름·아래 글·마감을 정한다. 갈 주소는 `search-kinds`가 정한다.
  */
 import type { HeadSearchV1Response } from '@eatbid/contracts/api/v1/search';
 import { HEAD_SEARCH_GROUP_LIMIT } from '@eatbid/contracts/api/v1/search';
 import { Temporal } from '@eatbid/domain';
 import { timeText } from '@eatbid/state-words';
 
-import { buildAnalysisRoute } from '@/routing/analysis';
-import { buildAuctionRoute } from '@/routing/auction';
-import { buildFirmRoute } from '@/routing/firm';
-import { buildSchoolRoute } from '@/routing/school';
-
 import { firmGroup } from './firm-group';
 import type { RecentPlace } from './recent-place';
-import type { SearchGroup, SearchHref, SearchOption } from './search-options';
+import { openPlaceKinds, PLACES, type PlaceKind } from './search-kinds';
+import { placeOption, type SearchGroup, type SearchOption } from './search-options';
 
 /** eaT 지역 라벨 `경남/김해시`를 화면 글 `경남 김해시`로 쓴다. */
 function areaText(label: string | null): string | null {
@@ -41,12 +37,10 @@ function auctionOption(
       ? null
       : Temporal.Instant.from(auction.deadlineAt).toZonedDateTimeISO('Asia/Seoul');
   return {
-    id: `auction:${auction.auctionId}`,
-    kind: 'auction',
-    label,
-    sub: auction.organizationName === null ? number : `${number} · ${auction.title}`,
-    href: buildAuctionRoute({ auctionId: auction.auctionId }),
-    place: { kind: 'auction', id: auction.auctionId, label, detail: number },
+    ...placeOption(
+      { kind: 'auction', id: auction.auctionId, label, detail: number },
+      auction.organizationName === null ? number : `${number} · ${auction.title}`
+    ),
     ...(closes === null
       ? {}
       : {
@@ -63,69 +57,35 @@ export function resultGroups(response: HeadSearchV1Response, text: string): Sear
   const today = Temporal.Instant.from(response.meta.asOf)
     .toZonedDateTimeISO('Asia/Seoul')
     .toPlainDate();
-  const groups: SearchGroup[] = [
-    {
-      value: '지역',
+  // 적은 차례가 화면의 차례다. 탭의 차례(`PLACES`)와 다르다.
+  const groups: Record<PlaceKind, SearchGroup | null> = {
+    area: {
+      value: PLACES.area.name,
       ...limitNote(response.areas.length),
-      items: response.areas.map((area) => {
-        const label = areaText(area.label) ?? area.code;
-        return {
-          id: `area:${area.codeValueId}`,
-          kind: 'area' as const,
-          label,
-          sub: '참가제한지역',
-          href: buildAnalysisRoute({ areaId: area.codeValueId, period: '12m', businessId: null }),
-          place: { kind: 'area' as const, id: area.codeValueId, label, detail: null }
-        };
-      })
+      items: response.areas.map(({ codeValueId, code, label }) =>
+        placeOption(
+          { kind: 'area', id: codeValueId, label: areaText(label) ?? code, detail: null },
+          '참가제한지역'
+        )
+      )
     },
-    {
-      value: '학교',
+    school: {
+      value: PLACES.school.name,
       ...limitNote(response.organizations.length),
-      items: response.organizations.map((organization) => {
-        const area = areaText(organization.area?.label ?? null);
-        return {
-          id: `school:${organization.organizationId}`,
-          kind: 'school' as const,
-          label: organization.name,
-          sub: area,
-          href: buildSchoolRoute({ organizationId: organization.organizationId }),
-          place: {
-            kind: 'school' as const,
-            id: organization.organizationId,
-            label: organization.name,
-            detail: area
-          }
-        };
+      items: response.organizations.map(({ organizationId, name, area }) => {
+        const detail = areaText(area?.label ?? null);
+        return placeOption({ kind: 'school', id: organizationId, label: name, detail }, detail);
       })
     },
-    ...[firmGroup(response.firms, text)].filter((group) => group !== null),
-    {
+    firm: firmGroup(response.firms, text),
+    auction: {
       value: '지금 넣을 수 있는 공고',
       items: response.auctions.map((auction) => auctionOption(auction, today))
     }
-  ];
-  return groups.filter((group) => group.items.length > 0);
-}
-
-const PLACE_NAME: Record<RecentPlace['kind'], string> = {
-  school: '학교',
-  firm: '업체',
-  area: '지역',
-  auction: '공고'
-};
-
-function placeHref({ kind, id }: RecentPlace): SearchHref {
-  switch (kind) {
-    case 'school':
-      return buildSchoolRoute({ organizationId: id });
-    case 'firm':
-      return buildFirmRoute({ supplierPartyId: id });
-    case 'area':
-      return buildAnalysisRoute({ areaId: id, period: '12m', businessId: null });
-    case 'auction':
-      return buildAuctionRoute({ auctionId: id });
-  }
+  };
+  return Object.values(groups).filter(
+    (group): group is SearchGroup => group !== null && group.items.length > 0
+  );
 }
 
 /** 최근 찾은 것 묶음이다. 업체 화면이 닫힌 배포(`firms`가 거짓)에서는 업체를 뺀다 — 열리지 않는 화면으로 데려가지 않는다. */
@@ -134,19 +94,16 @@ export function recentGroup(
   firms: boolean,
   limit?: number
 ): SearchGroup | null {
+  const open = openPlaceKinds(firms);
   const items = places
-    .filter((place) => firms || place.kind !== 'firm')
+    .filter((place) => open.includes(place.kind))
     .slice(0, limit)
-    .map((place) => ({
-      id: `recent:${place.kind}:${place.id}`,
-      kind: place.kind,
-      label: place.label,
-      sub:
-        place.detail === null
-          ? PLACE_NAME[place.kind]
-          : `${PLACE_NAME[place.kind]} · ${place.detail}`,
-      href: placeHref(place),
-      place
-    }));
+    .map((place) => {
+      const { name } = PLACES[place.kind];
+      return {
+        ...placeOption(place, place.detail === null ? name : `${name} · ${place.detail}`),
+        id: `recent:${place.kind}:${place.id}`
+      };
+    });
   return items.length === 0 ? null : { value: '최근 찾은 것', items };
 }

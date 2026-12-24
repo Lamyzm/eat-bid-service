@@ -16,18 +16,11 @@ import { Icons } from '@/shared/ui/icons';
 import { useFirstPick } from '../hooks/use-first-pick';
 import { headSearchMaxLength, useHeadSearch } from '../hooks/use-head-search';
 import { useRecentPlaces } from '../hooks/use-recent-places';
-import {
-  groupsOf,
-  panelView,
-  picksFirst,
-  searchPlaceholder,
-  searchTerm,
-  statusOf
-} from '../utils/panel-view';
+import { groupsOf, panelView, picksFirst, searchTerm, statusOf } from '../utils/panel-view';
+import { searchPlaceholder, type SearchHref } from '../utils/search-kinds';
 import type {
   HeadSearchBusiness,
   HeadSearchMenuGroup,
-  SearchHref,
   SearchOption
 } from '../utils/search-options';
 import type { SearchTabKey } from '../utils/search-tabs';
@@ -86,6 +79,7 @@ function SearchPanel({
   const write = (next: string) => {
     setText(next);
     // 빈 칸에는 탭이 없다. 좁혀 둔 종류가 다음에 칠 글에까지 남으면 일부만 보이는 까닭을 알 수 없다.
+    // 결과가 없어 `전체`로 보일 때는 풀지 않는다 — 한글을 치는 중간 글(`김핵`)이 잠깐 비는지에 따라 고른 탭이 남기도 풀리기도 한다.
     if (searchTerm(next).trim() === '') setTab('all');
     toTop();
   };
@@ -155,13 +149,13 @@ function SearchPanel({
                 commit('');
                 input.current?.focus();
               }}
-              className='-mr-2 size-7 rounded-full p-0 text-ink-3 hover:bg-panel hover:text-ink-1'
+              className='relative -mr-2 size-7 rounded-full before:absolute before:-inset-2.25 lg:before:hidden p-0 text-ink-3 hover:bg-panel hover:text-ink-1'
             >
               <Icons.close aria-hidden className='size-4' />
             </Button>
           )}
         </div>
-        <DialogClose className='pressable h-11 shrink-0 rounded-cta px-2 text-label font-semibold text-ink-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden'>
+        <DialogClose className='pressable h-11 min-w-11 shrink-0 rounded-cta px-2 text-label font-semibold text-ink-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden'>
           닫기
         </DialogClose>
       </div>
