@@ -14,6 +14,7 @@ import type { MarketRoundQuery } from "./market-round-reader";
 import type { OperatorFirmReader, OperatorFirmRecord } from "./operator-firm-reader";
 import { OperatorFirmNotFound } from "./operator-firms";
 import { marketRoundsOf } from "../../../../fixtures/per-firm-readers";
+import { valueReads } from "../../../../fixtures/value-reads.fixture";
 
 const NOW = Temporal.Instant.from("2026-12-08T03:00:00Z");
 const FIRM: OperatorFirmRecord = { supplierPartyId: 7701n, supplierLabel: "물금유통", businessNumber: "9000000016" };
@@ -128,6 +129,7 @@ function harness(options: {
       { list: async () => { throw new Error("업체 하나를 주면 등록 사업자를 읽지 않는다"); } } as never,
       marketRoundsOf({ findRounds: async (_snapshot, query) => { queries.push(query); return []; } }),
       fixedClock(NOW),
+      valueReads(),
     );
   const useCase = new GetOperatorFirmLedger(snapshot, firms, reader, learned, real ?? { decide }, fixedClock(NOW));
   const run = (input: { readonly supplierPartyId?: bigint; readonly fromMonth?: string; readonly throughMonth?: string } = {}) =>

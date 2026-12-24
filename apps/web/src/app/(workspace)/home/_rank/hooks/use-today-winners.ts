@@ -7,5 +7,8 @@ import { useBuildRead } from '@/app/(workspace)/home/_hooks/use-build-read';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 
 export function useTodayWinners(): ReadState<TodayWinnersRead> {
-  return useBuildRead(intakeQueries.winners(), 'results');
+  return useBuildRead(intakeQueries.winners(), ({ meta }) => ({
+    asOf: meta.asOf,
+    builds: { results: meta.lineage.buildId }
+  }));
 }

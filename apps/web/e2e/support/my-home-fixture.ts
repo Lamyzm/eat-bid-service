@@ -149,7 +149,8 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
         ...input,
         all: auctions,
         connected: account.scene !== 'off',
-        seenThrough: seen.get(account.key) ?? firstSeen(account.scene)
+        seenThrough: seen.get(account.key) ?? firstSeen(account.scene),
+        withRegion: searchParams.getAll('include').includes('region')
       })
     );
   }

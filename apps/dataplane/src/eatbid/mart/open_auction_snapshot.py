@@ -15,34 +15,16 @@ build마다 봉인되지 않으면 같은 build를 두 번 읽은 화면이 서�
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
-from decimal import Decimal
 from typing import Any
 
-from eatbid.core.projection_models import instant_datetime, money_decimal
 from eatbid.mart.item_bridge import fill_item_bridge
 from eatbid.mart.latest_revision import latest_revision_order
+from eatbid.mart.listed_auctions import parse_listed_rows, read_list_observations
 from eatbid.mart.models import MartBuildPlan
-from eatbid.mart.plausibility import IMPLAUSIBLE_OPENING_GAP_DAYS
 from eatbid.mart.region_axis import REGION_TRANSLATION_CTE
 from eatbid.mart.visible_since import carry_first_visible_at
-from eatbid.source.eat.bid_list import parse_bid_list_page
 from eatbid.source.eat.code_schemes import ORGANIZATION
 from eatbid.storage.object_store import RawObjectStore
-
-LIST_ENDPOINT = "bid-list"
-
-_LIST_OBSERVATIONS_SQL = """
-select observation.observation_id, observation.fetched_at, blob.object_key
-  from ingest.source_release_observation as member
-  join ingest.raw_observation as observation
-    on observation.observation_id = member.observation_id
-  join ingest.raw_blob as blob on blob.content_sha256 = observation.content_sha256
- where member.source_release_id = %(source_release_id)s
-   and observation.source = 'eat'
-   and observation.endpoint = %(endpoint)s
- order by observation.observation_id
-"""
 
 _ENSURE_ATTEMPT_SQL = """
 insert into core.auction_attempt (source_system, external_bid_id)
@@ -218,22 +200,13 @@ def fill_open_auction_snapshot(
 ) -> int:
     """release의 목록 관측을 전부 다시 읽어 이 build에 스냅샷을 적재한다."""
     inserted = 0
-    with connection.cursor() as cursor:
-        cursor.execute(
-            _LIST_OBSERVATIONS_SQL,
-            {
-                "source_release_id": plan.source_release_id,
-                "endpoint": LIST_ENDPOINT,
-            },
-        )
-        observations = cursor.fetchall()
-
-    for observation_id, fetched_at, object_key in observations:
-        page = parse_bid_list_page(
-            store.read(object_key), parser_version=plan.parser_version
-        )
+    for observation in read_list_observations(
+        connection, source_release_id=plan.source_release_id
+    ):
         with connection.cursor() as cursor:
-            for row in page.rows:
+            for row, listed in parse_listed_rows(
+                store, observation, parser_version=plan.parser_version
+            ):
                 cursor.execute(
                     _ENSURE_ATTEMPT_SQL, {"external_bid_id": row.external_bid_id}
                 )
@@ -251,28 +224,22 @@ def fill_open_auction_snapshot(
                         else None
                     ),
                 )
-                base_amount: Decimal | None = money_decimal(row.base_amount)
-                closes_at = instant_datetime(row.deadline_at)
-                # 마감이 관측보다 상한(일)을 넘어 먼 목록 행은 열린 공고가 아니라 원천의 날짜 오류다(2028년 마감 등).
-                # 싣지 않아야 `closes_at > now()`가 그 행을 영원히 집지 않는다. 관측 자체는 raw에 남는다(EAT-199).
-                if closes_at is not None and closes_at > fetched_at + timedelta(
-                    days=IMPLAUSIBLE_OPENING_GAP_DAYS
-                ):
+                if listed.closes_implausibly_late(observation.fetched_at):
                     continue
                 cursor.execute(
                     _INSERT_SNAPSHOT_SQL,
                     {
                         "build_id": build_id,
                         "auction_attempt_id": int(attempt[0]),
-                        "observed_at": fetched_at,
-                        "observation_id": int(observation_id),
+                        "observed_at": observation.fetched_at,
+                        "observation_id": observation.observation_id,
                         "organization_id": organization_id,
-                        "bid_count": row.competitor_count,
-                        "source_last_changed_at": instant_datetime(row.last_changed_at),
-                        "closes_at": closes_at,
-                        "base_amount": base_amount,
-                        "currency": None if base_amount is None else "KRW",
-                        "source_status_label": row.status_name,
+                        "bid_count": listed.bid_count,
+                        "source_last_changed_at": listed.source_last_changed_at,
+                        "closes_at": listed.closes_at,
+                        "base_amount": listed.base_amount,
+                        "currency": None if listed.base_amount is None else "KRW",
+                        "source_status_label": listed.source_status_label,
                     },
                 )
                 inserted += cursor.rowcount

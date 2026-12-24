@@ -108,6 +108,26 @@ def _row_key(expectation: Expectation, row: Mapping[str, Any]) -> str:
     return ":".join([expectation.key, *parts])
 
 
+# 그 모드의 회차가 정한 시간 안에 **시작했는가**만 본다. 매일 24시간 도는 수집(ADR 0133)에 쓰므로 요일과 시각을 묻지 않고,
+# 공고가 0건이어도 회차는 시작하므로 밤과 주말에 새 공고가 없는 것은 위반이 아니다.
+#
+# 소스 보류 중에는 회차가 소스를 부르기 전에 끝나 run을 남기지 않는다(ADR 0055 결정 3). 그 사고는 `source-hold`가 이미
+# 알리므로, 보류가 풀린 시각까지는 돌고 있던 것으로 본다. 보류가 풀린 뒤에도 정한 시간 동안 돌지 않으면 연다.
+#
+# 조건이 where가 아니라 having에 있는 이유: 표가 비어도 한 행을 내야 "한 번도 안 돌았다"가 위반이 된다.
+RUN_NOT_STARTED_SQL = """
+    select max(r.started_at) as last_started_at
+      from ingest.run r
+     where r.mode = %(mode)s
+    having coalesce(
+             greatest(
+               max(r.started_at),
+               (select max(coalesce(h.released_at, h.release_after)) from ingest.source_hold h)
+             ),
+             '-infinity'::timestamptz
+           ) < now() - %(stall_after)s::interval
+"""
+
 # 2026-09-10 사고 여섯 중 다섯이 예외가 아니라 조용한 멈춤이었다. 그 다섯을 이 목록이 직접 겨눈다.
 # 임계는 넉넉하게 잡는다. 좁게 잡으면 정상 변동에도 울려 사람이 알림을 무시하게 된다.
 EXPECTATIONS: tuple[Expectation, ...] = (
@@ -162,39 +182,27 @@ EXPECTATIONS: tuple[Expectation, ...] = (
     ),
     Expectation(
         key="capture-freshness",
-        title="영업시간에 열린 공고 수집이 멈추지 않았다",
-        what="영업시간인데 정시 수집(poll-open)이 45분 넘게 돌지 않았습니다",
-        impact="오늘 새로 올라온 공고가 화면에 나타나지 않습니다",
-        # 실시간 수집이 멈추면 오늘의 공고가 화면에 없다. 사람이 지금 움직여야 하는 유일한 DB 기대다.
+        title="열린 공고 수집이 멈추지 않았다",
+        what="정시 수집(poll-open)이 45분 넘게 새로 시작하지 않았습니다",
+        impact="새로 올라온 공고와 변경 내용이 화면에 나타나지 않습니다",
+        # 정시 수집이 멈추면 새 공고가 화면에 없다. 사람이 지금 움직여야 하는 일이라 긴급이다.
         severity="critical",
         runbook="docs/operations/collection-runbook.md#44-재부팅컨트롤러-재시작이-남긴-semaphore-교착-풀기-2026-09-10-eat-129",
-        # poll-open은 평일 08:00~19:50 KST에 10분마다 돈다. 그 창 안에서 마지막 run이 너무 오래됐다면
-        # 회차가 통째로 건너뛰어지고 있다는 뜻이다(2026-09-10 여섯 회차 누락).
-        #
-        # 영업시간 판정이 where가 아니라 having에 있는 이유: where에 두면 창 밖에서 행이 하나도 남지
-        # 않고, 집계 질의는 그래도 한 행을 내므로 max()가 NULL이 되어 `is null` 가지가 참이 된다.
-        # 2026-09-14 21시에 실제로 그렇게 울렸다 — `last_poll_open_at=None`이 그 자국이다. 매일 저녁과
-        # 주말마다 나던 거짓 경보이며, 아침 첫 회차가 그것을 해소로 닫아 두 번씩 알렸다.
-        #
-        # 창을 9시부터 여는 이유: 이 검사는 :03에도 돈다. 8시로 열면 08:03 회차가 "45분 안의 run"으로
-        # 인정할 수 있는 것이 그날 08:00 회차 하나뿐이고, 그 회차가 조금만 늦어도 전날 19:50과 비교해
-        # 거짓 경보가 난다. 9시로 열면 08:20~09:00 회차들이 이미 쌓여 있다. 대가는 아침 전체가 죽은
-        # 사고를 한 시간 늦게 아는 것이다.
-        sql="""
-            select max(r.started_at) as last_poll_open_at
-              from ingest.run r
-             where r.mode = 'poll-open'
-            having extract(isodow from now() at time zone 'Asia/Seoul') <= 5
-               and extract(hour from now() at time zone 'Asia/Seoul')
-                   between %(window_start_hour)s and %(window_end_hour)s
-               and (max(r.started_at) is null
-                    or max(r.started_at) < now() - %(stall_after)s::interval)
-        """,
-        parameters={
-            "window_start_hour": 9,
-            "window_end_hour": 19,
-            "stall_after": "45 minutes",
-        },
+        # poll-open은 매일 24시간 10분마다 돈다(ADR 0133). 마지막 run이 45분보다 오래됐다면 회차 네 번이 통째로 건너뛰어졌다는
+        # 뜻이다(2026-09-10 여섯 회차 누락). 성수기에 회차 하나가 45분을 넘겨 도는 동안에도 열린다(#907).
+        sql=RUN_NOT_STARTED_SQL,
+        parameters={"mode": "poll-open", "stall_after": "45 minutes"},
+    ),
+    Expectation(
+        key="results-freshness",
+        title="개찰 결과 수집이 멈추지 않았다",
+        what="개찰 결과 수집(poll-results)이 45분 넘게 새로 시작하지 않았습니다",
+        impact="낙찰 업체와 투찰 명단이 늦게 나타납니다. 새 공고 수집도 상태가 바뀐 공고를 다시 부르므로 결과가 아예 빠지지는 않습니다",
+        # 회차가 실패하면 `cron-workflow`가 알리지만, 회차가 아예 만들어지지 않으면(앞 회차가 매달린 Forbid, 멈춘 예약) 실패도
+        # 없다. poll-open이 결과를 늦게라도 받으므로 긴급이 아니다. 회차 하나는 성수기에도 1분 안팎이라(#907) 45분은 여유가 크다.
+        runbook="docs/operations/collection-runbook.md#44-재부팅컨트롤러-재시작이-남긴-semaphore-교착-풀기-2026-09-10-eat-129",
+        sql=RUN_NOT_STARTED_SQL,
+        parameters={"mode": "poll-results", "stall_after": "45 minutes"},
     ),
     Expectation(
         key="productive-freshness",
@@ -349,38 +357,95 @@ EXPECTATIONS: tuple[Expectation, ...] = (
     ),
     Expectation(
         key="value-check-target-waiting",
-        title="운영자가 넣은 확인 대상이 30분 안에 성적에 오른다",
-        what="운영자가 넣은 확인 대상 업체의 지난 12달 성적이 30분 넘게 계산되지 않았습니다",
-        impact="운영 성적 화면에 그 업체가 대기·계산 중·실패로만 보이고 숫자가 나오지 않습니다",
+        title="확인 대상과 값을 받는 업체가 30분 안에 성적에 오른다",
+        what="확인 대상이나 값을 받는 업체의 지난 12달 성적이 제때 계산되지 않았습니다",
+        impact="운영 성적 화면에 그 업체의 새 성적이 나오지 않고, 값을 받는 업체는 값 방식을 고를 성적이 없거나 옛것입니다",
         runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
-        # 재생 예약은 5분마다 대기 줄 하나를 집고 한 업체 재생은 몇 분이면 끝난다(ADR 0090 결정 8). 30분이 지나도 활성 성적에
-        # 없으면 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 계산이 실패했거나, 앞 줄이 밀린 것이다. 마지막 계산 build의 상태를
-        # 함께 실어 셋을 가른다. 실패한 대상은 다시 집지 않으므로 운영자가 빼고 다시 넣을 때까지 열려 있는 것이 맞다.
+        # 재생 예약은 5분마다 업체 하나를 집고 한 업체 재생은 몇 분이면 끝난다(ADR 0090 결정 8). 대상은 재생이 읽는 것과 같은 두 갈래
+        # (운영자 확인 대상 + 값 받는 등록 업체, ADR 0123 결정 2)다 — 확인 대상만 보면 고객 업체의 실패가 조용히 지나간다(#1308).
+        # 세 경우에 울린다.
+        #   1. 대상이 된 지 30분이 지나도 활성 성적에 없다: 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 실패했거나, 앞 줄이 밀렸다.
+        #   2. 활성 성적은 있는데 그 뒤의 다시 계산이 실패한 채 30분이 지났다: 달이 넘어간 계산이 멈춰 옛 성적이 남았다. 일시 오류로 곧
+        #      다시 계산될 것은 마지막 실행이 30분보다 새것이라 울리지 않는다. 지금 고른 기간보다 긴 기간을 계산하다 실패한 것은 뺀다 —
+        #      운영자가 긴 기간을 거두었으면 할 일이 없다.
+        #   3. 달이 넘어간 지 하루가 지나도 끝 달이 지난 달이 아니다. 첫날은 업체를 5분에 하나씩 다시 매기므로 기다린다.
+        # 마지막 계산 build의 상태와 실패 분류를 함께 실어 가른다.
         sql="""
-            with active as (
-              select s.supplier_party_id
+            with target as (
+              select supplier_party_id, max(since) as target_since, max(period_months) as period_months
+                from (select supplier_party_id, added_at as since, period_months
+                        from app.value_check_target
+                       where removed_at is null
+                      union all
+                      select supplier_party_id, target_since, 12
+                        from app.learned_pick_value_target) source
+               group by supplier_party_id
+            ),
+            active as (
+              select s.supplier_party_id, s.computed_in_build_id, s.to_month_kst
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where b.mart_name = 'value_model_score' and b.status = 'active'
             ),
             last_run as (
-              select distinct on (s.supplier_party_id) s.supplier_party_id, b.status
+              select distinct on (s.supplier_party_id) s.supplier_party_id, b.build_id, b.status, b.started_at,
+                     b.failure_category, s.from_month_kst, s.to_month_kst
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where s.computed_in_build_id = s.build_id
                order by s.supplier_party_id, s.build_id desc
             )
-            select t.value_check_target_id, t.supplier_party_id, t.added_at,
-                   coalesce(r.status, 'never-picked') as last_run_status
-              from app.value_check_target t
+            select t.supplier_party_id, t.target_since,
+                   coalesce(r.status, 'never-picked') as last_run_status,
+                   r.failure_category as last_failure_category,
+                   a.to_month_kst as scored_to_month
+              from target t
+              left join active a on a.supplier_party_id = t.supplier_party_id
               left join last_run r on r.supplier_party_id = t.supplier_party_id
-             where t.removed_at is null
-               and t.added_at < now() - interval '30 minutes'
-               and not exists (select 1 from active a where a.supplier_party_id = t.supplier_party_id)
-             order by t.added_at
+             where (a.supplier_party_id is null and t.target_since < now() - interval '30 minutes')
+                or (r.status = 'failed' and r.build_id > a.computed_in_build_id
+                    and r.from_month_kst >= r.to_month_kst - (t.period_months - 1) * interval '1 month'
+                    and r.started_at < now() - interval '30 minutes')
+                or a.to_month_kst < (date_trunc('month', (now() at time zone 'Asia/Seoul') - interval '1 day')
+                                     - interval '1 month')::date
+             order by t.target_since, t.supplier_party_id
         """,
         parameters={},
-        key_columns=("value_check_target_id",),
+        key_columns=("supplier_party_id",),
+    ),
+    Expectation(
+        key="value-check-drop-stuck",
+        title="대상에서 뺀 업체가 성적에서 30분 안에 빠진다",
+        what="성적 대상이 아닌 업체를 성적에서 빼는 일이 실패해 멈췄습니다",
+        impact="운영 성적 화면에 뺀 업체의 옛 성적이 남아 있습니다. 고객에게 주는 값에는 영향이 없습니다",
+        runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
+        # 빼기만 하는 회차도 일시 오류만 세 번까지 다시 하고 멈춘다. 멈춘 뒤의 회차는 건너뜀으로 성공하므로 예약 실패 알림이 닫힌다.
+        # 그래서 남은 줄을 여기서 본다(#1308). 어떤 업체든 새로 계산한 회차가 성공하면 함께 빠져 닫힌다.
+        sql="""
+            with active as (
+              select build_id from mart.build where mart_name = 'value_model_score' and status = 'active'
+            ),
+            drop_failure as (
+              select b.build_id, b.status, b.failure_category, b.started_at
+                from mart.build b
+               where b.mart_name = 'value_model_score' and b.status = 'failed'
+                 and b.build_id > (select build_id from active)
+                 and not exists (select 1 from mart.value_model_score_target s where s.build_id = b.build_id and s.computed_in_build_id = b.build_id)
+               order by b.build_id desc
+               limit 1
+            )
+            select s.supplier_party_id, f.status as last_run_status, f.failure_category as last_failure_category
+              from mart.value_model_score_target s
+              join active a on a.build_id = s.build_id
+              join drop_failure f on f.started_at < now() - interval '30 minutes'
+             where not exists (select 1 from app.value_check_target t
+                                where t.supplier_party_id = s.supplier_party_id and t.removed_at is null)
+               and not exists (select 1 from app.learned_pick_value_target v
+                                where v.supplier_party_id = s.supplier_party_id)
+             order by s.supplier_party_id
+        """,
+        parameters={},
+        key_columns=("supplier_party_id",),
     ),
     Expectation(
         key="failed-publication-window",

@@ -30,14 +30,15 @@ export const INTAKE_TODAY_LANE_MODES: readonly { readonly lane: IntakeTodayKind;
   { lane: "results", mode: RECONCILE_MODE, reconcile: true },
 ];
 
-/** 그 날 첫 줄이 앞날 저녁 회차에 붙을 수 있어 회차를 그 날 시작보다 사흘 앞(주말을 넘는 월요일)부터 본다. */
+/** 그 날 첫 줄이 앞날 저녁 회차에 붙을 수 있어 회차를 그 날 시작보다 사흘 앞부터 본다. 수집은 매일 돌지만(ADR 0133) 하루 이틀 멈춘 뒤의 첫 회차도 잡는다. */
 const RUN_LOOKBACK = "3 days";
 
-function instant(value: Temporal.Instant): SQL {
+export function instant(value: Temporal.Instant): SQL {
   return sql`${value.toString()}::timestamptz`;
 }
 
-function utc(column: SQL): SQL {
+/** 시각 열을 UTC 문자열로 낸다. JSON 줄 안의 시각은 driver가 풀지 않으므로 꼴을 여기서 정한다. */
+export function utc(column: SQL): SQL {
   return sql`to_char(${column} at time zone 'UTC', ${UTC_INSTANT_FORMAT})`;
 }
 
@@ -186,6 +187,41 @@ function detailColumns(kind: IntakeTodayKind, buildId: bigint): SQL {
     ) detail`;
 }
 
+/**
+ * 고른 공고(`page`: `auction_attempt_id`를 가진 줄)에 화면이 그릴 공고 사실을 붙인다. 오늘 수집의 쪽과 전국 현황판의 묶음이 같은 칸을 읽는다.
+ */
+export function pageDetailSql(kind: IntakeTodayKind, buildId: bigint, page: SQL): SQL {
+  return sql`
+      select page.*, detail.*,
+             source.region_sido_code_value_id, source.region_sigungu_code_value_id,
+             source.base_amount::text as base_amount, source.currency, source.floor_rate::text as floor_rate
+        from ${page} page
+        ${detailColumns(kind, buildId)}`;
+}
+
+/** `pageDetailSql` 한 줄의 공고 사실을 `json_build_object`에 넣을 이름·값 쌍으로 낸다. 읽는 쪽은 `intakeNoticeFactsOf`·`intakeResultFactsOf`다. */
+export function rowFactsJsonEntries(row: SQL): SQL {
+  return sql`
+                      'auction_attempt_id', ${row}.auction_attempt_id::text,
+                      'organization_id', ${row}.organization_id::text,
+                      'organization_label', ${row}.organization_label,
+                      'title', ${row}.title,
+                      'display_bid_no', ${row}.display_bid_no,
+                      'sido', ${codeJson(sql`${row}.region_sido_code_value_id`)},
+                      'sigungu', ${codeJson(sql`${row}.region_sigungu_code_value_id`)},
+                      'base_amount', ${row}.base_amount,
+                      'currency', ${row}.currency,
+                      'floor_rate', ${row}.floor_rate,
+                      'closes_at', ${row}.closes_at,
+                      'opens_at', ${row}.opens_at,
+                      'opened_at', ${row}.opened_at,
+                      'winner_party_id', ${row}.winner_party_id,
+                      'winner_label', ${row}.winner_label,
+                      'awarded_bid_rate', ${row}.awarded_bid_rate,
+                      'list_count', ${row}.list_count,
+                      'item_label', ${row}.item_label`;
+}
+
 /** 품목 원자가 하나라도 붙은 공고인가다. 원자 다리표는 열린 공고 목록·넣을 공고 품목 칸과 같은 `open_auction_snapshot_item`이다. */
 function anyItem(snapshotId: SQL, codes: readonly string[] | null): SQL {
   const match = codes === null ? sql`true` : sql`item_atom.code = any(${textArrayLiteral(codes)}::text[])`;
@@ -253,38 +289,14 @@ export function intakeTodayPageQuery(scope: IntakeTodayScope & { readonly buildI
        order by chosen.arrived_at desc, chosen.auction_attempt_id desc
        limit ${query.limit + 1}
     ),
-    page_detail as (
-      select page.auction_attempt_id, page.arrived_at, page.run_id, page.run_row_count, detail.*,
-             source.region_sido_code_value_id, source.region_sigungu_code_value_id,
-             source.base_amount::text as base_amount, source.currency, source.floor_rate::text as floor_rate
-        from page
-        ${detailColumns(scope.kind, scope.buildId)}
-    )
+    page_detail as (${pageDetailSql(scope.kind, scope.buildId, sql`page`)})
     select exists (select 1 from cursor_key) as cursor_found,
            (select count(*)::integer from chosen) as total,
            coalesce((
              select json_agg(json_build_object(
-                      'auction_attempt_id', page_detail.auction_attempt_id::text,
                       'run_id', page_detail.run_id,
                       'run_row_count', page_detail.run_row_count,
-                      'arrived_at', ${utc(sql`page_detail.arrived_at`)},
-                      'organization_id', page_detail.organization_id::text,
-                      'organization_label', page_detail.organization_label,
-                      'title', page_detail.title,
-                      'display_bid_no', page_detail.display_bid_no,
-                      'sido', ${codeJson(sql`page_detail.region_sido_code_value_id`)},
-                      'sigungu', ${codeJson(sql`page_detail.region_sigungu_code_value_id`)},
-                      'base_amount', page_detail.base_amount,
-                      'currency', page_detail.currency,
-                      'floor_rate', page_detail.floor_rate,
-                      'closes_at', page_detail.closes_at,
-                      'opens_at', page_detail.opens_at,
-                      'opened_at', page_detail.opened_at,
-                      'winner_party_id', page_detail.winner_party_id,
-                      'winner_label', page_detail.winner_label,
-                      'awarded_bid_rate', page_detail.awarded_bid_rate,
-                      'list_count', page_detail.list_count,
-                      'item_label', page_detail.item_label
+                      'arrived_at', ${utc(sql`page_detail.arrived_at`)},${rowFactsJsonEntries(sql`page_detail`)}
                     ) order by page_detail.arrived_at desc, page_detail.auction_attempt_id desc)
                from page_detail
            ), '[]'::json) as rows`;

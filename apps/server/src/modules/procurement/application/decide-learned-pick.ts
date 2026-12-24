@@ -21,6 +21,7 @@ import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import type { DecideFirmValueModels, FirmValueModels } from "./decide-firm-value-models";
 import { marketPickFor, type DecideMarketPick, type MarketPickDecision } from "./decide-market-pick";
 import type { LearnedPickModelRecord, LearnedPickFirmsReader, LearnedPickValues } from "./learned-pick-reader";
+import type { ValueReads } from "../shared/value-reads/application/value-reads";
 
 /** 학습 맞춤 업체가 지금 계산식으로 물러선 까닭이다. 공개 계약의 enum과 같은 값이다. */
 export type LearnedPickFallbackReason =
@@ -46,7 +47,10 @@ export type LearnedPickDecision =
     readonly supplierPartyId: bigint;
     /** 워크스페이스의 등록 사업자가 지금도 이 업체에 이어지는가. 끊겼으면 모든 줄이 물러선다(ADR 0076 결정 7). 둘러보기는 늘 참이다. */
     readonly linked: boolean;
-    /** 값 표를 읽지 못했으면 null이다. 장애로 넣을 공고 전체를 잃지 않게 모든 줄이 물러선다. */
+    /**
+     * 값 표를 읽지 못했으면 null이다. 장애로 넣을 공고 전체를 잃지 않게 옛 학습 맞춤 칸은 까닭을 달고 물러선다. 사업장 값 칸은 물러선 값을
+     * 내지 않고 읽지 못함으로 닫는다(`businessValueFor`, #1308).
+     */
     readonly values: LearnedPickValues | null;
     /** 그 업체 혼자의 이번 달 맞춤(B0)이다. 물러설 때 이 한 장을 낸다. */
     readonly fallback: MarketPickDecision;
@@ -106,12 +110,21 @@ export function decisionForBusiness(valued: WorkspaceLearnedPick, business: { re
   return business.supplierPartyId === null ? { kind: "off" } : valued.firms.get(business.supplierPartyId) ?? { kind: "off" };
 }
 
+/** 업체 하나의 K2 값 줄이 읽기 계약을 어겼다(`LearnedPickFirmsReader.readFirms`의 null). 로그에는 이 이름만 남고 업체는 남지 않는다. */
+export class LearnedPickRowsInvalid extends Error {
+  constructor() {
+    super("Learned pick rows of a firm violate the read contract");
+    this.name = "LearnedPickRowsInvalid";
+  }
+}
+
 export class DecideLearnedPick {
   constructor(
     private readonly snapshot: UnitOfWork,
     private readonly accounts: Pick<AccountLearnedFirmReader, "readForValues">,
     private readonly reader: LearnedPickFirmsReader,
     private readonly decideMarketPick: DecideMarketPick,
+    private readonly reads: ValueReads,
     private readonly decideModels: Pick<DecideFirmValueModels, "decide" | "decideFirms"> | null = null,
   ) {}
 
@@ -154,11 +167,12 @@ export class DecideLearnedPick {
     supplierPartyIds: readonly bigint[],
   ): Promise<ReadonlyMap<bigint, LearnedPickDecision>> {
     if (supplierPartyIds.length === 0) return new Map();
-    const [values, market] = await Promise.all([
-      this.reader.readFirms({ supplierPartyIds, auctionAttemptIds: input.auctionAttemptIds })
-        .catch((): ReadonlyMap<bigint, LearnedPickValues | null> => new Map()),
+    const [read, market] = await Promise.all([
+      this.reads.read("learned", () => this.reader.readFirms({ supplierPartyIds, auctionAttemptIds: input.auctionAttemptIds })),
       this.decideMarketPick.decideFirmsWithRounds({ supplierPartyIds, month: input.month }),
     ]);
+    const values: ReadonlyMap<bigint, LearnedPickValues | null> = read.ok ? read.value : new Map();
+    if (read.ok && supplierPartyIds.some((id) => (values.get(id) ?? null) === null)) this.reads.fail("learned", new LearnedPickRowsInvalid());
     const fallbacks = market.decisions;
     // 선정은 늘 정하고(고객 값 한 칸이 선정 모델을 먼저 쓴다), V6는 B0가 읽은 업체 시장 회차로 고른다(ADR 0124, ADR 0125).
     const models = this.decideModels === null
@@ -179,13 +193,14 @@ export class DecideLearnedPick {
   }
 
   private async decideFor(input: Omit<LearnedPickInput, "scope">, supplierPartyId: bigint): Promise<LearnedPickDecision> {
-    const [values, fallback, models] = await Promise.all([
-      this.reader.read({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds }).catch(() => null),
+    const [read, fallback, models] = await Promise.all([
+      this.reads.read("learned", () => this.reader.read({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds })),
       this.decideMarketPick.decide({ supplierPartyId, month: input.month }),
       this.decideModels === null
         ? Promise.resolve(undefined)
         : this.decideModels.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds, allModels: input.withModels === true }),
     ]);
+    const values = read.ok ? read.value : null;
     return models === undefined
       ? { kind: "on", supplierPartyId, linked: true, values, fallback }
       : { kind: "on", supplierPartyId, linked: true, values, fallback, models };

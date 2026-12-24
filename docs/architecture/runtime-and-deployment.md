@@ -37,15 +37,20 @@ flowchart LR
 [수집 쓰기 지도](ingestion-write-map.md)가 모듈 단위로 답한다.
 
 `marts`(7)는 `WorkflowTemplate`의 실제 task이며 `project` 뒤에 붙고 CLI `build-marts`를 부른다.
-mutex는 `eatbid-core-publication`이 아니라 **`eatbid-mart-build`**다. 같은 mutex를 쓰면 mart 빌드가
-다음 수집의 발행을 막아 소스 관측이 늦어지는데, mart는 파생물이라 stale이 정상 상태다(ADR 0011).
+mutex는 전용 **`eatbid-open-snapshot-build`**다([ADR 0133](../adr/0133-collect-all-day-every-day.md) 결정 3). `eatbid-core-publication`과
+같으면 mart 빌드가 다음 수집의 발행을 막고, 과거 기록·업체·학습·값 계산의 `eatbid-mart-build`와 같으면 밤에도 도는 정시 수집이 몇십 분짜리
+계산 뒤에서 기다린다.
+
+**새로 지어도 같은 내용이면 활성 스냅샷 build를 그대로 쓴다(ADR 0133 결정 2).** 목록에서 온 값, 공고마다의 최신 개정본, 제외 기록, 계산 버전과
+이미지가 활성 build 때와 같을 때이고 상한은 25분이다. 발행은 건너뛰지 않으며, 활성 포인터가 움직이지 않으므로 web 캐시도 비우지 않는다.
+그동안 화면의 `○○까지 반영`은 다음 build가 올라올 때까지 30분 남짓 앞 회차의 시각에 머물 수 있다. 규칙은 `mart/open_snapshot_reuse.py`가 소유한다.
 
 **`marts`는 열린 공고 스냅샷만 만든다(2026-09-29, EAT-300, [ADR 0060](../adr/0060-history-marts-on-schedule.md)).**
 열린 공고를 읽는 `scheduled-pipeline`(poll-open)·`reconcile-pipeline`(daily-reconcile)에만 붙고, backfill·replay DAG는
 `project`·`replay`에서 끝난다. 과거 기록 mart(`org_round_summary`+품목 다리표, `win_rate_distribution_monthly`)는
 CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 같은 템플릿의 entrypoint `history-marts`
 (CLI `build-history-marts`)로 만든다. 입력은 가장 늦게 발행된 publication이고, 그것을 같은 `calc_version`으로 이미
-반영한 활성 build가 있으면 아무것도 하지 않고 성공한다. mutex는 같은 `eatbid-mart-build`, priority는 40이다. 발행마다
+반영한 활성 build가 있으면 아무것도 하지 않고 성공한다. mutex는 `eatbid-mart-build`(스냅샷 단계는 쓰지 않는다), priority는 40이다. 발행마다
 세 mart를 다 만들던 때 poll-open 한 회차가 36~46분(그중 marts 16~29분)이 되어 하루 72회 계획 중 5~24회만 돌았다.
 시각의 근거(개찰 반영·기존 예약과의 분 충돌)는 ADR 0060 결정 4와 `history-marts.yaml` 주석이다.
 업체 상세가 읽는 업체 회차 mart(`firm_round_entry`)는 이 묶음에 들지 않는다. CronWorkflow `eatbid-firm-marts`가 매일 21:36 KST에
@@ -78,7 +83,8 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 고르고(성적이 없거나 끝 달이 지난 달보다 앞선 업체), 없으면 쓰지 않고 바로 끝난다.
 있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2·V6로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
 `eatbid-mart-build`이고 priority는 과거 기록 mart(40)·학습 맞춤(30)·재처리 전진(20)보다 낮고 회수(10)보다 높은 15다 — 정시 수집 뒤의 mart 짓기를 밀어내지 않는다. 회차마다
-대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상을 알린다. 지난 달 K2 모형은
+대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상(확인 대상과 값 받는 등록 업체)을 알린다.
+DB 일시 오류로 실패한 계산은 다음 회차가 모두 세 번까지 다시 하고, 계산 오류는 같은 달에 되풀이하지 않는다(ADR 0123 2026-12-24 보완). 지난 달 K2 모형은
 이미지에 실린 연구 달별 모형(`value_check/archive/`)을 운영자 entrypoint `value-check-model-archive`로 한 번 보관한다(활성화하지 않음).
 절차는 [확인 대상 재생 운영](../operations/value-check-replay.md)이 소유한다.
 
@@ -107,8 +113,8 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | mode | 목적 | 초기 예약 |
 |---|---|---|
 | `watch` (ADR 0115, Accepted·감지까지 구현, 예약은 `suspend: true`로 배포) | 새 공고 감지. 목록을 다 읽고 활성 발행에 없던 공고만(공고당 3회까지) 부른 뒤 공고별 현재 상태를 갱신하고, 값·사업장 파생값은 사건이 제출하는 별도 Workflow가 잇는다(§2.9) | 24시간 2분 간격 |
-| `poll-open` | 열린 공고·변경을 업무시간에 짧은 지연으로 반영. 상세는 목록 신호가 바뀐 공고만 다시 부른다(§2.4) | 평일 08:00~19:50 KST 10분 간격(§2.5). ADR 0115(Accepted)를 구현하면 같은 일(새 공고의 안전망 포함)을 24시간 10분 간격으로(공고별 현재 상태 조각 뒤) |
-| `poll-results` | 평일 오전 개찰 결과(명단)를 공개 뒤 몇 분 안에 core에 앉힘. 목록은 다 읽고 상세는 상태 라벨이 바뀐 공고만 부른다(§2.7, [ADR 0064](../adr/0064-results-only-collection-lane.md)) | 평일 09:00~12:25 KST 5분 간격 |
+| `poll-open` | 열린 공고·변경을 짧은 지연으로 반영. 상세는 목록 신호가 바뀐 공고만 다시 부른다(§2.4) | 매일 24시간 10분 간격(§2.5, [ADR 0133](../adr/0133-collect-all-day-every-day.md)) |
+| `poll-results` | 개찰 결과(명단)를 공개 뒤 몇 분 안에 core에 반영. 목록은 다 읽고 상세는 상태 라벨이 바뀐 공고만 부른다(§2.7, [ADR 0064](../adr/0064-results-only-collection-lane.md)) | 매일 24시간 5분 간격(ADR 0133) |
 | `daily-reconcile` | 전체 상태·변경·개찰·낙찰을 재대조. 창 안 공고 전부의 상세를 부르는 강제 재호출이다 | 일 1회 |
 | `backfill` | 날짜×지역×상태 범위를 채움. 창을 고르는 판단은 사람이 아니라 예약이 하고 사람은 floor date를 선언한다([ADR 0052](../adr/0052-backfill-progress-recovery-and-advance.md)) | 전진 CronWorkflow |
 | `replay` | 기존 raw를 새 parser/projector version으로 재해석 | ad hoc |
@@ -233,7 +239,7 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
   봉인되지 않은 회차는 기준에서 빠지므로 그 회차에만 보였던 변화는 다음 회차가 다시 잡는다.
 - `discover`는 `detail_count`·`refetch_reasons`·`baseline_source_release_id`를 machine result로 남긴다.
   "왜 이 공고를 이번 회차에 안 불렀나"는 그 파일과 request unit 부재로 답한다.
-- 상세 0건인 회차도 목록 관측·봉인·발행·mart 스냅샷까지 간다. capture는 `withParam: []`로
+- 상세 0건인 회차도 목록 관측·봉인·발행까지 가고, 스냅샷 단계는 내용이 같으면 활성 build를 그대로 쓴다(ADR 0133 결정 2). capture는 `withParam: []`로
   건너뛰어지고 그 output `observation-ids`의 `valueFrom.default: "[]"`가 normalize를 같은 방식으로
   건너뛰게 한다. Argo v4.0.8은 건너뛴 task의 선언된 output에 default만 채운다.
 - 창 사이 중복 제거(§2.2)는 여전히 하지 않는다. 이 정책은 poll-open의 회차 사이 판단이며 backfill 창
@@ -242,12 +248,18 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 ### 2.5 poll-open 주기 10분과 신규 공고 노출 SLO 15분 (2026-09-10, EAT-151)
 
 > ADR 0115(Accepted, #629)가 이 절의 SLO를 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 공고와 값이 함께 보임, 24시간 p95 10분·p99 30분" 하나로 바꾼다(§2.9).
-> 승인 전까지 아래가 운영 사실이다.
+> 그 SLO를 구현할 때까지 아래가 운영 사실이다.
 
-**`poll-open`은 평일 08:00~19:50 KST에 10분마다 돈다(`*/10 8-19 * * 1-5`, `timezone: Asia/Seoul`).**
+**`poll-open`은 매일 24시간 10분마다 돈다(`*/10 * * * *`, `timezone: Asia/Seoul`).** 2026-12-24 전에는 평일 08:00~19:50에만 돌아, 저녁과
+주말에 올라온 공고는 다음 아침에야 보였다.
 2026-09-05 cutover의 30분 주기로는 신규 공고가 최대 35분 늦게 보였다(회차 실행 3~5분, 신규 공고 하루
 60→133건, [2026-09-10 걸어본 기록](../notes/2026-09-10-web-walkthrough.md) §5). 상세는 신규·변경 공고만
-부르므로(§2.4) 주기를 올려 늘어나는 소스 호출은 회차당 목록 page 1~2장뿐이며 하루 회차 수는 24→72다.
+부르므로(§2.4) 회차를 늘려 더해지는 소스 호출은 회차당 준비 요청 하나와 목록 page 1~2장(성수기 약 8장), 그리고 그 사이 투찰 수가 바뀐 공고의 상세다.
+투찰 수도 재호출 신호라 저녁, 밤, 주말에 들어온 투찰은 회차마다 그 공고의 상세를 부른다. 하루 회차 수는 24→72(2026-09)→144(2026-12)다.
+
+- **밤과 저녁의 다른 예약과 다투지 않는다.** 백필은 소스 semaphore key가 다르고, 과거 기록·업체·학습·값 계산은 mart mutex가 다르다(ADR 0133 결정 3).
+  재대조(07:00)는 스냅샷 단계에서만 정시 수집과 순서를 지킨다. 겹침을 시간대를 막아서 풀지 않는다.
+- **밤과 주말의 0건은 정상이다.** 감시는 회차가 시작했는지(`capture-freshness`, 결과 수집은 `results-freshness`, 45분)를 요일과 시각 없이 보고, 0건이 이어지는 것은 평일 9~16시에만 본다.
 
 - **SLO: 신규 공고가 eaT에 뜬 뒤 15분 안에 우리 화면에 보인다.** 근거는 주기 10분(공고가 tick 직후에 떠도
   다음 tick까지 10분) + 회차 실행 최대 5분(discover→marts, 2026-09-10 실측 3~5분) = 15분이다. 발행·mart
@@ -283,7 +295,8 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
   기준 다른 30분 칸일 때만 다시 부른다(`POST_DEADLINE_REFETCH_INTERVAL`). 주기와 무관하게 창 안 재호출은
   네 번이고, 상태가 바뀐 공고는 칸과 무관하게 `signal-changed`로 즉시 부른다. 봉인되지 못한 회차는 기준이
   되지 못하므로 그 회차가 놓친 칸은 다음 회차가 다시 부른다. 창 안 몫은 회차당 약 3분의 1이 된다.
-- **전진 백필.** `backfill-advance`는 평일 `0 0-7,12-23 * * 1-5`, 주말 `0 * * * 0,6`이었다(2026-10-16부터 평일 05~19시도 비운다, §2.8). 07시 회차는 창
+- **전진 백필.** 아래의 08시는 정시 수집이 08시에 시작하던 때의 기준이다. 08~11시를 비우는 까닭(성수기 오전에 소스를 비켜 준다)은 정시 수집이 24시간 도는
+  지금도 같다. `backfill-advance`는 평일 `0 0-7,12-23 * * 1-5`, 주말 `0 * * * 0,6`이었다(2026-10-16부터 평일 05~19시도 비운다, §2.8). 07시 회차는 창
   하나(실측 15~25분)라 08시 전에 끝나고, 길어져도 `concurrencyPolicy: Forbid`라 새 창은 열리지 않는다.
   하루 진도는 평일 24창에서 20창으로 준다(2026-10-16 하루 동안 평일 05~19시도 비웠다가 같은 날 되돌렸다, §2.8). 재처리 전진(replay-advance)은 소스를 부르지 않아 이 변경에서
   그대로 두지만 발행 mutex를 함께 쓰므로, 08:25 회차가 poll-open 발행을 늦추는지는 아래 실측 항목에 넣는다.
@@ -292,11 +305,12 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 
 ### 2.7 개찰 결과 전용 수집 줄 (2026-10-11, EAT-335, ADR 0064)
 
-**`poll-results`는 평일 09:00~12:25 KST에 5분마다 목록을 다 읽고, 상태 라벨이 바뀐 공고의 상세만 다시 부른다.** 명단은 낙찰
+**`poll-results`는 매일 24시간 5분마다(`*/5 * * * *`) 목록을 다 읽고, 상태 라벨이 바뀐 공고의 상세만 다시 부른다.** 2026-12-24 전에는 평일
+09:00~12:25에만 돌아 오후 개찰은 정시 수집이 받았다. 명단은 낙찰
 전이 때 처음 공개되므로(§2.6) 이 줄은 정시 수집 회차 크기와 무관하게 공개 뒤 몇 분 안에 명단을 core에 앉힌다.
 
 - 진입점 `results-pipeline`은 discover·capture만 결과 전용 key `eatbid-source-results`(1)를 쓰는 변형이고 normalize·validate·
-  project는 scheduled-pipeline과 같다. marts는 잇지 않는다 — 스냅샷 활성화가 마지막 build 승리라 오래된 poll-open build와 앞뒤가
+  project는 scheduled-pipeline과 같다. 매시 백업(:05~:36)·재대조·백필·학습·값 계산과 key나 mutex를 함께 쓰지 않는다. marts는 잇지 않는다 — 스냅샷 활성화가 마지막 build 승리라 오래된 poll-open build와 앞뒤가
   뒤집힌다. 목록 스냅샷은 poll-open이 다음 회차에 맞춘다.
 - 기준 release는 모드별이다(`refetch_baseline.baseline_run_modes`). poll-open·daily-reconcile은 그 둘의 봉인 release만, 결과 줄은
   그 둘에 자기 release를 더해 고른다. 결과 줄 release가 정시 수집 기준이 되면 투찰 수만 바뀐 공고를 정시 수집이 놓친다.
@@ -386,8 +400,8 @@ flowchart LR
   항목은 이 배포 시점에 이미 돌던 backfill이 스냅샷으로 쥔 과도기 key `eatbid-source-limit` 때문에
   셋이지만(제거 조건은 semaphore.yaml), 동시 사용은 그 실행이 끝날 때까지도 여전히 2다. 아래에서 더
   설명한다.
-- **소스가 우리를 막으면 다음 정시 실행이 그 결정을 읽는다**(ADR 0055). `capture`가 403·429를 보면
-  `ingest.source_hold`에 보류를 적고, 길이는 지난 24시간의 보류 수로 15분부터 두 배씩 늘어 24시간에서 멈춘다.
+- **소스가 우리를 막으면 다음 정시 실행이 그 결정을 읽는다**(ADR 0055). 준비 요청, 목록, 상세 가운데
+  어느 요청이든 403·429를 받으면 `ingest.source_hold`에 보류를 적는다. 이미 열린 보류가 있으면 새로 적지 않는다(ADR 0133 결정 5). 길이는 지난 24시간의 보류 수로 15분부터 두 배씩 늘어 24시간에서 멈춘다.
   전진의 `decide`는 열린 보류가 있으면 `has-window=false`로 조용히 건너뛰고, poll-open의 `discover`는 소스를
   부르기 전에 `SOURCE_THROTTLED`(75)로 끝나 `cron-workflow` 위반이 사람에게 든다. 프로세스 안 재시도와
   `retryStrategy`는 정시 실행의 경계를 넘지 못하므로 이 결정은 표에 있어야 한다. 사람이 부르는 백필·replay는
@@ -667,7 +681,7 @@ main 병합
     옛 버전으로 남는다. Argo 자동 동기화는 같은 커밋에서 실패한 sync를 다시 하지 않으므로 다음 릴리스나 사람의 동기화가 다시 시도한다.
   - auto-sync를 끄거나 빈틈을 기다리지 않는다. 평일 정시 수집(08~19시) 회피도 없앴다. 수집 거래는 가장 긴 정시 반영이 2.7~4.7분이고,
     백필·재처리 반영은 ADR 0084 2단계로 수 초 묶음이 됐다. dataplane·server에는 짧은 `lock_timeout`이 없어, 재시도하는 ALTER
-    뒤에 2초 줄을 서도 늦어질 뿐 실패하지 않는다. 백업·mart 시각에는 ADR 0087(PR #367)의 deny sync window가 동기화 시작 자체를
+    뒤에 2초 줄을 서도 늦어질 뿐 실패하지 않는다. 2026-12-24부터 정시 수집이 24시간 돌아 수집이 쉬는 빈틈은 없다(ADR 0133). 백업·mart 시각에는 ADR 0087(PR #367)의 deny sync window가 동기화 시작 자체를
     미룬다. 창이 없어도 재시도가 기다린다.
   - 예약을 멈춰야 하면 `suspend: true`를 커밋한다(ADR 0084 결정 5). kubectl로 바꾼 suspend는 다음 동기화가 git 값으로
     되돌리며, 그것이 정상 동작이다(`ignoreDifferences`를 두지 않는다).
@@ -867,7 +881,8 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 알림의 출처는 둘, 도착지는 하나다. 업무·파이프라인 기대는 클러스터 **안**에서 DB를 읽어 내고, 생존 확인은
 클러스터 **밖**에 둔다. 안에 있는 감시는 기계가 죽을 때 함께 죽는다. 생존 확인의 방향은 미는 쪽이다.
 밖에서 당기려면 Kubernetes API나 내부 지표를 외부에 열어야 하고 그것은 §7이 금지한다. 같은 회차에서 생긴
-위반은 묶어서 한 통으로 보낸다. 그러나 미해결이라고 침묵하지는 않는다 — critical은 60분마다 다시 울리고,
+위반은 묶어서 한 통으로 보낸다. 그러나 미해결이라고 침묵하지는 않는다 — critical은 60분마다 다시 울리고(밤 23~07시의
+소스 보류와 그 때문에 실패한 정시 수집은 아침에 다시 알린다, ADR 0133 결정 4),
 나머지는 하루 두 번 상태 보고에 나이와 함께 실린다(ADR 0054 결정 1; "해소까지 반복 안 함"이 2026-09-16
 main 5일 방치를 만들었다). 열린 위반과 보낸 통은 `monitoring.violation`·`monitoring.notification` 표에 남아
 Grafana와 psql이 같은 것을 읽는다(ADR 0054 결정 2).

@@ -103,6 +103,7 @@ import { DrizzleOwnBidReader } from "../../src/modules/procurement/infrastructur
 import { DrizzleCollectionMonitorReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import { DrizzleIntakeStatusReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
 import { DrizzleIntakeTodayReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader";
+import { DrizzleNationalBoardReader } from "../../src/modules/operations/national-board/infrastructure/drizzle/drizzle-national-board-reader";
 import { DrizzleCodeReader } from "../../src/modules/reference/infrastructure/drizzle/drizzle-code-reader";
 import type { PlanSamples } from "./plan-samples";
 
@@ -273,6 +274,14 @@ export const planScenarios: readonly PlanScenario[] = [
     // 홈이 읽는 창은 이번 달 앞 넉 달 첫날부터 지금까지다. 다섯 달을 넉넉히 잡아 표본 업체의 줄을 한 문장으로 읽는다(#1178).
     run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleMyHomeReader().findRosterFacts(snapshot, {
       ...windowBefore(samples, 155),
+      supplierPartyIds: [samples.supplierPartyId],
+    })),
+  },
+  {
+    reader: procurement("drizzle-my-home-reader.ts"),
+    name: "홈 — 최근 1년에 넣은 공고가 가장 많은 시도",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleMyHomeReader().findTopSido(snapshot, {
+      ...windowBefore(samples, 365),
       supplierPartyIds: [samples.supplierPartyId],
     })),
   },
@@ -1009,6 +1018,23 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.winners(results, 10);
       await reader.openings({ buildId: resultBuild, from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
     },
+  },
+  {
+    reader: "apps/server/src/modules/operations/national-board/infrastructure/drizzle/drizzle-national-board-reader.ts",
+    name: "홈 전국 현황판(지역 사전·지역별 건수·다음 개찰일, 가장 최근에 들어온 때, 시간순 목록의 첫 쪽·지역 거름·다음 쪽·묶음 이어 읽기)",
+    run: ({ database, samples }) => new DrizzleNationalBoardReader(database).inSnapshot(async (snapshot) => {
+      const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
+      const page = { before: null, instants: 30, rowsPerGroup: 7 };
+      const everything = { kind: null, sidoId: null, sigunguIds: null };
+      const picked = { kind: null, sidoId: samples.sidoCodeValueId, sigunguIds: [samples.sigunguCodeValueId] };
+      await snapshot.regionCodes(samples.anchor);
+      await snapshot.regionCounts(window);
+      await snapshot.nextOpening(window.from, window.from.add({ hours: 24 * 15 }));
+      await snapshot.latestArrival(window.from.subtract({ hours: 24 * 7 }), window.until);
+      await snapshot.feedPage(window, everything, page);
+      await snapshot.feedPage(window, picked, { ...page, before: samples.anchor });
+      await snapshot.feedGroup(window, { ...everything, kind: "results" }, { kind: "results", arrivedAt: samples.anchor, after: samples.auctionAttemptId, rows: 200 });
+    }),
   },
   {
     reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader.ts",

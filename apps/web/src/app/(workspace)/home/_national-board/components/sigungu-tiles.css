@@ -1,0 +1,131 @@
+/* 시군구 타일이다(#1182). 자리가 넓으면 실제 위치대로 놓은 격자, 좁으면(휴대폰) 옆으로 넘기는 한 줄이다. 바탕은 칸 그림색 하나를 짙기로 나눠 쓴다. `color-mix`를
+   크롬 109(ADR 0126)가 몰라 뒤에 깐 판의 투명도로 칠한다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='sigungu-tiles'] {
+    /* 옅은 바탕의 한도다. 여기까지는 짙은 글자가 대비 4.5를 넘는다(밝은 바탕 0.65, 어두운 바탕 0.49에서 끊긴다). */
+    --tile-soft: 0.64;
+  }
+  .dark [data-slot='sigungu-tiles'] {
+    --tile-soft: 0.48;
+  }
+}
+
+@layer utilities {
+  /* 이름을 두 번 적은 것은 공용 ToggleGroup의 배치를 이기기 위해서다. */
+  div[data-slot='sigungu-tiles'][data-slot] {
+    display: flex;
+    width: auto;
+    min-width: 0;
+    align-items: stretch;
+    gap: 0.25rem;
+    /* 고른 타일의 테두리와 초점 고리가 스크롤 자리에서 잘리지 않게 안쪽을 비운다. */
+    margin: -6px;
+    padding: 6px;
+    overflow-x: auto;
+  }
+  [data-slot='sigungu-tiles'] > [data-slot='sigungu-tile'] {
+    min-width: 3.5rem;
+    min-height: 2.75rem;
+    color: var(--tile-ink);
+    letter-spacing: -0.04em;
+  }
+  [data-slot='sigungu-tile']::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background-color: var(--tile-mark);
+    opacity: calc(var(--strength) * var(--tile-soft));
+    transition: opacity 250ms;
+    content: '';
+  }
+  [data-slot='sigungu-tiles'] > [data-heat='full'] {
+    color: var(--eb-panel);
+  }
+  [data-heat='full']::before {
+    opacity: 1;
+  }
+  [data-slot='sigungu-tiles'] > [data-heat='none'] {
+    color: var(--tile-sub);
+  }
+  [data-heat='none']::before {
+    background-color: var(--eb-panel);
+    opacity: 0.35;
+  }
+  [data-slot='sigungu-name'] {
+    font-size: 0.875rem;
+    line-height: 1.25;
+    font-weight: 600;
+  }
+  [data-slot='sigungu-count'] {
+    font-size: 1.0625rem;
+    line-height: 1.2;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  [data-slot='sigungu-tile'][aria-pressed='true'] {
+    outline: 3px solid var(--tile-ink);
+    outline-offset: -1px;
+  }
+  @media (hover: hover) {
+    [data-slot='sigungu-tile'][aria-pressed='false']:hover {
+      outline: 2px solid var(--tile-mark);
+      outline-offset: -1px;
+    }
+  }
+  /* 초점은 지도 이름표와 같은 모양이다. 고른 타일의 테두리도 짙어서 사이에 바탕색 테를 둔다. 이웃 타일보다 앞에 선다. */
+  [data-slot='sigungu-tiles'] > [data-slot='sigungu-tile']:focus-visible {
+    z-index: 1;
+    outline: 2px solid var(--eb-ink-1);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--eb-panel);
+  }
+  [data-slot='sigungu-tiles'] > [data-slot='sigungu-tile'][aria-pressed='true']:focus-visible {
+    outline-offset: 4px;
+    box-shadow:
+      0 0 0 2px var(--tile-ink),
+      0 0 0 4px var(--eb-panel);
+  }
+
+  @container tile-side (width >= 24rem) and (height >= 24rem) {
+    div[data-slot='sigungu-tiles'][data-slot] {
+      display: grid;
+      min-height: 0;
+      flex: 1;
+      grid-template-columns: repeat(var(--columns), minmax(0, 4.25rem));
+      grid-template-rows: repeat(var(--rows), minmax(0, 3.625rem));
+      align-content: start;
+      overflow: visible;
+    }
+    [data-slot='sigungu-tiles'] > [data-slot='sigungu-tile'] {
+      min-width: 0;
+      min-height: 0;
+    }
+  }
+  /* 좁은 노트북과 태블릿의 타일은 32~40px이다. 세 글자 이름이 들어가게 글자와 틈을 줄인다. */
+  @container tile-side (width < 33rem) and (height >= 24rem) {
+    div[data-slot='sigungu-tiles'][data-slot] {
+      gap: 0.125rem;
+    }
+    [data-slot='sigungu-name'] {
+      font-size: 0.75rem;
+      letter-spacing: -0.08em;
+    }
+  }
+  /* 모니터에서는 타일과 글자가 함께 커진다. */
+  @container tile-side (width >= 48rem) and (height >= 40rem) {
+    div[data-slot='sigungu-tiles'][data-slot] {
+      grid-template-columns: repeat(var(--columns), minmax(0, 5.75rem));
+      grid-template-rows: repeat(var(--rows), minmax(0, 5.25rem));
+      gap: 0.375rem;
+    }
+    [data-slot='sigungu-name'] {
+      font-size: 1rem;
+    }
+    [data-slot='sigungu-count'] {
+      font-size: 1.3125rem;
+    }
+  }
+}

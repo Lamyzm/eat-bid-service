@@ -63,12 +63,16 @@ async function orForbidden<Read>(
   }
 }
 
+/** 넣은 공고가 가장 많은 시도(`region`)를 함께 묻는다. 전국 현황판이 처음 보일 시도다. */
 export async function getMyHomeWith(
   request: ContractRequest,
   input: HomeReadInput
 ): Promise<MyHomeRead> {
   const operation = myHomeV2Operations.getMyHome;
-  const query = operation.querySchema.parse(businessQuery(input.businessIds));
+  const query = operation.querySchema.parse({
+    ...businessQuery(input.businessIds),
+    include: ['region']
+  });
   return await orForbidden(request, async () => ({
     kind: 'home' as const,
     response: await request({ operation, path: undefined, query, signal: input.signal })

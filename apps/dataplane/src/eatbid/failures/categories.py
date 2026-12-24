@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from psycopg import OperationalError
 from psycopg import errors as postgres_errors
 
 CONFIGURATION = "CONFIGURATION"
@@ -55,9 +56,9 @@ def failure_category_for_error(error: Exception) -> str:
     from eatbid.failures.errors import (
         PublicationFailedError,
         SourceContractError,
+        SourceThrottledError,
         SourceUnavailableError,
     )
-    from eatbid.pipeline.capture import SourceThrottledError
     from eatbid.pipeline.normalize import DataQuarantinedError
 
     # validate가 기록한 category를 그대로 exit code로 옮긴다. 프로세스 어휘에 없는 category가
@@ -93,3 +94,24 @@ def failure_category_for_error(error: Exception) -> str:
     ):
         return TRANSIENT_NETWORK
     return CONFIGURATION
+
+
+# 서버가 "지금은 안 되니 다시 하라"고 돌려주는 SQLSTATE다: 연결 예외(08 계열), 서버 내림·재시작(57P01~03), 연결 수 초과(53300), 직렬화·교착·
+# 잠금 대기 초과(40001·40P01·55P03). 57014(질의 취소·statement_timeout)와 53100·53200(디스크·메모리 부족)은 같은 일을 다시 해도 또 걸리므로
+# 넣지 않는다.
+_TRANSIENT_SQLSTATES = frozenset(
+    {"57P01", "57P02", "57P03", "53300", "40001", "40P01", "55P03"}
+)
+
+
+def is_transient_database_error(error: Exception) -> bool:
+    """같은 입력으로 다시 하면 풀릴 수 있는 DB 오류인가. 소켓이 끊기면 psycopg가 SQLSTATE 없는 `OperationalError`를 낸다.
+
+    왜 `failure_category_for_error`를 넓히지 않나: 수집 chunk는 TRANSIENT_NETWORK를 "다음 건을 이어서 부른다"로 읽는다
+    (`pipeline/chunk.py`). 연결이 끊긴 것까지 그 범주로 보내면 기록할 연결 없이 소스를 계속 부른다. 그래서 다시 계산할지를 정하는
+    업체 재생(`value_check/job.py`)만 이 판정을 쓴다. 이때 pod 종료 코드는 전과 같이 64다.
+    """
+    if not isinstance(error, OperationalError):
+        return False
+    state = error.sqlstate
+    return state is None or state.startswith("08") or state in _TRANSIENT_SQLSTATES

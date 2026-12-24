@@ -120,7 +120,7 @@ test.describe('화면 숫자', () => {
 });
 
 test.describe('여닫기', () => {
-  test('여섯 칸 모두 Esc와 뒤로 가기로 닫히고, 문서 높이와 칸 자리와 흔들림은 그대로다', async ({
+  test('모든 칸이 Esc와 뒤로 가기로 닫히고, 문서 높이와 칸 자리와 흔들림은 그대로다', async ({
     page
   }) => {
     await openHome(page, { account: '10-quiet' });
@@ -209,7 +209,9 @@ test.describe('머리 자리', () => {
 
     for (const width of [1366, 1180, 1024]) {
       await page.setViewportSize({ width, height: 750 });
-      await expect(head.getByRole('button', picker)).toHaveText('전체 사업장 10곳');
+      await expect(
+        head.getByRole('button', picker).getByText('전체 사업장 10곳', { exact: true })
+      ).toBeVisible();
       await expect(main.getByRole('button', picker)).toHaveCount(0);
       expect(await gap()).toBeLessThanOrEqual(4);
     }
@@ -238,13 +240,13 @@ test.describe('머리 자리', () => {
 });
 
 test.describe('빈 상황', () => {
-  test('등록한 사업장이 없으면 시계 자리에서 등록하고, 펼칠 것은 전국 칸 둘뿐이다', async ({
+  test('등록한 사업장이 없으면 시계 자리에서 등록하고, 펼칠 것은 전국 현황판뿐이다', async ({
     page
   }) => {
     await openHome(page, { account: '0' });
     await expect(page.getByRole('textbox', { name: '사업자등록번호' })).toBeVisible();
-    await expect(page.locator('[data-slot="tile-toggle"]')).toHaveCount(2);
-    for (const id of ['openings', 'notices'] as const) await expect(toggle(page, id)).toBeVisible();
+    await expect(page.locator('[data-slot="tile-toggle"]')).toHaveCount(1);
+    await expect(toggle(page, 'national')).toBeVisible();
   });
 
   test('넣은 적이 없는 계정은 0건과 넣을 공고 링크를 보이고, 나머지 칸은 무엇이 나올지 말한다', async ({

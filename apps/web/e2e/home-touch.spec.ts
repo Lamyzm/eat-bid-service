@@ -135,9 +135,10 @@ test.describe('휴대폰에서 공고 줄 펴기', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
   test('손가락으로 막대를 눌러도 줄이 펴지고 말풍선은 뜨지 않는다', async ({ page }) => {
     await openHome(page, { search: '?open=results' });
+    // 표는 사업장 여러 곳이 넣은 공고에만 선다.
     const line = sheet(page)
       .getByRole('listitem')
-      .filter({ has: page.locator('[data-tip]') })
+      .filter({ has: page.locator('[data-tip]'), hasText: /내 사업장 \d+곳/ })
       .first();
     await line.locator('[data-tip]').last().tap({ force: true });
     await expect(line.getByRole('button')).toHaveAttribute('aria-expanded', 'true');

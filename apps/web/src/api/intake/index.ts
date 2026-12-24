@@ -3,8 +3,12 @@ import { browserRequest } from '../_transport/browser-request';
 import { createIntakeQueries } from './queries';
 
 export type {
+  IntakeFeedGroup,
+  IntakeFeedNoticeRow,
+  IntakeFeedResultRow,
   IntakeLaneStatus,
-  IntakeOpeningsV1Response,
+  IntakeRegionCounts,
+  IntakeRegionsV1Response,
   IntakeState,
   IntakeStatusV1Response,
   IntakeTodayKind,
@@ -17,13 +21,11 @@ export type {
 } from '@eatbid/contracts/api/v1/intake';
 export { intakeQueryKeys } from './queries';
 export {
-  ALL_NOTICES,
-  type NoticeItemFilter,
-  type RecentNoticesInput,
-  type RecentNoticesRead,
-  type RecentResultsRead,
-  type TodayItemCountsRead,
-  type TodayWinnersRead
-} from './read-today-intake';
+  WHOLE_FEED,
+  type IntakeFeedGroupInput,
+  type IntakeFeedInput,
+  type IntakeFeedPage
+} from './read-national-board';
+export type { TodayWinnersRead } from './read-today-winners';
 
 export const intakeQueries = createIntakeQueries(browserRequest);

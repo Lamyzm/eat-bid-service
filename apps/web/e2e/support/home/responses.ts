@@ -9,6 +9,10 @@ import {
 } from '@eatbid/contracts/api/v1/me';
 import { myHomeV2ResponseSchema } from '@eatbid/contracts/api/v2/me';
 
+import {
+  FIXTURE_SIDOS,
+  sidoReference
+} from '../../../src/app/(workspace)/home/__fixtures__/national-regions';
 import { homeRow, ledgerRow, organizationOf, rateValue, winningRate } from './rows';
 import { HOME_MONTH, HOME_NOW, HOME_TODAY, type SourceAuction } from './source';
 import {
@@ -23,6 +27,7 @@ import {
 } from './tally';
 
 const FROM_MONTH = '2026-01';
+const HOME_SIDO = FIXTURE_SIDOS.find(({ name }) => name === '경남')!;
 const LEDGER_PAGE = 100;
 const MISSED_PAGE = 50;
 const BUILD = { buildId: '41', computedAt: '2026-12-23T00:10:00Z' };
@@ -116,12 +121,22 @@ function daysOf(auctions: readonly SourceAuction[], month: string) {
   }));
 }
 
+/** 새 홈 시험의 사업장은 모두 경남 공고에 넣는다. 넣은 적이 없으면 시도도 없다. */
+function homeRegionOf(auctions: readonly SourceAuction[]) {
+  const auctionCount = auctions.length;
+  return auctionCount === 0
+    ? null
+    : { sido: sidoReference(HOME_SIDO), auctionCount, countedAuctions: auctionCount };
+}
+
 export function homeResponse(
   input: HomeInput & {
     readonly connected: boolean;
     /** 새 결과는 고른 사업장과 상관없이 계정 전부에서 센다. */
     readonly all: readonly SourceAuction[];
     readonly seenThrough: string;
+    /** `include=region`을 물었는가다. */
+    readonly withRegion: boolean;
   }
 ) {
   const { auctions, nameOf } = input;
@@ -138,6 +153,7 @@ export function homeResponse(
       linked: input.linked,
       extensionConnectedAt: input.connected ? '2026-12-01T01:00:00Z' : null
     })),
+    ...(input.withRegion ? { region: homeRegionOf(auctions) } : {}),
     situation: situationOf({ ...input, auctions: input.all }),
     openingDay: openingDayOf(input),
     thisMonth:

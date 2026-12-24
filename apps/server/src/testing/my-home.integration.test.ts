@@ -40,6 +40,7 @@ const NOW = Temporal.Instant.from("2026-10-05T03:00:00Z");
  * - 8104는 eaT 낙찰 결정이 내 업체다. 다른 업체(7702)의 하한 위 투찰을 더해 장부 SQL은 명단을 훑고 홈 SQL은 결정 회차라 훑지 않는다 — 판정이
  *   결정을 먼저 쓰는 동안에만 둘이 같은 결과(낙찰)다. 8106은 결정이 다른 업체다.
  * - 8101은 결과가 처음 실린 시각을 갖는다.
+ * - 공고지역 시도는 8101·8104·8105가 경남(48), 8106이 부산(26)이고 나머지는 번역하지 못했다(#1182).
  */
 const homeSeed = `
   update mart.org_round_summary set opened_at = revision.opened_at
@@ -49,6 +50,14 @@ const homeSeed = `
      and mart.org_round_summary.auction_attempt_id in (8101, 8104, 8105, 8106, 8108, 8109);
   update mart.org_round_summary set result_visible_at = '2026-09-05T06:00:00Z'
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8101;
+  insert into core.code_scheme (namespace, owner, version_policy, valid_time_policy) values ('eat:auction-location-sido', 'eat', 'immutable', 'open')
+    on conflict (namespace) do nothing;
+  insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value
+  select sido.id, scheme.code_scheme_id, sido.code
+    from core.code_scheme scheme cross join (values (98001, '48'), (98002, '26')) sido (id, code)
+   where scheme.namespace = 'eat:auction-location-sido';
+  update mart.org_round_summary set region_sido_code_value_id = case when auction_attempt_id = 8106 then 98002 else 98001 end
+   where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id in (8101, 8104, 8105, 8106);
   insert into core.bid_submission
     (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal,
      source_supplier_account_id, supplier_party_id, submitted_at, amount, effective_amount,
@@ -106,12 +115,25 @@ describe("홈 집계 PostgreSQL 읽기", () => {
       const home = new GetMyHome(snapshot, tallies, new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), homeRows, ledgerRows, replay,
         new DrizzleResultSeenCursorStore(database as unknown as AccountDatabase), new DrizzleReadinessReader(database as unknown as AccountDatabase), clock);
       const response = myHomeV2ResponseSchema.parse(toMyHomeResponse(await Effect.runPromise(
-        home.execute({ workspaceId: workspace.workspaceId, principalId, businessIds: null }),
+        home.execute({ workspaceId: workspace.workspaceId, principalId, businessIds: null, includeRegion: true }),
       )));
       const periods = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(await Effect.runPromise(
         new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock).execute({ workspaceId: workspace.workspaceId, businessIds: null, daysOfMonth: kstMonth("2026-09") }),
       )));
 
+      // 넣은 공고 여섯 가운데 시도를 읽은 공고는 넷이고, 경남이 셋으로 가장 많다.
+      expect(response.region).toEqual({
+        sido: { codeValueId: "98001", code: "48", scheme: "eat:auction-location-sido", label: null }, auctionCount: 3, countedAuctions: 4,
+      });
+      // 두 업체가 함께 넣은 공고(8101·8104)와 한 업체가 두 줄을 낸 공고(8101)도 한 건이다. 창 밖의 공고는 세지 않고, 수가 같으면 코드값 id가 작은 쪽이다.
+      const topSido = (from: string, before: string, supplierPartyIds: readonly bigint[] = [MY_SUPPLIER_PARTY_ID, 7702n]) => snapshot.run((handle) =>
+        homeRows.findTopSido(handle, { openedFrom: Temporal.Instant.from(from), openedBefore: Temporal.Instant.from(before), supplierPartyIds }));
+      expect(await topSido("2026-09-01T00:00:00Z", "2026-10-01T00:00:00Z")).toEqual({ sidoId: 98001n, auctionCount: 3, countedAuctions: 4 });
+      expect(await topSido("2026-09-09T00:00:00Z", "2026-10-01T00:00:00Z")).toEqual({ sidoId: 98001n, auctionCount: 1, countedAuctions: 2 });
+      expect(await topSido("2026-09-10T00:00:00Z", "2026-10-01T00:00:00Z")).toEqual({ sidoId: 98002n, auctionCount: 1, countedAuctions: 1 });
+      expect(await topSido("2026-09-20T00:00:00Z", "2026-10-01T00:00:00Z")).toBeNull();
+      // 업체 하나만 고르면 그 업체가 넣은 공고만 센다.
+      expect(await topSido("2026-09-01T00:00:00Z", "2026-10-01T00:00:00Z", [7702n])).toEqual({ sidoId: 98001n, auctionCount: 2, countedAuctions: 2 });
       // 손으로 다시 센 9월: 8104 낙찰(결정), 8101·8106 하한 미달, 8105·8108·8109 유찰. 재생 성적 build가 없어 eatbid 값은 없음이다.
       const september = periods.months.find((row) => row.month === "2026-09")!.figures;
       expect(september).toEqual({ entered: 6, won: 1, aboveFloor: 0, belowFloor: 2, failed: 3, unknown: 0, rosterPending: 0, replay: { kind: "none" } });

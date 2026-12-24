@@ -42,7 +42,8 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 수집이 "정상이면 어떠해야 하나"는 `ingest.collection_source`가 소유한다([ADR 0092](../adr/0092-collection-expectations-in-one-ingest-table.md)).
 (source, mode)마다 예약 주기, 최소 건수(0건 성공 판정), 공고가 실제로 나온 마지막 회차 기준의 신선도와 판정 창을 분 단위 정수로 적고,
 값마다 판정 규칙 버전과 근거 실측을 함께 든다. 행은 마이그레이션 시드로만 바뀐다. 관측(`ingest.run`)과 기준(이 표)을 나눠, 기준이
-바뀌어도 관측은 그대로다. 감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
+바뀌어도 관측은 그대로다. 판정 창은 0건이 이어지는 것을 사고로 볼 시간대이지 수집이 도는 시간대가 아니다 — 정시 수집은 매일 24시간 돈다(ADR 0133).
+감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
 `last_success_at`·연속 실패 수처럼 `ingest.run`에서 셀 수 있는 값은 저장하지 않는다.
 
 감시 줄(ADR 0115 결정 3)의 운영 상태는 표 셋이 소유한다(#806). `ingest.watch_tick`은 감시 회차마다 결과(`no-new`·`published`·
@@ -500,7 +501,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 계산 상태(대기·계산 중·끝·실패)는 열로 두지 않는다. dataplane은 app에 쓰지 않으므로 서버가 `mart.value_model_score_target`과
 `mart.build`에서 파생한다 — 활성 성적에 그 기간을 담은 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
-`failed`면 실패, 없으면 대기다. 실패한 대상은 운영자가 빼고 다시 넣어야 다시 계산된다.
+`failed`면 실패, 없으면 대기다. DB 일시 오류로 실패한 대상은 모두 세 번까지 저절로 다시 계산되고, 그 밖의 실패는 다음 달이 되거나 운영자가 빼고
+다시 넣어야 다시 계산된다(ADR 0123 2026-12-24 보완).
 
 #### 운영 사건 (`app.operator_event`)
 
@@ -1007,7 +1009,8 @@ build 하나가 대상 업체 전부의 성적을 담는다 — 한 업체를 �
 unique index로 강제된다. 표본 수(`sample_n`)는 조회 시점의 코호트에 따라 달라지므로 행이 아니라
 응답이 싣는다. 자세한 것은 [ADR 0034](../adr/0034-mart-build-identity-and-atomic-activation.md)다.
 
-**언제 다시 만드는가(ADR 0060, EAT-300).** 열린 공고 스냅샷은 poll-open·daily-reconcile 발행마다 새 build가 된다.
+**언제 다시 만드는가(ADR 0060, EAT-300).** 열린 공고 스냅샷은 poll-open·daily-reconcile 발행마다 새 build가 된다. 새로 지어도 같은 내용이면
+활성 build를 최대 25분 동안 그대로 쓴다([ADR 0133](../adr/0133-collect-all-day-every-day.md) 결정 2).
 과거 기록 mart(`org_round_summary`+`org_round_summary_item`, `win_rate_distribution_monthly`)는 발행마다 만들지 않고
 예약 `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 가장 늦게 발행된 publication을 입력으로 만든다 —
 그 build의 `publication_id`는 "여기까지 반영했다"는 계보이고 계산 범위는 여전히 core 전량이다. build 원장은

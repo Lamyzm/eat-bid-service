@@ -9,6 +9,7 @@
 import type { Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
+import type { MyHomeSidoTally } from "../home/application/home-region";
 import type { AuctionLedgerWindow } from "./auction-ledger-reader";
 import type { LedgerResultFactRecord } from "./result-period-reader";
 
@@ -37,4 +38,11 @@ export interface MyHomeReader {
   findRosterFacts(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly supplierPartyIds: readonly bigint[];
   }): Promise<readonly MyHomeRosterFactRecord[]>;
+  /**
+   * 업체들이 창 안에서 넣은 공고가 가장 많은 공고지역(학교 소재지) 시도다. 참가제한지역이 아니다(AGENTS 6). 시도를 읽은 공고가 하나도 없으면
+   * null이다 — 다른 지역으로 메우지 않는다(AGENTS 3).
+   */
+  findTopSido(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
+    readonly supplierPartyIds: readonly bigint[];
+  }): Promise<MyHomeSidoTally | null>;
 }

@@ -3,20 +3,20 @@
  * (ADR 0121·0129, web redesign 02 §2.2·05 §5.5).
  */
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
-import type { IntakeTodayKind } from '@eatbid/contracts/api/v1/intake';
+import { intakeFeedGroupRows, type IntakeTodayKind } from '@eatbid/contracts/api/v1/intake';
 
 import { intakePoll, queryFreshness, queryKeep } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
-import { getIntakeOpeningsWith } from './get-intake-openings';
 import { getIntakeMarksWith, getIntakeStatusWith } from './get-intake-status';
 import { listTodayIntakeWith } from './list-today-intake';
 import {
-  countTodayItemsWith,
-  listRecentNoticesWith,
-  listRecentResultsWith,
-  rankTodayWinnersWith,
-  type RecentNoticesInput
-} from './read-today-intake';
+  getIntakeRegionCountsWith,
+  listIntakeFeedGroupWith,
+  listIntakeFeedWith,
+  type IntakeFeedGroupInput,
+  type IntakeFeedInput
+} from './read-national-board';
+import { rankTodayWinnersWith } from './read-today-winners';
 
 const ALL_SIDOS = 'all';
 
@@ -32,12 +32,12 @@ export const intakeQueryKeys = {
     [...intakeQueryKeys.today(kind, sido), 'run', runId, cursor ?? 'first'] as const,
   /** 홈의 전국 칸이다. 표지는 묻는 칸이 달라 `status`와 key를 나눈다. */
   marks: () => [...intakeQueryKeys.all(), 'marks'] as const,
-  openings: () => [...intakeQueryKeys.all(), 'openings'] as const,
-  recentNotices: ({ sido, item, q }: RecentNoticesInput) =>
-    [...intakeQueryKeys.all(), 'recent', 'notices', sido ?? ALL_SIDOS, item, q.trim()] as const,
-  recentResults: (sido: string | null) =>
-    [...intakeQueryKeys.all(), 'recent', 'results', sido ?? ALL_SIDOS] as const,
-  itemCounts: () => [...intakeQueryKeys.all(), 'item-counts'] as const,
+  regions: () => [...intakeQueryKeys.all(), 'regions'] as const,
+  feed: ({ kind, sido, sigungus }: IntakeFeedInput) =>
+    [...intakeQueryKeys.all(), 'feed', kind, sido ?? ALL_SIDOS, sigungus] as const,
+  feedGroups: () => [...intakeQueryKeys.all(), 'feed-group'] as const,
+  feedGroup: ({ kind, sido, sigungus, arrivedAt }: IntakeFeedGroupInput, after: string) =>
+    [...intakeQueryKeys.feedGroups(), kind, sido ?? ALL_SIDOS, sigungus, arrivedAt, after] as const,
   winners: () => [...intakeQueryKeys.all(), 'winners'] as const
 };
 
@@ -57,35 +57,46 @@ function createNationalQueries(request: ContractRequest) {
         refetchOnWindowFocus: 'always'
       });
     },
-    openings() {
+    regions() {
       return queryOptions({
-        queryKey: intakeQueryKeys.openings(),
-        queryFn: ({ signal }) => getIntakeOpeningsWith(request, { signal }),
-        staleTime: queryFreshness.intakeToday
+        queryKey: intakeQueryKeys.regions(),
+        queryFn: ({ signal }) => getIntakeRegionCountsWith(request, { signal }),
+        staleTime: queryFreshness.intakeToday,
+        gcTime: queryKeep.openTile
       });
     },
-    /** 거름을 바꾸는 동안 앞 목록을 둔다. 빈 판으로 깜빡이지 않는다. */
-    recentNotices(input: RecentNoticesInput) {
-      return queryOptions({
-        queryKey: intakeQueryKeys.recentNotices(input),
-        queryFn: ({ signal }) => listRecentNoticesWith(request, { ...input, signal }),
+    /** 들어온 시각이 늦은 묶음부터 쪽마다 잇는다. 조건을 바꾸는 동안 앞 목록을 둔다. 빈 판으로 깜빡이지 않는다. */
+    feed(input: IntakeFeedInput) {
+      return infiniteQueryOptions({
+        queryKey: intakeQueryKeys.feed(input),
+        queryFn: ({ pageParam, signal }) =>
+          listIntakeFeedWith(request, input, { before: pageParam, signal }),
+        initialPageParam: null as string | null,
+        getNextPageParam: (last) => last.before,
         placeholderData: keepPreviousData,
-        staleTime: queryFreshness.intakeToday
+        staleTime: queryFreshness.intakeToday,
+        gcTime: queryKeep.openTile
       });
     },
-    recentResults(sido: string | null) {
-      return queryOptions({
-        queryKey: intakeQueryKeys.recentResults(sido),
-        queryFn: ({ signal }) => listRecentResultsWith(request, { sido, signal }),
+    /**
+     * 묶음 하나에서 `after`(보이는 마지막 공고의 id) 다음 줄이다. `더 보기`를 눌렀을 때만 읽는다. 응답이 자기 build를 말하지 않으므로 목록이 다시 읽힐 때 함께
+     * 다시 읽는다. 그때는 받아 둔 쪽 수만큼 읽어, 펴 둔 줄이 줄지 않는다.
+     */
+    feedGroup(input: IntakeFeedGroupInput, after: string) {
+      return infiniteQueryOptions({
+        queryKey: intakeQueryKeys.feedGroup(input, after),
+        queryFn: ({ pageParam, signal }) =>
+          listIntakeFeedGroupWith(request, input, { after: pageParam, signal }),
+        initialPageParam: after,
+        getNextPageParam: (last) => {
+          const lastRow = last?.rows.at(-1);
+          return last === null || last.rows.length < intakeFeedGroupRows
+            ? null
+            : (lastRow?.auctionAttemptId ?? null);
+        },
         placeholderData: keepPreviousData,
-        staleTime: queryFreshness.intakeToday
-      });
-    },
-    itemCounts() {
-      return queryOptions({
-        queryKey: intakeQueryKeys.itemCounts(),
-        queryFn: ({ signal }) => countTodayItemsWith(request, { signal }),
-        staleTime: queryFreshness.intakeToday
+        staleTime: queryFreshness.intakeToday,
+        gcTime: queryKeep.openTile
       });
     },
     winners() {

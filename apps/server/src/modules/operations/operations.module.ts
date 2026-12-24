@@ -17,12 +17,15 @@ import { ReadIntakeStatus } from "./application/intake-status";
 import type { IntakeStatusReader } from "./application/intake-status-reader";
 import { ReadIntakeToday } from "./application/intake-today";
 import type { IntakeTodayReader } from "./application/intake-today-reader";
+import { NationalBoardModule } from "./national-board/national-board.module";
 import { IntakeOpeningsController } from "./presentation/http/intake-openings.controller";
 import { IntakeStatusController } from "./presentation/http/intake-status.controller";
 import { IntakeTodayController } from "./presentation/http/intake-today.controller";
 import { OperatorCollectionMonitorController } from "./presentation/http/operator-collection-monitor.controller";
 
 @Module({
+  // 기능 폴더로 지은 기능은 그 폴더의 모듈이 배선한다(ADR 0131).
+  imports: [NationalBoardModule],
   controllers: [OperatorCollectionMonitorController, IntakeStatusController, IntakeTodayController, IntakeOpeningsController],
   providers: [
     {

@@ -3,7 +3,7 @@ import { moneyCodec, type MyHomeReplayFiguresWire, type MyHomeRowWire, type MyHo
 import { canonicalDecimal, krw, type Money } from "@eatbid/domain";
 import { z } from "zod";
 
-import { bigintText, instantText } from "../../../../platform/http/wire";
+import { bigintText, codeReferenceWire, instantText } from "../../../../platform/http/wire";
 import type { MyHomeRecord } from "../../application/get-my-home";
 import type { MyHomeRowRecord } from "../../application/my-home-rows";
 import type { ResultReplayComparison } from "../../application/replay-comparison";
@@ -127,6 +127,11 @@ export function toMyHomeResponse(record: MyHomeRecord): MyHomeV2Response {
         figures: replayFiguresWire(replayWins.comparison),
         months: replayWins.months.map(({ month, comparison }) => ({ month, figures: replayFiguresWire(comparison) })),
       },
+    ...(record.region === undefined ? {} : {
+      region: record.region === null
+        ? null
+        : { sido: codeReferenceWire(record.region.sido), auctionCount: record.region.auctionCount, countedAuctions: record.region.countedAuctions },
+    }),
     basis: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,

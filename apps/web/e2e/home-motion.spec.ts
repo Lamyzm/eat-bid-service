@@ -152,28 +152,6 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
     expectAllMoved(picked);
   });
 
-  test('전국 지도에서 다른 지역을 고르면 색이 서서히 옮겨 가고 결과 건수가 밀려 바뀐다', async ({
-    page
-  }) => {
-    await open(page, '?open=openings');
-    const map = frame(page, 'openings').getByRole('group', { name: '지역 고르기' });
-    const pick = async (name: RegExp) => {
-      await map.getByRole('button', { name }).focus();
-      await page.keyboard.press('Enter');
-    };
-    await pick(/^서울 /);
-    await homeReady(page);
-    const seen = await movementOf(
-      page,
-      {
-        지도: { selector: '[data-expanded] g[role="button"] > *', read: 'fill' },
-        건수: { selector: '[data-expanded] [data-slot="flow-step"]::before', read: 'transform' }
-      },
-      () => pick(/^경기 /)
-    );
-    expectAllMoved(seen);
-  });
-
   test('놓쳤지만 칸을 펼친 채 사업장을 바꾸면 합계와 달 막대가, 공고를 고르면 값 자가 이어 움직인다', async ({
     page
   }) => {
@@ -211,22 +189,6 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
         건수: { selector: '[data-expanded] [data-slot="flow-step"]::before', read: 'transform' }
       },
       () => page.getByRole('button', { name: '2026년 3월' }).click()
-    );
-    expectAllMoved(seen);
-  });
-
-  test('품목을 고르면 고른 표시가 미끄러지고 건수가 바뀐다', async ({ page }) => {
-    await open(page, '?open=notices');
-    const picker = frame(page, 'notices').getByRole('group', { name: '품목 고르기' });
-    await picker.getByRole('button', { name: /^육류/ }).click();
-    await homeReady(page);
-    const seen = await movementOf(
-      page,
-      {
-        '고른 품목': { selector: '[data-expanded] [data-slot="picked-mark"]', read: 'box' },
-        건수: { selector: `[data-expanded] ${DIGITS}`, read: 'digits' }
-      },
-      () => picker.getByRole('button', { name: /^수산물/ }).click()
     );
     expectAllMoved(seen);
   });

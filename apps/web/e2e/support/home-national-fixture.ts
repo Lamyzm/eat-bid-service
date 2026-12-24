@@ -1,23 +1,30 @@
 /**
- * @module 책임: 새 홈의 전국 칸(#1182)이 읽는 세 조회 — 전국 개찰 수, 오늘 수집의 최근 줄·품목 수·업체 순위, 수집 표지 — 를 재현하는 브라우저 검증 전용
- * 응답기다. 새 홈 계정(`fixture-home-`)에만 답해 다른 화면의 시험을 바꾸지 않는다.
+ * @module 책임: 새 홈의 전국 현황판과 1위 업체 칸(#1182)이 읽는 네 조회 — 공고지역별 건수, 새 공고와 결과가 섞인 목록, 오늘의 업체 순위, 수집 표지 — 를 재현하는
+ * 브라우저 검증 전용 응답기다. 새 홈 계정(`fixture-home-`)에만 답해 다른 화면의 시험을 바꾸지 않는다.
  */
-import { AUCTION_ITEM_ATOMS } from '@eatbid/contracts/api/v1/auctions';
 import {
-  intakeOpeningsV1Operations,
-  intakeTodayRecentRows,
+  intakeFeedV1Operations,
+  intakeRegionsV1Operations,
   intakeTodayV1Operations,
   intakeV1Operations,
   maxIntakeTodayWinners,
-  type IntakeTodayNoticeRow,
-  type IntakeTodayQuery,
   type IntakeTodayResultRow
 } from '@eatbid/contracts/api/v1/intake';
 
-import { NATIONAL_SIDOS } from '../../src/app/(workspace)/home/__fixtures__/national';
 import { HOME_NOW, HOME_TODAY } from './home/source';
+import { feedOf } from './national/feed';
+import { regionCounts, type NationalRows } from './national/regions';
 import { nationalAccountOf, type NationalAccount, type NationalScene } from './national/scene';
-import { ARRIVING_RESULTS, NOTICE_SOURCE, RESULT_SOURCE, arrivedBy } from './national/source';
+import {
+  ARRIVING_RESULTS,
+  NOTICE_SOURCE,
+  OPENING_SOURCE,
+  RESULT_SOURCE,
+  YESTERDAY_NOTICES,
+  YESTERDAY_RESULTS,
+  arrivedBy,
+  withUnreadRegions
+} from './national/source';
 
 const SLOW_MILLISECONDS = 1_800;
 const NOTICE_BUILD = 7_001;
@@ -29,7 +36,7 @@ const THROUGH: Partial<Record<NationalScene, string>> = {
   stalled: '2026-12-22T09:30:00Z'
 };
 const USUAL_THROUGH = '2026-12-23T02:21:00Z';
-/** `unplaced`에서 지역을 읽지 못한 공고 수다. */
+/** `unplaced`에서 지역을 읽지 못한 오늘 개찰 공고 수다. */
 export const UNPLACED_OPENINGS = 37;
 
 const arrivals = new Map<string, number>();
@@ -50,14 +57,25 @@ const unavailable = () =>
     { status: 503 }
   );
 
+/** 같은 이름이 여러 번 온 칸은 배열로 편다. */
+function queryOf(searchParams: URLSearchParams) {
+  return Object.fromEntries(
+    [...new Set(searchParams.keys())].map((name) => {
+      const values = searchParams.getAll(name);
+      return [name, values.length === 1 ? values[0] : values];
+    })
+  );
+}
+
 export async function nationalHomeResponse(request: Request): Promise<Response | undefined> {
   const account = nationalAccountOf(request);
   if (account === undefined) return undefined;
   const { pathname, searchParams } = new URL(request.url);
   const { getIntakeStatus } = intakeV1Operations;
-  const { getIntakeOpenings } = intakeOpeningsV1Operations;
+  const { getIntakeRegionCounts } = intakeRegionsV1Operations;
+  const { listIntakeFeed } = intakeFeedV1Operations;
   const { listTodayIntake } = intakeTodayV1Operations;
-  const operation = [getIntakeStatus, getIntakeOpenings, listTodayIntake].find(
+  const operation = [getIntakeStatus, getIntakeRegionCounts, listIntakeFeed, listTodayIntake].find(
     (entry) => entry.openApiPath === pathname
   );
   if (operation === undefined) return undefined;
@@ -70,23 +88,24 @@ export async function nationalHomeResponse(request: Request): Promise<Response |
         statusOf(account, searchParams.has('include'))
       )
     );
-  if (operation === getIntakeOpenings)
+  if (operation === getIntakeRegionCounts)
     return Response.json(
-      getIntakeOpenings.successResponses[200].schema.parse(openingsOf(account.scene))
+      getIntakeRegionCounts.successResponses[200].schema.parse(regionsOf(account))
     );
-  const names = [...new Set(searchParams.keys())];
-  const query = listTodayIntake.querySchema.safeParse(
-    Object.fromEntries(
-      names.map((name) => {
-        const values = searchParams.getAll(name);
-        return [name, values.length === 1 ? values[0] : values];
+  if (operation === listIntakeFeed) {
+    const asked = listIntakeFeed.querySchema.safeParse(queryOf(searchParams));
+    if (!asked.success) return Response.json({ title: 'bad query' }, { status: 400 });
+    return Response.json(
+      listIntakeFeed.successResponses[200].schema.parse({
+        ...feedOf(listedRows(account), asked.data),
+        listedDay: IS_EMPTY_TODAY.has(account.scene) ? HOME_YESTERDAY : HOME_TODAY,
+        meta: metaOf(account, 'intake-feed-v1')
       })
-    )
-  );
+    );
+  }
+  const query = listTodayIntake.querySchema.safeParse(queryOf(searchParams));
   if (!query.success) return Response.json({ title: 'bad query' }, { status: 400 });
-  return Response.json(
-    listTodayIntake.successResponses[200].schema.parse(todayOf(account, query.data))
-  );
+  return Response.json(listTodayIntake.successResponses[200].schema.parse(winnersToday(account)));
 }
 
 /** 표지를 읽을 때마다 `live`에만 새 결과 셋이 붙는다. 붙은 만큼 결과 갈래의 build가 바뀐다. */
@@ -124,115 +143,73 @@ const lineageOf = (buildId: string) => ({
   regionScheme: 'eat.notice-region'
 });
 
-function openingsOf(scene: NationalScene) {
-  const meta = {
+/** 상황마다 화면이 읽을 수 있는 줄이다. `arrived`는 `live`에서 뒤늦게 붙은 결과 수다. */
+export function nationalRows(scene: NationalScene, arrived = 0): NationalRows {
+  if (scene === 'holiday' || scene === 'blank') return { notices: [], results: [], openings: [] };
+  const through = THROUGH[scene] ?? HOME_NOW;
+  const notices = arrivedBy(NOTICE_SOURCE, through);
+  const fresh = ARRIVING_RESULTS.slice(0, arrived).toReversed();
+  const results = [...fresh, ...arrivedBy(RESULT_SOURCE, through)];
+  if (scene !== 'unplaced') return { notices, results, openings: OPENING_SOURCE };
+  const unread = Array.from({ length: UNPLACED_OPENINGS }, () => ({ sido: null, sigungu: null }));
+  return {
+    notices: withUnreadRegions(notices),
+    results: withUnreadRegions(results),
+    openings: [...OPENING_SOURCE, ...unread]
+  };
+}
+
+const HOME_YESTERDAY = '2026-12-22';
+/** 오늘 전국에 들어온 소식이 하나도 없어 목록이 어제 것을 잇는 상황이다. `blank`는 거슬러 갈 것도 없어 오늘의 빈 목록이다. */
+const IS_EMPTY_TODAY: ReadonlySet<NationalScene> = new Set(['holiday', 'stalled']);
+
+/** 목록이 읽는 줄이다. 건수(`nationalRows`)는 늘 오늘 것이다. */
+function listedRows(account: NationalAccount): NationalRows {
+  return IS_EMPTY_TODAY.has(account.scene)
+    ? { notices: YESTERDAY_NOTICES, results: YESTERDAY_RESULTS, openings: [] }
+    : nationalRows(account.scene, arrivedCount(account));
+}
+
+const arrivedCount = ({ key }: NationalAccount) => (arrivals.get(key) ?? 0) * 3;
+
+function metaOf(account: NationalAccount, calculationVersion: string) {
+  return {
     asOf: HOME_NOW,
-    lineage: lineageOf(String(RESULT_BUILD)),
-    calculationVersion: 'intake-openings-v1'
-  };
-  if (scene === 'blank') return { kind: 'none', meta };
-  const unknownRegionCount = scene === 'unplaced' ? UNPLACED_OPENINGS : 0;
-  return {
-    kind: 'rows',
-    day: scene === 'holiday' ? '2026-12-24' : HOME_TODAY,
-    today: scene !== 'holiday',
-    total: NATIONAL_SIDOS.reduce((sum, { count }) => sum + count, unknownRegionCount),
-    bySido: { sidos: NATIONAL_SIDOS, unknownRegionCount },
-    meta
+    day: HOME_TODAY,
+    lineage: {
+      notices: lineageOf(String(NOTICE_BUILD)),
+      results: lineageOf(resultBuildOf(account))
+    },
+    calculationVersion
   };
 }
 
-type Row = IntakeTodayNoticeRow | IntakeTodayResultRow;
-
-function bySidoOf(rows: readonly Row[]) {
-  const counts = countOf(rows.map((row) => row.region.sido?.codeValueId));
+function regionsOf(account: NationalAccount) {
   return {
-    sidos: NATIONAL_SIDOS.flatMap((sido) => {
-      const count = counts.get(sido.sido.codeValueId) ?? 0;
-      return count === 0 ? [] : [{ ...sido, count }];
-    }).toSorted((left, right) => right.count - left.count),
-    unknownRegionCount: 0
+    ...regionCounts(nationalRows(account.scene, arrivedCount(account)), HOME_TODAY),
+    nextOpening:
+      account.scene === 'holiday' ? { day: '2026-12-24', openings: OPENING_SOURCE.length } : null,
+    meta: metaOf(account, 'intake-regions-v1')
   };
 }
 
-function todayOf(
-  account: NationalAccount,
-  { kind, sido, include = [], ...filter }: IntakeTodayQuery
-) {
-  const resting = account.scene === 'holiday' || account.scene === 'blank';
-  const through = THROUGH[account.scene] ?? HOME_NOW;
-  const inSido = (row: Row) => sido === undefined || row.region.sido?.codeValueId === sido;
-  const common = (rows: readonly Row[], buildId: string) => ({
-    kind,
+/** 1위 업체 칸이 읽는 오늘 결과다. 줄은 싣지 않는다. */
+function winnersToday(account: NationalAccount) {
+  const { results } = nationalRows(account.scene, arrivedCount(account));
+  return {
+    kind: 'results',
     runs: [],
     rows: [],
     nextCursor: null,
-    bySido: bySidoOf(rows),
+    bySido: { sidos: [], unknownRegionCount: 0 },
     meta: {
       asOf: HOME_NOW,
       day: HOME_TODAY,
-      lineage: lineageOf(buildId),
+      lineage: lineageOf(resultBuildOf(account)),
       calculationVersion: 'intake-today-v1',
-      sampleCount: rows.length
-    }
-  });
-
-  if (kind === 'notices') {
-    const rows = resting ? [] : arrivedBy(NOTICE_SOURCE, through);
-    const found = rows.filter((row) => inSido(row) && matches(row, filter));
-    return {
-      ...common(rows, String(NOTICE_BUILD)),
-      ...(include.includes('recent')
-        ? {
-            recent: {
-              total: found.length,
-              rows: found.slice(0, intakeTodayRecentRows),
-              lastNoticeDay: resting ? '2026-12-18' : '2026-12-22'
-            }
-          }
-        : {}),
-      ...(include.includes('item-counts') ? { itemCounts: itemCountsOf(rows) } : {})
-    };
-  }
-
-  const fresh = ARRIVING_RESULTS.slice(0, (arrivals.get(account.key) ?? 0) * 3).toReversed();
-  const rows = resting ? [] : [...fresh, ...arrivedBy(RESULT_SOURCE, through)];
-  const found = rows.filter(inSido);
-  return {
-    ...common(rows, resultBuildOf(account)),
-    ...(include.includes('recent')
-      ? { recent: { total: found.length, rows: found.slice(0, intakeTodayRecentRows) } }
-      : {}),
-    ...(include.includes('winners') ? { winners: winnersOf(rows) } : {})
-  };
-}
-
-const atomsOf = ({ itemLabel }: IntakeTodayNoticeRow) => {
-  const names = itemLabel?.split(',').map((name) => name.trim()) ?? [];
-  return AUCTION_ITEM_ATOMS.filter((item) => names.includes(item));
-};
-
-function matches(
-  row: IntakeTodayNoticeRow,
-  { items, itemUnknown, q }: Pick<IntakeTodayQuery, 'items' | 'itemUnknown' | 'q'>
-): boolean {
-  const atoms = atomsOf(row);
-  if (itemUnknown === 'only' && atoms.length > 0) return false;
-  if (items !== undefined && !items.some((item) => atoms.includes(item))) return false;
-  return (
-    q === undefined ||
-    [row.organization?.label, row.title, row.displayBidNo].some((text) => text?.includes(q))
-  );
-}
-
-function itemCountsOf(rows: readonly IntakeTodayNoticeRow[]) {
-  const atoms = rows.map(atomsOf);
-  return {
-    items: AUCTION_ITEM_ATOMS.map((item) => ({
-      item,
-      count: atoms.filter((names) => names.includes(item)).length
-    })),
-    unknownItemCount: atoms.filter((names) => names.length === 0).length
+      sampleCount: results.length
+    },
+    winners: winnersOf(results)
   };
 }
 

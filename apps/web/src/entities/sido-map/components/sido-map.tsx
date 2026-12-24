@@ -3,7 +3,7 @@
  */
 'use client';
 
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
@@ -16,6 +16,8 @@ export interface SidoMapItem {
   readonly shapeKeys: readonly string[];
   /** 칠 class다(`fill-map-3`). */
   readonly className: string;
+  /** 칠의 짙기(0~1)다. 단계 색 대신 색 하나를 이어지는 짙기로 쓰는 지도가 준다. */
+  readonly fillOpacity?: number;
   /** 낭독 이름 `경남, 낙찰 공고 1,204건`이다. */
   readonly label: string;
 }
@@ -28,7 +30,8 @@ export function SidoMap({
   onSelect,
   label,
   restClassName,
-  onKeyboardFocus
+  onKeyboardFocus,
+  children
 }: {
   readonly items: readonly SidoMapItem[];
   readonly selected: string | null;
@@ -39,6 +42,8 @@ export function SidoMap({
   readonly restClassName?: string;
   /** 키보드로 옮겨 간 시도다. 초점이 떠나면 null이다. 도형을 가리는 이름표를 얹는 화면이 이름표에도 초점을 그릴 때 쓴다. */
   readonly onKeyboardFocus?: (id: string | null) => void;
+  /** 도형 위에 덧그릴 것이다(`sido-map-outline`). 초점 고리보다 아래에 선다. */
+  readonly children?: ReactNode;
 }) {
   const drawn = items.filter((item) => drawableShapeKeys(item.shapeKeys).length > 0);
   const rest =
@@ -110,10 +115,12 @@ export function SidoMap({
                 item.className,
                 'transition-[opacity,fill,fill-opacity] duration-(--motion-duration-enter) hover:opacity-80'
               )}
+              fillOpacity={item.fillOpacity}
             />
           ))}
         </g>
       ))}
+      {children}
       {/* 초점 고리는 맨 위에 다시 그린다. 제자리에 그리면 나중에 그린 이웃 시도가 덮는다. 키보드 초점이 있을 때만 보인다(`sido-map.css`). */}
       <g aria-hidden className='sido-map-focus'>
         {ring.map((key) => (

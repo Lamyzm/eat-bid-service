@@ -446,7 +446,8 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       new RegExp(`eatbid 값 ${percent(notice.bids[0]!.values.k2!).slice(0, -2)}\\d%`)
     );
     await expect(line.getByRole('table')).toHaveCount(0);
-    await expect(line).toBeInViewport({ ratio: 1 });
+    // 소수점 자리에서 멈추면 아래 선이 1px 안쪽으로 가려진다.
+    await expect(line).toBeInViewport({ ratio: 0.99 });
   });
 
   test('품목을 적지 않은 공고는 품목 자리에 학교 이름을 뺀 공고 제목을 한 줄로 보이고, 줄 높이는 다른 공고와 같다', async ({

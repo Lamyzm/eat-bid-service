@@ -63,8 +63,7 @@ const HOME_TILES = [
   { id: 'results', title: '이번 달 낙찰' },
   { id: 'missed', title: '놓쳤지만 eatbid면 낙찰' },
   { id: 'rank', title: '낙찰 1위 업체' },
-  { id: 'openings', title: '오늘 전국 개찰' },
-  { id: 'notices', title: '오늘 올라온 공고' }
+  { id: 'national', title: '전국 현황판' }
 ] as const;
 
 const INTERACTIONS: readonly Interaction[] = [
