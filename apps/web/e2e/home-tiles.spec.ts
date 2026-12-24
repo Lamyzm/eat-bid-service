@@ -517,6 +517,24 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(heading).toHaveText(schools[1]!);
   });
 
+  test('놓쳤지만 칸의 값 자에 적힌 값은 두 번 눌러 고르고 복사할 수 있다', async ({ page }) => {
+    await openHome(page, { search: '?open=missed' });
+    const values = sheet(page)
+      .locator('b')
+      .filter({ hasText: /^\d+\.\d+%$/ });
+    // 하한, 낙찰, eatbid, 내 값이다.
+    await expect(values).toHaveCount(4);
+    for (const value of await values.all()) {
+      await value.dblclick();
+      const [picked, written] = await Promise.all([
+        page.evaluate(() => getSelection()?.toString().trim() ?? ''),
+        value.innerText()
+      ]);
+      expect(picked).not.toBe('');
+      expect(written).toContain(picked);
+    }
+  });
+
   test('순위 칸에서 달을 누르면 그달까지의 누적으로, 업체를 누르면 그 업체 단추로 바뀐다', async ({
     page
   }) => {

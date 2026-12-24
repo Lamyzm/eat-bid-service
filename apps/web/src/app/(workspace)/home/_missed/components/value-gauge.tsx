@@ -84,12 +84,12 @@ function rateText(tone: GaugeTone, rate: string): string {
   return tone === 'eatbid' ? formatBidValuePercent(rate) : formatValuePercent(rate);
 }
 
-/** 이름 아래에 값이 선다. */
+/** 이름 아래에 값이 선다. 값을 끌어 고르고 복사할 수 있다. */
 function Label({ label, name }: { readonly label: GaugeLabel; readonly name: string }) {
   return (
     <span
       className={cn(
-        'absolute left-0 text-table leading-tight font-semibold whitespace-nowrap lg:text-label lg:leading-tight',
+        'pointer-events-auto absolute left-0 text-table leading-tight font-semibold whitespace-nowrap lg:text-label lg:leading-tight',
         UPPER.has(label.tone) ? 'top-0' : 'bottom-0',
         TONE[label.tone],
         SIDE[label.side]

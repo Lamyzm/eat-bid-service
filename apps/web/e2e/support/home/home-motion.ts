@@ -145,16 +145,22 @@ export async function still(page: Page): Promise<void> {
     .toBe(0);
 }
 
-/** 지금부터의 화면 밀림(CLS)을 더해 둔다. */
-export async function watchShifts(page: Page): Promise<() => Promise<number>> {
-  await page.evaluate(() => {
+/** 지금부터의 화면 밀림(CLS)을 더해 둔다. `except`에 맞는 상자의 자리만 바뀐 것은 세지 않는다. */
+export async function watchShifts(page: Page, except?: string): Promise<() => Promise<number>> {
+  await page.evaluate((excepted) => {
     const seen = { shifted: 0 };
     Object.assign(window, { homeShifts: seen });
+    const isExcepted = ({ node }: { readonly node: Node | null }) =>
+      excepted !== undefined && node instanceof Element && node.matches(excepted);
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries())
-        seen.shifted += (entry as PerformanceEntry & { value: number }).value;
+      for (const entry of list.getEntries() as (PerformanceEntry & {
+        readonly value: number;
+        readonly sources: readonly { readonly node: Node | null }[];
+      })[])
+        if (entry.sources.length === 0 || !entry.sources.every(isExcepted))
+          seen.shifted += entry.value;
     }).observe({ type: 'layout-shift' });
-  });
+  }, except);
   return () =>
     page.evaluate(
       () => (window as unknown as { homeShifts: { shifted: number } }).homeShifts.shifted

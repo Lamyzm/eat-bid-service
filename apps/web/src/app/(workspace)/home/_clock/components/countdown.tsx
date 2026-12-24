@@ -1,4 +1,7 @@
-/** @module 책임: 개찰까지 남은 시간을 초까지 보인다. 초마다 다시 그리는 것은 이 글 하나뿐이고, 초는 굴리지 않고 제자리에서 글자만 바뀐다(PDR-0038). */
+/**
+ * @module 책임: 개찰까지 남은 시간을 초까지 보인다. 초마다 다시 그리는 것은 이 글 하나뿐이고, 초는 굴리지 않고 제자리에서 글자만 바뀐다(PDR-0038). 시와 분도
+ * 자리마다 굴리지 않고 한 칸만 민다. 초가 멈춘 채 `4시간`, `5시간`이 지나가면 남은 시간으로 읽힌다.
+ */
 'use client';
 
 import { instantMilliseconds } from '@/shared/lib/instant-clock';
@@ -19,9 +22,7 @@ export function Countdown({
   );
   return (
     <b className='font-semibold tabular-nums'>
-      <FlowText roll='digits' followed>
-        {minutes}
-      </FlowText>
+      <FlowText>{minutes}</FlowText>
       {` ${seconds}`}
     </b>
   );

@@ -14,7 +14,7 @@ import {
   movementOf,
   MOVING
 } from './support/home/home-motion';
-import { frame, openHome } from './support/home/home-page';
+import { frame, openHome, sheet } from './support/home/home-page';
 
 const ACCOUNT = '10-usual';
 const SECOND = 1_000;
@@ -63,9 +63,9 @@ const lastOpeningIn =
     };
   };
 
-async function openClock(page: Page, change: Change) {
+async function openClock(page: Page, change: Change, search = '') {
   const answers = await watchAnswers(page);
-  await openHome(page, { account: ACCOUNT });
+  await openHome(page, { account: ACCOUNT, search });
   await answers.arrive({ home: change });
   return frame(page, 'clock');
 }
@@ -102,6 +102,24 @@ test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리�
   expect({ ...seen, 분: 0 }).toEqual({ 칸: 1, '둘레 글': 1, '시계 그림': 1, 분: 0 });
   expect(seen.분).toBeGreaterThanOrEqual(MOVING);
   await expect(page.locator(MAIN_DIGITS)).toHaveCount(0);
+});
+
+test('펼친 시계의 남은 시간은 시가 바뀔 때도 자리마다 구르지 않아 지나가는 숫자가 남은 시간처럼 보이지 않는다', async ({
+  page
+}) => {
+  await openClock(page, nextOpeningIn(60 * MINUTE + 3 * SECOND), '?open=clock');
+  await expect(sheet(page)).toContainText('1시간 0분 0');
+  const seen = await looksDuring(
+    page,
+    {
+      '자리마다 구른 숫자': {
+        selector: '[data-expanded] [data-slot="tile-sheet"] number-flow-react',
+        read: 'opacity'
+      }
+    },
+    async () => await expect(sheet(page)).toContainText('59분 5')
+  );
+  expect(seen).toEqual({ '자리마다 구른 숫자': 0 });
 });
 
 test('초를 세는 동안 읽기 도구에 알리는 자리가 없고, 누르는 것의 이름에도 초가 들어가지 않는다', async ({

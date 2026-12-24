@@ -24,6 +24,18 @@ const OPENED_NUMBERS = {
   전국: '[data-slot="news-picker"] button:nth-child(3)'
 } as const;
 const ROLLING = ':is(number-flow-react, [data-slot="flow-step"], [data-digit])';
+/**
+ * 글의 폭만큼 넓어지는 두 상자다. 둘 다 오른쪽 끝이 제자리라 왼쪽 끝만 옮겨진다. 머리에는 `수집 늦음`이 찾기 칸 왼쪽에 서고, 소식 단추는 건수의 자릿수를
+ * 따라 넓어진다.
+ */
+const GROWS_WITH_TEXT =
+  ':is([data-slot="workspace-header-inner"] > div, [data-slot="news-picker"])';
+/** 숫자가 바뀌는 동안 제자리에 있어야 하는 것들이다. */
+const STAYING = {
+  칸: { selector: '[data-slot="board-tile"]', read: 'box' },
+  '칸 제목': { selector: '[data-slot="tile-title"]', read: 'box' },
+  '머리의 찾기 칸': { selector: '[data-slot="workspace-search"]', read: 'box' }
+} as const;
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -75,22 +87,28 @@ for (const [where, search, numbers] of [
       .map((place) => `${place} ${ROLLING}`)
       .join();
     const before = await texts();
-    const shifted = await watchShifts(page);
+    const shifted = await watchShifts(page, GROWS_WITH_TEXT);
     for (const [answer, after] of [
       [UNREAD, null],
       [READ, before]
     ] as const) {
       const seen = await looksDuring(
         page,
-        { ...probes, 구름: { selector: rolling, read: 'opacity' } },
+        { ...probes, ...STAYING, 구름: { selector: rolling, read: 'opacity' } },
         () => answers.arrive(answer)
       );
       if (after === null) for (const place of places) await expect(place).toContainText('–');
       else expect(await texts()).toEqual(after);
-      // 앞 글과 뒤 글 둘뿐이다. 셋이면 `0건`을 거쳤다.
-      const { 구름, ...looks } = seen;
-      expect(구름).toBe(0);
-      expect(looks).toEqual({ 시계: 2, '이번 달 낙찰': 2, 전국: 2 });
+      expect(seen).toEqual({
+        // 앞 글과 뒤 글 둘뿐이다. 셋이면 `0건`을 거쳤다.
+        시계: 2,
+        '이번 달 낙찰': 2,
+        전국: 2,
+        칸: 1,
+        '칸 제목': 1,
+        '머리의 찾기 칸': 1,
+        구름: 0
+      });
     }
     expect(await shifted()).toBe(0);
   });
