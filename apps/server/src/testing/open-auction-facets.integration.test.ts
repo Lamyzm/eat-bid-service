@@ -18,6 +18,7 @@ import {
   GIMHAE,
   GYEONGBUK_ALL,
   GYEONGNAM_ALL,
+  NO_WHOLE_AREA,
   OPEN_FACET_IDS,
   OPENS_AT_8001,
   POHANG,
@@ -78,7 +79,7 @@ function summaryQuery(narrowing: Narrowing, areaSet: readonly bigint[] | null = 
     calendarFrom: FACETS_TODAY,
     calendarTo: FACETS_TODAY,
     ...narrowing,
-    facets: { day: FACETS_TODAY, areaCodeValueIds: areaSet },
+    facets: { day: FACETS_TODAY, areaCodeValueIds: areaSet, areaWithSido: true },
   };
 }
 
@@ -113,6 +114,12 @@ async function expectFacetsMatchList(
   // 지역 칩은 그 지역을 잡은 서로 다른 공고 수다. 지역 모름 공고는 따로 세므로 `지역 모름 빼기`를 켠 목록과 같다.
   for (const entry of facets.eligibilityAreas) {
     await check(`지역 ${entry.area.label}`, entry.count, { eligibilityAreaCodeValueIds: [entry.area.codeValueId], excludeUnknownEligibility: true });
+  }
+  // 화면은 시군구를 고를 때 그 시도의 `전체`를 함께 켠다(ADR 0048 결정 2). 시도 전체를 더한 수는 그렇게 누른 목록의 수다(#1334).
+  for (const entry of facets.eligibilityAreas) {
+    const whole = facets.eligibilitySidos.find((sido) => sido.sido.code === `${entry.area.code.slice(0, 2)}000`);
+    const codes = whole === undefined ? [entry.area.codeValueId] : [entry.area.codeValueId, whole.sido.codeValueId];
+    await check(`지역+시도 전체 ${entry.area.label}`, entry.countWithSido ?? -1, { eligibilityAreaCodeValueIds: codes, excludeUnknownEligibility: true });
   }
   // 시도 칩을 누르면 화면은 그 시도의 지역 코드를 모두 보낸다 — 서버는 코드를 넓히지 않는다(ADR 0048 결정 2).
   for (const entry of facets.eligibilitySidos) {
@@ -153,12 +160,15 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
       expect(free.closingHours.counts[11]).toBe(2);
       expect(free.closingHours.counts[14]).toBe(2);
       // 많은 순이고 같으면 코드 순이다(포항 14111이 김해 15653보다 앞).
-      expect(free.eligibilityAreas.map((entry) => [entry.area.codeValueId, entry.count])).toEqual([
-        [POHANG, 2],
-        [GIMHAE, 2],
-        [GYEONGBUK_ALL, 1],
-        [GYEONGNAM_ALL, 1],
-        [CHANGWON, 1],
+      // 셋째 칸은 그 시도의 전체 코드까지 켰을 때의 수다. 김해는 8002가 두 코드에 다 열려 3이 아니라 2이고, 창원은 경남 전체 공고(8002)가 더해져
+      // 2다. 전체 코드 자신과 전체 코드가 없는 시도의 지역은 둘째 칸과 같다(#1334).
+      expect(free.eligibilityAreas.map((entry) => [entry.area.codeValueId, entry.count, entry.countWithSido])).toEqual([
+        [POHANG, 2, 2],
+        [GIMHAE, 2, 2],
+        [GYEONGBUK_ALL, 1, 1],
+        [GYEONGNAM_ALL, 1, 1],
+        [CHANGWON, 1, 2],
+        [NO_WHOLE_AREA, 1, 1],
       ]);
       // 경남은 8001·8002·8003, 경북은 8005·8006이다. 지역이 둘인 8002·8006을 시도마다 한 번만 센다 — 지역 수를 더하면 4와 3이 된다.
       expect(free.eligibilitySidos.map((entry) => [entry.sido.code, entry.count, entry.shapeKeys])).toEqual([
@@ -179,6 +189,13 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
       }, [GIMHAE, GYEONGNAM_ALL]);
       // 지역 모름 빼기를 켜면 묶음 수도 모름을 뺀다.
       expect(narrowed.areaSetCount).toBe(2);
+
+      // 묻지 않은 조회는 지역 칸에 그 자리 자체가 없다. 옛 화면이 받던 응답과 같다.
+      const plain = (await summaries.summarizeOpen({ ...summaryQuery({}), facets: { day: FACETS_TODAY, areaCodeValueIds: null } })).facets;
+      expect(plain?.eligibilityAreas.map((entry) => [entry.area.codeValueId, entry.count])).toEqual(
+        free.eligibilityAreas.map((entry) => [entry.area.codeValueId, entry.count]),
+      );
+      expect(plain?.eligibilityAreas.some((entry) => "countWithSido" in entry)).toBe(false);
 
       await expectFacetsMatchList(lists, summaries, { changeKindFilter: "rebid", announcedOnKst: null, closesOnKst: "2026-12-26", closesHourKst: 15 }, [POHANG]);
     });
