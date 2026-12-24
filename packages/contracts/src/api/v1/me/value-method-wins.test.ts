@@ -67,9 +67,9 @@ describe("값 방식 집계 operation 계약(#1241)", () => {
     expect(myValueMethodWinsV1ResponseSchema.safeParse({ ...response, missed: { ...missed, rows: [{ ...missed.rows[0], methodValue: null }] } }).success).toBe(false);
   });
 
-  test("사업장마다·해마다 숫자는 include로 고른 요청에만 있고 한 값도 배열로 편다(#1244)", () => {
+  test("사업장마다·해마다 숫자와 놓친 공고의 제목은 include로 고른 요청에만 있고 한 값도 배열로 편다(#1244)", () => {
     expect(parse({ include: "businesses" })).toMatchObject({ success: true, data: { include: ["businesses"] } });
-    expect(parse({ include: ["businesses", "years"] }).success).toBe(true);
+    expect(parse({ include: ["businesses", "years", "title"] }).success).toBe(true);
     expect(parse({ include: "methods" }).success).toBe(false);
     expect(methodWins.buildPath({ path: undefined, query: { include: ["businesses", "years"] } }))
       .toBe("/api/v1/me/value-method-wins?include=businesses&include=years");

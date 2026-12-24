@@ -35,6 +35,26 @@ export function formatManWon(tenThousands: string | bigint): string {
   return `${groupDigits(tenThousands)}만 원`;
 }
 
+const TEN_THOUSAND = BigInt(10_000);
+
+/**
+ * 원 금액을 만 원 단위로 반올림해 `억`과 `만`으로 끊는다: "183191234" → "1억 8,319만 원", "300000000" → "3억 원". 한 해 낙찰 금액처럼 자릿수가 커서
+ * 원 단위가 읽히지 않는 합계에만 쓴다. 만 원이 안 되는 금액은 원 그대로다.
+ */
+export function formatEokWon(amount: string): string {
+  const [whole = '0'] = amount.split('.');
+  const won = BigInt(whole);
+  if (won < TEN_THOUSAND) return formatWon(won);
+  const tenThousands = (won + TEN_THOUSAND / BigInt(2)) / TEN_THOUSAND;
+  const eok = tenThousands / TEN_THOUSAND;
+  const rest = tenThousands % TEN_THOUSAND;
+  const parts = [
+    eok > BigInt(0) ? `${groupDigits(eok)}억` : null,
+    rest > BigInt(0) ? `${groupDigits(rest)}만` : null
+  ].filter((part) => part !== null);
+  return `${parts.join(' ')} 원`;
+}
+
 /** 비율: "89.685" → "89.685%". 자릿수는 계약이 정한 그대로 둔다. */
 export function formatPercent(value: string): string {
   return `${value}%`;

@@ -1,0 +1,39 @@
+/** 홈을 보는 동안 새 결과가 들어오는 일을 시험이 만든다. 수집 표지와 홈 응답을 가로채 같은 build를 가리키게 한다. */
+import type { Page } from '@playwright/test';
+
+/** 수집 표지와 홈 응답이 가리키는 build를 시험이 정한다. 홈은 앞 build보다 낙찰을 한 건 더 세고, `failing`이면 다시 묻지 않는 실패를 답한다. */
+export async function watchBuild(page: Page) {
+  /** 가짜 홈 응답이 센 build다. */
+  const state = { buildId: '40', homeReads: 0, failing: false };
+  let statusReads = 0;
+  await page.route('**/api/v1/intake/status*', async (route) => {
+    const response = await route.fetch();
+    const status = await response.json();
+    const visible = { ...status.visible, roundSummaryBuildId: state.buildId };
+    // 실제 표지는 읽을 때마다 읽은 시각이 다르다.
+    statusReads += 1;
+    const asOf = new Date(Date.parse(status.asOf) + statusReads * 1_000)
+      .toISOString()
+      .replace('.000Z', 'Z');
+    await route.fulfill({ response, json: { ...status, visible, asOf } });
+  });
+  await page.route('**/api/v2/me/home*', async (route) => {
+    state.homeReads += 1;
+    if (state.failing) return await route.fulfill({ status: 400 });
+    const response = await route.fetch();
+    const home = await response.json();
+    home.basis.roundSummaryBuildId = state.buildId;
+    home.thisMonth.figures.won += 1;
+    await route.fulfill({ response, json: home });
+  });
+  return state;
+}
+
+/** 탭으로 돌아온 것처럼 해 수집 표지를 바로 다시 읽게 한다. */
+export async function lookAgain(page: Page): Promise<void> {
+  const status = page.waitForResponse('**/api/v1/intake/status*');
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  );
+  await status;
+}

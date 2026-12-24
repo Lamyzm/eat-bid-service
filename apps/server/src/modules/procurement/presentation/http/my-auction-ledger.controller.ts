@@ -100,7 +100,7 @@ export class MyAuctionLedgerController {
           includeOpeningDay: query.include?.includes("opening-day") === true,
           includeReplay: query.include?.includes("replay") === true,
         },
-      })), { winnerParty: query.include?.includes("winner-party") === true });
+      })), { winnerParty: query.include?.includes("winner-party") === true, item: query.include?.includes("item") === true });
     } catch (error) {
       throw httpFailure(error);
     }

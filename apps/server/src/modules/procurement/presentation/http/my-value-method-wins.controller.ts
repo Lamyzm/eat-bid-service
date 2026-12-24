@@ -75,7 +75,7 @@ export class MyValueMethodWinsController {
         missedMethod: query.missedMethod ?? null,
         cursor: query.cursor === undefined ? null : BigInt(query.cursor),
         include: { businesses: query.include?.includes("businesses") === true, years: query.include?.includes("years") === true },
-      })));
+      })), { title: query.include?.includes("title") === true });
     } catch (error) {
       throw httpFailure(error);
     }

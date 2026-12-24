@@ -8,6 +8,7 @@ const DAY = 86_400_000;
 /** 한국은 1988년 뒤로 일광 절약 시간이 없어 UTC+9 고정이다. 계약의 instant는 그 뒤 시각뿐이다. */
 const KST_OFFSET = 9 * 3_600_000;
 const KST_MONTH = /^(\d{4})-(\d{2})$/;
+const KST_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?Z$/;
 
 /** 그레고리력 날짜의 1970-01-01부터 날 수다(Howard Hinnant `days_from_civil`). */
@@ -55,6 +56,25 @@ export function instantMilliseconds(instant: string): number {
   );
 }
 
+/**
+ * 두 instant 글의 앞뒤다. 앞이 이르면 음수, 같으면 0이다. 발행 시각은 마이크로초까지 오므로 밀리초(`instantMilliseconds`)로 줄여 견주면 같은
+ * 밀리초에 나온 둘의 앞뒤를 놓친다. 초까지는 자리가 늘 같아 글로, 그 아래는 자리를 맞춰 글로 견준다. 큰 정수나 `Temporal`을 브라우저에 싣지 않는다.
+ */
+export function compareInstants(left: string, right: string): number {
+  const [a, b] = [instantDigits(left), instantDigits(right)];
+  if (a.toSecond !== b.toSecond) return a.toSecond < b.toSecond ? -1 : 1;
+  const places = Math.max(a.fraction.length, b.fraction.length);
+  const [x, y] = [a.fraction.padEnd(places, '0'), b.fraction.padEnd(places, '0')];
+  if (x === y) return 0;
+  return x < y ? -1 : 1;
+}
+
+function instantDigits(instant: string): { readonly toSecond: string; readonly fraction: string } {
+  const match = INSTANT.exec(instant);
+  if (match === null) throw new RangeError(`UTC instant 글이 아니다: ${instant}`);
+  return { toSecond: match.slice(1, 7).join(''), fraction: match[7] ?? '' };
+}
+
 /** 밀리초 시각의 KST 날짜 글 `11월 23일`이다. */
 export function kstMonthDayOf(milliseconds: number): string {
   const { month, day } = civilFromDays(Math.floor((milliseconds + KST_OFFSET) / DAY));
@@ -85,4 +105,32 @@ export function kstMonthMiddleMilliseconds(month: string): number {
   const start = daysFromCivil(year, index, 1);
   const next = index === 12 ? daysFromCivil(year + 1, 1, 1) : daysFromCivil(year, index + 1, 1);
   return ((start + next) / 2) * DAY - KST_OFFSET;
+}
+
+/** KST 날짜 글(`2026-11-23`)의 1970-01-01부터 날 수다. 날짜 사이 거리와 요일을 셀 때 쓴다. 모양이 틀리면 계약 위반이라 던진다. */
+export function kstDateDays(date: string): number {
+  const match = KST_DATE.exec(date);
+  if (match === null) throw new RangeError(`KST 날짜 글이 아니다: ${date}`);
+  return daysFromCivil(Number(match[1]), Number(match[2]), Number(match[3]));
+}
+
+/** 날 수를 KST 날짜 글(`2026-11-23`)로 되돌린다. */
+export function kstDateTextOfDays(days: number): string {
+  const { year, month, day } = civilFromDays(days);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** 밀리초 시각의 KST 날짜 글 `2026-11-23`이다(계약의 KST 날짜 글과 같은 꼴). */
+export function kstDateTextOf(milliseconds: number): string {
+  return kstDateTextOfDays(Math.floor((milliseconds + KST_OFFSET) / DAY));
+}
+
+/** 밀리초 시각의 KST 시·분이다. 개찰 시각을 시간대로 묶고 `11:00`으로 쓸 때 쓴다. */
+export function kstTimeOf(milliseconds: number): {
+  readonly hour: number;
+  readonly minute: number;
+} {
+  const minutes = Math.floor((milliseconds + KST_OFFSET) / 60_000);
+  const ofDay = minutes - Math.floor(minutes / 1440) * 1440;
+  return { hour: Math.floor(ofDay / 60), minute: ofDay % 60 };
 }

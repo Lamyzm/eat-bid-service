@@ -1,5 +1,6 @@
 /**
- * @module 책임: 홈 집계 줄 사실 port를 업체들의 명단 투찰에서 출발하는 활성 회차 요약 집합 SQL 하나와 행 매핑으로 구현한다(#1178).
+ * @module 책임: 홈 집계 줄 사실 port를 업체들의 명단 투찰에서 출발하는 활성 회차 요약 집합 SQL 하나와 행 매핑으로 구현한다(#1178). `내 지역`을
+ * 고르는 SQL은 `home-region-sql.ts`가 소유한다.
  *
  * 회차 선택과 결과 판정 재료는 결과 기간 집계 SQL(`drizzle-result-period-reader.ts`의 `resultFactsQuery`)과 같은 꼴이다: 업체 투찰이 그 회차
  * 요약 revision 명단에 있고, 격리되지 않았고, 개찰 시각이 창 안이며, 명단을 요약 개찰 시각 등호로 붙이고, eaT 낙찰 결정이 관측된 회차는 명단을
@@ -10,6 +11,8 @@ import { sql, type SQL } from "drizzle-orm";
 
 import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
 import type { MyHomeReader, MyHomeRosterFactRecord } from "../../application/my-home-reader";
+import type { MyHomeSidoTally } from "../../home/application/home-region";
+import { homeTopSidoQuery } from "../../home/infrastructure/drizzle/home-region-sql";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import {
@@ -54,6 +57,8 @@ type HomeFactRow = Readonly<{
   own_rank: number | string | null;
   result_visible_at: PostgresTimestamp;
 }>;
+
+type TopSidoRow = Readonly<{ sido_id: string | bigint; auction_count: number; counted_auctions: number }>;
 
 /** 낙찰 결정이 판정에 쓰일 만큼 관측됐는가다. 행 매핑(`awardDecisionOf`)이 결정으로 읽는 조건과 같아야 한다. */
 const decided = (award: SQL) => sql`(${award}.supplier_party_id is not null and ${award}.awarded_rate is not null)`;
@@ -167,5 +172,16 @@ export class DrizzleMyHomeReader implements MyHomeReader {
   ): Promise<readonly MyHomeRosterFactRecord[]> {
     if (input.supplierPartyIds.length === 0) return [];
     return (await rowsOf<HomeFactRow>(snapshot, homeRosterFactsQuery(input))).map(factOf);
+  }
+
+  async findTopSido(
+    snapshot: TransactionHandle,
+    input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[] },
+  ): Promise<MyHomeSidoTally | null> {
+    if (input.supplierPartyIds.length === 0) return null;
+    const [top] = await rowsOf<TopSidoRow>(snapshot, homeTopSidoQuery(input));
+    return top === undefined
+      ? null
+      : { sidoId: bigintValue(top.sido_id), auctionCount: top.auction_count, countedAuctions: top.counted_auctions };
   }
 }
