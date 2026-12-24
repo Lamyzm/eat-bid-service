@@ -49,6 +49,21 @@ export async function watchAnswers(page: Page) {
   };
 }
 
+/** 이번 달 낙찰이 `more`건 늘어난 답이다. */
+export const moreWon =
+  (more: number) =>
+  (home: MyHomeV2Response): MyHomeV2Response => {
+    if (home.thisMonth.kind !== 'rows') throw new Error('이번 달 숫자가 없다');
+    const { figures } = home.thisMonth;
+    return {
+      ...home,
+      thisMonth: {
+        ...home.thisMonth,
+        figures: { ...figures, entered: figures.entered + more, won: figures.won + more }
+      }
+    };
+  };
+
 async function answerStatus(page: Page, buildId: () => string): Promise<void> {
   let statusReads = 0;
   await page.route('**/api/v1/intake/status*', async (route) => {

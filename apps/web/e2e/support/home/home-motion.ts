@@ -133,3 +133,19 @@ export async function looksDuring<const P extends Probes>(
   await page.waitForTimeout(SETTLED_MILLISECONDS);
   return (await page.evaluate(looksSoFar)) as Seen<P>;
 }
+
+/** 지금부터의 화면 밀림(CLS)을 더해 둔다. */
+export async function watchShifts(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const seen = { shifted: 0 };
+    Object.assign(window, { homeShifts: seen });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        seen.shifted += (entry as PerformanceEntry & { value: number }).value;
+    }).observe({ type: 'layout-shift' });
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { homeShifts: { shifted: number } }).homeShifts.shifted
+    );
+}

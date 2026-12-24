@@ -5,13 +5,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
-import { watchAnswers } from './support/home/home-intake';
+import { moreWon, watchAnswers } from './support/home/home-intake';
 import {
   FIRST_ROLL,
   looksDuring,
   movementFromStart,
   movementOf,
-  MOVING
+  MOVING,
+  watchShifts
 } from './support/home/home-motion';
 import { frame, homeReady, openHome, settled, toggle } from './support/home/home-page';
 
@@ -39,17 +40,7 @@ const nextOpeningIn =
     return { ...home, basis: { ...home.basis, asOf } };
   };
 
-const oneMoreWon = (home: MyHomeV2Response): MyHomeV2Response => {
-  if (home.thisMonth.kind !== 'rows') throw new Error('이번 달 숫자가 없다');
-  const { figures } = home.thisMonth;
-  return {
-    ...home,
-    thisMonth: {
-      ...home.thisMonth,
-      figures: { ...figures, entered: figures.entered + 1, won: figures.won + 1 }
-    }
-  };
-};
+const oneMoreWon = moreWon(1);
 
 /** 끝이 있는 움직임이 모두 끝날 때까지 기다린다. */
 async function still(page: Page): Promise<void> {
@@ -139,6 +130,29 @@ test('새 낙찰이 들어오면 늘어난 네모만 제 색으로 채워지고 
   expect(seen.낙찰).toBeGreaterThanOrEqual(MOVING);
   await expect(page.locator('[data-tile="missed"]').locator(DIGITS)).toHaveCount(0);
   await expect(page.locator('[data-filling]')).toHaveCount(0);
+});
+
+test('줄이 다 차 네모를 모두 다시 놓을 때는 그림이 서서히 바뀌고 화면은 밀리지 않는다', async ({
+  page
+}) => {
+  const answers = await watchAnswers(page);
+  await openHome(page, { account: ACCOUNT });
+  await still(page);
+  const shifted = await watchShifts(page);
+  const waffle = '[data-tile="results"] [data-slot="waffle"]';
+  const columns = () =>
+    page.locator(`${waffle} > *`).evaluateAll((dots) => {
+      const [first] = dots.map((dot) => dot.getBoundingClientRect().y);
+      return dots.filter((dot) => dot.getBoundingClientRect().y === first).length;
+    });
+  const before = await columns();
+  const seen = await movementOf(page, { 그림: { selector: waffle, read: 'opacity' } }, () =>
+    answers.arrive({ home: moreWon(60) })
+  );
+  await still(page);
+  expect(await columns()).not.toBe(before);
+  expect(seen.그림).toBeGreaterThanOrEqual(MOVING);
+  expect(await shifted()).toBe(0);
 });
 
 test('순위가 바뀌면 두 줄이 자리를 바꾸고 나머지 줄은 그대로다', async ({ page }) => {
