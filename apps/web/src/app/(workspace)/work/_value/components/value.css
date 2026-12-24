@@ -44,12 +44,10 @@
   /* 낮은 칸에서도 방식 셋이 다 선다. 하나만 빠지면 없는 방식으로 읽힌다. */
   @variant lg {
     @container tile (height < 10rem) {
-      [data-slot='value-basis'] {
-        line-height: 1rem;
-      }
       [data-slot='method-line'] {
-        height: 1rem;
-        line-height: 1rem;
+        height: 0.9375rem;
+        grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+        line-height: 0.9375rem;
       }
     }
   }

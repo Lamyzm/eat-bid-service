@@ -15,6 +15,7 @@ import { EVERY_NOTICE, hasConditions } from '@/app/(workspace)/work/_utils/notic
 import { useSearchText } from '../hooks/use-search-text';
 import { widenedForNoRecord } from '../utils/present-chips';
 import { namePicks } from '../utils/present-name-picks';
+import { ChipRow } from './chip-row';
 import { IncludeChips, NoticeChips } from './notice-chips';
 import { NoticeSearchBox } from './notice-search-box';
 
@@ -73,7 +74,7 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
         />
       </header>
       <div data-slot='notices-conditions'>
-        <div data-slot='notices-chips' role='group' aria-label='조건'>
+        <ChipRow>
           {summary.kind === 'ready' ? (
             <Refreshing active={summary.refreshing}>
               {widened ? pickArea : null}
@@ -89,7 +90,7 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
               </Button>
             </>
           ) : null}
-        </div>
+        </ChipRow>
         {/* 칩을 덮지 않게 줄 밖에 두고 자리를 늘 비워 둔다. */}
         <div data-slot='notices-clear'>
           {hasConditions(search) ? (

@@ -15,6 +15,8 @@ interface NoticeRowProps {
   /** 이 줄에 `전국 값` 이름표를 단다. */
   readonly marked: boolean;
   readonly selected: boolean;
+  /** Tab으로 표에 들어올 때 서는 줄이다. */
+  readonly stop: boolean;
   readonly onSelect: (id: string, opened: boolean, keyboard: boolean) => void;
 }
 
@@ -24,6 +26,7 @@ export const NoticeRow = memo(function NoticeRow({
   value,
   marked,
   selected,
+  stop,
   onSelect
 }: NoticeRowProps) {
   return (
@@ -34,7 +37,7 @@ export const NoticeRow = memo(function NoticeRow({
           variant='ghost'
           interaction='quiet'
           data-notice={line.id}
-          tabIndex={selected ? 0 : -1}
+          tabIndex={stop ? 0 : -1}
           aria-current={selected || undefined}
           onClick={(event) => onSelect(line.id, true, event.detail === 0)}
         >

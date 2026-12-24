@@ -14,6 +14,7 @@ import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
 import { useCountOn } from '../hooks/use-count-on';
 import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { useNoticeValues } from '../hooks/use-notice-values';
+import { useShownNotice } from '../hooks/use-shown-notice';
 import { schoolOf } from '@/app/(workspace)/work/_utils/present-notices';
 import { NoticeCard } from './notice-card';
 import { NoticeTable } from './notice-table';
@@ -28,7 +29,7 @@ export function NoticesFull({
 }: {
   /** 표 판의 머리다. */
   readonly tools: ReactNode;
-  /** 고른 공고다. 목록에 없으면 첫 줄이 고른 줄이다. */
+  /** 고른 공고다. 없거나 목록에서 빠졌으면 `useShownNotice`가 정한다. */
   readonly selectedId: string | null;
   readonly onSelect: (id: string) => void;
 }) {
@@ -40,8 +41,9 @@ export function NoticesFull({
   const [sheet, setSheet] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
-  const notice =
-    notices.find(({ auctionAttemptId }) => auctionAttemptId === selectedId) ?? notices[0] ?? null;
+  const returning = useRef(selectedId !== null);
+  const shown = useShownNotice(list, selectedId, values);
+  const notice = shown === 'waiting' ? null : shown;
   const select = useCallback(
     (id: string, opened: boolean, keyboard: boolean) => {
       onSelect(id);
@@ -54,6 +56,8 @@ export function NoticesFull({
   // 다른 칸을 보고 돌아왔을 때 고른 줄이 보이는 자리에서 다시 선다. `scrollIntoView`는 첫 Tab이 출발하는 자리까지 그 줄로 옮겨
   // `본문으로 건너뛰기`를 지나치게 하므로 상자만 움직인다.
   useEffect(() => {
+    // 아직 고르지 않았으면 목록은 맨 위에서 시작한다.
+    if (!returning.current) return;
     const box = scroll.current;
     const row = box?.querySelector(`[aria-current='true']`)?.closest('tr');
     if (!box || !row) return;
@@ -68,7 +72,7 @@ export function NoticesFull({
       case 'failed':
         return <ReadFailure subject={state.subject ?? '공고'} onRetry={state.retry} />;
       case 'ready':
-        return notice === null ? (
+        return notices.length === 0 ? (
           <NoNotices />
         ) : (
           <Refreshing active={state.refreshing}>
@@ -76,7 +80,7 @@ export function NoticesFull({
               list={state.value}
               values={values}
               countOn={countOn}
-              selectedId={notice.auctionAttemptId}
+              selectedId={notice?.auctionAttemptId ?? null}
               onSelect={select}
             />
           </Refreshing>
@@ -97,7 +101,7 @@ export function NoticesFull({
       </section>
       <aside data-slot='notice-card' aria-label='고른 공고'>
         {notice === null ? (
-          state.kind === 'pending' && <CardWaiting />
+          (state.kind === 'pending' || shown === 'waiting') && <CardWaiting />
         ) : (
           <>
             <h3 ref={heading} tabIndex={-1}>

@@ -39,11 +39,14 @@ export function NoticeTable({
   readonly values: NoticeValues;
   /** 그날 마감하는 공고 수다. 모르면 null이다. */
   readonly countOn: (day: string) => number | null;
-  readonly selectedId: string;
+  /** 카드에 세울 공고를 아직 정하지 못했으면 null이다. */
+  readonly selectedId: string | null;
   readonly onSelect: (id: string, opened: boolean, keyboard: boolean) => void;
 }) {
   const body = useRef<HTMLTableElement>(null);
   const { notices, today, more } = list;
+  // 고른 줄이 없는 동안에도 자판으로 표에 들어올 수 있다.
+  const stopId = selectedId ?? notices[0]?.auctionAttemptId;
   const groups = useMemo(() => groupNotices(notices, today, countOn), [notices, today, countOn]);
 
   const national = useMemo(
@@ -60,7 +63,7 @@ export function NoticeTable({
   function move(event: KeyboardEvent) {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step === 0) return;
-    const from = notices.findIndex(({ auctionAttemptId }) => auctionAttemptId === selectedId);
+    const from = notices.findIndex(({ auctionAttemptId }) => auctionAttemptId === stopId);
     const next = notices[from + step]?.auctionAttemptId;
     if (from === -1 || next === undefined) return;
     event.preventDefault();
@@ -107,6 +110,7 @@ export function NoticeTable({
                 value={values(line.id)}
                 marked={!national}
                 selected={line.id === selectedId}
+                stop={line.id === stopId}
                 onSelect={onSelect}
               />
             ))}

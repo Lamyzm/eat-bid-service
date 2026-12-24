@@ -66,6 +66,7 @@ export function NoticeChips({ summary, onChange }: ChipsProps) {
         <Button
           key={key}
           variant='chip-brand'
+          className='max-lg:h-11'
           data-chip={key}
           aria-label={`${label} 조건 빼기`}
           onClick={() => onChange(patch)}

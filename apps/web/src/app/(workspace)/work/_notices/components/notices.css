@@ -28,6 +28,7 @@
       line-height: 1.4;
       font-weight: 700;
       letter-spacing: -0.02em;
+      flex: none;
       white-space: nowrap;
       > span {
         color: var(--eb-tile-blue);
@@ -82,17 +83,58 @@
     align-items: center;
     margin-top: 0.5rem;
   }
-  [data-slot='notices-chips'] {
-    display: flex;
+  [data-slot='notices-chip-row'] {
+    position: relative;
     min-width: 0;
     height: 100%;
     flex: 1;
+  }
+  /* 줄의 양 끝이 보이는지 읽는 표지다. 칩 사이의 틈을 늘리지 않는다. */
+  [data-slot='chips-end'] {
+    width: 1px;
+    height: 1px;
+    flex: none;
+    &:first-child {
+      margin-right: calc(-0.375rem - 1px);
+    }
+    &:last-child {
+      margin-left: calc(-0.375rem - 1px);
+    }
+  }
+  [data-slot='chips-turn'] {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    &[data-side='before'] {
+      left: 0;
+    }
+    &[data-side='after'] {
+      right: 0;
+    }
+  }
+  [data-slot='notices-chips'] {
+    --before: 0rem;
+    --after: 1rem;
+    display: flex;
+    height: 100%;
     align-items: center;
     gap: 0.375rem;
-    overflow-x: auto;
-    /* 넘친 칩은 오른쪽 끝에서 흐려져 더 있다는 것이 보인다. 다 들어가면 흐려질 칩이 없다. */
+    overflow: auto hidden;
+    /* 넘친 칩은 넘기는 단추 아래에서 흐려진다. 다 들어가면 흐려질 칩이 없다. */
     padding-right: 1rem;
-    mask-image: linear-gradient(to right, black calc(100% - 1rem), transparent);
+    scroll-padding-inline: 2.75rem;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--before) calc(100% - var(--after)),
+      transparent
+    );
+    &[data-before] {
+      --before: 2.75rem;
+    }
+    &[data-after] {
+      --after: 2.75rem;
+    }
     scrollbar-width: none;
     > div > * {
       flex: none;
@@ -238,6 +280,8 @@
       word-break: keep-all;
     }
     h4 {
+      /* 좁은 카드에서 둘째 줄로 내려온 범례까지 감싼다. */
+      display: flow-root;
       margin-top: 0.75rem;
       font-size: 0.875rem;
       line-height: 1.45;
@@ -250,6 +294,9 @@
     flex: 1;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* 아래에 더 있으면 끝 줄이 흐려져 내려 볼 수 있다는 것이 보인다. 다 내렸거나 다 들어가면 여백만 흐려진다. */
+    padding-bottom: 1.25rem;
+    mask-image: linear-gradient(to top, transparent, black 1.25rem);
   }
   [data-slot='card-body']:focus-visible {
     outline: 2px solid var(--eb-brand);
@@ -379,7 +426,6 @@
   [data-slot='card-eat'] {
     width: 100%;
     flex: none;
-    margin-top: 0.75rem;
   }
   [data-slot='past-wins'] {
     position: relative;
@@ -549,17 +595,32 @@
       }
     }
   }
-  @media (1024px <= width <= 1240px) {
-    /* 한 줄에 다 서지 못한다. 칩이 있든 없든 찾기 칸을 늘 둘째 줄에 두어 표의 자리가 그대로다. */
+  @media (width <= 1240px) {
+    /* 한 줄에 다 서지 못한다. 더하는 칩과 찾기 칸을 늘 둘째 줄에 두어, 칩이 생기고 없어져도 표의 자리가 그대로다. */
     [data-slot='notices-head'] {
       flex-wrap: wrap;
+      row-gap: 0.25rem;
+      &::after {
+        flex-basis: 100%;
+        height: 0;
+        order: 1;
+        content: '';
+      }
+      /* `전체 보기` 단추가 없을 때도 첫 줄의 높이가 같다. */
+      > h3 {
+        line-height: 2.25rem;
+      }
+      > div > [data-chip],
       > [data-slot='notices-search'] {
-        width: 100%;
-        > input {
-          width: 100%;
-        }
+        order: 2;
+      }
+      > [data-slot='notices-search'] {
+        min-width: 6rem;
+        flex: 1 1 6rem;
       }
     }
+  }
+  @media (1024px <= width <= 1240px) {
     [data-slot='notices-full'] {
       grid-template-columns: minmax(0, 1fr) 17.625rem;
     }
@@ -585,11 +646,8 @@
     }
   }
   @variant max-lg {
-    [data-slot='notices-head'] {
-      flex-wrap: wrap;
-      > [data-slot='notices-search'] {
-        width: 100%;
-      }
+    [data-slot='notices-conditions'] {
+      height: 2.75rem;
     }
     [data-slot='notice-card'] {
       display: none;

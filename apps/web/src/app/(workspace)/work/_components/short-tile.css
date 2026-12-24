@@ -1,21 +1,51 @@
-/* 낮은 칸(노트북 창)에서 숫자를 제목 줄 오른쪽에 올려 그 아래 그림에 높이를 준다(#1249, 시안 2026-12-23 `넣을 공고`의 낮은 창). 막대가 뜻을 전하는 칸만 쓴다.
-   읽는 동안의 뼈대는 제목과 겹치므로 옮기지 않는다. 밀려난 칸의 숫자 크기(expand-board.css)보다 이겨야 해서 utilities 층에 둔다. 크기는 네 자리 수가 폭 1280에서 제목과 겹치지 않는 값이다. */
+/* 낮은 칸(노트북 창)의 숫자를 네 칸이 같은 자리 — 제목 바로 아래 왼쪽 — 에 같은 크기로 세우고, 남은 높이를 막대에 준다(#1249). 크기는 지역·품목 칸의 이름과 같다.
+   밀려난 칸의 숫자 크기와 접은 설명 줄(expand-board.css)보다 이겨야 해서 utilities 층에 둔다. */
 @reference '../../../../styles/tokens/breakpoints.css';
 @layer theme, base, components, utilities;
 
 @layer utilities {
   @variant lg {
+    @container tile (height < 10rem) {
+      :is([data-tile='due'], [data-tile='value']) {
+        [data-slot='tile-number'] {
+          font-size: 1.5rem;
+          line-height: 1.25;
+        }
+        [data-slot='tile-figure'] {
+          padding-top: 0.125rem;
+        }
+        [data-slot='due-strip'] > li {
+          gap: 0.125rem;
+        }
+      }
+    }
+    /* 막대 셋이 설 높이를 남기려고 이 수가 무엇인지는 숫자 옆에 두 줄로 적는다. 칸이 더 좁으면 숫자 아래 한 줄로 남는다. */
     @container tile (height < 10rem) and (width >= 9.5rem) {
-      :is([data-tile='due'], [data-tile='value'])
-        [data-slot='tile-number']:not(:has([data-slot='skeleton'])) {
-        position: absolute;
-        top: 0.6875rem;
-        right: 3.25rem;
-        margin: 0;
-        font-size: 1.125rem;
-        line-height: 1.5rem;
-        > small {
+      [data-tile='value']
+        [data-slot='tile-face']
+        > [data-slot='section-boundary']:has([data-slot='method-line']) {
+        display: grid;
+        grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+        column-gap: 0.5rem;
+        [data-slot='tile-number'] {
+          margin-bottom: -0.25rem;
+        }
+        /* 오른쪽 위에는 + 단추가 있다. */
+        [data-slot='tile-caption'] {
+          display: block;
+          align-self: end;
+          margin: 0;
+          max-width: 5.25rem;
           font-size: 0.75rem;
+          line-height: 0.875rem;
+          word-break: keep-all;
+        }
+        [data-slot='tile-figure'] {
+          grid-column: 1 / -1;
+          padding-top: 0;
+        }
+        [data-slot='value-basis'] {
+          display: none;
         }
       }
     }

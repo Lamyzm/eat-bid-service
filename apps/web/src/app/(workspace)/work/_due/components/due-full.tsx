@@ -35,9 +35,11 @@ export default function DueFull() {
   );
 }
 
-/** 좁은 창에서는 스물네 시간이 다 서지 못한다. 새벽의 빈 막대 대신 첫 마감 시각부터 보인다. */
+/** 좁은 창에서는 스물네 시간이 다 서지 못한다. 새벽의 빈 막대 대신 고른 시각이나 첫 마감 시각부터 보인다. */
 function showFirstHour(box: HTMLDivElement | null) {
-  const first = box?.querySelector<HTMLElement>('[data-slot="toggle"]:not(:disabled)');
+  const first =
+    box?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+    box?.querySelector<HTMLElement>('[data-slot="toggle"]:not(:disabled)');
   if (box && first)
     box.scrollLeft += first.getBoundingClientRect().left - box.getBoundingClientRect().left;
 }

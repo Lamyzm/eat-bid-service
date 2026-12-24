@@ -8,7 +8,7 @@ import { Input } from '@/shared/ui/input';
 
 import { MAX_SEARCH_LENGTH } from '@/app/(workspace)/work/_utils/notice-search';
 import type { SearchText } from '../hooks/use-search-text';
-import type { NamePick } from '../utils/present-name-picks';
+import { enterPick, type NamePick } from '../utils/present-name-picks';
 
 export function NoticeSearchBox({
   search: { text, write },
@@ -21,6 +21,7 @@ export function NoticeSearchBox({
 }) {
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const lines = useRef<HTMLUListElement>(null);
   const [first] = picks;
   const pick = (picked: NamePick) => {
     setOpen(false);
@@ -57,13 +58,17 @@ export function NoticeSearchBox({
         onKeyDown={(event) => {
           closeOnEscape(event);
           // `김해`를 적고 Enter를 누른 사람은 김해 공고를 찾는다. 글자로만 찾으면 학교 이름에 `김해`가 없는 공고가 빠진다.
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing && open && first) pick(first);
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing || !open || !first) return;
+          const only = enterPick(picks);
+          if (only !== null) pick(only);
+          // 같은 이름이 여럿이면 대신 고르지 않고 첫 줄로 초점을 옮겨 고르게 한다.
+          else lines.current?.querySelector('button')?.focus();
         }}
         onCompositionEnd={(event) => write(event.currentTarget.value, false)}
       />
       {/* 고르면 적은 글이 지워지고 거름이 걸리는 단추다. 칸을 채우는 값이 아니라서 combobox의 후보로 두지 않는다. */}
       {open && picks.length > 0 ? (
-        <ul aria-label='지역·품목으로 보기'>
+        <ul ref={lines} aria-label='지역·품목으로 보기'>
           {picks.map((line) => (
             <li key={line.key}>
               <Button

@@ -1,7 +1,7 @@
 /** @module 책임: 지금 거름의 공고를 100건씩 이어 읽는다. 거름을 바꾸면 앞 공고를 남기지 않고 처음부터 읽는다(#1307). 빈 목록도 다 읽은 답이다. */
 'use client';
 
-import { skipToken, useInfiniteQuery } from '@tanstack/react-query';
+import { hashKey, skipToken, useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { noticeQueries, type OpenAuction } from '@/api/auctions';
@@ -11,6 +11,8 @@ import { listInputOf } from '@/app/(workspace)/work/_utils/notice-input';
 import type { ReadState } from '@/app/(workspace)/work/_utils/read-state';
 
 export interface NoticeList {
+  /** 거른 조건의 열쇠다. 조건이 같으면 새 자료가 들어와도 같다. */
+  readonly condition: string;
   readonly notices: readonly OpenAuction[];
   /** 이 조건에 맞는 공고 전체 수다. */
   readonly total: number;
@@ -51,6 +53,7 @@ export function useNoticeList(): ReadState<NoticeList> {
     kind: 'ready',
     refreshing: state.refreshing,
     value: {
+      condition: hashKey(options.queryKey),
       notices,
       total: first.meta.sampleCount,
       today: filter.today,
