@@ -16,6 +16,7 @@ export type {
   OpenAuctionListV1Response
 } from '@eatbid/contracts/api/v1/auctions';
 export type { OpenAuctionListInput } from './list-open-auctions';
+export { noticeQueryKeys } from './notice-queries';
 export type { NoticeListInput, NoticeSummaryInput } from './notice-queries';
 export type { OpenAuctionSummaryV1Response } from '@eatbid/contracts/api/v1/auctions';
 

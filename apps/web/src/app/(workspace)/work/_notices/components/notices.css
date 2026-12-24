@@ -1,0 +1,521 @@
+/* 넣을 공고의 바탕 칸이다(#1249, 시안 2026-12-23 `넣을 공고`): 회색 틀 안의 흰 표 판과 고른 공고 카드. 표가 판 안에서 스크롤하고 찾기와 칩은 남는다.
+   휴대폰에서는 판이 제 길이로 서고 문서가 스크롤한다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* 표 판의 제목이 이 칸의 이름을 대신한다. 옆으로 밀려나면 칸 제목이 다시 보인다. */
+  [data-tile='list'][data-expanded] > [data-slot='tile-body'] > [data-slot='tile-title'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-slot='notices-sheet'],
+  [data-slot='notice-card'] {
+    min-width: 0;
+    background-color: var(--eb-panel);
+    color: var(--eb-ink-1);
+  }
+  [data-slot='notices-head'] {
+    display: flex;
+    min-height: 2.625rem;
+    align-items: center;
+    gap: 0.5rem;
+    > h3 {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      > span {
+        color: var(--eb-tile-blue);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+    > [data-slot='notices-search'] {
+      position: relative;
+      margin-left: auto;
+      > ul {
+        position: absolute;
+        z-index: 5;
+        top: calc(100% + 0.25rem);
+        right: 0;
+        width: max-content;
+        min-width: 100%;
+        border-radius: 0.75rem;
+        background-color: var(--eb-panel);
+        padding: 0.25rem;
+        box-shadow: var(--eb-shadow-float);
+      }
+    }
+  }
+  /* 조건을 고르면 칩이 늘어난다. 줄을 바꾸지 않고 옆으로 밀어 봐서 표의 자리가 그대로다. */
+  [data-slot='notices-chips'] {
+    display: flex;
+    height: 2.5rem;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    small {
+      font-size: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+    > div > * {
+      flex: none;
+    }
+  }
+
+  /* ── 표 ── */
+  [data-slot='notices-scroll'] {
+    [data-slot='table-container'] {
+      overflow: visible;
+    }
+    table {
+      width: 100%;
+      table-layout: fixed;
+    }
+    [data-column='time'] {
+      width: 4.25rem;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-column='area'] {
+      width: 8.75rem;
+      color: var(--eb-ink-2);
+    }
+    [data-column='floor'] {
+      width: 4.5rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-column='base'] {
+      width: 7.5rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-column='value'] {
+      width: 9.5rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    td[data-column='area'] {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    [data-column='area'] > [data-slot='badge'] {
+      margin-left: 0.375rem;
+    }
+  }
+  [data-slot='notice-row'] {
+    position: relative;
+    height: 3.0625rem;
+    cursor: pointer;
+    > th {
+      font-weight: 400;
+      text-align: left;
+    }
+    &[data-selected] {
+      background-color: var(--eb-tile-teal-picked);
+    }
+  }
+  [data-slot='notice-subject'] {
+    display: block;
+    overflow: hidden;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-slot='value-note'] {
+    display: block;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    white-space: nowrap;
+  }
+  [data-slot='value-locked'] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--eb-ink-3);
+    > b {
+      filter: blur(5px);
+      font-weight: 700;
+      user-select: none;
+    }
+  }
+  [data-slot='national-mark'] {
+    display: inline-block;
+    margin-left: 0.25rem;
+    border-radius: 0.3125rem;
+    background-color: var(--eb-tile-teal-picked);
+    padding: 0 0.25rem;
+    color: var(--eb-eatbid);
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+    font-style: normal;
+    font-weight: 600;
+  }
+  [data-slot='notice-more'] {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  /* 끝이 보이기 700px 전에 다음 쪽을 부르게 하는 보이지 않는 표지다. */
+  [data-slot='notice-more-mark'] {
+    position: absolute;
+    bottom: 0;
+    width: 1px;
+    height: 700px;
+    pointer-events: none;
+  }
+
+  /* ── 카드 ── */
+  [data-slot='notice-card'],
+  [data-notice-sheet] {
+    > h3 {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      word-break: keep-all;
+    }
+    h4 {
+      margin-top: 0.75rem;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      font-weight: 700;
+    }
+  }
+  [data-slot='card-facts'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 0.75rem;
+    margin-top: 0.25rem;
+    color: var(--eb-ink-2);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+  }
+  [data-slot='card-facts'] + * {
+    margin-top: 0.75rem;
+  }
+  [data-slot='card-note'] {
+    margin-top: 0.25rem;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+  [data-slot='card-values'] > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    border-top: 1px solid var(--eb-line);
+    padding: 0.5rem 0;
+    > b {
+      color: var(--eb-eatbid);
+      font-size: 1.625rem;
+      line-height: 1.25;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    > span {
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    > small {
+      width: 100%;
+      color: var(--eb-ink-2);
+      font-size: 0.875rem;
+      line-height: 1.45;
+      word-break: keep-all;
+    }
+  }
+  [data-slot='card-values'][data-compact] > li {
+    padding: 0.3125rem 0;
+    > b {
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+    }
+    > small {
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+    }
+  }
+  [data-slot='card-without'] > li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
+  }
+  [data-slot='card-national'] {
+    margin-top: 0.25rem;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    > [data-slot='national-mark'] {
+      margin-left: 0;
+    }
+  }
+  [data-slot='card-absent'] {
+    border-block: 1px solid var(--eb-line);
+    padding: 0.875rem 0;
+    color: var(--eb-ink-2);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+  [data-slot='card-locked'] {
+    position: relative;
+    display: grid;
+    height: 5.25rem;
+    place-items: center;
+    border-radius: 0.875rem;
+    background-color: var(--eb-tile-teal-picked);
+    > p {
+      grid-area: 1 / 1;
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: 0.9375rem;
+      font-weight: 700;
+    }
+    > p[aria-hidden] {
+      gap: 1.5rem;
+      color: var(--eb-eatbid);
+      filter: blur(7px);
+      opacity: 0.5;
+      user-select: none;
+      > b {
+        font-size: 1.625rem;
+      }
+    }
+  }
+  [data-slot='card-records'] {
+    margin-top: 0.75rem;
+  }
+  [data-slot='card-eat'] {
+    position: sticky;
+    bottom: 0;
+    width: 100%;
+    flex: none;
+    margin-top: auto;
+    /* 단추 밑으로 지나가는 줄이 비치지 않게 카드 바닥까지 덮는다. */
+    box-shadow: 0 1rem 0 var(--eb-panel);
+  }
+  [data-slot='past-wins'] {
+    position: relative;
+    margin-top: 0.375rem;
+    padding-bottom: 1.25rem;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    li {
+      display: grid;
+      height: 1.6875rem;
+      grid-template-columns: 2.5rem minmax(0, 1fr) 3.75rem;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    li > strong {
+      font-weight: 700;
+      text-align: right;
+    }
+    li > span:first-child {
+      color: var(--eb-ink-3);
+    }
+  }
+  [data-slot='win-track'] {
+    position: relative;
+    height: 100%;
+    > i {
+      position: absolute;
+      top: 50%;
+      height: 0.5rem;
+      translate: 0 -50%;
+      border-radius: 9999px;
+      background-color: var(--eb-tile-amber-mark);
+    }
+    > b {
+      position: absolute;
+      top: 50%;
+      left: var(--at);
+      width: 0.75rem;
+      height: 0.75rem;
+      translate: -50% -50%;
+      border: 2px solid var(--eb-panel);
+      border-radius: 9999px;
+      background-color: var(--eb-tile-won);
+    }
+  }
+  [data-slot='eatbid-lines'] {
+    position: absolute;
+    inset: 0 4.25rem 0 3rem;
+    pointer-events: none;
+    > i {
+      position: absolute;
+      top: 0;
+      bottom: 1.125rem;
+      width: 2px;
+      translate: -50% 0;
+      background-color: var(--eb-eatbid);
+    }
+    > span {
+      position: absolute;
+      bottom: 0;
+      translate: -50% 0;
+      color: var(--eb-eatbid);
+      font-size: 0.75rem;
+      line-height: 1.125rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+  }
+  [data-slot='bidders'] {
+    td,
+    th:not(:first-child) {
+      width: 4.25rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-mine] {
+      color: var(--eb-brand);
+      font-weight: 700;
+    }
+  }
+
+  @variant lg {
+    [data-slot='notices-full'] {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 19.75rem;
+      gap: 0.625rem;
+      padding: 0.625rem;
+    }
+    [data-slot='notices-sheet'],
+    [data-slot='notice-card'] {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      border-radius: 18px;
+      padding: 0.875rem 1rem 0;
+    }
+    [data-slot='notice-card'] {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-bottom: 0.875rem;
+      > * {
+        flex: none;
+      }
+    }
+    [data-slot='notices-scroll'] {
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      margin: 0.25rem -0.5rem 0;
+      padding-inline: 0.5rem;
+      thead {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background-color: var(--eb-panel);
+      }
+    }
+  }
+  @media (width >= 1500px) {
+    [data-slot='notices-scroll'] [data-column='area'] {
+      width: 16rem;
+    }
+  }
+  @media (1024px <= width <= 1240px) {
+    [data-slot='notices-full'] {
+      grid-template-columns: minmax(0, 1fr) 17.625rem;
+    }
+    [data-slot='notices-scroll'] [data-column='floor'] {
+      display: none;
+    }
+    [data-slot='notices-scroll'] [data-column='area'] {
+      width: 6rem;
+    }
+  }
+  @variant max-lg {
+    [data-slot='notice-card'] {
+      display: none;
+    }
+    [data-slot='notices-sheet'] {
+      padding: 0.5rem 0 0;
+    }
+    [data-slot='notices-scroll'] {
+      :is([data-column='floor'], [data-column='area']),
+      thead {
+        display: none;
+      }
+      [data-column='time'] {
+        width: 3.5rem;
+      }
+      [data-column='base'] {
+        width: 6.5rem;
+      }
+      [data-column='value'] {
+        width: 7.5rem;
+      }
+    }
+    [data-notice-sheet][data-slot] {
+      max-height: 84dvh;
+      gap: 0;
+      overflow-y: auto;
+      padding: 1.25rem 1.125rem 1rem;
+    }
+  }
+}
+
+@layer utilities {
+  /* 학교 이름의 단추가 줄 전체를 덮는다. 단추의 크기와 여백은 utility라 같은 층에서 이긴다. */
+  [data-slot='notice-row'] button[data-notice][data-notice] {
+    position: static;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+    color: var(--eb-ink-1);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    &::after {
+      position: absolute;
+      inset: 0;
+      content: '';
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+    &:focus-visible::after {
+      outline: 2px solid var(--eb-brand);
+      outline-offset: -2px;
+    }
+  }
+}

@@ -1,0 +1,162 @@
+/* `오늘 마감` 칸의 막대다(#1249, 시안 2026-12-23 `넣을 공고`). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='due-strip'] {
+    display: grid;
+    height: min(100%, 7.5rem);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.375rem;
+    > li {
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.25rem;
+      color: var(--tile-sub);
+      font-size: 0.75rem;
+      line-height: 1rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    i {
+      width: 100%;
+      height: calc((100% - 1.25rem) * var(--ratio));
+      min-height: 0.125rem;
+      border-radius: 0.25rem;
+      background-color: var(--tile-track);
+    }
+    > li[data-lit] {
+      color: var(--tile-ink);
+      i {
+        background-color: var(--tile-ink);
+      }
+    }
+  }
+
+  /* ── 펼친 칸: 파란 틀 안의 흰 판 하나에 날짜 막대와 시간 막대가 위아래로 선다. ── */
+  [data-tile='due'][data-expanded] [data-slot='tile-title'] {
+    z-index: 1;
+    color: var(--eb-ink-1);
+  }
+  [data-slot='due-full'] {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px;
+    background-color: var(--eb-panel);
+    padding: 0.875rem 1.125rem 0.75rem;
+    color: var(--eb-ink-1);
+    h3 {
+      margin: 0.875rem 0 0.25rem;
+      font-size: 1rem;
+      line-height: 1.5rem;
+      font-weight: 700;
+    }
+  }
+  [data-slot='due-head'] {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-right: 3.75rem;
+    > p {
+      padding-top: 1.75rem;
+      color: var(--eb-ink-3);
+      font-size: 0.875rem;
+      line-height: 1.45;
+    }
+  }
+  :is([data-slot='due-days'], [data-slot='due-hours']) {
+    display: grid;
+    min-height: 0;
+    grid-auto-flow: column;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+    [data-slot='toggle'] {
+      grid-template-rows: 1.75rem minmax(0, 1fr) 2rem;
+      font-variant-numeric: tabular-nums;
+    }
+    b {
+      align-self: end;
+      font-weight: 800;
+    }
+    i {
+      width: 70%;
+      height: max(3px, calc(100% * var(--ratio)));
+      place-self: end center;
+      border-radius: 8px 8px 0 0;
+      background-color: var(--eb-tile-blue-past);
+      transition: height 300ms;
+    }
+    span {
+      align-self: center;
+      white-space: nowrap;
+    }
+    [aria-pressed='true'] i {
+      background-color: var(--eb-tile-blue);
+    }
+    [data-slot='toggle']:disabled {
+      span {
+        color: var(--eb-ink-3);
+      }
+      i {
+        background-color: var(--eb-line);
+      }
+    }
+  }
+  [data-slot='due-days'] {
+    flex: 3;
+    grid-auto-columns: minmax(5.5rem, 1fr);
+    gap: 0.25rem;
+    padding-top: 0.5rem;
+    b {
+      font-size: 1.25rem;
+    }
+    span {
+      font-size: 0.875rem;
+      font-weight: 700;
+    }
+  }
+  [data-slot='due-hours'] {
+    flex: 2;
+    grid-auto-columns: minmax(2.5rem, 1fr);
+    gap: 0.125rem;
+    b {
+      font-size: 0.875rem;
+    }
+    span {
+      color: var(--eb-ink-2);
+      font-size: 0.8125rem;
+    }
+  }
+  @variant lg {
+    [data-slot='due-full'] {
+      inset: 0.625rem;
+    }
+  }
+  @variant max-lg {
+    [data-slot='due-full'] {
+      border-radius: 0;
+    }
+    [data-slot='due-head'] {
+      padding: 0;
+      > p {
+        padding-top: 2.5rem;
+      }
+      > [data-slot='show-notices'] {
+        position: absolute;
+        inset: auto 1.125rem 0.875rem;
+      }
+    }
+    [data-slot='due-hours'] {
+      margin-bottom: 3.75rem;
+    }
+  }
+}

@@ -28,7 +28,6 @@ import {
 } from './filter-combinations';
 import { createAccountQueries } from './queries';
 import { putMyContactPhoneWith } from './contact';
-import { createWorkBoardQueries } from './work-board-queries';
 import { createMyAuctionQueries } from './my-auction-queries';
 import { createMyResultsQueries } from './my-results-queries';
 import { markMyResultsSeenWith } from './home';
@@ -56,7 +55,7 @@ export type {
   RegisteredBusinessLocation
 } from '@eatbid/contracts/api/v1/me';
 export type { MyBidBoardInput, MyBidBoardRead } from './get-my-bid-board';
-export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead } from './work-board';
+export type { WorkBoardConditions, WorkBoardRead } from './work-board';
 export type {
   MyAreaAwardsRead,
   MyLedgerConditions,
@@ -66,6 +65,7 @@ export type {
 export type { MyBidObservationsInput } from './find-my-bid-observations';
 export type { MyHomeRead, MyWinnerRankingRead } from './home';
 export type { MyNoticeValuesRead, MyRecentBidAreasRead } from './notices';
+export { myNoticeQueryKeys } from './notice-queries';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type {
@@ -156,9 +156,6 @@ export function putMyContactPhone(input: {
 export { phoneNumberInputSchema } from '@eatbid/contracts/api/v1/me';
 
 export const accountQueries = createAccountQueries(browserRequest);
-
-/** 넣을 공고 세 읽기다. 조건을 바꿀 때·바뀐 줄을 받을 때 브라우저가 부른다. */
-export const workBoardQueries = createWorkBoardQueries(browserRequest);
 
 /** 공고 상세의 내 결과다. 명단 대기인 동안 브라우저가 다시 읽어 명단이 들어온 순간을 안다. */
 export const myAuctionQueries = createMyAuctionQueries(browserRequest);

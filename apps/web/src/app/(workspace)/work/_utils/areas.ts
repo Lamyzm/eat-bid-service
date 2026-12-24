@@ -1,0 +1,125 @@
+/**
+ * @module 책임: 참가제한지역 코드를 화면의 지역으로 읽고, 고른 지역에 그 시도의 `전체` 제한을 함께 켠다. `김해시`를 고르면 `경남 전체` 제한 공고에도 넣을 수
+ * 있어 함께 보인다. 함께 켠 것은 화면에 보이고 뺄 수 있다(PDR-0041).
+ */
+import type {
+  OpenAuctionFacets,
+  OpenAuctionSummaryV1Response
+} from '@eatbid/contracts/api/v1/auctions';
+import type { MyRecentBidAreasV1Response } from '@eatbid/contracts/api/v1/me';
+
+type AreaWire = OpenAuctionFacets['eligibilityAreas'][number]['area'];
+
+export interface Area {
+  readonly id: string;
+  /** 참가제한지역 코드의 앞 두 자리다. 같은 시도의 코드를 묶는다. */
+  readonly sidoCode: string;
+  readonly sido: string;
+  /** 시군구 이름이다. 시도 전체 제한이면 null이다. */
+  readonly sigungu: string | null;
+}
+
+/** 이 코드 체계는 `앞 두 자리 + 000`이 그 시도 전체다. 서버의 지역 묶음과 같은 규칙이다. */
+const WHOLE_SIDO = '000';
+
+/** 라벨은 `경남/창원시`, `경남/전체` 꼴이다. */
+export function areaOf({ codeValueId, code, label }: AreaWire): Area {
+  const whole = code.endsWith(WHOLE_SIDO);
+  const [sido = '', sigungu = ''] = (label ?? '').split('/').map((part) => part.trim());
+  // 이름을 관측하지 못한 코드는 시도도 모른다. 코드 글을 그 지역의 이름으로 쓴다.
+  const unnamed = `코드 ${code}`;
+  return {
+    id: codeValueId,
+    sidoCode: code.slice(0, 2),
+    sido: sido === '' && whole ? unnamed : sido,
+    sigungu: whole ? null : sigungu === '' ? unnamed : sigungu
+  };
+}
+
+/** `경남 전체`, `경남 창원시`. */
+export function areaFullName({ sido, sigungu }: Area): string {
+  return `${sido} ${sigungu ?? '전체'}`.trim();
+}
+
+/** 좁은 자리의 이름이다: `창원시`, `경남 전체`. */
+export function areaShortName(area: Area): string {
+  return area.sigungu ?? areaFullName(area);
+}
+
+export interface AreaChoice {
+  /** 주소에 적힌 고름이다. null은 고른 적이 없음(최근 넣은 지역), 빈 목록은 전국이다. */
+  readonly chosen: readonly string[] | null;
+  /** 함께 켜진 시도 전체 가운데 사용자가 뺀 것이다. */
+  readonly without: readonly string[];
+}
+
+export interface AreaBasis {
+  /** 최근 넣은 지역이다. 넣은 기록이 없으면 비어 있다. */
+  readonly recent: readonly Area[];
+  /** 마감 전 공고에 적힌 모든 참가제한지역이다. */
+  readonly catalog: readonly Area[];
+}
+
+export interface AreaScope {
+  readonly kind: 'recent' | 'chosen' | 'nationwide';
+  readonly picked: readonly Area[];
+  /** 고른 지역 때문에 함께 켜진 시도 전체다. */
+  readonly added: readonly Area[];
+  /** 조회에 보내는 지역이다. 전국이면 비어 있다. */
+  readonly ids: readonly string[];
+}
+
+export function resolveAreas(
+  { chosen, without }: AreaChoice,
+  { recent, catalog }: AreaBasis
+): AreaScope {
+  const known = new Map([...catalog, ...recent].map((area) => [area.id, area]));
+  const picked =
+    chosen === null
+      ? recent
+      : // 마감 전 공고가 모두 빠진 지역은 이름을 모른다. 조건에서 지우면 목록이 말없이 전국으로 넓어지므로 번호를 지킨다.
+        chosen.map((id) => known.get(id) ?? { id, sidoCode: '', sido: '', sigungu: '고른 지역' });
+  if (picked.length === 0) return { kind: 'nationwide', picked, added: [], ids: [] };
+  const sidos = new Set(picked.map(({ sidoCode }) => sidoCode));
+  const added = catalog.filter(
+    ({ id, sidoCode, sigungu }) =>
+      sigungu === null &&
+      sidos.has(sidoCode) &&
+      !without.includes(id) &&
+      !picked.some((area) => area.id === id)
+  );
+  return {
+    kind: chosen === null ? 'recent' : 'chosen',
+    picked,
+    added,
+    ids: [...new Set([...picked, ...added].map(({ id }) => id))].toSorted()
+  };
+}
+
+/** 지역 하나를 켜거나 끈 뒤의 고름이다. 처음 고를 때는 지금 보이는 최근 지역에서 시작한다. */
+export function toggleArea(choice: AreaChoice, scope: AreaScope, area: Area): AreaChoice {
+  const picked = scope.picked.map(({ id }) => id);
+  if (picked.includes(area.id))
+    return {
+      chosen: picked.filter((id) => id !== area.id),
+      // 시도 전체를 껐는데 같은 시도의 시군구가 남아 있으면 곧바로 다시 켜진다. 뺀 것으로 적어 꺼진 채 둔다.
+      without: area.sigungu === null ? [...new Set([...choice.without, area.id])] : choice.without
+    };
+  if (scope.added.some(({ id }) => id === area.id))
+    return { chosen: choice.chosen, without: [...new Set([...choice.without, area.id])] };
+  return {
+    chosen: [...picked, area.id],
+    without: choice.without.filter((id) => id !== area.id)
+  };
+}
+
+/** 이름과 묶음의 원천 둘을 합친다. 마감 전 공고가 없는 지역은 최근 넣은 지역에만 있을 수 있다. */
+export function presentBasis(
+  catalog: OpenAuctionSummaryV1Response,
+  recent: MyRecentBidAreasV1Response
+): AreaBasis {
+  return {
+    recent: recent.areas.map(({ area }) => areaOf(area)),
+    catalog: (catalog.facets?.eligibilityAreas ?? []).map(({ area }) => areaOf(area))
+  };
+}

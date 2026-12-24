@@ -1,0 +1,86 @@
+/* 참가 제한 지역의 시도 지도와 이름표다(#1249). 틀은 자리 안에서 가장 크게 서고 이름표 글자는 지도 폭을 따르되 12px보다 작아지지 않는다. */
+@layer components {
+  [data-slot='area-map'] {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    place-items: center;
+    margin-inline: -0.75rem -0.5rem;
+    container: area-map / size;
+  }
+  [data-slot='area-map-frame'] {
+    position: relative;
+    width: min(100cqw, 100cqh * 384 / 631);
+    > .sido-map {
+      position: absolute;
+      top: 0;
+      left: var(--canvas-left);
+      width: var(--canvas-width);
+      max-width: none;
+      height: 100%;
+      max-height: none;
+      margin: 0;
+      overflow: visible;
+    }
+  }
+  [data-slot='area-map-labels'] {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    container: area-map-labels / inline-size;
+    > span {
+      position: absolute;
+      translate: -50% -50%;
+      cursor: pointer;
+      pointer-events: auto;
+      color: var(--tile-ink);
+      font-size: max(0.75rem, 4.05cqw);
+      line-height: 1.12;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-align: center;
+      /* 짙은 시도 위에서도 읽히게 판 색 테두리를 그림자로 두른다. 크롬 109는 글자 테두리를 글자 위에 그려 글이 묻힌다(ADR 0126). */
+      text-shadow:
+        0.11em 0 var(--eb-panel),
+        -0.11em 0 var(--eb-panel),
+        0 0.11em var(--eb-panel),
+        0 -0.11em var(--eb-panel),
+        0.08em 0.08em var(--eb-panel),
+        0.08em -0.08em var(--eb-panel),
+        -0.08em 0.08em var(--eb-panel),
+        -0.08em -0.08em var(--eb-panel);
+      white-space: nowrap;
+    }
+    b {
+      display: block;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    /* 켜진 지역이 있는 시도는 파란 판, 지금 시군구를 보는 시도는 짙은 판이다. */
+    > span:is([data-lit], [data-look]) {
+      z-index: 1;
+      border-radius: 0.2em;
+      background-color: var(--eb-tile-blue);
+      box-shadow: 0 0 0 0.15em var(--eb-tile-blue);
+      color: var(--eb-tile-blue-ink);
+      text-shadow: none;
+    }
+    > span[data-look] {
+      z-index: 2;
+      background-color: var(--tile-ink);
+      box-shadow: 0 0 0 0.15em var(--tile-ink);
+      color: var(--eb-panel);
+    }
+    > span[data-focused] {
+      z-index: 3;
+      outline: 2px solid var(--eb-ink-1);
+      outline-offset: 0.25em;
+    }
+  }
+  /* 좁은 지도에서 옆 이름표와 겹치면 건수를 빼고 이름만 세운다. */
+  @container area-map-labels (width < 14.5rem) {
+    [data-slot='area-map-labels'] > span:not([data-look]) > b {
+      display: none;
+    }
+  }
+}

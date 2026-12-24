@@ -1,0 +1,151 @@
+/** @module 책임: 펼친 목록 칸 — 왼쪽 표 판과 오른쪽 고른 공고 카드 — 를 잇는다. 휴대폰에서는 카드가 줄을 누를 때 아래에서 올라오는 판이 된다. */
+'use client';
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+
+import type { OpenAuction } from '@/api/auctions';
+import { belowQuery } from '@/shared/lib/breakpoints';
+import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
+import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
+import { Skeleton } from '@/shared/ui/skeleton';
+
+import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
+import { useCountOn } from '../hooks/use-count-on';
+import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
+import { useNoticeValues } from '../hooks/use-notice-values';
+import { schoolOf } from '@/app/(workspace)/work/_utils/present-notices';
+import { NoticeCard } from './notice-card';
+import { NoticeTable } from './notice-table';
+import { NoticeTools } from './notice-tools';
+import './notices.css';
+
+const NONE: readonly OpenAuction[] = [];
+
+export function NoticesFull({
+  selectedId,
+  onSelect
+}: {
+  /** 고른 공고다. 목록에 없으면 첫 줄이 고른 줄이다. */
+  readonly selectedId: string | null;
+  readonly onSelect: (id: string) => void;
+}) {
+  const state = useNoticeList();
+  const list = state.kind === 'ready' ? state.value : null;
+  const notices = list?.notices ?? NONE;
+  const values = useNoticeValues(notices);
+  const countOn = useCountOn(list?.total ?? 0);
+  const [sheet, setSheet] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const notice =
+    notices.find(({ auctionAttemptId }) => auctionAttemptId === selectedId) ?? notices[0] ?? null;
+  const select = useCallback(
+    (id: string, opened: boolean, keyboard: boolean) => {
+      onSelect(id);
+      if (!opened) return;
+      if (window.matchMedia(belowQuery('lg')).matches) setSheet(true);
+      else if (keyboard) heading.current?.focus();
+    },
+    [onSelect]
+  );
+  // 다른 칸을 보고 돌아왔을 때 고른 줄이 보이는 자리에서 다시 선다. 처음 연 화면은 첫 줄이라 움직이지 않는다.
+  useEffect(() => {
+    scroll.current?.querySelector(`[aria-current='true']`)?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
+  const rows = () => {
+    switch (state.kind) {
+      case 'pending':
+        return <RowsSkeleton />;
+      case 'failed':
+        return <ReadFailure subject='공고' onRetry={state.retry} />;
+      case 'ready':
+        return notice === null ? (
+          <EmptyState title='이 조건에 맞는 공고가 없어요.' />
+        ) : (
+          <Refreshing active={state.refreshing}>
+            <NoticeTable
+              list={state.value}
+              values={values}
+              countOn={countOn}
+              selectedId={notice.auctionAttemptId}
+              onSelect={select}
+            />
+          </Refreshing>
+        );
+    }
+  };
+  const card =
+    notice === null || list === null ? null : (
+      <NoticeCard notice={notice} value={values(notice.auctionAttemptId)} today={list.today} />
+    );
+  return (
+    <div data-slot='notices-full'>
+      <section data-slot='notices-sheet' aria-label='공고 목록'>
+        <NoticeTools />
+        <div ref={scroll} data-slot='notices-scroll'>
+          {rows()}
+        </div>
+      </section>
+      <aside data-slot='notice-card' aria-label='고른 공고'>
+        {notice === null ? (
+          <CardWaiting pending={state.kind === 'pending'} />
+        ) : (
+          <>
+            <h3 ref={heading} tabIndex={-1}>
+              {schoolOf(notice)}
+            </h3>
+            {card}
+          </>
+        )}
+      </aside>
+      <NoticeSheet notice={notice} open={sheet} onOpenChange={setSheet}>
+        {card}
+      </NoticeSheet>
+    </div>
+  );
+}
+
+function NoticeSheet({
+  notice,
+  open,
+  onOpenChange,
+  children
+}: {
+  readonly notice: OpenAuction | null;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Sheet open={open && notice !== null} onOpenChange={onOpenChange}>
+      <SheetContent side='bottom' data-notice-sheet=''>
+        <SheetTitle>{notice === null ? '' : schoolOf(notice)}</SheetTitle>
+        {children}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function CardWaiting({ pending }: { readonly pending: boolean }) {
+  return pending ? (
+    <>
+      <Skeleton className='h-6 w-40' />
+      <Skeleton className='mt-3 h-20 w-full' />
+      <Skeleton className='mt-3 h-21 w-full' />
+    </>
+  ) : (
+    <p data-slot='card-note'>고른 공고의 값이 여기에 나와요.</p>
+  );
+}
+
+function RowsSkeleton() {
+  return (
+    <div aria-busy='true'>
+      <span className='sr-only'>공고를 불러오는 중</span>
+      {Array.from({ length: 9 }, (_, index) => (
+        <Skeleton key={index} className='my-1.5 h-10 w-full' />
+      ))}
+    </div>
+  );
+}

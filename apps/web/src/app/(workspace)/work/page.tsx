@@ -1,132 +1,182 @@
 /**
- * @module 책임: 넣을 공고 route에서 주소의 조건·둘러볼 업체를 읽고, 첫 읽기를 Suspense 안에서 실행해 브라우저 캐시로 넘긴 뒤 화면을 조립한다.
+ * @module 책임: 넣을 공고(`/work`)에서 주소의 사업장과 거름을 읽고 첫 읽기를 브라우저 캐시로 넘긴 뒤, 칸을 판에 놓는다. 칸 하나는 폴더 하나다. 칸을 뺄 때는
+ * 폴더를 지우고 이 파일에서 그 칸의 import, 자리(`NoticeTiles`), 뼈대, 칸을 놓은 줄을 지운다(#1249).
  */
 import { HydrationBoundary } from '@tanstack/react-query';
+import { systemClock } from '@eatbid/domain';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { createLoader } from 'nuqs/server';
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 
 import type { PrivateWorkspaceScope } from '@/api/account';
 import {
   getCurrentSessionFromServer,
-  getMyBidBoardFromServer,
-  getWorkBoardFromServer,
-  getWorkFacetsFromServer,
   listMyBusinessesFromServer,
+  listMyRecentBidAreasFromServer,
   myBusinessesCacheKey,
-  workBoardQueryKeys,
-  type CurrentSessionRead
+  myNoticeQueryKeys
 } from '@/api/account/server';
-import { listOperatorRecentFirmsFromServer } from '@/api/operator/server';
-import { PassMissingLine, readPassMissing } from '@/capabilities/account/server';
 import {
-  FirmBar,
-  firmSearchParsers,
-  presentFirmChip,
-  type FirmChip
-} from '@/capabilities/operator-firm-browse';
+  listOpenAuctionsFromServer,
+  noticePageInput,
+  noticeQueryKeys,
+  summarizeOpenAuctionsFromServer
+} from '@/api/auctions/server';
+import { getIntakeMarksFromServer, intakeQueryKeys } from '@/api/intake/server';
+import { ForbiddenNotice } from '@/capabilities/account';
+import { PassMissingLine, readPassMissing } from '@/capabilities/account/server';
+import { firmSearchParsers } from '@/capabilities/operator-firm-browse';
+import { ReadFailure } from '@/shared/ui/empty-state';
+import { BoardCell, BoardColumn, BoardScreen } from '@/shared/ui/expand-board/board-layout';
 import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
 
-import { WorkScreen } from './_components/work-screen';
-import { WorkScreenSkeleton } from './_components/work-screen-skeleton';
-import { conditionsOf, workSearchParsers } from './_utils/work-search';
-import { loadWorkPage, type WorkView } from './load-work-page';
+import { AreaTile } from './_area/components/area-tile';
+import { AREA_TILE } from './_area/utils/tile';
+import { BrowseLoader } from './_components/browse-loader';
+import { NoticeBoard } from './_components/notice-board';
+import { NoticeHeaderRow } from './_components/notice-header-row';
+import { NoticeProvider } from './_components/notice-provider';
+import { NoticeSkeleton, NoticeTileSkeleton } from './_components/notice-skeleton';
+import { DueTile } from './_due/components/due-tile';
+import { DUE_TILE } from './_due/utils/tile';
+import { ItemTile } from './_item/components/item-tile';
+import { ITEM_TILE } from './_item/utils/tile';
+import { NoticesTile } from './_notices/components/notices-tile';
+import { NOTICES_TILE } from './_notices/utils/tile';
+import { ValueTile } from './_value/components/value-tile';
+import { VALUE_TILE } from './_value/utils/tile';
+import { noticeSearchParsers } from './_utils/notice-search';
+import { loadNotices, type NoticeFirstReads } from './load-notices';
 
 export const metadata = constructMetadata({ title: '넣을 공고' });
 
 type Props = PageProps<'/work'>;
-const loadSearch = createLoader({ ...firmSearchParsers, ...workSearchParsers });
+const loadSearch = createLoader({ ...firmSearchParsers, ...noticeSearchParsers });
 
-/** 세션을 읽지 못했거나 옛 server라 표시가 없으면 운영자가 아니라고 읽는다. 막대가 늦게 나타나는 편이 잘못 보이는 것보다 낫다. */
-function isOperator(read: CurrentSessionRead): boolean {
+/** 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. */
+function NoticeTiles({
+  notices,
+  due,
+  area,
+  item,
+  value
+}: Readonly<Record<'notices' | 'due' | 'area' | 'item' | 'value', ReactNode>>) {
   return (
-    read.kind === 'session' && read.response.state === 'active' && read.response.operator === true
+    <>
+      <BoardCell share={5} phone='full' tile={notices} />
+      <BoardColumn share={1}>
+        <BoardCell share={1} tile={due} />
+        <BoardCell share={1} tile={area} />
+        <BoardCell share={1} tile={item} />
+        <BoardCell share={1} tile={value} />
+      </BoardColumn>
+    </>
   );
 }
 
-function scopeOf(read: CurrentSessionRead): PrivateWorkspaceScope | null {
-  if (read.kind !== 'session' || read.response.state !== 'active') return null;
-  return {
-    principalId: read.response.principalId,
-    workspaceId: read.response.workspace.workspaceId
-  };
+function NoticeFallback() {
+  return (
+    <NoticeSkeleton>
+      <NoticeTiles
+        notices={<NoticeTileSkeleton {...NOTICES_TILE} />}
+        due={<NoticeTileSkeleton {...DUE_TILE} />}
+        area={<NoticeTileSkeleton {...AREA_TILE} />}
+        item={<NoticeTileSkeleton {...ITEM_TILE} />}
+        value={<NoticeTileSkeleton {...VALUE_TILE} />}
+      />
+    </NoticeSkeleton>
+  );
 }
 
-/** 최근 본 업체를 못 읽으면 칩 없이 막대만 둔다. 칩은 다시 찾는 편의라 화면 전체를 실패로 만들지 않는다. */
-async function readRecentChips(): Promise<readonly FirmChip[]> {
-  const read = await listOperatorRecentFirmsFromServer().catch(() => null);
-  return read?.kind === 'firms' ? read.response.firms.map(presentFirmChip) : [];
-}
-
-/**
- * 첫 읽기를 브라우저 캐시의 같은 key에 넣는다. key는 조회를 소유한 query factory에서 온다 — 여기서 새로 적으면 브라우저가 같은 조건을 한 번
- * 더 읽는다.
- */
+/** 읽은 것만 넘긴다. 못 읽은 것은 비워 두어 브라우저가 다시 부르고, 그래도 실패하면 그 칸이 말한다. */
 function hydrationOf(
-  view: WorkView,
-  scope: PrivateWorkspaceScope | null,
-  conditions: ReturnType<typeof conditionsOf>
+  scope: PrivateWorkspaceScope,
+  businessIds: readonly string[],
+  { businesses, recent, marks, catalog, summary, list }: NoticeFirstReads
 ) {
-  if (view.kind !== 'ready' || scope === null) return undefined;
-  const { reads } = view;
-  return dehydrateServerReads([
-    {
-      queryKey: workBoardQueryKeys.board(scope, conditions),
-      data: { kind: 'board', response: reads.board }
-    },
-    ...(reads.facets === null
-      ? []
-      : [
-          {
-            queryKey: workBoardQueryKeys.facets(scope, conditions),
-            data: { kind: 'facets', response: reads.facets }
-          }
-        ]),
-    ...(reads.businesses === null
-      ? []
-      : [{ queryKey: myBusinessesCacheKey(scope), data: reads.businesses }])
-  ]);
+  return dehydrateServerReads(
+    [
+      { queryKey: myBusinessesCacheKey(scope), data: businesses },
+      { queryKey: myNoticeQueryKeys.recentAreas(scope, businessIds), data: recent },
+      { queryKey: intakeQueryKeys.marks(), data: marks },
+      { queryKey: noticeQueryKeys.summary(catalog.input), data: catalog.data },
+      ...(summary === null
+        ? []
+        : [{ queryKey: noticeQueryKeys.summary(summary.input), data: summary.data }]),
+      ...(list === null || list.data === null
+        ? []
+        : [
+            {
+              queryKey: noticeQueryKeys.list(list.input),
+              data: { pages: [list.data], pageParams: [null] }
+            }
+          ])
+    ].filter((entry) => entry.data !== null)
+  );
 }
 
-async function WorkLoader({ searchParams }: Props) {
-  const search = await loadSearch(searchParams);
-  const conditions = conditionsOf(search);
-  // 목록은 이 화면에서 가장 오래 걸리는 조회이고 운영자 판정에 매이지 않는다. 세션을 기다린 뒤 시작하면 첫 화면이 그만큼 늦는다.
-  const page = loadWorkPage({
-    firm: search.firm,
-    conditions,
-    readBoard: getWorkBoardFromServer,
-    readFacets: getWorkFacetsFromServer,
-    readBusinesses: listMyBusinessesFromServer,
-    readBrowse: (firm) => getMyBidBoardFromServer({ firm })
-  });
-  const session = await getCurrentSessionFromServer();
-  const operator = isOperator(session);
-  const scope = scopeOf(session);
-  const [view, recent, noPass] = await Promise.all([
-    page,
-    operator ? readRecentChips() : Promise.resolve([]),
+async function NoticeLoader({ searchParams }: Props) {
+  const { firm, biz, ...search } = await loadSearch(searchParams);
+  if (firm !== null) return <BrowseLoader firm={firm} />;
+  const today = systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString();
+  const [load, passMissing] = await Promise.all([
+    loadNotices({
+      businessIds: biz,
+      search,
+      today,
+      readSession: getCurrentSessionFromServer,
+      readBusinesses: listMyBusinessesFromServer,
+      readRecentAreas: listMyRecentBidAreasFromServer,
+      readMarks: getIntakeMarksFromServer,
+      readSummary: (input) => summarizeOpenAuctionsFromServer({ ...input, include: ['facets'] }),
+      readList: async (input) => {
+        const read = await listOpenAuctionsFromServer(noticePageInput(input, null));
+        return read.kind === 'page' ? read.response : null;
+      }
+    }),
     readPassMissing()
   ]);
-  return (
-    <NuqsAdapter>
-      <HydrationBoundary state={hydrationOf(view, scope, conditions)}>
-        <WorkScreen
-          view={view}
-          scope={scope}
-          tools={operator ? <FirmBar recent={recent} /> : null}
-          passLine={noPass ? <PassMissingLine /> : null}
-        />
-      </HydrationBoundary>
-    </NuqsAdapter>
-  );
+  switch (load.kind) {
+    case 'forbidden':
+      return (
+        <BoardScreen header={<NoticeHeaderRow />}>
+          <ForbiddenNotice />
+        </BoardScreen>
+      );
+    case 'failed':
+      return (
+        <BoardScreen header={<NoticeHeaderRow />}>
+          <ReadFailure subject='넣을 공고' />
+        </BoardScreen>
+      );
+    case 'ready':
+      return (
+        <HydrationBoundary state={hydrationOf(load.scope, biz, load.reads)}>
+          <NuqsAdapter>
+            <NoticeProvider value={{ scope: load.scope, firstDay: today }}>
+              <NoticeBoard base={NOTICES_TILE.id} pass={passMissing ? <PassMissingLine /> : null}>
+                <NoticeTiles
+                  notices={<NoticesTile />}
+                  due={<DueTile />}
+                  area={<AreaTile />}
+                  item={<ItemTile />}
+                  value={<ValueTile />}
+                />
+              </NoticeBoard>
+            </NoticeProvider>
+          </NuqsAdapter>
+        </HydrationBoundary>
+      );
+  }
 }
 
+// searchParams를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다. 첫 읽기 뼈대는 이 Suspense 하나가
+// 맡고 `loading.tsx`는 두지 않는다 — 칸의 배치와 뼈대를 이 파일 한 곳에서 고치게 한다.
 export default function WorkPage(props: Props) {
   return (
-    <Suspense fallback={<WorkScreenSkeleton />}>
-      <WorkLoader {...props} />
+    <Suspense fallback={<NoticeFallback />}>
+      <NoticeLoader {...props} />
     </Suspense>
   );
 }

@@ -1,0 +1,91 @@
+import { describe, expect, test } from 'bun:test';
+import { createLoader } from 'nuqs/server';
+
+import { TODAY } from '../__fixtures__/notices';
+import { listInputOf, summaryInputOf } from './notice-input';
+import {
+  hasConditions,
+  NO_CONDITIONS,
+  noticeSearchParsers,
+  type NoticeSearch
+} from './notice-search';
+
+const load = createLoader(noticeSearchParsers);
+
+describe('넣을 공고 주소 읽기(notice-search)', () => {
+  test('아무것도 없으면 처음 상태이고 조건이 없다', () => {
+    const { biz, ...search } = load('');
+    expect(biz).toEqual([]);
+    expect<NoticeSearch>(search).toEqual(NO_CONDITIONS);
+    expect(hasConditions(search)).toBe(false);
+  });
+
+  test('전국 고름은 처음 상태와 다르다', () => {
+    const { area } = load('?area=all');
+    expect(area).toEqual([]);
+    expect(hasConditions({ ...NO_CONDITIONS, area })).toBe(true);
+  });
+
+  test('틀린 값은 그 조건만 버린다', () => {
+    expect(load('?area=abc&day=2026-02-30&hour=24&floor=87&item=육류&fresh=true')).toMatchObject({
+      area: null,
+      day: null,
+      hour: null,
+      floor: null,
+      item: ['육류'],
+      fresh: true
+    });
+  });
+
+  test('윤년의 2월 29일은 읽고 평년의 것은 버린다', () => {
+    expect(load('?day=2028-02-29').day).toBe('2028-02-29');
+    expect(load('?day=2027-02-29').day).toBeNull();
+  });
+});
+
+const inputOf = (search: Partial<typeof NO_CONDITIONS>, areaIds: readonly string[] = []) =>
+  listInputOf({ search: { ...NO_CONDITIONS, ...search }, areaIds, today: TODAY });
+
+describe('조회 입력 만들기(notice-input)', () => {
+  test('조건이 없으면 빈 입력이다', () => {
+    expect(inputOf({})).toEqual({});
+  });
+
+  test('지역으로 거르면 지역을 모르는 공고를 빼고, 함께 보기를 켜면 남긴다', () => {
+    expect(inputOf({}, ['101'])).toEqual({
+      eligibilityArea: ['101'],
+      eligibilityUnknown: 'exclude'
+    });
+    expect(inputOf({ areaUnknown: true }, ['101'])).toEqual({ eligibilityArea: ['101'] });
+  });
+
+  test('전국이면 지역 모름을 켜도 싣지 않는다 — 계약이 지역 없는 값을 거부한다', () => {
+    expect(inputOf({ areaUnknown: true })).toEqual({});
+  });
+
+  test('품목 미표시는 품목을 고른 동안에만 싣고, 고른 차례가 달라도 같은 입력이다', () => {
+    expect(inputOf({ itemUnknown: true })).toEqual({});
+    expect(inputOf({ item: ['육류', '곡류'], itemUnknown: true })).toEqual(
+      inputOf({ item: ['곡류', '육류'], itemUnknown: true })
+    );
+  });
+
+  test('시각은 날과 함께일 때만 싣는다', () => {
+    expect(inputOf({ hour: 10 })).toEqual({});
+    expect(inputOf({ day: TODAY, hour: 10 })).toEqual({ closesOn: TODAY, closesHour: 10 });
+  });
+
+  test('요약은 목록과 같은 조건에 세어 올 날과 최근 지역을 더한다', () => {
+    const filter = {
+      search: { ...NO_CONDITIONS, day: '2026-12-28', rebid: true },
+      areaIds: ['101'],
+      today: TODAY
+    };
+    expect(summaryInputOf(filter, ['101'])).toMatchObject({
+      ...listInputOf(filter),
+      facetDay: '2026-12-28',
+      facetAreas: ['101']
+    });
+    expect(summaryInputOf(filter, [])).not.toHaveProperty('facetAreas');
+  });
+});

@@ -1,0 +1,207 @@
+/** 넣을 공고 시험에서 계정마다 다른 응답(값, 최근 넣은 지역, 이용권)과 학교 기록이다. 값은 지어낸 것이고 같은 공고와 사업장이면 늘 같다. */
+import { Temporal } from '@eatbid/domain';
+import {
+  myNoticeValuesV1ResponseSchema,
+  myRecentBidAreasV1ResponseSchema
+} from '@eatbid/contracts/api/v1/me';
+import {
+  organizationBiddersV1ResponseSchema,
+  organizationRoundsV1ResponseSchema
+} from '@eatbid/contracts/api/v1/organizations';
+import { AUCTION_ITEM_ATOMS } from '@eatbid/contracts/api/v1/auctions';
+
+import { HOUR, instantSecondsIso, kstDateOf, lineage } from '../open-auction-rows';
+import { RECENT_LABELS, workArea } from './areas';
+import type { WorkNotice } from './notices';
+
+export interface WorkBusiness {
+  readonly businessId: string;
+  readonly linked: boolean;
+}
+
+const DAY = 24 * HOUR;
+const rate = (value: number) => ({ value: value.toFixed(4), unit: 'percentage-points' as const });
+const won = (value: number) => ({ amount: `${Math.round(value)}.00`, currency: 'KRW' as const });
+const now = () => instantSecondsIso(Date.now());
+
+/** 사업장 열 곳이 값 셋을 나눠 받는다. 뒤 두 곳은 기록이 적어 전국 값을 받는다. */
+const OFFSETS = [0, 0, 0.0214, 0, 0.0214, 0.0587, 0, 0.0214] as const;
+const NATIONAL_OFFSET = 0.0963;
+
+function cellOf(notice: WorkNotice, index: number | null, nopass: boolean) {
+  const { floorRate, baseAmount, auctionAttemptId } = notice.wire;
+  if (floorRate?.value === '88.000') return { state: 'floor-rate-excluded' as const };
+  if (floorRate === null || baseAmount === null) return { state: 'not-offered' as const };
+  if (nopass) return { state: 'no-pass' as const };
+  if (Number(auctionAttemptId) % 23 === 0) return { state: 'not-computed' as const };
+  const offset = index === null ? undefined : OFFSETS[index];
+  const percent =
+    90.02 + ((Number(auctionAttemptId) * 37) % 300) / 10_000 + (offset ?? NATIONAL_OFFSET);
+  const position = {
+    baseRelativeRate: rate(percent),
+    amount: won((Number(baseAmount.amount) * percent) / 100)
+  };
+  if (index === null) return { state: 'value' as const, position };
+  return offset === undefined
+    ? {
+        state: 'value' as const,
+        method: 'national-rule' as const,
+        position,
+        nationalReason: { reason: 'few-bids' as const, bidCount: 4 }
+      }
+    : { state: 'value' as const, method: 'market-pick' as const, position, nationalReason: null };
+}
+
+type Cell = ReturnType<typeof cellOf>;
+
+function summaryOf(national: Cell, cells: readonly Cell[]) {
+  const values = cells
+    .flatMap((cell) => (cell.state === 'value' ? [cell] : []))
+    .toSorted((left, right) =>
+      left.position.baseRelativeRate.value.localeCompare(right.position.baseRelativeRate.value)
+    );
+  const low = values[0]?.position;
+  const high = values.at(-1)?.position;
+  if (low === undefined || high === undefined)
+    return national.state === 'value'
+      ? { kind: 'national', position: national.position }
+      : { kind: 'none', reason: national.state };
+  if (values.every((cell) => 'method' in cell && cell.method === 'national-rule'))
+    return { kind: 'national', position: low };
+  return low.baseRelativeRate.value === high.baseRelativeRate.value
+    ? { kind: 'business', position: low }
+    : { kind: 'business-range', low, high };
+}
+
+export function noticeValuesResponse(
+  notices: readonly WorkNotice[],
+  businesses: readonly (WorkBusiness & { readonly index: number })[],
+  nopass: boolean
+) {
+  return myNoticeValuesV1ResponseSchema.parse({
+    rows: notices.map((notice) => {
+      const national = cellOf(notice, null, nopass);
+      const cells = businesses.map(({ businessId, index, linked }) => ({
+        businessId,
+        cell: cellOf(notice, linked ? index : OFFSETS.length, nopass)
+      }));
+      return {
+        auctionId: notice.wire.auctionAttemptId,
+        national,
+        businesses: cells,
+        summary: summaryOf(
+          national,
+          cells.map(({ cell }) => cell)
+        )
+      };
+    }),
+    businesses: businesses.map(({ businessId, linked }) => ({ businessId, linked })),
+    meta: {
+      asOf: now(),
+      calculationVersion: 'notice-values-v1',
+      openAuctionSnapshotBuild: lineage('open-auctions-v2', null)
+    }
+  });
+}
+
+/** 넣은 기록이 이어진 사업장이 하나라도 있어야 지역이 있다. */
+export function recentAreasResponse(businesses: readonly WorkBusiness[]) {
+  const recorded = businesses.some(({ linked }) => linked);
+  return myRecentBidAreasV1ResponseSchema.parse({
+    areas: recorded
+      ? RECENT_LABELS.map((label, index) => ({ area: workArea(label), count: 84 - index * 13 }))
+      : [],
+    window: { openedFrom: instantSecondsIso(Date.now() - 90 * DAY), openedBefore: now() },
+    businesses: businesses.map(({ businessId, linked }) => ({ businessId, linked })),
+    meta: {
+      asOf: now(),
+      calculationVersion: 'recent-bid-areas-v1',
+      firmRoundBuild: lineage('firm-rounds-v1', null),
+      eligibilityRoundBuild: lineage('eligibility-rounds-v1', null)
+    }
+  });
+}
+
+const BIDDERS = [
+  '가나푸드',
+  '다라유통',
+  '마바축산',
+  '사아식품',
+  '자차농산',
+  '카타수산',
+  '파하미트',
+  '너른들축산',
+  '별빛식품',
+  '물결수산',
+  '아침뜰유통',
+  '도담미트'
+] as const;
+
+/** 학교 번호의 끝자리가 0이면 지난 기록이 없는 학교다. */
+const isNew = (organizationId: string) => organizationId.endsWith('0');
+
+export function organizationRoundsResponse(organizationId: string, floorRate: string | undefined) {
+  const count = isNew(organizationId) ? 0 : 6 + (Number(organizationId) % 9);
+  return organizationRoundsV1ResponseSchema.parse({
+    rounds: Array.from({ length: count }, (_, index) => {
+      const base = 8_400_000 + index * 310_000;
+      const floor = 88.9 + ((Number(organizationId) + index * 7) % 21) / 10;
+      const winning = floor + 0.02 + ((Number(organizationId) + index * 13) % 9) / 50;
+      const party = (Number(organizationId) + index) % BIDDERS.length;
+      const failed = index % 7 === 5;
+      return {
+        auctionId: String(6_000_001 + Number(organizationId) * 40 + index),
+        openedAt: instantSecondsIso(Date.now() - (28 + index * 31) * DAY),
+        displayBidNo: null,
+        items: ['육류'],
+        floorRate: floorRate === undefined ? null : { value: floorRate, unit: 'percentage-points' },
+        baseAmount: won(base),
+        floor: { rate: rate(floor), amount: won((base * floor) / 100) },
+        outcome: failed
+          ? { state: 'failed' }
+          : {
+              state: 'awarded',
+              winning: { rate: rate(winning), amount: won((base * winning) / 100) }
+            },
+        winner: failed ? null : { supplierPartyId: String(9_500 + party), name: BIDDERS[party] },
+        bidderCount: 14 + (index % 11)
+      };
+    }),
+    facets: {
+      items: AUCTION_ITEM_ATOMS.map((item) => ({ item, count: item === '육류' ? count : 0 })),
+      itemUnobserved: 0
+    },
+    meta: {
+      asOf: now(),
+      window: { openedFrom: instantSecondsIso(Date.now() - 730 * DAY), openedBefore: now() },
+      lineage: lineage('org-rounds-v1', null),
+      sampleCount: count
+    }
+  });
+}
+
+const month = (date: Temporal.PlainDate) => date.toString().slice(0, 7);
+
+export function organizationBiddersResponse(organizationId: string) {
+  const today = Temporal.PlainDate.from(kstDateOf(now()));
+  const auctionCount = isNew(organizationId) ? 0 : 22;
+  const bidders =
+    auctionCount === 0
+      ? []
+      : BIDDERS.map((name, index) => ({
+          supplierPartyId: String(9_500 + index),
+          name,
+          bidCount: 21 - index,
+          wonCount: Math.max(0, 4 - index)
+        }));
+  return organizationBiddersV1ResponseSchema.parse({
+    bidders,
+    meta: {
+      asOf: now(),
+      window: { fromMonth: month(today.subtract({ months: 11 })), throughMonth: month(today) },
+      lineage: lineage('firm-rounds-v1', null),
+      auctionCount,
+      bidderCount: bidders.length
+    }
+  });
+}

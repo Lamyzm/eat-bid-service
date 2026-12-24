@@ -1,0 +1,32 @@
+/* 펼친 거름 칸의 자료 판 바닥 줄이다(#1249). 자료가 짧으면 판 바닥에, 길면 스크롤하는 자료 위에 선다. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='tile-sheet-scroll']:has(> [data-slot='sheet-foot']) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+    > * {
+      flex: none;
+    }
+  }
+  [data-slot='sheet-foot'] {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin: auto -0.75rem 0;
+    border-top: 1px solid var(--eb-line);
+    background-color: var(--eb-panel);
+    padding: 0.625rem 1.25rem 1rem;
+  }
+  @variant max-lg {
+    [data-slot='show-notices'] {
+      flex: 1;
+    }
+  }
+}

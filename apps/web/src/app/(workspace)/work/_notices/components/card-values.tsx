@@ -1,0 +1,110 @@
+/** @module 책임: 카드의 값 자리 — 같은 값끼리 묶은 사업장, 값이 여러 갈래면 사업장마다의 표, 가려진 값, 값이 없는 까닭 — 를 그린다. */
+import { formatCount } from '@/shared/lib/number-format';
+import { ReadFailure } from '@/shared/ui/empty-state';
+import { Icons } from '@/shared/ui/icons';
+import { Skeleton } from '@/shared/ui/skeleton';
+
+import type { NoticeValueRead } from '../hooks/use-notice-values';
+import { presentCardValues, type CardValues } from '../utils/present-values';
+import { NO_PASS, NOT_YET } from '../utils/value-words';
+import { NationalMark } from './value-cell';
+
+/** 값이 이보다 여러 갈래면 숫자를 줄여 아래 기록이 첫 화면에 함께 보이게 한다. */
+const BIG_VALUES = 2;
+
+export function CardValueArea({
+  read,
+  nameOf
+}: {
+  readonly read: NoticeValueRead;
+  readonly nameOf: (businessId: string) => string;
+}) {
+  switch (read.kind) {
+    case 'loading':
+      return <Skeleton className='h-21 w-full rounded-control' />;
+    case 'failed':
+      return <ReadFailure subject='eatbid 값' onRetry={read.retry} />;
+    case 'row':
+      return <Values view={presentCardValues(read.row, nameOf)} />;
+  }
+}
+
+function Values({ view }: { readonly view: CardValues }) {
+  if (view.kind === 'absent') return <Absent reason={view.reason} />;
+  const { groups, sameFor, without } = view;
+  const national = groups.some((group) => group.national);
+  return (
+    <>
+      <ul data-slot='card-values' data-compact={groups.length > BIG_VALUES || undefined}>
+        {groups.map((group) => (
+          <li key={`${group.percent}${group.national}`}>
+            <b>{group.percent}</b>
+            <span>{group.amount}</span>
+            {group.businesses.length === 0 ? null : (
+              <small>
+                {sameFor === null || sameFor < 5
+                  ? group.businesses.join(', ')
+                  : `내 사업장 ${formatCount(sameFor, '곳')} 모두 같은 값`}
+                {group.national ? <NationalMark /> : null}
+              </small>
+            )}
+          </li>
+        ))}
+      </ul>
+      {without.length === 0 ? null : (
+        <ul data-slot='card-without'>
+          {without.map(({ name, reason }) => (
+            <li key={name}>
+              <span>{name}</span>
+              <span>{reasonWord(reason)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {national ? (
+        <p data-slot='card-national'>
+          <NationalMark /> 사업장별로 계산하기 전이에요
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+type Reason = Extract<CardValues, { kind: 'absent' }>['reason'];
+
+function reasonWord(reason: Reason): string {
+  switch (reason) {
+    case 'no-pass':
+      return NO_PASS;
+    case 'not-computed':
+      return NOT_YET;
+    case 'floor-rate-excluded':
+    case 'not-offered':
+      return '–';
+  }
+}
+
+function Absent({ reason }: { readonly reason: Reason }) {
+  switch (reason) {
+    case 'no-pass':
+      return (
+        <div data-slot='card-locked'>
+          {/* 실제 값이 아니라 고정된 자리값이다. */}
+          <p aria-hidden>
+            <b>90.000%</b>
+            <span>0,000,000원</span>
+          </p>
+          <p>
+            <Icons.lock aria-hidden className='size-4' />
+            {NO_PASS}
+          </p>
+        </div>
+      );
+    case 'floor-rate-excluded':
+      return <p data-slot='card-absent'>하한율 88% 공고는 아직 eatbid 값이 없어요</p>;
+    case 'not-computed':
+      return <p data-slot='card-absent'>eatbid 값을 아직 계산하지 않았어요</p>;
+    case 'not-offered':
+      return <p data-slot='card-absent'>이 공고는 eatbid 값이 없어요</p>;
+  }
+}

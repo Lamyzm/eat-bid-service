@@ -1,0 +1,91 @@
+/* `eatbid 추천` 칸의 막대 줄이다(#1249, 시안 2026-12-23 `넣을 공고`). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='method-line'] {
+    display: grid;
+    height: clamp(1.125rem, 2.6vh, 1.75rem);
+    flex: none;
+    grid-template-columns: 5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    white-space: nowrap;
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    > i {
+      width: calc(100% * var(--ratio));
+      min-width: 0.125rem;
+      height: 0.375rem;
+      border-radius: 9999px;
+      background-color: var(--tile-mark);
+    }
+    > b {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  [data-slot='value-empty'] {
+    margin-top: auto;
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    font-weight: 500;
+    word-break: keep-all;
+  }
+
+  /* ── 펼친 칸 ── */
+  [data-slot='value-methods'] {
+    margin-top: auto;
+    strong,
+    small {
+      display: block;
+    }
+    strong {
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
+      font-weight: 700;
+    }
+    small {
+      color: var(--tile-sub);
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
+      font-weight: 500;
+      word-break: keep-all;
+    }
+    [data-shown] small {
+      color: inherit;
+    }
+  }
+  [data-slot='value-note-88'] {
+    color: var(--tile-sub);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  [data-slot='month-bar'] {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    > i {
+      width: calc((100% - 1.75rem) * var(--ratio));
+      min-width: 0.1875rem;
+      height: 1rem;
+      flex: none;
+      border-radius: 0.3125rem;
+      background-color: var(--eb-tile-teal-track);
+    }
+    > b {
+      font-weight: 700;
+    }
+  }
+  [data-method='selected'] [data-slot='month-bar'] > i {
+    background-color: var(--eb-tile-teal-mark);
+  }
+  [data-method='mine'] [data-slot='month-bar'] > i {
+    background-color: var(--eb-tile-won);
+  }
+}

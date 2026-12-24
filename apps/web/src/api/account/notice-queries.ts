@@ -12,6 +12,7 @@ const root = (scope: PrivateWorkspaceScope) =>
   [...accountQueryKeys.workspace(scope.principalId, scope.workspaceId), 'notices'] as const;
 
 export const myNoticeQueryKeys = {
+  root,
   values: (
     scope: PrivateWorkspaceScope,
     businessIds: readonly string[],

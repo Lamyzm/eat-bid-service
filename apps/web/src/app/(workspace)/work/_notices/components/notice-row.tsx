@@ -1,0 +1,53 @@
+/** @module 책임: 표의 공고 한 줄을 그린다. 학교 이름이 줄 전체를 누르는 단추이고, 고른 줄은 `aria-current`가 말한다. */
+import { memo } from 'react';
+
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { TableCell, TableHead, TableRow } from '@/shared/ui/table';
+
+import type { NoticeValueRead } from '../hooks/use-notice-values';
+import type { NoticeLine } from '@/app/(workspace)/work/_utils/present-notices';
+import { NoticeValue } from './value-cell';
+
+interface NoticeRowProps {
+  readonly line: NoticeLine;
+  readonly value: NoticeValueRead;
+  readonly selected: boolean;
+  readonly onSelect: (id: string, opened: boolean, keyboard: boolean) => void;
+}
+
+/** 수백 줄이 서므로 고른 줄이 바뀔 때 두 줄만 다시 그린다. */
+export const NoticeRow = memo(function NoticeRow({
+  line,
+  value,
+  selected,
+  onSelect
+}: NoticeRowProps) {
+  return (
+    <TableRow data-slot='notice-row' data-selected={selected || undefined}>
+      <TableCell data-column='time'>{line.time}</TableCell>
+      <TableHead scope='row' data-column='school' className='text-left'>
+        <Button
+          variant='ghost'
+          interaction='quiet'
+          data-notice={line.id}
+          tabIndex={selected ? 0 : -1}
+          aria-current={selected || undefined}
+          onClick={(event) => onSelect(line.id, true, event.detail === 0)}
+        >
+          {line.school}
+        </Button>
+        <span data-slot='notice-subject'>{line.subject}</span>
+      </TableHead>
+      <TableCell data-column='area' className='text-left'>
+        {line.areas}
+        {line.change === null ? null : <Badge variant='caution'>{line.change}</Badge>}
+      </TableCell>
+      <TableCell data-column='floor'>{line.floorRate}</TableCell>
+      <TableCell data-column='base'>{line.baseAmount}</TableCell>
+      <TableCell data-column='value'>
+        <NoticeValue read={value} />
+      </TableCell>
+    </TableRow>
+  );
+});

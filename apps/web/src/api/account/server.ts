@@ -65,13 +65,7 @@ import {
   type MyLedgerConditions,
   type MyLedgerRead
 } from './my-results';
-import {
-  getWorkBoardWith,
-  getWorkFacetsWith,
-  type WorkBoardConditions,
-  type WorkBoardRead,
-  type WorkFacetsRead
-} from './work-board';
+import { getWorkBoardWith, type WorkBoardConditions, type WorkBoardRead } from './work-board';
 
 /**
  * 세션 의존 조회에는 `use cache`를 두지 않는다. 이 응답은 쿠키마다 다르고 캐시 경계 안에서는 쿠키를
@@ -267,15 +261,7 @@ export async function getWorkBoardFromServer(
   return await getWorkBoardWith(privateServerHeavyRequest, { conditions });
 }
 
-/** 조건 판의 칸마다 걸리는 공고 수다. 못 읽어도 목록은 그린다 — 판의 숫자만 비운다. */
-export async function getWorkFacetsFromServer(
-  conditions: WorkBoardConditions
-): Promise<WorkFacetsRead> {
-  return await getWorkFacetsWith(privateServerRequest, { conditions });
-}
-
-export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead };
-export { workBoardQueryKeys } from './work-board-queries';
+export type { WorkBoardConditions, WorkBoardRead };
 
 /** 결과 화면 `내 공고` 첫 쪽이다. 계정 사업장 전부의 한 달 장부라 무거운 읽기 길을 쓴다. */
 export async function getMyLedgerFromServer(conditions: MyLedgerConditions): Promise<MyLedgerRead> {

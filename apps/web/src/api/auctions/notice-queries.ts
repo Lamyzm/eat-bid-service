@@ -16,6 +16,7 @@ export const NOTICE_PAGE_SIZE = 100;
 
 /** 목록과 요약의 key는 부르는 쪽이 만든 조건 그대로다. 같은 조건을 다른 차례로 적지 않게 조건은 화면의 한 함수가 만든다. */
 export const noticeQueryKeys = {
+  root: () => ['auctions', 'notices'] as const,
   list: (input: NoticeListInput) => ['auctions', 'notices', 'list', input] as const,
   summary: (input: NoticeSummaryInput) => ['auctions', 'notices', 'summary', input] as const
 };
