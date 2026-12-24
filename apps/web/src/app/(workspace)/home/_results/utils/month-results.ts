@@ -46,15 +46,15 @@ export function resultsView(home: MyHomeV2Response): ResultsView {
 }
 
 /**
- * 이번 달에 읽은 결과가 하나도 없는데 결과 수집이 늦은가다. 이때의 0건은 개찰이나 낙찰이 없었다는 뜻이 아니다. 명단을 기다리는 공고는 읽은 결과로 치지 않는다.
- * `late`는 수집이 늦은 갈래다.
+ * 이번 달 결과를 하나도 읽지 못했는가다. 이때의 0건은 개찰이나 낙찰이 없었다는 뜻이 아니다. 명단을 기다리는 공고는 읽은 결과로 치지 않는다.
+ * `unreadLanes`는 소식을 읽지 못한 갈래다.
  */
 export function isMonthUnread(
   { thisMonth }: Pick<MyHomeV2Response, 'thisMonth'>,
-  late: readonly IntakeLane[]
+  unreadLanes: readonly IntakeLane[]
 ): boolean {
   const { entered, rosterPending } = thisMonth.kind === 'rows' ? thisMonth.figures : NO_FIGURES;
-  return isUnread(entered - rosterPending, 'results', late);
+  return isUnread(entered - rosterPending, 'results', unreadLanes);
 }
 
 export function figuresSummary(figures: ResultFigures): string {

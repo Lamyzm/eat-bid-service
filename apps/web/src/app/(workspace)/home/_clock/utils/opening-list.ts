@@ -60,9 +60,9 @@ function byTime<Notice extends { readonly openedAt: string }>(
 function resultText(
   { auctionCount, resulted }: OpeningDay,
   opened: readonly OpenedNotice[],
-  late: readonly IntakeLane[]
+  unreadLanes: readonly IntakeLane[]
 ): string {
-  if (isUnread(resulted, 'results', late)) return UNREAD_RESULTS_TEXT;
+  if (isUnread(resulted, 'results', unreadLanes)) return UNREAD_RESULTS_TEXT;
   if (resulted === 0) return '개찰은 끝났고 결과는 아직 안 나왔어요';
   if (resulted < auctionCount)
     return `${formatCount(auctionCount)} 중 ${formatCount(resulted)}은 결과가 나왔어요`;
@@ -74,10 +74,10 @@ function listHead(
   openingDay: OpeningDay,
   opened: readonly OpenedNotice[],
   now: number,
-  late: readonly IntakeLane[]
+  unreadLanes: readonly IntakeLane[]
 ): ListHead {
   const next = nextOpening(openingDay, now);
-  if (next === null) return { title: resultText(openingDay, opened, late), note: null };
+  if (next === null) return { title: resultText(openingDay, opened, unreadLanes), note: null };
   const today = kstDateTextOf(now);
   const time = timeText(next.openedAt);
   if (next.day === today)
@@ -88,18 +88,18 @@ function listHead(
   const later = `다음 개찰 ${relativeDay(next.day, today)} ${time}`;
   return next.day === openingDay.day
     ? { title: later, note: null }
-    : { title: resultText(openingDay, opened, late), note: { kind: 'text', text: later } };
+    : { title: resultText(openingDay, opened, unreadLanes), note: { kind: 'text', text: later } };
 }
 
-/** `late`는 수집이 늦은 갈래다. */
+/** `unreadLanes`는 소식을 읽지 못한 갈래다. */
 export function openingList(
   openingDay: OpeningDay,
   now: number,
-  late: readonly IntakeLane[]
+  unreadLanes: readonly IntakeLane[]
 ): OpeningList {
   const opened = openedNoticesOfHome(openingDay.rows);
   return {
-    head: listHead(openingDay, opened, now, late),
+    head: listHead(openingDay, opened, now, unreadLanes),
     opened: byTime(opened.toSorted(byResultThenTime)),
     waiting: byTime(waitingNoticesOfHome(openingDay.rows))
   };

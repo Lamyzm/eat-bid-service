@@ -42,7 +42,7 @@ export function lateLanes(marks: IntakeStatusV1Response | null): readonly LateLa
 }
 
 /**
- * 건수가 0이어도 0건이라고 말할 수 없는 갈래들이다. 서버의 `late`만으로는 모자란다. 밤 21시부터 아침 7시까지는 멈춰 있어도 `late`가 아니고, 다시 시작한
+ * 건수가 0이어도 0건이라고 말할 수 없는 갈래들이다. 서버의 `late`만으로는 모자란다. 밤에는 멈춰 있어도 `late`가 아니고, 다시 시작한
  * 직후에는 밀린 소식을 읽기 전인데도 `collecting`이다. 그래서 반영한 시각도 함께 본다(#1332). 날짜로 견주지 않는 까닭은 정상인 날에도 자정이 지나면 첫 반영까지
  * 모르는 수가 되기 때문이다.
  */
@@ -55,13 +55,13 @@ export function unreadLanes(marks: IntakeStatusV1Response | null): readonly Inta
   return LANES.filter((lane) => marks[lane].state === 'late' || isUnreached(reached[lane]));
 }
 
-/** 0건이라고 말할 수 없는 수인가다. `late`는 `unreadLanes`가 준 갈래다. 그 갈래의 0건은 없다는 뜻이 아니라 아직 읽지 못했다는 뜻이다. `all`은 두 갈래를 더한 수다. */
+/** 0건이라고 말할 수 없는 수인가다. `unread`는 `unreadLanes`가 준 갈래고, 그 갈래의 0건은 없다는 뜻이 아니라 아직 읽지 못했다는 뜻이다. `all`은 두 갈래를 더한 수다. */
 export function isUnread(
   count: number,
   lane: IntakeLane | 'all',
-  late: readonly IntakeLane[]
+  unread: readonly IntakeLane[]
 ): boolean {
-  return count === 0 && (lane === 'all' ? late.length > 0 : late.includes(lane));
+  return count === 0 && (lane === 'all' ? unread.length > 0 : unread.includes(lane));
 }
 
 /** 결과를 하나도 읽지 못한 칸의 글이다. 결과가 없다거나 안 나왔다고 하지 않는다. 전국 현황판의 빈 결과 목록과 같은 문장이다. */

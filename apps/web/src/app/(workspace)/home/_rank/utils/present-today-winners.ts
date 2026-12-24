@@ -23,16 +23,16 @@ export type TodayWinnersView =
       readonly rows: readonly RankRow[];
     };
 
-/** `late`는 수집이 늦은 갈래다. */
+/** `unreadLanes`는 소식을 읽지 못한 갈래다. */
 export function todayWinnersView(
   { winners }: TodayWinnersRead,
-  late: readonly IntakeLane[]
+  unreadLanes: readonly IntakeLane[]
 ): TodayWinnersView {
   const [first, ...others] = winners.top;
   if (first === undefined)
     return {
       kind: 'no-results',
-      caption: isUnread(winners.results, 'results', late)
+      caption: isUnread(winners.results, 'results', unreadLanes)
         ? UNREAD_RESULTS_TEXT
         : '개찰이 끝나면 나와요'
     };
