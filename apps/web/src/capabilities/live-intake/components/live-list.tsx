@@ -11,7 +11,7 @@
  */
 'use client';
 
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { useArrivalFlash } from '../hooks/use-arrival-flash';
@@ -122,8 +122,12 @@ export function LiveList<Row>({
   const { flashing, settle } = useArrivalFlash(flash);
   const { topRef, listRef } = useReading(onReadingChange);
 
+  // Next는 떠난 화면을 감춰 두었다가 돌아올 때 effect를 다시 돌린다. 한 번 옮긴 초점은 넘어가야 공고에 다녀온 뒤 맨 위 새 줄로
+  // 튀지 않는다. 번호(`id`)는 목록을 새로 읽으면 처음부터 다시 세므로 객체로 견준다.
+  const moved = useRef<LiveListProps<Row>['focus']>(null);
   useEffect(() => {
-    if (focus === null) return;
+    if (focus === null || focus === moved.current) return;
+    moved.current = focus;
     const list = listRef.current;
     const slot = [...(list?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(
       (element) => element.dataset.key === focus.key

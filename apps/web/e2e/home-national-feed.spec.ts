@@ -4,7 +4,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { lookAgain } from './support/home/home-intake';
+import { lookAgain, resultsArrive } from './support/home/home-intake';
 import {
   documentHeight,
   homeReady,
@@ -97,7 +97,8 @@ async function serveTodayOnceTurned(page: Page): Promise<() => void> {
 }
 const startsWithSchool = ({ title, organization }: NoticeSource) =>
   title!.startsWith(organization!.label!);
-const liveAccount = () => `3-usual-live-${crypto.randomUUID().slice(0, 8)}`;
+/** 뒤늦게 들어온 소식을 다른 시험과 나누지 않는 계정이다. */
+const ownAccount = () => `3-usual-${crypto.randomUUID().slice(0, 8)}`;
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
@@ -285,7 +286,7 @@ test.describe('새 소식이 들어올 때', () => {
   test('목록을 내려 읽는 중이면 건수만 바뀌고 보던 줄은 그대로이며, 단추를 누르면 새 소식이 맨 위에 보인다', async ({
     page
   }) => {
-    await openHome(page, { account: liveAccount(), search: OPEN });
+    await openHome(page, { account: ownAccount(), search: OPEN });
     await expect(rows(page).first()).toBeVisible();
     await listScroll(page).evaluate((node) => node.scrollTo({ top: 400 }));
     await settled(page);
@@ -303,7 +304,7 @@ test.describe('새 소식이 들어올 때', () => {
     const height = await documentHeight(page);
     const boxes = await tileBoxes(page);
     const shifts = await watchShifts(page);
-    await lookAgain(page);
+    await resultsArrive(page);
     const waiting = sheet(page).getByRole('button', { name: /^새로 들어온 \d+건 보기$/ });
     await expect(waiting).toBeVisible();
     await expect.poll(resultCount).toBeGreaterThan(results);
@@ -322,19 +323,19 @@ test.describe('새 소식이 들어올 때', () => {
   test('목록 맨 위를 보고 있으면 바로 위에 들어오고, 마우스를 올려 두면 뗄 때까지 기다린다', async ({
     page
   }) => {
-    await openHome(page, { account: liveAccount(), search: OPEN });
+    await openHome(page, { account: ownAccount(), search: OPEN });
     const first = groups(page).first();
     const waiting = sheet(page).getByRole('button', { name: /^새로 들어온/ });
     await page.mouse.move(2, 2);
     const before = await groupCount(page);
-    await lookAgain(page);
+    await resultsArrive(page);
     await expect(groups(page)).toHaveCount(before + 1);
     await expect(first).toHaveAccessibleName(/ 결과 3건$/);
     await expect(waiting).toHaveCount(0);
     await expect(sheet(page).getByRole('status').first()).toHaveText('새로 들어온 3건');
 
     await rows(page).nth(1).hover();
-    await lookAgain(page);
+    await resultsArrive(page);
     await expect(waiting).toHaveText('새로 들어온 3건 보기');
     await expect(groups(page)).toHaveCount(before + 1);
     await page.mouse.move(2, 2);
@@ -345,7 +346,7 @@ test.describe('새 소식이 들어올 때', () => {
   test('공고를 눌러 다녀온 뒤에도 목록 맨 위를 보고 있으면 새 소식이 바로 들어온다', async ({
     page
   }) => {
-    await openHome(page, { account: liveAccount(), search: OPEN });
+    await openHome(page, { account: ownAccount(), search: OPEN });
     // 마우스를 줄 위에 둔 채 떠난다.
     await rows(page).first().getByRole('link').first().click();
     await page.waitForURL(/\/auctions\//, { timeout: 30_000 });
@@ -354,7 +355,7 @@ test.describe('새 소식이 들어올 때', () => {
     await homeReady(page);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const before = await groupCount(page);
-    await lookAgain(page);
+    await resultsArrive(page);
     await expect(groups(page)).toHaveCount(before + 1);
     await expect(sheet(page).getByRole('button', { name: /^새로 들어온/ })).toHaveCount(0);
   });
