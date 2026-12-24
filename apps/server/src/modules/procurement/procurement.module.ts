@@ -88,7 +88,6 @@ import { GetMyAuctionReplayValues, type ReplayAuctionFactReader } from "./applic
 import { GetMyAuctionModelValues } from "./application/my-auction-model-values";
 import { DrizzleNationalRuleRoundReader } from "./infrastructure/drizzle/drizzle-national-rule-round-reader";
 import { MyAuctionModelValuesController } from "./presentation/http/my-auction-model-values.controller";
-import { ListMyAuctionLedgerArrivals } from "./application/my-auction-ledger-arrivals";
 import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-reader";
 import { GetMyResultPeriods } from "./application/get-my-result-periods";
 import { GetMyWinnerRanking } from "./application/get-my-winner-ranking";
@@ -516,7 +515,7 @@ const getAuctionLedgerProvider = {
   ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock, replay),
 };
 
-// 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 이용권 기간·활성 회차 요약 build는 캐시 없는 장부 reader로 같은 스냅샷에서 읽는다.
+// 결과 화면의 계정 단위 장부와 내 지역 다른 공고다(#924). 이용권 기간·활성 회차 요약 build는 캐시 없는 장부 reader로 같은 스냅샷에서 읽는다.
 const getMyAuctionLedgerProvider = {
   provide: GetMyAuctionLedger,
   inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK, REPLAY_VALUE_READER],
@@ -619,13 +618,6 @@ const getMyHomeProvider = {
     readiness: ReadinessReader,
     clock: Clock,
   ) => new GetMyHome(snapshot, tallies, businesses, ledger, new DrizzleMyHomeReader(), ledgerRows, replay, cursors, readiness, clock),
-};
-
-const listMyAuctionLedgerArrivalsProvider = {
-  provide: ListMyAuctionLedgerArrivals,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, MY_AUCTION_LEDGER_READER, CLOCK],
-  useFactory: (snapshot: UnitOfWork, businesses: RegisteredBusinessReader, reader: MyAuctionLedgerReader, clock: Clock) =>
-    new ListMyAuctionLedgerArrivals(snapshot, businesses, reader, clock),
 };
 
 const listMyAreaAwardsProvider = {
@@ -987,7 +979,6 @@ const findMyBidObservationsProvider = {
     getMyAuctionLedgerProvider,
     getMyAuctionReplayValuesProvider,
     getMyAuctionModelValuesProvider,
-    listMyAuctionLedgerArrivalsProvider,
     myResultTallyReaderProvider,
     getMyResultPeriodsProvider,
     getMyWinnerRankingProvider,

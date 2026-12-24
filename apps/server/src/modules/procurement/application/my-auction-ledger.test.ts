@@ -12,8 +12,7 @@ import { toMyAuctionLedgerResponse } from "../presentation/http/my-auction-ledge
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import type { LearnedPickReader } from "./learned-pick-reader";
 import { GetMyAuctionLedger, MY_AUCTION_LEDGER_PAGE_SIZE, MyAuctionLedgerQueryInvalid, type MyAuctionLedgerQuery } from "./my-auction-ledger";
-import { ListMyAuctionLedgerArrivals } from "./my-auction-ledger-arrivals";
-import type { MyAuctionLedgerReader, MyLedgerArrivals, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
+import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
 import { myAuctionLedgerResultOf } from "./my-auction-ledger-result";
 
 const WORKSPACE = 4n;
@@ -62,7 +61,6 @@ function harness(options: {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   readonly roster?: readonly AuctionLedgerFactRecord[];
   readonly observed?: readonly ObservedLedgerRoundRecord[];
-  readonly arrivals?: MyLedgerArrivals;
   readonly learned?: LearnedPickReader;
 }) {
   const reads: string[] = [];
@@ -100,7 +98,6 @@ function harness(options: {
         ...(options.observed ?? []).map((row) => ({ month: "2026-11", key: { source: "observation" as const, auctionAttemptId: row.round.auctionAttemptId, registeredBusinessId: row.registeredBusinessId } })),
       ];
     },
-    listChangedKeys: async () => options.arrivals ?? { kind: "rows", keys: [], throughBuildId: 602n },
   };
   const learned: LearnedPickReader = options.learned ?? {
     read: async () => ({ valueBuild: null, byAuction: new Map() }),
@@ -113,7 +110,6 @@ function harness(options: {
     result: null,
     searchText: null,
     cursor: null,
-    ids: null,
     includeBeforeOpening: false, includeBeforePass: false,
     includeOpeningDay: false,
     ...overrides,
@@ -122,10 +118,7 @@ function harness(options: {
     onFailure: (left) => ({ _tag: "Left" as const, left }),
     onSuccess: (right) => ({ _tag: "Right" as const, right }),
   }));
-  const arrivals = new ListMyAuctionLedgerArrivals(snapshot, businesses, reader, fixedClock(NOW));
-  const runArrivals = (businessIds: readonly bigint[] | null = null) =>
-    Effect.runPromise(arrivals.execute({ workspaceId: WORKSPACE, month: null, businessIds, sinceBuildId: 601n }));
-  return { reads, run, runArrivals };
+  return { reads, run };
 }
 
 describe("결과 말 판정", () => {
@@ -215,14 +208,11 @@ describe("계정 단위 공고 장부", () => {
     expect(reads).toEqual([]);
   });
 
-  test("쪽 키와 다시 읽을 id를 함께 보내거나 쪽 키의 줄이 없으면 입력 오류다", async () => {
+  test("쪽 키의 줄이 장부에 없으면 입력 오류다", async () => {
     const { run } = harness({ roster: [fact(8101n, 7701n)] });
-    const both = await run({ cursor: { auctionAttemptId: 8101n, registeredBusinessId: 3n }, ids: [8101n] });
     const missing = await run({ cursor: { auctionAttemptId: 9999n, registeredBusinessId: 3n } });
-    for (const result of [both, missing]) {
-      expect(result._tag).toBe("Left");
-      if (result._tag === "Left") expect(result.left).toBeInstanceOf(MyAuctionLedgerQueryInvalid);
-    }
+    expect(missing._tag).toBe("Left");
+    if (missing._tag === "Left") expect(missing.left).toBeInstanceOf(MyAuctionLedgerQueryInvalid);
   });
 
   test("명단 줄과 확장 관측 줄을 합치고 같은 공고·사업장은 명단 줄 하나만 남긴다", async () => {
@@ -326,9 +316,10 @@ describe("계정 단위 장부의 개찰 전 줄(#1113)", () => {
     const past = await run({ includeBeforeOpening: true, month: kstMonth("2026-10") });
     if (past._tag !== "Right") throw new Error("장부 읽기가 실패했다");
     expect(past.right.beforeOpening).toEqual({ total: 0, rows: [] });
-    const reread = await run({ includeBeforeOpening: true, ids: [8201n] });
-    if (reread._tag !== "Right") throw new Error("장부 읽기가 실패했다");
-    expect(reread.right.beforeOpening).toBeNull();
+    const next = await harness({ observed, roster: [fact(8204n, 7701n)] })
+      .run({ includeBeforeOpening: true, cursor: { auctionAttemptId: 8204n, registeredBusinessId: 3n } });
+    if (next._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(next.right.beforeOpening).toBeNull();
   });
 });
 
@@ -370,9 +361,9 @@ describe("결과 머리 개표판의 하루(#1143)", () => {
     const plain = await run();
     if (plain._tag !== "Right") throw new Error("장부 읽기가 실패했다");
     expect(plain.right.openingDay).toBe("not-asked");
-    const reread = await run({ includeOpeningDay: true, ids: [8501n] });
-    if (reread._tag !== "Right") throw new Error("장부 읽기가 실패했다");
-    expect(reread.right.openingDay).toBe("not-asked");
+    const next = await run({ includeOpeningDay: true, month: kstMonth("2026-10"), cursor: { auctionAttemptId: 8501n, registeredBusinessId: 3n } });
+    if (next._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(next.right.openingDay).toBe("not-asked");
   });
 });
 
@@ -428,36 +419,5 @@ describe("계정 단위 장부의 하루와 낙찰 업체 id(#1242)", () => {
     ]));
     const before = { ...asked, rows: asked.rows.map(({ itemLabel: _itemLabel, ...row }) => row) };
     expect(JSON.stringify(plain)).toBe(JSON.stringify(before));
-  });
-});
-
-describe("계정 단위 장부의 바뀐 줄", () => {
-  test("업체 열쇠는 그 업체에 이어진 사업장마다 펴고 관측 열쇠는 고른 사업장만 남긴다", async () => {
-    const arrivedAt = Temporal.Instant.from("2026-11-20T01:00:00Z");
-    const { runArrivals } = harness({
-      businesses: [business(3n, 7701n), business(4n, 7701n), business(5n, null)],
-      arrivals: {
-        kind: "rows",
-        throughBuildId: 602n,
-        keys: [
-          { key: { source: "roster", auctionAttemptId: 8101n, supplierPartyId: 7701n }, arrivedAt },
-          { key: { source: "observation", auctionAttemptId: 8102n, registeredBusinessId: 5n }, arrivedAt: null },
-        ],
-      },
-    });
-    const all = await runArrivals();
-    expect(all).toMatchObject({ kind: "rows", throughBuildId: 602n });
-    if (all.kind !== "rows") throw new Error("바뀐 줄이 아니다");
-    expect(all.keys.map((key) => [key.auctionAttemptId, key.registeredBusinessId])).toEqual([[8101n, 3n], [8101n, 4n], [8102n, 5n]]);
-    const one = await runArrivals([3n]);
-    if (one.kind !== "rows") throw new Error("바뀐 줄이 아니다");
-    expect(one.keys.map((key) => [key.auctionAttemptId, key.registeredBusinessId])).toEqual([[8101n, 3n]]);
-  });
-
-  test("비교할 build가 없거나 너무 많으면 다시 읽기다", async () => {
-    for (const arrivals of [{ kind: "unknown-build" }, { kind: "too-many" }] as const) {
-      const { runArrivals } = harness({ arrivals });
-      expect((await runArrivals()).kind).toBe("reload");
-    }
   });
 });

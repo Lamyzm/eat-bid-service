@@ -64,7 +64,6 @@ export interface MyAuctionLedgerQuery {
   readonly result: MyAuctionLedgerResult | null;
   readonly searchText: string | null;
   readonly cursor: { readonly auctionAttemptId: bigint; readonly registeredBusinessId: bigint } | null;
-  readonly ids: readonly bigint[] | null;
   /** 이번 달 아직 개찰하지 않은 내 투찰을 함께 읽는다(`include=before-opening`, #1113). 첫 쪽에서만 읽는다. */
   readonly includeBeforeOpening: boolean;
   /**
@@ -100,7 +99,7 @@ export interface MyAuctionLedgerRecord {
   readonly summary: MyAuctionLedgerSummary;
   readonly rows: readonly MyAuctionLedgerRowRecord[];
   readonly nextCursor: { readonly auctionAttemptId: bigint; readonly registeredBusinessId: bigint } | null;
-  /** 개찰 전 줄이다. 묻지 않았거나 쪽 키·다시 읽기 요청이면 null이다. 줄은 결과 말이 없다 — 결과 union과 섞지 않는다. */
+  /** 개찰 전 줄이다. 묻지 않았거나 쪽 키 요청이면 null이다. 줄은 결과 말이 없다 — 결과 union과 섞지 않는다. */
   readonly beforeOpening: { readonly total: number; readonly rows: readonly AuctionLedgerRowRecord[] } | null;
   /** 개표판 하루다. 묻지 않았거나 첫 쪽이 아니면 `not-asked`, 고른 달에 줄이 없으면 null이다. */
   readonly openingDay: MyAuctionLedgerOpeningDayRecord | null | "not-asked";
@@ -111,9 +110,9 @@ export interface MyAuctionLedgerRecord {
   readonly replayBuild?: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
 }
 
-/** `cursor`와 `ids`를 함께 보냈거나 `cursor`의 줄이 장부에 없다. 입력 오류라 400이다. */
+/** `cursor`의 줄이 장부에 없다. 입력 오류라 400이다. */
 export class MyAuctionLedgerQueryInvalid extends Error {
-  constructor(readonly reason: "cursor-with-ids" | "cursor-not-found") {
+  constructor(readonly reason: "cursor-not-found") {
     super(`My auction ledger query is invalid: ${reason}`);
     this.name = "MyAuctionLedgerQueryInvalid";
   }
@@ -219,7 +218,6 @@ export class GetMyAuctionLedger {
   }
 
   private async read(workspaceId: bigint, query: MyAuctionLedgerQuery): Promise<MyAuctionLedgerRecord> {
-    if (query.cursor !== null && query.ids !== null) throw new MyAuctionLedgerQueryInvalid("cursor-with-ids");
     // 요청당 한 번 읽는다. 창의 끝과 이용권 달, 달 칩의 끝 달이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     const day = query.day ?? null;
@@ -228,7 +226,6 @@ export class GetMyAuctionLedger {
     const all = candidatesOf(read).filter((candidate) => matchesSearch(candidate.facts, query.searchText));
     const summary = summaryOf(all);
     const ordered = all
-      .filter((candidate) => query.ids === null || query.ids.includes(candidate.facts.auctionAttemptId))
       .filter((candidate) => query.result === null || candidate.result === query.result)
       .sort(newestFirst);
     const page = pageOf(ordered, query);
@@ -289,9 +286,9 @@ export class GetMyAuctionLedger {
     const roundSummary = await this.ledger.roundSummaryBasis(handle);
     const supplierPartyIds = partiesOf(selected);
     const registeredBusinessIds = selected.map((business) => business.registeredBusinessId);
-    // 개찰 전 줄은 첫 쪽에만 싣는다. 쪽 키·다시 읽기 요청까지 실으면 쪽마다 같은 줄을 다시 읽는다.
+    // 개찰 전 줄은 첫 쪽에만 싣는다. 쪽 키 요청까지 실으면 쪽마다 같은 줄을 다시 읽는다.
     // 개표판의 오늘도 개찰 전 줄을 쓰므로 둘 중 하나만 물어도 읽는다. 무엇을 실을지는 `read`가 가른다.
-    const wantsUpcoming = (query.includeBeforeOpening || query.includeOpeningDay) && query.cursor === null && query.ids === null;
+    const wantsUpcoming = (query.includeBeforeOpening || query.includeOpeningDay) && query.cursor === null;
     const empty = { selected, roundSummary, roster: [], observed: [], monthKeys: [], passPeriods, upcoming: wantsUpcoming ? [] : null };
     if (roundSummary === null || selected.length === 0) return empty;
     const throughMonth = kstMonthOf(asOf);
@@ -347,8 +344,6 @@ function pageOf(ordered: readonly Candidate[], query: MyAuctionLedgerQuery): {
   readonly rows: readonly Candidate[];
   readonly nextCursor: MyAuctionLedgerRecord["nextCursor"];
 } {
-  // 다시 읽기는 받은 키만이라 쪽을 나누지 않는다(계약이 id를 100개까지만 받는다).
-  if (query.ids !== null) return { rows: ordered, nextCursor: null };
   let start = 0;
   if (query.cursor !== null) {
     const { auctionAttemptId, registeredBusinessId } = query.cursor;

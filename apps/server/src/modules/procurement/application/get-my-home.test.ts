@@ -182,7 +182,6 @@ function harness(options: Options = {}) {
       .filter((row) => input.registeredBusinessIds.includes(row.registeredBusinessId) && inWindow(row.round.openedAt, input))
       .map(({ listedBidCount, ...row }) => (input.withListedBidCount === true ? { ...row, listedBidCount: listedBidCount ?? null } : row)),
     listMonthKeys: async () => [],
-    listChangedKeys: async () => ({ kind: "unknown-build" }),
   };
   const results: ResultPeriodReader = { findRosterResultFacts: async (_snapshot, input) => rosterIn(input) };
   const topSidoCalls: Parameters<MyHomeReader["findTopSido"]>[1][] = [];

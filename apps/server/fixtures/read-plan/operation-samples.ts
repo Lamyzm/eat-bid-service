@@ -189,7 +189,6 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   }),
   getOrganizationAuctionLedger: (context) => ({ path: { organizationId: id(context.samples.organizationId) }, query: { include: "winner" } }),
   getMyAuctionLedger: () => ({}),
-  listMyAuctionLedgerArrivals: (context) => ({ query: { sinceBuildId: id(context.roundSummaryBuildId) } }),
   // 결과 기간 집계는 2017년 12월부터 이번 달까지 사업장 10곳 전부를 센다 — 가장 무거운 요청이다(#1174). 덧붙일 칸을 모두 고르면 가장
   // 가까운 공고의 장부 읽기와 점의 방식 값까지 더한다(#1244).
   getMyResultPeriods: () => ({ query: { include: ["won-amount", "near-miss", "points", "point-methods"] } }),

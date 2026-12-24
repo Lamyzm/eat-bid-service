@@ -29,7 +29,7 @@
   401·403 Problem. 이용권 없음은 200 + `pass` 갈래(R3에서는 표를 흐리게 했으나, 12-14 사장님 결정으로 표와 지난 eatbid 값을 그대로 보인다 — 이용권 밖 달 값은 `include=before-pass`, #1150).
 - 결과 다섯 말과 `결과 모름`·`명단 대기`는 서버 union 값이다(`unknown`은 유효 상태, AGENTS 3). 화면이 문자열로 다시 판정하지 않는다.
 
-**② 바뀐 줄 `listMyAuctionLedgerArrivals`** — §2.3 꼴(id만). 결과 탭에서는 "새 줄"보다 **명단 대기 → 결과로 바뀐 줄**이 대부분이라 줄 존재가 아니라
+**② 바뀐 줄 `listMyAuctionLedgerArrivals`(부르는 화면이 없어 #1360에서 ①의 `ids=`와 함께 지움)** — §2.3 꼴(id만). 결과 탭에서는 "새 줄"보다 **명단 대기 → 결과로 바뀐 줄**이 대부분이라 줄 존재가 아니라
 줄 상태(결과 union·명단 발행 여부)를 `sinceBuildId`의 build와 비교해 바뀐 `{ auctionAttemptId, businessId }`를 돌려준다. 화면은 그 키로 ①을 `ids=`
 조건으로 다시 읽어 같은 키의 줄을 바꿔 끼운다(없으면 더함). 장부 원천이 `core`라 build가 없는 줄은 `result_visible_at`이 그 build 뒤인 것으로 가른다 — R1에서 확인.
 

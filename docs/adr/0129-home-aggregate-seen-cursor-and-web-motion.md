@@ -68,7 +68,7 @@ ADR 0113) 홈의 값 없는 마감 목록에 쓸 수 없다.
    좁힌 읽기)으로 받는다. 회차 명단 operation과 그 캐시는 지금처럼 로그인한 사람이면 같은 값을 받는 공유 사실로 남긴다.
 4. **현황판과 홈의 새로 고침은 ADR 0121 결정 4의 수집 표지 폴링을 그대로 쓴다.**
    - 화면이 보이는 동안 30초마다 `getIntakeStatus` 하나를 읽고, 활성 build가 바뀌면 바뀐 갈래만 다시 읽는다(현황판은 `listTodayIntake`, 내 결과는
-     `listMyAuctionLedgerArrivals`와 `getMyHome`). SSE·WebSocket은 쓰지 않는다.
+     `getMyHome`). 처음에는 바뀐 줄만 주는 `listMyAuctionLedgerArrivals`도 함께 부르기로 했으나 부르는 화면이 없어 #1360에서 지웠다. SSE·WebSocket은 쓰지 않는다.
    - 새 줄은 판 높이를 바꾸지 않고 위에서 들어온다. 보고 있는 목록을 밀지 않는다(PDR-0032 결정 5).
    - `다음 개찰까지`의 줄어듦은 서버가 준 다음 개찰 시각과 주입된 Clock으로 화면이 센다. 서버를 다시 부르지 않는다.
 5. **web 의존성은 `motion`·`@number-flow/react`·`es-hangul` 셋을 더하고 `lucide-react`는 더하지 않는다.** 라이브러리마다 감싸는 곳은 하나다.

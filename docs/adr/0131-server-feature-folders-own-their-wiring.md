@@ -114,7 +114,7 @@ procurement 단위 시험 80개 파일 534건으로 늘었고, 모두 port를 �
 | `business-eat-observation` | recordMyBusinessEatObservation(확장) | 5 | 3 |
 | `my-bid-observations` | findMyBidObservations | 6 | 3 |
 | `home` | getMyHome | 7 | 1 |
-| `result` | getMyAuctionLedger, listMyAuctionLedgerArrivals, getMyResultPeriods, listMyAreaAwards | 10 | 3 |
+| `result` | getMyAuctionLedger, getMyResultPeriods, listMyAreaAwards | 10 | 3 |
 | `auction-ledger` | getBusinessAuctionLedger, getOrganizationAuctionLedger | 1 | 1 |
 | `analysis` | findTimeSeries, findHistory, findDistribution, findConditionOptions | 17 | 3 |
 | `area-market` | getNationalAreas, getAreaSummary 등 7개 | 4 | 1 |

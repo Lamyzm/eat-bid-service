@@ -1,6 +1,5 @@
 /**
- * @module 책임: 결과 화면 `내 공고`의 계정 단위 장부·바뀐 줄 두 operation의 세션 인가·입력·응답과 application 실패(남의 사업장 403·조건 400·의존성
- * 503)를 HTTP로 잇는다.
+ * @module 책임: 계정 단위 장부 operation의 세션 인가·입력·응답과 application 실패(남의 사업장 403·조건 400·의존성 503)를 HTTP로 잇는다.
  */
 import {
   BadRequestException,
@@ -15,8 +14,6 @@ import {
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   myAuctionLedgerV1Operations,
-  type MyAuctionLedgerArrivalsQuery,
-  type MyAuctionLedgerArrivalsV1Response,
   type MyAuctionLedgerQuery,
   type MyAuctionLedgerV1Response,
 } from "@eatbid/contracts";
@@ -30,13 +27,11 @@ import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pi
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import { GetMyAuctionLedger, MyAuctionLedgerQueryInvalid } from "../../application/my-auction-ledger";
-import { ListMyAuctionLedgerArrivals } from "../../application/my-auction-ledger-arrivals";
 import { kstDate } from "../../domain/kst-day";
 import { kstMonth } from "../../domain/kst-month";
-import { toMyAuctionLedgerArrivalsResponse, toMyAuctionLedgerResponse } from "./my-auction-ledger.presenter";
+import { toMyAuctionLedgerResponse } from "./my-auction-ledger.presenter";
 
 const ledger = myAuctionLedgerV1Operations.getMyAuctionLedger;
-const arrivals = myAuctionLedgerV1Operations.listMyAuctionLedgerArrivals;
 
 /** 남의 사업장은 403이다. 사업장이 있는지 없는지를 404로 가르지 않는다 — 남의 사업장 id가 있는지 알아낼 길이 된다. */
 function httpFailure(error: unknown): unknown {
@@ -57,16 +52,12 @@ function cursorOf(text: string | undefined): { auctionAttemptId: bigint; registe
   return { auctionAttemptId: BigInt(auction!), registeredBusinessId: BigInt(business!) };
 }
 
-/**
- * 장부는 eatbid 값을 싣지만 이용권 판정을 use case가 줄마다 하므로 guard는 app 계정까지만 묻는다 — 사업장별 장부와 같다. 두 operation은 같은
- * controller에 둔다: 같은 resource를 두 class가 나눠 가지면 guard를 한쪽만 바꾸는 일이 생긴다.
- */
+/** 장부는 eatbid 값을 싣지만 이용권 판정을 use case가 줄마다 하므로 guard는 app 계정까지만 묻는다 — 사업장별 장부와 같다. */
 @UseGuards(PrincipalGuard)
 @Controller({ path: ledger.controllerPath, version: ledger.version ?? VERSION_NEUTRAL })
 export class MyAuctionLedgerController {
   constructor(
     private readonly getLedger: GetMyAuctionLedger,
-    private readonly listArrivals: ListMyAuctionLedgerArrivals,
     private readonly runner: EffectRunner,
   ) {}
 
@@ -94,7 +85,6 @@ export class MyAuctionLedgerController {
           result: query.result ?? null,
           searchText: query.q ?? null,
           cursor: cursorOf(query.cursor),
-          ids: ids(query.ids),
           includeBeforeOpening: query.include?.includes("before-opening") === true,
           includeBeforePass: query.include?.includes("before-pass") === true,
           includeOpeningDay: query.include?.includes("opening-day") === true,
@@ -105,31 +95,6 @@ export class MyAuctionLedgerController {
         item: query.include?.includes("item") === true,
         collected: query.include?.includes("collected") === true,
       });
-    } catch (error) {
-      throw httpFailure(error);
-    }
-  }
-
-  @Get(arrivals.handlerPath)
-  @ApiOperation({ operationId: arrivals.operationId, summary: arrivals.summary })
-  @ApiResponse({ status: 200, description: arrivals.successResponses[200].description })
-  @ApiResponse({ status: 400, description: arrivals.problemResponses[400].description })
-  @ApiResponse({ status: 401, description: arrivals.problemResponses[401].description })
-  @ApiResponse({ status: 403, description: arrivals.problemResponses[403].description })
-  @ApiResponse({ status: 500, description: arrivals.problemResponses[500].description })
-  @ApiResponse({ status: 503, description: arrivals.problemResponses[503].description })
-  @ResponseSchema(arrivals.successResponses[200].schema)
-  async arrivals(
-    @CurrentPrincipal() principal: ResolvedPrincipal,
-    @Query(new StandardSchemaPipe(arrivals.querySchema)) query: MyAuctionLedgerArrivalsQuery,
-  ): Promise<MyAuctionLedgerArrivalsV1Response> {
-    try {
-      return toMyAuctionLedgerArrivalsResponse(await this.runner.run(this.listArrivals.execute({
-        workspaceId: principal.workspace.workspaceId,
-        month: query.month === undefined ? null : kstMonth(query.month),
-        businessIds: ids(query.businessId),
-        sinceBuildId: BigInt(query.sinceBuildId),
-      })));
     } catch (error) {
       throw httpFailure(error);
     }

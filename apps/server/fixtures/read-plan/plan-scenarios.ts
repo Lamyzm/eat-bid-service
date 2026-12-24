@@ -57,10 +57,7 @@ import {
   firmProfileFactsQuery,
   firmSearchQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/firm-detail-queries";
-import {
-  changedKeysQuery,
-  DrizzleMyAuctionLedgerReader,
-} from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
+import { DrizzleMyAuctionLedgerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
 import { DrizzleSupplierPartyLabelReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-supplier-party-label-reader";
@@ -296,11 +293,10 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: procurement("drizzle-my-auction-ledger-reader.ts"),
-    name: "결과 — 계정 단위 장부·달 칩·바뀐 줄",
-    // 표본 작업공간에 사업장이 없을 수 있어 사업장 번호는 1로 둔다. 물러난 build가 없으면 reader가 build 확인에서 멈추므로 두 build 비교 SQL을
-    // 직접 재 그 계획도 본다.
-    run: async ({ database, unitOfWork, samples }) => {
-      const reader = new DrizzleMyAuctionLedgerReader(database);
+    name: "결과 — 계정 단위 장부·달 칩",
+    // 표본 작업공간에 사업장이 없을 수 있어 사업장 번호는 1로 둔다.
+    run: async ({ unitOfWork, samples }) => {
+      const reader = new DrizzleMyAuctionLedgerReader();
       const month = windowBefore(samples, 31);
       const parties = { supplierPartyIds: [samples.supplierPartyId], registeredBusinessIds: [1n] };
       await unitOfWork.run(async (snapshot) => {
@@ -308,9 +304,6 @@ export const planScenarios: readonly PlanScenario[] = [
         await reader.findObservedRounds(snapshot, { ...month, registeredBusinessIds: parties.registeredBusinessIds });
         await reader.listMonthKeys(snapshot, { ...windowBefore(samples, 365), ...parties });
       });
-      const changed = { ...month, ...parties, sinceBuildId: 1n, limit: 100 };
-      await reader.listChangedKeys(changed);
-      await database.execute(changedKeysQuery(changed));
     },
   },
   {

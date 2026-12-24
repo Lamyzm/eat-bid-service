@@ -78,13 +78,12 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/intake/status",
       // 오늘 수집이다(#927). 회차 띠·시도별 건수·회차 묶음 줄을 한 응답으로 싣는다.
       "/api/v1/intake/today",
-      // 결과 화면의 내 지역 다른 공고(#809)와 계정 단위 장부·바뀐 줄이다(#924). 사업장별 장부와 같은 줄 규칙을 업체 여럿에 편다.
+      // 결과 화면의 내 지역 다른 공고(#809)와 계정 단위 장부다(#924). 사업장별 장부와 같은 줄 규칙을 업체 여럿에 편다.
       "/api/v1/me/area-awards",
       // 심화 분석 내 지역 목록과 지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이다.
       "/api/v1/me/areas/overview",
       "/api/v1/me/areas/{eligibilityAreaId}/record",
       "/api/v1/me/auction-ledger",
-      "/api/v1/me/auction-ledger/arrivals",
       // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(#1175).
       "/api/v1/me/auction-model-values",
       "/api/v1/me/auction-replay-values",
@@ -324,7 +323,6 @@ describe("canonical OpenAPI 산출물", () => {
         "listFirmBids",
         "listIntakeFeed",
         "listMyAreaAwards",
-        "listMyAuctionLedgerArrivals",
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyEnteredAuctions",
