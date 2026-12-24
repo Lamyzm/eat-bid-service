@@ -4,8 +4,8 @@ from eatbid.pipeline.refetch_baseline import baseline_run_modes
 
 
 def test_정시_수집의_기준에는_결과_줄_release가_들어가지_않는다() -> None:
-    # 결과 줄 release는 목록 전부를 담지만 상세는 상태가 바뀐 공고만 불렀다. 그 신호가 정시 수집 기준이 되면 투찰 수만
-    # 바뀐 공고를 다음 정시 수집이 unchanged로 보고 놓친다.
+    # 결과 줄 release는 목록 전부를 담지만 상세는 상태가 바뀐 공고만 불렀다. 그 신호가 정시 수집 기준이 되면 새
+    # 공고와 마감 연장·정정을 다음 정시 수집이 unchanged로 보고 놓친다.
     assert baseline_run_modes("poll-open") == ("poll-open", "daily-reconcile")
     assert baseline_run_modes("daily-reconcile") == ("poll-open", "daily-reconcile")
 

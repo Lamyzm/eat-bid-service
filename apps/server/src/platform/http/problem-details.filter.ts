@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import type { ProblemCode, ProblemDetails } from "@eatbid/contracts";
 import type { Request, Response } from "express";
+import { PRIVATE_CACHE_CONTROL } from "../auth/private-response.middleware";
 import { RedactingJsonLogger } from "../logging/logging.module";
 import { requestIdOf } from "../request-context/request-context.middleware";
 import { completionLogClaimed, routeTemplate } from "./request-completion-log";
@@ -132,6 +133,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       request.socket?.destroy();
       return;
     }
+    // handler가 성공을 가정하고 붙인 재검증 표식이 응답 schema 검사에서 난 500에 남지 않게 한다. 남기면 브라우저가 실패를 두었다가 그 ETag로
+    // 다시 묻는다. 경로가 정한 캐시 정책이 없는 응답(health)에는 정책을 새로 붙이지 않는다.
+    response.removeHeader("etag");
+    if (response.hasHeader("cache-control")) response.setHeader("cache-control", PRIVATE_CACHE_CONTROL);
     response.status(problem.status).type("application/problem+json").send(problem);
   }
 }

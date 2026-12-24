@@ -2,7 +2,7 @@
 id: EVIDENCE-COLLECTION-POLL-REFETCH-2026-09-07
 status: active
 canonical_for: poll-open-detail-refetch-request-count
-last_reviewed: 2026-10-10
+last_reviewed: 2026-12-24
 review_trigger: poll-open-schedule-or-refetch-policy-change
 ---
 
@@ -14,7 +14,8 @@ review_trigger: poll-open-schedule-or-refetch-policy-change
 ## 1. 결론
 
 정책 전 `poll-open`은 회차마다 발견된 공고 전부(165~175건)의 상세를 다시 불렀고 그 capture가
-회차 시간의 절반 이상이었다. 정책 후 예상은 회차당 20~35건이며(ADR 0037 표), 실측은 §3에서 채운다.
+회차 시간의 절반 이상이었다. 정책 후 예상은 회차당 20~35건이며(ADR 0037 표), 실측은 §3에서 채운다. 이 문서의 실측은 모두 투찰 수만 바뀐 공고도 부르던 때의 값이다. 2026-12-24부터는 마감 전에
+투찰 수만 바뀐 공고를 부르지 않는다([ADR 0136](../../adr/0136-poll-open-skips-bid-count-only-refetch.md)).
 
 ## 2. 정책 전 실측 (main `f70271e`, dataplane 이미지 v0.1.x, 2026-09-07 KST)
 

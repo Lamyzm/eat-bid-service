@@ -9,6 +9,7 @@ import { floorRelativeRatio, type MarketRound } from "../domain/market-position-
 import { DecideMarketPick, marketPickFor } from "./decide-market-pick";
 import type { MarketRoundQuery, MarketRoundReader } from "./market-round-reader";
 import { marketRoundsOf } from "../../../../fixtures/per-firm-readers";
+import { valueReads } from "../../../../fixtures/value-reads.fixture";
 
 function business(supplierPartyId: bigint | null): RegisteredBusinessRecord {
   return {
@@ -35,7 +36,7 @@ function decider(options: {
   const market: Pick<MarketRoundReader, "findRounds"> = options.market ?? {
     findRounds: async (_snapshot, query) => { options.asked?.push(query); return rounds; },
   };
-  return new DecideMarketPick(snapshot, reader, marketRoundsOf(market), fixedClock(Temporal.Instant.from("2026-10-12T03:00:00Z")));
+  return new DecideMarketPick(snapshot, reader, marketRoundsOf(market), fixedClock(Temporal.Instant.from("2026-10-12T03:00:00Z")), valueReads());
 }
 
 const ninety = bidRate(canonicalDecimal("90.000", 3));
@@ -83,7 +84,7 @@ describe("이번 달 맞춤 배수 결정", () => {
     };
     const market: Pick<MarketRoundReader, "findRounds"> = { findRounds: async (_snapshot, query) => { asked.push(query); return rounds; } };
     const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
-    const browsed = await new DecideMarketPick(snapshot, reader, marketRoundsOf(market), fixedClock(Temporal.Instant.from("2026-10-12T03:00:00Z")))
+    const browsed = await new DecideMarketPick(snapshot, reader, marketRoundsOf(market), fixedClock(Temporal.Instant.from("2026-10-12T03:00:00Z")), valueReads())
       .decide({ supplierPartyId: 101n, month: kstMonth("2026-10") });
     const owned = await decider({ businesses: [business(101n)] }).decide({ workspaceId: 4n });
     if (browsed.kind !== "picked" || owned.kind !== "picked") throw new Error("골라야 한다");

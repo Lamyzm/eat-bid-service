@@ -18,6 +18,7 @@ import type { MarketRoundQuery, MarketRoundReader } from "./market-round-reader"
 import { AuctionAmountWithheld } from "./failures";
 import { amountAccessGate, noSeatGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
 import { marketRoundsOf } from "../../../../fixtures/per-firm-readers";
+import { valueReads } from "../../../../fixtures/value-reads.fixture";
 
 const auction: AuctionRecord = {
   auctionId: auctionId(5_800_123n),
@@ -78,7 +79,7 @@ function useCase(options: {
   const habitReader: MorningHabitReader = options.habit ?? { findMarketRounds: async () => [], findFirmBids: async () => [] };
   return new FindAuctionBidPosition(
     { findById: async () => record },
-    new DecideMarketPick(snapshot, reader, marketRoundsOf(market), clock),
+    new DecideMarketPick(snapshot, reader, marketRoundsOf(market), clock, valueReads()),
     new DecideMorningHabitPick(snapshot, reader, habitReader, clock),
     clock,
     options.ledger ?? NO_BID_DISPLAY_LEDGER,

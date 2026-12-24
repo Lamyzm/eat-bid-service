@@ -6,6 +6,7 @@ import { amountAccessGate, noSeatGate, type AmountAccessGate } from "../../../..
 import { area, auction, learnedValues, linked, principal, rounds } from "../../../../../fixtures/get-my-bid-board.fixture";
 import { accountLearnedFirm } from "../../../../../fixtures/learned-firm.fixture";
 import { learnedReaderOf, marketRoundsOf } from "../../../../../fixtures/per-firm-readers";
+import { valueReads } from "../../../../../fixtures/value-reads.fixture";
 import { createUnitOfWork } from "../../../../platform/database/unit-of-work";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { RegisteredBusinessForbidden, type RegisteredBusinessRecord } from "../../../account/application/account-repository";
@@ -57,12 +58,13 @@ function parts(options: { readonly businesses: readonly RegisteredBusinessRecord
     },
     list: async () => options.businesses,
   };
-  const decide = new DecideMarketPick(snapshot, businesses, marketRoundsOf({ findRounds: async () => rounds }), clock);
+  const decide = new DecideMarketPick(snapshot, businesses, marketRoundsOf({ findRounds: async () => rounds }), clock, valueReads());
   const learned = new DecideLearnedPick(
     snapshot,
     accountLearnedFirm({ businesses: options.businesses }),
     learnedReaderOf({ read: async () => learnedValues }),
     decide,
+    valueReads(),
   );
   return { clock, snapshot, businesses, learned };
 }

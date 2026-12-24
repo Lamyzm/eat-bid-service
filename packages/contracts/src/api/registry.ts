@@ -13,12 +13,15 @@ import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
 import { myAuctionReplayValuesV1OperationRegistry } from "./v1/me/auction-replay-values.operations";
+import { myOpeningDayV1OperationRegistry } from "./v1/me/opening-days.operations";
+import { openingDayV1OperationRegistry } from "./v1/opening-days/operations";
 import { myAuctionModelValuesV1OperationRegistry } from "./v1/me/auction-model-values.operations";
 import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.operations";
 import { myWinnerRankingV1OperationRegistry } from "./v1/me/winner-ranking.operations";
 import { myValueMethodWinsV1OperationRegistry } from "./v1/me/value-method-wins.operations";
 import { myNoticeValuesV1OperationRegistry } from "./v1/me/notice-values.operations";
 import { myRecentBidAreasV1OperationRegistry } from "./v1/me/recent-bid-areas.operations";
+import { myBidHistorySummaryV1OperationRegistry } from "./v1/me/bid-history-summary.operations";
 import { myResultAuctionsV1OperationRegistry } from "./v1/me/result-auctions.operations";
 import { myHomeV2OperationRegistry } from "./v2/me/home.operations";
 import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
@@ -60,10 +63,11 @@ import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat
 import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
 import { operatorCollectionMonitorV1OperationRegistry } from "./v1/operator/collection-monitor.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
-import { createOperationRegistry } from "./operation";
+import { createOperationRegistry, type PublicHttpOperation } from "./operation";
 
 // OpenAPI와 architecture 검사는 검토된 공개 operation registry 하나만 순회한다.
-export const publicHttpOperationRegistry = createOperationRegistry([
+// 쓰는 곳은 모두 목록을 훑기만 하므로 원소마다의 자료형을 합친 튜플을 선언 파일에 적지 않는다. 적으면 operation이 늘 때 선언 출력 한도(TS7056)를 넘는다.
+export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = createOperationRegistry([
   ...auctionV1OperationRegistry,
   // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
   ...auctionRostersV1OperationRegistry,
@@ -96,6 +100,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 홈 전국 현황판의 지역별 건수와 새 공고·결과를 섞은 목록이다(#1182). 같은 `intake` resource의 공개 사실이다.
   ...intakeRegionsV1OperationRegistry,
   ...intakeFeedV1OperationRegistry,
+  // 개찰 하루의 공유 사실이다(ADR 0134, #1293). 계정 값은 `me`의 `getMyOpeningDay`가 따로 낸다.
+  ...openingDayV1OperationRegistry,
   ...meV1OperationRegistry,
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.
@@ -126,6 +132,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 넣을 공고 펼침판의 보이는 쪽 값과 최근 넣은 지역이다(#1246). 목록은 공개 사실(`listOpenAuctions`)이고 이 둘은 계정 응답이다.
   ...myNoticeValuesV1OperationRegistry,
   ...myRecentBidAreasV1OperationRegistry,
+  // 새 넣을 공고가 처음 목록을 거르는 재료인 지난 1년 넣은 공고의 지역·품목 수다(#1325). 계정 사업장으로 정해지는 개인 응답이라 `me`에 산다.
+  ...myBidHistorySummaryV1OperationRegistry,
   ...myResultAuctionsV1OperationRegistry,
   // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1, #1178). 내 사업장 범위의 개인 응답이라 `me`에 산다.
   ...myHomeV2OperationRegistry,
@@ -136,6 +144,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myAuctionV1OperationRegistry,
   // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(ADR 0129 결정 3, #1175). 계정마다 다른 값이라 공유 명단 캐시가 아니라 `me`에 산다.
   ...myAuctionReplayValuesV1OperationRegistry,
+  // 개찰 하루 그림에 겹칠 내 사업장의 넣은 값·결과·다시 계산한 값이다(ADR 0134, #1293). 계정 값이라 `me`에 산다.
+  ...myOpeningDayV1OperationRegistry,
   // 공고 상세의 `eatbid 추천 ▾` 겹쳐 보기와 고른 사업장마다의 eatbid 줄이 읽는 방식별 지난 값이다(PDR-0036 결정 8·10, #1197). 계정 값이라 `me`에 산다.
   ...myAuctionModelValuesV1OperationRegistry,
   // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센 개인 응답이라 `me`에 산다.

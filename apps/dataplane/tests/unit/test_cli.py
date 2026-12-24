@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from argparse import Namespace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Self
 from uuid import UUID
@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from eatbid.cli import COMMAND_HANDLERS, build_parser, main
 from eatbid.composition import Application, build_application
 from eatbid.config import ApplicationSettings
+from eatbid.core.reserve_price_backfill import ReservePriceBackfillReport
 from eatbid.failures.errors import SourceContractError, SourceUnavailableError
 from eatbid.ingest.models import CapturedObservation
 from eatbid.ingest.postgres_watch import WatchTick
@@ -146,6 +147,20 @@ class _기록애플리케이션:
         self.calls.append(("reap-marts", None))
         return ReapReport(as_of=args.as_of, reaped=())
 
+    def backfill_reserve_price_draws(
+        self, args: Namespace
+    ) -> ReservePriceBackfillReport:
+        # 추첨 후보 옮기기도 release에 매이지 않는다(#1293, ADR 0134).
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("backfill-reserve-price-draws", None))
+        return ReservePriceBackfillReport(
+            mode=args.mode,
+            opened_from=args.opened_from,
+            draws=0,
+            auctions_without_candidates=0,
+        )
+
     def learned_pick_values(self, args: Namespace) -> LearnedPickValuesResult:
         # 학습 맞춤 값은 원장의 최신 발행과 활성 모형을 스스로 고른다(ADR 0076 결정 4).
         if self.error is not None:
@@ -273,6 +288,8 @@ RELEASE_FREE_COMMANDS = frozenset(
         "next-backfill-window",
         "scan-contract",
         "reap-marts",
+        # 추첨 후보 옮기기는 아직 줄이 없는 공고만 본다(#1293, ADR 0134).
+        "backfill-reserve-price-draws",
         # 과거 기록 mart 예약은 원장의 최신 발행을 입력으로 스스로 고른다(ADR 0060).
         "build-history-marts",
         "next-replay-target",
@@ -306,6 +323,8 @@ def _명령(command: str) -> list[str]:
         return [command, "--floor-date", "20250901", "--as-of", "2026-09-01T00:06:00Z"]
     if command == "reap-marts":
         return [command, "--as-of", "2026-09-01T00:06:00Z"]
+    if command == "backfill-reserve-price-draws":
+        return [command, "--mode", "count", "--opened-from", "all"]
     if command == "build-history-marts":
         return [
             command,
@@ -1292,3 +1311,33 @@ def test_discover의_workflow_이름은_선택_인자라_밖에서_돌릴_때_�
         ).workflow_name
         == "eatbid-poll-open-1789504380"
     )
+
+
+def test_추첨_후보_옮기기는_모드와_범위를_꼭_적고_모든_공고는_all로만_고른다() -> None:
+    parser = build_parser()
+    command = "backfill-reserve-price-draws"
+
+    parsed = parser.parse_args([command, "--mode", "copy", "--opened-from", "all"])
+    dated = parser.parse_args(
+        [command, "--mode", "count", "--opened-from", "2025-12-24"]
+    )
+
+    assert (parsed.mode, parsed.opened_from) == ("copy", None)
+    assert (dated.mode, dated.opened_from) == ("count", date(2025, 12, 24))
+    for incomplete in (["--opened-from", "all"], ["--mode", "copy"]):
+        with pytest.raises(SystemExit):
+            parser.parse_args([command, *incomplete])
+
+
+@pytest.mark.parametrize("value", ["", "20251224", "2025-13-01", "2025-W52-3", "어제"])
+def test_추첨_후보_옮기기의_개찰일은_연월일_한_가지_표기만_받는다(value: str) -> None:
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(
+            [
+                "backfill-reserve-price-draws",
+                "--mode",
+                "count",
+                "--opened-from",
+                value,
+            ]
+        )

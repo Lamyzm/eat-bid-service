@@ -83,7 +83,8 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 고르고(성적이 없거나 끝 달이 지난 달보다 앞선 업체), 없으면 쓰지 않고 바로 끝난다.
 있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2·V6로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
 `eatbid-mart-build`이고 priority는 과거 기록 mart(40)·학습 맞춤(30)·재처리 전진(20)보다 낮고 회수(10)보다 높은 15다 — 정시 수집 뒤의 mart 짓기를 밀어내지 않는다. 회차마다
-대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상을 알린다. 지난 달 K2 모형은
+대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상(확인 대상과 값 받는 등록 업체)을 알린다.
+DB 일시 오류로 실패한 계산은 다음 회차가 모두 세 번까지 다시 하고, 계산 오류는 같은 달에 되풀이하지 않는다(ADR 0123 2026-12-24 보완). 지난 달 K2 모형은
 이미지에 실린 연구 달별 모형(`value_check/archive/`)을 운영자 entrypoint `value-check-model-archive`로 한 번 보관한다(활성화하지 않음).
 절차는 [확인 대상 재생 운영](../operations/value-check-replay.md)이 소유한다.
 
@@ -121,6 +122,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
 | `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115(Accepted)를 구현하면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
+| `backfill-reserve-price-draws` | 지난 공고의 예비가격 후보를 정규화 기록에서 `core.reserve_price_draw`로 옮김(한 번, [ADR 0134](../adr/0134-reserve-price-draw-and-opening-day.md)) | 승인받아 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
 `daily-reconcile`)이 ad hoc `backfill`에 밀리지 않는 보장은 `workflowSpec.priority`가 아니라 source
@@ -216,7 +218,8 @@ status가 수백 KB 늘어난다.
 
 **`poll-open`의 `discover`는 목록 전부를 관측하되 상세 request unit은 마지막으로 봉인된 정기 수집
 release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요청 수 비교는
-[ADR 0037](../adr/0037-poll-open-detail-refetch-policy.md), 운영 실측은
+[ADR 0037](../adr/0037-poll-open-detail-refetch-policy.md)과
+[ADR 0136](../adr/0136-poll-open-skips-bid-count-only-refetch.md), 운영 실측은
 [poll-open 재호출 정책 전후](../evidence/collection/2026-09-07-poll-open-refetch-policy.md)다.
 규칙의 소유자는 `apps/dataplane/src/eatbid/pipeline/refetch_policy.py` 하나이고 기준 읽기는
 `refetch_baseline.py`가 R2의 목록 원본을 검토된 파서로 다시 읽어 만든다.
@@ -224,7 +227,7 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 | 재호출 이유 | 조건 |
 |---|---|
 | `new` | 기준 목록에 없던 `ETN_BID_ID`(재공고 차수도 새 ID라 여기 든다) |
-| `signal-changed` | `BID_CNT`·`ETN_BID_STT_NM`·`BID_END_DT`·`LAST_CHG_DT` 중 하나라도 다름 |
+| `signal-changed` | `ETN_BID_STT_NM`·`BID_END_DT`·`LAST_CHG_DT` 중 하나라도 다름. `BID_CNT`만 다른 공고는 마감 시각부터만 부른다(ADR 0136) |
 | `deadline-passed` | 기준 관측 시각과 이번 `--as-of` 사이에 `BID_END_DT`가 지남 |
 | `post-deadline-window` | `BID_END_DT` 뒤 2시간 안에서 기준 관측 이후 마감 기준 30분 칸이 바뀐 회차(개찰 뒤 명단이 들어오는 구간을 신호와 무관하게 30분 해상도로 따라간다, §2.6) |
 | `no-baseline` / `full-mode` | 봉인된 기준이 없거나 `daily-reconcile`·`backfill` 모드 — 목록 전부 |
@@ -253,12 +256,13 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 주말에 올라온 공고는 다음 아침에야 보였다.
 2026-09-05 cutover의 30분 주기로는 신규 공고가 최대 35분 늦게 보였다(회차 실행 3~5분, 신규 공고 하루
 60→133건, [2026-09-10 걸어본 기록](../notes/2026-09-10-web-walkthrough.md) §5). 상세는 신규·변경 공고만
-부르므로(§2.4) 회차를 늘려 더해지는 소스 호출은 회차당 준비 요청 하나와 목록 page 1~2장(성수기 약 8장), 그리고 그 사이 투찰 수가 바뀐 공고의 상세다.
-투찰 수도 재호출 신호라 저녁, 밤, 주말에 들어온 투찰은 회차마다 그 공고의 상세를 부른다. 하루 회차 수는 24→72(2026-09)→144(2026-12)다.
+부르므로(§2.4) 회차를 늘려 더해지는 소스 호출은 회차당 준비 요청 하나와 목록 page 1~2장(성수기 약 8장)뿐이다.
+마감 전에 투찰만 들어온 공고는 상세를 부르지 않는다. 투찰 수는 목록 원본과 스냅숏에 회차마다 남는다(ADR 0136). 하루 회차 수는 24→72(2026-09)→144(2026-12)다.
 
 - **밤과 저녁의 다른 예약과 다투지 않는다.** 백필은 소스 semaphore key가 다르고, 과거 기록·업체·학습·값 계산은 mart mutex가 다르다(ADR 0133 결정 3).
   재대조(07:00)는 스냅샷 단계에서만 정시 수집과 순서를 지킨다. 겹침을 시간대를 막아서 풀지 않는다.
 - **밤과 주말의 0건은 정상이다.** 감시는 회차가 시작했는지(`capture-freshness`, 결과 수집은 `results-freshness`, 45분)를 요일과 시각 없이 보고, 0건이 이어지는 것은 평일 9~16시에만 본다.
+  `poll-open`은 상세가 0건이어도 목록 원본이 앞 회차와 달라졌으면 0건으로 세지 않는다(ADR 0136).
 
 - **SLO: 신규 공고가 eaT에 뜬 뒤 15분 안에 우리 화면에 보인다.** 근거는 주기 10분(공고가 tick 직후에 떠도
   다음 tick까지 10분) + 회차 실행 최대 5분(discover→marts, 2026-09-10 실측 3~5분) = 15분이다. 발행·mart
@@ -312,8 +316,8 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
   project는 scheduled-pipeline과 같다. 매시 백업(:05~:36)·재대조·백필·학습·값 계산과 key나 mutex를 함께 쓰지 않는다. marts는 잇지 않는다 — 스냅샷 활성화가 마지막 build 승리라 오래된 poll-open build와 앞뒤가
   뒤집힌다. 목록 스냅샷은 poll-open이 다음 회차에 맞춘다.
 - 기준 release는 모드별이다(`refetch_baseline.baseline_run_modes`). poll-open·daily-reconcile은 그 둘의 봉인 release만, 결과 줄은
-  그 둘에 자기 release를 더해 고른다. 결과 줄 release가 정시 수집 기준이 되면 투찰 수만 바뀐 공고를 정시 수집이 놓친다.
-- 새 공고·투찰 수·마감·정정·마감 뒤 창은 poll-open 몫이다. 기준이 없으면 결과 줄은 아무것도 부르지 않는다.
+  그 둘에 자기 release를 더해 고른다. 결과 줄 release가 정시 수집 기준이 되면 새 공고와 마감 연장·정정을 정시 수집이 놓친다.
+- 새 공고·마감·정정·마감 뒤 창은 poll-open 몫이다. 기준이 없으면 결과 줄은 아무것도 부르지 않는다.
 - 효과는 예정 개찰 → 명단 첫 관측의 시간대별 가운데값과 30·45·60분 안 비율로 잰다. 2026-10-12(월)이 v0.1.69 기준선이다.
   결과 줄 project가 `eatbid-core-publication`을 기다린 시간과 결과 줄 시간대의 `SOURCE_THROTTLED`·보류 횟수도 함께 본다 — 보류가
   한 번이라도 걸리면 결과 줄을 멈춘다(ADR 0064 중단 조건).
@@ -501,7 +505,7 @@ exit category와 exit code:
 | `SOURCE_CONTRACT` | 76 | 재시도 금지 | 예 | schema/TOT_CNT/불변식 위반, 소진 후에도 남은 endpoint 5xx |
 | `DATA_QUARANTINED` | 65 | normalize chunk는 0으로 끝나고 `validate`가 이 category로 닫음 | 예 | 파싱 불가/미지원 코드 |
 | `CONFIGURATION` | 64 | 재시도 금지 | 아니오 | secret/endpoint/argument 오류 |
-| `INTERRUPTED` | 없음 | 운영자가 `fail-release`로 닫을 때만 | 예(받은 관측만) | OOM·중단·노드 유실로 결론 없이 끝난 실행 |
+| `INTERRUPTED` | 없음 | 운영자가 `fail-release`로 닫거나 다음 회차가 끊긴 정시 회차를 닫을 때(ADR 0135) | 예(받은 관측만) | OOM·중단·노드 유실로 결론 없이 끝난 실행. 다음 회차가 닫은 정시 회차에는 run이 열린 채 exit 69·64로 끝난 `capture`도 섞인다 |
 
 이 표의 category 이름은 프로세스 exit code와 `ingest.run.failure_category`·
 `ingest.source_release.failure_category`에 같은 문자열로 남으며, 권위는
@@ -510,15 +514,16 @@ exit category와 exit code:
 실패(`TRANSIENT_NETWORK`·`SOURCE_THROTTLED`·`SOURCE_CONTRACT`·`DATA_QUARANTINED`)는 보존된 raw만
 남기므로 `replay`로 복구하며, 이미 검증을 통과한 뒤의 `PROJECTION_CONTRACT`는 얼린 publication을
 유지해야 해서 부분 topology를 허용하지 않는다. `INTERRUPTED`는 `PROJECTION_CONTRACT`처럼 프로세스
-종료 어휘가 아니라 저장된 상태에만 쓰이며, 운영자가 결론 없이 끝난 release를 닫을 때 exit code가
+종료 어휘가 아니라 저장된 상태에만 쓰이며, 결론 없이 끝난 release를 닫을 때 exit code가
 말해 주지 않는 원인을 그대로 적기 위한 이름이다.
 
 `TRANSIENT_NETWORK`가 나왔다는 것은 상한까지 다시 보내고도 응답이 없었다는 뜻이므로 같은 실행을
 자동으로 또 돌리지 않는다. 운영자가 실패한 chunk만 `argo retry`로 다시 돌리는 절차는
-[collection-runbook.md](../operations/collection-runbook.md) §4다. 결론 없이 끝난 release는 자동으로
-`failed`가 되지 않고 `planned`로 남는데, 그것은 "아직 이어서 할 수 있음"의 정당한 상태다. 포기는
-운영자가 `fail-release`로 명시하며 그때 `running` run도 같은 category로 닫힌다(ADR 0025의
-`planned → failed` 전이, EAT-122). endpoint 응답은 status와 무관하게 raw로 보존하므로 재시도 후에도
+[collection-runbook.md](../operations/collection-runbook.md) §4다. 결론 없이 끝난 release는 곧바로
+`failed`가 되지 않고 `planned`로 남는데, 그것은 "아직 이어서 할 수 있음"의 정당한 상태다. 닫는 길은
+둘이다. 백필은 운영자가 `fail-release`로 포기를 명시한다(EAT-122). 정시 회차는 같은 모드의 더 늦은
+회차가 봉인되면 이어 갈 이유가 없어지므로, 그 회차의 `validate`가 30분 넘게 멎은 앞 회차를 닫는다
+(ADR 0135). 어느 쪽이든 `running` run도 같은 category로 닫힌다(ADR 0025의 `planned → failed` 전이). endpoint 응답은 status와 무관하게 raw로 보존하므로 재시도 후에도
 5xx가 남으면 그 관측을 남기고 `SOURCE_CONTRACT`로 닫는다. 몇 번째 시도에서 응답을 받았는지는 해석이
 아니라 관측이라 `ingest.request_unit.attempt_count`(기본값 1)에 남겨 성공한 실행에서도 소스
 불안정을 사후에 셀 수 있게 한다.

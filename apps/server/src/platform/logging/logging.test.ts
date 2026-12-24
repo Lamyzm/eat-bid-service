@@ -48,6 +48,18 @@ describe("운영 logging", () => {
     expect(JSON.stringify(logger.records)).not.toContain("secret");
   });
 
+  test("값 재료 읽기 실패는 재료·회복 여부·DB 오류 코드만 남기고 문장과 업체를 싣지 않는다", async () => {
+    const { RecordingJsonLogger } = await import("./logging.module");
+    const logger = new RecordingJsonLogger({ buildSha: "d".repeat(40), clock, write: () => undefined });
+    const driver = Object.assign(new Error("canceling statement for supplier 8004 amount 8915400"), { code: "57014" });
+    logger.valueReadFailure({ source: "selection", outcome: "failed", error: new Error("wrapped 8004", { cause: driver }) });
+    expect(logger.records.at(-1)).toMatchObject({
+      level: "warn", event: "value_read_failed", source: "selection", outcome: "failed", cause: { errorCode: "57014" },
+    });
+    expect(JSON.stringify(logger.records)).not.toContain("8004");
+    expect(JSON.stringify(logger.records)).not.toContain("8915400");
+  });
+
   test("민감 error fixture를 직렬화 log에 넣지 않는다", async () => {
     const { RedactingJsonLogger, writeSafeFailure } = await import("./logging.module");
     const lines: string[] = [];

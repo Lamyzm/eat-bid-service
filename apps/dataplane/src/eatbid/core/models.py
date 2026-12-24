@@ -84,6 +84,7 @@ class ProjectResult:
     bid_submissions_inserted: int = 0
     award_decisions_inserted: int = 0
     attempt_links_inserted: int = 0
+    reserve_price_draws_inserted: int = 0
 
 
 def canonical_projection_fingerprint(

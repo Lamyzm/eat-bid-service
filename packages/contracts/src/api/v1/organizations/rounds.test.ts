@@ -105,11 +105,13 @@ describe("자주 넣는 업체 opt-in(#1245)", () => {
 });
 
 describe("여러 공고 명단 계약(#1245)", () => {
-  test("공고 id는 1~12건이고 `auctions/{auctionId}`와 겹치지 않는 자원에 산다", () => {
+  test("공고 id는 1~48건이고 `auctions/{auctionId}`와 겹치지 않는 자원에 산다", () => {
     const rosters = auctionRostersV1Operations.listAuctionRosters;
     expect(rosters.buildPath({ path: undefined, query: { ids: ["8101", "8102"] } })).toBe("/api/v1/auction-rosters?ids=8101&ids=8102");
     expect(rosters.querySchema.parse({ ids: "8101" })).toEqual({ ids: ["8101"] });
-    expect(rosters.querySchema.safeParse({ ids: Array.from({ length: 13 }, (_, index) => String(index + 1)) }).success).toBe(false);
+    const ids = (length: number) => Array.from({ length }, (_, index) => String(index + 1));
+    expect(rosters.querySchema.safeParse({ ids: ids(48) }).success).toBe(true);
+    expect(rosters.querySchema.safeParse({ ids: ids(49) }).success).toBe(false);
     expect(rosters.querySchema.safeParse({}).success).toBe(false);
     expect(operationBudgets.listAuctionRosters?.tier).toBe("detail");
   });
