@@ -43,7 +43,7 @@ describe('넣을 공고 마감 묶음(present-work-groups)', () => {
   test('바로 위 줄과 같은 학교면 이어지는 줄로 표시한다', () => {
     const [first] = groupsAt(WORK_AS_OF);
     expect(first!.rows.map((row) => row.continued)).toEqual([false, true, false]);
-    expect(first!.rows[1]!.school).toBe('김해삼성초등학교');
+    expect(first!.rows[1]!.school).toBe('가온초등학교');
   });
 
   test('하한율은 뒤 0을 떼고 기초금액은 원 단위로 두며, 품목이 여럿이면 전체 글을 따로 든다', () => {
