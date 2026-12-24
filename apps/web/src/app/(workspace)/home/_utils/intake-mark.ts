@@ -45,6 +45,9 @@ export function isUnread(
   return count === 0 && (lane === 'all' ? late.length > 0 : late.includes(lane));
 }
 
+/** 결과를 하나도 읽지 못한 칸의 글이다. 결과가 없다거나 안 나왔다고 하지 않는다. 전국 현황판의 빈 결과 목록과 같은 문장이다. */
+export const UNREAD_RESULTS_TEXT = '들어온 결과가 아직 없어요';
+
 /**
  * 머리 줄의 늦음 표지다. 한 갈래만 늦으면 어느 쪽인지 함께 말한다. 두 갈래가 다 늦으면 둘 다 반영한 더 이른 시각을 쓴다 — 자리가 좁아 시각을 하나만 쓰고, 갈래마다의
  * 시각은 전국 현황판이 말한다. 반영한 시각을 모르면 `reach`가 null이라 표지만 남는다.
