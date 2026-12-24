@@ -36,11 +36,25 @@ export interface ValueCheckScoreRecord {
   readonly rows: readonly ValueCheckScoreRowRecord[];
 }
 
+/**
+ * 업체 하나의 성적 줄이 읽기 계약(소수 자릿수·시각 꼴)을 어겼다. 성적이 없는 것(null)과 다르다 — 없음으로 답하면 선정이 전국 1등으로 정해져 다른
+ * 방식의 금액이 그 업체 값으로 나간다(#1308). 로그에는 이 이름만 남고 업체는 남지 않는다.
+ */
+export class ValueCheckScoreRowsInvalid extends Error {
+  constructor(cause: unknown) {
+    super("Value check score rows of a firm violate the read contract", { cause });
+    this.name = "ValueCheckScoreRowsInvalid";
+  }
+}
+
 export interface ValueCheckScoreReader {
   /** 활성 성적 build에 그 대상 줄이 없으면 null이다. */
   readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null>;
-  /** 업체 번호로 읽는다. 값 받는 업체의 이번 달 선정(ADR 0124)이 쓴다. 끝 12달만 낸다(#1041). 줄이 없으면 null이다. */
+  /** 업체 번호로 읽는다. 값 받는 업체의 이번 달 선정(ADR 0124)이 쓴다. 끝 12달만 낸다(#1041). 줄이 없으면 null이고, 줄이 계약을 어기면 던진다. */
   readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null>;
-  /** 업체 묶음을 한 번에 읽는다. 물은 업체는 모두 열쇠로 있고, 성적이 없으면 null이다. */
-  readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | null>>;
+  /**
+   * 업체 묶음을 한 번에 읽는다. 물은 업체는 모두 열쇠로 있고, 성적이 없으면 null이다. 줄이 계약을 어긴 업체는 던지지 않고 그 업체의 답만
+   * `ValueCheckScoreRowsInvalid`다 — 한 업체 때문에 같은 계정의 다른 업체 값까지 비지 않게 한다(#1323). 읽기 자체가 실패하면 던진다.
+   */
+  readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | ValueCheckScoreRowsInvalid | null>>;
 }
