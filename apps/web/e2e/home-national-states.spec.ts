@@ -181,9 +181,10 @@ test.describe('수집 늦음', () => {
     let change = through(USUAL_THROUGH, USUAL_THROUGH);
     await rewriteMarks(page, (marks) => change(marks));
     await openHome(page, { account: '3-off-stalled' });
-    await expect(board(page).locator('[data-slot="national-counts"] dd').first()).toHaveText(
-      '0건0'
-    );
+    await expect(board(page).locator('[data-slot="national-counts"] .sr-only')).toHaveText([
+      '0건',
+      '0건'
+    ]);
     await expect(unreadNote(page)).toHaveCount(0);
     const places = () =>
       Promise.all(
