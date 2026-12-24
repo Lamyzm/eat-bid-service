@@ -6,7 +6,7 @@ import { sql, type SQL } from "drizzle-orm";
 
 import { latestRevisionOrder } from "../latest-revision-order";
 import type { TransactionHandle } from "../unit-of-work";
-import type { CollectedRounds, RoundSummarySource } from "./round-summary-basis";
+import type { CollectedRounds, RegionTranslation, RoundSummarySource } from "./round-summary-basis";
 import { roundSummarySourceOf } from "./round-summary-source";
 
 /** 개찰이 공고보다 이만큼 넘게 뒤인 회차는 원천의 입력 오류로 보고 화면에서 뺀다. 빌더의 `plausibility.py`와 같은 값이다. */
@@ -103,7 +103,7 @@ function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
            case when latest.planned_amount > 0 then (floor(latest.floor_rate / 100 * latest.planned_amount * 100) / 100)::numeric(18, 2) end,
            ${baseRelative(sql`latest.floor_rate`)}, ${baseRelative(sql`award.awarded_rate`, sql`abs(award.awarded_rate) < ${PLAUSIBLE_BID_RATE_LIMIT} and ${comparable}`)},
            nullif(latest.roster_submission_count, 0),
-           ${regionOf("location_sido", source.translateRegionTo)}, ${regionOf("location_sigungu", source.translateRegionTo)},
+           ${regionOf("location_sido", source.regionTranslation)}, ${regionOf("location_sigungu", source.regionTranslation)},
            award.supplier_party_id,
            case when latest.opened_at > latest.announced_at + make_interval(days => ${IMPLAUSIBLE_OPENING_GAP_DAYS})
                 then 'opening-gap-over-45-days'::varchar end,
@@ -129,22 +129,12 @@ function codeValueOf(role: "award_method" | "location_sido" | "location_sigungu"
                where observed.auction_revision_id = latest.auction_revision_id and observed.role = ${role} limit 1)`;
 }
 
-/**
- * build가 선언한 체계의 지역 코드다. 같은 체계면 그대로, 다른 체계면 `exact` 대응이 하나일 때만 번역하고 아니면 null이다(ADR 0035 결정 6).
- * 빌더의 `region_axis.py`와 같은 규칙이다.
- */
-function regionOf(role: "location_sido" | "location_sigungu", scheme: string | null): SQL {
-  if (scheme === null) return codeValueOf(role);
+/** build가 선언한 체계의 지역 코드다. 같은 체계면 그대로, 다른 체계면 대응이 있을 때만 옮기고 아니면 null이다. */
+function regionOf(role: "location_sido" | "location_sigungu", translation: RegionTranslation | null): SQL {
+  if (translation === null) return codeValueOf(role);
   return sql`(
-    select case when own_scheme.namespace = ${scheme} then value.code_value_id else (
-             select min(mapping.to_code_value_id)
-               from core.code_mapping mapping
-               join core.code_value target on target.code_value_id = mapping.to_code_value_id
-               join core.code_scheme target_scheme on target_scheme.code_scheme_id = target.code_scheme_id
-              where mapping.from_code_value_id = value.code_value_id and mapping.relation = 'exact' and target_scheme.namespace = ${scheme}
-             having count(distinct mapping.to_code_value_id) = 1
-           ) end
+    select case when value.code_scheme_id = ${translation.codeSchemeId}::bigint then value.code_value_id
+                else (${translation.toCodeValueIds}::bigint[])[array_position(${translation.fromCodeValueIds}::bigint[], value.code_value_id)] end
       from core.code_value value
-      join core.code_scheme own_scheme on own_scheme.code_scheme_id = value.code_scheme_id
      where value.code_value_id = ${codeValueOf(role)})`;
 }

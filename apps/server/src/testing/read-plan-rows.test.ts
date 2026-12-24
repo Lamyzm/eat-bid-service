@@ -48,6 +48,22 @@ describe("계획 하나가 읽는 행의 planner 셈(ADR 0125)", () => {
     expect(estimatedRowsRead(correlated, sizes)).toBe(100 + 50 * 1_000);
   });
 
+  test("상수 배열에 든 값만 지나는 관문 아래는 배열 길이만큼만 되풀이해 센다", () => {
+    const gated = (filter: string): Node =>
+      node("Nested Loop", 1_000, {
+        Plans: [
+          scan("Index Scan", "small", 1_000, "Outer"),
+          node("Result", 1, {
+            "Parent Relationship": "Inner",
+            "One-Time Filter": filter,
+            Plans: [scan("Index Scan", "big", 12, "Outer"), { ...scan("Index Scan", "big", 7, "SubPlan"), "Subplan Name": "SubPlan 1" }],
+          } as Partial<Node>),
+        ],
+      });
+    expect(estimatedRowsRead(gated("(mine.auction_attempt_id = ANY ('{11,12,13}'::bigint[]))"), sizes)).toBe(1_000 + 3 * (12 + 7));
+    expect(estimatedRowsRead(gated("(mine.auction_attempt_id <> ALL ('{11,12,13}'::bigint[]))"), sizes)).toBe(1_000 + 1_000 * (12 + 7));
+  });
+
   test("Merge Join은 짧은 쪽이 끝나면 멈추므로 긴 쪽 전체를 세지 않는다", () => {
     const plan = node("Merge Join", 7, {
       Plans: [scan("Index Scan", "small", 7, "Outer"), scan("Index Scan", "big", 36_000, "Inner")],

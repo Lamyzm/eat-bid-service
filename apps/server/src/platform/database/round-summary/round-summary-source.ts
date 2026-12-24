@@ -35,7 +35,13 @@ interface RoundSummaryDatabase {
   execute(query: SQL): PromiseLike<unknown>;
 }
 
-type ActiveBuildRow = Readonly<{ build_id: string; translate_region_to: string | null; read_at: string }>;
+type ActiveBuildRow = Readonly<{
+  build_id: string;
+  read_at: string;
+  region_scheme_id: string | null;
+  region_from: string | null;
+  region_to: string | null;
+}>;
 
 type CollectedRow = Readonly<{
   publications_after_build: number | string;
@@ -74,15 +80,32 @@ export function resultsThrough(): SQL {
   )`;
 }
 
+/**
+ * 지역 대응을 여기서 한 번 읽어 상수로 넘긴다. 회차를 읽는 문장 안에서 찾으면 공고마다, 지역 칸마다 대응표 전체를 다시 훑는다. 대응은 수백 쌍이다.
+ * 규칙은 빌더의 `region_axis.py`와 같다.
+ */
 function activeBuildQuery(): SQL {
   return sql`
     select build.build_id::text as build_id,
-           case when exists (
-             select 1 from core.code_release release join core.code_scheme scheme on scheme.code_scheme_id = release.code_scheme_id
-              where scheme.namespace = build.region_scheme
-           ) then build.region_scheme end as translate_region_to,
-           to_char(coalesce(build.fill_started_at, build.started_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as read_at
+           to_char(coalesce(build.fill_started_at, build.started_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as read_at,
+           scheme.code_scheme_id::text as region_scheme_id, translation.region_from, translation.region_to
       from mart.build build
+      left join lateral (
+        select declared.code_scheme_id from core.code_scheme declared
+         where declared.namespace = build.region_scheme
+           and exists (select 1 from core.code_release release where release.code_scheme_id = declared.code_scheme_id)
+      ) scheme on true
+      left join lateral (
+        select array_agg(pair.from_id order by pair.from_id)::text as region_from, array_agg(pair.to_id order by pair.from_id)::text as region_to
+          from (
+            select mapping.from_code_value_id as from_id, min(mapping.to_code_value_id) as to_id
+              from core.code_mapping mapping
+              join core.code_value target on target.code_value_id = mapping.to_code_value_id
+             where mapping.relation = 'exact' and target.code_scheme_id = scheme.code_scheme_id
+             group by mapping.from_code_value_id
+            having count(distinct mapping.to_code_value_id) = 1
+          ) pair
+      ) translation on true
      where build.mart_name = ${ROUND_SUMMARY_MART} and build.status = 'active'`;
 }
 
@@ -146,7 +169,9 @@ export async function readRoundSummarySource(database: RoundSummaryDatabase): Pr
   if (after === undefined) throw new Error("build 뒤 수집을 읽는 조회가 행을 돌려주지 않았다");
   return {
     buildId: BigInt(build.build_id),
-    translateRegionTo: build.translate_region_to,
+    regionTranslation: build.region_scheme_id === null
+      ? null
+      : { codeSchemeId: BigInt(build.region_scheme_id), fromCodeValueIds: build.region_from ?? "{}", toCodeValueIds: build.region_to ?? "{}" },
     publicationsAfterBuild: Number(after.publications_after_build),
     resultsThrough: after.results_through === null ? null : Temporal.Instant.from(after.results_through),
     // 발행은 끝났는데 실은 공고가 없는 회차뿐이면 함께 읽을 것이 없다.

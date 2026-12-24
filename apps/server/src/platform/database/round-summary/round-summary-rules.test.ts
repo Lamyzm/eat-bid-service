@@ -28,7 +28,7 @@ describe("회차 요약을 core에서 읽는 규칙", () => {
 
   test("개찰 간격, 두 금액을 견줄 수 있는 배수, 낙찰률 상한이 빌더와 같다", () => {
     const relation = roundSummaryRelation({
-      buildId: 1n, translateRegionTo: null, publicationsAfterBuild: 1, resultsThrough: null, collected: { auctionAttemptIds: "{1}", resultPublishedAt: "{NULL}" },
+      buildId: 1n, regionTranslation: null, publicationsAfterBuild: 1, resultsThrough: null, collected: { auctionAttemptIds: "{1}", resultPublishedAt: "{NULL}" },
     });
     const server = new PgDialect().sqlToQuery(relation.rows).sql;
     expect(server).toContain(`make_interval(days => ${first(plausibility, /^IMPLAUSIBLE_OPENING_GAP_DAYS = (\d+)$/m)})`);
