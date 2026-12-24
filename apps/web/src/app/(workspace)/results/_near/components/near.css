@@ -1,0 +1,68 @@
+/* `아깝게 낙찰받지 못한 공고` 접은 칸의 점 그림이다(#1180). 그림은 자리에 맞춰 늘어나지만 선과 점의 굵기는 늘어나지 않는다(`non-scaling-stroke`). 굵기는
+   공고 하나가 차지하는 폭(`--slot`)을 따르고, 공고가 많아도 점이 사라지지 않게 아래를 막는다. */
+@layer components {
+  [data-slot='near-plot'] {
+    --slot: calc(100cqw / var(--count));
+    --dot: clamp(5px, var(--slot) * 1.1, 9px);
+    position: absolute;
+    inset: 0.375rem 0 1.375rem;
+  }
+  [data-slot='near-plot'] > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  [data-slot='near-plot'] path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+  [data-mark='band'] {
+    stroke: var(--eb-tile-amber-mark);
+    stroke-width: clamp(1.2px, var(--slot) * 0.62, 12px);
+  }
+  [data-mark='winning'] {
+    stroke: var(--eb-tile-won);
+    stroke-width: 2.5px;
+  }
+  :is([data-mark='above-floor'], [data-mark='below-floor'], [data-mark='near'], [data-mark='won'])
+    > path {
+    stroke-linecap: round;
+    stroke-width: var(--dot);
+  }
+  [data-mark='above-floor'] {
+    stroke: var(--tile-mark);
+    opacity: 0.35;
+  }
+  [data-mark='below-floor'] {
+    stroke: var(--eb-tile-blue-past);
+  }
+  /* 속이 빈 점은 바깥 점 위에 칸 색 점을 하나 더 얹어 만든다. */
+  [data-mark='below-floor'] > path + path {
+    stroke: var(--tile-ground);
+    stroke-width: calc(var(--dot) - 2.4px);
+  }
+  [data-mark='near'] {
+    stroke: var(--tile-mark);
+  }
+  [data-mark='near'] > path {
+    stroke-width: calc(var(--dot) + 2.8px);
+  }
+  [data-mark='won'] > path {
+    stroke: var(--tile-ground);
+    stroke-width: calc(var(--dot) + 5px);
+  }
+  [data-mark='won'] > path + path {
+    stroke: var(--eb-tile-won);
+    stroke-width: calc(var(--dot) + 1.4px);
+  }
+  [data-slot='near-closest'] {
+    position: absolute;
+    width: calc(var(--dot) + 0.5rem);
+    height: calc(var(--dot) + 0.5rem);
+    translate: -50% -50%;
+    border: 2.5px solid var(--tile-ink);
+    border-radius: 9999px;
+  }
+}

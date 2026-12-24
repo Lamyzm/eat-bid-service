@@ -33,6 +33,7 @@ import {
   type OrganizationAuctionLedgerInput
 } from './get-organization-auction-ledger';
 import { homeServerReadsWith } from './home-reads';
+import { resultBoardServerReadsWith } from './result-board-reads';
 import { listMyBusinessesWith } from './my-businesses';
 import {
   accountBoardReadsWith,
@@ -48,13 +49,7 @@ import {
 } from './filter-combinations';
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
-import {
-  getMyLedgerWith,
-  listMyAreaAwardsWith,
-  type MyAreaAwardsRead,
-  type MyLedgerConditions,
-  type MyLedgerRead
-} from './my-results';
+import { listMyAreaAwardsWith, type MyAreaAwardsRead } from './my-results';
 import {
   getWorkBoardWith,
   getWorkFacetsWith,
@@ -251,11 +246,6 @@ export async function getWorkFacetsFromServer(
 export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead };
 export { workBoardQueryKeys } from './work-board-queries';
 
-/** 결과 화면 `내 공고` 첫 쪽이다. 계정 사업장 전부의 한 달 장부라 무거운 읽기 길을 쓴다. */
-export async function getMyLedgerFromServer(conditions: MyLedgerConditions): Promise<MyLedgerRead> {
-  return await getMyLedgerWith(privateServerHeavyRequest, { conditions });
-}
-
 /** 결과 화면 `내 지역 다른 공고` 첫 쪽이다. */
 export async function listMyAreaAwardsFromServer(
   businessIds: readonly string[]
@@ -263,9 +253,17 @@ export async function listMyAreaAwardsFromServer(
   return await listMyAreaAwardsWith(privateServerHeavyRequest, { businessIds });
 }
 
-export type { MyAreaAwardsRead, MyLedgerConditions, MyLedgerRead };
+export type { MyAreaAwardsRead };
 export { myResultsQueryKeys } from './my-results-queries';
 /** 사업장 열 곳의 한 달 줄과 열두 달 셈이라 무거운 읽기 길을 쓴다. */
 export const { getMyHomeFromServer, getMyWinnerRankingFromServer } =
   homeServerReadsWith(privateServerHeavyRequest);
 export { myHomeQueryKeys } from './home-queries';
+/** 결과 펼침판의 접은 칸 여섯이다. 사업장 열 곳의 한 해 줄까지 세므로 무거운 읽기 길을 쓴다. */
+export const {
+  getResultPeriodsFromServer,
+  getResultMethodsFromServer,
+  getResultWinnersFromServer,
+  listResultAuctionsFromServer
+} = resultBoardServerReadsWith(privateServerHeavyRequest);
+export { resultBoardQueryKeys } from './result-board-queries';

@@ -1,0 +1,60 @@
+/* `그달 낙찰` 칸의 결과 막대 색과, 칸 크기에 맞춰 사업장 목록·범례가 빠지는 차례다(#1180). */
+@layer components {
+  [data-slot='result-stack'] {
+    height: clamp(2.5rem, 7.4vh, 4rem);
+  }
+  /* 칸이 한 줄로 서는 좁은 창은 칸이 낮다. 막대를 낮춰 위의 설명과 떼어 둔다. */
+  @media (width < 64rem) {
+    [data-slot='result-stack'] {
+      height: 2rem;
+    }
+  }
+  /* 파란 칸 위의 하한미달이다. 칸보다 어두운 남색이라 흰색(하한 위)·호박(낙찰)과 밝기로 갈린다. */
+  [data-result='won'] {
+    background-color: var(--eb-tile-won);
+    color: var(--eb-tile-on-won);
+  }
+  [data-result='above-floor'] {
+    background-color: var(--eb-tile-blue-mark);
+    color: var(--eb-tile-blue-on-past);
+  }
+  [data-result='below-floor'] {
+    background-color: var(--eb-tile-blue-on-past);
+    color: var(--eb-tile-blue-ink);
+  }
+  /* 이긴 것도 진 것도 아닌 공고다. 셋을 한 바탕으로 두고 범례의 이름으로 가른다. */
+  :is([data-result='roster-pending'], [data-result='failed'], [data-result='unknown']) {
+    background-color: var(--tile-sub);
+    color: var(--tile-ground);
+  }
+  /* 펼친 칸의 사업장 표는 열이 아홉까지 선다. 자료 판을 넓혀 사업장 이름이 한 줄에 서게 한다. 뼈대도 같은 비율을 쓴다. */
+  @media (width >= 1024px) {
+    [data-tile='wins'] [data-slot='tile-full'] {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    }
+  }
+  [data-slot='business-list'] {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    container: business-list / size;
+  }
+  /* 한 곳만 서면 그 한 곳의 성적처럼 읽힌다. 두 곳(머리가 있으면 머리까지 세 줄)이 못 서면 목록을 그리지 않는다. */
+  @container business-list (height < 3.25rem) {
+    [data-slot='tile-list'] {
+      display: none;
+    }
+  }
+  @container business-list (height < 5rem) {
+    [data-slot='tile-list']:has(> [data-slot='business-list-head']) {
+      display: none;
+    }
+  }
+  /* 좁은 칸에서는 `N건 중`을 빼고 이름과 낙찰만 남긴다. */
+  @container tile (width < 15rem) {
+    [data-slot='business-entered'] {
+      display: none;
+    }
+  }
+}

@@ -214,10 +214,11 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
         cursor: null,
         ids: null,
         withCounts: true,
-      }))));
+      })), { withTitle: true }));
       const { replay: _totalReplay, entered: totalEntered, ...totalCounts } = response.total.figures;
       expect(listed.counts).toEqual({ total: totalEntered, ...totalCounts });
       expect(listed.rows).toHaveLength(totalEntered);
+      expect(listed.rows.every((row) => row.title !== undefined)).toBe(true);
       expect(listed.rows.map((row) => row.openedAt)).toEqual([...listed.rows.map((row) => row.openedAt)].sort().reverse());
       const schoolLabel = listed.rows.find((row) => row.organization.label !== null)?.organization.label;
       if (schoolLabel !== null && schoolLabel !== undefined) {

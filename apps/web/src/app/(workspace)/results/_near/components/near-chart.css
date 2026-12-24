@@ -1,0 +1,67 @@
+/* 펼친 점 그림의 자리다(#1180). 이름표는 글이라 HTML이고 점은 canvas다. `--edge`는 canvas가 위아래에 비운 자리와 같아야 눈금과 이름표가 맞는다. */
+@layer components {
+  [data-slot='near-chart'] {
+    display: grid;
+    grid-template: minmax(0, 1fr) 1.25rem / 3rem minmax(0, 1fr);
+    flex: 1;
+    min-height: 15rem;
+    padding: 0 0.5rem;
+    color: var(--eb-ink-3);
+    font-size: var(--text-table);
+    font-variant-numeric: tabular-nums;
+  }
+  [data-slot='near-scale'],
+  [data-slot='near-field'],
+  [data-slot='near-axis'] {
+    position: relative;
+  }
+  [data-slot='near-scale'] > span {
+    position: absolute;
+    right: 0.5rem;
+    top: calc(var(--edge) + (100% - 2 * var(--edge)) * var(--at));
+    line-height: 1;
+    white-space: nowrap;
+    translate: 0 -50%;
+  }
+  [data-slot='near-field'] {
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  /* 자판은 공용 Slider가 받고, 고른 자리는 띠가 보인다. 손잡이와 막대는 숨기고, 누르는 자리는 그림의 칸과 맞게 그림이 받는다. */
+  [data-slot='near-field'] > [data-slot='slider'] {
+    position: absolute;
+    inset: auto 0 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  [data-slot='near-field']:has(:focus-visible) {
+    border-radius: var(--radius-chip);
+    outline: 2px solid var(--eb-brand);
+    outline-offset: 2px;
+  }
+  [data-slot='near-field'] > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* 공고가 많아도 띠가 보이게 폭의 아래를 막고, 공고 한 칸의 가운데에 세운다. */
+  [data-slot='near-band'] {
+    --width: max(10px, 100% / var(--count) + 4px);
+    position: absolute;
+    inset-block: 0;
+    left: calc((var(--picked) + 0.5) / var(--count) * 100% - var(--width) / 2);
+    width: var(--width);
+    border-radius: 5px;
+    background-color: var(--eb-brand-weak-2);
+  }
+  [data-slot='near-axis'] {
+    grid-column: 2;
+  }
+  [data-slot='near-axis'] > span {
+    position: absolute;
+    bottom: 0;
+    line-height: 1;
+    white-space: nowrap;
+  }
+}
