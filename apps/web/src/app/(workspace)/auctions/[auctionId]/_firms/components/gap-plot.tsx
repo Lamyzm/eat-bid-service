@@ -106,7 +106,7 @@ function GapTip({ pointed: { found, along, y } }: { readonly pointed: Pointed })
     >
       {found.day} {found.won ? '낙찰' : placeText(found.place)}{' '}
       {formatValuePercent(found.rate.text)}
-      <span className='block'>하한과 차이 {formatPercentPointDelta(found.gap.text)}</span>
+      <span className='block'>하한과의 차이 {formatPercentPointDelta(found.gap.text)}</span>
     </p>
   );
 }

@@ -12,7 +12,7 @@ import type { PastLine } from '../utils/past-lines';
 import { headOf } from '../utils/round-head';
 
 const TONE: Record<PastCell['tone'], string> = {
-  won: 'rounded-badge bg-plot-won px-px font-bold text-tile-on-won',
+  won: 'rounded-badge bg-plot-won font-semibold text-tile-on-won',
   low: 'text-ink-3',
   none: 'text-ink-3',
   plain: 'text-ink-1'
@@ -33,7 +33,7 @@ export const PastTable = memo(function PastTable({
   readonly offset: boolean;
 }) {
   return (
-    <table className='w-full table-fixed border-collapse text-center text-table tracking-tight tabular-nums'>
+    <table className='w-full table-fixed border-collapse text-center text-table tabular-nums'>
       <caption className='sr-only'>공고별 낙찰값, 하한, 넣은 값</caption>
       <thead>
         <tr className='h-(--past-head) align-bottom'>

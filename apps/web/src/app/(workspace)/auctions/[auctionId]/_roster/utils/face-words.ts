@@ -5,7 +5,7 @@
 import { withJosa } from '@/shared/lib/josa';
 import { formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
-import { differenceOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
+import { toUnits } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import { gapOf, gapSize, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 
@@ -16,11 +16,12 @@ export interface FaceWords {
   readonly lines: readonly string[];
 }
 
-/** 백 원 자리로 반올림한 금액 차이다. 백 원보다 가까우면 말하지 않는다. */
+/** 명단에 적힌 두 금액의 차이다. 같으면 말하지 않는다. */
 function amountGap(left: RosterRow, right: RosterRow): string | null {
   if (left.amount === null || right.amount === null) return null;
-  const hundreds = Math.abs(Math.round(Number(differenceOf(left.amount, right.amount)) / 100));
-  return hundreds === 0 ? null : `금액으로 약 ${formatWon(BigInt(hundreds * 100))} 차이`;
+  const won = toUnits(left.amount, 0) - toUnits(right.amount, 0);
+  if (won === BigInt(0)) return null;
+  return `금액으로 ${formatWon(won < BigInt(0) ? -won : won)} 차이`;
 }
 
 function present(lines: readonly (string | null)[]): readonly string[] {

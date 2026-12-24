@@ -33,7 +33,14 @@ export function MonthStage({
   const rows = MONTH_ROWS[chart];
   const current = months[active];
   return (
-    <div className='grid min-h-0 flex-1 grid-cols-[7.25rem_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)]'>
+    <div
+      className={cn(
+        'grid min-h-0 flex-1',
+        chart === 'box'
+          ? 'grid-cols-[10.25rem_minmax(0,1fr)]'
+          : 'grid-cols-[7.25rem_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)]'
+      )}
+    >
       <div className='flex min-w-0 flex-col'>
         <BoardPlot label='낙찰률 눈금' minHeight={PLOT_HEIGHT}>
           {({ width, height }) => (

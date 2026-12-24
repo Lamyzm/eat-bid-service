@@ -7,6 +7,8 @@
   한해** 대체한다. 표·호가창처럼 그림이 아닌 지면과 0031의 나머지 항은 그대로다.
 - Superseded-in-part-by: [0117](0117-small-observation-dot-charts-stay-inline-svg.md) — 결정 1을 점마다 초점이 가고 확대·이동이
   없는 관측 점그림(학교 산점도, 공고 상세 명단 점)에 한해 대체한다(2026-12-11). 시간 추이와 분포·비교 그림은 이 ADR 그대로다.
+- Superseded-in-part-by: [0138](0138-expand-board-plots-stay-inline-svg.md) — 결정 1을 펼침판 칸 안의 그림에 한해 대체한다(2026-12-24).
+  심화 분석 화면의 그림은 이 ADR 그대로다.
 - 관련 작업: EAT-285
 - 승인: 사용자(2026-09-28)
 

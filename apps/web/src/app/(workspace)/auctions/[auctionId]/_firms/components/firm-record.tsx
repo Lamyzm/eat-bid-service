@@ -71,7 +71,7 @@ export function FirmRecord({
         )}
       </div>
       <p className='text-table text-tile-sub'>
-        하한에서 얼마나 떨어진 값을 넣었나
+        하한과 얼마나 차이 나게 넣었나
         {recent ? <span className='inline-block pl-1'>(최근 {DRAWN_NOTICES}건)</span> : null}
       </p>
     </>

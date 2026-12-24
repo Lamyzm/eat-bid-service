@@ -78,7 +78,7 @@ function NationalTable({ rows }: { readonly rows: readonly NationalRow[] }) {
         <TableRow>
           <NoticeHeads />
           <TableHead scope='col'>{NATIONAL_NAME}</TableHead>
-          <TableHead scope='col'>낙찰과 차이</TableHead>
+          <TableHead scope='col'>낙찰과의 차이</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

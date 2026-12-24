@@ -104,7 +104,7 @@ export function placeRows(
       '등수',
       '넣은 값',
       '금액',
-      '낙찰과 차이',
+      '낙찰과의 차이',
       single === null ? 'eatbid 값' : `eatbid ${modelNameOf(single)}`
     ],
     rows: outcome.rows

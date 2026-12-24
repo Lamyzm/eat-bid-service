@@ -47,4 +47,11 @@ describe('접힌 명단 칸의 글', () => {
       text: '하한미달'
     });
   });
+
+  test('낙찰 업체와의 금액 차이는 명단의 두 금액을 원 단위까지 뺀 값이다', () => {
+    const won = rowOf('나래', '88.4', { place: 1, won: true, amount: '7602420' });
+    const mine = rowOf('우리', '88.6', { place: 2, amount: '7604135' });
+    expect(wordsOf(won, mine).lines[1]).toBe('금액으로 1,715원 차이');
+    expect(wordsOf(won, { ...mine, amount: '7602420' }).lines).toHaveLength(1);
+  });
 });

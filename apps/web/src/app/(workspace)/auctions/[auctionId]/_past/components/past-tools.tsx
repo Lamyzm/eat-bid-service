@@ -21,7 +21,7 @@ const MODES = [
 ] as const;
 const AXES = [
   { value: 'rate', text: '낙찰률' },
-  { value: 'offset', text: '하한과 차이' }
+  { value: 'offset', text: '하한과의 차이' }
 ] as const;
 
 export function PastTools({

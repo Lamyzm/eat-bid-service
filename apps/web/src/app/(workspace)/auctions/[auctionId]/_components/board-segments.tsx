@@ -12,9 +12,9 @@ const WHITE =
   'px-2.5 text-label data-checked:bg-panel data-checked:text-ink-1 data-checked:shadow-xs';
 const CHECKED = {
   tile: `text-tile-sub hover:text-tile-ink ${WHITE}`,
-  sheet: `flex-auto text-ink-2 hover:text-ink-1 ${WHITE}`,
+  sheet: `text-ink-2 hover:text-ink-1 ${WHITE}`,
   brand:
-    'flex-auto px-1.5 text-table tracking-tight text-tile-ink hover:text-tile-ink tabular-nums data-checked:bg-brand data-checked:text-on-brand'
+    'px-1.5 text-table tracking-tight text-tile-ink hover:text-tile-ink tabular-nums data-checked:bg-brand data-checked:text-on-brand'
 } as const;
 
 export function BoardSegments<Value extends string>({
@@ -47,7 +47,7 @@ export function BoardSegments<Value extends string>({
         <RadioGroupSegment
           key={option.value}
           value={option.value}
-          className={cn('h-9 flex-1 rounded-row font-semibold', CHECKED[tone])}
+          className={cn('h-9 flex-auto rounded-row font-semibold', CHECKED[tone])}
         >
           {option.text}
         </RadioGroupSegment>

@@ -51,9 +51,9 @@ export const MONTH_ROWS: Readonly<Record<'mean' | 'box', readonly MonthRow[]>> =
     COUNT
   ],
   box: [
-    spreadRow('upper', '중간 50% 위', null, ({ p75 }) => p75),
+    spreadRow('upper', '중간 50% 가장 높은 값', null, ({ p75 }) => p75),
     spreadRow('middle', '가운데 값', 'box', ({ p50 }) => p50),
-    spreadRow('lower', '중간 50% 아래', null, ({ p25 }) => p25),
+    spreadRow('lower', '중간 50% 가장 낮은 값', null, ({ p25 }) => p25),
     SCHOOL,
     COUNT
   ]

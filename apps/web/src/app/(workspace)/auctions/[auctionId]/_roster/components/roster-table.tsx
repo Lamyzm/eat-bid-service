@@ -78,7 +78,7 @@ export function RosterTable({
           <TableHead scope='col' className='hidden @lg/table:table-cell'>
             금액
           </TableHead>
-          <TableHead scope='col'>낙찰과 차이</TableHead>
+          <TableHead scope='col'>낙찰과의 차이</TableHead>
           <TableHead scope='col'>
             <span className='sr-only'>업체 보기</span>
           </TableHead>

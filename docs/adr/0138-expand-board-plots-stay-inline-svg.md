@@ -1,6 +1,6 @@
 # 0138 — 펼침판의 그림은 `shared/ui/plot`으로 직접 그린다
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Supersedes: [ADR 0058](0058-analysis-charts-use-echarts.md) 결정 1("분석 그림은 Apache ECharts로 그린다")과
   [ADR 0117](0117-small-observation-dot-charts-stay-inline-svg.md) 결정 1의 범위를 **펼침판 화면(PDR-0038)의 칸 안 그림에 한해** 대체한다.
@@ -8,6 +8,7 @@
   펼침판 그림에도 적용한다. 다만 Tab 정지와 표를 두는 방법은 아래 결정 3이 정한다.
 - 제품 결정: [PDR-0038](../product/decisions/0038-expand-board-screens.md)
 - 관련 작업: #1181, #1183
+- 승인: 총괄(2026-12-24)
 
 ## Context
 

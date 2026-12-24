@@ -72,7 +72,7 @@ export default function ProgressFull({
               ? undefined
               : extensionMissing
                 ? '내가 넣은 값은 크롬 확장을 연결하면 나와요'
-                : '명단이 나오면 등수가 붙어요'
+                : '명단이 나오면 등수도 나와요'
         }
       >
         <div className='flex min-h-full flex-col'>

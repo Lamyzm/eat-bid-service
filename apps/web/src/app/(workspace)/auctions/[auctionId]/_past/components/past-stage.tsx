@@ -59,7 +59,10 @@ export function PastStage({
       }
     >
       <div className='flex min-w-0 flex-col'>
-        <BoardPlot label={offset ? '하한과 차이 눈금' : '낙찰률 눈금'} minHeight={PAST_PLOT_HEIGHT}>
+        <BoardPlot
+          label={offset ? '하한과의 차이 눈금' : '낙찰률 눈금'}
+          minHeight={PAST_PLOT_HEIGHT}
+        >
           {({ width, height }) => (
             <>
               <PastAxis ticks={scaleOf(height).ticks} x={width - 8} ink='fill-ink-3' />

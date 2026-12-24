@@ -65,7 +65,7 @@ function Board({
   const below = rows.filter(({ low }) => low).length;
   return (
     <TileFull>
-      <TileSide description='위 줄을 끌면 돋보기가 따라가요'>
+      <TileSide description='위 막대를 끌면 돋보기가 따라가요'>
         <LensStage
           spots={spots}
           floor={floor}
