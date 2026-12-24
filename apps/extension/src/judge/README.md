@@ -9,6 +9,14 @@
 - `eat-amount.ts`: 입찰금액 칸 상태(칸 값·화면 글자·투찰률 표시·기초가격)를 읽는 규칙과 eaT와 같은 투찰률 셈.
 - `amount-fill.ts`: 금액 넣기 단추를 켤지(ADR 0077 조건 2·5)와 넣은 뒤 다시 읽은 칸이 우리 값인지(조건 4).
 - `server-facts.ts`: Server 응답을 계약 schema로 확인해 세션·등록 맞추기·공고 값 사실로 바꾸는 규칙.
-- `panel-view.ts`: 무엇을 어떤 순서로 묻고 패널에 어떤 상태를 보일지, %·원·마감 표기.
+- `panel-facts.ts`: 모은 사실의 모양과 무엇을 어떤 순서로 물을지.
+- `panel-body.ts`: 모은 사실에서 맨 위 판의 상태 하나를 고르는 규칙.
+- `panel-view.ts`: 그 상태와 공고 사실, 지난 낙찰을 패널 한 장의 재료로 모으는 규칙.
+- `notice-outcome.ts`: 이미 넣었거나 마감된 공고의 글과 숫자(내 값, 명단 나오기 전, 개찰 결과).
+- `result-track.ts`: 개찰 결과 그림의 점 자리와 그 위 한 줄.
+- `past-awards.ts`: 이 학교 지난 낙찰의 줄.
+- `value-models-view.ts`: 모델 칸과 이번 달 선정.
+- `no-value.ts`: 값이 없는 까닭을 상태 사전의 표지로 옮기는 규칙.
+- `value-gap.ts`·`value-format.ts`: 두 값의 차이와 %·원 표기.
 - `notice-facts.ts`: 값 아래 공고 확인표(학교·공고명, 기초금액·마감·공고번호·하한율)에 끼울 사실과 그 표기(#982).
 - `eat-page-messages.ts`: content script와 패널이 주고받는 메시지 이름(두 칸이 모두 judge만 부를 수 있어 여기 둔다).

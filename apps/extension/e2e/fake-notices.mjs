@@ -10,7 +10,7 @@ export const OPEN_CLOSES_AT = new Date(Math.floor(Date.now() / 60_000) * 60_000 
 const PAST_CLOSES_AT = "2026-12-09T01:00:00Z";
 
 const percent = (value) => ({ value, unit: "percentage-points" });
-const rated = (rate, amount) => ({ rate: percent(rate), amount: { amount: `${amount}.00`, currency: "KRW" } });
+const rated = (rate, amount) => ({ rate: percent(Number(rate).toFixed(4)), amount: { amount: `${amount}.00`, currency: "KRW" } });
 
 const PAST_90 = [
   ["2026-11-20", "라마식품", "88.912", "3520916"],

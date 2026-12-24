@@ -11,8 +11,8 @@ import { attemptResult, displayRate, fillReady, serverWonDigits, type FillResult
 import { eatBidRate } from './eat-amount';
 import type { EatPageReading } from './eat-page';
 import { mineBody, resultBody, waitingBody, type ClosedBody, type MineBody, type ResultBody } from './notice-outcome';
+import { noValueCode, noValueTitle, type NoValueReason } from './no-value';
 import type { CopyAttempt, PanelFacts, UpdateProgress } from './panel-facts';
-import { noValueTitle } from './result-track';
 import type { PassFact } from './server-facts';
 import { formatPercent, formatWon } from './value-format';
 import type { RatedAmount } from './value-gap';
@@ -142,7 +142,9 @@ function recordedBody(facts: PanelFacts): PanelBody | null {
       case 'opened': return resultBody(record.response, seen);
       case 'waiting': {
         const { eatbid, auction } = record.response;
-        return waitingBody(record.response, seen) ?? { kind: 'no-value', state: missingValue(eatbid, auction.organizationLabel, auction.floorRate) };
+        const body = waitingBody(record.response, seen);
+        if (body !== null) return body;
+        return { kind: 'no-value', state: missingValue(eatbid.state === 'none' ? eatbid.reason : 'not-computed', auction.organizationLabel, auction.floorRate) };
       }
       default: break;
     }
@@ -152,11 +154,10 @@ function recordedBody(facts: PanelFacts): PanelBody | null {
   return record.kind === 'unavailable' ? record : null;
 }
 
-/** 마감 뒤에도 값이 없는 까닭은 열린 공고와 같은 표지로 말한다. */
-function missingValue(eatbid: { readonly state: string; readonly reason?: string }, schoolName: string | null, floor: { readonly value: string } | null): NoValueState {
-  return eatbid.reason === 'not-computed'
-    ? { code: 'value.not-yet', schoolName }
-    : { code: 'value.not-offered', schoolName, floorRate: floorRateOf(floor) };
+/** 값이 없는 까닭은 열린 공고와 마감된 공고가 같은 표지로 말한다. */
+function missingValue(reason: NoValueReason, schoolName: string | null, floor: { readonly value: string } | null): NoValueState {
+  const code = noValueCode(reason);
+  return code === 'value.not-yet' ? { code, schoolName } : { code, schoolName, floorRate: floorRateOf(floor) };
 }
 
 /** eaT가 투찰을 받았다고 한 금액이다. 기초금액을 못 읽었으면 %를 만들 수 없어 null이다. */
@@ -184,11 +185,11 @@ function answeredBody(response: BusinessBidValueV1Response, bidNo: string, facts
   const mine = submitted(facts.reading);
   if (cell?.state === 'not-offered') {
     if (mine !== null) return mineBody('넣음', mine, mine.rate, { reason: noValueTitle('not-offered') });
-    return { kind: 'no-value', state: { code: 'value.not-offered', schoolName, floorRate: floorRateOf(response.auction.floorRate) } };
+    return { kind: 'no-value', state: missingValue('not-offered', schoolName, response.auction.floorRate) };
   }
   if (cell === null || !('position' in cell)) {
     if (mine !== null) return mineBody('넣음', mine, mine.rate, { reason: noValueTitle('not-computed') });
-    return { kind: 'no-value', state: { code: 'value.not-yet', schoolName } };
+    return { kind: 'no-value', state: missingValue('not-computed', schoolName, response.auction.floorRate) };
   }
   const amount = serverWonDigits(cell.position.amount.amount);
   const ours: OurValue | null = amount === null ? null : { bidNo: auctionBidNo, amount, rate: cell.position.baseRelativeRate.value };

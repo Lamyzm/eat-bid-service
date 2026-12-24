@@ -160,3 +160,16 @@ test('다시 시도로 값이 오면 초점은 판의 제목으로 가고 누르
   await panel.close();
   await eat.close();
 });
+
+test('다시 시도 뒤 값이 없는 공고의 기록이 늦게 와 판이 갈려도 초점은 새 제목에 남는다', async () => {
+  const { eat, panel } = await openPair({ bidNo: 'E261204-702498-0' });
+  const retry = panel.getByTestId('panel-retry');
+  await expect(retry).toBeVisible();
+  await panel.request.get(`${siteOrigin}/__heal?on=1`);
+  await retry.focus();
+  await panel.keyboard.press('Enter');
+  await expect(panel.locator('.hero')).toContainText('라마식품');
+  await expect(panel.locator('.hero h2')).toBeFocused();
+  await panel.close();
+  await eat.close();
+});

@@ -71,7 +71,7 @@ type Act = (panel: Page, eat: Page) => Promise<void>;
 
 async function fill(panel: Page): Promise<void> {
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-compare')).toHaveAttribute('data-result', 'same');
+  await expect(panel.getByTestId('panel-compare')).toHaveAttribute('data-result', 'filled');
 }
 
 /** 화면을 연 뒤 손이 더 가는 상태의 할 일이다. */

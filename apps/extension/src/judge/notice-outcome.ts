@@ -4,7 +4,8 @@
  */
 import type { MyPanelNoticeV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { noValueTitle, resultTrack, type ResultTrack } from './result-track';
+import { noValueTitle } from './no-value';
+import { resultTrack, type ResultTrack } from './result-track';
 import { formatWon } from './value-format';
 import { fixedRate, valueGap, type RatedAmount } from './value-gap';
 
@@ -56,7 +57,10 @@ function versusMine(mine: RatedAmount, ours: RatedAmount): string {
   return `내 값이 ${joined([gap.points, gap.won])} ${gap.side === 'above' ? '높아요' : '낮아요'}`;
 }
 
-/** eatbid 값과 넣은 값을 맞댄다. 두 값의 %는 같은 기초금액에서 나온 것이어야 한다. */
+/**
+ * eatbid 값과 넣은 값을 맞댄다. 두 값의 %는 같은 기초금액에서 나온 것이어야 한다. `percent`는 부르는 쪽이 정한다 — 마감 전에는 옆에 보이는 eaT 투찰률
+ * 표시와 같은 글자, 마감 뒤에는 결과 화면과 같은 소수 셋째 자리다.
+ */
 export function mineBody(
   tag: MineBody['tag'],
   mine: RatedAmount,

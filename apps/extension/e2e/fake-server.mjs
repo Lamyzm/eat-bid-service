@@ -131,8 +131,11 @@ let minimumVersion = null;
 let held = null;
 /** 공고 기록 주소가 아직 없는 옛 서버 흉내다. `/__old?on=1`로 켠다. */
 let oldServer = false;
-/** 값을 못 주는 서버를 흉내 낼 때 쓰는 공고번호다. 답에 요청 번호가 실린다. */
-const FAILING_BID_NO = "E261204-702499-0";
+/** 값을 못 주는 서버를 흉내 낼 때 쓰는 공고번호와, 고쳐진 뒤 대신 답할 공고다(값이 있는 공고, 값이 없는 공고). 못 줄 때의 답에 요청 번호가 실린다. */
+const FAILING_BID_NOS = new Map([["E261204-702499-0", "E261204-702470-0"], ["E261204-702498-0", "E261204-702473-0"]]);
+/** 이 공고의 기록은 값보다 늦게 온다. 값이 먼저 그려진 뒤 판이 갈리는 순서를 볼 때 쓴다. */
+const LATE_NOTICE_BID_NO = "E261204-702498-0";
+const LATE_NOTICE_MS = 600;
 /** `/__heal?on=1`이면 그 공고도 값을 준다. 다시 시도가 끝까지 이어지는지 볼 때만 켠다. */
 let healed = false;
 
@@ -243,7 +246,8 @@ const server = createServer(async (request, response) => {
   if (panelNotice !== null && !oldServer) {
     const query = panelNoticeOperation.querySchema.safeParse(Object.fromEntries(url.searchParams));
     if (!query.success) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
-    return json(response, 200, PANEL_NOTICES.get(query.data.bidNo) ?? { state: "auction-not-found" });
+    if (query.data.bidNo === LATE_NOTICE_BID_NO) await new Promise((resolve) => setTimeout(resolve, LATE_NOTICE_MS));
+    return json(response, 200, PANEL_NOTICES.get(FAILING_BID_NOS.get(query.data.bidNo) ?? query.data.bidNo) ?? { state: "auction-not-found" });
   }
   const bidValue = BID_VALUE_PATH.exec(url.pathname);
   if (bidValue !== null) {
@@ -254,10 +258,10 @@ const server = createServer(async (request, response) => {
     });
     if (!query.success) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
     if (held !== null) await held.until;
-    if (query.data.bidNo === FAILING_BID_NO && !healed) {
+    if (FAILING_BID_NOS.has(query.data.bidNo) && !healed) {
       return json(response, 503, { type: "https://eatbid.net/problems/dependency", title: "서버 오류", status: 503, code: "DEPENDENCY_UNAVAILABLE", requestId: "3f9a-21c7" });
     }
-    const key = `${bidValue[1]} ${query.data.bidNo === FAILING_BID_NO ? "E261204-702470-0" : query.data.bidNo}`;
+    const key = `${bidValue[1]} ${FAILING_BID_NOS.get(query.data.bidNo) ?? query.data.bidNo}`;
     const found = BID_VALUES.get(key) ?? NOT_FOUND;
     const answer = found.state === "valued" && query.data.include?.includes("value-models")
       ? businessBidValueV1ResponseSchema.parse({ ...found, valueModels: VALUE_MODELS.get(key) ?? null })

@@ -3,8 +3,8 @@
  * 낙찰인지)을 정하는 규칙을 소유한다. 그림의 폭은 백분율이라 패널 폭이 달라도 같은 자리에 선다.
  */
 import type { MyPanelNoticeV1Response, PanelNoticeReplayedEatbidWire } from '@eatbid/contracts/api/v1/me';
-import { CUSTOMER_STATES } from '@eatbid/state-words';
 
+import { noValueTitle } from './no-value';
 import { fixedRate, milliRate } from './value-gap';
 
 type Opened = Extract<MyPanelNoticeV1Response, { state: 'opened' }>;
@@ -29,11 +29,6 @@ export interface ResultTrack {
 }
 
 const VERDICT = { won: '낙찰', lost: '낙찰 아님', 'below-floor': '하한미달' } as const;
-
-/** 값이 없는 까닭의 제목이다. 넣을 공고 화면과 같은 사전 글을 쓴다. */
-export function noValueTitle(reason: Extract<PanelNoticeReplayedEatbidWire, { state: 'none' }>['reason']): string {
-  return CUSTOMER_STATES[reason === 'not-computed' ? 'value.not-yet' : 'value.not-offered'].title as string;
-}
 
 function titleOf(eatbid: PanelNoticeReplayedEatbidWire, outcome: Opened['outcome']): string {
   if (eatbid.state === 'none') return noValueTitle(eatbid.reason);
