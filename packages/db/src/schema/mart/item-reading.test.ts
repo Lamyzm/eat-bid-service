@@ -38,7 +38,7 @@ describe("읽어 낸 품목 표 스키마", () => {
   });
 
   test("스냅샷과 회차 요약이 회수되면 읽어 낸 품목도 함께 지워진다", () => {
-    const sql = migrationSql("20261224002428_item_reading");
+    const sql = migrationSql("20261224005648_item_reading");
 
     expect(foreignKeyColumnSets(openAuctionSnapshotItemReading))
       .toContainEqual({ columns: ["open_auction_snapshot_id"], foreignTable: "open_auction_snapshot" });

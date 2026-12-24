@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "641b898c-729d-45b2-8379-a3c9af580a7b",
+  "id": "cdbca167-59d2-4aab-b9ac-cc977a0e66dc",
   "prevIds": [
-    "17ac8b51-f51b-4ccb-9704-d5e271021a96"
+    "8f8798df-ff3a-43d3-a32f-2c63a6556760"
   ],
   "ddl": [
     {
@@ -257,6 +257,12 @@
     {
       "isRlsEnabled": false,
       "name": "bid_submission",
+      "entityType": "tables",
+      "schema": "core"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "reserve_price_draw",
       "entityType": "tables",
       "schema": "core"
     },
@@ -4714,6 +4720,110 @@
       "entityType": "columns",
       "schema": "core",
       "table": "bid_submission"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "auction_revision_id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "auction_attempt_id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "candidate_sequences",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "type": "numeric(7,6)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "candidate_ratios",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "type": "numeric(18,2)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "candidate_amounts",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "type": "char(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "currency",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "selection_code_value_ids",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "observation_id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "reserve_price_draw"
     },
     {
       "type": "bigint",
@@ -15705,6 +15815,42 @@
       "table": "bid_submission"
     },
     {
+      "nameExplicit": false,
+      "columns": [
+        "observation_id"
+      ],
+      "schemaTo": "ingest",
+      "tableTo": "raw_observation",
+      "columnsTo": [
+        "observation_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "reserve_price_draw_xRz5NNIpuAOP_fkey",
+      "entityType": "fks",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "auction_revision_id",
+        "auction_attempt_id"
+      ],
+      "schemaTo": "core",
+      "tableTo": "auction_revision",
+      "columnsTo": [
+        "auction_revision_id",
+        "auction_attempt_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "reserve_price_draw_auction_revision_fkey",
+      "entityType": "fks",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
       "nameExplicit": true,
       "columns": [
         "workspace_id"
@@ -18553,6 +18699,16 @@
     },
     {
       "columns": [
+        "auction_revision_id"
+      ],
+      "nameExplicit": false,
+      "name": "reserve_price_draw_pkey",
+      "schema": "core",
+      "table": "reserve_price_draw",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
         "account_pass_id"
       ],
       "nameExplicit": false,
@@ -19902,6 +20058,20 @@
       "entityType": "checks",
       "schema": "core",
       "table": "auction_attempt_link"
+    },
+    {
+      "value": "cardinality(\"candidate_sequences\") >= 1\n        and cardinality(\"candidate_ratios\") = cardinality(\"candidate_sequences\")\n        and cardinality(\"candidate_amounts\") = cardinality(\"candidate_sequences\")\n        and cardinality(\"selection_code_value_ids\") = cardinality(\"candidate_sequences\")",
+      "name": "reserve_price_draw_candidates_aligned",
+      "entityType": "checks",
+      "schema": "core",
+      "table": "reserve_price_draw"
+    },
+    {
+      "value": "array_position(\"candidate_sequences\", null) is null\n        and array_position(\"candidate_ratios\", null) is null\n        and array_position(\"candidate_amounts\", null) is null\n        and array_position(\"selection_code_value_ids\", null) is null",
+      "name": "reserve_price_draw_candidates_present",
+      "entityType": "checks",
+      "schema": "core",
+      "table": "reserve_price_draw"
     },
     {
       "value": "\"reason\" in ('payment', 'pilot', 'free', 'correction')",
