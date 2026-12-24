@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { BREAKPOINT_PX } from '../src/shared/lib/breakpoints';
+import { hydrated } from './support/hydrated';
 import { expectWindowFit, measureWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const HOME = '/preview/parts/expand-board';
@@ -41,11 +42,7 @@ async function settled(page: Page): Promise<void> {
 async function boardReady(page: Page): Promise<void> {
   const toggle = page.locator('[data-slot="tile-toggle"]').first();
   await expect(toggle).toBeVisible();
-  await expect
-    .poll(() =>
-      toggle.evaluate((node) => Object.keys(node).some((key) => key.startsWith('__reactProps')))
-    )
-    .toBe(true);
+  await hydrated(toggle);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await settled(page);
 }
