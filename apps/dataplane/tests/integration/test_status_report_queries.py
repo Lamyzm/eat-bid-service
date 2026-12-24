@@ -5,11 +5,16 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from psycopg.rows import dict_row
 
 from eatbid.monitoring.report_schedule import report_slot
-from eatbid.monitoring.status_collect import StatusSources, collect_status_report
+from eatbid.monitoring.status_collect import (
+    CRAWLER_RUNS_SQL,
+    StatusSources,
+    collect_status_report,
+)
 from eatbid.monitoring.status_facts import CrawlerFacts, PublicationFacts, Unavailable
 from eatbid.monitoring.status_report import format_status_report
 
@@ -61,3 +66,51 @@ def test_실제_스키마에서_상태_보고의_DB_구획이_확인_못_함_없
     assert isinstance(보고.database.size_bytes, int) and 보고.database.size_bytes > 0
     assert len(format_status_report(보고)) <= 4096
     assert 지금 - timedelta(days=1) < 자리.end <= 지금
+
+
+def test_나중에_닫힌_끊긴_회차의_시간은_회차_소요에_들지_않는다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """`INTERRUPTED`의 `ended_at`은 멎은 시각이 아니라 닫은 시각이다(ADR 0135). 다른 시험의 회차와 섞이지 않게 먼 날짜를 쓰고, 그 날짜가
+    수집 신선도 시험에 남지 않게 끝에 롤백한다."""
+    시작 = datetime(2031, 3, 1, tzinfo=UTC)
+    with (
+        migrated_db.connect() as connection,
+        connection.transaction(force_rollback=True),
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        for status, category, minutes in (
+            ("published", None, 12),
+            ("failed", "SOURCE_THROTTLED", 20),
+            ("failed", "INTERRUPTED", 300),
+        ):
+            cursor.execute(
+                """
+                insert into ingest.run
+                  (run_id, mode, status, build_sha, parser_version, started_at, ended_at,
+                   failure_category, expected_count, captured_count, published_count)
+                values (%s, 'poll-open', %s, %s, 'eat-v1', %s, %s, %s, 0, 0, 0)
+                """,
+                (
+                    uuid4(),
+                    status,
+                    "5" * 64,
+                    시작,
+                    시작 + timedelta(minutes=minutes),
+                    category,
+                ),
+            )
+        cursor.execute(
+            CRAWLER_RUNS_SQL,
+            {
+                "start": 시작,
+                "end": 시작 + timedelta(days=1),
+                "running_since": 시작,
+            },
+        )
+        줄 = cursor.fetchone()
+
+    assert 줄 is not None
+    assert (줄["succeeded"], 줄["failed"], 줄["unfinished"]) == (1, 2, 0)
+    assert 줄["average_duration"] == timedelta(minutes=16)
+    assert 줄["longest_duration"] == timedelta(minutes=20)

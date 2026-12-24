@@ -19,10 +19,11 @@ type RosterRow = Readonly<{
   // 관측 시각만 text로 건너온다. driver의 `Date`는 밀리초까지만 담아 원본의 마이크로초를 잃는다.
   observed_at: string | null; observed_at_count: number;
   expected_count: number | null; source_roster_size: number | null;
+  opened_at: Timestamp; latest_opened_at: Timestamp;
   submission_id: DbId | null; roster_ordinal: number; supplier_party_id: DbId;
   source_supplier_account_id: DbId; supplier_name: string | null;
   amount: string; effective_amount: string | null; currency: string; bid_rate: string;
-  rank: number | null; submitted_at: Timestamp;
+  rank: number | null; submitted_at: Timestamp; draw_numbers: readonly string[];
   status_id: DbId; status_code: string; status_scheme: string; status_label: string | null;
   withdrawal_id: DbId | null; withdrawal_code: string | null; withdrawal_scheme: string | null; withdrawal_label: string | null;
   awarded_roster_ordinal: number | null; awarded_amount: string | null; award_currency: string | null;
@@ -55,7 +56,7 @@ function submission(row: RosterRow): RosterSubmissionRecord {
     bidRate: rate(row.bid_rate), rank: row.rank, submittedAt: postgresInstant(row.submitted_at),
     sourceStatus: { codeValueId: bigintValue(row.status_id), code: row.status_code,
       scheme: row.status_scheme, label: observedLabel(row.status_label) },
-    withdrawal: withdrawal(row),
+    withdrawal: withdrawal(row), drawNumbers: row.draw_numbers,
   };
 }
 export class DrizzleAuctionRosterReader implements AuctionRosterReader {
@@ -90,6 +91,7 @@ export class DrizzleAuctionRosterReader implements AuctionRosterReader {
       if (observedAt === null) throw new TypeError("명단 관측 시각이 없습니다");
       return {
         auctionId: auctionId(bigintValue(first.auction_id)), revisionId: bigintValue(first.revision_id),
+        openedAt: postgresInstant(first.opened_at), latestOpenedAt: postgresInstant(first.latest_opened_at),
         rows: submissions.map(submission), sourceRosterSize: first.source_roster_size, observedAt,
         provenance: {
           sourceSystem: first.source_system, observationId: bigintValue(first.observation_id),

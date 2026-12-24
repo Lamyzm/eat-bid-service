@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { memo, useDeferredValue, useLayoutEffect, useRef } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
@@ -14,6 +14,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { EarlierGroups, FeedRead, FeedState } from '../hooks/use-feed';
+import { useGrowingGroups } from '../hooks/use-growing-groups';
 import { useHeldGroups } from '../hooks/use-held-groups';
 import { emptyNewsText } from '../utils/news';
 import { groupKey } from '../utils/present-feed';
@@ -23,7 +24,9 @@ import './feed.css';
 
 const SCROLL = '[data-slot=tile-sheet-scroll]';
 
-export function FeedList(state: FeedState) {
+export function FeedList(latest: FeedState) {
+  // 기다리던 답이 오면 목록은 지역 타일 다음 그리기에서 붙인다. 타일은 서자마자 제 자리를 재는데, 목록이 함께 붙으면 목록까지 재느라 화면이 멈춘다.
+  const state = useDeferredValue(latest);
   const area = useRef<HTMLDivElement>(null);
   useTopOnNewScope(area, state.read.kind === 'ready' ? scopeOf(state.read.value) : null);
   return (
@@ -33,7 +36,8 @@ export function FeedList(state: FeedState) {
   );
 }
 
-function FeedBody({ read, earlier }: FeedState) {
+/** 미룬 목록이 아직 앞의 것이면 다시 그리지 않는다. */
+const FeedBody = memo(function FeedBody({ read, earlier }: FeedState) {
   switch (read.kind) {
     case 'pending':
       return <FeedSkeleton />;
@@ -49,7 +53,7 @@ function FeedBody({ read, earlier }: FeedState) {
         />
       );
   }
-}
+});
 
 function scopeOf({ asked: { kind, sido, sigungus } }: FeedRead): string {
   return [kind, sido, ...sigungus].join('/');
@@ -81,13 +85,15 @@ function HeldFeed({
   const { drawn, isTurned, shown, waiting, added, showWaiting, topRef, listRef, hover } =
     useHeldGroups(latest);
   const { asked, groups, listedDay, today } = drawn;
+  const grownGroups = useGrowingGroups(shown);
+  const isAllGrown = grownGroups.length === shown.length;
   const arrived = waiting > 0 ? waiting : added;
   const isPast = listedDay !== today;
   return (
     <div
       ref={listRef}
       data-live-region
-      aria-busy={refreshing}
+      aria-busy={refreshing || !isAllGrown}
       className={cn('transition-opacity', refreshing && 'opacity-60')}
       {...hover}
     >
@@ -127,17 +133,13 @@ function HeldFeed({
           {emptyNewsText(asked.kind ?? 'all', isPast)}
         </p>
       ) : (
-        shown.map((group) => (
-          <FeedGroup
-            key={groupKey(group)}
-            group={group}
-            asked={asked}
-            days={{ listedDay, today }}
-          />
+        // `days`에 새 객체를 만들어 넘기면 이미 붙은 묶음까지 매번 다시 그린다.
+        grownGroups.map((group) => (
+          <FeedGroup key={groupKey(group)} group={group} asked={asked} days={drawn} />
         ))
       )}
-      {/* 보던 날의 목록을 그대로 두는 동안에는 새 목록의 뒤를 잇지 않는다. */}
-      {earlier === null || isTurned ? null : <FeedEnd {...earlier} />}
+      {/* 보던 날의 목록을 그대로 두는 동안에는 새 목록의 뒤를 잇지 않는다. 받은 묶음을 다 그리기 전에도 잇지 않는다. 짧게 그린 목록의 끝이 먼저 보여 다음 묶음까지 받아 버린다. */}
+      {earlier !== null && !isTurned && isAllGrown ? <FeedEnd {...earlier} /> : null}
     </div>
   );
 }

@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
 
+import pytest
+
 from eatbid.composition import Application
 from eatbid.ingest.postgres_first_seen import PsycopgFirstSeenRecorder
 from eatbid.ingest.postgres_release_repository import PsycopgSourceReleaseRepository
+from eatbid.ingest.release_repository import ReleaseObservationMembershipError
 from eatbid.mart.eligibility_round import fill_eligibility_round
 from eatbid.mart.models import DEFAULT_REGION_SCHEME
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
@@ -207,10 +211,15 @@ def test_poll_open은_봉인된_직전_release를_기준으로_바뀐_공고만_
     pipeline_services: PipelineServices,
 ) -> None:
     unchanged = LIST_FIXTURE.read_bytes()
-    changed = unchanged.replace(
+    bid_arrived = unchanged.replace(
         b'<Col id="BID_CNT">0</Col>', b'<Col id="BID_CNT">1</Col>', 1
     )
-    assert changed != unchanged
+    corrected = bid_arrived.replace(
+        b'<Col id="LAST_CHG_DT">20260902175956000</Col>',
+        b'<Col id="LAST_CHG_DT">20260907100000000</Col>',
+        1,
+    )
+    assert len({unchanged, bid_arrived, corrected}) == 3
 
     # 회차 1: 기준이 될 daily-reconcile. 목록 전부의 상세를 부르고 봉인까지 간다.
     first = _발견(
@@ -231,21 +240,35 @@ def test_poll_open은_봉인된_직전_release를_기준으로_바뀐_공고만_
     _상세까지_발행한다(pipeline_services, second, round_number=2, at=T0 + POLL)
     assert _release_상태(pipeline_services, second.source_release_id) == ("sealed", 0, 0)
 
-    # 회차 3: BID_CNT가 오른 poll-open. 기준은 가장 최근에 봉인된 회차 2다.
+    # 회차 3: 마감 전에 BID_CNT만 오른 poll-open. 상세를 부르지 않고 빈 회차로 닫힌다(ADR 0136).
     third = _발견(
         pipeline_services,
         round_number=3,
         mode="poll-open",
-        list_body=changed,
+        list_body=bid_arrived,
         as_of=T0 + 2 * POLL,
     )
     assert third.baseline_source_release_id == second.source_release_id
-    assert third.detail_external_bid_ids == ("5610615",)
-    assert third.refetch_reason_counts == {"signal-changed": 1, "unchanged": 0}
+    assert third.detail_external_bid_ids == ()
+    assert third.refetch_reason_counts == {"unchanged": 1}
+    _상세까지_발행한다(pipeline_services, third, round_number=3, at=T0 + 2 * POLL)
+    assert _release_상태(pipeline_services, third.source_release_id) == ("sealed", 0, 0)
+
+    # 네 번째 회차(번호 7, 4~6은 다른 시험이 쓴다): 공고가 정정된 poll-open. 기준은 가장 최근에 봉인된 회차 3이다.
+    fourth = _발견(
+        pipeline_services,
+        round_number=7,
+        mode="poll-open",
+        list_body=corrected,
+        as_of=T0 + 3 * POLL,
+    )
+    assert fourth.baseline_source_release_id == third.source_release_id
+    assert fourth.detail_external_bid_ids == ("5610615",)
+    assert fourth.refetch_reason_counts == {"signal-changed": 1, "unchanged": 0}
     with pipeline_services.connection.cursor() as cursor:
         cursor.execute(
             "select expected_count from ingest.run where run_id = %s",
-            (_정체성(3)["detail_run_id"],),
+            (_정체성(7)["detail_run_id"],),
         )
         detail_run = cursor.fetchone()
     pipeline_services.connection.commit()
@@ -256,7 +279,7 @@ def test_결과_줄은_상태가_바뀐_공고만_부르고_정시_수집의_기
     pipeline_services: PipelineServices,
 ) -> None:
     """ADR 0064. 결과 줄은 목록을 다 읽지만 상세는 상태 라벨이 바뀐 공고만 부른다. 그 release가 정시 수집의 기준이
-    되면 투찰 수만 바뀐 공고를 다음 정시 수집이 unchanged로 보고 놓친다. 결과 줄 자신은 자기 release를 기준으로 삼아
+    되면 새 공고와 마감 연장·정정을 다음 정시 수집이 unchanged로 보고 놓친다. 결과 줄 자신은 자기 release를 기준으로 삼아
     이미 받은 낙찰 공고를 다시 부르지 않는다."""
     listed = LIST_FIXTURE.read_bytes()
     awarded = listed.replace(
@@ -300,13 +323,54 @@ def test_결과_줄은_상태가_바뀐_공고만_부르고_정시_수집의_기
     assert poll.refetch_reason_counts == {"signal-changed": 1, "unchanged": 0}
 
 
+def _목록_원본들(services: PipelineServices, *source_release_ids: UUID) -> list[str]:
+    """release마다 남은 목록 원본의 내용 지문이다. release 하나에 목록 한 쪽인 시험에서만 쓴다."""
+    with services.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            select observation.content_sha256
+              from ingest.source_release_observation as member
+              join ingest.raw_observation as observation
+                on observation.observation_id = member.observation_id
+             where member.source_release_id = any(%s) and observation.endpoint = 'bid-list'
+             order by observation.observation_id
+            """,
+            (list(source_release_ids),),
+        )
+        rows = cursor.fetchall()
+    services.connection.commit()
+    return [str(row[0]) for row in rows]
+
+
+def _참여_수_추이(services: PipelineServices, *publication_ids: UUID) -> list[int]:
+    with services.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            select snapshot.bid_count
+              from mart.open_auction_snapshot as snapshot
+              join mart.build as build on build.build_id = snapshot.build_id
+              join core.auction_attempt as attempt
+                on attempt.auction_attempt_id = snapshot.auction_attempt_id
+             where build.publication_id = any(%s) and attempt.external_bid_id = '5610615'
+             order by snapshot.observed_at
+            """,
+            (list(publication_ids),),
+        )
+        rows = cursor.fetchall()
+    services.connection.commit()
+    return [int(row[0]) for row in rows]
+
+
 def test_poll_open_발행의_build_marts가_열린_공고_스냅샷_활성_build를_만든다(
     pipeline_services: PipelineServices, migrated_db: MigratedDatabase
 ) -> None:
     unchanged = LIST_FIXTURE.read_bytes()
     changed = unchanged.replace(
-        b'<Col id="BID_CNT">0</Col>', b'<Col id="BID_CNT">2</Col>', 1
+        b'<Col id="LAST_CHG_DT">20260902175956000</Col>',
+        b'<Col id="LAST_CHG_DT">20260907100000000</Col>',
+        1,
     )
+    assert changed != unchanged
     baseline_at = T0 + 10 * POLL
     polled_at = baseline_at + POLL
 
@@ -357,6 +421,46 @@ def test_poll_open_발행의_build_marts가_열린_공고_스냅샷_활성_build
     assert active_rows is not None and active_rows[0] == snapshot.row_count > 0
 
 
+def test_마감_전에_투찰만_들어온_회차는_상세_없이도_참여_수를_목록에서_회차마다_남긴다(
+    pipeline_services: PipelineServices, migrated_db: MigratedDatabase
+) -> None:
+    """참여 추이와 값 연구가 회차마다의 참여 수를 읽는다(ADR 0136). 상세를 부르지 않아도 목록 원본과 스냅숏에 남아야 한다.
+
+    DB를 세션이 함께 쓰므로 활성 스냅숏의 시각이 앞뒤 시험(T0+11회차, T0+20회차) 사이에 오게 이 자리에 둔다.
+    """
+    listed = LIST_FIXTURE.read_bytes()
+    baseline_at = T0 + 12 * POLL
+    baseline = _발견(
+        pipeline_services, round_number=21, mode="daily-reconcile", list_body=listed, as_of=baseline_at
+    )
+    _상세까지_발행한다(pipeline_services, baseline, round_number=21, at=baseline_at)
+    releases: list[UUID] = []
+    for step, bid_count in enumerate((4, 9), start=1):
+        at = baseline_at + step * POLL
+        polled = _발견(
+            pipeline_services,
+            round_number=21 + step,
+            mode="poll-open",
+            list_body=listed.replace(
+                b'<Col id="BID_CNT">0</Col>', f'<Col id="BID_CNT">{bid_count}</Col>'.encode(), 1
+            ),
+            as_of=at,
+        )
+        assert polled.detail_external_bid_ids == ()
+        _상세까지_발행한다(pipeline_services, polled, round_number=21 + step, at=at)
+        _애플리케이션(
+            pipeline_services,
+            fetched_at=at,
+            mart_repository=_mart_repository(pipeline_services, migrated_db),
+        ).build_marts(_build_marts_인자(21 + step, built_at=at))
+        releases.append(polled.source_release_id)
+
+    assert len(set(_목록_원본들(pipeline_services, *releases))) == 2
+    assert _참여_수_추이(
+        pipeline_services, _정체성(22)["publication_id"], _정체성(23)["publication_id"]
+    ) == [4, 9]
+
+
 def test_backfill_발행의_build_marts는_열린_공고_스냅샷_build를_만들지_않는다(
     pipeline_services: PipelineServices, migrated_db: MigratedDatabase
 ) -> None:
@@ -387,3 +491,37 @@ def test_backfill_발행의_build_marts는_열린_공고_스냅샷_build를_만�
         "eligibility_round",
     }
     assert _스냅샷_build_수(pipeline_services, identity["publication_id"]) == 0
+
+
+def test_상세를_받다_끊긴_회차는_다음_회차의_검증이_닫고_더_이어_받지_못한다(
+    pipeline_services: PipelineServices, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR 0135. 기준 release를 읽지 않는 재대조로, 다른 시험의 기준이 되지 않게 T0보다 이른 시각에 만든다."""
+    listed = LIST_FIXTURE.read_bytes()
+    끊긴_시각 = T0 - timedelta(days=30)
+    다음_시각 = 끊긴_시각 + timedelta(days=1)
+    끊긴_회차 = _발견(
+        pipeline_services, round_number=24, mode="daily-reconcile", list_body=listed, as_of=끊긴_시각
+    )
+    다음_회차 = _발견(
+        pipeline_services, round_number=25, mode="daily-reconcile", list_body=listed, as_of=다음_시각
+    )
+    capsys.readouterr()
+
+    _상세까지_발행한다(pipeline_services, 다음_회차, round_number=25, at=다음_시각)
+
+    assert _release_상태(pipeline_services, 다음_회차.source_release_id)[0] == "sealed"
+    assert _release_상태(pipeline_services, 끊긴_회차.source_release_id)[0] == "failed"
+    닫힘 = {
+        (event["event"], event.get("source_release_id"))
+        for event in map(json.loads, capsys.readouterr().err.splitlines())
+    }
+    assert ("superseded-release-closed", str(끊긴_회차.source_release_id)) in 닫힘
+    with pytest.raises(ReleaseObservationMembershipError):
+        _애플리케이션(pipeline_services, fetched_at=다음_시각).capture(
+            SimpleNamespace(
+                source_release_id=끊긴_회차.source_release_id,
+                run_id=_정체성(24)["detail_run_id"],
+                external_bid_id="5610615",
+            )
+        )

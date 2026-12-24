@@ -58,7 +58,8 @@ const collectionPublishedTickSchema = z.strictObject({
   excludedCount: nonNegativeCountSchema,
   // 발행된 run의 기대 건수 합(= 발행 + 제외). 전부 제외된 회차도 생산적으로 세는 까닭이 이 값이다.
   expectedCount: nonNegativeCountSchema,
-  // 평가기의 "생산적 회차"와 같은 정의다(발행된 run의 기대 건수가 0보다 크다).
+  // 상세를 낸 회차인가(발행된 run의 기대 건수가 0보다 크다). 평가기는 `minItems`가 0인 모드에서 목록이 달라진 0건 회차도 살아 있는
+  // 것으로 치므로(ADR 0136) 이 값이 false라고 이상은 아니다.
   productive: z.boolean(),
 }).meta({ id: "CollectionPublishedTick" });
 
@@ -130,9 +131,11 @@ export const collectionSourceSummarySchema = z.strictObject({
   lastTick: collectionTickSchema.nullable(),
   // 마지막으로 발행된 회차. 마지막 회차가 아직 끝나지 않았거나 실패했을 때 "이번 건수"는 이 회차다.
   lastPublishedTick: collectionPublishedTickSchema.nullable(),
-  // 평가기와 같은 정의: 발행됐고 기대 건수가 0보다 큰 run의 가장 늦은 시작 시각(기간 제한 없음). 한 번도 없으면 null.
+  // 발행됐고 기대 건수가 0보다 큰 run의 가장 늦은 시작 시각(기간 제한 없음). 한 번도 없으면 null. `minItems`가 0인 모드는 평가기가 목록
+  // 변화도 함께 보므로(ADR 0136) 이 시각이 `productiveStaleAfterMinutes`를 넘겨도 위반이 없을 수 있다.
   lastProductiveAt: instantTextSchema.nullable(),
-  // 그 뒤로 돈 빈 발행 run 수. 평가기가 `productive_stale_min_runs`와 견주는 값이다.
+  // 그 뒤로 돈 빈 발행 run 수. 평가기는 목록이 마지막으로 달라진 회차 뒤만 세므로(ADR 0136) `productive_stale_min_runs`와 견주는 값은 이보다
+  // 작을 수 있다.
   emptyPublishedRunsSinceProductive: nonNegativeCountSchema,
   // `lastPublishedTick` 앞의 발행 회차(최대 14) 건수의 중앙값. 표본이 없으면 null.
   previousPublishedMedian: canonicalDecimalTextSchema.nullable(),
