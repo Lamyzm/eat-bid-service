@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
 import {
-  AREA_ONLY_BUSINESS_NUMBER, buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, ELIGIBILITY_AREA, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_PARTY, PURCHASER, REGIONS, seedCollectedIdentities,
+  AREA_ONLY_BUSINESS_NUMBER, buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, ELIGIBILITY_AREA, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_ELIGIBILITY_AREA, OTHER_PARTY, PURCHASER, REGIONS, seedCollectedIdentities,
   type Collection, type RoundObservation,
 } from "../../fixtures/collected-rounds.fixture";
 import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
@@ -65,7 +65,7 @@ const awarded = (attempt: number, step: number, party = MY_PARTY, more: Partial<
 /**
  * 첫 build는 12:40(KST), 둘째 build는 20:40에 core를 읽었다. 그 뒤 결과가 21:30에, 새벽 대조가 다음 날 06:30에 들어왔고 다음 build는 07:40이다.
  * - 101 낮에 결과가 나와 둘째 build에 있다. 뒤에 다시 수집하지 않았다.
- * - 102 저녁에 낙찰. 103 저녁에 유찰(빈 명단). 111 저녁에 취소.
+ * - 102 저녁에 낙찰. 낮의 개정본은 참가제한지역이 달랐다. 103 저녁에 유찰(빈 명단). 111 저녁에 취소.
  * - 104 낮에 결과가 나왔고 새벽 대조가 낙찰 업체와 낙찰률을 고쳤다.
  * - 105 저녁에 처음 본 공고(내일 개찰). 106 저녁에 처음 봤는데 이미 명단이 있는 공고(사흘 전 개찰).
  * - 107 재처리가 명단을 실었다. 다음 build까지 보이지 않는다.
@@ -78,7 +78,8 @@ const COLLECTIONS: Readonly<Record<"noon" | "afternoon" | "margin" | "evening" |
   noon: {
     mode: "poll-open", endedAt: "2026-12-14T01:00:00Z", progressedAt: "2026-12-14T01:01:00Z",
     rounds: [
-      ...[101, 102, 103, 104, 107, 108, 111, 113, 114, 115, 116].map((attempt) => before(attempt)),
+      ...[101, 103, 104, 107, 108, 111, 113, 114, 115, 116].map((attempt) => before(attempt)),
+      before(102, { eligibilityArea: OTHER_ELIGIBILITY_AREA }),
       before(110, { openedAt: "2026-12-14T02:00:00Z", announcedAt: "2026-10-01T00:00:00Z" }),
       before(112, { sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
     ],
@@ -196,10 +197,10 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       await collect(owner, COLLECTIONS.evening);
       await collect(owner, COLLECTIONS.dawn);
       // 120은 원천이 이미 정부 코드로 준 공고다.
-      await collect(owner, { mode: "poll-open", endedAt: "2026-12-14T21:40:00Z", progressedAt: "2026-12-14T21:41:00Z", rounds: [before(120, { sido: 91, sigungu: 92 })] });
+      await collect(owner, { mode: "poll-open", endedAt: "2026-12-14T21:40:00Z", progressedAt: "2026-12-14T21:41:00Z", rounds: [before(120, { sido: 92, sigungu: 91 })] });
       const merged = await mergedRows(api);
       const regionOf = (attempt: string) => [merged.get(attempt)?.region_sido_code_value_id, merged.get(attempt)?.region_sigungu_code_value_id];
-      expect([regionOf("102"), regionOf("113"), regionOf("120")]).toEqual([["91", "92"], [null, null], ["91", "92"]]);
+      expect([regionOf("102"), regionOf("113"), regionOf("120")]).toEqual([["92", "91"], [null, null], ["92", "91"]]);
       await buildRoundSummary(owner, { readAt: "2026-12-14T22:40:00Z", activatedAt: "2026-12-14T22:54:00Z", regionScheme: GOVERNMENT_REGION_SCHEME });
       expect([...(await mergedRows(api)).values()]).toEqual([...merged.values()]);
     });
@@ -292,27 +293,13 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
   test("저녁에 나온 결과를 다음 build 전에도 전국 건수, 새 소식, 오늘 결과, 개찰 하루, 홈, 결과 기간, 낙찰 순위, 학교 상세, 내 지역 낙찰, 운영자 업체 화면이 같은 수로 낸다", async () => {
     await withDatabase(async ({ owner, api }) => {
       await seedThrough(owner);
-      const database = drizzle({ client: api });
-      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
-      const { workspace, principalId } = await account.initializeAccount({ subject: "rounds-1344", workspaceName: "회차 요약 시험" });
-      const mine = await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: COLLECTED_BUSINESS_NUMBER });
-      if (mine.kind !== "registered") throw new Error("시험 사업장 등록이 실패했다");
-      // 다른 고객의 투찰 없는 사업장이다. 넣을 지역으로 공고를 센다.
-      const other = await account.initializeAccount({ subject: "rounds-1344-area", workspaceName: "넣을 지역 시험" });
-      const area = await account.registerBusiness({
-        workspaceId: other.workspace.workspaceId, principalId: other.principalId, businessNumber: AREA_ONLY_BUSINESS_NUMBER,
-      });
-      if (area.kind !== "registered") throw new Error("넣을 지역 사업장 등록이 실패했다");
-      await owner`insert into app.registered_business_eligibility_area (registered_business_id, eligibility_area_code_value_id, set_by_principal_id)
-        select registered_business_id, ${ELIGIBILITY_AREA}, ${other.principalId.toString()}::bigint from app.registered_business
-         where business_number = ${AREA_ONLY_BUSINESS_NUMBER}`;
-      const screen = screenOf(api, "2026-12-14T13:30:00Z", { workspaceId: workspace.workspaceId, principalId }, other.workspace.workspaceId);
+      const screen = await registeredScreen(owner, api, "2026-12-14T13:30:00Z");
 
-      // 20:40 build만 읽을 때다. 오늘 결과는 101·104·114 셋이고 내 업체의 낙찰은 101·104다. 참가제한지역은 모든 공고에 같다.
+      // 20:40 build만 읽을 때다. 오늘 결과는 101·104·114 셋이고 내 업체의 낙찰은 101·104다. 참가제한지역은 102만 다르다.
       expect(await screen()).toEqual({
-        results: { counts: 3, feed: 3, today: 3 }, opened: 3, opening: { counts: 12, dayList: 12, day: 12 },
-        won: { home: 2, period: 2, ranking: 2 }, school: { head: 12, past: 12, area: 12 }, firm: { ledger: 3, shared: 3 },
-        area: { decided: 3, business: 12, sharedWithFirm: 3, sharedList: 3 },
+        results: { counts: 3, feed: 3, feedDay: "2026-12-14", today: 3 }, opened: 3, opening: { counts: 12, dayList: 12, day: 12 },
+        won: { home: 2, period: 2, ranking: 2 }, school: { head: 12, past: 12, area: 11 }, firm: { ledger: 3, shared: 3 },
+        area: { decided: 3, business: 11, sharedWithFirm: 3, sharedList: 3 },
         resultsThrough: "2026-12-14T11:35:00Z", nextOpening: null,
       });
 
@@ -320,8 +307,9 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       // 오늘 결과에 102·106·113·115·116이 더해진다. 격리된 110은 세지 않는다. 결과가 나온 오늘 개찰에는 유찰된 103·108이 들고 사흘 전에 개찰한 106은 들지
       // 않는다. 취소된 111과 기초금액을 잃은 112는 오늘 개찰에서 빠진다. 학교와 업체의 장부는 취소된 회차도 지난 공고로 세어 112만 빠진다.
       // 내 낙찰에는 102와 116이 더해진다. 116은 낙찰 결정이 없지만 하한 위 최저를 내 업체가 냈다.
+      // 102는 결과 개정본의 참가제한지역이 내 지역이라 지역으로 세는 칸에 새로 든다.
       expect(await screen()).toEqual({
-        results: { counts: 8, feed: 8, today: 8 }, opened: 9, opening: { counts: 10, dayList: 10, day: 10 },
+        results: { counts: 8, feed: 8, feedDay: "2026-12-14", today: 8 }, opened: 9, opening: { counts: 10, dayList: 10, day: 10 },
         won: { home: 4, period: 4, ranking: 4 }, school: { head: 11, past: 11, area: 11 }, firm: { ledger: 7, shared: 7 },
         area: { decided: 9, business: 11, sharedWithFirm: 7, sharedList: 7 },
         resultsThrough: EVENING_AT, nextOpening: null,
@@ -329,10 +317,69 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
     });
   }, 240_000);
 
+  test("사흘 멈췄다가 켜진 뒤 새벽 대조가 지난 개찰의 결과를 한꺼번에 실으면, 사흘 된 build에서도 화면마다 같은 수를 내고 다음 build 뒤에도 바뀌지 않는다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      // 14일 20:40에 읽은 build를 끝으로 수집과 build가 모두 멈췄고 17일 15:20에 켜졌다. 지금은 18일 08:00(KST)이고 07:40 build가 아직 없다.
+      await seedThrough(owner);
+      const screen = await registeredScreen(owner, api, "2026-12-17T23:00:00Z");
+      await collect(owner, {
+        mode: "poll-results", endedAt: "2026-12-17T06:20:00Z", progressedAt: "2026-12-17T06:21:00Z", rounds: [before(133, { openedAt: "2026-12-18T02:00:00Z" })],
+      });
+      // 결과 회차는 입찰 기간에 오늘이 든 공고만 본다. 대조 전에는 멈춘 동안 개찰한 결과가 비어 있는데도 반영한 시각은 켜진 날로 옮겨진다.
+      // 오늘 결과는 0건이고, 새 소식은 마지막으로 결과가 들어온 14일의 목록을 그 날짜와 함께 낸다.
+      expect(await screen()).toMatchObject({
+        results: { counts: 0, feed: 3, feedDay: "2026-12-14", today: 0 }, won: { home: 2, period: 2, ranking: 2 }, resultsThrough: "2026-12-17T06:21:00Z",
+      });
+
+      await collect(owner, {
+        mode: "daily-reconcile", endedAt: "2026-12-17T22:10:00Z", progressedAt: "2026-12-17T22:20:00Z",
+        rounds: [
+          awarded(102, 2),
+          { ...before(103), revision: 2103, status: "유찰", roster: [] },
+          awarded(104, 3),
+          awarded(130, 1, MY_PARTY, { openedAt: TOMORROW }),
+          awarded(131, 1, OTHER_PARTY, { openedAt: "2026-12-16T02:00:00Z" }),
+          awarded(132, 1, MY_PARTY, { openedAt: "2026-12-17T02:00:00Z" }),
+        ],
+      });
+      const collected = await screen();
+      // 오늘 들어온 결과는 지난 개찰의 102·130·131·132다. 전에 본 104는 다시 새 결과가 되지 않고, 오늘 개찰한 결과는 아직 없다.
+      expect(collected).toEqual({
+        results: { counts: 4, feed: 4, feedDay: "2026-12-18", today: 4 }, opened: 0, opening: { counts: 1, dayList: 12, day: 12 },
+        won: { home: 5, period: 5, ranking: 5 }, school: { head: 15, past: 15, area: 15 }, firm: { ledger: 7, shared: 7 },
+        area: { decided: 8, business: 15, sharedWithFirm: 7, sharedList: 7 },
+        resultsThrough: "2026-12-17T22:20:00Z", nextOpening: null,
+      });
+      const merged = await mergedRows(api);
+      await buildRoundSummary(owner, { readAt: "2026-12-17T22:40:00Z", activatedAt: "2026-12-17T22:54:00Z" });
+      expect(await screen()).toEqual(collected);
+      expect([...(await mergedRows(api)).values()]).toEqual([...merged.values()]);
+    });
+  }, 240_000);
+
   test("시험이 띄운 컨테이너를 남기지 않는다", async () => {
     await expectOwnedContainersCleanedUp();
   });
 });
+
+/** 내 사업장과, 넣을 지역만 정한 다른 고객의 사업장을 등록하고 `now`에 두 고객이 보는 화면을 읽는 함수를 돌려준다. */
+async function registeredScreen(owner: TestSql, api: TestSql, now: string) {
+  const database = drizzle({ client: api });
+  const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
+  const { workspace, principalId } = await account.initializeAccount({ subject: "rounds-1344", workspaceName: "회차 요약 시험" });
+  const mine = await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: COLLECTED_BUSINESS_NUMBER });
+  if (mine.kind !== "registered") throw new Error("시험 사업장 등록이 실패했다");
+  // 다른 고객의 투찰 없는 사업장이다. 넣을 지역으로 공고를 센다.
+  const other = await account.initializeAccount({ subject: "rounds-1344-area", workspaceName: "넣을 지역 시험" });
+  const area = await account.registerBusiness({
+    workspaceId: other.workspace.workspaceId, principalId: other.principalId, businessNumber: AREA_ONLY_BUSINESS_NUMBER,
+  });
+  if (area.kind !== "registered") throw new Error("넣을 지역 사업장 등록이 실패했다");
+  await owner`insert into app.registered_business_eligibility_area (registered_business_id, eligibility_area_code_value_id, set_by_principal_id)
+    select registered_business_id, ${ELIGIBILITY_AREA}, ${other.principalId.toString()}::bigint from app.registered_business
+     where business_number = ${AREA_ONLY_BUSINESS_NUMBER}`;
+  return screenOf(api, now, { workspaceId: workspace.workspaceId, principalId }, other.workspace.workspaceId);
+}
 
 /** 같은 시각의 화면 숫자를 칸마다 자기 조회로 읽는다. `areaWorkspaceId`는 넣을 지역만 정한 다른 고객이다. */
 function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigint; readonly principalId: bigint }, areaWorkspaceId: bigint) {
@@ -378,7 +425,7 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
     const sharedList = await sharedCustomers.firmAttempts({ supplierPartyId: MY_PARTY_ID, counterpartWorkspaceId: areaWorkspaceId, window: today, limit: 50 });
     const status = await new DrizzleIntakeStatusReader(database as never).read(clock.now());
     return {
-      results: { counts: regions.totals.results, feed: feed.total, today: todayResults.overview.sampleCount },
+      results: { counts: regions.totals.results, feed: feed.total, feedDay: feed.listedDay as string, today: todayResults.overview.sampleCount },
       opened: regions.totals.opened,
       opening: { counts: regions.totals.openings, dayList: days.days.find((entry) => entry.day === "2026-12-14")?.total, day: day.auctions.length },
       won: {

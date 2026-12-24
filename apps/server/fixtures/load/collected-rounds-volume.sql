@@ -48,7 +48,7 @@ select g::bigint as attempt_id, 100 + 1 + (g * 7919) % 230 as sigungu_id, ((g * 
             when g <= 2019963 then timestamptz '2025-12-15 10:00+09' + ((g - 1860001)::float8 / 159963 * 363)::int * interval '1 day' + (g % 9) * interval '30 minutes'
             when g <= 2024000 then timestamptz '2026-12-14 10:00+09' + (g % 9) * interval '30 minutes'
             else timestamptz '2026-12-15 10:00+09' + ((g - 2024001) / 1600) * interval '1 day' + (g % 9) * interval '30 minutes' end as opened_at
-  from generate_series(1, 2040000) g;
+  from generate_series(1::bigint, 2040000) g;
 create unique index on measured_attempt (attempt_id);
 analyze measured_attempt;
 

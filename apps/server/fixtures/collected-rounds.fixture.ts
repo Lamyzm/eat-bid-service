@@ -15,10 +15,14 @@ export const COLLECTED_BUSINESS_NUMBER = "9000000016";
 export const AREA_ONLY_BUSINESS_NUMBER = "9000000020";
 export const MY_PARTY = 7701;
 export const OTHER_PARTY = 7702;
-/** 시도 11은 정부 체계의 91과 `exact`로 하나만 대응한다. 시도 12는 둘과 대응해 번역하지 못한다. 시군구 21은 92와 대응하고 22는 `overlaps`뿐이다. */
+/**
+ * 시도 11은 정부 체계의 92와, 시군구 21은 91과 `exact`로 하나만 대응한다. 번호 순서를 엇갈리게 두어 대응 배열의 짝이 어긋나면 드러난다. 시도 11은 다른
+ * 체계의 95와도 `exact`라, 선언한 체계의 대응만 골라야 하나로 정해진다. 시도 12는 정부 체계의 둘과 대응해 번역하지 못하고, 시군구 22는 `overlaps`뿐이다.
+ */
 export const REGIONS = { sido: { one: 11, two: 12 }, sigungu: { one: 21, two: 22 } } as const;
-/** 모든 공고에 걸린 참가제한지역이다. */
+/** 따로 적지 않은 공고에 걸린 참가제한지역이다. */
 export const ELIGIBILITY_AREA = 71;
+export const OTHER_ELIGIBILITY_AREA = 72;
 export const EAT_REGION_SCHEME = "eat:auction-location-sigungu";
 /** code release가 있는 체계다. 이 체계를 선언한 build는 관측 코드를 번역해 싣는다. */
 export const GOVERNMENT_REGION_SCHEME = "test:government-region";
@@ -39,6 +43,7 @@ export interface RoundObservation {
   readonly planned?: string | null;
   readonly sido?: number;
   readonly sigungu?: number;
+  readonly eligibilityArea?: number;
   /** 명단의 업체다. 0곳이면 빈 명단이고, null이면 명단을 말하지 않는 개정본이다. */
   readonly roster: readonly number[] | null;
   /** 낙찰 업체와 예정가격 대비 낙찰률이다. */
@@ -72,11 +77,12 @@ export async function seedCollectedIdentities(owner: TestSql): Promise<void> {
       (6, 'eat:award-method', 'aT', 'source-managed', 'effective-dated'),
       (7, 'eat:eligibility-area', 'aT', 'source-managed', 'effective-dated'),
       (8, 'eat:business-number', 'aT', 'source-managed', 'effective-dated'),
-      (9, '${GOVERNMENT_REGION_SCHEME}', 'test', 'source-managed', 'effective-dated');
+      (9, '${GOVERNMENT_REGION_SCHEME}', 'test', 'source-managed', 'effective-dated'),
+      (10, 'test:region-shape', 'test', 'source-managed', 'effective-dated');
     insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values
       (${REGIONS.sido.one}, 1, '48'), (${REGIONS.sido.two}, 1, '26'), (${REGIONS.sigungu.one}, 2, '653'), (${REGIONS.sigungu.two}, 2, '605'),
       (31, 3, 'ORG-1'), (41, 4, 'ACCOUNT-1'), (42, 4, 'ACCOUNT-2'), (51, 5, '002'), (61, 6, '001'), (${ELIGIBILITY_AREA}, 7, '4801'), (81, 8, '${COLLECTED_BUSINESS_NUMBER}'),
-      (91, 9, '4800000000'), (92, 9, '4825000000'), (93, 9, '2600000000'), (94, 9, '2623000000');
+      (91, 9, '4825000000'), (92, 9, '4800000000'), (93, 9, '2600000000'), (94, 9, '2623000000'), (${OTHER_ELIGIBILITY_AREA}, 7, '2601'), (95, 10, 'GN');
     insert into core.code_label_observation (code_value_id, label, language, observed_at, observation_id) values
       (${REGIONS.sido.one}, '가온도', 'und', '2026-12-01T00:00:00Z', 1), (${REGIONS.sido.two}, '나래도', 'und', '2026-12-01T00:00:00Z', 1),
       (${REGIONS.sigungu.one}, '가온시', 'und', '2026-12-01T00:00:00Z', 1), (${REGIONS.sigungu.two}, '나래구', 'und', '2026-12-01T00:00:00Z', 1),
@@ -84,10 +90,11 @@ export async function seedCollectedIdentities(owner: TestSql): Promise<void> {
     insert into core.code_mapping (from_code_value_id, to_code_value_id, relation, valid_from, evidence_observation_id, status) values
       (${REGIONS.sigungu.one}, ${REGIONS.sido.one}, 'parent', '2012-06-30T15:00:00Z', 1, 'reviewed'),
       (${REGIONS.sigungu.two}, ${REGIONS.sido.two}, 'parent', '2012-06-30T15:00:00Z', 1, 'reviewed'),
-      (${REGIONS.sido.one}, 91, 'exact', '2012-06-30T15:00:00Z', 1, 'reviewed'),
+      (${REGIONS.sido.one}, 92, 'exact', '2012-06-30T15:00:00Z', 1, 'reviewed'),
+      (${REGIONS.sido.one}, 95, 'exact', '2012-06-30T15:00:00Z', 1, 'reviewed'),
       (${REGIONS.sido.two}, 93, 'exact', '2012-06-30T15:00:00Z', 1, 'reviewed'),
       (${REGIONS.sido.two}, 94, 'exact', '2012-06-30T15:00:00Z', 1, 'reviewed'),
-      (${REGIONS.sigungu.one}, 92, 'exact', '2012-06-30T15:00:00Z', 1, 'reviewed'),
+      (${REGIONS.sigungu.one}, 91, 'exact', '2012-06-30T15:00:00Z', 1, 'reviewed'),
       (${REGIONS.sigungu.two}, 94, 'overlaps', '2012-06-30T15:00:00Z', 1, 'reviewed');
     insert into core.code_release (source_release_id, code_scheme_id, source_version, published_at, promoted_grain, source_row_count, member_count, excluded_row_count)
     values ('${SOURCE_RELEASE_ID}', 9, 'v1', null, array['sigungu'], 4, 4, 0);
@@ -138,7 +145,7 @@ async function seedRevision(owner: TestSql, round: RoundObservation): Promise<vo
     values (${revision}, ${attempt}, ${revision}, ${observation}, ${revision.toString(16).padStart(64, "0")}, ${`가상-${attempt}`}, ${round.status},
       ${`합성 공고 ${attempt}`}, ' 육류 ', ${announcedAt}, ${round.openedAt}, ${base}, ${planned}, 90.000, 'KRW', ${roster?.length ?? null}, ${roster?.length ?? null}, true)`;
   await owner`insert into core.auction_organization (auction_revision_id, organization_id, role) values (${revision}, ${PURCHASER}, 'purchaser')`;
-  const codes = [[61, "award_method"], [ELIGIBILITY_AREA, "eligibility_area"], [round.sido ?? REGIONS.sido.one, "location_sido"], [round.sigungu ?? REGIONS.sigungu.one, "location_sigungu"]] as const;
+  const codes = [[61, "award_method"], [round.eligibilityArea ?? ELIGIBILITY_AREA, "eligibility_area"], [round.sido ?? REGIONS.sido.one, "location_sido"], [round.sigungu ?? REGIONS.sigungu.one, "location_sigungu"]] as const;
   for (const [code, role] of codes) {
     await owner`insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role) values (${revision}, ${code}, ${role})`;
   }
