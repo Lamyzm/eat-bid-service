@@ -40,8 +40,8 @@ export type ClockView =
   | { readonly kind: 'no-business' }
   | {
       readonly kind: 'no-notices';
-      /** 공고에 넣어 왔지만 확장을 연결하지 않은 사업장이 있는가다. 그 사업장의 오늘 공고는 결과를 읽어야 안다. */
-      readonly awaitsResults: boolean;
+      /** 넣은 적이 있는가다. 확장이 보지 못한 투찰은 결과를 읽어야 알므로, 넣은 적이 있으면 결과를 못 읽은 날의 0건을 믿을 수 없다. */
+      readonly hasEntered: boolean;
     }
   | { readonly kind: 'results-only'; readonly openingDay: OpeningDay | null }
   | { readonly kind: 'opening-day'; readonly openingDay: OpeningDay };
@@ -76,11 +76,10 @@ export function clockView(home: MyHomeV2Response): ClockView {
     return connected
       ? { kind: 'opening-day', openingDay }
       : { kind: 'results-only', openingDay: resultedOnly(openingDay) };
-  if (!connected && hasEntered(home)) return { kind: 'results-only', openingDay: null };
-  const awaitsResults = home.businesses.some(
-    ({ linked, extensionConnectedAt }) => linked && extensionConnectedAt === null
-  );
-  return { kind: 'no-notices', awaitsResults };
+  const entered = hasEntered(home);
+  return !connected && entered
+    ? { kind: 'results-only', openingDay: null }
+    : { kind: 'no-notices', hasEntered: entered };
 }
 
 export function clockTitle(view: ClockView): string {
@@ -169,7 +168,7 @@ export function clockFace(view: ClockView, now: number, late: readonly IntakeLan
     isUnread(count, 'results', late) ? null : formatCount(count);
   if (view.kind === 'no-business') return { main: formatCount(0), sub: '넣은 공고' };
   if (view.kind === 'no-notices')
-    return { main: view.awaitsResults ? resultedText(0) : formatCount(0), sub: '넣은 공고' };
+    return { main: view.hasEntered ? resultedText(0) : formatCount(0), sub: '넣은 공고' };
   if (view.kind === 'results-only')
     return { main: resultedText(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
   const { openingDay } = view;

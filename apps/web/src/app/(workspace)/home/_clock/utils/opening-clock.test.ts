@@ -210,24 +210,21 @@ describe('다음 개찰까지 칸의 갈래', () => {
   });
 
   test('넣은 적이 없거나, 확장을 연결했는데 앞으로 개찰할 공고가 없으면 오늘 내 공고 0건이다', () => {
-    const never = [{ businessId: '1', linked: false, extensionConnectedAt: null }];
-    expect(clockView(homeResponse({ businesses: never })).kind).toBe('no-notices');
+    const never = clockView(
+      homeResponse({ businesses: [{ businessId: '1', linked: false, extensionConnectedAt: null }] })
+    );
+    expect(clockFace(never, NOW, [])).toEqual({ main: '0건', sub: '넣은 공고' });
     const connected = clockView(homeResponse());
     expect(clockTitle(connected)).toBe('오늘 내 공고');
     expect(clockFace(connected, NOW, [])).toEqual({ main: '0건', sub: '넣은 공고' });
-    expect(clockFace(connected, NOW, ['results']).main).toBe('0건');
   });
 
-  test('일부 사업장만 확장을 연결했으면, 결과 수집이 늦은 날에는 오늘 내 공고를 0건이라고 하지 않는다', () => {
-    const partly = clockView(
-      homeResponse({
-        businesses: [
-          ...disconnected,
-          { businessId: '2', linked: true, extensionConnectedAt: '2026-11-20T01:00:00Z' }
-        ]
-      })
+  test('결과 수집이 늦은 날, 넣은 적이 있으면 확장을 연결했어도 오늘 내 공고를 0건이라고 하지 않는다', () => {
+    const connected = clockView(homeResponse());
+    expect(clockFace(connected, NOW, ['results'])).toEqual({ main: null, sub: '넣은 공고' });
+    const never = clockView(
+      homeResponse({ businesses: [{ businessId: '1', linked: false, extensionConnectedAt: null }] })
     );
-    expect(clockFace(partly, NOW, ['results'])).toEqual({ main: null, sub: '넣은 공고' });
-    expect(clockFace(partly, NOW, []).main).toBe('0건');
+    expect(clockFace(never, NOW, ['results']).main).toBe('0건');
   });
 });
