@@ -45,7 +45,7 @@ export type BeforeOpeningEatbidRecord =
     /** 전국 규칙 값이면 물러선 까닭이다. 장부는 까닭을 남기지 않아, 장부 값에는 마감 시각 기준으로 고른 결과의 까닭을 붙이고 없으면 null이다. */
     readonly nationalReason: BidBoardNationalReason | null;
     readonly basis: BeforeOpeningBasis;
-    /** 이 사업장에 배정해 기록한 값이다(ADR 0140). 계정 장부의 전국 줄보다 앞선다. 공개 응답에는 나가지 않는다. */
+    /** 이 사업장에 배정해 기록한 값이다(ADR 0141). 계정 장부의 전국 줄보다 앞선다. 공개 응답에는 나가지 않는다. */
     readonly assigned?: true;
   }
   | { readonly kind: "floor-rate-excluded" | "no-pass" | "not-offered" }

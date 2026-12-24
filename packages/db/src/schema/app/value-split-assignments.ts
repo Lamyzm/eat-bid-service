@@ -1,5 +1,5 @@
 /**
- * @module 책임: 한 계정의 등록 사업장끼리 공고마다 나눠 배정한 추천 값(ADR 0140)을 추가 전용 기록으로 소유한다.
+ * @module 책임: 한 계정의 등록 사업장끼리 공고마다 나눠 배정한 추천 값(ADR 0141)을 추가 전용 기록으로 소유한다.
  *
  * 화면 장부(`bid_display_record`)와 나눈 이유는 묻는 것이 달라서다. 장부는 "무엇을 보였는가"를 응답 뒤에 남기고 실패해도 응답이 나간다. 배정은 값을
  * 보이기 전에 남겨야 다음 요청이 같은 값을 다른 사업장에 주지 않는다. 줄은 고치거나 지우지 않는다 — 값을 다시 계산하거나 사업장을 더하거나 빼도
@@ -25,6 +25,8 @@ export const valueSplitAssignment = appSchema.table(
     auctionAttemptId: bigint("auction_attempt_id", { mode: "bigint" }).notNull(),
     // 기초금액이 정정되면 같은 배수로 금액을 다시 만들어 새 줄을 남긴다.
     baseAmount: numeric("base_amount", { precision: 18, scale: 2 }).notNull(),
+    // 이 계정이 이 공고·기초금액에서 몇 번째로 배정한 값인가다(1부터).
+    assignmentSequence: integer("assignment_sequence").notNull(),
     floorRate: numeric("floor_rate", { precision: 6, scale: 3 }).notNull(),
     // 하한 기준액에 곱한 배수의 0.0001 단위 정수다(10000 = 1배). 화면의 %와 금액은 이 값에서 같은 식으로 다시 만든다.
     multipleTenThousandths: integer("multiple_ten_thousandths").notNull(),
@@ -58,6 +60,8 @@ export const valueSplitAssignment = appSchema.table(
     // 한 계정의 사업장 둘이 같은 공고에서 같은 금액을 받지 못한다. 배정 계산이 지키는 규칙을 DB가 한 번 더 막는다.
     unique("value_split_assignment_amount_key")
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.amount),
+    unique("value_split_assignment_sequence_key")
+      .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.assignmentSequence),
     // 다른 계정이 같은 사업장에 먼저 준 배수를 공고로 찾는다.
     index("value_split_assignment_auction_idx").on(table.auctionAttemptId),
     check("value_split_assignment_reason_known", sql`${table.reason} in ('own', 'next', 'carried')`),
@@ -65,6 +69,7 @@ export const valueSplitAssignment = appSchema.table(
       "value_split_assignment_method_known",
       sql`${table.method} in ('learned', 'segment-pick', 'market-pick', 'national-rule')`,
     ),
+    check("value_split_assignment_sequence_positive", sql`${table.assignmentSequence} > 0`),
     check("value_split_assignment_multiple_positive", sql`${table.multipleTenThousandths} > 0`),
   ],
 );

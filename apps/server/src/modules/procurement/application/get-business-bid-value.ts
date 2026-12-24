@@ -109,7 +109,7 @@ export class GetBusinessBidValue {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
-    // 계정의 다른 사업장까지 함께 정한다. 확장이 사업장 하나만 물어도 넣을 공고와 같은 배정이 남는다(ADR 0140).
+    // 계정의 다른 사업장까지 함께 정한다. 확장이 사업장 하나만 물어도 넣을 공고와 같은 배정이 남는다(ADR 0141).
     const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], mode: "assign" });
     const value = values.of(auction.auctionAttemptId, business.registeredBusinessId);
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).

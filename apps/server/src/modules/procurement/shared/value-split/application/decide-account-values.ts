@@ -1,6 +1,6 @@
 /**
  * @module 책임: 계정의 사업장 × 공고 값을 한 번에 정한다. 나누기 스위치가 켜졌으면 사업장마다 원래 받을 값을 재료로 서로 다른 값을 배정해 기록하고, 이미
- * 배정한 공고는 기록한 값을 그대로 낸다(ADR 0140, #1347).
+ * 배정한 공고는 기록한 값을 그대로 낸다(ADR 0141, #1347).
  *
  * 배정은 그 공고의 값을 처음 정할 때 계정의 활성 사업장 전부에 한 transaction으로 한다. 화면이 사업장 하나만 물어도 같으므로 먼저 연 사업장이 좋은
  * 값을 가져가지 않는다. 기록하지 못하면 값을 내지 않는다 — 기록 없는 값을 보이면 다음 요청이 그 값을 다른 사업장에 줄 수 있다.
@@ -11,15 +11,15 @@ import type { UnitOfWork } from "../../../../../platform/database/unit-of-work";
 import type { AuctionAmountAccess } from "../../../../entitlement/application/auction-amount-access";
 import { businessValueFor, READ_FAILED, type BusinessValueRecord } from "../../../application/decide-business-value";
 import { decisionForBusiness, type WorkspaceBusinessRecord, type WorkspaceLearnedPick } from "../../../application/decide-learned-pick";
-import { positionAmount, positionBaseRelativeRate, type BidPositionResult } from "../../../domain/bid-position-rule";
+import { positionAmount, type BidPositionResult } from "../../../domain/bid-position-rule";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { multipleText } from "../../../domain/market-position-pick";
 import { MARKET_POSITION_PICK } from "../../../domain/market-position-pick-table";
 import { PLANNED_RATIO_DISTRIBUTION } from "../../../domain/planned-ratio-distribution-table";
 import type { ValueReads } from "../../value-reads/application/value-reads";
-import { planValueSplit, turnOf, VALUE_SPLIT_RULE_VERSION } from "../domain/plan-value-split";
-import { SplitGain, widestGapCell } from "../domain/split-gain";
-import { AccountValues, amountKey, type SplitAuctionValues } from "./account-values";
+import { planValueSplit, VALUE_SPLIT_RULE_VERSION } from "../domain/plan-value-split";
+import { SplitGain } from "../domain/split-gain";
+import { AccountValues, amountKey } from "./account-values";
 import { assignedValueOf, assignmentOf, cellOf } from "./value-split-record";
 import type { StoredValueSplitAssignment, ValueSplitAssignment, ValueSplitState, ValueSplitStore } from "./value-split-store";
 
@@ -50,7 +50,6 @@ interface SplitTarget {
 interface PlannedAuction {
   /** 이 계정의 활성 사업장마다의 배정이다. */
   readonly byBusiness: ReadonlyMap<bigint, ValueSplitAssignment>;
-  readonly all: readonly ValueSplitAssignment[];
   readonly added: readonly ValueSplitAssignment[];
   /** 참이면 재료를 읽지 못해 배정이 없는 사업장의 값을 정하지 못했다. */
   readonly unread: boolean;
@@ -74,15 +73,15 @@ export class DecideAccountValues {
     const gains = gainsOf(valued);
     const read = await this.reads.read("split", () => this.resolve(input, targets, gains));
     const values = new Map<bigint, ReadonlyMap<bigint, BusinessValueRecord>>(own);
-    const splits = new Map<bigint, SplitAuctionValues>();
+    const splitAuctionIds = new Set<bigint>();
     for (const target of targets) {
       const planned = read.ok ? read.value.get(target.auctionAttemptId) : undefined;
       if (read.ok && planned === undefined) continue; // 나누기를 켜기 전에 본 공고다. 보인 값을 바꾸지 않는다.
       values.set(target.auctionAttemptId, new Map(valued.businesses.map((business) =>
         [business.registeredBusinessId, valueOf(business, target, planned, input.mode)])));
-      if (planned !== undefined && planned.all.length > 0) splits.set(target.auctionAttemptId, splitValuesOf(input, target, planned, gains));
+      if (planned !== undefined && planned.byBusiness.size > 0) splitAuctionIds.add(target.auctionAttemptId);
     }
-    return new AccountValues(values, splits);
+    return new AccountValues(values, splitAuctionIds);
   }
 
   /** 공고마다의 배정이다. 나누기를 켜기 전에 본 공고는 빠진다. 새로 배정할 것이 없으면 잠그지 않는다. */
@@ -92,14 +91,27 @@ export class DecideAccountValues {
       auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
       businessNumbers: input.valued.businesses.map((business) => business.businessNumber),
     };
-    const seen = plansOf(input, targets, await this.transactions.run((transaction) => this.store.read(transaction, query)), gains);
+    const before = await this.transactions.run((transaction) => this.store.read(transaction, query));
+    const beforeByAuction = byAuctionOf(before);
+    const seen = new Map<bigint, PlannedAuction>();
+    for (const target of targets) {
+      // 처음 배정하는 공고가 수백 건이면 계산이 1초 안팎 걸린다. 공고마다 밀린 요청을 먼저 처리하게 한다. 잠근 뒤의 계산에서는 차례를 주지 않는다 —
+      // 앞에서 기억한 합을 다시 써서 짧고, 잠금을 오래 쥐면 안 된다.
+      if (seen.size > 0) await new Promise((resolve) => setImmediate(resolve));
+      const plan = planFor(input, target, before, beforeByAuction, gains);
+      if (plan !== null) seen.set(target.auctionAttemptId, plan);
+    }
     const pending = targets.filter((target) => (seen.get(target.auctionAttemptId)?.added.length ?? 0) > 0);
     if (input.mode === "preview" || pending.length === 0) return seen;
     const written = await this.transactions.run(async (transaction) => {
       await this.store.lock(transaction, query);
       // 잠그기 전에 다른 요청이 배정했을 수 있어 다시 읽고 다시 정한다.
       const state = await this.store.read(transaction, { ...query, auctionAttemptIds: pending.map((target) => target.auctionAttemptId) });
-      const plans = plansOf(input, pending, state, gains);
+      const byAuction = byAuctionOf(state);
+      const plans = new Map(pending.flatMap((target) => {
+        const plan = planFor(input, target, state, byAuction, gains);
+        return plan === null ? [] : [[target.auctionAttemptId, plan] as const];
+      }));
       const assignments = [...plans.values()].flatMap((plan) => plan.added);
       if (assignments.length > 0) {
         await this.store.append(transaction, {
@@ -149,26 +161,30 @@ function targetOf(row: AccountValueAuction, own: ReadonlyMap<bigint, BusinessVal
   return [{ auctionAttemptId, baseAmount, floorRate, rule: row.rule, own }];
 }
 
-function plansOf(
-  input: DecideAccountValuesInput,
-  targets: readonly SplitTarget[],
-  state: ValueSplitState,
-  gains: GainOf,
-): ReadonlyMap<bigint, PlannedAuction> {
+type AssignmentsByAuction = ReadonlyMap<bigint, readonly StoredValueSplitAssignment[]>;
+
+function byAuctionOf(state: ValueSplitState): AssignmentsByAuction {
   const byAuction = new Map<bigint, StoredValueSplitAssignment[]>();
   for (const assignment of state.assignments) {
     const known = byAuction.get(assignment.auctionAttemptId);
     if (known === undefined) byAuction.set(assignment.auctionAttemptId, [assignment]);
     else known.push(assignment);
   }
-  const plans = new Map<bigint, PlannedAuction>();
-  for (const target of targets) {
-    const assignments = byAuction.get(target.auctionAttemptId) ?? [];
-    const mine = assignments.filter((assignment) => assignment.workspaceId === input.workspaceId);
-    if (mine.length === 0 && state.shownAuctionIds.has(target.auctionAttemptId)) continue;
-    plans.set(target.auctionAttemptId, planOf(input.valued, target, mine, assignments, gains));
-  }
-  return plans;
+  return byAuction;
+}
+
+/** 공고 하나의 배정이다. 나누기를 켜기 전에 본 공고면 null이다. */
+function planFor(
+  input: DecideAccountValuesInput,
+  target: SplitTarget,
+  state: ValueSplitState,
+  byAuction: AssignmentsByAuction,
+  gains: GainOf,
+): PlannedAuction | null {
+  const assignments = byAuction.get(target.auctionAttemptId) ?? [];
+  const mine = assignments.filter((assignment) => assignment.workspaceId === input.workspaceId);
+  if (mine.length === 0 && state.shownAuctionIds.has(target.auctionAttemptId)) return null;
+  return planOf(input.valued, target, mine, assignments, gains);
 }
 
 function planOf(
@@ -188,7 +204,7 @@ function planOf(
     if (assigned === undefined) unassigned.push(business);
     else byBusiness.set(business.registeredBusinessId, assigned);
   }
-  const settled = (unread: boolean): PlannedAuction => ({ byBusiness, all: current, added: [], unread });
+  const settled = (unread: boolean): PlannedAuction => ({ byBusiness, added: [], unread });
   if (unassigned.length === 0) return settled(false);
   const ownOf = (business: WorkspaceBusinessRecord) => target.own.get(business.registeredBusinessId)!;
   // 한 사업장이라도 자기 값을 읽지 못했으면 이번에는 배정하지 않는다. 없는 줄 알고 다른 값을 배정하면 그 값이 굳는다.
@@ -214,13 +230,13 @@ function planOf(
     amountOf: (cell) => amountKey(positionAmount(target.baseAmount, target.floorRate, multipleText(cell))),
     gainOf: gains,
   });
-  const added = planned.map((plan) => {
+  const added = planned.map((plan, index) => {
     const business = businesses.get(plan.registeredBusinessId)!;
     const basisSupplierPartyId = plan.basisBusinessId === null ? null : businesses.get(plan.basisBusinessId)?.supplierPartyId ?? null;
-    return assignmentOf({ plan, target, business, own: ownOf(business), basisSupplierPartyId, valued });
+    return assignmentOf({ plan, sequence: current.length + index + 1, target, business, own: ownOf(business), basisSupplierPartyId, valued });
   });
   for (const assignment of added) byBusiness.set(assignment.registeredBusinessId, assignment);
-  return { byBusiness, all: [...current, ...added], added, unread: false };
+  return { byBusiness, added, unread: false };
 }
 
 /** 이 계정에서 가장 나중에 받은 배수가 먼저다. 없으면 다른 계정에서 같은 사업장이 가장 먼저 받은 배수다. */
@@ -230,7 +246,7 @@ function carriedCellOf(
   assignments: readonly StoredValueSplitAssignment[],
 ): number | null {
   const same = (assignment: StoredValueSplitAssignment) => assignment.businessNumber === businessNumber;
-  return (mine.findLast(same) ?? assignments.find(same))?.cell ?? null;
+  return (mine.filter(same).at(-1) ?? assignments.find(same))?.cell ?? null;
 }
 
 function isUnread(value: BusinessValueRecord): boolean {
@@ -244,26 +260,4 @@ function valueOf(business: WorkspaceBusinessRecord, target: SplitTarget, planned
   if (planned === undefined || planned.unread) return READ_FAILED;
   // 줄 값이 없는 공고는 원래 까닭을 그대로 낸다. 값이 있는데 배정하지 못했으면(남은 금액이 없음) 겹치는 값을 보이지 않는다.
   return own.kind === "value" ? { kind: "not-computed" } : own;
-}
-
-function splitValuesOf(input: DecideAccountValuesInput, target: SplitTarget, planned: PlannedAuction, gains: GainOf): SplitAuctionValues {
-  const { baseAmount, floorRate } = target;
-  const turn = turnOf(target.auctionAttemptId, input.valued.businesses.map((business) => business.registeredBusinessId));
-  const positionOf = (cell: number) => ({
-    amount: positionAmount(baseAmount, floorRate, multipleText(cell)),
-    baseRelativeRate: positionBaseRelativeRate(floorRate, multipleText(cell)),
-  });
-  return {
-    turn,
-    positions: planned.all.map((assignment) => positionOf(assignment.cell)),
-    nextPosition: (used) => {
-      const cells = used.map((position) => cellOf(position.baseRelativeRate, floorRate));
-      const amounts = new Set(used.map((position) => amountKey(position.amount)));
-      const blocked = (cell: number) => amounts.has(amountKey(positionOf(cell).amount));
-      const basis = turn.find((id) => gains(id) !== null);
-      const gain = basis === undefined ? null : gains(basis);
-      const cell = gain === null ? widestGapCell(cells, blocked) : gain.next(cells, blocked);
-      return cell === null ? null : positionOf(cell);
-    },
-  };
 }

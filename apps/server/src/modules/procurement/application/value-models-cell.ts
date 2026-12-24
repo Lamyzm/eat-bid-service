@@ -78,7 +78,7 @@ export interface BusinessValueModelsRecord {
 
 /**
  * 계정의 사업장마다 이 공고의 값 모델 목록 칸이다(넣을 공고·공고 상세·확장이 같이 쓴다). 모델 값도 금액이라 배정이 막힌 공고(`access`가
- * `granted`가 아님)에는 값을 싣지 않고 선정·성적만 둔다. 사업장끼리 값을 나눈 공고는 모델 값도 형제 사업장과 겹치지 않게 맞춘다(ADR 0140). 업체로 이어지지 않았거나 재료를 못 읽은 사업장은 빠진다.
+ * `granted`가 아님)에는 값을 싣지 않고 선정·성적만 둔다. 사업장끼리 값을 나눈 공고는 값을 낸 모델의 줄만 배정한 값으로 맞춘다(ADR 0141). 업체로 이어지지 않았거나 재료를 못 읽은 사업장은 빠진다.
  */
 export function businessValueModelsFor(
   valued: WorkspaceLearnedPick,

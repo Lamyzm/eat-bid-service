@@ -1,5 +1,5 @@
 /**
- * @module 책임: 정한 배수 칸을 배정 기록(방법·판·근거·금액)으로, 배정 기록을 화면 값 칸과 화면 장부 줄로 바꾸는 일을 소유한다(ADR 0140).
+ * @module 책임: 정한 배수 칸을 배정 기록(방법·판·근거·금액)으로, 배정 기록을 화면 값 칸과 화면 장부 줄로 바꾸는 일을 소유한다(ADR 0141).
  */
 import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
 
@@ -35,6 +35,7 @@ interface AssignmentBasis {
 
 export function assignmentOf(input: {
   readonly plan: PlannedSplit;
+  readonly sequence: number;
   readonly target: { readonly auctionAttemptId: bigint; readonly baseAmount: Money; readonly floorRate: BidRate; readonly rule: BidPositionResult | null };
   readonly business: WorkspaceBusinessRecord;
   readonly own: BusinessValueRecord;
@@ -46,6 +47,7 @@ export function assignmentOf(input: {
     auctionAttemptId: target.auctionAttemptId,
     registeredBusinessId: plan.registeredBusinessId,
     baseAmount: target.baseAmount,
+    sequence: input.sequence,
     floorRate: target.floorRate,
     cell: plan.cell,
     amount: positionAmount(target.baseAmount, target.floorRate, multipleText(plan.cell)),

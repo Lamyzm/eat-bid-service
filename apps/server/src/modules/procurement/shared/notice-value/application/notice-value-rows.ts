@@ -120,7 +120,7 @@ export class ComputeNoticeValueRows {
     const accessOf = (auction: NoticeValueAuction) => access.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const };
     const rules = new Map(auctions.map((auction) => [auction.auctionAttemptId, ruleOf(auction)]));
     const ruleFor = (auction: NoticeValueAuction) => rules.get(auction.auctionAttemptId) ?? null;
-    // 고른 사업장이 아니라 계정의 사업장 전부로 정한다. 고른 사업장만으로 정하면 고를 때마다 배정이 달라진다(ADR 0140).
+    // 고른 사업장이 아니라 계정의 사업장 전부로 정한다. 고른 사업장만으로 정하면 고를 때마다 배정이 달라진다(ADR 0141).
     const values = await this.accountValues.decide({
       workspaceId,
       asOf: input.asOf,

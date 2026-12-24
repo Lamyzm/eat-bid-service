@@ -1,5 +1,5 @@
 /**
- * @module 책임: 한 계정의 사업장끼리 나눈 값의 배정 기록을 읽고 쌓는 port를 정의한다(ADR 0140, #1347). 기록은 고치거나 지우지 않는다.
+ * @module 책임: 한 계정의 사업장끼리 나눈 값의 배정 기록을 읽고 쌓는 port를 정의한다(ADR 0141, #1347). 기록은 고치거나 지우지 않는다.
  */
 import type { BidRate, Money, Temporal } from "@eatbid/domain";
 
@@ -12,6 +12,8 @@ export interface ValueSplitAssignment {
   readonly auctionAttemptId: bigint;
   readonly registeredBusinessId: bigint;
   readonly baseAmount: Money;
+  /** 이 계정이 이 공고·기초금액에서 몇 번째로 배정한 값인가다(1부터). */
+  readonly sequence: number;
   readonly floorRate: BidRate;
   /** 하한 기준액에 곱한 배수의 0.0001 단위 정수다. */
   readonly cell: number;

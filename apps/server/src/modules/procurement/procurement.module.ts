@@ -278,7 +278,7 @@ const valueReadsProvider = {
   useFactory: (clock: Clock, logger: RedactingJsonLogger) => new ValueReads(clock, (failure) => logger.valueReadFailure(failure), isTransientDatabaseError),
 };
 
-// 한 계정의 사업장끼리 서로 다른 값을 배정한다(ADR 0140). 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 이 모듈에 하나만 둔다.
+// 한 계정의 사업장끼리 서로 다른 값을 배정한다(ADR 0141). 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 이 모듈에 하나만 둔다.
 const decideAccountValuesProvider = {
   provide: DecideAccountValues,
   inject: [UNIT_OF_WORK, ValueReads, ENVIRONMENT],

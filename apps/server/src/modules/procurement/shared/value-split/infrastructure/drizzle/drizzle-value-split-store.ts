@@ -1,5 +1,5 @@
 /**
- * @module 책임: 값 나누기 배정 port를 `app.value_split_assignment`의 조회·잠금·INSERT로 구현한다(ADR 0140). 고치거나 지우는 문장은 두지 않는다.
+ * @module 책임: 값 나누기 배정 port를 `app.value_split_assignment`의 조회·잠금·INSERT로 구현한다(ADR 0141). 고치거나 지우는 문장은 두지 않는다.
  */
 import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
@@ -18,6 +18,7 @@ type StateRow = Readonly<{
   registered_business_id: string;
   business_number: string;
   base_amount: string;
+  assignment_sequence: number;
   floor_rate: string;
   multiple_ten_thousandths: number;
   amount: string;
@@ -33,7 +34,7 @@ type StateRow = Readonly<{
 // 시각을 UTC 글자로 좁혀 받는다. driver의 시간 표현을 다룰 수 있는 파일은 `drizzle-auction-reader.ts` 하나다(AGENTS 17).
 const UTC_INSTANT_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
 
-/** 한 문장에 넣을 배정 줄 수다. 줄마다 값이 16개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
+/** 한 문장에 넣을 배정 줄 수다. 줄마다 값이 17개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
 const ROWS_PER_INSERT = 2000;
 
 export class DrizzleValueSplitStore implements ValueSplitStore {
@@ -83,6 +84,7 @@ export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
            assignment.registered_business_id::text as registered_business_id,
            registration.business_number,
            assignment.base_amount::text as base_amount,
+           assignment.assignment_sequence,
            assignment.floor_rate::text as floor_rate,
            assignment.multiple_ten_thousandths,
            assignment.amount::text as amount,
@@ -97,7 +99,7 @@ export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
        and (assignment.workspace_id = ${query.workspaceId}::bigint
             or registration.business_number = any(${textArrayLiteral(query.businessNumbers)}::text[]))
     union all
-    select null, shown.auction_attempt_id::text, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
+    select null, shown.auction_attempt_id::text, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
       from (
         select distinct record.auction_attempt_id
           from app.bid_display_record record
@@ -112,14 +114,14 @@ export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
 function insertOf(input: Parameters<ValueSplitStore["append"]>[1]): SQL {
   const values = input.assignments.map((assignment) => sql`(
     ${input.workspaceId}::bigint, ${assignment.registeredBusinessId}::bigint, ${assignment.auctionAttemptId}::bigint,
-    ${assignment.baseAmount.amount}::numeric, ${assignment.floorRate}::numeric, ${assignment.cell}::integer, ${assignment.amount.amount}::numeric,
+    ${assignment.baseAmount.amount}::numeric, ${assignment.sequence}::integer, ${assignment.floorRate}::numeric, ${assignment.cell}::integer, ${assignment.amount.amount}::numeric,
     ${assignment.reason}, ${assignment.method}, ${assignment.methodVersion}, ${assignment.basisPeriod},
     ${assignment.basisObservedThrough?.toString() ?? null}::timestamptz, ${assignment.basisCount}::integer,
     ${assignment.basisSupplierPartyId}::bigint, ${input.ruleVersion}, ${input.assignedAt.toString()}::timestamptz
   )`);
   return sql`
     insert into app.value_split_assignment (
-      workspace_id, registered_business_id, auction_attempt_id, base_amount, floor_rate, multiple_ten_thousandths, amount,
+      workspace_id, registered_business_id, auction_attempt_id, base_amount, assignment_sequence, floor_rate, multiple_ten_thousandths, amount,
       reason, method, method_version, basis_period, basis_observed_through, basis_count, basis_supplier_party_id, rule_version, assigned_at
     )
     values ${sql.join(values, sql`, `)}`;
@@ -133,6 +135,7 @@ function assignmentOf(row: StateRow, assignmentId: string): StoredValueSplitAssi
     registeredBusinessId: bigintValue(row.registered_business_id),
     businessNumber: row.business_number,
     baseAmount: krw(canonicalDecimal(row.base_amount, 2)),
+    sequence: row.assignment_sequence,
     floorRate: bidRate(canonicalDecimal(row.floor_rate, 3)),
     cell: row.multiple_ten_thousandths,
     amount: krw(canonicalDecimal(row.amount, 2)),

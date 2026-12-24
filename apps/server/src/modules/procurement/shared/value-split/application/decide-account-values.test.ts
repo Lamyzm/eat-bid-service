@@ -97,6 +97,8 @@ describe("한 계정의 사업장 값 정하기", () => {
       expect(new Set(shown).size).toBe(TEN.length);
       expect(store.assignments.find((assignment) => assignment.auctionAttemptId === id)).toMatchObject({ reason: "own", cell: 9956, method: "learned" });
     }
+    const firstAuction = store.assignments.filter((assignment) => assignment.auctionAttemptId === auctions[0]!);
+    expect(firstAuction.map((assignment) => assignment.sequence)).toEqual(TEN.map((_, index) => index + 1));
     expect(store.calls.append).toBe(1);
   });
 
@@ -124,6 +126,7 @@ describe("한 계정의 사업장 값 정하기", () => {
     const earlier = TEN.slice(0, 3).map((shop) => amountOf(before.of(1n, shop.id)));
     expect(TEN.slice(0, 3).map((shop) => amountOf(after.of(1n, shop.id)))).toEqual(earlier);
     expect(earlier).not.toContain(amountOf(after.of(1n, TEN[3]!.id)));
+    expect(store.assignments.at(-1)).toMatchObject({ registeredBusinessId: TEN[3]!.id, sequence: 4 });
   });
 
   test("빠진 사업장이 쓴 금액은 새 사업장에 주지 않고 같은 번호로 다시 등록하면 전에 받은 값이다", async () => {
@@ -254,7 +257,7 @@ describe("한 계정의 사업장 값 정하기", () => {
 });
 
 describe("값 모델 목록의 모델별 값", () => {
-  test("값을 낸 모델 줄은 배정한 값과 같고 다른 모델 줄도 형제 사업장과 금액이 겹치지 않는다", async () => {
+  test("값을 낸 모델 줄은 배정한 값과 같고 다른 모델 줄은 그 모델이 낸 값 그대로다", async () => {
     const values = await splitAccountValues(storeOf(TEN)).decide(inputOf(TEN, [rowOf(1n)]));
     const own = await unsplitAccountValues().decide(inputOf(TEN, [rowOf(1n)]));
     const raw = new Map(TEN.map((shop) => {
@@ -264,7 +267,7 @@ describe("값 모델 목록의 모델별 값", () => {
     }));
     const models = values.modelsOf(1n, raw);
     expect(TEN.map((shop) => models.get(shop.id)!.k2?.amount.amount)).toEqual(TEN.map((shop) => amountOf(values.of(1n, shop.id)) as never));
-    expect(new Set(TEN.map((shop) => models.get(shop.id)!.b0!.amount.amount)).size).toBe(TEN.length);
+    expect(TEN.map((shop) => models.get(shop.id)!.b0)).toEqual(TEN.map((shop) => raw.get(shop.id)!.b0));
     expect(TEN.every((shop) => models.get(shop.id)!.v6 === null)).toBe(true);
     expect(own.modelsOf(1n, raw)).toBe(raw);
   });

@@ -7,7 +7,7 @@
  * 규칙이 만들고, 여기서는 어느 것을 낼지만 정한다.
  *
  * 여기서 고르는 값은 사업장 자기 업체의 결정과 공고만 본다. 한 계정의 사업장끼리 겹치지 않게 나누는 일은 이 값들을 재료로 `shared/value-split`이
- * 하고, 고객 화면과 확장은 그 결과(`AccountValues`)를 쓴다(ADR 0140).
+ * 하고, 고객 화면과 확장은 그 결과(`AccountValues`)를 쓴다(ADR 0141).
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
@@ -56,7 +56,7 @@ export type BusinessValueRecord =
   | { readonly kind: "value"; readonly method: "national-rule"; readonly position: Position; readonly source: { readonly kind: "rule" } }
   | {
     /**
-     * 한 계정의 사업장끼리 나눠 배정한 값이다(ADR 0140). `method`는 배정할 때 그 사업장이 받던 방법이고, 자기 기록이 부족한 사업장이 형제 사업장의
+     * 한 계정의 사업장끼리 나눠 배정한 값이다(ADR 0141). `method`는 배정할 때 그 사업장이 받던 방법이고, 자기 기록이 부족한 사업장이 형제 사업장의
      * 시장 기록으로 고른 값을 받았으면 `market-pick`이다. 근거와 장부 줄은 배정 기록에서 온다.
      */
     readonly kind: "value";

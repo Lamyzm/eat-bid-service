@@ -63,7 +63,7 @@ export interface Environment {
    */
   readonly firmPagesOpen: boolean;
   /**
-   * 한 계정의 사업장끼리 공고마다 서로 다른 추천 값을 배정하는 스위치다(ADR 0140, #1347). 꺼져 있으면 배정 표를 읽지도 쓰지도 않고 사업장마다
+   * 한 계정의 사업장끼리 공고마다 서로 다른 추천 값을 배정하는 스위치다(ADR 0141, #1347). 꺼져 있으면 배정 표를 읽지도 쓰지도 않고 사업장마다
    * 자기 값을 낸다. 켠 뒤 처음 보인 공고부터 배정하고, 다시 끄면 배정한 공고도 나누기 전 값으로 돌아간다.
    */
   readonly valueSplitEnabled: boolean;
