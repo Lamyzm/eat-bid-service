@@ -83,6 +83,7 @@ import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurem
 import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
 import { recentBidAreasQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
+import { bidHistoryTallyQuery } from "../../src/modules/procurement/bid-history-summary/infrastructure/drizzle/drizzle-bid-history-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
@@ -851,6 +852,12 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "넣을 공고 — 최근 넣은 지역(석 달)",
     run: ({ database, samples }) =>
       database.execute(recentBidAreasQuery({ supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 90), limit: 6 })),
+  },
+  {
+    reader: procurementFeature("bid-history-summary", "drizzle-bid-history-reader.ts"),
+    name: "새 넣을 공고 — 지난 1년 넣은 공고의 지역·품목",
+    run: ({ database, samples }) =>
+      database.execute(bidHistoryTallyQuery({ supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) })),
   },
   {
     reader: procurement("drizzle-bid-board-facet-reader.ts"),

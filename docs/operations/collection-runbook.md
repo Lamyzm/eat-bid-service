@@ -224,12 +224,26 @@ mois:administrative-region`)을 한다.
 - WorkflowTemplate에 `retryStrategy`를 더해 OOM을 재시도로 덮지 않는다. OOM은 `project` 메모리 한도가
   잡아 pod만 죽이며, 원인은 코드나 한도의 문제다(runtime-and-deployment §3).
 - `fail-release`를 `onExit` 같은 자동 핸들러에 걸지 않는다. `planned`는 "아직 이어서 할 수 있음"의 정당한
-  상태이고 자동으로 닫으면 §4.2의 재개가 막힌다. 포기는 사람이 §4.3으로 정한다.
+  상태이고 끝나자마자 닫으면 §4.2의 재개가 막힌다. 스스로 닫히는 것은 이어 갈 이유가 없어진 정시 회차뿐이다
+  (ADR 0135, §4). 백필의 포기는 사람이 §4.3으로 정한다.
 
 ## 4. capture·normalize 단계가 죽은 실행 복구 (2026-09-10, EAT-122)
 
 `validate`에 이르지 못한 실행은 release가 `planned`로 남는다. 원본은 R2·`raw_observation`에 있고
 아무것도 발행되지 않았으므로 데이터가 깨진 상태는 아니다. 무엇을 할지는 죽은 pod의 exit code가 정한다.
+
+**정시 회차(`poll-open`, `poll-results`, `daily-reconcile`)는 대개 손대지 않아도 된다.** 같은 모드의 더 늦은 회차가 봉인되면
+그 `validate`가 30분 넘게 멎은 앞 회차를 닫는다(ADR 0135). 앞 회차가 받으려던 새 공고와 신호 변경을 새 회차가 다시 고르기
+때문이다. 원인이 코드나 설정이면 닫힌 뒤에도 다음 회차가 같은 자리에서 죽으므로 아래 표의 원인 조치는 그대로 한다. 닫힌 회차의
+`INTERRUPTED`에는 표의 exit 69와 64로 죽은 `capture`도 섞이므로, 원인은 범주가 아니라 pod의 exit code로 본다. 백필은 스스로 닫히지 않는다.
+닫힌 회차는 `validate` 로그의 `superseded-release-closed`나 다음 질의로 본다.
+
+```sql
+select sr.release_name, sr.as_of, sr.failure_category
+from ingest.source_release sr
+where sr.status = 'failed' and sr.as_of > now() - interval '7 days'
+order by sr.as_of desc;
+```
 
 | 죽은 단계 | exit | 뜻 | 조치 |
 |---|---|---|---|
@@ -276,6 +290,8 @@ argo retry -n eatbid <workflow-name>
 - 실패한 workflow의 dataplane 이미지 digest가 지금 WorkflowTemplate의 것과 **같을 때만** 쓴다. run의
   `build_sha`와 다른 이미지로 이어 가면 `project`가 lineage 검사에서 거부한다(ADR 0015). 다르면 새
   backfill을 낸다.
+- 정시 회차는 뒤 회차가 이미 봉인됐으면 이어 가지 않는다. 앞 회차가 닫혀 있어 `capture`가 release를 거부하고,
+  받을 변화는 뒤 회차가 받았다(ADR 0135).
 - Succeeded 뒤 §4.1 SQL에서 `captured = planned_units`, release `sealed`를 확인한다.
 
 ### 4.3 이어 갈 수 없는 release를 닫기 — `fail-release`
@@ -451,8 +467,8 @@ controller가 그 workflow를 처리하지도 않는다. annotation을 덮어써
 kubectl -n eatbid annotate wf <waiting-workflow> "eatbid.dev/nudge=$(Get-Date -Format o)" --overwrite
 `
 
-Pending이던 노드가 Running으로 바뀌고 파드가 뜨는지 확인한다. 남은 `planned` release는 §4.1로 확인하고
-§4.2 또는 §4.3으로 정리한다.
+Pending이던 노드가 Running으로 바뀌고 파드가 뜨는지 확인한다. 남은 `planned` release는 §4.1로 확인한다. 백필이면 §4.2 또는
+§4.3으로 정리하고, 정시 회차는 다음 회차가 닫으므로 그대로 둔다(§4, ADR 0135).
 
 **2단계로 안 풀리면 — 자물쇠 주인을 지우고 controller를 재시작한다 (2026-09-20 실측).**
 
