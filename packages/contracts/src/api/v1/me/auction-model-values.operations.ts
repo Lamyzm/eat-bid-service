@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
+import { repeated } from "../../../common/repeated-query";
 import { createOperationRegistry, defineOperation } from "../../operation";
 import {
   maxMyAuctionModelValueAuctions,
@@ -14,12 +15,6 @@ import {
   myAuctionModelValuesV1ResponseSchema,
 } from "./auction-model-values.response";
 import { valueModelIdSchema } from "./value-models.response";
-
-/** query 한 값도 배열로 편다. 같은 이름을 거듭 보내는 꼴(`?businessId=1&businessId=2`)과 한 번 보내는 꼴을 같게 받는다. */
-const repeated = <Item extends z.ZodType>(item: Item, max: number) => z.preprocess(
-  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-  z.array(item).min(1).max(max),
-);
 
 /**
  * 사업장 id 목록, 공고 id 목록, 방식 id 목록(없으면 이 서버가 값을 내는 방식 전부 — 값 모델 장부의 K2·V6·B0와 전국 규칙 `national`)이다. 사업장은 모두 요청 계정의 활성 등록 사업장이어야 하며, 하나라도

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { positiveBigintTextSchema } from "../../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../../common/problem-details";
+import { repeated } from "../../../../common/repeated-query";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../../values/auction-item";
 import { createOperationRegistry, defineOperation } from "../../../operation";
 import { awardPointPeriodSchema } from "./award-points.response";
@@ -10,12 +11,6 @@ import { nationalAwardPointsV1ResponseSchema } from "./national-award-points.res
 
 /** 한 번에 거는 참가제한지역 수의 상한이다. 시도 하나를 펼친 지역 수(가장 많은 경기도가 수십 개)를 넉넉히 덮는다. */
 export const maxNationalAwardPointAreas = 300;
-
-/** query string은 값 하나와 여럿을 구분하지 못하므로 파싱 직전에 한 번만 배열로 편다(분석 `items`와 같은 꼴). */
-const repeated = <Schema extends z.ZodType>(schema: Schema, max: number) => z.preprocess(
-  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-  z.array(schema).min(1).max(max),
-);
 
 /**
  * 거름이다. 아무것도 보내지 않으면 전국·모든 품목이다.

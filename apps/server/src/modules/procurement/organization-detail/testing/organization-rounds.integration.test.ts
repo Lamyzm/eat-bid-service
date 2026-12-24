@@ -103,7 +103,7 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
     await schoolDatabase.withDatabase(async ({ api }) => {
       const rounds = new ListOrganizationRounds(new DrizzleOrganizationRoundReader(drizzle({ client: api })), fixedClock(NOW));
       const read = async (overrides: Partial<ListOrganizationRoundsInput>) =>
-        organizationRoundsV1ResponseSchema.parse(toOrganizationRoundsResponse(await Effect.runPromise(rounds.execute(input(overrides)))));
+        organizationRoundsV1ResponseSchema.parse(toOrganizationRoundsResponse(await Effect.runPromise(rounds.execute(input(overrides))), { collected: false }));
 
       const all = await read({ pointsLimit: 2 });
       // 개찰 늦은 순이다. 8105는 10분 전 개찰이라 명단 공개 전이고, 개찰 시각이 없는 회차도 빠진다.
@@ -163,7 +163,7 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
   test("자주 넣는 업체는 기간·품목으로 거르고 하한 이상·미달·판정 불가 수를 물었을 때만 싣는다", async () => {
     await schoolDatabase.withDatabase(async ({ api }) => {
       const detail = new GetOrganizationDetail(new DrizzleOrganizationDetailReader(drizzle({ client: api })), fixedClock(NOW));
-      const plain = organizationBiddersV1ResponseSchema.parse(toOrganizationBiddersResponse(await Effect.runPromise(detail.bidders(TARGET_ORGANIZATION_ID))));
+      const plain = organizationBiddersV1ResponseSchema.parse(toOrganizationBiddersResponse(await Effect.runPromise(detail.bidders(TARGET_ORGANIZATION_ID)), { collected: false }));
       // 옛 꼴 그대로다 — 지난 12달이라 2025-03의 7703이 없고 줄에 하한 나눔 칸·meta에 품목 칸이 없다.
       expect(plain.bidders.map((row) => [row.supplierPartyId, row.bidCount, row.wonCount])).toEqual([["7702", 3, 0], ["7701", 2, 1]]);
       for (const row of plain.bidders) expect(Object.keys(row).sort()).toEqual(["bidCount", "name", "supplierPartyId", "wonCount"]);
@@ -171,7 +171,7 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
 
       const split = organizationBiddersV1ResponseSchema.parse(toOrganizationBiddersResponse(await Effect.runPromise(detail.bidders(TARGET_ORGANIZATION_ID, {
         months: 24, itemFilter: { kind: "all" }, floorSplit: true,
-      }))));
+      })), { collected: false }));
       // 낙찰 결정을 관측하지 못한 유찰 8102의 7702 투찰은 기초금액 대비 값으로 하한 미달이다. 값을 모르는 8104·8103만 가를 수 없다.
       expect(split.bidders.map((row) => [row.supplierPartyId, row.aboveFloorCount, row.belowFloorCount, row.undeterminedCount])).toEqual([
         ["7702", 1, 1, 1], ["7701", 1, 0, 1], ["7703", 0, 0, 1],
@@ -181,7 +181,7 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
 
       const vegetables = organizationBiddersV1ResponseSchema.parse(toOrganizationBiddersResponse(await Effect.runPromise(detail.bidders(TARGET_ORGANIZATION_ID, {
         months: 24, itemFilter: { kind: "atoms", atoms: ["농산물"], unknown: false }, floorSplit: false,
-      }))));
+      })), { collected: false }));
       // 농산물 회차(8102·8103)만 센다 — 원자가 둘인 8102도 잡힌다.
       expect(vegetables.bidders.map((row) => [row.supplierPartyId, row.bidCount])).toEqual([["7702", 1], ["7703", 1]]);
       // 품목을 가른 회차 요약 build 계보를 함께 싣는다 — 두 mart가 다른 때 만들어져도 응답을 재현한다.
