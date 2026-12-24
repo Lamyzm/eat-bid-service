@@ -29,15 +29,23 @@ const AREA_USE_RECENT_REVISIONS = 200;
 export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAwardRoundQuery): SQL {
   return sql`
     with area_rounds as materialized (
-      select distinct summary.auction_attempt_id, summary.auction_revision_id
+      select summary.auction_attempt_id, summary.auction_revision_id
         -- 공고마다 한 줄씩 찾는 at()을 쓰지 않는다. 지역 코드에서 출발하면 큰 지역은 지난 개정본 수십만 건을 다 거친다. 개찰 기간이 상수라 회차 요약에서 출발한다.
         from ${rounds.rows} summary
-        join core.auction_revision_code_value link on link.auction_revision_id = summary.auction_revision_id
-       where link.code_value_id = any(${ids(query.areaIds)})
-         and link.role = ${ELIGIBILITY_AREA_ROLE}
-         and summary.quarantine_reason is null
+       where summary.quarantine_reason is null
          and summary.opened_at is not null
          and ${windowPredicate(sql`summary.opened_at`, query)}
+         -- 기간 안의 회차마다 고른 지역이 있는지 한 줄만 찾는다. 그냥 join하거나 exists로 쓰면 planner가 지역 코드의 지난 개정본 전부를 hash로 읽는 길을
+         -- 고를 수 있다(전국을 고른 합성 자료, #1344). 값 하나로 쓰는 부분질의는 그렇게 풀리지 않는다. 고른 지역이 둘 이상 걸린 회차가 있어 limit이 있어야 한다.
+         -- 찾은 코드를 고른 지역과 다시 견주는 것은 답을 바꾸지 않는다. planner가 남는 회차를 고른 지역 수에 비례해 셈하게 하려는 것이고, is not null로
+         -- 쓰면 기간 안의 회차가 모두 남는다고 셈한다.
+         and (
+           select link.code_value_id from core.auction_revision_code_value link
+            where link.auction_revision_id = summary.auction_revision_id
+              and link.role = ${ELIGIBILITY_AREA_ROLE}
+              and link.code_value_id = any(${ids(query.areaIds)})
+            limit 1
+         ) = any(${ids(query.areaIds)})
          -- 내가 넣은 공고는 뺀다. 장부(내 공고)와 같은 정의다 — 계정 업체의 투찰이 요약 revision 명단에 같은 개찰 시각으로 있으면 넣은
          -- 공고다. 그래서 한 회차는 두 목록 중 정확히 하나에 든다. 개찰 시각 등호가 연도 파티션을 하나로 줄인다 — 회차 id로 찾으면 회차마다
          -- 파티션 열둘을 훑는다(2026-12-14 운영 11월 측정).

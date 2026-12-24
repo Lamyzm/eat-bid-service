@@ -3,7 +3,7 @@
  * 무슨 일이 있었는지는 `COLLECTIONS` 위에 적는다.
  */
 import {
-  buildRoundSummary, collect, MY_PARTY, OTHER_ELIGIBILITY_AREA, OTHER_PARTY, REGIONS, seedCollectedIdentities, type Collection, type RoundObservation,
+  buildRoundSummary, collect, ELIGIBILITY_AREA, MY_PARTY, OTHER_ELIGIBILITY_AREA, OTHER_PARTY, REGIONS, seedCollectedIdentities, type Collection, type RoundObservation,
 } from "./collected-rounds.fixture";
 import type { TestSql } from "./disposable-database.fixture";
 
@@ -25,7 +25,8 @@ export const awardedRound = (attempt: number, step: number, party = MY_PARTY, mo
  * - 105 저녁에 처음 본 공고(내일 개찰). 106 저녁에 처음 봤는데 이미 명단이 있는 공고(사흘 전 개찰).
  * - 107 재처리가 명단을 실었다. 다음 build까지 보이지 않는다.
  * - 108 저녁에 유찰, 109는 그 재공고(내일 개찰).
- * - 110 개찰이 공고보다 45일 넘게 뒤인 회차. 112 기초금액을 잃은 정정. 115 예정가격이 단가인 회차. 116 낙찰 결정이 없는 명단.
+ * - 110 개찰이 공고보다 45일 넘게 뒤인 회차. 112 기초금액을 잃은 정정. 116 낙찰 결정이 없는 명단.
+ * - 115 예정가격이 단가인 회차. 참가제한지역이 둘이다.
  * - 113 저녁에 결과가 나왔고, 새벽 대조가 더 이른 관측을 늦게 실었다. 최신은 관측 번호로 고르므로 결과가 남는다.
  * - 114 둘째 build가 읽기 5분 전에 끝난 발행이 실었다. 이미 build에 있다.
  */
@@ -34,7 +35,7 @@ export const COLLECTIONS: Readonly<Record<"noon" | "afternoon" | "margin" | "eve
     mode: "poll-open", endedAt: "2026-12-14T01:00:00Z", progressedAt: "2026-12-14T01:01:00Z",
     rounds: [
       ...[101, 103, 104, 107, 108, 111, 113, 114, 115, 116].map((attempt) => openRound(attempt)),
-      openRound(102, { eligibilityArea: OTHER_ELIGIBILITY_AREA }),
+      openRound(102, { eligibilityAreas: [OTHER_ELIGIBILITY_AREA] }),
       openRound(110, { openedAt: "2026-12-14T02:00:00Z", announcedAt: "2026-10-01T00:00:00Z" }),
       openRound(112, { sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
     ],
@@ -59,7 +60,7 @@ export const COLLECTIONS: Readonly<Record<"noon" | "afternoon" | "margin" | "eve
       { ...openRound(111), revision: 2111, status: "공고취소" },
       { ...openRound(112), revision: 2112, base: null },
       awardedRound(113, 2, OTHER_PARTY, { observation: 5113, sido: REGIONS.sido.two, sigungu: REGIONS.sigungu.two }),
-      awardedRound(115, 2, OTHER_PARTY, { planned: "1250.00" }),
+      awardedRound(115, 2, OTHER_PARTY, { planned: "1250.00", eligibilityAreas: [ELIGIBILITY_AREA, OTHER_ELIGIBILITY_AREA] }),
       { ...openRound(116), revision: 2116, status: "입찰마감", roster: BOTH, planned: "9950000.00" },
     ],
   },

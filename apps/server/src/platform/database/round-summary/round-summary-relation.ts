@@ -25,7 +25,7 @@ export interface RoundSummaryRelation {
   readonly rows: SQL;
   /**
    * 다른 표에서 나온 공고마다 회차 요약 한 줄을 찾는다. `cross join ${at(...)} summary`나 `left join ${at(...)} summary on true`로 쓴다. 조건은 찾는
-   * 줄의 별칭을 받아 적는다. 줄은 많아야 하나라 `limit 1`이 답을 바꾸지 않는다. 그 limit이 활성 요약 전체(운영 200만 줄)를 해시하는 계획을 막는다.
+   * 줄의 별칭을 받아 적는다. 줄은 많아야 하나라 `limit 1`이 답을 바꾸지 않는다. 그 limit이 활성 요약 전체를 해시하는 계획을 막는다.
    */
   readonly at: (auctionAttemptId: SQL, condition?: RoundCondition) => SQL;
 }
@@ -82,6 +82,9 @@ function collectedRoundOf(attempt: SQL, collected: CollectedRounds): SQL {
  * `결과가 처음 보인 시각`은 build에 이미 명단이 있던 회차면 그 값을 잇고, 아니면 명단을 처음 실은 발행이 끝난 시각이다. build 뒤에 처음 수집한 공고도
  * 같다. 다음 build의 빌더도 같은 시각을 적어, build가 바뀌어도 이 시각이 바뀌지 않는다. 예외는 둘이다(ADR 0139 결정 5) — 재처리만 실은 명단은 발행 시각이 없어
  * build 전까지 모름(null)이고, build가 반영 중인 발행을 읽었으면 그 build가 활성이 될 때 몇 분 이른 시각으로 바뀐다.
+ *
+ * 앞 build의 요약(`prior`)은 한 줄뿐인데도 `limit 1`로 찾는다. 그냥 join하면 멈춘 뒤 대조처럼 수집한 공고가 많이 쌓였을 때 planner가 앞 build 전체를
+ * hash로 읽어 조회가 몇 초로 뛴다.
  */
 function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
   return sql`
@@ -101,7 +104,11 @@ function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
       cross join ${latestRevisionOf(sql`key.auction_attempt_id`)}
       join core.auction_organization purchaser on purchaser.auction_revision_id = latest.auction_revision_id and purchaser.role = 'purchaser'
       left join core.award_decision award on award.auction_revision_id = latest.auction_revision_id
-      left join mart.org_round_summary prior on prior.build_id = ${source.buildId}::bigint and prior.auction_attempt_id = key.auction_attempt_id
+      left join lateral (
+        select stored.list_count, stored.result_visible_at from mart.org_round_summary stored
+         where stored.build_id = ${source.buildId}::bigint and stored.auction_attempt_id = key.auction_attempt_id
+         limit 1
+      ) prior on true
      where latest.announced_at is not null and latest.base_amount is not null`;
 }
 

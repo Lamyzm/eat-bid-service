@@ -114,6 +114,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/businesses/{businessId}/location",
       // 내 계정 전화번호다(#401). 조회와 통째 교체 두 method가 한 path에 있고 null이면 지운다.
       "/api/v1/me/contact-phone",
+      // 넣을 공고 목록의 `넣음` 표시가 읽는 개찰 전 넣은 공고다(#1334).
+      "/api/v1/me/entered-auctions",
       "/api/v1/me/filter-combinations",
       "/api/v1/me/filter-combinations/counts",
       "/api/v1/me/filter-combinations/{filterCombinationId}",
@@ -325,6 +327,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyAuctionLedgerArrivals",
         "listMyBidBoardArrivals",
         "listMyBusinesses",
+        "listMyEnteredAuctions",
         "listMyFilterCombinations",
         "listMyOpeningDays",
         "listMyRecentBidAreas",

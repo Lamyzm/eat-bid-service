@@ -53,7 +53,7 @@ export interface RoundObservation {
   readonly planned?: string | null;
   readonly sido?: number;
   readonly sigungu?: number;
-  readonly eligibilityArea?: number;
+  readonly eligibilityAreas?: readonly number[];
   /** 비우면 90%다. null이면 원천이 하한율을 적지 않은 공고다. */
   readonly floor?: string | null;
   readonly items?: readonly number[];
@@ -167,8 +167,9 @@ async function seedRevision(owner: TestSql, round: RoundObservation): Promise<vo
       ${`합성 공고 ${attempt}`}, ' 육류 ', ${announcedAt}, ${round.openedAt}, ${base}, ${planned}, ${floor}, 'KRW', ${roster?.length ?? null}, ${roster?.length ?? null}, true)`;
   await owner`insert into core.auction_organization (auction_revision_id, organization_id, role) values (${revision}, ${round.purchaser ?? PURCHASER}, 'purchaser')`;
   const codes = [
-    [61, "award_method"], [round.eligibilityArea ?? ELIGIBILITY_AREA, "eligibility_area"], [round.sido ?? REGIONS.sido.one, "location_sido"],
-    [round.sigungu ?? REGIONS.sigungu.one, "location_sigungu"], ...(round.items ?? []).map((item) => [item, "item"] as const),
+    [61, "award_method"], [round.sido ?? REGIONS.sido.one, "location_sido"], [round.sigungu ?? REGIONS.sigungu.one, "location_sigungu"],
+    ...(round.eligibilityAreas ?? [ELIGIBILITY_AREA]).map((area) => [area, "eligibility_area"] as const),
+    ...(round.items ?? []).map((item) => [item, "item"] as const),
   ] as const;
   for (const [code, role] of codes) {
     await owner`insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role) values (${revision}, ${code}, ${role})`;

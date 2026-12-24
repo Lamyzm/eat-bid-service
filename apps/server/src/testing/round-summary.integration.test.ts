@@ -9,7 +9,8 @@ import { Effect } from "effect";
 
 import { awardedRound, COLLECTIONS, EVENING_AT, openRound, seedUntilSecondBuild, TOMORROW } from "../../fixtures/collected-day.fixture";
 import {
-  AREA_ONLY_BUSINESS_NUMBER, buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, ELIGIBILITY_AREA, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_PARTY, PURCHASER,
+  AREA_ONLY_BUSINESS_NUMBER, buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, ELIGIBILITY_AREA, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_ELIGIBILITY_AREA, OTHER_PARTY,
+  PURCHASER,
 } from "../../fixtures/collected-rounds.fixture";
 import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
@@ -42,7 +43,7 @@ import { DrizzleOpeningDayListReader } from "../modules/procurement/opening-day/
 import { DrizzleOpeningDayReader } from "../modules/procurement/opening-day/infrastructure/drizzle/drizzle-opening-day-reader";
 import { roundSummaryRelation } from "../platform/database/round-summary/round-summary-relation";
 import { readRoundSummarySource } from "../platform/database/round-summary/round-summary-source";
-import { createUnitOfWork } from "../platform/database/unit-of-work";
+import { createUnitOfWork, type TransactionHandle } from "../platform/database/unit-of-work";
 
 const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
   task: "1344-round-summary",
@@ -222,7 +223,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       expect(await screen()).toEqual({
         results: { counts: 3, feed: 3, feedDay: "2026-12-14", today: 3 }, opened: 3, opening: { counts: 12, dayList: 12, day: 12 },
         won: { home: 2, period: 2, ranking: 2 }, school: { head: 12, past: 12, area: 11 }, firm: { ledger: 3, shared: 3 },
-        area: { decided: 3, business: 11, sharedWithFirm: 3, sharedList: 3 },
+        area: { decided: 3, otherOnly: 0, business: 11, sharedWithFirm: 3, sharedList: 3 },
         resultsThrough: "2026-12-14T11:35:00Z", nextOpening: null,
       });
 
@@ -230,11 +231,12 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       // 오늘 결과에 102·106·113·115·116이 더해진다. 격리된 110은 세지 않는다. 결과가 나온 오늘 개찰에는 유찰된 103·108이 들고 사흘 전에 개찰한 106은 들지
       // 않는다. 취소된 111과 기초금액을 잃은 112는 오늘 개찰에서 빠진다. 학교와 업체의 장부는 취소된 회차도 지난 공고로 세어 112만 빠진다.
       // 내 낙찰에는 102와 116이 더해진다. 116은 낙찰 결정이 없지만 하한 위 최저를 내 업체가 냈다.
-      // 102는 결과 개정본의 참가제한지역이 내 지역이라 지역으로 세는 칸에 새로 든다.
+      // 102는 결과 개정본의 참가제한지역이 내 지역이라 지역으로 세는 칸에 새로 든다. 두 지역을 함께 물어도 지역이 둘인 115는 한 번만 센다. 다른 지역만 물으면
+      // 115 하나다. 앞 개정본만 그 지역이던 102는 들지 않는다.
       expect(await screen()).toEqual({
         results: { counts: 8, feed: 8, feedDay: "2026-12-14", today: 8 }, opened: 9, opening: { counts: 10, dayList: 10, day: 10 },
         won: { home: 4, period: 4, ranking: 4 }, school: { head: 11, past: 11, area: 11 }, firm: { ledger: 7, shared: 7 },
-        area: { decided: 9, business: 11, sharedWithFirm: 7, sharedList: 7 },
+        area: { decided: 9, otherOnly: 1, business: 11, sharedWithFirm: 7, sharedList: 7 },
         resultsThrough: EVENING_AT, nextOpening: null,
       });
     });
@@ -270,7 +272,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       expect(collected).toEqual({
         results: { counts: 4, feed: 4, feedDay: "2026-12-18", today: 4 }, opened: 0, opening: { counts: 1, dayList: 12, day: 12 },
         won: { home: 5, period: 5, ranking: 5 }, school: { head: 15, past: 15, area: 15 }, firm: { ledger: 7, shared: 7 },
-        area: { decided: 8, business: 15, sharedWithFirm: 7, sharedList: 7 },
+        area: { decided: 8, otherOnly: 0, business: 15, sharedWithFirm: 7, sharedList: 7 },
         resultsThrough: "2026-12-17T22:20:00Z", nextOpening: null,
       });
       const merged = await mergedRows(api);
@@ -339,10 +341,13 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
     const ranking = await Effect.runPromise(new GetMyWinnerRanking(snapshot, tallies, businesses, ledgerRows, new DrizzleSupplierPartyLabelReader(), clock)
       .execute({ workspaceId: mine.workspaceId, businessIds: null, range: { fromMonth: null, throughMonth: null }, includeCumulative: false, winnerId: null }));
     const school = await organizations.readProfile({ organizationId, range: today });
-    const [past, firmLedger, areaRounds] = await snapshot.run(async (handle) => [
+    const areaRoundsOf = async (handle: TransactionHandle, ...areas: readonly number[]) => await new DrizzleAreaAwardsReader()
+      .findRounds(handle, { ...today, areaIds: areas.map(BigInt), supplierPartyIds: [], registeredBusinessIds: [] });
+    const [past, firmLedger, areaRounds, otherAreaRounds] = await snapshot.run(async (handle) => [
       await ledger.findByOrganization(handle, { ...today, organizationId, supplierPartyIds: [MY_PARTY_ID], withWinner: false }),
       await ledger.findBySupplier(handle, { ...today, supplierPartyId: MY_PARTY_ID }),
-      await new DrizzleAreaAwardsReader().findRounds(handle, { ...today, areaIds: [BigInt(ELIGIBILITY_AREA)], supplierPartyIds: [], registeredBusinessIds: [] }),
+      await areaRoundsOf(handle, ELIGIBILITY_AREA, OTHER_ELIGIBILITY_AREA),
+      await areaRoundsOf(handle, OTHER_ELIGIBILITY_AREA),
     ] as const);
     const shared = await sharedCustomers.compareFirm({ supplierPartyId: MY_PARTY_ID, counterpartWorkspaceIds: [areaWorkspaceId], window: today });
     const sharedList = await sharedCustomers.firmAttempts({ supplierPartyId: MY_PARTY_ID, counterpartWorkspaceId: areaWorkspaceId, window: today, limit: 50 });
@@ -358,7 +363,7 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
       school: { head: school?.summary.auctionCount, past: past.length, area: school?.areas[0]?.auctionCount },
       firm: { ledger: firmLedger.length, shared: shared?.attemptCount },
       // 결과가 나온 지역 공고, 넣을 지역만 정한 사업장의 공고, 그 가운데 내 업체도 넣은 공고(수와 목록)다.
-      area: { decided: areaRounds.length, business: shared?.businesses[0]?.attemptCount, sharedWithFirm: shared?.pairs[0]?.sharedCount, sharedList: sharedList.total },
+      area: { decided: areaRounds.length, otherOnly: otherAreaRounds.length, business: shared?.businesses[0]?.attemptCount, sharedWithFirm: shared?.pairs[0]?.sharedCount, sharedList: sharedList.total },
       resultsThrough: status.visible.resultsThrough?.toString() ?? null,
       nextOpening: regions.nextOpening,
     };
