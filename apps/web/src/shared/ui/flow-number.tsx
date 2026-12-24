@@ -240,13 +240,19 @@ interface FlowNumberProps {
   /** 십진 문자열(`'88.641'`)이나 정수. 금액·비율은 계약의 십진 문자열을 그대로 넘겨 Number로 바꾸며 생기는 흔들림을 막는다. */
   readonly value: `${number}` | number;
   readonly kind: FlowNumberKind;
+  /** 바로 뒤에 다른 글이 이어지면 준다(`FlowText`의 `followed`). */
+  readonly followed?: boolean;
   readonly className?: string;
 }
 
 /** 값 하나를 뜻에 맞는 글자로 바꿔 굴린다. 큰 숫자 자간(`tracking-number`)을 쓴다. */
-export function FlowNumber({ value, kind, className }: FlowNumberProps) {
+export function FlowNumber({ value, kind, followed, className }: FlowNumberProps) {
   return (
-    <FlowText roll='digits' className={cn('tracking-number tabular-nums', className)}>
+    <FlowText
+      roll='digits'
+      followed={followed}
+      className={cn('tracking-number tabular-nums', className)}
+    >
       {formatFlowNumber(value, kind)}
     </FlowText>
   );

@@ -1,7 +1,7 @@
 /**
  * @module 책임: 홈(`/home`)을 켜 둔 동안 자료나 시각이 바뀐 자리만 움직이고, 바뀐 것이 없으면 멈춰 있는지를 실제 브라우저에서 확인한다(#1289).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import { moreWon, watchAnswers } from './support/home/home-intake';
 import {
@@ -10,6 +10,7 @@ import {
   movementFromStart,
   movementOf,
   MOVING,
+  still,
   watchShifts
 } from './support/home/home-motion';
 import { homeReady, openHome, settled, toggle } from './support/home/home-page';
@@ -26,17 +27,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 const oneMoreWon = moreWon(1);
-
-/** 끝이 있는 움직임이 모두 끝날 때까지 기다린다. */
-async function still(page: Page): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => document.getAnimations().filter((it) => it.playState === 'running').length
-      )
-    )
-    .toBe(0);
-}
 
 test('새 낙찰이 들어오면 늘어난 네모만 제 색으로 채워지고 다른 칸은 그대로다', async ({ page }) => {
   const answers = await watchAnswers(page);

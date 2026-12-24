@@ -1,12 +1,13 @@
 /** @module 책임: 접힌 전국 현황판 — 새 공고와 결과의 전국 건수, 시도마다 소식 수를 적은 큰 지도 — 을 그린다. */
 import type { IntakeRegionsV1Response } from '@/api/intake';
 import { formatCount } from '@/shared/lib/number-format';
+import { EntryNumber } from '@/shared/ui/expand-board/entry-number';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
-import { NEWS_NAME, newsCount, newsCountText } from '../utils/news';
+import { NEWS_NAME, newsCount, newsCountText, newsDigits } from '../utils/news';
 import { sidoViews } from '../utils/present-regions';
-import { NewsNumber } from './news-number';
 import { SidoPicture } from './sido-picture';
 
 const FACE_KINDS = ['notices', 'results'] as const;
@@ -31,7 +32,7 @@ export function NationalFace({
                 <TileNumber size='fact'>
                   <span className='sr-only'>{newsCountText(regions.totals[kind], kind, late)}</span>
                   <span aria-hidden>
-                    <NewsNumber kind={kind} count={regions.totals[kind]} late={late} />
+                    <EntryNumber>{newsDigits(regions.totals[kind], kind, late)}</EntryNumber>
                   </span>
                 </TileNumber>
               </dd>
@@ -39,10 +40,14 @@ export function NationalFace({
           ))}
         </dl>
         {/* 지도에 적힌 수의 합이 위의 두 수와 다른 까닭이다. */}
-        {unplaced === 0 ? null : <TileCaption>지역 미표시 {formatCount(unplaced)}</TileCaption>}
+        {unplaced === 0 ? null : (
+          <TileCaption>
+            <FlowText>{`지역 미표시 ${formatCount(unplaced)}`}</FlowText>
+          </TileCaption>
+        )}
       </div>
       <TileFigure>
-        <SidoPicture sidos={sidoViews(regions, { kind: 'all', late })} />
+        <SidoPicture sidos={sidoViews(regions, { kind: 'all', late })} counted='all' />
       </TileFigure>
     </>
   );

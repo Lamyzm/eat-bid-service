@@ -95,7 +95,9 @@
 
 ## 영향
 
-- 화면: `apps/web/src/app/(workspace)/home/_national-board/` 하나로 옮기고 `_national-openings/`와 `_new-notices/`는 지운다. 숫자 굴림과 새 줄이 들어오는 움직임은 #1289가 더한다.
+- 화면: `apps/web/src/app/(workspace)/home/_national-board/` 하나로 옮기고 `_national-openings/`와 `_new-notices/`는 지운다. 새 소식이 들어올 때의 움직임은 #1289가 더했다. 합계와 바뀐 시도의 건수가 바뀌고,
+  건수가 늘어난 시도가 지도에서 한 번 짙어졌다 돌아오며, 새 묶음이 목록 위에서 들어온다. 함께 들어온 소식은 한 번으로 묶는다. 목록을 읽는 중이거나 창이 가려져 있으면
+  움직이지 않고, 볼 소식을 바꿔 달라진 건수에는 번쩍이지 않는다. 움직임의 규칙은 [`../screen-system.md`](../screen-system.md) §9.4가 소유한다.
 - 서버: 새 읽기 둘과 `getMyHome`의 `include=region`(ADR 0137). 있던 읽기에 `include`로 더하지 않고 새 읽기로 낸 까닭은, `include`의 목적이 옛 Web의 응답을 지키는
   것이고 새 읽기는 옛 응답을 건드리지 않기 때문이다. `getIntakeOpenings`는 배포 중에 옛 Web이 부를 수 있어 남긴다.
 - 문서: PDR-0035·0037·0038의 머리, [`../ui-words.md`](../ui-words.md), [`../design-sources.md`](../design-sources.md), ADR 0131의 기능 표를 같은 변경에서 고친다.

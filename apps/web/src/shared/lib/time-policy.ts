@@ -100,6 +100,10 @@ export const pickedMarkTime = elapsedSeconds(0.24);
 
 /** 보는 동안 순위가 바뀐 줄이 새 자리로 가는 시간이다. 함께 바뀌는 막대(`--motion-duration-grow`)·숫자와 같이 끝난다(#1289). */
 export const changedRowTime = elapsedSeconds(0.44);
+/** 새것이 목록 맨 위에 들어오고 보던 것이 그만큼 내려가는 시간이다(`shared/ui/arriving-list`). */
+export const arrivedItemTime = elapsedSeconds(0.44);
+/** 새 소식이 들어온 시도가 한 번 짙어졌다 제 색으로 돌아오는 시간이다. 함께 바뀌는 건수보다 조금 늦게 끝나 어느 곳인지 눈이 따라간다. */
+export const arrivedFlashTime = elapsedSeconds(0.5);
 /** 바뀐 이름이 서서히 서는 시간이다. */
 export const changedTextTime = elapsedSeconds(0.24);
 

@@ -1,5 +1,5 @@
 /** 화면이 실제로 움직였는지를 프레임마다 재는 시험 도구다. 누른 뒤의 모습만 보면 움직이지 않고 바로 바뀐 것과 구별되지 않는다(#1289). */
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * 무엇을 재는가. `box`는 보이는 네모, `digits`는 굴러가는 숫자(NumberFlow) 안의 자리, `text`는 문서의 글자이고, 나머지는 계산된 CSS 속성 이름이다.
@@ -134,6 +134,17 @@ export async function looksDuring<const P extends Probes>(
   return (await page.evaluate(looksSoFar)) as Seen<P>;
 }
 
+/** 끝이 있는 움직임이 모두 끝날 때까지 기다린다. */
+export async function still(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.getAnimations().filter((it) => it.playState === 'running').length
+      )
+    )
+    .toBe(0);
+}
+
 /** 지금부터의 화면 밀림(CLS)을 더해 둔다. */
 export async function watchShifts(page: Page): Promise<() => Promise<number>> {
   await page.evaluate(() => {
@@ -187,4 +198,32 @@ export async function countTurns(page: Page, selector: string): Promise<() => Pr
   }, selector);
   return () =>
     page.evaluate(() => (window as unknown as { homeTurns: { turns: number } }).homeTurns.turns);
+}
+
+/**
+ * 지금부터 `selector`의 요소마다 새로 시작한 움직임을 센다. 차례는 문서에 놓인 차례다. 한꺼번에 온 소식을 한 번에 묶어 움직이는지를 본다.
+ */
+export async function countRuns(page: Page, selector: string): Promise<() => Promise<number[]>> {
+  await page.evaluate((target) => {
+    const seen = new Map<Element, Set<Animation>>();
+    const look = () => {
+      for (const element of document.querySelectorAll(target)) {
+        const runs = seen.get(element) ?? new Set<Animation>();
+        seen.set(element, runs);
+        for (const run of element.getAnimations()) runs.add(run);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+    Object.assign(window, {
+      [`homeRuns ${target}`]: () =>
+        [...document.querySelectorAll(target)].map((element) => seen.get(element)?.size ?? 0)
+    });
+  }, selector);
+  return () =>
+    page.evaluate(
+      (target) =>
+        (window as unknown as Record<string, () => number[]>)[`homeRuns ${target}`]?.() ?? [],
+      selector
+    );
 }

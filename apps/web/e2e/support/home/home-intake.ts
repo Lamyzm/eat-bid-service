@@ -88,10 +88,17 @@ export async function lookAgain(page: Page): Promise<void> {
   await status;
 }
 
-/** 창을 가리거나 다시 보인 것으로 만든다. */
+/**
+ * 창을 가리거나 다시 보인 것으로 만든다. 화면은 `hidden`을, TanStack Query는 `visibilityState`를 본다. 다시 보이면 화면이 수집 표지를 바로 읽으므로 그
+ * 답까지 기다린다.
+ */
 export async function hideTab(page: Page, hidden: boolean): Promise<void> {
+  const status = hidden ? null : page.waitForResponse('**/api/v1/intake/status*');
   await page.evaluate((isHidden) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: isHidden });
+    const states = { hidden: isHidden, visibilityState: isHidden ? 'hidden' : 'visible' };
+    for (const [name, value] of Object.entries(states))
+      Object.defineProperty(document, name, { configurable: true, value });
     document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
   }, hidden);
+  await status;
 }

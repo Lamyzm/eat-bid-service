@@ -22,7 +22,7 @@
     "pretest:e2e:today": "pnpm --filter @eatbid/domain build && pnpm --filter @eatbid/contracts build && pnpm --filter @eatbid/state-words build",
     "test:e2e:today": "playwright test result-screen.spec.ts review-screen.spec.ts analysis-screen.spec.ts today-intake.spec.ts area-detail.spec.ts work-screen.spec.ts school-screen.spec.ts firm-screen.spec.ts layout-width.spec.ts layout-grammar.spec.ts",
     "pretest:e2e:home": "pnpm --filter @eatbid/domain build && pnpm --filter @eatbid/contracts build && pnpm --filter @eatbid/state-words build",
-    "test:e2e:home": "playwright test home-screen.spec.ts home-tiles.spec.ts home-touch.spec.ts home-narrow.spec.ts home-failures.spec.ts home-national.spec.ts home-national-feed.spec.ts home-national-states.spec.ts home-motion.spec.ts home-dots.spec.ts home-live.spec.ts home-live-clock.spec.ts",
+    "test:e2e:home": "playwright test home-screen.spec.ts home-tiles.spec.ts home-touch.spec.ts home-narrow.spec.ts home-failures.spec.ts home-national.spec.ts home-national-feed.spec.ts home-national-states.spec.ts home-national-motion.spec.ts home-motion.spec.ts home-dots.spec.ts home-live.spec.ts home-live-clock.spec.ts",
     "pretest:e2e:cache": "pnpm --filter @eatbid/domain build && pnpm --filter @eatbid/contracts build && pnpm --filter @eatbid/state-words build",
     "test:e2e:cache": "playwright test --config playwright.cache.config.ts",
     "pretest:e2e:guards": "pnpm --filter @eatbid/domain build && pnpm --filter @eatbid/contracts build && pnpm --filter @eatbid/state-words build",
