@@ -8,6 +8,7 @@ import { instantMilliseconds, kstDateTextOf, kstTimeOf } from '@/shared/lib/inst
 import { formatCount } from '@/shared/lib/number-format';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
+import { isUnread, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { leftMinutesText, relativeDay, timeText } from '@/app/(workspace)/home/_utils/kst-text';
 
 export type OpeningDay = Extract<MyHomeOpeningDayWire, { kind: 'rows' }>;
@@ -37,7 +38,11 @@ export interface DialHour {
  */
 export type ClockView =
   | { readonly kind: 'no-business' }
-  | { readonly kind: 'no-notices' }
+  | {
+      readonly kind: 'no-notices';
+      /** 넣은 적이 있는가다. 확장이 보지 못한 투찰은 결과를 읽어야 알므로, 넣은 적이 있으면 결과를 못 읽은 날의 0건을 믿을 수 없다. */
+      readonly hasEntered: boolean;
+    }
   | { readonly kind: 'results-only'; readonly openingDay: OpeningDay | null }
   | { readonly kind: 'opening-day'; readonly openingDay: OpeningDay };
 
@@ -71,9 +76,10 @@ export function clockView(home: MyHomeV2Response): ClockView {
     return connected
       ? { kind: 'opening-day', openingDay }
       : { kind: 'results-only', openingDay: resultedOnly(openingDay) };
-  return !connected && hasEntered(home)
+  const entered = hasEntered(home);
+  return !connected && entered
     ? { kind: 'results-only', openingDay: null }
-    : { kind: 'no-notices' };
+    : { kind: 'no-notices', hasEntered: entered };
 }
 
 export function clockTitle(view: ClockView): string {
@@ -151,15 +157,20 @@ export function dialHours(openingDay: OpeningDay, now: number): readonly DialHou
 
 /** 기본 칸 가운데의 큰 글과 그 아래 한 줄이다. */
 export interface ClockFace {
-  readonly main: string;
+  /** 수집이 늦어 아직 읽지 못한 건수면 null이다. */
+  readonly main: string | null;
   readonly sub: string;
 }
 
-export function clockFace(view: ClockView, now: number): ClockFace {
-  if (view.kind === 'no-business' || view.kind === 'no-notices')
-    return { main: formatCount(0), sub: '넣은 공고' };
+/** `late`는 수집이 늦은 갈래다. */
+export function clockFace(view: ClockView, now: number, late: readonly IntakeLane[]): ClockFace {
+  const resultedText = (count: number) =>
+    isUnread(count, 'results', late) ? null : formatCount(count);
+  if (view.kind === 'no-business') return { main: formatCount(0), sub: '넣은 공고' };
+  if (view.kind === 'no-notices')
+    return { main: view.hasEntered ? resultedText(0) : formatCount(0), sub: '넣은 공고' };
   if (view.kind === 'results-only')
-    return { main: formatCount(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
+    return { main: resultedText(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
   const { openingDay } = view;
   const next = nextOpening(openingDay, now);
   if (next === null)
