@@ -87,7 +87,8 @@ function collectedRoundOf(attempt: SQL, collected: CollectedRounds): SQL {
  * 공고마다 최신 개정본 하나를 요약한다. 공고 시각·기초금액이 없거나 구매기관이 없는 개정본은 빌더처럼 행을 내지 않는다.
  *
  * `결과가 처음 보인 시각`은 build에 이미 명단이 있던 회차면 그 값을 잇고, 아니면 명단을 처음 실은 발행이 끝난 시각이다. build 뒤에 처음 수집한 공고도
- * 같다. 다음 build의 빌더도 같은 시각을 적어, build가 바뀌어도 이 시각이 바뀌지 않는다. 재처리가 실은 명단은 발행 시각이 없어 build 전까지 모름(null)이다.
+ * 같다. 다음 build의 빌더도 같은 시각을 적어, build가 바뀌어도 이 시각이 바뀌지 않는다. 예외는 둘이다(ADR 0139 결정 5) — 재처리만 실은 명단은 발행 시각이 없어
+ * build 전까지 모름(null)이고, build가 반영 중인 발행을 읽었으면 그 build가 활성이 될 때 몇 분 이른 시각으로 바뀐다.
  */
 function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
   const comparable = sql`latest.planned_amount > 0 and latest.base_amount > 0

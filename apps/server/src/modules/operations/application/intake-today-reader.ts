@@ -106,7 +106,10 @@ export interface IntakeTodayWindow {
 export interface IntakeTodayScope {
   readonly kind: IntakeTodayKind;
   readonly buildId: bigint | null;
-  /** 결과 갈래가 읽을 회차 요약의 기준이다(ADR 0139). 새 공고 갈래이거나 활성 build가 없으면 null이다. */
+  /**
+   * 결과 갈래가 읽을 회차 요약의 기준이다(ADR 0139). 이 use case는 스냅샷 하나를 열지 않고 문장을 나눠 읽으므로, 처음 읽은 기준을 문장마다 넘겨야 같은
+   * 수집까지 센다. use case는 값을 풀어 보지 않는다. 새 공고 갈래이거나 활성 build가 없으면 null이다.
+   */
   readonly rounds: RoundSummarySource | null;
   readonly window: IntakeTodayWindow;
   /**
@@ -164,8 +167,10 @@ export interface IntakeTodayItemCountsRecord {
   readonly unknownItemCount: number;
 }
 
-/** 개찰 예정 수다. 그 날 공고가 없으면 `day`가 null이다. */
+/** 개찰 예정 수다. 그 날 공고가 없으면 `dayStart`가 null이다. */
 export interface IntakeOpeningsRecord {
+  /** 수를 센 회차 요약의 build다. 수와 같은 스냅샷에서 읽는다. */
+  readonly lineage: MartBuildLineage;
   /** 고른 개찰일 0시(KST)다. 오늘 또는 창 안의 가장 이른 개찰일이다. */
   readonly dayStart: Temporal.Instant | null;
   readonly total: number;
@@ -192,7 +197,7 @@ export interface IntakeTodayReader {
   lastArrivalBefore(scope: IntakeTodayScope & { readonly buildId: bigint }): Promise<Temporal.Instant | null>;
   /**
    * 회차 요약에서 `[from, until)`에 개찰하는 공고 가운데 가장 이른 KST 개찰일의 공고 수와 공고지역 시도별 수다. 격리된 회차와 최신
-   * 개정본의 eaT 상태 이름이 `공고취소`인 공고는 세지 않는다.
+   * 개정본의 eaT 상태 이름이 `공고취소`인 공고는 세지 않는다. 활성 build가 없으면 null이다.
    */
-  openings(input: { readonly rounds: RoundSummarySource | null; readonly from: Temporal.Instant; readonly until: Temporal.Instant; readonly asOf: Temporal.Instant }): Promise<IntakeOpeningsRecord>;
+  openings(input: { readonly from: Temporal.Instant; readonly until: Temporal.Instant; readonly asOf: Temporal.Instant }): Promise<IntakeOpeningsRecord | null>;
 }

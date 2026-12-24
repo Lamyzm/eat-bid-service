@@ -60,18 +60,11 @@ export class ReadIntakeOpenings {
   private async read(asOf: Temporal.Instant): Promise<IntakeOpenings> {
     const today = kstDayOf(asOf);
     const from = kstDayStart(today);
-    // 회차 요약은 결과 갈래와 같은 mart다. 기준을 한 번 정해 수와 계보가 같은 build를 말하게 한다.
-    const build = await this.reader.activeBuild("results");
-    if (build === null) return { asOf, lineage: null, opening: null };
-    const { lineage, rounds } = build;
-    const counted = await this.reader.openings({
-      rounds,
-      from,
-      // 오늘을 포함해 14일 뒤 하루까지다 — 토요일이면 월요일, 긴 연휴도 덮는다.
-      until: from.add({ hours: 24 * (INTAKE_OPENINGS_LOOKAHEAD_DAYS + 1) }),
-      asOf,
-    });
-    if (counted.dayStart === null) return { asOf, lineage, opening: null };
+    // 오늘을 포함해 14일 뒤 하루까지다 — 토요일이면 월요일, 긴 연휴도 덮는다.
+    const until = from.add({ hours: 24 * (INTAKE_OPENINGS_LOOKAHEAD_DAYS + 1) });
+    const counted = await this.reader.openings({ from, until, asOf });
+    const lineage = counted?.lineage ?? null;
+    if (counted === null || counted.dayStart === null) return { asOf, lineage, opening: null };
     const day = kstDayOf(counted.dayStart);
     return {
       asOf,

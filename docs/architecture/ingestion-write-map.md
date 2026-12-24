@@ -122,7 +122,7 @@ seed도 두 표에 행을 넣지 않으므로 운영 DB의 `core.code_mapping`·
 
 - API(`apps/server`)는 `core`·`mart`·`app`을 읽고, `ingest`에서는 아래 표만 읽는다(SELECT만). 권한은 `infra/base/db-provisioning.sql`이 소유한다.
   - `ingest.collection_source`·`ingest.run`: 관제 화면과 수집 표지(ADR 0092 결정 6).
-  - `ingest.publication`·`ingest.publication_record`: 회차 요약 build 뒤에 발행한 공고 찾기([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md) 결정 8).
+  - `ingest.publication`·`ingest.publication_record`의 상태·시각·번호 열: 회차 요약 build 뒤에 발행한 공고 찾기, 수집 표지의 `resultsThrough`, 오늘 수집 회차가 끝난 시각([ADR 0139](../adr/0139-round-summary-reads-fresh-collections.md) 결정 8).
 - mart build는 `core`와 함께 `ingest.publication`·`publication_record`·`normalized_record`(발행이 실은
   record type)와 `ingest.run`(수집 mode)을 읽고, `open_auction_snapshot`은 봉인된 release의 목록 관측을
   R2에서 다시 읽는다.

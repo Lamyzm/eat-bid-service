@@ -873,8 +873,8 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
      and r.ended_at >= active.read_at - interval '24 hours'
     join ingest.publication p on p.run_id = r.run_id and p.status = 'published'
      and greatest(p.activated_at, p.projection_progressed_at) >= active.read_at - interval '10 minutes'
-    join ingest.publication_record m on m.publication_id = p.publication_id
-    join core.auction_revision v on v.normalized_record_id = m.normalized_record_id
+    left join ingest.publication_record m on m.publication_id = p.publication_id
+    left join core.auction_revision v on v.normalized_record_id = m.normalized_record_id
    group by active.read_at;
   ```
 

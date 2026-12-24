@@ -38,7 +38,7 @@ export const auctionRosterBundleRowSchema = z.strictObject({
  * 공고 하나의 명단이다.
  * - `observed`: 명단을 관측했다. 줄은 원천 명단 순서다.
  * - `pending`: 개찰 + 20분이 안 지났거나 명단을 아직 관측하지 못했다. 결과 화면과 같은 규칙으로 줄을 싣지 않는다(12-14 결정 9).
- * - `not-found`: 활성 회차 요약에 없는 공고다(없는 id, 격리된 회차).
+ * - `not-found`: 회차 요약에 없는 공고다(없는 id, 아직 요약에 들지 않은 공고, 격리된 회차).
  */
 export const auctionRosterBundleSchema = z.discriminatedUnion("state", [
   z.strictObject({

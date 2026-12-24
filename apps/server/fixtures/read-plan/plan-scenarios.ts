@@ -1059,7 +1059,7 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.lastArrivalBefore(notices);
       await reader.page(results, { sidoId: null, runId: null, cursor: null, perRun: null, limit: 60 });
       await reader.winners(results, 10);
-      await reader.openings({ rounds, from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
+      await reader.openings({ from: window.from, until: window.from.add({ hours: 24 * 15 }), asOf: samples.anchor });
     },
   },
   {

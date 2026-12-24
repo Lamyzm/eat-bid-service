@@ -163,7 +163,7 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       expect([evening.get("115")?.awarded_bid_rate, evening.get("115")?.day_floor_bid_rate]).toEqual([null, null]);
       // 유찰과 취소는 명단이 없고 결과가 들어온 시각도 없다.
       expect(["103", "108", "111"].map((attempt) => visibleAt(evening.get(attempt)))).toEqual([null, null, null]);
-      expect([evening.get("103")?.list_count, evening.get("106")?.list_count]).toEqual([null, "2"].map((value) => value === null ? null : Number(value)));
+      expect([evening.get("103")?.list_count, evening.get("106")?.list_count]).toEqual([null, 2]);
       expect(evening.get("110")?.quarantine_reason).toBe("opening-gap-over-45-days");
       // 기초금액을 잃은 정정은 빌더처럼 줄을 내지 않는다. 재처리가 실은 명단은 아직 build의 줄 그대로다.
       expect([evening.has("112"), evening.get("107")?.list_count]).toEqual([false, null]);

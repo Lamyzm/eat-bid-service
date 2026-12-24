@@ -16,7 +16,8 @@ export const ROUND_SUMMARY_MART = "org_round_summary";
 
 /**
  * 결과를 싣는 정기 수집의 모드다. `poll-open`은 상태가 바뀐 공고의 명단도 받고, `daily-reconcile`은 낮에 놓친 회차를 줍는다. 재처리(`replay`)와
- * 백필(`backfill`)은 지난 회차 수천 건을 한 번에 다시 발행해 화면 조회가 그 전부를 core에서 읽게 되므로 넣지 않는다 — 다음 build가 반영한다.
+ * 백필(`backfill`)은 지난 회차 수천 건을 한 번에 다시 발행해 화면 조회가 그 전부를 core에서 읽게 되므로 넣지 않는다 — 다음 build가 반영한다. 화면의 갈래와 모드의
+ * 대응은 `intake-status-sql.ts`의 `INTAKE_LANE_MODES`가 따로 갖는다.
  */
 export const RESULT_COLLECTION_MODES = ["poll-results", "poll-open", "daily-reconcile"] as const;
 
