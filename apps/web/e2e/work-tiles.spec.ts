@@ -91,7 +91,7 @@ test('거름을 바꾸고 새 자료가 들어와도 다른 칸이 밀리지 않
         })
       );
   const stood = await places();
-  for (const key of ['floor-88', 'recent', 'fresh']) {
+  for (const key of ['rebid', 'recent', 'fresh']) {
     await chip(page, key).click();
     await workReady(page);
     expect(await tileBoxes(page), key).toEqual(before);

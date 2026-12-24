@@ -5,6 +5,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { workArea } from './support/work/areas';
+import type { NoticeNarrowing } from './support/work/filter';
 import {
   chip,
   clear,
@@ -234,7 +235,7 @@ test('처음 켜진 품목 조건을 빼면 모든 품목이 나오고, 품목 �
   await expectTotal(page, RECENT);
 });
 
-test('처음 거름에 품목을 더하면 공고가 줄지 않고 함께 보던 품목 미표시도 남는다', async ({
+test('처음 거름에 품목을 더하면 직접 고른 것이 되어 품목 미표시가 빠지고, 눌러 다시 함께 본다', async ({
   page
 }) => {
   await openWork(page, { search: '?open=item' });
@@ -242,7 +243,10 @@ test('처음 거름에 품목을 더하면 공고가 줄지 않고 함께 보던
   await group.getByRole('button', { name: /^수산물 / }).click();
   await workReady(page);
   await page.keyboard.press('Escape');
-  await expectTotal(page, { ...RECENT, items: ['육류', '가금류', '수산물'] });
+  const picked: NoticeNarrowing = { ...RECENT_AREAS, items: ['육류', '가금류', '수산물'] };
+  await expectTotal(page, picked);
+  await chip(page, 'item-unknown').click();
+  await expectTotal(page, { ...picked, itemUnknown: 'include' });
 });
 
 test('학교 이름으로 찾고, 지역 이름을 적으면 그 지역으로 거르는 줄이 표를 밀지 않고 뜬다', async ({
