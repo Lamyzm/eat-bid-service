@@ -8,10 +8,11 @@ const submissionRow = {
   observation_id: "5052", normalized_record_id: "4817", source_system: "eat",
   content_sha256: "a".repeat(64),
   observed_at: "2026-09-06T17:18:17.785575Z", observed_at_count: 1,
+  opened_at: "2026-09-06T16:00:00Z", latest_opened_at: "2026-09-07T16:00:00Z",
   submission_id: "9007199254740993", roster_ordinal: 0, supplier_party_id: "30",
   source_supplier_account_id: "40", supplier_name: "관측 업체",
   amount: "1000000000000.01", effective_amount: null, currency: "KRW", bid_rate: "100.001",
-  rank: null, submitted_at: null,
+  rank: null, submitted_at: null, draw_numbers: ["7", "12"],
   status_id: "50", status_code: "005", status_scheme: "eat:bid-status", status_label: "낙찰실패",
   withdrawal_id: null, withdrawal_code: null, withdrawal_scheme: null, withdrawal_label: null,
   awarded_roster_ordinal: null, awarded_amount: null, award_currency: null,
@@ -38,6 +39,9 @@ describe("회차 명단 조회 경계", () => {
     expect(result?.rows[0]?.submissionId).toBe(9007199254740993n);
     expect(result?.rows[0]?.supplierName).toBe("관측 업체");
     expect(result?.rows[0]?.rank).toBeNull();
+    expect(result?.rows[0]?.drawNumbers).toEqual(["7", "12"]);
+    expect(result?.openedAt?.toString()).toBe("2026-09-06T16:00:00Z");
+    expect(result?.latestOpenedAt?.toString()).toBe("2026-09-07T16:00:00Z");
     expect(result?.observedAt.toString()).toBe("2026-09-06T17:18:17.785575Z");
   });
   test("관측 시각 근거가 없거나 하나로 모이지 않으면 회차를 못 찾은 것과 구분한다", async () => {

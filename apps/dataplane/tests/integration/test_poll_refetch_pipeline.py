@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
 
+import pytest
+
 from eatbid.composition import Application
 from eatbid.ingest.postgres_first_seen import PsycopgFirstSeenRecorder
 from eatbid.ingest.postgres_release_repository import PsycopgSourceReleaseRepository
+from eatbid.ingest.release_repository import ReleaseObservationMembershipError
 from eatbid.mart.eligibility_round import fill_eligibility_round
 from eatbid.mart.models import DEFAULT_REGION_SCHEME
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
@@ -487,3 +491,37 @@ def test_backfill_발행의_build_marts는_열린_공고_스냅샷_build를_만�
         "eligibility_round",
     }
     assert _스냅샷_build_수(pipeline_services, identity["publication_id"]) == 0
+
+
+def test_상세를_받다_끊긴_회차는_다음_회차의_검증이_닫고_더_이어_받지_못한다(
+    pipeline_services: PipelineServices, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR 0135. 기준 release를 읽지 않는 재대조로, 다른 시험의 기준이 되지 않게 T0보다 이른 시각에 만든다."""
+    listed = LIST_FIXTURE.read_bytes()
+    끊긴_시각 = T0 - timedelta(days=30)
+    다음_시각 = 끊긴_시각 + timedelta(days=1)
+    끊긴_회차 = _발견(
+        pipeline_services, round_number=24, mode="daily-reconcile", list_body=listed, as_of=끊긴_시각
+    )
+    다음_회차 = _발견(
+        pipeline_services, round_number=25, mode="daily-reconcile", list_body=listed, as_of=다음_시각
+    )
+    capsys.readouterr()
+
+    _상세까지_발행한다(pipeline_services, 다음_회차, round_number=25, at=다음_시각)
+
+    assert _release_상태(pipeline_services, 다음_회차.source_release_id)[0] == "sealed"
+    assert _release_상태(pipeline_services, 끊긴_회차.source_release_id)[0] == "failed"
+    닫힘 = {
+        (event["event"], event.get("source_release_id"))
+        for event in map(json.loads, capsys.readouterr().err.splitlines())
+    }
+    assert ("superseded-release-closed", str(끊긴_회차.source_release_id)) in 닫힘
+    with pytest.raises(ReleaseObservationMembershipError):
+        _애플리케이션(pipeline_services, fetched_at=다음_시각).capture(
+            SimpleNamespace(
+                source_release_id=끊긴_회차.source_release_id,
+                run_id=_정체성(24)["detail_run_id"],
+                external_bid_id="5610615",
+            )
+        )

@@ -4,6 +4,8 @@
 - Accepted: 2026-12-14(#935 — 성수기 크기·시간 측정이 Consequences의 문을 지남)
 - Date: 2026-12-10
 - Supersedes: 없음
+- 예외: 개찰 하루 응답 `getOpeningDay`는 낙찰 업체 이름을 싣지만 결정 6의 이용권 판정을 걸지 않는다. 그 대신 최근 366일만 연다
+  ([ADR 0134](0134-reserve-price-draw-and-opening-day.md) 결정 6).
 - 함께 보는 결정: [ADR 0034](0034-mart-build-identity-and-atomic-activation.md)(build 원장·원자적 활성화·partition 처방),
   [ADR 0060](0060-history-marts-on-schedule.md)(과거 기록 mart는 예약 빌드), [ADR 0061](0061-record-scoped-exclusion.md)
   (제외 원장), [ADR 0063](0063-supplier-label-lives-on-the-submission.md)(업체명은 투찰 행에),

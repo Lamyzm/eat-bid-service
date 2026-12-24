@@ -87,6 +87,11 @@
       "import": "./src/api/v1/intake/index.ts",
       "default": "./src/api/v1/intake/index.ts"
     },
+    "./api/v1/opening-days": {
+      "types": "./src/api/v1/opening-days/index.ts",
+      "import": "./src/api/v1/opening-days/index.ts",
+      "default": "./src/api/v1/opening-days/index.ts"
+    },
     "./api/v1/organizations": {
       "types": "./src/api/v1/organizations/index.ts",
       "import": "./src/api/v1/organizations/index.ts",
