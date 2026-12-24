@@ -85,7 +85,10 @@ test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리�
   page
 }) => {
   const clock = await openClock(page, nextOpeningIn(10 * MINUTE + 3 * SECOND));
-  await expect(clock).toContainText('10분 00초');
+  // `10분 00초`는 1초만 보인다. 프레임마다 봐야 놓치지 않는다.
+  await page.waitForFunction(() =>
+    document.querySelector('[data-tile="clock"]')?.textContent?.includes('분 00초')
+  );
   const seen = await looksDuring(
     page,
     {

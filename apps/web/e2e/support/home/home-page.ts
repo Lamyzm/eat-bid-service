@@ -115,9 +115,13 @@ export const documentHeight = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollHeight);
 
 /** 칸마다 놓인 자리다. */
-export const tileBoxes = (page: Page) =>
-  page
+export async function tileBoxes(page: Page): Promise<string[]> {
+  // 마우스가 놓인 칸은 살짝 떠올라 있다. 자리만 견주도록 마우스를 치우고 센다.
+  await page.mouse.move(2, 2);
+  await settled(page);
+  return await page
     .locator('[data-slot="board-tile"]')
     .evaluateAll((all) =>
       all.map((tile) => Object.values(tile.getBoundingClientRect().toJSON()).join())
     );
+}
