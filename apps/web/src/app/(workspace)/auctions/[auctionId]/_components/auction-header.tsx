@@ -32,7 +32,7 @@ export function AuctionHeader() {
         ) : (
           <Link
             href={buildSchoolRoute({ organizationId })}
-            className='underline decoration-line-2 decoration-2 underline-offset-5 hover:decoration-current'
+            className='underline decoration-line-2 decoration-2 underline-offset-5 transition-colors hover:text-ink-2 hover:decoration-current'
           >
             {school}
           </Link>

@@ -12,7 +12,7 @@ export function NotBid({ businesses }: { readonly businesses: readonly OwnBusine
     <Popover>
       <PopoverTrigger
         appearance='bare'
-        className='inline-flex h-9 items-center gap-1 rounded-row bg-press px-3 text-table font-bold text-ink-1 hover:bg-line'
+        className='inline-flex h-9 cursor-pointer items-center gap-1 rounded-row bg-press px-3 text-table font-bold text-ink-1 hover:bg-line'
       >
         안 넣음 {formatCount(businesses.length, '곳')}
       </PopoverTrigger>

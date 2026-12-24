@@ -45,7 +45,7 @@ export function ProgressSteps({
             {linked && auctionId !== null ? (
               <Link
                 href={buildAuctionRoute({ auctionId })}
-                className='underline underline-offset-4 focus-visible:outline-tile-ink'
+                className='underline underline-offset-4 transition-opacity hover:opacity-80 focus-visible:outline-tile-ink'
               >
                 재공고 보기
               </Link>

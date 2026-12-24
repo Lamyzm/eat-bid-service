@@ -48,7 +48,7 @@ export function FirmRecord({
           <Link
             href={buildFirmRoute({ supplierPartyId: party })}
             aria-label={`${name} 업체 보기`}
-            className='pressable inline-flex h-8 shrink-0 items-center gap-0.5 rounded-row bg-tile-track pr-1.5 pl-2.5 text-table font-semibold text-tile-ink outline-none focus-visible:outline-2 focus-visible:outline-tile-ink'
+            className='pressable inline-flex h-8 shrink-0 items-center gap-0.5 rounded-row bg-tile-track pr-1.5 pl-2.5 text-table font-semibold text-tile-ink outline-none hover:bg-tile-line focus-visible:outline-2 focus-visible:outline-tile-ink'
           >
             업체 보기
             <Icons.chevronRight aria-hidden className='size-3.5' />
