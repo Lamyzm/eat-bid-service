@@ -96,15 +96,15 @@ function mainUnits(text: string | null): number {
 }
 
 /**
- * 건수를 읽지 못했을 때 결과를 언제까지 수집했는지다. 아래의 `크롬 확장을 연결하면`을 `–`의 까닭으로 읽지 않게 건수 곁에 쓴다. 이 칸의 `–`는 늘 결과라 갈래
- * 이름은 붙이지 않는다.
+ * 건수를 읽지 못했을 때 결과를 언제까지 수집했는지다. 아래의 `크롬 확장을 연결하면`을 `–`의 까닭으로 읽지 않게 건수 곁에 쓴다. 넣은 공고가 없는 모습의 라벨은
+ * `넣은 공고`라 이름이 없으면 공고의 시각으로 읽힌다. 그래서 공고와 시각이 다르면 이름도 쓴다.
  */
 function ResultsSince() {
   const [last] = lastCollected(useIntakeMarks(), ['results']);
   if (last === undefined) return null;
   return (
     <DialText x={200} y={264} units={15} className='text-tile-sub'>
-      <CollectedAt noun={null} at={last.at} />
+      <CollectedAt {...last} />
     </DialText>
   );
 }

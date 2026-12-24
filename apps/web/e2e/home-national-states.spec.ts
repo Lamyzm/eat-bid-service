@@ -199,7 +199,7 @@ test.describe('수집 늦음', () => {
       '공고 마지막 수집 지난 금요일 18:05',
       '결과 마지막 수집 지난 금요일 18:30'
     ]);
-    await expect(clockFigure(page)).toContainText('마지막 수집 지난 금요일 18:30');
+    await expect(clockFigure(page)).toContainText('결과 마지막 수집 지난 금요일 18:30');
     expect(await places()).toEqual(before);
     expect(await shifts()).toBe(0);
   });

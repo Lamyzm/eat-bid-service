@@ -5,10 +5,10 @@ import type { IntakeStatusV1Response } from '@/api/intake';
 import type { IntakeNoun } from '@/capabilities/live-intake';
 
 import { LANE_NOUN, reachedOf, type IntakeLane } from './intake-mark';
-import { sinceText } from './national-days';
+import { sinceTextAmong } from './national-days';
 
 export interface LastCollected {
-  /** 갈래 이름이다. 공고와 결과를 같은 때까지 수집했으면 없다. */
+  /** 갈래 이름이다. 공고와 결과를 같은 때까지 수집했거나, 읽지 못한 갈래가 없어 나중 시각 하나만 쓰면 없다. */
   readonly noun: IntakeNoun | null;
   readonly at: string;
 }
@@ -23,8 +23,9 @@ export function lastCollected(
 ): readonly LastCollected[] {
   if (marks === null) return [];
   const reached = reachedOf(marks);
-  const textOf = (through: string | null | undefined) =>
-    through == null ? null : sinceText(through, marks.asOf);
+  const known = Object.values(reached).filter((through) => through != null);
+  const nameOf = sinceTextAmong(known, marks.asOf);
+  const textOf = (through: string | null | undefined) => (through == null ? null : nameOf(through));
   const times = lanes.flatMap((lane) => {
     const at = textOf(reached[lane]);
     return at === null ? [] : [{ noun: LANE_NOUN[lane], at }];

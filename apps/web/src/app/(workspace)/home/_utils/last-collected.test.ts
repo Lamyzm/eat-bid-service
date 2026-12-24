@@ -44,6 +44,14 @@ describe('읽지 못한 갈래의 마지막 수집', () => {
     ]);
   });
 
+  test('한쪽만 어제 멈췄으면 오늘 멈춘 쪽에도 오늘이라고 적어 어제로 읽히지 않게 한다', () => {
+    const apart = marks(YESTERDAY_1830, '2026-11-23T10:00:00Z');
+    expect(lastCollected(apart, ['notices', 'results'])).toEqual([
+      { noun: '공고', at: '어제 18:30' },
+      { noun: '결과', at: '오늘 19:00' }
+    ]);
+  });
+
   test('한 갈래만 멈췄으면 다른 갈래의 시각이 아니라 그 갈래의 이름과 시각을 말한다', () => {
     expect(lastCollected(marks(YESTERDAY_1830, TODAY_2210), ['notices'])).toEqual([
       { noun: '공고', at: '어제 18:30' }
