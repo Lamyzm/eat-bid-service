@@ -909,7 +909,9 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
   들어온 지난 회차)가 그렇다 — 지금 시각으로 메우면 이미 있던 줄 수천 건이 방금 들어온 것으로 보인다(AGENTS 3). 활성 build 안에서 최근 줄부터
   읽는 인덱스 `(build_id, *_visible_at desc)`가 각각 있다.
 
-`ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`가 있다.
+`ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`와,
+수집 감시·수집 표지·운영자 관제가 갈래마다 가장 최근에 시작한 회차를 찾는 인덱스 `ingest_run_mode_started_idx (mode, started_at desc)`가 있다. 이 표의 행은
+지우지 않는다.
 
 `mart.open_auction_snapshot`은 목록 관측만으로 만들어지지 않는다. 목록에는 마감·기초금액·참여 수만
 있고 하한율·품목·지역·기관 이름·제목·공고번호가 없어서, 빌더가 같은 `auction_attempt`의 **최신
