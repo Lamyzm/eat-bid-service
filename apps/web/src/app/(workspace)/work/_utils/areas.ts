@@ -105,8 +105,10 @@ export function toggleArea(
   basis: AreaBasis
 ): AreaChoice {
   const next = toggled(choice, scope, area);
-  // 고른 지역을 모두 뺐으면 전국으로 넓히지 않고 처음(최근 넣은 지역)으로 돌아간다. 뺀 것이 최근 넣은 지역이면 곧바로 되살아나므로 그때만 전국이다.
-  const back = next.chosen?.length === 0 && !basis.recent.some(({ id }) => id === area.id);
+  // 고른 지역을 모두 뺐으면 전국으로 넓히지 않고 처음(최근 넣은 지역)으로 돌아간다. 처음에 켜져 있는 지역(함께 켜지는
+  // 시도 전체 포함)을 뺀 것이면 곧바로 되살아나므로 그때만 전국이다.
+  const first = resolveAreas({ chosen: null, without: [] }, basis);
+  const back = next.chosen?.length === 0 && !first.ids.includes(area.id);
   // 처음으로 돌아갈 때는 그동안 뺀 시도 전체도 잊는다.
   return back ? { chosen: null, without: [] } : tidy(next, basis);
 }

@@ -81,6 +81,11 @@ describe('지역 켜고 끄기(toggleArea)', () => {
     expect(resolveAreas(off, BASIS).kind).toBe('nationwide');
   });
 
+  test('최근 넣은 지역과 함께 켜지는 시도 전체를 마지막으로 끄면 되살아나지 않고 전국이다', () => {
+    const off = press({ chosen: ['100'], without: [] }, 'gyeongnam');
+    expect(resolveAreas(off, BASIS)).toMatchObject({ kind: 'nationwide', ids: [] });
+  });
+
   test('그 시도의 지역을 모두 끄면 뺐던 시도 전체도 잊는다', () => {
     const choice = { chosen: ['101', '201'], without: ['200'] };
     expect(press(choice, 'gangseo')).toEqual({ chosen: ['101'], without: [] });
