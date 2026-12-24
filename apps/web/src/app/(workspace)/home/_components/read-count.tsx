@@ -9,8 +9,8 @@ export function ReadCount({
   followed
 }: {
   readonly children: string | null;
-  /** 바로 뒤에 다른 글이 이어지면 준다(`FlowText`의 `followed`). */
-  readonly followed?: boolean;
+  /** 바로 뒤에 다른 글이 이어지는지다(`EntryNumber`의 `followed`). */
+  readonly followed: boolean;
 }) {
   const isUnread = children === null;
   return (

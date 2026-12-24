@@ -17,6 +17,7 @@ interface TileNumberProps {
   readonly unit?: string;
   /** 그림이 숫자를 이미 품은 칸(개찰 다이얼)에서 쓴다. 옆으로 밀려나 그림이 사라질 때만 보인다. */
   readonly asideOnly?: boolean;
+  /** 글자로 주면 숫자가 굴러 바뀐다. 요소로 주면 움직임은 부르는 쪽이 정한다. */
   readonly children: ReactNode;
 }
 

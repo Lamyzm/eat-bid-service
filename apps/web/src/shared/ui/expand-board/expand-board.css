@@ -308,7 +308,11 @@
       translate: 0 -0.125rem;
     }
   }
-  [data-slot='tile-body'] > :is([data-slot='tile-title'], [data-slot='tile-face']) {
+  /* 전환은 비킨 동안에만 둔다. 판이 닫힌 뒤까지 남으면 `tile-face`가 잠깐 안쪽 자리의 기준이 되어, 제목 줄에 놓이는 범례가 어긋났다 돌아온다. */
+  [data-slot='expand-board']:has([data-expanded])
+    [data-slot='board-tile']:not([data-expanded])
+    > [data-slot='tile-body']
+    > :is([data-slot='tile-title'], [data-slot='tile-face']) {
     transition: translate var(--motion-duration-enter) var(--motion-easing-standard);
   }
   /* 누르는 동안만 내려앉아 줄어든다. 놓을 때 바로 돌아와야 Motion이 재는 처음 크기가 어긋나지 않아 크기의 전환은 `:active`에만 둔다. `:active`를 `:has()`

@@ -32,7 +32,9 @@ export function NationalFace({
                 <TileNumber size='fact'>
                   <span className='sr-only'>{newsCountText(regions.totals[kind], kind, late)}</span>
                   <span aria-hidden>
-                    <EntryNumber>{newsDigits(regions.totals[kind], kind, late)}</EntryNumber>
+                    <EntryNumber followed={false}>
+                      {newsDigits(regions.totals[kind], kind, late)}
+                    </EntryNumber>
                   </span>
                 </TileNumber>
               </dd>

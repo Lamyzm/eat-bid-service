@@ -10,8 +10,8 @@ export function EntryNumber({
   followed
 }: {
   readonly children: string;
-  /** 바로 뒤에 다른 글이 이어지면 준다(`FlowText`의 `followed`). */
-  readonly followed?: boolean;
+  /** 바로 뒤에 다른 글이 이어지는지다(`FlowText`의 `followed`). 빠뜨리면 자릿수가 줄 때 숫자가 단위를 덮으므로 늘 받는다. */
+  readonly followed: boolean;
 }) {
   const isEntering = useIsEntering();
   return (
