@@ -8,7 +8,7 @@
 import type { PublicHttpOperation } from "@eatbid/contracts";
 import type { Express, NextFunction, Request, Response } from "express";
 
-const PRIVATE_CACHE_CONTROL = "private, no-store";
+export const PRIVATE_CACHE_CONTROL = "private, no-store";
 
 /**
  * 경로 문자열을 손으로 적지 않고 operation의 semantic route에서 resource 경계를 만든다. 새 개인

@@ -11,6 +11,8 @@ import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
 import { myAuctionReplayValuesV1OperationRegistry } from "./v1/me/auction-replay-values.operations";
+import { myOpeningDayV1OperationRegistry } from "./v1/me/opening-days.operations";
+import { openingDayV1OperationRegistry } from "./v1/opening-days/operations";
 import { myAuctionModelValuesV1OperationRegistry } from "./v1/me/auction-model-values.operations";
 import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.operations";
 import { myWinnerRankingV1OperationRegistry } from "./v1/me/winner-ranking.operations";
@@ -59,10 +61,12 @@ import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat
 import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
 import { operatorCollectionMonitorV1OperationRegistry } from "./v1/operator/collection-monitor.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
-import { createOperationRegistry } from "./operation";
+import { createOperationRegistry, type PublicHttpOperation } from "./operation";
 
 // OpenAPI와 architecture 검사는 검토된 공개 operation registry 하나만 순회한다.
-export const publicHttpOperationRegistry = createOperationRegistry([
+// 형을 적지 않으면 모든 응답 schema의 형이 선언 파일 한 줄에 펼쳐져 TypeScript의 길이 한도를 넘는다(TS7056). 순회하는 쪽은 공통 칸만
+// 읽고, operation마다의 정확한 형은 각 resource의 registry가 갖는다.
+export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = createOperationRegistry([
   ...auctionV1OperationRegistry,
   // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
   ...auctionRostersV1OperationRegistry,
@@ -92,6 +96,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...intakeTodayV1OperationRegistry,
   // 전국 개찰 예정 수다(#1243). 같은 `intake` resource의 공개 사실이다.
   ...intakeOpeningsV1OperationRegistry,
+  // 개찰 하루의 공유 사실이다(ADR 0134, #1293). 계정 값은 `me`의 `getMyOpeningDay`가 따로 낸다.
+  ...openingDayV1OperationRegistry,
   ...meV1OperationRegistry,
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.
@@ -134,6 +140,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myAuctionV1OperationRegistry,
   // 공고 상세 명단의 eatbid 줄이 읽는 기준 사업장의 공고별 재생 값이다(ADR 0129 결정 3, #1175). 계정마다 다른 값이라 공유 명단 캐시가 아니라 `me`에 산다.
   ...myAuctionReplayValuesV1OperationRegistry,
+  // 개찰 하루 그림에 겹칠 내 사업장의 넣은 값·결과·다시 계산한 값이다(ADR 0134, #1293). 계정 값이라 `me`에 산다.
+  ...myOpeningDayV1OperationRegistry,
   // 공고 상세의 `eatbid 추천 ▾` 겹쳐 보기와 고른 사업장마다의 eatbid 줄이 읽는 방식별 지난 값이다(PDR-0036 결정 8·10, #1197). 계정 값이라 `me`에 산다.
   ...myAuctionModelValuesV1OperationRegistry,
   // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센 개인 응답이라 `me`에 산다.

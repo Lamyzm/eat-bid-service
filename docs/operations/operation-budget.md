@@ -166,3 +166,9 @@ pnpm workflow:load-test -- --scale 2 --duration 10m --accounts 1000
 analysis·detail·extension은 모두 기준 안이었다(오늘 판 496ms, 공고 결과 528ms). 가벼운 조회가 넘은 것은 쿼리 자체가 아니라 화면 하나가 한꺼번에
 보내는 호출들이 서버 풀 10 연결을 무거운 조회와 나눠 기다린 몫으로 읽는다 — 같은 기계에서 DB·서버·k6가 CPU를 나눠 숫자는 운영 크기 판정이 아니다.
 운영 크기 판정에서도 같은 모양이면 풀 크기(`max: 10`)와 세션 조회(쿠키 사본 없이 매번 DB)를 먼저 본다.
+
+**operation 하나를 운영 규모 자료로 잰 기록.** 하네스는 합성 1/100 자료라, 본문이 큰 operation은 자료를 따로 채워 재고 원시 출력을 `docs/evidence/operations`에 남긴다.
+
+| operation | 등급 | 가장 무거운 요청의 p95 | 기록 |
+|---|---|---|---|
+| getOpeningDay, getMyOpeningDay, listOpeningDays, listMyOpeningDays | analysis | 902ms(4,131건, 원본 2,982KB), 1,508~2,724ms(4,452줄), 113ms, 49ms | [2026-12-24 개찰 하루](../evidence/operations/2026-12-24-opening-day-response-size-and-time.md) |
