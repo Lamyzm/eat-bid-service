@@ -45,11 +45,15 @@ NewestBackup = Callable[[], datetime | None]
 # 세면 실행이 계획의 두 배, 진행 중이 회차 수만큼 나온다(2026-12-08 보고 "72회 중 144회, 진행 중 72", #388).
 # 회차의 정체는 Argo workflow 이름이고, 이름이 없는 행(손으로 부른 실행)은 run 하나가 회차 하나다.
 # 끝맺는 행 없이 `running_since`보다 오래된 회차는 진행 중이 아니라 끝맺지 못한 것으로 따로 센다.
+# `INTERRUPTED`로 닫은 run의 `ended_at`은 멎은 시각이 아니라 나중에 닫은 시각이라 회차 소요에 넣지 않는다(ADR 0135).
 CRAWLER_RUNS_SQL = """
     with tick as (
         select coalesce(workflow_name, run_id::text) as tick,
                min(started_at) as started_at,
-               max(ended_at) filter (where status in ('published', 'failed')) as ended_at,
+               max(ended_at) filter (
+                 where status = 'published'
+                    or (status = 'failed' and failure_category is distinct from 'INTERRUPTED')
+               ) as ended_at,
                bool_or(status = 'published') as succeeded,
                bool_or(status = 'failed') as failed,
                coalesce(sum(published_count) filter (where status = 'published'), 0) as published

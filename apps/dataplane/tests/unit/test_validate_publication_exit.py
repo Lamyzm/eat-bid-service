@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 from argparse import Namespace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+import psycopg
 import pytest
 
 from eatbid.cli import exit_code_for_error
@@ -11,6 +13,7 @@ from eatbid.composition import Application
 from eatbid.failures.categories import DATA_QUARANTINED, SOURCE_CONTRACT
 from eatbid.failures.errors import PublicationFailedError
 from eatbid.ingest.publication_repository import PublicationValidation
+from eatbid.ingest.release_repository import ReleaseSealedError
 
 VALIDATED_AT = datetime(2026, 9, 10, 1, 0, 0, tzinfo=UTC)
 
@@ -18,12 +21,23 @@ VALIDATED_AT = datetime(2026, 9, 10, 1, 0, 0, tzinfo=UTC)
 class _봉인저장소:
     def __init__(self) -> None:
         self.sealed: list[tuple[UUID, UUID, datetime]] = []
+        self.superseded: tuple[UUID, ...] = ()
+        self.close_error: Exception | None = None
+        self.close_calls: list[tuple[UUID, datetime]] = []
 
     def reconcile_and_seal(
         self, source_release_id: UUID, run_id: UUID, *, sealed_at: datetime
     ) -> object:
         self.sealed.append((source_release_id, run_id, sealed_at))
         return object()
+
+    def close_superseded_releases(
+        self, sealed_release_id: UUID, *, now: datetime
+    ) -> tuple[UUID, ...]:
+        self.close_calls.append((sealed_release_id, now))
+        if self.close_error is not None:
+            raise self.close_error
+        return self.superseded
 
 
 class _발행저장소:
@@ -97,3 +111,52 @@ def test_category_없는_실패_기록은_설정_오류로_드러난다() -> Non
         application.validate(_인수())
 
     assert exit_code_for_error(caught.value) == 64
+
+
+@pytest.mark.parametrize(
+    ("status", "category"), [("validated", None), ("failed", DATA_QUARANTINED)]
+)
+def test_봉인한_회차는_발행_판정과_상관없이_앞선_끊긴_회차를_닫고_로그에_남긴다(
+    status: str, category: str | None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    application, release = _애플리케이션(_발행저장소(status, category))
+    끊긴_회차 = uuid4()
+    release.superseded = (끊긴_회차,)
+    args = _인수()
+
+    if status == "failed":
+        with pytest.raises(PublicationFailedError):
+            application.validate(args)
+    else:
+        application.validate(args)
+
+    assert release.close_calls == [(args.source_release_id, VALIDATED_AT)]
+    출력 = capsys.readouterr()
+    assert 출력.out == ""
+    assert json.loads(출력.err) == {
+        "event": "superseded-release-closed",
+        "sealed_release_id": str(args.source_release_id),
+        "source_release_id": str(끊긴_회차),
+    }
+
+
+@pytest.mark.parametrize(
+    "error",
+    [psycopg.OperationalError("host=secret"), ReleaseSealedError("became terminal")],
+)
+def test_앞선_회차를_닫지_못해도_이_회차의_검증은_그대로_통과한다(
+    error: Exception, capsys: pytest.CaptureFixture[str]
+) -> None:
+    application, release = _애플리케이션(_발행저장소("validated", None))
+    release.close_error = error
+    args = _인수()
+
+    validation = application.validate(args)
+
+    assert validation.status == "validated"
+    기록 = json.loads(capsys.readouterr().err)
+    assert 기록 == {
+        "event": "superseded-release-close-failed",
+        "reason": type(error).__name__,
+        "sealed_release_id": str(args.source_release_id),
+    }
