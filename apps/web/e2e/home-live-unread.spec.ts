@@ -115,6 +115,17 @@ for (const [where, search, numbers] of [
     expect(await shifted()).toBe(0);
   });
 
+test('읽었던 0건도 수집이 늦어지면 새 건수를 못 읽는 동안 –로 바뀐다', async ({ page }) => {
+  const answers = await watchAnswers(page);
+  await openHome(page, { account: ACCOUNT });
+  const number = page.locator(NUMBERS['이번 달 낙찰']);
+  await answers.arrive({ ...UNREAD, late: false });
+  await expect(number).toContainText('0건');
+  await page.route('**/api/v2/me/home*', (route) => route.fulfill({ status: 400 }));
+  await answers.arrive(UNREAD);
+  await expect(number).toContainText('–');
+});
+
 test('수집이 다시 돌고 새 건수를 읽는 동안에는 칸을 여닫아도 0건이나 공고가 없다고 하지 않는다', async ({
   page
 }) => {

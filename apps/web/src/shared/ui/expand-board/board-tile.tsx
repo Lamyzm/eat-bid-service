@@ -35,12 +35,12 @@ const CORNER = { borderRadius: 24 } as const;
 
 /**
  * 누름 단추의 자리다. 기본 모습에서는 칸 전체를 덮고, 펼치면 오른쪽 위 `✕` 하나만 남는다. 같은 단추라 여닫아도 초점이 그대로다. 바탕은 표지(`+`·`✕`)만
- * 갖는다 — Button의 올림 색이 칸 전체에 깔리지 않게 되돌린다.
+ * 갖는다 — Button의 올림 색이 칸 전체에 깔리지 않게 되돌린다. 전환은 비킨 칸이 떠오를 때 단추를 제자리에 두는 데 쓴다(`expand-board.css`).
  */
 const TOGGLE =
   'absolute border-0 bg-transparent p-0 text-inherit hover:bg-transparent hover:text-inherit focus-visible:ring-0 focus-visible:outline-solid aria-expanded:bg-transparent aria-expanded:text-inherit';
 const TOGGLE_WHOLE =
-  'inset-0 z-1 block h-auto w-auto rounded-[inherit] focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-tile-ink';
+  'inset-0 z-1 block h-auto w-auto rounded-[inherit] transition-[translate] duration-(--motion-duration-enter) ease-(--motion-easing-standard) focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-tile-ink';
 const TOGGLE_CLOSE =
   'top-4.5 right-4.5 z-3 size-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tile-close-ring) lg:top-5.5 lg:right-5.5';
 

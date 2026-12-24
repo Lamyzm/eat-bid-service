@@ -5,6 +5,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { lookAgain, stopRewriting, watchBuild } from './support/home/home-intake';
+import { looksDuring } from './support/home/home-motion';
 import {
   frame,
   homeReady,
@@ -529,9 +530,15 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await toggle(page, 'results').click();
     await settled(page);
     const { x, y, width, height } = (await frame(page, 'missed').boundingBox())!;
-    // 마우스를 올리면 글이 떠오른다. 다 떠오른 뒤에 누른다.
-    await page.mouse.move(x + width / 2, y + height / 2);
-    await expect(frame(page, 'missed').locator('[data-slot="tile-title"]')).toHaveCSS(
+    // 마우스를 올리면 칸의 안쪽이 떠오르고 누름 단추는 제자리에 있다. 다 떠오른 뒤에 누른다.
+    const button = '[data-tile="missed"] [data-slot="tile-toggle"]';
+    const seen = await looksDuring(
+      page,
+      { '누름 단추': { selector: button, read: 'box' } },
+      async () => await page.mouse.move(x + width / 2, y + height / 2)
+    );
+    expect(seen).toEqual({ '누름 단추': 1 });
+    await expect(frame(page, 'missed').locator('[data-slot="tile-body"]')).toHaveCSS(
       'translate',
       '0px -2px'
     );

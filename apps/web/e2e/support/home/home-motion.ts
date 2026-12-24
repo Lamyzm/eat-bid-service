@@ -37,7 +37,11 @@ function record(probes: Probes) {
   const read = (element: Element, how: string, pseudo?: string) => {
     if (how === 'digits') return digitsOf(element);
     if (how === 'text') return element.textContent ?? '';
-    if (how === 'box') return Object.values(element.getBoundingClientRect().toJSON()).join();
+    // 서로 지우는 두 움직임의 합에는 소수점 아래 먼 자리의 오차가 남는다.
+    if (how === 'box')
+      return Object.values<number>(element.getBoundingClientRect().toJSON())
+        .map((length) => length.toFixed(2))
+        .join();
     return getComputedStyle(element, pseudo).getPropertyValue(how);
   };
   const look = () => {

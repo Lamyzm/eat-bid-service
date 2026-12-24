@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import { homeResponse } from '../__fixtures__/home';
-import { refreshMark } from './refresh-mark';
+import { isBehind } from './intake-mark';
+import { homeBuilt, refreshMark } from './refresh-mark';
 
 const marks = (
   roundSummaryBuildId: string | null,
@@ -45,5 +46,30 @@ describe('홈을 다시 읽을 때', () => {
     const later = marks('101', '2026-11-23T04:00:00Z');
     expect(refreshMark(home('100'), marks('101'))).toBe(refreshMark(home('100'), later));
     expect(refreshMark(home('100'), marks('102'))).not.toBe(refreshMark(home('100'), later));
+  });
+
+  // 뒤처졌다고 보는 동안에는 앞 표지로 `–`를 정한다(`use-unread-lanes.ts`). 홈을 다시 읽지 않으면 새 표지가 끝내 쓰이지 않는다.
+  test('건수가 표지보다 뒤처졌다고 보는 때에는 홈도 빠짐없이 다시 읽는다', () => {
+    const lane = { state: 'fresh', lastPublishedAt: null, runningSince: null } as const;
+    const times = ['2026-11-23T02:50:00Z', '2026-11-23T02:55:00Z', null];
+    const behind = [null, '99', '100'].flatMap((counted) =>
+      times.flatMap((countedThrough) =>
+        times.flatMap((through) =>
+          ['2026-11-23T03:00:00Z', '2026-11-23T15:00:00Z'].flatMap((asOf) => {
+            const read = home(counted, countedThrough);
+            const { visible } = marks('100', asOf, through);
+            const status = {
+              asOf,
+              notices: lane,
+              results: lane,
+              visible: { ...visible, openAuctionBuildId: '41' }
+            };
+            return isBehind(homeBuilt(read), status) ? [refreshMark(read, status)] : [];
+          })
+        )
+      )
+    );
+    expect(behind.length).toBeGreaterThan(20);
+    expect(behind).not.toContain(null);
   });
 });

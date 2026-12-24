@@ -300,19 +300,23 @@
       > [data-slot='board-tile']:has(> * > [data-slot='tile-toggle']) {
       translate: 0 var(--tile-lift, -0.1875rem);
     }
-    /* 옆으로 비킨 칸은 자리가 따로 없다(`contents`). 칸과 누름 단추는 두고 글만 떠오른다. 단추까지 올리면 칸의 아래 끝을 눌렀을 때 판이 닫힌다. */
+    /* 옆으로 비킨 칸은 자리가 따로 없다(`contents`). 칸은 두고 안쪽 층을 통째로 올린다. 제목이나 `tile-face`만 올리면 올린 것이 안쪽 자리의 기준과 쌓임의
+       기준이 되어, 칸 높이를 다 쓰는 지도가 옮겨지고 `다시 시도`가 누름 단추 밑으로 들어간다. */
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='board-tile']:not([data-expanded]):hover
+      > [data-slot='tile-body']:has(> [data-slot='tile-toggle']) {
+      translate: 0 -0.125rem;
+    }
+    /* 누름 단추는 층이 올라간 만큼 내려 제자리에 둔다. 함께 올라가면 칸 밖으로 나가고, 칸의 아래 끝을 눌렀을 때 판이 닫힌다. */
     [data-slot='expand-board']:has([data-expanded])
       [data-slot='board-tile']:not([data-expanded]):hover
       > [data-slot='tile-body']
-      > :is([data-slot='tile-title'], [data-slot='tile-face']) {
-      translate: 0 -0.125rem;
+      > [data-slot='tile-toggle'] {
+      translate: 0 0.125rem;
     }
   }
-  /* 전환은 비킨 동안에만 둔다. 판이 닫힌 뒤까지 남으면 `tile-face`가 잠깐 안쪽 자리의 기준이 되어, 제목 줄에 놓이는 범례가 어긋났다 돌아온다. */
-  [data-slot='expand-board']:has([data-expanded])
-    [data-slot='board-tile']:not([data-expanded])
-    > [data-slot='tile-body']
-    > :is([data-slot='tile-title'], [data-slot='tile-face']) {
+  /* 누름 단추의 전환(`board-tile.tsx`의 `TOGGLE_WHOLE`)과 시간과 곡선이 같아야 둘이 서로 지워져 단추가 멈춰 있다. */
+  [data-slot='board-tile']:not([data-expanded]) > [data-slot='tile-body'] {
     transition: translate var(--motion-duration-enter) var(--motion-easing-standard);
   }
   /* 누르는 동안만 내려앉아 줄어든다. 놓을 때 바로 돌아와야 Motion이 재는 처음 크기가 어긋나지 않아 크기의 전환은 `:active`에만 둔다. `:active`를 `:has()`
