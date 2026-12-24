@@ -160,6 +160,11 @@ describe("개찰 하루 HTTP(PostgreSQL)", () => {
         expect([impossible.status, impossible.body.code]).toEqual([400, "VALIDATION_ERROR"]);
         // 실패는 저장하지 않는다.
         expect(impossible.headers["cache-control"]).toBe("private, no-store");
+        // 달력의 첫날은 열리고 그 전날은 공고(117)가 있어도 열리지 않는다.
+        const first = await request(server).get(dayPath(undefined, "2025-09-10"));
+        expect((first.body.auctions as AuctionRow[]).map((row) => row.auctionId)).toEqual(["116"]);
+        const earlier = await request(server).get(dayPath(undefined, "2025-09-09"));
+        expect([earlier.status, earlier.body.code]).toEqual([400, "VALIDATION_ERROR"]);
 
         // 내 사업장이 넣은 값이다. 넣지 않은 공고(102), 공개 전 공고(107·108), 격리된 공고(109)는 다시 계산한 값이 있어도 줄이 없다.
         await request(server).post(meV1Operations.initializeCurrentAccount.buildPath({ path: undefined })).set("origin", origin);

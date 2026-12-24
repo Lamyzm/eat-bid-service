@@ -7,6 +7,7 @@ import type { RegisteredBusinessRecord } from "../../../account/application/acco
 import type { RegisteredBusinessReader } from "../../../account/application/registered-business-reader";
 import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-reader";
 import type { ReplayValueReader } from "../../application/auction-ledger-replay";
+import { AUCTION_LEDGER_CALCULATION_VERSION } from "../../application/auction-ledger-row";
 import type { MyAuctionLedgerReader } from "../../application/my-auction-ledger-reader";
 import { GetMyOpeningDay } from "./get-my-opening-day";
 import type { OwnSubmissionReader } from "./own-submission-reader";
@@ -30,7 +31,7 @@ const fact = (overrides: Partial<AuctionLedgerFactRecord> = {}): AuctionLedgerFa
   openedAt: OPENING,
   organizationId: 71n,
   organizationLabel: "가온중학교",
-  displayBidNo: "20260224001-00",
+  displayBidNo: "B-81",
   title: "3월 식재료 구매",
   baseAmount: won("10000000.00"),
   plannedAmount: won("10000000.00"),
@@ -126,6 +127,8 @@ describe("내 사업장의 개찰 하루", () => {
     }]);
     expect(record.replayBuild).toEqual(BUILD);
     expect(record.roundSummaryBuildId).toBe(601n);
+    // 하한미달 판정이 장부와 달라 장부의 판을 그대로 쓰지 않고, 장부의 판이 오르면 함께 바뀐다.
+    expect(record.calculationVersion).toBe(`my-opening-day-1+${AUCTION_LEDGER_CALCULATION_VERSION}`);
   });
 
   // 예정가격이 1,000만 원이라 투찰률 0.001%가 100원이다.

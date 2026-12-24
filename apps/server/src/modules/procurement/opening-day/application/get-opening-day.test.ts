@@ -149,6 +149,18 @@ describe("개찰 하루 조회의 입력과 실패", () => {
     expect(new OpeningDayNotOnCalendar(null).code).toBe("VALIDATION_ERROR");
   });
 
+  test("개찰일 목록의 첫날까지만 열고 그보다 이른 날은 읽기 전에 거절한다", async () => {
+    const { asked, run } = harness({ now: Temporal.Instant.from("2026-02-24T14:59:59Z") });
+    // 목록은 오늘을 넣어 366일이다.
+    expect<string>((await run("2025-02-24")).day).toBe("2025-02-24");
+    expect(asked).toHaveLength(1);
+    await expect(run("2025-02-23").catch((error) => Promise.reject(new Error(String(error))))).rejects.toThrow(/before the first listed day 2025-02-24/);
+    // KST 자정이 지나면 첫날도 하루 옮겨 간다.
+    const next = harness({ now: Temporal.Instant.from("2026-02-24T15:00:00Z") });
+    await expect(next.run("2025-02-24").catch((error) => Promise.reject(new Error(String(error))))).rejects.toThrow(/2025-02-25/);
+    expect([asked.length, next.asked.length]).toEqual([1, 0]);
+  });
+
   test("읽기가 실패하면 빈 하루가 아니라 의존성 실패다", async () => {
     const { run } = harness({ fail: true });
     await expect(run().catch((error) => Promise.reject(new Error(String(error))))).rejects.toThrow(new RegExp(new ProcurementDependencyUnavailable(null).message));

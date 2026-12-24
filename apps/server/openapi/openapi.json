@@ -16545,7 +16545,7 @@
             "type": "object"
           },
           "calculationVersion": {
-            "maxLength": 32,
+            "maxLength": 64,
             "minLength": 1,
             "type": "string"
           },
@@ -36753,7 +36753,7 @@
                 }
               }
             },
-            "description": "날짜 또는 시도 코드가 유효하지 않음"
+            "description": "날짜 또는 시도 코드가 유효하지 않거나, 날짜가 개찰일 목록의 첫날(최근 366일)보다 이름"
           },
           "401": {
             "content": {

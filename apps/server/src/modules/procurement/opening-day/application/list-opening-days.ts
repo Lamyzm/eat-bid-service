@@ -1,30 +1,17 @@
 /**
- * @module 책임: 최근 1년의 개찰일 목록(`listOpeningDays`)이 덮는 기간과, 날짜마다 시도별 공고 수를 묶는 조립을 소유한다(ADR 0134 결정 3).
+ * @module 책임: 최근 1년의 개찰일 목록(`listOpeningDays`)에서 날짜마다 시도별 공고 수를 묶는 조립을 소유한다(ADR 0134 결정 3).
  */
-import { openingDayListSpanDays } from "@eatbid/contracts";
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
-import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
-import { kstDateOf, kstDayAfter, kstDayStart, shiftKstDate, type KstDate } from "../../domain/kst-day";
+import type { KstDate } from "../../domain/kst-day";
 import { latestPublishedOpening } from "../../shared/roster-publication/application/roster-publication";
 import { OPENING_DAY_CALCULATION_VERSION } from "./get-opening-day";
 import type { OpeningDayListFactsRecord, OpeningDayListReader, OpeningDaySidoCountRecord } from "./opening-day-list-reader";
+import { openingDayListWindow } from "./opening-day-window";
 import { bySidoCount } from "./sido-order";
-
-export interface OpeningDayListWindowRecord extends AuctionLedgerWindow {
-  readonly from: KstDate;
-  readonly to: KstDate;
-}
-
-/** 오늘(KST)이 마지막 날이다. 오늘 아침에 달력을 열어도 오늘 칸이 있다. */
-export function openingDayListWindow(asOf: Temporal.Instant): OpeningDayListWindowRecord {
-  const to = kstDateOf(asOf);
-  const from = shiftKstDate(to, 1 - openingDayListSpanDays);
-  return { from, to, openedFrom: kstDayStart(from), openedBefore: kstDayAfter(to) };
-}
 
 export interface OpeningDayListDayRecord<Count extends OpeningDaySidoCountRecord = OpeningDaySidoCountRecord> {
   readonly day: KstDate;

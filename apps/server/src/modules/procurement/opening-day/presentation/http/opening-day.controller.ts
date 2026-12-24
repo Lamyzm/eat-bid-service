@@ -1,6 +1,6 @@
 /**
- * @module 책임: 개찰일 목록(`listOpeningDays`)과 개찰 하루(`getOpeningDay`) HTTP 계약을 로그인 인가·입력·use case·재검증 캐시 헤더와 실패(달력에 없는 날
- * 400, 원장 503)로 잇는다.
+ * @module 책임: 개찰일 목록(`listOpeningDays`)과 개찰 하루(`getOpeningDay`) HTTP 계약을 로그인 인가·입력·use case·재검증 캐시 헤더와 실패(달력에 없거나
+ * 목록보다 이른 날 400, 원장 503)로 잇는다.
  */
 import { BadRequestException, Controller, Get, Param, Query, Res, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
@@ -15,7 +15,7 @@ import { StandardSchemaPipe } from "../../../../../platform/http/standard-schema
 import { ProcurementDependencyUnavailable } from "../../../application/failures";
 import { GetOpeningDay } from "../../application/get-opening-day";
 import { ListOpeningDays } from "../../application/list-opening-days";
-import { OpeningDayNotOnCalendar } from "../../application/opening-day-window";
+import { OpeningDayBeforeList, OpeningDayNotOnCalendar } from "../../application/opening-day-window";
 import { openingDayEntityTag, toOpeningDayResponse, toOpeningDaysResponse } from "./opening-day.presenter";
 
 const list = openingDayV1Operations.listOpeningDays;
@@ -74,7 +74,9 @@ export class OpeningDayController {
       response.setHeader("ETag", openingDayEntityTag(body));
       return body;
     } catch (error) {
-      if (error instanceof OpeningDayNotOnCalendar) throw new BadRequestException({ code: "VALIDATION_ERROR" });
+      if (error instanceof OpeningDayNotOnCalendar || error instanceof OpeningDayBeforeList) {
+        throw new BadRequestException({ code: "VALIDATION_ERROR" });
+      }
       if (error instanceof ProcurementDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
       throw error;
     }

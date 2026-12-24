@@ -10,7 +10,7 @@ import { ProcurementDependencyUnavailable } from "../../application/failures";
 import type { KstDate } from "../../domain/kst-day";
 import type { OpeningDayFactsRecord, OpeningDayPoints, OpeningDayReader, OpeningDayRoundRecord } from "./opening-day-reader";
 import { countStatesBySido, openingDayStateOf, type OpeningDaySidoCountsRecord } from "./opening-day-state";
-import { OpeningDayNotOnCalendar, openingDayWindow } from "./opening-day-window";
+import { OpeningDayBeforeList, openingDayListWindow, OpeningDayNotOnCalendar, openingDayWindow } from "./opening-day-window";
 
 /**
  * 상태 판정·건수·점 셈·공고를 고르는 규칙의 판이다. 하나라도 바꾸면 올린다(AGENTS 7). ETag에도 들어가 화면이 옛 셈의 본문을 계속 쓰지 않는다.
@@ -62,11 +62,12 @@ export class GetOpeningDay {
 
   execute(input: { readonly day: string; readonly sidoCodeValueId: bigint | null }): Effect.Effect<
     OpeningDayRecord,
-    OpeningDayNotOnCalendar | ProcurementDependencyUnavailable
+    OpeningDayNotOnCalendar | OpeningDayBeforeList | ProcurementDependencyUnavailable
   > {
     return Effect.tryPromise({
       try: () => this.read(input),
-      catch: (cause) => cause instanceof OpeningDayNotOnCalendar ? cause : new ProcurementDependencyUnavailable(cause),
+      catch: (cause) =>
+        cause instanceof OpeningDayNotOnCalendar || cause instanceof OpeningDayBeforeList ? cause : new ProcurementDependencyUnavailable(cause),
     });
   }
 
@@ -74,6 +75,9 @@ export class GetOpeningDay {
     // 요청당 한 번 읽는다. 모든 줄과 건수의 공개 여부를 같은 시각으로 판정한다(AGENTS 17).
     const asOf = this.clock.now();
     const { day, openedFrom, openedBefore } = openingDayWindow(input.day);
+    // 낙찰 업체 이름을 이용권 없이 내는 응답이라, 날짜를 바꿔 가며 지난 명단을 끝없이 거슬러 받지 못하게 목록과 같은 1년에서 멈춘다(ADR 0134 결정 6).
+    const { from } = openingDayListWindow(asOf);
+    if (day < from) throw new OpeningDayBeforeList(day, from);
     const facts = await this.snapshot.run((handle) =>
       this.reader.find(handle, { openedFrom, openedBefore, sidoCodeValueId: input.sidoCodeValueId }));
     return {

@@ -11,7 +11,10 @@ import { createOperationRegistry, defineOperation, pathParameter } from "../../o
 import { openingDayV1ResponseSchema } from "./get-opening-day.response";
 import { openingDaysV1ResponseSchema } from "./list-opening-days.response";
 
-/** 날짜는 개찰 **예정**일(KST)이다. 달력에 없는 날(2월 30일)은 400이다. */
+/**
+ * 날짜는 개찰 **예정**일(KST)이다. 달력에 없는 날(2월 30일)은 400이다. `getOpeningDay`는 `listOpeningDays`의 첫날보다 이른 날도 400이다
+ * (ADR 0134 결정 6).
+ */
 export const openingDayPathSchema = z.strictObject({ day: kstDateTextSchema });
 
 /** `sido`는 eaT 공고지역 시도 code value id 하나다. 빼면 전국이다. 참가제한지역 코드가 아니다(AGENTS 6). */
@@ -55,7 +58,7 @@ export const openingDayV1Operations = {
     bodySchema: z.undefined(),
     successResponses: { 200: { description: "개찰 하루 조회 성공", schema: openingDayV1ResponseSchema } },
     problemResponses: {
-      400: { description: "날짜 또는 시도 코드가 유효하지 않음", schema: problemDetailsSchema },
+      400: { description: "날짜 또는 시도 코드가 유효하지 않거나, 날짜가 개찰일 목록의 첫날(최근 366일)보다 이름", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
       500: { description: "예상하지 못한 서버 결함 또는 하루 공고 상한 초과", schema: problemDetailsSchema },
       503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },

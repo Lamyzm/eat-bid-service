@@ -7,8 +7,9 @@ import { createUnitOfWork } from "../../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, type RegisteredBusinessRecord } from "../../../account/application/account-repository";
 import { kstDate } from "../../domain/kst-day";
 import { ListMyOpeningDays } from "./list-my-opening-days";
-import { ListOpeningDays, openingDayListWindow, openingDaysOf } from "./list-opening-days";
+import { ListOpeningDays, openingDaysOf } from "./list-opening-days";
 import type { OpeningDayListReader } from "./opening-day-list-reader";
+import { openingDayListWindow } from "./opening-day-window";
 
 const NOW = Temporal.Instant.from("2026-02-24T02:10:00Z");
 const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });

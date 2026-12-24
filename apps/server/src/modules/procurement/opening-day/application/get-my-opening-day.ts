@@ -28,6 +28,12 @@ import { rosterPublished } from "../../shared/roster-publication/application/ros
 import { OpeningDayNotOnCalendar, openingDayWindow, type OpeningDayWindow } from "./opening-day-window";
 import type { OwnSubmissionReader, OwnSubmissionRecord } from "./own-submission-reader";
 
+/**
+ * 하한미달을 원 금액으로 다시 판정하는 규칙과 대표를 고르는 규칙의 판이다. 장부(`include=replay`)와 답이 갈리는 줄이 있어 장부의 판을 그대로 쓰지 않는다.
+ * 나머지 칸은 장부의 셈이라 그 판을 뒤에 붙인다 — 장부가 판을 올리면 이 응답의 판도 함께 바뀐다(AGENTS 7).
+ */
+export const MY_OPENING_DAY_CALCULATION_VERSION = `my-opening-day-1+${AUCTION_LEDGER_CALCULATION_VERSION}`;
+
 export interface MyOpeningDayRowRecord {
   readonly auctionAttemptId: bigint;
   readonly registeredBusinessId: bigint;
@@ -92,7 +98,7 @@ export class GetMyOpeningDay {
     const representatives = representativeRowsOf(rows);
     return {
       asOf,
-      calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
+      calculationVersion: MY_OPENING_DAY_CALCULATION_VERSION,
       day: window.day,
       roundSummaryBuildId: read.roundSummaryBuildId,
       replayBuild: replay.build,

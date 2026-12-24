@@ -14,8 +14,9 @@ import { partiesOf, selectMyLedgerBusinesses } from "../../application/my-auctio
 import type { KstDate } from "../../domain/kst-day";
 import { latestPublishedOpening } from "../../shared/roster-publication/application/roster-publication";
 import { OPENING_DAY_CALCULATION_VERSION } from "./get-opening-day";
-import { openingDayListWindow, openingDaysOf, type OpeningDayListDayRecord } from "./list-opening-days";
+import { openingDaysOf, type OpeningDayListDayRecord } from "./list-opening-days";
 import type { MyOpeningDayListFactsRecord, OpeningDayListReader } from "./opening-day-list-reader";
+import { openingDayListWindow } from "./opening-day-window";
 
 export interface MyOpeningDayListRecord extends Pick<MyOpeningDayListFactsRecord, "regions"> {
   readonly asOf: Temporal.Instant;

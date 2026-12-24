@@ -52,12 +52,12 @@ export type MyOpeningDayRowWire = z.infer<typeof myOpeningDayRowSchema>;
  * 낙찰(`own.won`, `result`의 `won`)은 결과 화면 장부와 같은 규칙이다. 원천 낙찰 판정이 아직 없는 공고에서 장부는 하한 위 최저가로 내 낙찰을 말하지만
  * `getOpeningDay`의 상태는 `unknown`이고, 원천이 유찰이라 적었으면 `failed`다. 그림의 낙찰은 `getOpeningDay`를 따른다(ADR 0134 결정 3).
  *
- * 근거(AGENTS 7): 산출 시각, 장부 계산 판, 회차 요약 활성 build, 값을 읽은 재생 성적 build. `replayBuild`가 null이면 성적 build가 없거나 다시
- * 계산할 공고(하한 90%)가 없어 성적을 읽지 않았다는 뜻이다.
+ * 근거(AGENTS 7): 산출 시각, 계산 판, 회차 요약 활성 build, 값을 읽은 재생 성적 build. 계산 판은 하한미달 판정이 장부와 달라 장부의 판과 다른 이름이다.
+ * `replayBuild`가 null이면 성적 build가 없거나 다시 계산할 공고(하한 90%)가 없어 성적을 읽지 않았다는 뜻이다.
  */
 export const myOpeningDayV1ResponseSchema = z.strictObject({
   asOf: instantTextSchema,
-  calculationVersion: z.string().min(1).max(32),
+  calculationVersion: z.string().min(1).max(64),
   day: kstDateTextSchema,
   basis: z.strictObject({
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
