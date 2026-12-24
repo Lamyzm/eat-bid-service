@@ -39,26 +39,29 @@ export function pastTags(input: {
 }): readonly PastTag[] {
   const { scale, round, series, floor, room = scale.height } = input;
   if (round === undefined) return [];
+  const told = series.map((line) => ({
+    key: line.key,
+    look: line.look,
+    rate: line.rateOf(round),
+    name: line.tagOf(round),
+    offset: scale.offset
+  }));
+  // 자리가 모자라면 뒤에서부터 빠진다. 낙찰과 내 값, 그다음 하한이 먼저 남는다.
   const read = [
-    // 하한 줄은 차이를 볼 때도 하한의 값을 적는다. 0.000은 아무것도 말하지 않는다. 자리가 모자라도 남도록 맨 앞에 둔다.
+    ...told.slice(0, 2),
+    // 하한 줄은 차이를 볼 때도 하한의 값을 적는다. 0.000은 아무것도 말하지 않는다.
     ...(floor
       ? [{ key: 'floor', look: LOOKS.floor, rate: round.floor, name: '하한', offset: false }]
       : []),
-    ...series.map((line) => ({
-      key: line.key,
-      look: line.look,
-      rate: line.rateOf(round),
-      name: line.tagOf(round),
-      offset: scale.offset
-    }))
+    ...told.slice(2)
   ].flatMap(({ key, look, rate, name, offset }) => {
     const place = rate === null ? null : scale.place(rate, round);
     return rate === null || place === null
       ? []
       : [{ key, look, name, text: valueText(rate, round, offset), from: place.y }];
   });
-  // 뺀 값은 그림 아래 표의 같은 열에 그대로 있다.
-  return stackTags(read.slice(0, Math.floor((room - EDGE * 2) / TAG_STEP) + 1), room);
+  const most = Math.max(1, Math.floor((room - EDGE * 2) / TAG_STEP) + 1);
+  return stackTags(read.slice(0, most), room);
 }
 
 function stackTags(tags: readonly Omit<PastTag, 'at'>[], height: number): readonly PastTag[] {

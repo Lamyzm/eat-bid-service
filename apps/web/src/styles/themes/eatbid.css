@@ -182,7 +182,7 @@
   --eb-plot-region-band: #c3d5f2;
   --eb-plot-added-1: #3b2a80;
   --eb-plot-added-2: #9a5b1f;
-  --eb-plot-added-3: #2f3640;
+  --eb-plot-added-3: #111418;
 }
 
 .dark {
@@ -316,7 +316,7 @@
   --eb-plot-region-band: #2f4672;
   --eb-plot-added-1: #d0bfff;
   --eb-plot-added-2: #b07038;
-  --eb-plot-added-3: #dfe4ea;
+  --eb-plot-added-3: #ffffff;
 }
 
 /* ── shadcn 별칭: 기존 부품이 읽는 이름을 위 원색에 묶는다. 새 값은 여기서 만들지 않는다. ─────────── */

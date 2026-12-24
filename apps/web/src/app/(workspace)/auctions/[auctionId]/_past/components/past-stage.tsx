@@ -8,6 +8,7 @@ import type { CSSProperties } from 'react';
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { sumOf } from '../utils/past-cells';
 import { PAST_PLOT_HEIGHT, pastScale } from '../utils/past-scale';
 import { pastTags } from '../utils/past-tags';
 import { spokenRound } from '../utils/round-head';
@@ -19,8 +20,8 @@ import { PastTable } from './past-table';
 
 /** 표 머리의 높이다. 그림과 같은 단위(16이 기준 글자 하나)로 적는다. */
 const HEAD = { time: 40, items: 56, compare: 44 } as const;
-/** 표의 처음 두 줄(실제 낙찰, 하한)은 줄 끝 요약이 없다. 가장 낮은 줄 높이로 셈한다. */
-const SUMLESS = 22 * 2;
+/** 낮은 창의 표 한 줄이다. 값표는 요약이 빈 줄까지만 내려간다. */
+const ROW = 22;
 /** 이보다 좁은 값표에는 이름 없이 값만 선다. */
 const NAMED = 100;
 /** 이보다 좁으면 `낙찰인 자리`가 눈금에 닿는다. 한 줄 더 나눠 적는다. */
@@ -52,6 +53,7 @@ export function PastStage({
   const read = lines.filter(({ kind, on }) => kind === 'value' && on);
   const floor = lines.some(({ kind, on }) => kind === 'floor' && on);
   const head = compare ? HEAD.compare : items ? HEAD.items : HEAD.time;
+  const summed = lines.findIndex((line) => sumOf(line, rounds, offset) !== null);
   const scaleOf = (height: number) => pastScale({ rounds, height, offset, wide: compare });
 
   return (
@@ -98,7 +100,7 @@ export function PastStage({
                 round: current,
                 series: read,
                 floor,
-                room: height + head + SUMLESS
+                room: height + head + Math.max(0, summed) * ROW
               })}
               nameWidth={width < NAMED ? 0 : width - 70}
             />

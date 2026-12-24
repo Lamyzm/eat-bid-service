@@ -56,4 +56,28 @@ describe('접힌 명단 칸의 그림 자리', () => {
     const { cx, cy, radius } = lens!.place;
     expect(beam.dots.every((dot) => Math.hypot(dot.x - cx, dot.y - cy) > radius)).toBe(true);
   });
+
+  test('참여 업체가 백 곳을 넘으면 점을 작게 그려 하한 글자도 유리도 점에 겹치지 않는다', () => {
+    // 하한 가까이에 몰리고 위로 갈수록 드문 명단이다.
+    const crowd = Array.from({ length: 123 }, (_, index) =>
+      spot('other', (89.4 + 2.4 * (index / 123) ** 1.6).toFixed(3), `업체${index}`)
+    );
+    for (const [width, height] of [
+      [330, 235],
+      [350, 300],
+      [330, 180],
+      [700, 200]
+    ] as const) {
+      const { beam, lens } = figure(width, height, crowd);
+      const lowest = Math.max(...beam.dots.map(({ y, radius }) => y + radius));
+      expect(beam.textY - lowest).toBeGreaterThan(10);
+      expect(beam.textY).toBeLessThan(height);
+      const covered = beam.dots.filter(
+        (dot) =>
+          lens !== null &&
+          Math.hypot(dot.x - lens.place.cx, dot.y - lens.place.cy) < lens.place.radius
+      );
+      expect(covered).toHaveLength(0);
+    }
+  });
 });

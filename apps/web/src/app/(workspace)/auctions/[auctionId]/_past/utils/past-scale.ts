@@ -86,8 +86,8 @@ function crowdTop(round: Round, offset: boolean): number {
 }
 
 /** 가장 많은 하한율의 공고만 고른다. 값표가 말하는 마지막 공고의 하한율이 다르면 모두 남긴다. */
-function usualRounds(rounds: readonly Round[]): readonly Round[] {
-  const usual = commonest(rounds.map(({ floorRate }) => floorRate));
+function usualRounds(rounds: readonly Round[], basis: readonly Round[]): readonly Round[] {
+  const usual = commonest(basis.map(({ floorRate }) => floorRate));
   if (usual === null || rounds.at(-1)?.floorRate !== usual) return rounds;
   return rounds.filter(({ floorRate }) => floorRate === usual || floorRate === null);
 }
@@ -136,6 +136,8 @@ function mostOutside(found: readonly (readonly BeyondValue[])[], where: BeyondVa
 
 export function pastScale(input: {
   readonly rounds: readonly Round[];
+  /** 흔한 하한율을 고를 공고다. 하한율 표지와 같은 공고에서 골라야 축과 표지가 같은 하한율을 따른다. */
+  readonly basis?: readonly Round[];
   readonly height: number;
   readonly offset?: boolean;
   /** 공고 비교다. 위아래에 `위로 5곳`을 적을 자리를 남긴다. */
@@ -146,7 +148,7 @@ export function pastScale(input: {
   const { rounds, height, offset = false, wide = false, told = [] } = input;
   const full = rangeOf(rounds, offset, wide);
   const flat = !wide && !offset && height / (full[1] - full[0]) < FLAT;
-  const range = flat ? rangeOf(usualRounds(rounds), offset, wide) : full;
+  const range = flat ? rangeOf(usualRounds(rounds, input.basis ?? rounds), offset, wide) : full;
   const [low, high] = range;
   const found = rounds.map((round) => outsideOf(round, told, offset, range));
   const above = mostOutside(found, 'above');

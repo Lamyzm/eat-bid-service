@@ -46,6 +46,11 @@ describe('고른 공고의 값표', () => {
     expect(tags).toHaveLength(6);
     expect(tags.map(({ key }) => key)).toContain('floor');
     expect(tags.map(({ key }) => key)).not.toContain('line-7');
+    expect(
+      tagsIn(66)
+        .map(({ key }) => key)
+        .toSorted()
+    ).toEqual(['line-0', 'line-1']);
     expect(Math.min(...gapsOf(tags))).toBeGreaterThanOrEqual(23);
   });
 });

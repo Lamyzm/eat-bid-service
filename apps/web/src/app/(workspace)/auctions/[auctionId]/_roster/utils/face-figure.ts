@@ -24,6 +24,10 @@ const ASIDE_GAP = 10;
 const RIM = 7;
 /** 세로로 긴 칸에서 유리 위에 두는 틈이다. */
 const HEAD = 5;
+/** 참여 업체가 아주 많으면 점을 작게 그려 쌓이는 높이를 줄인다. 이보다 작으면 점으로 보이지 않는다. */
+const DOT_LEAST = 1.5;
+/** 가장 낮은 점과 아래 글자의 밑줄 사이다. 글자 높이가 들어간다. */
+const TEXT_CLEAR = 11;
 
 export interface FaceLens {
   readonly grow: number;
@@ -44,6 +48,10 @@ function unnamedEatbid(view: LensView): Spot | undefined {
   return view.dots.find(({ spot }) => spot.kind === 'eatbid')?.spot;
 }
 
+function isClear({ dots, textY }: BeamView): boolean {
+  return dots.every(({ y, radius }) => y + radius + TEXT_CLEAR <= textY);
+}
+
 export function faceFigure(input: {
   readonly width: number;
   readonly height: number;
@@ -53,16 +61,25 @@ export function faceFigure(input: {
 }): FaceFigure {
   const { width, height, spots, floor, floorRate } = input;
   const upright = width < UPRIGHT || width < height * 1.5;
-  const beamAt = (y: number) =>
+  const beamOf = (y: number, radius: number) =>
     beamView({
       from: upright ? 14 : 10,
       to: width - (upright ? 14 : 50),
       y,
-      radius: upright ? (width < BEAM_ROOMY ? 3 : 4.5) : 6,
+      radius,
       floorRate,
       floor,
       spots
     });
+  const beamAt = (y: number): BeamView => {
+    let radius = upright ? (width < BEAM_ROOMY ? 3 : 4.5) : 6;
+    let view = beamOf(y, radius);
+    while (radius > DOT_LEAST && !isClear(view)) {
+      radius -= 0.5;
+      view = beamOf(y, radius);
+    }
+    return view;
+  };
   // 아래에 선 띠는 글자가 내려간 만큼 위로 올라가야 글자가 칸 안에 남는다.
   const lowest = height - 44;
   const beamY = upright ? lowest - (beamAt(lowest).textY - lowest - TEXT_DROP) : height / 2;

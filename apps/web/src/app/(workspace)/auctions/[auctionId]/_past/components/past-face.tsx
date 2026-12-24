@@ -121,7 +121,7 @@ function FacePlot({
   );
   const active = rounds.length - 1;
   const series = faceSeries(rounds, standing, values);
-  const scale = pastScale({ rounds, height: inner.height, told: series });
+  const scale = pastScale({ rounds, basis: recent, height: inner.height, told: series });
   const plot = pastPlot({
     width: inner.width,
     scale,
