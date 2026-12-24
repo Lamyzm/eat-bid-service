@@ -106,7 +106,8 @@ function summary(samples: readonly number[]) {
   return { p50: at(0.5), p95: at(0.95), max: at(1) };
 }
 
-async function registerBusinesses(owner: TestSql, base: string): Promise<void> {
+/** 사업장 10곳을 등록하고 첫 사업장의 번호를 돌려준다. */
+async function registerBusinesses(owner: TestSql, base: string): Promise<string> {
   const initialized = await fetch(`${base}/api/v1/me/initialization`, { method: "POST", headers: { origin: ORIGIN } });
   if (!initialized.ok) throw new Error(`계정 첫 진입 ${initialized.status}: ${await initialized.text()}`);
   const [account] = await owner<{ principal: string; workspace: string }[]>`
@@ -124,6 +125,10 @@ async function registerBusinesses(owner: TestSql, base: string): Promise<void> {
       insert into app.registered_business_eligibility_area (registered_business_id, eligibility_area_code_value_id, set_by_principal_id)
       select registered_business_id, 400 + area, ${account.principal}::bigint from business cross join generate_series(1, 5) area`;
   }
+  const [first] = await owner<{ id: string }[]>`
+    select min(registered_business_id)::text as id from app.registered_business where workspace_id = ${account.workspace}::bigint`;
+  if (first === undefined) throw new Error("사업장이 없다");
+  return first.id;
 }
 
 /** 공고 구간 하나를 새 개정본으로 수집해 발행 여러 개로 나눠 싣는다. 결과면 명단 40줄(내 업체 10곳 가운데 넷 포함)과 낙찰이 있다. */
@@ -217,7 +222,11 @@ await disposableDatabase({
 }).withDatabase(async (database) => {
   const owner = database.owner;
   await advanceAppIdentities(owner);
-  await runServer(database, () => undefined, (base) => registerBusinesses(owner, base));
+  const businessId = await runServer(database, () => undefined, (base) => registerBusinesses(owner, base));
+  // 성적 화면이 보내는 지난 1년 장부다.
+  const businessLedger: Shape = {
+    operationId: "getBusinessAuctionLedger", path: { businessId }, query: { fromMonth: "2026-01", throughMonth: "2026-12", include: "before-pass" },
+  };
   const [size] = await owner<{ size: string }[]>`select pg_size_pretty(pg_database_size(current_database())) as size`;
   const report: Record<string, unknown> = { now: NOW.toString(), databaseSize: size?.size, steps: [] };
   for (const [index, step] of STEPS.entries()) {
@@ -247,7 +256,7 @@ await disposableDatabase({
         together.push(performance.now() - started);
       }
       measured["홈 다시 접속(한꺼번에)"] = summary(together);
-      for (const shape of [...HOME, ...OTHERS]) {
+      for (const shape of [...HOME, ...OTHERS, businessLedger]) {
         statements.length = 0;
         recording = true;
         const first = await timed(base, shape);
