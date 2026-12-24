@@ -5,7 +5,7 @@
  * eaT를 조회만 해서 뜬 것이다(저장소 밖 `eat-capture/snapshots/detail-response-shape.json`·`eligibility-verdicts.json`).
  *
  * 개인정보를 지웠다: 서명 id(`SGNNG_ID`), 보증서 번호(`INSRNC_SCRTS_NO`), 업체 코드(`SPLR_CNPT_CD`), 등록·고친 사람 id, 입찰 id는
- * 가짜 값이다. 넣은 공고 표본(`submitted`)만은 실측이 없어(그 업체가 넣은 공고가 아직 없었다) 같은 열에 금액만 채운 합성 행이다 —
+ * 가짜 값이다. 넣은 공고 표본(`submitted`)만은 실측이 없어(그 업체가 넣은 공고가 아직 없었다) 같은 열에 금액·판정·사유를 채운 합성 행이다 —
  * 진짜 넣은 공고를 처음 열면 이 표본을 실측으로 바꾼다.
  */
 export type EftInfoRow = Readonly<Record<string, unknown>>;

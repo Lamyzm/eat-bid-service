@@ -95,9 +95,10 @@ class FakeDecimal {
   }
 }
 
-/** `bigdecimal` 열의 값이다. Nexacro처럼 빈 값과 숫자가 아닌 글자(가린 금액)는 둘 다 undefined로 버린다. */
-function decimalColumn(text: string | null): FakeDecimal | undefined {
-  return text === null || text.trim() === '' || Number.isNaN(Number(text)) ? undefined : new FakeDecimal(text);
+/** `bigdecimal` 열의 값이다. Nexacro처럼 숫자가 아닌 글자(가린 금액)는 값이 없는 것과 같이 undefined로 버리고, 빈 글자는 그대로 둔다. */
+function decimalColumn(text: string | null): FakeDecimal | '' | undefined {
+  if (text === null || Number.isNaN(Number(text))) return undefined;
+  return text === '' ? '' : new FakeDecimal(text);
 }
 
 /** 가짜 Dataset이다. 행이 없으면 getColumn이 undefined를 준다(Nexacro처럼). */
