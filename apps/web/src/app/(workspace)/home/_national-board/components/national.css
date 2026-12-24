@@ -74,6 +74,10 @@
     font-variant-numeric: tabular-nums;
     text-align: right;
     word-break: keep-all;
+
+    > span {
+      display: block;
+    }
   }
 
   /* ── 펼친 판: 왼쪽 지도, 오른쪽 목록. 받는 동안의 뼈대도 같은 폭에 선다. ── */

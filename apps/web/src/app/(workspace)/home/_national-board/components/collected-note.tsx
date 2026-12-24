@@ -8,8 +8,17 @@ import { collectedText } from '../utils/collected-text';
 export function CollectedNote() {
   const text = collectedText(useIntakeMarks());
   return (
-    <p data-slot='collected-note' className='text-label text-tile-sub tabular-nums'>
-      {text.kind === 'late' ? text.sentence : <CollectedAt noun={text.noun} at={text.at} />}
+    <p
+      data-slot='collected-note'
+      className='flex flex-wrap gap-x-3 text-label text-tile-sub tabular-nums'
+    >
+      {text.kind === 'late'
+        ? text.sentence
+        : text.times.map((time) => (
+            <span key={time.noun}>
+              <CollectedAt {...time} />
+            </span>
+          ))}
     </p>
   );
 }

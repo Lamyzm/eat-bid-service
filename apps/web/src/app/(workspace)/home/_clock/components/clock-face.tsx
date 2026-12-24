@@ -100,8 +100,8 @@ function mainUnits(text: string | null): number {
  * 이름은 붙이지 않는다.
  */
 function ResultsSince() {
-  const last = lastCollected(useIntakeMarks(), ['results']);
-  if (last === null) return null;
+  const [last] = lastCollected(useIntakeMarks(), ['results']);
+  if (last === undefined) return null;
   return (
     <DialText x={200} y={264} units={15} className='text-tile-sub'>
       <CollectedAt noun={null} at={last.at} />

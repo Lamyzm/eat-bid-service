@@ -27,39 +27,38 @@ function marks(
   };
 }
 
+const shared = (at: string) => [{ noun: null, at }];
+
 describe('읽지 못한 갈래의 마지막 수집', () => {
-  test('두 갈래를 다 읽지 못했으면 나중에 수집한 시각을 갈래 이름 없이 말한다', () => {
-    expect(lastCollected(marks(YESTERDAY_1830, YESTERDAY_1830), ['notices', 'results'])).toEqual({
-      noun: null,
-      at: '어제 18:30'
-    });
-    expect(lastCollected(marks(TODAY_2210, YESTERDAY_1830), ['notices', 'results'])).toEqual({
-      noun: null,
-      at: '22:10'
-    });
+  test('공고와 결과를 같은 때까지 수집했으면 갈래 이름 없이 한 번만 말한다', () => {
+    const both = marks(YESTERDAY_1830, '2026-11-22T09:30:41Z');
+    expect(lastCollected(both, ['notices', 'results'])).toEqual(shared('어제 18:30'));
+    expect(lastCollected(both, ['results'])).toEqual(shared('어제 18:30'));
+  });
+
+  test('두 갈래를 다 읽지 못했고 멈춘 때가 다르면 갈래마다 제 시각을 말한다', () => {
+    const apart = marks('2026-11-22T09:05:00Z', YESTERDAY_1830);
+    expect(lastCollected(apart, ['notices', 'results'])).toEqual([
+      { noun: '공고', at: '어제 18:05' },
+      { noun: '결과', at: '어제 18:30' }
+    ]);
   });
 
   test('한 갈래만 멈췄으면 다른 갈래의 시각이 아니라 그 갈래의 이름과 시각을 말한다', () => {
-    expect(lastCollected(marks(TODAY_2210, YESTERDAY_1830), ['results'])).toEqual({
-      noun: '결과',
-      at: '어제 18:30'
-    });
-    expect(lastCollected(marks(YESTERDAY_1830, TODAY_2210), ['notices'])).toEqual({
-      noun: '공고',
-      at: '어제 18:30'
-    });
+    expect(lastCollected(marks(YESTERDAY_1830, TODAY_2210), ['notices'])).toEqual([
+      { noun: '공고', at: '어제 18:30' }
+    ]);
+    expect(lastCollected(marks(TODAY_2210, YESTERDAY_1830), ['results'])).toEqual([
+      { noun: '결과', at: '어제 18:30' }
+    ]);
   });
 
-  test('한 갈래만 물어도 두 갈래의 시각이 같은 글이면 갈래 이름을 붙이지 않는다', () => {
-    expect(lastCollected(marks('2026-11-22T09:30:41Z', YESTERDAY_1830), ['results'])).toEqual({
-      noun: null,
-      at: '어제 18:30'
-    });
-  });
-
-  test('시각을 모르거나 물은 갈래가 없으면 말하지 않는다', () => {
-    expect(lastCollected(null, ['results'])).toBeNull();
-    expect(lastCollected(marks(TODAY_2210, null), ['results'])).toBeNull();
-    expect(lastCollected(marks(TODAY_2210, YESTERDAY_1830), [])).toBeNull();
+  test('시각을 모르는 갈래는 빼고, 남은 시각에는 이름을 붙여 다른 갈래의 것으로 읽히지 않게 한다', () => {
+    expect(lastCollected(null, ['results'])).toEqual([]);
+    expect(lastCollected(marks(YESTERDAY_1830, YESTERDAY_1830), [])).toEqual([]);
+    expect(lastCollected(marks(null, YESTERDAY_1830), ['notices'])).toEqual([]);
+    expect(lastCollected(marks(null, YESTERDAY_1830), ['notices', 'results'])).toEqual([
+      { noun: '결과', at: '어제 18:30' }
+    ]);
   });
 });

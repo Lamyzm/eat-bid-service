@@ -1,14 +1,11 @@
 /** @module 책임: 접힌 전국 현황판 — 새 공고와 결과의 전국 건수, 시도마다 소식 수를 적은 큰 지도, 읽지 못한 소식의 마지막 수집 시각 — 을 그린다. */
-'use client';
-
 import type { IntakeRegionsV1Response } from '@/api/intake';
 import { formatCount } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { CollectedAt } from '@/app/(workspace)/home/_components/collected-at';
-import { useIntakeMarks } from '@/app/(workspace)/home/_hooks/use-intake-marks';
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
-import { lastCollected } from '@/app/(workspace)/home/_utils/last-collected';
+import type { LastCollected } from '@/app/(workspace)/home/_utils/last-collected';
 import { NEWS_NAME, newsCount, newsCountText } from '../utils/news';
 import { sidoViews } from '../utils/present-regions';
 import { NewsNumber } from './news-number';
@@ -18,11 +15,14 @@ const FACE_KINDS = ['notices', 'results'] as const;
 
 export function NationalFace({
   regions,
-  unreadLanes
+  unreadLanes,
+  unreadSince
 }: {
   readonly regions: IntakeRegionsV1Response;
   /** 소식을 읽지 못한 갈래다. */
   readonly unreadLanes: readonly IntakeLane[];
+  /** 읽지 못한 갈래를 언제까지 수집했는지다. */
+  readonly unreadSince: readonly LastCollected[];
 }) {
   const unplaced = newsCount(regions.unknownRegion, 'all');
   return (
@@ -54,19 +54,16 @@ export function NationalFace({
       </div>
       <TileFigure>
         <SidoPicture sidos={sidoViews(regions, { kind: 'all', unreadLanes })} />
-        <UnreadSince lanes={unreadLanes} />
+        {unreadSince.length === 0 ? null : (
+          <p data-slot='national-unread'>
+            {unreadSince.map((time) => (
+              <span key={time.noun}>
+                <CollectedAt {...time} />
+              </span>
+            ))}
+          </p>
+        )}
       </TileFigure>
     </>
-  );
-}
-
-/** 읽지 못한 갈래를 언제까지 수집했는지다. 펼친 판과 같이 지도 아래쪽에 선다. */
-function UnreadSince({ lanes }: { readonly lanes: readonly IntakeLane[] }) {
-  const last = lastCollected(useIntakeMarks(), lanes);
-  if (last === null) return null;
-  return (
-    <p data-slot='national-unread'>
-      <CollectedAt {...last} />
-    </p>
   );
 }

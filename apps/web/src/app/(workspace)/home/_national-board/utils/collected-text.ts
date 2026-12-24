@@ -16,11 +16,17 @@ import { kstDayOf, sinceText } from '@/app/(workspace)/home/_utils/national-days
 import { compareInstants } from '@/shared/lib/instant-clock';
 
 export type CollectedText =
-  | ({ readonly kind: 'collected' } & LastCollected)
+  /** 공고와 결과의 시각이 다르면 갈래마다 하나씩이다. */
+  | { readonly kind: 'collected'; readonly times: readonly LastCollected[] }
   | { readonly kind: 'late'; readonly sentence: string };
 
+const collected = (times: readonly LastCollected[]): CollectedText => ({
+  kind: 'collected',
+  times
+});
+
 /** 시각을 모르는 자리다. */
-const UNKNOWN: LastCollected = { noun: null, at: '–' };
+const UNKNOWN = '–';
 
 /** 두 갈래 가운데 나중에 마친 쪽이다. 기록이 없으면 null이다. */
 function lastPublished({ notices, results }: IntakeStatusV1Response): string | null {
@@ -29,16 +35,19 @@ function lastPublished({ notices, results }: IntakeStatusV1Response): string | n
 }
 
 export function collectedText(marks: IntakeStatusV1Response | null): CollectedText {
-  if (marks === null) return { kind: 'collected', ...UNKNOWN };
+  if (marks === null) return collected([{ noun: null, at: UNKNOWN }]);
   const late = lateLanes(marks);
   if (late.length > 0) return { kind: 'late', sentence: lateSentence(late, marks.asOf) };
+  // 두 갈래 가운데 나중 시각을 쓰면 `새 공고 –` 가까이에 방금 수집한 결과의 시각이 선다.
   const unread = unreadLanes(marks);
-  // 두 갈래 가운데 나중 시각을 쓰면 `결과 –` 가까이에 방금 수집한 새 공고의 시각이 선다.
-  if (unread.length > 0) return { kind: 'collected', ...(lastCollected(marks, unread) ?? UNKNOWN) };
+  const [lane, other] = unread;
+  if (lane !== undefined) {
+    const times = lastCollected(marks, unread);
+    const noun = other === undefined ? LANE_NOUN[lane] : null;
+    return collected(times.length > 0 ? times : [{ noun, at: UNKNOWN }]);
+  }
   const last = lastPublished(marks);
-  return last === null
-    ? { kind: 'collected', ...UNKNOWN }
-    : { kind: 'collected', noun: null, at: sinceText(last, marks.asOf) };
+  return collected([{ noun: null, at: last === null ? UNKNOWN : sinceText(last, marks.asOf) }]);
 }
 
 /**
