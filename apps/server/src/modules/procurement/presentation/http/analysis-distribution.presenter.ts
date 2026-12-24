@@ -1,8 +1,9 @@
 /** @module 책임: 분석 낙찰값 분포 application 결과를 값 축(사정률·기초금액 대비)별 공개 V1 분포 응답으로 직렬화하는 순수 presenter다. */
 import type { AnalysisDistributionV1Response } from "@eatbid/contracts";
 import { baseRelativeBidRate, canonicalDecimal } from "@eatbid/domain";
-import { baseRelativeBidRateWire, martBuildLineageWire } from "../../../../platform/http/wire";
+import { baseRelativeBidRateWire } from "../../../../platform/http/wire";
 import { axisRateWire, baseAmountRangeWire } from "../../analysis/presentation/http/analysis-axis-wire";
+import { itemReadBuildLineageWire } from "../../shared/item-reading/presentation/http/item-reading-wire";
 import type { AnalysisDistributionSummaryReading } from "../../application/analysis-distribution-reader";
 import { rateMilliText } from "../../application/distribution-statistics";
 import type { AnalysisDistributionResult } from "../../application/find-analysis-distribution";
@@ -41,7 +42,7 @@ export function toAnalysisDistributionResponse(
     meta: {
       targetTotal: result.targetTotal,
       comparisonTotal: result.comparisonTotal,
-      build: martBuildLineageWire(result.lineage),
+      build: itemReadBuildLineageWire(result.lineage),
       ...(baseAmountRange === undefined ? {} : { baseAmountRange }),
     },
   };

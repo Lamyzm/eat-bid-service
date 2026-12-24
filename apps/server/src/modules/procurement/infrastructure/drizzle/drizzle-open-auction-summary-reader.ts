@@ -55,7 +55,7 @@ export class DrizzleOpenAuctionSummaryReader implements OpenAuctionSummaryReader
   async summarizeOpen(query: OpenAuctionSummaryQuery): Promise<OpenAuctionSummaryRecord> {
     const [rows, snapshotLineage, facets] = await Promise.all([
       this.database.execute(openAuctionSummaryQuerySql(query)),
-      readActiveMartBuildLineage(this.database, OPEN_AUCTION_SNAPSHOT),
+      readActiveMartBuildLineage(this.database, OPEN_AUCTION_SNAPSHOT, query.withItemReadings),
       query.facets === undefined ? Promise.resolve(null) : readOpenAuctionFacets(this.database, query, query.facets),
     ]);
     const row = (Array.isArray(rows) ? rows[0] as SummaryRow | undefined : undefined);

@@ -1,15 +1,15 @@
 /** @module 책임: 분석 요청들이 고정해 재사용할 입력 기준과 실제 mart build 계보 참조를 소유한다. */
 import { z } from "zod";
 import { instantTextSchema } from "../../../atoms/instant";
-import { martBuildLineageSchema } from "../../../values/mart-lineage";
+import { itemReadBuildLineageSchema } from "../../../values/item-reading";
 
 // 준비된 분석에 없는 build를 실을 수 없다. 기존 계보 family를 좁히고 미발행은 meta의 별도 상태로 둔다.
-export const analysisBuildLineageSchema = martBuildLineageSchema.safeExtend({
-  buildId: martBuildLineageSchema.shape.buildId.unwrap(),
-  sourceReleaseId: martBuildLineageSchema.shape.sourceReleaseId.unwrap(),
-  calcVersion: martBuildLineageSchema.shape.calcVersion.unwrap(),
-  computedAt: martBuildLineageSchema.shape.computedAt.unwrap(),
-  coverage: martBuildLineageSchema.shape.coverage.unwrap(),
+export const analysisBuildLineageSchema = itemReadBuildLineageSchema.safeExtend({
+  buildId: itemReadBuildLineageSchema.shape.buildId.unwrap(),
+  sourceReleaseId: itemReadBuildLineageSchema.shape.sourceReleaseId.unwrap(),
+  calcVersion: itemReadBuildLineageSchema.shape.calcVersion.unwrap(),
+  computedAt: itemReadBuildLineageSchema.shape.computedAt.unwrap(),
+  coverage: itemReadBuildLineageSchema.shape.coverage.unwrap(),
 });
 export const analysisSnapshotSchema = z.strictObject({
   sourceCutoffAt: instantTextSchema,
