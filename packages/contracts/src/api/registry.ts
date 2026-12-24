@@ -65,8 +65,8 @@ import { operatorCollectionMonitorV1OperationRegistry } from "./v1/operator/coll
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry, type PublicHttpOperation } from "./operation";
 
-// OpenAPI와 architecture 검사는 검토된 공개 operation registry 하나만 순회한다.
-// 쓰는 곳은 모두 목록을 훑기만 하므로 원소마다의 자료형을 합친 튜플을 선언 파일에 적지 않는다. 적으면 operation이 늘 때 선언 출력 한도(TS7056)를 넘는다.
+// OpenAPI와 architecture 검사는 검토된 공개 operation registry 하나만 순회한다. 타입을 적지 않으면 operation마다의 타입을 모두 이어 붙이다가
+// TypeScript가 선언 파일에 쓸 수 있는 길이를 넘는다(TS7056). 부르는 쪽의 정확한 타입은 resource마다의 operation이 갖는다.
 export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = createOperationRegistry([
   ...auctionV1OperationRegistry,
   // 공고 상세 펼침의 여러 공고 명단이다(#1245). `auctions/{auctionId}`와 길이 겹치지 않게 자원을 따로 둔다.
