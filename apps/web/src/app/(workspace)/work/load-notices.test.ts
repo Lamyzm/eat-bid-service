@@ -20,8 +20,16 @@ function dependencies(over: Partial<NoticesDependencies> = {}) {
         response: { state: 'active', principalId: 'p', workspace: { workspaceId: 'w' } }
       }) as never,
     readBusinesses: async () => ({ kind: 'businesses', response: { businesses: [] } }) as never,
-    readRecentAreas: async () =>
-      ({ kind: 'areas', response: { areas: [{ area: AREAS.gimhae, count: 3 }] } }) as never,
+    readHistory: async () =>
+      ({
+        kind: 'history',
+        response: {
+          total: {
+            areas: [{ area: AREAS.gimhae, count: 3 }],
+            items: [{ item: '육류', count: 3 }]
+          }
+        }
+      }) as never,
     readMarks: async () => ({}) as never,
     readSummary: async () => CATALOG,
     readList: async (input) => {
@@ -34,18 +42,25 @@ function dependencies(over: Partial<NoticesDependencies> = {}) {
 }
 
 describe('넣을 공고 첫 읽기(load-notices)', () => {
-  test('최근 넣은 지역과 그 시도 전체로 목록을 묻는다', async () => {
+  test('최근 넣은 지역과 그 시도 전체, 최근 넣은 품목으로 목록을 묻는다', async () => {
     const { all, asked } = dependencies();
     const load = await loadNotices(all);
     expect(load.kind).toBe('ready');
-    expect(asked).toEqual([{ eligibilityArea: ['100', '101'], eligibilityUnknown: 'exclude' }]);
+    expect(asked).toEqual([
+      {
+        eligibilityArea: ['100', '101'],
+        eligibilityUnknown: 'exclude',
+        items: ['육류'],
+        itemUnknown: 'include'
+      }
+    ]);
   });
 
   test('최근 넣은 지역을 못 읽으면 전국 목록으로 메우지 않고 목록을 비워 둔다', async () => {
-    const { all, asked } = dependencies({ readRecentAreas: fail });
+    const { all, asked } = dependencies({ readHistory: fail });
     expect(await loadNotices(all)).toMatchObject({
       kind: 'ready',
-      reads: { recent: null, list: null, summary: null }
+      reads: { history: null, list: null, summary: null }
     });
     expect(asked).toEqual([]);
   });
@@ -59,7 +74,7 @@ describe('넣을 공고 첫 읽기(load-notices)', () => {
   });
 
   test('남의 사업장이면 권한 없음이다', async () => {
-    expect(await loadNotices(dependencies({ readRecentAreas: forbidden }).all)).toEqual({
+    expect(await loadNotices(dependencies({ readHistory: forbidden }).all)).toEqual({
       kind: 'forbidden'
     });
   });

@@ -9,7 +9,7 @@ import { itemBars, itemFaceName } from '../utils/present-items';
 import './item.css';
 
 export function ItemFace({ summary }: { readonly summary: NoticeSummary }) {
-  const picked = summary.filter.search.item;
+  const picked = summary.filter.items.picked;
   return (
     <>
       <TileNumber size='name'>{itemFaceName(picked)}</TileNumber>

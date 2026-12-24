@@ -76,7 +76,7 @@ function AreaPicker({
           {recent.length === 0 ? null : (
             <section data-slot='area-recent'>
               <h4>최근 넣은 지역</h4>
-              <p>최근 석 달 동안 많이 넣은 지역 순이에요</p>
+              <p>최근 1년 동안 많이 넣은 지역 순이에요</p>
               <AreaButtons label='최근 넣은 지역 고르기' buttons={recent} onToggle={toggle} />
             </section>
           )}

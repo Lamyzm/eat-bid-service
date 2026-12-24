@@ -24,11 +24,11 @@ describe('품목(present-items·present-soon)', () => {
   });
 
   test('품목 미표시는 품목으로 거르는 동안에만 누를 수 있다', () => {
-    expect(unknownBar(FACETS, { item: [], itemUnknown: false })).toMatchObject({
+    expect(unknownBar(FACETS, { picked: [], unknown: false })).toMatchObject({
       count: 3,
       canPick: false
     });
-    expect(unknownBar(FACETS, { item: ['육류'], itemUnknown: true })).toMatchObject({
+    expect(unknownBar(FACETS, { picked: ['육류'], unknown: true })).toMatchObject({
       canPick: true,
       picked: true
     });

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 넣을 공고(`/work`, #1249)의 첫 목록과 거름 — 최근 넣은 지역, 칩, 날짜·시각 막대, 지역·품목 단추, 이름 찾기 — 을 실제 브라우저에서 누르며, 단추에
+ * @module 책임: 넣을 공고(`/work`, #1249)의 첫 목록과 거름 — 최근 넣은 지역과 품목, 칩, 날짜·시각 막대, 지역·품목 단추, 이름 찾기 — 을 실제 브라우저에서 누르며, 단추에
  * 적힌 수가 눌렀을 때의 목록 수와 원천 공고에서 다시 센 수와 모두 같은지 본다. 칸 여닫기와 상태는 `work-tiles.spec.ts`, `work-states.spec.ts`가 본다.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -14,6 +14,8 @@ import {
   nameSearch,
   openWork,
   RECENT,
+  RECENT_AREAS,
+  RECENT_KINDS,
   recount,
   rows,
   tile,
@@ -33,7 +35,7 @@ const idOf = (label: string) => workArea(label).codeValueId;
 const sidoButton = (page: Page, name: string) =>
   tile(page, 'area').getByRole('button', { name: new RegExp(`^${name} [\\d,]+건`) });
 
-test('처음 목록은 최근 넣은 지역의 공고이고, 머리에는 거르기 전 전체 수가 선다', async ({
+test('처음 목록은 최근 넣은 지역과 품목의 공고이고, 머리에는 거르기 전 전체 수가 선다', async ({
   page
 }) => {
   await openWork(page);
@@ -43,6 +45,8 @@ test('처음 목록은 최근 넣은 지역의 공고이고, 머리에는 거르
     `최근 넣은 지역 김해시 외 5곳 ${grouped(recount(RECENT).length)}`
   );
   await expect(page.locator('#main-content')).toContainText(`마감 전 ${items(recount({}).length)}`);
+  await expect(chip(page, 'items')).toHaveText('육류 외 1개');
+  await expect(chip(page, 'item-unknown')).toHaveAttribute('aria-pressed', 'true');
   const first = recount(RECENT)[0]!;
   await expect(rows(page).first()).toContainText(first.wire.organization!.label!);
   await expect(clear(page)).toHaveCount(0);
@@ -88,7 +92,7 @@ test('전체 보기를 누르면 거름이 모두 풀려 적힌 수만큼 나오
   await expect(nameSearch(page)).toHaveValue('');
   await expect(every).toHaveCount(0);
   const recent = await countOf(chip(page, 'recent'));
-  expect(recent, '전국에서 적힌 최근 지역 수').toBe(recount(RECENT).length);
+  expect(recent, '전국에서 적힌 최근 지역 수').toBe(recount(RECENT_AREAS).length);
   await clear(page).click();
   await expectTotal(page, RECENT);
 });
@@ -99,7 +103,11 @@ test('고른 지역을 하나씩 빼 하나도 남지 않으면 전국이 아니
   await openWork(page, { search: '?area=all' });
   await nameSearch(page).fill('서울');
   await page.getByRole('button', { name: '서울 전체 공고 보기' }).click();
-  await expectTotal(page, { eligibilityArea: [idOf('서울/전체')], eligibilityUnknown: 'exclude' });
+  await expectTotal(page, {
+    ...RECENT_KINDS,
+    eligibilityArea: [idOf('서울/전체')],
+    eligibilityUnknown: 'exclude'
+  });
   await chip(page, 'areas').click();
   await expectTotal(page, RECENT);
   await expect(chip(page, 'recent')).toHaveAttribute('aria-pressed', 'true');
@@ -111,7 +119,7 @@ test('참가제한지역 모름을 누르면 적힌 수만큼 목록이 는다',
   expect(count).toBeGreaterThan(0);
   await chip(page, 'area-unknown').click();
   await expect(chip(page, 'area-unknown')).toHaveAttribute('aria-pressed', 'true');
-  await expectTotal(page, { eligibilityArea: RECENT.eligibilityArea });
+  await expectTotal(page, { ...RECENT_KINDS, eligibilityArea: RECENT.eligibilityArea });
   await expect(total(page)).toHaveText(`마감 순 ${items(recount(RECENT).length + count)}`);
 });
 
@@ -162,38 +170,79 @@ test('김해시를 고르면 경남 전체 제한 공고가 함께 나오고, �
   await workReady(page);
   await page.keyboard.press('Escape');
   const both = [idOf('경남/김해시'), idOf('경남/전체')];
-  await expectTotal(page, { eligibilityArea: both, eligibilityUnknown: 'exclude' });
+  await expectTotal(page, {
+    ...RECENT_KINDS,
+    eligibilityArea: both,
+    eligibilityUnknown: 'exclude'
+  });
   await expect(chip(page, 'areas')).toHaveText('경남 김해시');
   await expect(chip(page, 'sidos')).toHaveText('경남 전체');
 
   await chip(page, 'sidos').click();
-  await expectTotal(page, { eligibilityArea: [both[0]!], eligibilityUnknown: 'exclude' });
+  await expectTotal(page, {
+    ...RECENT_KINDS,
+    eligibilityArea: [both[0]!],
+    eligibilityUnknown: 'exclude'
+  });
   await expect(chip(page, 'sidos')).toHaveCount(0);
   // 주소에만 남는다. 같은 주소를 다시 열어도 뺀 것이 그대로다.
   await page.reload();
-  await expectTotal(page, { eligibilityArea: [both[0]!], eligibilityUnknown: 'exclude' });
+  await expectTotal(page, {
+    ...RECENT_KINDS,
+    eligibilityArea: [both[0]!],
+    eligibilityUnknown: 'exclude'
+  });
   await clear(page).click();
   await expectTotal(page, RECENT);
 });
 
 test('품목은 여럿을 함께 고르고, 품목 미표시는 수를 보인 채 눌러 더한다', async ({ page }) => {
-  await openWork(page, { search: '?open=item' });
+  await openWork(page, { search: '?open=item&item=all' });
   const group = tile(page, 'item').getByRole('group', { name: '품목 고르기' });
   const meat = group.getByRole('button', { name: /^육류 / });
   const alone = await countOf(meat);
-  expect(alone).toBe(recount({ ...RECENT, items: ['육류'] }).length);
+  expect(alone).toBe(recount({ ...RECENT_AREAS, items: ['육류'] }).length);
   await meat.click();
   await group.getByRole('button', { name: /^수산물 / }).click();
   await workReady(page);
-  const picked = { ...RECENT, items: ['수산물', '육류'] as const };
+  const picked = { ...RECENT_AREAS, items: ['수산물', '육류'] as const };
   const query = { ...picked, items: [...picked.items] };
   await page.keyboard.press('Escape');
   await expectTotal(page, query);
   const unknown = await countOf(chip(page, 'item-unknown'));
-  expect(unknown).toBe(recount({ ...RECENT }).filter(({ items: all }) => all.length === 0).length);
+  expect(unknown).toBe(recount(RECENT_AREAS).filter(({ items: all }) => all.length === 0).length);
   await chip(page, 'item-unknown').click();
   await expectTotal(page, { ...query, itemUnknown: 'include' });
   await expect(total(page)).toHaveText(`마감 순 ${items(recount(query).length + unknown)}`);
+});
+
+test('처음 켜진 품목 조건을 빼면 모든 품목이 나오고, 품목 미표시만 끄면 적힌 수만큼 준다', async ({
+  page
+}) => {
+  await openWork(page);
+  const unknown = await countOf(chip(page, 'item-unknown'));
+  await chip(page, 'item-unknown').click();
+  await expect(chip(page, 'item-unknown')).toHaveAttribute('aria-pressed', 'false');
+  await expectTotal(page, { ...RECENT_AREAS, items: RECENT_KINDS.items });
+  await expect(total(page)).toHaveText(`마감 순 ${items(recount(RECENT).length - unknown)}`);
+  await chip(page, 'items').click();
+  await expectTotal(page, RECENT_AREAS);
+  await expect(chip(page, 'items')).toHaveCount(0);
+  await page.reload();
+  await expectTotal(page, RECENT_AREAS);
+  await clear(page).click();
+  await expectTotal(page, RECENT);
+});
+
+test('처음 거름에 품목을 더하면 공고가 줄지 않고 함께 보던 품목 미표시도 남는다', async ({
+  page
+}) => {
+  await openWork(page, { search: '?open=item' });
+  const group = tile(page, 'item').getByRole('group', { name: '품목 고르기' });
+  await group.getByRole('button', { name: /^수산물 / }).click();
+  await workReady(page);
+  await page.keyboard.press('Escape');
+  await expectTotal(page, { ...RECENT, items: ['육류', '가금류', '수산물'] });
 });
 
 test('학교 이름으로 찾고, 지역 이름을 적으면 그 지역으로 거르는 줄이 표를 밀지 않고 뜬다', async ({
@@ -210,7 +259,11 @@ test('학교 이름으로 찾고, 지역 이름을 적으면 그 지역으로 �
   await workReady(page);
   const before = await tile(page, 'list').locator('[data-slot="notices-scroll"]').boundingBox();
   await pick.click();
-  await expectTotal(page, { eligibilityArea: [idOf('부산/전체')], eligibilityUnknown: 'exclude' });
+  await expectTotal(page, {
+    ...RECENT_KINDS,
+    eligibilityArea: [idOf('부산/전체')],
+    eligibilityUnknown: 'exclude'
+  });
   await expect(nameSearch(page)).toHaveValue('');
   expect(await tile(page, 'list').locator('[data-slot="notices-scroll"]').boundingBox()).toEqual(
     before
@@ -231,9 +284,9 @@ test('끝까지 내리면 다음 100건을 이어 읽고, 값은 그 100건씩�
     const url = new URL(request.url());
     if (url.pathname.endsWith('/notice-values')) asked.push(url.searchParams.getAll('ids').length);
   });
-  await openWork(page);
+  await openWork(page, { search: '?item=all' });
   await expect(rows(page)).toHaveCount(100);
-  for (const count of [200, recount(RECENT).length]) {
+  for (const count of [recount(RECENT_AREAS).length]) {
     await rows(page).last().scrollIntoViewIfNeeded();
     await expect(rows(page)).toHaveCount(count);
   }
@@ -242,7 +295,7 @@ test('끝까지 내리면 다음 100건을 이어 읽고, 값은 그 100건씩�
   const ids = await rows(page)
     .locator('[data-notice]')
     .evaluateAll((all) => all.map((button) => button.getAttribute('data-notice')));
-  expect(ids).toEqual(recount(RECENT).map(({ wire }) => wire.auctionAttemptId));
+  expect(ids).toEqual(recount(RECENT_AREAS).map(({ wire }) => wire.auctionAttemptId));
 });
 
 test('조건을 바꾸는 동안 앞 조건의 공고를 섞지 않고, 빈 목록도 다 읽은 답으로 선다', async ({
@@ -262,7 +315,7 @@ test('조건을 바꾸는 동안 앞 조건의 공고를 섞지 않고, 빈 목�
   await workReady(page);
   await clear(page).click();
   await expectTotal(page, RECENT);
-  await expect(rows(page)).toHaveCount(100);
+  await expect(rows(page)).toHaveCount(recount(RECENT).length);
 });
 
 test('조건을 걸어도 초기화가 칩을 덮지 않아 같은 칩을 다시 눌러 그 조건만 푼다', async ({
@@ -329,5 +382,9 @@ test('지역 이름을 적고 Enter를 누르면 그 지역으로 거르고, Esc
   await nameSearch(page).fill('서울');
   await expect(lines).toBeVisible();
   await page.keyboard.press('Enter');
-  await expectTotal(page, { eligibilityArea: [idOf('서울/전체')], eligibilityUnknown: 'exclude' });
+  await expectTotal(page, {
+    ...RECENT_KINDS,
+    eligibilityArea: [idOf('서울/전체')],
+    eligibilityUnknown: 'exclude'
+  });
 });

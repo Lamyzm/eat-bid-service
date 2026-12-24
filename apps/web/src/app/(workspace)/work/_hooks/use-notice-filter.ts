@@ -1,5 +1,5 @@
 /**
- * @module 책임: 주소의 거름에 최근 넣은 지역과 지역 이름을 더해, 목록과 요약이 함께 쓰는 거름 하나로 만든다. 최근 넣은 지역을 모르는 동안에는 조회하지 않는다 —
+ * @module 책임: 지금 주소의 거름을 만들 재료(최근 1년 넣은 지역·품목, 지역 이름)를 읽어 거름 하나로 돌려준다. 재료를 모르는 동안에는 목록을 조회하지 않는다 —
  * 전국 목록이 먼저 보였다가 바뀌지 않게 한다.
  */
 'use client';
@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { myNoticeQueries } from '@/api/account';
 import { noticeQueries } from '@/api/auctions';
 
-import { presentBasis, resolveAreas } from '../_utils/areas';
+import { presentFilter } from '../_utils/notice-filter';
 import { catalogInputOf } from '../_utils/notice-input';
 import type { NoticeFilterRead } from '../_utils/notice-summary';
 import type { ReadState } from '../_utils/read-state';
@@ -27,35 +27,30 @@ export function useNoticeFilter(): ReadState<NoticeFilterRead> {
   const today = useToday();
   const router = useRouter();
   const catalog = useQuery(noticeQueries.summary(catalogInputOf(today)));
-  const recent = useQuery(myNoticeQueries.recentAreas(scope, picked));
+  const history = useQuery(myNoticeQueries.bidHistory(scope, picked));
   const value = useMemo(() => {
-    if (catalog.data?.facets === undefined || recent.data?.kind !== 'areas') return null;
-    const basis = presentBasis(catalog.data, recent.data.response);
-    const areas = resolveAreas({ chosen: search.area, without: search.without }, basis);
+    if (catalog.data?.facets === undefined || history.data?.kind !== 'history') return null;
     return {
-      filter: { search, areaIds: areas.ids, today },
-      areas,
-      basis,
-      recentIds: resolveAreas({ chosen: null, without: [] }, basis).ids,
+      ...presentFilter(search, today, catalog.data, history.data.response),
       open: { total: catalog.data.totalCount, facets: catalog.data.facets }
     };
-  }, [catalog.data, recent.data, search, today]);
+  }, [catalog.data, history.data, search, today]);
   if (value !== null)
     return {
       kind: 'ready',
       value,
-      refreshing: recent.isPlaceholderData || catalog.isPlaceholderData
+      refreshing: history.isPlaceholderData || catalog.isPlaceholderData
     };
   // 화면을 연 뒤 사업장이 계정에서 빠졌다. 서버 화면을 다시 받으면 권한 안내가 판 전체에 한 번 선다.
-  if (recent.data?.kind === 'forbidden') return { kind: 'failed', retry: () => router.refresh() };
+  if (history.data?.kind === 'forbidden') return { kind: 'failed', retry: () => router.refresh() };
   const uncounted = catalog.data !== undefined && catalog.data.facets === undefined;
-  if (catalog.isError || recent.isError || uncounted)
+  if (catalog.isError || history.isError || uncounted)
     return {
       kind: 'failed',
-      subject: recent.isError ? '최근 넣은 지역' : '공고 건수',
+      subject: history.isError ? '최근 넣은 지역과 품목' : '공고 건수',
       retry: () => {
         if (catalog.isError || uncounted) void catalog.refetch();
-        if (recent.isError) void recent.refetch();
+        if (history.isError) void history.refetch();
       }
     };
   return { kind: 'pending' };

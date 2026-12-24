@@ -4,7 +4,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
-import { getMyNoticeValuesWith, listMyRecentBidAreasWith } from './notices';
+import { getMyNoticeValuesWith, summarizeMyBidHistoryWith } from './notices';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 
 /** 개인 하위 트리 아래다 — 계정 전환·로그아웃의 폐기가 그대로 적용된다(ADR 0032 §9). */
@@ -25,8 +25,8 @@ export const myNoticeQueryKeys = {
     businessIds: readonly string[],
     auctionIds: readonly string[]
   ) => [...root(scope), 'values', businessKey(businessIds), auctionIds] as const,
-  recentAreas: (scope: PrivateWorkspaceScope, businessIds: readonly string[]) =>
-    [...root(scope), 'recent-areas', businessKey(businessIds)] as const
+  bidHistory: (scope: PrivateWorkspaceScope, businessIds: readonly string[]) =>
+    [...root(scope), 'bid-history', businessKey(businessIds)] as const
 };
 
 export function createMyNoticeQueries(request: ContractRequest) {
@@ -43,10 +43,10 @@ export function createMyNoticeQueries(request: ContractRequest) {
         enabled: auctionIds.length > 0
       });
     },
-    recentAreas(scope: PrivateWorkspaceScope, businessIds: readonly string[]) {
+    bidHistory(scope: PrivateWorkspaceScope, businessIds: readonly string[]) {
       return queryOptions({
-        queryKey: myNoticeQueryKeys.recentAreas(scope, businessIds),
-        queryFn: ({ signal }) => listMyRecentBidAreasWith(request, { businessIds, signal }),
+        queryKey: myNoticeQueryKeys.bidHistory(scope, businessIds),
+        queryFn: ({ signal }) => summarizeMyBidHistoryWith(request, { businessIds, signal }),
         placeholderData: keepPreviousData
       });
     }

@@ -6,7 +6,8 @@ import type {
 
 import type { OpenAuction } from '@/api/auctions';
 import type { NoticeSummary } from '../_utils/notice-summary';
-import { areaOf, resolveAreas, type AreaBasis } from '../_utils/areas';
+import { areaOf, type AreaBasis } from '../_utils/areas';
+import { narrowNotices } from '../_utils/notice-filter';
 import { NO_CONDITIONS, type NoticeSearch } from '../_utils/notice-search';
 
 /** 시험이 못 박은 오늘이다(목요일). */
@@ -103,21 +104,19 @@ export const CATALOG = {
   }
 } as unknown as OpenAuctionSummaryV1Response;
 
-/** 화면이 읽은 요약 하나다. 지역은 실제 판정(`resolveAreas`)으로 만든다. */
+/** 화면이 읽은 요약 하나다. 지역과 품목은 실제 판정(`narrowNotices`)으로 만든다. */
 export function summaryOf(
   search: Partial<NoticeSearch> = {},
-  basis: AreaBasis = BASIS
+  basis: AreaBasis = BASIS,
+  recent: readonly AuctionItemAtom[] = []
 ): NoticeSummary {
   const full = { ...NO_CONDITIONS, ...search };
-  const areas = resolveAreas({ chosen: full.area, without: full.without }, basis);
+  const narrowed = narrowNotices(full, basis, recent, TODAY);
   return {
-    filter: { search: full, areaIds: areas.ids, today: TODAY },
-    areas,
-    basis,
-    recentIds: resolveAreas({ chosen: null, without: [] }, basis).ids,
+    ...narrowed,
     open: { total: 1240, facets: CATALOG.facets! },
     total: 24,
     facets: FACETS,
-    unknownCounted: areas.ids.length === 0 || full.areaUnknown
+    unknownCounted: narrowed.areas.ids.length === 0 || full.areaUnknown
   };
 }

@@ -9,6 +9,8 @@ import {
   chip,
   expectTotal,
   openWork,
+  RECENT,
+  recount,
   rows,
   signInWork,
   tile,
@@ -156,7 +158,7 @@ test('이어 읽던 자리가 사라지면 다시 시도로 첫 쪽부터 다시
       return route.fulfill({ response });
     }
   );
-  await openWork(page);
+  await openWork(page, { search: '?item=all' });
   await expect(rows(page)).toHaveCount(100);
   await rows(page).last().scrollIntoViewIfNeeded();
   const alert = page.getByText('공고를 더 불러오지 못했어요');
@@ -195,11 +197,13 @@ test('서버가 목록을 못 읽은 첫 화면도 빈 목록으로 말하지 �
 test('값만 못 읽으면 표는 모름, 카드는 다시 시도를 내고 공고는 그대로 선다', async ({ page }) => {
   await visit(page, '3-novalue');
   await expect(card(page).getByRole('button', RETRY)).toBeVisible(GIVEN_UP);
-  await expect(rows(page)).toHaveCount(100);
+  await expect(rows(page)).toHaveCount(recount(RECENT).length);
   await expect(rows(page).first().locator('[data-column="value"]')).toHaveText('모름');
 });
 
-test('최근 넣은 지역을 못 읽으면 전국 목록으로 넓히지 않고 다시 시도를 낸다', async ({ page }) => {
+test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히지 않고 다시 시도를 낸다', async ({
+  page
+}) => {
   await visit(page, '3-norecent');
   await expect(tile(page, 'list').getByRole('button', RETRY)).toBeVisible(GIVEN_UP);
   await expect(rows(page)).toHaveCount(0);

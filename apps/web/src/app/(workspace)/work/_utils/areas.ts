@@ -6,7 +6,8 @@ import type {
   OpenAuctionFacets,
   OpenAuctionSummaryV1Response
 } from '@eatbid/contracts/api/v1/auctions';
-import type { MyRecentBidAreasV1Response } from '@eatbid/contracts/api/v1/me';
+import { maxEligibilityAreaSelection } from '@eatbid/contracts/api/v1/eligibility-areas';
+import type { MyBidHistorySummaryV1Response } from '@eatbid/contracts/api/v1/me';
 
 type AreaWire = OpenAuctionFacets['eligibilityAreas'][number]['area'];
 
@@ -54,7 +55,7 @@ export interface AreaChoice {
 }
 
 export interface AreaBasis {
-  /** 최근 넣은 지역이다. 넣은 기록이 없으면 비어 있다. */
+  /** 최근 1년 동안 넣은 공고의 지역이다. 많이 넣은 차례이고, 넣은 기록이 없으면 비어 있다. */
   readonly recent: readonly Area[];
   /** 마감 전 공고에 적힌 모든 참가제한지역이다. */
   readonly catalog: readonly Area[];
@@ -133,13 +134,16 @@ function toggled(choice: AreaChoice, scope: AreaScope, area: Area): AreaChoice {
   };
 }
 
+/** 조회가 받는 지역 수에서 함께 켤 시도 전체가 설 자리를 뺀 것이다. */
+const MOST_RECENT = maxEligibilityAreaSelection - 20;
+
 /** 이름과 묶음의 원천 둘을 합친다. 마감 전 공고가 없는 지역은 최근 넣은 지역에만 있을 수 있다. */
 export function presentBasis(
   catalog: OpenAuctionSummaryV1Response,
-  recent: MyRecentBidAreasV1Response
+  history: MyBidHistorySummaryV1Response
 ): AreaBasis {
   return {
-    recent: recent.areas.map(({ area }) => areaOf(area)),
+    recent: history.total.areas.slice(0, MOST_RECENT).map(({ area }) => areaOf(area)),
     catalog: (catalog.facets?.eligibilityAreas ?? []).map(({ area }) => areaOf(area))
   };
 }

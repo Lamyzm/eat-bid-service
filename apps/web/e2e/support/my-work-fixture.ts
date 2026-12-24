@@ -6,10 +6,10 @@ import { auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
 import { intakeStatusV1ResponseSchema, intakeV1Operations } from '@eatbid/contracts/api/v1/intake';
 import {
   meV1Operations,
+  myBidHistorySummaryV1Operations,
   myNoticeValuesV1Operations,
   myReadinessV1Operations,
   myReadinessV1ResponseSchema,
-  myRecentBidAreasV1Operations,
   myValueMethodWinsV1Operations
 } from '@eatbid/contracts/api/v1/me';
 
@@ -19,10 +19,10 @@ import { HOUR, instantSecondsIso } from './open-auction-rows';
 import { workAccountOf, workBusinesses, type WorkAccount } from './work/account';
 import { openWorkNotices, type WorkNotice } from './work/notices';
 import {
+  bidHistoryResponse,
   noticeValuesResponse,
   organizationBiddersResponse,
-  organizationRoundsResponse,
-  recentAreasResponse
+  organizationRoundsResponse
 } from './work/private-responses';
 import { noticeListResponse, noticeSummaryResponse } from './work/responses';
 
@@ -133,9 +133,9 @@ function privateResponse(
   const chosen = ids.length === 0 ? all : all.filter(({ businessId }) => ids.includes(businessId));
   const known = chosen.length === (ids.length === 0 ? all.length : new Set(ids).size);
 
-  if (pathname === myRecentBidAreasV1Operations.listMyRecentBidAreas.openApiPath) {
+  if (pathname === myBidHistorySummaryV1Operations.summarizeMyBidHistory.openApiPath) {
     if (!known) return problem(403);
-    return scene === 'norecent' ? problem(503) : Response.json(recentAreasResponse(chosen));
+    return scene === 'norecent' ? problem(503) : Response.json(bidHistoryResponse(chosen));
   }
   if (pathname === myNoticeValuesV1Operations.getMyNoticeValues.openApiPath) {
     if (!known) return problem(403);

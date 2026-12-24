@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
 import { settled } from '../home/home-page';
 import { WORK_SESSION_COOKIE_PREFIX } from './account';
-import { RECENT_LABELS, workArea } from './areas';
+import { RECENT_ITEMS, RECENT_LABELS, workArea } from './areas';
 import { matches, type NoticeNarrowing } from './filter';
 import { openWorkNotices, type WorkNotice } from './notices';
 
@@ -66,10 +66,14 @@ export const grouped = (value: number) => value.toLocaleString('ko-KR');
 export const items = (value: number) => `${grouped(value)}건`;
 
 /** 최근 넣은 지역과, 그 시도의 전체 제한이다. 시험 자료의 최근 지역에는 두 시도의 전체가 이미 들어 있다. */
-export const RECENT: NoticeNarrowing = {
+export const RECENT_AREAS: NoticeNarrowing = {
   eligibilityArea: RECENT_LABELS.map((label) => workArea(label).codeValueId),
   eligibilityUnknown: 'exclude'
 };
+/** 처음 목록의 품목 거름이다. 품목이 적히지 않은 공고도 함께 나온다. */
+export const RECENT_KINDS: NoticeNarrowing = { items: [...RECENT_ITEMS], itemUnknown: 'include' };
+/** 처음 목록이다. */
+export const RECENT: NoticeNarrowing = { ...RECENT_AREAS, ...RECENT_KINDS };
 
 /** 이 조건에 맞는 공고를 원천에서 다시 고른다. */
 export const recount = (query: NoticeNarrowing): readonly WorkNotice[] =>

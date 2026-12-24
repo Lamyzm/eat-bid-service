@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createLoader } from 'nuqs/server';
 
 import { TODAY } from '../__fixtures__/notices';
+import { resolveItems } from './items';
 import { listInputOf, summaryInputOf } from './notice-input';
 import {
   hasConditions,
@@ -25,6 +26,13 @@ describe('넣을 공고 주소 읽기(notice-search)', () => {
     const { area } = load('?area=all');
     expect(area).toEqual([]);
     expect(hasConditions({ ...NO_CONDITIONS, area })).toBe(true);
+  });
+
+  test('모든 품목을 고른 주소는 처음 상태와 다르고, 모르는 품목 이름만 적힌 주소는 처음 상태로 읽는다', () => {
+    expect(load('?item=all').item).toEqual([]);
+    expect(hasConditions({ ...NO_CONDITIONS, item: [] })).toBe(true);
+    expect(load('?item=없는품목').item).toBeNull();
+    expect(noticeSearchParsers.item.serialize([])).toBe('all');
   });
 
   test('틀린 값은 그 조건만 버린다', () => {
@@ -54,8 +62,14 @@ describe('넣을 공고 주소 읽기(notice-search)', () => {
   });
 });
 
+const filterOf = (search: NoticeSearch, areaIds: readonly string[] = []) => ({
+  search,
+  areaIds,
+  items: resolveItems(search, []),
+  today: TODAY
+});
 const inputOf = (search: Partial<typeof NO_CONDITIONS>, areaIds: readonly string[] = []) =>
-  listInputOf({ search: { ...NO_CONDITIONS, ...search }, areaIds, today: TODAY });
+  listInputOf(filterOf({ ...NO_CONDITIONS, ...search }, areaIds));
 
 describe('조회 입력 만들기(notice-input)', () => {
   test('조건이 없으면 빈 입력이다', () => {
@@ -87,11 +101,7 @@ describe('조회 입력 만들기(notice-input)', () => {
   });
 
   test('요약은 목록과 같은 조건에 세어 올 날과 최근 지역을 더한다', () => {
-    const filter = {
-      search: { ...NO_CONDITIONS, day: '2026-12-28', rebid: true },
-      areaIds: ['101'],
-      today: TODAY
-    };
+    const filter = filterOf({ ...NO_CONDITIONS, day: '2026-12-28', rebid: true }, ['101']);
     expect(summaryInputOf(filter, ['101'])).toMatchObject({
       ...listInputOf(filter),
       facetDay: '2026-12-28',

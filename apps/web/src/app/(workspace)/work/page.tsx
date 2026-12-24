@@ -12,9 +12,9 @@ import type { PrivateWorkspaceScope } from '@/api/account';
 import {
   getCurrentSessionFromServer,
   listMyBusinessesFromServer,
-  listMyRecentBidAreasFromServer,
   myBusinessesCacheKey,
-  myNoticeQueryKeys
+  myNoticeQueryKeys,
+  summarizeMyBidHistoryFromServer
 } from '@/api/account/server';
 import {
   listOpenAuctionsFromServer,
@@ -100,12 +100,12 @@ function NoticeFallback() {
 function hydrationOf(
   scope: PrivateWorkspaceScope,
   businessIds: readonly string[],
-  { businesses, recent, marks, catalog, summary, list }: NoticeFirstReads
+  { businesses, history, marks, catalog, summary, list }: NoticeFirstReads
 ) {
   return dehydrateServerReads(
     [
       { queryKey: myBusinessesCacheKey(scope), data: businesses },
-      { queryKey: myNoticeQueryKeys.recentAreas(scope, businessIds), data: recent },
+      { queryKey: myNoticeQueryKeys.bidHistory(scope, businessIds), data: history },
       { queryKey: intakeQueryKeys.marks(), data: marks },
       { queryKey: noticeQueryKeys.summary(catalog.input), data: catalog.data },
       ...(summary === null
@@ -134,7 +134,7 @@ async function NoticeLoader({ searchParams }: Props) {
       today,
       readSession: getCurrentSessionFromServer,
       readBusinesses: listMyBusinessesFromServer,
-      readRecentAreas: listMyRecentBidAreasFromServer,
+      readHistory: summarizeMyBidHistoryFromServer,
       readMarks: getIntakeMarksFromServer,
       readSummary: (input) => summarizeOpenAuctionsFromServer({ ...input, include: ['facets'] }),
       readList: async (input) => {

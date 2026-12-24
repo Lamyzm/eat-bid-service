@@ -2,7 +2,6 @@
 'use client';
 
 import type { CSSProperties } from 'react';
-import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
 
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
@@ -17,7 +16,7 @@ import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
-import { itemChange } from '@/app/(workspace)/work/_utils/notice-change';
+import { toggleItem } from '@/app/(workspace)/work/_utils/notice-change';
 import { itemBars, itemFaceName, unknownBar } from '../utils/present-items';
 import { soonNotices } from '../utils/present-soon';
 import './item.css';
@@ -36,9 +35,9 @@ export default function ItemFull() {
           <TileSheet
             title={
               <>
-                {summary.filter.search.item.length === 0
+                {summary.filter.items.picked.length === 0
                   ? '전체 품목'
-                  : itemFaceName(summary.filter.search.item)}{' '}
+                  : itemFaceName(summary.filter.items.picked)}{' '}
                 <span className='tabular-nums'>{formatCount(summary.total)}</span>
               </>
             }
@@ -54,17 +53,12 @@ export default function ItemFull() {
 }
 
 function ItemBars({ summary }: { readonly summary: NoticeSummary }) {
-  const { search, change } = useNoticeSearch();
-  const toggle = (item: AuctionItemAtom) => {
-    const next = search.item.includes(item)
-      ? search.item.filter((other) => other !== item)
-      : [...search.item, item];
-    change(itemChange(next));
-  };
-  const unknown = unknownBar(summary.facets, search);
+  const { change } = useNoticeSearch();
+  const { items } = summary.filter;
+  const unknown = unknownBar(summary.facets, items);
   return (
     <div data-slot='item-buttons' role='group' aria-label='품목 고르기'>
-      {itemBars(summary.facets, search.item).map(({ item, count, ratio, picked }) => (
+      {itemBars(summary.facets, items.picked).map(({ item, count, ratio, picked }) => (
         <ItemButton
           key={item}
           name={item}
@@ -72,7 +66,7 @@ function ItemBars({ summary }: { readonly summary: NoticeSummary }) {
           ratio={ratio}
           pressed={picked}
           disabled={count === 0 && !picked}
-          onPress={() => toggle(item)}
+          onPress={() => change(toggleItem(items, item))}
         />
       ))}
       <ItemButton
@@ -81,7 +75,7 @@ function ItemBars({ summary }: { readonly summary: NoticeSummary }) {
         ratio={unknown.ratio}
         pressed={unknown.picked}
         disabled={!unknown.canPick}
-        onPress={() => change({ itemUnknown: !search.itemUnknown })}
+        onPress={() => change({ itemUnknown: !items.unknown })}
       />
     </div>
   );

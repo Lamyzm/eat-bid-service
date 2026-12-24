@@ -4,19 +4,20 @@
  */
 import type { NoticeListInput, NoticeSummaryInput } from '@/api/auctions';
 
+import type { ItemScope } from './items';
 import { MAX_SEARCH_LENGTH, type NoticeSearch } from './notice-search';
 
 export interface NoticeFilter {
   readonly search: NoticeSearch;
   /** 조회에 보내는 지역이다(`resolveAreas`). 전국이면 비어 있다. */
   readonly areaIds: readonly string[];
+  readonly items: ItemScope;
   readonly today: string;
 }
 
 /** 값이 없는 칸은 싣지 않는다. 계약이 모르는 빈 값을 거부하고, 같은 조건이 다른 key가 된다. */
-export function listInputOf({ search, areaIds, today }: NoticeFilter): NoticeListInput {
+export function listInputOf({ search, areaIds, items, today }: NoticeFilter): NoticeListInput {
   const q = search.q.trim().slice(0, MAX_SEARCH_LENGTH);
-  const items = [...search.item].toSorted();
   return {
     ...(areaIds.length === 0
       ? {}
@@ -24,9 +25,12 @@ export function listInputOf({ search, areaIds, today }: NoticeFilter): NoticeLis
           eligibilityArea: [...areaIds],
           ...(search.areaUnknown ? {} : { eligibilityUnknown: 'exclude' as const })
         }),
-    ...(items.length === 0
+    ...(items.picked.length === 0
       ? {}
-      : { items, ...(search.itemUnknown ? { itemUnknown: 'include' as const } : {}) }),
+      : {
+          items: items.picked.toSorted(),
+          ...(items.unknown ? { itemUnknown: 'include' as const } : {})
+        }),
     ...(q === '' ? {} : { q, qMatch: 'words' as const }),
     ...(search.day === null
       ? {}

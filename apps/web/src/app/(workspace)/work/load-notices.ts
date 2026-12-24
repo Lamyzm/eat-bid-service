@@ -1,10 +1,10 @@
 /**
- * @module 책임: 넣을 공고의 첫 읽기를 주입받아 두 걸음으로 실행한다. 목록은 최근 넣은 지역과 지역 이름을 알아야 무엇을 물을지 정해지므로 뒤에 읽는다. 못 읽은
+ * @module 책임: 넣을 공고의 첫 읽기를 주입받아 두 걸음으로 실행한다. 목록은 최근 넣은 지역·품목과 지역 이름을 알아야 무엇을 물을지 정해지므로 뒤에 읽는다. 못 읽은
  * 것은 비워 두어 브라우저가 다시 부르고, 그래도 실패하면 그 칸이 말한다(#1249).
  */
 import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
 
-import type { MyRecentBidAreasRead, PrivateWorkspaceScope } from '@/api/account';
+import type { MyBidHistoryRead, PrivateWorkspaceScope } from '@/api/account';
 import type { CurrentSessionRead, MyBusinessesRead } from '@/api/account/server';
 import type {
   NoticeListInput,
@@ -14,7 +14,7 @@ import type {
 } from '@/api/auctions';
 import type { IntakeStatusV1Response } from '@/api/intake';
 
-import { presentBasis, resolveAreas } from './_utils/areas';
+import { presentFilter } from './_utils/notice-filter';
 import { catalogInputOf, listInputOf, summaryInputOf } from './_utils/notice-input';
 import type { NoticeSearch } from './_utils/notice-search';
 
@@ -26,7 +26,7 @@ interface Read<Input, Value> {
 
 export interface NoticeFirstReads {
   readonly businesses: MyBusinessesV1Response | null;
-  readonly recent: MyRecentBidAreasRead | null;
+  readonly history: MyBidHistoryRead | null;
   readonly marks: IntakeStatusV1Response | null;
   readonly catalog: Read<NoticeSummaryInput, OpenAuctionSummaryV1Response>;
   /** 앞 걸음을 못 읽어 조건을 정하지 못했으면 null이다. */
@@ -52,7 +52,7 @@ export interface NoticesDependencies {
   readonly today: string;
   readonly readSession: () => Promise<CurrentSessionRead>;
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
-  readonly readRecentAreas: (businessIds: readonly string[]) => Promise<MyRecentBidAreasRead>;
+  readonly readHistory: (businessIds: readonly string[]) => Promise<MyBidHistoryRead>;
   readonly readMarks: () => Promise<IntakeStatusV1Response>;
   readonly readSummary: (input: NoticeSummaryInput) => Promise<OpenAuctionSummaryV1Response>;
   readonly readList: (input: NoticeListInput) => Promise<OpenAuctionListV1Response | null>;
@@ -67,14 +67,14 @@ function scopeOfSession(session: CurrentSessionRead | null): PrivateWorkspaceSco
 export async function loadNotices(dependencies: NoticesDependencies): Promise<NoticesLoad> {
   const { businessIds, search, today } = dependencies;
   const catalogInput = catalogInputOf(today);
-  const [session, listed, recent, marks, catalog] = await Promise.all([
+  const [session, listed, history, marks, catalog] = await Promise.all([
     dependencies.readSession().catch(() => null),
     dependencies.readBusinesses().catch(() => null),
-    dependencies.readRecentAreas(businessIds).catch(() => null),
+    dependencies.readHistory(businessIds).catch(() => null),
     dependencies.readMarks().catch(() => null),
     dependencies.readSummary(catalogInput).catch(() => null)
   ]);
-  if (recent?.kind === 'forbidden') return { kind: 'forbidden' };
+  if (history?.kind === 'forbidden') return { kind: 'forbidden' };
   const scope = scopeOfSession(session);
   if (scope === null) return { kind: 'failed' };
   return {
@@ -82,10 +82,10 @@ export async function loadNotices(dependencies: NoticesDependencies): Promise<No
     scope,
     reads: {
       businesses: listed?.kind === 'businesses' ? listed.response : null,
-      recent,
+      history,
       marks,
       catalog: { input: catalogInput, data: catalog },
-      ...(await readFiltered(dependencies, { search, today, recent, catalog }))
+      ...(await readFiltered(dependencies, { search, today, history, catalog }))
     }
   };
 }
@@ -95,20 +95,17 @@ async function readFiltered(
   {
     search,
     today,
-    recent,
+    history,
     catalog
   }: {
     readonly search: NoticeSearch;
     readonly today: string;
-    readonly recent: MyRecentBidAreasRead | null;
+    readonly history: MyBidHistoryRead | null;
     readonly catalog: OpenAuctionSummaryV1Response | null;
   }
 ): Promise<Pick<NoticeFirstReads, 'list' | 'summary'>> {
-  if (recent?.kind !== 'areas' || catalog === null) return { list: null, summary: null };
-  const basis = presentBasis(catalog, recent.response);
-  const { ids } = resolveAreas({ chosen: search.area, without: search.without }, basis);
-  const recentIds = resolveAreas({ chosen: null, without: [] }, basis).ids;
-  const filter = { search, areaIds: ids, today };
+  if (history?.kind !== 'history' || catalog === null) return { list: null, summary: null };
+  const { filter, recentIds } = presentFilter(search, today, catalog, history.response);
   const listInput = listInputOf(filter);
   const summaryInput = summaryInputOf(filter, recentIds);
   const [list, summary] = await Promise.all([

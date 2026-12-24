@@ -620,6 +620,12 @@
       }
     }
   }
+  /* 휴대폰에서는 두 칩 옆에 찾기 안내 글이 다 서지 못한다. */
+  @media (width < 640px) {
+    [data-slot='notices-head'] > [data-slot='notices-search'] {
+      flex-basis: 100%;
+    }
+  }
   @media (1024px <= width <= 1240px) {
     [data-slot='notices-full'] {
       grid-template-columns: minmax(0, 1fr) 17.625rem;

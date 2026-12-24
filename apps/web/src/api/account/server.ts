@@ -281,5 +281,5 @@ export const { getMyHomeFromServer, getMyWinnerRankingFromServer } =
   homeServerReadsWith(privateServerHeavyRequest);
 export { myHomeQueryKeys } from './home-queries';
 /** 넣을 공고의 목록과 건수가 이 답(최근 넣은 지역)을 기다려 첫 화면에서 가장 먼저 읽는다. */
-export const { listMyRecentBidAreasFromServer } = noticeServerReadsWith(privateServerRequest);
+export const { summarizeMyBidHistoryFromServer } = noticeServerReadsWith(privateServerRequest);
 export { myNoticeQueryKeys } from './notice-queries';

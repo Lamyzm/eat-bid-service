@@ -17,8 +17,8 @@ import {
 
 import { BUSINESS_IDS_SEARCH_KEY, businessIdsParser } from '@/shared/lib/business-ids-search';
 
-/** 최근 넣은 지역을 끄고 전국을 보는 고름이다. 주소에 아무것도 없는 처음 상태와 다르다. */
-const NATIONWIDE = 'all';
+/** 최근 넣은 지역이나 품목을 끄고 모두 보는 고름이다. 주소에 아무것도 없는 처음 상태와 다르다. */
+const EVERYTHING = 'all';
 const DAY = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 /** 찾기 글의 상한이다(목록 계약과 같다). */
 export const MAX_SEARCH_LENGTH = 64;
@@ -33,14 +33,26 @@ const same = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length && left.every((id, index) => id === right[index]);
 
 const areaParser = createParser<readonly string[]>({
-  parse: (text) => (text === NATIONWIDE ? [] : idsOf(text)),
-  serialize: (ids) => (ids.length === 0 ? NATIONWIDE : ids.join(',')),
+  parse: (text) => (text === EVERYTHING ? [] : idsOf(text)),
+  serialize: (ids) => (ids.length === 0 ? EVERYTHING : ids.join(',')),
   eq: same
 });
 
 const idsParser = createParser<readonly string[]>({
   parse: idsOf,
   serialize: (ids) => ids.join(','),
+  eq: same
+});
+
+const itemsParser = parseAsArrayOf(parseAsStringLiteral(AUCTION_ITEM_ATOMS));
+const itemParser = createParser<readonly AuctionItemAtom[]>({
+  parse: (text) => {
+    if (text === EVERYTHING) return [];
+    const items = itemsParser.parse(text);
+    // 모르는 이름만 적힌 주소다. 빈 목록으로 읽으면 모든 품목을 고른 것이 된다.
+    return items === null || items.length === 0 ? null : items;
+  },
+  serialize: (items) => (items.length === 0 ? EVERYTHING : itemsParser.serialize([...items])),
   eq: same
 });
 
@@ -69,9 +81,9 @@ export const noticeSearchParsers = {
   without: idsParser.withDefault([]),
   /** 참가제한지역을 모르는 공고도 함께 본다. */
   areaUnknown: parseAsBoolean.withDefault(false),
-  item: parseAsArrayOf(parseAsStringLiteral(AUCTION_ITEM_ATOMS)).withDefault([]),
-  /** 품목이 적히지 않은 공고도 함께 본다. */
-  itemUnknown: parseAsBoolean.withDefault(false),
+  item: itemParser,
+  /** 품목이 적히지 않은 공고도 함께 볼지다. 적히지 않았으면 처음 거름에서만 함께 본다(`resolveItems`). */
+  itemUnknown: parseAsBoolean,
   day: dayParser,
   hour: hourParser,
   q: parseAsString.withDefault(''),
@@ -85,8 +97,9 @@ export interface NoticeSearch {
   readonly area: readonly string[] | null;
   readonly without: readonly string[];
   readonly areaUnknown: boolean;
-  readonly item: readonly AuctionItemAtom[];
-  readonly itemUnknown: boolean;
+  /** null은 고른 적이 없음(최근 넣은 품목), 빈 목록은 모든 품목이다. */
+  readonly item: readonly AuctionItemAtom[] | null;
+  readonly itemUnknown: boolean | null;
   readonly day: string | null;
   readonly hour: number | null;
   readonly q: string;
@@ -95,13 +108,13 @@ export interface NoticeSearch {
   readonly floor: '90' | '88' | null;
 }
 
-/** `초기화`가 돌아갈 자리다. 처음 상태(최근 넣은 지역)로 돌아간다. */
+/** `초기화`가 돌아갈 자리다. 처음 상태(최근 넣은 지역과 품목)로 돌아간다. */
 export const NO_CONDITIONS: NoticeSearch = {
   area: null,
   without: [],
   areaUnknown: false,
-  item: [],
-  itemUnknown: false,
+  item: null,
+  itemUnknown: null,
   day: null,
   hour: null,
   q: '',
@@ -110,8 +123,8 @@ export const NO_CONDITIONS: NoticeSearch = {
   floor: null
 };
 
-/** 처음부터 켜진 최근 넣은 지역까지 모두 푼 전국 목록이다. */
-export const EVERY_NOTICE: NoticeSearch = { ...NO_CONDITIONS, area: [] };
+/** 처음부터 켜진 최근 넣은 지역과 품목까지 모두 푼 전국 목록이다. */
+export const EVERY_NOTICE: NoticeSearch = { ...NO_CONDITIONS, area: [], item: [] };
 
 /** 날 없이 시각만 적힌 주소에서는 시각을 버린다. 어느 날의 시각인지 모른다. */
 export function withoutLooseHour(search: NoticeSearch): NoticeSearch {
@@ -123,7 +136,8 @@ export function hasConditions(search: NoticeSearch): boolean {
     search.area !== null ||
     search.without.length > 0 ||
     search.areaUnknown ||
-    search.item.length > 0 ||
+    search.item !== null ||
+    search.itemUnknown !== null ||
     search.day !== null ||
     search.q.trim() !== '' ||
     search.fresh ||

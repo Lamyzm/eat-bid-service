@@ -2,6 +2,7 @@
 import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
 
 import { resolveAreas, type AreaBasis, type AreaChoice } from './areas';
+import type { ItemScope } from './items';
 import type { NoticeSearch } from './notice-search';
 
 export function areaChange(
@@ -12,6 +13,10 @@ export function areaChange(
   return { area: chosen, without, ...(nationwide ? { areaUnknown: false } : {}) };
 }
 
-export function itemChange(item: readonly AuctionItemAtom[]): Partial<NoticeSearch> {
-  return { item, ...(item.length === 0 ? { itemUnknown: false } : {}) };
+export const EVERY_ITEM: Partial<NoticeSearch> = { item: [], itemUnknown: null };
+
+/** 품목 하나를 켜거나 끈다. 품목 미표시를 함께 보고 있었으면 그대로 함께 본다. 처음 거름에서 품목을 더했는데 공고가 줄지 않게 한다. */
+export function toggleItem({ picked, unknown }: ItemScope, item: AuctionItemAtom) {
+  const next = picked.includes(item) ? picked.filter((other) => other !== item) : [...picked, item];
+  return next.length === 0 ? EVERY_ITEM : { item: next, itemUnknown: unknown };
 }

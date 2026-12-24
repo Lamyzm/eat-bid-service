@@ -1,7 +1,7 @@
 /** @module 책임: 품목마다의 건수를 많은 차례의 막대로 옮기고, 고른 품목의 이름을 정한다. */
 import type { AuctionItemAtom, OpenAuctionFacets } from '@eatbid/contracts/api/v1/auctions';
 
-import type { NoticeSearch } from '@/app/(workspace)/work/_utils/notice-search';
+import type { ItemScope } from '@/app/(workspace)/work/_utils/items';
 
 export interface ItemBar {
   readonly item: AuctionItemAtom;
@@ -34,7 +34,7 @@ export function itemFaceName(picked: readonly AuctionItemAtom[]): string {
 /** 품목이 적히지 않은 공고다. 품목으로 거르는 동안에만 더할지 고를 수 있다 — 거르지 않으면 이미 목록에 있다. */
 export function unknownBar(
   { items, itemUnobserved }: Pick<OpenAuctionFacets, 'items' | 'itemUnobserved'>,
-  { item, itemUnknown }: Pick<NoticeSearch, 'item' | 'itemUnknown'>
+  { picked, unknown }: ItemScope
 ): {
   readonly count: number;
   readonly ratio: number;
@@ -42,12 +42,12 @@ export function unknownBar(
   readonly canPick: boolean;
 } {
   const most = Math.max(1, ...items.map(({ count }) => count));
-  const filtering = item.length > 0;
+  const filtering = picked.length > 0;
   return {
     count: itemUnobserved,
     // 가장 긴 막대를 넘지 않는다. 품목 미표시가 가장 많아도 품목끼리 견주는 자는 그대로다.
     ratio: Math.min(1, itemUnobserved / most),
-    picked: filtering && itemUnknown,
-    canPick: filtering && (itemUnobserved > 0 || itemUnknown)
+    picked: unknown,
+    canPick: filtering && (itemUnobserved > 0 || unknown)
   };
 }

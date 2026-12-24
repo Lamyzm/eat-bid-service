@@ -1,12 +1,12 @@
 /**
- * @module 책임: 넣을 공고 펼침판이 읽는 두 개인 조회(보이는 쪽의 값, 최근 넣은 지역)를 계약 query로 호출하고, 남의 사업장(403)을 결과 값으로
+ * @module 책임: 넣을 공고 펼침판이 읽는 두 개인 조회(보이는 쪽의 값, 지난 1년 넣은 공고 요약)를 계약 query로 호출하고, 남의 사업장(403)을 결과 값으로
  * 돌려준다(#1249).
  */
 import {
+  myBidHistorySummaryV1Operations,
   myNoticeValuesV1Operations,
-  myRecentBidAreasV1Operations,
-  type MyNoticeValuesV1Response,
-  type MyRecentBidAreasV1Response
+  type MyBidHistorySummaryV1Response,
+  type MyNoticeValuesV1Response
 } from '@eatbid/contracts/api/v1/me';
 
 import type { ContractRequest } from '../_transport/request-contract';
@@ -15,8 +15,8 @@ import type { ForbiddenRead } from './home';
 export type MyNoticeValuesRead =
   | { readonly kind: 'values'; readonly response: MyNoticeValuesV1Response }
   | ForbiddenRead;
-export type MyRecentBidAreasRead =
-  | { readonly kind: 'areas'; readonly response: MyRecentBidAreasV1Response }
+export type MyBidHistoryRead =
+  | { readonly kind: 'history'; readonly response: MyBidHistorySummaryV1Response }
   | ForbiddenRead;
 
 interface BusinessInput {
@@ -50,15 +50,15 @@ export async function getMyNoticeValuesWith(
   }
 }
 
-export async function listMyRecentBidAreasWith(
+export async function summarizeMyBidHistoryWith(
   request: ContractRequest,
   input: BusinessInput
-): Promise<MyRecentBidAreasRead> {
-  const operation = myRecentBidAreasV1Operations.listMyRecentBidAreas;
+): Promise<MyBidHistoryRead> {
+  const operation = myBidHistorySummaryV1Operations.summarizeMyBidHistory;
   const query = operation.querySchema.parse(businessQuery(input.businessIds));
   try {
     return {
-      kind: 'areas',
+      kind: 'history',
       response: await request({ operation, path: undefined, query, signal: input.signal })
     };
   } catch (error) {
@@ -70,8 +70,8 @@ export async function listMyRecentBidAreasWith(
 /** RSC가 요청 쿠키로 읽는 입구다. 서버 요청은 `server.ts`만 갖고 있어 넘겨받는다. */
 export function noticeServerReadsWith(request: ContractRequest) {
   return {
-    listMyRecentBidAreasFromServer: async (
+    summarizeMyBidHistoryFromServer: async (
       businessIds: readonly string[]
-    ): Promise<MyRecentBidAreasRead> => await listMyRecentBidAreasWith(request, { businessIds })
+    ): Promise<MyBidHistoryRead> => await summarizeMyBidHistoryWith(request, { businessIds })
   };
 }

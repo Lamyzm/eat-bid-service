@@ -65,7 +65,21 @@ describe('거름 칩(present-chips)', () => {
 
   test('마지막 품목을 빼면 품목 미표시도 함께 끈다', () => {
     const [chip] = conditionChips(summaryOf({ area: [], item: ['육류'], itemUnknown: true }));
-    expect(chip?.patch).toEqual({ item: [], itemUnknown: false });
+    expect(chip?.patch).toEqual({ item: [], itemUnknown: null });
+  });
+
+  test('최근 넣은 품목으로 거르는 처음 목록은 그 품목을 조건으로 보이고 품목 미표시가 켜져 있다', () => {
+    const first = summaryOf({}, BASIS, ['육류', '가금류']);
+    expect(conditionChips(first).at(-1)).toEqual({
+      key: 'items',
+      label: '육류 외 1개',
+      patch: { item: [], itemUnknown: null }
+    });
+    expect(includeChips(first).at(-1)).toMatchObject({
+      key: 'item-unknown',
+      on: true,
+      patch: { itemUnknown: false }
+    });
   });
 
   test('함께 켜진 시도 전체를 조건으로 보이고 누르면 빠진다', () => {
@@ -79,7 +93,7 @@ describe('거름 칩(present-chips)', () => {
       summaryOf({ area: [], item: ['육류', '곡류'], day: TODAY, hour: 10 })
     );
     expect(chips.map(({ label, patch }) => [label, patch])).toEqual([
-      ['육류 외 1개', { item: [], itemUnknown: false }],
+      ['육류 외 1개', { item: [], itemUnknown: null }],
       ['오늘 10시 마감', { day: null, hour: null }]
     ]);
   });

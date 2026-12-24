@@ -52,3 +52,6 @@ export const RECENT_LABELS = [
   '부산/전체',
   '경남/밀양시'
 ] as const;
+
+/** 최근 1년 동안 넣은 품목이다. 육류 업체다. */
+export const RECENT_ITEMS = ['육류', '가금류'] as const;

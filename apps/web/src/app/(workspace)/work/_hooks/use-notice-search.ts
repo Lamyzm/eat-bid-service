@@ -27,7 +27,7 @@ export function useNoticeSearch(): NoticeSearchState {
         ...patch,
         ...(area === undefined ? {} : { area }),
         ...(without === undefined ? {} : { without }),
-        ...(item === undefined ? {} : { item: [...item] })
+        ...(item === undefined ? {} : { item })
       }),
     [setSearch]
   );

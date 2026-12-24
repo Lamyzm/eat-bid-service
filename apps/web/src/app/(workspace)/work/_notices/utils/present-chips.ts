@@ -1,5 +1,5 @@
 /** @module 책임: 표 위의 두 가지 칩 — 누르면 걸리는 거름(건수와 함께)과 이미 고른 조건(누르면 빠진다) — 을 정한다. 건수는 모두 눌렀을 때의 목록 수다. */
-import { areaChange, itemChange } from '@/app/(workspace)/work/_utils/notice-change';
+import { areaChange, EVERY_ITEM } from '@/app/(workspace)/work/_utils/notice-change';
 import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import {
   areaFullName,
@@ -112,12 +112,12 @@ export const widenedForNoRecord = ({ areas, basis, filter }: NoticeSummary): boo
 
 /** 지역이나 품목으로 거르면 그 칸이 적히지 않은 공고가 빠진다. 몇 건이 빠졌는지 보이고 눌러 함께 본다. */
 export function includeChips({
-  filter: { search },
+  filter: { search, items },
   areas,
   open,
   facets
 }: NoticeSummary): readonly FilterChip[] {
-  const { areaUnknown, itemUnknown } = search;
+  const { areaUnknown } = search;
   return [
     ...(areas.ids.length === 0
       ? []
@@ -131,7 +131,7 @@ export function includeChips({
             patch: { areaUnknown: !areaUnknown }
           }
         ]),
-    ...(search.item.length === 0
+    ...(items.picked.length === 0
       ? []
       : [
           {
@@ -139,8 +139,8 @@ export function includeChips({
             label: '품목 미표시',
             count: facets.itemUnobserved,
             most: open.facets.itemUnobserved,
-            on: itemUnknown,
-            patch: { itemUnknown: !itemUnknown }
+            on: items.unknown,
+            patch: { itemUnknown: !items.unknown }
           }
         ])
   ];
@@ -177,8 +177,8 @@ function areaChips({ filter: { search }, areas, basis }: NoticeSummary): readonl
 }
 
 export function conditionChips(summary: NoticeSummary): readonly ConditionChip[] {
-  const { search, today } = summary.filter;
-  const [first, ...rest] = search.item;
+  const { search, items, today } = summary.filter;
+  const [first, ...rest] = items.picked;
   return [
     ...areaChips(summary),
     ...(first === undefined
@@ -187,7 +187,7 @@ export function conditionChips(summary: NoticeSummary): readonly ConditionChip[]
           {
             key: 'items',
             label: `${first}${rest.length > 0 ? ` 외 ${rest.length}개` : ''}`,
-            patch: itemChange([])
+            patch: EVERY_ITEM
           }
         ]),
     ...(search.day === null

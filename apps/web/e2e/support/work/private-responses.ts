@@ -1,8 +1,8 @@
-/** 넣을 공고 시험에서 계정마다 다른 응답(값, 최근 넣은 지역, 이용권)과 학교 기록이다. 값은 지어낸 것이고 같은 공고와 사업장이면 늘 같다. */
+/** 넣을 공고 시험에서 계정마다 다른 응답(값, 최근 1년 넣은 지역·품목, 이용권)과 학교 기록이다. 값은 지어낸 것이고 같은 공고와 사업장이면 늘 같다. */
 import { Temporal } from '@eatbid/domain';
 import {
-  myNoticeValuesV1ResponseSchema,
-  myRecentBidAreasV1ResponseSchema
+  myBidHistorySummaryV1ResponseSchema,
+  myNoticeValuesV1ResponseSchema
 } from '@eatbid/contracts/api/v1/me';
 import {
   organizationBiddersV1ResponseSchema,
@@ -11,7 +11,7 @@ import {
 import { AUCTION_ITEM_ATOMS } from '@eatbid/contracts/api/v1/auctions';
 
 import { HOUR, instantSecondsIso, kstDateOf, lineage } from '../open-auction-rows';
-import { RECENT_LABELS, workArea } from './areas';
+import { RECENT_ITEMS, RECENT_LABELS, workArea } from './areas';
 import type { WorkNotice } from './notices';
 
 export interface WorkBusiness {
@@ -104,20 +104,36 @@ export function noticeValuesResponse(
   });
 }
 
-/** 넣은 기록이 이어진 사업장이 하나라도 있어야 지역이 있다. */
-export function recentAreasResponse(businesses: readonly WorkBusiness[]) {
-  const recorded = businesses.some(({ linked }) => linked);
-  return myRecentBidAreasV1ResponseSchema.parse({
-    areas: recorded
-      ? RECENT_LABELS.map((label, index) => ({ area: workArea(label), count: 84 - index * 13 }))
-      : [],
-    window: { openedFrom: instantSecondsIso(Date.now() - 90 * DAY), openedBefore: now() },
-    businesses: businesses.map(({ businessId, linked }) => ({ businessId, linked })),
+const tallyOf = (recorded: boolean) => ({
+  state: recorded ? 'counted' : 'not-linked',
+  noticeCount: recorded ? 312 : 0,
+  areas: recorded
+    ? RECENT_LABELS.map((label, index) => ({ area: workArea(label), count: 184 - index * 13 }))
+    : [],
+  unknownAreaCount: 0,
+  items: recorded
+    ? RECENT_ITEMS.map((item, index) => ({
+        itemCodeValueId: String(8_801 + index),
+        item,
+        count: 240 - index * 60
+      }))
+    : [],
+  emptyItemCount: recorded ? 9 : 0,
+  unknownItemCount: 0
+});
+
+/** 넣은 기록이 이어진 사업장이 하나라도 있어야 지역과 품목이 있다. */
+export function bidHistoryResponse(businesses: readonly WorkBusiness[]) {
+  return myBidHistorySummaryV1ResponseSchema.parse({
+    window: { openedFrom: instantSecondsIso(Date.now() - 365 * DAY), openedBefore: now() },
+    total: tallyOf(businesses.some(({ linked }) => linked)),
+    businesses: businesses.map(({ businessId, linked }) => ({ businessId, ...tallyOf(linked) })),
     meta: {
       asOf: now(),
-      calculationVersion: 'recent-bid-areas-v1',
+      calculationVersion: 'bid-history-summary-v1',
       firmRoundBuild: lineage('firm-rounds-v1', null),
-      eligibilityRoundBuild: lineage('eligibility-rounds-v1', null)
+      eligibilityRoundBuild: lineage('eligibility-rounds-v1', null),
+      roundSummaryBuild: lineage('round-summary-v1', null)
     }
   });
 }
