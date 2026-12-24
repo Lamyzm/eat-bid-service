@@ -509,7 +509,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 계산 상태(대기·계산 중·끝·실패)는 열로 두지 않는다. dataplane은 app에 쓰지 않으므로 서버가 `mart.value_model_score_target`과
 `mart.build`에서 파생한다 — 활성 성적에 그 기간을 담은 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
-`failed`면 실패, 없으면 대기다. 실패한 대상은 운영자가 빼고 다시 넣어야 다시 계산된다.
+`failed`면 실패, 없으면 대기다. DB 일시 오류로 실패한 대상은 모두 세 번까지 저절로 다시 계산되고, 그 밖의 실패는 다음 달이 되거나 운영자가 빼고
+다시 넣어야 다시 계산된다(ADR 0123 2026-12-24 보완).
 
 #### 운영 사건 (`app.operator_event`)
 
@@ -916,7 +917,9 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
   들어온 지난 회차)가 그렇다 — 지금 시각으로 메우면 이미 있던 줄 수천 건이 방금 들어온 것으로 보인다(AGENTS 3). 활성 build 안에서 최근 줄부터
   읽는 인덱스 `(build_id, *_visible_at desc)`가 각각 있다.
 
-`ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`가 있다.
+`ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`와,
+수집 감시·수집 표지·운영자 관제가 갈래마다 가장 최근에 시작한 회차를 찾는 인덱스 `ingest_run_mode_started_idx (mode, started_at desc)`가 있다. 이 표의 행은
+지우지 않는다.
 
 `mart.open_auction_snapshot`은 목록 관측만으로 만들어지지 않는다. 목록에는 마감·기초금액·참여 수만
 있고 하한율·품목·지역·기관 이름·제목·공고번호가 없어서, 빌더가 같은 `auction_attempt`의 **최신

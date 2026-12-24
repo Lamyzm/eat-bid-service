@@ -58,7 +58,7 @@ describe("예비가격 추첨 후보(reserve_price_draw) 계약", () => {
 
   test("migration은 네 열을 PostgreSQL 배열로 만든다", async () => {
     const sql = await readFile(
-      new URL("../../../drizzle/20261223164134_reserve_price_draw/migration.sql", import.meta.url),
+      new URL("../../../drizzle/20261224002325_reserve_price_draw/migration.sql", import.meta.url),
       "utf8",
     );
 
