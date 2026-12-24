@@ -1,57 +1,93 @@
 /**
- * @module 책임: 이 학교 지난 낙찰(그림·표·조건·낙찰 업체)의 표시 모델 모양을 소유한다. 서버 조립(`present-past`)과 브라우저 잎이 같은 모양을
- * 읽게 하려고 Temporal을 부르지 않는 파일에 따로 둔다.
+ * @module 책임: 펼친 지난 낙찰 칸에서 사람이 고른 것 — 날짜순과 공고 비교, 품목과 건수, 비교할 공고, 세로축, 켠 줄, 더한 업체 — 의 꼴과 바꾸는 규칙을 갖는다. 화면은
+ * 고른 것을 그대로 넘기고 규칙을 다시 적지 않는다.
  */
-import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
+import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
 
-/** 이 학교 지난 낙찰 공고 하나다. 글은 서버가 꼴을 맞췄고, 숫자는 그림 좌표와 조건 거름에만 쓴다. */
-export interface PastRow {
-  readonly auctionId: string;
-  /** 개찰 시각의 밀리초다(그림 가로축). */
-  readonly at: number;
-  readonly dateText: string;
-  readonly baseText: string;
-  readonly floorText: string;
-  readonly winningText: string;
-  /** 낙찰 값 − 하한선(%p, 십진 글)이다. */
-  readonly gapPp: string;
-  readonly gapText: string;
-  readonly bidderText: string;
-  readonly winnerName: string | null;
-  /** 낙찰 업체가 내 사업장이면 그 사업장 이름이다. 실명 대신 이 이름과 `내 사업장` 표지를 단다. */
-  readonly winnerMine: string | null;
-  /** 이 공고의 하한율과 같은 하한율인가. 하한율을 모르면 거를 수 없어 false다. */
-  readonly sameFloorRate: boolean;
-  /** 기초금액이 이 공고의 0.5배~2배 안인가. */
-  readonly nearBase: boolean;
-  /** 지난 6달(KST) 안인가. */
+import type { ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
+import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+
+export const RECENT_COUNT = 12;
+export const COMPARE_MAX = 5;
+const COMPARE_START = 3;
+/** 색을 가릴 수 있는 만큼만 더한다. 넘치면 먼저 더한 업체가 빠진다. */
+export const ADDED_MAX = 3;
+
+export interface AddedFirm {
+  readonly party: string;
+  readonly name: string;
+  /** 더한 업체의 색 차례다. 다른 업체를 빼도 남은 업체의 색은 그대로다. */
+  readonly tone: number;
+}
+
+export interface PastView {
+  readonly mode: 'time' | 'compare';
+  /** 비어 있으면 전체 품목이다. */
+  readonly items: readonly ItemPick[];
   readonly recent: boolean;
-  /** 사업장 id → 그 사업장의 줄 앞 모양이다. 넣지 않은 공고는 없다. */
-  readonly marks: Readonly<Record<string, RowMarkKind>>;
-  /** 지금 보는 공고다(개찰 뒤에만 있다). */
-  readonly isThis: boolean;
+  /** 아직 고르지 않았으면 null이고 최근 3건이다. */
+  readonly compared: readonly string[] | null;
+  readonly offset: boolean;
+  readonly joined: boolean;
+  /** 사람이 켜거나 끈 줄만 담는다. 나머지는 줄마다의 처음 값을 따른다. */
+  readonly shown: Readonly<Record<string, boolean>>;
+  readonly added: readonly AddedFirm[];
+  /** 고른 공고다. 보이는 공고에 없으면 가장 최근 공고가 대신한다. */
+  readonly picked: string | null;
 }
 
-export interface MonthTick {
-  readonly at: number;
-  readonly label: string;
-}
-
-export interface PastAwardsView {
-  readonly schoolName: string;
-  readonly rows: readonly PastRow[];
-  readonly axis: {
-    readonly from: number;
-    readonly to: number;
-    readonly ticks: readonly MonthTick[];
+export function firstView(items: readonly AuctionItemAtom[]): PastView {
+  return {
+    mode: 'time',
+    items,
+    recent: true,
+    compared: null,
+    offset: false,
+    joined: true,
+    shown: {},
+    added: [],
+    picked: null
   };
-  /** 조건 칸 글에 쓰는 이 공고의 기준이다. 하한율을 모르면 하한율 조건 칸을 두지 않는다. */
-  readonly floorRateText: string | null;
-  /** 지역 점 조회의 기준 값(하한율·기초금액)이다. */
-  readonly floorRate: string | null;
-  readonly baseAmount: string;
-  /** 지역 점을 읽을 참가제한지역이다. 열린 공고 목록에서만 알 수 있어 개찰 뒤나 못 읽으면 null이다. */
-  readonly area: { readonly id: string; readonly name: string } | null;
-  /** 이 학교 기관 id다. 지역 점에서 이 학교 점을 뺄 때 쓴다. 공고가 기관을 싣지 못했으면 null이다. */
-  readonly organizationId: string | null;
+}
+
+export function comparedOf(view: PastView, rounds: readonly Round[]): readonly string[] {
+  return view.compared ?? rounds.slice(-COMPARE_START).map(({ auctionId }) => auctionId);
+}
+
+/** 날짜순에서 보던 공고를 비교에 넣어 데려간다. 자리가 없으면 가장 앞의 공고가 빠진다. */
+export function toCompare(
+  view: PastView,
+  rounds: readonly Round[],
+  active: string | null
+): PastView {
+  const compared = comparedOf(view, rounds);
+  return {
+    ...view,
+    mode: 'compare',
+    compared:
+      active === null || compared.includes(active)
+        ? compared
+        : [...compared.slice(-(COMPARE_MAX - 1)), active]
+  };
+}
+
+/** 하나는 남기고, 다섯 건을 넘기지 않는다. */
+export function toggleCompared(compared: readonly string[], auctionId: string): readonly string[] {
+  if (!compared.includes(auctionId))
+    return compared.length >= COMPARE_MAX ? compared : [...compared, auctionId];
+  return compared.length === 1 ? compared : compared.filter((id) => id !== auctionId);
+}
+
+export function toggleAdded(
+  added: readonly AddedFirm[],
+  party: string,
+  name: string
+): readonly AddedFirm[] {
+  if (added.some((firm) => firm.party === party))
+    return added.filter((firm) => firm.party !== party);
+  const kept = added.slice(-(ADDED_MAX - 1));
+  const tone = Array.from({ length: ADDED_MAX }, (_, index) => index).find(
+    (index) => !kept.some((firm) => firm.tone === index)
+  );
+  return [...kept, { party, name, tone: tone ?? 0 }];
 }

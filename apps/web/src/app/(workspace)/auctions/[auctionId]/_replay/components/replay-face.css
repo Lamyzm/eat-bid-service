@@ -1,0 +1,17 @@
+/* 접힌 `eatbid 값이었다면` 칸이다(#1183). 큰 창에서 숫자와 방식 카드 사이가 비면 낙찰했을 공고를 적는다. 두 줄도 못 서는 높이에서는 그리지 않는다. */
+@layer components {
+  [data-slot='replay-won'] {
+    display: none;
+    min-height: 0;
+    flex: 1;
+    padding-bottom: 0.5rem;
+  }
+  @container figure (height >= 10.5rem) {
+    [data-slot='replay-won'] {
+      display: flex;
+    }
+    [data-slot='replay-won'] > [data-slot='tile-list'] {
+      flex: 1;
+    }
+  }
+}

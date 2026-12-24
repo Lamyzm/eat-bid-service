@@ -204,14 +204,17 @@ test.describe('새 업체 한 바퀴', () => {
     await page.goto('/work');
     await expect(page.locator('[data-value-locked]').first()).toBeVisible();
     bodies.push(await page.content());
-    // 하한 90% 공고의 상세 화면(개찰 전 값 칸·모델별 값)도 본다.
+    // 하한 90% 공고의 상세 화면도 본다.
     await page
       .locator('#main-content')
       .getByRole('link', { name: journey.auctions.floor90.organization })
       .first()
       .click();
     await expect(page).toHaveURL(/\/auctions\//u);
-    await expect(page.locator('[data-value-locked]').first()).toBeVisible();
+    // 값은 첫 칸을 펼친 표에 선다(#1181).
+    const first = page.locator('#main-content [data-tile="roster"]');
+    await first.locator('[data-slot="tile-toggle"]').click();
+    await expect(first.locator('[data-value-locked]').first()).toBeVisible();
     bodies.push(await page.content());
     for (const body of bodies) expect(body.includes(learned)).toBe(false);
   });
