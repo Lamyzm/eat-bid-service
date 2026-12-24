@@ -4,7 +4,7 @@ import 'server-only';
 import {
   auctionV1Operations,
   type AuctionItemCellsV1Response,
-  type AuctionRosterV1Response,
+  type AuctionRostersV1Response,
   type AuctionV1Response,
   type OpenAuctionListV1Response,
   type OpenAuctionSummaryV1Response
@@ -15,7 +15,7 @@ import { isAuctionNotFoundError, isOpenAuctionCursorInvalidError } from './aucti
 import { getAuctionBidPositionWith, type AuctionBidPositionRead } from './get-auction-bid-position';
 import { getAuctionWith } from './get-auction';
 import { getAuctionItemCellsWith } from './get-auction-item-cells';
-import { getAuctionRosterWith } from './get-auction-roster';
+import { listAuctionRostersWith } from './list-auction-rosters';
 import { listOpenAuctionsWith, type OpenAuctionListInput } from './list-open-auctions';
 import { summarizeOpenAuctionsWith, type OpenAuctionSummaryInput } from './summarize-open-auctions';
 
@@ -43,6 +43,7 @@ export type AuctionRead =
  */
 export async function getAuctionFromServer(input: {
   readonly auctionId: string;
+  readonly withRebid?: boolean;
 }): Promise<AuctionRead> {
   try {
     return { kind: 'auction', response: await getAuctionWith(privateServerRequest, input) };
@@ -97,24 +98,12 @@ export async function getAuctionBidPositionFromServer(input: {
 
 export type { AuctionBidPositionRead };
 
-/**
- * 공고 하나의 최신 명단이다. 세션 게이트 뒤라 `use cache`를 쓰지 않는다(위 `getAuctionFromServer` 주석). 없는 공고만 결과 값이고
- * 그 밖의 실패는 던져 화면이 명단 칸에서만 다룬다.
- */
-export async function getAuctionRosterFromServer(input: {
-  readonly auctionId: string;
-}): Promise<AuctionRosterRead> {
-  try {
-    return { kind: 'roster', response: await getAuctionRosterWith(privateServerRequest, input) };
-  } catch (error) {
-    if (isAuctionNotFoundError(error)) return { kind: 'not-found' };
-    throw error;
-  }
+/** 공고 여럿의 명단이다. 공고마다 명단·대기·없음으로 답하므로 예상된 실패가 없다. */
+export async function listAuctionRostersFromServer(input: {
+  readonly ids: readonly string[];
+}): Promise<AuctionRostersV1Response> {
+  return await listAuctionRostersWith(privateServerRequest, input);
 }
-
-export type AuctionRosterRead =
-  | { readonly kind: 'roster'; readonly response: AuctionRosterV1Response }
-  | { readonly kind: 'not-found' };
 
 /**
  * 공고 하나의 칸 요약이다(#499). 세션 게이트 뒤라 `use cache`를 쓰지 않는다(위 `getAuctionFromServer` 주석). 없는 공고만 결과 값이고 그 밖의
@@ -136,4 +125,5 @@ export type AuctionItemCellsRead =
   | { readonly kind: 'cells'; readonly response: AuctionItemCellsV1Response }
   | { readonly kind: 'not-found' };
 
+export { auctionQueryKeys } from './queries';
 export { revalidateAuctionCache, revalidateOpenAuctionSnapshotCache } from './revalidate';

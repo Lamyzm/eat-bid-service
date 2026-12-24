@@ -39,7 +39,11 @@ export type MyAuctionOutcomeRead =
 
 export async function getMyAuctionOutcomeWith(
   request: ContractRequest,
-  input: MyAuctionInput & { readonly beforePass?: boolean }
+  input: MyAuctionInput & {
+    readonly beforePass?: boolean;
+    /** 개찰 전과 명단이 나오기 전에 사업장마다 넣은 값과 eatbid 값도 묻는다. */
+    readonly beforeOpening?: boolean;
+  }
 ): Promise<MyAuctionOutcomeRead> {
   const beforePass = input.beforePass !== false;
   try {
@@ -47,7 +51,13 @@ export async function getMyAuctionOutcomeWith(
       operation: myAuctionV1Operations.getMyAuctionOutcome,
       path: { auctionId: input.auctionId },
       // 이용권이 없던 달의 지난 공고에도 그때 미리 계산해 둔 eatbid 값을 받는다(12-14 결정, #1150).
-      query: beforePass ? { include: ['before-pass'] } : undefined,
+      query: beforePass
+        ? {
+            include: input.beforeOpening
+              ? (['before-pass', 'before-opening'] as const).slice()
+              : ['before-pass' as const]
+          }
+        : undefined,
       signal: input.signal
     });
     return { kind: 'outcome', response };

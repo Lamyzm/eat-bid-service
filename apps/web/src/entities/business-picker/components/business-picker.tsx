@@ -32,7 +32,7 @@ export function BusinessPicker({ options, value, onChange, trailing }: BusinessP
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         appearance='bare'
-        className='flex h-row w-full items-center justify-between gap-2 rounded-row border border-line bg-panel px-3 text-label font-semibold text-ink-1 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&>svg]:text-ink-3'
+        className='flex h-row cursor-pointer w-full items-center justify-between gap-2 rounded-row border border-line bg-panel px-3 text-label font-semibold text-ink-1 outline-none hover:bg-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&>svg]:text-ink-3'
       >
         <span className='flex min-w-0 items-center gap-2'>
           {selected === undefined ? null : <span className='sr-only'>사업장 </span>}

@@ -143,6 +143,46 @@
   /* 실제 낙찰 표지와 그 위의 글자다. 칸 색과 상관없이 같은 호박이다(이번 달 낙찰 칸의 네모, 그림의 낙찰 점). */
   --eb-tile-won: #f5a300;
   --eb-tile-on-won: #3d2600;
+  /* 공고 상세 그림의 색이다(#1181·#1183). 대상마다 색과 모양이 하나로 정해져 있다: 낙찰 호박 동그라미, 내 사업장 파랑 동그라미, K2 청록 동그라미, B0 보라
+     네모, V6 하늘 세모, 전국 값 남회색 마름모. `-ink`는 글자와 값표 바탕(흰 글자 4.5:1)이다. 시안의 초록 둘(K2·B0)은 초록 판정에 걸려 옮겼다. */
+  --eb-plot-won: #f5a300;
+  --eb-plot-won-ink: #8a5a00;
+  /* 등수 표의 칸 바탕이다. 낙찰, 5등 안, 15등 안의 차례로 옅어진다. */
+  --eb-plot-won-weak: #ffd78c;
+  --eb-plot-won-faint: #ffebc4;
+  --eb-plot-on-won: #191f28;
+  --eb-plot-firm: #4a3100;
+  --eb-plot-mine: #1b64da;
+  --eb-plot-mine-ink: #1b64da;
+  --eb-plot-own: #6ea0f2;
+  --eb-plot-k2: #07978d;
+  --eb-plot-k2-ink: #056b64;
+  --eb-plot-b0: #8a5cc7;
+  --eb-plot-b0-ink: #6f42ad;
+  --eb-plot-v6: #a61e4d;
+  --eb-plot-v6-ink: #a61e4d;
+  --eb-plot-national: #4b5b70;
+  --eb-plot-national-ink: #3a4757;
+  --eb-plot-floor: #7d8896;
+  --eb-plot-floor-ink: #5f6b7a;
+  --eb-plot-on-ink: #ffffff;
+  --eb-plot-crowd: #aab6c4;
+  --eb-plot-haze: rgb(143 160 180 / 0.5);
+  --eb-plot-room: rgb(255 195 77 / 0.6);
+  --eb-plot-grid: #e6eaef;
+  --eb-plot-focus: rgb(255 255 255 / 0.85);
+  --eb-plot-picked: rgb(25 31 40 / 0.055);
+  --eb-plot-under: #e6eaef;
+  --eb-plot-axis: #c9d1db;
+  --eb-plot-rim: #0f4bb0;
+  --eb-plot-beam: #4b86ec;
+  --eb-plot-beam-dot: #9cc0fa;
+  --eb-plot-region: #5b7fb8;
+  --eb-plot-market: #94b6fa;
+  --eb-plot-region-band: #c3d5f2;
+  --eb-plot-added-1: #3b2a80;
+  --eb-plot-added-2: #9a5b1f;
+  --eb-plot-added-3: #111418;
 }
 
 .dark {
@@ -240,6 +280,43 @@
   --eb-tile-close-hover: #393c42;
   --eb-tile-won: #f5a300;
   --eb-tile-on-won: #3d2600;
+  --eb-plot-won: #d08a00;
+  --eb-plot-won-ink: #ffc65c;
+  --eb-plot-won-weak: #75510f;
+  --eb-plot-won-faint: #453414;
+  --eb-plot-on-won: #10151c;
+  --eb-plot-firm: #ffd78c;
+  --eb-plot-mine: #5b95f0;
+  --eb-plot-mine-ink: #8fb8fa;
+  --eb-plot-own: #3f69ad;
+  --eb-plot-k2: #12a594;
+  --eb-plot-k2-ink: #5fd3ca;
+  --eb-plot-b0: #9a5fe0;
+  --eb-plot-b0-ink: #c7abf2;
+  --eb-plot-v6: #e8606a;
+  --eb-plot-v6-ink: #f7a3aa;
+  --eb-plot-national: #a9b6c6;
+  --eb-plot-national-ink: #c2ccd8;
+  --eb-plot-floor: #8b95a1;
+  --eb-plot-floor-ink: #b0b8c1;
+  --eb-plot-on-ink: #10151c;
+  --eb-plot-crowd: #5f6b7a;
+  --eb-plot-haze: rgb(143 160 180 / 0.35);
+  --eb-plot-room: rgb(245 163 0 / 0.35);
+  --eb-plot-grid: #363c46;
+  --eb-plot-focus: rgb(255 255 255 / 0.07);
+  --eb-plot-picked: rgb(255 255 255 / 0.07);
+  --eb-plot-under: #2b3038;
+  --eb-plot-axis: #4a525e;
+  --eb-plot-rim: #123f85;
+  --eb-plot-beam: #4478d0;
+  --eb-plot-beam-dot: #8db4f5;
+  --eb-plot-region: #8fb0e2;
+  --eb-plot-market: #4a74c4;
+  --eb-plot-region-band: #2f4672;
+  --eb-plot-added-1: #d0bfff;
+  --eb-plot-added-2: #b07038;
+  --eb-plot-added-3: #ffffff;
 }
 
 /* ── shadcn 별칭: 기존 부품이 읽는 이름을 위 원색에 묶는다. 새 값은 여기서 만들지 않는다. ─────────── */
@@ -343,6 +420,44 @@
   --color-tile-line: var(--tile-line);
   --color-tile-won: var(--eb-tile-won);
   --color-tile-on-won: var(--eb-tile-on-won);
+  /* 공고 상세 그림의 색이다. 그림은 `fill-plot-won`처럼 대상 이름으로만 고른다. */
+  --color-plot-won: var(--eb-plot-won);
+  --color-plot-won-ink: var(--eb-plot-won-ink);
+  --color-plot-won-weak: var(--eb-plot-won-weak);
+  --color-plot-won-faint: var(--eb-plot-won-faint);
+  --color-plot-on-won: var(--eb-plot-on-won);
+  --color-plot-firm: var(--eb-plot-firm);
+  --color-plot-mine: var(--eb-plot-mine);
+  --color-plot-mine-ink: var(--eb-plot-mine-ink);
+  --color-plot-own: var(--eb-plot-own);
+  --color-plot-k2: var(--eb-plot-k2);
+  --color-plot-k2-ink: var(--eb-plot-k2-ink);
+  --color-plot-b0: var(--eb-plot-b0);
+  --color-plot-b0-ink: var(--eb-plot-b0-ink);
+  --color-plot-v6: var(--eb-plot-v6);
+  --color-plot-v6-ink: var(--eb-plot-v6-ink);
+  --color-plot-national: var(--eb-plot-national);
+  --color-plot-national-ink: var(--eb-plot-national-ink);
+  --color-plot-floor: var(--eb-plot-floor);
+  --color-plot-floor-ink: var(--eb-plot-floor-ink);
+  --color-plot-on-ink: var(--eb-plot-on-ink);
+  --color-plot-crowd: var(--eb-plot-crowd);
+  --color-plot-haze: var(--eb-plot-haze);
+  --color-plot-room: var(--eb-plot-room);
+  --color-plot-grid: var(--eb-plot-grid);
+  --color-plot-focus: var(--eb-plot-focus);
+  --color-plot-picked: var(--eb-plot-picked);
+  --color-plot-under: var(--eb-plot-under);
+  --color-plot-axis: var(--eb-plot-axis);
+  --color-plot-rim: var(--eb-plot-rim);
+  --color-plot-beam: var(--eb-plot-beam);
+  --color-plot-beam-dot: var(--eb-plot-beam-dot);
+  --color-plot-region: var(--eb-plot-region);
+  --color-plot-market: var(--eb-plot-market);
+  --color-plot-region-band: var(--eb-plot-region-band);
+  --color-plot-added-1: var(--eb-plot-added-1);
+  --color-plot-added-2: var(--eb-plot-added-2);
+  --color-plot-added-3: var(--eb-plot-added-3);
 
   /* 그림자는 떠 있는 판에만. 낮은 단계(xs·sm)는 판 구분에 쓰이던 자리라 비운다. */
   --shadow-2xs: 0 0 transparent;
