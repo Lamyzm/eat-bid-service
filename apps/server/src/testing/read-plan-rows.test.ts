@@ -62,6 +62,20 @@ describe("계획 하나가 읽는 행의 planner 셈(ADR 0125)", () => {
       });
     expect(estimatedRowsRead(gated("(mine.auction_attempt_id = ANY ('{11,12,13}'::bigint[]))"), sizes)).toBe(1_000 + 3 * (12 + 7));
     expect(estimatedRowsRead(gated("(mine.auction_attempt_id <> ALL ('{11,12,13}'::bigint[]))"), sizes)).toBe(1_000 + 1_000 * (12 + 7));
+    expect(estimatedRowsRead(gated("(mine.auction_attempt_id = ANY ('{}'::bigint[]))"), sizes)).toBe(1_000);
+    // 배열이 바깥 줄보다 길면 바깥 줄 수가 상한이다.
+    const longer = Array.from({ length: 1_500 }, (_, index) => index).join(",");
+    expect(estimatedRowsRead(gated(`(mine.auction_attempt_id = ANY ('{${longer}}'::bigint[]))`), sizes)).toBe(1_000 + 1_000 * (12 + 7));
+    // 기관처럼 바깥 줄마다 같은 값이 오는 열은 줄이지 않는다.
+    expect(estimatedRowsRead(gated("(mine.organization_id = ANY ('{7}'::bigint[]))"), sizes)).toBe(1_000 + 1_000 * (12 + 7));
+  });
+
+  test("Limit 아래 합치기는 갈래마다 필요한 행을 혼자 다 낸다고 보고 센다", () => {
+    const either = (limit: number): Node => node("Limit", limit, {
+      Plans: [node("Append", 1_001, { "Parent Relationship": "Outer", Plans: [scan("Index Scan", "small", 1, "Member"), scan("Index Scan", "big", 1_000, "Member")] })],
+    });
+    expect(estimatedRowsRead(either(1), sizes)).toBe(1 + 1);
+    expect(estimatedRowsRead(either(50), sizes)).toBe(1 + 50);
   });
 
   test("Merge Join은 짧은 쪽이 끝나면 멈추므로 긴 쪽 전체를 세지 않는다", () => {
