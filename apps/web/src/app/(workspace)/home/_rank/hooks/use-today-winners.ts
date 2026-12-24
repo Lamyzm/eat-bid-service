@@ -1,4 +1,4 @@
-/** @module 책임: 오늘 나온 결과 전체의 낙찰 업체 순위를 읽고, 개찰 결과 갈래의 build가 바뀌면 다시 읽는다. 내 순위가 없는 계정에서만 부른다. */
+/** @module 책임: 오늘 나온 결과 전체의 낙찰 업체 순위를 읽고, 새 결과를 수집했으면 다시 읽는다. 내 순위가 없는 계정에서만 부른다. */
 'use client';
 
 import { intakeQueries, type TodayWinnersRead } from '@/api/intake';

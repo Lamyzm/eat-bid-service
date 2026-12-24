@@ -7,7 +7,7 @@
 import { unreadLanes, type IntakeLane } from '../_utils/intake-mark';
 import { useIntakeMarks } from './use-intake-marks';
 
-/** 늦지 않았거나 표지를 아직 못 읽었으면 비어 있다. */
+/** 두 갈래를 제때 반영했거나 표지를 아직 못 읽었으면 비어 있다. */
 export function useLateLanes(): readonly IntakeLane[] {
   return unreadLanes(useIntakeMarks());
 }

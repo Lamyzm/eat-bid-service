@@ -67,6 +67,14 @@ export const intakePoll = Object.freeze({
   arrivalLife: elapsedMinutes(30)
 });
 
+/**
+ * 반영한 지 이만큼이 넘은 갈래의 소식은 읽지 못한 것으로 보고 `0건`이라고 하지 않는다(#1332). 서버가 도는 회차를 늦었다고 보는 시간(ADR 0121 결정 5)과 같다. 회차가
+ * 이보다 오래 걸리면 수집이 멈추지 않았어도 그 사이의 소식은 아직 읽지 못한 것이다.
+ */
+export const intakeUnread = Object.freeze({
+  after: elapsedMinutes(90)
+});
+
 /** 홈의 남은 시간이 초마다 바뀌는 주기와, 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
 export const homeBeat = Object.freeze({
   second: elapsedSeconds(1),

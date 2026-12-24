@@ -1,4 +1,4 @@
-/** @module 책임: 새 공고와 결과가 섞인 목록을 고른 조건으로 읽고, 끝에 닿으면 더 이른 묶음을 잇는다. 읽은 갈래의 build가 바뀌면 다시 읽는다. */
+/** @module 책임: 새 공고와 결과가 섞인 목록을 고른 조건으로 읽고, 끝에 닿으면 더 이른 묶음을 잇는다. 목록이 표지보다 뒤처졌으면 다시 읽는다. */
 'use client';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';

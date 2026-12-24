@@ -133,8 +133,14 @@ function statusOf(account: NationalAccount, visibleThrough: boolean) {
         ? { noticesThrough: through, resultsThrough: resultsThroughOf(account) }
         : {})
     },
-    asOf: HOME_NOW
+    asOf: readAt(account)
   };
+}
+
+/** 서버가 답한 시각이다. `live`는 표지를 읽을 때마다 1초씩 나아간다. 실제 표지도 읽을 때마다 시각이 다르고, 화면은 그 시각마다 뒤처진 조회를 한 번 다시 읽는다. */
+function readAt({ key }: NationalAccount): string {
+  const at = new Date(Date.parse(HOME_NOW) + (arrivals.get(key) ?? 0) * 1_000);
+  return at.toISOString().replace('.000Z', 'Z');
 }
 
 /** 응답이 담은 마지막 결과 수집의 시각이다. `live`는 결과가 붙을 때마다 1초씩 나아간다. */
@@ -184,7 +190,7 @@ const arrivedCount = ({ key }: NationalAccount) => (arrivals.get(key) ?? 0) * 3;
 
 function metaOf(account: NationalAccount, calculationVersion: string, withCollected: boolean) {
   return {
-    asOf: HOME_NOW,
+    asOf: readAt(account),
     day: HOME_TODAY,
     lineage: {
       notices: lineageOf(String(NOTICE_BUILD)),
@@ -221,7 +227,7 @@ function winnersToday(account: NationalAccount) {
     nextCursor: null,
     bySido: { sidos: [], unknownRegionCount: 0 },
     meta: {
-      asOf: HOME_NOW,
+      asOf: readAt(account),
       day: HOME_TODAY,
       lineage: lineageOf(String(RESULT_BUILD)),
       calculationVersion: 'intake-today-v1',

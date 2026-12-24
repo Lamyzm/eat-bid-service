@@ -5,6 +5,7 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import type { IntakeNoun } from '@/capabilities/live-intake';
 import { compareInstants, instantMilliseconds } from '@/shared/lib/instant-clock';
+import { intakeUnread } from '@/shared/lib/time-policy';
 
 import { kstDayOf, sinceText } from './national-days';
 
@@ -41,12 +42,6 @@ export function lateLanes(marks: IntakeStatusV1Response | null): readonly LateLa
 }
 
 /**
- * 반영한 지 이만큼이 넘었으면 그 사이의 소식을 읽지 못한 것으로 본다. 정상일 때의 가장 긴 간격보다 길어야 멀쩡한 `0건`을 `–`로 바꾸지 않는다. 성수기에는 회차 하나가
- * 66분까지 걸렸다(#907).
- */
-const UNREAD_AFTER_MS = 90 * 60_000;
-
-/**
  * 건수가 0이어도 0건이라고 말할 수 없는 갈래들이다. 서버의 `late`만으로는 모자란다. 밤 21시부터 아침 7시까지는 멈춰 있어도 `late`가 아니고, 다시 시작한
  * 직후에는 밀린 소식을 읽기 전인데도 `collecting`이다. 그래서 반영한 시각도 함께 본다(#1332). 날짜로 견주지 않는 까닭은 정상인 날에도 자정이 지나면 첫 반영까지
  * 모르는 수가 되기 때문이다.
@@ -54,7 +49,7 @@ const UNREAD_AFTER_MS = 90 * 60_000;
 export function unreadLanes(marks: IntakeStatusV1Response | null): readonly IntakeLane[] {
   if (marks === null) return [];
   const reached = reachedOf(marks);
-  const oldest = instantMilliseconds(marks.asOf) - UNREAD_AFTER_MS;
+  const oldest = instantMilliseconds(marks.asOf) - intakeUnread.after;
   const isUnreached = (through: string | null | undefined) =>
     through === null || (through !== undefined && instantMilliseconds(through) < oldest);
   return LANES.filter((lane) => marks[lane].state === 'late' || isUnreached(reached[lane]));

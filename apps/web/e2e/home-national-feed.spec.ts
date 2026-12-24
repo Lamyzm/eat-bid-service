@@ -2,6 +2,7 @@
  * @module 책임: `전국 현황판`(#1182)의 섞인 목록을 실제 브라우저에서 확인한다 — 묶음의 차례와 한 줄의 글, 더 보기, 공고에 다녀온 뒤의 자리, 새 소식이 들어올 때
  * 보던 줄이 밀리지 않는지, 수집 build가 바뀔 때의 다시 읽기.
  */
+import type { IntakeRegionsV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { lookAgain } from './support/home/home-intake';
@@ -31,6 +32,8 @@ import {
   watchIntakeReads
 } from './support/home/national-board';
 import { HOME_TODAY } from './support/home/source';
+import type { PickedRegion } from './support/national/regions';
+import { USUAL_THROUGH } from './support/national/scene';
 import { NOTICE_SOURCE, RESULT_SOURCE, type NoticeSource } from './support/national/source';
 
 const OPEN = '?open=national';
@@ -95,6 +98,11 @@ async function serveTodayOnceTurned(page: Page): Promise<() => void> {
     isTurned = true;
   };
 }
+/** 그 시도의 목록을 묻는 주소인가다. 물음의 차례에 기대지 않는다. */
+const isFeedOf =
+  ({ sido }: PickedRegion) =>
+  ({ pathname, searchParams }: URL) =>
+    pathname.endsWith('/intake/feed') && searchParams.get('sido') === sido;
 const startsWithSchool = ({ title, organization }: NoticeSource) =>
   title!.startsWith(organization!.label!);
 const liveAccount = () => `3-usual-live-${crypto.randomUUID().slice(0, 8)}`;
@@ -494,60 +502,81 @@ test.describe('새 소식이 들어올 때', () => {
     ]);
   });
 
-  test('건수와 목록을 읽는 사이에 새 수집이 들어오면 표지를 바로 다시 읽어, 뒤처진 건수를 다시 받는다', async ({
-    page
-  }) => {
-    // 목록만 새 build를 읽은 때다. 표지와 건수는 아직 앞 build를 말한다.
-    const [before, after] = ['40', '41'];
-    let isKnown = false;
-    const laterThanMarks = '2026-12-23T02:24:30Z';
-    await page.route('**/api/v1/intake/status*', async (route) => {
-      const response = await route.fetch();
-      const status = await response.json();
-      status.visible.roundSummaryBuildId = isKnown ? after : before;
-      if (isKnown) status.asOf = '2026-12-23T02:24:40Z';
-      await route.fulfill({ response, json: status });
+  // 결과를 수집하면 요약 build는 그대로이고 담은 수집의 시각만 나아간다(ADR 0139). 요약을 새로 만들면 build가 바뀐다.
+  for (const [how, renewed] of [
+    ['요약을 새로 만들면', { build: '41', through: USUAL_THROUGH }],
+    ['요약은 그대로이고 새 결과를 수집하면', { build: '40', through: '2026-12-23T02:24:20Z' }]
+  ] as const)
+    test(`건수와 목록을 읽는 사이에 ${how} 표지를 바로 다시 읽어, 뒤처진 건수를 다시 받는다`, async ({
+      page
+    }) => {
+      // 펼친 판에서 경남을 골라 그 목록만 새 소식을 읽은 때다. 판을 펼칠 때는 새로 붙는 칸이 표지를 다시 읽으므로 이 다시 읽기를 가려낼 수 없다. 표지와 건수는
+      // 그 목록이 온 뒤에 물은 것부터 새 소식을 말한다.
+      const picked = regionOf('경남');
+      let isKnown = false;
+      await page.route('**/api/v1/intake/status*', async (route) => {
+        const isRenewed = isKnown;
+        const response = await route.fetch();
+        const status = await response.json();
+        if (isRenewed) {
+          status.asOf = '2026-12-23T02:24:40Z';
+          status.visible.roundSummaryBuildId = renewed.build;
+          status.visible.resultsThrough = renewed.through;
+        }
+        await route.fulfill({ response, json: status });
+      });
+      await page.route('**/api/v1/intake/regions*', async (route) => {
+        const isRenewed = isKnown;
+        const response = await route.fetch();
+        const regions: IntakeRegionsV1Response = await response.json();
+        const json = {
+          ...regions,
+          totals: { ...regions.totals, results: regions.totals.results + 5 },
+          meta: {
+            ...regions.meta,
+            asOf: '2026-12-23T02:24:50Z',
+            lineage: {
+              ...regions.meta.lineage,
+              results: { ...regions.meta.lineage.results, buildId: renewed.build }
+            },
+            collected: { ...regions.meta.collected, resultsThrough: renewed.through }
+          }
+        };
+        await route.fulfill({ response, json: isRenewed ? json : regions });
+      });
+      await page.route(isFeedOf(picked), async (route) => {
+        const response = await route.fetch();
+        const feed = await response.json();
+        feed.meta.asOf = '2026-12-23T02:24:30Z';
+        feed.meta.lineage.results.buildId = renewed.build;
+        feed.meta.collected.resultsThrough = renewed.through;
+        await route.fulfill({ response, json: feed });
+        isKnown = true;
+      });
+      await openHome(page, { search: OPEN });
+      await expect(rows(page).first()).toBeVisible();
+      await settled(page);
+      const reads = watchIntakeReads(page);
+      await sidoMap(page)
+        .getByRole('button', { name: /^경남 / })
+        .press('Enter');
+      await expect(newsButton(page, '결과')).toHaveAccessibleName(
+        `결과 ${items(RESULT_SOURCE.length + 5)}`
+      );
+      await settled(page);
+      const doneOf = (name: string) => reads.done.filter((read) => read.startsWith(name));
+      expect(doneOf('regions')).toEqual(['regions?include=collected']);
+      expect(doneOf('feed')).toEqual([`feed?include=collected&sido=${picked.sido}`]);
+      expect(doneOf('status')).toHaveLength(1);
     });
-    await page.route('**/api/v1/intake/regions*', async (route) => {
-      const response = await route.fetch();
-      const regions = await response.json();
-      if (isKnown) {
-        regions.meta.asOf = '2026-12-23T02:24:50Z';
-        regions.meta.lineage.results.buildId = after;
-        regions.totals.results += 5;
-      }
-      await route.fulfill({ response, json: regions });
-    });
-    await page.route('**/api/v1/intake/feed*', async (route) => {
-      const response = await route.fetch();
-      const feed = await response.json();
-      feed.meta.asOf = laterThanMarks;
-      feed.meta.lineage.results.buildId = after;
-      await route.fulfill({ response, json: feed });
-      isKnown = true;
-    });
-    await openHome(page);
-    const reads = watchIntakeReads(page);
-    await toggle(page, 'national').click();
-    await expect(newsButton(page, '결과')).toHaveAccessibleName(
-      `결과 ${items(RESULT_SOURCE.length + 5)}`
-    );
-    await settled(page);
-    expect(reads.done.filter((read) => read.startsWith('regions'))).toEqual([
-      'regions?include=collected'
-    ]);
-    expect(reads.done.filter((read) => read.startsWith('feed'))).toEqual([
-      'feed?include=collected'
-    ]);
-    expect(reads.done.filter((read) => read.startsWith('status'))).toHaveLength(1);
-  });
 
   test('지역을 빠르게 바꾸면 먼저 고른 지역의 답이 늦게 와도 마지막에 고른 지역의 목록만 남는다', async ({
     page
   }) => {
-    const { sido: slow } = regionOf('경기');
+    let isAsked = false;
     let isReleased = false;
-    await page.route(`**/api/v1/intake/feed?sido=${slow}&include=collected`, async (route) => {
+    await page.route(isFeedOf(regionOf('경기')), async (route) => {
+      isAsked = true;
       await expect.poll(() => isReleased, { timeout: 20_000 }).toBe(true);
       // 조건을 바꾸면 화면이 이 요청을 끊는다. 끊긴 요청에는 답할 수 없다.
       await route.fallback().catch(() => undefined);
@@ -560,6 +589,7 @@ test.describe('새 소식이 들어올 때', () => {
     const jeju = countsOf(regionOf('제주'));
     await expect(listTitle(page)).toHaveText('제주 전체');
     await expect.poll(() => listedCount(page)).toBe(jeju.notices + jeju.results);
+    expect(isAsked).toBe(true);
     isReleased = true;
     await settled(page);
     await expect(listTitle(page)).toHaveText('제주 전체');
@@ -587,7 +617,7 @@ test.describe('새 소식이 들어올 때', () => {
     await expect(listTitle(page)).toHaveText('경남 김해시');
     await expect
       .poll(() => reads.done.filter((read) => read.startsWith('feed')).at(-1))
-      .toBe(`feed?sido=${sido}&sigungu=${sigungus[0]}&include=collected`);
+      .toBe(`feed?include=collected&sido=${sido}&sigungu=${sigungus[0]}`);
     expect(countsOf(regionOf('경남', '김해시')).results).toBeGreaterThan(0);
   });
 });
