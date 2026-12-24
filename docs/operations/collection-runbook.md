@@ -778,10 +778,41 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 | #496 core `item` 코드 행 | 마감 2025-10~2026-08, 143,151 공고 | K2 학습의 품목 특징. 화면 분석은 라벨에서 읽어 이미 채워져 있다 |
 | #635 게시 시각 `posted_at` | `eat-v7` 기본값 전의 6개월 | 게시부터 보일 때까지의 지연 |
 
+**배포할 때 — `eat-v8`을 켜지 않아도 발행이 잠시 멈춘다.** 새 이미지의 투영은 parser 버전과 상관없이 `actual_opened_at` 열에 쓴다. 이미지는 동기화의
+첫 단계에 바뀌고 마이그레이션 Job은 그다음에 돈다. 그 사이에 시작한 회차는 `eat-v7`이어도 `project`가 없는 열 때문에 exit 64로 끝난다. 매시 05분
+`pg_dump`가 표를 잡고 있으면 마이그레이션이 30분 안팎 기다리므로 멈춤도 그만큼 길어진다.
+
+- **시각.** 동기화가 매시 40분에서 정각 사이에 시작하게 낸다. 과거 기록 mart가 도는 07·12·16·20시는 피한다. 병합하면 릴리스가 자동으로 나가고 병합에서
+  promote까지 9~20분 걸리므로(2026-12-23~24 릴리스 7건) 매시 30~40분에 병합한다. auto-merge는 병합 시각을 고를 수 없어 켜지 않는다.
+- **운영 호스트가 끊겨 있으면 시각을 고를 수 없다.** 그동안 promote된 릴리스는 다시 연결될 때 한꺼번에 동기화된다. 이때는 아래 확인을 반드시 한다.
+- **배포 뒤 확인(읽기 전용).** 마이그레이션 Job이 끝나고 10분 뒤에 조회하고, 나온 줄이 있으면 10분 뒤 한 번 더 본다. 두 번 모두 나온 발행이 멈춘 것이다.
+  `status = 'failed'`로 찾으면 나오지 않는다. 없는 열은 계약 위반이 아니라서 발행이 `projecting`이나 `validated`에 남는다.
+
+  ```sql
+  begin read only;
+  set local statement_timeout = '60s';
+  select r.mode, p.status, p.validated_at, p.projection_progressed_at, r.build_sha,
+         member.source_release_id, p.run_id as detail_run_id, p.publication_id
+    from ingest.publication p
+    join ingest.run r using (run_id)
+    left join ingest.source_release_run member using (run_id)
+   where p.status in ('validated', 'projecting')
+     and p.validated_at >= now() - interval '3 hours'
+   order by p.validated_at;
+  rollback;
+  ```
+
+- **멈춘 발행이 있으면 §1.3으로 `project`만 다시 돌린다.** 이미지가 그대로이고 열이 생겼으므로 이어서 발행된다. `source_release_id`가 빈 줄은
+  재처리(`replay`) 회차이므로 그 재처리를 새 publication id로 다시 낸다(§1.2). 정시 수집 회차를 그대로 두면 그 회차의 변경이 늦게는 다음 날
+  07시 `daily-reconcile`에야 들어온다. 다음 정시 수집은 멈춘 회차가 받은 목록과 견주므로 그 뒤로 바뀌지 않은 공고를 다시 받지 않는다.
+  `replay-advance`(§4.9)와 `stale-validated-publication` 경보는 창의 공고가 모두 예전 개정본이라도 가지고 있으면 완결로 보고 넘어간다.
+
+아래 1번부터는 `eat-v8`을 켜는 절차다.
+
 1. **배포와 기본값.** `eat-v8`을 아는 이미지와 마이그레이션이 나간 것을 §2.1의 1번 명령으로 확인한다. 그 뒤 별도 커밋으로
    `infra/base/workflows/workflow-template.yaml`의 `parser-version`을 `eat-v8`로 올리고 `infra/tests/test_workflow_contract.py`의 assert를 함께
-   고친다. 이미지보다 먼저 올리면 `unknown-parser-version`으로 멈춘다(EAT-95). 마이그레이션은 이미지보다 늦게 끝날 수 있다. 이미지가 먼저 나가고
-   마이그레이션 Job이 그 뒤에 돌며, 그 사이에는 새 열에 쓰는 투영이 실패한다. 아래가 두 줄을 돌려줄 때만 기본값을 올린다.
+   고친다. 이미지보다 먼저 올리면 `unknown-parser-version`으로 멈춘다(EAT-95). 마이그레이션은 이미지보다 늦게 끝나므로 아래가 두 줄을 돌려줄 때만
+   기본값을 올린다.
 
    ```sql
    select table_name, column_name from information_schema.columns
