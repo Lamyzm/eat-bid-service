@@ -22,8 +22,11 @@ import { faceSeries } from '../utils/past-series';
 import { pastTags } from '../utils/past-tags';
 import { PastAxis, PastPlotLayers, PastTags } from './past-plot';
 
-const WIDE_COUNT = 12;
-const NARROW_COUNT = 6;
+const MOST = 12;
+/** 달마다의 낙찰값(`88.619`)이 이웃과 떨어져 읽히는 열의 폭이다. 이만큼 못 서면 오래된 공고부터 뺀다. */
+const COLUMN = 50;
+/** 좁은 칸은 열도 좁아 `12월 90%`가 이웃한 달에 닿는다. */
+const COLUMN_NARROW = 60;
 const NARROW = 560;
 /** 그림 아래 달과 낙찰값 두 줄의 높이다. */
 const FOOT = 46;
@@ -49,7 +52,7 @@ export function PastFace({
         <TileCaption>이 학교에는 아직 낙찰이 난 공고가 없어요</TileCaption>
       </>
     );
-  const recent = awarded.slice(-WIDE_COUNT);
+  const recent = awarded.slice(-MOST);
   // 옆으로 벌려 서는 차례와 달리 범례는 이 칸의 주인공인 낙찰이 먼저다.
   const legend = faceSeries(recent, standing, values).toSorted(
     (left, right) => Number(right.key === 'won') - Number(left.key === 'won')
@@ -80,12 +83,12 @@ export function PastFace({
         </LegendMark>
       </TileLegend>
       <TileFigure>
-        <BoardPlot label={`이 학교 최근 낙찰 ${recent.length}건의 낙찰값, 하한, 참여 업체 값`}>
+        <BoardPlot label='이 학교 최근 공고의 낙찰값, 하한, 참여 업체 값'>
           {({ width, height }) => (
             <FacePlot
               width={width}
               height={height}
-              rounds={recent.slice(width < NARROW ? -NARROW_COUNT : -WIDE_COUNT)}
+              recent={recent}
               standing={standing}
               values={values}
             />
@@ -99,13 +102,13 @@ export function PastFace({
 function FacePlot({
   width,
   height,
-  rounds,
+  recent,
   standing,
   values
 }: {
   readonly width: number;
   readonly height: number;
-  readonly rounds: readonly Round[];
+  readonly recent: readonly Round[];
   readonly standing: OwnBusiness | null;
   readonly values: EatbidValues;
 }) {
@@ -113,6 +116,9 @@ function FacePlot({
   const left = narrow ? 0 : 46;
   const right = narrow ? 70 : 150;
   const inner = { width: width - left - right, height: Math.max(20, height - FOOT) };
+  const rounds = recent.slice(
+    -Math.max(3, Math.floor(inner.width / (narrow ? COLUMN_NARROW : COLUMN)))
+  );
   const active = rounds.length - 1;
   const series = faceSeries(rounds, standing, values);
   const scale = pastScale({ rounds, height: inner.height, told: series });
@@ -143,11 +149,7 @@ function FacePlot({
               {round.month}월{note === null ? null : ` ${note}`}
             </text>
             <text x={x} y={height - 7} className='fill-plot-won-ink font-bold'>
-              {round.win === null
-                ? null
-                : plot.column < 48
-                  ? round.win.rate.at.toFixed(2)
-                  : rateDigits(round.win.rate)}
+              {round.win === null ? null : rateDigits(round.win.rate)}
             </text>
           </g>
         ))}

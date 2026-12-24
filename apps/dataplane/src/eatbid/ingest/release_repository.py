@@ -75,6 +75,10 @@ class SourceReleaseRepository(Protocol):
         self, source_release_id: UUID, *, failure_category: str, failed_at: datetime
     ) -> FailedSourceRelease: ...
 
+    def close_superseded_releases(
+        self, sealed_release_id: UUID, *, now: datetime
+    ) -> tuple[UUID, ...]: ...
+
 
 class SourceReleaseRepositoryError(RuntimeError):
     """source release persistence contract가 거부된 이유를 보존한다."""

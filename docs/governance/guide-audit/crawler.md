@@ -232,7 +232,7 @@ review_trigger: crawler-guide-or-dataplane-capture-run-or-monitoring-changes
 | R3 | 선택 칸 채움률 | 미적용 | run에 칸별 채움 수가 없음(C2.3) | [#587](https://github.com/Lamyzm/eat-bid-service/issues/587) |
 | R4 | 파싱 실패율 | 부분 | 격리는 run 실패(`DATA_QUARANTINED`)로 드러나지만 비율 규칙은 없음 | 없음(발행이 `observed = expected`라 한 건 실패도 이미 보임) |
 | R5 | 페이지당 건수 | 미적용 | 통계 규칙 | R2와 함께 |
-| R6 | 신선도(마지막 생산적 run) | 적용 | `productive-freshness:<mode>`(`expectations.py:196`, ADR 0092). 회차 자체의 신선도는 `capture-freshness`(`:160`) | 없음 |
+| R6 | 신선도(마지막 생산적 run) | 적용 | `productive-freshness:<mode>`(`expectations.py`의 같은 이름 기대, ADR 0092). `poll-open`은 상세 0건이어도 목록이 달라졌으면 생산적으로 센다(ADR 0136). 회차 자체의 신선도는 `capture-freshness`(`:160`) | 없음 |
 | R7 | run 정체(`heartbeat_at`) | 미적용 | 칸 없음(C1.6). `stale-validated-publication`·`backfill-progress`가 뒤늦게 잡음 | [#586](https://github.com/Lamyzm/eat-bid-service/issues/586) |
 | R8 | golden URL | 미적용 | C9.5 | R1·R6 한 달 뒤 |
 | R9 | 범주 사라짐 | 미적용 | 통계 규칙 | R2와 함께 |

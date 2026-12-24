@@ -9,11 +9,13 @@ import {
   entrantsText,
   firstRowsOf,
   groupKey,
+  groupsToFill,
   pastOpeningText,
   rowRegion
 } from './present-feed';
 
 const TODAY = '2026-11-23';
+const groupsOf = (...counts: readonly number[]) => counts.map((count) => ({ count }));
 
 describe('묶음', () => {
   test('같은 시각의 새 공고와 결과는 다른 묶음이다', () => {
@@ -29,6 +31,18 @@ describe('묶음', () => {
     expect(firstRowsOf(6)).toEqual({ low: 4, tall: 6 });
     expect(firstRowsOf(7)).toEqual({ low: 4, tall: 7 });
     expect(firstRowsOf(40)).toEqual({ low: 4, tall: 6 });
+  });
+
+  test('줄 수가 찰 때까지의 묶음을 세고, 한 건짜리 묶음이 이어지면 그만큼 더 센다', () => {
+    expect(groupsToFill(groupsOf(40, 40, 40, 40), 16)).toBe(3);
+    expect(groupsToFill(groupsOf(...Array<number>(30).fill(1)), 16)).toBe(16);
+    expect(groupsToFill(groupsOf(4, 4, 4, 4, 4), 16)).toBe(4);
+  });
+
+  test('모두 합쳐도 줄 수가 모자라면 전부를 센다', () => {
+    expect(groupsToFill([], 16)).toBe(0);
+    expect(groupsToFill(groupsOf(3, 2), 16)).toBe(2);
+    expect(groupsToFill(groupsOf(40, 40), Number.POSITIVE_INFINITY)).toBe(2);
   });
 });
 

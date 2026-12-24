@@ -17,6 +17,8 @@ const LENS_PLAIN = 128;
 const LENS_GROW = 2;
 /** 유리 옆에 `eatbid 추천`과 값이 서는 데 드는 폭이다. */
 const ASIDE_ROOM = 118;
+/** 이름표가 오른쪽에 설 때 유리 테두리와 점 사이에 더 두는 폭이다. */
+const ASIDE_GAP = 10;
 
 export interface FaceLens {
   readonly grow: number;
@@ -66,7 +68,8 @@ export function faceFigure(input: {
     return { grow, place, view };
   };
   const middle = lensAt(upright ? width / 2 : radius + 30);
-  const spot = upright && width - 2 * radius > ASIDE_ROOM ? unnamedEatbid(middle.view) : undefined;
+  const asideRoom = ASIDE_ROOM + (beam.beyond > 0 ? ASIDE_GAP : 0);
+  const spot = upright && width - 2 * radius > asideRoom ? unnamedEatbid(middle.view) : undefined;
   if (spot === undefined) return { beam, beamY, lens: middle, aside: null };
   // 띠 위 오른쪽 끝에 `더 높은 값 1곳`이 서면 유리는 왼쪽으로 간다.
   return beam.beyond > 0

@@ -7,6 +7,8 @@
   재대조(`daily-reconcile`)의 기준은 그대로이고, 새 모드 `poll-results`만 자기 release를 기준에 더한다.
 - 부분 대체: 결정 1의 예약 시각(평일 09:00~12:25)과 "오후 개찰은 poll-open이 맡는다"는 [ADR 0133](0133-collect-all-day-every-day.md)이
   매일 24시간 5분 주기로 바꿨다(2026-12-24). 나머지 결정과 중단 조건은 그대로다.
+- 부분 대체: Consequences의 "`planned-release-age` 경보가 울리면 runbook대로 `fail-release`한다"는
+  [ADR 0135](0135-close-superseded-interrupted-runs.md)가 바꿨다. 끊긴 회차는 다음 회차가 닫는다(2026-12-24).
 - 관련 작업: EAT-335(EAT-329 후속), [PDR-0008](../product/decisions/0008-my-bids-market-pick-and-work-screen.md) 결정 6
 - 승인: 총괄 Tech Lead 결정(사용자 위임, 2026-10-11)
 

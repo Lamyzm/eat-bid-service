@@ -41,4 +41,26 @@ describe("회차 참여 명단 공개 계약", () => {
     expect(operation.buildPath({ path: { auctionId: "5270" }, query: {} })).toBe("/api/v1/auctions/5270/roster");
     expect(operation.querySchema.safeParse({ revisionId: "0" }).success).toBe(false);
   });
+  test("추첨은 물을 때만 싣는 칸이라 기본 응답은 key 없이 통과한다", () => {
+    const query = auctionV1Operations.roster.querySchema;
+    expect(query.parse({ include: "draw" })).toEqual({ include: ["draw"] });
+    expect(query.safeParse({ include: "values" }).success).toBe(false);
+    const data = rosterFixture();
+    const row = data.rows[0]!;
+    const candidate = { sequence: "3", ratio: { value: "1.003000", unit: "ratio" }, amount: { amount: "10030000.00", currency: "KRW" }, selected: true };
+    const published = {
+      plannedAmount: { amount: "10010000.00", currency: "KRW" },
+      floor: { rate: { value: "90.0900", unit: "percentage-points" }, amount: { amount: "9009000.00", currency: "KRW" } },
+    };
+    const drawn = { ...data, rows: [{ ...row, drawNumbers: ["3", "11"], belowFloor: false }], draw: { ...published, state: "observed", candidates: [candidate] } };
+    expect(auctionRosterV1ResponseSchema.parse(drawn)).toEqual(drawn as never);
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "pending" } }).success).toBe(true);
+    // 후보를 옮기지 않은 공고도 예정가격과 하한은 싣고, 둘 다 모르면 null이다.
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { ...published, state: "not-observed" } }).success).toBe(true);
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "not-observed", plannedAmount: null, floor: null } }).success).toBe(true);
+    // 공개 전 상태에는 후보도 예정가격도 실을 자리가 없고, 관측했다면서 후보가 비면 거절한다.
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "pending", ...published } }).success).toBe(false);
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { state: "pending", candidates: [candidate] } }).success).toBe(false);
+    expect(auctionRosterV1ResponseSchema.safeParse({ ...data, draw: { ...published, state: "observed", candidates: [] } }).success).toBe(false);
+  });
 });

@@ -5,6 +5,7 @@
  * 두 DB의 숫자 ID는 다르지만 "가장 바쁜 업체"는 둘 다에 있다.
  */
 import type postgres from "postgres";
+import { maxAuctionRosterIds } from "@eatbid/contracts";
 import { Temporal } from "@eatbid/domain";
 
 export interface PlanSamples {
@@ -23,7 +24,7 @@ export interface PlanSamples {
   readonly anchor: Temporal.Instant;
   readonly roundSummaryBuildId: bigint | null;
   readonly workspaceId: bigint;
-  /** 표본 기관의 활성 회차 요약에서 개찰이 늦은 회차 12개다. 공고 상세가 한 번에 묻는 여러 공고 명단의 꼴이다(#1245). */
+  /** 표본 기관의 활성 회차 요약에서 개찰이 늦은 회차들이다. 여러 공고 명단을 상한까지 묻는 꼴이다(#1245·#1293). */
   readonly recentOrganizationAttemptIds: readonly bigint[];
 }
 
@@ -59,7 +60,7 @@ export async function readPlanSamples(sql: ReturnType<typeof postgres>): Promise
   const recent = build?.id === null || build?.id === undefined ? [] : await sql<{ id: string }[]>`
     select auction_attempt_id::text as id from mart.org_round_summary
      where build_id = ${build.id}::bigint and organization_id = ${round.organization}::bigint and opened_at is not null
-     order by opened_at desc, auction_attempt_id desc limit 12`;
+     order by opened_at desc, auction_attempt_id desc limit ${maxAuctionRosterIds}`;
   if (workspace?.id === undefined || workspace.id === null) throw new Error("작업공간이 없다");
   return {
     supplierPartyId: BigInt(supplier.id),

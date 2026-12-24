@@ -87,7 +87,7 @@ export default function ProgressFull({
           ) : (
             <Skeleton className='mt-6 h-44 w-full' />
           )}
-          {locked ? <PassNote /> : null}
+          {locked && !failed ? <PassNote /> : null}
         </div>
       </TileSheet>
     </TileFull>
