@@ -26,8 +26,10 @@ build를 더 자주 만드는 방법은 쓸 수 없다. 한 번에 204만 줄을
 
 1. **경계는 날짜가 아니라 활성 build가 core를 읽은 시각이다.** 그 시각 뒤에 발행을 끝낸 정기 수집에 든 공고는 모두 core에서 읽고, 나머지 공고는 build에서 읽는다. 한 공고는 둘 중
    한쪽에만 들어서 두 번 세지 않는다.
-   - build가 읽은 시각은 `coalesce(fill_started_at, started_at)`이다. 발행이 커밋되는 때와 상태가 바뀌는 때 사이에 걸친 것을 빠뜨리지 않게 10분 앞의 발행부터 본다. 이미 build에 든
-     공고를 core에서 다시 읽어도 규칙이 같아 같은 줄이 나온다.
+   - build가 읽은 시각은 `coalesce(fill_started_at, started_at)`이다. 이 시각과 발행이 끝난 시각은 모두 같은 DB의 시계로 찍는다.
+   - 발행이 끝난 시각은 마지막 묶음 거래의 끝 문장이 찍으므로 커밋보다 조금 이르다. 그 사이에 build가 읽으면 시각은 build보다 앞이지만 결과는 build에 없다. 이런 발행을 빠뜨리지 않게 build가
+     읽은 시각보다 10분 앞에 끝난 발행부터 본다. 이미 build에 든 공고를 core에서 다시 읽어도 규칙이 같아 같은 줄이 나오고, 공고마다 한쪽만 읽으므로 두 번 세지 않는다. 통합 시험이 커밋하지
+     않은 묶음을 열어 둔 채 build를 만들어 이 경우를 확인한다.
    - 정기 수집은 `poll-results`, `poll-open`, `daily-reconcile`이다. 재처리(`replay`)와 백필은 지난 공고 수천 건을 한 번에 다시 발행한다. 그것까지 core에서 읽으면 화면 조회가
      느려지므로 넣지 않고 다음 build가 반영한다.
    - 공고는 발행을 끝낸 수집으로만 고른다. 묶음을 반영하는 중(`projecting`)이거나 실패한 발행에만 든 공고는 build의 줄 그대로다. 고른 공고의 줄은 그 공고의 최신 개정본이라, 뒤이어
@@ -69,7 +71,8 @@ build를 더 자주 만드는 방법은 쓸 수 없다. 한 번에 204만 줄을
    - 결정 3의 나머지 응답은 build 번호, `asOf`, 계산 판을 싣는다. 발행 원장은 지우지 않으므로 이 셋으로 그때 함께 읽은 발행을 다시 찾을 수 있다. 화면이 다시 읽을지 정하는 데 쓰는 응답에만 key를 더했다.
    - 결정 3의 모든 조회는 계산 판(`calculationVersion`)을 올렸다. 서버 안 재사용의 키에는 build 번호와 함께 `publicationsAfterBuild`가 든다. 새 결과가 없던 회차에서는 재사용이 이어지지
      않지만, 틀린 답을 재사용하는 일은 없다([ADR 0113](0113-read-latency-caching-by-layer.md) 결정 4의 키를 이렇게 바꾼다).
-8. **서버 역할(`eatbid_api`)에 `ingest.publication`과 `ingest.publication_record`의 SELECT를 준다.** 읽는 열은 발행의 상태와 시각, 발행에 든 정규화 기록 번호뿐이다. 준비 검사가 이 두 표를
+8. **서버 역할(`eatbid_api`)에 `ingest.publication`과 `ingest.publication_record`의 필요한 열만 SELECT로 준다.** 발행은 `publication_id`, `run_id`, `status`, `activated_at`,
+   `projection_progressed_at`이고 구성원은 `publication_id`, `normalized_record_id`다. raw 관측과 정규화 본문은 계속 읽지 못하며 통합 시험이 확인한다. 준비 검사가 이 두 표를
    허용하는 서버(#1348)를 먼저 내고, 권한은 그다음 릴리스에 준다. ADR 0092 결정 6과 같은 순서다. 이 권한이 없으면 준비 검사는 통과하지만 결정 3의 조회가 모두 503이다. 배포는 권한을 먼저 맞추고
    서버를 바꾸므로 보통은 생기지 않는다. 이 결정 앞의 버전으로 롤백하면 권한이 먼저 회수되어 서버가 바뀔 때까지 몇 분 동안 홈이 실패한다.
 

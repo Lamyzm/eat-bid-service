@@ -27,7 +27,8 @@ REQUIRED_SQL_FRAGMENTS = (
     # default privilege는 주지 않는다(ADR 0092 결정 6, #591, ADR 0139). 수집 모드 표는 그 표가 생긴 DB에서만 준다.
     "revoke all on all tables in schema monitoring from eatbid_api",
     "grant select on ingest.run, monitoring.violation, monitoring.round to eatbid_api",
-    "grant select on ingest.publication, ingest.publication_record to eatbid_api",
+    "grant select (publication_id, run_id, status, activated_at, projection_progressed_at) on ingest.publication to eatbid_api",
+    "grant select (publication_id, normalized_record_id) on ingest.publication_record to eatbid_api",
     "if to_regclass('ingest.collection_source') is not null then",
     "grant select on ingest.collection_source to eatbid_api",
     "revoke all on all sequences in schema core, mart, app, ingest, monitoring, drizzle, public ",

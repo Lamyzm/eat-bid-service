@@ -11,7 +11,7 @@ import {
   buildRoundSummary, collect, COLLECTED_BUSINESS_NUMBER, finishPublication, GOVERNMENT_REGION_SCHEME, MY_PARTY, OTHER_PARTY, REGIONS, seedCollectedIdentities,
   type Collection, type RoundObservation,
 } from "../../fixtures/collected-rounds.fixture";
-import { disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
+import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleReadinessReader } from "../modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
@@ -214,6 +214,40 @@ describe("회차 요약과 그 뒤 수집을 합친 읽기(PostgreSQL)", () => {
       const finished = await mergedRows(api);
       expect((await readRoundSummarySource(drizzle({ client: api })))?.publicationsAfterBuild).toBe(1);
       expect([visibleAt(finished.get("102")), visibleAt(finished.get("103"))]).toEqual(["2026-12-14T22:39:00Z", "2026-12-14T22:39:00Z"]);
+    });
+  }, 240_000);
+
+  test("마지막 묶음이 시각을 찍고 커밋하기 전에 읽은 build에서도 그 결과가 빠지지 않고 한 번만 나온다", async () => {
+    await withDatabase(async ({ owner, api, ownerUrl }) => {
+      await seedThrough(owner);
+      const known = (await mergedRows(api)).size;
+      // 묶음은 build가 읽기 1초 전에 끝난 시각을 찍었지만 build가 다 읽은 뒤에야 커밋한다. 시각만 보면 build에 든 것 같고 실제로는 없다.
+      const stampedAt = "2026-12-14T22:39:59Z";
+      const projector = connectTestSql(ownerUrl, { max: 1, connect_timeout: 5, onnotice: () => undefined });
+      let publication = "";
+      try {
+        // 심는 자료에는 raw 관측이 없어 외래 키를 끈다. 연결마다 따로 끈다.
+        await projector.unsafe("set session_replication_role = replica");
+        await projector.begin(async (batch) => {
+          publication = await collect(batch as unknown as TestSql, {
+            mode: "poll-results", endedAt: "2026-12-14T22:38:00Z", progressedAt: stampedAt, state: "projecting", rounds: [awarded(102, 2), awarded(119, 1, OTHER_PARTY)],
+          });
+          const buildId = await buildRoundSummary(owner, { readAt: "2026-12-14T22:40:00Z", activatedAt: "2026-12-14T22:54:00Z" });
+          const stored = await owner<{ auction_attempt_id: string; list_count: number | null }[]>`
+            select auction_attempt_id::text, list_count from mart.org_round_summary where build_id = ${buildId} and auction_attempt_id in (102, 119)`;
+          expect([...stored]).toEqual([{ auction_attempt_id: "102", list_count: null }]);
+        });
+        await finishPublication(owner, publication, stampedAt);
+      } finally {
+        await projector.end({ timeout: 1 });
+      }
+      const source = await readRoundSummarySource(drizzle({ client: api }));
+      expect([source?.publicationsAfterBuild, source?.resultsThrough?.toString()]).toEqual([1, stampedAt]);
+      const merged = await mergedRows(api);
+      expect(merged.size).toBe(known + 1);
+      expect(["102", "119"].map((attempt) => [merged.get(attempt)?.list_count, visibleAt(merged.get(attempt))])).toEqual([[2, stampedAt], [2, stampedAt]]);
+      await buildRoundSummary(owner, { readAt: "2026-12-15T03:40:00Z", activatedAt: "2026-12-15T03:54:00Z" });
+      expect([...(await mergedRows(api)).values()]).toEqual([...merged.values()]);
     });
   }, 240_000);
 

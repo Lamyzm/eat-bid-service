@@ -31,13 +31,18 @@ const ORIGIN = "http://localhost:3000";
 const FIRST_TODAY = 2_019_964;
 const [REUSED_RUNS, FRESH_RUNS] = [20, 8];
 
-/** build 뒤에 쌓인 수집이다. 앞 단계에 더해 간다. 결과는 오늘 개찰 공고이고 나머지는 상태가 그대로인 앞으로 열릴 공고다. */
+/**
+ * build 뒤에 쌓인 수집이다. 앞 단계에 더해 간다. 결과는 오늘 개찰 공고이고 나머지는 상태가 그대로인 앞으로 열릴 공고다.
+ *
+ * 5시간과 하루는 build가 늦거나 실패한 경우다. 발행 수는 시간표대로다 — 결과는 5분마다, 새 공고는 10분마다라 5시간이면 90번, 하루면 새벽 대조를 더해 433번이다.
+ * 공고 수는 많은 쪽으로 잡았다. 개찰은 낮 몇 시간에 몰리므로 5시간에도 하루 최대 결과가 모두 들어올 수 있고, 하루면 열린 공고 전부가 한 번씩 바뀐 것으로 본다.
+ */
 const STEPS = [
   { name: "수집 없음", results: [0, 0], notices: [0, 0], publications: 0 },
   { name: "결과 700건", results: [0, 700], notices: [0, 0], publications: 5 },
-  { name: "하루 최대 결과 4,037건", results: [700, 4_037], notices: [0, 0], publications: 20 },
-  { name: "결과 4,037건과 공고 6,000건", results: [0, 0], notices: [0, 6_000], publications: 20 },
-  { name: "결과 4,037건과 공고 16,000건", results: [0, 0], notices: [6_000, 16_000], publications: 20 },
+  { name: "하루 최대 결과 4,037건", results: [700, 4_037], notices: [0, 0], publications: 55 },
+  { name: "5시간 치(결과 4,037건, 공고 6,000건, 발행 90번)", results: [0, 0], notices: [0, 6_000], publications: 30 },
+  { name: "하루 치(결과 4,037건, 공고 16,000건, 발행 433번)", results: [0, 0], notices: [6_000, 16_000], publications: 343 },
 ] as const;
 
 type Query = Readonly<Record<string, unknown>>;
@@ -128,6 +133,9 @@ async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[n
   const resultUntil = FIRST_TODAY + step.results[1];
   const noticeFrom = 2_024_001 + step.notices[0];
   const noticeUntil = 2_024_001 + step.notices[1];
+  const mode = step.results[1] > 0 ? "poll-results" : "poll-open";
+  // 단계마다 한 시간 안에 고르게 끝난다. 모두 지금(15:00)보다 앞이다.
+  const finishedAt = `timestamptz '2026-12-14 10:00+09' + (${index - 1} * 70 + publication * 60.0 / ${step.publications}) * interval '1 minute'`;
   await owner.unsafe(`
     set session_replication_role = replica;
     create temporary table collected as
@@ -156,14 +164,13 @@ async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[n
       select revision_id, attempt_id, 10, party, party, opened_at, 9000000, 'KRW', 90.0, 90.1, 1326, revision_id
         from collected cross join lateral (select 1000 + (attempt_id * 37 + 1010) % 9000 as party) winner where result;
     insert into ingest.run (run_id, mode, status, build_sha, parser_version, workflow_name, started_at, ended_at, expected_count, captured_count, published_count, excluded_count)
-      select md5('collected-run-${index}-' || publication)::uuid, 'poll-results', 'published', repeat('a', 40), 'eat-v1', 'collected-${index}-' || publication,
-             timestamptz '2026-12-14 10:00+09', timestamptz '2026-12-14 10:00+09' + (${index} * 60 + publication) * interval '1 minute', count(*), count(*), count(*), 0
+      select md5('collected-run-${index}-' || publication)::uuid, '${mode}', 'published', repeat('a', 40), 'eat-v1', 'collected-${index}-' || publication,
+             ${finishedAt} - interval '4 minutes', ${finishedAt}, count(*), count(*), count(*), 0
         from collected group by publication;
     insert into ingest.publication (publication_id, run_id, status, validated_at, activated_at, expected_count, normalized_count, published_count, canonical_fingerprint,
         projector_version, projected_member_count, projection_progressed_at)
-      select md5('collected-publication-${index}-' || publication)::uuid, md5('collected-run-${index}-' || publication)::uuid, 'published', timestamptz '2026-12-14 10:00+09',
-             timestamptz '2026-12-14 10:00+09' + (${index} * 60 + publication) * interval '1 minute', count(*), count(*), count(*), repeat('c', 64), 'projector-1', count(*),
-             timestamptz '2026-12-14 10:00+09' + (${index} * 60 + publication) * interval '1 minute'
+      select md5('collected-publication-${index}-' || publication)::uuid, md5('collected-run-${index}-' || publication)::uuid, 'published', ${finishedAt} - interval '1 minute',
+             ${finishedAt}, count(*), count(*), count(*), repeat('c', 64), 'projector-1', count(*), ${finishedAt}
         from collected group by publication;
     insert into ingest.publication_record (publication_id, normalized_record_id)
       select md5('collected-publication-${index}-' || publication)::uuid, revision_id from collected;
