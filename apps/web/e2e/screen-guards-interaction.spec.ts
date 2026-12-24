@@ -57,39 +57,41 @@ type Interaction = {
   readonly open: (page: Page, attempt: number) => Promise<void>;
 };
 
-/** 홈의 칸은 누르면 판 전체로 커지며 무거운 그림과 표를 새로 그린다. 칸마다 따로 재야 어느 칸이 멈추는지 보인다. */
-const HOME_TILES = [
-  { id: 'clock', title: '다음 개찰까지' },
-  { id: 'results', title: '이번 달 낙찰' },
-  { id: 'missed', title: '놓쳤지만 eatbid면 낙찰' },
-  { id: 'rank', title: '낙찰 1위 업체' },
-  { id: 'national', title: '전국 현황판' }
+/** 펼침판의 칸은 누르면 판 전체로 커지며 무거운 그림과 표를 새로 그린다. 칸마다 따로 재야 어느 칸이 멈추는지 보인다. */
+const BOARDS = [
+  {
+    path: '/home',
+    tiles: [
+      { id: 'clock', title: '다음 개찰까지' },
+      { id: 'results', title: '이번 달 낙찰' },
+      { id: 'missed', title: '놓쳤지만 eatbid면 낙찰' },
+      { id: 'rank', title: '낙찰 1위 업체' },
+      { id: 'national', title: '전국 현황판' }
+    ]
+  },
+  {
+    // 마감 순 목록은 늘 펼쳐져 있는 바탕 칸이라 누를 것이 없다.
+    path: '/work',
+    tiles: [
+      { id: 'due', title: '오늘 마감' },
+      { id: 'area', title: '참가 제한 지역' },
+      { id: 'item', title: '품목' },
+      { id: 'value', title: 'eatbid 추천' }
+    ]
+  }
 ] as const;
 
-const INTERACTIONS: readonly Interaction[] = [
-  ...HOME_TILES.map(({ id, title }) => ({
-    key: `/home|${title} 펼치기`,
-    path: '/home',
+const INTERACTIONS: readonly Interaction[] = BOARDS.flatMap(({ path, tiles }) =>
+  tiles.map(({ id, title }) => ({
+    key: `${path}|${title} 펼치기`,
+    path,
     open: async (page: Page) => {
       const tile = page.locator(`[data-tile="${id}"]`);
-      await tile.getByRole('button', { name: title, exact: true }).click();
+      await tile.locator('[data-slot="tile-toggle"]').click();
       await expect(tile).toHaveAttribute('data-expanded');
     }
-  })),
-  {
-    key: '/work|전체 N곳 열기',
-    path: '/work',
-    open: async (page, attempt) => {
-      const triggers = page.getByRole('button', { name: /^사업장 .+곳 값 전체 보기$/ });
-      await expect(
-        triggers.first(),
-        '넣을 공고에서 `전체 N곳` 단추를 찾지 못했습니다'
-      ).toBeVisible();
-      await triggers.nth(attempt).click();
-      await expect(page.getByRole('dialog', { name: '사업장마다의 값' })).toBeVisible();
-    }
-  }
-];
+  }))
+);
 
 for (const interaction of INTERACTIONS) {
   test(`${interaction.key}: 한 번 누를 때 100ms 넘게 멈추지 않는다`, async ({ page }) => {

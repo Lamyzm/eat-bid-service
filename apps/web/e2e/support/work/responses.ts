@@ -82,6 +82,7 @@ function facetsOf(all: readonly WorkNotice[], query: OpenAuctionSummaryQuery, to
     byArea.filter(({ wire }) =>
       wire.eligibilityAreas?.some(({ codeValueId }) => ids.includes(codeValueId))
     ).length;
+  const areaUnobserved = byArea.filter(({ wire }) => wire.eligibilityAreas === null).length;
   const areas = WORK_SIDOS.flatMap(({ whole, sigungus }) => [
     whole,
     ...sigungus.map(({ area }) => area)
@@ -122,8 +123,13 @@ function facetsOf(all: readonly WorkNotice[], query: OpenAuctionSummaryQuery, to
         return count === undefined ? [] : [{ area, count }];
       })
       .slice(0, 200),
-    eligibilityUnobserved: byArea.filter(({ wire }) => wire.eligibilityAreas === null).length,
-    areaSetCount: query.facetAreas === undefined ? null : withArea(query.facetAreas),
+    eligibilityUnobserved: areaUnobserved,
+    // 서버처럼, 지역 모름을 빼 달라는 말이 없으면 그 공고도 함께 센다.
+    areaSetCount:
+      query.facetAreas === undefined
+        ? null
+        : withArea(query.facetAreas) +
+          (query.eligibilityUnknown === 'exclude' ? 0 : areaUnobserved),
     items: itemCounts(byItem),
     itemUnobserved: byItem.filter(({ items }) => items.length === 0).length
   };

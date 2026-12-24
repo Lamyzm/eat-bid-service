@@ -16,7 +16,12 @@ import {
   readScreenGuardBaseline,
   recordFound
 } from './support/screen-guard-baseline';
-import { MAIN_MENU, forwardApi, waitForScreenSettled } from './support/screen-guard-screens';
+import {
+  MAIN_MENU,
+  forwardApi,
+  openGuardScreen,
+  waitForScreenSettled
+} from './support/screen-guard-screens';
 
 const baseline = readScreenGuardBaseline();
 
@@ -137,8 +142,7 @@ for (const width of WIDTHS) {
   }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/work');
-    await waitForScreenSettled(page);
+    await openGuardScreen(page, '/work');
     const found: string[] = [];
     const messages: string[] = [];
     const sequence = [...MAIN_MENU.slice(1), MAIN_MENU[0]!];

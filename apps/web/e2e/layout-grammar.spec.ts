@@ -50,7 +50,6 @@ const READING = new Set(['/terms']);
 const GAPS_FROM = 1024;
 
 const ROUTES = [
-  '/work',
   '/results',
   '/results/others',
   '/review',

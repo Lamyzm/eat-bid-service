@@ -1,6 +1,6 @@
 {
   "$comment": "화면 결함 막기 e2e(#1166)의 옛 위반. 줄어들기만 한다 — 손으로 늘리지 않는다. 고쳐서 사라지면 그 열쇠를 지운다(시험이 사라진 열쇠를 실패로 알려 준다).",
-  "interaction-long-task": ["/work|전체 N곳 열기"],
+  "interaction-long-task": [],
   "pointer-cursor": [
     "/analysis/national|button \"경기\"",
     "/analysis|button[toggle]",
@@ -16,11 +16,7 @@
     "/results|span[tooltip-trigger]",
     "/review|button \"가나식품\"",
     "/review|button \"접기 평창영월정선축산업협동조합 하나로마트 정\"",
-    "/review|button[role=combobox][combobox-trigger]",
-    "/work|button \"가나식품\"",
-    "/work|button[popover-trigger]",
-    "/work|button[tooltip-trigger]",
-    "/work|span[tooltip-trigger]"
+    "/review|button[role=combobox][combobox-trigger]"
   ],
   "pointer-focus-visible": [],
   "pointer-hover": [
@@ -36,8 +32,7 @@
     "/results|a[main-menu-item]",
     "/results|span[role=radio][radio-group-chip]",
     "/results|span[tooltip-trigger]",
-    "/review|button[role=combobox][combobox-trigger]",
-    "/work|span[tooltip-trigger]"
+    "/review|button[role=combobox][combobox-trigger]"
   ],
   "shift-navigation": ["2560|넣을 공고→결과"],
   "shift-selection": []
