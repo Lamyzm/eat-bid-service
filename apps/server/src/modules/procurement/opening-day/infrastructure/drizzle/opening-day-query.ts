@@ -102,7 +102,10 @@ export function openingDayRoundsQuery(rounds: RoundSummaryRelation, input: Aucti
            roster.award_name
       from day_round
       left join organization_label on organization_label.organization_id = day_round.organization_id
-      left join core.award_decision award on award.auction_revision_id = day_round.auction_revision_id
+      -- 개정본마다 한 줄이라 limit이 답을 바꾸지 않는다. 그냥 join하면 수집한 공고가 쌓인 날 planner가 낙찰 결정 전체를 읽는 merge로 바꾼다.
+      left join lateral (
+        select decision.awarded_roster_ordinal from core.award_decision decision where decision.auction_revision_id = day_round.auction_revision_id limit 1
+      ) award on true
       cross join lateral (
         select count(*)::integer as bidder_count,
                count(*) filter (where bid.effective_amount is null)::integer as unobserved_amount_count,

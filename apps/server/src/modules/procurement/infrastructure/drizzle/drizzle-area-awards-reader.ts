@@ -35,7 +35,7 @@ export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAw
         -- 기간 안의 회차마다 고른 지역이 있는지 한 줄만 찾는다. 그냥 join하거나 exists로 쓰면 planner가 지역 코드의 지난 개정본 전부를 hash로 읽는 길을
         -- 고를 수 있다(#1344에서 전국을 고른 합성 자료로 204만 줄). limit이 있는 lateral은 그렇게 풀리지 않는다.
        cross join lateral (
-         select 1 as found from core.auction_revision_code_value link
+         select link.code_value_id from core.auction_revision_code_value link
           where link.auction_revision_id = summary.auction_revision_id
             and link.role = ${ELIGIBILITY_AREA_ROLE}
             and link.code_value_id = any(${ids(query.areaIds)})
@@ -44,6 +44,8 @@ export function areaAwardRoundsQuery(rounds: RoundSummaryRelation, query: AreaAw
        where summary.quarantine_reason is null
          and summary.opened_at is not null
          and ${windowPredicate(sql`summary.opened_at`, query)}
+         -- 위에서 찾은 코드라 늘 참이다. limit만 있으면 planner가 기간 안의 회차가 모두 남는다고 셈하므로, 이 열의 통계로 고른 지역의 비율을 셈하게 한다.
+         and area_link.code_value_id = any(${ids(query.areaIds)})
          -- 내가 넣은 공고는 뺀다. 장부(내 공고)와 같은 정의다 — 계정 업체의 투찰이 요약 revision 명단에 같은 개찰 시각으로 있으면 넣은
          -- 공고다. 그래서 한 회차는 두 목록 중 정확히 하나에 든다. 개찰 시각 등호가 연도 파티션을 하나로 줄인다 — 회차 id로 찾으면 회차마다
          -- 파티션 열둘을 훑는다(2026-12-14 운영 11월 측정).

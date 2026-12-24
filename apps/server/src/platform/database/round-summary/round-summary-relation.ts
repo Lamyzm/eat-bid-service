@@ -89,6 +89,9 @@ function collectedRoundOf(attempt: SQL, collected: CollectedRounds): SQL {
  * `결과가 처음 보인 시각`은 build에 이미 명단이 있던 회차면 그 값을 잇고, 아니면 명단을 처음 실은 발행이 끝난 시각이다. build 뒤에 처음 수집한 공고도
  * 같다. 다음 build의 빌더도 같은 시각을 적어, build가 바뀌어도 이 시각이 바뀌지 않는다. 예외는 둘이다(ADR 0139 결정 5) — 재처리만 실은 명단은 발행 시각이 없어
  * build 전까지 모름(null)이고, build가 반영 중인 발행을 읽었으면 그 build가 활성이 될 때 몇 분 이른 시각으로 바뀐다.
+ *
+ * 구매기관, 낙찰 결정, 앞 build의 요약은 한 줄뿐인데도 `limit 1`로 찾는다. 그냥 join하면 수집한 공고가 2만 건을 넘을 때 planner가 이 표 전체(운영 200만 줄)를
+ * 읽는 hash나 merge로 바꿔 조회가 몇 초로 뛴다.
  */
 function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
   const comparable = sql`latest.planned_amount > 0 and latest.base_amount > 0
@@ -117,9 +120,22 @@ function collectedRounds(source: RoundSummarySource, keys: SQL): SQL {
          order by ${latestRevisionOrder("revision")}
          limit 1
       ) latest
-      join core.auction_organization purchaser on purchaser.auction_revision_id = latest.auction_revision_id and purchaser.role = 'purchaser'
-      left join core.award_decision award on award.auction_revision_id = latest.auction_revision_id
-      left join mart.org_round_summary prior on prior.build_id = ${source.buildId}::bigint and prior.auction_attempt_id = key.auction_attempt_id
+      cross join lateral (
+        select organization.organization_id from core.auction_organization organization
+         where organization.auction_revision_id = latest.auction_revision_id and organization.role = 'purchaser'
+         order by organization.organization_id
+         limit 1
+      ) purchaser
+      left join lateral (
+        select decision.awarded_rate, decision.supplier_party_id from core.award_decision decision
+         where decision.auction_revision_id = latest.auction_revision_id
+         limit 1
+      ) award on true
+      left join lateral (
+        select stored.list_count, stored.result_visible_at from mart.org_round_summary stored
+         where stored.build_id = ${source.buildId}::bigint and stored.auction_attempt_id = key.auction_attempt_id
+         limit 1
+      ) prior on true
      where latest.announced_at is not null and latest.base_amount is not null`;
 }
 
