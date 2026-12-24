@@ -39,7 +39,10 @@ test.describe('머리 찾기 업체 묶음', () => {
     const panel = page.getByRole('dialog', { name: '찾기' });
     const box = panel.getByRole('combobox', { name: '학교·업체·지역·공고번호 찾기' });
     await box.fill('가');
-    await expect(panel.getByText('학교·업체·지역은 두 글자부터 찾아요.')).toBeVisible();
+    const tip = '학교·업체·지역은 두 글자부터 찾아요.';
+    await expect(panel.getByRole('tabpanel').getByText(tip)).toBeVisible();
+    // 눈에 보이는 안내를 화면 낭독기에도 읽어 준다(#1326).
+    await expect(panel.getByRole('status')).toContainText(tip);
     await expect(panel.getByRole('option', { name: /모두 보기/ })).toHaveCount(0);
     await box.fill('가람');
     const all = panel.getByRole('option', { name: '업체 12곳 모두 보기' });
