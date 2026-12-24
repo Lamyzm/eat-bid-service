@@ -165,8 +165,8 @@ test.describe('새 결과', () => {
     await openHome(page, { account: freshAccount('1-away-stalled') });
     const results = frame(page, 'results');
     await expect(results.locator('[data-slot="tile-number"]')).toHaveText('–건수 모름');
-    await expect(results).toContainText('들어온 결과가 아직 없어요');
-    await expect(results).not.toContainText('개찰된 공고가 없어요');
+    // 지난달의 새 결과가 함께 서므로 어느 달의 결과가 없는지 밝힌다.
+    await expect(results).toContainText(/이번 달 결과는 아직 안 들어왔어요새 결과 \d+건/);
     await toggle(page, 'results').click();
     await homeReady(page);
     // 새 결과가 있는 지난달이 먼저 열린다. 지난달은 다 읽은 달이라 합계를 그대로 쓴다.
