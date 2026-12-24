@@ -119,7 +119,7 @@ export function filterChips(summary: NoticeSummary): readonly FilterChip[] {
 export const widenedForNoRecord = ({ areas, basis }: NoticeSummary): boolean =>
   areas.kind === 'nationwide' && basis.recent.length === 0;
 
-/** 지역이나 품목으로 거르면 그 칸이 적히지 않은 공고가 빠진다. 몇 건이 빠졌는지 보이고 눌러 함께 본다. */
+/** 지역이나 품목으로 거르면 그 칸이 적히지 않은 공고가 빠진다. 몇 건이 빠졌는지 보이고 눌러 함께 본다. `최근 넣은 지역`을 켜고 끌 때마다 생기고 없어지는 지역 칩을 뒤에 두어 앞의 칩이 움직이지 않게 한다. */
 export function includeChips({
   filter: { search, items },
   areas,
@@ -128,18 +128,6 @@ export function includeChips({
 }: NoticeSummary): readonly FilterChip[] {
   const { areaUnknown } = search;
   return [
-    ...(areas.ids.length === 0
-      ? []
-      : [
-          {
-            key: 'area-unknown',
-            label: '참가제한지역 모름',
-            count: facets.eligibilityUnobserved,
-            most: open.facets.eligibilityUnobserved,
-            on: areaUnknown,
-            patch: { areaUnknown: !areaUnknown }
-          }
-        ]),
     ...(items.picked.length === 0
       ? []
       : [
@@ -150,6 +138,18 @@ export function includeChips({
             most: open.facets.itemUnobserved,
             on: items.unknown,
             patch: toggleItemUnknown(items, search)
+          }
+        ]),
+    ...(areas.ids.length === 0
+      ? []
+      : [
+          {
+            key: 'area-unknown',
+            label: '참가제한지역 모름',
+            count: facets.eligibilityUnobserved,
+            most: open.facets.eligibilityUnobserved,
+            on: areaUnknown,
+            patch: { areaUnknown: !areaUnknown }
           }
         ])
   ];

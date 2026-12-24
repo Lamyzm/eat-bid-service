@@ -74,7 +74,7 @@ test('주소의 칸 이름이 없는 이름이면 목록이 펼쳐진다', async
 test('거름을 바꾸고 새 자료가 들어와도 다른 칸이 밀리지 않는다', async ({ page }) => {
   await openWork(page);
   const before = await tileBoxes(page);
-  // 답이 늦게 와서 건수의 자릿수와 막대가 바뀌어도 칩, 단추, 날짜는 제자리에 있다.
+  // 지역 거름을 끄면 `참가제한지역 모름` 칩만 없어진다. 답이 늦게 와서 건수의 자릿수와 막대가 바뀌어도 칩, 단추, 날짜는 제자리에 있다.
   const places = () =>
     page
       .locator('#main-content')
@@ -95,7 +95,10 @@ test('거름을 바꾸고 새 자료가 들어와도 다른 칸이 밀리지 않
     await chip(page, key).click();
     await workReady(page);
     expect(await tileBoxes(page), key).toEqual(before);
-    expect(await places(), key).toEqual(stood);
+    const now = await places();
+    expect(now, key).toEqual(
+      stood.filter(([name]) => name !== 'area-unknown' || now.some(([other]) => other === name))
+    );
   }
 });
 

@@ -54,8 +54,8 @@ describe('거름 칩(present-chips)', () => {
     expect(
       includeChips(summaryOf({ item: ['육류'] })).map(({ label, count }) => [label, count])
     ).toEqual([
-      ['참가제한지역 모름', 5],
-      ['품목 미표시', 3]
+      ['품목 미표시', 3],
+      ['참가제한지역 모름', 5]
     ]);
     expect(includeChips(summaryOf({ area: [] }))).toEqual([]);
   });
@@ -87,7 +87,7 @@ describe('거름 칩(present-chips)', () => {
       label: '육류 외\u00a01개',
       patch: { item: [], itemUnknown: null }
     });
-    expect(includeChips(first).at(-1)).toMatchObject({
+    expect(includeChips(first)[0]).toMatchObject({
       key: 'item-unknown',
       on: true,
       patch: { itemUnknown: false }
