@@ -1,4 +1,4 @@
-/** @module 책임: 공고의 온 이름, 공고번호, 금액, 하한, 학교 위치를 여는 펼침을 그린다. 모르는 항목은 줄을 두지 않는다. */
+/** @module 책임: 공고의 온 이름, 공고번호, 금액, 하한, 학교 위치, 보고서 단추를 여는 펼침을 그린다. 모르는 항목은 줄을 두지 않는다. */
 'use client';
 
 import type { ReactNode } from 'react';
@@ -8,6 +8,7 @@ import { formatValuePercent } from '@/shared/lib/number-format';
 import { CopyValue } from '@/shared/ui/copy-value';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
+import { ReportButton } from '@/app/(workspace)/auctions/[auctionId]/_report/components/report-button';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
 import { dayClockText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
@@ -59,6 +60,7 @@ export function NoticeInfo() {
             </Fact>
           )}
         </dl>
+        <ReportButton />
       </PopoverContent>
     </Popover>
   );
