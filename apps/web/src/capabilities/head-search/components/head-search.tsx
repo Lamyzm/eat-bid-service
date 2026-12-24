@@ -67,7 +67,7 @@ export function HeadSearch({
         aria-expanded={open}
         aria-keyshortcuts='Control+K Meta+K'
         onClick={openHere}
-        className='hidden h-8 w-50 cursor-text justify-start gap-2 rounded-cta border-0 px-3 text-label font-normal text-ink-2 hover:text-ink-1 lg:flex'
+        className='hidden h-8 w-50 justify-start gap-2 rounded-cta border-0 px-3 text-label font-normal text-ink-2 hover:text-ink-1 lg:flex'
       >
         <Icons.search aria-hidden className='size-4 shrink-0 text-ink-1' />
         {closedFieldText(firms)}
