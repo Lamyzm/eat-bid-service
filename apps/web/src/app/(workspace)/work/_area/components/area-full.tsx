@@ -117,7 +117,7 @@ function AreaButtons({
           aria-label={`${name} ${formatCount(count)}`}
           pressed={on}
           onPressedChange={() => onToggle(area)}
-          className='h-11.5 justify-between gap-2 rounded-control bg-press px-3.5 text-control font-bold text-ink-1 tabular-nums hover:bg-line hover:text-ink-1 aria-pressed:bg-primary aria-pressed:text-primary-foreground'
+          className='h-11.5 cursor-pointer justify-between gap-2 rounded-control bg-press px-3.5 text-control font-bold text-ink-1 tabular-nums hover:bg-line hover:text-ink-1 aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90'
         >
           <span>{name}</span>
           <b>{groupDigits(count)}</b>

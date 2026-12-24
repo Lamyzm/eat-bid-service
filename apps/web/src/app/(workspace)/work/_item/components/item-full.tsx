@@ -103,7 +103,7 @@ function ItemButton({
       disabled={disabled}
       onPressedChange={onPress}
       style={{ '--ratio': ratio } as CSSProperties}
-      className='relative isolate h-auto min-h-9 w-full max-lg:min-h-11 min-w-0 flex-1 justify-between overflow-hidden rounded-control bg-tile-line px-4 text-control font-bold text-tile-ink tabular-nums hover:bg-tile-track hover:text-tile-ink disabled:opacity-100 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong'
+      className='relative isolate cursor-pointer h-auto min-h-9 w-full max-lg:min-h-11 min-w-0 flex-1 justify-between overflow-hidden rounded-control bg-tile-line px-4 text-control font-bold text-tile-ink tabular-nums hover:bg-tile-track hover:text-tile-ink disabled:opacity-100 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong aria-pressed:hover:bg-brand-weak-2'
     >
       <span>{name}</span>
       <b>{groupDigits(count)}</b>

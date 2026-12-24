@@ -121,7 +121,7 @@ function DueBar({
       pressed={picked}
       disabled={count === 0 && !picked}
       onPressedChange={onPick}
-      className='grid h-full min-w-0 justify-stretch gap-0 rounded-control p-0 text-ink-1 hover:bg-press hover:text-ink-1 disabled:opacity-100 aria-pressed:bg-brand-weak'
+      className='grid h-full cursor-pointer min-w-0 justify-stretch gap-0 rounded-control p-0 text-ink-1 hover:bg-press hover:text-ink-1 disabled:opacity-100 aria-pressed:bg-brand-weak aria-pressed:hover:bg-brand-weak-2'
     >
       <b>{count === 0 ? '' : groupDigits(count)}</b>
       <i aria-hidden style={{ '--ratio': ratio } as CSSProperties} />
