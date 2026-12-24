@@ -1,0 +1,70 @@
+/**
+ * @module 책임: 한 계정의 등록 사업장끼리 공고마다 나눠 배정한 추천 값(ADR 0140)을 추가 전용 기록으로 소유한다.
+ *
+ * 화면 장부(`bid_display_record`)와 나눈 이유는 묻는 것이 달라서다. 장부는 "무엇을 보였는가"를 응답 뒤에 남기고 실패해도 응답이 나간다. 배정은 값을
+ * 보이기 전에 남겨야 다음 요청이 같은 값을 다른 사업장에 주지 않는다. 줄은 고치거나 지우지 않는다 — 값을 다시 계산하거나 사업장을 더하거나 빼도
+ * 이미 보인 값이 그대로여야 한다.
+ */
+import { sql } from "drizzle-orm";
+import { bigint, check, foreignKey, index, integer, numeric, timestamp, unique, varchar } from "drizzle-orm/pg-core";
+import { appSchema } from "../namespaces.js";
+import { registeredBusiness } from "./registered-businesses.js";
+import { workspace } from "./workspaces.js";
+
+export const valueSplitAssignment = appSchema.table(
+  "value_split_assignment",
+  {
+    // 번호가 작을수록 먼저 배정했다. 다른 계정에서 먼저 받은 배수를 이어받을 때 이 순서로 고른다.
+    valueSplitAssignmentId: bigint("value_split_assignment_id", { mode: "bigint" })
+      .generatedAlwaysAsIdentity()
+      .primaryKey(),
+    // 금액이 겹치지 않아야 하는 범위다. 등록 줄의 계정과 같고, 아래 unique를 걸려고 함께 둔다.
+    workspaceId: bigint("workspace_id", { mode: "bigint" }).notNull(),
+    registeredBusinessId: bigint("registered_business_id", { mode: "bigint" }).notNull(),
+    // `core.auction_attempt`의 번호다. FK를 걸지 않는 이유는 화면 장부와 같다(백필 투영과의 잠금 충돌).
+    auctionAttemptId: bigint("auction_attempt_id", { mode: "bigint" }).notNull(),
+    // 기초금액이 정정되면 같은 배수로 금액을 다시 만들어 새 줄을 남긴다.
+    baseAmount: numeric("base_amount", { precision: 18, scale: 2 }).notNull(),
+    floorRate: numeric("floor_rate", { precision: 6, scale: 3 }).notNull(),
+    // 하한 기준액에 곱한 배수의 0.0001 단위 정수다(10000 = 1배). 화면의 %와 금액은 이 값에서 같은 식으로 다시 만든다.
+    multipleTenThousandths: integer("multiple_ten_thousandths").notNull(),
+    amount: numeric("amount", { precision: 18, scale: 2 }).notNull(),
+    // `own` 원래 받을 값 그대로, `next` 이미 배정한 값 위에서 고른 다음 값, `carried` 이 공고에서 전에 받은 배수를 이어받음.
+    reason: varchar("reason", { length: 16 }).notNull(),
+    method: varchar("method", { length: 32 }).notNull(),
+    methodVersion: varchar("method_version", { length: 32 }).notNull(),
+    basisPeriod: varchar("basis_period", { length: 32 }),
+    basisObservedThrough: timestamp("basis_observed_through", { withTimezone: true }),
+    basisCount: integer("basis_count"),
+    // 다음 값을 고를 때 지난 회차를 쓴 업체(`core.supplier_party`)다. 회차 없이 정했으면 비어 있다.
+    basisSupplierPartyId: bigint("basis_supplier_party_id", { mode: "bigint" }),
+    // 배정 규칙의 판이다.
+    ruleVersion: varchar("rule_version", { length: 32 }).notNull(),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "value_split_assignment_workspace_fkey",
+      columns: [table.workspaceId],
+      foreignColumns: [workspace.workspaceId],
+    }),
+    foreignKey({
+      name: "value_split_assignment_business_fkey",
+      columns: [table.registeredBusinessId],
+      foreignColumns: [registeredBusiness.registeredBusinessId],
+    }),
+    unique("value_split_assignment_business_key")
+      .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.registeredBusinessId),
+    // 한 계정의 사업장 둘이 같은 공고에서 같은 금액을 받지 못한다. 배정 계산이 지키는 규칙을 DB가 한 번 더 막는다.
+    unique("value_split_assignment_amount_key")
+      .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.amount),
+    // 다른 계정이 같은 사업장에 먼저 준 배수를 공고로 찾는다.
+    index("value_split_assignment_auction_idx").on(table.auctionAttemptId),
+    check("value_split_assignment_reason_known", sql`${table.reason} in ('own', 'next', 'carried')`),
+    check(
+      "value_split_assignment_method_known",
+      sql`${table.method} in ('learned', 'segment-pick', 'market-pick', 'national-rule')`,
+    ),
+    check("value_split_assignment_multiple_positive", sql`${table.multipleTenThousandths} > 0`),
+  ],
+);

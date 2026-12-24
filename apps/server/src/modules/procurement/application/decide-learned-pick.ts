@@ -2,9 +2,8 @@
  * @module 책임: 오늘 투찰 한 번에서 업체마다(계정에 등록된 업체 전부, 또는 운영자가 둘러보는 업체 하나) 학습 값과 물러설 그 업체 혼자의
  * 이번 달 맞춤을 한 번 모은 뒤, 그것을 공고 한 줄의 학습 맞춤 칸으로 바꾸는 일을 소유한다(ADR 0076 결정 6·7, #827).
  *
- * 값 자체는 dataplane이 계산해 mart에 두었다. 이 모듈은 고르지 않고, 그 값을 낼지 물러설지만 정한다. 결정은 업체 하나의 것이고 계정을
- * 보지 않는다 — 같은 업체가 여러 계정에 등록돼도 어느 계정에서 보든 같은 공고에 같은 값이 나가야 해서다(사장님 결정 2026-12-11).
- * 그래서 계정 안 사업장끼리 값을 맞춰 바꾸는 조율도 두지 않는다. 조율하면 같은 업체의 값이 계정의 다른 사업장 구성에 따라 갈린다.
+ * 값 자체는 dataplane이 계산해 mart에 두었다. 이 모듈은 고르지 않고, 그 값을 낼지 물러설지만 정한다. 결정은 업체 하나의 것이고 계정의 다른
+ * 사업장을 보지 않는다. 한 계정의 사업장끼리 값을 나누는 일은 이 결정 위에서 `shared/value-split`이 한다(ADR 0140).
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
@@ -21,6 +20,7 @@ import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import type { DecideFirmValueModels, FirmValueModels } from "./decide-firm-value-models";
 import { marketPickFor, type DecideMarketPick, type MarketPickDecision } from "./decide-market-pick";
 import type { LearnedPickModelRecord, LearnedPickFirmsReader, LearnedPickValues } from "./learned-pick-reader";
+import type { FirmMarketRound } from "./market-round-reader";
 import type { ValueReads } from "../shared/value-reads/application/value-reads";
 
 /** 학습 맞춤 업체가 지금 계산식으로 물러선 까닭이다. 공개 계약의 enum과 같은 값이다. */
@@ -97,12 +97,16 @@ export interface WorkspaceBusinessRecord {
   readonly registeredBusinessId: bigint;
   readonly supplierPartyId: bigint | null;
   readonly order: number;
+  /** 사업자등록번호다. 다시 등록한 사업장과 다른 계정의 같은 사업장을 찾는 대조 키로만 쓰고 응답·로그에 싣지 않는다. */
+  readonly businessNumber: string;
 }
 
 /** 계정 하나의 사업장 값 결정이다. 업체로 이어진 사업장마다 그 업체의 결정이 있고, 이어지지 않은 사업장은 map에 없다(규칙으로 간다). */
 export interface WorkspaceLearnedPick {
   readonly businesses: readonly WorkspaceBusinessRecord[];
   readonly firms: ReadonlyMap<bigint, LearnedPickDecision>;
+  /** 업체마다 읽은 이번 달 맞춤 창의 시장 회차다. 값을 나눌 때 다시 읽지 않고 쓴다(ADR 0140). 시장을 읽지 못했으면 null이다. */
+  readonly rounds: ReadonlyMap<bigint, readonly FirmMarketRound[]> | null;
 }
 
 /** 사업장 하나가 볼 결정이다. 업체로 이어지지 않았으면 학습 값이 없어 `off`다. */
@@ -149,13 +153,14 @@ export class DecideLearnedPick {
    */
   async decideForWorkspace(input: Omit<LearnedPickInput, "scope"> & { readonly workspaceId: bigint }): Promise<WorkspaceLearnedPick> {
     const account = await this.snapshot.run((snapshot) => this.accounts.readForValues(snapshot, input.workspaceId));
-    const firms = await this.decideForFirms(input, firmsOf(account.businesses));
+    const { firms, rounds } = await this.decideForFirms(input, firmsOf(account.businesses));
     const businesses = account.businesses.map((business, index) => ({
       registeredBusinessId: business.registeredBusinessId,
       supplierPartyId: business.supplierPartyId,
       order: index + 1,
+      businessNumber: business.businessNumber,
     }));
-    return { businesses, firms };
+    return { businesses, firms, rounds };
   }
 
   /**
@@ -165,8 +170,8 @@ export class DecideLearnedPick {
   private async decideForFirms(
     input: Omit<LearnedPickInput, "scope">,
     supplierPartyIds: readonly bigint[],
-  ): Promise<ReadonlyMap<bigint, LearnedPickDecision>> {
-    if (supplierPartyIds.length === 0) return new Map();
+  ): Promise<Pick<WorkspaceLearnedPick, "firms" | "rounds">> {
+    if (supplierPartyIds.length === 0) return { firms: new Map(), rounds: new Map() };
     const [read, market] = await Promise.all([
       this.reads.read("learned", () => this.reader.readFirms({ supplierPartyIds, auctionAttemptIds: input.auctionAttemptIds })),
       this.decideMarketPick.decideFirmsWithRounds({ supplierPartyIds, month: input.month }),
@@ -183,13 +188,14 @@ export class DecideLearnedPick {
         allModels: input.withModels === true,
         roundsByFirm: market.rounds,
       });
-    return new Map(supplierPartyIds.map((supplierPartyId): [bigint, LearnedPickDecision] => {
+    const firms = new Map(supplierPartyIds.map((supplierPartyId): [bigint, LearnedPickDecision] => {
       const fallback = fallbacks.get(supplierPartyId);
       // decideFirms는 물은 업체마다 답한다. 빠졌다면 계약이 깨진 것이라 숨기지 않고 던진다.
       if (fallback === undefined) throw new Error(`업체 ${supplierPartyId}의 맞춤 결정이 없다`);
       const decision = { kind: "on", supplierPartyId, linked: true, values: values.get(supplierPartyId) ?? null, fallback } as const;
       return [supplierPartyId, models === null ? decision : { ...decision, models: models.get(supplierPartyId) ?? null }];
     }));
+    return { firms, rounds: market.rounds };
   }
 
   private async decideFor(input: Omit<LearnedPickInput, "scope">, supplierPartyId: bigint): Promise<LearnedPickDecision> {

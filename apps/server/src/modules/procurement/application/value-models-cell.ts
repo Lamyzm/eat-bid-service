@@ -13,6 +13,7 @@ import { SELECTABLE_VALUE_MODELS, type SelectableValueModel, type ValueModelSele
 import type { AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import { decisionForBusiness, learnedPickFor, type LearnedPickDecision, type WorkspaceLearnedPick } from "./decide-learned-pick";
 import { marketPickFor } from "./decide-market-pick";
+import type { AccountValues, ModelPositions } from "../shared/value-split/application/account-values";
 
 type Position = Omit<MarketPickPosition, "order">;
 
@@ -77,16 +78,30 @@ export interface BusinessValueModelsRecord {
 
 /**
  * 계정의 사업장마다 이 공고의 값 모델 목록 칸이다(넣을 공고·공고 상세·확장이 같이 쓴다). 모델 값도 금액이라 배정이 막힌 공고(`access`가
- * `granted`가 아님)에는 값을 싣지 않고 선정·성적만 둔다. 업체로 이어지지 않았거나 재료를 못 읽은 사업장은 빠진다.
+ * `granted`가 아님)에는 값을 싣지 않고 선정·성적만 둔다. 사업장끼리 값을 나눈 공고는 모델 값도 형제 사업장과 겹치지 않게 맞춘다(ADR 0140). 업체로 이어지지 않았거나 재료를 못 읽은 사업장은 빠진다.
  */
 export function businessValueModelsFor(
   valued: WorkspaceLearnedPick,
   auction: { readonly auctionAttemptId: bigint; readonly baseAmount: Money | null; readonly floorRate: BidRate | null },
   access: AuctionAmountAccess | null,
+  values: AccountValues,
 ): readonly BusinessValueModelsRecord[] {
   const target = { ...auction, baseAmount: access?.kind === "granted" ? auction.baseAmount : null };
-  return valued.businesses.flatMap((business) => {
+  const cells = valued.businesses.flatMap((business) => {
     const cell = valueModelsCellFor(decisionForBusiness(valued, business), target);
     return cell === null ? [] : [{ registeredBusinessId: business.registeredBusinessId, cell }];
   });
+  const positions = values.modelsOf(auction.auctionAttemptId, new Map(cells.map((entry) => [entry.registeredBusinessId, positionsOf(entry.cell)])));
+  return cells.map((entry) => ({
+    ...entry,
+    cell: {
+      ...entry.cell,
+      models: entry.cell.models.map((line) => ({ ...line, value: positions.get(entry.registeredBusinessId)?.[line.modelId] ?? null })),
+    },
+  }));
+}
+
+function positionsOf(cell: ValueModelsCellRecord): ModelPositions {
+  const valueOf = (modelId: SelectableValueModel) => cell.models.find((line) => line.modelId === modelId)?.value ?? null;
+  return { k2: valueOf("k2"), v6: valueOf("v6"), b0: valueOf("b0") };
 }

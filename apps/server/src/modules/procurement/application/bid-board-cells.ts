@@ -1,15 +1,13 @@
 /**
  * @module 책임: 넣을 공고 한 줄에서 사업장마다 그리는 값 칸(`include=business-cells`)의 갈래 — 값을 받지 않는 사업장, 참가제한지역 밖, 그 밖은
- * `businessValueFor`의 값 칸과 전국 값으로 물러선 까닭(넣은 기록 N건·이 품목 첫 공고) — 을 정하는 순서를 소유한다(#502·#505, 07 §7.4 (a)·(e)).
+ * 부르는 쪽이 정한 값 칸과 전국 값으로 물러선 까닭(넣은 기록 N건·이 품목 첫 공고) — 을 정하는 순서를 소유한다(#502·#505, 07 §7.4 (a)·(e)).
  *
- * 값 자체는 고르지 않는다. 값 고르는 순서는 확장과 같아야 해서 `decide-business-value.ts` 한 곳이 소유하고, 여기서는 그 앞의 거름(받지 않음·지역
+ * 값 자체는 고르지 않는다. 사업장마다의 값은 확장과 같은 `AccountValues`에서 받고, 여기서는 그 앞의 거름(받지 않음·지역
  * 밖)과 뒤의 까닭만 붙인다. 화면은 이 칸을 그대로 그리고 판정을 다시 하지 않는다.
  */
-import type { AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
-import type { BidPositionResult } from "../domain/bid-position-rule";
 import { isFirstItem, type BidBoardItemHistory } from "./bid-board-item-history-reader";
 import type { BusinessAreaRecord } from "./business-area-reader";
-import { businessValueFor, type BusinessValueRecord } from "./decide-business-value";
+import type { BusinessValueRecord } from "./decide-business-value";
 import type { LearnedPickDecision, WorkspaceBusinessRecord } from "./decide-learned-pick";
 import type { OpenAuctionRecord } from "./open-auction-reader";
 
@@ -46,9 +44,9 @@ export interface BidBoardCellInput {
   readonly business: Pick<WorkspaceBusinessRecord, "supplierPartyId">;
   /** 그 사업장의 넣을 지역이다. 등록과 지역 읽기 사이에 빠진 사업장이면 undefined이고 지역 모름과 같다. */
   readonly area: Pick<BusinessAreaRecord, "areas"> | undefined;
-  readonly access: AuctionAmountAccess | null;
   readonly learned: LearnedPickDecision;
-  readonly rule: BidPositionResult | null;
+  /** 이 사업장이 이 공고에서 받을 값이다. 고객 화면은 `AccountValues`에서, 운영자 둘러보기는 `businessValueFor`에서 온다. */
+  readonly value: BusinessValueRecord;
 }
 
 /**
@@ -64,7 +62,7 @@ export function bidBoardCellFor(input: BidBoardCellInput): BidBoardCellRecord {
   const { auction, business, area } = input;
   if (area === undefined || area.areas.length === 0) return { kind: "not-receiving", reason: "area-unset" };
   if (outOfArea(auction, area)) return { kind: "out-of-area" };
-  const value = businessValueFor({ auction, business, access: input.access, learned: input.learned, rule: input.rule });
+  const { value } = input;
   if (value.kind !== "value") return value;
   return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(business, input.learned) : null };
 }

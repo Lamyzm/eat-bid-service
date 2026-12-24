@@ -24,6 +24,7 @@ import type { DecideLearnedPick, WorkspaceLearnedPick } from "./decide-learned-p
 import { ProcurementDependencyUnavailable } from "./failures";
 import { businessAreaWindowOf } from "./get-my-bid-board";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
+import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
 
 export type MyAuctionBidValuesRecord =
   | { readonly state: "not-open" }
@@ -82,6 +83,7 @@ export class GetMyAuctionBidValues {
     private readonly itemHistory: BidBoardItemHistoryReader,
     private readonly ledger: BidDisplayLedger,
     private readonly clock: Clock,
+    private readonly accountValues: DecideAccountValues,
   ) {}
 
   execute(input: { readonly principal: ResolvedPrincipal; readonly auctionAttemptId: bigint; readonly includeValueModels?: boolean }): Effect.Effect<
@@ -121,9 +123,11 @@ export class GetMyAuctionBidValues {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
+    const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], mode: "assign" });
     const rows = await businessCellRows({
-      rows: [{ auction, access, rule }],
+      rows: [{ auction, rule }],
       valued,
+      values,
       businesses,
       selectedBusinessIds: null,
       itemHistory: this.itemHistory,
@@ -133,6 +137,6 @@ export class GetMyAuctionBidValues {
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068). 이 칸이 보인 값만 남긴다.
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: rows.ledgerEntries });
     const record = { state: "open" as const, cells, computedAt: computedAtOf(valued, cells), asOf };
-    return input.includeValueModels === true ? { ...record, valueModels: businessValueModelsFor(valued, auction, access) } : record;
+    return input.includeValueModels === true ? { ...record, valueModels: businessValueModelsFor(valued, auction, access, values) } : record;
   }
 }

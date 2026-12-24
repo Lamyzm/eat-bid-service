@@ -19,6 +19,8 @@ import { GetBusinessBidValue } from "../../application/get-business-bid-value";
 import type { OpenAuctionReader, OpenAuctionRecord } from "../../application/open-auction-reader";
 import { toMyNoticeValuesResponse } from "../presentation/http/notice-values.presenter";
 import { GetMyNoticeValues, type MyNoticeValuesRecord } from "./get-my-notice-values";
+import { unsplitAccountValues } from "../../../../../fixtures/account-values.fixture";
+import type { DecideAccountValues } from "../../shared/value-split/application/decide-account-values";
 
 const YANGSAN = area(15660n, "경남/양산시");
 const EIGHTY_EIGHT = bidRate(canonicalDecimal("88.000", 3));
@@ -74,6 +76,7 @@ function subject(options: {
   readonly businesses: readonly RegisteredBusinessRecord[];
   readonly access?: AmountAccessGate;
   readonly ledger?: BidDisplayLedger;
+  readonly accountValues?: DecideAccountValues;
 }) {
   const { clock, learned } = parts(options);
   return new GetMyNoticeValues(
@@ -83,6 +86,7 @@ function subject(options: {
     { read: async () => EMPTY_ITEM_HISTORY },
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
     clock,
+    options.accountValues ?? unsplitAccountValues(),
   );
 }
 
@@ -266,7 +270,8 @@ describe("확장과 같은 값(E4, #530)", () => {
     const businesses = [linked(101n), unobserved(105n)];
     const notice = await run(subject({ auctions: [outside], businesses }), [1n]);
     const { clock, snapshot, businesses: reader, learned } = parts({ businesses });
-    const extension = new GetBusinessBidValue(snapshot, reader, readerOf([outside]), learned, clock, NO_BID_DISPLAY_LEDGER, amountAccessGate());
+    const extension = new GetBusinessBidValue(snapshot, reader, readerOf([outside]), learned, clock, NO_BID_DISPLAY_LEDGER, amountAccessGate(),
+      unsplitAccountValues());
     for (const business of businesses) {
       const shown = await new EffectRunner().run(extension.execute({
         principal,

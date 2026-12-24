@@ -19,6 +19,8 @@ import { DecideMarketPick } from "./decide-market-pick";
 import type { OpenAuctionRecord } from "./open-auction-reader";
 import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
 import { valueReads } from "../../../../fixtures/value-reads.fixture";
+import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
+import { unsplitAccountValues } from "../../../../fixtures/account-values.fixture";
 
 const GIMHAE = area(15653n, "경남/김해시");
 const YANGSAN = area(15660n, "경남/양산시");
@@ -34,6 +36,7 @@ function subject(options: {
   readonly areas: readonly BusinessAreaRecord[];
   readonly access?: AmountAccessGate;
   readonly ledger?: BidDisplayLedger;
+  readonly accountValues?: DecideAccountValues;
 }) {
   const clock = fixedClock(Temporal.Instant.from("2026-10-12T14:50:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
@@ -70,6 +73,7 @@ function subject(options: {
     { read: async () => EMPTY_ITEM_HISTORY },
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
     clock,
+    options.accountValues ?? unsplitAccountValues(),
   );
 }
 

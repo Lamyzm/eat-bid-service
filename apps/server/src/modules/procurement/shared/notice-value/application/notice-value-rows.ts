@@ -19,6 +19,7 @@ import { businessValueModelsFor, type BusinessValueModelsRecord } from "../../..
 import { positionBids, type BidPositionResult } from "../../../domain/bid-position-rule";
 import type { KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
+import type { DecideAccountValues, DecideAccountValuesInput } from "../../value-split/application/decide-account-values";
 import {
   floorRateExcluded,
   nationalValueFor,
@@ -76,6 +77,8 @@ export interface NoticeValueRowsInput {
    * 기록이라 보이지 않은 값을 남기면 복기가 보이지 않은 값을 대조한다(ADR 0068). 사업장 칸이 전국 규칙으로 물러선 값은 그 칸이 보이므로 남는다.
    */
   readonly shownNational: boolean;
+  /** 지금 보이는 값이면 `assign`(배정을 기록), 마감 뒤에 마감 시각 기준으로 다시 고르면 `preview`(기록하지 않음)다. */
+  readonly valueMode: DecideAccountValuesInput["mode"];
 }
 
 export interface NoticeValueRows {
@@ -91,6 +94,7 @@ export class ComputeNoticeValueRows {
     private readonly decideLearnedPick: DecideLearnedPick,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
     private readonly itemHistory: BidBoardItemHistoryReader,
+    private readonly accountValues: DecideAccountValues,
   ) {}
 
   /**
@@ -114,8 +118,18 @@ export class ComputeNoticeValueRows {
     ]);
     const targets = pickMyLedgerBusinesses(valued.businesses, input.businessIds);
     const accessOf = (auction: NoticeValueAuction) => access.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const };
+    const rules = new Map(auctions.map((auction) => [auction.auctionAttemptId, ruleOf(auction)]));
+    const ruleFor = (auction: NoticeValueAuction) => rules.get(auction.auctionAttemptId) ?? null;
+    // 고른 사업장이 아니라 계정의 사업장 전부로 정한다. 고른 사업장만으로 정하면 고를 때마다 배정이 달라진다(ADR 0140).
+    const values = await this.accountValues.decide({
+      workspaceId,
+      asOf: input.asOf,
+      valued,
+      rows: auctions.map((auction) => ({ auction, access: accessOf(auction), rule: ruleFor(auction) })),
+      mode: input.valueMode,
+    });
     const base = auctions.map((auction) => {
-      const rule = ruleOf(auction);
+      const rule = ruleFor(auction);
       const excluded = floorRateExcluded(auction);
       return {
         auction,
@@ -127,7 +141,12 @@ export class ComputeNoticeValueRows {
         cells: excluded ? [] : targets.map((business) => ({
           registeredBusinessId: business.registeredBusinessId,
           supplierPartyId: business.supplierPartyId,
-          cell: noticeCellFor({ auction, business, access: accessOf(auction), learned: decisionForBusiness(valued, business), rule }),
+          cell: noticeCellFor({
+            business,
+            access: accessOf(auction),
+            learned: decisionForBusiness(valued, business),
+            value: values.of(auction.auctionAttemptId, business.registeredBusinessId),
+          }),
         })),
       };
     });
@@ -145,7 +164,7 @@ export class ComputeNoticeValueRows {
       };
       if (!input.includeValueModels) return record;
       if (row.excluded) return { ...record, valueModels: [] };
-      const models = businessValueModelsFor(valued, row.auction, accessOf(row.auction))
+      const models = businessValueModelsFor(valued, row.auction, accessOf(row.auction), values)
         .filter((entry) => targets.some((business) => business.registeredBusinessId === entry.registeredBusinessId));
       return { ...record, valueModels: models };
     });

@@ -1,0 +1,271 @@
+import { describe, expect, test } from "bun:test";
+import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
+
+import { MemoryValueSplitStore, splitAccountValues, unsplitAccountValues } from "../../../../../../fixtures/account-values.fixture";
+import { learnedModel } from "../../../../../../fixtures/get-my-bid-board.fixture";
+import { firmRoundOf } from "../../../../../../fixtures/per-firm-readers";
+import { valueReads } from "../../../../../../fixtures/value-reads.fixture";
+import { businessValueFor, businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
+import { decisionForBusiness, type LearnedPickDecision, type WorkspaceLearnedPick } from "../../../application/decide-learned-pick";
+import { positionBids } from "../../../domain/bid-position-rule";
+import { marketPickWindowOf } from "../../../application/decide-market-pick";
+import { kstMonth } from "../../../domain/kst-month";
+import type { MarketRound } from "../../../domain/market-position-pick";
+import type { ValueReadFailure } from "../../value-reads/application/value-reads";
+import type { AccountValueAuction, DecideAccountValuesInput } from "./decide-account-values";
+
+const NOW = Temporal.Instant.from("2026-12-06T01:00:00Z");
+const NINETY = bidRate(canonicalDecimal("90.000", 3));
+const won = (amount: string) => krw(canonicalDecimal(`${amount}.00`, 2));
+/** 이번 달 맞춤의 최소 공고 수(70)를 넘긴 합성 회차다. */
+const market = Array.from({ length: 80 }, (_, index) => firmRoundOf({
+  competitorRatios: [0.991 + (index % 7) / 1000, 0.997 + (index % 5) / 2000, 1.003].map((ratio) => ratio.toFixed(6)),
+} as unknown as MarketRound, index));
+
+interface Shop {
+  readonly id: bigint;
+  /** 원본 업체다. null이면 아직 이어지지 않은 번호다. */
+  readonly firm: bigint | null;
+  /** 공고마다의 K2 칸이다. 없으면 자기 값이 없는 업체다. */
+  readonly cell?: number;
+  readonly unread?: boolean;
+  readonly number?: string;
+}
+
+function decisionOf(shop: Shop, auctions: readonly bigint[]): LearnedPickDecision {
+  return {
+    kind: "on",
+    supplierPartyId: shop.firm!,
+    linked: true,
+    values: shop.unread === true ? null : {
+      valueBuild: { buildId: 900n, computedAt: NOW },
+      byAuction: new Map(shop.cell === undefined ? [] : auctions.map((id) =>
+        [id, { kind: "value" as const, multipleTenThousandths: shop.cell!, memoryRounds: 412, model: learnedModel }])),
+    },
+    fallback: {
+      kind: "not-applicable", method: "market-position-pick" as never, window: marketPickWindowOf(kstMonth("2026-12")),
+      reasons: ["market-rounds-below-minimum"], marketRounds: 3,
+    },
+  };
+}
+
+function accountOf(shops: readonly Shop[], auctions: readonly bigint[], options: { readonly roundsUnread?: boolean } = {}): WorkspaceLearnedPick {
+  const linked = shops.filter((shop) => shop.firm !== null);
+  return {
+    businesses: shops.map((shop, index) => ({
+      registeredBusinessId: shop.id, supplierPartyId: shop.firm, order: index + 1, businessNumber: shop.number ?? `90000000${shop.id}`,
+    })),
+    firms: new Map(linked.map((shop) => [shop.firm!, decisionOf(shop, auctions)])),
+    rounds: options.roundsUnread === true ? null : new Map(linked.map((shop) => [shop.firm!, shop.cell === undefined ? market.slice(0, 3) : market])),
+  };
+}
+
+function rowOf(auctionAttemptId: bigint, baseAmount = "1000000", floorRate = NINETY): AccountValueAuction {
+  const auction = { auctionAttemptId, baseAmount: won(baseAmount), floorRate };
+  return {
+    auction,
+    access: { kind: "granted" },
+    rule: positionBids({ ...auction, participation: { bidCount: 12, observedAt: NOW }, deadlineAt: NOW.add({ hours: 5 }) }),
+  };
+}
+
+const TEN: readonly Shop[] = Array.from({ length: 10 }, (_, index) => ({ id: BigInt(21 + index), firm: BigInt(501 + index), cell: 9956 }));
+const storeOf = (shops: readonly Shop[]) => new MemoryValueSplitStore(new Map(shops.map((shop) => [shop.id, shop.number ?? `90000000${shop.id}`])));
+const inputOf = (shops: readonly Shop[], rows: readonly AccountValueAuction[], overrides: Partial<DecideAccountValuesInput> = {}): DecideAccountValuesInput => ({
+  workspaceId: 4n, asOf: NOW, valued: accountOf(shops, rows.map((row) => row.auction.auctionAttemptId)), rows, mode: "assign", ...overrides,
+});
+const amountOf = (value: BusinessValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
+const NOT_READ = { kind: "not-computed", readFailed: true } as const;
+
+describe("한 계정의 사업장 값 정하기", () => {
+  test("스위치가 꺼졌으면 배정 저장소를 부르지 않고 사업장마다 원래 값을 그대로 낸다", async () => {
+    const input = inputOf(TEN, [rowOf(1n)]);
+    const values = await unsplitAccountValues().decide(input);
+    for (const business of input.valued.businesses) {
+      expect(values.of(1n, business.registeredBusinessId)).toEqual(businessValueFor({
+        ...input.rows[0]!, business, learned: decisionForBusiness(input.valued, business),
+      }));
+    }
+  });
+
+  test("사업장 열 곳이 공고 스무 건에서 모두 서로 다른 금액을 받고 첫 값은 모델이 고른 값이다", async () => {
+    const auctions = Array.from({ length: 20 }, (_, index) => BigInt(1000 + index));
+    const store = storeOf(TEN);
+    const values = await splitAccountValues(store).decide(inputOf(TEN, auctions.map((id, index) => rowOf(id, String(150_000 + index * 977_001)))));
+    for (const id of auctions) {
+      const shown = TEN.map((shop) => amountOf(values.of(id, shop.id)));
+      expect(new Set(shown).size).toBe(TEN.length);
+      expect(store.assignments.find((assignment) => assignment.auctionAttemptId === id)).toMatchObject({ reason: "own", cell: 9956, method: "learned" });
+    }
+    expect(store.calls.append).toBe(1);
+  });
+
+  test("같은 공고를 다시 물으면 모델 값이 바뀌었어도 처음 배정한 값이고 새로 쓰지 않는다", async () => {
+    const store = storeOf(TEN);
+    const first = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n)]));
+    const recalculated = TEN.map((shop) => ({ ...shop, cell: 9911 }));
+    const second = await splitAccountValues(store).decide(inputOf(recalculated, [rowOf(1n)]));
+    for (const shop of TEN) expect(amountOf(second.of(1n, shop.id))).toBe(amountOf(first.of(1n, shop.id)));
+    expect(store.calls).toMatchObject({ lock: 1, append: 1 });
+  });
+
+  test("이미 배정한 공고는 뒤에 재료를 읽지 못해도 배정한 값을 낸다", async () => {
+    const store = storeOf(TEN);
+    const first = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n)]));
+    const unread = TEN.map((shop) => ({ ...shop, unread: true }));
+    const second = await splitAccountValues(store).decide(inputOf(unread, [rowOf(1n)]));
+    expect(TEN.map((shop) => amountOf(second.of(1n, shop.id)))).toEqual(TEN.map((shop) => amountOf(first.of(1n, shop.id))));
+  });
+
+  test("나중에 등록한 사업장은 다음 값을 받고 먼저 있던 사업장의 값은 그대로다", async () => {
+    const store = storeOf(TEN);
+    const before = await splitAccountValues(store).decide(inputOf(TEN.slice(0, 3), [rowOf(1n)]));
+    const after = await splitAccountValues(store).decide(inputOf(TEN.slice(0, 4), [rowOf(1n)]));
+    const earlier = TEN.slice(0, 3).map((shop) => amountOf(before.of(1n, shop.id)));
+    expect(TEN.slice(0, 3).map((shop) => amountOf(after.of(1n, shop.id)))).toEqual(earlier);
+    expect(earlier).not.toContain(amountOf(after.of(1n, TEN[3]!.id)));
+  });
+
+  test("빠진 사업장이 쓴 금액은 새 사업장에 주지 않고 같은 번호로 다시 등록하면 전에 받은 값이다", async () => {
+    const store = storeOf(TEN);
+    const before = await splitAccountValues(store).decide(inputOf(TEN.slice(0, 2), [rowOf(1n)]));
+    const returned: Shop = { id: 77n, firm: TEN[1]!.firm, cell: 9956, number: store.numbers.get(TEN[1]!.id)! };
+    const newcomer = TEN[5]!;
+    const after = await splitAccountValues(store).decide(inputOf([TEN[0]!, newcomer], [rowOf(1n)]));
+    const left = amountOf(before.of(1n, TEN[1]!.id));
+    expect(amountOf(after.of(1n, newcomer.id))).not.toBe(left);
+    const again = await splitAccountValues(store).decide(inputOf([TEN[0]!, newcomer, returned], [rowOf(1n)]));
+    expect(amountOf(again.of(1n, 77n))).toBe(left);
+  });
+
+  test("기초금액이 정정되면 같은 배수로 금액만 다시 만든다", async () => {
+    const store = storeOf(TEN);
+    await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n, "1000000")]));
+    await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n, "2000000")]));
+    const cells = (base: string) => TEN.map((shop) =>
+      store.assignments.find((entry) => entry.registeredBusinessId === shop.id && entry.baseAmount.amount === `${base}.00`)!.cell);
+    expect(cells("2000000")).toEqual(cells("1000000"));
+    expect(store.assignments.filter((entry) => entry.baseAmount.amount === "2000000.00").every((entry) => entry.reason === "carried")).toBe(true);
+  });
+
+  test("같은 사업장을 다른 계정이 먼저 봤으면 그 값을 이어받아 두 계정에서 같은 값이다", async () => {
+    const store = storeOf(TEN);
+    const first = await splitAccountValues(store).decide(inputOf(TEN.slice(0, 3), [rowOf(1n)]));
+    const same: Shop = { id: 88n, firm: TEN[2]!.firm, cell: 9956, number: store.numbers.get(TEN[2]!.id)! };
+    const second = await splitAccountValues(store).decide(inputOf([same], [rowOf(1n)], { workspaceId: 5n }));
+    expect(amountOf(second.of(1n, 88n))).toBe(amountOf(first.of(1n, TEN[2]!.id)));
+  });
+
+  test("잠그는 사이 다른 요청이 먼저 배정했으면 그 배정을 쓴다", async () => {
+    const store = storeOf(TEN);
+    const other = storeOf(TEN);
+    const theirs = await splitAccountValues(other).decide(inputOf(TEN.map((shop) => ({ ...shop, cell: 9930 })), [rowOf(1n)]));
+    store.beforeLock = () => { store.assignments.push(...other.assignments); };
+    const mine = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n)]));
+    expect(TEN.map((shop) => amountOf(mine.of(1n, shop.id)))).toEqual(TEN.map((shop) => amountOf(theirs.of(1n, shop.id))));
+    expect(store.calls.append).toBe(0);
+  });
+
+  test("한 사업장이라도 자기 값을 읽지 못하면 배정하지 않고 모두 읽지 못함으로 닫는다", async () => {
+    const store = storeOf(TEN);
+    const shops = [TEN[0]!, { ...TEN[1]!, unread: true }];
+    const values = await splitAccountValues(store).decide(inputOf(shops, [rowOf(1n)]));
+    expect(shops.map((shop) => values.of(1n, shop.id))).toEqual([NOT_READ, NOT_READ]);
+    expect(store.assignments).toEqual([]);
+  });
+
+  test("시장 회차를 읽지 못했으면 사업장이 둘 이상일 때만 닫는다", async () => {
+    const store = storeOf(TEN);
+    const pair = TEN.slice(0, 2);
+    const values = await splitAccountValues(store).decide(inputOf(pair, [rowOf(1n)], { valued: accountOf(pair, [1n], { roundsUnread: true }) }));
+    expect(pair.map((shop) => values.of(1n, shop.id))).toEqual([NOT_READ, NOT_READ]);
+    const single = TEN.slice(0, 1);
+    const alone = await splitAccountValues(store).decide(inputOf(single, [rowOf(2n)], { valued: accountOf(single, [2n], { roundsUnread: true }) }));
+    expect(alone.of(2n, single[0]!.id)).toMatchObject({ kind: "value", method: "learned" });
+  });
+
+  test("배정 기록을 읽거나 쓰지 못하면 값을 내지 않고 까닭을 남긴다", async () => {
+    const failures: ValueReadFailure[] = [];
+    const store = storeOf(TEN);
+    store.append = () => Promise.reject(new Error("쓰기 실패"));
+    const values = await splitAccountValues(store, valueReads({ failures, isTransient: () => false })).decide(inputOf(TEN, [rowOf(1n)]));
+    expect(TEN.every((shop) => Bun.deepEquals(values.of(1n, shop.id), NOT_READ))).toBe(true);
+    expect(failures).toMatchObject([{ source: "split", outcome: "failed" }]);
+  });
+
+  test("기록이 없는 사업장과 아직 이어지지 않은 번호도 형제 사업장의 회차로 고른 다른 값을 받는다", async () => {
+    const shops: Shop[] = [TEN[0]!, { id: 40n, firm: 540n }, { id: 41n, firm: null }];
+    const store = storeOf(shops);
+    const input = inputOf(shops, [rowOf(1n)]);
+    const values = await splitAccountValues(store).decide(input);
+    expect(new Set(shops.map((shop) => amountOf(values.of(1n, shop.id)))).size).toBe(3);
+    expect(store.assignments.slice(1)).toMatchObject([
+      { reason: "next", method: "market-pick", basisSupplierPartyId: TEN[0]!.firm! },
+      { reason: "next", method: "market-pick", basisSupplierPartyId: TEN[0]!.firm! },
+    ]);
+    // 이어지지 않은 번호의 값은 계정 줄로 남기지 않는다. 남기면 계정 전체에 보인 값으로 읽힌다.
+    const entries = businessValueLedgerEntries(input.rows[0]!.auction, input.rows[0]!.rule, shops.map((shop) => values.of(1n, shop.id)));
+    expect(entries.map((entry) => entry.supplierPartyId)).toEqual([TEN[0]!.firm, 540n]);
+  });
+
+  test("기록이 없는 사업장뿐이면 전국 규칙 값에서 시작해 서로 다른 값을 받는다", async () => {
+    const shops: Shop[] = Array.from({ length: 6 }, (_, index) => ({ id: BigInt(60 + index), firm: null }));
+    const store = storeOf(shops);
+    const values = await splitAccountValues(store).decide(inputOf(shops, [rowOf(1n)]));
+    expect(new Set(shops.map((shop) => amountOf(values.of(1n, shop.id)))).size).toBe(6);
+    expect(store.assignments.every((entry) => entry.method === "national-rule")).toBe(true);
+    expect(store.assignments.filter((entry) => entry.reason === "own")).toHaveLength(1);
+  });
+
+  test("자기 값이 있는 사업장이 회차가 모자라 전국 규칙 칸을 받으면 나눈 값으로 적는다", async () => {
+    const pair = TEN.slice(0, 2);
+    const store = storeOf(pair);
+    const valued = accountOf(pair, [1n]);
+    await splitAccountValues(store).decide(inputOf(pair, [rowOf(1n)], { valued: { ...valued, rounds: new Map(pair.map((shop) => [shop.firm!, market.slice(0, 3)])) } }));
+    expect(store.assignments[1]).toMatchObject({ reason: "next", method: "learned", methodVersion: expect.stringContaining("+split-1"), basisSupplierPartyId: null });
+  });
+
+  test("하한 90%가 아니거나 이용권이 없는 공고는 배정하지 않고 원래 칸을 낸다", async () => {
+    const store = storeOf(TEN);
+    const values = await splitAccountValues(store).decide(inputOf(TEN, [
+      rowOf(1n, "1000000", bidRate(canonicalDecimal("88.000", 3))),
+      { ...rowOf(2n), access: { kind: "withheld", reason: "no-seat" } },
+    ]));
+    expect([values.of(1n, 21n), values.of(2n, 21n)]).toEqual([{ kind: "not-offered" }, { kind: "no-pass" }]);
+    expect(store.calls).toEqual({ read: 0, lock: 0, append: 0 });
+  });
+
+  test("나누기를 켜기 전에 이미 업체 값을 본 공고는 원래 값을 그대로 둔다", async () => {
+    const store = storeOf(TEN);
+    store.shown.add(1n);
+    const values = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n), rowOf(2n)]));
+    expect(new Set(TEN.map((shop) => amountOf(values.of(1n, shop.id)))).size).toBe(1);
+    expect(new Set(TEN.map((shop) => amountOf(values.of(2n, shop.id)))).size).toBe(TEN.length);
+  });
+
+  test("마감 뒤 미리 보기는 배정한 값을 읽고 없으면 계산만 하며 기록하지 않는다", async () => {
+    const store = storeOf(TEN);
+    const assigned = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n)]));
+    const preview = await splitAccountValues(store).decide(inputOf(TEN, [rowOf(1n), rowOf(2n)], { mode: "preview" }));
+    expect(preview.of(1n, 21n)).toEqual(assigned.of(1n, 21n));
+    expect(preview.of(2n, 21n)).toMatchObject({ kind: "value", source: { kind: "assigned", stored: false } });
+    expect(store.calls.append).toBe(1);
+  });
+});
+
+describe("값 모델 목록의 모델별 값", () => {
+  test("값을 낸 모델 줄은 배정한 값과 같고 다른 모델 줄도 형제 사업장과 금액이 겹치지 않는다", async () => {
+    const values = await splitAccountValues(storeOf(TEN)).decide(inputOf(TEN, [rowOf(1n)]));
+    const own = await unsplitAccountValues().decide(inputOf(TEN, [rowOf(1n)]));
+    const raw = new Map(TEN.map((shop) => {
+      const value = own.of(1n, shop.id);
+      if (value.kind !== "value") throw new Error("값이 있어야 한다");
+      return [shop.id, { k2: value.position, v6: null, b0: value.position }] as const;
+    }));
+    const models = values.modelsOf(1n, raw);
+    expect(TEN.map((shop) => models.get(shop.id)!.k2?.amount.amount)).toEqual(TEN.map((shop) => amountOf(values.of(1n, shop.id)) as never));
+    expect(new Set(TEN.map((shop) => models.get(shop.id)!.b0!.amount.amount)).size).toBe(TEN.length);
+    expect(TEN.every((shop) => models.get(shop.id)!.v6 === null)).toBe(true);
+    expect(own.modelsOf(1n, raw)).toBe(raw);
+  });
+});
