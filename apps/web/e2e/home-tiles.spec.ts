@@ -150,12 +150,31 @@ test.describe('새 결과', () => {
     await page.getByRole('button', { name: '다음 달' }).click();
     await homeReady(page);
     await expect(sheet(page)).toContainText('이 달에는 넣은 공고가 없어요');
+    await expect(results).toContainText('개찰 0건 중 낙찰 0건');
     await page.getByRole('button', { name: '이전 달' }).click();
     await homeReady(page);
     for (const [day, count] of days)
       await expect(calendarDay(page, day)).toHaveAccessibleName(
         new RegExp(`새 결과 ${items(count)}$`)
       );
+  });
+
+  test('수집이 멈춰 이번 달 결과를 하나도 못 읽었으면 0건이나 넣은 공고가 없다고 하지 않는다', async ({
+    page
+  }) => {
+    await openHome(page, { account: freshAccount('1-away-stalled') });
+    const results = frame(page, 'results');
+    await expect(results.locator('[data-slot="tile-number"]')).toHaveText('–건수 모름');
+    // 지난달의 새 결과가 함께 서므로 어느 달의 결과가 없는지 밝힌다.
+    await expect(results).toContainText(/이번 달 결과는 아직 안 들어왔어요새 결과 \d+건/);
+    await toggle(page, 'results').click();
+    await homeReady(page);
+    // 새 결과가 있는 지난달이 먼저 열린다. 지난달은 다 읽은 달이라 합계를 그대로 쓴다.
+    await expect(results).toContainText(/개찰 \d+건 중/);
+    await page.getByRole('button', { name: '다음 달' }).click();
+    await homeReady(page);
+    await expect(sheet(page)).toContainText('들어온 결과가 아직 없어요');
+    await expect(results).not.toContainText('개찰 0건 중');
   });
 
   test('사업장을 좁혀 보는 동안에는 새 결과를 말하지 않고, 펼쳐도 확인한 것이 되지 않는다', async ({

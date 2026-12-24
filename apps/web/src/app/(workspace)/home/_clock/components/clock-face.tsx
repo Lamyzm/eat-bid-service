@@ -15,6 +15,8 @@ import { EntryNumber } from '@/shared/ui/expand-board/entry-number';
 import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { FlowText } from '@/shared/ui/flow-number';
 
+import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
+import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import { leftClock } from '@/app/(workspace)/home/_utils/kst-text';
 import {
@@ -31,8 +33,9 @@ import { DialText, OpeningDial, type OpeningDialProps } from './opening-dial';
 export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
   const { asOf } = home.basis;
   const now = useServerNow(asOf, 'minute');
+  const late = useLateLanes();
   const view = clockView(home);
-  const face = clockFace(view, now);
+  const face = clockFace(view, now, late);
   switch (view.kind) {
     case 'no-business':
       return (
@@ -95,10 +98,13 @@ export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
  */
 function mainUnits({ main: text, countsTo }: Face): number {
   if (countsTo !== null) return 42;
-  if (text.length <= 3) return 66;
+  if (text === null || text.length <= 3) return 66;
   if (text.length <= 6) return 54;
   return text.length <= 7 ? 42 : 38;
 }
+
+const isLong = ({ main, countsTo }: Face) =>
+  countsTo !== null || (main !== null && main.length > 5);
 
 /**
  * 가운데 큰 글이다. 개찰이 가까워 초마다 바뀔 때 다시 그리는 것은 이 글뿐이고, 다이얼은 분마다 한 번만 다시 그린다. 초는 시각을 알리는 글자라 굴리지
@@ -113,6 +119,7 @@ function MainText({
 }) {
   const now = useServerNow(asOf, countsTo === null ? 'minute' : 'second');
   const left = countsTo === null ? null : leftClock(instantMilliseconds(countsTo) - now);
+  if (main === null) return <UnreadCount />;
   return (
     <>
       <EntryNumber followed={left !== null}>{left?.minutes ?? main}</EntryNumber>
@@ -135,7 +142,7 @@ function FaceDial({
   return (
     <>
       {/* `1시간 36분`이나 `9분 59초`는 옆으로 비킨 좁은 칸에서 큰 글로 다 들어가지 않는다. 이름 크기는 한 단 작고 잘리지 않는다. */}
-      <TileNumber asideOnly size={face.main.length > 5 || face.countsTo !== null ? 'name' : 'lead'}>
+      <TileNumber asideOnly size={isLong(face) ? 'name' : 'lead'}>
         <MainText face={face} asOf={asOf} />
       </TileNumber>
       <TileFigure>

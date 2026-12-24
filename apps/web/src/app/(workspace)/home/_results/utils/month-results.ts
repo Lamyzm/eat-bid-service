@@ -8,6 +8,7 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
+import { isUnread, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import {
   resultParts,
   type NoticeResult,
@@ -46,6 +47,18 @@ export function resultsView(home: MyHomeV2Response): ResultsView {
   return hasEntered(home)
     ? { kind: 'month', figures: NO_FIGURES, days: [] }
     : { kind: 'no-entries' };
+}
+
+/**
+ * 이번 달에 읽은 결과가 하나도 없는데 결과 수집이 늦은가다. 이때의 0건은 개찰이나 낙찰이 없었다는 뜻이 아니다. 명단을 기다리는 공고는 읽은 결과로 치지 않는다.
+ * `late`는 수집이 늦은 갈래다.
+ */
+export function isMonthUnread(
+  { thisMonth }: Pick<MyHomeV2Response, 'thisMonth'>,
+  late: readonly IntakeLane[]
+): boolean {
+  const { entered, rosterPending } = thisMonth.kind === 'rows' ? thisMonth.figures : NO_FIGURES;
+  return isUnread(entered - rosterPending, 'results', late);
 }
 
 export function figuresParts(figures: ResultFigures): readonly ResultPart[] {

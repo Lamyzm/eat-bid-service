@@ -14,7 +14,12 @@ import {
 import { HOME_NOW, HOME_TODAY } from './home/source';
 import { feedOf } from './national/feed';
 import { regionCounts, type NationalRows } from './national/regions';
-import { nationalAccountOf, type NationalAccount, type NationalScene } from './national/scene';
+import {
+  COLLECTED_THROUGH,
+  nationalAccountOf,
+  type NationalAccount,
+  type NationalScene
+} from './national/scene';
 import {
   ARRIVING_RESULTS,
   NOTICE_SOURCE,
@@ -30,11 +35,6 @@ const SLOW_MILLISECONDS = 1_800;
 const NOTICE_BUILD = 7_001;
 /** 새 홈의 내 칸이 센 build와 같다(`home/responses.ts`). 다르면 홈이 열리자마자 내 칸을 다시 읽는다. */
 const RESULT_BUILD = 40;
-/** 상황마다 화면이 반영한 마지막 수집 시각이다. */
-const THROUGH: Partial<Record<NationalScene, string>> = {
-  late: '2026-12-23T01:30:00Z',
-  stalled: '2026-12-22T09:30:00Z'
-};
 const USUAL_THROUGH = '2026-12-23T02:21:00Z';
 /** `unplaced`에서 지역을 읽지 못한 오늘 개찰 공고 수다. */
 export const UNPLACED_OPENINGS = 37;
@@ -110,7 +110,7 @@ export async function nationalHomeResponse(request: Request): Promise<Response |
 
 /** 표지를 읽을 때마다 `live`에만 새 결과 셋이 붙는다. 붙은 만큼 결과 갈래의 build가 바뀐다. */
 function statusOf(account: NationalAccount, visibleThrough: boolean) {
-  const late = THROUGH[account.scene];
+  const late = COLLECTED_THROUGH[account.scene];
   if (account.scene === 'live') arrivals.set(account.key, (arrivals.get(account.key) ?? 0) + 1);
   const through = late ?? USUAL_THROUGH;
   const lane = {
@@ -146,7 +146,7 @@ const lineageOf = (buildId: string) => ({
 /** 상황마다 화면이 읽을 수 있는 줄이다. `arrived`는 `live`에서 뒤늦게 붙은 결과 수다. */
 export function nationalRows(scene: NationalScene, arrived = 0): NationalRows {
   if (scene === 'holiday' || scene === 'blank') return { notices: [], results: [], openings: [] };
-  const through = THROUGH[scene] ?? HOME_NOW;
+  const through = COLLECTED_THROUGH[scene] ?? HOME_NOW;
   const notices = arrivedBy(NOTICE_SOURCE, through);
   const fresh = ARRIVING_RESULTS.slice(0, arrived).toReversed();
   const results = [...fresh, ...arrivedBy(RESULT_SOURCE, through)];

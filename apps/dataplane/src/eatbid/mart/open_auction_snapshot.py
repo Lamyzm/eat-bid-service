@@ -18,6 +18,7 @@ from collections.abc import Callable
 from typing import Any
 
 from eatbid.mart.item_bridge import fill_item_bridge
+from eatbid.mart.item_reading import SNAPSHOT_READING, fill_item_readings
 from eatbid.mart.latest_revision import latest_revision_order
 from eatbid.mart.listed_auctions import parse_listed_rows, read_list_observations
 from eatbid.mart.models import MartBuildPlan
@@ -270,13 +271,15 @@ def _fill_items(cursor: Any, *, build_id: int) -> None:
 
     SQL에서 문자열을 쪼개지 않는다 — 쪼개기와 미매핑 격리의 규칙은 `read_item_label` 하나가 소유하고
     core 투영과 회차 요약 빌더도 같은 함수를 쓴다(EAT-230·256). 미매핑 조각은 행을 만들지 않으며 원본
-    라벨은 `item_label`에 그대로 남는다.
+    라벨은 `item_label`에 그대로 남는다. 라벨이 비었거나 어휘 밖 낱말뿐인 행은 이어서 낱말 표로 읽어 다른 표에
+    둔다(ADR 0138).
     """
     cursor.execute(_ITEM_LABEL_ROWS_SQL, {"build_id": build_id})
     rows = [(int(snapshot_id), label) for snapshot_id, label in cursor.fetchall()]
-    fill_item_bridge(
+    relabel = fill_item_bridge(
         cursor, build_id=build_id, rows=rows, insert_sql=_INSERT_SNAPSHOT_ITEM_SQL
     )
+    fill_item_readings(cursor, build_id=build_id, target=SNAPSHOT_READING, relabel=relabel)
 
 
 def _organization_id(cursor: Any, *, code: str | None) -> int | None:

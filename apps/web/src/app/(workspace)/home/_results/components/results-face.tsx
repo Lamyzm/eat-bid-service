@@ -14,9 +14,17 @@ import {
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
+import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
+import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
 import { useFilledPlaces } from '../hooks/use-filled-places';
 import { useNewResults } from '../hooks/use-seen-results';
-import { monthCaption, openedCount, resultsView, type ResultFigures } from '../utils/month-results';
+import {
+  isMonthUnread,
+  monthCaption,
+  openedCount,
+  resultsView,
+  type ResultFigures
+} from '../utils/month-results';
 import type { NewCount } from '../utils/new-results';
 import { waffleMarks } from '../utils/waffle';
 import { NewBadge } from './new-badge';
@@ -24,6 +32,7 @@ import { GhostWaffle, Waffle } from './waffle';
 
 export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
   const fresh = useNewResults(home);
+  const late = useLateLanes();
   const view = resultsView(home);
   switch (view.kind) {
     case 'no-business':
@@ -34,6 +43,7 @@ export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
       return (
         <MonthFace
           figures={view.figures}
+          unread={isMonthUnread(home, late)}
           scope={home.businesses.map(({ businessId }) => businessId).join()}
           news={fresh}
         />
@@ -54,19 +64,29 @@ function EmptyResults({ children }: { readonly children: string }) {
 
 function MonthFace({
   figures,
+  unread,
   scope,
   news
 }: {
   readonly figures: ResultFigures;
+  /** 수집이 늦어 이번 달 결과를 하나도 읽지 못했는가다. */
+  readonly unread: boolean;
   readonly scope: string;
   readonly news: NewCount | null;
 }) {
   const filling = useFilledPlaces(figures, scope);
   return (
     <>
-      <TileNumber unit='건'>{groupDigits(figures.won)}</TileNumber>
+      {unread ? (
+        <TileNumber>
+          <UnreadCount />
+        </TileNumber>
+      ) : (
+        <TileNumber unit='건'>{groupDigits(figures.won)}</TileNumber>
+      )}
       <TileCaption>
-        <FlowText>{monthCaption(figures)}</FlowText>
+        {/* 옆에 지난달의 새 결과가 함께 설 수 있어 어느 달의 결과가 없는지 밝힌다. */}
+        <FlowText>{unread ? '이번 달 결과는 아직 안 들어왔어요' : monthCaption(figures)}</FlowText>
         {news === null ? null : <NewBadge news={news} />}
       </TileCaption>
       <TileFigure>
