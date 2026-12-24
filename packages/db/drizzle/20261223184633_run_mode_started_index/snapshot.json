@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "6aaf48f2-d64e-4f3f-bcf6-3411f56b2093",
+  "id": "17ac8b51-f51b-4ccb-9704-d5e271021a96",
   "prevIds": [
     "87fa3d87-f6fd-49b7-8014-a144937c5624"
   ],
@@ -551,18 +551,6 @@
     {
       "isRlsEnabled": false,
       "name": "open_auction_snapshot_item",
-      "entityType": "tables",
-      "schema": "mart"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "open_auction_snapshot_item_reading",
-      "entityType": "tables",
-      "schema": "mart"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "org_round_summary_item_reading",
       "entityType": "tables",
       "schema": "mart"
     },
@@ -9871,175 +9859,6 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "open_auction_snapshot_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "item_code_value_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "type": "varchar(16)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "source",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "type": "varchar(8)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "certainty",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "word",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "type": "varchar(32)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "words_version",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "auction_attempt_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "item_code_value_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "type": "varchar(16)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "source",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "type": "varchar(8)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "certainty",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "word",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "type": "varchar(32)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "words_version",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
       "name": "build_id",
       "entityType": "columns",
       "schema": "mart",
@@ -12351,6 +12170,34 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "mode",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "started_at",
+          "isExpression": false,
+          "asc": false,
+          "nullsFirst": true,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "ingest_run_mode_started_idx",
+      "entityType": "indexes",
+      "schema": "ingest",
+      "table": "run"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "normalized_record_id",
           "isExpression": false,
           "asc": true,
@@ -14103,69 +13950,6 @@
       "entityType": "indexes",
       "schema": "mart",
       "table": "open_auction_snapshot_item"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "item_code_value_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "open_auction_snapshot_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "open_auction_snapshot_item_reading_code_idx",
-      "entityType": "indexes",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "build_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "item_code_value_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "auction_attempt_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "org_round_summary_item_reading_build_code_idx",
-      "entityType": "indexes",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
     },
     {
       "nameExplicit": true,
@@ -17502,76 +17286,6 @@
     {
       "nameExplicit": false,
       "columns": [
-        "open_auction_snapshot_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "open_auction_snapshot",
-      "columnsTo": [
-        "open_auction_snapshot_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "open_auction_snapshot_item_reading_XUC7Ud6uk6Q2_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "item_code_value_id"
-      ],
-      "schemaTo": "core",
-      "tableTo": "code_value",
-      "columnsTo": [
-        "code_value_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "open_auction_snapshot_item_reading_rRIQ1rXgAljK_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "item_code_value_id"
-      ],
-      "schemaTo": "core",
-      "tableTo": "code_value",
-      "columnsTo": [
-        "code_value_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "org_round_summary_item_reading_E94DsKLZD8df_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "build_id",
-        "auction_attempt_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "org_round_summary",
-      "columnsTo": [
-        "build_id",
-        "auction_attempt_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "org_round_summary_item_reading_summary_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
         "build_id"
       ],
       "schemaTo": "mart",
@@ -18096,29 +17810,6 @@
       "entityType": "pks",
       "schema": "mart",
       "table": "open_auction_snapshot_item"
-    },
-    {
-      "columns": [
-        "open_auction_snapshot_id",
-        "item_code_value_id"
-      ],
-      "nameExplicit": false,
-      "name": "open_auction_snapshot_item_reading_pkey",
-      "entityType": "pks",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "columns": [
-        "build_id",
-        "auction_attempt_id",
-        "item_code_value_id"
-      ],
-      "nameExplicit": false,
-      "name": "org_round_summary_item_reading_pkey",
-      "entityType": "pks",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
     },
     {
       "columns": [
@@ -20532,34 +20223,6 @@
       "entityType": "checks",
       "schema": "mart",
       "table": "open_auction_snapshot"
-    },
-    {
-      "value": "\"source\" in ('item-field', 'title')",
-      "name": "open_auction_snapshot_item_reading_source_allowed",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "value": "\"certainty\" in ('named', 'possible')",
-      "name": "open_auction_snapshot_item_reading_certainty_allowed",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "open_auction_snapshot_item_reading"
-    },
-    {
-      "value": "\"source\" in ('item-field', 'title')",
-      "name": "org_round_summary_item_reading_source_allowed",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
-    },
-    {
-      "value": "\"certainty\" in ('named', 'possible')",
-      "name": "org_round_summary_item_reading_certainty_allowed",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "org_round_summary_item_reading"
     },
     {
       "value": "\"row_count\" > 0",

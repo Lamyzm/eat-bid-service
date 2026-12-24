@@ -85,4 +85,13 @@ describe("화면에 처음 보인 시각 열과 수집 표지 인덱스", () => 
   test("수집 회차는 갈래·상태·끝난 시각 순으로 찾는다", () => {
     expect(indexColumnNames(ingestRun, "ingest_run_mode_status_ended_idx")).toEqual(["mode", "status", "ended_at"]);
   });
+
+  test("가장 최근에 시작한 회차는 갈래와 시작 시각으로 찾고, 정렬은 `order by started_at desc`와 같은 nulls first다", () => {
+    expect(indexColumnNames(ingestRun, "ingest_run_mode_started_idx")).toEqual(["mode", "started_at"]);
+    // 열 이름만 보면 `desc()`가 만드는 `nulls last`를 놓친다. 그 색인으로는 읽는 SQL이 정렬을 건너뛰지 못한다(#1302).
+    const startedAt = getTableConfig(ingestRun)
+      .indexes.find((index) => index.config.name === "ingest_run_mode_started_idx")
+      ?.config.columns.at(1);
+    expect(startedAt).toMatchObject({ indexConfig: { order: "desc", nulls: "first" } });
+  });
 });
