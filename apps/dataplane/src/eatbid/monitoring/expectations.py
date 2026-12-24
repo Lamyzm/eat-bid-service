@@ -357,7 +357,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
     ),
     Expectation(
         key="value-check-target-waiting",
-        title="확인 대상과 값을 받는 업체가 앞줄에 맞춘 시간 안에 성적에 오른다",
+        title="확인 대상과 값을 받는 업체가 대상 수에 맞춘 시간 안에 성적에 오른다",
         what="확인 대상이나 값을 받는 업체의 지난 12달 성적이 제때 계산되지 않았습니다",
         impact="운영 성적 화면에 그 업체의 새 성적이 나오지 않고, 값을 받는 업체는 값 방식을 고를 성적이 없거나 옛것입니다",
         runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
@@ -367,7 +367,8 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # 세 경우에 울린다.
         #   1. 대상이 된 지 30분이 지나도 활성 성적에 없고, 차례를 기다리는 중이라고 볼 수 없다. 셋 중 하나다.
         #      가. 넣은 뒤의 계산이 실패했다. 일시 오류는 곧 다시 계산하므로 마지막 실행에서 30분을 더 기다린다.
-        #      나. 어느 업체의 계산도 30분 동안 시작되지 않았다: 예약이 멈췄거나 mart 자물쇠를 오래 못 잡았다. 업체 수와 상관없이 잡는다.
+        #      나. 30분 안에 시작해 결론(성공·실패)이 난 계산이 어느 업체에도 없다: 예약이 멈췄거나 mart 자물쇠를 오래 못 잡았거나, 맨 앞
+        #          업체에서 회차가 죽기를 되풀이한다. 업체 수와 상관없이 잡는다. 죽은 회차는 시작 시각만 새로 남기므로 세지 않는다.
         #      다. 줄은 움직이는데 30분에 대상 업체 하나마다 10분을 더한 시간도 넘겼다: 이 업체만 집히지 않는다. 10분은 회차 두 칸이다 —
         #          앞 회차가 5분을 넘기면 다음 칸을 건너뛴다(concurrencyPolicy Forbid).
         #   2. 활성 성적은 있는데 그 뒤의 다시 계산이 실패한 채 30분이 지났다: 달이 넘어간 계산이 멈춰 옛 성적이 남았다. 일시 오류로 곧
@@ -401,7 +402,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                order by s.supplier_party_id, s.build_id desc
             ),
             queue as (
-              select (select max(started_at) from last_run) as last_started_at,
+              select (select max(started_at) from last_run where status not in ('building', 'verified')) as last_concluded_at,
                      (select count(*) from target) * interval '10 minutes' as turn_allowance
             )
             select t.supplier_party_id, t.target_since,
@@ -415,8 +416,8 @@ EXPECTATIONS: tuple[Expectation, ...] = (
              where (a.supplier_party_id is null and t.target_since < now() - interval '30 minutes'
                     and ((r.status = 'failed' and r.started_at >= t.target_since
                           and (r.failure_category is distinct from 'TRANSIENT_NETWORK' or r.started_at < now() - interval '30 minutes'))
-                         or q.last_started_at is null
-                         or q.last_started_at < now() - interval '30 minutes'
+                         or q.last_concluded_at is null
+                         or q.last_concluded_at < now() - interval '30 minutes'
                          or t.target_since < now() - interval '30 minutes' - q.turn_allowance))
                 or (r.status = 'failed' and r.build_id > a.computed_in_build_id
                     and r.from_month_kst >= r.to_month_kst - (t.period_months - 1) * interval '1 month'

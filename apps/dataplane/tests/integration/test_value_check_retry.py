@@ -418,6 +418,17 @@ def test_사업장_열_곳을_한꺼번에_넣으면_줄이_움직이는_동안�
     waiting = set(parties) - {first}
     assert _waiting(pipeline_services) == waiting
 
+    # 방금 시작했지만 결론을 못 남기고 죽은 회차는 줄이 움직인 증거가 아니다. 맨 앞 업체에서 죽기를 되풀이하면 뒤 업체도 모두 막힌다.
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "fail_build", lambda *_: None)
+        patch.setattr(
+            job, "score_firm", _raises(psycopg.errors.AdminShutdown("시험이 낸 끊김"))
+        )
+        with pytest.raises(psycopg.errors.AdminShutdown):
+            run(timedelta(0))
+    assert _last_build(pipeline_services)[1] == "building"
+    assert _waiting(pipeline_services) == waiting
+
     # 방금 다음 업체를 집었다. 일시 오류로 실패해도 곧 다시 계산하므로 아무도 알리지 않는다.
     with monkeypatch.context() as patch:
         patch.setattr(

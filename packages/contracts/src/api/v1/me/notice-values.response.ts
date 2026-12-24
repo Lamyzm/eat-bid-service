@@ -55,7 +55,7 @@ export const noticeNationalValueSchema = z.discriminatedUnion("state", [
 ]).meta({ id: "NoticeNationalValue" });
 
 /**
- * 표 한 칸에 보일 값이다. 화면은 이것만 그리고 사업장 칸에서 다시 고르지 않는다.
+ * 표 한 칸에 보일 값이다. 값은 이것만 그리고 사업장 칸에서 다시 고르지 않는다. 빠진 사업장이 있다는 표시만 사업장 칸에서 읽는다.
  *
  * - 고른 사업장 가운데 하나라도 자기 값(전국 규칙이 아닌 값)이 있으면 전국 규칙 칸까지 포함한 값들이 하나면 `business`, 여럿이면 `business-range`
  *   (가장 낮은 값과 가장 높은 값, 화면 `사업장마다 다른 값`)다.
