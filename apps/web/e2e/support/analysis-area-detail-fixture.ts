@@ -124,7 +124,7 @@ export function areaDetailFixtureResponse(request: Request): Response | undefine
   return undefined;
 }
 
-/** 지역 낙찰 점이다. 공고 상세 응답기(양산시 점)보다 뒤에 둔다 — 공고 상세 시험이 제 표본을 받게. */
+/** 지역 낙찰 점이다. */
 export function areaDetailPointsResponse(request: Request): Response | undefined {
   const url = new URL(request.url);
   const points = POINTS.exec(url.pathname);

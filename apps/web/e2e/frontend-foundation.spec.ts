@@ -9,12 +9,14 @@ const REDUCED_MOTION_AUCTION_ID = '9007199254741000';
 // 응답이 지연 없이 와 skeleton이 첫 조회 전에 사라졌다(main 회차 35045806415, EAT-239). fixture는 이 ID에
 // 1.5초 지연을 준다.
 const SHELL_AUCTION_ID = '9007199254740997';
+/** 읽는 동안의 판이다. 읽은 뒤와 같은 자리에 칸 뼈대가 선다. */
+const LOADING_BOARD = '[data-slot="expand-board"][aria-busy="true"]';
 
 test('공고 화면은 공통 셸과 화면 전용 skeleton 뒤 계약 응답을 표시한다', async ({ page }) => {
   await page.goto(`/auctions/${SHELL_AUCTION_ID}`, { waitUntil: 'commit' });
-  await expect(page.getByRole('status', { name: '공고 정보를 불러오는 중' })).toBeVisible();
+  await expect(page.locator(LOADING_BOARD)).toBeVisible();
   await expect(page.getByRole('heading', { name: '창원 남산초등학교', level: 1 })).toBeVisible();
-  await expect(page.getByText('1,234,567,890.5원')).toBeVisible();
+  await expect(page.getByText('1,234,567,890.50원')).toBeVisible();
   await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
   await expect(page.locator('main')).toHaveCount(1);
 });
@@ -24,10 +26,7 @@ test('움직임 줄이기 환경에서도 loading skeleton은 깜빡인다', asy
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/auctions/${REDUCED_MOTION_AUCTION_ID}`, { waitUntil: 'commit' });
 
-  const skeleton = page
-    .getByRole('status', { name: '공고 정보를 불러오는 중' })
-    .locator('[data-slot="skeleton"]')
-    .first();
+  const skeleton = page.locator(LOADING_BOARD).locator('[data-slot="skeleton"]').first();
   await expect(skeleton).toBeVisible();
   await expect(skeleton).toHaveCSS('animation-name', 'pulse');
 });

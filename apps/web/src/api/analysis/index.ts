@@ -1,6 +1,5 @@
 /** @module 책임: browser consumer가 쓰는 분석 조회의 공개 표면과 TanStack Query 항목을 제공한다. */
 import { browserRequest } from '../_transport/browser-request';
-import { createAwardPointsQueries } from './award-points-queries';
 import { createNationalAwardPointsQueries } from './national-award-points-queries';
 import { createAnalysisQueries } from './queries';
 
@@ -28,6 +27,12 @@ export {
   analysisTimeSeriesQueryOf,
   type AnalysisTimeSeriesQueryInput
 } from './find-analysis-time-series';
+export type { AnalysisDistributionQueryInput } from './find-analysis-distribution';
+export type { AnalysisMonthlyQueryInput } from './find-analysis-monthly';
+export type {
+  AnalysisDistributionV1Response,
+  AnalysisMonthlyV1Response
+} from '@eatbid/contracts/api/v1/analysis';
 export { analysisHistoryConditionOf, type AnalysisHistoryCondition } from './find-analysis-history';
 export { isAnalysisSnapshotChangedError } from './analysis-resource-error';
 export {
@@ -48,9 +53,6 @@ export type {
   AwardPointPeriod,
   AwardPointWire
 } from '@eatbid/contracts/api/v1/analysis';
-
-/** 공고 상세 지난 낙찰 판의 지역 점이다. 조건을 바꿀 때 브라우저가 다시 읽는다. */
-export const awardPointsQueries = createAwardPointsQueries(browserRequest);
 
 export type { NationalAwardPointsInput } from './list-national-award-points';
 export type {

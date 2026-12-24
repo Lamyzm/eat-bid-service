@@ -1,0 +1,38 @@
+/**
+ * @module 책임: 공고 상세 시험의 계정 장면을 쿠키 꼬리에서 읽는다. `fixture-home-<사업장 수>-nopass`는 이용권이 없는 계정, `-unlinked`는 크롬 확장을 연결하지
+ * 않은 계정이다. 제품 코드는 import하지 않는다.
+ */
+import { myReadinessV1Operations } from '@eatbid/contracts/api/v1/me';
+
+import { homeAccountOf } from '../home/account';
+import { businessesFor } from '../my-businesses-fixture';
+import { kstAt, minutesFromNow } from './world';
+
+function hasTail(request: Request, tail: string): boolean {
+  return homeAccountOf(request)?.key.endsWith(`-${tail}`) ?? false;
+}
+
+export function hasPass(request: Request): boolean {
+  return !hasTail(request, 'nopass');
+}
+
+/** 넣은 값은 확장으로만 들어온다. */
+export function isLinked(request: Request): boolean {
+  return !hasTail(request, 'unlinked');
+}
+
+export function readinessResponse(request: Request): Response | undefined {
+  if (homeAccountOf(request) === undefined) return undefined;
+  const { schema } = myReadinessV1Operations.getMyReadiness.successResponses[200];
+  return Response.json(
+    schema.parse({
+      businesses: businessesFor(request).businesses.map(({ businessId }) => ({
+        businessId,
+        firstEatObservedAt: isLinked(request) ? minutesFromNow(-4_000) : null
+      })),
+      pass: hasPass(request)
+        ? { state: 'active', expiresOn: kstAt(40).slice(0, 10), endingSoon: false }
+        : { state: 'none' }
+    })
+  );
+}
