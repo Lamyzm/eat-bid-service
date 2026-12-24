@@ -76,6 +76,11 @@ describe("계획 하나가 읽는 행의 planner 셈(ADR 0125)", () => {
     });
     expect(estimatedRowsRead(either(1), sizes)).toBe(1 + 1);
     expect(estimatedRowsRead(either(50), sizes)).toBe(1 + 50);
+    // 합치기에 딸린 CTE는 갈래가 아니라 결과 줄 수와 상관없이 끝까지 만든다.
+    const withCte = node("Append", 2, { Plans: [
+      { ...scan("Index Scan", "big", 900, "InitPlan"), "Subplan Name": "CTE picked" }, scan("Index Scan", "small", 1, "Member"), scan("Index Scan", "small", 1, "Member"),
+    ] } as Partial<Node>);
+    expect(estimatedRowsRead(withCte, sizes)).toBe(900 + 1 + 1);
   });
 
   test("Merge Join은 짧은 쪽이 끝나면 멈추므로 긴 쪽 전체를 세지 않는다", () => {

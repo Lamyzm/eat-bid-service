@@ -114,7 +114,7 @@ write 1 rps 아래, operator 0에 가깝다.
 | findAnalysisConditionOptions | detail | 130만 → 품목 112만 | #1011 | 2026-12-23 판 셋(지역·품목·기관)으로 나눴다. 지역 8만·기관 14만은 예산 안이고 `exceeds`는 품목 선택지(`findAnalysisItemOptions`, 다리표 한 번 순차 훑기)에만 120만으로 남는다. 회차 요약의 품목 배열 열은 운영 재측정 조건이 차면 한다(#1011 결정 댓글). 2026-12-24 `include=item-reading` 요청은 고른 회차마다 품목을 색인으로 찾아 31만을 읽는다(#1291). 보내지 않은 요청은 112만 그대로라 `exceeds`도 그대로 둔다 |
 | countMyFilterCombinations | list | 69만 → 1,442 | #1013(고침) | 공고마다 자기 지역을 PK로 읽어 매칭 집합과 배열 겹침으로 본다(목록·칩·미리보기 공통 조각) |
 | getNationalAreas | list | 43만 → 4천 | #1012(고침) | 시도 도형 매핑 부분질의를 CTE로 한 번 모아 붙임 |
-| getBusinessAuctionLedger · getMyAuctionLedger · listMyAreaAwards | analysis | 28만 → 384만, 44만 → 156만, 20만 → 160만 | #1363 | 2026-12-24 회차 요약을 공고마다 찾는 꼴로 바꾸자(ADR 0139) planner가 넣은 공고 수를 제대로 예상해 드러났다. 큰 몫은 회차마다 단독입찰 처리 방법을 찾는 읽기다. 회차 요약에 그 코드를 함께 싣는다 |
+| getBusinessAuctionLedger · getMyAuctionLedger · listMyAreaAwards | analysis | 28만 → 384만, 44만 → 156만, 20만 → 160만 | #1363 | 2026-12-24 회차 요약을 공고마다 찾는 꼴로 바꾸자(ADR 0139) planner가 공고 수를 1건으로 낮춰 보지 않게 되어 드러났다. 큰 몫은 공고마다 단독입찰 처리 방법을 찾는 읽기이고, 이것을 빼면 셋 다 상한 안이다(93만, 51만, 88만). `getMyAuctionLedger`는 이 읽기를 붙이면서 공고 예상이 3,483건에서 32,427건으로 부푼 몫이 가장 크다. 회차 요약에 그 코드를 함께 싣는다 |
 | previewRegionCoverage | list | 39만 → 655 | #1014(고침) | 과거 창을 지역 회차 mart의 마감 시각 열로 센다. 배포 직후용 core 갈래가 한 문장에 남아 있으면 쓰지 않는 갈래의 행까지 추정에 잡혀 시각에 따라 상한 위아래로 흔들렸다 |
 
 SQL 수는 모두 등급 안이었다(가장 많은 것: 운영자 업체 장부 29, 내 장부 14, 복기 13). 운영 p95로 3초를 넘던 복기·하한 투찰은 operator 등급이라 행

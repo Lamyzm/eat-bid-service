@@ -69,7 +69,7 @@ function visit(node: RowsNode, loops: number, fraction: number, relationRows: Re
       childFraction = 1;
     }
     if (type === "Limit" && relationship === "Outer") childFraction = fraction * Math.min(1, node["Plan Rows"] / Math.max(1, child["Plan Rows"]));
-    if (type === "Append") childFraction = Math.min(1, (fraction * node["Plan Rows"]) / Math.max(1, child["Plan Rows"]));
+    if (type === "Append" && relationship === "Member") childFraction = Math.min(1, (fraction * node["Plan Rows"]) / Math.max(1, child["Plan Rows"]));
     if (type === "Merge Join") {
       const other = children.find((sibling) => sibling !== child);
       const reach = Math.max(other?.["Plan Rows"] ?? 1, node["Plan Rows"], 1);

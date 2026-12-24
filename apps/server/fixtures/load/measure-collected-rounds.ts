@@ -176,7 +176,8 @@ async function collectStep(owner: TestSql, index: number, step: (typeof STEPS)[n
         from collected c join core.auction_revision r on r.auction_revision_id = c.attempt_id;
     insert into core.auction_organization (auction_revision_id, organization_id, role) select revision_id, organization_id, 'purchaser' from collected;
     insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
-      select c.revision_id, link.code_value_id, link.role from collected c join core.auction_revision_code_value link on link.auction_revision_id = c.attempt_id;
+      select c.revision_id, link.code_value_id, link.role from collected c
+        join core.auction_revision_code_value link on link.auction_revision_id = c.attempt_id + case when c.attempt_id < ${FIRST_TODAY} then 3000000 else 0 end;
     insert into core.bid_submission (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id, supplier_party_id, submitted_at,
         amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observed_roster_size, observation_id, supplier_label)
       select c.revision_id, c.attempt_id, c.opened_at, g, party, party, c.opened_at - interval '20 hours', 9000000 + g, null, 'KRW', (89.5 + g * 0.05)::numeric(15, 3), g + 1,
