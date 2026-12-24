@@ -25,8 +25,11 @@
     margin: 0 0 0.375rem;
     white-space: nowrap;
   }
+  /* 구르는 숫자는 위아래 여백만큼 글자보다 높다. 줄 높이가 그 여백을 품어야 건수가 `–`로 바뀌거나 돌아올 때 아래의 지도가 움직이지 않는다. */
   [data-slot='national-counts'] [data-slot='tile-number'] {
+    --number-flow-mask-height: 0.2em;
     margin-top: 0;
+    line-height: 1.5;
   }
   /* 휴대폰에서는 지역 미표시를 지도 옆 빈 바다에 두 줄로 놓는다. 한 줄을 따로 차지하면 지도가 작아져 시도마다의 건수가 사라진다. */
   @variant max-lg {
