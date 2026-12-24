@@ -44,6 +44,9 @@ export const ingestRun = ingestSchema.table(
   (table) => [
     // 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는다(`mode`로 replay·backfill을 빼고 `status`로 발행된 것만).
     index("ingest_run_mode_status_ended_idx").on(table.mode, table.status, table.endedAt.desc()),
+    // 수집 감시·수집 표지·운영자 관제가 갈래마다 가장 최근에 시작한 회차를 찾는다. 이 표는 지우지 않고 회차마다 늘어나므로, 색인이 없으면
+    // 그 갈래의 지난 행을 모두 읽는다(#1302). 읽는 SQL의 `order by started_at desc`는 `nulls first`라 정렬 정의를 그것에 맞춘다.
+    index("ingest_run_mode_started_idx").on(table.mode, table.startedAt.desc().nullsFirst()),
     check("run_status_allowed", sql`${table.status} in ('planned', 'running', 'failed', 'validated', 'published')`),
     check("run_expected_count_nonnegative", sql`${table.expectedCount} >= 0`),
     check("run_captured_count_nonnegative", sql`${table.capturedCount} >= 0`),

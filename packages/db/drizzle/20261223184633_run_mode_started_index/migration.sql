@@ -1,0 +1,1 @@
+CREATE INDEX "ingest_run_mode_started_idx" ON "ingest"."run" ("mode","started_at" DESC);

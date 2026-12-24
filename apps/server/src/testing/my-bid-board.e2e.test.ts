@@ -13,6 +13,7 @@ import type { OpenAuctionReader, OpenAuctionRecord } from "../modules/procuremen
 import type { OperatorFirmMarketRecord, OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
 import type { BusinessAreaReader } from "../modules/procurement/application/business-area-reader";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
+import type { ValueCheckScoreReader } from "../modules/procurement/application/value-check-score-reader";
 import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
@@ -82,6 +83,8 @@ async function withServer(
     readonly firms?: OperatorFirmReader;
     readonly regionPreferenceRepository?: RegionPreferenceRepository;
     readonly learnedPickReader?: LearnedPickReader;
+    /** 이번 달 선정이 읽는 성적이다. 주지 않으면 DB 없는 시험이라 읽기가 실패한다. */
+    readonly valueCheckScoreReader?: ValueCheckScoreReader;
     readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
     /** 계정 이용권이다. 주지 않으면 요청 계정(7)이 지금 이용권을 가졌다. */
     readonly accountPassReader?: AccountPassReader;
@@ -98,6 +101,7 @@ async function withServer(
     regionPreferenceRepository: options.regionPreferenceRepository ?? regions(options.preference ?? kimhae),
     operatorFirmReader: options.firms,
     learnedPickReader: options.learnedPickReader === undefined ? undefined : learnedReaderOf(options.learnedPickReader),
+    valueCheckScoreReader: options.valueCheckScoreReader,
     learnedPickDesignationStore: options.learnedPickDesignationStore,
     accountPassReader: options.accountPassReader ?? accountPassReaderFor([7n]),
     businessAreaReader: options.businessAreaReader,
@@ -112,6 +116,13 @@ async function withServer(
     await runtime.shutdown();
   }
 }
+
+/** 성적이 아직 없는 업체다. 선정은 기록이 적어 전국 1등(K2)이다. */
+const noScore: ValueCheckScoreReader = {
+  readActive: async () => null,
+  readActiveForFirm: async () => null,
+  readActiveForFirms: async (ids) => new Map(ids.map((id) => [id, null] as const)),
+};
 
 const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
 const notOperator: OperatorGrantReader = { hasActiveGrant: async () => false };
@@ -417,7 +428,7 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
   });
 
   test("운영자 둘러보기에 include=firm-cell을 주면 고객 사업장 칸과 같은 판정의 업체 칸을 싣는다 — 학습 값이 있으면 이번 달 맞춤 대신 학습 값이다(#963)", async () => {
-    await withServer({ grants: granted, firms, learnedPickReader: learnedReader() }, async (server) => {
+    await withServer({ grants: granted, firms, learnedPickReader: learnedReader(), valueCheckScoreReader: noScore }, async (server) => {
       const response = await request(server).get(`${path}?firm=8001&include=firm-cell&include=learned-pick`);
       expect(response.status).toBe(200);
       expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
@@ -431,6 +442,17 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
       // 요청하지 않은 옛 web 응답에는 key가 없다.
       const old = await request(server).get(`${path}?firm=8001`);
       expect(old.body.rows[0]).not.toHaveProperty("firmCell");
+    });
+  });
+
+  test("이번 달 선정을 읽지 못하면 K2 값을 읽었어도 그 금액으로 메우지 않고 계산하지 못했다고 답한다(#1308)", async () => {
+    // 성적 읽기를 주지 않아 선정만 실패한다. 같은 응답의 학습 값은 읽혔다.
+    await withServer({ grants: granted, firms, learnedPickReader: learnedReader() }, async (server) => {
+      const response = await request(server).get(`${path}?firm=8001&include=firm-cell&include=learned-pick`);
+      expect(response.status).toBe(200);
+      expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
+      expect(response.body.rows[0].learnedPick.firm.position).toBeDefined();
+      expect(response.body.rows[0].firmCell).toEqual({ state: "not-computed" });
     });
   });
 

@@ -19,6 +19,8 @@ from eatbid.core.projection_models import (
     AuctionV2Projection,
     AwardProjection,
     CodeObservation,
+    ReservePriceCandidateProjection,
+    ReservePriceDrawProjection,
     SubmissionProjection,
     SupplierAccountProjection,
 )
@@ -36,6 +38,7 @@ from eatbid.source.eat.code_schemes import (
     ELIGIBILITY_AREA,
     MAIN_ITEM_RESTRICTION,
     PLANNED_PRICE_TYPE,
+    RESERVE_PRICE_SELECTION_FLAG,
     SOLO_BID_METHOD,
     SUPPLIER_ACCOUNT,
     WITHDRAWAL_FLAG,
@@ -159,6 +162,7 @@ def validate_v2_projection(projection: AuctionV2Projection) -> None:
     if len(awarded) > 1:
         raise ProjectionContractError("observed roster carries multiple award rows")
     _validate_award(projection.award, awarded=awarded)
+    _validate_reserve_price_draw(projection.reserve_price_draw)
     if not isinstance(projection.attempt_links, tuple):
         raise ProjectionContractError("projection attempt links must be a tuple")
     seen: set[tuple[str, str]] = set()
@@ -234,6 +238,48 @@ def _validate_award(
     ):
         raise ProjectionContractError("runner-up rate must be decimal or null")
     _require_instants(award.awarded_at)
+
+
+def _validate_reserve_price_draw(draw: ReservePriceDrawProjection | None) -> None:
+    """추첨 후보가 한 줄의 배열 넷으로 앉을 수 있는지 본다.
+
+    뽑힌 개수나 후보 개수(15·4)는 묻지 않는다. 전수에서 고정이어도 그 숫자는 원천의 규칙이고, 여기서 막으면
+    원천이 규칙을 바꾼 날 관측이 아니라 발행이 끊긴다(AGENTS 3).
+    """
+    if draw is None:
+        return
+    if not isinstance(draw, ReservePriceDrawProjection):
+        raise ProjectionContractError("projection reserve price draw must be a draw")
+    if not isinstance(draw.candidates, tuple) or not draw.candidates:
+        raise ProjectionContractError(
+            "projection reserve price draw requires at least one candidate"
+        )
+    if not isinstance(draw.currency, str) or not draw.currency.strip():
+        raise ProjectionContractError("projection reserve price currency is required")
+    seen: set[str] = set()
+    for candidate in draw.candidates:
+        if not isinstance(candidate, ReservePriceCandidateProjection):
+            raise ProjectionContractError(
+                "projection reserve price rows must be candidates"
+            )
+        if not isinstance(candidate.sequence, str) or not candidate.sequence.strip():
+            raise ProjectionContractError(
+                "projection reserve price sequence must be non-empty text"
+            )
+        if candidate.sequence in seen:
+            raise ProjectionContractError(
+                "projection reserve price sequences must be unique"
+            )
+        seen.add(candidate.sequence)
+        if not isinstance(candidate.ratio, Decimal) or not isinstance(
+            candidate.amount, Decimal
+        ):
+            raise ProjectionContractError(
+                "projection reserve price values must be decimal"
+            )
+        _require_code(
+            candidate.selection, namespace=RESERVE_PRICE_SELECTION_FLAG.namespace
+        )
 
 
 def _validate_attempt_link(link: AttemptLinkProjection) -> None:

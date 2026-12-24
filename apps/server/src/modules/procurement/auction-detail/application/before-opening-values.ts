@@ -46,7 +46,9 @@ export type BeforeOpeningEatbidRecord =
     readonly nationalReason: BidBoardNationalReason | null;
     readonly basis: BeforeOpeningBasis;
   }
-  | { readonly kind: "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered" };
+  | { readonly kind: "floor-rate-excluded" | "no-pass" | "not-offered" }
+  /** `readFailed`면 재료를 읽지 못해 자기 값이 있었는지 모른다(`BusinessValueRecord`). 공개 응답에는 나가지 않는다. */
+  | { readonly kind: "not-computed"; readonly readFailed?: true };
 
 export interface BeforeOpeningRowRecord {
   readonly registeredBusinessId: bigint;
@@ -146,7 +148,8 @@ export class DecideBeforeOpeningValues {
    * 1. 업체 줄(학습·구간·업체 맞춤)이 있으면 그 값(`served-before-close`).
    * 2. 업체로 이어지지 않은 사업장은 자기 값이 있을 수 없어 전국 줄이 있으면 그 값.
    * 3. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
-   *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다.
+   *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다. 재료를 읽지 못한 칸은 전국 줄로 메우지 않는다 —
+   *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308).
    * 장부에는 남기지 않는다.
    */
   private async afterCloseOf(input: BeforeOpeningInput, auctionAttemptId: bigint, closesAt: Temporal.Instant): Promise<EatbidByBusiness> {
@@ -172,7 +175,8 @@ export class DecideBeforeOpeningValues {
     for (const business of toChoose) {
       const cell = chosen.get(business.registeredBusinessId) ?? NOT_COMPUTED;
       const ownValue = cell.kind === "value" && cell.modelId !== "national";
-      if (ownValue || national === undefined) result.set(business.registeredBusinessId, cell);
+      const unread = cell.kind === "not-computed" && cell.readFailed === true;
+      if (ownValue || unread || national === undefined) result.set(business.registeredBusinessId, cell);
       else result.set(business.registeredBusinessId, servedValueOf(national, auction.baseAmount, cell.kind === "value" ? cell.nationalReason : null));
     }
     return result;
@@ -225,7 +229,7 @@ function cellsOf(
 }
 
 function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningBasis, "served-before-close">): BeforeOpeningEatbidRecord {
-  if (cell.kind !== "value") return { kind: cell.kind };
+  if (cell.kind !== "value") return cell;
   return {
     kind: "value",
     modelId: modelOf(cell.value),

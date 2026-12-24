@@ -22,6 +22,7 @@ import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./o
 import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
 import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
+import { valueReads } from "../../../../fixtures/value-reads.fixture";
 
 const principal = {
   principalId: 4n,
@@ -114,7 +115,7 @@ function subject(options: {
     },
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
-  const decide = new DecideMarketPick(snapshot, businesses, marketRoundsOf({ findRounds: async () => [] }), clock);
+  const decide = new DecideMarketPick(snapshot, businesses, marketRoundsOf({ findRounds: async () => [] }), clock, valueReads());
   const accounts = accountLearnedFirm({ businesses: lookup.kind === "found" ? [lookup.business] : [] });
   const learnedReader: LearnedPickReader = {
     read: async (input) => {
@@ -128,7 +129,7 @@ function subject(options: {
       options.ledger?.push([...input.entries]);
     },
   };
-  const learned = new DecideLearnedPick(snapshot, accounts, learnedReaderOf(learnedReader), decide);
+  const learned = new DecideLearnedPick(snapshot, accounts, learnedReaderOf(learnedReader), decide, valueReads());
   return new GetBusinessBidValue(snapshot, businesses, reader, learned, clock, ledger, options.access ?? amountAccessGate());
 }
 
