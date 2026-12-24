@@ -17,6 +17,8 @@
     0064 결정 3과 [ADR 0037](0037-poll-open-detail-refetch-policy.md)의 기준 release(최신 봉인 release 하나, 기준 모드 `poll-open`·`daily-reconcile`)는 **바꾸지 않는다**(결정 8).
   - [ADR 0011](0011-versioned-derived-analytics.md)·0060이 전제한 열린 공고 스냅숏의 build 통째 교체. 결정 7이 공고별 현재 상태로 바꾼다(재생성 가능성은 유지).
   - [ADR 0054](0054-violation-ledger-and-renotification.md) 결정 1의 긴급 목록 가운데 "정시 수집(poll-open)만 긴급" 부분. 결정 9가 감시 줄을 더한다.
+- 부분 대체: 결정 7의 마지막 문장(24시간 정시 수집은 조각 5 뒤)과 결정 8 표의 `poll-results` 행은 [ADR 0133](0133-collect-all-day-every-day.md)이
+  바꿨다(2026-12-24). 정시 수집과 개찰 결과 수집은 조각 5를 기다리지 않고 매일 24시간 돈다.
 - 보충(규칙을 더함): [ADR 0061](0061-record-scoped-exclusion.md)의 격리 대상에 "감시 줄 상세의 공고 단위 실패 응답"을 더한다(결정 3). 봉인(ADR 0025)의 등식은 바꾸지 않는다.
 - 보충(바꾸지 않고 기대는 것): [0010](0010-append-only-observations-and-revisions.md)(raw 먼저·원자적 발행),
   [0065](0065-latest-revision-is-latest-observation.md)(최신 개정본은 관측 번호 순), [0069](0069-collection-self-heals-stuck-locks.md),
@@ -324,12 +326,13 @@
      버전 행은 쓰기마다 한 줄을 잠그므로 짧은 거래 끝에서만 올린다. web 캐시 무효화만으로는 서버 파드 캐시가 비지 않기 때문에 이 키가 필요하다.
    - 재생성 가능성은 남는다(ADR 0011). 아침 재대조 뒤 core에서 전량을 다시 지어 이 표와 비교하고, 다르면 `open-auction-current-mismatch`(보통, 아침 보고)를 연다.
      옛 build형 스냅숏(`open_auction_snapshot`)은 서버 reader를 옮기는 동안 정시 수집이 지금처럼 짓고, 옮긴 뒤 걷는다(계획서 조각 5). 정시 수집을 24시간으로 늘리는 것은 그 뒤다.
+     (2026-12-24 ADR 0133: 먼저 늘렸다. 내용이 같은 회차가 활성 스냅숏 build를 다시 쓰므로 조각 5를 기다리지 않는다.)
 8. **정해진 회차는 안전망 겸 재대조로만 남고, 사건과 같은 사실을 두 번 다르게 쓰지 않는다는 것을 시험과 경보가 증명한다.**
 
    | 회차 | 지금 역할 | 바뀐 역할 |
    |---|---|---|
-   | `poll-open` | 새 공고 + 변경, 평일 낮 | 같은 일, **24시간 10분마다**(빈 회차 61%라 싸다). 새 공고도 여전히 부를 수 있다 — 감시 줄의 안전망 |
-   | `poll-results` | 개찰 결과, 평일 오전 | 그대로 + 이음 제출 |
+   | `poll-open` | 새 공고 + 변경, 평일 낮(2026-12-24부터 24시간, ADR 0133) | 같은 일, **24시간 10분마다**(빈 회차 61%라 싸다). 새 공고도 여전히 부를 수 있다 — 감시 줄의 안전망 |
+   | `poll-results` | 개찰 결과, 평일 오전(2026-12-24부터 매일 24시간 5분마다, ADR 0133) | 그대로 + 이음 제출 |
    | `daily-reconcile` 07:00 | 강제 전체 재호출 | 그대로 + 이음 제출. **처음 본 공고 수 = 감시 줄과 정시 수집이 함께 놓친 수**로 경보(결정 9) |
    | `learned-pick-values` 17:10·21:10 | 값의 유일한 생산자 | `values-reconcile` 하루 1회(04:40): 빠진 줄 채우기 + 표본 비교. 학습과 같은 mutex를 잡아 매달 3일에는 학습·미리 계산이 끝난 뒤에 돈다 |
    | `history-marts` 4회/일 | 과거 기록 mart | 그대로(전량 읽기라 무겁다). 사건이 바꾸는 사업장 파생값은 이 mart에 기대지 않는다 |
@@ -378,7 +381,7 @@
    - 감시 줄 회차가 끝에 바깥 heartbeat를 직접 보낸다(보류 중에도). 바깥 쪽 유예는 `watch-tick-gap`과 같은 25분으로 둬 호스트 재시작과 한 회차 실패로 깨우지 않는다. 기대 평가기(15분)가
      죽어도 감시 줄의 죽음은 바깥이 안다. 평가기 자신의 heartbeat는 그대로다.
    - "평일 낮" 전제 넷(`capture-freshness` 상수, `collection_source.judge_*` 행 값, `cluster.py`의 poll-open만 긴급, 0054 결정 1)을 한 변경에서 모드별
-     기준 표 값으로 바꾼다. 기준은 `ingest.collection_source`가 갖는다(ADR 0092 결정 4).
+     기준 표 값으로 바꾼다. 기준은 `ingest.collection_source`가 갖는다(ADR 0092 결정 4). (2026-12-24 ADR 0133 결정 4가 이 넷의 새 규칙을 정했다.)
    - Alertmanager 개념 넷: 중복 제거·묶음은 이미 있다. **침묵**은 `monitoring.violation`에 `silenced_until`·`acknowledged_at` 열을 더한다(0054가 허용한 열).
      **억제**는 규칙 하나다 — `watch-tick-gap` 또는 보류가 열려 있으면 `auction-e2e-slo`·`watch-missed-new`는 새 통지를 내지 않고 상태 보고에만 싣는다.
 10. **수집 관제 화면(#536)은 버리지 않고 그 위에 잇는다.** #602·#619의 판정 없이 읽는 원칙(ADR 0092 결정 5)을 지키며, 새 칸은 응답을 넓히지 않고

@@ -241,7 +241,7 @@ spec:
           - *task-project
           - *task-marts
 
-    # 개찰 결과 전용 DAG다(2026-10-11, EAT-335, ADR 0064). 평일 오전 5분마다 목록을 다 읽고 상태 라벨이 바뀐
+    # 개찰 결과 전용 DAG다(2026-10-11, EAT-335, ADR 0064). 매일 5분마다(ADR 0133) 목록을 다 읽고 상태 라벨이 바뀐
     # 공고의 상세만 다시 불러 명단을 core에 앉힌다. discover·capture만 결과 전용 semaphore key를 쓰는 변형으로
     # 바꾼다 — 재대조를 나눈 것과 같은 이유다.
     #
@@ -970,7 +970,12 @@ spec:
         mutexes:
           # core 발행과 다른 mutex를 쓴다. 같은 mutex면 mart 빌드가 다음 수집의 발행을 막아 소스
           # 관측이 늦어진다. mart는 파생물이라 stale이 정상 상태다(ADR 0011·0034).
-          - name: eatbid-mart-build
+          #
+          # 과거 기록 mart·학습·값 계산의 `eatbid-mart-build`와도 다르다(ADR 0133 결정 3). 그쪽은 core 전량을 몇십 분씩
+          # 읽는데, 정시 수집이 밤에도 돌면서 함께 쓰면 20:40·21:36·매달 3일 03:10마다 회차가 그 뒤에 서서 새 공고가 늦고
+          # 수집 멈춤 긴급 경보가 거짓으로 난다. 스냅샷 build는 목록 몇 쪽과 열린 공고의 개정본만 읽어 그 부하에 더하는 것이
+          # 작다. 이 mutex를 잡는 poll-open·daily-reconcile만 스냅샷을 활성화하므로 활성 build 다툼도 여기서 줄 세운다.
+          - name: eatbid-open-snapshot-build
       container:
         image: eatbid-dataplane
         imagePullPolicy: IfNotPresent
@@ -1424,7 +1429,7 @@ spec:
     # 예약 entrypoint다(EAT-254). `retain_until`이 지난 superseded build의 mart 행을 회수한다 — ADR 0034가
     # 허용한 유일한 공개 mart 행 삭제이며 build 원장 행은 남긴다. `eatbid-mart-build` mutex를 잡지 않는
     # 이유: superseded는 종착 상태라 활성화와 같은 행을 다투지 않고, 잡으면 첫 회수(수천만 행)가 그동안
-    # 화면의 build 전환을 막는다. 대신 CronWorkflow가 수집이 없는 새벽에 부른다(mart-reap.yaml).
+    # 화면의 build 전환을 막는다. 부르는 시각은 mart-reap.yaml이 갖는다.
     - name: reap-marts
       outputs:
         parameters:
@@ -1455,10 +1460,63 @@ spec:
           - *env-r2-access-key
           - *env-r2-secret-key
 
+    # 운영자 entrypoint다(#1293, ADR 0134). 추첨 후보 표가 생기기 전에 공개한 공고의 후보를 정규화 기록에서 옮기는 일회성
+    # 이행이다. 운영 DB 쓰기라 예약하지 않는다. `draw-mode`를 주지 않으면 옮길 양만 세고 아무것도 쓰지 않는다. 옮기려면
+    # 그 수와 디스크 여유를 본 사람이 승인을 받아 `copy`를 직접 적는다(runbook §4.15). `opened-from`은 꼭 적는다. 비우면
+    # CLI가 거절하고, 모든 공고를 다룰 때만 `all`을 적는다.
+    #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws
+    #     -p draw-mode=copy -p opened-from=<YYYY-MM-DD>
+    # 공고 id 범위마다 커밋하고 이미 있는 줄은 건드리지 않으므로 중간에 멈춰도 다시 제출하면 남은 것부터 채운다. 쥐는
+    # 자원이 없어 멈춘 뒤 풀 자물쇠도 없다. 계산은 PostgreSQL 안에서 돌고 이 pod는 결과를 기다린다.
+    - name: backfill-reserve-price-draws
+      inputs:
+        parameters:
+          # 이름이 `mode`가 아닌 것은 수집 모드가 workflow 인자 `mode`를 이미 쓰기 때문이다.
+          - name: draw-mode
+            value: count
+          - name: opened-from
+            value: ""
+      outputs:
+        parameters:
+          - name: opened-from
+            valueFrom: { path: /tmp/eatbid/opened_from }
+          - name: draws
+            valueFrom: { path: /tmp/eatbid/draws }
+          - name: auctions-without-candidates
+            valueFrom: { path: /tmp/eatbid/auctions_without_candidates }
+          - name: estimated-bytes
+            valueFrom: { path: /tmp/eatbid/estimated_bytes }
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid backfill-reserve-price-draws
+            --mode "$EATBID_DRAW_MODE" --opened-from "$EATBID_OPENED_FROM"
+            --result-dir "$EATBID_RESULT_DIR"
+        resources:
+          requests:
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        env:
+          - name: EATBID_DRAW_MODE
+            value: "{{inputs.parameters.draw-mode}}"
+          - name: EATBID_OPENED_FROM
+            value: "{{inputs.parameters.opened-from}}"
+          - *env-result-dir
+          - *env-database-url
+          # R2는 쓰지 않지만 프로세스 설정은 명령별이 아니라 다섯이 다 있어야 뜬다(next-backfill-window 주석).
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
     # 예약 entrypoint다(EAT-300, ADR 0060). 과거 기록 mart(회차 요약·낙찰률 분포·참가제한지역 회차 #922)를 최신 발행까지 반영해 다시
     # 만든다. 입력 release·발행은 CLI가 원장에서 고르고, 최신 발행을 이미 반영한 활성 build가 있으면 아무것도 하지
-    # 않고 성공한다. 발행 DAG의 marts와 같은 mutex를 잡는다 — 두 build가 같은 mart의 활성 포인터를 동시에 옮기면
-    # 한쪽이 partial unique index에 끊기고, 같은 core를 동시에 전량 읽으면 단일 노드 DB가 두 배로 눌린다.
+    # 않고 성공한다. 업체 mart·학습·값 계산과 같은 mutex를 잡는다 — 같은 core를 동시에 전량 읽으면 단일 노드 DB가 두 배로
+    # 눌린다. 발행 DAG의 스냅샷 단계는 전량 읽기가 아니라서 따로 잡는다(ADR 0133 결정 3).
     - name: history-marts
       synchronization:
         mutexes:

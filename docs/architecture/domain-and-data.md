@@ -2,7 +2,7 @@
 id: DOMAIN-AND-DATA
 status: active
 canonical_for: domain-model-ssot-and-code-schemes
-last_reviewed: 2026-10-07
+last_reviewed: 2026-12-24
 review_trigger: authority-schema-identity-or-code-scheme-change
 ---
 
@@ -42,7 +42,8 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 수집이 "정상이면 어떠해야 하나"는 `ingest.collection_source`가 소유한다([ADR 0092](../adr/0092-collection-expectations-in-one-ingest-table.md)).
 (source, mode)마다 예약 주기, 최소 건수(0건 성공 판정), 공고가 실제로 나온 마지막 회차 기준의 신선도와 판정 창을 분 단위 정수로 적고,
 값마다 판정 규칙 버전과 근거 실측을 함께 든다. 행은 마이그레이션 시드로만 바뀐다. 관측(`ingest.run`)과 기준(이 표)을 나눠, 기준이
-바뀌어도 관측은 그대로다. 감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
+바뀌어도 관측은 그대로다. 판정 창은 0건이 이어지는 것을 사고로 볼 시간대이지 수집이 도는 시간대가 아니다 — 정시 수집은 매일 24시간 돈다(ADR 0133).
+감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
 `last_success_at`·연속 실패 수처럼 `ingest.run`에서 셀 수 있는 값은 저장하지 않는다.
 
 감시 줄(ADR 0115 결정 3)의 운영 상태는 표 셋이 소유한다(#806). `ingest.watch_tick`은 감시 회차마다 결과(`no-new`·`published`·
@@ -237,6 +238,7 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
 
 - `BidSubmission`: 업체, 제출/취소 상태, 제출 시각, 금액, 투찰률, 순위, source status
 - `AwardDecision`: 낙찰/유찰/재공고 등 결정, 결정 시각, 선택된 submission/업체, 원본 근거
+- `ReservePriceDraw`: 복수예정가격 추첨 후보(번호·배율·금액)와 원천이 말한 뽑힘 표시
 - withdrawal은 낙찰 실패와 다른 상태다.
 - 동일 공고의 source revision에 따라 결과가 정정될 수 있으므로 관측 이력을 보존한다.
 
@@ -292,6 +294,13 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
   좌표다. 파티션 테이블을 참조하는 FK는 동작하지만 연도 추가 때마다의 `DETACH`/`ATTACH`와 씨름하게
   되므로 운영 절차의 단순함을 참조 무결성 위에 둔다. 대신 projector가 같은 트랜잭션에서 좌표의 존재와
   그 행의 판정 코드가 `002`인지 검증한다.
+- **추첨 후보는 revision당 한 줄이고 배열 넷이 같은 자리끼리 후보 하나다**(#1293,
+  [ADR 0134](../adr/0134-reserve-price-draw-and-opening-day.md) 결정 1). `core.reserve_price_draw`가 번호
+  (`candidate_sequences`, 명단의 `draw_numbers`가 가리키는 코드), 기초금액 대비 배율(`candidate_ratios`), 금액
+  (`candidate_amounts`)과 뽑힘 표시의 코드값 id(`selection_code_value_ids`, `eat:reserve-price-selection-flag`)를 갖는다.
+  길이가 어긋나거나 빈 자리가 있으면 check 제약이 거절한다. 뽑힘은 원천 표시 그대로다. 업체가 고른 번호 수로 다시 세지 않고,
+  예정가격(`planned_amount`)을 후보의 평균으로 채우지 않는다. 줄이 없으면 그 revision에서 추첨을 관측하지 못했거나, 표가 생기기
+  전에 공개한 revision이라 옮기지 않은 것이다. 지난 공고는 가장 새 revision만 옮긴다(결정 2).
 - **재발행은 upsert 멱등이다.** `on conflict ... do nothing` 뒤 기존 행을 읽어 값이 같은지 확인하고
   다르면 실패로 끊는다. 삭제-재삽입은 봉인된 발행물의 append-only 계약과 어긋나고 부분 실패가 현재
   공개 뷰를 비운다.
@@ -500,7 +509,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 계산 상태(대기·계산 중·끝·실패)는 열로 두지 않는다. dataplane은 app에 쓰지 않으므로 서버가 `mart.value_model_score_target`과
 `mart.build`에서 파생한다 — 활성 성적에 그 기간을 담은 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
-`failed`면 실패, 없으면 대기다. 실패한 대상은 운영자가 빼고 다시 넣어야 다시 계산된다.
+`failed`면 실패, 없으면 대기다. DB 일시 오류로 실패한 대상은 모두 세 번까지 저절로 다시 계산되고, 그 밖의 실패는 다음 달이 되거나 운영자가 빼고
+다시 넣어야 다시 계산된다(ADR 0123 2026-12-24 보완).
 
 #### 운영 사건 (`app.operator_event`)
 
@@ -900,14 +910,18 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 아니라 그 줄이 처음 실린 build의 활성화 시각을 읽는다. 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래
 안에서 값을 정한다.
 
-- `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇고, 없던 공고만 이 build의 활성화 시각을 받는다.
+- `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇는다. 거기 없는 공고는 보존 중인 물린 build
+  가운데 가장 먼저 활성이 된 것의 값을 잇고(잠시 빠졌다 돌아온 공고), 어디에도 없던 공고만 이 build의 활성화 시각을 받는다. 실패한 build는
+  보지 않는다.
 - `mart.org_round_summary.result_visible_at`: 앞 활성 회차 요약 build에 명단 없이 있던 회차에 명단(`list_count`)이 생긴 때 그 build의 활성화
   시각을 받고, 이미 명단이 있던 회차는 값을 잇는다. 명단이 없으면 null이다.
 - 둘 다 null은 "모름"이다. 앞 활성 build가 없는 첫 build, 열이 생기기 전부터 있던 줄, 앞 build에 없다가 명단을 들고 처음 나타난 회차(백필·재처리로
   들어온 지난 회차)가 그렇다 — 지금 시각으로 메우면 이미 있던 줄 수천 건이 방금 들어온 것으로 보인다(AGENTS 3). 활성 build 안에서 최근 줄부터
   읽는 인덱스 `(build_id, *_visible_at desc)`가 각각 있다.
 
-`ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`가 있다.
+`ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`와,
+수집 감시·수집 표지·운영자 관제가 갈래마다 가장 최근에 시작한 회차를 찾는 인덱스 `ingest_run_mode_started_idx (mode, started_at desc)`가 있다. 이 표의 행은
+지우지 않는다.
 
 `mart.open_auction_snapshot`은 목록 관측만으로 만들어지지 않는다. 목록에는 마감·기초금액·참여 수만
 있고 하한율·품목·지역·기관 이름·제목·공고번호가 없어서, 빌더가 같은 `auction_attempt`의 **최신
@@ -1007,7 +1021,8 @@ build 하나가 대상 업체 전부의 성적을 담는다 — 한 업체를 �
 unique index로 강제된다. 표본 수(`sample_n`)는 조회 시점의 코호트에 따라 달라지므로 행이 아니라
 응답이 싣는다. 자세한 것은 [ADR 0034](../adr/0034-mart-build-identity-and-atomic-activation.md)다.
 
-**언제 다시 만드는가(ADR 0060, EAT-300).** 열린 공고 스냅샷은 poll-open·daily-reconcile 발행마다 새 build가 된다.
+**언제 다시 만드는가(ADR 0060, EAT-300).** 열린 공고 스냅샷은 poll-open·daily-reconcile 발행마다 새 build가 된다. 새로 지어도 같은 내용이면
+활성 build를 최대 25분 동안 그대로 쓴다([ADR 0133](../adr/0133-collect-all-day-every-day.md) 결정 2).
 과거 기록 mart(`org_round_summary`+`org_round_summary_item`, `win_rate_distribution_monthly`)는 발행마다 만들지 않고
 예약 `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 가장 늦게 발행된 publication을 입력으로 만든다 —
 그 build의 `publication_id`는 "여기까지 반영했다"는 계보이고 계산 범위는 여전히 core 전량이다. build 원장은

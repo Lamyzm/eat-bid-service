@@ -1,8 +1,9 @@
 """모듈 책임: 공고 한 건의 투영을 호출자가 잠근 트랜잭션 안에서 attempt·revision·기관 관계로
-앉히고, v2 투영이면 명단·낙찰·사슬 writer를 같은 커서로 잇는다.
+앉히고, v2 투영이면 명단·낙찰·추첨 후보·사슬 writer를 같은 커서로 잇는다.
 
 값 검증은 `projection_validation`, 코드 해소는 `postgres_code_values`, 명단 grain은
-`postgres_roster_writer`·`postgres_supplier_writer`·`postgres_lineage_writer`가 각각 소유한다.
+`postgres_roster_writer`·`postgres_supplier_writer`·`postgres_reserve_price_writer`·`postgres_lineage_writer`가
+각각 소유한다.
 여기 남는 것은 "무엇을 어떤 순서로 잠그고 쓰는가"뿐이다.
 """
 
@@ -16,6 +17,7 @@ import psycopg
 from eatbid.core.models import AuctionProjection
 from eatbid.core.postgres_code_values import resolve_code_value, resolve_label
 from eatbid.core.postgres_lineage_writer import LineageProjectionWriter
+from eatbid.core.postgres_reserve_price_writer import ReservePriceProjectionWriter
 from eatbid.core.postgres_roster_writer import RosterProjectionWriter
 from eatbid.core.projection_models import (
     AppliedProjectionCounts,
@@ -55,9 +57,11 @@ class CanonicalProjectionWriter:
         self,
         roster: RosterProjectionWriter | None = None,
         lineage: LineageProjectionWriter | None = None,
+        reserve_price: ReservePriceProjectionWriter | None = None,
     ) -> None:
         self._roster = roster or RosterProjectionWriter()
         self._lineage = lineage or LineageProjectionWriter()
+        self._reserve_price = reserve_price or ReservePriceProjectionWriter()
 
     def apply(
         self,
@@ -152,6 +156,13 @@ class CanonicalProjectionWriter:
                 revision_id=revision_id,
                 attempt_id=attempt_id,
                 observed_at=observed_at,
+                allow_insert=allow_insert,
+            )
+            counts += self._reserve_price.apply(
+                cursor,
+                projection=projection,
+                revision_id=revision_id,
+                attempt_id=attempt_id,
                 allow_insert=allow_insert,
             )
             counts += self._lineage.apply(

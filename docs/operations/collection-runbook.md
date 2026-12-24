@@ -2,7 +2,7 @@
 id: COLLECTION-RUNBOOK
 status: active
 canonical_for: collection-workflow-recovery-procedures
-last_reviewed: 2026-09-18
+last_reviewed: 2026-12-24
 review_trigger: workflow-template-stage-or-publication-lineage-change
 ---
 
@@ -161,7 +161,9 @@ spec:
 **detail run** id다. Succeeded 뒤 §1.2의 확인 SQL을 이 publication id로 돌린다.
 
 이어서 `marts`를 같은 세 값으로 부른다(`entrypoint: marts`, 파라미터 동일). poll-open·daily-reconcile 발행이면
-열린 공고 스냅샷을 만들고, 그 밖의 발행이면 과거 기록 mart를 만든다(ADR 0060). mart의 `--as-of`는 이
+열린 공고 스냅샷을 만들고, 그 밖의 발행이면 과거 기록 mart를 만든다(ADR 0060). 이 진입점의 mutex는 `eatbid-open-snapshot-build`라
+예약 `history-marts`(`eatbid-mart-build`)와 서로 기다리지 않는다. 과거 기록 mart를 짓는 동안 예약 회차(07:40·12:40·16:40·20:40)가 겹치면
+한쪽 활성화가 거절될 수 있다. 공개된 build는 그대로이므로 실패한 쪽만 다시 돌린다(ADR 0133 결정 3). mart의 `--as-of`는 이
 Workflow의 `creationTimestamp`이고 활성 build 전환은 여기서 일어난다(ADR 0034). 두 Workflow를 하나로
 묶지 않는 이유는 `workflowTemplateRef`를 쓰는 Workflow가 자기 template을 더할 수 없고 `scheduled-pipeline`
 DAG는 `discover`부터 시작하기 때문이다.
@@ -492,7 +494,8 @@ kubectl -n eatbid rollout status deployment/argo-workflows-workflow-controller
 - 전진 CronWorkflow의 `decide`는 `has-window=false`를 내고 `run`을 건너뛴다. Workflow는 성공으로 끝난다.
 - poll-open·daily-reconcile의 `discover`는 소스를 부르기 전에 exit 75로 끝난다. run·release는 만들지 않는다.
   Workflow는 실패로 남고 `cron-workflow:eatbid-poll-open` 위반이 critical로 열린다.
-- `source-hold` 기대(critical)가 보류 자체를 위반으로 든다. 풀리면 해소된다.
+- `source-hold` 기대(critical)가 보류 자체를 위반으로 든다. 풀리면 해소된다. 밤 23~07시에는 보류가 걸릴 때 한 번만 알리고, 보류와 그 때문에 실패한
+  poll-open 회차를 아침 7시 뒤 첫 회차에 다시 알린다(ADR 0133 결정 4).
 
 할 일은 재시도가 아니다:
 
@@ -645,8 +648,8 @@ replay로 해소돼도 미반영 표시는 다음 poll-open 스냅샷 build까�
   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint history-marts
   ```
 
-  같은 mutex `eatbid-mart-build`를 잡으므로 poll-open 스냅샷 단계와 겹치면 그쪽이 기다린다. 업무 시간에는 되도록
-  예약에 맡긴다.
+  mutex `eatbid-mart-build`를 업체 mart·학습·값 계산과 함께 쓰므로 겹치면 값 계산(07~22시 매시 :54)이 기다린다. 정시 수집의 스냅샷 단계는
+  다른 mutex라 기다리지 않는다(ADR 0133). 업무 시간에는 되도록 예약에 맡긴다.
 - 배포 주의: 이 변경의 마이그레이션(`mart.build` 열 추가)은 mart build가 도는 동안 `lock_timeout` 5초에 걸려 실패한다.
   20:40 회차가 끝난 뒤(대략 21:30 이후, workflow 목록으로 확인)나 예약 회차 사이의 주말에 배포한다.
 
@@ -693,7 +696,7 @@ select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, 
    order by b.build_id desc limit 5;
   ```
 
-- 손으로 한 번 다시 돌린다(예약을 기다리지 않음). 같은 mutex를 잡으므로 업무 시간에는 poll-open 스냅샷 단계 뒤에 선다.
+- 손으로 한 번 다시 돌린다(예약을 기다리지 않음). 같은 mutex를 잡는 과거 기록 mart가 돌고 있으면 그 뒤에 시작한다.
 
   ```powershell
   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-values
@@ -760,5 +763,59 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 
 - 늦은 공고 하나를 골라 단계별 시각을 본다. 감지(`first_listed_at`) → raw(`first_raw_at`) → 발행(`first_published_at`) →
   보임(`first_visible_at`) → 값(`first_valued_at`) 가운데 어디서 벌어졌는지가 원인이다. 감지가 늦으면 수집 회차가 돌지 않은 것이고
-  (§4.4, `cron-workflow`), 발행 뒤 보임이 늦으면 `marts` 단계(`eatbid-mart-build` mutex)를 본다.
+  (§4.4, `cron-workflow`), 발행 뒤 보임이 늦으면 `marts` 단계(`eatbid-open-snapshot-build` mutex)를 본다.
 - 처음 본 시각은 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover만 적는다. 백필은 적지 않는다.
+
+### 4.15 지난 공고의 예비가격 후보 옮기기 — `backfill-reserve-price-draws` (2026-12-24, #1293, ADR 0134)
+
+`core.reserve_price_draw`는 새로 투영하는 공고부터 채워진다. 그 전에 공개한 공고는 이 명령이 공고마다 가장 새 개정본 하나씩 옮긴다. **옮기기는
+운영 DB 쓰기라 사장님 승인을 받은 뒤 사람이 제출한다.** 예약하지 않는다. 옮기지 않아도 화면은 열리고, 지난 공고의 다시 보기에서 번호 단계만
+빠진다.
+
+| 인자 | 값 | 비우면 |
+| --- | --- | --- |
+| `draw-mode` | `count`(옮길 양만 셈, 쓰지 않음), `copy`(옮김) | `count` |
+| `opened-from` | 개찰 예정일의 시작(한국 시간, `YYYY-MM-DD`). 그날부터 열린 공고만 다룬다. 모든 공고는 `all` | 명령이 거절하고 끝난다 |
+
+1. 릴리스를 확인한다. 표를 만든 마이그레이션과 투영이 함께 나가 있어야 한다. 새 공고의 줄이 생기고 있으면 된다. 배포 전에 시작한
+   재처리(`replay`)가 남아 있으면 끝난 뒤에 제출한다. 옛 이미지는 줄을 만들지 않으므로 옮기기가 지나간 범위에 줄 없는 공고를 늦게 남길 수 있다.
+
+   ```sql
+   select count(*) as draws, max(auction_revision_id) as last_revision_id from core.reserve_price_draw;
+   ```
+
+2. 옮길 양을 센다. 아무것도 쓰지 않는다. 날짜는 화면이 여는 최근 1년(366일)의 첫날로 바꾼다.
+
+   ```powershell
+   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws -p draw-mode=count -p opened-from=2025-12-24
+   ```
+
+   결과의 `draws`가 옮길 줄 수이고 `estimated-bytes`가 표와 색인의 예상 크기다. 한 줄은 860바이트로 어림한다(합성 7만 5천 줄 실측). WAL도 비슷한
+   크기로 쌓인다. 노드 여유가 `estimated-bytes`의 세 배에 5GB를 더한 것보다 적으면 시작하지 않는다.
+   최근 1년은 로컬 합성 자료로 세기 20초, 옮기기 1분쯤이다. 운영은 디스크에서 읽어 더 걸린다. 여기서 걸린 시간의 네 배를 옮기는 시간으로 본다.
+   **승인을 여쭙기 전에 `opened-from`, `draws`, `estimated-bytes`, 걸린 시간을 적어 둔다.** 성공한 Workflow는 1시간 뒤 지워진다.
+   `auctions-without-candidates`는 정규화 기록에 후보가 없는 공고다. 유찰과 개찰 전 공고가 여기에 들어가므로 0이 아닌 것이 정상이다.
+3. 승인을 받고 최근 1년을 옮긴다. 날짜는 2번과 같게 적는다.
+
+   ```powershell
+   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-reserve-price-draws -p draw-mode=copy -p opened-from=2025-12-24
+   ```
+
+   공고 id 5,000개마다 커밋하고 로그에 `mode=copy opened-from=… auction=<지금>/<끝> draws=…` 한 줄을 남긴다. 발행 mutex를 잡지 않으므로 정시 수집은
+   그대로 돈다. 공고 id는 개찰일 순서가 아니고 빈 번호도 많아 `draws`가 고르게 늘지 않는다. 진행은 `auction`으로 본다.
+4. 끊기면 같은 명령을 다시 제출한다. 이미 있는 줄은 건너뛰고 빠진 줄만 채운다. 풀어야 할 자물쇠는 없다. exit 69는 같은 개정본을 다시
+   투영하는 재처리와 부딪혔다는 뜻이다. 고칠 것 없이 다시 제출하면 된다.
+5. 끝나면 2번을 다시 제출해 `draws`가 0인지 확인한다. 0이 아니면 3번을 한 번 더 제출한다.
+6. 옛 공고까지 옮기기로 하면 `opened-from=all`로 2~5번을 되풀이한다. 이미 옮긴 최근 1년은 건너뛴다.
+
+- 뽑힘 표시(`CHC_YN`)가 Y·N이 아닌 후보도 투영과 똑같이 새 코드값으로 옮긴다. 응답에서는 뽑힘 여부가 null로 나간다. 아래 조회에 Y·N 말고 다른 코드가
+  있으면 뜻부터 확인한다.
+
+  ```sql
+  select value.code, value.code_value_id from core.code_value value join core.code_scheme scheme using (code_scheme_id)
+   where scheme.namespace = 'eat:reserve-price-selection-flag';
+  ```
+
+- `reserve_price_draw_candidates_present` 위반으로 멈추면 번호·배율·금액 가운데 빈 칸이 있는 정규화 기록이 있다는 뜻이다. 그 묶음만 취소되고
+  앞 묶음은 남는다. 값을 채워 넣지 말고 그 기록부터 확인한다.
+- 잘못 옮겼으면 `core.reserve_price_draw`에서 그 개정본의 줄을 지우고 다시 제출한다. 원본은 정규화 기록에 그대로 있다.

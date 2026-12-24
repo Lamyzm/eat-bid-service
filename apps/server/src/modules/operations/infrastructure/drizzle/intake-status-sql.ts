@@ -27,8 +27,8 @@ function utc(column: SQL): SQL {
  * 없고, 열을 더하는 일은 마이그레이션 lane이라 L1에서 하지 않았다. 열이 생기면(#949) 이 상수를 지우고 그 열을 읽는다 — 그 전까지 서버에서
  * 수집 모드 이름을 적는 곳은 여기 하나다.
  *
- * 새 공고는 `poll-open`, 개찰 결과는 `poll-results`와 `poll-open`이다 — 오후 개찰은 `poll-open`이 맡는다(poll-results 예약은 평일 09~12시뿐,
- * infra/base/workflows). 표에 없는 모드는 어느 갈래에도 들지 않는다: `replay`·`backfill`은 재처리라 돌 때 `수집 중`으로 보이면 안 되고,
+ * 새 공고는 `poll-open`, 개찰 결과는 `poll-results`와 `poll-open`이다 — 둘 다 매일 24시간 돌고(infra/base/workflows) `poll-open`도 상태가 바뀐
+ * 공고의 명단을 받으므로 어느 쪽이 끝나도 결과 갈래는 새롭다. 표에 없는 모드는 어느 갈래에도 들지 않는다: `replay`·`backfill`은 재처리라 돌 때 `수집 중`으로 보이면 안 되고,
  * `daily-reconcile`은 한 회차가 수 시간이라(2026-09 최대 406분) 넣으면 매일 아침 `수집 늦음`이 되며, `watch`는 화면 줄을 만들지 않는다.
  */
 export const INTAKE_LANE_MODES = [
@@ -82,7 +82,7 @@ export function intakeStatusQuery(asOf: Temporal.Instant): SQL {
        group by lane_mart.lane
     ),
     src as (
-      select lm.lane, s.mode, s.judge_weekdays_only, s.judge_start_hour, s.judge_end_hour
+      select lm.lane, s.mode
         from lane_mode lm
         join ingest.collection_source s on s.source = lm.source and s.mode = lm.mode
     ),
@@ -123,12 +123,7 @@ export function intakeStatusQuery(asOf: Temporal.Instant): SQL {
     )
     select l.lane,
            coalesce(
-             json_agg(json_build_object(
-               'mode', src.mode,
-               'judge_weekdays_only', src.judge_weekdays_only,
-               'judge_start_hour', src.judge_start_hour,
-               'judge_end_hour', src.judge_end_hour
-             ) order by src.mode) filter (where src.mode is not null),
+             json_agg(src.mode order by src.mode) filter (where src.mode is not null),
              '[]'::json
            ) as modes,
            ${utc(sql`max(f.last_published_at)`)} as last_published_at,
