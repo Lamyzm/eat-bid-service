@@ -9,7 +9,12 @@ import { methodBars, selectedWins } from '../utils/present-methods';
 import '@/app/(workspace)/work/_components/short-tile.css';
 import './value.css';
 
-const BASIS = '최근 1년 eatbid면 낙찰';
+/** 낮은 칸에서는 기간을 접는다. 기간은 펼친 칸의 설명에도 있다. */
+const BASIS = (
+  <>
+    <span data-slot='value-period'>최근 1년 </span>eatbid 값이었다면 낙찰
+  </>
+);
 
 export function ValueFace({ methods }: Pick<MyValueMethodWinsV1Response, 'methods'>) {
   const won = selectedWins(methods);

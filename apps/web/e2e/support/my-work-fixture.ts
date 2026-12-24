@@ -14,10 +14,12 @@ import {
   myValueMethodWinsV1Operations
 } from '@eatbid/contracts/api/v1/me';
 
+import { BOARD_ORGANIZATION_ID } from './auction-board/world';
 import { methodsResponse } from './home/responses';
 import { homeSource, linkedBusinesses } from './home/source';
 import { HOUR, instantSecondsIso } from './open-auction-rows';
 import { workAccountOf, workBusinesses, type WorkAccount } from './work/account';
+import { workDetailResponse } from './work/detail-response';
 import { openWorkNotices, type WorkNotice } from './work/notices';
 import {
   bidHistoryResponse,
@@ -101,6 +103,8 @@ function publicResponse(
   const organization = /\/organizations\/(\d+)\/(rounds|bidders)$/.exec(pathname);
   if (organization === null) return undefined;
   const [, id, kind] = organization;
+  // 상세 표본의 학교다. 상세 응답기가 답한다.
+  if (id === BOARD_ORGANIZATION_ID) return undefined;
   return Response.json(
     kind === 'rounds'
       ? organizationRoundsResponse(id!, params.get('floorRate') ?? undefined)
@@ -180,7 +184,8 @@ export async function myWorkResponse(request: Request): Promise<Response | undef
   const notices = () => (account.scene === 'empty' ? [] : openWorkNotices());
   const found =
     publicResponse(pathname, searchParams, account, notices) ??
-    privateResponse(pathname, searchParams, account, notices);
+    privateResponse(pathname, searchParams, account, notices) ??
+    (await workDetailResponse(request, account, notices));
   if (found !== undefined && account.scene === 'slow') await Bun.sleep(SLOW_MILLISECONDS);
   return found;
 }

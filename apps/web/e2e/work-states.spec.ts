@@ -308,3 +308,29 @@ test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히
   await expect(tile(page, 'list').getByRole('button', RETRY)).toBeVisible(GIVEN_UP);
   await expect(rows(page)).toHaveCount(0);
 });
+
+test('다른 학교의 기록을 읽는 동안 앞 학교의 지난 낙찰값을 새 학교의 것처럼 남기지 않는다', async ({
+  page
+}) => {
+  let hold = false;
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  await signInWork(page, '3');
+  await page.route('**/api/v1/organizations/*/rounds?*', async (route) => {
+    if (hold) await released;
+    await route.fallback();
+  });
+  await page.goto('/work');
+  await workReady(page);
+  const past = card(page).locator('[data-slot="card-records"] h4');
+  await expect(past).toBeVisible();
+  const school = await card(page).locator('h3').innerText();
+  hold = true;
+  await rows(page).locator('[data-notice]').filter({ hasNotText: school }).first().click();
+  await expect(card(page).locator('h3')).not.toHaveText(school);
+  await expect(past).toHaveCount(0);
+  await expect(
+    card(page).locator('[data-slot="card-records"] [data-slot="skeleton"]')
+  ).toBeVisible();
+  release();
+  await expect(past).toBeVisible();
+});

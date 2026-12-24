@@ -5,6 +5,7 @@
 import { maxOpeningDaySidos, openingDayListSpanDays } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
+import type { RoundSummaryRelation } from "../../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
 import { KST_TIME_ZONE } from "../../../domain/kst-month";
 import type { OpeningDayListWindow } from "../../application/opening-day-list-reader";
@@ -31,13 +32,12 @@ const maxCountRows = openingDayListSpanDays * maxOpeningDaySidos + 1;
  * (build, 개찰 시각) 색인 범위로 1년 치 공고를 한 번 읽고, 낙찰이 없는 공고(약 10%)에서만 개정본의 상태를 찾는다. 고르는 규칙은 `selectableRound`와
  * 같다. 그 식을 그대로 쓰지 않고 둘로 나눈 까닭은 planner가 OR 안의 상태 찾기를 1년 치 공고 모두에 셈하기 때문이다.
  */
-export function openingDayListQuery(input: OpeningDayListWindow & { readonly buildId: bigint }): SQL {
+export function openingDayListQuery(rounds: RoundSummaryRelation, input: OpeningDayListWindow): SQL {
   return sql`
     with year_round as materialized (
       select summary.auction_revision_id, summary.opened_at, summary.region_sido_code_value_id, summary.winner_supplier_party_id
-        from mart.org_round_summary summary
-       where summary.build_id = ${input.buildId}::bigint
-         and ${windowPredicate(sql`summary.opened_at`, input)}
+        from ${rounds.rows} summary
+       where ${windowPredicate(sql`summary.opened_at`, input)}
          and summary.quarantine_reason is null
     ), summary as (
       select year_round.opened_at, year_round.region_sido_code_value_id, true as awarded
@@ -57,11 +57,10 @@ export function openingDayListQuery(input: OpeningDayListWindow & { readonly bui
 }
 
 /**
- * 업체·개찰 시각 색인에서 출발한다. 회차 요약에서 출발하면 넣지 않은 공고까지 1년 치를 읽는다. 활성 build가 고정한 개정본의 줄만 세어 하루 응답의 내
+ * 업체·개찰 시각 색인에서 출발한다. 회차 요약에서 출발하면 넣지 않은 공고까지 1년 치를 읽는다. 회차 요약이 고른 개정본의 줄만 세어 하루 응답의 내
  * 줄과 같은 공고가 되게 한다.
  */
-export function myOpeningDayListQuery(input: OpeningDayListWindow & {
-  readonly buildId: bigint;
+export function myOpeningDayListQuery(rounds: RoundSummaryRelation, input: OpeningDayListWindow & {
   readonly supplierPartyIds: readonly bigint[];
 }): SQL {
   return sql`
@@ -74,10 +73,7 @@ export function myOpeningDayListQuery(input: OpeningDayListWindow & {
     )
     select ${openingDay}::text as day, summary.region_sido_code_value_id as sido_id, count(*)::integer as count
       from own_round
-      join mart.org_round_summary summary
-        on summary.build_id = ${input.buildId}::bigint
-       and summary.auction_attempt_id = own_round.auction_attempt_id
-       and summary.auction_revision_id = own_round.auction_revision_id
+      cross join ${rounds.at(sql`own_round.auction_attempt_id`, (round) => sql`${round}.auction_revision_id = own_round.auction_revision_id`)} summary
      where ${selectableRound(sourceStatusOf(sql`summary.auction_revision_id`))}
      group by 1, 2
      limit ${maxCountRows}`;

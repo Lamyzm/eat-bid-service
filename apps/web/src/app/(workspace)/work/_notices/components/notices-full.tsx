@@ -16,9 +16,9 @@ import { useEntered } from '../hooks/use-entered';
 import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { useNoticeValues } from '../hooks/use-notice-values';
 import { useShownNotice } from '../hooks/use-shown-notice';
-import { schoolOf } from '@/app/(workspace)/work/_utils/present-notices';
 import { NoticeCard } from './notice-card';
 import { NoticeTable } from './notice-table';
+import { NoticeTitle } from './notice-title';
 import './notices.css';
 
 const NONE: readonly OpenAuction[] = [];
@@ -113,7 +113,7 @@ export function NoticesFull({
         ) : (
           <>
             <h3 ref={heading} tabIndex={-1}>
-              {schoolOf(notice)}
+              <NoticeTitle notice={notice} />
             </h3>
             {card}
           </>
@@ -140,7 +140,7 @@ function NoticeSheet({
   return (
     <Sheet open={open && notice !== null} onOpenChange={onOpenChange}>
       <SheetContent side='bottom' data-notice-sheet=''>
-        <SheetTitle>{notice === null ? '' : schoolOf(notice)}</SheetTitle>
+        <SheetTitle>{notice === null ? '' : <NoticeTitle notice={notice} />}</SheetTitle>
         {children}
       </SheetContent>
     </Sheet>

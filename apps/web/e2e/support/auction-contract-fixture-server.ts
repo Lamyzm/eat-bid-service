@@ -19,7 +19,7 @@ import {
   areaDetailPointsResponse
 } from './analysis-area-detail-fixture';
 import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
-import { auctionDetailResponse } from './auction-detail-fixture';
+import { auctionBoardResponse } from './auction-board/responses';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
@@ -369,15 +369,15 @@ Bun.serve({
     const firmLedger = operatorFirmLedgerResponse(request);
     if (firmLedger) return firmLedger;
 
-    // 학교 화면(#315)은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다. 공고 상세의 기관(41)은 아래 응답기가 답한다.
+    // 새 공고 상세(#1181·#1183)의 학교(43)와 공고(93xx)다. 학교 화면의 응답기보다 먼저 답한다.
+    const auctionBoard = auctionBoardResponse(request);
+    if (auctionBoard) return auctionBoard;
+
+    // 학교 화면(#315)은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다.
     const organizationLedger = organizationLedgerResponse(request);
     if (organizationLedger) return organizationLedger;
 
-    // 공고 상세(#932)는 공고·명단에 더해 기관 장부·내 결과·값 칸·열린 공고 줄·지역 낙찰 점을 읽는다. 명단은 아래 회차 명단 응답기보다 먼저 답한다.
-    const detail = await auctionDetailResponse(request);
-    if (detail) return detail;
-
-    // 지역 상세 낙찰 점(#930)이다. 공고 상세의 양산시 점은 위 응답기가 먼저 답한다.
+    // 지역 상세 낙찰 점(#930)이다.
     const areaPoints = areaDetailPointsResponse(request);
     if (areaPoints) return areaPoints;
 

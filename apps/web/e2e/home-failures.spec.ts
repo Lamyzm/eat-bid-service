@@ -5,7 +5,7 @@
 import { valueMethodMissedPageSize } from '@eatbid/contracts/api/v1/me';
 import { expect, test, type Page } from '@playwright/test';
 
-import { watchBuild } from './support/home/home-intake';
+import { stopRewriting, watchBuild } from './support/home/home-intake';
 import { frame, openHome, pickBusiness, sheet, signInHome, toggle } from './support/home/home-page';
 import {
   enteredBy,
@@ -15,6 +15,8 @@ import {
   recountMonth,
   sourceOf
 } from './support/home/recount';
+
+test.afterEach(stopRewriting);
 
 test.use({ viewport: { width: 1366, height: 633 } });
 

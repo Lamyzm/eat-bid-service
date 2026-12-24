@@ -2,8 +2,8 @@
 -- 개수로 둔다. 숫자 모양(회차당 개정본 1.85, 개정본당 명단 30줄, 하한율·상태 분포, 연도별 투찰 비율)은 2026-12-09 운영 통계를
 -- 본떴다. 행 수와 열마다 서로 다른 값 수는 이 자료가 아니라 `production-statistics.json` 주입이 운영 값으로 맞춘다.
 --
--- 외래 키·트리거는 끈다(session_replication_role = replica). ingest 원본 표는 API가 읽지 않으므로 채우지 않고, 관측 번호는
--- 개정본 번호를 그대로 쓴다. CHECK 제약은 켜져 있으므로 값은 제약을 지킨다.
+-- 외래 키·트리거는 끈다(session_replication_role = replica). ingest에서 API가 읽는 표(회차 `run`, 발행 `publication`·`publication_record`)만
+-- 채우고, 관측 번호와 정규화 기록 번호는 개정본 번호를 그대로 쓴다. CHECK 제약은 켜져 있으므로 값은 제약을 지킨다.
 set session_replication_role = replica;
 select setseed(0.375);
 
@@ -14,7 +14,7 @@ do $$
 declare target regclass;
 begin
   for target in select c.oid::regclass from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                 where c.relkind = 'r' and n.nspname in ('core', 'mart', 'app') loop
+                 where c.relkind = 'r' and n.nspname in ('ingest', 'core', 'mart', 'app') loop
     execute format('alter table %s set (autovacuum_enabled = false)', target);
   end loop;
 end $$;
@@ -327,6 +327,33 @@ insert into mart.build_coverage (build_id, region_code_value_id, month_kst, expe
 select 9001, null, (date '2015-01-01' + g * interval '1 month')::date, 100, 100, 100, 0, 'complete' from generate_series(0, 142) g;
 insert into mart.build_exclusion_month (build_id, month_kst, excluded_auction_count, unresolved_auction_count)
 select 9001, (date '2015-01-01' + g * interval '1 month')::date, 1, 0 from generate_series(0, 142, 4) g;
+
+-- 발행 원장: 회차 요약 build(9001)가 core를 읽기 전에 끝난 발행이 개정본 대부분을 실었고, 그 뒤 정기 수집 4회가 마지막 800개를 실었다.
+-- 회차 요약을 읽는 조회는 이 800개의 공고를 core에서 바로 읽는다(ADR 0140). 저녁 build와 아침 build 사이에 쌓이는 크기다.
+-- 발행 수는 운영 크기(약 5,000회)를 줄이지 않고 그대로 둔다. planner는 발행 하나의 구성원을 `구성원 행 수 / 발행 수`로 셈하므로, 수를 줄이면 운영 행 수를
+-- 주입했을 때 발행 하나가 수만 건을 실은 것으로 보인다. 관제 응답이 run ID를 UUID로 검사하므로 md5에 버전 자리를 맞춰 넣는다.
+create temporary table synthetic_publication as
+select g, overlay(overlay(md5('run' || g) placing '4' from 13) placing 'a' from 17)::uuid as run_id, md5('publication' || g)::uuid as publication_id,
+       case when g > 4996 then timestamptz '2026-12-05 23:10+09' + (g - 4996) * interval '10 minutes'
+            else timestamptz '2026-12-05 22:00+09' - g * interval '20 minutes' end as ended_at,
+       case when g > 4996 then (array['poll-results', 'poll-open'])[1 + g % 2] else (array['poll-results', 'poll-open', 'backfill', 'replay'])[1 + g % 4] end as mode
+  from generate_series(1, 5000) g;
+create temporary table synthetic_member as
+select md5('publication' || case when newest <= 800 then 4997 + revision_id % 4 else 1 + revision_id % 4996 end)::uuid as publication_id, revision_id
+  from (select revision_id, row_number() over (order by revision_id desc) as newest from synthetic_revision) ordered;
+insert into ingest.run (run_id, mode, status, build_sha, parser_version, workflow_name, started_at, ended_at, expected_count, captured_count, published_count, excluded_count)
+select p.run_id, p.mode, 'published', repeat('a', 40), 'eat-v1', 'synthetic-' || p.g, p.ended_at - interval '5 minutes', p.ended_at, m.members, m.members, m.members, 0
+  from synthetic_publication p join (select publication_id, count(*)::int as members from synthetic_member group by 1) m using (publication_id);
+insert into ingest.publication (publication_id, run_id, status, validated_at, activated_at, expected_count, normalized_count, published_count,
+  canonical_fingerprint, projector_version, projected_member_count, projection_progressed_at)
+select p.publication_id, p.run_id, 'published', p.ended_at - interval '1 minute', p.ended_at, m.members, m.members, m.members, repeat('c', 64), 'projector-1',
+       m.members, p.ended_at + interval '10 seconds'
+  from synthetic_publication p join (select publication_id, count(*)::int as members from synthetic_member group by 1) m using (publication_id);
+insert into ingest.publication_record (publication_id, normalized_record_id) select publication_id, revision_id from synthetic_member;
+-- ANALYZE가 표 전체를 읽게 한다(300 × 목표 행). 까닭은 `plan-statistics.ts`의 `sampleWholeTables`와 같다.
+alter table ingest.publication_record alter column publication_id set statistics 1000;
+drop table synthetic_publication;
+drop table synthetic_member;
 
 insert into app.principal (principal_id) overriding system value select g from generate_series(1, 4) g;
 insert into app.workspace (workspace_id, name) overriding system value select g, '합성 작업공간 ' || g from generate_series(1, 4) g;

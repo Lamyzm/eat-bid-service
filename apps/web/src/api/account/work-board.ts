@@ -1,6 +1,6 @@
 /**
- * @module 책임: 계정 사업장의 넣을 공고 목록(값 칸 포함)을 조건과 함께 계약 query로 호출하고, 남의 사업장(403)을 결과 값으로 돌려준다. 지역 분석 화면이
- * 쓴다. 넣을 공고 화면은 전체 공고 목록(`api/auctions`)을 쓴다.
+ * @module 책임: 계정 사업장의 넣을 공고 목록(값 칸 포함)을 조건과 함께 계약 query로 호출하고, 남의 사업장(403)을 결과 값으로 돌려준다. 지역 분석 화면과
+ * 공고 상세가 쓴다. 넣을 공고 화면은 전체 공고 목록(`api/auctions`)을 쓴다.
  */
 import { myBidBoardV1Operations, type MyBidBoardV1Response } from '@eatbid/contracts/api/v1/me';
 import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';

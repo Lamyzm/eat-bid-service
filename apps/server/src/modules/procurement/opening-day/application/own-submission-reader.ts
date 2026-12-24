@@ -19,7 +19,7 @@ export interface OwnSubmissionRecord {
 }
 
 export interface OwnSubmissionReader {
-  /** 활성 회차 요약이 고정한 개정본의 명단에서만 읽는다. 장부 사실과 같은 스냅샷에서 부른다. */
+  /** 회차 요약(ADR 0140)이 고른 개정본의 명단에서만 읽는다. 장부 사실과 같은 스냅샷에서 부른다. */
   find(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly supplierPartyIds: readonly bigint[];
   }): Promise<readonly OwnSubmissionRecord[]>;

@@ -197,14 +197,21 @@ test.describe('새 업체 한 바퀴', () => {
     bodies.push(await (await values).text());
     await expect(page.locator('#main-content [data-slot="value-locked"]').first()).toBeVisible();
     bodies.push(await page.content());
-    // 하한 90% 공고의 상세 화면(개찰 전 값 칸·모델별 값)도 본다.
-    const auctionId = await page
+    // 하한 90% 공고의 상세 화면도 본다. 줄을 누르면 카드가 서고, 카드의 학교 이름이 상세로 간다.
+    await page
       .locator('#main-content')
       .getByRole('button', { name: journey.auctions.floor90.organization, exact: true })
       .first()
-      .getAttribute('data-notice');
-    await page.goto(`/auctions/${auctionId}`);
-    await expect(page.locator('[data-value-locked]').first()).toBeVisible();
+      .click();
+    await page
+      .locator('#main-content [data-slot="notice-card"]')
+      .getByRole('link', { name: journey.auctions.floor90.organization, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/auctions\//u);
+    // 값은 첫 칸을 펼친 표에 선다(#1181).
+    const first = page.locator('#main-content [data-tile="roster"]');
+    await first.locator('[data-slot="tile-toggle"]').click();
+    await expect(first.locator('[data-value-locked]').first()).toBeVisible();
     bodies.push(await page.content());
     for (const body of bodies) expect(body.includes(learned)).toBe(false);
   });

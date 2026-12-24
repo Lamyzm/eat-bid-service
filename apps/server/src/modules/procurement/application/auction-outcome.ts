@@ -209,7 +209,7 @@ export class GetMyAuctionOutcome {
     const parties = partiesOf(selected);
     const empty = { selected, roundSummaryBuildId: null, facts: [], parties: new Set(parties), observed: new Set<bigint>(), passPeriods: [] };
     if (input.organizationId === null) return empty;
-    const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
+    const roundSummaryBuildId = (await this.ledger.roundSummaryBasis(handle))?.buildId ?? null;
     if (roundSummaryBuildId === null) return empty;
     const window = { openedFrom: input.openedAt.subtract(ROUND_WINDOW), openedBefore: input.openedAt.add(ROUND_WINDOW) };
     const facts = (await this.ledger.findByOrganization(handle, {

@@ -1,422 +1,288 @@
 /**
- * @module 책임: 공고 상세(D2 #932)가 개찰 전·개찰 뒤·명단 대기 세 상태를 폭 넷(400·1366·1920·3840)에서 콘솔 오류·초록 없이 답 숫자
- * 하나로 세우는지, 지난 낙찰 점 그림이 방향키로 읽히는지, 값 칸이 붙어 따라오는지, 낙찰 업체 칸이 한 번만 그려져 넓은 폭에서 셋째 칸으로
- * 옮겨지는지, 긴 실명 10곳의 이름표가 겹치지 않는지, 명단이 들어와도 판 높이가 그대로인지 검사한다. 공고·명단·장부는 fixture 서버의
- * 합성 표본이다.
+ * @module 책임: 새 공고 상세(`/auctions/[auctionId]`, #1181·#1183)를 실제 브라우저에서 열어 칸 다섯의 여닫기와 자판, 뒤로 가기, 개찰 단계마다의 첫 칸, 명단 도착, 이용권과
+ * 사업장이 없는 계정, 읽지 못한 칸, 머리의 창 둘과 보고서를 확인한다. 창 크기마다의 넘침은 `auction-detail-fit.spec.ts`가 잰다. 학교, 업체, 숫자는 모두 지어낸 것이다.
  */
 import { expect, test, type Page } from '@playwright/test';
 
 import {
-  AUCTION_FIXTURE_RESET_PATH,
-  CROWDED_AUCTION_ID,
-  FAILED_AUCTION_ID,
-  ROSTER_ARRIVE_PATH,
-  SETTLED_AUCTION_ID,
-  UPCOMING_AUCTION_ID,
-  WAITING_AUCTION_ID
-} from './support/auction-detail-fixture';
-import {
-  collectConsoleErrors,
-  expectNoComputedGreen,
-  expectOneAnswerNumber
-} from './support/screen-checks';
-import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+  arriveRoster,
+  DETAIL_TILES,
+  header,
+  NOTICE,
+  openNotice,
+  opened,
+  resetRoster,
+  tile,
+  toggle,
+  type DetailTileId
+} from './support/auction-board/board-page';
+import { settled, tileBoxes, watchShifts } from './support/home/home-page';
+import { collectConsoleErrors, expectNoComputedGreen } from './support/screen-checks';
 
-const FIXTURE_ORIGIN = `http://127.0.0.1:${process.env.EATBID_FIXTURE_PORT ?? 4410}`;
-const WIDTHS = [400, 1366, 1920, 3840] as const;
+const LAPTOP = { width: 1366, height: 633 } as const;
+const expanded = (page: Page) => page.locator('[data-slot="board-tile"][data-expanded]');
 
-async function documentOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-}
+test.use({ viewport: LAPTOP });
 
-async function open(page: Page, auctionId: string, width: number) {
-  // 셸의 provider 세션 hook이 `/api/auth/get-session`을 읽는다. fixture 서버는 provider 경로를 재현하지 않아 404가 콘솔 오류로 남으므로
-  // 로그인하지 않은 답(null)을 준다(work-screen.spec.ts와 같은 까닭).
-  await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
-  await page.setViewportSize({ width, height: width >= 3840 ? 2160 : width <= 400 ? 860 : 900 });
-  await page.goto(`/auctions/${auctionId}`);
-  await expect(page.getByRole('heading', { name: '칠산초등학교', level: 1 })).toBeVisible();
-}
-
-test.describe('사업장 둘 계정', () => {
-  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
-
-  for (const width of WIDTHS) {
-    test(`${width}폭 개찰 전 화면은 콘솔 오류·초록 없이 답 숫자 하나로 서고 문서를 옆으로 밀지 않는다`, async ({
-      page
-    }) => {
-      const console = collectConsoleErrors(page);
-      await open(page, UPCOMING_AUCTION_ID, width);
-      await page.waitForLoadState('networkidle');
-      await expect(page.locator('[data-slot="value-rail"]')).toContainText('89.217%');
+test.describe('칸 여닫기', () => {
+  test('칸 다섯이 이름대로 서고 콘솔 오류와 초록이 없으며 펼쳐도 문서 높이가 그대로다', async ({
+    page
+  }) => {
+    // 셸의 세션 hook이 읽는 주소다. 시험용 서버는 재현하지 않아 404가 콘솔 오류로 남으므로 로그인하지 않은 답을 준다.
+    await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
+    const console = collectConsoleErrors(page);
+    await openNotice(page, NOTICE.opened);
+    await expect(page.getByRole('heading', { name: '가온중학교', level: 1 })).toBeVisible();
+    const names: Readonly<Record<DetailTileId, string>> = {
+      roster: '해오름푸드',
+      past: '이 학교 지난 낙찰',
+      region: '경남 육류 낙찰률',
+      rec: 'eatbid 값이었다면 낙찰',
+      firms: '이 학교 최다 낙찰'
+    };
+    for (const id of DETAIL_TILES) await expect(tile(page, id)).toContainText(names[id]);
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (const id of DETAIL_TILES) {
+      await toggle(page, id).click();
+      await opened(page, id);
+      await expect(page).toHaveURL(new RegExp(`open=${id}`));
       await expectNoComputedGreen(page);
-      await expectOneAnswerNumber(page);
-      expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
-      console.expectNone();
-    });
-  }
-
-  test('개찰 전 화면은 학교 위치를 주소 줄과 새 창 지도 링크로 내고 같은 날 이 학교 공고를 잇는다', async ({
-    page
-  }) => {
-    await open(page, UPCOMING_AUCTION_ID, 1366);
-    const location = page.locator('[data-slot="school-location"]');
-    await expect(location).toContainText('양산시');
-    const map = location.getByRole('link', { name: '지도에서 보기, 새 창으로 열림' });
-    await expect(map).toHaveAttribute('target', '_blank');
-    await expect(map).toHaveAttribute('rel', /noopener/);
-    await expect(page.locator('[data-slot="same-day"]')).toContainText('가공식품');
-  });
-
-  test('지난 낙찰 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
-    await open(page, UPCOMING_AUCTION_ID, 1366);
-    const plot = page.getByRole('group', {
-      name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요'
-    });
-    await plot.focus();
-    await page.keyboard.press('Home');
-    const live = plot.locator('[aria-live="polite"]');
-    await expect(live).toContainText('낙찰 값');
-    const first = await live.textContent();
-    await page.keyboard.press('ArrowRight');
-    await expect(live).not.toHaveText(first ?? '');
-    await page.keyboard.press('Escape');
-    await expect(live).toHaveText('');
-  });
-
-  test('1366폭에서 아래로 내려도 eatbid 값 칸은 화면 안에 붙어 따라온다', async ({ page }) => {
-    await open(page, UPCOMING_AUCTION_ID, 1366);
-    const rail = page.locator('[data-slot="value-rail"]');
-    await expect(rail).toBeVisible();
-    await page.mouse.wheel(0, 900);
-    await expect.poll(async () => (await rail.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
-    await expect(rail).toBeInViewport();
-  });
-
-  test('낙찰 업체 칸은 한 번만 그려져 좁은 폭은 탭 뒤, 넓은 폭은 셋째 칸으로 옮겨지고 넓어지면 보기가 지난 낙찰로 돌아온다', async ({
-    page
-  }) => {
-    await open(page, UPCOMING_AUCTION_ID, 1366);
-    const winners = page.locator('[data-slot="pre-winners"]');
-    await expect(winners).toHaveCount(1);
-    await expect(page.locator('[data-slot="winners-list"]')).toHaveCount(1);
-    await winners.evaluate((element) => element.setAttribute('data-probe', 'same-node'));
-    const tab = page.getByRole('tab', { name: '낙찰 업체' });
-    await tab.click();
-    await expect(page).toHaveURL(/view=winners/);
-    await expect(winners).toBeVisible();
-
-    await page.setViewportSize({ width: 3840, height: 2160 });
-    await expect(tab).toBeHidden();
-    await expect(winners).toBeVisible();
-    await expect(page).not.toHaveURL(/view=winners/);
-    await expect(page.locator('[data-slot="pre-board"]')).toHaveAttribute('data-view', 'past');
-    // 같은 마디가 자리만 옮겼다 — 다시 그렸으면 표지가 사라진다.
-    await expect(page.locator('[data-probe="same-node"]')).toHaveCount(1);
-    await expect(page.locator('[data-slot="winners-list"]')).toHaveCount(1);
-    const box = await winners.boundingBox();
-
-    await page.setViewportSize({ width: 1366, height: 900 });
-    await expect(tab).toBeVisible();
-    await page.setViewportSize({ width: 3840, height: 2160 });
-    await expect.poll(async () => await winners.boundingBox()).toEqual(box);
-  });
-
-  test('1366폭 지난 낙찰 표는 줄에 개찰·낙찰 업체·하한선과 차이만 두고 줄을 누르면 근거가 열리며, 1920폭에서는 근거 칸을 줄에 펴고, 처음 그릴 때 흔들리지 않는다', async ({
-    page
-  }) => {
-    // 처음 그려질 때 이 판이 흔들리지 않는지 보려고 문서가 열리기 전에 관찰을 건다. 이동 출처가 이 판 안에 있는 것만 센다 — 위 머리의
-    // 가로 흔들림은 이 판과 무관하다. 누른 뒤 0.5초 안의 이동(hadRecentInput)은 사용자가 부른 것이라 세지 않는다.
-    await page.addInitScript(() => {
-      const shifts: number[] = [];
-      Object.assign(window, { panelShifts: shifts });
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries() as (PerformanceEntry & {
-          value: number;
-          hadRecentInput: boolean;
-          sources: readonly { node: Node | null }[];
-        })[]) {
-          const panel = document.querySelector('section[aria-labelledby="past-table-title"]');
-          const inPanel = entry.sources.some(
-            (source) => panel !== null && source.node !== null && panel.contains(source.node)
-          );
-          if (!entry.hadRecentInput && inPanel) shifts.push(entry.value);
-        }
-      }).observe({ type: 'layout-shift', buffered: true });
-    });
-    await open(page, UPCOMING_AUCTION_ID, 1366);
-    await page.waitForLoadState('networkidle');
-    const table = page.locator('section[aria-labelledby="past-table-title"] table');
-    await table.scrollIntoViewIfNeeded();
-    const heads = table.locator('thead th:visible');
-    await expect(heads).toHaveText([/.+/u, '개찰', '낙찰 업체', '하한선과 차이', '자세히 보기']);
-    const first = table.locator('tbody tr').first();
-    expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(52);
-
-    const toggle = first.getByRole('button', { name: /낙찰 자세히 보기$/u });
-    const detail = table.locator('[data-slot="past-awards-detail"]').first();
-    await expect(detail).toBeHidden();
-    // 줄 아무 데나 눌러도 열린다 — 끝 칸 단추가 줄 위를 덮는다.
-    await first.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(detail).toBeVisible();
-    for (const label of ['기초금액', '하한선', '낙찰 값', '참여']) {
-      await expect(detail.getByText(label, { exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
+      await toggle(page, id).click();
+      await expect(expanded(page)).toHaveCount(0);
+      await settled(page);
     }
-    await toggle.press('Enter');
-    await expect(detail).toBeHidden();
-
-    // 넓은 판(표 1024 이상)은 근거 칸을 줄에 펴고 펼침 단추를 거둔다.
-    await page.setViewportSize({ width: 1920, height: 900 });
-    await expect(heads).toHaveText([
-      /.+/u,
-      '개찰',
-      '낙찰 업체',
-      '기초금액',
-      '하한선',
-      '낙찰 값',
-      '참여',
-      '하한선과 차이'
-    ]);
-    await expect(toggle).toBeHidden();
-
-    const shifts = await page.evaluate(
-      () => (window as unknown as { panelShifts: number[] }).panelShifts
-    );
-    expect(shifts.reduce((sum, value) => sum + value, 0)).toBe(0);
+    console.expectNone();
   });
 
-  test('개찰 뒤 명단은 내 사업장 두 줄을 사업장 번호와 표지로 남긴다', async ({ page }) => {
-    await open(page, SETTLED_AUCTION_ID, 1366);
-    const roster = page.locator('[data-slot="roster-panel"]');
-    await expect(roster.getByText('내 사업장')).toHaveCount(2);
-    await expect(page.locator('[data-slot="value-place-panel"]')).toContainText('낙찰 값');
-    await expect(page.locator('[data-slot="value-place-panel"]')).toContainText('89.350%');
+  test('자판으로 열고 Esc로 닫으면 연 단추로 돌아오고, 뒤로 가기는 칸만 닫는다', async ({
+    page
+  }) => {
+    await openNotice(page, NOTICE.opened);
+    const before = await tileBoxes(page);
+    await toggle(page, 'past').focus();
+    await page.keyboard.press('Enter');
+    await opened(page, 'past');
+    await page.keyboard.press('Escape');
+    await expect(expanded(page)).toHaveCount(0);
+    await expect(toggle(page, 'past')).toBeFocused();
+    await settled(page);
+    expect(await tileBoxes(page)).toEqual(before);
+
+    await toggle(page, 'region').click();
+    await opened(page, 'region');
+    await page.goBack();
+    await expect(expanded(page)).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/auctions/${NOTICE.opened}$`));
+    await page.goForward();
+    await opened(page, 'region');
+    await page.reload();
+    await opened(page, 'region');
+  });
+
+  test('명단 점이 옮겨 가는 도중에 닫고 다시 열어도 마지막 누름대로 서고 다른 글이 밀리지 않는다', async ({
+    page
+  }) => {
+    await openNotice(page, NOTICE.opened);
+    const shifts = await watchShifts(page);
+    await toggle(page, 'roster').click();
+    await expect(page.locator('[data-flying]')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await toggle(page, 'roster').click();
+    await opened(page, 'roster');
+    expect(await shifts()).toBe(0);
+    await expect(tile(page, 'roster').getByRole('table')).toContainText('한들식품');
   });
 });
 
-test.describe('긴 실명 사업장 10곳 계정', () => {
-  // 명단 대기 공고는 fixture 서버의 상태 하나를 바꿔 명단을 들이므로 이 묶음은 차례로 돈다.
-  test.describe.configure({ mode: 'serial' });
-  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}10`) });
+test.describe('명단 칸', () => {
+  test('기준 사업장을 바꾸면 등수와 펼친 명단의 내 줄이 그 사업장으로 바뀐다', async ({ page }) => {
+    await openNotice(page, NOTICE.opened);
+    // 굴러가는 숫자는 자리마다 0~9를 모두 갖고 있어 글자로 읽으면 섞인다. 화면 낭독이 읽는 값을 본다.
+    const place = tile(page, 'roster').locator('[data-slot="tile-number"]');
+    await expect(place).toMatchAriaSnapshot('- paragraph: 2 등');
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: /해오름푸드/ })
+      .click();
+    await page.getByRole('radio', { name: /들꽃축산/ }).click();
+    await expect(page).toHaveURL(/biz=302/);
+    await expect(place).toMatchAriaSnapshot('- paragraph: 4 등');
+    await expect(tile(page, 'roster')).toContainText('들꽃축산');
+  });
 
-  for (const width of WIDTHS) {
-    test(`${width}폭 개찰 뒤 화면은 답 하나로 서고 내 점마다 이름표나 번호가 있으며 이름표는 두 줄 안에서 겹치지 않는다`, async ({
-      page
-    }) => {
-      const console = collectConsoleErrors(page);
-      await open(page, CROWDED_AUCTION_ID, width);
-      await page.waitForLoadState('networkidle');
-      const panel = page.locator('[data-slot="value-place-panel"]');
-      await expect(panel).toContainText('낙찰 값');
-      await expect(panel).toContainText('90.048%');
-      const othersToggle = panel.getByRole('button', { name: /다른 업체/ });
-      await expect(othersToggle).toHaveAttribute('aria-pressed', 'false');
-      // 꺼진 범례는 흐린 글만 쓴다 — 취소선은 '없음'으로 읽혀 쓰지 않는다(사장님 2026-12-15).
-      expect(await othersToggle.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe(
-        'none'
-      );
+  test('돋보기는 방향키로 움직이고, 명단의 업체를 누르면 그 값으로 간다', async ({ page }) => {
+    await openNotice(page, NOTICE.opened, { open: 'roster' });
+    const lens = tile(page, 'roster').getByRole('slider', { name: '돋보기 위치' });
+    const first = Number(await lens.getAttribute('aria-valuenow'));
+    await lens.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect
+      .poll(async () => Number(await lens.getAttribute('aria-valuenow')))
+      .toBeGreaterThan(first);
+    await tile(page, 'roster')
+      .getByRole('button', { name: /한들식품/ })
+      .click();
+    await expect(lens).toHaveAttribute('aria-valuetext', '88.619%');
+  });
+});
 
-      const plot = page.locator('[data-slot="value-place-plot"]');
-      const labels = plot.locator('[data-slot="dot-label"]');
-      // 그림 층은 틀이 폭을 잰 뒤(ResizeObserver 첫 보고)에야 그려진다. count()는 기다리지 않으므로 낙찰 값 이름표
-      // (이 공고에 늘 하나)가 붙을 때까지 기다린 뒤 센다 — 먼저 세면 모두 0이 되어 이름표 수가 -1로 읽힌다(#1031).
-      await expect(labels.first()).toBeAttached();
-      const marks = await plot.locator('[data-slot="place-mark"]').count();
-      const mine = await plot.locator('[data-slot="place-mark"][data-kind="mine"]').count();
-      const numbers = await plot.locator('[data-slot="dot-number"]').count();
-      // 낙찰 값 이름표는 내 점이 아니라 뺀다.
-      const markLabels = (await labels.count()) - 1;
-      if ((await plot.getAttribute('data-label-mode')) === 'numbered') {
-        // 번호는 내 점에만 하나씩 — 그때 보인 eatbid 값 점은 모양(채운 점)으로 가른다.
-        expect(numbers).toBe(mine);
-        expect(markLabels).toBe(0);
-      } else {
-        expect(markLabels).toBe(marks);
-      }
-      const lanes = await labels.evaluateAll((nodes) =>
-        nodes.map((node) => Number(node.getAttribute('data-lane')))
-      );
-      expect(Math.max(...lanes)).toBeLessThanOrEqual(1);
-      const boxes = await labels.locator('text').evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const box = node.getBoundingClientRect();
-          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
-        })
-      );
-      for (const [index, box] of boxes.entries()) {
-        for (const other of boxes.slice(index + 1)) {
-          const overlap =
-            box.left < other.right - 0.5 &&
-            other.left < box.right - 0.5 &&
-            box.top < other.bottom - 0.5 &&
-            other.top < box.bottom - 0.5;
-          expect(overlap).toBe(false);
-        }
-      }
-
-      // 명단의 답 칸(기초금액 대비)과 결과 칸은 긴 이름·내 사업장 표지가 있어도 판 안에 보인다.
-      // 판 테두리가 아니라 안쪽 여백을 뺀 내용 폭과 견준다 — 표가 여백까지 밀려도 글이 잘린다.
-      const rosterBox = await page.locator('[data-slot="roster-panel"]').evaluate((node) => {
-        const box = node.getBoundingClientRect();
-        const style = getComputedStyle(node);
-        return { x: box.x, width: box.width - Number.parseFloat(style.paddingRight) };
+test.describe('개찰 단계', () => {
+  for (const [name, notice, stage] of [
+    ['개찰 전', NOTICE.upcoming, '개찰 전'],
+    ['명단 나오기 전', NOTICE.waiting, '명단 나오기 전']
+  ] as const)
+    test(`${name} 공고는 이 공고의 낙찰값도 명단도 묻거나 보이지 않는다`, async ({ page }) => {
+      const rosters: string[] = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (/roster/.test(url.pathname) && request.url().includes(notice)) rosters.push(url.href);
       });
-      const cells = page
-        .locator('[data-slot="roster-panel"] tbody tr[data-mine]')
-        .first()
-        .locator('td');
-      for (const index of [2, 4]) {
-        const cell = await cells.nth(index).boundingBox();
-        expect(
-          rosterBox !== null &&
-            cell !== null &&
-            cell.x + cell.width <= rosterBox.x + rosterBox.width + 0.5
-        ).toBe(true);
+      await openNotice(page, notice);
+      await expect(header(page)).toContainText(stage);
+      await expect(tile(page, 'roster')).toContainText('내가 넣은 값');
+      await expect(tile(page, 'roster')).toContainText(/보통 .*\d{2}:\d{2} 이후/);
+      for (const id of DETAIL_TILES) {
+        await toggle(page, id).click();
+        await opened(page, id);
+        await expect(page.locator('#main-content')).not.toContainText('이 공고 낙찰');
+        await page.keyboard.press('Escape');
+        await settled(page);
       }
-
-      await expectNoComputedGreen(page);
-      await expectOneAnswerNumber(page);
-      expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
-      console.expectNone();
+      expect(rosters).toEqual([]);
     });
-  }
 
-  for (const width of [400, 1366]) {
-    test(`${width}폭 개찰 전 값 칸은 긴 사업장 이름을 골라도 칸 폭을 넘지 않고 주 단추가 칸 안에 있다`, async ({
-      page
-    }) => {
-      await open(page, UPCOMING_AUCTION_ID, width);
-      const rail = page.locator('[data-slot="value-rail"]');
-      await expect(rail).toBeVisible();
-      expect(
-        await rail.evaluate((node) => node.scrollWidth - node.clientWidth)
-      ).toBeLessThanOrEqual(1);
-      const railBox = await rail.boundingBox();
-      const cta = await rail.getByRole('link', { name: /eaT에서 열기/ }).boundingBox();
-      expect(
-        railBox !== null && cta !== null && cta.x + cta.width <= railBox.x + railBox.width + 0.5
-      ).toBe(true);
-    });
-  }
-
-  test('명단의 하한미달 줄을 펴면 하한선 줄 하나 아래에 붙고 접으면 표 아래 하한선으로 돌아간다', async ({
-    page
-  }) => {
-    await open(page, CROWDED_AUCTION_ID, 1366);
-    const roster = page.locator('[data-slot="roster-panel"]');
-    await expect(roster.getByText('하한선 90.000%')).toHaveCount(1);
-    await roster.getByRole('button', { name: '하한미달 2곳 보기' }).click();
-    await expect(roster.locator('[data-slot="roster-floor-divider"]')).toHaveCount(1);
-    await expect(roster.getByText('하한선 90.000%')).toHaveCount(1);
-    await roster.getByRole('button', { name: '하한미달 접기' }).click();
-    await expect(roster.locator('[data-slot="roster-floor-divider"]')).toHaveCount(0);
-    await expect(roster.getByText('하한선 90.000%')).toHaveCount(1);
-  });
-
-  test('번호 표지와 오른쪽 내 결과 줄은 가리키거나 초점을 주면 짝이 함께 강조된다', async ({
-    page
-  }) => {
-    await open(page, CROWDED_AUCTION_ID, 1366);
-    const result = page.locator('[data-slot="my-result"]').first();
-    await result.focus();
-    await expect(result).toHaveAttribute('data-active', 'true');
-    await expect(page.locator('[data-slot="place-mark"][r="7"]').first()).toBeVisible();
-  });
-
-  test('명단 대기 화면은 회색 판 셋을 같은 높이로 두고 명단이 들어오면 판이 흔들리지 않고 바뀐다', async ({
+  test('명단이 나오면 화면을 다시 열지 않아도 첫 칸이 등수로 바뀌고 칸이 밀리지 않는다', async ({
     page
   }) => {
     test.setTimeout(90_000);
-    await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
-    await open(page, WAITING_AUCTION_ID, 1366);
-    const waiting = page.locator('[data-slot="roster-waiting"]');
-    await expect(page.locator('[data-slot="roster-waiting-status"]')).toHaveRole('status');
-    // 명단을 기다리는 동안 머리 표지는 무엇을 기다리는지 말한다(#1136).
-    await expect(page.locator('[data-slot="heading-facts"]')).toContainText('명단 나오기 전');
-    const heights = async () =>
-      page.evaluate(() =>
-        ['value-place-panel', 'floor-spread-panel', 'heading-facts'].map(
-          (slot) =>
-            document.querySelector(`[data-slot="${slot}"]`)?.getBoundingClientRect().height ?? 0
-        )
-      );
-    const before = await heights();
-
-    await page.request.get(`${FIXTURE_ORIGIN}${ROSTER_ARRIVE_PATH}`);
-    await expect(waiting).toHaveCount(0, { timeout: 60_000 });
-    await expect(page.locator('[data-slot="value-place-panel"]')).toContainText('90.048%');
-    expect(await heights()).toEqual(before);
-    await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
+    await resetRoster(page);
+    try {
+      await openNotice(page, NOTICE.waiting);
+      const before = await tileBoxes(page);
+      await arriveRoster(page);
+      // 명단을 기다리는 동안 30초마다 다시 묻는다.
+      await expect(tile(page, 'roster').locator('[data-slot="tile-number"]')).toContainText('등', {
+        timeout: 45_000
+      });
+      await expect(header(page)).toContainText('명단 공개');
+      await settled(page);
+      expect(await tileBoxes(page)).toEqual(before);
+    } finally {
+      await resetRoster(page);
+    }
   });
 
-  test('1920폭 개찰 뒤 화면은 위 세 칸(업체들이 넣은 값·하한선 둘레·내 결과)과 아래 두 칸(명단·지난 낙찰)으로 선다', async ({
+  test('유찰 공고는 참여 업체 수와 재공고 링크를 보이고 까닭은 지어내지 않는다', async ({
     page
   }) => {
-    await open(page, CROWDED_AUCTION_ID, 1920);
-    await expect(page.locator('[data-slot="floor-spread-panel"]')).toBeVisible();
-    const box = async (selector: string) => {
-      const found = await page.locator(selector).first().boundingBox();
-      if (found === null) throw new Error(`${selector} 없음`);
-      return found;
-    };
-    const place = await box('[data-slot="value-place-panel"]');
-    // 첫 판 제목은 사장님 말로, 단위는 작게 따로 선다(#1136).
-    await expect(page.getByRole('heading', { name: '업체들이 넣은 값', level: 2 })).toBeVisible();
-    await expect(page.locator('[data-slot="value-place-panel"]')).toContainText(
-      '단위: 기초금액 대비 %'
+    await openNotice(page, NOTICE.failed, { open: 'roster' });
+    const first = tile(page, 'roster');
+    await expect(first).toContainText('유찰');
+    await expect(first).toContainText('참여 업체 수');
+    await expect(first.getByRole('link', { name: /재공고 보기/ })).toHaveAttribute(
+      'href',
+      `/auctions/${NOTICE.upcoming}`
     );
-    const spread = await box('[data-slot="floor-spread-panel"]');
-    const rail = await box('[aria-label="내 결과"]');
-    const roster = await box('[data-slot="roster-panel"]');
-    const past = await box('[data-slot="past-awards-mini"]');
-    expect(spread.y).toBe(place.y);
-    expect(rail.y).toBe(place.y);
-    expect(place.x).toBeLessThan(spread.x);
-    expect(spread.x).toBeLessThan(rail.x);
-    expect(past.y).toBe(roster.y);
-    expect(roster.y).toBeGreaterThan(place.y + place.height);
-    expect(roster.x).toBe(place.x);
-    expect(past.x).toBe(spread.x);
   });
 
-  test('유찰 공고는 유찰 한 덩이와 개찰 시각을 내고 같은 날 공고 줄은 품목·금액 한 줄로 판 안에 든다', async ({
+  test('하한율이 88%인 공고는 88% 기록과만 견준다', async ({ page }) => {
+    await openNotice(page, NOTICE.otherFloor, { open: 'region' });
+    await expect(header(page)).toContainText('하한율 88%');
+    await expect(tile(page, 'region').getByRole('radio', { name: '88%' })).toBeChecked();
+  });
+});
+
+test.describe('계정', () => {
+  test('이용권이 없으면 개찰 전 eatbid 값과 차이가 응답에도 화면에도 없고 내가 넣은 값은 보인다', async ({
     page
   }) => {
-    await open(page, FAILED_AUCTION_ID, 1920);
-    const failed = page.locator('[data-slot="failed-state"]');
-    await expect(failed).toContainText('유찰이에요');
-    await expect(failed).toContainText(/\d+월 \d+일 \d{2}:\d{2} 개찰/u);
-    await expect(page.locator('[data-slot="heading-facts"]')).toContainText('유찰');
-    // 유찰 공고는 지난 낙찰에 없어 같은 날 이 학교 공고를 그림·표에서 짚는다(core9 시안).
-    const past = page.locator('[data-slot="past-awards-mini"]');
-    await expect(past.locator('[data-slot="past-awards-table"]')).toContainText('같은 날 공고');
-    await expect(past).toContainText(/같은 날 \d{2}:\d{2} 공고/u);
-    const sameDay = page.locator('[data-slot="same-day"]');
-    await expect(sameDay).toContainText('같은 날 이 학교 공고');
-    // 차이 숫자는 무엇과의 차이인지 이름을 달고 개찰 시각·참여 줄 아래 따로 선다(#1136).
-    await expect(sameDay).toContainText(/하한선과 차이 [+-]\d+\.\d+%p/u);
-    await expect(sameDay).not.toContainText(/참여 \d+곳 · /u);
-    // 품목이 없는 공고는 eaT 공고명을 쓰고, 공고명도 모를 때만 `품목 모름`이다.
-    await expect(sameDay).toContainText('1월 소액수의 가금류 납품');
-    await expect(sameDay).toContainText('품목 모름');
-    const overflow = await sameDay
-      .locator('a')
-      .evaluateAll((links) => links.map((link) => link.scrollWidth - link.clientWidth));
-    expect(Math.max(...overflow)).toBeLessThanOrEqual(0);
+    const outcomes: string[] = [];
+    page.on('response', async (response) => {
+      if (new URL(response.url()).pathname.endsWith(`/${NOTICE.upcoming}/outcome`))
+        outcomes.push(await response.text());
+    });
+    await openNotice(page, NOTICE.upcoming, { account: '3-nopass', open: 'roster' });
+    const first = tile(page, 'roster');
+    await expect(first).toContainText('이용권이 있으면 개찰 전 공고에 eatbid 값이 나와요');
+    await expect(first).toContainText('88.639%');
+    await expect(first.getByRole('table')).not.toContainText('%p');
+    for (const body of outcomes) expect(body).not.toContain('"state":"value"');
   });
 
-  for (const width of [400, 1366]) {
-    test(`${width}폭 명단 대기 화면도 콘솔 오류·초록 없이 서고 문서를 옆으로 밀지 않는다`, async ({
-      page
-    }) => {
-      const console = collectConsoleErrors(page);
-      await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
-      await open(page, WAITING_AUCTION_ID, width);
-      await expect(page.locator('[data-slot="roster-waiting"]')).toBeVisible();
-      await expectNoComputedGreen(page);
-      expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
-      console.expectNone();
-    });
+  test('이용권이 없어도 개찰 뒤 공고는 eatbid 값과 다른 업체의 기록을 모두 보인다', async ({
+    page
+  }) => {
+    await openNotice(page, NOTICE.opened, { account: '3-nopass', open: 'rec' });
+    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('eatbid K2');
+    await expect(page.locator('#main-content')).not.toContainText('이용권');
+  });
+
+  test('등록한 사업장이 없으면 명단의 낙찰값을 보이고 사업장 등록으로 잇는다', async ({ page }) => {
+    await openNotice(page, NOTICE.opened, { account: '0' });
+    await expect(tile(page, 'roster')).toContainText('한들식품');
+    await toggle(page, 'rec').click();
+    await opened(page, 'rec');
+    await expect(tile(page, 'rec').getByRole('link', { name: '사업장 등록' })).toBeVisible();
+  });
+
+  test('사업장이 한 곳이면 기준 사업장 고르기가 없다', async ({ page }) => {
+    await openNotice(page, NOTICE.opened, { account: '1' });
+    const banner = page.getByRole('banner');
+    await expect(banner).toContainText('해오름푸드');
+    await expect(banner.getByRole('button', { name: /해오름푸드/ })).toHaveCount(0);
+  });
+});
+
+test('읽지 못한 칸은 0건이 아니라 불러오지 못했다고 말하고 다시 읽는 단추를 준다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.readFailure);
+  await expect(header(page)).toContainText('가온중학교');
+  for (const id of ['past', 'region', 'firms'] as const) {
+    await expect(tile(page, id)).toContainText('불러오지 못했어요', { timeout: 20_000 });
+    await expect(tile(page, id).getByRole('button', { name: /다시/ })).toBeVisible();
+    await expect(tile(page, id)).not.toContainText('0건');
   }
+});
+
+test.describe('머리', () => {
+  test('다른 공고는 같은 날 이 학교 공고를, 개찰 전에는 내 지역 공고까지 잇는다', async ({
+    page
+  }) => {
+    await openNotice(page, NOTICE.upcoming);
+    await header(page).getByRole('button', { name: '다른 공고' }).click();
+    const others = page.getByRole('dialog', { name: '다른 공고' });
+    await expect(others.getByRole('radio', { name: /내 지역/ })).toBeVisible();
+    await others.getByRole('radio', { name: /내 지역/ }).click();
+    await expect(others.getByRole('link', { name: /넣을 공고에서 모두 보기/ })).toHaveAttribute(
+      'href',
+      /^\/work/
+    );
+    await page.keyboard.press('Escape');
+    await expect(others).toHaveCount(0);
+  });
+
+  test('공고 정보에서 A4 보고서를 인쇄하고 인쇄가 끝나면 화면이 그대로 남는다', async ({
+    page
+  }) => {
+    await page.addInitScript(() => {
+      window.print = () => {
+        Object.assign(window, {
+          printed: document.querySelector('[data-slot="auction-report"]')?.textContent ?? ''
+        });
+        window.dispatchEvent(new Event('afterprint'));
+      };
+    });
+    await openNotice(page, NOTICE.opened);
+    await header(page).getByRole('button', { name: '공고 정보' }).click();
+    const info = page.getByRole('dialog', { name: '공고 정보' });
+    await expect(info).toContainText('공고번호');
+    await info.getByRole('button', { name: '보고서 내려받기' }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? ''))
+      .toContain('가온중학교');
+    await expect(page.locator('[data-slot="auction-report"]')).toHaveCount(0);
+    await expect(tile(page, 'past')).toBeVisible();
+  });
 });

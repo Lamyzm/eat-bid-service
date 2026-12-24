@@ -721,6 +721,15 @@
 }
 
 @layer utilities {
+  /* 판 부품의 제목 크기를 옆 카드 제목과 맞춘다. 오른쪽은 닫기 단추 자리라 긴 학교 이름이 비켜 선다. */
+  [data-notice-sheet] > [data-slot='sheet-title'] {
+    padding-right: 2.5rem;
+    font-size: 1.25rem;
+    line-height: 1.4;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    word-break: keep-all;
+  }
   /* 표 부품의 가로 스크롤 상자를 푼다. 남겨 두면 열 머리가 그 상자에 붙어 스크롤을 따라오지 않는다. */
   [data-slot='notices-scroll'] [data-slot='table-container'] {
     overflow: visible;

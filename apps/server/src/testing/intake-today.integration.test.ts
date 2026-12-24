@@ -247,7 +247,7 @@ describe("오늘 수집 reader·use case(PostgreSQL)", () => {
         [RUN.open3, false, 0],
       ]);
       const wire = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(before));
-      expect(wire.meta).toMatchObject({ day: "2026-12-14", calculationVersion: "intake-today-1", sampleCount: 0 });
+      expect(wire.meta).toMatchObject({ day: "2026-12-14", calculationVersion: "intake-today-2", sampleCount: 0 });
       expect(wire.meta.lineage.buildId).toBeNull();
       // 쪽 키를 보냈는데 build가 없으면 그 줄도 없다 — 빈 쪽으로 위장하지 않는다.
       const missingBefore = await Effect.runPromise(Effect.flip(useCaseOf(api).execute(input({ cursor: 701n }))));

@@ -6,7 +6,8 @@
 import { Temporal } from "@eatbid/domain";
 import type { SQL } from "drizzle-orm";
 
-import type { IntakeTodayWindow } from "../../../application/intake-today-reader";
+import type { RoundSummaryBasis } from "../../../../../platform/database/round-summary/round-summary-basis";
+import type { IntakeTodayBuild, IntakeTodayKind, IntakeTodayWindow } from "../../../application/intake-today-reader";
 import {
   activeIntakeBuild,
   intakeCodeOf,
@@ -78,7 +79,13 @@ function feedGroup(json: FeedRow["groups"][number]): FeedGroupRecord {
 }
 
 class DrizzleNationalBoardSnapshot implements NationalBoardSnapshot {
-  constructor(private readonly database: Execute, readonly builds: NationalBuilds) {}
+  readonly builds: NationalBuilds;
+  readonly roundSummary: RoundSummaryBasis | null;
+
+  constructor(private readonly database: Execute, private readonly active: Readonly<Record<IntakeTodayKind, IntakeTodayBuild | null>>) {
+    this.builds = { notices: active.notices?.lineage ?? null, results: active.results?.lineage ?? null };
+    this.roundSummary = active.results?.rounds ?? null;
+  }
 
   async regionCodes(asOf: Temporal.Instant): Promise<readonly SidoCodeRecord[]> {
     const rows = await this.read<SidoRow>(regionCodesQuery(asOf));
@@ -91,13 +98,13 @@ class DrizzleNationalBoardSnapshot implements NationalBoardSnapshot {
   }
 
   async nextOpening(from: Temporal.Instant, until: Temporal.Instant) {
-    const buildId = this.builds.results?.buildId;
-    if (buildId === undefined) return null;
-    const [first] = await this.read<{ day_start: string }>(nextOpeningDayQuery({ buildId, from, until }));
+    const rounds = this.active.results?.rounds ?? null;
+    if (rounds === null) return null;
+    const [first] = await this.read<{ day_start: string }>(nextOpeningDayQuery({ rounds, from, until }));
     if (first === undefined) return null;
     const dayStart = Temporal.Instant.from(first.day_start);
     // KST에는 일광 절약 시간이 없어 하루는 늘 24시간이다.
-    const day = { buildId, dayStart, dayEnd: dayStart.add({ hours: 24 }) };
+    const day = { rounds, dayStart, dayEnd: dayStart.add({ hours: 24 }) };
     const { openings } = singleRow<{ openings: number }>(await this.database.execute(openingCountQuery(day)), "National board opening count");
     return { dayStart, openings };
   }
@@ -127,8 +134,8 @@ class DrizzleNationalBoardSnapshot implements NationalBoardSnapshot {
   /** 읽을 갈래 가운데 활성 build가 있는 것이다. */
   private lanes(only: FeedFilter["kind"]): readonly ActiveLane[] {
     return (["notices", "results"] as const).flatMap((kind) => {
-      const buildId = this.builds[kind]?.buildId;
-      return buildId === undefined || (only !== null && only !== kind) ? [] : [{ kind, buildId }];
+      const build = this.active[kind];
+      return build === null || (only !== null && only !== kind) ? [] : [{ kind, buildId: build.lineage.buildId, rounds: build.rounds }];
     });
   }
 

@@ -4,12 +4,13 @@
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
+import type { RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
 import { kstDateOf, kstDayAfter, kstDayStart, type KstDate } from "../../../procurement/domain/kst-day";
 import type { IntakeTodayWindow } from "../../application/intake-today-reader";
 import type { NationalBuilds } from "./national-board-reader";
 
 /** 오늘 줄을 고르고(오늘 수집과 같은 줄) 지역으로 나누고 받은 시각으로 묶는 규칙의 버전이다(AGENTS 7). */
-export const INTAKE_NATIONAL_CALCULATION_VERSION = "intake-national-1";
+export const INTAKE_NATIONAL_CALCULATION_VERSION = "intake-national-2";
 
 export interface NationalDay {
   readonly day: KstDate;
@@ -19,6 +20,7 @@ export interface NationalDay {
 /** 응답 두 개가 함께 싣는 기준이다. */
 export interface NationalBasis extends NationalDay {
   readonly builds: NationalBuilds;
+  readonly roundSummary: RoundSummaryBasis | null;
 }
 
 /** 그 KST 날짜 하루의 구간이다. `asOf`는 읽은 시각이라 지난 날의 구간에도 지금이 들어간다. */

@@ -4,7 +4,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { lookAgain, watchBuild } from './support/home/home-intake';
+import { lookAgain, stopRewriting, watchBuild } from './support/home/home-intake';
 import {
   frame,
   homeReady,
@@ -29,6 +29,8 @@ import { AWAY_SEEN, LAST_SEEN } from './support/my-home-fixture';
 
 /** 확인한 결과는 계정에 남으므로 시험마다, 다시 돌릴 때마다 새 계정을 쓴다. */
 const freshAccount = (account = '10-usual') => `${account}-${crypto.randomUUID().slice(0, 8)}`;
+
+test.afterEach(stopRewriting);
 
 test.use({ viewport: { width: 1366, height: 633 } });
 

@@ -85,8 +85,9 @@ export const intakeTodayRegionSchema = z.strictObject({
 }).meta({ id: "IntakeTodayRegion" });
 
 /**
- * 줄 공통 칸이다. `arrivedAt`은 이 줄을 처음 실은 build의 활성화 시각이다 — 화면의 `HH:MM 받음`이며 수집이 처음 본 시각이 아니다(API 역할은
- * `ingest.attempt_first_seen`을 읽지 못한다). `runId`는 이 시각 직전에 끝난 이 갈래의 회차이고, 그런 회차 기록이 없으면 null이다.
+ * 줄 공통 칸이다. `arrivedAt`은 화면이 이 줄을 처음 읽을 수 있게 된 시각이다 — 새 공고는 줄을 처음 실은 build의 활성화 시각, 결과는 명단을 처음 실은
+ * 발행이 끝난 시각이다(ADR 0140). 화면의 `HH:MM 받음`이며 수집이 처음 본 시각이 아니다(API 역할은 `ingest.attempt_first_seen`을 읽지 못한다).
+ * `runId`는 이 시각까지 끝난 이 갈래의 마지막 회차이고, 그런 회차 기록이 없으면 null이다.
  */
 const intakeTodayRowBaseSchema = z.strictObject({
   auctionAttemptId: positiveBigintTextSchema,

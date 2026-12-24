@@ -33,6 +33,7 @@ import { createMyResultsQueries } from './my-results-queries';
 import { markMyResultsSeenWith } from './home';
 import { createMyHomeQueries } from './home-queries';
 import { createMyNoticeQueries } from './notice-queries';
+import { createWorkBoardQueries } from './work-board-queries';
 
 export type { AccountLabel, CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 export type {
@@ -68,6 +69,7 @@ export type { MyBidHistoryRead, MyEnteredAuctionsRead, MyNoticeValuesRead } from
 export { myNoticeQueryKeys } from './notice-queries';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
+export type { MyAuctionModelValuesRead } from './my-auction-model-values';
 export type {
   FilterCombinationCountsInput,
   SaveFilterCombinationInput
@@ -168,6 +170,9 @@ export const myHomeQueries = createMyHomeQueries(browserRequest);
 
 /** 넣을 공고 펼침판의 개인 읽기다. 값은 보이는 쪽마다 부른다. */
 export const myNoticeQueries = createMyNoticeQueries(browserRequest);
+
+/** 사업장 하나의 지역에 열린 공고다. 공고 상세의 `지역 공고`가 부른다. */
+export const workBoardQueries = createWorkBoardQueries(browserRequest);
 
 export function markMyResultsSeen(input: { readonly seenThrough: string }) {
   return markMyResultsSeenWith(browserRequest, input);

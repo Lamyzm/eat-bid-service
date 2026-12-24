@@ -252,7 +252,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: true },
       }));
       const response = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger));
-      expect(response.calculationVersion).toBe("auction-ledger-4");
+      expect(response.calculationVersion).toBe("auction-ledger-5");
       // 낙찰 업체는 결과와 같은 길로 고른다 — 8101은 하한 위 최저(내 업체, 라벨 없음), 8102는 관측된 결정의 업체다.
       expect(response.rows.map((row) => row.winner)).toEqual([{ name: null }, { name: "외부 업체" }]);
       // include=winner-party면 같은 낙찰 업체에 업체 id를 붙인다 — 이름 대신 이 id로 묶는다(#1119).

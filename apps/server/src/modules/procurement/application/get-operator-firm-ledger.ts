@@ -108,7 +108,7 @@ export class GetOperatorFirmLedger {
     const firm = await this.firms.identify(input.supplierPartyId);
     if (firm === null) throw new OperatorFirmNotFound(input.supplierPartyId);
     const read = await this.snapshot.run(async (handle) => {
-      const roundSummaryBuildId = await this.reader.activeRoundSummaryBuildId(handle);
+      const roundSummaryBuildId = (await this.reader.roundSummaryBasis(handle))?.buildId ?? null;
       if (roundSummaryBuildId === null) return { roundSummaryBuildId, facts: [] as const };
       const facts = await this.reader.findBySupplier(handle, { ...range, supplierPartyId: input.supplierPartyId });
       return { roundSummaryBuildId, facts };

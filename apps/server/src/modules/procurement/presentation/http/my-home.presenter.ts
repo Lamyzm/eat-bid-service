@@ -3,7 +3,7 @@ import { moneyCodec, type MyHomeReplayFiguresWire, type MyHomeRowWire, type MyHo
 import { canonicalDecimal, krw, type Money } from "@eatbid/domain";
 import { z } from "zod";
 
-import { bigintText, codeReferenceWire, instantText } from "../../../../platform/http/wire";
+import { bigintText, codeReferenceWire, collectedResultsWire, instantText } from "../../../../platform/http/wire";
 import type { MyHomeRecord } from "../../application/get-my-home";
 import type { MyHomeRowRecord } from "../../application/my-home-rows";
 import type { ResultReplayComparison } from "../../application/replay-comparison";
@@ -72,7 +72,8 @@ export function homeRowWire(row: MyHomeRowRecord): MyHomeRowWire {
   };
 }
 
-export function toMyHomeResponse(record: MyHomeRecord): MyHomeV2Response {
+/** `collected`가 참이면 회차 요약 숫자가 담은 결과 수집의 범위를 근거에 싣는다(`include=collected`, ADR 0140). */
+export function toMyHomeResponse(record: MyHomeRecord, wire: { readonly collected?: boolean } = {}): MyHomeV2Response {
   const { situation, openingDay, thisMonth, replayWins } = record;
   const span = replayWins.span;
   return {
@@ -135,7 +136,8 @@ export function toMyHomeResponse(record: MyHomeRecord): MyHomeV2Response {
     basis: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,
-      roundSummaryBuildId: bigintText(record.roundSummaryBuildId),
+      roundSummaryBuildId: bigintText(record.roundSummary?.buildId ?? null),
+      ...(wire.collected === true ? { collected: collectedResultsWire(record.roundSummary) } : {}),
       replayBuild: record.replayBuild === null ? null : { buildId: bigintText(record.replayBuild.buildId), computedAt: instantText(record.replayBuild.computedAt) },
     },
   };

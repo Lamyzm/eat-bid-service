@@ -36,8 +36,9 @@ export const myAuctionLedgerRereadIdsSchema = z.preprocess(
  * - `winner-party` 줄의 낙찰 업체에 업체 id를 더한다(기관 장부와 같은 칸, #1242). 화면이 낙찰 업체 이름을 업체 상세로 잇고 순위의 업체와
  *   맞춘다. 묻지 않으면 낙찰 업체는 이름만이다.
  * - `item` 줄에 공고가 적은 품목(`itemLabel`)을 더한다(#1182). 홈이 지난달 하루를 이번 달 홈 줄과 같은 모습으로 보인다.
+ * - `collected` 회차 요약 숫자가 담은 결과 수집의 범위(`meta.collected`, ADR 0140).
  */
-export const MY_AUCTION_LEDGER_INCLUDES = ["before-opening", "before-pass", "opening-day", "replay", "winner-party", "item"] as const;
+export const MY_AUCTION_LEDGER_INCLUDES = ["before-opening", "before-pass", "opening-day", "replay", "winner-party", "item", "collected"] as const;
 export const myAuctionLedgerIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_AUCTION_LEDGER_INCLUDES)).min(1).max(MY_AUCTION_LEDGER_INCLUDES.length),
