@@ -188,6 +188,12 @@ describe("owner 범위 PostgreSQL 경계", () => {
       ]) {
         expect(await read).toHaveLength(1);
       }
+      // 발행 원장 두 표의 읽기는 있어도 준비이고 쓰기는 준비 아님이다. 권한보다 이 검사가 먼저 배포돼야 옛 서버가 준비 아님이 되지 않는다(#1348).
+      await owner`grant select on ingest.publication, ingest.publication_record to eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(true);
+      await owner`grant delete on ingest.publication_record to eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(false);
+      await owner`revoke all on ingest.publication, ingest.publication_record from eatbid_api`;
       await owner`grant select on ingest.raw_observation to eatbid_api`;
       await expect(readiness.isReady()).resolves.toBe(false);
       await owner`revoke select on ingest.raw_observation from eatbid_api`;
