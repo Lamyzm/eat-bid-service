@@ -32,6 +32,8 @@
     display: none;
   }
   [data-slot='past-stage'] {
+    --past-row: 1.5rem;
+
     display: grid;
     min-height: 0;
     flex: 1;
@@ -73,7 +75,12 @@
       padding-inline: 0.5rem;
     }
     [data-slot='past-stage'] {
-      grid-template-columns: 8.375rem minmax(0, 1fr) 7.875rem;
+      grid-template-columns: 8.375rem minmax(0, 1fr) 8.375rem;
+    }
+  }
+  @media (height < 700px) {
+    [data-slot='past-stage'] {
+      --past-row: 1.375rem;
     }
   }
   /* 머리글과 고르는 줄이 한 줄에 함께 설 수 있는 폭이다. 좁은 창에서는 그 줄 끝을 `✕`가 덮으므로 두 줄로 둔다. */
@@ -88,6 +95,9 @@
     }
   }
   @container tile-side (width >= 68rem) {
+    [data-slot='past-stage'] {
+      grid-template-columns: 8.375rem minmax(0, 1fr) 8.75rem;
+    }
     [data-slot='past-read'] [data-part] {
       display: inline;
     }

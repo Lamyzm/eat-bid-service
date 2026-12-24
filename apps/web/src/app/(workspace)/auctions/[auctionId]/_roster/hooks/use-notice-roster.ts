@@ -35,6 +35,8 @@ export function useNoticeRoster() {
     standing,
     floor,
     floorRate: Number(notice.floorRate ?? USUAL_FLOOR_RATE),
+    /** 기준 사업장이 이 공고에 넣지 않은 것을 안다. 명단에 없다고 넣지 않은 것은 아니다. */
+    absent: notBid.some(({ businessId }) => businessId === standing?.businessId),
     values: (values.kind === 'ready' ? values.value : NO_VALUES).of(notice.auctionId),
     notBid
   };

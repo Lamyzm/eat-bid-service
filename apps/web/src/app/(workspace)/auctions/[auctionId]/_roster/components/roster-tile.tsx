@@ -15,7 +15,7 @@ const RosterFull = lazyFull(() => import('./roster-full'));
 
 export function RosterTile() {
   const { openId } = useBoard();
-  const { roster, standing, floor, floorRate, values } = useNoticeRoster();
+  const { roster, standing, floor, floorRate, values, absent } = useNoticeRoster();
   return (
     <>
       <BoardTile
@@ -33,6 +33,7 @@ export function RosterTile() {
               floor={floor}
               floorRate={floorRate}
               values={values}
+              absent={absent}
             />
           )}
         </ReadFace>

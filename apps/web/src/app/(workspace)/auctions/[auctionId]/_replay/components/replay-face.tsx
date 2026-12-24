@@ -8,6 +8,7 @@ import { TileCaption, TileFigure, TileList, TileNumber } from '@/shared/ui/expan
 import { TileCount } from '@/app/(workspace)/auctions/[auctionId]/_components/tile-count';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { countReplay } from '../utils/replay-count';
 
@@ -20,8 +21,8 @@ export function ReplayFace({
   standing,
   registered
 }: {
-  /** `육류`, 품목을 모르면 `공고`다. */
-  readonly item: string;
+  /** 품목을 모르면 null이다. */
+  readonly item: string | null;
   readonly rounds: readonly Round[];
   readonly values: EatbidValues;
   readonly standing: OwnBusiness | null;
@@ -43,10 +44,11 @@ export function ReplayFace({
         <TileCount value={count.picked} />
       </TileNumber>
       <TileCaption>
-        이 학교 {item} {groupDigits(count.notices)}건 중
+        <span className='max-sm:hidden'>eatbid 값이 있는 </span>
+        {item ?? '공고'} {groupDigits(count.notices)}건 중
       </TileCaption>
       <TileFigure>
-        <ul className='flex gap-1.5'>
+        <ul className='flex gap-1.5 max-sm:flex-wrap max-sm:gap-1'>
           <Counted name={standing?.name ?? '내 사업장'} won={count.mine} mine />
           {count.models.map(({ modelId, name, won }) => (
             <Counted key={modelId} name={name} won={won} />
@@ -70,12 +72,14 @@ function Counted({
     <li
       data-tile-tone={mine ? 'sky' : undefined}
       className={cn(
-        'flex min-w-0 flex-col items-center rounded-control px-1 py-2.5 text-tile-ink',
-        // 사업장 이름은 방식 이름보다 길다. 이름이 다 들어가는 폭을 먼저 갖고 절반을 넘으면 줄인다.
-        mine ? 'max-w-1/2 flex-auto shrink-0 bg-tile-ground' : 'flex-1 basis-10 bg-tile-track'
+        'flex min-w-0 flex-col items-center rounded-control px-1 py-2.5 text-tile-ink max-sm:flex-row max-sm:justify-center max-sm:gap-0.5 max-sm:px-0 max-sm:py-0.5',
+        // 사업장 이름은 방식 이름보다 길다. 좁으면 이쪽만 줄이고 방식 이름은 늘 다 보인다.
+        mine
+          ? 'flex-auto bg-tile-ground max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between max-sm:px-2'
+          : 'min-w-max flex-1 basis-10 bg-tile-track max-sm:basis-0'
       )}
     >
-      <b className='text-title leading-tight font-bold tabular-nums'>
+      <b className='text-title max-sm:text-control leading-tight font-bold tabular-nums'>
         {groupDigits(won)}
         <span className='sr-only'>건</span>
       </b>
@@ -89,7 +93,7 @@ function NoRecord({
   rounds,
   values
 }: {
-  readonly item: string;
+  readonly item: string | null;
   readonly rounds: readonly Round[];
   readonly values: EatbidValues;
 }) {
@@ -104,7 +108,7 @@ function NoRecord({
     <>
       <TileNumber size='name'>기록 없음</TileNumber>
       <TileCaption>
-        {item === '공고' ? '이 학교에' : `이 학교 ${item}에`} 넣은 공고가 없어요
+        {item === null ? '이 학교에' : `이 학교 ${item}에`} 넣은 공고가 없어요
       </TileCaption>
       {recent.length === 0 ? null : (
         <TileFigure>
@@ -117,8 +121,8 @@ function NoRecord({
             {recent.map(({ round, national, win }) => (
               <li key={round.auctionId} className='grid grid-cols-3 text-label tabular-nums'>
                 <span>{round.monthDay}</span>
-                <b>{national.at.toFixed(3)}</b>
-                <b>{win.rate.at.toFixed(3)}</b>
+                <b>{rateDigits(national)}</b>
+                <b>{rateDigits(win.rate)}</b>
               </li>
             ))}
           </TileList>

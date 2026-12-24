@@ -138,6 +138,9 @@ export function PastAxis({
   ));
 }
 
+/** 이름표의 어림 폭은 14px 굵은 글자를 넉넉히 잡은 것이다. 값표 이름은 13px이라 같은 자리에 이만큼 더 든다(다섯 글자 실제 폭 56px, 어림 68px). */
+const TAG_LETTER = 1.22;
+
 /** 고른 공고의 값을 그림 오른쪽에 숫자로 적는다. 이름 자리가 0이면 값만 선다. */
 export function PastTags({
   tags,
@@ -160,7 +163,7 @@ export function PastTags({
       </text>
       {nameWidth < 24 ? null : (
         <text x={70} y={at + 4.5} className='fill-ink-1 text-table font-semibold'>
-          {clipName(name, nameWidth)}
+          {clipName(name, nameWidth * TAG_LETTER)}
         </text>
       )}
     </g>

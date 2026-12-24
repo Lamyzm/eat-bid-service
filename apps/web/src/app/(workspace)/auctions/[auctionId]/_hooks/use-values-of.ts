@@ -9,7 +9,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { myAuctionQueries } from '@/api/account';
 
 import { NO_VALUES, presentEatbidValues, type EatbidValues } from '../_utils/eatbid-value';
-import type { ReadState } from '../_utils/read-state';
+import { readOf, type ReadState } from '../_utils/read-state';
 import { useAuctionScope } from './use-auction-scope';
 import { useStanding } from './use-standing';
 
@@ -26,16 +26,13 @@ export function useValuesOf(auctionIds: readonly string[] | null): ReadState<Eat
   });
   if (auctionIds !== null && (businessId === null || auctionIds.length === 0))
     return { kind: 'ready', value: NO_VALUES, refreshing: false };
-  if (auctionIds === null || query.data === undefined)
-    return query.isError
-      ? { kind: 'failed', retry: () => void query.refetch() }
-      : { kind: 'pending' };
-  return {
-    kind: 'ready',
-    value:
-      query.data.kind === 'values'
-        ? presentEatbidValues(query.data.response, businessId)
-        : NO_VALUES,
-    refreshing: query.isPlaceholderData
-  };
+  const read = readOf(query);
+  if (auctionIds === null || read.kind !== 'ready')
+    return read.kind === 'failed' ? read : { kind: 'pending' };
+  if (read.value.kind !== 'values') return { ...read, value: NO_VALUES };
+  const { response } = read.value;
+  // 사업장을 바꾼 직후의 앞 답에는 새 사업장이 없다. 없는 것을 `넣은 공고가 없다`로 읽지 않게 기다린다.
+  if (read.refreshing && !response.businesses.some((entry) => entry.businessId === businessId))
+    return { kind: 'pending' };
+  return { ...read, value: presentEatbidValues(response, businessId) };
 }

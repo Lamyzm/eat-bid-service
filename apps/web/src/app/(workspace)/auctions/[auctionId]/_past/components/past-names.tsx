@@ -16,6 +16,7 @@ import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-go';
+import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import type { FoundFirm } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 import type { NameRow } from '../utils/round-names';
@@ -78,13 +79,23 @@ export const PastNames = memo(function PastNames({
           type='search'
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            // 첫 Esc는 적은 이름만 지운다. 판은 이미 다룬 Esc를 닫기로 받지 않는다.
+            if (event.key !== 'Escape' || event.nativeEvent.isComposing || text === '') return;
+            event.preventDefault();
+            setText('');
+          }}
           placeholder='다른 업체 찾기'
           aria-label='업체 찾기'
           autoComplete='off'
           className='h-10 rounded-nav border-transparent bg-press px-3 text-control'
         />
       </div>
-      {key !== '' ? (
+      {state === 'waiting' ? (
+        <Skeleton className='h-80 w-full' />
+      ) : state === 'failed' ? (
+        <ReadFailure subject='명단' />
+      ) : key !== '' ? (
         found.length === 0 ? (
           <p className='px-2 py-6 text-center text-label text-ink-3'>
             보고 있는 공고에 넣은 적이 없는 업체예요.
@@ -105,18 +116,15 @@ export const PastNames = memo(function PastNames({
             ))}
           </ul>
         )
-      ) : state === 'waiting' ? (
-        <Skeleton className='h-80 w-full' />
-      ) : state === 'failed' ? (
-        <ReadFailure subject='명단' />
       ) : (
         <ul>
           {rows.map((row) => (
             <NameLine
               key={row.key}
               place={row.place}
+              won={row.kind === 'won'}
               name={row.name}
-              value={row.rate.at.toFixed(3)}
+              value={rateDigits(row.rate)}
               ink={INK[row.kind]}
               party={row.party}
               swatch={pick.swatchOf(row)}
@@ -131,6 +139,7 @@ export const PastNames = memo(function PastNames({
 
 function NameLine({
   place,
+  won = false,
   name,
   value,
   ink,
@@ -139,6 +148,7 @@ function NameLine({
   onFlip
 }: {
   readonly place: string;
+  readonly won?: boolean;
   readonly name: string;
   readonly value: string;
   readonly ink: string;
@@ -155,7 +165,7 @@ function NameLine({
         aria-pressed={on}
         onClick={onFlip}
         className={cn(
-          'h-9 min-w-0 flex-1 justify-start gap-1 rounded-row px-1 text-label max-md:h-11',
+          'h-9 min-w-0 flex-1 justify-start gap-0.75 rounded-row pr-0.5 pl-0.5 text-label max-md:h-11',
           on && 'bg-press'
         )}
       >
@@ -170,8 +180,8 @@ function NameLine({
         </span>
         <span
           className={cn(
-            'w-6.5 shrink-0 text-left text-table font-semibold tracking-tight tabular-nums',
-            place === '낙찰' ? ink : 'text-ink-3'
+            'w-6 shrink-0 text-left text-table font-semibold tracking-tight tabular-nums',
+            won ? ink : 'text-ink-3'
           )}
         >
           {place}
@@ -179,7 +189,7 @@ function NameLine({
         <span className={cn('min-w-0 flex-1 truncate text-left font-semibold', ink)}>{name}</span>
         <span className={cn('shrink-0 font-bold tabular-nums', ink)}>{value}</span>
       </Button>
-      <span className='grid w-6 shrink-0 place-items-center'>
+      <span className='grid w-5 shrink-0 place-items-center'>
         <FirmGo party={party} name={name} />
       </span>
     </li>

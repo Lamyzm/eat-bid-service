@@ -16,7 +16,7 @@ import {
   modelNameOf,
   NATIONAL_MODEL
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
-import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
+import { itemNameOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import { modelLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { useExtensionMissing } from '../hooks/use-extension-missing';
 import { useProgress } from '../hooks/use-progress';
@@ -34,7 +34,8 @@ export default function ProgressFull({
   readonly outcome: MyAuctionOutcomeV1Response;
 }) {
   const { notice } = useAuctionScope();
-  const { progress, values, standing, rounds, crowd, bidderCount } = useProgress(outcome);
+  const { progress, values, standing, registered, rounds, crowd, bidderCount } =
+    useProgress(outcome);
   const { main, steps, failed } = progress;
   const { entered, locked } = valueSheet(values);
   const wins =
@@ -49,7 +50,7 @@ export default function ProgressFull({
     <TileFull>
       <TileSide>
         <ProgressNumber main={main} />
-        {crowd === null ? null : <Crowd crowd={crowd} item={itemText(notice.items)} />}
+        {crowd === null ? null : <Crowd crowd={crowd} item={itemNameOf(notice.items)} />}
         {bidderCount === null || bidderCount === 0 ? null : (
           <dl className='text-label'>
             <Stat name='참여 업체 수' value={formatCount(bidderCount, '곳')} />
@@ -75,6 +76,9 @@ export default function ProgressFull({
         }
       >
         <div className='flex min-h-full flex-col'>
+          {registered.kind === 'failed' ? (
+            <ReadFailure subject='사업장' onRetry={registered.retry} />
+          ) : null}
           {values.length === 0 ? null : <OwnValuesTable rows={values} />}
           {rounds.kind === 'ready' ? (
             <Compare wins={wins} values={values} standingId={standing?.businessId ?? null} />
@@ -108,13 +112,13 @@ function Stat({ name, value }: { readonly name: string; readonly value: string }
   );
 }
 
-function Crowd({ crowd, item }: { readonly crowd: CrowdGuess; readonly item: string }) {
+function Crowd({ crowd, item }: { readonly crowd: CrowdGuess; readonly item: string | null }) {
   const { middle, least, most, notices } = crowd;
   return (
     <dl className='flex flex-wrap gap-x-6 gap-y-1 text-label'>
       <Stat name='예상 참여 업체 수' value={formatCount(middle, '곳')} />
       <Stat
-        name={`이 학교 ${item === '공고' ? '' : `${item} `}지난 ${formatCount(notices)}`}
+        name={`이 학교 ${item === null ? '' : `${item} `}지난 ${formatCount(notices)}`}
         value={
           least === most
             ? formatCount(most, '곳')
@@ -138,7 +142,7 @@ function Compare({
   if (wins.length === 0)
     return (
       <p className='pt-6 text-center text-control text-ink-3'>
-        이 학교에 견줄 지난 낙찰이 아직 없어요
+        이 학교에는 아직 비교할 지난 낙찰이 없어요
       </p>
     );
   return (

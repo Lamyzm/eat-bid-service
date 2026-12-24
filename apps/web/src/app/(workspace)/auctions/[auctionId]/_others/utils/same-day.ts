@@ -14,7 +14,7 @@ export interface SameDayNotice {
   readonly openedAt: string;
   readonly baseAmount: string | null;
   /** 개찰 전이면 null이다. */
-  readonly result: { readonly win: Round['win']; readonly bidderCount: number } | null;
+  readonly result: Pick<Round, 'win' | 'failed' | 'bidderCount'> | null;
 }
 
 export interface SameDayQuery {
@@ -59,12 +59,12 @@ export function openedSameDay(
 ): readonly SameDayNotice[] {
   return rounds
     .filter(({ auctionId, openedAt }) => auctionId !== except && dayOf(openedAt) === day)
-    .map(({ auctionId, items, openedAt, baseAmount, win, bidderCount }) => ({
+    .map(({ auctionId, items, openedAt, baseAmount, win, failed, bidderCount }) => ({
       auctionId,
       items: items.length === 0 ? '품목 모름' : items.join(', '),
       openedAt,
       baseAmount,
-      result: { win, bidderCount }
+      result: { win, failed, bidderCount }
     }))
     .toSorted(byTime);
 }

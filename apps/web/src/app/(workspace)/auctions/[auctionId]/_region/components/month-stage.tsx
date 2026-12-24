@@ -75,7 +75,7 @@ export function MonthStage({
         onPick={onPick}
       >
         <BoardPlot
-          label={`달마다의 낙찰률 ${months.length}개월. 숫자는 아래 표에 있어요`}
+          label={`월별 낙찰률 ${months.length}개월. 숫자는 아래 표에 있어요`}
           minHeight={PLOT_HEIGHT}
         >
           {({ width, height }) => (
@@ -102,7 +102,7 @@ function MonthTable({
 }) {
   return (
     <table className='w-full table-fixed border-collapse text-center text-table tracking-tight tabular-nums'>
-      <caption className='sr-only'>달마다의 낙찰률과 낙찰 건수</caption>
+      <caption className='sr-only'>월별 낙찰률과 낙찰 건수</caption>
       <thead>
         <tr className='h-10 align-bottom'>
           <th scope='col' className='w-0 p-0'>

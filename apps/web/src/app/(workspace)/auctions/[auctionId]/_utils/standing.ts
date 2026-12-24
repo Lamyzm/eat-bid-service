@@ -5,13 +5,33 @@
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import type { OwnBusiness } from './names';
+import type { RosterRow } from './roster';
 
 type OpenedRow = Extract<MyAuctionOutcomeV1Response, { state: 'opened' }>['rows'][number];
 
+/**
+ * 이 공고에서 센 등수다. 명단을 읽었으면 칸과 같은 등수만 쓴다. 읽기 전에는 원천의 순위를 쓰는데, 원천은 하한미달 줄에도 순위를 적으므로 하한 이상인 것을 아는
+ * 사업장만 쓴다.
+ */
+export function rankedPlace(row: OpenedRow, rows: readonly RosterRow[] | null): number | null {
+  if (rows !== null) return rows.find((each) => each.businessId === row.businessId)?.place ?? null;
+  return row.result === 'won' || row.result === 'above-floor' ? (row.rank?.rank ?? null) : null;
+}
+
 /** 등수가 앞설수록 작다. 넣지 않았으면 null이다. */
 function orderOf(row: OpenedRow): number | null {
-  if (row.rank !== null) return row.rank.rank;
+  const place = rankedPlace(row, null);
+  if (place !== null) return place;
   return row.bid === null ? null : Number.MAX_SAFE_INTEGER;
+}
+
+/** 명단이 나오기 전에는 확장이 넣은 값을 읽어 온 사업장만 안다. */
+function enteredBefore(outcome: MyAuctionOutcomeV1Response): readonly string[] {
+  return outcome.state === 'opened'
+    ? []
+    : (outcome.beforeOpening?.rows ?? []).flatMap(({ bid, businessId }) =>
+        bid === null ? [] : [businessId]
+      );
 }
 
 export function standingOf(
@@ -27,24 +47,29 @@ export function standingOf(
       return order === null ? [] : [{ businessId: row.businessId, order }];
     })
     .toSorted((left, right) => left.order - right.order);
+  const entered = new Set(outcome === null ? [] : enteredBefore(outcome));
   return (
     businesses.find((business) => business.businessId === best?.businessId) ??
+    businesses.find((business) => entered.has(business.businessId)) ??
     businesses.find((business) => business.supplierPartyId !== null) ??
     businesses[0] ??
     null
   );
 }
 
-/** 이름 옆에 붙는 결과다. 명단이 나오기 전에는 없다. */
+/** 이름 옆에 붙는 결과다. 명단이 나오기 전에는 넣은 것을 아는 사업장에만 붙는다. 모르는 것을 안 넣었다고 말하지 않는다. */
 export function resultTextOf(
   outcome: MyAuctionOutcomeV1Response,
-  businessId: string
+  businessId: string,
+  rows: readonly RosterRow[] | null
 ): { readonly text: string; readonly placed: boolean } | null {
-  if (outcome.state !== 'opened') return null;
+  if (outcome.state !== 'opened')
+    return enteredBefore(outcome).includes(businessId) ? { text: '넣음', placed: true } : null;
   const row = outcome.rows.find((entry) => entry.businessId === businessId);
   if (row === undefined) return null;
-  if (row.rank !== null) return { text: `${row.rank.rank}등`, placed: true };
   if (row.result === 'below-floor') return { text: '하한미달', placed: false };
+  const place = rankedPlace(row, rows);
+  if (place !== null) return { text: `${place}등`, placed: true };
   if (row.result === 'not-bid') return { text: '안 넣음', placed: false };
   return null;
 }

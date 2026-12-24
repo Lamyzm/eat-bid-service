@@ -1,4 +1,4 @@
-/** @module 책임: 공고의 온 이름, 공고번호, 금액, 하한, 학교 위치, 보고서 단추를 여는 펼침을 그린다. 모르는 항목은 줄을 두지 않는다. */
+/** @module 책임: 공고의 온 이름, 공고번호, 금액, 하한, 학교 위치, 맨 아래에 넣을 단추를 여는 펼침을 그린다. 모르는 항목은 줄을 두지 않는다. */
 'use client';
 
 import type { ReactNode } from 'react';
@@ -8,14 +8,13 @@ import { formatValuePercent } from '@/shared/lib/number-format';
 import { CopyValue } from '@/shared/ui/copy-value';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
-import { ReportButton } from '@/app/(workspace)/auctions/[auctionId]/_report/components/report-button';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
 import { dayClockText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { HEADER_TRIGGER } from '@/app/(workspace)/auctions/[auctionId]/_utils/header-trigger';
 import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 
-export function NoticeInfo() {
+export function NoticeInfo({ children }: { readonly children: ReactNode }) {
   const { notice } = useAuctionScope();
   const outcome = useOutcome();
   const floor =
@@ -60,7 +59,7 @@ export function NoticeInfo() {
             </Fact>
           )}
         </dl>
-        <ReportButton />
+        {children}
       </PopoverContent>
     </Popover>
   );

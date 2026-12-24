@@ -7,14 +7,16 @@ import { buildSchoolRoute } from '@/routing/school';
 import { cn } from '@/shared/lib/cn';
 import { EAT_SITE_URL } from '@/shared/lib/external-urls';
 import { Badge } from '@/shared/ui/badge';
+import type { TileTone } from '@/shared/ui/expand-board/board-tile';
 import { buttonVariants } from '@/shared/ui/button';
 
 import { NoticeInfo } from '../_info/components/notice-info';
 import { OtherNotices } from '../_others/components/other-notices';
+import { ReportButton } from '../_report/components/report-button';
 import { useAuctionScope } from '../_hooks/use-auction-scope';
 import { useOutcome } from '../_hooks/use-outcome';
 import { noticeFacts } from '../_utils/facts';
-import { STAGE_TEXT, stageOf } from '../_utils/stage';
+import { STAGE_TEXT, stageOf, type AuctionStage } from '../_utils/stage';
 import { AuctionHeaderRow } from './auction-header-row';
 import { StandingPicker } from './standing-picker';
 
@@ -36,19 +38,15 @@ export function AuctionHeader() {
           </Link>
         )
       }
-      badge={
-        outcome.kind === 'ready' ? (
-          <Badge variant='kit' className='h-7 rounded-row px-2.5 font-bold text-ink-1'>
-            {STAGE_TEXT[stageOf(outcome.value)]}
-          </Badge>
-        ) : null
-      }
+      badge={outcome.kind === 'ready' ? <StageBadge stage={stageOf(outcome.value)} /> : null}
       facts={noticeFacts(notice)}
       picker={<StandingPicker />}
       actions={
         <>
           <OtherNotices />
-          <NoticeInfo />
+          <NoticeInfo>
+            <ReportButton />
+          </NoticeInfo>
         </>
       }
       primary={
@@ -66,5 +64,26 @@ export function AuctionHeader() {
         </a>
       }
     />
+  );
+}
+
+/** 시안의 표지 색이다. 아직 기다릴 것이 있는 단계와 유찰만 회색에서 벗어난다. */
+const STAGE_BADGE = {
+  before: { tone: 'sky', className: 'bg-tile-ground text-tile-ink' },
+  waiting: { tone: 'amber', className: 'bg-tile-ground text-tile-ink' },
+  opened: { tone: undefined, className: 'text-ink-1' },
+  failed: { tone: undefined, className: 'bg-ink-2 text-panel' }
+} as const satisfies Record<AuctionStage, { tone: TileTone | undefined; className: string }>;
+
+function StageBadge({ stage }: { readonly stage: AuctionStage }) {
+  const { tone, className } = STAGE_BADGE[stage];
+  return (
+    <Badge
+      variant='kit'
+      data-tile-tone={tone}
+      className={cn('h-7 rounded-row px-2.5 font-bold', className)}
+    >
+      {STAGE_TEXT[stage]}
+    </Badge>
   );
 }

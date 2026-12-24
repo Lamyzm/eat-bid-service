@@ -24,7 +24,7 @@ export function FirmsFace({
     return (
       <>
         <TileNumber size='name'>기록 없음</TileNumber>
-        <TileCaption>이 학교에 낙찰된 공고가 아직 없어요</TileCaption>
+        <TileCaption>이 학교에는 아직 낙찰이 난 공고가 없어요</TileCaption>
       </>
     );
   const own = new Set(businesses.map(({ supplierPartyId }) => supplierPartyId));

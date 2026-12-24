@@ -16,9 +16,9 @@ const OWN_ON_TOP = 3;
 export type FirmPlace =
   | { readonly kind: 'absent' }
   | { readonly kind: 'low' }
-  /** 하한을 모르는 공고라 등수를 매길 수 없다. */
+  /** 명단이나 하한을 모르는 공고라 등수를 매길 수 없다. */
   | { readonly kind: 'unknown' }
-  /** 유찰된 공고에서는 1등이어도 낙찰이 아니다. */
+  /** 1등이라고 낙찰은 아니다. 낙찰은 서버가 준 업체로만 말한다. */
   | { readonly kind: 'place'; readonly place: number; readonly won: boolean };
 
 export interface FirmColumn {
@@ -47,13 +47,12 @@ export function firmColumns(rounds: readonly Round[], several: boolean): readonl
 }
 
 export function firmPlace(round: Round, party: string): FirmPlace {
+  if (round.points === null) return { kind: 'unknown' };
   const rate = pointOf(round, party);
   if (rate === null) return { kind: 'absent' };
   const place = placeOf(rate, round, party);
   if (place === null) return { kind: 'unknown' };
-  return place === 0
-    ? { kind: 'low' }
-    : { kind: 'place', place, won: place === 1 && round.win !== null };
+  return place === 0 ? { kind: 'low' } : { kind: 'place', place, won: round.win?.party === party };
 }
 
 const ORDERS: Record<FirmSort, (left: SchoolBidder, right: SchoolBidder) => number> = {

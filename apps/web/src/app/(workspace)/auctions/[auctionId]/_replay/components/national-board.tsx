@@ -28,13 +28,14 @@ export function NationalBoard({
   modelIds,
   rows
 }: {
-  readonly item: string;
+  /** 품목을 모르면 null이다. */
+  readonly item: string | null;
   /** 등록한 사업장이 없으면 null이다. */
   readonly name: string | null;
   readonly modelIds: readonly string[];
   readonly rows: readonly NationalRow[];
 }) {
-  const target = item === '공고' ? '이 학교에' : `이 학교 ${item}에`;
+  const target = item === null ? '이 학교에' : `이 학교 ${item}에`;
   return (
     <TileFull>
       <TileSide>

@@ -1,4 +1,6 @@
 /** @module 책임: 명단이 나오기 전 첫 칸의 기본 모습 — 큰 시간, 예상 참여 업체 수, 단계, 내가 넣은 값 — 을 그린다. 값은 자리에 들어가는 만큼만 보인다. */
+import { customerStateCopy } from '@eatbid/state-words';
+
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileList } from '@/shared/ui/expand-board/tile-face';
 
@@ -16,12 +18,15 @@ export function ProgressFace({
   progress: { main, steps, failed },
   crowd,
   values,
+  unread,
   standingId,
   extensionMissing
 }: {
   readonly progress: Progress;
   readonly crowd: CrowdGuess | null;
   readonly values: readonly OwnValue[];
+  /** 사업장 목록을 못 읽었다. */
+  readonly unread: boolean;
   readonly standingId: string | null;
   readonly extensionMissing: boolean;
 }) {
@@ -34,6 +39,11 @@ export function ProgressFace({
       <TileFigure>
         <div className='flex h-full flex-col justify-end gap-3'>
           <ProgressSteps steps={steps} failed={failed} />
+          {unread ? (
+            <p className='shrink-0 text-label font-semibold text-tile-sub'>
+              {customerStateCopy('block.read-failed', { subject: '사업장' }).title}
+            </p>
+          ) : null}
           <OwnBids values={values} standingId={standingId} extensionMissing={extensionMissing} />
         </div>
       </TileFigure>

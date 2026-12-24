@@ -62,7 +62,7 @@ function Board({
     firstWindow(spots),
     beamDomain(floorRate, floor)
   );
-  const below = rows.filter(({ place }) => place === null).length;
+  const below = rows.filter(({ low }) => low).length;
   return (
     <TileFull>
       <TileSide description='위 줄을 끌면 돋보기가 따라가요'>

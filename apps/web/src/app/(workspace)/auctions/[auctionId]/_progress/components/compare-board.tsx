@@ -3,13 +3,17 @@
 
 import { cn } from '@/shared/lib/cn';
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
-import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
+import { TileLegend } from '@/shared/ui/expand-board/tile-face';
 
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import { PlotMark } from '@/app/(workspace)/auctions/[auctionId]/_components/plot-mark';
+import { clipName } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { comparePlot, type OwnMark } from '../utils/compare-plot';
+
+/** 이름표가 옆 사업장의 값과 겹치지 않는 폭이다. */
+const NAME_WIDTH = 90;
 
 export interface EatbidMark {
   readonly name: string;
@@ -52,22 +56,23 @@ export function CompareBoard({
         </div>
       </div>
       <TileLegend>
-        <LegendMark className={cn(LOOKS.won.swatch, 'rounded-full')}>지난 낙찰값</LegendMark>
-        {marks.length === 0 ? null : (
-          <LegendMark className={cn(LOOKS.mine.swatch, 'rounded-full')}>내가 넣은 값</LegendMark>
-        )}
-        {eatbid === null ? null : (
-          <LegendMark
-            className={cn(
-              eatbid.look.swatch,
-              eatbid.look.shape === 'diamond' ? 'rotate-45' : 'rounded-full'
-            )}
-          >
-            {eatbid.name}
-          </LegendMark>
-        )}
+        <Legend look={LOOKS.won}>지난 낙찰값</Legend>
+        {marks.length === 0 ? null : <Legend look={LOOKS.mine}>내가 넣은 값</Legend>}
+        {eatbid === null ? null : <Legend look={eatbid.look}>{eatbid.name}</Legend>}
       </TileLegend>
     </section>
+  );
+}
+
+/** 표지는 그림의 점과 같은 모양이다. 방식마다 네모와 세모도 있어 색 점으로는 다 말하지 못한다. */
+function Legend({ look, children }: { readonly look: PlotLook; readonly children: string }) {
+  return (
+    <span className='inline-flex items-center gap-1.5'>
+      <svg viewBox='0 0 16 16' aria-hidden className='size-3 shrink-0'>
+        <PlotMark look={look} x={8} y={8} radius={6} />
+      </svg>
+      {children}
+    </span>
   );
 }
 
@@ -128,7 +133,7 @@ function ComparePlot({
             className='stroke-plot-mine'
           />
           <text x={labelX} y={labelY - 18} className='fill-ink-1 text-table font-medium'>
-            {name.length > 6 ? `${name.slice(0, 6)}…` : name}
+            {clipName(name, NAME_WIDTH)}
           </text>
           <text
             x={labelX}

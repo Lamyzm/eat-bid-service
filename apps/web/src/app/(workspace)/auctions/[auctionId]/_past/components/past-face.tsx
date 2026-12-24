@@ -13,7 +13,7 @@ import {
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { gapOf, gapSize } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, gapSize, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
@@ -46,7 +46,7 @@ export function PastFace({
           <span aria-hidden>–</span>
           <span className='sr-only'>아직 없음</span>
         </TileNumber>
-        <TileCaption>이 학교에 낙찰된 공고가 아직 없어요</TileCaption>
+        <TileCaption>이 학교에는 아직 낙찰이 난 공고가 없어요</TileCaption>
       </>
     );
   const recent = awarded.slice(-WIDE_COUNT);
@@ -143,7 +143,11 @@ function FacePlot({
               {round.month}월{note === null ? null : ` ${note}`}
             </text>
             <text x={x} y={height - 7} className='fill-plot-won-ink font-bold'>
-              {round.win?.rate.at.toFixed(plot.column < 48 ? 2 : 3)}
+              {round.win === null
+                ? null
+                : plot.column < 48
+                  ? round.win.rate.at.toFixed(2)
+                  : rateDigits(round.win.rate)}
             </text>
           </g>
         ))}

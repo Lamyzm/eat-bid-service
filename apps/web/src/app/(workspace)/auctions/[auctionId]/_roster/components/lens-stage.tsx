@@ -124,7 +124,7 @@ export function LensStage({
           <RadioGroupChip
             key={zoom.span}
             value={zoom.span}
-            className='h-11 max-md:h-10.5 bg-tile-track px-4 text-label font-bold text-tile-ink hover:bg-tile-mark data-checked:bg-tile-ink data-checked:text-tile-ground focus-visible:ring-tile-ink'
+            className='h-11 max-md:h-10.5 bg-transparent px-4 text-label font-bold text-tile-ink inset-ring inset-ring-tile-line hover:bg-transparent hover:inset-ring-tile-ink data-checked:bg-tile-ink data-checked:text-tile-ground focus-visible:ring-tile-ink'
           >
             {zoom.label}
           </RadioGroupChip>

@@ -105,6 +105,22 @@ export function lensView(input: {
     );
   const hasMine = spots.some((spot) => spot.kind === 'mine');
   const taken = new Map<number, (readonly [number, number])[]>();
+  /** 이음선이다. 곧게 그으면 가까운 줄의 이름표를 지날 때 그 이름표의 가까운 끝으로 돌아간다. */
+  const leadTo = (level: number, dotX: number, x: number, y: number) => {
+    const side = Math.sign(level);
+    const end = `${x} ${side < 0 ? y + 22 : y - 16}`;
+    const near = taken.get(side) ?? [];
+    const rowEnd = LINE + 10;
+    const far = dotX + ((x - dotX) * rowEnd) / Math.abs((side < 0 ? y + 22 : y - 16) - cy);
+    const block = near.find(([from, to]) => Math.max(dotX, far) > from && Math.min(dotX, far) < to);
+    if (block === undefined) return `M${dotX} ${cy}L${end}`;
+    const [from, to] = block;
+    const inside = reach(rowEnd);
+    const left = dotX - from < to - dotX;
+    const turn = (left && from > cx - inside) || to > cx + inside ? from : to;
+    taken.set(side, [...near, [turn - 3, turn + 3]]);
+    return `M${dotX} ${cy}L${turn} ${cy + side * 14}V${cy + side * rowEnd}L${end}`;
+  };
   const tags = shown.flatMap((spot): LensTag[] => {
     const half = Math.max(nameWidth(spot.name), 58) / 2 + 7;
     const dotX = xOf(spot.rate.at);
@@ -117,9 +133,7 @@ export function lensView(input: {
       const row = taken.get(level) ?? [];
       if (row.some(([from, to]) => x - half < to && x + half > from)) continue;
       taken.set(level, [...row, [x - half, x + half]]);
-      const lead =
-        Math.abs(level) > 1 ? `M${dotX} ${cy}L${x} ${level < 0 ? y + 22 : y - 16}` : null;
-      return [{ spot, x, y, lead }];
+      return [{ spot, x, y, lead: Math.abs(level) > 1 ? leadTo(level, dotX, x, y) : null }];
     }
     return [];
   });

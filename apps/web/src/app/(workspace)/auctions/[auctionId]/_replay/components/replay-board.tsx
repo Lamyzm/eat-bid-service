@@ -17,14 +17,15 @@ export function ReplayBoard({
   picked,
   sheet
 }: {
-  readonly item: string;
+  /** 품목을 모르면 null이다. */
+  readonly item: string | null;
   readonly name: string;
   readonly since: string | null;
   readonly picked: number;
   readonly sheet: ReplaySheet;
 }) {
   const from = since === null ? '' : `${yearMonthText(since)}부터 `;
-  const subject = item === '공고' ? '공고' : `${item} 공고`;
+  const subject = item === null ? '공고' : `${item} 공고`;
   return (
     <TileFull>
       <TileSide>
@@ -33,10 +34,11 @@ export function ReplayBoard({
         </TileNumber>
         <p className='text-label text-tile-sub'>
           {from}
-          {withJosa(name, '이/가')} 넣은 {subject} {groupDigits(sheet.rows.length)}건
+          {withJosa(name, '이/가')} 넣은 {subject} 가운데 eatbid 값이 있는{' '}
+          {groupDigits(sheet.rows.length)}건
         </p>
         <ReplaySummary lines={sheet.lines} />
-        <p className='text-label text-tile-sub [@media(height<43.75rem)]:hidden'>
+        <p className='text-label text-tile-sub'>
           다른 업체가 넣은 값은 그대로 두고 {name} 값만 바꿔 등수를 다시 매겼어요. 낙찰값과 차이는
           하한 이상인 공고의 가운데 값이에요.
         </p>

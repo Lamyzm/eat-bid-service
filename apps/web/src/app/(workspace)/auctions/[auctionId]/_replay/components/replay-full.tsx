@@ -11,7 +11,7 @@ import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rou
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
+import { itemNameOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import {
   joinReads,
   type ReadState
@@ -29,11 +29,12 @@ const SHEET = '공고마다 넣은 값과 등수';
 
 export default function ReplayFull() {
   const { notice } = useAuctionScope();
-  const { standing } = useStanding();
-  const item = itemText(notice.items);
+  const { standing, registered } = useStanding();
+  const reads = joinReads(registered, joinReads(useRounds(), useEatbidValues()));
+  const item = itemNameOf(notice.items);
   return (
-    <ReadFull state={joinReads(useRounds(), useEatbidValues())} title={SHEET}>
-      {([rounds, values]) => {
+    <ReadFull state={reads} title={SHEET}>
+      {([, [rounds, values]]) => {
         const own = replayedRounds(rounds, values);
         return standing === null || own.length === 0 ? (
           <NationalBoard
@@ -56,7 +57,7 @@ function Replayed({
   values,
   standing
 }: {
-  readonly item: string;
+  readonly item: string | null;
   readonly rounds: readonly Round[];
   readonly values: EatbidValues;
   readonly standing: OwnBusiness;

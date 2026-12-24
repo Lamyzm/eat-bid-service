@@ -6,15 +6,20 @@ import { presentBusinessOptions } from '@/entities/business-picker/utils/present
 import { cn } from '@/shared/lib/cn';
 
 import { useOutcome } from '../_hooks/use-outcome';
+import { useRoster } from '../_hooks/use-roster';
 import { useStanding } from '../_hooks/use-standing';
 import { resultTextOf } from '../_utils/standing';
 
 export function StandingPicker() {
   const { businesses, standing, pick } = useStanding();
   const outcome = useOutcome();
+  const roster = useRoster();
   if (standing === null) return null;
   const mark = (businessId: string) => {
-    const text = outcome.kind === 'ready' ? resultTextOf(outcome.value, businessId) : null;
+    const text =
+      outcome.kind === 'ready'
+        ? resultTextOf(outcome.value, businessId, roster.kind === 'ready' ? roster.value : null)
+        : null;
     return text === null ? null : (
       <span
         className={cn('shrink-0 tabular-nums', text.placed ? 'text-brand-strong' : 'text-ink-3')}

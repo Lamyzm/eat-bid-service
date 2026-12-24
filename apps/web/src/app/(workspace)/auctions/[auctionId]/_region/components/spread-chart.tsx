@@ -91,7 +91,7 @@ export function SpreadChart({
         ))}
       </div>
       <table className='sr-only'>
-        <caption>낙찰률 0.1%p마다의 낙찰 건수</caption>
+        <caption>낙찰률 0.1%p 간격의 낙찰 건수</caption>
         <thead>
           <tr>
             <th scope='col'>낙찰률</th>

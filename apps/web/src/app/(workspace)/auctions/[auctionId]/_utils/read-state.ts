@@ -1,4 +1,4 @@
-/** @module 책임: 공고 상세의 칸이 고를 읽기 상태의 꼴을 정하고, 두 읽기를 함께 쓰는 칸을 위해 둘을 하나로 잇는다. */
+/** @module 책임: 공고 상세의 칸이 고를 읽기 상태의 꼴을 정하고, 조회 결과를 그 꼴로 바꾸고, 두 읽기를 하나로 잇는다. */
 export type ReadState<Value> =
   | { readonly kind: 'pending' }
   | {
@@ -8,6 +8,20 @@ export type ReadState<Value> =
       readonly refreshing: boolean;
     }
   | { readonly kind: 'failed'; readonly retry: () => void };
+
+/** 받아 둔 값이 있으면 다시 읽다 실패해도 그 값을 보인다. */
+export function readOf<Value>(query: {
+  readonly data: Value | undefined;
+  readonly isError: boolean;
+  readonly isPlaceholderData: boolean;
+  readonly refetch: () => unknown;
+}): ReadState<Value> {
+  if (query.data !== undefined)
+    return { kind: 'ready', value: query.data, refreshing: query.isPlaceholderData };
+  return query.isError
+    ? { kind: 'failed', retry: () => void query.refetch() }
+    : { kind: 'pending' };
+}
 
 export function mapRead<From, To>(
   state: ReadState<From>,

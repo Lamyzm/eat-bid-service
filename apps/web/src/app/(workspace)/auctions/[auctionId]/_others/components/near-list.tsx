@@ -137,7 +137,7 @@ function NearValue({ value }: { readonly value: NearNotice['value'] }) {
   if (value?.kind === 'value')
     return (
       <>
-        <b className='text-brand-strong'>
+        <b className='text-plot-k2-ink'>
           {value.number}
           {value.unit}
         </b>

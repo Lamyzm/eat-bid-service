@@ -66,13 +66,12 @@ function FirmsBoard({
   const ranked = listed.slice(-RANKED_NOTICES);
   const rows = listedFirms(firms, businesses, sort);
   const picked = rows.find((row) => row.party === party) ?? firms[0];
-  const itemsText = itemPicksText(items);
   return (
     <TileFull>
       <TileSide
         description={
           <>
-            {itemsText === '전체 품목' ? '공고' : `${itemsText} 공고`} {formatCount(notices)},
+            {items.length === 0 ? '공고' : `${itemPicksText(items)} 공고`} {formatCount(notices)},
             업체를 눌러 보세요
           </>
         }

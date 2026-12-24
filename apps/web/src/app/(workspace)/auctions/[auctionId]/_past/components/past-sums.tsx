@@ -7,11 +7,13 @@ import type { PastLine } from '../utils/past-lines';
 export function PastSums({
   lines,
   rounds,
-  offset
+  offset,
+  waiting
 }: {
   readonly lines: readonly PastLine[];
   readonly rounds: readonly Round[];
   readonly offset: boolean;
+  readonly waiting: boolean;
 }) {
   return (
     <ul
@@ -19,9 +21,13 @@ export function PastSums({
       className='pt-(--past-head) text-table text-ink-3 tabular-nums'
     >
       {lines.map((line) => {
-        const sum = sumOf(line, rounds, offset);
+        const whole = sumOf(line, rounds, offset);
+        const sum = waiting && whole?.of != null ? null : whole;
         return (
-          <li key={line.key} className='flex h-6 items-center gap-0.75 pl-2 whitespace-nowrap'>
+          <li
+            key={line.key}
+            className='flex h-(--past-row) items-center gap-0.75 pl-2 whitespace-nowrap'
+          >
             {sum === null ? null : (
               <>
                 <span className='sr-only'>{line.name}</span>

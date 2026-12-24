@@ -10,7 +10,7 @@ import { nationalPlot, type NationalRow } from '../utils/national-rows';
 export function NationalPlot({ rows }: { readonly rows: readonly NationalRow[] }) {
   return (
     <div className='flex min-h-0 flex-1 flex-col text-tile-ink'>
-      <BoardPlot label='공고마다 하한에서 전국 값과 실제 낙찰까지의 차이'>
+      <BoardPlot label='공고마다 전국 값과 실제 낙찰값이 하한과 얼마나 차이 나는지 그린 그림'>
         {({ width, height }) => {
           const { left, bottom, floorY, ticks, spots, radius } = nationalPlot(rows, {
             width,

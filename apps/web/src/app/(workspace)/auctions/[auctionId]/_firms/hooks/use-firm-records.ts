@@ -14,6 +14,7 @@ import type { SchoolBidders } from '@/app/(workspace)/auctions/[auctionId]/_util
 import { itemsQuery, type ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
 import {
   joinReads,
+  readOf,
   type ReadState
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import { presentRounds, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
@@ -52,9 +53,5 @@ function useRoundsToNow<Value>(
     select
   });
   if (read === null) return { kind: 'ready', value: none, refreshing: false };
-  if (query.data === undefined)
-    return query.isError
-      ? { kind: 'failed', retry: () => void query.refetch() }
-      : { kind: 'pending' };
-  return { kind: 'ready', value: query.data, refreshing: query.isPlaceholderData };
+  return readOf(query);
 }

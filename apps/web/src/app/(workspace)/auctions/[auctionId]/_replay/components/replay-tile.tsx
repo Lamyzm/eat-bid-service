@@ -9,7 +9,7 @@ import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/u
 import { useEatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-eatbid-values';
 import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
-import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
+import { itemNameOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import { joinReads } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import { REPLAY_TILE } from '../utils/tile';
 import { ReplayFace } from './replay-face';
@@ -18,18 +18,18 @@ const ReplayFull = lazyFull(() => import('./replay-full'));
 
 export function ReplayTile() {
   const { notice } = useAuctionScope();
-  const { standing, none } = useStanding();
-  const state = joinReads(useRounds(), useEatbidValues());
+  const { standing, registered } = useStanding();
+  const state = joinReads(registered, joinReads(useRounds(), useEatbidValues()));
   return (
     <BoardTile {...REPLAY_TILE} onIntent={ReplayFull.preload} full={<ReplayFull />}>
       <ReadFace state={state}>
-        {([rounds, values]) => (
+        {([some, [rounds, values]]) => (
           <ReplayFace
-            item={itemText(notice.items)}
+            item={itemNameOf(notice.items)}
             rounds={rounds}
             values={values}
             standing={standing}
-            registered={!none}
+            registered={some}
           />
         )}
       </ReadFace>

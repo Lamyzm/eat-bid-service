@@ -1,12 +1,29 @@
-/* 펼친 `eatbid 값이었다면`의 배치다(#1183). 좁은 창에서는 방식별 요약이 다 보이도록 위쪽을 넓히고, 그래도 모자라면 위쪽만 스크롤한다. */
+/* 펼친 `eatbid 값이었다면`의 배치다(#1183). 좁은 창에서는 방식별 요약이 다 보이도록 위쪽을 넓히고, 그래도 모자라면 왼쪽만 스크롤한다. */
 @layer components {
+  [data-tile='rec'] [data-slot='tile-side'] {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  /* 방식이 늘어선 표가 잘리지 않게 왼쪽을 조금 내준다. */
+  @media (1024px <= width < 1360px) {
+    [data-tile='rec'] [data-slot='tile-full'] {
+      grid-template-columns: minmax(0, 41fr) minmax(0, 59fr);
+    }
+  }
+  @media (1160px <= width < 1240px) {
+    [data-tile='rec'] [data-slot='tile-full'] {
+      grid-template-columns: minmax(0, 1fr) 35.75rem;
+    }
+  }
+  /* 낮은 창에서는 큰 숫자를 줄여 방식의 설명이 다 서게 한다. */
+  @media (height < 700px) {
+    [data-tile='rec'] [data-slot='tile-number'][data-size='hero'] {
+      font-size: 3.75rem;
+    }
+  }
   @media (width < 1024px) {
     [data-tile='rec'] [data-slot='tile-full'] {
       grid-template-rows: minmax(0, 58fr) minmax(0, 42fr);
-    }
-    [data-tile='rec'] [data-slot='tile-side'] {
-      overflow-y: auto;
-      scrollbar-width: thin;
     }
   }
 }

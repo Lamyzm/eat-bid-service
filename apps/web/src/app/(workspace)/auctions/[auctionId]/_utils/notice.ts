@@ -76,9 +76,14 @@ export function noticeOf(auction: AuctionV1Response): Notice {
   };
 }
 
-/** 칸 문장에서 품목을 부르는 말이다. 품목이 여럿이면 앞의 것과 나머지 수를, 모르면 `공고`를 쓴다. */
-export function itemText(items: readonly string[]): string {
+/** 품목을 부르는 말이다. 품목이 여럿이면 앞의 것과 나머지 수를 쓰고, 모르면 null이다. */
+export function itemNameOf(items: readonly string[]): string | null {
   const [first, ...rest] = items;
-  if (first === undefined) return '공고';
+  if (first === undefined) return null;
   return rest.length === 0 ? first : `${first} 외 ${rest.length}개`;
+}
+
+/** 품목을 모르면 `공고`라고만 부르는 자리에 쓴다. */
+export function itemText(items: readonly string[]): string {
+  return itemNameOf(items) ?? '공고';
 }

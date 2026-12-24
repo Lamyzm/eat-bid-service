@@ -14,7 +14,7 @@ import { ProgressFace } from './progress-face';
 const ProgressFull = lazyFull(() => import('./progress-full'));
 
 export function ProgressTile({ outcome }: { readonly outcome: MyAuctionOutcomeV1Response }) {
-  const { progress, crowd, values, standing } = useProgress(outcome);
+  const { progress, crowd, values, standing, registered } = useProgress(outcome);
   const none = values.length > 0 && values.every(({ bid }) => bid === null);
   const extensionMissing = useExtensionMissing(!progress.failed && none);
   return (
@@ -28,6 +28,7 @@ export function ProgressTile({ outcome }: { readonly outcome: MyAuctionOutcomeV1
         progress={progress}
         crowd={crowd}
         values={values}
+        unread={registered.kind === 'failed'}
         standingId={standing?.businessId ?? null}
         extensionMissing={extensionMissing}
       />

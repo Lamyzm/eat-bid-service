@@ -6,18 +6,13 @@ import { useQuery } from '@tanstack/react-query';
 import { analysisQueries } from '@/api/analysis';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
-import type { ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
+import { readOf, type ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import { presentMarket, type MarketShape } from '../utils/bars';
 
-const NO_MARKET: MarketShape = { total: 0, median: null, below: null, barsOf: () => [] };
-
-export function useMarket(): ReadState<MarketShape> {
+/** 값이 null이면 지역이나 하한율을 모르는 공고라 견줄 조건이 없다. 낙찰이 0건인 것과 다르다. */
+export function useMarket(): ReadState<MarketShape | null> {
   const { market } = useAuctionScope().reads;
   const query = useQuery({ ...analysisQueries.distribution(market), select: presentMarket });
-  if (market === null) return { kind: 'ready', value: NO_MARKET, refreshing: false };
-  if (query.data === undefined)
-    return query.isError
-      ? { kind: 'failed', retry: () => void query.refetch() }
-      : { kind: 'pending' };
-  return { kind: 'ready', value: query.data, refreshing: query.isPlaceholderData };
+  if (market === null) return { kind: 'ready', value: null, refreshing: false };
+  return readOf(query);
 }

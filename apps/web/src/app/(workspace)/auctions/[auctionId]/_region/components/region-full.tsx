@@ -3,6 +3,7 @@
 
 import { useMemo, type ReactNode } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet } from '@/shared/ui/expand-board/tile-full';
@@ -30,6 +31,9 @@ const CHARTS: readonly { readonly value: RegionChart; readonly text: string }[] 
   { value: 'box', text: '월별 분포' }
 ];
 
+/** 조건을 바꿔 새 답을 받는 동안 앞 숫자와 그림을 함께 흐린다. */
+const STALE = 'transition-opacity aria-busy:opacity-50';
+
 const NO_MONTHS: readonly MarketMonth[] = [];
 
 export default function RegionFull() {
@@ -56,10 +60,18 @@ function RegionBoard({ first }: { readonly first: RegionCondition }) {
     <TileFull>
       <ConditionColumn first={first} condition={condition} query={query} onChange={change} />
       <TileSheet
-        title={head.total === null ? '낙찰' : `낙찰 ${formatCount(head.total)}`}
+        title={
+          <span aria-busy={head.refreshing} className={STALE}>
+            {head.total === null ? '낙찰' : `낙찰 ${formatCount(head.total)}`}
+          </span>
+        }
         description={
           <>
-            <p role='status' className='min-h-[1.45em] max-sm:min-h-[2.9em]'>
+            <p
+              role='status'
+              aria-busy={head.refreshing}
+              className={cn(STALE, 'min-h-[1.45em] max-sm:min-h-[2.9em]')}
+            >
               {head.total === 0 ? null : head.sentence}
             </p>
             <BoardSegments
@@ -110,12 +122,17 @@ function useSameReference(floorRate: string): Reference | null {
 interface SheetHead {
   readonly total: number | null;
   readonly sentence: string | null;
+  readonly refreshing: boolean;
 }
-const NO_HEAD: SheetHead = { total: null, sentence: null };
+const NO_HEAD: SheetHead = { total: null, sentence: null, refreshing: false };
 
 function spreadHead(state: ReadState<MarketShape>, reference: Reference | null): SheetHead {
   if (state.kind !== 'ready') return NO_HEAD;
-  return { total: state.value.total, sentence: spreadSentence(state.value, reference) };
+  return {
+    total: state.value.total,
+    sentence: spreadSentence(state.value, reference),
+    refreshing: state.refreshing
+  };
 }
 
 function monthHead(state: ReadState<readonly MarketMonth[]>, active: number): SheetHead {
@@ -123,7 +140,8 @@ function monthHead(state: ReadState<readonly MarketMonth[]>, active: number): Sh
   const month = state.value[active];
   return {
     total: state.value.reduce((sum, { count }) => sum + count, 0),
-    sentence: month === undefined ? null : monthSentence(month)
+    sentence: month === undefined ? null : monthSentence(month),
+    refreshing: state.refreshing
   };
 }
 
@@ -143,10 +161,7 @@ function SheetBody<Value>({
       return <ReadFailure subject='지역 낙찰률' onRetry={state.retry} />;
     case 'ready':
       return (
-        <div
-          aria-busy={state.refreshing}
-          className='flex min-h-0 flex-1 flex-col transition-opacity aria-busy:opacity-50'
-        >
+        <div aria-busy={state.refreshing} className={cn(STALE, 'flex min-h-0 flex-1 flex-col')}>
           {empty ? (
             <p className='grid flex-1 place-content-center text-control text-ink-3'>
               이 조건에 맞는 공고가 없어요

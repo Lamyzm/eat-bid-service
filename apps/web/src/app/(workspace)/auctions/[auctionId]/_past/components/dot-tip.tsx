@@ -27,7 +27,7 @@ export function DotTip({
   const value =
     won || round.win === null
       ? formatValuePercent(rate.text)
-      : `${formatValuePercent(rate.text)} 낙찰보다 ${formatPercentPointDelta(gapOf(rate, round.win.rate).text)}`;
+      : `${formatValuePercent(rate.text)}, 낙찰보다 ${formatPercentPointDelta(gapOf(rate, round.win.rate).text)}`;
   const wide = Math.max(nameWidth(who), nameWidth(value)) + 22;
   const left = Math.max(2, Math.min(width - wide - 2, dot.x - wide / 2));
   const top = dot.y < 64 ? dot.y + 14 : dot.y - 60;

@@ -25,6 +25,11 @@ export function gapSize(gap: Rate): string {
   return formatPercentPointDelta(gap.text).replace(/^[+\u2212]/, '');
 }
 
+/** 단위를 뗀 차이다(`+0.595`). 단위는 축과 머리글이 말한다. */
+export function gapDigits(gap: Rate): string {
+  return formatPercentPointDelta(gap.text).replace('%p', '');
+}
+
 /** 열이 좁은 표는 % 글자를 뗀다. 단위는 줄 이름이나 설명이 말한다. */
 export function rateDigits(rate: Rate): string {
   return formatValuePercent(rate.text).replace('%', '');

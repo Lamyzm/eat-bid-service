@@ -34,7 +34,7 @@ export const PastTable = memo(function PastTable({
 }) {
   return (
     <table className='w-full table-fixed border-collapse text-center text-table tracking-tight tabular-nums'>
-      <caption className='sr-only'>공고마다의 낙찰값, 하한, 넣은 값</caption>
+      <caption className='sr-only'>공고별 낙찰값, 하한, 넣은 값</caption>
       <thead>
         <tr className='h-(--past-head) align-bottom'>
           <th scope='col' className='w-0 p-0'>
@@ -68,7 +68,7 @@ export const PastTable = memo(function PastTable({
       </thead>
       <tbody>
         {lines.map((line) => (
-          <tr key={line.key} className='h-6'>
+          <tr key={line.key} className='h-(--past-row)'>
             <th scope='row' className='p-0'>
               <span className='sr-only'>{line.name}</span>
             </th>

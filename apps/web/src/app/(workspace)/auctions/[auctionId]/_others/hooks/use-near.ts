@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { workBoardQueries } from '@/api/account';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
-import type { ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
+import { readOf, type ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import { presentNear, type NearBoard } from '../utils/near';
 
 export function useNear(businessId: string): ReadState<NearBoard> {
@@ -17,12 +17,8 @@ export function useNear(businessId: string): ReadState<NearBoard> {
   );
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
-  if (query.data === undefined)
-    return query.isError ? { kind: 'failed', retry } : { kind: 'pending' };
-  if (query.data.kind === 'forbidden') return { kind: 'failed', retry };
-  return {
-    kind: 'ready',
-    value: presentNear(query.data.response, businessId, notice.auctionId),
-    refreshing: query.isPlaceholderData
-  };
+  const read = readOf(query);
+  if (read.kind !== 'ready') return read;
+  if (read.value.kind === 'forbidden') return { kind: 'failed', retry };
+  return { ...read, value: presentNear(read.value.response, businessId, notice.auctionId) };
 }

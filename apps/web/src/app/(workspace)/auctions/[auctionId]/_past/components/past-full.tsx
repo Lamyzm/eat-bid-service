@@ -18,7 +18,7 @@ import { usePastRegion } from '../hooks/use-past-region';
 import { usePastRounds } from '../hooks/use-past-rounds';
 import { usePastView, type PastPicks } from '../hooks/use-past-view';
 import { useRoundBook } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-round-book';
-import { isMixed } from '../utils/past-cells';
+import { hasMixedFloor } from '../utils/past-cells';
 import { lineKeyOf, pastLines } from '../utils/past-lines';
 import { comparedOf, RECENT_COUNT } from '../utils/past-view';
 import { firmsOf, withPoints } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
@@ -149,7 +149,10 @@ function PastBoard({
     <TileFull>
       <TileSide>
         <div data-slot='past-head'>
-          <PastRead round={rounds[active]} naming={{ item: several, floorRate: isMixed(rounds) }} />
+          <PastRead
+            round={rounds[active]}
+            naming={{ item: several, floorRate: hasMixedFloor(rounds) }}
+          />
           <PastTools
             view={view}
             change={change}
@@ -184,6 +187,7 @@ function PastBoard({
               joined: view.joined
             }}
             items={several}
+            waiting={waiting}
             nameOf={nameOf}
             onHover={setHovered}
             onPick={(auctionId) => change({ picked: auctionId })}

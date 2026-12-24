@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react';
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import { pastScale } from '../utils/past-scale';
+import { PAST_PLOT_HEIGHT, pastScale } from '../utils/past-scale';
 import { pastTags } from '../utils/past-tags';
 import { spokenRound } from '../utils/round-head';
 import { PastCanvas, type PastPicture } from './past-canvas';
@@ -24,6 +24,7 @@ const NAMED = 100;
 export function PastStage({
   picture,
   items,
+  waiting,
   nameOf,
   onHover,
   onPick,
@@ -33,6 +34,8 @@ export function PastStage({
   readonly picture: PastPicture;
   /** 표 머리에 품목을 적는가다. */
   readonly items: boolean;
+  /** 명단을 다 받기 전이다. 건수를 덜 센 채로 적지 않는다. */
+  readonly waiting: boolean;
   readonly nameOf: (round: Round, party: string) => string;
   readonly onHover: (auctionId: string | null) => void;
   readonly onPick: (auctionId: string) => void;
@@ -53,7 +56,7 @@ export function PastStage({
       }
     >
       <div className='flex min-w-0 flex-col'>
-        <BoardPlot label={offset ? '하한과 차이 눈금' : '낙찰률 눈금'} minHeight={190}>
+        <BoardPlot label={offset ? '하한과 차이 눈금' : '낙찰률 눈금'} minHeight={PAST_PLOT_HEIGHT}>
           {({ width, height }) => (
             <>
               <PastAxis ticks={scaleOf(height).ticks} x={width - 8} ink='fill-ink-3' />
@@ -80,7 +83,7 @@ export function PastStage({
         <PastTable rounds={rounds} lines={lines} compare={compare} items={items} offset={offset} />
       </ColumnScroller>
       <div className='flex min-w-0 flex-col'>
-        <BoardPlot label='고른 공고의 값' minHeight={190}>
+        <BoardPlot label='고른 공고의 값' minHeight={PAST_PLOT_HEIGHT}>
           {({ width, height }) => (
             <PastTags
               tags={pastTags({ scale: scaleOf(height), round: current, series: read, floor })}
@@ -89,7 +92,7 @@ export function PastStage({
           )}
         </BoardPlot>
         <div className='max-md:invisible'>
-          <PastSums lines={lines} rounds={rounds} offset={offset} />
+          <PastSums lines={lines} rounds={rounds} offset={offset} waiting={waiting} />
         </div>
       </div>
     </div>
@@ -100,8 +103,11 @@ function AxisLegend({ height }: { readonly height: number }) {
   return (
     <g className='fill-ink-3 text-table'>
       <rect x={11} y={height - 46} width={14} height={13} rx={3} className='fill-plot-room' />
+      <text x={31} y={height - 50}>
+        넣었으면
+      </text>
       <text x={31} y={height - 35}>
-        낙찰 자리
+        낙찰인 자리
       </text>
       <circle
         cx={18}

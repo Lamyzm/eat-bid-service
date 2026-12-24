@@ -2,6 +2,7 @@
  * @module 책임: 이 공고 칸이 내 결과를 말하는 글 — 큰 글(등수, 하한미달, 안 넣음)과 그 아래 두 줄 — 을 명단에서 정한다. 낙찰값과의 차이는 두 값에서만 내고, 금액
  * 차이는 명단에 적힌 금액이 둘 다 있을 때만 말한다.
  */
+import { withJosa } from '@/shared/lib/josa';
 import { formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
 import { differenceOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
@@ -31,23 +32,28 @@ export function faceWords(input: {
   readonly standingId: string | null;
   readonly floor: Rate | null;
   readonly national: Rate | null;
+  /** 기준 사업장이 넣지 않은 것을 안다. */
+  readonly absent: boolean;
 }): FaceWords {
-  const { rows, standingId, floor, national } = input;
+  const { rows, standingId, floor, national, absent } = input;
   const won = rows.find((row) => row.won) ?? null;
-  // 한 사업장이 두 번 적힌 명단에서는 앞선 등수가 결과다.
+  // 한 사업장이 두 번 적힌 명단에서는 낙찰한 줄이, 없으면 가장 낮은 줄이 결과다.
   const own = standingId === null ? [] : rows.filter((row) => row.businessId === standingId);
-  const mine = own.find((row) => row.place !== null) ?? own[0] ?? null;
+  const mine = own.find((row) => row.won) ?? own[0] ?? null;
   const winning = won === null ? null : `${won.name} 낙찰 ${formatValuePercent(won.rate.text)}`;
 
   if (mine === null)
     return {
-      number: { kind: 'word', text: standingId === null ? '낙찰' : '안 넣음' },
+      number: {
+        kind: 'word',
+        text: standingId === null ? '낙찰' : absent ? '안 넣음' : '결과 모름'
+      },
       lines: present([
         winning,
         won === null || national === null ? null : nationalLine(national, won)
       ])
     };
-  if (mine.place === null)
+  if (mine.low)
     return {
       number: { kind: 'word', text: '하한미달' },
       lines: present([
@@ -55,7 +61,7 @@ export function faceWords(input: {
         winning
       ])
     };
-  const next = rows.find((row) => row.place !== null && row.place > 1);
+  const next = rows.find((row) => row.party !== mine.party && row.rate.at > mine.rate.at);
   const lines =
     won === null
       ? []
@@ -64,10 +70,23 @@ export function faceWords(input: {
             `낙찰 ${formatValuePercent(mine.rate.text)}`,
             next === undefined
               ? null
-              : `2등 ${next.name}보다 ${gapSize(gapOf(next.rate, mine.rate))} 낮았어요`
+              : `${next.place === null ? '' : `${next.place}등 `}${next.name}보다 ${gapSize(gapOf(next.rate, mine.rate))} 낮았어요`
           ]
-        : [`${won.name}보다 ${gapSize(gapOf(mine.rate, won.rate))} 높았어요`, amountGap(mine, won)];
-  return { number: { kind: 'place', place: mine.place }, lines: present(lines) };
+        : [againstWinner(mine, won), amountGap(mine, won)];
+  return {
+    number:
+      mine.place === null
+        ? { kind: 'word', text: '등수 모름' }
+        : { kind: 'place', place: mine.place },
+    lines: present(lines)
+  };
+}
+
+/** 1등이 철회하면 낙찰 업체보다 낮게 넣고도 낙찰하지 못한다. */
+function againstWinner(mine: RosterRow, won: RosterRow): string {
+  const gap = gapOf(mine.rate, won.rate);
+  if (gap.at === 0) return `${withJosa(won.name, '와/과')} 같은 값이에요`;
+  return `${won.name}보다 ${gapSize(gap)} ${gap.at < 0 ? '낮았어요' : '높았어요'}`;
 }
 
 function nationalLine(national: Rate, won: RosterRow): string {

@@ -15,10 +15,14 @@ import {
 /** 한 번에 물을 수 있는 사업장 수다(계약의 상한). */
 const MOST = 10;
 
-/** `null`이면 아직 읽는 중이다. 못 읽은 값은 비워 둔다. */
-export function useOwnValues(
-  businessIds: readonly string[]
-): ((businessId: string) => NoticeValues) | null {
+export interface OwnValues {
+  readonly of: (businessId: string) => NoticeValues;
+  /** 하나라도 못 읽었다. 빈칸이 값이 없는 것으로 읽히지 않게 보고서가 밝힌다. */
+  readonly failed: boolean;
+}
+
+/** `null`이면 아직 읽는 중이다. */
+export function useOwnValues(businessIds: readonly string[]): OwnValues | null {
   const { scope, notice } = useAuctionScope();
   const groups = Array.from({ length: Math.ceil(businessIds.length / MOST) }, (_, index) =>
     businessIds.slice(index * MOST, (index + 1) * MOST)
@@ -29,10 +33,13 @@ export function useOwnValues(
     )
   });
   if (reads.some(({ isPending }) => isPending)) return null;
-  return (businessId) => {
-    const data = reads[Math.floor(businessIds.indexOf(businessId) / MOST)]?.data;
-    return (
-      data?.kind === 'values' ? presentEatbidValues(data.response, businessId) : NO_VALUES
-    ).of(notice.auctionId);
+  return {
+    failed: reads.some(({ data }) => data === undefined),
+    of: (businessId) => {
+      const data = reads[Math.floor(businessIds.indexOf(businessId) / MOST)]?.data;
+      return (
+        data?.kind === 'values' ? presentEatbidValues(data.response, businessId) : NO_VALUES
+      ).of(notice.auctionId);
+    }
   };
 }

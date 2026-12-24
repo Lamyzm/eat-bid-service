@@ -26,8 +26,10 @@ export interface PastLine extends PastSeries {
   /** `value`는 공고마다 값 하나인 줄이다. 나머지는 그리는 법이 다르다. */
   readonly kind: 'value' | 'floor' | 'group' | 'crowd' | 'region';
   readonly on: boolean;
-  /** 1이면 낙찰, 0이면 하한미달이다. 등수를 말할 수 없으면 null이다. */
+  /** 0이면 하한미달이다. 등수를 말할 수 없으면 null이다. 1등이라고 낙찰은 아니다. */
   readonly placeOf: (round: Round) => number | null;
+  /** 서버가 말한 낙찰이다. 업체는 낙찰 업체, 방식은 그 값이면 낙찰했을 공고다. */
+  readonly wonIn: (round: Round) => boolean;
   /** `낙찰 1/12건`을 세는 줄이다. */
   readonly counted: boolean;
   readonly recommended?: boolean;
@@ -57,6 +59,7 @@ export interface PastSource {
 }
 
 const NO_PLACE = () => null;
+const NEVER = () => false;
 
 function firmLine(
   party: string,
@@ -72,9 +75,9 @@ function firmLine(
     tagOf: () => name,
     placeOf: (round) => {
       const rate = pointOf(round, party);
-      if (rate === null) return null;
-      return round.win?.party === party ? 1 : placeOf(rate, round, party);
+      return rate === null ? null : placeOf(rate, round, party);
     },
+    wonIn: (round) => round.win?.party === party,
     ...rest
   };
 }
@@ -111,7 +114,8 @@ export function pastLines(source: PastSource, view: PastView): readonly PastLine
       counted: false,
       rateOf: (round) => round.win?.rate ?? null,
       tagOf: (round) => round.win?.name ?? '실제 낙찰',
-      placeOf: NO_PLACE
+      placeOf: NO_PLACE,
+      wonIn: NEVER
     },
     {
       key: 'floor',
@@ -123,7 +127,8 @@ export function pastLines(source: PastSource, view: PastView): readonly PastLine
       counted: false,
       rateOf: (round) => round.floor,
       tagOf: () => '하한',
-      placeOf: NO_PLACE
+      placeOf: NO_PLACE,
+      wonIn: NEVER
     },
     ...(standing !== null && party !== null && bid(party)
       ? [firmLine(party, standing.name, { key: 'mine', look: LOOKS.mine, on: isOn('mine', true) })]
@@ -150,6 +155,7 @@ export function pastLines(source: PastSource, view: PastView): readonly PastLine
             rateOf: NO_PLACE,
             tagOf: () => '',
             placeOf: NO_PLACE,
+            wonIn: NEVER,
             parties: others.map((business) => business.party)
           }
         ]
@@ -168,12 +174,12 @@ export function pastLines(source: PastSource, view: PastView): readonly PastLine
         counted: true,
         recommended: modelId === chosen,
         rateOf: (round) => found(round)?.rate ?? null,
-        tagOf: () => modelNameOf(modelId),
+        tagOf: () => name,
         placeOf: (round) => {
           const value = found(round);
-          if (value === null) return null;
-          return value.won === true ? 1 : placeOf(value.rate, round, party);
-        }
+          return value === null ? null : placeOf(value.rate, round, party);
+        },
+        wonIn: (round) => found(round)?.won === true
       };
     }),
     ...(rounds.some((round) => national(round) !== null)
@@ -192,7 +198,8 @@ export function pastLines(source: PastSource, view: PastView): readonly PastLine
             placeOf: (round: Round) => {
               const rate = national(round);
               return rate !== null && round.floor !== null && rate.at < round.floor.at ? 0 : null;
-            }
+            },
+            wonIn: NEVER
           }
         ]
       : []),
@@ -214,7 +221,8 @@ export function pastLines(source: PastSource, view: PastView): readonly PastLine
       counted: false,
       rateOf: NO_PLACE,
       tagOf: () => '',
-      placeOf: NO_PLACE
+      placeOf: NO_PLACE,
+      wonIn: NEVER
     },
     ...(region === null || view.mode === 'compare'
       ? []
@@ -230,7 +238,8 @@ export function pastLines(source: PastSource, view: PastView): readonly PastLine
             rateOf: (round: Round) => region.of(round)?.middle ?? null,
             bandOf: region.of,
             tagOf: () => region.name,
-            placeOf: NO_PLACE
+            placeOf: NO_PLACE,
+            wonIn: NEVER
           }
         ])
   ];

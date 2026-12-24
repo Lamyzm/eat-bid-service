@@ -77,9 +77,29 @@ function roundOf(round: RoundsResponse['rounds'][number]): Round {
   };
 }
 
+/** 이 업체가 넣은 값이다. 여러 번 적힌 명단에서는 가장 낮은 값이 그 업체의 값이다. */
 export function pointOf(round: Round, party: string | null): Rate | null {
   if (party === null) return null;
-  return round.points?.find((point) => point.party === party)?.rate ?? null;
+  return (
+    round.points
+      ?.filter((point) => point.party === party)
+      .map(({ rate }) => rate)
+      .reduce<Rate | null>((low, rate) => (low === null || rate.at < low.at ? rate : low), null) ??
+    null
+  );
+}
+
+/** 하한 이상으로 이 값보다 낮게 넣은 업체 다음 자리다. 한 업체가 여러 번 넣었어도 한 곳으로 센다. 같은 값은 같은 등수다. */
+export function placeAmong(
+  rate: Rate,
+  floor: Rate,
+  points: readonly RoundPoint[],
+  skip: string | null
+): number {
+  const ahead = points.filter(
+    (point) => point.party !== skip && point.rate.at >= floor.at && point.rate.at < rate.at
+  );
+  return 1 + new Set(ahead.map(({ party }) => party)).size;
 }
 
 /** 이 값을 넣었다면 몇 등인가다. 하한 아래는 0이고, 명단이나 하한을 모르면 null이다. `skip`은 값을 바꿔 넣는 업체라 세지 않는다. */
@@ -87,10 +107,5 @@ export function placeOf(rate: Rate, round: Round, skip: string | null): number |
   const { floor, points } = round;
   if (floor === null || points === null) return null;
   if (rate.at < floor.at) return 0;
-  return (
-    1 +
-    points.filter(
-      (point) => point.party !== skip && point.rate.at >= floor.at && point.rate.at < rate.at
-    ).length
-  );
+  return placeAmong(rate, floor, points, skip);
 }

@@ -11,6 +11,7 @@ import { accountQueries } from '@/api/account';
 
 import { auctionSearchParsers } from '../_utils/auction-search';
 import { presentBusinesses, type OwnBusiness } from '../_utils/names';
+import { mapRead, readOf, type ReadState } from '../_utils/read-state';
 import { standingOf } from '../_utils/standing';
 import { useAuctionScope } from './use-auction-scope';
 import { useOutcome } from './use-outcome';
@@ -19,14 +20,15 @@ export interface Standing {
   readonly businesses: readonly OwnBusiness[];
   /** 등록한 사업장이 없거나 목록을 못 읽었으면 null이다. */
   readonly standing: OwnBusiness | null;
-  /** 사업장 목록을 읽었고 등록한 곳이 없다. 못 읽은 것과 다르다. */
-  readonly none: boolean;
+  /** 사업장이 있어야 말할 수 있는 칸이 고르는 상태다. 등록한 곳이 없는 것과 목록을 못 읽은 것을 나눈다. */
+  readonly registered: ReadState<boolean>;
   readonly pick: (businessId: string) => void;
 }
 
 export function useStanding(): Standing {
   const { scope } = useAuctionScope();
-  const { data } = useQuery(accountQueries.businesses(scope));
+  const query = useQuery(accountQueries.businesses(scope));
+  const { data } = query;
   const [search, setSearch] = useQueryStates(auctionSearchParsers, { history: 'replace' });
   const outcome = useOutcome();
   const businesses = useMemo(() => presentBusinesses(data ?? null), [data]);
@@ -37,7 +39,7 @@ export function useStanding(): Standing {
   return {
     businesses,
     standing: standingOf(businesses, search.biz, outcome.kind === 'ready' ? outcome.value : null),
-    none: data !== undefined && businesses.length === 0,
+    registered: mapRead(readOf(query), () => businesses.length > 0),
     pick
   };
 }

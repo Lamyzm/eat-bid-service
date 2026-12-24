@@ -1,12 +1,13 @@
 /**
- * @module 책임: 이 공고의 명단 줄을 값이 낮은 차례로 세우고 등수, 하한미달, 낙찰, 내 사업장을 붙인다. 등수는 하한 이상 가운데 낮은 값부터 센다. 원천의 순위 칸은 낙찰
- * 순위와 다를 수 있어 쓰지 않는다.
+ * @module 책임: 이 공고의 명단 줄을 값이 낮은 차례로 세우고 등수, 하한미달, 낙찰, 내 사업장을 붙인다. 등수는 하한 이상 가운데 낮은 값부터 센다. 낙찰 업체는 서버가
+ * 준 낙찰 결과에서 찾고, 1등이라는 이유로 낙찰이라 하지 않는다.
  */
 import type { AuctionRostersV1Response } from '@eatbid/contracts/api/v1/auctions';
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { firmNameOf, type OwnBusiness } from './names';
 import { rateOf, type Rate } from './rate';
+import { placeAmong } from './round';
 
 export interface RosterRow {
   /** 한 업체가 두 번 적힌 명단도 줄마다 다르다. */
@@ -16,14 +17,41 @@ export interface RosterRow {
   readonly rate: Rate;
   /** 넣은 금액이다(원). */
   readonly amount: string | null;
-  /** 하한 이상일 때의 등수다. 하한미달은 null이다. */
+  /** 하한 이상일 때의 등수다. 하한미달이거나 하한을 모르면 null이다. */
   readonly place: number | null;
+  /** 하한보다 낮게 넣었다. 하한을 모르면 false다. */
+  readonly low: boolean;
   readonly won: boolean;
   /** 내 사업장이면 그 번호다. */
   readonly businessId: string | null;
 }
 
 type Opened = Extract<MyAuctionOutcomeV1Response, { state: 'opened' }>;
+
+interface RosterPoint {
+  readonly party: string;
+  readonly rate: Rate;
+}
+
+/** 명단에는 낙찰 표시가 없다. 내 사업장의 낙찰은 서버가 말하고, 다른 업체는 낙찰값과 같은 값을 넣은 곳이 하나일 때만 안다. */
+function winnerOf(
+  { outcome, rows }: Opened,
+  points: readonly RosterPoint[],
+  businesses: readonly OwnBusiness[]
+): string | null {
+  if (outcome.state !== 'awarded') return null;
+  const mine = rows.find(({ result }) => result === 'won');
+  if (mine !== undefined)
+    return (
+      businesses.find(({ businessId }) => businessId === mine.businessId)?.supplierPartyId ?? null
+    );
+  const winning = outcome.winning === null ? null : rateOf(outcome.winning.rate.value).at;
+  const parties = new Set(
+    points.flatMap(({ party, rate }) => (rate.at === winning ? [party] : []))
+  );
+  const [only] = parties;
+  return parties.size === 1 && only !== undefined ? only : null;
+}
 
 export function presentRoster(
   response: AuctionRostersV1Response,
@@ -37,24 +65,26 @@ export function presentRoster(
       supplierPartyId === null ? [] : [[supplierPartyId, businessId] as const]
     )
   );
-  const floor = outcome.floor === null ? null : Number(outcome.floor.rate.value);
-  const awarded = outcome.outcome.state === 'awarded';
+  const floor = outcome.floor === null ? null : rateOf(outcome.floor.rate.value);
   const rows = roster.rows
     .flatMap((row) => (row.rate === null ? [] : [{ row, rate: rateOf(row.rate.value) }]))
     .toSorted((left, right) => left.rate.at - right.rate.at);
-  const above = rows.filter(({ rate }) => floor === null || rate.at >= floor);
+  const points = rows.map(({ row, rate }) => ({ party: row.supplierPartyId, rate }));
+  const isLow = (rate: Rate) => floor !== null && rate.at < floor.at;
+  const winner = winnerOf(outcome, points, businesses);
+  // 낙찰 업체가 여러 번 적혔으면 하한 이상인 가장 낮은 줄이 낙찰이다.
+  const winning = points.findIndex(({ party, rate }) => party === winner && !isLow(rate));
   return rows.map(({ row, rate }, index): RosterRow => {
-    const order = above.findIndex((entry) => entry.row === row);
-    // 같은 값은 같은 등수다.
-    const place = order === -1 ? null : above.findIndex((entry) => entry.rate.at === rate.at) + 1;
     return {
       key: `${row.supplierPartyId}-${index}`,
       party: row.supplierPartyId,
       name: firmNameOf(row.name),
       rate,
       amount: row.amount?.amount ?? null,
-      place,
-      won: awarded && order === 0,
+      place:
+        floor === null || isLow(rate) ? null : placeAmong(rate, floor, points, row.supplierPartyId),
+      low: isLow(rate),
+      won: index === winning,
       businessId: own.get(row.supplierPartyId) ?? null
     };
   });

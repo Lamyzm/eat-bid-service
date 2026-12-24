@@ -12,7 +12,11 @@ export interface CrowdGuess {
 }
 
 export function crowdGuess(rounds: readonly Round[]): CrowdGuess | null {
-  const counts = rounds.slice(-RECENT).map(({ bidderCount }) => bidderCount);
+  // 명단을 못 본 공고는 0곳으로 온다. 0곳이 참여한 것이 아니라 모르는 것이라 세지 않는다.
+  const counts = rounds
+    .map(({ bidderCount }) => bidderCount)
+    .filter((count) => count > 0)
+    .slice(-RECENT);
   const middle = medianOf(counts.map(String));
   if (middle === null) return null;
   return {

@@ -31,7 +31,7 @@ export function GapPlot({
   return (
     <div className='relative flex min-h-0 flex-1 flex-col'>
       <BoardPlot
-        label={`${withJosa(name, '이/가')} 공고마다 하한에서 떨어진 값을 넣은 그림. 등수는 표에 있어요`}
+        label={`${withJosa(name, '이/가')} 넣은 값과 하한의 차이를 공고마다 그린 그림. 등수는 표에 있어요`}
         svgProps={{ onPointerLeave: () => setPointed(null) }}
       >
         {({ width, height, unit }) => {

@@ -99,7 +99,7 @@ export function RosterTable({
 }
 
 const Line = memo(function Line({
-  line: { key, kind, place, name, party, rate, amount, gap },
+  line: { key, kind, place, won, name, party, rate, amount, gap },
   seen,
   onPick
 }: {
@@ -110,9 +110,7 @@ const Line = memo(function Line({
   const cell = seen ? SEEN : undefined;
   return (
     <TableRow className={cn('relative', TIGHT)}>
-      <TableCell
-        className={cn(cell, place === '낙찰' ? 'font-bold text-plot-won-ink' : 'text-ink-3')}
-      >
+      <TableCell className={cn(cell, won ? 'font-bold text-plot-won-ink' : 'text-ink-3')}>
         {place}
       </TableCell>
       <TableHead scope='row' className={cn('max-w-0 text-left', cell)}>

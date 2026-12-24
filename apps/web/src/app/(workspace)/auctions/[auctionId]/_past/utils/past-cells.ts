@@ -3,7 +3,12 @@
  * 남긴다.
  */
 import { medianOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
-import { gapOf, rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import {
+  gapDigits,
+  gapOf,
+  rateDigits,
+  rateOf
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 import type { PastLine } from './past-lines';
@@ -40,14 +45,21 @@ export function cellOf(
   const rate = line.rateOf(round);
   if (rate === null) return EMPTY;
   const place = line.placeOf(round);
+  const won = line.wonIn(round);
   return {
     text: valueText(rate, round, offset && line.kind !== 'floor'),
-    tone: place === 1 ? 'won' : place === 0 ? 'low' : 'plain',
-    place: places && place !== null && place > 1 ? `${place}등` : null
+    tone: won ? 'won' : place === 0 ? 'low' : 'plain',
+    place: places && !won && place !== null && place > 0 ? `${place}등` : null
   };
 }
 
-export function isMixed(rounds: readonly Round[]): boolean {
+/** 품목이나 하한율이 다른 공고가 섞였다. */
+function isMixed(rounds: readonly Round[]): boolean {
+  return new Set(rounds.map(({ cohort }) => cohort)).size > 1;
+}
+
+/** 하한율이 섞이면 공고마다 하한율을 적는다. */
+export function hasMixedFloor(rounds: readonly Round[]): boolean {
   return new Set(rounds.map(({ floorRate }) => floorRate)).size > 1;
 }
 
@@ -61,7 +73,7 @@ export function sumOf(line: PastLine, rounds: readonly Round[], offset: boolean)
   if (line.counted) {
     const bid = rounds.filter((round) => line.rateOf(round) !== null);
     if (bid.length === 0) return null;
-    const won = bid.filter((round) => line.placeOf(round) === 1);
+    const won = bid.filter(line.wonIn);
     return { label: '낙찰', value: String(won.length), of: bid.length };
   }
   if (line.key !== 'won' && line.key !== 'floor') return null;
@@ -76,10 +88,9 @@ export function sumOf(line: PastLine, rounds: readonly Round[], offset: boolean)
     })
   );
   if (middle === null) return null;
-  const { at } = rateOf(middle);
   return {
     label: '가운데',
-    value: gaps ? `${at < 0 ? '\u2212' : '+'}${Math.abs(at).toFixed(3)}` : at.toFixed(3),
+    value: gaps ? gapDigits(rateOf(middle)) : rateDigits(rateOf(middle)),
     of: null
   };
 }

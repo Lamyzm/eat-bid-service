@@ -23,6 +23,7 @@ export interface Spot {
 
 /** 이 공고에서 견줄 eatbid 값이다. 넣은 사업장은 그 달에 고른 방식의 값, 넣지 않은 사업장은 전국 값이다. */
 export interface Reference {
+  readonly source: 'eatbid' | 'national';
   readonly name: string;
   readonly rate: Rate;
   readonly look: PlotLook;
@@ -33,13 +34,20 @@ export interface Reference {
 export function referenceOf(values: NoticeValues): Reference | null {
   if (values.picked !== null)
     return {
+      source: 'eatbid',
       name: 'eatbid 추천',
       rate: values.picked.rate,
       look: LOOKS.k2,
       amount: values.picked.amount
     };
   if (values.national !== null)
-    return { name: NATIONAL_NAME, rate: values.national, look: LOOKS.national, amount: null };
+    return {
+      source: 'national',
+      name: NATIONAL_NAME,
+      rate: values.national,
+      look: LOOKS.national,
+      amount: null
+    };
   return null;
 }
 

@@ -9,6 +9,13 @@ import { clockText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-t
 import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 import type { SameDayNotice } from '../utils/same-day';
 
+function resultText({ win, failed, bidderCount }: NonNullable<SameDayNotice['result']>): string {
+  if (win !== null) return formatValuePercent(win.rate.text);
+  if (failed) return '유찰';
+  // 낙찰도 유찰도 아니면 아직 모르는 것이다.
+  return bidderCount === 0 ? '명단 없음' : '결과 모름';
+}
+
 export function SameDayList({ notices }: { readonly notices: readonly SameDayNotice[] }) {
   return (
     <ul>
@@ -27,12 +34,12 @@ export function SameDayList({ notices }: { readonly notices: readonly SameDayNot
             </span>
             {result === null ? null : (
               <span className='max-w-40 shrink-0 text-right tabular-nums'>
-                <b className='block text-ink-1'>
-                  {result.win === null ? '유찰' : formatValuePercent(result.win.rate.text)}
-                </b>
+                <b className='block text-ink-1'>{resultText(result)}</b>
                 <span className='block truncate text-table text-ink-3'>
-                  {result.win === null ? null : `${result.win.name} 낙찰, `}
-                  {formatCount(result.bidderCount, '곳')}
+                  {result.win === null
+                    ? null
+                    : `${result.win.name} 낙찰${result.bidderCount === 0 ? '' : ', '}`}
+                  {result.bidderCount === 0 ? null : formatCount(result.bidderCount, '곳')}
                 </span>
               </span>
             )}

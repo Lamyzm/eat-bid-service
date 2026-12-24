@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { auctionQueries } from '@/api/auctions';
 
-import type { ReadState } from '../_utils/read-state';
+import { mapRead, readOf, type ReadState } from '../_utils/read-state';
 import { presentRoster, type RosterRow } from '../_utils/roster';
 import { useAuctionScope } from './use-auction-scope';
 import { useOutcome } from './use-outcome';
@@ -21,13 +21,6 @@ export function useRoster(): ReadState<readonly RosterRow[]> {
     ...auctionQueries.rosters([notice.auctionId]),
     enabled: opened !== null
   });
-  if (query.data === undefined || opened === null)
-    return query.isError
-      ? { kind: 'failed', retry: () => void query.refetch() }
-      : { kind: 'pending' };
-  return {
-    kind: 'ready',
-    value: presentRoster(query.data, opened, businesses),
-    refreshing: false
-  };
+  if (opened === null) return { kind: 'pending' };
+  return mapRead(readOf(query), (response) => presentRoster(response, opened, businesses));
 }

@@ -5,7 +5,7 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 
 import { organizationQueries } from '@/api/organizations';
 
-import type { ReadState } from '../_utils/read-state';
+import { readOf, type ReadState } from '../_utils/read-state';
 import { presentRounds, type Round } from '../_utils/round';
 import { useAuctionScope } from './use-auction-scope';
 
@@ -20,9 +20,5 @@ export function useRounds(): ReadState<readonly Round[]> {
     select: (found) => (found.kind === 'rounds' ? presentRounds(found.response) : NO_ROUNDS)
   });
   if (read === null) return { kind: 'ready', value: NO_ROUNDS, refreshing: false };
-  if (query.data === undefined)
-    return query.isError
-      ? { kind: 'failed', retry: () => void query.refetch() }
-      : { kind: 'pending' };
-  return { kind: 'ready', value: query.data, refreshing: query.isPlaceholderData };
+  return readOf(query);
 }

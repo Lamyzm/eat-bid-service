@@ -61,7 +61,7 @@ export function Beam({
       ))}
       {view.beyond === 0 ? null : (
         <text x={view.to} y={y - 24} textAnchor='end' className={TEXT}>
-          위로 {view.beyond}곳
+          더 높은 값 {view.beyond}곳
         </text>
       )}
       {view.dots.map(({ spot, x, y: at, radius }) => (

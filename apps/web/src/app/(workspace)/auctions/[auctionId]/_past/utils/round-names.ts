@@ -32,7 +32,7 @@ export function nameRows(input: {
 }): readonly NameRow[] {
   const { round, rows, own, standingBid, values } = input;
   const firms = rows.map(({ party, name, rate }, index): NameRow => {
-    const won = round.win?.party === party;
+    const won = round.win?.party === party && rate.at === round.win.rate.at;
     const place = placeOf(rate, round, party);
     return {
       key: `${party}-${index}`,

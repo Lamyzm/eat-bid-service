@@ -14,7 +14,7 @@ import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round'
 import { crowdPath, crowdSwarm, type CrowdDot } from '../utils/past-crowd';
 import type { PastLine } from '../utils/past-lines';
 import { pastPlot } from '../utils/past-plot';
-import { pastScale } from '../utils/past-scale';
+import { PAST_PLOT_HEIGHT, pastScale } from '../utils/past-scale';
 import { DotTip } from './dot-tip';
 import { GroupDots, RegionBands, Swarm } from './past-layers';
 import { PastPlotLayers } from './past-plot';
@@ -59,7 +59,7 @@ export function PastCanvas({
   return (
     <BoardPlot
       label={`${compare ? '고른' : '이 학교'} 공고 ${rounds.length}건의 낙찰값과 참여 업체 값. 숫자는 아래 표에 있어요`}
-      minHeight={190}
+      minHeight={PAST_PLOT_HEIGHT}
       svgProps={{
         onPointerMove: (event) => {
           if (!compare || event.pointerType === 'touch') return;

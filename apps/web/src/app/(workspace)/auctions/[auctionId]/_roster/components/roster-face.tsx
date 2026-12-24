@@ -24,15 +24,18 @@ export function RosterFace({
   standingId,
   floor,
   floorRate,
-  values
+  values,
+  absent
 }: {
   readonly rows: readonly RosterRow[];
   readonly standingId: string | null;
   readonly floor: Rate | null;
   readonly floorRate: number;
   readonly values: NoticeValues;
+  /** 기준 사업장이 이 공고에 넣지 않았다. */
+  readonly absent: boolean;
 }) {
-  const words = faceWords({ rows, standingId, floor, national: values.national });
+  const words = faceWords({ rows, standingId, floor, national: values.national, absent });
   const spots = spotsOf(rows, standingId, referenceOf(values));
   return (
     <>
@@ -51,7 +54,7 @@ export function RosterFace({
         ))}
       </TileCaption>
       <TileFigure>
-        <BoardPlot label={`명단 ${rows.length}곳이 넣은 값의 자리`}>
+        <BoardPlot label={`명단 ${rows.length}곳이 넣은 값`}>
           {({ width, height }) => (
             <FacePlot
               width={width}

@@ -24,7 +24,7 @@ const NOBODY: readonly string[] = [];
 
 export function useReport(outcome: MyAuctionOutcomeV1Response) {
   const { notice } = useAuctionScope();
-  const { businesses, standing } = useStanding();
+  const { businesses, standing, registered } = useStanding();
   const now = useNow(outcome.asOf);
   const rounds = useRounds();
   const values = useEatbidValues();
@@ -36,6 +36,7 @@ export function useReport(outcome: MyAuctionOutcomeV1Response) {
   const own = useOwnValues(placed ? businesses.map(({ businessId }) => businessId) : NOBODY);
   const waiting =
     own === null ||
+    registered.kind === 'pending' ||
     rounds.kind === 'pending' ||
     values.kind === 'pending' ||
     market.kind === 'pending' ||
@@ -46,14 +47,17 @@ export function useReport(outcome: MyAuctionOutcomeV1Response) {
     now,
     stage,
     standing,
+    registered,
     own:
       outcome.state !== 'opened'
         ? valueRows(valuesBefore(outcome.beforeOpening, businesses))
         : placed
-          ? placeRows(outcome, businesses, own)
+          ? placeRows(outcome, businesses, own.of, roster.kind === 'ready' ? roster.value : null)
           : valueRows(valuesAfter(outcome, businesses)),
     rounds,
     values: values.kind === 'ready' ? values.value : NO_VALUES,
+    /** 표나 그림에서 eatbid 값이 빠졌다. */
+    unread: own.failed || values.kind === 'failed',
     market,
     reference,
     roster: placed ? roster : null

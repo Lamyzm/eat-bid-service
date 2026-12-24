@@ -18,11 +18,11 @@ export function PastLineNames({
   readonly onRemove: (party: string, name: string) => void;
 }) {
   return (
-    <ul aria-label='그림에 켜고 끄기' className='pt-(--past-head) text-table'>
+    <ul aria-label='차트에 표시할 값' className='pt-(--past-head) text-table'>
       {lines.map((line) => {
         const { key, name, on, added, recommended } = line;
         return (
-          <li key={key} className='flex h-6 items-center'>
+          <li key={key} className='flex h-(--past-row) items-center'>
             <Button
               variant='ghost'
               interaction='quiet'
@@ -30,7 +30,7 @@ export function PastLineNames({
               title={name}
               onClick={() => (added === undefined ? onShow(key, !on) : onRemove(added.party, name))}
               className={cn(
-                'h-6 min-w-0 flex-1 justify-start gap-1.5 rounded-badge pr-0 pl-2.5 text-table font-semibold max-md:gap-1 max-md:pl-2',
+                'h-(--past-row) min-w-0 flex-1 justify-start gap-1.5 rounded-badge pr-0 pl-2.5 text-table font-semibold max-md:gap-1 max-md:pl-2',
                 on ? 'text-ink-1' : 'text-ink-3'
               )}
             >
@@ -51,7 +51,7 @@ export function PastLineNames({
                 interaction='quiet'
                 aria-label={`${name} 빼기`}
                 onClick={() => onRemove(added.party, name)}
-                className='size-6 rounded-badge p-0 text-ink-3'
+                className='size-5.5 rounded-badge p-0 text-ink-3'
               >
                 <Icons.close aria-hidden className='size-3.5' />
               </Button>

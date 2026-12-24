@@ -11,7 +11,7 @@ import { analysisQueries } from '@/api/analysis';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useItemRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-item-rounds';
-import type { ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
+import { readOf, type ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import { presentMarket, type MarketShape } from '../utils/bars';
 import { rangeOf, type MarketQuery, type RegionCondition } from '../utils/condition';
 import { presentMonths, schoolWins, type MarketMonth } from '../utils/months';
@@ -28,11 +28,7 @@ export function useSpread(query: MarketQuery | null, below: string | null): Read
       keepPreviousData(before) ?? cache.getQueryData(analysisQueries.distribution(market).queryKey),
     select: presentMarket
   });
-  if (read.data === undefined)
-    return read.isError
-      ? { kind: 'failed', retry: () => void read.refetch() }
-      : { kind: 'pending' };
-  return { kind: 'ready', value: read.data, refreshing: read.isPlaceholderData };
+  return readOf(read);
 }
 
 export function useMonths(
@@ -60,5 +56,9 @@ export function useMonths(
     return read.isError
       ? { kind: 'failed', retry: () => void read.refetch() }
       : { kind: 'pending' };
-  return { kind: 'ready', value: months, refreshing: read.isPlaceholderData };
+  return {
+    kind: 'ready',
+    value: months,
+    refreshing: read.isPlaceholderData || (rounds.kind === 'ready' && rounds.refreshing)
+  };
 }

@@ -92,7 +92,7 @@ export function PastTools({
           checked={view.joined}
           onCheckedChange={(joined) => change({ joined })}
         />
-        <span className='max-md:sr-only'>선으로 잇기</span>
+        선으로 잇기
       </label>
     </div>
   );

@@ -1,6 +1,11 @@
 /** @module 책임: 고른 공고의 값을 그림 오른쪽에 숫자로 적는 값표의 차례와 자리를 정한다. 겹치면 아래로 밀고, 아래로 넘치면 전체를 끌어올린다. */
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import { gapOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import {
+  gapDigits,
+  gapOf,
+  rateDigits,
+  type Rate
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 import type { PastScale } from './past-scale';
@@ -20,9 +25,8 @@ export interface PastTag {
 
 /** 표와 값표에 적는 숫자다(`88.619`, 하한과 차이면 `+0.595`). 단위는 축과 머리글이 말한다. */
 export function valueText(rate: Rate, round: Round, offset: boolean): string {
-  if (!offset || round.floor === null) return rate.at.toFixed(3);
-  const gap = gapOf(rate, round.floor).at;
-  return `${gap < 0 ? '\u2212' : '+'}${Math.abs(gap).toFixed(3)}`;
+  if (!offset || round.floor === null) return rateDigits(rate);
+  return gapDigits(gapOf(rate, round.floor));
 }
 
 export function pastTags(input: {

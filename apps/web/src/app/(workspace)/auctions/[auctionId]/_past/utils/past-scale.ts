@@ -6,6 +6,8 @@ import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { linearScale } from '@/shared/ui/plot/scale';
 
+/** 펼친 그림이 줄어드는 끝이다. 낮은 창에서도 아래 값 표의 줄이 다 보이고, 축과 그림과 값표가 같은 값을 써야 줄이 맞는다. */
+export const PAST_PLOT_HEIGHT = 160;
 /** 하한 아래로 보이는 폭(%p)이다. 하한미달 점이 선다. */
 const BELOW_FLOOR = 0.55;
 const ABOVE_WIN = 0.75;

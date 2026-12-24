@@ -18,7 +18,8 @@ import {
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { resultTextOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/standing';
+import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
+import { rankedPlace, resultTextOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/standing';
 import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 
 export interface OwnSheet {
@@ -76,16 +77,18 @@ function replayText({ picked, national }: NoticeValues, tagged: boolean): string
   return national === null ? EMPTY : `${NATIONAL_NAME} ${formatValuePercent(national.text)}`;
 }
 
-function orderOf({ rank, bid }: Opened['rows'][number]): number {
-  if (rank !== null) return rank.rank;
-  return bid === null ? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER - 1;
+function orderOf(row: Opened['rows'][number], roster: readonly RosterRow[] | null): number {
+  const place = rankedPlace(row, roster);
+  if (place !== null) return place;
+  return row.bid === null ? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER - 1;
 }
 
 /** 명단이 나온 공고다. 등수가 앞선 사업장부터, 넣지 않은 사업장은 등록 차례로 뒤에 선다. */
 export function placeRows(
   outcome: Opened,
   businesses: readonly OwnBusiness[],
-  valuesOf: (businessId: string) => NoticeValues
+  valuesOf: (businessId: string) => NoticeValues,
+  roster: readonly RosterRow[] | null
 ): OwnSheet {
   const models = new Set(
     outcome.rows.flatMap(({ businessId }) => valuesOf(businessId).picked?.modelId ?? [])
@@ -102,7 +105,7 @@ export function placeRows(
       single === null ? 'eatbid 값' : `eatbid ${modelNameOf(single)}`
     ],
     rows: outcome.rows
-      .toSorted((left, right) => orderOf(left) - orderOf(right))
+      .toSorted((left, right) => orderOf(left, roster) - orderOf(right, roster))
       .flatMap(({ businessId, bid, gapPp }) => {
         const name = names.get(businessId);
         if (name === undefined) return [];
@@ -111,7 +114,7 @@ export function placeRows(
             key: businessId,
             name,
             cells: [
-              resultTextOf(outcome, businessId)?.text ?? EMPTY,
+              resultTextOf(outcome, businessId, roster)?.text ?? EMPTY,
               bid === null ? EMPTY : formatValuePercent(bid.rate.value),
               bid === null ? EMPTY : wonText(bid.amount.amount),
               gapPp === null ? EMPTY : formatPercentPointDelta(gapPp.value),

@@ -39,7 +39,12 @@ export function ReportSheet({ report }: { readonly report: Report }) {
           ? STAGE_TEXT[stage]
           : `낙찰 ${formatValuePercent(winner.rate.text)} ${winner.name}`}
       </h2>
-      <OwnTable sheet={own} />
+      <Part title='사업장' state={report.registered}>
+        {() => <OwnTable sheet={own} />}
+      </Part>
+      {report.unread ? (
+        <p>{customerStateCopy('block.read-failed', { subject: 'eatbid 값' }).title}</p>
+      ) : null}
       <Past report={report} />
       <Region report={report} />
       {roster === null ? null : (
@@ -48,9 +53,9 @@ export function ReportSheet({ report }: { readonly report: Report }) {
             <>
               <h2 data-part='page'>명단 {formatCount(rows.length, '곳')}</h2>
               <ol data-part='roster'>
-                {rows.map(({ key, place, name, rate, businessId }) => (
+                {rows.map(({ key, place, low, name, rate, businessId }) => (
                   <li key={key} data-mine={businessId === null ? undefined : ''}>
-                    <span>{place ?? '미달'}</span>
+                    <span>{low ? '미달' : place}</span>
                     <b>{name}</b>
                     <span>{formatValuePercent(rate.text)}</span>
                   </li>
@@ -167,7 +172,7 @@ function Region({ report }: { readonly report: Report }) {
   return (
     <Part title={title} state={report.market}>
       {(market) =>
-        market.median === null ? null : (
+        market === null || market.median === null ? null : (
           <>
             <h2>
               {title}, 지난 1년 {formatCount(market.total)}

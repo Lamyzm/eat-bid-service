@@ -12,6 +12,7 @@ export interface RosterLine {
   readonly kind: LineKind;
   /** 등수 칸의 글이다. eatbid 값 줄은 명단에 없는 값이라 비운다. */
   readonly place: string;
+  readonly won: boolean;
   readonly name: string;
   /** 업체 상세로 갈 번호다. */
   readonly party: string | null;
@@ -23,7 +24,8 @@ export interface RosterLine {
 
 function placeOf(row: RosterRow): string {
   if (row.won) return '낙찰';
-  return row.place === null ? '하한미달' : groupDigits(row.place);
+  if (row.low) return '하한미달';
+  return row.place === null ? '' : groupDigits(row.place);
 }
 
 function kindOf(row: RosterRow): LineKind {
@@ -43,6 +45,7 @@ export function rosterLines(
       key: row.key,
       kind: kindOf(row),
       place: placeOf(row),
+      won: row.won,
       name: row.name,
       party: row.party,
       rate: row.rate,
@@ -54,8 +57,9 @@ export function rosterLines(
   const index = rows.findIndex(({ rate }) => rate.at > reference.rate.at);
   return lines.toSpliced(index === -1 ? lines.length : index, 0, {
     key: 'eatbid',
-    kind: reference.name === 'eatbid 추천' ? 'eatbid' : 'national',
+    kind: reference.source,
     place: '',
+    won: false,
     name: reference.name,
     party: null,
     rate: reference.rate,
