@@ -7,12 +7,12 @@ import { useMemo, useState } from 'react';
 import { formatCount } from '@/shared/lib/number-format';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-import { CountText } from '@/app/(workspace)/results/_components/count-text';
 import { NoticeCard } from '@/app/(workspace)/results/_components/notice-card';
 import { EmptyNote, ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
 import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
+import { TINY_GAP } from '@/app/(workspace)/results/_utils/gap';
 import { periodName } from '@/app/(workspace)/results/_utils/period';
 import { useNearNotice } from '../hooks/use-near-notice';
 import { useNearPick } from '../hooks/use-near-pick';
@@ -39,12 +39,18 @@ const ORDERS = [
 
 type NearMiss = NonNullable<MyResultPeriodsV1Response['nearMiss']>;
 
-/** 차이를 받는 동안 그 글과 같은 폭을 차지한다. 비워 두면 받은 뒤에 사실이 두 줄이 되는 폭에서 그림이 한 줄 내려간다. */
-function GapWait() {
+/**
+ * 받는 동안에도 받은 뒤에도 가장 긴 글(`longest`)의 폭을 차지한다. 글 길이에 따라 폭이 달라지면 두 사실이 한 줄과 두 줄을 오가는 폭에서 그림이 한 줄 내려간다.
+ * 폭을 재는 글은 화면과 읽기 도구에 나오지 않는다.
+ */
+function HeldText({ text, longest }: { readonly text: string | null; readonly longest: string }) {
   return (
-    <Skeleton className='inline-block leading-none'>
-      <span className='invisible'>0.000%p</span>
-    </Skeleton>
+    <b
+      data-longest={longest}
+      className='inline-grid items-center before:invisible before:col-start-1 before:row-start-1 before:content-[attr(data-longest)] *:col-start-1 *:row-start-1'
+    >
+      {text === null ? <Skeleton className='h-[0.8em]' /> : <span>{text}</span>}
+    </b>
   );
 }
 
@@ -73,13 +79,14 @@ export default function NearFull({ nearMiss }: { readonly nearMiss: NearMiss['to
             <span className='flex items-center gap-1.5'>
               <span aria-hidden className='size-3 rounded-full bg-brand' />
               0.1%p 이내{' '}
-              <b>
-                <CountText count={nearMiss?.within ?? null} />
-              </b>
+              <HeldText
+                text={nearMiss === null ? null : formatCount(nearMiss.within)}
+                longest={formatCount(9999)}
+              />
             </span>
             {nearMiss !== null && nearMiss.closest === null ? null : (
               <span>
-                가장 가까운 공고 <b>{nearMiss === null ? <GapWait /> : closestGap}</b>
+                가장 가까운 공고 <HeldText text={closestGap} longest={TINY_GAP} />
               </span>
             )}
           </>
