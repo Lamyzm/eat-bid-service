@@ -3,7 +3,8 @@
  *
  * reader는 사실을 옮길 뿐 판정하지 않는다. 기준은 `ingest.collection_source` 행, 관측은 `ingest.run`, 판정은 감시 평가기가 남긴
  * `monitoring.violation`(과 평가기가 돈 시각 `monitoring.round`)이다(ADR 0092 결정 5). "생산적 회차"·"빈 발행 회차"·"판정 창 안"은 평가기 SQL과 같은 정의로 읽는다 —
- * 정의가 둘이 되면 화면과 경보가 서로 다른 말을 한다. 정의를 바꿀 때는 `monitoring/expectations.py`와 함께 바꾼다.
+ * 정의가 둘이 되면 화면과 경보가 서로 다른 말을 한다. 정의를 바꿀 때는 `monitoring/expectations.py`와 함께 바꾼다. 하나만 다르다: 평가기는 `minItems`가
+ * 0인 모드에서 목록이 달라진 0건 회차도 살아 있는 것으로 치고, API 역할은 목록 원본을 읽지 못해 상세를 낸 회차만 센다(ADR 0136).
  */
 import type { CanonicalDecimal, Temporal } from "@eatbid/domain";
 

@@ -1,9 +1,9 @@
-"""모듈 책임: 정시 수집(poll-open)과 개찰 결과 줄(poll-results)의 발견이 목록 신호·마감 전이만으로 상세 재호출 대상을 고르는 규칙을 소유한다(ADR 0037·0064)."""
+"""모듈 책임: 정시 수집(poll-open)과 개찰 결과 줄(poll-results)의 발견이 목록 신호·마감 전이만으로 상세 재호출 대상을 고르는 규칙을 소유한다(ADR 0037·0064·0136)."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -45,8 +45,8 @@ class ListSignal:
     """목록 한 행에서 상세가 달라졌을 수 있음을 말하는 값들이다.
 
     `BID_CNT`는 투찰 도착을, 상태 라벨은 마감·개찰·낙찰·취소 전이를, `BID_END_DT`는 연장을,
-    `LAST_CHG_DT`는 공고 자체의 정정을 반영한다. `LAST_CHG_DT` 하나로는 투찰 도착을 놓친다는 것이
-    2026-09-06 실측이므로(7건 모두 `BID_CNT`만 움직임) 넷을 함께 본다.
+    `LAST_CHG_DT`는 공고 자체의 정정을 반영한다. 마감 전에 `BID_CNT`만 달라진 것은 상세가 달라졌다는 신호로 보지
+    않는다(ADR 0136, `only_bid_count_changed`). 마감 뒤에는 넷을 함께 본다.
     """
 
     competitor_count: int
@@ -61,6 +61,12 @@ class ListSignal:
             status_name=row.status_name,
             deadline_at=datetime.fromisoformat(row.deadline_at.root),
             last_changed_at=datetime.fromisoformat(row.last_changed_at.root),
+        )
+
+    def only_bid_count_changed(self, previous: ListSignal) -> bool:
+        """투찰 수만 달라졌는가(철회로 준 것도 같다). 상태·마감·정정이 함께 바뀌었으면 아니다."""
+        return self != previous and self == replace(
+            previous, competitor_count=self.competitor_count
         )
 
 
@@ -117,8 +123,8 @@ def select_detail_refetch(
 
     규칙 순서가 곧 우선순위다. 기준이 없으면 전부 부르고, 기준에 없던 공고·신호가 바뀐 공고는
     부르며, 기준 관측 뒤에 마감이 지났거나 마감 직후 창 안에서 새 30분 칸에 들어섰으면 신호가 같아도
-    부른다. 나머지는 마지막 관측을 유지한다. 재공고 차수는 `ETN_BID_ID`가 다른 새 공고라 `new`로
-    잡힌다(AGENTS 4).
+    부른다. 나머지는 마지막 관측을 유지한다. 마감 전에 투찰 수만 바뀐 공고도 여기 든다. 재공고 차수는
+    `ETN_BID_ID`가 다른 새 공고라 `new`로 잡힌다(AGENTS 4).
     """
     if as_of.utcoffset() is None:
         raise ValueError("as_of must be timezone-aware")
@@ -171,7 +177,12 @@ def _reason_for(
     previous = baseline.signals.get(row.external_bid_id)
     if previous is None:
         return "new"
-    if previous != current:
+    # 왜 마감 전에만 거르나. 마감 전 상세는 참여 업체 명단을 주지 않아, 투찰이 들어와도 달라지는 값은 참여 수 하나다. 그 수는
+    # 목록이 회차마다 준다. 마감 뒤에는 명단과 낙찰이 채워지므로 투찰 수만 달라져도 부른다(ADR 0136).
+    already_listed = as_of < current.deadline_at and current.only_bid_count_changed(
+        previous
+    )
+    if previous != current and not already_listed:
         return "signal-changed"
     if baseline.observed_at < current.deadline_at <= as_of:
         return "deadline-passed"
@@ -184,7 +195,7 @@ def _results_reason(row: BidListRow, baseline: RefetchBaseline | None) -> Refetc
     """결과 줄은 상태 라벨이 바뀐 공고만 부른다(ADR 0064).
 
     명단은 소스가 낙찰 전이 때 처음 준다(runtime §2.6, 오전 개찰 3,086건 전부). 그래서 이 줄이 볼 신호는 상태 라벨
-    하나다. 새 공고·투찰 수·마감 연장·정정·마감 뒤 창은 정시 수집 몫으로 남긴다 — 이 줄이 맡으면 5분마다 소스를
+    하나다. 새 공고·마감 연장·정정·마감 뒤 창은 정시 수집 몫으로 남긴다 — 이 줄이 맡으면 5분마다 소스를
     정시 수집만큼 부르게 된다. 기준이 없으면 무엇이 바뀌었는지 모르므로 아무것도 부르지 않는다. 전부 부르는
     것은 정시 수집의 일이다.
     """
