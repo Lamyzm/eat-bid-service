@@ -9,6 +9,8 @@ export const COUNTS_PATH = '/__counts';
 export const LINEAGE_PATH = '/__lineage';
 export const ACTIVATE_BUILD_PATH = '/__activate-build';
 export const RESET_PATH = '/__reset';
+/** 새 홈 계정 하나에 새 결과 세 건이 들어오게 한다. 계정은 세션 쿠키가 고른다. */
+export const NATIONAL_ARRIVAL_PATH = '/__national-arrival';
 
 export type ObservedRoute =
   | 'auction'
