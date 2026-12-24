@@ -48,7 +48,13 @@ function readerOf(auctions: readonly OpenAuctionRecord[]): OpenAuctionReader {
   };
 }
 
-function parts(options: { readonly businesses: readonly RegisteredBusinessRecord[] }) {
+interface PartOptions {
+  readonly businesses: readonly RegisteredBusinessRecord[];
+  /** 학습 값 줄을 읽지 못하는 업체다. */
+  readonly unreadFirms?: readonly bigint[];
+}
+
+function parts(options: PartOptions) {
   const clock = fixedClock(Temporal.Instant.from("2026-10-12T14:50:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const businesses: RegisteredBusinessReader = {
@@ -62,16 +68,20 @@ function parts(options: { readonly businesses: readonly RegisteredBusinessRecord
   const learned = new DecideLearnedPick(
     snapshot,
     accountLearnedFirm({ businesses: options.businesses }),
-    learnedReaderOf({ read: async () => learnedValues }),
+    learnedReaderOf({
+      read: async (input) => {
+        if (options.unreadFirms?.includes(input.supplierPartyId) === true) throw new Error("읽지 못했다");
+        return learnedValues;
+      },
+    }),
     decide,
     valueReads(),
   );
   return { clock, snapshot, businesses, learned };
 }
 
-function subject(options: {
+function subject(options: PartOptions & {
   readonly auctions: readonly OpenAuctionRecord[];
-  readonly businesses: readonly RegisteredBusinessRecord[];
   readonly access?: AmountAccessGate;
   readonly ledger?: BidDisplayLedger;
 }) {
@@ -139,6 +149,31 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
   test("자기 값 사업장 하나면 표 한 칸은 그 사업장 값 하나다", async () => {
     const record = await run(subject({ auctions: [auction({ auctionAttemptId: 1n })], businesses: [linked(101n)] }), [1n]);
     expect(shape(record)[0]).toMatchObject({ cells: [[101n, "learned"]], summary: "business" });
+  });
+
+  test("읽지 못한 사업장이 있고 나머지가 모두 전국 규칙이면 표 한 칸은 전국 값이 아니라 계산 전이다(#1323)", async () => {
+    const record = await run(subject({
+      auctions: [auction({ auctionAttemptId: 1n })],
+      businesses: [linked(101n), unobserved(105n)],
+      unreadFirms: [101n],
+    }), [1n]);
+    expect(shape(record)).toEqual([{
+      auction: 1n,
+      national: "value",
+      cells: [[101n, "not-computed"], [105n, "national-rule:few-bids"]],
+      summary: "none:not-computed",
+    }]);
+  });
+
+  test("자기 값 사업장이 있으면 읽지 못한 사업장이 있어도 값을 내고, 빠진 사업장은 응답의 사업장 칸이 계산 전으로 말한다(#1323)", async () => {
+    const record = await run(subject({
+      auctions: [auction({ auctionAttemptId: 1n })],
+      businesses: [linked(101n), linked(102n)],
+      unreadFirms: [102n],
+    }), [1n]);
+    expect(shape(record)[0]).toMatchObject({ cells: [[101n, "learned"], [102n, "not-computed"]], summary: "business" });
+    const wire = toMyNoticeValuesResponse(record).rows[0]!;
+    expect(wire.businesses.map((entry) => entry.cell.state)).toEqual(["value", "not-computed"]);
   });
 
   test("사업장 없는 계정은 사업장 칸 없이 전국 값을 받고 표 한 칸도 전국 값이다(E2)", async () => {
