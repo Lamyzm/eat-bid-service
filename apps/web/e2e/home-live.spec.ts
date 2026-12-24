@@ -107,9 +107,10 @@ test('순위가 바뀌면 두 줄이 자리를 바꾸고 나머지 줄은 그대
   await expect(lines.nth(1)).toContainText(nameOf(second));
 });
 
-for (const [which, rankOf] of [
-  ['보이는 두 줄이 엇갈려도', () => 2],
-  ['맨 아래 줄이 가려져 있던 줄에 밀려나도', (shownLines: number) => shownLines + 1]
+for (const [which, ranksOf] of [
+  ['보이는 두 줄이 엇갈려도', () => [2]],
+  ['맨 아래 줄이 가려져 있던 줄에 밀려나도', (shownLines: number) => [shownLines + 1]],
+  ['옮기는 도중에 순위가 또 바뀌어도', () => [2, 3]]
 ] as const)
   test(`순위가 바뀌는 동안 ${which} 빈 줄이 보이지 않는다`, async ({ page }) => {
     const answers = await watchAnswers(page);
@@ -119,17 +120,22 @@ for (const [which, rankOf] of [
       .locator(`${LINES} > li:not([data-pinned])`)
       .filter({ visible: true })
       .count();
-    const rank = rankOf(shownLines);
-    // 목록은 2위부터다. 순위는 홈보다 늦게 읽으므로 바뀐 것을 보고 나서 멈추기를 기다린다.
-    const line = page
-      .locator(`${LINES} > li`)
-      .nth(rank - 2)
-      .locator('> :last-child');
-    const before = (await line.textContent()) ?? '';
     const covered = await watchCover(page);
     await slowly(page, async () => {
-      await answers.arrive({ ranking: passedAt(rank) });
-      await expect(line).not.toHaveText(before);
+      const ranks = ranksOf(shownLines);
+      for (const [index, rank] of ranks.entries()) {
+        // 목록은 2위부터다. 순위는 홈보다 늦게 읽으므로 바뀐 것을 보고 나서 다음으로 간다.
+        const line = page
+          .locator(`${LINES} > li`)
+          .nth(rank - 2)
+          .locator('> :last-child');
+        const before = (await line.textContent()) ?? '';
+        const passes = ranks.slice(0, index + 1).map(passedAt);
+        await answers.arrive({
+          ranking: (answer) => passes.reduce((passed, pass) => pass(passed), answer)
+        });
+        await expect(line).not.toHaveText(before);
+      }
       await still(page);
     });
     const { least, movingFrames } = await covered();

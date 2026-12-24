@@ -13,7 +13,7 @@ const GHOST = [0.9, 0.8, 0.75, 0.65, 0.6, 0.5, 0.45, 0.4] as const;
 /** 줄 수는 자리 높이가 고른다(`rank.css`). 줄을 넉넉히 넘기면 아래부터 가려지고 `pinned` 줄은 남는다. 보는 동안 순위가 바뀌면 줄이 자리를 바꾼다. */
 export function RankLines({ rows }: { readonly rows: readonly RankRow[] }) {
   return (
-    <MovingRows slot='rank-lines' order={rows.map(({ key }) => key)}>
+    <MovingRows slot='rank-lines'>
       {rows.map((row) => (
         <RankBar key={row.key} row={row} />
       ))}

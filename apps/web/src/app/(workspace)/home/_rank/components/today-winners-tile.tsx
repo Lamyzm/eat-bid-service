@@ -7,7 +7,7 @@
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { FlowText } from '@/shared/ui/flow-number';
-import { ChangedText } from '@/shared/ui/moving-rows';
+import { ChangedText } from '@/shared/ui/changed-text';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';

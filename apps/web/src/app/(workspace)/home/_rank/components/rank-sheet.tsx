@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { buildFirmRoute } from '@/routing/firm';
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
+import { SETTLE_CURVE } from '@/shared/lib/settle-curve';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
 import { FlowText } from '@/shared/ui/flow-number';
@@ -19,7 +20,7 @@ import type { OwnRanks, RaceBar } from '../utils/present-race';
 import { OwnRanksBelow } from './own-ranks-below';
 
 /** 달을 넘기면 앞지른 업체가 제자리로 올라간다. */
-const MOVE: Transition = { layout: { type: 'tween', duration: 0.62, ease: [0.25, 0.95, 0.25, 1] } };
+const MOVE: Transition = { layout: { type: 'tween', duration: 0.62, ease: SETTLE_CURVE } };
 
 export function RankSheet({
   month,

@@ -26,6 +26,7 @@ import {
 
 const ACCOUNT = '10-usual';
 const DIGITS = 'number-flow-react';
+const SLOW_CODE = 1_200;
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
@@ -192,6 +193,32 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
     );
     expectAllMoved(seen);
   });
+});
+
+test('화면 코드가 늦게 붙어도 이미 다 자란 시계 고리와 막대는 칸을 여닫을 때 다시 자라지 않는다', async ({
+  page
+}) => {
+  // 자라는 움직임이 끝난 뒤에야 화면 코드를 받는다.
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await page.waitForTimeout(SLOW_CODE);
+    await route.continue();
+  });
+  await open(page);
+  const seen = await looksDuring(
+    page,
+    {
+      '시계 고리': { selector: '[data-slot="dial-fill"]', read: 'stroke-dashoffset' },
+      막대: { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
+    },
+    async () => {
+      await toggle(page, 'results').click();
+      await homeReady(page);
+      await expect(frame(page, 'rank').locator('[data-slot="tile-figure"]')).toBeHidden();
+      await page.keyboard.press('Escape');
+      await settled(page);
+    }
+  );
+  expect(seen).toEqual({ '시계 고리': 1, 막대: 1 });
 });
 
 test('숫자가 구르는 동안에도 글자는 앞 값과 새 값뿐이고 칸과 둘레는 밀리지 않는다', async ({

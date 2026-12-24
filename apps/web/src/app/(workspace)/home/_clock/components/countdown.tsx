@@ -4,8 +4,8 @@
 import { instantMilliseconds } from '@/shared/lib/instant-clock';
 import { FlowText } from '@/shared/ui/flow-number';
 
-import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import { leftClock } from '@/app/(workspace)/home/_utils/kst-text';
+import { useServerNow } from '../hooks/use-server-now';
 
 export function Countdown({
   openedAt,

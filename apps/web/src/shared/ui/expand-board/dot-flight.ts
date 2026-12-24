@@ -5,6 +5,7 @@
  */
 import type { ElapsedMilliseconds } from '@eatbid/domain';
 
+import { SETTLE_CURVE } from '@/shared/lib/settle-curve';
 import { dotFlightTime } from '@/shared/lib/time-policy';
 import { cancelFrame, cubicBezier, frame } from '@/shared/ui/motion';
 
@@ -60,8 +61,7 @@ export interface DotFlight {
   readonly stop: () => void;
 }
 
-/** 펼침판의 칸이 커지는 곡선(`board-tile.tsx`)과 같다. */
-const settle = cubicBezier(0.25, 0.95, 0.25, 1);
+const settle = cubicBezier(...SETTLE_CURVE);
 const TRAVEL: ElapsedMilliseconds = dotFlightTime.travel;
 const STAGGER: ElapsedMilliseconds = dotFlightTime.stagger;
 const WAIT: ElapsedMilliseconds = dotFlightTime.wait;

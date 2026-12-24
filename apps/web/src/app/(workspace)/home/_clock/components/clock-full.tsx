@@ -6,9 +6,9 @@ import { useState } from 'react';
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
-import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { useHourScroll } from '../hooks/use-hour-scroll';
+import { useServerNow } from '../hooks/use-server-now';
 import { dialHours, firstHour, hourOfNow, nextTime, type OpeningDay } from '../utils/opening-clock';
 import { openingList, timeOfHour } from '../utils/opening-list';
 import { DialLegend } from './dial-legend';

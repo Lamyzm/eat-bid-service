@@ -8,9 +8,8 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { SETTLE_EASING } from '@/shared/lib/settle-curve';
 import { arrivedItemTime, changedTextTime } from '@/shared/lib/time-policy';
-
-const SETTLE = 'cubic-bezier(0.25, 0.95, 0.25, 1)';
 
 /** `children`의 요소 하나가 새것 하나다. 저마다 바뀌지 않는 `key`가 있어야 한다. */
 export function ArrivingList({ children }: { readonly children: ReactNode }) {
@@ -34,7 +33,7 @@ export function ArrivingList({ children }: { readonly children: ReactNode }) {
       kept.getBoundingClientRect().top + kept.clientTop - list.current.getBoundingClientRect().top;
     list.current.animate(
       { translate: [`0 ${-pushed}px`, '0 0'] },
-      { duration: arrivedItemTime, easing: SETTLE }
+      { duration: arrivedItemTime, easing: SETTLE_EASING }
     );
   });
   return (

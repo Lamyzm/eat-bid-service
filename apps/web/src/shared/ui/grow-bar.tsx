@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 import './grow-bar.css';
-import { stayGrown } from './stay-grown';
+import { growsOnce } from './stay-grown';
 
 function hidden(share: number): string {
   return `${((1 - share) * 100).toFixed(3)}%`;
@@ -29,7 +29,7 @@ export function RowFill({
       data-slot='row-fill'
       className={className}
       style={{ translate: `-${hidden(share)}` }}
-      onAnimationEnd={stayGrown}
+      {...growsOnce}
     />
   );
 }
@@ -56,10 +56,10 @@ export function ColumnBar({
         data-slot='column-fill'
         className={cn('rounded-t-badge', barClassName)}
         style={place}
-        onAnimationEnd={stayGrown}
+        {...growsOnce}
       />
       {/* 막대보다 넓은 글이 더 높은 옆 막대에 가리지 않게, 글은 막대와 다른 층에서 같은 만큼 움직인다. */}
-      <span data-slot='column-over' style={place} onAnimationEnd={stayGrown}>
+      <span data-slot='column-over' style={place} {...growsOnce}>
         <span>{children}</span>
       </span>
     </span>

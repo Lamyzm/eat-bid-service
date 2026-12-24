@@ -15,9 +15,9 @@ import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/ti
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { ReadCount } from '@/app/(workspace)/home/_components/read-count';
-import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { leftClock } from '@/app/(workspace)/home/_utils/kst-text';
+import { useServerNow } from '../hooks/use-server-now';
 import {
   clockFace,
   clockView,

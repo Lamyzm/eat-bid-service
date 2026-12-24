@@ -15,8 +15,7 @@ import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadCount } from '@/app/(workspace)/home/_components/read-count';
-import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
-import { homeBuilt } from '@/app/(workspace)/home/_utils/refresh-mark';
+import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { useFilledPlaces } from '../hooks/use-filled-places';
 import { useNewResults } from '../hooks/use-seen-results';
 import {
@@ -31,9 +30,14 @@ import { waffleMarks } from '../utils/waffle';
 import { NewBadge } from './new-badge';
 import { GhostWaffle, Waffle } from './waffle';
 
-export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
+export function ResultsFace({
+  home,
+  late
+}: {
+  readonly home: MyHomeV2Response;
+  readonly late: readonly IntakeLane[];
+}) {
   const fresh = useNewResults(home);
-  const late = useLateLanes(homeBuilt(home));
   const view = resultsView(home);
   switch (view.kind) {
     case 'no-business':

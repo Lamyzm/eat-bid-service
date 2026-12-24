@@ -9,6 +9,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { SETTLE_EASING } from '@/shared/lib/settle-curve';
 import { pickedMarkTime } from '@/shared/lib/time-policy';
 
 /** 방금 떼어 낸 표시의 자리다. 같은 무리의 표시가 함께 쥔다. */
@@ -18,8 +19,6 @@ export type MarkTrail = RefObject<DOMRect | null>;
 export function useMarkTrail(): MarkTrail {
   return useRef<DOMRect | null>(null);
 }
-
-const SETTLE = 'cubic-bezier(0.25, 0.95, 0.25, 1)';
 
 /** 고른 것 안에만 둔다. 고른 것이 바뀌면 앞 표시가 떨어지고 새 표시가 붙는다. */
 export function PickedMark({
@@ -38,7 +37,7 @@ export function PickedMark({
       const to = mark.getBoundingClientRect();
       mark.animate(
         { translate: [`${from.left - to.left}px ${from.top - to.top}px`, '0 0'] },
-        { duration: pickedMarkTime, easing: SETTLE }
+        { duration: pickedMarkTime, easing: SETTLE_EASING }
       );
     }
     return () => {

@@ -8,6 +8,7 @@
 import { useEffect, useId, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { SETTLE_CURVE } from '@/shared/lib/settle-curve';
 import { Button } from '@/shared/ui/button';
 import { FlowText } from '@/shared/ui/flow-number';
 import { Icons } from '@/shared/ui/icons';
@@ -23,8 +24,8 @@ import { useCoverFocus } from './use-cover-focus';
 /** 칸 바탕이다. 색의 뜻은 부르는 화면이 정한다 — 청록 eatbid, 호박 실제 낙찰, 파랑 내 사업장, 회색 그 밖(screen-system). */
 export type TileTone = 'blue' | 'sky' | 'teal' | 'amber' | 'grey';
 
-/** 자리와 크기가 함께 바뀌는 시간이다. 처음에 빠르고 끝에 천천히 선다(시안 곡선). */
-const MOVE: Transition = { layout: { type: 'tween', duration: 0.32, ease: [0.25, 0.95, 0.25, 1] } };
+/** 자리와 크기가 함께 바뀌는 시간이다. */
+const MOVE: Transition = { layout: { type: 'tween', duration: 0.32, ease: SETTLE_CURVE } };
 
 /**
  * 크기가 바뀌는 동안 Motion이 모서리를 되돌려 그리려면 반경을 px 숫자로 인라인 style에 줘야 한다. 클래스나 rem으로 주면 늘어난 모서리가 보인다. 그래서 이

@@ -9,7 +9,7 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { watchAnswers } from './support/home/home-intake';
 import { looksDuring, watchShifts } from './support/home/home-motion';
-import { openHome } from './support/home/home-page';
+import { openHome, sheet, toggle } from './support/home/home-page';
 
 /** 확장을 연결하지 않아 시계 칸도 결과를 센다. */
 const ACCOUNT = '10-off';
@@ -94,3 +94,30 @@ for (const [where, search, numbers] of [
     }
     expect(await shifted()).toBe(0);
   });
+
+test('수집이 다시 돌고 새 건수를 읽는 동안에는 칸을 여닫아도 0건이나 공고가 없다고 하지 않는다', async ({
+  page
+}) => {
+  const answers = await watchAnswers(page);
+  await openHome(page, { account: ACCOUNT });
+  const number = page.locator(NUMBERS['이번 달 낙찰']);
+  const read = (await number.textContent()) ?? '';
+  await answers.arrive(UNREAD);
+  await expect(number).toContainText('–');
+
+  const slowAnswer = Promise.withResolvers<void>();
+  await page.route('**/api/v2/me/home*', async (route) => {
+    await slowAnswer.promise;
+    await route.fallback();
+  });
+  const asked = page.waitForRequest('**/api/v2/me/home*');
+  const arrived = answers.arrive(READ);
+  await asked;
+  await toggle(page, 'results').click();
+  await expect(sheet(page)).toContainText('들어온 결과가 아직 없어요');
+  await page.keyboard.press('Escape');
+  await expect(number).toContainText('–');
+  slowAnswer.resolve();
+  await arrived;
+  await expect(number).toHaveText(read);
+});

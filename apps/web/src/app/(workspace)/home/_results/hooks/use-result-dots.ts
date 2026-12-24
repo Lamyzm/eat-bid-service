@@ -1,21 +1,38 @@
 /**
  * @module 책임: 이번 달 칸의 두 그림 — 닫힌 칸의 네모 그림과 펼친 달력 — 에서 점마다의 화면 자리를 읽는다. 자리는 CSS가 정하므로 다시 셈하지 않고 선 그림에서
- * 잰다. 달력의 점은 넉넉한 칸에서는 점 묶음, 낮은 칸에서는 비율 막대의 한 조각이다.
+ * 잰다. 달력의 점은 넉넉한 칸에서는 점 묶음, 낮은 칸에서는 비율 막대의 한 조각이다. 점의 차례와 격자는 `utils/dots.ts`가 정한다.
  */
+'use client';
+
+import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
+import { useMemo } from 'react';
+
 import type { Dot, DotPlace } from '@/shared/ui/expand-board/dot-flight';
 import type { TileDotPlaces } from '@/shared/ui/expand-board/tile-dots';
 
-import { dayGrid, dayRuns, dotCenter, dotsBox, DOT_SIZE, monthDots, type MonthDot } from './dots';
-import { openedCount, type MonthDays } from './month-results';
+import {
+  dayGrid,
+  dayRuns,
+  dotCenter,
+  dotsBox,
+  DOT_SIZE,
+  monthDots,
+  type MonthDot
+} from '../utils/dots';
+import { openedCount, type MonthDays } from '../utils/month-results';
 
 type Box = Omit<Dot, 'turn'>;
 
-/** 네모 그림의 모서리다(`waffle.tsx`의 `rounded-[18%]`). */
-const SQUARE_CORNER = 0.18;
 /** 날짜가 이른 점부터 떠나되, 같은 날의 점도 조금씩 차례를 둔다. */
 const BY_DAY = 0.7;
 
-export function resultDots(days: MonthDays): TileDotPlaces {
+/** 넣은 공고가 없는 달이거나 아직 읽지 못했으면 옮길 점이 없다. */
+export function useResultDots(home: MyHomeV2Response | null): TileDotPlaces | undefined {
+  const days = home?.thisMonth.kind === 'rows' ? home.thisMonth.days : undefined;
+  return useMemo(() => (days === undefined ? undefined : resultDots(days)), [days]);
+}
+
+function resultDots(days: MonthDays): TileDotPlaces {
   const dots = monthDots(days);
   const dayOrder = new Map(days.map(({ day }, index) => [day, index / days.length]));
   const most = Math.max(1, ...days.map(({ figures }) => openedCount(figures)));
@@ -40,9 +57,11 @@ export function resultDots(days: MonthDays): TileDotPlaces {
         dots,
         (_, index) => getComputedStyle(squares[index]!).backgroundColor
       );
+      // 네모의 모서리는 폭의 몇 %로 준다.
+      const corner = Number.parseFloat(getComputedStyle(squares[0]!).borderTopLeftRadius) / 100;
       return place(waffle, ({ mark }, index) => {
         const { x, y, width, height } = boxes[index]!;
-        return { x, y, width, height, radius: width * SQUARE_CORNER, color: colors.get(mark)! };
+        return { x, y, width, height, radius: width * corner, color: colors.get(mark)! };
       });
     },
     full(tile) {

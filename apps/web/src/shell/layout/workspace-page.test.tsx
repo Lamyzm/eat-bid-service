@@ -55,6 +55,26 @@ describe('셸의 본문 자리', () => {
     });
   });
 
+  test('숨은 화면의 안쪽에 머리 조각이 늦게 도착해도 그 표지는 꺼져 있고, 보이는 화면에 도착한 것은 켜져 있다', async () => {
+    const shell = (at: 'home' | 'work', ready: boolean) => (
+      <WorkspacePage>
+        <Activity mode={at === 'home' ? 'visible' : 'hidden'}>
+          <section>{ready ? <span data-header-slot='' data-shown='on' /> : null}</section>
+        </Activity>
+      </WorkspacePage>
+    );
+    const mark = (container: HTMLElement) =>
+      container.querySelector('[data-header-slot]')?.getAttribute('data-shown');
+    const hidden = render(shell('home', false));
+    hidden.rerender(shell('work', false));
+    hidden.rerender(shell('work', true));
+    await waitFor(() => expect(mark(hidden.container)).toBe('off'));
+    const visible = render(shell('home', false));
+    visible.rerender(shell('home', true));
+    await Promise.resolve();
+    expect(mark(visible.container)).toBe('on');
+  });
+
   test('보이는 화면 안의 칸이 숨거나 자리를 옮겨도 화면의 표지는 켜져 있다', async () => {
     const screen = render(<Shell at='home' />);
     const heading = screen.container.querySelector('h1');

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -9,7 +9,18 @@ import { ColumnBar, RowFill } from './grow-bar';
 const translates = (html: string) =>
   [...html.matchAll(/style="translate:([^"]*)"/g)].map((match) => match[1]);
 
-afterEach(cleanup);
+/** 붙는 순간에 돌고 있는 애니메이션의 수다. */
+let growing = 1;
+const original = Element.prototype.getAnimations;
+
+beforeEach(() => {
+  growing = 1;
+  Element.prototype.getAnimations = () => Array.from({ length: growing }, () => ({}) as Animation);
+});
+afterEach(() => {
+  cleanup();
+  Element.prototype.getAnimations = original;
+});
 
 describe('자라는 막대(grow-bar)', () => {
   test('가로 막대는 폭을 바꾸지 않고 보이지 않을 만큼 왼쪽으로 민다', () => {
@@ -41,5 +52,11 @@ describe('자라는 막대(grow-bar)', () => {
     expect(over?.hasAttribute('data-grown')).toBe(false);
     fireEvent.animationEnd(over!);
     expect(over?.hasAttribute('data-grown')).toBe(true);
+  });
+
+  test('화면 코드가 붙기 전에 이미 다 자란 막대에도 표지를 단다', () => {
+    growing = 0;
+    const { container } = render(<RowFill share={0.5} className='bg-tile-mark' />);
+    expect(container.querySelector('[data-grown]')).not.toBeNull();
   });
 });

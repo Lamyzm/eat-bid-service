@@ -1,32 +1,32 @@
 /**
- * @module 책임: 보는 동안 자료가 바뀌면 바뀐 것만 움직이는 목록과 글이다. 차례가 바뀐 줄은 앞 자리에서 새 자리로 옮겨 가고, 새로 든 줄은 아래에서 올라오고,
- * 바뀐 이름은 서서히 선다. 차례와 글이 그대로면 아무것도 움직이지 않는다(#1289).
+ * @module 책임: 보는 동안 차례가 바뀌면 바뀐 줄만 움직이는 목록이다. 자리를 바꾼 줄은 보이던 자리에서 새 자리로 옮겨 가고, 새로 든 줄은 아래에서 올라온다.
+ * 차례가 그대로면 아무것도 움직이지 않는다(#1289).
  *
  * Motion의 `layout`을 쓰지 않는다. 펼침판의 칸도 `layout`으로 움직여, 그 안의 줄까지 맡기면 칸을 여닫을 때마다 줄을 모두 다시 잰다.
  */
 'use client';
 
-import { Component, createRef, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Children, Component, createRef, isValidElement, type ReactNode } from 'react';
 
-import { changedRowTime, changedTextTime } from '@/shared/lib/time-policy';
+import { SETTLE_EASING } from '@/shared/lib/settle-curve';
+import { changedRowTime } from '@/shared/lib/time-policy';
 
 import { keepGrown } from './stay-grown';
 
-const SETTLE = 'cubic-bezier(0.25, 0.95, 0.25, 1)';
-
 interface MovingRowsProps {
-  /** 줄마다의 정체성이다. `children`의 `li`와 같은 차례, 같은 수다. */
-  readonly order: readonly string[];
   readonly slot: string;
-  /** `li`마다 속은 바탕을 채운 요소 하나다. `li`는 자리를 지키고 이 속이 움직인다. */
+  /** 저마다 바뀌지 않는 `key`가 있는 `li`다. `li`는 자리를 지키고, 그 맨 위에 붙은 바탕을 채운 요소 하나가 움직인다. */
   readonly children: ReactNode;
 }
 
 /** 화면에 보이던 줄 하나다. */
 interface SeenRow {
   readonly key: string;
+  /** 위에서 몇째 줄이었는가다. */
+  readonly line: number;
+  /** 보이던 자리다. 옮기던 도중이면 그때 있던 자리다. */
   readonly top: number;
-  /** 새 줄이 덮을 때까지 그 자리에 깔아 둘 그림이다. */
+  /** 새 줄이 덮을 때까지 그 줄에 깔아 둘 그림이다. */
   readonly look: HTMLElement;
 }
 
@@ -35,9 +35,11 @@ export class MovingRows extends Component<MovingRowsProps> {
   private readonly list = createRef<HTMLUListElement>();
 
   override getSnapshotBeforeUpdate(before: MovingRowsProps): readonly SeenRow[] | null {
-    if (before.order.join() === this.props.order.join()) return null;
-    return this.shownRows(before.order).map(({ key, row, body, box }) => ({
+    const keys = keysOf(before.children);
+    if (keys.join() === keysOf(this.props.children).join()) return null;
+    return this.shownRows(keys).map(({ key, line, row, body, box }) => ({
       key,
+      line,
       top: box.top,
       look: lookOf(row, body, box.height)
     }));
@@ -50,34 +52,39 @@ export class MovingRows extends Component<MovingRowsProps> {
   ): void {
     // 앞 그림이 보이지 않았으면(옆으로 비킨 칸) 어디서 왔는지 말할 것이 없다.
     if (seen === null || seen.length === 0) return;
-    for (const { key, row, body, box } of this.shownRows(this.props.order)) {
-      const from = seen.find((it) => it.key === key)?.top;
-      if (from === box.top) continue;
+    const rows = this.shownRows(keysOf(this.props.children));
+    for (const { key, line, row, body, box, rest } of rows) {
+      // React는 자리가 그대로인 줄도 문서에 다시 끼울 수 있다.
       keepGrown(row);
+      const from = seen.find((it) => it.key === key)?.top;
+      if (from === rest) continue;
+      // 옮기던 도중에 차례가 또 바뀌었으면 앞서 깐 그림은 이 줄에 있던 것이 아니다.
+      while (row.firstElementChild !== body) row.firstElementChild?.remove();
       const move = body.animate(
         from === undefined
           ? { opacity: [0, 1], translate: [`0 ${box.height}px`, '0 0'] }
           : // 앞선 줄이 밀려난 줄 위로 지나간다.
             {
-              translate: [`0 ${from - box.top}px`, '0 0'],
-              zIndex: from > box.top ? [1, 1] : [0, 0]
+              translate: [`0 ${from - rest}px`, '0 0'],
+              zIndex: from > rest ? [1, 1] : [0, 0]
             },
-        { duration: changedRowTime, easing: SETTLE }
+        { duration: changedRowTime, easing: SETTLE_EASING }
       );
-      const under = seen.find((it) => it.top === box.top)?.look;
+      const under = seen.find((it) => it.line === line)?.look;
       if (under === undefined) continue;
       row.prepend(under);
       move.onfinish = () => under.remove();
     }
   }
 
-  /** 자리가 모자라 가려진 줄은 뺀다. 앞서 깔아 둔 그림이 남아 있어도 줄의 속은 맨 뒤에 있다. */
-  private shownRows(order: readonly string[]) {
-    return [...(this.list.current?.children ?? [])].flatMap((row, index) => {
-      const key = order[index];
+  /** 자리가 모자라 가려진 줄은 뺀다. 앞서 깔아 둔 그림이 남아 있어도 움직이는 것은 맨 뒤에 있다. `rest`는 다 옮긴 뒤 설 자리다. */
+  private shownRows(keys: readonly string[]) {
+    return [...(this.list.current?.children ?? [])].flatMap((row, line) => {
+      const key = keys[line];
       const body = row.lastElementChild;
       const box = body?.getBoundingClientRect();
-      return key === undefined || body === null || !box?.height ? [] : [{ key, row, body, box }];
+      if (key === undefined || body === null || !box?.height) return [];
+      return [{ key, line, row, body, box, rest: row.getBoundingClientRect().top }];
     });
   }
 
@@ -90,6 +97,10 @@ export class MovingRows extends Component<MovingRowsProps> {
   }
 }
 
+function keysOf(rows: ReactNode): readonly string[] {
+  return Children.toArray(rows).map((row) => String(isValidElement(row) ? row.key : row));
+}
+
 /** 두 줄이 엇갈리거나 가려졌던 줄이 올라오는 동안 자리가 비지 않게, 앞 줄의 그림을 그 자리에 깔아 둔다. */
 function lookOf(row: Element, body: Element, height: number): HTMLElement {
   // 줄마다 다른 색을 `li`가 준다(내 사업장).
@@ -100,16 +111,4 @@ function lookOf(row: Element, body: Element, height: number): HTMLElement {
   look.style.height = `${height}px`;
   keepGrown(look);
   return look;
-}
-
-/** 이름처럼 굴릴 숫자가 없는 글이다. 다른 글로 바뀌면 서서히 선다. */
-export function ChangedText({ children }: { readonly children: string }) {
-  const place = useRef<HTMLSpanElement>(null);
-  const shown = useRef(children);
-  useLayoutEffect(() => {
-    if (shown.current === children) return;
-    shown.current = children;
-    place.current?.animate({ opacity: [0, 1] }, { duration: changedTextTime, easing: 'ease-out' });
-  }, [children]);
-  return <span ref={place}>{children}</span>;
 }

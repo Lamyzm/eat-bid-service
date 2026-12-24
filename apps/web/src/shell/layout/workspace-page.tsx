@@ -18,24 +18,33 @@ function isUnderHidden(mark: HTMLElement, page: HTMLElement) {
   return false;
 }
 
+function markShown(element: HTMLElement, page: HTMLElement) {
+  const inside = element.querySelectorAll<HTMLElement>(MARK);
+  for (const mark of element.matches(MARK) ? [element, ...inside] : inside) {
+    mark.dataset.shown = isUnderHidden(mark, page) ? 'off' : 'on';
+  }
+}
+
 /**
- * React는 화면을 숨길 때 그 화면 맨 위 요소의 인라인 style에 `display: none`을 쓴다. 숨은 화면에 내용이 늦게 도착해도 새 요소에 같은 style을 쓰므로 이것
- * 하나만 보면 된다. 숨김이 바뀌지 않은 style 변화(움직이는 칸의 자리 값)는 첫 줄에서 지나친다.
+ * React는 화면을 숨길 때 그 화면 맨 위 요소의 인라인 style에 `display: none`을 쓴다. 맨 위에 늦게 도착한 요소에도 같은 style을 쓰지만, 이미 숨은 요소의
+ * 안쪽에 늦게 도착한 것에는 쓰지 않으므로 새로 든 요소도 본다. 숨김이 바뀌지 않은 style 변화(움직이는 칸의 자리 값)와 보이는 화면에 든 요소는 바로 지나친다.
  */
 function followHiding(page: HTMLElement) {
   const hidden = new WeakSet<HTMLElement>();
   const observer = new MutationObserver((records) => {
-    for (const { target } of records) {
-      if (!(target instanceof HTMLElement) || isHidden(target) === hidden.has(target)) continue;
+    for (const { type, target } of records) {
+      if (!(target instanceof HTMLElement)) continue;
+      if (type === 'childList') {
+        if (isUnderHidden(target, page)) markShown(target, page);
+        continue;
+      }
+      if (isHidden(target) === hidden.has(target)) continue;
       if (isHidden(target)) hidden.add(target);
       else hidden.delete(target);
-      const inside = target.querySelectorAll<HTMLElement>(MARK);
-      for (const mark of target.matches(MARK) ? [target, ...inside] : inside) {
-        mark.dataset.shown = isUnderHidden(mark, page) ? 'off' : 'on';
-      }
+      markShown(target, page);
     }
   });
-  observer.observe(page, { subtree: true, attributeFilter: ['style'] });
+  observer.observe(page, { subtree: true, childList: true, attributeFilter: ['style'] });
   return () => observer.disconnect();
 }
 

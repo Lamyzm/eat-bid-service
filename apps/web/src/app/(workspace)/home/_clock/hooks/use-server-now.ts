@@ -9,7 +9,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 import { homeBeat } from '@/shared/lib/time-policy';
 
-import { serverNow, serverNowAtFirst, untilNextStep } from '../_utils/server-clock';
+import { serverNow, serverNowAtFirst, untilNextStep } from '../utils/server-clock';
 
 export function useServerNow(asOf: string, unit: 'minute' | 'second'): number {
   const step = homeBeat[unit];

@@ -8,11 +8,9 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
-import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
-import { UNREAD_RESULTS_TEXT } from '@/app/(workspace)/home/_utils/intake-mark';
+import { UNREAD_RESULTS_TEXT, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
-import { homeBuilt } from '@/app/(workspace)/home/_utils/refresh-mark';
 import { useMonthDays } from '../hooks/use-month-days';
 import { useSeenResults } from '../hooks/use-seen-results';
 import { calendarMonth } from '../utils/calendar';
@@ -28,15 +26,16 @@ import { SheetRowsSkeleton } from './sheet-rows-skeleton';
 
 export default function ResultsFull({
   home,
+  late,
   refreshing
 }: {
   readonly home: MyHomeV2Response;
+  readonly late: readonly IntakeLane[];
   readonly refreshing: boolean;
 }) {
   const fresh = useSeenResults(home, refreshing);
   const [picked, setPicked] = useState(() => firstLanding(home, fresh));
   const { month } = picked;
-  const late = useLateLanes(homeBuilt(home));
   const unread = month === home.month && isMonthUnread(home, late);
   const { state, prepare } = useMonthDays(home, month);
   const days = state.kind === 'ready' ? state.value : [];

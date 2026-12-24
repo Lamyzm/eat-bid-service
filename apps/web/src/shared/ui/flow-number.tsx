@@ -18,12 +18,12 @@ import {
   type FlowNumberKind,
   type NumberRun
 } from '@/shared/lib/number-format';
+import { SETTLE_EASING } from '@/shared/lib/settle-curve';
 import { flowNumberTime } from '@/shared/lib/time-policy';
 
 import './flow-number.css';
 
-/** 처음에 빠르고 끝에 천천히 선다. 펼침판이 자리를 옮기는 곡선(`board-tile.tsx`)과 같아 함께 움직여도 따로 놀지 않는다. */
-const SPIN = { duration: flowNumberTime.roll, easing: 'cubic-bezier(0.25, 0.95, 0.25, 1)' };
+const SPIN = { duration: flowNumberTime.roll, easing: SETTLE_EASING };
 const FADE = { duration: flowNumberTime.fade, easing: 'ease-out' };
 const SETTLE: ElapsedMilliseconds = flowNumberTime.settle;
 
