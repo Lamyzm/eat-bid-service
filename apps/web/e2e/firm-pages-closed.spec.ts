@@ -40,11 +40,10 @@ test('플래그가 꺼지면 머리 찾기 판에 업체 묶음이 없고 업체
   // 기본 세션은 연결 사업장이 없어 학교 이름 대신 `학교` 제목이 선다. 판을 열 셸만 서면 된다.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
-  const box = page.getByRole('combobox', { name: '메뉴·학교·지역 찾기' });
-  await box.click();
-  await box.fill('가람');
-  const panel = page.locator('[data-slot="combobox-content"]');
-  await expect(panel.getByText('‘가람’ 검색 결과가 없어요.')).toBeVisible();
+  await page.getByRole('button', { name: '학교·지역·공고번호 찾기' }).click();
+  const panel = page.getByRole('dialog', { name: '찾기' });
+  await panel.getByRole('combobox', { name: '메뉴·학교·지역 찾기' }).fill('가람');
+  await expect(panel.getByRole('heading', { name: '‘가람’ 검색 결과가 없어요' })).toBeVisible();
   await expect(panel.getByRole('option', { name: /업체 .*모두 보기/ })).toHaveCount(0);
   expect(asked.length).toBeGreaterThan(0);
   expect(asked.every((url) => !url.includes('include=firms'))).toBe(true);

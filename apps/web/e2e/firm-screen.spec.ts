@@ -35,11 +35,11 @@ test.describe('머리 찾기 업체 묶음', () => {
     await page.goto(`/firms/${FIXTURE_FIRM_ID}`);
     await expect(page.getByRole('heading', { name: FIXTURE_FIRM_NAME, level: 1 })).toBeVisible();
     await page.waitForLoadState('networkidle');
-    const box = page.getByRole('combobox', { name: '메뉴·학교·업체·지역 찾기' });
-    await box.click();
-    const panel = page.locator('[data-slot="combobox-content"]');
+    await page.getByRole('button', { name: '학교·업체·공고번호 찾기' }).click();
+    const panel = page.getByRole('dialog', { name: '찾기' });
+    const box = panel.getByRole('combobox', { name: '메뉴·학교·업체·지역 찾기' });
     await box.fill('가');
-    await expect(panel.getByText('두 글자부터 학교·업체·지역·공고번호를 찾아요.')).toBeVisible();
+    await expect(panel.getByText('학교·업체·지역은 두 글자부터 찾아요.')).toBeVisible();
     await expect(panel.getByRole('option', { name: /모두 보기/ })).toHaveCount(0);
     await box.fill('가람');
     const all = panel.getByRole('option', { name: '업체 12곳 모두 보기' });

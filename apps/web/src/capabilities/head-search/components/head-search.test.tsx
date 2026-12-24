@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-/** 서버 왕복은 여기서 증명하지 않는다. 칸·판의 역할, 방향키·Enter·Esc, Ctrl K가 칸에 초점을 주는지만 본다. */
+/** 서버 왕복은 여기서 증명하지 않는다. 판의 여닫기와 초점, 방향키·Enter·Esc, 계정별 최근 찾은 것만 본다. */
 let pushed: string[] = [];
 const navigation = await import('next/navigation');
 mock.module('next/navigation', () => ({
   ...navigation,
   useRouter: () => ({ push: (href: string) => pushed.push(href) })
 }));
+let subject: string | null = 'subject-1';
 const real = await import('@/api/search');
 mock.module('@/api/search', () => ({
   ...real,
@@ -17,15 +18,19 @@ mock.module('@/api/search', () => ({
     head: (q: string) => ({
       queryKey: ['search', 'head', q],
       queryFn: async () => ({
-        areas: [
-          {
-            codeValueId: '7651',
-            code: '15653',
-            scheme: 'eat:eligibility-area',
-            label: '경남/김해시'
-          }
-        ],
-        organizations: [{ organizationId: '41', name: '김해삼계초등학교', area: null }],
+        areas:
+          q === '김해'
+            ? [
+                {
+                  codeValueId: '7651',
+                  code: '15653',
+                  scheme: 'eat:eligibility-area',
+                  label: '경남/김해시'
+                }
+              ]
+            : [],
+        organizations:
+          q === '김해' ? [{ organizationId: '41', name: '김해가온초등학교', area: null }] : [],
         auctions: [],
         meta: { asOf: '2026-12-16T09:00:00Z' }
       })
@@ -33,7 +38,18 @@ mock.module('@/api/search', () => ({
   }
 }));
 
+const { accountQueries } = await import('@/api/account');
 const { HeadSearch } = await import('./head-search');
+
+/** 계정 자리(`use-account-session`)처럼 지금 주체의 세션 조회를 보고 있는 화면이다. */
+function AccountSeat() {
+  useQuery({
+    ...accountQueries.session(subject),
+    queryFn: () => new Promise<never>(() => {}),
+    staleTime: Number.POSITIVE_INFINITY
+  });
+  return null;
+}
 
 const menus = [
   {
@@ -44,60 +60,145 @@ const menus = [
     ]
   }
 ];
+const NAME = '메뉴·학교·지역 찾기';
 
 afterEach(cleanup);
 beforeEach(() => {
   pushed = [];
+  subject = 'subject-1';
+  window.localStorage.clear();
 });
 
-function setup() {
+function setup(principalId = '11') {
+  const client = new QueryClient();
+  client.setQueryData(accountQueries.session('subject-1').queryKey, {
+    state: 'active',
+    principalId
+  } as never);
   const user = userEvent.setup();
-  const screen = render(
-    <QueryClientProvider client={new QueryClient()}>
-      <button type='button'>앞 자리</button>
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      <AccountSeat />
       <HeadSearch menuGroups={menus} />
     </QueryClientProvider>
   );
-  return { user, screen };
+  const screen = render(tree());
+  return { user, screen, redraw: () => screen.rerender(tree()) };
 }
 
-describe('머리 찾기 칸(#938)', () => {
-  test('칸은 콤보박스이고 누르면 판(목록)이 열려 메뉴 묶음을 보인다', async () => {
-    const { user, screen } = setup();
-    const box = screen.getByRole('combobox', { name: '메뉴·학교·지역 찾기' });
-    expect(box.getAttribute('aria-expanded')).toBe('false');
-    await user.click(box);
-    expect(box.getAttribute('aria-expanded')).toBe('true');
-    expect(await screen.findByRole('option', { name: '결과' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: '성적' })).toBeTruthy();
+type Screen = ReturnType<typeof setup>['screen'];
+const field = (screen: Screen) => screen.getByRole('button', { name: '학교·지역·공고번호 찾기' });
+/** 초점은 판이 그려진 다음에 옮겨 간다. 옮겨 간 뒤에 쳐야 글이 칸에 든다. */
+async function openPanel({ user, screen }: Pick<ReturnType<typeof setup>, 'user' | 'screen'>) {
+  await user.click(field(screen));
+  const box = await screen.findByRole('combobox', { name: NAME });
+  await waitFor(() => expect(document.activeElement).toBe(box));
+}
+/** 맞은 글자를 칠하는 <mark>를 시험 DOM이 블록으로 보아 이름을 `김해 시`로 읽는다. 이름은 e2e가 크롬에서 보고 여기서는 글로 찾는다. */
+const optionWith = (screen: Screen, text: string) =>
+  waitFor(() => {
+    const found = screen
+      .getAllByRole('option')
+      .find((option) => option.textContent?.includes(text));
+    if (!found) throw new Error(`${text} 줄이 아직 없다`);
+    return found;
   });
+const optionNames = (screen: Screen) =>
+  screen.getAllByRole('option').map((option) => option.textContent);
 
-  test('두 글자를 치면 찾기 결과가 붙고 방향키와 Enter로 고른 곳의 숫자 id 주소로 간다', async () => {
+describe('머리 찾기(#938, #1326)', () => {
+  test('머리 칸을 누르면 판이 열려 판 안 칸에 초점이 가고 Esc로 닫으면 머리 칸으로 돌아온다', async () => {
     const { user, screen } = setup();
-    await user.click(screen.getByRole('combobox'));
-    await user.keyboard('김해');
-    await waitFor(() =>
-      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-        '경남 김해시참가제한지역',
-        '김해삼계초등학교'
-      ])
-    );
-    // 결과가 늦게 붙으면 아직 아무 줄도 골라져 있지 않다. 지역 → 학교로 두 번 내린다.
-    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
-    await waitFor(() => expect(pushed).toEqual(['/organizations/41']));
-  });
-
-  test('Esc는 판을 닫고 한 번 더 누르면 Ctrl K 전에 있던 자리로 초점을 돌려준다', async () => {
-    const { user, screen } = setup();
-    const before = screen.getByRole('button', { name: '앞 자리' });
-    before.focus();
-    await user.keyboard('{Control>}k{/Control}');
-    const box = screen.getByRole('combobox');
+    expect(field(screen).getAttribute('aria-expanded')).toBe('false');
+    await user.click(field(screen));
+    const box = await screen.findByRole('combobox', { name: NAME });
     await waitFor(() => expect(document.activeElement).toBe(box));
-    expect(box.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('dialog', { name: '찾기' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: /결과/u })).toBeTruthy();
     await user.keyboard('{Escape}');
-    expect(box.getAttribute('aria-expanded')).toBe('false');
-    await user.keyboard('{Escape}');
-    expect(document.activeElement).toBe(before);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement?.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  test('찾은 결과를 방향키와 Enter로 골라 숫자 id 주소로 간다', async () => {
+    const { user, screen } = setup();
+    await user.keyboard('{Control>}k{/Control}');
+    const box = await screen.findByRole('combobox', { name: NAME });
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    await user.keyboard('김해');
+    const school = await optionWith(screen, '김해가온초등학교');
+    // 첫 줄을 미리 고르는 일은 시험 DOM이 하지 않아 e2e가 본다. 여기서는 그 학교가 골라질 때까지 내린다.
+    for (let step = 0; step < 3 && !school.hasAttribute('data-highlighted'); step += 1) {
+      await user.keyboard('{ArrowDown}');
+    }
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(pushed).toEqual(['/organizations/41']));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('결과가 없으면 앞 두 글자로 다시 찾게 하고 판을 닫지 않는다', async () => {
+    const { user, screen } = setup();
+    await openPanel({ user, screen });
+    await user.keyboard('김해없는곳');
+    await user.click(await screen.findByRole('option', { name: '‘김해’만 찾기' }));
+    expect(await optionWith(screen, '김해가온초등학교')).toBeTruthy();
+    expect(pushed).toEqual([]);
+  });
+
+  test('여섯 자리가 안 되는 번호에서 Enter를 눌러도 아무 데도 가지 않는다', async () => {
+    const { user, screen } = setup();
+    await openPanel({ user, screen });
+    await user.keyboard('7069');
+    await screen.findByRole('heading', { name: '공고번호는 여섯 자리부터 찾아요' });
+    await user.keyboard('{Enter}');
+    expect(pushed).toEqual([]);
+  });
+
+  test('고른 곳은 그 계정의 최근 찾은 것에 남고 모두 지우기로 없어진다', async () => {
+    const { user, screen } = setup();
+    await openPanel({ user, screen });
+    await user.keyboard('김해');
+    await user.click(await optionWith(screen, '김해가온초등학교'));
+    await openPanel({ user, screen });
+    expect((await screen.findAllByRole('option'))[0]?.textContent).toContain('김해가온초등학교');
+    await user.click(screen.getByRole('button', { name: '모두 지우기' }));
+    expect(optionNames(screen).some((name) => name?.includes('김해가온초등학교'))).toBe(false);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  test('다른 계정과 로그아웃한 화면에는 앞 사람이 찾은 것이 보이지 않고 그 계정으로 돌아오면 보인다', async () => {
+    const seen = async (seat: ReturnType<typeof setup>) => {
+      await openPanel(seat);
+      const found = optionNames(seat.screen).some((name) => name?.includes('김해가온초등학교'));
+      seat.screen.unmount();
+      return found;
+    };
+    const first = setup('11');
+    await openPanel(first);
+    await first.user.keyboard('김해');
+    await first.user.click(await optionWith(first.screen, '김해가온초등학교'));
+    first.screen.unmount();
+
+    expect(await seen(setup('22'))).toBe(false);
+    subject = null;
+    expect(await seen(setup('11'))).toBe(false);
+    subject = 'subject-1';
+    expect(await seen(setup('11'))).toBe(true);
+  });
+
+  test('판을 연 채 계정이 바뀌면 앞 계정이 찾은 것이 사라진다', async () => {
+    const seat = setup('11');
+    await openPanel(seat);
+    await seat.user.keyboard('김해');
+    await seat.user.click(await optionWith(seat.screen, '김해가온초등학교'));
+    await openPanel(seat);
+    await optionWith(seat.screen, '김해가온초등학교');
+    subject = 'subject-2';
+    seat.redraw();
+    await waitFor(() =>
+      expect(optionNames(seat.screen).some((name) => name?.includes('김해가온초등학교'))).toBe(
+        false
+      )
+    );
   });
 });
