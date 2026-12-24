@@ -12,14 +12,14 @@ import { ChangedText } from '@/shared/ui/moving-rows';
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
-import { useTodayWinners } from '../hooks/use-today-winners';
+import { useTodayWinners, winnersBuilt } from '../hooks/use-today-winners';
 import { todayWinnersView, type TodayWinnersView } from '../utils/present-today-winners';
 import { RANK_TILE } from '../utils/tile';
 import { GhostRankBars, RankLines } from './rank-bar';
 
 export function TodayWinnersTile() {
   const state = useTodayWinners();
-  const late = useLateLanes();
+  const late = useLateLanes(state.kind === 'ready' ? winnersBuilt(state.value) : null);
   return (
     <BoardTile {...RANK_TILE} title='오늘 전국 낙찰 1위' full={null}>
       <ReadFace state={state}>

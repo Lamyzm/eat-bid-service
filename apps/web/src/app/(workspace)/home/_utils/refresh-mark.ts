@@ -6,6 +6,8 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import type { IntakeStatusV1Response } from '@/api/intake';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
+import type { BuiltRead } from './intake-mark';
+
 type Counted = {
   readonly today: MyHomeV2Response['today'];
   readonly basis: Pick<MyHomeV2Response['basis'], 'roundSummaryBuildId'>;
@@ -14,6 +16,11 @@ type Marks = {
   readonly asOf: IntakeStatusV1Response['asOf'];
   readonly visible: Pick<IntakeStatusV1Response['visible'], 'roundSummaryBuildId'>;
 };
+
+/** 홈 응답이 나온 build다. 홈은 결과 갈래만 읽는다. */
+export function homeBuilt({ basis }: Pick<MyHomeV2Response, 'basis'>): BuiltRead {
+  return { asOf: basis.asOf, builds: { results: basis.roundSummaryBuildId } };
+}
 
 /** build 번호는 늘기만 한다. 표지가 캐시에서 늦게 와 홈보다 앞선 번호면 다시 읽지 않는다. */
 function isNewer(visible: string | null, counted: string | null): boolean {

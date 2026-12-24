@@ -1,0 +1,96 @@
+/**
+ * @module 책임: 결과 수집이 늦어 못 읽은 건수(`–`)와 읽은 건수가 서로 바뀔 때, 켜 둔 홈의 숫자가 구르거나 `0건`을 거치거나 화면을 밀지 않는지를 실제
+ * 브라우저에서 확인한다(#1289, #1331).
+ */
+import { expect, test } from '@playwright/test';
+
+import type { IntakeRegionsV1Response } from '@eatbid/contracts/api/v1/intake';
+import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
+
+import { watchAnswers } from './support/home/home-intake';
+import { looksDuring, watchShifts } from './support/home/home-motion';
+import { openHome } from './support/home/home-page';
+
+/** 확장을 연결하지 않아 시계 칸도 결과를 센다. */
+const ACCOUNT = '10-off';
+const NUMBERS = {
+  시계: '[data-tile="clock"] [data-slot="tile-figure"]',
+  '이번 달 낙찰': '[data-tile="results"] [data-slot="tile-number"]',
+  전국: '[data-tile="national"] [data-slot="national-counts"]'
+} as const;
+/** `모두`는 읽은 공고만큼은 세므로 숫자끼리 굴러 바뀐다. `결과`만 본다. */
+const OPENED_NUMBERS = {
+  ...NUMBERS,
+  전국: '[data-slot="news-picker"] button:nth-child(3)'
+} as const;
+const ROLLING = ':is(number-flow-react, [data-slot="flow-step"], [data-digit])';
+
+test.use({ viewport: { width: 1366, height: 768 } });
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
+/** 결과를 하나도 읽지 못한 답이다. */
+const UNREAD = {
+  late: true,
+  home: (home: MyHomeV2Response): MyHomeV2Response => {
+    if (home.thisMonth.kind !== 'rows' || home.openingDay.kind !== 'rows')
+      throw new Error('이번 달과 오늘의 숫자가 없다');
+    const { auctionCount } = home.openingDay;
+    return {
+      ...home,
+      openingDay: { ...home.openingDay, resulted: 0, rosterPending: auctionCount },
+      thisMonth: { kind: 'empty', month: home.month }
+    };
+  },
+  regions: (answer: IntakeRegionsV1Response): IntakeRegionsV1Response => ({
+    ...answer,
+    totals: { ...answer.totals, results: 0 }
+  })
+} as const;
+const READ = {
+  late: false,
+  home: (home: MyHomeV2Response) => home,
+  regions: (answer: IntakeRegionsV1Response) => answer
+} as const;
+
+for (const [where, search, numbers] of [
+  ['접힌 홈', '', NUMBERS],
+  ['펼친 전국 현황판', '?open=national', OPENED_NUMBERS]
+] as const)
+  test(`${where}에서 못 읽은 건수(–)와 읽은 건수는 구르지 않고 곧바로 바뀌고 화면은 밀리지 않는다`, async ({
+    page
+  }) => {
+    const answers = await watchAnswers(page);
+    await openHome(page, { account: ACCOUNT, search });
+    // 들어올 때의 첫 굴림이 다 서고 보통 글자가 될 때까지 기다린다.
+    await expect(page.locator(ROLLING)).toHaveCount(0);
+    const places = Object.values(numbers).map((place) => page.locator(place));
+    const texts = () => Promise.all(places.map((place) => place.textContent()));
+    const probes = Object.fromEntries(
+      Object.entries(numbers).map(([name, selector]) => [name, { selector, read: 'text' }])
+    );
+    const rolling = Object.values(numbers)
+      .map((place) => `${place} ${ROLLING}`)
+      .join();
+    const before = await texts();
+    const shifted = await watchShifts(page);
+    for (const [answer, after] of [
+      [UNREAD, null],
+      [READ, before]
+    ] as const) {
+      const seen = await looksDuring(
+        page,
+        { ...probes, 구름: { selector: rolling, read: 'opacity' } },
+        () => answers.arrive(answer)
+      );
+      if (after === null) for (const place of places) await expect(place).toContainText('–');
+      else expect(await texts()).toEqual(after);
+      // 앞 글과 뒤 글 둘뿐이다. 셋이면 `0건`을 거쳤다.
+      const { 구름, ...looks } = seen;
+      expect(구름).toBe(0);
+      expect(looks).toEqual({ 시계: 2, '이번 달 낙찰': 2, 전국: 2 });
+    }
+    expect(await shifted()).toBe(0);
+  });

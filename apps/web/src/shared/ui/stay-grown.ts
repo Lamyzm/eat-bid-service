@@ -4,7 +4,14 @@
  */
 import type { AnimationEvent } from 'react';
 
+const grown = (bar: Element) => bar.setAttribute('data-grown', '');
+
 /** 자라는 애니메이션을 가진 요소의 `onAnimationEnd`에 건다. 안에 든 글의 애니메이션이 끝난 것은 세지 않는다. */
 export function stayGrown({ currentTarget, target }: AnimationEvent<Element>): void {
-  if (target === currentTarget) currentTarget.setAttribute('data-grown', '');
+  if (target === currentTarget) grown(currentTarget);
+}
+
+/** `row` 안의 막대를 다 자란 것으로 둔다. 서버가 그린 막대는 화면 코드가 붙기 전에 다 자랄 수 있어, 그때는 `stayGrown`이 불리지 않는다. */
+export function keepGrown(row: Element): void {
+  row.querySelectorAll('[data-slot="row-fill"]').forEach(grown);
 }

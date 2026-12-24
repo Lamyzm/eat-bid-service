@@ -14,8 +14,9 @@ import {
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
-import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
+import { ReadCount } from '@/app/(workspace)/home/_components/read-count';
 import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
+import { homeBuilt } from '@/app/(workspace)/home/_utils/refresh-mark';
 import { useFilledPlaces } from '../hooks/use-filled-places';
 import { useNewResults } from '../hooks/use-seen-results';
 import {
@@ -32,7 +33,7 @@ import { GhostWaffle, Waffle } from './waffle';
 
 export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
   const fresh = useNewResults(home);
-  const late = useLateLanes();
+  const late = useLateLanes(homeBuilt(home));
   const view = resultsView(home);
   switch (view.kind) {
     case 'no-business':
@@ -77,13 +78,9 @@ function MonthFace({
   const filling = useFilledPlaces(figures, scope);
   return (
     <>
-      {unread ? (
-        <TileNumber>
-          <UnreadCount />
-        </TileNumber>
-      ) : (
-        <TileNumber unit='건'>{groupDigits(figures.won)}</TileNumber>
-      )}
+      <TileNumber unit={unread ? undefined : '건'}>
+        <ReadCount>{unread ? null : groupDigits(figures.won)}</ReadCount>
+      </TileNumber>
       <TileCaption>
         {/* 옆에 지난달의 새 결과가 함께 설 수 있어 어느 달의 결과가 없는지 밝힌다. */}
         <FlowText>{unread ? '이번 달 결과는 아직 안 들어왔어요' : monthCaption(figures)}</FlowText>

@@ -11,13 +11,12 @@ import { buildWorkRoute } from '@/routing/work';
 import { cn } from '@/shared/lib/cn';
 import { instantMilliseconds } from '@/shared/lib/instant-clock';
 import { buttonVariants } from '@/shared/ui/button';
-import { EntryNumber } from '@/shared/ui/expand-board/entry-number';
 import { TileActions, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { FlowText } from '@/shared/ui/flow-number';
 
-import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
-import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
+import { ReadCount } from '@/app/(workspace)/home/_components/read-count';
 import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
+import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { leftClock } from '@/app/(workspace)/home/_utils/kst-text';
 import {
   clockFace,
@@ -30,10 +29,16 @@ import {
 import { BusinessForm } from './business-form';
 import { DialText, OpeningDial, type OpeningDialProps } from './opening-dial';
 
-export function ClockFace({ home }: { readonly home: MyHomeV2Response }) {
+export function ClockFace({
+  home,
+  late
+}: {
+  readonly home: MyHomeV2Response;
+  /** 수집이 늦은 갈래다. */
+  readonly late: readonly IntakeLane[];
+}) {
   const { asOf } = home.basis;
   const now = useServerNow(asOf, 'minute');
-  const late = useLateLanes();
   const view = clockView(home);
   const face = clockFace(view, now, late);
   switch (view.kind) {
@@ -119,10 +124,9 @@ function MainText({
 }) {
   const now = useServerNow(asOf, countsTo === null ? 'minute' : 'second');
   const left = countsTo === null ? null : leftClock(instantMilliseconds(countsTo) - now);
-  if (main === null) return <UnreadCount />;
   return (
     <>
-      <EntryNumber followed={left !== null}>{left?.minutes ?? main}</EntryNumber>
+      <ReadCount followed={left !== null}>{left?.minutes ?? main}</ReadCount>
       {left === null ? null : ` ${left.seconds}`}
     </>
   );

@@ -46,15 +46,22 @@ type Flow =
   /** 숫자가 통째로 한 칸 밀려 바뀐다. `roll='step'`인 자리와 굴릴 수 없는 브라우저(지원 하한 Chrome 109)다. */
   | { readonly phase: 'step'; readonly text: string; readonly from: string };
 
+/** 숫자가 하나도 없는 글(`–`, `오늘은 끝`)과 숫자 사이에는 이어질 값이 없다. 굴리면 없던 수에서 올라온 것처럼 보이므로 그대로 바꾼다. */
+function nextFlow(text: string, from: string, canRoll: boolean): Flow {
+  if (!hasNumber(text) || !hasNumber(from)) return { phase: 'still', text };
+  return canRoll ? { phase: 'set', next: text, from } : { phase: 'step', text, from };
+}
+
+function hasNumber(text: string): boolean {
+  return flowRuns(text).some(({ kind }) => kind === 'number');
+}
+
 function useFlow(text: string, arrive: boolean, roll: Roll): Flow {
   const canRoll = useIsSupported() && roll === 'digits';
   const [flow, setFlow] = useState<Flow>({ phase: arrive ? 'arrive' : 'still', text });
 
   const shown = flow.phase === 'set' ? flow.next : flow.text;
-  if (text !== shown)
-    setFlow(
-      canRoll ? { phase: 'set', next: text, from: shown } : { phase: 'step', text, from: shown }
-    );
+  if (text !== shown) setFlow(nextFlow(text, shown, canRoll));
   // 구르기 전에 자격을 잃었다(칸을 여닫았다). 표지만 남겨 두면 숨었다 다시 보일 때 돈다.
   else if (flow.phase === 'arrive' && !arrive) setFlow({ phase: 'still', text });
 

@@ -1,7 +1,9 @@
 /**
  * @module 책임: 홈(`/home`)을 켜 둔 동안 자료나 시각이 바뀐 자리만 움직이고, 바뀐 것이 없으면 멈춰 있는지를 실제 브라우저에서 확인한다(#1289).
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { moreWon, watchAnswers } from './support/home/home-intake';
 import {
@@ -10,6 +12,7 @@ import {
   movementFromStart,
   movementOf,
   MOVING,
+  slowly,
   still,
   watchShifts
 } from './support/home/home-motion';
@@ -19,6 +22,7 @@ const ACCOUNT = '10-usual';
 const DIGITS = 'number-flow-react';
 const SECOND = 1_000;
 const BIG_DIGITS = `[data-slot="tile-number"] ${DIGITS}`;
+const LINES = '[data-tile="rank"] [data-slot="rank-lines"]';
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -27,6 +31,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 const oneMoreWon = moreWon(1);
+
+/** `rank`위와 바로 아래 업체가 자리를 바꾼 순위다. */
+const passedAt =
+  (rank: number) =>
+  (answer: MyWinnerRankingV1Response): MyWinnerRankingV1Response => {
+    const [was, next] = answer.top.slice(rank - 1, rank + 1);
+    if (!was || !next) throw new Error(`${rank}위와 그 아래가 없다`);
+    const passed = { ...next, rank: was.rank, auctionCount: was.auctionCount + 1 };
+    const pair = [passed, { ...was, rank: next.rank }];
+    return { ...answer, top: answer.top.toSpliced(rank - 1, 2, ...pair) };
+  };
 
 test('새 낙찰이 들어오면 늘어난 네모만 제 색으로 채워지고 다른 칸은 그대로다', async ({ page }) => {
   const answers = await watchAnswers(page);
@@ -73,31 +88,97 @@ test('순위가 바뀌면 두 줄이 자리를 바꾸고 나머지 줄은 그대
   const answers = await watchAnswers(page);
   await openHome(page, { account: ACCOUNT });
   await still(page);
-  const lines = page.locator('[data-tile="rank"] [data-slot="rank-lines"] li');
+  const lines = page.locator(`${LINES} > li`);
   const [second, third] = [await lines.nth(0).innerText(), await lines.nth(1).innerText()];
   const seen = await movementOf(
     page,
     {
       '바뀐 줄': {
-        selector: '[data-tile="rank"] [data-slot="rank-lines"] li:nth-child(-n + 2)',
+        selector:
+          '[data-tile="rank"] [data-slot="rank-lines"] > li:nth-child(-n + 2) > :last-child',
         read: 'translate'
       }
     },
-    () =>
-      answers.arrive({
-        ranking: (answer) => {
-          const [first, was, next, ...rest] = answer.top;
-          if (!first || !was || !next) throw new Error('순위 세 줄이 없다');
-          const passed = { ...next, rank: was.rank, auctionCount: was.auctionCount + 1 };
-          return { ...answer, top: [first, passed, { ...was, rank: next.rank }, ...rest] };
-        }
-      })
+    () => answers.arrive({ ranking: passedAt(2) })
   );
   expect(seen['바뀐 줄']).toBeGreaterThanOrEqual(MOVING);
   const nameOf = (line: string) => line.replace(/^\d+위\s*/, '').split('\n')[0] ?? '';
   await expect(lines.nth(0)).toContainText(nameOf(third));
   await expect(lines.nth(1)).toContainText(nameOf(second));
 });
+
+for (const [which, rankOf] of [
+  ['보이는 두 줄이 엇갈려도', () => 2],
+  ['맨 아래 줄이 가려져 있던 줄에 밀려나도', (shownLines: number) => shownLines + 1]
+] as const)
+  test(`순위가 바뀌는 동안 ${which} 빈 줄이 보이지 않는다`, async ({ page }) => {
+    const answers = await watchAnswers(page);
+    await openHome(page, { account: ACCOUNT });
+    await still(page);
+    const shownLines = await page
+      .locator(`${LINES} > li:not([data-pinned])`)
+      .filter({ visible: true })
+      .count();
+    const rank = rankOf(shownLines);
+    // 목록은 2위부터다. 순위는 홈보다 늦게 읽으므로 바뀐 것을 보고 나서 멈추기를 기다린다.
+    const line = page
+      .locator(`${LINES} > li`)
+      .nth(rank - 2)
+      .locator('> :last-child');
+    const before = (await line.textContent()) ?? '';
+    const covered = await watchCover(page);
+    await slowly(page, async () => {
+      await answers.arrive({ ranking: passedAt(rank) });
+      await expect(line).not.toHaveText(before);
+      await still(page);
+    });
+    const { least, movingFrames } = await covered();
+    expect(movingFrames).toBeGreaterThanOrEqual(MOVING);
+    expect(least).toBeGreaterThan(0.95);
+    await expect(page.locator(`${LINES} li li`)).toHaveCount(0);
+  });
+
+/** 지금부터 프레임마다 순위 줄의 자리가 얼마나 덮여 있는지 재 가장 비었던 때의 몫을 준다. 비친 줄은 비친 만큼만 덮은 것으로 센다. */
+async function watchCover(page: Page) {
+  await page.evaluate((lines) => {
+    const seen = { least: 1, movingFrames: 0 };
+    Object.assign(window, { homeCover: seen });
+    const look = () => {
+      const rows = [...document.querySelectorAll(`${lines} > li`)].filter(
+        (row) => row.getBoundingClientRect().height > 0
+      );
+      const looks = rows
+        .flatMap((row) => [...row.children])
+        .map((it) => ({
+          ...it.getBoundingClientRect().toJSON(),
+          opacity: getComputedStyle(it).opacity
+        }));
+      if (looks.some(({ opacity }) => opacity !== '1') || looks.length > rows.length)
+        seen.movingFrames += 1;
+      for (const row of rows) {
+        // 줄 사이의 틈은 늘 비어 있다. 줄이 놓이는 높이만 본다.
+        const { top } = row.getBoundingClientRect();
+        const { height } = row.lastElementChild!.getBoundingClientRect();
+        const STEPS = 20;
+        const filled = Array.from({ length: STEPS }, (_, step) => {
+          const at = top + ((step + 0.5) / STEPS) * height;
+          return Math.max(
+            0,
+            ...looks.filter((it) => it.top <= at && at <= it.bottom).map((it) => Number(it.opacity))
+          );
+        });
+        const share = filled.reduce((sum, each) => sum + each, 0) / STEPS;
+        seen.least = Math.min(seen.least, share);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  }, LINES);
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { homeCover: { least: number; movingFrames: number } }).homeCover
+    );
+}
 
 test('값이 그대로인 답이 다시 오면 아무것도 움직이지 않는다', async ({ page }) => {
   const answers = await watchAnswers(page);

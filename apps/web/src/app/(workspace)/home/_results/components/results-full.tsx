@@ -12,6 +12,7 @@ import { useLateLanes } from '@/app/(workspace)/home/_hooks/use-late-lanes';
 import { UNREAD_RESULTS_TEXT } from '@/app/(workspace)/home/_utils/intake-mark';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
+import { homeBuilt } from '@/app/(workspace)/home/_utils/refresh-mark';
 import { useMonthDays } from '../hooks/use-month-days';
 import { useSeenResults } from '../hooks/use-seen-results';
 import { calendarMonth } from '../utils/calendar';
@@ -35,7 +36,7 @@ export default function ResultsFull({
   const fresh = useSeenResults(home, refreshing);
   const [picked, setPicked] = useState(() => firstLanding(home, fresh));
   const { month } = picked;
-  const late = useLateLanes();
+  const late = useLateLanes(homeBuilt(home));
   const unread = month === home.month && isMonthUnread(home, late);
   const { state, prepare } = useMonthDays(home, month);
   const days = state.kind === 'ready' ? state.value : [];

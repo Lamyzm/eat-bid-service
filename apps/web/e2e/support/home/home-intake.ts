@@ -1,6 +1,7 @@
 /** 홈을 보는 동안 새 결과가 들어오는 일을 시험이 만든다. 수집 표지와 홈 응답을 가로채 같은 build를 가리키게 한다. */
 import type { Page } from '@playwright/test';
 
+import type { IntakeRegionsV1Response } from '@eatbid/contracts/api/v1/intake';
 import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
@@ -21,26 +22,49 @@ export async function watchBuild(page: Page) {
   return state;
 }
 
+interface Answers {
+  readonly home: (answer: MyHomeV2Response) => MyHomeV2Response;
+  readonly ranking: (answer: MyWinnerRankingV1Response) => MyWinnerRankingV1Response;
+  readonly regions: (answer: IntakeRegionsV1Response) => IntakeRegionsV1Response;
+  /** 결과 수집이 늦은가다. */
+  readonly late: boolean;
+}
+
 /** 켜 둔 홈에 들어올 다음 답을 시험이 고쳐 둔다. `arrive`를 부를 때마다 build가 하나 늘고 화면이 그 답을 읽는다. */
 export async function watchAnswers(page: Page) {
   let buildId = 40;
-  let home = (answer: MyHomeV2Response) => answer;
-  let ranking = (answer: MyWinnerRankingV1Response) => answer;
-  await answerStatus(page, () => String(buildId));
+  let answers: Answers = {
+    home: (answer) => answer,
+    ranking: (answer) => answer,
+    regions: (answer) => answer,
+    late: false
+  };
+  await answerStatus(
+    page,
+    () => String(buildId),
+    () => answers.late
+  );
   await page.route('**/api/v2/me/home*', async (route) => {
     const response = await route.fetch();
-    const answer = home(await response.json());
+    const answer = answers.home(await response.json());
     const basis = { ...answer.basis, roundSummaryBuildId: String(buildId) };
     await route.fulfill({ response, json: { ...answer, basis } });
   });
   await page.route('**/api/v1/me/winner-ranking*', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, json: ranking(await response.json()) });
+    await route.fulfill({ response, json: answers.ranking(await response.json()) });
+  });
+  await page.route('**/api/v1/intake/regions*', async (route) => {
+    const response = await route.fetch();
+    const answer = answers.regions(await response.json());
+    const { lineage } = answer.meta;
+    const results = { ...lineage.results, buildId: String(buildId) };
+    const meta = { ...answer.meta, lineage: { ...lineage, results } };
+    await route.fulfill({ response, json: { ...answer, meta } });
   });
   return {
-    async arrive(next: { home?: typeof home; ranking?: typeof ranking } = {}): Promise<void> {
-      home = next.home ?? home;
-      ranking = next.ranking ?? ranking;
+    async arrive(next: Partial<Answers> = {}): Promise<void> {
+      answers = { ...answers, ...next };
       buildId += 1;
       const read = page.waitForResponse('**/api/v2/me/home*');
       await lookAgain(page);
@@ -64,7 +88,11 @@ export const moreWon =
     };
   };
 
-async function answerStatus(page: Page, buildId: () => string): Promise<void> {
+async function answerStatus(
+  page: Page,
+  buildId: () => string,
+  isLate = () => false
+): Promise<void> {
   let statusReads = 0;
   await page.route('**/api/v1/intake/status*', async (route) => {
     const response = await route.fetch();
@@ -75,7 +103,8 @@ async function answerStatus(page: Page, buildId: () => string): Promise<void> {
     const asOf = new Date(Date.parse(status.asOf) + statusReads * 1_000)
       .toISOString()
       .replace('.000Z', 'Z');
-    await route.fulfill({ response, json: { ...status, visible, asOf } });
+    const results = { ...status.results, state: isLate() ? 'late' : status.results.state };
+    await route.fulfill({ response, json: { ...status, results, visible, asOf } });
   });
 }
 

@@ -91,6 +91,14 @@ describe('글이 바뀔 때(FlowText)', () => {
     expect(shown(left.container)).toEqual({ text: '377건', phase: 'still' });
   });
 
+  test('못 읽은 건수의 `–`처럼 숫자가 없는 글과 숫자 사이는 굴리지 않고 그대로 바꾼다', () => {
+    const { container, rerender } = render(<FlowText>1,204</FlowText>);
+    for (const text of ['–', '12건', '오늘은 끝', '30분']) {
+      rerender(<FlowText>{text}</FlowText>);
+      expect(shown(container)).toEqual({ text, phase: 'still' });
+    }
+  });
+
   test('움직이는 도중에 다시 바뀌면 방금 보이던 값에서 마지막 값으로 간다', () => {
     const { container, rerender } = render(<FlowText>1건</FlowText>);
     rerender(<FlowText>2건</FlowText>);

@@ -4,11 +4,14 @@
 import { intakeQueries, type TodayWinnersRead } from '@/api/intake';
 
 import { useBuildRead } from '@/app/(workspace)/home/_hooks/use-build-read';
+import type { BuiltRead } from '@/app/(workspace)/home/_utils/intake-mark';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 
+/** 이 응답이 나온 build다. */
+export function winnersBuilt({ meta }: TodayWinnersRead): BuiltRead {
+  return { asOf: meta.asOf, builds: { results: meta.lineage.buildId } };
+}
+
 export function useTodayWinners(): ReadState<TodayWinnersRead> {
-  return useBuildRead(intakeQueries.winners(), ({ meta }) => ({
-    asOf: meta.asOf,
-    builds: { results: meta.lineage.buildId }
-  }));
+  return useBuildRead(intakeQueries.winners(), winnersBuilt);
 }
