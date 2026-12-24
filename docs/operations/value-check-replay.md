@@ -75,7 +75,7 @@ argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint valu
 
 | `last_run_status` | 뜻 | 할 일 |
 |---|---|---|
-| `never-picked` | 회차가 그 줄을 아직 집지 못했다 | `eatbid-value-check-replay` 최근 회차가 도는지 본다. 모두 `Pending`이면 `eatbid-mart-build` mutex를 오래 쥔 단계가 있다 — [수집 runbook](collection-runbook.md)의 자물쇠 절과 `eatbid-lock-release` 결과를 본다. 최근 회차가 다른 업체를 계속 계산하고 있으면 이 업체만 집히지 않는 까닭을 대기 순서(`value_check/pending.py`)에서 찾는다 |
+| `never-picked` | 회차가 그 줄을 아직 집지 못했다 | `eatbid-value-check-replay` 최근 회차가 도는지 본다. 모두 `Pending`이면 `eatbid-mart-build` mutex를 오래 쥔 단계가 있다 — [수집 runbook](collection-runbook.md)의 자물쇠 절과 `eatbid-lock-release` 결과를 본다. 최근 회차가 다른 업체를 계속 계산하고 있으면 이 업체만 집히지 않는 까닭을 대기 순서(`value_check/pending.py`)에서 찾는다. 최근 회차가 실패로 끝났으면 맨 앞 업체에서 죽기를 되풀이하는 것이므로 마지막 상태가 `building`인 업체를 아래 행대로 본다 |
 | `building`·`verified` | 집었는데 끝나지 않았다 | 그 회차 로그를 본다. 회차가 죽었으면 다음 회차가 같은 줄을 다시 집는다(죽은 `building`은 대기로 본다) |
 | `failed`, `TRANSIENT_NETWORK` | DB 연결 끊김 같은 일시 오류가 처음 실행까지 세 번 이어져 멈췄다 | PostgreSQL이 그 시각에 재시작했거나 연결이 끊겼는지 본다. DB가 정상이면 확인 대상을 빼고 다시 넣는다 |
 | `failed`, `CONFIGURATION` | 계산 오류나 계약 위반이다 | 회차 로그에서 원인을 찾는다. 같은 달에는 다시 집지 않는다 |

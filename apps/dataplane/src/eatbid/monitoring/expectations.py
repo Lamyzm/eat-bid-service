@@ -369,6 +369,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         #      가. 넣은 뒤의 계산이 실패했다. 일시 오류는 곧 다시 계산하므로 마지막 실행에서 30분을 더 기다린다.
         #      나. 30분 안에 시작해 결론(성공·실패)이 난 계산이 어느 업체에도 없다: 예약이 멈췄거나 mart 자물쇠를 오래 못 잡았거나, 맨 앞
         #          업체에서 회차가 죽기를 되풀이한다. 업체 수와 상관없이 잡는다. 죽은 회차는 시작 시각만 새로 남기므로 세지 않는다.
+        #          업체마다 마지막 실행만 보면 다시 계산 중인 업체의 방금 난 결론이 가려지므로 모든 계산을 본다.
         #      다. 줄은 움직이는데 30분에 대상 업체 하나마다 10분을 더한 시간도 넘겼다: 이 업체만 집히지 않는다. 10분은 회차 두 칸이다 —
         #          앞 회차가 5분을 넘기면 다음 칸을 건너뛴다(concurrencyPolicy Forbid).
         #   2. 활성 성적은 있는데 그 뒤의 다시 계산이 실패한 채 30분이 지났다: 달이 넘어간 계산이 멈춰 옛 성적이 남았다. 일시 오류로 곧
@@ -402,7 +403,10 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                order by s.supplier_party_id, s.build_id desc
             ),
             queue as (
-              select (select max(started_at) from last_run where status not in ('building', 'verified')) as last_concluded_at,
+              select (select max(b.started_at) from mart.build b
+                       where b.mart_name = 'value_model_score' and b.status not in ('building', 'verified')
+                         and exists (select 1 from mart.value_model_score_target s
+                                      where s.build_id = b.build_id and s.computed_in_build_id = b.build_id)) as last_concluded_at,
                      (select count(*) from target) * interval '10 minutes' as turn_allowance
             )
             select t.supplier_party_id, t.target_since,
