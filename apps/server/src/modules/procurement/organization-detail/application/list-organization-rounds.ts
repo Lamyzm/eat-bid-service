@@ -6,6 +6,7 @@ import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
+import type { RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
 import { organizationId as toOrganizationId } from "../../domain/organization-id";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
 import {
@@ -68,6 +69,8 @@ export interface OrganizationRoundsRecord {
   readonly itemCounts: ReadonlyMap<AuctionItemAtom, number>;
   readonly itemUnobserved: number;
   readonly lineage: MartBuildLineage | null;
+  /** 회차가 담은 결과 수집의 범위다. 활성 build가 없으면 null이다(ADR 0140). */
+  readonly basis: RoundSummaryBasis | null;
 }
 
 function earlier(left: Temporal.Instant, right: Temporal.Instant): Temporal.Instant {
@@ -146,6 +149,7 @@ export class ListOrganizationRounds {
       itemCounts: read.itemCounts,
       itemUnobserved: read.itemUnobserved,
       lineage: read.lineage,
+      basis: read.basis,
     };
   }
 }
