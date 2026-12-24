@@ -1,9 +1,11 @@
 /** 홈을 보는 동안 새 결과가 들어오는 일을 시험이 만든다. 수집 표지와 홈 응답을 가로채 같은 build를 가리키게 한다. */
-import type { Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import type { IntakeRegionsV1Response } from '@eatbid/contracts/api/v1/intake';
 import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
+
+import { NATIONAL_ARRIVAL_PATH } from '../cache-observability';
 
 /** 수집 표지와 홈 응답이 가리키는 build를 시험이 정한다. 홈은 앞 build보다 낙찰을 한 건 더 세고, `failing`이면 다시 묻지 않는 실패를 답한다. */
 export async function watchBuild(page: Page) {
@@ -106,6 +108,18 @@ async function answerStatus(
     const results = { ...status.results, state: isLate() ? 'late' : status.results.state };
     await route.fulfill({ response, json: { ...status, results, visible, asOf } });
   });
+}
+
+/** 로그인한 계정에 전국 결과 세 건이 새로 들어온다. 화면은 수집 표지를 다음에 읽을 때 안다. */
+export async function addResults(page: Page): Promise<void> {
+  const { fixtureOrigin } = test.info().config.metadata;
+  await expect(await page.request.post(`${fixtureOrigin}${NATIONAL_ARRIVAL_PATH}`)).toBeOK();
+}
+
+/** 전국 결과 세 건이 새로 들어오게 하고, 수집 표지를 바로 다시 읽게 한다. */
+export async function resultsArrive(page: Page): Promise<void> {
+  await addResults(page);
+  await lookAgain(page);
 }
 
 /** 탭으로 돌아온 것처럼 해 수집 표지를 바로 다시 읽게 한다. */

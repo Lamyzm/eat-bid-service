@@ -1,6 +1,7 @@
 /** 새 홈 시험이 함께 쓰는 화면 손잡이다. 계정과 장면은 쿠키 값 `fixture-home-<사업장 수>[-<장면>[-<꼬리>]]`이 고른다(`account.ts`). */
 import { expect, type Page } from '@playwright/test';
 
+import { hydrated } from '../hydrated';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './account';
 
@@ -61,11 +62,7 @@ export async function homeReady(page: Page): Promise<void> {
     .filter({ visible: true });
   await expect(board).toBeVisible();
   await expect(board.locator('[data-slot="skeleton"]')).toHaveCount(0);
-  await expect
-    .poll(() =>
-      board.evaluate((node) => Object.keys(node).some((key) => key.startsWith('__reactProps')))
-    )
-    .toBe(true);
+  await hydrated(board);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await settled(page);
 }

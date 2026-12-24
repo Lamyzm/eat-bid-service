@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { hideTab, lookAgain } from './support/home/home-intake';
+import { addResults, hideTab, resultsArrive } from './support/home/home-intake';
 import {
   countRuns,
   looksDuring,
@@ -22,8 +22,8 @@ const BOARD = '[data-tile="national"]';
 const LIST = '[data-slot="arriving-list"]';
 const FLASH = `${BOARD} [data-slot="sido-flash"] g`;
 const COUNTS = `${BOARD} [data-slot="national-counts"] number-flow-react`;
-/** 표지를 읽을 때마다 새 결과가 셋씩 들어오는 계정이다. */
-const liveAccount = () => `3-usual-live-${crypto.randomUUID().slice(0, 8)}`;
+/** 뒤늦게 들어온 소식을 다른 시험과 나누지 않는 계정이다. */
+const ownAccount = () => `3-usual-${crypto.randomUUID().slice(0, 8)}`;
 const waiting = (page: Page) => sheet(page).getByRole('button', { name: /^새로 들어온/ });
 
 test.use({ viewport: { width: 1366, height: 768 } });
@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 
 /** 켜 둔 현황판이다. 처음 구르는 숫자까지 다 멈춘 뒤에 돌려준다. */
 async function openBoard(page: Page, search = ''): Promise<void> {
-  await openHome(page, { account: liveAccount(), search });
+  await openHome(page, { account: ownAccount(), search });
   if (search !== '') await expect(rows(page).first()).toBeVisible();
   await page.mouse.move(2, 2);
   await still(page);
@@ -54,7 +54,7 @@ test('접힌 칸에 새 결과가 들어오면 합계가 구르고, 건수가 �
       시도: { selector: FLASH, read: 'opacity' }
     },
     async () => {
-      await lookAgain(page);
+      await resultsArrive(page);
       await expect.poll(labels).not.toEqual(before);
     }
   );
@@ -77,7 +77,7 @@ test('목록 맨 위를 보고 있으면 새 묶음이 위에서 한 번에 들�
   const shifted = await watchShifts(page);
   const runs = await countRuns(page, LIST);
   const seen = await movementOf(page, { 목록: { selector: LIST, read: 'translate' } }, async () => {
-    await lookAgain(page);
+    await resultsArrive(page);
     await expect(groups(page)).toHaveCount(count + 1);
   });
   expect(seen.목록).toBeGreaterThanOrEqual(MOVING);
@@ -98,9 +98,9 @@ test('목록을 읽는 중이면 목록은 움직이지 않고 지도와 기다�
       줄: { selector: `${LIST} [data-slot="feed-row"]`, read: 'box' }
     },
     async () => {
-      await lookAgain(page);
+      await resultsArrive(page);
       await expect(waiting(page)).toHaveText('새로 들어온 3건 보기');
-      await lookAgain(page);
+      await resultsArrive(page);
       await expect(waiting(page)).toHaveText('새로 들어온 6건 보기');
     }
   );
@@ -147,11 +147,11 @@ test('창을 가려 둔 동안에는 읽지도 움직이지도 않고, 돌아오
   await page.clock.runFor(MINUTE);
   expect(reads).toEqual([]);
   // 가려 둔 사이에 결과가 세 번 더 들어왔다.
-  for (let times = 0; times < 3; times += 1) await page.request.get('/api/v1/intake/status');
+  for (let times = 0; times < 3; times += 1) await addResults(page);
   expect(await lists()).toEqual([0]);
 
   await hideTab(page, false);
-  await expect(groups(page)).toHaveCount(count + 4);
+  await expect(groups(page)).toHaveCount(count + 3);
   await still(page);
   expect(await lists()).toEqual([1]);
   expect(Math.max(...(await flashes()))).toBe(1);

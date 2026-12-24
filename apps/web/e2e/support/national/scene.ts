@@ -8,7 +8,7 @@ import { homeAccountOf, type HomeAccount } from '../home/account';
  * - `late` 두 갈래가 10:30에서 멈춤, `stalled` 어제 18:30에서 멈춰 오늘 줄이 없고 목록은 어제 것임
  * - `holiday` 오늘 개찰도 새 공고도 없어 목록은 어제 것이고 다음 개찰은 내일, `blank` 2주 안에 잡힌 개찰도 7일 안에 들어온 소식도 없음
  * - `unplaced` 오늘 개찰 가운데 지역을 읽지 못한 공고가 섞임
- * - `cut` 전국 읽기가 모두 끊김, `live` 표지를 읽을 때마다 새 결과가 셋씩 붙음
+ * - `cut` 전국 읽기가 모두 끊김
  */
 export const NATIONAL_SCENES = [
   'usual',
@@ -17,8 +17,7 @@ export const NATIONAL_SCENES = [
   'holiday',
   'blank',
   'unplaced',
-  'cut',
-  'live'
+  'cut'
 ] as const;
 export type NationalScene = (typeof NATIONAL_SCENES)[number];
 
@@ -29,7 +28,7 @@ export const COLLECTED_THROUGH: Partial<Record<NationalScene, string>> = {
 };
 
 export interface NationalAccount {
-  /** `live`에서 새 결과의 수를 나누는 열쇠다. */
+  /** 뒤늦게 들어온 결과의 수를 나누는 열쇠다. */
   readonly key: string;
   readonly scene: NationalScene;
   readonly slow: boolean;
