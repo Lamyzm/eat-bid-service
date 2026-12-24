@@ -2,7 +2,7 @@
 import { AUCTION_ITEM_ATOMS, moneyCodec, type OrganizationRoundWire, type OrganizationRoundsV1Response } from "@eatbid/contracts";
 import { z } from "zod";
 
-import { baseRelativeBidRateWire, bidRateWire, bigintText, instantText, martBuildLineageWire } from "../../../../../platform/http/wire";
+import { baseRelativeBidRateWire, bidRateWire, bigintText, collectedIfAsked, instantText, martBuildLineageWire } from "../../../../../platform/http/wire";
 import { valueWire } from "../../../presentation/http/auction-ledger.presenter";
 import type { OrganizationRoundRecord, OrganizationRoundsRecord } from "../../application/list-organization-rounds";
 
@@ -29,7 +29,7 @@ function roundWire(round: OrganizationRoundRecord): OrganizationRoundWire {
   };
 }
 
-export function toOrganizationRoundsResponse(record: OrganizationRoundsRecord): OrganizationRoundsV1Response {
+export function toOrganizationRoundsResponse(record: OrganizationRoundsRecord, wire: { readonly collected?: boolean }): OrganizationRoundsV1Response {
   return {
     rounds: record.rounds.map(roundWire),
     facets: {
@@ -41,6 +41,7 @@ export function toOrganizationRoundsResponse(record: OrganizationRoundsRecord): 
       window: { openedFrom: instantText(record.window.openedFrom), openedBefore: instantText(record.window.openedBefore) },
       lineage: martBuildLineageWire(record.lineage),
       sampleCount: record.sampleCount,
+      ...collectedIfAsked(wire.collected, record.basis),
     },
   };
 }

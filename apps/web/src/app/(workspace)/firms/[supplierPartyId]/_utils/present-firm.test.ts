@@ -80,6 +80,10 @@ describe('업체 상세 머리·범위·요약(#1005)', () => {
       '기준'
     ]);
     expect(few.basis.at(-1)).toEqual({ term: '기준', detail: '12-11 20:40' });
+    // 업체 회차 build 뒤에 결과를 수집했으면 그 시각이 기준이다(#1359).
+    const collected = { resultsThrough: '2026-12-12T05:10:00Z', publicationsAfterBuild: 3 };
+    const later = presentSummary({ ...profile, meta: { ...profile.meta, collected } }, rows);
+    expect(later.basis.at(-1)).toEqual({ term: '기준', detail: '12-12 14:10' });
   });
 
   test('달 막대는 해가 바뀌는 달에 해를 붙이고 품목은 모름을 맨 아래에 둔다', () => {

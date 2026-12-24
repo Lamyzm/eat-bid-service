@@ -1,5 +1,5 @@
 -- apps/dataplane/src/eatbid/mart/org_round_summary.py의 ORG_ROUND_SUMMARY_FILL_SQL 사본이다. 손으로 고치지 않는다.
--- 새로 적기: uv run --project apps/dataplane python apps/dataplane/tests/unit/test_mart_round_summary_sql_for_server.py
+-- 새로 적기: uv run --project apps/dataplane python apps/dataplane/tests/unit/test_mart_sql_for_server.py
 insert into mart.org_round_summary (
   build_id, auction_attempt_id, auction_revision_id, organization_id,
   item_label, announced_at, opened_at, floor_rate,

@@ -98,7 +98,7 @@ export class OrganizationDetailController {
           itemFilter: itemFilterOf(query),
           floorSplit: query.include?.includes("floor-split") === true,
         },
-      )));
+      )), { collected: query?.include?.includes("collected") === true });
     } catch (error) {
       throw httpFailure(error);
     }

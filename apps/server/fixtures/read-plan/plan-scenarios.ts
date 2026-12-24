@@ -47,6 +47,7 @@ import {
   organizationBiddersQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
 import { DrizzleFirmDetailReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-firm-detail-reader";
+import type { FirmRoundSource } from "../../src/modules/procurement/shared/firm-round/application/firm-round-source";
 import { DrizzleHeadSearchReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-head-search-reader";
 import { organizationDirectoryQuery } from "../../src/modules/procurement/infrastructure/drizzle/head-search-queries";
 import {
@@ -140,6 +141,23 @@ const procurementFeature = (feature: string, file: string): string =>
 function windowBefore(samples: PlanSamples, days: number) {
   const openedBefore = samples.anchor.add({ hours: 24 });
   return { openedFrom: openedBefore.subtract({ hours: 24 * days }), openedBefore };
+}
+
+/**
+ * 업체 회차의 근거다. 표본 DB에는 활성 업체 회차 mart build가 없어 build id를 직접 정하고, 표본 기관의 최근 공고를 build 뒤에 수집한 것으로 넘긴다. 그래야 build와
+ * core를 합쳐 읽는 문장의 계획을 본다(#936, ADR 0141).
+ */
+function firmRoundsSample(samples: PlanSamples): FirmRoundSource {
+  return {
+    buildId: 1n,
+    publicationsAfterBuild: 1,
+    resultsThrough: samples.anchor,
+    collected: {
+      auctionAttemptIds: `{${[...new Set([samples.auctionAttemptId, ...samples.recentOrganizationAttemptIds])].join(",")}}`,
+      openedFrom: windowBefore(samples, 30).openedFrom.toString(),
+      openedThrough: samples.anchor.add({ hours: 24 }).toString(),
+    },
+  };
 }
 
 function floorRateOf(samples: PlanSamples) {
@@ -380,18 +398,18 @@ export const planScenarios: readonly PlanScenario[] = [
     run: async ({ database, samples }) => {
       const reader = new DrizzleFirmDetailReader(database);
       const range = { openedFrom: samples.anchor.subtract({ hours: 24 * 366 }), openedBefore: samples.anchor };
-      const scope = { buildId: 1n, supplierPartyId: samples.supplierPartyId, range, awardMethodId: null, floorRate: null };
+      const rounds = firmRoundsSample(samples);
+      const scope = { rounds, supplierPartyId: samples.supplierPartyId, range, awardMethodId: null, floorRate: null };
       await reader.readHead(samples.supplierPartyId);
-      // 표본 DB에 활성 업체 회차 mart build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다(#936).
-      await database.execute(firmHeadFactsQuery(1n, samples.supplierPartyId));
-      await database.execute(firmBundlesQuery(1n, samples.supplierPartyId, range, 30));
+      await database.execute(firmHeadFactsQuery(rounds, samples.supplierPartyId));
+      await database.execute(firmBundlesQuery(rounds, samples.supplierPartyId, range, 30));
       await database.execute(firmProfileFactsQuery(scope, range.openedFrom.toString(), 5));
       await database.execute(firmMainAreasQuery({
         firmBuildId: 1n, areaBuildId: 1n, supplierPartyIds: [samples.supplierPartyId], range, minimumAuctions: 5, minimumShare: 0.9,
       }));
       await database.execute(firmBidsQuery({ ...scope, awardedOnly: false, organizationId: null, afterAuctionAttemptId: null, limit: 21 }));
       await database.execute(firmSearchQuery({
-        text: "축산", afterSupplierPartyId: null, limit: 101, buildId: 1n, recentRange: range, labelSince: range.openedFrom,
+        text: "축산", afterSupplierPartyId: null, limit: 101, rounds, recentRange: range, labelSince: range.openedFrom,
       }));
     },
   },
@@ -415,8 +433,7 @@ export const planScenarios: readonly PlanScenario[] = [
       const itemFilter = { kind: "atoms", atoms: ["육류"], unknown: true } as const;
       await reader.readProfile({ organizationId: samples.organizationId, range });
       await reader.readBidders({ organizationId: samples.organizationId, range, limit: 1000, itemFilter, floorSplit: true });
-      // 표본 DB에 활성 업체 회차 mart build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다.
-      await database.execute(organizationBiddersQuery(1n, samples.organizationId, range, 1000, { filter: itemFilter, roundSummaryBuildId: samples.roundSummaryBuildId ?? 1n }));
+      await database.execute(organizationBiddersQuery(firmRoundsSample(samples), samples.organizationId, range, 1000, { filter: itemFilter, roundSummaryBuildId: samples.roundSummaryBuildId ?? 1n }));
     },
   },
   {

@@ -66,7 +66,9 @@ describe('업체 상세 로더(#1005)', () => {
         }
       })
     );
-    expect(asked).toEqual([{ period: '24m', bundle: 'most-entered', include: 'top-details' }]);
+    expect(asked).toEqual([
+      { period: '24m', bundle: 'most-entered', include: ['top-details', 'collected'] }
+    ]);
   });
 
   test('이용권이 없으면 업체 조회 없음, 첫 계산 전이면 이름만 든 상태다', async () => {
