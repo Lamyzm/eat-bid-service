@@ -104,7 +104,7 @@ function SearchPanel({
       inline
       open
       onOpenChange={(next, details) => {
-        // 줄을 고르면 Base UI가 닫으라고 한다. 다시 찾기(`‘김해’만 찾기`)는 판에 남아야 하므로 고른 뒤 닫을지는 `choose`가 정한다.
+        // 줄을 고르면 Base UI가 닫으라고 한다. 다시 찾기(`‘김해’로 다시 찾기`)는 판에 남아야 하므로 고른 뒤 닫을지는 `choose`가 정한다.
         if (!next && details.reason !== 'item-press') onClose();
       }}
       items={first.items}

@@ -8,6 +8,8 @@ import {
 } from '@eatbid/contracts/api/v1/search';
 import { customerStateCopy } from '@eatbid/state-words';
 
+import { pickJosa } from '@/shared/lib/josa';
+
 import type { RecentPlace } from './recent-place';
 import { recentGroup, resultGroups } from './result-groups';
 import { oneCharTip } from './search-kinds';
@@ -109,7 +111,7 @@ type NoneCopy = Pick<NoneView, 'title' | 'detail' | 'actions'>;
 function shortNumberCopy(): NoneCopy {
   return {
     title: '공고번호는 여섯 자리부터 찾아요',
-    detail: '예를 들어 E261223-123456-0이면 가운데 123456을 넣어요.',
+    detail: '예를 들어 E261223-123456-0이면 가운데 123456을 입력해 주세요.',
     actions: null
   };
 }
@@ -133,7 +135,7 @@ function noNameCopy(typed: string): NoneCopy {
           {
             id: 'action:refine',
             kind: 'action',
-            label: `‘${head}’만 찾기`,
+            label: `‘${head}’${pickJosa(head, '으로/로')} 다시 찾기`,
             sub: null,
             href: null,
             refine: head
@@ -142,7 +144,7 @@ function noNameCopy(typed: string): NoneCopy {
   return {
     title: `‘${typed}’ 검색 결과가 없어요`,
     detail:
-      shorter.length === 0 ? '이름이 맞는지 확인해 주세요.' : '이름을 짧게 줄이면 더 많이 나와요.',
+      shorter.length === 0 ? '이름이 맞는지 확인해 주세요.' : '이름을 줄여서 다시 찾아보세요.',
     actions: { value: '다음 할 일', items: [...shorter, OPEN_WORK] }
   };
 }

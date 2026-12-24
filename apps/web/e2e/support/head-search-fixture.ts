@@ -64,7 +64,7 @@ export function headSearchResponse(request: Request): Response | null {
   if (request.method !== 'GET' || url.pathname !== searchV1Operations.search.openApiPath)
     return null;
   const q = url.searchParams.get('q') ?? '';
-  // `가람없는곳`처럼 덧붙인 글은 아무 데도 맞지 않는다. 다시 찾기(`‘가람’만 찾기`)를 보는 자리다.
+  // `가람없는곳`처럼 덧붙인 글은 아무 데도 맞지 않는다. 다시 찾기(`‘가람’으로 다시 찾기`)를 보는 자리다.
   const asked = q.includes('없는곳') ? '없는곳' : q;
   const body = responseFor(asked);
   return Response.json(

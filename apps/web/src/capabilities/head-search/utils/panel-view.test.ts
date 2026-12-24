@@ -240,7 +240,7 @@ describe('결과가 없는 판(#1326)', () => {
     const shown = view('가온해들초', found(empty), { recent, firms: true });
     expect(shown).toMatchObject({ kind: 'none', title: '‘가온해들초’ 검색 결과가 없어요' });
     expect(groupsOf(shown)[0]?.items).toMatchObject([
-      { label: '‘가온’만 찾기', refine: '가온', href: null },
+      { label: '‘가온’으로 다시 찾기', refine: '가온', href: null },
       { label: '넣을 공고 보기', href: '/work' }
     ]);
     expect(groupNames(shown)[1]).toBe('최근 찾은 것');

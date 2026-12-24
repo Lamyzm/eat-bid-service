@@ -254,7 +254,7 @@ test.describe('키보드', () => {
     await open(page, 1366);
     const { dialog, box } = await openWithField(page);
     await box.fill('가람없는곳');
-    await dialog.getByRole('option', { name: '‘가람’만 찾기' }).click();
+    await dialog.getByRole('option', { name: '‘가람’으로 다시 찾기' }).click();
     await expect(box).toHaveValue('가람');
     await expect(box).toBeFocused();
     await expect(dialog.getByRole('option', { name: '업체 12곳 모두 보기' })).toBeVisible();

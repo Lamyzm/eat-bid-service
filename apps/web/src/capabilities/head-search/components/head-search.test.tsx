@@ -140,7 +140,7 @@ describe('머리 찾기(#938, #1326)', () => {
     const { user, screen } = setup();
     await openPanel({ user, screen });
     await user.keyboard('김해없는곳');
-    await user.click(await screen.findByRole('option', { name: '‘김해’만 찾기' }));
+    await user.click(await screen.findByRole('option', { name: '‘김해’로 다시 찾기' }));
     expect(await optionWith(screen, '김해가온초등학교')).toBeTruthy();
     expect(pushed).toEqual([]);
   });
