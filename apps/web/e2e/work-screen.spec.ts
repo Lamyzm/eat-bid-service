@@ -293,10 +293,11 @@ test('끝까지 내리면 다음 100건을 이어 읽고, 값은 그 100건씩�
   });
   await openWork(page, { search: '?item=all' });
   await expect(rows(page)).toHaveCount(100);
-  for (const count of [recount(RECENT_AREAS).length]) {
+  // 한 번 내릴 때마다 한 쪽을 읽는다. 사람처럼 끝이 나올 때까지 거듭 내린다.
+  await expect(async () => {
     await rows(page).last().scrollIntoViewIfNeeded();
-    await expect(rows(page)).toHaveCount(count);
-  }
+    await expect(rows(page)).toHaveCount(recount(RECENT_AREAS).length, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await workReady(page);
   expect(Math.max(...asked)).toBeLessThanOrEqual(100);
   const ids = await rows(page)
