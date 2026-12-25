@@ -3,4 +3,8 @@
   [data-flying] [data-flight] {
     visibility: hidden;
   }
+  /* 끝자리는 떠오르지 않은 칸에서 센다. 점이 다 내려앉은 뒤에 떠올라야 점이 튀지 않는다. */
+  [data-flying] {
+    --tile-lift: 0;
+  }
 }

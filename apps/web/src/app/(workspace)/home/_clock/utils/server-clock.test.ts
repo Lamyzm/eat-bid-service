@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { instantMilliseconds } from '@/shared/lib/instant-clock';
 
-import { serverNow, serverNowAtFirst } from './server-clock';
+import { serverNow, serverNowAtFirst, untilNextStep } from './server-clock';
 
 const at = instantMilliseconds;
 
@@ -26,5 +26,12 @@ describe('서버가 답한 시각으로 세는 지금', () => {
     expect(serverNow(asOf, 0, 60_000)).toBe(at('2026-11-23T02:00:00Z'));
     expect(serverNow(asOf, 19_999, 60_000)).toBe(at('2026-11-23T02:00:00Z'));
     expect(serverNow(asOf, 20_000, 60_000)).toBe(at('2026-11-23T02:01:00Z'));
+  });
+
+  test('다음에 바뀔 때까지만 기다려, 분만 보이는 칸은 초마다 깨어나지 않는다', () => {
+    const asOf = '2026-11-23T03:00:40Z';
+    expect<number>(untilNextStep(asOf, 5_000, 60_000)).toBe(20_000);
+    expect<number>(untilNextStep(asOf, 5_250, 1_000)).toBe(750);
+    expect<number>(untilNextStep(asOf, 25_000, 60_000)).toBe(60_000);
   });
 });

@@ -1,14 +1,14 @@
 /**
- * @module 책임: 내 계정 머리 오른쪽에 지금 어느 Google 계정으로 들어왔는지(가린 메일)를 본문 크기로 보인다. 세션 답은 위 머리 계정 자리가 이미
- * 캐시에 놓은 것을 같이 읽는다(12-09 다른 계정 로그인 사고, PDR-0017 결정 2).
+ * @module 책임: 내 계정 머리 오른쪽에 지금 어느 Google 계정으로 들어왔는지(가린 메일)를 본문 크기로 보인다. 세션 답은 스스로 묻지 않고
+ * 위 머리 계정 자리가 받은 것을 같이 읽는다(12-09 다른 계정 로그인 사고, PDR-0017 결정 2).
  */
 'use client';
 
-import { useAccountSession } from '@/capabilities/account';
+import { useSharedAccountSession } from '@/capabilities/account';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 export function AccountLoginLabel() {
-  const view = useAccountSession();
+  const view = useSharedAccountSession();
   const session = view.session;
   const label =
     session === undefined || session.state === 'unauthenticated'

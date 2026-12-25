@@ -5,6 +5,7 @@
 
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { useDialHour } from '../hooks/use-dial-hour';
 import { dialAngle, dialPoint, dialRange, RING_RADIUS } from '../utils/dial-geometry';
@@ -33,10 +34,12 @@ export function HourDial({
     >
       <OpeningDial ref={dial} hours={hours} hour={hour} nowHour={nowHour}>
         <DialText x={200} y={188} units={56} className='font-extrabold tracking-tighter'>
-          {hour}시
+          <FlowText roll='digits'>{`${hour}시`}</FlowText>
         </DialText>
         <DialText x={200} y={234} units={17} className='text-tile-sub'>
-          {formatCount(hours.find((entry) => entry.hour === hour)?.count ?? 0)}
+          <FlowText roll='digits'>
+            {formatCount(hours.find((entry) => entry.hour === hour)?.count ?? 0)}
+          </FlowText>
         </DialText>
         {hours.map((entry) => (
           <Button

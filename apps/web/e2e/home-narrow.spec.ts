@@ -51,7 +51,9 @@ const readBars = (
           .map((text) => {
             range.selectNodeContents(text);
             const { left, right } = range.getBoundingClientRect();
-            return { left, right, lines: range.getClientRects().length };
+            // 글을 감싼 상자도 네모 하나로 나오므로 네모가 아니라 줄의 자리를 센다.
+            const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
+            return { left, right, lines: new Set(tops).size };
           });
       const texts = [seen('month-count'), seen('month-label')];
       return {
@@ -128,6 +130,8 @@ for (const viewport of ZOOMED_LAPTOPS) {
 }
 
 test('휴대폰을 세워 들면 그림 아래에 자료 판이 선다', async ({ page }) => {
+  // 칸마다 홈을 새로 연다.
+  test.slow();
   await page.setViewportSize({ width: 390, height: 664 });
   for (const { id } of HOME_TILES) {
     await openHome(page, { search: `?open=${id}` });

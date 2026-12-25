@@ -9,6 +9,8 @@ import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { slowDevice } from './support/slow-device';
+
 const STAGE_DIR = path.join('test-results', 'live-intake-stage');
 let stage: { readonly js: string; readonly css: string };
 
@@ -69,10 +71,7 @@ for (const cpu of [1, 6] as const)
     page
   }) => {
     // CI 기계처럼 느리면 받은 줄이 대기열에 머문 렌더가 한 프레임 그려져 칩이 깜빡이고 쪽이 흔들렸다(#1086). 느린 CPU로도 잰다.
-    if (cpu > 1) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
-    }
+    if (cpu > 1) await slowDevice(page, cpu);
     await openStage(page);
     const result = await page.evaluate(async () => {
       type Shift = PerformanceEntry & {
