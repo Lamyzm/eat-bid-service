@@ -5,15 +5,15 @@ import type { TransactionHandle } from "../../../../platform/database/unit-of-wo
 import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 
-/** 자리를 세는 지역만 온다. 시군구로 나뉜 시도의 `전체` 코드는 어느 시군구의 사업장인지 말해 주지 않아 빠진다. */
+/** 자리를 세는 지역만 온다. 시군구로 나누는 시도의 `전체` 코드는 어느 시군구의 사업장인지 말해 주지 않아 빠진다. */
 export interface AreaBusinessRecord {
   readonly registeredBusinessId: bigint;
   readonly workspaceId: bigint;
   readonly businessNumber: string;
   /** 업체가 하나로 이어졌을 때만 있다. */
   readonly label: string | null;
-  /** 창 안에 넣은 공고 수다. 시도 전체 제한 공고도 든다. */
-  readonly noticeCount: number;
+  /** 창 안에 넣은 공고 수다. 자리로 세지 않는 시도 전체 제한 공고도 든다. 번호를 업체 하나로 잇지 못했거나 활성 build가 없으면 null이다. */
+  readonly noticeCount: number | null;
   /** 가장 많이 넣은 지역이다. 같은 수로 가장 많은 지역이 여럿이면 모두 온다. 코드 순이다. */
   readonly topBidAreas: readonly { readonly area: EligibilityAreaRecord; readonly noticeCount: number }[];
   readonly chosenAreas: readonly EligibilityAreaRecord[];

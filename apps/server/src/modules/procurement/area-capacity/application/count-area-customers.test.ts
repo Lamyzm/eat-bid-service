@@ -70,7 +70,7 @@ const brief = (wire: Awaited<ReturnType<typeof list>>) =>
   wire.areas.map((row) => [row.eligibilityArea.code, row.customerBusinessCount, row.capacity, row.businesses.map((item) => item.registeredBusinessId)]);
 
 describe("지역별 고객 사업장 세기(listOperatorAreaCustomers, #1435)", () => {
-  test("지난 투찰이 고른 지역보다 먼저이고, 가장 많이 넣은 지역이 여럿이면 모두에 세며, 둘 다 없으면 지역을 모르는 사업장이다", async () => {
+  test("지난 투찰이 고른 지역보다 먼저이고, 가장 많이 넣은 지역이 여럿이면 모두에 세며, 둘 다 없으면 어느 지역에도 세지 않는다", async () => {
     const wire = await list(subject({
       active: [4n, 5n],
       businesses: [
@@ -84,10 +84,10 @@ describe("지역별 고객 사업장 세기(listOperatorAreaCustomers, #1435)", 
     expect(brief(wire)).toEqual([["14111", 1, 5, ["42"]], ["15653", 2, 5, ["41", "51"]], ["15714", 1, 5, ["42"]]]);
     expect(wire.areas[1]!.businesses[0]).toEqual({
       customer: { workspaceId: "4", name: { kind: "operator", text: "고객 4" } },
-      registeredBusinessId: "41", businessNumber: NUMBERS.one, label: "가나푸드", source: "past-bids",
+      registeredBusinessId: "41", businessNumber: NUMBERS.one, label: "가나푸드", source: "most-bid", noticeCount: 30, areaNoticeCount: 20,
     });
-    expect(wire.areas[1]!.businesses[1]!.source).toBe("operator");
-    expect(wire.unknownAreaBusinesses.map((item) => [item.registeredBusinessId, item.source])).toEqual([["52", "unset"]]);
+    expect(wire.areas[1]!.businesses[1]).toMatchObject({ source: "operator", noticeCount: 3, areaNoticeCount: null });
+    expect(wire.unknownAreaBusinesses.map((item) => [item.registeredBusinessId, item.source, item.noticeCount])).toEqual([["52", "unknown", 1]]);
     expect(wire.meta).toEqual({
       asOf: "2026-12-25T04:00:00Z", window: { fromMonth: "2026-01", throughMonth: "2026-12" },
       calculationVersion: "area-customers-1", firmRoundBuild: NO_BUILD, eligibilityRoundBuild: NO_BUILD,
@@ -136,12 +136,24 @@ describe("고객 한 명의 지역별 수(getOperatorCustomerAreaCounts, #1435)"
     const wire = await forCustomer(target, 6n);
     expect(wire.businesses.map((row) => [row.registeredBusinessId, row.source, row.noticeCount, row.areas.map((entry) =>
       [entry.eligibilityArea.code, entry.noticeCount, entry.customerBusinessCount, entry.capacity])])).toEqual([
-      ["61", "past-bids", 12, [["15653", 10, 1, 2]]],
+      ["61", "most-bid", 12, [["15653", 10, 1, 2]]],
       ["62", "operator", 0, [["14111", null, 0, 5]]],
-      ["63", "unset", 0, []],
+      ["63", "unknown", 0, []],
     ]);
+    expect(wire.businesses[0]!.areas[0]!.countsThisBusiness).toBe(false);
     // 이용 중인 고객은 자기 사업장도 센다.
-    expect((await forCustomer(target, 4n)).businesses[0]!.areas[0]!.customerBusinessCount).toBe(1);
+    expect((await forCustomer(target, 4n)).businesses[0]!.areas[0]).toMatchObject({ customerBusinessCount: 1, countsThisBusiness: true });
+  });
+
+  test("켜지 않은 고객의 번호를 이용 중인 다른 고객이 등록했으면 그 수에 이미 들었다고 말한다", async () => {
+    const same = { noticeCount: 9, topBidAreas: [{ area: GIMHAE, noticeCount: 9 }] };
+    const wire = await forCustomer(subject({
+      active: [4n], accounts: [4n, 6n],
+      decided: [{ area: GIMHAE, capacity: 1 }],
+      businesses: [business(41n, 4n, NUMBERS.one, same), business(61n, 6n, NUMBERS.one, same), business(62n, 6n, NUMBERS.two, same)],
+    }), 6n);
+    expect(wire.businesses.map((row) => row.areas.map((entry) => [entry.customerBusinessCount, entry.capacity, entry.countsThisBusiness])))
+      .toEqual([[[1, 1, true]], [[1, 1, false]]]);
   });
 
   test("없는 고객은 사실을 읽기 전에 없다고 말하고, 저장소가 응답하지 못하면 의존성 실패로 닫는다", async () => {

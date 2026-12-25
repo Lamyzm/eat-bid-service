@@ -13,7 +13,6 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
-import { bidBoardBusinessAreaSourceSchema } from "../me/bid-board.response";
 import { maxRegisteredBusinesses } from "../me/business.resource";
 import { areaCapacitySchema } from "./area-capacity.resource";
 import { operatorCustomerNameSchema } from "./customer.resource";
@@ -21,7 +20,7 @@ import { operatorCustomerNameSchema } from "./customer.resource";
 /**
  * 지난 투찰을 센 창과 근거다(AGENTS 7). 창은 이번 KST 달을 포함한 12달이고 끝은 `asOf`다. 넣은 공고는 업체 회차 mart, 지역은 참가제한지역 회차
  * mart의 활성 build에서 읽으므로 그 build 뒤에 개찰한 공고는 다음 build에 든다. 두 build 가운데 하나라도 `buildId`가 null이면 지난 투찰을 읽지 못한
- * 응답이고, 그때 `past-bids`가 아닌 출처를 "투찰 기록이 없다"고 읽으면 안 된다.
+ * 응답이고, 그때 `most-bid`가 아닌 출처를 "투찰 기록이 없다"고 읽으면 안 된다.
  */
 export const operatorAreaCustomerMetaSchema = z.strictObject({
   asOf: instantTextSchema,
@@ -31,14 +30,36 @@ export const operatorAreaCustomerMetaSchema = z.strictObject({
   eligibilityRoundBuild: martBuildLineageSchema,
 }).meta({ id: "OperatorAreaCustomerMeta" });
 
+/**
+ * 사업장의 자리를 무엇으로 정했는지다. `most-bid`는 창 안에서 가장 많이 넣은 참가제한지역, `operator`는 운영자가 고른 지역, `unknown`은 어느 지역에도 세지
+ * 못한 것이다. 시군구로 나누는 시도의 `전체` 지역은 자리로 세지 않으므로, 그런 공고에만 넣었거나 그 지역만 고른 사업장도 `unknown`이다. 넣을 공고의 지역
+ * 출처(`past-bids`·`operator`·`unset`)는 `전체`도 지역으로 쓰는 다른 규칙이라 값을 나눠 쓰지 않는다.
+ */
+export const operatorSeatAreaSourceSchema = z.enum(["most-bid", "operator", "unknown"]).meta({ id: "OperatorSeatAreaSource" });
+
+/**
+ * 창 안에 넣은 공고 수다. 자리로 세지 않는 시도 전체 제한 공고도 든다. 사업자번호를 업체 하나로 잇지 못했거나 지난 투찰을 읽지 못했으면 null이고, 그것은
+ * 넣은 적이 없다는 뜻이 아니다.
+ */
+const windowNoticeCountSchema = nonNegativeCountSchema.nullable();
+
+/** 창 안에 이 지역 공고에 넣은 수다. 고른 지역이면 null이다. */
+const areaNoticeCountSchema = nonNegativeCountSchema.nullable();
+
 /** 이용 중인 고객의 사업장 한 곳이다. 상호는 업체가 하나로 이어졌을 때만 있다. 없으면 화면이 사업자번호를 보인다. */
 export const operatorAreaCustomerBusinessSchema = z.strictObject({
   customer: z.strictObject({ workspaceId: positiveBigintTextSchema, name: operatorCustomerNameSchema }),
   registeredBusinessId: positiveBigintTextSchema,
   businessNumber: businessNumberTextSchema,
   label: z.string().min(1).nullable(),
-  source: bidBoardBusinessAreaSourceSchema,
+  source: operatorSeatAreaSourceSchema,
+  noticeCount: windowNoticeCountSchema,
 }).meta({ id: "OperatorAreaCustomerBusiness" });
+
+/** 지역 하나에 든 사업장이다. 가장 많이 넣은 지역이 같은 수로 여럿이거나 고른 지역이 여럿이면 같은 사업장이 그 지역마다 나온다. */
+export const operatorAreaPlacedBusinessSchema = operatorAreaCustomerBusinessSchema.safeExtend({
+  areaNoticeCount: areaNoticeCountSchema,
+}).meta({ id: "OperatorAreaPlacedBusiness" });
 
 /**
  * 지역 한 줄이다. `customerBusinessCount`는 서로 다른 사업자번호의 수라, 두 고객이 같은 번호를 등록했으면 `businesses`의 줄 수보다 적다.
@@ -49,35 +70,35 @@ export const operatorAreaCustomerAreaSchema = z.strictObject({
   capacity: areaCapacitySchema,
   customerBusinessCount: nonNegativeCountSchema,
   // 고객 번호 순, 같은 고객이면 등록 순이다.
-  businesses: z.array(operatorAreaCustomerBusinessSchema),
+  businesses: z.array(operatorAreaPlacedBusinessSchema),
 }).meta({ id: "OperatorAreaCustomerArea" });
 
 /** 이용 중인 고객의 사업장을 지역마다 모은 응답이다. 고객 사업장이 있거나 운영자가 받을 수를 정한 지역만 코드 순으로 싣는다. */
 export const operatorAreaCustomersSchema = z.strictObject({
   areas: z.array(operatorAreaCustomerAreaSchema).max(maxEligibilityAreaSelection),
-  /** 지난 투찰도 고른 지역도 없어 어느 지역에도 세지 못한 사업장이다. */
+  /** 출처가 `unknown`이라 어느 지역에도 세지 못한 사업장이다. `noticeCount`가 0보다 크면 시도 전체 제한 공고에만 넣은 곳이다. */
   unknownAreaBusinesses: z.array(operatorAreaCustomerBusinessSchema),
   meta: operatorAreaCustomerMetaSchema,
 }).meta({ id: "OperatorAreaCustomers" });
 
 /**
- * 고객 한 명의 사업장 한 곳이 드는 지역이다. 지역마다 지금 받을 수와 고객 사업장 수를 함께 싣는다. `customerBusinessCount`는 이용 중인 고객만 세므로
- * 아직 켜지 않은 고객의 사업장은 그 수에 없다.
+ * 고객 한 명의 사업장 한 곳이 드는 지역이다. 지역마다 지금 받을 수와 고객 사업장 수를 함께 싣는다. `customerBusinessCount`는 이용 중인 고객의 서로 다른
+ * 사업자번호를 센 수다. `countsThisBusiness`가 참이면 이 번호가 그 수에 이미 들어 있어, 이 고객을 켜도 수가 늘지 않는다. 아직 켜지 않은 고객의 번호를
+ * 이용 중인 다른 고객이 등록했을 때도 참이다.
  */
 export const operatorCustomerBusinessAreaCountSchema = z.strictObject({
   registeredBusinessId: positiveBigintTextSchema,
-  source: bidBoardBusinessAreaSourceSchema,
-  /** 창 안에 넣은 공고 수다. 시도 전체 제한 공고도 든다. */
-  noticeCount: nonNegativeCountSchema,
+  source: operatorSeatAreaSourceSchema,
+  noticeCount: windowNoticeCountSchema,
   /**
-   * `past-bids`면 가장 많이 넣은 지역 하나이고, 같은 수로 가장 많은 지역이 여럿이면 모두다. `operator`면 고른 지역이다. `unset`이면 비어 있다.
+   * `most-bid`면 가장 많이 넣은 지역 하나이고, 같은 수로 가장 많은 지역이 여럿이면 모두다. `operator`면 고른 지역이다. `unknown`이면 비어 있다.
    */
   areas: z.array(z.strictObject({
     eligibilityArea: eligibilityAreaSchema,
-    /** 창 안에 이 지역 공고에 넣은 수다. 고른 지역이면 null이다. */
-    noticeCount: nonNegativeCountSchema.nullable(),
+    noticeCount: areaNoticeCountSchema,
     capacity: areaCapacitySchema,
     customerBusinessCount: nonNegativeCountSchema,
+    countsThisBusiness: z.boolean(),
   })).max(maxEligibilityAreaSelection),
 }).meta({ id: "OperatorCustomerBusinessAreaCount" });
 

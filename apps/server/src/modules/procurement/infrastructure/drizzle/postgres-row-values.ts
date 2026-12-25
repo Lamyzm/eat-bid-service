@@ -52,6 +52,12 @@ export interface EligibilityAreaJson {
   readonly label: string | null;
 }
 
+export function eligibilityAreaRecord(entry: EligibilityAreaJson): CodeReferenceRecord {
+  const record = codeReferenceRecord(entry.code_value_id, entry.code, entry.scheme, entry.label);
+  if (record === null) throw new TypeError("Database eligibility area row is incomplete");
+  return record;
+}
+
 /**
  * 관측이 없으면 `json_agg`가 null을 준다. 그 null을 빈 배열로 바꾸지 않는 이유는 "제한이 없는 공고"와
  * "제한지역을 관측하지 못한 공고"가 사용자에게 다른 사실이기 때문이다(AGENTS 3).
@@ -60,11 +66,7 @@ export function eligibilityAreaRecords(
   value: readonly EligibilityAreaJson[] | null,
 ): readonly CodeReferenceRecord[] | null {
   if (value === null) return null;
-  return value.map((entry) => {
-    const record = codeReferenceRecord(entry.code_value_id, entry.code, entry.scheme, entry.label);
-    if (record === null) throw new TypeError("Database eligibility area row is incomplete");
-    return record;
-  });
+  return value.map(eligibilityAreaRecord);
 }
 
 export function moneyValue(amount: string | null, currency: string, required: true): Money;

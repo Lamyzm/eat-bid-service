@@ -12,7 +12,6 @@ import type { OperatorCustomerNameRecord } from "../../../account/application/op
 import type { OperatorTaskReader } from "../../../account/application/operator-task-reader";
 import type { PassTaskReader } from "../../../entitlement/application/pass-task-reader";
 import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
-import type { BusinessAreaSource } from "../../application/business-area-reader";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import { firmWindowOf } from "../../application/firm-detail";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
@@ -31,9 +30,15 @@ export interface AreaCustomersBasis {
   readonly eligibilityRoundLineage: MartBuildLineage | null;
 }
 
+/**
+ * 사업장의 자리를 무엇으로 정했는지다. 넣을 공고의 지역 출처(`BusinessAreaSource`)와 다른 말을 쓰는 까닭은 규칙이 달라서다. 시도 전체 제한 공고에만 넣은
+ * 사업장은 넣을 공고에서는 지난 투찰로 지역이 정해지고, 자리에서는 `unknown`이다.
+ */
+export type SeatAreaSource = "most-bid" | "operator" | "unknown";
+
 export interface PlacedBusiness {
   readonly business: AreaBusinessRecord;
-  readonly source: BusinessAreaSource;
+  readonly source: SeatAreaSource;
   /** 고른 지역이면 넣은 공고 수가 null이다. */
   readonly areas: readonly { readonly area: EligibilityAreaRecord; readonly noticeCount: number | null }[];
 }
@@ -48,7 +53,8 @@ export interface AreaCustomersView {
     readonly area: EligibilityAreaRecord;
     readonly capacity: number;
     readonly customerBusinessCount: number;
-    readonly businesses: readonly NamedBusiness[];
+    /** `areaNoticeCount`는 이 지역 공고에 넣은 수다. 고른 지역이면 null이다. */
+    readonly businesses: readonly (NamedBusiness & { readonly areaNoticeCount: number | null })[];
   }[];
   readonly unknownAreaBusinesses: readonly NamedBusiness[];
 }
@@ -57,13 +63,15 @@ export interface CustomerAreaCountsView {
   readonly basis: AreaCustomersBasis;
   readonly businesses: readonly {
     readonly registeredBusinessId: bigint;
-    readonly source: BusinessAreaSource;
-    readonly noticeCount: number;
+    readonly source: SeatAreaSource;
+    readonly noticeCount: number | null;
     readonly areas: readonly {
       readonly area: EligibilityAreaRecord;
       readonly noticeCount: number | null;
       readonly capacity: number;
       readonly customerBusinessCount: number;
+      /** 그 수에 이 사업자번호가 이미 들었는가. 켜지 않은 고객의 번호도 이용 중인 다른 고객이 등록했으면 들어 있다. */
+      readonly countsThisBusiness: boolean;
     }[];
   }[];
 }
@@ -78,15 +86,15 @@ export class AreaCustomerNotFound extends Error {
 }
 
 /**
- * 사업장이 드는 지역이다. 지난 투찰이 먼저이고 없으면 고른 지역이다. 가장 많이 넣은 지역이 같은 수로 여럿이거나 고른 지역이 여럿이면 하나를 고르지
- * 않고 모두에 센다. 시도 전체 제한 공고에만 넣은 사업장은 지난 투찰로 지역을 알 수 없으므로 고른 지역을 쓴다.
+ * 사업장이 드는 지역이다. 지난 투찰이 먼저이고 없으면 운영자가 고른 지역이다. 가장 많이 넣은 지역이 같은 수로 여럿이거나 고른 지역이 여럿이면 하나를
+ * 고르지 않고 모두에 센다. 자리로 세지 않는 시도 전체 공고에만 넣은 사업장은 지난 투찰로 지역을 알 수 없으므로 고른 지역을 쓴다.
  */
 export function placementOf(business: AreaBusinessRecord): PlacedBusiness {
-  if (business.topBidAreas.length > 0) return { business, source: "past-bids", areas: business.topBidAreas };
+  if (business.topBidAreas.length > 0) return { business, source: "most-bid", areas: business.topBidAreas };
   if (business.chosenAreas.length > 0) {
     return { business, source: "operator", areas: business.chosenAreas.map((area) => ({ area, noticeCount: null })) };
   }
-  return { business, source: "unset", areas: [] };
+  return { business, source: "unknown", areas: [] };
 }
 
 /** 사업장 수는 서로 다른 사업자번호의 수다. 두 고객이 같은 번호를 등록해도 공고에 들어가는 업체는 하나다. */
@@ -121,10 +129,13 @@ export class CountAreaCustomers {
       return {
         basis,
         areas: [...areas.values()].sort((left, right) => left.code < right.code ? -1 : 1).map((area) => {
-          const businesses = inArea(named, area.codeValueId);
+          const businesses = inArea(named, area.codeValueId).map((placed) => ({
+            ...placed,
+            areaNoticeCount: placed.areas.find((row) => row.area.codeValueId === area.codeValueId)?.noticeCount ?? null,
+          }));
           return { area, capacity: capacityOf(area), customerBusinessCount: businessCountOf(businesses), businesses };
         }),
-        unknownAreaBusinesses: named.filter((placed) => placed.source === "unset"),
+        unknownAreaBusinesses: named.filter((placed) => placed.source === "unknown"),
       };
     });
   }
@@ -140,12 +151,16 @@ export class CountAreaCustomers {
           registeredBusinessId: business.registeredBusinessId,
           source,
           noticeCount: business.noticeCount,
-          areas: areas.map(({ area, noticeCount }) => ({
-            area,
-            noticeCount,
-            capacity: capacityOf(area),
-            customerBusinessCount: businessCountOf(inArea(counted, area.codeValueId)),
-          })),
+          areas: areas.map(({ area, noticeCount }) => {
+            const there = inArea(counted, area.codeValueId);
+            return {
+              area,
+              noticeCount,
+              capacity: capacityOf(area),
+              customerBusinessCount: businessCountOf(there),
+              countsThisBusiness: there.some((other) => other.business.businessNumber === business.businessNumber),
+            };
+          }),
         })),
       };
     }).pipe(Effect.flatMap((view) => view === null ? Effect.fail(new AreaCustomerNotFound()) : Effect.succeed(view)));

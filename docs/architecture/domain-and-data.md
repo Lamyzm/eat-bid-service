@@ -469,7 +469,8 @@ eaT 참가제한지역마다 고객 사업장을 몇 곳 받을지의 권위다(
 
 - **한 줄은 (참가제한지역 code value, 받을 수 1~50, 바꾼 운영자, 때)이고 더하기만 한다.** 지금 값은 그 지역의 가장 나중 줄이고, 줄이 없으면 기본 5다.
   기본값은 표가 아니라 서버의 `area-capacity` 기능이 갖는다.
-- 코드에는 화면 장부와 같은 이유로 FK를 걸지 않는다. `eat:eligibility-area` 체계의 값인지는 쓰는 문장이 같은 transaction에서 본다.
+- 코드에는 화면 장부와 같은 이유로 FK를 걸지 않는다. `eat:eligibility-area` 체계에서 자리로 세는 값인지는 쓰는 문장이 같은 transaction에서 본다. 시군구로
+  나누는 시도의 `전체` 코드에는 저장하지 않는다.
 - 이 수는 이용권 발급도 등록도 막지 않는다. 지금 고객이 몇 곳인지와 남은 자리는 저장하지 않고 읽을 때 센다. 사업장이 드는 지역은 `mart.firm_round_entry`와
   `mart.eligibility_round`의 활성 build에서 12달 동안 가장 많이 넣은 지역, 없으면 `app.registered_business_eligibility_area`의 고른 지역이다
   ([ADR 0146](../adr/0146-account-business-slots-and-area-capacity.md) 결정 7).

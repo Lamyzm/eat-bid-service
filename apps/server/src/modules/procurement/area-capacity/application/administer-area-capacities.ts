@@ -15,12 +15,15 @@ export interface AreaCapacitiesView {
   readonly asOf: Temporal.Instant;
 }
 
-/** 경로의 코드가 eaT 참가제한지역 체계의 값이 아니다. 공고지역·행정구역 코드로 받을 수를 저장하지 않는다(AGENTS 6). */
+/**
+ * 경로의 코드가 자리를 세는 eaT 참가제한지역이 아니다. 공고지역·행정구역 코드로 받을 수를 저장하지 않는다(AGENTS 6). 시군구로 나누는 시도의 `전체`
+ * 코드에는 고객 사업장이 들지 않으므로(ADR 0146 결정 7) 받을 수도 정하지 않는다.
+ */
 export class AreaCapacityTargetNotFound extends Error {
   readonly code = "NOT_FOUND" as const;
 
   constructor() {
-    super("Area capacity target is not an eligibility area");
+    super("Area capacity target is not a counted eligibility area");
     this.name = "AreaCapacityTargetNotFound";
   }
 }

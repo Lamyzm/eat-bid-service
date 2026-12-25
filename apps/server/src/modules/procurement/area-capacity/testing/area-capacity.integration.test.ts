@@ -1,4 +1,4 @@
-// docker PostgreSQL이 필요한 통합 시험이다. 여기서만 확인되는 것은 API 역할의 실제 transaction이다 — 다른 체계 코드 거절, 기본값과 같은 수는 기록하지
+// docker PostgreSQL이 필요한 통합 시험이다. 여기서만 확인되는 것은 API 역할의 실제 transaction이다 — 자리로 세지 않는 코드 거절, 기본값과 같은 수는 기록하지
 // 않기, 지역마다 앞 값을 이은 기록, 처음 정하는 지역에 동시에 들어온 두 요청(ADR 0146 결정 6).
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -15,6 +15,8 @@ const NORTH = 4901n;
 const SOUTH = 4902n;
 /** 참가제한지역이 아닌 체계의 같은 코드 글자다. 이 번호로 받을 수를 정하면 안 된다(AGENTS 6). */
 const OTHER_SCHEME = 4911n;
+/** 시군구로 나누는 시도의 `전체`다. 고객 사업장이 여기에 세어지지 않으므로 받을 수도 정할 수 없다(결정 7). */
+const DIVIDED_WHOLE = 4903n;
 
 const areaDatabase = disposableDatabase({
   task: "issue1445-area-capacity",
@@ -25,7 +27,8 @@ const areaDatabase = disposableDatabase({
       overriding system value values (4900, 'eat:eligibility-area', 'eat', 'immutable', 'open'),
                                      (4910, 'eat:auction-location-sido', 'eat', 'immutable', 'open');
       insert into core.code_value (code_value_id, code_scheme_id, code)
-      overriding system value values (${NORTH}, 4900, '11000'), (${SOUTH}, 4900, '02000'), (${OTHER_SCHEME}, 4910, '11000');
+      overriding system value values (${NORTH}, 4900, '15653'), (${SOUTH}, 4900, '02000'), (${DIVIDED_WHOLE}, 4900, '15000'),
+                                     (${OTHER_SCHEME}, 4910, '15653');
     `);
   },
 });
@@ -34,7 +37,7 @@ const at = "2026-12-25T04:00:00Z";
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 
 describe("지역마다 받을 고객 사업장 수 PostgreSQL 저장", () => {
-  test("정한 지역만 코드 순으로 주고, 지금 쓰는 수와 같은 요청은 기록하지 않으며, 다른 체계의 코드는 거절한다", async () => {
+  test("정한 지역만 코드 순으로 주고, 지금 쓰는 수와 같은 요청은 기록하지 않으며, 다른 체계의 코드와 시군구로 나누는 시도의 전체는 거절한다", async () => {
     await areaDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const unitOfWork = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
@@ -60,14 +63,14 @@ describe("지역마다 받을 고객 사업장 수 PostgreSQL 저장", () => {
       // 정했던 지역을 기본값과 같은 수로 되돌리는 것은 바뀐 것이라 남긴다.
       const last = await run(set(NORTH, 5));
       expect(brief(last)).toEqual({
-        items: [["02000", 3], ["11000", 5]],
-        changes: [["11000", 7, 5], ["02000", null, 3], ["11000", null, 7]],
+        items: [["02000", 3], ["15653", 5]],
+        changes: [["15653", 7, 5], ["02000", null, 3], ["15653", null, 7]],
       });
       expect(last.changes[0]).toMatchObject({ changedAt: Temporal.Instant.from(at), actorPrincipalId });
       expect(last.items[0]!.area).toEqual({ codeValueId: SOUTH, code: "02000", scheme: "eat:eligibility-area", label: null });
       expect(await list()).toEqual(last);
 
-      for (const codeValueId of [OTHER_SCHEME, 999_999n]) {
+      for (const codeValueId of [OTHER_SCHEME, DIVIDED_WHOLE, 999_999n]) {
         expect(await run(Effect.flip(set(codeValueId, 9)))).toBeInstanceOf(AreaCapacityTargetNotFound);
       }
       expect(await list()).toEqual(last);

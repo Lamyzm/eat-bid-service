@@ -138,6 +138,31 @@ export function eligibilitySidoCte(): SQL {
 }
 
 /**
+ * `전체` 코드가 곧 그 지역인 시도다 — 서울, 부산, 대구, 인천, 대전, 울산, 제주, 세종. 이 시도는 공고의 참가제한지역을 시군구로 나누지 않는다. 2026-12-25의
+ * 활성 build로 세면 이 시도의 최근 1년 공고는 99% 이상이 `전체`만 열렸고, 나머지 시도는 가장 높은 경기가 49.5%다. 옛 `광주/전체`(05000)와
+ * `전남/전체`(13000)는 넣지 않는다. 두 지역의 공고는 전남광주(18)의 시군구 코드로 나온다.
+ *
+ * 코드 목록을 적어 두는 까닭은 비율을 그때그때 세면 경기처럼 절반 근처인 시도의 자리가 build마다 바뀌어서다.
+ */
+const UNDIVIDED_SIDO_AREA_CODES = ["01000", "02000", "03000", "04000", "06000", "07000", "16000", "17000"] as const;
+
+/**
+ * 고객 사업장의 자리를 세는 지역 코드다(ADR 0146 결정 7). 시군구로 나누는 시도의 `전체` 코드는 어느 시군구의 사업장인지 말해 주지 않아 뺀다. 자리를 세는
+ * 쪽과 받을 수를 저장하는 쪽이 이 조각을 함께 써야 아무도 들 수 없는 지역에 받을 수가 생기지 않는다. `eligibility_area_code` CTE가 `with` 목록에
+ * 있어야 한다.
+ */
+export function seatAreaCte(): SQL {
+  return sql`
+    seat_area as materialized (
+      select code.code_value_id, code.code, code.scheme, code.label
+        from eligibility_area_code code
+       where code.code <> code.sido_prefix || '000'
+          or code.code in (${sql.join(UNDIVIDED_SIDO_AREA_CODES.map((code) => sql`${code}`), sql`, `)})
+    )
+  `;
+}
+
+/**
  * 행마다 실린 제한지역 코드 목록이다. 관측이 없으면 `json_agg`가 null을 돌려주고 그 null이 그대로
  * `제한지역 미관측`이 된다 — 빈 배열로 바꾸면 "제한이 없는 공고"와 구분이 사라진다.
  *

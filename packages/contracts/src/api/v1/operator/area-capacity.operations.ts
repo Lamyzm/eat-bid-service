@@ -53,7 +53,7 @@ export const operatorAreaCapacityV1Operations = {
     problemResponses: {
       ...operatorProblems,
       400: { description: "요청 형식 오류", schema: problemDetailsSchema },
-      404: { description: "eaT 참가제한지역 코드가 아님", schema: problemDetailsSchema },
+      404: { description: "고객 사업장을 세는 eaT 참가제한지역 코드가 아님", schema: problemDetailsSchema },
     },
   }),
 } as const;

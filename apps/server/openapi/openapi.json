@@ -22601,7 +22601,7 @@
         "properties": {
           "businesses": {
             "items": {
-              "$ref": "#/components/schemas/OperatorAreaCustomerBusiness"
+              "$ref": "#/components/schemas/OperatorAreaPlacedBusiness"
             },
             "type": "array"
           },
@@ -22650,11 +22650,19 @@
             "nullable": true,
             "type": "string"
           },
+          "noticeCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
           "registeredBusinessId": {
             "$ref": "#/components/schemas/PositiveBigintText"
           },
           "source": {
-            "$ref": "#/components/schemas/BidBoardBusinessAreaSource"
+            "$ref": "#/components/schemas/OperatorSeatAreaSource"
           }
         },
         "required": [
@@ -22662,7 +22670,8 @@
           "registeredBusinessId",
           "businessNumber",
           "label",
-          "source"
+          "source",
+          "noticeCount"
         ],
         "type": "object"
       },
@@ -22852,6 +22861,67 @@
             "$ref": "#/components/schemas/OperatorAreaCustomers"
           }
         ]
+      },
+      "OperatorAreaPlacedBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "areaNoticeCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "customer": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/OperatorCustomerName"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "workspaceId",
+              "name"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "noticeCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OperatorSeatAreaSource"
+          }
+        },
+        "required": [
+          "customer",
+          "registeredBusinessId",
+          "businessNumber",
+          "label",
+          "source",
+          "noticeCount",
+          "areaNoticeCount"
+        ],
+        "type": "object"
       },
       "OperatorBusinessArea": {
         "additionalProperties": false,
@@ -23114,6 +23184,9 @@
                 "capacity": {
                   "$ref": "#/components/schemas/AreaCapacity"
                 },
+                "countsThisBusiness": {
+                  "type": "boolean"
+                },
                 "customerBusinessCount": {
                   "$ref": "#/components/schemas/NonNegativeCount"
                 },
@@ -23133,7 +23206,8 @@
                 "eligibilityArea",
                 "noticeCount",
                 "capacity",
-                "customerBusinessCount"
+                "customerBusinessCount",
+                "countsThisBusiness"
               ],
               "type": "object"
             },
@@ -23141,13 +23215,18 @@
             "type": "array"
           },
           "noticeCount": {
-            "$ref": "#/components/schemas/NonNegativeCount"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
           },
           "registeredBusinessId": {
             "$ref": "#/components/schemas/PositiveBigintText"
           },
           "source": {
-            "$ref": "#/components/schemas/BidBoardBusinessAreaSource"
+            "$ref": "#/components/schemas/OperatorSeatAreaSource"
           }
         },
         "required": [
@@ -24759,6 +24838,14 @@
           "retractedByPrincipalId"
         ],
         "type": "object"
+      },
+      "OperatorSeatAreaSource": {
+        "enum": [
+          "most-bid",
+          "operator",
+          "unknown"
+        ],
+        "type": "string"
       },
       "OperatorSharedAttempt": {
         "additionalProperties": false,
@@ -41053,7 +41140,7 @@
                 }
               }
             },
-            "description": "eaT 참가제한지역 코드가 아님"
+            "description": "고객 사업장을 세는 eaT 참가제한지역 코드가 아님"
           },
           "500": {
             "content": {

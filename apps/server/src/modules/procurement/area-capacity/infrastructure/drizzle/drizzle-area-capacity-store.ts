@@ -1,17 +1,14 @@
 /** @module 책임: 지역별 받을 수 port를 `app.eligibility_area_capacity_change` 읽기·쓰기와 지역마다 잡는 advisory lock으로 구현한다(ADR 0146 결정 6). */
-import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { firstRow } from "../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
-import type { EligibilityAreaRecord } from "../../../application/area-analysis-reader";
-import { eligibilityAreaCodeCte } from "../../../infrastructure/drizzle/eligibility-area-sql";
-import { bigintValue, observedLabel } from "../../../infrastructure/drizzle/postgres-row-values";
+import { eligibilityAreaCodeCte, seatAreaCte } from "../../../infrastructure/drizzle/eligibility-area-sql";
+import { bigintValue, eligibilityAreaRecord, type EligibilityAreaJson } from "../../../infrastructure/drizzle/postgres-row-values";
 import type { AreaCapacityChangeRecord, AreaCapacityRecord, AreaCapacityStore } from "../../application/area-capacity-store";
 
-type AreaRow = Readonly<{ code_value_id: string; code: string; scheme: string; label: string | null }>;
-type DecidedRow = AreaRow & Readonly<{ capacity: number }>;
+type DecidedRow = EligibilityAreaJson & Readonly<{ capacity: number }>;
 type ChangeRow = DecidedRow & Readonly<{ previous_capacity: number | null; changed_at: string; changed_by_principal_id: string }>;
 
 // 시각은 UTC canonical 텍스트로 좁혀 받는다. driver 시간 표현을 이름으로 부를 수 있는 파일은 정해져 있다(AGENTS 17).
@@ -30,10 +27,6 @@ async function rows<Row>(transaction: TransactionHandle, query: SQL): Promise<re
   return Array.isArray(result) ? (result as readonly Row[]) : [];
 }
 
-function areaOf(row: AreaRow): EligibilityAreaRecord {
-  return { codeValueId: bigintValue(row.code_value_id), code: row.code, scheme: row.scheme, label: observedLabel(row.label) };
-}
-
 /** 받을 수 줄에 지역 코드와 이름을 붙인다. 지역 이름을 고르는 규칙은 목록·분석 화면과 같은 CTE가 정한다. */
 function withArea(source: SQL, columns: SQL): SQL {
   return sql`
@@ -50,7 +43,7 @@ export class DrizzleAreaCapacityStore implements AreaCapacityStore {
         from app.eligibility_area_capacity_change
        order by eligibility_area_code_value_id, eligibility_area_capacity_change_id desc) change`;
     return (await rows<DecidedRow>(transaction, sql`${withArea(latest, sql`change.capacity`)} order by area.code`))
-      .map((row) => ({ area: areaOf(row), capacity: row.capacity }));
+      .map((row) => ({ area: eligibilityAreaRecord(row), capacity: row.capacity }));
   }
 
   async changes(transaction: TransactionHandle, limit: number): Promise<readonly AreaCapacityChangeRecord[]> {
@@ -65,7 +58,7 @@ export class DrizzleAreaCapacityStore implements AreaCapacityStore {
       to_char(change.changed_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as changed_at`;
     return (await rows<ChangeRow>(transaction, sql`${withArea(recent, columns)} order by change.eligibility_area_capacity_change_id desc`))
       .map((row) => ({
-        area: areaOf(row),
+        area: eligibilityAreaRecord(row),
         capacity: row.capacity,
         previousCapacity: row.previous_capacity,
         changedAt: Temporal.Instant.from(row.changed_at),
@@ -75,11 +68,8 @@ export class DrizzleAreaCapacityStore implements AreaCapacityStore {
 
   async lockArea(transaction: TransactionHandle, codeValueId: bigint): Promise<boolean> {
     const known = await firstRow(database(transaction), sql`
-      select 1
-        from core.code_value code
-        join core.code_scheme scheme
-          on scheme.code_scheme_id = code.code_scheme_id and scheme.namespace = ${CODE_SCHEME_NAMES.eligibilityArea}
-       where code.code_value_id = ${codeValueId}::bigint
+      with ${eligibilityAreaCodeCte()}, ${seatAreaCte()}
+      select 1 from seat_area where code_value_id = ${codeValueId}::bigint
     `);
     if (known === undefined) return false;
     // 처음 정하는 지역에는 잠글 행이 없다. 지역 번호로 줄을 세워야 두 운영자가 같은 값을 동시에 저장해 두 줄이 생기지 않는다.

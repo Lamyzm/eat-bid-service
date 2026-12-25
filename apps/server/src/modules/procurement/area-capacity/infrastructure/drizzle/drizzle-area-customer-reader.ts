@@ -3,7 +3,7 @@
  * (`mart.eligibility_round`)의 공고 PK와 고른 지역으로 읽는 SQL 하나로 구현한다(#1435).
  *
  * 업체 상세의 "주로 낸 지역"(`firmMainAreasQuery`)을 쓰지 않는 까닭은 그 규칙이 공고가 적거나 한 지역에 몰리지 않은 업체를 정하지 않음으로 두어서다.
- * 자리는 사업장마다 어느 지역엔가 세어야 하고, 정하지 못한 사업장은 지난 투찰도 고른 지역도 없는 곳뿐이어야 한다.
+ * 자리는 그런 사업장도 가장 많이 넣은 지역에 세어야 한다.
  */
 import { sql, type SQL } from "drizzle-orm";
 
@@ -14,9 +14,9 @@ import { rowsOf } from "../../../infrastructure/drizzle/drizzle-auction-ledger-r
 import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { ELIGIBILITY_ROUND } from "../../../infrastructure/drizzle/drizzle-award-points-reader";
 import { activeMartBuildId, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
-import { eligibilityAreaCodeCte } from "../../../infrastructure/drizzle/eligibility-area-sql";
+import { eligibilityAreaCodeCte, seatAreaCte } from "../../../infrastructure/drizzle/eligibility-area-sql";
 import { supplierPartyLabelSql } from "../../../infrastructure/drizzle/organization-label-sql";
-import { bigintValue, observedLabel, type EligibilityAreaJson } from "../../../infrastructure/drizzle/postgres-row-values";
+import { bigintValue, eligibilityAreaRecord, observedLabel, type EligibilityAreaJson } from "../../../infrastructure/drizzle/postgres-row-values";
 import { FIRM_ROUND_ENTRY_MART } from "../../../shared/firm-round/infrastructure/drizzle/firm-round-source-reader";
 import type { AreaBusinessesRecord, AreaCustomerReader } from "../../application/area-customer-reader";
 
@@ -27,27 +27,19 @@ type BusinessRow = Readonly<{
   workspace_id: string;
   business_number: string;
   label: string | null;
-  notice_count: number;
+  notice_count: number | null;
   top_areas: readonly (EligibilityAreaJson & Readonly<{ count: number }>)[];
   chosen_areas: readonly EligibilityAreaJson[];
 }>;
 
 const AREA_KEYS = sql`'code_value_id', area.code_value_id::text, 'code', area.code, 'scheme', area.scheme, 'label', area.label`;
 
-/**
- * `seat_area`는 자리를 세는 지역 코드다. 시군구 코드가 따로 있는 시도의 `전체` 코드를 뺀다. 시군구로 나뉘지 않은 시도(세종)는 `전체` 코드가 곧 그
- * 지역이라 남긴다. 지난 투찰과 고른 지역이 같은 조각을 써야 한쪽에서만 `전체`가 세어지지 않는다.
- */
+/** 지난 투찰과 고른 지역은 둘 다 `seat_area`에서만 고른다. 업체를 하나로 잇지 못한 사업장의 공고 수는 0이 아니라 null이다(AGENTS 3). */
 export function areaBusinessesQuery(input: ReadInput): SQL {
   return sql`
     with ${eligibilityAreaCodeCte()},
-    seat_area as materialized (
-      select code.code_value_id, code.code, code.scheme, code.label
-        from eligibility_area_code code
-       where code.code <> code.sido_prefix || '000'
-          or not exists (select 1 from eligibility_area_code part
-                          where part.sido_prefix = code.sido_prefix and part.code_value_id <> code.code_value_id)
-    ), business as materialized (
+    ${seatAreaCte()},
+    business as materialized (
       select registration.registered_business_id, registration.workspace_id, registration.business_number, registration.registered_at,
              case when party.supplier_party_count = 1 then party.supplier_party_id end as supplier_party_id
         from app.registered_business registration
@@ -82,7 +74,7 @@ export function areaBusinessesQuery(input: ReadInput): SQL {
     )
     select business.registered_business_id::text, business.workspace_id::text, business.business_number,
            case when business.supplier_party_id is not null then ${supplierPartyLabelSql(sql`business.supplier_party_id`)} end as label,
-           coalesce(entered.notice_count, 0) as notice_count,
+           case when business.supplier_party_id is not null then coalesce(entered.notice_count, 0) end as notice_count,
            coalesce(top_area.areas, '[]'::json) as top_areas,
            coalesce((select json_agg(json_build_object(${AREA_KEYS}) order by area.code)
                        from app.registered_business_eligibility_area chosen
@@ -92,10 +84,6 @@ export function areaBusinessesQuery(input: ReadInput): SQL {
       left join entered on entered.supplier_party_id = business.supplier_party_id
       left join top_area on top_area.supplier_party_id = business.supplier_party_id
      order by business.workspace_id, business.registered_at, business.registered_business_id`;
-}
-
-function areaOf(entry: EligibilityAreaJson) {
-  return { codeValueId: bigintValue(entry.code_value_id), code: entry.code, scheme: entry.scheme, label: observedLabel(entry.label) };
 }
 
 export class DrizzleAreaCustomerReader implements AreaCustomerReader {
@@ -114,9 +102,10 @@ export class DrizzleAreaCustomerReader implements AreaCustomerReader {
         workspaceId: bigintValue(row.workspace_id),
         businessNumber: row.business_number,
         label: observedLabel(row.label),
-        noticeCount: row.notice_count,
-        topBidAreas: row.top_areas.map((entry) => ({ area: areaOf(entry), noticeCount: entry.count })),
-        chosenAreas: row.chosen_areas.map(areaOf),
+        // 업체 회차 build가 없으면 넣은 공고를 읽지 못한 것이지 0건이 아니다.
+        noticeCount: lineages.firmRoundLineage === null ? null : row.notice_count,
+        topBidAreas: row.top_areas.map((entry) => ({ area: eligibilityAreaRecord(entry), noticeCount: entry.count })),
+        chosenAreas: row.chosen_areas.map(eligibilityAreaRecord),
       })),
       ...lineages,
     };

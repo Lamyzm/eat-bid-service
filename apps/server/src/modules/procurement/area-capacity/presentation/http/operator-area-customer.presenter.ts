@@ -32,6 +32,7 @@ function businessWire({ business, source, customerName }: NamedBusiness): Operat
     businessNumber: business.businessNumber,
     label: business.label,
     source,
+    noticeCount: business.noticeCount,
   };
 }
 
@@ -41,7 +42,7 @@ export function toOperatorAreaCustomersResponse(view: AreaCustomersView): Operat
       eligibilityArea: codeReferenceWire(row.area),
       capacity: row.capacity,
       customerBusinessCount: row.customerBusinessCount,
-      businesses: row.businesses.map(businessWire),
+      businesses: row.businesses.map((business) => ({ ...businessWire(business), areaNoticeCount: business.areaNoticeCount })),
     })),
     unknownAreaBusinesses: view.unknownAreaBusinesses.map(businessWire),
     meta: metaWire(view.basis),
@@ -59,6 +60,7 @@ export function toOperatorCustomerAreaCountsResponse(view: CustomerAreaCountsVie
         noticeCount: row.noticeCount,
         capacity: row.capacity,
         customerBusinessCount: row.customerBusinessCount,
+        countsThisBusiness: row.countsThisBusiness,
       })),
     })),
     meta: metaWire(view.basis),
