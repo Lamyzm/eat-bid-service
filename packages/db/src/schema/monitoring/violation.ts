@@ -23,7 +23,7 @@ import { monitoringSchema } from "../namespaces.js";
 
 export const VIOLATION_SEVERITIES = ["critical", "normal"] as const;
 export const VIOLATION_OBSERVATIONS = ["observed", "unobserved"] as const;
-export const NOTIFICATION_KINDS = ["opened", "repeat", "resolved", "digest", "new_customer", "operator_morning"] as const;
+export const NOTIFICATION_KINDS = ["opened", "repeat", "resolved", "digest", "new_customer", "slots_exceeded", "operator_morning"] as const;
 
 export const monitoringViolation = monitoringSchema.table(
   "violation",
@@ -81,7 +81,8 @@ export const monitoringNotification = monitoringSchema.table(
     // 전송 실패도 행이다. 알림이 안 간 상태가 정상으로 보이면 안 된다.
     ok: boolean("ok").notNull(),
     error: text("error"),
-    // 운영 알림(`new_customer`)이 어느 `app.operator_event` 줄을 보냈는지다. 같은 사건을 두 번 보내지 않는 근거가 이 열이다(ADR 0089 결정 10).
+    // 운영 알림(`new_customer`·`slots_exceeded`)이 어느 `app.operator_event` 줄을 보냈는지다. 같은 사건을 두 번 보내지 않는 근거가 이 열이다(ADR 0089
+    // 결정 10). 사건 여럿을 한 통으로 묶으면 행 여럿이 같은 sent_at을 갖는다(ADR 0146 결정 5).
     // FK를 걸지 않는다 — 감시 역할은 그 표를 SELECT만 하고, 감시 원장이 사용자 작성 상태 표의 수명에 묶이지 않게 한다. 사건 줄은 지우지 않는다.
     operatorEventId: bigint("operator_event_id", { mode: "bigint" }),
   },
@@ -92,12 +93,12 @@ export const monitoringNotification = monitoringSchema.table(
       .where(sql`${table.operatorEventId} is not null`),
     check(
       "monitoring_notification_kind",
-      sql`${table.kind} in ('opened', 'repeat', 'resolved', 'digest', 'new_customer', 'operator_morning')`,
+      sql`${table.kind} in ('opened', 'repeat', 'resolved', 'digest', 'new_customer', 'slots_exceeded', 'operator_morning')`,
     ),
-    // 운영 사건 번호는 새 고객 알림에만 붙는다. 위반 알림과 사건이 한 행에 섞이면 중복 판정이 어느 쪽 기준인지 갈린다.
+    // 운영 사건 번호는 사건을 알리는 종류에만, 그리고 반드시 붙는다. 위반 알림과 사건이 한 행에 섞이면 중복 판정이 어느 쪽 기준인지 갈린다.
     check(
-      "monitoring_notification_operator_event_only_on_new_customer",
-      sql`(${table.kind} = 'new_customer') = (${table.operatorEventId} is not null)`,
+      "monitoring_notification_operator_event_matches_kind",
+      sql`(${table.kind} in ('new_customer', 'slots_exceeded')) = (${table.operatorEventId} is not null)`,
     ),
     check(
       "monitoring_notification_error_only_on_failure",

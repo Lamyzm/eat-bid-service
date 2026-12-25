@@ -16,6 +16,7 @@ CREATE TABLE "app"."eligibility_area_capacity_change" (
 	CONSTRAINT "eligibility_area_capacity_change_capacity_range" CHECK ("capacity" between 1 and 50)
 );
 --> statement-breakpoint
+ALTER TABLE "monitoring"."notification" DROP CONSTRAINT "monitoring_notification_operator_event_only_on_new_customer";--> statement-breakpoint
 ALTER TABLE "app"."operator_event" ADD COLUMN "active_business_count" integer;--> statement-breakpoint
 ALTER TABLE "app"."operator_event" ADD COLUMN "business_slots" integer;--> statement-breakpoint
 CREATE INDEX "account_business_slot_change_workspace_idx" ON "app"."account_business_slot_change" ("workspace_id","account_business_slot_change_id");--> statement-breakpoint
@@ -28,4 +29,6 @@ ALTER TABLE "app"."operator_event" ADD CONSTRAINT "operator_event_slot_counts_on
         else "active_business_count" is null and "business_slots" is null end);--> statement-breakpoint
 ALTER TABLE "app"."operator_event" ADD CONSTRAINT "operator_event_slots_exceeded_has_no_business" CHECK ("kind" <> 'business_slots_exceeded' or ("business_number_prefix" is null and "eat_firm_name" is null
         and cardinality("same_number_workspace_ids") = 0));--> statement-breakpoint
-ALTER TABLE "app"."operator_event" DROP CONSTRAINT "operator_event_kind_known", ADD CONSTRAINT "operator_event_kind_known" CHECK ("kind" in ('customer_registered', 'account_pass_changed', 'customer_dismissed', 'business_slots_exceeded'));
+ALTER TABLE "monitoring"."notification" ADD CONSTRAINT "monitoring_notification_operator_event_matches_kind" CHECK (("kind" in ('new_customer', 'slots_exceeded')) = ("operator_event_id" is not null));--> statement-breakpoint
+ALTER TABLE "app"."operator_event" DROP CONSTRAINT "operator_event_kind_known", ADD CONSTRAINT "operator_event_kind_known" CHECK ("kind" in ('customer_registered', 'account_pass_changed', 'customer_dismissed', 'business_slots_exceeded'));--> statement-breakpoint
+ALTER TABLE "monitoring"."notification" DROP CONSTRAINT "monitoring_notification_kind", ADD CONSTRAINT "monitoring_notification_kind" CHECK ("kind" in ('opened', 'repeat', 'resolved', 'digest', 'new_customer', 'slots_exceeded', 'operator_morning'));
