@@ -143,9 +143,19 @@ test('건수가 가장 큰 수보다 넓게 그려져도 칩과 목록 제목의
     held.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
   const before = await widths();
   await held.locator('span').evaluateAll((nodes) => {
-    for (const node of nodes) node.style.letterSpacing = '0.2em';
+    for (const node of nodes) node.style.letterSpacing = '2em';
   });
-  expect(await held.locator('span').count()).toBe(before.length);
+  // 벌린 수가 모두 제 자리보다 넓어졌는지 먼저 본다. 넓어지지 않았으면 아래 단언이 아무것도 말하지 않는다.
+  const wider = await held
+    .locator('span')
+    .evaluateAll((nodes) =>
+      nodes.map(
+        (node) =>
+          node.getBoundingClientRect().width >
+          (node.parentElement?.getBoundingClientRect().width ?? Infinity)
+      )
+    );
+  expect(wider).toEqual(before.map(() => true));
   expect(await widths()).toEqual(before);
 });
 

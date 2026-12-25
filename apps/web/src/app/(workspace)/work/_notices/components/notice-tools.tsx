@@ -38,7 +38,7 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
           {summary.kind === 'ready' ? (
             <HeldCount
               count={formatCount(summary.value.total)}
-              most={formatCount(summary.value.open.total)}
+              most={formatCount(Math.max(summary.value.open.total, summary.value.total))}
               aria-busy={summary.refreshing}
               className='transition-opacity aria-busy:opacity-60'
             />
