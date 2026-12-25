@@ -217,6 +217,10 @@
   --eb-replay-bar: #6f7f9f;
   --eb-replay-bar-lit: #dfe6f3;
   --eb-replay-lead: #8fa3cc;
+  /* 명단 행과 스크롤 막대의 옅은 흰색이다. 크롬 109는 `color-mix`를 몰라 `/7` 같은 투명도가 흰색으로 칠해지므로 투명도를 값에 넣는다. */
+  --eb-replay-hover: #ffffff12;
+  --eb-replay-picked: #ffffff26;
+  --eb-replay-thumb: #ffffff40;
 }
 
 .dark {
@@ -519,6 +523,8 @@
   --color-replay-won-ink: var(--eb-replay-won-ink);
   --color-replay-mine-ink: var(--eb-replay-mine-ink);
   --color-replay-k2-ink: var(--eb-replay-k2-ink);
+  --color-replay-hover: var(--eb-replay-hover);
+  --color-replay-picked: var(--eb-replay-picked);
 
   /* 그림자는 떠 있는 판에만. 낮은 단계(xs·sm)는 판 구분에 쓰이던 자리라 비운다. */
   --shadow-2xs: 0 0 transparent;

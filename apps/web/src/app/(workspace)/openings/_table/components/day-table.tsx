@@ -72,7 +72,7 @@ export const DayTable = memo(function DayTable({
       ref={box}
       data-slot='day-table'
       className={cn(
-        'scrollbar-thin transition-opacity [&>[data-slot=table-container]]:overflow-visible',
+        'transition-opacity [&>[data-slot=table-container]]:overflow-visible',
         dim && 'opacity-60',
         covered && 'opacity-0'
       )}

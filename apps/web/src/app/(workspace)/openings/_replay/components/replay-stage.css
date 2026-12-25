@@ -33,6 +33,13 @@
       opacity: 0;
     }
   }
+  /* 공통 스크롤 막대(`globals.css`)는 밝은 바탕의 색이라 어두운 명단에서는 따로 정한다. */
+  [data-slot='replay-side'] ::-webkit-scrollbar-thumb {
+    background-color: var(--eb-replay-thumb);
+  }
+  [data-slot='replay-side'] ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--eb-replay-soft);
+  }
   [data-slot='replay-stage'][data-open='false'] > [data-slot='replay-side'] {
     opacity: 0;
     transition: opacity 0.12s;

@@ -58,7 +58,7 @@ export const RosterRow = memo(function RosterRow({
             aria-pressed={picked}
             className={cn(
               COLUMNS,
-              'rounded-cta font-medium text-replay-ink hover:bg-replay-ink/7 hover:text-current focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-replay-ink aria-pressed:bg-replay-ink/15',
+              'rounded-cta font-medium text-replay-ink hover:bg-replay-hover hover:text-current focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-replay-ink aria-pressed:bg-replay-picked',
               toneOf(line.bid, { ranked, faded })
             )}
             // 재생하는 동안 행이 밀려 내려간다. 떼는 자리가 아니라 누른 자리의 업체를 고른다.

@@ -23,7 +23,11 @@ const SEEN_WHILE_COUNTING = 64;
 
 /** 스크롤 막대의 자리를 비워 두어 행이 늘어 막대가 서도 금액이 옆으로 밀리지 않는다. */
 const BOX =
-  'scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3.5 [scrollbar-gutter:stable]';
+  'min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3.5 [scrollbar-gutter:stable]';
+
+/** 머리도 같은 자리를 비워 두어 `기초금액 대비`와 그 아래 금액의 오른쪽 끝이 맞는다. */
+const HEAD =
+  'flex shrink-0 items-baseline justify-between overflow-hidden px-4.5 pt-3 pb-2 [scrollbar-gutter:stable]';
 
 export function ReplayRoster({
   film: { replay, player },
@@ -56,7 +60,7 @@ export function ReplayRoster({
 
   return (
     <>
-      <p className='flex items-baseline justify-between px-4.5 pt-3 pb-2'>
+      <p className={HEAD}>
         <span className='text-control font-bold tabular-nums'>
           {moment.kind === 'counting'
             ? formatCount(moment.placed, '곳')
