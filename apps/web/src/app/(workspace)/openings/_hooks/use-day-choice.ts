@@ -8,7 +8,7 @@ import { useState } from 'react';
 
 import { chooseDay, type DayChoice } from '../_utils/day-choice';
 import type { DayWho } from '../_utils/day-view';
-import { dayToOpen, latestReadyDay } from '../_utils/opening-dates';
+import { dayToOpen, landingDay } from '../_utils/opening-dates';
 import type { OpeningLists } from './use-opening-lists';
 import { useOpeningsScope } from './use-openings-scope';
 import { useOpeningsSearch } from './use-openings-search';
@@ -23,9 +23,9 @@ export function useDayChoice(
   { dates, myDays, myDaysArePrevious }: OpeningLists,
   who: DayWho
 ): ChosenDay {
-  const { today } = useOpeningsScope();
+  const { today, landing: served } = useOpeningsScope();
   const { search } = useOpeningsSearch();
-  const [landing] = useState(() => latestReadyDay(dates.days, today) ?? today);
+  const [landing] = useState(() => served ?? landingDay(dates.days, today));
   const day = dayToOpen(search.day, { from: dates.from, today, landing });
 
   const key = `${day} ${search.biz.join()}`;

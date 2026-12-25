@@ -17,9 +17,9 @@ function readyToOpen({ day, total, awardedCount }: OpeningDate, today: string): 
   return awardedCount >= ENOUGH_TODAY || awardedCount * 2 > total;
 }
 
-/** 결과가 나온 가장 최근 개찰일이다. 1년 안에 하나도 없으면 null이다. */
-export function latestReadyDay(days: readonly OpeningDate[], today: string): string | null {
-  return days.findLast((entry) => entry.day <= today && readyToOpen(entry, today))?.day ?? null;
+/** 처음 여는 날이다. 결과가 나온 가장 최근 개찰일이고, 1년 안에 하나도 없으면 오늘이다. */
+export function landingDay(days: readonly OpeningDate[], today: string): string {
+  return days.findLast((entry) => entry.day <= today && readyToOpen(entry, today))?.day ?? today;
 }
 
 /** 주소의 날짜를 여는 날로 바꾼다. 앞으로 올 날과 목록보다 이른 날은 처음 여는 날로 보낸다. */

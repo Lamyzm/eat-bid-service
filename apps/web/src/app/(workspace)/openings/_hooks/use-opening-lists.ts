@@ -12,6 +12,7 @@ import { openingDayQueries, type OpeningDaysV1Response } from '@/api/opening-day
 
 import type { DayCounts } from '../_utils/area-rules';
 import type { DatesView } from '../_utils/day-choice';
+import { useLast } from './use-last';
 import { useOpeningsScope } from './use-openings-scope';
 import { useOpeningsSearch } from './use-openings-search';
 
@@ -33,11 +34,10 @@ export function useOpeningLists(): OpeningListsRead {
   const { owner } = useOpeningsScope();
   const { search } = useOpeningsSearch();
   const listed = useQuery(openingDayQueries.list());
+  // 오래 떠나 있어 목록이 지워졌거나 다시 읽다 실패해도, 보던 그림과 고른 공고는 앞 목록으로 그대로 선다.
+  const response = useLast(listed.data);
   const mine = useQuery(myOpeningDayQueries.list(owner, search.biz));
-  const dates = useMemo(
-    () => (listed.data === undefined ? null : datesOf(listed.data)),
-    [listed.data]
-  );
+  const dates = useMemo(() => (response === undefined ? null : datesOf(response)), [response]);
   if (dates === null)
     return listed.isError
       ? { kind: 'failed', retry: () => void listed.refetch() }

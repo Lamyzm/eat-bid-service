@@ -2,7 +2,7 @@
 import { shortSchoolName } from '@/app/(workspace)/openings/_utils/school-name';
 import { formatCount } from '@/shared/lib/number-format';
 
-import { fitText, roundBox, writeText } from './brush';
+import { fitText, roundBox, textWidth, writeText } from './brush';
 import { AWARD_FONT, TEXT_GAP, TICK_RIGHT, TITLE_FONT, type Captions } from './captions';
 import type { Box, Layout } from './layout';
 import { NAME_ROWS } from './names';
@@ -88,17 +88,11 @@ function paintFewNames(stage: Stage, box: Box, nearestGap: string | null): void 
     const x = xOf(box.start + index);
     const mine = lane.item.mine !== null;
     const { school, award } = lane.item.notice;
-    const line = (
-      text: string,
-      row: number,
-      color: string,
-      weight: 600 | 700,
-      room = pitch - 4 * unit
-    ) => {
+    const line = (text: string, row: number, color: string, weight: 600 | 700) => {
       const face = font(weight, 13);
       writeText(
         context,
-        fitText(context, text, face, room),
+        fitText(context, text, face, pitch - 4 * unit),
         { x, y: plotBottom + row * unit },
         { font: face, color, align: 'center' }
       );
@@ -110,14 +104,28 @@ function paintFewNames(stage: Stage, box: Box, nearestGap: string | null): void 
       mine ? 700 : 600
     );
     line(award.rate.text, FEW_ROWS.award, colors.awardText, 700);
-    if (lane === nearest && nearestGap !== null)
-      // 이 줄에는 글이 하나뿐이라 옆 공고의 자리까지 쓴다.
-      line(nearestGap, FEW_ROWS.gap, colors.mineText, 700, roomAround(box, x) - 8 * unit);
+    if (lane === nearest && nearestGap !== null) paintNearestGap(stage, box, x, nearestGap);
   });
 }
 
-/** 상자 안에서 x를 가운데로 하는 글이 쓸 수 있는 너비다. */
-const roomAround = (box: Box, x: number) => 2 * Math.min(x - box.x, box.x + box.width - x);
+/** 이 줄에는 글이 하나뿐이라 옆 공고의 자리까지 쓴다. 상자 끝에서는 안쪽으로 옮긴다. 숫자가 잘리면 다른 값으로 읽히므로 줄여 쓰지 않는다. */
+function paintNearestGap(
+  { context, layout: { unit }, colors, font, plotBottom }: Stage,
+  box: Box,
+  lane: number,
+  text: string
+): void {
+  const face = font(700, 13);
+  const half = textWidth(context, text, face) / 2 + 4 * unit;
+  if (2 * half > box.width) return;
+  const x = Math.min(box.x + box.width - half, Math.max(box.x + half, lane));
+  writeText(
+    context,
+    text,
+    { x, y: plotBottom + FEW_ROWS.gap * unit },
+    { font: face, color: colors.mineText, align: 'center' }
+  );
+}
 
 function paintTitles({ context, colors, font }: Stage, { titles }: Captions): void {
   const style = { font: font(TITLE_FONT.weight, TITLE_FONT.size), color: colors.ink };

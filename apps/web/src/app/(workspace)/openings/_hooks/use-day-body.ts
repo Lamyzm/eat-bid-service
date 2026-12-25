@@ -50,15 +50,12 @@ export function useDayBody({ day, sido, readSido }: Pick<DayChoice, 'day' | 'sid
   const body = nextBody(shown, latest, settled);
   if (body !== shown) setShown(body);
 
-  if (latest === null) {
-    // 화면을 연 뒤 사업장이 계정에서 빠졌다. 서버 화면을 다시 받아야 무엇을 볼 수 있는지 안다.
-    if (mine.data?.kind === 'forbidden')
-      return { read: { kind: 'failed', retry: () => router.refresh() }, reread };
-    if (opening.isError || mine.isError) return { read: { kind: 'failed', retry: reread }, reread };
-  }
+  // 화면을 연 뒤 사업장이 계정에서 빠졌다. 서버 화면을 다시 받아야 무엇을 볼 수 있는지 안다.
+  if (mine.data?.kind === 'forbidden')
+    return { read: { kind: 'failed', retry: () => router.refresh() }, reread };
+  const drawn = body !== null && isSameRead(body, { day, readSido });
+  if (latest === null && !drawn && (opening.isError || mine.isError))
+    return { read: { kind: 'failed', retry: reread }, reread };
   if (body === null) return { read: { kind: 'pending' }, reread };
-  return {
-    read: { kind: 'ready', body, waiting: !settled || !isSameRead(body, { day, readSido }) },
-    reread
-  };
+  return { read: { kind: 'ready', body, waiting: !settled || !drawn }, reread };
 }

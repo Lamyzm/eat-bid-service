@@ -27,6 +27,7 @@ import { OpeningsProvider } from './_components/openings-provider';
 import { OpeningsScreen } from './_components/openings-screen';
 import { OpeningsSkeleton } from './_components/openings-skeleton';
 import { PlainHeading } from './_components/plain-heading';
+import { landingDay } from './_utils/opening-dates';
 import { openingsSearchParsers } from './_utils/openings-search';
 import { loadOpenings, type OpeningsLoad } from './load-openings';
 
@@ -73,11 +74,14 @@ async function OpeningsLoader({ searchParams }: Props) {
     case 'ready': {
       const now = systemClock.now();
       const today = now.toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString();
+      const { dates } = load.reads;
+      // 브라우저에 남은 앞 목록은 새 목록이 들어오기 전의 첫 그리기에 쓰이므로, 여는 날은 방금 읽은 목록으로 정한다.
+      const landing = dates === null ? null : landingDay(dates.days, today);
       return (
         <HydrationBoundary state={hydrationOf(load)}>
           <NuqsAdapter>
-            {/* 떠난 화면은 숨어 있을 뿐이라, 새로 들어왔을 때 처음 여는 날을 다시 정하려면 새 화면이어야 한다. 뒤로 가면 받아 둔 응답을 써 key가 같고 보던 화면이 남는다. */}
-            <OpeningsProvider key={now.toString()} value={{ owner: load.owner, today }}>
+            {/* 떠난 화면은 숨어 있을 뿐이라, 새로 들어왔을 때 처음 여는 날을 다시 정하려면 새 화면이어야 한다. 뒤로 가면 받아 둔 응답을 써 key가 같고 보던 화면이 남는다. 다른 화면이 `router.refresh()`로 받아 둔 응답을 버린 뒤에는 새로 들어온 것과 같다. */}
+            <OpeningsProvider key={now.toString()} value={{ owner: load.owner, today, landing }}>
               <OpeningsScreen />
             </OpeningsProvider>
           </NuqsAdapter>
