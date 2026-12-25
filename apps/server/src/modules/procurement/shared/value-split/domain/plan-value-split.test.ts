@@ -15,12 +15,10 @@ const RULE = [9925, 9970, 10000];
 /** 기초금액 100만 원, 하한 90%다. 칸 하나가 90원이라 금액이 겹치지 않는다. */
 const fine = (cell: number) => String(Math.ceil((900_000 * cell) / 10_000));
 
-function plan(overrides: Partial<SplitPlanInput> & { own?: Readonly<Record<string, number>>; carried?: Readonly<Record<string, number>>; elsewhere?: Readonly<Record<string, number>> } = {}) {
+function plan(overrides: Partial<Omit<SplitPlanInput, "turn">> & { businessIds?: readonly bigint[]; own?: Readonly<Record<string, number>>; carried?: Readonly<Record<string, number>>; elsewhere?: Readonly<Record<string, number>> } = {}) {
   const businessIds = overrides.businessIds ?? IDS;
   return planValueSplit({
-    auctionAttemptId: 900n,
-    businessIds,
-    recentIds: NONE,
+    turn: turnOf(900n, businessIds, NONE),
     firstBusinessId: null,
     unassigned: businessIds.map((id) => ({
       registeredBusinessId: id, ownCell: overrides.own?.[String(id)] ?? null, carriedCell: overrides.carried?.[String(id)] ?? null,

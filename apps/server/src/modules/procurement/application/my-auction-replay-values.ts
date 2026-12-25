@@ -12,13 +12,12 @@ import type { TransactionHandle, UnitOfWork } from "../../../platform/database/u
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
+import type { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 import { AUCTION_LEDGER_CALCULATION_VERSION } from "./auction-ledger-row";
 import {
-  readReplayValues,
   REPLAY_NOT_COMPUTED,
   replayKey,
   type LedgerReplay,
-  type ReplayValueReader,
   type ReplayValuesRecord,
 } from "./auction-ledger-replay";
 import { ProcurementDependencyUnavailable } from "./failures";
@@ -73,7 +72,7 @@ export class GetMyAuctionReplayValues {
     private readonly snapshot: UnitOfWork,
     private readonly businesses: RegisteredBusinessReader,
     private readonly facts: ReplayAuctionFactReader,
-    private readonly replay: ReplayValueReader,
+    private readonly replay: AccountReplayValues,
     private readonly clock: Clock,
   ) {}
 
@@ -98,11 +97,11 @@ export class GetMyAuctionReplayValues {
     });
     const { supplierPartyId } = read;
     const byAuction = new Map(read.facts.rounds.map((round) => [round.auctionAttemptId, round]));
-    // 업체로 이어진 사업장의 개찰 회차만 재생 성적에 묻는다. 묻는 업체는 이 사업장의 업체 하나뿐이라 다른 업체의 재생 줄은 읽지도 않는다.
+    // 업체로 이어진 사업장의 개찰 회차만 재생 성적에 묻는다. 나누기가 켜져 있으면 같은 계정의 다른 사업장 값도 함께 읽고, 다른 계정의 업체는 묻지 않는다.
     const replayable = supplierPartyId === null
       ? []
       : read.facts.rounds.flatMap((round) => round.openedAt === null ? [] : [{ ...round, openedAt: round.openedAt, supplierPartyId }]);
-    const replay = await readReplayValues(this.replay, replayable);
+    const replay = await this.replay.read({ workspaceId, facts: replayable });
     return {
       asOf,
       calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,

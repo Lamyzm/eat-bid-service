@@ -10,7 +10,7 @@ import { positionAmount, type BidPositionResult } from "../../../domain/bid-posi
 import { multipleText } from "../../../domain/market-position-pick";
 import { MARKET_POSITION_PICK } from "../../../domain/market-position-pick-table";
 import { PLANNED_RATIO_DISTRIBUTION } from "../../../domain/planned-ratio-distribution-table";
-import { planValueSplit } from "../domain/plan-value-split";
+import { planValueSplit, turnOf } from "../domain/plan-value-split";
 import { SplitGain } from "../domain/split-gain";
 import type { DecideAccountValuesInput } from "./account-value-request";
 import { amountKey } from "./account-values";
@@ -60,9 +60,9 @@ export function gainsOf(valued: WorkspaceLearnedPick): GainOf {
 
 export type AssignmentsByAuction = ReadonlyMap<bigint, readonly StoredValueSplitAssignment[]>;
 
-export function byAuctionOf(state: ValueSplitState): AssignmentsByAuction {
+export function byAuctionOf(assignments: readonly StoredValueSplitAssignment[]): AssignmentsByAuction {
   const byAuction = new Map<bigint, StoredValueSplitAssignment[]>();
-  for (const assignment of state.assignments) {
+  for (const assignment of assignments) {
     const known = byAuction.get(assignment.auctionAttemptId);
     if (known === undefined) byAuction.set(assignment.auctionAttemptId, [assignment]);
     else known.push(assignment);
@@ -153,9 +153,7 @@ function planOf(
   const { rule } = target;
   const firstNumber = current.find((assignment) => assignment.sequence === 1)?.businessNumber;
   const planned = planValueSplit({
-    auctionAttemptId: target.auctionAttemptId,
-    businessIds: members.map((business) => business.registeredBusinessId),
-    recentIds,
+    turn: turnOf(target.auctionAttemptId, members.map((business) => business.registeredBusinessId), recentIds),
     firstBusinessId: members.find((business) => business.businessNumber === firstNumber)?.registeredBusinessId ?? null,
     unassigned: unassigned.map((business) => {
       const own = ownOf(business);

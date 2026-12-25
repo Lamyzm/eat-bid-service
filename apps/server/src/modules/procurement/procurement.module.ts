@@ -21,7 +21,6 @@ import { isTransientDatabaseError } from "../../platform/database/transient-data
 import type { SegmentMarketReader } from "./application/segment-market-reader";
 import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
 import type { LearnedPickFirmsReader, LearnedPickReader } from "./application/learned-pick-reader";
-import type { ReplayValueReader } from "./application/auction-ledger-replay";
 import { AccountLearnedFirmReader } from "./application/account-learned-firm";
 import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
 import type { NumberLinkStore } from "./application/number-link-store";
@@ -123,6 +122,8 @@ import { GetMyPanelNotice } from "./panel-notice/application/get-my-panel-notice
 import { DrizzleClosedNoticeReader } from "./panel-notice/infrastructure/drizzle/drizzle-closed-notice-reader";
 import { PanelNoticeController } from "./panel-notice/presentation/http/panel-notice.controller";
 import { OpeningDayModule } from "./opening-day/opening-day.module";
+import { AccountReplayValues } from "./shared/value-split/application/account-replay-values";
+import { PastValuesModule } from "./shared/value-split/past-values.module";
 import { BidHistorySummaryModule } from "./bid-history-summary/bid-history-summary.module";
 import { FindMyFloorBids } from "./application/find-my-floor-bids";
 import { FindMyFloorRegion } from "./application/find-my-floor-region";
@@ -193,7 +194,6 @@ import {
   MY_FLOOR_BID_READER,
   AUCTION_READER,
   LEARNED_PICK_READER,
-  REPLAY_VALUE_READER,
   REPLAY_AUCTION_FACT_READER,
   LEARNED_PICK_DESIGNATION_STORE,
   AUCTION_ROSTER_READER,
@@ -526,21 +526,21 @@ const getMyBidReviewProvider = {
 // 공고 장부는 등록 사업장 판정·개찰 사실·이용권 기간을 한 스냅샷에서 읽고, 학습 값은 오늘 투찰과 같은 값 reader로 읽는다(#307, #827).
 const getAuctionLedgerProvider = {
   provide: GetAuctionLedger,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK, REPLAY_VALUE_READER],
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK, AccountReplayValues],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     reader: AuctionLedgerReader,
     learned: LearnedPickReader,
     clock: Clock,
-    replay: ReplayValueReader,
+    replay: AccountReplayValues,
   ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock, replay),
 };
 
 // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 이용권 기간·활성 회차 요약 build는 캐시 없는 장부 reader로 같은 스냅샷에서 읽는다.
 const getMyAuctionLedgerProvider = {
   provide: GetMyAuctionLedger,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK, REPLAY_VALUE_READER],
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK, AccountReplayValues],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
@@ -548,19 +548,19 @@ const getMyAuctionLedgerProvider = {
     reader: MyAuctionLedgerReader,
     learned: LearnedPickReader,
     clock: Clock,
-    replay: ReplayValueReader,
+    replay: AccountReplayValues,
   ) => new GetMyAuctionLedger(snapshot, businesses, ledger, reader, learned, clock, replay),
 };
 
-// 공고 상세 eatbid 줄은 기준 사업장 소유 판정과 회차 사실을 한 스냅샷에서 읽고, 값은 장부와 같은 재생 reader로 읽는다(ADR 0129 결정 3, #1175).
+// 공고 상세 eatbid 줄은 기준 사업장 소유 판정과 회차 사실을 한 스냅샷에서 읽고, 값은 장부와 같은 지난 값 계산으로 읽는다(ADR 0129 결정 3, #1175).
 const getMyAuctionReplayValuesProvider = {
   provide: GetMyAuctionReplayValues,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, REPLAY_AUCTION_FACT_READER, REPLAY_VALUE_READER, CLOCK],
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, REPLAY_AUCTION_FACT_READER, AccountReplayValues, CLOCK],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     facts: ReplayAuctionFactReader,
-    replay: ReplayValueReader,
+    replay: AccountReplayValues,
     clock: Clock,
   ) => new GetMyAuctionReplayValues(snapshot, businesses, facts, replay, clock),
 };
@@ -569,12 +569,12 @@ const getMyAuctionReplayValuesProvider = {
 // 공용 DB 모듈에 토큰을 두지 않고 여기서 만든다(#1197).
 const getMyAuctionModelValuesProvider = {
   provide: GetMyAuctionModelValues,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, REPLAY_AUCTION_FACT_READER, REPLAY_VALUE_READER, CLOCK],
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, REPLAY_AUCTION_FACT_READER, AccountReplayValues, CLOCK],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     facts: ReplayAuctionFactReader,
-    replay: ReplayValueReader,
+    replay: AccountReplayValues,
     clock: Clock,
   ) => new GetMyAuctionModelValues(snapshot, businesses, facts, new DrizzleNationalRuleRoundReader(), replay, clock),
 };
@@ -583,8 +583,8 @@ const getMyAuctionModelValuesProvider = {
 // 토큰을 두지 않고 여기서 만든다. 홈 집계(#1178)도 이 provider를 쓴다.
 const myResultTallyReaderProvider = {
   provide: MyResultTallyReader,
-  inject: [REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, REPLAY_VALUE_READER],
-  useFactory: (businesses: RegisteredBusinessReader, ledger: AuctionLedgerReader, rows: MyAuctionLedgerReader, replay: ReplayValueReader) =>
+  inject: [REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, AccountReplayValues],
+  useFactory: (businesses: RegisteredBusinessReader, ledger: AuctionLedgerReader, rows: MyAuctionLedgerReader, replay: AccountReplayValues) =>
     new MyResultTallyReader(businesses, ledger, rows, new DrizzleResultPeriodReader(), replay),
 };
 
@@ -626,7 +626,7 @@ const listMyResultAuctionsProvider = {
 const getMyHomeProvider = {
   provide: GetMyHome,
   inject: [
-    READ_SNAPSHOT, MyResultTallyReader, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, REPLAY_VALUE_READER,
+    READ_SNAPSHOT, MyResultTallyReader, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, AccountReplayValues,
     RESULT_SEEN_CURSOR_READER, READINESS_READER, CLOCK,
   ],
   useFactory: (
@@ -635,7 +635,7 @@ const getMyHomeProvider = {
     businesses: RegisteredBusinessReader,
     ledger: AuctionLedgerReader,
     ledgerRows: MyAuctionLedgerReader,
-    replay: ReplayValueReader,
+    replay: AccountReplayValues,
     cursors: ResultSeenCursorReader,
     readiness: ReadinessReader,
     clock: Clock,
@@ -980,6 +980,7 @@ const findMyBidObservationsProvider = {
     AuctionItemCellsModule,
     ValueOrderModule,
     OpeningDayModule,
+    PastValuesModule,
     BidHistorySummaryModule,
   ],
   controllers: [

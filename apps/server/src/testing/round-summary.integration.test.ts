@@ -44,6 +44,7 @@ import { DrizzleOpeningDayReader } from "../modules/procurement/opening-day/infr
 import { roundSummaryRelation } from "../platform/database/round-summary/round-summary-relation";
 import { readRoundSummarySource } from "../platform/database/round-summary/round-summary-source";
 import { createUnitOfWork, type TransactionHandle } from "../platform/database/unit-of-work";
+import { AccountReplayValues } from "../modules/procurement/shared/value-split/application/account-replay-values";
 
 const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
   task: "1344-round-summary",
@@ -319,7 +320,7 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
   const ledger = new DrizzleAuctionLedgerReader();
   const ledgerRows = new DrizzleMyAuctionLedgerReader(database);
   const replay = new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database));
-  const tallies = new MyResultTallyReader(businesses, ledger, ledgerRows, new DrizzleResultPeriodReader(), replay);
+  const tallies = new MyResultTallyReader(businesses, ledger, ledgerRows, new DrizzleResultPeriodReader(), new AccountReplayValues(replay));
   const board = new DrizzleNationalBoardReader(intakeDatabase);
   const organizations = new DrizzleOrganizationDetailReader(database);
   const sharedCustomers = new DrizzleSharedCustomerReader(accountDatabase);
@@ -334,7 +335,7 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
       .execute({ kind: "results", sidoId: null, eligibilityAreaIds: null, runId: null, cursor: null }));
     const day = await Effect.runPromise(new GetOpeningDay(snapshot, new DrizzleOpeningDayReader(), clock).execute({ day: "2026-12-14", sidoCodeValueId: null }));
     const days = await Effect.runPromise(new ListOpeningDays(snapshot, new DrizzleOpeningDayListReader(), clock).execute());
-    const home = await Effect.runPromise(new GetMyHome(snapshot, tallies, businesses, ledger, new DrizzleMyHomeReader(), ledgerRows, replay,
+    const home = await Effect.runPromise(new GetMyHome(snapshot, tallies, businesses, ledger, new DrizzleMyHomeReader(), ledgerRows, new AccountReplayValues(replay),
       new DrizzleResultSeenCursorStore(accountDatabase), new DrizzleReadinessReader(accountDatabase), clock).execute({ ...mine, businessIds: null }));
     const periods = await Effect.runPromise(new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock)
       .execute({ workspaceId: mine.workspaceId, businessIds: null, daysOfMonth: null }));

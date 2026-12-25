@@ -31,6 +31,7 @@ import { toOrganizationRoundsResponse } from "../modules/procurement/organizatio
 import { toFirmProfileResponse } from "../modules/procurement/presentation/http/firm-detail.presenter";
 import { toOrganizationBiddersResponse } from "../modules/procurement/presentation/http/organization-detail.presenter";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
+import { AccountReplayValues } from "../modules/procurement/shared/value-split/application/account-replay-values";
 
 const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
   task: "1359-same-counts",
@@ -94,7 +95,7 @@ async function registeredScreens(api: TestSql) {
   const ledgerFacts = new DrizzleAuctionLedgerReader();
   const ledgerRows = new DrizzleMyAuctionLedgerReader(database);
   const replay = new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database));
-  const tallies = new MyResultTallyReader(businesses, ledgerFacts, ledgerRows, new DrizzleResultPeriodReader(), replay);
+  const tallies = new MyResultTallyReader(businesses, ledgerFacts, ledgerRows, new DrizzleResultPeriodReader(), new AccountReplayValues(replay));
   // 값은 이 시험이 보는 수가 아니다. 이용권이 없는 계정이라 읽을 값도 없다.
   const learned: LearnedPickReader = { read: async () => ({ byAuction: new Map(), valueBuild: null }) };
   const organizationId = BigInt(PURCHASER);

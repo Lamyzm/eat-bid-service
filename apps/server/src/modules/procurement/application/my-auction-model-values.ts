@@ -2,7 +2,7 @@
  * @module 책임: 공고 상세가 쓰는 고른 사업장들의 공고마다 값 방식별 지난 값·eatbid 추천 값·달마다의 이번 달 선정을 요청 계정의 등록 사업장
  * 범위로 읽는 use case를 소유한다(PDR-0036 결정 8·10, ADR 0129 결정 3).
  *
- * eatbid 추천 값은 장부·`getMyAuctionReplayValues`와 같은 `replayValues` 한 길로 고른다. 상세가 따로 고르면 같은 공고·같은 사업장에서 결과
+ * eatbid 추천 값은 장부·`getMyAuctionReplayValues`와 같은 `AccountReplayValues` 한 길로 고른다. 상세가 따로 고르면 같은 공고·같은 사업장에서 결과
  * 화면, 상세 명단, 겹쳐 그린 선정 방식 점이 서로 다른 값을 보인다. 이 use case가 정하는 것은 어느 사업장·회차·방식을 묻는지와 읽는 순서다.
  */
 import type { Clock, Temporal } from "@eatbid/domain";
@@ -21,13 +21,12 @@ import {
   type SelectableValueModel,
   type ValueModelSelectionReason,
 } from "../domain/value-model-selection";
+import type { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 import { AUCTION_LEDGER_CALCULATION_VERSION } from "./auction-ledger-row";
 import {
   replayKey,
-  replayValues,
   type FirmReplayRecord,
   type LedgerReplay,
-  type ReplayValueReader,
   type ReplayValuesRecord,
 } from "./auction-ledger-replay";
 import {
@@ -104,7 +103,7 @@ export class GetMyAuctionModelValues {
     private readonly businesses: RegisteredBusinessReader,
     private readonly facts: ReplayAuctionFactReader,
     private readonly rules: NationalRuleRoundReader,
-    private readonly replay: ReplayValueReader | null,
+    private readonly replay: AccountReplayValues,
     private readonly clock: Clock,
   ) {}
 
@@ -119,24 +118,23 @@ export class GetMyAuctionModelValues {
   }
 
   private async read(workspaceId: bigint, query: MyAuctionModelValuesQuery): Promise<MyAuctionModelValuesRecord> {
-    // 재생 값 reader가 빠진 배선이면 503이다 — `계산 전`으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
-    if (this.replay === null) throw new ProcurementDependencyUnavailable(new Error("replay value reader is not wired"));
     const asOf = this.clock.now();
     const modelIds = AUCTION_VALUE_MODELS.filter((model) => query.modelIds === null || query.modelIds.includes(model));
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, workspaceId, query, modelIds.includes(NATIONAL_RULE_MODEL_ID)));
-    // 업체로 이어진 사업장의 업체만 재생 성적에 묻는다. 묻는 업체가 고른 사업장의 업체뿐이라 다른 업체의 재생 줄은 읽지도 않는다. 달 성적은
+    // 업체로 이어진 사업장의 업체만 재생 성적에 묻는다. 나누기가 켜져 있으면 같은 계정의 다른 사업장 값도 함께 읽고, 다른 계정의 업체는 묻지 않는다. 달 성적은
     // 하한 90% 회차가 없어도 읽는다 — 선정(상세가 처음 켜는 방식)의 재료다.
     const parties = partiesOf(read.businesses);
-    const replay: ReplayValuesRecord = parties.length === 0
-      ? { build: null, byParty: new Map() }
-      : await this.replay.read({ supplierPartyIds: parties, auctionAttemptIds: query.auctionAttemptIds });
-    const recommended = replayValues(parties.flatMap((supplierPartyId) => read.opened.map((fact) => ({ ...fact, supplierPartyId }))), replay);
+    const { build, values: recommended, read: replay } = await this.replay.read({
+      workspaceId,
+      facts: parties.flatMap((supplierPartyId) => read.opened.map((fact) => ({ ...fact, supplierPartyId }))),
+      withMonths: { supplierPartyIds: parties, auctionAttemptIds: query.auctionAttemptIds },
+    });
     return {
       asOf,
       calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
       modelIds,
       roundSummaryBuildId: read.roundSummaryBuildId,
-      replayBuild: replay.build,
+      replayBuild: build,
       selectionRuleVersion: VALUE_MODEL_SELECTION.version,
       nationalRuleVersion: BID_POSITION_RULE.version,
       businesses: read.businesses.map((business) => businessRecord(business, { query, asOf, modelIds, read, replay, recommended })),

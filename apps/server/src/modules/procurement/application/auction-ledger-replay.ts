@@ -52,7 +52,8 @@ export type LedgerReplay =
   }
   | { readonly state: "none"; readonly reason: "not-offered" | "not-computed" };
 
-type ReplayFacts = Pick<AuctionLedgerFactRecord, "auctionAttemptId" | "floorRate" | "baseAmount" | "openedAt">;
+/** 다시 계산한 값을 고르는 데 필요한 회차 사실이다. */
+export type ReplayFacts = Pick<AuctionLedgerFactRecord, "auctionAttemptId" | "floorRate" | "baseAmount" | "openedAt">;
 
 /**
  * 줄 하나의 다시 계산한 값이다.
@@ -122,21 +123,22 @@ export function replayKey(supplierPartyId: bigint, auctionAttemptId: bigint): st
 export const REPLAY_NOT_COMPUTED: LedgerReplay = { state: "none", reason: "not-computed" };
 
 /**
- * 장부 줄 묶음의 다시 계산한 값을 읽어 고른다. 사업장별·기관별·계정 장부가 이 한 길을 쓴다. 다시 계산한 값은 이용권과 상관없이 지난 줄에
- * 싣는다(12-14·12-19 사장님 결정) — 장부는 이미 개찰한 회차만 담으므로 이용권이 가리는 앞으로 넣을 값은 여기 오지 않는다. reader를 비운 채
- * 물었거나 읽기가 실패하면 503이다 — `계산 전`으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
+ * 줄 묶음의 다시 계산한 값을 읽어 고른다. 화면이 쓰는 값은 이 함수가 아니라 계정의 사업장끼리 나눈 `AccountReplayValues`에서 받는다. 다시 계산한 값은
+ * 이용권과 상관없이 지난 줄에 싣는다(12-14·12-19 사장님 결정) — 장부는 이미 개찰한 회차만 담으므로 이용권이 가리는 앞으로 넣을 값은 여기 오지 않는다.
+ * reader를 비운 채 물었거나 읽기가 실패하면 503이다 — `계산 전`으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
  */
 export async function readReplayValues(
   reader: ReplayValueReader | null,
   facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
+  /** 하한 90% 공고가 없어도 달 성적까지 읽을 업체와 공고다. */
+  withMonths: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] } = { supplierPartyIds: [], auctionAttemptIds: [] },
 ): Promise<{ readonly build: ReplayValuesRecord["build"]; readonly values: ReadonlyMap<string, LedgerReplay>; readonly read: ReplayValuesRecord }> {
   if (reader === null) throw new ProcurementDependencyUnavailable(new Error("replay value reader is not wired"));
   const offered = facts.filter((fact) => fact.floorRate === LEARNED_PICK_FLOOR_RATE);
-  const read: ReplayValuesRecord = offered.length === 0
+  const supplierPartyIds = [...new Set([...withMonths.supplierPartyIds, ...offered.map((fact) => fact.supplierPartyId)])];
+  const auctionAttemptIds = [...new Set([...withMonths.auctionAttemptIds, ...offered.map((fact) => fact.auctionAttemptId)])];
+  const read: ReplayValuesRecord = supplierPartyIds.length === 0
     ? { build: null, byParty: new Map() }
-    : await reader.read({
-      supplierPartyIds: [...new Set(offered.map((fact) => fact.supplierPartyId))],
-      auctionAttemptIds: [...new Set(offered.map((fact) => fact.auctionAttemptId))],
-    });
+    : await reader.read({ supplierPartyIds, auctionAttemptIds });
   return { build: read.build, values: replayValues(facts, read), read };
 }

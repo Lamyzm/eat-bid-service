@@ -16,6 +16,7 @@ import type { ResultPeriodReader } from "../../application/result-period-reader"
 import { toMyResultAuctionsResponse } from "../presentation/http/my-result-auctions.presenter";
 import { ListMyResultAuctions, ResultAuctionCursorUnknown, type ListMyResultAuctionsInput, type MyResultAuctionsRecord } from "./list-my-result-auctions";
 import type { ResultAuctionLabelReader } from "./result-auction-label-reader";
+import { AccountReplayValues } from "../../shared/value-split/application/account-replay-values";
 
 /** 2026-12-03 12:00 KST다. */
 const NOW = Temporal.Instant.from("2026-12-03T03:00:00Z");
@@ -141,7 +142,7 @@ function harness() {
     },
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, replay);
+  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues(replay));
   return {
     list: new ListMyResultAuctions(snapshot, tallies, ledgerRows, names, fixedClock(NOW)),
     methodWins: new GetMyValueMethodWins(snapshot, tallies, ledgerRows, fixedClock(NOW)),

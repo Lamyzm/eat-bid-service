@@ -3,7 +3,7 @@
  * 담는 읽기를 소유한다. 결과 화면 기간 집계(`GetMyResultPeriods`)와 홈 머리 집계(#1178)가 이 한 읽기를 부른다(ADR 0129 결정 1).
  *
  * 줄은 결과 장부의 줄 규칙(명단 줄과 확장 관측 줄을 (공고, 사업장) 하나로 합침, `mergedLedgerRowsOf`)으로, 결과 말은 장부와 같은
- * `ledgerResultOf`·`myAuctionLedgerResultOf`로, 다시 계산한 값은 장부 `include=replay`와 같은 `readReplayValues`로 고른다. 그래서 같은 달이면
+ * `ledgerResultOf`·`myAuctionLedgerResultOf`로, 다시 계산한 값은 장부 `include=replay`와 같은 `AccountReplayValues`로 고른다. 그래서 같은 달이면
  * 장부의 결과 칩과 같은 숫자가 나온다.
  *
  * 읽기는 두 단계다(#1244). 사실과 줄(`readRows`)을 먼저 읽고, 다시 계산한 값은 칸을 만들 때(`readTallies`) 읽는다 — 결과 공고 목록은 거름이 없으면
@@ -17,13 +17,12 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { kstDateOf, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthStart, type KstMonth } from "../domain/kst-month";
 import { SELECTABLE_VALUE_MODELS, type SelectableValueModel } from "../domain/value-model-selection";
+import type { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 import {
-  readReplayValues,
   REPLAY_NOT_COMPUTED,
   replayKey,
   replayModelOf,
   type LedgerReplay,
-  type ReplayValueReader,
   type ReplayValuesRecord,
 } from "./auction-ledger-replay";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
@@ -93,6 +92,7 @@ export interface ResultRow {
 
 /** 사실 읽기 한 번의 결과다. 칸은 `readTallies`가 만든다. */
 export interface MyResultRowsRecord {
+  readonly workspaceId: bigint;
   readonly selected: readonly MyLedgerBusiness[];
   readonly roundSummary: RoundSummaryBasis | null;
   readonly rows: readonly ResultRow[];
@@ -105,7 +105,7 @@ export class MyResultTallyReader {
     private readonly ledgerRows: MyAuctionLedgerReader,
     private readonly results: ResultPeriodReader,
     /** 다시 계산한 값의 재료다. 비운 채 부르면 503이다 — 값이 있는 공고를 없다고 말하지 않는다. */
-    private readonly replay: ReplayValueReader | null,
+    private readonly replay: AccountReplayValues,
   ) {}
 
   async read(snapshot: UnitOfWork, input: MyResultTallyInput): Promise<MyResultTallyRecord> {
@@ -152,7 +152,7 @@ export class MyResultTallyReader {
         partyFact: party === null ? null : { ...round, supplierPartyId: party },
       }),
     });
-    return { selected: read.selected, roundSummary: read.roundSummary, rows };
+    return { workspaceId: input.workspaceId, selected: read.selected, roundSummary: read.roundSummary, rows };
   }
 
   /**
@@ -166,7 +166,10 @@ export class MyResultTallyReader {
   ): Promise<MyResultTallyRecord> {
     const { replayFor } = options;
     const asked = (row: ResultRow) => replayFor === "all" || replayFor.has(row.auctionAttemptId);
-    const replay = await readReplayValues(this.replay, read.rows.flatMap((row) => row.partyFact !== null && asked(row) ? [row.partyFact] : []));
+    const replay = await this.replay.read({
+      workspaceId: read.workspaceId,
+      facts: read.rows.flatMap((row) => row.partyFact !== null && asked(row) ? [row.partyFact] : []),
+    });
     const tallies = new ResultTallies();
     for (const row of read.rows) {
       const valued = row.partyFact !== null && asked(row);

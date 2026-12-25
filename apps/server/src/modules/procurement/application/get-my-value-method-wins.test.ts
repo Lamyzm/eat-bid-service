@@ -14,6 +14,7 @@ import { GetMyValueMethodWins, ValueMethodCursorUnknown, type GetMyValueMethodWi
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { MyResultTallyReader } from "./my-result-tallies";
 import type { ResultPeriodReader } from "./result-period-reader";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
 /** 2026-12-03 12:00 KST다. 구간을 고르지 않으면 2026-01~2026-12다. */
@@ -125,7 +126,7 @@ function harness() {
     }),
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, replay);
+  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues(replay));
   return { useCase: new GetMyValueMethodWins(snapshot, tallies, ledgerRows, fixedClock(NOW)), reads };
 }
 
