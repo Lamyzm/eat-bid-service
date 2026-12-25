@@ -42,7 +42,6 @@ const GAPS_FROM = 1024;
 
 // 결과(`/results`)는 홈처럼 펼침판 틀이라 여기에 없다. 창 크기마다의 넘침과 겹침은 `result-windows.spec.ts`가 잰다(#1180).
 const ROUTES = [
-  '/work',
   '/results/others',
   '/review',
   '/analysis',

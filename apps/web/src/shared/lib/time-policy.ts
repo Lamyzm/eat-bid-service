@@ -82,6 +82,12 @@ export const homeBeat = Object.freeze({
   raceMonth: elapsedSeconds(0.95)
 });
 
+/** 적거나 줄을 옮기는 손이 멈췄다고 보는 시간이다. 그동안에는 새로 묻지 않는다(넣을 공고, #1249). */
+export const settleWait = Object.freeze({
+  search: elapsedSeconds(0.3),
+  row: elapsedSeconds(0.2)
+});
+
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
 export const retryWait = Object.freeze({
   first: elapsedSeconds(1),

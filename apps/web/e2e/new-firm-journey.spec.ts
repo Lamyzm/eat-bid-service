@@ -12,10 +12,6 @@ import { dirname } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 import {
-  presentBidValue,
-  type BidValueCellView
-} from '../src/entities/bid-value-cell/utils/present-bid-value';
-import {
   meV1Operations,
   myBidBoardV1Operations,
   myBusinessBidValueV1Operations
@@ -60,13 +56,9 @@ const EMAILS: Record<FirmKey, string> = {
 
 /** 기초금액 대비 % 한 줄이다(ADR 0074). 화면은 소수 셋째 자리에 `%`를 붙인다. */
 const PERCENT = /^\d{2}\.\d{3}%$/u;
-// 값 칸 글은 상태 사전이 소유하고 entity 표시 모델이 꺼낸다. 화면과 같은 모델에서 읽어 글을 두 곳에 적지 않는다.
-const NOT_YET = textOf(presentBidValue({ state: 'not-computed' }));
-const NOT_OFFERED = textOf(presentBidValue({ state: 'not-offered' }));
-
-function textOf(cell: BidValueCellView): string {
-  return 'text' in cell ? cell.text : 'reason' in cell ? cell.reason : '';
-}
+/** 값이 없는 칸의 글이다. 하한율 88% 공고는 값을 드리지 않고, 기초금액이 없는 공고는 아직 계산하지 못했다. */
+const NOT_OFFERED = '–';
+const NOT_YET = '계산 전';
 
 async function signedInContext(browser: Browser, cookie: string): Promise<BrowserContext> {
   const separator = cookie.indexOf('=');
@@ -85,31 +77,27 @@ async function signedInContext(browser: Browser, cookie: string): Promise<Browse
   return context;
 }
 
-/**
- * 공고 줄 하나에 이 사장님이 받는 값 칸의 글이다(넣을 공고 W2, #921). 사업장이 하나라 칸도 하나다. 값은 `90.123%`, 값이 없으면 칸의 글
- * (`계산 전`·`이용권 없음`)이고, 값을 드리지 않는 공고(하한 88%)는 `–` 하나에 숨은 까닭 글이다.
- */
+/** 공고 줄 하나에 이 사장님이 받는 값 칸의 첫 줄이다(#1249). 값은 `90.123%`이고, 값이 없으면 칸의 글이다. */
 async function valueFor(page: Page, organization: string): Promise<string> {
   const row = page
     .locator('#main-content')
-    .getByRole('table', { name: '넣을 공고' })
-    .getByRole('row')
-    .filter({ has: page.getByText(organization, { exact: true }) })
+    .getByRole('table', { name: '마감 순 공고' })
+    .locator('[data-slot="notice-row"]')
+    .filter({ has: page.getByRole('button', { name: organization, exact: true }) })
     .first();
   await expect(row).toBeVisible();
-  return row.locator('.work-values-wide').evaluate((wide) => {
-    const cell = wide.querySelector('[data-slot="bid-value-cell"]');
-    // 칸의 첫 자식은 사업장 이름, 둘째가 값·글이다.
-    if (cell !== null) return (cell.children[1]?.textContent ?? '').trim();
-    return (wide.querySelector('.sr-only')?.textContent ?? '').trim();
-  });
+  const cell = row.locator('[data-column="value"]');
+  await expect(cell.locator('[data-slot="skeleton"]')).toHaveCount(0);
+  return (await cell.innerText()).split('\n')[0]!.trim();
 }
 
 async function openWork(page: Page): Promise<void> {
   await page.goto('/work');
   // 화면 밖에 숨겨 둔 이전 화면 사본(다시 열 때 쓰는 보존본)에도 같은 글이 있어 본문 안에서만 찾는다.
   await expect(
-    page.locator('#main-content').getByText(journey.auctions.floor90.organization, { exact: true })
+    page
+      .locator('#main-content')
+      .getByRole('button', { name: journey.auctions.floor90.organization, exact: true })
   ).toBeVisible();
 }
 
@@ -161,7 +149,7 @@ test.describe('새 업체 한 바퀴', () => {
       // 서버가 나눠 보낸 조각은 본문에 옮겨지기 전후로 잠깐 `body` 아래 숨은 칸에 남는다. 본문 안에서만 찾되, 본문에 둘이면 실패해야 하므로
       // 안내는 `.first()`로 고르지 않는다(#1304).
       const main = page.locator('#main-content');
-      await expect(main.locator('[data-value-locked]').first()).toBeVisible();
+      await expect(main.locator('[data-slot="value-locked"]').first()).toBeVisible();
       await expect(main.locator('[data-slot="pass-missing"]')).toBeVisible();
     }
   });
@@ -175,7 +163,10 @@ test.describe('새 업체 한 바퀴', () => {
     const board = await page.request.get(
       `${WEB_ORIGIN}${myBidBoardV1Operations.getMyBidBoard.buildPath({
         path: undefined,
-        query: { areaBasis: 'business', include: ['morning-habit', 'business-values', 'value-models'] }
+        query: {
+          areaBasis: 'business',
+          include: ['morning-habit', 'business-values', 'value-models']
+        }
       })}`
     );
     expect(board.status()).toBe(200);
@@ -201,14 +192,20 @@ test.describe('새 업체 한 바퀴', () => {
       bodies.push(await value.text());
     }
     // 사이트가 여는 화면의 HTML(hydration JSON 포함)도 본다. 이용권이 없어도 열리는 화면이다(#1157).
+    const values = page.waitForResponse((response) => response.url().includes('/notice-values'));
     await page.goto('/work');
-    await expect(page.locator('[data-value-locked]').first()).toBeVisible();
+    bodies.push(await (await values).text());
+    await expect(page.locator('#main-content [data-slot="value-locked"]').first()).toBeVisible();
     bodies.push(await page.content());
-    // 하한 90% 공고의 상세 화면도 본다.
+    // 하한 90% 공고의 상세 화면도 본다. 줄을 누르면 카드가 서고, 카드의 학교 이름이 상세로 간다.
     await page
       .locator('#main-content')
-      .getByRole('link', { name: journey.auctions.floor90.organization })
+      .getByRole('button', { name: journey.auctions.floor90.organization, exact: true })
       .first()
+      .click();
+    await page
+      .locator('#main-content [data-slot="notice-card"]')
+      .getByRole('link', { name: journey.auctions.floor90.organization, exact: true })
       .click();
     await expect(page).toHaveURL(/\/auctions\//u);
     // 값은 첫 칸을 펼친 표에 선다(#1181).
@@ -243,16 +240,14 @@ test.describe('새 업체 한 바퀴', () => {
   });
 
   test('지난 투찰이 있는 두 업체는 이용권을 받으면 운영자 손을 거치지 않고 넣을 공고가 열린다', async () => {
-    // 지역은 지난 12개월 투찰에서 온다(#419).
+    // 처음 보이는 목록은 최근 넣은 지역의 공고다(#1249).
     for (const firm of ['many', 'few'] as const) await openWork(pages.get(firm)!);
   });
 
-  test('기록 없는 업체는 운영자가 지역을 정하기 전까지 확인 중이다', async () => {
+  test('넣은 기록이 없는 업체는 운영자가 지역을 정하기 전에도 전국 공고를 본다', async () => {
     const page = pages.get('none')!;
-    await page.goto('/work');
-    await expect(
-      page.locator('#main-content').getByText('이 사업장은 확인 중이에요')
-    ).toBeVisible();
+    await openWork(page);
+    await expect(page.locator('#main-content [data-chip="recent"]')).toHaveCount(0);
   });
 
   test('운영자가 기록 없는 업체를 지역 정할 목록에서 찾아 지역을 정한다', async () => {
