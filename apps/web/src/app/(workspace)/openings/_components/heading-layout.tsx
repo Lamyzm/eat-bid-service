@@ -33,9 +33,7 @@ export function HeadingLayout({
         <div className='flex h-9.5 w-36 shrink-0 items-center max-md:fixed max-md:inset-x-0 max-md:bottom-4 max-md:z-20 max-md:w-full max-md:justify-center max-md:empty:hidden'>
           {fresh}
         </div>
-        <div className='ml-1 min-w-0 flex-1 truncate text-control text-ink-2 tabular-nums max-md:hidden'>
-          {collected}
-        </div>
+        <div className='ml-1 min-w-0 flex-1 max-md:hidden'>{collected}</div>
         <div className='-mr-2 flex min-w-0 max-md:order-last lg:hidden'>{picker}</div>
         <span aria-hidden className='hidden basis-full md:max-xl:block' />
         <div className='min-w-0 max-xl:flex-1 max-md:basis-full'>{area}</div>

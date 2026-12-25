@@ -38,7 +38,14 @@ export function nextBody(
   return shown.sido === latest.sido ? shown : { ...shown, sido: latest.sido };
 }
 
-/** 그날 그 지역에서 낙찰이 나온 공고 수다. 새 결과를 셀 때 목록의 수와 견준다. */
+/** 그날 낙찰이 나온 공고 수다. 새 결과를 셀 때 목록의 수와 견준다. */
 export function awardedIn(body: DayBody): number {
   return body.opening.bySido.reduce((sum, { counts }) => sum + counts.awarded, 0);
+}
+
+/** 보는 지역에서 명단이 아직 공개되지 않은 공고 수다. */
+export function pendingIn({ opening, sido }: DayBody): number {
+  return opening.bySido
+    .filter(({ sidoCodeValueId }) => sido === null || sidoCodeValueId === sido)
+    .reduce((sum, { counts }) => sum + counts.scheduled + counts.rosterPending, 0);
 }

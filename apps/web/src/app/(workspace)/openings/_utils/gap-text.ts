@@ -1,4 +1,4 @@
-/** @module 책임: 내 값이 낙찰과 얼마나 떨어졌는지 하루 그림의 한마디로 말한다: `0.150%p 위`, `12원 아래`, `낙찰`, `하한미달`. */
+/** @module 책임: 내 값이 낙찰과 얼마나 떨어졌는지 하루 그림의 한마디로 말한다: `낙찰보다 0.150%p 위`, `낙찰보다 12원 아래`, `낙찰`, `하한미달`. */
 import { compareDecimals, decimalScale, sumAtScale, scaledText } from '@/shared/lib/decimal-sum';
 import { formatWonAmount } from '@/shared/lib/number-format';
 
@@ -11,7 +11,7 @@ export function gapText(entry: MyEntry, award: BasePercent): string | null {
   if (entry.belowFloor) return '하한미달';
   const milli = entry.rate.shownMilli - award.shownMilli;
   if (milli !== 0)
-    return `${(Math.abs(milli) / MILLI_PER_POINT).toFixed(3)}%p ${milli > 0 ? '위' : '아래'}`;
+    return `낙찰보다 ${(Math.abs(milli) / MILLI_PER_POINT).toFixed(3)}%p ${milli > 0 ? '위' : '아래'}`;
   const { submittedWon, awardedWon } = entry;
   if (submittedWon === null || awardedWon === null) return null;
   const order = compareDecimals(submittedWon, awardedWon);
@@ -19,5 +19,5 @@ export function gapText(entry: MyEntry, award: BasePercent): string | null {
   const [high, low] = order > 0 ? [submittedWon, awardedWon] : [awardedWon, submittedWon];
   const scale = decimalScale([high, low]);
   const difference = sumAtScale([high], scale) - sumAtScale([low], scale);
-  return `${formatWonAmount(scaledText(difference, scale))} ${order > 0 ? '위' : '아래'}`;
+  return `낙찰보다 ${formatWonAmount(scaledText(difference, scale))} ${order > 0 ? '위' : '아래'}`;
 }

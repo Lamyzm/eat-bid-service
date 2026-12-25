@@ -71,11 +71,13 @@ async function OpeningsLoader({ searchParams }: Props) {
         </OpeningsFrame>
       );
     case 'ready': {
-      const today = systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString();
+      const now = systemClock.now();
+      const today = now.toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString();
       return (
         <HydrationBoundary state={hydrationOf(load)}>
           <NuqsAdapter>
-            <OpeningsProvider value={{ owner: load.owner, today }}>
+            {/* 떠난 화면은 숨어 있을 뿐이라, 새로 들어왔을 때 처음 여는 날을 다시 정하려면 새 화면이어야 한다. 뒤로 가면 받아 둔 응답을 써 key가 같고 보던 화면이 남는다. */}
+            <OpeningsProvider key={now.toString()} value={{ owner: load.owner, today }}>
               <OpeningsScreen />
             </OpeningsProvider>
           </NuqsAdapter>

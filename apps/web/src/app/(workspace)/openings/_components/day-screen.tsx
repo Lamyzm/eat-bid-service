@@ -17,12 +17,13 @@ import { useOpeningsScope } from '../_hooks/use-openings-scope';
 import { useOpeningsSearch } from '../_hooks/use-openings-search';
 import { usePane } from '../_hooks/use-pane';
 import { countIn } from '../_utils/area-rules';
-import { collectedText, isDayUnread } from '../_utils/collected';
-import { awardedIn, isSameRead } from '../_utils/day-body';
+import { collectedAt, isDayUnread } from '../_utils/collected';
+import { awardedIn, isSameRead, pendingIn } from '../_utils/day-body';
 import { areaCounts } from '../_utils/day-choice';
 import { dayMessage, type DayMessageAction } from '../_utils/day-message';
 import { bodyTotals, dayTotals } from '../_utils/day-totals';
 import { freshResults } from '../_utils/fresh-results';
+import { CollectedAt } from './collected-at';
 import { DayBoard, type MessageButton } from './day-board';
 import { FreshButton } from './fresh-button';
 import { HeadingLayout } from './heading-layout';
@@ -90,7 +91,7 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
               />
             )
           }
-          collected={collectedText(marks, { day, today })}
+          collected={<CollectedAt at={collectedAt(marks, { day, today })} />}
           area={
             <AreaPicker
               sido={sido}
@@ -130,6 +131,8 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
       areaName: dates.sidos.find(({ id }) => id === body.sido)?.name ?? null,
       dayTotal: drawn.total,
       areaTotal: countIn(drawn, body.sido),
+      // 지난 날에 끝내 명단이 나오지 않은 공고까지 기다리라고 하지 않는다.
+      areaPending: body.day === today && pendingIn(body) > 0,
       unread: isDayUnread(marks, body.day)
     });
     return said === null ? null : { ...said, button: buttonOf(said.action) };
@@ -141,14 +144,14 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
         const { previousDay } = choice;
         return previousDay === null
           ? null
-          : { label: '앞 개찰일 보기', onClick: () => openDay(previousDay) };
+          : { label: '이전 개찰일 보기', onClick: () => openDay(previousDay) };
       }
       case 'whole-country':
         return { label: '전국 보기', onClick: () => void setSearch({ area: 'all' }) };
       case 'all-notices':
         return { label: '모든 공고 보기', onClick: () => void setSearch({ who: 'all' }) };
       case 'table':
-        return { label: '표 보기', onClick: () => void setSearch({ view: 'table' }) };
+        return { label: '표로 보기', onClick: () => void setSearch({ view: 'table' }) };
     }
   }
 }

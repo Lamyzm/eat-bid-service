@@ -20,6 +20,7 @@ const country = {
   areaName: null,
   dayTotal: 1,
   areaTotal: 1,
+  areaPending: false,
   unread: false
 } as const;
 
@@ -28,7 +29,7 @@ describe('그릴 공고가 없을 때의 문장', () => {
     expect(dayMessage(viewOf([awarded('1')]), country)).toBeNull();
   });
 
-  test('개찰이 없는 날은 앞 개찰일로 보낸다', () => {
+  test('개찰이 없는 날은 이전 개찰일로 보낸다', () => {
     expect(dayMessage(viewOf([]), { ...country, dayTotal: 0, areaTotal: 0 })).toEqual({
       text: '이날 개찰된 공고가 없어요',
       action: 'previous-day'
@@ -63,7 +64,17 @@ describe('그릴 공고가 없을 때의 문장', () => {
     const late = { ...country, unread: true };
     expect(dayMessage(viewOf([notice('1', 'scheduled')]), late)).toEqual(unread);
     expect(dayMessage(viewOf([]), { ...late, dayTotal: 0, areaTotal: 0 })).toEqual(unread);
-    expect(dayMessage(viewOf([awarded('1')], { who: 'mine' }), late)).toEqual(unread);
+  });
+
+  test('명단을 다 받지 못한 날에는 넣은 공고가 없다고 하지 않고 모든 공고로 보낸다', () => {
+    const view = viewOf([awarded('1'), notice('2', 'scheduled')], { who: 'mine' });
+    const told = {
+      text: '넣은 공고 중에 들어온 결과가 아직 없어요',
+      action: 'all-notices'
+    } as const;
+    const today = { ...country, dayTotal: 2, areaTotal: 2 };
+    expect(dayMessage(view, { ...today, areaPending: true })).toEqual(told);
+    expect(dayMessage(view, { ...today, unread: true })).toEqual(told);
   });
 
   test('수집이 밀려도 고른 지역에 개찰이 없는 것과 유찰은 그대로 말한다', () => {

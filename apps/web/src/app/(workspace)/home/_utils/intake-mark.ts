@@ -5,11 +5,11 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import type { IntakeNoun } from '@/capabilities/live-intake';
 import { compareInstants } from '@/shared/lib/instant-clock';
-import { isLaneUnread } from '@/shared/lib/intake-unread';
+import { isLaneUnread } from '@/entities/intake/utils/intake-unread';
 
 import { kstDayOf, sinceText } from './national-days';
 
-export { UNREAD_RESULTS_TEXT } from '@/shared/lib/intake-unread';
+export { UNREAD_RESULTS_TEXT } from '@/entities/intake/utils/intake-unread';
 
 /** 새 공고 갈래와 개찰 결과 갈래다. 개찰 수도 결과와 같은 build를 읽는다. 한 문장에 함께 부를 때도 이 차례다. */
 const LANES = ['notices', 'results'] as const;

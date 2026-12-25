@@ -133,4 +133,29 @@ describe('명단을 받은 날의 줄', () => {
     const mine = rostersInOrder([tied], won, new Map([['904', '11']]));
     expect(mine.get('1')?.map(({ won: awarded }) => awarded)).toEqual([false, true]);
   });
+
+  test('한 사업장이 값을 여럿 냈으면 낙찰률과 같은 값을 낙찰로 보고 내 점도 그 자리에 둔다', () => {
+    const twice = {
+      ...roster,
+      rows: [
+        rosterRow('904', '90.0500', '9005000', '2026-11-23T00:10:00Z'),
+        rosterRow('904', '90.2000', '9020000', '2026-11-23T00:20:00Z'),
+        rosterRow('904', '90.4000', '9040000', '2026-11-23T00:30:00Z')
+      ]
+    } as unknown as typeof roster;
+    const view = viewOf('all');
+    const won = view.items.map((item) => {
+      const top = item.mine?.top;
+      if (top == null) throw new Error('내 값이 있어야 한다');
+      const entry = { ...top, rate: item.notice.award.rate, won: true };
+      return { ...item, mine: { entries: [entry], top: entry } };
+    });
+    const listed = rostersInOrder([twice], won, new Map([['904', '11']]));
+    expect(listed.get('1')?.map(({ won: awarded }) => awarded)).toEqual([false, true, false]);
+    const [group] = view.groups;
+    if (group === undefined) throw new Error('상자가 하나 있어야 한다');
+    const lane = laneGroups({ ...view, groups: [{ ...group, items: won }] }, listed)[0]?.lanes[0];
+    expect(rounded(lane?.mine.map(({ gap }) => gap) ?? [])).toEqual([0.1]);
+    expect(lane?.mine[0]?.along).toBe(lane?.award.along);
+  });
 });

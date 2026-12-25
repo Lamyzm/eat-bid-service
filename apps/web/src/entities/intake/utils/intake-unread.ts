@@ -1,8 +1,8 @@
 /**
  * @module 책임: 수집이 밀려 한 갈래의 소식을 읽지 못한 상태인지와, 그때 결과가 없다는 말 대신 쓰는 글을 정한다. 홈과 전국 개찰이 같은 판정과 같은 문장을 쓴다.
  */
-import { instantMilliseconds } from './instant-clock';
-import { intakeUnread } from './time-policy';
+import { instantMilliseconds } from '@/shared/lib/instant-clock';
+import { intakeUnread } from '@/shared/lib/time-policy';
 
 /** 결과를 하나도 읽지 못한 자리의 글이다. 결과가 없다거나 안 나왔다고 하지 않는다. */
 export const UNREAD_RESULTS_TEXT = '들어온 결과가 아직 없어요';

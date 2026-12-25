@@ -1,7 +1,7 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import { describe, expect, test } from 'bun:test';
 
-import { collectedText, isDayUnread } from './collected';
+import { collectedAt, isDayUnread } from './collected';
 
 /** 2026-12-24(목) 10:42 KST다. */
 const AS_OF = '2026-12-24T01:42:00Z';
@@ -28,16 +28,16 @@ function marks(
 
 describe('마지막 수집 시각', () => {
   test('오늘 수집했으면 시각만, 그 전이면 날을 함께 쓴다', () => {
-    expect(collectedText(marks('2026-12-24T01:30:00Z'), on)).toBe('마지막 수집 10:30');
-    expect(collectedText(marks('2026-12-23T09:30:00Z'), on)).toBe('마지막 수집 어제 18:30');
-    expect(collectedText(marks('2026-12-21T09:30:00Z'), on)).toBe('마지막 수집 지난 월요일 18:30');
+    expect(collectedAt(marks('2026-12-24T01:30:00Z'), on)).toBe('10:30');
+    expect(collectedAt(marks('2026-12-23T09:30:00Z'), on)).toBe('어제 18:30');
+    expect(collectedAt(marks('2026-12-21T09:30:00Z'), on)).toBe('지난 월요일 18:30');
   });
 
   test('지난 날을 보거나 시각을 모르면 쓰지 않는다', () => {
     const past = { day: '2026-12-23', today: TODAY };
-    expect(collectedText(marks('2026-12-24T01:30:00Z'), past)).toBeNull();
-    expect(collectedText(marks(null), on)).toBeNull();
-    expect(collectedText(null, on)).toBeNull();
+    expect(collectedAt(marks('2026-12-24T01:30:00Z'), past)).toBeNull();
+    expect(collectedAt(marks(null), on)).toBeNull();
+    expect(collectedAt(null, on)).toBeNull();
   });
 });
 

@@ -88,11 +88,17 @@ function paintFewNames(stage: Stage, box: Box, nearestGap: string | null): void 
     const x = xOf(box.start + index);
     const mine = lane.item.mine !== null;
     const { school, award } = lane.item.notice;
-    const line = (text: string, row: number, color: string, weight: 600 | 700) => {
+    const line = (
+      text: string,
+      row: number,
+      color: string,
+      weight: 600 | 700,
+      room = pitch - 4 * unit
+    ) => {
       const face = font(weight, 13);
       writeText(
         context,
-        fitText(context, text, face, pitch - 4 * unit),
+        fitText(context, text, face, room),
         { x, y: plotBottom + row * unit },
         { font: face, color, align: 'center' }
       );
@@ -105,9 +111,13 @@ function paintFewNames(stage: Stage, box: Box, nearestGap: string | null): void 
     );
     line(award.rate.text, FEW_ROWS.award, colors.awardText, 700);
     if (lane === nearest && nearestGap !== null)
-      line(nearestGap, FEW_ROWS.gap, colors.mineText, 700);
+      // 이 줄에는 글이 하나뿐이라 옆 공고의 자리까지 쓴다.
+      line(nearestGap, FEW_ROWS.gap, colors.mineText, 700, roomAround(box, x) - 8 * unit);
   });
 }
+
+/** 상자 안에서 x를 가운데로 하는 글이 쓸 수 있는 너비다. */
+const roomAround = (box: Box, x: number) => 2 * Math.min(x - box.x, box.x + box.width - x);
 
 function paintTitles({ context, colors, font }: Stage, { titles }: Captions): void {
   const style = { font: font(TITLE_FONT.weight, TITLE_FONT.size), color: colors.ink };

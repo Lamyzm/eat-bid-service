@@ -15,6 +15,8 @@ export const FEW_NOTICES = 12;
 const SPREAD_WIDTH = 40;
 /** 줄이 이보다 넓어야 줄 바탕과 둥근 막대를 그린다. */
 const LANE_WIDTH = 7;
+/** 줄이 이보다 좁으면 고른 줄을 띠 대신 세로선으로 보이고, 줄이 아니라 가까운 표시로 공고를 찾는다. */
+const BAND_WIDTH = 3;
 const MAX_WIDTH = 92;
 const EDGE = 12;
 const BOX_GAP = 12;
@@ -72,6 +74,8 @@ export const isSpread = ({ pitch, unit }: Pick<Layout, 'pitch' | 'unit'>): boole
   pitch >= SPREAD_WIDTH * unit;
 export const hasLanes = ({ pitch, unit }: Pick<Layout, 'pitch' | 'unit'>): boolean =>
   pitch >= LANE_WIDTH * unit;
+export const hasBand = ({ pitch, unit }: Pick<Layout, 'pitch' | 'unit'>): boolean =>
+  pitch >= BAND_WIDTH * unit;
 export const isFew = (count: number): boolean => count > 0 && count <= FEW_NOTICES;
 
 /** 상자들이 나눠 쓸 폭과 상자 하나의 최소 너비다. 휴대폰처럼 최소 너비로도 다 들어가지 않으면 똑같이 나눈다. */
@@ -142,22 +146,30 @@ export function layoutOf(input: LayoutInput): Layout {
     !named || underLanes
       ? []
       : placeNames(
-          boxes.map((box) => ({
-            low: box.x + 12 * unit,
-            high: box.x + box.width - 10 * unit,
-            names: box.lanes.flatMap((lane, index) =>
-              lane.mine.length === 0
-                ? []
-                : [
-                    {
-                      ...input.nameOf(lane, lane === nearest),
-                      index: box.start + index,
-                      center: box.laneStart + (index + 0.5) * pitch,
-                      priority: awardDistance(lane.item)
-                    }
-                  ]
-            )
-          })),
+          boxes.map((box) => {
+            const [low, high] = [box.x + 12 * unit, box.x + box.width - 10 * unit];
+            // 차이까지 적은 이름이 상자보다 길면 이름만 적는다. 그대로 두면 이 상자의 이름이 모두 빠진다.
+            const nameOf = (lane: Lane) => {
+              const name = input.nameOf(lane, lane === nearest);
+              return name.width > high - low ? input.nameOf(lane, false) : name;
+            };
+            return {
+              low,
+              high,
+              names: box.lanes.flatMap((lane, index) =>
+                lane.mine.length === 0
+                  ? []
+                  : [
+                      {
+                        ...nameOf(lane),
+                        index: box.start + index,
+                        center: box.laneStart + (index + 0.5) * pitch,
+                        priority: awardDistance(lane.item)
+                      }
+                    ]
+              )
+            };
+          }),
           unit
         );
   const bottom = height - EDGE * unit;

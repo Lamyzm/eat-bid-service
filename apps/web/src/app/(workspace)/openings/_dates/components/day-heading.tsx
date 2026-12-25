@@ -20,7 +20,7 @@ export function DayHeading({
 }) {
   return (
     <>
-      <StepButton label='앞 개찰일' target={previousDay} onDay={onDay}>
+      <StepButton label='이전 개찰일' target={previousDay} onDay={onDay}>
         <Icons.chevronLeft aria-hidden />
       </StepButton>
       <h1

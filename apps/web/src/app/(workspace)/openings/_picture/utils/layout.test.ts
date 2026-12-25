@@ -35,14 +35,19 @@ function groupsOf(of90: number, of88: number, sort: DaySort = 'floor', mine = 0)
   return laneGroups(view, null);
 }
 
-function layout(groups: readonly LaneGroup[], width = 1318, sort: DaySort = 'floor'): Layout {
+function layout(
+  groups: readonly LaneGroup[],
+  width = 1318,
+  sort: DaySort = 'floor',
+  nearestWidth = 110
+): Layout {
   return layoutOf({
     width,
     height: HEIGHT,
     unit: 1,
     sort,
     groups,
-    nameOf: (_, nearest) => ({ text: '가온중', width: nearest ? 110 : 44 })
+    nameOf: (_, nearest) => ({ text: '가온중', width: nearest ? nearestWidth : 44 })
   });
 }
 
@@ -151,6 +156,12 @@ describe('줄 아래의 내 공고 이름', () => {
     expect(kept.length).toBeLessThan(12);
     expect(kept).toContain(0);
     expect(kept).not.toContain(11);
+  });
+
+  test('차이까지 적은 이름이 상자보다 길면 이름만 적어 다른 이름까지 빠지지 않는다', () => {
+    const { names } = layout(groupsOf(20, 0, 'floor', 3), 200, 'floor', 400);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.every(({ width }) => width === 44)).toBe(true);
   });
 
   test('내 공고가 12건을 넘으면 이름을 늘 두지 않는다', () => {

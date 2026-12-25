@@ -85,7 +85,7 @@ function MonthPanel({ day, days, from, today, onDay }: DayCalendarProps) {
     <>
       <div className='flex h-10 items-center justify-between'>
         <MonthButton
-          label='앞 달'
+          label='이전 달'
           disabled={month <= monthOf(from)}
           onClick={() => setMonth(shiftMonth(month, -1))}
         >

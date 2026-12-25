@@ -1,14 +1,14 @@
 /** @module 책임: 고른 공고 하나를 두드러지게 한다: 점 아래의 테 두른 띠, 아주 좁은 줄의 세로선, 줄 위의 학교 이름표. */
 import { roundBox, writeText } from './brush';
-import { hasLanes } from './layout';
+import { hasBand, hasLanes } from './layout';
 import { laneRect } from './paint-boxes';
 import type { Stage } from './stage';
-import { BAND_WIDTH, TAG, TAG_FONT, tagRect } from './tag';
+import { TAG, TAG_FONT, tagRect } from './tag';
 
 export function paintBand(stage: Stage, index: number, alpha: number): void {
   const { context, layout, colors, xOf } = stage;
   const { unit, pitch } = layout;
-  if (alpha <= 0 || layout.lanes[index] === undefined || pitch < BAND_WIDTH * unit) return;
+  if (alpha <= 0 || layout.lanes[index] === undefined || !hasBand(layout)) return;
   const wide = hasLanes(layout);
   const width = (wide ? layout.laneWidth : pitch) + 3 * unit;
   const { y, height } = laneRect(stage, xOf(index));
@@ -39,7 +39,7 @@ export function paintTag(stage: Stage, index: number, alpha: number): void {
   context.save();
   context.globalAlpha = alpha;
   context.fillStyle = colors.ink;
-  if (layout.pitch < BAND_WIDTH * unit) {
+  if (!hasBand(layout)) {
     const { y, height } = laneRect(stage, at);
     context.fillRect(at - 0.6 * unit, y, 1.2 * unit, height + 7 * unit);
   }

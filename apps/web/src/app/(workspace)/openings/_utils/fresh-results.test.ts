@@ -18,7 +18,7 @@ describe('제목 옆 새 결과', () => {
     expect(freshResults(days, { day: TODAY, today: TODAY, landing: TODAY, drawn: 30 })).toBeNull();
   });
 
-  test('앞 개찰일로 열린 화면이면 오늘 나온 결과를 알린다', () => {
+  test('이전 개찰일로 열린 화면이면 오늘 나온 결과를 알린다', () => {
     const early = { day: YESTERDAY, today: TODAY, landing: YESTERDAY, drawn: 74 };
     expect(freshResults(days, early)).toEqual({ kind: 'open-today', count: 25 });
     expect(freshResults([], early)).toBeNull();

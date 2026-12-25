@@ -58,15 +58,14 @@ function winnerOf(
   { notice, mine }: DayItem,
   businessOf: ReadonlyMap<string, string>
 ): Row | null {
-  const won = mine?.entries.find((entry) => entry.won);
-  if (won !== undefined)
-    return (
-      rows.find(({ supplierPartyId }) => businessOf.get(supplierPartyId) === won.businessId) ?? null
-    );
   const same = rows.filter(
     ({ rate }) => rate !== null && Number(rate.value) === notice.award.rate.percent
   );
-  return same.length === 1 ? (same[0] ?? null) : null;
+  const won = mine?.entries.find((entry) => entry.won);
+  if (won === undefined) return same.length === 1 ? (same[0] ?? null) : null;
+  // 한 업체가 여러 값을 낸 공고가 있다. 낙찰률과 같은 값을 먼저 고른다.
+  const own = ({ supplierPartyId }: Row) => businessOf.get(supplierPartyId) === won.businessId;
+  return same.find(own) ?? rows.find(own) ?? null;
 }
 
 function lowest(rows: readonly Row[], count: number): ReadonlySet<Row> {

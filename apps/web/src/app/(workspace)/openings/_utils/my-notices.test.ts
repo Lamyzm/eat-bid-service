@@ -71,13 +71,15 @@ describe('낙찰과의 차이를 말한다', () => {
   const award = basePercent('90.2000');
 
   test('적은 글끼리 뺀 %p와 위아래를 말한다', () => {
-    expect(gapText(entry, award)).toBe('0.150%p 위');
-    expect(gapText({ ...entry, rate: basePercent('90.1000') }, award)).toBe('0.100%p 아래');
+    expect(gapText(entry, award)).toBe('낙찰보다 0.150%p 위');
+    expect(gapText({ ...entry, rate: basePercent('90.1000') }, award)).toBe(
+      '낙찰보다 0.100%p 아래'
+    );
   });
 
   test('셋째 자리까지 같으면 원 차이를 말한다', () => {
     const same = { ...entry, rate: basePercent('90.2001') };
-    expect(gapText({ ...same, submittedWon: '9020012' }, award)).toBe('12원 위');
+    expect(gapText({ ...same, submittedWon: '9020012' }, award)).toBe('낙찰보다 12원 위');
     expect(gapText({ ...same, submittedWon: '9020000' }, award)).toBe('낙찰과 같은 금액');
     expect(gapText({ ...same, submittedWon: null }, award)).toBeNull();
   });

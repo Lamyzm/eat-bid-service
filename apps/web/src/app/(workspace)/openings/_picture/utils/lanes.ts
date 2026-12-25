@@ -108,7 +108,7 @@ function spreadMarks(
     below: { gaps: [] as number[], along: [] as number[] }
   };
   const mine = new Map<string, Mark>();
-  const picked = new Set(entries.map(({ businessId }) => businessId));
+  const picked = new Map(entries.map(({ businessId, rate }) => [businessId, rate.percent - floor]));
   let award: Mark | null = null;
   roster.forEach(({ percent, belowFloor, won, businessId }, index) => {
     const mark = {
@@ -116,8 +116,13 @@ function spreadMarks(
       along: ((index + 0.5) / roster.length - 0.5) * SPREAD
     };
     if (won) award = mark;
-    if (businessId !== null && picked.has(businessId)) mine.set(businessId, mark);
-    else if (!won) {
+    const own = businessId === null ? undefined : picked.get(businessId);
+    if (businessId !== null && own !== undefined) {
+      // 한 사업장이 여러 값을 냈으면 서버가 고른 내 값의 자리를 쓴다.
+      const before = mine.get(businessId);
+      if (before === undefined || Math.abs(mark.gap - own) < Math.abs(before.gap - own))
+        mine.set(businessId, mark);
+    } else if (!won) {
       const side = belowFloor ? sides.below : sides.above;
       side.gaps.push(mark.gap);
       side.along.push(mark.along);

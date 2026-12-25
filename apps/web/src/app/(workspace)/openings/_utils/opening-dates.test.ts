@@ -13,7 +13,7 @@ const TODAY = '2026-11-25';
 const PAST = [date('2026-11-20', 30, 25), date('2026-11-23', 74, 70, counts([GN, 60], [BS, 14]))];
 
 describe('처음 여는 날', () => {
-  test('오늘 결과가 적으면 앞 개찰일을 열고, 13건이 되거나 절반을 넘으면 오늘을 연다', () => {
+  test('오늘 결과가 적으면 이전 개찰일을 열고, 13건이 되거나 절반을 넘으면 오늘을 연다', () => {
     const open = (total: number, awardedCount: number) =>
       latestReadyDay([...PAST, date(TODAY, total, awardedCount)], TODAY);
     expect([open(200, 12), open(200, 13), open(10, 5), open(10, 6)]).toEqual([

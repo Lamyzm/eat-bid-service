@@ -2,8 +2,6 @@
 import { textWidth, type Rect } from './brush';
 import type { Stage } from './stage';
 
-/** 줄이 이보다 좁으면 고른 줄을 띠 대신 세로선으로 보인다. */
-export const BAND_WIDTH = 3;
 export const TAG = { top: 24, height: 26, pad: 13, arrow: 12, margin: 14 } as const;
 export const TAG_FONT = [700, 14] as const;
 

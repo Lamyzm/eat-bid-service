@@ -3,10 +3,10 @@
  * 값을 고른다.
  */
 import type { Lane } from './lanes';
-import type { Layout } from './layout';
+import { hasBand, type Layout } from './layout';
 import { NAME_ROWS } from './names';
 import { heightOf, type Stage } from './stage';
-import { BAND_WIDTH, tagRect } from './tag';
+import { tagRect } from './tag';
 
 export interface Spot {
   readonly x: number;
@@ -27,7 +27,7 @@ export function noticeAt(stage: Stage, picked: number | null, spot: Spot): numbe
   const { unit } = layout;
   const under = layout.few && layout.sort === 'floor' ? layout.bottom : plotBottom + 8 * unit;
   if (spot.y < layout.plotTop - 9 * unit || spot.y > under) return null;
-  return layout.pitch >= BAND_WIDTH * unit ? laneAt(layout, spot.x) : nearestMark(stage, spot);
+  return hasBand(layout) ? laneAt(layout, spot.x) : nearestMark(stage, spot);
 }
 
 function onTag(stage: Stage, picked: number, { x, y }: Spot): boolean {

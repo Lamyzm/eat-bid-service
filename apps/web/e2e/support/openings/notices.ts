@@ -17,7 +17,7 @@ type Mix = 'settled' | 'early' | 'nothing-drawn';
 
 /** 오늘에서 며칠 앞의 날인지로 고른다. 시험은 `openingDayAt`으로 같은 날을 찾는다. */
 export const OPENING_DAYS = {
-  /** 결과가 적어 앞 개찰일이 먼저 열린다. */
+  /** 결과가 적어 이전 개찰일이 먼저 열린다. */
   today: { ago: 0, count: 153, mix: 'early' },
   /** 주소에 날짜가 없을 때 여는 날이다. */
   usual: { ago: 1, count: 74, mix: 'settled' },
