@@ -33,9 +33,10 @@ export function PickedMark({
     const mark = ref.current;
     if (mark === null) return;
     const from = trail.current;
+    let slide: Animation | undefined;
     if (from !== null) {
       const to = mark.getBoundingClientRect();
-      mark.animate(
+      slide = mark.animate(
         { translate: [`${from.left - to.left}px ${from.top - to.top}px`, '0 0'] },
         { duration: pickedMarkTime, easing: SETTLE_EASING }
       );
@@ -43,6 +44,8 @@ export function PickedMark({
     return () => {
       // 같은 그림에서 바로 이어 붙은 표시만 이어받는다. 달을 새로 받는 동안처럼 표시가 한동안 없었으면 옛 자리에서 미끄러지지 않는다.
       trail.current = mark.getBoundingClientRect();
+      // 떼지 않고 효과만 다시 돌 때(개발 모드의 StrictMode)도 있다. 걸어 둔 움직임을 남기면 다음 효과가 옮기던 중의 자리를 제자리로 재서 움직이지 않는다.
+      slide?.cancel();
       queueMicrotask(() => {
         trail.current = null;
       });
