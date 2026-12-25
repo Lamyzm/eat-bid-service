@@ -75,13 +75,13 @@
     }
   }
   /* 노트북에서는 표가 서면 막대가 낮아져 달끼리 견주기 어렵다. 표의 내용은 `자세히 보기`로 간 화면에서 본다. */
-  [data-slot='method-table'] {
+  [data-slot='missed-methods'] {
     display: none;
     flex-shrink: 0;
     margin-block: 0.75rem 0.375rem;
   }
   @container tile-side (height >= 44rem) and (width >= 28rem) {
-    [data-slot='method-table'] {
+    [data-slot='missed-methods'] {
       display: block;
     }
   }

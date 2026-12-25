@@ -20,7 +20,6 @@ import {
   type PairBar,
   type ReplayWins
 } from '../utils/present-missed';
-import './missed.css';
 
 const MINE = 'bg-tile-won';
 const EATBID = 'bg-tile-mark';

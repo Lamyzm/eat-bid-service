@@ -43,14 +43,17 @@ const BOARD_ACCOUNTS: Readonly<Record<string, string>> = {
   '/work': `${WORK_SESSION_COOKIE_PREFIX}10`
 };
 
-/** 화면을 연다. 펼침판 화면을 열 때만 계정을 바꾼다. */
+/** 펼침판 화면을 열 때만 계정을 바꾼다. */
+async function signInFor(page: Page, path: string): Promise<void> {
+  const account = BOARD_ACCOUNTS[path.split('?')[0]!];
+  if (account === undefined) return;
+  const host = new URL(String(test.info().project.use.baseURL)).hostname;
+  await page.context().addCookies(signedInStorageState(host, account).cookies);
+}
+
+/** 화면을 연다. */
 export async function openGuardScreen(page: Page, path: string): Promise<void> {
-  const account = BOARD_ACCOUNTS[path];
-  if (account !== undefined) {
-    const host = new URL(String(test.info().project.use.baseURL)).hostname;
-    const { cookies } = signedInStorageState(host, account);
-    await page.context().addCookies(cookies);
-  }
+  await signInFor(page, path);
   await page.goto(path);
   await waitForScreenSettled(page);
 }
@@ -62,6 +65,23 @@ export async function waitForScreenSettled(page: Page): Promise<void> {
     timeout: 15_000
   });
   await page.waitForLoadState('networkidle');
+}
+
+/** 화면을 이미 그린 뒤에 도착할 만큼이다. */
+const LATE_STYLE_MILLISECONDS = 500;
+
+/**
+ * 서버가 보낸 HTML에 없는 CSS를 늦게 보낸다. 이런 CSS는 화면을 그린 뒤에 도착하면 자리를 밀지만, 먼저 도착하는 날에는 밀지 않아 시험이 놓친다. 늘 늦게
+ * 보내면 실행마다 같은 결과가 나온다.
+ */
+export async function delayLateStyles(page: Page, path: string): Promise<void> {
+  await signInFor(page, path);
+  const html = await (await page.request.get(path)).text();
+  await page.route(/\.css(\?|$)/, async (route) => {
+    if (!html.includes(new URL(route.request().url()).pathname))
+      await new Promise((resolve) => setTimeout(resolve, LATE_STYLE_MILLISECONDS));
+    await route.continue();
+  });
 }
 
 /**
