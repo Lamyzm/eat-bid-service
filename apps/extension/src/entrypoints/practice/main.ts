@@ -48,7 +48,7 @@ const FORM_URLS: Record<FakeScreen, string | undefined> = {
 const BID_MENU = '2310200';
 const PUBLIC_MENU = '8061000';
 /** eaT의 공고 id로 찾는 가짜 공고다. 여기 없는 id는 상세 화면이 떠도 내용이 없다. */
-const NOTICES: Readonly<Record<string, string>> = { '5700001': 'E261204-702470-0', '5700002': 'E261204-702471-0' };
+const NOTICES: Readonly<Record<string, string>> = { '900000000001': 'E261204-702470-0', '900000000002': 'E261204-702471-0' };
 
 const params = new URLSearchParams(location.search);
 const pick = (name: string, fallback: string): string | null => {
@@ -361,7 +361,7 @@ async function start() {
 byTestId('fake-sign-in')?.addEventListener('click', () => void signIn());
 byTestId('fake-sign-out')?.addEventListener('click', signOut);
 // eaT 목록에서 다른 공고를 여는 일이다. eaT는 이때 늘 `reload`로 부른다.
-byTestId('fake-open-from-list')?.addEventListener('click', () => gfn_newMdi(BID_MENU, { elctrnBidId: '5700002' }, true));
+byTestId('fake-open-from-list')?.addEventListener('click', () => gfn_newMdi(BID_MENU, { elctrnBidId: '900000000002' }, true));
 byTestId('fake-close')?.addEventListener('click', () => {
   eat.menu = null;
   state.screen = 'home';

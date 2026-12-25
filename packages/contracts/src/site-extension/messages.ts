@@ -14,7 +14,7 @@ import { extensionVersionTextSchema } from "../atoms/extension-version";
  */
 export const eatNoticeIdSchema = z.string()
   .regex(/^[1-9][0-9]{0,11}$/)
-  .meta({ id: "EatNoticeId", description: "Numeric eaT notice identifier accepted by the site-to-extension channel.", example: "5700001" });
+  .meta({ id: "EatNoticeId", description: "Numeric eaT notice identifier accepted by the site-to-extension channel.", example: "900000000001" });
 
 /** 사이트가 묻는 둘이다. 확장이 있는지·무엇을 할 수 있는지와, 그 공고를 eaT에서 열어 달라는 부탁뿐이다. */
 export const siteExtensionRequestSchema = z.discriminatedUnion("type", [
@@ -36,6 +36,7 @@ export const extensionPresenceReplySchema = z.object({
  * - `eat-not-ready`: eaT가 시간 안에 준비되지 않았거나 그 탭이 닫혔다.
  * - `not-shown`: eaT에 그 공고를 부탁했지만 그 공고가 화면에 뜨지 않았다(없는 공고 포함).
  * 새 확장이 까닭을 더해도 옛 사이트 탭은 `not-shown`으로 읽는다. 사이트가 할 일은 어느 쪽이든 같다.
+ * 크롬이 도중에 확장을 멈추면 답이 오지 않고 `sendMessage`가 거절된다. 사이트는 그때도 못 연 것으로 다룬다. 답은 길면 75초쯤 걸린다.
  */
 export const openNoticeFailureSchema = z.enum(["bad-request", "eat-not-ready", "not-shown"]);
 

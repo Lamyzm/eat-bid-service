@@ -27,7 +27,7 @@ export interface OpenNoticeOrder {
  * - `occupied`: 그 자리에 다른 공고가 열려 있거나 eaT 창이 꽉 찼다. 건드리지 않았다.
  * - `opening`: 열었고 eaT가 내용을 불러오는 중이다.
  * - `shown`: 그 공고가 화면에 떴다.
- * - `gone`: 열었는데 그 창이 없다. 사용자가 닫았거나 eaT가 열지 않았다. 다시 열지 않는다.
+ * - `gone`: 열었는데 그 공고가 그 자리에 없다. 사용자가 닫았거나 다른 공고를 열었거나 eaT가 열지 않았다. 다시 열지 않는다.
  */
 export type EatTabState = 'not-ready' | 'free' | 'occupied' | 'opening' | 'shown' | 'gone';
 
@@ -80,7 +80,8 @@ export type DeskStep = 'open' | 'bring' | Exclude<EatTabState, 'free'>;
 export function deskStep(desk: EatDesk, noticeId: string, acted: boolean): DeskStep {
   if (!desk.ready) return 'not-ready';
   if (desk.windowOpen) {
-    if ((desk.shownId ?? desk.requestedId) !== noticeId) return 'occupied';
+    // 우리가 연 뒤에 다른 공고가 떴으면 사용자가 옮겨 간 것이다. 새 탭으로 따라가 열면 보고 있던 화면을 빼앗는다.
+    if ((desk.shownId ?? desk.requestedId) !== noticeId) return acted ? 'gone' : 'occupied';
     if (!acted) return 'bring';
     return desk.shownId === noticeId ? 'shown' : 'opening';
   }

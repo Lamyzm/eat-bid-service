@@ -6,24 +6,22 @@ import { registerSiteChannel, type SiteChannelHost } from './site-channel';
 
 const SITE = 'https://eatbid.net';
 const FROM_SITE = { url: `${SITE}/work`, frameId: 0, tab: { windowId: 7, index: 2, incognito: false } };
-const OPEN = { type: 'eatbid:open-notice', externalBidId: '5700001' };
+const OPEN = { type: 'eatbid:open-notice', externalBidId: '900000000001' };
 
 function channel() {
   let listener: Parameters<SiteChannelHost['runtime']['onMessageExternal']['addListener']>[0] = () => undefined;
   const opened: unknown[][] = [];
-  const finish: ((reply: OpenNoticeReply | Error) => void)[] = [];
+  const finish: ((reply: OpenNoticeReply) => void)[] = [];
   const tabs = {
     open: (...args: unknown[]) => {
       opened.push(args);
-      return new Promise<OpenNoticeReply>((resolve, reject) => finish.push((reply) => (reply instanceof Error ? reject(reply) : resolve(reply))));
+      return new Promise<OpenNoticeReply>((resolve) => finish.push(resolve));
     },
   };
-  let orders = 0;
   registerSiteChannel(
     { runtime: { getManifest: () => ({ version: '0.2.0' }), onMessageExternal: { addListener: (next) => void (listener = next) } } },
     SITE,
     tabs,
-    () => `order-${(orders += 1)}`,
   );
   const send = (message: unknown, sender: Parameters<typeof listener>[1] = FROM_SITE) => {
     const answers: unknown[] = [];
@@ -62,31 +60,16 @@ describe('사이트가 확장에 거는 말', () => {
     expect(site.opened).toEqual([]);
   });
 
-  test('같은 공고를 연달아 누르면 한 번만 열고 모두에게 같은 답을 준다', async () => {
+  test('누를 때마다 공고 id와 누른 탭의 자리를 넘기고, 열린 뒤에 답한다', async () => {
     const site = channel();
-    const presses = [site.send(OPEN), site.send(OPEN), site.send(OPEN)];
-    expect(presses.map(({ waits }) => waits)).toEqual([true, true, true]);
-    expect(site.opened).toEqual([['5700001', 'order-1', { windowId: 7, index: 2, incognito: false }]]);
+    const shown = site.send(OPEN);
+    const failed = site.send(OPEN, { ...FROM_SITE, tab: { ...FROM_SITE.tab, incognito: true } });
+    expect([shown.waits, failed.waits]).toEqual([true, true]);
+    expect(site.opened).toEqual([['900000000001', { windowId: 7, index: 2, incognito: false }], ['900000000001', { windowId: 7, index: 2, incognito: true }]]);
+    expect(shown.answers).toEqual([]);
     site.finish[0]!({ ok: true });
+    site.finish[1]!({ ok: false, reason: 'not-shown' });
     await settle();
-    expect(presses.map(({ answers }) => answers)).toEqual([[{ ok: true }], [{ ok: true }], [{ ok: true }]]);
-    site.send(OPEN);
-    expect(site.opened).toHaveLength(2);
-  });
-
-  test('다른 공고와 시크릿 창에서 누른 같은 공고는 따로 연다', () => {
-    const site = channel();
-    site.send(OPEN);
-    site.send({ ...OPEN, externalBidId: '5700002' });
-    site.send(OPEN, { ...FROM_SITE, tab: { ...FROM_SITE.tab, incognito: true } });
-    expect(site.opened).toHaveLength(3);
-  });
-
-  test('여는 도중 오류가 나도 답을 돌려준다', async () => {
-    const site = channel();
-    const press = site.send(OPEN);
-    site.finish[0]!(new Error('tabs'));
-    await settle();
-    expect(press.answers).toEqual([{ ok: false, reason: 'eat-not-ready' }]);
+    expect([shown.answers, failed.answers]).toEqual([[{ ok: true }], [{ ok: false, reason: 'not-shown' }]]);
   });
 });

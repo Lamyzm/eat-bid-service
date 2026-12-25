@@ -5,7 +5,7 @@ import { EAT_STATE_CHANNEL } from './eat-state-channel';
 import { linkEatPageToNoticeOrders, type NoticeLinkHost } from './notice-link';
 
 const ORIGIN = 'http://127.0.0.1:4611';
-const ORDER = { noticeId: '5700001', orderId: 'a', probe: false };
+const ORDER = { noticeId: '900000000001', orderId: 'a', probe: false };
 
 function linked() {
   const posted: unknown[] = [];

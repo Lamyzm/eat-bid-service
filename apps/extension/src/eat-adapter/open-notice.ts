@@ -25,6 +25,9 @@ const DEFAULT_MAX_WINDOWS = 15;
 /** 로그인 뒤 다시 열어 주는 기한이다. 공동인증서 로그인에 걸리는 시간보다 넉넉하고, 한참 뒤의 로그인에 옛 공고가 뜨지 않을 만큼 짧다. */
 const REOPEN_WITHIN_MS = 10 * 60 * 1000;
 
+/** 준비된 eaT가 그 메뉴를 거절할 때 다시 부탁하는 횟수다. 메뉴 목록이 늦게 오는 때를 덮고, 메뉴 권한이 없는 계정에서는 그만둔다. */
+const MAX_REFUSALS = 5;
+
 function rowCount(dataset: unknown): number {
   const count = property(dataset, 'getRowCount');
   return typeof count === 'function' ? Number(count.call(dataset)) : 0;
@@ -90,6 +93,7 @@ export interface NoticeOpener {
 
 export function createNoticeOpener(host: NexacroHost, now: () => number = () => performance.now()): NoticeOpener {
   let last: LastOrder | null = null;
+  let refused = { orderId: '', signedIn: false, count: 0 };
 
   const openOnce = (application: unknown, desk: EatDesk, noticeId: string, orderId: string): boolean => {
     const before = last;
@@ -102,9 +106,12 @@ export function createNoticeOpener(host: NexacroHost, now: () => number = () => 
       openedSignedOut: (same?.openedSignedOut ?? false) || !desk.signedIn,
       openedSignedIn: (same?.openedSignedIn ?? false) || desk.signedIn,
     };
-    const accepted = callEat(application, noticeId, desk.signedIn);
-    if (!accepted) last = before;
-    return accepted;
+    if (callEat(application, noticeId, desk.signedIn)) return true;
+    const again = refused.orderId === orderId && refused.signedIn === desk.signedIn;
+    refused = { orderId, signedIn: desk.signedIn, count: again ? refused.count + 1 : 1 };
+    // 상한에 닿으면 연 것으로 적어 둔 채 둔다. 창이 없으니 다음 답은 `gone`이고, 로그인 뒤 다시 열기도 멈춘다.
+    if (refused.count < MAX_REFUSALS) last = before;
+    return false;
   };
 
   return {

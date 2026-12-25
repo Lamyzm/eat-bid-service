@@ -1,6 +1,7 @@
 /**
  * @module 책임: 공고 하나를 어느 eaT 탭에서 열지 정하고, 그 탭을 앞으로 가져와 화면에 뜰 때까지 지켜보는 background 칸의 일을 소유한다
- * (ADR 0143). 탭 안에서 여는 일은 eaT 탭의 content script가, 규칙은 judge/open-notice가 맡는다.
+ * (ADR 0143). 여러 번 눌러도 한 번만 열게 하는 것도 여기서 한다. 탭 안에서 여는 일은 eaT 탭의 content script가, 규칙은
+ * judge/open-notice가 맡는다.
  *
  * 확장에는 eaT host 권한도 `tabs` 권한도 없어 탭의 주소를 볼 수 없다. 그래서 모든 탭에 주문을 보내 보고 답하는 탭을 eaT 탭으로 본다. 우리
  * content script는 eaT에만 붙어 있어 다른 탭은 답하지 않는다.
@@ -23,7 +24,7 @@ export interface NoticeTabsHost {
     query(filter: Record<string, never>): Promise<readonly BrowserTab[]>;
     get(tabId: number): Promise<BrowserTab>;
     create(properties: { url: string; active: true; windowId?: number; index?: number }): Promise<BrowserTab>;
-    update(tabId: number, properties: { active: true }): Promise<unknown>;
+    update(tabId: number, properties: { active: true }): Promise<BrowserTab | undefined>;
     sendMessage(tabId: number, message: OpenNoticeOrder & { readonly type: typeof OPEN_EAT_NOTICE }): Promise<unknown>;
   };
   readonly windows: { update(windowId: number, properties: { focused: true }): Promise<unknown> };
@@ -50,20 +51,33 @@ export interface NoticeOpenSource {
   readonly incognito: boolean;
 }
 
-export function createNoticeTabs(host: NoticeTabsHost, eatStartUrl: string, clock: NoticeTabsClock) {
+/** 공고 하나를 여는 일이다. `tabId`는 그 공고를 여는 eaT 탭이고, 탭을 고르는 중이면 null이다. */
+interface OpeningJob {
+  tabId: number | null;
+}
+
+export function createNoticeTabs(host: NoticeTabsHost, eatStartUrl: string, clock: NoticeTabsClock, newOrderId: () => string) {
+  const opening = new Map<string, { readonly job: OpeningJob; readonly reply: Promise<OpenNoticeReply> }>();
+
+  const bringToFront = async (tabId: number): Promise<void> => {
+    const tab = await host.tabs.update(tabId, { active: true });
+    if (tab?.windowId !== undefined) await host.windows.update(tab.windowId, { focused: true });
+  };
+
   const ask = async (tabId: number, order: OpenNoticeOrder): Promise<EatTabReply | null> => {
     const answer = host.tabs.sendMessage(tabId, { type: OPEN_EAT_NOTICE, ...order }).then(eatTabReplyOf, () => null);
     return Promise.race([answer, clock.sleep(REPLY_WAIT_MS).then(() => null)]);
   };
 
-  const existingTab = async (order: OpenNoticeOrder, incognito: boolean): Promise<BrowserTab | null> => {
+  /** 지금 있는 eaT 탭에서 쓸 것을 골라 그 자리에서 맡아 둔다. 다른 공고를 여는 중인 탭은 고르지 않는다. */
+  const takeExistingTab = async (job: OpeningJob, order: OpenNoticeOrder, incognito: boolean): Promise<void> => {
     const tabs = (await host.tabs.query({})).filter((tab) => tab.id !== undefined && tab.discarded !== true && (tab.incognito ?? false) === incognito);
     const candidates = await Promise.all(tabs.map(async (tab): Promise<EatTabCandidate | null> => {
       const reply = await ask(tab.id!, { ...order, probe: true });
       return reply === null ? null : { tabId: tab.id!, reply };
     }));
-    const picked = pickEatTab(candidates.filter((candidate) => candidate !== null));
-    return tabs.find((tab) => tab.id === picked) ?? null;
+    const busy = new Set([...opening.values()].map((other) => other.job.tabId));
+    job.tabId = pickEatTab(candidates.filter((candidate) => candidate !== null).filter((candidate) => !busy.has(candidate.tabId)));
   };
 
   /** 주문을 되풀이해 보내며 그 공고가 뜨는지 본다. `occupied`면 그 탭은 쓸 수 없으니 부르는 쪽이 새 탭을 연다. */
@@ -84,26 +98,44 @@ export function createNoticeTabs(host: NoticeTabsHost, eatStartUrl: string, cloc
     }
   };
 
+  const start = async (job: OpeningJob, order: OpenNoticeOrder, source: NoticeOpenSource): Promise<OpenNoticeReply> => {
+    await takeExistingTab(job, order, source.incognito);
+    if (job.tabId !== null) {
+      // 여는 동안 사용자가 진행을 보게 먼저 앞으로 가져온다.
+      await bringToFront(job.tabId);
+      const result = await follow(job.tabId, order, READY_WAIT_MS.existing);
+      if (result !== 'occupied') return result;
+      job.tabId = null;
+    }
+    const created = await host.tabs.create({
+      url: eatStartUrl,
+      active: true,
+      ...(source.windowId === undefined ? {} : { windowId: source.windowId }),
+      ...(source.index === undefined ? {} : { index: source.index + 1 }),
+    });
+    if (created.id === undefined) return { ok: false, reason: 'eat-not-ready' };
+    job.tabId = created.id;
+    const result = await follow(created.id, order, READY_WAIT_MS.created);
+    return result === 'occupied' ? { ok: false, reason: 'not-shown' } : result;
+  };
+
   return {
-    async open(noticeId: string, orderId: string, source: NoticeOpenSource): Promise<OpenNoticeReply> {
-      const order: OpenNoticeOrder = { noticeId, orderId, probe: false };
-      const existing = await existingTab(order, source.incognito);
-      if (existing?.id !== undefined) {
-        // 여는 동안 사용자가 진행을 보게 먼저 앞으로 가져온다.
-        await host.tabs.update(existing.id, { active: true });
-        if (existing.windowId !== undefined) await host.windows.update(existing.windowId, { focused: true });
-        const result = await follow(existing.id, order, READY_WAIT_MS.existing);
-        if (result !== 'occupied') return result;
+    /** 같은 공고를 여는 중이면 새로 열지 않고, 여는 중인 탭을 앞으로 가져온 뒤 같은 답을 준다. */
+    async open(noticeId: string, source: NoticeOpenSource): Promise<OpenNoticeReply> {
+      // 시크릿 창과 보통 창은 eaT 로그인이 따로라 한 일로 합치지 않는다.
+      const key = `${source.incognito}:${noticeId}`;
+      const current = opening.get(key);
+      if (current !== undefined) {
+        // 그 탭을 막 닫았으면 앞으로 가져올 것이 없다. 답은 여는 일이 정한다.
+        if (current.job.tabId !== null) await bringToFront(current.job.tabId).catch(() => undefined);
+        return current.reply;
       }
-      const created = await host.tabs.create({
-        url: eatStartUrl,
-        active: true,
-        ...(source.windowId === undefined ? {} : { windowId: source.windowId }),
-        ...(source.index === undefined ? {} : { index: source.index + 1 }),
-      });
-      if (created.id === undefined) return { ok: false, reason: 'eat-not-ready' };
-      const result = await follow(created.id, order, READY_WAIT_MS.created);
-      return result === 'occupied' ? { ok: false, reason: 'not-shown' } : result;
+      const job: OpeningJob = { tabId: null };
+      const reply = start(job, { noticeId, orderId: newOrderId(), probe: false }, source)
+        .catch((): OpenNoticeReply => ({ ok: false, reason: 'eat-not-ready' }))
+        .finally(() => opening.delete(key));
+      opening.set(key, { job, reply });
+      return reply;
     },
   };
 }

@@ -39,8 +39,12 @@ describe('확장 금지 검사(ADR 0077)', () => {
   });
 
   test('eaT 창을 닫거나 다시 불러오는 코드를 잡는다', () => {
-    const wiping = 'app.gv_cfMdi.form.gfn_closeMdiForm("win2310200");work.reload();location.reload()';
-    expect(ruleIds([{ path: 'content-scripts/eat-state.js', text: wiping }])).toEqual(['page-close-window', 'page-reload-window']);
+    for (const closing of ['app.gv_cfMdi.form.gfn_closeMdiForm("win2310200")', 'frame.form.close()']) {
+      expect(ruleIds([{ path: 'content-scripts/eat-state.js', text: closing }])).toEqual(['page-close-window']);
+    }
+    for (const reloading of ['work.reload()', 'location.reload()', 'frame.set_formurl("ep_tm::x.xfdl")', 'location.replace("/")', 'location.assign("/")']) {
+      expect(ruleIds([{ path: 'content-scripts/eat-state.js', text: reloading }])).toEqual(['page-reload-window']);
+    }
     expect(ruleIds([{ path: 'chunks/sidepanel.js', text: 'location.reload()' }])).toEqual([]);
   });
 

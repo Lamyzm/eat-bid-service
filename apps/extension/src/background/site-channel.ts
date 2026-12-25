@@ -4,12 +4,7 @@
  *
  * 이 통로로 나가는 것은 확장 버전, 할 수 있는 일의 이름, 열렸는지와 못 연 까닭뿐이다. eaT에서 읽은 값·로그인 상태·Server 응답은 싣지 않는다.
  */
-import {
-  OPEN_NOTICE_CAPABILITY,
-  siteExtensionRequestSchema,
-  type ExtensionPresenceReply,
-  type OpenNoticeReply,
-} from '@eatbid/contracts/site-extension';
+import { OPEN_NOTICE_CAPABILITY, siteExtensionRequestSchema, type ExtensionPresenceReply, type OpenNoticeReply } from '@eatbid/contracts/site-extension';
 
 import type { NoticeTabs } from './notice-tabs';
 
@@ -51,9 +46,7 @@ function fromSite(sender: SiteSender, siteOrigin: string): boolean {
  * service worker가 깨어날 때마다 처음부터 등록한다. 크롬은 사이트가 말을 걸면 잠든 worker를 깨우고, 첫 실행에서 바로 붙은 listener에만 그 말을
  * 건넨다. 그래서 이 함수는 기다리는 일 없이 바로 불러야 한다.
  */
-export function registerSiteChannel(host: SiteChannelHost, siteOrigin: string, tabs: NoticeTabs, newOrderId: () => string): void {
-  // 같은 공고를 열고 있으면 그 일에 함께 답한다. 연달아 눌러도 탭이나 창이 늘지 않는다.
-  const opening = new Map<string, Promise<OpenNoticeReply>>();
+export function registerSiteChannel(host: SiteChannelHost, siteOrigin: string, tabs: NoticeTabs): void {
   host.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
     if (!fromSite(sender, siteOrigin)) return undefined;
     const parsed = siteExtensionRequestSchema.safeParse(message);
@@ -65,16 +58,8 @@ export function registerSiteChannel(host: SiteChannelHost, siteOrigin: string, t
       sendResponse({ version: host.runtime.getManifest().version, can: [OPEN_NOTICE_CAPABILITY] });
       return undefined;
     }
-    const incognito = sender.tab?.incognito ?? false;
-    const { externalBidId } = parsed.data;
-    // 시크릿 창과 보통 창은 eaT 로그인이 따로라 한 일로 합치지 않는다.
-    const key = `${incognito}:${externalBidId}`;
-    const current = opening.get(key) ?? tabs
-      .open(externalBidId, newOrderId(), { windowId: sender.tab?.windowId, index: sender.tab?.index, incognito })
-      .catch((): OpenNoticeReply => ({ ok: false, reason: 'eat-not-ready' }))
-      .finally(() => opening.delete(key));
-    opening.set(key, current);
-    void current.then(sendResponse);
+    const { windowId, index, incognito = false } = sender.tab ?? {};
+    void tabs.open(parsed.data.externalBidId, { windowId, index, incognito }).then(sendResponse);
     // 답을 나중에 보낸다고 크롬에 알린다.
     return true;
   });

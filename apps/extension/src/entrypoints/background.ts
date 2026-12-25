@@ -15,9 +15,6 @@ export default defineBackground(() => {
   const client = createServerClient(EATBID_SITE_ORIGIN, (input, init) => fetch(input, init), browser.runtime.getManifest().version);
   registerPanelRequests(browser, client, EATBID_SITE_ORIGIN);
   registerSelfUpdate(browser);
-  const noticeTabs = createNoticeTabs(browser, EATBID_EAT_START_URL, {
-    now: () => performance.now(),
-    sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-  });
-  registerSiteChannel(browser, EATBID_SITE_ORIGIN, noticeTabs, () => crypto.randomUUID());
+  const clock = { now: () => performance.now(), sleep: (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)) };
+  registerSiteChannel(browser, EATBID_SITE_ORIGIN, createNoticeTabs(browser, EATBID_EAT_START_URL, clock, () => crypto.randomUUID()));
 });

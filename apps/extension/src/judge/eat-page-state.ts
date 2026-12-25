@@ -79,7 +79,7 @@ export function parseEatPageState(value: unknown): EatPageState | null {
 export type EatScreen = 'bid' | 'view-only';
 
 /**
- * 폼 주소의 마지막 이름으로 화면을 가른다. MDI 창 이름(`win<숫자>`)은 열 때마다 달라 쓰지 않는다. 모르는 폼은 상세가 아닌 것으로
+ * 폼 주소의 마지막 이름으로 화면을 가른다. MDI 창 이름(`win<메뉴 번호>`)은 여는 메뉴마다 달라 쓰지 않는다. 모르는 폼은 상세가 아닌 것으로
  * 보고 그 화면의 값을 읽지 않는다 — 다른 화면의 같은 이름 칸을 공고번호로 믿지 않기 위해서다.
  */
 const SCREEN_FORMS: Readonly<Record<string, EatScreen>> = Object.freeze({

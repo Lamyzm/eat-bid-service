@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { deskStep, eatTabReplyOf, openNoticeOrderOf, pickEatTab, probeState, type EatDesk, type EatTabCandidate, type EatTabState } from './open-notice';
 
-const NOTICE = '5700001';
-const OTHER = '5700002';
+const NOTICE = '900000000001';
+const OTHER = '900000000002';
 const EMPTY: EatDesk = { ready: true, signedIn: true, windowOpen: false, requestedId: null, shownId: null, roomLeft: true };
 const holding = (id: string, shownId: string | null = id): EatDesk => ({ ...EMPTY, windowOpen: true, requestedId: id, shownId });
 const tab = (tabId: number, state: EatTabState, signedIn: boolean): EatTabCandidate => ({ tabId, reply: { state, signedIn } });
@@ -22,7 +22,7 @@ describe('eaT 탭 하나에서 할 일', () => {
   });
 
   test('부탁한 공고와 화면에 뜬 공고가 다르면 화면에 뜬 쪽을 믿는다', () => {
-    expect(deskStep({ ...holding(NOTICE), shownId: OTHER }, NOTICE, true)).toBe('occupied');
+    expect(deskStep({ ...holding(NOTICE), shownId: OTHER }, NOTICE, false)).toBe('occupied');
   });
 
   test('같은 공고가 이미 열려 있으면 앞으로 가져오기만 한다', () => {
@@ -30,8 +30,9 @@ describe('eaT 탭 하나에서 할 일', () => {
     expect(probeState(holding(NOTICE), NOTICE)).toBe('shown');
   });
 
-  test('연 뒤 창이 사라지면 다시 열지 않는다', () => {
+  test('연 뒤 창이 사라지거나 사용자가 다른 공고로 옮겨 가면 다시 열지 않는다', () => {
     expect(deskStep(EMPTY, NOTICE, true)).toBe('gone');
+    expect(deskStep(holding(OTHER, null), NOTICE, true)).toBe('gone');
   });
 
   test('eaT가 준비되지 않았거나 창이 꽉 찼으면 열지 않는다', () => {

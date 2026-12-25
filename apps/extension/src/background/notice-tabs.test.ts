@@ -4,7 +4,8 @@ import type { EatTabReply, EatTabState, OpenNoticeOrder } from '../judge/open-no
 import { createNoticeTabs, type NoticeTabsHost } from './notice-tabs';
 
 const START = 'https://eat.example/start';
-const NOTICE = '5700001';
+const NOTICE = '900000000001';
+const OTHER = '900000000002';
 const SOURCE = { windowId: 7, index: 2, incognito: false };
 
 type Script = (order: OpenNoticeOrder, asked: number) => EatTabReply | null | 'silent';
@@ -19,6 +20,8 @@ function browserWith(scripts: Record<number, Script>, extra: Record<number, { di
   const asked = new Map<number, number>();
   const closed = new Set<number>();
   let created: Script = normal;
+  let orders = 0;
+  let nextTab = 99;
   const all = { ...scripts };
   const host: NoticeTabsHost = {
     tabs: {
@@ -26,10 +29,16 @@ function browserWith(scripts: Record<number, Script>, extra: Record<number, { di
       get: async (id) => (closed.has(id) ? Promise.reject(new Error('No tab')) : { id }),
       create: async (properties) => {
         log.push(`create ${JSON.stringify(properties)}`);
-        all[99] = created;
-        return { id: 99, windowId: 7 };
+        const id = nextTab;
+        nextTab += 1;
+        all[id] = created;
+        return { id, windowId: 7 };
       },
-      update: async (id) => void log.push(`front ${id}`),
+      update: async (id) => {
+        if (closed.has(id)) throw new Error('No tab');
+        log.push(`front ${id}`);
+        return { id, windowId: 1 };
+      },
       sendMessage: (id, order) => {
         const count = order.probe ? 0 : (asked.get(id) ?? 0);
         if (!order.probe) asked.set(id, count + 1);
@@ -44,7 +53,7 @@ function browserWith(scripts: Record<number, Script>, extra: Record<number, { di
   const tabs = createNoticeTabs(host, START, {
     now: () => clock,
     sleep: (milliseconds) => new Promise((run) => sleepers.push({ at: clock + milliseconds, run })),
-  });
+  }, () => `order-${(orders += 1)}`);
   /** 기다리는 일이 있으면 가장 이른 마감으로 시계를 옮겨 끝까지 돌린다. */
   const run = async <T>(work: Promise<T>): Promise<T> => {
     let settled = false;
@@ -60,7 +69,8 @@ function browserWith(scripts: Record<number, Script>, extra: Record<number, { di
     }
     return work;
   };
-  return { log, closed, open: () => run(tabs.open(NOTICE, 'order', SOURCE)), createdSays: (script: Script) => void (created = script), elapsed: () => clock };
+  const press = (noticeId = NOTICE, incognito = false) => tabs.open(noticeId, { ...SOURCE, incognito });
+  return { log, closed, press, run, open: () => run(press()), createdSays: (script: Script) => void (created = script), elapsed: () => clock, orders: () => orders };
 }
 
 describe('공고를 열 eaT 탭', () => {
@@ -88,6 +98,39 @@ describe('공고를 열 eaT 탭', () => {
     const browser = browserWith({ 2: (order) => says(order.probe ? 'free' : 'occupied') });
     expect(await browser.open()).toEqual({ ok: true });
     expect(browser.log.map((line) => line.split(' ')[0])).toEqual(['front', 'window', 'create']);
+  });
+
+  test('같은 공고를 연달아 누르면 한 번만 열고, 여는 중인 탭을 앞으로 가져오고, 모두에게 같은 답을 준다', async () => {
+    const browser = browserWith({});
+    browser.createdSays((order, asked) => (asked < 3 ? null : normal(order, asked - 3)));
+    const first = browser.press();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const again = browser.press();
+    expect(await browser.run(Promise.all([first, again]))).toEqual([{ ok: true }, { ok: true }]);
+    expect(browser.log.map((line) => line.split(' {')[0])).toEqual(['create', 'front 99', 'window 1']);
+    expect(browser.orders()).toBe(1);
+    await browser.open();
+    expect(browser.orders()).toBe(2);
+  });
+
+  test('다른 공고를 여는 중인 탭은 비어 보여도 쓰지 않는다', async () => {
+    const browser = browserWith({ 2: normal });
+    expect(await browser.run(Promise.all([browser.press(NOTICE), browser.press(OTHER)]))).toEqual([{ ok: true }, { ok: true }]);
+    expect(browser.log.filter((line) => line.startsWith('front'))).toEqual(['front 2']);
+    expect(browser.log.filter((line) => line.startsWith('create'))).toHaveLength(1);
+  });
+
+  test('시크릿 창에서 누른 같은 공고는 따로 연다', async () => {
+    const browser = browserWith({});
+    await browser.run(Promise.all([browser.press(NOTICE), browser.press(NOTICE, true)]));
+    expect(browser.log.filter((line) => line.startsWith('create'))).toHaveLength(2);
+  });
+
+  test('여는 도중 크롬이 오류를 내도 까닭을 답한다', async () => {
+    const browser = browserWith({ 2: normal });
+    browser.closed.add(2);
+    browser.createdSays(() => { throw new Error('tabs'); });
+    expect(await browser.open()).toEqual({ ok: false, reason: 'eat-not-ready' });
   });
 
   test('쉬고 있는 탭, 시크릿 창의 탭, 멈춘 탭은 쓰지 않는다', async () => {

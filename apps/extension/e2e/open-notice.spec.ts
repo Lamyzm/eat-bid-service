@@ -5,9 +5,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { fakeServerRequests, launchExtension, type ExtensionBrowser } from './extension';
 
-/** 사이트에서 누르면 eaT에서 그 공고가 열린다(#1437, ADR 0143). 가짜 공고 가는 5700001, 나는 5700002다. */
-const NOTICE = { id: '5700001', bidNo: 'E261204-702470-0' };
-const OTHER = { id: '5700002', bidNo: 'E261204-702471-0' };
+/** 사이트에서 누르면 eaT에서 그 공고가 열린다(#1437, ADR 0143). 가짜 공고 가는 900000000001, 나는 900000000002다. */
+const NOTICE = { id: '900000000001', bidNo: 'E261204-702470-0' };
+const OTHER = { id: '900000000002', bidNo: 'E261204-702471-0' };
 const BID_MENU = '2310200';
 const PUBLIC_MENU = '8061000';
 

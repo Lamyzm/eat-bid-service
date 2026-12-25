@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import type { EatTabState } from '../judge/open-notice';
 import { createNoticeOpener } from './open-notice';
 
-const NOTICE = '5700001';
-const OTHER = '5700002';
+const NOTICE = '900000000001';
+const OTHER = '900000000002';
 const BID = '2310200';
 const PUBLIC = '8061000';
 
@@ -129,11 +129,18 @@ describe('eaT 안에서 공고 열기', () => {
     expect(createNoticeOpener({}).handle({ noticeId: NOTICE, orderId: 'a', probe: false })).toEqual({ state: 'not-ready', signedIn: false });
   });
 
-  test('eaT 메뉴에 그 화면이 없으면 열지 않은 것으로 답한다', () => {
-    const eat = fakeEat();
-    eat.state.menus = [];
-    expect(eat.send(NOTICE)).toBe('not-ready');
-    expect(eat.windows).toEqual({});
+  test('eaT 메뉴가 늦게 오면 다시 부탁하고, 끝내 없으면 다섯 번에서 그만둔다', () => {
+    const late = fakeEat();
+    late.state.menus = [];
+    expect(late.send(NOTICE)).toBe('not-ready');
+    late.state.menus = [BID];
+    expect(late.send(NOTICE)).toBe('opening');
+    const denied = fakeEat();
+    denied.state.menus = [];
+    const answers = Array.from({ length: 8 }, () => denied.send(NOTICE));
+    expect(answers).toEqual([...Array<EatTabState>(5).fill('not-ready'), 'gone', 'gone', 'gone']);
+    expect(denied.calls).toHaveLength(5);
+    expect(denied.windows).toEqual({});
   });
 
   test('창이 꽉 찼으면 eaT 알림을 띄우지 않고 물러난다', () => {
@@ -159,6 +166,16 @@ describe('로그인한 뒤 다시 열기', () => {
     delete eat.windows[`win${BID}`];
     eat.opener.reopenAfterSignIn();
     expect(eat.calls).toHaveLength(2);
+  });
+
+  test('로그인한 계정에 그 메뉴가 없으면 다시 열기도 다섯 번에서 그만둔다', () => {
+    const eat = fakeEat({ signedIn: false });
+    eat.send(NOTICE);
+    eat.signIn();
+    eat.state.frames = 'settled';
+    eat.state.menus = [PUBLIC];
+    for (let tick = 0; tick < 20; tick += 1) eat.opener.reopenAfterSignIn();
+    expect(eat.calls.slice(1)).toHaveLength(5);
   });
 
   test('로그인하고 연 공고는 다시 열지 않는다', () => {

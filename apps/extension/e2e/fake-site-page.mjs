@@ -7,9 +7,9 @@ import { EXTENSION_ORIGIN } from "../scripts/extension-identity.mjs";
 const extensionId = new URL(EXTENSION_ORIGIN).host;
 const ASKS = [
   ["presence", "확장이 있는지 묻기", { type: "eatbid:presence" }],
-  ["open-a", "공고 가 열기", { type: "eatbid:open-notice", externalBidId: "5700001" }],
-  ["open-b", "공고 나 열기", { type: "eatbid:open-notice", externalBidId: "5700002" }],
-  ["open-missing", "eaT에 없는 공고 열기", { type: "eatbid:open-notice", externalBidId: "5799999" }],
+  ["open-a", "공고 가 열기", { type: "eatbid:open-notice", externalBidId: "900000000001" }],
+  ["open-b", "공고 나 열기", { type: "eatbid:open-notice", externalBidId: "900000000002" }],
+  ["open-missing", "eaT에 없는 공고 열기", { type: "eatbid:open-notice", externalBidId: "900000000099" }],
   ["open-wrong", "공고번호를 id로 보내기", { type: "eatbid:open-notice", externalBidId: "E261204-702470-0" }],
 ];
 
