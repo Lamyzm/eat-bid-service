@@ -1,78 +1,53 @@
 import { describe, expect, test } from 'bun:test';
 
-import { connectedDayText, currentStep, extensionRow, passRow } from './readiness-view';
+import { connectionDays, connectionText, setupSteps } from './readiness-view';
 
-describe('준비 순서 이용권 줄', () => {
-  test('이용권이 없으면 끝나지 않았고 무엇이 열리는지 사실 한 줄을 둔다', () => {
-    expect(passRow({ state: 'none' })).toEqual({
-      status: '이용권 없음',
-      done: false,
-      expiresOn: null,
-      fact: '이용권이 생기면 eaT 화면에 값이 나와요',
-      renewal: null
-    });
+const connected = { businessId: '1', firstEatObservedAt: '2026-12-15T01:00:00Z' };
+const waiting = { businessId: '2', firstEatObservedAt: null };
+const ACTIVE = { state: 'active', expiresOn: '2027-01-31', endingSoon: false } as const;
+
+describe('사업장별 크롬 확장 연결', () => {
+  test('연결된 날을 한국 날짜로 적고, 아직이면 연결 전, 못 읽었으면 모른다고 표시한다', () => {
+    const days = connectionDays([connected, waiting]);
+    expect(connectionText(days.get('1'))).toBe('연결됨 12-15');
+    expect(connectionText(days.get('2'))).toBe('연결 전');
+    expect(connectionText(undefined)).toBe('–');
   });
 
-  test('이용 중이면 끝났고 만료 7일 안이면 상태 말이 만료 7일 전이다', () => {
-    expect(passRow({ state: 'active', expiresOn: '2027-03-31', endingSoon: false }).status).toBe(
-      '이용 중'
-    );
-    const soon = passRow({ state: 'active', expiresOn: '2026-12-20', endingSoon: true });
-    expect(soon.status).toBe('만료 7일 전');
-    expect(soon.done).toBe(true);
-    expect(soon.expiresOn).toBe('2026-12-20');
-    // 금액·계좌·청구서 없이 연장 길 한 마디만 둔다(10-next-batch §10.5 1번).
-    expect(soon.renewal).toBe('입금 확인 뒤 연장');
-  });
-
-  test('만료한 이용권은 끝나지 않은 줄이고 만료일을 남긴다', () => {
-    expect(passRow({ state: 'ended', expiresOn: '2026-12-01' })).toEqual({
-      status: '이용권 만료',
-      done: false,
-      expiresOn: '2026-12-01',
-      fact: null,
-      renewal: '입금 확인 뒤 연장'
-    });
+  test('한국 시각으로 날이 바뀐 연결은 다음 날로 적는다', () => {
+    const days = connectionDays([{ businessId: '1', firstEatObservedAt: '2026-12-15T15:30:00Z' }]);
+    expect(days.get('1')).toBe('12-16');
   });
 });
 
-describe('준비 순서 크롬 확장 줄', () => {
-  test('연결 날짜는 KST 짧은 날짜다', () => {
-    expect(connectedDayText('2026-12-14T15:30:00Z')).toBe('12-15');
-  });
+function states(input: Parameters<typeof setupSteps>[0]) {
+  return setupSteps(input).map(({ label, state }) => `${label} ${state}`);
+}
 
-  test('사업장이 없거나 아무 곳도 연결하지 않았으면 연결 전이다', () => {
-    expect(extensionRow([]).status).toBe('연결 전');
-    expect(extensionRow([]).done).toBe(false);
-    expect(extensionRow([{ businessId: '1', firstEatObservedAt: null }]).status).toBe('연결 전');
-  });
-
-  test('한 곳이면 연결 날짜를 줄에 바로 쓴다', () => {
-    const row = extensionRow([{ businessId: '1', firstEatObservedAt: '2026-12-15T01:00:00Z' }]);
-    expect(row.status).toBe('연결됨 12-15');
-    expect(row.done).toBe(true);
-  });
-
-  test('여럿이면 N곳 중 M곳 연결이고 사업장별 날짜를 표 칸에 넘긴다', () => {
-    const row = extensionRow([
-      { businessId: '1', firstEatObservedAt: '2026-12-15T01:00:00Z' },
-      { businessId: '2', firstEatObservedAt: null },
-      { businessId: '3', firstEatObservedAt: '2026-12-16T01:00:00Z' }
+describe('준비 단계', () => {
+  test('차례는 사업장, 이용권, 크롬 확장이고 끝나지 않은 첫 단계가 지금 할 일이다', () => {
+    expect(states({ businessCount: 0, pass: { state: 'none' }, connections: [] })).toEqual([
+      '사업장 current',
+      '이용권 later',
+      '크롬 확장 later'
     ]);
-    expect(row.status).toBe('3곳 중 2곳 연결');
-    expect(row.done).toBe(false);
-    expect(row.byBusiness.get('1')).toBe('12-15');
-    expect(row.byBusiness.get('2')).toBeNull();
+    expect(states({ businessCount: 1, pass: { state: 'none' }, connections: [waiting] })).toEqual([
+      '사업장 done',
+      '이용권 current',
+      '크롬 확장 later'
+    ]);
   });
-});
 
-describe('준비 순서 지금 줄', () => {
-  test('끝나지 않은 첫 줄을 고르고 모두 끝나면 없다', () => {
-    expect(currentStep({ businessCount: 0, passDone: true, extensionDone: true })).toBe('business');
-    expect(currentStep({ businessCount: 2, passDone: false, extensionDone: false })).toBe('pass');
-    expect(currentStep({ businessCount: 2, passDone: true, extensionDone: false })).toBe(
-      'extension'
+  test('이용권보다 확장을 먼저 연결해도 끝난 단계는 끝남으로 남는다', () => {
+    expect(states({ businessCount: 1, pass: { state: 'none' }, connections: [connected] })).toEqual(
+      ['사업장 done', '이용권 current', '크롬 확장 done']
     );
-    expect(currentStep({ businessCount: 2, passDone: true, extensionDone: true })).toBeNull();
+  });
+
+  test('한 곳이라도 연결 전이면 크롬 확장이 지금 할 일이고, 모두 끝나면 단계가 없다', () => {
+    expect(
+      states({ businessCount: 2, pass: ACTIVE, connections: [connected, waiting] }).at(-1)
+    ).toBe('크롬 확장 current');
+    expect(setupSteps({ businessCount: 1, pass: ACTIVE, connections: [connected] })).toEqual([]);
   });
 });

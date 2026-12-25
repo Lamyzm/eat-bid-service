@@ -1,14 +1,16 @@
 /** @module 책임: 위 머리의 내 계정 자리에서 세션 상태를 그대로 보여 주고 로그인·사업장·화면 모드·eatbid 소개·로그아웃 진입만 제공한다. */
 'use client';
 
-import { customerStateCopy } from '@eatbid/state-words';
 import { notifyFailure } from '@/shared/ui/notify';
-import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Suspense, useId, useState } from 'react';
 
-import { isAccountDependencyUnavailableError, type CurrentSessionV1Response } from '@/api/account';
+import {
+  isAccountDependencyUnavailableError,
+  type CurrentSessionV1Response,
+  type MyReadinessV1Response
+} from '@/api/account';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -22,13 +24,15 @@ import {
 } from '@/shared/ui/dropdown-menu';
 import { Icons } from '@/shared/ui/icons';
 import { IconLogin, IconLogout, IconSettings } from '@/shared/ui/workspace-icons';
-import { isProviderAuthError, signInWithGoogle } from '@/shell/auth/auth-client';
+import { signInWithGoogle } from '@/shell/auth/auth-client';
 import { setupRouteWithReturn } from '@/shell/auth/return-path';
 import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
 import { LANDING_PATH } from '@/routing/landing';
 import { ACCOUNT_TRIGGER, AccountSlotFace } from './account-slot-face';
+import { SetupDot } from './components/setup-dot';
 import { ThemeModeItem } from './components/theme-mode-item';
-import { useAccountSession, signOutAndDiscardAccountCache } from './use-account-session';
+import { useSignOut } from './hooks/use-sign-out';
+import { useAccountSession } from './use-account-session';
 
 /** 화면 문구는 세션 계약의 상태를 그대로 옮긴다. 여기서 새 역할 판정을 만들지 않는다(ADR 0032 §5). */
 function accountTitle(view: ReturnType<typeof useAccountSession>): string {
@@ -57,69 +61,47 @@ function accountLabel(view: ReturnType<typeof useAccountSession>): string {
 interface AccountHubProps {
   /** layout이 서버에서 읽어 넘긴 같은 요청의 세션이다. 없으면 브라우저가 직접 묻는다. */
   readonly initialSession?: CurrentSessionV1Response;
+  /** 같은 요청에서 읽은 준비 상태다. 할 일이 남았는지를 단추의 점으로 보인다. */
+  readonly initialReadiness?: MyReadinessV1Response;
 }
 
-export function AccountHub({ initialSession }: AccountHubProps) {
+export function AccountHub(props: AccountHubProps) {
   return (
-    <Suspense fallback={<AccountMenu initialSession={initialSession} />}>
-      <CurrentPathAccountMenu initialSession={initialSession} />
+    <Suspense fallback={<AccountMenu {...props} />}>
+      <CurrentPathAccountMenu {...props} />
     </Suspense>
   );
 }
 
-function CurrentPathAccountMenu({ initialSession }: AccountHubProps) {
+function CurrentPathAccountMenu(props: AccountHubProps) {
   const pathname = usePathname();
   // 보던 화면에서 계정 설정으로 갔다가 그대로 돌아오게 한다. 값은 받는 쪽에서 한 번 더 판정한다.
   const current = accountRoutes.some((route) => isCurrentRoute(pathname, route));
-  return (
-    <AccountMenu
-      returnPath={current ? undefined : pathname}
-      current={current}
-      initialSession={initialSession}
-    />
-  );
+  return <AccountMenu {...props} returnPath={current ? undefined : pathname} current={current} />;
 }
 
 function AccountMenu({
   returnPath,
   current = false,
-  initialSession
+  initialSession,
+  initialReadiness
 }: AccountHubProps & { readonly returnPath?: string; readonly current?: boolean }) {
   const view = useAccountSession(initialSession);
-  const client = useQueryClient();
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const { signOut, pending: signingOut } = useSignOut();
+  const [signingIn, setSigningIn] = useState(false);
+  const pending = signingIn || signingOut;
+  const dotId = useId();
+  const active = view.error == null && view.session?.state === 'active' ? view.session : null;
   const unavailable = isAccountDependencyUnavailableError(view.error);
   const signedIn = view.session?.state === 'active' || view.session?.state === 'uninitialized';
 
   async function login() {
-    setPending(true);
+    setSigningIn(true);
     try {
       await signInWithGoogle(returnPath);
     } catch {
       notifyFailure('Google 로그인을 시작하지 못했어요.');
-      setPending(false);
-    }
-  }
-
-  async function logout() {
-    setPending(true);
-    try {
-      await signOutAndDiscardAccountCache(client);
-      // 이전 계정으로 렌더된 RSC와 router 상태를 남기지 않는다.
-      router.refresh();
-    } catch (error) {
-      // provider 호출이 실패했을 때만 로그아웃 자체가 안 됐다고 말한다. 그 뒤 단계의 실패는 로그아웃
-      // 여부를 말해 주지 않으므로 확인하지 못했다고만 한다. 네트워크 실패도 세션 생존을 보장하지 않는다.
-      const copy = customerStateCopy(
-        isProviderAuthError(error) ? 'cell.sign-out-failed' : 'cell.sign-out-unconfirmed'
-      );
-      notifyFailure(
-        copy.title,
-        copy.detail.length > 0 ? { description: copy.detail.join(' ') } : undefined
-      );
-    } finally {
-      setPending(false);
+      setSigningIn(false);
     }
   }
 
@@ -128,12 +110,25 @@ function AccountMenu({
       <DropdownMenuTrigger
         render={<Button variant='ghost' className={ACCOUNT_TRIGGER} />}
         aria-label='계정 메뉴'
+        aria-describedby={active === null ? undefined : dotId}
         aria-current={current ? 'page' : undefined}
       >
         <AccountSlotFace
           initial={accountInitial(view)}
           label={accountLabel(view)}
           alert={unavailable}
+          mark={
+            active === null ? null : (
+              <SetupDot
+                id={dotId}
+                scope={{
+                  principalId: active.principalId,
+                  workspaceId: active.workspace.workspaceId
+                }}
+                initialReadiness={initialReadiness}
+              />
+            )
+          }
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent className='min-w-56 rounded-panel' side='bottom' align='end'>
@@ -159,7 +154,7 @@ function AccountMenu({
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           {signedIn ? (
-            <DropdownMenuItem disabled={pending} onClick={() => void logout()}>
+            <DropdownMenuItem disabled={pending} onClick={() => void signOut()}>
               <IconLogout /> 로그아웃
             </DropdownMenuItem>
           ) : (
