@@ -15,6 +15,7 @@ import {
   type CurrentSessionV1Response
 } from '@/api/account';
 import {
+  isProviderAuthError,
   signOutFromProvider,
   useProviderSubject,
   type ProviderSubject
@@ -25,6 +26,8 @@ export interface AccountSessionView {
   readonly isPending: boolean;
   readonly error: unknown;
   readonly principalId: string | null;
+  /** provider가 로그인 주체를 지금 아는가다. 처음 관측하기 전과 세션을 다시 확인하는 동안은 false다. 처음 관측하기 전에는 서버가 같은 요청에서 읽은 답을 화면이 그대로 써도 된다. */
+  readonly isObserved: boolean;
   readonly refetch: () => void;
 }
 
@@ -82,29 +85,28 @@ function useTakesOverServerRender(): boolean {
   );
 }
 
-/** 세션 조회 하나를 화면이 읽는 모습으로 바꾼다. `asks`가 거짓이면 다른 자리가 받은 답만 읽고 스스로 묻지 않는다. */
-function useSessionView(subject: ProviderSubject, asks: boolean): AccountSessionView {
-  const query = accountQueries.session(subject);
-  const session = useQuery(asks ? query : { ...query, enabled: false });
+/** 세션 조회 하나를 화면이 읽는 모습으로 바꾼다. */
+function useSessionView(subject: ProviderSubject): AccountSessionView {
+  const session = useQuery(accountQueries.session(subject));
   const refetch = () => void session.refetch();
   if (useTakesOverServerRender())
-    return { session: undefined, isPending: true, error: null, principalId: null, refetch };
+    return {
+      session: undefined,
+      isPending: true,
+      error: null,
+      principalId: null,
+      isObserved: false,
+      refetch
+    };
   return {
     session: session.data,
     // provider 주체를 아직 모르는 동안 query는 idle이다. 화면에는 "확인 중"과 같은 사실이다.
     isPending: session.isPending,
     error: session.error,
     principalId: session.data?.state === 'active' ? session.data.principalId : null,
+    isObserved: subject !== undefined,
     refetch
   };
-}
-
-/**
- * 위 머리의 계정 자리가 받은 답을 같이 읽는다. 스스로 묻지 않는 이유는 이 자리가 계정 자리보다 먼저 붙을 수 있기 때문이다. 그때 물으면 서버가 이미 읽어 함께
- * 보낸 답을 두고 같은 조회를 한 번 더 보낸다. 계정 자리는 모든 업무 화면의 셸에 있고, 넘겨받은 답이 없으면 그 자리가 묻는다.
- */
-export function useSharedAccountSession(): AccountSessionView {
-  return useSessionView(useProviderSubject(), false);
 }
 
 /**
@@ -123,7 +125,7 @@ export function useAccountSession(
   const client = useQueryClient();
   const subject = useProviderSubject();
   plantServerSession(client, subject, serverSession);
-  const view = useSessionView(subject, true);
+  const view = useSessionView(subject);
 
   useEffect(() => {
     // 관측 전에는 버릴 기준이 없다. 여기서 지우면 아직 유효한 답을 이유 없이 다시 묻는다.
@@ -151,4 +153,9 @@ export function useAccountSession(
 export async function signOutAndDiscardAccountCache(client: QueryClient): Promise<void> {
   await signOutFromProvider();
   await discardAccountCache(client);
+}
+
+/** 로그아웃 자체가 안 된 실패인가다. 아니면 그 뒤 단계의 실패라 로그아웃됐는지 알 수 없다. shell을 부르는 일은 이 파일이 맡는다(ADR 0075). */
+export function isSignOutRejected(error: unknown): boolean {
+  return isProviderAuthError(error);
 }
