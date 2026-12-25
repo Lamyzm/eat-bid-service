@@ -6,6 +6,8 @@
 - Supersedes: 없음
 - 예외: 개찰 하루 응답 `getOpeningDay`는 낙찰 업체 이름을 싣지만 결정 6의 이용권 판정을 걸지 않는다. 그 대신 최근 366일만 연다
   ([ADR 0134](0134-reserve-price-draw-and-opening-day.md) 결정 6).
+- 부분 대체: 결정 6이 이용권 판정을 걸라고 한 응답 다섯 가운데 명단(`getAuctionRoster`, `listAuctionRosters`)은
+  [ADR 0145](0145-opening-rosters-do-not-ask-for-a-pass.md)가 바꿨다. 명단은 이용권을 묻지 않는다. 나머지 넷과 업체 검색·상세는 그대로다.
 - 부분 대체: 결정 3의 "그날 밤 빌드까지 어긋날 수 있다"와 Consequences의 "업체 상세의 숫자는 전날 밤 빌드까지다"는
   [ADR 0141](0141-firm-rounds-read-fresh-collections.md)이 바꿨다. 업체 상세와 `자주 넣는 업체`는 build 뒤에 수집한 공고까지 읽는다.
 - 함께 보는 결정: [ADR 0034](0034-mart-build-identity-and-atomic-activation.md)(build 원장·원자적 활성화·partition 처방),
