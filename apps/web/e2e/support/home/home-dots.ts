@@ -32,9 +32,9 @@ function listen() {
       const flight = flightOf(this.canvas);
       flight.push(frame);
       // 이 프레임의 일이 모두 끝난 뒤에 재야 눈에 보인 칸과 견준다. 점을 그린 뒤에 칸이 더 옮겨졌을 수 있다. 바쁜 기계에서 타이머가 다음 프레임보다
-      // 늦게 돌면 칸은 이미 다음 자리에 있으므로 견주지 않는다.
+      // 늦게 돌면 칸은 이미 다음 자리에 있으므로 견주지 않는다. 점을 그리지 않고 canvas를 걷은 프레임도 마찬가지로 칸만 옮겨져 있다.
       window.setTimeout(() => {
-        if (flight.at(-1) !== frame) return;
+        if (flight.at(-1) !== frame || !this.canvas.isConnected) return;
         const tile = document.querySelector('[data-tile="results"]')!.getBoundingClientRect();
         for (const { x, y } of frame)
           strayed.push(Math.max(tile.left - x, x - tile.right, tile.top - y, y - tile.bottom));
