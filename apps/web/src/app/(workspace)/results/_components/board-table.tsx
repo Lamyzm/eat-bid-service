@@ -67,7 +67,7 @@ export function RowNotice({
         variant='ghost'
         interaction='quiet'
         data-row-pick={auctionId}
-        aria-label={`${name} 값 보기`}
+        aria-label={`${name} 공고 값 보기`}
         aria-pressed={picked}
         tabIndex={tabIndex}
         className='absolute inset-0 h-auto rounded-focus p-0 hover:bg-transparent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-brand'
