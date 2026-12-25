@@ -27,6 +27,8 @@ export default defineConfig({
     '**/cache-invalidation.spec.ts',
     '**/server-read-reuse.spec.ts',
     '**/menu-instant.spec.ts',
+    // 링크를 미리 받는 동작이 값을 정하지 않는지는 미리 받는 프로덕션 build만 말해 준다(#1399).
+    '**/unopened-prefetch.spec.ts',
     // 랜딩 두 벌이 정적 화면인지는 프로덕션 build만 말해 준다(#1269).
     '**/landing-static.spec.ts',
     '**/landing-narrow.spec.ts',

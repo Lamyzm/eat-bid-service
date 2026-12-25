@@ -7,6 +7,7 @@ import { TableCell, TableHead, TableRow } from '@/shared/ui/table';
 
 import type { NoticeValueRead } from '../hooks/use-notice-values';
 import type { NoticeLine } from '@/app/(workspace)/work/_utils/present-notices';
+import { OpenValueLink } from './open-value-link';
 import { NoticeValue } from './value-cell';
 
 interface NoticeRowProps {
@@ -72,7 +73,18 @@ export const NoticeRow = memo(function NoticeRow({
       <TableCell data-column='floor'>{line.floorRate}</TableCell>
       <TableCell data-column='base'>{line.baseAmount}</TableCell>
       <TableCell data-column='value'>
-        <NoticeValue read={value} marked={marked} />
+        <NoticeValue
+          read={value}
+          marked={marked}
+          open={
+            <OpenValueLink
+              auctionId={line.id}
+              school={line.school}
+              tabIndex={stop ? 0 : -1}
+              className='in-data-selected:bg-panel in-data-selected:hover:bg-(--eb-tile-teal)'
+            />
+          }
+        />
       </TableCell>
     </TableRow>
   );

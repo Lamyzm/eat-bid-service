@@ -9,7 +9,7 @@ import { presentValueCell } from './present-values';
 export type ValueRowOf = (auctionId: string) => NoticeValueRowWire | null | 'waiting';
 
 /**
- * 값이 있는 첫 공고다. 이용권이 없어 가려진 값도 있는 값으로 본다. 하나도 없으면 목록의 첫 공고다. 답이 오지 않은 공고를 만나면 고르지 않는다 — 먼저 세웠다가
+ * 값이 있는 첫 공고다. 이용권이 없어 가려진 값과 공고를 열면 나오는 값도 있는 값으로 본다. 하나도 없으면 목록의 첫 공고다. 답이 오지 않은 공고를 만나면 고르지 않는다 — 먼저 세웠다가
  * 바꾸면 누르려던 단추가 다른 공고의 것이 된다. 첫 쪽만 보아 이어 읽은 쪽은 기다리지 않는다.
  */
 export function firstNotice(
@@ -26,5 +26,5 @@ export function firstNotice(
 
 function hasValue(row: NoticeValueRowWire): boolean {
   const cell = presentValueCell(row);
-  return cell.kind !== 'absent' || cell.reason === 'no-pass';
+  return cell.kind !== 'absent' || cell.reason === 'no-pass' || cell.reason === 'not-opened';
 }
