@@ -11,10 +11,10 @@ import { auctionQueries } from '@/api/auctions';
 import { useAccountBusinesses } from '@/app/(workspace)/openings/_hooks/use-account-businesses';
 import type { ReplayItem } from '@/app/(workspace)/openings/_utils/replayable';
 
-import { Player } from '../utils/player';
+import { heldPlayer, type HeldPlayer } from '../utils/held-player';
+import type { Player } from '../utils/player';
 import { replayOf, type Replay } from '../utils/replay-model';
 import type { Film } from '../utils/replay-picture';
-import { timelineOf } from '../utils/timeline';
 
 export type FilmRead =
   | { readonly kind: 'pending' }
@@ -48,19 +48,8 @@ export function useReplayFilm(item: ReplayItem | null, takes: number): FilmRead 
 }
 
 function usePlayerOf(replay: Replay | null, takes: number): Player | null {
-  const [held, setHeld] = useState<{ readonly key: string; readonly player: Player } | null>(null);
-  if (replay === null) {
-    if (held !== null) setHeld(null);
-    return null;
-  }
-  const story = {
-    bidCount: replay.bids.length,
-    withDraw: replay.draw !== null,
-    awarded: replay.winner !== null
-  };
-  const key = [replay.auctionId, takes, story.bidCount, story.withDraw, story.awarded].join();
-  if (held?.key === key) return held.player;
-  const player = new Player(timelineOf(story), { fromStart: takes > 0 });
-  setHeld({ key, player });
-  return player;
+  const [held, setHeld] = useState<HeldPlayer | null>(null);
+  const next = replay === null ? null : heldPlayer(held, replay, takes);
+  if (next !== held) setHeld(next);
+  return next?.player ?? null;
 }

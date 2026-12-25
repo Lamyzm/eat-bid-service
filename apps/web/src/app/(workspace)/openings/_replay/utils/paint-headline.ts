@@ -66,7 +66,7 @@ function rowsOf(
   while (size > SIZE.least && widthOf(frame, parts, size) > room) size -= SIZE.step;
   const last = parts.at(-1);
   if (last === undefined || parts.length === 1 || widthOf(frame, parts, size) <= room)
-    return { size, rows: [{ y: Y.one, parts }] };
+    return { size, rows: [{ y: Y.one, parts: shortened(frame, parts, size, room) }] };
   return {
     size,
     rows: [

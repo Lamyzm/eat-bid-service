@@ -1,6 +1,6 @@
 /**
  * @module 책임: 다시 보기를 여닫을 때 어느 자리에서 넓어지고 어디로 돌아갈지와, 자판의 초점이 갈 곳을 정한다. 링크로 바로 열면 넓어질 줄이 없어 무대가 바로 서고
- * 초점도 옮기지 않는다.
+ * 초점도 옮기지 않는다. 한 번 닫은 뒤에는 어느 길로 다시 열어도 갈 곳을 잃은 초점을 재생 단추로 옮긴다.
  */
 'use client';
 
@@ -33,7 +33,7 @@ export function useReplayDoors({
   const playButton = useRef<HTMLButtonElement>(null);
   const pressed = useRef(false);
   const wasOpen = useRef(false);
-  /** 한 번 닫았다. 그 뒤로는 브라우저의 앞으로 가기로 다시 열려도 초점이 하루 그림에 있었다. */
+  /** 한 번 닫았다. 그 뒤로는 앞으로 가기나 링크로 다시 열려도 초점이 하루 그림에 있었다. */
   const hasClosed = useRef(false);
   const lastId = useRef<string | null>(null);
 

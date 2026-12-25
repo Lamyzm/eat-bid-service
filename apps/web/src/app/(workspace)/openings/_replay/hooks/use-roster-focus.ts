@@ -10,14 +10,15 @@ import type { RosterLine } from '../utils/roster-list';
 
 export function useRosterFocus(lines: readonly RosterLine[], kind: string) {
   const ref = useRef<HTMLDivElement>(null);
-  const isInside = useRef(false);
+  const inside = useRef<'no' | 'by-mouse' | 'by-keyboard'>('no');
   const [lastId, setLastId] = useState<string | null>(null);
 
   useLayoutEffect(() => {
-    if (!isInside.current || document.activeElement !== document.body) return;
+    if (inside.current === 'no' || document.activeElement !== document.body) return;
+    // 마우스로 눌러 둔 업체는 초점만 돌려놓는다. 거기까지 스크롤하면 낙찰 행과 하한 구분선이 보이지 않는다.
     rowsIn(ref.current)
       .find(({ dataset }) => dataset.bid === lastId)
-      ?.focus();
+      ?.focus({ preventScroll: inside.current === 'by-mouse' });
     // 명단을 새로 세울 때만 돌려놓는다.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
@@ -26,11 +27,11 @@ export function useRosterFocus(lines: readonly RosterLine[], kind: string) {
     ref,
     stopId: stopOf(lines, lastId),
     onFocus: ({ target }: FocusEvent<HTMLElement>) => {
-      isInside.current = true;
+      inside.current = target.matches(':focus-visible') ? 'by-keyboard' : 'by-mouse';
       setLastId(target.dataset.bid ?? null);
     },
     onBlur: () => {
-      isInside.current = false;
+      inside.current = 'no';
     },
     onKeyDown: (event: KeyboardEvent) => {
       const rows = rowsIn(ref.current);

@@ -90,6 +90,51 @@ test('누른 줄이 넓어지며 무대가 된다', async ({ page }) => {
   expect(await lasted.evaluate(({ promise }) => promise)).toBeGreaterThan(500);
 });
 
+test('링크로 들어와 닫는 동안에도 보던 그림이 남아 있다', async ({ page }) => {
+  await openReplay(page, 'usual', { play: '1' });
+  await stages(page).last().click();
+  await expect(playButton(page)).toHaveText('처음부터 보기');
+  // 낙찰의 노란 표시가 그려진 장을 센다. 양옆에서 돌아오는 하루 그림에도 노란 점이 조금 있어 그보다 많은 장만 본다.
+  const drawn = await theater(page).evaluateHandle((box, AWARD_MARK) => {
+    const picture = box.querySelector('canvas')!;
+    const { promise, resolve } = Promise.withResolvers<number>();
+    let frames = 0;
+    const watch = () => {
+      if (!box.isConnected) return resolve(frames);
+      if (box.getAttribute('data-open') === 'false') {
+        const { data } = picture
+          .getContext('2d')!
+          .getImageData(0, 0, picture.width, picture.height);
+        const isAward = (red: number, at: number) =>
+          at % 4 === 0 && red > 200 && data[at + 1]! > 140 && data[at + 2]! < 110;
+        if (data.filter(isAward).length > AWARD_MARK) frames += 1;
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+    return { promise };
+  }, 100);
+  await page.keyboard.press('Escape');
+  expect(await drawn.evaluate(({ promise }) => promise)).toBeGreaterThan(3);
+});
+
+test('재생하는 동안 업체를 눌러 두어도 결과 명단은 낙찰 업체가 보이는 자리에서 열린다', async ({
+  page
+}) => {
+  await openReplay(page, 'usual');
+  await stages(page).nth(2).click();
+  await expect(roster(page).locator('[data-awarded]')).toHaveCount(0);
+  const firms = roster(page).getByRole('button');
+  const rates = (await firms.allTextContents()).map((text) => Number(/([\d.]+)%/u.exec(text)?.[1]));
+  // 금액이 가장 높은 업체는 결과 명단의 맨 아래라 낙찰 업체와 함께 보이지 않는다.
+  const highest = firms.nth(rates.indexOf(Math.max(...rates)));
+  await playButton(page).click();
+  await highest.click();
+  await expect(playButton(page)).toHaveText('처음부터 보기', { timeout: 20_000 });
+  await expect(roster(page).locator('[aria-pressed="true"]')).toBeFocused();
+  await expect(roster(page).locator('[data-awarded]')).toBeInViewport({ ratio: 1 });
+});
+
 test('명단은 Tab 한 자리이고, 화살표로 업체를 옮기며, 공고를 넘겨도 초점을 잃지 않는다', async ({
   page
 }) => {
