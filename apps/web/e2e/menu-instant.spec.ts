@@ -25,9 +25,9 @@ test('화면을 10분 본 뒤 메뉴를 눌러도 자료를 기다리지 않고 
   await page.waitForLoadState('networkidle');
   await page.clock.fastForward(IDLE);
 
-  // 이제부터 성적 화면으로 가는 서버 요청은 미리 받기든 이동이든 모두 늦는다. 틀을 다시 받아야 하면 화면이 그만큼 멈춘다.
+  // 이제부터 넣을 공고 화면으로 가는 서버 요청은 미리 받기든 이동이든 모두 늦는다. 틀을 다시 받아야 하면 화면이 그만큼 멈춘다.
   await page.route(
-    (url) => url.pathname === '/review',
+    (url) => url.pathname === '/work',
     async (route) => {
       await new Promise((resolve) => setTimeout(resolve, SERVER_DELAY_MILLISECONDS));
       await route.continue();
@@ -35,10 +35,10 @@ test('화면을 10분 본 뒤 메뉴를 눌러도 자료를 기다리지 않고 
   );
   await page
     .getByRole('navigation', { name: '주 메뉴' })
-    .getByRole('link', { name: '성적' })
+    .getByRole('link', { name: '넣을 공고' })
     .click();
-  await expect(page).toHaveURL(/\/review$/, { timeout: INSTANT_MILLISECONDS });
-  await expect(page.getByRole('heading', { name: '성적', level: 1 })).toBeVisible({
+  await expect(page).toHaveURL(/\/work$/, { timeout: INSTANT_MILLISECONDS });
+  await expect(page.getByRole('heading', { name: '넣을 공고', level: 1 })).toBeVisible({
     timeout: INSTANT_MILLISECONDS
   });
   await expect(page.locator('[data-slot="skeleton"]').first()).toBeVisible({

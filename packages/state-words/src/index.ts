@@ -30,7 +30,7 @@ export type {
   StateTone,
   StateWeight,
 } from "./entry.js";
-export { businessNumberText, dayText, elapsedText, fullDayText, minutesBetween, objectParticle, percentText, timeText } from "./format.js";
+export { businessNumberText, dayText, elapsedText, fullDayText, minutesBetween, objectParticle, percentText, timeLeftText, timeText } from "./format.js";
 export {
   OPERATOR_REASONS,
   type CustomerView,
@@ -46,6 +46,7 @@ export {
   VALUE_MODEL_SELECTION_REASONS,
   valueModelSelectionReasonText,
   valueModelsBasisText,
+  valueModelsPanelBasisText,
   valueModelsSummaryText,
   valueModelWinsText,
   valueModelWords,

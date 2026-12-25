@@ -60,7 +60,7 @@ export const BID_BOARD_FACET_READER = Symbol("BID_BOARD_FACET_READER");
 export const BID_BOARD_ARRIVAL_READER = Symbol("BID_BOARD_ARRIVAL_READER");
 /** 넣을 공고 `이 품목 첫 공고` 판정 재료 읽기다(#505, #919). */
 export const BID_BOARD_ITEM_HISTORY_READER = Symbol("BID_BOARD_ITEM_HISTORY_READER");
-/** 결과 화면 `내 공고`의 계정 단위 장부·달 칩·바뀐 줄 읽기다(#924). */
+/** 결과 화면 `내 공고`의 계정 단위 장부·달 칩 읽기다(#924). */
 export const MY_AUCTION_LEDGER_READER = Symbol("MY_AUCTION_LEDGER_READER");
 /** 결과 화면 `내 지역 다른 공고`의 회차 사실·지역 읽기다(#924). */
 export const AREA_AWARDS_READER = Symbol("AREA_AWARDS_READER");

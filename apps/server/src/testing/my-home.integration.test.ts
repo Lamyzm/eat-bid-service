@@ -89,7 +89,7 @@ describe("홈 집계 PostgreSQL 읽기", () => {
         transaction: (work) => database.transaction((transaction) => work(transaction), { isolationLevel: "repeatable read", accessMode: "read only" }),
       });
       const clock = fixedClock(NOW);
-      const ledgerRows = new DrizzleMyAuctionLedgerReader(database);
+      const ledgerRows = new DrizzleMyAuctionLedgerReader();
       const homeRows = new DrizzleMyHomeReader();
       const replay = new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database));
 

@@ -1,10 +1,9 @@
-/** @module 책임: 계정 단위 장부·바뀐 줄 record를 공개 V1 응답으로 옮긴다. 줄 꼴은 사업장별 장부의 변환을 그대로 쓴다. */
-import type { MyAuctionLedgerArrivalsV1Response, MyAuctionLedgerV1Response } from "@eatbid/contracts";
+/** @module 책임: 계정 단위 장부 record를 공개 V1 응답으로 옮긴다. 줄 꼴은 사업장별 장부의 변환을 그대로 쓴다. */
+import type { MyAuctionLedgerV1Response } from "@eatbid/contracts";
 
 import { bigintText, collectedIfAsked, instantText } from "../../../../platform/http/wire";
 import type { AuctionLedgerRowRecord } from "../../application/auction-ledger-row";
 import type { MyAuctionLedgerRecord } from "../../application/my-auction-ledger";
-import type { MyAuctionLedgerArrivalsRecord } from "../../application/my-auction-ledger-arrivals";
 import { replayBuildWire, rowWire } from "./auction-ledger.presenter";
 
 /**
@@ -56,19 +55,5 @@ export function toMyAuctionLedgerResponse(
       },
       ...replayBuildWire(record.replayBuild),
     },
-  };
-}
-
-export function toMyAuctionLedgerArrivalsResponse(record: MyAuctionLedgerArrivalsRecord): MyAuctionLedgerArrivalsV1Response {
-  if (record.kind === "reload") return { kind: "reload", asOf: instantText(record.asOf) };
-  return {
-    kind: "rows",
-    ids: record.keys.map((key) => ({
-      auctionId: bigintText(key.auctionAttemptId),
-      businessId: bigintText(key.registeredBusinessId),
-      arrivedAt: instantText(key.arrivedAt),
-    })),
-    throughBuildId: bigintText(record.throughBuildId),
-    asOf: instantText(record.asOf),
   };
 }

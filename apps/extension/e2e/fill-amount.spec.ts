@@ -67,11 +67,10 @@ test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르�
 
   await panel.getByTestId('panel-fill').click();
 
-  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
-  // 같게 넣었으면 판정 말 하나만 둔다. eaT 칸 %·원은 다르게 넣었을 때만 보인다.
-  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
-  await expect(panel.getByTestId('panel-field')).toHaveCount(0);
-  await expect(panel.getByTestId('panel-fill')).toHaveText('해들푸드 다시 넣기');
+  await expect(panel.getByTestId('panel-compare')).toHaveText('eaT 금액 칸 3,503,135원eatbid 값과 같아요');
+  // 같게 들어갔으면 넣기 단추를 흐리게 둔다. 자리와 글은 그대로라 다시 누를 수 있다.
+  await expect(panel.getByTestId('panel-fill')).toHaveText('해들푸드 금액 칸에 넣기');
+  await expect(panel.getByTestId('panel-fill')).not.toHaveClass(/\bpri\b/u);
   await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
   // eaT가 칸 옆에 보이는 %가 패널의 %와 같다. 사장님은 이 %로 맞춘다.
   await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 88.463%)');
@@ -87,7 +86,7 @@ test('소수 넷째 자리 %도 패널과 eaT 칸 옆 표시가 같은 88.463로
   await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(panel.getByTestId('panel-won')).toHaveText('3,503,155원');
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
+  await expect(panel.getByTestId('panel-compare')).toContainText('eatbid 값과 같아요');
   await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 88.463%)');
   await panel.close();
   await eat.close();
@@ -121,7 +120,8 @@ test('eaT가 합성 키를 받지 않아 투찰률이 안 바뀌면 들어갔다
   const eat = await openEat({ ...HAEDEUL, synthetic: 'ignore' });
   const panel = await openPanelFor(browser, eat);
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 다르게 넣음');
+  await expect(panel.getByTestId('panel-compare')).toHaveAttribute('data-result', 'differs');
+  await expect(panel.getByTestId('panel-compare')).toContainText('eaT 화면 표시가 달라요. 칸을 확인해 주세요');
   await expect(eat.getByTestId('fake-bid-rate')).toHaveText('');
   await panel.close();
   await eat.close();
@@ -131,14 +131,16 @@ test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금�
   const eat = await openEat(HAEDEUL);
   const panel = await openPanelFor(browser, eat);
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
+  await expect(panel.getByTestId('panel-compare')).toContainText('eatbid 값과 같아요');
   const valueRequests = async () => (await fakeServerRequests(panel, siteOrigin)).filter((request) => VALUE_PATH.test(request.path)).length;
   const asked = await valueRequests();
 
   await eat.getByTestId('fake-amount').fill('3541000');
   await eat.getByTestId('fake-amount').press('0');
-  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 다르게 넣음');
   await expect(panel.getByTestId('panel-field')).toHaveText('35,410,000원');
+  await expect(panel.getByTestId('panel-compare')).toContainText('31,906,865원 높아요');
+  // 다르면 다시 누를 수 있게 넣기 단추가 검정 그대로다.
+  await expect(panel.getByTestId('panel-fill')).toHaveClass(/\bpri\b/u);
   expect(await valueRequests()).toBe(asked);
   await panel.close();
   await eat.close();

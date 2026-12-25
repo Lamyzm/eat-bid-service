@@ -8,6 +8,9 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 
 # 확장 다음 버전 명세 — 화면·계약·구현 순서 (#565)
 
+> 2026-12-25: 화면은 #1390의 확정 시안대로 구현했고 계약은 `getMyPanelNotice`(#1389) 하나로 바뀌었다. 무엇이 달라졌는지는 PDR-0023의
+> "2026-12-25에 고친 것"이 정본이고, 이 문서에서 그와 다른 자리(§3의 배치와 문구, §4의 `include` 확장)는 구현하지 않은 초안이다.
+
 결정: [PDR-0023](../decisions/0023-extension-panel-per-eat-screen.md)(Proposed). 까닭과 흐름: [`plan.md`](plan.md). 이 문서는 구현 issue가
 그대로 가져갈 화면 상태, 계약 초안, 시험, 순서를 적는다. 구현은 새 기능 멈춤(2026-12-10)이 풀린 뒤다.
 

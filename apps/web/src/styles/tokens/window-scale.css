@@ -4,10 +4,13 @@
    JS로 창을 재지 않아 서버가 그린 첫 그림부터 맞는다.
 
    표지(`data-window-scale`)를 단 화면에만 건다. 옛 화면은 폭 규칙이 달라 그대로 두고, 메뉴를 새 화면으로 바꿀 때(#1185) 표지를 빼고 `:root` 전체에
-   건다. 위 머리 높이는 px라 글자가 커지면 머리 안쪽이 넘치므로 같은 자리에서 rem으로 바꾼다. */
+   건다. 위 머리 높이는 px라 글자가 커지면 머리 안쪽이 넘치므로 같은 자리에서 rem으로 바꾼다. 640보다 좁은 창은 이 규칙으로 커지지 않고 머리가 두
+   줄이라(workspace-layout.css) 높이를 건드리지 않는다. */
 :root:has([data-window-scale='on']) {
   font-size: max(100%, min(200%, 4.8px + min(0.5833vw, 1.1852vh)));
 }
-:root:has([data-window-scale='on']) [data-workspace-shell] {
-  --workspace-header-height: 3.25rem;
+@variant sm {
+  :root:has([data-window-scale='on']) [data-workspace-shell] {
+    --workspace-header-height: 3.25rem;
+  }
 }

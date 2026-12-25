@@ -11,6 +11,12 @@ export interface ValueModelWords {
   readonly description: string;
 }
 
+/**
+ * 이름에 조사를 붙인 주격 글이다. 영문과 숫자로 끝나는 이름은 읽는 소리(`V6` 브이육, `K2` 케이투)로 조사가 정해져 받침 규칙으로 고를 수 없으므로
+ * 이름마다 적는다. 여기 없는 모델은 이름 없이 쓴다.
+ */
+const MODEL_SUBJECTS: Readonly<Record<string, string>> = { k2: "K2가", v6: "V6이", b0: "B0이" };
+
 const MODELS: Readonly<Record<string, ValueModelWords>> = {
   k2: { name: "K2", description: "전국 공고로 배운 신경망이 공고마다 고른 값" },
   v6: { name: "V6", description: "이 사업장 지난 공고를 바탕으로, 공고마다 기초금액과 참여 업체 수에 맞춰 고른 값" },
@@ -45,7 +51,8 @@ export interface ValueModelSelectionReasonInput {
 }
 
 /**
- * 이번 달 선정 이유 한 줄이다. 유지 문장은 비교 대상(2등이 아니라 지난달 선정)을 앞에 둔다(소리 내 읽기 리뷰). `kept`는 1등과 지난달 선정(= 이번 달 선정)의 재생 낙찰 차이(N)와 바꾸는 기준(M)을 업체마다 넣는다.
+ * 이번 달 선정 이유 한 줄이다. 유지 문장은 무엇을 쓰는지(지난달과 같음)를 먼저 말하고, 1등을 두고도 바꾸지 않은 까닭을 뒤에 둔다. `kept`는 1등과
+ * 지난달 선정(= 이번 달 선정)의 재생 낙찰 차이(N)와 바꾸는 기준(M)을 업체마다 넣는다.
  *
  * M은 "이만큼 차이가 나면 바꾼다"의 가장 작은 건수다: 규칙이 `차이 > 배수 × √1등`이고 차이는 정수라 `내림(배수 × √1등) + 1`이다. 소수
  * (6.0건)나 반올림(1등 18건이면 6.36 → 6)을 보이면 "6건 차이인데 왜 유지냐"처럼 문장과 규칙이 어긋나므로, 늘 N < M이 되는 이 정수를 쓴다.
@@ -57,12 +64,13 @@ export function valueModelSelectionReasonText(input: ValueModelSelectionReasonIn
   const wins = models.map((line) => line.windowWins);
   const selectedWins = models.find((line) => line.modelId === selection.modelId)?.windowWins ?? null;
   if (margin === undefined || selectedWins === null || wins.length === 0 || wins.some((value) => value === null)) {
-    return "1등과 지난달 선정의 차이가 변경 기준에 못\u00a0미쳐 유지";
+    return "지난달과 같아요. 1등과 차이가 작아 바꾸지 않았어요";
   }
-  const leaderWins = Math.max(...wins.map((value) => value ?? 0));
+  const leader = models.reduce((best, line) => ((line.windowWins ?? 0) > (best.windowWins ?? 0) ? line : best));
+  const leaderWins = leader.windowWins ?? 0;
   const threshold = Math.floor(margin * Math.sqrt(leaderWins)) + 1;
-  // `못 미쳐`는 줄 바뀌지 않는 빈칸(U+00A0)으로 잇는다. 좁은 판에서 `못`만 윗줄에 남으면 뜻이 끊겨 읽힌다.
-  return `1등과 지난달 선정이 ${leaderWins - selectedWins}건 차이라 변경 기준 ${threshold}건에 못\u00a0미쳐 유지`;
+  const subject = MODEL_SUBJECTS[leader.modelId];
+  return `지난달과 같아요. ${subject === undefined ? "1등이" : `1등 ${subject}`} 낙찰 ${leaderWins - selectedWins}건 앞서지만, ${threshold}건 이상 앞서야 바꿔요`;
 }
 
 export type ValueModelSelectionReasonCode = ValueModelSelectionReasonInput["selection"]["reason"];
@@ -84,6 +92,11 @@ export function valueModelWinsText(wins: number | null): string {
  */
 export function valueModelsBasisText(auctions: number): string {
   return `아래 낙찰 건수는 넣은 공고 ${auctions}건에서 이 사업장 값만 모델 값으로 바꿔 다시 계산했어요(다른 업체 값과 예정가격은 그대로)`;
+}
+
+/** 확장 패널의 모델 칸을 펼친 면의 첫 줄이다. 낙찰 건수가 바로 위 접힌 칸에 있어 `아래`라고 쓰지 않는다. */
+export function valueModelsPanelBasisText(auctions: number): string {
+  return `낙찰 건수는 넣은 공고 ${auctions}건에서 이 사업장 값만 모델 값으로 바꿔 다시 계산했어요`;
 }
 
 /** 목록을 여는 줄의 글이다. 기간은 `2026-06~11`처럼 같은 해면 끝 달만 줄인다. */

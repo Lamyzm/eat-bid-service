@@ -2,7 +2,7 @@
  * @module 책임: 넣을 공고(`/work`, #1249)의 칸 여닫기(누름·자판·Esc·뒤로 가기, 다른 칸이 밀리지 않음), 고른 공고의 카드와 표의 값이 같은지, 방식 성적, 휴대폰의
  * 아래 판, 창 크기 열한 가지의 맞춤을 실제 브라우저에서 확인한다.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { settled, tileBoxes } from './support/home/home-page';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
@@ -24,6 +24,38 @@ test.use({ viewport: { width: 1366, height: 633 } });
 
 const SMALL_TILES = WORK_TILES.filter((id) => id !== 'list');
 const expanded = '[data-expanded]';
+
+type ValueRow = {
+  readonly auctionId: string;
+  national: { state: string };
+  readonly businesses: { cell: { state: string } }[];
+  summary: { kind: string; reason?: string };
+};
+
+/**
+ * 앞 공고 `count`건의 값을 지우고, 남은 것 가운데 값이 있는 첫 공고의 번호를 돌려준다. 시험 자료는 지금 마감 전인 공고만 내므로 앞 공고가 시각에 따라 바뀌고,
+ * 그 공고가 하한율 88%처럼 원래 값이 없을 수도 있다. 그래서 줄 번호를 못 박지 않고 응답에서 찾는다(#1411).
+ */
+async function blankLeadingValues(
+  page: Page,
+  { count, state, until }: { count: number; state: string; until?: Promise<void> }
+): Promise<{ readonly firstValued: Promise<string> }> {
+  const firstValued = Promise.withResolvers<string>();
+  await page.route('**/api/v1/me/notice-values*', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { rows: ValueRow[] };
+    for (const row of body.rows.slice(0, count)) {
+      row.national = { state };
+      for (const business of row.businesses) business.cell = { state };
+      row.summary = { kind: 'none', reason: state };
+    }
+    const first = body.rows.find(({ summary }) => summary.kind !== 'none');
+    if (first !== undefined) firstValued.resolve(first.auctionId);
+    await until;
+    await route.fulfill({ response, json: body });
+  });
+  return { firstValued: firstValued.promise };
+}
 
 test('작은 칸을 누르면 그 칸이 펼쳐지고, 다시 누르거나 Esc를 누르면 목록이 같은 자리로 돌아온다', async ({
   page
@@ -102,6 +134,31 @@ test('거름을 바꾸고 새 자료가 들어와도 다른 칸이 밀리지 않
   }
 });
 
+test('건수가 가장 큰 수보다 넓게 그려져도 칩과 목록 제목의 폭은 그대로다', async ({ page }) => {
+  await openWork(page);
+  // CI의 리눅스는 `10`을 `52`보다 1px 넓게 그린다(#1420). 환경과 시각에 기대지 않으려고 적힌 수의 글자 사이를 벌려 넓힌다.
+  const held = page.locator('#main-content [data-slot="held-count"]');
+  await expect(held.first()).toBeVisible();
+  const widths = () =>
+    held.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
+  const before = await widths();
+  await held.locator('span').evaluateAll((nodes) => {
+    for (const node of nodes) node.style.letterSpacing = '2em';
+  });
+  // 벌린 수가 모두 제 자리보다 넓어졌는지 먼저 본다. 넓어지지 않았으면 아래 단언이 아무것도 말하지 않는다.
+  const wider = await held
+    .locator('span')
+    .evaluateAll((nodes) =>
+      nodes.map(
+        (node) =>
+          node.getBoundingClientRect().width >
+          (node.parentElement?.getBoundingClientRect().width ?? Infinity)
+      )
+    );
+  expect(wider).toEqual(before.map(() => true));
+  expect(await widths()).toEqual(before);
+});
+
 test('품목 칸에서 직접 고르면 그 품목의 공고만 나오고 막대의 수와 목록 수가 같다', async ({
   page
 }) => {
@@ -167,23 +224,18 @@ test('처음 연 카드는 값이 있는 첫 공고이고, 앞선 하한율 88% 
   page
 }) => {
   // 첫 공고가 값을 내지 않는 공고인 날을 만든다.
-  await page.route('**/api/v1/me/notice-values*', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    const first = body.rows[0];
-    first.national = { state: 'floor-rate-excluded' };
-    for (const business of first.businesses) business.cell = { state: 'floor-rate-excluded' };
-    first.summary = { kind: 'none', reason: 'floor-rate-excluded' };
-    await route.fulfill({ response, json: body });
+  const { firstValued } = await blankLeadingValues(page, {
+    count: 1,
+    state: 'floor-rate-excluded'
   });
   await openWork(page);
   await expect(rows(page).first().locator('[data-column="value"]')).toHaveText('–');
   await expect(rows(page).first().locator('[aria-current="true"]')).toHaveCount(0);
-  // 마감이 지난 공고는 목록에서 빠진다. 시각에 따라 둘째 줄도 값이 없을 수 있어 값이 있는 첫 줄을 찾는다.
-  const valued = rows(page).filter({
-    hasNot: page.locator('[data-column="value"]', { hasText: /^–$/ })
-  });
-  await expect(valued.first().locator('[aria-current="true"]')).toHaveCount(1);
+  await expect(rows(page).locator('[aria-current="true"]')).toHaveCount(1);
+  await expect(rows(page).locator(`[data-notice="${await firstValued}"]`)).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
   await expect(card(page).locator('[data-slot="card-values"]')).toBeVisible();
   // 값 없는 공고도 눌러 그대로 볼 수 있다.
   await rows(page).first().locator('[data-notice]').click();
@@ -192,16 +244,10 @@ test('처음 연 카드는 값이 있는 첫 공고이고, 앞선 하한율 88% 
 
 test('값이 늦게 와도 카드는 한 번 선 공고에서 바뀌지 않는다', async ({ page }) => {
   const held = Promise.withResolvers<void>();
-  await page.route('**/api/v1/me/notice-values*', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    for (const row of body.rows.slice(0, 3)) {
-      row.national = { state: 'not-computed' };
-      for (const business of row.businesses) business.cell = { state: 'not-computed' };
-      row.summary = { kind: 'none', reason: 'not-computed' };
-    }
-    await held.promise;
-    await route.fulfill({ response, json: body });
+  const { firstValued } = await blankLeadingValues(page, {
+    count: 3,
+    state: 'not-computed',
+    until: held.promise
   });
   await signInWork(page, '10');
   await page.goto('/work');
@@ -210,8 +256,9 @@ test('값이 늦게 와도 카드는 한 번 선 공고에서 바뀌지 않는�
   await expect(title).toHaveCount(0);
   held.resolve();
   await workReady(page);
-  await expect(rows(page).nth(3).locator('[aria-current="true"]')).toHaveCount(1);
-  await expect(title).toHaveText(await rows(page).nth(3).locator('[data-notice]').innerText());
+  const first = rows(page).locator(`[data-notice="${await firstValued}"]`);
+  await expect(first).toHaveAttribute('aria-current', 'true');
+  await expect(title).toHaveText(await first.innerText());
 });
 
 test('줄을 고르면 카드가 그 공고로 바뀌고 표와 카드의 값이 같다', async ({ page }) => {

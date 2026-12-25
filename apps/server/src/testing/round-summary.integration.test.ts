@@ -317,7 +317,7 @@ function screenOf(api: TestSql, now: string, mine: { readonly workspaceId: bigin
   });
   const businesses = new DrizzleRegisteredBusinessReader();
   const ledger = new DrizzleAuctionLedgerReader();
-  const ledgerRows = new DrizzleMyAuctionLedgerReader(database);
+  const ledgerRows = new DrizzleMyAuctionLedgerReader();
   const replay = new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database));
   const tallies = new MyResultTallyReader(businesses, ledger, ledgerRows, new DrizzleResultPeriodReader(), replay);
   const board = new DrizzleNationalBoardReader(intakeDatabase);

@@ -9,6 +9,7 @@ import { Toggle } from '@/shared/ui/toggle';
 import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
 import type { NoticeSearch } from '@/app/(workspace)/work/_utils/notice-search';
 import { conditionChips, filterChips, includeChips, type FilterChip } from '../utils/present-chips';
+import { HeldCount } from './held-count';
 
 interface ChipsProps {
   readonly summary: NoticeSummary;
@@ -34,13 +35,11 @@ function CountChip({
       onPressedChange={() => onChange(patch)}
     >
       {joined ?? label}{' '}
-      <span
-        data-slot='held-count'
-        data-most={groupDigits(Math.max(most, count))}
+      <HeldCount
+        count={groupDigits(count)}
+        most={groupDigits(Math.max(most, count))}
         className='font-medium text-ink-3 tabular-nums'
-      >
-        {groupDigits(count)}
-      </span>
+      />
     </Toggle>
   );
 }
