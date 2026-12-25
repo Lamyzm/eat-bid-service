@@ -62,6 +62,11 @@ export interface Environment {
    * 노출에 들어가기 전에는 업체 이름 검색을 열지 않는다(ADR 0099 결정 7). web의 같은 이름 스위치와 함께 배포 설정 한 줄로 연다.
    */
   readonly firmPagesOpen: boolean;
+  /**
+   * 한 계정의 사업장끼리 공고마다 서로 다른 추천 값을 배정하는 스위치다(ADR 0142, #1347). 꺼져 있으면 배정 표를 읽지도 쓰지도 않고 사업장마다
+   * 자기 값을 낸다. 켠 뒤 여는 공고부터 연 사업장에 배정하고, 다시 끄면 배정한 공고도 나누기 전 값으로 돌아간다.
+   */
+  readonly valueSplitEnabled: boolean;
 }
 
 type EnvironmentSource = Readonly<Record<string, string | undefined>>;
@@ -87,6 +92,7 @@ const sourceSchema = z.object({
   EATBID_DEV_LOGIN: z.enum(["true", "false"]).optional(),
   EXTENSION_MINIMUM_VERSION: extensionVersionTextSchema.optional(),
   EATBID_FIRM_PAGES: z.string().optional(),
+  EATBID_VALUE_SPLIT: z.string().optional(),
 }).passthrough();
 
 /**
@@ -240,6 +246,7 @@ export function parseEnvironment(source: EnvironmentSource): Environment {
     auth: parseAuth(parsed, parsed.NODE_ENV, devLoginEnabled),
     extensionMinimumVersion: parsed.EXTENSION_MINIMUM_VERSION ?? null,
     firmPagesOpen: parsed.EATBID_FIRM_PAGES === "on",
+    valueSplitEnabled: parsed.EATBID_VALUE_SPLIT === "on",
   });
 }
 

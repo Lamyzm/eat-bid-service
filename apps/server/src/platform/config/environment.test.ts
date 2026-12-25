@@ -34,6 +34,7 @@ describe("운영 environment", () => {
       auth: null,
       extensionMinimumVersion: null,
       firmPagesOpen: false,
+      valueSplitEnabled: false,
     });
   });
 
@@ -52,6 +53,7 @@ describe("운영 environment", () => {
       auth: null,
       extensionMinimumVersion: null,
       firmPagesOpen: false,
+      valueSplitEnabled: false,
     });
   });
 
@@ -94,6 +96,9 @@ describe("확장 최소 버전 스위치", () => {
     // 업체 화면 스위치는 `on` 한 값으로만 켜진다(#1005).
     expect(parseEnvironment({ ...base, EATBID_FIRM_PAGES: "on" }).firmPagesOpen).toBe(true);
     expect(parseEnvironment({ ...base, EATBID_FIRM_PAGES: "true" }).firmPagesOpen).toBe(false);
+    // 사업장끼리 값 나누기도 `on` 한 값으로만 켜진다(#1347).
+    expect(parseEnvironment({ ...base, EATBID_VALUE_SPLIT: "on" }).valueSplitEnabled).toBe(true);
+    expect(parseEnvironment({ ...base, EATBID_VALUE_SPLIT: "true" }).valueSplitEnabled).toBe(false);
     expect(() => parseEnvironment({ ...base, EXTENSION_MINIMUM_VERSION: "v0.2" })).toThrow();
   });
 });

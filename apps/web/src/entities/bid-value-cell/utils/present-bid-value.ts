@@ -82,6 +82,8 @@ export function presentBidValue(cell: BidBoardValueCellWire): BidValueCellView {
       };
     }
     case 'not-computed':
+    // 화면이 아직 `include=not-opened`를 보내지 않아 서버는 이 칸을 `not-computed`로 준다. 요청을 켤 때 목록 안내 글로 바꾼다(#1347).
+    case 'not-opened':
       return { kind: 'not-computed', text: NOT_COMPUTED };
     case 'no-pass':
       return { kind: 'no-pass', text: NO_PASS };
