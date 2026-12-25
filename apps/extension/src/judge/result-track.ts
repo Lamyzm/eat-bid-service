@@ -4,7 +4,7 @@
  */
 import type { MyPanelNoticeV1Response, PanelNoticeReplayedEatbidWire } from '@eatbid/contracts/api/v1/me';
 
-import { noValueTitle } from './no-value';
+import { CLOSED_NO_VALUE_TITLE } from './no-value';
 import { fixedRate, milliRate } from './value-gap';
 
 type Opened = Extract<MyPanelNoticeV1Response, { state: 'opened' }>;
@@ -31,7 +31,7 @@ export interface ResultTrack {
 const VERDICT = { won: '낙찰', lost: '낙찰 아님', 'below-floor': '하한미달' } as const;
 
 function titleOf(eatbid: PanelNoticeReplayedEatbidWire, outcome: Opened['outcome']): string {
-  if (eatbid.state === 'none') return noValueTitle(eatbid.reason);
+  if (eatbid.state === 'none') return CLOSED_NO_VALUE_TITLE;
   if (eatbid.verdict !== null) return `eatbid 추천이었다면 ${VERDICT[eatbid.verdict]}`;
   return outcome === 'awarded' ? 'eatbid 추천이었다면 결과 모름' : `eatbid 추천 ${fixedRate(eatbid.value.rate.value)}%`;
 }

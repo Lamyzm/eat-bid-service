@@ -11,7 +11,7 @@ import { attemptResult, displayRate, fillReady, serverWonDigits, type FillResult
 import { eatBidRate } from './eat-amount';
 import type { EatPageReading } from './eat-page';
 import { mineBody, resultBody, waitingBody, type ClosedBody, type MineBody, type ResultBody } from './notice-outcome';
-import { noValueCode, noValueTitle, type NoValueReason } from './no-value';
+import { CLOSED_NO_VALUE_CODE, noValueCode, noValueTitle, type NoValueReason } from './no-value';
 import type { CopyAttempt, PanelFacts, UpdateProgress } from './panel-facts';
 import type { PassFact } from './server-facts';
 import { formatPercent, formatWon } from './value-format';
@@ -22,7 +22,7 @@ import { panelModels, type PanelModels } from './value-models-view';
  * 값이 안 뜨는 까닭이다. 어느 값을 낼지는 넣을 공고 화면과 같은 서버 판정이 정하고(#533), 패널은 그 칸의 까닭을 사전 표지 넷으로 옮긴다.
  * - 이용권이 없으면(`no-pass`) 이용권 기간으로 받은 적 없음(`value.pass-waiting`)과 끝남(`value.pass-ended`)을 가른다. 기간을 모르면
  *   받은 적 없음으로 둔다 — 만료일 없이 `이용권 만료`를 말할 수 없다.
- * - 기다리면 오는 값(`not-computed`)과 열린 공고에서 그 번호를 못 찾은 것은 `value.not-yet`, 이 공고에 내지 않는 값은 `value.not-offered`다.
+ * - 마감된 공고는 까닭과 상관없이 `value.not-offered`다. 마감 전에는 기다리면 오는 값(`not-computed`)과 열린 공고에서 그 번호를 못 찾은 것은 `value.not-yet`, 이 공고에 내지 않는 값은 `value.not-offered`다.
  * 학교 이름·하한율은 공고 머리에 있을 때만 끼운다. 없으면 제목만 보인다.
  */
 export type NoValueState =
@@ -141,10 +141,10 @@ function recordedBody(facts: PanelFacts): PanelBody | null {
       case 'cancelled': return { kind: 'cancelled' };
       case 'opened': return resultBody(record.response, seen);
       case 'waiting': {
-        const { eatbid, auction } = record.response;
+        const { auction } = record.response;
         const body = waitingBody(record.response, seen);
         if (body !== null) return body;
-        return { kind: 'no-value', state: missingValue(eatbid.state === 'none' ? eatbid.reason : 'not-computed', auction.organizationLabel, auction.floorRate) };
+        return { kind: 'no-value', state: { code: CLOSED_NO_VALUE_CODE, schoolName: auction.organizationLabel, floorRate: floorRateOf(auction.floorRate) } };
       }
       default: break;
     }
@@ -154,7 +154,7 @@ function recordedBody(facts: PanelFacts): PanelBody | null {
   return record.kind === 'unavailable' ? record : null;
 }
 
-/** 값이 없는 까닭은 열린 공고와 마감된 공고가 같은 표지로 말한다. */
+/** 열린 공고에 값이 없는 까닭의 표지다. */
 function missingValue(reason: NoValueReason, schoolName: string | null, floor: { readonly value: string } | null): NoValueState {
   const code = noValueCode(reason);
   return code === 'value.not-yet' ? { code, schoolName } : { code, schoolName, floorRate: floorRateOf(floor) };

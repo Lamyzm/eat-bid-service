@@ -78,9 +78,13 @@ function modelsFace(document: Document, models: PanelModels): TileFace {
   };
 }
 
-function pastFace(document: Document, past: Extract<PastAwards, { state: 'rows' | 'none' }>): TileFace {
+/** 지난 낙찰은 하한율이 같은 공고만 센다. 기록이 없을 때도 하한율을 적어, 다른 하한율의 낙찰까지 없다고 읽히지 않게 한다. */
+function pastFace(document: Document, past: Extract<PastAwards, { state: 'rows' | 'none' }>, floorRate: string | null): TileFace {
   const face = { id: 'past', tone: 'amber', title: '이 학교 지난 낙찰' } as const;
-  if (past.state === 'none') return { ...face, inner: [element(document, 'span', { className: 'cap' }, ['낙찰 기록 없음'])], more: null };
+  if (past.state === 'none') {
+    const scope = floorRate === null ? '같은 하한율' : `하한율 ${floorRate}`;
+    return { ...face, inner: [element(document, 'span', { className: 'cap' }, [`${scope} 기록 없음`])], more: null };
+  }
   const { latest, rest } = past;
   // 한 줄이라도 지난해면 모든 줄의 날짜 칸을 넓혀 업체 이름이 같은 자리에서 시작한다.
   const lineClass = rest.some((line) => line.day.length > 5) ? 'pw year' : 'pw';
@@ -124,6 +128,8 @@ export interface Tiles {
   /** `waiting`은 불러오는 중, null은 칸이 없는 상태다. */
   readonly models: PanelModels | 'waiting' | null;
   readonly past: PastAwards | null;
+  /** 이 공고의 하한율 글자(`90%`)다. 모르면 null이다. */
+  readonly floorRate: string | null;
   readonly open: TileId | null;
   readonly onToggle: (id: TileId) => void;
 }
@@ -134,7 +140,7 @@ export interface Tiles {
 export function tilePair(document: Document, tiles: Tiles): HTMLElement | null {
   const slots: ({ readonly id: TileId; readonly face: TileFace | null })[] = [];
   if (tiles.models !== null) slots.push({ id: 'models', face: tiles.models === 'waiting' ? null : modelsFace(document, tiles.models) });
-  if (tiles.past !== null) slots.push({ id: 'past', face: tiles.past.state === 'pending' ? null : pastFace(document, tiles.past) });
+  if (tiles.past !== null) slots.push({ id: 'past', face: tiles.past.state === 'pending' ? null : pastFace(document, tiles.past, tiles.floorRate) });
   if (slots.length === 0) return null;
   const opened = slots.find(({ id, face }) => id === tiles.open && face?.more != null)?.face ?? null;
   const place = slots.length === 1 ? 'one' : opened?.id;

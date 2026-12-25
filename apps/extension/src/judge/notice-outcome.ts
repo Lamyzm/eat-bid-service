@@ -4,7 +4,7 @@
  */
 import type { MyPanelNoticeV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { noValueTitle } from './no-value';
+import { CLOSED_NO_VALUE_TITLE } from './no-value';
 import { resultTrack, type ResultTrack } from './result-track';
 import { formatWon } from './value-format';
 import { fixedRate, valueGap, type RatedAmount } from './value-gap';
@@ -84,7 +84,7 @@ export function waitingBody(notice: Waiting, seen: RatedAmount | null): MineBody
   const label: EatbidLabel = eatbid.state === 'value' && eatbid.basis === 'served-before-close' ? 'eatbid 값' : 'eatbid 추천';
   const ours = eatbid.state === 'value'
     ? { label, value: ratedOf(eatbid.value), percent: fixedRate(eatbid.value.rate.value) }
-    : { reason: noValueTitle(eatbid.reason) };
+    : { reason: CLOSED_NO_VALUE_TITLE };
   const mine = notice.bid === null ? seen : ratedOf(notice.bid);
   if (mine !== null) return mineBody('명단 나오기 전', mine, fixedRate(mine.rate), ours);
   return 'reason' in ours ? null : { kind: 'closed', label, percent: ours.percent, won: formatWon(ours.value.amount) };

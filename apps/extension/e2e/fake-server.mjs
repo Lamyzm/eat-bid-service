@@ -81,6 +81,7 @@ const BID_VALUES = new Map(
   Object.entries({
     "41 E261204-702470-0": { state: "valued", auction: auction("E261204-702470-0"), value: learned("3503135.00", "88.4630") },
     "42 E261204-702470-0": { state: "valued", auction: auction("E261204-702470-0"), value: learned("3489830.00", "88.1270") },
+    "41 E261204-702475-0": { state: "valued", auction: auction("E261204-702475-0"), value: learned("3503135.00", "88.4630") },
     "41 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "not-computed" } },
     // 소수 넷째 자리 %다. eaT는 88.463로 보인다.
     "41 E261204-702472-0": { state: "valued", auction: auction("E261204-702472-0"), value: learned("3503155.00", "88.4635") },

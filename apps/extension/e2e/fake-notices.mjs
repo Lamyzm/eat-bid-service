@@ -73,11 +73,13 @@ export const PANEL_NOTICES = new Map(
     "E261204-702471-0": { state: "open", ...notice(OPEN_CLOSES_AT) },
     "E261204-702472-0": { state: "open", ...notice(OPEN_CLOSES_AT) },
     "E261204-702473-0": { state: "open", ...notice(OPEN_CLOSES_AT, "88.000", PAST_88) },
+    "E261204-702475-0": { state: "open", ...notice(OPEN_CLOSES_AT, "90.000", []) },
     "E261204-702474-0": { state: "open", ...notice(OPEN_CLOSES_AT, "88.000", []) },
     // 마감했고 명단이 아직 없다. 넣은 공고, 넣은 기록이 없는 공고, 값도 없는 공고다.
     "E261204-702480-0": waiting(),
     "E261204-702481-0": waiting({ bid: null }),
     "E261204-702482-0": waiting({ bid: null, eatbid: { state: "none", reason: "not-offered" } }),
+    "E261204-702483-0": waiting({ bid: null, eatbid: { state: "none", reason: "not-computed" } }),
     // 개찰했다.
     "E261204-702490-0": opened(),
     "E261204-702491-0": opened({ eatbid: eatbid({ value: rated("88.703", "3512639"), basis: "replay", verdict: "lost" }) }),

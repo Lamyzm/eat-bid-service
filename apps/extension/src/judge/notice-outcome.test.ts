@@ -41,6 +41,12 @@ describe('명단 나오기 전', () => {
     expect(waitingBody(waiting({ bid: null, eatbid: unseen }), null)).toMatchObject({ label: 'eatbid 추천' });
     expect(waitingBody(waiting({ bid: null, eatbid: { state: 'none', reason: 'not-computed' } }), null)).toBeNull();
   });
+
+  test('마감된 공고는 계산하지 못한 값도 기다리면 온다고 말하지 않는다', () => {
+    const missing = { state: 'none', reason: 'not-computed' } as const;
+    expect(waitingBody(waiting({ eatbid: missing }), null)).toMatchObject({ versus: { title: '이 공고는 값을 드리지 않아요', gap: null } });
+    expect(resultBody(opened({ eatbid: missing })).track).toMatchObject({ title: '이 공고는 값을 드리지 않아요' });
+  });
 });
 
 describe('개찰 결과', () => {

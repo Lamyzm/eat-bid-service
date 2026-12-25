@@ -91,9 +91,28 @@ test('값이 없는 하한 88% 공고도 같은 하한율의 지난 낙찰을 �
   await eat.close();
 
   const none = await openPair({ bidNo: 'E261204-702474-0' });
-  await expect(none.panel.getByTestId('panel-past-slot')).toContainText('낙찰 기록이 없어요');
+  await expect(none.panel.getByTestId('panel-past-slot')).toContainText('하한율 88% 공고의 낙찰 기록이 없어요');
   await none.panel.close();
   await none.eat.close();
+});
+
+test('값이 있는 공고에 지난 낙찰이 없으면 하한율을 밝혀 그 하한율의 기록만 없다고 말한다', async () => {
+  const { eat, panel } = await openPair({ bidNo: 'E261204-702475-0' });
+  const past = panel.getByTestId('panel-past');
+  await expect(past).toHaveText('이 학교 지난 낙찰하한율 90% 기록 없음');
+  const line = past.locator('.cap');
+  // 좁은 칸에서도 한 줄에 다 들어간다.
+  expect(await line.evaluate((node) => ({ rows: node.getClientRects().length, cut: node.scrollWidth > node.clientWidth }))).toEqual({ rows: 1, cut: false });
+  await panel.close();
+  await eat.close();
+});
+
+test('마감된 공고는 계산하지 못한 값이어도 아직 계산 전이라고 말하지 않는다', async () => {
+  const { eat, panel } = await openPair({ bidNo: 'E261204-702483-0' });
+  await expect(panel.getByTestId('panel-message')).toHaveText('이 공고는 값을 드리지 않아요');
+  await expect(panel.locator('body')).not.toContainText('아직 계산 전이에요');
+  await panel.close();
+  await eat.close();
 });
 
 test('마감되고 명단이 안 나온 공고는 내 값과 eatbid 값의 차이를 보이고 넣기 단추가 없다', async () => {
@@ -128,7 +147,7 @@ test('공고 기록 주소가 없는 옛 서버여도 값과 넣기는 그대로
   await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(panel.getByTestId('panel-fill')).toBeEnabled();
   await expect(panel.getByTestId('panel-past')).toHaveCount(0);
-  await expect(panel.locator('body')).not.toContainText('낙찰 기록 없음');
+  await expect(panel.locator('body')).not.toContainText('기록 없음');
   await panel.close();
   await eat.close();
   await control.close();

@@ -110,7 +110,7 @@ export function renderPanel(root: Element, view: PanelView, act: PanelActions): 
 
   const sheet = element(document, 'section', { className: 'sheet' }, [
     view.notice === null ? null : noticeRows(document, view.notice, view.body.kind === 'checking'),
-    tilePair(document, { ...tilesOf(view), open: memory.open, onToggle: toggle }),
+    tilePair(document, { ...tilesOf(view), floorRate: view.notice?.floorRate ?? null, open: memory.open, onToggle: toggle }),
     siteLine(document, view, act),
     foot(document, view, act),
   ]);
