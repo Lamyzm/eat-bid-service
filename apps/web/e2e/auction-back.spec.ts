@@ -1,12 +1,14 @@
 /**
  * @module 책임: 공고 상세의 돌아가기 꺾쇠(#983)가 앱 안에서 온 사람은 보던 주소 조건과 스크롤 그대로 돌려보내고, 바깥에서 상세로 바로
- * 들어온 사람은 넣을 공고로 보내는지 검사한다.
+ * 들어온 사람은 넣을 공고로 보내는지 검사한다. 상세에서 칸을 여럿 펼친 뒤에도, 새 탭으로 연 상세에서도 온 화면으로 가는지 본다(#1405).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { openHome, signInHome } from './support/home/home-page';
 import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+import { card, openWork, rows as workRows, workReady } from './support/work/work-page';
 
 test.use({
   storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`),
@@ -104,4 +106,80 @@ test('바깥에서 상세로 바로 들어온 사람의 꺾쇠는 넣을 공고�
   await clickChevron(page);
   // dev 서버는 넣을 공고를 이 누름에서 처음 컴파일할 수 있어 이동만 오래 기다린다.
   await expect(page).toHaveURL(/\/work$/, { timeout: 60_000 });
+});
+
+/** 화면마다 공고 링크 하나를 보이게 하고 돌려준다. */
+const ENTRANCES = [
+  {
+    name: '홈',
+    path: /\/home$/,
+    enter: async (page: Page) => {
+      await openHome(page, { account: '10-quiet', search: '?open=results' });
+      const line = page.locator('[data-expanded] [data-slot="tile-sheet"]').getByRole('listitem');
+      await line.locator('button[aria-expanded]').first().click();
+      return line.getByRole('link', { name: /공고 보기$/ }).first();
+    }
+  },
+  {
+    name: '결과',
+    path: /\/results$/,
+    enter: async (page: Page) => {
+      await signInHome(page, '10');
+      await page.goto('/results?open=mylist');
+      const link = page.locator('#main-content [data-tile="mylist"] a[href^="/auctions/"]').first();
+      await hydrated(link);
+      return link;
+    }
+  },
+  {
+    name: '넣을 공고',
+    path: /\/work$/,
+    enter: async (page: Page) => {
+      await openWork(page, { account: '3' });
+      await workRows(page).locator('[data-notice]').first().click();
+      await workReady(page);
+      return card(page).locator('a[href^="/auctions/"]').first();
+    }
+  }
+] as const;
+
+/** 상세의 칸 둘을 차례로 펼친다. 펼칠 때마다 방문 기록이 하나씩 는다. */
+async function openTwoTiles(page: Page) {
+  await expect(page).toHaveURL(/\/auctions\/\d+/);
+  const toggles = page.locator('#main-content [data-slot="tile-toggle"]');
+  for (const index of [0, 1]) {
+    await hydrated(toggles.nth(index));
+    const before = page.url();
+    await toggles.nth(index).click();
+    await expect(page).not.toHaveURL(before);
+  }
+}
+
+test.describe('들어온 화면으로 돌아가기', () => {
+  test.use({ viewport: { width: 1366, height: 768 } });
+
+  for (const { name, path, enter } of ENTRANCES) {
+    test(`${name}에서 들어간 상세에서 칸을 여럿 펼친 뒤 꺾쇠를 한 번 누르면 ${name}의 보던 주소로 돌아온다`, async ({
+      page
+    }) => {
+      const link = await enter(page);
+      const from = page.url();
+      await link.click();
+      await openTwoTiles(page);
+      await clickChevron(page);
+      await expect(page).toHaveURL(from);
+    });
+
+    test(`${name}에서 새 탭으로 연 상세의 꺾쇠는 ${name}으로 간다`, async ({ page }) => {
+      const link = await enter(page);
+      const [opened] = await Promise.all([
+        page.context().waitForEvent('page'),
+        link.click({ modifiers: ['ControlOrMeta'] })
+      ]);
+      await openTwoTiles(opened);
+      await clickChevron(opened);
+      // dev 서버는 이 화면을 여기서 처음 컴파일할 수 있어 이동만 오래 기다린다.
+      await expect(opened).toHaveURL((url) => path.test(url.pathname), { timeout: 60_000 });
+    });
+  }
 });

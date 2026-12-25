@@ -15,9 +15,7 @@ export function stepsBack(urls: readonly (string | null)[], index: number): numb
   const now = urls[index];
   if (now == null) return null;
   const here = pathOf(now);
-  const entered = urls
-    .slice(0, index)
-    .findLastIndex((url) => url === null || pathOf(url) !== here);
+  const entered = urls.slice(0, index).findLastIndex((url) => url === null || pathOf(url) !== here);
   return entered === -1 ? null : index - entered;
 }
 
