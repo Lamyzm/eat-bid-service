@@ -265,3 +265,38 @@ test('이용권이 있는 사람과 로그인하지 않은 사람은 신청 상�
   await page.goto('/login/received');
   await expect(page).toHaveURL(new RegExp(`${DASHBOARD_HOME_PATH}$`));
 });
+
+test.describe('카카오톡 안에서 연 로그인 화면', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 15; SM-S931N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 KAKAOTALK/25.9.1 (INAPP)',
+    viewport: { width: 390, height: 664 }
+  });
+
+  test('누를 때 한 번만 바깥 브라우저를 부르고, 열리지 않아도 안내와 주소 복사가 제자리에 남는다', async ({
+    page
+  }) => {
+    // 이 주소를 받을 앱이 없는 브라우저는 부르지 못했다는 사실과 주소를 콘솔에 적는다.
+    const opened: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('kakaotalk://')) opened.push(message.text());
+    });
+    let askedGoogle = false;
+    await page.route(SIGN_IN_PATH, (route) => {
+      askedGoogle = true;
+      return route.abort();
+    });
+    await page.goto('/login?next=%2Fwork');
+    await expect(page.locator('.login-window svg')).toHaveCount(0);
+    expect(opened).toEqual([]);
+    const before = await go(page).boundingBox();
+
+    await go(page).click();
+    await expect(page.getByText('크롬에서 열어 주세요.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '주소 복사' })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => opened.length).toBe(1);
+    expect(opened[0]).toContain(encodeURIComponent('/login?next=%2Fwork'));
+    expect(await go(page).boundingBox()).toEqual(before);
+    expect(askedGoogle).toBe(false);
+  });
+});

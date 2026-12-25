@@ -65,6 +65,23 @@
   font-weight: 600;
   color: var(--eb-login-danger);
 }
+.login-outside {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  height: calc(44 * var(--u));
+  /* 실패 글과 같은 자리를 차지한다. */
+  margin-bottom: calc(18 * var(--u));
+  font-weight: 600;
+  color: var(--eb-login-ink);
+}
+.login-stage .login-copy {
+  height: calc(44 * var(--u));
+  padding: 0 calc(16 * var(--u));
+  border-radius: calc(12 * var(--u));
+  font-size: calc(16 * var(--u));
+}
 .login-stage .login-switch {
   height: auto;
   padding: calc(3 * var(--u)) 0;

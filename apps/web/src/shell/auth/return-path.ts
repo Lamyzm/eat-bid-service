@@ -133,6 +133,11 @@ export function loginRouteWithReturn(returnPath: unknown): LoginRoute {
   return `/login?${returnQuery(returnPath)}`;
 }
 
+/** 로그인 화면으로 되돌아오는 주소다. 보던 화면이 없던 사람에게 있던 것처럼 `next`를 붙이지 않는다. */
+export function loginRoute(returnPath: unknown): LoginRoute {
+  return isSameAppReturnPath(returnPath) ? loginRouteWithReturn(returnPath) : '/login';
+}
+
 /**
  * 내 계정 화면 링크다(옛 `/setup`, #317). 로그인만 끝난 사용자를 여기로 보낼 때 원래 보던 화면을 잃지 않게 같은 parameter를
  * 그대로 이어 나른다. 사업자등록번호처럼 사용자 자료를 URL에 담지 않는다.

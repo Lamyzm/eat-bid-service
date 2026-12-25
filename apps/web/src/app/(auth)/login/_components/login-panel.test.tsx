@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { act, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -33,6 +33,50 @@ function show(answer: React.ComponentProps<typeof LoginAnswer> = {}) {
     </LoginPanel>
   );
 }
+
+const browserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+function openIn(userAgent: string) {
+  Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
+}
+afterEach(() => {
+  if (browserAgent) Object.defineProperty(navigator, 'userAgent', browserAgent);
+  else Reflect.deleteProperty(navigator, 'userAgent');
+});
+
+describe('앱 안의 브라우저에서 누를 때', () => {
+  test('Google로 보내지 않고 열 브라우저와 주소 복사를 보이며, 같은 단추에 초점이 남는다', async () => {
+    openIn('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) NAVER(inapp; search)');
+    const user = userEvent.setup();
+    const screen = show();
+    expect(screen.queryByRole('button', { name: '주소 복사' })).toBeNull();
+
+    await user.click(google(screen));
+
+    expect(googleAttempts).toEqual([]);
+    expect(google(screen).textContent).toBe('Google로 로그인');
+    expect(document.activeElement).toBe(google(screen));
+    expect(screen.getByText('사파리에서 열어 주세요.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: '주소 복사' }));
+    expect(await screen.findByRole('button', { name: '복사했어요' })).toBeTruthy();
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/login`);
+  });
+
+  test('로그인할 수 없다는 답이 뒤늦게 오면 다른 브라우저로 보내지 않는다', async () => {
+    openIn('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) NAVER(inapp; search)');
+    const user = userEvent.setup();
+    const screen = show();
+    await user.click(google(screen));
+
+    screen.rerender(
+      <LoginPanel>
+        <LoginAnswer authUnavailable />
+      </LoginPanel>
+    );
+
+    expect(screen.queryByText('사파리에서 열어 주세요.')).toBeNull();
+    expect(screen.getByText('지금은 로그인할 수 없어요.')).toBeTruthy();
+  });
+});
 
 describe('로그인 칸의 상태', () => {
   test('누르면 곧바로 이동 중으로 바뀌고, 두 번 눌러도 한 번만 떠나며, 초점은 단추에 남는다', async () => {

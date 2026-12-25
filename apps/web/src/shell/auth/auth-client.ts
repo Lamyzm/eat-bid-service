@@ -3,7 +3,7 @@
 
 import { createAuthClient } from 'better-auth/react';
 
-import { isSameAppReturnPath, loginRouteWithReturn, safeReturnPath } from './return-path';
+import { loginRoute, safeReturnPath } from './return-path';
 
 /**
  * 세션 쿠키는 same-origin이므로 브라우저 origin을 그대로 쓴다. `/api/auth`는 Nest ingress가 서빙하고
@@ -61,7 +61,7 @@ export async function signInWithGoogle(returnPath: unknown): Promise<void> {
   const { error } = await authClient.signIn.social({
     provider: 'google',
     callbackURL: safeReturnPath(returnPath),
-    errorCallbackURL: isSameAppReturnPath(returnPath) ? loginRouteWithReturn(returnPath) : '/login'
+    errorCallbackURL: loginRoute(returnPath)
   });
   if (error) throw new ProviderAuthError('Google 로그인을 시작하지 못했어요.', error);
 }
