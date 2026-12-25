@@ -25,7 +25,7 @@ import {
   rows,
   type AccountDatabase,
 } from "./account-sql";
-import { recordNewCustomerIfFirst } from "./operator-event-queries";
+import { recordBusinessSlotsExceeded, recordNewCustomerIfFirst } from "./operator-event-queries";
 
 type BusinessRow = Readonly<{
   registered_business_id: string | bigint;
@@ -214,6 +214,7 @@ export async function registerBusiness(
 
     const business = await readOne(transaction, input.workspaceId, identifier(created.registered_business_id));
     await recordNewCustomerIfFirst(transaction, input.workspaceId, business, await eatFirmNameOf(transaction, business));
+    await recordBusinessSlotsExceeded(transaction, input.workspaceId);
     return { kind: "registered", business };
   });
 }

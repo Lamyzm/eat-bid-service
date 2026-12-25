@@ -3,6 +3,8 @@
  */
 import type { Temporal } from "@eatbid/domain";
 
+import type { BusinessSlotStanding } from "../shared/business-slots/domain/business-slots";
+
 export type AccountPassGrantReasonRecord = "payment" | "pilot" | "free" | "correction";
 export type AccountPassTerminationReasonRecord = "refund" | "correction" | "other";
 export type AccountPassEventKindRecord = "migrated" | "granted" | "extended" | "canceled" | "terminated";
@@ -68,6 +70,10 @@ export interface LockedAccountPasses {
     readonly memo: string | null;
     readonly actor: AccountPassActor;
   }): Promise<void>;
+  /** 지금 칸 수와 등록된 사업장 수다. 등록도 같은 계정 행을 잠그므로 이 거래가 끝날 때까지 바뀌지 않는다. */
+  businessSlots(): Promise<BusinessSlotStanding>;
+  /** 칸 수 한 줄을 이용권 줄과 같은 거래에 더한다. 만료일과 칸 수 가운데 하나만 남는 일이 없다(ADR 0146 결정 2). */
+  setBusinessSlots(input: { readonly slots: number; readonly actor: AccountPassActor }): Promise<void>;
 }
 
 /**
