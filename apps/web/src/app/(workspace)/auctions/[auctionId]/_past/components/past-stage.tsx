@@ -3,7 +3,7 @@
  */
 'use client';
 
-import { type CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';
@@ -27,7 +27,7 @@ const NAMED = 100;
 /** 이보다 좁으면 `낙찰인 자리`가 눈금에 닿는다. 한 줄 더 나눠 적는다. */
 const LEGEND_WIDE = 132;
 
-export function PastStage({
+export const PastStage = memo(function PastStage({
   picture,
   items,
   uncounted,
@@ -112,7 +112,7 @@ export function PastStage({
       </div>
     </div>
   );
-}
+});
 
 function AxisLegend({ height, narrow }: { readonly height: number; readonly narrow: boolean }) {
   const words = narrow ? ['넣었으면', '낙찰인', '자리'] : ['넣었으면', '낙찰인 자리'];

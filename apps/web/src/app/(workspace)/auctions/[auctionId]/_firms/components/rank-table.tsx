@@ -12,7 +12,7 @@ import { placeText } from '../utils/place-text';
 
 const HEAD = 'px-1 text-center';
 
-export function RankTable({
+export const RankTable = memo(function RankTable({
   columns,
   rows,
   notices,
@@ -60,7 +60,7 @@ export function RankTable({
       </TableBody>
     </SheetTable>
   );
-}
+});
 
 /** 줄 하나에 열두 칸이라, 업체를 고르면 켜지는 줄과 꺼지는 줄만 다시 그린다. */
 const FirmLine = memo(function FirmLine({

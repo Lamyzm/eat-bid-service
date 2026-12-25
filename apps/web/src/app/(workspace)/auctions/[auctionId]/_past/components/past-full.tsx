@@ -1,7 +1,7 @@
 /** @module 책임: 펼친 지난 낙찰 칸을 잇는다 — 고른 것, 회차와 명단과 방식별 값, 그림 판, 오른쪽 명단. */
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
@@ -119,13 +119,16 @@ function PastBoard({
 
   const several = compare || view.items.length !== 1;
   const { offset, joined } = view;
-  const drawn = useMemo(
-    () => ({
-      picture: { rounds, lines, active, compare, offset, joined },
-      items: several,
-      uncounted: waiting || failed
-    }),
-    [rounds, lines, active, compare, offset, joined, several, waiting, failed]
+  // 누른 단추와 명단을 먼저 바꾸고 그림과 표는 이어서 그린다. 표를 배치하는 시간이 길어 함께 그리면 누른 단추까지 늦게 바뀐다.
+  const drawn = useDeferredValue(
+    useMemo(
+      () => ({
+        picture: { rounds, lines, active, compare, offset, joined },
+        items: several,
+        uncounted: waiting || failed
+      }),
+      [rounds, lines, active, compare, offset, joined, several, waiting, failed]
+    )
   );
   return (
     <TileFull>

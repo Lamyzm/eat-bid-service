@@ -1,7 +1,7 @@
 /** @module 책임: 펼친 업체 기록 칸을 잇는다 — 고른 품목의 업체 횟수, 최근 공고의 명단, 왼쪽 업체 하나, 오른쪽 등수 표. */
 'use client';
 
-import { type ReactNode } from 'react';
+import { useDeferredValue, type ReactNode } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
@@ -60,7 +60,8 @@ function FirmsBoard({
     sort,
     several: items.length !== 1
   });
-  const drawn = table;
+  // 누른 순서를 먼저 바꾸고 표는 이어서 세운다. 칸이 많은 표를 배치하는 시간이 길어 함께 그리면 누른 단추까지 늦게 바뀐다.
+  const drawn = useDeferredValue(table);
   const picked = table.rows.find((row) => row.party === party) ?? firms[0];
   return (
     <TileFull>
