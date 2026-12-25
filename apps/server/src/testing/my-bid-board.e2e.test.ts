@@ -300,6 +300,29 @@ describe("운영자 둘러보기 HTTP 경계", () => {
     });
   });
 
+  test("eaT 공고 id는 둘러보기와 기본 화면 모두 include=external-bid-id일 때만 줄에 싣는다(#1446)", async () => {
+    const reader: OpenAuctionReader = {
+      listOpen: async (query) => ({
+        kind: "page",
+        page: {
+          auctions: [{ ...row, ...(query.includeExternalBidId === true ? { externalBidId: "900000000001" } : {}) }],
+          nextCursor: null, sampleCount: 1, eligibilityMatchedCount: 1, eligibilityUnobservedCount: 0,
+          snapshotLineage: null, orgSummaryLineage: null,
+        },
+      }),
+    };
+    await withServer({ grants: granted, firms: firms(), reader }, async (server) => {
+      for (const target of [`${path}?`, `${path}?firm=9007199254740993&`]) {
+        const asked = await request(server).get(`${target}include=external-bid-id`);
+        expect(asked.status).toBe(200);
+        expect(myBidBoardV1ResponseSchema.safeParse(asked.body).success).toBe(true);
+        expect(asked.body.rows[0].externalBidId).toBe("900000000001");
+        const plain = await request(server).get(target);
+        expect("externalBidId" in plain.body.rows[0]).toBe(false);
+      }
+    });
+  });
+
   test("없는 업체는 404 Problem이고 형식이 틀린 업체 번호는 400이다", async () => {
     await withServer({ grants: granted, firms: firms() }, async (server) => {
       const missing = await request(server).get(`${path}?firm=5`);

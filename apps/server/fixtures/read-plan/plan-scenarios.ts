@@ -764,7 +764,7 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: procurement("drizzle-open-auction-reader.ts"),
-    name: "열린 공고 목록 — 넣을 공고 좁히기(하한율·재입찰·마감 시·지역 모름 빼기·낱말 찾기·개찰 시각)",
+    name: "열린 공고 목록 — 넣을 공고 좁히기(하한율·재입찰·마감 시·지역 모름 빼기·낱말 찾기·개찰 시각·eaT 공고 id)",
     run: ({ database, samples }) => {
       const asOf = openAsOf(samples);
       return new DrizzleOpenAuctionReader(database).listOpen({
@@ -786,6 +786,7 @@ export const planScenarios: readonly PlanScenario[] = [
         floorRateFilter: "90",
         changeKindFilter: "rebid",
         includeOpensAt: true,
+        includeExternalBidId: true,
         cursor: null,
         limit: 100,
       });

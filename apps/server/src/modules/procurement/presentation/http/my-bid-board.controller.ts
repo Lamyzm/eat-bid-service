@@ -79,6 +79,7 @@ export class MyBidBoardController {
         includeAmountAccess: query.include?.includes("amount-access") ?? false,
         includeBusinessValues: query.include?.includes("business-values") ?? false,
         includeValueModels: query.include?.includes("value-models") ?? false,
+        includeExternalBidId: query.include?.includes("external-bid-id") ?? false,
         firm: query.firm === undefined ? null : BigInt(query.firm),
         areaBasis: query.areaBasis ?? "preference",
       })), query.include?.includes("not-opened") ?? false);

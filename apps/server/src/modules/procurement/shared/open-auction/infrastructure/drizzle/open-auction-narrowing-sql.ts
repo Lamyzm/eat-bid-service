@@ -1,6 +1,6 @@
 /**
  * @module 책임: 넣을 공고 펼침판이 열린 공고 목록·요약·facet에 더한 거름 술어 — 하한율, 게시 종류(재입찰·변경공고), 마감 시, 참가제한지역 미관측
- * 제외, 낱말로 나눠 찾기 — 와 개찰 예정 시각 조인을 소유한다(#1246).
+ * 제외, 낱말로 나눠 찾기 — 와, 물은 줄에 붙이는 개찰 예정 시각·eaT 공고 id 조인을 소유한다(#1246·#1446).
  *
  * 목록(`openRowsCte`)·요약·facet이 같은 술어를 써야 칩의 수와 그 칩을 눌렀을 때의 목록 수가 같다. 목록 CTE를 넣을 공고(bid-board)도 쓰므로 한
  * 기능 폴더가 아니라 `shared/open-auction`에 둔다(ADR 0131 결정 4). 옛 술어(`searchPredicate` 등)는 다섯 화면이 함께 쓰므로 고치지 않는다.
@@ -99,5 +99,17 @@ export function opensAtJoin(revisionColumn: SQL, wanted: boolean): { readonly co
   return {
     column: sql`opening_revision.opened_at`,
     join: sql`left join core.auction_revision opening_revision on opening_revision.auction_revision_id = ${revisionColumn}`,
+  };
+}
+
+/**
+ * eaT 공고 id 조인이다. 스냅샷에는 id가 없어 `core.auction_attempt`를 PK로 붙인다. 스냅샷의 공고 열이 그 표를 가리키는 not null 외래 키라 안쪽
+ * 조인이어도 줄이 빠지지 않는다. 묻지 않은 요청은 조인하지 않고 null을 싣는다.
+ */
+export function externalBidIdJoin(attemptColumn: SQL, wanted: boolean): { readonly column: SQL; readonly join: SQL } {
+  if (!wanted) return { column: sql`null::text`, join: sql`` };
+  return {
+    column: sql`listed_attempt.external_bid_id`,
+    join: sql`join core.auction_attempt listed_attempt on listed_attempt.auction_attempt_id = ${attemptColumn}`,
   };
 }
