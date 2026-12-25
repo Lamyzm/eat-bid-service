@@ -34,6 +34,7 @@ import {
 import type { AuctionReader } from "./auction-reader";
 import type { BeforeOpeningRecord, DecideBeforeOpeningValues } from "../auction-detail/application/before-opening-values";
 import { ROSTER_PUBLISH_DELAY, rosterPublished } from "../shared/roster-publication/application/roster-publication";
+import type { ReceivedValueOf, ReceivedValues } from "../shared/value-split/application/received-values";
 import type { AuctionRosterReader } from "./auction-roster-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { AuctionNotFound } from "./find-auction";
@@ -109,6 +110,8 @@ interface RoundRead {
   /** 확장이 이 회차에서 넣은 금액을 관측한 사업장이다. */
   readonly observed: ReadonlySet<bigint>;
   readonly passPeriods: readonly AccountPassPeriod[];
+  /** 사업장이 마감 전에 받은 값이다. 나누는 계정에서는 업체마다 따로 계산한 값과 다르다(ADR 0142). 회차 사실을 읽지 않았으면 null이다. */
+  readonly received: ReceivedValueOf | null;
 }
 
 export class GetMyAuctionOutcome {
@@ -122,6 +125,7 @@ export class GetMyAuctionOutcome {
     private readonly learned: LearnedPickReader,
     private readonly clock: Clock,
     private readonly beforeOpening: Pick<DecideBeforeOpeningValues, "decide">,
+    private readonly received: ReceivedValues,
   ) {}
 
   execute(input: {
@@ -211,7 +215,7 @@ export class GetMyAuctionOutcome {
     // 소유 판정을 사실 조회보다 먼저 한다.
     const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, input.businessIds);
     const parties = partiesOf(selected);
-    const empty = { selected, roundSummaryBuildId: null, facts: [], parties: new Set(parties), observed: new Set<bigint>(), passPeriods: [] };
+    const empty = { selected, roundSummaryBuildId: null, facts: [], parties: new Set(parties), observed: new Set<bigint>(), passPeriods: [], received: null };
     if (input.organizationId === null) return empty;
     const roundSummaryBuildId = (await this.ledger.roundSummaryBasis(handle))?.buildId ?? null;
     if (roundSummaryBuildId === null) return empty;
@@ -233,6 +237,7 @@ export class GetMyAuctionOutcome {
       parties: new Set(parties),
       observed: new Set(observed.filter((entry) => entry.round.auctionAttemptId === input.auctionAttemptId).map((entry) => entry.registeredBusinessId)),
       passPeriods: await this.ledger.listPassPeriods(handle, input.workspaceId),
+      received: await this.received.read(handle, input),
     };
   }
 
@@ -294,9 +299,12 @@ function rowOf(
   const fact = business.supplierPartyId === null
     ? undefined
     : read.facts.find((candidate) => candidate.supplierPartyId === business.supplierPartyId);
-  const shownValue: LedgerEatbid = fact === undefined
+  const computed: LedgerEatbid = fact === undefined
     ? { state: "none", reason: passed ? "not-computed" : "outside-pass" }
     : eatbidOf(fact, passed, byParty.get(fact.supplierPartyId));
+  const shownValue = fact === undefined || read.received === null
+    ? computed
+    : read.received(business.registeredBusinessId, fact.baseAmount, computed);
   // 이용권 전 값은 물었을 때만 칸을 싣는다. 업체로 이어지지 않았거나 명단에 그 업체 줄이 없으면 물을 사실이 없어 null이다.
   const beforePass = !withBeforePass
     ? {}

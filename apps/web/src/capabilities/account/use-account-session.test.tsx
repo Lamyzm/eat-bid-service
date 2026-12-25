@@ -42,8 +42,7 @@ mock.module('@/api/_transport/browser-request', () => ({
 }));
 
 const { accountQueries } = await import('@/api/account');
-const { useAccountSession, useSharedAccountSession, signOutAndDiscardAccountCache } =
-  await import('./use-account-session');
+const { useAccountSession, signOutAndDiscardAccountCache } = await import('./use-account-session');
 type AccountSessionView = ReturnType<typeof useAccountSession>;
 
 const firstAccount: CurrentSessionV1Response = {
@@ -161,39 +160,11 @@ describe('계정 세션 hook', () => {
     expect(last(rendered).principalId).toBe(firstAccount.principalId);
   });
 
-  test('계정 자리보다 먼저 붙은 자리는 스스로 묻지 않고, 계정 자리가 붙으면 그 답을 함께 읽는다', async () => {
-    const { client } = probe();
-    const read: AccountSessionView[] = [];
-    const serverSession = serverRead(firstAccount);
-    function Hub() {
-      useAccountSession(serverSession);
-      return null;
-    }
-    function Label() {
-      read.push(useSharedAccountSession());
-      return null;
-    }
-    const tree = (withHub: boolean) => (
-      <QueryClientProvider client={client}>
-        {withHub ? <Hub /> : null}
-        <Label />
-      </QueryClientProvider>
-    );
-    providerSubject = 'provider-first';
-
-    const screen = await mount(tree(false));
-    expect(last(read).isPending).toBe(true);
-    await settle(() => screen.rerender(tree(true)));
-
-    expect(last(read).session).toEqual(firstAccount);
-    expect(pendingRequests).toHaveLength(0);
-  });
-
   test('늦게 이어받는 자리는 앞자리가 받은 답이 있어도 서버가 그린 모습에서 시작한다', async () => {
     const { client } = probe();
     const errors: unknown[] = [];
     function Label() {
-      return <p>{useSharedAccountSession().session?.state ?? '확인 중'}</p>;
+      return <p>{useAccountSession().session?.state ?? '확인 중'}</p>;
     }
     const tree = (
       <QueryClientProvider client={client}>

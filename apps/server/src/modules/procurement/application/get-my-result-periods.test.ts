@@ -15,6 +15,7 @@ import { GetMyAuctionLedger } from "./my-auction-ledger";
 import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
 import { MyResultTallyReader } from "./my-result-tallies";
 import type { ResultPeriodReader } from "./result-period-reader";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
 /** 2026-12-03 12:00 KST다. 12월은 지금까지 개찰한 공고만 센다. */
@@ -121,8 +122,8 @@ function harness(businesses: readonly RegisteredBusinessRecord[] = [business(3n,
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   const clock = fixedClock(NOW);
-  const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(registered, ledger, rows, results, REPLAY), rows, clock);
-  const monthLedger = new GetMyAuctionLedger(snapshot, registered, ledger, rows, { read: async () => ({ valueBuild: null, byAuction: new Map() }) }, clock, REPLAY);
+  const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(registered, ledger, rows, results, new AccountReplayValues(REPLAY)), rows, clock);
+  const monthLedger = new GetMyAuctionLedger(snapshot, registered, ledger, rows, { read: async () => ({ valueBuild: null, byAuction: new Map() }) }, clock, new AccountReplayValues(REPLAY));
   return { periods, monthLedger, windows };
 }
 
