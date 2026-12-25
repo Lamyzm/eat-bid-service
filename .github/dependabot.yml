@@ -31,6 +31,14 @@ updates:
     groups:
       npm-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # TypeScript 7은 서버와 계약 패키지가 쓰는 moduleResolution "node"를 없애 빌드가 멈춘다. #1270 리팩터링 주기에
+      # tsconfig를 옮기면서 이 줄을 지우고 올린다.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Node 타입의 major는 실행하는 Node(.node-version)와 같아야 한다. Node major를 옮길 때 손으로 함께 올린다.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
 
@@ -50,6 +58,11 @@ updates:
     groups:
       uv-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # 버전이 달라지면 학습 결과 바이트가 달라져 연구 동결본과 맞지 않는다(ADR 0076, pyproject.toml의 learn 그룹).
+      # 연구를 새 버전으로 다시 돌릴 때만 손으로 올린다.
+      - dependency-name: "torch"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
     commit-message:
       prefix: "chore(deps)"
 

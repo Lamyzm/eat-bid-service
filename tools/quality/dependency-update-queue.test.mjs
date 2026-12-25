@@ -95,3 +95,19 @@ test("dependabot은 어느 생태계에서도 열린 PR을 스스로 다시 맞�
     assert.match(ecosystem, /^    rebase-strategy: "disabled"\r?$/mu, name);
   }
 });
+
+/** 생태계 하나의 `ignore` 목록에서 패키지 하나가 막는 버전 단계를 읽는다. 목록에 없으면 undefined다. */
+function ignoredUpdates(ecosystem, dependency) {
+  const block = read(".github/dependabot.yml").replaceAll("\r\n", "\n").split(/^  - package-ecosystem: /mu)
+    .find((part) => part.startsWith(`"${ecosystem}"`));
+  const rule = new RegExp(`^      - dependency-name: "${dependency}"\n        update-types: \\[(.+)\\]$`, "mu").exec(block ?? "");
+  return rule?.[1].split(",").map((level) => level.trim().replaceAll('"', "").replace("version-update:semver-", ""));
+}
+
+test("다른 값과 함께 옮겨야 하는 버전은 자동 업데이트가 혼자 올리지 않는다", () => {
+  // torch는 학습 결과를 재현하려고 정확한 버전으로 고정한다(ADR 0076). 고정한 동안은 patch도 올리지 않는다.
+  assert.match(read("apps/dataplane/pyproject.toml"), /"torch==[\d.]+"/u);
+  assert.deepEqual(ignoredUpdates("uv", "torch"), ["major", "minor", "patch"]);
+  assert.deepEqual(ignoredUpdates("npm", "typescript"), ["major"]);
+  assert.deepEqual(ignoredUpdates("npm", "@types/node"), ["major"]);
+});
