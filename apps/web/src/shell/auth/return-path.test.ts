@@ -6,6 +6,7 @@ import {
   DEFAULT_RETURN_PATH,
   isAuctionReturn,
   isSameAppReturnPath,
+  loginRoute,
   loginRouteWithReturn,
   returnRoute,
   safeReturnPath,
@@ -102,6 +103,12 @@ describe('로그인 복귀 경로 검증', () => {
     expect(loginRouteWithReturn('//evil.example')).toBe(
       `/login?${new URLSearchParams({ next: DASHBOARD_HOME_PATH })}`
     );
+  });
+
+  test('로그인 화면으로 되돌아오는 주소는 보던 화면이 있을 때만 그 화면을 지닌다', () => {
+    expect(loginRoute('/auctions/5796468')).toBe('/login?next=%2Fauctions%2F5796468');
+    expect(loginRoute(undefined)).toBe('/login');
+    expect(loginRoute('https://evil.example')).toBe('/login');
   });
 
   test('설정 링크는 보던 화면을 그대로 이어 나르고 없으면 만들지 않는다', () => {

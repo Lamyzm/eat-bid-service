@@ -8,10 +8,12 @@ import { Suspense } from 'react';
 import { getCurrentSessionFromServer } from '@/api/account/server';
 import {
   RETURN_PATH_PARAMETER,
+  SIGN_IN_ERROR_PARAMETER,
   isSameAppReturnPath,
   returnRoute,
   setupRouteWithReturn
 } from '@/shell/auth/return-path';
+import { isSignInFailure } from '@/shell/auth/sign-in-error';
 import { constructMetadata } from '@/shell/site/metadata';
 
 import { LoginAnswer, LoginPanel } from './_components/login-panel';
@@ -24,10 +26,6 @@ import { LoginStage } from './_components/login-stage';
 export const metadata = constructMetadata({ title: '로그인' });
 
 type LoginPageProps = PageProps<'/login'>;
-
-/** provider가 실패를 알리는 query 이름과, 사용자가 Google 화면에서 스스로 취소했다는 값이다(OAuth 2.0 RFC 6749 4.1.2.1). */
-const PROVIDER_ERROR_PARAMETER = 'error';
-const CANCELLED = 'access_denied';
 
 async function LoginLoader({
   searchParams
@@ -51,12 +49,11 @@ async function LoginLoader({
   if (read.kind === 'session' && read.response.state === 'uninitialized') {
     redirect(setupRouteWithReturn(requested));
   }
-  const providerError = search[PROVIDER_ERROR_PARAMETER];
   return (
     <LoginAnswer
       authUnavailable={read.kind === 'auth-unavailable'}
       hasReturnScreen={hasReturnScreen}
-      returnedWithFailure={providerError !== undefined && providerError !== CANCELLED}
+      returnedWithFailure={isSignInFailure(search[SIGN_IN_ERROR_PARAMETER])}
     />
   );
 }

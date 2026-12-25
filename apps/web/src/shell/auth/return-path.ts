@@ -25,6 +25,9 @@ const AUCTION_DETAIL_PATH = /^\/auctions\/([1-9]\d{0,19})$/;
 /** 요청 URL과 로그인 화면 사이에 오가는 query parameter 이름이다. */
 export const RETURN_PATH_PARAMETER = 'next';
 
+/** provider가 로그인 실패를 알리며 주소에 붙이는 query 이름이다(OAuth 2.0, RFC 6749 4.1.2.1). */
+export const SIGN_IN_ERROR_PARAMETER = 'error';
+
 /**
  * 게이트가 요청 경로를 화면 트리로 넘기는 헤더다. layout은 자기 URL을 받지 못하므로 이 값이 없으면
  * 미초기화 사용자를 설정으로 보낼 때 보던 화면을 잃는다. 값은 proxy가 매 요청 덮어쓰고 받는 쪽이
@@ -136,6 +139,11 @@ export function loginRouteWithReturn(returnPath: unknown): LoginRoute {
 /** 로그인 화면으로 되돌아오는 주소다. 보던 화면이 없던 사람에게 있던 것처럼 `next`를 붙이지 않는다. */
 export function loginRoute(returnPath: unknown): LoginRoute {
   return isSameAppReturnPath(returnPath) ? loginRouteWithReturn(returnPath) : '/login';
+}
+
+/** 실패 안내를 보일 로그인 화면 주소다. 코드의 꼴은 `sign-in-error`가 먼저 판정한다. */
+export function loginRouteWithError(code: string): LoginRoute {
+  return `/login?${new URLSearchParams({ [SIGN_IN_ERROR_PARAMETER]: code }).toString()}`;
 }
 
 /**
