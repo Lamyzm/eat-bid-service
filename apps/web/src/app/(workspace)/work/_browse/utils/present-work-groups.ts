@@ -9,6 +9,7 @@
 import type { BidBoardRowWire } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
+import type { EatNotice } from '@/capabilities/open-in-eat';
 import { summarizeItemLabel } from '@/entities/item/item-label';
 import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
 import { formatCount, formatTimeLeft, formatWon, isTimeLeftSoon } from '@/shared/lib/number-format';
@@ -39,7 +40,7 @@ export interface WorkRowView {
   readonly itemFull: string | null;
   readonly floor: string;
   readonly base: string;
-  readonly bidNo: string | null;
+  readonly eatNotice: EatNotice;
   readonly values: RowValues;
   readonly arrivedAt: string | null;
 }
@@ -122,7 +123,11 @@ function rowView(row: WorkRow, previous: WorkRow | null, input: WorkGroupsInput)
     itemFull: item.full,
     floor: floorText(wire),
     base: wire.baseAmount === null ? '–' : formatWon(wholeWon(wire.baseAmount.amount)),
-    bidNo: wire.displayBidNo,
+    eatNotice: {
+      externalBidId: wire.externalBidId ?? null,
+      displayBidNo: wire.displayBidNo,
+      school
+    },
     values: presentBusinessValues(
       wire.businessCells,
       input.businesses,

@@ -3,12 +3,11 @@
 
 import Link from 'next/link';
 
+import { OpenInEat } from '@/capabilities/open-in-eat';
 import { buildSchoolRoute } from '@/routing/school';
 import { cn } from '@/shared/lib/cn';
-import { EAT_SITE_URL } from '@/shared/lib/external-urls';
 import { Badge } from '@/shared/ui/badge';
 import type { TileTone } from '@/shared/ui/expand-board/board-tile';
-import { buttonVariants } from '@/shared/ui/button';
 
 import { NoticeInfo } from '../_info/components/notice-info';
 import { OtherNotices } from '../_others/components/other-notices';
@@ -49,20 +48,7 @@ export function AuctionHeader() {
           </NoticeInfo>
         </>
       }
-      primary={
-        <a
-          href={EAT_SITE_URL}
-          target='_blank'
-          rel='noopener noreferrer'
-          aria-label='eaT에서 열기, 첫 화면이 새 창으로 열림'
-          className={cn(
-            buttonVariants({ size: 'md' }),
-            'h-11 rounded-cta bg-ink-1 px-4.5 font-bold text-panel hover:bg-ink-2'
-          )}
-        >
-          eaT에서 열기
-        </a>
-      }
+      primary={<OpenInEat place='head' notice={{ ...notice, school: school ?? title }} />}
     />
   );
 }

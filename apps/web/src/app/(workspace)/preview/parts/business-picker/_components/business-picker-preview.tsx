@@ -10,6 +10,7 @@ import {
   MultiBusinessPicker,
   MultiBusinessPickerSkeleton
 } from '@/entities/business-picker/components/multi-business-picker';
+import { OpenInEat } from '@/capabilities/open-in-eat';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -21,6 +22,12 @@ import { PREVIEW_PARTS } from '@/app/(workspace)/preview/parts/_utils/preview-pa
 
 // 고른 차례 색 점은 그림의 사업장 색을 따른다 — 실제 색은 분석판(#1183)이 정한다. 여기서는 차례가 보이도록 토큰 색 넷을 쓴다.
 const ORDER_DOT = ['bg-brand-strong', 'bg-brand', 'bg-caution', 'bg-ink-3'] as const;
+
+const PREVIEW_NOTICE = {
+  externalBidId: '900000000001',
+  displayBidNo: 'E261225-000001-0',
+  school: '가온중학교'
+};
 
 function OrderDot({ order }: { readonly order: number | null }) {
   return (
@@ -86,10 +93,7 @@ export function BusinessPickerPreview() {
             />
           )}
           <div className='grid grid-cols-2 gap-2'>
-            <Button variant='outline' size='sm' className='cursor-pointer rounded-cta text-control'>
-              <Icons.externalLink aria-hidden />
-              eaT에서 열기
-            </Button>
+            <OpenInEat place='card' notice={PREVIEW_NOTICE} />
             <Button variant='outline' size='sm' className='cursor-pointer rounded-cta text-control'>
               <Icons.download aria-hidden />
               보고서 내려받기

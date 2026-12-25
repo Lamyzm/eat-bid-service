@@ -22,9 +22,11 @@ export function noticeListResponse(all: readonly WorkNotice[], query: OpenAuctio
   const unobserved = found.filter(({ wire }) => wire.eligibilityAreas === null).length;
   const areas = query.eligibilityArea ?? null;
   return openAuctionListV1ResponseSchema.parse({
-    auctions: page.map(({ wire: { opensAt, ...wire } }) =>
-      query.include?.includes('opens-at') ? { ...wire, opensAt } : wire
-    ),
+    auctions: page.map(({ wire: { opensAt, externalBidId, ...wire } }) => ({
+      ...wire,
+      ...(query.include?.includes('opens-at') ? { opensAt } : {}),
+      ...(query.include?.includes('external-bid-id') ? { externalBidId } : {})
+    })),
     nextCursor:
       start + page.length < found.length ? (page.at(-1)?.wire.auctionAttemptId ?? null) : null,
     meta: {

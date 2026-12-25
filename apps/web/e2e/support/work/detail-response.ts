@@ -70,7 +70,12 @@ export async function workDetailResponse(
   if (!('identity' in body)) return Response.json(body);
   return Response.json({
     ...body,
-    identity: { ...body.identity, title: wire.title, displayBidNumber: wire.displayBidNo },
+    identity: {
+      ...body.identity,
+      externalBidId: wire.externalBidId,
+      title: wire.title,
+      displayBidNumber: wire.displayBidNo
+    },
     schedule: {
       ...body.schedule,
       deadlineAt: wire.closesAt,

@@ -91,7 +91,7 @@ function auctionResponse(round: Round, withRebid: boolean) {
     identity: {
       auctionId: round.id,
       revisionId: `${round.id}1`,
-      externalBidId: `fixture-${round.id}`,
+      externalBidId: `90000000${round.id}`,
       displayBidNumber: `E261120-00${round.id}-0`,
       title: `${BOARD_SCHOOL} 12월 급식 ${round.items.join('·')} 구매`,
       status: '진행중'

@@ -463,10 +463,6 @@
   [data-slot='skeleton'] + [data-slot='card-records'] {
     visibility: hidden;
   }
-  [data-slot='card-eat'] {
-    width: 100%;
-    flex: none;
-  }
   [data-slot='past-wins'] {
     /* 값 열의 폭이다. 글꼴 폭은 기기마다 조금씩 달라 `90.180%`보다 넉넉히 둔다. eatbid 값의 선도 이 폭만큼 비켜선다. */
     --win-value: 4.5rem;

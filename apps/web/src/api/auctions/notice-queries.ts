@@ -24,11 +24,14 @@ export const noticeQueryKeys = {
 /** 시군구 단추에는 그 시도의 `전체` 제한까지 함께 켠 수가 필요하다. RSC와 브라우저가 같은 것을 묻는다. */
 export const NOTICE_SUMMARY_INCLUDE = ['facets' as const, 'area-with-sido' as const];
 
-/** 첫 쪽과 다음 쪽이 같은 크기와 같은 칸(개찰 예정 시각)을 묻는다. */
+/**
+ * 첫 쪽과 다음 쪽이 같은 크기와 같은 칸(개찰 예정 시각, eaT 공고 id)을 묻는다. eaT 공고 id는 확장이 그 공고를 여는 데 쓴다(#1438). 이 값을 모르는 옛
+ * server는 400을 내므로 server 배포 뒤의 web만 보낸다.
+ */
 export function noticePageInput(input: NoticeListInput, cursor: string | null) {
   return {
     ...input,
-    include: ['opens-at' as const],
+    include: ['opens-at' as const, 'external-bid-id' as const],
     limit: NOTICE_PAGE_SIZE,
     ...(cursor === null ? {} : { cursor })
   };

@@ -15,6 +15,8 @@ export interface NoticeRegion {
 
 export interface Notice {
   readonly auctionId: string;
+  /** eaT가 공고에 붙인 번호다. 확장이 eaT에서 이 공고를 여는 데만 쓴다. */
+  readonly externalBidId: string;
   readonly displayBidNo: string | null;
   readonly title: string;
   readonly organizationId: string | null;
@@ -58,6 +60,7 @@ export function noticeOf(auction: AuctionV1Response): Notice {
   const itemLabel = classification?.itemLabel ?? null;
   return {
     auctionId: identity.auctionId,
+    externalBidId: identity.externalBidId,
     displayBidNo: identity.displayBidNumber,
     title: identity.title,
     organizationId: organization?.organizationId ?? null,

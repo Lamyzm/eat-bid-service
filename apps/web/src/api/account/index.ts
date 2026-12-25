@@ -80,6 +80,7 @@ export type {
 } from './filter-combinations';
 export type { PrivateWorkspaceScope } from './queries';
 export { discardAccountCache, discardOtherPrincipals, discardOtherSubjects } from './queries';
+export { watchedSession, watchSession } from './watched-session';
 export {
   isAccountDependencyUnavailableError,
   isAccountForbiddenError,

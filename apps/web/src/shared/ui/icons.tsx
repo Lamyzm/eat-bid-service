@@ -81,6 +81,7 @@ import {
   IconPizza,
   IconPlus,
   IconProps,
+  IconPuzzle,
   IconRosetteDiscountCheck,
   IconSchool,
   IconSearch,
@@ -145,6 +146,8 @@ export const Icons = {
   dots: IconDots,
   ellipsis: IconDotsVertical,
   externalLink: IconExternalLink,
+  // 크롬 확장이 필요한 자리(`eaT에서 열기`의 목록 줄).
+  extension: IconPuzzle,
   help: IconHelpCircle,
   home: IconHome,
   info: IconInfoCircle,

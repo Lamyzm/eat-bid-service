@@ -109,7 +109,7 @@ function auctionResponse(auctionId: string) {
     identity: {
       auctionId,
       revisionId: '9007199254740995',
-      externalBidId: 'fixture-opaque-id',
+      externalBidId: '900000000101',
       displayBidNumber: null,
       title: '급식 식재료',
       status: '진행중'
@@ -147,7 +147,7 @@ function openAuctionResponse(auctionId: string) {
     identity: {
       auctionId,
       revisionId: '5796469',
-      externalBidId: 'fixture-open-opaque-id',
+      externalBidId: '900000000102',
       displayBidNumber: null,
       title: '창원 남산초등학교 축산물 구매',
       status: '진행중'
@@ -204,7 +204,7 @@ function longHeaderAuctionResponse(auctionId: string) {
     ...open,
     identity: {
       ...open.identity,
-      externalBidId: 'fixture-long-header-opaque-id',
+      externalBidId: '900000000103',
       displayBidNumber: 'E260818-651960-0',
       title: '금정구종합사회복지관식자재납품업체 선정입찰공고'
     },
@@ -220,7 +220,7 @@ function closedAuctionResponse(auctionId: string) {
     identity: {
       auctionId,
       revisionId: '5780682',
-      externalBidId: 'fixture-closed-opaque-id',
+      externalBidId: '900000000104',
       displayBidNumber: null,
       title: '개찰 완료 공고',
       status: '낙찰'

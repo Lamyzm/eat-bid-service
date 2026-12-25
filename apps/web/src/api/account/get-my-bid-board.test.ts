@@ -65,7 +65,7 @@ describe('오늘 투찰 조회 adapter', () => {
     // 둘러보기는 그 업체가 고객으로 받는 값 칸(`firm-cell`)만 받는다(#963). include는 계약이 배열로 읽는다(#257).
     expect((inputs[0] as { query: unknown }).query).toEqual({
       firm: '7701',
-      include: ['firm-cell']
+      include: ['firm-cell', 'external-bid-id']
     });
     const read = await getMyBidBoardWith(
       requestDouble([], { problem: { status: 404, code: 'NOT_FOUND' } }),

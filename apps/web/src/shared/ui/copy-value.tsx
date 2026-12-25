@@ -5,6 +5,8 @@
  */
 import { useState, type ReactNode } from 'react';
 
+import { copyText } from '@/shared/lib/copy-text';
+
 export function CopyValue({
   value,
   label,
@@ -26,13 +28,8 @@ export function CopyValue({
 }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
-    // 클립보드가 막힌 브라우저(권한 거부·비보안 문맥)에서는 조용히 실패한다. 값은 여전히 화면에 있어 손으로 옮길 수 있다.
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    // 클립보드가 막힌 브라우저에서는 조용히 실패한다. 값은 여전히 화면에 있어 손으로 옮길 수 있다.
+    setCopied(await copyText(value));
   }
   return (
     <button

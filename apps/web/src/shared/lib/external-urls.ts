@@ -21,6 +21,9 @@ export const REPOSITORY_BLOB_BASE = 'https://github.com/Lamyzm/eat-bid-service/b
 export const EXTENSION_STORE_URL: string | null =
   'https://chromewebstore.google.com/detail/eatbid/cioiadncpcloimkghdbabhjpdmlcignh';
 
+/** 위 주소 끝의 확장 id다. 웹이 확장에 말을 걸 때 받는 쪽을 이 id로 가리킨다(ADR 0143). 스토어 항목을 내려도 이미 깐 확장은 그대로라 따로 둔다. */
+export const EXTENSION_ID = 'cioiadncpcloimkghdbabhjpdmlcignh';
+
 /** 구글이 크롬을 내려받게 하는 공식 주소. 크롬이 아닌 PC 브라우저로 내 계정을 연 사람에게 준다(#659). */
 export const CHROME_DOWNLOAD_URL = 'https://www.google.com/chrome/';
 
