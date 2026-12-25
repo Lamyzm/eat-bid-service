@@ -9,13 +9,8 @@ import type { SchoolBidders } from '@/app/(workspace)/auctions/[auctionId]/_util
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { withPoints } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 import { DRAWN_NOTICES } from '../utils/firm-gaps';
-import {
-  firmColumns,
-  firmRows,
-  listedFirms,
-  RANKED_NOTICES,
-  type FirmSort
-} from '../utils/firm-rows';
+import { RANKED_NOTICES, type FirmSort } from '../utils/firm-rows';
+import { useFirmTable } from './use-firm-table';
 
 export function useRankedFirms(
   { firms, notices }: SchoolBidders,
@@ -29,11 +24,6 @@ export function useRankedFirms(
   );
   const listed = useMemo(() => recent.map((round) => withPoints(round, book)), [recent, book]);
   const ranked = useMemo(() => listed.slice(-RANKED_NOTICES), [listed]);
-  // 순서를 바꿀 때 등수를 다시 붙이지 않는다. 줄이 그대로면 표의 줄도 다시 그리지 않는다.
-  const every = useMemo(() => firmRows(firms, businesses, ranked), [firms, businesses, ranked]);
-  const table = useMemo(
-    () => ({ rows: listedFirms(every, sort), columns: firmColumns(ranked, several), notices }),
-    [every, sort, ranked, several, notices]
-  );
-  return { listed, table, waiting, failed, retry };
+  const table = useFirmTable({ firms, businesses, ranked }, { sort, several });
+  return { listed, table: { ...table, notices }, waiting, failed, retry };
 }
