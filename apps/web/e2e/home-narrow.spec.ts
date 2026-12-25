@@ -130,6 +130,8 @@ for (const viewport of ZOOMED_LAPTOPS) {
 }
 
 test('휴대폰을 세워 들면 그림 아래에 자료 판이 선다', async ({ page }) => {
+  // 칸마다 홈을 새로 연다.
+  test.slow();
   await page.setViewportSize({ width: 390, height: 664 });
   for (const { id } of HOME_TILES) {
     await openHome(page, { search: `?open=${id}` });

@@ -90,6 +90,24 @@ export async function lastFlight(page: Page): Promise<readonly DrawnFrame[]> {
   });
 }
 
+/**
+ * `flown`번 여닫은 뒤의 여닫기에서 점 하나라도 떠난 자리에서 `least`px 넘게 갈 때까지 기다린다. 프레임의 수로 기다리면 느린 기기에서는 점이 다 가도 그 수가
+ * 되지 않는다.
+ */
+export async function movedBeyond(page: Page, flown: number, least: number): Promise<void> {
+  await page.waitForFunction(
+    ([nth, distance]) => {
+      const flight = (window as unknown as { homeDots: DrawnFrame[][] }).homeDots[nth];
+      const now = flight?.at(-1);
+      return flight?.[0]?.some(({ x, y }, index) => {
+        const dot = now?.[index];
+        return dot !== undefined && Math.hypot(dot.x - x, dot.y - y) > distance;
+      });
+    },
+    [flown, least] as const
+  );
+}
+
 export const flying = (page: Page) => page.locator('[data-slot="dot-flight"]');
 
 /** 네모 그림의 칸마다 한가운데다. 점이 떠나고 돌아올 자리다. */

@@ -149,7 +149,8 @@ test('수집이 다시 돌고 새 건수를 읽는 동안에는 칸을 여닫아
   const arrived = answers.arrive(READ);
   await asked;
   await toggle(page, 'results').click();
-  await expect(sheet(page)).toContainText('들어온 결과가 아직 없어요');
+  // 펼친 내용의 코드를 여기서 처음 받는다. 바쁜 개발 서버는 이것을 내주는 데만 10초가 걸린다.
+  await expect(sheet(page)).toContainText('들어온 결과가 아직 없어요', { timeout: 20_000 });
   await page.keyboard.press('Escape');
   await expect(number).toContainText('–');
   // 방금 수집한 시각을 읽지 못한 건수 곁에 쓰지 않는다.

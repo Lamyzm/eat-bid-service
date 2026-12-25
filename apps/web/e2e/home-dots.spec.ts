@@ -10,6 +10,7 @@ import {
   flying,
   lastFlight,
   listenToDots,
+  movedBeyond,
   openedDays,
   squaresOf,
   type DrawnDot,
@@ -20,6 +21,8 @@ import { homeReady, openHome, pickBusiness, toggle, watchShifts } from './suppor
 
 /** 화면의 1px 안이면 같은 자리로 본다. 칸은 소수 px에 서고 읽는 때마다 끝자리가 다를 수 있다. */
 const SAME_PLACE = 1;
+/** 눈에 띄게 움직였지만 아직 다 가지 않은 거리(px)다. */
+const ON_THE_WAY = 40;
 
 type Place = Omit<DrawnDot, 'color'>;
 
@@ -76,6 +79,8 @@ for (const [where, size, account] of [
   test(`${where}에서 칸을 펼치면 점이 자기 개찰일로 가고 닫으면 제 네모로 돌아온다`, async ({
     page
   }) => {
+    // 칸을 두 번 여닫고, 단계에서 처음 도는 시험은 개발 서버의 첫 컴파일까지 기다린다.
+    test.slow();
     await page.setViewportSize(size);
     await open(page, account);
     await warmUp(page);
@@ -97,12 +102,10 @@ test('점이 가는 도중에 닫으면 그때 보이던 자리에서 바로 돌
   await page.setViewportSize({ width: 1366, height: 633 });
   await open(page);
   await warmUp(page);
+  const flown = (await drawnFlights(page)).length;
   await slowly(page, async () => {
     await toggle(page, 'results').click();
-    // 반쯤 갔을 때 닫는다.
-    await expect
-      .poll(async () => (await drawnFlights(page)).at(-1)?.length ?? 0)
-      .toBeGreaterThan(12);
+    await movedBeyond(page, flown, ON_THE_WAY);
     await page.keyboard.press('Escape');
     await expect(flying(page)).toHaveCount(1);
     await landed(page);

@@ -265,6 +265,8 @@ test('들어오자마자 떠났다가 뒤로 가기로 돌아온 홈에서도 �
 test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와 막대가 다시 움직이지 않고, 펼친 칸은 움직인다', async ({
   page
 }) => {
+  // 홈을 두 번 받고, 칸 둘의 움직임을 느린 재생으로 본다.
+  test.slow();
   await openHome(page, { account: ACCOUNT });
   await page.goto('/robots.txt');
   const seen = await movementFromStart(

@@ -132,6 +132,8 @@ test.describe('여닫기', () => {
   test('모든 칸이 Esc와 뒤로 가기로 닫히고, 문서 높이와 칸 자리와 흔들림은 그대로다', async ({
     page
   }) => {
+    // 칸마다 두 번씩 여닫는다.
+    test.slow();
     await openHome(page, { account: '10-quiet' });
     const height = await documentHeight(page);
     const before = await tileBoxes(page);
@@ -363,6 +365,8 @@ test.describe('창 크기 열한 가지', () => {
   }
 
   test('누를 수 있는 것은 모두 손 모양 커서다', async ({ page }) => {
+    // 칸마다 홈을 새로 연다.
+    test.slow();
     for (const { id } of HOME_TILES) {
       await openHome(page, { search: `?open=${id}` });
       const cursors = await page
