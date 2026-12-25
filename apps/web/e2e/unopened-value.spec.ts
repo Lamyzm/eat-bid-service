@@ -126,9 +126,11 @@ test('일부 사업장만 값이 정해진 공고는 표가 남은 곳 수를, �
     await route.fulfill({ response, json: body });
   });
   await openWork(page, { account: '3' });
-  await expect(rows(page).filter({ hasText: '2곳은 열면 나와요' }).first()).toContainText('%');
+  await expect(rows(page).filter({ hasText: '2곳은 공고를 열면 나와요' }).first()).toContainText(
+    '%'
+  );
   const rest = card(page).locator('[data-slot="card-without"]');
-  await expect(rest).toContainText('2곳은 열면 나와요');
+  await expect(rest).toContainText('2곳은 공고를 열면 나와요');
   await expect(rest.getByRole('link', { name: /^값 보기, / })).toHaveCount(1);
 });
 

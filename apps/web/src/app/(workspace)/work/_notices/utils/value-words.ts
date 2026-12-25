@@ -14,7 +14,7 @@ export const NOT_OFFERED = '값 없음';
 export function restText({ reason, count }: Rest): string {
   switch (reason) {
     case 'not-opened':
-      return `${formatCount(count, '곳')}은 열면 나와요`;
+      return `${formatCount(count, '곳')}은 공고를 열면 나와요`;
     case 'not-computed':
       return `사업장 ${formatCount(count, '곳')} ${NOT_YET}`;
   }
