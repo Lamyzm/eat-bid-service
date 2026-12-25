@@ -5,7 +5,7 @@ import { operatorCustomerV1Operations } from "./customer.operations";
 import {
   operatorCustomerListQuerySchema,
   operatorCustomerNameSchema,
-  operatorCustomerStateCountsSchema,
+  operatorCustomerListCountsSchema,
   renameOperatorCustomerCommandSchema,
 } from "./customer.resource";
 import { operatorCustomerChangeSchema, operatorNewCustomerSchema } from "./customer-change.resource";
@@ -26,8 +26,8 @@ describe("운영자 고객 공개 계약", () => {
       .toEqual({ state: "over", changed: "all", sort: "ends", page: 1, include: "business-slots" });
     expect(operatorCustomerListQuerySchema.safeParse({ include: "phone" }).success).toBe(false);
     const counts = { all: 1, new: 0, active: 1, ending: 0, expired: 0, noValue: 0 };
-    expect(operatorCustomerStateCountsSchema.parse(counts)).toEqual(counts);
-    expect(operatorCustomerStateCountsSchema.parse({ ...counts, over: 1 })).toEqual({ ...counts, over: 1 });
+    expect(operatorCustomerListCountsSchema.parse(counts)).toEqual(counts);
+    expect(operatorCustomerListCountsSchema.parse({ ...counts, over: 1 })).toEqual({ ...counts, over: 1 });
   });
 
   test("고객 이름은 운영자 이름·상호·이름 없음 셋 가운데 하나이고 이름 바꾸기는 null로 지운다", () => {

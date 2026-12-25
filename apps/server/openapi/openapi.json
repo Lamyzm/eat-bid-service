@@ -23487,6 +23487,45 @@
         ],
         "type": "object"
       },
+      "OperatorCustomerListCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "all": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "ending": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "expired": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "new": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "noValue": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "over": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "all",
+          "new",
+          "active",
+          "ending",
+          "expired",
+          "noValue"
+        ],
+        "type": "object"
+      },
       "OperatorCustomerListV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -23494,7 +23533,7 @@
             "$ref": "#/components/schemas/InstantText"
           },
           "counts": {
-            "$ref": "#/components/schemas/OperatorCustomerStateCounts"
+            "$ref": "#/components/schemas/OperatorCustomerListCounts"
           },
           "items": {
             "items": {
@@ -23758,45 +23797,6 @@
           "number"
         ],
         "type": "string"
-      },
-      "OperatorCustomerStateCounts": {
-        "additionalProperties": false,
-        "properties": {
-          "active": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "all": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "ending": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "expired": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "new": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "noValue": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "over": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NonNegativeCount"
-              }
-            ]
-          }
-        },
-        "required": [
-          "all",
-          "new",
-          "active",
-          "ending",
-          "expired",
-          "noValue"
-        ],
-        "type": "object"
       },
       "OperatorCustomerStateFilter": {
         "enum": [

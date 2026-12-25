@@ -123,9 +123,12 @@ export const operatorCustomerStateCountsSchema = z.strictObject({
   ending: nonNegativeCountSchema,
   expired: nonNegativeCountSchema,
   noValue: nonNegativeCountSchema,
-  // `include=business-slots`로 물은 요청에만 있다.
-  over: nonNegativeCountSchema.optional(),
 }).meta({ id: "OperatorCustomerStateCounts" });
+
+/** 목록 응답의 칩 수다. `over`는 `include=business-slots`로 물은 요청에만 있어, 늘 있는 칩 수와 자료형을 나눈다. */
+export const operatorCustomerListCountsSchema = operatorCustomerStateCountsSchema.safeExtend({
+  over: nonNegativeCountSchema.optional(),
+}).meta({ id: "OperatorCustomerListCounts" });
 
 /**
  * 사업장 한 줄의 지금 상태다(admin-area §6.4). 한 줄에 하나이고, 앞의 것이 이긴다.
