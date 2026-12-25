@@ -43,6 +43,9 @@ for (const { width, height } of WINDOWS) {
     page
   }) => {
     await page.setViewportSize({ width, height });
+    // 글꼴을 처음 받을 때는 글자 폭이 몇 px 바뀐다. 그림이 미는지만 보려고 글꼴을 먼저 받아 두고 다시 연다.
+    await page.goto('/login');
+    await page.evaluate(() => document.fonts.ready);
     await page.addInitScript(() => {
       const shifts = ((window as unknown as { eatbidShifts: number[] }).eatbidShifts =
         []) as number[];
@@ -154,7 +157,7 @@ test('장면이 다 그려져 쉬는 동안에는 그림을 다시 칠하지 않
   expect(await paints()).toBe(paintsBefore);
 });
 
-test('세션을 확인하는 동안 누른 단추도 바로 답하고, 확인이 끝나도 이동 중인 채로 남는다', async ({
+test('세션을 확인하는 동안 누른 단추도 바로 답하고, 서버가 끝내 답하지 않아도 이동 중인 채로 남는다', async ({
   page,
   context,
   baseURL

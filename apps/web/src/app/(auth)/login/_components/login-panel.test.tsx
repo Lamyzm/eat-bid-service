@@ -74,10 +74,12 @@ describe('앱 안의 브라우저에서 누를 때', () => {
       new Error('NotAllowedError')
     );
     await user.click(copy);
-    expect(await screen.findByText(`${window.location.origin}/login`)).toBeTruthy();
+    const address = await screen.findByText(`${window.location.origin}/login`);
+    expect(document.activeElement).toBe(address);
     clipboard.mockRestore();
 
-    expect(screen.getByText(/^복사하지 못했어요/)).toBeTruthy();
+    // 눈으로 보는 글 하나와 읽어 주는 글 하나다.
+    expect(screen.getAllByText(/^복사하지 못했어요/)).toHaveLength(2);
   });
 
   test('로그인할 수 없다는 답이 뒤늦게 오면 다른 브라우저로 보내지 않는다', async () => {

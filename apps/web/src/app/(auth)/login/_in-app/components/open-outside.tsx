@@ -1,8 +1,9 @@
 /** @module 책임: 앱 안의 브라우저에서 로그인을 누른 사람에게 어느 브라우저에서 열지 말하고 주소를 복사해 준다. 복사가 막히면 고를 수 있는 주소를 그 자리에 둔다. */
 'use client';
 
-import { useState, type RefCallback } from 'react';
+import { useEffect, useRef, useState, type RefCallback } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 
 import { copyText } from '../utils/copy-text';
@@ -20,16 +21,30 @@ interface OpenOutsideProps {
 
 export function OpenOutside({ exit, nextRef }: OpenOutsideProps) {
   const [copy, setCopy] = useState<Copy>('idle');
+  const address = useRef<HTMLSpanElement | null>(null);
+  const failed = copy === 'failed';
+  // 누른 단추가 주소로 바뀌며 사라진다. 초점을 두고 가면 키보드로 쓰는 사람이 화면 처음으로 돌아간다.
+  useEffect(() => {
+    if (failed) address.current?.focus();
+  }, [failed]);
   async function copyAddress() {
     // 비웠다가 채워야 다시 눌렀을 때도 결과를 다시 읽어 준다.
     setCopy('idle');
     setCopy((await copyText(exit.address)) ? 'copied' : 'failed');
   }
   return (
-    <div className='login-note login-outside'>
-      <p>{openInSentence(exit)}</p>
-      {copy === 'failed' ? (
-        <span ref={nextRef} tabIndex={-1} className='login-address'>
+    <div className={cn('login-note login-outside', failed && 'login-outside-failed')}>
+      {/* 실패는 아래 status가 읽어 주므로 보이는 글은 두 번 읽히지 않게 한다. */}
+      <p aria-hidden={failed || undefined}>{failed ? FAILED : openInSentence(exit)}</p>
+      {failed ? (
+        <span
+          ref={(element) => {
+            address.current = element;
+            nextRef(element);
+          }}
+          tabIndex={-1}
+          className='login-address'
+        >
           {exit.address}
         </span>
       ) : (
@@ -44,7 +59,7 @@ export function OpenOutside({ exit, nextRef }: OpenOutsideProps) {
         </Button>
       )}
       <span role='status' className='sr-only'>
-        {copy === 'idle' ? '' : copy === 'copied' ? COPIED : FAILED}
+        {failed ? FAILED : copy === 'copied' ? COPIED : ''}
       </span>
     </div>
   );

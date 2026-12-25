@@ -17,7 +17,8 @@
   position: absolute;
   z-index: 1;
   left: var(--win-x);
-  top: calc(var(--win-y) + var(--win-w) + 1px);
+  /* 누르는 자리는 32px이고, 보이는 막대는 그 가운데 가는 선이다. */
+  top: calc(var(--win-y) + var(--win-w) - 1px);
   width: var(--win-w);
   display: flex;
   gap: 6px;
@@ -25,7 +26,7 @@
 .login-stage .login-pick {
   flex: 1;
   min-width: 0;
-  height: calc(28 * var(--u));
+  height: calc(32 * var(--u));
   padding: 0;
   border: 0;
   border-radius: calc(8 * var(--u));
@@ -64,9 +65,11 @@
   position: absolute;
   z-index: 1;
   left: 20px;
-  top: calc(var(--win-y) + 12px);
+  --text-h: 190px;
+  /* 가장 긴 글(제목 석 줄, 설명 다섯 줄)이 낮은 창에서도 화면 안에서 끝난다. */
+  top: min(var(--win-y) + 12px, 100cqh - var(--text-h) - 6px);
   width: calc(var(--win-x) - 36px);
-  height: 180px;
+  height: var(--text-h);
   color: var(--eb-login-sheet);
 }
 .login-caption {
@@ -94,6 +97,22 @@
   font-variant-numeric: tabular-nums;
   text-wrap: balance;
 }
+@container login-stage (max-width: 374px) or (max-height: 600px) {
+  .login-captions {
+    --text-h: 174px;
+  }
+  .login-caption-title {
+    margin-bottom: 2px;
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .login-caption-detail {
+    line-height: 20px;
+  }
+}
+.login-scene:has([data-unfolds]) :is(.login-picks, .login-captions) {
+  animation: login-appear 0.4s ease-out 0.6s backwards;
+}
 .login-unbroken {
   white-space: nowrap;
 }
@@ -110,7 +129,7 @@
 @container login-stage (min-width: 905px) or ((min-width: 760px) and (max-aspect-ratio: 5/6)) {
   .login-picks {
     left: calc(var(--win-x) + 0.06 * var(--win-w));
-    top: calc(var(--win-y) + var(--win-w) + 8 * var(--u));
+    top: calc(var(--win-y) + var(--win-w) + 6 * var(--u));
     width: calc(0.88 * var(--win-w));
     gap: calc(8 * var(--u));
   }

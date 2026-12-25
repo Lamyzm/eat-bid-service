@@ -21,3 +21,9 @@
 .login-step-name-done {
   fill: var(--eb-login-tile);
 }
+/* 그림은 창을 따라 줄어든다. 낮은 휴대폰에서도 글자가 12px 아래로 내려가지 않게 한다. */
+@container login-stage (max-width: 759px) and (max-height: 676px) {
+  .login-step-name {
+    font-size: 17px;
+  }
+}
