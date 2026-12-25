@@ -185,7 +185,7 @@ describe("계정 사업장 칸 수 PostgreSQL 저장", () => {
       expect(await account.register(3, 4, 4)).toEqual(["registered", "registered", "already-registered"]);
       expect(await exceeded(owner, account.workspaceId)).toEqual([[3, 2], [4, 2]]);
       expect((await accounts.listBusinesses(account.workspaceId)).length).toBe(4);
-      // 텔레그램으로 나갈 줄이라 사업자번호 앞자리도 상호도 담지 않는다.
+      // 텔레그램으로 나갈 줄이라 사업자번호 앞자리도 상호도 같은 번호의 고객도 담지 않는다. 배열 열은 비울 수 없어 기본값인 빈 배열이다.
       const [event] = await owner`
         select business_number_prefix, eat_firm_name, same_number_workspace_ids, account_pass_ends_at from app.operator_event
          where workspace_id = ${account.workspaceId.toString()} and kind = 'business_slots_exceeded' limit 1`;

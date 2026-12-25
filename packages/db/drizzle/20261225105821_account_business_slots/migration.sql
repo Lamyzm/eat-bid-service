@@ -26,5 +26,6 @@ ALTER TABLE "app"."eligibility_area_capacity_change" ADD CONSTRAINT "eligibility
 ALTER TABLE "app"."operator_event" ADD CONSTRAINT "operator_event_slot_counts_only_on_exceeded" CHECK (case when "kind" = 'business_slots_exceeded'
         then "active_business_count" is not null and "business_slots" is not null and "active_business_count" > "business_slots"
         else "active_business_count" is null and "business_slots" is null end);--> statement-breakpoint
-ALTER TABLE "app"."operator_event" ADD CONSTRAINT "operator_event_slots_exceeded_has_no_business" CHECK ("kind" <> 'business_slots_exceeded' or ("business_number_prefix" is null and "eat_firm_name" is null));--> statement-breakpoint
+ALTER TABLE "app"."operator_event" ADD CONSTRAINT "operator_event_slots_exceeded_has_no_business" CHECK ("kind" <> 'business_slots_exceeded' or ("business_number_prefix" is null and "eat_firm_name" is null
+        and cardinality("same_number_workspace_ids") = 0));--> statement-breakpoint
 ALTER TABLE "app"."operator_event" DROP CONSTRAINT "operator_event_kind_known", ADD CONSTRAINT "operator_event_kind_known" CHECK ("kind" in ('customer_registered', 'account_pass_changed', 'customer_dismissed', 'business_slots_exceeded'));

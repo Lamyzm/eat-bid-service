@@ -44,7 +44,7 @@
 3. **칸 수를 읽고 바꾸는 operation을 따로 둔다.** `getOperatorBusinessSlots`와 `setOperatorBusinessSlots`는 `operator/customers/:workspaceId/business-slots`에서 지금 칸 수, 등록된 사업장 수, 바꾼 기록을 낸다.
    바꾸기는 계정 행을 잠그고 한다. 등록과 줄을 세워야 등록이 읽은 칸 수와 저장된 칸 수가 어긋나지 않는다.
 4. **칸을 넘은 등록은 `app.operator_event`의 `business_slots_exceeded` 한 줄로 남긴다.** 등록 transaction 안에서, 등록을 마친 수가 칸 수보다 크면 쓴다. 등록의 결과와 응답은 바꾸지 않는다.
-   - 줄에는 그 순간의 등록된 사업장 수(`active_business_count`)와 칸 수(`business_slots`)만 담는다. 두 열은 이 종류에만 있고 둘 다 있어야 한다. 상호와 사업자번호 앞자리는 이 종류에 담지 않는다(DB check).
+   - 줄에는 그 순간의 등록된 사업장 수(`active_business_count`)와 칸 수(`business_slots`)만 담는다. 두 열은 이 종류에만 있고 둘 다 있어야 한다. 상호, 사업자번호 앞자리, 같은 번호를 가진 다른 고객은 이 종류에 담지 않는다. 앞의 두 열은 비우고, 뒤의 열은 비울 수 없는 배열이라 기본값인 빈 배열로 둔다(DB check).
    - 칸을 넘은 채로 한 곳을 더 등록할 때마다 한 줄이다. 칸 수를 정하지 않은 계정은 남기지 않는다. 칸 수를 줄여서 넘은 것도 남기지 않는다. 운영자가 스스로 한 일이다.
 5. **보내기는 감시가 고객마다 묶어서 한 통으로 한다.** 서버와 다른 PR로 낸다. 감시는 아직 보내지 않은 줄을 고객마다 모아 가장 나중 줄의 숫자로 한 통을 보내고, 묶은 줄마다 `monitoring.notification`에 같은 `sent_at`의 행을 남긴다(ADR 0054
    관례). 마지막 등록에서 5분이 지난 고객만 보내, 감시 회차 사이에 걸친 연속 등록이 두 통으로 나뉘지 않게 한다.

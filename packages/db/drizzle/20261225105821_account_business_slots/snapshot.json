@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "47726b79-cd1b-4c5c-9af0-96de49c8e414",
+  "id": "3276c33a-0ab2-40ec-8bc5-72a5eb954182",
   "prevIds": [
     "0d5ffbbc-63cd-43f4-9878-4dccfb09ddd9"
   ],
@@ -21198,7 +21198,7 @@
       "table": "operator_event"
     },
     {
-      "value": "\"kind\" <> 'business_slots_exceeded' or (\"business_number_prefix\" is null and \"eat_firm_name\" is null)",
+      "value": "\"kind\" <> 'business_slots_exceeded' or (\"business_number_prefix\" is null and \"eat_firm_name\" is null\n        and cardinality(\"same_number_workspace_ids\") = 0)",
       "name": "operator_event_slots_exceeded_has_no_business",
       "entityType": "checks",
       "schema": "app",

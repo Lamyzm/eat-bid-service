@@ -43,7 +43,8 @@ export const operatorEvent = appSchema.table(
     businessNumberPrefix: char("business_number_prefix", { length: 3 }),
     // 그 순간 eaT가 이 계정의 사업장에 붙인 상호다. 원본이 아직 그 번호를 관측하지 못했으면 비어 있다(모름은 유효한 상태다).
     eatFirmName: text("eat_firm_name"),
-    // 그 순간 같은 사업자번호를 살아 있는 등록으로 가진 다른 계정의 번호다. 없으면 빈 배열이다(모름이 아니라 없음).
+    // 그 순간 같은 사업자번호를 살아 있는 등록으로 가진 다른 계정의 번호다. 새 고객 사건에서 빈 배열은 없다는 뜻이다(모름이 아니다).
+    // 다른 종류의 사건은 이 사실을 담지 않아 기본값인 빈 배열이고, 같은 번호가 없다는 뜻이 아니다.
     sameNumberWorkspaceIds: bigint("same_number_workspace_ids", { mode: "bigint" })
       .array()
       .notNull()
@@ -92,10 +93,11 @@ export const operatorEvent = appSchema.table(
         then ${table.activeBusinessCount} is not null and ${table.businessSlots} is not null and ${table.activeBusinessCount} > ${table.businessSlots}
         else ${table.activeBusinessCount} is null and ${table.businessSlots} is null end`,
     ),
-    // 칸 초과 알림은 고객 번호와 두 수만 말한다. 상호와 번호 앞자리를 담지 않아야 보내는 쪽이 실수로 싣지 못한다.
+    // 칸 초과 알림은 고객 번호와 두 수만 말한다. 상호, 번호 앞자리, 같은 번호의 고객을 담지 않아야 보내는 쪽이 실수로 싣지 못한다.
     check(
       "operator_event_slots_exceeded_has_no_business",
-      sql`${table.kind} <> 'business_slots_exceeded' or (${table.businessNumberPrefix} is null and ${table.eatFirmName} is null)`,
+      sql`${table.kind} <> 'business_slots_exceeded' or (${table.businessNumberPrefix} is null and ${table.eatFirmName} is null
+        and cardinality(${table.sameNumberWorkspaceIds}) = 0)`,
     ),
   ],
 );
