@@ -276,6 +276,36 @@ test('읽지 못한 칸은 0건이 아니라 불러오지 못했다고 말하고
   }
 });
 
+test('업체 기록의 명단이 오면 등수를 모르는 표를 거치지 않고 등수가 선 표로 바뀐다', async ({
+  page
+}) => {
+  const held = Promise.withResolvers<void>();
+  await page.route('**/api/v1/auction-rosters*', async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await openNotice(page, NOTICE.opened);
+  await toggle(page, 'firms').click();
+  await expect(
+    tile(page, 'firms').locator('[data-slot="tile-sheet"] [data-slot="skeleton"]').first()
+  ).toBeVisible();
+  // 화면이 바뀔 때마다 등수가 하나도 없는 표가 섰는지 센다.
+  await page.evaluate(() => {
+    const area = document.querySelector('[data-tile="firms"]')!;
+    const blanks = { count: 0 };
+    Object.assign(window, { blanks });
+    new MutationObserver(() => {
+      const body = area.querySelector('[data-slot="tile-sheet"] tbody');
+      if (body !== null && !/\d등/.test(body.textContent ?? '')) blanks.count += 1;
+    }).observe(area, { subtree: true, childList: true, characterData: true });
+  });
+  held.resolve();
+  await expect(tile(page, 'firms').locator('[data-slot="tile-sheet"] tbody')).toContainText(/\d등/);
+  expect(
+    await page.evaluate(() => (window as unknown as { blanks: { count: number } }).blanks.count)
+  ).toBe(0);
+});
+
 test.describe('머리', () => {
   test('다른 공고는 같은 날 이 학교 공고를, 개찰 전에는 내 지역 공고까지 잇는다', async ({
     page

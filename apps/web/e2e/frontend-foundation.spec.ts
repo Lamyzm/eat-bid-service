@@ -12,6 +12,11 @@ const SHELL_AUCTION_ID = '9007199254740997';
 /** 읽는 동안의 판이다. 읽은 뒤와 같은 자리에 칸 뼈대가 선다. */
 const LOADING_BOARD = '[data-slot="expand-board"][aria-busy="true"]';
 
+// dev 서버는 처음 여는 화면을 그때 컴파일한다. 메뉴를 누른 뒤에 컴파일하면 느린 러너에서 주소가 5초 안에 바뀌지 않아(#1409) 먼저 한 번 연다.
+test.beforeAll(async ({ request }) => {
+  await expect(await request.get('/home')).toBeOK();
+});
+
 test('공고 화면은 공통 셸과 화면 전용 skeleton 뒤 계약 응답을 표시한다', async ({ page }) => {
   await page.goto(`/auctions/${SHELL_AUCTION_ID}`, { waitUntil: 'commit' });
   await expect(page.locator(LOADING_BOARD)).toBeVisible();

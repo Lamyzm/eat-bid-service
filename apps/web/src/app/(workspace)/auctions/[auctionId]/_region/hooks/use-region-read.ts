@@ -4,8 +4,8 @@
  */
 'use client';
 
-import { useMemo } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { analysisQueries } from '@/api/analysis';
 
@@ -22,12 +22,13 @@ export function useSpread(query: MarketQuery | null, below: string | null): Read
   const options = analysisQueries.distribution(
     query === null ? null : { ...query, include: 'summary', ...(below === null ? {} : { below }) }
   );
-  const read = useQuery({
-    ...options,
-    placeholderData: (before) =>
-      keepPreviousData(before) ?? cache.getQueryData(analysisQueries.distribution(market).queryKey),
-    select: presentMarket
-  });
+  // 새 함수를 줄 때마다 조회가 임시 자료를 다시 만든다. 분포에는 함수가 들어 있어 늘 바뀐 값으로 보이고, 답을 기다리는 동안 끝없이 다시 그린다.
+  const placeholderData = useCallback(
+    (before: Parameters<typeof presentMarket>[0] | undefined) =>
+      before ?? cache.getQueryData(analysisQueries.distribution(market).queryKey),
+    [cache, market]
+  );
+  const read = useQuery({ ...options, placeholderData, select: presentMarket });
   return readOf(read);
 }
 

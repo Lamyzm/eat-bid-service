@@ -52,7 +52,12 @@ export function NoticeCard({
             <span key={fact}>{fact}</span>
           ))}
         </p>
-        <CardValueArea read={value} nameOf={nameOf} />
+        <CardValueArea
+          read={value}
+          nameOf={nameOf}
+          auctionId={notice.auctionAttemptId}
+          school={schoolOf(notice)}
+        />
         {/* 높은 창에는 두 기록이 함께 선다. 낮은 창에서는 값 줄 아래에 자리가 없어 한 자리에 번갈아 선다. */}
         <Tabs
           defaultValue='past'

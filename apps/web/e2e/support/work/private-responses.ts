@@ -53,9 +53,11 @@ function cellOf(notice: WorkNotice, index: number | null, nopass: boolean) {
     : { state: 'value' as const, method: 'market-pick' as const, position, nationalReason: null };
 }
 
-type Cell = ReturnType<typeof cellOf>;
+type Cell = ReturnType<typeof cellOf> | { readonly state: 'not-opened' };
 
 function summaryOf(national: Cell, cells: readonly Cell[]) {
+  if (cells.some(({ state }) => state === 'not-opened'))
+    return { kind: 'none', reason: 'not-opened' };
   const values = cells
     .flatMap((cell) => (cell.state === 'value' ? [cell] : []))
     .toSorted((left, right) =>
@@ -77,15 +79,20 @@ function summaryOf(national: Cell, cells: readonly Cell[]) {
 export function noticeValuesResponse(
   notices: readonly WorkNotice[],
   businesses: readonly (WorkBusiness & { readonly index: number })[],
-  nopass: boolean
+  nopass: boolean,
+  unopened: (auctionId: string) => boolean = () => false
 ) {
   return myNoticeValuesV1ResponseSchema.parse({
     rows: notices.map((notice) => {
       const national = cellOf(notice, null, nopass);
-      const cells = businesses.map(({ businessId, index, linked }) => ({
-        businessId,
-        cell: cellOf(notice, linked ? index : OFFSETS.length, nopass)
-      }));
+      const closed = unopened(notice.wire.auctionAttemptId);
+      const cells = businesses.map(({ businessId, index, linked }) => {
+        const cell = cellOf(notice, linked ? index : OFFSETS.length, nopass);
+        return {
+          businessId,
+          cell: closed && cell.state === 'value' ? { state: 'not-opened' as const } : cell
+        };
+      });
       return {
         auctionId: notice.wire.auctionAttemptId,
         national,
@@ -184,8 +191,8 @@ const BIDDERS = [
   '도담미트'
 ] as const;
 
-/** 학교 번호의 끝자리가 0이면 지난 기록이 없는 학교다. */
-const isNew = (organizationId: string) => organizationId.endsWith('0');
+/** 학교 번호의 끝자리가 5이면 지난 기록이 없는 학교다. 처음 연 카드의 학교에는 기록이 있어야 해서, 그 학교의 끝자리(0)를 피했다. */
+const isNew = (organizationId: string) => organizationId.endsWith('5');
 
 export function organizationRoundsResponse(organizationId: string, floorRate: string | undefined) {
   const count = isNew(organizationId) ? 0 : 6 + (Number(organizationId) % 9);

@@ -17,6 +17,7 @@ import type {
   OpenNoticesView,
   SchoolBusiness
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
+import { useRefreshOnReturn } from '../hooks/use-refresh-on-return';
 
 function Value({
   row,
@@ -48,6 +49,9 @@ function Rows({
   readonly businesses: readonly SchoolBusiness[];
 }) {
   const { picked } = usePickedBusiness(businesses);
+  useRefreshOnReturn(
+    rows.some(({ values }) => Object.values(values ?? {}).some(({ kind }) => kind === 'not-opened'))
+  );
   return (
     <ul className='-mx-2 grid'>
       {rows.map((row, index) => (
