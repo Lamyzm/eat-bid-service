@@ -245,13 +245,13 @@ describe('등록한 사업장 표', () => {
   });
 
   test('두 번 이어 눌러도 빼지 않고, Esc는 확인만 거둔다', async () => {
-    let started = 0;
+    let cleared = 0;
     const screen = inScope(
       <BusinessSheet
         board={{ rows: [row], retryFigures: null }}
         change={null}
         announce={() => {
-          started += 1;
+          cleared += 1;
         }}
       />
     );
@@ -264,7 +264,8 @@ describe('등록한 사업장 표', () => {
 
     await user.dblClick(screen.getByRole('button', { name: '가나푸드 빼기' }));
     expect(screen.getByRole('button', { name: '가나푸드 정말 빼기' })).toBeTruthy();
-    expect(started).toBe(0);
+    // 확인을 물을 때 앞 알림을 한 번 거둔다. 명령까지 보냈다면 한 번 더 거둔다.
+    expect(cleared).toBe(1);
 
     await user.keyboard('{Escape}');
     document.removeEventListener('keydown', listen);
