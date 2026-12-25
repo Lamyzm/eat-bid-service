@@ -2,7 +2,14 @@ import { describe, expect, test } from 'bun:test';
 
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import { firstView, toCompare, toggleAdded, toggleCompared, type AddedFirm } from './past-view';
+import {
+  firstView,
+  shownRounds,
+  toCompare,
+  toggleAdded,
+  toggleCompared,
+  type AddedFirm
+} from './past-view';
 
 const rounds = ['1', '2', '3', '4', '5', '6'].map((auctionId) => ({ auctionId })) as Round[];
 
@@ -20,6 +27,19 @@ describe('지난 낙찰에서 고른 것', () => {
   test('다섯 건이 차면 가장 앞의 공고가 빠지고 보던 공고가 들어온다', () => {
     const full = { ...firstView([]), compared: ['1', '2', '3', '4', '5'] };
     expect(toCompare(full, rounds, '6').compared).toEqual(['2', '3', '4', '5', '6']);
+  });
+
+  test('날짜순은 고른 품목의 공고를, 비교는 전체 품목에서 고른 공고를 세운다', () => {
+    const awarded = Array.from({ length: 14 }, (_, index) => ({
+      auctionId: String(index)
+    })) as Round[];
+    const idsOf = (view: Parameters<typeof shownRounds>[0]) =>
+      shownRounds(view, ['2', '6'], awarded, rounds).map(({ auctionId }) => auctionId);
+    expect(idsOf({ mode: 'time', recent: true })).toEqual(
+      awarded.slice(2).map(({ auctionId }) => auctionId)
+    );
+    expect(idsOf({ mode: 'time', recent: false })).toHaveLength(14);
+    expect(idsOf({ mode: 'compare', recent: true })).toEqual(['2', '6']);
   });
 
   test('비교할 공고는 하나보다 줄지 않고 다섯보다 늘지 않는다', () => {

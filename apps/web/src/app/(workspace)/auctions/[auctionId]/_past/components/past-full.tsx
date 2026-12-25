@@ -1,11 +1,11 @@
 /** @module 책임: 펼친 지난 낙찰 칸을 잇는다 — 고른 것, 회차와 명단과 방식별 값, 그림 판, 오른쪽 명단. */
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { Button } from '@/shared/ui/button';
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
+import { NoMatch } from '@/app/(workspace)/auctions/[auctionId]/_components/no-match';
 import { ReadFull } from '@/app/(workspace)/auctions/[auctionId]/_components/read-full';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
@@ -14,16 +14,16 @@ import { useValuesOf } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-v
 import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { valuedAuctionIds } from '@/app/(workspace)/auctions/[auctionId]/_utils/first-reads';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { useLinePick } from '../hooks/use-line-pick';
 import { usePastRegion } from '../hooks/use-past-region';
 import { usePastRounds } from '../hooks/use-past-rounds';
 import { usePastView, type PastPicks } from '../hooks/use-past-view';
-import { useRoundBook } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-round-book';
+import { useShownRounds } from '../hooks/use-shown-rounds';
 import { hasMixedFloor } from '../utils/past-cells';
-import { lineKeyOf, pastLines } from '../utils/past-lines';
-import { comparedOf, RECENT_COUNT } from '../utils/past-view';
-import { firmsOf, withPoints } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
+import { pastLines } from '../utils/past-lines';
+import { firmsOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 import { nameRows } from '../utils/round-names';
-import { PastNames, type NamePick } from './past-names';
+import { PastNames } from './past-names';
 import { PastRead } from './past-read';
 import { PastStage } from './past-stage';
 import { PastTools } from './past-tools';
@@ -38,6 +38,18 @@ export default function PastFull() {
       {([timed, all]) => <PastBoard picks={picks} timed={timed} all={all} />}
     </ReadFull>
   );
+}
+
+/** 고른 공고의 명단이 아직 책에 없을 때다. */
+function missingState({
+  waiting,
+  failed
+}: {
+  readonly waiting: boolean;
+  readonly failed: boolean;
+}) {
+  if (waiting) return 'waiting';
+  return failed ? 'failed' : 'ready';
 }
 
 function PastBoard({
@@ -55,24 +67,9 @@ function PastBoard({
   const region = usePastRegion();
   const [hovered, setHovered] = useState<string | null>(null);
 
+  const { rounds, newestFirst, choices, roster } = useShownRounds(view, timed, all);
+  const { book, waiting, failed } = roster;
   const compare = view.mode === 'compare';
-  const awarded = useMemo(() => timed.filter(({ win }) => win !== null), [timed]);
-  const everyAwarded = useMemo(() => all.filter(({ win }) => win !== null), [all]);
-  // 고른 것 전체(`view`)에 묶으면 세로축이나 선만 바꿔도 회차와 줄이 새로 생겨 표와 명단까지 다시 그린다. 쓰는 것만 꺼내 묶는다.
-  const { shown, mode, added, compared: chosen } = view;
-  const compared = useMemo(() => comparedOf({ compared: chosen }, awarded), [chosen, awarded]);
-  const bare = useMemo(
-    () =>
-      compare
-        ? everyAwarded.filter(({ auctionId }) => compared.includes(auctionId))
-        : view.recent
-          ? awarded.slice(-RECENT_COUNT)
-          : awarded,
-    [compare, everyAwarded, compared, view.recent, awarded]
-  );
-  const newestFirst = useMemo(() => bare.toReversed().map(({ auctionId }) => auctionId), [bare]);
-  const { book, waiting, failed } = useRoundBook(newestFirst);
-  const rounds = useMemo(() => bare.map((round) => withPoints(round, book)), [bare, book]);
 
   // 날짜순은 접힌 칸이 물은 것과 같은 공고를 물어 받은 답을 그대로 쓴다.
   const read = useValuesOf(
@@ -86,6 +83,7 @@ function PastBoard({
   );
   const values = read.kind === 'ready' ? read.value : NO_VALUES;
 
+  const { shown, mode, added } = view;
   const lines = useMemo(
     () => pastLines({ rounds, businesses, standing, values, region }, { shown, mode, added }),
     [rounds, businesses, standing, values, region, shown, mode, added]
@@ -115,37 +113,12 @@ function PastBoard({
     [pickedRound, book, own, ownParty, values]
   );
   const firms = useMemo(() => firmsOf(rounds, book), [rounds, book]);
-  const flipParty = useCallback(
-    (party: string, name: string) => {
-      const key = lineKeyOf(lines, party, ownParty);
-      const line = lines.find((each) => each.key === key);
-      if (line === undefined) flipFirm(party, name);
-      else showLine(line.key, !line.on);
-    },
-    [lines, ownParty, flipFirm, showLine]
-  );
-  const pick = useMemo((): NamePick => {
-    const lineOf = (party: string | null, key: string | null) =>
-      lines.find((line) =>
-        key === null
-          ? line.key === lineKeyOf(lines, party ?? '', ownParty) || line.added?.party === party
-          : line.key === key
-      );
-    return {
-      swatchOf: ({ party, line }) => {
-        const found = lineOf(party, line);
-        return found?.on === true ? found.look.swatch : null;
-      },
-      flip: ({ party, line, name }) => {
-        if (party !== null) return flipParty(party, name);
-        const found = lineOf(null, line);
-        if (found !== undefined) showLine(found.key, !found.on);
-      }
-    };
-  }, [lines, ownParty, flipParty, showLine]);
+  const { pick, flipParty } = useLinePick(lines, ownParty, { showLine, flipFirm });
   const nameOf = (round: Round, party: string) =>
     book.get(round.auctionId)?.find((row) => row.party === party)?.name ?? '이름 없는 업체';
 
+  const namesState =
+    pickedRound === undefined || book.has(pickedRound.auctionId) ? 'ready' : missingState(roster);
   const several = compare || view.items.length !== 1;
   return (
     <TileFull>
@@ -158,26 +131,22 @@ function PastBoard({
           <PastTools
             view={view}
             change={change}
-            all={everyAwarded}
-            timed={awarded}
-            compared={compared}
+            all={choices.everyAwarded}
+            timed={choices.awarded}
+            compared={choices.compared}
             active={pickedRound?.auctionId ?? null}
             firstItems={notice.items}
           />
         </div>
         {rounds.length === 0 ? (
-          <div className='grid min-h-0 flex-1 place-content-center justify-items-center gap-2 rounded-panel bg-panel text-control text-ink-3'>
-            <p>이 조건에 맞는 공고가 없어요</p>
-            {view.items.join(',') === notice.items.join(',') ? null : (
-              <Button
-                variant='neutral'
-                size='md'
-                onClick={() => change({ items: notice.items, recent: true })}
-              >
-                초기화
-              </Button>
-            )}
-          </div>
+          <NoMatch
+            onReset={
+              view.items.join(',') === notice.items.join(',')
+                ? null
+                : () => change({ items: notice.items, recent: true })
+            }
+            className='min-h-0 flex-1 rounded-panel bg-panel'
+          />
         ) : (
           <PastStage
             picture={{
@@ -204,15 +173,7 @@ function PastBoard({
         firms={firms}
         own={own}
         pick={pick}
-        state={
-          pickedRound === undefined || book.has(pickedRound.auctionId)
-            ? 'ready'
-            : waiting
-              ? 'waiting'
-              : failed
-                ? 'failed'
-                : 'ready'
-        }
+        state={namesState}
       />
     </TileFull>
   );

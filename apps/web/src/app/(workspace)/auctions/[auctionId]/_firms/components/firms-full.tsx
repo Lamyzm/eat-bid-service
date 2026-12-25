@@ -4,13 +4,13 @@
 import { useMemo } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
-import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { BoardSegments } from '@/app/(workspace)/auctions/[auctionId]/_components/board-segments';
 import { ItemPicker } from '@/app/(workspace)/auctions/[auctionId]/_components/item-picker';
+import { NoMatch } from '@/app/(workspace)/auctions/[auctionId]/_components/no-match';
 import { ReadFull } from '@/app/(workspace)/auctions/[auctionId]/_components/read-full';
 import { useFirmRecords } from '../hooks/use-firm-records';
 import { useFirmsView } from '../hooks/use-firms-view';
@@ -114,18 +114,13 @@ function FirmsBoard({
         }
       >
         {picked === undefined ? (
-          <div className='grid h-full place-content-center justify-items-center gap-2 text-control text-ink-3'>
-            {changed ? (
-              <>
-                <p>이 조건에 맞는 공고가 없어요</p>
-                <Button variant='neutral' size='md' onClick={reset}>
-                  초기화
-                </Button>
-              </>
-            ) : (
-              <p>이 학교에 넣은 업체가 아직 없어요</p>
-            )}
-          </div>
+          changed ? (
+            <NoMatch onReset={reset} className='h-full' />
+          ) : (
+            <p className='grid h-full place-content-center text-control text-ink-3'>
+              이 학교에 넣은 업체가 아직 없어요
+            </p>
+          )
         ) : failed ? (
           <ReadFailure subject='명단' onRetry={retry} />
         ) : waiting ? (
