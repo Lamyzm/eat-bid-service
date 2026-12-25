@@ -21,7 +21,8 @@ function textLines(container: HTMLElement): readonly string[] {
 }
 
 describe('방침마다의 본문 글', () => {
-  // 이미 시행한 방침의 스냅숏이 바뀌면 새로 적지 말고 문장을 되돌린다. 바꿀 문장은 새 방침에 적는다(docs/product/legal/README.md 7절).
+  // 이미 시행한 방침의 스냅숏이 바뀌면 새로 적지 말고 문장을 되돌린다. 바꿀 문장은 새 방침에 적는다.
+  // 처리 내용이 그대로인 설명 수정만 예외다(docs/product/legal/README.md 7절).
   test('시행한 방침의 글은 그대로 남는다', () => {
     // 시행일은 병합 직전에 바꾸므로 열쇠로 쓰지 않는다. 열쇠가 바뀌면 bun이 새 스냅숏을 만들고 통과해 글을 견주지 않는다.
     for (const [index, edition] of POLICY_EDITIONS.entries()) {
