@@ -82,7 +82,10 @@ function firmLine(
   };
 }
 
-export function pastLines(source: PastSource, view: PastView): readonly PastLine[] {
+/** 줄을 정하는 고른 것이다. 세로축이나 선으로 잇기는 줄을 바꾸지 않는다. */
+type LinePicks = Pick<PastView, 'shown' | 'mode' | 'added'>;
+
+export function pastLines(source: PastSource, view: LinePicks): readonly PastLine[] {
   const { rounds, businesses, standing, values, region } = source;
   const isOn = (key: string, first: boolean) => view.shown[key] ?? first;
   const party = standing?.supplierPartyId ?? null;

@@ -2,10 +2,15 @@
 import { expect, type Locator } from '@playwright/test';
 
 /** 이 요소에 React가 붙을 때까지 기다린다. 그 전에 누르면 서버가 그린 링크의 기본 동작만 일어난다. */
-export async function hydrated(target: Locator): Promise<void> {
+export async function hydrated(
+  target: Locator,
+  { timeout }: { readonly timeout?: number } = {}
+): Promise<void> {
   await expect
-    .poll(() =>
-      target.evaluate((node) => Object.keys(node).some((key) => key.startsWith('__reactProps')))
+    .poll(
+      () =>
+        target.evaluate((node) => Object.keys(node).some((key) => key.startsWith('__reactProps'))),
+      { timeout }
     )
     .toBe(true);
 }

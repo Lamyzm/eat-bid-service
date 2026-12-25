@@ -1,11 +1,11 @@
 /** 넣을 공고(`/work`, #1249) 시험이 함께 쓰는 화면 손잡이와, 화면 숫자를 원천 공고에서 다시 세는 셈이다. 계정은 쿠키 `fixture-work-<사업장 수>[-<장면>]`이 고른다. */
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { SESSION_COOKIE_NAME } from '../session-fixture';
 import { settled } from '../home/home-page';
 import { WORK_SESSION_COOKIE_PREFIX } from './account';
 import { matches, type NoticeNarrowing } from './filter';
-import { openWorkNotices, type WorkNotice } from './notices';
+import { openWorkNotices, untilNextDay, type WorkNotice } from './notices';
 
 export { RECENT, RECENT_AREAS, RECENT_KINDS } from './recent';
 
@@ -24,7 +24,20 @@ export const nameSearch = (page: Page) =>
   page.getByRole('searchbox', { name: '학교·지역 이름으로 찾기' });
 export const total = (page: Page) => main(page).locator('[data-slot="notices-head"] h3');
 
+/**
+ * 시험 하나가 끝나기 전에 자정이 오면 자정을 넘긴 뒤 시작한다. 자정을 사이에 두면 화면과 시험이 서로 다른 날의 공고를 센다. 기다린 만큼 제한 시간도 늘린다.
+ */
+async function startWithinOneDay(): Promise<void> {
+  const { timeout } = test.info();
+  const left = untilNextDay(Date.now());
+  if (left > timeout) return;
+  const wait = left + 1_000;
+  test.setTimeout(timeout + wait);
+  await new Promise((resolve) => setTimeout(resolve, wait));
+}
+
 export async function signInWork(page: Page, account: string): Promise<void> {
+  await startWithinOneDay();
   await page.context().addCookies([
     {
       name: SESSION_COOKIE_NAME,

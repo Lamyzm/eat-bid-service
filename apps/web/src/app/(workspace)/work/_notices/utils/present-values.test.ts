@@ -28,19 +28,22 @@ describe('표의 값 칸(present-values)', () => {
       percent: '90.012%',
       amount: '1,000원',
       national: false,
-      waiting: 0
+      rest: null
     });
     expect(presentValueCell(row([value('90.1000', '2000'), value('89.9000', '1000')]))).toEqual({
       kind: 'range',
       low: '89.900%',
       high: '90.100%',
-      waiting: 0
+      rest: null
     });
   });
 
   test('일부 사업장만 값이 있으면 계산 전인 사업장 수를 함께 센다', () => {
     const cells = [value('90.0120', '1000'), absent('not-computed'), absent('not-computed')];
-    expect(presentValueCell(row(cells))).toMatchObject({ kind: 'value', waiting: 2 });
+    expect(presentValueCell(row(cells))).toMatchObject({
+      kind: 'value',
+      rest: { reason: 'not-computed', count: 2 }
+    });
   });
 
   test('읽은 값이 모두 전국 값일 때만 열 머리에 이름표를 둔다', () => {
@@ -55,13 +58,23 @@ describe('표의 값 칸(present-values)', () => {
       expect(presentValueCell(row([absent(reason)]))).toEqual({ kind: 'absent', reason });
   });
 
-  test('열지 않은 공고는 요청을 켜기 전까지 계산 전과 같게 읽는다', () => {
+  test('공고를 열면 나오는 값은 계산 전과 따로 말하고, 함께 있으면 먼저 말한다', () => {
     expect(presentValueCell(row([absent('not-opened')]))).toEqual({
       kind: 'absent',
-      reason: 'not-computed'
+      reason: 'not-opened'
     });
-    expect(presentValueCell(row([value('90.0120', '1000'), absent('not-opened')]))).toMatchObject({
-      waiting: 1
+    expect(presentValueCell(row([absent('not-computed'), absent('not-opened')]))).toEqual({
+      kind: 'absent',
+      reason: 'not-opened'
+    });
+    const mixed = [
+      value('90.0120', '1000'),
+      absent('not-computed'),
+      absent('not-opened'),
+      absent('not-opened')
+    ];
+    expect(presentValueCell(row(mixed))).toMatchObject({
+      rest: { reason: 'not-opened', count: 2 }
     });
   });
 

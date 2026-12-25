@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사업장 하나의 값 칸 표시 모델을 갈래마다(값·계산 전·이용권 없음·`–`·값 안 받음) 세 크기(큰 값·줄·글 속) 중 하나로 그린다.
+ * @module 책임: 사업장 하나의 값 칸 표시 모델을 갈래마다(값·계산 전·값 보기·이용권 없음·`–`·값 안 받음) 세 크기(큰 값·줄·글 속) 중 하나로 그린다.
  */
 import { cn } from '@/shared/lib/cn';
 import { AnswerNumber } from '@/shared/ui/answer-number';
@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 import type { BidValueCellView } from '../utils/present-bid-value';
 import { NationalValueBadge } from './national-value-badge';
+import { OpenValueMark } from './open-value-mark';
 import { ReasonTip } from './reason-tip';
 
 type BidValueCellProps =
@@ -129,6 +130,8 @@ function CellMark({ cell }: { readonly cell: BidValueCellView }) {
       );
     case 'not-computed':
       return <span className={DIM}>{cell.text}</span>;
+    case 'not-opened':
+      return <OpenValueMark />;
     case 'no-pass':
       return <LockedValue text={cell.text} size='row' />;
     case 'not-offered':
