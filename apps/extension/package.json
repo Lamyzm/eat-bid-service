@@ -27,8 +27,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@playwright/test": "1.62.1",
-    "@types/bun": "1.2.22",
+    "@playwright/test": "1.66.1",
+    "@types/bun": "1.5.0",
     "@types/chrome": "0.3.10",
     "typescript": "5.9.3",
     "wxt": "0.21.5"
