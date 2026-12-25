@@ -42,9 +42,10 @@ export const buttonVariants = cva(
         'icon-sm': 'size-10',
         'icon-lg': 'size-12',
         // 부품판 크기(2026-12-14). 초점 고리도 부품판 꼴(2px 파랑, 바깥 2)로 바꾼다 — 옛 크기의 고리는 옛 화면 몫이라 그대로 둔다.
-        chip: "h-chip gap-1 rounded-chip px-chip text-table font-semibold focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&_svg:not([class*='size-'])]:size-3.5",
-        md: "h-nav gap-1.5 rounded-nav px-3.5 text-label font-semibold focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&_svg:not([class*='size-'])]:size-4",
-        cta: "h-12 gap-2 rounded-cta px-5 text-label font-semibold focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&_svg:not([class*='size-'])]:size-4"
+        // 앞의 `outline-none`이 선 종류를 `none`으로 정해 두므로 `outline-solid`까지 주어야 고리가 보인다.
+        chip: "h-chip gap-1 rounded-chip px-chip text-table font-semibold focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand [&_svg:not([class*='size-'])]:size-3.5",
+        md: "h-nav gap-1.5 rounded-nav px-3.5 text-label font-semibold focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand [&_svg:not([class*='size-'])]:size-4",
+        cta: "h-12 gap-2 rounded-cta px-5 text-label font-semibold focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-brand [&_svg:not([class*='size-'])]:size-4"
       },
       interaction: {
         press: 'pressable',

@@ -6,6 +6,8 @@
 import type { ResultAuctionRowWire, ValueMethod } from '@eatbid/contracts/api/v1/me';
 import { Fragment } from 'react';
 
+import { noticeSubject } from '@/entities/notice/utils/notice-subject';
+import { floorRateText } from '@/entities/notice/utils/floor-rate-text';
 import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -26,8 +28,6 @@ import { useRowKeys } from '@/app/(workspace)/results/_hooks/use-row-keys';
 import { firmNameOf } from '@/app/(workspace)/results/_utils/firm-name';
 import { dayInYear, openingDay, timeText } from '@/app/(workspace)/results/_utils/kst-text';
 import { METHOD_NAME } from '@/app/(workspace)/results/_utils/methods';
-import { noticeSubject } from '@/app/(workspace)/results/_utils/notice-subject';
-import { floorRateText } from '@/app/(workspace)/results/_utils/rate-text';
 import { RESULT_NAME } from '@/app/(workspace)/results/_utils/results';
 import { MineValues } from './mine-values';
 

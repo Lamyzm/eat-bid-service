@@ -3,9 +3,9 @@
  * 닫으면 쌓은 칸을 뒤로 가기로 지운다 — 과, 뒤로 가기가 끝나기 전에 또 누른 일을 차례로 세우는 일을 쥔다. React와 주소 라이브러리는 모른다.
  */
 
-interface TileHistoryPorts {
+interface TileHistoryPorts<Tile> {
   /** 지금 주소의 열린 칸을 바꾼다. 주소가 실제로 바뀐 뒤 끝난다. */
-  readonly write: (tileId: string | null, mode: 'push' | 'replace') => Promise<unknown>;
+  readonly write: (tile: Tile | null, mode: 'push' | 'replace') => Promise<unknown>;
   /** 뒤로 가기 한 번. 주소가 돌아온 뒤 끝난다. */
   readonly back: () => Promise<void>;
   /** 지금 주소에 적힌 열린 칸이다. 화면 상태가 아니라 주소를 읽는다 — 뒤로 가기 직후에는 화면이 아직 옛 값을 쥐고 있다. */
@@ -19,7 +19,12 @@ interface TileHistoryPorts {
  * 바로 열린 칸은 앞이 다른 화면이라 주소만 비운다 — 뒤로 가기를 쓰면 화면을 떠난다. 쌓았는지를 따로 기억하지 않고 방문 기록에 묻는다. 기억해 두면
  * 새로고침하거나, 다른 화면에 다녀오거나, 앞으로 가기로 다시 연 뒤에 기록과 어긋난다.
  */
-export function createTileHistory({ write, back, current, closedBehind }: TileHistoryPorts) {
+export function createTileHistory<Tile>({
+  write,
+  back,
+  current,
+  closedBehind
+}: TileHistoryPorts<Tile>) {
   let written: Promise<unknown> = Promise.resolve();
   /** 쌓는 중이라 주소에 아직 칸이 없다. 이 사이에 또 누르면 두 칸을 쌓지 않고 바꿔 끼운다. */
   let pushing = false;
@@ -34,14 +39,14 @@ export function createTileHistory({ write, back, current, closedBehind }: TileHi
     if (current() !== null) await write(null, 'replace');
   };
 
-  const open = (tileId: string) => {
+  const open = (tile: Tile) => {
     if (leaving !== null) {
-      void leaving.then(() => open(tileId));
+      void leaving.then(() => open(tile));
       return;
     }
     const mode = current() === null && !pushing ? 'push' : 'replace';
     if (mode === 'push') pushing = true;
-    written = write(tileId, mode).finally(() => {
+    written = write(tile, mode).finally(() => {
       pushing = false;
     });
   };

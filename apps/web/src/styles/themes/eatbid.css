@@ -190,6 +190,37 @@
   --eb-order-second-ink: #191f28;
   --eb-order-later: #ffc04a;
   --eb-order-later-ink: #191f28;
+  /* 개찰 하루 그림(PDR-0040). 다른 업체의 점은 하한 위와 아래를 다른 회색으로 그리고, 낙찰 표시는 글보다 밝은 호박색이다. */
+  --eb-day-above: #737f8d;
+  --eb-day-below: #a3adb8;
+  --eb-day-lane: #f4f6f8;
+  --eb-day-grid: #f0f1f2;
+  --eb-day-won: #d47300;
+  /* 개찰 다시 보기의 무대(PDR-0040). 밝게와 어둡게가 같아 여기 한 번만 둔다. 글자는 바탕과 칸 위에서 4.5:1을 넘는다. */
+  --eb-replay-ground: #0b1b3d;
+  --eb-replay-panel: #132852;
+  --eb-replay-ink: #ffffff;
+  --eb-replay-soft: #b9c4d9;
+  --eb-replay-grid: #ffffff16;
+  --eb-replay-above: #b3bccb;
+  --eb-replay-below: #59668a;
+  --eb-replay-below-ink: #93a0ba;
+  --eb-replay-sink: #050f26;
+  --eb-replay-won: #ffb52e;
+  --eb-replay-won-ink: #ffc04d;
+  --eb-replay-mine: #5aa5ff;
+  --eb-replay-mine-ink: #7db4ff;
+  --eb-replay-k2: #35e0c8;
+  --eb-replay-k2-ink: #4fe3cf;
+  --eb-replay-ball: #1f3a6e;
+  --eb-replay-ball-ink: #cfdcf7;
+  --eb-replay-bar: #6f7f9f;
+  --eb-replay-bar-lit: #dfe6f3;
+  --eb-replay-lead: #8fa3cc;
+  /* 명단 행과 스크롤 막대의 옅은 흰색이다. 크롬 109는 `color-mix`를 몰라 `/7` 같은 투명도가 흰색으로 칠해지므로 투명도를 값에 넣는다. */
+  --eb-replay-hover: #ffffff10;
+  --eb-replay-picked: #ffffff20;
+  --eb-replay-thumb: #ffffff40;
 }
 
 .dark {
@@ -330,6 +361,11 @@
   --eb-order-second-ink: #10151c;
   --eb-order-later: #e0a22f;
   --eb-order-later-ink: #10151c;
+  --eb-day-above: #8b96a5;
+  --eb-day-below: #56606e;
+  --eb-day-lane: #20242b;
+  --eb-day-grid: #262b33;
+  --eb-day-won: #ffb52e;
 }
 
 /* ── shadcn 별칭: 기존 부품이 읽는 이름을 위 원색에 묶는다. 새 값은 여기서 만들지 않는다. ─────────── */
@@ -478,6 +514,17 @@
   --color-order-second-ink: var(--eb-order-second-ink);
   --color-order-later: var(--eb-order-later);
   --color-order-later-ink: var(--eb-order-later-ink);
+  --color-day-above: var(--eb-day-above);
+  --color-replay-ground: var(--eb-replay-ground);
+  --color-replay-panel: var(--eb-replay-panel);
+  --color-replay-ink: var(--eb-replay-ink);
+  --color-replay-soft: var(--eb-replay-soft);
+  --color-replay-below-ink: var(--eb-replay-below-ink);
+  --color-replay-won-ink: var(--eb-replay-won-ink);
+  --color-replay-mine-ink: var(--eb-replay-mine-ink);
+  --color-replay-k2-ink: var(--eb-replay-k2-ink);
+  --color-replay-hover: var(--eb-replay-hover);
+  --color-replay-picked: var(--eb-replay-picked);
 
   /* 그림자는 떠 있는 판에만. 낮은 단계(xs·sm)는 판 구분에 쓰이던 자리라 비운다. */
   --shadow-2xs: 0 0 transparent;

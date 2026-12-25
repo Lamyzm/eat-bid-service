@@ -29,6 +29,8 @@ import { firmResponse } from './firm-fixture';
 import { headSearchResponse } from './head-search-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { workBoardFixtureResponse } from './work-board-fixture';
+import { openingsResponse } from './openings-fixture';
+import { openingAuctionResponse } from './openings/detail';
 import { operatorAdminFailureResponse } from './operator-admin-failure-fixture';
 import { operatorCustomerResponse } from './operator-customer-fixture';
 import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
@@ -325,6 +327,10 @@ Bun.serve({
     const myHome = await myHomeResponse(request);
     if (myHome) return myHome;
 
+    // 전국 개찰(#1453)도 새 홈과 같은 계정을 쓴다.
+    const openings = openingsResponse(request);
+    if (openings) return openings;
+
     // 새 넣을 공고(#1249)는 `fixture-work-` 계정에만 답한다.
     const myWork = await myWorkResponse(request);
     if (myWork) return myWork;
@@ -430,6 +436,8 @@ Bun.serve({
     const itemCells = auctionItemCellsResponse(request);
     if (itemCells) return itemCells;
 
+    const openingAuction = openingAuctionResponse(request);
+    if (openingAuction) return openingAuction;
     if (pathname === auctionPath(SUCCESS_AUCTION_ID)) {
       await Bun.sleep(SUCCESS_RESPONSE_DELAY_MILLISECONDS);
       return Response.json(auctionResponse(SUCCESS_AUCTION_ID));

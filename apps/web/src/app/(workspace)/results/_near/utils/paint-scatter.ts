@@ -4,7 +4,8 @@
  */
 import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
 
-import type { Canvas } from '@/app/(workspace)/results/_utils/canvas';
+import type { Canvas } from '@/shared/ui/plot/canvas';
+
 import { METHOD_PATH } from '@/app/(workspace)/results/_utils/method-path';
 import { METHODS } from '@/app/(workspace)/results/_utils/methods';
 import type { FullRow, PlotScale } from './full-plot';

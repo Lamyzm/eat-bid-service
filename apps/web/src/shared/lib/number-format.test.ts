@@ -14,6 +14,7 @@ import {
   formatBidValuePercent,
   formatValuePercent,
   formatWon,
+  formatWonAmount,
   groupDigits,
   isTimeLeftSoon
 } from './number-format';
@@ -28,6 +29,13 @@ describe('숫자 표기 주인(number-format)', () => {
 
   test('숫자가 아닌 글은 손대지 않는다', () => {
     expect(groupDigits('—')).toBe('—');
+  });
+
+  test('계약의 금액 글에서 0뿐인 전 단위만 떼고 원을 붙인다', () => {
+    expect(formatWonAmount('7761885.00')).toBe('7,761,885원');
+    expect(formatWonAmount('7761885')).toBe('7,761,885원');
+    expect(formatWonAmount('7761885.50')).toBe('7,761,885.50원');
+    expect(formatWonAmount('100')).toBe('100원');
   });
 
   test('건·원·% 단위를 붙인다', () => {

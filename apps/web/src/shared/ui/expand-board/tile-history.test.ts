@@ -20,7 +20,7 @@ function fakeBrowser(visited: readonly string[]) {
   let index = entries.length - 1;
   const now = () => entries[index] ?? '';
   const board = () =>
-    createTileHistory({
+    createTileHistory<string>({
       write: async (tileId, mode) => {
         await later();
         const address = new URL(now());

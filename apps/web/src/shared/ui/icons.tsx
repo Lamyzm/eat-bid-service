@@ -77,6 +77,7 @@ import {
   IconPhone,
   IconPlayerPause,
   IconPlayerPlay,
+  IconReload,
   IconPhoto,
   IconPizza,
   IconPlus,
@@ -152,6 +153,8 @@ export const Icons = {
   // 자동 반영 멈춤·다시 켜기(live-intake 머리).
   pause: IconPlayerPause,
   play: IconPlayerPlay,
+  // 처음부터 다시 보기(전국 개찰의 다시 보기).
+  replay: IconReload,
   search: IconSearch,
   settings: IconSettings,
   trash: IconTrash,

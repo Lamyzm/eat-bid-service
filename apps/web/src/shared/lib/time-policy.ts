@@ -40,7 +40,11 @@ export const queryFreshness = Object.freeze({
    * 오늘 수집 줄·회차 쪽은 표지 시점(`mark`)·쪽 키가 key에 들어 있어 같은 key는 같은 사실이다. 스스로 다시 읽으면 보던 줄이 통째로 갈리므로
    * 다시 묻지 않고, 새 줄은 표지 시점이 바뀐 새 key로만 받는다(web redesign 05 §5.5).
    */
-  intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds
+  intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds,
+  /**
+   * 전국 개찰의 하루다. 스스로 다시 읽으면 보던 줄이 최대 110px 밀리므로 다시 묻지 않는다. 새 결과는 제목 옆 단추를 눌렀을 때만 받는다(PDR-0040 결정 7).
+   */
+  openingDay: Number.POSITIVE_INFINITY as ElapsedMilliseconds
 });
 
 /**
@@ -50,7 +54,9 @@ export const queryFreshness = Object.freeze({
 export const queryKeep = Object.freeze({
   intakeTodayList: elapsedSeconds(0),
   /** 홈에서 펼쳐 둔 칸의 자료다. 공고를 보러 간 사이 지워지면 돌아왔을 때 펼친 판과 고른 지역이 처음으로 돌아간다. */
-  openTile: elapsedMinutes(60)
+  openTile: elapsedMinutes(60),
+  /** 전국 개찰의 하루다. 공고를 보고 돌아왔을 때 보던 그림이 다시 읽히지 않을 만큼이고, 많은 날 하나가 몇 MB라 홈 칸만큼 오래 두지는 않는다. */
+  openingDay: elapsedMinutes(10)
 });
 
 /**
@@ -178,6 +184,25 @@ export const searchPause = Object.freeze({
  */
 export const dotTravel = Object.freeze({
   move: elapsedSeconds(0.48)
+});
+
+/**
+ * 개찰 하루 그림이 바뀌는 시간이다(PDR-0040 `크기와 움직임`). 처음에는 왼쪽 줄부터 나타나고(`appear`), 순서나 지역을 바꾸면 줄이 새 자리로 옮겨
+ * 가며(`move`), 공고가 아주 많은 날에는 두 장을 겹쳐 바꾼다(`fade`). 명단이 늦게 오면 모여 있던 점이 넣은 순서대로 옆으로 펴진다(`fan`).
+ */
+export const dayPictureTime = Object.freeze({
+  appear: Object.freeze({
+    wait: elapsedSeconds(0.12),
+    lasts: elapsedSeconds(1.75),
+    boxes: elapsedSeconds(0.3),
+    lanes: elapsedSeconds(1),
+    lane: elapsedSeconds(0.6),
+    text: elapsedSeconds(0.9),
+    textLasts: elapsedSeconds(0.5)
+  }),
+  move: Object.freeze({ lasts: elapsedSeconds(0.95), travel: elapsedSeconds(0.9) }),
+  fade: Object.freeze({ lasts: elapsedSeconds(0.3) }),
+  fan: Object.freeze({ lasts: elapsedSeconds(0.5) })
 });
 
 /**
