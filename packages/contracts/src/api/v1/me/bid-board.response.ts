@@ -143,7 +143,8 @@ export const bidBoardNationalReasonSchema = z.discriminatedUnion("reason", [
  * 사업장 하나가 이 공고에서 받는 값 칸이다(`include=business-cells`). 값 고르는 순서는 `businessValueSchema`와 같고 갈래가 셋 더 있다.
  * 전국 규칙 값이면 물러선 까닭(`nationalReason`, 모르면 null), 값을 받지 않는 사업장(`not-receiving` — 지금은 넣을 지역을 아직 정하지
  * 않은 사업장 하나뿐), 이 공고의 참가제한지역이 사업장 지역 밖(`out-of-area`)이다. 받지 않는 칸·지역 밖 칸의 값은 계산하지도 장부에
- * 남기지도 않는다. 확장이 쓰는 `businessValueSchema`를 넓히면 배포된 확장이 strict 응답을 거부해서 새 schema로 둔다.
+ * 남기지도 않는다. `not-opened`는 한 계정의 사업장끼리 값을 나눠 공고를 열어야 정해지는 값이고(ADR 0142), `include=not-opened`를 보내지 않은
+ * 요청에는 `not-computed`로 낸다. 확장이 쓰는 `businessValueSchema`를 넓히면 배포된 확장이 strict 응답을 거부해서 새 schema로 둔다.
  */
 export const bidBoardValueCellSchema = z.discriminatedUnion("state", [
   z.strictObject({
@@ -155,6 +156,7 @@ export const bidBoardValueCellSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("no-pass") }),
   z.strictObject({ state: z.literal("not-computed") }),
   z.strictObject({ state: z.literal("not-offered") }),
+  z.strictObject({ state: z.literal("not-opened") }),
   z.strictObject({ state: z.literal("not-receiving"), reason: z.enum(["area-unset"]) }),
   z.strictObject({ state: z.literal("out-of-area") }),
 ]).meta({ id: "BidBoardValueCell" });

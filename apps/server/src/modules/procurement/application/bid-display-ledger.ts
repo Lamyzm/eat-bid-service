@@ -9,11 +9,10 @@ import type { BaseRelativeBidRate, BidRate, Temporal } from "@eatbid/domain";
 import { BID_POSITION_RULE, type BidPositionResult } from "../domain/bid-position-rule";
 import type { MarketPickResult } from "../domain/market-position-pick";
 import { learnedPickVersion } from "../domain/learned-pick-table";
-import type { LearnedFirmCellRecord, LearnedPickDecision } from "./decide-learned-pick";
+import type { LearnedFirmCellRecord, LearnedPickCellRecord, LearnedPickDecision } from "./decide-learned-pick";
 import type { AuctionBidPositionRecord } from "./find-auction-bid-position";
-import type { MarketPickDecision } from "./decide-market-pick";
+import type { MarketPickCell, MarketPickDecision } from "./decide-market-pick";
 import type { MorningHabitDecision, MorningHabitPickResult } from "./decide-morning-habit-pick";
-import type { MyBidBoardRecord } from "./get-my-bid-board";
 
 /** `learned`는 학습 맞춤(ADR 0076 결정 9)이다. 판은 모형 sha256 앞 12자리다. */
 export type BidDisplayMethod = "market-pick" | "national-rule" | "morning-habit" | "learned" | "segment-pick";
@@ -189,8 +188,25 @@ export function learnedDisplayEntry(
 
 const present = (entry: BidDisplayEntry | null): entry is BidDisplayEntry => entry !== null;
 
+/** 장부 줄을 만드는 데 보는 오늘 투찰 결과의 조각이다. 조립(`get-my-bid-board.ts`)을 import하지 않는다 — 장부를 쓰는 쪽이 조립이라 서로 물린다. */
+export type DisplayedBoard =
+  | { readonly state: "unconfirmed" }
+  | {
+    readonly state: "confirmed";
+    readonly decision: MarketPickDecision;
+    readonly habit: MorningHabitDecision | null;
+    readonly learned: LearnedPickDecision | null;
+    readonly rows: readonly {
+      readonly auction: { readonly auctionAttemptId: bigint; readonly floorRate: BidRate | null };
+      readonly rule: BidPositionResult | null;
+      readonly market: MarketPickCell | null;
+      readonly morningHabit: MorningHabitPickResult | null;
+      readonly learnedPick: LearnedPickCellRecord | null;
+    }[];
+  };
+
 /** 오늘 투찰 한 번이 내보낸 금액이다. 88% 행은 화면이 금액 없이 "직접 판단"만 달아 남기지 않는다(PDR-0008 결정 3). */
-export function boardDisplayEntries(record: MyBidBoardRecord): readonly BidDisplayEntry[] {
+export function boardDisplayEntries(record: DisplayedBoard): readonly BidDisplayEntry[] {
   if (record.state !== "confirmed") return [];
   const habitVersion = habitVersionOf(record.habit);
   return record.rows.flatMap((row) => {

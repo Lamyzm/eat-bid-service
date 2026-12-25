@@ -26,6 +26,8 @@ export function cellWire(cell: BidBoardCellRecord): BidBoardValueCellWire {
   }
 }
 
-export function businessCellWire(entry: BidBoardBusinessCellRecord): BidBoardBusinessCellWire {
-  return { registeredBusinessId: bigintText(entry.registeredBusinessId), cell: cellWire(entry.cell) };
+/** `showsNotOpened`는 `include=not-opened`다. 이 상태를 모르는 옛 web에는 계산 전으로 낸다. */
+export function businessCellWire(entry: BidBoardBusinessCellRecord, showsNotOpened: boolean): BidBoardBusinessCellWire {
+  const cell = entry.cell.kind === "not-opened" && !showsNotOpened ? { kind: "not-computed" as const } : entry.cell;
+  return { registeredBusinessId: bigintText(entry.registeredBusinessId), cell: cellWire(cell) };
 }

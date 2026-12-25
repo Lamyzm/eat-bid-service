@@ -79,7 +79,7 @@ export class NoticeBoardController {
         auctionAttemptIds: ids(query.ids) ?? [],
         businessIds: ids(query.businessId),
         includeValueModels: query.include?.includes("value-models") === true,
-      })));
+      })), query.include?.includes("not-opened") === true);
     } catch (error) {
       throw httpFailure(error);
     }
