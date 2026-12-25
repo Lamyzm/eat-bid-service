@@ -1,6 +1,6 @@
 // docker PostgreSQL이 필요한 통합 테스트다. `own-bid.fixture.ts`의 회차 위에 참가제한지역·확장 관측·다음 build를 얹는다.
 // 여기서만 확인되는 것은 SQL이다 — 결과 화면 `내 공고`가 명단 줄과 확장 관측 줄을 한 장부로 합치는지, 다음 회차 요약 build에서 명단 대기가
-// 결과로 바뀐 줄을 바뀐 줄 읽기가 집어내는지, `내 지역 다른 공고`가 계정이 넣은 공고를 빼고 옛 지역 코드를 가리며 30줄씩 나누는지(#924).
+// 결과로 바뀌는지, `내 지역 다른 공고`가 계정이 넣은 공고를 빼고 옛 지역 코드를 가리며 30줄씩 나누는지(#924).
 import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -10,7 +10,6 @@ import { DrizzleAccountRepository, type AccountDatabase } from "../modules/accou
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { ListMyAreaAwards } from "../modules/procurement/application/area-awards";
 import { GetMyAuctionLedger, type MyAuctionLedgerQuery } from "../modules/procurement/application/my-auction-ledger";
-import { ListMyAuctionLedgerArrivals } from "../modules/procurement/application/my-auction-ledger-arrivals";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import { DrizzleAreaAwardsReader } from "../modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
@@ -163,7 +162,7 @@ const ledgerDatabase = disposableDatabase({
 });
 
 describe("결과 화면 PostgreSQL 읽기", () => {
-  test("명단 줄과 확장 관측 줄을 한 장부로 합치고 다음 build에서 명단 대기가 결과로 바뀐 줄을 바뀐 줄로 낸다", async () => {
+  test("명단 줄과 확장 관측 줄을 한 장부로 합치고 다음 build에서 명단 대기가 결과로 바뀐다", async () => {
     await ledgerDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
@@ -182,7 +181,7 @@ describe("결과 화면 PostgreSQL 읽기", () => {
       const snapshot = createUnitOfWork({
         transaction: (work) => database.transaction((transaction) => work(transaction), { isolationLevel: "repeatable read", accessMode: "read only" }),
       });
-      const reader = new DrizzleMyAuctionLedgerReader(database);
+      const reader = new DrizzleMyAuctionLedgerReader();
       const clock = fixedClock(NOW);
       const ledger = new GetMyAuctionLedger(
         snapshot,
@@ -192,9 +191,8 @@ describe("결과 화면 PostgreSQL 읽기", () => {
         new DrizzleLearnedPickReader(database),
         clock,
       );
-      const arrivals = new ListMyAuctionLedgerArrivals(snapshot, new DrizzleRegisteredBusinessReader(), reader, clock);
       const query = (overrides: Partial<MyAuctionLedgerQuery> = {}): MyAuctionLedgerQuery => ({
-        month: kstMonth("2026-09"), businessIds: null, result: null, searchText: null, cursor: null, ids: null, includeBeforeOpening: false, includeBeforePass: false, includeOpeningDay: false, ...overrides,
+        month: kstMonth("2026-09"), businessIds: null, result: null, searchText: null, cursor: null, includeBeforeOpening: false, includeBeforePass: false, includeOpeningDay: false, ...overrides,
       });
       const read = async (overrides: Partial<MyAuctionLedgerQuery> = {}) =>
         myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(await Effect.runPromise(ledger.execute({
@@ -253,23 +251,10 @@ describe("결과 화면 PostgreSQL 읽기", () => {
       expect(unlisted.map((record) => "listedBidCount" in record)).toEqual([false]);
 
       await publishNextBuild(owner);
-      const changed = await Effect.runPromise(arrivals.execute({
-        workspaceId: workspace.workspaceId, month: kstMonth("2026-09"), businessIds: null, sinceBuildId: ACTIVE_BUILD_ID,
-      }));
-      // 명단 투찰(업체 열쇠)과 확장 관측(사업장 열쇠)이 같은 (공고, 사업장) 하나로 접힌다.
-      expect(changed).toEqual({
-        kind: "rows",
-        keys: [{ auctionAttemptId: 8103n, registeredBusinessId: businessId, arrivedAt: Temporal.Instant.from("2026-09-07T00:11:00Z") }],
-        throughBuildId: NEXT_BUILD_ID,
-        asOf: NOW,
-      });
-      const after = await read({ ids: [8103n] });
-      expect(after.rows.map((row) => [row.auctionId, row.result])).toEqual([["8103", "above-floor"]]);
-
-      const forgotten = await Effect.runPromise(arrivals.execute({
-        workspaceId: workspace.workspaceId, month: kstMonth("2026-09"), businessIds: null, sinceBuildId: 999n,
-      }));
-      expect(forgotten.kind).toBe("reload");
+      const after = await read();
+      expect(after.meta.roundSummaryBuildId).toBe(NEXT_BUILD_ID.toString());
+      // 명단 줄과 확장 관측 줄이 함께 있어도 같은 공고·사업장은 한 줄이다.
+      expect(after.rows.filter((row) => row.auctionId === "8103").map((row) => row.result)).toEqual(["above-floor"]);
     });
   }, 240_000);
 

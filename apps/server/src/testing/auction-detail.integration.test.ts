@@ -135,7 +135,7 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionReader(database),
         new DrizzleAuctionLedgerReader(),
-        new DrizzleMyAuctionLedgerReader(database),
+        new DrizzleMyAuctionLedgerReader(),
         new DrizzleAuctionRosterReader(database),
         new DrizzleLearnedPickReader(database),
         fixedClock(Temporal.Instant.from(now)),

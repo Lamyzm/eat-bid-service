@@ -123,7 +123,7 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
         transaction: (work) => database.transaction((transaction) => work(transaction), { isolationLevel: "repeatable read", accessMode: "read only" }),
       });
       const clock = fixedClock(NOW);
-      const ledgerRows = new DrizzleMyAuctionLedgerReader(database);
+      const ledgerRows = new DrizzleMyAuctionLedgerReader();
       const results = new DrizzleResultPeriodReader();
       const replay = new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database));
 
@@ -157,7 +157,7 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
       for (const month of ["2018-03", "2026-09"]) {
         const page = await Effect.runPromise(ledger.execute({
           workspaceId: workspace.workspaceId,
-          query: { month: kstMonth(month), businessIds: null, result: null, searchText: null, cursor: null, ids: null, includeBeforeOpening: false, includeBeforePass: false, includeOpeningDay: false },
+          query: { month: kstMonth(month), businessIds: null, result: null, searchText: null, cursor: null, includeBeforeOpening: false, includeBeforePass: false, includeOpeningDay: false },
         }));
         const figures = response.months.find((row) => row.month === month)?.figures;
         const { replay: _replay, entered, ...counted } = figures!;
