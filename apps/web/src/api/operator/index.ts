@@ -124,6 +124,14 @@ export type {
   OperatorTaskKind,
   OperatorTaskLastContact,
   OperatorTaskListV1Response,
+  OperatorValueOrderArea,
+  OperatorValueOrderAssignment,
+  OperatorValueOrderBoardV1Response,
+  OperatorValueOrderBusiness,
+  OperatorValueOrderCounts,
+  OperatorValueOrderExpectation,
+  OperatorValueOrderNotice,
+  OperatorValueOrderNoticesV1Response,
   SupplierFirm,
   ValueCheckCommandResult,
   ValueCheckScoreMonth,
@@ -164,6 +172,12 @@ export type { OperatorFirmRead } from './firm-sales';
 export type { OperatorTaskListInput, OperatorTaskListRead } from './tasks';
 export type { AddOperatorNoteResult, OperatorNoteBoardRead, OperatorNoteTarget } from './notes';
 export type { CollectionBoardRead, CollectionSourceRead } from './collection-monitor';
+export type {
+  OperatorValueOrderBoardInput,
+  OperatorValueOrderBoardRead,
+  OperatorValueOrderNoticesInput,
+  OperatorValueOrderNoticesRead
+} from './value-orders';
 export type { OperatorContactSettingRead } from './contact-setting';
 export type {
   BankAccount,

@@ -12,7 +12,6 @@ export interface AccountDatabase {
 // 시각을 UTC canonical 텍스트로 좁혀 받는다. driver 시간 표현을 이름으로 부를 수 있는 파일은
 // `drizzle-auction-reader.ts` 하나이므로(AGENTS 17) 조회가 표현을 먼저 좁힌다.
 export const UTC_INSTANT_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
-export const BUSINESS_NUMBER_SCHEME = "eat:business-number";
 
 const UNIQUE_VIOLATION = "23505";
 

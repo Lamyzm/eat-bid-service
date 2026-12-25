@@ -117,6 +117,7 @@ import { FindFloorLineRegions, FindFloorLines } from "./application/find-floor-l
 import type { FloorLineReader } from "./application/floor-line-reader";
 import { FloorLinesController } from "./presentation/http/floor-lines.controller";
 import { AuctionItemCellsModule } from "./auction-item-cells/auction-item-cells.module";
+import { ValueOrderModule } from "./value-order/value-order.module";
 import { GetMyPanelNotice } from "./panel-notice/application/get-my-panel-notice";
 import { DrizzleClosedNoticeReader } from "./panel-notice/infrastructure/drizzle/drizzle-closed-notice-reader";
 import { PanelNoticeController } from "./panel-notice/presentation/http/panel-notice.controller";
@@ -969,6 +970,7 @@ const findMyBidObservationsProvider = {
     EntitlementModule,
     BusinessEatObservationModule,
     AuctionItemCellsModule,
+    ValueOrderModule,
     OpeningDayModule,
     BidHistorySummaryModule,
   ],

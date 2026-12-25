@@ -56,6 +56,7 @@ import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.oper
 import { operatorNoteV1OperationRegistry } from "./v1/operator/operator-note.operations";
 import { operatorTaskV1OperationRegistry } from "./v1/operator/task.operations";
 import { operatorSharedCustomerV1OperationRegistry } from "./v1/operator/shared-customer.operations";
+import { operatorValueOrderV1OperationRegistry } from "./v1/operator/value-order.operations";
 import { operatorFirmSalesV1OperationRegistry } from "./v1/operator/firm-sales.operations";
 import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-area.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
@@ -182,6 +183,7 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorTaskV1OperationRegistry,
   // 같은 공고에 함께 넣은 고객과 그 공고 목록이다(ADR 0094 결정 5, #707).
   ...operatorSharedCustomerV1OperationRegistry,
+  ...operatorValueOrderV1OperationRegistry,
   // 업체 한 곳 운영 판(우리 고객·영업 안 함·운영자가 적은 전화번호)이다(ADR 0094 결정 2·3, #712).
   ...operatorFirmSalesV1OperationRegistry,
   // 운영자가 투찰 기록 없는 사업장의 넣을 공고 지역을 정하고, 지역 모르는 사업장을 할 일로 본다(#482).

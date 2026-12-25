@@ -214,6 +214,9 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/value-check-targets/{valueCheckTargetId}/removal",
       // 확인 대상의 다시 계산한 성적이다(#444). 운영자 업체 판이 읽는다.
       "/api/v1/operator/value-check-targets/{valueCheckTargetId}/score",
+      // 추천 값이 어느 사업장에 몇 번째로 나갔는지 읽는다(#1395). 순서를 바꾸는 operation은 없다.
+      "/api/v1/operator/value-orders",
+      "/api/v1/operator/value-orders/notices",
       "/api/v1/operator/workspaces",
       // 학교(구매기관) 상세의 공개 사실 칸이다(#933). 머리·요약, 지난 낙찰 점(조건 칸 ifToggled), 자주 넣는 업체다.
       "/api/v1/organizations/{organizationId}",
@@ -307,6 +310,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorCustomerContactPhone",
         "getOperatorFirm",
         "getOperatorFirmLedger",
+        "getOperatorValueOrderBoard",
         "getOrganizationAuctionLedger",
         "getOrganizationProfile",
         "getValueCheckScore",
@@ -348,6 +352,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorSharedAttempts",
         "listOperatorTasks",
         "listOperatorUnsetBusinesses",
+        "listOperatorValueOrderNotices",
         "listOperatorWorkspaces",
         "listOrganizationAwardPoints",
         "listOrganizationBidders",

@@ -16,7 +16,8 @@ import type {
   OperatorCustomerRow,
   OperatorCustomerStateCountsRecord,
 } from "../../application/operator-customer-reader";
-import { BUSINESS_NUMBER_SCHEME, UTC_INSTANT_FORMAT, identifier, instantOf, rows, type AccountDatabase } from "./account-sql";
+import { BUSINESS_NUMBER_SCHEME } from "../../../../platform/database/supplier-party-of-number";
+import { UTC_INSTANT_FORMAT, identifier, instantOf, rows, type AccountDatabase } from "./account-sql";
 import { newCustomerCondition } from "./new-customer-sql";
 
 type Count = string | bigint | number;

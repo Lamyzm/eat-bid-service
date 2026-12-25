@@ -20,6 +20,7 @@ import {
   recentBiddersQuery,
   valueSplitStateQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
+import { DrizzleValueOrderReader } from "../../src/modules/procurement/value-order/infrastructure/drizzle/drizzle-value-order-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -917,6 +918,24 @@ export const planScenarios: readonly PlanScenario[] = [
       await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, businessNumbers: ["0000000000"], auctionAttemptIds }));
       await database.execute(recentBiddersQuery({ auctionAttemptIds, supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) }));
     },
+  },
+  {
+    reader: procurementFeature("value-order", "drizzle-value-order-reader.ts"),
+    name: "운영자 값 배정 — 한 달 배정 줄, 공고 지역·머리, 사업장, 회차 결과",
+    // 표본 DB에는 배정이 없어 배정이 고를 공고와 업체를 표본에서 직접 준다(#1395).
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleValueOrderReader();
+      const month = windowBefore(samples, 31);
+      const auctionAttemptIds = [samples.auctionAttemptId];
+      await reader.firstAssignedAt(snapshot);
+      await reader.lines(snapshot, { from: month.openedFrom, before: month.openedBefore });
+      await reader.areas(snapshot, auctionAttemptIds);
+      await reader.heads(snapshot, auctionAttemptIds);
+      await reader.businesses(snapshot, [1n]);
+      await reader.rounds(snapshot, {
+        auctionAttemptIds, pairs: [{ auctionAttemptId: samples.auctionAttemptId, supplierPartyId: samples.supplierPartyId }], ...windowBefore(samples, 365),
+      });
+    }),
   },
   {
     reader: procurementFeature("notice-board", "drizzle-recent-bid-area-reader.ts"),
