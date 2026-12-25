@@ -247,6 +247,23 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     expect(hidden).toBe(0);
   });
 
+  test('목록의 학교 이름 옆에 화살표가 보이고, 학교를 찾아도 첫 줄의 자리가 그대로다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await openResults(page, { search: '?open=mylist' });
+    const list = tile(page, 'mylist');
+    await expect(list.locator('tbody a[href^="/auctions/"] svg').first()).toBeVisible();
+    const total = list.getByRole('group', { name: '결과' }).getByRole('button', { name: /^전체/ });
+    const before = await total.innerText();
+    const top = async () => (await list.locator('[data-row-pick]').first().boundingBox())!.y;
+    const first = await top();
+    await list.getByRole('searchbox', { name: '학교 이름으로 찾기' }).fill('가온중학교');
+    await expect(total).toHaveText(/\d/);
+    await expect(total).not.toHaveText(before);
+    await expect.poll(top).toBe(first);
+  });
+
   for (const size of [
     { width: 1366, height: 633 },
     { width: 2560, height: 1303 },

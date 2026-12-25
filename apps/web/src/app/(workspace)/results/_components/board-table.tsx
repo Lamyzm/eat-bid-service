@@ -1,15 +1,13 @@
 /** @module 책임: 펼친 칸의 표 — 판을 내려도 남는 머리 줄, 고르는 줄과 그 안의 공고 상세 링크, 두 줄 칸 — 의 모양을 한 곳에서 정한다. 열 폭은 부르는 칸이 정한다. */
 'use client';
 
-import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 
-import { buildAuctionRoute } from '@/routing/auction';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Table, TableCell, TableHead, TableRow } from '@/shared/ui/table';
 
-import { QUIET_LINK } from './notice-link';
+import { NoticeLink } from './notice-link';
 
 export function BoardTable({ className, ...props }: ComponentProps<typeof Table>) {
   return (
@@ -73,20 +71,15 @@ export function RowNotice({
         className='absolute inset-0 h-auto rounded-focus p-0 hover:bg-transparent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-brand'
         onClick={() => onPick(auctionId)}
       />
-      <Link
-        href={buildAuctionRoute({ auctionId })}
+      <NoticeLink
+        auctionId={auctionId}
+        name={name}
         // 줄마다 상세를 미리 받으면 목록을 여는 것만으로 요청이 수십 번 나간다.
         prefetch={false}
         tabIndex={tabIndex}
-        title={name}
-        // 좁은 표는 손가락으로 누른다. 줄 높이와 글 자리는 그대로 두고 누르는 자리만 44px 넘게 넓힌다.
-        className={cn(
-          QUIET_LINK,
-          'relative block w-fit truncate text-control text-ink-1 @max-xl/table:-mt-1.5 @max-xl/table:-mb-4.5 @max-xl/table:pt-1.5 @max-xl/table:pb-4.5'
-        )}
-      >
-        {name}
-      </Link>
+        // 화살표는 칸 오른쪽 여백으로 나가 이름의 폭을 줄이지 않는다. 좁은 표는 손가락으로 누르므로, 줄 높이와 글 자리는 그대로 두고 누르는 자리만 44px 넘게 넓힌다.
+        className='relative flex w-fit max-w-[calc(100%+1rem)] text-control text-ink-1 @max-xl/table:-mt-1.5 @max-xl/table:-mb-4.5 @max-xl/table:pt-1.5 @max-xl/table:pb-4.5'
+      />
     </>
   );
 }

@@ -1,6 +1,7 @@
 /** @module 책임: 펼친 `넣은 공고` 칸 — 찾기와 칩, 날짜로 묶은 표, 고른 공고의 값, 표 대신 보는 점 그림 — 을 잇는다. */
 'use client';
 
+import type { MyResultFiguresWire } from '@eatbid/contracts/api/v1/me';
 import { useQueryState } from 'nuqs';
 import { useState } from 'react';
 
@@ -30,10 +31,10 @@ const LOOKS = [
 const UNCOUNTED = { counts: undefined, compare: undefined };
 
 export default function MylistFull({
-  entered
+  figures
 }: {
-  /** 새 기간의 수를 받는 동안 null이다. */
-  readonly entered: number | null;
+  /** 기간 전체의 수다. 새 기간의 수를 받는 동안 null이다. */
+  readonly figures: MyResultFiguresWire | null;
 }) {
   const { period } = usePeriod();
   const [look, setLook] = useQueryState('s', boardSearchParsers.s);
@@ -42,14 +43,18 @@ export default function MylistFull({
     useMyList(!dots);
   const { pickedId, pick, card } = usePickedRow(listed);
   const [isMine, setIsMine] = useState(true);
-  const chips = listChips(listed.kind === 'ready' ? listed.value : UNCOUNTED, method, filter);
+  const chips = listChips(listed.kind === 'ready' ? listed.value : UNCOUNTED, {
+    period: figures,
+    method,
+    picked: filter
+  });
   return (
     <WideFull layout={dots ? 'solo' : 'duo'}>
       <WidePanel
         corner={dots ? 'always' : 'top'}
         title={
           <>
-            {periodName(period)} 넣은 공고 <CountText count={entered} />
+            {periodName(period)} 넣은 공고 <CountText count={figures?.entered ?? null} />
           </>
         }
         tools={

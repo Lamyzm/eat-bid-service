@@ -18,15 +18,15 @@ const MylistFull = lazyFull(() => import('./mylist-full'));
 export function MylistTile() {
   const periods = usePickedPeriods();
   const state = bothRead(periods, useRecentNotices());
-  const entered = periods.kind === 'ready' ? periods.value.total.figures.entered : null;
+  const figures = periods.kind === 'ready' ? periods.value.total.figures : null;
   return (
     <BoardTile
       {...MYLIST_TILE}
       onIntent={MylistFull.preload}
       full={
-        periods.kind === 'failed' || entered === 0 ? null : (
+        periods.kind === 'failed' || figures?.entered === 0 ? null : (
           <WideWait layout='duo'>
-            <MylistFull entered={entered} />
+            <MylistFull figures={figures} />
           </WideWait>
         )
       }
