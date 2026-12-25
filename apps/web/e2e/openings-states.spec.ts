@@ -80,7 +80,7 @@ test('새 결과를 받지 못하면 알리고, 그림과 단추를 그대로 �
   await expect(fresh).toBeVisible();
   await failDays(page);
   await fresh.click();
-  await expect(page.getByText('새 결과를 불러오지 못했어요')).toBeVisible();
+  await expect(page.getByLabel('알림').getByText('새 결과를 불러오지 못했어요')).toBeVisible();
   await expect(canvas(page)).toBeVisible();
   await expect(fresh).toBeVisible();
 });
