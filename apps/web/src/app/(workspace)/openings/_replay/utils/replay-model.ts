@@ -56,7 +56,7 @@ export interface Replay {
     readonly won: Won;
     /** `90%`처럼 예정가격에 곱한 하한율이다. */
     readonly times: string;
-    /** 눈금의 기준이 되는 하한율이다. 하루 그림의 상자와 같은 눈금을 쓴다. */
+    /** 눈금의 기준이 되는 하한율이다. 눈금 글이 `90%`처럼 떨어지게 정수로 반올림한다. 90%와 88%면 하루 그림의 상자와 같은 눈금이다. */
     readonly axis: number;
   };
   readonly planned: Won;

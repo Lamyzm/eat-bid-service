@@ -139,7 +139,8 @@ export function noticesOn(
   { day, ago, count, mix }: PlannedDay,
   mine: readonly MySupplier[]
 ): readonly OpeningNoticeSource[] {
-  const key = `${day} ${mine.length}`;
+  // 서버가 켜진 채 자정을 넘기면 같은 날짜가 며칠 앞인지 달라져 다른 공고가 된다.
+  const key = `${day} ${ago} ${mine.length}`;
   const known = cache.get(key);
   if (known !== undefined) return known;
   const random = randomFrom(1_453 + ago);

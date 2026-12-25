@@ -52,14 +52,10 @@ export function headlineAt(replay: Replay, timeline: Timeline, time: number): He
     );
   if (winner === null || time < timeline.headline) {
     const below = big(`하한미달 ${formatCount(belowFloorAt(replay, timeline, time), '곳')}`);
-    return winner === null
-      ? steady(
-          time >= timeline.drawRests
-            ? [below, { text: '결과 모름', tone: 'soft', size: 'small' }]
-            : [below],
-          timeline.belowFloor
-        )
-      : { parts: [below], since: 0, until: timeline.headline };
+    if (winner !== null) return { parts: [below], since: 0, until: timeline.headline };
+    const rested = time >= timeline.drawRests;
+    const unknown: HeadlinePart = { text: '결과 모름', tone: 'soft', size: 'small' };
+    return steady(rested ? [below, unknown] : [below], timeline.belowFloor);
   }
   return steady(resultParts(replay, winner), timeline.headline);
 }
@@ -114,9 +110,8 @@ export function resultGap(replay: Replay, winner: ReplayBid): string | null {
     if (won === null) return null;
     if (belowFloor) return `하한보다 ${wonText(wonGap(floor.won, won))} 아래`;
     if (winner.won === null) return null;
-    return won === winner.won
-      ? '낙찰과 같은 금액'
-      : `낙찰보다 ${wonText(wonGap(won, winner.won))} ${won > winner.won ? '위' : '아래'}`;
+    if (won === winner.won) return '낙찰과 같은 금액';
+    return `낙찰보다 ${wonText(wonGap(won, winner.won))} ${won > winner.won ? '위' : '아래'}`;
   }
   if (winner.won === null) return null;
   if (runnerUp === null || (lowerLost && !winner.mine))

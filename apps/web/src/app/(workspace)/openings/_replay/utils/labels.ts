@@ -60,9 +60,7 @@ export function labelsOf(input: LabelInput): SceneLabels {
   const visible = (at: number) => at >= plot.y - 2 && at <= plot.y + plot.height + 2;
   const line = lineMaker(font, measure, unit);
   const floorAt = y(floor.rate.percent);
-  const side = (below: boolean): Pick<Anchor, 'within'> => ({
-    within: below ? { below: floorAt + 4 * unit } : { above: floorAt - 3 * unit }
-  });
+  const side = (below: boolean) => besideFloor(below, floorAt, unit);
 
   // 결과를 아는 장면에서는 하한의 금액을 뺀다.
   const floorLabel = floorLabelOf(input, line, floorAt, scene === 'playing');
@@ -204,21 +202,20 @@ export function pickedLabel(
   { font, measure }: Pick<LabelInput, 'font' | 'measure'>
 ): Label | null {
   const { unit } = ground;
-  const within =
-    floorAt === null
-      ? undefined
-      : bid.belowFloor
-        ? { below: floorAt + 4 * unit }
-        : { above: floorAt - 3 * unit };
   const wanted: Wanted = {
     key: 'picked',
     ...at,
-    within,
+    ...(floorAt === null ? {} : besideFloor(bid.belowFloor, floorAt, unit)),
     tone: bid.mine ? 'mine' : 'ink',
     lines: [lineMaker(font, measure, unit).pair(bid.firm, bid.rate.text)]
   };
   return place([wanted], { ...ground, dots: [] })[0] ?? null;
 }
+
+/** 이름표가 하한선의 제 쪽을 벗어나지 않게 한다. */
+const besideFloor = (below: boolean, floorAt: number, unit: number): Pick<Anchor, 'within'> => ({
+  within: below ? { below: floorAt + 4 * unit } : { above: floorAt - 3 * unit }
+});
 
 type Wanted = Omit<Anchor, 'key' | 'width' | 'height'> & Pick<Label, 'key' | 'tone' | 'lines'>;
 

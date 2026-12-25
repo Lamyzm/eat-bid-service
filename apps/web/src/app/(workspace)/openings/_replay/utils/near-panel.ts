@@ -80,11 +80,11 @@ export function nearPanelOf(
   const { low, high } = rangeOf(facts, inner / unit);
   const at = (percent: number) => start + ((high - percent) / (high - low)) * inner;
   const rows = facts.map((fact) => {
-    const markAt = at(fact.percent);
-    const beyond = markAt < start - 1 ? 'above' : markAt > start + inner + 1 ? 'below' : null;
-    const markY =
-      beyond === null ? markAt : beyond === 'above' ? start - 10 * unit : start + inner + 8 * unit;
-    return { fact, beyond, markY } as const;
+    const markY = at(fact.percent);
+    if (markY < start - 1) return { fact, beyond: 'above', markY: start - 10 * unit } as const;
+    if (markY > start + inner + 1)
+      return { fact, beyond: 'below', markY: start + inner + 8 * unit } as const;
+    return { fact, beyond: null, markY } as const;
   });
   const sorted = rows.toSorted(
     (left, right) =>
@@ -116,8 +116,8 @@ export function nearPanelOf(
   };
 }
 
-const rankOf = (beyond: NearRow['beyond']): number =>
-  beyond === 'above' ? -1 : beyond === 'below' ? 1 : 0;
+/** 칸보다 위의 값, 칸 안의 값, 칸보다 아래의 값 차례로 선다. */
+const rankOf = (beyond: NearRow['beyond']): number => ['above', null, 'below'].indexOf(beyond);
 
 function factsOf({ floor, winner, mine, runnerUp, recommended }: Replay): readonly Fact[] {
   if (winner === null) return [];

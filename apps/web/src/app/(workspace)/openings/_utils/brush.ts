@@ -113,8 +113,11 @@ export function strokeLine(
 }
 
 /** 두 색의 사이다. */
-export const mixColor = (from: string, to: string, mix: number): string =>
-  mix <= 0 ? from : mix >= 1 ? to : `color-mix(in srgb, ${from}, ${to} ${mix * 100}%)`;
+export function mixColor(from: string, to: string, mix: number): string {
+  if (mix <= 0) return from;
+  if (mix >= 1) return to;
+  return `color-mix(in srgb, ${from}, ${to} ${mix * 100}%)`;
+}
 
 export function writeText(
   context: CanvasRenderingContext2D,

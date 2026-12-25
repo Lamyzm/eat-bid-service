@@ -5,8 +5,10 @@ import {
   rosterOf,
   type FixtureBid
 } from '@/app/(workspace)/openings/__fixtures__/auction-roster';
+import { awarded, openingDay } from '@/app/(workspace)/openings/__fixtures__/opening-day';
 import { REPLAY_NOTICE } from '@/app/(workspace)/openings/__fixtures__/replay-notice';
 import type { MyNotice } from '@/app/(workspace)/openings/_utils/my-notices';
+import { openingNotices } from '@/app/(workspace)/openings/_utils/opening-notice';
 import { replayOf, type Replay } from './replay-model';
 import { wonText } from './won';
 
@@ -123,6 +125,19 @@ describe('다시 보기 한 편의 재료', () => {
     expect(bids[0]?.picks).toEqual([1, 14]);
     expect(draw?.drawn.map((ball) => draw.balls[ball]?.label)).toEqual(['2', '5', '9', '14']);
     expect(draw?.balls[1]?.amount).toBe('10,000,000');
+  });
+
+  test('하한율이 88%나 90%가 아니어도 눈금은 정수에서 시작하고, 곱한 하한율은 그대로 말한다', () => {
+    const [notice] = openingNotices(
+      openingDay([awarded('10', { floorRate: { value: '84.245', unit: 'percentage-points' } })])
+    );
+    const made = replayOf({
+      notice: notice!,
+      roster: rosterOf(PLAIN),
+      mine: null,
+      businessOf: new Map()
+    });
+    expect([made?.floor.axis, made?.floor.times]).toEqual([84, '84.245%']);
   });
 
   test('이름이 없는 업체도 자리를 지키고, 금액을 모르는 업체는 투찰률로 줄을 세운다', () => {

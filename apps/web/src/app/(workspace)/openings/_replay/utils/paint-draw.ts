@@ -116,24 +116,25 @@ function paintNumber(
   const { time } = shot;
   const y = geometry.plot.y - 12 * unit + column.rowHeight * (index + 0.5);
   const since = time - timeline.drawStart - BALL_LEAD - turn * BALL_STEP;
-  const lit = !ball.drawn ? 0 : rests ? 1 : share(since / LIT);
-  const gathered =
-    ball.drawn && !rests
-      ? easeInOut(share((time - timeline.drawEnd - turn * MOVE.step) / MOVE.time))
-      : 0;
-  const shown = rests ? shot.drawBack : ball.drawn ? 1 - shot.drawGone : column.remains;
-  if (shown <= 0) return;
   const barShown = rests ? shot.drawBack : column.remains;
+  // 결과 장면과 뽑히지 않은 번호는 제자리에 그대로 있다.
+  const moves = ball.drawn && !rests;
+  const lit = moves ? share(since / LIT) : Number(ball.drawn);
+  const gathered = moves
+    ? easeInOut(share((time - timeline.drawEnd - turn * MOVE.step) / MOVE.time))
+    : 0;
+  const shown = moves ? 1 - shot.drawGone : barShown;
+  if (shown <= 0) return;
   if (barShown > 0) paintBar(frame, column, { ball, index, y, lit, alpha: appeared * barShown });
   paintBall(frame, column, {
     ball,
     y,
     lit,
     gathered,
-    pop: ball.drawn && !rests ? 1 + POP.grow * Math.sin(Math.PI * share(since / POP.time)) : 1,
+    pop: moves ? 1 + POP.grow * Math.sin(Math.PI * share(since / POP.time)) : 1,
     alpha: appeared * shown * (ball.drawn || rests ? 1 : between(1, 0.75, column.dimmed))
   });
-  if (rests || lit <= 0 || gathered >= 0.5) return;
+  if (!moves || lit <= 0 || gathered >= 0.5) return;
   frame.context.globalAlpha = appeared * lit * (1 - gathered * 2);
   writeText(
     frame.context,
@@ -162,9 +163,10 @@ function paintBar(
 ): void {
   const count = counts[index] ?? 0;
   const hot = rests ? 0 : lit;
+  const faded = rests || ball.drawn ? 0 : dimmed;
   const width = count === 0 ? 0 : Math.max(3 * unit, (count / most) * barWidth);
   if (width > 0) {
-    context.globalAlpha = alpha * (rests ? 0.75 : ball.drawn ? 1 : between(1, 0.5, dimmed));
+    context.globalAlpha = alpha * (rests ? 0.75 : between(1, 0.5, faded));
     roundBox(context, {
       x: barX,
       y: y - rowHeight * 0.27,
@@ -177,7 +179,7 @@ function paintBar(
   }
   // 아무도 고르지 않은 번호는 뽑힌 뒤에만 0을 적는다.
   if (count === 0 && lit <= 0) return;
-  context.globalAlpha = alpha * (rests || ball.drawn ? 1 : between(1, 0.6, dimmed));
+  context.globalAlpha = alpha * between(1, 0.6, faded);
   writeText(
     context,
     String(count),
