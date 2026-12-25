@@ -4,10 +4,12 @@
  */
 import { expect, test } from '@playwright/test';
 
-import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+import { signedInStorageState } from './support/session-fixture';
+import { WORK_SESSION_COOKIE_PREFIX } from './support/work/account';
+import { nameSearch, workReady } from './support/work/work-page';
 
-// 업체 검색은 브라우저가 직접 읽는 칸이라 서버 렌더를 거치지 않고 transport의 브라우저 갈래를 지난다. 운영자 세션만 검색 칸을 본다.
-test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
+// 이름으로 찾기는 브라우저가 직접 다시 읽는 일이라 서버 렌더를 거치지 않고 transport의 브라우저 갈래를 지난다.
+test.use({ storageState: signedInStorageState('127.0.0.1', `${WORK_SESSION_COOKIE_PREFIX}3`) });
 
 test('쓰던 중 API가 401을 돌려주면 같은 주소에서 화면 전체가 로그인 안내로 바뀌고 뒤 화면은 눌리지 않는다', async ({
   page
@@ -16,6 +18,7 @@ test('쓰던 중 API가 401을 돌려주면 같은 주소에서 화면 전체가
   await page.goto('/work');
   await expect(page.getByRole('heading', { name: '넣을 공고', level: 1 })).toBeVisible();
 
+  await workReady(page);
   // 화면이 열린 뒤에 세션이 끝났다. 이제부터 브라우저의 API 요청은 모두 401 Problem을 받는다.
   await page.route('**/api/v1/**', (route) =>
     route.fulfill({
@@ -30,7 +33,7 @@ test('쓰던 중 API가 401을 돌려주면 같은 주소에서 화면 전체가
       })
     })
   );
-  await page.getByRole('combobox', { name: '업체 검색' }).fill('가나');
+  await nameSearch(page).fill('윤슬');
 
   const takeover = page.locator('[data-slot="sign-in-required"]');
   await expect(
@@ -38,13 +41,13 @@ test('쓰던 중 API가 401을 돌려주면 같은 주소에서 화면 전체가
   ).toBeVisible();
   await expect(takeover.getByRole('button', { name: 'Google로 로그인' })).toBeVisible();
   // 로그인 화면으로 말없이 옮기지 않는다 — 다시 로그인하면 보던 화면으로 돌아오도록 주소가 그대로다.
-  await expect(page).toHaveURL(/\/work$/);
+  await expect(page).toHaveURL(/\/work(?:\?|$)/);
   // 낭독기가 새 상태부터 읽도록 제목이 초점을 받고, 가려진 뒤 화면은 inert라 Tab이 새지 않는다.
   await expect(takeover.getByRole('heading', { name: '로그인이 필요해요' })).toBeFocused();
   await expect
     .poll(() =>
       page
-        .getByRole('combobox', { name: '업체 검색', includeHidden: true })
+        .getByRole('searchbox', { name: '학교·지역 이름으로 찾기', includeHidden: true })
         .evaluate((element) => element.closest('[inert]') !== null)
     )
     .toBe(true);

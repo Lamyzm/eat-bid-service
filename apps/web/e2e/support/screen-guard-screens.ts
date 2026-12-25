@@ -8,6 +8,7 @@ import { FIXTURE_FIRM_ID } from './firm-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './home/account';
 import { FIXTURE_SCHOOL_ID } from './organization-ledger-fixture';
 import { signedInStorageState } from './session-fixture';
+import { WORK_SESSION_COOKIE_PREFIX } from './work/account';
 
 const SUCCESS_AUCTION_ID = '9007199254740993';
 
@@ -35,14 +36,20 @@ export const MAIN_MENU: readonly { readonly label: string; readonly path: RegExp
   { label: '성적', path: /\/review$/ }
 ];
 
-/** 홈과 결과의 숫자는 공고 하나하나를 지어낸 홈 전용 계정(사업장 10곳)만 가지고 있어, 두 화면을 열 때만 계정을 바꾼다. */
-const BOARD_PATHS: ReadonlySet<string> = new Set(['/home', '/results']);
+/** 펼침판 화면의 자료는 공고 하나하나를 지어낸 그 화면 전용 계정(사업장 10곳)만 가지고 있다. */
+const BOARD_ACCOUNTS: Readonly<Record<string, string>> = {
+  '/home': `${HOME_SESSION_COOKIE_PREFIX}10`,
+  // 결과의 숫자도 홈 전용 계정의 공고에서 센다.
+  '/results': `${HOME_SESSION_COOKIE_PREFIX}10`,
+  '/work': `${WORK_SESSION_COOKIE_PREFIX}10`
+};
 
-/** 화면을 연다. */
+/** 화면을 연다. 펼침판 화면을 열 때만 계정을 바꾼다. */
 export async function openGuardScreen(page: Page, path: string): Promise<void> {
-  if (BOARD_PATHS.has(path)) {
+  const account = BOARD_ACCOUNTS[path];
+  if (account !== undefined) {
     const host = new URL(String(test.info().project.use.baseURL)).hostname;
-    const { cookies } = signedInStorageState(host, `${HOME_SESSION_COOKIE_PREFIX}10`);
+    const { cookies } = signedInStorageState(host, account);
     await page.context().addCookies(cookies);
   }
   await page.goto(path);

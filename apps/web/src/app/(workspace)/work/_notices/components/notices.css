@@ -1,0 +1,787 @@
+/* 넣을 공고의 바탕 칸이다(#1249, 시안 2026-12-23 `넣을 공고`): 회색 틀 안의 흰 표 판과 고른 공고 카드. 표가 판 안에서 스크롤하고 찾기와 칩은 남는다.
+   휴대폰에서는 판이 제 길이로 서고 문서가 스크롤한다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* 표 판의 제목이 이 칸의 이름을 대신한다. 옆으로 밀려나면 칸 제목이 다시 보인다. */
+  [data-tile='list'][data-expanded] > [data-slot='tile-body'] > [data-slot='tile-title'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-slot='notices-sheet'],
+  [data-slot='notice-card'] {
+    min-width: 0;
+    background-color: var(--eb-panel);
+    color: var(--eb-ink-1);
+  }
+  [data-slot='notices-head'] {
+    display: flex;
+    min-height: 2.625rem;
+    align-items: center;
+    gap: 0.5rem;
+    > h3 {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      flex: none;
+      white-space: nowrap;
+      > span {
+        color: var(--eb-tile-blue);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+    > [data-slot='notices-basis'] {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--eb-ink-2);
+      font-size: 0.8125rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    [data-chip] {
+      flex: none;
+    }
+    > [data-slot='notices-search'] {
+      position: relative;
+      flex: 0 1 11rem;
+      min-width: 7.5rem;
+      margin-left: auto;
+      > ul {
+        position: absolute;
+        z-index: 5;
+        top: calc(100% + 0.25rem);
+        right: 0;
+        width: max-content;
+        min-width: 100%;
+        border-radius: 0.75rem;
+        background-color: var(--eb-panel);
+        padding: 0.25rem;
+        box-shadow: var(--eb-shadow-float);
+      }
+    }
+  }
+  /* 가장 큰 수의 폭을 안 보이게 깔아 둔다. 답이 와서 수가 바뀌어도 옆의 단추가 움직이지 않는다. */
+  [data-slot='held-count'] {
+    display: inline-grid;
+    &::after {
+      height: 0;
+      overflow: hidden;
+      content: attr(data-most);
+      visibility: hidden;
+    }
+  }
+  /* 조건을 고르면 칩이 늘어난다. 줄을 바꾸지 않고 옆으로 밀어 봐서 표의 자리가 그대로다. */
+  [data-slot='notices-conditions'] {
+    display: flex;
+    height: 2.5rem;
+    flex: none;
+    align-items: center;
+    margin-top: 0.5rem;
+  }
+  [data-slot='notices-chip-row'] {
+    position: relative;
+    min-width: 0;
+    height: 100%;
+    flex: 1;
+  }
+  /* 줄의 양 끝이 보이는지 읽는 표지다. 칩 사이의 틈을 늘리지 않는다. */
+  [data-slot='chips-end'] {
+    width: 1px;
+    height: 1px;
+    flex: none;
+    &:first-child {
+      margin-right: calc(-0.375rem - 1px);
+    }
+    &:last-child {
+      margin-left: calc(-0.375rem - 1px);
+    }
+  }
+  [data-slot='chips-turn'] {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    &[data-side='before'] {
+      left: 0;
+    }
+    &[data-side='after'] {
+      right: 0;
+    }
+  }
+  [data-slot='notices-chips'] {
+    --before: 0rem;
+    --after: 1rem;
+    display: flex;
+    height: 100%;
+    align-items: center;
+    gap: 0.375rem;
+    overflow: auto hidden;
+    /* 넘친 칩은 넘기는 단추 아래에서 흐려진다. 다 들어가면 흐려질 칩이 없다. */
+    padding-right: 1rem;
+    scroll-padding-inline: 2.75rem;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--before) calc(100% - var(--after)),
+      transparent
+    );
+    &[data-before] {
+      --before: 2.75rem;
+    }
+    &[data-after] {
+      --after: 2.75rem;
+    }
+    scrollbar-width: none;
+    > div > * {
+      flex: none;
+    }
+  }
+
+  [data-slot='notices-clear'] {
+    display: flex;
+    width: 3.5rem;
+    flex: none;
+    justify-content: flex-end;
+  }
+
+  /* ── 표 ── */
+  [data-slot='notices-scroll'] {
+    table {
+      width: 100%;
+      table-layout: fixed;
+    }
+    [data-column='time'] {
+      width: 4.25rem;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-column='area'] {
+      width: 8.5rem;
+      color: var(--eb-ink-2);
+    }
+    [data-column='floor'] {
+      width: 4rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-column='base'] {
+      width: 6.5rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-column='value'] {
+      width: 9.5rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    /* 자리가 모자라면 지역 글만 줄고 `재공고`·`변경`은 줄지 않는다. */
+    [data-column='area'] > div {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      > span:first-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      > [data-slot='badge'] {
+        flex: none;
+      }
+    }
+  }
+  [data-slot='notice-row'] {
+    position: relative;
+    height: 3.0625rem;
+    cursor: pointer;
+    > th {
+      font-weight: 400;
+      text-align: left;
+    }
+    &[data-selected] {
+      background-color: var(--eb-tile-teal-picked);
+    }
+  }
+  [data-slot='notice-under'] {
+    display: flex;
+    gap: 0.5rem;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+  [data-slot='card-entered'] {
+    margin-bottom: 0.5rem;
+    color: var(--eb-ink-2);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    word-break: keep-all;
+    > b {
+      margin-right: 0.25rem;
+      color: var(--eb-ink-1);
+    }
+  }
+  [data-slot='notice-base'] {
+    display: none;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-slot='notice-subject'] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-slot='value-note'] {
+    display: block;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    white-space: nowrap;
+  }
+  [data-slot='value-locked'] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--eb-ink-3);
+    > b {
+      filter: blur(5px);
+      font-weight: 700;
+      user-select: none;
+    }
+  }
+  [data-slot='national-mark'] {
+    display: inline-block;
+    margin-left: 0.25rem;
+    border-radius: 0.3125rem;
+    background-color: var(--eb-tile-teal-picked);
+    padding: 0 0.25rem;
+    color: var(--eb-eatbid);
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+    font-style: normal;
+    font-weight: 600;
+  }
+  [data-slot='notice-more'] {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  /* 끝이 보이기 700px 전에 다음 쪽을 부르게 하는 보이지 않는 표지다. */
+  [data-slot='notice-more-mark'] {
+    position: absolute;
+    bottom: 0;
+    width: 1px;
+    height: 700px;
+    pointer-events: none;
+  }
+
+  /* ── 카드 ── */
+  [data-slot='notice-card'],
+  [data-notice-sheet] {
+    > h3 {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      word-break: keep-all;
+    }
+    h4 {
+      /* 좁은 카드에서 둘째 줄로 내려온 범례까지 감싼다. */
+      display: flow-root;
+      margin-top: 0.75rem;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      font-weight: 700;
+    }
+  }
+  /* 값과 기록이 길면 이 안에서만 스크롤한다. 학교 이름과 `eaT에서 열기`는 늘 보인다. */
+  [data-slot='card-body'] {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* 아래에 더 있으면 끝 줄이 흐려져 내려 볼 수 있다는 것이 보인다. 다 내렸거나 다 들어가면 여백만 흐려진다. */
+    padding-bottom: 1.25rem;
+    mask-image: linear-gradient(to top, transparent, black 1.25rem);
+  }
+  [data-slot='card-body']:focus-visible {
+    outline: 2px solid var(--eb-brand);
+    outline-offset: -2px;
+  }
+  [data-slot='card-facts'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 0.75rem;
+    margin-top: 0.25rem;
+    color: var(--eb-ink-2);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+  }
+  [data-slot='card-facts'] + * {
+    margin-top: 0.75rem;
+  }
+  [data-slot='card-note'] {
+    margin-top: 0.25rem;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+  [data-slot='card-values'] > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    border-top: 1px solid var(--eb-line);
+    padding: 0.5rem 0;
+    > b {
+      color: var(--eb-eatbid);
+      font-size: 1.625rem;
+      line-height: 1.25;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    > span {
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    > small {
+      width: 100%;
+      color: var(--eb-ink-2);
+      font-size: 0.875rem;
+      line-height: 1.45;
+      word-break: keep-all;
+    }
+  }
+  [data-slot='card-values'][data-compact] > li {
+    padding: 0.3125rem 0;
+    > b {
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+    }
+    > small {
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+    }
+  }
+  [data-slot='card-values'][data-thin] > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    > span {
+      order: 1;
+    }
+    > small {
+      display: flex;
+      min-width: 0;
+      white-space: nowrap;
+      > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      > :not(:first-child) {
+        flex-shrink: 0;
+      }
+    }
+  }
+  [data-slot='card-without'] > li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
+  }
+  [data-slot='card-absent'] {
+    border-block: 1px solid var(--eb-line);
+    padding: 0.875rem 0;
+    color: var(--eb-ink-2);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+  [data-slot='card-locked'] {
+    position: relative;
+    display: grid;
+    height: 5.25rem;
+    place-items: center;
+    border-radius: 0.875rem;
+    background-color: var(--eb-tile-teal-picked);
+    > p {
+      grid-area: 1 / 1;
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: 0.9375rem;
+      font-weight: 700;
+    }
+    > p[aria-hidden] {
+      gap: 1.5rem;
+      color: var(--eb-eatbid);
+      filter: blur(7px);
+      opacity: 0.5;
+      user-select: none;
+      > b {
+        font-size: 1.625rem;
+      }
+    }
+  }
+  [data-slot='card-records'] {
+    margin-top: 0.75rem;
+  }
+  /* 값이 몇 갈래인지는 답이 와야 안다. 값과 함께 드러내 읽던 기록이 아래로 밀리지 않게 한다. */
+  [data-slot='skeleton'] + [data-slot='card-records'] {
+    visibility: hidden;
+  }
+  [data-slot='card-eat'] {
+    width: 100%;
+    flex: none;
+  }
+  [data-slot='past-wins'] {
+    /* 값 열의 폭이다. 글꼴 폭은 기기마다 조금씩 달라 `90.180%`보다 넉넉히 둔다. eatbid 값의 선도 이 폭만큼 비켜선다. */
+    --win-value: 4.5rem;
+    position: relative;
+    margin-top: 0.375rem;
+    padding-bottom: 0.25rem;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    /* `eatbid 90.127%`가 서는 자리다. */
+    &:has([data-slot='eatbid-lines']) {
+      padding-top: 1.125rem;
+    }
+    li {
+      display: grid;
+      height: 1.6875rem;
+      grid-template-columns: 2.5rem minmax(0, 1fr) var(--win-value);
+      align-items: center;
+      gap: 0.5rem;
+    }
+    li > strong {
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+    }
+    li > span:first-child {
+      color: var(--eb-ink-3);
+    }
+  }
+  [data-slot='win-legend'] {
+    float: right;
+    color: var(--eb-ink-3);
+    font-size: 0.75rem;
+    font-weight: 500;
+    > :is(i, b) {
+      display: inline-block;
+      vertical-align: middle;
+    }
+    > i {
+      width: 0.875rem;
+      height: 0.375rem;
+      border-radius: 9999px;
+      background-color: var(--eb-tile-amber-mark);
+    }
+    > b {
+      width: 0.5rem;
+      height: 0.5rem;
+      margin-left: 0.25rem;
+      border-radius: 9999px;
+      background-color: var(--eb-tile-won);
+    }
+  }
+  [data-slot='win-track'] {
+    position: relative;
+    height: 100%;
+    > i {
+      position: absolute;
+      top: 50%;
+      height: 0.5rem;
+      translate: 0 -50%;
+      border-radius: 9999px;
+      background-color: var(--eb-tile-amber-mark);
+    }
+    > b {
+      position: absolute;
+      top: 50%;
+      left: var(--at);
+      width: 0.75rem;
+      height: 0.75rem;
+      translate: -50% -50%;
+      border: 2px solid var(--eb-panel);
+      border-radius: 9999px;
+      background-color: var(--eb-tile-won);
+    }
+  }
+  [data-slot='eatbid-lines'] {
+    position: absolute;
+    inset: 0 calc(var(--win-value) + 0.5rem) 0 3rem;
+    pointer-events: none;
+    > i {
+      position: absolute;
+      top: 1.125rem;
+      bottom: 0;
+      width: 2px;
+      translate: -50% 0;
+      background-color: var(--eb-eatbid);
+    }
+    > span {
+      position: absolute;
+      top: 0;
+      translate: -50% 0;
+      color: var(--eb-eatbid);
+      font-size: 0.75rem;
+      line-height: 1.125rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+  }
+  [data-slot='bidders'] {
+    td,
+    th:not(:first-child) {
+      width: 4.25rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-mine] {
+      color: var(--eb-brand);
+      font-weight: 700;
+    }
+  }
+
+  @variant lg {
+    [data-slot='notices-full'] {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 19.75rem;
+      gap: 0.625rem;
+      padding: 0.625rem;
+    }
+    [data-slot='notices-sheet'],
+    [data-slot='notice-card'] {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      border-radius: 18px;
+      padding: 0.875rem 1rem 0;
+    }
+    [data-slot='notice-card'] {
+      padding-bottom: 0.875rem;
+    }
+    [data-slot='notices-scroll'] {
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      /* 줄을 옮길 때 고른 줄이 붙박인 열 머리 뒤에 숨지 않게 한다. */
+      scroll-padding-top: 2.5rem;
+      margin: 0.25rem -0.5rem 0;
+      padding-inline: 0.5rem;
+      thead {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background-color: var(--eb-panel);
+      }
+    }
+  }
+  @media (width >= 1500px) {
+    [data-slot='notices-scroll'] [data-column='area'] {
+      width: 16rem;
+    }
+  }
+  @media (width >= 2400px) {
+    [data-slot='notices-full'] {
+      grid-template-columns: minmax(0, 1fr) 25rem;
+    }
+    [data-slot='notices-scroll'] {
+      [data-column='area'] {
+        width: 19rem;
+      }
+      [data-column='floor'] {
+        width: 7rem;
+      }
+      [data-column='base'] {
+        width: 9.5rem;
+      }
+      [data-column='value'] {
+        width: 12.5rem;
+      }
+    }
+  }
+  @media (width <= 1240px) {
+    /* 한 줄에 다 서지 못한다. 더하는 칩과 찾기 칸을 늘 둘째 줄에 두어, 칩이 생기고 없어져도 표의 자리가 그대로다. */
+    [data-slot='notices-head'] {
+      flex-wrap: wrap;
+      row-gap: 0.25rem;
+      &::after {
+        flex-basis: 100%;
+        height: 0;
+        order: 1;
+        content: '';
+      }
+      /* `전체 보기` 단추가 없을 때도 첫 줄의 높이가 같다. */
+      > h3 {
+        line-height: 2.25rem;
+      }
+      > div > [data-chip],
+      > [data-slot='notices-search'] {
+        order: 2;
+      }
+      > [data-slot='notices-search'] {
+        min-width: 6rem;
+        flex: 1 1 6rem;
+      }
+    }
+  }
+  /* 손가락으로 누르는 폭의 칩은 찾기 칸보다 높다. 거름이 풀려 칩이 없어져도 그 줄의 높이를 남겨 표가 올라오지 않게 한다. */
+  @media (width < 1024px) {
+    [data-slot='notices-head']::before {
+      width: 0;
+      height: 2.75rem;
+      order: 3;
+      content: '';
+    }
+  }
+  /* 휴대폰에서는 두 칩 옆에 찾기 안내 글이 다 서지 못해 찾기 칸이 셋째 줄로 내려간다. */
+  @media (width < 640px) {
+    [data-slot='notices-head'] {
+      > [data-slot='notices-search'] {
+        order: 4;
+        flex-basis: 100%;
+      }
+    }
+  }
+  @media (1024px <= width <= 1240px) {
+    [data-slot='notices-full'] {
+      grid-template-columns: minmax(0, 1fr) 17.625rem;
+    }
+    [data-slot='card-values'][data-thin] > li {
+      column-gap: 0.25rem;
+    }
+    [data-slot='notices-scroll'] [data-column='floor'] {
+      display: none;
+    }
+    [data-slot='notices-scroll'] [data-column='area'] {
+      width: 8.25rem;
+    }
+  }
+  /* 표가 가장 좁은 폭이다. 참가 제한은 고른 공고 카드에 있어 접고, 학교 이름에 자리를 준다. */
+  @media (1024px <= width < 1140px) {
+    [data-slot='notices-scroll'] {
+      [data-column='area'] {
+        display: none;
+      }
+      [data-column='time'] {
+        width: 3.5rem;
+      }
+      [data-column='base'] {
+        width: 6rem;
+      }
+    }
+  }
+  @variant max-lg {
+    [data-slot='notices-conditions'] {
+      height: 2.75rem;
+    }
+    [data-slot='notice-card'] {
+      display: none;
+    }
+    [data-slot='notices-sheet'] {
+      padding: 0.5rem 0 0;
+    }
+    [data-slot='notices-scroll'] {
+      :is([data-column='floor'], [data-column='area'], [data-column='base']) {
+        display: none;
+      }
+      /* 열 폭은 머리 줄이 정한다. 줄을 지우지 않고 높이만 접는다. */
+      thead {
+        visibility: collapse;
+      }
+      [data-column='time'] {
+        width: 3.25rem;
+      }
+      [data-slot='notice-base'] {
+        display: block;
+      }
+      [data-column='value'] {
+        width: 9.25rem;
+      }
+    }
+    [data-notice-sheet][data-slot] {
+      max-height: 84dvh;
+      gap: 0;
+      padding: 1.25rem 1.125rem 1rem;
+    }
+  }
+}
+
+@layer utilities {
+  /* 판 부품의 제목 크기를 옆 카드 제목과 맞춘다. 오른쪽은 닫기 단추 자리라 긴 학교 이름이 비켜 선다. */
+  [data-notice-sheet] > [data-slot='sheet-title'] {
+    padding-right: 2.5rem;
+    font-size: 1.25rem;
+    line-height: 1.4;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    word-break: keep-all;
+  }
+  /* 표 부품의 가로 스크롤 상자를 푼다. 남겨 두면 열 머리가 그 상자에 붙어 스크롤을 따라오지 않는다. */
+  [data-slot='notices-scroll'] [data-slot='table-container'] {
+    overflow: visible;
+  }
+  [data-slot='card-records'] [data-slot='tabs-content']:focus-visible {
+    outline: 2px solid var(--eb-brand);
+    outline-offset: 2px;
+  }
+  /* 두 기록이 함께 서는 창이다(`use-tall-window.ts`). 고를 것이 없어 탭 줄을 두지 않는다. */
+  @media (width >= 1024px) and (height >= 900px) {
+    [data-slot='card-records'] > [data-slot='tabs-list'] {
+      display: none;
+    }
+  }
+  /* 학교 이름의 단추가 줄 전체를 덮는다. 단추의 크기와 여백은 utility라 같은 층에서 이긴다. */
+  [data-slot='notice-row'] button[data-notice][data-notice] {
+    position: static;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+    color: var(--eb-ink-1);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    &:hover {
+      text-decoration-line: underline;
+      text-underline-offset: 4px;
+    }
+    &::after {
+      position: absolute;
+      inset: 0;
+      content: '';
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+    &:focus-visible::after {
+      outline: 2px solid var(--eb-brand);
+      outline-offset: -2px;
+    }
+  }
+}

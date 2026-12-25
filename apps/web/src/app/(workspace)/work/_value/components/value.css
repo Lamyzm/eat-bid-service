@@ -1,0 +1,141 @@
+/* `eatbid 추천` 칸의 막대 줄이다(#1249, 시안 2026-12-23 `넣을 공고`). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='method-line'] {
+    display: grid;
+    height: clamp(1.125rem, 2.6vh, 1.75rem);
+    flex: none;
+    grid-template-columns: 5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    white-space: nowrap;
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    > i {
+      width: calc(100% * var(--ratio));
+      min-width: 0.125rem;
+      height: 0.375rem;
+      border-radius: 9999px;
+      background-color: var(--tile-mark);
+    }
+    > b {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  [data-slot='value-basis'] {
+    margin-bottom: auto;
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+  }
+  @variant max-lg {
+    [data-slot='value-basis'] {
+      display: none;
+    }
+  }
+  /* 낮은 칸에서도 방식 셋이 다 선다. 하나만 빠지면 없는 방식으로 읽힌다. */
+  @variant lg {
+    @container tile (height < 10rem) {
+      [data-slot='method-line'] {
+        height: 0.9375rem;
+        grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+        line-height: 0.9375rem;
+      }
+    }
+  }
+  [data-slot='value-empty'] {
+    margin-top: auto;
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    font-weight: 500;
+    word-break: keep-all;
+  }
+
+  /* ── 펼친 칸 ── */
+  [data-slot='value-methods'] {
+    margin-top: 1rem;
+    strong,
+    small {
+      display: block;
+    }
+    strong {
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
+      font-weight: 700;
+    }
+    small {
+      color: var(--tile-sub);
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
+      font-weight: 500;
+      word-break: keep-all;
+    }
+    [data-shown] small {
+      color: inherit;
+    }
+    [data-slot='method-compared'] {
+      display: none;
+    }
+  }
+  /* 큰 모니터에서는 줄을 키워 판 높이를 쓴다. 글자만 두면 표 아래 절반이 빈다. */
+  @media (width >= 1536px) and (height > 1100px) {
+    [data-slot='value-methods'] {
+      strong {
+        font-size: 1.25rem;
+        line-height: 1.75rem;
+      }
+      small {
+        font-size: 1rem;
+        line-height: 1.5rem;
+      }
+    }
+  }
+  /* 좁은 판에서는 방식 설명을 접고 비교한 공고 수를 이름 아래로 옮긴다. 옆으로 밀어야 보이는 열을 만들지 않는다. */
+  @media (width <= 1240px) {
+    [data-slot='value-methods'] {
+      [data-column='compared'],
+      small {
+        display: none;
+      }
+      [data-slot='method-compared'] {
+        display: block;
+      }
+    }
+  }
+  [data-slot='value-note-88'] {
+    color: var(--tile-sub);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  [data-slot='month-bar'] {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    > i {
+      width: calc((100% - 1.75rem) * var(--ratio));
+      min-width: 0.1875rem;
+      height: 1rem;
+      flex: none;
+      border-radius: 0.3125rem;
+      background-color: var(--eb-tile-teal-track);
+    }
+    > b {
+      font-weight: 700;
+    }
+  }
+  [data-method='selected'] [data-slot='month-bar'] > i {
+    background-color: var(--eb-tile-teal-mark);
+  }
+  [data-method='mine'] [data-slot='month-bar'] > i {
+    background-color: var(--eb-tile-won);
+  }
+}

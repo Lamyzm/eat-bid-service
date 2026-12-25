@@ -9,7 +9,8 @@
     정확히 같은 공고로 거르고, 지난 투찰이 없는 사업장은 운영자가 정한 지역을 쓰던 규칙. 무엇으로 목록을 거르는지는 제품 결정이라 이 PDR이 대신한다.
     ADR 0089 결정 1(값을 받는 판정)은 그대로다.
   - #502 결정 4 중 "지역은 운영자가 정한다"의 넣을 공고 목록 부분(issue 안의 결정)
-- Superseded-by: [PDR-0039](0039-national-board-one-tile.md)가 결정 1 중 현황판의 `전체 ›` 링크 둘과 결정 2 중 홈 현황판의 참가제한지역 칩을 대체한다(2026-12-24). 넣을 공고의 칩은 그대로다.
+- Superseded-by: [PDR-0039](0039-national-board-one-tile.md)가 결정 1 중 현황판의 `전체 ›` 링크 둘과 결정 2 중 홈 현황판의 참가제한지역 칩을 대체한다(2026-12-24).
+  [PDR-0042](0042-work-opens-with-my-usual-notices.md)가 결정 2 중 넣을 공고의 기본(전체)과 `최근 넣은 지역은 제안만`을 대체한다(2026-12-24).
 - Issue: #1200, 구현 에픽 #1169
 - 관계: [ADR 0129](../../adr/0129-home-aggregate-seen-cursor-and-web-motion.md) 결정 1 — 거름 목록은 화면이 보내고 응답은 공개 사실로 남는다. `getMyHome`의
   내 참가제한지역 id는 이 결정 뒤 칩의 `최근 넣은 지역` 제안으로 쓴다. 서버 거름은 #1173(`listTodayIntake`의 `eligibilityArea` opt-in)이 이미 한다.
