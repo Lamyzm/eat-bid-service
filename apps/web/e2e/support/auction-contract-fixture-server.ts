@@ -41,6 +41,7 @@ import {
   nationalHomeResponse,
   resetNationalArrivals
 } from './home-national-fixture';
+import { myWorkResponse } from './my-work-fixture';
 import { myResultsFixtureResponse } from './my-results-fixture';
 import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
@@ -319,6 +320,10 @@ Bun.serve({
     // 새 홈(#1179)은 `fixture-home-` 계정에만 답한다. 새 결과 확인이 POST라 GET 문턱 앞에 둔다.
     const myHome = await myHomeResponse(request);
     if (myHome) return myHome;
+
+    // 새 넣을 공고(#1249)는 `fixture-work-` 계정에만 답한다.
+    const myWork = await myWorkResponse(request);
+    if (myWork) return myWork;
 
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 
