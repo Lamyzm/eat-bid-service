@@ -15,6 +15,8 @@ import { WarmSegmentParticipation } from "./application/warm-segment-participati
 import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
 import { ValueReads } from "./shared/value-reads/application/value-reads";
+import { DecideAccountValues } from "./shared/value-split/application/decide-account-values";
+import { DrizzleValueSplitStore } from "./shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
 import { isTransientDatabaseError } from "../../platform/database/transient-database-error";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
 import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
@@ -177,6 +179,8 @@ import { FindMyBidObservations } from "./application/find-my-bid-observations";
 import type { OwnBidReader } from "./application/own-bid-reader";
 import type { MarketRoundReader } from "./application/market-round-reader";
 import type { RegisteredBusinessReader } from "../account/application/registered-business-reader";
+import { ENVIRONMENT } from "../../platform/config/config.module";
+import type { Environment } from "../../platform/config/environment";
 import type { UnitOfWork } from "../../platform/database/unit-of-work";
 import { RedactingJsonLogger } from "../../platform/logging/logging.module";
 import { QuietBidDisplayLedger, type BidDisplayLedger } from "./application/bid-display-ledger";
@@ -225,6 +229,7 @@ import {
   RESULT_SEEN_CURSOR_READER,
   READINESS_READER,
   DATABASE,
+  UNIT_OF_WORK,
 } from "../../platform/database/database.tokens";
 import type { Database } from "../../platform/database/managed-database";
 import type { Clock } from "@eatbid/domain";
@@ -278,6 +283,14 @@ const valueReadsProvider = {
   provide: ValueReads,
   inject: [CLOCK, RedactingJsonLogger],
   useFactory: (clock: Clock, logger: RedactingJsonLogger) => new ValueReads(clock, (failure) => logger.valueReadFailure(failure), isTransientDatabaseError),
+};
+
+// 한 계정의 사업장끼리 서로 다른 값을 배정한다(ADR 0142). 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 이 모듈에 하나만 둔다.
+const decideAccountValuesProvider = {
+  provide: DecideAccountValues,
+  inject: [UNIT_OF_WORK, ValueReads, ENVIRONMENT],
+  useFactory: (transactions: UnitOfWork, reads: ValueReads, environment: Environment) =>
+    new DecideAccountValues(transactions, new DrizzleValueSplitStore(), reads, environment.valueSplitEnabled),
 };
 
 // 내 시장 맞춤 배수는 등록 판정과 시장 조회를 한 읽기 스냅샷에서 하고, 창의 양끝을 주입된 clock으로 정한다(AGENTS 17).
@@ -440,6 +453,7 @@ const getMyBidBoardProvider = {
   inject: [
     OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
     OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
+    DecideAccountValues,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -453,8 +467,10 @@ const getMyBidBoardProvider = {
     amountAccess: CheckAuctionAmountAccess,
     businessAreas: BusinessAreaReader,
     itemHistory: BidBoardItemHistoryReader,
+    accountValues: DecideAccountValues,
   ) => new GetMyBidBoard(
     reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess, businessAreas, itemHistory,
+    accountValues,
   ),
 };
 
@@ -478,7 +494,7 @@ const getBusinessBidValueProvider = {
   provide: GetBusinessBidValue,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, OPEN_AUCTION_READER, DecideLearnedPick, CLOCK, QuietBidDisplayLedger,
-    CheckAuctionAmountAccess,
+    CheckAuctionAmountAccess, DecideAccountValues,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -488,7 +504,8 @@ const getBusinessBidValueProvider = {
     clock: Clock,
     ledger: QuietBidDisplayLedger,
     amountAccess: CheckAuctionAmountAccess,
-  ) => new GetBusinessBidValue(snapshot, businesses, reader, decideLearnedPick, clock, ledger, amountAccess),
+    accountValues: DecideAccountValues,
+  ) => new GetBusinessBidValue(snapshot, businesses, reader, decideLearnedPick, clock, ledger, amountAccess, accountValues),
 };
 
 // 복기는 오늘 투찰과 같은 맞춤 결정을 그 달 기준으로 돌린다. 달 목록·회차·장부는 한 스냅샷에서 읽는다.
@@ -725,7 +742,7 @@ const getMyAuctionBidValuesProvider = {
   provide: GetMyAuctionBidValues,
   inject: [
     OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
-    QuietBidDisplayLedger, CLOCK,
+    QuietBidDisplayLedger, CLOCK, DecideAccountValues,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -735,14 +752,18 @@ const getMyAuctionBidValuesProvider = {
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
     clock: Clock,
-  ) => new GetMyAuctionBidValues(reader, decideLearnedPick, amountAccess, businessAreas, itemHistory, ledger, clock),
+    accountValues: DecideAccountValues,
+  ) => new GetMyAuctionBidValues(reader, decideLearnedPick, amountAccess, businessAreas, itemHistory, ledger, clock, accountValues),
 };
 
 // 넣을 공고 보이는 쪽 값은 확장과 같은 값 고르기·같은 장부를 쓰고 지역으로 막지 않는다(#1246 E4). 기능 폴더 `notice-board/`는 아직
 // 모듈 없이 들어오는 중이라 값 고르기 provider가 있는 이 모듈에 둔다(ADR 0131).
 const getMyNoticeValuesProvider = {
   provide: GetMyNoticeValues,
-  inject: [OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger, CLOCK],
+  inject: [
+    OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger, CLOCK,
+    DecideAccountValues,
+  ],
   useFactory: (
     reader: OpenAuctionReader,
     decideLearnedPick: DecideLearnedPick,
@@ -750,7 +771,8 @@ const getMyNoticeValuesProvider = {
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
     clock: Clock,
-  ) => new GetMyNoticeValues(reader, decideLearnedPick, amountAccess, itemHistory, ledger, clock),
+    accountValues: DecideAccountValues,
+  ) => new GetMyNoticeValues(reader, decideLearnedPick, amountAccess, itemHistory, ledger, clock, accountValues),
 };
 
 // 공고 상세의 학교 회차와 여러 공고 명단이다(#1245). 두 기능 폴더(`organization-detail/`·`auction-roster/`)는 아직 옛 자리 파일과 함께 옮기는
@@ -851,7 +873,10 @@ const findAuctionItemReadingProvider = {
 // 마감 전 값은 넣을 공고 보이는 쪽 값과 같은 계산(`ComputeNoticeValueRows`)·같은 화면 장부를 쓴다. adapter는 여기서 만든다(ADR 0131 결정 2).
 const decideBeforeOpeningValuesProvider = {
   provide: DecideBeforeOpeningValues,
-  inject: [DATABASE, OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger],
+  inject: [
+    DATABASE, OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger,
+    DecideAccountValues,
+  ],
   useFactory: (
     database: Database,
     reader: OpenAuctionReader,
@@ -859,11 +884,13 @@ const decideBeforeOpeningValuesProvider = {
     amountAccess: CheckAuctionAmountAccess,
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
+    accountValues: DecideAccountValues,
   ) => new DecideBeforeOpeningValues(
     reader,
-    new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory),
+    new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory, accountValues),
     new DrizzleBeforeOpeningFactReader(database),
     ledger,
+    accountValues.enabled,
   ),
 };
 
@@ -1006,6 +1033,7 @@ const findMyBidObservationsProvider = {
     decideFirmValueModelsProvider,
     warmSegmentParticipationProvider,
     decideLearnedPickProvider,
+    decideAccountValuesProvider,
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,
     getMyBidBoardProvider,

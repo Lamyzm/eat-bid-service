@@ -9,7 +9,14 @@ import { formatBidValuePercent, formatWon } from '@/shared/lib/number-format';
 
 type Cell = NoticeValueRowWire['businesses'][number]['cell'];
 type Position = Extract<Cell, { state: 'value' }>['position'];
-type AbsentReason = Exclude<Cell['state'], 'value'>;
+type AbsentReason = Exclude<Cell['state'], 'value' | 'not-opened'>;
+
+/**
+ * 이 화면은 아직 `include=not-opened`를 보내지 않아 서버가 열지 않은 공고를 `not-computed`로 준다. 요청을 켤 때 이 자리에서 안내 글을 가른다(#1399).
+ */
+function reasonOf(state: Exclude<Cell['state'], 'value'>): AbsentReason {
+  return state === 'not-opened' ? 'not-computed' : state;
+}
 
 interface Value {
   readonly businessId: string | null;
@@ -100,7 +107,8 @@ function absentReason(row: NoticeValueRowWire): AbsentReason {
     row.businesses.length === 0
       ? [row.national.state]
       : row.businesses.map(({ cell }) => cell.state);
-  return REASON_ORDER.find((reason) => states.includes(reason)) ?? 'not-computed';
+  const reasons = states.flatMap((state) => (state === 'value' ? [] : [reasonOf(state)]));
+  return REASON_ORDER.find((reason) => reasons.includes(reason)) ?? 'not-computed';
 }
 
 export function presentValueCell(row: NoticeValueRowWire): ValueCell {
@@ -108,7 +116,9 @@ export function presentValueCell(row: NoticeValueRowWire): ValueCell {
   const [low] = values;
   const high = values.at(-1);
   if (low === undefined || high === undefined) return { kind: 'absent', reason: absentReason(row) };
-  const waiting = row.businesses.filter(({ cell }) => cell.state === 'not-computed').length;
+  const waiting = row.businesses.filter(
+    ({ cell }) => cell.state !== 'value' && reasonOf(cell.state) === 'not-computed'
+  ).length;
   if (low.percent !== high.percent)
     return { kind: 'range', low: low.percent, high: high.percent, waiting };
   return {
@@ -140,7 +150,9 @@ export function presentCardValues(
     groups.set(key, group);
   }
   const without = row.businesses.flatMap(({ businessId, cell }) =>
-    cell.state === 'value' ? [] : [{ businessId, name: nameOf(businessId), reason: cell.state }]
+    cell.state === 'value'
+      ? []
+      : [{ businessId, name: nameOf(businessId), reason: reasonOf(cell.state) }]
   );
   return {
     kind: 'values',

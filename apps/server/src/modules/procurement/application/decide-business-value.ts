@@ -6,11 +6,10 @@
  * 보고, 어느 값을 넣어야 할지 모른다(#530에서 실제로 갈렸다). 값 자체는 고르지 않는다 — 학습 칸·집 안 조율 값·규칙 자리는 이미 있는
  * 규칙이 만들고, 여기서는 어느 것을 낼지만 정한다.
  *
- * 칸은 사업장 자기 업체의 결정과 공고만 본다 — 계정의 다른 사업장도, 등록 순서도 보지 않는다. 같은 업체가 여러 계정에 등록돼도 어느
- * 계정에서 보든 같은 공고에 같은 값이어야 해서다(사장님 결정 2026-12-11, #827).
+ * 여기서 고르는 값은 사업장 자기 업체의 결정과 공고만 본다. 한 계정의 사업장끼리 겹치지 않게 나누는 일은 이 값들을 재료로 `shared/value-split`이
+ * 하고, 고객 화면과 확장은 그 결과(`AccountValues`)를 쓴다(ADR 0142).
  */
 import type { BidRate, Money } from "@eatbid/domain";
-
 
 import type { AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import type { BidPositionNotApplicableReason, BidPositionResult } from "../domain/bid-position-rule";
@@ -55,6 +54,19 @@ export type BusinessValueRecord =
     readonly source: { readonly kind: "selected-segment"; readonly decision: OnDecision; readonly segment: PickedSegment };
   }
   | { readonly kind: "value"; readonly method: "national-rule"; readonly position: Position; readonly source: { readonly kind: "rule" } }
+  | {
+    /**
+     * 한 계정의 사업장끼리 나눠 배정한 값이다(ADR 0142). `method`는 배정할 때 그 사업장이 받던 방법이고, 자기 기록이 부족한 사업장이 형제 사업장의
+     * 시장 기록으로 고른 값을 받았으면 `market-pick`이다. 근거와 장부 줄은 배정 기록에서 온다.
+     */
+    readonly kind: "value";
+    readonly method: AssignedValueMethod;
+    readonly position: Position;
+    readonly source: {
+      readonly kind: "assigned";
+      readonly entry: BidDisplayEntry | null;
+    };
+  }
   | { readonly kind: "no-pass" }
   /**
    * `readFailed`는 이 업체가 받을 방식을 정할 재료를 읽지 못한 것이다. 공개 응답은 다른 계산 전과 같은 상태로 나가고(다시 부르면 온다), 서버 안에서만
@@ -62,6 +74,21 @@ export type BusinessValueRecord =
    */
   | { readonly kind: "not-computed"; readonly readFailed?: true }
   | { readonly kind: "not-offered" };
+
+/**
+ * 계정의 사업장이 화면에서 볼 값이다. 한 계정의 사업장끼리 값을 나누면 공고를 열어야 정해지는 값이 있어, 목록에서만 `not-opened`가 더 있다(ADR 0142).
+ */
+export type AccountValueRecord = BusinessValueRecord | { readonly kind: "not-opened" };
+
+export type AssignedValueMethod = "learned" | "segment-pick" | "market-pick" | "national-rule";
+
+/** 값을 낸 방법이 값 모델 목록의 어느 줄인가다. 전국 규칙은 그 목록에 줄이 없다. */
+export const METHOD_MODEL: Readonly<Record<AssignedValueMethod, SelectableValueModel | null>> = {
+  learned: "k2",
+  "segment-pick": "v6",
+  "market-pick": "b0",
+  "national-rule": null,
+};
 
 /** 계정의 활성 등록 사업장 하나다. 원본 업체로 아직 이어지지 않은 번호는 `supplierPartyId`가 null이다. */
 export interface BusinessValueTarget {
@@ -138,7 +165,7 @@ type PickedSegment = {
   readonly multiple: string;
 };
 
-const READ_FAILED: BusinessValueRecord = { kind: "not-computed", readFailed: true };
+export const READ_FAILED: BusinessValueRecord = { kind: "not-computed", readFailed: true };
 
 function marketUnread(fallback: MarketPickDecision): boolean {
   return fallback.kind === "not-applicable" && fallback.reasons.includes("market-data-unavailable");
@@ -218,13 +245,14 @@ export function ruleValueOf(rule: BidPositionResult | null): BusinessValueRecord
 export function businessValueLedgerEntries(
   auction: { readonly auctionAttemptId: bigint; readonly floorRate: BidRate | null },
   rule: BidPositionResult | null,
-  values: readonly BusinessValueRecord[],
+  values: readonly AccountValueRecord[],
 ): readonly BidDisplayEntry[] {
   const { auctionAttemptId, floorRate } = auction;
   if (floorRate === null) return [];
   const entries: BidDisplayEntry[] = [];
   for (const value of values) {
     if (value.kind !== "value") continue;
+    if (value.source.kind === "assigned" && value.source.entry !== null) entries.push(value.source.entry);
     if (value.source.kind === "learned-firm") {
       const entry = learnedDisplayEntry(auctionAttemptId, floorRate, value.source.decision, value.source.firm);
       if (entry !== null) entries.push(entry);

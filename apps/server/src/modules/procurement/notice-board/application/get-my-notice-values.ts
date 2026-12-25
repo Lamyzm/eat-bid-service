@@ -20,6 +20,7 @@ import type { MyLedgerBusiness } from "../../application/my-auction-ledger";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import type { OpenAuctionReader } from "../../application/open-auction-reader";
 import { openAuctionsById } from "../../shared/open-auction/application/open-auctions-by-id";
+import type { DecideAccountValues } from "../../shared/value-split/application/decide-account-values";
 import {
   ComputeNoticeValueRows,
   noticeValueAuctionOfOpen,
@@ -29,7 +30,8 @@ import {
 export type { NoticeValueRowRecord } from "../../shared/notice-value/application/notice-value-rows";
 
 /**
- * 보이는 쪽 값의 판이다. 문(이용권 먼저)·표 한 칸 규칙을 바꾸면 올린다. 값 고르기 자체의 판은 장부 줄(방법·판)이 따로 남긴다(AGENTS 7).
+ * 보이는 쪽 값의 판이다. 문(이용권 먼저)·표 한 칸 규칙을 바꾸면 올린다. 값 고르기 자체의 판은 장부 줄(방법·판)이, 사업장끼리 값을 나눈
+ * 규칙의 판은 배정 줄(`rule_version`)이 따로 남긴다(AGENTS 7).
  */
 export const NOTICE_VALUES_CALCULATION_VERSION = "notice-values-2";
 
@@ -60,8 +62,9 @@ export class GetMyNoticeValues {
     itemHistory: BidBoardItemHistoryReader,
     private readonly ledger: BidDisplayLedger,
     private readonly clock: Clock,
+    accountValues: DecideAccountValues,
   ) {
-    this.rows = new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory);
+    this.rows = new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory, accountValues);
   }
 
   execute(input: GetMyNoticeValuesInput): Effect.Effect<MyNoticeValuesRecord, ProcurementDependencyUnavailable | RegisteredBusinessForbidden> {
@@ -85,6 +88,7 @@ export class GetMyNoticeValues {
       businessIds: input.businessIds,
       includeValueModels: input.includeValueModels,
       shownNational: true,
+      purpose: "list",
     });
     // 응답에 실은 금액은 모두 장부에 남긴다(ADR 0068). 장부는 던지지 않는다.
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });

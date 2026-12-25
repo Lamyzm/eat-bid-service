@@ -3,7 +3,7 @@
  * 이용권 확인과 넣을 공고와 같은 사업장 값 칸 판정으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270·#533,
  * ADR 0071·0076·0078).
  *
- * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸과 같은 판정(`businessValueFor`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
+ * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸과 같은 판정(`DecideAccountValues`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
  * 보이면 사장님은 어느 값을 넣어야 할지 모른다.
  */
 import { businessValueModelsFor, type BusinessValueModelsRecord } from "./value-models-cell";
@@ -18,11 +18,12 @@ import type { CheckAuctionAmountAccess } from "../../entitlement/application/auc
 import { positionBids } from "../domain/bid-position-rule";
 import { kstMonthOf } from "../domain/kst-month";
 import type { BidDisplayLedger } from "./bid-display-ledger";
-import { businessValueFor, businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
-import { decisionForBusiness, type DecideLearnedPick } from "./decide-learned-pick";
+import { businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
+import type { DecideLearnedPick } from "./decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { findOpenAuctionByBidNo } from "./open-auction-by-bid-number";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
+import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
 
 export interface GetBusinessBidValueInput {
   readonly principal: ResolvedPrincipal;
@@ -34,7 +35,7 @@ export interface GetBusinessBidValueInput {
 }
 
 /**
- * 공고를 못 찾은 것과 값 칸을 따져 본 것 둘이다. 값 칸은 넣을 공고의 사업장 칸과 같은 판정(`businessValueFor`)이다 — 이용권 없음,
+ * 공고를 못 찾은 것과 값 칸을 따져 본 것 둘이다. 값 칸은 넣을 공고의 사업장 칸과 같은 판정(`DecideAccountValues`)이다 — 이용권 없음,
  * 계산 전 같은 까닭도 그 칸이 말한다(#533).
  */
 export type BusinessBidValueRecord =
@@ -56,6 +57,7 @@ export class GetBusinessBidValue {
     private readonly clock: Clock,
     private readonly ledger: BidDisplayLedger,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
+    private readonly accountValues: DecideAccountValues,
   ) {}
 
   execute(input: GetBusinessBidValueInput): Effect.Effect<
@@ -107,11 +109,13 @@ export class GetBusinessBidValue {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
-    const value = businessValueFor({ auction, business, access, learned: decisionForBusiness(valued, business), rule });
+    // 확장이 연 사업장 하나만 배정한다. 열지 않은 사업장에 미리 값을 주지 않는다(ADR 0142).
+    const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], purpose: { kind: "open", businessIds: [business.registeredBusinessId] } });
+    const value = values.opened(auction.auctionAttemptId, business.registeredBusinessId);
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: businessValueLedgerEntries(auction, rule, [value]) });
     if (input.includeValueModels !== true) return { state: "valued", auction, value };
-    const models = businessValueModelsFor(valued, auction, access).find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
+    const models = businessValueModelsFor(valued, auction, access, values).find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
     return { state: "valued", auction, value, valueModels: models ?? null };
   }
 }

@@ -55,6 +55,7 @@ interface RowIncludes {
   readonly morningHabit: boolean;
   readonly learnedPick: boolean;
   readonly amountAccess: boolean;
+  readonly notOpened: boolean;
 }
 
 /**
@@ -100,7 +101,7 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
         })),
       }),
     // `include=business-cells`일 때만 key를 싣는다(#919).
-    ...(row.businessCells === null ? {} : { businessCells: row.businessCells.map(businessCellWire) }),
+    ...(row.businessCells === null ? {} : { businessCells: row.businessCells.map((entry) => businessCellWire(entry, include.notOpened)) }),
     // 둘러보기에서 `include=firm-cell`일 때만 key를 싣는다(#963).
     ...(row.firmCell === null ? {} : { firmCell: cellWire(row.firmCell) }),
     // `include=value-models`일 때만 key를 싣는다(ADR 0124).
@@ -108,7 +109,7 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
   };
 }
 
-export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Response {
+export function toMyBidBoardResponse(record: MyBidBoardRecord, showsNotOpened: boolean): MyBidBoardV1Response {
   if (record.state === "unconfirmed") {
     return { regionPreference: "unconfirmed", asOf: instantText(record.asOf), rows: [] };
   }
@@ -145,6 +146,7 @@ export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Resp
       morningHabit: record.habit !== null,
       learnedPick: record.learned !== null,
       amountAccess: record.amountAccessRequested,
+      notOpened: showsNotOpened,
     })),
     truncated: record.truncated,
     // 쪽 나눔을 요청했을 때만 key를 싣는다(#919). 옛 web이 strict 응답 검증으로 거부하지 않게 한다.
