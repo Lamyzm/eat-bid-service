@@ -19,15 +19,17 @@ import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 /** 손 모양이 아닌 커서로 남은 누를 것이다. 이름을 함께 돌려줘 어느 것인지 보인다. */
 const plainCursorsIn = (area: Locator) =>
-  area.locator('button, a, [role="radio"], [role="switch"], [role="checkbox"]').evaluateAll((all) =>
-    all
-      .filter((element) => !element.matches(':disabled, [aria-disabled="true"], [data-disabled]'))
-      .map((element) => [
-        getComputedStyle(element).cursor,
-        element.getAttribute('aria-label') ?? element.textContent?.trim()
-      ])
-      .filter(([cursor]) => cursor !== 'pointer')
-  );
+  area
+    .locator('button, select, a, [role="radio"], [role="switch"], [role="checkbox"]')
+    .evaluateAll((all) =>
+      all
+        .filter((element) => !element.matches(':disabled, [aria-disabled="true"], [data-disabled]'))
+        .map((element) => [
+          getComputedStyle(element).cursor,
+          element.getAttribute('aria-label') ?? element.textContent?.trim()
+        ])
+        .filter(([cursor]) => cursor !== 'pointer')
+    );
 const plainCursors = (page: Page, id: DetailTileId) => plainCursorsIn(tile(page, id));
 
 test('펼친 칸 다섯에서 누를 수 있는 것은 모두 손 모양 커서다', async ({ page }) => {
@@ -52,6 +54,26 @@ test('펼친 칸 다섯에서 누를 수 있는 것은 모두 손 모양 커서�
     await settled(page);
   }
   expect(popups).toBeGreaterThan(0);
+});
+
+test('지역 칸의 지역·품목·기간을 고르는 판에서도 누를 수 있는 것은 모두 손 모양 커서다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.opened);
+  await toggle(page, 'region').click();
+  await opened(page, 'region');
+  const area = tile(page, 'region');
+  const panel = area.locator('[data-slot="region-panel"]');
+  // 이 판들은 칸 안에서 조건 목록과 자리를 바꾼다. 같은 조건의 단추가 좁은 화면용으로도 있어 보이는 것을 누른다.
+  for (const key of ['area', 'items', 'period']) {
+    await area.locator(`[data-condition="${key}"]`).filter({ visible: true }).click();
+    await expect(panel).toBeVisible();
+    // 달 고르기는 기간 판에만 있다. 이것이 없으면 아래 검사가 브라우저 기본 고르기 칸을 보지 않은 것이다.
+    if (key === 'period') await expect(panel.locator('select')).toBeVisible();
+    expect(await plainCursorsIn(panel), `${key} 고르는 판`).toEqual([]);
+    await panel.getByRole('button', { name: /고르기 끝내고 돌아가기$/ }).click();
+    await expect(panel).toHaveCount(0);
+  }
 });
 
 test('달마다의 지역 낙찰률을 펼쳐 두면 아무것도 누르지 않는 동안 화면이 다시 그려지지 않는다', async ({
