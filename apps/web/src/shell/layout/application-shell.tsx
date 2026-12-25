@@ -1,8 +1,10 @@
 /** @module 책임: 위 머리·화면이 주입하는 보조 패널 자리·바닥글을 단일 main landmark의 공통 workspace shell로 조립한다. */
 import type { BrandDestination } from './brand-link';
+import { HydrateTogether } from './hydrate-together';
 import type { NavGroup } from './nav-config';
 import { SiteFooter } from './site-footer';
 import { TopBar } from './top-bar';
+import { WorkspacePage } from './workspace-page';
 import { DockSlotHost, DockSlotsProvider } from '@/shared/ui/workspace-dock-slots';
 import './workspace-layout.css';
 
@@ -31,26 +33,28 @@ export function ApplicationShell({
 }: ApplicationShellProps) {
   return (
     <DockSlotsProvider>
-      <a
-        href='#main-content'
-        className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
-      >
-        본문으로 건너뛰기
-      </a>
-      <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
-        <TopBar brandTo={brandTo} account={account} operatorGate={operatorGate} search={search} />
-        <main
-          id='main-content'
-          tabIndex={-1}
-          className='flex-1 scroll-mt-(--workspace-header-height) outline-none'
+      <HydrateTogether>
+        <a
+          href='#main-content'
+          className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
         >
-          <div data-slot='workspace-columns'>
-            <div data-slot='workspace-page'>{children}</div>
-            <DockSlotHost slot='panel' />
-          </div>
-        </main>
-        <SiteFooter />
-      </div>
+          본문으로 건너뛰기
+        </a>
+        <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
+          <TopBar brandTo={brandTo} account={account} operatorGate={operatorGate} search={search} />
+          <main
+            id='main-content'
+            tabIndex={-1}
+            className='flex-1 scroll-mt-(--workspace-header-height) outline-none'
+          >
+            <div data-slot='workspace-columns'>
+              <WorkspacePage>{children}</WorkspacePage>
+              <DockSlotHost slot='panel' />
+            </div>
+          </main>
+          <SiteFooter />
+        </div>
+      </HydrateTogether>
     </DockSlotsProvider>
   );
 }
