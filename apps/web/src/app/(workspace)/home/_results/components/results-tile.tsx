@@ -6,7 +6,7 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
-import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
+import { useUnread } from '@/app/(workspace)/home/_hooks/use-unread';
 import { homeBuilt } from '@/app/(workspace)/home/_utils/refresh-mark';
 import { useResultDots } from '../hooks/use-result-dots';
 import { resultsView } from '../utils/month-results';
@@ -18,7 +18,7 @@ const ResultsFull = lazyFull(() => import('./results-full'));
 export function ResultsTile() {
   const state = useHome();
   const home = state.kind === 'ready' ? state.value : null;
-  const unreadLanes = useUnreadLanes(home === null ? null : homeBuilt(home));
+  const { lanes: unreadLanes } = useUnread(home === null ? null : homeBuilt(home));
   const dots = useResultDots(home);
   return (
     <BoardTile

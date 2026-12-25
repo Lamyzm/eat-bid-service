@@ -1,0 +1,31 @@
+/**
+ * @module 책임: 소식을 읽지 못한 갈래와, 지금 건수를 읽은 때의 표지를 준다. 칸이 `0건`이나 `아직 없다`고 말해도 되는지를 이것으로 정한다(`isUnread`). `수집 늦음` 표지가 뜨지 않는
+ * 밤에도 읽지 못한 갈래는 여기에 있다. 수집이 다시 돌면 표지가 먼저 오고 새 건수는 그 뒤에 읽는다. 새 건수를 읽을 때까지는 앞 표지에서 못 읽은 갈래도 함께 줘,
+ * `–`가 `0건`을 거치지 않고 새 건수가 된다. 언제까지 수집했는지도 그동안은 앞 표지로 말해, 글이 건수보다 먼저 바뀌지 않는다.
+ */
+'use client';
+
+import { useState } from 'react';
+
+import { isBehind, unreadLanes, type BuiltRead, type IntakeLane } from '../_utils/intake-mark';
+import { useIntakeMarks } from './use-intake-marks';
+
+type Marks = ReturnType<typeof useIntakeMarks>;
+
+export interface Unread {
+  /** 두 갈래를 제때 반영했거나 표지를 아직 못 읽었으면 비어 있다. */
+  readonly lanes: readonly IntakeLane[];
+  /** 지금 보이는 건수를 읽은 때의 표지다. */
+  readonly marks: Marks;
+}
+
+/** `read`는 건수를 센 응답이다. 아직 없으면 null이다. */
+export function useUnread(read: BuiltRead | null): Unread {
+  const marks = useIntakeMarks();
+  const [readWith, setReadWith] = useState(marks);
+  const isWaiting = read !== null && isBehind(read, marks);
+  if (!isWaiting && readWith !== marks) setReadWith(marks);
+  const lanes = unreadLanes(marks);
+  if (!isWaiting) return { lanes, marks };
+  return { lanes: [...new Set([...unreadLanes(readWith), ...lanes])], marks: readWith };
+}

@@ -6,7 +6,7 @@ import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { FIXTURE_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national-regions';
-import { lookAgain, rewriteMarks, stopRewriting } from './support/home/home-intake';
+import { countThrough, lookAgain, rewriteMarks, stopRewriting } from './support/home/home-intake';
 import {
   frame,
   homeReady,
@@ -165,6 +165,7 @@ test.describe('수집 늦음', () => {
     page
   }) => {
     await rewriteMarks(page, through('2026-12-22T09:30:00Z', USUAL_THROUGH));
+    await countThrough(page, USUAL_THROUGH);
     await openHome(page, { account: '3-off-stalled' });
     await expect(unreadNote(page)).toHaveText('공고 마지막 수집 어제 18:30');
     // 시계 칸은 결과만 세고, 결과는 방금 수집했다.
@@ -196,7 +197,7 @@ test.describe('수집 늦음', () => {
     const shifts = await watchShifts(page);
     change = STOPPED_LAST_FRIDAY;
     await lookAgain(page);
-    await expect(unreadNote(page).locator('span')).toHaveText([
+    await expect(unreadNote(page).locator('> span')).toHaveText([
       '공고 마지막 수집 지난 금요일 18:05',
       '결과 마지막 수집 지난 금요일 18:30'
     ]);

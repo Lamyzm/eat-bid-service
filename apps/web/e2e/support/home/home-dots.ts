@@ -82,6 +82,14 @@ export async function farthestOutside(page: Page): Promise<number> {
   );
 }
 
+/** 마지막 여닫기의 처음과 끝 프레임이다. 점이 이천 개쯤이면 모든 프레임을 시험으로 옮기는 데만 몇 초가 걸린다. */
+export async function lastFlight(page: Page): Promise<readonly DrawnFrame[]> {
+  return await page.evaluate(() => {
+    const flight = (window as unknown as { homeDots: DrawnFrame[][] }).homeDots.at(-1) ?? [];
+    return [flight[0] ?? [], flight.at(-1) ?? []];
+  });
+}
+
 export const flying = (page: Page) => page.locator('[data-slot="dot-flight"]');
 
 /** 네모 그림의 칸마다 한가운데다. 점이 떠나고 돌아올 자리다. */

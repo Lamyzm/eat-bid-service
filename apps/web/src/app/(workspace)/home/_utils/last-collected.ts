@@ -4,7 +4,7 @@
 import type { IntakeStatusV1Response } from '@/api/intake';
 import type { IntakeNoun } from '@/capabilities/live-intake';
 
-import { LANE_NOUN, reachedOf, unreadLanes, type IntakeLane } from './intake-mark';
+import { LANE_NOUN, reachedOf, type IntakeLane } from './intake-mark';
 import { sinceTextAmong } from './national-days';
 
 export interface LastCollected {
@@ -15,8 +15,7 @@ export interface LastCollected {
 
 /**
  * `lanes`를 갈래마다 언제까지 수집했는지다. 공고와 결과의 시각이 다르면 묻지 않은 갈래가 있어도 이름을 붙인다. 수집이 통째로 멈춰도 두 시각은 몇 분씩 다르고, 이름 없이
- * 한쪽 시각만 쓰면 다른 쪽도 그때까지 수집한 것으로 읽힌다. 시각을 모르는 갈래는 뺀다. 그사이 다시 수집한 갈래도 뺀다. 새 건수를 읽는 동안 `–`에 머무는 갈래에 방금 수집한
- * 시각을 적으면, 그때까지 수집하고도 건수를 모른다는 말이 된다.
+ * 한쪽 시각만 쓰면 다른 쪽도 그때까지 수집한 것으로 읽힌다. 시각을 모르는 갈래는 뺀다.
  */
 export function lastCollected(
   marks: IntakeStatusV1Response | null,
@@ -27,9 +26,7 @@ export function lastCollected(
   const known = Object.values(reached).filter((through) => through != null);
   const nameOf = sinceTextAmong(known, marks.asOf);
   const textOf = (through: string | null | undefined) => (through == null ? null : nameOf(through));
-  const unread = unreadLanes(marks);
   const times = lanes.flatMap((lane) => {
-    if (!unread.includes(lane)) return [];
     const at = textOf(reached[lane]);
     return at === null ? [] : [{ noun: LANE_NOUN[lane], at }];
   });

@@ -16,10 +16,9 @@ import { FlowText } from '@/shared/ui/flow-number';
 
 import { CollectedAt } from '@/app/(workspace)/home/_components/collected-at';
 import { ReadCount } from '@/app/(workspace)/home/_components/read-count';
-import { useIntakeMarks } from '@/app/(workspace)/home/_hooks/use-intake-marks';
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { leftClock } from '@/app/(workspace)/home/_utils/kst-text';
-import { lastCollected } from '@/app/(workspace)/home/_utils/last-collected';
+import type { LastCollected } from '@/app/(workspace)/home/_utils/last-collected';
 import { useServerNow } from '../hooks/use-server-now';
 import {
   clockFace,
@@ -34,16 +33,20 @@ import { DialText, OpeningDial, type OpeningDialProps } from './opening-dial';
 
 export function ClockFace({
   home,
-  unreadLanes
+  unreadLanes,
+  resultsSince
 }: {
   readonly home: MyHomeV2Response;
   /** 소식을 읽지 못한 갈래다. */
   readonly unreadLanes: readonly IntakeLane[];
+  /** 결과를 언제까지 수집했는지다. 모르면 null이다. */
+  readonly resultsSince: LastCollected | null;
 }) {
   const { asOf } = home.basis;
   const now = useServerNow(asOf, 'minute');
   const view = clockView(home);
   const face = clockFace(view, now, unreadLanes);
+  const dial = { face, asOf, since: face.main === null ? resultsSince : null };
   switch (view.kind) {
     case 'no-business':
       return (
@@ -54,7 +57,7 @@ export function ClockFace({
     case 'no-notices':
       return (
         <>
-          <FaceDial face={face} asOf={asOf} hours={[]} hour={null} nowHour={null} />
+          <FaceDial {...dial} hours={[]} hour={null} nowHour={null} />
           <div className='flex justify-center'>
             <TileActions>
               <Link
@@ -73,8 +76,7 @@ export function ClockFace({
     case 'results-only':
       return (
         <FaceDial
-          face={face}
-          asOf={asOf}
+          {...dial}
           hours={view.openingDay === null ? [] : dialHours(view.openingDay, now)}
           hour={null}
           nowHour={hourOfNow(view.openingDay, now)}
@@ -90,8 +92,7 @@ export function ClockFace({
     case 'opening-day':
       return (
         <FaceDial
-          face={face}
-          asOf={asOf}
+          {...dial}
           hours={dialHours(view.openingDay, now)}
           hour={nextHour(view.openingDay, now)}
           nowHour={hourOfNow(view.openingDay, now)}
@@ -139,12 +140,10 @@ function MainText({
  * 건수를 읽지 못했을 때 결과를 언제까지 수집했는지다. 아래의 `크롬 확장을 연결하면`을 `–`의 까닭으로 읽지 않게 건수 곁에 쓴다. 넣은 공고가 없는 모습의 라벨은
  * `넣은 공고`라 이름이 없으면 공고의 시각으로 읽힌다. 그래서 공고와 시각이 다르면 이름도 쓴다.
  */
-function ResultsSince() {
-  const [last] = lastCollected(useIntakeMarks(), ['results']);
-  if (last === undefined) return null;
+function ResultsSince(since: LastCollected) {
   return (
     <DialText x={200} y={264} units={15} className='text-tile-sub'>
-      <CollectedAt {...last} />
+      <CollectedAt {...since} />
     </DialText>
   );
 }
@@ -153,11 +152,14 @@ function ResultsSince() {
 function FaceDial({
   face,
   asOf,
+  since,
   children,
   ...dial
 }: Omit<OpeningDialProps, 'children' | 'ref'> & {
   readonly face: Face;
   readonly asOf: string;
+  /** 건수를 읽지 못했을 때만 있다. */
+  readonly since: LastCollected | null;
   readonly children?: OpeningDialProps['children'];
 }) {
   return (
@@ -179,7 +181,7 @@ function FaceDial({
           <DialText x={200} y={234} units={17} className='text-tile-sub'>
             <FlowText>{face.sub}</FlowText>
           </DialText>
-          {face.main === null ? <ResultsSince /> : null}
+          {since === null ? null : <ResultsSince {...since} />}
           {children}
         </OpeningDial>
       </TileFigure>

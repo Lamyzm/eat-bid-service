@@ -129,6 +129,22 @@ export async function rewriteMarks(
   });
 }
 
+/** 이 뒤로 읽는 홈과 전국의 건수가 이 시각까지의 결과를 담게 한다. 표지만 앞서면 화면은 새 건수를 계속 기다린다. */
+export async function countThrough(page: Page, resultsThrough: string): Promise<void> {
+  await page.route('**/api/v2/me/home*', async (route) => {
+    const response = await route.fetch();
+    const home = await response.json();
+    home.basis.collected.resultsThrough = resultsThrough;
+    await route.fulfill({ response, json: home });
+  });
+  await page.route('**/api/v1/intake/regions*', async (route) => {
+    const response = await route.fetch();
+    const regions = await response.json();
+    regions.meta.collected.resultsThrough = resultsThrough;
+    await route.fulfill({ response, json: regions });
+  });
+}
+
 /**
  * 시험이 끝나면 답을 바꿔 쓰던 처리를 끊는다. 홈은 열려 있는 동안 수집 표지를 되풀이해 읽으므로, 끊지 않으면 처리 중이던 요청이 닫힌 응답을 읽어
  * 다 지나간 시험을 실패로 만든다.
