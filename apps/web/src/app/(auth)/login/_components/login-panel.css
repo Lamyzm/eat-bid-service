@@ -91,6 +91,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   /* 길게 누르면 보이지 않는 뒷부분까지 한 번에 골라진다. */
+  -webkit-user-select: all;
   user-select: all;
 }
 .login-stage .login-switch {
