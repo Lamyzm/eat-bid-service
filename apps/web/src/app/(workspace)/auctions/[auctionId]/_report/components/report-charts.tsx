@@ -29,7 +29,7 @@ export function PastChart({
   const inner = { width: width - left - right, height };
   const active = rounds.length - 1;
   const scale = pastScale({ rounds, height, told: series });
-  const plot = pastPlot({ width: inner.width, scale, rounds, series, active });
+  const plot = pastPlot({ width: inner.width, scale, rounds, series });
   const tags = pastTags({ scale, round: rounds[active], series, floor: true });
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className='block w-full'>
