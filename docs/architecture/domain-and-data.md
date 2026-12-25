@@ -453,7 +453,28 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   사업장)의 eaT 상호를 읽을 때 만든다(admin-area §3.1). `workspace.name`의 기본값 `내 워크스페이스`를 표지로 쓰지 않으려고 열을 따로 뒀고,
   표시용이라 식별자·조인 키가 되지 않는다. 운영 고객 목록의 "이용 중"은 위 이용권 줄의 취소되지 않고 비지 않은 줄의 가장 늦은 끝으로 센다.
 
+#### 계정의 사업장 칸 수 (`app.account_business_slot_change`)
+
+계정이 사업장을 몇 곳까지 쓰기로 했는지의 권위다([ADR 0146](../adr/0146-account-business-slots-and-area-capacity.md) 결정 1~4). 운영자 경로만 쓴다.
+
+- **한 줄은 (계정, 칸 수 1~50, 바꾼 운영자, 때)이고 더하기만 한다.** 지금 값은 그 계정의 가장 나중 줄이다. 줄이 없으면 정한 적이 없는 계정이고 0칸이나
+  무제한으로 읽지 않는다. 바꾸기 전 값은 앞 줄에서 읽고 따로 저장하지 않는다.
+- **칸 수는 등록도 값도 막지 않는다.** 등록된 사업장이 칸 수보다 많으면 운영 사건이 남을 뿐이다.
+- 이용권을 새로 주는 줄과 같은 transaction에서 정한다. 이용 중인 계정의 연장, 취소, 해지는 칸 수를 바꾸지 않는다. 쓰는 쪽은 모두 계정 행을 `FOR UPDATE`로
+  잠그므로 등록이 읽은 칸 수와 저장된 칸 수가 어긋나지 않는다.
+
+#### 지역마다 받을 고객 사업장 수 (`app.eligibility_area_capacity_change`)
+
+eaT 참가제한지역마다 고객 사업장을 몇 곳 받을지의 권위다([ADR 0146](../adr/0146-account-business-slots-and-area-capacity.md) 결정 6).
+
+- **한 줄은 (참가제한지역 code value, 받을 수 1~50, 바꾼 운영자, 때)이고 더하기만 한다.** 지금 값은 그 지역의 가장 나중 줄이고, 줄이 없으면 기본 5다.
+  기본값은 표가 아니라 서버의 `area-capacity` 기능이 갖는다.
+- 코드에는 화면 장부와 같은 이유로 FK를 걸지 않는다. `eat:eligibility-area` 체계의 값인지는 쓰는 문장이 같은 transaction에서 본다.
+- 이 수는 이용권 발급도 등록도 막지 않는다. 지금 고객이 몇 곳인지와 남은 자리는 저장하지 않고 읽을 때 센다.
+
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
+
+> 옛 설계다. 값을 받는 조건은 이용권 하나이고(ADR 0089 결정 3), 고객의 단위는 계정과 칸 수다(ADR 0146). 아래 표들은 지우지 않고 남긴다. 쓰는 API는 부르는 화면이 없다(걷어내기 #759).
 
 추천 금액을 받을 권리는 시장 자리이고, 공고 하나의 금액은 워크스페이스 한 곳만 받는다([ADR 0071](../adr/0071-market-seat-and-auction-amount-assignment.md),
 [PDR-0010](../product/decisions/0010-market-seat-pilot-operation.md)).
@@ -545,8 +566,11 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **한 줄은 (계정 `workspace_id`, 사건 종류, 시각)과 그때 굳힌 사실이다.** 사실은 사업자번호 앞 3자리, 그때 eaT가 붙인 상호(미관측이면
   비움), 같은 번호를 살아 있는 등록으로 가진 다른 계정 번호, 이용권을 쓴 뒤 그 계정의 살아 있는 기간 가운데 가장 늦은 끝이다. 감시가
   나중에 계정 상태를 다시 읽으면 그 사이 바뀐 값이 섞이므로 쓰는 순간 굳힌다. 행은 고치지도 지우지도 않는다.
-- **종류는 셋이다.** `customer_registered`(계정의 첫 사업장 등록, 계정마다 한 번 — 부분 unique), `account_pass_changed`(이용권 발급·연장·
-  취소·해지), `customer_dismissed`(운영자가 `새 고객에서 빼기`를 누름).
+- **종류는 넷이다.** `customer_registered`(계정의 첫 사업장 등록, 계정마다 한 번 — 부분 unique), `account_pass_changed`(이용권 발급·연장·
+  취소·해지), `customer_dismissed`(운영자가 `새 고객에서 빼기`를 누름), `business_slots_exceeded`(등록을 마친 사업장 수가 칸 수보다 많음, 넘은 채로 한 곳을
+  더 등록할 때마다 한 줄).
+- **`business_slots_exceeded`만 두 수를 담는다.** 그 순간의 등록된 사업장 수(`active_business_count`)와 칸 수(`business_slots`)이고, 다른 종류는 두 열이
+  비어 있다. 이 종류에는 상호와 사업자번호 앞자리를 담지 않는다. 둘 다 DB check가 지킨다.
 - **사용자가 넣은 글(주소·전화번호·고객 이름)·Google 이름·메일 열을 두지 않는다.** 텔레그램으로 나가는 표라 실을 길을 처음부터 없앤다.
 - 같은 사건을 두 번 보내지 않는 근거는 `monitoring.notification.operator_event_id`다(FK 없음 — 감시 원장이 사용자 작성 상태 표의 수명에
   묶이지 않게 한다).

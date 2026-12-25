@@ -2,6 +2,8 @@
 
 - Status: Proposed
 - Date: 2026-12-10
+- Superseded-in-part-by: [0146](0146-account-business-slots-and-area-capacity.md) — 결정 5에서 한 자리 한 업체 강제와 자리 지도를 #657에 맡긴 문장. 자리 표는 다시 쓰지 않고, 지역마다 받을
+  사업장 수를 따로 정한다(2026-12-25, #1445).
 - Supersedes: 없음
 - 관련 작업: [#558](https://github.com/Lamyzm/eat-bid-service/issues/558) 어드민 정보 구조, 제품 범위 [PDR-0015](../product/decisions/0015-admin-scope-for-sales-start.md),
   화면 지도 [`docs/product/admin-ia/README.md`](../product/admin-ia/README.md)

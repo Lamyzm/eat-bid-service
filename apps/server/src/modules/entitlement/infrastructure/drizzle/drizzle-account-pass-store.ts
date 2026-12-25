@@ -18,6 +18,8 @@ import type {
 } from "../../application/account-pass-store";
 import { recordAccountPassChanged } from "../../../account/infrastructure/drizzle/operator-event-queries";
 import { firstBusinessEatFirmName } from "../../../account/infrastructure/drizzle/registered-business-queries";
+import type { BusinessSlotStanding } from "../../shared/business-slots/domain/business-slots";
+import { appendBusinessSlotChange, readBusinessSlotStanding } from "../../shared/business-slots/infrastructure/drizzle/business-slot-queries";
 import type { SeatAssignmentDatabase } from "./drizzle-seat-assignment-store";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { instantOf, rows, utc } from "./market-seat-admin-sql";
@@ -240,6 +242,19 @@ class DrizzleLockedAccountPasses implements LockedAccountPasses {
         requestId: null,
       });
     }
+  }
+
+  businessSlots(): Promise<BusinessSlotStanding> {
+    return readBusinessSlotStanding(this.transaction, this.workspaceId);
+  }
+
+  setBusinessSlots(input: Parameters<LockedAccountPasses["setBusinessSlots"]>[0]): Promise<void> {
+    return appendBusinessSlotChange(this.transaction, {
+      workspaceId: this.workspaceId,
+      slots: input.slots,
+      actorPrincipalId: input.actor.principalId,
+      at: input.actor.at,
+    });
   }
 
   private async record(input: {

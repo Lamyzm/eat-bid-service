@@ -1,9 +1,13 @@
-/** @module 책임: 운영자가 계정 이용권을 발급·연장·일괄 연장·취소·해지할 때 주고받는 이용권·명령·결과의 공개 표현을 소유한다(ADR 0089 결정 2). */
+/**
+ * @module 책임: 운영자가 계정 이용권을 발급·연장·일괄 연장·취소·해지할 때 주고받는 이용권·명령·결과의 공개 표현을 소유한다(ADR 0089 결정 2).
+ * 발급은 사업장 칸 수를 함께 받는다(ADR 0146 결정 2).
+ */
 import { z } from "zod";
 
 import { kstDateTextSchema } from "../../../atoms/calendar";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { businessSlotCountSchema } from "./business-slots.resource";
 
 /**
  * 발급·연장 사유다. 기본값이 없어 운영자가 늘 고른다. 해지 사유와 묶음이 달라 같은 `correction`이어도 섞지 않는다(#410).
@@ -70,14 +74,20 @@ export const operatorAccountPassSchema = z.strictObject({
   asOf: instantTextSchema,
 }).meta({ id: "OperatorAccountPass" });
 
-export const grantAccountPassCommandSchema = z.strictObject({
+export const extendAccountPassCommandSchema = z.strictObject({
   length: accountPassLengthSchema,
   reason: accountPassGrantReasonSchema,
   payerName: payerNameSchema.optional(),
   memo: memoSchema.optional(),
-}).meta({ id: "GrantAccountPassCommand" });
+}).meta({ id: "ExtendAccountPassCommand" });
 
-export const extendAccountPassCommandSchema = grantAccountPassCommandSchema.meta({ id: "ExtendAccountPassCommand" });
+/**
+ * 발급은 만료일과 사업장 칸 수를 한 번에 정한다. 칸 수를 비우면 서버가 이미 정한 수를 그대로 두고, 정한 적이 없으면 등록된 사업장 수로
+ * 정한다(ADR 0146 결정 2). 선택 필드인 까닭은 배포 사이의 옛 화면이 이 key를 보내지 않기 때문이다. 연장은 칸 수를 받지 않는다.
+ */
+export const grantAccountPassCommandSchema = extendAccountPassCommandSchema.safeExtend({
+  businessSlots: businessSlotCountSchema.optional(),
+}).meta({ id: "GrantAccountPassCommand" });
 
 /**
  * 여러 계정을 같은 기간·사유로 연장한다. 같은 `requestId`를 다시 보내면 이미 늘린 계정은 건너뛰고 실패한 계정만 다시 한다.

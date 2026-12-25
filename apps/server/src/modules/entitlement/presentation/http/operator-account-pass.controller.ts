@@ -125,6 +125,7 @@ export class OperatorAccountPassController {
         reason: body.reason,
         payerName: body.payerName ?? null,
         memo: body.memo ?? null,
+        businessSlots: body.businessSlots,
       })));
     } catch (error) {
       return translate(error);

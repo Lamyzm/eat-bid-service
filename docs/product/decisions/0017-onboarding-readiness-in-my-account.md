@@ -5,6 +5,8 @@
 - Date: 2026-12-10
 - Supersedes: 없음
 - Superseded-by: 없음
+- Superseded-in-part-by: [PDR-0044](0044-customer-is-an-account-with-business-slots.md) — 결정 1·9에서 이용권과 함께 자리를 잡고 값을 자리의 공고로 좁힌다는 부분(2026-12-25, #1445). 입금 안내 전에 운영자가 확인하는 것은
+  지역별 고객 사업장 수이고, 자리가 없어도 켤 수 있다. 입금 계좌를 전화로 알리는 결정 9의 나머지는 그대로다.
 - Issue: #560
 - 근거 아키텍처: [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(Accepted), [ADR 0089](../../adr/0089-account-pass-gates-values.md), [ADR 0078](../../adr/0078-browser-extension-as-fourth-deployable.md), [ADR 0079](../../adr/0079-extension-distributed-via-chrome-web-store-unlisted.md), [ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(Proposed, 자리)
 - 함께 읽는 제품 결정: [PDR-0029](0029-one-customer-per-seat-checked-at-pass.md)(자리 하나는 고객 하나, 이용권 발급 때 자리를 함께 잡는다). 이 문서는 #768에서 그 결정에 맞췄다.

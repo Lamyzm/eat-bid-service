@@ -5,6 +5,8 @@
 - Date: 2026-12-10 (갱신 2026-12-19)
 - Supersedes: 없음
 - Superseded-by: 없음
+- Superseded-in-part-by: [PDR-0044](0044-customer-is-an-account-with-business-slots.md) — 결정 1에서 PDR-0029가 더한 메뉴 `자리`와 새 고객 줄의 자리 판정 표지, 결정 2에서 #657이 정하기로 한 강제 방식과 자리 지도
+  (2026-12-25, #1445). 결정 2의 "이용권 단추는 막지 않는다"는 그대로다.
 - Issue: #558, #1144(첫 화면 확정)
 - 확정 시안: https://claude.ai/artifact/KpRf3NVYPQYTLdi6mqaMNQ `A · 할 일 먼저`([장부](../design-sources.md) §3.3)
 - 근거 아키텍처: [ADR 0094](../../adr/0094-operator-tasks-derived-and-operator-records-append-only.md)(Proposed), [ADR 0089](../../adr/0089-account-pass-gates-values.md)

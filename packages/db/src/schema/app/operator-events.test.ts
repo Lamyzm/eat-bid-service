@@ -20,6 +20,8 @@ describe("운영 사건 표 schema", () => {
       "eat_firm_name",
       "same_number_workspace_ids",
       "account_pass_ends_at",
+      "active_business_count",
+      "business_slots",
     ]);
   });
 
@@ -35,12 +37,14 @@ describe("운영 사건 표 schema", () => {
     expect(once?.config.where).toBeDefined();
   });
 
-  test("사건 종류·번호 앞자리·이용권 끝의 자리를 제약으로 지킨다", () => {
+  test("사건 종류·번호 앞자리·이용권 끝·칸 초과 두 수의 자리를 제약으로 지킨다", () => {
     expect(checkNames.sort()).toEqual([
       "operator_event_business_number_prefix_digits",
       "operator_event_customer_registered_has_prefix",
       "operator_event_kind_known",
       "operator_event_pass_end_only_on_pass",
+      "operator_event_slot_counts_only_on_exceeded",
+      "operator_event_slots_exceeded_has_no_business",
     ]);
   });
 

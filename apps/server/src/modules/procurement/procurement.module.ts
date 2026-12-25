@@ -116,6 +116,7 @@ import type { AnalysisDistributionReader } from "./application/analysis-distribu
 import { FindFloorLineRegions, FindFloorLines } from "./application/find-floor-lines";
 import type { FloorLineReader } from "./application/floor-line-reader";
 import { FloorLinesController } from "./presentation/http/floor-lines.controller";
+import { AreaCapacityModule } from "./area-capacity/area-capacity.module";
 import { AuctionItemCellsModule } from "./auction-item-cells/auction-item-cells.module";
 import { ValueOrderModule } from "./value-order/value-order.module";
 import { GetMyPanelNotice } from "./panel-notice/application/get-my-panel-notice";
@@ -969,6 +970,7 @@ const findMyBidObservationsProvider = {
     ValueCheckModule,
     EntitlementModule,
     BusinessEatObservationModule,
+    AreaCapacityModule,
     AuctionItemCellsModule,
     ValueOrderModule,
     OpeningDayModule,
