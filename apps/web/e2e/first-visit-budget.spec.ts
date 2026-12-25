@@ -24,10 +24,14 @@ const IDS = {
 const RESULTS_FILE = path.join('test-results', 'first-visit', 'results.json');
 
 type Visit = {
+  /** 서버가 문서를 처음 내보낸 때다. 갓 띄운 서버의 첫 요청 비용은 여기에 실린다. */
+  readonly firstByteMilliseconds: number;
   readonly htmlMilliseconds: number;
   readonly apiMilliseconds: number;
   readonly lcpMilliseconds: number;
   readonly bodyMilliseconds: number;
+  /** 본문이 설 때까지 부른 `/api` 요청이다. 오래 걸린 것부터 적는다. 예산을 넘었을 때 어느 읽기가 늦었는지 이 줄에서 본다. */
+  readonly requests: readonly string[];
   /** 본문이 끝내 서지 않았으면 그 까닭(실패한 `/api` 응답, 뼈대가 남은 칸)이다. 예산 판정에서 실패로 센다. */
   readonly stuck?: string;
 };
@@ -124,20 +128,25 @@ async function visit(browser: Browser, url: string): Promise<Visit> {
       )[0] as PerformanceNavigationTiming;
       const target = window as unknown as { eatbidBodyDone: number | null; eatbidLcp: number };
       const skeletonGone = target.eatbidBodyDone ?? navigation.responseEnd;
-      const api = Math.max(
-        0,
-        ...(performance.getEntriesByType('resource') as PerformanceResourceTiming[])
-          // 본문이 선 뒤에 시작한 요청(주기적으로 다시 읽기)은 첫 접속 본문의 몫이 아니다.
-          .filter(
-            (entry) =>
-              new URL(entry.name).pathname.startsWith('/api/') && entry.startTime <= skeletonGone
-          )
-          .map((entry) => entry.responseEnd)
+      // 본문이 선 뒤에 시작한 요청(주기적으로 다시 읽기)은 첫 접속 본문의 몫이 아니다.
+      const reads = (
+        performance.getEntriesByType('resource') as PerformanceResourceTiming[]
+      ).filter(
+        (entry) =>
+          new URL(entry.name).pathname.startsWith('/api/') && entry.startTime <= skeletonGone
       );
+      const api = Math.max(0, ...reads.map((entry) => entry.responseEnd));
       return {
+        firstByteMilliseconds: Math.round(navigation.responseStart),
         htmlMilliseconds: Math.round(navigation.responseEnd),
         apiMilliseconds: Math.round(api),
         lcpMilliseconds: Math.round(target.eatbidLcp),
+        requests: reads
+          .toSorted((left, right) => right.duration - left.duration)
+          .map(
+            (entry) =>
+              `${new URL(entry.name).pathname} ${Math.round(entry.duration)}ms(${Math.round(entry.startTime)}ms에 시작)`
+          ),
         bodyMilliseconds: Math.round(
           Math.max(navigation.responseEnd, skeletonGone, api, target.eatbidLcp)
         )
@@ -167,7 +176,7 @@ test('화면마다 캐시 빈 첫 접속의 본문 완료가 예산 안이다', 
   const table = rows
     .map(
       (row) =>
-        `${row.name.padEnd(10)} 첫 HTML ${row.cold.htmlMilliseconds}ms · 첫 마지막 API ${row.cold.apiMilliseconds}ms · 첫 LCP ${row.cold.lcpMilliseconds}ms · 첫 본문 ${row.cold.bodyMilliseconds}ms · 다시 본문 ${row.warm.bodyMilliseconds}ms · 예산 ${row.budget}ms${row.cold.stuck === undefined ? '' : ` · ${row.cold.stuck}`}`
+        `${row.name.padEnd(10)} 첫 HTML ${row.cold.htmlMilliseconds}ms · 첫 마지막 API ${row.cold.apiMilliseconds}ms · 첫 LCP ${row.cold.lcpMilliseconds}ms · 첫 본문 ${row.cold.bodyMilliseconds}ms · 다시 본문 ${row.warm.bodyMilliseconds}ms · 예산 ${row.budget}ms${row.cold.stuck === undefined ? '' : ` · ${row.cold.stuck}`}\n  첫 접속 HTML 첫 바이트 ${row.cold.firstByteMilliseconds}ms · 브라우저 요청: ${row.cold.requests.join(', ') || '없음'}`
     )
     .join('\n');
   await test.info().attach('첫 접속 측정', { body: table, contentType: 'text/plain' });
