@@ -1,0 +1,37 @@
+/* `넣은 공고`의 찾기 칸이다. 자리(`notice-search`)가 제목과 방식 단추 사이의 남는 폭을 다 맡고, 칸(`notice-search-field`)은 그 안에서 왼쪽으로만 넓어진다. 단추 수나 제목 길이가 달라져도 겹치지 않는다. */
+@layer components {
+  [data-slot='wide-head']:has([data-slot='notice-search']) {
+    > [data-slot='wide-title'] {
+      flex: 0 1 auto;
+    }
+    > [data-slot='wide-tools'] {
+      flex: 1 1 auto;
+    }
+  }
+  /* 휴대폰에서는 한 줄을 혼자 쓰므로 처음부터 넓다. */
+  [data-slot='notice-search'] {
+    position: relative;
+    flex: 1 1 20rem;
+    height: 2.375rem;
+  }
+  [data-slot='notice-search-field'] {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 100%;
+    transition: width var(--motion-duration-state) var(--motion-easing-enter);
+  }
+  @container tile (width >= 47rem) {
+    [data-slot='notice-search'] {
+      flex-basis: 9rem;
+    }
+  }
+  /* 이보다 좁으면 찾기 칸이 제목 아래 줄로 내려가 남는 폭이 적다. 처음부터 그 폭을 다 쓴다. */
+  @container tile (width >= 62rem) {
+    [data-slot='notice-search-field'] {
+      width: 9rem;
+    }
+    [data-slot='notice-search-field']:has(input:is(:focus, :not(:placeholder-shown))) {
+      width: min(20rem, 100%);
+    }
+  }
+}
