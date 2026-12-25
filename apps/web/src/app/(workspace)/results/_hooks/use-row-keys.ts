@@ -23,7 +23,9 @@ export function useRowKeys(pick: (key: string) => void) {
   return useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
       const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-row-pick]')];
-      const from = rows.findIndex((row) => row === document.activeElement);
+      // 초점이 같은 줄의 학교 이름 링크에 있어도 그 줄에서부터 옮긴다.
+      const line = document.activeElement?.closest('tr');
+      const from = rows.findIndex((row) => line?.contains(row) === true);
       const to = from === -1 ? null : nextIndex(event.key, from, rows.length);
       const target = to === null ? undefined : rows[to];
       const key = target?.dataset.rowPick;

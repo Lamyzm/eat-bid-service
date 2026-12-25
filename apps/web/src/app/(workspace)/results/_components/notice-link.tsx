@@ -1,5 +1,6 @@
 /** @module 책임: 펼친 칸에서 공고 상세로 가는 학교 이름 링크를 그린다. 이름이 길면 줄이고 화살표는 남긴다. */
 import Link from 'next/link';
+import type { ComponentProps } from 'react';
 
 import { buildAuctionRoute } from '@/routing/auction';
 import { cn } from '@/shared/lib/cn';
@@ -11,14 +12,15 @@ export const QUIET_LINK =
 export function NoticeLink({
   auctionId,
   name,
-  className
-}: {
+  className,
+  ...link
+}: Pick<ComponentProps<typeof Link>, 'prefetch' | 'tabIndex'> & {
   readonly auctionId: string;
   readonly name: string;
   readonly className?: string;
 }) {
   return (
-    <Link href={buildAuctionRoute({ auctionId })} className={cn(QUIET_LINK, className)}>
+    <Link href={buildAuctionRoute({ auctionId })} className={cn(QUIET_LINK, className)} {...link}>
       <span title={name} className='truncate'>
         {name}
       </span>
