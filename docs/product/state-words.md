@@ -158,12 +158,12 @@ interface StateEntry {
 | `area.unset` | 지역 정하지 않음(지난 12달 투찰도 운영자가 정한 지역도 없음) | `business.checking`(모든 사업장) · `business.checking-some`(일부) | 지역 정하기 |
 | `firm.ambiguous` | eaT 업체가 둘 | `business.checking` | 업체 확정 |
 | `owner.undecided` | 같은 번호 · 고객 N(연결 계정 정하기 전, 새로 등록한 쪽) | `business.checking` | 연결 계정 정하기(ADR 0089 결정 3) |
-| `owner.other` | 연결 계정 · 고객 N | `business.other-owner` | 잘못이면 `연결 바꾸기` |
+| `owner.other` | 연결 계정 · 고객 N | `business.other-owner` | 지금은 쓰지 않는다(#473) |
 | `auction.floor-88` | 하한율 88% 공고 | `value.not-offered` | — |
 | `auction.not-collected` | 공고 수집 전 · 마감 지남 | `value.not-yet`(확장 패널의 마감된 공고는 `value.not-offered`) | — |
 | `value.pending` | 값 없음(기초금액 없음 · 시장 회차 부족) | `value.not-yet` | — |
 | `value.learned` | 학습 값 · 계산 시각 | 값 | — |
-| `value.formula` | 계산식 값(학습 업체가 아님 · 다음 계산부터 학습 값 · 투찰 기록 적음) | 값 | 필요하면 `학습 업체로 정하기` |
+| `value.formula` | 계산식 값(학습 값이 아직 없음 · 투찰 기록 적음) | 값 | — |
 | `check.failed` | 판정 실패 | `page.failed`·`block.read-failed` + 참조 번호 | 서버 기록 확인 |
 
 - `value.formula`의 세 갈래는 build 기록의 계산한 업체 집합과 학습 기억이 모자라 건너뛴 업체 집합에서 가른다(ADR 0089 결정 6).
