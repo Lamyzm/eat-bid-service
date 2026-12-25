@@ -199,7 +199,7 @@ function CommandItem({
     >
       {children}
       {indicator ? (
-        <IconCheck className='ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100' />
+        <IconCheck className='ml-auto opacity-0 [:where([data-slot=command-item]):has([data-slot=command-shortcut])_&]:hidden group-data-[checked=true]/command-item:opacity-100' />
       ) : null}
     </CommandPrimitive.Item>
   );
