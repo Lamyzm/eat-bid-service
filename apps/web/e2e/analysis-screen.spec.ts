@@ -263,27 +263,29 @@ test.describe('고름과 이동', () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test('크게 보기 안에서 바꾼 보기·기간은 닫아도 화면에 남고, 닫은 뒤 뒤로 가기 한 번이면 앞 화면으로 간다', async ({
-    page
-  }) => {
-    await page.setViewportSize({ width: 1366, height: 900 });
-    await page.goto('/analysis/national');
-    await page.goto('/analysis');
-    await page.getByRole('button', { name: '크게 보기' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('radio', { name: '누적 곡선' }).click();
-    await expect(page).toHaveURL(/chart=curve/);
-    await dialog.getByRole('radio', { name: '지난 6달' }).click();
-    await expect(page).toHaveURL(/period=6m/);
-    await dialog.getByRole('button', { name: '작게 보기' }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(page).toHaveURL(/chart=curve/);
-    await expect(page).toHaveURL(/period=6m/);
-    await expect(page).not.toHaveURL(/big=1/);
-    await expect(page.getByRole('group', { name: /누적 곡선 그래프예요/ })).toBeVisible();
-    await page.goBack();
-    await expect(page).toHaveURL(/\/analysis\/national$/);
-  });
+  for (const device of ['보통', '느린'] as const)
+    test(`${device} 기기에서 크게 보기 안에서 바꾼 보기·기간은 닫아도 화면에 남고, 닫은 뒤 뒤로 가기 한 번이면 앞 화면으로 간다`, async ({
+      page
+    }) => {
+      if (device === '느린') await slowDevice(page);
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await page.goto('/analysis/national');
+      await page.goto('/analysis');
+      await page.getByRole('button', { name: '크게 보기' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('radio', { name: '누적 곡선' }).click();
+      await expect(page).toHaveURL(/chart=curve/);
+      await dialog.getByRole('radio', { name: '지난 6달' }).click();
+      await expect(page).toHaveURL(/period=6m/);
+      await dialog.getByRole('button', { name: '작게 보기' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(/chart=curve/);
+      await expect(page).toHaveURL(/period=6m/);
+      await expect(page).not.toHaveURL(/big=1/);
+      await expect(page.getByRole('group', { name: /누적 곡선 그래프예요/ })).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/analysis\/national$/);
+    });
 
   test('크게 보기의 기간 단추를 바꾸면 주소 기간이 바뀌고 판 안 범례의 낙찰 건수가 다시 세어진다', async ({
     page

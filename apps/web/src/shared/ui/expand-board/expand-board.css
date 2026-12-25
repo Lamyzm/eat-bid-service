@@ -493,7 +493,8 @@
     [data-slot='board-cell']::before {
     animation: tile-appear var(--motion-duration-enter) 320ms var(--motion-easing-enter) backwards;
   }
-  /* 바탕 칸이 있는 판은 옆 칸의 그림이 숨은 적이 없다. 거기서도 떠오르게 하면 첫 칸을 여는 순간 보이던 그림이 모두 깜빡인다. */
+  /* 바탕 칸이 있는 판은 옆 칸의 그림이 숨은 적이 없다. 거기서도 떠오르게 하면 첫 칸을 여는 순간 보이던 그림이 모두 깜빡인다. 그래서 방금 닫은 칸의 그림도 떠오르지 않고 바로
+     보인다. */
   @variant lg {
     [data-slot='expand-board'][data-moved]:not([data-has-base])
       [data-slot='tile-face']

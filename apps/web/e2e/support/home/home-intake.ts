@@ -107,16 +107,14 @@ async function answerStatus(
   page: Page,
   next: (status: IntakeStatusV1Response) => Partial<IntakeStatusV1Response>
 ): Promise<void> {
-  let statusReads = 0;
-  await page.route('**/api/v1/intake/status*', async (route) => {
-    const response = await route.fetch();
-    const status: IntakeStatusV1Response = await response.json();
+  let reads = 0;
+  await rewriteMarks(page, (status) => {
     // 실제 표지는 읽을 때마다 읽은 시각이 다르다.
-    statusReads += 1;
-    const asOf = new Date(Date.parse(status.asOf) + statusReads * 1_000)
+    reads += 1;
+    const asOf = new Date(Date.parse(status.asOf) + reads * 1_000)
       .toISOString()
       .replace('.000Z', 'Z');
-    await route.fulfill({ response, json: { ...status, ...next(status), asOf } });
+    return { ...status, ...next(status), asOf };
   });
 }
 

@@ -15,8 +15,9 @@ import { createPortal } from 'react-dom';
 type DockSlotName = 'panel' | 'header' | 'header-notice';
 
 /**
- * 자리를 context 값에 담지 않고 구독하게 한다. 자리는 셸이 붙는 순간 생기는데, 그때 화면은 서버가 그린 채로 아직 이어받기 전이다. 화면 위의 context
- * 값이 바뀌면 React는 그 화면을 버리고 처음부터 새로 그려, 이미 읽고 있던 화면이 통째로 바뀐다(#1289).
+ * 자리를 context 값에 담지 않고 구독하게 한다. 자리는 셸이 붙는 순간 생기는데, 그때 화면은 아직 다 오지 않았을 수 있다. 그때 화면 위의 context 값이 급하게
+ * 바뀌면 React는 서버가 그린 화면을 버리고 처음부터 새로 그려, 이미 읽고 있던 화면이 통째로 바뀐다(#1289). 다 온 뒤에 이어받기를 앞당기는 일은 셸의
+ * `HydrateTogether`가 맡는다.
  */
 interface HostStore {
   readonly read: (slot: DockSlotName) => HTMLElement | null;

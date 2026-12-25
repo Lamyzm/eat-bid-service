@@ -319,7 +319,7 @@ test('좁은 창에서도 읽지 못한 작은 칸의 다시 시도를 누르면
   await expect(retry).toBeVisible(GIVEN_UP);
   await retry.hover();
   await expect(area.locator('[data-slot="tile-body"]')).toHaveCSS('translate', '0px -2px');
-  const asked = page.waitForRequest((request) => request.url().includes('/api/'));
+  const asked = page.waitForRequest('**/api/v1/me/bid-history-summary*');
   await retry.click();
   await asked;
   await expect(area).not.toHaveAttribute('data-expanded');
