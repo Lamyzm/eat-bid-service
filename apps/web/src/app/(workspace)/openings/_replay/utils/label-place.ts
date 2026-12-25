@@ -156,6 +156,17 @@ function costOf(rect: Rect, anchor: Anchor, { obstacles, dots, unit }: Ground) {
   return cost;
 }
 
+/** 남의 주요 점을 덮는 자리다. 자리가 정해져 있는 이름표가 다른 자리로 갈지 정할 때 쓴다. */
+export const coversPoint = (
+  rect: Rect,
+  key: string,
+  obstacles: readonly Obstacle[],
+  margin: number
+): boolean =>
+  obstacles.some(
+    (other) => other.pointOf !== undefined && other.pointOf !== key && overlaps(rect, other, margin)
+  );
+
 const overlaps = (left: Rect, right: Rect, margin: number): boolean =>
   left.x < right.x + right.width + margin &&
   left.x + left.width > right.x - margin &&

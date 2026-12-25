@@ -56,8 +56,9 @@ export function labelsOf(input: LabelInput): SceneLabels {
   const { scene, geometry, replay } = input;
   const { unit, plot, restWidth } = geometry;
   const view = viewOf(input);
+  const points = pointsAndFloor(input, view);
   // 결과를 아는 장면에서는 하한의 금액을 뺀다.
-  const floor = floorLabelOf(input, view.line, view.floorAt, scene === 'playing');
+  const floor = floorLabelOf(input, view.line, view.floorAt, scene === 'playing', points);
   const ground: Omit<Ground, 'obstacles'> = {
     bounds: {
       x: plot.x,
@@ -71,8 +72,8 @@ export function labelsOf(input: LabelInput): SceneLabels {
     }),
     unit
   };
-  const [first, ...others] = tellings(input, view).map(({ gap, note }, index) => {
-    const obstacles = [floor, ...pointsAndFloor(input, view), ...gapObstacles(gap, unit)];
+  const [first, ...others] = tellings(input, view, points).map(({ gap, note }, index) => {
+    const obstacles = [floor, ...points, ...gapObstacles(gap, unit)];
     const { labels, cost } = arrange(wantedIn(input, view, note), { ...ground, obstacles });
     return {
       cost: cost + index * TOLD_IN_LABEL,
@@ -146,7 +147,8 @@ interface Telling {
 /** 내 값과 낙찰의 차이를 적는 방법이다. 선 곁에도, 내 값의 이름표에도 적을 수 있으면 둘을 견준다. */
 function tellings(
   { scene, replay, geometry }: LabelInput,
-  { x, y, visible, floorAt, line }: View
+  { x, y, visible, floorAt, line }: View,
+  points: readonly Obstacle[]
 ): readonly [Telling, ...Telling[]] {
   const { winner } = replay;
   const lost = lostOf(replay);
@@ -160,11 +162,9 @@ function tellings(
     return [{ gap: null, note: told }];
   const gap = { x: at.x, from: at.y, to, label: null };
   if (told === null) return [{ gap, note: null }];
-  const label = gapLabel(line.note(told), at, to, geometry);
-  return [
-    { gap: { ...gap, label }, note: null },
-    { gap, note: told }
-  ];
+  const inLabel = { gap, note: told };
+  const label = gapLabel(line.note(told), at, to, geometry, points);
+  return label === null ? [inLabel] : [{ gap: { ...gap, label }, note: null }, inLabel];
 }
 
 function gapObstacles(gap: GapLine | null, unit: number): readonly Obstacle[] {
@@ -200,6 +200,8 @@ function pointsAndFloor(
         ]
       : [];
   const bidPoint = (key: LabelKey, bid: ReplayBid) => point(key, x(bid), y(bid.rate.percent));
+  // 내가 2위면 그 점의 이름표는 `runner-up`이다. 열쇠가 다르면 제 점을 남의 점으로 보고 피한다.
+  const isNext = (bid: ReplayBid) => scene === 'zoomed' && bid === runnerUp?.bid;
   return [
     {
       x: plot.x - 6 * unit,
@@ -209,12 +211,12 @@ function pointsAndFloor(
       isLine: true
     },
     ...bids.flatMap((bid) =>
-      bid.mine && !bid.awarded ? bidPoint(bid === mine?.top ? 'mine' : 'picked', bid) : []
+      bid.mine && !bid.awarded && !isNext(bid)
+        ? bidPoint(bid === mine?.top ? 'mine' : 'picked', bid)
+        : []
     ),
     ...(scene !== 'playing' && winner !== null ? bidPoint('award', winner) : []),
-    ...(scene === 'zoomed' && runnerUp !== null && !runnerUp.bid.mine
-      ? bidPoint('runner-up', runnerUp.bid)
-      : []),
+    ...bids.filter(isNext).flatMap((bid) => bidPoint('runner-up', bid)),
     ...(scene === 'result' && recommended !== null
       ? point('recommended', recommendedAcross(geometry), y(recommended.percent))
       : [])

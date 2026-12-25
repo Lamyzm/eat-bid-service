@@ -35,6 +35,8 @@ const NOTICES = [
   [8_000, 9_000, 9_500],
   [15_000, 16_000, 14_000],
   [40_000, 60_000, 41_000],
+  [5_000, 60_000, 6_000],
+  [5_000, 90_000, 6_000],
   [90_000, -90_000, 88_000]
 ] as const;
 
@@ -153,24 +155,63 @@ test('이름표를 점과 잇는 선이 다른 이름표의 글을 지나지 않
   expect(crossedIn('result')).toEqual([]);
 });
 
+/** 주요 점의 가운데가 다른 이름표의 글에 덮인 짝이다. 하한과 선 곁의 차이는 가리키는 점이 없다. */
+const buriedIn = (scene: LabelScene) =>
+  NOTICES.flatMap((notice) =>
+    STAGES.flatMap((stage) =>
+      TURNS.flatMap((turns) => {
+        const labels = labelsAt(notice, stage, turns, scene);
+        return labels
+          .filter(({ key }) => key !== 'floor' && key !== 'gap')
+          .flatMap(({ key, from }) =>
+            labels
+              .filter(
+                ({ x, y, width, height }) =>
+                  from.x > x - 4 &&
+                  from.x < x + width + 4 &&
+                  from.y > y - 4 &&
+                  from.y < y + height + 4
+              )
+              .map((over) => ({ notice, stage, turns, pair: [over.key, key] }))
+          );
+      })
+    )
+  );
+
+test('이름표와 선 곁의 차이가 낙찰, 내 값, 추천의 점을 덮지 않는다', () => {
+  expect(buriedIn('zoomed')).toEqual([]);
+  expect(buriedIn('result')).toEqual([]);
+});
+
+test('넓힌 장면에서 내가 2위면 그 이름표가 제 점 곁에 선다', () => {
+  for (const stage of STAGES.slice(1)) {
+    const next = labelsAt([1_000, 1_200, 800], stage, [18, 0], 'zoomed').find(
+      ({ key }) => key === 'runner-up'
+    )!;
+    expect(leadOf(next, next.from, 1)).toBeNull();
+  }
+});
+
 /** 점이 하한선에 닿아 보이면 어느 쪽에 적어도 잘못 읽히지 않는다. */
 const CLEAR_OF_FLOOR = 8;
 
 test('1280 이상의 창에서는 하한 위의 점에 붙은 이름표가 하한선 위에 있다', () => {
-  const sunk = NOTICES.flatMap((notice) =>
-    STAGES.slice(1).flatMap((stage) =>
-      TURNS.flatMap((turns) => {
-        const [floor, ...labels] = labelsAt(notice, stage, turns, 'result');
-        return labels
-          .filter(
-            ({ from, y, height }) =>
-              from.y < floor!.from.y - CLEAR_OF_FLOOR && y + height > floor!.from.y
-          )
-          .map(({ key }) => ({ notice, stage, turns, key }));
-      })
-    )
-  );
-  expect(sunk).toEqual([]);
+  const sunkIn = (scene: LabelScene) =>
+    NOTICES.flatMap((notice) =>
+      STAGES.slice(1).flatMap((stage) =>
+        TURNS.flatMap((turns) => {
+          const [floor, ...labels] = labelsAt(notice, stage, turns, scene);
+          return labels
+            .filter(
+              ({ from, y, height }) =>
+                from.y < floor!.from.y - CLEAR_OF_FLOOR && y + height > floor!.from.y
+            )
+            .map(({ key }) => ({ notice, stage, turns, key }));
+        })
+      )
+    );
+  expect(sunkIn('zoomed')).toEqual([]);
+  expect(sunkIn('result')).toEqual([]);
 });
 
 test('결과 장면에는 낙찰과 내 값의 이름표가 늘 있다', () => {

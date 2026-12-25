@@ -2,6 +2,7 @@
 import type { FontOf, Rect } from '@/app/(workspace)/openings/_utils/brush';
 
 import type { Geometry } from './geometry';
+import { coversPoint, type Obstacle } from './label-place';
 import type { Replay } from './replay-model';
 import { wonText } from './won';
 
@@ -70,7 +71,7 @@ export function lineMaker(font: FontOf, measure: Measure, unit: number) {
 
 export type LineMaker = ReturnType<typeof lineMaker>;
 
-/** 하한 이름표는 늘 왼쪽 끝에 있다. 아래에 자리가 없을 때만 선 위로 간다. */
+/** 하한 이름표는 늘 왼쪽 끝에 있다. 아래에 자리가 없거나 거기에 내 점이나 낙찰의 점이 있을 때만 선 위로 간다. */
 export function floorLabelOf(
   {
     replay: { floor },
@@ -78,43 +79,53 @@ export function floorLabelOf(
   }: { readonly replay: Replay; readonly geometry: Geometry },
   line: LineMaker,
   at: number,
-  withWon: boolean
+  withWon: boolean,
+  points: readonly Obstacle[]
 ): Label {
   const text = `하한 ${floor.rate.text}`;
   const made = line.floor(withWon ? `${text}, ${wonText(floor.won)}` : text);
-  const under = at + 32 * unit < plot.y + plot.height + 8 * unit;
+  const { width, height } = made;
+  const above = { x: plot.x + 2 * unit, y: at - 30 * unit, width, height };
+  const under = { ...above, y: at + 7 * unit };
+  const hasRoom = at + 32 * unit < plot.y + plot.height + 8 * unit;
+  const isBetterAbove =
+    coversPoint(under, 'floor', points, 0) && !coversPoint(above, 'floor', points, 0);
   return {
     key: 'floor',
     tone: 'ink',
     lines: [made],
     alignRight: false,
-    x: plot.x + 2 * unit,
-    y: under ? at + 7 * unit : at - 30 * unit,
-    width: made.width,
-    height: made.height,
+    ...(hasRoom && !isBetterAbove ? under : above),
     // 선 바로 곁이라 잇는 선을 긋지 않는다.
     from: { x: plot.x + 10 * unit, y: at, radius: 40 * unit }
   };
 }
 
+/** 내 값에서 내려온 선의 곁에 적는 차이다. 오른쪽이 먼저이고, 양쪽 모두 자리가 없거나 남의 점을 덮으면 null이다. */
 export function gapLabel(
   line: LabelLine,
   at: { readonly x: number; readonly y: number },
   to: number,
-  { plot, restWidth, unit }: Geometry
-): Label {
+  { plot, restWidth, unit }: Geometry,
+  points: readonly Obstacle[]
+): Label | null {
+  const { width, height } = line;
   const middle = (at.y + to) / 2;
-  const fitsRight = at.x + 10 * unit + line.width < plot.x + restWidth;
-  const x = fitsRight ? at.x + 9 * unit : at.x - 9 * unit - line.width;
+  const place = [at.x + 9 * unit, at.x - 9 * unit - width]
+    .map((x) => ({ x, y: middle - height / 2, width, height }))
+    .find(
+      (rect) =>
+        rect.x >= plot.x &&
+        rect.x + width + unit < plot.x + restWidth &&
+        !coversPoint(rect, 'mine', points, 4 * unit)
+    );
+  if (place === undefined) return null;
   return {
     key: 'gap',
     tone: 'mine',
     lines: [line],
     alignRight: false,
-    x,
-    y: middle - line.height / 2,
-    width: line.width,
-    height: line.height,
-    from: { x, y: middle, radius: 10 * unit }
+    ...place,
+    from: { x: place.x, y: middle, radius: 10 * unit }
   };
 }
