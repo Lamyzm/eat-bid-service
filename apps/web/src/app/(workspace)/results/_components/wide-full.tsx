@@ -50,7 +50,7 @@ export function WidePanel({
   return (
     <section data-slot='tile-sheet' aria-labelledby={titleId}>
       <div data-slot='wide-head' data-corner={corner}>
-        <div className='min-w-0 flex-[1_1_16rem]'>
+        <div data-slot='wide-title'>
           <h3 id={titleId} className='text-section leading-snug font-bold tracking-tight'>
             {title}
           </h3>
@@ -60,9 +60,7 @@ export function WidePanel({
             </div>
           )}
         </div>
-        {tools === undefined ? null : (
-          <div className='flex max-w-full flex-wrap items-center gap-2'>{tools}</div>
-        )}
+        {tools === undefined ? null : <div data-slot='wide-tools'>{tools}</div>}
       </div>
       {bar === undefined ? null : <div data-slot='wide-bar'>{bar}</div>}
       <div

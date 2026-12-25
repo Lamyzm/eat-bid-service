@@ -10,7 +10,7 @@ import {
   BoardTable,
   PairCell,
   PickRow,
-  RowPick
+  RowNotice
 } from '@/app/(workspace)/results/_components/board-table';
 import { useBoardScope } from '@/app/(workspace)/results/_hooks/use-board-scope';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
@@ -71,14 +71,12 @@ export function ComparedTable({
               <PairCell
                 className='text-left'
                 value={
-                  <RowPick
-                    id={auctionId}
+                  <RowNotice
+                    auctionId={auctionId}
+                    name={organization.label ?? '이름 없는 기관'}
                     picked={auctionId === pickedId}
-                    reachable={auctionId === pickedId}
                     onPick={onPick}
-                  >
-                    {organization.label ?? '이름 없는 기관'}
-                  </RowPick>
+                  />
                 }
                 sub={
                   <>
