@@ -40,6 +40,11 @@ describe('카드에 먼저 세울 공고(first-notice)', () => {
     expect(idOf(firstNotice(NOTICES, rows))).toBe('3');
   });
 
+  test('공고를 열면 값이 나오는 공고는 값이 있는 공고로 본다', () => {
+    const rows = rowsOf({ '1': absent('not-offered'), '2': absent('not-opened'), '3': VALUE });
+    expect(idOf(firstNotice(NOTICES, rows))).toBe('2');
+  });
+
   test('이용권이 없으면 가려진 값이 있는 첫 공고를 고른다', () => {
     const rows = rowsOf({
       '1': absent('floor-rate-excluded'),

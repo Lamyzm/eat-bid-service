@@ -16,10 +16,15 @@ function elapsedMinutes(value: number): ElapsedMilliseconds {
   return elapsedSeconds(value * 60);
 }
 
+/** 창을 잇달아 오갈 때 학교 화면 전체를 다시 받는 간격의 아래 한도다. */
+export const unopenedValueRefreshGap = elapsedSeconds(10);
+
 /** 브라우저 쿼리가 다시 묻지 않고 cache 값을 쓰는 시간. */
 export const queryFreshness = Object.freeze({
   /** 전역 기본값. 화면 전환 사이에 같은 값을 다시 묻지 않을 만큼이다. */
   standard: elapsedMinutes(1),
+  /** 공고를 열어야 정해지는 값이 남은 목록이다. 공고를 보고 돌아오면 방금 정해진 값이 보여야 한다. */
+  unopenedValue: elapsedSeconds(0),
   /** 업체 이름과 최근 명단은 하루에 몇 번 바뀌는 관측이다. 같은 검색어를 되돌아 칠 때 다시 묻지 않는다. */
   firmSearch: elapsedMinutes(5),
   /** 머리 찾기의 지역·학교·공고번호다. 학교 목록은 하루 네 번 바뀌는 build라 같은 검색어를 되돌아 칠 때 다시 묻지 않는다(#938). */
@@ -76,11 +81,45 @@ export const intakeUnread = Object.freeze({
   after: elapsedMinutes(90)
 });
 
-/** 홈의 남은 시간이 초마다 바뀌는 주기와, 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
+/** 홈의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
 export const homeBeat = Object.freeze({
   second: elapsedSeconds(1),
+  minute: elapsedMinutes(1),
+  bySecond: elapsedMinutes(10),
   raceMonth: elapsedSeconds(0.95)
 });
+
+/**
+ * 굴러가는 숫자(`shared/ui/flow-number`)의 시간이다. 누른 결과를 읽기까지 기다리게 하지 않을 만큼 짧다(#1289).
+ * `settle`은 다 선 뒤 보통 글자로 돌아가기까지다. 움직임이 끝나기 전에 바꾸면 마지막 자리가 튄다.
+ */
+export const flowNumberTime = Object.freeze({
+  roll: elapsedSeconds(0.45),
+  fade: elapsedSeconds(0.2),
+  settle: elapsedSeconds(0.5)
+});
+
+/**
+ * 칸을 여닫을 때 점이 옮겨 가는 시간이다(`shared/ui/expand-board/dot-flight`). 점 하나가 `travel` 동안 가고 맨 나중 점은 `stagger`만큼 늦게 떠나, 한 동작이
+ * 0.48초다. `wait`은 펼친 내용을 받는 동안 제자리에서 기다리는 한도다(#1289).
+ */
+export const dotFlightTime = Object.freeze({
+  travel: elapsedSeconds(0.34),
+  stagger: elapsedSeconds(0.14),
+  wait: elapsedSeconds(0.4)
+});
+
+/** 고른 표시가 옆 것으로 미끄러지는 시간이다. 누른 반응이 늦어 보이지 않게 펼침판이 옮겨 가는 시간(0.32초)보다 짧다. */
+export const pickedMarkTime = elapsedSeconds(0.24);
+
+/** 보는 동안 순위가 바뀐 줄이 새 자리로 가는 시간이다. 함께 바뀌는 막대(`--motion-duration-grow`)·숫자와 같이 끝난다(#1289). */
+export const changedRowTime = elapsedSeconds(0.44);
+/** 새것이 목록 맨 위에 들어오고 보던 것이 그만큼 내려가는 시간이다(`shared/ui/arriving-list`). */
+export const arrivedItemTime = elapsedSeconds(0.44);
+/** 새 소식이 들어온 시도가 한 번 짙어졌다 제 색으로 돌아오는 시간이다. 함께 바뀌는 건수보다 조금 늦게 끝나 어느 곳인지 눈이 따라간다. */
+export const arrivedFlashTime = elapsedSeconds(0.5);
+/** 바뀐 이름이 서서히 서는 시간이다. */
+export const changedTextTime = elapsedSeconds(0.24);
 
 /** 적거나 줄을 옮기는 손이 멈췄다고 보는 시간이다. 그동안에는 새로 묻지 않는다(넣을 공고, #1249). */
 export const settleWait = Object.freeze({

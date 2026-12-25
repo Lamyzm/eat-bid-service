@@ -6,7 +6,7 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { organizationQueries } from '@/api/organizations';
 
 import { readOf, type ReadState } from '../_utils/read-state';
-import { NO_BIDDERS, presentBidders, type SchoolBidders } from '../_utils/bidders';
+import { NO_BIDDERS, biddersIn, type SchoolBidders } from '../_utils/bidders';
 import { itemsQuery, type ItemPick } from '../_utils/item-pick';
 import { useAuctionScope } from './use-auction-scope';
 
@@ -26,7 +26,7 @@ function useBiddersBy(asked: BiddersQuery): ReadState<SchoolBidders> {
   const query = useQuery({
     ...organizationQueries.bidders(read?.organizationId ?? '0', asked),
     ...(read === null ? { queryFn: skipToken } : {}),
-    select: (found) => (found.kind === 'bidders' ? presentBidders(found.response) : NO_BIDDERS)
+    select: biddersIn
   });
   if (read === null) return { kind: 'ready', value: NO_BIDDERS, refreshing: false };
   return readOf(query);

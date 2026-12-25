@@ -1,0 +1,42 @@
+/* 휴대폰의 이용권 칸이다. 위 칸이 창의 46%면 낮은 창에서 입금 계좌나 번호 적는 단추가 잘려, 큰 글자부터 문의 전화까지 다 서는 높이를 먼저 준다. */
+@layer components {
+  @media (width < 640px) {
+    [data-tile='pass'] [data-slot='tile-full'] {
+      grid-template-rows: max(46%, 21.5rem) minmax(0, 1fr);
+    }
+    [data-tile='pass'] [data-slot='tile-full']:has([data-slot='pass-contact']) {
+      grid-template-rows: clamp(46%, 28.5rem, 75%) minmax(0, 1fr);
+    }
+  }
+  /*
+   * 가로로 눕힌 휴대폰처럼 더 낮은 창에서는 글자를 누르지 않고 왼쪽 칸이 밀린다. 제목은 칸이 따로 그려 제자리에 있으므로, 위 여백을 스크롤 밖에 두어 제목 아래만
+   * 밀리게 한다.
+   */
+  [data-tile='pass'] [data-slot='tile-side'] {
+    overflow-y: auto;
+  }
+  [data-tile='pass'] [data-slot='tile-side'] > * {
+    flex-shrink: 0;
+  }
+  @media (width < 640px) {
+    [data-tile='pass'] [data-slot='tile-side'] {
+      margin-top: 4.25rem;
+      padding-top: 0;
+    }
+  }
+  @media (640px <= width < 1024px) and (height < 576px) {
+    [data-tile='pass'] [data-slot='tile-side'] {
+      margin-top: 3.25rem;
+      padding-top: 0;
+    }
+  }
+}
+/* 파란 칸에서는 오류의 빨강이 읽히지 않는다(대비 1.05). 글은 칸의 글자색으로 쓰고, 빨강은 흰 입력 칸의 테두리가 맡는다. */
+@layer utilities {
+  [data-slot='pass-contact'] [data-slot='field'][data-invalid='true'] {
+    [data-slot='field-label'],
+    [data-slot='field-error'] {
+      color: var(--tile-ink);
+    }
+  }
+}

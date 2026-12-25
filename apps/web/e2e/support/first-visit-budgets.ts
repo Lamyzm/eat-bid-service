@@ -21,6 +21,7 @@ export type FirstVisitScreen = {
 
 export const FIRST_VISIT_SCREENS: readonly FirstVisitScreen[] = [
   { name: '홈', path: '/home', budgetMilliseconds: 3_000 },
+  { name: '내 계정', path: '/account', budgetMilliseconds: 3_000 },
   { name: '결과', path: '/results', budgetMilliseconds: 3_000 },
   { name: '결과 다른 공고', path: '/results/others', budgetMilliseconds: 3_000 },
   { name: '넣을 공고', path: '/work', budgetMilliseconds: 3_000 },

@@ -7,10 +7,8 @@ import { organizationQueries } from '@/api/organizations';
 
 import { itemsQuery, type ItemPick } from '../_utils/item-pick';
 import { readOf, type ReadState } from '../_utils/read-state';
-import { presentRounds, type Round } from '../_utils/round';
+import { NO_ROUNDS, roundsIn, type Round } from '../_utils/round';
 import { useAuctionScope } from './use-auction-scope';
-
-const NO_ROUNDS: readonly Round[] = [];
 
 /** 회차를 쓰지 않는 보기에서는 `items`에 null을 주어 묻지 않는다. */
 export function useItemRounds(items: readonly ItemPick[] | null): ReadState<readonly Round[]> {
@@ -22,7 +20,7 @@ export function useItemRounds(items: readonly ItemPick[] | null): ReadState<read
       ...itemsQuery(items ?? [])
     }),
     ...(read === null || items === null ? { queryFn: skipToken } : {}),
-    select: (found) => (found.kind === 'rounds' ? presentRounds(found.response) : NO_ROUNDS)
+    select: roundsIn
   });
   if (read === null) return { kind: 'ready', value: NO_ROUNDS, refreshing: false };
   return readOf(query);

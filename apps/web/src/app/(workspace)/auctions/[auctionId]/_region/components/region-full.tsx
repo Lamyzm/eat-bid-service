@@ -5,12 +5,12 @@ import { useMemo, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
-import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet } from '@/shared/ui/expand-board/tile-full';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { BoardSegments } from '@/app/(workspace)/auctions/[auctionId]/_components/board-segments';
+import { NoMatch } from '@/app/(workspace)/auctions/[auctionId]/_components/no-match';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import type { ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import { useMonthPick } from '../hooks/use-month-pick';
@@ -172,18 +172,7 @@ function SheetBody<Value>({
     case 'ready':
       return (
         <div aria-busy={state.refreshing} className={cn(STALE, 'flex min-h-0 flex-1 flex-col')}>
-          {empty ? (
-            <div className='grid flex-1 place-content-center justify-items-center gap-2 text-control text-ink-3'>
-              <p>이 조건에 맞는 공고가 없어요</p>
-              {onReset === null ? null : (
-                <Button variant='neutral' size='md' onClick={onReset}>
-                  초기화
-                </Button>
-              )}
-            </div>
-          ) : (
-            children(state.value)
-          )}
+          {empty ? <NoMatch onReset={onReset} className='flex-1' /> : children(state.value)}
         </div>
       );
   }

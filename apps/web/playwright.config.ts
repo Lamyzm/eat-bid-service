@@ -20,6 +20,8 @@ export default defineConfig({
   testIgnore: [
     '**/cache-invalidation.spec.ts',
     '**/menu-instant.spec.ts',
+    // 링크를 미리 받는 프로덕션 build에서만 뜻이 있다(#1399).
+    '**/unopened-prefetch.spec.ts',
     '**/landing-static.spec.ts',
     '**/landing-narrow.spec.ts',
     '**/firm-pages-closed.spec.ts',

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, type RenderResult } from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
+import { renderToString } from 'react-dom/server';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 
 import { createQueryClient } from '@/shell/providers/query-client';
@@ -12,7 +14,13 @@ let signOutCount = 0;
 // namespace를 제자리에서 갱신하므로, 뒤에 등록한 mock이 앞선 mock에 없던 이름을 더하지 못해 그 이름을 import하는
 // 모듈이 link 단계에서 깨진다(login-screen.test.tsx의 signInWithEmail이 그렇게 깨졌다).
 mock.module('@/shell/auth/auth-client', () => ({
-  useProviderSubject: () => providerSubject,
+  // 실제 hook처럼 서버와, 서버가 그린 화면을 이어받는 첫 그림에서는 늘 아직 모름이다.
+  useProviderSubject: () =>
+    useSyncExternalStore(
+      () => () => undefined,
+      () => providerSubject,
+      () => undefined
+    ),
   signOutFromProvider: async () => {
     signOutCount += 1;
   },
@@ -150,6 +158,46 @@ describe('계정 세션 hook', () => {
     expect(pendingRequests).toHaveLength(0);
     expect(last(rendered).session).toEqual(firstAccount);
     expect(last(rendered).principalId).toBe(firstAccount.principalId);
+  });
+
+  test('늦게 이어받는 자리는 앞자리가 받은 답이 있어도 서버가 그린 모습에서 시작한다', async () => {
+    const { client } = probe();
+    const errors: unknown[] = [];
+    function Label() {
+      return <p>{useAccountSession().session?.state ?? '확인 중'}</p>;
+    }
+    const tree = (
+      <QueryClientProvider client={client}>
+        <Label />
+      </QueryClientProvider>
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(tree);
+    expect(container.textContent).toBe('확인 중');
+    // 이 자리가 붙기 전에 계정 자리가 먼저 답을 받았다.
+    providerSubject = null;
+    client.setQueryData(accountQueries.session(null).queryKey, { state: 'unauthenticated' });
+
+    await settle(() => {
+      render(tree, { container, hydrate: true, onRecoverableError: (error) => errors.push(error) });
+    });
+
+    expect(errors).toEqual([]);
+    expect(container.textContent).toBe('unauthenticated');
+  });
+
+  test('로그인하지 않은 사람이 창에 돌아와 provider가 다시 묻는 동안에도 받은 답을 그대로 보인다', async () => {
+    const { rendered, tree } = probe(serverRead({ state: 'unauthenticated' }));
+    providerSubject = null;
+    const screen = await mount(tree());
+    expect(last(rendered).session).toEqual({ state: 'unauthenticated' });
+
+    // 받은 세션이 없으면 provider는 다시 묻는 동안을 처음 묻는 때와 같게 말한다.
+    providerSubject = undefined;
+    await settle(() => screen.rerender(tree()));
+
+    expect(last(rendered).isPending).toBe(false);
+    expect(last(rendered).session).toEqual({ state: 'unauthenticated' });
   });
 
   test('주체를 모르는 동안에는 서버가 읽은 답을 놓지 않는다', async () => {

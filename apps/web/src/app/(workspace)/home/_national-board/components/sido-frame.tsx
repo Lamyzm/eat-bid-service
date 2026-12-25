@@ -4,10 +4,14 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
+import { FlowText } from '@/shared/ui/flow-number';
 
+import type { NewsKind } from '../utils/news';
 import type { SidoView } from '../utils/present-regions';
 import { MAP_FRAME, sidoSpot } from '../utils/sido-spots';
+import { SidoFlash } from './sido-flash';
 import './national-map.css';
 
 const FRAME_STYLE = {
@@ -16,18 +20,21 @@ const FRAME_STYLE = {
   '--canvas-left': MAP_FRAME.canvasLeft
 } as CSSProperties;
 
-/** 도형의 칠이다. 0건인 시도는 0건인 시군구 타일처럼 옅은 판 색으로 자리를 남긴다. */
+const EASED = 'transition-[fill,fill-opacity] duration-(--motion-duration-enter)';
+
+/** 도형의 칠이다. 0건인 시도는 0건인 시군구 타일처럼 옅은 판 색으로 자리를 남긴다. 건수가 바뀌면 짙기가 이어서 바뀐다. */
 export function shapeFill({ heat }: Pick<SidoView, 'heat'>): {
   readonly className: string;
   readonly fillOpacity: number;
 } {
   return heat === 0
-    ? { className: 'fill-panel', fillOpacity: 0.35 }
-    : { className: 'fill-tile-mark', fillOpacity: heat };
+    ? { className: cn(EASED, 'fill-panel'), fillOpacity: 0.35 }
+    : { className: cn(EASED, 'fill-tile-mark'), fillOpacity: heat };
 }
 
 export function SidoFrame({
   sidos,
+  counted,
   look = null,
   picked = null,
   focused = null,
@@ -35,6 +42,8 @@ export function SidoFrame({
   children
 }: {
   readonly sidos: readonly SidoView[];
+  /** 무엇을 센 건수인가다. */
+  readonly counted: NewsKind;
   /** 옆의 시군구 타일에 보이는 시도다. */
   readonly look?: string | null;
   /** 고른 시도다. 전국을 보는 중이면 null이다. */
@@ -50,6 +59,7 @@ export function SidoFrame({
     <div data-slot='sido-area'>
       <div data-slot='sido-frame' style={FRAME_STYLE}>
         {children}
+        <SidoFlash sidos={sidos} counted={counted} />
         {/* 이름과 건수는 지도 단추나 큰 숫자가 이미 말한다. 이름표를 누르는 것은 마우스와 손가락의 지름길이고 키보드는 지도 단추를 쓴다. */}
         <div aria-hidden data-slot='sido-labels' data-pickable={onPress ? '' : undefined}>
           {sidos.map(({ id, name, count, shapeKeys }) => {
@@ -66,7 +76,9 @@ export function SidoFrame({
                 onClick={onPress && (() => onPress(id))}
               >
                 {name}
-                <b>{count === 0 ? '–' : groupDigits(count)}</b>
+                <b>
+                  <FlowText>{count === 0 ? '–' : groupDigits(count)}</FlowText>
+                </b>
               </span>
             );
           })}
