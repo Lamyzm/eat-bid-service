@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
-import { kstMonth } from "../../../domain/kst-month";
+import { kstMonth, kstMonthOf } from "../../../domain/kst-month";
 import { FLOOR_RELATIVE_RATIO_SCALE, floorRelativeRatio } from "../../../domain/market-position-pick";
 import { PLANNED_RATIO_DISTRIBUTION } from "../../../domain/planned-ratio-distribution-table";
-import { pastSplitOf, pastWinnerOf, splitMonthOf, submissionTurn, type PastBid, type PastNotice, type PastSplitFirm, type PastSubmission } from "./past-value-split";
+import { pastSplitOf, pastWinnerOf, splitDecidedAt, submissionTurn, type PastBid, type PastNotice, type PastSplitFirm, type PastSubmission } from "./past-value-split";
 import { turnOf } from "./plan-value-split";
 import { SplitGain } from "./split-gain";
 
@@ -63,18 +63,20 @@ describe("실제로 넣은 순서", () => {
 });
 
 describe("값을 정할 때 알 수 있던 회차의 기준 달", () => {
+  const monthOf = (submissions: readonly PastSubmission[]) => kstMonthOf(splitDecidedAt(at("2026-04-10T02:00:00Z"), submissions));
+
   test("처음 넣은 시각의 한국 달이다", () => {
     // 2026-03-31 23:30 KST에 넣고 4월에 개찰한 공고다.
-    expect(splitMonthOf(kstMonth("2026-04"), [submitted(71n, "2026-03-31T14:30:00Z"), submitted(72n, "2026-04-01T02:00:00Z")])).toBe(kstMonth("2026-03"));
+    expect(monthOf([submitted(71n, "2026-03-31T14:30:00Z"), submitted(72n, "2026-04-01T02:00:00Z")])).toBe(kstMonth("2026-03"));
   });
 
   test("시각을 하나도 모르면 개찰 달이다", () => {
-    expect(splitMonthOf(kstMonth("2026-04"), [submitted(71n, null)])).toBe(kstMonth("2026-04"));
-    expect(splitMonthOf(kstMonth("2026-04"), [])).toBe(kstMonth("2026-04"));
+    expect(monthOf([submitted(71n, null)])).toBe(kstMonth("2026-04"));
+    expect(monthOf([])).toBe(kstMonth("2026-04"));
   });
 
   test("투찰 시각이 개찰 뒤로 잘못 적혀 있어도 개찰 달을 넘지 않는다", () => {
-    expect(splitMonthOf(kstMonth("2026-04"), [submitted(71n, "2026-05-20T01:00:00Z")])).toBe(kstMonth("2026-04"));
+    expect(monthOf([submitted(71n, "2026-05-20T01:00:00Z")])).toBe(kstMonth("2026-04"));
   });
 });
 

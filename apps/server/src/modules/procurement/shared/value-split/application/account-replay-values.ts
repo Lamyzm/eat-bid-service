@@ -12,7 +12,6 @@ import {
   readReplayValues,
   REPLAY_NOT_COMPUTED,
   replayKey,
-  replayValues,
   type LedgerReplay,
   type ReplayFacts,
   type ReplayValueReader,
@@ -77,8 +76,11 @@ export class AccountReplayValues {
     if (this.split === null || offered.length === 0) return unsplitRecord(await readReplayValues(this.replay, facts, withMonths));
     const byAuction = new Map(offered.map((fact) => [fact.auctionAttemptId, fact]));
     const { members, state } = await this.accountOf(this.split, workspaceId, [...byAuction.keys()]);
-    const shared = offeredTo([...byAuction.values()], members);
-    const own = await readReplayValues(this.replay, [...facts, ...shared], withMonths);
+    const byParty = new Map(members.map((member) => [member.supplierPartyId, member]));
+    // 고르지 않은 형제의 모델 값도 있어야 나눈다. 줄은 함께 읽고, 형제의 칸은 값을 나눌 공고에서만 고른다.
+    const own = await readReplayValues(this.replay, facts, {
+      supplierPartyIds: [...withMonths?.supplierPartyIds ?? [], ...byParty.keys()], auctionAttemptIds: withMonths?.auctionAttemptIds ?? [],
+    });
     const received = receivedIn(state);
     const reserved = reservedIn(state, new Set(members.flatMap((member) => [...member.businessNumbers])));
     const targets = [...byAuction.values()].flatMap((fact) => {
@@ -90,17 +92,16 @@ export class AccountReplayValues {
     });
     if (targets.length === 0) return unsplitRecord(own);
     const splits = await this.split.past.resolve({ supplierPartyIds: members.map((member) => member.supplierPartyId), targets });
+    const targeted = new Set(targets.map((target) => target.auctionAttemptId));
     const values = new Map(own.values);
-    for (const target of targets) {
-      const split = splits.get(target.auctionAttemptId) ?? null;
-      for (const member of members) {
-        const key = replayKey(member.supplierPartyId, target.auctionAttemptId);
-        const before = own.values.get(key);
-        // 재생 성적이 없는 업체는 지금처럼 계산 전이다. 방식 줄이 없는데 추천 값만 서지 않게 한다.
-        if (before?.state !== "value") continue;
-        const recorded = received(member.businessNumbers, target.auctionAttemptId, target.baseAmount).recorded;
-        values.set(key, splitValueOf(before, target.baseAmount, split?.get(member.supplierPartyId), recorded));
-      }
+    for (const { supplierPartyId, auctionAttemptId, baseAmount } of offered) {
+      const member = byParty.get(supplierPartyId);
+      const key = replayKey(supplierPartyId, auctionAttemptId);
+      const before = own.values.get(key);
+      // 재생 성적이 없는 업체는 지금처럼 계산 전이다. 방식 줄이 없는데 추천 값만 서지 않게 한다.
+      if (member === undefined || !targeted.has(auctionAttemptId) || before?.state !== "value") continue;
+      const recorded = received(member.businessNumbers, auctionAttemptId, baseAmount).recorded;
+      values.set(key, splitValueOf(before, baseAmount, splits.get(auctionAttemptId)?.get(supplierPartyId), recorded));
     }
     return { build: own.build, values, unsplit: own.read, splitRule: PAST_SPLIT_RULE_VERSION };
   }
@@ -134,18 +135,11 @@ function unsplitRecord(read: OwnReplay): AccountReplayRecord {
   return { build: read.build, values: read.values, unsplit: read.read, splitRule: null };
 }
 
-/** 하한 90% 공고 × 계정 업체다. 고르지 않은 형제의 모델 값도 있어야 나눈다. */
-function offeredTo(facts: readonly PartyReplayFacts[], members: readonly Member[]): readonly PartyReplayFacts[] {
-  return facts.flatMap((fact) => members.map((member) => ({ ...fact, supplierPartyId: member.supplierPartyId })));
-}
-
 /** 이 공고에서 값이나 기록이 있는 업체다. 둘 다 없으면 나눌 것이 없어 빠지고, 실제로 넣었으면 그 투찰은 경쟁으로 남는다. */
 function firmOf(member: Member, fact: PartyReplayFacts, own: OwnReplay, received: ReceivedIn): readonly PastSplitFirm[] {
   const { supplierPartyId, registeredBusinessId } = member;
   const { recorded, last, elsewhereCell } = received(member.businessNumbers, fact.auctionAttemptId, fact.baseAmount);
-  const value = own.values.get(replayKey(supplierPartyId, fact.auctionAttemptId));
-  const ownCell = value?.state !== "value" ? null
-    : own.read.byParty.get(supplierPartyId)?.rounds.get(fact.auctionAttemptId)?.get(value.modelId)?.multipleTenThousandths ?? null;
+  const ownCell = own.selected(supplierPartyId, fact)?.multipleTenThousandths ?? null;
   if (ownCell === null && last === null) return [];
   return [{
     supplierPartyId, registeredBusinessId, ownCell, carriedCell: last?.cell ?? null, elsewhereCell,

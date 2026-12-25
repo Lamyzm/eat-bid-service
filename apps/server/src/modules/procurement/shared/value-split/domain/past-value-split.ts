@@ -5,7 +5,7 @@
 import { Temporal, type BidRate, type Money } from "@eatbid/domain";
 
 import { positionAmount, scaled } from "../../../domain/bid-position-rule";
-import { kstMonthOf, type KstMonth } from "../../../domain/kst-month";
+import type { KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { FLOOR_RELATIVE_RATIO_SCALE, multipleText, type FloorRelativeRatio } from "../../../domain/market-position-pick";
 import { planValueSplit, turnOf, VALUE_SPLIT_RULE_VERSION } from "./plan-value-split";
@@ -80,15 +80,16 @@ export function submissionTurn(auctionAttemptId: bigint, firms: readonly PastSpl
 }
 
 /**
- * 값을 정할 때 알 수 있던 회차의 기준 달이다. 값을 받는 업체가 처음 넣은 시각의 달이고, 시각을 모르면 개찰 달이다. 회차는 이 달보다 앞선 달에 개찰한 것만 쓴다 —
- * 개찰 달로 정하면 달을 넘겨 개찰한 공고가 투찰한 뒤에 나온 회차를 쓴다. 원본의 투찰 시각이 개찰 뒤로 잘못 적혀 있어도 개찰 달을 넘지 않는다. 넘으면 이 공고의
+ * 값을 정한 때로 보는 시각이다. 값을 받는 업체가 처음 넣은 시각이고, 시각을 모르면 개찰 시각이다. 회차는 이 시각의 한국 달보다 앞선 달에 개찰한 것만 쓴다 —
+ * 개찰 달로 정하면 달을 넘겨 개찰한 공고가 투찰한 뒤에 나온 회차를 쓴다. 원본의 투찰 시각이 개찰 뒤로 잘못 적혀 있어도 개찰 시각을 넘지 않는다. 넘으면 이 공고의
  * 결과까지 회차로 센다.
  */
-export function splitMonthOf(openedMonth: KstMonth, submissions: readonly PastSubmission[]): KstMonth {
-  const times = submissions.flatMap((entry) => entry.submittedAt === null ? [] : [entry.submittedAt]);
-  if (times.length === 0) return openedMonth;
-  const submittedMonth = kstMonthOf(times.reduce((first, time) => Temporal.Instant.compare(time, first) < 0 ? time : first));
-  return submittedMonth < openedMonth ? submittedMonth : openedMonth;
+export function splitDecidedAt(openedAt: Temporal.Instant, submissions: readonly PastSubmission[]): Temporal.Instant {
+  return submissions.flatMap((entry) => entry.submittedAt === null ? [] : [entry.submittedAt]).reduce(earlierInstant, openedAt);
+}
+
+export function earlierInstant(left: Temporal.Instant, right: Temporal.Instant): Temporal.Instant {
+  return Temporal.Instant.compare(left, right) <= 0 ? left : right;
 }
 
 /**

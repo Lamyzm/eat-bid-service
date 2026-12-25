@@ -7,7 +7,7 @@ import { Temporal, type Money } from "@eatbid/domain";
 import type { TransactionHandle, UnitOfWork } from "../../../../../platform/database/unit-of-work";
 import { marketPickOpenedRange, marketPickWindowOf } from "../../../application/decide-market-pick";
 import { kstMonthOf, kstMonthStart, shiftKstMonth, type KstMonth } from "../../../domain/kst-month";
-import { pastSplitOf, splitMonthOf, type PastNotice, type PastSplitFirm, type PastSplitValue, type PastSubmission } from "../domain/past-value-split";
+import { earlierInstant, pastSplitOf, splitDecidedAt, type PastNotice, type PastSplitFirm, type PastSplitValue, type PastSubmission } from "../domain/past-value-split";
 import { splitGainOf, type SplitGain } from "../domain/split-gain";
 
 /** 나눈 값을 물을 공고 하나와, 이 공고에서 값이나 기록이 있는 계정 업체 전부다. */
@@ -42,9 +42,6 @@ export interface PastNoticeReader {
   }): Promise<readonly PastNotice[]>;
 }
 
-/** 공고를 몇 건 계산할 때마다 밀린 다른 요청에 차례를 줄지다. 한 건은 1ms 안팎이다. */
-const YIELD_EVERY = 20;
-
 export class ComputedPastSplits implements PastSplits {
   constructor(private readonly snapshot: UnitOfWork, private readonly reader: PastNoticeReader) {}
 
@@ -54,25 +51,27 @@ export class ComputedPastSplits implements PastSplits {
     const { submissions, notices } = await this.snapshot.run(async (handle) => {
       const found = await this.reader.submissions(handle, { supplierPartyIds, auctionAttemptIds: targets.map((target) => target.auctionAttemptId) });
       const known = new Map(targets.map((target) => [target.auctionAttemptId, submissionsOf(target, found)]));
-      const months = targets.map((target) => splitMonthOf(kstMonthOf(target.openedAt), known.get(target.auctionAttemptId)!));
-      const lastOpened = targets.map((target) => kstMonthOf(target.openedAt)).reduce(later);
+      // 공고마다 달로 바꾸지 않고 양 끝 시각만 바꾼다. 시각을 달로 바꾸는 일이 한 번에 0.05ms쯤이라 공고 수천 건이면 서버를 수백 ms 막는다.
+      const firstDecided = targets.map((target) => splitDecidedAt(target.openedAt, known.get(target.auctionAttemptId)!)).reduce(earlierInstant);
+      const lastOpened = targets.map((target) => target.openedAt).reduce(laterInstant);
       return {
         submissions: known,
         notices: await this.reader.notices(handle, {
           supplierPartyIds,
-          openedFrom: marketPickOpenedRange(marketPickWindowOf(months.reduce(earlier))).openedFrom,
-          openedBefore: kstMonthStart(shiftKstMonth(lastOpened, 1)),
+          openedFrom: marketPickOpenedRange(marketPickWindowOf(kstMonthOf(firstDecided))).openedFrom,
+          openedBefore: kstMonthStart(shiftKstMonth(kstMonthOf(lastOpened), 1)),
         }),
       };
     });
     const byAuction = new Map(notices.map((notice) => [notice.auctionAttemptId, notice]));
     const gains = gainsIn(notices);
     const out = new Map<bigint, PastSplit>();
-    for (const [index, target] of targets.entries()) {
-      if (index > 0 && index % YIELD_EVERY === 0) await new Promise((resolve) => setImmediate(resolve));
+    for (const target of targets) {
+      // 공고마다 밀린 다른 요청에 차례를 준다. 한 건은 1ms 안팎이지만 업체·달의 첫 공고는 지난 회차를 훑어 수십 ms가 걸린다.
+      await new Promise((resolve) => setImmediate(resolve));
       const notice = byAuction.get(target.auctionAttemptId);
       const entries = submissions.get(target.auctionAttemptId)!;
-      const month = splitMonthOf(kstMonthOf(target.openedAt), entries);
+      const month = kstMonthOf(splitDecidedAt(target.openedAt, entries));
       out.set(target.auctionAttemptId, notice === undefined
         ? null
         : pastSplitOf({
@@ -89,8 +88,7 @@ function submissionsOf(target: PastSplitTarget, found: ReadonlyMap<bigint, reado
   return (found.get(target.auctionAttemptId) ?? []).filter((entry) => firms.has(entry.supplierPartyId));
 }
 
-const earlier = (left: KstMonth, right: KstMonth) => left <= right ? left : right;
-const later = (left: KstMonth, right: KstMonth) => left >= right ? left : right;
+const laterInstant = (left: Temporal.Instant, right: Temporal.Instant) => Temporal.Instant.compare(left, right) >= 0 ? left : right;
 
 /** 업체와 기준 달마다의 다음 값 계산이다. 앞으로 넣을 공고와 같은 앞 석 달 창을 쓴다. 그 업체의 투찰만 빼고 형제의 투찰은 경쟁으로 남긴다. */
 function gainsIn(notices: readonly PastNotice[]): (supplierPartyId: bigint, month: KstMonth) => SplitGain | null {
