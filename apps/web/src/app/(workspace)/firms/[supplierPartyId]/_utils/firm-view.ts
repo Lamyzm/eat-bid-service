@@ -2,10 +2,10 @@
  * @module 책임: 업체 상세 화면이 그리는 표시 모델(머리·보는 범위·요약·달 막대·넣은 값 그림·넣은 공고 표·품목·오른쪽 열)의 꼴을 한곳에 둔다.
  * 표시 모델 함수와 그리기 컴포넌트가 같은 이름으로 만난다.
  */
-import type { AnalysisRoute } from '@/routing/analysis';
 import type { AuctionRoute } from '@/routing/auction';
 import type { FirmRoute } from '@/routing/firm';
 import type { SchoolRoute } from '@/routing/school';
+import type { WorkRoute } from '@/routing/work';
 import type { FactItem } from '@/shared/ui/fact-list';
 
 import type { FirmValuesView } from '@/app/(workspace)/firms/[supplierPartyId]/_values/utils/present-firm-values';
@@ -14,7 +14,7 @@ export interface FirmHeadingView {
   readonly name: string;
   /** 이 업체가 이 계정의 사업장이면 그 사업장 이름이다. 다른 계정의 고객인지는 어디에도 없다. */
   readonly mine: string | null;
-  readonly mainArea: { readonly text: string; readonly href: AnalysisRoute } | null;
+  readonly mainArea: { readonly text: string; readonly href: WorkRoute } | null;
   readonly facts: readonly FactItem[];
 }
 

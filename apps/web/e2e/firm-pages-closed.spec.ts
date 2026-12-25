@@ -42,6 +42,8 @@ test('플래그가 꺼지면 머리 찾기 판에 업체 묶음이 없고 업체
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: '학교·지역·공고번호 찾기' }).click();
   const panel = page.getByRole('dialog', { name: '찾기' });
+  await expect(panel.getByRole('option', { name: '도움말' })).toBeVisible();
+  await expect(panel.getByRole('option', { name: '업체 찾기' })).toHaveCount(0);
   await panel.getByRole('combobox', { name: '학교·지역·공고번호 찾기' }).fill('가람');
   await expect(panel.getByRole('heading', { name: '‘가람’ 검색 결과가 없어요' })).toBeVisible();
   await expect(panel.getByRole('option', { name: /업체 .*모두 보기/ })).toHaveCount(0);

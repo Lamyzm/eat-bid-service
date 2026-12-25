@@ -18,8 +18,6 @@
     "/firms/3234|a \"지난 #년\"",
     "/firms/3234|button[role=tab][tabs-trigger]",
     "/organizations/42|span[role=radio][radio-group-segment]",
-    "/results/others|a[main-menu-item]",
-    "/results|a[main-menu-item]",
     "/review|button[role=combobox][combobox-trigger]"
   ],
   "shift-navigation": [],

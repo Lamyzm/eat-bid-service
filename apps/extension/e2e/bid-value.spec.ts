@@ -85,11 +85,11 @@ test('사이트에 로그인하지 않았으면 로그인 안내만 보이고 �
   await expect(panel.getByTestId('panel-firm')).toHaveCount(0);
   await expect(panel.getByTestId('panel-account')).toHaveCount(0);
   await expect(panel.getByTestId('panel-percent')).toHaveCount(0);
-  // 로그인 전에도 확인표 네 칸은 같은 자리에 있다. eaT에서 읽은 공고번호·기초금액만 차고 나머지는 빈칸이다.
+  // 로그인 전에는 eaT에서 읽은 공고번호·기초금액 줄만 있다. 모르는 줄은 빈칸으로 두지 않고 뺀다.
   await expect(panel.getByTestId('panel-notice-head')).toHaveText('지금 보는 공고');
   await expect(panel.getByTestId('panel-notice-bid-no')).toHaveText('E261204-702470-0');
   await expect(panel.getByTestId('panel-notice-base')).toHaveText('3,960,000원');
-  await expect(panel.getByTestId('panel-notice-closes')).toHaveText('–');
+  await expect(panel.getByTestId('panel-notice-closes')).toHaveCount(0);
   await expect(panel.getByTestId('panel-open-auction')).toHaveCount(0);
 
   const requests = await fakeServerRequests(panel, siteOrigin);
@@ -114,10 +114,10 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
   await expect(eat.getByTestId('fake-login-firm')).toHaveText('해들..');
   await expect(panel.getByTestId('panel-firm')).toHaveText('해들푸드');
   // 값 아래 확인표가 어느 공고의 값인지 댄다(#967 B안). 기초금액은 eaT 화면에서, 학교·공고명·마감·하한율은 Server가 찾은 공고에서 온다.
-  await expect(panel.getByTestId('panel-notice-head')).toHaveText('김해수남고등학교');
+  await expect(panel.getByTestId('panel-notice-head')).toHaveText('가온중학교');
   await expect(panel.getByTestId('panel-notice-title')).toHaveText('2027년 1월 육류 구매');
   await expect(panel.getByTestId('panel-notice-base')).toHaveText('3,960,000원');
-  await expect(panel.getByTestId('panel-notice-closes')).toHaveText('12-09 10:00');
+  await expect(panel.getByTestId('panel-notice-closes')).toHaveText(/^\d{2}-\d{2} \d{2}:\d{2}, 3일 0시간 남음$/u);
   await expect(panel.getByTestId('panel-notice-bid-no')).toHaveText('E261204-702470-0');
   await expect(panel.getByTestId('panel-notice-floor')).toHaveText('90%');
   await expect(panel.getByTestId('panel-account')).toHaveText('t***@example.com');
@@ -146,37 +146,39 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
   await eat.close();
 });
 
-test('값 아래 이번 달 선정과 이유를 보이고, 확인표 아래 접힌 모델 목록은 다시 그려도 펼친 채로 남는다(ADR 0124)', async () => {
+test('값 아래 이번 달 선정과 이유를 보이고, 펼친 모델 칸은 다시 그려도 펼친 채로 남는다(ADR 0124)', async () => {
   const eat = await openEat({ ...HAEDEUL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지');
-  const list = panel.getByTestId('panel-models');
-  await expect(panel.getByTestId('panel-models-summary')).toHaveText('모델 3개 · 최근 6개월(2026-06~11)');
-  await expect(panel.getByTestId('panel-model-line').first()).toBeHidden();
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K2지난달과 같아요. 1등 V6이 낙찰 4건 앞서지만, 7건 이상 앞서야 바꿔요');
+  const tile = panel.getByTestId('panel-models');
+  await expect(tile).toHaveText('모델 3개이 값이면 낙찰12건 K216건 V612건 B0');
+  await expect(tile).toHaveAttribute('aria-expanded', 'false');
 
-  await panel.getByTestId('panel-models-summary').click();
+  await tile.click();
+  await expect(tile).toHaveAttribute('aria-expanded', 'true');
   const lines = panel.getByTestId('panel-model-line');
   await expect(lines).toHaveCount(3);
-  await expect(lines.nth(0)).toContainText('K2이번 달 선정이 공고 값 88.463%');
-  await expect(lines.nth(0)).toContainText('이 값을 넣었다면 낙찰 12건');
-  await expect(lines.nth(1)).toContainText('V6이 공고 값 88.585%');
-  // 이 공고에 값을 못 낸 모델은 `–`이고 읽는 이에게는 뜻을 글로 준다. 줄에는 넣기·고르기 단추가 없다.
-  await expect(lines.nth(2)).toContainText('이 공고 값 없음');
-  await expect(list.locator('button')).toHaveCount(0);
+  await expect(panel.getByTestId('panel-tile-more')).toContainText('낙찰 건수는 넣은 공고 44건에서');
+  await expect(lines.nth(0)).toContainText('K288.463%');
+  await expect(lines.nth(1)).toContainText('V688.585%');
+  // 이 공고에 값을 못 낸 모델은 `–`이다. 줄에는 넣기·고르기 단추가 없다.
+  await expect(lines.nth(2)).toContainText('B0–');
+  await expect(panel.getByTestId('panel-tile-more').locator('button')).toHaveCount(0);
 
-  // 같은 탭에서 eaT 틀만 바뀌어 패널이 다시 그려져도 펼친 목록은 접히지 않고, 여는 줄에 있던 초점도 돌아온다.
-  await panel.getByTestId('panel-models-summary').focus();
+  // 같은 탭에서 eaT 틀만 바뀌어 패널이 다시 그려져도 펼친 칸은 접히지 않고, 칸에 있던 초점도 돌아온다.
+  await tile.focus();
   await setFakeEat(eat, YEOUBI);
   await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K2이 사업장 기록이 적어 전국 1등 방식을 써요');
   await expect(panel.getByTestId('panel-model-line').first()).toBeVisible();
-  await expect(panel.getByTestId('panel-models-summary')).toBeFocused();
-  await expect(panel.getByTestId('panel-model-line').nth(1)).toContainText('이 기간엔 계산할 기록이 없어요');
+  await expect(tile).toBeFocused();
+  await expect(tile).toContainText('낙찰 기록 없음');
+  await expect(panel.getByTestId('panel-model-line').nth(1)).toContainText('V6–');
 
-  // 사장님이 다른 곳으로 초점을 옮겼으면 다시 그려도 여는 줄로 끌어오지 않는다.
+  // 사장님이 다른 곳으로 초점을 옮겼으면 다시 그려도 칸으로 끌어오지 않는다.
   await panel.getByTestId('panel-copy').focus();
   await setFakeEat(eat, HAEDEUL);
-  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지');
-  await expect(panel.getByTestId('panel-models-summary')).not.toBeFocused();
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K2지난달과 같아요. 1등 V6이 낙찰 4건 앞서지만, 7건 이상 앞서야 바꿔요');
+  await expect(tile).not.toBeFocused();
   await panel.close();
   await eat.close();
 });
@@ -200,7 +202,7 @@ test('eaT 로그인 업체가 바뀌면 패널의 업체 이름과 값이 그 �
   await eat.close();
 });
 
-test('긴 상호는 넣기와 복사를 세로로 쌓아도 넣기 단추가 48px 그대로다', async () => {
+test('긴 상호는 넣기 단추 안에서 두 줄이 되어도 단추 높이가 48px 그대로다', async () => {
   const eat = await openEat({ ...YEOUBI, firm: '(주)여우비축산', bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
   await expect(panel.getByTestId('panel-fill')).toHaveText('(주)여우비축산 금액 칸에 넣기');

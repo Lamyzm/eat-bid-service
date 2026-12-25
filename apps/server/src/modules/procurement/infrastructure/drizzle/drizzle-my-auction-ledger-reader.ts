@@ -1,6 +1,5 @@
 /**
- * @module 책임: 계정 단위 공고 장부 port를 업체들의 명단 투찰·확장 관측 투찰에서 출발하는 회차 요약 집합 SQL과 두 회차 요약 build 비교 SQL로
- * 구현한다.
+ * @module 책임: 계정 단위 공고 장부 port를 업체들의 명단 투찰·확장 관측 투찰에서 출발하는 회차 요약 집합 SQL로 구현한다.
  *
  * 회차 사실은 사업장별 장부와 같은 `ledgerRoundsCte`가 센다. 업체가 여럿이라 회차가 수백이므로 단독입찰 처리 방법은 회차마다 lateral이 아니라
  * `latestSoloBidCte`로 한 번에 읽는다.
@@ -12,7 +11,6 @@ import type {
   LedgerMonthKeyRecord,
   LedgerRowKey,
   MyAuctionLedgerReader,
-  MyLedgerArrivals,
   MyLedgerParties,
   ObservedLedgerRoundRecord,
 } from "../../application/my-auction-ledger-reader";
@@ -29,11 +27,8 @@ import {
   windowPredicate,
   type FactRow,
 } from "./drizzle-auction-ledger-reader";
-import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
-import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
+import { postgresInstant } from "./drizzle-auction-reader";
 import { bigintValue, moneyValue } from "./postgres-row-values";
-
-type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 
 const ids = (values: readonly bigint[]): SQL => sql`${bigintArrayLiteral(values)}::bigint[]`;
 /** 고른 공고만 읽는 조건이다. 낙찰 업체 순위의 `고른 업체의 낙찰 공고`가 그 업체가 딴 공고만 장부 사실로 읽는다 — 구간 전체를 읽지 않는다. */
@@ -175,67 +170,6 @@ export function monthKeysQuery(rounds: RoundSummaryRelation, input: AuctionLedge
   `;
 }
 
-/**
- * 보낸 build를 비교할 수 있는지다. 회차 요약 build이고, 활성이거나 물러났으며, 행이 남아 있어야 한다 — 회수는 원장 줄을 남기고 행만 지우므로
- * 원장 상태만 보면 지워진 build와 비교해 모든 줄을 바뀐 것으로 낸다.
- */
-export function changedBuildQuery(sinceBuildId: bigint): SQL {
-  return sql`
-    select ${activeMartBuildId(ORG_ROUND_SUMMARY)} as active_build_id,
-           exists (
-             select 1 from mart.build since
-              where since.build_id = ${sinceBuildId}::bigint
-                and since.mart_name = ${ORG_ROUND_SUMMARY}
-                and since.status in ('active', 'superseded')
-                -- PK 순서로 한 줄만 본다. EXISTS로 쓰면 planner가 안의 order by·limit을 지우고, 활성 build 하나가 표 대부분이라며 순차
-                -- 훑기를 골라 활성 행이 heap 뒤쪽이면 앞의 옛 build 행을 다 지난다. 스칼라 부분질의는 순서와 limit을 지켜 PK 한 칸만 읽는다.
-                -- 30초마다 부르는 폴링이라 그 값이 계정 수만큼 곱해진다(#1010, ADR 0125).
-                and (select kept.build_id from mart.org_round_summary kept
-                      where kept.build_id = since.build_id
-                      order by kept.build_id, kept.auction_attempt_id limit 1) is not null
-           ) as since_present
-  `;
-}
-
-/**
- * 장부 줄의 회차 상태가 두 build 사이에 바뀐 열쇠다. 결과 탭은 새 줄보다 `명단 대기 → 결과`가 대부분이라 줄 존재가 아니라 회차 상태를
- * 견준다: 요약 revision(명단·낙찰 결정은 revision에 붙는다), 명단 유무, 낙찰 업체, 결과가 보인 시각. 보낸 build에 없던 회차는 새 줄이다.
- */
-export function changedKeysQuery(input: AuctionLedgerWindow & MyLedgerParties & { readonly sinceBuildId: bigint; readonly limit: number }): SQL {
-  return sql`
-    with candidates as (
-      select distinct own_bid.auction_attempt_id, own_bid.supplier_party_id, null::bigint as registered_business_id
-        from core.bid_submission own_bid
-       where own_bid.supplier_party_id = any(${ids(input.supplierPartyIds)})
-         and ${windowPredicate(sql`own_bid.opened_at`, input)}
-      union
-      select observation.auction_attempt_id, null::bigint, observation.registered_business_id
-        from app.business_eat_observation observation
-       where observation.registered_business_id = any(${ids(input.registeredBusinessIds)})
-         and observation.submitted_amount is not null
-    )
-    select candidates.auction_attempt_id, candidates.supplier_party_id, candidates.registered_business_id,
-           current.result_visible_at
-      from candidates
-      join mart.org_round_summary current
-        on current.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-       and current.auction_attempt_id = candidates.auction_attempt_id
-      left join mart.org_round_summary prior
-        on prior.build_id = ${input.sinceBuildId}::bigint
-       and prior.auction_attempt_id = candidates.auction_attempt_id
-     where current.quarantine_reason is null
-       and current.opened_at is not null
-       and ${windowPredicate(sql`current.opened_at`, input)}
-       and (prior.auction_attempt_id is null
-            or prior.auction_revision_id <> current.auction_revision_id
-            or (prior.list_count is null) <> (current.list_count is null)
-            or prior.winner_supplier_party_id is distinct from current.winner_supplier_party_id
-            or prior.result_visible_at is distinct from current.result_visible_at)
-     order by current.result_visible_at desc nulls last, candidates.auction_attempt_id desc
-     limit ${input.limit + 1}
-  `;
-}
-
 type ObservedRow = Omit<FactRow, "supplier_party_id"> & Readonly<{
   registered_business_id: string | bigint;
   submitted_amount: string | null;
@@ -249,13 +183,6 @@ type MonthKeyRow = Readonly<{
   registered_business_id: string | bigint | null;
   month: string;
 }>;
-type BuildRow = Readonly<{ active_build_id: string | bigint | null; since_present: boolean }>;
-type ChangedRow = Readonly<{
-  auction_attempt_id: string | bigint;
-  supplier_party_id: string | bigint | null;
-  registered_business_id: string | bigint | null;
-  result_visible_at: PostgresTimestamp;
-}>;
 
 function keyOf(row: Omit<MonthKeyRow, "source" | "month">): LedgerRowKey {
   const auctionAttemptId = bigintValue(row.auction_attempt_id);
@@ -265,8 +192,6 @@ function keyOf(row: Omit<MonthKeyRow, "source" | "month">): LedgerRowKey {
 }
 
 export class DrizzleMyAuctionLedgerReader implements MyAuctionLedgerReader {
-  constructor(private readonly database: AuctionReadDatabase) {}
-
   async findRosterFacts(
     snapshot: TransactionHandle,
     input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds?: readonly bigint[] },
@@ -303,26 +228,5 @@ export class DrizzleMyAuctionLedgerReader implements MyAuctionLedgerReader {
     const rounds = await roundSummaryOf(snapshot);
     if (rounds === null || (input.supplierPartyIds.length === 0 && input.registeredBusinessIds.length === 0)) return [];
     return (await rowsOf<MonthKeyRow>(snapshot, monthKeysQuery(rounds, input))).map((row) => ({ month: row.month, key: keyOf(row) }));
-  }
-
-  async listChangedKeys(
-    input: AuctionLedgerWindow & MyLedgerParties & { readonly sinceBuildId: bigint; readonly limit: number },
-  ): Promise<MyLedgerArrivals> {
-    const buildResult = await this.database.execute(changedBuildQuery(input.sinceBuildId));
-    const build = Array.isArray(buildResult) ? buildResult[0] as BuildRow | undefined : undefined;
-    if (build === undefined || build.active_build_id === null || !build.since_present) return { kind: "unknown-build" };
-    const throughBuildId = bigintValue(build.active_build_id);
-    if (throughBuildId === input.sinceBuildId) return { kind: "rows", keys: [], throughBuildId };
-    if (input.supplierPartyIds.length === 0 && input.registeredBusinessIds.length === 0) return { kind: "rows", keys: [], throughBuildId };
-    // 두 문장 사이에 활성 build가 바뀌면 이번 줄은 더 새 build에서 오고 `throughBuildId`는 한 칸 앞이다. 다음 요청이 같은 줄을 한 번 더 받을
-    // 뿐이고(화면이 키로 겹침을 지운다) 줄을 놓치지는 않는다.
-    const rowsResult = await this.database.execute(changedKeysQuery(input));
-    const rows = Array.isArray(rowsResult) ? rowsResult as ChangedRow[] : [];
-    if (rows.length > input.limit) return { kind: "too-many" };
-    return {
-      kind: "rows",
-      keys: rows.map((row) => ({ key: keyOf(row), arrivedAt: postgresInstant(row.result_visible_at) })),
-      throughBuildId,
-    };
   }
 }

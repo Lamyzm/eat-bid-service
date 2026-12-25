@@ -56,7 +56,7 @@ const menus = [
     label: '메뉴',
     items: [
       { title: '결과', url: '/results' as const },
-      { title: '성적', url: '/review' as const }
+      { title: '넣을 공고', url: '/work' as const }
     ]
   }
 ];

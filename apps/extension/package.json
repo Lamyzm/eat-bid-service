@@ -16,6 +16,8 @@
     "scan:forbidden":"node scripts/forbidden-scan.mjs .output/chrome-mv3",
     "pretest:e2e": "pnpm --filter @eatbid/domain --filter @eatbid/contracts --filter @eatbid/state-words build",
     "test:e2e": "node scripts/build-for-e2e.mjs && playwright test",
+    "predev:fake": "pnpm run pretest:e2e",
+    "dev:fake": "node scripts/build-for-e2e.mjs && node e2e/open-fake.mjs",
     "postinstall": "wxt prepare"
   },
   "dependencies": {

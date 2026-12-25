@@ -54,6 +54,7 @@ import {
   IconFolder,
   IconGripVertical,
   IconHelpCircle,
+  IconHome,
   IconInfoCircle,
   IconItalic,
   IconLayoutDashboard,
@@ -145,6 +146,7 @@ export const Icons = {
   ellipsis: IconDotsVertical,
   externalLink: IconExternalLink,
   help: IconHelpCircle,
+  home: IconHome,
   info: IconInfoCircle,
   spinner: IconLoader2,
   // 자동 반영 멈춤·다시 켜기(live-intake 머리).

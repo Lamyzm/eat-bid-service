@@ -16,6 +16,24 @@
 [data-slot='workspace-header'] {
   height: var(--workspace-header-height);
 }
+/* 640보다 좁은 창에서는 로고·찾기·계정이 한 줄을 다 써 메뉴가 첫 칸만 남고 잘린다(390에서 메뉴 자리 68, #1403). 메뉴를 둘째 줄(40)로 내려
+   세 이름이 모두 보이게 한다. 첫 줄은 넓은 창과 같은 52다. 메뉴가 없는 공개 머리는 한 줄 그대로다. */
+@variant max-sm {
+  [data-workspace-shell]:has([data-slot='workspace-menu-row']) {
+    --workspace-header-height: 5.75rem;
+  }
+  [data-slot='workspace-header-inner']:has(> [data-slot='workspace-menu-row']) {
+    display: grid;
+    grid-template: 3.25rem 2.5rem / auto minmax(0, 1fr);
+    align-items: center;
+    row-gap: 0;
+  }
+  [data-slot='workspace-menu-row'] {
+    grid-area: 2 / 1 / auto / span 2;
+    /* 첫 메뉴의 글자가 로고 왼쪽 끝과 한 세로줄에 서게 칸 안쪽 여백만큼 당긴다. */
+    margin-inline: -0.75rem;
+  }
+}
 
 /* 위 머리 유리(PDR-0035 시안 마감 패스): 맨 위에서는 투명해 바탕이 비치고, 화면을 내리면 반투명 흰색에 뒤를 흐린 유리로 붙는다. 유리는
    여기 한 곳에만 쓴다. 스크롤했는지는 `GlassHeader`가 맨 위 표지로 읽어 `data-scrolled`를 단다. 선은 border라 머리 높이(border-box)가

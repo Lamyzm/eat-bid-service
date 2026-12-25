@@ -118,7 +118,7 @@ export function menuShortcuts(
 
 /**
  * 이름에 검색어가 든 화면을 한 묶음(`화면`)으로 모은다. 위 메뉴 이름은 그 화면 첫 탭으로 가며 아래에 `메뉴`, 화면 안 탭은 그 탭이 든 화면을
- * `<메뉴> 화면`으로 적는다 — "성"을 치면 `성적 · 메뉴`와 `사업장별 성적 · 성적 화면`이 함께 선다(#997 안 2). 탭 이름이 메뉴 이름과 같으면 탭 줄은 뺀다.
+ * `<메뉴> 화면`으로 적는다 — "공고"를 치면 `넣을 공고 · 메뉴`와 `내 공고 · 결과 화면`이 함께 선다(#997 안 2). 탭 이름이 메뉴 이름과 같으면 탭 줄은 뺀다.
  */
 export function matchMenus(
   groups: readonly HeadSearchMenuGroup[],
@@ -160,14 +160,14 @@ export function businessGroup(businesses: readonly HeadSearchBusiness[]): Search
         kind: 'business' as const,
         label: business.name,
         sub: null,
-        href: buildResultsRoute({ businessId: business.businessId })
+        href: buildResultsRoute({ businessIds: [business.businessId] })
       })),
       {
         id: 'business:all',
         kind: 'more',
         label: `${businesses.length}곳 모두 보기`,
         sub: null,
-        href: buildResultsRoute({ businessId: null })
+        href: buildResultsRoute({ businessIds: [] })
       }
     ]
   };

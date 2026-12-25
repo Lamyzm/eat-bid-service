@@ -335,10 +335,9 @@ export class DatabaseModule {
         useValue: new DrizzleAuctionLedgerReader(),
       },
       {
-        // 결과 화면 장부는 스냅샷 handle로 읽고, 바뀐 줄만 build 비교라 연결을 직접 쓴다(#924).
+        // 계정 단위 장부도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다(#924).
         provide: MY_AUCTION_LEDGER_READER,
-        inject: [DATABASE_CONNECTION],
-        useFactory: (connection: ManagedDatabase) => new DrizzleMyAuctionLedgerReader(connection.database),
+        useValue: new DrizzleMyAuctionLedgerReader(),
       },
       {
         // 내 지역 다른 공고도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다(#924).

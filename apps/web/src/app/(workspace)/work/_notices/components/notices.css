@@ -65,12 +65,16 @@
       }
     }
   }
-  /* 가장 큰 수의 폭을 안 보이게 깔아 둔다. 답이 와서 수가 바뀌어도 옆의 단추가 움직이지 않는다. */
+  /* 가장 큰 수를 안 보이게 깔고 적힌 수는 그 위에 얹는다. 폭은 가장 큰 수로만 정해져 답이 와서 수가 바뀌어도 옆의 단추가 움직이지 않는다. */
   [data-slot='held-count'] {
-    display: inline-grid;
+    position: relative;
+    display: inline-block;
+    > span {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
     &::after {
-      height: 0;
-      overflow: hidden;
       content: attr(data-most);
       visibility: hidden;
     }

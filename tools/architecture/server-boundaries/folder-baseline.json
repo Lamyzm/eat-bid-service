@@ -202,7 +202,6 @@
     "apps/server/src/modules/procurement/application/mart-build-lineage.ts",
     "apps/server/src/modules/procurement/application/morning-habit-market.ts",
     "apps/server/src/modules/procurement/application/morning-habit-reader.ts",
-    "apps/server/src/modules/procurement/application/my-auction-ledger-arrivals.ts",
     "apps/server/src/modules/procurement/application/my-auction-ledger-candidates.ts",
     "apps/server/src/modules/procurement/application/my-auction-ledger-opening-day.ts",
     "apps/server/src/modules/procurement/application/my-auction-ledger-reader.ts",

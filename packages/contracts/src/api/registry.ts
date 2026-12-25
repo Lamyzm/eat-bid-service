@@ -128,7 +128,7 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...myBusinessEatObservationV1OperationRegistry,
   // 결과·성적·공고 상세·학교·확장이 같은 공고를 같은 값으로 세는 공고 장부다(#307). 내 사업장 범위의 개인 응답이라 `me`에 산다.
   ...auctionLedgerV1OperationRegistry,
-  // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 같은 장부 규칙을 쓰는 개인 응답이라 `me`에 산다.
+  // 결과 화면의 계정 단위 장부와 내 지역 다른 공고다(#924). 같은 장부 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionLedgerV1OperationRegistry,
   // 결과 화면 기간 단추의 달·해·전체 기간 집계다(#1174). 장부와 같은 줄 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myResultPeriodsV1OperationRegistry,

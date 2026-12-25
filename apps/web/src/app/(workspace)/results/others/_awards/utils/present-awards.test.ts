@@ -6,7 +6,7 @@ import { presentAwardGroups, presentAwards } from './present-awards';
 
 const response = myAreaAwardsResponse({ businessIds: ['7'], cursor: null });
 
-describe('내 지역 다른 공고', () => {
+describe('내 지역 최근 30일 낙찰', () => {
   test('답 숫자는 쪽 줄 수가 아니라 목록 총수이고 내 지역과 기간 줄을 낸다', () => {
     const view = presentAwards(response);
     expect(view).toEqual({
