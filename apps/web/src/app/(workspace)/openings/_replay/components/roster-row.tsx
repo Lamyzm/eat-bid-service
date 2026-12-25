@@ -75,7 +75,7 @@ function BidRow({
         tabIndex={isStop ? 0 : -1}
         className={cn(
           COLUMNS,
-          'rounded-cta font-medium text-replay-ink hover:bg-replay-hover hover:text-current focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-3 focus-visible:outline-replay-ink aria-pressed:bg-replay-picked',
+          'rounded-cta font-medium hover:bg-replay-hover focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-3 focus-visible:outline-replay-ink aria-pressed:bg-replay-picked',
           toneOf(line.bid, { ranked, faded: faded && !picked })
         )}
         {...press}
@@ -98,13 +98,16 @@ function BidRow({
   );
 }
 
+/** 마우스를 올려도 낙찰, 내 값, 하한미달의 색은 그대로다. */
 function toneOf(
   { mine, awarded, belowFloor }: ReplayBid,
   { ranked, faded }: { readonly ranked: boolean; readonly faded: boolean }
 ): string {
-  if (ranked && awarded) return 'font-bold text-replay-won-ink';
-  if (mine) return 'font-bold text-replay-mine-ink';
-  return faded && belowFloor ? 'text-replay-below-ink' : '';
+  if (ranked && awarded) return 'font-bold text-replay-won-ink hover:text-replay-won-ink';
+  if (mine) return 'font-bold text-replay-mine-ink hover:text-replay-mine-ink';
+  return faded && belowFloor
+    ? 'text-replay-below-ink hover:text-replay-below-ink'
+    : 'text-replay-ink hover:text-replay-ink';
 }
 
 function Place({ text, unit }: { readonly text: string; readonly unit: string }) {

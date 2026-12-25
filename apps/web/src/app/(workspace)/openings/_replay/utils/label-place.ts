@@ -3,7 +3,7 @@
  * 제 쪽에서는 무엇을 덮을 수밖에 없으면 하한선의 반대쪽에 세운다. 무엇이라고 적는지는 모른다.
  */
 import type { Rect } from '@/app/(workspace)/openings/_utils/brush';
-import { between, clampTo } from '@/app/(workspace)/openings/_utils/easing';
+import { clampTo } from '@/app/(workspace)/openings/_utils/easing';
 
 interface Point {
   readonly x: number;
@@ -40,6 +40,8 @@ export interface Spot {
   readonly rect: Rect;
   /** 다른 이름표나 주요 점을 덮는 자리밖에 없었다. */
   readonly covers: boolean;
+  /** 작을수록 좋은 자리다. */
+  readonly cost: number;
 }
 
 export interface Ground {
@@ -52,8 +54,8 @@ export interface Ground {
 
 const STEPS = [0, 16, 30, 46, 64, 84, 106, 130, 158, 190] as const;
 const PAD = 6;
-/** 점의 바로 위나 아래에 가운데로 서려면 이만큼은 떨어져야 한다. */
-const CENTERED_FROM = 30;
+/** 점의 바로 위나 아래에 서려면 이만큼은 떨어져야 한다. 더 멀리 가기 전에 좌우로 조금 비켜 본다. */
+const CENTERED = { from: 30, shifts: [0, -22, 22, -44, 44] };
 /** 대각선으로 더 비켜 보는 거리다. */
 const ASIDE = { steps: [16, 34], from: 16, to: 64 };
 const COST = {
@@ -61,7 +63,7 @@ const COST = {
   crossesText: 1_500,
   beyondFloor: 600,
   crosses: 400,
-  dot: 24,
+  dot: 18,
   wrongSide: 14,
   secondSide: 6,
   centered: -4
@@ -73,12 +75,13 @@ export function spotFor(anchor: Anchor, ground: Ground): Spot {
   let best: { readonly rect: Rect; readonly cost: number } | null = null;
   for (const { x, y, far } of candidatesOf(anchor, ground.unit)) {
     const rect = { x, y, width, height };
-    if (!fits(rect, ground.bounds)) continue;
+    if ((best !== null && far >= best.cost) || !fits(rect, ground.bounds)) continue;
     const cost = far + costOf(rect, anchor, ground);
     if (best === null || cost < best.cost) best = { rect, cost };
   }
-  if (best === null) return { rect: forced(anchor, ground.bounds), covers: true };
-  return { rect: best.rect, covers: best.cost >= COST.covers };
+  if (best === null)
+    return { rect: forced(anchor, ground.bounds), covers: true, cost: COST.covers };
+  return { ...best, covers: best.cost >= COST.covers };
 }
 
 interface Candidate {
@@ -100,7 +103,13 @@ function candidatesOf(anchor: Anchor, unit: number): readonly Candidate[] {
       return [
         { x: right, y: top, far: step + rightCost },
         { x: left, y: top, far: step + leftCost },
-        ...(step >= CENTERED_FROM ? [{ x: x - width / 2, y: top, far: step + COST.centered }] : []),
+        ...(step >= CENTERED.from ? CENTERED.shifts : [])
+          .filter((shift) => Math.abs(shift * unit) < width / 2)
+          .map((shift) => ({
+            x: x - width / 2 + shift * unit,
+            y: top,
+            far: step + Math.abs(shift) / 2 + COST.centered
+          })),
         ...aside.flatMap((shift) => [
           { x: left - shift * unit, y: top, far: step + shift + COST.secondSide },
           { x: right + shift * unit, y: top, far: step + shift + COST.secondSide }
@@ -153,8 +162,6 @@ const overlaps = (left: Rect, right: Rect, margin: number): boolean =>
   left.y < right.y + right.height + margin &&
   left.y + left.height > right.y - margin;
 
-const CROSS_CHECKS = 12;
-
 interface Lead {
   readonly start: Point;
   readonly end: Point;
@@ -185,16 +192,17 @@ function isOn(lead: Lead | null, box: Rect, margin: number, unit: number): boole
   if (lead === null) return false;
   const { start, end } = lead;
   const around = margin * unit;
-  return Array.from({ length: CROSS_CHECKS + 1 }, (_, step) => step / CROSS_CHECKS).some((at) => {
-    const x = between(start.x, end.x, at);
-    const y = between(start.y, end.y, at);
-    return (
-      x > box.x - around &&
-      x < box.x + box.width + around &&
-      y > box.y - around &&
-      y < box.y + box.height + around
-    );
-  });
+  const across = insideOf(start.x, end.x, box.x - around, box.x + box.width + around);
+  const down = insideOf(start.y, end.y, box.y - around, box.y + box.height + around);
+  return Math.max(across.enters, down.enters, 0) < Math.min(across.leaves, down.leaves, 1);
+}
+
+/** 0에서 떠나 1에 닿는 동안 두 값의 사이에 드는 때와 나는 때다. 들지 않으면 드는 때가 나는 때보다 늦다. */
+function insideOf(from: number, to: number, low: number, high: number) {
+  if (from === to)
+    return from > low && from < high ? { enters: 0, leaves: 1 } : { enters: 1, leaves: 0 };
+  const [first, second] = [(low - from) / (to - from), (high - from) / (to - from)];
+  return { enters: Math.min(first, second), leaves: Math.max(first, second) };
 }
 
 /** 어디에도 설 수 없으면 점 곁에서 그림 안으로만 밀어 넣는다. */

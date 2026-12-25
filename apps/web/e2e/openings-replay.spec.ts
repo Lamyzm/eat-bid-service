@@ -2,7 +2,7 @@
  * @module 책임: 전국 개찰의 다시 보기(#1294)를 여닫고 재생하는 일을 실제 브라우저에서 확인한다 — 줄과 표와 링크로 열기, 네 단계와 자판, 앞뒤 공고, 닫은 뒤의
  * 자리와 초점, 재생하는 동안 그림 밖이 움직이지 않는지.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { watchShifts } from './support/home/home-motion';
 import { signInHome } from './support/home/home-page';
@@ -231,6 +231,46 @@ test('Space로 재생하고 멈추고, 좌우 화살표로 앞뒤 공고를 본�
   await expect(title(page)).toHaveText(first);
   // 앞뒤 공고는 방문 기록에 쌓지 않는다. 뒤로 한 번이면 하루 그림이다.
   expect(await page.evaluate(() => history.length)).toBe(length);
+});
+
+test('그림을 눌러 멈춘 뒤 닫아도 초점이 보던 공고로 돌아간다', async ({ page }) => {
+  await openOpenings(page, 'replays', { area: 'all' });
+  await slider(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(playButton(page)).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(stages(page).first()).toHaveAttribute('aria-current', 'step');
+  await theater(page).locator('canvas').click();
+  await expect(playButton(page)).toHaveText('이어서 보기');
+  await expect(playButton(page)).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(theater(page)).toHaveCount(0);
+  await expect(slider(page)).toBeFocused();
+});
+
+test('명단의 행에 마우스를 올려도 낙찰과 내 값의 색이 그대로다', async ({ page }) => {
+  await openReplay(page, 'usual');
+  const colorsOf = (row: Locator) =>
+    row.evaluate((button) => {
+      const { color, backgroundColor } = getComputedStyle(button);
+      return { color, backgroundColor };
+    });
+  const rowsInColor = [
+    roster(page).locator('[data-awarded] button'),
+    roster(page)
+      .getByRole('button', { name: /내 사업장/ })
+      .first()
+  ];
+  for (const row of rowsInColor) {
+    const { color, backgroundColor } = await colorsOf(row);
+    await row.hover();
+    await expect.poll(async () => (await colorsOf(row)).backgroundColor).not.toBe(backgroundColor);
+    // 바탕이 다 바뀐 뒤의 글자 색을 본다.
+    await row.evaluate((button) =>
+      Promise.all(button.getAnimations().map((each) => each.finished))
+    );
+    expect((await colorsOf(row)).color).toBe(color);
+  }
 });
 
 test('뒤로 가면 다시 보기만 닫히고, 앞으로 가면 다시 열린다', async ({ page }) => {

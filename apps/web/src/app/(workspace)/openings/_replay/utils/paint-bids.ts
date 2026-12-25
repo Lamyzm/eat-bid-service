@@ -16,6 +16,7 @@ import { between, easeOut, share } from '@/app/(workspace)/openings/_utils/easin
 import { acrossOf, axisWidth, dotsWidth, heightOf, type Frame } from './frame';
 import { dotRadius, recommendedAcross } from './geometry';
 import type { Replay, ReplayBid } from './replay-model';
+import { behindText, type ShownLabels } from './shown-labels';
 import { bidAppears } from './timeline';
 
 const POP = 260;
@@ -27,16 +28,19 @@ interface Look {
   readonly radius: number;
   /** 가라앉은 하한미달의 색이다. */
   readonly below: string;
+  /** 이름표의 글에 닿아 거두는 정도다. */
+  readonly behind: ReturnType<typeof behindText>;
 }
 
-export function paintBids(frame: Frame): void {
+export function paintBids(frame: Frame, labels: ShownLabels): void {
   const { context, unit, colors, geometry, replay, shot, opening } = frame;
   const { plot } = geometry;
   const width = dotsWidth(frame);
   const look: Look = {
     width,
     radius: dotRadius(replay.bids.length, width, unit),
-    below: mixColor(colors.above, colors.below, shot.sunk)
+    below: mixColor(colors.above, colors.below, shot.sunk),
+    behind: behindText(labels, unit)
   };
   context.save();
   if (opening === null) {
@@ -96,7 +100,10 @@ function paintBid(frame: Frame, look: Look, bid: ReplayBid): void {
       width: 1.5 * unit,
       color: colors.ground
     });
-  else paintOther(frame, look, bid, { ...at, pop: since < 0 ? 1 : easeOut(share(since / POP)) });
+  else {
+    if (pickedId !== bid.id) context.globalAlpha *= 1 - look.behind({ ...at, radius: look.radius });
+    paintOther(frame, look, bid, { ...at, pop: since < 0 ? 1 : easeOut(share(since / POP)) });
+  }
   if (pickedId !== bid.id) return;
   context.globalAlpha = appeared;
   strokeCircle(

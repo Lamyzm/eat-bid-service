@@ -9,15 +9,17 @@ import { paintLabels } from './paint-labels';
 import { paintNear } from './paint-near';
 import { paintPlanned } from './paint-planned';
 import type { Scenes } from './scenes';
+import { shownLabels } from './shown-labels';
 
 export function paintReplay(frame: Frame, scenes: Scenes): void {
   const { context, replay } = frame;
+  const labels = shownLabels(frame, scenes);
   paintAxis(frame);
   if (replay.draw !== null) paintDraw(frame, replay.draw);
   paintPlanned(frame);
   paintFloor(frame);
-  paintBids(frame);
-  paintLabels(frame, scenes);
+  paintBids(frame, labels);
+  paintLabels(frame, labels);
   if (scenes.near !== null) paintNear(frame, scenes.near);
   paintHeadline(frame);
   paintEnds(frame);

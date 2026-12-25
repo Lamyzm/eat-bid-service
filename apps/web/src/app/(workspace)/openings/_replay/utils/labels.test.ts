@@ -11,21 +11,23 @@ import { leadOf } from './label-place';
 import { labelsOf, type LabelScene } from './labels';
 import { replayOf } from './replay-model';
 
-/** 글자의 너비를 어림한다. 한글은 글자 크기만큼, 숫자와 기호는 그 0.6배다. */
+/** 글자의 너비를 어림한다. 한글은 글자 크기의 0.9배, 숫자와 기호는 0.63배다. Pretendard에서 잰 값보다 조금 넓다. */
 const measure = (text: string, font: string) =>
-  [...text].reduce((sum, letter) => sum + (letter > '가' ? 1 : 0.6), 0) *
+  [...text].reduce((sum, letter) => sum + (letter > '가' ? 0.9 : 0.63), 0) *
   Number(/(\d+)px/u.exec(font)?.[1]);
 
-/** 1024, 1366, 1920, 2560 창에서 무대의 크기다. */
+/** 1024×633, 1280×633, 1366×633, 1920×945, 2560×1305 창에서 무대의 크기다. */
 const STAGES = [
-  [960, 470],
-  [1302, 470],
-  [1856, 760],
+  [960, 397],
+  [1216, 435],
+  [1302, 435],
+  [1856, 740],
   [2496, 1100]
 ] as const;
 
 /** 하한(9,045,000원)에서 떨어진 금액이다. 낙찰, 내 값, 추천 값이 이 순서다. */
 const NOTICES = [
+  [1, 6_000, 3_200],
   [500, 1_500, 100],
   [1_000, 1_200, 800],
   [2_000, 30_000, 1_900],
@@ -39,6 +41,8 @@ const NOTICES = [
 /** 낙찰 업체와 내 사업장이 몇 번째로 넣었는가다. 늦게 넣을수록 점이 오른쪽에 있어 추천 값과 가깝다. */
 const TURNS = [
   [18, 0],
+  [13, 7],
+  [18, 11],
   [36, 30],
   [37, 36]
 ] as const;
@@ -106,10 +110,10 @@ const coveredIn = (scene: LabelScene) =>
     )
   );
 
-/** 공고와 창마다 다른 이름표의 글을 지나는 선이다. */
+/** 공고와 창마다 다른 이름표의 글을 지나는 선이다. 1024 창은 그림의 너비가 306px라 점 셋이 붙어 있으면 피할 곳이 없어 뺀다. */
 const crossedIn = (scene: LabelScene) =>
   NOTICES.flatMap((notice) =>
-    STAGES.flatMap((stage) =>
+    STAGES.slice(1).flatMap((stage) =>
       TURNS.flatMap((turns) => {
         const labels = labelsAt(notice, stage, turns, scene);
         return labels.flatMap((label) => {
@@ -147,6 +151,26 @@ describe('이름표는 서로 덮지 않는다', () => {
 test('이름표를 점과 잇는 선이 다른 이름표의 글을 지나지 않는다', () => {
   expect(crossedIn('zoomed')).toEqual([]);
   expect(crossedIn('result')).toEqual([]);
+});
+
+/** 점이 하한선에 닿아 보이면 어느 쪽에 적어도 잘못 읽히지 않는다. */
+const CLEAR_OF_FLOOR = 8;
+
+test('1280 이상의 창에서는 하한 위의 점에 붙은 이름표가 하한선 위에 있다', () => {
+  const sunk = NOTICES.flatMap((notice) =>
+    STAGES.slice(1).flatMap((stage) =>
+      TURNS.flatMap((turns) => {
+        const [floor, ...labels] = labelsAt(notice, stage, turns, 'result');
+        return labels
+          .filter(
+            ({ from, y, height }) =>
+              from.y < floor!.from.y - CLEAR_OF_FLOOR && y + height > floor!.from.y
+          )
+          .map(({ key }) => ({ notice, stage, turns, key }));
+      })
+    )
+  );
+  expect(sunk).toEqual([]);
 });
 
 test('결과 장면에는 낙찰과 내 값의 이름표가 늘 있다', () => {

@@ -24,7 +24,8 @@ describe('이름표가 설 자리', () => {
   test('비어 있으면 점의 바로 오른쪽에 선다', () => {
     expect(spotFor(ANCHOR, ground([]))).toEqual({
       rect: { x: 214, y: 190, width: 100, height: 20 },
-      covers: false
+      covers: false,
+      cost: 0
     });
   });
 

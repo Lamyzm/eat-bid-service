@@ -12,7 +12,7 @@ import {
 import { heightIn, type Frame, type ReplayColors } from './frame';
 import { WHOLE } from './geometry';
 import type { NearKind, NearPanel, NearRow } from './near-panel';
-import { resultShown } from './paint-labels';
+import { resultShown } from './shown-labels';
 
 const COLUMNS = { mark: 24, text: 50 };
 /** 붙어 있는 표시 가운데 낙찰이 맨 위에 보이게 나중에 그린다. */

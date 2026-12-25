@@ -47,11 +47,11 @@ export function useReplayDoors({
 
   useEffect(() => {
     if (open) {
-      if (pressed.current || (hasClosed.current && isAdrift()))
+      if (pressed.current || (hasClosed.current && isAdrift(playButton.current)))
         playButton.current?.focus({ preventScroll: true });
     } else if (wasOpen.current) {
       hasClosed.current = true;
-      if (auctionId !== null && isAdrift()) place.current?.focus(auctionId);
+      if (auctionId !== null && isAdrift(playButton.current)) place.current?.focus(auctionId);
     }
     pressed.current = false;
     wasOpen.current = open;
@@ -63,7 +63,8 @@ export function useReplayDoors({
   useEffect(() => {
     const turned = lastId.current !== null && auctionId !== null && lastId.current !== auctionId;
     lastId.current = auctionId;
-    if (turned && open && isAdrift()) playButton.current?.focus({ preventScroll: true });
+    if (turned && open && isAdrift(playButton.current))
+      playButton.current?.focus({ preventScroll: true });
   }, [auctionId, open]);
 
   const doors = useMemo(
@@ -82,8 +83,14 @@ export function useReplayDoors({
   return { place, playButton, doors, press };
 }
 
-/** 초점이 갈 곳을 잃었다. 닫힌 무대의 단추에 있던 초점은 브라우저가 버린다. */
-function isAdrift(): boolean {
+/**
+ * 초점이 갈 곳을 잃었다. 닫힌 무대의 단추에 있던 초점은 브라우저가 버리고, 그림을 누르면 초점이 무대를 감싼 본문 영역으로 간다.
+ *
+ * @param inside 다시 보기 안의 단추다.
+ */
+function isAdrift(inside: Element | null): boolean {
   const active = document.activeElement;
-  return active === null || active === document.body || active.closest('[inert]') !== null;
+  if (active === null || active === document.body || active.closest('[inert]') !== null)
+    return true;
+  return active !== inside && active.contains(inside);
 }
