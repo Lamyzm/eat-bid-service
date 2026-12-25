@@ -4,11 +4,11 @@
 import { useCallback, useId, useRef, type CSSProperties, type PointerEvent } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import type { Canvas } from '@/shared/ui/plot/canvas';
+import { useCanvas } from '@/shared/ui/plot/use-canvas';
 import { Slider } from '@/shared/ui/slider';
 
-import type { Canvas } from '@/app/(workspace)/results/_utils/canvas';
 import { dateText, openingDay } from '@/app/(workspace)/results/_utils/kst-text';
-import { useCanvas } from '../hooks/use-canvas';
 import type { NearPick } from '../hooks/use-near-pick';
 import type { FullRow, PlotOrder, PlotScale } from '../utils/full-plot';
 import { paintScatter, PLOT_EDGE, type Series } from '../utils/paint-scatter';

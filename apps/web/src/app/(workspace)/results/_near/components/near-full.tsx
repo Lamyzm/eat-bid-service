@@ -5,11 +5,11 @@ import type { MyResultPeriodsV1Response } from '@eatbid/contracts/api/v1/me';
 import { useMemo, useState } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
+import { Segments } from '@/shared/ui/segments';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { NoticeCard } from '@/app/(workspace)/results/_components/notice-card';
 import { EmptyNote, ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
-import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
 import { TINY_GAP } from '@/app/(workspace)/results/_utils/gap';

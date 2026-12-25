@@ -3,7 +3,8 @@
 
 import { useCallback, useMemo, type CSSProperties } from 'react';
 
-import type { Canvas } from '@/app/(workspace)/results/_utils/canvas';
+import type { Canvas } from '@/shared/ui/plot/canvas';
+
 import { useMovingDots } from '../hooks/use-moving-dots';
 import { useWidth } from '../hooks/use-width';
 import { lookOf, type DotTarget, type MovingDot } from '../utils/moving-dots';

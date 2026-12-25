@@ -1,5 +1,6 @@
 /** @module 책임: 접은 줄마다 눈금선, 넣었으면 낙찰인 구간, 하한 선, 떠난 자리와 점을 canvas에 그린다. 상태가 없고, 받은 점과 크기만으로 그린다. */
-import type { Canvas } from '@/app/(workspace)/results/_utils/canvas';
+import type { Canvas } from '@/shared/ui/plot/canvas';
+
 import type { DotLook, MovingDot } from './moving-dots';
 import { LANE_TICKS, laneY, levelOf } from './value-lanes';
 

@@ -7,8 +7,8 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 import { dotTravel } from '@/shared/lib/time-policy';
+import { fitCanvas, watchCanvas, type Canvas } from '@/shared/ui/plot/canvas';
 
-import { fitCanvas, watchCanvas, type Canvas } from '@/app/(workspace)/results/_utils/canvas';
 import {
   between,
   departing,
