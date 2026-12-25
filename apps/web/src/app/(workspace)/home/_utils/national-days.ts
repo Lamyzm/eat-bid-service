@@ -37,3 +37,14 @@ export function sinceText(instant: string, asOf: string): string {
   const today = kstDayOf(asOf);
   return day === today ? timeText(instant) : `${pastDayName(day, today)} ${timeText(instant)}`;
 }
+
+/** 나란히 놓일 시각들의 글이다. `어제 18:30` 옆에 `10:30`만 쓰면 그것도 어제로 읽힌다. 다른 날이 섞이면 오늘도 적는다. */
+export function sinceTextAmong(
+  instants: readonly string[],
+  asOf: string
+): (instant: string) => string {
+  const today = kstDayOf(asOf);
+  const isMixed = instants.some((instant) => kstDayOf(instant) !== today);
+  return (instant) =>
+    isMixed && kstDayOf(instant) === today ? `오늘 ${timeText(instant)}` : sinceText(instant, asOf);
+}
