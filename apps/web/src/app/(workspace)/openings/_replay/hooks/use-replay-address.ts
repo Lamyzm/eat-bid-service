@@ -12,7 +12,7 @@ import { useCloseOnBack } from '@/shared/lib/use-close-on-back';
 import { historyBack, urlBehind } from '@/shared/lib/visit-history';
 import { createTileHistory } from '@/shared/ui/expand-board/tile-history';
 
-import { isDayBehind, replayInAddress } from '../utils/replay-address';
+import { isDayBehind, playedIn, replayInAddress } from '../utils/replay-address';
 
 export interface ReplayAddress {
   readonly auctionId: string | null;
@@ -49,8 +49,7 @@ export function useReplayAddress({ day, area }: Place): ReplayAddress {
     setAsked({ now: asking, times: asking ? asked.times + 1 : asked.times });
 
   const [played, setPlayed] = useState<string | null>(null);
-  const playing = play === null ? played : auctionId;
-  const kept = auctionId === null ? null : playing;
+  const kept = playedIn(played, { auctionId, asking });
   if (kept !== played) setPlayed(kept);
   useEffect(() => {
     if (near !== null) void setSearch({ play: null, near: null, day, area });

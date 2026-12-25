@@ -42,5 +42,12 @@ export function useReplay(
     (replay: string) => buildOpeningsRoute({ day, area, who, businessIds, replay }),
     [day, area, who, businessIds]
   );
-  return { target, takes, open, close, routeOf: roomy ? routeOf : null };
+  return {
+    target,
+    // 재생하라는 횟수는 연 공고의 것이다. 새 공고의 본문을 기다리는 동안 무대에 남은 앞 공고가 받으면 그 그림이 비워진다.
+    takes: target === null ? 0 : takes,
+    open,
+    close,
+    routeOf: roomy ? routeOf : null
+  };
 }

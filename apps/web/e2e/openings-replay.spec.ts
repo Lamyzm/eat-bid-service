@@ -118,21 +118,47 @@ test('링크로 들어와 닫는 동안에도 보던 그림이 남아 있다', a
   expect(await drawn.evaluate(({ promise }) => promise)).toBeGreaterThan(3);
 });
 
-test('재생하는 동안 업체를 눌러 두어도 결과 명단은 낙찰 업체가 보이는 자리에서 열린다', async ({
+/** 재생하는 동안 금액이 가장 높은 업체를 누른다. 결과 명단의 아래쪽이라 낙찰 업체와 함께 보이지 않는다. 그 사이에도 줄이 늘어 자리가 아니라 업체로 찾는다. */
+async function pressHighest(page: Page): Promise<void> {
+  const highest = await roster(page)
+    .locator('[data-bid]')
+    .evaluateAll((rows: HTMLElement[]) => {
+      const rates = rows.map((row) => ({
+        bid: row.dataset.bid,
+        rate: Number(/([\d.]+)%/u.exec(row.textContent ?? '')?.[1])
+      }));
+      return rates.toSorted((one, other) => other.rate - one.rate)[0]?.bid;
+    });
+  await roster(page).locator(`[data-bid="${highest}"]`).click();
+}
+
+async function expectAwardInView(page: Page): Promise<void> {
+  await expect(playButton(page)).toHaveText('처음부터 보기', { timeout: 20_000 });
+  const pressed = roster(page).locator('[aria-pressed="true"]');
+  await expect(pressed).toBeFocused();
+  await expect(pressed).not.toBeInViewport();
+  await expect(roster(page).locator('[data-awarded]')).toBeInViewport({ ratio: 1 });
+}
+
+test('값이 들어오는 동안 업체를 눌러 두어도 결과 명단은 낙찰 업체가 보이는 자리에서 열린다', async ({
+  page
+}) => {
+  await openReplay(page, 'usual', { play: '1' });
+  await expect(roster(page).getByRole('button').nth(12)).toBeAttached();
+  await pressHighest(page);
+  await expect(stages(page).nth(0)).toHaveAttribute('aria-current', 'step');
+  await expectAwardInView(page);
+});
+
+test('하한을 긋는 동안 업체를 눌러 두어도 결과 명단은 낙찰 업체가 보이는 자리에서 열린다', async ({
   page
 }) => {
   await openReplay(page, 'usual');
   await stages(page).nth(2).click();
   await expect(roster(page).locator('[data-awarded]')).toHaveCount(0);
-  const firms = roster(page).getByRole('button');
-  const rates = (await firms.allTextContents()).map((text) => Number(/([\d.]+)%/u.exec(text)?.[1]));
-  // 금액이 가장 높은 업체는 결과 명단의 맨 아래라 낙찰 업체와 함께 보이지 않는다.
-  const highest = firms.nth(rates.indexOf(Math.max(...rates)));
   await playButton(page).click();
-  await highest.click();
-  await expect(playButton(page)).toHaveText('처음부터 보기', { timeout: 20_000 });
-  await expect(roster(page).locator('[aria-pressed="true"]')).toBeFocused();
-  await expect(roster(page).locator('[data-awarded]')).toBeInViewport({ ratio: 1 });
+  await pressHighest(page);
+  await expectAwardInView(page);
 });
 
 test('명단은 Tab 한 자리이고, 화살표로 업체를 옮기며, 공고를 넘겨도 초점을 잃지 않는다', async ({
