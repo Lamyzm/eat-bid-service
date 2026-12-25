@@ -1,66 +1,126 @@
 /**
- * @module 책임: 내 계정 사업장 탭 route에서 세션 gating과 복귀 경로 검증을 Suspense 안 loader로 격리하고, 첫 페인트에
- * 필요한 세션·등록 사업자를 서버에서 읽어 브라우저 캐시로 넘긴 뒤 화면 상태 소유는 client에 넘긴다(#317).
+ * @module 책임: 내 계정(`/account`)에서 세션과 돌아갈 경로를 가리고 첫 읽기를 브라우저 캐시로 넘긴 뒤, 칸을 판에 놓는다. 칸 하나는 폴더 하나다. 칸을 뺄 때는
+ * 폴더를 지우고 이 파일에서 그 칸의 import, 자리(`AccountTiles`), 뼈대, 칸을 놓은 줄을 지운다. 사업장·이용권·크롬 확장은
+ * `_utils/readiness-view.ts`의 준비 단계도 함께 지운다(#1250).
  */
+import { systemClock } from '@eatbid/domain';
 import { HydrationBoundary } from '@tanstack/react-query';
 import { redirect } from 'next/navigation';
-import { Suspense } from 'react';
+import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import { Suspense, type ReactNode } from 'react';
 
+import type { CurrentSessionV1Response } from '@/api/account';
 import {
   accountBoardServerReads,
   getCurrentSessionFromServer,
+  getResultPeriodsFromServer,
   listMyBusinessesFromServer,
-  myBusinessesCacheKey
+  myBusinessesCacheKey,
+  resultBoardQueryKeys
 } from '@/api/account/server';
-import type { CurrentSessionV1Response } from '@/api/account';
+import { firmPagesOpen } from '@/shared/lib/firm-pages';
+import { BoardCell, BoardColumn, BoardRow } from '@/shared/ui/expand-board/board-layout';
 import {
   RETURN_PATH_PARAMETER,
   isSameAppReturnPath,
   loginRouteWithReturn
 } from '@/shell/auth/return-path';
 import { dehydrateServerReads } from '@/shell/providers/server-hydration';
-
-import { AccountScreen } from './_components/account-screen';
-import { AccountScreenSkeleton } from './_components/account-screen-skeleton';
 import { constructMetadata } from '@/shell/site/metadata';
+
+import { BusinessTile } from './_business/components/business-tile';
+import { BUSINESS_TILE } from './_business/utils/tile';
+import { AccountScreen } from './_components/account-screen';
+import { AccountSkeleton, AccountTileSkeleton } from './_components/account-skeleton';
+import { ExtensionTile } from './_extension/components/extension-tile';
+import { EXTENSION_TILE } from './_extension/utils/tile';
+import { HelpTile } from './_help/components/help-tile';
+import { HELP_TILE } from './_help/utils/tile';
+import type { AccountFacts } from './_hooks/use-account-scope';
+import { LoginTile } from './_login/components/login-tile';
+import { LOGIN_TILE } from './_login/utils/tile';
+import { PassTile } from './_pass/components/pass-tile';
+import { PASS_TILE } from './_pass/utils/tile';
 
 export const metadata = constructMetadata({ title: '내 계정' });
 
-type AccountPageProps = PageProps<'/account'>;
+type Props = PageProps<'/account'>;
 
-/**
- * 활성 세션에서만 목록을 읽는다. 초기화가 끝나지 않은 계정에는 워크스페이스가 없어 목록을 담을 캐시
- * 자리 자체가 없고, 그 화면이 요구하는 것은 목록이 아니라 시작 command 하나다.
- *
- * key는 조회를 소유한 query factory에서 온다. 여기서 새로 적으면 등록·주소 변경 뒤의 무효화가 다른
- * 자리를 지워 화면이 옛 목록에 머문다.
- */
-async function hydratedBusinesses(session: CurrentSessionV1Response) {
+/** 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. */
+function AccountTiles({
+  business,
+  extension,
+  pass,
+  login,
+  help
+}: Readonly<Record<'business' | 'extension' | 'pass' | 'login' | 'help', ReactNode>>) {
+  return (
+    <BoardColumn share={1}>
+      <BoardRow share={58}>
+        <BoardCell share={14} phone='tall' tile={business} />
+        <BoardCell share={10} phone='full' tile={extension} />
+      </BoardRow>
+      <BoardRow share={42}>
+        <BoardCell share={1} phone='full' tile={pass} />
+        <BoardCell share={1} phone='full' tile={login} />
+        <BoardCell share={1} phone='full' tile={help} />
+      </BoardRow>
+    </BoardColumn>
+  );
+}
+
+function AccountFallback() {
+  return (
+    <AccountSkeleton>
+      <AccountTiles
+        business={<AccountTileSkeleton {...BUSINESS_TILE} />}
+        extension={<AccountTileSkeleton {...EXTENSION_TILE} />}
+        pass={<AccountTileSkeleton {...PASS_TILE} />}
+        login={<AccountTileSkeleton {...LOGIN_TILE} />}
+        help={<AccountTileSkeleton {...HELP_TILE} />}
+      />
+    </AccountSkeleton>
+  );
+}
+
+/** 오늘과 지난 1년은 요청 때 서버가 정한다. 브라우저는 KST 날짜를 셈하지 않는다. */
+function accountFacts(): AccountFacts {
+  const today = systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate();
+  const month = today.toPlainYearMonth();
+  return {
+    firmPages: firmPagesOpen(),
+    today: today.toString(),
+    year: { fromMonth: month.subtract({ months: 11 }).toString(), throughMonth: month.toString() }
+  };
+}
+
+/** 활성 세션에서만 읽는다. 읽은 것만 넘기고, 못 읽은 것은 브라우저가 다시 불러 그 칸이 실패를 말한다. */
+async function hydrationOf(session: CurrentSessionV1Response, { year }: AccountFacts) {
   if (session.state !== 'active') return undefined;
   const scope = {
     principalId: session.principalId,
     workspaceId: session.workspace.workspaceId
   };
-  // 준비 순서의 이용권 줄도 첫 페인트에 제 높이로 서야 아래 판이 밀리지 않는다(readiness.server.ts).
-  const [read, board] = await Promise.all([
+  const span = { ...year, businessIds: [] };
+  const [businesses, periods, board] = await Promise.all([
     listMyBusinessesFromServer(),
+    // 성적은 곁들이는 값이다. 여기서 던지면 판 전체가 오류 화면이 된다.
+    getResultPeriodsFromServer(span, 'months').catch(() => null),
     accountBoardServerReads(scope)
   ]);
   return dehydrateServerReads([
-    ...(read.kind === 'businesses'
-      ? [{ queryKey: myBusinessesCacheKey(scope), data: read.response }]
+    ...(businesses.kind === 'businesses'
+      ? [{ queryKey: myBusinessesCacheKey(scope), data: businesses.response }]
+      : []),
+    ...(periods?.kind === 'periods'
+      ? [{ queryKey: resultBoardQueryKeys.periods(scope, span, 'months'), data: periods }]
       : []),
     ...board
   ]);
 }
 
-async function AccountLoader({
-  searchParams
-}: {
-  readonly searchParams: AccountPageProps['searchParams'];
-}) {
-  const search = await searchParams;
-  const requested = search[RETURN_PATH_PARAMETER];
+async function AccountLoader({ searchParams }: Props) {
+  const requested = (await searchParams)[RETURN_PATH_PARAMETER];
   // 돌아갈 경로는 화면에 닿기 전에 좁힌다. 검증을 client로 미루면 검증 전 값이 한 번은 렌더 트리에 실린다.
   const returnPath = isSameAppReturnPath(requested) ? requested : undefined;
   const read = await getCurrentSessionFromServer();
@@ -69,19 +129,36 @@ async function AccountLoader({
     redirect(loginRouteWithReturn(returnPath ?? '/account'));
   }
   const session = read.kind === 'session' ? read.response : undefined;
+  const facts = accountFacts();
   return (
     <HydrationBoundary
-      state={session === undefined ? undefined : await hydratedBusinesses(session)}
+      state={session === undefined ? undefined : await hydrationOf(session, facts)}
     >
-      <AccountScreen returnPath={returnPath} initialSession={session} />
+      <NuqsAdapter>
+        <AccountScreen
+          returnPath={returnPath}
+          initialSession={session}
+          facts={facts}
+          fallback={<AccountFallback />}
+        >
+          <AccountTiles
+            business={<BusinessTile />}
+            extension={<ExtensionTile />}
+            pass={<PassTile />}
+            login={<LoginTile />}
+            help={<HelpTile />}
+          />
+        </AccountScreen>
+      </NuqsAdapter>
     </HydrationBoundary>
   );
 }
 
-export default function AccountPage({ searchParams }: AccountPageProps) {
+// searchParams를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). 첫 읽기 뼈대는 이 Suspense 하나가 맡는다.
+export default function AccountPage(props: Props) {
   return (
-    <Suspense fallback={<AccountScreenSkeleton />}>
-      <AccountLoader searchParams={searchParams} />
+    <Suspense fallback={<AccountFallback />}>
+      <AccountLoader {...props} />
     </Suspense>
   );
 }
