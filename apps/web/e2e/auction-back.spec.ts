@@ -139,7 +139,8 @@ const ENTRANCES = [
     path: /\/work$/,
     enter: async (page: Page) => {
       await openWork(page, { account: '3' });
-      await workRows(page).locator('[data-notice]').first().click();
+      // 맨 위 공고는 시험 도중 마감 시각이 지나 상세를 받지 못할 수 있어, 늦게 마감되는 줄을 고른다.
+      await workRows(page).locator('[data-notice]').nth(40).click();
       await workReady(page);
       return card(page).locator('a[href^="/auctions/"]').first();
     }
@@ -147,7 +148,7 @@ const ENTRANCES = [
 ] as const;
 
 /**
- * 상세의 칸 둘을 차례로 펼친다. 펼칠 때마다 방문 기록이 하나씩 는다. 앞 화면도 숨은 채 문서에 남아 있어 상세에만 있는 칸으로 집는다. 새 탭은 화면을 처음부터 받으므로
+ * 상세의 칸 둘을 차례로 펼친다. 처음 펼칠 때만 방문 기록이 하나 늘고, 다른 칸으로 바꾸면 그 기록의 주소만 바뀐다. 앞 화면도 숨은 채 문서에 남아 있어 상세에만 있는 칸으로 집는다. 새 탭은 화면을 처음부터 받으므로
  * React가 붙기까지 오래 기다린다.
  */
 async function openTwoTiles(page: Page) {

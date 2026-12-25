@@ -437,7 +437,8 @@ function schoolResponse(url: URL): Response | undefined {
   return regionResponse(url);
 }
 
-/** 홈과 결과 시험의 공고(80만 번대)는 번호만 다르고 개찰한 공고와 같은 상세로 답한다. 목록에서 들어간 상세의 칸을 펼쳐 볼 수 있다. */
+/** 홈과 결과 시험의 공고(80만 번대)는 상세와 개찰 결과를 개찰한 공고의 것으로 답한다. 명단과 방식별 값은 이 번호로 답하지 않는다. 목록에서 들어간 상세의 칸을 펼쳐 볼 수
+ * 있다. */
 const askedRound = (auctionId: string) => {
   const opened = roundOf(OPENED_ID);
   return auctionId.startsWith('80') && opened !== undefined
