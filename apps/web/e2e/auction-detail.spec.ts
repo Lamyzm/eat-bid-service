@@ -173,7 +173,7 @@ test.describe('그림의 열 고르기', () => {
       if (spot === null) throw new Error('그림이 화면에 없다');
       await columns.focus();
       await page.mouse.move(spot.x + spot.width * 0.7, spot.y + 40);
-      const last = await columns.getAttribute('aria-valuemax');
+      const last = await columns.getAttribute('max');
       await expect(columns).not.toHaveAttribute('aria-valuenow', last ?? '');
       const pointed = Number(await columns.getAttribute('aria-valuenow'));
       for (const back of [1, 2, 3]) {
