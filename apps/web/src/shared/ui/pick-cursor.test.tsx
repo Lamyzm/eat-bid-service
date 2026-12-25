@@ -35,7 +35,7 @@ const PARTS = [
   }
 ];
 
-describe('고르고 켜는 공용 부품의 커서', () => {
+describe('고르고 켜는 공용 부품의 커서와 못 누르는 모양', () => {
   // Base UI는 이 부품을 span으로 그려 `:disabled`가 걸리지 않는다. 못 누르는 상태는 `data-disabled`로만 알 수 있다.
   test('다섯 부품은 누를 수 있을 때만 손 모양 커서이고, 못 누르는 상태는 data-disabled로 빠진다', () => {
     for (const { name, role, draw } of PARTS) {
@@ -49,6 +49,22 @@ describe('고르고 켜는 공용 부품의 커서', () => {
       const disabled = render(draw(true));
       expect(disabled.getByRole(role).hasAttribute('data-disabled'), name).toBe(true);
       disabled.unmount();
+    }
+  });
+
+  test('span으로 그리는 부품에 걸리지 않는 disabled: 꼴을 쓰지 않아 못 누르는 칸이 흐려진다', () => {
+    for (const { name, role, draw } of PARTS) {
+      const part = render(draw(true));
+      const classes = [...part.getByRole(role).classList];
+      expect(
+        classes.filter((one) => one.startsWith('disabled:')),
+        name
+      ).toEqual([]);
+      expect(
+        classes.some((one) => /^data-disabled:(?:opacity|text)-/.test(one)),
+        name
+      ).toBe(true);
+      part.unmount();
     }
   });
 
