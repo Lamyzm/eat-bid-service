@@ -9,7 +9,8 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Temporal } from "@eatbid/domain";
 
 import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
-import { BUSINESS_NUMBER_SCHEME, UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
+import { BUSINESS_NUMBER_SCHEME } from "../../../../platform/database/supplier-party-of-number";
+import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import type { FirmMarketWindow, FirmSearchQuery } from "../../application/operator-firm-reader";
 import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte, eligibilityAreasLateral } from "./eligibility-area-sql";
 

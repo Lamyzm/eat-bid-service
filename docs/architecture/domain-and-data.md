@@ -413,6 +413,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - `expected_win_ratio`는 받은 값, `first_expected_win_ratio`는 첫 번째로 받았다면 받을 값(`first_multiple_ten_thousandths`)의 기대 낙찰(0~1)이다. 그 업체의 지난 회차
   `expected_round_count`건으로 세고, 회차가 모자라면 비어 있다.
 - 공고 번호와 업체 번호에 FK를 걸지 않는 까닭은 화면 장부와 같다.
+- 운영자의 `값 배정` 화면(`/admin/value-orders`)이 저장된 순서와 기대를 그대로 읽는다. 결과는 배정한 값이 아니라 개찰 명단에 적힌 그 사업장의 투찰로
+  정한다. 순서와 차이는 고객 응답에 싣지 않는다.
 
 #### 확장이 읽은 eaT 관측 (`app.business_eat_observation`)
 

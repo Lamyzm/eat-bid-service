@@ -71,6 +71,8 @@ export const valueSplitAssignment = appSchema.table(
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.assignmentSequence),
     // 같은 사업자번호가 다른 계정에서 받은 배수를 공고로 찾는다.
     index("value_split_assignment_auction_idx").on(table.auctionAttemptId),
+    // 운영자 화면이 한 달에 나간 배정을 고른다(#1395).
+    index("value_split_assignment_assigned_idx").on(table.assignedAt),
     check("value_split_assignment_reason_known", sql`${table.reason} in ('own', 'next', 'carried')`),
     check(
       "value_split_assignment_method_known",

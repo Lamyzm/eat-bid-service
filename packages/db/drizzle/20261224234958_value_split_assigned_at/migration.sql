@@ -1,0 +1,1 @@
+CREATE INDEX "value_split_assignment_assigned_idx" ON "app"."value_split_assignment" ("assigned_at");

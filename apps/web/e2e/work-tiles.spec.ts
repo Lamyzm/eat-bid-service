@@ -217,7 +217,11 @@ test('처음 연 카드는 값이 있는 첫 공고이고, 앞선 하한율 88% 
   await openWork(page);
   await expect(rows(page).first().locator('[data-column="value"]')).toHaveText('–');
   await expect(rows(page).first().locator('[aria-current="true"]')).toHaveCount(0);
-  await expect(rows(page).nth(1).locator('[aria-current="true"]')).toHaveCount(1);
+  // 마감이 지난 공고는 목록에서 빠진다. 시각에 따라 둘째 줄도 값이 없을 수 있어 값이 있는 첫 줄을 찾는다.
+  const valued = rows(page).filter({
+    hasNot: page.locator('[data-column="value"]', { hasText: /^–$/ })
+  });
+  await expect(valued.first().locator('[aria-current="true"]')).toHaveCount(1);
   await expect(card(page).locator('[data-slot="card-values"]')).toBeVisible();
   // 값 없는 공고도 눌러 그대로 볼 수 있다.
   await rows(page).first().locator('[data-notice]').click();
