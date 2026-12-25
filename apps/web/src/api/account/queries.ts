@@ -203,3 +203,6 @@ export async function discardOtherPrincipals(
  * 쿼리 정책은 이 파일이 소유하므로(query-policy-owner) 공고 결과 읽기(`my-auction-queries.ts`)가 여기서 가져다 붙인다.
  */
 export const auctionOutcomeWatchPolicy = Object.freeze({ refetchInterval: intakePoll.interval });
+
+/** eaT에서 넣고 이 창으로 돌아온 사람에게 방금 넣은 공고가 보이게 창이 다시 보일 때마다 읽는다. 넣을 공고 읽기(`notice-queries.ts`)가 가져다 붙인다. */
+export const returnToWindowPolicy = Object.freeze({ refetchOnWindowFocus: 'always' as const });

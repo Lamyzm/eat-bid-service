@@ -5,10 +5,11 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+import { signedInStorageState } from './support/session-fixture';
+import { WORK_SESSION_COOKIE_PREFIX } from './support/work/account';
 
-// 넣을 공고는 운영자에게만 열린다. 사업장 10곳 운영자로 메뉴 넷을 모두 연다.
-test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}10`) });
+// 넣을 공고의 자료는 그 화면 전용 계정(사업장 10곳)만 가지고 있다.
+test.use({ storageState: signedInStorageState('127.0.0.1', `${WORK_SESSION_COOKIE_PREFIX}10`) });
 
 /** 머리 폭 결함은 넓은 창에서 크게 보였다(2560 넣을 공고 → 결과). PC 기본 폭과 넓은 폭 둘을 본다. */
 const WIDTHS = [1366, 2560] as const;
@@ -64,7 +65,7 @@ for (const width of WIDTHS) {
     test.setTimeout(180_000);
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/work');
-    await expect(page.locator('#main-content [data-page-frame]').first()).toBeAttached();
+    await expect(page.locator('#main-content [data-slot="expand-board"]').first()).toBeAttached();
     await page.waitForLoadState('networkidle');
     const frames: Frame[] = [];
     for (const label of MENU) {

@@ -1,0 +1,27 @@
+/* 펼친 거름 칸의 자료 판 바닥 줄이다(#1249). 자료 판의 바닥에 고정되고, 자료는 그 위까지만 스크롤해 단추 밑으로 지나가지 않는다. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='tile-sheet']:has([data-slot='sheet-foot']) {
+    position: relative;
+    padding-bottom: 4.5rem;
+  }
+  [data-slot='sheet-foot'] {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    height: 4.5rem;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    border-top: 1px solid var(--eb-line);
+    background-color: var(--eb-panel);
+    padding: 0.25rem 1.25rem 0.5rem;
+  }
+  @variant max-lg {
+    [data-slot='show-notices'] {
+      flex: 1;
+    }
+  }
+}
