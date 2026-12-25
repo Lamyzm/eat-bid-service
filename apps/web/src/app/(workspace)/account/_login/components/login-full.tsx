@@ -10,9 +10,9 @@ import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-ful
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { PhoneForm } from '@/app/(workspace)/account/_components/phone-form';
 import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
-import { useContactPhone } from '../hooks/use-contact-phone';
-import { PhoneForm } from './phone-form';
+import { useContactPhone } from '@/app/(workspace)/account/_hooks/use-contact-phone';
 import { ThemeModeSwitch } from './theme-mode-switch';
 
 const LEGAL_LINK =

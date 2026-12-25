@@ -3,9 +3,23 @@ import type { ReactNode } from 'react';
 
 import { EXTENSION_STORE_URL } from '@/shared/lib/external-urls';
 
+import type { InquiryRoute } from '@/app/(workspace)/account/_utils/inquiry-route';
 import type { HelpTopic } from '../utils/topics';
 
-export function HelpAnswer({ id }: { readonly id: HelpTopic['id'] }) {
+const EXTEND_GUIDE: Readonly<Record<InquiryRoute, string>> = {
+  'call-us': '이용권은 전화로 문의해 주세요.',
+  'leave-number': '로그인과 연락처 칸에 번호를 남겨 주시면 입금 방법을 전화로 알려 드릴게요.',
+  'we-call': '입금 방법은 남겨 주신 번호로 알려 드릴게요.'
+};
+
+export function HelpAnswer({
+  id,
+  inquiry
+}: {
+  readonly id: HelpTopic['id'];
+  /** 이용권을 어떻게 물을지다. 아직 모르면 null이고, 그때는 전화 이야기를 하지 않는다. */
+  readonly inquiry: InquiryRoute | null;
+}) {
   switch (id) {
     case 'add':
       return (
@@ -36,7 +50,7 @@ export function HelpAnswer({ id }: { readonly id: HelpTopic['id'] }) {
         </Steps>
       );
     case 'extend':
-      return <p>입금이 확인되면 연장돼요. 이용권은 전화로 문의해 주세요.</p>;
+      return <p>입금이 확인되면 연장돼요. {inquiry === null ? null : EXTEND_GUIDE[inquiry]}</p>;
     case 'unobserved':
       return (
         <p>

@@ -22,6 +22,8 @@ import {
   operatorCustomerV1Operations
 } from '@eatbid/contracts/api/v1/operator';
 
+import { hydrated } from './support/hydrated';
+
 const WEB_ORIGIN = `http://127.0.0.1:${process.env.EATBID_AUTH_E2E_WEB_PORT ?? '3147'}`;
 
 function requiredEnvironment(name: string): string {
@@ -130,7 +132,9 @@ test.describe('새 업체 한 바퀴', () => {
     for (const firm of FIRMS) {
       const page = pages.get(firm)!;
       await page.goto('/account');
-      await page.getByRole('button', { name: '시작하기' }).click();
+      const start = page.getByRole('button', { name: '시작하기' });
+      await hydrated(start);
+      await start.click();
       const businessNumber = page.locator('#main-content').getByLabel('사업자등록번호');
       await businessNumber.fill(journey.firms[firm]);
       await page.getByRole('button', { name: '사업장 추가', exact: true }).click();

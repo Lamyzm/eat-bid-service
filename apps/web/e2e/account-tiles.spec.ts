@@ -51,13 +51,20 @@ test('칸을 누르면 그 자리에서 펼쳐지고 Esc를 누르면 다섯 칸
   }
 });
 
-test('주소로 연 칸은 펼친 채로 서고 뒤로 가기는 앞에 펼친 칸으로 돌아간다', async ({ page }) => {
+test('주소로 연 칸은 펼친 채로 서고 다른 칸으로 옮겨도 뒤로 가기 한 번에 닫힌다', async ({
+  page
+}) => {
   await openAccount(page, { search: '?open=pass' });
   await expect(tile(page, 'pass')).toHaveAttribute('data-expanded');
+  await openAccount(page);
+  await tileToggle(page, 'pass').click();
+  await expect(page).toHaveURL(/open=pass/);
   await tileToggle(page, 'help').click();
   await expect(tile(page, 'help')).toHaveAttribute('data-expanded');
+  await expect(page).toHaveURL(/open=help/);
   await page.goBack();
-  await expect(tile(page, 'pass')).toHaveAttribute('data-expanded');
+  await expect(page.locator('[data-expanded]')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/account$/);
 });
 
 test('사업장 칸은 등록한 수와 사업장마다의 지난 1년 성적·확장 연결을 접은 채로도 보인다', async ({
@@ -77,7 +84,9 @@ test('사업장 칸은 등록한 수와 사업장마다의 지난 1년 성적·�
   const table = businessTable(page).getByRole('row');
   await expect(table).toHaveCount(4);
   for (const [index, line] of face.entries()) {
-    const [entered, won] = [...line.matchAll(/(?:공고|낙찰) ([\d,]+)/g)].map(([, count]) => count!);
+    const [entered, won] = [...line.matchAll(/(?:공고|낙찰)\s*([\d,]+)/g)].map(
+      ([, count]) => count!
+    );
     const cells = table.nth(index + 1).getByRole('cell');
     await expect(cells.nth(0)).toHaveText(entered!);
     await expect(cells.nth(1)).toHaveText(won!);
@@ -273,14 +282,32 @@ test('이용권 칸은 남은 날과 만료일을, 없으면 문의 전화를 �
   await expect(page.getByText('문의 전화')).toHaveCount(0);
 });
 
-test('입금 계좌는 운영 설정에 있을 때만 펼친 이용권 칸에 선다', async ({ page }) => {
+test('입금 계좌는 운영 설정에 있고 이용 중일 때만 펼친 이용권 칸에 선다', async ({ page }) => {
   await openAccount(page, { account: '1-bank', search: '?open=pass' });
   await expect(tile(page, 'pass')).toContainText('가온은행 000-00-000000');
   await openAccount(page, { account: '1', search: '?open=pass' });
   await expect(
     page.getByRole('table', { name: '이용권이 있을 때와 없을 때' }).getByRole('row').first()
   ).toBeVisible();
-  await expect(tile(page, 'pass')).not.toContainText('입금');
+  await expect(tile(page, 'pass')).not.toContainText('입금 계좌');
+});
+
+test('이용권도 문의 번호도 없으면 전화하라는 말 대신 이용권 칸에서 바로 번호를 남긴다', async ({
+  page
+}) => {
+  await openAccount(page, { account: '1-unreachable-leave', search: '?open=pass' });
+  const pass = tile(page, 'pass');
+  await expect(pass).toContainText('번호를 남겨 주시면 전화드릴게요');
+  await expect(pass).not.toContainText('입금 계좌');
+  await pass.getByLabel('연락받을 번호').fill('01000005678');
+  await pass.getByRole('button', { name: '번호 적기' }).click();
+  await expect(pass.getByText('저장했어요')).toBeVisible();
+  await expect(pass).toContainText('남겨 주신 번호로 전화드릴게요');
+  // 다시 열면 적어 둔 번호만 보인다.
+  await page.reload();
+  await accountReady(page);
+  await expect(pass.getByRole('definition')).toHaveText('010-0000-5678');
+  await expect(pass.getByLabel('연락받을 번호')).toHaveCount(0);
 });
 
 test('도움말은 주제를 고르면 답이 그 자리에서 바뀐다', async ({ page }) => {

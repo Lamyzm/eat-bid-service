@@ -27,7 +27,9 @@ export function BusinessFace({
   return (
     <>
       <div className='flex items-baseline gap-4'>
-        <TileNumber unit='곳'>{rows.length}</TileNumber>
+        <TileNumber still unit='곳'>
+          {rows.length}
+        </TileNumber>
         <p
           ref={notice === null ? undefined : focusTileToggle}
           aria-hidden

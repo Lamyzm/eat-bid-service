@@ -13,6 +13,9 @@ import { passView } from '../utils/present-pass';
 import { PASS_TILE } from '../utils/tile';
 import { PassNumber } from './pass-number';
 
+// 펼친 내용은 나중에 받는다. 그때 높이가 바뀌지 않도록 칸과 함께 먼저 받는다.
+import './pass-full.css';
+
 const PassFull = lazyFull(() => import('./pass-full'));
 
 export function PassTile() {

@@ -7,11 +7,13 @@ import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-ful
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
 import { ContactLine } from '@/app/(workspace)/account/_components/contact-line';
+import { useInquiryRoute } from '@/app/(workspace)/account/_hooks/use-inquiry-route';
 import { HELP_TOPICS, type HelpTopic } from '../utils/topics';
 import { HelpAnswer } from './help-answer';
 
 export default function HelpFull() {
   const [topic, setTopic] = useState<HelpTopic>(HELP_TOPICS[0]);
+  const inquiry = useInquiryRoute();
   return (
     <TileFull>
       <TileSide>
@@ -44,7 +46,7 @@ export default function HelpFull() {
       </TileSide>
       <TileSheet title={topic.title}>
         <div className='mx-2.5 text-body leading-relaxed text-pretty'>
-          <HelpAnswer id={topic.id} />
+          <HelpAnswer id={topic.id} inquiry={inquiry} />
         </div>
       </TileSheet>
     </TileFull>

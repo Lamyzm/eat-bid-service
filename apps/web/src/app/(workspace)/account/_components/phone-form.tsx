@@ -1,9 +1,9 @@
-/** @module 책임: 연락받을 번호를 적거나 바꾸는 폼을 그린다. 저장했다는 글과 실패 글은 늘 잡아 둔 한 줄에 선다. */
+/** @module 책임: 연락받을 번호를 적거나 바꾸는 폼을 그린다. 로그인과 연락처 칸과 이용권 칸이 함께 쓴다. 저장했다는 글과 실패 글은 늘 잡아 둔 한 줄에 선다. */
 'use client';
 
-import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
-import { usePhoneForm } from '../hooks/use-phone-form';
-import { contactPhoneError, savedText } from '../utils/contact-phone-input';
+import { useAccountScope } from '../_hooks/use-account-scope';
+import { usePhoneForm } from '../_hooks/use-phone-form';
+import { contactPhoneError, savedText } from '../_utils/contact-phone-input';
 
 export function PhoneForm({ savedPhone }: { readonly savedPhone: string | null }) {
   const { canWrite } = useAccountScope();

@@ -46,6 +46,7 @@ function passOf(scene: AccountScene): MyReadinessPass {
   switch (scene) {
     case 'new':
     case 'nopass':
+    case 'unreachable':
       return { state: 'none' };
     case 'ended':
       return { state: 'ended', expiresOn: dayAhead(-3) };
@@ -156,9 +157,9 @@ async function changed(
 function contactOf(scene: AccountScene | undefined) {
   return {
     contact: {
-      phoneNumber: scene === 'bare' ? null : FIXTURE_PHONE,
+      phoneNumber: scene === 'bare' || scene === 'unreachable' ? null : FIXTURE_PHONE,
       bankAccount:
-        scene === 'bank'
+        scene === 'bank' || scene === 'unreachable'
           ? { bankName: '가온은행', accountNumber: '000-00-000000', accountHolder: '가나다라' }
           : null
     }

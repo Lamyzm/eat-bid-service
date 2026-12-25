@@ -6,7 +6,11 @@ import type { PassView } from '../utils/present-pass';
 export function PassNumber({ view }: { readonly view: PassView }) {
   switch (view.kind) {
     case 'days':
-      return <TileNumber unit='일'>{view.daysLeft}</TileNumber>;
+      return (
+        <TileNumber still unit='일'>
+          {view.daysLeft}
+        </TileNumber>
+      );
     case 'word':
       return <TileNumber size='name'>{view.word}</TileNumber>;
   }

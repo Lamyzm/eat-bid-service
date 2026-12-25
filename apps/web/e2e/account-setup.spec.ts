@@ -8,6 +8,8 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { meV1Operations } from '@eatbid/contracts/api/v1/me';
 
+import { hydrated } from './support/hydrated';
+
 const WEB_ORIGIN = `http://127.0.0.1:${process.env.EATBID_AUTH_E2E_WEB_PORT ?? '3147'}`;
 /** 이 스위트는 공고 화면을 열지 않는다. 복귀 경로가 보존되는지만 URL과 링크로 확인한다. */
 const AUCTION_PATH = '/auctions/5796468';
@@ -48,11 +50,15 @@ async function signedInContext(browser: Browser, cookie: string): Promise<Browse
 
 async function initializeAccount(page: Page): Promise<void> {
   await page.goto('/account');
-  await page.getByRole('button', { name: '시작하기' }).click();
+  const start = page.getByRole('button', { name: '시작하기' });
+  await hydrated(start);
+  await start.click();
   await expect(page.getByLabel('사업자등록번호')).toBeVisible();
 }
 
 async function registerBusiness(page: Page, businessNumber: string): Promise<void> {
+  // 화면이 준비되기 전에 적은 글자는 React가 붙으면서 지워진다.
+  await hydrated(page.getByLabel('사업자등록번호'));
   await page.getByLabel('사업자등록번호').fill(businessNumber);
   await page.getByRole('button', { name: '사업장 추가', exact: true }).click();
   await expect(
@@ -74,6 +80,7 @@ function businessRow(page: Page, businessNumber: string) {
 /** 연락받을 번호를 적고 저장했다는 글을 기다린다. */
 async function savePhone(page: Page, phone: string): Promise<void> {
   await page.goto('/account?open=me');
+  await hydrated(page.getByLabel('연락받을 번호'));
   await page.getByLabel('연락받을 번호').fill(phone);
   await page.getByRole('button', { name: /^번호 (적기|바꾸기)$/ }).click();
   await expect(page.getByText('저장했어요', { exact: true })).toBeVisible();

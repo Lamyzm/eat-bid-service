@@ -4,10 +4,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { accountQueries, putMyContactPhone } from '@/api/account';
-import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
+import { useAccountScope } from './use-account-scope';
 import { useAppForm } from '@/shared/ui/form';
 
-import { contactPhoneChange } from '../utils/contact-phone-input';
+import { contactPhoneChange } from '../_utils/contact-phone-input';
 
 export function usePhoneForm(savedPhone: string | null) {
   const client = useQueryClient();

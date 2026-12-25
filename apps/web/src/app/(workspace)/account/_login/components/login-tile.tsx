@@ -6,8 +6,8 @@ import { LazyTile } from '@/shared/ui/expand-board/lazy-tile';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
-import { useContactPhone } from '../hooks/use-contact-phone';
-import { phoneText } from '../utils/contact-phone-input';
+import { useContactPhone } from '@/app/(workspace)/account/_hooks/use-contact-phone';
+import { phoneText } from '@/app/(workspace)/account/_utils/contact-phone-input';
 import { LOGIN_TILE } from '../utils/tile';
 
 const LoginFull = lazyFull(() => import('./login-full'));

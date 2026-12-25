@@ -16,16 +16,24 @@ interface TileNumberProps {
   readonly unit?: string;
   /** 그림이 숫자를 이미 품은 칸(개찰 다이얼)에서 쓴다. 옆으로 밀려나 그림이 사라질 때만 보인다. */
   readonly asideOnly?: boolean;
+  /** 줄을 맞춰 견주지 않고 혼자 서는 수에 쓴다. 숫자 폭을 고정하지 않아 `1`로 시작하는 수도 제목과 왼쪽이 맞는다. */
+  readonly still?: boolean;
   readonly children: ReactNode;
 }
 
-export function TileNumber({ size = 'lead', unit, asideOnly = false, children }: TileNumberProps) {
+export function TileNumber({
+  size = 'lead',
+  unit,
+  asideOnly = false,
+  still = false,
+  children
+}: TileNumberProps) {
   return (
     <p
       data-slot='tile-number'
       data-size={size}
       data-aside-only={asideOnly || undefined}
-      className='tabular-nums'
+      className={still ? undefined : 'tabular-nums'}
     >
       {children}
       {unit === undefined ? null : <small>{unit}</small>}

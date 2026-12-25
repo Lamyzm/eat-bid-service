@@ -1,4 +1,4 @@
-/** @module 책임: 펼친 이용권 칸 — 왼쪽 남은 날과 연장하는 길(문의 전화·입금 계좌), 오른쪽 이용권이 있을 때와 없을 때 — 을 그린다. */
+/** @module 책임: 펼친 이용권 칸 — 왼쪽 남은 날과 이용권을 받거나 늘리는 길(안내·연락받을 번호·입금 계좌·문의 전화), 오른쪽 이용권이 있을 때와 없을 때 — 을 그린다. */
 'use client';
 
 import type { MyReadinessPass } from '@/api/account';
@@ -12,19 +12,34 @@ import {
   useReadiness
 } from '@/app/(workspace)/account/_hooks/use-account-reads';
 import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
-import { valueOrNull, type ReadState } from '@/app/(workspace)/account/_utils/read-state';
+import { useContactPhone } from '@/app/(workspace)/account/_hooks/use-contact-phone';
+import { useInquiryRoute } from '@/app/(workspace)/account/_hooks/use-inquiry-route';
+import { mapRead, valueOrNull, type ReadState } from '@/app/(workspace)/account/_utils/read-state';
+import { passInquiry } from '../utils/present-inquiry';
 import { passView } from '../utils/present-pass';
+import { PassContact } from './pass-contact';
 import { PassNumber } from './pass-number';
 import { PassTable } from './pass-table';
 
 export default function PassFull() {
-  const readiness = useReadiness();
+  const pass = mapRead(useReadiness(), (value) => value.pass);
+  const contactPhone = mapRead(useContactPhone(), ({ phoneNumber }) => phoneNumber);
+  const route = useInquiryRoute();
+  const inquiry = pass.kind === 'ready' ? passInquiry(pass.value.state, route) : null;
   return (
     <TileFull>
       <TileSide>
-        <PassState pass={passOf(readiness)} />
+        <PassState pass={pass} />
+        {inquiry === null || inquiry.guide === null ? null : (
+          <p className='text-control text-tile-sub'>{inquiry.guide}</p>
+        )}
+        {inquiry?.asksPhone === true ? (
+          <div data-slot='pass-contact' className='mt-2'>
+            <PassContact phone={contactPhone} />
+          </div>
+        ) : null}
         <div className='mt-auto grid gap-2'>
-          <BankLine />
+          {inquiry?.showsBank === true ? <BankLine /> : null}
           <ContactLine />
         </div>
       </TileSide>
@@ -33,10 +48,6 @@ export default function PassFull() {
       </TileSheet>
     </TileFull>
   );
-}
-
-function passOf(readiness: ReturnType<typeof useReadiness>): ReadState<MyReadinessPass> {
-  return readiness.kind === 'ready' ? { kind: 'ready', value: readiness.value.pass } : readiness;
 }
 
 function PassState({ pass }: { readonly pass: ReadState<MyReadinessPass> }) {
@@ -57,11 +68,6 @@ function PassState({ pass }: { readonly pass: ReadState<MyReadinessPass> }) {
         <>
           <PassNumber view={view} />
           <p className='text-body font-semibold'>{view.caption}</p>
-          <p className='text-control text-tile-sub'>
-            {pass.value.state === 'active'
-              ? '입금이 확인되면 연장돼요'
-              : '이용권은 전화로 문의해 주세요'}
-          </p>
         </>
       );
     }

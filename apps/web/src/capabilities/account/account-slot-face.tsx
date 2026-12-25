@@ -7,7 +7,7 @@ import { IconAlertTriangle, IconUserCircle } from '@/shared/ui/workspace-icons';
 
 // 메뉴 링크와 같은 높이·글자로 서되, 동그라미가 왼쪽 여백을 대신한다. `aria-current`는 값까지 적는다(Tailwind 단축 함정).
 export const ACCOUNT_TRIGGER =
-  'h-11 justify-start gap-2 rounded-control pr-3 pl-1.5 text-body font-semibold text-ink-2 hover:bg-press hover:text-ink-1 aria-[current=page]:bg-press aria-[current=page]:font-bold aria-[current=page]:text-ink-1';
+  'h-11 justify-start gap-2 rounded-control pr-3 pl-1.5 text-body font-semibold text-ink-2 hover:bg-press hover:text-ink-1 aria-[current=page]:bg-press aria-[current=page]:font-bold aria-[current=page]:text-ink-1 aria-[current=page]:hover:bg-line';
 
 interface AccountSlotFaceProps {
   /** 동그라미 안 한 글자다. 활성 세션의 사업장 이름 첫 글자이고, 없으면 사람 모양을 그린다. */

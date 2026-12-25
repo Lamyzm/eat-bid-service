@@ -4,8 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { accountQueries } from '@/api/account';
-import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
-import { readStateOf } from '@/app/(workspace)/account/_utils/read-state';
+import { useAccountScope } from './use-account-scope';
+import { readStateOf } from '../_utils/read-state';
 
 export function useContactPhone() {
   const { scope } = useAccountScope();
