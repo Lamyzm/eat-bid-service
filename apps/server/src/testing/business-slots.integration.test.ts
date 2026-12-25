@@ -190,7 +190,7 @@ describe("계정 사업장 칸 수 PostgreSQL 저장", () => {
         select business_number_prefix, eat_firm_name, same_number_workspace_ids, account_pass_ends_at from app.operator_event
          where workspace_id = ${account.workspaceId.toString()} and kind = 'business_slots_exceeded' limit 1`;
       expect({ ...event }).toEqual({
-        business_number_prefix: null, eat_firm_name: null, same_number_workspace_ids: null, account_pass_ends_at: null,
+        business_number_prefix: null, eat_firm_name: null, same_number_workspace_ids: [], account_pass_ends_at: null,
       });
 
       // 칸 수를 늘리면 넘지 않은 등록은 사건이 없다. 줄여서 넘은 것도 운영자가 스스로 한 일이라 사건이 없다.
