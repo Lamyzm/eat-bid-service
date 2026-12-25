@@ -17,6 +17,8 @@ const SOUTH = 4902n;
 const OTHER_SCHEME = 4911n;
 /** 시군구로 나누는 시도의 `전체`다. 고객 사업장이 여기에 세어지지 않으므로 받을 수도 정할 수 없다(결정 7). */
 const DIVIDED_WHOLE = 4903n;
+/** 시도 하나가 한 자리인 부산의 구다. 부산의 받을 수는 `전체`에만 정한다. */
+const BUSAN_GU = 4904n;
 
 const areaDatabase = disposableDatabase({
   task: "issue1445-area-capacity",
@@ -27,7 +29,7 @@ const areaDatabase = disposableDatabase({
       overriding system value values (4900, 'eat:eligibility-area', 'eat', 'immutable', 'open'),
                                      (4910, 'eat:auction-location-sido', 'eat', 'immutable', 'open');
       insert into core.code_value (code_value_id, code_scheme_id, code)
-      overriding system value values (${NORTH}, 4900, '15653'), (${SOUTH}, 4900, '02000'), (${DIVIDED_WHOLE}, 4900, '15000'),
+      overriding system value values (${NORTH}, 4900, '15653'), (${SOUTH}, 4900, '02000'), (${DIVIDED_WHOLE}, 4900, '15000'), (${BUSAN_GU}, 4900, '02100'),
                                      (${OTHER_SCHEME}, 4910, '15653');
     `);
   },
@@ -37,7 +39,7 @@ const at = "2026-12-25T04:00:00Z";
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 
 describe("지역마다 받을 고객 사업장 수 PostgreSQL 저장", () => {
-  test("정한 지역만 코드 순으로 주고, 지금 쓰는 수와 같은 요청은 기록하지 않으며, 다른 체계의 코드와 시군구로 나누는 시도의 전체는 거절한다", async () => {
+  test("정한 지역만 코드 순으로 주고, 지금 쓰는 수와 같은 요청은 기록하지 않으며, 다른 체계의 코드와 자리로 세지 않는 지역은 거절한다", async () => {
     await areaDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const unitOfWork = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
@@ -70,7 +72,7 @@ describe("지역마다 받을 고객 사업장 수 PostgreSQL 저장", () => {
       expect(last.items[0]!.area).toEqual({ codeValueId: SOUTH, code: "02000", scheme: "eat:eligibility-area", label: null });
       expect(await list()).toEqual(last);
 
-      for (const codeValueId of [OTHER_SCHEME, DIVIDED_WHOLE, 999_999n]) {
+      for (const codeValueId of [OTHER_SCHEME, DIVIDED_WHOLE, BUSAN_GU, 999_999n]) {
         expect(await run(Effect.flip(set(codeValueId, 9)))).toBeInstanceOf(AreaCapacityTargetNotFound);
       }
       expect(await list()).toEqual(last);

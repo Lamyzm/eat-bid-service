@@ -34,7 +34,10 @@ type BusinessRow = Readonly<{
 
 const AREA_KEYS = sql`'code_value_id', area.code_value_id::text, 'code', area.code, 'scheme', area.scheme, 'label', area.label`;
 
-/** 지난 투찰과 고른 지역은 둘 다 `seat_area`에서만 고른다. 업체를 하나로 잇지 못한 사업장의 공고 수는 0이 아니라 null이다(AGENTS 3). */
+/**
+ * 지난 투찰과 고른 지역은 둘 다 `seat_area`가 정한 자리로 바꿔 센다. 한 공고가 같은 자리를 두 번 내지 않는다 — 시도로 모으는 자리는 그 지역만 연 공고에서만
+ * 세고, 나머지는 코드마다 자리가 다르다. 업체를 하나로 잇지 못한 사업장의 공고 수는 0이 아니라 null이다(AGENTS 3).
+ */
 export function areaBusinessesQuery(input: ReadInput): SQL {
   return sql`
     with ${eligibilityAreaCodeCte()},
@@ -57,18 +60,20 @@ export function areaBusinessesQuery(input: ReadInput): SQL {
     ), entered as (
       select entry.supplier_party_id, count(*)::int as notice_count from entry group by entry.supplier_party_id
     ), ranked as (
-      select entry.supplier_party_id, round_row.eligibility_area_code_value_id as code_value_id, count(*)::int as notice_count,
+      select entry.supplier_party_id, seat_area.code_value_id, count(*)::int as notice_count,
              rank() over (partition by entry.supplier_party_id order by count(*) desc) as position
         from entry
         join mart.eligibility_round round_row
           on round_row.build_id = ${activeMartBuildId(ELIGIBILITY_ROUND)}
          and round_row.auction_attempt_id = entry.auction_attempt_id
-        join seat_area on seat_area.code_value_id = round_row.eligibility_area_code_value_id
-       group by entry.supplier_party_id, round_row.eligibility_area_code_value_id
+        join seat_area
+          on seat_area.opened_code_value_id = round_row.eligibility_area_code_value_id
+         and not (seat_area.undivided and round_row.joint_area)
+       group by entry.supplier_party_id, seat_area.code_value_id
     ), top_area as materialized (
       select ranked.supplier_party_id, json_agg(json_build_object(${AREA_KEYS}, 'count', ranked.notice_count) order by area.code) as areas
         from ranked
-        join seat_area area on area.code_value_id = ranked.code_value_id
+        join eligibility_area_code area on area.code_value_id = ranked.code_value_id
        where ranked.position = 1
        group by ranked.supplier_party_id
     )
@@ -77,9 +82,12 @@ export function areaBusinessesQuery(input: ReadInput): SQL {
            case when business.supplier_party_id is not null then coalesce(entered.notice_count, 0) end as notice_count,
            coalesce(top_area.areas, '[]'::json) as top_areas,
            coalesce((select json_agg(json_build_object(${AREA_KEYS}) order by area.code)
-                       from app.registered_business_eligibility_area chosen
-                       join seat_area area on area.code_value_id = chosen.eligibility_area_code_value_id
-                      where chosen.registered_business_id = business.registered_business_id), '[]'::json) as chosen_areas
+                       from eligibility_area_code area
+                      where area.code_value_id in (
+                              select seat_area.code_value_id
+                                from app.registered_business_eligibility_area chosen
+                                join seat_area on seat_area.opened_code_value_id = chosen.eligibility_area_code_value_id
+                               where chosen.registered_business_id = business.registered_business_id)), '[]'::json) as chosen_areas
       from business
       left join entered on entered.supplier_party_id = business.supplier_party_id
       left join top_area on top_area.supplier_party_id = business.supplier_party_id

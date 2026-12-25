@@ -76,7 +76,10 @@ export const operatorAreaCustomerAreaSchema = z.strictObject({
 /** 이용 중인 고객의 사업장을 지역마다 모은 응답이다. 고객 사업장이 있거나 운영자가 받을 수를 정한 지역만 코드 순으로 싣는다. */
 export const operatorAreaCustomersSchema = z.strictObject({
   areas: z.array(operatorAreaCustomerAreaSchema).max(maxEligibilityAreaSelection),
-  /** 출처가 `unknown`이라 어느 지역에도 세지 못한 사업장이다. `noticeCount`가 0보다 크면 시도 전체 제한 공고에만 넣은 곳이다. */
+  /**
+   * 출처가 `unknown`이라 어느 지역에도 세지 못한 사업장이다. `noticeCount`가 0보다 크면 자리를 말해 주는 공고가 없었던 것이다 — 시군구로 나누는 시도의
+   * 전체 제한 공고에만 넣었거나, 넣은 공고의 참가제한지역이 관측되지 않았거나, 지역 build가 없다.
+   */
   unknownAreaBusinesses: z.array(operatorAreaCustomerBusinessSchema),
   meta: operatorAreaCustomerMetaSchema,
 }).meta({ id: "OperatorAreaCustomers" });

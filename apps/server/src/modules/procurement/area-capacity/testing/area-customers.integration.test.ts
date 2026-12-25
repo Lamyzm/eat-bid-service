@@ -1,5 +1,5 @@
 // docker PostgreSQL이 필요한 통합 시험이다. 사업장마다 드는 지역을 고르는 SQL을 API 역할로 확인한다 — 같은 수로 가장 많이 넣은 지역, 시군구로 나누는
-// 시도의 `전체` 제외와 나누지 않는 시도의 `전체`, 한 공고의 지역 여럿, 고른 지역, 창 밖·물린 build·뺀 사업장 제외, 업체 둘로 이어지는 번호, 활성 build 없음,
+// 시도의 `전체` 제외, 시도 하나를 한 자리로 세기, 여러 시도를 함께 연 공고, 고른 지역, 창 밖·물린 build·뺀 사업장 제외, 업체 둘로 이어지는 번호, 활성 build 없음,
 // 이용 중인 고객만 세기(#1435, ADR 0146 결정 7).
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -28,18 +28,22 @@ const SEJONG_CITY = 9_301n;
 const OLD_GWANGJU_ALL = 9_400n;
 const GWANGJU_EAST = 9_501n;
 const GWANGJU_WEST = 9_502n;
+const SEOUL_ALL = 9_600n;
+const GYEONGGI_ALL = 9_700n;
+const GYEONGGI_CITY = 9_701n;
 const OTHER_SCHEME = 9_901n;
 
 /** 검증번호만 맞춘 합성 번호다. `unlinked`는 원천에 없고, `doubled`는 원천이 하이픈 없는 꼴과 있는 꼴로 따로 관측해 업체 둘로 이어진다. */
 const NUMBERS = {
   one: "9000000016", two: "9000000020", three: "9000000108", unlinked: "9000000113", busan: "9000000035", gwangju: "9000000049", doubled: "9000000054",
+  gyeonggi: "9000000068",
 } as const;
 
 /**
  * 업체 71은 김해에 셋, 창원에 하나, 경남 전체에 넷 넣었다. 경남 전체 공고가 가장 많아도 시군구를 말하지 않으므로 김해다.
  * 업체 72는 김해와 창원에 하나씩 넣었고 창 밖 공고와 물린 build의 공고는 김해에 있다.
- * 업체 73은 경남 전체 공고에만 넣었다. 업체 74는 부산 전체에 셋, 부산의 구에 하나, 옛 광주 전체에 넷 넣었다. 부산은 시군구로 나누지 않아 전체가 그
- * 지역이고, 옛 광주 전체는 자리로 세지 않는다. 업체 75는 광주 두 구를 나란히 연 공고 하나에 넣었다. 업체 76과 77은 같은 번호의 두 표기다.
+ * 업체 73은 경남 전체 공고에만 넣었다. 업체 74는 부산 전체에 셋, 부산의 구에 하나, 옛 광주 전체에 다섯 넣었다. 부산은 구를 연 공고까지 부산 하나로 세고,
+ * 옛 광주 전체는 자리로 세지 않는다. 업체 78은 서울 전체와 경기 전체를 함께 연 공고에 셋, 경기의 시에 하나 넣었다. 서울 자리가 아니라 그 시다. 업체 75는 광주 두 구를 나란히 연 공고 하나에 넣었다. 업체 76과 77은 같은 번호의 두 표기다.
  * 물린 지역 build는 업체 71의 공고 셋을 창원으로 적었다.
  */
 const seed = `
@@ -52,13 +56,15 @@ const seed = `
   values (${GYEONGNAM_ALL}, 7680, '15000'), (${GIMHAE}, 7680, '15653'), (${CHANGWON}, 7680, '15714'), (${SEJONG_ALL}, 7680, '17000'),
          (${SEJONG_CITY}, 7680, '17718'), (${BUSAN_ALL}, 7680, '02000'), (${BUSAN_GU}, 7680, '02100'), (${OLD_GWANGJU_ALL}, 7680, '05000'),
          (${GWANGJU_EAST}, 7680, '18101'), (${GWANGJU_WEST}, 7680, '18102'),
+         (${SEOUL_ALL}, 7680, '01000'), (${GYEONGGI_ALL}, 7680, '08000'), (${GYEONGGI_CITY}, 7680, '08709'),
          (${OTHER_SCHEME}, 7990, '15653'),
          (7501, 7500, '${NUMBERS.one}'), (7502, 7500, '${NUMBERS.two}'), (7503, 7500, '${NUMBERS.three}'),
          (7504, 7500, '${NUMBERS.busan}'), (7505, 7500, '${NUMBERS.gwangju}'), (7506, 7500, '${NUMBERS.doubled}'),
+         (7508, 7500, '${NUMBERS.gyeonggi}'),
          (7507, 7500, '${NUMBERS.doubled.slice(0, 3)}-${NUMBERS.doubled.slice(3, 5)}-${NUMBERS.doubled.slice(5)}');
   insert into core.supplier_party (supplier_party_id, type, business_number_code_value_id)
   overriding system value values (71, 'company', 7501), (72, 'company', 7502), (73, 'company', 7503),
-         (74, 'company', 7504), (75, 'company', 7505), (76, 'company', 7506), (77, 'company', 7507);
+         (74, 'company', 7504), (75, 'company', 7505), (76, 'company', 7506), (77, 'company', 7507), (78, 'company', 7508);
   insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
   values ('${RELEASE}', 'eat-1435', 'release-1435', 'planned', '2026-12-24T03:00:00Z');
   insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at)
@@ -82,22 +88,29 @@ const seed = `
       (1435, 74, '2026-12-01T06:00:00Z', 11), (1435, 74, '2026-12-02T06:00:00Z', 12), (1435, 74, '2026-12-03T06:00:00Z', 13),
       (1435, 74, '2026-12-04T06:00:00Z', 14), (1435, 74, '2026-08-01T06:00:00Z', 15), (1435, 74, '2026-08-02T06:00:00Z', 16),
       (1435, 74, '2026-08-03T06:00:00Z', 17), (1435, 74, '2026-08-04T06:00:00Z', 18),
+      (1435, 74, '2026-08-05T06:00:00Z', 20),
+      (1435, 78, '2026-12-01T08:00:00Z', 21), (1435, 78, '2026-12-02T08:00:00Z', 22), (1435, 78, '2026-12-03T08:00:00Z', 23),
+      (1435, 78, '2026-12-04T08:00:00Z', 24),
       (1435, 75, '2026-12-01T07:00:00Z', 19), (1435, 76, '2026-12-01T05:00:00Z', 1), (1435, 77, '2026-12-01T05:00:00Z', 1)) as entry (build_id, party, opened_at, attempt);
   insert into mart.eligibility_round
     (build_id, auction_attempt_id, eligibility_area_code_value_id, opened_at, organization_id, result, joint_area, whole_sido)
   select round_row.build_id, round_row.attempt, round_row.area, '2026-12-01T05:00:00Z', 41, 'not-awarded',
-         round_row.area in (${GWANGJU_EAST}, ${GWANGJU_WEST}), round_row.area in (${GYEONGNAM_ALL}, ${BUSAN_ALL}, ${OLD_GWANGJU_ALL})
+         count(*) over (partition by round_row.build_id, round_row.attempt) > 1,
+         round_row.area in (${GYEONGNAM_ALL}, ${BUSAN_ALL}, ${OLD_GWANGJU_ALL}, ${SEOUL_ALL}, ${GYEONGGI_ALL})
     from (values (1436, 1, ${GIMHAE}), (1436, 2, ${GIMHAE}), (1436, 3, ${GIMHAE}), (1436, 4, ${CHANGWON}), (1436, 5, ${GYEONGNAM_ALL}),
                  (1436, 6, ${GYEONGNAM_ALL}), (1436, 7, ${GYEONGNAM_ALL}), (1436, 8, ${GYEONGNAM_ALL}), (1436, 9, ${GIMHAE}),
                  (1436, 11, ${BUSAN_ALL}), (1436, 12, ${BUSAN_ALL}), (1436, 13, ${BUSAN_ALL}), (1436, 14, ${BUSAN_GU}),
                  (1436, 15, ${OLD_GWANGJU_ALL}), (1436, 16, ${OLD_GWANGJU_ALL}), (1436, 17, ${OLD_GWANGJU_ALL}), (1436, 18, ${OLD_GWANGJU_ALL}),
+                 (1436, 20, ${OLD_GWANGJU_ALL}), (1436, 24, ${GYEONGGI_CITY}),
+                 (1436, 21, ${SEOUL_ALL}), (1436, 21, ${GYEONGGI_ALL}), (1436, 22, ${SEOUL_ALL}), (1436, 22, ${GYEONGGI_ALL}),
+                 (1436, 23, ${SEOUL_ALL}), (1436, 23, ${GYEONGGI_ALL}),
                  (1436, 19, ${GWANGJU_EAST}), (1436, 19, ${GWANGJU_WEST}),
                  (1433, 1, ${CHANGWON}), (1433, 2, ${CHANGWON}), (1433, 3, ${CHANGWON})) as round_row (build_id, attempt, area);
   update mart.build set status = 'verified', computed_at = as_of + interval '5 minutes', row_count = 1 where build_id in (1433, 1434);
   update mart.build set status = 'active', activated_at = as_of + interval '6 minutes' where build_id in (1433, 1434);
   update mart.build set status = 'superseded', superseded_at = as_of + interval '1 day' where build_id in (1433, 1434);
-  update mart.build set status = 'verified', computed_at = as_of + interval '5 minutes', row_count = 23 where build_id = 1435;
-  update mart.build set status = 'verified', computed_at = as_of + interval '5 minutes', row_count = 19 where build_id = 1436;
+  update mart.build set status = 'verified', computed_at = as_of + interval '5 minutes', row_count = 28 where build_id = 1435;
+  update mart.build set status = 'verified', computed_at = as_of + interval '5 minutes', row_count = 27 where build_id = 1436;
   update mart.build set status = 'active', activated_at = as_of + interval '6 minutes' where build_id in (1435, 1436);
 `;
 
@@ -171,8 +184,8 @@ describe("지역별 고객 사업장 PostgreSQL 읽기(#1435)", () => {
         { number: NUMBERS.two },
       ]);
       const second = await customer(owner, RUNNING, [
-        // 다른 체계의 같은 코드 글자와 경남 전체는 자리로 세지 않는다. 세종은 시군구 코드가 있어도 공고가 전체로만 나와 전체가 그 지역이다.
-        { number: NUMBERS.three, chosen: [OTHER_SCHEME, GYEONGNAM_ALL, SEJONG_ALL] },
+        // 다른 체계의 같은 코드 글자와 경남 전체는 자리로 세지 않는다. 세종은 시군구 코드를 골라도 세종 하나에 한 번만 센다.
+        { number: NUMBERS.three, chosen: [OTHER_SCHEME, GYEONGNAM_ALL, SEJONG_ALL, SEJONG_CITY] },
         { number: NUMBERS.unlinked, chosen: [GYEONGNAM_ALL] },
         { number: NUMBERS.one, revoked: true },
       ]);
@@ -200,17 +213,19 @@ describe("지역별 고객 사업장 PostgreSQL 읽기(#1435)", () => {
     await areaDatabase.expectOwnedContainersCleanedUp();
   }, 120_000);
 
-  test("시군구로 나누지 않는 시도는 전체에 세고, 한 공고가 연 지역이 여럿이면 모두에 세며, 번호가 업체 둘로 이어지면 공고 수를 모른다고 한다", async () => {
+  test("시도 하나가 한 자리인 시도는 구를 연 공고까지 모으되 다른 시도와 함께 연 공고는 세지 않고, 번호가 업체 둘로 이어지면 공고 수를 모른다고 한다", async () => {
     await areaDatabase.withDatabase(async ({ api, owner }) => {
       const only = await customer(owner, RUNNING, [
         { number: NUMBERS.busan },
         { number: NUMBERS.gwangju },
         { number: NUMBERS.doubled },
         { number: NUMBERS.unlinked, chosen: [OLD_GWANGJU_ALL] },
+        { number: NUMBERS.gyeonggi },
       ]);
       const view = await run(subject(api).list());
       expect(view.areas.map((row) => [row.area.code, row.businesses.map((placed) => [placed.business.registeredBusinessId, placed.areaNoticeCount])])).toEqual([
-        ["02000", [[only.registered[0], 3]]],
+        ["02000", [[only.registered[0], 4]]],
+        ["08709", [[only.registered[4], 1]]],
         ["18101", [[only.registered[1], 1]]],
         ["18102", [[only.registered[1], 1]]],
       ]);

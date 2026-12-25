@@ -138,26 +138,34 @@ export function eligibilitySidoCte(): SQL {
 }
 
 /**
- * `전체` 코드가 곧 그 지역인 시도다 — 서울, 부산, 대구, 인천, 대전, 울산, 제주, 세종. 이 시도는 공고의 참가제한지역을 시군구로 나누지 않는다. 2026-12-25의
- * 활성 build로 세면 이 시도의 최근 1년 공고는 99% 이상이 `전체`만 열렸고, 나머지 시도는 가장 높은 경기가 49.5%다. 옛 `광주/전체`(05000)와
- * `전남/전체`(13000)는 넣지 않는다. 두 지역의 공고는 전남광주(18)의 시군구 코드로 나온다.
+ * 시도 하나를 한 자리로 세는 시도의 접두사다 — 서울, 부산, 대구, 인천, 대전, 울산, 제주, 세종. 2026-12-25의 활성 build로 세면 이 시도를 연 최근 1년
+ * 공고는 99% 이상이 그 시도의 시군구 코드 없이 `전체`로 열렸고, 나머지 시도는 가장 높은 경기가 49.5%다. 옛 광주(05)와 전남(13)은 넣지 않는다. 두 지역의
+ * 공고는 전남광주(18)의 시군구 코드로 나온다.
  *
- * 코드 목록을 적어 두는 까닭은 비율을 그때그때 세면 경기처럼 절반 근처인 시도의 자리가 build마다 바뀌어서다.
+ * 목록을 적어 두는 까닭은 비율을 그때그때 세면 경기처럼 절반 근처인 시도의 자리가 build마다 바뀌어서다.
  */
-const UNDIVIDED_SIDO_AREA_CODES = ["01000", "02000", "03000", "04000", "06000", "07000", "16000", "17000"] as const;
+const UNDIVIDED_SIDO_PREFIXES = ["01", "02", "03", "04", "06", "07", "16", "17"] as const;
 
 /**
- * 고객 사업장의 자리를 세는 지역 코드다(ADR 0146 결정 7). 시군구로 나누는 시도의 `전체` 코드는 어느 시군구의 사업장인지 말해 주지 않아 뺀다. 자리를 세는
- * 쪽과 받을 수를 저장하는 쪽이 이 조각을 함께 써야 아무도 들 수 없는 지역에 받을 수가 생기지 않는다. `eligibility_area_code` CTE가 `with` 목록에
- * 있어야 한다.
+ * 참가제한지역 코드(`opened_code_value_id`)마다 고객 사업장의 자리를 세는 지역(`code_value_id`)이다(ADR 0146 결정 7). 시도 하나가 한 자리인 시도의
+ * 시군구 코드는 그 시도의 `전체`로 모으고(`undivided`), 시군구로 나누는 시도의 `전체` 코드는 어느 시군구의 사업장인지 말해 주지 않아 뺀다.
+ *
+ * 공고를 셀 때 `undivided`인 줄은 그 지역만 연 공고에서만 쓴다. 서울과 경기를 함께 연 공고에서는 `경기/전체`가 빠지므로, 그대로 세면 경기의 사업장이
+ * 서울 자리에 든다(2026-12-25 운영 자료에서 한 해 20건 이상 넣은 업체 5,084곳 가운데 413곳).
+ *
+ * 자리를 세는 쪽과 받을 수를 저장하는 쪽이 이 조각을 함께 써야 아무도 들 수 없는 지역에 받을 수가 생기지 않는다. `eligibility_area_code` CTE가 `with`
+ * 목록에 있어야 한다.
  */
 export function seatAreaCte(): SQL {
+  const undivided = sql`opened.sido_prefix in (${sql.join(UNDIVIDED_SIDO_PREFIXES.map((prefix) => sql`${prefix}`), sql`, `)})`;
   return sql`
     seat_area as materialized (
-      select code.code_value_id, code.code, code.scheme, code.label
-        from eligibility_area_code code
-       where code.code <> code.sido_prefix || '000'
-          or code.code in (${sql.join(UNDIVIDED_SIDO_AREA_CODES.map((code) => sql`${code}`), sql`, `)})
+      select opened.code_value_id as opened_code_value_id, ${undivided} as undivided,
+             seat.code_value_id, seat.code, seat.scheme, seat.label
+        from eligibility_area_code opened
+        join eligibility_area_code seat
+          on seat.code = case when ${undivided} then opened.sido_prefix || '000' else opened.code end
+       where ${undivided} or opened.code <> opened.sido_prefix || '000'
     )
   `;
 }

@@ -25,7 +25,8 @@ export interface AreaCapacityStore {
   /** 새것부터 `limit`줄이다. */
   changes(transaction: TransactionHandle, limit: number): Promise<readonly AreaCapacityChangeRecord[]>;
   /**
-   * 그 지역의 받을 수를 바꾸는 다른 요청을 이 transaction이 끝날 때까지 기다리게 한다. eaT 참가제한지역 코드가 아니면 false이고 아무것도 잠그지 않는다.
+   * 그 지역의 받을 수를 바꾸는 다른 요청을 이 transaction이 끝날 때까지 기다리게 한다. 고객 사업장의 자리를 세는 지역(ADR 0146 결정 7)이 아니면 false이고
+   * 아무것도 잠그지 않는다.
    */
   lockArea(transaction: TransactionHandle, codeValueId: bigint): Promise<boolean>;
   /** 정한 적이 없으면 null이다. */

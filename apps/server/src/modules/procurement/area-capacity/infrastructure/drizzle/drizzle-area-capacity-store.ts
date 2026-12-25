@@ -69,7 +69,7 @@ export class DrizzleAreaCapacityStore implements AreaCapacityStore {
   async lockArea(transaction: TransactionHandle, codeValueId: bigint): Promise<boolean> {
     const known = await firstRow(database(transaction), sql`
       with ${eligibilityAreaCodeCte()}, ${seatAreaCte()}
-      select 1 from seat_area where code_value_id = ${codeValueId}::bigint
+      select 1 from seat_area where code_value_id = ${codeValueId}::bigint limit 1
     `);
     if (known === undefined) return false;
     // 처음 정하는 지역에는 잠글 행이 없다. 지역 번호로 줄을 세워야 두 운영자가 같은 값을 동시에 저장해 두 줄이 생기지 않는다.
