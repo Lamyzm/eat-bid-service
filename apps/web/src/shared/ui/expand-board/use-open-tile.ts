@@ -9,6 +9,7 @@ import { parseAsString, useQueryState } from 'nuqs';
 import { useState } from 'react';
 
 import { historyBackWait } from '@/shared/lib/time-policy';
+import { useCloseOnBack } from '@/shared/lib/use-close-on-back';
 
 import { createTileHistory, isClosedBehind } from './tile-history';
 
@@ -57,5 +58,8 @@ export function useOpenTile() {
       closedBehind: () => isClosedBehind(urlBehind(), window.location.href, OPEN_TILE_SEARCH_KEY)
     })
   );
+  useCloseOnBack(OPEN_TILE_SEARCH_KEY, openId !== null, () => {
+    void setOpenId(null, { history: 'replace' });
+  });
   return { openId, open: history.open, close: history.close };
 }

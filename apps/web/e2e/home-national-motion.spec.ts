@@ -17,7 +17,8 @@ import { frame, openHome, sheet } from './support/home/home-page';
 import { groups, newsButton, rows, sidoLabels } from './support/home/national-board';
 
 const OPEN = '?open=national';
-const MINUTE = 60_000;
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
 const BOARD = '[data-tile="national"]';
 const LIST = '[data-slot="arriving-list"]';
 const FLASH = `${BOARD} [data-slot="sido-flash"] g`;
@@ -143,8 +144,9 @@ test('창을 가려 둔 동안에는 읽지도 움직이지도 않고, 돌아오
     if (request.url().includes('/api/v1/intake/')) reads.push(request.url());
   });
   await hideTab(page, true);
-  await page.clock.fastForward(30 * MINUTE);
-  await page.clock.runFor(MINUTE);
+  // 시계를 프레임마다 돌리면(`runFor`) 느린 기계에서 1분에 27초가 걸린다. 건너뛰며 때가 된 읽기만 부르고, 이어질 일이 있을 만큼만 돌린다.
+  for (let times = 0; times < 3; times += 1) await page.clock.fastForward(10 * MINUTE);
+  await page.clock.runFor(SECOND);
   expect(reads).toEqual([]);
   // 가려 둔 사이에 결과가 세 번 더 들어왔다.
   for (let times = 0; times < 3; times += 1) await addResults(page);

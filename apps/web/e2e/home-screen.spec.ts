@@ -12,6 +12,7 @@ import {
   openHome,
   settled,
   sheet,
+  signInHome,
   tileBoxes,
   toggle,
   watchShifts
@@ -27,6 +28,8 @@ import {
   recountWinners,
   sourceOf
 } from './support/home/recount';
+import { hydrated } from './support/hydrated';
+import { slowDevice } from './support/slow-device';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const LAPTOP = { width: 1366, height: 633 } as const;
@@ -126,8 +129,6 @@ test.describe('여닫기', () => {
     await openHome(page, { account: '10-quiet' });
     const height = await documentHeight(page);
     const before = await tileBoxes(page);
-    // 머리의 계정 자리는 세션을 다 읽으면 글이 짧아진다. 그 뒤부터 센다.
-    await expect(page.getByRole('banner').getByText('내 계정')).toBeVisible();
     const shifts = await watchShifts(page);
     for (const { id } of HOME_TILES) {
       for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
@@ -143,6 +144,22 @@ test.describe('여닫기', () => {
       }
     }
     expect(await shifts()).toBe(0);
+  });
+
+  test('느린 기기에서 칸을 열자마자 뒤로 가도 닫히고, 다시 열고 닫을 수 있다', async ({ page }) => {
+    await slowDevice(page);
+    await signInHome(page, '10-quiet');
+    await page.goto('/home');
+    await hydrated(toggle(page, 'results'));
+    await toggle(page, 'results').click();
+    await expect(page).toHaveURL(/\?open=results$/);
+    await page.goBack();
+    await expect(page.locator('[data-expanded]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/home$/);
+    await toggle(page, 'results').click();
+    await expect(toggle(page, 'results')).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-expanded]')).toHaveCount(0);
   });
 
   test('새로고침해도 펼친 칸과 고른 사업장이 그대로 열린다', async ({ page }) => {
@@ -225,8 +242,6 @@ test.describe('머리 자리', () => {
 
   test('업체를 골라 단추의 글이 바뀌어도 머리의 찾기 칸은 움직이지 않는다', async ({ page }) => {
     await openHome(page);
-    // 계정 자리는 세션을 읽는 동안 글이 더 길다. 다 읽은 뒤의 자리에서 견준다.
-    await expect(page.getByRole('banner').getByText('내 계정')).toBeVisible();
     const search = page.locator('[data-slot="workspace-search"]');
     const before = await search.boundingBox();
     await page.getByRole('button', { name: /전체 사업장 10곳/ }).click();

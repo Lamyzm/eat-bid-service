@@ -56,7 +56,6 @@ test.describe('수집 늦음', () => {
     const mark = head.locator('[data-slot="late-mark"]');
     const searchAt = async (account: string) => {
       await openHome(page, { account });
-      await expect(head.getByText('내 계정')).toBeVisible();
       const places = [];
       for (const width of [1366, 1180, 1024]) {
         await page.setViewportSize({ width, height: 750 });

@@ -74,6 +74,10 @@ export async function openHome(
   await signInHome(page, account);
   await page.goto(`/home${search}`);
   await homeReady(page);
+  // 머리의 계정 자리는 세션을 다 읽으면 글이 짧아져 옆의 사업장 단추가 밀린다. 그 뒤에 돌려줘야 시험이 그 밀림을 세지 않는다.
+  await expect(page.getByRole('banner').getByRole('button', { name: '계정 메뉴' })).toHaveText(
+    /내 계정$/
+  );
 }
 
 /** 화면을 열기 전에 계정만 바꾼다. `use.storageState`의 세션 쿠키를 덮어쓴다. */
