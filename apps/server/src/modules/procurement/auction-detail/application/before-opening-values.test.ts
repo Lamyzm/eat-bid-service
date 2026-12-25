@@ -46,6 +46,8 @@ function harness(options: {
   readonly deadlineAt?: Temporal.Instant | null;
   /** 마감 시각 기준으로 고를 때 사업장마다 나올 칸이다. 없으면 1 학습·2 구간·3 전국 규칙이다. */
   readonly cells?: Readonly<Record<string, NoticeValueCellRecord>>;
+  /** 한 계정의 사업장끼리 값을 나누는 서버인가다. 주지 않으면 꺼짐이다. */
+  readonly splitsValues?: boolean;
 }) {
   const participationAsks: Temporal.Instant[] = [];
   const computeCalls: NoticeValueRowsInput[] = [];
@@ -91,7 +93,7 @@ function harness(options: {
     },
   };
   const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input.entries); } };
-  const subject = new DecideBeforeOpeningValues(openAuctions, rows, facts, ledger);
+  const subject = new DecideBeforeOpeningValues(openAuctions, rows, facts, ledger, options.splitsValues ?? false);
   const read = async () => (await subject.decide({
     workspaceId: 11n,
     auction: {
@@ -161,6 +163,22 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     expect(third?.kind === "value" && third.nationalReason).toBeNull();
     // 업체 없는 사업장은 고르지 않는다.
     expect(computeCalls.map((call) => call.businessIds)).toEqual([[1n, 2n]]);
+  });
+
+  test("배정해 기록한 값은 계정 장부의 전국 줄보다 앞서고, 배정하지 않은 전국 값은 앞서지 않는다(#1347)", async () => {
+    const served: ServedValueRecord[] = [
+      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+    ];
+    const assigned = (text: string) => {
+      const cell = valueCell("national-rule", text) as Extract<NoticeValueCellRecord, { kind: "value" }>;
+      return { ...cell, value: { ...cell.value, source: { kind: "assigned", entry: null } } } as NoticeValueCellRecord;
+    };
+    const cells = { 1: valueCell("learned", "88.1000"), 2: valueCell("national-rule", "88.4400"), 3: assigned("88.5500") };
+    const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", served, cells, splitsValues: true });
+    const rows = await read();
+    expect(rows.map((row) => row.eatbid.kind === "value" ? String(row.eatbid.position.baseRelativeRate) : row.eatbid.kind))
+      .toEqual(["88.1000", "88.0500", "88.5500"]);
+    expect(computeCalls[0]).toMatchObject({ purpose: "closed", businessIds: [1n, 2n, 3n] });
   });
 
   test("마감 뒤 재료를 읽지 못한 사업장은 전국 줄이 있어도 전국 값으로 메우지 않는다(#1308)", async () => {

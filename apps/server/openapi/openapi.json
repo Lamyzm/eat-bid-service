@@ -6034,6 +6034,21 @@
           {
             "additionalProperties": false,
             "properties": {
+              "state": {
+                "enum": [
+                  "not-opened"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
               "reason": {
                 "enum": [
                   "area-unset"
@@ -20161,6 +20176,21 @@
               "state"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-opened"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
           }
         ],
         "type": "object"
@@ -20342,7 +20372,8 @@
                   "floor-rate-excluded",
                   "no-pass",
                   "not-computed",
-                  "not-offered"
+                  "not-offered",
+                  "not-opened"
                 ],
                 "type": "string"
               }
@@ -34781,11 +34812,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "value-models"
+                  "value-models",
+                  "not-opened"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
@@ -35049,11 +35081,12 @@
                   "business-values",
                   "business-cells",
                   "firm-cell",
-                  "value-models"
+                  "value-models",
+                  "not-opened"
                 ],
                 "type": "string"
               },
-              "maxItems": 7,
+              "maxItems": 8,
               "minItems": 1,
               "type": "array"
             }
@@ -37688,11 +37721,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "value-models"
+                  "value-models",
+                  "not-opened"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }

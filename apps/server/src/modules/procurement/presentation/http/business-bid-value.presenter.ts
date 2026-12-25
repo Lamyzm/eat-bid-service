@@ -11,7 +11,7 @@ import type {
 } from "@eatbid/contracts";
 
 import { bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
-import type { BusinessValueRecord } from "../../application/decide-business-value";
+import type { AccountValueRecord, BusinessValueRecord } from "../../application/decide-business-value";
 import type { BusinessBidValueRecord } from "../../application/get-business-bid-value";
 import type { OpenAuctionRecord } from "../../application/open-auction-reader";
 import { businessValueModelsWire } from "./value-models.presenter";
@@ -39,10 +39,11 @@ export function businessValueMethodWire(method: Extract<BusinessValueRecord, { k
   return method === "segment-pick" ? "market-pick" : method;
 }
 
-export function businessValueWire(value: BusinessValueRecord): BusinessValueWire {
+export function businessValueWire(value: AccountValueRecord): BusinessValueWire {
   return value.kind === "value"
     ? { state: "value", method: businessValueMethodWire(value.method), position: learnedPositionWire(value.position) }
-    : { state: value.kind };
+    // 배포된 확장과 옛 web이 strict 응답으로 읽는 칸이라 새 상태를 싣지 않는다.
+    : { state: value.kind === "not-opened" ? "not-computed" : value.kind };
 }
 
 /**
@@ -55,6 +56,8 @@ function legacyCellOf(value: Extract<BusinessValueRecord, { kind: "value" }>): B
     // 이번 달 선정으로 낸 값(ADR 0124)도 옛 칸에 그 까닭을 말할 자리가 없어 전국 규칙과 같이 값 없음으로 낸다.
     case "selected-market":
     case "selected-segment":
+    // 형제 사업장과 나눠 배정한 값(ADR 0142)도 같다. 옛 확장에 나누기 전 값을 내면 사이트와 다른 값이 된다.
+    case "assigned":
     case "rule": return null;
   }
 }

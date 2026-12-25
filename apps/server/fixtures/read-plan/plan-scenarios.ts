@@ -16,6 +16,10 @@ import { DrizzleReadinessReader } from "../../src/modules/account/infrastructure
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
 import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
+import {
+  recentBiddersQuery,
+  valueSplitStateQuery,
+} from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -902,6 +906,16 @@ export const planScenarios: readonly PlanScenario[] = [
     run: async ({ database, samples }) => {
       await new DrizzleBusinessAreaReader(database).read(samples.workspaceId, windowBefore(samples, 365));
       await database.execute(businessAreaQuery([1n], [samples.supplierPartyId], windowBefore(samples, 365)));
+    },
+  },
+  {
+    reader: procurementFeature("shared/value-split", "drizzle-value-split-store.ts"),
+    name: "공고 상세·확장 — 값 나누기 배정",
+    // 배정 읽기와, 처음 배정할 때 번호 순서를 정하는 지난 1년 투찰 조회다(#1347).
+    run: async ({ database, samples }) => {
+      const auctionAttemptIds = [samples.auctionAttemptId];
+      await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, businessNumbers: ["0000000000"], auctionAttemptIds }));
+      await database.execute(recentBiddersQuery({ auctionAttemptIds, supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) }));
     },
   },
   {
