@@ -3,7 +3,7 @@
  */
 'use client';
 
-import type { CSSProperties } from 'react';
+import { type CSSProperties } from 'react';
 
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';

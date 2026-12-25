@@ -1,7 +1,7 @@
 /** @module 책임: 펼친 지난 낙찰 칸을 잇는다 — 고른 것, 회차와 명단과 방식별 값, 그림 판, 오른쪽 명단. */
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
@@ -14,15 +14,15 @@ import { useValuesOf } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-v
 import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { valuedAuctionIds } from '@/app/(workspace)/auctions/[auctionId]/_utils/first-reads';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import { useLinePick } from '../hooks/use-line-pick';
 import { usePastRegion } from '../hooks/use-past-region';
 import { usePastRounds } from '../hooks/use-past-rounds';
 import { usePastView, type PastPicks } from '../hooks/use-past-view';
 import { useShownRounds } from '../hooks/use-shown-rounds';
+import { flipParty, namePick } from '../utils/line-pick';
 import { hasMixedFloor } from '../utils/past-cells';
 import { pastLines } from '../utils/past-lines';
 import { firmsOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
-import { nameRows } from '../utils/round-names';
+import { namesStateOf, nameRows } from '../utils/round-names';
 import { PastNames } from './past-names';
 import { PastRead } from './past-read';
 import { PastStage } from './past-stage';
@@ -38,18 +38,6 @@ export default function PastFull() {
       {([timed, all]) => <PastBoard picks={picks} timed={timed} all={all} />}
     </ReadFull>
   );
-}
-
-/** 고른 공고의 명단이 아직 책에 없을 때다. */
-function missingState({
-  waiting,
-  failed
-}: {
-  readonly waiting: boolean;
-  readonly failed: boolean;
-}) {
-  if (waiting) return 'waiting';
-  return failed ? 'failed' : 'ready';
 }
 
 function PastBoard({
@@ -113,13 +101,32 @@ function PastBoard({
     [pickedRound, book, own, ownParty, values]
   );
   const firms = useMemo(() => firmsOf(rounds, book), [rounds, book]);
-  const { pick, flipParty } = useLinePick(lines, ownParty, { showLine, flipFirm });
-  const nameOf = (round: Round, party: string) =>
-    book.get(round.auctionId)?.find((row) => row.party === party)?.name ?? '이름 없는 업체';
+  const pick = useMemo(
+    () => namePick(lines, ownParty, { showLine, flipFirm }),
+    [lines, ownParty, showLine, flipFirm]
+  );
+  const onFirm = useCallback(
+    (party: string, name: string) =>
+      flipParty(lines, ownParty, { showLine, flipFirm }, party, name),
+    [lines, ownParty, showLine, flipFirm]
+  );
+  const nameOf = useCallback(
+    (round: Round, party: string) =>
+      book.get(round.auctionId)?.find((row) => row.party === party)?.name ?? '이름 없는 업체',
+    [book]
+  );
+  const onPick = useCallback((auctionId: string) => change({ picked: auctionId }), [change]);
 
-  const namesState =
-    pickedRound === undefined || book.has(pickedRound.auctionId) ? 'ready' : missingState(roster);
   const several = compare || view.items.length !== 1;
+  const { offset, joined } = view;
+  const drawn = useMemo(
+    () => ({
+      picture: { rounds, lines, active, compare, offset, joined },
+      items: several,
+      uncounted: waiting || failed
+    }),
+    [rounds, lines, active, compare, offset, joined, several, waiting, failed]
+  );
   return (
     <TileFull>
       <TileSide>
@@ -138,7 +145,7 @@ function PastBoard({
             firstItems={notice.items}
           />
         </div>
-        {rounds.length === 0 ? (
+        {drawn.picture.rounds.length === 0 ? (
           <NoMatch
             onReset={
               view.items.join(',') === notice.items.join(',')
@@ -149,21 +156,12 @@ function PastBoard({
           />
         ) : (
           <PastStage
-            picture={{
-              rounds,
-              lines,
-              active,
-              compare,
-              offset: view.offset,
-              joined: view.joined
-            }}
-            items={several}
-            uncounted={waiting || failed}
+            {...drawn}
             nameOf={nameOf}
             onHover={setHovered}
-            onPick={(auctionId) => change({ picked: auctionId })}
+            onPick={onPick}
             onShow={showLine}
-            onFirm={flipParty}
+            onFirm={onFirm}
           />
         )}
       </TileSide>
@@ -173,7 +171,7 @@ function PastBoard({
         firms={firms}
         own={own}
         pick={pick}
-        state={namesState}
+        state={namesStateOf(pickedRound, roster)}
       />
     </TileFull>
   );
