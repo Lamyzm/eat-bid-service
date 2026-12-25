@@ -195,8 +195,8 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 | B-17 | `legacy-peer-deps`·`shamefully-hoist` 금지 | 적용 | `apps/web/.npmrc`·`apps/server/.npmrc` 삭제(#495) | — |
 | B-18 | Actions SHA 고정 | 적용 | `infra/tests/test_actions_pinning.py`(모든 `uses`를 40자 SHA + 판 주석으로 강제) | — |
 | B-19 | gitleaks 이력 1회 + PR, push protection | 적용 | `validate.yml:382` `gitleaks git . --redact`, `.gitleaksignore`(이유와 함께) | — |
-| B-20 | `pnpm audit`·osv-scanner를 CI에 | 미적용 | grep `pnpm audit|osv-scanner|pip-audit` → 0. Dependabot 보안 PR과 Trivy 이미지 스캔(`build.yml`, 경로 조건 PR)이 대신한다 | Trivy가 이미지 안의 의존성까지 본다. 따로 들일지는 다음 공급망 손질(§10-9) |
-| B-21 | Renovate·Dependabot 보안 PR | 적용 | `.github/dependabot.yml`(주 1회, cooldown 3일, 열린 PR 상한) | — |
+| B-20 | `pnpm audit`·osv-scanner를 CI에 | 미적용 | grep `pnpm audit|osv-scanner|pip-audit` → 0. Trivy 이미지 스캔(`build.yml`, 경로 조건 PR)과 Dependabot 보안 알림(B-21)이 대신한다. 알림은 PR을 막지 않는다 | Trivy는 이미지 안의 의존성까지 본다. 따로 들일지는 다음 공급망 손질(§10-9) |
+| B-21 | Renovate·Dependabot 보안 PR | 부분 | 보안 알림은 켜져 있고(2026-12-25부터) 보안 수정 PR을 저절로 여는 기능은 꺼 둔다. `.github/dependabot.yml`은 버전 업데이트 PR만 연다(주 1회, cooldown 3일, 열린 PR 상한) | 알림은 사람이 읽고 올릴 것을 정한다(#1432) |
 | B-22 | AWS 계정 기준선 | 해당 없음 | AWS 없음 | — |
 | B-23 | SSRF 가드(사용자 URL 기능 전에) | 해당 없음 | 사용자가 URL을 넣는 기능 없음 | 생기면 그때 |
 | B-24 | 로그·Sentry PII redact + 시험 1개 | 부분 | gitleaks는 `--redact`. 서버 로그 redact 규칙·시험은 서버 경로 | #571 |
