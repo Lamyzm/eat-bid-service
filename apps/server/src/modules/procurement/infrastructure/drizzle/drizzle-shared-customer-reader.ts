@@ -2,16 +2,16 @@
  * @module 책임: 함께 넣은 고객 port를 사업장 공고 집합(투찰 → 넣을 지역)과 그 교집합의 집합 SQL로 구현한다(admin-ia spec §3, #707).
  *
  * 투찰 집합은 업체 장부(`auctionLedgerBySupplierQuery`)와 같은 규칙으로 고른다 — 회차 요약이 고른 개정본 명단에 그 업체 투찰이 있는 회차. 업체 화면이 두
- * 수를 나란히 보이므로 build 뒤에 수집한 결과도 장부와 같은 관계(ADR 0140)로 읽는다. 사업자번호→업체 대조는 계정 모듈의 조각 하나를 그대로 쓴다(ADR 0032 §7).
+ * 수를 나란히 보이므로 build 뒤에 수집한 결과도 장부와 같은 관계(ADR 0140)로 읽는다. 사업자번호→업체 대조는 공용 조각 하나를 그대로 쓴다(ADR 0032 §7).
  */
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
-import { supplierPartyOf } from "../../../account/infrastructure/drizzle/registered-business-queries";
 import { rows, type AccountDatabase } from "../../../account/infrastructure/drizzle/account-sql";
 import { roundSummaryRelation, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import { readRoundSummarySource } from "../../../../platform/database/round-summary/round-summary-source";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
+import { supplierPartyOf } from "../../../../platform/database/supplier-party-of-number";
 import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
 import type {
   SharedAttemptRecord,
