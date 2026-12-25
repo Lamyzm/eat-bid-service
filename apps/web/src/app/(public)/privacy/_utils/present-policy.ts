@@ -10,14 +10,14 @@ import {
 
 export interface PolicyChange {
   readonly section: string;
-  /** 한 절에서 여러 항목이 바뀌면 항목마다 한 줄이다. */
-  readonly before: readonly string[];
-  readonly after: readonly string[];
+  readonly rows: readonly PolicyChangeRow[];
 }
 
-/** 한쪽에만 있는 문장은 반대쪽 칸을 비우지 않고 까닭을 적는다. */
-const ADDED = '(신규)';
-const REMOVED = '(삭제)';
+export interface PolicyChangeRow {
+  readonly label: '변경 전' | '변경 후' | '추가' | '삭제';
+  /** 한 절에서 여러 항목이 바뀌면 항목마다 한 문장이다. */
+  readonly sentences: readonly string[];
+}
 
 interface EditionSection {
   readonly section: string;
@@ -34,9 +34,9 @@ const EDITION_SECTIONS = {
     section: '2. 처리하는 개인정보 항목과 수집 방법',
     lines: ({ signupItems }) => signupItems.map(itemText)
   },
-  extensionNoticeOpening: {
+  extensionOpenInEat: {
     section: '12. 크롬 확장: eaT에서 하는 일',
-    lines: ({ extensionNoticeOpening }) => extensionNoticeOpening
+    lines: ({ extensionOpenInEat }) => extensionOpenInEat
   },
   extensionEatPermission: {
     section: '12. 크롬 확장: 확장이 쓰는 권한',
@@ -87,15 +87,20 @@ export function changesBetween(
     const [was, is] = [lines(before), lines(after)];
     const gone = was.filter((line) => !is.includes(line));
     const fresh = is.filter((line) => !was.includes(line));
-    if (gone.length === 0 && fresh.length === 0) return [];
-    return [
-      {
-        section,
-        before: gone.length === 0 ? [ADDED] : gone,
-        after: fresh.length === 0 ? [REMOVED] : fresh
-      }
-    ];
+    const rows = changeRows(gone, fresh);
+    return rows.length === 0 ? [] : [{ section, rows }];
   });
+}
+
+/** 그 절에서 한쪽 방침에만 문장이 있으면 견줄 짝이 없다. 빈 `변경 전`을 세우지 않고 추가인지 삭제인지로 적는다. */
+function changeRows(gone: readonly string[], fresh: readonly string[]): readonly PolicyChangeRow[] {
+  if (gone.length === 0 && fresh.length === 0) return [];
+  if (gone.length === 0) return [{ label: '추가', sentences: fresh }];
+  if (fresh.length === 0) return [{ label: '삭제', sentences: gone }];
+  return [
+    { label: '변경 전', sentences: gone },
+    { label: '변경 후', sentences: fresh }
+  ];
 }
 
 function itemText([name, items, method]: PolicyItemRow): string {

@@ -38,34 +38,49 @@ describe('변경 전·후', () => {
     expect(policyChanges(first)).toEqual([]);
   });
 
-  test('바뀐 문장은 앞 방침의 문장과 나란히, 더한 목적과 항목은 (신규)로 적는다', () => {
+  test('바뀐 문장은 앞 방침의 문장과 나란히, 더한 목적과 항목은 추가로 적는다', () => {
     expect(policyChanges(second)).toEqual([
       {
         section: '1. 개인정보를 처리하는 목적',
-        before: ['(신규)'],
-        after: ['이용권 발급 전 가입 정보 확인을 위한 연락']
+        rows: [{ label: '추가', sentences: ['이용권 발급 전 가입 정보 확인을 위한 연락'] }]
       },
       {
         section: '2. 처리하는 개인정보 항목과 수집 방법',
-        before: ['(신규)'],
-        after: second.signupItems.map(([name, items, method]) => `${name}: ${items} (${method})`)
+        rows: [
+          {
+            label: '추가',
+            sentences: second.signupItems.map(
+              ([name, items, method]) => `${name}: ${items} (${method})`
+            )
+          }
+        ]
       },
       {
         section: '12. 크롬 확장: eaT에서 하는 일',
-        before: ['(신규)'],
-        after: second.extensionNoticeOpening
+        rows: [{ label: '추가', sentences: second.extensionOpenInEat }]
       },
       {
         section: '12. 크롬 확장: 확장이 쓰는 권한',
-        before: [first.extensionEatPermission],
-        after: [second.extensionEatPermission]
+        rows: [
+          { label: '변경 전', sentences: [first.extensionEatPermission] },
+          { label: '변경 후', sentences: [second.extensionEatPermission] }
+        ]
       },
       {
         section: '13. 방침 변경',
-        before: [first.previousPolicies],
-        after: [second.previousPolicies]
+        rows: [
+          { label: '변경 전', sentences: [first.previousPolicies] },
+          { label: '변경 후', sentences: [second.previousPolicies] }
+        ]
       }
     ]);
+  });
+
+  test('어느 방침의 변경 표에도 같은 절 이름이 두 번 나오지 않는다', () => {
+    for (const edition of POLICY_EDITIONS) {
+      const sections = policyChanges(edition).map(({ section }) => section);
+      expect(new Set(sections).size).toBe(sections.length);
+    }
   });
 
   const before: PolicyEdition = {
@@ -87,19 +102,43 @@ describe('변경 전·후', () => {
     expect(changesBetween(before, after)).toEqual([
       {
         section: '2. 처리하는 개인정보 항목과 수집 방법',
-        before: ['가입 정보 입력: 이름, 전화번호 (직접 입력)'],
-        after: ['가입 정보 입력: 이름 (직접 입력)']
+        rows: [
+          { label: '변경 전', sentences: ['가입 정보 입력: 이름, 전화번호 (직접 입력)'] },
+          { label: '변경 후', sentences: ['가입 정보 입력: 이름 (직접 입력)'] }
+        ]
       }
     ]);
   });
 
-  test('항목을 지우면 변경 후를 (삭제)로 적는다', () => {
+  test('한 절에서 항목을 고치면서 새 항목도 더하면 둘 다 변경 후에 적는다', () => {
+    const after: PolicyEdition = {
+      ...before,
+      signupItems: [
+        ['가입 정보 입력', '이름', '직접 입력'],
+        ['약관 동의', '동의 일시', '자동 기록'],
+        ['추천인', '추천인 이름', '직접 입력']
+      ]
+    };
+    expect(changesBetween(before, after)).toEqual([
+      {
+        section: '2. 처리하는 개인정보 항목과 수집 방법',
+        rows: [
+          { label: '변경 전', sentences: ['가입 정보 입력: 이름, 전화번호 (직접 입력)'] },
+          {
+            label: '변경 후',
+            sentences: ['가입 정보 입력: 이름 (직접 입력)', '추천인: 추천인 이름 (직접 입력)']
+          }
+        ]
+      }
+    ]);
+  });
+
+  test('항목을 지우면 그 항목을 삭제로 적는다', () => {
     const after: PolicyEdition = { ...before, signupItems: before.signupItems.slice(0, 1) };
     expect(changesBetween(before, after)).toEqual([
       {
         section: '2. 처리하는 개인정보 항목과 수집 방법',
-        before: ['약관 동의: 동의 일시 (자동 기록)'],
-        after: ['(삭제)']
+        rows: [{ label: '삭제', sentences: ['약관 동의: 동의 일시 (자동 기록)'] }]
       }
     ]);
   });

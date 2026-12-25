@@ -3,6 +3,9 @@
  *
  * 문장은 확장이 실제로 읽고 보내는 값과 한 줄씩 맞아야 한다(`apps/extension/README.md`의 #270·#272 절, ADR 0077). 확장이 읽거나
  * 보내는 값을 바꾸는 변경은 이 절과 `apps/extension/STORE.md`의 데이터 사용 공개를 같이 고친다.
+ *
+ * 시행일마다 다른 문장은 `_utils/policy-editions`에서 받는다. 여기 있는 문장을 고치면 이미 시행한 방침의 글도 바뀌므로, 바꿀 문장은 먼저
+ * 그 목록으로 옮기고 새 방침에서 바꾼다.
  */
 import type { PolicyEdition } from '@/app/(public)/privacy/_utils/policy-editions';
 import { LegalList, LegalSection } from '@/shared/ui/legal-document';
@@ -72,7 +75,7 @@ export function ExtensionPolicy({ edition }: { readonly edition: PolicyEdition }
             입찰서를 내거나 서명하지 않고 eaT 저장 주소를 부르지 않습니다. 입찰서 제출과 서명은
             사용자가 eaT에서 합니다.
           </p>
-          {edition.extensionNoticeOpening.map((paragraph) => (
+          {edition.extensionOpenInEat.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
         </LegalSection>

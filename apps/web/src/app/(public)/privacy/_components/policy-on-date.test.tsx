@@ -37,7 +37,13 @@ describe('방침 화면(/privacy)', () => {
     const screen = render(<PolicyOnDate now={midnight.subtract({ milliseconds: 1 })} />);
     expect(screen.getByText(`시행일 ${policyDateText(first.effectiveDate)}`)).toBeDefined();
     const notice = screen.getByRole('region', { name: noticeTitle });
-    expect(within(notice).getByRole('table', { name: '변경 전과 변경 후' })).toBeDefined();
+    const change = within(notice).getByRole('table', { name: '절별 변경 내용' });
+    const rows = within(change)
+      .getAllByRole('row')
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(rows).toContainEqual(['추가', '이용권 발급 전 가입 정보 확인을 위한 연락']);
+    expect(rows).toContainEqual(['변경 전', first.extensionEatPermission]);
+    expect(rows).toContainEqual(['변경 후', second.extensionEatPermission]);
     expect(
       within(notice).getByRole('link', { name: '개정 방침 전문 보기' }).getAttribute('href')
     ).toBe(`/privacy/${second.effectiveDate}`);
@@ -74,6 +80,6 @@ describe('방침 화면(/privacy)', () => {
         .getByRole('link', { name: /^이전 방침/ })
         .getAttribute('href')
     ).toBe(`/privacy/${first.effectiveDate}`);
-    expect(within(change).getByRole('table', { name: '변경 전과 변경 후' })).toBeDefined();
+    expect(within(change).getByRole('table', { name: '절별 변경 내용' })).toBeDefined();
   });
 });
