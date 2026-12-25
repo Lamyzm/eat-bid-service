@@ -1,6 +1,6 @@
 /**
- * @module 책임: 표를 어디부터 보일지 정한다. 그림에 없는 공고로 건너뛰면 그 묶음부터, 공고를 보고 돌아오면 보던 자리부터 보인다. 다른 날·지역·순서의 표는 새로
- * 서므로 맨 위부터다. 넓은 창에서는 표 상자만 움직이고 화면은 제자리에 둔다.
+ * @module 책임: 표를 어디부터 보일지 정한다. 그림에 없는 공고로 건너뛰면 그 묶음부터, 공고를 보고 돌아오면 보던 자리와 초점부터 돌려준다. 다른 날·지역·순서의
+ * 표는 새로 서므로 맨 위부터다. 넓은 창에서는 표 상자만 움직이고 화면은 제자리에 둔다.
  */
 'use client';
 
@@ -15,15 +15,24 @@ export function useTablePlace(
   onArrive: () => void
 ): RefObject<HTMLDivElement | null> {
   const box = useRef<HTMLDivElement>(null);
-  const left = useRef(0);
+  const left = useRef<{ readonly top: number; readonly focused: Element | null }>({
+    top: 0,
+    focused: null
+  });
 
-  // 떠난 화면은 자리가 없어(`display: none`) 브라우저가 상자의 스크롤을 버린다. 떠날 때 적어 두었다가 돌아오면 되돌린다.
+  // 떠난 화면은 자리가 없어(`display: none`) 브라우저가 상자의 스크롤과 초점을 버린다. 떠날 때 적어 두었다가 돌아오면 되돌린다.
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null) return;
-    element.scrollTop = left.current;
+    const { top, focused } = left.current;
+    element.scrollTop = top;
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
     return () => {
-      left.current = element.scrollTop;
+      const active = document.activeElement;
+      left.current = {
+        top: element.scrollTop,
+        focused: element.contains(active) ? active : null
+      };
     };
   }, []);
 

@@ -1,7 +1,10 @@
 /** @module 책임: 고른 날·지역·범위를 제목 줄과 그림 자리에 이어 준다. 제목과 단추는 고르는 즉시 바뀌고, 그림은 그날의 본문이 온 뒤에 바뀐다. */
 'use client';
 
+import { customerStateCopy } from '@eatbid/state-words';
+
 import { AccountBusinessPicker } from '@/entities/business-picker/components/account-business-picker';
+import { notifyFailure } from '@/shared/ui/notify';
 
 import { AreaPicker } from '../_area/components/area-picker';
 import { WhoPicker } from '../_area/components/who-picker';
@@ -60,6 +63,12 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
     drawn: body?.day === today ? awardedIn(body) : null
   });
   const openDay = (next: string) => void setSearch({ day: next });
+  const takeFresh = async () => {
+    if (await reread()) return;
+    // 그림은 그대로 남으므로 받지 못했다는 것을 따로 알린다.
+    const { title } = customerStateCopy('cell.read-failed', { subject: '새 결과' });
+    notifyFailure(title, { id: 'openings-fresh' });
+  };
 
   return (
     <OpeningsFrame
@@ -87,7 +96,7 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
             fresh === null ? null : (
               <FreshButton
                 fresh={fresh}
-                onClick={fresh.kind === 'redraw' ? reread : () => openDay(today)}
+                onClick={fresh.kind === 'redraw' ? () => void takeFresh() : () => openDay(today)}
               />
             )
           }

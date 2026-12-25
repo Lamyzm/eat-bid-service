@@ -24,10 +24,11 @@ export function paintText(
   const { context, layout } = stage;
   context.save();
   context.globalAlpha = alpha;
+  const rates = layout.few && ratesFit(stage);
   layout.boxes.forEach((box, index) => {
     paintScale(stage, box, captions.floors[index] ?? null);
     if (layout.sort === 'bidders') paintBidders(stage, box);
-    else if (layout.few) paintFewNames(stage, box, nearestGap);
+    else if (layout.few) paintFewNames(stage, box, { rates, nearestGap });
   });
   paintTitles(stage, captions);
   paintAwards(stage, captions, alpha);
@@ -81,30 +82,43 @@ function paintBidders({ context, layout, colors, font, xOf }: Stage, box: Box): 
   }
 }
 
-function paintFewNames(stage: Stage, box: Box, nearestGap: string | null): void {
-  const { context, layout, colors, font, plotBottom, xOf } = stage;
-  const { unit, pitch, nearest } = layout;
+const fewFont = ({ font }: Stage, weight: 600 | 700) => font(weight, 13);
+const fewRoom = ({ layout: { pitch, unit } }: Stage) => pitch - 4 * unit;
+
+/** 숫자가 잘리면 다른 값으로 읽힌다. 한 줄이라도 넘치면 이 그림에는 낙찰값을 적지 않는다. 고른 공고의 값은 아래 줄에 있다. */
+function ratesFit(stage: Stage): boolean {
+  const face = fewFont(stage, 700);
+  const room = fewRoom(stage);
+  return stage.layout.boxes.every(({ lanes }) =>
+    lanes.every(({ item }) => textWidth(stage.context, item.notice.award.rate.text, face) <= room)
+  );
+}
+
+function paintFewNames(
+  stage: Stage,
+  box: Box,
+  { rates, nearestGap }: { readonly rates: boolean; readonly nearestGap: string | null }
+): void {
+  const { context, layout, colors, plotBottom, xOf } = stage;
+  const { unit, nearest } = layout;
   box.lanes.forEach((lane, index) => {
     const x = xOf(box.start + index);
     const mine = lane.item.mine !== null;
     const { school, award } = lane.item.notice;
-    const line = (text: string, row: number, color: string, weight: 600 | 700) => {
-      const face = font(weight, 13);
+    const line = (text: string, row: number, face: string, color: string) =>
       writeText(
         context,
-        fitText(context, text, face, pitch - 4 * unit),
+        text,
         { x, y: plotBottom + row * unit },
         { font: face, color, align: 'center' }
       );
-    };
-    line(
-      shortSchoolName(school),
-      FEW_ROWS.school,
-      mine ? colors.mineText : colors.ink,
-      mine ? 700 : 600
-    );
-    line(award.rate.text, FEW_ROWS.award, colors.awardText, 700);
-    if (lane === nearest && nearestGap !== null) paintNearestGap(stage, box, x, nearestGap);
+    const face = fewFont(stage, mine ? 700 : 600);
+    const name = fitText(context, shortSchoolName(school), face, fewRoom(stage));
+    line(name, FEW_ROWS.school, face, mine ? colors.mineText : colors.ink);
+    if (rates) line(award.rate.text, FEW_ROWS.award, fewFont(stage, 700), colors.awardText);
+    // 이름이 없는 줄 아래에 차이만 적으면 어느 공고의 값인지 알 수 없다.
+    if (lane === nearest && name !== '' && nearestGap !== null)
+      paintNearestGap(stage, box, nearestGap, { x, row: rates ? FEW_ROWS.gap : FEW_ROWS.award });
   });
 }
 
@@ -112,17 +126,17 @@ function paintFewNames(stage: Stage, box: Box, nearestGap: string | null): void 
 function paintNearestGap(
   { context, layout: { unit }, colors, font, plotBottom }: Stage,
   box: Box,
-  lane: number,
-  text: string
+  text: string,
+  lane: { readonly x: number; readonly row: number }
 ): void {
   const face = font(700, 13);
   const half = textWidth(context, text, face) / 2 + 4 * unit;
   if (2 * half > box.width) return;
-  const x = Math.min(box.x + box.width - half, Math.max(box.x + half, lane));
+  const x = Math.min(box.x + box.width - half, Math.max(box.x + half, lane.x));
   writeText(
     context,
     text,
-    { x, y: plotBottom + FEW_ROWS.gap * unit },
+    { x, y: plotBottom + lane.row * unit },
     { font: face, color: colors.mineText, align: 'center' }
   );
 }

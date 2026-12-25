@@ -5,7 +5,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { rewriteMarks, stopRewriting } from './support/home/home-intake';
-import { signInHome, watchShifts } from './support/home/home-page';
+import { watchShifts } from './support/home/home-motion';
+import { signInHome } from './support/home/home-page';
 import { sidoId } from '../src/app/(workspace)/home/__fixtures__/national-regions';
 import { openingDayAt } from './support/openings/notices';
 import {
@@ -17,6 +18,7 @@ import {
   holdDays,
   openOpenings,
   openingsReady,
+  resultsComing,
   stage
 } from './support/openings/openings-page';
 
@@ -27,6 +29,8 @@ test.afterEach(stopRewriting);
 const collected = (page: Page, at: string) =>
   page.locator('#main-content p').filter({ hasText: `마지막 수집${at}` });
 const heading = (page: Page) => page.getByRole('heading', { level: 1 }).filter({ visible: true });
+/** 모든 화면이 함께 쓰는 위 머리의 오른쪽 묶음이다. 계정을 읽고 나면 글이 짧아져 옮겨 가므로, 이 화면의 밀림으로 세지 않는다. */
+const SHELL_ACCOUNT = '[data-slot="workspace-header-inner"] > div';
 
 test('처음 읽는 동안 그림 자리에 불러오는 중이라고 쓰고, 다 읽은 뒤에도 자리가 그대로다', async ({
   page
@@ -37,7 +41,7 @@ test('처음 읽는 동안 그림 자리에 불러오는 중이라고 쓰고, �
   await expect(stage(page).getByText('불러오는 중이에요')).toBeVisible();
   await expect(heading(page)).toHaveText(headingOf('usual'));
   const waiting = await stage(page).boundingBox();
-  const shifted = await watchShifts(page);
+  const shifted = await watchShifts(page, SHELL_ACCOUNT);
   await release();
   await expect(stage(page).getByText('불러오는 중이에요')).toHaveCount(0);
   expect(await stage(page).boundingBox()).toEqual(waiting);
@@ -66,6 +70,19 @@ test('하루를 읽지 못하면 까닭을 말하고, 다시 시도하면 그림
   await openingsReady(page);
   await expect(failed).toHaveCount(0);
   await expect(canvas(page)).toBeVisible();
+});
+
+test('새 결과를 받지 못하면 알리고, 그림과 단추를 그대로 둔다', async ({ page }) => {
+  const arrive = await resultsComing(page, 3);
+  await openOpenings(page, 'today');
+  await arrive();
+  const fresh = page.getByRole('button', { name: '새 결과 3건' });
+  await expect(fresh).toBeVisible();
+  await failDays(page);
+  await fresh.click();
+  await expect(page.getByLabel('알림').getByText('새 결과를 불러오지 못했어요')).toBeVisible();
+  await expect(canvas(page)).toBeVisible();
+  await expect(fresh).toBeVisible();
 });
 
 test('결과가 하나도 없는 날은 표를, 그날 공고가 없는 지역은 전국을 보게 한다', async ({ page }) => {
