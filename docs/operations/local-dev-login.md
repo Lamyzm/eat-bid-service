@@ -85,7 +85,7 @@ server 환경변수가 주입된 셸에서 실행한다(1절의 값과 `DATABASE
    200과 `Set-Cookie: better-auth.session_token=...`이 와야 한다. 플래그 없이 띄운 server는 400과
    `EMAIL_PASSWORD_DISABLED`를 돌려준다(경로는 항상 있고 handler가 거부한다). 401은 시드가 아직 없거나
    비밀번호가 다른 것이다.
-3. web을 `EATBID_DEV_LOGIN=true`로 띄운다(`pnpm --filter @eatbid/web dev`). `/login`에 Google 버튼 아래
+3. web을 `EATBID_DEV_LOGIN=true`로 띄운다(`pnpm --filter @eatbid/web dev`). `/login` 오른쪽 아래에
    이메일·비밀번호 폼이 보인다. 폼이 없으면 web 쪽 플래그가 없거나 `NODE_ENV=production`이다.
 4. 시드 계정으로 로그인하면 `/today`(또는 `next`로 넘긴 화면)로 돌아온다. 로그인 뒤 `/setup`에서 등록 사업자
    `900-00-00016`이 목록에 있어야 시드가 끝까지 돈 것이다.

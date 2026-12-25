@@ -3,7 +3,7 @@
 
 import { createAuthClient } from 'better-auth/react';
 
-import { safeReturnPath } from './return-path';
+import { isSameAppReturnPath, loginRouteWithReturn, safeReturnPath } from './return-path';
 
 /**
  * 세션 쿠키는 same-origin이므로 브라우저 origin을 그대로 쓴다. `/api/auth`는 Nest ingress가 서빙하고
@@ -53,11 +53,15 @@ export function isProviderAuthError(error: unknown): error is ProviderAuthError 
   return error instanceof ProviderAuthError;
 }
 
-/** 로그인 성공 뒤 돌아갈 곳은 같은 앱의 상대 경로만 허용한다. 판정은 provider 호출 전에 끝난다. */
+/**
+ * 로그인 성공 뒤 돌아갈 곳은 같은 앱의 상대 경로만 허용한다. 판정은 provider 호출 전에 끝난다. Google에서 취소하거나 실패해도 로그인 화면으로
+ * 돌아온다 — 이 주소를 주지 않으면 provider가 랜딩으로 보내 다시 누를 단추도 보던 화면도 잃는다.
+ */
 export async function signInWithGoogle(returnPath: unknown): Promise<void> {
   const { error } = await authClient.signIn.social({
     provider: 'google',
-    callbackURL: safeReturnPath(returnPath)
+    callbackURL: safeReturnPath(returnPath),
+    errorCallbackURL: isSameAppReturnPath(returnPath) ? loginRouteWithReturn(returnPath) : '/login'
   });
   if (error) throw new ProviderAuthError('Google 로그인을 시작하지 못했어요.', error);
 }

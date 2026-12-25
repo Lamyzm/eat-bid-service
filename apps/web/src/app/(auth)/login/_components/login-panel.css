@@ -1,0 +1,91 @@
+/* 로그인 칸 안의 제목·설명·단추·안내를 소유한다. 상태와 상관없이 같은 높이를 차지해 글이 바뀌어도 밀리지 않는다. 배율(`--u`)과 꼴의 경계는
+   `login-stage.css`가 정한다. */
+.login-title {
+  height: calc(46 * var(--u));
+  font-size: calc(34 * var(--u));
+  line-height: calc(46 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.login-lead {
+  height: calc(26 * var(--u));
+  margin-top: calc(8 * var(--u));
+  font-size: calc(16.5 * var(--u));
+  line-height: calc(26 * var(--u));
+  letter-spacing: -0.02em;
+  color: var(--eb-login-ink-2);
+}
+.login-stage .login-go {
+  width: 100%;
+  height: calc(60 * var(--u));
+  margin-top: calc(24 * var(--u));
+  gap: calc(12 * var(--u));
+  border: 0;
+  border-radius: calc(16 * var(--u));
+  background: var(--eb-login-go);
+  color: var(--eb-login-sheet);
+  font-size: calc(19 * var(--u));
+  line-height: 1;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .login-stage .login-go:not([data-disabled]):hover {
+    background: var(--eb-login-go-hover);
+  }
+}
+.login-stage .login-go-off {
+  background: var(--eb-login-off);
+  color: var(--eb-login-ink-3);
+}
+.login-go-icon {
+  display: grid;
+  flex: none;
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
+  place-items: center;
+  border-radius: calc(9 * var(--u));
+  background: var(--eb-login-sheet);
+  color: var(--eb-login-go);
+}
+.login-stage .login-go-icon svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+.login-go-off .login-go-icon {
+  opacity: 0.5;
+}
+.login-note {
+  height: calc(62 * var(--u));
+  margin-top: calc(12 * var(--u));
+  line-height: calc(26 * var(--u));
+  color: var(--eb-login-ink-2);
+}
+.login-fail {
+  font-weight: 600;
+  color: var(--eb-login-danger);
+}
+.login-stage .login-switch {
+  height: auto;
+  padding: calc(3 * var(--u)) 0;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--eb-login-link);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@container login-stage (min-width: 905px) or ((min-width: 760px) and (max-aspect-ratio: 5/6)) {
+  .login-lead {
+    white-space: nowrap;
+  }
+}
+@container login-stage (min-width: 760px) and (max-aspect-ratio: 5/6) {
+  .login-title {
+    font-size: calc(27 * var(--u));
+  }
+  .login-lead {
+    height: calc(52 * var(--u));
+    white-space: normal;
+    text-wrap: balance;
+  }
+}

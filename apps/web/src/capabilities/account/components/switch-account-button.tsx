@@ -1,15 +1,19 @@
-/** @module 책임: 운영자가 아닌 계정으로 운영 설정에 온 사람이 지금 계정에서 나가 로그인 화면으로 가게 하는 단추를 소유한다(state-words `block.forbidden`). */
+/** @module 책임: 지금 계정에서 나가 로그인 화면으로 가게 하는 단추를 소유한다. 이 계정으로 볼 수 없는 화면(state-words `block.forbidden`)과 이용 신청 상태 화면이 쓴다. */
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { signOutAndDiscardAccountCache } from '@/capabilities/account';
-import { LoadingButton } from '@/shared/ui/loading-button';
+import { LoadingButton, type LoadingButtonProps } from '@/shared/ui/loading-button';
 import { notifyFailure } from '@/shared/ui/notify';
 
-export function SwitchAccountButton() {
+import { signOutAndDiscardAccountCache } from '../use-account-session';
+
+export function SwitchAccountButton({
+  variant = 'outline',
+  className
+}: Pick<LoadingButtonProps, 'variant' | 'className'>) {
   const client = useQueryClient();
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -30,7 +34,8 @@ export function SwitchAccountButton() {
   return (
     <LoadingButton
       type='button'
-      variant='outline'
+      variant={variant}
+      className={className}
       loading={pending}
       loadingLabel='로그아웃 중…'
       onClick={() => void switchAccount()}

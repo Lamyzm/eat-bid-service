@@ -52,6 +52,12 @@ describe("환경에 따른 provider 조립", () => {
     expect(context.socialProviders.map((provider) => provider.id)).toEqual(["google"]);
   });
 
+  test("시작한 기록이 만료된 로그인 실패는 랜딩이 아니라 로그인 화면으로 돌아간다", async () => {
+    const context = await contextFor(google);
+
+    expect(context.options.onAPIError?.errorURL).toBe("/login");
+  });
+
   test("둘 다 있는 환경은 두 방법을 함께 연다", async () => {
     const context = await contextFor({ ...google, EATBID_DEV_LOGIN: "true" });
 

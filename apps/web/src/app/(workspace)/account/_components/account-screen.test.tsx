@@ -288,7 +288,7 @@ function showRegister() {
   });
   const view = render(
     <QueryClientProvider client={client}>
-      <BusinessRegisterForm scope={formScope} canWrite primary />
+      <BusinessRegisterForm scope={formScope} canWrite primary awaitingPass />
     </QueryClientProvider>
   );
   return { view, client };

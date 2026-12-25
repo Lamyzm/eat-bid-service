@@ -18,6 +18,9 @@ export const ACTIVE_SESSION_COOKIE_VALUE = 'fixture-session';
 export const UNINITIALIZED_SESSION_COOKIE_VALUE = 'fixture-uninitialized';
 /** 만료되거나 회수된 세션의 쿠키만 브라우저에 남은 상태다. 쿠키만 보는 proxy는 통과시키지만 세션 계약은 미로그인으로 답한다. */
 export const EXPIRED_SESSION_COOKIE_VALUE = 'fixture-expired';
+/** 세션 계약이 늦게 미로그인으로 답하는 상태다. 답을 기다리는 동안에도 화면이 쓸 수 있는지 보는 시험만 쓴다. */
+export const SLOW_SESSION_COOKIE_VALUE = 'fixture-slow';
+const SLOW_SESSION_MILLISECONDS = 2_000;
 /**
  * 사업장 여럿을 가진 운영자 계정이다. 넣을 공고는 운영자에게만 열리고(PDR-0011) 사업장 수에 따라 첫 화면이 달라서, 쿠키 값
  * 끝의 숫자가 등록 사업장 수(2·5·10)를 고른다. 10곳은 넣을 공고 긴 이름 표본이다. 사업장 목록 fixture도 같은 쿠키를 읽는다.
@@ -68,7 +71,7 @@ export function signedInStorageState(host: string, value: string = ACTIVE_SESSIO
  * 세션 계약을 재현한다. 쿠키가 없는 요청에 미로그인을 돌려주는 것이 중요하다. 항상 활성으로 답하면
  * 게이트를 검사하는 스위트가 통과해도 아무것도 증명하지 못한다.
  */
-export function sessionResponse(request: Request): Response | undefined {
+export function sessionResponse(request: Request): Response | Promise<Response> | undefined {
   const { pathname } = new URL(request.url);
   if (pathname !== sessionV1Operations.getCurrentSession.openApiPath) return undefined;
   const cookie = request.headers.get('cookie') ?? '';
@@ -77,6 +80,11 @@ export function sessionResponse(request: Request): Response | undefined {
   }
   if (cookie.includes(`${SESSION_COOKIE_NAME}=${EXPIRED_SESSION_COOKIE_VALUE}`)) {
     return Response.json(UNAUTHENTICATED_SESSION);
+  }
+  if (cookie.includes(`${SESSION_COOKIE_NAME}=${SLOW_SESSION_COOKIE_VALUE}`)) {
+    return new Promise((resolve) => {
+      setTimeout(() => resolve(Response.json(UNAUTHENTICATED_SESSION)), SLOW_SESSION_MILLISECONDS);
+    });
   }
   if (cookie.includes(`${SESSION_COOKIE_NAME}=${OWNER_SESSION_COOKIE_PREFIX}`))
     return Response.json(OWNER_SESSION);

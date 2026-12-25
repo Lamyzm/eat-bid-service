@@ -1,0 +1,23 @@
+/* 이용 신청 단계 그림의 색과 글자를 소유한다. */
+.login-step {
+  fill: var(--eb-login-step);
+}
+.login-step-done {
+  fill: var(--eb-login-tile);
+}
+.login-step-check {
+  fill: none;
+  stroke: var(--eb-login-sheet);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.login-step-name {
+  font-size: 14px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--eb-login-ink-2);
+}
+.login-step-name-done {
+  fill: var(--eb-login-tile);
+}

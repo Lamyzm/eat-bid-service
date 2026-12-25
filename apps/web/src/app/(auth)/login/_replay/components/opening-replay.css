@@ -1,0 +1,142 @@
+/* 그림 창 안의 첫 그림(SVG) 색과 창 아래 장면 막대·글을 소유한다. 자리 변수(`--win-*`·`--u`)와 꼴의 경계는 `login-stage.css`가 정한다. */
+.login-face {
+  fill: var(--eb-login-face);
+}
+.login-ray {
+  fill: var(--eb-login-ray);
+}
+.login-hand {
+  fill: none;
+  stroke: var(--eb-login-hand);
+  stroke-linecap: round;
+}
+.login-hand-pin {
+  fill: var(--eb-login-hand);
+}
+.login-picks {
+  position: absolute;
+  z-index: 1;
+  left: var(--win-x);
+  top: calc(var(--win-y) + var(--win-w) + 1px);
+  width: var(--win-w);
+  display: flex;
+  gap: 6px;
+}
+.login-stage .login-pick {
+  flex: 1;
+  min-width: 0;
+  height: calc(28 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: calc(8 * var(--u));
+  background: none;
+}
+.login-pick-track {
+  display: block;
+  width: 100%;
+  height: calc(5 * var(--u));
+  overflow: hidden;
+  border-radius: calc(9 * var(--u));
+  background: var(--eb-login-track);
+  transition: background-color 0.15s;
+}
+@media (hover: hover) {
+  .login-pick:hover .login-pick-track {
+    background: var(--eb-login-track-hover);
+  }
+}
+.login-pick:active .login-pick-track {
+  background: var(--eb-login-track-press);
+}
+.login-pick-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--eb-login-sheet);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+}
+.login-stage .login-pick:focus-visible {
+  outline: 3px solid var(--eb-login-sheet);
+  outline-offset: 0;
+}
+.login-captions {
+  position: absolute;
+  z-index: 1;
+  left: 20px;
+  top: calc(var(--win-y) + 12px);
+  width: calc(var(--win-x) - 36px);
+  height: 180px;
+  color: var(--eb-login-sheet);
+}
+.login-caption {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.login-caption-on {
+  opacity: 1;
+  transition: opacity 0.35s 0.05s;
+}
+.login-caption-title {
+  margin-bottom: 4px;
+  font-size: 20px;
+  line-height: 27px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.login-caption-detail {
+  font-size: calc(15 * var(--u));
+  line-height: calc(21 * var(--u));
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.login-unbroken {
+  white-space: nowrap;
+}
+.login-example {
+  margin-right: calc(7 * var(--u));
+  padding: 1px calc(7 * var(--u));
+  border-radius: calc(6 * var(--u));
+  background: var(--eb-login-sheet);
+  color: var(--eb-login-link);
+  font-size: calc(14 * var(--u));
+  font-weight: 700;
+}
+
+@container login-stage (min-width: 905px) or ((min-width: 760px) and (max-aspect-ratio: 5/6)) {
+  .login-picks {
+    left: calc(var(--win-x) + 0.06 * var(--win-w));
+    top: calc(var(--win-y) + var(--win-w) + 8 * var(--u));
+    width: calc(0.88 * var(--win-w));
+    gap: calc(8 * var(--u));
+  }
+  .login-captions {
+    left: calc(var(--win-x) + 0.06 * var(--win-w));
+    top: calc(var(--win-y) + var(--win-w) + 40 * var(--u));
+    width: calc(1.02 * var(--win-w));
+    height: calc(90 * var(--u));
+  }
+  .login-caption-title {
+    margin-bottom: 0;
+    font-size: calc(24 * var(--u));
+    line-height: calc(34 * var(--u));
+    text-wrap: wrap;
+  }
+  .login-caption-detail {
+    font-size: calc(16 * var(--u));
+    line-height: calc(24 * var(--u));
+  }
+}
+@container login-stage (min-width: 760px) and (max-aspect-ratio: 5/6) {
+  .login-picks,
+  .login-captions {
+    left: var(--win-x);
+  }
+  .login-caption-title {
+    font-size: calc(20 * var(--u));
+  }
+}

@@ -135,7 +135,12 @@ export function MyBusinessesPanel({
           {count === undefined || count === 0 ? '사업장' : `사업장 ${count}곳`}
         </h2>
         <div className='w-full max-w-md'>
-          <BusinessRegisterForm scope={scope} canWrite={canWrite} primary={count === 0} />
+          <BusinessRegisterForm
+            scope={scope}
+            canWrite={canWrite}
+            primary={count === 0}
+            awaitingPass={readiness.data?.pass.state === 'none'}
+          />
         </div>
       </div>
       {businesses.isPending ? <Skeleton className='h-24 w-full' /> : null}
