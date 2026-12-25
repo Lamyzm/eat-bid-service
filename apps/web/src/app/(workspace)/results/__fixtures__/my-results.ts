@@ -13,7 +13,7 @@ function kst(date: string, time: string): string {
 const RESULTS_TODAY = '2026-12-14';
 const RESULTS_NOW = kst(RESULTS_TODAY, '11:20');
 const RESULTS_BUILD_ID = '7301';
-/** 내 지역 다른 공고 표본에서 참가제한지역이 옛 코드뿐인 사업장과 지역 미정 사업장이다. */
+/** 내 지역 최근 30일 낙찰 표본에서 참가제한지역이 옛 코드뿐인 사업장과 지역 미정 사업장이다. */
 const RESULTS_LEGACY_AREA_BUSINESS = '109';
 const RESULTS_UNSET_AREA_BUSINESS = '110';
 

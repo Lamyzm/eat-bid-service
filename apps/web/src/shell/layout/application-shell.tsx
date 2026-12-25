@@ -42,7 +42,11 @@ export function ApplicationShell({
         </a>
         <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
           <TopBar brandTo={brandTo} account={account} operatorGate={operatorGate} search={search} />
-          <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-15 outline-none'>
+          <main
+            id='main-content'
+            tabIndex={-1}
+            className='flex-1 scroll-mt-(--workspace-header-height) outline-none'
+          >
             <div data-slot='workspace-columns'>
               <WorkspacePage>{children}</WorkspacePage>
               <DockSlotHost slot='panel' />

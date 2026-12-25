@@ -111,14 +111,22 @@ test('색 테마는 하나라 옛 테마 cookie가 남아 있어도 같은 주 �
   await expect(page.getByLabel('색상 테마')).toHaveCount(0);
 });
 
-test('위 머리는 메뉴 넷과 계정 자리를 두고 옛 메뉴는 없다(#305)', async ({ page }) => {
+test('위 머리는 메뉴 셋과 계정 자리를 두고 옛 메뉴는 없다(#305)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`);
   await expect(page.getByRole('heading', { name: '창원 남산초등학교', level: 1 })).toBeVisible();
 
   const menu = page.getByRole('navigation', { name: '주 메뉴' });
-  await expect(menu.getByRole('link')).toHaveText(['결과', '넣을 공고', '성적', '심화 분석']);
-  for (const old of ['오늘', '복기', '하한선 자리', '시장 자리', '내 사업자']) {
+  await expect(menu.getByRole('link')).toHaveText(['홈', '결과', '넣을 공고']);
+  for (const old of [
+    '오늘',
+    '복기',
+    '하한선 자리',
+    '시장 자리',
+    '내 사업자',
+    '성적',
+    '심화 분석'
+  ]) {
     await expect(page.getByRole('link', { name: old, exact: true })).toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
@@ -128,6 +136,35 @@ test('위 머리는 메뉴 넷과 계정 자리를 두고 옛 메뉴는 없다(#
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
 });
 
+test('휴대폰과 1024에서도 메뉴 이름이 잘리거나 두 줄이 되지 않는다(#1403)', async ({ page }) => {
+  await page.goto('/results');
+  const row = page.locator('[data-slot="workspace-menu-row"]');
+  for (const width of [360, 390, 639, 640, 768, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(row.getByRole('link')).toHaveCount(3);
+    const measured = await row.evaluate((element) => ({
+      hidden: element.scrollWidth - element.clientWidth,
+      heights: [...new Set([...element.querySelectorAll('a')].map((link) => link.offsetHeight))],
+      page: document.documentElement.scrollWidth - window.innerWidth
+    }));
+    expect([width, measured.hidden, measured.heights]).toEqual([width, 0, [36]]);
+    expect(measured.page, `${width}에서 화면이 옆으로 넘친 폭`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('결과·넣을 공고·공고 상세에서 메뉴 홈을 누르면 홈이 열리고 홈이 지금 화면으로 켜진다(#1403)', async ({
+  page
+}) => {
+  const home = page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '홈' });
+  for (const from of ['/results', '/work', `/auctions/${SUCCESS_AUCTION_ID}`]) {
+    await page.goto(from);
+    await expect(home).not.toHaveAttribute('aria-current', /.+/);
+    await home.click();
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(home).toHaveAttribute('aria-current', 'page');
+  }
+});
+
 test('메뉴의 지금 화면 표시는 aria-current="page"로 달리고 바탕색이 바뀐다(#305)', async ({
   page
 }) => {
@@ -135,12 +172,12 @@ test('메뉴의 지금 화면 표시는 aria-current="page"로 달리고 바탕�
   const menu = page.getByRole('navigation', { name: '주 메뉴' });
   const current = menu.getByRole('link', { name: '결과' });
   await expect(current).toHaveAttribute('aria-current', 'page');
-  await expect(menu.getByRole('link', { name: '성적' })).not.toHaveAttribute('aria-current', /.+/);
+  await expect(menu.getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-current', /.+/);
   // Tailwind `aria-current:` 단축은 page 값에 규칙이 없다. 실제로 칠해졌는지 계산값으로 본다.
   const [currentBg, otherBg] = await Promise.all([
     current.evaluate((element) => getComputedStyle(element).backgroundColor),
     menu
-      .getByRole('link', { name: '성적' })
+      .getByRole('link', { name: '홈' })
       .evaluate((element) => getComputedStyle(element).backgroundColor)
   ]);
   expect(currentBg).not.toBe(otherBg);

@@ -4,7 +4,7 @@ import { Temporal } from '@eatbid/domain';
 
 import type { EatPageReading } from './eat-page';
 import { eatObservationOrder } from './eat-observation';
-import type { PanelFacts } from './panel-view';
+import type { PanelFacts } from './panel-facts';
 
 const READING: EatPageReading = {
   screen: 'bid',
@@ -18,7 +18,7 @@ const FACTS: PanelFacts = {
   reading: READING,
   session: { kind: 'signed-in', account: null },
   match: { kind: 'matched', businessId: '41', label: '해들푸드' },
-  today: Temporal.PlainDate.from('2026-12-11'),
+  now: Temporal.ZonedDateTime.from('2026-12-11T10:00:00+09:00[Asia/Seoul]'),
 };
 
 describe('남길 eaT 관측', () => {

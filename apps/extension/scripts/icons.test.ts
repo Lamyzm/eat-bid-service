@@ -20,9 +20,9 @@ describe('확장 아이콘', () => {
     }
   });
 
-  test('아이콘 원본의 색은 패널 토큰의 주 색과 그 위 글자 색뿐이다(초록 금지, #240)', () => {
+  test('아이콘 원본의 색은 사이트 토큰 정본의 주 색과 그 위 글자 색뿐이다(초록 금지, #240)', () => {
     const svg = read('../art/icon.svg').toString('utf8');
-    const css = read('../src/panel/panel.css').toString('utf8');
+    const css = read('../../web/src/styles/themes/eatbid.css').toString('utf8');
     const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6});`, 'iu').exec(css)?.[1]?.toLowerCase() ?? `(${name} 없음)`;
     const colors = new Set([...svg.matchAll(/#[0-9a-f]{6}/giu)].map((match) => match[0].toLowerCase()));
     expect([...colors].sort()).toEqual([token('--eb-brand'), token('--eb-on-brand')].sort());

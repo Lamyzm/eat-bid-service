@@ -13,7 +13,7 @@ export function ResultsBoard({
   outsidePass = false,
   children
 }: {
-  /** 판 영역 이름(`내 공고`·`내 지역 다른 공고`)이다. */
+  /** 판 영역 이름(`내 공고`·`내 지역 최근 30일 낙찰`)이다. */
   readonly label: string;
   /** 판 머리 오른쪽(수집 글·마지막 수집·멈춤)이다. 다른 공고 탭은 수집이 없어 비운다. */
   readonly aside?: ReactNode;
