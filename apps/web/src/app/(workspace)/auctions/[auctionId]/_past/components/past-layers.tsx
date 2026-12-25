@@ -20,7 +20,7 @@ export function Swarm({
     <>
       {swarm.dots.map((dot) => (
         <SwarmDot
-          key={`${dot.index}-${dot.party}`}
+          key={dot.key}
           dot={dot}
           radius={swarm.radius}
           picked={found?.party === dot.party && found.index === dot.index}
@@ -124,13 +124,14 @@ export const GroupDots = memo(function GroupDots({
   return rounds.flatMap((round, index) => {
     const own = (round.points ?? []).filter(({ party }) => parties.includes(party));
     const step = Math.min(7, (column * 0.7) / Math.max(1, own.length));
-    return own.map(({ party, rate }, order) => {
+    return own.map(({ rate }, order) => {
       const place = scale.place(rate, round);
       if (place === null || place.beyond !== null) return null;
       const low = round.floor !== null && rate.at < round.floor.at;
       return (
         <circle
-          key={`${round.auctionId}-${party}`}
+          // 한 업체가 같은 공고에 두 번 넣을 수 있어 업체 번호로는 점을 가리지 못한다.
+          key={`${round.auctionId}-${order}`}
           cx={(index + 0.5) * column + (order - (own.length - 1) / 2) * step}
           cy={place.y}
           r={4}

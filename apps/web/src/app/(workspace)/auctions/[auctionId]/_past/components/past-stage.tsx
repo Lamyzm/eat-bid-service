@@ -35,7 +35,8 @@ export function PastStage({
   onHover,
   onPick,
   onShow,
-  onFirm
+  onFirm,
+  onRemove
 }: {
   readonly picture: PastPicture;
   /** 표 머리에 품목을 적는가다. */
@@ -47,6 +48,8 @@ export function PastStage({
   readonly onPick: (auctionId: string) => void;
   readonly onShow: (key: string, on: boolean) => void;
   readonly onFirm: (party: string, name: string) => void;
+  /** 더한 업체를 뺀다. 같은 업체가 처음부터 있는 줄에도 서면 `onFirm`은 그 줄을 켜고 끌 뿐이라 따로 받는다. */
+  readonly onRemove: (party: string, name: string) => void;
 }) {
   const { rounds, lines, active, compare, offset } = picture;
   const current = rounds[active];
@@ -72,7 +75,7 @@ export function PastStage({
             </>
           )}
         </BoardPlot>
-        <PastLineNames lines={lines} onShow={onShow} onRemove={onFirm} />
+        <PastLineNames lines={lines} onShow={onShow} onRemove={onRemove} />
       </div>
       <ColumnScroller
         label='공고 고르기'
