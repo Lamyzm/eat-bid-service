@@ -155,6 +155,7 @@ export class AuctionController {
         // 넣을 공고 펼침판 거름과 칸(#1246)도 건 요청에만 싣는다. 짝 규칙(시는 날짜와, 낱말 찾기는 검색어와)은 계약이 검사했다.
         ...narrowingInput(query),
         ...(query.include?.includes("opens-at") === true ? { includeOpensAt: true } : {}),
+        ...(query.include?.includes("external-bid-id") === true ? { includeExternalBidId: true } : {}),
       })));
     } catch (error) {
       // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.

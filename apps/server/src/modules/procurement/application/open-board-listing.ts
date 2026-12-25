@@ -52,6 +52,8 @@ export interface BoardItemFilter {
   readonly auctionAttemptIds?: readonly bigint[] | null;
   /** 쪽 나눔이다. 없거나 null이면 쪽 상한까지 따라 읽는다. */
   readonly page?: { readonly cursor: bigint | null } | null;
+  /** 참이면 줄마다 eaT 공고 id를 붙인다(#1446). */
+  readonly includeExternalBidId?: boolean;
 }
 
 /**
@@ -152,6 +154,7 @@ export function boardQuery(
     limit: BOARD_PAGE_SIZE,
     floorRates: BOARD_FLOOR_RATES,
     auctionAttemptIds: input.auctionAttemptIds ?? null,
+    ...(input.includeExternalBidId === true ? { includeExternalBidId: true } : {}),
   };
 }
 
