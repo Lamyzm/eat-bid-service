@@ -215,11 +215,17 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await rows.first().focus();
     await page.keyboard.press('ArrowDown');
     await expect(rows.nth(1)).toBeFocused();
+    await expect(rows.nth(1)).toHaveCSS('outline-style', 'solid');
     await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
     // 고른 줄의 단추 다음은 그 줄의 학교 이름이다. 다른 줄의 이름은 Tab 길에 없다.
     await page.keyboard.press('Tab');
     await expect(names.nth(1)).toBeFocused();
     await expect(names.first()).toHaveAttribute('tabindex', '-1');
+    // 이름에 초점이 있어도 화살표로 옆 공고로 간다.
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Tab');
     const picked = await rows.nth(1).getAttribute('data-row-pick');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/auctions/${picked}$`), { timeout: 60_000 });
@@ -228,6 +234,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
   for (const size of [
     { width: 1366, height: 633 },
     { width: 2560, height: 1303 },
+    { width: 1024, height: 700 },
     { width: 390, height: 664 }
   ])
     test(`찾기 칸은 누르면 넓어지고 글이 있으면 넓은 채로 남으며 다른 것은 움직이지 않는다 (${size.width}px)`, async ({
@@ -253,10 +260,19 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       const narrow = await widthOf();
       const before = await rest();
       await search.click();
-      // 넓어질 빈자리가 있는 창에서는 이름을 열두 자 넘게 적을 만큼 넓어지고, 휴대폰에서는 처음부터 넓다.
-      await expect.poll(widthOf).toBeGreaterThanOrEqual(210);
-      if (size.width >= 1366) expect(narrow).toBeLessThan(200);
-      const wide = await widthOf();
+      // 빈자리가 있는 창에서는 이름을 열두 자 넘게 적을 만큼 넓어지고, 태블릿에서는 단추 옆 남는 폭까지 넓어진다. 휴대폰에서는 처음부터 넓다.
+      await expect.poll(widthOf).toBeGreaterThanOrEqual(size.width === 1024 ? 160 : 210);
+      if (size.width >= 1024) expect(narrow).toBeLessThan(size.width === 1024 ? 150 : 200);
+      // 넓어지는 동안의 폭이 아니라 다 넓어진 폭을 잰다.
+      let last = -1;
+      await expect
+        .poll(async () => {
+          const previous = last;
+          last = await widthOf();
+          return last === previous;
+        })
+        .toBe(true);
+      const wide = last;
       expect(await rest()).toEqual(before);
       // 넓어진 칸이 제목을 덮지 않고 판 안에 다 보인다.
       const title = await list

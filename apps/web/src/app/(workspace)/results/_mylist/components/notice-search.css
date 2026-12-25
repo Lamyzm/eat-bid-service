@@ -1,10 +1,17 @@
-/* `넣은 공고`의 찾기 칸이다. 자리(`notice-search`)는 그대로 두고 칸(`notice-search-field`)만 왼쪽 빈자리로 넓어진다. 폭은 창이 아니라 펼친 칸(`tile`)을 따른다. */
+/* `넣은 공고`의 찾기 칸이다. 자리(`notice-search`)가 제목과 방식 단추 사이의 남는 폭을 다 맡고, 칸(`notice-search-field`)은 그 안에서 왼쪽으로만 넓어진다. 단추 수나 제목 길이가 달라져도 겹치지 않는다. */
 @layer components {
-  /* 제목과 방식 단추 사이에 빈자리가 없는 폭에서는 처음부터 넓다. */
+  [data-slot='wide-head']:has([data-slot='notice-search']) {
+    > [data-slot='wide-title'] {
+      flex: 0 1 auto;
+    }
+    > [data-slot='wide-tools'] {
+      flex: 1 1 auto;
+    }
+  }
+  /* 휴대폰에서는 한 줄을 혼자 쓰므로 처음부터 넓다. */
   [data-slot='notice-search'] {
     position: relative;
-    width: 20rem;
-    max-width: 100%;
+    flex: 1 1 20rem;
     height: 2.375rem;
   }
   [data-slot='notice-search-field'] {
@@ -13,18 +20,15 @@
     width: 100%;
     transition: width var(--motion-duration-state) var(--motion-easing-enter);
   }
-  @container tile (width >= 56rem) {
+  @container tile (width >= 47rem) {
     [data-slot='notice-search'] {
-      width: 16rem;
+      flex-basis: 9rem;
     }
-  }
-  @container tile (width >= 65rem) {
-    [data-slot='notice-search'] {
+    [data-slot='notice-search-field'] {
       width: 9rem;
     }
     [data-slot='notice-search-field']:has(input:is(:focus, :not(:placeholder-shown))) {
-      /* 카드·여백·방식 단추(39.25rem)와 제목·사이(14rem)를 뺀 나머지다. */
-      width: min(20rem, 100cqw - 53.25rem);
+      width: min(20rem, 100%);
     }
   }
 }

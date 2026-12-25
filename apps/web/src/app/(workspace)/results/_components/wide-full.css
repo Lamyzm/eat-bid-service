@@ -48,6 +48,17 @@
     gap: 0.5rem 0.75rem;
     padding: 0.875rem 1.125rem 0.625rem;
   }
+  [data-slot='wide-title'] {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  [data-slot='wide-tools'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+  }
   [data-slot='wide-bar'] {
     display: flex;
     flex-wrap: wrap;
