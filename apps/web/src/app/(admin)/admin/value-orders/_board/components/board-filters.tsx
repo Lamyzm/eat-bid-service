@@ -23,10 +23,10 @@ export function AreaSelect({
   const items = {
     [EVERY_AREA]: '모든 지역',
     ...Object.fromEntries(known.map((entry) => [entry.codeValueId, areaName(entry)])),
-    // 주소로 들어온 지역에 이 달의 공고가 없으면 고르기 글이 번호로 보인다.
+    // 주소로 들어온 지역에 이달의 공고가 없으면 고르기 글이 번호로 보인다.
     ...(area === null || known.some((entry) => entry.codeValueId === area)
       ? {}
-      : { [area]: '이 달에 공고가 없는 지역' })
+      : { [area]: '이달에 공고가 없는 지역' })
   };
   return (
     <Select

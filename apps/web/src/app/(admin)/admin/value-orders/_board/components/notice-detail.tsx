@@ -14,7 +14,7 @@ import {
   winsPerThousandText,
   wonText
 } from '../utils/present-value-orders';
-import { ChangeText, HeadCell, ResultText, SubLine, ValueCell } from './board-cells';
+import { ChangeText, HeadCell, NameCell, ResultText, SubLine, ValueCell } from './board-cells';
 import { OrderDot } from './order-marks';
 import { ValueAxis } from './value-axis';
 
@@ -34,10 +34,10 @@ function AssignmentRow({
           {orderName(assignment.sequence)}
         </span>
       </ValueCell>
-      <ValueCell className='whitespace-normal'>
+      <NameCell>
         <strong className='font-bold'>{businessName(assignment)}</strong>
-        {assignment.mainArea === null ? null : <> · {areaName(assignment.mainArea)}</>}
-      </ValueCell>
+        {assignment.mainArea === null ? null : <SubLine>{areaName(assignment.mainArea)}</SubLine>}
+      </NameCell>
       <ValueCell className='tabular-nums'>
         {momentText(assignment.firstAssignedAt, today)}
       </ValueCell>
@@ -63,7 +63,9 @@ function AssignmentRow({
       <ValueCell>
         <ResultText result={assignmentResult(assignment.result)} />
         {bid === null || bid.sameAsAssigned ? null : (
-          <SubLine>넣은 금액 {wonText(bid.amount.amount)}</SubLine>
+          <SubLine>
+            넣은 금액 {wonText(bid.amount.amount)} ({formatBidValuePercent(bid.rate.value)})
+          </SubLine>
         )}
       </ValueCell>
     </TableRow>
@@ -78,7 +80,7 @@ export function NoticeDetail({
   readonly today: Temporal.PlainDate;
 }) {
   return (
-    <div className='grid gap-3 px-4 py-5'>
+    <div className='grid gap-3 px-4 py-5 max-lg:min-w-220'>
       <ValueAxis notice={notice} />
       <div className='rounded-panel bg-panel'>
         <Table aria-label='사업장마다 받은 값과 결과'>

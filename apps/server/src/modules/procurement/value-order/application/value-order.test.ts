@@ -59,6 +59,22 @@ describe("값 배정 집계", () => {
   });
 });
 
+describe("다시 등록한 사업장", () => {
+  test("같은 고객이 같은 사업자번호를 다시 등록해도 한 사업장으로 세고 혼자 연 공고를 두 곳이 열었다고 하지 않는다", async () => {
+    const reader = readerOf({
+      lines: [
+        lineOf({ business: 11, attempt: 1, sequence: 1, at: "2026-12-05T01:00:00Z" }),
+        lineOf({ business: 14, attempt: 1, sequence: 1, at: "2026-12-09T01:00:00Z", base: 1_100_000 }),
+        lineOf({ workspace: 2, business: 21, attempt: 1, sequence: 1, at: "2026-12-10T01:00:00Z" }),
+      ],
+      businesses: [linked(11, "해들푸드"), { ...linked(11, "해들푸드"), registeredBusinessId: 14n }, { ...linked(11, "해들푸드"), registeredBusinessId: 21n }],
+    });
+    const board = await boardOf(reader);
+    expect(board.summary).toMatchObject({ noticeCount: 2, multipleBusinessNoticeCount: 0 });
+    expect(board.businesses.map((row) => Number(row.business.registeredBusinessId))).toEqual([14, 21]);
+  });
+});
+
 describe("값이 나간 공고 목록", () => {
   test("정정된 기초금액으로 다시 받은 사업장은 마지막 줄 하나이고 앞 금액과 처음 연 시각이 남는다", async () => {
     const reader = readerOf({
@@ -89,6 +105,17 @@ describe("값이 나간 공고 목록", () => {
     const { notices } = await noticesOf(readerOf(month));
     expect(notices.map((row) => row.largestChangePercent)).toEqual([null, null, -50]);
   });
+
+  test("기초금액 정정 뒤 앞서 받은 값을 이어받은 첫 번째 줄의 차이도 가장 큰 차이에 든다", async () => {
+    const { notices } = await noticesOf(readerOf({
+      ...month,
+      lines: [
+        lineOf({ business: 12, attempt: 1, sequence: 1, at: "2026-12-09T01:00:00Z", base: 1_100_000, expected: ["0.01000000", "0.02000000"] }),
+        lineOf({ business: 11, attempt: 1, sequence: 2, at: "2026-12-10T01:00:00Z", base: 1_100_000 }),
+      ],
+    }));
+    expect(notices[0]?.largestChangePercent).toBe(-50);
+  });
 });
 
 describe("실제 투찰 결과", () => {
@@ -100,7 +127,7 @@ describe("실제 투찰 결과", () => {
 
   test("배정한 값이 하한선보다 낮아도 다른 금액을 넣어 낙찰받았으면 낙찰이고 넣은 금액을 함께 낸다", async () => {
     const found = await resultsOf([roundOf(1, OPENED, { lowestValid: "90.100", bids: new Map([[711n, bidAt("90.100", 901_000)], [712n, bidAt("89.100", 891_000)]]) })]);
-    expect(found.rows).toMatchObject([["won", { amount: { amount: "901000.00" }, sameAsAssigned: false }], ["below-floor", { sameAsAssigned: true }]]);
+    expect(found.rows).toMatchObject([["won", { rate: "90.1000", amount: { amount: "901000.00" }, sameAsAssigned: false }], ["below-floor", { sameAsAssigned: true }]]);
     expect(found.notice).toEqual({ state: "won", registeredBusinessId: 11n });
     expect(found.floor?.rate as string).toBe("90.0000");
   });
@@ -114,6 +141,9 @@ describe("실제 투찰 결과", () => {
   test("유찰은 다른 업체 낙찰로 부르지 않는다", async () => {
     const found = await resultsOf([roundOf(1, OPENED, { lowestValid: null, validCount: 0, bids: new Map([[711n, bidAt("89.000", 890_000)]]) })]);
     expect([found.notice, found.rows[0]?.[0]]).toEqual([{ state: "failed" }, "failed"]);
+    // 유찰 공고에는 명단이 오지 않는다. 누가 넣었는지 모르므로 안 넣음이라고 하지 않는다.
+    const empty = await resultsOf([roundOf(1, OPENED, { lowestValid: null, observed: false, sourceFailed: true })]);
+    expect([empty.notice, empty.rows]).toEqual([{ state: "failed" }, [["failed", null], ["failed", null]]]);
   });
 
   test("명단 공개 시각 전과 명단을 기다리는 하루는 결과 전이고, 그 뒤에도 못 읽으면 확인하지 못함이다", async () => {

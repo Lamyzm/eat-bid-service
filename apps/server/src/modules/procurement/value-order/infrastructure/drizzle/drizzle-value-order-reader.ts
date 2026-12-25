@@ -70,10 +70,13 @@ type RoundRow = Omit<FactRow, "supplier_party_id"> & Readonly<{
   asked_supplier_party_id: string | null;
   own_lowest_amount: string | null;
   own_lowest_valid_amount: string | null;
+  source_failed: boolean;
 }>;
 
 /** 공고의 기관은 구매기관 역할이다. 공고 상세 머리와 같다. */
 const PURCHASER_ROLE = "purchaser";
+/** 원천 공고 상태 이름이다. 유찰은 넣은 업체가 있어도 명단이 오지 않아 이 상태로만 안다. */
+const FAILED_STATUS_NAME = "유찰";
 
 /** 시각을 UTC 글자로 받는다. 드라이버의 시간 표현을 다룰 수 있는 파일은 `drizzle-auction-reader.ts` 하나다(AGENTS 17). */
 const utcText = (column: SQL) => sql`to_char(${column} at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
@@ -123,6 +126,7 @@ export class DrizzleValueOrderReader implements ValueOrderReader {
     const rows = await rowsOf<RoundRow>(snapshot, valueOrderRoundsQuery(rounds.rows, input));
     return new Map([...groupedBy(rows, (row) => bigintValue(row.auction_attempt_id))].map(([auctionAttemptId, group]) => [auctionAttemptId, {
       round: roundFactOf(group[0]),
+      sourceFailed: group[0].source_failed,
       bids: new Map(group.flatMap((row) => bidOf(row))),
     }]));
   }
@@ -230,13 +234,16 @@ function valueOrderRoundsQuery(roundRows: SQL, input: RoundsInput): SQL {
            rounds.base_amount::text as base_amount,
            -- 예정가격 0은 금액이 아니라 모름이다(domain-and-data).
            nullif(rounds.planned_amount, 0)::text as planned_amount, rounds.currency, rounds.floor_rate::text as floor_rate,
-           rounds.roster_observed, rounds.bidder_count, rounds.lowest_valid_rate::text as lowest_valid_rate,
+           -- 줄 수 0은 "아무도 넣지 않았다"가 아니라 명단을 아직 받지 못한 개정본이다(ADR 0041). 여기서 거르지 않으면 모든 사업장이 안 넣음이 된다.
+           (rounds.roster_observed and rounds.bidder_count > 0) as roster_observed,
+           revision.source_status is not distinct from ${FAILED_STATUS_NAME}::text as source_failed, rounds.bidder_count, rounds.lowest_valid_rate::text as lowest_valid_rate,
            rounds.valid_supplier_count, rounds.solo_bid_code, rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
            rounds.winner_party_id, rounds.winner_label,
            own.supplier_party_id::text as asked_supplier_party_id, coalesce(own.bid_count, 0) as own_bid_count,
            own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate,
            own.lowest_amount::text as own_lowest_amount, own.lowest_valid_amount::text as own_lowest_valid_amount
       from rounds
+      join core.auction_revision revision on revision.auction_revision_id = rounds.auction_revision_id
       left join own on own.auction_attempt_id = rounds.auction_attempt_id
      order by rounds.auction_attempt_id, own.supplier_party_id`;
 }

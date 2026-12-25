@@ -11,6 +11,7 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { RowsSkeleton } from '@/app/(admin)/admin/value-orders/_components/rows-skeleton';
 import type { ValueOrderNoticesState } from '../hooks/use-value-order-notices';
 import { NoticeTable } from './notice-table';
+import { ReadingNote } from './table-note';
 import { TablePanel } from './table-panel';
 
 interface NoticeListProps {
@@ -32,7 +33,7 @@ export function NoticeList({ state, pickedBusinessId, today }: NoticeListProps) 
         return <EmptyState title='고른 조건에 맞는 공고가 없어요' />;
       }
       return (
-        <div className='grid justify-items-center gap-3'>
+        <div className='grid grid-cols-[minmax(0,1fr)] justify-items-center gap-3'>
           <TablePanel refreshing={state.refreshing}>
             <NoticeTable
               notices={state.notices}
@@ -42,7 +43,7 @@ export function NoticeList({ state, pickedBusinessId, today }: NoticeListProps) 
           </TablePanel>
           {state.more.failed ? (
             <p role='alert' className='text-label text-danger'>
-              공고를 더 불러오지 못했어요. 다시 눌러 주세요.
+              공고를 더 불러오지 못했어요
             </p>
           ) : null}
           {state.remaining === 0 ? null : (
@@ -56,6 +57,7 @@ export function NoticeList({ state, pickedBusinessId, today }: NoticeListProps) 
               {formatCount(state.remaining)} 더 보기
             </LoadingButton>
           )}
+          <ReadingNote tab='notice' />
         </div>
       );
   }

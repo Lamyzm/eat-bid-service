@@ -10,18 +10,17 @@ import {
   winsPerThousandText
 } from '../utils/present-value-orders';
 import {
-  ChangeText,
+  AverageChange,
   HeadCell,
+  NameCell,
   ROW_CLASS,
   RowButton,
   SubLine,
   ValueCell,
+  WIDE_ONLY,
   WonBadge
 } from './board-cells';
 import { OrderBar } from './order-marks';
-
-/** 좁은 창에서는 이름·건수·순서·차이만 남긴다. */
-const WIDE_ONLY = 'max-lg:hidden';
 
 interface BusinessTableProps {
   readonly businesses: readonly OperatorValueOrderBusiness[];
@@ -52,12 +51,12 @@ export function BusinessTable({ businesses, onBusiness }: BusinessTableProps) {
       <TableBody>
         {businesses.map((business) => (
           <TableRow key={business.registeredBusinessId} className={ROW_CLASS}>
-            <ValueCell>
+            <NameCell>
               <RowButton onClick={() => onBusiness(business.registeredBusinessId)}>
                 {businessName(business)}
               </RowButton>
               <SubLine>{customerName(business.customer)}</SubLine>
-            </ValueCell>
+            </NameCell>
             <ValueCell className={WIDE_ONLY}>
               {areaListText(business.mainArea, business.otherAreaCount)}
             </ValueCell>
@@ -72,7 +71,7 @@ export function BusinessTable({ businesses, onBusiness }: BusinessTableProps) {
               {winsPerThousandText(business.expectation.firstWinRatio)}
             </ValueCell>
             <ValueCell end>
-              <ChangeText percent={business.expectation.changePercent} />
+              <AverageChange expectation={business.expectation} />
             </ValueCell>
             <ValueCell end className={WIDE_ONLY}>
               {business.wonCount === 0 ? (

@@ -108,10 +108,26 @@ describe("값 배정 순서(PostgreSQL)", () => {
         result: { state: "won", registeredBusinessId: "11" }, floor: { rate: { value: "90.0000" } },
       });
       expect(first?.assignments.map((row) => [row.registeredBusinessId, row.value.rate.value, row.result, row.bid])).toEqual([
-        ["11", "89.1000", "won", { amount: { amount: "450500.00", currency: "KRW" }, sameAsAssigned: false }],
+        ["11", "89.1000", "won", { rate: { unit: "percentage-points", value: "90.1000" }, amount: { amount: "450500.00", currency: "KRW" }, sameAsAssigned: false }],
         ["12", "90.0900", "not-bid", null],
       ]);
       expect(second?.assignments.map((row) => [row.registeredBusinessId, row.result])).toEqual([["13", "unknown"], ["11", "not-bid"]]);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
+  test("명단이 0줄로 온 공고는 안 넣음이나 유찰이라 하지 않고, 원천이 유찰이라고 한 공고만 유찰이다", async () => {
+    await withDatabase(async ({ owner, api }) => {
+      await owner.unsafe(`
+        delete from core.bid_submission where auction_revision_id = 9102;
+        update core.auction_revision set roster_submission_count = 0, source_roster_size = 0 where auction_revision_id = 9102;`);
+      const resultOf = async () => {
+        const notice = (await screenOf(api).notices("2026-09")).notices.find((row) => row.auctionAttemptId === "8102");
+        return [notice?.result.state, notice?.assignments.map((row) => row.result)];
+      };
+      expect(await resultOf()).toEqual(["unknown", ["unknown", "unknown"]]);
+      await owner.unsafe("update core.auction_revision set source_status = '유찰' where auction_revision_id = 9102;");
+      expect(await resultOf()).toEqual(["failed", ["failed", "failed"]]);
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);

@@ -38,7 +38,8 @@ export function useValueOrderBoard(input: {
     kind: 'board',
     response: read.response,
     refreshing: query.isPlaceholderData,
-    failed: query.isError,
+    // 창으로 돌아와 다시 읽다 실패한 것은 실패로 치지 않는다. 읽은 답이 남아 있어 보이던 표를 그대로 둔다.
+    failed: query.isLoadingError,
     retry: () => void query.refetch()
   };
 }

@@ -6,6 +6,7 @@
 
 import { customerStateCopy } from '@eatbid/state-words';
 import { useQueryStates } from 'nuqs';
+import { useRef } from 'react';
 
 import type { OperatorValueOrderBoardRead, OperatorValueOrderNoticesRead } from '@/api/operator';
 import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
@@ -20,6 +21,7 @@ import {
   type ValueOrderSearch,
   type ValueOrderTab
 } from '@/app/(admin)/admin/value-orders/_utils/value-order-search';
+import { RowsSkeleton } from '@/app/(admin)/admin/value-orders/_components/rows-skeleton';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -34,7 +36,7 @@ import { NoticeList } from './notice-list';
 import { OrderLegend } from './order-marks';
 import { PeriodSelect } from './period-select';
 import { SummaryFacts } from './summary-facts';
-import { TableNote } from './table-note';
+import { ReadingNote, SourceNote } from './table-note';
 import { TablePanel } from './table-panel';
 
 const TITLE_ID = 'value-orders-title';
@@ -74,6 +76,12 @@ export function ValueOrdersScreen({
     history: 'push',
     scroll: false
   });
+  const noticeTab = useRef<HTMLButtonElement>(null);
+  /** 누른 단추가 화면에서 사라지는 이동이다. 초점을 공고 탭으로 옮기지 않으면 키보드 사용자는 맨 앞에서 다시 시작한다. */
+  const openNotices = (change: Parameters<typeof setSearch>[0]) => {
+    noticeTab.current?.focus();
+    void setSearch(change);
+  };
   const state = useValueOrderBoard({
     board: boardInputOf(search),
     initialBoard: boardInputOf(initialSearch),
@@ -107,15 +115,13 @@ export function ValueOrdersScreen({
     );
   }
   if (board.summary.noticeCount === 0) {
+    // 새로 고른 달을 읽는 동안에는 앞 달이 비었다는 말을 새 달의 답처럼 보이지 않는다.
     return (
       <Frame aside={period}>
-        {board.firstMonth === null ? (
-          <EmptyState
-            title='아직 값이 나간 공고가 없어요'
-            description='값 나누기를 켠 뒤 고객이 공고를 열면 여기에 나와요.'
-          />
+        {state.refreshing ? (
+          <RowsSkeleton rows={8} />
         ) : (
-          <EmptyState title='이 달에는 값이 나간 공고가 없어요' />
+          <EmptyMonth started={board.firstMonth !== null} />
         )}
       </Frame>
     );
@@ -126,7 +132,7 @@ export function ValueOrdersScreen({
   );
   return (
     <Frame aside={period}>
-      <SummaryFacts summary={board.summary} />
+      <SummaryFacts summary={board.summary} refreshing={state.refreshing} />
       <Tabs
         value={search.tab}
         onValueChange={(next) => {
@@ -140,8 +146,9 @@ export function ValueOrdersScreen({
             {VALUE_ORDER_TABS.map((tab) => (
               <TabsTrigger
                 key={tab}
+                ref={tab === 'notice' ? noticeTab : undefined}
                 value={tab}
-                className='rounded-nav px-4.5 text-control font-semibold data-active:bg-panel'
+                className='rounded-nav px-4.5 text-control font-semibold data-active:bg-panel dark:data-active:bg-line-2'
               >
                 {TAB_TEXT[tab]}
               </TabsTrigger>
@@ -161,7 +168,7 @@ export function ValueOrdersScreen({
           {search.tab === 'notice' && search.business !== null ? (
             <PickedBusiness
               name={picked === undefined ? '고른 사업장' : businessName(picked)}
-              onClear={() => void setSearch({ business: null })}
+              onClear={() => openNotices({ business: null })}
             />
           ) : null}
           <div className='ms-auto'>
@@ -172,12 +179,15 @@ export function ValueOrdersScreen({
           {board.businesses.length === 0 ? (
             <EmptyState title='고른 지역에 값을 받은 사업장이 없어요' />
           ) : (
-            <TablePanel refreshing={state.refreshing}>
-              <BusinessTable
-                businesses={board.businesses}
-                onBusiness={(business) => void setSearch(businessPick(business))}
-              />
-            </TablePanel>
+            <div className='grid gap-3'>
+              <TablePanel refreshing={state.refreshing}>
+                <BusinessTable
+                  businesses={board.businesses}
+                  onBusiness={(business) => openNotices(businessPick(business))}
+                />
+              </TablePanel>
+              <ReadingNote tab='business' averaged={board.businesses} />
+            </div>
           )}
         </TabsContent>
         <TabsContent value='notice'>
@@ -188,19 +198,30 @@ export function ValueOrdersScreen({
             asOf={board.asOf}
           />
         </TabsContent>
-        <TabsContent value='area'>
+        <TabsContent value='area' className='grid gap-3'>
           <TablePanel refreshing={state.refreshing}>
             <AreaTable
               areas={board.areas.filter(
                 (row) => search.area === null || row.area?.codeValueId === search.area
               )}
-              onArea={(area) => void setSearch(areaPick(area))}
+              onArea={(area) => openNotices(areaPick(area))}
             />
           </TablePanel>
+          <ReadingNote tab='area' />
         </TabsContent>
       </Tabs>
-      <TableNote tab={search.tab} board={board} />
+      <SourceNote board={board} />
     </Frame>
+  );
+}
+
+function EmptyMonth({ started }: { readonly started: boolean }) {
+  if (started) return <EmptyState title='이달에는 값이 나간 공고가 없어요' />;
+  return (
+    <EmptyState
+      title='아직 값이 나간 공고가 없어요'
+      description='값 나누기를 켠 뒤 고객이 공고를 열면 여기에 나와요.'
+    />
   );
 }
 

@@ -46,7 +46,10 @@ export interface ValueOrderNoticeHeadRecord {
 
 /** 회차 사실과, 그 명단에서 물은 업체마다의 투찰이다. 명단에 없는 업체는 `bids`에 없다. */
 export interface ValueOrderRoundRecord {
+  /** 명단 줄이 하나도 없으면 `rosterObserved`는 거짓이다. */
   readonly round: Omit<AuctionLedgerFactRecord, "supplierPartyId">;
+  /** 원천이 이 공고의 상태를 유찰로 보냈는가다. 유찰 공고에는 명단이 오지 않을 수 있다. */
+  readonly sourceFailed: boolean;
   readonly bids: ReadonlyMap<bigint, ValueOrderBidRecord>;
 }
 

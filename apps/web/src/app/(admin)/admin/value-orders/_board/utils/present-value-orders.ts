@@ -112,6 +112,8 @@ export function orderTone(sequence: number): OrderTone {
 
 export interface ResultView {
   readonly won: boolean;
+  /** 공고 줄에서만 어느 사업장의 낙찰인지 말한다. */
+  readonly winner?: string;
   readonly text: string;
 }
 
@@ -135,7 +137,11 @@ export function noticeResult(notice: OperatorValueOrderNotice): ResultView {
   const winner = notice.assignments.find(
     (entry) => entry.registeredBusinessId === result.registeredBusinessId
   );
-  return { won: true, text: winner === undefined ? '낙찰' : `${businessName(winner)} 낙찰` };
+  return {
+    won: true,
+    text: RESULT_TEXT.won,
+    ...(winner === undefined ? {} : { winner: businessName(winner) })
+  };
 }
 
 export function noticeName(notice: OperatorValueOrderNotice): string {

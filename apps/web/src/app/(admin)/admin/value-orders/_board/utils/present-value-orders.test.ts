@@ -110,7 +110,7 @@ describe('값 배정 결과', () => {
         ]
       })
     );
-    expect(view).toEqual({ won: true, text: '다라식품 낙찰' });
+    expect(view).toEqual({ won: true, winner: '다라식품', text: '낙찰' });
   });
 });
 

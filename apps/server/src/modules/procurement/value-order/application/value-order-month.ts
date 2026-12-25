@@ -42,14 +42,30 @@ export interface ValueOrderMonth {
 
 export async function readValueOrderMonth(reader: ValueOrderReader, snapshot: TransactionHandle, month: KstMonth): Promise<ValueOrderMonth> {
   const from = kstMonthStart(month);
-  const lines = await reader.lines(snapshot, { from, before: kstMonthStart(shiftKstMonth(month, 1)) });
+  const stored = await reader.lines(snapshot, { from, before: kstMonthStart(shiftKstMonth(month, 1)) });
   const [noticeAreas, businesses] = await Promise.all([
-    reader.areas(snapshot, unique(lines.map((line) => line.auctionAttemptId))),
-    reader.businesses(snapshot, unique(lines.map((line) => line.registeredBusinessId))),
+    reader.areas(snapshot, unique(stored.map((line) => line.auctionAttemptId))),
+    reader.businesses(snapshot, unique(stored.map((line) => line.registeredBusinessId))),
   ]);
+  const lines = underLatestRegistration(stored, businesses);
   const areas = new Map([...noticeAreas.values()].flat().map((area) => [area.codeValueId, area]));
   const notices = noticeGroupsOf(lines, noticeAreas);
   return { from, notices, areas, businesses, mainAreas: mainAreasOf(notices, areas) };
+}
+
+/**
+ * 고객이 같은 사업자번호를 뺐다가 다시 등록하면 등록 번호가 새로 붙는다. 배정은 사업자번호로 같은 사업장을 찾으므로(`plan-auction-assignments.ts`)
+ * 여기서도 마지막 등록 하나로 모은다. 모으지 않으면 한 사업장이 두 줄이 되고 혼자 연 공고가 두 곳이 연 공고로 세어진다.
+ */
+function underLatestRegistration(
+  lines: readonly ValueOrderLineRecord[],
+  businesses: ReadonlyMap<bigint, ValueOrderBusinessRecord>,
+): readonly ValueOrderLineRecord[] {
+  const keyOf = (line: ValueOrderLineRecord) => `${line.workspaceId}:${businesses.get(line.registeredBusinessId)?.businessNumber ?? line.registeredBusinessId}`;
+  const latest = new Map([...groupedBy(lines, keyOf)].map(([key, group]) => [
+    key, group.map((line) => line.registeredBusinessId).reduce((left, right) => (left > right ? left : right)),
+  ]));
+  return lines.map((line) => ({ ...line, registeredBusinessId: latest.get(keyOf(line)) ?? line.registeredBusinessId }));
 }
 
 export function noticeGroupsOf(

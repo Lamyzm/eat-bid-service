@@ -126,7 +126,8 @@ function noticeRowOf(
   outcome: ValueOrderOutcome,
 ): ValueOrderNoticeRow {
   const assignments = notice.assigned.flatMap((entry) => assignmentRowOf(entry, month, outcome));
-  const later = assignments.flatMap((row) => row.sequence > 1 && row.changePercent !== null ? [row.changePercent] : []);
+  // 기초금액이 정정되면 앞서 받은 배수를 이어받아(ADR 0142 결정 6) 순번이 1이어도 차이가 있을 수 있다. 차이가 없는 첫 번째 줄만 뺀다.
+  const compared = assignments.flatMap(({ sequence, changePercent }) => changePercent !== null && (sequence > 1 || changePercent !== 0) ? [changePercent] : []);
   return {
     customer,
     auctionAttemptId: notice.auctionAttemptId,
@@ -134,7 +135,7 @@ function noticeRowOf(
     areas: notice.areaIds.flatMap((id) => month.areas.get(id) ?? []),
     baseAmount: latestOf(notice.assigned).line.baseAmount,
     firstAssignedAt: notice.firstAssignedAt,
-    largestChangePercent: later.length === 0 ? null : Math.min(...later),
+    largestChangePercent: compared.length === 0 ? null : Math.min(...compared),
     result: outcome.notice,
     floor: outcome.floor,
     assignments,

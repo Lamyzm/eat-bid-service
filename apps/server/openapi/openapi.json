@@ -25115,11 +25115,15 @@
               "amount": {
                 "$ref": "#/components/schemas/Money"
               },
+              "rate": {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              },
               "sameAsAssigned": {
                 "type": "boolean"
               }
             },
             "required": [
+              "rate",
               "amount",
               "sameAsAssigned"
             ],

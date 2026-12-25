@@ -10,6 +10,7 @@ import {
   board,
   emptySummary,
   notice,
+  rate,
   won
 } from '@/app/(admin)/admin/value-orders/__fixtures__/value-orders';
 import type { ValueOrderSearch } from '@/app/(admin)/admin/value-orders/_utils/value-order-search';
@@ -101,7 +102,7 @@ describe('값 배정 화면 상태', () => {
         response: board({ summary: emptySummary, businesses: [], areas: [] })
       }
     });
-    expect(screen.getByText('이 달에는 값이 나간 공고가 없어요')).toBeTruthy();
+    expect(screen.getByText('이달에는 값이 나간 공고가 없어요')).toBeTruthy();
     expect(screen.getByRole('combobox', { name: '기간' })).toBeTruthy();
   });
 
@@ -120,6 +121,8 @@ describe('값 배정 화면 조작', () => {
     await waitFor(() =>
       expect(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).toBe('?tab=notice&business=11')
     );
+    // 누른 줄이 사라지므로 초점은 새로 고른 탭에 있다.
+    expect(screen.getByRole('tab', { name: '공고' })).toBe(document.activeElement as HTMLElement);
   });
 
   test('공고를 읽지 못하면 빈 표 대신 실패를 알리고 다시 시도하게 한다', async () => {
@@ -129,6 +132,7 @@ describe('값 배정 화면 조작', () => {
     expect(alert.textContent).toContain('공고를 불러오지 못했어요');
     expect(within(alert).getByRole('button')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText(/줄을 누르면/)).toBeNull();
   });
 
   test('공고를 펼치면 넣은 금액이 배정한 값과 다를 때만 함께 보인다', async () => {
@@ -141,14 +145,14 @@ describe('값 배정 화면 조작', () => {
           assignments: [
             assignment({
               result: 'below-floor',
-              bid: { amount: won('870000.00'), sameAsAssigned: false }
+              bid: { rate: rate('87.0000'), amount: won('870000.00'), sameAsAssigned: false }
             }),
             assignment({
               registeredBusinessId: '12',
               label: '다라식품',
               sequence: 2,
               result: 'other-won',
-              bid: { amount: won('895000.00'), sameAsAssigned: true }
+              bid: { rate: rate('89.5000'), amount: won('895000.00'), sameAsAssigned: true }
             })
           ]
         })
@@ -164,6 +168,6 @@ describe('값 배정 화면 조작', () => {
       within(detail)
         .getAllByText(/넣은 금액/)
         .map((node) => node.textContent)
-    ).toEqual(['넣은 금액 870,000원']);
+    ).toEqual(['넣은 금액 870,000원 (87.000%)']);
   });
 });

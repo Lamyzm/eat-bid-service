@@ -22,11 +22,13 @@ import {
 import {
   ChangeText,
   HeadCell,
+  NameCell,
   ResultText,
   ROW_CLASS,
   RowButton,
   SubLine,
-  ValueCell
+  ValueCell,
+  WIDE_ONLY
 } from './board-cells';
 import { NoticeDetail } from './notice-detail';
 import { OrderDot } from './order-marks';
@@ -71,8 +73,10 @@ export function NoticeTable({ notices, pickedBusinessId, today }: NoticeTablePro
       <TableHeader>
         <TableRow className='border-line'>
           <HeadCell>공고</HeadCell>
-          <HeadCell>지역</HeadCell>
-          <HeadCell end>기초금액</HeadCell>
+          <HeadCell className={WIDE_ONLY}>지역</HeadCell>
+          <HeadCell end className={WIDE_ONLY}>
+            기초금액
+          </HeadCell>
           <HeadCell>연 순서</HeadCell>
           <HeadCell end>가장 큰 차이</HeadCell>
           <HeadCell>결과</HeadCell>
@@ -86,7 +90,7 @@ export function NoticeTable({ notices, pickedBusinessId, today }: NoticeTablePro
           return (
             <Fragment key={key}>
               <TableRow className={ROW_CLASS}>
-                <ValueCell>
+                <NameCell>
                   <RowButton
                     aria-expanded={open}
                     aria-controls={open ? detailId : undefined}
@@ -96,27 +100,34 @@ export function NoticeTable({ notices, pickedBusinessId, today }: NoticeTablePro
                   </RowButton>
                   <SubLine>
                     {customerName(notice.customer)} ·{' '}
-                    {dateText(kstDateOfText(notice.firstAssignedAt), today)}에 처음 나감
+                    <span className='whitespace-nowrap'>
+                      {dateText(kstDateOfText(notice.firstAssignedAt), today)}에 처음 나감
+                    </span>
                   </SubLine>
-                </ValueCell>
-                <ValueCell>
+                </NameCell>
+                <ValueCell className={WIDE_ONLY}>
                   {areaListText(notice.areas[0] ?? null, Math.max(notice.areas.length - 1, 0))}
                 </ValueCell>
-                <ValueCell end>{wonText(notice.baseAmount.amount)}</ValueCell>
+                <ValueCell end className={WIDE_ONLY}>
+                  {wonText(notice.baseAmount.amount)}
+                </ValueCell>
                 <ValueCell className='whitespace-normal'>
                   <OpenedOrder notice={notice} pickedBusinessId={pickedBusinessId} />
                 </ValueCell>
                 <ValueCell end>
                   <ChangeText percent={notice.largestChangePercent} />
                 </ValueCell>
-                <ValueCell>
+                <ValueCell className='max-lg:min-w-16 max-lg:whitespace-normal'>
                   <ResultText result={noticeResult(notice)} />
                 </ValueCell>
               </TableRow>
               {open ? (
                 <TableRow id={detailId} className='border-line bg-surface hover:bg-surface'>
                   <TableCell colSpan={6} className='p-0'>
-                    <NoticeDetail notice={notice} today={today} />
+                    {/* 안쪽 표가 바깥 표의 폭을 넓히지 않게 하고, 좁은 창에서는 그림과 안쪽 표가 함께 옆으로 밀린다. */}
+                    <div className='w-0 min-w-full overflow-x-auto'>
+                      <NoticeDetail notice={notice} today={today} />
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : null}

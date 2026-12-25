@@ -38,7 +38,7 @@ export function bidAt(rate: string, amount: number, floor = "90.000"): ValueOrde
 
 /** 하한율 90.000%, 예정가격이 기초금액과 같은 회차다. 하한 위 최저 투찰률이 `lowestValid`다. */
 export function roundOf(attempt: number, openedAt: string, input: {
-  readonly lowestValid: string | null; readonly validCount?: number; readonly observed?: boolean; readonly bids?: ReadonlyMap<bigint, ValueOrderBidRecord>;
+  readonly lowestValid: string | null; readonly validCount?: number; readonly observed?: boolean; readonly sourceFailed?: boolean; readonly bids?: ReadonlyMap<bigint, ValueOrderBidRecord>;
 }): ValueOrderRoundRecord {
   return {
     round: {
@@ -47,6 +47,7 @@ export function roundOf(attempt: number, openedAt: string, input: {
       lowestValidRate: input.lowestValid === null ? null : observedBidRate(input.lowestValid), ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null,
       validSupplierCount: input.validCount ?? 3, soloBid: "not-allowed", awardDecision: null, awardMethodCodeValueId: null,
     },
+    sourceFailed: input.sourceFailed ?? false,
     bids: input.bids ?? new Map(),
   };
 }

@@ -139,8 +139,8 @@ export const operatorValueOrderAssignmentSchema = businessSchema.safeExtend({
   /** 두 기대를 센 지난 공고 수다. */
   expectedRoundCount: nonNegativeCountSchema.nullable(),
   result: operatorValueOrderResultSchema,
-  /** 명단에 적힌 이 사업장의 투찰 금액이다. 넣지 않았거나 읽지 못했으면 null이다. */
-  bid: z.strictObject({ amount: moneyWireSchema, sameAsAssigned: z.boolean() }).nullable(),
+  /** 명단에 적힌 이 사업장의 투찰 금액과 그 금액의 기초금액 대비 %다. 넣지 않았거나 읽지 못했으면 null이다. */
+  bid: auctionLedgerValueSchema.safeExtend({ sameAsAssigned: z.boolean() }).nullable(),
 }).meta({ id: "OperatorValueOrderAssignment" });
 
 export const operatorValueOrderNoticeSchema = z.strictObject({

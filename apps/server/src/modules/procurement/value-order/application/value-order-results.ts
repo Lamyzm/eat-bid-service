@@ -6,7 +6,7 @@
 import { Temporal, type Money } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
-import { compareAmounts, ledgerRoundRowFacts, ledgerRowFacts, type LedgerValue } from "../../application/auction-ledger-row";
+import { compareAmounts, ledgerRoundRowFacts, ledgerRowFacts, submittedValueOf, type LedgerValue } from "../../application/auction-ledger-row";
 import { myAuctionLedgerResultOf } from "../../application/my-auction-ledger-result";
 import { rosterPublished } from "../../shared/roster-publication/application/roster-publication";
 import type { ValueOrderNoticeGroup } from "./value-order-month";
@@ -18,8 +18,8 @@ const ROSTER_WAIT = Temporal.Duration.from({ hours: 24 });
 
 export type ValueOrderResult = "pending" | "not-bid" | "won" | "below-floor" | "other-won" | "failed" | "unknown";
 
-export interface ValueOrderBid {
-  readonly amount: Money;
+/** 넣은 금액과 그 금액의 기초금액 대비 %다. 배정한 값·하한선과 같은 단위로 견준다. */
+export interface ValueOrderBid extends LedgerValue {
   readonly sameAsAssigned: boolean;
 }
 
@@ -68,13 +68,14 @@ export function valueOrderOutcomeOf(input: {
   readonly asOf: Temporal.Instant;
 }): ValueOrderOutcome {
   const { notice, openedAt, round, asOf } = input;
-  const same = (state: "pending" | "unknown"): ValueOrderOutcome => ({
+  const same = (state: "pending" | "failed" | "unknown"): ValueOrderOutcome => ({
     notice: { state },
     floor: null,
     businesses: new Map(notice.assigned.map(({ line }) => [line.registeredBusinessId, { result: state, bid: null }])),
   });
   if (openedAt === null || !rosterPublished(openedAt, asOf)) return same("pending");
   if (round === undefined || !round.round.rosterObserved) {
+    if (round?.sourceFailed === true) return same("failed");
     return same(Temporal.Instant.compare(asOf, openedAt.add(ROSTER_WAIT)) < 0 ? "pending" : "unknown");
   }
   const suppliers = new Map(notice.assigned.map(({ line }) => [line.registeredBusinessId, input.businesses.get(line.registeredBusinessId)?.supplier]));
@@ -109,8 +110,9 @@ function resultOfBid(
   const ledger = myAuctionLedgerResultOf(facts, round.rosterObserved);
   // 한 업체가 여러 번 넣었으면 낙찰은 하한 이상에서 가장 낮은 투찰이 정한다. 그 밖에는 장부가 판정한 가장 낮은 투찰이다.
   const amount = ledger === "won" ? bid.lowestValidAmount ?? bid.lowestAmount : bid.lowestAmount;
+  const submitted = amount === null ? null : submittedValueOf(amount, round.baseAmount);
   return {
     result: ledger === "above-floor" ? "other-won" : ledger === "roster-pending" ? "unknown" : ledger,
-    bid: amount === null ? null : { amount, sameAsAssigned: compareAmounts(amount, assignedAmount) === 0 },
+    bid: submitted === null ? null : { ...submitted, sameAsAssigned: compareAmounts(submitted.amount, assignedAmount) === 0 },
   };
 }

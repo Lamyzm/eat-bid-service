@@ -4,7 +4,15 @@ import { formatCount } from '@/shared/lib/number-format';
 import { Table, TableBody, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { areaName, averageOpenedText } from '../utils/present-value-orders';
-import { ChangeText, HeadCell, ROW_CLASS, RowButton, ValueCell } from './board-cells';
+import {
+  AverageChange,
+  HeadCell,
+  NameCell,
+  ROW_CLASS,
+  RowButton,
+  ValueCell,
+  WIDE_ONLY
+} from './board-cells';
 import { OrderBar } from './order-marks';
 
 interface AreaTableProps {
@@ -28,13 +36,21 @@ export function AreaTable({ areas, onArea }: AreaTableProps) {
       <TableHeader>
         <TableRow className='border-line'>
           <HeadCell>지역</HeadCell>
-          <HeadCell end>사업장</HeadCell>
+          <HeadCell end className={WIDE_ONLY}>
+            사업장
+          </HeadCell>
           <HeadCell end>값이 나간 공고</HeadCell>
-          <HeadCell end>공고마다 연 사업장</HeadCell>
-          <HeadCell end>가장 많이 연 공고</HeadCell>
+          <HeadCell end className={WIDE_ONLY}>
+            공고마다 연 사업장
+          </HeadCell>
+          <HeadCell end className={WIDE_ONLY}>
+            가장 많이 연 공고
+          </HeadCell>
           <HeadCell className='lg:w-1/4'>나간 순서</HeadCell>
           <HeadCell end>첫 번째 대비 평균</HeadCell>
-          <HeadCell end>여러 고객이 연 공고</HeadCell>
+          <HeadCell end className={WIDE_ONLY}>
+            여러 고객이 연 공고
+          </HeadCell>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -43,22 +59,28 @@ export function AreaTable({ areas, onArea }: AreaTableProps) {
             key={row.area?.codeValueId ?? 'unknown'}
             className={row.area === null ? 'h-14.5 border-line' : ROW_CLASS}
           >
-            <ValueCell>
+            <NameCell>
               <AreaName row={row} onArea={onArea} />
+            </NameCell>
+            <ValueCell end className={WIDE_ONLY}>
+              {formatCount(row.businessCount, '곳')}
             </ValueCell>
-            <ValueCell end>{formatCount(row.businessCount, '곳')}</ValueCell>
             <ValueCell end>{formatCount(row.noticeCount)}</ValueCell>
-            <ValueCell end className='font-bold'>
+            <ValueCell end className={`${WIDE_ONLY} font-bold`}>
               {averageOpenedText(row)}
             </ValueCell>
-            <ValueCell end>{formatCount(row.maxBusinessesPerNotice, '곳')}</ValueCell>
+            <ValueCell end className={WIDE_ONLY}>
+              {formatCount(row.maxBusinessesPerNotice, '곳')}
+            </ValueCell>
             <ValueCell>
               <OrderBar counts={row.orders} />
             </ValueCell>
             <ValueCell end>
-              <ChangeText percent={row.expectation.changePercent} />
+              <AverageChange expectation={row.expectation} />
             </ValueCell>
-            <ValueCell end>{formatCount(row.multipleCustomerAuctionCount)}</ValueCell>
+            <ValueCell end className={WIDE_ONLY}>
+              {formatCount(row.multipleCustomerAuctionCount)}
+            </ValueCell>
           </TableRow>
         ))}
       </TableBody>

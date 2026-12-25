@@ -92,6 +92,6 @@ function assignmentWire(row: ValueOrderAssignmentRow): OperatorValueOrderAssignm
     changePercent: row.changePercent,
     expectedRoundCount: row.expectedRoundCount,
     result: row.result,
-    bid: row.bid === null ? null : { amount: z.encode(moneyCodec, row.bid.amount), sameAsAssigned: row.bid.sameAsAssigned },
+    bid: row.bid === null ? null : { ...valueWire(row.bid), sameAsAssigned: row.bid.sameAsAssigned },
   };
 }
