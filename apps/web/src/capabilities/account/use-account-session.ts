@@ -26,7 +26,7 @@ export interface AccountSessionView {
   readonly isPending: boolean;
   readonly error: unknown;
   readonly principalId: string | null;
-  /** provider가 로그인 주체를 관측했는가다. 관측 전에는 서버가 같은 요청에서 읽은 답을 화면이 그대로 써도 된다. */
+  /** provider가 로그인 주체를 지금 아는가다. 처음 관측하기 전과 세션을 다시 확인하는 동안은 false다. 처음 관측하기 전에는 서버가 같은 요청에서 읽은 답을 화면이 그대로 써도 된다. */
   readonly isObserved: boolean;
   readonly refetch: () => void;
 }
@@ -122,7 +122,7 @@ export async function signOutAndDiscardAccountCache(client: QueryClient): Promis
   await discardAccountCache(client);
 }
 
-/** 로그아웃 자체가 안 된 실패인가다. 아니면 그 뒤 단계의 실패라 로그아웃됐는지 알 수 없다. */
+/** 로그아웃 자체가 안 된 실패인가다. 아니면 그 뒤 단계의 실패라 로그아웃됐는지 알 수 없다. shell을 부르는 일은 이 파일이 맡는다(ADR 0075). */
 export function isSignOutRejected(error: unknown): boolean {
   return isProviderAuthError(error);
 }

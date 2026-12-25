@@ -3,7 +3,7 @@
 
 import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
 import { usePhoneForm } from '../hooks/use-phone-form';
-import { contactPhoneError } from '../utils/contact-phone-input';
+import { contactPhoneError, savedText } from '../utils/contact-phone-input';
 
 export function PhoneForm({ savedPhone }: { readonly savedPhone: string | null }) {
   const { canWrite } = useAccountScope();
@@ -29,6 +29,16 @@ export function PhoneForm({ savedPhone }: { readonly savedPhone: string | null }
             />
           )}
         </form.AppField>
+        {/* 한 줄 높이를 미리 비워 두고, 칸의 오류 글이 뜨면 그 자리를 내준다. */}
+        <div className='-mt-1 min-h-lh text-label font-semibold peer-data-[invalid=true]:hidden'>
+          <p role='alert'>
+            {save.isError ? '번호를 저장하지 못했어요. 다시 시도해 주세요.' : null}
+          </p>
+          <p role='status'>
+            {save.isSuccess ? savedText(save.variables) : null}
+            {canWrite ? null : '번호는 관리자만 바꿀 수 있어요.'}
+          </p>
+        </div>
         <form.SubmitButton
           loading={save.isPending}
           loadingLabel='저장 중…'
@@ -37,15 +47,6 @@ export function PhoneForm({ savedPhone }: { readonly savedPhone: string | null }
         >
           {savedPhone === null ? '번호 적기' : '번호 바꾸기'}
         </form.SubmitButton>
-        <div className='min-h-lh text-label font-semibold peer-data-[invalid=true]:hidden'>
-          <p role='alert'>
-            {save.isError ? '번호를 저장하지 못했어요. 다시 시도해 주세요.' : null}
-          </p>
-          <p role='status'>
-            {save.isSuccess ? '저장했어요' : null}
-            {canWrite ? null : '번호는 관리자만 바꿀 수 있어요.'}
-          </p>
-        </div>
       </form.FormFrame>
     </form.AppForm>
   );

@@ -45,9 +45,20 @@ export function businessNumberFromHash(hash: string): string | null {
   return value === undefined || value === '' ? null : value;
 }
 
-export function registerFailureText(error: unknown): string {
+/**
+ * 등록 실패 글이다. 서버의 충돌은 내 계정의 중복과 상한 도달을 가르지 않으므로(ADR 0032 §7), 실패 뒤 다시 읽은 목록에 그 번호가 있는지로 가른다.
+ * 목록을 못 읽었으면(null) 둘 다 말한다.
+ */
+export function registerFailureText(
+  error: unknown,
+  businessNumber: string | undefined,
+  registered: readonly { readonly businessNumber: string }[] | null
+): string {
   if (isRegisteredBusinessConflictError(error)) {
-    return '이미 등록된 사업장이거나 등록할 수 있는 수를 넘었어요.';
+    if (registered === null) return '이미 등록된 사업장이거나 등록할 수 있는 수를 넘었어요.';
+    return registered.some((business) => business.businessNumber === businessNumber)
+      ? '이미 등록된 사업장이에요.'
+      : '등록할 수 있는 사업장 수를 넘었어요.';
   }
   return '등록하지 못했어요. 다시 시도해 주세요.';
 }

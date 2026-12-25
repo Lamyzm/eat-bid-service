@@ -23,7 +23,7 @@ export default function LoginFull() {
   const { signOut, pending } = useSignOut();
   return (
     <TileFull>
-      <TileSide description='이용권 입금 안내와 개통 전화를 이 번호로 드려요'>
+      <TileSide description='이용권 입금과 개통은 이 번호로 연락드릴게요'>
         <div className='mt-3'>
           <SavedPhone />
         </div>
@@ -66,7 +66,12 @@ function SavedPhone() {
     case 'pending':
       return <Skeleton className='h-32 w-full max-w-sm bg-tile-track' />;
     case 'failed':
-      return <ReadFailure subject='연락받을 번호' onRetry={phone.retry} />;
+      return (
+        // 실패 덩이는 흰 판이라 칸의 글자색을 물려받으면 보이지 않는다.
+        <div className='text-ink-1'>
+          <ReadFailure subject='연락받을 번호' onRetry={phone.retry} />
+        </div>
+      );
     case 'ready':
       return <PhoneForm savedPhone={phone.value.phoneNumber} />;
   }

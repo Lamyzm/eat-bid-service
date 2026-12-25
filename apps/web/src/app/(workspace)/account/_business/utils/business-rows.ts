@@ -5,8 +5,8 @@
 import type { MyResultPeriodsV1Response, RegisteredBusiness } from '@eatbid/contracts/api/v1/me';
 
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
-import { shortFirmName } from '@/shared/lib/short-firm-name';
 
+import { businessNames, numberedBusiness } from '@/app/(workspace)/account/_utils/business-names';
 import {
   connectionText,
   type ConnectionDays
@@ -40,14 +40,15 @@ export function businessRows({
       .filter((business) => business.linked)
       .map(({ businessId, total }) => [businessId, total.figures])
   );
+  const names = businessNames(businesses);
   return businesses
     .map((business, index): BusinessRow => {
-      const { businessId, supplier, supplierLabel } = business;
+      const { businessId, supplier } = business;
       const own = figures.get(businessId);
       const day = connections === null ? undefined : (connections.get(businessId) ?? null);
       return {
         businessId,
-        name: supplierLabel == null ? `${index + 1}번 사업장` : shortFirmName(supplierLabel),
+        name: names.get(businessId) ?? numberedBusiness(index),
         number: businessNumberDisplay(business.businessNumber),
         status: STATUS_TEXT[supplier.kind],
         supplierPartyId: supplier.kind === 'linked' ? supplier.supplierPartyId : null,

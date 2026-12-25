@@ -22,7 +22,7 @@ test.use({ viewport: { width: 1366, height: 633 } });
 /** 검증번호를 통과하는 지어낸 번호다. */
 const NEW_NUMBER = '9000000035';
 const NEW_NUMBER_TEXT = '900-00-00035';
-const SETUP_DOT = '내 계정에 할 일이 남았어요';
+const SETUP_DOT = '내 계정에 할 일이 있어요';
 
 const rowOf = (page: Page, text: string) =>
   businessTable(page).getByRole('row').filter({ hasText: text });
@@ -96,6 +96,7 @@ test('사업장이 없으면 접은 칸에서 바로 추가하고 준비 단계�
   await expect(tile(page, 'biz').getByRole('status')).toHaveText(
     `${NEW_NUMBER_TEXT} 사업장을 등록했어요`
   );
+  await expect(tileToggle(page, 'biz')).toBeFocused();
   await expect(steps).toHaveText([/사업장, 끝남/, /이용권, 지금 할 일/, /크롬 확장, 아직/]);
   await steps.nth(1).getByRole('button').click();
   await expect(tile(page, 'pass')).toHaveAttribute('data-expanded');
@@ -111,9 +112,11 @@ test('번호가 틀리면 보내기 전에 까닭을 말하고, 이미 등록한
   await openAccount(page, { account: '1-usual-again', search: '?open=biz' });
   const submit = addBusiness(page);
   const place = await submit.boundingBox();
+  expect(place).not.toBeNull();
   await submit.click();
   await expect(businessNumber(page)).toHaveAccessibleDescription(/숫자 10자리를 모두 적어 주세요/);
   await expect(businessNumber(page)).toBeFocused();
+  expect(await submit.boundingBox(), '오류 글이 떠도 단추 자리').toEqual(place);
   await businessNumber(page).fill('9000000036');
   await submit.click();
   await expect(businessNumber(page)).toHaveAccessibleDescription(
@@ -131,7 +134,18 @@ test('번호가 틀리면 보내기 전에 까닭을 말하고, 이미 등록한
     tile(page, 'biz').getByRole('alert').filter({ hasText: '이미 등록된 사업장' })
   ).toBeVisible();
   await expect(rowOf(page, NEW_NUMBER_TEXT)).toHaveCount(1);
-  expect(place).not.toBeNull();
+});
+
+test('확장이 넘긴 번호는 펼친 칸에 서고, 등록하면 비워져 다시 서지 않는다', async ({ page }) => {
+  await openAccount(page, {
+    account: '1-usual-linked',
+    search: `#business-number=${NEW_NUMBER}`
+  });
+  await expect(tile(page, 'biz')).toHaveAttribute('data-expanded');
+  await expect(businessNumber(page)).toHaveValue(NEW_NUMBER_TEXT);
+  await addBusiness(page).click();
+  await expect(rowOf(page, NEW_NUMBER_TEXT)).toHaveCount(1);
+  await expect(businessNumber(page)).toHaveValue('');
 });
 
 test('빼기는 한 번 더 눌러야 하고, 확인하는 동안 표가 밀리지 않으며 뺀 줄만 사라진다', async ({
@@ -155,10 +169,18 @@ test('빼기는 한 번 더 눌러야 하고, 확인하는 동안 표가 밀리�
     await rows.nth(1).getByRole('button').focus();
     await expect(button).toHaveAccessibleName(`${name} 빼기`);
     await expect(rows).toHaveCount(4);
+    // 이어진 두 번 누름은 확인까지만 간다. Esc는 칸을 닫지 않고 확인만 거둔다.
+    await button.dblclick();
+    await expect(button).toHaveAccessibleName(`${name} 정말 빼기`);
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAccessibleName(`${name} 빼기`);
+    await expect(rows).toHaveCount(4);
     await button.click();
+    await page.waitForTimeout(600);
     await button.click();
     await expect(rows).toHaveCount(3);
     await expect(rowOf(page, name)).toHaveCount(0);
+    await expect(page.getByText(/^\d{3}-\d{2}-\d{5} 사업장을 뺐어요$/)).toBeFocused();
   }
 });
 

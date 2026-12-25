@@ -3,10 +3,18 @@ import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
+import { takeLostFocus } from '../utils/lost-focus';
 import type { BusinessRow } from '../utils/business-rows';
 
 const COLUMNS =
   'grid grid-cols-[minmax(0,1fr)_3.5rem_2.5rem_5.75rem] items-center gap-x-2 @[40rem]/tile:grid-cols-[minmax(0,1fr)_6rem_6rem_9rem] @[40rem]/tile:gap-x-4';
+
+/** 첫 사업장을 등록하면 폼이 이 모습으로 바뀌며 초점이 사라진다. 이 칸을 여는 단추가 이어받는다. */
+function focusTileToggle(face: HTMLElement | null) {
+  takeLostFocus(
+    face?.closest('[data-tile]')?.querySelector<HTMLElement>('[data-slot="tile-toggle"]')
+  );
+}
 
 export function BusinessFace({
   rows,
@@ -20,7 +28,12 @@ export function BusinessFace({
     <>
       <div className='flex items-baseline gap-4'>
         <TileNumber unit='곳'>{rows.length}</TileNumber>
-        <p aria-hidden data-slot='tile-caption' className='truncate'>
+        <p
+          ref={notice === null ? undefined : focusTileToggle}
+          aria-hidden
+          data-slot='tile-caption'
+          className='truncate'
+        >
           {notice}
         </p>
       </div>
@@ -40,7 +53,7 @@ export function BusinessFace({
             <li
               key={row.businessId}
               // 사업장이 적으면 줄이 넓어지고, 많으면 좁아져 더 여럿이 들어간다.
-              style={{ height: `clamp(2.5rem, calc((100cqh - 2.5rem) / ${rows.length}), 5.25rem)` }}
+              style={{ height: `clamp(2.125rem, calc((100cqh - 2.5rem) / ${rows.length}), 5.25rem)` }}
               className={cn(
                 COLUMNS,
                 'border-t border-tile-line text-right text-control font-semibold tabular-nums'

@@ -22,7 +22,7 @@ export function SetupDot({
   return (
     <span className='absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-panel bg-brand'>
       <span id={id} className='sr-only'>
-        내 계정에 할 일이 남았어요
+        내 계정에 할 일이 있어요
       </span>
     </span>
   );

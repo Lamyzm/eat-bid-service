@@ -178,9 +178,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await firstPage.getByLabel('사업자등록번호').fill(observedNumber);
     await firstPage.getByRole('button', { name: '사업장 추가', exact: true }).click();
 
-    await expect(
-      firstPage.getByText('이미 등록된 사업장이거나 등록할 수 있는 수를 넘었어요.')
-    ).toBeVisible();
+    await expect(firstPage.getByText('이미 등록된 사업장이에요.')).toBeVisible();
     await firstPage.getByLabel('사업자등록번호').fill('');
   });
 

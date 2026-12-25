@@ -53,9 +53,11 @@ export default function ExtensionFull() {
                 ? 'eaT 공고를 열면 옆에 eatbid 패널이 나와요'
                 : 'eaT 공고 옆에 eatbid 값이 나와요'}
             </p>
-            <div className='mt-2'>
-              <AddExtension />
-            </div>
+            {view.isConnected ? null : (
+              <div className='mt-2'>
+                <AddExtension />
+              </div>
+            )}
             <PanelPicture
               connected={view.isConnected}
               className='mt-auto min-h-0 w-full max-w-lg max-lg:hidden'

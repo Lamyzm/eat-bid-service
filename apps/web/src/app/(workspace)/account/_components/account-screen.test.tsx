@@ -186,7 +186,7 @@ function inScope(children: React.ReactNode, canWrite = true) {
 
 describe('사업장 추가 폼', () => {
   test('번호가 모자라면 그 칸 아래에 까닭이 뜨고 칸 설명으로 이어진다', async () => {
-    const screen = inScope(<RegisterForm initialNumber='' onRegistered={() => undefined} />);
+    const screen = inScope(<RegisterForm initialNumber='' announce={() => undefined} />);
     const user = userEvent.setup();
     const input = screen.getByLabelText('사업자등록번호');
 
@@ -202,7 +202,7 @@ describe('사업장 추가 폼', () => {
   });
 
   test('관리자가 아니면 칸과 단추가 잠기고 까닭을 말한다', () => {
-    const screen = inScope(<RegisterForm initialNumber='' onRegistered={() => undefined} />, false);
+    const screen = inScope(<RegisterForm initialNumber='' announce={() => undefined} />, false);
     expect(screen.getByLabelText('사업자등록번호').hasAttribute('disabled')).toBe(true);
     expect(screen.container.textContent).toContain('사업장 추가는 관리자만 할 수 있어요');
   });
@@ -221,7 +221,9 @@ describe('등록한 사업장 표', () => {
   };
 
   test('이름은 업체 상세로 가고, 빼기는 한 번 더 물은 뒤 누른 자리에서 그만둘 수 있다', async () => {
-    const screen = inScope(<BusinessSheet board={{ rows: [row], retryFigures: null }} />);
+    const screen = inScope(
+      <BusinessSheet board={{ rows: [row], retryFigures: null }} onRevoke={() => undefined} />
+    );
     const user = userEvent.setup();
 
     expect(screen.getByRole('link', { name: '가나푸드' }).getAttribute('href')).toContain(
@@ -237,8 +239,38 @@ describe('등록한 사업장 표', () => {
     expect(screen.getByRole('button', { name: '가나푸드 빼기' })).toBeTruthy();
   });
 
+  test('두 번 이어 눌러도 빼지 않고, Esc는 확인만 거둔다', async () => {
+    let started = 0;
+    const screen = inScope(
+      <BusinessSheet
+        board={{ rows: [row], retryFigures: null }}
+        onRevoke={() => {
+          started += 1;
+        }}
+      />
+    );
+    const user = userEvent.setup();
+    let boardSawEscape = false;
+    const listen = (event: KeyboardEvent) => {
+      boardSawEscape = event.key === 'Escape' && !event.defaultPrevented;
+    };
+    document.addEventListener('keydown', listen);
+
+    await user.dblClick(screen.getByRole('button', { name: '가나푸드 빼기' }));
+    expect(screen.getByRole('button', { name: '가나푸드 정말 빼기' })).toBeTruthy();
+    expect(started).toBe(0);
+
+    await user.keyboard('{Escape}');
+    document.removeEventListener('keydown', listen);
+    expect(screen.getByRole('button', { name: '가나푸드 빼기' })).toBeTruthy();
+    expect(boardSawEscape).toBe(false);
+  });
+
   test('관리자가 아니면 빼기 칸이 없다', () => {
-    const screen = inScope(<BusinessSheet board={{ rows: [row], retryFigures: null }} />, false);
+    const screen = inScope(
+      <BusinessSheet board={{ rows: [row], retryFigures: null }} onRevoke={() => undefined} />,
+      false
+    );
     expect(screen.queryByRole('button', { name: /빼기/ })).toBeNull();
   });
 });

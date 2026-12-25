@@ -1,6 +1,8 @@
 /** @module 책임: 등록한 사업장 표 — 이름(업체 상세 링크)·번호, 지난 1년 성적, 크롬 확장, 빼기 — 와 표 머리의 안내 한 줄을 그린다. */
 'use client';
 
+import type { KeyboardEvent } from 'react';
+
 import { groupDigits } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -20,34 +22,48 @@ import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-sc
 import type { BusinessBoard } from '../hooks/use-business-rows';
 import { useRevoke } from '../hooks/use-revoke';
 import type { BusinessRow } from '../utils/business-rows';
+import { takeLostFocus } from '../utils/lost-focus';
 import { FirmLink } from './firm-link';
 
 /** 좁은 판에서는 확장 연결을 이름 아래 줄로 옮긴다. */
 const WIDE = 'hidden @[40rem]/tile:table-cell';
 
-type Revoke = ReturnType<typeof useRevoke>;
+interface RevokeButton {
+  readonly asking: boolean;
+  readonly pending: boolean;
+  readonly onPress: (at: number) => void;
+  readonly onCancel: () => void;
+}
 
-export function BusinessSheet({ board }: { readonly board: BusinessBoard }) {
+export function BusinessSheet({
+  board,
+  onRevoke
+}: {
+  readonly board: BusinessBoard;
+  readonly onRevoke: () => void;
+}) {
   const { rows, retryFigures } = board;
   const { canWrite } = useAccountScope();
-  const revoke = useRevoke();
+  const revoke = useRevoke({ onStart: onRevoke });
+  const note = (
+    <SheetNote
+      asking={revoke.askingId !== null}
+      failed={revoke.failed}
+      removedNumber={revoke.removedNumber}
+      retryFigures={retryFigures}
+    />
+  );
   if (rows.length === 0)
     return (
-      <TileSheet title='등록한 사업장'>
+      <TileSheet
+        title='등록한 사업장'
+        description={revoke.removedNumber === null ? undefined : note}
+      >
         <EmptyState title='아직 등록한 사업장이 없어요' />
       </TileSheet>
     );
   return (
-    <TileSheet
-      title={`등록한 사업장 ${rows.length}곳`}
-      description={
-        <SheetNote
-          asking={revoke.askingId !== null}
-          failed={revoke.failed}
-          retryFigures={retryFigures}
-        />
-      }
-    >
+    <TileSheet title={`등록한 사업장 ${rows.length}곳`} description={note}>
       <SheetTable aria-label='등록한 사업장'>
         <TableHeader>
           <TableRow>
@@ -66,7 +82,20 @@ export function BusinessSheet({ board }: { readonly board: BusinessBoard }) {
         </TableHeader>
         <TableBody>
           {rows.map((row) => (
-            <BusinessTableRow key={row.businessId} row={row} revoke={canWrite ? revoke : null} />
+            <BusinessTableRow
+              key={row.businessId}
+              row={row}
+              revoke={
+                canWrite
+                  ? {
+                      asking: revoke.askingId === row.businessId,
+                      pending: revoke.pendingId === row.businessId,
+                      onPress: (at) => revoke.press(row, at),
+                      onCancel: revoke.cancel
+                    }
+                  : null
+              }
+            />
           ))}
         </TableBody>
       </SheetTable>
@@ -78,10 +107,12 @@ export function BusinessSheet({ board }: { readonly board: BusinessBoard }) {
 function SheetNote({
   asking,
   failed,
+  removedNumber,
   retryFigures
 }: {
   readonly asking: boolean;
   readonly failed: boolean;
+  readonly removedNumber: string | null;
   readonly retryFigures: (() => void) | null;
 }) {
   // 이름은 누른 줄이 색으로, 단추가 이름표로 말한다. 여기 적으면 긴 이름에서 두 줄이 되어 표가 내려간다.
@@ -89,7 +120,14 @@ function SheetNote({
   if (failed)
     return (
       <p role='alert' className='text-danger'>
-        빼지 못했어요. 잠시 뒤 다시 시도해 주세요.
+        빼지 못했어요. 다시 시도해 주세요.
+      </p>
+    );
+  // 뺀 줄과 함께 초점이 사라지므로 이 글이 초점을 받아 읽힌다.
+  if (removedNumber !== null)
+    return (
+      <p ref={takeLostFocus} role='status' tabIndex={-1} className='outline-none'>
+        {removedNumber} 사업장을 뺐어요
       </p>
     );
   if (retryFigures !== null)
@@ -104,15 +142,23 @@ function SheetNote({
   return <p>지난 1년 성적이에요. 이름을 누르면 자세한 기록이 나와요</p>;
 }
 
+/** 확인을 묻는 동안 Esc는 칸을 닫지 않고 확인만 거둔다. 누르고 있는 Enter는 누름을 되풀이하므로 처음 하나만 받는다. */
+function onRevokeKey(event: KeyboardEvent, { asking, onCancel }: RevokeButton) {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  if (event.key !== 'Escape' || !asking) return;
+  event.preventDefault();
+  onCancel();
+}
+
 function BusinessTableRow({
   row,
   revoke
 }: {
   readonly row: BusinessRow;
   /** 관리자가 아니면 null이고 빼기 칸이 없다. */
-  readonly revoke: Revoke | null;
+  readonly revoke: RevokeButton | null;
 }) {
-  const asking = revoke?.askingId === row.businessId;
+  const asking = revoke?.asking === true;
   return (
     <TableRow>
       {/* 휴대폰에서 번호와 연결 글이 줄을 바꿔야 `빼기`가 창 안에 남는다. */}
@@ -145,11 +191,12 @@ function BusinessTableRow({
             variant={asking ? 'destructive' : 'neutral'}
             size='sm'
             className='w-20 px-0 @[40rem]/tile:w-24'
-            loading={revoke.pendingId === row.businessId}
+            loading={revoke.pending}
             loadingLabel='빼는 중…'
             aria-label={`${row.name} ${asking ? '정말 빼기' : '빼기'}`}
-            onClick={() => revoke.press(row.businessId)}
-            onBlur={revoke.cancel}
+            onClick={(event) => revoke.onPress(event.timeStamp)}
+            onKeyDown={(event) => onRevokeKey(event, revoke)}
+            onBlur={revoke.onCancel}
           >
             {asking ? '정말 빼기' : '빼기'}
           </LoadingButton>

@@ -15,7 +15,7 @@ describe('이용권 칸', () => {
     expect(passView({ state: 'active', expiresOn: TODAY, endingSoon: true }, TODAY)).toEqual({
       kind: 'days',
       daysLeft: 0,
-      caption: '오늘까지 쓸 수 있어요. 만료일 2026-12-25'
+      caption: '오늘이 만료일이에요'
     });
   });
 

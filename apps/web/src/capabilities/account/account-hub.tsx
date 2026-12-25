@@ -33,6 +33,7 @@ import { SetupDot } from './components/setup-dot';
 import { ThemeModeItem } from './components/theme-mode-item';
 import { useSignOut } from './hooks/use-sign-out';
 import { useAccountSession } from './use-account-session';
+import { isSameAccount } from './utils/same-account';
 
 /** 화면 문구는 세션 계약의 상태를 그대로 옮긴다. 여기서 새 역할 판정을 만들지 않는다(ADR 0032 §5). */
 function accountTitle(view: ReturnType<typeof useAccountSession>): string {
@@ -125,7 +126,10 @@ function AccountMenu({
                   principalId: active.principalId,
                   workspaceId: active.workspace.workspaceId
                 }}
-                initialReadiness={initialReadiness}
+                // layout의 답은 그 요청의 계정 것이다. 다른 탭에서 계정이 바뀌었으면 쓰지 않는다(ADR 0032 §9).
+                initialReadiness={
+                  isSameAccount(initialSession, active) ? initialReadiness : undefined
+                }
               />
             )
           }

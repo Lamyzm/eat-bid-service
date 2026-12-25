@@ -19,17 +19,13 @@ const BusinessFull = lazyFull(() => import('./business-full'));
 
 export function BusinessTile() {
   const state = useBusinessRows();
-  const linkedNumber = useLinkedNumber() ?? '';
+  const linked = useLinkedNumber();
   // 등록하면 폼이 표로 바뀌고, 칸을 접었다 펴도 알림이 남아야 해서 칸이 든다.
-  const [notice, setNotice] = useState<string | null>(null);
-  const onRegistered = (businessNumber: string) =>
-    setNotice(`${businessNumberDisplay(businessNumber)} 사업장을 등록했어요`);
+  const [registered, announce] = useState<string | null>(null);
+  const notice =
+    registered === null ? null : `${businessNumberDisplay(registered)} 사업장을 등록했어요`;
   return (
-    <LazyTile
-      {...BUSINESS_TILE}
-      full={BusinessFull}
-      fullProps={{ linkedNumber, notice, onRegistered }}
-    >
+    <LazyTile {...BUSINESS_TILE} full={BusinessFull} fullProps={{ linked, notice, announce }}>
       <p role='status' className='sr-only'>
         {notice}
       </p>
@@ -40,11 +36,7 @@ export function BusinessTile() {
               <p className='text-title font-extrabold text-balance'>
                 사업자번호를 넣으면 지난 결과를 볼 수 있어요
               </p>
-              <RegisterForm
-                key={linkedNumber}
-                initialNumber={linkedNumber}
-                onRegistered={onRegistered}
-              />
+              <RegisterForm key={linked.turn} initialNumber={linked.number} announce={announce} />
             </TileActions>
           ) : (
             <BusinessFace rows={rows} notice={notice} />

@@ -1,6 +1,7 @@
 /**
  * @module 책임: 내 계정(`/account`)에서 세션과 돌아갈 경로를 가리고 첫 읽기를 브라우저 캐시로 넘긴 뒤, 칸을 판에 놓는다. 칸 하나는 폴더 하나다. 칸을 뺄 때는
- * 폴더를 지우고 이 파일에서 그 칸의 import, 자리(`AccountTiles`), 뼈대, 칸을 놓은 줄을 지운다(#1250).
+ * 폴더를 지우고 이 파일에서 그 칸의 import, 자리(`AccountTiles`), 뼈대, 칸을 놓은 줄을 지운다. 사업장·이용권·크롬 확장은
+ * `_utils/readiness-view.ts`의 준비 단계도 함께 지운다(#1250).
  */
 import { systemClock } from '@eatbid/domain';
 import { HydrationBoundary } from '@tanstack/react-query';

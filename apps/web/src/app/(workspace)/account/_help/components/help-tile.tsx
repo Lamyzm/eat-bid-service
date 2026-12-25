@@ -18,7 +18,7 @@ export function HelpTile() {
           {HELP_TOPICS.map(({ id, title }) => (
             <li
               key={id}
-              style={{ height: `clamp(2.125rem, calc(100cqh / ${HELP_TOPICS.length}), 3.25rem)` }}
+              style={{ height: `clamp(1.75rem, calc(100cqh / ${HELP_TOPICS.length}), 3.25rem)` }}
               className='flex items-center border-t border-tile-line text-control font-semibold first:border-t-0'
             >
               <span className='truncate'>{title}</span>

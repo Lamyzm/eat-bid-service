@@ -45,7 +45,12 @@ function PassState({ pass }: { readonly pass: ReadState<MyReadinessPass> }) {
     case 'pending':
       return <Skeleton className='h-24 w-2/3 bg-tile-track' />;
     case 'failed':
-      return <ReadFailure subject='이용권' onRetry={pass.retry} />;
+      return (
+        // 실패 덩이는 흰 판이라 칸의 글자색을 물려받으면 보이지 않는다.
+        <div className='text-ink-1'>
+          <ReadFailure subject='이용권' onRetry={pass.retry} />
+        </div>
+      );
     case 'ready': {
       const view = passView(pass.value, today);
       return (
@@ -54,8 +59,8 @@ function PassState({ pass }: { readonly pass: ReadState<MyReadinessPass> }) {
           <p className='text-body font-semibold'>{view.caption}</p>
           <p className='text-control text-tile-sub'>
             {pass.value.state === 'active'
-              ? '입금 확인 뒤 연장돼요'
-              : '문의 전화로 말씀해 주시면 열어 드려요'}
+              ? '입금을 확인하면 연장돼요'
+              : '이용권은 전화로 문의해 주세요'}
           </p>
         </>
       );
@@ -68,7 +73,7 @@ function BankLine() {
   const account = valueOrNull(useOperatorContact())?.contact.bankAccount ?? null;
   if (account === null) return null;
   return (
-    <p className='flex flex-wrap items-baseline justify-between gap-x-3 rounded-control bg-tile-ink/10 px-4 py-2.5 text-label font-semibold'>
+    <p className='flex flex-wrap items-baseline justify-between gap-x-3 rounded-control bg-tile-ink/7 px-4 py-2.5 text-label font-semibold'>
       <span>입금 계좌</span>
       <span className='tabular-nums'>
         {account.bankName} {account.accountNumber} {account.accountHolder}

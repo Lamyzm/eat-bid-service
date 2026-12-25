@@ -19,10 +19,7 @@ export function passView(pass: MyReadinessPass, today: string): PassView {
       return {
         kind: 'days',
         daysLeft,
-        caption:
-          daysLeft === 0
-            ? `오늘까지 쓸 수 있어요. 만료일 ${pass.expiresOn}`
-            : `남았어요. 만료일 ${pass.expiresOn}`
+        caption: daysLeft === 0 ? '오늘이 만료일이에요' : `남았어요. 만료일 ${pass.expiresOn}`
       };
     }
   }

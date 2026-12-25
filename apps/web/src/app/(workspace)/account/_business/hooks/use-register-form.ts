@@ -11,17 +11,20 @@ import { useRefreshBusinesses } from './use-refresh-businesses';
 
 export function useRegisterForm({
   initialNumber,
-  onRegistered
+  announce
 }: {
   readonly initialNumber: string;
-  readonly onRegistered: (businessNumber: string) => void;
+  /** 등록한 번호를 알린다. 새로 보낼 때는 null로 앞 알림을 거둔다. */
+  readonly announce: (businessNumber: string | null) => void;
 }) {
   const refresh = useRefreshBusinesses();
   const register = useMutation({
     mutationFn: (businessNumber: string) => registerMyBusiness({ businessNumber }),
+    onMutate: () => announce(null),
     onSuccess: (_data, businessNumber) => {
-      form.reset({ businessNumber: '' });
-      onRegistered(businessNumber);
+      // 기본값까지 비우면 다음 그림에서 폼이 `initialNumber`를 새 기본값으로 보고 방금 등록한 번호를 다시 적는다.
+      form.reset({ businessNumber: '' }, { keepDefaultValues: true });
+      announce(businessNumber);
     },
     // 이미 등록된 번호로 실패해도 다른 창에서 등록한 것일 수 있어 목록을 다시 읽는다.
     onSettled: refresh

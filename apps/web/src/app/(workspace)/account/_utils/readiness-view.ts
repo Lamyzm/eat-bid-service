@@ -3,7 +3,7 @@
  * PDR-0017 결정 2·3, #1065·#1250).
  */
 import type { MyReadinessBusiness, MyReadinessPass } from '@/api/account';
-import { isExtensionConnected } from '@/entities/extension-support/utils/extension-connected';
+import { isEveryBusinessConnected } from '@/entities/extension-support/utils/extension-connected';
 import { instantMilliseconds, kstShortDateOf } from '@/shared/lib/instant-clock';
 
 /** 사업장별 연결 날짜(`12-15`)다. 아직 연결 전이면 null이다. */
@@ -13,7 +13,7 @@ export type ConnectionDays = ReadonlyMap<string, string | null>;
  * 연결 날짜는 `12-15` 꼴이다. 브라우저에서 `Date`·`Temporal`을 쓰지 않으므로(instant-clock) 오늘을 알 수 없어 연도는 붙이지 않는다 — 연결은
  * 처음 설치하는 며칠 안의 일이라 해가 바뀐 날짜가 섞일 일이 드물다.
  */
-export function connectedDayText(instant: string): string {
+function connectedDayText(instant: string): string {
   return kstShortDateOf(instantMilliseconds(instant));
 }
 
@@ -52,7 +52,7 @@ export function setupSteps({
   const steps = [
     { tileId: 'biz', label: '사업장', done: businessCount > 0 },
     { tileId: 'pass', label: '이용권', done: pass.state === 'active' },
-    { tileId: 'ext', label: '크롬 확장', done: isExtensionConnected(connections) }
+    { tileId: 'ext', label: '크롬 확장', done: isEveryBusinessConnected(connections) }
   ] as const;
   const current = steps.find((step) => !step.done);
   if (current === undefined) return [];

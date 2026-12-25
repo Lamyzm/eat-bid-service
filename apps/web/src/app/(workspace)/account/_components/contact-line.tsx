@@ -13,7 +13,7 @@ export function ContactLine() {
   const phone = valueOrNull(useOperatorContact())?.contact.phoneNumber ?? null;
   if (phone === null) return null;
   return (
-    <div className='flex flex-wrap items-baseline justify-between gap-x-3 rounded-control bg-tile-ink/10 px-4 py-2.5 text-label font-semibold'>
+    <div className='flex flex-wrap items-baseline justify-between gap-x-3 rounded-control bg-tile-ink/7 px-4 py-2.5 text-label font-semibold'>
       <p>
         문의 전화{' '}
         <a

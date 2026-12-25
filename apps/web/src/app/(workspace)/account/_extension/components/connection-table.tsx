@@ -2,12 +2,12 @@
 'use client';
 
 import type { MyReadinessBusiness } from '@/api/account';
-import { shortFirmName } from '@/shared/lib/short-firm-name';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { SheetTable } from '@/shared/ui/expand-board/sheet-table';
 import { useBusinesses } from '@/app/(workspace)/account/_hooks/use-account-reads';
+import { businessNames, numberedBusiness } from '@/app/(workspace)/account/_utils/business-names';
 import { valueOrNull } from '@/app/(workspace)/account/_utils/read-state';
 import { connectionDays, connectionText } from '@/app/(workspace)/account/_utils/readiness-view';
 
@@ -16,8 +16,7 @@ export function ConnectionTable({
 }: {
   readonly connections: readonly MyReadinessBusiness[];
 }) {
-  const listed = valueOrNull(useBusinesses())?.businesses ?? [];
-  const labels = new Map(listed.map((business) => [business.businessId, business.supplierLabel]));
+  const names = businessNames(valueOrNull(useBusinesses())?.businesses ?? []);
   const days = connectionDays(connections);
   if (connections.length === 0) return <EmptyState title='아직 등록한 사업장이 없어요' />;
   return (
@@ -30,12 +29,11 @@ export function ConnectionTable({
       </TableHeader>
       <TableBody>
         {connections.map(({ businessId }, index) => {
-          const label = labels.get(businessId);
           const day = days.get(businessId) ?? null;
           return (
             <TableRow key={businessId}>
               <TableHead scope='row' className='font-bold'>
-                {label == null ? `${index + 1}번 사업장` : shortFirmName(label)}
+                {names.get(businessId) ?? numberedBusiness(index)}
               </TableHead>
               <TableCell className={day === null ? 'text-brand-strong' : undefined}>
                 {connectionText(day)}

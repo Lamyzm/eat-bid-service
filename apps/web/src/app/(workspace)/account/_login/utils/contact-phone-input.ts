@@ -20,11 +20,18 @@ export function contactPhoneChange(text: string, saved: string | null): ContactP
   return parsed.data === saved ? { kind: 'unchanged' } : { kind: 'save', phoneNumber: parsed.data };
 }
 
+const PHONE_EMPTY_TEXT = '연락받을 번호를 적어 주세요.';
 const PHONE_INVALID_TEXT = '전화번호를 010-1234-5678처럼 적어 주세요.';
 
-/** 전화번호 칸의 오류 글이다. 저장된 번호와 견줘 꼴이 틀린 새 번호일 때만 있다. */
+/** 전화번호 칸의 오류 글이다. 적은 것도 저장된 것도 없거나, 꼴이 틀린 새 번호일 때만 있다. */
 export function contactPhoneError(text: string, savedPhone: string | null): string | undefined {
+  if (text.trim() === '' && savedPhone === null) return PHONE_EMPTY_TEXT;
   return contactPhoneChange(text, savedPhone).kind === 'invalid' ? PHONE_INVALID_TEXT : undefined;
+}
+
+/** 저장이 끝났을 때의 글이다. 칸을 비워 저장하면 번호를 지운 것이다. */
+export function savedText(phoneNumber: string | null): string {
+  return phoneNumber === null ? '번호를 지웠어요' : '저장했어요';
 }
 
 /** 저장된 번호의 화면 글이다. */
