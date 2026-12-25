@@ -4,7 +4,7 @@ import { awarded, notice, openingDay } from '@/app/(workspace)/openings/__fixtur
 import { dayView } from '@/app/(workspace)/openings/_utils/day-view';
 import { openingNotices } from '@/app/(workspace)/openings/_utils/opening-notice';
 
-import { firstLines, lineCount, tableSections } from './table-sections';
+import { firstLines, lineCount, lineOf, tableSections } from './table-sections';
 
 const day = openingNotices(
   openingDay([
@@ -34,6 +34,14 @@ describe('전국 개찰 표의 묶음', () => {
       '개찰 전 1건',
       '유찰 1건'
     ]);
+  });
+
+  test('공고가 몇째 줄인지 묶음을 이어 센다', () => {
+    const ids = sections('floor').flatMap(({ lines }) =>
+      lines.map(({ notice }) => notice.auctionId)
+    );
+    expect(ids.map((id) => lineOf(sections('floor'), id))).toEqual([1, 2, 3, 4, 5]);
+    expect([lineOf(sections('floor'), '99'), lineOf(sections('floor'), null)]).toEqual([0, 0]);
   });
 
   test('나눠 붙이는 동안에도 제목은 묶음 전체의 건수를 말한다', () => {

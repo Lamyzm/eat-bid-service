@@ -1,0 +1,129 @@
+import { describe, expect, test } from 'bun:test';
+
+import { rosterOf } from '@/app/(workspace)/openings/__fixtures__/auction-roster';
+import {
+  businessNotice,
+  REPLAY_NOTICE
+} from '@/app/(workspace)/openings/__fixtures__/replay-notice';
+import { geometryOf } from './geometry';
+import type { Label } from './label-parts';
+import { labelsOf, type LabelScene } from './labels';
+import { replayOf } from './replay-model';
+
+/** 글자의 너비를 어림한다. 한글은 글자 크기만큼, 숫자와 기호는 그 0.6배다. */
+const measure = (text: string, font: string) =>
+  [...text].reduce((sum, letter) => sum + (letter > '가' ? 1 : 0.6), 0) *
+  Number(/(\d+)px/u.exec(font)?.[1]);
+
+/** 1024, 1366, 1920, 2560 창에서 무대의 크기다. */
+const STAGES = [
+  [960, 470],
+  [1302, 470],
+  [1856, 760],
+  [2496, 1100]
+] as const;
+
+/** 하한(9,045,000원)에서 떨어진 금액이다. 낙찰, 내 값, 추천 값이 이 순서다. */
+const NOTICES = [
+  [500, 1_500, 100],
+  [1_000, 1_200, 800],
+  [2_000, 30_000, 1_900],
+  [5_000, -5_000, 4_800],
+  [8_000, 9_000, 9_500],
+  [15_000, 16_000, 14_000],
+  [40_000, 60_000, 41_000],
+  [90_000, -90_000, 88_000]
+] as const;
+
+/** 낙찰 업체와 내 사업장이 몇 번째로 넣었는가다. 늦게 넣을수록 점이 오른쪽에 있어 추천 값과 가깝다. */
+const TURNS = [
+  [18, 0],
+  [36, 30],
+  [37, 36]
+] as const;
+
+const wonOf = (above: number) => 9_045_000 + above;
+
+function labelsAt(
+  [award, own, recommended]: (typeof NOTICES)[number],
+  [width, height]: (typeof STAGES)[number],
+  [awardTurn, ownTurn]: (typeof TURNS)[number],
+  scene: LabelScene
+): readonly Label[] {
+  const bids = Array.from({ length: 38 }, (_, index) => {
+    if (index === awardTurn)
+      return { name: '해들푸드 산지직송센터', won: wonOf(award), awarded: true };
+    if (index === ownTurn) return { name: '가나푸드', won: wonOf(own) };
+    return { name: `업체 ${index + 1}`, won: wonOf(award + 700 * (index + 1)) };
+  });
+  const replay = replayOf({
+    notice: REPLAY_NOTICE,
+    roster: rosterOf(bids),
+    mine: businessNotice([
+      {
+        businessId: '1',
+        rate: (wonOf(own) / 100_000).toFixed(4),
+        representative: true,
+        recommended: {
+          rate: (wonOf(recommended) / 100_000).toFixed(4),
+          won: `${wonOf(recommended)}.00`,
+          wins: true
+        }
+      }
+    ]),
+    businessOf: new Map([[String(100 + ownTurn), '1']])
+  })!;
+  const { floor, labels, gap } = labelsOf({
+    scene,
+    replay,
+    geometry: geometryOf(replay, { width, height, unit: 1 }),
+    font: (weight, size) => `${weight} ${size}px 시험`,
+    measure
+  });
+  return [floor, ...labels, ...(gap?.label ? [gap.label] : [])];
+}
+
+const covers = (left: Label, right: Label) =>
+  left.x < right.x + right.width &&
+  right.x < left.x + left.width &&
+  left.y < right.y + right.height &&
+  right.y < left.y + left.height;
+
+/** 공고와 창마다 서로 덮은 이름표의 짝이다. */
+const coveredIn = (scene: LabelScene) =>
+  NOTICES.flatMap((notice) =>
+    STAGES.flatMap((stage) =>
+      TURNS.flatMap((turns) => {
+        const labels = labelsAt(notice, stage, turns, scene);
+        return labels.flatMap((label, index) =>
+          labels
+            .slice(index + 1)
+            .filter((other) => covers(label, other))
+            .map((other) => ({ notice, stage, turns, pair: [label.key, other.key] }))
+        );
+      })
+    )
+  );
+
+describe('이름표는 서로 덮지 않는다', () => {
+  test('재생하는 동안', () => {
+    expect(coveredIn('playing')).toEqual([]);
+  });
+
+  test('낙찰을 넓힌 장면', () => {
+    expect(coveredIn('zoomed')).toEqual([]);
+  });
+
+  test('결과 장면', () => {
+    expect(coveredIn('result')).toEqual([]);
+  });
+});
+
+test('결과 장면에는 낙찰과 내 값의 이름표가 늘 있다', () => {
+  for (const notice of NOTICES)
+    for (const stage of STAGES)
+      for (const turns of TURNS)
+        expect(labelsAt(notice, stage, turns, 'result').map(({ key }) => key)).toEqual(
+          expect.arrayContaining(['award', 'mine'])
+        );
+});

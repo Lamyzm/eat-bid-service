@@ -6,6 +6,7 @@ import { useCallback, useMemo } from 'react';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { usePlayer } from '../hooks/use-player';
+import { useRosterFocus } from '../hooks/use-roster-focus';
 import { useRosterPlace } from '../hooks/use-roster-place';
 import type { Player } from '../utils/player';
 import type { Film } from '../utils/replay-picture';
@@ -56,6 +57,7 @@ export function ReplayRoster({
     }
   }, [replay, moment, bidCount]);
   const ranked = moment.kind === 'result';
+  const { stopId, ...focus } = useRosterFocus(lines, moment.kind);
   const order = ranked ? '기초금액 대비' : '넣은 순서';
 
   return (
@@ -70,19 +72,19 @@ export function ReplayRoster({
           {order}
         </span>
       </p>
-      {moment.kind === 'counting' ? (
-        <CountingList placed={moment.placed} lines={lines} pickedId={pickedId} onPick={onPick} />
-      ) : (
-        <RestingList
-          key={moment.kind}
-          lines={lines}
-          ranked={ranked}
-          faded={ranked || moment.dimmed}
-          appears={ranked && playing}
-          pickedId={pickedId}
-          onPick={onPick}
-        />
-      )}
+      <div className='contents' {...focus}>
+        {moment.kind === 'counting' ? (
+          <CountingList placed={moment.placed} {...{ lines, pickedId, stopId, onPick }} />
+        ) : (
+          <RestingList
+            key={moment.kind}
+            ranked={ranked}
+            faded={ranked || moment.dimmed}
+            appears={ranked && playing}
+            {...{ lines, pickedId, stopId, onPick }}
+          />
+        )}
+      </div>
     </>
   );
 }
@@ -92,6 +94,7 @@ const isPlaying = ({ playing }: Player) => playing;
 interface ListProps {
   readonly lines: readonly RosterLine[];
   readonly pickedId: string | null;
+  readonly stopId: string | null;
   readonly onPick: (bidId: string) => void;
 }
 
@@ -102,7 +105,7 @@ interface ListProps {
 function CountingList({ placed, ...rows }: ListProps & { readonly placed: number }) {
   return (
     <div className={BOX}>
-      <ul className='relative h-7.75' style={{ translate: `0 ${100 * placed}%` }}>
+      <ul className='relative h-8' style={{ translate: `0 ${100 * placed}%` }}>
         <Rows {...rows} stacked ranked={false} faded={false} />
       </ul>
     </div>
@@ -131,6 +134,7 @@ function RestingList({
 function Rows({
   lines,
   pickedId,
+  stopId,
   ...row
 }: ListProps & {
   readonly stacked?: boolean;
@@ -142,6 +146,7 @@ function Rows({
       key={line.kind === 'bid' ? line.bid.id : line.kind}
       line={line}
       picked={line.kind === 'bid' && line.bid.id === pickedId}
+      isStop={line.kind === 'bid' && line.bid.id === stopId}
       {...row}
     />
   ));

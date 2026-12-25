@@ -34,6 +34,11 @@ export function tableSections({ groups, hidden }: DayView): readonly TableSectio
 export const lineCount = (sections: readonly TableSection[]): number =>
   sections.reduce((sum, { lines }) => sum + lines.length, 0);
 
+/** 그 공고가 표의 몇째 줄인가다(1부터). 없으면 0이다. */
+export const lineOf = (sections: readonly TableSection[], auctionId: string | null): number =>
+  sections.flatMap(({ lines }) => lines).findIndex(({ notice }) => notice.auctionId === auctionId) +
+  1;
+
 /** 앞에서부터 그만큼의 공고만 남긴다. 제목의 건수는 묶음 전체의 수 그대로다. */
 export function firstLines(
   sections: readonly TableSection[],

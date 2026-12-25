@@ -16,8 +16,8 @@ import { isDayBehind, replayInAddress } from '../utils/replay-address';
 
 export interface ReplayAddress {
   readonly auctionId: string | null;
-  /** 링크가 처음부터 재생하라고 했다. */
-  readonly autoplay: boolean;
+  /** 링크가 이 공고를 처음부터 재생하라고 한 횟수다. 0이면 결과 장면을 연다. */
+  readonly takes: number;
   /** 열려 있으면 그 자리에서 다른 공고로 바꾼다. */
   readonly open: (auctionId: string) => void;
   readonly close: () => void;
@@ -42,6 +42,12 @@ export function useReplayAddress({ day, area }: Place): ReplayAddress {
   );
   useCloseOnBack(REPLAY_SEARCH_KEY, auctionId !== null, () => void setSearch({ auction: null }));
 
+  // 30초 안에 같은 링크로 다시 들어오면 Next가 앞 화면을 그대로 돌려준다. 그때도 처음부터 재생하도록 주소에 `play`가 새로 나타날 때마다 센다.
+  const [asked, setAsked] = useState({ now: false, times: 0 });
+  const asking = play !== null;
+  if (asking !== asked.now)
+    setAsked({ now: asking, times: asking ? asked.times + 1 : asked.times });
+
   const [played, setPlayed] = useState<string | null>(null);
   const playing = play === null ? played : auctionId;
   const kept = auctionId === null ? null : playing;
@@ -62,5 +68,6 @@ export function useReplayAddress({ day, area }: Place): ReplayAddress {
     setPlayed(null);
     void history.close();
   }, [history]);
-  return { auctionId, autoplay: auctionId !== null && kept === auctionId, open, close };
+  const takes = auctionId !== null && kept === auctionId ? asked.times : 0;
+  return { auctionId, takes, open, close };
 }

@@ -53,6 +53,8 @@ test('줄을 누르면 그 자리에서 결과 장면이 열리고, 닫으면 �
   await page.keyboard.press('ArrowRight');
   const picked = await spoken(page);
   const [school = ''] = picked.split(',');
+  // 명단을 미리 받아 두면 초점이 바로 재생 단추로 간다. 연 엔터가 그 단추까지 누르면 안 된다.
+  await page.waitForResponse(/\/auctions\/\d+\/roster/);
   await page.keyboard.press('Enter');
   await expect(title(page)).toContainText(school);
   await expect(page).toHaveURL(/auction=\d+/);
@@ -66,6 +68,51 @@ test('줄을 누르면 그 자리에서 결과 장면이 열리고, 닫으면 �
   await expect(page).not.toHaveURL(/auction=/);
   expect(await spoken(page)).toBe(picked);
   await expect(slider(page)).toBeFocused();
+});
+
+test('누른 줄이 넓어지며 무대가 된다', async ({ page }) => {
+  await openOpenings(page, 'replays', { area: 'all' });
+  await slider(page).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForResponse(/\/auctions\/\d+\/roster/);
+  const lasted = await stage(page).evaluateHandle((box) => {
+    const { promise, resolve } = Promise.withResolvers<number>();
+    let since: number | null = null;
+    new MutationObserver(() => {
+      const moving = box.querySelector('[data-slot="replay-stage"] canvas[data-moving]') !== null;
+      if (moving) since ??= performance.now();
+      else if (since !== null) resolve(performance.now() - since);
+    }).observe(box, { subtree: true, childList: true, attributeFilter: ['data-moving'] });
+    return { promise };
+  });
+  await page.keyboard.press('Enter');
+  // 여는 움직임은 0.8초다. 도중에 끝으로 건너뛰면 몇 장 만에 끝난다.
+  expect(await lasted.evaluate(({ promise }) => promise)).toBeGreaterThan(500);
+});
+
+test('명단은 Tab 한 자리이고, 화살표로 업체를 옮기며, 공고를 넘겨도 초점을 잃지 않는다', async ({
+  page
+}) => {
+  await openReplay(page, 'usual');
+  const firms = roster(page).getByRole('button');
+  await expect(roster(page).locator('button[tabindex="0"]')).toHaveCount(1);
+  await firms.and(page.locator('[tabindex="0"]')).focus();
+  await expect(roster(page).locator('[data-awarded] button')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(firms.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(firms.nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(firms.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Tab');
+  await expect(playButton(page)).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(firms.nth(1)).toBeFocused();
+  const before = await titleText(page);
+  await page.keyboard.press('ArrowRight');
+  await expect(title(page)).not.toHaveText(before);
+  await expect(playButton(page)).toBeFocused();
 });
 
 test('재생하면 네 단계를 지나 결과로 끝나고, 낙찰 전에는 누가 낙찰인지 보이지 않는다', async ({
@@ -87,6 +134,15 @@ test('재생하면 네 단계를 지나 결과로 끝나고, 낙찰 전에는 �
   await expect(stages(page).nth(3)).toHaveAttribute('aria-current', 'step');
   await expect(roster(page).getByText('기초금액 대비')).toBeVisible();
   await expect(page.locator('#main-content [aria-live="polite"]').last()).toHaveText(/낙찰/);
+});
+
+test('Space를 누르고 있어도 한 번만 바뀐다', async ({ page }) => {
+  await openReplay(page, 'usual');
+  await playButton(page).evaluate((button) => button.blur());
+  await page.keyboard.down('Space');
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  await expect(playButton(page)).toHaveText('멈추기');
 });
 
 test('Space로 재생하고 멈추고, 좌우 화살표로 앞뒤 공고를 본다', async ({ page }) => {
@@ -117,6 +173,7 @@ test('뒤로 가면 다시 보기만 닫히고, 앞으로 가면 다시 열린�
   await expect(title(page)).toHaveText(headingOf('replays'));
   await page.goForward();
   await expect(title(page)).toHaveText(school);
+  await expect(playButton(page)).toBeFocused();
 });
 
 test('표에서 열고 닫으면 보던 행과 초점이 그대로다', async ({ page }) => {
@@ -130,6 +187,24 @@ test('표에서 열고 닫으면 보던 행과 초점이 그대로다', async ({
   await page.keyboard.press('Escape');
   await expect(theater(page)).toHaveCount(0);
   await expect(table(page).locator(`a[href="${opened}"]`).first()).toBeFocused();
+});
+
+test('표에 아직 붙지 않은 줄의 공고를 보다가 닫아도 그 줄로 돌아간다', async ({ page }) => {
+  await openOpenings(page, 'usual', { area: 'all', view: 'table' });
+  const first = await rows(page).count();
+  await rows(page).last().scrollIntoViewIfNeeded();
+  await expect.poll(() => rows(page).count()).toBeGreaterThan(first);
+  const late = rows(page).nth(first + 2);
+  const auction = (await late.getAttribute('data-auction'))!;
+  await expect(late.getByRole('link').first()).toHaveAttribute('href', /^\/openings\?/);
+
+  await page.goto(addressOf('usual', { area: 'all', view: 'table', auction }));
+  await expect(playButton(page)).toBeEnabled({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(theater(page)).toHaveCount(0);
+  const row = table(page).locator(`[data-auction="${auction}"]`);
+  await expect(row.getByRole('link').first()).toBeFocused();
+  await expect(row).toBeInViewport();
 });
 
 test('표에 적힌 하한과 낙찰이 다시 보기의 명단에도 같은 숫자로 있다', async ({ page }) => {

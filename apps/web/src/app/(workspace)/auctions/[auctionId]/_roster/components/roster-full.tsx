@@ -102,7 +102,7 @@ function Board({
           // 좁은 창에서는 다시 보기가 서지 못해 이 화면으로 되돌아온다.
           replayRoute === null ? undefined : (
             <span className='pr-12 max-lg:hidden'>
-              <SheetLink href={replayRoute}>다시 보기</SheetLink>
+              <SheetLink href={replayRoute}>개찰 다시 보기</SheetLink>
             </span>
           )
         }

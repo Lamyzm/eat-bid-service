@@ -36,11 +36,11 @@ export function useReplay(
 ): ReplayVisit {
   const area = sido ?? 'all';
   const roomy = useReplayRoom();
-  const { auctionId, autoplay, open, close } = useReplayAddress({ day, area });
+  const { auctionId, takes, open, close } = useReplayAddress({ day, area });
   const target = useReplayTarget({ auctionId, close }, { view, settled, roomy });
   const routeOf = useCallback(
     (replay: string) => buildOpeningsRoute({ day, area, who, businessIds, replay }),
     [day, area, who, businessIds]
   );
-  return { target, autoplay, open, close, routeOf: roomy ? routeOf : null };
+  return { target, takes, open, close, routeOf: roomy ? routeOf : null };
 }

@@ -33,6 +33,9 @@ export function useReplayDoors({
   const playButton = useRef<HTMLButtonElement>(null);
   const pressed = useRef(false);
   const wasOpen = useRef(false);
+  /** 한 번 닫았다. 그 뒤로는 브라우저의 앞으로 가기로 다시 열려도 초점이 하루 그림에 있었다. */
+  const hasClosed = useRef(false);
+  const lastId = useRef<string | null>(null);
 
   const press = useCallback(
     (id: string) => {
@@ -44,15 +47,24 @@ export function useReplayDoors({
 
   useEffect(() => {
     if (open) {
-      if (pressed.current) playButton.current?.focus({ preventScroll: true });
-    } else if (wasOpen.current && auctionId !== null && isAdrift()) {
-      place.current?.focus(auctionId);
+      if (pressed.current || (hasClosed.current && isAdrift()))
+        playButton.current?.focus({ preventScroll: true });
+    } else if (wasOpen.current) {
+      hasClosed.current = true;
+      if (auctionId !== null && isAdrift()) place.current?.focus(auctionId);
     }
     pressed.current = false;
     wasOpen.current = open;
-    // 앞뒤 공고로 넘기는 동안에는 초점을 옮기지 않는다. 여닫을 때만 옮긴다.
+    // 여닫을 때만 옮긴다. 앞뒤 공고로 넘길 때는 아래에서 본다.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // 명단의 행에 있던 초점은 다른 공고로 넘기면 갈 곳을 잃는다. 앞뒤 단추에 있었으면 그대로 둔다.
+  useEffect(() => {
+    const turned = lastId.current !== null && auctionId !== null && lastId.current !== auctionId;
+    lastId.current = auctionId;
+    if (turned && open && isAdrift()) playButton.current?.focus({ preventScroll: true });
+  }, [auctionId, open]);
 
   const doors = useMemo(
     () => ({

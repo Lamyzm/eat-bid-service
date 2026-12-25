@@ -28,7 +28,7 @@ export function DayLayer({
   empty,
   picked,
   links,
-  covered,
+  openId,
   onPick
 }: {
   /** 지금 보이는 그림이나 표다. */
@@ -42,8 +42,8 @@ export function DayLayer({
   /** `view.items`에서 고른 공고의 자리다. */
   readonly picked: number | null;
   readonly links: NoticeLinks;
-  /** 다시 보기가 위에 섰다. */
-  readonly covered: boolean;
+  /** 다시 보는 공고다. 다시 보기가 위에 서 있다. */
+  readonly openId: string | null;
   readonly onPick: (auctionId: string) => void;
 }) {
   const router = useRouter();
@@ -57,7 +57,7 @@ export function DayLayer({
   const tabled = pane === 'table' && shown !== null && empty === null;
 
   return (
-    <div ref={measure} data-slot='day-layer' inert={covered}>
+    <div ref={measure} data-slot='day-layer' inert={openId !== null}>
       {shown === null ? null : (
         <DayBar
           view={view}
@@ -104,7 +104,7 @@ export function DayLayer({
           links={links}
           toHidden={toHidden}
           dim={waiting}
-          covered={covered}
+          openId={openId}
           onArrive={arrive}
           onPick={onPick}
         />

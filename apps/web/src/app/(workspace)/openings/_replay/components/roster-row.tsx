@@ -1,27 +1,23 @@
 /** @module 책임: 명단의 한 행을 그린다. 업체 행은 누르면 그림에서 그 점을 가리키고, 하한 구분선과 eatbid 추천은 업체 사이의 제자리에 선다. */
+'use client';
+
 import { memo, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 
+import { usePressPick } from '../hooks/use-press-pick';
 import type { ReplayBid } from '../utils/replay-model';
 import type { RosterLine } from '../utils/roster-list';
 
 /** 순위, 업체 이름, 기초금액 대비 %다. */
 const COLUMNS =
-  'grid h-7.75 w-full grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-1.5 px-2.5 text-left text-control';
+  'grid h-8 w-full grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-1.5 px-2.5 text-left text-control';
 
 /** 업체가 아닌 행이다. 순위가 없으므로 왼쪽 끝에서 시작한다. */
-const MARKER = 'flex h-7.75 items-center gap-2.25 px-2.5';
+const MARKER = 'flex h-8 items-center gap-2.25 px-2.5';
 
-export const RosterRow = memo(function RosterRow({
-  line,
-  stacked = false,
-  ranked,
-  faded,
-  picked,
-  onPick
-}: {
+interface RowProps {
   readonly line: RosterLine;
   /** 세는 동안의 행이다. 넣은 차례대로 위로 쌓이고, 목록이 통째로 내려온다(`CountingList`). */
   readonly stacked?: boolean;
@@ -29,8 +25,12 @@ export const RosterRow = memo(function RosterRow({
   readonly ranked: boolean;
   readonly faded: boolean;
   readonly picked: boolean;
+  /** Tab이 서는 행이다. 나머지 행에는 화살표로 간다. */
+  readonly isStop: boolean;
   readonly onPick: (bidId: string) => void;
-}) {
+}
+
+export const RosterRow = memo(function RosterRow({ line, ...row }: RowProps) {
   switch (line.kind) {
     case 'floor':
       return <Divider isFloor>{line.text}</Divider>;
@@ -47,45 +47,56 @@ export const RosterRow = memo(function RosterRow({
         </li>
       );
     case 'bid':
-      return (
-        <li
-          className={stacked ? 'absolute inset-x-0 top-0' : undefined}
-          style={stacked ? { translate: `0 ${-100 * (line.bid.turn + 1)}%` } : undefined}
-        >
-          <Button
-            variant='ghost'
-            interaction='quiet'
-            aria-pressed={picked}
-            className={cn(
-              COLUMNS,
-              'rounded-cta font-medium text-replay-ink hover:bg-replay-hover hover:text-current focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-replay-ink aria-pressed:bg-replay-picked',
-              toneOf(line.bid, { ranked, faded })
-            )}
-            // 재생하는 동안 행이 밀려 내려간다. 떼는 자리가 아니라 누른 자리의 업체를 고른다.
-            onPointerDown={(event) => {
-              if (event.button === 0) onPick(line.bid.id);
-            }}
-            onClick={(event) => {
-              if (event.detail === 0) onPick(line.bid.id);
-            }}
-          >
-            <Place text={line.place} unit={ranked ? '위' : '번째'} />
-            <span className='flex min-w-0 items-baseline'>
-              <span
-                className={cn('truncate', ranked && line.bid.mine && 'text-replay-mine-ink')}
-                title={line.bid.firm}
-              >
-                {line.bid.firm}
-              </span>
-              {ranked && line.bid.awarded ? <Tag>낙찰</Tag> : null}
-              {ranked && line.bid.awarded && line.bid.withdrawn ? <Tag>철회</Tag> : null}
-            </span>
-            <span className='tabular-nums'>{line.bid.rate.text}</span>
-          </Button>
-        </li>
-      );
+      return <BidRow line={line} {...row} />;
   }
 });
+
+function BidRow({
+  line,
+  stacked = false,
+  ranked,
+  faded,
+  picked,
+  isStop,
+  onPick
+}: Omit<RowProps, 'line'> & { readonly line: Extract<RosterLine, { kind: 'bid' }> }) {
+  const press = usePressPick(() => onPick(line.bid.id));
+  return (
+    <li
+      data-awarded={(ranked && line.bid.awarded) || undefined}
+      className={stacked ? 'absolute inset-x-0 top-0' : undefined}
+      style={stacked ? { translate: `0 ${-100 * (line.bid.turn + 1)}%` } : undefined}
+    >
+      <Button
+        variant='ghost'
+        interaction='quiet'
+        aria-pressed={picked}
+        data-bid={line.bid.id}
+        tabIndex={isStop ? 0 : -1}
+        className={cn(
+          COLUMNS,
+          'rounded-cta font-medium text-replay-ink hover:bg-replay-hover hover:text-current focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-3 focus-visible:outline-replay-ink aria-pressed:bg-replay-picked',
+          toneOf(line.bid, { ranked, faded: faded && !picked })
+        )}
+        {...press}
+      >
+        <Place text={line.place} unit={ranked ? '위' : '번째'} />
+        <span className='flex min-w-0 items-baseline'>
+          <span
+            className={cn('truncate', ranked && line.bid.mine && 'text-replay-mine-ink')}
+            title={line.bid.firm}
+          >
+            {line.bid.mine ? <span className='sr-only'>내 사업장 </span> : null}
+            {line.bid.firm}
+          </span>
+          {ranked && line.bid.awarded ? <Tag>낙찰</Tag> : null}
+          {ranked && line.bid.awarded && line.bid.withdrawn ? <Tag>철회</Tag> : null}
+        </span>
+        <span className='tabular-nums'>{line.bid.rate.text}</span>
+      </Button>
+    </li>
+  );
+}
 
 function toneOf(
   { mine, awarded, belowFloor }: ReplayBid,

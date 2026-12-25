@@ -1,6 +1,11 @@
 /**
  * @module 책임: 재생 한 편의 시각표를 정한다. 단계가 언제 끝나는지, 그 안에서 장면이 언제 바뀌는지, 시각 하나가 어느 단계인지를 이 파일만 안다(PDR-0040 결정 10).
  */
+/** 뽑힌 번호가 하나씩 밝아지는 시각이다. 큰 글씨와 번호 칸이 함께 쓴다. */
+export const BALL = { lead: 150, step: 400 };
+/** 하한미달이 가라앉는 시간이다. 점과 명단이 옅어지고 큰 글씨가 그 수를 센다. */
+export const SINK = 700;
+
 export type StageName = 'bids' | 'draw' | 'floor' | 'award';
 
 export interface ReplayStage {

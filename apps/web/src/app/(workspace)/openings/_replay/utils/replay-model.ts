@@ -4,7 +4,7 @@
  */
 import type { AuctionRosterV1Response } from '@/api/auctions';
 import { basePercent, type BasePercent } from '@/app/(workspace)/openings/_utils/base-percent';
-import type { MyNotice, Recommended } from '@/app/(workspace)/openings/_utils/my-notices';
+import type { MyEntry, MyNotice, Recommended } from '@/app/(workspace)/openings/_utils/my-notices';
 import type { OpeningNotice } from '@/app/(workspace)/openings/_utils/opening-notice';
 import { compareInstants } from '@/shared/lib/instant-clock';
 import { shortFirmName } from '@/shared/lib/short-firm-name';
@@ -62,6 +62,7 @@ export interface Replay {
   readonly planned: Won;
   /** 후보 금액이 없는 공고는 null이고 `고른 번호` 단계 없이 재생한다. */
   readonly draw: ReplayDraw | null;
+  /** 내 사업장이 모두 철회한 공고는 null이다. 넣지 않은 공고처럼 낙찰과 2위의 차이를 말한다. */
   readonly mine: { readonly top: ReplayBid; readonly count: number } | null;
   readonly recommended: (BasePercent & { readonly won: Won; readonly wins: boolean }) | null;
   readonly belowFloorCount: number;
@@ -89,11 +90,10 @@ export function replayOf({ notice, roster, mine, businessOf }: ReplaySource): Re
   const planned = toWon(draw.plannedAmount.amount);
   const base = toWon(baseAmount);
   const balls = draw.state === 'observed' ? replayDraw(draw.candidates) : null;
-  const firms = new Map(mine?.entries.map(({ businessId, firm }) => [businessId, firm]));
+  const ownOf = ownEntries(rows, mine, businessOf);
 
   const bids = rows.toSorted(bySubmission).map((row, turn): ReplayBid => {
-    const businessId = businessOf.get(row.supplier.supplierPartyId);
-    const own = businessId === undefined ? undefined : firms.get(businessId);
+    const own = ownOf.get(row.submissionId)?.firm;
     const { name } = row.supplier;
     return {
       id: row.submissionId,
@@ -132,8 +132,8 @@ export function replayOf({ notice, roster, mine, businessOf }: ReplaySource): Re
       ? undefined
       : placed.find((bid) => !bid.awarded && weightOf(bid) >= weightOf(winner));
   const own = bids.filter((bid) => bid.mine);
-  const top = topOf(own, byAmount, mine, businessOf, rows);
-  const recommended = mine?.top?.recommended ?? null;
+  const top = topOf(own, byAmount, ({ id }) => ownOf.get(id) === mine?.top);
+  const recommended = (top === null ? mine?.top : ownOf.get(top.id))?.recommended ?? null;
   return {
     auctionId: notice.auctionId,
     bids,
@@ -143,7 +143,7 @@ export function replayOf({ notice, roster, mine, businessOf }: ReplaySource): Re
     runnerUp:
       next === undefined
         ? null
-        : { bid: next, place: `${next.rank ?? placed.indexOf(next) + 1}위` },
+        : { bid: next, place: `${placeOf(next, winner) ?? placed.indexOf(next) + 1}위` },
     lowerLost:
       winner !== null && placed.some((bid) => !bid.awarded && weightOf(bid) < weightOf(winner)),
     floor: {
@@ -160,6 +160,10 @@ export function replayOf({ notice, roster, mine, businessOf }: ReplaySource): Re
   };
 }
 
+/** 원천의 순위다. 금액이 같은 두 업체가 낙찰 업체와 같은 순위로 오면 `1위와 같은 금액`이 되므로 쓰지 않는다. */
+const placeOf = ({ rank }: ReplayBid, winner: ReplayBid | null): number | null =>
+  rank === winner?.rank ? null : rank;
+
 /** 내가 낙찰받은 공고에서는 추천값이면 낙찰이었다고 말하지 않는다. */
 function recommendedOf(
   { text, shownMilli, percent, won, wins }: Recommended,
@@ -168,30 +172,36 @@ function recommendedOf(
   return { text, shownMilli, percent, won: toWon(won), wins: wins && winner?.mine !== true };
 }
 
-/** 그림에 이름을 쓰는 내 값 하나다. 대표 사업장은 서버가 고른다. 고르지 않았으면 낙찰, 하한 위 최저, 하한미달 최고 순서다(PDR-0038 결정 9). */
+/** 명단의 줄 가운데 내 사업장이 넣은 것이다. */
+function ownEntries(
+  rows: readonly Row[],
+  mine: MyNotice | null,
+  businessOf: ReadonlyMap<string, string>
+): ReadonlyMap<string, MyEntry> {
+  const entries = new Map(mine?.entries.map((entry) => [entry.businessId, entry]));
+  return new Map(
+    rows.flatMap(({ submissionId, supplier }) => {
+      const businessId = businessOf.get(supplier.supplierPartyId);
+      const entry = businessId === undefined ? undefined : entries.get(businessId);
+      return entry === undefined ? [] : [[submissionId, entry] as const];
+    })
+  );
+}
+
+/**
+ * 그림에 이름을 쓰는 내 값 하나다. 대표 사업장은 서버가 고르지만 서버의 규칙(PDR-0038 결정 9)은 철회를 모른다. 그 사업장이 철회했으면 남은 내 값에서 낙찰, 하한 위
+ * 최저, 하한미달 최고 순서로 고른다.
+ */
 function topOf(
   own: readonly ReplayBid[],
   byAmount: (left: ReplayBid, right: ReplayBid) => number,
-  mine: MyNotice | null,
-  businessOf: ReadonlyMap<string, string>,
-  rows: readonly Row[]
+  isRepresentative: (bid: ReplayBid) => boolean
 ): ReplayBid | null {
-  const represented = new Set(
-    rows
-      .filter(({ supplier }) => {
-        const businessId = businessOf.get(supplier.supplierPartyId);
-        return businessId !== undefined && businessId === mine?.top?.businessId;
-      })
-      .map(({ submissionId }) => submissionId)
-  );
-  const chosen = own.filter(({ id }) => represented.has(id));
-  const candidates = chosen.length > 0 ? chosen : own;
-  const live = candidates.some((bid) => !bid.withdrawn)
-    ? candidates.filter((bid) => !bid.withdrawn)
-    : candidates;
-  const sorted = live.toSorted(byAmount);
+  const live = own.filter((bid) => !bid.withdrawn || bid.awarded);
+  const chosen = live.filter(isRepresentative);
+  const sorted = (chosen.length > 0 ? chosen : live).toSorted(byAmount);
   return (
-    candidates.find(({ awarded }) => awarded) ??
+    sorted.find(({ awarded }) => awarded) ??
     sorted.find(({ belowFloor }) => !belowFloor) ??
     sorted.at(-1) ??
     null

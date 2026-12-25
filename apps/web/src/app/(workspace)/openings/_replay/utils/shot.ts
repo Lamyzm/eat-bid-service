@@ -3,7 +3,7 @@
  */
 import { easeInOut, easeOut, share } from '@/app/(workspace)/openings/_utils/easing';
 
-import type { Timeline } from './timeline';
+import { SINK, type Timeline } from './timeline';
 
 export interface Shot {
   readonly time: number;
@@ -26,7 +26,6 @@ export interface Shot {
 
 const ZOOM = { closer: 1_500, back: 800 };
 const LINE = 700;
-const SINK = 700;
 const PLANNED = 300;
 const DRAW = { leaves: 400, waits: 500, returns: 600 };
 

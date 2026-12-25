@@ -37,7 +37,8 @@ export function useReplayKeys(active: boolean, keys: ReplayKeys): void {
         break;
       case ' ':
         if (target?.closest(PRESSES) != null) return;
-        keys.onToggle();
+        // 누르고 있으면 재생과 멈춤이 되풀이된다.
+        if (!event.repeat) keys.onToggle();
         break;
       default:
         return;

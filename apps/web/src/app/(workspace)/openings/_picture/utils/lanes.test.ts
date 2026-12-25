@@ -6,7 +6,7 @@ import { myNotices } from '@/app/(workspace)/openings/_utils/my-notices';
 import { openingNotices } from '@/app/(workspace)/openings/_utils/opening-notice';
 import { awarded, myRow, openingDay } from '@/app/(workspace)/openings/__fixtures__/opening-day';
 
-import { laneGroups } from './lanes';
+import { gainsOrder, laneGroups } from './lanes';
 import { rostersInOrder } from './rosters';
 
 const points = (value: string) => ({ value, unit: 'percentage-points' as const });
@@ -106,6 +106,15 @@ describe('명단을 받은 날의 줄', () => {
     expect(lane.mine[0]?.along).toBeLessThan(lane.award.along);
     expect(rounded(lane.above.gaps)).toEqual([0.15]);
     expect(rounded(lane.below.gaps)).toEqual([-0.05]);
+  });
+
+  test('같은 공고에 명단만 늦게 왔을 때에만 넣은 순서를 새로 안 것으로 본다', () => {
+    const before = [laneOf('all')];
+    const after = [laneOf('all', rosters)];
+    expect(gainsOrder(before, after)).toBe(true);
+    expect(gainsOrder(after, after)).toBe(false);
+    expect(gainsOrder(before, before)).toBe(false);
+    expect(gainsOrder([], after)).toBe(false);
   });
 
   test('낙찰률이 같은 값을 넣은 곳이 둘이면 어느 업체인지 정하지 않고 가운데에 둔다', () => {

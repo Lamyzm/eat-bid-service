@@ -35,6 +35,20 @@ const SAME_SPOT = 0.01;
 /** 명단을 받아 넣은 순서를 아는 줄이다. */
 export const isOrdered = ({ above }: Lane): boolean => above.along !== null;
 
+export const laneKey = ({ item }: Lane): string => item.notice.auctionId;
+
+/** 같은 공고가 같은 차례로 있고, 넣은 순서만 새로 알게 됐다. */
+export function gainsOrder(before: readonly Lane[], after: readonly Lane[]): boolean {
+  return (
+    before.length === after.length &&
+    before.every((lane, index) => {
+      const next = after[index];
+      return next !== undefined && laneKey(lane) === laneKey(next) && !isOrdered(lane);
+    }) &&
+    after.some(isOrdered)
+  );
+}
+
 export interface LaneGroup {
   readonly group: FloorGroup | null;
   readonly lanes: readonly Lane[];

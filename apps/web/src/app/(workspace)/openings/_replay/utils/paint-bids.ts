@@ -85,6 +85,12 @@ function paintBid(frame: Frame, look: Look, bid: ReplayBid): void {
       colors.mine,
       { width: 2 * unit, color: colors.ground }
     );
+  else if (bid.mine && bid.withdrawn)
+    strokeCircle(
+      context,
+      { ...at, radius: Math.max(look.radius, 5 * unit) },
+      { width: 2 * unit, color: colors.mine }
+    );
   else if (bid.mine)
     fillDisc(context, { ...at, radius: Math.max(look.radius, 5 * unit) }, colors.mine, {
       width: 1.5 * unit,

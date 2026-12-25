@@ -44,12 +44,11 @@ export function useReplayPicture({
     const element = canvas.current;
     if (element === null) return;
     const drawn = (picture.current ??= new ReplayPicture(element));
-    const refit = () => drawn.refit();
-    const unwatch = watchCanvas(element, refit);
-    // 글꼴이 늦게 오면 글자 폭이 달라져 이름표의 자리를 다시 잡는다.
-    document.fonts.addEventListener('loadingdone', refit);
+    const refont = () => drawn.refont();
+    const unwatch = watchCanvas(element, () => drawn.refit());
+    document.fonts.addEventListener('loadingdone', refont);
     return () => {
-      document.fonts.removeEventListener('loadingdone', refit);
+      document.fonts.removeEventListener('loadingdone', refont);
       unwatch();
       drawn.stop();
     };

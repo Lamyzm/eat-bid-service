@@ -4,9 +4,10 @@
 import { dateText, kstDayOf, timeText } from '@/shared/lib/kst-text';
 import { formatCount } from '@/shared/lib/number-format';
 
+import type { ReplayDraw } from './replay-draw';
 import type { Replay, ReplayBid } from './replay-model';
-import { placedBids, type Timeline } from './timeline';
-import { wonGap, wonText } from './won';
+import { BALL, placedBids, SINK, type Timeline } from './timeline';
+import { wonGap, wonText, type Won } from './won';
 
 export interface HeadlinePart {
   readonly text: string;
@@ -24,23 +25,17 @@ export interface Headline {
   readonly until: number | null;
 }
 
-/** 번호 하나가 밝아지는 간격이다. */
-export const BALL_STEP = 400;
-export const BALL_LEAD = 150;
-
 export const momentText = (instant: string): string =>
   `${dateText(kstDayOf(instant))} ${timeText(instant)}`;
 
 export function headlineAt(replay: Replay, timeline: Timeline, time: number): Headline {
   const { bids, draw, floor, winner } = replay;
   if (time < timeline.bidsPlaced) return steady(counting(replay, timeline, time));
-  const drawTalks = timeline.drawStart + BALL_LEAD;
+  const drawTalks = timeline.drawStart + BALL.lead;
   if (time < drawTalks || (draw === null && time < timeline.planned))
     return steady([big(`참여 ${formatCount(bids.length, '곳')}`)]);
   if (draw !== null && time < timeline.planned) {
-    const shown = 1 + Math.floor((time - drawTalks) / BALL_STEP);
-    const labels = draw.drawn.slice(0, shown).map((ball) => draw.balls[ball]?.label);
-    return steady([big(`뽑힌 번호 ${labels.join(', ')}`)]);
+    return steady([big(drawnText(draw, 1 + Math.floor((time - drawTalks) / BALL.step)))]);
   }
   if (time < timeline.belowFloor)
     return steady(
@@ -60,11 +55,15 @@ export function headlineAt(replay: Replay, timeline: Timeline, time: number): He
   return steady(resultParts(replay, winner), timeline.headline);
 }
 
-/** 하한선을 그은 뒤 하한미달을 0.7초 동안 세어 올린다. */
-const COUNT_UP = 700;
+const drawnText = ({ drawn, balls }: ReplayDraw, count = drawn.length): string =>
+  `뽑힌 번호 ${drawn
+    .slice(0, count)
+    .map((ball) => balls[ball]?.label)
+    .join(', ')}`;
 
+/** 점이 가라앉는 동안 하한미달을 세어 올린다. */
 function belowFloorAt({ belowFloorCount }: Replay, timeline: Timeline, time: number): number {
-  return Math.round(belowFloorCount * Math.min(1, (time - timeline.belowFloor) / COUNT_UP));
+  return Math.round(belowFloorCount * Math.min(1, (time - timeline.belowFloor) / SINK));
 }
 
 function counting({ bids }: Replay, timeline: Timeline, time: number): readonly HeadlinePart[] {
@@ -108,14 +107,13 @@ export function resultGap(replay: Replay, winner: ReplayBid): string | null {
   if (mine !== null && !winner.mine) {
     const { won, belowFloor } = mine.top;
     if (won === null) return null;
-    if (belowFloor) return `하한보다 ${wonText(wonGap(floor.won, won))} 아래`;
+    if (belowFloor) return fromFloor(won, floor.won);
     if (winner.won === null) return null;
     if (won === winner.won) return '낙찰과 같은 금액';
     return `낙찰보다 ${wonText(wonGap(won, winner.won))} ${won > winner.won ? '위' : '아래'}`;
   }
   if (winner.won === null) return null;
-  if (runnerUp === null || (lowerLost && !winner.mine))
-    return `하한보다 ${wonText(wonGap(winner.won, floor.won))} 위`;
+  if (runnerUp === null || (lowerLost && !winner.mine)) return fromFloor(winner.won, floor.won);
   const { bid, place } = runnerUp;
   if (bid.won === null) return null;
   return bid.won === winner.won
@@ -123,14 +121,32 @@ export function resultGap(replay: Replay, winner: ReplayBid): string | null {
     : `${place}보다 ${wonText(wonGap(bid.won, winner.won))} 아래`;
 }
 
-/** 결과 장면을 한 문장으로 읽어 준다. */
-export function spokenResult(replay: Replay, school: string): string {
-  const { winner, floor, bids } = replay;
-  const facts = `${school}, 참여 ${formatCount(bids.length, '곳')}, 하한 ${floor.rate.text}`;
-  if (winner === null) return `${facts}, 결과 모름`;
-  const gap = resultGap(replay, winner);
-  return `${facts}, ${winner.firm} 낙찰 ${winner.rate.text}${gap === null ? '' : `, ${gap}`}`;
+/** 원천이 하한보다 낮은 값을 낙찰로 적은 공고도 있을 수 있어 방향을 견주어 말한다. */
+function fromFloor(won: Won, floor: Won): string {
+  if (won === floor) return '하한과 같은 금액';
+  return `하한보다 ${wonText(wonGap(won, floor))} ${won > floor ? '위' : '아래'}`;
 }
+
+/** 결과 장면을 한 문장으로 읽어 준다. 그림의 눈금이 없으므로 %의 기준을 함께 말한다. */
+export function spokenResult(replay: Replay, school: string): string {
+  const { winner, floor, bids, draw, planned, mine } = replay;
+  const lost = mine === null || winner?.mine === true ? null : mine.top;
+  return [
+    school,
+    `참여 ${formatCount(bids.length, '곳')}`,
+    draw === null ? null : drawnText(draw),
+    `예정가격 ${wonText(planned)}`,
+    `기초금액 대비 하한 ${floor.rate.text}`,
+    winner === null ? '결과 모름' : `${ownerOf(winner)} 낙찰 ${winner.rate.text}`,
+    // 차이는 바로 앞에 말한 업체의 것으로 들린다. 내 값을 견줄 때는 내 사업장을 먼저 말한다.
+    lost === null ? null : `${ownerOf(lost)} ${lost.rate.text}`,
+    winner === null ? null : resultGap(replay, winner)
+  ]
+    .filter((fact) => fact !== null)
+    .join(', ');
+}
+
+const ownerOf = ({ mine, firm }: ReplayBid): string => (mine ? `내 사업장 ${firm}` : firm);
 
 const big = (text: string): HeadlinePart => ({ text, tone: 'plain', size: 'big' });
 

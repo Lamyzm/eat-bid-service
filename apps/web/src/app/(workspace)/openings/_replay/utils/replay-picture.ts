@@ -102,7 +102,13 @@ export class ReplayPicture {
     this.#request();
   }
 
-  /** 자리 크기, 밝기, 글꼴이 바뀌었다. 여닫는 중이었으면 그 끝으로 간다. */
+  /** 새 글자의 글꼴이 왔다. 글자 폭이 달라져 이름표의 자리만 다시 잡고, 여닫던 움직임은 잇는다. */
+  refont(): void {
+    this.#placed = null;
+    this.#request();
+  }
+
+  /** 자리 크기나 밝기가 바뀌었다. 여닫는 중이었으면 그 끝으로 간다. */
   refit(): void {
     const canvas = fitCanvas(this.#element);
     if (canvas === null) return;

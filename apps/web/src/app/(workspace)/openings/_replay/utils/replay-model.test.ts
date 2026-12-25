@@ -101,6 +101,53 @@ describe('다시 보기 한 편의 재료', () => {
     expect([own?.top.firm, own?.count]).toEqual(['다라식품', 2]);
   });
 
+  test('서버가 고른 대표가 철회했으면 남은 내 값과 그 사업장의 추천값을 쓴다', () => {
+    const mine = businessNotice([
+      {
+        businessId: '1',
+        rate: '90.5000',
+        representative: true,
+        recommended: { rate: '90.4600', won: '9046000.00', wins: true }
+      },
+      {
+        businessId: '2',
+        rate: '90.7000',
+        recommended: { rate: '90.4800', won: '9048000.00', wins: false }
+      }
+    ]);
+    const { mine: own, recommended } = replay(
+      [
+        { name: '가나푸드', won: 9_050_000, withdrawn: true },
+        { name: '다라식품', won: 9_070_000 },
+        { name: '별빛식품', won: 9_060_000, awarded: true }
+      ],
+      mine
+    );
+    expect(own?.top.firm).toBe('다라식품');
+    expect(recommended?.text).toBe('90.480%');
+  });
+
+  test('낙찰 업체와 같은 금액이라 원천이 같은 순위로 적었으면 다음 업체의 순위는 명단에서 센다', () => {
+    const { runnerUp } = replay([
+      { name: '별빛식품', won: 9_050_000, rank: 1, awarded: true },
+      { name: '물결수산', won: 9_050_000, rank: 1 }
+    ]);
+    expect([runnerUp?.bid.firm, runnerUp?.place]).toEqual(['물결수산', '2위']);
+  });
+
+  test('내 사업장이 모두 철회했으면 견줄 내 값이 없고, 명단에서는 여전히 내 업체다', () => {
+    const mine = businessNotice([{ businessId: '1', rate: '90.5000', representative: true }]);
+    const { mine: own, withdrawn } = replay(
+      [
+        { name: '가나푸드', won: 9_050_000, withdrawn: true },
+        { name: '별빛식품', won: 9_060_000, awarded: true }
+      ],
+      mine
+    );
+    expect(own).toBeNull();
+    expect(withdrawn.map(({ firm, mine: marked }) => [firm, marked])).toEqual([['가나푸드', true]]);
+  });
+
   test('추천값이면 낙찰이라는 말은 내가 낙찰받지 않은 공고에만 남긴다', () => {
     const recommended = { rate: '90.4600', won: '9046000.00', wins: true };
     const mine = businessNotice([

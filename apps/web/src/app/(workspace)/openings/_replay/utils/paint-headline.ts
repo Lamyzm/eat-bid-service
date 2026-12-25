@@ -1,4 +1,7 @@
-/** @module 책임: 그림 위의 큰 글씨 한 줄과 그림 아래 양 끝의 투찰 시각을 적는다. 자리가 모자라면 글씨를 줄이고, 그래도 넘치면 업체 이름만 줄인다. */
+/**
+ * @module 책임: 그림 위의 큰 글씨와 그림 아래 양 끝의 투찰 시각을 적는다. 자리가 모자라면 글씨를 줄이고, 그래도 넘치면 뒤의 글을 작게 다음 줄로 내린다. 한 줄에도
+ * 들어가지 않는 업체 이름만 끝을 줄인다.
+ */
 import { fitText, textWidth, writeText } from '@/app/(workspace)/openings/_utils/brush';
 import { share } from '@/app/(workspace)/openings/_utils/easing';
 
@@ -12,7 +15,7 @@ const TONES = {
   award: 'awardText'
 } as const satisfies Record<HeadlinePart['tone'], keyof ReplayColors>;
 
-const Y = 30;
+const Y = { one: 30, first: 21, second: 46 };
 const GAP = 13;
 const SIZE = { most: 32, least: 24, step: 2, small: 17, medium: 0.62 };
 /** 작은 글은 큰 글과 아랫줄이 맞게 조금 내린다. */
@@ -24,20 +27,21 @@ export function paintHeadline(frame: Frame): void {
   const headline = headlineAt(replay, timeline, shot.time);
   const alpha = appeared * shownAt(headline, shot.time);
   if (alpha <= 0) return;
-  const { size, texts } = fitted(frame, headline.parts, geometry.plot.width);
-  let { x } = geometry.plot;
+  const { size, rows } = rowsOf(frame, headline.parts, geometry.plot.width);
   context.globalAlpha = alpha;
-  headline.parts.forEach((part, index) => {
-    const face = fontOf(frame, part, size);
-    const text = texts[index] ?? part.text;
-    writeText(
-      context,
-      text,
-      { x, y: (Y + DROP[part.size]) * unit },
-      { font: face, color: colors[TONES[part.tone]] }
-    );
-    x += textWidth(context, text, face) + GAP * unit;
-  });
+  for (const { y, parts } of rows) {
+    let { x } = geometry.plot;
+    for (const part of parts) {
+      const face = fontOf(frame, part, size);
+      writeText(
+        context,
+        part.text,
+        { x, y: (y + DROP[part.size]) * unit },
+        { font: face, color: colors[TONES[part.tone]] }
+      );
+      x += textWidth(context, part.text, face) + GAP * unit;
+    }
+  }
 }
 
 function shownAt({ since, until }: Headline, time: number): number {
@@ -48,28 +52,47 @@ function shownAt({ since, until }: Headline, time: number): number {
 const fontOf = ({ font }: Frame, { size }: HeadlinePart, big: number): string =>
   size === 'big' ? font(800, big) : font(700, size === 'medium' ? big * SIZE.medium : SIZE.small);
 
-function fitted(
+type Parts = readonly HeadlinePart[];
+
+function rowsOf(
   frame: Frame,
-  parts: readonly HeadlinePart[],
+  parts: Parts,
   room: number
-): { readonly size: number; readonly texts: readonly string[] } {
-  const { context, unit } = frame;
-  const texts = parts.map(({ text }) => text);
-  const widthAt = (size: number) =>
-    parts.reduce(
-      (sum, part) => sum + textWidth(context, part.text, fontOf(frame, part, size)),
-      GAP * unit * (parts.length - 1)
-    );
+): {
+  readonly size: number;
+  readonly rows: readonly { readonly y: number; readonly parts: Parts }[];
+} {
   let size: number = SIZE.most;
-  while (size > SIZE.least && widthAt(size) > room) size -= SIZE.step;
-  const over = widthAt(size) - room;
-  const named = parts.findIndex(({ name }) => name !== undefined);
-  const part = parts[named];
-  if (over <= 0 || part?.name === undefined) return { size, texts };
-  const face = fontOf(frame, part, size);
-  const { firm, tail } = part.name;
-  const short = fitText(context, firm, face, textWidth(context, firm, face) - over);
-  return { size, texts: texts.with(named, `${short}${tail}`) };
+  while (size > SIZE.least && widthOf(frame, parts, size) > room) size -= SIZE.step;
+  const last = parts.at(-1);
+  if (last === undefined || parts.length === 1 || widthOf(frame, parts, size) <= room)
+    return { size, rows: [{ y: Y.one, parts }] };
+  return {
+    size,
+    rows: [
+      { y: Y.first, parts: shortened(frame, parts.slice(0, -1), size, room) },
+      { y: Y.second, parts: shortened(frame, [{ ...last, size: 'small' }], size, room) }
+    ]
+  };
+}
+
+const widthOf = (frame: Frame, parts: Parts, size: number): number =>
+  parts.reduce(
+    (sum, part) => sum + textWidth(frame.context, part.text, fontOf(frame, part, size)),
+    GAP * frame.unit * (parts.length - 1)
+  );
+
+/** 넘치는 만큼 업체 이름의 끝을 줄인다. */
+function shortened(frame: Frame, parts: Parts, size: number, room: number): Parts {
+  const over = widthOf(frame, parts, size) - room;
+  if (over <= 0) return parts;
+  return parts.map((part) => {
+    if (part.name === undefined) return part;
+    const { firm, tail } = part.name;
+    const face = fontOf(frame, part, size);
+    const left = textWidth(frame.context, firm, face) - over;
+    return { ...part, text: `${fitText(frame.context, firm, face, left)}${tail}` };
+  });
 }
 
 /** 그림 아래 양 끝에 첫 투찰과 마지막 투찰의 시각을 적는다. 가로가 넣은 순서라는 뜻이다. */

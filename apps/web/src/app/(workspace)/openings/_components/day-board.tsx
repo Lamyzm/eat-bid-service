@@ -52,7 +52,7 @@ export function DayBoard({
     target?.item.notice.auctionId ?? null
   );
   const { staged, clear } = useStaged(target);
-  const film = useReplayFilm(staged?.item ?? null, replay.autoplay);
+  const film = useReplayFilm(staged?.item ?? null, replay.takes);
   const player = film.kind === 'ready' ? film.film.player : null;
   const { place, playButton, doors, press } = useReplayDoors({
     open: replaying,
@@ -85,7 +85,7 @@ export function DayBoard({
           empty={empty}
           picked={index}
           links={links}
-          covered={replaying}
+          openId={target?.item.notice.auctionId ?? null}
           onPick={pick}
         />
         {staged === null ? null : <ReplayStage read={film} open={replaying} doors={doors} />}

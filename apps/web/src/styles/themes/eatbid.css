@@ -218,8 +218,8 @@
   --eb-replay-bar-lit: #dfe6f3;
   --eb-replay-lead: #8fa3cc;
   /* 명단 행과 스크롤 막대의 옅은 흰색이다. 크롬 109는 `color-mix`를 몰라 `/7` 같은 투명도가 흰색으로 칠해지므로 투명도를 값에 넣는다. */
-  --eb-replay-hover: #ffffff12;
-  --eb-replay-picked: #ffffff26;
+  --eb-replay-hover: #ffffff10;
+  --eb-replay-picked: #ffffff20;
   --eb-replay-thumb: #ffffff40;
 }
 

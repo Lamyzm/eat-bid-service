@@ -16,7 +16,7 @@ import {
   type LabelKey,
   type Measure
 } from './label-parts';
-import { placeLabels, type Anchor, type Ground, type Obstacle } from './label-place';
+import { spotFor, type Anchor, type Ground, type Obstacle } from './label-place';
 import type { Replay, ReplayBid } from './replay-model';
 
 export type LabelScene = 'playing' | 'zoomed' | 'result';
@@ -81,7 +81,13 @@ export function labelsOf(input: LabelInput): SceneLabels {
       : [];
   const obstacles: Obstacle[] = [
     floorLabel,
-    { x: plot.x - 6 * unit, y: floorAt - unit, width: plot.width + 20 * unit, height: 2 * unit },
+    {
+      x: plot.x - 6 * unit,
+      y: floorAt - unit,
+      width: plot.width + 20 * unit,
+      height: 2 * unit,
+      isLine: true
+    },
     ...bids.flatMap((bid) =>
       bid.mine && !bid.awarded
         ? point(bid === top ? 'mine' : 'picked', x(bid), y(bid.rate.percent))
@@ -139,7 +145,8 @@ export function labelsOf(input: LabelInput): SceneLabels {
           x: at.x - 2 * unit,
           y: Math.min(at.y, to),
           width: 4 * unit,
-          height: Math.abs(at.y - to)
+          height: Math.abs(at.y - to),
+          isLine: true
         });
         if (label !== null) obstacles.push(label);
       } else if (told !== null) lines.push(line.note(told));
@@ -151,10 +158,12 @@ export function labelsOf(input: LabelInput): SceneLabels {
       prefers: lost.belowFloor ? 'below' : 'above',
       ...side(lost.belowFloor),
       tone: 'mine',
-      lines
+      lines,
+      shorter: lines.slice(0, 1)
     });
   }
-  if (inResult && recommended !== null)
+  if (inResult && recommended !== null) {
+    const value = line.pair('eatbid 추천', recommended.text);
     wanted.push({
       key: 'recommended',
       x: recommendedAt,
@@ -163,11 +172,11 @@ export function labelsOf(input: LabelInput): SceneLabels {
       leftFirst: true,
       ...side(recommended.percent < floor.rate.percent),
       tone: 'recommended',
-      lines: [
-        line.pair('eatbid 추천', recommended.text),
-        ...(recommended.wins ? [line.note('이 값이면 낙찰')] : [])
-      ]
+      lines: recommended.wins ? [value, line.note('이 값이면 낙찰')] : [value],
+      shorter: [value],
+      isSpare: true
     });
+  }
 
   const ground: Ground = {
     bounds: {
@@ -217,19 +226,37 @@ const besideFloor = (below: boolean, floorAt: number, unit: number): Pick<Anchor
   within: below ? { below: floorAt + 4 * unit } : { above: floorAt - 3 * unit }
 });
 
-type Wanted = Omit<Anchor, 'key' | 'width' | 'height'> & Pick<Label, 'key' | 'tone' | 'lines'>;
+interface Wanted
+  extends Omit<Anchor, 'key' | 'width' | 'height'>, Pick<Label, 'key' | 'tone' | 'lines'> {
+  /** 다른 이름표를 덮게 되면 이만큼만 적는다. */
+  readonly shorter?: Label['lines'];
+  /** 줄여도 덮으면 적지 않는다. 같은 값이 명단에 있다. */
+  readonly isSpare?: true;
+}
 
+/** 앞의 것부터 차례로 세운다. 뒤의 것이 앞의 것을 피한다. */
 function place(wanted: readonly Wanted[], ground: Ground): readonly Label[] {
-  const placed = placeLabels(
-    wanted.map((label) => ({ ...label, ...sizeOf(label.lines) })),
-    ground
-  );
-  return wanted.flatMap(({ key, tone, lines, x, y, radius, leftFirst = false }, index) => {
-    const rect = placed[index];
-    return rect === undefined
-      ? []
-      : [{ ...rect, key, tone, lines, alignRight: leftFirst, from: { x, y, radius } }];
-  });
+  const labels: Label[] = [];
+  for (const label of wanted) {
+    const others = { ...ground, obstacles: [...ground.obstacles, ...labels] };
+    const spotOf = (lines: Label['lines']) => ({
+      lines,
+      ...spotFor({ ...label, ...sizeOf(lines) }, others)
+    });
+    const full = spotOf(label.lines);
+    const made = full.covers && label.shorter !== undefined ? spotOf(label.shorter) : full;
+    if (made.covers && label.isSpare === true) continue;
+    const { key, tone, x, y, radius, leftFirst = false } = label;
+    labels.push({
+      ...made.rect,
+      key,
+      tone,
+      lines: made.lines,
+      alignRight: leftFirst,
+      from: { x, y, radius }
+    });
+  }
+  return labels;
 }
 
 const isSameWon = (left: ReplayBid, right: ReplayBid): boolean =>

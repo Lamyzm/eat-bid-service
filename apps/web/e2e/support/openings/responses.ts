@@ -16,6 +16,7 @@ import {
   plannedDayOf,
   plannedDays,
   type MySupplier,
+  type OpeningBid,
   type OpeningNoticeSource
 } from './notices';
 import { baseRate, listedRate, points } from './rates';
@@ -176,6 +177,14 @@ function recommendedWon(
   return Math.round(floor + ((own * 7) % 900) * 9);
 }
 
+/** 서버의 재생 판정과 같다(`value_check/replay.py`의 `outcome_of`). 하한 위이고, 하한과 그 값 사이에 다른 업체가 없어야 한다. */
+const wouldWin = (
+  won: number,
+  own: OpeningBid,
+  { bids, floorWon }: { readonly bids: readonly OpeningBid[]; readonly floorWon: number }
+): boolean =>
+  won >= floorWon && bids.every((bid) => bid === own || bid.won < floorWon || bid.won >= won);
+
 /** 내가 넣은 공고 하나의 내 줄들이다. 대표는 낙찰, 하한 위에서 낮은 값, 하한미달 가운데 높은 값 순서다. */
 function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
   const { bids, floorWon, winner, base } = source;
@@ -213,7 +222,8 @@ function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
                 amount: money(replayed)
               },
               modelId: 'k2',
-              won: winner !== null && replayed <= winner.won,
+              won:
+                winner !== null && floorWon !== null && wouldWin(replayed, bid, { bids, floorWon }),
               inSample: false
             }
     };

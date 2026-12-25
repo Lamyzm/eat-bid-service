@@ -5,7 +5,7 @@
 import { formatCount } from '@/shared/lib/number-format';
 
 import type { Replay, ReplayBid } from './replay-model';
-import { placedBids, type Timeline } from './timeline';
+import { placedBids, SINK, type Timeline } from './timeline';
 
 export type RosterLine =
   | {
@@ -25,7 +25,7 @@ export type RosterMoment =
   | { readonly kind: 'result' };
 
 /** 하한미달 업체의 행이 옅어지는 것은 그림의 점이 반쯤 가라앉은 때다. */
-const DIM_LAG = 350;
+const DIM_LAG = SINK / 2;
 
 export function rosterMomentAt(timeline: Timeline, bidCount: number, time: number): RosterMoment {
   if (time >= (timeline.awarded ? timeline.roster : timeline.drawRests)) return { kind: 'result' };

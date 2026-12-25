@@ -9,15 +9,22 @@ const POP_STATE_WAIT: ElapsedMilliseconds = historyBackWait.popState;
 interface NavigationWindow {
   readonly navigation?: {
     readonly currentEntry: { readonly index: number } | null;
-    readonly entries: () => readonly { readonly url: string | null }[];
+    readonly entries: () => readonly {
+      readonly url: string | null;
+      readonly sameDocument: boolean;
+    }[];
   };
 }
 
-/** 바로 앞 방문 기록의 주소다. 다른 사이트이거나 이 기능이 없는 브라우저면 없다 — 그때 닫기는 주소만 비운다. */
+/**
+ * 바로 앞 방문 기록의 주소다. 다른 사이트이거나 이 기능이 없는 브라우저면 없다 — 그때 닫기는 주소만 비운다. 같은 주소여도 새로 받아야 하는 화면이면 없는 것으로
+ * 본다. 뒤로 가면 화면을 통째로 다시 받아 보던 자리와 초점을 잃는다.
+ */
 export function urlBehind(): string | null | undefined {
   const { navigation } = window as NavigationWindow;
   const index = navigation?.currentEntry?.index ?? 0;
-  return navigation?.entries()[index - 1]?.url;
+  const behind = navigation?.entries()[index - 1];
+  return behind?.sameDocument === true ? behind.url : undefined;
 }
 
 /** 뒤로 가기가 끝나기를 기다린다. 사건이 오지 않아도 한도가 지나면 넘어간다 — 닫기가 멈춰 서지 않게. */

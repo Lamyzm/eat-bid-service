@@ -14,7 +14,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useTablePlace } from '../hooks/use-table-place';
 import { useTableReach } from '../hooks/use-table-reach';
 import { focusRow, revealRow, rowCurtain } from '../utils/row-place';
-import { firstLines, lineCount, tableSections, type TableSection } from '../utils/table-sections';
+import {
+  firstLines,
+  lineCount,
+  lineOf,
+  tableSections,
+  type TableSection
+} from '../utils/table-sections';
 import { NoticeRow } from './notice-row';
 import { TableEnd } from './table-end';
 
@@ -28,7 +34,7 @@ export const DayTable = memo(function DayTable({
   links,
   toHidden,
   dim,
-  covered,
+  openId,
   onArrive,
   onPick
 }: {
@@ -38,15 +44,15 @@ export const DayTable = memo(function DayTable({
   /** 그림에 없는 공고로 건너뛰는 중이다. 그 묶음으로 옮기고 나면 `onArrive`로 알린다. */
   readonly toHidden: boolean;
   readonly dim: boolean;
-  /** 다시 보기가 위에 섰다. 자리와 스크롤은 그대로 두고 보이지만 않게 한다. */
-  readonly covered: boolean;
+  /** 다시 보는 공고다. 다시 보기가 위에 있으므로 자리와 스크롤은 그대로 두고 보이지만 않게 한다. */
+  readonly openId: string | null;
   readonly onArrive: () => void;
   /** 가리키거나 초점이 간 공고다. */
   readonly onPick: (auctionId: string) => void;
 }) {
   const box = useTablePlace(toHidden, onArrive);
   const sections = useMemo(() => tableSections(view), [view]);
-  const { limit, grow } = useTableReach(toHidden);
+  const { limit, grow } = useTableReach(toHidden, lineOf(sections, openId));
   const drawn = firstLines(sections, limit);
 
   useImperativeHandle(ref, () => {
@@ -74,7 +80,7 @@ export const DayTable = memo(function DayTable({
       className={cn(
         'transition-opacity [&>[data-slot=table-container]]:overflow-visible',
         dim && 'opacity-60',
-        covered && 'opacity-0'
+        openId !== null && 'opacity-0'
       )}
       onPointerOver={follow}
       onFocus={follow}

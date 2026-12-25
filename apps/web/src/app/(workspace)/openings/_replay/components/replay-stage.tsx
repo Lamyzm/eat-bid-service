@@ -25,7 +25,7 @@ export function ReplayStage({
 }) {
   const film = read.kind === 'ready' ? read.film : null;
   const auctionId = film?.replay.auctionId ?? null;
-  const [pick, setPick] = useState<Pick>({ auctionId, bidId: null });
+  const [pick, setPick] = useState<PickedBid>({ auctionId, bidId: null });
   if (pick.auctionId !== auctionId) setPick({ auctionId, bidId: null });
   const canvas = useReplayPicture({ film, open, pickedId: pick.bidId, doors });
 
@@ -53,7 +53,7 @@ export function ReplayStage({
   );
 }
 
-interface Pick {
+interface PickedBid {
   readonly auctionId: string | null;
   readonly bidId: string | null;
 }

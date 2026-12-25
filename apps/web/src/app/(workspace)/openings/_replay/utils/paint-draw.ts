@@ -12,9 +12,8 @@ import {
 import { between, clampTo, easeInOut, share } from '@/app/(workspace)/openings/_utils/easing';
 
 import { floorRest, type Frame } from './frame';
-import { BALL_LEAD, BALL_STEP } from './headline';
 import type { Ball, ReplayDraw } from './replay-draw';
-import { placedBids } from './timeline';
+import { BALL, placedBids } from './timeline';
 import { wonText } from './won';
 
 /** 번호가 이보다 적어도 칸의 간격은 같게 둔다. */
@@ -115,7 +114,7 @@ function paintNumber(
   const { rests } = column;
   const { time } = shot;
   const y = geometry.plot.y - 12 * unit + column.rowHeight * (index + 0.5);
-  const since = time - timeline.drawStart - BALL_LEAD - turn * BALL_STEP;
+  const since = time - timeline.drawStart - BALL.lead - turn * BALL.step;
   const barShown = rests ? shot.drawBack : column.remains;
   // 결과 장면과 뽑히지 않은 번호는 제자리에 그대로 있다.
   const moves = ball.drawn && !rests;

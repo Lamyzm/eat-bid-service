@@ -19,7 +19,7 @@ const TONES = {
   recommended: 'recommendedText'
 } as const satisfies Record<LabelTone, keyof ReplayColors>;
 
-/** 내 값의 이름은 넣은 순간부터 잠깐만 보인다. 그 뒤에는 파란 점과 명단의 파란 행이 남는다. */
+/** 내 값의 이름은 넣은 순간부터 잠깐만 보인다. 그 뒤에는 파란 점과 명단의 파란 행이 남는다. 낙찰을 모르는 공고는 하한 단계가 끝이라 그때 다시 적는다. */
 const MY_NAME = { from: 60, fade: 140, until: 1_700, leave: 200 };
 const ZOOMED_FROM = 0.82;
 const RESULT_FROM = 0.86;
@@ -42,8 +42,9 @@ function paintPlaying(frame: Frame, scenes: Scenes): void {
     if (label.key === 'mine') paintLabel(frame, label, alpha * myNameShown(frame));
 }
 
-function myNameShown({ replay: { mine, bids }, shot, timeline }: Frame): number {
+function myNameShown({ replay: { mine, bids, winner }, shot, timeline }: Frame): number {
   if (mine === null || shot.settled > 0) return 0;
+  if (winner === null && shot.sunk > 0) return shot.sunk;
   const landed = bidAppears(timeline, bids.length, mine.top.turn);
   return (
     share((shot.time - landed - MY_NAME.from) / MY_NAME.fade) *

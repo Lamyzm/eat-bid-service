@@ -1,6 +1,6 @@
 /**
  * @module 책임: 그림 안의 이름표가 설 자리를 찾는다. 점에서 가까우면서 다른 이름표와 주요 점을 덮지 않고, 회색 점을 적게 덮고, 하한선의 제 쪽에 남는 곳을 고른다.
- * 무엇이라고 적는지는 모른다.
+ * 제 쪽에서는 무엇을 덮을 수밖에 없으면 하한선의 반대쪽에 세운다. 무엇이라고 적는지는 모른다.
  */
 import type { Rect } from '@/app/(workspace)/openings/_utils/brush';
 import { between, clampTo } from '@/app/(workspace)/openings/_utils/easing';
@@ -17,17 +17,21 @@ export interface Anchor {
   readonly prefers?: 'above' | 'below';
   /** 점이 그림의 오른쪽 끝에 있어 왼쪽에 서는 편이 낫다. */
   readonly leftFirst?: boolean;
-  /** 이 높이 위에만, 또는 아래에만 선다. 하한선의 제 쪽이다. */
+  /** 되도록 이 높이 위에, 또는 아래에 선다. 하한선의 제 쪽이다. */
   readonly within?: { readonly above: number } | { readonly below: number };
 }
 
 export interface Obstacle extends Rect {
   /** 이름표의 주인인 점이다. 제 이름표와는 가까워도 된다. */
   readonly pointOf?: string;
+  /** 글이 아니라 선이다. 잇는 선이 지나가도 글을 읽을 수 있다. */
+  readonly isLine?: true;
 }
 
-export interface Placed extends Rect {
-  readonly key: string;
+export interface Spot {
+  readonly rect: Rect;
+  /** 다른 이름표나 주요 점을 덮는 자리밖에 없었다. */
+  readonly covers: boolean;
 }
 
 export interface Ground {
@@ -44,21 +48,29 @@ const PAD = 6;
 const CENTERED_FROM = 30;
 /** 대각선으로 더 비켜 보는 거리다. */
 const ASIDE = { steps: [16, 34], from: 16, to: 64 };
-const COST = { covers: 10_000, crosses: 400, dot: 8, wrongSide: 14, secondSide: 6, centered: -4 };
+const COST = {
+  covers: 10_000,
+  crossesText: 1_500,
+  beyondFloor: 600,
+  crosses: 400,
+  dot: 24,
+  wrongSide: 14,
+  secondSide: 6,
+  centered: -4
+};
 const MARGIN = { point: 13, box: 4 };
 
-export function placeLabels(anchors: readonly Anchor[], ground: Ground): readonly Placed[] {
-  const placed: Placed[] = [];
-  for (const anchor of anchors) {
-    const others = { ...ground, obstacles: [...ground.obstacles, ...placed] };
-    const spot =
-      bestSpot(anchor, others) ??
-      // 제 쪽에 설 자리가 없으면 하한선의 반대쪽까지 찾는다.
-      (anchor.within === undefined ? null : bestSpot({ ...anchor, within: undefined }, others)) ??
-      forced(anchor, ground.bounds);
-    placed.push({ key: anchor.key, ...spot });
+export function spotFor(anchor: Anchor, ground: Ground): Spot {
+  const { width, height } = anchor;
+  let best: { readonly rect: Rect; readonly cost: number } | null = null;
+  for (const { x, y, far } of candidatesOf(anchor, ground.unit)) {
+    const rect = { x, y, width, height };
+    if (!fits(rect, ground.bounds)) continue;
+    const cost = far + costOf(rect, far, anchor, ground);
+    if (best === null || cost < best.cost) best = { rect, cost };
   }
-  return placed;
+  if (best === null) return { rect: forced(anchor, ground.bounds), covers: true };
+  return { rect: best.rect, covers: best.cost >= COST.covers };
 }
 
 interface Candidate {
@@ -90,34 +102,28 @@ function candidatesOf(anchor: Anchor, unit: number): readonly Candidate[] {
   );
 }
 
-function bestSpot(anchor: Anchor, ground: Ground): Rect | null {
-  const { width, height } = anchor;
-  let best: { readonly rect: Rect; readonly cost: number } | null = null;
-  for (const { x, y, far } of candidatesOf(anchor, ground.unit)) {
-    const rect = { x, y, width, height };
-    if (!fits(rect, anchor, ground.bounds)) continue;
-    const cost = far + costOf(rect, far, anchor, ground);
-    if (best === null || cost < best.cost) best = { rect, cost };
-  }
-  return best?.rect ?? null;
-}
+const fits = ({ x, y, width, height }: Rect, bounds: Rect): boolean =>
+  x >= bounds.x &&
+  x + width <= bounds.x + bounds.width &&
+  y >= bounds.y &&
+  y + height <= bounds.y + bounds.height;
 
-function fits({ x, y, width, height }: Rect, { within }: Anchor, bounds: Rect): boolean {
-  if (x < bounds.x || x + width > bounds.x + bounds.width) return false;
-  if (y < bounds.y || y + height > bounds.y + bounds.height) return false;
-  if (within === undefined) return true;
-  return 'above' in within ? y + height <= within.above : y >= within.below;
+/** 하한선의 제 쪽을 벗어났다. */
+function isBeyond({ y, height }: Rect, { within }: Anchor): boolean {
+  if (within === undefined) return false;
+  return 'above' in within ? y + height > within.above : y < within.below;
 }
 
 function costOf(rect: Rect, far: number, anchor: Anchor, { obstacles, dots, unit }: Ground) {
   const middle = rect.y + rect.height / 2;
-  let cost = 0;
+  let cost = isBeyond(rect, anchor) ? COST.beyondFloor : 0;
   if (anchor.prefers === 'above' && middle > anchor.y + 2) cost += COST.wrongSide;
   if (anchor.prefers === 'below' && middle < anchor.y - 2) cost += COST.wrongSide;
   for (const other of obstacles) {
     const near = other.pointOf !== undefined && other.pointOf !== anchor.key;
     if (overlaps(rect, other, (near ? MARGIN.point : MARGIN.box) * unit)) cost += COST.covers;
-    else if (far >= STEPS[1] && isCrossed(anchor, rect, other, unit)) cost += COST.crosses;
+    else if (far >= STEPS[1] && isCrossed(anchor, rect, other, unit))
+      cost += near || other.isLine === true ? COST.crosses : COST.crossesText;
   }
   for (const [x, y] of dots)
     if (

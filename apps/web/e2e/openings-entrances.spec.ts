@@ -47,13 +47,37 @@ test('홈의 결과가 나온 내 공고에서 그 공고를 처음부터 다시
 
 test('명단이 나온 공고 상세에서 그 공고를 처음부터 다시 본다', async ({ page }) => {
   await openNotice(page, NOTICE.opened, { open: 'roster' });
-  const link = sheet(page).getByRole('link', { name: '다시 보기' });
+  const link = sheet(page).getByRole('link', { name: '개찰 다시 보기' });
   await expect(link).toHaveAttribute(
     'href',
     new RegExp(`^/openings\\?day=\\d{4}-\\d{2}-\\d{2}&near=\\d+&auction=${NOTICE.opened}&play=1$`)
   );
   await page.setViewportSize(NARROW);
   await expect(link).toBeHidden();
+});
+
+test('나갔다가 같은 링크로 곧바로 다시 들어와도 처음부터 재생한다', async ({ page }) => {
+  await openHome(page, { account: '10-quiet' });
+  const address = addressOf('replays', { area: 'all', auction: auctionOf('usual'), play: '1' });
+  const enter = () =>
+    page.evaluate((href) => {
+      const { next } = window as unknown as { next: { router: { push(href: string): void } } };
+      next.router.push(href);
+    }, address);
+  const lastStage = page.locator('#main-content ol').getByRole('button').last();
+  await enter();
+  await expect(playButton(page)).toHaveText('멈추기', { timeout: 30_000 });
+  await lastStage.click();
+  await expect(playButton(page)).toHaveText('이어서 보기');
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/home/);
+  await enter();
+  await expect(playButton(page)).toHaveText('멈추기', { timeout: 10_000 });
+  await expect(page.locator('#main-content ol').getByRole('button').first()).toHaveAttribute(
+    'aria-current',
+    'step'
+  );
 });
 
 test('공고가 많은 날의 공고를 열면 내 시도가 아니라 그 공고의 시도로 열고 주소에 남긴다', async ({

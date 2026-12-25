@@ -61,6 +61,19 @@ describe('결과 장면의 큰 글씨', () => {
     );
   });
 
+  test('원천이 하한과 같거나 하한보다 낮은 값을 낙찰로 적었으면 그대로 견준다', () => {
+    expect(said(shown([{ ...WINNER, won: 9_045_000 }]))).toBe('하한과 같은 금액 해들푸드 낙찰');
+    expect(said(shown([{ ...WINNER, won: 9_044_000 }]))).toBe(
+      '하한보다 1,000원 아래 해들푸드 낙찰'
+    );
+  });
+
+  test('내 사업장이 모두 철회한 공고는 넣지 않은 공고처럼 말한다', () => {
+    const own = { name: '가나푸드', won: 9_046_000, withdrawn: true };
+    const other = { name: '물결수산', won: 9_052_000, rank: 2 };
+    expect(said(shown([own, WINNER, other], OWN))).toBe('2위보다 2,000원 아래 해들푸드 낙찰');
+  });
+
   test('넣고 낙찰받지 못하면 내 값과 낙찰을 견주고 사업장 이름을 붙인다', () => {
     const own = { name: '가나푸드', won: 9_065_000 };
     expect(said(shown([own, WINNER], OWN))).toBe('낙찰보다 15,000원 위 가나푸드');
@@ -145,9 +158,34 @@ describe('재생하는 동안의 큰 글씨', () => {
   });
 });
 
-test('결과를 한 문장으로 읽어 준다', () => {
-  const { replay } = shown([WINNER, { name: '물결수산', won: 9_052_000, rank: 2 }]);
-  expect(spokenResult(replay, '가온중학교')).toBe(
-    '가온중학교, 참여 2곳, 하한 90.450%, 해들푸드 낙찰 90.500%, 2위보다 2,000원 아래'
-  );
+describe('낭독기가 읽는 결과', () => {
+  const DRAWN = '뽑힌 번호 2, 5, 9, 14, 예정가격 10,050,000원, 기초금액 대비 하한 90.450%';
+  const other = { name: '물결수산', won: 9_052_000, rank: 2 };
+  const own = { name: '가나푸드', won: 9_060_000, rank: 3 };
+  const read = (...input: Parameters<typeof shown>) =>
+    spokenResult(shown(...input).replay, '가온중학교');
+
+  test('넣지 않은 공고는 낙찰 업체를 2위와 견준다', () => {
+    expect(read([WINNER, other])).toBe(
+      `가온중학교, 참여 2곳, ${DRAWN}, 해들푸드 낙찰 90.500%, 2위보다 2,000원 아래`
+    );
+  });
+
+  test('내가 넣은 공고는 내 사업장을 먼저 말하고 그 값의 차이를 말한다', () => {
+    expect(read([own, WINNER, other], OWN)).toBe(
+      `가온중학교, 참여 3곳, ${DRAWN}, 해들푸드 낙찰 90.500%, 내 사업장 가나푸드 90.600%, 낙찰보다 10,000원 위`
+    );
+  });
+
+  test('내가 낙찰받았으면 낙찰 업체가 내 사업장이라고 말한다', () => {
+    expect(read([{ ...own, won: 9_050_000, rank: 1, awarded: true }, other], OWN)).toBe(
+      `가온중학교, 참여 2곳, ${DRAWN}, 내 사업장 가나푸드 낙찰 90.500%, 2위보다 2,000원 아래`
+    );
+  });
+
+  test('낙찰을 모르면 모른다고 말하고 내 값까지만 말한다', () => {
+    expect(read([own, other], OWN)).toBe(
+      `가온중학교, 참여 2곳, ${DRAWN}, 결과 모름, 내 사업장 가나푸드 90.600%`
+    );
+  });
 });
