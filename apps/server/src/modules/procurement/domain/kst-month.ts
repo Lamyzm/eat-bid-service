@@ -22,10 +22,62 @@ export function kstMonth(value: string): KstMonth {
   return value as KstMonth;
 }
 
+/**
+ * 이 시각부터 한국은 늘 UTC+9다. 마지막 서머타임이 1988년 10월 9일에 끝났고, 경계 계산에 여유를 두려고 다음 해 첫날로 잡았다. 한국이 시간대나
+ * 서머타임을 다시 바꾸면 `kst-calendar.test.ts`의 앞날 비교가 실패한다. 그때 이 구간의 끝을 정한다.
+ */
+const FIXED_OFFSET_FROM = Temporal.Instant.from("1989-01-01T00:00:00Z").epochMilliseconds;
+const FIXED_OFFSET_MILLISECONDS = 9 * 60 * 60 * 1000;
+const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
+
+/** KST 달력의 한 날이다. `month`는 1~12, `day`는 1부터다. */
+export interface KstCalendarDay {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+}
+
+/**
+ * 시각이 속한 KST 달력의 날이다. 달(`kstMonthOf`)과 날(`kstDateOf`)이 함께 쓴다.
+ *
+ * UTC+9로 고정된 구간은 Temporal의 시간대 변환을 거치지 않고 정수로 센다. 변환은 부를 때마다 시간대 규칙을 찾고 객체를 여럿 만드는데, 긴 기간의 결과는
+ * 이 함수를 수만 번 불러 그동안 서버가 다른 요청에 답하지 못했다(#1451). 그 앞의 시각은 시차가 여러 번 바뀌어 Temporal이 센다.
+ */
+export function kstCalendarDayOf(instant: Temporal.Instant): KstCalendarDay {
+  const milliseconds = instant.epochMilliseconds;
+  if (milliseconds < FIXED_OFFSET_FROM) {
+    const { year, month, day } = instant.toZonedDateTimeISO(KST_TIME_ZONE);
+    return { year, month, day };
+  }
+  return civilDayOf(Math.floor((milliseconds + FIXED_OFFSET_MILLISECONDS) / DAY_MILLISECONDS));
+}
+
+/**
+ * 1970-01-01부터 센 날 수(0 이상)를 그레고리력 날로 바꾼다. 윤일이 해의 끝에 오도록 3월에 시작하는 해로 세어 달 길이 표와 윤년 분기 없이
+ * 센다(Howard Hinnant, `civil_from_days`).
+ */
+function civilDayOf(epochDay: number): KstCalendarDay {
+  // 0000-03-01부터 센 날이다. 400년은 늘 146,097일이다.
+  const days = epochDay + 719_468;
+  const era = Math.floor(days / 146_097);
+  const dayOfEra = days - era * 146_097;
+  const yearOfEra = Math.floor(
+    (dayOfEra - Math.floor(dayOfEra / 1_460) + Math.floor(dayOfEra / 36_524) - Math.floor(dayOfEra / 146_096)) / 365,
+  );
+  const dayOfYear = dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+  const monthFromMarch = Math.floor((5 * dayOfYear + 2) / 153);
+  const month = monthFromMarch < 10 ? monthFromMarch + 3 : monthFromMarch - 9;
+  return {
+    year: yearOfEra + era * 400 + (month <= 2 ? 1 : 0),
+    month,
+    day: dayOfYear - Math.floor((153 * monthFromMarch + 2) / 5) + 1,
+  };
+}
+
 /** 개찰 시각이 속한 KST 달이다. 낙찰은 개찰의 결과이므로 공고가 아니라 개찰이 속한 달에 센다. */
 export function kstMonthOf(instant: Temporal.Instant): KstMonth {
-  const zoned = instant.toZonedDateTimeISO(KST_TIME_ZONE);
-  return kstMonth(`${zoned.year.toString().padStart(4, "0")}-${zoned.month.toString().padStart(2, "0")}`);
+  const { year, month } = kstCalendarDayOf(instant);
+  return kstMonth(`${year.toString().padStart(4, "0")}-${month.toString().padStart(2, "0")}`);
 }
 
 /** KST 달이 시작하는 시각이다. 개찰 시각 창 `[openedFrom, openedBefore)`의 달 경계로 쓴다. */
