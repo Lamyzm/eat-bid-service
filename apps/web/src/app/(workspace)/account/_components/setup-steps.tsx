@@ -38,7 +38,7 @@ export function SetupSteps() {
                 aria-hidden
                 className={cn(
                   'grid size-5.5 place-items-center rounded-full text-table',
-                  state === 'current' ? 'bg-brand text-panel' : 'bg-line text-ink-2'
+                  state === 'current' ? 'bg-brand text-on-brand' : 'bg-line text-ink-2'
                 )}
               >
                 {index + 1}

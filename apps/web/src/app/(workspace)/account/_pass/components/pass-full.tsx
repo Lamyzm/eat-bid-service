@@ -1,4 +1,4 @@
-/** @module 책임: 펼친 이용권 칸 — 왼쪽 남은 날과 연장하는 길(문의 전화·입금 계좌), 오른쪽 이용권으로 보는 것 — 을 그린다. */
+/** @module 책임: 펼친 이용권 칸 — 왼쪽 남은 날과 연장하는 길(문의 전화·입금 계좌), 오른쪽 이용권이 있을 때와 없을 때 — 을 그린다. */
 'use client';
 
 import type { MyReadinessPass } from '@/api/account';
@@ -28,7 +28,7 @@ export default function PassFull() {
           <ContactLine />
         </div>
       </TileSide>
-      <TileSheet title='이용권으로 보는 것'>
+      <TileSheet title='이용권이 있을 때와 없을 때'>
         <PassTable />
       </TileSheet>
     </TileFull>

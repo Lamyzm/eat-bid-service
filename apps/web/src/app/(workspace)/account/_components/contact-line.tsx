@@ -18,7 +18,7 @@ export function ContactLine() {
         문의 전화{' '}
         <a
           href={`tel:${phone}`}
-          className='relative z-2 rounded-focus font-bold tabular-nums underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tile-ink focus-visible:outline-solid'
+          className='relative z-2 rounded-focus after:absolute after:-inset-x-2 after:-inset-y-3.5 font-bold tabular-nums underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tile-ink focus-visible:outline-solid'
         >
           {phone}
         </a>

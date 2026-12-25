@@ -255,7 +255,7 @@ test('입금 계좌는 운영 설정에 있을 때만 펼친 이용권 칸에 �
   await expect(tile(page, 'pass')).toContainText('가온은행 000-00-000000');
   await openAccount(page, { account: '1', search: '?open=pass' });
   await expect(
-    page.getByRole('table', { name: '이용권으로 보는 것' }).getByRole('row').first()
+    page.getByRole('table', { name: '이용권이 있을 때와 없을 때' }).getByRole('row').first()
   ).toBeVisible();
   await expect(tile(page, 'pass')).not.toContainText('입금');
 });

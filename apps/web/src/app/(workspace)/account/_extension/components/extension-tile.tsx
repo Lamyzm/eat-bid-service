@@ -33,7 +33,7 @@ export function ExtensionTile() {
               <TileFigure>
                 {/* 그림은 칸 바닥에 붙는다. 칸의 아래 여백만큼 내리고, 남은 높이를 넘지 않게 폭을 줄인다. */}
                 <div
-                  className='-mb-4 w-1/2 self-end lg:-mb-5.5 lg:w-3/5'
+                  className='-mb-4 w-1/2 self-end lg:-mb-5.5 lg:w-3/5 lg:short:-mb-4'
                   style={{ maxWidth: 'calc((100cqh + 1rem) * 1.9)' }}
                 >
                   <PanelPicture connected={view.isConnected} className='w-full' />
@@ -41,7 +41,7 @@ export function ExtensionTile() {
               </TileFigure>
               {/* 단추는 그림 옆 왼쪽 아래에 선다. 그림이 남은 높이를 다 쓰게 흐름에서 뺀다. */}
               {view.isConnected ? null : (
-                <div className='absolute bottom-4 left-4.5 max-w-2/5 lg:bottom-5.5 lg:left-6'>
+                <div className='absolute bottom-4 left-4.5 max-w-2/5 lg:bottom-5.5 lg:left-6 lg:short:bottom-4 lg:short:left-4.5'>
                   <TileActions>
                     <AddExtension />
                   </TileActions>

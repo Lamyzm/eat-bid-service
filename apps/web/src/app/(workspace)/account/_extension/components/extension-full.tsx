@@ -48,11 +48,7 @@ export default function ExtensionFull() {
         <TileFull>
           <TileSide description='PC의 크롬과 엣지에서 쓸 수 있어요'>
             <TileNumber size='name'>{view.name}</TileNumber>
-            <p className='text-body font-semibold text-balance'>
-              {view.isConnected
-                ? 'eaT 공고를 열면 옆에 eatbid 패널이 나와요'
-                : 'eaT 공고 옆에 eatbid 값이 나와요'}
-            </p>
+            <p className='text-body font-semibold text-balance'>{view.guide}</p>
             {view.isConnected ? null : (
               <div className='mt-2'>
                 <AddExtension />

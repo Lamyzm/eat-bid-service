@@ -21,7 +21,7 @@ export function FirmLink({
   return (
     <Link
       href={buildFirmRoute({ supplierPartyId })}
-      className='inline-flex max-w-full min-w-0 items-center rounded-focus font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-solid'
+      className='relative inline-flex max-w-full after:absolute after:inset-x-0 after:-inset-y-3 min-w-0 items-center rounded-focus font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-solid'
     >
       <span className='min-w-0 wrap-anywhere whitespace-normal'>{name}</span>
       <Icons.chevronRight aria-hidden className='size-4 shrink-0 text-ink-3' />

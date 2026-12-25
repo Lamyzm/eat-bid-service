@@ -54,7 +54,7 @@ export function BusinessFace({
               key={row.businessId}
               // 사업장이 적으면 줄이 넓어지고, 많으면 좁아져 더 여럿이 들어간다.
               style={{
-                height: `clamp(2.125rem, calc((100cqh - 2.5rem) / ${rows.length}), 5.25rem)`
+                height: `clamp(2rem, calc((100cqh - 2.5rem) / ${rows.length}), 5.25rem)`
               }}
               className={cn(
                 COLUMNS,

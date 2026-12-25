@@ -9,6 +9,8 @@ export interface ExtensionView {
   readonly isConnected: boolean;
   readonly name: '연결 전' | '일부 연결' | '연결됨';
   readonly caption: string;
+  /** 펼친 칸이 말하는, 지금 할 일이나 되는 일 한 문장이다. */
+  readonly guide: string;
 }
 
 export function extensionView(businesses: readonly MyReadinessBusiness[]): ExtensionView {
@@ -17,17 +19,21 @@ export function extensionView(businesses: readonly MyReadinessBusiness[]): Exten
     return {
       isConnected: false,
       name: '연결 전',
-      caption: '추가하면 eaT 공고 옆에 eatbid 값이 나와요'
+      caption: '추가하면 eaT 공고 옆에 eatbid 값이 나와요',
+      guide: 'eaT 공고 옆에 eatbid 값이 나와요'
     };
   if (connected < businesses.length)
     return {
       isConnected: true,
       name: '일부 연결',
-      caption: `사업장 ${businesses.length}곳 중 ${connected}곳 연결`
+      caption: `사업장 ${businesses.length}곳 중 ${connected}곳 연결`,
+      guide: '연결 전인 사업장으로 eaT에 로그인하고 공고에서 eatbid 패널을 열면 연결돼요'
     };
   return {
     isConnected: true,
     name: '연결됨',
-    caption: `사업장 ${businesses.length}곳 모두 연결됐어요`
+    caption:
+      connected === 1 ? '사업장 1곳이 연결됐어요' : `사업장 ${businesses.length}곳 모두 연결됐어요`,
+    guide: 'eaT 공고를 열면 옆에 eatbid 패널이 나와요'
   };
 }

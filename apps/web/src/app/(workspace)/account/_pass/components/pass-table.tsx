@@ -17,7 +17,7 @@ const ITEMS = [
 
 export function PassTable() {
   return (
-    <SheetTable aria-label='이용권으로 보는 것'>
+    <SheetTable aria-label='이용권이 있을 때와 없을 때'>
       <TableHeader>
         <TableRow>
           <TableHead scope='col'>

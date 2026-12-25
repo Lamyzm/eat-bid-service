@@ -19,8 +19,12 @@ describe('크롬 확장 칸의 상태', () => {
   test('일부만 연결되면 몇 곳 중 몇 곳인지, 모두 연결되면 모두라고 말한다', () => {
     expect(extensionView([business('1', OBSERVED), business('2', null)])).toMatchObject({
       name: '일부 연결',
-      caption: '사업장 2곳 중 1곳 연결'
+      caption: '사업장 2곳 중 1곳 연결',
+      guide: expect.stringContaining('eatbid 패널을 열면 연결돼요')
     });
-    expect(extensionView([business('1', OBSERVED)]).caption).toBe('사업장 1곳 모두 연결됐어요');
+    expect(extensionView([business('1', OBSERVED), business('2', OBSERVED)]).caption).toBe(
+      '사업장 2곳 모두 연결됐어요'
+    );
+    expect(extensionView([business('1', OBSERVED)]).caption).toBe('사업장 1곳이 연결됐어요');
   });
 });

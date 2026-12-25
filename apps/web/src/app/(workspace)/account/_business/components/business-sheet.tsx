@@ -46,7 +46,7 @@ export function BusinessSheet({
   readonly announce: AnnounceChange;
 }) {
   const { rows, retryFigures } = board;
-  const { canWrite } = useAccountScope();
+  const { canWrite, firmPages } = useAccountScope();
   const revoke = useRevoke(announce);
   const removedText = change?.kind === 'removed' ? changeText(change) : null;
   const note = (
@@ -55,6 +55,7 @@ export function BusinessSheet({
       failed={revoke.failed}
       removedText={removedText}
       retryFigures={retryFigures}
+      hasRecordLink={firmPages && rows.some((row) => row.supplierPartyId !== null)}
     />
   );
   if (rows.length === 0)
@@ -109,12 +110,15 @@ function SheetNote({
   asking,
   failed,
   removedText,
-  retryFigures
+  retryFigures,
+  hasRecordLink
 }: {
   readonly asking: boolean;
   readonly failed: boolean;
   readonly removedText: string | null;
   readonly retryFigures: (() => void) | null;
+  /** 업체 상세로 가는 이름이 하나라도 있다. */
+  readonly hasRecordLink: boolean;
 }) {
   // 이름은 누른 줄이 색으로, 단추가 이름표로 말한다. 여기 적으면 긴 이름에서 두 줄이 되어 표가 내려간다.
   if (asking) return <p role='status'>빼면 이 사업장의 값과 성적이 나오지 않아요</p>;
@@ -140,7 +144,13 @@ function SheetNote({
         </Button>
       </p>
     );
-  return <p>지난 1년 성적이에요. 이름을 누르면 자세한 기록이 나와요</p>;
+  return (
+    <p>
+      {hasRecordLink
+        ? '지난 1년 성적이에요. 이름을 누르면 자세한 기록이 나와요'
+        : '지난 1년 성적이에요'}
+    </p>
+  );
 }
 
 /** 확인을 묻는 동안 Esc는 칸을 닫지 않고 확인만 거둔다. 누르고 있는 Enter는 누름을 되풀이하므로 처음 하나만 받는다. */
