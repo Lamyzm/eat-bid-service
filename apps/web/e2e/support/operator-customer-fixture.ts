@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면(고객 번호 7)이 서버에서 읽는 고객·이용권·연락받을 번호 세 operation을 재현하는 브라우저 검증 전용
+ * @module 책임: 운영 고객 한 명 화면(고객 번호 7)이 서버에서 읽는 고객·이용권·연락처 세 operation을 재현하는 브라우저 검증 전용
  * fixture 응답기다(#1176). 사업장 표의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 업체와 이어진 사업장 하나와 이어지지 않은
  * 사업장 둘(업체를 못 찾음·같은 번호 고객 있음)을 둔다. 제품 코드는 import하지 않는다.
  *
@@ -35,7 +35,7 @@ const PASS_SUMMARY = {
 
 export function operatorCustomerResponse(request: Request): Response | undefined {
   if (request.method !== 'GET') return undefined;
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
   if (pathname === pathOf(customerOperation.openApiPath))
     return Response.json(
       customerOperation.successResponses[200].schema.parse({
@@ -86,7 +86,11 @@ export function operatorCustomerResponse(request: Request): Response | undefined
     );
   if (pathname === pathOf(contactPhoneOperation.openApiPath))
     return Response.json(
-      contactPhoneOperation.successResponses[200].schema.parse({ phoneNumber: null })
+      contactPhoneOperation.successResponses[200].schema.parse({
+        phoneNumber: '010-0000-0000',
+        // 서버는 물은 화면에만 이름을 싣는다. 화면이 묻지 않으면 이름이 안 보여 시험이 진다.
+        ...(searchParams.get('include') === 'contact-name' ? { contactName: '홍길동' } : {})
+      })
     );
   if (pathname === pathOf(passOperation.openApiPath))
     return Response.json(

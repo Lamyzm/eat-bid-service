@@ -12,6 +12,7 @@ import { PRIVATE_CACHE_CONTROL } from "../auth/private-response.middleware";
 import { RedactingJsonLogger } from "../logging/logging.module";
 import { requestIdOf } from "../request-context/request-context.middleware";
 import { completionLogClaimed, routeTemplate } from "./request-completion-log";
+import { InvalidFieldsException } from "./standard-schema.pipe";
 
 type ProblemDefinition = Readonly<{ code: ProblemCode; slug: string; title: string }>;
 
@@ -137,6 +138,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     // 다시 묻는다. 경로가 정한 캐시 정책이 없는 응답(health)에는 정책을 새로 붙이지 않는다.
     response.removeHeader("etag");
     if (response.hasHeader("cache-control")) response.setHeader("cache-control", PRIVATE_CACHE_CONTROL);
-    response.status(problem.status).type("application/problem+json").send(problem);
+    // 예외 본문은 버리되 계약이 정한 칸 이름만은 싣는다. 로그에는 남기지 않는다.
+    const body = exception instanceof InvalidFieldsException ? { ...problem, invalidFields: exception.invalidFields } : problem;
+    response.status(problem.status).type("application/problem+json").send(body);
   }
 }

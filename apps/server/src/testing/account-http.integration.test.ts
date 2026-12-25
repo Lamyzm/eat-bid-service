@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import request from "supertest";
 import {
   accountLabelSchema,
+  currentTermsEffectiveDate,
   currentSessionV1ResponseSchema,
   meV1Operations,
   sessionV1Operations,
@@ -10,6 +11,7 @@ import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
 import { withAccountDatabase } from "../../fixtures/account.fixture";
 import {
+  createBareAccount,
   createTestAuth,
   signInThroughAdapter,
   sqlLiteral,
@@ -119,7 +121,13 @@ describe("계정 HTTP 경계", () => {
         expectPrivateResponse(foreignOrigin);
 
         const initialized = await request(server).post(initializePath)
-          .set("cookie", cookie).set("origin", origin);
+          .set("cookie", cookie).set("origin", origin)
+          .send({
+            termsEffectiveDate: currentTermsEffectiveDate,
+            contactName: "홍길동",
+            phoneNumber: "010-0000-0000",
+            businessNumber: "9000000016",
+          });
         expect(initialized.status).toBe(200);
         expect(initialized.body.workspace.role).toBe("owner");
 
@@ -137,12 +145,11 @@ describe("계정 HTTP 경계", () => {
       const memberSession = await signInThroughAdapter(auth, { email: "http-member@example.com" });
       const ownerCookie = ownerSession.headers.get("cookie")!;
       const memberCookie = memberSession.headers.get("cookie")!;
+      const { workspace } = await createBareAccount(api, ownerSession.userId);
+      await createBareAccount(api, memberSession.userId);
 
       await withServer(apiUrl, true, async (server) => {
-        const initialized = await request(server).post(initializePath)
-          .set("cookie", ownerCookie).set("origin", origin);
-        await request(server).post(initializePath).set("cookie", memberCookie).set("origin", origin);
-        const workspaceId = initialized.body.workspace.workspaceId;
+        const workspaceId = workspace.workspaceId.toString(10);
         // 같은 워크스페이스의 member로 만든다. 화면에서 버튼만 감추면 클라이언트가 그대로 통과한다.
         await owner.unsafe(`
           insert into app.workspace_membership (workspace_id, principal_id, role)
@@ -194,10 +201,10 @@ describe("계정 HTTP 경계", () => {
       const second = await signInThroughAdapter(auth, { email: "http-second@example.com" });
       const firstCookie = first.headers.get("cookie")!;
       const secondCookie = second.headers.get("cookie")!;
+      await createBareAccount(api, first.userId);
+      await createBareAccount(api, second.userId);
 
       await withServer(apiUrl, true, async (server) => {
-        await request(server).post(initializePath).set("cookie", firstCookie).set("origin", origin);
-        await request(server).post(initializePath).set("cookie", secondCookie).set("origin", origin);
         const mine = await request(server).post(businessesPath)
           .set("cookie", firstCookie).set("origin", origin)
           .send({ businessNumber: publishedBusinessNumber });

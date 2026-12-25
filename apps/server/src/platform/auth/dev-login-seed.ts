@@ -6,6 +6,7 @@
  * 로그인 화면의 sign-in이 운영과 같은 검증 경로를 지난다. 워크스페이스 초기화와 사업자 등록은 계정 모듈의
  * use case를 호출만 한다. 시드가 자기 SQL을 적으면 명시적 계정 초기화의 불변식(ADR 0032 §2·§8)이 두 벌이 된다.
  */
+import { currentTermsEffectiveDate } from "@eatbid/contracts";
 import { systemClock } from "@eatbid/domain";
 import type { AccountRepository } from "../../modules/account/application/account-repository";
 import { InitializeCurrentAccount } from "../../modules/account/application/initialize-current-account";
@@ -17,6 +18,7 @@ import { createManagedDatabase } from "../database/managed-database";
 import { EffectRunner } from "../effect/effect-runner";
 import { LoggingModule } from "../logging/logging.module";
 import { createAuthInstance, type AuthInstance } from "./auth-instance";
+import type { ResolvedPrincipal } from "./principal-reader";
 
 /**
  * 로컬 개발이 매번 같은 계정으로 들어오게 하는 고정값이다. 비밀번호는 문서(`docs/operations/local-dev-login.md`)에도
@@ -32,6 +34,8 @@ export const DEV_LOGIN_ACCOUNT = Object.freeze({
    * 시드 워크스페이스가 남의 참여 기록에 연결되지 않게 한다. 미관측 등록은 정상 상태다(ADR 0032 §7).
    */
   businessNumber: "9000000016",
+  /** 가입 화면이 받는 전화번호 자리의 합성 번호다. */
+  phoneNumber: "010-0000-0000",
 });
 
 export interface DevLoginSeedResult {
@@ -73,15 +77,20 @@ export async function seedDevLogin(dependencies: DevLoginSeedDependencies): Prom
   if (stored === null) throw new Error("Dev login seed could not read the seeded user back");
   const subject = stored.user.id;
 
-  const initialized = await effectRunner.run(new InitializeCurrentAccount(repository).execute(subject));
+  const before = await repository.findPrincipalBySubject(subject);
+  const businessExisted = before !== null && await hasSeedBusiness(dependencies, before);
+  // 가입 화면과 같은 네 가지를 넘겨, 가입 정보를 필수로 바꿔도 시드가 막히지 않게 한다. 이미 있는 계정이면 use case가 보지 않는다.
+  const initialized = await effectRunner.run(new InitializeCurrentAccount(repository).execute(subject, {
+    termsEffectiveDate: currentTermsEffectiveDate,
+    contactName: DEV_LOGIN_ACCOUNT.name,
+    phoneNumber: DEV_LOGIN_ACCOUNT.phoneNumber,
+    businessNumber: DEV_LOGIN_ACCOUNT.businessNumber,
+  }));
   const principal = await repository.findPrincipalBySubject(subject);
   if (principal === null) throw new Error("Dev login seed initialized the account but could not resolve its principal");
 
-  // use case는 공개 응답이 아니라 내부 record를 돌려준다(ADR 0045 결정 1). 십진 문자열은 이 명령의 출력 경계에서만 만든다.
-  const listed = await effectRunner.run(new ListMyBusinesses(repository).execute(principal));
-  const alreadyRegistered = listed.businesses
-    .some((business) => business.businessNumber === DEV_LOGIN_ACCOUNT.businessNumber);
-  if (!alreadyRegistered) {
+  // 새 계정에는 방금 함께 등록됐다. 사업장 없이 만들어 둔 옛 시드 계정에만 따로 등록한다.
+  if (!await hasSeedBusiness(dependencies, principal)) {
     await effectRunner.run(new RegisterMyBusiness(repository).execute({
       principal,
       businessNumber: DEV_LOGIN_ACCOUNT.businessNumber,
@@ -94,8 +103,17 @@ export async function seedDevLogin(dependencies: DevLoginSeedDependencies): Prom
     user: existing === null ? "created" : "existing",
     principalId: initialized.principalId.toString(10),
     workspaceId: initialized.workspace.workspaceId.toString(10),
-    business: alreadyRegistered ? "existing" : "registered",
+    business: businessExisted ? "existing" : "registered",
   };
+}
+
+/** use case는 공개 응답이 아니라 내부 record를 돌려준다(ADR 0045 결정 1). 십진 문자열은 이 명령의 출력 경계에서만 만든다. */
+async function hasSeedBusiness(
+  { repository, effectRunner }: DevLoginSeedDependencies,
+  principal: ResolvedPrincipal,
+): Promise<boolean> {
+  const listed = await effectRunner.run(new ListMyBusinesses(repository).execute(principal));
+  return listed.businesses.some((business) => business.businessNumber === DEV_LOGIN_ACCOUNT.businessNumber);
 }
 
 /**
