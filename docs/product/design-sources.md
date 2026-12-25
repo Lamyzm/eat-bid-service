@@ -121,6 +121,7 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 | 운영 자리 지도 · 업체로 찾기 | 운영 `자리`(아직 없음) | — | https://claude.ai/artifact/FsJEXcmgkJmiRqyLMK5Fp2 A. 운영 `자리` · B. 고객 이용권 자리 | — | `seat-map.md`, PDR-0029 Proposed(12-11 추천안 채택) | 확인 필요 |
 | 요금·청구 | `/account/billing`(K2, 보류) | — | https://claude.ai/artifact/EopvM4sLwuxjpUho388jre 판 A 내 계정 → 요금 · B 청구서 상세 · C 이용권 없음·만료 | — | 요금 방식 미정으로 보류(10 §10.5 1번), PDR-0016 Proposed | 후보 |
 | 수집 관제 | `/admin/collection/**` | — | — | — | 시안 기록 없음 | 시안 없음 |
+| 값 배정 | `/admin/value-orders` | — | 비공개 시안 2026-12-25 `값 배정` 확정본. 주소를 적지 않는다. 화면을 고치는 세션은 총괄에게 받고, 화면 PR에는 `기준 시안: 없음 — 주소를 적지 않은 확정 시안`이라고 적는다 | 2026-12-25 | #1395 | 확정 |
 
 ## 4. 후보 · 폐기 · 확인 필요 · 참고 시안 (기준으로 쓰지 않음)
 

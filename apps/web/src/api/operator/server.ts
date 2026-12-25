@@ -1,5 +1,5 @@
 /**
- * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 한 곳 운영 판·업체 장부·확인 대상과 다시 계산한 성적·수집 관제를
+ * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 한 곳 운영 판·업체 장부·확인 대상과 다시 계산한 성적·수집 관제·값 배정 순서를
  * 읽는다. 운영자 데이터라 캐시하지 않는다.
  */
 import 'server-only';
@@ -44,6 +44,15 @@ import {
   type OperatorTaskListRead
 } from './tasks';
 import { getValueCheckScoreWith, listValueCheckTargetsWith } from './value-check';
+import {
+  FIRST_VALUE_ORDER_PAGE,
+  getOperatorValueOrderBoardWith,
+  listOperatorValueOrderNoticesWith,
+  type OperatorValueOrderBoardInput,
+  type OperatorValueOrderBoardRead,
+  type OperatorValueOrderNoticesInput,
+  type OperatorValueOrderNoticesRead
+} from './value-orders';
 
 export type {
   CollectionBoardRead,
@@ -132,5 +141,21 @@ export async function getValueCheckScoreFromServer(
   return await getValueCheckScoreWith(privateServerRequest, {
     valueCheckTargetId,
     ...(range === undefined ? {} : { range })
+  });
+}
+
+export async function getOperatorValueOrderBoardFromServer(
+  input: OperatorValueOrderBoardInput
+): Promise<OperatorValueOrderBoardRead> {
+  return await getOperatorValueOrderBoardWith(privateServerRequest, input);
+}
+
+/** 공고 탭으로 바로 들어온 주소의 첫 쪽이다. 브라우저 조회와 같은 쪽 크기라야 이어 읽을 자리가 맞는다. */
+export async function listFirstOperatorValueOrderNoticesFromServer(
+  input: OperatorValueOrderNoticesInput
+): Promise<OperatorValueOrderNoticesRead> {
+  return await listOperatorValueOrderNoticesWith(privateServerRequest, {
+    ...input,
+    ...FIRST_VALUE_ORDER_PAGE
   });
 }
