@@ -96,8 +96,9 @@ export const monitoringNotification = monitoringSchema.table(
       sql`${table.kind} in ('opened', 'repeat', 'resolved', 'digest', 'new_customer', 'slots_exceeded', 'operator_morning')`,
     ),
     // 운영 사건 번호는 사건을 알리는 종류에만, 그리고 반드시 붙는다. 위반 알림과 사건이 한 행에 섞이면 중복 판정이 어느 쪽 기준인지 갈린다.
+    // 이름은 새 고객 알림만 있던 때 지은 것이다. 이름을 바꾸면 운영 표의 제약을 지우는 마이그레이션이 되므로 내용만 넓혔다(ADR 0130).
     check(
-      "monitoring_notification_operator_event_matches_kind",
+      "monitoring_notification_operator_event_only_on_new_customer",
       sql`(${table.kind} in ('new_customer', 'slots_exceeded')) = (${table.operatorEventId} is not null)`,
     ),
     check(

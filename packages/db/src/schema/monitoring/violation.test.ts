@@ -74,7 +74,7 @@ describe("monitoring.notification 스키마", () => {
   test("운영 사건 번호는 새 고객과 칸 초과 알림 행에만 붙는다", () => {
     const checks = checkNames(monitoringNotification);
 
-    expect(checks).toContain("monitoring_notification_operator_event_matches_kind");
+    expect(checks).toContain("monitoring_notification_operator_event_only_on_new_customer");
     expect(columnNullability(monitoringNotification).operator_event_id).toBe(false);
   });
 
