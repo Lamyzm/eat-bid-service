@@ -27,7 +27,7 @@ export function BoardTable({ className, ...props }: ComponentProps<typeof Table>
   );
 }
 
-/** 고르는 줄이다. 학교 이름만 빼고 줄 어디를 눌러도 `RowNotice`의 고르기 단추가 눌린다. */
+/** 고르는 줄이다. 학교 이름 링크(좁은 표에서는 그 바로 아래까지)만 빼고 줄 어디를 눌러도 `RowNotice`의 고르기 단추가 눌린다. */
 export function PickRow({
   picked,
   children
