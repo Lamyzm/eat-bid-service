@@ -6,24 +6,16 @@
 
 import { startTransition, useCallback, useState } from 'react';
 
-import type { DayView } from '@/app/(workspace)/openings/_utils/day-view';
-
 /** 높은 창의 표를 한 번에 채우고 남는 줄 수다. */
 const LINES_AT_ONCE = 60;
 
 /** @param toHidden 그림에 없는 공고로 건너뛰는 중이다. */
-export function useTableReach(view: DayView, toHidden: boolean) {
-  const [reach, setReach] = useState({ view, limit: LINES_AT_ONCE });
-  if (toHidden) {
-    if (reach.view !== view || Number.isFinite(reach.limit))
-      setReach({ view, limit: Number.POSITIVE_INFINITY });
-  } else if (reach.view !== view) setReach({ view, limit: LINES_AT_ONCE });
+export function useTableReach(toHidden: boolean) {
+  const [limit, setLimit] = useState(LINES_AT_ONCE);
+  if (toHidden && Number.isFinite(limit)) setLimit(Number.POSITIVE_INFINITY);
   const grow = useCallback(
-    () =>
-      startTransition(() =>
-        setReach((before) => ({ ...before, limit: before.limit + LINES_AT_ONCE }))
-      ),
+    () => startTransition(() => setLimit((before) => before + LINES_AT_ONCE)),
     []
   );
-  return { limit: reach.limit, grow };
+  return { limit, grow };
 }

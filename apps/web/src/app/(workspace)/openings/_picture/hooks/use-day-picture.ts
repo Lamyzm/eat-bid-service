@@ -13,7 +13,7 @@ import { DayPicture, type Scene } from '../utils/picture';
 
 export interface DrawnPicture {
   readonly canvas: RefObject<HTMLCanvasElement | null>;
-  /** 화면의 그 자리에 있는 공고다. 움직이는 동안과 빈자리는 null이다. */
+  /** 화면의 그 자리에 있는 공고다. 줄이 옮겨 가는 동안과 빈자리는 null이다. */
   readonly noticeAt: (pointer: {
     readonly clientX: number;
     readonly clientY: number;

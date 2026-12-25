@@ -98,7 +98,14 @@ export function DayBoard({
           />
         )}
         {pane === 'table' && shown !== null && message === null ? (
-          <DayTable view={view} toHidden={toHidden} dim={waiting} onArrive={arrive} onPick={pick} />
+          <DayTable
+            key={shown.tableKey}
+            view={view}
+            toHidden={toHidden}
+            dim={waiting}
+            onArrive={arrive}
+            onPick={pick}
+          />
         ) : null}
         <Message read={read} message={message} />
       </DayStage>

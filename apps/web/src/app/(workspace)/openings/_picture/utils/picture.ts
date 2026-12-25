@@ -110,10 +110,10 @@ export class DayPicture {
   }
 
   at(spot: Spot): number | null {
+    // 줄이 다른 자리로 옮겨 가는 동안에는 가리킨 줄이 손 밑에서 바뀐다. 처음 나타나는 동안에는 이미 제자리라 바로 고른다.
+    if (this.#motion.change?.kind === 'move') return null;
     const stage = this.#stage(STILL);
-    return stage === null || this.#motion.change !== null
-      ? null
-      : noticeAt(stage, this.#picked, spot);
+    return stage === null ? null : noticeAt(stage, this.#picked, spot);
   }
 
   stop(): void {

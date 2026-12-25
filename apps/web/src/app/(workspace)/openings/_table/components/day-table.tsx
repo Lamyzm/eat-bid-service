@@ -34,9 +34,9 @@ export const DayTable = memo(function DayTable({
   /** 가리키거나 초점이 간 공고다. */
   readonly onPick: (auctionId: string) => void;
 }) {
-  const box = useTablePlace(view, toHidden, onArrive);
+  const box = useTablePlace(toHidden, onArrive);
   const sections = useMemo(() => tableSections(view), [view]);
-  const { limit, grow } = useTableReach(view, toHidden);
+  const { limit, grow } = useTableReach(toHidden);
   const drawn = firstLines(sections, limit);
 
   const follow = ({ target }: SyntheticEvent) => {

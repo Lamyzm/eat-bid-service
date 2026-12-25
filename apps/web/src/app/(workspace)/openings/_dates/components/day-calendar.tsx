@@ -21,6 +21,9 @@ import {
   type CalendarDay
 } from '../utils/calendar';
 
+/** Tab이 서는 날이다. 보는 날이고, 그날 공고가 없으면 그 달의 다른 날이다. */
+const TAB_STOP = '[data-day][tabindex="0"]';
+
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
 export interface DayCalendarProps {
@@ -34,6 +37,7 @@ export interface DayCalendarProps {
 
 export function DayCalendar(props: DayCalendarProps) {
   const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -44,7 +48,10 @@ export function DayCalendar(props: DayCalendarProps) {
         <Icons.calendar aria-hidden />
       </PopoverTrigger>
       <PopoverContent
+        ref={panel}
         variant='kit'
+        // 열면 보는 날에 초점이 선다. 바로 화살표로 날을 옮길 수 있다.
+        initialFocus={() => panel.current?.querySelector<HTMLElement>(TAB_STOP) ?? true}
         aria-label='개찰일 고르기'
         className='max-h-(--available-height) w-89 max-w-(--available-width) p-3'
       >
