@@ -2,7 +2,7 @@
 id: LEGAL-PLAN
 status: draft
 canonical_for: legal-terms-privacy-and-disclosure-plan
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-25
 review_trigger: law-or-guideline-revision-payment-start-or-lawyer-review
 ---
 
@@ -13,7 +13,7 @@ review_trigger: law-or-guideline-revision-payment-start-or-lawyer-review
 
 | 문서 | 내용 |
 |---|---|
-| 이 문서 | 조사 정리(§2), 기획(§3), 사장님 결정(§4), 변호사 확인(§5), 구현 순서(§6) |
+| 이 문서 | 조사 정리(§2), 기획(§3), 사장님 결정(§4), 변호사 확인(§5), 구현 순서(§6), 방침을 바꾸는 순서(§7) |
 | [`terms-draft.md`](terms-draft.md) | 이용약관에서 바꿀 조와 새 조 |
 | [`privacy-draft.md`](privacy-draft.md) | 개인정보처리방침에서 빠진 처리와 새 절 |
 | [`notices-draft.md`](notices-draft.md) | 문의 고지, 광고 수신 동의, 수집 출처 답변, 가입 동의 문안 |
@@ -197,3 +197,19 @@ review_trigger: law-or-guideline-revision-payment-start-or-lawyer-review
 
 L1은 문서 작업이라 멈춤과 무관하게 먼저 할 수 있다. L2·L3은 문장만 바꾸는 작은 변경이다. L4가 유일한 새 데이터다. 이번 기획은
 아키텍처 경계를 바꾸지 않아 ADR을 쓰지 않았다. L9의 ADR은 필요해질 때 쓴다.
+
+## 7. 방침을 바꾸는 순서 (#1469)
+
+방침은 시행 7일 전부터 `/privacy`에 알린다. 날짜와 바뀌는 문장은
+[`policy-editions.ts`](<../../../apps/web/src/app/(public)/privacy/_utils/policy-editions.ts>)의 목록 하나가 정한다.
+
+1. 목록 끝에 새 방침을 더하고 바꿀 문장을 적는다. 이미 시행한 방침의 문장은 고치지 않는다.
+2. 바꿀 문장이 아직 화면 코드에 있으면 먼저 목록의 칸으로 옮긴다. 앞 방침에는 지금 문장을, 새 방침에는 바꿀 문장을 넣고
+   변경 전·후 표(`present-policy.ts`의 `EDITION_SECTIONS`)에 그 절을 더한다. 빠뜨리면 자료형 검사가 막는다.
+3. 병합하기 직전에 날짜 둘을 맞춘다. `announcedDate`는 배포하는 날, `effectiveDate`는 그날에서 13절이 정한 기간이 지난 날이다.
+   배포가 하루 밀리면 시행일도 하루 미룬다. 7일보다 짧으면 단위 시험이 막는다. 방침마다 본문 글을 스냅숏 시험이 고정하므로, 새 방침의
+   글을 확정한 뒤 스냅숏을 새로 적어 함께 커밋한다. 앞 방침의 스냅숏이 바뀌면 그 문장을 되돌린다.
+4. 배포하면 `/privacy` 위쪽에 바뀌는 내용이 나오고, `/privacy/<시행일>`에서 새 방침 전문을 읽을 수 있다.
+5. 시행일 0시(서울)부터 `/privacy`가 새 방침으로 바뀐다. 다시 배포하지 않는다. 이전 방침은 `/privacy/<시행일>`에 남고 13절이 연결한다.
+
+새 방침에 적은 처리를 하는 화면은 시행일 뒤에 연다.

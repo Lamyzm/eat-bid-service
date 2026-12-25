@@ -54,6 +54,12 @@ describe('로그인 게이트 proxy', () => {
     }
   });
 
+  it('시행일로 고른 방침은 세션 없이 열리고 검색에는 나오지 않는다', () => {
+    const response = proxy(requestFor('/privacy/2026-12-10'));
+    expect(redirectTarget('/privacy/2026-12-10')).toBeNull();
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+  });
+
   it('robots·sitemap·manifest·공유 그림은 로그인 없이 받는다', () => {
     for (const path of [
       '/robots.txt',
