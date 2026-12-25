@@ -3,6 +3,8 @@ import { act, Suspense, use, useEffect } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 
+import { OPEN_TILE_SEARCH_KEY } from '@/shared/ui/expand-board/open-tile-address';
+
 import { HydrateTogether } from './hydrate-together';
 
 function setReadyState(state: DocumentReadyState) {
@@ -11,10 +13,12 @@ function setReadyState(state: DocumentReadyState) {
 
 afterEach(() => {
   Reflect.deleteProperty(document, 'readyState');
+  window.history.replaceState(null, '', window.location.pathname);
 });
 
 /** 서버가 그린 펼친 칸을 브라우저가 이어받는다. 칸을 이어받기 시작해야 코드를 받고, 코드는 `arrive`를 부를 때 온다. */
 async function takeOver() {
+  window.history.replaceState(null, '', `?${OPEN_TILE_SEARCH_KEY}=wins`);
   const chunk = Promise.withResolvers<void>();
   const page = document.createElement('div');
   let isServer = true;
@@ -24,7 +28,7 @@ async function takeOver() {
     useEffect(() => {
       takenOver += 1;
     }, []);
-    return <p data-slot='tile-full'>낙찰 9건</p>;
+    return <p>낙찰 9건</p>;
   }
   // 셸의 본문 자리 아래에 화면의 경계가 있다. 경계가 `HydrateTogether`의 바로 아래면 값이 바뀌어도 React가 칸을 버리지 않아 실제와 다르다.
   const shell = (
