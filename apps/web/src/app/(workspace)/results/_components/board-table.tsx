@@ -79,7 +79,11 @@ export function RowNotice({
         prefetch={false}
         tabIndex={tabIndex}
         title={name}
-        className={cn(QUIET_LINK, 'relative block w-fit truncate text-control text-ink-1')}
+        // 좁은 표는 손가락으로 누른다. 줄 높이와 글 자리는 그대로 두고 누르는 자리만 44px 넘게 넓힌다.
+        className={cn(
+          QUIET_LINK,
+          'relative block w-fit truncate text-control text-ink-1 @max-xl/table:-mt-1.5 @max-xl/table:-mb-4.5 @max-xl/table:pt-1.5 @max-xl/table:pb-4.5'
+        )}
       >
         {name}
       </Link>

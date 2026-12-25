@@ -24,6 +24,9 @@
     [data-slot='notice-search'] {
       flex-basis: 9rem;
     }
+  }
+  /* 이보다 좁으면 찾기 칸이 제목 아래 줄로 내려가 남는 폭이 적다. 처음부터 그 폭을 다 쓴다. */
+  @container tile (width >= 62rem) {
     [data-slot='notice-search-field'] {
       width: 9rem;
     }

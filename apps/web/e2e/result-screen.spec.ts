@@ -231,6 +231,22 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(page).toHaveURL(new RegExp(`/auctions/${picked}$`), { timeout: 60_000 });
   });
 
+  test('휴대폰에서 학교 이름은 손가락으로 누를 만큼 높고 옆 카드의 값이 단추에 가리지 않는다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openResults(page, { search: '?open=mylist' });
+    const list = tile(page, 'mylist');
+    const name = await list.locator('tbody a[href^="/auctions/"]').first().boundingBox();
+    expect(name!.height).toBeGreaterThanOrEqual(44);
+    const hidden = await list
+      .getByRole('region', { name: '고른 공고' })
+      .evaluate((card) =>
+        Math.max(...[...card.children].map((part) => part.scrollHeight - part.clientHeight))
+      );
+    expect(hidden).toBe(0);
+  });
+
   for (const size of [
     { width: 1366, height: 633 },
     { width: 2560, height: 1303 },
@@ -260,9 +276,9 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       const narrow = await widthOf();
       const before = await rest();
       await search.click();
-      // 빈자리가 있는 창에서는 이름을 열두 자 넘게 적을 만큼 넓어지고, 태블릿에서는 단추 옆 남는 폭까지 넓어진다. 휴대폰에서는 처음부터 넓다.
+      // 빈자리가 있는 창에서는 이름을 열두 자 넘게 적을 만큼 넓어진다. 태블릿과 휴대폰에서는 처음부터 남는 폭을 다 쓴다.
       await expect.poll(widthOf).toBeGreaterThanOrEqual(size.width === 1024 ? 160 : 210);
-      if (size.width >= 1024) expect(narrow).toBeLessThan(size.width === 1024 ? 150 : 200);
+      if (size.width > 1024) expect(narrow).toBeLessThan(200);
       // 넓어지는 동안의 폭이 아니라 다 넓어진 폭을 잰다.
       let last = -1;
       await expect
