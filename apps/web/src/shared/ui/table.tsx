@@ -67,7 +67,7 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
     <SectionContext value='body'>
       <tbody
         data-slot='table-body'
-        className={cn(!kit && '[&_tr:last-child]:border-0', className)}
+        className={cn(!kit && '[&>tr:last-child]:border-0', className)}
         {...props}
       />
     </SectionContext>

@@ -1,8 +1,8 @@
 /**
  * @module 책임: 운영자 업체 검색·고객 목록·연락 기록(고객·업체)·사업장 지역·함께 넣은 고객·업체 한 곳·수집 관제 query key와 queryOptions를
- * 소유한다(#251·#384·#482·#576·#695·#707·#712).
+ * 소유한다(#251·#384·#482·#576·#695·#707·#712). 값 배정 순서도 여기서 읽는다(#1395).
  */
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import { queryFreshness } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
@@ -28,6 +28,15 @@ import {
   listOperatorSharedAttemptsWith,
   type OperatorSharedAttemptsSource
 } from './shared-customers';
+import {
+  FIRST_VALUE_ORDER_PAGE,
+  NEXT_VALUE_ORDER_LIMIT,
+  getOperatorValueOrderBoardWith,
+  listOperatorValueOrderNoticesWith,
+  type OperatorValueOrderBoardInput,
+  type OperatorValueOrderNoticesInput,
+  type OperatorValueOrderPage
+} from './value-orders';
 
 /**
  * 검색 결과는 계정마다 다르지 않은 업체 관측이라 principal 하위 트리에 두지 않는다. 운영자가 아니면 서버가 403을 내고 화면에
@@ -100,7 +109,12 @@ export const operatorQueryKeys = {
   collection: () => [...operatorQueryKeys.all(), 'collection'] as const,
   collectionBoard: () => [...operatorQueryKeys.collection(), 'board'] as const,
   collectionSource: (collectionSourceId: string) =>
-    [...operatorQueryKeys.collection(), 'source', collectionSourceId] as const
+    [...operatorQueryKeys.collection(), 'source', collectionSourceId] as const,
+  valueOrders: () => [...operatorQueryKeys.all(), 'value-orders'] as const,
+  valueOrderBoard: (input: OperatorValueOrderBoardInput) =>
+    [...operatorQueryKeys.valueOrders(), 'board', input] as const,
+  valueOrderNotices: (input: OperatorValueOrderNoticesInput) =>
+    [...operatorQueryKeys.valueOrders(), 'notices', input] as const
 };
 
 export function createOperatorQueries(request: ContractRequest) {
@@ -195,6 +209,30 @@ export function createOperatorQueries(request: ContractRequest) {
           const read = query.state.data;
           return read?.kind === 'source' ? pollIntervalOf([read.response.summary]) : false;
         }
+      });
+    },
+    valueOrderBoard(input: OperatorValueOrderBoardInput) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.valueOrderBoard(input),
+        queryFn: ({ signal }) => getOperatorValueOrderBoardWith(request, { ...input, signal }),
+        // 달이나 지역을 바꾸는 동안 앞 표를 그대로 두어 아래가 비었다 차지 않게 한다.
+        placeholderData: keepPreviousData
+      });
+    },
+    valueOrderNotices(input: OperatorValueOrderNoticesInput) {
+      return infiniteQueryOptions({
+        queryKey: operatorQueryKeys.valueOrderNotices(input),
+        queryFn: ({ pageParam, signal }) =>
+          listOperatorValueOrderNoticesWith(request, { ...input, ...pageParam, signal }),
+        initialPageParam: FIRST_VALUE_ORDER_PAGE,
+        getNextPageParam: (last, _pages, lastPage): OperatorValueOrderPage | null => {
+          if (last.kind !== 'notices') return null;
+          const offset = lastPage.offset + last.response.notices.length;
+          return last.response.notices.length > 0 && offset < last.response.total
+            ? { offset, limit: NEXT_VALUE_ORDER_LIMIT }
+            : null;
+        },
+        placeholderData: keepPreviousData
       });
     }
   };
