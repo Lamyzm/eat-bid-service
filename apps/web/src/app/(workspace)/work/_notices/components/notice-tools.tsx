@@ -16,6 +16,7 @@ import { useSearchText } from '../hooks/use-search-text';
 import { widenedForNoRecord } from '../utils/present-chips';
 import { namePicks } from '../utils/present-name-picks';
 import { ChipRow } from './chip-row';
+import { HeldCount } from './held-count';
 import { IncludeChips, NoticeChips } from './notice-chips';
 import { NoticeSearchBox } from './notice-search-box';
 
@@ -35,14 +36,12 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
         <h3>
           마감 순{' '}
           {summary.kind === 'ready' ? (
-            <span
-              data-slot='held-count'
-              data-most={formatCount(summary.value.open.total)}
+            <HeldCount
+              count={formatCount(summary.value.total)}
+              most={formatCount(Math.max(summary.value.open.total, summary.value.total))}
               aria-busy={summary.refreshing}
               className='transition-opacity aria-busy:opacity-60'
-            >
-              {formatCount(summary.value.total)}
-            </span>
+            />
           ) : null}
         </h3>
         {widened ? <p data-slot='notices-basis'>전국 공고</p> : null}
