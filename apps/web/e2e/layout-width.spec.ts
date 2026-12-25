@@ -193,7 +193,8 @@ test('넓은 창에서 가운데 화면과 꽉 채움 화면을 앱 안에서 �
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '가운데 화면의 머리').toBe(0);
   await page.getByRole('link', { name: '넣을 공고', exact: true }).click();
-  await expect(page).toHaveURL(/\/work/);
+  // 개발 서버가 `/work`를 이때 컴파일하면 주소가 늦게 바뀐다. 여기서는 머리의 자리를 보고, 이동 속도는 `menu-instant`가 production build로 잰다.
+  await expect(page).toHaveURL(/\/work/, { timeout: 60_000 });
   const notices = page.locator('#main-content h1', { hasText: '넣을 공고' });
   await expect(notices).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
