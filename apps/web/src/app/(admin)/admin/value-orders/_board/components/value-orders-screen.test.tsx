@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,19 +19,23 @@ import type { ValueOrderSearch } from '@/app/(admin)/admin/value-orders/_utils/v
 const navigation = await import('next/navigation');
 mock.module('next/navigation', () => ({ ...navigation, useRouter: () => ({ refresh: () => {} }) }));
 
+/**
+ * 처음 읽은 답은 `initial*`로 넣는다. 그 뒤의 읽기는 모두 실패하는 서버로 둔다. `fetch`를 바꾸지 않고 조회 자체를 바꾸는 까닭은, 다른 시험 파일이
+ * `browserRequest`를 끝나지 않는 대역으로 바꿔 두면 bun이 같은 실행의 뒤 파일에도 남겨 `fetch`까지 닿지 않기 때문이다.
+ */
+const operator = await import('@/api/operator');
+const { createOperatorQueries } = await import('@/api/operator/queries');
+const unreachable = (async () => {
+  throw new TypeError('연결하지 못함');
+}) as unknown as Parameters<typeof createOperatorQueries>[0];
+mock.module('@/api/operator', () => ({
+  ...operator,
+  operatorQueries: createOperatorQueries(unreachable)
+}));
+
 const { ValueOrdersScreen } = await import('./value-orders-screen');
 
-/** 처음 읽은 답은 `initial*`로 넣는다. 그 뒤의 읽기는 모두 실패하는 서버로 둔다. */
-const originalFetch = globalThis.fetch;
-beforeEach(() => {
-  globalThis.fetch = (async () => {
-    throw new TypeError('연결하지 못함');
-  }) as unknown as typeof fetch;
-});
-afterEach(() => {
-  cleanup();
-  globalThis.fetch = originalFetch;
-});
+afterEach(cleanup);
 
 const search: ValueOrderSearch = {
   tab: 'business',
