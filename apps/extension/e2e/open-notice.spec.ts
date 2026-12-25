@@ -121,6 +121,8 @@ test('다른 공고 화면이 열려 있으면 적어 둔 금액과 동의를 �
   await expect(eat.getByTestId('fake-amount')).toHaveValue('3503135');
   await expect(eat.getByTestId('fake-agree-0')).toBeChecked();
   expect(await calls(eat)).toEqual(before);
+  // 새 탭의 로그인이 이어지기 전에 공개 상세를 열지 않았다. 일찍 열면 로그인되며 지워진다.
+  expect(await calls(added)).toEqual([{ menu: BID_MENU, noticeId: NOTICE.id, reload: false }]);
 });
 
 test('같은 공고가 이미 열려 있으면 적어 둔 금액을 두고 그 탭을 앞으로 가져온다', async () => {
@@ -133,7 +135,9 @@ test('같은 공고가 이미 열려 있으면 적어 둔 금액을 두고 그 �
   await press('open-a');
   await expect(replies()).toHaveText(['{"ok":true}', '{"ok":true}']);
   await expect(eat.getByTestId('fake-amount')).toHaveValue('3503135');
-  expect((await calls(eat)).every(({ reload }) => !reload)).toBe(true);
+  // 두 번째 누름도 eaT에 그 창을 앞으로 가져오라고 부탁한다. 다시 부르지는 않는다(`reload` 거짓).
+  const front = { menu: BID_MENU, noticeId: NOTICE.id, reload: false };
+  expect(await calls(eat)).toEqual([front, front]);
   expect(eatPages()).toEqual([eat]);
   expect(await activeUrl()).toBe(eat.url());
 });

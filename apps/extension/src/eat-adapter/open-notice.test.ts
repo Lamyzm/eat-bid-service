@@ -38,6 +38,8 @@ function fakeEat(options: { signedIn?: boolean } = {}) {
       form: {
         get fv_login() { return mark(); },
         gfn_newMdi(menu: string, args: FakeWindow['arguments']['oArgs'], reload: boolean) {
+          // 진짜는 첫 줄부터 위 프레임 폼을 `this`로 쓴다. 떼어 내 부르면 여기서도 오류가 난다.
+          if (this !== application.gv_cfTop.form) throw new TypeError('위 프레임 폼에서 부르지 않았다');
           calls.push([menu, args, reload]);
           if (!state.menus.includes(menu)) return 'AuthError';
           const existing = windows[`win${menu}`];
