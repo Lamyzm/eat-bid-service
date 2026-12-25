@@ -64,13 +64,16 @@ class PsycopgObservationRepository(PostgresRunPlanningMixin):
             )
             if request.endpoint == "bid-detail" and request_status != "planned":
                 raise PlannedRequestMismatchError("detail capture was not reserved")
+            # 충돌 대상을 적지 않는다. 이 표는 내용 해시와 객체 이름이 저마다 유일해서, 해시만 적으면 두 수집이 같은
+            # 원본을 동시에 넣을 때 객체 이름 쪽에서 먼저 부딪쳐 회차가 실패한다(#1441). 이름은 같은데 내용이 다른
+            # 경우는 바로 뒤의 _lock_and_verify_blob이 멈춘다.
             cursor.execute(
                 """
                 insert into ingest.raw_blob (
                     content_sha256, object_key, byte_length, content_type,
                     content_encoding, stored_at
                 ) values (%s, %s, %s, %s, %s, %s)
-                on conflict (content_sha256) do nothing
+                on conflict do nothing
                 """,
                 (
                     stored.content_sha256,
