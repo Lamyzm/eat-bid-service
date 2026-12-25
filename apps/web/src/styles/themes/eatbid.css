@@ -183,6 +183,13 @@
   --eb-plot-added-1: #3b2a80;
   --eb-plot-added-2: #9a5b1f;
   --eb-plot-added-3: #111418;
+  /* 운영 화면 `값 배정`의 받은 순서 셋이다(#1395 시안). 첫 번째·두 번째·세 번째부터의 바탕과 그 위 글자다. 글자는 바탕 위에서 4.5:1을 넘는다. */
+  --eb-order-first: #1b64da;
+  --eb-order-first-ink: #ffffff;
+  --eb-order-second: #7fb0f5;
+  --eb-order-second-ink: #191f28;
+  --eb-order-later: #ffc04a;
+  --eb-order-later-ink: #191f28;
 }
 
 .dark {
@@ -317,6 +324,12 @@
   --eb-plot-added-1: #d0bfff;
   --eb-plot-added-2: #b07038;
   --eb-plot-added-3: #ffffff;
+  --eb-order-first: #2a6fdc;
+  --eb-order-first-ink: #ffffff;
+  --eb-order-second: #9cc4fb;
+  --eb-order-second-ink: #10151c;
+  --eb-order-later: #e0a22f;
+  --eb-order-later-ink: #10151c;
 }
 
 /* ── shadcn 별칭: 기존 부품이 읽는 이름을 위 원색에 묶는다. 새 값은 여기서 만들지 않는다. ─────────── */
@@ -458,6 +471,13 @@
   --color-plot-added-1: var(--eb-plot-added-1);
   --color-plot-added-2: var(--eb-plot-added-2);
   --color-plot-added-3: var(--eb-plot-added-3);
+  /* 값 배정의 받은 순서다. */
+  --color-order-first: var(--eb-order-first);
+  --color-order-first-ink: var(--eb-order-first-ink);
+  --color-order-second: var(--eb-order-second);
+  --color-order-second-ink: var(--eb-order-second-ink);
+  --color-order-later: var(--eb-order-later);
+  --color-order-later-ink: var(--eb-order-later-ink);
 
   /* 그림자는 떠 있는 판에만. 낮은 단계(xs·sm)는 판 구분에 쓰이던 자리라 비운다. */
   --shadow-2xs: 0 0 transparent;

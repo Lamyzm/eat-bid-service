@@ -81,7 +81,7 @@ export class MyBidBoardController {
         includeValueModels: query.include?.includes("value-models") ?? false,
         firm: query.firm === undefined ? null : BigInt(query.firm),
         areaBasis: query.areaBasis ?? "preference",
-      })));
+      })), query.include?.includes("not-opened") ?? false);
     } catch (error) {
       if (error instanceof OperatorFirmNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
       if (error instanceof BidBoardBusinessNotOwned) throw new ForbiddenException();

@@ -3,11 +3,19 @@
  * 모습들이 창 열한 가지에서 넘치거나 잘리지 않는지를 함께 본다.
  */
 import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { FIXTURE_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national-regions';
-import { lookAgain, stopRewriting } from './support/home/home-intake';
-import { frame, homeReady, openHome, settled, sheet, toggle } from './support/home/home-page';
+import { lookAgain, rewriteMarks, stopRewriting } from './support/home/home-intake';
+import {
+  frame,
+  homeReady,
+  openHome,
+  settled,
+  sheet,
+  toggle,
+  watchShifts
+} from './support/home/home-page';
 import {
   board,
   countsOf,
@@ -23,10 +31,42 @@ import {
   tiles,
   watchIntakeReads
 } from './support/home/national-board';
+import { USUAL_THROUGH } from './support/national/scene';
 import { NOTICE_SOURCE, OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const OPEN = '?open=national';
+
+/** 접힌 현황판의 지도 위에 서는 마지막 수집 글이다. */
+const unreadNote = (page: Page) => board(page).locator('[data-slot="national-unread"]');
+const clockFigure = (page: Page) => frame(page, 'clock').locator('[data-slot="tile-figure"]');
+
+type Marks = IntakeStatusV1Response;
+type State = Marks['results']['state'];
+
+const withState =
+  (state: State) =>
+  (marks: Marks): Marks => ({
+    ...marks,
+    notices: { ...marks.notices, state },
+    results: { ...marks.results, state }
+  });
+
+/** 두 갈래를 각각 이 시각까지 수집한 표지다. */
+const through =
+  (noticesThrough: string, resultsThrough: string, state: State = 'fresh') =>
+  (marks: Marks): Marks => ({
+    ...withState(state)(marks),
+    visible: { ...marks.visible, noticesThrough, resultsThrough }
+  });
+
+/** 수집이 통째로 멈춘 밤이다. 공고와 결과는 저마다 끝나 두 시각이 조금 다르다. 가장 긴 글이 나오는 날이기도 하다. */
+const STOPPED_LAST_FRIDAY = through('2026-12-18T09:05:00Z', '2026-12-18T09:30:00Z');
+
+const boxes = (texts: Locator) =>
+  texts.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().toJSON())
+  );
 
 test.afterEach(stopRewriting);
 
@@ -107,18 +147,13 @@ test.describe('수집 늦음', () => {
     ['수집을 다시 시작한 직후에도', 'collecting']
   ] as const)
     test(`멈춘 동안의 소식을 읽지 못했으면 ${when} 0건이라고 하지 않는다`, async ({ page }) => {
-      await page.route('**/api/v1/intake/status*', async (route) => {
-        const response = await route.fetch();
-        const marks = (await response.json()) as IntakeStatusV1Response;
-        const notices = { ...marks.notices, state };
-        const results = { ...marks.results, state };
-        await route.fulfill({ response, json: { ...marks, notices, results } });
-      });
+      await rewriteMarks(page, withState(state));
       await openHome(page, { account: '3-off-stalled' });
       const counts = board(page).locator('[data-slot="national-counts"]');
       await expect(counts.locator('dd')).toHaveText(['건수 모름–', '건수 모름–']);
-      await expect(frame(page, 'clock').locator('[data-slot="tile-figure"]')).toContainText(
-        '–건수 모름오늘 나온 결과'
+      await expect(unreadNote(page)).toHaveText('마지막 수집 어제 18:30');
+      await expect(clockFigure(page)).toContainText(
+        '–건수 모름오늘 나온 결과마지막 수집 어제 18:30개찰 전 공고는 크롬 확장을'
       );
       await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
       await toggle(page, 'national').click();
@@ -126,28 +161,81 @@ test.describe('수집 늦음', () => {
         '마지막 수집 어제 18:30'
       );
     });
+
+  test('한 갈래만 멈춘 밤에는 방금 수집한 다른 갈래가 아니라 멈춘 갈래의 시각을 말한다', async ({
+    page
+  }) => {
+    await rewriteMarks(page, through('2026-12-22T09:30:00Z', USUAL_THROUGH));
+    await openHome(page, { account: '3-off-stalled' });
+    await expect(unreadNote(page)).toHaveText('공고 마지막 수집 어제 18:30');
+    // 시계 칸은 결과만 세고, 결과는 방금 수집했다.
+    await expect(clockFigure(page)).toContainText('오늘 나온 결과');
+    await expect(clockFigure(page)).not.toContainText('마지막 수집');
+    await toggle(page, 'national').click();
+    await expect(board(page).locator('[data-slot="collected-note"]')).toHaveText(
+      '공고 마지막 수집 어제 18:30'
+    );
+  });
+
+  test('마지막 수집 글이 생겨도 지도와 다이얼이 움직이지 않는다', async ({ page }) => {
+    let change = through(USUAL_THROUGH, USUAL_THROUGH);
+    await rewriteMarks(page, (marks) => change(marks));
+    await openHome(page, { account: '3-off-stalled' });
+    await expect(board(page).locator('[data-slot="national-counts"] .sr-only')).toHaveText([
+      '0건',
+      '0건'
+    ]);
+    await expect(unreadNote(page)).toHaveCount(0);
+    const places = () =>
+      Promise.all(
+        [board(page).locator('[data-slot="sido-frame"]'), clockFigure(page).locator('svg')].map(
+          (picture) => picture.boundingBox()
+        )
+      );
+    const before = await places();
+    const shifts = await watchShifts(page);
+    change = STOPPED_LAST_FRIDAY;
+    await lookAgain(page);
+    await expect(unreadNote(page).locator('span')).toHaveText([
+      '공고 마지막 수집 지난 금요일 18:05',
+      '결과 마지막 수집 지난 금요일 18:30'
+    ]);
+    await expect(clockFigure(page)).toContainText('결과 마지막 수집 지난 금요일 18:30');
+    expect(await places()).toEqual(before);
+    expect(await shifts()).toBe(0);
+  });
+
+  test('가장 긴 마지막 수집 글도 창 열한 가지에서 지도의 이름표와 다이얼의 글에 겹치지 않는다', async ({
+    page
+  }) => {
+    await rewriteMarks(page, STOPPED_LAST_FRIDAY);
+    await openHome(page, { account: '3-off-stalled' });
+    for (const size of WINDOW_SIZES) {
+      const at = `${size.width}×${size.height}`;
+      await page.setViewportSize(size);
+      await settled(page);
+      await expect(unreadNote(page)).toBeVisible();
+      await expectWindowFit(page, at);
+      // 지도의 이름표는 읽기 도구에 숨긴 글이라 위의 검사가 재지 않는다.
+      const [note] = await boxes(unreadNote(page));
+      const labels = await boxes(sidoLabels(page).filter({ visible: true }));
+      expect(labels.length, at).toBeGreaterThan(0);
+      const covered = labels.filter(
+        (label) =>
+          label.left < note!.right &&
+          label.right > note!.left &&
+          label.top < note!.bottom &&
+          label.bottom > note!.top
+      );
+      expect(covered, at).toEqual([]);
+    }
+  });
 });
 
 test('공고와 결과를 반영한 시각이 다르면 따로 말하고, 휴대폰에서도 그 글이 시군구 줄에 닿지 않는다', async ({
   page
 }) => {
-  await page.route('**/api/v1/intake/status*', async (route) => {
-    const response = await route.fetch();
-    const marks = (await response.json()) as IntakeStatusV1Response;
-    const visible = {
-      ...marks.visible,
-      noticesThrough: '2026-12-23T00:10:00Z',
-      resultsThrough: '2026-12-22T09:30:00Z'
-    };
-    const late = { state: 'late' } as const;
-    const json = {
-      ...marks,
-      notices: { ...marks.notices, ...late },
-      results: { ...marks.results, ...late },
-      visible
-    };
-    await route.fulfill({ response, json });
-  });
+  await rewriteMarks(page, through('2026-12-23T00:10:00Z', '2026-12-22T09:30:00Z', 'late'));
   await openHome(page, { account: '3-usual-unplaced', search: OPEN });
   const foot = board(page).locator('[data-slot="national-foot"]');
   await expect(foot).toContainText(

@@ -23,6 +23,8 @@ import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/am
 import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
 import { valueReads } from "../../../../fixtures/value-reads.fixture";
+import { unsplitAccountValues } from "../../../../fixtures/account-values.fixture";
+import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
 
 const principal = {
   principalId: 4n,
@@ -94,6 +96,7 @@ function subject(options: {
   readonly access?: AmountAccessGate;
   /** 이용권 판정과 장부가 불린 순서를 모은다. */
   readonly events?: string[];
+  readonly accountValues?: DecideAccountValues;
 }) {
   const clock = fixedClock(Temporal.Instant.from("2026-12-06T05:00:00Z"));
   const lookup = options.lookup ?? { kind: "found", business: linked(41n, 8001n) };
@@ -130,7 +133,8 @@ function subject(options: {
     },
   };
   const learned = new DecideLearnedPick(snapshot, accounts, learnedReaderOf(learnedReader), decide, valueReads());
-  return new GetBusinessBidValue(snapshot, businesses, reader, learned, clock, ledger, options.access ?? amountAccessGate());
+  return new GetBusinessBidValue(snapshot, businesses, reader, learned, clock, ledger, options.access ?? amountAccessGate(),
+    options.accountValues ?? unsplitAccountValues());
 }
 
 const run = (use: GetBusinessBidValue, bidNo = BID_NO) =>

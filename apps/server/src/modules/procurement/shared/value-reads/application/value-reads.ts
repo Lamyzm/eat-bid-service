@@ -7,7 +7,7 @@
  */
 import { milliseconds, seconds, toMilliseconds, type Clock, type ElapsedMilliseconds } from "@eatbid/domain";
 
-export type ValueReadSource = "selection" | "learned" | "segment" | "market";
+export type ValueReadSource = "selection" | "learned" | "segment" | "market" | "split";
 
 /** 읽기 하나가 실패한 사실이다. 업체·공고·금액을 싣지 않는다 — 받는 쪽이 그대로 로그로 쓴다. */
 export interface ValueReadFailure {
