@@ -247,22 +247,30 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     expect(hidden).toBe(0);
   });
 
-  test('목록의 학교 이름 옆에 화살표가 보이고, 학교를 찾아도 첫 줄의 자리가 그대로다', async ({
-    page
-  }) => {
-    await page.setViewportSize({ width: 1366, height: 768 });
-    await openResults(page, { search: '?open=mylist' });
-    const list = tile(page, 'mylist');
-    await expect(list.locator('tbody a[href^="/auctions/"] svg').first()).toBeVisible();
-    const total = list.getByRole('group', { name: '결과' }).getByRole('button', { name: /^전체/ });
-    const before = await total.innerText();
-    const top = async () => (await list.locator('[data-row-pick]').first().boundingBox())!.y;
-    const first = await top();
-    await list.getByRole('searchbox', { name: '학교 이름으로 찾기' }).fill('가온중학교');
-    await expect(total).toHaveText(/\d/);
-    await expect(total).not.toHaveText(before);
-    await expect.poll(top).toBe(first);
-  });
+  for (const size of [
+    { width: 1366, height: 768 },
+    { width: 390, height: 844 }
+  ])
+    test(`목록의 학교 이름 옆에 화살표가 보이고, 학교를 찾아도 첫 줄의 자리가 그대로다 (${size.width}px)`, async ({
+      page
+    }) => {
+      const school = '가온중학교';
+      const found = inSpan(sourceOf(10), MONTH).filter(
+        (auction) => auction.school === school && auction.stage !== 'before-opening'
+      );
+      await page.setViewportSize(size);
+      await openResults(page, { search: '?open=mylist' });
+      const list = tile(page, 'mylist');
+      await expect(list.locator('tbody a[href^="/auctions/"] svg').first()).toBeVisible();
+      const top = async () => (await list.locator('[data-row-pick]').first().boundingBox())!.y;
+      const before = await top();
+      await list.getByRole('searchbox', { name: '학교 이름으로 찾기' }).fill(school);
+      // 찾은 수가 선 뒤에 잰다. 그 전에 재면 찾기 전 목록의 자리를 두 번 재게 된다.
+      await expect(
+        list.getByRole('group', { name: '결과' }).getByRole('button', { name: /^전체/ })
+      ).toHaveText(`전체${grouped(found.length)}`);
+      expect(await top()).toBe(before);
+    });
 
   for (const size of [
     { width: 1366, height: 633 },

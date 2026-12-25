@@ -17,6 +17,7 @@ import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePickedPeriods } from '@/app/(workspace)/results/_hooks/use-periods';
 import { usePickedRow } from '@/app/(workspace)/results/_hooks/use-picked-row';
+import { differingCount } from '@/app/(workspace)/results/_utils/differing';
 import { useCompared } from '../hooks/use-compared';
 import { methodLines } from '../utils/method-lines';
 import { ComparedTable } from './compared-table';
@@ -57,7 +58,8 @@ export default function ModelFull({
       <WidePanel
         title={
           <>
-            결과가 달라진 공고 <CountText count={figures === null ? null : changed(figures)} />
+            결과가 달라진 공고{' '}
+            <CountText count={figures === null ? null : differingCount(figures)} />
           </>
         }
         bar={
@@ -87,11 +89,6 @@ export default function ModelFull({
       <NoticeCard state={card} />
     </WideFull>
   );
-}
-
-/** 어느 한쪽 값만 낙찰인 공고다. */
-function changed({ won, replayWon, replayWonMissed }: Figures): number {
-  return replayWonMissed + won - (replayWon - replayWonMissed);
 }
 
 function Basis({ compared }: { readonly compared: number }) {

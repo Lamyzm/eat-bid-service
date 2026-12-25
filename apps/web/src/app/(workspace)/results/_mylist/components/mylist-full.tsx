@@ -12,9 +12,11 @@ import { NoticeCard } from '@/app/(workspace)/results/_components/notice-card';
 import { EmptyNote, ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
 import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
+import { useMethodWins } from '@/app/(workspace)/results/_hooks/use-method-wins';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
 import { usePickedRow } from '@/app/(workspace)/results/_hooks/use-picked-row';
 import { boardSearchParsers } from '@/app/(workspace)/results/_utils/board-search';
+import { differingCount } from '@/app/(workspace)/results/_utils/differing';
 import { periodName } from '@/app/(workspace)/results/_utils/period';
 import { useMyList } from '../hooks/use-my-list';
 import { listChips } from '../utils/list-filters';
@@ -43,8 +45,14 @@ export default function MylistFull({
     useMyList(!dots);
   const { pickedId, pick, card } = usePickedRow(listed);
   const [isMine, setIsMine] = useState(true);
+  const wins = useMethodWins();
+  const replay =
+    wins.kind === 'ready'
+      ? wins.value.methods.find((entry) => entry.method === method)?.figures
+      : undefined;
   const chips = listChips(listed.kind === 'ready' ? listed.value : UNCOUNTED, {
     period: figures,
+    periodDiffers: replay === undefined ? null : differingCount(replay),
     method,
     picked: filter
   });

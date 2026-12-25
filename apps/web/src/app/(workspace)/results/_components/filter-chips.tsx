@@ -12,7 +12,7 @@ export interface FilterChip<Value extends string> {
   /** 셀 수 없으면 null이다. */
   readonly count: number | null;
   /** 찾기 전의 수다. 찾아서 수가 줄어도 이 자릿수만큼 자리를 지켜 칩이 줄을 옮기지 않는다. */
-  readonly widest?: number;
+  readonly countBeforeSearch?: number;
 }
 
 export function FilterChips<Value extends string>({
@@ -52,14 +52,17 @@ export function FilterChips<Value extends string>({
           <span
             className='text-right tabular-nums'
             style={
-              chip.widest === undefined
+              chip.countBeforeSearch === undefined
                 ? undefined
-                : { minWidth: `${groupDigits(chip.widest).length}ch` }
+                : { minWidth: `${groupDigits(chip.countBeforeSearch).length}ch` }
             }
           >
             {isCounting ? (
               <Skeleton
-                className={cn('h-3 bg-line', chip.widest === undefined ? 'w-7' : 'w-full')}
+                className={cn(
+                  'h-3 bg-line',
+                  chip.countBeforeSearch === undefined ? 'w-7' : 'w-full'
+                )}
               />
             ) : chip.count === null ? (
               ''

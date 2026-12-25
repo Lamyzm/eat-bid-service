@@ -17,6 +17,7 @@ const compare = [
 ];
 const options = {
   period: { ...counts, entered: counts.total },
+  periodDiffers: 38,
   method: 'k2',
   picked: 'all'
 } as const;
@@ -27,7 +28,7 @@ describe('넣은 공고의 거름 칩', () => {
       value: 'differs',
       label: '결과가 달라진 공고',
       count: 38,
-      widest: undefined
+      countBeforeSearch: 38
     });
   });
 
@@ -64,7 +65,10 @@ describe('넣은 공고의 거름 칩', () => {
     );
     expect(chips.find(({ value }) => value === 'failed')?.count).toBe(0);
     // 수가 줄어도 찾기 전의 자릿수만큼 자리를 지킨다.
-    expect(chips.find(({ value }) => value === 'all')).toMatchObject({ count: 19, widest: 402 });
+    expect(chips.find(({ value }) => value === 'all')).toMatchObject({
+      count: 19,
+      countBeforeSearch: 402
+    });
   });
 
   test('아직 세지 못했으면 건수가 비어 있다', () => {

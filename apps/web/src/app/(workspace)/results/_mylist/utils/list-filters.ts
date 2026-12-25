@@ -39,16 +39,19 @@ type Counted = Pick<MyResultAuctionsV1Response, 'counts' | 'compare'>;
 /**
  * 유찰·결과 모름·명단 나오기 전은 기간에 한 건도 없을 때만 숨긴다. 찾기로 0건이 되었다고 숨기면 칩 줄이 줄어 목록이 올라간다.
  * @param period 기간 전체의 수다. 아직 받지 못했으면 null이고, 그동안은 목록의 수로 정한다.
+ * @param periodDiffers 기간 전체에서 결과가 달라진 공고 수다. 아직 받지 못했으면 null이다.
  * @param picked 고른 칩이다. 0건이어도 사라지지 않는다.
  */
 export function listChips(
   { counts, compare }: Counted,
   {
     period,
+    periodDiffers,
     method,
     picked
   }: {
     readonly period: Pick<MyResultFiguresWire, 'entered' | keyof ResultCounts> | null;
+    readonly periodDiffers: number | null;
     readonly method: ValueMethod;
     readonly picked: ListFilter;
   }
@@ -61,17 +64,18 @@ export function listChips(
     return filter === 'all' ? counts.total : countOf(counts, filter);
   };
   const periodCount = (filter: ListFilter): number | undefined => {
-    if (period === null || filter === 'differs') return undefined;
+    if (filter === 'differs') return periodDiffers ?? undefined;
+    if (period === null) return undefined;
     return filter === 'all' ? period.entered : countOf(period, filter);
   };
   return LIST_FILTERS.map((value) => ({
     value,
     label: LABEL[value],
     count: countFor(value),
-    widest: periodCount(value)
+    countBeforeSearch: periodCount(value)
   })).filter(
-    ({ value, count, widest }) =>
-      value === picked || !isUnjudged(value) || Math.max(count ?? 0, widest ?? 0) > 0
+    ({ value, count, countBeforeSearch }) =>
+      value === picked || !isUnjudged(value) || Math.max(count ?? 0, countBeforeSearch ?? 0) > 0
   );
 }
 
