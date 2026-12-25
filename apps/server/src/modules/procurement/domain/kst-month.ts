@@ -24,14 +24,15 @@ export function kstMonth(value: string): KstMonth {
 
 /**
  * 이 시각부터 한국은 늘 UTC+9다. 마지막 서머타임이 1988년 10월 9일에 끝났고, 경계 계산에 여유를 두려고 다음 해 첫날로 잡았다. 한국이 시간대나
- * 서머타임을 다시 바꾸면 `kst-calendar.test.ts`의 앞날 비교가 실패한다. 그때 이 구간의 끝을 정한다.
+ * 서머타임을 다시 바꾸면 런타임의 시간대 자료를 올리는 것만으로는 답이 바뀌지 않으므로 이 구간의 끝을 정해야 한다. 시험이 쓰는 시간대 자료에 그 변경이
+ * 들어오면 `kst-calendar.test.ts`의 비교가 실패해 알린다.
  */
 const FIXED_OFFSET_FROM = Temporal.Instant.from("1989-01-01T00:00:00Z").epochMilliseconds;
 const FIXED_OFFSET_MILLISECONDS = 9 * 60 * 60 * 1000;
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 /** KST 달력의 한 날이다. `month`는 1~12, `day`는 1부터다. */
-export interface KstCalendarDay {
+interface KstCalendarDay {
   readonly year: number;
   readonly month: number;
   readonly day: number;
@@ -117,7 +118,7 @@ export function kstMonthFirstDayText(month: KstMonth): string {
 
 /**
  * 그 달의 마지막 날이다. 달 하나를 양끝 포함 날짜 구간으로 말해야 하는 자리(분석의 달별 보유율)가
- * 쓴다. 28·29·30·31을 직접 세지 않는 이유는 윤년 규칙을 우리가 두 번째로 구현하게 되기 때문이다.
+ * 쓴다. 느린 자리가 아니므로 28·29·30·31을 직접 세지 않고 Temporal에 맡긴다.
  */
 export function kstMonthLastDayText(month: KstMonth): string {
   const yearMonth = Temporal.PlainYearMonth.from(month);
