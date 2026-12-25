@@ -73,7 +73,7 @@ export function noticeGroupsOf(
 }
 
 function assignedOf(lines: readonly ValueOrderLineRecord[]): ValueOrderAssigned {
-  const ordered = lines.toSorted((left, right) => Temporal.Instant.compare(left.assignedAt, right.assignedAt));
+  const ordered = [...lines].sort((left, right) => Temporal.Instant.compare(left.assignedAt, right.assignedAt));
   return {
     line: ordered.at(-1)!,
     firstAssignedAt: ordered[0]!.assignedAt,
