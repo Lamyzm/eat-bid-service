@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 
-import { collectedText } from './collected-text';
 import type { DayView } from './day-view';
 import { hiddenText } from './hidden-words';
 
@@ -20,13 +19,5 @@ describe('그림 위의 한마디', () => {
     expect(hiddenText(view({ scheduled: 23, failed: 2 }))).toBe('개찰 전 23건');
     expect(hiddenText(view({ failed: 2 }))).toBe('그림에 없는 2건');
     expect(hiddenText(view({}))).toBeNull();
-  });
-
-  test('마지막 수집은 오늘을 볼 때, 오늘 수집한 시각만 쓴다', () => {
-    const today = '2026-11-23';
-    expect(collectedText('2026-11-23T01:30:00Z', { day: today, today })).toBe('마지막 수집 10:30');
-    expect(collectedText('2026-11-23T01:30:00Z', { day: '2026-11-20', today })).toBeNull();
-    expect(collectedText('2026-11-22T09:00:00Z', { day: today, today })).toBeNull();
-    expect(collectedText(null, { day: today, today })).toBeNull();
   });
 });

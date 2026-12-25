@@ -77,6 +77,22 @@ describe('하루 그림의 자리', () => {
     expect(placed.pitch).toBeGreaterThan(1);
   });
 
+  test.each([
+    [328, 51, 23],
+    [328, 700, 1],
+    [360, 9, 2],
+    [404, 3, 40]
+  ])('휴대폰 폭 %i에서도 상자 둘이 그림 밖으로 나가지 않는다', (width, of90, of88) => {
+    const placed = layout(groupsOf(of90, of88), width);
+    const [left, right] = placed.boxes;
+    expect((left?.x ?? 0) + (left?.width ?? 0)).toBeLessThanOrEqual((right?.x ?? 0) - 12 + 0.01);
+    expect((right?.x ?? 0) + (right?.width ?? 0)).toBeCloseTo(width - 12);
+    for (const box of placed.boxes)
+      expect(box.laneStart + box.lanes.length * placed.pitch).toBeLessThanOrEqual(
+        box.x + box.width - 14 + 0.01
+      );
+  });
+
   test('12건까지는 줄 너비에 한계를 두지 않고 그보다 많으면 줄을 92px까지만 넓힌다', () => {
     expect(pitchOf(2400, 1, [4])).toBeGreaterThan(500);
     expect(pitchOf(2400, 1, [13])).toBe(92);
@@ -177,5 +193,17 @@ describe('가리킨 공고 찾기', () => {
     expect(noticeAt(stage, null, { x, y: award })).toBe(500);
     expect(noticeAt(stage, null, { x, y: award + 20 })).not.toBeNull();
     expect(noticeAt(stage, null, { x, y: placed.plotBottom })).toBeNull();
+  });
+
+  test('좁은 줄에서 내 점 안을 가리키면 옆 줄의 낙찰이 더 가까워도 내 공고를 고른다', () => {
+    const drawn = layout(groupsOf(900, 200, 'floor', 1));
+    const [own, next] = drawn.lanes;
+    const gap = own?.mine[0]?.gap;
+    if (next === undefined || gap === undefined) throw new Error('내 공고와 옆 공고가 있어야 한다');
+    const beside = { ...next, award: { ...next.award, gap } };
+    const stage = stageOf({ ...drawn, lanes: drawn.lanes.with(1, beside) });
+    const spot = { x: drawn.centers[1] ?? 0, y: heightOf(stage, beside, gap) };
+    expect(noticeAt(stage, null, spot)).toBe(0);
+    expect(noticeAt(stage, null, { ...spot, x: spot.x + 8 })).not.toBe(0);
   });
 });

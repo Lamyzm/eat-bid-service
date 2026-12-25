@@ -4,10 +4,12 @@
  */
 import type { IntakeStatusV1Response } from '@/api/intake';
 import type { IntakeNoun } from '@/capabilities/live-intake';
-import { compareInstants, instantMilliseconds } from '@/shared/lib/instant-clock';
-import { intakeUnread } from '@/shared/lib/time-policy';
+import { compareInstants } from '@/shared/lib/instant-clock';
+import { isLaneUnread } from '@/shared/lib/intake-unread';
 
 import { kstDayOf, sinceText } from './national-days';
+
+export { UNREAD_RESULTS_TEXT } from '@/shared/lib/intake-unread';
 
 /** 새 공고 갈래와 개찰 결과 갈래다. 개찰 수도 결과와 같은 build를 읽는다. 한 문장에 함께 부를 때도 이 차례다. */
 const LANES = ['notices', 'results'] as const;
@@ -41,18 +43,17 @@ export function lateLanes(marks: IntakeStatusV1Response | null): readonly LateLa
   }));
 }
 
-/**
- * 건수가 0이어도 0건이라고 말할 수 없는 갈래들이다. 서버의 `late`만으로는 모자란다. 밤에는 멈춰 있어도 `late`가 아니고, 다시 시작한
- * 직후에는 밀린 소식을 읽기 전인데도 `collecting`이다. 그래서 반영한 시각도 함께 본다(#1332). 날짜로 견주지 않는 까닭은 정상인 날에도 자정이 지나면 첫 반영까지
- * 모르는 수가 되기 때문이다.
- */
+/** 건수가 0이어도 0건이라고 말할 수 없는 갈래들이다. 판정은 `shared/lib/intake-unread`가 한다. */
 export function unreadLanes(marks: IntakeStatusV1Response | null): readonly IntakeLane[] {
   if (marks === null) return [];
   const reached = reachedOf(marks);
-  const oldest = instantMilliseconds(marks.asOf) - intakeUnread.after;
-  const isUnreached = (through: string | null | undefined) =>
-    through === null || (through !== undefined && instantMilliseconds(through) < oldest);
-  return LANES.filter((lane) => marks[lane].state === 'late' || isUnreached(reached[lane]));
+  return LANES.filter((lane) =>
+    isLaneUnread({
+      late: marks[lane].state === 'late',
+      through: reached[lane],
+      asOf: marks.asOf
+    })
+  );
 }
 
 /** 0건이라고 말할 수 없는 수인가다. `unread`는 `unreadLanes`가 준 갈래고, 그 갈래의 0건은 없다는 뜻이 아니라 아직 읽지 못했다는 뜻이다. `all`은 두 갈래를 더한 수다. */
@@ -63,9 +64,6 @@ export function isUnread(
 ): boolean {
   return count === 0 && (lane === 'all' ? unread.length > 0 : unread.includes(lane));
 }
-
-/** 결과를 하나도 읽지 못한 칸의 글이다. 결과가 없다거나 안 나왔다고 하지 않는다. 전국 현황판의 빈 결과 목록과 같은 문장이다. */
-export const UNREAD_RESULTS_TEXT = '들어온 결과가 아직 없어요';
 
 /**
  * 머리 줄의 늦음 표지다. 한 갈래만 늦으면 어느 쪽인지 함께 말한다. 두 갈래가 다 늦으면 둘 다 반영한 더 이른 시각을 쓴다 — 자리가 좁아 시각을 하나만 쓰고, 갈래마다의

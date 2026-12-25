@@ -9,8 +9,11 @@ import { Button } from '@/shared/ui/button';
 import { Slider } from '@/shared/ui/slider';
 
 import { useDayPicture } from '../hooks/use-day-picture';
+import { useReturnFocus } from '../hooks/use-return-focus';
 import type { Scene } from '../utils/picture';
 import './day-field.css';
+
+type Modified = Pick<MouseEvent | KeyboardEvent, 'ctrlKey' | 'metaKey'>;
 
 /** 누른 자리에서 이보다 멀리 끌면 훑은 것이라 공고를 열지 않는다. */
 const DRAG = 8;
@@ -32,9 +35,10 @@ export function DayField({
   readonly shown: boolean;
   readonly dim: boolean;
   readonly onPick: (index: number) => void;
-  readonly onOpen: (index: number) => void;
+  readonly onOpen: (index: number, newTab: boolean) => void;
 }) {
   const { canvas, noticeAt } = useDayPicture(scene, picked);
+  const { field, leave } = useReturnFocus();
   const pressed = useRef<{ readonly x: number; readonly y: number } | null>(null);
   const labelId = useId();
   const item = picked === null ? undefined : items[picked];
@@ -45,8 +49,19 @@ export function DayField({
     if (index !== null) onPick(index);
   }
 
+  /** 링크처럼 Ctrl(맥은 Cmd)을 누른 채면 새 탭에서 연다. */
+  function open(index: number, event: Modified) {
+    onOpen(index, event.ctrlKey || event.metaKey);
+  }
+
+  function openByKey(index: number, event: Modified) {
+    leave();
+    open(index, event);
+  }
+
   return (
     <div
+      ref={field}
       data-slot='day-field'
       className={cn('transition-opacity', dim && 'opacity-60', !shown && 'hidden')}
     >
@@ -64,7 +79,7 @@ export function DayField({
           if (start === null) return;
           if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG) return;
           const index = noticeAt(event);
-          if (index !== null) onOpen(index);
+          if (index !== null) open(index, event);
         }}
       />
       {item === undefined || picked === null ? null : items.length === 1 ? (
@@ -72,14 +87,14 @@ export function DayField({
         <Button
           variant='ghost'
           className='pointer-events-none absolute inset-x-0 bottom-0 opacity-0'
-          onClick={() => onOpen(picked)}
+          onClick={(event) => openByKey(picked, event)}
         >
           {spokenOf(item)}
         </Button>
       ) : (
         <>
           <span id={labelId} className='sr-only'>
-            하루 개찰 그림. 왼쪽과 오른쪽 화살표로 공고를 고르고 엔터로 엽니다
+            하루 개찰 그림. 왼쪽과 오른쪽 화살표로 공고를 고르고 엔터로 열어요
           </span>
           <Slider
             aria-labelledby={labelId}
@@ -87,17 +102,18 @@ export function DayField({
             max={items.length}
             largeStep={10}
             value={[picked + 1]}
+            getAriaValueText={(_, value) => {
+              const at = items[value - 1];
+              return at === undefined ? '' : spokenOf(at);
+            }}
             onValueChange={(value) => {
               const [next] = [value].flat();
               if (next !== undefined) onPick(next - 1);
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') onOpen(picked);
+              if (event.key === 'Enter') openByKey(picked, event);
             }}
           />
-          <span aria-live='polite' className='sr-only'>
-            {spokenOf(item)}
-          </span>
         </>
       )}
     </div>

@@ -88,9 +88,12 @@ export function DayBoard({
               const id = auctionAt(place);
               if (id !== undefined) pick(id);
             }}
-            onOpen={(place) => {
+            onOpen={(place, newTab) => {
               const auctionId = auctionAt(place);
-              if (auctionId !== undefined) router.push(buildAuctionRoute({ auctionId }));
+              if (auctionId === undefined) return;
+              const route = buildAuctionRoute({ auctionId });
+              if (newTab) window.open(route, '_blank', 'noopener');
+              else router.push(route);
             }}
           />
         )}
@@ -99,7 +102,11 @@ export function DayBoard({
         ) : null}
         <Message read={read} message={message} />
       </DayStage>
-      <NoticeStrip item={item} className={pane === 'table' ? 'max-md:hidden' : undefined} />
+      <NoticeStrip
+        item={item}
+        dim={waiting}
+        className={pane === 'table' ? 'max-md:hidden' : undefined}
+      />
     </>
   );
 }

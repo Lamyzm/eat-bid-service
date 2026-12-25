@@ -74,20 +74,30 @@ export const hasLanes = ({ pitch, unit }: Pick<Layout, 'pitch' | 'unit'>): boole
   pitch >= LANE_WIDTH * unit;
 export const isFew = (count: number): boolean => count > 0 && count <= FEW_NOTICES;
 
+/** 상자들이 나눠 쓸 폭과 상자 하나의 최소 너비다. 휴대폰처럼 최소 너비로도 다 들어가지 않으면 똑같이 나눈다. */
+function roomOf(
+  width: number,
+  unit: number,
+  boxes: number
+): { readonly room: number; readonly least: number } {
+  const room = width - (2 * EDGE + (boxes - 1) * BOX_GAP) * unit;
+  return { room, least: Math.min(MIN_BOX * unit, room / boxes) };
+}
+
 /** 줄 하나의 너비다. 상자가 최소 너비보다 좁아지면 그 상자를 고정하고 남은 폭을 다시 나눈다. */
 export function pitchOf(width: number, unit: number, counts: readonly number[]): number {
   const total = counts.reduce((sum, count) => sum + count, 0);
   const limit = isFew(total) ? Number.POSITIVE_INFINITY : MAX_WIDTH * unit;
-  const room = width - (2 * EDGE + (counts.length - 1) * BOX_GAP) * unit;
+  const { room, least } = roomOf(width, unit, counts.length);
   const fixed = new Set<number>();
   let pitch = limit;
   for (let round = 0; round < counts.length; round++) {
     const free = counts.filter((_, index) => !fixed.has(index));
     const lanes = free.reduce((sum, count) => sum + count, 0);
     if (lanes === 0) break;
-    pitch = Math.min(limit, (room - (fixed.size * MIN_BOX + free.length * SIDE) * unit) / lanes);
+    pitch = Math.min(limit, (room - fixed.size * least - free.length * SIDE * unit) / lanes);
     const narrow = counts.flatMap((count, index) =>
-      !fixed.has(index) && SIDE * unit + count * pitch < MIN_BOX * unit - 0.5 ? [index] : []
+      !fixed.has(index) && SIDE * unit + count * pitch < least - 0.5 ? [index] : []
     );
     if (narrow.length === 0 || narrow.length === free.length) break;
     narrow.forEach((index) => fixed.add(index));
@@ -194,10 +204,8 @@ function boxesOf(
   groups: LayoutInput['groups'],
   { width, unit, pitch, total }: { width: number; unit: number; pitch: number; total: number }
 ): readonly Box[] {
-  const needs = groups.map(({ lanes }) =>
-    Math.max(MIN_BOX * unit, SIDE * unit + lanes.length * pitch)
-  );
-  const room = width - (2 * EDGE + (groups.length - 1) * BOX_GAP) * unit;
+  const { room, least } = roomOf(width, unit, groups.length);
+  const needs = groups.map(({ lanes }) => Math.max(least, SIDE * unit + lanes.length * pitch));
   const spare = Math.max(0, room - needs.reduce((sum, need) => sum + need, 0));
   let [x, start] = [EDGE * unit, 0];
   return groups.map(({ group, lanes }, index) => {

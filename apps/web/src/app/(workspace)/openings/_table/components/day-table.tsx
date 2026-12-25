@@ -60,17 +60,31 @@ export const DayTable = memo(function DayTable({
       <Table density='kit' className='table-fixed text-control'>
         <TableHeader className='sticky top-0 z-1 bg-panel shadow-[inset_0_-1px_var(--eb-line)] max-md:top-(--workspace-header-height)'>
           <TableRow>
-            <TableHead className='text-label font-semibold text-ink-2'>학교와 품목</TableHead>
-            <TableHead className='w-26.5 text-label font-semibold text-ink-2 max-md:hidden'>
+            <TableHead scope='col' className='text-label font-semibold text-ink-2'>
+              학교와 품목
+            </TableHead>
+            <TableHead
+              scope='col'
+              className='w-26.5 text-label font-semibold text-ink-2 max-md:hidden'
+            >
               참여 업체 수
             </TableHead>
-            <TableHead className='w-31.5 text-label font-semibold text-ink-2 max-md:hidden'>
+            <TableHead
+              scope='col'
+              className='w-31.5 text-label font-semibold text-ink-2 max-md:hidden'
+            >
               하한
             </TableHead>
-            <TableHead className='w-75 pl-7.5 text-left text-label font-semibold text-ink-2 md:@max-5xl/table:w-44 max-md:w-22.5 max-md:pl-1.5'>
+            <TableHead
+              scope='col'
+              className='w-75 pl-7.5 text-left text-label font-semibold text-ink-2 md:@max-5xl/table:w-44 max-md:w-22.5 max-md:pl-1.5'
+            >
               낙찰
             </TableHead>
-            <TableHead className='w-75 pl-7.5 text-left text-label font-semibold text-ink-2 md:@max-5xl/table:w-44 max-md:w-22.5 max-md:pl-1.5'>
+            <TableHead
+              scope='col'
+              className='w-75 pl-7.5 text-left text-label font-semibold text-ink-2 md:@max-5xl/table:w-44 max-md:w-22.5 max-md:pl-1.5'
+            >
               내 값
             </TableHead>
           </TableRow>

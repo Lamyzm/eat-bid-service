@@ -66,6 +66,8 @@ function MonthPanel({ day, days, from, today, onDay }: DayCalendarProps) {
   const grid = useRef<HTMLTableElement>(null);
   const counts = useMemo(() => new Map(days.map((entry) => [entry.day, entry.count])), [days]);
   const open = useMemo(() => openDaysOf(days), [days]);
+  // 받은 기간 밖의 날은 0건이 아니라 모르는 날이다.
+  const countOf = (cell: string) => (cell < from || cell > today ? null : (counts.get(cell) ?? 0));
   // Tab은 달마다 한 칸에만 선다. 나머지는 화살표로 옮긴다.
   const stop =
     monthOf(focused) === month && open.isOpen(focused) ? focused : dayInMonth(month, open.days);
@@ -123,7 +125,7 @@ function MonthPanel({ day, days, from, today, onDay }: DayCalendarProps) {
                   {cell === null ? null : (
                     <DayButton
                       day={cell}
-                      count={counts.get(cell) ?? 0}
+                      count={countOf(cell)}
                       current={cell === day}
                       tabStop={cell === stop}
                       onPick={onDay}
@@ -152,7 +154,10 @@ function DayButton({
   tabStop,
   onPick,
   onKeyDown
-}: CalendarDay & {
+}: {
+  readonly day: string;
+  /** 앞으로 올 날처럼 건수를 모르면 null이다. */
+  readonly count: number | null;
   readonly current: boolean;
   readonly tabStop: boolean;
   readonly onPick: (day: string) => void;
@@ -163,17 +168,17 @@ function DayButton({
       variant='ghost'
       interaction='quiet'
       data-day={day}
-      aria-label={`${dayTitle(day)}, 공고 ${formatCount(count)}`}
+      aria-label={count === null ? dayTitle(day) : `${dayTitle(day)}, 공고 ${formatCount(count)}`}
       aria-current={current ? 'date' : undefined}
       tabIndex={tabStop ? 0 : -1}
-      disabled={count === 0}
+      disabled={!count}
       onClick={() => onPick(day)}
       onKeyDown={onKeyDown}
       className='h-11 w-full flex-col gap-0 rounded-cta p-0 text-control leading-tight font-semibold text-ink-1 tabular-nums aria-[current=date]:bg-ink-1 aria-[current=date]:text-panel'
     >
       {Number(day.slice(8))}
       <span className='text-table font-medium text-ink-2 group-aria-[current=date]/button:text-panel'>
-        {count === 0 ? '\u00a0' : groupDigits(count)}
+        {count ? groupDigits(count) : '\u00a0'}
       </span>
     </Button>
   );

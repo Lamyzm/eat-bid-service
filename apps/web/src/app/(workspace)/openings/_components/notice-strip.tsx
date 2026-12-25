@@ -12,9 +12,12 @@ const FIRM_LENGTH = 8;
 
 export function NoticeStrip({
   item,
+  dim,
   className
 }: {
   readonly item: DayItem | null;
+  /** 다른 날의 그림을 기다리는 동안이다. 아직 앞 날의 공고를 적고 있다. */
+  readonly dim: boolean;
   readonly className?: string;
 }) {
   const mine = item?.mine?.top ?? null;
@@ -22,6 +25,8 @@ export function NoticeStrip({
     <div
       className={cn(
         'grid shrink-0 grid-cols-[minmax(0,1fr)_6.125rem_6.125rem_7.75rem_9.125rem_6.5rem] items-start gap-x-4.5 pt-2.25 max-lg:grid-cols-5 max-lg:gap-x-3 max-md:grid-cols-3 lg:h-18 lg:short:h-17',
+        'transition-opacity',
+        dim && 'opacity-60',
         className
       )}
     >

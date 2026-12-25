@@ -57,6 +57,13 @@ describe('그림 안의 글', () => {
     ]);
   });
 
+  test('제목이 상자보다 길면 공고 수를 뺀다', () => {
+    const stage = stageOf(90.2, 40, 'floor', 88);
+    expect(captionsOf(stage).titles.map(({ text }) => text)).toEqual(['하한율 90% 공고 40건']);
+    const narrow = stageOf(90.2, 40, 'floor', 80);
+    expect(captionsOf(narrow).titles.map(({ text }) => text)).toEqual(['하한율 90%']);
+  });
+
   test.each([89.4, 90, 90.03, 90.5, 91])(
     '하한이 %p에 서도 하한 글자는 눈금 글자와 겹치지 않는다',
     (floor) => {

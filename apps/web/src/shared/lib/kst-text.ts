@@ -1,5 +1,5 @@
 /**
- * @module 책임: 여러 화면이 함께 쓰는 KST 날짜·시각·달 글 — `11월 23일`, `11:00`, `2026년 11월` — 과 달 옮기기를 정한다. 브라우저 시간대를 쓰지 않는다.
+ * @module 책임: 여러 화면이 함께 쓰는 KST 날짜·시각·달 글 — `11월 23일`, `11:00`, `어제 18:30`, `2026년 11월` — 과 달 옮기기를 정한다. 브라우저 시간대를 쓰지 않는다.
  */
 import {
   instantMilliseconds,
@@ -39,6 +39,23 @@ export function dayTitle(day: string): string {
 export function timeText(instant: string): string {
   const { hour, minute } = kstTimeOf(instantMilliseconds(instant));
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** 요일만으로 어느 날인지 아는 거리다. 7일이면 오늘과 요일이 같아 날짜로 쓴다. */
+export const WEEKDAY_REACH = 6;
+
+/** 지난 날의 이름이다: `어제`, `지난 금요일`, `12월 5일`. */
+export function pastDayName(day: string, today: string): string {
+  const distance = kstDateDays(today) - kstDateDays(day);
+  if (distance === 1) return '어제';
+  return distance > 1 && distance <= WEEKDAY_REACH ? `지난 ${weekdayName(day)}` : dateText(day);
+}
+
+/** 반영한 시각이다. 오늘이면 시각만, 아니면 날을 앞에 붙인다. */
+export function sinceText(instant: string, asOf: string): string {
+  const day = kstDayOf(instant);
+  const today = kstDayOf(asOf);
+  return day === today ? timeText(instant) : `${pastDayName(day, today)} ${timeText(instant)}`;
 }
 
 /** 달 글을 앞뒤로 옮긴다: `shiftMonth('2026-01', -1)` → `2025-12`. */

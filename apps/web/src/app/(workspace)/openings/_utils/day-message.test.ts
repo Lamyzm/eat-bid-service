@@ -15,7 +15,13 @@ const viewOf = (
     sort: 'floor',
     ...over
   });
-const country = { pane: 'picture', areaName: null, dayTotal: 1, areaTotal: 1 } as const;
+const country = {
+  pane: 'picture',
+  areaName: null,
+  dayTotal: 1,
+  areaTotal: 1,
+  unread: false
+} as const;
 
 describe('그릴 공고가 없을 때의 문장', () => {
   test('그릴 공고가 있으면 말하지 않는다', () => {
@@ -50,6 +56,23 @@ describe('그릴 공고가 없을 때의 문장', () => {
     const view = viewOf([notice('1', 'scheduled')]);
     expect(dayMessage(view, country)?.text).toBe('아직 나온 결과가 없어요');
     expect(dayMessage(view, { ...country, pane: 'table' })).toBeNull();
+  });
+
+  test('수집이 밀렸으면 결과가 없다거나 안 나왔다고 하지 않는다', () => {
+    const unread = { text: '들어온 결과가 아직 없어요', action: 'previous-day' } as const;
+    const late = { ...country, unread: true };
+    expect(dayMessage(viewOf([notice('1', 'scheduled')]), late)).toEqual(unread);
+    expect(dayMessage(viewOf([]), { ...late, dayTotal: 0, areaTotal: 0 })).toEqual(unread);
+    expect(dayMessage(viewOf([awarded('1')], { who: 'mine' }), late)).toEqual(unread);
+  });
+
+  test('수집이 밀려도 고른 지역에 개찰이 없는 것과 유찰은 그대로 말한다', () => {
+    const late = { ...country, unread: true };
+    const busan = viewOf([awarded('1')], { sido: SIDO.busan });
+    expect(dayMessage(busan, { ...late, areaName: '부산', areaTotal: 0 })?.action).toBe(
+      'whole-country'
+    );
+    expect(dayMessage(viewOf([notice('1', 'failed')]), late)?.action).toBe('table');
   });
 
   test('유찰만 있으면 기다리라고 하지 않고 표로 보낸다', () => {

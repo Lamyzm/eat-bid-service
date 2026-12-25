@@ -59,7 +59,11 @@ export const NoticeRow = memo(function NoticeRow({ line }: { readonly line: Tabl
             {countText(notice.bidderCount)}
           </TableCell>
           <TableCell className='font-semibold max-md:hidden'>{notice.floor?.text}</TableCell>
-          <ValueCell {...awardCell(notice.award)} className='text-caution' />
+          <ValueCell
+            {...awardCell(notice.award)}
+            className='text-caution'
+            firmClassName='text-ink-2'
+          />
           <ValueCell
             value={top?.rate.text ?? null}
             known
@@ -74,14 +78,29 @@ export const NoticeRow = memo(function NoticeRow({ line }: { readonly line: Tabl
 
 const countText = (count: number | null) => (count === null ? null : formatCount(count, '곳'));
 
-function ValueCell({ value, known, firm, className }: ValueText & { readonly className: string }) {
+function ValueCell({
+  value,
+  known,
+  firm,
+  className,
+  firmClassName
+}: ValueText & {
+  readonly className: string;
+  /** 이름을 값과 다른 색으로 적을 때만 준다. */
+  readonly firmClassName?: string;
+}) {
   return (
     <TableCell className={cn('truncate pl-7.5 text-left max-md:pl-1.5', className)}>
       {value === null ? null : (
         <span className={known ? 'mr-2 font-bold' : 'text-ink-2'}>{value}</span>
       )}
       {firm === null ? null : (
-        <span className='@max-5xl/table:block @max-5xl/table:truncate @max-5xl/table:text-table'>
+        <span
+          className={cn(
+            '@max-5xl/table:block @max-5xl/table:truncate @max-5xl/table:text-table',
+            firmClassName
+          )}
+        >
           {firm}
         </span>
       )}

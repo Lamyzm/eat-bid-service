@@ -17,7 +17,7 @@ import { useOpeningsScope } from '../_hooks/use-openings-scope';
 import { useOpeningsSearch } from '../_hooks/use-openings-search';
 import { usePane } from '../_hooks/use-pane';
 import { countIn } from '../_utils/area-rules';
-import { collectedText } from '../_utils/collected-text';
+import { collectedText, isDayUnread } from '../_utils/collected';
 import { awardedIn, isSameRead } from '../_utils/day-body';
 import { areaCounts } from '../_utils/day-choice';
 import { dayMessage, type DayMessageAction } from '../_utils/day-message';
@@ -90,7 +90,7 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
               />
             )
           }
-          collected={collectedText(marks?.visible.resultsThrough, { day, today })}
+          collected={collectedText(marks, { day, today })}
           area={
             <AreaPicker
               sido={sido}
@@ -129,7 +129,8 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
       pane,
       areaName: dates.sidos.find(({ id }) => id === body.sido)?.name ?? null,
       dayTotal: drawn.total,
-      areaTotal: countIn(drawn, body.sido)
+      areaTotal: countIn(drawn, body.sido),
+      unread: isDayUnread(marks, body.day)
     });
     return said === null ? null : { ...said, button: buttonOf(said.action) };
   }

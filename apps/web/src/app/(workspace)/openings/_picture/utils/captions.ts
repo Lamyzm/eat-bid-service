@@ -25,6 +25,7 @@ export interface FloorCaption {
 
 export const TITLE_FONT = { weight: 700, size: 15 } as const;
 export const AWARD_FONT = { weight: 800, size: 15 } as const;
+const TITLE_LEFT = 16;
 /** 눈금 글자의 오른쪽 끝이다. */
 export const TICK_RIGHT = 68;
 /** 줄이 서기 시작하는 자리다. */
@@ -41,16 +42,22 @@ export function captionsOf(stage: Stage): Captions {
     titles: boxes
       .filter((box) => sort === 'bidders' || box.lanes.length > 0)
       .map((box) => ({
-        text:
-          box.group === null
-            ? '하한과 차이'
-            : `하한율 ${box.group}% 공고 ${formatCount(box.lanes.length)}`,
-        x: box.x + 16 * unit,
+        text: titleOf(stage, box),
+        x: box.x + TITLE_LEFT * unit,
         y: top + 14 * unit
       })),
     floors: boxes.map((box) => floorCaption(stage, box)),
     awards: boxes.flatMap((box) => awardCaption(stage, box) ?? [])
   };
+}
+
+/** 상자에 들어가는 가장 긴 제목이다. */
+function titleOf({ context, font, layout: { unit } }: Stage, { group, lanes, width }: Box): string {
+  if (group === null) return '하한과 차이';
+  const short = `하한율 ${group}%`;
+  const long = `${short} 공고 ${formatCount(lanes.length)}`;
+  const face = font(TITLE_FONT.weight, TITLE_FONT.size);
+  return textWidth(context, long, face) <= width - 2 * TITLE_LEFT * unit ? long : short;
 }
 
 function floorCaption(stage: Stage, box: Box): FloorCaption | null {

@@ -2,6 +2,7 @@
  * @module 책임: 하루 그림의 한 점이 어느 공고인지 찾는다. 줄, 줄 위의 이름표, 줄 아래의 내 공고 이름이 모두 그 공고다. 줄이 아주 좁으면 가까이 있는 낙찰이나 내
  * 값을 고른다.
  */
+import type { Lane } from './lanes';
 import type { Layout } from './layout';
 import { NAME_ROWS } from './names';
 import { heightOf, type Stage } from './stage';
@@ -14,6 +15,8 @@ export interface Spot {
 
 /** 아주 좁은 줄에서 표시를 찾는 거리다. */
 const REACH = 24;
+/** 내 점이 이보다 가까우면 그 공고를 고른다. 겹친 이웃 줄의 낙찰이 몇 px 더 가까워도 눈에는 파란 점을 가리킨 것이다. */
+const OWN_REACH = 5;
 
 export function noticeAt(stage: Stage, picked: number | null, spot: Spot): number | null {
   const { layout, plotBottom } = stage;
@@ -62,15 +65,24 @@ function laneAt({ boxes, pitch }: Layout, x: number): number | null {
 
 function nearestMark(stage: Stage, { x, y }: Spot): number | null {
   const { lanes, unit } = stage.layout;
-  let nearest: number | null = null;
-  let reach = (REACH * unit) ** 2;
-  lanes.forEach((lane, index) => {
-    const across = (stage.xOf(index) - x) ** 2;
-    if (across >= reach) return;
-    for (const { gap } of [lane.award, ...lane.mine]) {
-      const distance = across + (heightOf(stage, lane, gap) - y) ** 2;
-      if (distance < reach) [reach, nearest] = [distance, index];
-    }
-  });
-  return nearest;
+  const nearestOf = (
+    from: number,
+    marksOf: (lane: Lane) => readonly { readonly gap: number }[]
+  ) => {
+    let nearest: number | null = null;
+    let reach = (from * unit) ** 2;
+    lanes.forEach((lane, index) => {
+      const across = (stage.xOf(index) - x) ** 2;
+      if (across >= reach) return;
+      for (const { gap } of marksOf(lane)) {
+        const distance = across + (heightOf(stage, lane, gap) - y) ** 2;
+        if (distance < reach) [reach, nearest] = [distance, index];
+      }
+    });
+    return nearest;
+  };
+  return (
+    nearestOf(OWN_REACH, (lane) => lane.mine) ??
+    nearestOf(REACH, (lane) => [lane.award, ...lane.mine])
+  );
 }

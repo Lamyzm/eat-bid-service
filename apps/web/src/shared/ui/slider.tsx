@@ -8,8 +8,11 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  getAriaValueText,
   ...props
-}: SliderPrimitive.Root.Props) {
+}: SliderPrimitive.Root.Props &
+  // 낭독기가 숫자 대신 읽을 글이다. 손잡이마다 붙는 속성이라 여기서 넘긴다.
+  Pick<SliderPrimitive.Thumb.Props, 'getAriaValueText'>) {
   const thumbValues = Array.isArray(value)
     ? value
     : Array.isArray(defaultValue)
@@ -41,6 +44,7 @@ function Slider({
           <SliderPrimitive.Thumb
             data-slot='slider-thumb'
             key={index}
+            getAriaValueText={getAriaValueText}
             className='relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50'
           />
         ))}
