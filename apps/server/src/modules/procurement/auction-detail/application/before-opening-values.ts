@@ -1,9 +1,10 @@
 /**
  * @module 책임: 공고 상세 개찰 전(개찰 전·명단 대기) 칸에서 사업장마다 넣은 금액과 eatbid 값 한 칸을 정한다 — 마감 전에는 넣을 공고와 같은 값을
- * 지금 고르고, 마감 뒤에는 다시 고르지 않고 화면 장부에 마감 전 보인 마지막 값을, 그것도 없으면 마감 시각 기준으로 고른 값을 낸다(#1245 D2).
+ * 지금 고르고, 마감 뒤에는 다시 고르지 않고 그 사업장에 배정한 값, 화면 장부에 마감 전 보인 마지막 값, 마감 시각 기준으로 고른 값 순서로 낸다(#1245 D2).
  *
- * 마감 뒤에 지금 다시 고르면 이용권·달·참여 수가 바뀐 값이 나와 "그때 받은 값"이 아니게 된다. 그래서 마감 뒤 값은 장부가 권위이고, 장부에 없을 때만
- * 마감 시각의 재료(그 달·마감 전 마지막 참여 수)로 고른다. 마감 전 경로는 지금 보인 값이라 화면 장부(`app.bid_display_record`)에 남기고, 마감 뒤
+ * 마감 뒤에 지금 다시 고르면 이용권·달·참여 수가 바뀐 값이 나와 "그때 받은 값"이 아니게 된다. 그래서 마감 뒤에는 기록이 권위다. 값을 나누는 서버는
+ * 배정 기록이 먼저다 — 장부의 전국 줄은 계정에 하나라 사업장마다 다른 값을 말하지 못한다(ADR 0142). 배정도 장부도 없을 때만 마감 시각의 재료(그
+ * 달·마감 전 마지막 참여 수)로 고른다. 마감 전 경로는 지금 보인 값이라 화면 장부(`app.bid_display_record`)에 남기고, 마감 뒤
  * 경로는 남기지 않는다 — 그때 보인 값이 아니다.
  */
 import { Temporal, type BaseRelativeBidRate, type Money } from "@eatbid/domain";
@@ -26,7 +27,7 @@ import { openAuctionsById } from "../../shared/open-auction/application/open-auc
 import type { BeforeOpeningFactReader, ServedValueRecord } from "./before-opening-fact-reader";
 
 /**
- * 개찰 전 칸 규칙의 판이다. 세 갈래(지금·장부·마감 시각)의 순서, 방식 id 대응, 그리고 넣을 공고와 함께 쓰는 칸 규칙(`notice-value-cells`의 이용권 문·
+ * 개찰 전 칸 규칙의 판이다. 갈래(지금·배정 기록·장부·마감 시각)의 순서, 방식 id 대응, 그리고 넣을 공고와 함께 쓰는 칸 규칙(`notice-value-cells`의 이용권 문·
  * 하한 88%)을 바꾸면 올린다 — 그 칸 규칙을 바꾸면 넣을 공고의 판(`notice-values-…`)도 함께 올린다(AGENTS 7).
  */
 export const BEFORE_OPENING_CALCULATION_VERSION = "before-opening-1";
