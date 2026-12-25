@@ -81,7 +81,7 @@ export const NoticeRow = memo(function NoticeRow({
               auctionId={line.id}
               school={line.school}
               tabIndex={stop ? 0 : -1}
-              className='in-data-selected:bg-panel'
+              className='in-data-selected:bg-panel in-data-selected:hover:bg-(--eb-tile-teal)'
             />
           }
         />

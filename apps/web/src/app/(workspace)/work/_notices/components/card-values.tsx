@@ -58,8 +58,12 @@ function Values({
   if (view.kind === 'absent')
     return view.reason === 'not-opened' ? (
       <div data-slot='card-unopened'>
-        <p>사업장마다 다른 값이 나와요</p>
-        <OpenValueLink auctionId={auctionId} school={school} className='bg-panel' />
+        <p>값은 공고를 처음 {'열\u00a0때'} 정해져요</p>
+        <OpenValueLink
+          auctionId={auctionId}
+          school={school}
+          className='h-10 rounded-control bg-panel px-4 text-label'
+        />
       </div>
     ) : (
       <Absent reason={view.reason} />

@@ -5,14 +5,17 @@ import { buttonVariants } from '@/shared/ui/button';
 import { OPEN_FOR_VALUE } from '../utils/present-bid-value';
 
 export const openValueClass = cn(
-  buttonVariants({ variant: 'chip' }),
-  'bg-(--eb-tile-teal-picked) text-eatbid hover:bg-(--eb-tile-teal-picked)'
+  buttonVariants({ variant: 'chip', size: 'chip' }),
+  'bg-(--eb-tile-teal-picked) text-eatbid hover:bg-(--eb-tile-teal)'
 );
 
 export function OpenValueMark() {
   return (
-    <span data-slot='open-value' className={openValueClass}>
-      {OPEN_FOR_VALUE}
+    // 칩은 글보다 높다. 글 한 줄 높이에 세워, 값이 나와도 줄 높이가 그대로이게 한다.
+    <span className='inline-flex h-lh items-center'>
+      <span data-slot='open-value' className={openValueClass}>
+        {OPEN_FOR_VALUE}
+      </span>
     </span>
   );
 }

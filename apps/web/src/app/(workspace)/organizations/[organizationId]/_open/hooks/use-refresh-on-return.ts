@@ -7,21 +7,35 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
+import { unopenedValueRefreshGap } from '@/shared/lib/time-policy';
+
 export function useRefreshOnReturn(enabled: boolean) {
   const router = useRouter();
+  const wanted = useRef(enabled);
   const left = useRef(false);
   useEffect(() => {
-    if (!enabled) return;
-    if (left.current) router.refresh();
+    wanted.current = enabled;
+  }, [enabled]);
+  // Next는 떠난 화면을 지우지 않고 숨긴다. 숨길 때 effect를 거두고 돌아오면 다시 돌린다. `enabled`가 바뀐 것을 떠난 것으로 읽지 않게 따로 둔다.
+  useEffect(() => {
+    if (left.current && wanted.current) router.refresh();
     left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, [router]);
+  useEffect(() => {
+    if (!enabled) return;
+    let refreshedAt = Number.NEGATIVE_INFINITY;
     const onVisible = () => {
-      if (document.visibilityState === 'visible') router.refresh();
+      // 망이 없을 때 다시 받으면 Next가 문서 이동으로 물러서 보던 화면이 사라진다.
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      const now = performance.now();
+      if (now - refreshedAt < unopenedValueRefreshGap) return;
+      refreshedAt = now;
+      router.refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      // Next는 떠난 화면을 지우지 않고 숨긴다. 숨길 때 effect를 거두고 돌아오면 다시 돌리므로 여기서 떠난 것을 적어 둔다.
-      left.current = true;
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [enabled, router]);
 }

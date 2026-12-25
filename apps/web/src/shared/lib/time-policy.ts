@@ -16,6 +16,9 @@ function elapsedMinutes(value: number): ElapsedMilliseconds {
   return elapsedSeconds(value * 60);
 }
 
+/** 창을 잇달아 오갈 때 학교 화면 전체를 다시 받는 간격의 아래 한도다. */
+export const unopenedValueRefreshGap = elapsedSeconds(10);
+
 /** 브라우저 쿼리가 다시 묻지 않고 cache 값을 쓰는 시간. */
 export const queryFreshness = Object.freeze({
   /** 전역 기본값. 화면 전환 사이에 같은 값을 다시 묻지 않을 만큼이다. */
