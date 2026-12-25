@@ -7,7 +7,6 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import type { MethodRow } from '../utils/present-methods';
-import './missed.css';
 
 const HEAD =
   'h-auto px-2.5 pt-0 pb-1.5 text-right text-table font-medium text-tile-sub first:text-left';
@@ -23,7 +22,7 @@ export function MethodTable({
   readonly reading: boolean;
 }) {
   return (
-    <div data-slot='method-table'>
+    <div data-slot='missed-methods'>
       <Table
         aria-label='넣은 값마다 낙찰'
         className='border-separate border-spacing-0 tabular-nums'

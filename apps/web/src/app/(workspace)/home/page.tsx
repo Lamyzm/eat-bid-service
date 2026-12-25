@@ -42,6 +42,7 @@ import { HomeProvider } from './_components/home-provider';
 import { HomeSkeleton, HomeTileSkeleton } from './_components/home-skeleton';
 import { MissedTile } from './_missed/components/missed-tile';
 import { MISSED_TILE } from './_missed/utils/tile';
+import { NationalFaceSkeleton } from './_national-board/components/national-face';
 import { NationalTile } from './_national-board/components/national-tile';
 import { NATIONAL_TILE } from './_national-board/utils/tile';
 import { RankTile } from './_rank/components/rank-tile';
@@ -88,7 +89,7 @@ function HomeFallback() {
       <HomeTiles
         clock={<HomeTileSkeleton {...CLOCK_TILE} />}
         results={<HomeTileSkeleton {...RESULTS_TILE} />}
-        national={<HomeTileSkeleton {...NATIONAL_TILE} />}
+        national={<HomeTileSkeleton {...NATIONAL_TILE} face={<NationalFaceSkeleton />} />}
         missed={<HomeTileSkeleton {...MISSED_TILE} />}
         rank={<HomeTileSkeleton {...RANK_TILE} />}
       />

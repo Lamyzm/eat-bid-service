@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import type { TileTone } from './board-tile';
 import { EntryNumber } from './entry-number';
 
-interface TileNumberProps {
+export interface TileNumberProps {
   /**
    * `hero`는 한두 글자로 칸을 채우는 숫자(내 순위 `2등`), `lead`는 칸의 주인공 숫자, `fact`는 그림이 주인공인 칸의 숫자, `name`은 숫자 대신 서는
    * 이름(업체·기관)이다. 이름은 길이를 알 수 없어 한 줄을 넘으면 말줄임한다.
