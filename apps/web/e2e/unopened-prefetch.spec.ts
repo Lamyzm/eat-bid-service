@@ -4,11 +4,14 @@
  */
 import { expect, test } from '@playwright/test';
 
+import { forwardApi } from './support/screen-guard-screens';
 import { openWork, rows, workReady } from './support/work/work-page';
 
 test('값 보기 링크를 미리 받아도 값이 정해지지 않고, 누르면 그 공고만 정해진다', async ({
-  page
+  page,
+  context
 }, info) => {
+  await forwardApi(context, String(info.config.metadata.fixtureOrigin));
   const prefetched: string[] = [];
   page.on('request', (request) => {
     if (request.headers()['next-router-prefetch'] !== undefined)
