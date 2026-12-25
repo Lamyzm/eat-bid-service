@@ -35,6 +35,7 @@ import {
   type DecideMarketPick,
   type MarketPickCell,
   type MarketPickDecision,
+  withheldMarketPick,
 } from "./decide-market-pick";
 import {
   habitCompetitorCount,
@@ -210,9 +211,11 @@ export class GetMyBidBoard {
     const workspaceId = input.principal.workspace.workspaceId;
     const wantsModels = input.includeValueModels === true;
     const wantsLearned = input.includeLearnedPick || input.includeBusinessValues || input.includeBusinessCells || wantsModels;
+    // 공고 전체로 값을 나누는 서버는 사업장이 하나인 계정에도 받기 전 값을 감춘다. 업체 묶음의 맞춤과 아침 갱신이 그 계정에서는 곧 사업장의 값이다(ADR 0147).
+    const { hidesAccountPick } = this.accountValues;
     const [decision, habit, valued, access] = await Promise.all([
-      this.decideMarketPick.decide({ workspaceId }),
-      input.includeMorningHabit ? this.decideMorningHabit.decide({ workspaceId }) : Promise.resolve(null),
+      hidesAccountPick ? withheldMarketPick(kstMonthOf(asOf)) : this.decideMarketPick.decide({ workspaceId }),
+      input.includeMorningHabit && !hidesAccountPick ? this.decideMorningHabit.decide({ workspaceId }) : Promise.resolve(null),
       // 학습 칸과 사업장 값 칸은 같은 결정을 쓴다. 따로 부르면 두 칸이 다른 스냅샷의 등록 목록을 볼 수 있다.
       wantsLearned
         ? this.decideLearnedPick.decideForWorkspace({
@@ -228,8 +231,8 @@ export class GetMyBidBoard {
     ]);
     // 옛 학습 칸 하나는 업체로 이어진 첫 사업장의 결정이다. 사업장 값 칸은 사업장마다 자기 업체의 결정을 쓴다(#827).
     // 값을 나누는 계정에서는 이 칸을 끈다. 첫 사업장의 나누기 전 값이 나가고 장부에도 남아, 그 공고가 켜기 전에 본 공고로 읽힌다(ADR 0142).
-    const splits = this.accountValues.enabled && (valued?.businesses.length ?? 0) > 1;
-    const learned = !input.includeLearnedPick ? null : splits ? { kind: "off" as const } : firstDecision(valued);
+    const hidesFirm = this.accountValues.hidesValues(valued?.businesses.length ?? 0);
+    const learned = !input.includeLearnedPick ? null : hidesFirm ? { kind: "off" as const } : firstDecision(valued);
     const ledgerEntries: BidDisplayEntry[] = [];
     const ungated = listing.auctions.map((auction) => rowOf(auction, decision, habit, learned));
     // 값 칸은 막히기 전의 규칙 칸으로 고른다. 배정이 막힌 줄은 값 칸이 스스로 이용권 없음으로 닫는다.

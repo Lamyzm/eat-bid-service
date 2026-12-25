@@ -32,6 +32,7 @@ export * from "./areas/areas.response";
 export * from "./areas/operations";
 export * from "./auctions/bid-values.response";
 export * from "./auctions/outcome.response";
+export * from "./auctions/received-values.command";
 export * from "./auctions/operations";
 export * from "./bid-board.operations";
 export * from "./bid-board.response";

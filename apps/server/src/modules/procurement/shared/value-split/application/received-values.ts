@@ -9,6 +9,7 @@ import type { TransactionHandle } from "../../../../../platform/database/unit-of
 import type { RegisteredBusinessReader } from "../../../../account/application/registered-business-reader";
 import type { LedgerEatbid } from "../../../application/auction-ledger-row";
 import { cellValueOf, receivedIn } from "./received-cells";
+import { toldVersionOf } from "./value-split-record";
 import type { ValueSplitStore } from "./value-split-store";
 
 /** 사업장 하나가 받은 값이다. `computed`는 업체마다 따로 계산한 값이다. */
@@ -33,7 +34,7 @@ export class ReceivedValues {
       if (computed.state === "none" && computed.reason === "outside-pass") return computed;
       const { recorded, last } = received(numbers.get(registeredBusinessId) ?? new Set(), auctionAttemptId, baseAmount);
       const assignment = recorded ?? last;
-      return assignment === null ? computed : { state: "value", value: cellValueOf(assignment.cell, baseAmount), modelVersion: assignment.methodVersion };
+      return assignment === null ? computed : { state: "value", value: cellValueOf(assignment.cell, baseAmount), modelVersion: toldVersionOf(assignment) };
     };
   }
 }

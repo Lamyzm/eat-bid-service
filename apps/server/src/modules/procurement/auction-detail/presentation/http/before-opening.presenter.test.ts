@@ -25,7 +25,7 @@ const beforeOpening: BeforeOpeningRecord = {
 
 describe("공고 상세 개찰 전 칸 응답 presenter(#1245)", () => {
   test("개찰 전 칸은 사업장마다 넣은 금액·방식·출처·물러선 까닭을 wire로 옮기고 계약을 통과한다", () => {
-    const response = toMyAuctionOutcomeResponse({ state: "not-opened", asOf, rosterExpectedAt: null, beforeOpening });
+    const response = toMyAuctionOutcomeResponse({ state: "not-opened", asOf, rosterExpectedAt: null, beforeOpening }, false);
     expect(response).toMatchObject({
       state: "not-opened",
       rosterExpectedAt: null,
@@ -47,7 +47,7 @@ describe("공고 상세 개찰 전 칸 응답 presenter(#1245)", () => {
   });
 
   test("묻지 않은 응답에는 개찰 전 칸과 명단 공개 경계 key가 없고, 명단 대기에는 물었을 때만 칸이 실린다", () => {
-    expect(toMyAuctionOutcomeResponse({ state: "not-opened", asOf })).toEqual({ state: "not-opened", asOf: "2026-11-30T10:00:00Z" });
+    expect(toMyAuctionOutcomeResponse({ state: "not-opened", asOf }, false)).toEqual({ state: "not-opened", asOf: "2026-11-30T10:00:00Z" });
     const pending = {
       state: "roster-pending" as const,
       asOf,
@@ -55,9 +55,24 @@ describe("공고 상세 개찰 전 칸 응답 presenter(#1245)", () => {
       rosterExpectedAt: Temporal.Instant.from("2026-12-01T05:20:00Z"),
       businessIds: [1n],
     };
-    expect(toMyAuctionOutcomeResponse(pending)).not.toHaveProperty("beforeOpening");
-    const asked = toMyAuctionOutcomeResponse({ ...pending, beforeOpening });
+    expect(toMyAuctionOutcomeResponse(pending, false)).not.toHaveProperty("beforeOpening");
+    const asked = toMyAuctionOutcomeResponse({ ...pending, beforeOpening }, false);
     expect(asked).toHaveProperty("beforeOpening.rows.length", 4);
     expect(schema.safeParse(asked).success).toBe(true);
+  });
+
+  test("받아야 정해지는 값과 받은 값은 물은 화면에만 그 말로 내고, 묻지 않은 옛 화면에는 옛 상태로 낸다", () => {
+    const receiving: BeforeOpeningRecord = {
+      calculationVersion: "before-opening-1",
+      rows: [
+        { registeredBusinessId: 1n, bid: null, eatbid: { kind: "not-received" } },
+        { registeredBusinessId: 2n, bid: null, eatbid: { kind: "value", modelId: "received", position, nationalReason: null, basis: "live" } },
+      ],
+    };
+    const record = { state: "not-opened" as const, asOf, rosterExpectedAt: null, beforeOpening: receiving };
+    const [asked, old] = [true, false].map((shows) => toMyAuctionOutcomeResponse(record, shows));
+    expect(asked).toMatchObject({ beforeOpening: { rows: [{ eatbid: { state: "not-received" } }, { eatbid: { state: "value", modelId: "received" } }] } });
+    expect(old).toMatchObject({ beforeOpening: { rows: [{ eatbid: { state: "not-computed" } }, { eatbid: { state: "value", modelId: "k2" } }] } });
+    for (const response of [asked, old]) expect(schema.safeParse(response).success).toBe(true);
   });
 });

@@ -24,6 +24,8 @@ export type BidBoardCellRecord =
   | { readonly kind: "not-offered" }
   /** 공고를 열어야 정해지는 값이다(ADR 0142). */
   | { readonly kind: "not-opened" }
+  /** `값 받기`를 눌러야 정해지는 값이다(ADR 0147). 공고를 연 요청에만 있고 목록은 `not-opened`로 낸다. */
+  | { readonly kind: "not-received" }
   | { readonly kind: "not-receiving"; readonly reason: "area-unset" }
   | { readonly kind: "out-of-area" };
 

@@ -18,7 +18,7 @@ import type { CheckAuctionAmountAccess } from "../../entitlement/application/auc
 import { positionBids } from "../domain/bid-position-rule";
 import { kstMonthOf } from "../domain/kst-month";
 import type { BidDisplayLedger } from "./bid-display-ledger";
-import { businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
+import { businessValueLedgerEntries, type OpenedValueRecord } from "./decide-business-value";
 import type { DecideLearnedPick } from "./decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { findOpenAuctionByBidNo } from "./open-auction-by-bid-number";
@@ -43,7 +43,7 @@ export type BusinessBidValueRecord =
   | {
     readonly state: "valued";
     readonly auction: OpenAuctionRecord;
-    readonly value: BusinessValueRecord;
+    readonly value: OpenedValueRecord;
     /** 요청하지 않았으면 없다. 업체로 이어지지 않았거나 재료를 못 읽었으면 null이다. */
     readonly valueModels?: BusinessValueModelsRecord | null;
   };
@@ -109,7 +109,7 @@ export class GetBusinessBidValue {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
-    // 확장이 연 사업장 하나만 배정한다. 열지 않은 사업장에 미리 값을 주지 않는다(ADR 0142).
+    // 확장이 연 사업장 하나만 배정한다. 열지 않은 사업장에 미리 값을 주지 않는다(ADR 0142). 공고 전체로 나누는 서버는 배정하지 않고 `not-received`다.
     const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], purpose: { kind: "open", businessIds: [business.registeredBusinessId] } });
     const value = values.opened(auction.auctionAttemptId, business.registeredBusinessId);
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).

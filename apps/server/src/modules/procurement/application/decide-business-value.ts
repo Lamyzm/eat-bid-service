@@ -65,6 +65,11 @@ export type BusinessValueRecord =
     readonly source: {
       readonly kind: "assigned";
       readonly entry: BidDisplayEntry | null;
+      /**
+       * 공고 전체로 나눠 받은 값이다(ADR 0147). `method`는 실제 방법과 상관없이 `learned`이고 까닭도 모델도 말하지 않는다 — 자기 모델의 값이 아니라고
+       * 알리면 다른 고객이 이 공고에서 먼저 받았다는 사실이 드러난다.
+       */
+      readonly received?: true;
     };
   }
   | { readonly kind: "no-pass" }
@@ -75,10 +80,13 @@ export type BusinessValueRecord =
   | { readonly kind: "not-computed"; readonly readFailed?: true }
   | { readonly kind: "not-offered" };
 
+/** 공고를 연 요청이 받는 값이다. 공고 전체로 값을 나누는 서버에서는 `값 받기`를 눌러야 정해지는 값이 있어 `not-received`가 더 있다(ADR 0147). */
+export type OpenedValueRecord = BusinessValueRecord | { readonly kind: "not-received" };
+
 /**
  * 계정의 사업장이 화면에서 볼 값이다. 한 계정의 사업장끼리 값을 나누면 공고를 열어야 정해지는 값이 있어, 목록에서만 `not-opened`가 더 있다(ADR 0142).
  */
-export type AccountValueRecord = BusinessValueRecord | { readonly kind: "not-opened" };
+export type AccountValueRecord = OpenedValueRecord | { readonly kind: "not-opened" };
 
 export type AssignedValueMethod = "learned" | "segment-pick" | "market-pick" | "national-rule";
 

@@ -1,6 +1,6 @@
 # PDR-0014 — 사업장끼리 같은 공고 값을 맞춰 나눠 주지 않는다: 계정의 값은 사업장 하나가 받는다
 
-- Status: Proposed
+- Status: Superseded
 - Date: 2026-12-10
 - Supersedes: (승인되면)
   - [PDR-0011](0011-work-screen-pass-values-per-business.md) 결정 2 전부("N번 값은 등록 순서 N번째 사업장의 값", 두 장 자리, 예비
@@ -10,7 +10,8 @@
   - [PDR-0008](0008-my-bids-market-pick-and-work-screen.md) 결정 1의 "요청자 워크스페이스에 등록된 사업자 전체"로 고르는 시장과 결정 5의
     아침 갱신 1번·2번(한 장만 남는다), 결정 7 가운데 지난 달 복기 응답(`getMyBidReview`, 소비자 없음)이 구현하던 장부 대조·월별 대조·장부 이전 달 다시 계산·JSON 보고서, 아침 갱신을 마감 10분 전 결정 시각으로 다시 고르는 부분(EAT-344), 연도 탭 아래 월 단위 화면 — 응답을 지우고, 복기를 다시 지을 때 새로 정한다. 결정 7과 별개로 같은 PDR "되돌리기 조건"의 첫 두 줄(맞춤이 석 달 연속 전국 공식보다 낮으면, 아침 갱신 성적이 석 달 동안 맞춤보다 낮으면) — 재는 복기 대조가 사라지므로 복기를 다시 지을 때 무엇으로 잴지 새로 정한다
   - 나머지는 그대로다. ADR 결정의 대체는 [ADR 0093](../../adr/0093-recommended-value-one-business-per-auction.md)이 적는다.
-- Superseded-by: 없음
+- Superseded-by: [PDR-0045](0045-every-customer-gets-a-different-value.md)
+  - 승인되지 않은 채 반대 결정이 났다(2026-12-25, #1434). 이 문서의 `Supersedes`는 효력이 없었다. 본문은 그때의 판단으로 남긴다.
 - Issue: #557
 - 기획서·명세: [`../multi-business-values.md`](../multi-business-values.md)
 - 조사: [`../multi-business-values-legal-research.md`](../multi-business-values-legal-research.md)

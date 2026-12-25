@@ -19,6 +19,12 @@ import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastruct
 import { DrizzleSplitWorkspaceReader } from "../../src/modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
 import { pastNoticesQuery, pastSubmissionsQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
 import {
+  areaNoticesQuery,
+  areaRoundsQuery,
+  auctionAreasQuery,
+} from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-area-list-reader";
+import {
+  noticeAssignmentsQuery,
   recentBiddersQuery,
   valueSplitStateQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
@@ -914,11 +920,23 @@ export const planScenarios: readonly PlanScenario[] = [
   {
     reader: procurementFeature("shared/value-split", "drizzle-value-split-store.ts"),
     name: "공고 상세·확장 — 값 나누기 배정",
-    // 배정 읽기와, 처음 배정할 때 번호 순서를 정하는 지난 1년 투찰 조회다(#1347).
+    // 배정 읽기(계정으로, 공고 전체로)와, 처음 배정할 때 번호 순서를 정하는 지난 1년 투찰 조회다(#1347·#1434).
     run: async ({ database, samples }) => {
       const auctionAttemptIds = [samples.auctionAttemptId];
+      await database.execute(noticeAssignmentsQuery(samples.auctionAttemptId));
       await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, businessNumbers: ["0000000000"], auctionAttemptIds }));
       await database.execute(recentBiddersQuery({ auctionAttemptIds, supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) }));
+    },
+  },
+  {
+    reader: procurementFeature("shared/value-split", "drizzle-area-list-reader.ts"),
+    name: "값 받기 — 지역 값 목록의 재료",
+    // 지난 석 달 공고의 지역을 한 번에, 투찰은 묶음마다 공고 3,000건까지 읽는다. 표본에서는 최근 회차 묶음으로 같은 문장을 잰다(#1434).
+    run: async ({ database, samples }) => {
+      const window = windowBefore(samples, 92);
+      await database.execute(auctionAreasQuery([samples.auctionAttemptId]));
+      await database.execute(areaNoticesQuery(window));
+      await database.execute(areaRoundsQuery({ ...window, auctionAttemptIds: [samples.auctionAttemptId, ...samples.recentOrganizationAttemptIds] }));
     },
   },
   {

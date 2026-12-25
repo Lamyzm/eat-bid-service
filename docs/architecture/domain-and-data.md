@@ -401,15 +401,20 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 #### 값 나누기 배정 (`app.value_split_assignment`)
 
-한 계정의 등록 사업장이 공고마다 배정받은 추천 값이다([ADR 0142](../adr/0142-opened-businesses-in-one-account-get-different-values.md)). 스위치 `EATBID_VALUE_SPLIT=on`일 때만 읽고 쓴다.
+등록 사업장이 공고마다 배정받은 추천 값이다. 스위치 `EATBID_VALUE_SPLIT`이 켜졌을 때만 읽고 쓴다. 값이 `on`이면 한 계정 안에서([ADR 0142](../adr/0142-opened-businesses-in-one-account-get-different-values.md)),
+`notice`면 공고 전체에서([ADR 0147](../adr/0147-values-differ-across-all-businesses-of-a-notice.md)) 금액이 서로 다르다.
 
 - **값을 보이기 전에 쓰고, 고치거나 지우지 않는다.** 화면 장부는 응답 뒤에 남는 기록이라 이 표를 대신하지 못한다.
 - grain은 (워크스페이스, 공고, 기초금액, 등록 사업장)이다. 기초금액이 정정되면 같은 배수로 만든 금액을 새 줄로 남긴다. 같은 워크스페이스·공고·기초금액에서 같은 금액 둘은 unique
   제약이 막는다. `assignment_sequence`는 그 안에서 몇 번째로 배정한 값인가다(1부터).
+- `split_scope`는 그 배정을 나눈 범위다(`account`, `notice`). `notice` 배정은 공고·기초금액 안에서 금액과 순번이 계정을 넘어 유일하다(부분 unique index). 같은 사업자번호가 두 번째 계정에서
+  이어받은 `shared` 배정만 금액이 같을 수 있다.
 - 권위 있는 값은 배수(`multiple_ten_thousandths`, 하한 기준액에 곱하는 0.0001 단위 정수)와 하한율이다. 금액은 여기서 같은 식으로 다시 나온다.
-- `reason`은 `own`(모델이 고른 값 그대로), `next`(이미 배정한 값 위에서 고른 다음 값), `carried`(같은 사업자번호가 이 공고에서 전에 받은 배수, 다른 계정에서 받은 것 포함)다. 다음 값을 고를 때 지난 회차를 쓴 업체는
-  `basis_supplier_party_id`, 규칙의 판은 `rule_version`에 남는다.
-- 공고 상세나 확장에서 공고를 열 때 연 사업장에만 쓴다. 목록은 읽기만 한다. 다른 계정의 줄은 같은 사업자번호가 받은 것만 읽어 이어받는다.
+- `reason`은 `own`(모델이 고른 값 그대로), `next`(이미 배정한 값 위에서 고른 다음 값), `carried`(같은 사업자번호가 이 공고에서 전에 받은 배수, 다른 계정에서 받은 것 포함), `shared`(`notice`에서 같은 사업자번호가 다른 계정에서 받은 배수)다. 다음 값을 고를 때 지난 회차를 쓴 업체는
+  `basis_supplier_party_id`, 규칙의 판은 `rule_version`에 남는다. `notice`의 다음 값은 지역 목록에서 고르므로 업체가 비고 방법이 `area-list`다.
+- `on`에서는 공고 상세나 확장에서 공고를 열 때 연 사업장에만 쓰고, 다른 계정의 배정은 같은 사업자번호가 받은 것만 읽어 이어받는다. `notice`에서는 `값 받기`를 누른 사업장에만 쓰고, 겹치지 않는 값을
+  고르려고 그 공고의 배정을 모두 읽는다. 목록은 어느 쪽에서도 읽기만 한다.
+- 지역 목록은 저장하지 않는다. 직전 석 달 공고에서 언제든 다시 만들 수 있고, 준 값은 이 표에 남는다.
 - `expected_win_ratio`는 받은 값, `first_expected_win_ratio`는 첫 번째로 받았다면 받을 값(`first_multiple_ten_thousandths`)의 기대 낙찰(0~1)이다. 그 업체의 지난 회차
   `expected_round_count`건으로 세고, 회차가 모자라면 비어 있다.
 - 공고 번호와 업체 번호에 FK를 걸지 않는 까닭은 화면 장부와 같다.

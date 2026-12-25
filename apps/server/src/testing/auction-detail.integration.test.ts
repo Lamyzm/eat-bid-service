@@ -148,7 +148,7 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
       const early = await read(8101n, "2026-09-05T05:19:00Z");
       expect(early.state).toBe("roster-pending");
 
-      const opened = myAuctionOutcomeV1ResponseSchema.parse(toMyAuctionOutcomeResponse(await read(8101n, "2026-09-05T05:20:00Z")));
+      const opened = myAuctionOutcomeV1ResponseSchema.parse(toMyAuctionOutcomeResponse(await read(8101n, "2026-09-05T05:20:00Z"), false));
       if (opened.state !== "opened") throw new Error("개찰 결과여야 한다");
       expect(opened.meta.roundSummaryBuildId).toBe(ACTIVE_BUILD_ID.toString());
       expect(opened.rows).toHaveLength(1);

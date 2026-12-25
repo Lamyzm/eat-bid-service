@@ -34,7 +34,7 @@ describe("운영 environment", () => {
       auth: null,
       extensionMinimumVersion: null,
       firmPagesOpen: false,
-      valueSplitEnabled: false,
+      valueSplitScope: "off",
     });
   });
 
@@ -53,7 +53,7 @@ describe("운영 environment", () => {
       auth: null,
       extensionMinimumVersion: null,
       firmPagesOpen: false,
-      valueSplitEnabled: false,
+      valueSplitScope: "off",
     });
   });
 
@@ -97,8 +97,11 @@ describe("확장 최소 버전 스위치", () => {
     expect(parseEnvironment({ ...base, EATBID_FIRM_PAGES: "on" }).firmPagesOpen).toBe(true);
     expect(parseEnvironment({ ...base, EATBID_FIRM_PAGES: "true" }).firmPagesOpen).toBe(false);
     // 사업장끼리 값 나누기도 `on` 한 값으로만 켜진다(#1347).
-    expect(parseEnvironment({ ...base, EATBID_VALUE_SPLIT: "on" }).valueSplitEnabled).toBe(true);
-    expect(parseEnvironment({ ...base, EATBID_VALUE_SPLIT: "true" }).valueSplitEnabled).toBe(false);
+    expect(parseEnvironment({ ...base, EATBID_VALUE_SPLIT: "on" }).valueSplitScope).toBe("account");
+    expect(parseEnvironment({ ...base, EATBID_VALUE_SPLIT: "notice" }).valueSplitScope).toBe("notice");
+    for (const unknown of ["true", "NOTICE", "", "off"]) {
+      expect(parseEnvironment({ ...base, EATBID_VALUE_SPLIT: unknown }).valueSplitScope).toBe("off");
+    }
     expect(() => parseEnvironment({ ...base, EXTENSION_MINIMUM_VERSION: "v0.2" })).toThrow();
   });
 });

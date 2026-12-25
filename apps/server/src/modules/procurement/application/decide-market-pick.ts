@@ -80,6 +80,16 @@ export function marketPickOpenedRange(window: MarketPickWindow): {
 }
 
 /**
+ * 공고 전체로 값을 나누는 서버에서 업체 묶음의 맞춤을 감춘 결정이다(ADR 0147). 사업장이 하나인 계정은 이 맞춤이 곧 그 사업장의 값이라, 보이면 `값 받기`를 누르기
+ * 전에 값이 새고 화면 장부에도 남는다. 이 까닭을 말할 자리가 공개 응답에 없어 자료를 읽지 못한 것으로 닫는다.
+ */
+export function withheldMarketPick(month: KstMonth): MarketPickDecision {
+  return {
+    kind: "not-applicable", method: MARKET_POSITION_PICK, window: marketPickWindowOf(month), reasons: ["market-data-unavailable"], marketRounds: null,
+  };
+}
+
+/**
  * 시장을 이루는 업체 묶음이다. 기본은 요청자 워크스페이스의 등록 사업자이고, 운영자 둘러보기는 업체 하나다(#251). 학습 맞춤이 켜진
  * 워크스페이스의 다른 사업장은 학습 맞춤 업체를 뺀 업체 목록이다(ADR 0076 결정 6). 계산식을 따로 두지 않으려고 같은 결정에 입력만
  * 바꿔 넣는다 — 업체 하나면 등록 사업자가 하나인 워크스페이스와 같은 한 장을 고른다.

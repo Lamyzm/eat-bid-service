@@ -78,7 +78,7 @@ export interface NoticeValueRowsInput {
    * 기록이라 보이지 않은 값을 남기면 복기가 보이지 않은 값을 대조한다(ADR 0068). 사업장 칸이 전국 규칙으로 물러선 값은 그 칸이 보이므로 남는다.
    */
   readonly shownNational: boolean;
-  /** 값을 묻는 까닭이다. `open`이면 고른 사업장에 값을 배정해 기록한다(ADR 0142). */
+  /** 값을 묻는 까닭이다. `open`과 `receive`는 고른 사업장에 값을 배정해 기록할 수 있다(ADR 0142·0147). */
   readonly purpose: AccountValuePurpose["kind"];
 }
 
@@ -99,7 +99,7 @@ export class ComputeNoticeValueRows {
   ) {}
 
   /**
-   * `purpose`가 `open`이면 읽기만 하지 않고 고른 사업장의 배정을 남긴다(ADR 0142).
+   * `purpose`가 `open`이나 `receive`면 읽기만 하지 않고 고른 사업장의 배정을 남길 수 있다(ADR 0142·0147).
    *
    * 고른 사업장이 모두 이 계정의 것이 아니면 `RegisteredBusinessForbidden`을 던진다(`pickMyLedgerBusinesses`) — 남의 사업장 id가 있는지 응답으로 새지
    * 않는다.
@@ -128,7 +128,9 @@ export class ComputeNoticeValueRows {
       asOf: input.asOf,
       valued,
       rows: auctions.map((auction) => ({ auction, access: accessOf(auction), rule: ruleFor(auction) })),
-      purpose: input.purpose === "open" ? { kind: "open", businessIds: targets.map((business) => business.registeredBusinessId) } : { kind: input.purpose },
+      purpose: input.purpose === "open" || input.purpose === "receive"
+        ? { kind: input.purpose, businessIds: targets.map((business) => business.registeredBusinessId) }
+        : { kind: input.purpose },
     });
     const base = auctions.map((auction) => {
       const rule = ruleFor(auction);

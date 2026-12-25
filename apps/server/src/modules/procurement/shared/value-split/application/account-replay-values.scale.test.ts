@@ -42,7 +42,7 @@ function readerOf(auctions: readonly PastAuction[]): ReplayValueReader {
 /** 공고 절반에 업체 열 곳의 배정 기록이 있다. */
 function recordsOf(auctions: readonly PastAuction[]): readonly StoredValueSplitAssignment[] {
   return auctions.filter((_, index) => index % 2 === 1).flatMap((auction) => PARTIES.map((party, index) => ({
-    assignmentId: auction.id * 10n + BigInt(index), workspaceId: 4n, businessNumber: numberOf(party), auctionAttemptId: auction.id, registeredBusinessId: party,
+    assignmentId: auction.id * 10n + BigInt(index), scope: "account", workspaceId: 4n, businessNumber: numberOf(party), auctionAttemptId: auction.id, registeredBusinessId: party,
     baseAmount: PAST_BASE, sequence: index + 1, floorRate: NINETY, cell: 9907 + index * 7, amount: krw(canonicalDecimal(`${900 * (9907 + index * 7)}.00`, 2)),
     reason: "next" as const, method: "learned" as const, methodVersion: "k2-1", basisPeriod: null, basisObservedThrough: null, basisCount: null,
     basisSupplierPartyId: null, expectation: { winRatio: null, firstCell: null, firstWinRatio: null, roundCount: null },

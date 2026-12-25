@@ -8,11 +8,11 @@ import { Temporal, type BidRate, type Clock, type Money } from "@eatbid/domain";
 
 import { BID_POSITION_RULE, positionBids, type BidPositionResult, type BidPositionRuleTable } from "../domain/bid-position-rule";
 import type { AuctionId } from "../domain/auction-id";
-import type { KstMonth } from "../domain/kst-month";
+import { kstMonthOf, type KstMonth } from "../domain/kst-month";
 import type { MarketPickResult } from "../domain/market-position-pick";
 import type { MarketPositionPickMethod } from "../domain/market-position-pick-table";
 import type { AuctionReader, AuctionRecord, ParticipationObservationRecord } from "./auction-reader";
-import { marketPickFor, type DecideMarketPick } from "./decide-market-pick";
+import { marketPickFor, withheldMarketPick, type DecideMarketPick } from "./decide-market-pick";
 import {
   habitCompetitorCount,
   morningHabitPickFor,
@@ -52,6 +52,11 @@ export interface AuctionBidPositionRecord {
   readonly morningHabit: MorningHabitRecord | null;
 }
 
+/** 받기 전의 공고에 업체 묶음의 맞춤을 감추는 서버인지 답한다. 값을 나누는 규칙(`DecideAccountValues`)이 답하고, 여기서는 이 물음만 안다. */
+export interface ValueVisibility {
+  readonly hidesAccountPick: boolean;
+}
+
 /**
  * 공고 조회 port를 그대로 쓴다. 규칙이 쓰는 값(기초금액·하한율·목록 참여 수)이 공고 응답이 이미 싣는 관측이라
  * 새 질의를 만들면 같은 사실을 두 경로로 읽게 된다. 참여 수는 최신 관측이다 — 규칙의 조건은 마감 1시간 전
@@ -71,6 +76,7 @@ export class FindAuctionBidPosition {
     private readonly clock: Clock,
     private readonly ledger: BidDisplayLedger,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
+    private readonly accountValues: ValueVisibility,
   ) {}
 
   execute(input: {
@@ -100,10 +106,12 @@ export class FindAuctionBidPosition {
       Effect.flatMap((auction) => {
         const floorRate = auction.terms?.floorRate ?? null;
         const participation = auction.participation?.latest ?? null;
+        // 공고 전체로 값을 나누는 서버는 받기 전에 업체 값을 보이지 않는다. 사업장이 하나인 계정에서는 이 두 맞춤이 곧 그 사업장의 값이다(ADR 0147).
+        const hidden = this.accountValues.hidesAccountPick;
         // 두 결정은 서로 기다릴 이유가 없어 함께 읽는다. 둘 다 실패를 던지지 않고 결정으로 닫는다.
         const decisions = Promise.all([
-          this.decideMarketPick.decide({ workspaceId: input.workspaceId, floorRate }),
-          input.includeMorningHabit
+          hidden ? withheldMarketPick(kstMonthOf(this.clock.now())) : this.decideMarketPick.decide({ workspaceId: input.workspaceId, floorRate }),
+          input.includeMorningHabit && !hidden
             ? this.decideMorningHabit.decide({ workspaceId: input.workspaceId, floorRate })
             : Promise.resolve(null),
         ]);

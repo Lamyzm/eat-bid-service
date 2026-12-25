@@ -27,7 +27,7 @@ const business = (registeredBusinessId: bigint): RegisteredBusinessRecord => ({
 });
 
 const assignment = (registeredBusinessId: bigint, cell: number, overrides: Partial<StoredValueSplitAssignment> = {}): StoredValueSplitAssignment => ({
-  assignmentId: 1n, workspaceId: WORKSPACE, businessNumber: `90000000${registeredBusinessId}`, auctionAttemptId: AUCTION, registeredBusinessId, baseAmount: BASE,
+  assignmentId: 1n, scope: "account", workspaceId: WORKSPACE, businessNumber: `90000000${registeredBusinessId}`, auctionAttemptId: AUCTION, registeredBusinessId, baseAmount: BASE,
   sequence: 1, floorRate: bidRate(canonicalDecimal("90.000", 3)), cell, amount: krw(canonicalDecimal(`${90 * cell}.00`, 2)), reason: "next", method: "learned",
   methodVersion: "0123456789ab+split-test", basisPeriod: null, basisObservedThrough: null, basisCount: null, basisSupplierPartyId: null,
   expectation: { winRatio: null, firstCell: null, firstWinRatio: null, roundCount: null }, ...overrides,
@@ -55,6 +55,16 @@ describe("마감 전에 받은 eatbid 값", () => {
     });
     // 따로 계산한 값이 없어도 받은 기록이 있으면 받은 값이다.
     expect(of(11n, BASE, { state: "none", reason: "not-computed" }).state).toBe("value");
+  });
+
+  test("공고 전체로 나눠 받은 값은 모델의 값이든 목록의 값이든 같은 판을 낸다", async () => {
+    // 판이 다르면 자기 모델의 값을 받지 못했다는 것, 곧 다른 고객이 먼저 받았다는 것이 드러난다(ADR 0147 결정 9).
+    const of = await received({ assignments: [
+      assignment(11n, 9985, { scope: "notice", reason: "own", methodVersion: "0123456789ab" }),
+      assignment(12n, 9972, { scope: "notice", sequence: 2, method: "area-list", methodVersion: "area-list-1" }),
+    ] });
+    const versions = [11n, 12n].map((id) => { const value = of(id, BASE, COMPUTED); return value.state === "value" ? value.modelVersion : null; });
+    expect(versions).toEqual(["notice-split-1", "notice-split-1"]);
   });
 
   test("기초금액이 바뀐 공고는 받은 배수를 새 기초금액에 곱한다", async () => {

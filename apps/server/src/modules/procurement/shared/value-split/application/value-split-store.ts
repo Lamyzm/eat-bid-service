@@ -1,5 +1,6 @@
 /**
- * @module 책임: 한 계정의 사업장끼리 나눈 값의 배정 기록을 읽고 쌓는 port를 정의한다(ADR 0142, #1347). 기록은 고치거나 지우지 않는다.
+ * @module 책임: 나눈 값의 배정 기록을 읽고 쌓는 port를 정의한다. 나눈 범위는 한 계정(ADR 0142, #1347)이거나 공고 전체(ADR 0147, #1434)다. 기록은 고치거나
+ * 지우지 않는다.
  */
 import type { BidRate, CanonicalDecimal, Money, Temporal } from "@eatbid/domain";
 
@@ -7,19 +8,29 @@ import type { TransactionHandle } from "../../../../../platform/database/unit-of
 import type { AssignedValueMethod } from "../../../application/decide-business-value";
 import type { SplitReason } from "../domain/plan-value-split";
 
+/** 값을 나눈 범위다. `account`는 한 계정의 사업장끼리, `notice`는 계정과 상관없이 이 공고에서 값을 받은 사업장끼리 겹치지 않는다. */
+export type SplitScope = "account" | "notice";
+
+/** 배정을 정한 까닭이다. `shared`는 같은 사업자번호가 다른 계정에서 이 기초금액으로 받은 값과 같은 값이다. 공고 전체로 나눌 때만 있다. */
+export type AssignmentReason = SplitReason | "shared";
+
+/** 배정한 값의 방법이다. `area-list`는 그 지역의 목록에서 받은 값이다. 공고 전체로 나눌 때만 있고 고객 화면에는 나가지 않는다. */
+export type AssignmentMethod = AssignedValueMethod | "area-list";
+
 /** 배정 하나다. 화면에 보이는 금액과 %는 `cell`과 기초금액·하한율에서 같은 식으로 다시 만든다. */
 export interface ValueSplitAssignment {
   readonly auctionAttemptId: bigint;
   readonly registeredBusinessId: bigint;
   readonly baseAmount: Money;
-  /** 이 계정이 이 공고·기초금액에서 몇 번째로 배정한 값인가다(1부터). */
+  readonly scope: SplitScope;
+  /** 나눈 범위 안에서 이 공고·기초금액의 몇 번째 값인가다(1부터). */
   readonly sequence: number;
   readonly floorRate: BidRate;
   /** 하한 기준액에 곱한 배수의 0.0001 단위 정수다. */
   readonly cell: number;
   readonly amount: Money;
-  readonly reason: SplitReason;
-  readonly method: AssignedValueMethod;
+  readonly reason: AssignmentReason;
+  readonly method: AssignmentMethod;
   readonly methodVersion: string;
   readonly basisPeriod: string | null;
   readonly basisObservedThrough: Temporal.Instant | null;
@@ -31,11 +42,11 @@ export interface ValueSplitAssignment {
 
 /**
  * 관리자가 "첫 번째로 받았다면"과 견주는 재료다. 기대 낙찰은 이 사업장 업체의 지난 회차에 그 값을 넣었을 때의 평균 낙찰 확률(0~1)이다. 받은 값은 그때
- * 이 계정이 배정해 둔 다른 값들과 함께, 첫 값은 혼자 넣은 것으로 센다. 견줄 회차가 모자라면 확률과 회차 수가 null이다.
+ * 나눈 범위 안에서 배정해 둔 다른 값들과 함께, 첫 값은 혼자 넣은 것으로 센다. 견줄 회차가 모자라면 확률과 회차 수가 null이다.
  */
 export interface SplitExpectation {
   readonly winRatio: CanonicalDecimal | null;
-  /** 첫 번째로 받았다면 받을 칸이다. 자기 값도 전국 규칙 값도 없으면 null이다. */
+  /** 첫 번째로 받았다면 받을 칸이다. 받을 값이 없었으면 null이다. */
   readonly firstCell: number | null;
   readonly firstWinRatio: CanonicalDecimal | null;
   readonly roundCount: number | null;
@@ -88,4 +99,12 @@ export interface ValueSplitStore {
     readonly ruleVersion: string;
     readonly assignments: readonly ValueSplitAssignment[];
   }): Promise<void>;
+}
+
+/** 공고 전체로 나눌 때만 쓰는 읽기와 잠금이다. 다른 계정의 배정을 담으므로 `값 받기`를 처리하는 자리에서만 부르고, 읽은 줄을 응답이나 로그에 싣지 않는다. */
+export interface NoticeSplitStore extends Pick<ValueSplitStore, "read" | "recentBidders" | "append"> {
+  /** 이 공고에서 이미 나간 배정 전부다. 번호 순이다. */
+  readNotice(transaction: TransactionHandle, auctionAttemptId: bigint): Promise<readonly StoredValueSplitAssignment[]>;
+  /** 이 공고의 배정을 transaction이 끝날 때까지 한 번에 하나씩만 하게 줄 세운다. */
+  lockNotice(transaction: TransactionHandle, auctionAttemptId: bigint): Promise<void>;
 }

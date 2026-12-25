@@ -8,9 +8,15 @@ review_trigger: value-split-switch-or-assignment-table-change
 
 # 값 나누기를 켜고 끄는 절차
 
-값 나누기는 server의 환경 변수 `EATBID_VALUE_SPLIT`이 `on`일 때만 동작한다. 켜면 사업장이 둘 이상인 계정은 공고를 열 때 사업장마다 서로 다른 값을 받는다.
-규칙과 까닭은 [ADR 0142](../adr/0142-opened-businesses-in-one-account-get-different-values.md)가, 배정 표의 뜻은
-[도메인과 데이터](../architecture/domain-and-data.md)가 소유한다. 이 문서는 켜고 끄는 순서만 적는다.
+값 나누기는 server의 환경 변수 `EATBID_VALUE_SPLIT`으로 켠다. 값이 나누는 범위다.
+
+| 값 | 나누는 범위 | 값을 주는 때 | 규칙과 까닭 |
+|---|---|---|---|
+| 없음 | 나누지 않는다 | | |
+| `on` | 한 계정의 사업장끼리 | 공고를 열 때 | [ADR 0142](../adr/0142-opened-businesses-in-one-account-get-different-values.md) |
+| `notice` | 같은 공고에서 값을 받는 모든 사업장 | `값 받기`를 누를 때 | [ADR 0147](../adr/0147-values-differ-across-all-businesses-of-a-notice.md) |
+
+배정 표의 뜻은 [도메인과 데이터](../architecture/domain-and-data.md)가 소유한다. 이 문서는 켜고 끄는 순서만 적는다. 1~4절은 `on`의 절차이고, `notice`에서 다른 것은 5절에 있다.
 
 **켜는 일은 운영 값이 바뀌는 일이라 제품 책임자의 승인을 받은 뒤에만 한다.** 코드 병합이나 배포는 승인이 아니다.
 
@@ -69,3 +75,45 @@ review_trigger: value-split-switch-or-assignment-table-change
 
 - 끄면 모든 화면과 확장이 나누기 전 값으로 돌아간다. 지난 공고의 `eatbid 추천`과 낙찰 수도 나누기 전 숫자가 된다. **이미 배정받은 값을 보고 넣은 사용자에게는 화면의 값이 넣은 값과 달라 보인다.** 끄기 전에 이 사실을 알릴지 정한다.
 - 배정 기록은 지우지 않는다. 다시 켜면 남아 있는 배정을 읽어 전에 받은 값이 그대로 나온다.
+
+## 5. 공고 전체로 나누기(`notice`)
+
+`on`을 거치지 않고 바로 켜도 된다. 1절의 조건은 그대로이고, 아래를 더 확인한다.
+
+- [ ] `값 받기` 단추가 있는 web이 운영에 배포됐다. **그 전에 켜면 모든 고객의 화면에서 값이 사라진다.** 단추가 없는 화면은 받지 않은 공고를 `계산 전`으로 보인다.
+- [ ] `값 받기` 단추가 있는 확장이 배포됐고, 지난 버전 사용자가 얼마나 남았는지 봤다. 옛 확장은 값을 받을 방법이 없다.
+- [ ] 먼저 받은 쪽이 더 좋은 값을 받는다는 안내를 정했다([PDR-0045](../product/decisions/0045-every-customer-gets-a-different-value.md)의 `켜기 전에 정할 것`).
+- [ ] 지난 기록이 모자란 고객에게 알릴지 정했다. 지금 보이는 전국 규칙 값이 켜는 날 사라지고, `값 받기`를 누르면 다른 금액이 나온다. 이미 넣은 금액과 다를 수 있다.
+- [ ] 지역 목록을 다 만드는 데 걸리는 시간과 그때의 메모리를 운영에서 쟀다. server가 뜬 뒤 한 번 만든다.
+
+켜는 법은 2절과 같고 값만 `notice`다. 켠 뒤에는 3절의 2번과 4~7번에 더해 아래를 본다. 3절 1번과 3번은 `on`에서만 맞다. `notice`에서는 사업장이 하나인 계정도 눌러야 값을 본다.
+
+1. 서로 다른 계정 둘에서 같은 공고의 `값 받기`를 누른다. 금액이 다르고, 어느 쪽 화면에도 다른 고객이나 순서에 관한 말이 없다.
+2. 누르지 않고 화면을 다시 읽거나 목록을 훑어도 배정 수가 늘지 않는다.
+3. 같은 금액이 없는지 읽기 전용으로 본다. 둘 다 0이어야 한다. `shared`는 같은 사업자번호가 두 계정에서 같은 값을 받은 것이라 뺀다.
+
+   ```sql
+   select count(*) as same_amount
+   from (
+     select 1 from app.value_split_assignment
+     where split_scope = 'notice' and reason <> 'shared'
+     group by auction_attempt_id, base_amount, amount
+     having count(*) > 1
+   ) duplicated;
+
+   select count(*) as shared_with_other_number
+   from app.value_split_assignment shared
+   join app.registered_business shared_business on shared_business.registered_business_id = shared.registered_business_id
+   where shared.split_scope = 'notice' and shared.reason = 'shared'
+     and not exists (
+       select 1 from app.value_split_assignment first
+       join app.registered_business first_business on first_business.registered_business_id = first.registered_business_id
+       where first.auction_attempt_id = shared.auction_attempt_id and first.base_amount = shared.base_amount
+         and first.amount = shared.amount and first.value_split_assignment_id <> shared.value_split_assignment_id
+         and first_business.business_number = shared_business.business_number
+     );
+   ```
+
+4. 로그에 `area_value_list_warm_failed`가 없는지 본다. 있으면 그 지역에서 `값 받기`를 처음 누른 고객이 목록을 만드는 동안 기다린다. 값은 그대로 나온다.
+
+끄는 법은 4절과 같다. `notice`에서 `on`으로 옮기면 전에 받은 값은 그대로 나오고, 새로 여는 공고부터 한 계정 안에서만 나눈다.

@@ -234,6 +234,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyAreaRecord: tier("analysis"),
   getMyAuctionBidValues: tier("analysis"),
   getMyAuctionOutcome: tier("analysis"),
+  receiveMyAuctionValues: tier("write"),
   getMyAuctionReplayValues: tier("analysis"),
   getMyOpeningDay: tier("analysis"),
   listMyOpeningDays: tier("analysis"),

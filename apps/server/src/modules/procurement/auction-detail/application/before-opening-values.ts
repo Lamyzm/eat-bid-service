@@ -32,8 +32,10 @@ import type { BeforeOpeningFactReader, ServedValueRecord } from "./before-openin
  */
 export const BEFORE_OPENING_CALCULATION_VERSION = "before-opening-1";
 
-/** 화면이 그 값에 붙일 방식이다. 학습(K2)·구간(V6)·업체 맞춤(B0)·전국 규칙이다. */
-export type BeforeOpeningModelId = "k2" | "v6" | "b0" | "national";
+/**
+ * 화면이 그 값에 붙일 방식이다. 학습(K2)·구간(V6)·업체 맞춤(B0)·전국 규칙이다. `received`는 `값 받기`로 받은 값이라 방식을 말하지 않는다(ADR 0147).
+ */
+export type BeforeOpeningModelId = "k2" | "v6" | "b0" | "national" | "received";
 
 /** 값이 어디서 왔는가다: 지금 고름, 마감 전에 보인 마지막 값(화면 장부나 배정 기록), 그 기록이 없어 마감 시각 기준으로 고름. */
 export type BeforeOpeningBasis = "live" | "served-before-close" | "at-close";
@@ -49,7 +51,7 @@ export type BeforeOpeningEatbidRecord =
     /** 이 사업장에 배정해 기록한 값이다(ADR 0142). 계정 장부의 전국 줄보다 앞선다. 공개 응답에는 나가지 않는다. */
     readonly assigned?: true;
   }
-  | { readonly kind: "floor-rate-excluded" | "no-pass" | "not-offered" }
+  | { readonly kind: "floor-rate-excluded" | "no-pass" | "not-offered" | "not-received" }
   /** `readFailed`면 재료를 읽지 못해 자기 값이 있었는지 모른다(`BusinessValueRecord`). 공개 응답에는 나가지 않는다. */
   | { readonly kind: "not-computed"; readonly readFailed?: true };
 
@@ -83,7 +85,7 @@ export class DecideBeforeOpeningValues {
     private readonly rows: Pick<ComputeNoticeValueRows, "compute">,
     private readonly facts: BeforeOpeningFactReader,
     private readonly ledger: BidDisplayLedger,
-    /** 한 계정의 사업장끼리 값을 나누는가다(`EATBID_VALUE_SPLIT`). */
+    /** 사업장끼리 값을 나누는가다(`EATBID_VALUE_SPLIT`). */
     private readonly splitsValues: boolean,
   ) {}
 
@@ -219,7 +221,7 @@ function withoutLedger(cell: BeforeOpeningEatbidRecord, national: ServedValueRec
 function servedValueOf(record: ServedValueRecord, baseAmount: Money, nationalReason: BidBoardNationalReason | null): BeforeOpeningEatbidRecord {
   return {
     kind: "value",
-    modelId: METHOD_MODEL[record.method] ?? "national",
+    modelId: record.received === true ? "received" : METHOD_MODEL[record.method] ?? "national",
     position: { amount: ledgerAmount(baseAmount, record.baseRelativeRate), baseRelativeRate: record.baseRelativeRate },
     nationalReason,
     basis: "served-before-close",
@@ -250,5 +252,6 @@ function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningB
 }
 
 function modelOf(value: Extract<BusinessValueRecord, { readonly kind: "value" }>): BeforeOpeningModelId {
+  if (value.source.kind === "assigned" && value.source.received === true) return "received";
   return METHOD_MODEL[value.method] ?? "national";
 }

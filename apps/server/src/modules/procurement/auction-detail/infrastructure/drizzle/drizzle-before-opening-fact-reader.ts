@@ -9,6 +9,7 @@ import { bigintArrayLiteral } from "../../../../../platform/database/sql-values"
 import { participationBeforeQuery } from "../../../infrastructure/drizzle/auction-participation-queries";
 import { postgresInstant, type AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { baseRelativeBidRateValue, bigintValue, moneyValue } from "../../../infrastructure/drizzle/postgres-row-values";
+import { NOTICE_SPLIT_RULE_VERSION } from "../../../shared/value-split/domain/plan-notice-split";
 import type {
   BeforeOpeningFactReader,
   ServedValueMethod,
@@ -20,6 +21,7 @@ type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 interface ServedRow {
   readonly supplier_party_id: string | null;
   readonly method: ServedValueMethod;
+  readonly method_version: string;
   readonly rate: string;
   readonly last_served_at: PostgresTimestamp;
 }
@@ -49,7 +51,7 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
     const before = input.before.toString();
     const result = await this.database.execute(sql`
       select distinct on (coalesce(record.supplier_party_id, 0))
-             record.supplier_party_id::text as supplier_party_id, record.method,
+             record.supplier_party_id::text as supplier_party_id, record.method, record.method_version,
              record.first_base_relative_rate::text as rate, record.last_served_at
         from app.bid_display_record record
        where record.workspace_id = ${input.workspaceId}::bigint
@@ -73,6 +75,7 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
         method: row.method,
         baseRelativeRate,
         lastServedAt,
+        ...(row.method_version === NOTICE_SPLIT_RULE_VERSION ? { received: true as const } : {}),
       };
     });
   }

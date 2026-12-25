@@ -25,6 +25,15 @@ type MarketRoundRow = Readonly<{
   competitor_ratios: readonly string[] | null;
 }>;
 
+/** 시장 회차로 세는 개정본의 조건이다: 창 안에서 개찰했고, 예정가격과 기초금액이 있고, 그 하한율이다. 지역 값 목록의 재료도 이 조건을 쓴다(ADR 0147). `revision` 별칭 위에 선다. */
+export function marketRevisionCondition(query: Pick<MarketRoundQuery, "openedFrom" | "openedBefore"> & { readonly floorRate: string }): SQL {
+  return sql`revision.opened_at >= ${query.openedFrom.toString()}::timestamptz
+         and revision.opened_at < ${query.openedBefore.toString()}::timestamptz
+         and revision.planned_amount is not null
+         and revision.base_amount > 0
+         and revision.floor_rate = ${query.floorRate}::numeric`;
+}
+
 /**
  * 등록 사업자 시장의 회차 정의(`own`, `latest` CTE)다. 매달 맞춤과 아침 습관 맞춤이 같은 시장을 보도록 한곳에 둔다 — 둘이
  * 다른 회차를 세면 두 방법의 성적을 같은 공고에 대어 볼 수 없다. 우리 투찰이 마지막 revision에 있는지는 호출자가 `having`으로 본다.
@@ -47,11 +56,7 @@ export function ownMarketRevisions(query: MarketRoundQuery, parties: SQL = party
              revision.opened_at, revision.deadline_at
         from core.auction_revision revision
         join own on own.auction_attempt_id = revision.auction_attempt_id
-       where revision.opened_at >= ${from}::timestamptz
-         and revision.opened_at < ${before}::timestamptz
-         and revision.planned_amount is not null
-         and revision.base_amount > 0
-         and revision.floor_rate = ${query.floorRate}::numeric
+       where ${marketRevisionCondition(query)}
        -- 최신은 관측 번호 순이다(latest-revision-order.ts). 번호 순으로 고르면 2026-09 시장 공고가 크게 빠졌다.
        order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
     )`;

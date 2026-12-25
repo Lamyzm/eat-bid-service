@@ -13,7 +13,7 @@ import { splitGainOf, type SplitGain } from "../domain/split-gain";
 import type { DecideAccountValuesInput } from "./account-value-request";
 import { amountKey } from "./account-values";
 import { recentBusinessIds, type RecentBidders } from "./recent-bidders";
-import { assignmentOf, cellOf, expectationOf } from "./value-split-record";
+import { assignmentOf, cellOf, expectationOf, firstCellOf } from "./value-split-record";
 import type { StoredValueSplitAssignment, ValueSplitAssignment, ValueSplitState } from "./value-split-store";
 
 /** 값을 나눌 수 있는 공고다: 하한 90%, 기초금액 있음, 이용권 있음. */
@@ -69,7 +69,7 @@ export function byAuctionOf(assignments: readonly StoredValueSplitAssignment[]):
  */
 function plannedBusinessesOf(input: DecideAccountValuesInput, mine: readonly StoredValueSplitAssignment[]): readonly WorkspaceBusinessRecord[] {
   const { purpose, valued: { businesses } } = input;
-  if (purpose.kind === "open") return businesses.filter((business) => purpose.businessIds.includes(business.registeredBusinessId));
+  if (purpose.kind === "open" || purpose.kind === "receive") return businesses.filter((business) => purpose.businessIds.includes(business.registeredBusinessId));
   if (purpose.kind === "list" && businesses.length === 1) return businesses;
   return businesses.filter((business) => mine.some((assignment) => assignment.businessNumber === business.businessNumber));
 }
@@ -83,7 +83,7 @@ export function unassignedAuctionIds(opened: readonly WorkspaceBusinessRecord[],
 }
 
 /** 이 기초금액으로 만든 배정이다. 기초금액이 정정되면 금액을 다시 만들어야 해서 앞선 배정과 구분한다. */
-function atBase(assignments: readonly StoredValueSplitAssignment[], target: SplitTarget): readonly StoredValueSplitAssignment[] {
+export function atBase(assignments: readonly StoredValueSplitAssignment[], target: Pick<SplitTarget, "baseAmount">): readonly StoredValueSplitAssignment[] {
   return assignments.filter((assignment) => amountKey(assignment.baseAmount) === amountKey(target.baseAmount));
 }
 
@@ -165,19 +165,29 @@ function planOf(
     gainOf: gains,
   });
   const cells = [...current.map((assignment) => assignment.cell), ...planned.map((plan) => plan.cell)];
+  const last = lastSequenceOf(current);
   const added = planned.map((plan, index) => {
     const business = businesses.get(plan.registeredBusinessId)!;
     const basisSupplierPartyId = plan.basisBusinessId === null ? null : businesses.get(plan.basisBusinessId)?.supplierPartyId ?? null;
     const own = ownOf(business);
     return assignmentOf({
-      plan, sequence: current.length + index + 1, target, business, own, basisSupplierPartyId, valued,
-      expectation: expectationOf(gains(business.registeredBusinessId), plan.cell, cells, own, target),
+      plan, sequence: last + index + 1, target, business, own, basisSupplierPartyId, valued,
+      expectation: expectationOf(gains(business.registeredBusinessId), plan.cell, cells, firstCellOf(own, target)),
     });
   });
   for (const assignment of added) byBusiness.set(assignment.registeredBusinessId, assignment);
   return { byBusiness, added, unread: false };
 }
 
-function isUnread(value: BusinessValueRecord): boolean {
+/**
+ * 지금까지 준 가장 큰 순번이다. 줄 수로 세면 안 된다 — 공고 전체로 나눠 받은 배정의 순번은 다른 계정과 함께 센 것이라, 그 계정의 줄만 읽으면 줄 수보다
+ * 크다(ADR 0147).
+ */
+export function lastSequenceOf(assignments: readonly ValueSplitAssignment[]): number {
+  return assignments.reduce((highest, assignment) => Math.max(highest, assignment.sequence), 0);
+}
+
+/** 자기 값을 정할 재료를 읽지 못했다. 값이 없는 것과 다르다. */
+export function isUnread(value: BusinessValueRecord): boolean {
   return value.kind === "not-computed" && value.readFailed === true;
 }

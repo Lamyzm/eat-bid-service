@@ -59,12 +59,13 @@ export const myAuctionOutcomeRowSchema = z.strictObject({
  *   장부에 남기지 않는다.
  *
  * 값이 없는 까닭은 넣을 공고 값 칸과 같은 넷이다(`floor-rate-excluded`는 하한 88% 공고, `no-pass`는 계정 이용권 없음, `not-computed`는 재료가 없음,
- * `not-offered`는 참여 수가 규칙 아래). 전국 규칙 값은 화면의 `eatbid 추천`·방식별 낙찰 건수에 섞지 않는다(화면 규칙).
+ * `not-offered`는 참여 수가 규칙 아래). `include=not-received`를 보내면 갈래가 둘 는다(ADR 0147): 받아야 정해지는 값은 `not-received`이고, 받은 값의
+ * `modelId`는 `received`다 — 받은 값은 방식별 값 가운데 하나가 아니다. 보내지 않으면 `not-computed`와 `k2`로 낸다. 전국 규칙 값은 화면의 `eatbid 추천`·방식별 낙찰 건수에 섞지 않는다(화면 규칙).
  */
 export const myAuctionBeforeOpeningEatbidSchema = z.discriminatedUnion("state", [
   z.strictObject({
     state: z.literal("value"),
-    modelId: z.enum(["k2", "v6", "b0", "national"]),
+    modelId: z.enum(["k2", "v6", "b0", "national", "received"]),
     position: learnedPositionSchema,
     nationalReason: bidBoardNationalReasonSchema.nullable(),
     basis: z.enum(["live", "served-before-close", "at-close"]),
@@ -73,6 +74,7 @@ export const myAuctionBeforeOpeningEatbidSchema = z.discriminatedUnion("state", 
   z.strictObject({ state: z.literal("no-pass") }),
   z.strictObject({ state: z.literal("not-computed") }),
   z.strictObject({ state: z.literal("not-offered") }),
+  z.strictObject({ state: z.literal("not-received") }),
 ]).meta({ id: "MyAuctionBeforeOpeningEatbid" });
 
 /**

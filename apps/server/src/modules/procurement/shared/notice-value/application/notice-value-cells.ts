@@ -34,13 +34,13 @@ export type NoticeValueCellRecord = NoticeBusinessCellRecord | { readonly kind: 
 type ValueRecord = Extract<BusinessValueRecord, { readonly kind: "value" }>;
 type Position = ValueRecord["position"];
 
-/** 값이 없는 까닭이다. 공개 계약 `NOTICE_VALUE_ABSENT_REASONS`와 같다. */
-export type NoticeValueAbsentReason = "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered" | "not-opened";
+/** 값이 없는 까닭이다. `not-received`는 공고를 연 요청에만 있고, 나머지는 공개 계약 `NOTICE_VALUE_ABSENT_REASONS`와 같다. */
+export type NoticeValueAbsentReason = "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered" | "not-opened" | "not-received";
 
 /** 공고 하나의 전국 규칙 1순위 값이다. 장부에 남길 때 쓰려고 고른 값 칸(`record`)을 함께 둔다. */
 export type NoticeNationalRecord =
   | { readonly kind: "value"; readonly position: Position; readonly record: ValueRecord }
-  | { readonly kind: Exclude<NoticeValueAbsentReason, "not-opened"> };
+  | { readonly kind: Exclude<NoticeValueAbsentReason, "not-opened" | "not-received"> };
 
 export type NoticeValueSummaryRecord =
   | { readonly kind: "business"; readonly position: Position }

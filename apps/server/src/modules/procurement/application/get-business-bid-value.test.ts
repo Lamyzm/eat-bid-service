@@ -192,7 +192,7 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     const leaks = [valued.value.position.amount.amount, valued.value.position.baseRelativeRate];
     const noSeat = amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) });
     const record = await run(subject({ access: noSeat }));
-    const includes = [{ businessValue: true, auctionContext: true }, { businessValue: false, auctionContext: false }];
+    const includes = [{ businessValue: true, auctionContext: true, notReceived: false }, { businessValue: false, auctionContext: false, notReceived: false }];
     for (const wire of includes.map((include) => toBusinessBidValueResponse(record, include))) {
       const text = JSON.stringify(wire);
       for (const leak of leaks) expect(text.includes(leak)).toBe(false);

@@ -90,6 +90,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 공고 상세 오른쪽 칸이다(#931). 열린 공고는 사업장별 값 칸, 개찰된 공고는 사업장별 결과다.
       "/api/v1/me/auctions/{auctionId}/bid-values",
       "/api/v1/me/auctions/{auctionId}/outcome",
+      "/api/v1/me/auctions/{auctionId}/received-values",
       // 한 path에 조회와 등록 두 method가 함께 있다. path item을 덮어쓰면 하나가 문서에서 사라진다.
       // 운영자만 보는 오늘 투찰 한 장이다(PDR-0008). 관심 지역과 등록 사업자 시장으로 정해지는 개인 응답이라 `me` 아래다.
       "/api/v1/me/bid-board",
@@ -365,6 +366,7 @@ describe("canonical OpenAPI 산출물", () => {
         "putMyContactPhone",
         "putMyRegionPreference",
         "putOperatorContactSetting",
+        "receiveMyAuctionValues",
         "recordMyBusinessEatObservation",
         "recordOperatorRecentFirm",
         "registerMyBusiness",
