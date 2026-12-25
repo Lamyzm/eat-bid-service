@@ -58,7 +58,9 @@ function PastBoard({
   const compare = view.mode === 'compare';
   const awarded = useMemo(() => timed.filter(({ win }) => win !== null), [timed]);
   const everyAwarded = useMemo(() => all.filter(({ win }) => win !== null), [all]);
-  const compared = comparedOf(view, awarded);
+  // 고른 것 전체(`view`)에 묶으면 세로축이나 선만 바꿔도 회차와 줄이 새로 생겨 표와 명단까지 다시 그린다. 쓰는 것만 꺼내 묶는다.
+  const { shown, mode, added, compared: chosen } = view;
+  const compared = useMemo(() => comparedOf({ compared: chosen }, awarded), [chosen, awarded]);
   const bare = useMemo(
     () =>
       compare
@@ -68,7 +70,7 @@ function PastBoard({
           : awarded,
     [compare, everyAwarded, compared, view.recent, awarded]
   );
-  const newestFirst = bare.toReversed().map(({ auctionId }) => auctionId);
+  const newestFirst = useMemo(() => bare.toReversed().map(({ auctionId }) => auctionId), [bare]);
   const { book, waiting, failed } = useRoundBook(newestFirst);
   const rounds = useMemo(() => bare.map((round) => withPoints(round, book)), [bare, book]);
 
@@ -85,8 +87,8 @@ function PastBoard({
   const values = read.kind === 'ready' ? read.value : NO_VALUES;
 
   const lines = useMemo(
-    () => pastLines({ rounds, businesses, standing, values, region }, view),
-    [rounds, businesses, standing, values, region, view]
+    () => pastLines({ rounds, businesses, standing, values, region }, { shown, mode, added }),
+    [rounds, businesses, standing, values, region, shown, mode, added]
   );
   const indexOf = (auctionId: string | null) =>
     rounds.findIndex((round) => round.auctionId === auctionId);

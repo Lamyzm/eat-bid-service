@@ -63,8 +63,10 @@ function FirmsBoard({
     drawn.toReversed().map(({ auctionId }) => auctionId)
   );
   const listed = useMemo(() => drawn.map((round) => withPoints(round, book)), [drawn, book]);
-  const ranked = listed.slice(-RANKED_NOTICES);
-  const rows = listedFirms(firms, businesses, sort);
+  const ranked = useMemo(() => listed.slice(-RANKED_NOTICES), [listed]);
+  const every = useMemo(() => firmRows(firms, businesses, ranked), [firms, businesses, ranked]);
+  const rows = useMemo(() => listedFirms(every, sort), [every, sort]);
+  const columns = useMemo(() => firmColumns(ranked, items.length !== 1), [ranked, items]);
   const picked = rows.find((row) => row.party === party) ?? firms[0];
   return (
     <TileFull>
@@ -130,8 +132,8 @@ function FirmsBoard({
           <Skeleton className='h-80 w-full' />
         ) : (
           <RankTable
-            columns={firmColumns(ranked, items.length !== 1)}
-            rows={firmRows(rows, ranked)}
+            columns={columns}
+            rows={rows}
             notices={notices}
             picked={picked.party}
             onPick={showFirm}

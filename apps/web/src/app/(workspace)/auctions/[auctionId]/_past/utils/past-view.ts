@@ -50,7 +50,10 @@ export function firstView(items: readonly AuctionItemAtom[]): PastView {
   };
 }
 
-export function comparedOf(view: PastView, rounds: readonly Round[]): readonly string[] {
+export function comparedOf(
+  view: Pick<PastView, 'compared'>,
+  rounds: readonly Round[]
+): readonly string[] {
   return view.compared ?? rounds.slice(-COMPARE_START).map(({ auctionId }) => auctionId);
 }
 

@@ -1,4 +1,6 @@
 /** @module 책임: 업체마다 최근 공고에서 몇 등이었는지를 색 칸의 표로 그린다. 줄을 누르면 왼쪽에 그 업체의 기록이 선다. */
+import { memo } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
@@ -46,43 +48,63 @@ export function RankTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map(({ party, name, mine, wins, places }) => {
-          const on = party === picked;
-          return (
-            <TableRow key={party} className='cursor-pointer' onClick={() => onPick(party)}>
-              {/* 자판은 이름 단추로 고르고, 단추의 누름도 줄이 받는다. */}
-              <TableHead
-                scope='row'
-                className='sticky left-0 z-1 w-37.5 max-w-37.5 min-w-37.5 border-0 bg-panel p-0.5 text-left max-sm:w-26 max-sm:max-w-26 max-sm:min-w-26'
-              >
-                <Button
-                  variant='ghost'
-                  interaction='quiet'
-                  aria-pressed={on}
-                  className={cn(
-                    'h-8.5 w-full justify-start rounded-row px-2 text-control font-semibold max-sm:px-1.5 max-sm:text-table',
-                    mine ? 'font-bold text-plot-mine-ink' : 'text-ink-1',
-                    on && 'bg-plot-firm text-panel hover:bg-plot-firm hover:text-panel'
-                  )}
-                >
-                  <span className='truncate'>{name}</span>
-                </Button>
-              </TableHead>
-              {places.map((place, index) => (
-                <TableCell key={columns[index]?.auctionId} className='border-0 p-0.5'>
-                  <PlaceCell place={place} />
-                </TableCell>
-              ))}
-              <TableCell className='border-0 p-0.5 text-center text-control font-bold'>
-                {wins === 0 ? '–' : groupDigits(wins)}
-              </TableCell>
-            </TableRow>
-          );
-        })}
+        {rows.map((row) => (
+          <FirmLine
+            key={row.party}
+            row={row}
+            columns={columns}
+            on={row.party === picked}
+            onPick={onPick}
+          />
+        ))}
       </TableBody>
     </SheetTable>
   );
 }
+
+/** 줄 하나에 열두 칸이라, 업체를 고르면 켜지는 줄과 꺼지는 줄만 다시 그린다. */
+const FirmLine = memo(function FirmLine({
+  row: { party, name, mine, wins, places },
+  columns,
+  on,
+  onPick
+}: {
+  readonly row: FirmRow;
+  readonly columns: readonly FirmColumn[];
+  readonly on: boolean;
+  readonly onPick: (party: string) => void;
+}) {
+  return (
+    <TableRow className='cursor-pointer' onClick={() => onPick(party)}>
+      {/* 자판은 이름 단추로 고르고, 단추의 누름도 줄이 받는다. */}
+      <TableHead
+        scope='row'
+        className='sticky left-0 z-1 w-37.5 max-w-37.5 min-w-37.5 border-0 bg-panel p-0.5 text-left max-sm:w-26 max-sm:max-w-26 max-sm:min-w-26'
+      >
+        <Button
+          variant='ghost'
+          interaction='quiet'
+          aria-pressed={on}
+          className={cn(
+            'h-8.5 w-full justify-start rounded-row px-2 text-control font-semibold max-sm:px-1.5 max-sm:text-table',
+            mine ? 'font-bold text-plot-mine-ink' : 'text-ink-1',
+            on && 'bg-plot-firm text-panel hover:bg-plot-firm hover:text-panel'
+          )}
+        >
+          <span className='truncate'>{name}</span>
+        </Button>
+      </TableHead>
+      {places.map((place, index) => (
+        <TableCell key={columns[index]?.auctionId} className='border-0 p-0.5'>
+          <PlaceCell place={place} />
+        </TableCell>
+      ))}
+      <TableCell className='border-0 p-0.5 text-center text-control font-bold'>
+        {wins === 0 ? '–' : groupDigits(wins)}
+      </TableCell>
+    </TableRow>
+  );
+});
 
 function paintOf({ place, won }: { readonly place: number; readonly won: boolean }): string {
   if (won) return 'bg-plot-won font-extrabold text-plot-on-won';
