@@ -31,6 +31,7 @@ import { kstMonth } from "../modules/procurement/domain/kst-month";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { ACTIVE_BUILD_ID, MY_SUPPLIER_PARTY_ID, myBusinessNumber, seedOwnBid } from "../../fixtures/own-bid.fixture";
+import { AccountReplayValues } from "../modules/procurement/shared/value-split/application/account-replay-values";
 
 /** 2026-10-05 12:00 KST다. 놓쳤지만 eatbid면 낙찰은 2025-11~2026-10이라 픽스처의 9월 회차가 모두 들어간다. */
 const NOW = Temporal.Instant.from("2026-10-05T03:00:00Z");
@@ -111,8 +112,8 @@ describe("홈 집계 PostgreSQL 읽기", () => {
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8106n)?.winner?.supplierPartyId).toBe(7702n);
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8101n)?.resultVisibleAt?.toString()).toBe("2026-09-05T06:00:00Z");
 
-      const tallies = new MyResultTallyReader(new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, new DrizzleResultPeriodReader(), replay);
-      const home = new GetMyHome(snapshot, tallies, new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), homeRows, ledgerRows, replay,
+      const tallies = new MyResultTallyReader(new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, new DrizzleResultPeriodReader(), new AccountReplayValues(replay));
+      const home = new GetMyHome(snapshot, tallies, new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), homeRows, ledgerRows, new AccountReplayValues(replay),
         new DrizzleResultSeenCursorStore(database as unknown as AccountDatabase), new DrizzleReadinessReader(database as unknown as AccountDatabase), clock);
       const response = myHomeV2ResponseSchema.parse(toMyHomeResponse(await Effect.runPromise(
         home.execute({ workspaceId: workspace.workspaceId, principalId, businessIds: null, includeRegion: true }),
