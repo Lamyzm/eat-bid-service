@@ -10,6 +10,7 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import { stopRewriting, watchAnswers } from './support/home/home-intake';
 import { looksDuring, watchShifts } from './support/home/home-motion';
 import { openHome, sheet, toggle } from './support/home/home-page';
+import { COLLECTED_THROUGH, USUAL_THROUGH } from './support/national/scene';
 
 /** 확장을 연결하지 않아 시계 칸도 결과를 센다. */
 const ACCOUNT = '10-off';
@@ -45,9 +46,10 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-/** 결과를 하나도 읽지 못한 답이다. */
+/** 결과 수집이 어제 멈춰 오늘 결과를 하나도 읽지 못한 답이다. */
 const UNREAD = {
   late: true,
+  resultsThrough: COLLECTED_THROUGH.stalled!,
   home: (home: MyHomeV2Response): MyHomeV2Response => {
     if (home.thisMonth.kind !== 'rows' || home.openingDay.kind !== 'rows')
       throw new Error('이번 달과 오늘의 숫자가 없다');
@@ -65,6 +67,7 @@ const UNREAD = {
 } as const;
 const READ = {
   late: false,
+  resultsThrough: USUAL_THROUGH,
   home: (home: MyHomeV2Response) => home,
   regions: (answer: IntakeRegionsV1Response) => answer
 } as const;
@@ -119,10 +122,11 @@ test('읽었던 0건도 수집이 늦어지면 새 건수를 못 읽는 동안 �
   const answers = await watchAnswers(page);
   await openHome(page, { account: ACCOUNT });
   const number = page.locator(NUMBERS['이번 달 낙찰']);
-  await answers.arrive({ ...UNREAD, late: false });
+  const noResults = { ...UNREAD, resultsThrough: USUAL_THROUGH };
+  await answers.arrive({ ...noResults, late: false });
   await expect(number).toContainText('0건');
   await page.route('**/api/v2/me/home*', (route) => route.fulfill({ status: 400 }));
-  await answers.arrive(UNREAD);
+  await answers.arrive(noResults);
   await expect(number).toContainText('–');
 });
 
@@ -148,7 +152,10 @@ test('수집이 다시 돌고 새 건수를 읽는 동안에는 칸을 여닫아
   await expect(sheet(page)).toContainText('들어온 결과가 아직 없어요');
   await page.keyboard.press('Escape');
   await expect(number).toContainText('–');
+  // 방금 수집한 시각을 읽지 못한 건수 곁에 쓰지 않는다.
+  await expect(page.locator(NUMBERS.시계)).toContainText('결과 마지막 수집 어제 18:30');
   slowAnswer.resolve();
   await arrived;
   await expect(number).toHaveText(read);
+  await expect(page.locator(NUMBERS.시계)).not.toContainText('마지막 수집');
 });

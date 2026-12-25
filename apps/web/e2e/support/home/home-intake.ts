@@ -43,6 +43,8 @@ interface Answers {
   readonly regions: (answer: IntakeRegionsV1Response) => IntakeRegionsV1Response;
   /** 결과 수집이 늦은가다. */
   readonly late: boolean;
+  /** 표지와 건수가 함께 담은 마지막 결과 수집의 시각이다. */
+  readonly resultsThrough: string;
 }
 
 /** 켜 둔 홈에 들어올 다음 답을 시험이 고쳐 둔다. `arrive`를 부를 때마다 build가 하나 늘고 화면이 그 답을 읽는다. */
@@ -52,16 +54,22 @@ export async function watchAnswers(page: Page) {
     home: (answer) => answer,
     ranking: (answer) => answer,
     regions: (answer) => answer,
-    late: false
+    late: false,
+    resultsThrough: USUAL_THROUGH
   };
   await answerStatus(page, ({ visible, results }) => ({
-    visible: { ...visible, roundSummaryBuildId: String(buildId) },
+    visible: {
+      ...visible,
+      roundSummaryBuildId: String(buildId),
+      resultsThrough: answers.resultsThrough
+    },
     results: answers.late ? { ...results, state: 'late' } : results
   }));
   await page.route('**/api/v2/me/home*', async (route) => {
     const response = await route.fetch();
     const answer = answers.home(await response.json());
-    const basis = { ...answer.basis, roundSummaryBuildId: String(buildId) };
+    const collected = { ...answer.basis.collected!, resultsThrough: answers.resultsThrough };
+    const basis = { ...answer.basis, roundSummaryBuildId: String(buildId), collected };
     await route.fulfill({ response, json: { ...answer, basis } });
   });
   await page.route('**/api/v1/me/winner-ranking*', async (route) => {
@@ -73,7 +81,8 @@ export async function watchAnswers(page: Page) {
     const answer = answers.regions(await response.json());
     const { lineage } = answer.meta;
     const results = { ...lineage.results, buildId: String(buildId) };
-    const meta = { ...answer.meta, lineage: { ...lineage, results } };
+    const collected = { ...answer.meta.collected!, resultsThrough: answers.resultsThrough };
+    const meta = { ...answer.meta, lineage: { ...lineage, results }, collected };
     await route.fulfill({ response, json: { ...answer, meta } });
   });
   return {

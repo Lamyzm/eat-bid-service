@@ -20,7 +20,7 @@ export function ClockTile() {
   const state = useHome();
   const home = state.kind === 'ready' ? state.value : null;
   const unread = useUnread(home === null ? null : homeBuilt(home));
-  const [resultsSince = null] = lastCollected(unread.marks, ['results']);
+  const [resultsSince = null] = lastCollected(unread.countedMarks, ['results']);
   const view = home === null ? null : clockView(home);
   const refreshing = state.kind === 'ready' && state.refreshing;
   const openingDay = view !== null && 'openingDay' in view ? view.openingDay : null;

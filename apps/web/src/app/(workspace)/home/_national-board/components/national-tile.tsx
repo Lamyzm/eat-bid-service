@@ -20,7 +20,7 @@ export function NationalTile() {
   const state = useRegions();
   const home = useHome();
   const unread = useUnread(state.kind === 'ready' ? regionsBuilt(state.value) : null);
-  const unreadSince = lastCollected(unread.marks, unread.lanes);
+  const unreadSince = lastCollected(unread.countedMarks, unread.lanes);
   const prepareFeed = usePrepareFeed();
   const homeSido = home.kind === 'ready' ? (home.value.region?.sido.codeValueId ?? null) : null;
   return (
