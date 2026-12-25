@@ -35,6 +35,8 @@ export interface Stage {
   readonly scaleMix: number;
   /** 줄 아래에 비워 둔 높이가 순서마다 달라 옮기는 동안 함께 움직인다. */
   readonly plotBottom: number;
+  /** 점이 넣은 순서대로 옆으로 펴진 정도다. 0이면 모두 줄 가운데에 있다. */
+  readonly spreadMix: number;
   readonly xOf: (index: number) => number;
 }
 

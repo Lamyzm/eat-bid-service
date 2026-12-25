@@ -2,6 +2,7 @@
 import type { ReactNode, Ref } from 'react';
 
 import { BoardScreen } from '@/shared/ui/expand-board/board-layout';
+import '@/shared/ui/expand-board/expand-board.css';
 
 import './openings-frame.css';
 

@@ -40,13 +40,19 @@ export const NoticeRow = memo(function NoticeRow({ line }: { readonly line: Tabl
         )}
       </TableHead>
       {waiting ? (
-        <TableCell colSpan={4} className='text-ink-2'>
-          <span className='mr-4'>{notice.openingTime} 개찰</span>
-          <span aria-hidden className='inline-flex items-center font-bold text-ink-1 max-md:hidden'>
-            공고 상세
-            <Icons.chevronRight className='size-4' />
-          </span>
-        </TableCell>
+        <>
+          <TableCell aria-hidden colSpan={2} className='max-md:hidden' />
+          <TableCell colSpan={2} className='text-ink-2'>
+            <span className='md:mr-4'>{notice.openingTime} 개찰</span>
+            <span
+              aria-hidden
+              className='inline-flex items-center font-bold text-ink-1 max-md:hidden'
+            >
+              공고 상세
+              <Icons.chevronRight className='size-4' />
+            </span>
+          </TableCell>
+        </>
       ) : (
         <>
           <TableCell className='font-semibold max-md:hidden'>

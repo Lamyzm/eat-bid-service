@@ -32,6 +32,9 @@ export interface Lane {
 /** 내 값과 같은 자리의 회색 점은 하나만 뺀다. 하루 응답의 점은 내 값도 이 칸 안에서 하나로 센다. */
 const SAME_SPOT = 0.01;
 
+/** 명단을 받아 넣은 순서를 아는 줄이다. */
+export const isOrdered = ({ above }: Lane): boolean => above.along !== null;
+
 export interface LaneGroup {
   readonly group: FloorGroup | null;
   readonly lanes: readonly Lane[];

@@ -3,18 +3,21 @@
  */
 'use client';
 
-import { memo, useEffect, useMemo, useRef, type SyntheticEvent } from 'react';
+import { memo, useMemo, type SyntheticEvent } from 'react';
 
 import type { DayView } from '@/app/(workspace)/openings/_utils/day-view';
 import { cn } from '@/shared/lib/cn';
-import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
+import { useTablePlace } from '../hooks/use-table-place';
 import { useTableReach } from '../hooks/use-table-reach';
 import { firstLines, lineCount, tableSections, type TableSection } from '../utils/table-sections';
 import { NoticeRow } from './notice-row';
 import { TableEnd } from './table-end';
 
-const COLUMNS = 5;
+/** 휴대폰에서도 남는 열의 수다. 묶음 머리가 숨긴 열까지 이어지면 그 열의 자리가 빈칸으로 남는다. */
+const PHONE_COLUMNS = 3;
+const HIDDEN_ON_PHONE = 2;
 
 export const DayTable = memo(function DayTable({
   view,
@@ -29,20 +32,10 @@ export const DayTable = memo(function DayTable({
   /** 가리키거나 초점이 간 공고다. */
   readonly onPick: (auctionId: string) => void;
 }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useTablePlace(view, jump);
   const sections = useMemo(() => tableSections(view), [view]);
   const { limit, grow } = useTableReach(view, jump);
   const drawn = firstLines(sections, limit);
-
-  useEffect(() => {
-    if (box.current !== null) box.current.scrollTop = 0;
-  }, [view]);
-  useEffect(() => {
-    if (jump === 0) return;
-    const title = box.current?.querySelector<HTMLElement>('[data-hidden-title]');
-    title?.scrollIntoView({ block: 'start' });
-    title?.focus({ preventScroll: true });
-  }, [jump]);
 
   const follow = ({ target }: SyntheticEvent) => {
     const id =
@@ -72,10 +65,10 @@ export const DayTable = memo(function DayTable({
             <TableHead className='w-31.5 text-label font-semibold text-ink-2 max-md:hidden'>
               하한
             </TableHead>
-            <TableHead className='w-75 pl-7.5 text-left text-label font-semibold text-ink-2 @max-5xl/table:w-44 max-md:w-22.5 max-md:pl-1.5'>
+            <TableHead className='w-75 pl-7.5 text-left text-label font-semibold text-ink-2 md:@max-5xl/table:w-44 max-md:w-22.5 max-md:pl-1.5'>
               낙찰
             </TableHead>
-            <TableHead className='w-75 pl-7.5 text-left text-label font-semibold text-ink-2 @max-5xl/table:w-44 max-md:w-22.5 max-md:pl-1.5'>
+            <TableHead className='w-75 pl-7.5 text-left text-label font-semibold text-ink-2 md:@max-5xl/table:w-44 max-md:w-22.5 max-md:pl-1.5'>
               내 값
             </TableHead>
           </TableRow>
@@ -108,13 +101,14 @@ function Section({
         <TableRow variant='group'>
           <TableHead
             scope='rowgroup'
-            colSpan={COLUMNS}
+            colSpan={PHONE_COLUMNS}
             data-hidden-title={firstHidden || undefined}
             tabIndex={firstHidden ? -1 : undefined}
-            className='scroll-mt-9 pt-3 text-control tabular-nums outline-none max-md:scroll-mt-32'
+            className='scroll-mt-32 pt-3 text-control tabular-nums outline-none'
           >
             {title}
           </TableHead>
+          <TableCell aria-hidden colSpan={HIDDEN_ON_PHONE} className='max-md:hidden' />
         </TableRow>
       )}
       {lines.map((line) => (

@@ -9,10 +9,11 @@ import { fitCanvas, type Canvas } from '@/shared/ui/plot/canvas';
 
 import { textWidth } from './brush';
 import { captionsOf, type Captions } from './captions';
-import { changeKind, progressOf, SETTLED, type ChangeKind, type Progress } from './change';
+import { changeKind } from './change';
 import { noticeAt, type Spot } from './hit';
-import type { Lane, LaneGroup } from './lanes';
+import { isOrdered, type Lane, type LaneGroup } from './lanes';
 import { layoutOf, type Layout } from './layout';
+import { Motion, STILL, type Change, type Moment } from './motion';
 import { paintBoxes, paintLane } from './paint-boxes';
 import { paintMarks } from './paint-marks';
 import { paintBand, paintTag } from './paint-picked';
@@ -32,15 +33,6 @@ interface Surface {
   readonly font: FontOf;
 }
 
-interface Change {
-  readonly kind: ChangeKind;
-  readonly before: Layout | null;
-  /** 줄마다 떠나온 자리다. 앞 그림에 없던 공고는 null이다. */
-  readonly from: readonly (number | null)[];
-  /** 첫 장을 그린 때다. 준비가 길어도 움직임을 잘라먹지 않는다. */
-  started: number | null;
-}
-
 const ROOT_REM = 16;
 const scaleOf = (sort: DaySort) => (sort === 'floor' ? 0 : 1);
 
@@ -51,7 +43,7 @@ export class DayPicture {
   #surface: Surface | null = null;
   #scene: Scene | null = null;
   #layout: Layout | null = null;
-  #change: Change | null = null;
+  readonly #motion = new Motion();
   #captions: Captions | null = null;
   #picked: number | null = null;
   #frame = 0;
@@ -66,17 +58,23 @@ export class DayPicture {
     this.#scene = scene;
     if (this.#surface === null) return;
     const layout = this.#place(this.#surface, scene);
+    if (before !== null && gainsOrder(before, layout)) {
+      this.#layout = layout;
+      this.#captions = null;
+      this.#motion.fanOut();
+      this.#request();
+      return;
+    }
     const kind = changeKind(before?.lanes.length ?? 0, layout.lanes.length);
     if (kind === 'fade') this.#keepBefore();
     const xs = new Map(
       before?.lanes.map((lane, index) => [keyOf(lane), before.centers[index] ?? 0])
     );
-    this.#change = {
+    this.#motion.begin({
       kind,
       before,
-      from: layout.lanes.map((lane) => xs.get(keyOf(lane)) ?? null),
-      started: null
-    };
+      from: layout.lanes.map((lane) => xs.get(keyOf(lane)) ?? null)
+    });
     this.#layout = layout;
     this.#captions = null;
     this.#request();
@@ -104,21 +102,24 @@ export class DayPicture {
     if (this.#scene === null) return;
     this.#layout = this.#place(this.#surface, this.#scene);
     this.#captions = null;
-    this.#change = first ? { kind: 'appear', before: null, from: [], started: null } : null;
+    if (first) this.#motion.begin({ kind: 'appear', before: null, from: [] });
+    else this.#motion.stop();
     // canvas의 크기를 바꾸면 비므로 다음 장을 기다리지 않는다. 처음에는 빈 채로 시작한다.
     if (first) this.#request();
-    else this.#paint(SETTLED);
+    else this.#paint(STILL);
   }
 
   at(spot: Spot): number | null {
-    const stage = this.#stage(SETTLED);
-    return stage === null || this.#change !== null ? null : noticeAt(stage, this.#picked, spot);
+    const stage = this.#stage(STILL);
+    return stage === null || this.#motion.change !== null
+      ? null
+      : noticeAt(stage, this.#picked, spot);
   }
 
   stop(): void {
     cancelAnimationFrame(this.#frame);
     this.#frame = 0;
-    this.#change = null;
+    this.#motion.stop();
   }
 
   #place({ canvas, unit, font }: Surface, { sort, groups }: Scene): Layout {
@@ -144,25 +145,16 @@ export class DayPicture {
 
   #tick(now: number): void {
     this.#frame = 0;
-    const change = this.#change;
-    if (change === null) return this.#paint(SETTLED);
-    const progress = progressOf(
-      change.kind,
-      change.started === null ? 0 : now - change.started,
-      this.#layout?.lanes.length ?? 0
-    );
-    if (progress.done) this.#change = null;
-    this.#paint(progress);
-    // 많은 날의 첫 장은 준비에 오래 걸려, 다 그린 다음 장부터 시간을 센다.
-    if (change.started === null) requestAnimationFrame((next) => (change.started = next));
-    if (!progress.done) this.#request();
+    this.#paint(this.#motion.advance(now, this.#layout?.lanes.length ?? 0));
+    if (this.#motion.running) this.#request();
   }
 
-  #stage({ position }: Progress, layout = this.#layout): Stage | null {
+  #stage({ progress: { position }, spreadMix }: Moment): Stage | null {
+    const layout = this.#layout;
     const surface = this.#surface;
-    if (surface === null || layout === null || this.#layout === null) return null;
-    const change = this.#change?.kind === 'move' ? this.#change : null;
-    const { sort, plotBottom, centers } = this.#layout;
+    if (surface === null || layout === null) return null;
+    const change = this.#motion.change?.kind === 'move' ? this.#motion.change : null;
+    const { sort, plotBottom, centers } = layout;
     const between = (from: number | null | undefined, to: number) =>
       from == null ? to : from + (to - from) * position;
     const before = change?.before;
@@ -173,23 +165,27 @@ export class DayPicture {
       font: surface.font,
       scaleMix: between(before == null ? null : scaleOf(before.sort), scaleOf(sort)),
       plotBottom: between(before?.plotBottom, plotBottom),
+      spreadMix,
       xOf: (index) => between(change?.from[index], centers[index] ?? 0)
     };
   }
 
-  #paint(progress: Progress): void {
-    const stage = this.#stage(progress);
+  #paint(moment: Moment): void {
+    const { progress, spreadMix } = moment;
+    const stage = this.#stage(moment);
     const surface = this.#surface;
     if (stage === null || surface === null) return;
     const { width, height } = surface.canvas;
-    this.#element.toggleAttribute('data-moving', !progress.done);
+    this.#element.toggleAttribute('data-moving', !progress.done || spreadMix < 1);
     stage.context.clearRect(0, 0, width, height);
-    const change = this.#change;
+    const { change } = this.#motion;
     if (change === null || change.kind === 'fade') this.#paintSettled(stage, progress);
     else this.#paintMoving(stage, progress, change);
+    // 점이 펴지는 동안에는 그려 둔 표시를 다시 쓰지 않는다.
+    if (spreadMix < 1) this.#captions = null;
   }
 
-  #paintMoving(stage: Stage, progress: Progress, change: Change): void {
+  #paintMoving(stage: Stage, progress: Moment['progress'], change: Change): void {
     const { layout } = stage;
     const { position, text } = progress;
     if (change.before !== null) paintBoxes({ ...stage, layout: change.before }, 1 - position);
@@ -207,7 +203,7 @@ export class DayPicture {
     this.#captions = null;
   }
 
-  #paintSettled(stage: Stage, { position, done }: Progress): void {
+  #paintSettled(stage: Stage, { position, done }: Moment['progress']): void {
     const { context } = stage;
     this.#captions ??= this.#prepare(stage);
     this.#put(context, this.#layers.back);
@@ -261,6 +257,19 @@ export class DayPicture {
 
 const newLayer = () => document.createElement('canvas');
 const keyOf = (lane: Lane) => lane.item.notice.auctionId;
+
+/** 같은 공고가 같은 차례로 있고, 넣은 순서만 새로 알게 됐다. */
+function gainsOrder(before: Layout, after: Layout): boolean {
+  return (
+    before.sort === after.sort &&
+    before.lanes.length === after.lanes.length &&
+    before.lanes.every((lane, index) => {
+      const next = after.lanes[index];
+      return next !== undefined && keyOf(lane) === keyOf(next) && !isOrdered(lane);
+    }) &&
+    after.lanes.some(isOrdered)
+  );
+}
 
 function gapOf({ item }: Lane): string | null {
   const top = item.mine?.top ?? null;

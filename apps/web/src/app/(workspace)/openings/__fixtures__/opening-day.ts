@@ -22,7 +22,7 @@ export function awarded(auctionId: string, over: Partial<Awarded> = {}): Awarded
     sidoCodeValueId: SIDO.gyeongnam,
     sigunguCodeValueId: GIMHAE,
     scheduledOpeningAt: '2026-11-23T01:00:00Z',
-    baseAmount: won('10000000'),
+    baseAmount: won('10000000.00'),
     floorRate: points('90.000'),
     state: 'awarded',
     floorBaseRate: points('90.1000'),

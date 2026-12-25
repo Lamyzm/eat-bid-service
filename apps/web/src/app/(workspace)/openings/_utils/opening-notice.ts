@@ -6,7 +6,7 @@ import type { OpeningDayAuctionWire, OpeningDayV1Response } from '@/api/opening-
 import { floorRateText } from '@/entities/notice/utils/floor-rate-text';
 import { noticeSubject } from '@/entities/notice/utils/notice-subject';
 import { timeText } from '@/shared/lib/kst-text';
-import { formatWon } from '@/shared/lib/number-format';
+import { formatWonAmount } from '@/shared/lib/number-format';
 import { shortFirmName } from '@/shared/lib/short-firm-name';
 
 import { basePercent, type BasePercent } from './base-percent';
@@ -138,7 +138,7 @@ function factsOf(
     place: place === '' ? null : place,
     sidoId: sidoCodeValueId,
     openingTime: timeText(auction.scheduledOpeningAt),
-    baseAmount: formatWon(auction.baseAmount.amount),
+    baseAmount: formatWonAmount(auction.baseAmount.amount),
     floorRate: auction.floorRate === null ? null : floorRateText(auction.floorRate.value),
     bidderCount: measured?.bidderCount ?? null,
     belowFloorCount: measured?.belowFloorCount ?? null

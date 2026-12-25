@@ -19,6 +19,9 @@ const RISE = { distance: 46, stretch: 1.25 };
 /** 하한선은 점이 모이기 시작한 뒤에 나온다. */
 const FLOOR_APPEARS = 0.55;
 
+/** 줄이 좁은 날 다른 업체 막대의 짙기다. */
+const NARROW_ALPHA = { above: 0.62, below: 0.95 };
+
 /** 낙찰받은 내 값의 동그라미는 이만큼 더 크다. */
 const WON_LARGER = 1.5;
 
@@ -57,8 +60,8 @@ export function paintMarks(
     collect(stage, lane, { x, appeared }, batch);
   });
   const sizes = sizesOf(stage);
-  paintCrowd(stage, batch.below, stage.colors.below, sizes.crowdAlpha ?? 0.95);
-  paintCrowd(stage, batch.above, stage.colors.above, sizes.crowdAlpha ?? 0.62);
+  paintCrowd(stage, batch.below, stage.colors.below, sizes.crowdAlpha ?? NARROW_ALPHA.below);
+  paintCrowd(stage, batch.above, stage.colors.above, sizes.crowdAlpha ?? NARROW_ALPHA.above);
   paintFloor(stage, batch.floor, sizes.floor);
   paintOwn(stage, batch, sizes);
 }
@@ -81,7 +84,7 @@ function collect(
     return from + (height - from) * eased;
   };
   const put = (points: Points, gap: number, along: number) =>
-    points.push(x + along * laneWidth, settle(heightOf(stage, lane, gap)));
+    points.push(x + along * laneWidth * stage.spreadMix, settle(heightOf(stage, lane, gap)));
   const crowd = (points: Points, { gaps, along }: Crowd) =>
     gaps.forEach((gap, index) => put(points, gap, along?.[index] ?? 0));
   if (appeared > FLOOR_APPEARS) batch.floor.push(x, floor);
@@ -96,12 +99,11 @@ function eachPoint(points: Points, paint: (x: number, y: number) => void): void 
   for (let i = 0; i < points.length; i += 2) paint(points[i] ?? 0, points[i + 1] ?? 0);
 }
 
-/** 줄이 넓으면 점, 좁으면 가로 막대다. 아주 좁으면 둥근 끝이 보이지 않아 네모로 칠한다. */
+/** 줄이 넓으면 점, 좁으면 가로 막대다. 아주 좁으면 둥근 끝이 보이지 않아 네모로, 막대끼리 겹치는 곳이 드러나게 옅게 칠한다. */
 function paintCrowd(stage: Stage, points: Points, color: string, alpha: number): void {
   const { context, layout } = stage;
   const { unit, pitch, laneWidth } = layout;
   context.fillStyle = color;
-  context.globalAlpha = alpha;
   if (hasLanes(layout)) {
     const dot = (laneWidth >= 150 * unit ? 7.4 : 6) * unit;
     const spread = isSpread(layout);
@@ -115,9 +117,10 @@ function paintCrowd(stage: Stage, points: Points, color: string, alpha: number):
   } else {
     const width = Math.max(0.7, Math.min(pitch * 0.78, 5.5 * unit));
     const height = Math.max(1.2, Math.min(2.2, pitch)) * unit;
+    context.globalAlpha = alpha;
     eachPoint(points, (x, y) => context.fillRect(x - width / 2, y - height / 2, width, height));
+    context.globalAlpha = 1;
   }
-  context.globalAlpha = 1;
 }
 
 function paintFloor(stage: Stage, points: Points, height: number): void {

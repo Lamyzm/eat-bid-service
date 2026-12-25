@@ -1,5 +1,6 @@
 /** @module 책임: 내 값이 낙찰과 얼마나 떨어졌는지 하루 그림의 한마디로 말한다: `0.150%p 위`, `12원 아래`, `낙찰`, `하한미달`. */
 import { compareDecimals, decimalScale, sumAtScale, scaledText } from '@/shared/lib/decimal-sum';
+import { formatWonAmount } from '@/shared/lib/number-format';
 
 import { MILLI_PER_POINT, type BasePercent } from './base-percent';
 import type { MyEntry } from './my-notices';
@@ -18,5 +19,5 @@ export function gapText(entry: MyEntry, award: BasePercent): string | null {
   const [high, low] = order > 0 ? [submittedWon, awardedWon] : [awardedWon, submittedWon];
   const scale = decimalScale([high, low]);
   const difference = sumAtScale([high], scale) - sumAtScale([low], scale);
-  return `${scaledText(difference, scale)}원 ${order > 0 ? '위' : '아래'}`;
+  return `${formatWonAmount(scaledText(difference, scale))} ${order > 0 ? '위' : '아래'}`;
 }

@@ -53,7 +53,7 @@ function NoticeFacts({ item: { notice } }: { readonly item: DayItem }) {
     `${notice.openingTime} 개찰`,
     notice.item,
     `기초금액 ${notice.baseAmount}`,
-    notice.floorRate === null ? null : `하한율 ${notice.floorRate}`
+    notice.floorRate
   ].filter((fact) => fact !== null);
   return (
     <>

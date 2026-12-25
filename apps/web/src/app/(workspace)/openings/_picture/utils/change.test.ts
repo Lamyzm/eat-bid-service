@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { changeKind, progressOf } from './change';
+import { changeKind, fannedOut, progressOf } from './change';
 
 describe('하루 그림이 바뀌는 방법', () => {
   test('처음에는 나타나고, 그 뒤에는 옮겨 가며, 900건을 넘는 날은 겹쳐 바뀐다', () => {
@@ -23,5 +23,11 @@ describe('하루 그림이 바뀌는 방법', () => {
   test('옮겨 가는 줄은 앞자리에서 떠나 새 자리에서 멈춘다', () => {
     expect(progressOf('move', 0, 10).position).toBe(0);
     expect(progressOf('move', 950, 10)).toMatchObject({ position: 1, text: 1, done: true });
+  });
+
+  test('명단이 늦게 오면 모여 있던 점이 옆으로 펴진 뒤 멈춘다', () => {
+    expect(fannedOut(0)).toBe(0);
+    expect(fannedOut(200)).toBeGreaterThan(0.5);
+    expect(fannedOut(500)).toBe(1);
   });
 });

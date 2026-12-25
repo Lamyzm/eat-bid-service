@@ -188,7 +188,7 @@ export const dotTravel = Object.freeze({
 
 /**
  * 개찰 하루 그림이 바뀌는 시간이다(PDR-0040 `크기와 움직임`). 처음에는 왼쪽 줄부터 나타나고(`appear`), 순서나 지역을 바꾸면 줄이 새 자리로 옮겨
- * 가며(`move`), 공고가 아주 많은 날에는 두 장을 겹쳐 바꾼다(`fade`).
+ * 가며(`move`), 공고가 아주 많은 날에는 두 장을 겹쳐 바꾼다(`fade`). 명단이 늦게 오면 모여 있던 점이 넣은 순서대로 옆으로 펴진다(`fan`).
  */
 export const dayPictureTime = Object.freeze({
   appear: Object.freeze({
@@ -201,7 +201,8 @@ export const dayPictureTime = Object.freeze({
     textLasts: elapsedSeconds(0.5)
   }),
   move: Object.freeze({ lasts: elapsedSeconds(0.95), travel: elapsedSeconds(0.9) }),
-  fade: Object.freeze({ lasts: elapsedSeconds(0.3) })
+  fade: Object.freeze({ lasts: elapsedSeconds(0.3) }),
+  fan: Object.freeze({ lasts: elapsedSeconds(0.5) })
 });
 
 /**

@@ -30,5 +30,8 @@ export function usePickedNotice(items: readonly DayItem[], homeSido: string | nu
     [places]
   );
   const index = (pickedId === null ? undefined : places.get(pickedId)) ?? first;
+  // 처음 골라 둔 공고도 기억한다. 기억하지 않으면 순서만 바꿔도 다른 공고로 넘어간다.
+  const shownId = index === null ? null : (items[index]?.notice.auctionId ?? null);
+  if (shownId !== null && shownId !== pickedId) setPickedId(shownId);
   return { index, item: index === null ? null : (items[index] ?? null), pick };
 }

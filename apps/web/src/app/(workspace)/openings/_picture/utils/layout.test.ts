@@ -52,6 +52,7 @@ const stageOf = (placed: Layout): Stage => ({
   colors: {} as Stage['colors'],
   font: () => '',
   scaleMix: placed.sort === 'floor' ? 0 : 1,
+  spreadMix: 1,
   plotBottom: placed.plotBottom,
   xOf: (index) => placed.centers[index] ?? 0
 });
