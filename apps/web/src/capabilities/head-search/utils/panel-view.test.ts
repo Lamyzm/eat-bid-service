@@ -21,11 +21,11 @@ const menus: HeadSearchMenuGroup[] = [
     label: '결과',
     items: [
       { title: '내 공고', url: '/results' },
-      { title: '내 지역 다른 공고', url: '/results/others' }
+      { title: '내 지역 최근 30일 낙찰', url: '/results/others' }
     ]
   },
   { label: '넣을 공고', items: [{ title: '넣을 공고', url: '/work' }] },
-  { label: '성적', items: [{ title: '사업장별 성적', url: '/review' }] }
+  { label: '도움말', items: [{ title: '도움말', url: '/help' }] }
 ];
 
 const empty: HeadSearchV1Response = {
@@ -110,7 +110,7 @@ describe('빈 칸 판(#1326)', () => {
       { businesses: [{ businessId: '1', name: '해오름푸드' }] }
     );
     expect(shown).toMatchObject({ kind: 'home', recent: null, businesses: null });
-    expect(labels(shown)).toEqual(['내 공고', '내 지역 다른 공고', '넣을 공고', '사업장별 성적']);
+    expect(labels(shown)).toEqual(['내 공고', '내 지역 최근 30일 낙찰', '넣을 공고', '도움말']);
   });
 
   test('지금 화면 하나만 칠한다 — 아래 주소에서 위 탭까지 칠하지 않는다', () => {
@@ -119,7 +119,7 @@ describe('빈 칸 판(#1326)', () => {
         .flatMap((group) => group.items)
         .filter((item) => item.current)
         .map((item) => item.label);
-    expect(current('/results/others')).toEqual(['내 지역 다른 공고']);
+    expect(current('/results/others')).toEqual(['내 지역 최근 30일 낙찰']);
     expect(current('/results')).toEqual(['내 공고']);
     expect(current('/organizations/41')).toEqual([]);
   });
@@ -134,12 +134,11 @@ describe('빈 칸 판(#1326)', () => {
 
 describe('친 글로 찾은 판(#1326)', () => {
   test('한 글자는 맞는 화면과 두 글자부터 찾는다는 안내를 둔다', () => {
-    const shown = view('성', { kind: 'short' }, { firms: true });
+    const shown = view('결', { kind: 'short' }, { firms: true });
     expect(shown).toMatchObject({ kind: 'results', tip: oneCharTip(true) });
     expect(statusOf(shown)).toEndWith(oneCharTip(true));
     expect(groupsOf(shown)[0]?.items.map((item) => [item.label, item.sub, item.href])).toEqual([
-      ['성적', '메뉴', '/review'],
-      ['사업장별 성적', '성적 화면', '/review']
+      ['결과', '메뉴', '/results']
     ]);
   });
 
@@ -149,7 +148,7 @@ describe('친 글로 찾은 판(#1326)', () => {
     expect(groupsOf(shown)[0]?.items[0]).toMatchObject({
       label: '경남 김해시',
       sub: '참가제한지역',
-      href: '/analysis?r=7651'
+      href: '/work?area=7651'
     });
     expect(groupsOf(shown)[1]?.items[0]).toMatchObject({
       label: '김해가온초등학교',
@@ -229,7 +228,7 @@ describe('친 글로 찾은 판(#1326)', () => {
   });
 
   test('못 읽었으면 까닭을 보이고 맞는 화면은 남긴다', () => {
-    const shown = view('성적', { kind: 'failed' });
+    const shown = view('결과', { kind: 'failed' });
     expect(shown).toMatchObject({ kind: 'results', tip: FAILED_STATUS, status: FAILED_STATUS });
     expect(groupNames(shown)).toEqual(['화면']);
   });

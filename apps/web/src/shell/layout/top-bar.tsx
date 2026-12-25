@@ -1,6 +1,6 @@
 /**
- * @module 책임: 위 머리 한 줄(로고·메뉴 넷·찾기 자리·화면이 끼우는 자리·계정 자리)의 배치와 높이를 소유한다. 모든 화면에서 한 폭으로 서서 화면을 옮겨도
- * 움직이지 않고, 스크롤하면 유리로 붙는다(유리와 폭의 값은 workspace-layout.css).
+ * @module 책임: 위 머리 한 줄(로고·메뉴·찾기 자리·화면이 끼우는 자리·계정 자리)의 배치와 높이를 소유한다. 모든 화면에서 한 폭으로 서서 화면을 옮겨도
+ * 움직이지 않고, 좁은 창에서는 메뉴가 둘째 줄로 내려가며, 스크롤하면 유리로 붙는다(유리와 폭의 값은 workspace-layout.css).
  */
 import { DockSlotHost } from '@/shared/ui/workspace-dock-slots';
 
@@ -38,12 +38,15 @@ export function TopBar({ brandTo = 'dashboard', account, operatorGate, search }:
           화면에서 로고 x와 제목 x가 맞는다(#305). */}
       <div data-slot='workspace-header-inner' className='flex h-full items-center gap-4'>
         <BrandLink to={brandTo} />
-        <div className='flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]'>
-          {/* 이용권과 상관없이 메뉴 넷이 열린다(2026-12-19 사장님 결정, #1157). 앞으로 넣을 값만 화면 안에서 가려진다. */}
+        <div
+          data-slot='workspace-menu-row'
+          className='flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]'
+        >
+          {/* 이용권과 상관없이 메뉴가 모두 열린다(2026-12-19 사장님 결정, #1157). 앞으로 넣을 값만 화면 안에서 가려진다. */}
           <LinkNav label='주 메뉴' items={mainMenu} variant='menu' />
           {operatorGate?.(
             <span data-slot='workspace-operator-menu' className='contents'>
-              <span aria-hidden className='mx-2 h-6 w-px shrink-0 bg-line' />
+              <span aria-hidden className='mx-0.5 h-6 w-px shrink-0 bg-line xl:mx-2' />
               <LinkNav label='운영 메뉴' items={operatorMenu} variant='menu' />
             </span>
           )}

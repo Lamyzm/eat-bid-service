@@ -104,7 +104,7 @@
   변환하지 않는다. 상세 계약은 ADR 0018을 따른다.
 - Button primitive는 시각·접근성·공통 press motion만 소유한다. 인증·권한·로깅·command는 capability의
   action component에서 합성한다.
-- canonical 업무 route는 `ApplicationShell`의 위 머리(로고·메뉴 넷·계정 자리) chrome을 공유한다(screen-system §4).
+- canonical 업무 route는 `ApplicationShell`의 위 머리(로고·메뉴·계정 자리) chrome을 공유한다(screen-system §4).
   route layout에서 같은 셸 markup을 복제하거나 기획 없이 navigation 항목을 추가하지 않는다.
 
 ## 화면 상태

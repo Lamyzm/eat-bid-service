@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 `내 지역 다른 공고` 판을 조립한다 — 주소의 사업장 고름을 읽어 그 사업장들의 지난 30일 낙찰을 쪽으로 읽고, 지역 미정·옛
+ * @module 책임: 결과 `내 지역 최근 30일 낙찰` 판을 조립한다 — 주소의 사업장 고름을 읽어 그 사업장들의 지난 30일 낙찰을 쪽으로 읽고, 지역 미정·옛
  * 코드 지역·빈 목록·목록을 답 상자·조건 줄(기간 글·사업장 고르기)·목록·다음 쪽 자리에 놓는다(확정 시안 core9 result.html).
  */
 'use client';
@@ -38,21 +38,21 @@ export function OthersAwards({
   if (read.kind === 'pending') return <OthersScreenSkeleton />;
   if (read.kind === 'forbidden')
     return (
-      <ResultsBoard label='내 지역 다른 공고'>
+      <ResultsBoard label='내 지역 최근 30일 낙찰'>
         <ForbiddenNotice />
       </ResultsBoard>
     );
   if (read.kind === 'failed')
     return (
-      <ResultsBoard label='내 지역 다른 공고'>
-        <ReadFailure subject='내 지역 다른 공고' onRetry={read.retry} />
+      <ResultsBoard label='내 지역 최근 30일 낙찰'>
+        <ReadFailure subject='내 지역 최근 30일 낙찰' onRetry={read.retry} />
       </ResultsBoard>
     );
   const view = presentAwards(read.response);
   const picked = businesses.find((business) => business.id === control.conditions.businessIds[0]);
   const subject = picked === undefined || businesses.length < 2 ? null : shortFirmName(picked.name);
   return (
-    <ResultsBoard label='내 지역 다른 공고'>
+    <ResultsBoard label='내 지역 최근 30일 낙찰'>
       <ResultsTop
         hero={
           view.kind === 'area-unset' ? null : (

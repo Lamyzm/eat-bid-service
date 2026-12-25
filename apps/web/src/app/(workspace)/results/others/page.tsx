@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 `내 지역 다른 공고` route에서 고른 사업장을 읽고, 첫 읽기를 Suspense 안에서 실행해 브라우저 캐시로 넘긴 뒤 화면을
+ * @module 책임: 결과 `내 지역 최근 30일 낙찰` route에서 고른 사업장을 읽고, 첫 읽기를 Suspense 안에서 실행해 브라우저 캐시로 넘긴 뒤 화면을
  * 조립한다.
  */
 import { HydrationBoundary } from '@tanstack/react-query';
@@ -24,7 +24,7 @@ import { scopeOfSession } from '../_utils/results-scope';
 import { businessIdsOf, resultsSearchParsers } from '../_utils/results-search';
 import { loadAreaAwards, type AreaAwardsPageView } from './load-area-awards';
 
-export const metadata = constructMetadata({ title: '내 지역 다른 공고' });
+export const metadata = constructMetadata({ title: '내 지역 최근 30일 낙찰' });
 
 type Props = PageProps<'/results/others'>;
 const loadSearch = createLoader(resultsSearchParsers);

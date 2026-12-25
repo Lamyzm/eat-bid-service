@@ -219,7 +219,9 @@ test.describe('키보드', () => {
 
   test('Ctrl K로 열었다 Esc로 닫으면 보던 자리로 초점이 돌아간다', async ({ page }) => {
     await open(page, 1366);
-    const seat = page.getByRole('link', { name: '성적', exact: true }).first();
+    const seat = page
+      .getByRole('navigation', { name: '주 메뉴' })
+      .getByRole('link', { name: '홈', exact: true });
     await seat.focus();
     await page.keyboard.press('Control+k');
     const dialog = page.getByRole('dialog', { name: '찾기' });

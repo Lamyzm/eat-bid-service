@@ -5,23 +5,23 @@
  */
 import type { Route } from 'next';
 
-import { buildAnalysisRoute, type AnalysisRoute } from '@/routing/analysis';
 import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
 import { buildFirmRoute, type FirmRoute, type FirmSearchRoute } from '@/routing/firm';
 import type { ResultsRoute } from '@/routing/results';
 import { buildSchoolRoute, type SchoolRoute } from '@/routing/school';
+import { buildWorkRoute, type WorkRoute } from '@/routing/work';
 import { withJosa } from '@/shared/lib/josa';
 import type { Icons } from '@/shared/ui/icons';
 
 /** 줄이 갈 주소다. 메뉴는 화면 주소, 찾기 결과는 routing builder가 만든 값 붙은 주소다. */
 export type SearchHref =
   | Route
-  | AnalysisRoute
   | SchoolRoute
   | AuctionRoute
   | ResultsRoute
   | FirmRoute
-  | FirmSearchRoute;
+  | FirmSearchRoute
+  | WorkRoute;
 
 interface PlaceRow {
   readonly name: string;
@@ -58,7 +58,7 @@ export const PLACES = {
     byName: true,
     typed: '지역',
     sample: '경남 김해',
-    href: (id) => buildAnalysisRoute({ areaId: id, period: '12m', businessId: null })
+    href: (id) => buildWorkRoute({ areaIds: [id] })
   },
   auction: {
     name: '공고',

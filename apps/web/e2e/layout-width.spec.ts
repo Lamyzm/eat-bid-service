@@ -192,13 +192,14 @@ test('넓은 창에서 가운데 화면과 꽉 채움 화면을 앱 안에서 �
   await page.goto('/results/others');
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '가운데 화면의 머리').toBe(0);
-  await page.getByRole('link', { name: '성적', exact: true }).click();
-  await expect(page).toHaveURL(/\/review/);
-  await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
+  await page.getByRole('link', { name: '넣을 공고', exact: true }).click();
+  await expect(page).toHaveURL(/\/work/);
+  const notices = page.locator('#main-content h1', { hasText: '넣을 공고' });
+  await expect(notices).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
   await page.goBack();
   await expect(page).toHaveURL(/\/results\/others/);
-  await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeHidden();
+  await expect(notices).toBeHidden();
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '돌아온 가운데 화면의 머리').toBe(0);
 });

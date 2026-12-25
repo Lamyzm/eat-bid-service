@@ -6,8 +6,8 @@ import type { FirmBidRowWire, FirmProfileReadyWire } from '@eatbid/contracts/api
 import { Temporal } from '@eatbid/domain';
 import { dayText, timeText } from '@eatbid/state-words';
 
-import { buildAnalysisRoute } from '@/routing/analysis';
 import { buildFirmRoute } from '@/routing/firm';
+import { buildWorkRoute } from '@/routing/work';
 import { formatCount, formatValuePercent, groupDigits } from '@/shared/lib/number-format';
 import type { FactItem } from '@/shared/ui/fact-list';
 
@@ -61,11 +61,7 @@ export function presentHeading(profile: FirmProfileReadyWire, mine: MyFirms): Fi
         ? null
         : {
             text: areaText(firm.mainArea.label, firm.mainArea.code),
-            href: buildAnalysisRoute({
-              areaId: firm.mainArea.codeValueId,
-              period: '12m',
-              businessId: null
-            })
+            href: buildWorkRoute({ areaIds: [firm.mainArea.codeValueId] })
           },
     facts
   };
