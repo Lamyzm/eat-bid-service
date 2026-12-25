@@ -1,6 +1,7 @@
 /** @module 책임: `내 지역 최근 30일 낙찰`(`/results/others`)가 지난 30일 낙찰 총수와 낙찰 업체 실명을 보이고 줄을 더 펼치는지 확인한다. 이 화면을 걷는 일은 #1185가 맡는다. */
 import { expect, test } from '@playwright/test';
 
+import { hydrated } from './support/hydrated';
 import { expectOneAnswerNumber } from './support/screen-checks';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
@@ -23,7 +24,12 @@ test('내 지역 최근 30일 낙찰는 지난 30일 낙찰 총수와 낙찰 업
   await expect(rows.locator('.awards-cell-part').first()).toHaveText(/^\d+곳$/, {
     useInnerText: true
   });
-  await page.getByRole('button', { name: '30건 더 보기 (30/164)' }).click();
+  // 개발 서버의 StrictMode는 화면을 이어받은 직후 effect를 한 번 풀었다가 다시 건다. 그 틈에 누르면 구독이 풀리면서 방금 낸 조회가 취소되고 줄이 30에 머문다. 운영
+  // 빌드는 effect를 다시 걸지 않는다. 단추에 React가 붙은 것을 보고, 밀린 effect까지 끝나 브라우저가 쉴 때 누른다.
+  const more = page.getByRole('button', { name: '30건 더 보기 (30/164)' });
+  await hydrated(more);
+  await page.evaluate(() => new Promise((resolve) => requestIdleCallback(resolve)));
+  await more.click();
   await expect(rows).toHaveCount(60);
   await expectOneAnswerNumber(page);
 });

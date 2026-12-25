@@ -32,11 +32,26 @@ export const RESULT_LABEL: Readonly<Record<NoticeResult, string>> = {
   'roster-pending': '명단 나오기 전'
 };
 
-/** `낙찰 1건, 하한 위 3건, 하한미달 6건`. 좋은 결과부터 쓰고 0건인 결과는 뺀다. */
+export interface ResultPart {
+  readonly result: NoticeResult;
+  /** `하한 위 3건`. */
+  readonly text: string;
+}
+
+/** 결과마다의 건수를 좋은 결과부터 늘어놓는다. 0건인 결과는 뺀다. */
+export function resultParts(countOf: (result: NoticeResult) => number): readonly ResultPart[] {
+  return RESULT_ORDER.map((result) => ({ result, count: countOf(result) }))
+    .filter(({ count }) => count > 0)
+    .map(({ result, count }) => ({
+      result,
+      text: `${RESULT_LABEL[result]} ${formatCount(count)}`
+    }));
+}
+
+/** `낙찰 1건, 하한 위 3건, 하한미달 6건`. */
 export function resultSummary(countOf: (result: NoticeResult) => number): string {
-  return RESULT_ORDER.map((result) => [RESULT_LABEL[result], countOf(result)] as const)
-    .filter(([, count]) => count > 0)
-    .map(([label, count]) => `${label} ${formatCount(count)}`)
+  return resultParts(countOf)
+    .map(({ text }) => text)
     .join(', ');
 }
 

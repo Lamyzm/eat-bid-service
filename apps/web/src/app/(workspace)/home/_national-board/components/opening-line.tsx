@@ -1,7 +1,7 @@
 /** @module 책임: 고른 지역의 오늘 개찰 가운데 몇 건이 남았는지는 글로, 결과가 얼마나 나왔는지는 막대로 그린다. 오늘 개찰이 없으면 다음 개찰일을 말한다. */
 import { formatCount } from '@/shared/lib/number-format';
 import { FlowNumber } from '@/shared/ui/flow-number';
-import { Progress } from '@/shared/ui/progress';
+import { RowFill } from '@/shared/ui/grow-bar';
 
 import type { OpeningProgress } from '../utils/present-regions';
 
@@ -56,6 +56,7 @@ function OpeningText({ parts }: { readonly parts: readonly (string | number)[] }
               key={index}
               value={part}
               kind={{ kind: 'count', unit: '건' }}
+              followed={index < parts.length - 1}
               className='font-bold text-ink-1'
             />
           ) : (
@@ -70,11 +71,8 @@ function OpeningText({ parts }: { readonly parts: readonly (string | number)[] }
 /** 결과가 나온 비율이다. 글이 같은 것을 말하므로 읽기 도구에는 감춘다. */
 function OpeningBar({ openings, left }: { readonly openings: number; readonly left: number }) {
   return (
-    <Progress
-      aria-hidden
-      value={openings - left}
-      max={openings}
-      className='mt-2 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-line'
-    />
+    <span aria-hidden className='relative mt-2 block h-1.5 overflow-hidden rounded-full bg-line'>
+      <RowFill share={(openings - left) / openings} className='rounded-full bg-primary' />
+    </span>
   );
 }

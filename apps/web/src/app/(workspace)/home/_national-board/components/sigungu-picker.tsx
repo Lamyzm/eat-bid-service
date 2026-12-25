@@ -4,6 +4,7 @@
 import type { CSSProperties } from 'react';
 
 import { groupDigits } from '@/shared/lib/number-format';
+import { FlowText } from '@/shared/ui/flow-number';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
 import type { SigunguBoard, SigunguTile } from '../utils/present-regions';
@@ -68,7 +69,9 @@ function Tile({ tile }: { readonly tile: SigunguTile }) {
       className='pressable relative isolate h-auto min-w-0 cursor-pointer flex-col gap-0 overflow-hidden rounded-nav p-0 hover:bg-transparent aria-pressed:bg-transparent'
     >
       <span data-slot='sigungu-name'>{shortName}</span>
-      <span data-slot='sigungu-count'>{count === 0 ? '–' : groupDigits(count)}</span>
+      <span data-slot='sigungu-count'>
+        <FlowText>{count === 0 ? '–' : groupDigits(count)}</FlowText>
+      </span>
     </ToggleGroupItem>
   );
 }

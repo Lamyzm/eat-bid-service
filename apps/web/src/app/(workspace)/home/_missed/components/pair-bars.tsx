@@ -9,6 +9,8 @@ import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
+import { ColumnBar } from '@/shared/ui/grow-bar';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
 import {
@@ -32,10 +34,16 @@ export function PairBars({ wins: { figures, months } }: { readonly wins: ReplayW
     <div data-slot='pair-bars' data-digits={pairDigits(bars)}>
       <TileLegend>
         <LegendMark className={MINE}>
-          내 낙찰 <b>{formatCount(shown?.mine.count ?? figures.won)}</b>
+          내 낙찰{' '}
+          <b>
+            <FlowText>{formatCount(shown?.mine.count ?? figures.won)}</FlowText>
+          </b>
         </LegendMark>
         <LegendMark className={EATBID}>
-          {EATBID_NAME} <b>{formatCount(shown?.eatbid.count ?? figures.replayWon)}</b>
+          {EATBID_NAME}{' '}
+          <b>
+            <FlowText>{formatCount(shown?.eatbid.count ?? figures.replayWon)}</FlowText>
+          </b>
         </LegendMark>
         <span data-slot='pair-period'>{shown?.label ?? '최근 1년'}</span>
       </TileLegend>
@@ -105,12 +113,14 @@ function MonthPair({
 
 function Bar({ count, share, mark }: PairBar['mine'] & { readonly mark: string }) {
   return (
-    <span className='flex h-full w-[42%] max-w-6.5 min-w-0 flex-col justify-end'>
-      <span data-slot='pair-over'>{count}</span>
-      <span
-        className={cn('min-h-0.5 rounded-t-badge', mark)}
-        style={{ height: `calc((100% - var(--pair-over)) * ${share})` }}
-      />
-    </span>
+    <ColumnBar
+      share={share}
+      className='h-full w-[42%] max-w-6.5 min-w-0 flex-none [--over:var(--pair-over)]'
+      barClassName={mark}
+    >
+      <span data-slot='pair-over'>
+        <FlowText>{String(count)}</FlowText>
+      </span>
+    </ColumnBar>
   );
 }
