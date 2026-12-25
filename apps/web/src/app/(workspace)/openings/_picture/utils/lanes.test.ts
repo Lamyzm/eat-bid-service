@@ -107,4 +107,30 @@ describe('명단을 받은 날의 줄', () => {
     expect(rounded(lane.above.gaps)).toEqual([0.15]);
     expect(rounded(lane.below.gaps)).toEqual([-0.05]);
   });
+
+  test('낙찰률이 같은 값을 넣은 곳이 둘이면 어느 업체인지 정하지 않고 가운데에 둔다', () => {
+    const tied = {
+      ...roster,
+      rows: [
+        rosterRow('901', '90.2000', '9020000', '2026-11-23T00:10:00Z'),
+        rosterRow('904', '90.2000', '9020000', '2026-11-23T00:20:00Z')
+      ]
+    } as unknown as typeof roster;
+    const { items } = viewOf('all');
+    const none = rostersInOrder([tied], items, new Map());
+    expect(none.get('1')?.some(({ won }) => won)).toBe(false);
+    const lane = laneOf('all', none);
+    expect(rounded([lane.award.gap, lane.award.along])).toEqual([0.1, 0]);
+    expect(lane.above.gaps.length + lane.below.gaps.length).toBe(2);
+
+    const won = items.map((item) => ({
+      ...item,
+      mine: item.mine && {
+        ...item.mine,
+        entries: item.mine.entries.map((entry) => ({ ...entry, won: entry.businessId === '11' }))
+      }
+    }));
+    const mine = rostersInOrder([tied], won, new Map([['904', '11']]));
+    expect(mine.get('1')?.map(({ won: awarded }) => awarded)).toEqual([false, true]);
+  });
 });

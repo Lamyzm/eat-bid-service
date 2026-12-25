@@ -51,7 +51,7 @@ function laneOf(item: DayItem, everyEntry: boolean, rosters: RostersInOrder | nu
   const { notice, mine } = item;
   const floor = notice.floor.percent;
   const top = mine?.top ?? null;
-  const entries = everyEntry ? (mine?.entries ?? []) : top === null ? [] : [top];
+  const entries = everyEntry ? (mine?.entries ?? []) : [top].filter((entry) => entry !== null);
   const recommended =
     everyEntry && top !== null && top.recommended !== null ? top.recommended.percent - floor : null;
   const base = { item, group: notice.group, floor, recommended };

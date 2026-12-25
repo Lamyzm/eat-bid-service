@@ -40,7 +40,11 @@ export function useLanes(view: DayView, width: number | null): Lanes {
         groups.map((group) => group.items.length)
       )
     });
-  const ids = useMemo(() => items.map(({ notice }) => notice.auctionId).toSorted(), [items]);
+  // 명단을 받지 않는 날에는 key에 공고를 담지 않는다. 2,000건이 넘는 날에는 훑을 때마다 그 id를 모두 읽어 key를 만든다.
+  const ids = useMemo(
+    () => (wide ? items.map(({ notice }) => notice.auctionId).toSorted() : []),
+    [wide, items]
+  );
   const query = auctionQueries.rosters(ids);
   const { data } = useQuery({ ...query, queryFn: wide ? query.queryFn : skipToken });
   const rosters = useMemo(

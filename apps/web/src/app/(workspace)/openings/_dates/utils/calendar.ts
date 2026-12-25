@@ -25,10 +25,22 @@ const STEPS: Readonly<Partial<Record<string, number>>> = {
 };
 const MONTHS: Readonly<Partial<Record<string, 1 | -1>>> = { PageUp: -1, PageDown: 1 };
 
+export interface CalendarDay {
+  readonly day: string;
+  /** 고른 지역의 공고 수다. 개찰이 있는 날이어도 그 지역에서는 0건일 수 있다. */
+  readonly count: number;
+}
+
 export interface OpenDays {
   /** 누를 수 있는 날들이다. 이른 날부터다. */
   readonly days: readonly string[];
   readonly isOpen: (day: string) => boolean;
+}
+
+/** 공고가 한 건도 없는 날의 단추는 꺼져 있어 초점이 서지 못한다. */
+export function openDaysOf(days: readonly CalendarDay[]): OpenDays {
+  const open = new Set(days.filter(({ count }) => count > 0).map(({ day }) => day));
+  return { days: Array.from(open), isOpen: (day) => open.has(day) };
 }
 
 /** 누른 자판이 옮겨 갈 날이다. 달력이 받지 않는 자판이거나 더 갈 날이 없으면 null이다. */

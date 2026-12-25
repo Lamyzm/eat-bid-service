@@ -8,8 +8,15 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 import type { DayView } from '@/app/(workspace)/openings/_utils/day-view';
 
-/** @param jump 그림에 없는 공고로 건너뛴 횟수다. 0이면 건너뛰지 않은 것이다. */
-export function useTablePlace(view: DayView, jump: number): RefObject<HTMLDivElement | null> {
+/**
+ * @param toHidden 그림에 없는 공고로 건너뛰는 중이다.
+ * @param onArrive 건너뛰기를 마쳤다. 남겨 두면 다른 화면에 다녀오거나 표가 새로 설 때 보던 자리와 초점을 다시 빼앗는다.
+ */
+export function useTablePlace(
+  view: DayView,
+  toHidden: boolean,
+  onArrive: () => void
+): RefObject<HTMLDivElement | null> {
   const box = useRef<HTMLDivElement>(null);
   const placed = useRef(view);
 
@@ -20,12 +27,14 @@ export function useTablePlace(view: DayView, jump: number): RefObject<HTMLDivEle
   }, [view]);
 
   useEffect(() => {
-    if (jump === 0 || box.current === null) return;
+    if (!toHidden || box.current === null) return;
     const title = box.current.querySelector<HTMLElement>('[data-hidden-title]');
-    if (title === null) return;
-    showTitle(box.current, title);
-    title.focus({ preventScroll: true });
-  }, [jump]);
+    if (title !== null) {
+      showTitle(box.current, title);
+      title.focus({ preventScroll: true });
+    }
+    onArrive();
+  }, [toHidden, onArrive]);
 
   return box;
 }

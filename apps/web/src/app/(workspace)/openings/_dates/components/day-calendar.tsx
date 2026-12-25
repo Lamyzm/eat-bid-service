@@ -12,18 +12,20 @@ import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
-import { dayAfterKey, dayInMonth, monthOf, monthWeeks } from '../utils/calendar';
+import {
+  dayAfterKey,
+  dayInMonth,
+  monthOf,
+  monthWeeks,
+  openDaysOf,
+  type CalendarDay
+} from '../utils/calendar';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
-export interface CalendarDay {
-  readonly day: string;
-  readonly count: number;
-}
-
 export interface DayCalendarProps {
   readonly day: string;
-  /** 공고가 있는 날만, 이른 날부터다. */
+  /** 개찰이 있는 날들이다. 이른 날부터이고, 고른 지역의 공고는 0건일 수 있다. */
   readonly days: readonly CalendarDay[];
   readonly from: string;
   readonly today: string;
@@ -63,13 +65,10 @@ function MonthPanel({ day, days, from, today, onDay }: DayCalendarProps) {
   const [focused, setFocused] = useState(day);
   const grid = useRef<HTMLTableElement>(null);
   const counts = useMemo(() => new Map(days.map((entry) => [entry.day, entry.count])), [days]);
-  const open = useMemo(
-    () => ({ days: Array.from(counts.keys()), isOpen: (value: string) => counts.has(value) }),
-    [counts]
-  );
+  const open = useMemo(() => openDaysOf(days), [days]);
   // Tab은 달마다 한 칸에만 선다. 나머지는 화살표로 옮긴다.
   const stop =
-    monthOf(focused) === month && counts.has(focused) ? focused : dayInMonth(month, open.days);
+    monthOf(focused) === month && open.isOpen(focused) ? focused : dayInMonth(month, open.days);
 
   function moveFocus(next: string) {
     setFocused(next);

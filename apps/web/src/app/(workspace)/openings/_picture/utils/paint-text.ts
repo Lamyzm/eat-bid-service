@@ -5,11 +5,10 @@ import { formatCount } from '@/shared/lib/number-format';
 import { fitText, roundBox, writeText } from './brush';
 import { AWARD_FONT, TEXT_GAP, TICK_RIGHT, TITLE_FONT, type Captions } from './captions';
 import type { Box, Layout } from './layout';
-import { ticksOf } from './paint-boxes';
+import { NAME_ROWS } from './names';
+import { ticksOf } from './scale';
 import { heightAt, type Stage } from './stage';
 
-/** 줄 아래 내 공고 이름이 서는 높이다. 가리킨 자리를 찾을 때도 쓴다. */
-export const NAME_ROWS = [20, 37] as const;
 const FEW_ROWS = { school: 18, award: 35, gap: 52 };
 const COUNT_ROW = 15;
 /** 업체 적은 순에서 참여 업체 수를 적는 줄의 수다. */
@@ -40,7 +39,7 @@ function paintScale(stage: Stage, box: Box, floor: Captions['floors'][number]): 
   const { context, layout, colors, font } = stage;
   const { unit } = layout;
   const x = box.x + TICK_RIGHT * unit;
-  for (const { at, label } of ticksOf(box)) {
+  for (const { at, label } of ticksOf(box.group)) {
     const y = heightAt(stage, at);
     if (floor !== null && !floor.apart && Math.abs(y - floor.y) <= TEXT_GAP * unit) continue;
     writeText(

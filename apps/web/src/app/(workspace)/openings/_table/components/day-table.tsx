@@ -21,20 +21,22 @@ const HIDDEN_ON_PHONE = 2;
 
 export const DayTable = memo(function DayTable({
   view,
-  jump,
+  toHidden,
   dim,
+  onArrive,
   onPick
 }: {
   readonly view: DayView;
-  /** 그림에 없는 공고로 건너뛴 횟수다. 바뀌면 그 묶음으로 옮긴다. */
-  readonly jump: number;
+  /** 그림에 없는 공고로 건너뛰는 중이다. 그 묶음으로 옮기고 나면 `onArrive`로 알린다. */
+  readonly toHidden: boolean;
   readonly dim: boolean;
+  readonly onArrive: () => void;
   /** 가리키거나 초점이 간 공고다. */
   readonly onPick: (auctionId: string) => void;
 }) {
-  const box = useTablePlace(view, jump);
+  const box = useTablePlace(view, toHidden, onArrive);
   const sections = useMemo(() => tableSections(view), [view]);
-  const { limit, grow } = useTableReach(view, jump);
+  const { limit, grow } = useTableReach(view, toHidden);
   const drawn = firstLines(sections, limit);
 
   const follow = ({ target }: SyntheticEvent) => {

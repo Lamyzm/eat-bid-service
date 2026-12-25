@@ -1,16 +1,13 @@
 /** @module 책임: 하루 그림의 바탕 — 상자, 눈금선, 공고마다의 줄 바탕 — 을 그린다. */
 import { roundBox, type Rect } from './brush';
-import { hasLanes, type Box } from './layout';
-import { floorTicks, GAP_TICKS, type Tick } from './scale';
+import { hasLanes } from './layout';
+import { ticksOf } from './scale';
 import { heightAt, type Stage } from './stage';
 
 const BOX_RADIUS = 16;
 const LANE = { over: 7, radius: 7 };
 /** 눈금선은 눈금 글자 옆에서 시작해 상자 안쪽에서 끝난다. */
 const GRID = { left: 74, right: 10 };
-
-export const ticksOf = ({ group }: Box): readonly Tick[] =>
-  group === null ? GAP_TICKS : floorTicks(group);
 
 export function paintBoxes(stage: Stage, alpha: number): void {
   if (alpha <= 0) return;
@@ -33,7 +30,7 @@ export function paintBoxes(stage: Stage, alpha: number): void {
     context.stroke();
     context.fillStyle = colors.grid;
     const left = box.x + GRID.left * unit;
-    for (const { at } of ticksOf(box))
+    for (const { at } of ticksOf(box.group))
       context.fillRect(
         left,
         Math.round(heightAt(stage, at)),

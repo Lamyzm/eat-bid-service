@@ -54,4 +54,8 @@ export const GAP_TICKS: readonly Tick[] = GAP_STEPS.flatMap((step) => [
   { at: gapScale(-step), label: `\u2212${step}%p` }
 ]);
 
+/** 상자의 눈금이다. 하한율로 나누지 않은 상자는 하한과의 차이를 쓴다. */
+export const ticksOf = (group: FloorGroup | null): readonly Tick[] =>
+  group === null ? GAP_TICKS : floorTicks(group);
+
 export const pointsOf = (milli: number): number => milli / MILLI_PER_POINT;

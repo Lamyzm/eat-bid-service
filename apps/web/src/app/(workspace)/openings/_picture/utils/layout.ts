@@ -2,7 +2,7 @@
  * @module 책임: 하루 그림의 상자, 공고 줄, 줄 아래 글의 자리를 창 크기와 공고 수로 정한다. 길이는 배율 1의 px에 `unit`(1rem ÷ 16)을 곱해 글자와 함께
  * 커진다. 무엇을 칠할지는 모른다.
  */
-import type { DaySort } from '@/app/(workspace)/openings/_utils/day-view';
+import { awardDistance, type DaySort } from '@/app/(workspace)/openings/_utils/day-view';
 import { FLOOR_GROUPS, type FloorGroup } from '@/app/(workspace)/openings/_utils/opening-notice';
 
 import type { Lane, LaneGroup } from './lanes';
@@ -61,7 +61,7 @@ export interface LayoutInput {
   readonly unit: number;
   readonly sort: DaySort;
   readonly groups: readonly LaneGroup[];
-  /** 줄 아래 이름의 글과 너비다. 그 자리에 쓰지 않는 공고는 null이다. */
+  /** 줄 아래 이름의 글과 너비다. */
   readonly nameOf: (
     lane: Lane,
     nearest: boolean
@@ -123,7 +123,9 @@ export function layoutOf(input: LayoutInput): Layout {
   const mine = lanes.filter((lane) => lane.mine.length > 0);
   const named = mine.length > 0 && mine.length <= FEW_NOTICES;
   const nearest = named
-    ? mine.reduce((near, lane) => (gapOf(lane) < gapOf(near) ? lane : near))
+    ? mine.reduce((near, lane) =>
+        awardDistance(lane.item) < awardDistance(near.item) ? lane : near
+      )
     : null;
   const underLanes = few && sort === 'floor';
   const names =
@@ -141,7 +143,7 @@ export function layoutOf(input: LayoutInput): Layout {
                       ...input.nameOf(lane, lane === nearest),
                       index: box.start + index,
                       center: box.laneStart + (index + 0.5) * pitch,
-                      priority: gapOf(lane)
+                      priority: awardDistance(lane.item)
                     }
                   ]
             )
@@ -206,9 +208,4 @@ function boxesOf(
     start += lanes.length;
     return box;
   });
-}
-
-/** 내 값과 낙찰의 거리다. */
-function gapOf(lane: Lane): number {
-  return Math.min(...lane.mine.map((mark) => Math.abs(mark.gap - lane.award.gap)));
 }

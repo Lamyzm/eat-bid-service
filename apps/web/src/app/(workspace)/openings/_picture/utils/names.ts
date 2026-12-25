@@ -28,6 +28,8 @@ export interface NameRow {
   readonly names: readonly NameToPlace[];
 }
 
+/** 단마다 이름이 서는 높이다. 줄 아래 끝에서 잰다. */
+export const NAME_ROWS = [20, 37] as const;
 const GAP = { one: 10, two: 7 };
 const STEM = 2;
 

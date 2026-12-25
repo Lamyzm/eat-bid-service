@@ -3,9 +3,9 @@
  * 값을 고른다.
  */
 import type { Layout } from './layout';
-import { BAND_WIDTH, tagRect } from './paint-picked';
-import { NAME_ROWS } from './paint-text';
+import { NAME_ROWS } from './names';
 import { heightOf, type Stage } from './stage';
+import { BAND_WIDTH, tagRect } from './tag';
 
 export interface Spot {
   readonly x: number;

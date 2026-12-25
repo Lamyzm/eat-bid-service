@@ -18,10 +18,7 @@ export function DayLegend({
       {recommended ? <LegendEntry mark='size-2 rotate-45 bg-plot-k2' text='eatbid 추천' /> : null}
       {own ? <LegendEntry mark='size-2.5 rounded-full bg-plot-mine' text='내 값' /> : null}
       <LegendEntry
-        mark={cn(
-          'bg-(--eb-day-above)',
-          spread ? 'size-1.75 rounded-full' : 'h-1 w-2.5 rounded-full'
-        )}
+        mark={cn('bg-day-above', spread ? 'size-1.75 rounded-full' : 'h-1 w-2.5 rounded-full')}
         text='다른 업체'
       />
     </ul>

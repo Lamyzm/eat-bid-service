@@ -114,6 +114,21 @@ describe('줄 아래의 내 공고 이름', () => {
     expect(placed.names.filter(({ width }) => width === 110)).toHaveLength(1);
   });
 
+  test('가까운 공고는 그 공고를 대표하는 값으로 재고, 함께 넣은 다른 사업장의 값으로 재지 않는다', () => {
+    const auctions = ['1', '2'].map((id) => awarded(id, { floorRate: points('90.000') }));
+    const rows = [
+      myRow('1', '11', '90.7000', { representative: true }),
+      myRow('1', '12', '90.2001'),
+      myRow('2', '11', '90.3000', { representative: true })
+    ];
+    const view = dayView(
+      openingNotices(openingDay(auctions)),
+      myNotices(rows, [], () => '우리식품'),
+      { sido: null, who: 'mine', sort: 'floor' }
+    );
+    expect(layout(laneGroups(view, null)).nearest?.item.notice.auctionId).toBe('2');
+  });
+
   test('자리가 모자라면 낙찰에서 먼 공고의 이름부터 뺀다', () => {
     const placed = layout(groupsOf(60, 20, 'floor', 12), 560);
     const kept = placed.names.map(({ index }) => index);

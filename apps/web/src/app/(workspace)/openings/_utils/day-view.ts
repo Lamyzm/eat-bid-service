@@ -104,7 +104,7 @@ function biddersOf({ bidderCount }: DrawnNotice): number {
   return bidderCount ?? Number.MAX_SAFE_INTEGER;
 }
 
-/** 내 값과 낙찰의 거리다. 가까운 공고를 고를 때만 쓴다. */
+/** 그 공고를 대표하는 내 값과 낙찰의 거리다. 가까운 공고를 고를 때만 쓴다. */
 export function awardDistance({ notice, mine }: DayItem): number {
   if (mine === null || mine.top === null) return Number.POSITIVE_INFINITY;
   return Math.abs(mine.top.rate.percent - notice.award.rate.percent);

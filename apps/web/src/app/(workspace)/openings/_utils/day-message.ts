@@ -37,5 +37,5 @@ export function dayMessage(
   }
   if (view.hidden.some(({ kind }) => COMING.includes(kind)))
     return { text: '아직 나온 결과가 없어요', action: 'previous-day' };
-  return { text: '그림으로 그릴 결과가 없어요', action: 'table' };
+  return { text: '그림에 표시할 결과가 없어요', action: 'table' };
 }

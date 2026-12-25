@@ -5,6 +5,7 @@ import { useId, useRef, type PointerEvent } from 'react';
 
 import type { DayItem } from '@/app/(workspace)/openings/_utils/day-view';
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
 import { Slider } from '@/shared/ui/slider';
 
 import { useDayPicture } from '../hooks/use-day-picture';
@@ -66,7 +67,16 @@ export function DayField({
           if (index !== null) onOpen(index);
         }}
       />
-      {items.length === 0 || picked === null ? null : (
+      {item === undefined || picked === null ? null : items.length === 1 ? (
+        // 고를 공고가 하나뿐이면 옮길 데가 없다. 여는 단추만 둔다.
+        <Button
+          variant='ghost'
+          className='pointer-events-none absolute inset-x-0 bottom-0 opacity-0'
+          onClick={() => onOpen(picked)}
+        >
+          {spokenOf(item)}
+        </Button>
+      ) : (
         <>
           <span id={labelId} className='sr-only'>
             하루 개찰 그림. 왼쪽과 오른쪽 화살표로 공고를 고르고 엔터로 엽니다
@@ -86,10 +96,12 @@ export function DayField({
             }}
           />
           <span aria-live='polite' className='sr-only'>
-            {item === undefined ? '' : `${item.notice.school}, 낙찰 ${item.notice.award.rate.text}`}
+            {spokenOf(item)}
           </span>
         </>
       )}
     </div>
   );
 }
+
+const spokenOf = ({ notice }: DayItem) => `${notice.school}, 낙찰 ${notice.award.rate.text}`;

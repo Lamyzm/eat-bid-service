@@ -1,30 +1,9 @@
 /** @module 책임: 고른 공고 하나를 두드러지게 한다: 점 아래의 테 두른 띠, 아주 좁은 줄의 세로선, 줄 위의 학교 이름표. */
-import { roundBox, textWidth, writeText, type Rect } from './brush';
+import { roundBox, writeText } from './brush';
 import { hasLanes } from './layout';
 import { laneRect } from './paint-boxes';
 import type { Stage } from './stage';
-
-/** 줄이 이보다 좁으면 띠 대신 세로선을 긋는다. */
-export const BAND_WIDTH = 3;
-const TAG = { top: 24, height: 26, pad: 13, arrow: 12, margin: 14 };
-
-const TAG_FONT = [700, 14] as const;
-
-/** 이름표는 그림 안에서만 움직이고, 끝에 닿으면 안쪽으로 붙는다. */
-export function tagRect({ context, layout, font, xOf }: Stage, index: number): Rect | null {
-  const lane = layout.lanes[index];
-  if (lane === undefined) return null;
-  const { unit, width: whole, top } = layout;
-  const name = textWidth(context, lane.item.notice.school, font(...TAG_FONT));
-  const width = name + (2 * TAG.pad + TAG.arrow) * unit;
-  const margin = TAG.margin * unit;
-  return {
-    x: Math.min(whole - width - margin, Math.max(margin, xOf(index) - width / 2)),
-    y: top + TAG.top * unit,
-    width,
-    height: TAG.height * unit
-  };
-}
+import { BAND_WIDTH, TAG, TAG_FONT, tagRect } from './tag';
 
 export function paintBand(stage: Stage, index: number, alpha: number): void {
   const { context, layout, colors, xOf } = stage;

@@ -34,12 +34,12 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
   const { known, businesses } = useAccountBusinesses();
   const marks = useIntakeMarks();
   const pane = usePane();
-  const choice = useDayChoice(lists);
-  const { day, sido, homeSido } = choice;
-  const { read, reread } = useDayBody(choice);
   // 사업장이 없는 계정은 넣은 공고도 없다. 목록을 못 읽었을 때는 없다고 보지 않는다.
   const registered = !known || businesses.length > 0;
   const who = registered ? search.who : 'all';
+  const choice = useDayChoice(lists, who);
+  const { day, sido, homeSido } = choice;
+  const { read, reread } = useDayBody(choice);
   const body = read.kind === 'ready' ? read.body : null;
   const shown = useDayView(body, { who, sort: search.sort, businessIds: search.biz });
 

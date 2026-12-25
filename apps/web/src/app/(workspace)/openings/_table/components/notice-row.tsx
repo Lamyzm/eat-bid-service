@@ -2,20 +2,20 @@
 import Link from 'next/link';
 import { memo } from 'react';
 
-import type { MyEntry } from '@/app/(workspace)/openings/_utils/my-notices';
-import type { BasePercent } from '@/app/(workspace)/openings/_utils/base-percent';
 import { buildAuctionRoute } from '@/routing/auction';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Icons } from '@/shared/ui/icons';
 import { TableCell, TableCellSub, TableHead, TableRow } from '@/shared/ui/table';
 
+import { awardCell, type ValueText } from '../utils/award-cell';
 import type { TableLine } from '../utils/table-sections';
 
 const WITHOUT_RESULT = new Set<string>(['scheduled', 'roster-pending', 'failed']);
 
 export const NoticeRow = memo(function NoticeRow({ line }: { readonly line: TableLine }) {
   const { notice, mine } = line;
+  const top = mine?.top ?? null;
   const waiting = WITHOUT_RESULT.has(notice.standing);
   return (
     <TableRow data-auction={notice.auctionId} className='relative'>
@@ -59,16 +59,11 @@ export const NoticeRow = memo(function NoticeRow({ line }: { readonly line: Tabl
             {countText(notice.bidderCount)}
           </TableCell>
           <TableCell className='font-semibold max-md:hidden'>{notice.floor?.text}</TableCell>
+          <ValueCell {...awardCell(notice.award)} className='text-caution' />
           <ValueCell
-            rate={notice.award?.rate ?? null}
-            firm={notice.award?.name ?? null}
-            none='결과 모름'
-            className='text-caution'
-          />
-          <ValueCell
-            rate={mine?.top?.rate ?? null}
-            firm={firmOf(mine?.top ?? null)}
-            none={null}
+            value={top?.rate.text ?? null}
+            known
+            firm={top?.firm ?? null}
             className='text-plot-mine-ink'
           />
         </>
@@ -78,29 +73,15 @@ export const NoticeRow = memo(function NoticeRow({ line }: { readonly line: Tabl
 });
 
 const countText = (count: number | null) => (count === null ? null : formatCount(count, '곳'));
-const firmOf = (entry: MyEntry | null) => entry?.firm ?? null;
 
-function ValueCell({
-  rate,
-  firm,
-  none,
-  className
-}: {
-  readonly rate: BasePercent | null;
-  readonly firm: string | null;
-  /** 값이 없을 때 쓰는 글이다. */
-  readonly none: string | null;
-  readonly className: string;
-}) {
+function ValueCell({ value, known, firm, className }: ValueText & { readonly className: string }) {
   return (
     <TableCell className={cn('truncate pl-7.5 text-left max-md:pl-1.5', className)}>
-      {rate === null ? (
-        <span className='text-ink-2'>{none}</span>
-      ) : (
-        <span className='font-bold'>{rate.text}</span>
+      {value === null ? null : (
+        <span className={known ? 'mr-2 font-bold' : 'text-ink-2'}>{value}</span>
       )}
       {firm === null ? null : (
-        <span className='ml-2 @max-5xl/table:ml-0 @max-5xl/table:block @max-5xl/table:truncate @max-5xl/table:text-table'>
+        <span className='@max-5xl/table:block @max-5xl/table:truncate @max-5xl/table:text-table'>
           {firm}
         </span>
       )}

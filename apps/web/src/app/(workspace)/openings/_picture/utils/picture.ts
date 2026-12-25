@@ -131,7 +131,7 @@ export class DayPicture {
       groups,
       nameOf: (lane, nearest) => {
         const school = shortSchoolName(lane.item.notice.school);
-        const gap = nearest ? gapOf(lane) : null;
+        const gap = nearest ? gapTextOf(lane) : null;
         const text = gap === null ? school : `${school} ${gap}`;
         return { text, width: textWidth(canvas.context, text, font(700, 13)) };
       }
@@ -271,9 +271,9 @@ function gainsOrder(before: Layout, after: Layout): boolean {
   );
 }
 
-function gapOf({ item }: Lane): string | null {
+function gapTextOf({ item }: Lane): string | null {
   const top = item.mine?.top ?? null;
   return top === null ? null : gapText(top, item.notice.award.rate);
 }
 
-const nearestGap = ({ nearest }: Layout) => (nearest === null ? null : gapOf(nearest));
+const nearestGap = ({ nearest }: Layout) => (nearest === null ? null : gapTextOf(nearest));

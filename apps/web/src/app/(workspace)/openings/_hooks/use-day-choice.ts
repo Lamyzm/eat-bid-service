@@ -7,6 +7,7 @@
 import { useState } from 'react';
 
 import { chooseDay, type DayChoice } from '../_utils/day-choice';
+import type { DayWho } from '../_utils/day-view';
 import { dayToOpen, latestReadyDay } from '../_utils/opening-dates';
 import type { OpeningLists } from './use-opening-lists';
 import { useOpeningsScope } from './use-openings-scope';
@@ -17,7 +18,11 @@ export interface ChosenDay extends DayChoice {
   readonly landing: string;
 }
 
-export function useDayChoice({ dates, myDays, myDaysArePrevious }: OpeningLists): ChosenDay {
+/** @param who 화면이 보이는 범위다. 주소의 값과 다를 수 있다(사업장이 없는 계정은 늘 모든 공고다). */
+export function useDayChoice(
+  { dates, myDays, myDaysArePrevious }: OpeningLists,
+  who: DayWho
+): ChosenDay {
   const { today } = useOpeningsScope();
   const { search } = useOpeningsSearch();
   const [landing] = useState(() => latestReadyDay(dates.days, today) ?? today);
@@ -28,5 +33,6 @@ export function useDayChoice({ dates, myDays, myDaysArePrevious }: OpeningLists)
   const basis = held.key === key || myDaysArePrevious ? held : { key, days: dates.days, myDays };
   if (basis !== held) setHeld(basis);
 
-  return { ...chooseDay(search, { day, today, dates, myDays, basis }), landing };
+  const asked = { area: search.area, who };
+  return { ...chooseDay(asked, { day, today, dates, myDays, basis }), landing };
 }

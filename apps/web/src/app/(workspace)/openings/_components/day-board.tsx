@@ -5,7 +5,7 @@
 
 import { customerStateCopy } from '@eatbid/state-words';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { buildAuctionRoute } from '@/routing/auction';
 import { stateActionLabel } from '@/shared/lib/state-action';
@@ -46,7 +46,8 @@ export function DayBoard({
   const router = useRouter();
   const pane = usePane();
   const { setSearch } = useOpeningsSearch();
-  const [jump, setJump] = useState(0);
+  const [toHidden, setToHidden] = useState(false);
+  const arrive = useCallback(() => setToHidden(false), []);
   const [measure, width] = useRemWidth();
   const view = shown?.view ?? NOTHING;
   const { groups, spread } = useLanes(view, width);
@@ -65,11 +66,11 @@ export function DayBoard({
             legend={<DayLegend view={view} spread={spread} />}
             onSort={(sort) => void setSearch({ sort })}
             onPane={(next) => {
-              setJump(0);
+              setToHidden(false);
               void setSearch({ view: next });
             }}
             onHidden={() => {
-              setJump((times) => times + 1);
+              setToHidden(true);
               void setSearch({ view: 'table' });
             }}
           />
@@ -94,7 +95,7 @@ export function DayBoard({
           />
         )}
         {pane === 'table' && shown !== null && message === null ? (
-          <DayTable view={view} jump={jump} dim={waiting} onPick={pick} />
+          <DayTable view={view} toHidden={toHidden} dim={waiting} onArrive={arrive} onPick={pick} />
         ) : null}
         <Message read={read} message={message} />
       </DayStage>

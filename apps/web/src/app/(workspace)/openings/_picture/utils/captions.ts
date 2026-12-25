@@ -6,7 +6,7 @@ import { formatCount } from '@/shared/lib/number-format';
 
 import { textWidth } from './brush';
 import { isSpread, type Box } from './layout';
-import { ticksOf } from './paint-boxes';
+import { ticksOf } from './scale';
 import { heightAt, heightOf, type Stage } from './stage';
 
 export interface Captions {
@@ -65,7 +65,7 @@ function floorCaption(stage: Stage, box: Box): FloorCaption | null {
   const x = box.x + TICK_RIGHT * unit;
   if (box.group === null) return { x, y, apart: false };
   // 눈금을 지우지 않고 `하한`을 위아래로 비킨다.
-  const ticks = ticksOf(box).map(({ at }) => heightAt(stage, at));
+  const ticks = ticksOf(box.group).map(({ at }) => heightAt(stage, at));
   const free = (height: number) =>
     height >= plotTop &&
     height <= plotBottom &&

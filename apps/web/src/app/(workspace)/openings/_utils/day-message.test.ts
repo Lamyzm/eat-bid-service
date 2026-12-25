@@ -54,7 +54,7 @@ describe('그릴 공고가 없을 때의 문장', () => {
 
   test('유찰만 있으면 기다리라고 하지 않고 표로 보낸다', () => {
     expect(dayMessage(viewOf([notice('1', 'failed')]), country)).toEqual({
-      text: '그림으로 그릴 결과가 없어요',
+      text: '그림에 표시할 결과가 없어요',
       action: 'table'
     });
   });

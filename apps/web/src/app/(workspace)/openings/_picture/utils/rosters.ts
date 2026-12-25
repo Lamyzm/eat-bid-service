@@ -1,6 +1,6 @@
 /**
  * @module 책임: 여러 공고의 명단 응답을 넣은 순서의 표시 재료로 바꾼다. 하한미달은 하루 응답이 센 수만큼 낮은 금액부터이고, 화면이 %로 다시 판정하지
- * 않는다.
+ * 않는다. 명단에는 낙찰 표시가 없어, 어느 줄이 낙찰인지 하나로 정해질 때만 낙찰로 본다.
  */
 import type { AuctionRostersV1Response } from '@eatbid/contracts/api/v1/auctions';
 
@@ -28,15 +28,13 @@ export function rostersInOrder(
   items: readonly DayItem[],
   businessOf: ReadonlyMap<string, string>
 ): RostersInOrder {
-  const byId = new Map(items.map(({ notice }) => [notice.auctionId, notice]));
+  const byId = new Map(items.map((item) => [item.notice.auctionId, item]));
   const listed = new Map<string, readonly RosterEntry[]>();
   for (const roster of rosters) {
-    const notice = byId.get(roster.auctionId);
-    if (roster.state !== 'observed' || notice === undefined) continue;
-    const below = lowest(roster.rows, notice.belowFloorCount ?? 0);
-    const winner = roster.rows.find(
-      ({ rate }) => rate !== null && Number(rate.value) === notice.award.rate.percent
-    );
+    const item = byId.get(roster.auctionId);
+    if (roster.state !== 'observed' || item === undefined) continue;
+    const below = lowest(roster.rows, item.notice.belowFloorCount ?? 0);
+    const winner = winnerOf(roster.rows, item, businessOf);
     const entries = roster.rows.toSorted(bySubmission).flatMap((row) =>
       row.rate === null
         ? []
@@ -52,6 +50,23 @@ export function rostersInOrder(
     listed.set(roster.auctionId, entries);
   }
   return listed;
+}
+
+/** 내 사업장의 낙찰은 서버가 말한다. 다른 업체는 낙찰률과 같은 값을 넣은 곳이 하나일 때만 안다. */
+function winnerOf(
+  rows: readonly Row[],
+  { notice, mine }: DayItem,
+  businessOf: ReadonlyMap<string, string>
+): Row | null {
+  const won = mine?.entries.find((entry) => entry.won);
+  if (won !== undefined)
+    return (
+      rows.find(({ supplierPartyId }) => businessOf.get(supplierPartyId) === won.businessId) ?? null
+    );
+  const same = rows.filter(
+    ({ rate }) => rate !== null && Number(rate.value) === notice.award.rate.percent
+  );
+  return same.length === 1 ? (same[0] ?? null) : null;
 }
 
 function lowest(rows: readonly Row[], count: number): ReadonlySet<Row> {
