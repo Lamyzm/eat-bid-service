@@ -47,6 +47,8 @@ export const registeredBusinessSchema = z.strictObject({
  * 한 워크스페이스가 등록할 수 있는 활성 사업자 수의 상한이다. 응답 배열 상한과 등록 command가 같은 값을
  * 쓰지 않으면, 상한을 넘긴 등록이 저장은 성공하고 그 다음 조회가 응답 검증에서 깨진다. 이미 저장된 정상
  * 상태를 읽을 수 없게 만드는 대신 넘는 등록을 등록 시점에 거절한다.
+ *
+ * 계정 사업장 칸 수의 위쪽 끝도 이 값이다. DB의 `account_business_slot_change_slots_range`가 같은 수를 따로 적으므로 이 값을 바꾸면 함께 바꾼다.
  */
 export const maxRegisteredBusinesses = 50;
 

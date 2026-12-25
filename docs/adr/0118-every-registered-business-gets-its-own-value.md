@@ -82,7 +82,7 @@ K2는 전국 공용 모형 하나이고 업체마다 다른 것은 기억뿐이�
 - 한 집 사업장들이 같은 공고에 같은 배수를 받을 수 있다. 0089 Context의 1.53배→1.01배 위험이 다시 열린다. 측정은 0089 결정 5가 이미 정한
   중복 투찰 측정으로 한다.
 - [ADR 0116](0116-seat-taken-with-pass-and-scopes-values.md)(Proposed)의 "그 공고에 내 자리가 걸릴 때만 값"은 이 결정과 부딪칠 수 있다.
-  0116을 승인할 때 이 ADR과 맞춘다.
+  0116을 승인할 때 이 ADR과 맞춘다. → 2026-12-25에 [ADR 0146](0146-account-business-slots-and-area-capacity.md)이 0116을 대체해 이 결정이 그대로 남는다.
 
 ## Rejected alternatives
 

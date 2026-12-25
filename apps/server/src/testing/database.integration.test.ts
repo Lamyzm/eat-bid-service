@@ -297,6 +297,12 @@ describe("owner 범위 PostgreSQL 경계", () => {
         order by relation.relname
       `).toEqual<object[]>([
         {
+          sequence_name: "account_business_slot_change_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
           sequence_name: "account_pass_account_pass_id_seq",
           has_usage: false,
           has_select: false,
@@ -328,6 +334,12 @@ describe("owner 범위 PostgreSQL 경계", () => {
         },
         {
           sequence_name: "business_number_link_business_number_link_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
+          sequence_name: "eligibility_area_capacity_change_id_seq",
           has_usage: false,
           has_select: false,
           has_update: false,

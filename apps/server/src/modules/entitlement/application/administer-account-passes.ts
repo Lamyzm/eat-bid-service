@@ -15,6 +15,7 @@ import {
   type AccountPassLength,
   type AccountPassTerminationPoint,
 } from "../domain/account-pass-period";
+import { slotsToSaveOnGrant } from "../shared/business-slots/domain/business-slots";
 import {
   AccountPassUnavailable,
   AccountPassWorkspaceNotFound,
@@ -62,13 +63,18 @@ export type BulkExtensionItem =
   | { readonly kind: "rejected"; readonly workspaceId: bigint; readonly rejection: AccountPassRejectionRecord }
   | { readonly kind: "not-found"; readonly workspaceId: bigint };
 
-interface GrantRequest {
+interface ExtendRequest {
   readonly actorPrincipalId: bigint;
   readonly workspaceId: bigint;
   readonly length: AccountPassLength;
   readonly reason: AccountPassGrantReasonRecord;
   readonly payerName: string | null;
   readonly memo: string | null;
+}
+
+interface GrantRequest extends ExtendRequest {
+  /** 운영자가 정한 칸 수다. 없으면 지난번 칸 수를 잇고, 정한 적이 없으면 등록된 사업장 수로 정한다(ADR 0146 결정 2). */
+  readonly businessSlots?: number | undefined;
 }
 
 function isBefore(left: Temporal.Instant, right: Temporal.Instant): boolean {
@@ -170,7 +176,7 @@ export class AdministerAccountPasses {
   }
 
   /** 지금 끝 시각에서 잇는다. 끝난 계정이면 오늘부터 다시 주는 발급이 된다(기록도 발급으로 남는다). */
-  extend(input: GrantRequest): Effect.Effect<AccountPassCommandOutcome, AccountPassUnavailable | AccountPassWorkspaceNotFound> {
+  extend(input: ExtendRequest): Effect.Effect<AccountPassCommandOutcome, AccountPassUnavailable | AccountPassWorkspaceNotFound> {
     return this.single(input.actorPrincipalId, input.workspaceId, async (locked, actor) =>
       this.insert(locked, actor, input, liveEndsAt(locked.history, actor.at), null));
   }
@@ -287,6 +293,11 @@ export class AdministerAccountPasses {
       requestId,
       actor,
     });
+    // 살아 있는 기간을 늘릴 때는 칸 수를 건드리지 않는다. 정한 적이 없던 계정이 연장만으로 칸 초과 알림을 받기 시작하면 안 된다.
+    if (live === null) {
+      const slots = slotsToSaveOnGrant(await locked.businessSlots(), input.businessSlots);
+      if (slots !== null) await locked.setBusinessSlots({ slots, actor });
+    }
     return null;
   }
 

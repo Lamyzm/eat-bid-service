@@ -96,7 +96,7 @@ describe("운영자 고객 조회", () => {
 
       const all = await run(browse.list(listing));
       expect(all.total).toBe(3);
-      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1 });
+      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1, over: 0 });
       expect(all.items.map((item) => [item.workspaceId, item.pass.state, item.isNew])).toEqual([
         [household, "active", false],
         [ending, "ending", false],
@@ -178,6 +178,32 @@ describe("운영자 고객 조회", () => {
       const beyond = await run(browse.list({ ...listing, page: 9 }));
       expect(beyond.items).toEqual([]);
       expect(beyond.total).toBe(3);
+    });
+  }, 180_000);
+
+  test("칸 초과는 정한 칸 수보다 많이 등록한 고객이고, 칸 수는 가장 나중에 정한 값이며, 정하지 않은 고객은 들지 않는다(#1445)", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const { browse } = setup(api as unknown as Sql, new MovableClock(Temporal.Instant.from("2026-12-25T04:00:00Z")));
+      const sql = api as unknown as Sql;
+      const operatorId = await operator(sql);
+      const customers: bigint[] = [];
+      for (const [index, numbers] of [[observedBusinessNumber, unobservedBusinessNumber], [observedBusinessNumber], [observedBusinessNumber, unobservedBusinessNumber]].entries()) {
+        const workspaceId = await customer(sql, { subject: `s-slots-${index}`, email: `slots${index}@example.com`, createdAt: "2026-12-01T00:00:00Z" });
+        for (const number of numbers) await register(sql, workspaceId, number);
+        customers.push(workspaceId);
+      }
+      const [over, full, undecided] = customers as [bigint, bigint, bigint];
+      await sql.unsafe(`
+        insert into app.account_business_slot_change (workspace_id, slots, changed_at, changed_by_principal_id)
+        values (${over}, 5, '2026-12-02T00:00:00Z', ${operatorId}), (${over}, 1, '2026-12-03T00:00:00Z', ${operatorId}),
+               (${full}, 1, '2026-12-02T00:00:00Z', ${operatorId});
+      `);
+
+      const all = await run(browse.list(listing));
+      expect(all.items.map((item) => [item.workspaceId, item.businessCount, item.businessSlots])).toEqual([[over, 2, 1], [full, 1, 1], [undecided, 2, null]]);
+      expect(all.counts).toMatchObject({ all: 3, over: 1 });
+      const overOnly = await run(browse.list({ ...listing, state: "over" }));
+      expect([overOnly.total, overOnly.items.map((item) => item.workspaceId)]).toEqual([1, [over]]);
     });
   }, 180_000);
 

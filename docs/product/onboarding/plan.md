@@ -12,6 +12,8 @@ review_trigger: pass-rule-or-extension-distribution-or-contact-channel-change
 - 결정: [PDR-0017](../decisions/0017-onboarding-readiness-in-my-account.md)(제품), [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(아키텍처), ADR 0096 Accepted · PDR-0017 Active (#772)
 - 명세: [`spec.md`](spec.md)
 - 시안: §8과 #560 issue 댓글의 Artifact 링크
+- 2026-12-25 보충: 자리 계획(PDR-0029, ADR 0116)은 [PDR-0044](../decisions/0044-customer-is-an-account-with-business-slots.md)가 대체했다. 이 문서의 `자리` 문장은 적용하지 않는다. 값은 켜진 계정의 등록된 사업장
+  모두에 나가고, 운영자는 입금 안내 전에 지역별 고객 사업장 수를 본다.
 - 전제: [ADR 0089](../../adr/0089-account-pass-gates-values.md)(값은 계정 이용권 하나가 연다), [PDR-0029](../decisions/0029-one-customer-per-seat-checked-at-pass.md)·[ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(자리는 이용권 발급 때 함께 잡고, 값은 내 자리에 걸린 공고에만), [ADR 0078](../../adr/0078-browser-extension-as-fourth-deployable.md)(확장, 크롬 계열),
   [ADR 0079](../../adr/0079-extension-distributed-via-chrome-web-store-unlisted.md)(스토어 비공개 링크), [ADR 0032](../../adr/0032-authentication-and-authorization-boundary.md)(Google 로그인, 계정 생성은 명시 명령),
   [상태 사전](../state-words.md), [ui-words](../ui-words.md)

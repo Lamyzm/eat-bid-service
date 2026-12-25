@@ -2,7 +2,7 @@
 id: PRODUCT-SALES-FIRST-CUSTOMERS
 status: draft
 canonical_for: first-customer-sales-plan
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-25
 review_trigger: first-pilot-ends-or-pricing-decided
 ---
 
@@ -14,6 +14,9 @@ review_trigger: first-pilot-ends-or-pricing-decided
 **이 저장소는 공개다.** 이 문서에는 접촉할 업체 이름·사업자번호·내부 번호·업체별 성적을 적지 않는다. 고르는 규칙과 지역 단위
 숫자만 적는다. 실제 접촉 명단과 업체별 표는 저장소 밖(연구 자료 `F:/Project/eat-bid/data/mechanism/firm-backtest/sales-568/`,
 운영자 화면 `/review?firm=`)에 둔다.
+
+> 2026-12-25 보충: 자리 하나에 한 업체만 받는 규칙은 [PDR-0044](../decisions/0044-customer-is-an-account-with-business-slots.md)가 대체했다. 지역마다 받을 사업장 수(기본 5)를 정해 두고, 전화하기 전에 그 지역의 고객
+> 사업장 수를 본다. 아래 §1-2, §3.1, §6, §7의 `자리`와 "한 곳만 받아요", 계약서의 "그 자리로 다른 고객을 받지 않는다"는 쓰지 않는다.
 
 ## 1. 결론
 

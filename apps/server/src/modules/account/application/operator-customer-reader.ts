@@ -10,7 +10,7 @@ import type { Temporal } from "@eatbid/domain";
 import type { AccountPassHistory } from "../../entitlement/application/account-pass-store";
 import type { OperatorNoteChannelRecord } from "./operator-notes";
 
-export type OperatorCustomerStateFilterRecord = "all" | "new" | "active" | "ending" | "expired" | "no-value";
+export type OperatorCustomerStateFilterRecord = "all" | "new" | "active" | "ending" | "expired" | "no-value" | "over";
 export type OperatorCustomerChangedFilterRecord = "all" | "today" | "week";
 export type OperatorCustomerSortRecord = "ends" | "joined" | "name" | "number";
 
@@ -50,6 +50,8 @@ export interface OperatorCustomerRow {
   readonly createdAt: Temporal.Instant;
   readonly loginEmails: readonly string[];
   readonly businessCount: number;
+  // 운영자가 정한 사업장 칸 수다. 정한 적이 없으면 null이다(ADR 0146).
+  readonly businessSlots: number | null;
   readonly sameNumberBusinessCount: number;
   // 대조가 안 됐거나 둘로 갈렸거나 같은 번호가 다른 고객에도 있는 사업장 수다. 이용권 상태와 묶어 `값 못 받는 사업장`이 된다.
   readonly blockedBusinessCount: number;
@@ -65,6 +67,7 @@ export interface OperatorCustomerStateCountsRecord {
   readonly ending: number;
   readonly expired: number;
   readonly noValue: number;
+  readonly over: number;
 }
 
 export interface OperatorCustomerPage {

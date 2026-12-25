@@ -156,6 +156,11 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/account-passes/{workspaceId}/cancellation",
       "/api/v1/operator/account-passes/{workspaceId}/extension",
       "/api/v1/operator/account-passes/{workspaceId}/termination",
+      // 지역마다 받을 고객 사업장 수다(#1435). 막는 기준이 아니라 켜기 전에 운영자가 보는 수다.
+      "/api/v1/operator/area-capacities",
+      "/api/v1/operator/area-capacities/{codeValueId}",
+      // 지역마다 이용 중인 고객의 사업장이 몇 곳인지 센 목록이다(#1435).
+      "/api/v1/operator/area-customers",
       // 지역을 모르는 사업장 목록이다(#482). 고객 하나에 묶이지 않는 운영자 할 일이라 고객 경로 밖에 둔다.
       "/api/v1/operator/business-areas/unset",
       // 운영자 수집 관제(#574)다. 기준·실행·경보 원장을 판정 없이 읽는 보드와 모드 하나다.
@@ -167,7 +172,11 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customer-note-matches",
       "/api/v1/operator/customers",
       "/api/v1/operator/customers/{workspaceId}",
+      // 고객 사업장이 드는 지역마다 지금 고객 사업장 수와 받을 수다(#1435).
+      "/api/v1/operator/customers/{workspaceId}/area-counts",
       "/api/v1/operator/customers/{workspaceId}/business-areas",
+      // 계정의 사업장 칸 수다(#1445).
+      "/api/v1/operator/customers/{workspaceId}/business-slots",
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}",
       // 운영자가 정한 사업장 지역의 통째 교체다(#482).
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/eligibility-areas",
@@ -305,8 +314,10 @@ describe("canonical OpenAPI 산출물", () => {
         "getOpeningDay",
         "getOperatorAccountPass",
         "getOperatorBusinessAreas",
+        "getOperatorBusinessSlots",
         "getOperatorContactSetting",
         "getOperatorCustomer",
+        "getOperatorCustomerAreaCounts",
         "getOperatorCustomerContactPhone",
         "getOperatorFirm",
         "getOperatorFirmLedger",
@@ -339,6 +350,8 @@ describe("canonical OpenAPI 산출물", () => {
         "listNationalAwardPoints",
         "listOpenAuctions",
         "listOpeningDays",
+        "listOperatorAreaCapacities",
+        "listOperatorAreaCustomers",
         "listOperatorCustomerChanges",
         "listOperatorCustomerNoteMatches",
         "listOperatorCustomerNotes",
@@ -380,7 +393,9 @@ describe("canonical OpenAPI 산출물", () => {
         "searchFirms",
         "searchOperatorFirms",
         "setMyBusinessLocation",
+        "setOperatorAreaCapacity",
         "setOperatorBusinessAreas",
+        "setOperatorBusinessSlots",
         "setOperatorFirmDecline",
         "setOperatorFirmPhone",
         "summarizeMyBidHistory",

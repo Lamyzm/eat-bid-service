@@ -2617,6 +2617,44 @@
         ],
         "type": "object"
       },
+      "AreaCapacity": {
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "AreaCapacityChange": {
+        "additionalProperties": false,
+        "properties": {
+          "actorPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/AreaCapacity"
+          },
+          "changedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "eligibilityArea": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          },
+          "previousCapacity": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AreaCapacity"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "eligibilityArea",
+          "capacity",
+          "previousCapacity",
+          "changedAt",
+          "actorPrincipalId"
+        ],
+        "type": "object"
+      },
       "AreaDistributionBin": {
         "additionalProperties": false,
         "properties": {
@@ -7328,6 +7366,40 @@
         "minLength": 10,
         "pattern": "^[0-9]{10}$",
         "type": "string"
+      },
+      "BusinessSlotChange": {
+        "additionalProperties": false,
+        "properties": {
+          "actorPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "changedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "previousSlots": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BusinessSlotCount"
+              }
+            ],
+            "nullable": true
+          },
+          "slots": {
+            "$ref": "#/components/schemas/BusinessSlotCount"
+          }
+        },
+        "required": [
+          "slots",
+          "previousSlots",
+          "changedAt",
+          "actorPrincipalId"
+        ],
+        "type": "object"
+      },
+      "BusinessSlotCount": {
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
       },
       "BusinessValue": {
         "oneOf": [
@@ -22469,6 +22541,388 @@
           }
         ]
       },
+      "OperatorAreaCapacities": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AreaCapacityChange"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "defaultCapacity": {
+            "$ref": "#/components/schemas/AreaCapacity"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorAreaCapacity"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "defaultCapacity",
+          "items",
+          "changes",
+          "asOf"
+        ],
+        "type": "object"
+      },
+      "OperatorAreaCapacitiesV1Response": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OperatorAreaCapacities"
+          }
+        ]
+      },
+      "OperatorAreaCapacity": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "$ref": "#/components/schemas/AreaCapacity"
+          },
+          "eligibilityArea": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          }
+        },
+        "required": [
+          "eligibilityArea",
+          "capacity"
+        ],
+        "type": "object"
+      },
+      "OperatorAreaCustomerArea": {
+        "additionalProperties": false,
+        "properties": {
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorAreaPlacedBusiness"
+            },
+            "type": "array"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/AreaCapacity"
+          },
+          "customerBusinessCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "eligibilityArea": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          }
+        },
+        "required": [
+          "eligibilityArea",
+          "capacity",
+          "customerBusinessCount",
+          "businesses"
+        ],
+        "type": "object"
+      },
+      "OperatorAreaCustomerBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "customer": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/OperatorCustomerName"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "workspaceId",
+              "name"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "noticeCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OperatorSeatAreaSource"
+          }
+        },
+        "required": [
+          "customer",
+          "registeredBusinessId",
+          "businessNumber",
+          "label",
+          "source",
+          "noticeCount"
+        ],
+        "type": "object"
+      },
+      "OperatorAreaCustomerMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "calculationVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "eligibilityRoundBuild": {
+            "additionalProperties": false,
+            "properties": {
+              "buildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "calcVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "computedAt": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              },
+              "coverage": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MartCoverage"
+                  }
+                ],
+                "nullable": true
+              },
+              "regionScheme": {
+                "maxLength": 64,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "sourceReleaseId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SourceReleaseIdText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "buildId",
+              "sourceReleaseId",
+              "calcVersion",
+              "computedAt",
+              "coverage",
+              "regionScheme"
+            ],
+            "type": "object"
+          },
+          "firmRoundBuild": {
+            "additionalProperties": false,
+            "properties": {
+              "buildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "calcVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "computedAt": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              },
+              "coverage": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MartCoverage"
+                  }
+                ],
+                "nullable": true
+              },
+              "regionScheme": {
+                "maxLength": 64,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "sourceReleaseId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SourceReleaseIdText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "buildId",
+              "sourceReleaseId",
+              "calcVersion",
+              "computedAt",
+              "coverage",
+              "regionScheme"
+            ],
+            "type": "object"
+          },
+          "window": {
+            "additionalProperties": false,
+            "properties": {
+              "fromMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "throughMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              }
+            },
+            "required": [
+              "fromMonth",
+              "throughMonth"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "asOf",
+          "window",
+          "calculationVersion",
+          "firmRoundBuild",
+          "eligibilityRoundBuild"
+        ],
+        "type": "object"
+      },
+      "OperatorAreaCustomers": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorAreaCustomerArea"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/OperatorAreaCustomerMeta"
+          },
+          "unknownAreaBusinesses": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorAreaCustomerBusiness"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "areas",
+          "unknownAreaBusinesses",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "OperatorAreaCustomersV1Response": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OperatorAreaCustomers"
+          }
+        ]
+      },
+      "OperatorAreaPlacedBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "areaNoticeCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "customer": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/OperatorCustomerName"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "workspaceId",
+              "name"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "noticeCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OperatorSeatAreaSource"
+          }
+        },
+        "required": [
+          "customer",
+          "registeredBusinessId",
+          "businessNumber",
+          "label",
+          "source",
+          "noticeCount",
+          "areaNoticeCount"
+        ],
+        "type": "object"
+      },
       "OperatorBusinessArea": {
         "additionalProperties": false,
         "properties": {
@@ -22524,6 +22978,50 @@
           "unknown"
         ],
         "type": "string"
+      },
+      "OperatorBusinessSlots": {
+        "additionalProperties": false,
+        "properties": {
+          "activeBusinessCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/BusinessSlotChange"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "slots": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BusinessSlotCount"
+              }
+            ],
+            "nullable": true
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "slots",
+          "activeBusinessCount",
+          "changes",
+          "asOf"
+        ],
+        "type": "object"
+      },
+      "OperatorBusinessSlotsV1Response": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OperatorBusinessSlots"
+          }
+        ]
       },
       "OperatorBusinessStatus": {
         "enum": [
@@ -22594,6 +23092,33 @@
         ],
         "type": "object"
       },
+      "OperatorCustomerAreaCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorCustomerBusinessAreaCount"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/OperatorAreaCustomerMeta"
+          }
+        },
+        "required": [
+          "businesses",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "OperatorCustomerAreaCountsV1Response": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OperatorCustomerAreaCounts"
+          }
+        ]
+      },
       "OperatorCustomerBusiness": {
         "additionalProperties": false,
         "properties": {
@@ -22646,6 +23171,69 @@
           "sameNumberWorkspaceIds",
           "monthBidCount",
           "status"
+        ],
+        "type": "object"
+      },
+      "OperatorCustomerBusinessAreaCount": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "capacity": {
+                  "$ref": "#/components/schemas/AreaCapacity"
+                },
+                "countsThisBusiness": {
+                  "type": "boolean"
+                },
+                "customerBusinessCount": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "eligibilityArea": {
+                  "$ref": "#/components/schemas/EligibilityArea"
+                },
+                "noticeCount": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/NonNegativeCount"
+                    }
+                  ],
+                  "nullable": true
+                }
+              },
+              "required": [
+                "eligibilityArea",
+                "noticeCount",
+                "capacity",
+                "customerBusinessCount",
+                "countsThisBusiness"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "noticeCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OperatorSeatAreaSource"
+          }
+        },
+        "required": [
+          "registeredBusinessId",
+          "source",
+          "noticeCount",
+          "areas"
         ],
         "type": "object"
       },
@@ -22899,6 +23487,45 @@
         ],
         "type": "object"
       },
+      "OperatorCustomerListCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "all": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "ending": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "expired": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "new": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "noValue": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "over": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "all",
+          "new",
+          "active",
+          "ending",
+          "expired",
+          "noValue"
+        ],
+        "type": "object"
+      },
       "OperatorCustomerListV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -22906,7 +23533,7 @@
             "$ref": "#/components/schemas/InstantText"
           },
           "counts": {
-            "$ref": "#/components/schemas/OperatorCustomerStateCounts"
+            "$ref": "#/components/schemas/OperatorCustomerListCounts"
           },
           "items": {
             "items": {
@@ -23171,38 +23798,6 @@
         ],
         "type": "string"
       },
-      "OperatorCustomerStateCounts": {
-        "additionalProperties": false,
-        "properties": {
-          "active": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "all": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "ending": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "expired": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "new": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          },
-          "noValue": {
-            "$ref": "#/components/schemas/NonNegativeCount"
-          }
-        },
-        "required": [
-          "all",
-          "new",
-          "active",
-          "ending",
-          "expired",
-          "noValue"
-        ],
-        "type": "object"
-      },
       "OperatorCustomerStateFilter": {
         "enum": [
           "all",
@@ -23210,7 +23805,8 @@
           "active",
           "ending",
           "expired",
-          "no-value"
+          "no-value",
+          "over"
         ],
         "type": "string"
       },
@@ -23219,6 +23815,14 @@
         "properties": {
           "businessCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "businessSlots": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BusinessSlotCount"
+              }
+            ],
+            "nullable": true
           },
           "createdAt": {
             "$ref": "#/components/schemas/InstantText"
@@ -24234,6 +24838,14 @@
           "retractedByPrincipalId"
         ],
         "type": "object"
+      },
+      "OperatorSeatAreaSource": {
+        "enum": [
+          "most-bid",
+          "operator",
+          "unknown"
+        ],
+        "type": "string"
       },
       "OperatorSharedAttempt": {
         "additionalProperties": false,
@@ -40122,7 +40734,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "이용 중이 아닌 계정에 오늘부터 이용권을 발급한다. 저장하지 못하면 이유를 결과로 돌려준다.",
+        "summary": "이용 중이 아닌 계정에 오늘부터 이용권을 발급하고 사업장 칸 수를 함께 정한다. 저장하지 못하면 둘 다 그대로 두고 이유를 결과로 돌려준다.",
         "tags": [
           "운영자 계정 이용권"
         ]
@@ -40401,6 +41013,220 @@
         "summary": "해지 시점 뒤의 모든 이용권 기간(뒤에 연장해 둔 줄 포함)을 닫는다. 지난 날로 되감지 않는다.",
         "tags": [
           "운영자 계정 이용권"
+        ]
+      }
+    },
+    "/api/v1/operator/area-capacities": {
+      "get": {
+        "operationId": "listOperatorAreaCapacities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAreaCapacitiesV1Response"
+                }
+              }
+            },
+            "description": "지역별 받을 수 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "운영자가 받을 고객 사업장 수를 정한 eaT 참가제한지역과 기본값, 바꾼 기록을 조회한다.",
+        "tags": [
+          "운영자 지역별 받을 사업장 수"
+        ]
+      }
+    },
+    "/api/v1/operator/area-capacities/{codeValueId}": {
+      "put": {
+        "operationId": "setOperatorAreaCapacity",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "codeValueId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAreaCapacitiesV1Response"
+                }
+              }
+            },
+            "description": "바꾼 뒤의 지역별 받을 수"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "고객 사업장을 세는 eaT 참가제한지역 코드가 아님"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "eaT 참가제한지역 하나의 받을 고객 사업장 수를 바꾸고 바꾼 뒤의 지역별 수를 돌려준다. 이용권 발급을 막는 데 쓰지 않는다.",
+        "tags": [
+          "운영자 지역별 받을 사업장 수"
+        ]
+      }
+    },
+    "/api/v1/operator/area-customers": {
+      "get": {
+        "operationId": "listOperatorAreaCustomers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAreaCustomersV1Response"
+                }
+              }
+            },
+            "description": "지역별 고객 사업장 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "eaT 참가제한지역마다 받을 사업장 수와 지금 이용 중인 고객의 사업장을 조회한다.",
+        "tags": [
+          "운영자 지역별 고객"
         ]
       }
     },
@@ -40889,6 +41715,16 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "business-slots"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -41041,6 +41877,88 @@
         ]
       }
     },
+    "/api/v1/operator/customers/{workspaceId}/area-counts": {
+      "get": {
+        "operationId": "getOperatorCustomerAreaCounts",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCustomerAreaCountsV1Response"
+                }
+              }
+            },
+            "description": "고객 사업장의 지역별 수 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "고객이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객 한 명의 사업장마다 드는 eaT 참가제한지역과 그 지역의 받을 사업장 수, 지금 고객 사업장 수를 조회한다.",
+        "tags": [
+          "운영자 지역별 고객"
+        ]
+      }
+    },
     "/api/v1/operator/customers/{workspaceId}/business-areas": {
       "get": {
         "operationId": "getOperatorBusinessAreas",
@@ -41120,6 +42038,178 @@
         "summary": "고객 한 명의 사업장마다 넣을 공고 지역(eaT 참가제한지역)과 그 출처(지난 투찰·운영자·모름)를 조회한다.",
         "tags": [
           "운영자 사업장 지역"
+        ]
+      }
+    },
+    "/api/v1/operator/customers/{workspaceId}/business-slots": {
+      "get": {
+        "operationId": "getOperatorBusinessSlots",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessSlotsV1Response"
+                }
+              }
+            },
+            "description": "칸 수 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정 하나의 사업장 칸 수와 등록된 사업장 수, 칸 수를 바꾼 기록을 조회한다.",
+        "tags": [
+          "운영자 사업장 칸 수"
+        ]
+      },
+      "put": {
+        "operationId": "setOperatorBusinessSlots",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessSlotsV1Response"
+                }
+              }
+            },
+            "description": "바꾼 뒤의 칸 수"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정 하나의 사업장 칸 수를 바꾸고 바꾼 뒤의 칸 수를 돌려준다. 등록된 사업장 수보다 적어도 저장하고, 등록과 값은 바뀌지 않는다.",
+        "tags": [
+          "운영자 사업장 칸 수"
         ]
       }
     },

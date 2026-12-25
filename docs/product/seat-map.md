@@ -1,12 +1,15 @@
 ---
 id: PRODUCT-SEAT-MAP
-status: draft
+status: superseded
 canonical_for: seat-map-and-one-customer-per-seat-design
-last_reviewed: 2026-12-11
-review_trigger: seat-implementation-start
+last_reviewed: 2026-12-25
+review_trigger: none-superseded-by-pdr-0044
 ---
 
 # 자리 지도와 한 자리 한 고객 — 설계 (#657)
+
+> 이 설계는 만들지 않는다. 2026-12-25에 [PDR-0044](decisions/0044-customer-is-an-account-with-business-slots.md)와 [ADR 0146](../adr/0146-account-business-slots-and-area-capacity.md)이 대체했다.
+> 아래 실측과 조사는 기록으로 남긴다.
 
 결정은 [PDR-0029](decisions/0029-one-customer-per-seat-checked-at-pass.md)(제품)와 [ADR 0116](../adr/0116-seat-taken-with-pass-and-scopes-values.md)(구조)가
 소유한다. 이 문서는 그 근거(실측·조사), 화면 규칙, 구현 순서, 사장님께 물을 것을 둔다. 둘 다 Proposed다.

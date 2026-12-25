@@ -118,7 +118,7 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 | 운영 영역 — 고객·이용권·연결 계정·중복 투찰·설정 | `/admin/customers/**`, `/admin/settings` | — | https://claude.ai/artifact/Q7JefwxcAu4jnuCcyotGWN 운영 영역 시안 3판(장 열셋, ⑩ 고객 쪽 확장·⑫ 상태 그림 포함) | — | `admin-area.md`(초안), 사장님 결정 Q18~ 반영 3판(12-08). 문서가 초안이라 확정 기록이 불분명 | 확인 필요 |
 | 운영 첫 화면 · 할 일 | `/admin` | — | https://claude.ai/artifact/KpRf3NVYPQYTLdi6mqaMNQ `A · 할 일 먼저` 판(세 방향 고르기 판의 첫 칸) | 2026-12-19 | 사장님이 세 방향(A 할 일 먼저·B 고객 표 먼저·C 자리 지도 먼저) 가운데 A를 고름. PDR-0015 Active 결정 1, #1144 | 확정 |
 | 어드민 메뉴 지도 · 업체 · 연락 기록 | `/admin/firms/**` | — | https://claude.ai/artifact/WkJbWPjhtBr8eknPsKTFAE 어드민 정보 구조 시안(PC) | — | `admin-ia/README.md`(초안), PDR-0015. 할 일 첫 화면은 위 줄(A안)이 대신한다 | 확인 필요 |
-| 운영 자리 지도 · 업체로 찾기 | 운영 `자리`(아직 없음) | — | https://claude.ai/artifact/FsJEXcmgkJmiRqyLMK5Fp2 A. 운영 `자리` · B. 고객 이용권 자리 | — | `seat-map.md`, PDR-0029 Proposed(12-11 추천안 채택) | 확인 필요 |
+| 운영 자리 지도 · 업체로 찾기 | 운영 `자리`(아직 없음) | — | https://claude.ai/artifact/FsJEXcmgkJmiRqyLMK5Fp2 A. 운영 `자리` · B. 고객 이용권 자리 | — | `seat-map.md`, PDR-0029. 2026-12-25 PDR-0044가 대체해 만들지 않는다 | 폐기 |
 | 요금·청구 | `/account/billing`(K2, 보류) | — | https://claude.ai/artifact/EopvM4sLwuxjpUho388jre 판 A 내 계정 → 요금 · B 청구서 상세 · C 이용권 없음·만료 | — | 요금 방식 미정으로 보류(10 §10.5 1번), PDR-0016 Proposed | 후보 |
 | 수집 관제 | `/admin/collection/**` | — | — | — | 시안 기록 없음 | 시안 없음 |
 | 값 배정 | `/admin/value-orders` | — | 비공개 시안 2026-12-25 `값 배정` 확정본. 주소를 적지 않는다. 화면을 고치는 세션은 총괄에게 받고, 화면 PR에는 `기준 시안: 없음 — 주소를 적지 않은 확정 시안`이라고 적는다 | 2026-12-25 | #1395 | 확정 |
