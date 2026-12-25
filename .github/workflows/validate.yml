@@ -40,21 +40,21 @@ jobs:
           # 변경 범위 검사(한국어 책임 주석·Web legacy 규칙)가 origin/main과의 merge-base를 구하려면 main 이력이 필요하다.
           fetch-depth: 0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: Bun 설치
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.2.22'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.12.6'
+          version: '0.13.17'
           python-version: '3.12'
           enable-cache: true
       - name: TypeScript workspace 설치
@@ -94,13 +94,13 @@ jobs:
           # legacy route 목록 시험(tools/inventory-legacy-routes.test.ts)이 고정 커밋의 blob을 읽는다. shallow clone에는 그 커밋이 없다.
           fetch-depth: 0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: Bun 설치
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -130,21 +130,21 @@ jobs:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: Bun 설치
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.2.22'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.12.6'
+          version: '0.13.17'
           python-version: '3.12'
           enable-cache: true
       - name: TypeScript workspace 설치
@@ -174,9 +174,9 @@ jobs:
           # pull_request 회차는 base 위의 병합 커밋을 받는다. 첫 부모와의 diff가 곧 이 PR이 바꾼 경로다.
           fetch-depth: 2
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - id: judge
         name: 바뀐 경로로 판정
         env:
@@ -210,9 +210,9 @@ jobs:
         with:
           fetch-depth: 2
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: 바뀐 화면 파일과 본문으로 판정
         env:
           GH_TOKEN: ${{ github.token }}
@@ -255,13 +255,13 @@ jobs:
           # 첫 부모(base)와 병합 커밋 사이에 더한 마이그레이션을 보고, 첫 부모의 마이그레이션으로 제약 교체를 알아본다.
           fetch-depth: 2
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: 판정기 의존성 설치
         # release-on-merge.yml과 같다. 루트 패키지만 lockfile 그대로 받고 설치 스크립트는 돌리지 않는다.
         run: pnpm install --frozen-lockfile --ignore-scripts --filter eat-bid-service
@@ -278,17 +278,17 @@ jobs:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.12.6'
+          version: '0.13.17'
           python-version: '3.12'
           enable-cache: true
       - name: dataplane 설치
@@ -386,7 +386,7 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - id: build-local
         name: 이미지를 로컬에만 만든다
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -474,13 +474,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: k3d 설치
         # 버전을 박는다. 로컬(infra/k3d-smoke.yaml)과 같은 k3s를 같은 k3d로 띄워야 여기서 본 것이 거기서 본 것이다.
         run: curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.9.0 bash
@@ -524,13 +524,13 @@ jobs:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: Bun 설치
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -637,13 +637,13 @@ jobs:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: workspace 설치
         run: pnpm install --frozen-lockfile
       - name: Ubuntu apt 저장소 확인

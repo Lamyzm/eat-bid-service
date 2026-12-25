@@ -101,7 +101,7 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 | 성적 — 말 옆 물음표 풀이(아래 도움말 접기 대신) | `/review` | — | https://claude.ai/artifact/6NYEYG3qTeNebUKS77Teor A안 | 2026-12-17 | 위임(추천 A), #981, PR #993 | 확정 |
 | 성적 — 월간 리포트(사업장 10곳 이상 꼴) | `/review` 맨 위(R) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 월간 리포트 A안 | https://claude.ai/artifact/LGgeQhSfcXLVKSwoGTbGfs `A · 사업장 요약 표 먼저` 칸(B·C는 기각) | 2026-12-18 · 고해상도 2026-12-19 | PDR-0018, 10 §10.2, #744, 사장님 12-19 A안 고름, #1147 | 확정 |
 | 도움말 | `/help` | — | https://claude.ai/artifact/CkCNL9XkeHLc1X5Da1m3PK B안 '패널에 뜬 표지로 찾기' | 2026-12-19 | 사장님이 세 방향(A 목차·B 표지·C 순서)에서 B안을 고름, PDR-0017 결정 7, #1145 | 확정 |
-| 약관 · 개인정보 처리방침 | `/terms`, `/privacy` | — | — | — | 글 화면. 문구 권위는 `docs/product/legal/` | 시안 없음 |
+| 약관 · 개인정보 처리방침 | `/terms`, `/privacy`, `/privacy/<시행일>` | — | — | — | 글 화면. 문구 권위는 `docs/product/legal/` | 시안 없음 |
 | 로그인 뒤 계정 갈림 · 옛 주소 redirect | `/setup`·`/today`·`/floor` → 새 주소 | — | — | — | 화면이 없는 주소 이동 | 시안 없음 |
 
 ### 3.2 확장
