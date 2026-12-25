@@ -128,15 +128,17 @@ test.describe('명단 칸', () => {
 });
 
 test.describe('그림의 열 고르기', () => {
-  for (const [id, name] of [
-    ['past', '공고 고르기'],
-    ['region', '달 고르기']
+  for (const [id, name, chart] of [
+    ['past', '공고 고르기', null],
+    ['region', '달 고르기', '월 평균선']
   ] as const)
     test(`${name}는 마우스가 그림 위에 멈춰 있어도 방향키를 누를 때마다 한 열씩 간다`, async ({
       page
     }) => {
       await openNotice(page, NOTICE.opened, { open: id });
+      if (chart !== null) await tile(page, id).getByRole('radio', { name: chart }).click();
       const columns = tile(page, id).getByRole('slider', { name });
+      await expect(columns).toBeVisible();
       const spot = await tile(page, id).locator('[data-slot="column-scroller"]').boundingBox();
       if (spot === null) throw new Error('그림이 화면에 없다');
       await columns.focus();
