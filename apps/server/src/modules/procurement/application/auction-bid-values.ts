@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 상세 오른쪽 칸 — 열린 공고 하나에 계정의 등록 사업장마다 받을 값 칸(`getMyAuctionBidValues`) — 을 넣을 공고와 같은 판정으로
+ * @module 책임: 열린 공고 하나에 계정의 등록 사업장마다 받을 값 칸(`getMyAuctionBidValues`, 학교 화면의 지금 열린 공고가 쓴다)을 넣을 공고와 같은 판정으로
  * 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(06 §6.1 ②, #931).
  *
  * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸 조립(`businessCellRows`)을 공고 한 줄에 그대로 쓴다 — 받지 않는 사업장·지역 밖·이용권·하한
@@ -24,6 +24,7 @@ import type { DecideLearnedPick, WorkspaceLearnedPick } from "./decide-learned-p
 import { ProcurementDependencyUnavailable } from "./failures";
 import { businessAreaWindowOf } from "./get-my-bid-board";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
+import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
 
 export type MyAuctionBidValuesRecord =
   | { readonly state: "not-open" }
@@ -82,6 +83,7 @@ export class GetMyAuctionBidValues {
     private readonly itemHistory: BidBoardItemHistoryReader,
     private readonly ledger: BidDisplayLedger,
     private readonly clock: Clock,
+    private readonly accountValues: DecideAccountValues,
   ) {}
 
   execute(input: { readonly principal: ResolvedPrincipal; readonly auctionAttemptId: bigint; readonly includeValueModels?: boolean }): Effect.Effect<
@@ -121,9 +123,12 @@ export class GetMyAuctionBidValues {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
+    // 학교 화면이 열린 공고를 훑을 때 묻는다. 공고를 연 것이 아니라 배정하지 않는다(ADR 0142).
+    const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], purpose: { kind: "list" } });
     const rows = await businessCellRows({
-      rows: [{ auction, access, rule }],
+      rows: [{ auction, rule }],
       valued,
+      values,
       businesses,
       selectedBusinessIds: null,
       itemHistory: this.itemHistory,
@@ -133,6 +138,6 @@ export class GetMyAuctionBidValues {
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068). 이 칸이 보인 값만 남긴다.
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: rows.ledgerEntries });
     const record = { state: "open" as const, cells, computedAt: computedAtOf(valued, cells), asOf };
-    return input.includeValueModels === true ? { ...record, valueModels: businessValueModelsFor(valued, auction, access) } : record;
+    return input.includeValueModels === true ? { ...record, valueModels: businessValueModelsFor(valued, auction, access, values) } : record;
   }
 }

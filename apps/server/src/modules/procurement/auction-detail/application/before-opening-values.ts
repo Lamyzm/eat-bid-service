@@ -12,7 +12,7 @@ import type { AuctionRecord } from "../../application/auction-reader";
 import { ledgerAmount, submittedValueOf, type LedgerValue } from "../../application/auction-ledger-row";
 import type { BidBoardNationalReason } from "../../application/bid-board-cells";
 import type { BidDisplayLedger } from "../../application/bid-display-ledger";
-import type { BusinessValueRecord } from "../../application/decide-business-value";
+import { METHOD_MODEL, type BusinessValueRecord } from "../../application/decide-business-value";
 import type { MyLedgerBusiness } from "../../application/my-auction-ledger";
 import type { OpenAuctionReader } from "../../application/open-auction-reader";
 import { kstMonthOf } from "../../domain/kst-month";
@@ -23,7 +23,7 @@ import {
   type NoticeValueAuction,
 } from "../../shared/notice-value/application/notice-value-rows";
 import { openAuctionsById } from "../../shared/open-auction/application/open-auctions-by-id";
-import type { BeforeOpeningFactReader, ServedValueMethod, ServedValueRecord } from "./before-opening-fact-reader";
+import type { BeforeOpeningFactReader, ServedValueRecord } from "./before-opening-fact-reader";
 
 /**
  * 개찰 전 칸 규칙의 판이다. 세 갈래(지금·장부·마감 시각)의 순서, 방식 id 대응, 그리고 넣을 공고와 함께 쓰는 칸 규칙(`notice-value-cells`의 이용권 문·
@@ -45,6 +45,8 @@ export type BeforeOpeningEatbidRecord =
     /** 전국 규칙 값이면 물러선 까닭이다. 장부는 까닭을 남기지 않아, 장부 값에는 마감 시각 기준으로 고른 결과의 까닭을 붙이고 없으면 null이다. */
     readonly nationalReason: BidBoardNationalReason | null;
     readonly basis: BeforeOpeningBasis;
+    /** 이 사업장에 배정해 기록한 값이다(ADR 0142). 계정 장부의 전국 줄보다 앞선다. 공개 응답에는 나가지 않는다. */
+    readonly assigned?: true;
   }
   | { readonly kind: "floor-rate-excluded" | "no-pass" | "not-offered" }
   /** `readFailed`면 재료를 읽지 못해 자기 값이 있었는지 모른다(`BusinessValueRecord`). 공개 응답에는 나가지 않는다. */
@@ -63,13 +65,6 @@ export interface BeforeOpeningRecord {
   readonly calculationVersion: string;
 }
 
-const METHOD_MODEL: Readonly<Record<ServedValueMethod, BeforeOpeningModelId>> = {
-  learned: "k2",
-  "segment-pick": "v6",
-  "market-pick": "b0",
-  "national-rule": "national",
-};
-
 const NOT_COMPUTED: BeforeOpeningEatbidRecord = { kind: "not-computed" };
 
 type EatbidByBusiness = ReadonlyMap<bigint, BeforeOpeningEatbidRecord>;
@@ -87,6 +82,8 @@ export class DecideBeforeOpeningValues {
     private readonly rows: Pick<ComputeNoticeValueRows, "compute">,
     private readonly facts: BeforeOpeningFactReader,
     private readonly ledger: BidDisplayLedger,
+    /** 한 계정의 사업장끼리 값을 나누는가다(`EATBID_VALUE_SPLIT`). */
+    private readonly splitsValues: boolean,
   ) {}
 
   /**
@@ -137,6 +134,7 @@ export class DecideBeforeOpeningValues {
       businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
+      purpose: "open",
     });
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });
     return cellsOf(computed.rows[0]?.businesses ?? [], "live");
@@ -146,8 +144,8 @@ export class DecideBeforeOpeningValues {
    * 마감 뒤: 다시 고르지 않고 장부의 마감 전 값을 낸다. 계정 장부의 전국 규칙 줄은 계정 안 어느 사업장이 전국 값을 봤다는 사실일 뿐 이 사업장이 봤다는
    * 뜻이 아니다 — 확장은 로그인한 사업장 하나의 줄만 남기고, 넣을 공고는 사업장 하나만 골라도 전국 값을 남긴다. 그래서 사업장마다 이렇게 정한다.
    * 1. 업체 줄(학습·구간·업체 맞춤)이 있으면 그 값(`served-before-close`).
-   * 2. 업체로 이어지지 않은 사업장은 자기 값이 있을 수 없어 전국 줄이 있으면 그 값.
-   * 3. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
+   * 2. 업체로 이어지지 않은 사업장은 자기 값이 있을 수 없어 전국 줄이 있으면 그 값. 값을 나누는 서버에서는 배정 값이 있을 수 있어 3으로 간다.
+   * 3. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 배정해 기록한 값이나 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
    *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다. 재료를 읽지 못한 칸은 전국 줄로 메우지 않는다 —
    *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308).
    * 장부에는 남기지 않는다.
@@ -166,7 +164,7 @@ export class DecideBeforeOpeningValues {
     for (const business of businesses) {
       const own = business.supplierPartyId === null ? undefined : served.find((record) => record.supplierPartyId === business.supplierPartyId);
       if (own !== undefined) result.set(business.registeredBusinessId, servedValueOf(own, auction.baseAmount, null));
-      else if (business.supplierPartyId === null && national !== undefined) {
+      else if (business.supplierPartyId === null && national !== undefined && !this.splitsValues) {
         result.set(business.registeredBusinessId, servedValueOf(national, auction.baseAmount, null));
       } else toChoose.push(business);
     }
@@ -176,7 +174,8 @@ export class DecideBeforeOpeningValues {
       const cell = chosen.get(business.registeredBusinessId) ?? NOT_COMPUTED;
       const ownValue = cell.kind === "value" && cell.modelId !== "national";
       const unread = cell.kind === "not-computed" && cell.readFailed === true;
-      if (ownValue || unread || national === undefined) result.set(business.registeredBusinessId, cell);
+      const assigned = cell.kind === "value" && cell.assigned === true;
+      if (assigned || ownValue || unread || national === undefined) result.set(business.registeredBusinessId, cell);
       else result.set(business.registeredBusinessId, servedValueOf(national, auction.baseAmount, cell.kind === "value" ? cell.nationalReason : null));
     }
     return result;
@@ -205,6 +204,7 @@ export class DecideBeforeOpeningValues {
       businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
+      purpose: "closed",
     });
     return cellsOf(computed.rows[0]?.businesses ?? [], "at-close");
   }
@@ -214,7 +214,7 @@ export class DecideBeforeOpeningValues {
 function servedValueOf(record: ServedValueRecord, baseAmount: Money, nationalReason: BidBoardNationalReason | null): BeforeOpeningEatbidRecord {
   return {
     kind: "value",
-    modelId: METHOD_MODEL[record.method],
+    modelId: METHOD_MODEL[record.method] ?? "national",
     position: { amount: ledgerAmount(baseAmount, record.baseRelativeRate), baseRelativeRate: record.baseRelativeRate },
     nationalReason,
     basis: "served-before-close",
@@ -229,6 +229,8 @@ function cellsOf(
 }
 
 function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningBasis, "served-before-close">): BeforeOpeningEatbidRecord {
+  // 열었거나 마감 뒤라 열지 않음은 나오지 않는다. 나오면 전국 값으로 메우지 않게 읽지 못함으로 닫는다.
+  if (cell.kind === "not-opened") return { kind: "not-computed", readFailed: true };
   if (cell.kind !== "value") return cell;
   return {
     kind: "value",
@@ -236,9 +238,10 @@ function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningB
     position: { amount: cell.value.position.amount, baseRelativeRate: cell.value.position.baseRelativeRate },
     nationalReason: cell.nationalReason,
     basis,
+    ...(cell.value.source.kind === "assigned" ? { assigned: true as const } : {}),
   };
 }
 
 function modelOf(value: Extract<BusinessValueRecord, { readonly kind: "value" }>): BeforeOpeningModelId {
-  return METHOD_MODEL[value.method];
+  return METHOD_MODEL[value.method] ?? "national";
 }

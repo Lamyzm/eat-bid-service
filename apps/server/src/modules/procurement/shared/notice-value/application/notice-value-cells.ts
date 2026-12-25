@@ -1,9 +1,9 @@
 /**
- * @module 책임: 공고 하나에 사업장마다 받을 값 칸의 규칙 — 이용권을 먼저 보는 문(하한 88%·이용권 없음), 사업장 값 칸(확장과 같은 `businessValueFor`,
+ * @module 책임: 공고 하나에 사업장마다 받을 값 칸의 규칙 — 이용권을 먼저 보는 문(하한 88%·이용권 없음), 사업장 값 칸(확장과 같은 `AccountValues`,
  * 지역으로 막지 않음), 공고의 전국 규칙 값, 표 한 칸에 보일 값(`summary`) — 을 소유한다. 넣을 공고 보이는 쪽 값과 공고 상세 개찰 전 값이 같은 칸을
  * 내도록 공용 자리에 둔다(PDR-0038 결정 4, #1246·#1245).
  *
- * 값 자체는 고르지 않는다. 값 고르는 순서는 확장과 같아야 해서 `decide-business-value.ts`가 소유하고, 여기서는 그 앞의 문과 뒤의 묶음만 정한다.
+ * 값 자체는 고르지 않는다. 값 고르는 순서는 확장과 같아야 해서 `shared/value-split`이 소유하고, 여기서는 그 앞의 문과 뒤의 묶음만 정한다.
  * 화면은 이 칸을 그대로 그리고 다시 판정하지 않는다.
  */
 import type { BidRate, Money } from "@eatbid/domain";
@@ -12,7 +12,7 @@ import type { AuctionAmountAccess } from "../../../../entitlement/application/au
 import type { BidPositionResult } from "../../../domain/bid-position-rule";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { fewBidsOf, type BidBoardCellRecord } from "../../../application/bid-board-cells";
-import { businessValueFor, ruleValueOf, type BusinessValueRecord } from "../../../application/decide-business-value";
+import { ruleValueOf, type AccountValueRecord, type BusinessValueRecord } from "../../../application/decide-business-value";
 import type { LearnedPickDecision, WorkspaceBusinessRecord } from "../../../application/decide-learned-pick";
 
 /** 칸을 고르는 데 쓰는 공고 재료다. 공고 번호·기초금액·하한율만 본다. */
@@ -35,12 +35,12 @@ type ValueRecord = Extract<BusinessValueRecord, { readonly kind: "value" }>;
 type Position = ValueRecord["position"];
 
 /** 값이 없는 까닭이다. 공개 계약 `NOTICE_VALUE_ABSENT_REASONS`와 같다. */
-export type NoticeValueAbsentReason = "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered";
+export type NoticeValueAbsentReason = "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered" | "not-opened";
 
 /** 공고 하나의 전국 규칙 1순위 값이다. 장부에 남길 때 쓰려고 고른 값 칸(`record`)을 함께 둔다. */
 export type NoticeNationalRecord =
   | { readonly kind: "value"; readonly position: Position; readonly record: ValueRecord }
-  | { readonly kind: NoticeValueAbsentReason };
+  | { readonly kind: Exclude<NoticeValueAbsentReason, "not-opened"> };
 
 export type NoticeValueSummaryRecord =
   | { readonly kind: "business"; readonly position: Position }
@@ -73,15 +73,15 @@ function passGateOf(access: AuctionAmountAccess | null): { readonly kind: "no-pa
  * 전국 규칙 값이면 기록이 적어 물러선 까닭을 붙인다(첫 품목은 줄 조립이 붙인다).
  */
 export function noticeCellFor(input: {
-  readonly auction: NoticeCellAuction;
   readonly business: Pick<WorkspaceBusinessRecord, "supplierPartyId">;
   readonly access: AuctionAmountAccess | null;
   readonly learned: LearnedPickDecision;
-  readonly rule: BidPositionResult | null;
+  /** 이 사업장이 이 공고에서 받을 값이다(`AccountValues`). */
+  readonly value: AccountValueRecord;
 }): NoticeBusinessCellRecord {
   const gate = passGateOf(input.access);
   if (gate !== null) return gate;
-  const value = businessValueFor(input);
+  const { value } = input;
   if (value.kind !== "value") return value;
   return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(input.business, input.learned) : null };
 }
@@ -104,8 +104,9 @@ export function nationalValueFor(auction: NoticeCellAuction, access: AuctionAmou
  * - 값이 있는 사업장 칸 가운데 하나라도 자기 값(전국 규칙이 아닌 값)이면 전국 규칙 칸까지 포함한 값들이 하나면 `business`, 여럿이면
  *   `business-range`다. 전국 규칙 칸을 빼면 기록 없는 사업장이 빠진 범위가 된다. 계산하지 못한 칸은 값에 들지 않고, 그 사실은
  *   같은 응답의 사업장 칸이 `not-computed`로 말한다.
- * - 값이 있는 칸이 모두 전국 규칙이면 `national`이다 — 그 값을 `business`로 내면 `전국 값` 표지가 빠진다. 계산하지 못한 칸이 하나라도 있으면
+ * - 값이 있는 칸이 모두 같은 전국 규칙 값이면 `national`이다 — 그 값을 `business`로 내면 `전국 값` 표지가 빠진다. 계산하지 못한 칸이 하나라도 있으면
  *   `national`이 아니라 `not-computed`다. 그 사업장에 자기 값이 있을 수 있어 "모두 전국 값"이라고 말할 수 없다(#1323).
+ *   열지 않은 칸이 섞였으면 `business`다. 그 사업장의 값이 전국 값인지 모른다. 사업장끼리 나눠 서로 다른 전국 규칙 값을 받았으면(ADR 0142) 하나로 줄이지 않고 `business-range`다.
  * - 사업장 칸이 없으면(사업장 없는 계정, 고른 사업장 없음) 공고의 전국 값이다.
  * - 값이 하나도 없으면 까닭이다. 이용권 없음이 앞서고(계정 하나의 사실), 칸들의 까닭이 하나면 그것, 섞이면 `not-computed`(기다리면 오는 칸이
  *   있다)다. 하한율이 값을 내는 하한율이 아닌 공고는 모든 칸이 `floor-rate-excluded`라 그것이 된다.
@@ -117,7 +118,8 @@ export function summaryOf(cells: readonly NoticeValueCellRecord[], national: Not
   const high = sorted.at(-1);
   if (low !== undefined && high !== undefined) {
     if (values.every((value) => value.method === "national-rule")) {
-      return cells.some((cell) => cell.kind === "not-computed") ? { kind: "none", reason: "not-computed" } : { kind: "national", position: low.position };
+      if (cells.some((cell) => cell.kind === "not-computed")) return { kind: "none", reason: "not-computed" };
+      if (compareRate(low.position, high.position) === 0 && !cells.some((cell) => cell.kind === "not-opened")) return { kind: "national", position: low.position };
     }
     return compareRate(low.position, high.position) === 0
       ? { kind: "business", position: low.position }

@@ -55,6 +55,16 @@ describe('표의 값 칸(present-values)', () => {
       expect(presentValueCell(row([absent(reason)]))).toEqual({ kind: 'absent', reason });
   });
 
+  test('열지 않은 공고는 요청을 켜기 전까지 계산 전과 같게 읽는다', () => {
+    expect(presentValueCell(row([absent('not-opened')]))).toEqual({
+      kind: 'absent',
+      reason: 'not-computed'
+    });
+    expect(presentValueCell(row([value('90.0120', '1000'), absent('not-opened')]))).toMatchObject({
+      waiting: 1
+    });
+  });
+
   test('사업장이 없는 계정은 전국 값이다', () => {
     expect(presentValueCell(row([], value('90.0120', '1000')))).toMatchObject({ national: true });
   });

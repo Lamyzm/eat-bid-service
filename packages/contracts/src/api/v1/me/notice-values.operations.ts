@@ -15,8 +15,11 @@ export const noticeValueIdsSchema = z.preprocess(
   z.array(positiveBigintTextSchema).min(1).max(maxNoticeValueIds),
 );
 
-/** 덧붙일 칸이다. `value-models`는 카드의 방식별 값(보기만)이다. 한 값도 배열로 편다. */
-export const MY_NOTICE_VALUES_INCLUDES = ["value-models"] as const;
+/**
+ * 덧붙일 것이다. `value-models`는 카드의 방식별 값(보기만)이다. `not-opened`를 보내면 공고를 열어야 정해지는 값의 칸과 까닭을 `not-computed` 대신
+ * `not-opened`로 받는다(ADR 0142). 한 값도 배열로 편다.
+ */
+export const MY_NOTICE_VALUES_INCLUDES = ["value-models", "not-opened"] as const;
 export const myNoticeValuesIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_NOTICE_VALUES_INCLUDES)).min(1).max(MY_NOTICE_VALUES_INCLUDES.length),
