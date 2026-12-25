@@ -76,7 +76,10 @@ const LATE_STYLE_MILLISECONDS = 500;
  */
 export async function delayLateStyles(page: Page, path: string): Promise<void> {
   await signInFor(page, path);
-  const html = await (await page.request.get(path)).text();
+  const response = await page.request.get(path);
+  // 오류 화면의 HTML과 견주면 홈의 CSS까지 모두 늦게 보낸다.
+  expect(response.ok(), `${path}의 HTML을 받지 못했습니다`).toBe(true);
+  const html = await response.text();
   await page.route(/\.css(\?|$)/, async (route) => {
     if (!html.includes(new URL(route.request().url()).pathname))
       await new Promise((resolve) => setTimeout(resolve, LATE_STYLE_MILLISECONDS));
