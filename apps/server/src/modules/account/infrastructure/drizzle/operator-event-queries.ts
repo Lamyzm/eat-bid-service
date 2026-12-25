@@ -60,7 +60,7 @@ export async function recordNewCustomerIfFirst(
  * 칸 수는 entitlement가 쓰는 표에서 직접 읽는다. 이용권 모듈이 이 모듈의 등록·사건 함수를 쓰므로 거꾸로 import하면 두 모듈이 서로를 부른다. 호출자가
  * 계정 행을 잠갔고 칸 수를 쓰는 쪽도 같은 행을 잠그므로, 여기서 읽는 칸 수는 이 등록이 끝날 때까지 바뀌지 않는다.
  */
-export async function recordBusinessSlotsExceeded(transaction: AccountDatabase, workspaceId: bigint): Promise<void> {
+export async function recordBusinessSlotsExceededIfOver(transaction: AccountDatabase, workspaceId: bigint): Promise<void> {
   await transaction.execute(sql`
     insert into app.operator_event (workspace_id, kind, occurred_at, active_business_count, business_slots)
     select ${workspaceId}::bigint, 'business_slots_exceeded', now(), registered.active_count, decided.slots

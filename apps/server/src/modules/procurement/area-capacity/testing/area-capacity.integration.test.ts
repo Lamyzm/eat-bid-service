@@ -3,6 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
+import { maxAreaCapacity } from "@eatbid/contracts";
 import { fixedClock, Temporal } from "@eatbid/domain";
 
 import { disposableDatabase } from "../../../../../fixtures/disposable-database.fixture";
@@ -70,6 +71,22 @@ describe("지역마다 받을 고객 사업장 수 PostgreSQL 저장", () => {
         expect(await run(Effect.flip(set(codeValueId, 9)))).toBeInstanceOf(AreaCapacityTargetNotFound);
       }
       expect(await list()).toEqual(last);
+    });
+    await areaDatabase.expectOwnedContainersCleanedUp();
+  }, 120_000);
+
+  // 계약의 상한과 DB check가 같은 수를 따로 적는다. 한쪽만 바꾸면 여기서 드러난다.
+  test("계약이 정한 가장 큰 수는 저장되고 하나 더 큰 수는 DB가 거절한다", async () => {
+    await areaDatabase.withDatabase(async ({ api, owner }) => {
+      const database = drizzle({ client: api });
+      const unitOfWork = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
+      const administer = new AdministerAreaCapacities(
+        unitOfWork, unitOfWork, new DrizzleAreaCapacityStore(), fixedClock(Temporal.Instant.from(at)),
+      );
+      const [principal] = await owner<{ id: string }[]>`insert into app.principal default values returning principal_id::text as id`;
+      const set = (capacity: number) => run(administer.set({ codeValueId: NORTH, capacity, actorPrincipalId: BigInt(principal!.id) }));
+      expect((await set(maxAreaCapacity)).items.map((item) => item.capacity)).toEqual([maxAreaCapacity]);
+      expect(await set(maxAreaCapacity + 1).then(() => "saved", () => "refused")).toBe("refused");
     });
     await areaDatabase.expectOwnedContainersCleanedUp();
   }, 120_000);

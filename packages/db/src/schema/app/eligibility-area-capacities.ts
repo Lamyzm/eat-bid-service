@@ -29,6 +29,7 @@ export const eligibilityAreaCapacityChange = appSchema.table(
       foreignColumns: [principal.principalId],
     }),
     index("eligibility_area_capacity_change_area_idx").on(table.eligibilityAreaCodeValueId, table.eligibilityAreaCapacityChangeId),
+    // 위쪽 끝은 계약의 `maxAreaCapacity`와 같다.
     check("eligibility_area_capacity_change_capacity_range", sql`${table.capacity} between 1 and 50`),
   ],
 );

@@ -474,7 +474,7 @@ eaT 참가제한지역마다 고객 사업장을 몇 곳 받을지의 권위다(
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
-> 옛 설계다. 값을 받는 조건은 이용권 하나이고(ADR 0089 결정 3), 고객의 단위는 계정과 칸 수다(ADR 0146). 아래 표들은 지우지 않고 남기며 새로 쓰지 않는다.
+> 옛 설계다. 값을 받는 조건은 이용권 하나이고(ADR 0089 결정 3), 고객의 단위는 계정과 칸 수다(ADR 0146). 아래 표들은 지우지 않고 남긴다. 쓰는 API는 부르는 화면이 없다(걷어내기 #759).
 
 추천 금액을 받을 권리는 시장 자리이고, 공고 하나의 금액은 워크스페이스 한 곳만 받는다([ADR 0071](../adr/0071-market-seat-and-auction-amount-assignment.md),
 [PDR-0010](../product/decisions/0010-market-seat-pilot-operation.md)).

@@ -5,7 +5,10 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 
-/** 지역 하나에 받을 고객 사업장 수의 위쪽 끝이다. 실제로 쓰는 수(기본 5)보다 훨씬 커서 잘못 친 큰 수만 거른다. */
+/**
+ * 지역 하나에 받을 고객 사업장 수의 위쪽 끝이다. 실제로 쓰는 수보다 훨씬 커서 잘못 친 큰 수만 거른다. DB의
+ * `eligibility_area_capacity_change_capacity_range`가 같은 수를 따로 적으므로 이 값을 바꾸면 함께 바꾼다.
+ */
 export const maxAreaCapacity = 50;
 
 /** 지역 하나에 받을 고객 사업장 수다. 막는 기준이 아니라 켜기 전에 운영자가 보는 수다(PDR-0044 결정 4). */

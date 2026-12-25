@@ -3,17 +3,18 @@
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
+import { maxRegisteredBusinesses } from "@eatbid/contracts";
 import { fixedClock, Temporal } from "@eatbid/domain";
 
-import { withAccountDatabase } from "../../../../../fixtures/account.fixture";
-import { createUnitOfWork } from "../../../../platform/database/unit-of-work";
-import { DrizzleAccountRepository, type AccountDatabase } from "../../../account/infrastructure/drizzle/drizzle-account-repository";
-import type { AccountPassStore } from "../../application/account-pass-store";
-import { AdministerAccountPasses } from "../../application/administer-account-passes";
-import { DrizzleAccountPassStore } from "../../infrastructure/drizzle/drizzle-account-pass-store";
-import type { SeatAssignmentDatabase } from "../../infrastructure/drizzle/drizzle-seat-assignment-store";
-import { AdministerBusinessSlots, BusinessSlotsWorkspaceNotFound } from "../application/administer-business-slots";
-import { DrizzleBusinessSlotStore } from "../infrastructure/drizzle/drizzle-business-slot-store";
+import { withAccountDatabase } from "../../fixtures/account.fixture";
+import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
+import type { AccountPassStore } from "../modules/entitlement/application/account-pass-store";
+import { AdministerAccountPasses } from "../modules/entitlement/application/administer-account-passes";
+import { AdministerBusinessSlots, BusinessSlotsWorkspaceNotFound } from "../modules/entitlement/business-slots/application/administer-business-slots";
+import { DrizzleBusinessSlotStore } from "../modules/entitlement/business-slots/infrastructure/drizzle/drizzle-business-slot-store";
+import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
+import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
+import { createUnitOfWork } from "../platform/database/unit-of-work";
 
 type Client = Parameters<Parameters<typeof withAccountDatabase>[0]>[0]["api"];
 
@@ -86,14 +87,20 @@ describe("계정 사업장 칸 수 PostgreSQL 저장", () => {
       await five.register(1, 2);
       await run(passes.grant({ ...base, workspaceId: five.workspaceId, length: months(1), businessSlots: 5 }));
       expect((await run(passes.grant({ ...base, workspaceId: five.workspaceId, length: months(1), businessSlots: 9 }))).kind).toBe("rejected");
-      await run(passes.extend({ ...base, workspaceId: five.workspaceId, length: months(3) }));
-      await run(passes.bulkExtend({
+      // 네 가지가 실제로 저장된 뒤에도 칸 수가 그대로여야 한다. 거절된 요청은 칸 수를 지킨 증거가 아니다.
+      const extended = await run(passes.extend({ ...base, workspaceId: five.workspaceId, length: months(3) }));
+      if (extended.kind !== "saved") throw new Error("연장이 저장되지 않음");
+      const latest = extended.accountPass.passes.at(-1)!;
+      expect((await run(passes.cancel({
+        actorPrincipalId: operator.principalId, workspaceId: five.workspaceId, accountPassId: latest.accountPassId,
+      }))).kind).toBe("saved");
+      expect((await run(passes.bulkExtend({
         ...base, requestId: "8f9d6a52-1d2e-4a43-9a7e-6c3f7a0d0b14", workspaceIds: [five.workspaceId], months: 1,
-      }));
-      await run(passes.terminate({
+      }))).map((item) => item.kind)).toEqual(["extended"]);
+      expect((await run(passes.terminate({
         actorPrincipalId: operator.principalId, workspaceId: five.workspaceId, confirmWorkspaceId: five.workspaceId,
         point: { kind: "now" }, reason: "refund", memo: null,
-      }));
+      }))).kind).toBe("saved");
       expect(await savedSlots(owner, five.workspaceId)).toEqual([5]);
 
       // 기록은 정한 사람과 때를 싣고, 이용권을 준 사람과 같다.
@@ -197,6 +204,40 @@ describe("계정 사업장 칸 수 PostgreSQL 저장", () => {
       // 넘은 채로 한 곳을 더 등록하면 다시 한 줄이다.
       expect(await account.register(6)).toEqual(["registered"]);
       expect(await exceeded(owner, account.workspaceId)).toEqual([[3, 2], [4, 2], [6, 3]]);
+    });
+  }, 120_000);
+
+  test("칸 수를 바꾸는 요청은 같은 계정을 잠근 거래가 끝나길 기다렸다가 그 뒤의 칸 수로 판단한다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      const { accounts, slots } = setup(api, "2026-12-25T04:00:00Z");
+      const { workspaceId, principalId } = await customer(accounts, "slots-lock");
+      let pending: Promise<unknown> = Promise.resolve();
+      await owner.begin(async (transaction) => {
+        await transaction`select 1 from app.workspace where workspace_id = ${workspaceId.toString()} for update`;
+        pending = run(slots.set({ workspaceId, slots: 4, actorPrincipalId: principalId }));
+        const first = await Promise.race([
+          pending.then(() => "저장함"), new Promise((resolve) => setTimeout(resolve, 500, "기다림")),
+        ]);
+        expect(first).toBe("기다림");
+        await transaction`
+          insert into app.account_business_slot_change (workspace_id, slots, changed_by_principal_id, changed_at)
+          values (${workspaceId.toString()}, 4, ${principalId.toString()}, now())`;
+      });
+      // 앞 거래가 이미 4칸으로 정했으므로 같은 수를 다시 적지 않는다.
+      await pending;
+      expect(await savedSlots(owner, workspaceId)).toEqual([4]);
+    });
+  }, 120_000);
+
+  // 계약의 상한과 DB check가 같은 수를 따로 적는다. 한쪽만 바꾸면 여기서 드러난다.
+  test("계약이 정한 가장 큰 칸 수는 저장되고 하나 더 큰 수는 DB가 거절한다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      const { accounts, slots } = setup(api, "2026-12-25T04:00:00Z");
+      const account = await customer(accounts, "slots-limit");
+      const set = (count: number) => run(slots.set({ workspaceId: account.workspaceId, slots: count, actorPrincipalId: account.principalId }));
+      expect((await set(maxRegisteredBusinesses)).slots).toBe(maxRegisteredBusinesses);
+      expect(await set(maxRegisteredBusinesses + 1).then(() => "saved", () => "refused")).toBe("refused");
+      expect(await savedSlots(owner, account.workspaceId)).toEqual([maxRegisteredBusinesses]);
     });
   }, 120_000);
 

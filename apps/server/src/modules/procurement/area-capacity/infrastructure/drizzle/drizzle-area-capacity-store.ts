@@ -6,6 +6,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { firstRow } from "../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import type { EligibilityAreaRecord } from "../../../application/area-analysis-reader";
+import { eligibilityAreaCodeCte } from "../../../infrastructure/drizzle/eligibility-area-sql";
 import { bigintValue, observedLabel } from "../../../infrastructure/drizzle/postgres-row-values";
 import type { AreaCapacityChangeRecord, AreaCapacityRecord, AreaCapacityStore } from "../../application/area-capacity-store";
 
@@ -33,23 +34,13 @@ function areaOf(row: AreaRow): EligibilityAreaRecord {
   return { codeValueId: bigintValue(row.code_value_id), code: row.code, scheme: row.scheme, label: observedLabel(row.label) };
 }
 
-/**
- * 받을 수 줄에 지역 코드와 이름을 붙인다. 체계를 함께 거는 까닭은 `code_value_id`가 체계를 넘나드는 정수라서다(AGENTS 6). 이름은 가장 나중 관측 라벨이고
- * 조인에 쓰지 않는다.
- */
+/** 받을 수 줄에 지역 코드와 이름을 붙인다. 지역 이름을 고르는 규칙은 목록·분석 화면과 같은 CTE가 정한다. */
 function withArea(source: SQL, columns: SQL): SQL {
   return sql`
-    select code.code_value_id::text as code_value_id, code.code, scheme.namespace as scheme, latest.label, ${columns}
+    with ${eligibilityAreaCodeCte()}
+    select area.code_value_id::text as code_value_id, area.code, area.scheme, area.label, ${columns}
       from ${source}
-      join core.code_value code on code.code_value_id = change.eligibility_area_code_value_id
-      join core.code_scheme scheme
-        on scheme.code_scheme_id = code.code_scheme_id and scheme.namespace = ${CODE_SCHEME_NAMES.eligibilityArea}
-      left join lateral (
-        select observation.label
-          from core.code_label_observation observation
-         where observation.code_value_id = code.code_value_id
-         order by observation.observed_at desc, observation.code_label_observation_id desc
-         limit 1) latest on true`;
+      join eligibility_area_code area on area.code_value_id = change.eligibility_area_code_value_id`;
 }
 
 export class DrizzleAreaCapacityStore implements AreaCapacityStore {
@@ -58,7 +49,7 @@ export class DrizzleAreaCapacityStore implements AreaCapacityStore {
       select distinct on (eligibility_area_code_value_id) eligibility_area_code_value_id, capacity
         from app.eligibility_area_capacity_change
        order by eligibility_area_code_value_id, eligibility_area_capacity_change_id desc) change`;
-    return (await rows<DecidedRow>(transaction, sql`${withArea(latest, sql`change.capacity`)} order by code.code`))
+    return (await rows<DecidedRow>(transaction, sql`${withArea(latest, sql`change.capacity`)} order by area.code`))
       .map((row) => ({ area: areaOf(row), capacity: row.capacity }));
   }
 

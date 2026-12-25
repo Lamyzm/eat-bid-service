@@ -3,7 +3,8 @@
 - Status: Proposed
 - Date: 2026-12-10 (2026-12-11 사장님 답 반영)
 - Supersedes: 없음
-- Superseded-by: 없음
+- Superseded-by: 결정 1의 "한 자리에는 한 업체만 받는다"와 결정 5 가운데 "그 자리로 다른 고객을 받지 않는다"는 약속은 [PDR-0044](0044-customer-is-an-account-with-business-slots.md)가 대체했다(2026-12-25).
+  "한 곳만 받아요"라고 말하거나 계약서에 적지 않는다. 나머지는 그대로다.
 - Issue: #568
 - 근거 문서: [`../sales/first-customers.md`](../sales/first-customers.md)
 

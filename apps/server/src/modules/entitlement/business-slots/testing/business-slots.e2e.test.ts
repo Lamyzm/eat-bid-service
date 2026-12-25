@@ -8,13 +8,12 @@ import { signedInSessionAuthenticator } from "../../../../../fixtures/session-au
 import { createApp } from "../../../../bootstrap/create-app";
 import { parseEnvironment } from "../../../../platform/config/environment";
 import type { AccountRepository } from "../../../account/application/account-repository";
-import type { AccountPassStore, LockedAccountPasses } from "../../application/account-pass-store";
 
 const accountRepository = {
   findPrincipalBySubject: async () => ({ principalId: 11n, workspace: { workspaceId: 7n, name: "내 워크스페이스", role: "owner" as const } }),
 } as unknown as AccountRepository;
 
-async function withServer(granted: boolean, run: (server: Server) => Promise<void>, accountPassStore?: AccountPassStore): Promise<void> {
+async function withServer(granted: boolean, run: (server: Server) => Promise<void>): Promise<void> {
   const runtime = await createApp({
     environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: "postgres://eatbid_api:test-only@127.0.0.1:1/eatbid_test" }),
     logWriter: () => undefined,
@@ -22,7 +21,6 @@ async function withServer(granted: boolean, run: (server: Server) => Promise<voi
     accountRepository,
     operatorGrantReader: { hasActiveGrant: async () => granted },
     sessionAuthenticator: signedInSessionAuthenticator,
-    ...(accountPassStore === undefined ? {} : { accountPassStore }),
   });
   const server = await runtime.listen(0, "127.0.0.1");
   try {
@@ -53,30 +51,5 @@ describe("운영자 사업장 칸 수 HTTP 경계", () => {
       expect((await put({ slots: 5 })).status).toBe(503);
       expect((await request(server).get(path)).status).toBe(503);
     });
-  });
-
-  test("이용권 발급 요청의 칸 수가 이용권과 같은 거래로 넘어가고, 보내지 않은 요청도 그대로 통한다", async () => {
-    const saved: number[] = [];
-    const locked = {
-      history: { workspaceId: 4n, passes: [], events: [] },
-      insert: async () => undefined,
-      businessSlots: async () => ({ slots: null, activeBusinessCount: 2 }),
-      setBusinessSlots: async (input: { readonly slots: number }) => void saved.push(input.slots),
-    } as unknown as LockedAccountPasses;
-    const store: AccountPassStore = {
-      read: async (workspaceId) => ({ workspaceId, passes: [], events: [] }),
-      change: async (_ids, work) => work(new Map([[4n, locked]])),
-    };
-    await withServer(true, async (server) => {
-      const post = (body: object) => request(server).post("/api/v1/operator/account-passes/4").set("Origin", origin).send(body);
-      const base = { length: { kind: "months", months: 1 }, reason: "payment" };
-      expect((await post({ ...base, businessSlots: 6 })).status).toBe(200);
-      const old = await post(base);
-      expect(old.status).toBe(200);
-      // 옛 화면이 모르는 key를 거절하므로 이용권 응답에는 칸 수를 싣지 않는다.
-      expect(JSON.stringify(old.body)).not.toContain("lots");
-      expect((await post({ ...base, businessSlots: 51 })).status).toBe(400);
-      expect(saved).toEqual([6, 2]);
-    }, store);
   });
 });
