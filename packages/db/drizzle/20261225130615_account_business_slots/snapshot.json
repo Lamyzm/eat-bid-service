@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "3276c33a-0ab2-40ec-8bc5-72a5eb954182",
+  "id": "88af1e75-9693-4659-9fc8-ceba481d9261",
   "prevIds": [
     "0d5ffbbc-63cd-43f4-9878-4dccfb09ddd9"
   ],
@@ -21947,15 +21947,15 @@
       "table": "round"
     },
     {
-      "value": "\"kind\" in ('opened', 'repeat', 'resolved', 'digest', 'new_customer', 'operator_morning')",
+      "value": "\"kind\" in ('opened', 'repeat', 'resolved', 'digest', 'new_customer', 'slots_exceeded', 'operator_morning')",
       "name": "monitoring_notification_kind",
       "entityType": "checks",
       "schema": "monitoring",
       "table": "notification"
     },
     {
-      "value": "(\"kind\" = 'new_customer') = (\"operator_event_id\" is not null)",
-      "name": "monitoring_notification_operator_event_only_on_new_customer",
+      "value": "(\"kind\" in ('new_customer', 'slots_exceeded')) = (\"operator_event_id\" is not null)",
+      "name": "monitoring_notification_operator_event_matches_kind",
       "entityType": "checks",
       "schema": "monitoring",
       "table": "notification"
