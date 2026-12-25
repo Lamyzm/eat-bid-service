@@ -27,7 +27,7 @@ export interface LateLane {
 }
 
 /** 갈래마다 반영한 마지막 수집의 시각이다. 서버가 싣지 않았으면 undefined다. */
-function reachedOf({ visible }: IntakeStatusV1Response) {
+export function reachedOf({ visible }: IntakeStatusV1Response) {
   return { notices: visible.noticesThrough, results: visible.resultsThrough };
 }
 
