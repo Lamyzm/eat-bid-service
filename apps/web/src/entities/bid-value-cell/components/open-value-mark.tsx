@@ -6,7 +6,7 @@ import { OPEN_FOR_VALUE } from '../utils/present-bid-value';
 
 export const openValueClass = cn(
   buttonVariants({ variant: 'chip', size: 'chip' }),
-  'bg-(--eb-tile-teal-picked) text-eatbid hover:bg-(--eb-tile-teal)'
+  'bg-(--eb-tile-teal-picked) text-eatbid hover:bg-(--eb-tile-teal) focus-visible:outline-solid'
 );
 
 export function OpenValueMark() {

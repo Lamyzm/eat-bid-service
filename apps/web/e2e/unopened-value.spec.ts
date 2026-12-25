@@ -57,6 +57,17 @@ test('열지 않은 공고의 값 보기를 누르면 상세가 열리고, 돌�
   expect(await same.boundingBox()).toEqual(before);
 });
 
+test('키보드로 값 보기에 서면 초점 고리가 보인다', async ({ page }, info) => {
+  await openWork(page, { account: `3-${nonce(info)}` });
+  const link = openLinks(page).first();
+  await link.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS('outline-style', 'solid');
+  await expect(link).toHaveCSS('outline-width', '2px');
+});
+
 test('값 보기의 누름 자리가 옆 줄로 넘어가지 않는다', async ({ page }, info) => {
   await openWork(page, { account: `10-${nonce(info)}` });
   // 잘못 눌러도 값이 정해지고 되돌릴 수 없다(ADR 0142 결정 6). 줄의 위아래 끝까지 자기 줄이 잡혀야 한다.
