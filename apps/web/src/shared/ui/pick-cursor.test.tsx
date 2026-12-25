@@ -51,4 +51,14 @@ describe('고르고 켜는 공용 부품의 커서', () => {
       disabled.unmount();
     }
   });
+
+  test('묶음째 막으면 안의 칸도 못 누르는 상태가 된다', () => {
+    const group = render(
+      <RadioGroup aria-label='기간' disabled>
+        <RadioGroupSegment value='a' />
+      </RadioGroup>
+    );
+    expect(group.getByRole('radio').hasAttribute('data-disabled')).toBe(true);
+    group.unmount();
+  });
 });
