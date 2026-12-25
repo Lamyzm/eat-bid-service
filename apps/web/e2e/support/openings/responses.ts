@@ -18,6 +18,7 @@ import {
   type MySupplier,
   type OpeningNoticeSource
 } from './notices';
+import { baseRate, listedRate, points } from './rates';
 
 type DayAuction = OpeningDayV1Response['auctions'][number];
 type SidoCounts = OpeningDayV1Response['bySido'][number]['counts'];
@@ -25,9 +26,6 @@ type SidoCounts = OpeningDayV1Response['bySido'][number]['counts'];
 const AS_OF = '2026-12-23T02:24:12Z';
 const BUILD_ID = '77';
 const money = (won: number) => ({ amount: `${won}.00`, currency: 'KRW' as const });
-const points = (value: string) => ({ value, unit: 'percentage-points' as const });
-/** 기초금액 대비 %는 소수 넷째 자리까지다. */
-const baseRate = (won: number, base: number) => points(((won / base) * 100).toFixed(4));
 
 const lineage = {
   buildId: BUILD_ID,
@@ -117,7 +115,7 @@ function auctionOf(source: OpeningNoticeSource): DayAuction {
   if (state !== 'awarded' && state !== 'unknown') return { ...facts, state };
   const result = {
     ...facts,
-    floorBaseRate: floorWon === null ? null : baseRate(floorWon, base),
+    floorBaseRate: source.floorRate === null ? null : baseRate(source.floorRate, source),
     bidderCount: bids.length,
     unobservedAmountCount: 0,
     belowFloorCount: floorWon === null ? null : bids.filter(({ won }) => won < floorWon).length
@@ -128,7 +126,7 @@ function auctionOf(source: OpeningNoticeSource): DayAuction {
     state,
     award: {
       name: winner?.name ?? null,
-      baseRate: winner === null ? null : baseRate(winner.won, base)
+      baseRate: winner === null ? null : listedRate(winner.won, source)
     }
   };
 }
@@ -200,7 +198,7 @@ function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
       awardedAmount: winner === null ? null : money(winner.won),
       rank: belowFloor === true ? null : 1 + above.indexOf(entry),
       own: {
-        value: { rate: baseRate(bid.won, base), amount: money(bid.won) },
+        value: { rate: listedRate(bid.won, source), amount: money(bid.won) },
         belowFloor,
         won
       },
@@ -210,7 +208,10 @@ function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
           ? { state: 'none', reason: 'not-computed' }
           : {
               state: 'value',
-              value: { rate: baseRate(replayed, base), amount: money(replayed) },
+              value: {
+                rate: points(((replayed / base) * 100).toFixed(4)),
+                amount: money(replayed)
+              },
               modelId: 'k2',
               won: winner !== null && replayed <= winner.won,
               inSample: false
@@ -288,7 +289,7 @@ export function openingRostersResponse(
           supplierPartyId,
           name,
           amount: money(won),
-          rate: baseRate(won, source.base),
+          rate: listedRate(won, source),
           rank: index + 1,
           submittedAt
         }))

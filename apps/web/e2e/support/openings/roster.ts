@@ -12,9 +12,9 @@ import {
   plannedDayOf,
   randomFrom,
   type MySupplier,
-  type OpeningBid,
   type OpeningNoticeSource
 } from './notices';
+import { baseRate, bidRate } from './rates';
 
 type Draw = NonNullable<AuctionRosterV1Response['draw']>;
 
@@ -49,7 +49,7 @@ export function openingRosterResponse(
 }
 
 function rosterOf(source: OpeningNoticeSource, withDraw: boolean): AuctionRosterV1Response {
-  const { auctionId, bids, winner, planned, floorWon } = source;
+  const { auctionId, bids, winner, floorWon } = source;
   const picks = picksOf(source);
   const ranked = bids.filter(
     (bid) => bid.withdrawn !== true && (floorWon === null || bid.won >= floorWon)
@@ -68,7 +68,7 @@ function rosterOf(source: OpeningNoticeSource, withDraw: boolean): AuctionRoster
       },
       sourceCalculatedAmount: PLACEHOLDER,
       submittedAmount: money(bid.won),
-      bidRate: rateOf(bid, planned),
+      bidRate: bidRate(bid.won, source),
       rank: ranked.includes(bid) ? ranked.indexOf(bid) + 1 : null,
       submittedAt: bid.submittedAt,
       sourceStatus: status(bid === winner),
@@ -86,7 +86,7 @@ function rosterOf(source: OpeningNoticeSource, withDraw: boolean): AuctionRoster
         : {
             rosterOrdinal: bids.indexOf(winner),
             sourceCalculatedAmount: PLACEHOLDER,
-            bidRate: rateOf(winner, planned),
+            bidRate: bidRate(winner.won, source),
             secondRate: null
           },
     ...(withDraw ? { draw: drawOf(source, picks) } : {}),
@@ -104,11 +104,6 @@ function rosterOf(source: OpeningNoticeSource, withDraw: boolean): AuctionRoster
   };
 }
 
-const rateOf = ({ won }: OpeningBid, planned: number) => ({
-  value: ((won / planned) * 100).toFixed(3),
-  unit: 'percentage-points' as const
-});
-
 /** 업체마다 고른 번호 둘이다(0부터). */
 function picksOf({ auctionId, bids, scene }: OpeningNoticeSource): readonly (readonly number[])[] {
   const random = randomFrom(Number(auctionId) * 7);
@@ -120,23 +115,15 @@ function picksOf({ auctionId, bids, scene }: OpeningNoticeSource): readonly (rea
   });
 }
 
-function drawOf(
-  { auctionId, base, planned, floorWon, bids, scene }: OpeningNoticeSource,
-  picks: readonly (readonly number[])[]
-): Draw {
+function drawOf(source: OpeningNoticeSource, picks: readonly (readonly number[])[]): Draw {
+  const { auctionId, base, planned, floorRate, floorWon, bids, scene } = source;
   if (bids.length === 0) return { state: 'pending' };
   const published = {
     plannedAmount: money(planned),
     floor:
-      floorWon === null
+      floorRate === null || floorWon === null
         ? null
-        : {
-            rate: {
-              value: ((floorWon / base) * 100).toFixed(4),
-              unit: 'percentage-points' as const
-            },
-            amount: money(floorWon)
-          }
+        : { rate: baseRate(floorRate, source), amount: money(floorWon) }
   };
   if (scene === 'no-candidates') return { ...published, state: 'not-observed' };
   const random = randomFrom(Number(auctionId) * 11);

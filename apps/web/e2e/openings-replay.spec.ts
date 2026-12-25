@@ -132,6 +132,25 @@ test('표에서 열고 닫으면 보던 행과 초점이 그대로다', async ({
   await expect(table(page).locator(`a[href="${opened}"]`).first()).toBeFocused();
 });
 
+test('표에 적힌 하한과 낙찰이 다시 보기의 명단에도 같은 숫자로 있다', async ({ page }) => {
+  await openOpenings(page, 'replays', { area: 'all', view: 'table' });
+  const scenes = ['usual', 'many-mine', 'not-mine'] as const;
+  const listed = [];
+  for (const scene of scenes) {
+    const text = await table(page)
+      .locator(`[data-auction="${auctionOf(scene)}"]`)
+      .innerText();
+    const [floor, award] = text.match(/\d+\.\d{3}%/gu) ?? [];
+    listed.push({ scene, floor: floor!, award: award! });
+  }
+  for (const { scene, floor, award } of listed) {
+    await openReplay(page, scene);
+    await expect(roster(page).getByText(`하한 ${floor}`)).toBeVisible();
+    const winner = roster(page).getByRole('button').filter({ hasText: '낙찰' });
+    await expect(winner.filter({ hasText: award })).toHaveCount(1);
+  }
+});
+
 test('재생하는 동안 그림 밖의 글과 단추가 움직이지 않는다', async ({ page }) => {
   await openReplay(page, 'usual');
   const outside = () =>

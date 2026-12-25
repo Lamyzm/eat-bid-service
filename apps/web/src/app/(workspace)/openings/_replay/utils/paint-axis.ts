@@ -4,6 +4,7 @@ import { writeText } from '@/app/(workspace)/openings/_utils/brush';
 import { floorTicks } from '@/app/(workspace)/openings/_utils/scale';
 
 import { axisWidth, heightAt, heightOf, type Frame } from './frame';
+import { floorCrosses, TICK_GAP } from './paint-floor';
 
 /** 넓힌 구간에 눈금이 일곱 칸을 넘지 않는 가장 촘촘한 간격을 고른다. */
 const STEPS = [1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002] as const;
@@ -63,11 +64,11 @@ function paintTick(
   context.globalAlpha = alpha.line;
   context.fillStyle = colors.grid;
   context.fillRect(plot.x - 6 * unit, Math.round(y), axisWidth(frame) + 12 * unit, 1);
-  context.globalAlpha = alpha.text;
+  context.globalAlpha = alpha.text * (1 - floorCrosses(frame, y));
   writeText(
     context,
     label,
-    { x: plot.x - 14 * unit, y },
+    { x: plot.x - TICK_GAP * unit, y },
     { font: font(500, 13), color: colors.soft, align: 'right' }
   );
   return true;
