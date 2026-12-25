@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영자 연락처 한 줄과 워크스페이스 전화번호의 조회·교체, 운영자가 읽는 고객 연락받을 번호 SQL을 소유한다(ADR 0089 결정 7,
+ * @module 책임: 운영자 연락처 한 줄과 워크스페이스 전화번호의 조회·교체, 운영자가 읽는 고객 연락받을 번호·이름 SQL을 소유한다(ADR 0089 결정 7,
  * #401·#682).
  *
  * 운영자 연락처는 `singleton` 키 하나라 upsert가 곧 교체다. 바꾼 시각은 DB 거래 시각 `now()`다 — 관심 지역 확인 도장과 같은 규칙이다.
@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 
 import type {
   ContactRepository,
+  CustomerContactRecord,
   OperatorContactSettingRecord,
   ReplaceOperatorContactInput,
   ReplaceWorkspaceContactPhoneInput,
@@ -49,6 +50,32 @@ const operatorContactColumns = sql`
   to_char(updated_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as updated_at,
   updated_by_principal_id`;
 
+/**
+ * 워크스페이스 연락처를 쓰는 문장은 이것 하나다. 가입은 이름과 함께, `내 계정`은 번호만 넘긴다. 이름을 넘기지 않으면(null) 전에 적은 이름을
+ * 그대로 둔다 — 번호만 바꾼 사람의 이름이 지워지지 않게 한다.
+ */
+export async function writeWorkspaceContact(
+  database: AccountDatabase,
+  input: {
+    readonly workspaceId: bigint;
+    readonly actorPrincipalId: bigint;
+    readonly phoneNumber: string;
+    readonly contactName: string | null;
+  },
+): Promise<string | null> {
+  const result = await database.execute(sql`
+    insert into app.workspace_contact_phone as contact (workspace_id, phone_number, contact_name, updated_at, updated_by_principal_id)
+    values (${input.workspaceId}, ${input.phoneNumber}, ${input.contactName}, now(), ${input.actorPrincipalId})
+    on conflict (workspace_id) do update
+      set phone_number = excluded.phone_number,
+          contact_name = coalesce(excluded.contact_name, contact.contact_name),
+          updated_at = excluded.updated_at,
+          updated_by_principal_id = excluded.updated_by_principal_id
+    returning phone_number
+  `);
+  return rows<PhoneRow>(result)[0]?.phone_number ?? null;
+}
+
 export class DrizzleContactRepository implements ContactRepository {
   constructor(private readonly database: AccountDatabase) {}
 
@@ -86,15 +113,15 @@ export class DrizzleContactRepository implements ContactRepository {
     return rows<PhoneRow>(result)[0]?.phone_number ?? null;
   }
 
-  async readCustomerContactPhone(workspaceId: bigint): Promise<{ readonly phoneNumber: string | null } | null> {
+  async readCustomerContact(workspaceId: bigint): Promise<CustomerContactRecord | null> {
     const result = await this.database.execute(sql`
-      select phone.phone_number
+      select phone.phone_number, phone.contact_name
         from app.workspace workspace
         left join app.workspace_contact_phone phone on phone.workspace_id = workspace.workspace_id
        where workspace.workspace_id = ${workspaceId}
     `);
-    const row = rows<Readonly<{ phone_number: string | null }>>(result)[0];
-    return row === undefined ? null : { phoneNumber: row.phone_number };
+    const row = rows<Readonly<{ phone_number: string | null; contact_name: string | null }>>(result)[0];
+    return row === undefined ? null : { phoneNumber: row.phone_number, contactName: row.contact_name };
   }
 
   async replaceWorkspaceContactPhone(input: ReplaceWorkspaceContactPhoneInput): Promise<string | null> {
@@ -102,15 +129,6 @@ export class DrizzleContactRepository implements ContactRepository {
       await this.database.execute(sql`delete from app.workspace_contact_phone where workspace_id = ${input.workspaceId}`);
       return null;
     }
-    const result = await this.database.execute(sql`
-      insert into app.workspace_contact_phone (workspace_id, phone_number, updated_at, updated_by_principal_id)
-      values (${input.workspaceId}, ${input.phoneNumber}, now(), ${input.actorPrincipalId})
-      on conflict (workspace_id) do update
-        set phone_number = excluded.phone_number,
-            updated_at = excluded.updated_at,
-            updated_by_principal_id = excluded.updated_by_principal_id
-      returning phone_number
-    `);
-    return rows<PhoneRow>(result)[0]?.phone_number ?? null;
+    return writeWorkspaceContact(this.database, { ...input, phoneNumber: input.phoneNumber, contactName: null });
   }
 }

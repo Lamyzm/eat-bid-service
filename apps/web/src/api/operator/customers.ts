@@ -1,6 +1,6 @@
 /**
- * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락받을 번호 포함)·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation을
- * 계약으로 검증하고 transport 독립으로 수행한다(#384·#473·#689).
+ * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락처 포함)·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation을
+ * 계약으로 검증하고 transport 독립으로 수행한다(#384·#473·#689·#1090).
  */
 import {
   operatorAccountPassV1Operations,
@@ -24,13 +24,18 @@ export type OperatorCustomerListRead =
   | { readonly kind: 'customers'; readonly response: OperatorCustomerListV1Response }
   | { readonly kind: 'forbidden' };
 
+/** 고객이 남긴 연락받을 번호와 이름이다. 번호가 없으면 운영자는 연락하지 않는다(PDR-0017 결정 5). 이름을 받기 전에 만든 계정은 이름만 비어 있다. */
+export interface OperatorCustomerContact {
+  readonly phoneNumber: string | null;
+  readonly name: string | null;
+}
+
 export type OperatorCustomerRead =
   | {
       readonly kind: 'customer';
       readonly customer: OperatorCustomerV1Response;
       readonly pass: OperatorAccountPass;
-      /** 고객이 `내 계정`에 남긴 연락받을 번호다. 남기지 않았으면 `null`이고 운영자는 연락하지 않는다(PDR-0017 결정 5). */
-      readonly contactPhone: string | null;
+      readonly contact: OperatorCustomerContact;
     }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'forbidden' };
@@ -57,8 +62,8 @@ export async function listOperatorCustomersWith(
 }
 
 /**
- * 고객 화면은 고객 요약과 이용권 판(줄·변경 기록), 연락받을 번호를 함께 그린다. 셋은 다른 operation이라 나란히 묻고, 어느 쪽이든 404면
- * 없는 고객이다. 번호를 고객 요약 응답에 더하지 않은 것은 strict 응답에 key를 더하면 배포 사이의 옛 web이 깨지기 때문이다(#682).
+ * 고객 화면은 고객 요약과 이용권 판(줄·변경 기록), 연락처를 함께 그린다. 셋은 다른 operation이라 나란히 묻고, 어느 쪽이든 404면
+ * 없는 고객이다. 연락처를 고객 요약 응답에 더하지 않은 것은 strict 응답에 key를 더하면 배포 사이의 옛 web이 깨지기 때문이다(#682).
  */
 export async function getOperatorCustomerWith(
   request: ContractRequest,
@@ -73,9 +78,20 @@ export async function getOperatorCustomerWith(
         path,
         signal: input.signal
       }),
-      request({ operation: operations.getOperatorCustomerContactPhone, path, signal: input.signal })
+      request({
+        operation: operations.getOperatorCustomerContactPhone,
+        path,
+        query: { include: 'contact-name' },
+        signal: input.signal
+      })
     ]);
-    return { kind: 'customer', customer, pass, contactPhone: contact.phoneNumber };
+    return {
+      kind: 'customer',
+      customer,
+      pass,
+      // 배포가 겹치는 동안의 옛 서버는 이름을 싣지 않는다. 그때는 이름이 없는 것과 같게 그린다.
+      contact: { phoneNumber: contact.phoneNumber, name: contact.contactName ?? null }
+    };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
     if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };

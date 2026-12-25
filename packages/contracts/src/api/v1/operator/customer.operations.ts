@@ -59,7 +59,15 @@ const operatorCustomerChangesV1ResponseSchema = z.strictObject({
  */
 const operatorCustomerContactPhoneV1ResponseSchema = z.strictObject({
   phoneNumber: phoneNumberTextSchema.nullable(),
+  // 그 번호로 전화해 찾을 사람의 이름이다. `include=contact-name`으로 요청했을 때만 싣는다 — 배포 사이의 옛 화면은 이 key를 모르는
+  // strict schema로 읽는다. 이름을 받기 전에 만든 계정과 번호를 지운 계정은 null이다(ADR 0144).
+  contactName: z.string().min(1).nullable().optional(),
 }).meta({ id: "OperatorCustomerContactPhoneV1Response" });
+
+/** 옛 서버는 이 query를 읽지 않고 무시하므로 새 화면이 먼저 나가도 깨지지 않는다(`listMyBusinesses`와 같은 opt-in 규칙). */
+const operatorCustomerContactPhoneQuerySchema = z.strictObject({
+  include: z.literal("contact-name").optional(),
+}).meta({ id: "OperatorCustomerContactPhoneQuery" });
 
 const workspacePathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema });
 const workspaceBusinessPathSchema = workspacePathSchema.safeExtend({ businessId: positiveBigintTextSchema });
@@ -114,15 +122,19 @@ export const operatorCustomerV1Operations = {
     route: { resource: "operator", segments: ["customers", pathParameter("workspaceId"), "contact-phone"] },
     operationId: "getOperatorCustomerContactPhone",
     implementationOwner: "server",
-    summary: "고객이 내 계정에 남긴 연락받을 번호를 조회한다. 남기지 않았으면 null이다.",
+    summary: "고객이 남긴 연락받을 번호(요청하면 이름)를 조회한다. 남기지 않았으면 null이다.",
     tags,
     pathSchema: workspacePathSchema,
-    querySchema: z.undefined(),
+    querySchema: operatorCustomerContactPhoneQuerySchema.default({}),
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "연락받을 번호 조회 성공", schema: operatorCustomerContactPhoneV1ResponseSchema },
     },
-    problemResponses: { ...operatorProblems, 404: { description: "고객이 없음", schema: problemDetailsSchema } },
+    problemResponses: {
+      ...operatorProblems,
+      400: { description: "경로 또는 query 형식 오류", schema: problemDetailsSchema },
+      404: { description: "고객이 없음", schema: problemDetailsSchema },
+    },
   }),
   renameOperatorCustomer: defineOperation({
     method: "put",
@@ -219,3 +231,4 @@ export type OperatorCustomerListV1Response = z.infer<typeof operatorCustomerList
 export type OperatorCustomerV1Response = z.infer<typeof operatorCustomerV1ResponseSchema>;
 export type OperatorCustomerChangesV1Response = z.infer<typeof operatorCustomerChangesV1ResponseSchema>;
 export type OperatorCustomerContactPhoneV1Response = z.infer<typeof operatorCustomerContactPhoneV1ResponseSchema>;
+export type OperatorCustomerContactPhoneQuery = z.output<typeof operatorCustomerContactPhoneQuerySchema>;

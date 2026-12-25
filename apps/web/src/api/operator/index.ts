@@ -155,6 +155,7 @@ export {
 export type AccountPass = OperatorAccountPass['passes'][number];
 export type AccountPassEvent = OperatorAccountPass['events'][number];
 export type {
+  OperatorCustomerContact,
   DismissNewCustomerResult,
   OperatorCustomerChangesRead,
   OperatorCustomerListInput,
