@@ -225,8 +225,9 @@ for (const [width, height] of [
       status = next;
     });
     await pollUntil(page, school(notices(page), '김해대청초등학교'));
+    // 첫 그림이 늦으면 화면이 강조 표시를 먼저 걷는다. 걷힌 움직임의 `finished`는 거절되지만 화면은 멈춘 것이다.
     await page.evaluate(() =>
-      Promise.all(document.getAnimations().map((animation) => animation.finished))
+      Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
     );
 
     const first = notices(page).locator('[data-kind="row"]').first();
