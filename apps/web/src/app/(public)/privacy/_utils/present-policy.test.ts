@@ -56,6 +56,10 @@ describe('변경 전·후', () => {
         ]
       },
       {
+        section: '12. 크롬 확장: eatbid 서버로 보내는 값',
+        rows: [{ label: '추가', sentences: second.extensionSentValues }]
+      },
+      {
         section: '12. 크롬 확장: eaT에서 하는 일',
         rows: [{ label: '추가', sentences: second.extensionOpenInEat }]
       },

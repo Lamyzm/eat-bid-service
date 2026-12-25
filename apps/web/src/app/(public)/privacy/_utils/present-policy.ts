@@ -34,6 +34,10 @@ const EDITION_SECTIONS = {
     section: '2. 처리하는 개인정보 항목과 수집 방법',
     lines: ({ signupItems }) => signupItems.map(itemText)
   },
+  extensionSentValues: {
+    section: '12. 크롬 확장: eatbid 서버로 보내는 값',
+    lines: ({ extensionSentValues }) => extensionSentValues
+  },
   extensionOpenInEat: {
     section: '12. 크롬 확장: eaT에서 하는 일',
     lines: ({ extensionOpenInEat }) => extensionOpenInEat

@@ -19,6 +19,8 @@ export interface PolicyEdition {
   readonly signupPurposes: readonly string[];
   /** 2절 표에서 회원 가입·로그인 바로 아래에 서는 줄이다. */
   readonly signupItems: readonly PolicyItemRow[];
+  /** 12절 `eatbid 서버로 보내는 값`의 끝에 서는 항목이다. */
+  readonly extensionSentValues: readonly string[];
   /** 12절 `eaT에서 하는 일`의 둘째 문단부터다. 사이트의 `eaT에서 열기` 때문에 확장이 하는 일을 적는다. */
   readonly extensionOpenInEat: readonly string[];
   /** 12절 `확장이 쓰는 권한`의 ns.eat.co.kr 줄이다. */
@@ -42,6 +44,7 @@ export const POLICY_EDITIONS: readonly [PolicyEdition, ...PolicyEdition[]] = [
     announcedDate: null,
     signupPurposes: ['회원 가입과 로그인', '회원 확인', '부정 이용 방지'],
     signupItems: [],
+    extensionSentValues: [],
     extensionOpenInEat: [],
     extensionEatPermission:
       'ns.eat.co.kr 화면 읽기: eaT 공고 화면에서 위의 값을 읽고, 누를 때 입찰금액 칸에 넣습니다.',
@@ -64,6 +67,7 @@ export const POLICY_EDITIONS: readonly [PolicyEdition, ...PolicyEdition[]] = [
         '회원이 가입할 때 약관에 동의하면 자동으로 기록'
       ]
     ],
+    extensionSentValues: ['확장 버전. 계속 쓸 수 있는 버전인지 확인할 때 보냅니다.'],
     extensionOpenInEat: [
       '사용자가 eatbid.net에서 공고의 ‘eaT에서 열기’ 버튼을 누르면 확장이 eaT 탭에서 그 공고 화면을 엽니다. 이때 eatbid.net은 확장에 그 공고의 eaT 식별 번호 하나만 보냅니다. 확장은 공고 화면을 열었는지, 열지 못했으면 그 까닭만 eatbid.net에 알려 줍니다.',
       '로그인하지 않고 연 공고 화면은 eaT에 로그인하면 닫힙니다. 버튼을 누른 뒤 10분 안에 로그인하면 확장이 그 화면을 다시 엽니다.',

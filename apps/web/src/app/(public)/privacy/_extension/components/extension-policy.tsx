@@ -44,6 +44,9 @@ export function ExtensionPolicy({ edition }: { readonly edition: PolicyEdition }
               eaT 화면을 읽은 뒤 한 번: 공고번호, eaT가 알려 준 넣을 수 있는지와 그 사유, eaT에 이미
               넣은 입찰금액(안 넣었으면 없음)
             </li>
+            {edition.extensionSentValues.map((value) => (
+              <li key={value}>{value}</li>
+            ))}
           </LegalList>
         </LegalSection>
 
