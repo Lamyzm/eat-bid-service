@@ -1,25 +1,35 @@
 # Product Secret contract
 
-This target composition declares only Secret names and keys. Values are never stored in
-this repository. The environment owner injects and rotates each Secret before an explicit
-product cutover; Argo CD and Argo Workflows only consume them.
+이 구성은 Secret 이름과 키만 선언한다. 값은 저장소에 들어가지 않는다. 값의 권위는 Infisical이고, 아래 표의
+Secret은 전부 Infisical Kubernetes Operator가 `infra/base/secrets.yaml`의 InfisicalSecret 선언으로 만든다
+(ADR 0083). 사람이 클러스터에 넣는 Secret은 operator의 열쇠 `eatbid-infisical-operator` 하나다. Argo CD와
+Argo Workflows는 소비만 한다.
 
-| Secret | Required keys | Owner / injector | Consumers |
+| Secret | Required keys | Infisical 경로 / 만드는 주체 | Consumers |
 |---|---|---|---|
-| `eatbid-postgres-bootstrap` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | database operator / environment bootstrap | PostgreSQL bootstrap container, `eatbid-db-provisioning` hook Job |
-| `eatbid-database-migrator` | `DATABASE_URL` (owner-scoped migrator role) | database operator / environment bootstrap | Sync migration job, `eatbid-db-backup` CronWorkflow의 `pg_dump`(모든 schema 읽기가 필요해 소유자 역할을 빌린다. 백업 전용 읽기 역할은 후속) |
-| `eatbid-database-api` | `DATABASE_URL` (non-owner API role) | database operator / environment bootstrap | Nest server only |
-| `eatbid-database-dataplane` | `DATABASE_URL` (`eatbid_dataplane` role; `ingest`/`core` 쓰기), `EATBID_CACHE_REVALIDATE_TOKEN` | database operator / environment bootstrap | dataplane WorkflowTemplate only |
-| `eatbid-cache-revalidate` | `EATBID_CACHE_REVALIDATE_TOKEN` | product operator / environment bootstrap | web (`POST /internal/cache/revalidate`) |
-| `eatbid-r2` | `R2_ENDPOINT_URL`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | storage operator / environment bootstrap | dataplane, `eatbid-db-backup` CronWorkflow(`backup/postgres/` prefix에 쓰기) |
-| `eatbid-auth` | `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | product operator / environment bootstrap | server |
+| `eatbid-postgres-bootstrap` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | database operator / InfisicalSecret | PostgreSQL bootstrap container, `eatbid-db-provisioning` hook Job |
+| `eatbid-database-migrator` | `DATABASE_URL` (owner-scoped migrator role) | database operator / InfisicalSecret | Sync migration job, `eatbid-db-backup` CronWorkflow의 `pg_dump`(모든 schema 읽기가 필요해 소유자 역할을 빌린다. 백업 전용 읽기 역할은 후속) |
+| `eatbid-database-api` | `DATABASE_URL` (non-owner API role) | database operator / InfisicalSecret | Nest server only |
+| `eatbid-database-dataplane` | `DATABASE_URL` (`eatbid_dataplane` role; `ingest`/`core` 쓰기), `EATBID_CACHE_REVALIDATE_TOKEN` | database operator / InfisicalSecret | dataplane WorkflowTemplate only |
+| `eatbid-cache-revalidate` | `EATBID_CACHE_REVALIDATE_TOKEN` | product operator / InfisicalSecret | web (`POST /internal/cache/revalidate`) |
+| `eatbid-r2` | `R2_ENDPOINT_URL`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | storage operator / InfisicalSecret `/runtime/dataplane/r2` | dataplane, `eatbid-db-backup` CronWorkflow(`backup/postgres/` prefix에 쓰기) |
+| `eatbid-auth` | `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | product operator / InfisicalSecret `/runtime/auth`(같은 이름의 키) | server. `BETTER_AUTH_URL`은 비밀이 아니라 manifest 값이다 |
 | `eatbid-observability` | `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_DB_PASSWORD`(`eatbid_grafana` 역할), `ZO_ROOT_USER_EMAIL`, `ZO_ROOT_USER_PASSWORD` | product operator / Infisical `/runtime/observability` | Grafana·OpenObserve·fluent-bit(platform Application). 클러스터 안 화면에만 닿고 원본·업무 사실을 쓰지 못한다. 내부 Ingress 뒤라 밖에서 열리지 않는다(EAT-174) |
 | `eatbid-alerting` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `HEARTBEAT_URL` | product operator / Infisical `/runtime/alerting` | `eatbid-expectation-check` CronWorkflow. 봇 토큰은 환경 사이 공유, 대상 방과 심장박동 URL은 환경별로 다르다. `HEARTBEAT_URL`은 클러스터 밖 dead man's switch의 핑 주소이며 경로에 토큰이 들어 있어 값 자체가 자격이다(EAT-171) |
-| `cloudflared-creds` | `credentials.json` | network operator / environment bootstrap | cloudflared |
-| `ghcr-pull` | `.dockerconfigjson` | delivery operator / environment bootstrap | namespace default and dataplane ServiceAccounts |
+| `cloudflared-creds` | `credentials.json` | network operator / InfisicalSecret `/runtime/cloudflared`의 `CLOUDFLARED_CREDENTIALS_JSON`(터널 JSON 파일 내용) | cloudflared |
+| `ghcr-pull` | `.dockerconfigjson` | delivery operator / InfisicalSecret `/runtime/ghcr`의 `GHCR_USERNAME`·`GHCR_TOKEN`(`read:packages` 토큰)으로 조립 | namespace default and dataplane ServiceAccounts |
+| `eatbid-infisical-operator` | `clientId`, `clientSecret` | 사람 / `Bootstrap-EatbidCluster.ps1`이 `<env>:/platform/kubernetes`의 `INFISICAL_CLIENT_ID`·`INFISICAL_CLIENT_SECRET`으로 만든다 | Infisical operator(모든 InfisicalSecret의 `credentialsRef`) |
 
-Secret readiness, access scope, and connectivity must be verified before the dormant
-product composition is wired to the live Argo CD Application or any schedule is resumed.
+Argo CD 저장소 자격(`argocd/repo-eatbid`)은 두지 않는다. 저장소가 public이다. private로 바뀌면 ADR 0083 결정 5에
+따라 새 ADR을 쓴다.
+
+## 수동 Secret에서 InfisicalSecret으로 넘기기
+
+operator는 같은 이름의 Secret이 이미 있으면 그 Secret을 넘겨받아 data를 통째로 바꾼다. 그래서 선언을 운영에
+내보내기(= main 병합, ADR 0081) 전에 Infisical에 넣은 값이 지금 도는 값과 같은지 확인한다.
+`infra/vm/Test-EatbidSecretHandover.ps1`은 같은 선언을 `<이름>-handover-probe`로 적용해 operator가 만든 사본과
+운영 Secret을 키별로 비교하고 값은 찍지 않는다. 템플릿은 Infisical 키가 비면 `fail`하므로 키를 빠뜨렸을 때는
+운영 Secret이 그대로 남고 InfisicalSecret 상태에 실패가 보인다. 순서는 `docs/operations/infisical.md`의 9절에 있다.
 
 ## 캐시 무효화 토큰의 두 경로와 회전
 

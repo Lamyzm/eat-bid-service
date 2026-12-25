@@ -1,22 +1,17 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 from conftest import ManifestSet
 
-# 클러스터에서 사람이 직접 만들어 둔 Secret. Infisical operator가 자기 자신을 인증하는
-# `eatbid-infisical-operator`는 닭과 달걀 문제라 영원히 수기이고, 나머지 둘은 아직 Infisical로
-# 옮기지 않은 잔여 부채다. 목록을 넓혀서 "아무도 만들지 않는 Secret 참조"를 통과시키지 마라.
-# `eatbid-share`는 어떤 코드도 읽지 않는 env를 요구하던 것이라 2026-09-10에 뺐다(EAT-126).
-HAND_INJECTED_SECRETS = frozenset(
-    {
-        "cloudflared-creds",
-        "eatbid-auth",
-        "ghcr-pull",
-    }
-)
-
+# 사람이 손으로 넣는 Secret은 operator가 자기 자신을 인증하는 `eatbid-infisical-operator` 하나뿐이다(ADR 0083).
+# 닭과 달걀이라 이것만은 Infisical에서 올 수 없고, 렌더된 manifest는 이 이름을 credentialsRef로만 가리킨다.
+# 워크로드가 참조하는 Secret은 전부 InfisicalSecret이 만든다. 예외 목록을 다시 만들어 "아무도 만들지 않는
+# Secret 참조"를 통과시키지 마라. `eatbid-share`는 2026-09-10(EAT-126), `ghcr-pull`·`cloudflared-creds`·
+# `eatbid-auth`는 2026-12-08(#348)에 예외 목록에서 빠졌다.
 INFISICAL_PROJECT_SLUG = "eatbid-az9z"
 INFISICAL_ENV_SLUG = "prod"
 OPERATOR_CREDENTIALS_SECRET = "eatbid-infisical-operator"
@@ -36,7 +31,26 @@ EXPECTED_SECRET_PATHS = {
     # 관측 화면 셋의 자격(Grafana 관리자·eatbid_grafana 비밀번호·OpenObserve 루트). 클러스터 안 화면에만
     # 닿고 원본·업무 사실을 쓰지 못한다(EAT-174).
     "eatbid-observability": "/runtime/observability",
+    # 아래 셋은 손으로 넣던 Secret을 operator가 넘겨받는다(#348). 경로에 다른 키가 늘어도 새어 들지 않게
+    # 템플릿으로 키를 명시한다.
+    "eatbid-auth": "/runtime/auth",
+    "ghcr-pull": "/runtime/ghcr",
+    "cloudflared-creds": "/runtime/cloudflared",
 }
+
+# 템플릿으로 키를 고르는 InfisicalSecret이 내는 키와, 그 키를 만들 때 Infisical에서 읽는 키. 소비자(server의
+# secretKeyRef, kubelet의 image pull, cloudflared의 --credentials-file)가 보는 키 이름이 옛 수동 Secret과
+# 같아야 operator가 넘겨받는 순간 아무것도 바뀌지 않는다.
+TEMPLATED_SECRETS = {
+    "eatbid-auth": {
+        "BETTER_AUTH_SECRET": ("BETTER_AUTH_SECRET",),
+        "GOOGLE_CLIENT_ID": ("GOOGLE_CLIENT_ID",),
+        "GOOGLE_CLIENT_SECRET": ("GOOGLE_CLIENT_SECRET",),
+    },
+    "ghcr-pull": {".dockerconfigjson": ("GHCR_USERNAME", "GHCR_TOKEN")},
+    "cloudflared-creds": {"credentials.json": ("CLOUDFLARED_CREDENTIALS_JSON",)},
+}
+SECRET_TYPES = {"ghcr-pull": "kubernetes.io/dockerconfigjson"}
 
 
 def _referenced_secret_names(value: Any) -> Iterator[str]:
@@ -60,7 +74,7 @@ def _infisical_secrets(manifests: ManifestSet) -> tuple[dict[str, Any], ...]:
     return manifests.of_kind("InfisicalSecret")
 
 
-def test_product_render가_선언한_InfisicalSecret_여덟을_그대로_갖는다(
+def test_product_render가_선언한_InfisicalSecret을_그대로_갖는다(
     manifests: ManifestSet,
 ) -> None:
     declared = {
@@ -105,10 +119,48 @@ def test_render가_참조하는_Secret은_전부_생성_주체가_있다(
     }
 
     assert referenced
-    assert not referenced - managed - HAND_INJECTED_SECRETS
+    assert not referenced - managed
 
 
 def test_render에_평문_Secret_값이_들어있지_않다(manifests: ManifestSet) -> None:
     for document in manifests.of_kind("Secret"):
         assert not document.get("data"), document["metadata"]["name"]
         assert not document.get("stringData"), document["metadata"]["name"]
+
+
+def test_템플릿_Secret은_키를_명시하고_Infisical_키가_비면_실패한다(
+    manifests: ManifestSet,
+) -> None:
+    declared = {
+        str(document["metadata"]["name"]): document["spec"]["managedSecretReference"]
+        for document in _infisical_secrets(manifests)
+    }
+
+    for name, expected_keys in TEMPLATED_SECRETS.items():
+        managed = declared[name]
+        template = managed["template"]
+
+        assert template["includeAllSecrets"] is False, name
+        assert set(template["data"]) == set(expected_keys), name
+        assert managed.get("secretType", "Opaque") == SECRET_TYPES.get(name, "Opaque"), name
+        for key, source_keys in expected_keys.items():
+            body = template["data"][key]
+            # 키가 비었을 때 템플릿이 실패해야 operator가 운영 Secret을 빈 값으로 덮지 않는다. Helm의
+            # `required`는 Sprig에 없어 operator에서 파싱 오류가 나므로 `fail`만 허용한다.
+            assert "required" not in body, (name, key)
+            assert "fail" in body, (name, key)
+            for source in source_keys:
+                assert f"empty .{source}.Value" in body, (name, key, source)
+
+
+def test_부트스트랩은_operator_열쇠_말고는_Secret을_만들지_않는다() -> None:
+    script = (
+        Path(__file__).resolve().parents[1] / "vm" / "Bootstrap-EatbidCluster.ps1"
+    ).read_text(encoding="utf-8")
+    # 스크립트가 클러스터에 넣는 Secret은 `kind = 'Secret'` manifest 하나뿐이어야 한다. 옛 복사 함수와
+    # `kubectl create secret`(값이 프로세스 인자로 남는다)으로 되돌아가지 않는다.
+    created = re.findall(r"kind = 'Secret'.*?name = '([^']+)'", script, re.S)
+
+    assert created == [OPERATOR_CREDENTIALS_SECRET]
+    assert "create secret" not in script
+    assert "Copy-Secret" not in script

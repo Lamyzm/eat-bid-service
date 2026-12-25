@@ -2,7 +2,7 @@
 id: OPS-INFISICAL
 status: active
 canonical_for: infisical-secret-management-runbook
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-08
 review_trigger: infisical-project-environment-path-auth-or-secret-delivery-change
 ---
 
@@ -20,10 +20,9 @@ shell history에 기록하지 않는다.
 | 필요한 key 이름, 형식, 발급처, 목적, 소비자 | 향후 `@eatbid/config` Zod catalog; 구현 전까지 이 문서 |
 | 배포 구조와 secret delivery 결정 | Accepted ADR와 `docs/architecture/runtime-and-deployment.md` |
 
-현재 즉시 적용하는 범위는 로컬 개발·agent tooling secret이다. 첫 항목이던 Linear workflow의
+로컬 개발·agent tooling과 Kubernetes runtime 둘 다 이 문서를 따른다. Kubernetes 전달은 9절(ADR 0083)이다. 첫 항목이던 Linear workflow의
 `LINEAR_API_KEY`는 2026-11-17에 쓰임이 끝났다(ADR 0073 — 일의 원천이 GitHub issue로 바뀌어 저장소가 더는 읽지
-않는다). `dev:/tooling/linear`의 값 삭제와 Linear 쪽 key 폐기는 사람이 한다. Kubernetes runtime을 SOPS+age에서 Infisical+External Secrets Operator로
-바꾸는 일은 별도 ADR과 infrastructure issue 전에는 실행하지 않는다.
+않는다). `dev:/tooling/linear`의 값 삭제와 Linear 쪽 key 폐기는 사람이 한다.
 
 ## 2. Infisical 계층의 의미
 
@@ -110,12 +109,20 @@ Organization
 ├─ runtime/
 │  ├─ web/
 │  ├─ server/
+│  ├─ auth/          # server 로그인 자격(InfisicalSecret eatbid-auth)
+│  ├─ migrator/
+│  ├─ postgres/
 │  ├─ dataplane/
+│  │  └─ r2/
+│  ├─ alerting/
+│  ├─ observability/
+│  ├─ ghcr/          # 이미지 pull 자격(InfisicalSecret ghcr-pull)
+│  ├─ cloudflared/   # 터널 자격(InfisicalSecret cloudflared-creds)
 │  └─ shared/
 ├─ platform/
 │  ├─ github/
 │  ├─ argo/
-│  ├─ kubernetes/
+│  ├─ kubernetes/    # operator 열쇠 INFISICAL_CLIENT_ID/SECRET — 사람이 넣는 유일한 클러스터 Secret의 원본
 │  └─ cloudflare/
 └─ tooling/
    ├─ linear/
@@ -329,33 +336,65 @@ Member role과 좁은 custom role을 함께 주어 결과적으로 권한을 넓
 - [Machine Identity 설계](https://infisical.com/docs/documentation/platform/identities/overview)
 - [Project/environment/path permission](https://infisical.com/docs/internals/permissions/project-permissions)
 
-Local은 user login, GitHub Actions는 OIDC, Kubernetes는 service account 기반 Kubernetes Auth를
-사용한다. 장기 human token을 CI나 cluster에 복사하지 않는다.
+Local은 user login, GitHub Actions는 OIDC를 사용한다. Kubernetes는 환경별 operator identity의 Universal Auth
+열쇠 하나를 쓴다(9절, ADR 0083 — Kubernetes Auth는 클러스터 API가 Infisical에서 닿지 않아 보류). 장기 human
+token을 CI나 cluster에 복사하지 않는다.
 
-## 9. Kubernetes 목표 경계
-
-후속 Accepted ADR 이후의 목표는 다음과 같다.
+## 9. Kubernetes 전달 (ADR 0083)
 
 ```text
-Infisical
-   ↓ Kubernetes Auth
-External Secrets Operator
-   ↓
+Infisical (<env>:/runtime/**)
+   ↓ Universal Auth (eatbid-infisical-operator — 사람이 넣는 유일한 Secret)
+Infisical Kubernetes Operator (chart secrets-operator, eatbid namespace 한정)
+   ↓ InfisicalSecret (infra/base/secrets.yaml)
 Kubernetes Secret
-   ↓ explicit secretKeyRef
+   ↓ explicit secretKeyRef / imagePullSecrets / volume
 Pod
 ```
 
-- Infisical은 current value SSOT다.
-- External Secrets Operator는 단방향 전달기이며 저장소가 아니다.
-- namespace별 `SecretStore`와 workload별 `ExternalSecret.spec.data`를 사용한다.
-- `PushSecret`, broad `dataFrom`, Infisical Operator, Sealed Secrets를 병존시키지 않는다.
-- Kubernetes Secret encryption-at-rest와 namespace RBAC가 준비되기 전에는 production gate를 통과하지
-  않는다.
+- Infisical은 current value SSOT다. operator는 단방향 전달기이며 저장소가 아니다.
+- 워크로드가 참조하는 Secret은 전부 InfisicalSecret이 만든다. 렌더된 manifest가 참조하는데 아무도 만들지 않는
+  Secret은 `infra/tests/test_product_secret_contract.py`가 거부한다. 예외 목록은 없다.
+- 새 InfisicalSecret은 `template.includeAllSecrets: false`와 키별 `fail` 머리로 키를 명시한다. 키가 비면 템플릿이
+  실패하고 operator는 기존 Secret을 건드리지 않는다. Helm의 `required`는 Sprig에 없어 쓸 수 없다.
+- ESO, Sealed Secrets, SOPS, 사람의 `kubectl create secret`을 두 번째 writer로 병존시키지 않는다.
+- Kubernetes Auth는 Infisical Cloud가 클러스터 API의 TokenReview를 불러야 하는데 운영 k3s는 NAT 뒤에 있고
+  클러스터 안 Gateway는 유료다. 그래서 operator 열쇠는 Universal Auth client id/secret이다.
+- Kubernetes Secret encryption-at-rest와 namespace RBAC 점검은 남은 일이다.
 
-[ESO Infisical provider](https://external-secrets.io/latest/provider/infisical/)는 Universal Auth뿐 아니라
-Kubernetes Auth를 공식 지원한다. ADR 0022가 값 권위와 전달 경계를 결정했으며, 실제 manifest와
-workload 전환은 별도 infrastructure issue와 배포 승인 범위다.
+### operator 열쇠(machine identity)
+
+| identity | 권한 | 열쇠를 두는 곳 |
+|---|---|---|
+| prod operator | `prod:/runtime/**` `describeSecret + readValue`, 쓰기 없음 | `prod:/platform/kubernetes` |
+| dev operator | `dev:/runtime/**` 같은 권한 | `dev:/platform/kubernetes` |
+
+identity 발급과 권한 부여는 사람이 한다. 열쇠를 회전하면 `prod:/platform/kubernetes`의 두 값을 바꾸고 클러스터의
+`eatbid-infisical-operator`를 지운 뒤 `Bootstrap-EatbidCluster.ps1`을 다시 돌린다(이미 있는 것은 건너뛰고 없는
+열쇠만 다시 만든다). 열쇠가 틀린 동안에도 기존 Secret은 남는다.
+
+### 손으로 넣던 Secret을 넘기는 순서
+
+operator는 같은 이름의 Secret이 이미 있으면 넘겨받아 data를 통째로 바꾼다. main 병합이 곧 운영 배포이므로
+(ADR 0081) 아래 1~3이 끝나기 전에 병합하지 않는다.
+
+1. 사람이 Infisical에 값을 넣는다. 지금 클러스터에서 도는 값과 같아야 한다.
+   - `<env>:/runtime/auth` — `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+   - `<env>:/runtime/ghcr` — `GHCR_USERNAME`, `GHCR_TOKEN`(`read:packages`만 가진 토큰)
+   - `<env>:/runtime/cloudflared` — `CLOUDFLARED_CREDENTIALS_JSON`(터널 JSON 파일 내용 그대로)
+2. operator identity가 새 경로 셋을 읽을 수 있는지 확인한다.
+3. `pwsh -File infra/vm/Test-EatbidSecretHandover.ps1 -Context eatbid-prod -RepoRoot <checkout>`이 `전부 일치`를
+   낸다. probe Secret을 만들고 지우는 클러스터 쓰기라 사람이 실행한다. 값은 찍지 않는다.
+4. PR을 병합한다. 배포 뒤 `kubectl -n eatbid get infisicalsecret`에 열한 개가 있고, 세 Secret에
+   `secrets.infisical.com/version` annotation이 붙었는지 본다. 이때부터 옛 수동 Secret과 같은 이름의 Secret은
+   operator 소유다. 파드는 재시작할 필요가 없다(값이 같다).
+5. 그다음 server 파드 하나를 재시작해 로그인, cloudflared 재시작 뒤 터널, 새 이미지 pull(다음 배포)을 확인한다.
+6. 확인이 끝나면 사람이 옛 자산을 치운다. `argocd/repo-eatbid` Secret을 지우고 Application이 계속
+   `Synced`인지 본다(저장소가 public이라 자격 없이 읽는다). 그 PAT를 GitHub에서 폐기한다.
+   `prod:/platform/kubernetes`의 `K8S_SECRET_*` 복구 사본 다섯 개를 지운다.
+
+되돌리기: InfisicalSecret 셋은 `creationPolicy: Orphan`이라 선언을 되돌려도 Secret은 마지막 값으로 남는다.
+Infisical 값이 틀렸다면 값을 고치는 것이 되돌리기다(60초 안에 따라간다).
 
 ## 10. `LINEAR_API_KEY` 등록 계약
 
