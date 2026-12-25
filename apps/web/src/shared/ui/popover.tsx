@@ -70,11 +70,12 @@ function PopoverContent({
   variant = 'default',
   collisionAvoidance,
   collisionPadding,
+  arrowPadding,
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    'align' | 'side' | 'sideOffset' | 'collisionAvoidance' | 'collisionPadding'
+    'align' | 'side' | 'sideOffset' | 'collisionAvoidance' | 'collisionPadding' | 'arrowPadding'
   > & {
     readonly variant?: 'default' | 'kit';
   }) {
@@ -88,6 +89,7 @@ function PopoverContent({
         // 주지 않으면 위·아래 모두 모자랄 때 옆으로 비켜 열려 단추와 떨어진다.
         collisionAvoidance={collisionAvoidance}
         collisionPadding={collisionPadding}
+        arrowPadding={arrowPadding}
         className='isolate z-50'
       >
         <PopoverPrimitive.Popup

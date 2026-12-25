@@ -19,6 +19,9 @@ export function useOpenInEat(notice: EatNotice, button: RefObject<HTMLElement | 
   const [opening, setOpening] = useState(false);
   const [bubble, setBubble] = useState(CLOSED_BUBBLE);
   const presses = useRef(0);
+  const shown = bubbleNow(bubble, way.kind);
+  // 판정이 닫으라고 한 말풍선을 열린 채 기억해 두면, 할 일이 되돌아왔을 때 누르지 않았는데 다시 열린다.
+  if (shown.open !== bubble.open) setBubble(shown);
 
   const say = (kind: BubbleKind, more: Partial<Pick<Bubble, 'copied' | 'quiet'>> = {}) =>
     setBubble({ ...CLOSED_BUBBLE, ...more, kind, open: true });
@@ -40,10 +43,10 @@ export function useOpenInEat(notice: EatNotice, button: RefObject<HTMLElement | 
     setOpening(next.kind === 'notice');
     switch (next.kind) {
       case 'notice': {
-        const shown = await openNoticeInEat(next.noticeId);
+        const opened = await openNoticeInEat(next.noticeId);
         if (pressedAgain()) return;
         setOpening(false);
-        if (!shown) say('failed', { quiet: document.activeElement !== button.current });
+        if (!opened) say('failed', { quiet: document.activeElement !== button.current });
         return;
       }
       case 'install':
@@ -66,7 +69,7 @@ export function useOpenInEat(notice: EatNotice, button: RefObject<HTMLElement | 
   return {
     way: way.kind,
     opening,
-    bubble: bubbleNow(bubble, way.kind),
+    bubble: shown,
     press: () => void press(),
     close,
     copyNumber: () => void copyNumber()

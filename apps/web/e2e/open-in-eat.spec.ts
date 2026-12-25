@@ -34,7 +34,10 @@ for (const [place, open] of places) {
     await withExtension(page);
     const button = await open(page);
     await way(button, 'notice');
-    expect((await heardBy(page)).map(({ type }) => type)).toEqual(['eatbid:presence']);
+    // 개발 서버의 Strict Mode가 구독을 두 번 걸어 물음도 두 번 온다. 몇 번 묻는지는 단위 시험이 보고, 여기서는 누르기 전에 공고를 열어 달라고 하지 않는 것만 본다.
+    expect(new Set((await heardBy(page)).map(({ type }) => type))).toEqual(
+      new Set(['eatbid:presence'])
+    );
     await button.click();
     await expect
       .poll(async () => (await heardBy(page)).at(-1))

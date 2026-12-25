@@ -76,23 +76,33 @@ function AccountSeat() {
 /** `connected`는 이 계정이 확장으로 eaT에 연결한 적이 있는가다. `null`이면 아직 읽지 못했다. */
 function setup({
   connected = false,
+  signedIn = true,
   notice: first = NOTICE
-}: { readonly connected?: boolean | null; readonly notice?: EatNotice } = {}) {
+}: {
+  readonly connected?: boolean | null;
+  readonly signedIn?: boolean;
+  readonly notice?: EatNotice;
+} = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnMount: false } }
   });
-  client.setQueryData(accountQueries.session('subject-1').queryKey, {
+  const active = {
     state: 'active',
     principalId: scope.principalId,
     workspace: { workspaceId: scope.workspaceId, name: '가나푸드', role: 'owner' }
-  } as never);
+  };
+  client.setQueryData(
+    accountQueries.session('subject-1').queryKey,
+    (signedIn ? active : { state: 'unauthenticated' }) as never
+  );
   const { queryKey } = accountQueries.readiness(scope);
+  const connect = (yes: boolean) =>
+    client.setQueryData(queryKey, {
+      businesses: [{ firstEatObservedAt: yes ? '2026-12-01T00:00:00Z' : null }]
+    } as never);
   if (connected === null)
     void client.prefetchQuery({ queryKey, queryFn: () => new Promise<never>(() => undefined) });
-  else
-    client.setQueryData(queryKey, {
-      businesses: [{ firstEatObservedAt: connected ? '2026-12-01T00:00:00Z' : null }]
-    } as never);
+  else connect(connected);
   // `userEvent.setup`은 클립보드를 제 것으로 바꾼다. 대역은 그 뒤에 넣는다.
   const user = userEvent.setup();
   clipboardThat(true);
@@ -104,7 +114,7 @@ function setup({
     </QueryClientProvider>
   );
   const screen = render(tree(first));
-  return { user, screen, show: (notice: EatNotice) => screen.rerender(tree(notice)) };
+  return { user, screen, connect, show: (notice: EatNotice) => screen.rerender(tree(notice)) };
 }
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -272,6 +282,21 @@ describe('eaT에서 열기 단추(#1438)', () => {
     await waitFor(() => expect(heard.at(-1)!.type).toBe('eatbid:open-notice'));
   });
 
+  test('저절로 닫힌 확장 안내는 할 일이 되돌아와도 누르기 전에는 다시 열리지 않는다', async () => {
+    noExtension();
+    const { user, screen, connect } = setup();
+    const name = 'eaT에서 열기, 확장 필요 (가온중학교)';
+    await user.click(await screen.findByRole('button', { name }));
+    await screen.findByRole('link', { name: '크롬에 추가' });
+    connect(true);
+    await settle();
+    expect(screen.queryAllByRole('dialog').length).toBe(0);
+    connect(false);
+    await screen.findByRole('button', { name });
+    await settle();
+    expect(screen.queryAllByRole('dialog').length).toBe(0);
+  });
+
   test('연결한 적이 있으면 확장이 답하지 않아도 공고번호를 복사하고 eaT 첫 화면을 연다', async () => {
     noExtension();
     const { user, screen } = setup({ connected: true });
@@ -283,12 +308,16 @@ describe('eaT에서 열기 단추(#1438)', () => {
     expect(happened).toEqual(['복사 E261225-000001-0', `새 창 ${EAT_SITE_URL} _blank`]);
   });
 
-  test('연결한 적이 있는지 읽지 못했거나 확장이 옛 버전이면 확장이 없다고 하지 않는다', async () => {
+  test('로그인하지 않았거나 연결한 적이 있는지 읽지 못했거나 확장이 옛 버전이면 확장이 없다고 하지 않는다', async () => {
     const name = 'eaT에서 열기, 첫 화면이 새 창으로 열림 (가온중학교)';
     noExtension();
     const unread = setup({ connected: null });
     await settle();
     expect(unread.screen.getByRole('button', { name })).not.toBeNull();
+    cleanup();
+    const signedOut = setup({ signedIn: false });
+    await settle();
+    expect(signedOut.screen.getByRole('button', { name })).not.toBeNull();
     cleanup();
     installExtension(() => OLD);
     const old = setup();

@@ -16,7 +16,7 @@ export function NoticeNumber({
   return (
     <div className='mt-2.5 flex items-center gap-2 rounded-control bg-press py-1 pr-1 pl-3 text-label'>
       <span className='shrink-0 text-ink-2'>공고번호</span>
-      <span className='min-w-0 truncate font-semibold text-ink-1 tabular-nums'>{bidNo}</span>
+      <span className='min-w-0 font-semibold text-ink-1 tabular-nums'>{bidNo}</span>
       <Button
         variant='neutral'
         size='md'
@@ -25,7 +25,7 @@ export function NoticeNumber({
         className={cn(
           'ml-auto w-16 px-0 max-sm:h-11',
           FOCUS_RING,
-          copied ? 'bg-transparent text-ink-2' : 'bg-panel text-brand-strong'
+          copied ? 'bg-transparent text-ink-2' : 'bg-panel text-brand-strong hover:bg-brand-weak'
         )}
       >
         {copied ? '복사됨' : '복사'}

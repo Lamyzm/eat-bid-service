@@ -45,6 +45,9 @@ function roleOf({ kind, quiet }: Bubble): 'status' | 'alert' | undefined {
   return quiet ? 'alert' : undefined;
 }
 
+/** 꼬리가 둥근 모서리(`rounded-summary` 16)에 걸리지 않게 두는 거리다. */
+const ARROW_PADDING = 18;
+
 /** 카드의 단추는 화면 맨 아래에 있어 위로, 나머지는 아래로 연다. */
 const SIDE = {
   card: { side: 'top', align: 'center' },
@@ -72,6 +75,7 @@ export function OpenBubble({
       variant='kit'
       sideOffset={12}
       collisionPadding={12}
+      arrowPadding={ARROW_PADDING}
       initialFocus={bubble.quiet ? false : undefined}
       // `undefined`를 넘기면 Base UI가 붙이는 `dialog`까지 지워지므로 있을 때만 준다.
       {...(role === undefined ? {} : { role })}
