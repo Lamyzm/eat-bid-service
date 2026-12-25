@@ -8,10 +8,8 @@ import type { BusinessValueRecord } from "../../../application/decide-business-v
 import type { WorkspaceBusinessRecord, WorkspaceLearnedPick } from "../../../application/decide-learned-pick";
 import { positionAmount, type BidPositionResult } from "../../../domain/bid-position-rule";
 import { multipleText } from "../../../domain/market-position-pick";
-import { MARKET_POSITION_PICK } from "../../../domain/market-position-pick-table";
-import { PLANNED_RATIO_DISTRIBUTION } from "../../../domain/planned-ratio-distribution-table";
-import { planValueSplit } from "../domain/plan-value-split";
-import { SplitGain } from "../domain/split-gain";
+import { planValueSplit, turnOf } from "../domain/plan-value-split";
+import { splitGainOf, type SplitGain } from "../domain/split-gain";
 import type { DecideAccountValuesInput } from "./account-value-request";
 import { amountKey } from "./account-values";
 import { recentBusinessIds, type RecentBidders } from "./recent-bidders";
@@ -37,22 +35,17 @@ export interface PlannedAuction {
 
 export type GainOf = (registeredBusinessId: bigint) => SplitGain | null;
 
-/**
- * 사업장마다 다음 값 계산이다. 이번 달 맞춤과 같은 최소 공고 수를 넘긴 업체만 기준이 된다. 회차는 (개찰 달, 공고 번호) 순으로 더한다 — 연구와 덧셈
- * 순서가 같아야 같은 칸이 이긴다. 요청 하나에서 업체마다 한 번만 만든다.
- */
+/** 사업장마다 다음 값 계산이다. 회차가 모자란 업체는 기준이 되지 못해 null이다. 요청 하나에서 업체마다 한 번만 만든다. */
 export function gainsOf(valued: WorkspaceLearnedPick): GainOf {
   const suppliers = new Map(valued.businesses.map((business) => [business.registeredBusinessId, business.supplierPartyId]));
-  const known = new Map<bigint, SplitGain>();
+  const known = new Map<bigint, SplitGain | null>();
   return (registeredBusinessId) => {
     const supplierPartyId = suppliers.get(registeredBusinessId) ?? null;
     const rounds = supplierPartyId === null ? undefined : valued.rounds?.get(supplierPartyId);
-    if (supplierPartyId === null || rounds === undefined || rounds.length < MARKET_POSITION_PICK.minimumRounds) return null;
+    if (supplierPartyId === null || rounds === undefined) return null;
     const existing = known.get(supplierPartyId);
     if (existing !== undefined) return existing;
-    const ordered = [...rounds].sort((left, right) =>
-      left.openedMonthKst.localeCompare(right.openedMonthKst) || (left.auctionAttemptId < right.auctionAttemptId ? -1 : 1));
-    const gain = new SplitGain(ordered, PLANNED_RATIO_DISTRIBUTION);
+    const gain = splitGainOf(rounds);
     known.set(supplierPartyId, gain);
     return gain;
   };
@@ -60,9 +53,9 @@ export function gainsOf(valued: WorkspaceLearnedPick): GainOf {
 
 export type AssignmentsByAuction = ReadonlyMap<bigint, readonly StoredValueSplitAssignment[]>;
 
-export function byAuctionOf(state: ValueSplitState): AssignmentsByAuction {
+export function byAuctionOf(assignments: readonly StoredValueSplitAssignment[]): AssignmentsByAuction {
   const byAuction = new Map<bigint, StoredValueSplitAssignment[]>();
-  for (const assignment of state.assignments) {
+  for (const assignment of assignments) {
     const known = byAuction.get(assignment.auctionAttemptId);
     if (known === undefined) byAuction.set(assignment.auctionAttemptId, [assignment]);
     else known.push(assignment);
@@ -153,9 +146,7 @@ function planOf(
   const { rule } = target;
   const firstNumber = current.find((assignment) => assignment.sequence === 1)?.businessNumber;
   const planned = planValueSplit({
-    auctionAttemptId: target.auctionAttemptId,
-    businessIds: members.map((business) => business.registeredBusinessId),
-    recentIds,
+    turn: turnOf(target.auctionAttemptId, members.map((business) => business.registeredBusinessId), recentIds),
     firstBusinessId: members.find((business) => business.businessNumber === firstNumber)?.registeredBusinessId ?? null,
     unassigned: unassigned.map((business) => {
       const own = ownOf(business);
