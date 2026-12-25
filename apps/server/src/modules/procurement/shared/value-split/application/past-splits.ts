@@ -51,7 +51,7 @@ export class ComputedPastSplits implements PastSplits {
     const { submissions, notices } = await this.snapshot.run(async (handle) => {
       const found = await this.reader.submissions(handle, { supplierPartyIds, auctionAttemptIds: targets.map((target) => target.auctionAttemptId) });
       const known = new Map(targets.map((target) => [target.auctionAttemptId, submissionsOf(target, found)]));
-      // 공고마다 달로 바꾸지 않고 양 끝 시각만 바꾼다. 시각을 달로 바꾸는 일이 한 번에 0.05ms쯤이라 공고 수천 건이면 서버를 수백 ms 막는다.
+      // 읽을 기간에는 양 끝의 달만 필요하다. 공고 수천 건을 모두 달로 바꾸지 않고 양 끝 시각만 바꾼다.
       const firstDecided = targets.map((target) => splitDecidedAt(target.openedAt, known.get(target.auctionAttemptId)!)).reduce(earlierInstant);
       const lastOpened = targets.map((target) => target.openedAt).reduce(laterInstant);
       return {

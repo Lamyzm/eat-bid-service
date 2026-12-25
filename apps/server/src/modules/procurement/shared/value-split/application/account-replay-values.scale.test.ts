@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
 import { directSnapshot, MemoryPastNoticeReader, PAST_BASE, type PastAuction } from "../../../../../../fixtures/past-splits.fixture";
 import type { RegisteredBusinessRecord } from "../../../../account/application/account-repository";
 import type { FirmReplayRecord, ReplayValueReader } from "../../../application/auction-ledger-replay";
+import { kstMonthOf } from "../../../domain/kst-month";
 import type { SelectableValueModel } from "../../../domain/value-model-selection";
 import { AccountReplayValues, type PartyReplayFacts } from "./account-replay-values";
 import { ComputedPastSplits, type PastSplits } from "./past-splits";
@@ -61,27 +62,50 @@ function valuesOf(auctions: PastAuction[], past: PastSplits = new ComputedPastSp
 const factsOf = (auctions: readonly PastAuction[]): readonly PartyReplayFacts[] => auctions.flatMap((auction) =>
   auction.entered.map((supplierPartyId) => ({ auctionAttemptId: auction.id, supplierPartyId, floorRate: NINETY, baseAmount: PAST_BASE, openedAt: auction.openedAt })));
 
+/**
+ * 시각을 달로 바꾼 횟수를 센다. `kstMonthOf`는 시각을 정수로 한 번 읽어 달을 세므로 그 읽기를 센다. 시간을 재면 바쁜 CI에서 흔들린다.
+ */
+function countMonthReads(): { readonly reset: () => void; readonly count: () => number; readonly restore: () => void } {
+  const owner = Temporal.Instant.prototype;
+  const original = Object.getOwnPropertyDescriptor(owner, "epochMilliseconds")!;
+  let count = 0;
+  Object.defineProperty(owner, "epochMilliseconds", {
+    ...original,
+    get(this: Temporal.Instant): number {
+      count += 1;
+      return original.get!.call(this) as number;
+    },
+  });
+  return { reset: () => { count = 0; }, count: () => count, restore: () => Object.defineProperty(owner, "epochMilliseconds", original) };
+}
+
 describe("사업장이 많고 기간이 긴 계정의 지난 값", () => {
-  const conversions = spyOn(Temporal.Instant.prototype, "toZonedDateTimeISO");
-  afterAll(() => conversions.mockRestore());
+  const months = countMonthReads();
+  afterAll(() => months.restore());
+  // 달 계산이 시각을 다른 길로 읽게 바뀌면 아래의 `0번`은 무엇이 나빠져도 통과한다. 세는 방법이 아직 맞는지 시험마다 먼저 본다.
+  beforeEach(() => {
+    months.reset();
+    kstMonthOf(Temporal.Instant.from("2026-01-02T02:00:00Z"));
+    expect(months.count()).toBe(1);
+  });
 
   test("업체가 몇 곳이든 개찰 달은 공고마다 한 번만 계산한다", async () => {
-    // 시각을 달로 바꾸는 일이 이 계산에서 가장 오래 걸린다. 시간을 재면 바쁜 CI에서 흔들리므로 횟수를 센다. 나눈 값의 계산은 빈 대역으로 두고 뺀다.
+    // 나눈 값의 계산은 빈 대역으로 두고 뺀다.
     for (const count of [100, 200]) {
       const auctions = auctionsOf(count);
       const values = valuesOf(auctions, { resolve: async () => new Map() });
-      conversions.mockClear();
+      months.reset();
       await values.read({ workspaceId: 4n, facts: factsOf(auctions) });
-      expect(conversions).toHaveBeenCalledTimes(count);
+      expect(months.count()).toBe(count);
     }
   });
 
   test("재생 성적이 없는 옛 공고에는 업체마다의 달을 계산하지 않는다", async () => {
     const old = auctionsOf(300).map((auction) => ({ ...auction, id: auction.id + 100_000n }));
     const values = valuesOf([]);
-    conversions.mockClear();
+    months.reset();
     const { values: shown } = await values.read({ workspaceId: 4n, facts: factsOf(old) });
-    expect(conversions).toHaveBeenCalledTimes(0);
+    expect(months.count()).toBe(0);
     expect(new Set([...shown.values()].map((value) => value.state))).toEqual(new Set(["none"]));
   });
 
