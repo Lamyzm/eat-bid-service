@@ -132,6 +132,8 @@ test('같은 공고가 이미 열려 있으면 적어 둔 금액을 두고 그 �
   await signIn(eat);
   await press('open-a');
   await expect(eat.getByTestId('fake-bid-number')).toHaveValue(NOTICE.bidNo);
+  // 첫 답이 오기 전에 다시 누르면 여는 중인 한 번으로 합쳐진다. 그 경우는 아래 `연달아 눌러도`가 본다.
+  await expect(replies()).toHaveText(['{"ok":true}']);
   await eat.getByTestId('fake-amount').fill('3503135');
   await site.bringToFront();
   await press('open-a');
