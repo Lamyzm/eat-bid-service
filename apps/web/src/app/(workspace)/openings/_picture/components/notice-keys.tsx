@@ -36,7 +36,7 @@ export function NoticeKeys({
   return (
     <>
       <span id={labelId} className='sr-only'>
-        이날 개찰한 공고를 그린 그림이에요. 좌우 방향키로 공고를 고르고 엔터 키로 열어요
+        이날 개찰된 공고를 보여 주는 그림이에요. 좌우 방향키로 공고를 고르고 엔터 키를 누르면 열려요
       </span>
       <Slider
         aria-labelledby={labelId}

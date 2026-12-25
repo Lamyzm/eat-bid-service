@@ -69,7 +69,7 @@ describe('그릴 공고가 없을 때의 문장', () => {
   test('명단을 다 받지 못한 날에는 넣은 공고가 없다고 하지 않고 모든 공고로 보낸다', () => {
     const view = viewOf([awarded('1'), notice('2', 'scheduled')], { who: 'mine' });
     const told = {
-      text: '넣은 공고 중에 들어온 결과가 아직 없어요',
+      text: '업체 명단이 아직 다 들어오지 않아 넣은 공고를 확인하지 못했어요',
       action: 'all-notices'
     } as const;
     const today = { ...country, dayTotal: 2, areaTotal: 2 };

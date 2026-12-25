@@ -42,7 +42,10 @@ export function dayMessage(
   if (view.who === 'mine' && view.hiddenCount === 0 && areaTotal > 0) {
     // 명단을 받아야 넣은 공고인지 안다. 받지 못한 명단이 남았으면 넣지 않았다고 하지 않는다.
     if (unread || areaPending)
-      return { text: '넣은 공고 중에 들어온 결과가 아직 없어요', action: 'all-notices' };
+      return {
+        text: '업체 명단이 아직 다 들어오지 않아 넣은 공고를 확인하지 못했어요',
+        action: 'all-notices'
+      };
     const where = areaName === null ? '' : `${areaName}에 `;
     return { text: `이날 ${where}넣은 공고가 없어요`, action: 'all-notices' };
   }
