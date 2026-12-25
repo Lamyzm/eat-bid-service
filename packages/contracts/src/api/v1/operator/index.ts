@@ -10,6 +10,8 @@ export * from "./task.operations";
 export * from "./task.resource";
 export * from "./shared-customer.operations";
 export * from "./shared-customer.resource";
+export * from "./value-order.operations";
+export * from "./value-order.resource";
 export * from "./firm-sales.operations";
 export * from "./firm-sales.resource";
 export * from "./business-area.operations";
