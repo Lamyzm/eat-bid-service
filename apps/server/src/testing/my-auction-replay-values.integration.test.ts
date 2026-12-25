@@ -7,7 +7,7 @@ import { auctionLedgerV1Operations, meV1Operations, myAuctionReplayValuesV1Opera
 
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
-import { createTestAuth, signInThroughAdapter, testAuthSecret } from "../../fixtures/auth-session.fixture";
+import { createBareAccount, createTestAuth, signInThroughAdapter, testAuthSecret } from "../../fixtures/auth-session.fixture";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import {
   ACTIVE_BUILD_ID,
@@ -90,7 +90,6 @@ function environmentFor(databaseUrl: string) {
   });
 }
 
-const initializePath = meV1Operations.initializeCurrentAccount.buildPath({ path: undefined });
 const businessesPath = meV1Operations.listMyBusinesses.buildPath({ path: undefined });
 const valuesPath = (businessId: string, auctionId: readonly string[]) =>
   myAuctionReplayValuesV1Operations.getMyAuctionReplayValues.buildPath({ path: undefined, query: { businessId, auctionId: [...auctionId] } });
@@ -101,8 +100,13 @@ describe("상세 eatbid 줄 재생 값 HTTP(PostgreSQL)", () => {
   test("기준 사업장의 공고마다 장부와 같은 재생 값을 내고, 남의 사업장은 403이며, 응답은 개인 응답 헤더를 단다", async () => {
     await replayDatabase.withDatabase(async ({ api, apiUrl }) => {
       const { auth } = createTestAuth(api);
-      const mine = (await signInThroughAdapter(auth, { email: "replay-mine@example.com" })).headers.get("cookie")!;
-      const stranger = (await signInThroughAdapter(auth, { email: "replay-stranger@example.com" })).headers.get("cookie")!;
+      const signIn = async (email: string): Promise<string> => {
+        const session = await signInThroughAdapter(auth, { email });
+        await createBareAccount(api, session.userId);
+        return session.headers.get("cookie")!;
+      };
+      const mine = await signIn("replay-mine@example.com");
+      const stranger = await signIn("replay-stranger@example.com");
       const runtime = await createApp({
         environment: environmentFor(apiUrl),
         logWriter: () => undefined,
@@ -115,8 +119,6 @@ describe("상세 eatbid 줄 재생 값 HTTP(PostgreSQL)", () => {
           expect(response.status).toBe(201);
           return response.body.business.businessId as string;
         };
-        await request(server).post(initializePath).set("cookie", mine).set("origin", origin);
-        await request(server).post(initializePath).set("cookie", stranger).set("origin", origin);
         const myBusiness = await register(mine, myBusinessNumber);
         const myUnlinked = await register(mine, unobservedBusinessNumber);
         // 다른 계정도 같은 번호를 등록할 수 있다. 그래도 내 사업장 id로는 읽지 못한다.

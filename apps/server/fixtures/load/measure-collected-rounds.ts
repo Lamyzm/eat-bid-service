@@ -27,7 +27,8 @@ import { readRoundSummarySource } from "../../src/platform/database/round-summar
 import { buildFirmRounds } from "../collected-rounds.fixture";
 import { disposableDatabase, type DisposableDatabase, type TestSql } from "../disposable-database.fixture";
 import { withBusinessNumberCheckDigit } from "../read-plan/operation-check";
-import { signedInSessionAuthenticator } from "../session-authenticator.fixture";
+import { createBareAccount } from "../auth-session.fixture";
+import { signedInSessionAuthenticator, testSubject } from "../session-authenticator.fixture";
 import { advanceAppIdentities } from "./synthetic-seed";
 
 const [resultPath, planDirectory, firstMeasuredStep = "0", scope] = process.argv.slice(2);
@@ -137,9 +138,8 @@ function summary(samples: readonly number[]) {
 }
 
 /** 사업장 10곳을 등록하고 첫 사업장의 번호를 돌려준다. */
-async function registerBusinesses(owner: TestSql, base: string): Promise<string> {
-  const initialized = await fetch(`${base}/api/v1/me/initialization`, { method: "POST", headers: { origin: ORIGIN } });
-  if (!initialized.ok) throw new Error(`계정 첫 진입 ${initialized.status}: ${await initialized.text()}`);
+async function registerBusinesses({ owner, api }: DisposableDatabase): Promise<string> {
+  await createBareAccount(api, testSubject.subject);
   const [account] = await owner<{ principal: string; workspace: string }[]>`
     select principal_id::text as principal, workspace_id::text as workspace from app.workspace_membership order by workspace_id desc limit 1`;
   if (account === undefined) throw new Error("작업공간이 없다");
@@ -300,7 +300,7 @@ await disposableDatabase({
   await buildFirmRounds(owner, { readAt: "2026-12-13T21:36:00+09:00", activatedAt: "2026-12-13T21:50:00+09:00" });
   await owner.unsafe("set session_replication_role = origin");
   await owner.unsafe("vacuum (analyze, parallel 0) mart.firm_round_entry");
-  const businessId = await runServer(database, () => undefined, (base) => registerBusinesses(owner, base));
+  const businessId = await registerBusinesses(database);
   // 성적 화면이 보내는 지난 1년 장부다.
   const businessLedger: Shape = {
     operationId: "getBusinessAuctionLedger", path: { businessId }, query: { fromMonth: "2026-01", throughMonth: "2026-12", include: "before-pass" },

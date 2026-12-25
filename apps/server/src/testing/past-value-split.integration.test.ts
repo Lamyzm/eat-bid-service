@@ -19,6 +19,7 @@ import {
 import { fixedClock, Temporal } from "@eatbid/domain";
 import type { z } from "zod";
 
+import { createBareAccount } from "../../fixtures/auth-session.fixture";
 import type { DisposableDatabase, TestSql } from "../../fixtures/disposable-database.fixture";
 import {
   addSeptemberRound,
@@ -29,7 +30,7 @@ import {
   pastValueSplitDatabase,
   publishNextScores,
 } from "../../fixtures/past-value-split.fixture";
-import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
+import { signedInSessionAuthenticator, testSubject } from "../../fixtures/session-authenticator.fixture";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
 
@@ -63,8 +64,8 @@ async function read<Input, Schema extends z.ZodType>(server: Server, operation: 
   return operation.successResponses[200].schema.parse(response.body);
 }
 
-async function registerAll(server: Server): Promise<readonly string[]> {
-  await request(server).post(meV1Operations.initializeCurrentAccount.buildPath({ path: undefined })).set("origin", origin);
+async function registerAll(server: Server, database: DisposableDatabase): Promise<readonly string[]> {
+  await createBareAccount(database.api, testSubject.subject);
   const ids: string[] = [];
   for (const businessNumber of PAST_SPLIT_BUSINESS_NUMBERS) {
     const response = await request(server).post(meV1Operations.listMyBusinesses.buildPath({ path: undefined })).set("origin", origin).send({ businessNumber });
@@ -179,7 +180,7 @@ describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
     await pastValueSplitDatabase.withDatabase(async (database) => {
       let ids: readonly string[] = [];
       await serve(database, "off", async (server) => {
-        ids = await registerAll(server);
+        ids = await registerAll(server, database);
         await recordAssignments(database.owner, ids);
         const shown = await agreedValues(server, ids);
         // 0.9937 × 90% = 89.4330%다. 배정 기록이 있어도 읽지 않는다.
