@@ -3,13 +3,12 @@
  */
 'use client';
 
-import { memo, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { sumOf } from '../utils/past-cells';
-import type { PastLine } from '../utils/past-lines';
 import { PAST_PLOT_HEIGHT, pastScale } from '../utils/past-scale';
 import { pastTags } from '../utils/past-tags';
 import { spokenRound } from '../utils/round-head';
@@ -28,21 +27,17 @@ const NAMED = 100;
 /** 이보다 좁으면 `낙찰인 자리`가 눈금에 닿는다. 한 줄 더 나눠 적는다. */
 const LEGEND_WIDE = 132;
 
-export const PastStage = memo(function PastStage({
+export function PastStage({
   picture,
-  names,
   items,
   uncounted,
   nameOf,
   onHover,
   onPick,
   onShow,
-  onFirm,
-  onDrop
+  onFirm
 }: {
   readonly picture: PastPicture;
-  /** 그림의 줄과 같은 차례이고 켜짐만 지금 것이다. */
-  readonly names: readonly PastLine[];
   /** 표 머리에 품목을 적는가다. */
   readonly items: boolean;
   /** 명단을 다 읽지 못해 건수를 말할 수 없다. */
@@ -52,7 +47,6 @@ export const PastStage = memo(function PastStage({
   readonly onPick: (auctionId: string) => void;
   readonly onShow: (key: string, on: boolean) => void;
   readonly onFirm: (party: string, name: string) => void;
-  readonly onDrop: (party: string) => void;
 }) {
   const { rounds, lines, active, compare, offset } = picture;
   const current = rounds[active];
@@ -78,7 +72,7 @@ export const PastStage = memo(function PastStage({
             </>
           )}
         </BoardPlot>
-        <PastLineNames lines={names} onShow={onShow} onDrop={onDrop} />
+        <PastLineNames lines={lines} onShow={onShow} onRemove={onFirm} />
       </div>
       <ColumnScroller
         label='공고 고르기'
@@ -118,7 +112,7 @@ export const PastStage = memo(function PastStage({
       </div>
     </div>
   );
-});
+}
 
 function AxisLegend({ height, narrow }: { readonly height: number; readonly narrow: boolean }) {
   const words = narrow ? ['넣었으면', '낙찰인', '자리'] : ['넣었으면', '낙찰인 자리'];

@@ -56,7 +56,7 @@ function FirmsBoard({
   readonly counts: ItemCounts;
 }) {
   const { notices, firms } = bidders;
-  const { listed, table, drawn, waiting, failed, retry } = useRankedFirms(bidders, rounds, {
+  const { listed, table, waiting, failed, retry } = useRankedFirms(bidders, rounds, {
     sort,
     several: items.length !== 1
   });
@@ -109,8 +109,8 @@ function FirmsBoard({
         {picked === undefined ? (
           <NoFirms onReset={changed ? reset : null} />
         ) : (
-          <RankBody waiting={drawn.waiting} onRetry={drawn.failed ? retry : null}>
-            <RankTable {...drawn.table} picked={picked.party} onPick={showFirm} />
+          <RankBody waiting={waiting} onRetry={failed ? retry : null}>
+            <RankTable {...table} picked={picked.party} onPick={showFirm} />
           </RankBody>
         )}
       </TileSheet>

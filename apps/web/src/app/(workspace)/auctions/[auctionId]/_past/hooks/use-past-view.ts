@@ -12,8 +12,6 @@ export interface PastPicks {
   readonly change: (next: Partial<PastView>) => void;
   readonly showLine: (key: string, on: boolean) => void;
   readonly flipFirm: (party: string, name: string) => void;
-  /** 두 번 눌러도 다시 더해지지 않는다. */
-  readonly dropFirm: (party: string) => void;
 }
 
 export function usePastView(items: readonly AuctionItemAtom[]): PastPicks {
@@ -32,13 +30,5 @@ export function usePastView(items: readonly AuctionItemAtom[]): PastPicks {
       setView((before) => ({ ...before, added: toggleAdded(before.added, party, name) })),
     []
   );
-  const dropFirm = useCallback(
-    (party: string) =>
-      setView((before) => ({
-        ...before,
-        added: before.added.filter((firm) => firm.party !== party)
-      })),
-    []
-  );
-  return { view, change, showLine, flipFirm, dropFirm };
+  return { view, change, showLine, flipFirm };
 }

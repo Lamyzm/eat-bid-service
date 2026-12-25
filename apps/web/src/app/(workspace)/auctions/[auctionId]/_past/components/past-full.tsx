@@ -15,7 +15,6 @@ import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-
 import { valuedAuctionIds } from '@/app/(workspace)/auctions/[auctionId]/_utils/first-reads';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { firmsOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
-import { useDrawnPicture } from '../hooks/use-drawn-picture';
 import { usePastRegion } from '../hooks/use-past-region';
 import { usePastRounds } from '../hooks/use-past-rounds';
 import { usePastView, type PastPicks } from '../hooks/use-past-view';
@@ -43,7 +42,7 @@ export default function PastFull() {
 }
 
 function PastBoard({
-  picks: { view, change, showLine, flipFirm, dropFirm },
+  picks: { view, change, showLine, flipFirm },
   timed,
   all
 }: {
@@ -109,27 +108,10 @@ function PastBoard({
       flipParty(lines, ownParty, { showLine, flipFirm }, party, name),
     [lines, ownParty, showLine, flipFirm]
   );
-  const nameOf = useCallback(
-    (round: Round, party: string) =>
-      book.get(round.auctionId)?.find((row) => row.party === party)?.name ?? '이름 없는 업체',
-    [book]
-  );
-  const onPick = useCallback((auctionId: string) => change({ picked: auctionId }), [change]);
+  const nameOf = (round: Round, party: string) =>
+    book.get(round.auctionId)?.find((row) => row.party === party)?.name ?? '이름 없는 업체';
 
   const several = compare || view.items.length !== 1;
-  const drawn = useDrawnPicture(
-    {
-      rounds,
-      lines,
-      compare,
-      offset: view.offset,
-      joined: view.joined,
-      items: several,
-      uncounted: waiting || failed,
-      nameOf
-    },
-    { hovered, picked: view.picked }
-  );
   return (
     <TileFull>
       <TileSide>
@@ -148,7 +130,7 @@ function PastBoard({
             firstItems={notice.items}
           />
         </div>
-        {drawn.picture.rounds.length === 0 ? (
+        {rounds.length === 0 ? (
           <NoMatch
             onReset={
               view.items.join(',') === notice.items.join(',')
@@ -159,12 +141,21 @@ function PastBoard({
           />
         ) : (
           <PastStage
-            {...drawn}
+            picture={{
+              rounds,
+              lines,
+              active,
+              compare,
+              offset: view.offset,
+              joined: view.joined
+            }}
+            items={several}
+            uncounted={waiting || failed}
+            nameOf={nameOf}
             onHover={setHovered}
-            onPick={onPick}
+            onPick={(auctionId) => change({ picked: auctionId })}
             onShow={showLine}
             onFirm={onFirm}
-            onDrop={dropFirm}
           />
         )}
       </TileSide>
