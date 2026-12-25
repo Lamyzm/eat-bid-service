@@ -1,5 +1,5 @@
 /**
- * @module 책임: 화면에 보이는 숫자 표기(세 자리 쉼표·원·건·%·%p·남은 시간)의 유일한 주인이다. 같은 숫자가 화면마다 다른 꼴로 보이지 않게
+ * @module 책임: 화면에 보이는 숫자 표기(세 자리 쉼표·원·건·%·%p)의 유일한 주인이다. 같은 숫자가 화면마다 다른 꼴로 보이지 않게
  * 쉼표를 넣는 곳을 여기 하나로 모으고, `toLocaleString`·`Intl.NumberFormat`은 architecture:check가 이 파일 밖에서 막는다(#240).
  *
  * 금액과 비율은 계약에서 십진 문자열로 오므로 문자열 그대로 다룬다. Number로 바꾸면 큰 금액과 소수 셋째 자리가 흔들린다(AGENTS 15).
@@ -167,19 +167,8 @@ function wholeMinutes(left: Temporal.Duration): number {
   return Math.max(0, Math.floor(left.total({ unit: 'minutes' })));
 }
 
-/**
- * 마감까지 남은 시간: 하루 넘으면 `N일 N시간 남음`, 한 시간 넘으면 `N시간 N분 남음`, 그 아래는 `N분 남음`.
- * 분 아래는 버린다 — 올리면 마감 직전에 실제보다 시간이 남은 것처럼 읽힌다. 지난 마감은 `0분 남음`으로 멈추고 마감 표시는 화면 몫이다.
- */
-export function formatTimeLeft(left: Temporal.Duration): string {
-  const total = wholeMinutes(left);
-  const days = Math.floor(total / 1440);
-  const hours = Math.floor((total % 1440) / 60);
-  const mins = total % 60;
-  if (days > 0) return `${groupDigits(days)}일 ${hours}시간 남음`;
-  if (hours > 0) return `${hours}시간 ${mins}분 남음`;
-  return `${mins}분 남음`;
-}
+/** 마감까지 남은 시간이다. 확장 패널도 같은 글을 쓰므로 규칙은 `@eatbid/state-words`의 `timeLeftText`가 갖는다. */
+export { timeLeftText as formatTimeLeft } from '@eatbid/state-words';
 
 /** 남은 시간이 30분 안인지(호박색으로 보일 자리). */
 export function isTimeLeftSoon(left: Temporal.Duration): boolean {

@@ -108,7 +108,7 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 
 | 화면 | 자리 | 확정 와이어 | 확정 고해상도 | 확정 날짜 | 근거 | 상태 |
 |---|---|---|---|---|---|---|
-| 확장 사이드 패널 | `apps/extension/src/panel`, `entrypoints/sidepanel` | https://claude.ai/artifact/SQZyghAniqYuo14UU4N4we 와이어 3안 가운데 B안 | https://claude.ai/artifact/SQZyghAniqYuo14UU4N4we "고른 안: B안 고해상도 — 부품판 꼴" 판 | 2026-12-15 | 기획 세션(#967, PR #968)이 와이어 3안에서 고른 안으로 올리고 총괄이 구현으로 넘김(#982), PR #990·#1057, PDR-0023. 사장님 답의 원문은 기획 세션 대화에만 있다 | 확정 |
+| 확장 사이드 패널 | `apps/extension/src/panel`, `entrypoints/sidepanel` | — | 비공개 시안 2026-12-25 확정본 D안. 저장소가 공개라 주소를 적지 않는다(총괄 2026-12-25). 구현 세션은 총괄에게 받고, 화면 PR에는 `기준 시안: 없음 — 주소를 적지 않은 확정 시안(PDR-0023)`이라고 쓴다 | 2026-12-25 | 사장님 2026-12-25 확정(총괄 세션 전달), PDR-0023 "2026-12-25에 고친 것", #1390 | 확정 |
 | 확장 연습 화면 | `entrypoints/practice` | — | — | — | 시안 기록 없음 | 시안 없음 |
 
 ### 3.3 운영 화면
@@ -141,7 +141,8 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 | https://claude.ai/artifact/6FPUSaFyWFhTQ842tryAq2 | 메뉴 방식 비교 캔버스 | 고른 안 1+2의 고해상도(§3.1 앱 껍데기) | 폐기 |
 | https://claude.ai/artifact/Q34q5SmBisrk8dMgn7EiXa https://claude.ai/artifact/XoRD3aQBZaCpaLXseMPq3h https://claude.ai/artifact/FnXwcDgHCPnfxcegzsFZJV | 업체 조회(#554), 탐색 흐름(#652), 여러 사업장 값 참고 시안 | core9 업체·공고·넣을 공고, 앱 껍데기 찾기 칸 | 폐기 |
 | https://claude.ai/artifact/QE3Kidfkxx4symgpQ8fRF5 | #563 분석 차트 묶음 시안 | core9 그림 + 새 차트 후보 + 차트 조작부 부품판 | 폐기 |
-| https://claude.ai/artifact/FxgjJFsRTJVYvBdY788YVb | 확장 다음 버전 패널 시안 v11(#565) | 확장 사이드 패널 B안 고해상도 | 폐기 |
+| https://claude.ai/artifact/SQZyghAniqYuo14UU4N4we | 확장 사이드 패널 와이어 3안과 고른 B안 고해상도(#982, 12-15) | 확장 사이드 패널 D안(§3.2, 12-25) | 폐기 |
+| https://claude.ai/artifact/FxgjJFsRTJVYvBdY788YVb | 확장 다음 버전 패널 시안 v11(#565) | 확장 사이드 패널 B안 고해상도, 지금은 D안(§3.2) | 폐기 |
 | https://claude.ai/artifact/VGYmLB77Dhh5kZDiV79xsZ https://claude.ai/artifact/GjKoFtWtMSinDuj35BHkQM https://claude.ai/artifact/4r9pKoofxkfbnkcMJfYZHM https://claude.ai/artifact/PNJrjxGzuJHyo2bk999PdF https://claude.ai/artifact/Ba3qsofyeeRC4fRjt8CuUb https://claude.ai/artifact/QPcLPtXdeLzGBBnejUNmwG https://claude.ai/artifact/CtC8AY8FJbjLdMkBksfxiL https://claude.ai/artifact/KcbVpeC8px1p7YYyvBZHcC https://claude.ai/artifact/52kJxgvDCffuwziFvURo2g https://claude.ai/artifact/NLQ44czt4d9LJV8SWYSR6q https://claude.ai/artifact/2dJorRh2PnoC4jw2TV1mRo | 12-06~12-09 화면 시안(결과·성적·넣을 공고·심화 분석·공고 상세·학교·이용권·내 계정, #444 성적 비교 v2) | 와이어플로우(12-12) → core9(12-14), 다음 묶음 와이어 | 폐기 |
 | https://claude.ai/artifact/ChwyjQDv1CuyDCNL9c3U29 https://claude.ai/artifact/C4fvHwRcHMYw5jh7ZRMG9e https://claude.ai/artifact/ShgtgFMBors6s6evqSQ5KE https://claude.ai/artifact/RLSsC3eTfFuyEpiF4capoU https://claude.ai/artifact/ExeMVwSEVoV8Xe7kWtNDuL https://claude.ai/artifact/AwECPt1xpj5PynBMhKGU8d https://claude.ai/artifact/N2XBjhcf7NCqeAHjXtSmvw | 12-11~12-12 심화 분석 작업대(PR #842 닫음)·화면 아홉 첫 묶음·공고 상세 동면유치원·결과·넣을 공고·심화 분석 세 장·두 안 비교 | 와이어플로우 → core9 | 폐기 |
 | https://claude.ai/artifact/EZdfKvKNr4ZpnwS6DrXzCg | 결과·넣을 공고 — 고른 판 R2·W2와 새 판 R3·W3 비교(`result-hd/r3`·`work-hd/w3`: 두 탭·즉시 반영·멈춤·수집 늦음) | 기준은 뒤 판인 core9 `result.html`·`work.html`(12-14 사장님 확인). core9에 없는 상태(들어옴·멈춤 등)를 그릴 때만 참고한다(총괄 12-18) | 참고 |

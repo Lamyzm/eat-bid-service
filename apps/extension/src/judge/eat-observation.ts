@@ -4,7 +4,7 @@
  */
 import type { RecordBusinessEatObservationCommand } from '@eatbid/contracts/api/v1/me';
 
-import type { PanelFacts } from './panel-view';
+import type { PanelFacts } from './panel-facts';
 
 /** 등록 사업장 하나에 남길 관측이다. `key`가 같으면 같은 관측이라 패널이 다시 보내지 않는다. */
 export interface EatObservationOrder {
