@@ -74,6 +74,7 @@ export type { MyBidHistoryRead, MyEnteredAuctionsRead, MyNoticeValuesRead } from
 export { myNoticeQueryKeys } from './notice-queries';
 export type { MyOpeningDayRead, MyOpeningDaysRead } from './my-opening-days';
 export { myOpeningDayQueryKeys } from './my-opening-day-queries';
+export { myResultsQueryKeys } from './my-results-queries';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type { MyAuctionModelValuesRead } from './my-auction-model-values';

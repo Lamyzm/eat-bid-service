@@ -12,6 +12,7 @@ import {
   observedLineage,
   resetObservations
 } from './cache-observability';
+import { myAccountResponse, resetAccounts } from './my-account-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
 import {
@@ -302,6 +303,7 @@ Bun.serve({
       resetValueChecks();
       resetHomeSeen();
       resetNationalArrivals();
+      resetAccounts();
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
@@ -332,6 +334,11 @@ Bun.serve({
     // 새 넣을 공고(#1249)는 `fixture-work-` 계정에만 답한다.
     const myWork = await myWorkResponse(request);
     if (myWork) return myWork;
+
+    // 내 계정(#1250)은 `fixture-account-` 계정에 답하고, 문의 연락처와 연락받을 번호는 로그인한 모든 계정에 답한다. 등록·빼기·번호 저장이 쓰기라
+    // GET 문턱 앞에 둔다.
+    const myAccount = await myAccountResponse(request);
+    if (myAccount) return myAccount;
 
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 
