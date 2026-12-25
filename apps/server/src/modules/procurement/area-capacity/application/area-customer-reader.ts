@@ -5,7 +5,7 @@ import type { TransactionHandle } from "../../../../platform/database/unit-of-wo
 import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 
-/** 자리를 세는 지역만 온다. 시군구로 나누는 시도의 `전체` 코드는 어느 시군구의 사업장인지 말해 주지 않아 빠진다. */
+/** 자리를 세는 지역만 온다(ADR 0146 결정 7). 시군구로 나누는 시도의 `전체` 코드는 빠지고, 시도 하나를 한 자리로 세는 시도의 시군구 코드는 그 시도로 온다. */
 export interface AreaBusinessRecord {
   readonly registeredBusinessId: bigint;
   readonly workspaceId: bigint;

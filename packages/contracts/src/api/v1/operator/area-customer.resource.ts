@@ -32,8 +32,9 @@ export const operatorAreaCustomerMetaSchema = z.strictObject({
 
 /**
  * 사업장의 자리를 무엇으로 정했는지다. `most-bid`는 창 안에서 가장 많이 넣은 참가제한지역, `operator`는 운영자가 고른 지역, `unknown`은 어느 지역에도 세지
- * 못한 것이다. 시군구로 나누는 시도의 `전체` 지역은 자리로 세지 않으므로, 그런 공고에만 넣었거나 그 지역만 고른 사업장도 `unknown`이다. 넣을 공고의 지역
- * 출처(`past-bids`·`operator`·`unset`)는 `전체`도 지역으로 쓰는 다른 규칙이라 값을 나눠 쓰지 않는다.
+ * 못한 것이다. 시군구로 나누는 시도의 `전체` 지역은 자리로 세지 않으므로, 그런 공고에만 넣었거나 그 지역만 고른 사업장도 `unknown`이다. 시도 하나를 한
+ * 자리로 세는 시도(서울, 부산 등 여덟 곳)를 다른 지역과 함께 연 공고에만 넣은 사업장도 그렇다. 넣을 공고의 지역 출처(`past-bids`·`operator`·`unset`)는
+ * `전체`도 지역으로 쓰는 다른 규칙이라 값을 나눠 쓰지 않는다.
  */
 export const operatorSeatAreaSourceSchema = z.enum(["most-bid", "operator", "unknown"]).meta({ id: "OperatorSeatAreaSource" });
 
@@ -43,7 +44,7 @@ export const operatorSeatAreaSourceSchema = z.enum(["most-bid", "operator", "unk
  */
 const windowNoticeCountSchema = nonNegativeCountSchema.nullable();
 
-/** 창 안에 이 지역 공고에 넣은 수다. 고른 지역이면 null이다. */
+/** 창 안에 이 지역 공고에 넣은 수다. 시도 하나를 한 자리로 세는 시도는 그 지역만 연 공고의 수다. 고른 지역이면 null이다. */
 const areaNoticeCountSchema = nonNegativeCountSchema.nullable();
 
 /** 이용 중인 고객의 사업장 한 곳이다. 상호는 업체가 하나로 이어졌을 때만 있다. 없으면 화면이 사업자번호를 보인다. */
@@ -77,8 +78,8 @@ export const operatorAreaCustomerAreaSchema = z.strictObject({
 export const operatorAreaCustomersSchema = z.strictObject({
   areas: z.array(operatorAreaCustomerAreaSchema).max(maxEligibilityAreaSelection),
   /**
-   * 출처가 `unknown`이라 어느 지역에도 세지 못한 사업장이다. `noticeCount`가 0보다 크면 자리를 말해 주는 공고가 없었던 것이다 — 시군구로 나누는 시도의
-   * 전체 제한 공고에만 넣었거나, 넣은 공고의 참가제한지역이 관측되지 않았거나, 지역 build가 없다.
+   * 출처가 `unknown`이라 어느 지역에도 세지 못한 사업장이다. `noticeCount`가 0보다 크면 자리를 말해 주는 공고가 없었던 것이다 — 위에 적은 공고에만
+   * 넣었거나, 넣은 공고의 참가제한지역이 관측되지 않았거나, 지역 build가 없다.
    */
   unknownAreaBusinesses: z.array(operatorAreaCustomerBusinessSchema),
   meta: operatorAreaCustomerMetaSchema,
@@ -94,7 +95,8 @@ export const operatorCustomerBusinessAreaCountSchema = z.strictObject({
   source: operatorSeatAreaSourceSchema,
   noticeCount: windowNoticeCountSchema,
   /**
-   * `most-bid`면 가장 많이 넣은 지역 하나이고, 같은 수로 가장 많은 지역이 여럿이면 모두다. `operator`면 고른 지역이다. `unknown`이면 비어 있다.
+   * `most-bid`면 가장 많이 넣은 지역 하나이고, 같은 수로 가장 많은 지역이 여럿이면 모두다. `operator`면 고른 지역이고, 시도 하나를 한 자리로 세는
+   * 시도의 시군구를 골랐으면 그 시도다. `unknown`이면 비어 있다.
    */
   areas: z.array(z.strictObject({
     eligibilityArea: eligibilityAreaSchema,
