@@ -2,9 +2,10 @@
  * @module 책임: 공고 상세에 들어오기 전 화면이 방문 기록에서 몇 칸 뒤인지 찾는다. 상세 안에서 칸을 펼치거나 조건을 바꾼 기록은 같은 화면이라, 로그인 화면은
  * 지나온 길이라 건너뛴다. 브라우저를 직접 읽지 않고 넘겨받은 주소만 견준다.
  */
+import type { Route } from 'next';
 
 /** 이미 로그인한 사람이 이 화면을 열면 보던 화면으로 되돌아온다. 돌아갈 자리로 세면 꺾쇠를 눌러도 같은 공고가 다시 뜬다. */
-const LOGIN_PATH = '/login';
+const LOGIN_PATH: Route = '/login';
 
 function pathOf(address: string): string {
   return new URL(address).pathname;
