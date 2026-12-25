@@ -1,7 +1,7 @@
 /** @module 책임: 펼친 지난 낙찰 칸을 잇는다 — 고른 것, 회차와 명단과 방식별 값, 그림 판, 오른쪽 명단. */
 'use client';
 
-import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
@@ -14,14 +14,16 @@ import { useValuesOf } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-v
 import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { valuedAuctionIds } from '@/app/(workspace)/auctions/[auctionId]/_utils/first-reads';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { firmsOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
+import { useDrawnPicture } from '../hooks/use-drawn-picture';
 import { usePastRegion } from '../hooks/use-past-region';
 import { usePastRounds } from '../hooks/use-past-rounds';
 import { usePastView, type PastPicks } from '../hooks/use-past-view';
 import { useShownRounds } from '../hooks/use-shown-rounds';
 import { flipParty, namePick } from '../utils/line-pick';
 import { hasMixedFloor } from '../utils/past-cells';
+import { placeAmong } from '../utils/past-view';
 import { pastLines } from '../utils/past-lines';
-import { firmsOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 import { namesStateOf, nameRows } from '../utils/round-names';
 import { PastNames } from './past-names';
 import { PastRead } from './past-read';
@@ -41,7 +43,7 @@ export default function PastFull() {
 }
 
 function PastBoard({
-  picks: { view, change, showLine, flipFirm },
+  picks: { view, change, showLine, flipFirm, dropFirm },
   timed,
   all
 }: {
@@ -76,11 +78,8 @@ function PastBoard({
     () => pastLines({ rounds, businesses, standing, values, region }, { shown, mode, added }),
     [rounds, businesses, standing, values, region, shown, mode, added]
   );
-  const indexOf = (auctionId: string | null) =>
-    rounds.findIndex((round) => round.auctionId === auctionId);
-  const picked = indexOf(view.picked) === -1 ? rounds.length - 1 : indexOf(view.picked);
-  const active = indexOf(hovered) === -1 ? picked : indexOf(hovered);
-  const pickedRound = rounds[picked];
+  const active = placeAmong(rounds, hovered, view.picked);
+  const pickedRound = rounds[placeAmong(rounds, view.picked)];
 
   const ownParty = standing?.supplierPartyId ?? null;
   const own = useMemo(
@@ -118,17 +117,18 @@ function PastBoard({
   const onPick = useCallback((auctionId: string) => change({ picked: auctionId }), [change]);
 
   const several = compare || view.items.length !== 1;
-  const { offset, joined } = view;
-  // 누른 단추와 명단을 먼저 바꾸고 그림과 표는 이어서 그린다. 표를 배치하는 시간이 길어 함께 그리면 누른 단추까지 늦게 바뀐다.
-  const drawn = useDeferredValue(
-    useMemo(
-      () => ({
-        picture: { rounds, lines, active, compare, offset, joined },
-        items: several,
-        uncounted: waiting || failed
-      }),
-      [rounds, lines, active, compare, offset, joined, several, waiting, failed]
-    )
+  const drawn = useDrawnPicture(
+    {
+      rounds,
+      lines,
+      compare,
+      offset: view.offset,
+      joined: view.joined,
+      items: several,
+      uncounted: waiting || failed,
+      nameOf
+    },
+    { hovered, picked: view.picked }
   );
   return (
     <TileFull>
@@ -160,11 +160,11 @@ function PastBoard({
         ) : (
           <PastStage
             {...drawn}
-            nameOf={nameOf}
             onHover={setHovered}
             onPick={onPick}
             onShow={showLine}
             onFirm={onFirm}
+            onDrop={dropFirm}
           />
         )}
       </TileSide>

@@ -9,6 +9,7 @@ import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/bo
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { sumOf } from '../utils/past-cells';
+import type { PastLine } from '../utils/past-lines';
 import { PAST_PLOT_HEIGHT, pastScale } from '../utils/past-scale';
 import { pastTags } from '../utils/past-tags';
 import { spokenRound } from '../utils/round-head';
@@ -29,15 +30,19 @@ const LEGEND_WIDE = 132;
 
 export const PastStage = memo(function PastStage({
   picture,
+  names,
   items,
   uncounted,
   nameOf,
   onHover,
   onPick,
   onShow,
-  onFirm
+  onFirm,
+  onDrop
 }: {
   readonly picture: PastPicture;
+  /** 그림의 줄과 같은 차례이고 켜짐만 지금 것이다. */
+  readonly names: readonly PastLine[];
   /** 표 머리에 품목을 적는가다. */
   readonly items: boolean;
   /** 명단을 다 읽지 못해 건수를 말할 수 없다. */
@@ -47,6 +52,7 @@ export const PastStage = memo(function PastStage({
   readonly onPick: (auctionId: string) => void;
   readonly onShow: (key: string, on: boolean) => void;
   readonly onFirm: (party: string, name: string) => void;
+  readonly onDrop: (party: string) => void;
 }) {
   const { rounds, lines, active, compare, offset } = picture;
   const current = rounds[active];
@@ -72,7 +78,7 @@ export const PastStage = memo(function PastStage({
             </>
           )}
         </BoardPlot>
-        <PastLineNames lines={lines} onShow={onShow} onRemove={onFirm} />
+        <PastLineNames lines={names} onShow={onShow} onDrop={onDrop} />
       </div>
       <ColumnScroller
         label='공고 고르기'

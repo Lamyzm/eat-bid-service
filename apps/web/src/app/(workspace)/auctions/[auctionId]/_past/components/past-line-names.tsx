@@ -13,11 +13,11 @@ import { LineIcon } from './line-icon';
 export const PastLineNames = memo(function PastLineNames({
   lines,
   onShow,
-  onRemove
+  onDrop
 }: {
   readonly lines: readonly PastLine[];
   readonly onShow: (key: string, on: boolean) => void;
-  readonly onRemove: (party: string, name: string) => void;
+  readonly onDrop: (party: string) => void;
 }) {
   return (
     <ul aria-label='차트에 표시할 값' className='pt-(--past-head) text-table'>
@@ -30,7 +30,7 @@ export const PastLineNames = memo(function PastLineNames({
               interaction='quiet'
               aria-pressed={on}
               title={name}
-              onClick={() => (added === undefined ? onShow(key, !on) : onRemove(added.party, name))}
+              onClick={() => (added === undefined ? onShow(key, !on) : onDrop(added.party))}
               className={cn(
                 'h-(--past-row) min-w-0 flex-1 justify-start gap-1.5 rounded-badge pr-0 pl-2.5 text-table font-semibold max-md:gap-1 max-md:pl-2',
                 on ? 'text-ink-1' : 'text-ink-3'
@@ -52,7 +52,7 @@ export const PastLineNames = memo(function PastLineNames({
                 variant='ghost'
                 interaction='quiet'
                 aria-label={`${name} 빼기`}
-                onClick={() => onRemove(added.party, name)}
+                onClick={() => onDrop(added.party)}
                 className='size-5.5 rounded-badge p-0 text-ink-3'
               >
                 <Icons.close aria-hidden className='size-3.5' />

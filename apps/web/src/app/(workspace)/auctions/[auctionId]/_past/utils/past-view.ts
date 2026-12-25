@@ -93,6 +93,18 @@ export function toggleCompared(compared: readonly string[], auctionId: string): 
   return compared.length === 1 ? compared : compared.filter((id) => id !== auctionId);
 }
 
+/** 고를 차례대로 찾아 처음 보이는 공고의 자리다. 하나도 보이지 않으면 가장 최근 공고다. */
+export function placeAmong(
+  rounds: readonly Round[],
+  ...wanted: readonly (string | null)[]
+): number {
+  for (const id of wanted) {
+    const index = rounds.findIndex(({ auctionId }) => auctionId === id);
+    if (index !== -1) return index;
+  }
+  return rounds.length - 1;
+}
+
 export function toggleAdded(
   added: readonly AddedFirm[],
   party: string,
