@@ -371,6 +371,8 @@ async function start() {
   Object.assign(eat, { system: true, loginShown: true });
   await pause(stepMs);
   Object.assign(eat, { frames: true, loginShown: false });
+  // 탭 프레임은 처음 뜰 때도 열린 창을 지운다.
+  state.screen = 'home';
   await pause(stepMs);
   const saved = localStorage.getItem(SESSION_KEY);
   eat.loginShown = true;
@@ -393,7 +395,7 @@ Object.defineProperty(window, 'fakeEat', {
   value: {
     set(next: Partial<FakeEatState>) {
       Object.assign(state, next);
-      if (next.bidNo !== undefined) eat.noticeId = noticeIdOf(next.bidNo);
+      if (next.bidNo !== undefined) Object.assign(eat, { noticeId: noticeIdOf(next.bidNo), loading: false });
       render();
     },
     /** 확장과 시험이 부른 창 열기다. 같은 공고가 여러 번 열리지 않는지 센다. */

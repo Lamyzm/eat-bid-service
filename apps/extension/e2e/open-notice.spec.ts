@@ -77,7 +77,8 @@ test('eaT 탭이 없고 로그인하지 않았으면 새 탭에서 공개 상세
 test('로그인 전에 연 공고는 로그인하면 내공고 상세로 한 번만 다시 열린다', async () => {
   const eat = await newEatTab('open-a');
   await expect(eat.getByTestId('fake-bid-number')).toHaveValue(NOTICE.bidNo);
-  await eat.getByTestId('fake-sign-in').click();
+  // 로그인하며 창이 지워진 뒤에 돌아온다. 그 전에 연 공고는 남지 않아 아래 단언이 실패한다.
+  await signIn(eat);
   await expect(eat.getByTestId('fake-amount-row')).toBeVisible();
   await expect(eat.getByTestId('fake-bid-number')).toHaveValue(NOTICE.bidNo);
   const both = [{ menu: PUBLIC_MENU, noticeId: NOTICE.id, reload: false }, { menu: BID_MENU, noticeId: NOTICE.id, reload: false }];
