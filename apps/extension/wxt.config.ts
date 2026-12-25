@@ -5,7 +5,7 @@ import { formatFindings, scanOutputDirectory } from './scripts/forbidden-scan.mj
 import { MANIFEST_ICONS } from './scripts/icon-sizes.mjs';
 
 // 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않는다. content script 둘은 eaT 화면의
-// 공고번호·로그인 업체·판정을 읽기만 한다 — 페이지 쪽(MAIN world) 하나가 Nexacro 값을 꺼내고 격리 쪽 하나가 패널에 넘긴다(#280). contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269).
+// 공고번호·로그인 업체·판정을 읽고, 사용자가 누를 때만 금액 칸 하나에 값을 넣거나(ADR 0077) 누른 공고를 연다(ADR 0143) — 페이지 쪽(MAIN world) 하나가 Nexacro 값을 꺼내고 격리 쪽 하나가 패널에 넘긴다(#280). contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269).
 //
 // 사이트 주소는 빌드 때 정한다. 배포 zip은 운영 사이트이고, e2e 빌드(scripts/build-for-e2e.mjs)만 127.0.0.1의 가짜 Server와
 // 가짜 eaT 주소를 넣는다. 권한은 그 주소에만 준다 — 로그인은 사이트의 세션 쿠키를 그대로 쓰므로(ADR 0032) 확장이 그 쿠키를
@@ -17,6 +17,8 @@ const SITE_ORIGIN = new URL(process.env.EATBID_EXTENSION_SITE_ORIGIN ?? 'https:/
 const FOR_STORE = process.env.EATBID_EXTENSION_FOR_STORE === '1';
 const EAT_MATCHES = ['https://ns.eat.co.kr/*'];
 const TEST_EAT_ORIGIN = process.env.EATBID_EXTENSION_TEST_EAT_ORIGIN;
+// 쓸 eaT 탭이 없을 때 여는 첫 화면이다(ADR 0143). eaT에는 공고별 주소가 없다. 시험 빌드에서는 가짜 eaT의 첫 화면이다.
+const EAT_START_URL = TEST_EAT_ORIGIN === undefined ? 'https://ns.eat.co.kr/NeaT/eats/index.html' : new URL('/eat/start', TEST_EAT_ORIGIN).toString();
 const eatMatches = TEST_EAT_ORIGIN === undefined ? EAT_MATCHES : [...EAT_MATCHES, `${new URL(TEST_EAT_ORIGIN).origin}/*`];
 
 export default defineConfig({
@@ -34,13 +36,16 @@ export default defineConfig({
     // eaT는 content script matches로만 붙고 host 권한을 주지 않는다. 권한이 있으면 background가 사용자 eaT 쿠키로 eaT에
     // 요청할 수 있게 되어, eaT 저장 주소를 부르지 않는다는 약속(ADR 0077)이 코드 규율에만 기대게 된다.
     host_permissions: [`${SITE_ORIGIN}/*`],
+    // eatbid 사이트만 확장에 말을 걸 수 있다(ADR 0143). `ids`를 적지 않아 다른 확장은 걸지 못한다. 권한이 아니라 받는 쪽의 허용 목록이라
+    // 사용자에게 다시 묻지 않는다.
+    externally_connectable: { matches: [`${SITE_ORIGIN}/*`] },
     // id를 고정한다. Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin을 정확히 적어야 관측을 남길 수 있다(#272).
     ...(FOR_STORE ? {} : { key: EXTENSION_PUBLIC_KEY }),
     // 아이콘 PNG는 art/icon.svg에서 scripts/write-icons.mjs로 만든다. 128은 스토어 등록 아이콘과 같은 파일이다.
     icons: { ...MANIFEST_ICONS },
     action: { default_title: 'eatbid 열기', default_icon: { ...MANIFEST_ICONS } },
   },
-  vite: () => ({ define: { EATBID_SITE_ORIGIN: JSON.stringify(SITE_ORIGIN) } }),
+  vite: () => ({ define: { EATBID_SITE_ORIGIN: JSON.stringify(SITE_ORIGIN), EATBID_EAT_START_URL: JSON.stringify(EAT_START_URL) } }),
   hooks: {
     // content script의 matches는 진입점 파일이 아니라 여기서 정한다. 시험 빌드만 가짜 eaT 주소를 더해야 해서다.
     'build:manifestGenerated': (_wxt, manifest) => {

@@ -10,8 +10,8 @@ import { EMPTY_EAT_PAGE_STATE, type EatPageState } from '../judge/eat-page-state
 /**
  * 자리 표다(2026-12-06 로그인 eaT 실측, 저장소 밖 `eat-capture/snapshots/screens-logged-in.md`·화면 코드 `EPTM300M02`).
  *
- * - 화면: `mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK`의 앞 창(`getActiveFrame()`)이 담은 `div_work.url`. 창 이름은 열 때마다
- *   달라 화면을 가르는 데 쓰지 않고, 숨은 탭도 DOM에서는 보이는 것으로 나와 DOM으로 가르지 않는다.
+ * - 화면: `mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK`의 앞 창(`getActiveFrame()`)이 담은 `div_work.url`. 창 이름은 메뉴
+ *   번호라 같은 화면도 여는 메뉴마다 달라 화면을 정하는 데 쓰지 않고, 숨은 탭도 DOM에서는 보이는 것으로 나와 DOM으로 가르지 않는다.
  * - 공고번호: 그 화면 `div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo`의 value(글자가 아니라 읽기 전용 입력칸).
  * - 로그인 업체: 앱 전역 `gds_UserInfo`의 `CNPT_CD`·`CNPT_NM`. 사업자번호 열은 없다(`TELNO`가 열 자리라 꼴 검사에 걸리니 쓰지 않는다).
  * - 사업자번호: 상세 화면 데이터 `ds_brNo` 첫 행의 `BRNO`(하이픈 없는 열 자리)와 `CNPT_NM`. eaT가 인증서 창에 넘기는 그 값이다.
@@ -60,14 +60,14 @@ function isDecimal(value: unknown): value is { toString(): string } {
   return property(value, '_type_name') === 'Decimal';
 }
 
-function text(value: unknown): string | null {
+export function text(value: unknown): string | null {
   if (typeof value === 'string') return value;
   // 개발자 안내서가 정한 꺼내는 길은 toString()이다. valueOf()·Number()는 부동소수로 뭉개므로 쓰지 않는다.
   if (isDecimal(value)) return value.toString();
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : null;
 }
 
-function firstRow(dataset: unknown, column: string): string | null {
+export function firstRow(dataset: unknown, column: string): string | null {
   const rows = asDataset(dataset);
   if (rows === null || rows.getRowCount() < 1) return null;
   return text(rows.getColumn(0, column));
@@ -97,7 +97,7 @@ function descend(form: unknown, path: readonly string[]): unknown {
 }
 
 /** Nexacro 표시 속성은 불(boolean)이거나 "false" 같은 글자다. */
-function isOff(value: unknown): boolean {
+export function isOff(value: unknown): boolean {
   return value === false || value === 'false';
 }
 

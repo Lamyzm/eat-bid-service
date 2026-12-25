@@ -24,6 +24,7 @@ import {
 
 import { EXTENSION_ORIGIN } from "../scripts/extension-identity.mjs";
 import { OPEN_CLOSES_AT, PANEL_NOTICES } from "./fake-notices.mjs";
+import { FAKE_SITE_OPEN_PAGE } from "./fake-site-page.mjs";
 import { E2E_FAKE_SERVER_PORT } from "./ports.mjs";
 
 const COOKIE = "fake-eatbid-session";
@@ -215,6 +216,8 @@ const server = createServer(async (request, response) => {
     const value = url.pathname === "/login" ? `${COOKIE}=1; Path=/; HttpOnly; SameSite=Lax` : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
     return void response.writeHead(200, { "set-cookie": value, "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
   }
+  // 사이트의 `eaT에서 열기` 자리다(ADR 0143).
+  if (url.pathname === "/eat-open") return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(FAKE_SITE_OPEN_PAGE);
   if (url.pathname === "/" || url.pathname === "/setup" || url.pathname === "/account" || url.pathname === "/work" || /^\/auctions\/[1-9][0-9]*$/u.test(url.pathname)) {
     return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
   }
