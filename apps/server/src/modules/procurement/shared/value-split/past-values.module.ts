@@ -25,7 +25,7 @@ import { DrizzleValueSplitStore } from "./infrastructure/drizzle/drizzle-value-s
     inject: [REPLAY_VALUE_READER, READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK, ENVIRONMENT],
     // 스위치가 꺼져 있으면 배정 표도 공고 사실도 읽지 않는다(ADR 0142 결정 10).
     useFactory: (replay: ReplayValueReader, snapshot: UnitOfWork, businesses: RegisteredBusinessReader, clock: Clock, environment: Environment) =>
-      new AccountReplayValues(replay, environment.valueSplitEnabled
+      new AccountReplayValues(replay, environment.valueSplitScope !== "off"
         ? {
           snapshot,
           businesses,
@@ -37,7 +37,7 @@ import { DrizzleValueSplitStore } from "./infrastructure/drizzle/drizzle-value-s
     provide: ReceivedValues,
     inject: [REGISTERED_BUSINESS_READER, ENVIRONMENT],
     useFactory: (businesses: RegisteredBusinessReader, environment: Environment) =>
-      new ReceivedValues(environment.valueSplitEnabled ? { businesses, store: new DrizzleValueSplitStore() } : null),
+      new ReceivedValues(environment.valueSplitScope !== "off" ? { businesses, store: new DrizzleValueSplitStore() } : null),
   }],
   exports: [AccountReplayValues, ReceivedValues],
 })

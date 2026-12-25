@@ -51,7 +51,7 @@ function harness(options: { readonly businesses?: readonly RegisteredBusinessRec
 }
 
 const assignment = (auction: PastAuction, businessNumber: string, cell: number, sequence: number, overrides: Partial<StoredValueSplitAssignment> = {}): StoredValueSplitAssignment => ({
-  assignmentId: BigInt(sequence), workspaceId: WORKSPACE, businessNumber,
+  assignmentId: BigInt(sequence), scope: "account", workspaceId: WORKSPACE, businessNumber,
   auctionAttemptId: auction.id, registeredBusinessId: 11n, baseAmount: PAST_BASE, sequence, floorRate: NINETY, cell,
   amount: krw(canonicalDecimal(`${900 * cell}.00`, 2)), reason: "next", method: "learned", methodVersion: "k2-1", basisPeriod: null, basisObservedThrough: null,
   basisCount: null, basisSupplierPartyId: null, expectation: { winRatio: null, firstCell: null, firstWinRatio: null, roundCount: null }, ...overrides,

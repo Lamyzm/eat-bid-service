@@ -21,6 +21,9 @@ export function cellWire(cell: BidBoardCellRecord): BidBoardValueCellWire {
       };
     case "not-receiving":
       return { state: "not-receiving", reason: cell.reason };
+    // 목록에는 나오지 않는 갈래다. 나오면 배포된 web이 모르는 상태 대신 계산 전으로 낸다.
+    case "not-received":
+      return { state: "not-computed" };
     default:
       return { state: cell.kind };
   }

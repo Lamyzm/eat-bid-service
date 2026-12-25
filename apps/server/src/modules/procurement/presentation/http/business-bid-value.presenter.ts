@@ -8,17 +8,23 @@ import type {
   BusinessBidValueV1Response,
   BusinessValueMethod,
   BusinessValueWire,
+  OpenedBusinessValueWire,
 } from "@eatbid/contracts";
 
 import { bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
-import type { AccountValueRecord, BusinessValueRecord } from "../../application/decide-business-value";
+import type { AccountValueRecord, BusinessValueRecord, OpenedValueRecord } from "../../application/decide-business-value";
 import type { BusinessBidValueRecord } from "../../application/get-business-bid-value";
 import type { OpenAuctionRecord } from "../../application/open-auction-reader";
 import { businessValueModelsWire } from "./value-models.presenter";
 import { learnedFirmCellWire, learnedPositionWire } from "./learned-pick.presenter";
 
 /** 응답에 더 실을 것이다. 요청하지 않은 칸은 key째 빼 옛 확장·web이 모르는 key를 받지 않게 한다. */
-type BusinessBidValueInclude = { readonly businessValue: boolean; readonly auctionContext: boolean };
+type BusinessBidValueInclude = {
+  readonly businessValue: boolean;
+  readonly auctionContext: boolean;
+  /** 받아야 정해지는 값을 `not-received`로 낸다(ADR 0147). 물어보지 않은 확장에는 `not-computed`다. */
+  readonly notReceived: boolean;
+};
 
 function auctionWire(auction: OpenAuctionRecord, include: BusinessBidValueInclude): BusinessBidValueAuctionWire {
   return {
@@ -43,7 +49,11 @@ export function businessValueWire(value: AccountValueRecord): BusinessValueWire 
   return value.kind === "value"
     ? { state: "value", method: businessValueMethodWire(value.method), position: learnedPositionWire(value.position) }
     // 배포된 확장과 옛 web이 strict 응답으로 읽는 칸이라 새 상태를 싣지 않는다.
-    : { state: value.kind === "not-opened" ? "not-computed" : value.kind };
+    : { state: value.kind === "not-opened" || value.kind === "not-received" ? "not-computed" : value.kind };
+}
+
+function openedValueWire(value: OpenedValueRecord, include: BusinessBidValueInclude): OpenedBusinessValueWire {
+  return value.kind === "not-received" && include.notReceived ? { state: "not-received" } : businessValueWire(value);
 }
 
 /**
@@ -67,7 +77,7 @@ export function toBusinessBidValueResponse(record: BusinessBidValueRecord, inclu
   const auction = auctionWire(record.auction, include);
   const { value } = record;
   if (include.businessValue) {
-    const valued = { state: "valued" as const, auction, value: businessValueWire(value) };
+    const valued = { state: "valued" as const, auction, value: openedValueWire(value, include) };
     // `include=value-models`일 때만 key를 싣는다(ADR 0124).
     if (record.valueModels === undefined) return valued;
     return { ...valued, valueModels: record.valueModels === null ? null : businessValueModelsWire(record.valueModels) };

@@ -20,6 +20,7 @@ import type { OpenAuctionReader, OpenAuctionRecord } from "../../application/ope
 import { toMyNoticeValuesResponse } from "../presentation/http/notice-values.presenter";
 import { GetMyNoticeValues, type MyNoticeValuesRecord } from "./get-my-notice-values";
 import { unsplitAccountValues } from "../../../../../fixtures/account-values.fixture";
+import { ComputeNoticeValueRows } from "../../shared/notice-value/application/notice-value-rows";
 import type { DecideAccountValues } from "../../shared/value-split/application/decide-account-values";
 
 const YANGSAN = area(15660n, "경남/양산시");
@@ -91,12 +92,11 @@ function subject(options: PartOptions & {
   const { clock, learned } = parts(options);
   return new GetMyNoticeValues(
     readerOf(options.auctions),
-    learned,
-    options.access ?? amountAccessGate(),
-    { read: async () => EMPTY_ITEM_HISTORY },
+    new ComputeNoticeValueRows(
+      learned, options.access ?? amountAccessGate(), { read: async () => EMPTY_ITEM_HISTORY }, options.accountValues ?? unsplitAccountValues(),
+    ),
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
     clock,
-    options.accountValues ?? unsplitAccountValues(),
   );
 }
 

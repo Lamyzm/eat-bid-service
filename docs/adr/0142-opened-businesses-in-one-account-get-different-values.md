@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-25
+- Superseded-in-part-by: [0147](0147-values-differ-across-all-businesses-of-a-notice.md) — `EATBID_VALUE_SPLIT=notice`인 서버에서 결정 2(나누는 범위), 결정 3(배정하는 때), 결정 5의 다음 값을 고르는
+  재료를 바꾼다(#1434). `on`인 서버는 이 문서를 그대로 따른다.
 - Supersedes: [ADR 0118](0118-every-registered-business-gets-its-own-value.md) 결정 3(형제 사업장끼리 값을 비키지 않는다)과, 결정 2 가운데 "계정의 다른 사업장을 보지 않는다"와
   "같은 사업장은 어느 계정에서 봐도 같은 값"의 예외(아래 결정 2)를 더한다. 0118 결정 1(이용권 계정의 등록 사업장은 모두 값을 받는다)과, 다른 계정의 값을 보고 빼지 않는다는 규칙은 그대로다.
 - 관련 결정: [ADR 0068](0068-bid-display-ledger.md)(화면 장부), [ADR 0089](0089-account-pass-gates-values.md) 결정 5(중복 투찰 측정),

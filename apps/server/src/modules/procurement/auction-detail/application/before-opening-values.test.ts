@@ -224,6 +224,14 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     expect(recorded).toHaveLength(0);
   });
 
+  test("`값 받기`로 받은 값은 나누기를 끈 뒤 장부에서 되살려도 K2의 값이라고 하지 않는다", async () => {
+    const line = { supplierPartyId: 7701n, method: "learned", baseRelativeRate: rate("88.5500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") } as const;
+    const modelOf = async (served: readonly ServedValueRecord[]) => (await harness({ now: "2026-12-01T01:00:00Z", served }).read())
+      .flatMap((row) => row.eatbid.kind === "value" && row.eatbid.position.baseRelativeRate === line.baseRelativeRate ? [row.eatbid.modelId] : []);
+    expect(await modelOf([line])).toEqual(["k2"]);
+    expect(await modelOf([{ ...line, received: true }])).toEqual(["received"]);
+  });
+
   test("마감 전인데 열린 공고 스냅숏에 없으면 값을 내지 않는다 — 앞으로 올 마감 시각으로 고르지 않고 장부도 읽지 않는다", async () => {
     const served: ServedValueRecord[] = [
       { supplierPartyId: 7701n, method: "learned", baseRelativeRate: rate("88.1234"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },

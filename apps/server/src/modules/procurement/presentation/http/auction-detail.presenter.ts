@@ -31,12 +31,12 @@ function eatbidWire(eatbid: LedgerEatbid) {
     : { state: "none" as const, reason: eatbid.reason };
 }
 
-export function toMyAuctionOutcomeResponse(record: MyAuctionOutcomeRecord): MyAuctionOutcomeV1Response {
+export function toMyAuctionOutcomeResponse(record: MyAuctionOutcomeRecord, showsReceiving: boolean): MyAuctionOutcomeV1Response {
   const asOf = instantText(record.asOf);
   // 개찰 전 칸은 물었을 때만 key를 싣는다 — 옛 web의 strict parse가 모르는 key에서 깨진다.
   const beforeOpening = record.state === "opened" || record.beforeOpening === undefined
     ? {}
-    : { beforeOpening: beforeOpeningWire(record.beforeOpening) };
+    : { beforeOpening: beforeOpeningWire(record.beforeOpening, showsReceiving) };
   if (record.state === "not-opened") {
     return {
       state: "not-opened",

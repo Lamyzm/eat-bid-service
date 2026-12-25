@@ -34,7 +34,7 @@ export interface OpenedEatbidPorts {
   readonly businesses: RegisteredBusinessReader;
   readonly replay: Pick<GetMyAuctionReplayValues, "execute">;
   readonly given: GivenValueReader;
-  /** 한 계정의 사업장끼리 값을 나누는가다(`EATBID_VALUE_SPLIT`, ADR 0142). */
+  /** 사업장끼리 값을 나누는가다(`EATBID_VALUE_SPLIT`, ADR 0142·0147). */
   readonly splitsValues: boolean;
 }
 
@@ -129,10 +129,13 @@ function enteredWith(others: readonly MyLedgerBusiness[], roster: OpenedRoster |
 
 export function eatbidOf(cell: GivenEatbid | undefined): PanelNoticeEatbid {
   if (cell?.kind === "value" && cell.basis !== "live") {
-    return { state: "value", modelId: cell.modelId, basis: cell.basis, value: { rate: cell.position.baseRelativeRate, amount: cell.position.amount } };
+    // 받은 값(`received`)은 방식을 말하지 않는데 이 응답에는 방식 칸이 꼭 있어, 배정 장부와 같은 이름(학습 값)으로 낸다.
+    const modelId = cell.modelId === "received" ? "k2" : cell.modelId;
+    return { state: "value", modelId, basis: cell.basis, value: { rate: cell.position.baseRelativeRate, amount: cell.position.amount } };
   }
   // 이용권은 앞에서 확인했다. 그 사이에 끝났거나 줄이 없으면 값을 만들지 못한 것으로만 말한다.
-  return { state: "none", reason: cell === undefined || cell.kind === "no-pass" || cell.kind === "value" ? "not-computed" : cell.kind };
+  if (cell === undefined || cell.kind === "no-pass" || cell.kind === "value" || cell.kind === "not-received") return { state: "none", reason: "not-computed" };
+  return { state: "none", reason: cell.kind };
 }
 
 /** 마감 전에 준 값은 마감 시각을 알 때만 묻는다. 모르는 채 물으면 그 use case가 지금 값을 골라 화면 장부에 남긴다. */

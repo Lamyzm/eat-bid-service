@@ -11,7 +11,7 @@ export type BeforeOpening = NonNullable<Extract<MyAuctionOutcomeRecord, { state:
 export type GivenEatbid = BeforeOpening["rows"][number]["eatbid"];
 export type OpenedOutcome = Extract<MyAuctionOutcomeRecord, { state: "opened" }>;
 type NoValueReason = "floor-rate-excluded" | "not-computed" | "not-offered";
-type ValueModel = Extract<GivenEatbid, { kind: "value" }>["modelId"];
+type ValueModel = Exclude<Extract<GivenEatbid, { kind: "value" }>["modelId"], "received">;
 /** 마감 뒤에만 고르므로 지금 고른 값(`live`)은 없다. */
 export type GivenBasis = Exclude<Extract<GivenEatbid, { kind: "value" }>["basis"], "live">;
 type OwnResult = Exclude<OpenedOutcome["rows"][number]["result"], "not-bid" | "roster-pending">;

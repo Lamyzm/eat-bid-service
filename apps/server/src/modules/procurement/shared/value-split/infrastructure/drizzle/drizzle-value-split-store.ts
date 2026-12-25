@@ -1,5 +1,5 @@
 /**
- * @module 책임: 값 나누기 배정 port를 `app.value_split_assignment`의 조회·잠금·INSERT로 구현한다(ADR 0142). 고치거나 지우는 문장은 두지 않는다.
+ * @module 책임: 값 나누기 배정 port를 `app.value_split_assignment`의 조회·잠금·INSERT로 구현한다(ADR 0142·0147). 고치거나 지우는 문장은 두지 않는다.
  */
 import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
@@ -12,11 +12,19 @@ import { ELIGIBILITY_AREA_ROLE } from "../../../../infrastructure/drizzle/eligib
 import { itemAtomCte } from "../../../../infrastructure/drizzle/open-auction-queries";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
 import { WIN_RATIO_DIGITS } from "../../domain/split-gain";
-import type { RecentBidderQuery, StoredValueSplitAssignment, ValueSplitQuery, ValueSplitState, ValueSplitStore } from "../../application/value-split-store";
+import type {
+  NoticeSplitStore,
+  RecentBidderQuery,
+  StoredValueSplitAssignment,
+  ValueSplitQuery,
+  ValueSplitState,
+  ValueSplitStore,
+} from "../../application/value-split-store";
 
 type StateRow = Readonly<{
   /** 배정 줄이 아니라 "이미 본 공고" 표지면 null이다. */
   assignment_id: string | null;
+  split_scope: StoredValueSplitAssignment["scope"];
   auction_attempt_id: string;
   workspace_id: string;
   registered_business_id: string;
@@ -42,10 +50,10 @@ type StateRow = Readonly<{
 // 시각을 UTC 글자로 좁혀 받는다. driver의 시간 표현을 다룰 수 있는 파일은 `drizzle-auction-reader.ts` 하나다(AGENTS 17).
 const UTC_INSTANT_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
 
-/** 한 문장에 넣을 배정 줄 수다. 줄마다 값이 21개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
+/** 한 문장에 넣을 배정 줄 수다. 줄마다 값이 22개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
 const ROWS_PER_INSERT = 2000;
 
-export class DrizzleValueSplitStore implements ValueSplitStore {
+export class DrizzleValueSplitStore implements ValueSplitStore, NoticeSplitStore {
   async read(transaction: TransactionHandle, query: ValueSplitQuery): Promise<ValueSplitState> {
     const result = await execute(transaction, valueSplitStateQuery(query));
     const rows = Array.isArray(result) ? result as StateRow[] : [];
@@ -73,6 +81,16 @@ export class DrizzleValueSplitStore implements ValueSplitStore {
         ) lock_key`);
   }
 
+  async readNotice(transaction: TransactionHandle, auctionAttemptId: bigint): Promise<readonly StoredValueSplitAssignment[]> {
+    const result = await execute(transaction, noticeAssignmentsQuery(auctionAttemptId));
+    return (Array.isArray(result) ? result as StateRow[] : []).flatMap((row) => row.assignment_id === null ? [] : [assignmentOf(row, row.assignment_id)]);
+  }
+
+  async lockNotice(transaction: TransactionHandle, auctionAttemptId: bigint): Promise<void> {
+    // 한 transaction이 공고 하나만 잠그므로 열쇠를 얻는 순서를 정하지 않아도 서로 기다리다 멈추지 않는다.
+    await execute(transaction, sql`select pg_advisory_xact_lock(hashtextextended(${`value_split:notice:${auctionAttemptId}`}, 0))`);
+  }
+
   async recentBidders(transaction: TransactionHandle, query: RecentBidderQuery): Promise<ReadonlyMap<bigint, ReadonlySet<bigint>>> {
     const result = await execute(transaction, recentBiddersQuery(query));
     const bidders = new Map<bigint, Set<bigint>>();
@@ -94,11 +112,9 @@ function execute(transaction: TransactionHandle, query: SQL): Promise<unknown> {
   return (transactionDatabase(transaction) as AuctionReadDatabase).execute(query);
 }
 
-/** 이 계정의 배정 줄, 물은 사업자번호가 다른 계정에서 받은 자기 배정 줄, "이 계정이 업체 값을 이미 본 공고" 표지를 한 문장으로 읽는다. 업체 값이 아닌 계정 줄(전국 규칙·아침 갱신)은 표지로 세지 않는다. */
-export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
-  const auctions = sql`${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[]`;
-  return sql`
-    select assignment.value_split_assignment_id::text as assignment_id,
+/** 배정 줄 하나를 읽는 열이다. 계정으로 읽든 공고로 읽든 같은 꼴이어야 같은 변환(`assignmentOf`)을 쓴다. */
+const ASSIGNMENT_COLUMNS = sql`assignment.value_split_assignment_id::text as assignment_id,
+           assignment.split_scope,
            assignment.auction_attempt_id::text as auction_attempt_id,
            assignment.workspace_id::text as workspace_id,
            assignment.registered_business_id::text as registered_business_id,
@@ -114,14 +130,30 @@ export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
            assignment.basis_supplier_party_id::text as basis_supplier_party_id,
            assignment.expected_win_ratio::text as expected_win_ratio, assignment.first_multiple_ten_thousandths,
            assignment.first_expected_win_ratio::text as first_expected_win_ratio, assignment.expected_round_count,
-           assignment.value_split_assignment_id as sort_id
+           assignment.value_split_assignment_id as sort_id`;
+
+/** 공고 하나에서 모든 계정이 받은 배정이다. 공고 전체로 나눌 때 이미 나간 값을 피하는 데만 쓴다(ADR 0147). */
+export function noticeAssignmentsQuery(auctionAttemptId: bigint): SQL {
+  return sql`
+    select ${ASSIGNMENT_COLUMNS}
+      from app.value_split_assignment assignment
+      join app.registered_business registration on registration.registered_business_id = assignment.registered_business_id
+     where assignment.auction_attempt_id = ${auctionAttemptId}::bigint
+     order by sort_id`;
+}
+
+/** 이 계정의 배정 줄, 물은 사업자번호가 다른 계정에서 받은 자기 배정 줄, "이 계정이 업체 값을 이미 본 공고" 표지를 한 문장으로 읽는다. 업체 값이 아닌 계정 줄(전국 규칙·아침 갱신)은 표지로 세지 않는다. */
+export function valueSplitStateQuery(query: ValueSplitQuery): SQL {
+  const auctions = sql`${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[]`;
+  return sql`
+    select ${ASSIGNMENT_COLUMNS}
       from app.value_split_assignment assignment
       join app.registered_business registration on registration.registered_business_id = assignment.registered_business_id
      where assignment.auction_attempt_id = any(${auctions})
        and (assignment.workspace_id = ${query.workspaceId}::bigint
             or registration.business_number = any(${textArrayLiteral(query.businessNumbers)}::text[]))
     union all
-    select null, shown.auction_attempt_id::text, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
+    select null, null, shown.auction_attempt_id::text, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
       from (
         select distinct record.auction_attempt_id
           from app.bid_display_record record
@@ -184,7 +216,7 @@ export function recentBiddersQuery(query: RecentBidderQuery): SQL {
 
 function insertOf(input: Parameters<ValueSplitStore["append"]>[1]): SQL {
   const values = input.assignments.map((assignment) => sql`(
-    ${input.workspaceId}::bigint, ${assignment.registeredBusinessId}::bigint, ${assignment.auctionAttemptId}::bigint,
+    ${assignment.scope}, ${input.workspaceId}::bigint, ${assignment.registeredBusinessId}::bigint, ${assignment.auctionAttemptId}::bigint,
     ${assignment.baseAmount.amount}::numeric, ${assignment.sequence}::integer, ${assignment.floorRate}::numeric, ${assignment.cell}::integer, ${assignment.amount.amount}::numeric,
     ${assignment.reason}, ${assignment.method}, ${assignment.methodVersion}, ${assignment.basisPeriod},
     ${assignment.basisObservedThrough?.toString() ?? null}::timestamptz, ${assignment.basisCount}::integer,
@@ -193,7 +225,7 @@ function insertOf(input: Parameters<ValueSplitStore["append"]>[1]): SQL {
   )`);
   return sql`
     insert into app.value_split_assignment (
-      workspace_id, registered_business_id, auction_attempt_id, base_amount, assignment_sequence, floor_rate, multiple_ten_thousandths, amount,
+      split_scope, workspace_id, registered_business_id, auction_attempt_id, base_amount, assignment_sequence, floor_rate, multiple_ten_thousandths, amount,
       reason, method, method_version, basis_period, basis_observed_through, basis_count, basis_supplier_party_id,
       expected_win_ratio, first_multiple_ten_thousandths, first_expected_win_ratio, expected_round_count, rule_version, assigned_at
     )
@@ -203,6 +235,7 @@ function insertOf(input: Parameters<ValueSplitStore["append"]>[1]): SQL {
 function assignmentOf(row: StateRow, assignmentId: string): StoredValueSplitAssignment {
   return {
     assignmentId: bigintValue(assignmentId),
+    scope: row.split_scope,
     auctionAttemptId: bigintValue(row.auction_attempt_id),
     workspaceId: bigintValue(row.workspace_id),
     registeredBusinessId: bigintValue(row.registered_business_id),

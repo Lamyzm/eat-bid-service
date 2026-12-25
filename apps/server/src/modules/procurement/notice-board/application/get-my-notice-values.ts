@@ -10,20 +10,16 @@ import { Effect } from "effect";
 
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
-import type { CheckAuctionAmountAccess } from "../../../entitlement/application/auction-amount-access";
 import { kstMonthOf } from "../../domain/kst-month";
-import type { BidBoardItemHistoryReader } from "../../application/bid-board-item-history-reader";
 import type { BidDisplayLedger } from "../../application/bid-display-ledger";
-import type { DecideLearnedPick } from "../../application/decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import type { MyLedgerBusiness } from "../../application/my-auction-ledger";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import type { OpenAuctionReader } from "../../application/open-auction-reader";
 import { openAuctionsById } from "../../shared/open-auction/application/open-auctions-by-id";
-import type { DecideAccountValues } from "../../shared/value-split/application/decide-account-values";
 import {
-  ComputeNoticeValueRows,
   noticeValueAuctionOfOpen,
+  type ComputeNoticeValueRows,
   type NoticeValueRowRecord,
 } from "../../shared/notice-value/application/notice-value-rows";
 
@@ -53,19 +49,12 @@ export interface GetMyNoticeValuesInput {
 }
 
 export class GetMyNoticeValues {
-  private readonly rows: ComputeNoticeValueRows;
-
   constructor(
     private readonly auctions: OpenAuctionReader,
-    decideLearnedPick: DecideLearnedPick,
-    amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
-    itemHistory: BidBoardItemHistoryReader,
+    private readonly rows: Pick<ComputeNoticeValueRows, "compute">,
     private readonly ledger: BidDisplayLedger,
     private readonly clock: Clock,
-    accountValues: DecideAccountValues,
-  ) {
-    this.rows = new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory, accountValues);
-  }
+  ) {}
 
   execute(input: GetMyNoticeValuesInput): Effect.Effect<MyNoticeValuesRecord, ProcurementDependencyUnavailable | RegisteredBusinessForbidden> {
     return Effect.tryPromise({

@@ -1,0 +1,7 @@
+ALTER TABLE "app"."value_split_assignment" ADD COLUMN "split_scope" varchar(16) DEFAULT 'account' NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "value_split_assignment_notice_amount_key" ON "app"."value_split_assignment" ("auction_attempt_id","base_amount","amount") WHERE "split_scope" = 'notice' and "reason" <> 'shared';--> statement-breakpoint
+CREATE UNIQUE INDEX "value_split_assignment_notice_sequence_key" ON "app"."value_split_assignment" ("auction_attempt_id","base_amount","assignment_sequence") WHERE "split_scope" = 'notice';--> statement-breakpoint
+ALTER TABLE "app"."value_split_assignment" ADD CONSTRAINT "value_split_assignment_scope_known" CHECK ("split_scope" in ('account', 'notice'));--> statement-breakpoint
+ALTER TABLE "app"."value_split_assignment" DROP CONSTRAINT "value_split_assignment_reason_known", ADD CONSTRAINT "value_split_assignment_reason_known" CHECK ("reason" in ('own', 'next', 'carried') or ("reason" = 'shared' and "split_scope" = 'notice'));--> statement-breakpoint
+ALTER TABLE "app"."value_split_assignment" DROP CONSTRAINT "value_split_assignment_method_known", ADD CONSTRAINT "value_split_assignment_method_known" CHECK ("method" in ('learned', 'segment-pick', 'market-pick', 'national-rule')
+        or ("method" = 'area-list' and "split_scope" = 'notice'));

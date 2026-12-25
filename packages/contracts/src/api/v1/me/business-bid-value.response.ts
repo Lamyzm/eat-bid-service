@@ -21,6 +21,15 @@ export const businessBidValueAuctionSchema = bidBoardRowSchema.pick({
 }).meta({ id: "BusinessBidValueAuction" });
 
 /**
+ * 확장이 받는 값 칸이다. 넣을 공고의 사업장 칸(`businessValueSchema`)에, 받아야 정해지는 값(`not-received`, ADR 0147)을 더했다. 그 상태는
+ * `include=not-received`를 보낸 확장에만 내고, 보내지 않은 확장에는 `not-computed`로 낸다.
+ */
+export const openedBusinessValueSchema = z.discriminatedUnion("state", [
+  ...businessValueSchema.options,
+  z.strictObject({ state: z.literal("not-received") }),
+]).meta({ id: "OpenedBusinessValue" });
+
+/**
  * 셋을 상태로 가른다. 확장이 공고를 못 알아본 것(열린 공고 중 그 번호가 없음), 이 사업장이 값을 받지 않는 것(학습 맞춤 스위치가
  * 다른 업체에 켜졌거나 꺼짐, 등록이 원본 업체로 이어지지 않음, 그 공고를 이 워크스페이스의 시장 자리가 맡지 않음 — ADR 0071 결정 9),
  * 값을 따져 본 것이다. 배정의 까닭을 따로 싣는 갈래는 확장 패널이 그 상태를 아는 판과 함께 opt-in으로 더한다(#271). 따져 본 결과가 null이면 이 공고는 값을 만들지
@@ -40,7 +49,7 @@ export const businessBidValueV1ResponseSchema = z.discriminatedUnion("state", [
   z.strictObject({
     state: z.literal("valued"),
     auction: businessBidValueAuctionSchema,
-    value: businessValueSchema,
+    value: openedBusinessValueSchema,
     // `include=value-models`로 요청할 때만 싣는다(ADR 0124). 이 사업장의 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이고,
     // 업체로 이어지지 않았거나 재료를 읽지 못했으면 null이다.
     valueModels: businessValueModelsSchema.nullable().optional(),
@@ -48,4 +57,5 @@ export const businessBidValueV1ResponseSchema = z.discriminatedUnion("state", [
 ]).meta({ id: "BusinessBidValueV1Response" });
 
 export type BusinessBidValueV1Response = z.infer<typeof businessBidValueV1ResponseSchema>;
+export type OpenedBusinessValueWire = z.infer<typeof openedBusinessValueSchema>;
 export type BusinessBidValueAuctionWire = z.infer<typeof businessBidValueAuctionSchema>;

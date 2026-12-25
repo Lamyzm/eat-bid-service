@@ -63,6 +63,7 @@ function useCase(options: {
   readonly habit?: MorningHabitReader;
   readonly ledger?: BidDisplayLedger;
   readonly access?: AmountAccessGate;
+  readonly hidesAccountPick?: boolean;
 }) {
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const reader: RegisteredBusinessReader = {
@@ -84,6 +85,7 @@ function useCase(options: {
     clock,
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
     options.access ?? amountAccessGate(),
+    { hidesAccountPick: options.hidesAccountPick === true },
   );
 }
 
@@ -137,6 +139,21 @@ describe("내 시장 맞춤 금액 use case", () => {
     const result = await run(useCase({ businesses: [business(101n), business(102n)], market: broken }));
     expect(result.marketPick.result).toEqual({ state: "not-applicable", reasons: ["market-data-unavailable"], marketRounds: null });
     expect(result.result.state).toBe("applicable");
+  });
+});
+
+describe("공고 전체로 값을 나누는 서버의 공고 상세 금액(ADR 0147)", () => {
+  test("시장과 아침 갱신을 읽지 않고 전국 규칙만 내며, 화면 장부에도 업체 맞춤을 남기지 않는다", async () => {
+    const asked: MarketRoundQuery[] = [];
+    let habitReads = 0;
+    const habit: MorningHabitReader = { findMarketRounds: async () => { habitReads += 1; return []; }, findFirmBids: async () => [] };
+    const methods: string[] = [];
+    const ledger: BidDisplayLedger = { record: async ({ entries }) => { methods.push(...entries.map((entry) => entry.method)); } };
+    const record = await run(useCase({ businesses: [business(101n)], asked, habit, ledger, hidesAccountPick: true }), true);
+    expect(record.marketPick.result).toEqual({ state: "not-applicable", reasons: ["market-data-unavailable"], marketRounds: null });
+    expect([record.morningHabit, asked.length, habitReads]).toEqual([null, 0, 0]);
+    expect(record.result.state).toBe("applicable");
+    expect(new Set(methods)).toEqual(new Set(["national-rule"]));
   });
 });
 

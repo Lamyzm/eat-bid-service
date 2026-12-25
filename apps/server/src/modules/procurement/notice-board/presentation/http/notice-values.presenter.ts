@@ -14,10 +14,20 @@ import { businessValueModelsWire } from "../../../presentation/http/value-models
 import type { MyLedgerBusiness } from "../../../application/my-auction-ledger";
 import type { MyNoticeValuesRecord, NoticeValueRowRecord } from "../../application/get-my-notice-values";
 import type { MyRecentBidAreasRecord } from "../../application/list-my-recent-bid-areas";
-import type { NoticeNationalRecord, NoticeValueCellRecord, NoticeValueSummaryRecord } from "../../../shared/notice-value/application/notice-value-cells";
+import type {
+  NoticeNationalRecord,
+  NoticeValueAbsentReason,
+  NoticeValueCellRecord,
+  NoticeValueSummaryRecord,
+} from "../../../shared/notice-value/application/notice-value-cells";
+
+/** 목록이 말하는 까닭이다. `not-received`는 공고를 연 요청에만 있는 갈래라 나오면 계산 전으로 낸다. */
+function listedReason(reason: NoticeValueAbsentReason, showsNotOpened: boolean): Exclude<NoticeValueAbsentReason, "not-received"> {
+  return reason === "not-received" || (reason === "not-opened" && !showsNotOpened) ? "not-computed" : reason;
+}
 
 function cellWire(cell: NoticeValueCellRecord, showsNotOpened: boolean): NoticeValueCellWire {
-  if (cell.kind !== "value") return { state: cell.kind === "not-opened" && !showsNotOpened ? "not-computed" : cell.kind };
+  if (cell.kind !== "value") return { state: listedReason(cell.kind, showsNotOpened) };
   const reason = cell.nationalReason;
   return {
     state: "value",
@@ -40,7 +50,7 @@ function summaryWire(summary: NoticeValueSummaryRecord, showsNotOpened: boolean)
     case "national":
       return { kind: "national", position: learnedPositionWire(summary.position) };
     default:
-      return { kind: "none", reason: summary.reason === "not-opened" && !showsNotOpened ? "not-computed" : summary.reason };
+      return { kind: "none", reason: listedReason(summary.reason, showsNotOpened) };
   }
 }
 

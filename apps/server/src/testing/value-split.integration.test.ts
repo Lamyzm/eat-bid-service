@@ -13,6 +13,7 @@ import type { LearnedPickDecision, WorkspaceLearnedPick } from "../modules/procu
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { MarketRound } from "../modules/procurement/domain/market-position-pick";
 import type { DecideAccountValuesInput } from "../modules/procurement/shared/value-split/application/account-value-request";
+import { AccountSplit } from "../modules/procurement/shared/value-split/application/account-split";
 import { DecideAccountValues } from "../modules/procurement/shared/value-split/application/decide-account-values";
 import type { ValueSplitAssignment } from "../modules/procurement/shared/value-split/application/value-split-store";
 import { DrizzleValueSplitStore } from "../modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
@@ -74,7 +75,7 @@ function inputOf(shopNumbers: readonly number[], auctions: readonly bigint[], ce
 
 const TEN = Array.from({ length: 10 }, (_, index) => index + 1);
 const transactionsOf = (api: TestSql) => createUnitOfWork(drizzle({ client: api }) as TransactionDriver);
-const splitOn = (api: TestSql) => new DecideAccountValues(transactionsOf(api), new DrizzleValueSplitStore(), valueReads(), true);
+const splitOn = (api: TestSql) => new DecideAccountValues(valueReads(), new AccountSplit(transactionsOf(api), new DrizzleValueSplitStore()));
 
 async function amountsOf(api: TestSql, input: DecideAccountValuesInput): Promise<string[]> {
   const values = await splitOn(api).decide(input);
@@ -160,7 +161,7 @@ describe("값 나누기 배정 PostgreSQL 경계", () => {
       const store = new DrizzleValueSplitStore();
       const transactions = transactionsOf(api);
       const assignment: ValueSplitAssignment = {
-        registeredBusinessId: 21n, auctionAttemptId: 3n, baseAmount: krw(canonicalDecimal("1234567.00", 2)), sequence: 1, floorRate: NINETY,
+        scope: "account", registeredBusinessId: 21n, auctionAttemptId: 3n, baseAmount: krw(canonicalDecimal("1234567.00", 2)), sequence: 1, floorRate: NINETY,
         cell: 9956, amount: krw(canonicalDecimal("1106222.00", 2)), reason: "next", method: "market-pick", methodVersion: "k2-1+split-1",
         basisPeriod: "2026-09~2026-11", basisObservedThrough: NOW, basisCount: 80, basisSupplierPartyId: 502n,
         expectation: { winRatio: canonicalDecimal("0.01234567", 8), firstCell: 9956, firstWinRatio: canonicalDecimal("0.02345678", 8), roundCount: 80 },

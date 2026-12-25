@@ -63,11 +63,15 @@ export interface Environment {
    */
   readonly firmPagesOpen: boolean;
   /**
-   * 한 계정의 사업장끼리 공고마다 서로 다른 추천 값을 배정하는 스위치다(ADR 0142, #1347). 꺼져 있으면 배정 표를 읽지도 쓰지도 않고 사업장마다
-   * 자기 값을 낸다. 켠 뒤 여는 공고부터 연 사업장에 배정하고, 다시 끄면 배정한 공고도 나누기 전 값으로 돌아간다.
+   * 추천 값을 사업장끼리 겹치지 않게 나누는 범위다(`EATBID_VALUE_SPLIT`). 다시 끄면 배정한 공고도 나누기 전 값으로 돌아간다.
+   * - `off`(값이 없거나 모르는 글자): 배정 표를 읽지도 쓰지도 않고 사업장마다 자기 값을 낸다.
+   * - `account`(`on`): 한 계정의 사업장끼리 나누고, 공고를 연 사업장에 배정한다(ADR 0142, #1347).
+   * - `notice`(`notice`): 계정과 상관없이 공고 전체에서 나누고, `값 받기`를 누른 순서대로 배정한다(ADR 0147, #1434).
    */
-  readonly valueSplitEnabled: boolean;
+  readonly valueSplitScope: ValueSplitScope;
 }
+
+export type ValueSplitScope = "off" | "account" | "notice";
 
 type EnvironmentSource = Readonly<Record<string, string | undefined>>;
 
@@ -246,8 +250,13 @@ export function parseEnvironment(source: EnvironmentSource): Environment {
     auth: parseAuth(parsed, parsed.NODE_ENV, devLoginEnabled),
     extensionMinimumVersion: parsed.EXTENSION_MINIMUM_VERSION ?? null,
     firmPagesOpen: parsed.EATBID_FIRM_PAGES === "on",
-    valueSplitEnabled: parsed.EATBID_VALUE_SPLIT === "on",
+    valueSplitScope: valueSplitScopeOf(parsed.EATBID_VALUE_SPLIT),
   });
+}
+
+/** 모르는 글자는 꺼진 것으로 읽는다. 잘못 적은 설정이 고객 값을 바꾸면 안 된다. */
+function valueSplitScopeOf(text: string | undefined): ValueSplitScope {
+  return text === "on" ? "account" : text === "notice" ? "notice" : "off";
 }
 
 /**

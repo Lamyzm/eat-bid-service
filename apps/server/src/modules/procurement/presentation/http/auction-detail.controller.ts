@@ -101,7 +101,7 @@ export class AuctionDetailController {
         auctionAttemptId: BigInt(auctionId),
         withBeforePass: query?.include?.includes("before-pass") ?? false,
         withBeforeOpening: query?.include?.includes("before-opening") ?? false,
-      })));
+      })), query?.include?.includes("not-received") ?? false);
     } catch (error) {
       throw httpFailure(error);
     }

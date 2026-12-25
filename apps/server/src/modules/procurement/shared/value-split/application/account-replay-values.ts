@@ -19,9 +19,11 @@ import {
 } from "../../../application/auction-ledger-replay";
 import { METHOD_MODEL } from "../../../application/decide-business-value";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
+import type { SelectableValueModel } from "../../../domain/value-model-selection";
 import { PAST_SPLIT_RULE_VERSION, type PastSplitFirm, type PastSplitValue } from "../domain/past-value-split";
 import type { PastSplits } from "./past-splits";
 import { cellValueOf, receivedIn, reservedIn, type ReceivedIn } from "./received-cells";
+import { tellsMethod } from "./value-split-record";
 import type { StoredValueSplitAssignment, ValueSplitState, ValueSplitStore } from "./value-split-store";
 
 /** 업체마다 따로 본 재생 성적이다. */
@@ -154,6 +156,11 @@ function isSplit(firms: readonly PastSplitFirm[], reservedCells: readonly number
   return firms.length + reservedCells.length > 1 || (only!.recorded?.cell ?? only!.carriedCell ?? only!.elsewhereCell ?? only!.ownCell) !== only!.ownCell;
 }
 
+/** 기록의 방법이 가리키는 방식이다. 방식 목록에 줄이 없는 전국 규칙과 방법을 말하지 않는 배정(`tellsMethod`)은 그 달 선정 방식의 이름을 그대로 둔다. */
+function recordedModelOf(recorded: StoredValueSplitAssignment | null): SelectableValueModel | null {
+  return recorded !== null && tellsMethod(recorded) ? METHOD_MODEL[recorded.method] : null;
+}
+
 function splitValueOf(
   before: Extract<LedgerReplay, { state: "value" }>,
   baseAmount: Money,
@@ -165,8 +172,7 @@ function splitValueOf(
   return {
     state: "value",
     value: cellValueOf(split.cell, baseAmount),
-    // 기록이 전국 규칙이면 방식 목록에 줄이 없다. 그 달 선정 방식의 이름을 그대로 둔다.
-    modelId: (recorded === null ? null : METHOD_MODEL[recorded.method]) ?? before.modelId,
+    modelId: recordedModelOf(recorded) ?? before.modelId,
     won: split.won,
     inSample: before.inSample,
   };

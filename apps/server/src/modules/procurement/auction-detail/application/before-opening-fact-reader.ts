@@ -16,6 +16,8 @@ export interface ServedValueRecord {
   readonly method: ServedValueMethod;
   readonly baseRelativeRate: BaseRelativeBidRate;
   readonly lastServedAt: Temporal.Instant;
+  /** `값 받기`로 받은 값이다(ADR 0147). 장부의 방법은 `learned`지만 K2가 고른 값이라고 말하지 않는다. */
+  readonly received?: true;
 }
 
 export interface BeforeOpeningFactReader {

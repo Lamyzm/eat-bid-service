@@ -1,17 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
+import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 
-import { MemoryValueSplitStore, splitAccountValues, unsplitAccountValues } from "../../../../../../fixtures/account-values.fixture";
-import { learnedModel } from "../../../../../../fixtures/get-my-bid-board.fixture";
-import { firmRoundOf } from "../../../../../../fixtures/per-firm-readers";
+import { accountOf, amountOf, market, NOW, rowOf, storeOf, type Shop } from "../../../../../../fixtures/account-shops.fixture";
+import { splitAccountValues, unsplitAccountValues } from "../../../../../../fixtures/account-values.fixture";
 import { valueReads } from "../../../../../../fixtures/value-reads.fixture";
-import { businessValueFor, businessValueLedgerEntries, type AccountValueRecord } from "../../../application/decide-business-value";
-import { decisionForBusiness, type LearnedPickDecision, type WorkspaceLearnedPick } from "../../../application/decide-learned-pick";
-import { positionBids } from "../../../domain/bid-position-rule";
-import { marketPickWindowOf } from "../../../application/decide-market-pick";
+import { businessValueFor, businessValueLedgerEntries } from "../../../application/decide-business-value";
+import { decisionForBusiness } from "../../../application/decide-learned-pick";
 import { kstMonth } from "../../../domain/kst-month";
 import { PLANNED_RATIO_DISTRIBUTION } from "../../../domain/planned-ratio-distribution-table";
-import type { MarketRound } from "../../../domain/market-position-pick";
 import type { ValueReadFailure } from "../../value-reads/application/value-reads";
 import { SplitGain } from "../domain/split-gain";
 import type { AccountValueAuction, DecideAccountValuesInput } from "./account-value-request";
@@ -19,68 +15,11 @@ import type { DecideAccountValues } from "./decide-account-values";
 import { businessValueModelsFor } from "../../../application/value-models-cell";
 import { selectValueModel } from "../../../domain/value-model-selection";
 
-const NOW = Temporal.Instant.from("2026-12-06T01:00:00Z");
-const NINETY = bidRate(canonicalDecimal("90.000", 3));
-const won = (amount: string) => krw(canonicalDecimal(`${amount}.00`, 2));
-/** 이번 달 맞춤의 최소 공고 수(70)를 넘긴 합성 회차다. */
-const market = Array.from({ length: 80 }, (_, index) => firmRoundOf({
-  competitorRatios: [0.991 + (index % 7) / 1000, 0.997 + (index % 5) / 2000, 1.003].map((ratio) => ratio.toFixed(6)),
-} as unknown as MarketRound, index));
-
-interface Shop {
-  readonly id: bigint;
-  /** 원본 업체다. null이면 아직 이어지지 않은 번호다. */
-  readonly firm: bigint | null;
-  /** 공고마다의 K2 칸이다. 없으면 자기 값이 없는 업체다. */
-  readonly cell?: number;
-  readonly unread?: boolean;
-  readonly number?: string;
-}
-
-function decisionOf(shop: Shop, auctions: readonly bigint[]): LearnedPickDecision {
-  return {
-    kind: "on",
-    supplierPartyId: shop.firm!,
-    linked: true,
-    values: shop.unread === true ? null : {
-      valueBuild: { buildId: 900n, computedAt: NOW },
-      byAuction: new Map(shop.cell === undefined ? [] : auctions.map((id) =>
-        [id, { kind: "value" as const, multipleTenThousandths: shop.cell!, memoryRounds: 412, model: learnedModel }])),
-    },
-    fallback: {
-      kind: "not-applicable", method: "market-position-pick" as never, window: marketPickWindowOf(kstMonth("2026-12")),
-      reasons: ["market-rounds-below-minimum"], marketRounds: 3,
-    },
-  };
-}
-
-function accountOf(shops: readonly Shop[], auctions: readonly bigint[], options: { readonly roundsUnread?: boolean } = {}): WorkspaceLearnedPick {
-  const linked = shops.filter((shop) => shop.firm !== null);
-  return {
-    businesses: shops.map((shop, index) => ({
-      registeredBusinessId: shop.id, supplierPartyId: shop.firm, order: index + 1, businessNumber: shop.number ?? `90000000${shop.id}`,
-    })),
-    firms: new Map(linked.map((shop) => [shop.firm!, decisionOf(shop, auctions)])),
-    rounds: options.roundsUnread === true ? null : new Map(linked.map((shop) => [shop.firm!, shop.cell === undefined ? market.slice(0, 3) : market])),
-  };
-}
-
-function rowOf(auctionAttemptId: bigint, baseAmount = "1000000", floorRate = NINETY): AccountValueAuction {
-  const auction = { auctionAttemptId, baseAmount: won(baseAmount), floorRate };
-  return {
-    auction,
-    access: { kind: "granted" },
-    rule: positionBids({ ...auction, participation: { bidCount: 12, observedAt: NOW }, deadlineAt: NOW.add({ hours: 5 }) }),
-  };
-}
-
 const TEN: readonly Shop[] = Array.from({ length: 10 }, (_, index) => ({ id: BigInt(21 + index), firm: BigInt(501 + index), cell: 9956 }));
-const storeOf = (shops: readonly Shop[]) => new MemoryValueSplitStore(new Map(shops.map((shop) => [shop.id, shop.number ?? `90000000${shop.id}`])));
 const inputOf = (shops: readonly Shop[], rows: readonly AccountValueAuction[], overrides: Partial<DecideAccountValuesInput> = {}): DecideAccountValuesInput => ({
   workspaceId: 4n, asOf: NOW, valued: accountOf(shops, rows.map((row) => row.auction.auctionAttemptId)), rows,
   purpose: { kind: "open", businessIds: shops.map((shop) => shop.id) }, ...overrides,
 });
-const amountOf = (value: AccountValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
 const NOT_READ = { kind: "not-computed", readFailed: true } as const;
 
 describe("한 계정의 사업장 값 정하기", () => {

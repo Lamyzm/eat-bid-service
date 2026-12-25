@@ -60,6 +60,7 @@ export class BusinessBidValueController {
       })), {
         businessValue: query.include?.includes("business-value") ?? false,
         auctionContext: query.include?.includes("auction-context") ?? false,
+        notReceived: query.include?.includes("not-received") ?? false,
       });
     } catch (error) {
       if (error instanceof RegisteredBusinessForbidden) throw new ForbiddenException();

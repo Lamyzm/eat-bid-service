@@ -15,7 +15,7 @@ export type RecentBidders = ReadonlyMap<bigint, ReadonlySet<bigint>>;
 
 /** 사업장이 하나거나 새로 배정할 공고가 없으면 순서가 필요 없어 읽지 않는다. */
 export async function readRecentBidders(
-  store: ValueSplitStore,
+  store: Pick<ValueSplitStore, "recentBidders">,
   transaction: TransactionHandle,
   input: { readonly businesses: readonly WorkspaceBusinessRecord[]; readonly auctionAttemptIds: readonly bigint[]; readonly asOf: Temporal.Instant },
 ): Promise<RecentBidders> {
