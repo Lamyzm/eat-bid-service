@@ -66,7 +66,11 @@ export function buildSpawn(command, platform = process.platform) {
 const say = (message) => process.stderr.write(`[heavy] ${message}\n`);
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 const exitCodeOf = (signal) => 128 + (os.constants.signals[signal] ?? 1);
-const describeAhead = (ahead) => (ahead > 0 ? `앞에서 ${ahead}개가 기다립니다. ` : "");
+/** 누가 쓰고 앞에 몇이 있는지다. 앞에 기다리는 명령이 있는데 주인이 없으면 잠금이 막 풀린 참이라 주인은 말하지 않는다. */
+const describeWait = (owner, ahead) => [
+  ...(owner || ahead === 0 ? [`${describeOwner(owner)}.`] : []),
+  ...(ahead > 0 ? [`앞에서 ${ahead}개가 기다립니다.`] : []),
+].join(" ");
 
 function runChild(command, environment) {
   const plan = buildSpawn(command);
@@ -128,7 +132,7 @@ async function main(args) {
       const key = `${owner?.token ?? "unreadable"} ${ahead}`;
       if (announced === key) return;
       announced = key;
-      say(`${describeOwner(owner)}. ${describeAhead(ahead)}${clockTime(deadline)}까지 기다립니다.`);
+      say(`${describeWait(owner, ahead)} ${clockTime(deadline)}까지 기다립니다.`);
     },
     onReclaim: (owner) => say(owner ? `주인 프로세스가 죽은 잠금을 넘겨받습니다(${owner.branch || owner.worktree}, PID ${owner.pid}).` : "쓰다 만 잠금을 치웁니다."),
   });
@@ -142,7 +146,7 @@ async function main(args) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch((error) => {
     if (error instanceof HeavyLockTimeout) {
-      say(`마감 시각이 지나 돌리지 않았습니다. ${describeOwner(error.owner)}. ${describeAhead(error.ahead)}다시 부르면 맨 뒤에 섭니다. 처음부터 --wait <분>을 넉넉히 주세요.`);
+      say(`마감 시각이 지나 돌리지 않았습니다. ${describeWait(error.owner, error.ahead)} 다시 부르면 맨 뒤에 섭니다. 처음부터 --wait <분>을 넉넉히 주세요.`);
       process.exitCode = EXIT_LOCK_TIMEOUT;
       return;
     }

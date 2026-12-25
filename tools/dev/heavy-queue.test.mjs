@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, describe, test } from "node:test";
+import { after, describe, mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { HeavyLockTimeout, acquireHeavyLock, createAliveCheck, describeTicket, heavyLockPath, heavyQueuePath, readHeavyLock, readHeavyQueue } from "./heavy-lock.mjs";
@@ -76,6 +76,21 @@ describe("무거운 명령의 순번", () => {
     assert.deepEqual(seen, [0]);
   });
 
+  test("맨 앞이 살아 있는데 빈 잠금을 10초 동안 잡지 않으면 뒤에서 잡는다", async () => {
+    const { file, queue } = repository();
+    mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    try {
+      const startedAt = Date.now();
+      plantTicket(queue);
+      const lock = await acquireHeavyLock({ file, description, deadline: startedAt + 60_000, isAlive: () => true, sleep: async (ms) => mock.timers.tick(ms) });
+      const waited = Date.now() - startedAt;
+      assert.ok(waited >= 10_000 && waited < 12_000, `${waited}ms`);
+      lock.release();
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
   test("잡거나 마감이 지나면 자기 대기표를 지우고 남의 것은 둔다", async () => {
     const { file, queue } = repository();
     const lock = await tryOnce(file);
@@ -111,6 +126,22 @@ describe("주인이 떠난 대기표", () => {
     await assert.rejects(tryOnce(file), HeavyLockTimeout);
   });
 
+  test("지금 열 수 없는 것은 오래됐어도 떠난 것으로 보지 않는다", async () => {
+    const { file, queue } = repository();
+    // 폴더는 읽으면 늘 오류 코드가 난다. Windows에서 다른 프로그램이 쥐고 있는 파일과 같은 갈래다.
+    mkdirSync(path.join(queue, `${Date.now() - 60_000}-열-수-없음.json`));
+    await assert.rejects(tryOnce(file), (error) => error.ahead === 1);
+  });
+
+  test("대기표를 둘 수 없어도 명령은 돈다", async () => {
+    const { file, queue } = repository();
+    rmSync(queue, { recursive: true });
+    writeFileSync(queue, "폴더 자리에 놓인 파일");
+    const lock = await tryOnce(file);
+    assert.equal(readHeavyLock(file).owner.token, lock.token);
+    lock.release();
+  });
+
   test("우리가 만들지 않은 파일은 차례에 넣지도 지우지도 않는다", async () => {
     const { file, queue } = repository();
     writeFileSync(path.join(queue, "메모.json"), "{}");
@@ -133,7 +164,10 @@ test("기다리는 명령을 온 순서로 읽고, 떠난 것은 빼되 읽기�
   plantTicket(queue, { token: "둘째", arrivedAt: Date.now() - 10_000, branch: "fix/2-b" });
   plantTicket(queue, { token: "첫째", arrivedAt: Date.now() - 20_000, branch: "fix/1-a" });
   plantTicket(queue, { token: "떠남", arrivedAt: Date.now() - 30_000, pid: NO_SUCH_PID });
-  assert.deepEqual(readHeavyQueue(file).map(({ branch }) => branch), ["fix/1-a", "fix/2-b"]);
+  let asked = 0;
+  const isAlive = createAliveCheck({ exists: () => true, startedAt: () => { asked += 1; return null; } });
+  assert.deepEqual(readHeavyQueue(file, isAlive).map(({ branch }) => branch), ["fix/1-a", "fix/2-b"]);
+  assert.equal(asked, 1, "생성 시각을 묻는 것은 느려서 여럿이 기다려도 하나만 묻는다");
   assert.equal(readdirSync(queue).length, 3);
   assert.deepEqual(readHeavyQueue(heavyLockPath(path.join(scratch, "없는 폴더"))), []);
 });
@@ -174,7 +208,7 @@ describe("여러 프로세스가 함께 기다릴 때", () => {
       /** 명령을 띄우고 대기표를 세울 때까지 기다린다. 온 순서를 시험이 정한다. */
       async join(name) {
         const before = readdirSync(place.queue).length;
-        const child = start([CLI, "--", "node", "job.mjs", name]);
+        const child = start([CLI, "--wait", "2", "--", "node", "job.mjs", name]);
         await until(() => readdirSync(place.queue).length > before);
         return child;
       },
@@ -210,7 +244,7 @@ describe("여러 프로세스가 함께 기다릴 때", () => {
 
   test("대기표를 모르는 옛 판이 섞여도 한 번에 하나씩만 돈다", async () => {
     const { root, file, start, log } = stage();
-    // 옛 판이 하던 일이다: 잠금 파일을 배타로 만들어 보고, 못 만들면 쉬었다가 다시 만든다.
+    // 옛 판이 하던 일이다: 잠금 파일을 배타로 만들어 보고, 못 만들면 쉬었다가 다시 만든다. 죽은 주인의 잠금을 넘겨받는 일은 흉내 내지 않는다.
     writeFileSync(path.join(root, "old.mjs"), `
       import { spawnSync } from "node:child_process"; import { unlinkSync, writeFileSync } from "node:fs";
       const owner = JSON.stringify({ token: process.argv[2], pid: process.pid, processStartedAt: Date.now() - process.uptime() * 1000, acquiredAt: Date.now(), command: "옛 판" });
@@ -221,7 +255,7 @@ describe("여러 프로세스가 함께 기다릴 때", () => {
       spawnSync(process.execPath, ["job.mjs", process.argv[2]]); unlinkSync(process.argv[3]);`);
     plantLock(file);
     const names = ["옛1", "새1", "옛2", "새2", "옛3", "새3"];
-    const codes = Promise.all(names.map((name) => ended(start(name.startsWith("옛") ? ["old.mjs", name, file] : [CLI, "--", "node", "job.mjs", name]))));
+    const codes = Promise.all(names.map((name) => ended(start(name.startsWith("옛") ? ["old.mjs", name, file] : [CLI, "--wait", "2", "--", "node", "job.mjs", name]))));
     await sleep(500);
     rmSync(file);
     assert.deepEqual(await codes, names.map(() => 0));
@@ -260,6 +294,8 @@ describe("여러 프로세스가 함께 기다릴 때", () => {
     assert.match(heavy("--status").stdout, /^feat\/9-z에서 .*\n기다리는 명령 2개\(온 순서\)\n {2}1\. fix\/1-a에서 .*\n {2}2\. fix\/2-b에서 .*\n$/u);
     const late = heavy("--wait", "0", "--", "node", "-v");
     assert.equal(late.status, 75);
-    assert.match(late.stderr, /앞에서 2개가 기다립니다/u);
+    assert.match(late.stderr, /feat\/9-z에서 .*앞에서 2개가 기다립니다/u);
+    rmSync(file);
+    assert.match(heavy("--wait", "0", "--", "node", "-v").stderr, /돌리지 않았습니다\. 앞에서 2개가 기다립니다/u, "빈 잠금을 못 읽은 잠금처럼 말하지 않는다");
   });
 });
