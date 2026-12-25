@@ -4,6 +4,7 @@ import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round'
 
 import {
   firstView,
+  shownIndexOf,
   shownRounds,
   toCompare,
   toggleAdded,
@@ -46,6 +47,12 @@ describe('지난 낙찰에서 고른 것', () => {
     expect(toggleCompared(['1'], '1')).toEqual(['1']);
     expect(toggleCompared(['1', '2', '3', '4', '5'], '6')).toEqual(['1', '2', '3', '4', '5']);
     expect(toggleCompared(['1', '2'], '1')).toEqual(['2']);
+  });
+
+  test('가리킨 공고, 고른 공고, 가장 최근 공고의 차례로 볼 자리를 정한다', () => {
+    expect(shownIndexOf(rounds, '2', '4')).toBe(1);
+    expect(shownIndexOf(rounds, null, '4')).toBe(3);
+    expect(shownIndexOf(rounds, '없는 공고', null)).toBe(5);
   });
 
   test('업체를 빼거나 넘치게 더해도 남은 업체의 색은 그대로다', () => {

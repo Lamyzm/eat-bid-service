@@ -21,7 +21,7 @@ import { usePastView, type PastPicks } from '../hooks/use-past-view';
 import { useShownRounds } from '../hooks/use-shown-rounds';
 import { flipParty, namePick } from '../utils/line-pick';
 import { hasMixedFloor } from '../utils/past-cells';
-import { placeAmong } from '../utils/past-view';
+import { shownIndexOf } from '../utils/past-view';
 import { pastLines } from '../utils/past-lines';
 import { namesStateOf, nameRows } from '../utils/round-names';
 import { PastNames } from './past-names';
@@ -77,8 +77,8 @@ function PastBoard({
     () => pastLines({ rounds, businesses, standing, values, region }, { shown, mode, added }),
     [rounds, businesses, standing, values, region, shown, mode, added]
   );
-  const active = placeAmong(rounds, hovered, view.picked);
-  const pickedRound = rounds[placeAmong(rounds, view.picked)];
+  const active = shownIndexOf(rounds, hovered, view.picked);
+  const pickedRound = rounds[shownIndexOf(rounds, view.picked)];
 
   const ownParty = standing?.supplierPartyId ?? null;
   const own = useMemo(

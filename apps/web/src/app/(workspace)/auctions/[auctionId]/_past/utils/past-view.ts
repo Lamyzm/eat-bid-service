@@ -94,7 +94,7 @@ export function toggleCompared(compared: readonly string[], auctionId: string): 
 }
 
 /** 고를 차례대로 찾아 처음 보이는 공고의 자리다. 하나도 보이지 않으면 가장 최근 공고다. */
-export function placeAmong(
+export function shownIndexOf(
   rounds: readonly Round[],
   ...wanted: readonly (string | null)[]
 ): number {
