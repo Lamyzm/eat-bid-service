@@ -21,7 +21,7 @@ export function FaceSkeleton() {
 export function NumberSkeleton({
   size = 'lead',
   className
-}: Pick<TileNumberProps, 'size'> & { readonly className: string }) {
+}: Pick<TileNumberProps, 'size'> & { readonly className?: string }) {
   return (
     <span data-slot='tile-number' data-size={size} className='flex min-h-lh items-center'>
       <Skeleton className={cn('h-[0.8em] bg-tile-line', className)} />

@@ -69,14 +69,11 @@ export function NationalFace({
   );
 }
 
-/**
- * 읽는 동안의 뼈대다. 옆으로 밀려나도 남는 두 건수의 자리를 그대로 차지한다. 폭은 세 자리 건수의 폭(글자 셋에서 자간 셋을 뺀 것)이라, 좁은 칸에서도 실제
- * 건수처럼 한 줄에 서거나 줄을 바꾼다.
- */
+/** 읽는 동안의 뼈대다. 옆으로 밀려나도 남는 두 건수의 자리를 그대로 차지한다. 막대의 폭은 `national.css`가 정한다. */
 export function NationalFaceSkeleton() {
   return (
     <div aria-hidden data-slot='national-counts'>
-      <Totals>{() => <NumberSkeleton size='fact' className='w-[calc(3ch-0.135em)]' />}</Totals>
+      <Totals>{() => <NumberSkeleton size='fact' />}</Totals>
     </div>
   );
 }

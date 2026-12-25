@@ -104,7 +104,8 @@ export async function delayTileContents(page: Page): Promise<void> {
       if (document.getElementById(place)?.closest('[data-slot="tile-face"]') == null)
         return reveal?.(place, content);
       target.eatbidDelayedTiles = (target.eatbidDelayedTiles ?? 0) + 1;
-      setTimeout(() => reveal?.(place, content), late);
+      // 첫 그림이 늦는 기계에서도 뼈대를 먼저 그리도록, 그림을 한 번 그린 때부터 센다.
+      requestAnimationFrame(() => setTimeout(() => reveal?.(place, content), late));
     };
     Object.defineProperty(target, '$RC', {
       get: () => (reveal === undefined ? undefined : revealLate),
