@@ -453,6 +453,17 @@
   [data-slot='tile-sheet-link'] ~ div {
     grid-column: 1 / -1;
   }
+  @media (width < 1024px) {
+    /* 글줄은 그대로 두고 누를 자리만 44px로 넓힌다. */
+    [data-slot='tile-sheet-link'] > a {
+      position: relative;
+    }
+    [data-slot='tile-sheet-link'] > a::after {
+      content: '';
+      position: absolute;
+      inset: -0.375rem 0;
+    }
+  }
   [data-slot='tile-sheet-scroll'] {
     flex: 1;
     min-height: 0;
