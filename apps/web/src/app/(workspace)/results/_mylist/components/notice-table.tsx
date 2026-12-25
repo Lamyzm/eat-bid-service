@@ -31,9 +31,9 @@ import { floorRateText } from '@/app/(workspace)/results/_utils/rate-text';
 import { RESULT_NAME } from '@/app/(workspace)/results/_utils/results';
 import { MineValues } from './mine-values';
 
-const WIDE = '@max-xl/table:hidden';
-/** 학교 열은 남는 폭만 쓴다. 하한까지 두면 창 폭 1280에서 이름이 세 글자 남짓만 보여 결과보다 먼저 접는다. */
-const FLOOR = '@max-2xl/table:hidden';
+const RESULT_COLUMN = '@max-xl/table:hidden';
+/** 학교 열은 남는 폭만 쓴다. 하한까지 두면 창 폭 1280에서 이름이 두 글자만 보여 결과보다 먼저 접는다. */
+const FLOOR_COLUMN = '@max-2xl/table:hidden';
 /** 가장 좁은 표에도 남는 열 수다. 날짜 줄이 이보다 많은 열을 걸치면 숨긴 열이 빈자리로 되살아난다. */
 const COLUMNS = 3;
 
@@ -62,7 +62,7 @@ export function NoticeTable({
             <TableHead scope='col' className='text-left'>
               학교
             </TableHead>
-            <TableHead scope='col' className={`w-21 ${FLOOR}`}>
+            <TableHead scope='col' className={`w-21 ${FLOOR_COLUMN}`}>
               하한
             </TableHead>
             <TableHead scope='col' className='w-20'>
@@ -74,7 +74,7 @@ export function NoticeTable({
             <TableHead scope='col' className='w-37 @3xl/table:w-48 @max-xl/table:w-24'>
               내 값
             </TableHead>
-            <TableHead scope='col' className={`w-27 ${WIDE}`}>
+            <TableHead scope='col' className={`w-27 ${RESULT_COLUMN}`}>
               결과
             </TableHead>
           </TableRow>
@@ -152,7 +152,7 @@ function NoticeRow({
         }
       />
       <PairCell
-        className={FLOOR}
+        className={FLOOR_COLUMN}
         value={floor === null ? '–' : formatValuePercent(floor.rate.value)}
         sub={floorRate === null ? undefined : floorRateText(floorRate.value)}
       />
@@ -170,7 +170,7 @@ function NoticeRow({
         value={<MineValues mine={row.mine} />}
         sub={<span className='@xl/table:hidden'>{RESULT_NAME[row.result]}</span>}
       />
-      <PairCell className={WIDE} value={<ResultTag result={row.result} />} />
+      <PairCell className={RESULT_COLUMN} value={<ResultTag result={row.result} />} />
     </PickRow>
   );
 }
