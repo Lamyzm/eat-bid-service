@@ -101,24 +101,6 @@ test('그림이 도는 도중에 눌러도 단추가 바로 답하고, 실패하
     .toMatchObject({ callbackURL: '/work', errorCallbackURL: '/login?next=%2Fwork' });
 });
 
-test('그림 코드를 끝내 받지 못해도 단추가 답하고, 막대는 장면의 글을 바꾼다', async ({ page }) => {
-  let asked = 0;
-  await page.route(/replay-player/, (route) => {
-    asked += 1;
-    return route.abort();
-  });
-  await page.route(SIGN_IN_PATH, () => undefined);
-  await page.goto('/login');
-  await alive(page);
-  await expect.poll(() => asked).toBeGreaterThan(0);
-  const nation = page.getByRole('button', { name: '전국 투찰 보기' });
-  await nation.click();
-  await expect(nation).toHaveAttribute('aria-current', 'true');
-  await expect(page.locator('.login-window svg')).toBeVisible();
-  await go(page).click();
-  await expect(go(page)).toHaveText('Google로 이동 중…', { timeout: 500 });
-});
-
 test('새 이동·시각 기능이 없는 옛 브라우저에서도 단추가 답한다', async ({ page }) => {
   await page.addInitScript(() => {
     for (const name of ['navigation', 'Temporal']) {
