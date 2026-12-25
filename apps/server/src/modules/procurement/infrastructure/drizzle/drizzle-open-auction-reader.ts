@@ -66,6 +66,8 @@ export type OpenAuctionRow = Readonly<
     opens_at?: PostgresTimestamp;
     /** 읽어 낸 품목이다. `withItemReadings`가 없으면 SQL이 null을 싣는다(ADR 0138). */
     item_reading?: ItemReadingJson | null;
+    /** eaT 공고 id다. `includeExternalBidId`가 없으면 SQL이 null을 싣는다(#1446). */
+    external_bid_id?: string | null;
   }
   & RegionColumns<"region_sido">
   & RegionColumns<"region_sigungu">
@@ -95,8 +97,14 @@ function orgSummary(row: OpenAuctionRow, hasOrgBuild: boolean): OpenAuctionOrgSu
   };
 }
 
+/** 물은 조회는 원장의 not null 열을 조인하므로 값이 없으면 조인이 깨진 것이다. 빈 id를 내보내면 확장이 아무 공고도 열지 못한다. */
+function requiredExternalBidId(value: string | null | undefined): string {
+  if (value === null || value === undefined) throw new TypeError("Database external bid id is required");
+  return value;
+}
+
 /** 줄에 덧붙이기를 물은 칸이다. 묻지 않은 칸은 record에 key가 없다. */
-export type OpenAuctionRowExtras = Pick<OpenAuctionQuery, "includeOpensAt" | "withItemReadings">;
+export type OpenAuctionRowExtras = Pick<OpenAuctionQuery, "includeOpensAt" | "withItemReadings" | "includeExternalBidId">;
 
 export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean, extras: OpenAuctionRowExtras = {}): OpenAuctionRecord {
   const observedAt = postgresInstant(row.observed_at);
@@ -148,6 +156,7 @@ export function mapOpenAuctionRow(row: OpenAuctionRow, hasOrgBuild: boolean, ext
     // 물은 조회에만 칸을 둔다 — 묻지 않은 응답의 줄 꼴은 그대로다.
     ...(extras.includeOpensAt === true ? { opensAt: postgresInstant(row.opens_at ?? null) } : {}),
     ...(extras.withItemReadings === true ? { itemReading: itemReadingRecord(row.item_reading ?? null) } : {}),
+    ...(extras.includeExternalBidId === true ? { externalBidId: requiredExternalBidId(row.external_bid_id) } : {}),
   };
 }
 

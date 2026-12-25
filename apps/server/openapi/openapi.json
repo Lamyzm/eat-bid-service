@@ -5847,6 +5847,13 @@
             "nullable": true,
             "type": "string"
           },
+          "externalBidId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExternalBidId"
+              }
+            ]
+          },
           "firmCell": {
             "allOf": [
               {
@@ -20799,6 +20806,13 @@
             "nullable": true,
             "type": "array"
           },
+          "externalBidId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExternalBidId"
+              }
+            ]
+          },
           "floorRate": {
             "allOf": [
               {
@@ -32624,11 +32638,12 @@
               "items": {
                 "enum": [
                   "opens-at",
-                  "item-reading"
+                  "item-reading",
+                  "external-bid-id"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }
@@ -35651,11 +35666,12 @@
                   "business-cells",
                   "firm-cell",
                   "value-models",
-                  "not-opened"
+                  "not-opened",
+                  "external-bid-id"
                 ],
                 "type": "string"
               },
-              "maxItems": 8,
+              "maxItems": 9,
               "minItems": 1,
               "type": "array"
             }

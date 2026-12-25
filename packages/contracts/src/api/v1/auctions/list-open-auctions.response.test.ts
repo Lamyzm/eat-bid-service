@@ -243,6 +243,19 @@ describe("열린 공고 목록 계약", () => {
     expect(openAuctionListMetaSchema.safeParse({ ...meta, floorRate: "89" }).success).toBe(false);
   });
 
+  test("eaT 공고 id를 모르는 옛 web 계약은 그 칸이 있는 줄을 거절하므로 물은 줄에만 싣는다(#1446)", () => {
+    const oldWebRowSchema = openAuctionRowSchema.omit({ externalBidId: true });
+    const asked = { ...row, externalBidId: "900000000001" };
+    expect(oldWebRowSchema.safeParse(asked).error?.issues).toMatchObject([{ code: "unrecognized_keys", keys: ["externalBidId"] }]);
+    // 묻지 않은 줄은 옛 계약과 새 계약이 똑같이 읽는다.
+    expect(oldWebRowSchema.safeParse(row).success).toBe(true);
+    expect(openAuctionRowSchema.safeParse(row).success).toBe(true);
+    expect(openAuctionRowSchema.parse(asked).externalBidId).toBe("900000000001");
+    // 원장의 not null 열이라 "모름"이 없다. 빈 id로 확장을 부르지 않게 null과 빈 글을 받지 않는다.
+    for (const externalBidId of [null, ""]) expect(openAuctionRowSchema.safeParse({ ...row, externalBidId }).success).toBe(false);
+    expect(openAuctionListQuerySchema.parse({ include: ["opens-at", "external-bid-id"] })).toMatchObject({ include: ["opens-at", "external-bid-id"] });
+  });
+
   test("읽어 낸 품목은 물은 줄에만 있고, 읽었지만 없음과 아직 읽지 않음을 다른 상태로 싣는다(ADR 0138)", () => {
     expect(openAuctionListQuerySchema.parse({ include: ["opens-at", "item-reading"] })).toMatchObject({ include: ["opens-at", "item-reading"] });
     expect(openAuctionSummaryQuerySchema.parse({ calendarFrom: "2026-12-24", calendarTo: "2026-12-31", include: ["facets", "item-reading"] }))

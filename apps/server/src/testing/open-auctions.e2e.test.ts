@@ -381,6 +381,38 @@ describe("넣을 공고 좁히기 opt-in HTTP 경로(#1246)", () => {
     });
   });
 
+  test("eaT 공고 id는 물은 요청에만 줄에 실리고, 묻지 않으면 reader도 응답도 그 칸을 모른다(#1446)", async () => {
+    const observed: OpenAuctionQuery[] = [];
+    const reader: OpenAuctionReader = {
+      listOpen: async (query) => {
+        observed.push(query);
+        return {
+          kind: "page",
+          page: {
+            auctions: [{ ...record, ...(query.includeExternalBidId === true ? { externalBidId: "900000000001" } : {}) }],
+            nextCursor: null,
+            sampleCount: 1,
+            eligibilityMatchedCount: 0,
+            eligibilityUnobservedCount: 0,
+            snapshotLineage: lineage,
+            orgSummaryLineage: lineage,
+          },
+        };
+      },
+    };
+    await withServer(reader, async (server) => {
+      const asked = await request(server).get(listPath({ include: ["opens-at", "external-bid-id"] }));
+      expect(asked.status).toBe(200);
+      expect(observed[0]).toMatchObject({ includeOpensAt: true, includeExternalBidId: true });
+      expect(asked.body.auctions[0].externalBidId).toBe("900000000001");
+
+      const plain = await request(server).get(listPath());
+      expect(plain.status).toBe(200);
+      expect("includeExternalBidId" in observed[1]!).toBe(false);
+      expect("externalBidId" in plain.body.auctions[0]).toBe(false);
+    });
+  });
+
   test("읽어 낸 품목은 물은 요청에서만 거르기와 응답에 나타나고 묻지 않으면 응답 key도 없다", async () => {
     const observed: OpenAuctionQuery[] = [];
     const reader: OpenAuctionReader = {

@@ -22,6 +22,7 @@ import {
   changeKindPredicate,
   closesHourPredicate,
   eligibilityFilterPredicate,
+  externalBidIdJoin,
   floorRateFilterValues,
   floorRatePredicate,
   opensAtJoin,
@@ -352,6 +353,7 @@ export function pageQuery(query: OpenAuctionQuery): SQL {
   const asOf = instantParameter(query.asOf);
   const orgBuild = activeMartBuildId(ORG_ROUND_SUMMARY);
   const opensAt = opensAtJoin(sql`page_rows.terms_revision_id`, query.includeOpensAt === true);
+  const externalBidId = externalBidIdJoin(sql`page_rows.auction_attempt_id`, query.includeExternalBidId === true);
   const itemReading = snapshotItemReadingJoin(
     sql`page_rows.open_auction_snapshot_id`, activeMartBuildId(OPEN_AUCTION_SNAPSHOT), query.withItemReadings === true);
   return sql`
@@ -399,10 +401,12 @@ export function pageQuery(query: OpenAuctionQuery): SQL {
       last_round.list_count as last_round_list_count,
       last_round.below_day_floor_count as last_round_below_day_floor_count,
       ${opensAt.column} as opens_at,
+      ${externalBidId.column} as external_bid_id,
       ${itemReading.column} as item_reading
     from page_rows
     left join core.organization organization on organization.organization_id = page_rows.organization_id
     ${opensAt.join}
+    ${externalBidId.join}
     ${itemReading.join}
     ${regionReferenceJoin(sql`page_rows.region_sido_code_value_id`, "region_sido")}
     ${regionReferenceJoin(sql`page_rows.region_sigungu_code_value_id`, "region_sigungu")}
