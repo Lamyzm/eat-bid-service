@@ -87,6 +87,6 @@ export const REPLAY_SCENES: readonly ReplayScene[] = [
   {
     pick: '전국 투찰 보기',
     title: ['전국 투찰', '8,514,842건'],
-    detail: [...PERIOD, '낙찰이 정해진 공고', '142,082건']
+    detail: [...PERIOD, '낙찰 공고', '142,082건']
   }
 ];
