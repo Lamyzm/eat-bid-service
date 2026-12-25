@@ -61,6 +61,14 @@ describe('읽지 못한 갈래의 마지막 수집', () => {
     ]);
   });
 
+  test('새 건수를 기다리는 갈래라도 그사이 다시 수집했으면 그 시각을 쓰지 않는다', () => {
+    const resumed = marks(YESTERDAY_1830, TODAY_2210);
+    expect(lastCollected(resumed, ['notices', 'results'])).toEqual([
+      { noun: '공고', at: '어제 18:30' }
+    ]);
+    expect(lastCollected(resumed, ['results'])).toEqual([]);
+  });
+
   test('시각을 모르는 갈래는 빼고, 남은 시각에는 이름을 붙여 다른 갈래의 것으로 읽히지 않게 한다', () => {
     expect(lastCollected(null, ['results'])).toEqual([]);
     expect(lastCollected(marks(YESTERDAY_1830, YESTERDAY_1830), [])).toEqual([]);

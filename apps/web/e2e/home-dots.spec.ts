@@ -40,7 +40,7 @@ async function landed(page: Page): Promise<readonly DrawnFrame[]> {
   return (await drawnFlights(page)).at(-1) ?? [];
 }
 
-/** 펼치는 내용을 처음 받는 일이 섞이지 않게 한 번 여닫아 둔다. */
+/** 한 번 여닫아 펼치는 내용을 받아 둔다. 처음 받는 일이 0.4초(`dotFlightTime.wait`)를 넘으면 점은 날지 않는다. 개발 서버는 처음 받을 때 그 자리에서 컴파일한다. */
 async function warmUp(page: Page): Promise<void> {
   await toggle(page, 'results').click();
   await homeReady(page);
@@ -77,6 +77,7 @@ for (const [where, size, account] of [
   }) => {
     await page.setViewportSize(size);
     await open(page, account);
+    await warmUp(page);
     const squares = await squaresOf(page);
     await toggle(page, 'results').click();
     await homeReady(page);

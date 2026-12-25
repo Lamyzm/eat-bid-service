@@ -187,7 +187,10 @@ test('작은 칸에 마우스를 올리면 제목, 숫자, 그림이 함께 떠�
       small.evaluate((node) => {
         const boxes = [
           ...node.querySelectorAll('[data-slot="tile-title"], [data-slot="tile-face"] *')
-        ].map((it) => it.getBoundingClientRect());
+        ]
+          .map((it) => it.getBoundingClientRect())
+          // 그리지 않은 요소는 칸이 어디에 있든 화면 왼쪽 위의 0×0이라 자리가 없다.
+          .filter(({ width, height }) => width > 0 || height > 0);
         const { left, top } = boxes[0]!;
         return boxes.map(({ x, y, width, height }) =>
           [x - left, y - top, width, height].map((length) => Math.round(length * 10) / 10)

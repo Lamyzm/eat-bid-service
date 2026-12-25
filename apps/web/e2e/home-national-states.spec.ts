@@ -177,9 +177,10 @@ test.describe('수집 늦음', () => {
   });
 
   test('마지막 수집 글이 생겨도 지도와 다이얼이 움직이지 않는다', async ({ page }) => {
-    let change = through(USUAL_THROUGH, USUAL_THROUGH);
+    // 소식이 없는 날이라 두 갈래를 다 읽고도 0건이다.
+    let change = (marks: Marks): Marks => marks;
     await rewriteMarks(page, (marks) => change(marks));
-    await openHome(page, { account: '3-off-stalled' });
+    await openHome(page, { account: '3-off-holiday' });
     await expect(board(page).locator('[data-slot="national-counts"] .sr-only')).toHaveText([
       '0건',
       '0건'
