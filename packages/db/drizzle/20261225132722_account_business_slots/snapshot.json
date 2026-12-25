@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "88af1e75-9693-4659-9fc8-ceba481d9261",
+  "id": "e79b049a-01af-4da0-803a-c5576a53c29f",
   "prevIds": [
     "0d5ffbbc-63cd-43f4-9878-4dccfb09ddd9"
   ],
@@ -21955,7 +21955,7 @@
     },
     {
       "value": "(\"kind\" in ('new_customer', 'slots_exceeded')) = (\"operator_event_id\" is not null)",
-      "name": "monitoring_notification_operator_event_matches_kind",
+      "name": "monitoring_notification_operator_event_only_on_new_customer",
       "entityType": "checks",
       "schema": "monitoring",
       "table": "notification"
