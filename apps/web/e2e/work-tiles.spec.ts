@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { looksDuring } from './support/home/home-motion';
 import { settled, tileBoxes } from './support/home/home-page';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 import {
@@ -218,6 +219,46 @@ test('작은 칸 넷의 숫자는 제목 아래 같은 자리에 서고, 방식�
     return list !== undefined && box.bottom <= list.bottom + 1 && box.left < list.right;
   });
   expect(last).toBe(true);
+});
+
+test('작은 칸을 처음 열 때 옆 칸에 보이던 그림은 깜빡이지 않는다', async ({ page }) => {
+  await openWork(page);
+  const beside = `#main-content [data-tile]:not([data-tile="due"], [data-tile="list"])`;
+  const seen = await looksDuring(
+    page,
+    { '옆 칸의 그림': { selector: `${beside} [data-slot="tile-figure"]`, read: 'opacity' } },
+    () => tileToggle(page, 'due').click()
+  );
+  await expect(tile(page, 'due')).toHaveAttribute('data-expanded');
+  expect(seen).toEqual({ '옆 칸의 그림': 1 });
+});
+
+test('작은 칸에 마우스를 올리면 제목, 숫자, 그림이 함께 떠오르고 서로의 자리는 그대로다', async ({
+  page
+}) => {
+  await openWork(page);
+  for (const id of SMALL_TILES) {
+    const small = tile(page, id);
+    /** 칸 안에서 보이는 것들의 자리다. 제목에서 잰 거리라 함께 떠오른 만큼은 빠진다. */
+    const places = () =>
+      small.evaluate((node) => {
+        const boxes = [
+          ...node.querySelectorAll('[data-slot="tile-title"], [data-slot="tile-face"] *')
+        ]
+          .map((it) => it.getBoundingClientRect())
+          // 그리지 않은 요소는 칸이 어디에 있든 화면 왼쪽 위의 0×0이라 자리가 없다.
+          .filter(({ width, height }) => width > 0 || height > 0);
+        const { left, top } = boxes[0]!;
+        return boxes.map(({ x, y, width, height }) =>
+          [x - left, y - top, width, height].map((length) => Math.round(length * 10) / 10)
+        );
+      });
+    await page.mouse.move(2, 2);
+    const before = await places();
+    await small.hover();
+    await expect(small.locator('[data-slot="tile-body"]'), id).toHaveCSS('translate', '0px -2px');
+    expect(await places(), id).toEqual(before);
+  }
 });
 
 test('처음 연 카드는 값이 있는 첫 공고이고, 앞선 하한율 88% 공고의 차례는 그대로다', async ({

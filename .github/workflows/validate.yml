@@ -10,8 +10,16 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: validate-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # 자동 업데이트(dependabot) PR은 모두 한 줄에 서서 하나씩 돈다(#1432). 회차 하나가 작업 19개쯤이라 무료 runner의 동시 20개를
+  # 거의 다 쓴다. 2026-12-25에 PR 9개가 한꺼번에 돌아 배포 이미지 작업이 8분 동안 시작하지 못했다.
+  # - 사람이 연 PR·main·수동 실행·merge queue는 앞과 같다. 가지마다 따로 돌고 새 회차가 옛 회차를 바로 대신한다.
+  # - 판정은 PR을 연 계정으로 한다. github.actor는 회차를 다시 돌린 사람으로, 가지 이름은 만드는 사람 마음대로 바뀐다.
+  # - queue: max는 기다리는 회차를 취소하지 않는다. 기본값(single)은 새 회차가 앞서 기다리던 다른 PR의 회차를 취소해
+  #   필수 검사가 빈 채 남는다. GitHub는 queue: max와 cancel-in-progress: true를 함께 받지 않아 둘을 같은 조건으로 고른다.
+  # 근거: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+  group: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'validate-dependabot' || format('validate-{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
+  queue: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'max' || 'single' }}
 
 permissions:
   contents: read

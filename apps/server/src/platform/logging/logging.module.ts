@@ -55,6 +55,9 @@ export interface SafeErrorRecord {
   readonly cause?: SafeErrorRecord;
 }
 
+/** 로그인 실패의 갈래다. `cancelled`는 사용자가 provider 화면에서 스스로 멈춘 것이라 장애로 세지 않는다. */
+export type SignInFailureReason = "cancelled" | "token_exchange" | "state" | "other";
+
 export type SafeFailureEvent = "bootstrap_failed" | "shutdown_failed";
 
 export interface CompletionFields {
@@ -282,6 +285,11 @@ export class RedactingJsonLogger implements LoggerService {
     this.emit(fields.level === "debug" ? "debug" : fields.level, "auth_provider", {
       ...(fields.error === undefined ? {} : serializeSafeError(fields.error)),
     });
+  }
+
+  /** 로그인하러 갔다가 로그인하지 못하고 돌아온 사실이다. 누구였는지와 provider가 준 원문은 싣지 않는다(#1450). */
+  signInFailure(reason: SignInFailureReason): void {
+    this.emit(reason === "cancelled" ? "info" : "warn", "sign_in_failed", { reason });
   }
 
   shutdown(fields: { readonly forced: boolean; readonly inflight: number }): void {

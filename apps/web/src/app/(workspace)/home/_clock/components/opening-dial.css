@@ -1,0 +1,38 @@
+/* 다이얼이 처음 보일 때 한 번 아침부터 지금까지 고리가 차고 바늘이 다음 개찰로 돌아간다(#1289). 분이 바뀌면 고리 끝이 지금 자리에서 조금씩 나아가고, 개찰 시각이
+   지나면 그 구슬이 지난 색으로 바뀌며 바늘이 다음 구슬로 돈다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* 고리는 선을 그리는 길이만 바뀐다. 다시 칠할 뿐 자리는 그대로다. */
+  [data-slot='dial-fill'] {
+    transition: stroke-dashoffset var(--motion-duration-grow) var(--motion-easing-settle);
+    animation: var(--entry-name, dial-fill) var(--motion-duration-grow) var(--motion-easing-settle)
+      backwards;
+  }
+  [data-slot='dial-hand'] {
+    transition: rotate var(--motion-duration-panel) ease-out;
+    animation: var(--entry-name, dial-hand) var(--motion-duration-grow) var(--motion-easing-settle)
+      backwards;
+  }
+  /* 한 번 다 돈 고리와 바늘이다(`stay-grown.ts`). */
+  :is([data-slot='dial-fill'], [data-slot='dial-hand'])[data-grown] {
+    animation: none;
+  }
+  [data-slot='dial-bead'] {
+    transition:
+      fill var(--motion-duration-panel) ease-out,
+      stroke var(--motion-duration-panel) ease-out;
+  }
+}
+
+@keyframes dial-fill {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes dial-hand {
+  from {
+    rotate: var(--dial-start);
+  }
+}
