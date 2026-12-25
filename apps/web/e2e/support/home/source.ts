@@ -134,8 +134,11 @@ function workDays(): readonly string[] {
 }
 
 /** 원천 줄이 달라지는 장면이다. */
-export const HOME_SCENES = ['usual', 'off', 'tomorrow', 'zero', 'away'] as const;
+export const HOME_SCENES = ['usual', 'off', 'tomorrow', 'zero', 'away', 'busy', 'packed'] as const;
 export type HomeScene = (typeof HOME_SCENES)[number];
+
+/** 이번 달에 이미 개찰한 날의 공고를 이만큼 곱한다. */
+const CROWD: Readonly<Partial<Record<HomeScene, number>>> = { busy: 3, packed: 6 };
 
 /** 사업장 수에 맞춰 하루 공고 수를 늘린다. 개찰 전 공고는 확장이 본 것만 있어 사흘 뒤부터는 드물다. */
 function auctionsOn(day: string, businesses: number, random: () => number): number {
@@ -193,7 +196,8 @@ export function homeSource(
   const random = randomFrom(1179 + businesses.length);
   const auctions: SourceAuction[] = [];
   for (const day of workDays()) {
-    const count = auctionsOn(day, businesses.length, random);
+    const crowd = day >= HOME_MONTH && day <= HOME_TODAY ? (CROWD[scene] ?? 1) : 1;
+    const count = auctionsOn(day, businesses.length, random) * crowd;
     for (let index = 0; index < count; index += 1) {
       const hour = HOURS[Math.floor(random() * HOURS.length)]!;
       const openedAt = Date.parse(`${day}T00:00:00Z`) + (hour - 9) * 60 * MINUTE;

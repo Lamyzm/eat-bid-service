@@ -100,7 +100,7 @@ export function Mark({
   /** 칸과 다른 뜻 색으로 칠할 때 준다. */
   readonly tone?: TileTone;
   readonly className: string;
-  readonly style: CSSProperties;
+  readonly style?: CSSProperties;
 }) {
   return (
     <span

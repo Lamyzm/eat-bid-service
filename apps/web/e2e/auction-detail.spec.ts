@@ -93,21 +93,51 @@ test.describe('칸 여닫기', () => {
     expect(await shifts()).toBe(0);
     await expect(tile(page, 'roster').getByRole('table')).toContainText('한들식품');
   });
+
+  test('마우스를 올려 둔 채 명단 칸을 닫으면 점이 다 내려앉은 뒤에 칸이 떠오른다', async ({
+    page
+  }) => {
+    await openNotice(page, NOTICE.opened);
+    await toggle(page, 'roster').click();
+    await opened(page, 'roster');
+    await tile(page, 'roster').evaluate((element) => {
+      const lifts: { readonly flying: boolean; readonly lift: string }[] = [];
+      Object.assign(window, { tileLifts: lifts });
+      const look = () => {
+        const flying = element.closest('[data-flying]') !== null;
+        lifts.push({ flying, lift: getComputedStyle(element).translate });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.keyboard.press('Escape');
+    // 칸은 떠올라 있고, 그 전에 점이 나는 동안에는 제자리였다.
+    await expect(tile(page, 'roster')).toHaveCSS('translate', '0px -3px');
+    const flights = await page.evaluate(() =>
+      (
+        window as unknown as { tileLifts: { readonly flying: boolean; readonly lift: string }[] }
+      ).tileLifts
+        .filter(({ flying }) => flying)
+        .map(({ lift }) => lift)
+    );
+    expect(flights.length).toBeGreaterThan(5);
+    expect(flights.filter((lift) => lift !== 'none' && lift !== '0px')).toEqual([]);
+  });
 });
 
 test.describe('명단 칸', () => {
   test('기준 사업장을 바꾸면 등수와 펼친 명단의 내 줄이 그 사업장으로 바뀐다', async ({ page }) => {
     await openNotice(page, NOTICE.opened);
-    // 굴러가는 숫자는 자리마다 0~9를 모두 갖고 있어 글자로 읽으면 섞인다. 화면 낭독이 읽는 값을 본다.
+    // 숫자가 구르는 도중에도 화면 낭독이 읽는 값을 본다.
     const place = tile(page, 'roster').locator('[data-slot="tile-number"]');
-    await expect(place).toMatchAriaSnapshot('- paragraph: 2 등');
+    await expect(place).toMatchAriaSnapshot('- paragraph: 2등');
     await page
       .getByRole('banner')
       .getByRole('button', { name: /해오름푸드/ })
       .click();
     await page.getByRole('radio', { name: /들꽃축산/ }).click();
     await expect(page).toHaveURL(/biz=302/);
-    await expect(place).toMatchAriaSnapshot('- paragraph: 4 등');
+    await expect(place).toMatchAriaSnapshot('- paragraph: 4등');
     await expect(tile(page, 'roster')).toContainText('들꽃축산');
   });
 
