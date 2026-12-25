@@ -75,7 +75,8 @@ test('결과의 넣은 공고에서 칩을 걸고 들어간 상세의 꺾쇠는 
   // 고른 공고의 카드가 그 공고로 바뀐 뒤에 누른다.
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page).toHaveURL(/\/auctions\/\d+/);
+  // 이 공고는 시험 서버에 없어 상세의 오류 화면으로 간다. dev 서버가 그 화면을 만드는 동안 주소가 늦게 바뀌므로 이동만 오래 기다린다.
+  await expect(page).toHaveURL(/\/auctions\/\d+/, { timeout: 60_000 });
   await clickChevron(page);
   await expect(page).toHaveURL(/open=mylist/);
   await expect(page).toHaveURL(/f=below-floor/);
