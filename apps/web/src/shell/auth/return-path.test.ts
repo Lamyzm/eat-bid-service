@@ -73,6 +73,9 @@ describe('로그인 복귀 경로 검증', () => {
     expect(returnRoute('/account')).toBe('/account');
     expect(returnRoute('/home?biz=1')).toBe('/home?biz=1');
     expect(returnRoute('/results?business=1')).toBe('/results?business=1');
+    expect(returnRoute('/openings?day=2026-12-21&area=15')).toBe(
+      '/openings?day=2026-12-21&area=15'
+    );
     expect(returnRoute('/today?region=1')).toBe('/today?region=1');
     // 오늘 투찰은 주소의 품목 조건이 곧 즐겨찾기라 로그인 뒤 그 조건 그대로 돌아온다.
     expect(returnRoute('/work?items=육류,가금류')).toBe('/work?items=육류,가금류');

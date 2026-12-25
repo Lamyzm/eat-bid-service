@@ -440,6 +440,19 @@
     font-size: 0.875rem;
     line-height: 1.45;
   }
+  [data-slot='tile-sheet-head']:has(> [data-slot='tile-sheet-link']) {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+  [data-slot='tile-sheet-link'] {
+    font-size: 0.9375rem;
+    margin-block: -0.25rem;
+  }
+  [data-slot='tile-sheet-link'] ~ div {
+    grid-column: 1 / -1;
+  }
   [data-slot='tile-sheet-scroll'] {
     flex: 1;
     min-height: 0;

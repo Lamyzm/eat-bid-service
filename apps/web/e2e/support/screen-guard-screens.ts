@@ -19,6 +19,7 @@ export const GUARD_SCREENS: readonly GuardScreen[] = [
   { name: '넣을 공고', path: '/work' },
   { name: '결과', path: '/results' },
   { name: '결과 다른 공고', path: '/results/others' },
+  { name: '전국 개찰', path: '/openings' },
   { name: '공고 상세', path: `/auctions/${SUCCESS_AUCTION_ID}` },
   { name: '학교', path: `/organizations/${FIXTURE_SCHOOL_ID}` },
   { name: '업체', path: `/firms/${FIXTURE_FIRM_ID}` },
@@ -40,6 +41,7 @@ const BOARD_ACCOUNTS: Readonly<Record<string, string>> = {
   '/home': `${HOME_SESSION_COOKIE_PREFIX}10`,
   // 결과의 숫자도 홈 전용 계정의 공고에서 센다.
   '/results': `${HOME_SESSION_COOKIE_PREFIX}10`,
+  '/openings': `${HOME_SESSION_COOKIE_PREFIX}10`,
   '/work': `${WORK_SESSION_COOKIE_PREFIX}10`
 };
 
