@@ -130,7 +130,7 @@ export const REPLAY_NOT_COMPUTED: LedgerReplay = { state: "none", reason: "not-c
 export async function readReplayValues(
   reader: ReplayValueReader | null,
   facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
-  /** 하한 90% 공고가 없어도 달 성적까지 읽을 업체와 공고다. */
+  /** 값을 묻지 않아도 줄과 달 성적을 함께 읽을 업체와 공고다. 하한 90%가 아닌 공고의 상세와, 같은 계정의 형제 업체가 쓴다. */
   withMonths: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] } = { supplierPartyIds: [], auctionAttemptIds: [] },
 ): Promise<{
   readonly build: ReplayValuesRecord["build"];

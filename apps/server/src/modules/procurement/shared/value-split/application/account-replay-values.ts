@@ -31,7 +31,7 @@ export type PartyReplayFacts = ReplayFacts & { readonly supplierPartyId: bigint 
 export interface AccountReplayRecord {
   /** 읽은 재생 성적 활성 build다. */
   readonly build: ReplayValuesRecord["build"];
-  /** 업체·공고마다의 지난 값이다. 열쇠는 `replayKey`다. */
+  /** 물은 업체·공고마다의 지난 값이다. 묻지 않은 형제 업체의 값은 없다. 열쇠는 `replayKey`다. */
   readonly values: ReadonlyMap<string, LedgerReplay>;
   /** 방식 줄(K2·V6·B0)과 달 성적의 재료다. 업체 하나를 따로 본 성적이라 나누지 않는다. */
   readonly unsplit: ReplayValuesRecord;

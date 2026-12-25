@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
 import { directSnapshot, MemoryPastNoticeReader, PAST_BASE, type PastAuction } from "../../../../../../fixtures/past-splits.fixture";
@@ -6,7 +6,7 @@ import type { RegisteredBusinessRecord } from "../../../../account/application/a
 import type { FirmReplayRecord, ReplayValueReader } from "../../../application/auction-ledger-replay";
 import type { SelectableValueModel } from "../../../domain/value-model-selection";
 import { AccountReplayValues, type PartyReplayFacts } from "./account-replay-values";
-import { ComputedPastSplits } from "./past-splits";
+import { ComputedPastSplits, type PastSplits } from "./past-splits";
 import type { StoredValueSplitAssignment } from "./value-split-store";
 
 // 서버는 스레드가 하나라 이 계산이 길면 모든 고객의 화면이 그동안 멈춘다. 사업장 10곳이 여러 해를 본 화면이 가장 큰 경우다.
@@ -48,42 +48,33 @@ function recordsOf(auctions: readonly PastAuction[]): readonly StoredValueSplitA
   })));
 }
 
-function valuesOf(auctions: PastAuction[]): AccountReplayValues {
+function valuesOf(auctions: PastAuction[], past: PastSplits = new ComputedPastSplits(directSnapshot, new MemoryPastNoticeReader(auctions))): AccountReplayValues {
   const assignments = recordsOf(auctions);
   return new AccountReplayValues(readerOf(auctions), {
     snapshot: directSnapshot,
     businesses: { list: async () => BUSINESSES },
     store: { read: async () => ({ assignments, elsewhere: [], shownAuctionIds: new Set(auctions.map((auction) => auction.id)) }) },
-    past: new ComputedPastSplits(directSnapshot, new MemoryPastNoticeReader(auctions)),
+    past,
   });
 }
 
 const factsOf = (auctions: readonly PastAuction[]): readonly PartyReplayFacts[] => auctions.flatMap((auction) =>
   auction.entered.map((supplierPartyId) => ({ auctionAttemptId: auction.id, supplierPartyId, floorRate: NINETY, baseAmount: PAST_BASE, openedAt: auction.openedAt })));
 
-async function millisecondsOf(work: () => Promise<unknown>): Promise<number> {
-  const times: number[] = [];
-  for (let turn = 0; turn < 3; turn += 1) {
-    const started = performance.now();
-    await work();
-    times.push(performance.now() - started);
-  }
-  return Math.min(...times);
-}
-
 describe("사업장이 많고 기간이 긴 계정의 지난 값", () => {
   const conversions = spyOn(Temporal.Instant.prototype, "toZonedDateTimeISO");
-  afterEach(() => conversions.mockClear());
+  afterAll(() => conversions.mockRestore());
 
-  test("공고가 네 배여도 계산 시간은 여덟 배를 넘지 않는다", async () => {
-    const [small, large] = [auctionsOf(200), auctionsOf(800)];
-    const [smallValues, largeValues] = [valuesOf(small), valuesOf(large)];
-    await smallValues.read({ workspaceId: 4n, facts: factsOf(small) });
-    const smallTime = await millisecondsOf(() => smallValues.read({ workspaceId: 4n, facts: factsOf(small) }));
-    const largeTime = await millisecondsOf(() => largeValues.read({ workspaceId: 4n, facts: factsOf(large) }));
-    // 공고 수에 비례하면 네 배, 공고끼리 곱해지면 열여섯 배다. 그 사이에 선을 그어 바쁜 CI에서도 흔들리지 않게 한다.
-    expect(largeTime / smallTime).toBeLessThan(8);
-  }, 60_000);
+  test("업체가 몇 곳이든 개찰 달은 공고마다 한 번만 계산한다", async () => {
+    // 시각을 달로 바꾸는 일이 이 계산에서 가장 오래 걸린다. 시간을 재면 바쁜 CI에서 흔들리므로 횟수를 센다. 나눈 값의 계산은 빈 대역으로 두고 뺀다.
+    for (const count of [100, 200]) {
+      const auctions = auctionsOf(count);
+      const values = valuesOf(auctions, { resolve: async () => new Map() });
+      conversions.mockClear();
+      await values.read({ workspaceId: 4n, facts: factsOf(auctions) });
+      expect(conversions).toHaveBeenCalledTimes(count);
+    }
+  });
 
   test("재생 성적이 없는 옛 공고에는 업체마다의 달을 계산하지 않는다", async () => {
     const old = auctionsOf(300).map((auction) => ({ ...auction, id: auction.id + 100_000n }));

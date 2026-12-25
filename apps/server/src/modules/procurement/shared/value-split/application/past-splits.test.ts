@@ -53,6 +53,22 @@ describe("지난 공고들의 나눈 값 계산", () => {
     expect(splits.get(8_888n)).toBeNull();
   });
 
+  test("공고마다 밀린 다른 요청에 차례를 준다", async () => {
+    const reader = new MemoryPastNoticeReader(history());
+    const targets = inJune(reader.auctions).map((auction) => targetOf(auction));
+    let resolved = false;
+    let turns = 0;
+    const otherRequest = () => {
+      if (resolved) return;
+      turns += 1;
+      setImmediate(otherRequest);
+    };
+    setImmediate(otherRequest);
+    await new ComputedPastSplits(directSnapshot, reader).resolve({ supplierPartyIds: PARTIES, targets });
+    resolved = true;
+    expect(turns).toBeGreaterThanOrEqual(targets.length - 1);
+  });
+
   test("물을 공고가 없으면 읽지 않는다", async () => {
     const reader = new MemoryPastNoticeReader(history());
     expect((await new ComputedPastSplits(directSnapshot, reader).resolve({ supplierPartyIds: PARTIES, targets: [] })).size).toBe(0);
