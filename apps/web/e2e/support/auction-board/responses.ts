@@ -30,6 +30,7 @@ import {
   BOARD_SCHOOL,
   FAILED_ID,
   LATE_ID,
+  OPENED_ID,
   LATE_ORGANIZATION_ID,
   WAITING_ID,
   firmName,
@@ -436,6 +437,14 @@ function schoolResponse(url: URL): Response | undefined {
   return regionResponse(url);
 }
 
+/** 홈과 결과 시험의 공고(80만 번대)는 번호만 다르고 개찰한 공고와 같은 상세로 답한다. 목록에서 들어간 상세의 칸을 펼쳐 볼 수 있다. */
+const askedRound = (auctionId: string) => {
+  const opened = roundOf(OPENED_ID);
+  return auctionId.startsWith('80') && opened !== undefined
+    ? { ...opened, id: auctionId }
+    : roundOf(auctionId);
+};
+
 export function auctionBoardResponse(request: Request): Response | Promise<Response> | undefined {
   const url = new URL(request.url);
   const { pathname, searchParams } = url;
@@ -443,15 +452,15 @@ export function auctionBoardResponse(request: Request): Response | Promise<Respo
     arrived = pathname === BOARD_ROSTER_ARRIVE_PATH;
     return new Response(null, { status: 204 });
   }
-  const auction = /^\/api\/v1\/auctions\/(93\d\d)$/.exec(pathname);
+  const auction = /^\/api\/v1\/auctions\/(93\d\d|80\d{4})$/.exec(pathname);
   if (auction !== null) {
-    const round = roundOf(auction[1]!);
+    const round = askedRound(auction[1]!);
     if (round === undefined) return undefined;
     return Response.json(auctionResponse(round, searchParams.get('include') === 'rebid'));
   }
-  const outcome = /^\/api\/v1\/me\/auctions\/(93\d\d)\/outcome$/.exec(pathname);
+  const outcome = /^\/api\/v1\/me\/auctions\/(93\d\d|80\d{4})\/outcome$/.exec(pathname);
   if (outcome !== null) {
-    const round = roundOf(outcome[1]!);
+    const round = askedRound(outcome[1]!);
     return round === undefined ? undefined : Response.json(outcomeResponse(request, round));
   }
   if (pathname === '/api/v1/auction-rosters')

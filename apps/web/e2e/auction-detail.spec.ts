@@ -257,7 +257,7 @@ test('업체 기록의 명단이 오면 등수를 모르는 표를 거치지 않
   await openNotice(page, NOTICE.opened);
   await toggle(page, 'firms').click();
   await expect(
-    tile(page, 'firms').locator('[data-slot="tile-sheet"] [data-slot="skeleton"]')
+    tile(page, 'firms').locator('[data-slot="tile-sheet"] [data-slot="skeleton"]').first()
   ).toBeVisible();
   // 화면이 바뀔 때마다 등수가 하나도 없는 표가 섰는지 센다.
   await page.evaluate(() => {
