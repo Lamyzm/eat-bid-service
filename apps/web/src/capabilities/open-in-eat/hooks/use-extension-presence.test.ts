@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { installExtension, noExtension, READY, restoreChrome } from '../__fixtures__/fake-chrome';
-import { lookForExtension, seenExtension, watchExtension } from './extension-presence';
+import { lookForExtension, seenExtension, watchExtension } from './use-extension-presence';
 
 const leave: (() => void)[] = [];
 const watch = (listener: () => void = () => undefined) => {

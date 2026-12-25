@@ -19,6 +19,7 @@ export const metadata = constructMetadata({
 
 /** 방침을 고친 날이다. 내용을 바꾸면 함께 바꾼다. */
 // 10절에서 빈 칸(입력 필요)을 뺀 것은 처리 내용을 바꾸지 않아 개정으로 보지 않고 시행일을 그대로 둔다(#709).
+// 12절에 `eaT에서 열기`를 적은 것도 같다. 모으고 보내고 남기는 개인정보가 늘지 않는다(#1438).
 const EFFECTIVE_DATE = '2026년 12월 10일';
 
 export default function PrivacyPage() {

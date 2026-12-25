@@ -6,7 +6,7 @@ import { eatNoticeIdSchema } from '@eatbid/contracts/site-extension';
 
 import type { BrowserKind } from '@/entities/extension-support/utils/browser-kind';
 
-import type { ExtensionPresence } from './extension-presence';
+import type { ExtensionPresence } from './site-extension';
 
 /** 단추가 가리키는 공고다. */
 export interface EatNotice {

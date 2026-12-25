@@ -72,8 +72,13 @@ export function ExtensionPolicy() {
             사용자가 eaT에서 합니다.
           </p>
           <p>
-            사용자가 eatbid.net에서 eaT에서 열기를 누르면 eaT 탭에서 그 공고 화면을 엽니다. 이때
-            사이트가 확장에 보내는 값은 공고를 가리키는 번호 하나입니다.
+            사용자가 eatbid.net에서 ‘eaT에서 열기’ 버튼을 누르면 확장이 eaT 탭에서 그 공고 화면을
+            엽니다. 누른 뒤 10분 안에 eaT에 로그인하면 같은 공고를 한 번 더 엽니다. 이때 사이트가
+            확장에 보내는 값은 eaT 공고의 식별 번호 하나입니다.
+          </p>
+          <p>
+            이 버튼이 있는 화면은 확장이 있는지 묻고, 확장은 버전과 공고를 열 수 있는지만 답합니다.
+            이 답은 eatbid 서버로 보내지 않습니다.
           </p>
         </LegalSection>
 
@@ -90,8 +95,8 @@ export function ExtensionPolicy() {
             <li>메뉴: 확장 단추의 오른쪽 클릭 메뉴에 연습 화면을 둡니다.</li>
             <li>eatbid.net 접근: 로그인한 계정으로 eatbid 값을 받고 위의 값을 남깁니다.</li>
             <li>
-              ns.eat.co.kr 화면 읽기: eaT 공고 화면에서 위의 값을 읽고, 누를 때 입찰금액 칸에 넣거나
-              공고 화면을 엽니다.
+              ns.eat.co.kr 접근: eaT 공고 화면에서 위의 값을 읽습니다. 사용자가 누를 때만 입찰금액
+              칸에 값을 넣거나 공고 화면을 엽니다.
             </li>
           </LegalList>
         </LegalSection>

@@ -74,7 +74,10 @@ function AccountSeat() {
 }
 
 /** `connected`는 이 계정이 확장으로 eaT에 연결한 적이 있는가다. `null`이면 아직 읽지 못했다. */
-function setup({ connected = false }: { readonly connected?: boolean | null } = {}) {
+function setup({
+  connected = false,
+  notice: first = NOTICE
+}: { readonly connected?: boolean | null; readonly notice?: EatNotice } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnMount: false } }
   });
@@ -97,9 +100,10 @@ function setup({ connected = false }: { readonly connected?: boolean | null } = 
     <QueryClientProvider client={client}>
       <AccountSeat />
       <OpenInEat place='card' notice={notice} />
+      <input aria-label='다른 칸' />
     </QueryClientProvider>
   );
-  const screen = render(tree(NOTICE));
+  const screen = render(tree(first));
   return { user, screen, show: (notice: EatNotice) => screen.rerender(tree(notice)) };
 }
 
@@ -124,10 +128,13 @@ describe('eaT에서 열기 단추(#1438)', () => {
     expect(heard.map(({ type }) => type)).toEqual(['eatbid:presence']);
     await user.click(button);
     expect(heard.at(-1)).toEqual({ type: 'eatbid:open-notice', externalBidId: '900000000001' });
-    expect(button.textContent).toBe('여는 중');
+    expect(button.textContent).toBe('여는 중…');
+    expect(screen.getByRole('status').textContent).toBe('여는 중…');
     expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.getAttribute('aria-haspopup')).toBeNull();
     shown({ ok: true });
     await waitFor(() => expect(button.textContent).toBe('eaT에서 열기'));
+    expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(happened).toEqual([]);
   });
@@ -142,20 +149,86 @@ describe('eaT에서 열기 단추(#1438)', () => {
     expect(happened).toEqual(['복사 E261225-000001-0']);
   });
 
+  test('열지 못했다는 말풍선이 떠 있을 때 다시 누르면 닫기만 하지 않고 다시 연다', async () => {
+    let works = false;
+    const { heard } = installExtension(
+      extensionThat(() => (works ? { ok: true } : { ok: false, reason: 'not-shown' }))
+    );
+    const { user, screen } = setup();
+    const button = await screen.findByRole('button', { name: 'eaT에서 열기 (가온중학교)' });
+    await user.click(button);
+    await screen.findByRole('dialog', { name: '이 공고를 열지 못했어요' });
+    works = true;
+    act(() => button.focus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(heard.filter(({ type }) => type === 'eatbid:open-notice')).toHaveLength(2);
+  });
+
+  test('답이 늦어 다른 칸을 쓰고 있으면 초점을 가져오지 않고 열지 못했다고 읽어 준다', async () => {
+    let answer: (reply: unknown) => void = () => undefined;
+    installExtension(extensionThat(() => new Promise((resolve) => (answer = resolve))));
+    const { user, screen } = setup();
+    await user.click(await screen.findByRole('button', { name: 'eaT에서 열기 (가온중학교)' }));
+    const other = screen.getByRole('textbox', { name: '다른 칸' });
+    await user.click(other);
+    answer({ ok: false, reason: 'not-shown' });
+    expect((await screen.findByRole('alert')).textContent).toContain('이 공고를 열지 못했어요');
+    await settle();
+    expect(document.activeElement).toBe(other);
+  });
+
+  test('공고번호가 없는 공고를 열지 못하면 번호로 찾으라고 하지 않는다', async () => {
+    installExtension(extensionThat(() => ({ ok: false, reason: 'not-shown' })));
+    const { user, screen } = setup({ notice: { ...NOTICE, displayBidNo: null } });
+    await user.click(await screen.findByRole('button', { name: 'eaT에서 열기 (가온중학교)' }));
+    const bubble = await screen.findByRole('dialog', { name: '이 공고를 열지 못했어요' });
+    expect(bubble.textContent).toBe('이 공고를 열지 못했어요');
+  });
+
+  test('확장의 첫 답이 오기 전에 누르면 그 답을 기다려 정한다', async () => {
+    let answer: (reply: unknown) => void = () => undefined;
+    const { heard } = installExtension((message) =>
+      message.type === 'eatbid:presence'
+        ? new Promise((resolve) => (answer = resolve))
+        : { ok: true }
+    );
+    const { user, screen } = setup();
+    await user.click(screen.getByRole('button', { name: /eaT에서 열기/ }));
+    expect(happened).toEqual([]);
+    answer(READY);
+    await waitFor(() => expect(heard.at(-1)!.type).toBe('eatbid:open-notice'));
+    expect(happened).toEqual([]);
+  });
+
   test('여는 중에 다시 누르면 마지막 누름의 답만 남긴다', async () => {
     const replies: ((reply: unknown) => void)[] = [];
     installExtension(extensionThat(() => new Promise((resolve) => replies.push(resolve))));
     const { user, screen } = setup();
     const button = await screen.findByRole('button', { name: 'eaT에서 열기 (가온중학교)' });
     await user.click(button);
-    await user.click(button);
+    await user.keyboard('{Enter}');
     expect(replies).toHaveLength(2);
     replies[0]!({ ok: false, reason: 'not-shown' });
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(button.textContent).toBe('여는 중');
+    expect(button.textContent).toBe('여는 중…');
     replies[1]!({ ok: true });
     await waitFor(() => expect(button.textContent).toBe('eaT에서 열기'));
+  });
+
+  test('두 번 누르기는 한 번으로 본다', async () => {
+    const { heard } = installExtension(extensionThat(() => ({ ok: true })));
+    const { user, screen } = setup();
+    await user.dblClick(await screen.findByRole('button', { name: 'eaT에서 열기 (가온중학교)' }));
+    await settle();
+    expect(heard.filter(({ type }) => type === 'eatbid:open-notice')).toHaveLength(1);
+    cleanup();
+    noExtension();
+    await comeBack();
+    const without = setup();
+    await without.user.dblClick(await without.screen.findByRole('button', { name: /확장 필요/ }));
+    expect(await without.screen.findByRole('dialog')).not.toBeNull();
   });
 
   test('확장이 없으면 확장 필요를 보이고, 누르면 아무것도 열지 않고 크롬에 추가로 안내한다', async () => {
@@ -167,7 +240,9 @@ describe('eaT에서 열기 단추(#1438)', () => {
     expect(button.textContent).toContain('확장 필요');
     expect(button.getAttribute('aria-expanded')).toBe('false');
     await user.click(button);
-    await screen.findByRole('dialog', { name: '확장을 추가하면 이 공고가 바로 열려요' });
+    await screen.findByRole('dialog', {
+      name: '크롬 확장을 추가하면 이\u00a0공고를 바로 열 수 있어요'
+    });
     expect(screen.getByRole('link', { name: '크롬에 추가' }).getAttribute('href')).toBe(
       EXTENSION_STORE_URL
     );
@@ -187,7 +262,9 @@ describe('eaT에서 열기 단추(#1438)', () => {
     await screen.findByRole('link', { name: '크롬에 추가' });
     const { heard } = installExtension(extensionThat(() => ({ ok: true })));
     await comeBack();
-    expect((await screen.findByRole('status')).textContent).toContain('확장을 추가했어요');
+    const told = await screen.findByText('확장을 추가했어요');
+    expect(told.closest('[role=status]')).not.toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('link', { name: '크롬에 추가' })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(button));
     expect(heard.map(({ type }) => type)).toEqual(['eatbid:presence']);
@@ -230,16 +307,27 @@ describe('eaT에서 열기 단추(#1438)', () => {
     expect(happened).toEqual([`새 창 ${EAT_SITE_URL} _blank`]);
   });
 
-  test('휴대폰에서는 공고번호를 복사하고 PC 크롬에서 열린다고 알린다', async () => {
+  test('휴대폰에서는 공고번호를 복사하고 PC 크롬에서 열 수 있다고 알린다', async () => {
     browser(PHONE);
     noExtension();
     const { user, screen } = setup();
     await user.click(await screen.findByRole('button', { name: '공고번호 복사 (가온중학교)' }));
     const bubble = await screen.findByRole('dialog', {
-      name: 'PC 크롬에서는 이 공고가 바로 열려요'
+      name: 'PC 크롬에서는 이\u00a0공고를 바로 열 수 있어요'
     });
     expect(bubble.textContent).toContain('복사됨');
     expect(happened).toEqual(['복사 E261225-000001-0']);
+  });
+
+  test('휴대폰에서 복사가 막히면 복사하지 못했다고 말하고 공고번호를 그대로 보인다', async () => {
+    browser(PHONE);
+    noExtension();
+    const { user, screen } = setup();
+    clipboardThat(false);
+    await user.click(await screen.findByRole('button', { name: '공고번호 복사 (가온중학교)' }));
+    const bubble = await screen.findByRole('dialog', { name: '공고번호를 복사하지 못했어요' });
+    expect(bubble.textContent).toContain('E261225-000001-0');
+    expect(happened).toEqual([]);
   });
 
   test('다른 공고를 고르면 앞 공고의 말풍선을 이어받지 않는다', async () => {

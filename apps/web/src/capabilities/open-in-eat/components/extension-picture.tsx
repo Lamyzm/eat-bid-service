@@ -2,7 +2,7 @@
 import { cn } from '@/shared/lib/cn';
 
 const FACT_LINES = ['w-26', 'w-20', 'w-29', 'w-16', 'w-23'] as const;
-const PANEL_LINES = ['w-14', 'w-17', 'w-13'] as const;
+const PANEL_LINES = ['w-14', 'w-17', 'w-13', 'w-15'] as const;
 
 export function ExtensionPicture({ school }: { readonly school: string }) {
   return (
@@ -22,13 +22,13 @@ export function ExtensionPicture({ school }: { readonly school: string }) {
           <div className='grid min-w-0 content-start gap-2 p-3'>
             <p className='truncate text-table font-extrabold text-ink-1'>{school}</p>
             {FACT_LINES.map((width) => (
-              <span key={width} className='flex gap-2'>
-                <span className='h-2 w-9 rounded-full bg-line' />
+              <span key={width} className='flex min-w-0 gap-2'>
+                <span className='h-2 w-9 shrink-0 rounded-full bg-line' />
                 <span className={cn('h-2 min-w-0 shrink rounded-full bg-press', width)} />
               </span>
             ))}
           </div>
-          <div className='grid w-24 content-start gap-2.5 bg-plot-k2 p-3'>
+          <div className='grid w-24 content-start gap-2 bg-plot-k2 p-3'>
             <p className='text-table font-extrabold text-on-brand'>eatbid</p>
             <span className='h-5 rounded-chip bg-on-brand' />
             {PANEL_LINES.map((width) => (

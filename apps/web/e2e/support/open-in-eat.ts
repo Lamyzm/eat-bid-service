@@ -35,8 +35,8 @@ export const withExtension = (page: Page, extension: FakeExtension = {}) =>
   page.addInitScript(plant, extension);
 
 /** 화면을 연 채로 확장을 추가하고 이 창으로 돌아온다. */
-export async function addExtension(page: Page): Promise<void> {
-  await page.evaluate(plant, {});
+export async function addExtension(page: Page, extension: FakeExtension = {}): Promise<void> {
+  await page.evaluate(plant, extension);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 }
 

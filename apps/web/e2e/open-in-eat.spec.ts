@@ -57,7 +57,9 @@ for (const [place, open] of places) {
     await button.focus();
     await page.keyboard.press('Enter');
     await expect(bubble(page)).toBeInViewport({ ratio: 1 });
-    await expect(bubble(page)).toHaveAccessibleName('확장을 추가하면 이 공고가 바로 열려요');
+    await expect(bubble(page)).toHaveAccessibleName(
+      '크롬 확장을 추가하면 이 공고를 바로 열 수 있어요'
+    );
     await expect(bubble(page).getByRole('link', { name: '크롬에 추가' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(bubble(page)).toHaveCount(0);
@@ -111,6 +113,40 @@ test('확장이 공고를 열지 못하면 공고번호로 찾게 안내한다',
   await expect(bubble(page).getByRole('button', { name: '공고번호 복사됨' })).toBeFocused();
 });
 
+test('열지 못했다는 말풍선이 떠 있을 때 다시 누르면 한 번 더 열어 달라고 한다', async ({
+  page
+}) => {
+  await withExtension(page, { open: { ok: false, reason: 'not-shown' } });
+  const button = await PLACES['공고 상세 머리'](page);
+  await way(button, 'notice');
+  const asked = async () =>
+    (await heardBy(page)).filter(({ type }) => type === 'eatbid:open-notice').length;
+  await button.click();
+  await expect(bubble(page)).toHaveAccessibleName('이 공고를 열지 못했어요');
+  await button.click({ delay: 600 });
+  await expect.poll(asked).toBe(2);
+  await expect(bubble(page)).toHaveAccessibleName('이 공고를 열지 못했어요');
+});
+
+test('좁은 창의 목록 줄은 글자 없이 그림으로 확장 필요와 여는 중을 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 633 });
+  const button = await PLACES['운영자 목록 줄'](page);
+  await way(button, 'install');
+  await expect(button).toHaveAccessibleName(/확장 필요/);
+  const icon = button.locator('svg');
+  const shape = () => icon.evaluate((svg) => svg.innerHTML);
+  const puzzle = await shape();
+  await expect(icon).toBeVisible();
+  await expect(button.locator('[data-slot="open-in-eat-words"]')).toBeHidden();
+  await addExtension(page, { open: null });
+  await way(button, 'notice');
+  const open = await shape();
+  expect(open).not.toBe(puzzle);
+  await button.click();
+  await expect(button).toHaveAccessibleName(/^여는 중…/);
+  expect(await shape()).not.toBe(open);
+});
+
 test('여는 동안에도 단추의 자리와 폭이 그대로다', async ({ page }) => {
   await withExtension(page, { open: null });
   for (const [place, open] of places) {
@@ -118,7 +154,7 @@ test('여는 동안에도 단추의 자리와 폭이 그대로다', async ({ pag
     await way(button, 'notice');
     const before = await button.boundingBox();
     await button.click();
-    await expect(button).toHaveText('여는 중');
+    await expect(button).toHaveText('여는 중…');
     expect(await button.boundingBox(), place).toEqual(before);
   }
 });
@@ -130,12 +166,12 @@ for (const [name, userAgent, viewport] of [
   test.describe(name, () => {
     test.use({ userAgent, viewport });
 
-    test(`${name}에서는 공고번호를 복사하고 PC 크롬에서 바로 열린다고 알린다`, async ({ page }) => {
+    test(`${name}에서는 공고번호를 복사하고 PC 크롬에서 열 수 있다고 알린다`, async ({ page }) => {
       const button = await PLACES['공고 상세 머리'](page);
       await expect(button).toHaveText('공고번호 복사');
       await button.click();
       await expect(bubble(page)).toBeInViewport({ ratio: 1 });
-      await expect(bubble(page)).toHaveAccessibleName('PC 크롬에서는 이 공고가 바로 열려요');
+      await expect(bubble(page)).toHaveAccessibleName('PC 크롬에서는 이 공고를 바로 열 수 있어요');
       await expect(bubble(page)).toContainText(await clipboardOf(page));
       expect(page.context().pages()).toHaveLength(1);
       await page.keyboard.press('Escape');

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 
 import { accountQueryKeys } from './queries';
-import { watchedSession } from './watched-session';
+import { watchedSession, watchSession } from './watched-session';
 
 const session = (principalId: string) => ({ state: 'active', principalId }) as never;
 
@@ -36,5 +36,23 @@ describe('계정 자리가 보고 있는 세션', () => {
     const leave = seat(client, 'subject-3');
     expect(watchedSession(client)).toBeUndefined();
     leave();
+  });
+
+  test('세션이 바뀌면 알리고, 다른 자료가 바뀐 소식은 거른다', async () => {
+    const client = new QueryClient();
+    let told = 0;
+    const leave = watchSession(client, () => (told += 1));
+    const later = () => new Promise((resolve) => setTimeout(resolve, 0));
+    client.setQueryData(['work'], { items: [] });
+    await later();
+    expect(told).toBe(0);
+    client.setQueryData(accountQueryKeys.session('subject-1'), session('11'));
+    await later();
+    expect(told).toBeGreaterThan(0);
+    leave();
+    const before = told;
+    client.setQueryData(accountQueryKeys.session('subject-1'), session('12'));
+    await later();
+    expect(told).toBe(before);
   });
 });

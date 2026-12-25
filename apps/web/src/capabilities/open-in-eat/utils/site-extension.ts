@@ -14,6 +14,9 @@ import { EXTENSION_ID } from '@/shared/lib/external-urls';
 /** 확장이 준 답이다. `old`는 확장이 있지만 공고를 여는 일을 아직 모르는 버전이다. */
 export type ExtensionAnswer = 'none' | 'old' | 'ready';
 
+/** `asking`은 아직 첫 답이 없는 때다. */
+export type ExtensionPresence = 'asking' | ExtensionAnswer;
+
 /** 크롬이 웹 페이지에 주는 통로다. 이 사이트를 받겠다고 한 확장이 하나라도 있을 때만 생기고, 확장을 더하면 새로고침 없이 생긴다. */
 interface SiteRuntime {
   readonly lastError?: unknown;

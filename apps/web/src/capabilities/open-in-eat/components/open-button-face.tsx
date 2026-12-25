@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button, type ButtonProps } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
+import { NEEDS_EXTENSION, openWordsOf } from '../utils/open-label';
 import type { OpenWay } from '../utils/open-way';
 
 export type OpenButtonPlace = 'card' | 'head' | 'row';
@@ -12,7 +13,8 @@ export type OpenButtonPlace = 'card' | 'head' | 'row';
 const SHAPE = {
   card: 'w-full flex-none',
   head: 'h-11 w-28.5 px-0 font-bold',
-  row: 'w-full justify-end bg-transparent px-1 text-ink-3 hover:bg-transparent hover:text-ink-1 aria-expanded:bg-transparent'
+  // 표의 칸이 밖으로 나간 고리를 자르므로 안쪽에 그린다.
+  row: 'w-full justify-end bg-transparent px-1 text-ink-3 hover:bg-transparent hover:text-ink-1 focus-visible:-outline-offset-2 aria-expanded:bg-transparent'
 } as const satisfies Record<OpenButtonPlace, string>;
 
 const SIZE = { card: 'cta', head: 'cta', row: 'chip' } as const;
@@ -32,10 +34,10 @@ const ROW_ICON = {
   number: Icons.copy
 } as const satisfies Record<OpenWay['kind'], typeof Icons.copy>;
 
-function Words({ way, opening }: { readonly way: OpenWay['kind']; readonly opening: boolean }) {
-  if (opening) return '여는 중';
-  return way === 'number' ? '공고번호 복사' : 'eaT에서 열기';
-}
+/** 올리거나 말풍선을 연 동안의 바탕이다. `chip-brand`의 진한 바탕은 그 위 글자의 대비가 4.5:1에 못 미친다. */
+const INSTALL_HELD = 'hover:bg-brand-weak-2/75 aria-expanded:bg-brand-weak-2/75';
+/** 이 크기들의 초점 고리는 선 모양이 빠져 보이지 않는다. 단추 재료를 고칠 때(#1414) 함께 뺀다. */
+export const FOCUS_RING = 'focus-visible:outline-solid';
 
 export function OpenButtonFace({
   place,
@@ -47,7 +49,8 @@ export function OpenButtonFace({
   readonly way: OpenWay['kind'];
   readonly opening: boolean;
 }) {
-  const RowIcon = ROW_ICON[way];
+  const RowIcon = opening ? Icons.spinner : ROW_ICON[way];
+  const words = openWordsOf(way, opening);
   const strong = place === 'head' && TONE[way] === 'default';
   return (
     <Button
@@ -57,20 +60,23 @@ export function OpenButtonFace({
       aria-busy={opening || undefined}
       variant={place === 'row' ? 'ghost' : TONE[way]}
       size={SIZE[place]}
-      className={cn(SHAPE[place], strong && 'bg-ink-1 text-panel hover:bg-ink-2')}
+      className={cn(
+        FOCUS_RING,
+        SHAPE[place],
+        strong && 'bg-ink-1 text-panel hover:bg-ink-2',
+        place !== 'row' && way === 'install' && INSTALL_HELD
+      )}
     >
       {place === 'row' ? (
         <>
-          <span data-slot='open-in-eat-words'>
-            <Words way={way} opening={opening} />
-          </span>
-          <RowIcon aria-hidden />
+          <span data-slot='open-in-eat-words'>{words}</span>
+          <RowIcon aria-hidden className={opening ? 'animate-spin' : undefined} />
         </>
       ) : (
         <span className='grid'>
-          <Words way={way} opening={opening} />
+          {words}
           {way === 'install' && !opening ? (
-            <span className='text-table leading-4 font-medium text-ink-2'>확장 필요</span>
+            <span className='text-table leading-4 font-medium text-ink-2'>{NEEDS_EXTENSION}</span>
           ) : null}
         </span>
       )}

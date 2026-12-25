@@ -15,6 +15,6 @@ describe('eaT에서 열기 단추의 읽히는 이름', () => {
   });
 
   test('여는 동안에는 여는 중이라고 읽는다', () => {
-    expect(openLabelOf('notice', true, '가온중학교')).toBe('여는 중 (가온중학교)');
+    expect(openLabelOf('notice', true, '가온중학교')).toBe('여는 중… (가온중학교)');
   });
 });

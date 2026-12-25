@@ -1,5 +1,8 @@
 /** @module 책임: 말풍선 안의 공고번호 한 줄과 복사 단추를 그린다. 복사한 뒤에도 단추가 그 자리에 남아 줄이 움직이지 않고 초점이 사라지지 않는다. */
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+
+import { FOCUS_RING } from './open-button-face';
 
 export function NoticeNumber({
   bidNo,
@@ -19,11 +22,11 @@ export function NoticeNumber({
         size='md'
         aria-label={copied ? '공고번호 복사됨' : '공고번호 복사'}
         onClick={onCopy}
-        className={
-          copied
-            ? 'ml-auto w-16 bg-transparent px-0 text-ink-2'
-            : 'ml-auto w-16 bg-panel px-0 text-brand-strong'
-        }
+        className={cn(
+          'ml-auto w-16 px-0 max-sm:h-11',
+          FOCUS_RING,
+          copied ? 'bg-transparent text-ink-2' : 'bg-panel text-brand-strong'
+        )}
       >
         {copied ? '복사됨' : '복사'}
       </Button>

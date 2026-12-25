@@ -8,7 +8,8 @@ import { useEffect, useRef } from 'react';
 import { Popover, PopoverTrigger } from '@/shared/ui/popover';
 
 import { useOpenInEat } from '../hooks/use-open-in-eat';
-import { openLabelOf } from '../utils/open-label';
+import { opensBubbleOnly } from '../utils/bubble';
+import { openLabelOf, openWordsOf } from '../utils/open-label';
 import type { EatNotice } from '../utils/open-way';
 import { OpenBubble } from './open-bubble';
 import { OpenButtonFace, type OpenButtonPlace } from './open-button-face';
@@ -27,32 +28,36 @@ export function OpenInEat(props: OpenInEatProps) {
 }
 
 function OneNotice({ place, notice, name = notice.school }: OpenInEatProps) {
-  const { way, opening, bubble, press, close, copyNumber } = useOpenInEat(notice);
   const button = useRef<HTMLButtonElement>(null);
+  const { way, opening, bubble, press, close, copyNumber } = useOpenInEat(notice, button);
   const added = bubble.open && bubble.kind === 'added';
   useEffect(() => {
     // 누르던 `크롬에 추가`가 사라졌으므로 이제 누를 것, 원래 단추로 초점을 돌려보낸다.
     if (added) button.current?.focus({ preventScroll: true });
   }, [added]);
-  const opensBubble = way.kind === 'install' || way.kind === 'number' || bubble.open;
+  const toggles = opensBubbleOnly(way);
   return (
     <Popover
       open={bubble.open}
-      onOpenChange={(next, { reason }) => {
-        if (next) return press();
-        close();
-        // `확장을 추가했어요`는 알림일 뿐이다. 그때 단추를 누른 것은 닫으라는 뜻이 아니라 열라는 뜻이다.
-        if (added && reason === 'trigger-press') press();
+      onOpenChange={(next, { reason, event }) => {
+        const pressed = reason === 'trigger-press';
+        // 두 번 누르기는 한 번으로 본다. 둘째 누름이 막 연 말풍선을 닫거나 eaT를 하나 더 열지 않게 한다.
+        if (pressed && event.detail > 1) return;
+        if (next || (pressed && !toggles)) press();
+        else close();
       }}
     >
       <PopoverTrigger
         ref={button}
         appearance='plain'
-        aria-label={openLabelOf(way.kind, opening, name)}
-        aria-haspopup={opensBubble ? 'dialog' : undefined}
-        aria-expanded={opensBubble ? bubble.open : undefined}
-        render={<OpenButtonFace place={place} way={way.kind} opening={opening} />}
+        aria-label={openLabelOf(way, opening, name)}
+        aria-haspopup={toggles ? 'dialog' : undefined}
+        aria-expanded={toggles ? bubble.open : undefined}
+        render={<OpenButtonFace place={place} way={way} opening={opening} />}
       />
+      <span role='status' className='sr-only'>
+        {opening ? openWordsOf(way, opening) : ''}
+      </span>
       <OpenBubble place={place} bubble={bubble} notice={notice} onCopy={copyNumber} />
     </Popover>
   );

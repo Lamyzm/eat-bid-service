@@ -1,11 +1,16 @@
 /**
- * @module 책임: 이 브라우저에 확장이 있는지를 페이지에서 하나만 기억한다. 단추가 몇 개든 물음은 한 번이고, 창이나 탭으로 돌아올 때마다 다시 묻는다. 그래서
+ * @module 책임: 이 브라우저에 확장이 있는지를 페이지에서 하나만 기억해 단추들에 준다. 단추가 몇 개든 물음은 한 번이고, 창이나 탭으로 돌아올 때마다 다시 묻는다. 그래서
  * 스토어에서 확장을 더하고 돌아오면 새로고침 없이 단추가 바뀐다(#1438). 서버에는 보내지 않는다.
  */
-import { askExtension, type ExtensionAnswer } from './site-extension';
+'use client';
 
-/** `asking`은 아직 첫 답이 없는 때다. */
-export type ExtensionPresence = 'asking' | ExtensionAnswer;
+import { useSyncExternalStore } from 'react';
+
+import {
+  askExtension,
+  type ExtensionAnswer,
+  type ExtensionPresence
+} from '../utils/site-extension';
 
 let seen: ExtensionPresence = 'asking';
 let lastAsked = 0;
@@ -45,4 +50,10 @@ export function watchExtension(listener: () => void): () => void {
 
 export function seenExtension(): ExtensionPresence {
   return seen;
+}
+
+const beforeHydration = (): ExtensionPresence => 'asking';
+
+export function useExtensionPresence(): ExtensionPresence {
+  return useSyncExternalStore(watchExtension, seenExtension, beforeHydration);
 }
