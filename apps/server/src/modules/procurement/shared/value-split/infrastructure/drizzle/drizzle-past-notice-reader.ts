@@ -69,7 +69,12 @@ export function pastSubmissionsQuery(query: Parameters<PastNoticeReader["submiss
      group by bid.auction_attempt_id, bid.supplier_party_id`;
 }
 
-/** 공고마다 투찰 배치를 한 번만 읽는다. 업체마다 따로 읽으면 함께 넣은 공고의 명단을 업체 수만큼 다시 읽는다. */
+/**
+ * 공고마다 투찰 배치를 한 번만 읽는다. 업체마다 따로 읽으면 함께 넣은 공고의 명단을 업체 수만큼 다시 읽는다.
+ *
+ * 투찰은 `lateral`로 공고 하나씩 묶는다. 조인한 뒤 `group by`로 묶으면 물은 기간의 투찰 전부를 한 번에 정렬해, 많이 넣는 업체의 열다섯 달에서는 50만 줄이
+ * 된다(읽기 계획 검사 2026-12-25).
+ */
 export function pastNoticesQuery(query: Parameters<PastNoticeReader["notices"]>[1]): SQL {
   const parties = sql`${bigintArrayLiteral(query.supplierPartyIds)}::bigint[]`;
   const comparable = sql`filter (where ${COMPARABLE_BID})`;
@@ -79,14 +84,18 @@ export function pastNoticesQuery(query: Parameters<PastNoticeReader["notices"]>[
     select latest.auction_attempt_id::text as auction_attempt_id,
            to_char(latest.opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as opened_month_kst,
            round(latest.base_amount, 2)::text as base_amount, round(latest.planned_amount, 2)::text as planned_amount,
-           array_agg(distinct bid.supplier_party_id::text) filter (where bid.supplier_party_id = any(${parties})) as account_parties,
-           array_agg(${FLOOR_RELATIVE_BID} ${byRate}) ${comparable} as ratios,
-           array_agg(case when bid.supplier_party_id = any(${parties}) then bid.supplier_party_id::text else '' end ${byRate}) ${comparable} as owners
+           roster.account_parties, roster.ratios, roster.owners
       from latest
-      join core.bid_submission bid on bid.auction_revision_id = latest.auction_revision_id
+      cross join lateral (
+        select array_agg(distinct bid.supplier_party_id::text) filter (where bid.supplier_party_id = any(${parties})) as account_parties,
+               array_agg(${FLOOR_RELATIVE_BID} ${byRate}) ${comparable} as ratios,
+               array_agg(case when bid.supplier_party_id = any(${parties}) then bid.supplier_party_id::text else '' end ${byRate}) ${comparable} as owners
+          from core.bid_submission bid
+         where bid.auction_revision_id = latest.auction_revision_id
+      ) roster
      where ${DRAWN_PLANNED_AMOUNT}
-     group by latest.auction_attempt_id, latest.auction_revision_id, latest.opened_at, latest.base_amount, latest.planned_amount
-    having bool_or(bid.supplier_party_id = any(${parties}))`;
+       -- 마지막 개정본에 계정의 투찰이 있어야 견줄 공고다. 앞 개정본에만 있던 투찰은 정정 전 기록이다.
+       and roster.account_parties is not null`;
 }
 
 function noticeOf(row: NoticeRow): PastNotice {

@@ -16,6 +16,8 @@ export const PAST_SPLIT_MODEL_CELL = 9937;
 const ROUND_BUILD = 810;
 const SCORE_BUILD = 811;
 const RELEASE = "00000000-0000-0000-0000-000000001416";
+/** 재생 성적을 다시 계산한 build의 원본 릴리스다. 같은 릴리스와 판의 build는 하나뿐이다(`mart_build_idempotency_key`). */
+const NEXT_RELEASE = "00000000-0000-0000-0000-000000001417";
 const COMPETITORS = [7010, 7011] as const;
 
 export interface PastSplitNotice {
@@ -104,14 +106,14 @@ export async function addSeptemberRound(owner: TestSql, auction: number): Promis
   await owner.unsafe("set session_replication_role = origin");
 }
 
-const buildRow = (buildId: number, martName: string, rowCount: number): string => `
+const buildRow = (buildId: number, martName: string, rowCount: number, release = RELEASE): string => `
   insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at, computed_at,
       activated_at, row_count) overriding system value
-  values (${buildId}, '${martName}', '${RELEASE}', 'mart-r1', '${"a".repeat(40)}', 'eat:auction-location-sigungu', 'active',
+  values (${buildId}, '${martName}', '${release}', 'mart-r1', '${"a".repeat(40)}', 'eat:auction-location-sigungu', 'active',
       '2026-09-30T00:30:00Z', '2026-09-30T00:30:00Z', '2026-09-30T00:35:00Z', '2026-09-30T00:36:00Z', ${rowCount});`;
 
 /** 업체가 넣은 공고마다 세 방식의 칸을 둔다. 달 성적이 한 달뿐이라 9월 선정은 전국 1등 K2다(ADR 0124). */
-function scoreRows(buildId: number, cell: number): string {
+function scoreRows(buildId: number, cell: number, release = RELEASE): string {
   return `
     insert into mart.value_model_score
       (build_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome, auction_count, expected_wins, replay_wins,
@@ -119,13 +121,13 @@ function scoreRows(buildId: number, cell: number): string {
        wins_difference_low, wins_difference_high, amount_difference_low, amount_difference_high, computed_in_build_id, source_release_id, calc_version, computed_at)
     select ${buildId}, party, '2026-08-01', model, model || '-v1', 'replay', 'computed', 30, 3.250000, 3,
            31000000.00, 30000000.00, 2.000000, 2, 20000000.00, 19000000.00, -0.500000, 2.750000, -1500000.00, 23500000.00,
-           ${buildId}, '${RELEASE}', 'vcr4', '2026-09-30T00:50:00Z'
+           ${buildId}, '${release}', 'vcr4', '2026-09-30T00:50:00Z'
       from unnest(array[${PAST_SPLIT_PARTIES.join(", ")}]) party cross join unnest(array['k2', 'v6', 'b0']) model;
     insert into mart.value_model_score_round
       (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id, multiple_ten_thousandths, replay_awarded,
        in_sample, computed_in_build_id, source_release_id, calc_version, computed_at)
     select ${buildId}, entered.party, entered.auction, entered.auction + 1000, '2026-09-01', model.id, ${cell} + model.shift, true, false,
-           ${buildId}, '${RELEASE}', 'vcr4', '2026-09-30T00:50:00Z'
+           ${buildId}, '${release}', 'vcr4', '2026-09-30T00:50:00Z'
       from (values ${pastSplitNotices.flatMap((notice) => Object.keys(notice.submitted).map((party) => `(${party}, ${notice.auction})`)).join(", ")}) entered (party, auction)
      cross join (values ('k2', 0), ('b0', 4), ('v6', 8)) model (id, shift);`;
 }
@@ -135,8 +137,8 @@ export async function publishNextScores(owner: TestSql, cell: number): Promise<v
   await owner.unsafe("set session_replication_role = replica");
   await owner.unsafe(`
     update mart.build set status = 'superseded', superseded_at = '2026-09-30T01:00:00Z' where build_id = ${SCORE_BUILD};
-    ${buildRow(SCORE_BUILD + 1, "value_model_score", 9)}
-    ${scoreRows(SCORE_BUILD + 1, cell)}`);
+    ${buildRow(SCORE_BUILD + 1, "value_model_score", 9, NEXT_RELEASE)}
+    ${scoreRows(SCORE_BUILD + 1, cell, NEXT_RELEASE)}`);
   await owner.unsafe("set session_replication_role = origin");
 }
 
