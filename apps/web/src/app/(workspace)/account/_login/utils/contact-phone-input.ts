@@ -31,7 +31,7 @@ export function contactPhoneError(text: string, savedPhone: string | null): stri
 
 /** 저장이 끝났을 때의 글이다. 칸을 비워 저장하면 번호를 지운 것이다. */
 export function savedText(phoneNumber: string | null): string {
-  return phoneNumber === null ? '번호를 지웠어요' : '저장했어요';
+  return phoneNumber === null ? '번호를 삭제했어요' : '저장했어요';
 }
 
 /** 저장된 번호의 화면 글이다. */

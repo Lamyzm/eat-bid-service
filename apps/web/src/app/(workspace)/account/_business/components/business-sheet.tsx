@@ -22,6 +22,7 @@ import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-sc
 import type { BusinessBoard } from '../hooks/use-business-rows';
 import { useRevoke } from '../hooks/use-revoke';
 import type { BusinessRow } from '../utils/business-rows';
+import { changeText, type AnnounceChange, type BusinessChange } from '../utils/business-change';
 import { takeLostFocus } from '../utils/lost-focus';
 import { FirmLink } from './firm-link';
 
@@ -37,28 +38,28 @@ interface RevokeButton {
 
 export function BusinessSheet({
   board,
-  onRevoke
+  change,
+  announce
 }: {
   readonly board: BusinessBoard;
-  readonly onRevoke: () => void;
+  readonly change: BusinessChange | null;
+  readonly announce: AnnounceChange;
 }) {
   const { rows, retryFigures } = board;
   const { canWrite } = useAccountScope();
-  const revoke = useRevoke({ onStart: onRevoke });
+  const revoke = useRevoke(announce);
+  const removedText = change?.kind === 'removed' ? changeText(change) : null;
   const note = (
     <SheetNote
       asking={revoke.askingId !== null}
       failed={revoke.failed}
-      removedNumber={revoke.removedNumber}
+      removedText={removedText}
       retryFigures={retryFigures}
     />
   );
   if (rows.length === 0)
     return (
-      <TileSheet
-        title='등록한 사업장'
-        description={revoke.removedNumber === null ? undefined : note}
-      >
+      <TileSheet title='등록한 사업장' description={removedText === null ? undefined : note}>
         <EmptyState title='아직 등록한 사업장이 없어요' />
       </TileSheet>
     );
@@ -107,12 +108,12 @@ export function BusinessSheet({
 function SheetNote({
   asking,
   failed,
-  removedNumber,
+  removedText,
   retryFigures
 }: {
   readonly asking: boolean;
   readonly failed: boolean;
-  readonly removedNumber: string | null;
+  readonly removedText: string | null;
   readonly retryFigures: (() => void) | null;
 }) {
   // 이름은 누른 줄이 색으로, 단추가 이름표로 말한다. 여기 적으면 긴 이름에서 두 줄이 되어 표가 내려간다.
@@ -124,10 +125,10 @@ function SheetNote({
       </p>
     );
   // 뺀 줄과 함께 초점이 사라지므로 이 글이 초점을 받아 읽힌다.
-  if (removedNumber !== null)
+  if (removedText !== null)
     return (
       <p ref={takeLostFocus} role='status' tabIndex={-1} className='outline-none'>
-        {removedNumber} 사업장을 뺐어요
+        {removedText}
       </p>
     );
   if (retryFigures !== null)

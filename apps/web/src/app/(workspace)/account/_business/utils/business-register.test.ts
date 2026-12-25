@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
+import { mapAccountResourceError } from '@/api/account/account-resource-error';
+
 import {
   businessNumberError,
   businessNumberFromHash,
   businessNumberOf,
+  registerFailureText,
   typedBusinessNumber
 } from './business-register';
 
@@ -38,5 +41,24 @@ describe('사업자등록번호 칸', () => {
     expect(businessNumberError('900-00-00036')).toBe('사업자등록번호를 다시 확인해 주세요');
     expect(businessNumberError('900-00-00035')).toBeUndefined();
     expect(businessNumberOf('900-00-00035')).toBe('9000000035');
+  });
+});
+
+describe('등록 실패 글', () => {
+  const list = [{ businessNumber: '9000000035' }];
+
+  test('서버가 거절하면 다시 읽은 목록에 그 번호가 있는지로 중복과 상한을 가른다', () => {
+    const conflict = mapAccountResourceError({ isProblem: () => true } as never, { status: 409 });
+    expect(registerFailureText(conflict, '9000000035', list)).toBe('이미 등록된 사업장이에요.');
+    expect(registerFailureText(conflict, '9000000026', list)).toMatch(
+      /^사업장은 최대 \d+곳까지 등록할 수 있어요\.$/
+    );
+    expect(registerFailureText(conflict, '9000000026', null)).toContain('이미 등록된 사업장이거나');
+  });
+
+  test('그 밖의 실패는 다시 시도하라고 한다', () => {
+    expect(registerFailureText(new Error('끊김'), '9000000035', list)).toBe(
+      '등록하지 못했어요. 다시 시도해 주세요.'
+    );
   });
 });

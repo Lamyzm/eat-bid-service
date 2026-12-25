@@ -146,6 +146,10 @@ test('확장이 넘긴 번호는 펼친 칸에 서고, 등록하면 비워져 �
   await addBusiness(page).click();
   await expect(rowOf(page, NEW_NUMBER_TEXT)).toHaveCount(1);
   await expect(businessNumber(page)).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-expanded]')).toHaveCount(0);
+  await tileToggle(page, 'biz').click();
+  await expect(businessNumber(page)).toHaveValue('');
 });
 
 test('빼기는 한 번 더 눌러야 하고, 확인하는 동안 표가 밀리지 않으며 뺀 줄만 사라진다', async ({

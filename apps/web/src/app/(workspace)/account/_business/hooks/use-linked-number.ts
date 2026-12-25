@@ -14,7 +14,11 @@ export interface LinkedNumber {
   readonly turn: number;
 }
 
-export function useLinkedNumber(): LinkedNumber {
+export function useLinkedNumber(): {
+  readonly linked: LinkedNumber;
+  /** 받은 번호를 등록했으면 비운다. 남겨 두면 칸을 접었다 펼 때 다시 선다. */
+  readonly clearLinked: () => void;
+} {
   const { open } = useBoard();
   const [linked, setLinked] = useState<LinkedNumber>({ number: '', turn: 0 });
   const take = useEffectEvent(() => {
@@ -32,5 +36,9 @@ export function useLinkedNumber(): LinkedNumber {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
-  return linked;
+  return {
+    linked,
+    // `turn`은 그대로 둔다. 바꾸면 쓰던 폼이 새로 서며 초점을 잃는다.
+    clearLinked: () => setLinked(({ turn }) => ({ number: '', turn }))
+  };
 }

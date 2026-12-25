@@ -19,7 +19,7 @@ describe('설정 화면 전화번호 칸 판정', () => {
   test('적은 것도 저장된 것도 없으면 적어 달라고 하고, 저장된 번호를 비우는 것은 지우기다', () => {
     expect(contactPhoneError(' ', null)).toBe('연락받을 번호를 적어 주세요.');
     expect(contactPhoneError('', '010-1234-5678')).toBeUndefined();
-    expect(savedText(null)).toBe('번호를 지웠어요');
+    expect(savedText(null)).toBe('번호를 삭제했어요');
   });
 
   test('전화번호 꼴이 아니면 틀림이다', () => {

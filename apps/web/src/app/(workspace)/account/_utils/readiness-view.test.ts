@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
+import { BUSINESS_TILE } from '../_business/utils/tile';
+import { EXTENSION_TILE } from '../_extension/utils/tile';
+import { PASS_TILE } from '../_pass/utils/tile';
 import { connectionDays, connectionText, setupSteps } from './readiness-view';
 
 const connected = { businessId: '1', firstEatObservedAt: '2026-12-15T01:00:00Z' };
@@ -50,4 +53,13 @@ describe('준비 단계', () => {
     ).toBe('크롬 확장 current');
     expect(setupSteps({ businessCount: 1, pass: ACTIVE, connections: [connected] })).toEqual([]);
   });
+});
+
+test('준비 단계가 펼치는 칸은 실제 칸의 이름과 같다', () => {
+  const steps = setupSteps({ businessCount: 0, pass: { state: 'none' }, connections: [] });
+  expect(steps.map(({ tileId }): string => tileId)).toEqual([
+    BUSINESS_TILE.id,
+    PASS_TILE.id,
+    EXTENSION_TILE.id
+  ]);
 });

@@ -1,12 +1,15 @@
 /** @module 책임: `사업장 추가` 폼(사업자등록번호 한 칸)을 정의하고 등록 명령에 잇는다. 값과 칸 오류는 폼이, 보내는 중과 실패는 명령이 가진다. */
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
-import { registerMyBusiness } from '@/api/account';
+import { accountQueries, registerMyBusiness } from '@/api/account';
+import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
 import { useAppForm } from '@/shared/ui/form';
 
-import { businessNumberOf } from '../utils/business-register';
+import type { AnnounceChange } from '../utils/business-change';
+import { businessNumberOf, registerFailureText } from '../utils/business-register';
 import { useRefreshBusinesses } from './use-refresh-businesses';
 
 export function useRegisterForm({
@@ -14,27 +17,41 @@ export function useRegisterForm({
   announce
 }: {
   readonly initialNumber: string;
-  /** 등록한 번호를 알린다. 새로 보낼 때는 null로 앞 알림을 거둔다. */
-  readonly announce: (businessNumber: string | null) => void;
+  readonly announce: AnnounceChange;
 }) {
+  const client = useQueryClient();
+  const { scope } = useAccountScope();
   const refresh = useRefreshBusinesses();
+  // 까닭은 실패한 때의 목록으로 한 번 정한다. 그릴 때마다 정하면 그 사업장을 뺀 뒤 다른 까닭으로 바뀐다.
+  const [failureText, setFailureText] = useState<string | null>(null);
   const register = useMutation({
     mutationFn: (businessNumber: string) => registerMyBusiness({ businessNumber }),
-    onMutate: () => announce(null),
-    onSuccess: (_data, businessNumber) => {
-      // 기본값까지 비우면 다음 그림에서 폼이 `initialNumber`를 새 기본값으로 보고 방금 등록한 번호를 다시 적는다.
-      form.reset({ businessNumber: '' }, { keepDefaultValues: true });
-      announce(businessNumber);
+    onMutate: () => {
+      announce(null);
+      setFailureText(null);
     },
-    // 이미 등록된 번호로 실패해도 다른 창에서 등록한 것일 수 있어 목록을 다시 읽는다.
-    onSettled: refresh
+    onSuccess: (_data, businessNumber) => {
+      form.reset({ businessNumber: '' });
+      announce({ kind: 'registered', businessNumber });
+      return refresh();
+    },
+    onError: async (error, businessNumber) => {
+      // 다른 창에서 등록한 번호일 수 있어 목록을 다시 읽는다. 다시 읽지 못했으면 목록으로 까닭을 가르지 않는다.
+      await refresh();
+      const { queryKey } = accountQueries.businesses(scope);
+      const list = client.getQueryState(queryKey)?.isInvalidated
+        ? undefined
+        : client.getQueryData(queryKey);
+      setFailureText(registerFailureText(error, businessNumber, list?.businesses ?? null));
+    }
   });
   const form = useAppForm({
     defaultValues: { businessNumber: initialNumber },
+    listeners: { onChange: () => setFailureText(null) },
     onSubmit: ({ value }) => {
       const businessNumber = businessNumberOf(value.businessNumber);
       if (businessNumber !== null) register.mutate(businessNumber);
     }
   });
-  return { form, register };
+  return { form, register, failureText };
 }

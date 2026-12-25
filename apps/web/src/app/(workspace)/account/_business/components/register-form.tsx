@@ -1,15 +1,10 @@
 /** @module 책임: 사업자등록번호를 적어 사업장을 추가하는 폼을 그린다. 사업장이 없는 칸과 펼친 칸의 왼쪽이 함께 쓴다. */
 'use client';
 
-import { useBusinesses } from '@/app/(workspace)/account/_hooks/use-account-reads';
 import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
-import { valueOrNull } from '@/app/(workspace)/account/_utils/read-state';
 import { useRegisterForm } from '../hooks/use-register-form';
-import {
-  businessNumberError,
-  registerFailureText,
-  typedBusinessNumber
-} from '../utils/business-register';
+import type { AnnounceChange } from '../utils/business-change';
+import { businessNumberError, typedBusinessNumber } from '../utils/business-register';
 
 export function RegisterForm({
   initialNumber,
@@ -17,11 +12,10 @@ export function RegisterForm({
 }: {
   /** 확장이 넘긴 번호다. 없으면 빈 칸이다. 새로 받으면 부르는 쪽이 `key`로 폼을 새로 세운다. */
   readonly initialNumber: string;
-  readonly announce: (businessNumber: string | null) => void;
+  readonly announce: AnnounceChange;
 }) {
   const { canWrite } = useAccountScope();
-  const registered = valueOrNull(useBusinesses())?.businesses ?? null;
-  const { form, register } = useRegisterForm({ initialNumber, announce });
+  const { form, register, failureText } = useRegisterForm({ initialNumber, announce });
   return (
     <form.AppForm>
       <form.FormFrame blocked={register.isPending} className='grid w-full max-w-sm gap-3'>
@@ -52,9 +46,7 @@ export function RegisterForm({
           role='alert'
           className='-mt-1 min-h-lh text-label font-semibold peer-data-[invalid=true]:hidden'
         >
-          {register.isError
-            ? registerFailureText(register.error, register.variables, registered)
-            : null}
+          {failureText}
           {canWrite ? null : '사업장 추가는 관리자만 할 수 있어요.'}
         </p>
         <form.SubmitButton

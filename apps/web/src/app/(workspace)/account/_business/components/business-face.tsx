@@ -21,7 +21,7 @@ export function BusinessFace({
   notice
 }: {
   readonly rows: readonly BusinessRow[];
-  /** 방금 등록했다는 글이다. 읽기 도구에는 칸이 따로 알린다. */
+  /** 방금 등록하거나 뺐다는 글이다. 읽기 도구에는 칸이 따로 알린다. */
   readonly notice: string | null;
 }) {
   return (
@@ -53,7 +53,9 @@ export function BusinessFace({
             <li
               key={row.businessId}
               // 사업장이 적으면 줄이 넓어지고, 많으면 좁아져 더 여럿이 들어간다.
-              style={{ height: `clamp(2.125rem, calc((100cqh - 2.5rem) / ${rows.length}), 5.25rem)` }}
+              style={{
+                height: `clamp(2.125rem, calc((100cqh - 2.5rem) / ${rows.length}), 5.25rem)`
+              }}
               className={cn(
                 COLUMNS,
                 'border-t border-tile-line text-right text-control font-semibold tabular-nums'

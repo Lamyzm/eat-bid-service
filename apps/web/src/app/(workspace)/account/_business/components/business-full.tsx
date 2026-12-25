@@ -7,30 +7,31 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import { useBusinessRows } from '../hooks/use-business-rows';
 import type { LinkedNumber } from '../hooks/use-linked-number';
+import { changeText, type AnnounceChange, type BusinessChange } from '../utils/business-change';
 import { BusinessSheet } from './business-sheet';
 import { RegisterForm } from './register-form';
 
 interface BusinessFullProps {
   readonly linked: LinkedNumber;
-  readonly notice: string | null;
-  readonly announce: (businessNumber: string | null) => void;
+  readonly change: BusinessChange | null;
+  readonly announce: AnnounceChange;
 }
 
-export default function BusinessFull({ linked, notice, announce }: BusinessFullProps) {
+export default function BusinessFull({ linked, change, announce }: BusinessFullProps) {
   return (
     <TileFull>
       <TileSide>
         <RegisterForm key={linked.turn} initialNumber={linked.number} announce={announce} />
         <p role='status' className='text-label font-semibold text-brand-strong'>
-          {notice}
+          {change?.kind === 'registered' ? changeText(change) : null}
         </p>
       </TileSide>
-      <RegisteredBusinesses onRevoke={() => announce(null)} />
+      <RegisteredBusinesses change={change} announce={announce} />
     </TileFull>
   );
 }
 
-function RegisteredBusinesses({ onRevoke }: { readonly onRevoke: () => void }) {
+function RegisteredBusinesses({ change, announce }: Omit<BusinessFullProps, 'linked'>) {
   const state = useBusinessRows();
   switch (state.kind) {
     case 'pending':
@@ -46,6 +47,6 @@ function RegisteredBusinesses({ onRevoke }: { readonly onRevoke: () => void }) {
         </TileSheet>
       );
     case 'ready':
-      return <BusinessSheet board={state.value} onRevoke={onRevoke} />;
+      return <BusinessSheet board={state.value} change={change} announce={announce} />;
   }
 }

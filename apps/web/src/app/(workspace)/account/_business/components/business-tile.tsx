@@ -1,9 +1,8 @@
-/** @module 책임: 사업장 칸을 판에 놓는다 — 접은 모습과 사업장이 없을 때의 폼, 펼친 내용 미리 받기, 확장이 넘긴 번호, 방금 등록했다는 알림. */
+/** @module 책임: 사업장 칸을 판에 놓는다 — 접은 모습과 사업장이 없을 때의 폼, 펼친 내용 미리 받기, 확장이 넘긴 번호, 방금 등록하거나 뺐다는 알림. */
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { LazyTile } from '@/shared/ui/expand-board/lazy-tile';
 import { TileActions } from '@/shared/ui/expand-board/tile-face';
@@ -11,6 +10,7 @@ import { TileActions } from '@/shared/ui/expand-board/tile-face';
 import { ReadFace } from '@/app/(workspace)/account/_components/read-face';
 import { useBusinessRows } from '../hooks/use-business-rows';
 import { useLinkedNumber } from '../hooks/use-linked-number';
+import { changeText, type BusinessChange } from '../utils/business-change';
 import { BUSINESS_TILE } from '../utils/tile';
 import { BusinessFace } from './business-face';
 import { RegisterForm } from './register-form';
@@ -19,13 +19,18 @@ const BusinessFull = lazyFull(() => import('./business-full'));
 
 export function BusinessTile() {
   const state = useBusinessRows();
-  const linked = useLinkedNumber();
+  const { linked, clearLinked } = useLinkedNumber();
   // 등록하면 폼이 표로 바뀌고, 칸을 접었다 펴도 알림이 남아야 해서 칸이 든다.
-  const [registered, announce] = useState<string | null>(null);
-  const notice =
-    registered === null ? null : `${businessNumberDisplay(registered)} 사업장을 등록했어요`;
+  const [change, setChange] = useState<BusinessChange | null>(null);
+  const notice = change === null ? null : changeText(change);
+  const announce = (next: BusinessChange | null) => {
+    if (next?.kind === 'registered') clearLinked();
+    setChange(next);
+  };
+  // 다른 화면으로 갔다 돌아오면 이 화면이 그대로 되살아난다. 지난 알림이 남아 초점을 가져가지 않게 떠날 때 비운다.
+  useEffect(() => () => setChange(null), []);
   return (
-    <LazyTile {...BUSINESS_TILE} full={BusinessFull} fullProps={{ linked, notice, announce }}>
+    <LazyTile {...BUSINESS_TILE} full={BusinessFull} fullProps={{ linked, change, announce }}>
       <p role='status' className='sr-only'>
         {notice}
       </p>

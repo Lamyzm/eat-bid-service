@@ -16,6 +16,8 @@ export interface BusinessRow {
   readonly businessId: string;
   /** 앞뒤의 법인 꼴을 뗀 이름이다. eaT 명단에 상호가 없으면 등록 차례의 `N번 사업장`이고, 홈·결과·넣을 공고와 같은 이름이다. */
   readonly name: string;
+  /** 등록한 그대로의 숫자 열 자리다. 화면 글은 `number`다. */
+  readonly businessNumber: string;
   readonly number: string;
   /** 성적이 아직 없는 까닭이다. eaT 명단에서 찾은 사업장은 null이다. */
   readonly status: string | null;
@@ -49,6 +51,7 @@ export function businessRows({
       return {
         businessId,
         name: names.get(businessId) ?? numberedBusiness(index),
+        businessNumber: business.businessNumber,
         number: businessNumberDisplay(business.businessNumber),
         status: STATUS_TEXT[supplier.kind],
         supplierPartyId: supplier.kind === 'linked' ? supplier.supplierPartyId : null,

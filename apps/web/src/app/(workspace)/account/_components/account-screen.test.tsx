@@ -212,6 +212,7 @@ describe('등록한 사업장 표', () => {
   const row = {
     businessId: '7',
     name: '가나푸드',
+    businessNumber: '9000000035',
     number: '900-00-00035',
     status: null,
     supplierPartyId: '9007199254740995',
@@ -222,7 +223,11 @@ describe('등록한 사업장 표', () => {
 
   test('이름은 업체 상세로 가고, 빼기는 한 번 더 물은 뒤 누른 자리에서 그만둘 수 있다', async () => {
     const screen = inScope(
-      <BusinessSheet board={{ rows: [row], retryFigures: null }} onRevoke={() => undefined} />
+      <BusinessSheet
+        board={{ rows: [row], retryFigures: null }}
+        change={null}
+        announce={() => undefined}
+      />
     );
     const user = userEvent.setup();
 
@@ -244,7 +249,8 @@ describe('등록한 사업장 표', () => {
     const screen = inScope(
       <BusinessSheet
         board={{ rows: [row], retryFigures: null }}
-        onRevoke={() => {
+        change={null}
+        announce={() => {
           started += 1;
         }}
       />
@@ -266,9 +272,24 @@ describe('등록한 사업장 표', () => {
     expect(boardSawEscape).toBe(false);
   });
 
+  test('방금 뺐다는 글은 사라진 초점을 받아 읽힌다', () => {
+    const screen = inScope(
+      <BusinessSheet
+        board={{ rows: [row], retryFigures: null }}
+        change={{ kind: 'removed', businessNumber: '9000000026' }}
+        announce={() => undefined}
+      />
+    );
+    expect(document.activeElement).toBe(screen.getByText('900-00-00026 사업장을 뺐어요'));
+  });
+
   test('관리자가 아니면 빼기 칸이 없다', () => {
     const screen = inScope(
-      <BusinessSheet board={{ rows: [row], retryFigures: null }} onRevoke={() => undefined} />,
+      <BusinessSheet
+        board={{ rows: [row], retryFigures: null }}
+        change={null}
+        announce={() => undefined}
+      />,
       false
     );
     expect(screen.queryByRole('button', { name: /빼기/ })).toBeNull();

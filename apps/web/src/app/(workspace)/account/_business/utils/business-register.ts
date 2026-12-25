@@ -2,7 +2,10 @@
  * @module 책임: `사업장 추가` 칸의 판정 — 적는 동안의 표기, 보낼 번호, 오류 글, 확장이 주소 조각에 실어 보낸 번호 읽기, 등록 실패 글 — 을
  * 소유한다(#401·#417·#1250).
  */
-import { registerMyBusinessCommandSchema } from '@eatbid/contracts/api/v1/me';
+import {
+  maxRegisteredBusinesses,
+  registerMyBusinessCommandSchema
+} from '@eatbid/contracts/api/v1/me';
 
 import { isRegisteredBusinessConflictError } from '@/api/account';
 
@@ -58,7 +61,7 @@ export function registerFailureText(
     if (registered === null) return '이미 등록된 사업장이거나 등록할 수 있는 수를 넘었어요.';
     return registered.some((business) => business.businessNumber === businessNumber)
       ? '이미 등록된 사업장이에요.'
-      : '등록할 수 있는 사업장 수를 넘었어요.';
+      : `사업장은 최대 ${maxRegisteredBusinesses}곳까지 등록할 수 있어요.`;
   }
   return '등록하지 못했어요. 다시 시도해 주세요.';
 }
