@@ -21,6 +21,7 @@ import { HOUR, instantSecondsIso } from './open-auction-rows';
 import { workAccountOf, workBusinesses, type WorkAccount } from './work/account';
 import { workDetailResponse } from './work/detail-response';
 import { openWorkNotices, type WorkNotice } from './work/notices';
+import { waitsForOpening } from './split-values';
 import {
   bidHistoryResponse,
   enteredResponse,
@@ -116,7 +117,8 @@ function privateResponse(
   pathname: string,
   params: URLSearchParams,
   account: WorkAccount,
-  notices: () => readonly WorkNotice[]
+  notices: () => readonly WorkNotice[],
+  unopened: (auctionId: string) => boolean
 ): Response | undefined {
   const { scene } = account;
   const registered = workBusinesses(account);
@@ -156,7 +158,7 @@ function privateResponse(
     const query = myNoticeValuesV1Operations.getMyNoticeValues.querySchema.parse(queryOf(params));
     const byId = new Map(notices().map((notice) => [notice.wire.auctionAttemptId, notice]));
     const asked = query.ids.flatMap((id) => byId.get(id) ?? []);
-    return Response.json(noticeValuesResponse(asked, chosen, scene === 'nopass'));
+    return Response.json(noticeValuesResponse(asked, chosen, scene === 'nopass', unopened));
   }
   if (pathname === myValueMethodWinsV1Operations.getMyValueMethodWins.openApiPath) {
     if (!known) return problem(403);
@@ -184,7 +186,9 @@ export async function myWorkResponse(request: Request): Promise<Response | undef
   const notices = () => (account.scene === 'empty' ? [] : openWorkNotices());
   const found =
     publicResponse(pathname, searchParams, account, notices) ??
-    privateResponse(pathname, searchParams, account, notices) ??
+    privateResponse(pathname, searchParams, account, notices, (id) =>
+      waitsForOpening(request, id)
+    ) ??
     (await workDetailResponse(request, account, notices));
   if (found !== undefined && account.scene === 'slow') await Bun.sleep(SLOW_MILLISECONDS);
   return found;

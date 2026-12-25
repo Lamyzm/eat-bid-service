@@ -394,6 +394,7 @@
   }
   [data-slot='card-without'] > li {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
     color: var(--eb-ink-3);
@@ -407,6 +408,23 @@
     font-size: 0.875rem;
     line-height: 1.45;
     word-break: keep-all;
+  }
+  /* 값을 읽는 동안의 뼈대와 높이가 같다. */
+  [data-slot='card-unopened'] {
+    display: flex;
+    height: 5.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-radius: 0.875rem;
+    background-color: var(--eb-tile-teal-picked);
+    padding-inline: 1rem;
+    > p {
+      font-size: 0.9375rem;
+      line-height: 1.45;
+      font-weight: 700;
+      word-break: keep-all;
+    }
   }
   [data-slot='card-locked'] {
     position: relative;

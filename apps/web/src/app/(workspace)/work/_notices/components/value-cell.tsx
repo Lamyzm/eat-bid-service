@@ -1,19 +1,23 @@
-/** @module 책임: 표의 eatbid 추천 칸 하나 — 값과 금액, 사업장마다 다른 값의 폭, 아직 계산하지 않은 사업장 수, 가려진 값, 값이 없는 까닭 — 을 그린다. */
-import { formatCount } from '@/shared/lib/number-format';
+/** @module 책임: 표의 eatbid 추천 칸 하나 — 값과 금액, 사업장마다 다른 값의 폭, 값이 아직 없는 사업장 수, 공고를 여는 링크, 가려진 값, 값이 없는 까닭 — 을 그린다. */
+import type { ReactNode } from 'react';
+
 import { Icons } from '@/shared/ui/icons';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import type { NoticeValueRead } from '../hooks/use-notice-values';
 import { presentValueCell, type ValueCell } from '../utils/present-values';
-import { NO_PASS, NOT_OFFERED, NOT_YET } from '../utils/value-words';
+import { NO_PASS, NOT_OFFERED, NOT_YET, restText } from '../utils/value-words';
 
 export function NoticeValue({
   read,
-  marked
+  marked,
+  open
 }: {
   readonly read: NoticeValueRead;
   /** `전국 값` 이름표를 이 줄에 단다. 목록 전체가 전국 값이면 열 머리가 대신 말한다. */
   readonly marked: boolean;
+  /** 열면 값이 나오는 공고에 세울 링크다. */
+  readonly open: ReactNode;
 }) {
   switch (read.kind) {
     case 'loading':
@@ -23,18 +27,26 @@ export function NoticeValue({
     case 'failed':
       return <span className='text-ink-3'>모름</span>;
     case 'row':
-      return <Value cell={presentValueCell(read.row)} marked={marked} />;
+      return <Value cell={presentValueCell(read.row)} marked={marked} open={open} />;
   }
 }
 
-function Value({ cell, marked }: { readonly cell: ValueCell; readonly marked: boolean }) {
+function Value({
+  cell,
+  marked,
+  open
+}: {
+  readonly cell: ValueCell;
+  readonly marked: boolean;
+  readonly open: ReactNode;
+}) {
   switch (cell.kind) {
     case 'value':
       return (
         <>
           <b className='text-subhead font-bold text-eatbid'>{cell.percent}</b>
           <span data-slot='value-note'>
-            {cell.waiting > 0 ? waitingText(cell.waiting) : cell.amount}
+            {cell.rest === null ? cell.amount : restText(cell.rest)}
             {cell.national && marked ? <NationalMark /> : null}
           </span>
         </>
@@ -45,9 +57,7 @@ function Value({ cell, marked }: { readonly cell: ValueCell; readonly marked: bo
           <b className='text-subhead font-bold tracking-tight text-eatbid'>
             {cell.low.replace('%', '')}~{cell.high}
           </b>
-          {cell.waiting > 0 ? (
-            <span data-slot='value-note'>{waitingText(cell.waiting)}</span>
-          ) : null}
+          {cell.rest === null ? null : <span data-slot='value-note'>{restText(cell.rest)}</span>}
         </>
       );
     case 'absent':
@@ -61,6 +71,8 @@ function Value({ cell, marked }: { readonly cell: ValueCell; readonly marked: bo
               <span className='sr-only'>{NO_PASS}</span>
             </span>
           );
+        case 'not-opened':
+          return open;
         case 'not-computed':
           return <span className='text-ink-3'>{NOT_YET}</span>;
         case 'not-offered':
@@ -69,10 +81,6 @@ function Value({ cell, marked }: { readonly cell: ValueCell; readonly marked: bo
           return <span className='text-ink-3'>–</span>;
       }
   }
-}
-
-function waitingText(count: number): string {
-  return `사업장 ${formatCount(count, '곳')} ${NOT_YET}`;
 }
 
 export function NationalMark() {

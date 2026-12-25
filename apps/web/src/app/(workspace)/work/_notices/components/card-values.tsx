@@ -1,4 +1,4 @@
-/** @module 책임: 카드의 값 자리 — 같은 값끼리 묶은 사업장, 값이 여러 갈래면 사업장마다의 표, 가려진 값, 값이 없는 까닭 — 를 그린다. */
+/** @module 책임: 카드의 값 자리 — 같은 값끼리 묶은 사업장, 값이 여러 갈래면 사업장마다의 표, 공고를 열면 나오는 값, 가려진 값, 값이 없는 까닭 — 를 그린다. */
 'use client';
 
 import { useState } from 'react';
@@ -12,7 +12,8 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import type { NoticeValueRead } from '../hooks/use-notice-values';
 import { useTallWindow } from '../hooks/use-tall-window';
 import { presentCardValues, type CardValues } from '../utils/present-values';
-import { NO_PASS, NOT_OFFERED, NOT_YET } from '../utils/value-words';
+import { NO_PASS, NOT_OFFERED, NOT_YET, restText } from '../utils/value-words';
+import { OpenValueLink } from './open-value-link';
 import { NationalMark } from './value-cell';
 
 /** 값이 이보다 여러 갈래면 숫자를 줄여 아래 기록이 첫 화면에 함께 보이게 한다. */
@@ -20,10 +21,14 @@ const BIG_VALUES = 2;
 
 export function CardValueArea({
   read,
-  nameOf
+  nameOf,
+  auctionId,
+  school
 }: {
   readonly read: NoticeValueRead;
   readonly nameOf: (businessId: string) => string;
+  readonly auctionId: string;
+  readonly school: string;
 }) {
   switch (read.kind) {
     case 'loading':
@@ -33,15 +38,35 @@ export function CardValueArea({
     case 'failed':
       return <ReadFailure subject='eatbid 값' onRetry={read.retry} />;
     case 'row':
-      return <Values view={presentCardValues(read.row, nameOf)} />;
+      return (
+        <Values view={presentCardValues(read.row, nameOf)} auctionId={auctionId} school={school} />
+      );
   }
 }
 
-function Values({ view }: { readonly view: CardValues }) {
+function Values({
+  view,
+  auctionId,
+  school
+}: {
+  readonly view: CardValues;
+  readonly auctionId: string;
+  readonly school: string;
+}) {
   const tall = useTallWindow();
   const [named, setNamed] = useState(false);
-  if (view.kind === 'absent') return <Absent reason={view.reason} />;
+  if (view.kind === 'absent')
+    return view.reason === 'not-opened' ? (
+      <div data-slot='card-unopened'>
+        <p>사업장마다 다른 값이 나와요</p>
+        <OpenValueLink auctionId={auctionId} school={school} className='bg-panel' />
+      </div>
+    ) : (
+      <Absent reason={view.reason} />
+    );
   const { groups, sameFor, without } = view;
+  // 열지 않은 사업장은 까닭이 모두 같아 이름마다 되풀이하지 않고 한 줄로 묶는다.
+  const unopened = without.filter(({ reason }) => reason === 'not-opened').length;
   const many = groups.length > BIG_VALUES;
   // 낮은 창에서 값이 여러 갈래면 한 줄씩만 세운다. 사업장 이름까지 펼치면 아래 낙찰 기록이 첫 화면에서 사라진다.
   const thin = many && !tall && !named;
@@ -63,12 +88,20 @@ function Values({ view }: { readonly view: CardValues }) {
       </ul>
       {without.length === 0 ? null : (
         <ul data-slot='card-without'>
-          {without.map(({ businessId, name, reason }) => (
-            <li key={businessId}>
-              <span>{name}</span>
-              <span>{reasonWord(reason)}</span>
+          {unopened === 0 ? null : (
+            <li>
+              <span>{restText({ reason: 'not-opened', count: unopened })}</span>
+              <OpenValueLink auctionId={auctionId} school={school} />
             </li>
-          ))}
+          )}
+          {without.map(({ businessId, name, reason }) =>
+            reason === 'not-opened' ? null : (
+              <li key={businessId}>
+                <span>{name}</span>
+                <span>{reasonWord(reason)}</span>
+              </li>
+            )
+          )}
         </ul>
       )}
       {many && !tall ? (
@@ -93,7 +126,7 @@ function businessesText(names: readonly string[], sameFor: number | null, thin: 
   return thin && names.length > 1 ? formatCount(names.length, '곳') : names.join(', ');
 }
 
-type Reason = Extract<CardValues, { kind: 'absent' }>['reason'];
+type Reason = Exclude<Extract<CardValues, { kind: 'absent' }>['reason'], 'not-opened'>;
 
 function reasonWord(reason: Reason): string {
   switch (reason) {

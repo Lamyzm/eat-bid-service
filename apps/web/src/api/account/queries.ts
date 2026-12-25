@@ -3,7 +3,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
 import { shouldRetryRead } from '@/shared/lib/request-failure';
-import { intakePoll } from '@/shared/lib/time-policy';
+import { intakePoll, queryFreshness } from '@/shared/lib/time-policy';
 
 import {
   isBidObservationsBuildChangedError,
@@ -18,6 +18,7 @@ import { getCurrentSessionWith } from './get-current-session';
 import { listMyBusinessesWith } from './my-businesses';
 import { listFilterCombinationsWith } from './filter-combinations';
 import { getMyContactPhoneWith, getMyOperatorContactWith } from './contact';
+import type { MyNoticeValuesRead } from './notices';
 import { getMyReadinessWith } from './readiness';
 
 /**
@@ -206,3 +207,21 @@ export const auctionOutcomeWatchPolicy = Object.freeze({ refetchInterval: intake
 
 /** eaT에서 넣고 이 창으로 돌아온 사람에게 방금 넣은 공고가 보이게 창이 다시 보일 때마다 읽는다. 넣을 공고 읽기(`notice-queries.ts`)가 가져다 붙인다. */
 export const returnToWindowPolicy = Object.freeze({ refetchOnWindowFocus: 'always' as const });
+
+function hasUnopenedValue(read: MyNoticeValuesRead | undefined): boolean {
+  return (
+    read?.kind === 'values' &&
+    read.response.rows.some(({ businesses }) =>
+      businesses.some(({ cell }) => cell.state === 'not-opened')
+    )
+  );
+}
+
+/**
+ * 공고 상세나 확장에서 공고를 열면 값이 정해진다(ADR 0142). 열지 않은 공고가 남은 목록으로 돌아왔을 때 방금 정해진 값이 보이게 바로 다시 읽는다. 넣을 공고의 값
+ * 읽기(`notice-queries.ts`)가 가져다 붙인다.
+ */
+export const unopenedValuePolicy = Object.freeze({
+  staleTime: ({ state }: { readonly state: { readonly data: MyNoticeValuesRead | undefined } }) =>
+    hasUnopenedValue(state.data) ? queryFreshness.unopenedValue : queryFreshness.standard
+});

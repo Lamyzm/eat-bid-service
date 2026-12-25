@@ -53,9 +53,11 @@ function cellOf(notice: WorkNotice, index: number | null, nopass: boolean) {
     : { state: 'value' as const, method: 'market-pick' as const, position, nationalReason: null };
 }
 
-type Cell = ReturnType<typeof cellOf>;
+type Cell = ReturnType<typeof cellOf> | { readonly state: 'not-opened' };
 
 function summaryOf(national: Cell, cells: readonly Cell[]) {
+  if (cells.some(({ state }) => state === 'not-opened'))
+    return { kind: 'none', reason: 'not-opened' };
   const values = cells
     .flatMap((cell) => (cell.state === 'value' ? [cell] : []))
     .toSorted((left, right) =>
@@ -77,15 +79,20 @@ function summaryOf(national: Cell, cells: readonly Cell[]) {
 export function noticeValuesResponse(
   notices: readonly WorkNotice[],
   businesses: readonly (WorkBusiness & { readonly index: number })[],
-  nopass: boolean
+  nopass: boolean,
+  unopened: (auctionId: string) => boolean = () => false
 ) {
   return myNoticeValuesV1ResponseSchema.parse({
     rows: notices.map((notice) => {
       const national = cellOf(notice, null, nopass);
-      const cells = businesses.map(({ businessId, index, linked }) => ({
-        businessId,
-        cell: cellOf(notice, linked ? index : OFFSETS.length, nopass)
-      }));
+      const closed = unopened(notice.wire.auctionAttemptId);
+      const cells = businesses.map(({ businessId, index, linked }) => {
+        const cell = cellOf(notice, linked ? index : OFFSETS.length, nopass);
+        return {
+          businessId,
+          cell: closed && cell.state === 'value' ? { state: 'not-opened' as const } : cell
+        };
+      });
       return {
         auctionId: notice.wire.auctionAttemptId,
         national,

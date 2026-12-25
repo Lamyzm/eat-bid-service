@@ -20,6 +20,8 @@ function elapsedMinutes(value: number): ElapsedMilliseconds {
 export const queryFreshness = Object.freeze({
   /** 전역 기본값. 화면 전환 사이에 같은 값을 다시 묻지 않을 만큼이다. */
   standard: elapsedMinutes(1),
+  /** 공고를 열어야 정해지는 값이 남은 목록이다. 공고를 보고 돌아오면 방금 정해진 값이 보여야 한다. */
+  unopenedValue: elapsedSeconds(0),
   /** 업체 이름과 최근 명단은 하루에 몇 번 바뀌는 관측이다. 같은 검색어를 되돌아 칠 때 다시 묻지 않는다. */
   firmSearch: elapsedMinutes(5),
   /** 머리 찾기의 지역·학교·공고번호다. 학교 목록은 하루 네 번 바뀌는 build라 같은 검색어를 되돌아 칠 때 다시 묻지 않는다(#938). */
