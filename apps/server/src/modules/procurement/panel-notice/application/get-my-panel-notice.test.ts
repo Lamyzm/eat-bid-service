@@ -286,6 +286,13 @@ describe("패널 공고 기록 — 마감 뒤", () => {
     expect((await read(mine, unopened)).verdict).toBeNull();
     expect((await read(unopened, mine)).verdict).toBeNull();
     expect((await read(at("89.0000", "890000.00"), unopened)).verdict).toBe("below-floor");
+    // 형제의 값을 읽지 못했으면 형제의 실제 투찰과 견준 판정을 말하지 않는다. 형제가 받을 값이 없었던 것이면 실제 투찰과 견준다.
+    expect((await read(mine, { kind: "not-computed", readFailed: true })).verdict).toBeNull();
+    const alone = await read(mine, { kind: "not-computed" });
+    expect(alone.verdict).toBe("lost");
+    // 견준 형제가 없어도 이 사업장이 받은 값이 나눈 값이면 판이 그것을 말한다.
+    expect(versionOf(alone)).toBe("panel-notice-1+past-split-1");
+    expect(versionOf(await read(unopened, { kind: "not-computed" }))).toBe("panel-notice-1");
     // 꺼진 서버는 형제를 묻지 않고 실제 투찰과 견준다.
     const off = await read(mine, theirs, false);
     expect(off).toMatchObject({ verdict: "lost", givenTo: [[PARTY]] });

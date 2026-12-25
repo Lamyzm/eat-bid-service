@@ -82,11 +82,13 @@ export function openedEatbid(ports: OpenedEatbidPorts, notice: OpenedNotice): Ef
 
 /**
  * 함께 넣은 형제가 있으면 형제가 받은 값으로 견준다. 열지 않고 넣어 배정받지 않은 사업장이 하나라도 있으면 낙찰을 가리지 않는다 — 그 사업장의 값은 재생
- * 성적이 나온 뒤 배정 규칙으로 다시 정해져(ADR 0142 결정 11) 지금의 판정이 뒤집힐 수 있다. 하한미달은 형제와 상관없어 그대로 말한다.
+ * 성적이 나온 뒤 배정 규칙으로 다시 정해져(ADR 0142 결정 11) 지금의 판정이 뒤집힐 수 있다. 형제의 값을 읽지 못했을 때도 같다. 하한미달은 형제와 상관없어
+ * 그대로 말한다.
  */
 async function givenEatbid(ports: OpenedEatbidPorts, notice: OpenedNotice): Promise<GivenEatbidRecord> {
   const { workspaceId, auction, asOf, business, roster } = notice;
-  const siblings = await siblingsIn(ports, notice);
+  const others = await otherBusinesses(ports, notice);
+  const siblings = enteredWith(others, roster);
   const { rows } = await ports.given.decide({ workspaceId, auction, asOf, businesses: [business, ...siblings] });
   const givenTo = ({ registeredBusinessId }: MyLedgerBusiness) => rows.find((row) => row.registeredBusinessId === registeredBusinessId)?.eatbid;
   const cell = eatbidOf(givenTo(business));
@@ -96,22 +98,33 @@ async function givenEatbid(ports: OpenedEatbidPorts, notice: OpenedNotice): Prom
     return theirs.state === "none" ? [] : [[sibling.supplierPartyId!, theirs.value.amount] as const];
   }));
   const verdict = roster === null ? null : verdictOf(roster, cell.value.amount, business.supplierPartyId, received);
-  const settled = received.size === 0 || [business, ...siblings].every((entry) => isAssigned(givenTo(entry)));
+  const settled = siblings.every((sibling) => !isUnread(givenTo(sibling)))
+    && (received.size === 0 || [business, ...siblings].every((entry) => !isUnassignedValue(givenTo(entry))));
+  // 다른 사업장과 나눈 값을 내거나 그 값으로 견줬다. 함께 넣은 형제가 없어도 이 사업장이 받은 값은 형제의 값을 비켜 정해졌다.
+  const split = received.size > 0 || (others.length > 0 && isAssigned(givenTo(business)));
   return {
     eatbid: { ...cell, verdict: settled || verdict === "below-floor" ? verdict : null },
-    splitRule: received.size === 0 ? null : PAST_SPLIT_RULE_VERSION,
+    splitRule: split ? PAST_SPLIT_RULE_VERSION : null,
   };
 }
 
-/** 값이 없는 사업장은 견줄 것이 없어 정해진 것으로 본다. */
-const isAssigned = (cell: GivenEatbid | undefined) => cell?.kind !== "value" || cell.assigned === true;
+const isAssigned = (cell: GivenEatbid | undefined) => cell?.kind === "value" && cell.assigned === true;
+/** 값은 있으나 배정받은 값이 아니다. 값이 없는 사업장은 견줄 것이 없어 해당하지 않는다. */
+const isUnassignedValue = (cell: GivenEatbid | undefined) => cell?.kind === "value" && !isAssigned(cell);
+/** 재료를 읽지 못해 값이 있었는지 모른다. */
+const isUnread = (cell: GivenEatbid | undefined) => cell?.kind === "not-computed" && cell.readFailed === true;
 
-/** 값을 나누는 서버에서 이 공고에 함께 넣은 계정의 다른 사업장이다. 꺼진 서버는 형제를 보지 않아 판정이 지금과 같다. */
-async function siblingsIn(ports: OpenedEatbidPorts, { workspaceId, business, roster }: OpenedNotice): Promise<readonly MyLedgerBusiness[]> {
-  if (!ports.splitsValues || roster === null) return [];
-  const entered = new Set(roster.rows.map((row) => row.supplierPartyId));
+/** 값을 나누는 서버에서 계정의 다른 업체들이다. 꺼진 서버는 다른 사업장을 보지 않아 판정과 계산 판이 지금과 같다. */
+async function otherBusinesses(ports: OpenedEatbidPorts, { workspaceId, business }: OpenedNotice): Promise<readonly MyLedgerBusiness[]> {
+  if (!ports.splitsValues) return [];
   const account = await ports.snapshot.run((handle) => selectMyLedgerBusinesses(ports.businesses, handle, workspaceId, null));
-  return account.filter(({ supplierPartyId }) => supplierPartyId !== null && supplierPartyId !== business.supplierPartyId && entered.has(supplierPartyId));
+  return account.filter(({ supplierPartyId }) => supplierPartyId !== null && supplierPartyId !== business.supplierPartyId);
+}
+
+/** 이 공고에 함께 넣은 사업장이다. */
+function enteredWith(others: readonly MyLedgerBusiness[], roster: OpenedRoster | null): readonly MyLedgerBusiness[] {
+  const entered = new Set(roster?.rows.map((row) => row.supplierPartyId));
+  return others.filter(({ supplierPartyId }) => supplierPartyId !== null && entered.has(supplierPartyId));
 }
 
 export function eatbidOf(cell: GivenEatbid | undefined): PanelNoticeEatbid {

@@ -34,7 +34,7 @@ export const BEFORE_OPENING_CALCULATION_VERSION = "before-opening-1";
 /** 화면이 그 값에 붙일 방식이다. 학습(K2)·구간(V6)·업체 맞춤(B0)·전국 규칙이다. */
 export type BeforeOpeningModelId = "k2" | "v6" | "b0" | "national";
 
-/** 값이 어디서 왔는가다: 지금 고름, 장부의 마감 전 마지막 값, 장부에 없어 마감 시각 기준으로 고름. */
+/** 값이 어디서 왔는가다: 지금 고름, 마감 전에 보인 마지막 값(화면 장부나 배정 기록), 그 기록이 없어 마감 시각 기준으로 고름. */
 export type BeforeOpeningBasis = "live" | "served-before-close" | "at-close";
 
 export type BeforeOpeningEatbidRecord =
@@ -143,9 +143,11 @@ export class DecideBeforeOpeningValues {
   /**
    * 마감 뒤: 다시 고르지 않고 장부의 마감 전 값을 낸다. 계정 장부의 전국 규칙 줄은 계정 안 어느 사업장이 전국 값을 봤다는 사실일 뿐 이 사업장이 봤다는
    * 뜻이 아니다 — 확장은 로그인한 사업장 하나의 줄만 남기고, 넣을 공고는 사업장 하나만 골라도 전국 값을 남긴다. 그래서 사업장마다 이렇게 정한다.
-   * 1. 업체 줄(학습·구간·업체 맞춤)이 있으면 그 값(`served-before-close`).
-   * 2. 업체로 이어지지 않은 사업장은 자기 값이 있을 수 없어 전국 줄이 있으면 그 값. 값을 나누는 서버에서는 배정 값이 있을 수 있어 3으로 간다.
-   * 3. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 배정해 기록한 값이나 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
+   * 1. 배정해 기록한 값이 있으면 그 값(`served-before-close`). 값을 나누는 서버만 묻는다. 장부에도 같은 값이 남지만 장부는 배정한 값인지, 나누기를 켜기 전에
+   *    보인 값인지 말하지 않는다.
+   * 2. 업체 줄(학습·구간·업체 맞춤)이 있으면 그 값(`served-before-close`).
+   * 3. 업체로 이어지지 않은 사업장은 자기 값이 있을 수 없어 전국 줄이 있으면 그 값. 값을 나누는 서버에서는 배정을 읽지 못했을 수 있어 4로 간다.
+   * 4. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
    *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다. 재료를 읽지 못한 칸은 전국 줄로 메우지 않는다 —
    *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308).
    * 장부에는 남기지 않는다.
@@ -159,26 +161,20 @@ export class DecideBeforeOpeningValues {
       supplierPartyIds: businesses.flatMap((business) => (business.supplierPartyId === null ? [] : [business.supplierPartyId])),
     });
     const national = served.find((record) => record.supplierPartyId === null);
-    const result = new Map<bigint, BeforeOpeningEatbidRecord>();
-    const toChoose: MyLedgerBusiness[] = [];
-    for (const business of businesses) {
-      const own = business.supplierPartyId === null ? undefined : served.find((record) => record.supplierPartyId === business.supplierPartyId);
-      if (own !== undefined) result.set(business.registeredBusinessId, servedValueOf(own, auction.baseAmount, null));
-      else if (business.supplierPartyId === null && national !== undefined && !this.splitsValues) {
-        result.set(business.registeredBusinessId, servedValueOf(national, auction.baseAmount, null));
-      } else toChoose.push(business);
+    const fromLedger = new Map<bigint, BeforeOpeningEatbidRecord>();
+    for (const { registeredBusinessId, supplierPartyId } of businesses) {
+      const shown = supplierPartyId !== null ? served.find((record) => record.supplierPartyId === supplierPartyId)
+        : this.splitsValues ? undefined : national;
+      if (shown !== undefined) fromLedger.set(registeredBusinessId, servedValueOf(shown, auction.baseAmount, null));
     }
-    if (toChoose.length === 0) return result;
+    const toChoose = this.splitsValues ? businesses : businesses.filter(({ registeredBusinessId }) => !fromLedger.has(registeredBusinessId));
+    if (toChoose.length === 0) return fromLedger;
     const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, toChoose);
-    for (const business of toChoose) {
-      const cell = chosen.get(business.registeredBusinessId) ?? NOT_COMPUTED;
-      const ownValue = cell.kind === "value" && cell.modelId !== "national";
-      const unread = cell.kind === "not-computed" && cell.readFailed === true;
+    return new Map(businesses.map(({ registeredBusinessId }) => {
+      const cell = chosen.get(registeredBusinessId) ?? NOT_COMPUTED;
       const assigned = cell.kind === "value" && cell.assigned === true;
-      if (assigned || ownValue || unread || national === undefined) result.set(business.registeredBusinessId, cell);
-      else result.set(business.registeredBusinessId, servedValueOf(national, auction.baseAmount, cell.kind === "value" ? cell.nationalReason : null));
-    }
-    return result;
+      return [registeredBusinessId, assigned ? cell : fromLedger.get(registeredBusinessId) ?? withoutLedger(cell, national, auction.baseAmount)];
+    }));
   }
 
   /** 마감 시각 기준으로 고른다: 마감 시각의 KST 달 학습 값과 마감 전에 관측한 가장 나중 참여 수다. 마감 뒤 관측은 그때 화면이 알 수 없었다. */
@@ -210,6 +206,14 @@ export class DecideBeforeOpeningValues {
   }
 }
 
+/** 배정도 자기 장부 줄도 없는 사업장의 칸이다. 자기 값이거나 읽지 못했으면 고른 결과 그대로이고, 아니면 계정에 보인 전국 줄이 먼저다. */
+function withoutLedger(cell: BeforeOpeningEatbidRecord, national: ServedValueRecord | undefined, baseAmount: Money): BeforeOpeningEatbidRecord {
+  const ownValue = cell.kind === "value" && cell.modelId !== "national";
+  const unread = cell.kind === "not-computed" && cell.readFailed === true;
+  if (ownValue || unread || national === undefined) return cell;
+  return servedValueOf(national, baseAmount, cell.kind === "value" ? cell.nationalReason : null);
+}
+
 /** 장부의 %에서 금액을 다시 셈한다 — 화면이 보인 금액과 같은 올림 규칙(`ledgerAmount`)이다. 장부는 물러선 까닭을 남기지 않아 부르는 쪽이 넘긴다. */
 function servedValueOf(record: ServedValueRecord, baseAmount: Money, nationalReason: BidBoardNationalReason | null): BeforeOpeningEatbidRecord {
   return {
@@ -232,13 +236,15 @@ function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningB
   // 열었거나 마감 뒤라 열지 않음은 나오지 않는다. 나오면 전국 값으로 메우지 않게 읽지 못함으로 닫는다.
   if (cell.kind === "not-opened") return { kind: "not-computed", readFailed: true };
   if (cell.kind !== "value") return cell;
+  const assigned = cell.value.source.kind === "assigned";
   return {
     kind: "value",
     modelId: modelOf(cell.value),
     position: { amount: cell.value.position.amount, baseRelativeRate: cell.value.position.baseRelativeRate },
     nationalReason: cell.nationalReason,
-    basis,
-    ...(cell.value.source.kind === "assigned" ? { assigned: true as const } : {}),
+    // 배정은 공고를 연 때만 남으므로 마감 뒤에 읽어도 마감 전에 보인 값이다.
+    basis: assigned && basis === "at-close" ? "served-before-close" : basis,
+    ...(assigned ? { assigned: true as const } : {}),
   };
 }
 
