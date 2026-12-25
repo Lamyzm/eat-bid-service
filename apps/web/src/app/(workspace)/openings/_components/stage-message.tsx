@@ -11,8 +11,9 @@ export function StageMessage({
   readonly action?: ReactNode;
 }) {
   return (
-    <div className='pointer-events-none absolute inset-0 z-1 grid place-content-center justify-items-center gap-4 px-6 pt-12 text-center'>
-      <p role={role} className='text-heading font-bold break-keep text-ink-1'>
+    // 휴대폰에서는 왼쪽 눈금만큼 양쪽을 비워 두 줄이 된 문장이 눈금 글자에 닿지 않게 한다.
+    <div className='pointer-events-none absolute inset-0 z-1 grid place-content-center justify-items-center gap-4 px-6 pt-12 text-center max-md:px-20'>
+      <p role={role} className='text-heading font-bold text-balance break-keep text-ink-1'>
         {text}
       </p>
       <div className='pointer-events-auto min-h-11'>{action}</div>

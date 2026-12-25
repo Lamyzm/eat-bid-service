@@ -19,7 +19,7 @@ export function NoticeKeys({
   readonly onPick: (index: number) => void;
   readonly onOpen: (event: KeyboardEvent | MouseEvent) => void;
 }) {
-  const labelId = useId();
+  const helpId = useId();
   const item = items[picked];
   if (item === undefined) return null;
   // 고를 공고가 하나뿐이면 옮길 데가 없다. 여는 단추만 둔다.
@@ -35,11 +35,12 @@ export function NoticeKeys({
     );
   return (
     <>
-      <span id={labelId} className='sr-only'>
-        이날 개찰된 공고를 보여 주는 그림이에요. 좌우 방향키로 공고를 고르고 엔터 키를 누르면 열려요
+      <span id={helpId} className='sr-only'>
+        좌우 방향키로 공고를 고르고 엔터 키를 누르면 열려요
       </span>
       <Slider
-        aria-labelledby={labelId}
+        aria-label='이날 개찰된 공고'
+        aria-describedby={helpId}
         min={1}
         max={items.length}
         largeStep={10}

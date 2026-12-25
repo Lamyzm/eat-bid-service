@@ -129,7 +129,7 @@ test('Ctrl을 누른 채 줄을 누르면 새 탭에서 열리고 그림은 그�
   await expect(page).toHaveURL(/\/openings/);
 });
 
-test('표에서 다른 공고를 보고 돌아오면 보던 자리가 그대로고 순서를 바꾸면 맨 위부터 보인다', async ({
+test('표에서 엔터로 연 공고에서 돌아오면 보던 자리와 초점이 그대로고, 순서를 바꾸면 맨 위부터 보인다', async ({
   page
 }) => {
   await openOpenings(page, 'usual');
@@ -141,12 +141,19 @@ test('표에서 다른 공고를 보고 돌아오면 보던 자리가 그대로�
     box.scrollTo({ top: 400 });
     return box.scrollTop;
   });
-  const [seen] = await rows(page).filter({ visible: true }).getByRole('link').all();
-  await seen!.evaluate((link: HTMLElement) => link.click());
-  await expect(page).toHaveURL(/\/auctions\/\d+$/);
+  const opened = await table(page).evaluate((box) => {
+    const { top } = box.getBoundingClientRect();
+    const link = [...box.querySelectorAll<HTMLElement>('tr[data-auction] a')].find(
+      (each) => each.getBoundingClientRect().top > top + 100
+    );
+    link?.focus({ preventScroll: true });
+    return link?.getAttribute('href') ?? '';
+  });
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${opened}$`));
   await page.goBack();
   await expect(table(page)).toBeVisible();
-  await expect(table(page).locator('[data-hidden-title]:focus')).toHaveCount(0);
+  await expect(table(page).locator(`a[href="${opened}"]`)).toBeFocused();
   expect(await table(page).evaluate((box) => box.scrollTop)).toBe(reached);
 
   await stage(page).getByRole('button', { name: '업체 적은 순' }).click();
