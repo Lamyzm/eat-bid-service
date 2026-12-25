@@ -4,6 +4,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { toggle } from './support/auction-board/board-page';
 import { openHome, signInHome } from './support/home/home-page';
 import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
@@ -143,15 +144,16 @@ const ENTRANCES = [
   }
 ] as const;
 
-/** 상세의 칸 둘을 차례로 펼친다. 펼칠 때마다 방문 기록이 하나씩 는다. */
+/**
+ * 상세의 칸 둘을 차례로 펼친다. 펼칠 때마다 방문 기록이 하나씩 는다. 앞 화면도 숨은 채 문서에 남아 있어 상세에만 있는 칸으로 집는다. 새 탭은 화면을 처음부터 받으므로
+ * React가 붙기까지 오래 기다린다.
+ */
 async function openTwoTiles(page: Page) {
   await expect(page).toHaveURL(/\/auctions\/\d+/);
-  const toggles = page.locator('#main-content [data-slot="tile-toggle"]');
-  for (const index of [0, 1]) {
-    await hydrated(toggles.nth(index));
-    const before = page.url();
-    await toggles.nth(index).click();
-    await expect(page).not.toHaveURL(before);
+  for (const id of ['past', 'region'] as const) {
+    await hydrated(toggle(page, id), { timeout: 30_000 });
+    await toggle(page, id).click();
+    await expect(page).toHaveURL(new RegExp(`open=${id}`));
   }
 }
 
@@ -159,7 +161,7 @@ test.describe('들어온 화면으로 돌아가기', () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
   for (const { name, path, enter } of ENTRANCES) {
-    test(`${name}에서 들어간 상세에서 칸을 여럿 펼친 뒤 꺾쇠를 한 번 누르면 ${name}의 보던 주소로 돌아온다`, async ({
+    test(`${name} 화면에서 들어간 상세에서 칸을 여럿 펼친 뒤 꺾쇠를 한 번 누르면 보던 주소로 돌아온다`, async ({
       page
     }) => {
       const link = await enter(page);
@@ -170,12 +172,14 @@ test.describe('들어온 화면으로 돌아가기', () => {
       await expect(page).toHaveURL(from);
     });
 
-    test(`${name}에서 새 탭으로 연 상세의 꺾쇠는 ${name}으로 간다`, async ({ page }) => {
+    test(`${name} 화면에서 새 탭으로 연 상세의 꺾쇠는 ${name} 화면으로 간다`, async ({ page }) => {
       const link = await enter(page);
       const [opened] = await Promise.all([
         page.context().waitForEvent('page'),
         link.click({ modifiers: ['ControlOrMeta'] })
       ]);
+      // 뒤에 있는 탭은 브라우저가 느리게 돌려 React가 늦게 붙는다.
+      await opened.bringToFront();
       await openTwoTiles(opened);
       await clickChevron(opened);
       // dev 서버는 이 화면을 여기서 처음 컴파일할 수 있어 이동만 오래 기다린다.

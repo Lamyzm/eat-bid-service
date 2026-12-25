@@ -21,12 +21,9 @@ interface NavigationWindow {
 }
 
 /**
- * `history.length`는 eaT·메신저에서 들어온 탭에서도 1보다 커 앱 밖으로 내보낸다. Navigation API의 기록은 같은 origin이 이어진 것만 준다. API가 없는
- * 브라우저는 기록을 모르는 것으로 둔다.
+ * `history.length`는 eaT·메신저에서 들어온 탭에서도 1보다 커 앱 밖으로 내보낸다. Navigation API의 기록은 같은 origin이 이어진 것만 준다.
  */
-function stepsToEntrance(): number | null {
-  const { navigation } = window as NavigationWindow;
-  if (navigation === undefined) return null;
+function stepsToEntrance(navigation: NonNullable<NavigationWindow['navigation']>): number | null {
   return stepsBack(
     navigation.entries().map(({ url }) => url),
     navigation.currentEntry?.index ?? -1
@@ -43,7 +40,10 @@ export function AuctionBackLink() {
       onClick={(event) => {
         // 새 탭·새 창으로 여는 누름은 브라우저에 맡긴다.
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        const steps = stepsToEntrance();
+        const { navigation } = window as NavigationWindow;
+        // 이 API가 없으면 앞 기록이 있는지 알 수 없다. 이 탭을 연 화면으로 보내면 방금 보던 화면을 건너뛸 수 있어 링크대로 둔다.
+        if (navigation === undefined) return;
+        const steps = stepsToEntrance(navigation);
         if (steps === null) {
           const opener = openedFrom(document.referrer, window.location.origin);
           if (opener === null) return;

@@ -23,7 +23,8 @@ const LANDINGS = ['/home', '/results', '/work'] as const;
 export type Landing = (typeof LANDINGS)[number];
 
 /**
- * 새 탭으로 연 상세에는 앞 기록이 없고 연 화면의 주소(`document.referrer`)만 남는다. 홈·결과·넣을 공고에서 연 탭이면 그 화면이고, 아니면 null이다.
+ * 새 탭으로 연 상세에는 앞 기록이 없고 연 화면의 주소(`document.referrer`)만 남는다. 홈·결과·넣을 공고에서 연 탭이면 그 화면이고, 아니면 null이다. 보던
+ * 조건은 연 탭에 그대로 남아 있으므로 새 탭에는 옮기지 않는다.
  */
 export function openedFrom(referrer: string, origin: string): Landing | null {
   if (!URL.canParse(referrer)) return null;
