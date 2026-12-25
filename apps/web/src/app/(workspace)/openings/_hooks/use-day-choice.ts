@@ -1,0 +1,32 @@
+/**
+ * @module 책임: 지금 볼 날과 지역을 정한다. 처음 연 날과, 지역을 정할 때 본 목록은 붙들어 둔다 — 보는 동안 새 결과가 들어와 목록을 다시 읽어도 날짜나
+ * 지역이 저절로 바뀌지 않는다(PDR-0040 결정 7).
+ */
+'use client';
+
+import { useState } from 'react';
+
+import { chooseDay, type DayChoice } from '../_utils/day-choice';
+import { dayToOpen, latestReadyDay } from '../_utils/opening-dates';
+import type { OpeningLists } from './use-opening-lists';
+import { useOpeningsScope } from './use-openings-scope';
+import { useOpeningsSearch } from './use-openings-search';
+
+export interface ChosenDay extends DayChoice {
+  /** 주소에 날짜가 없을 때 연 날이다. */
+  readonly landing: string;
+}
+
+export function useDayChoice({ dates, myDays, myDaysArePrevious }: OpeningLists): ChosenDay {
+  const { today } = useOpeningsScope();
+  const { search } = useOpeningsSearch();
+  const [landing] = useState(() => latestReadyDay(dates.days, today) ?? today);
+  const day = dayToOpen(search.day, { from: dates.from, today, landing });
+
+  const key = `${day} ${search.biz.join()}`;
+  const [held, setHeld] = useState({ key, days: dates.days, myDays });
+  const basis = held.key === key || myDaysArePrevious ? held : { key, days: dates.days, myDays };
+  if (basis !== held) setHeld(basis);
+
+  return { ...chooseDay(search, { day, today, dates, myDays, basis }), landing };
+}

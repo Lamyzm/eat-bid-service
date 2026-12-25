@@ -37,8 +37,12 @@ interface NoticeFacts {
   /** 응답의 차례(개찰 예정 시각 순)다. 정렬에서 같은 값끼리의 차례를 정한다. */
   readonly order: number;
   readonly school: string;
-  /** 품목이고, 없으면 공고 제목이다. */
+  /** 품목이고, 없으면 공고 제목이다. 한 칸에 학교 이름과 나란히 쓴다. */
   readonly subject: string;
+  /** 학교 이름을 뺀 공고 제목이다. */
+  readonly title: string;
+  /** 공고가 적은 품목이다. 적지 않은 공고가 있다. */
+  readonly item: string | null;
   /** 공고지역 이름이다(`경남 김해시`). 지역을 모르는 공고는 null이다. */
   readonly place: string | null;
   readonly sidoId: string | null;
@@ -122,11 +126,15 @@ function factsOf(
     .filter((name) => typeof name === 'string')
     .join(' ');
   const measured = auction.state === 'awarded' || auction.state === 'unknown' ? auction : null;
+  const organization = { label: organizationLabel };
+  const subject = noticeSubject({ organization, itemLabel, title });
   return {
     auctionId: auction.auctionId,
     order,
     school: organizationLabel ?? UNNAMED_SCHOOL,
-    subject: noticeSubject({ organization: { label: organizationLabel }, itemLabel, title }).text,
+    subject: subject.text,
+    title: noticeSubject({ organization, itemLabel: null, title }).text,
+    item: subject.kind === 'item' ? subject.text : null,
     place: place === '' ? null : place,
     sidoId: sidoCodeValueId,
     openingTime: timeText(auction.scheduledOpeningAt),

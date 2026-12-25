@@ -3,10 +3,10 @@
 
 import { useCallback, useMemo, type CSSProperties } from 'react';
 
+import { useRemWidth } from '@/shared/lib/use-rem-width';
 import type { Canvas } from '@/shared/ui/plot/canvas';
 
 import { useMovingDots } from '../hooks/use-moving-dots';
-import { useWidth } from '../hooks/use-width';
 import { lookOf, type DotTarget, type MovingDot } from '../utils/moving-dots';
 import { paintLanes } from '../utils/paint-lanes';
 import type { ValueNotice, ValueSide } from '../utils/value-dots';
@@ -28,7 +28,7 @@ export function ValuePlot({
   readonly notices: readonly ValueNotice[];
   readonly side: ValueSide;
 }) {
-  const [measure, width] = useWidth();
+  const [measure, width] = useRemWidth();
   const lanes = width === null ? null : lanesOf(notices.length, width);
   const days = lanes === null ? [] : laneDays(notices, lanes);
   return (

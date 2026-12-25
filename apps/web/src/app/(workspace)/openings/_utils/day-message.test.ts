@@ -1,0 +1,61 @@
+import { describe, expect, test } from 'bun:test';
+
+import { awarded, notice, openingDay, SIDO } from '../__fixtures__/opening-day';
+import { dayMessage } from './day-message';
+import { dayView, type DayWho } from './day-view';
+import { openingNotices } from './opening-notice';
+
+const viewOf = (
+  auctions: Parameters<typeof openingDay>[0],
+  over: { sido?: string | null; who?: DayWho } = {}
+) =>
+  dayView(openingNotices(openingDay(auctions)), new Map(), {
+    sido: null,
+    who: 'all',
+    sort: 'floor',
+    ...over
+  });
+const country = { pane: 'picture', areaName: null, dayTotal: 1, areaTotal: 1 } as const;
+
+describe('그릴 공고가 없을 때의 문장', () => {
+  test('그릴 공고가 있으면 말하지 않는다', () => {
+    expect(dayMessage(viewOf([awarded('1')]), country)).toBeNull();
+  });
+
+  test('개찰이 없는 날은 앞 개찰일로 보낸다', () => {
+    expect(dayMessage(viewOf([]), { ...country, dayTotal: 0, areaTotal: 0 })).toEqual({
+      text: '이날 개찰된 공고가 없어요',
+      action: 'previous-day'
+    });
+  });
+
+  test('고른 지역에 개찰이 없으면 전국으로 보낸다', () => {
+    const view = viewOf([awarded('1')], { sido: SIDO.busan });
+    expect(dayMessage(view, { ...country, areaName: '부산', areaTotal: 0 })).toEqual({
+      text: '이날 부산에서 개찰된 공고가 없어요',
+      action: 'whole-country'
+    });
+  });
+
+  test('넣은 공고가 없으면 고른 지역을 함께 말한다', () => {
+    const view = viewOf([awarded('1')], { who: 'mine' });
+    expect(dayMessage(view, country)?.text).toBe('이날 넣은 공고가 없어요');
+    expect(dayMessage(view, { ...country, areaName: '경남' })).toEqual({
+      text: '이날 경남에 넣은 공고가 없어요',
+      action: 'all-notices'
+    });
+  });
+
+  test('개찰 전 공고만 있으면 아직 결과가 없다고 하고, 표에서는 그 묶음을 보이므로 말하지 않는다', () => {
+    const view = viewOf([notice('1', 'scheduled')]);
+    expect(dayMessage(view, country)?.text).toBe('아직 나온 결과가 없어요');
+    expect(dayMessage(view, { ...country, pane: 'table' })).toBeNull();
+  });
+
+  test('유찰만 있으면 기다리라고 하지 않고 표로 보낸다', () => {
+    expect(dayMessage(viewOf([notice('1', 'failed')]), country)).toEqual({
+      text: '그림으로 그릴 결과가 없어요',
+      action: 'table'
+    });
+  });
+});

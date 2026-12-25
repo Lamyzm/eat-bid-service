@@ -55,6 +55,18 @@ export function notice(
   } as OpeningDayAuctionWire;
 }
 
+/** 서버처럼 그날 공고를 시도와 상태로 센다. */
+function countsOf(auctions: readonly OpeningDayAuctionWire[]): OpeningDayV1Response['bySido'] {
+  const sidos = [...new Set(auctions.map(({ sidoCodeValueId }) => sidoCodeValueId))];
+  return sidos.map((sidoCodeValueId) => {
+    const counts = { scheduled: 0, rosterPending: 0, failed: 0, awarded: 0, unknown: 0 };
+    for (const auction of auctions)
+      if (auction.sidoCodeValueId === sidoCodeValueId)
+        counts[auction.state === 'roster-pending' ? 'rosterPending' : auction.state] += 1;
+    return { sidoCodeValueId, counts };
+  });
+}
+
 export function openingDay(
   auctions: readonly OpeningDayAuctionWire[],
   submitted: Readonly<Record<string, { above?: string; below?: string }>> = {}
@@ -62,7 +74,7 @@ export function openingDay(
   return {
     day: FIXTURE_DAY,
     sidoCodeValueId: null,
-    bySido: [],
+    bySido: countsOf(auctions),
     regions: [
       { codeValueId: SIDO.gyeongnam, scheme: 'eat:sido', code: '48', label: '경남' },
       { codeValueId: SIDO.busan, scheme: 'eat:sido', code: '26', label: '부산' },

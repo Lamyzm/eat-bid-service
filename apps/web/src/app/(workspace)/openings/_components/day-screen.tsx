@@ -1,0 +1,153 @@
+/** @module 책임: 고른 날·지역·범위를 제목 줄과 그림 자리에 이어 준다. 제목과 단추는 고르는 즉시 바뀌고, 그림은 그날의 본문이 온 뒤에 바뀐다. */
+'use client';
+
+import { AccountBusinessPicker } from '@/entities/business-picker/components/account-business-picker';
+
+import { AreaPicker } from '../_area/components/area-picker';
+import { WhoPicker } from '../_area/components/who-picker';
+import { DayCalendar } from '../_dates/components/day-calendar';
+import { DayHeading } from '../_dates/components/day-heading';
+import { useAccountBusinesses } from '../_hooks/use-account-businesses';
+import { useDayBody } from '../_hooks/use-day-body';
+import { useDayChoice } from '../_hooks/use-day-choice';
+import { useDayView } from '../_hooks/use-day-view';
+import { useIntakeMarks } from '../_hooks/use-intake-marks';
+import type { OpeningLists } from '../_hooks/use-opening-lists';
+import { useOpeningsScope } from '../_hooks/use-openings-scope';
+import { useOpeningsSearch } from '../_hooks/use-openings-search';
+import { usePane } from '../_hooks/use-pane';
+import { countIn } from '../_utils/area-rules';
+import { collectedText } from '../_utils/collected-text';
+import { awardedIn, isSameRead } from '../_utils/day-body';
+import { areaCounts } from '../_utils/day-choice';
+import { dayMessage, type DayMessageAction } from '../_utils/day-message';
+import { bodyTotals, dayTotals } from '../_utils/day-totals';
+import { freshResults } from '../_utils/fresh-results';
+import { DayBoard, type MessageButton } from './day-board';
+import { FreshButton } from './fresh-button';
+import { HeadingLayout } from './heading-layout';
+import { OpeningsFrame } from './openings-frame';
+
+export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
+  const { today } = useOpeningsScope();
+  const { search, setSearch } = useOpeningsSearch();
+  const { known, businesses } = useAccountBusinesses();
+  const marks = useIntakeMarks();
+  const pane = usePane();
+  const choice = useDayChoice(lists);
+  const { day, sido, homeSido } = choice;
+  const { read, reread } = useDayBody(choice);
+  // 사업장이 없는 계정은 넣은 공고도 없다. 목록을 못 읽었을 때는 없다고 보지 않는다.
+  const registered = !known || businesses.length > 0;
+  const who = registered ? search.who : 'all';
+  const body = read.kind === 'ready' ? read.body : null;
+  const shown = useDayView(body, { who, sort: search.sort, businessIds: search.biz });
+
+  const { dates, myDays } = lists;
+  const totals = dayTotals(day, dates.days, body);
+  const mineCount =
+    body !== null && shown !== null && isSameRead(body, choice)
+      ? shown.mineCount
+      : countIn(
+          myDays.find((entry) => entry.day === day),
+          sido
+        );
+  const fresh = freshResults(dates.days, {
+    day,
+    today,
+    landing: choice.landing,
+    drawn: body?.day === today ? awardedIn(body) : null
+  });
+  const openDay = (next: string) => void setSearch({ day: next });
+
+  return (
+    <OpeningsFrame
+      heading={
+        <HeadingLayout
+          dates={
+            <DayHeading
+              choice={choice}
+              onDay={openDay}
+              calendar={
+                <DayCalendar
+                  day={day}
+                  days={dates.days.map((entry) => ({
+                    day: entry.day,
+                    count: countIn(entry, sido)
+                  }))}
+                  from={dates.from}
+                  today={today}
+                  onDay={openDay}
+                />
+              }
+            />
+          }
+          fresh={
+            fresh === null ? null : (
+              <FreshButton
+                fresh={fresh}
+                onClick={fresh.kind === 'redraw' ? reread : () => openDay(today)}
+              />
+            )
+          }
+          collected={collectedText(marks?.visible.resultsThrough, { day, today })}
+          area={
+            <AreaPicker
+              sido={sido}
+              homeSido={homeSido}
+              total={totals.total}
+              areas={areaCounts(dates.sidos, totals.bySido)}
+              onArea={(area) => void setSearch({ area })}
+            />
+          }
+          who={
+            <WhoPicker
+              who={who}
+              mineCount={mineCount}
+              registered={registered}
+              onWho={(next) => void setSearch({ who: next })}
+            />
+          }
+          picker={
+            <AccountBusinessPicker
+              businesses={businesses}
+              picked={search.biz}
+              onPick={(biz) => void setSearch({ biz: [...biz] })}
+            />
+          }
+        />
+      }
+    >
+      <DayBoard read={read} shown={shown} homeSido={homeSido} message={message()} />
+    </OpeningsFrame>
+  );
+
+  function message() {
+    if (body === null || shown === null) return null;
+    const drawn = bodyTotals(body);
+    const said = dayMessage(shown.view, {
+      pane,
+      areaName: dates.sidos.find(({ id }) => id === body.sido)?.name ?? null,
+      dayTotal: drawn.total,
+      areaTotal: countIn(drawn, body.sido)
+    });
+    return said === null ? null : { ...said, button: buttonOf(said.action) };
+  }
+
+  function buttonOf(action: DayMessageAction): MessageButton | null {
+    switch (action) {
+      case 'previous-day': {
+        const { previousDay } = choice;
+        return previousDay === null
+          ? null
+          : { label: '앞 개찰일 보기', onClick: () => openDay(previousDay) };
+      }
+      case 'whole-country':
+        return { label: '전국 보기', onClick: () => void setSearch({ area: 'all' }) };
+      case 'all-notices':
+        return { label: '모든 공고 보기', onClick: () => void setSearch({ who: 'all' }) };
+      case 'table':
+        return { label: '표 보기', onClick: () => void setSearch({ view: 'table' }) };
+    }
+  }
+}

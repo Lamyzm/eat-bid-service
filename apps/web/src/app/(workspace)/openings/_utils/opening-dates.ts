@@ -22,14 +22,16 @@ export function latestReadyDay(days: readonly OpeningDate[], today: string): str
   return days.findLast((entry) => entry.day <= today && readyToOpen(entry, today))?.day ?? null;
 }
 
-/** 주소의 날짜를 여는 날로 바꾼다. 앞으로 올 날과 목록보다 이른 날은 가장 최근 개찰일로 보낸다. */
+/** 주소의 날짜를 여는 날로 바꾼다. 앞으로 올 날과 목록보다 이른 날은 처음 여는 날로 보낸다. */
 export function dayToOpen(
   requested: string | null,
-  { from, days }: { readonly from: string; readonly days: readonly OpeningDate[] },
-  today: string
-): string | null {
-  if (requested !== null && requested <= today && requested >= from) return requested;
-  return latestReadyDay(days, today);
+  {
+    from,
+    today,
+    landing
+  }: { readonly from: string; readonly today: string; readonly landing: string }
+): string {
+  return requested !== null && requested <= today && requested >= from ? requested : landing;
 }
 
 /** 고른 지역과 범위에 공고가 있는 옆 날이다. 없으면 null이고 화살표가 멈춘다. */

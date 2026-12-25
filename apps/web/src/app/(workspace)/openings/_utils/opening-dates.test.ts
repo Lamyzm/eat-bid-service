@@ -24,16 +24,15 @@ describe('처음 여는 날', () => {
     ]);
   });
 
-  test('앞으로 올 날과 목록보다 이른 날은 가장 최근 개찰일로 보낸다', () => {
-    const list = { from: '2025-11-25', days: PAST };
-    const open = (day: string | null) => dayToOpen(day, list, TODAY);
+  test('앞으로 올 날과 목록보다 이른 날은 처음 여는 날로 보낸다', () => {
+    const range = { from: '2025-11-25', today: TODAY, landing: '2026-11-23' };
+    const open = (day: string | null) => dayToOpen(day, range);
     expect([open(null), open('2026-12-01'), open('2024-01-02')]).toEqual([
       '2026-11-23',
       '2026-11-23',
       '2026-11-23'
     ]);
     expect(open('2026-11-22')).toBe('2026-11-22');
-    expect(dayToOpen(null, { from: '2025-11-25', days: [] }, TODAY)).toBeNull();
   });
 
   test('화살표는 고른 지역에 공고가 있는 날로 건너뛰고 오늘 뒤로는 가지 않는다', () => {
