@@ -1,15 +1,8 @@
 /**
- * @module 책임: 넣을 공고 화면의 세 operation(조건을 건 목록·조건 건수·바뀐 줄)을 계약 query로 호출하고, 남의 사업장(403)을 결과 값으로
- * 돌려준다. 세 호출이 같은 조건 object를 받아 조건 판의 숫자·목록 줄·끼워 넣는 새 줄이 같은 집합을 말하게 한다.
+ * @module 책임: 계정 사업장의 넣을 공고 목록(값 칸 포함)을 조건과 함께 계약 query로 호출하고, 남의 사업장(403)을 결과 값으로 돌려준다. 지역 분석 화면과
+ * 공고 상세가 쓴다. 넣을 공고 화면은 전체 공고 목록(`api/auctions`)을 쓴다.
  */
-import {
-  myBidBoardArrivalsV1Operations,
-  myBidBoardFacetsV1Operations,
-  myBidBoardV1Operations,
-  type MyBidBoardArrivalsV1Response,
-  type MyBidBoardFacetsV1Response,
-  type MyBidBoardV1Response
-} from '@eatbid/contracts/api/v1/me';
+import { myBidBoardV1Operations, type MyBidBoardV1Response } from '@eatbid/contracts/api/v1/me';
 import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
 
 import type { ContractRequest } from '../_transport/request-contract';
@@ -24,10 +17,6 @@ export interface WorkBoardConditions {
 export type WorkBoardRead =
   | { readonly kind: 'board'; readonly response: MyBidBoardV1Response }
   // 이 계정의 사업장이 아닌 `businessId`이거나 계정 초기화 전이다. 화면은 권한 없음으로 말한다.
-  | { readonly kind: 'forbidden' };
-
-export type WorkFacetsRead =
-  | { readonly kind: 'facets'; readonly response: MyBidBoardFacetsV1Response }
   | { readonly kind: 'forbidden' };
 
 function conditionQuery(conditions: WorkBoardConditions) {
@@ -71,34 +60,4 @@ export async function getWorkBoardWith(
     if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
     throw error;
   }
-}
-
-export async function getWorkFacetsWith(
-  request: ContractRequest,
-  input: { readonly conditions: WorkBoardConditions; readonly signal?: AbortSignal }
-): Promise<WorkFacetsRead> {
-  const operation = myBidBoardFacetsV1Operations.getMyBidBoardFacets;
-  const query = operation.querySchema.parse(conditionQuery(input.conditions));
-  try {
-    return {
-      kind: 'facets',
-      response: await request({ operation, path: undefined, query, signal: input.signal })
-    };
-  } catch (error) {
-    if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
-    throw error;
-  }
-}
-
-/**
- * 바뀐 줄은 조건 없이 계정 범위 전체로 묻는다. 조건 밖의 새 공고도 받아야 머리가 `지금 조건 밖 N건`을 말할 수 있다 — 조건을 실어 물으면
- * 서버가 조건 밖 줄을 빼고 주어 그 사실이 사라진다. 줄 몸과 값은 조건을 실은 목록 읽기(`ids`)로만 받는다.
- */
-export async function listWorkArrivalsWith(
-  request: ContractRequest,
-  input: { readonly sinceBuildId: string; readonly signal?: AbortSignal }
-): Promise<MyBidBoardArrivalsV1Response> {
-  const operation = myBidBoardArrivalsV1Operations.listMyBidBoardArrivals;
-  const query = operation.querySchema.parse({ sinceBuildId: input.sinceBuildId });
-  return await request({ operation, path: undefined, query, signal: input.signal });
 }

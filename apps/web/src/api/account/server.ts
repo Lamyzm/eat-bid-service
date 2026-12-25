@@ -33,6 +33,7 @@ import {
   type OrganizationAuctionLedgerInput
 } from './get-organization-auction-ledger';
 import { homeServerReadsWith } from './home-reads';
+import { noticeServerReadsWith } from './notices';
 import { resultBoardServerReadsWith } from './result-board-reads';
 import { listMyBusinessesWith } from './my-businesses';
 import {
@@ -50,13 +51,7 @@ import {
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 import { listMyAreaAwardsWith, type MyAreaAwardsRead } from './my-results';
-import {
-  getWorkBoardWith,
-  getWorkFacetsWith,
-  type WorkBoardConditions,
-  type WorkBoardRead,
-  type WorkFacetsRead
-} from './work-board';
+import { getWorkBoardWith, type WorkBoardConditions, type WorkBoardRead } from './work-board';
 
 /**
  * 세션 의존 조회에는 `use cache`를 두지 않는다. 이 응답은 쿠키마다 다르고 캐시 경계 안에서는 쿠키를
@@ -170,7 +165,6 @@ export async function getMyBidBoardFromServer(
 ): Promise<MyBidBoardRead> {
   return await getMyBidBoardWith(privateServerHeavyRequest, input);
 }
-
 export type { MyBidBoardRead };
 
 /**
@@ -182,7 +176,6 @@ export async function getBusinessAuctionLedgerFromServer(
 ): Promise<BusinessAuctionLedgerRead> {
   return await getBusinessAuctionLedgerWith(privateServerHeavyRequest, input);
 }
-
 export type { BusinessAuctionLedgerRead };
 
 /** 심화 분석 내 지역 목록이다. 계정 사업장의 참가제한지역 합집합마다 미리 센 요약 한 줄이라 가볍다. */
@@ -198,7 +191,6 @@ export async function getMyAreaRecordFromServer(
 ): Promise<MyAreaRecordRead> {
   return await getMyAreaRecordWith(privateServerRequest, input);
 }
-
 export type { MyAreaRecordRead, MyAreasOverviewRead };
 
 /**
@@ -236,15 +228,7 @@ export async function getWorkBoardFromServer(
   return await getWorkBoardWith(privateServerHeavyRequest, { conditions });
 }
 
-/** 조건 판의 칸마다 걸리는 공고 수다. 못 읽어도 목록은 그린다 — 판의 숫자만 비운다. */
-export async function getWorkFacetsFromServer(
-  conditions: WorkBoardConditions
-): Promise<WorkFacetsRead> {
-  return await getWorkFacetsWith(privateServerRequest, { conditions });
-}
-
-export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead };
-export { workBoardQueryKeys } from './work-board-queries';
+export type { WorkBoardConditions, WorkBoardRead };
 
 /** 결과 화면 `내 지역 다른 공고` 첫 쪽이다. */
 export async function listMyAreaAwardsFromServer(
@@ -259,6 +243,9 @@ export { myResultsQueryKeys } from './my-results-queries';
 export const { getMyHomeFromServer, getMyWinnerRankingFromServer } =
   homeServerReadsWith(privateServerHeavyRequest);
 export { myHomeQueryKeys } from './home-queries';
+/** 넣을 공고의 목록과 건수가 이 답(최근 넣은 지역)을 기다려 첫 화면에서 가장 먼저 읽는다. */
+export const { summarizeMyBidHistoryFromServer } = noticeServerReadsWith(privateServerRequest);
+export { myNoticeQueryKeys } from './notice-queries';
 /** 결과 펼침판의 접은 칸 여섯이다. 사업장 열 곳의 한 해 줄까지 세므로 무거운 읽기 길을 쓴다. */
 export const {
   getResultPeriodsFromServer,
