@@ -16,8 +16,9 @@ import { myValueMethodWinsV1ResponseSchema, valueMethodSchema } from "./value-me
  * - `businesses` 사업장마다 방식 넷의 견준 공고·낙찰 수(`businesses`). 결과 `그달 낙찰` 사업장별 표의 eatbid 열.
  * - `years` 방식마다 해마다 숫자(`methods[].years`). 결과 `월별 낙찰`의 연도별 표.
  * - `title` 놓친 공고 줄의 공고 제목(`missed.rows[].title`, #1182). 품목이 적히지 않은 공고를 화면이 제목으로 가린다.
+ * - `selected-source` 그 달 선정 줄이 어느 방식의 줄과 똑같은지(`selectedSource`, #1416). 화면이 `eatbid 추천`과 그 방식을 한 줄로 합칠지 정한다.
  */
-export const MY_VALUE_METHOD_WINS_INCLUDES = ["businesses", "years", "title"] as const;
+export const MY_VALUE_METHOD_WINS_INCLUDES = ["businesses", "years", "title", "selected-source"] as const;
 export const myValueMethodWinsIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_VALUE_METHOD_WINS_INCLUDES)).min(1).max(MY_VALUE_METHOD_WINS_INCLUDES.length),
