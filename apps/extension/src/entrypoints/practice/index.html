@@ -11,6 +11,8 @@
   - 마감 공고는 넣을 수 없다는 판정이지만 금액 칸이 그대로 있다(진짜 eaT도 그렇다). 입찰 단추는 만들지 않는다.
   - 입찰금액 칸은 Nexacro MaskEdit처럼 칸 값(value)과 화면 글자가 따로 있고, 포커스를 가진 칸의 keyup에서만 옆 투찰률 표시를
     eaT와 같은 식(기초가격 대비, 소수 셋째 자리 버림)으로 고친다. 단가계약 묶음, 칸 없음, 합성 키를 무시하는 변형이 있다.
+  - `/eat/start`로 열면 eaT 첫 화면이다. 로그인 전으로 시작해 로그인·로그아웃과 창 여닫기를 눌러 볼 수 있고, 로그인은 같은 주소의 새 탭에도
+    이어진다. 다른 주소에서는 이 단추들을 보이지 않는다.
   - 입찰 단추 자리: 확장은 이 단추를 누르지 않는다(ADR 0077). 단추 id는 eaT의 진짜 이름을 쓰지 않는다. 이 화면도 확장
     산출물이라 저장 주소·입찰 단추 이름 금지 검사를 똑같이 받는다.
 -->
@@ -30,46 +32,55 @@
         <div id="mainframe.VFS_MAIN.CF_TOP.form.div_dtlInfoLogin.form.btn_userName">숨은 머리</div>
       </div>
     </header>
-    <main id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form">
+    <nav data-testid="fake-controls" aria-label="연습 단추" hidden>
+      <button data-testid="fake-sign-in" type="button" hidden>로그인(연습)</button>
+      <button data-testid="fake-sign-out" type="button" hidden>로그아웃(연습)</button>
+      <button data-testid="fake-open-from-list" type="button" hidden>목록에서 공고 나 열기(연습)</button>
+      <button data-testid="fake-close" type="button" hidden>공고 화면 닫기(연습)</button>
+    </nav>
+    <section data-testid="fake-home" hidden>
+      <p>eaT 첫 화면(연습)</p>
+    </section>
+    <main id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form">
       <section data-testid="fake-list" hidden>
         <p>공고 목록(연습)</p>
       </section>
       <section data-testid="fake-detail">
-        <div id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form">
-          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo:input">공고번호-차수</label>
+        <div id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form">
+          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo:input">공고번호-차수</label>
           <input
-            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo:input"
+            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo:input"
             data-testid="fake-bid-number"
             readonly
           />
         </div>
         <p data-testid="fake-view-only-note" hidden>연습: 이 화면에서는 넣을 수 없어요. 내공고현황에서 연 화면에서 넣어요.</p>
         <section
-          id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form"
+          id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form"
           data-testid="fake-unit-price-row"
           hidden
         >
-          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form.mse_ctrtUpr:input">입찰단가(원)</label>
+          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form.mse_ctrtUpr:input">입찰단가(원)</label>
           <input
-            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form.mse_ctrtUpr:input"
+            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form.mse_ctrtUpr:input"
             data-testid="fake-unit-price"
             inputmode="numeric"
             autocomplete="off"
           />
         </section>
         <section
-          id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form"
+          id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form"
           data-testid="fake-amount-row"
         >
-          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input">입찰금액(원)</label>
+          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input">입찰금액(원)</label>
           <input
-            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input"
+            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input"
             data-testid="fake-amount"
             inputmode="numeric"
             autocomplete="off"
           />
           <span
-            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.sta_expBidPct:text"
+            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win2310200.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.sta_expBidPct:text"
             data-testid="fake-bid-rate"
           ></span>
         </section>

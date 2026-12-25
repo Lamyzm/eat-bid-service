@@ -60,14 +60,14 @@ function isDecimal(value: unknown): value is { toString(): string } {
   return property(value, '_type_name') === 'Decimal';
 }
 
-function text(value: unknown): string | null {
+export function text(value: unknown): string | null {
   if (typeof value === 'string') return value;
   // 개발자 안내서가 정한 꺼내는 길은 toString()이다. valueOf()·Number()는 부동소수로 뭉개므로 쓰지 않는다.
   if (isDecimal(value)) return value.toString();
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : null;
 }
 
-function firstRow(dataset: unknown, column: string): string | null {
+export function firstRow(dataset: unknown, column: string): string | null {
   const rows = asDataset(dataset);
   if (rows === null || rows.getRowCount() < 1) return null;
   return text(rows.getColumn(0, column));
@@ -97,7 +97,7 @@ function descend(form: unknown, path: readonly string[]): unknown {
 }
 
 /** Nexacro 표시 속성은 불(boolean)이거나 "false" 같은 글자다. */
-function isOff(value: unknown): boolean {
+export function isOff(value: unknown): boolean {
   return value === false || value === 'false';
 }
 
