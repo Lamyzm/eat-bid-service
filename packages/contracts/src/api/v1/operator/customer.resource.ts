@@ -9,6 +9,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { accountPassEventKindSchema, accountPassGrantReasonSchema, maxAccountPassMonths } from "./account-pass.resource";
+import { businessSlotCountSchema } from "./business-slots.resource";
 
 /** 한 쪽 줄 수다. 서버가 거르고 자르고 센다 — 화면이 전체를 받아 걸러 그리지 않는다(admin-area §12). */
 export const operatorCustomerPageSize = 50;
@@ -19,9 +20,10 @@ export const operatorCustomerEndingWindowDays = 7;
 
 /**
  * 목록 상태 칩이다. 칩이 곧 거르기다(admin-area §7). `no-value`는 이용권이 있는데 값을 못 받는 사업장이 있는 고객이다.
- * 화면 말은 `전체 · 새 고객 · 이용 중 · 만료 7일 전 · 만료 · 값 못 받는 사업장`이다.
+ * `over`는 정한 사업장 칸 수보다 많이 등록한 고객이고, 칸 수를 정하지 않은 고객은 들지 않는다(ADR 0146).
+ * 화면 말은 `전체 · 새 고객 · 이용 중 · 만료 7일 전 · 만료 · 값 못 받는 사업장 · 칸 초과`이다.
  */
-export const operatorCustomerStateFilterSchema = z.enum(["all", "new", "active", "ending", "expired", "no-value"])
+export const operatorCustomerStateFilterSchema = z.enum(["all", "new", "active", "ending", "expired", "no-value", "over"])
   .meta({ id: "OperatorCustomerStateFilter" });
 /** 최근 변경(이용권 기록) 거르기다. 기본은 전체다 — 칩과 겹쳐 고객을 놓치지 않게 한다. */
 export const operatorCustomerChangedFilterSchema = z.enum(["all", "today", "week"]).meta({ id: "OperatorCustomerChangedFilter" });
@@ -38,6 +40,8 @@ export const operatorCustomerListQuerySchema = z.strictObject({
   changed: operatorCustomerChangedFilterSchema.default("all"),
   sort: operatorCustomerSortSchema.default("ends"),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
+  /** `business-slots`면 줄마다 `businessSlots`, 칩 수에 `over`를 더 싣는다. 보내지 않은 요청의 응답은 그대로다 — 배포 사이의 옛 화면이 모르는 key를 거절한다. */
+  include: z.literal("business-slots").optional(),
 }).meta({ id: "OperatorCustomerListQuery" });
 
 /**
@@ -98,6 +102,8 @@ export const operatorCustomerSummarySchema = z.strictObject({
   // 가장 최근 이용권 줄의 입금자다. 비어 있으면 화면이 `입금자 적기`를 보인다.
   payerName: z.string().max(100).nullable(),
   businessCount: nonNegativeCountSchema,
+  // `include=business-slots`로 물은 요청에만 있다. null이면 칸 수를 정하지 않은 고객이다. `businessCount`가 더 크면 칸 초과다.
+  businessSlots: businessSlotCountSchema.nullable().optional(),
   // 같은 사업자번호가 다른 고객에도 살아 있게 등록된 사업장 수다.
   sameNumberBusinessCount: nonNegativeCountSchema,
   // 이용권이 있는데 값을 못 받는 사업장 수다. 이용권이 없거나 끝난 고객은 0이다 — 그 원인은 이용권 상태가 말한다.
@@ -117,6 +123,8 @@ export const operatorCustomerStateCountsSchema = z.strictObject({
   ending: nonNegativeCountSchema,
   expired: nonNegativeCountSchema,
   noValue: nonNegativeCountSchema,
+  // `include=business-slots`로 물은 요청에만 있다.
+  over: nonNegativeCountSchema.optional(),
 }).meta({ id: "OperatorCustomerStateCounts" });
 
 /**

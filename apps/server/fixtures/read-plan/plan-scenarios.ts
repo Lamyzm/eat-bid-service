@@ -20,6 +20,7 @@ import {
   recentBiddersQuery,
   valueSplitStateQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
+import { areaBusinessesQuery } from "../../src/modules/procurement/area-capacity/infrastructure/drizzle/drizzle-area-customer-reader";
 import { DrizzleValueOrderReader } from "../../src/modules/procurement/value-order/infrastructure/drizzle/drizzle-value-order-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
@@ -936,6 +937,12 @@ export const planScenarios: readonly PlanScenario[] = [
         auctionAttemptIds, pairs: [{ auctionAttemptId: samples.auctionAttemptId, supplierPartyId: samples.supplierPartyId }], ...windowBefore(samples, 365),
       });
     }),
+  },
+  {
+    reader: procurementFeature("area-capacity", "drizzle-area-customer-reader.ts"),
+    name: "운영자 지역별 고객 — 사업장마다 지난 1년 가장 많이 넣은 지역",
+    run: ({ database, samples }) =>
+      database.execute(areaBusinessesQuery({ workspaceIds: [samples.workspaceId], ...windowBefore(samples, 365) })),
   },
   {
     reader: procurementFeature("notice-board", "drizzle-recent-bid-area-reader.ts"),

@@ -102,7 +102,7 @@ export class OperatorCustomerController {
     @Query(new StandardSchemaPipe(list.querySchema)) query: OperatorCustomerListQuery,
   ): Promise<OperatorCustomerListV1Response> {
     try {
-      return toOperatorCustomerListResponse(await this.runner.run(this.browse.list(query)));
+      return toOperatorCustomerListResponse(await this.runner.run(this.browse.list(query)), query.include === "business-slots");
     } catch (error) {
       return translate(error);
     }

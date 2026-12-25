@@ -41,7 +41,7 @@ function pass(summary: OperatorPassSummary): OperatorCustomerV1Response["pass"] 
   };
 }
 
-function item(view: OperatorCustomerSummaryView): OperatorCustomerListV1Response["items"][number] {
+function item(view: OperatorCustomerSummaryView, withSlots: boolean): OperatorCustomerListV1Response["items"][number] {
   return {
     workspaceId: bigintText(view.workspaceId),
     name: view.name,
@@ -49,6 +49,7 @@ function item(view: OperatorCustomerSummaryView): OperatorCustomerListV1Response
     loginEmails: [...view.loginEmails],
     payerName: view.pass.payerName,
     businessCount: view.businessCount,
+    ...(withSlots ? { businessSlots: view.businessSlots } : {}),
     sameNumberBusinessCount: view.sameNumberBusinessCount,
     noValueBusinessCount: view.noValueBusinessCount,
     isNew: view.isNew,
@@ -57,13 +58,15 @@ function item(view: OperatorCustomerSummaryView): OperatorCustomerListV1Response
   };
 }
 
-export function toOperatorCustomerListResponse(view: OperatorCustomerPageView): OperatorCustomerListV1Response {
+/** 칸 수 칸은 물은 요청에만 싣는다. 배포 사이의 옛 화면은 모르는 key가 있는 응답을 거절한다. */
+export function toOperatorCustomerListResponse(view: OperatorCustomerPageView, withSlots: boolean): OperatorCustomerListV1Response {
+  const { over, ...counts } = view.counts;
   return {
-    items: view.items.map(item),
+    items: view.items.map((row) => item(row, withSlots)),
     total: view.total,
     page: view.page,
     pageSize: operatorCustomerPageSize,
-    counts: view.counts,
+    counts: withSlots ? { ...counts, over } : counts,
     asOf: instantText(view.asOf),
   };
 }

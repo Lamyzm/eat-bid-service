@@ -70,6 +70,7 @@ export interface OperatorCustomerSummaryView {
   readonly createdAt: Temporal.Instant;
   readonly loginEmails: readonly string[];
   readonly businessCount: number;
+  readonly businessSlots: number | null;
   readonly sameNumberBusinessCount: number;
   readonly noValueBusinessCount: number;
   readonly isNew: boolean;
@@ -317,6 +318,7 @@ function summary(row: OperatorCustomerRow, history: AccountPassHistory | undefin
     createdAt: row.createdAt,
     loginEmails: row.loginEmails,
     businessCount: row.businessCount,
+    businessSlots: row.businessSlots,
     sameNumberBusinessCount: row.sameNumberBusinessCount,
     noValueBusinessCount: live ? row.blockedBusinessCount : 0,
     isNew: row.isNew,

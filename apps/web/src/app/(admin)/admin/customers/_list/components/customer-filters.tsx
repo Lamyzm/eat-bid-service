@@ -23,7 +23,8 @@ import { customerQueryMaxLength } from '../hooks/use-customer-list';
 
 const CHIPS: readonly {
   readonly state: CustomerStateFilter;
-  readonly count: keyof OperatorCustomerStateCounts;
+  // `over`는 칸 수를 함께 물은 응답에만 있는 수라 이 목록의 칩이 되지 않는다.
+  readonly count: Exclude<keyof OperatorCustomerStateCounts, 'over'>;
   readonly text: string;
 }[] = [
   { state: 'all', count: 'all', text: '전체' },

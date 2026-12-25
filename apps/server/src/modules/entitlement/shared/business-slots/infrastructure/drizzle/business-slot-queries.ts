@@ -3,12 +3,11 @@
  *
  * 이용권 발급과 칸 수 바꾸기가 함께 쓴다. 둘 다 계정 행을 `FOR UPDATE`로 잠근 transaction 안에서 부른다 — 읽은 칸 수와 더하는 줄 사이에 다른
  * 운영자나 고객의 등록이 끼어들면 같은 값을 두 번 저장하거나 옛 사업장 수로 정하게 된다.
- *
- * "지금 칸 수는 가장 나중 줄"이라는 규칙을 account의 칸 초과 사건(`operator-event-queries.ts`)도 직접 읽는다. 이 규칙을 바꾸면 그 문장도 함께 바꾼다.
  */
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { decidedBusinessSlots } from "../../../../../../platform/database/decided-business-slots";
 import { firstRow } from "../../../../../../platform/database/sql-values";
 import type { BusinessSlotStanding } from "../../domain/business-slots";
 
@@ -19,11 +18,7 @@ interface SlotDatabase {
 
 export async function readBusinessSlotStanding(database: SlotDatabase, workspaceId: bigint): Promise<BusinessSlotStanding> {
   const row = await firstRow<{ readonly slots: number | null; readonly active_business_count: number }>(database, sql`
-    select (select change.slots
-              from app.account_business_slot_change change
-             where change.workspace_id = ${workspaceId}::bigint
-             order by change.account_business_slot_change_id desc
-             limit 1) as slots,
+    select ${decidedBusinessSlots(sql`${workspaceId}::bigint`)} as slots,
            (select count(*)::int
               from app.registered_business registration
              where registration.workspace_id = ${workspaceId}::bigint and registration.revoked_at is null) as active_business_count

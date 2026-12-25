@@ -59,6 +59,7 @@ import { operatorSharedCustomerV1OperationRegistry } from "./v1/operator/shared-
 import { operatorValueOrderV1OperationRegistry } from "./v1/operator/value-order.operations";
 import { operatorFirmSalesV1OperationRegistry } from "./v1/operator/firm-sales.operations";
 import { operatorAreaCapacityV1OperationRegistry } from "./v1/operator/area-capacity.operations";
+import { operatorAreaCustomerV1OperationRegistry } from "./v1/operator/area-customer.operations";
 import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-area.operations";
 import { operatorBusinessSlotsV1OperationRegistry } from "./v1/operator/business-slots.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
@@ -190,9 +191,10 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorFirmSalesV1OperationRegistry,
   // 운영자가 투찰 기록 없는 사업장의 넣을 공고 지역을 정하고, 지역 모르는 사업장을 할 일로 본다(#482).
   ...operatorBusinessAreaV1OperationRegistry,
-  // 계정의 사업장 칸 수와 지역마다 받을 고객 사업장 수다. 막지 않고 운영자가 본다(ADR 0146).
+  // 계정의 사업장 칸 수, 지역마다 받을 고객 사업장 수와 지금 고객 사업장이다. 막지 않고 운영자가 본다(ADR 0146).
   ...operatorBusinessSlotsV1OperationRegistry,
   ...operatorAreaCapacityV1OperationRegistry,
+  ...operatorAreaCustomerV1OperationRegistry,
   // 영업 상담 중인 업체를 한 곳씩 넣어 재생 성적을 보는 확인 대상이다(ADR 0090 결정 8).
   ...operatorValueCheckV1OperationRegistry,
   // 운영자 수집 관제다. 기준 표·회차·위반 원장을 판정 없이 그대로 읽는다(ADR 0092 결정 5, #574).

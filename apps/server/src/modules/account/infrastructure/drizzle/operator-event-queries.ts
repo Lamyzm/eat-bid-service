@@ -12,6 +12,7 @@
 import { sql } from "drizzle-orm";
 
 import type { RegisteredBusinessRecord } from "../../application/account-repository";
+import { decidedBusinessSlots } from "../../../../platform/database/decided-business-slots";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { identifier, rows, type AccountDatabase } from "./account-sql";
 
@@ -57,8 +58,8 @@ export async function recordNewCustomerIfFirst(
  * 등록을 마친 사업장 수가 운영자가 정한 칸 수보다 많으면 한 줄을 남긴다(ADR 0146 결정 4). 등록의 결과는 바꾸지 않는다 — 넘은 사업장도 등록되고 값을
  * 받는다. 칸 수를 정한 적이 없는 계정은 남기지 않는다.
  *
- * 칸 수는 entitlement가 쓰는 표에서 직접 읽는다. 이용권 모듈이 이 모듈의 등록·사건 함수를 쓰므로 거꾸로 import하면 두 모듈이 서로를 부른다. 호출자가
- * 계정 행을 잠갔고 칸 수를 쓰는 쪽도 같은 행을 잠그므로, 여기서 읽는 칸 수는 이 등록이 끝날 때까지 바뀌지 않는다.
+ * 칸 수를 쓰는 표는 entitlement의 것이라 읽는 규칙은 공용 조각에서 가져온다. 이용권 모듈이 이 모듈의 등록·사건 함수를 쓰므로 거꾸로 import하면 두
+ * 모듈이 서로를 부른다. 호출자가 계정 행을 잠갔고 칸 수를 쓰는 쪽도 같은 행을 잠그므로, 여기서 읽는 칸 수는 이 등록이 끝날 때까지 바뀌지 않는다.
  */
 export async function recordBusinessSlotsExceededIfOver(transaction: AccountDatabase, workspaceId: bigint): Promise<void> {
   await transaction.execute(sql`
@@ -67,11 +68,7 @@ export async function recordBusinessSlotsExceededIfOver(transaction: AccountData
       from (select count(*)::int as active_count
               from app.registered_business
              where workspace_id = ${workspaceId}::bigint and revoked_at is null) registered
-      cross join (select slots
-                    from app.account_business_slot_change
-                   where workspace_id = ${workspaceId}::bigint
-                   order by account_business_slot_change_id desc
-                   limit 1) decided
+      cross join (select ${decidedBusinessSlots(sql`${workspaceId}::bigint`)} as slots) decided
      where registered.active_count > decided.slots
   `);
 }

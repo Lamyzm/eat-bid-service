@@ -20,6 +20,8 @@ export * from "./business-slots.operations";
 export * from "./business-slots.resource";
 export * from "./area-capacity.operations";
 export * from "./area-capacity.resource";
+export * from "./area-customer.operations";
+export * from "./area-customer.resource";
 export * from "./firm.operations";
 export * from "./firm.resource";
 export * from "./firm-ledger.operations";

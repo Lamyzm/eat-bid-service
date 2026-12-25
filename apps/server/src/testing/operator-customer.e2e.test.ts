@@ -9,7 +9,7 @@ import { Temporal } from "@eatbid/domain";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
 import type { AccountRepository } from "../modules/account/application/account-repository";
-import type { OperatorCustomerReader } from "../modules/account/application/operator-customer-reader";
+import type { OperatorCustomerReader, OperatorCustomerRow } from "../modules/account/application/operator-customer-reader";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 
@@ -35,8 +35,11 @@ const accountRepository = {
   },
 } as unknown as AccountRepository;
 
-/** 부르면 기록만 한다. 고객 4 하나만 있고 사업장·이용권이 없다. */
-function countingReader(calls: string[], options: { readonly failing?: boolean } = {}): OperatorCustomerReader {
+/** 부르면 기록만 한다. 고객 4 하나만 있고 사업장·이용권이 없다. 목록은 `rows`를 준 시험에서만 줄이 있다. */
+function countingReader(
+  calls: string[],
+  options: { readonly failing?: boolean; readonly rows?: readonly OperatorCustomerRow[] } = {},
+): OperatorCustomerReader {
   const fail = () => {
     if (options.failing === true) throw new Error("db down");
   };
@@ -44,7 +47,7 @@ function countingReader(calls: string[], options: { readonly failing?: boolean }
     findPage: async (filter) => {
       calls.push(`page:${filter.state}:${filter.sort}:${filter.offset}:${filter.query?.text ?? ""}`);
       fail();
-      return { rows: [], histories: new Map(), total: 0, counts: { all: 0, new: 0, active: 0, ending: 0, expired: 0, noValue: 0 } };
+      return { rows: options.rows ?? [], histories: new Map(), total: options.rows?.length ?? 0, counts: { all: 0, new: 0, active: 0, ending: 0, expired: 0, noValue: 0, over: 0 } };
     },
     findNoteMatches: async (filter) => {
       calls.push(`notes:${filter.query?.text ?? ""}`);
@@ -149,6 +152,24 @@ describe("운영자 고객 조회 HTTP 경계", () => {
       expect((await request(server).get(`${listPath}?page=0`)).status).toBe(400);
     });
     expect(calls).toEqual(["page:all:ends:0:", "page:ending:name:50:해들"]);
+  });
+
+  test("칸 수는 물은 요청의 줄과 칩 수에만 있고, 묻지 않은 응답의 key는 지금 화면이 아는 그대로다", async () => {
+    const row: OperatorCustomerRow = {
+      workspaceId: 4n, operatorName: null, representativeLabel: null, createdAt: Temporal.Instant.from("2026-12-08T00:00:00Z"), loginEmails: [],
+      businessCount: 6, businessSlots: 5, sameNumberBusinessCount: 0, blockedBusinessCount: 0, isNew: false, monthBidCount: 0,
+    };
+    await withServer({ grants: granted, reader: countingReader([], { rows: [row, { ...row, workspaceId: 5n, businessSlots: null }] }) }, async (server) => {
+      const plain = await request(server).get(listPath);
+      expect(plain.status).toBe(200);
+      expect(plain.body.items.map((item: object) => "businessSlots" in item)).toEqual([false, false]);
+      expect("over" in plain.body.counts).toBe(false);
+      const asked = await request(server).get(`${listPath}?include=business-slots&state=over`);
+      expect(asked.status).toBe(200);
+      expect(asked.body.items.map((item: { businessSlots: number | null }) => item.businessSlots)).toEqual([5, null]);
+      expect(asked.body.counts.over).toBe(0);
+      expect((await request(server).get(`${listPath}?include=phone`)).status).toBe(400);
+    });
   });
 
   test("기록 조각 조회는 고객 한 명 경로와 겹치지 않고, 검색어를 걷어 묻고 빈 검색어는 400, 운영자가 아니면 403이다", async () => {
