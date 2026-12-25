@@ -301,8 +301,8 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       const narrow = await widthOf();
       const before = await rest();
       await search.click();
-      // 빈자리가 있는 창에서는 이름을 열두 자 넘게 적을 만큼 넓어진다. 태블릿과 휴대폰에서는 처음부터 남는 폭을 다 쓴다.
-      await expect.poll(widthOf).toBeGreaterThanOrEqual(size.width === 1024 ? 160 : 210);
+      // 빈자리가 있는 창에서는 이름을 열두 자 넘게 적을 만큼 넓어진다. 태블릿과 휴대폰에서는 처음부터 남는 폭을 다 쓴다. 제목의 글꼴에 따라 몇 px 달라 여유를 둔다.
+      await expect.poll(widthOf).toBeGreaterThanOrEqual(size.width === 1024 ? 150 : 195);
       if (size.width > 1024) expect(narrow).toBeLessThan(200);
       // 넓어지는 동안의 폭이 아니라 다 넓어진 폭을 잰다.
       let last = -1;
