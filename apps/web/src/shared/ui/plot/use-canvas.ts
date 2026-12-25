@@ -3,7 +3,7 @@
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
-import { fitCanvas, watchCanvas, type Canvas } from '@/app/(workspace)/results/_utils/canvas';
+import { fitCanvas, watchCanvas, type Canvas } from './canvas';
 
 /** @param paint 바뀌면 다시 그린다. 부르는 쪽이 `useCallback`으로 묶는다. */
 export function useCanvas(paint: (canvas: Canvas) => void): RefObject<HTMLCanvasElement | null> {

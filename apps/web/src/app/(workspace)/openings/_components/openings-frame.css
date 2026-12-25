@@ -1,0 +1,70 @@
+/* 전국 개찰의 자리다(#1453): 제목 줄, 그림 자리, 고른 공고의 정보 줄. 그림 자리는 남은 높이를 모두 쓰고, 안에 무엇이 서도 크기가 바뀌지 않는다. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='day-stage'] {
+    /* 그림 위에 뜨는 단추 줄이 차지하는 높이다. 그림의 상자(`layout.ts`의 BOX_TOP)와 표가 그 아래에서 시작한다. */
+    --bar: 3.1875rem;
+    position: relative;
+    height: max(26rem, 100dvh - 21rem);
+    border-radius: 1.5rem;
+    background-color: var(--tile-ground);
+    color: var(--tile-ink);
+  }
+  [data-slot='day-bar'] {
+    position: absolute;
+    z-index: 1;
+    inset: 0.4375rem 0.75rem auto;
+    display: flex;
+    height: 2.375rem;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  /* 불러오는 동안 canvas가 그리는 빈 상자와 같은 자리다. 서버가 그린 첫 화면에는 canvas가 없다. */
+  [data-slot='day-blank'] {
+    position: absolute;
+    inset: var(--bar) 0.75rem 0.75rem;
+    border: 1px solid var(--tile-line);
+    border-radius: 1rem;
+    background-color: var(--eb-panel);
+  }
+  [data-slot='day-table'] {
+    position: absolute;
+    inset: var(--bar) 0.75rem 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--tile-line);
+    border-radius: 1rem;
+    background-color: var(--eb-panel);
+  }
+  @variant lg {
+    [data-slot='day-stage'] {
+      height: auto;
+      min-height: 22rem;
+      flex: 1 1 0;
+    }
+  }
+  /* 휴대폰: 단추 줄을 두 줄로 놓는다. 표는 화면과 함께 흘러 두 겹으로 스크롤하지 않는다. */
+  @variant max-md {
+    [data-slot='day-stage'] {
+      --bar: 5.625rem;
+    }
+    [data-slot='day-stage'][data-pane='table'] {
+      height: auto;
+      min-height: max(26rem, 100dvh - 21rem);
+      padding: var(--bar) 0.375rem 0.375rem;
+    }
+    [data-slot='day-bar'] {
+      height: 4.875rem;
+      flex-wrap: wrap;
+      align-content: space-between;
+      justify-content: space-between;
+    }
+    /* `clip`은 스크롤 상자를 만들지 않아 표의 머리 줄이 화면 스크롤에 붙는다. */
+    [data-slot='day-table'] {
+      position: static;
+      overflow: clip;
+    }
+  }
+}

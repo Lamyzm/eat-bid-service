@@ -5,12 +5,13 @@ import type { MyResultFiguresWire } from '@eatbid/contracts/api/v1/me';
 import { useQueryState } from 'nuqs';
 import { useState } from 'react';
 
+import { Segments } from '@/shared/ui/segments';
+
 import { CountText } from '@/app/(workspace)/results/_components/count-text';
 import { FilterChips } from '@/app/(workspace)/results/_components/filter-chips';
 import { MethodSegments } from '@/app/(workspace)/results/_components/method-segments';
 import { NoticeCard } from '@/app/(workspace)/results/_components/notice-card';
 import { EmptyNote, ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
-import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
 import { useMethodWins } from '@/app/(workspace)/results/_hooks/use-method-wins';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';

@@ -4,10 +4,10 @@
 import { useState } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
+import { Segments } from '@/shared/ui/segments';
 
 import { MethodSegments } from '@/app/(workspace)/results/_components/method-segments';
 import { ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
-import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';

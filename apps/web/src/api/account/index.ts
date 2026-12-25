@@ -35,6 +35,7 @@ import { createMyHomeQueries } from './home-queries';
 import { createMyNoticeQueries } from './notice-queries';
 import { createWorkBoardQueries } from './work-board-queries';
 import { createResultBoardQueries } from './result-board-queries';
+import { createMyOpeningDayQueries } from './my-opening-day-queries';
 
 export type { AccountLabel, CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 export type {
@@ -71,6 +72,8 @@ export type {
 export { resultBoardQueryKeys, type ResultAuctionList } from './result-board-queries';
 export type { MyBidHistoryRead, MyEnteredAuctionsRead, MyNoticeValuesRead } from './notices';
 export { myNoticeQueryKeys } from './notice-queries';
+export type { MyOpeningDayRead, MyOpeningDaysRead } from './my-opening-days';
+export { myOpeningDayQueryKeys } from './my-opening-day-queries';
 export { myResultsQueryKeys } from './my-results-queries';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
@@ -176,6 +179,9 @@ export const myHomeQueries = createMyHomeQueries(browserRequest);
 /** 결과 펼침판 읽기다. 기간·사업장·거름을 바꿀 때와 칸을 펼칠 때 브라우저가 부른다. */
 export const resultBoardQueries = createResultBoardQueries(browserRequest);
 
+/** 전국 개찰에서 내가 넣은 날과 내 값이다. 날짜나 사업장을 바꿀 때 브라우저가 부른다. */
+export const myOpeningDayQueries = createMyOpeningDayQueries(browserRequest);
+
 /** 넣을 공고 펼침판의 개인 읽기다. 값은 보이는 쪽마다 부른다. */
 export const myNoticeQueries = createMyNoticeQueries(browserRequest);
 
@@ -201,3 +207,4 @@ export function deleteFilterCombination(input: {
 }): Promise<void> {
   return deleteFilterCombinationWith(browserRequest, input);
 }
+export { scopeOfSession, type CurrentSessionRead } from './session-scope';

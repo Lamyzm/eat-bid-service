@@ -3,7 +3,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
 import { shouldRetryRead } from '@/shared/lib/request-failure';
-import { intakePoll, queryFreshness } from '@/shared/lib/time-policy';
+import { intakePoll, queryFreshness, queryKeep } from '@/shared/lib/time-policy';
 
 import {
   isBidObservationsBuildChangedError,
@@ -224,4 +224,10 @@ function hasUnopenedValue(read: MyNoticeValuesRead | undefined): boolean {
 export const unopenedValuePolicy = Object.freeze({
   staleTime: ({ state }: { readonly state: { readonly data: MyNoticeValuesRead | undefined } }) =>
     hasUnopenedValue(state.data) ? queryFreshness.unopenedValue : queryFreshness.standard
+});
+
+/** 개찰 하루의 내 값도 그림과 함께 있다가 함께 바뀐다. 새 결과를 누를 때만 다시 읽는다(PDR-0040 결정 7). `my-opening-day-queries.ts`가 가져다 붙인다. */
+export const openingDayPolicy = Object.freeze({
+  staleTime: queryFreshness.openingDay,
+  gcTime: queryKeep.openingDay
 });

@@ -440,6 +440,30 @@
     font-size: 0.875rem;
     line-height: 1.45;
   }
+  [data-slot='tile-sheet-head']:has(> [data-slot='tile-sheet-link']) {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+  [data-slot='tile-sheet-link'] {
+    font-size: 0.9375rem;
+    margin-block: -0.25rem;
+  }
+  [data-slot='tile-sheet-link'] ~ div {
+    grid-column: 1 / -1;
+  }
+  @media (width < 1024px) {
+    /* 글줄은 그대로 두고 누를 자리만 44px로 넓힌다. */
+    [data-slot='tile-sheet-link'] > a {
+      position: relative;
+    }
+    [data-slot='tile-sheet-link'] > a::after {
+      content: '';
+      position: absolute;
+      inset: -0.375rem 0;
+    }
+  }
   [data-slot='tile-sheet-scroll'] {
     flex: 1;
     min-height: 0;

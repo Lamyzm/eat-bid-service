@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 /** 아직 재지 않았으면 null이다. */
-export function useWidth(): readonly [(element: HTMLElement | null) => void, number | null] {
+export function useRemWidth(): readonly [(element: HTMLElement | null) => void, number | null] {
   const [width, setWidth] = useState<number | null>(null);
   const measure = useCallback((element: HTMLElement | null) => {
     if (element === null) return;
