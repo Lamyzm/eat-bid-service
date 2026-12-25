@@ -11,8 +11,6 @@ import { createAuthProviderLogger } from "./auth-logger";
 import type { AuthDatabaseBinding } from "./auth-database";
 
 export const AUTH_BASE_PATH = "/api/auth";
-/** Web 로그인 화면의 주소다. 값이 바뀌면 `apps/web/src/app/(auth)/login`과 함께 바꾼다. */
-const LOGIN_SCREEN_PATH = "/login";
 
 /**
  * 서명된 세션 사본을 쿠키에 두고 그 수명 동안 세션 조회가 저장소를 읽지 않게 하는 창이다. 로그인
@@ -90,9 +88,6 @@ export function createAuthInstance(input: AuthInstanceInput) {
       },
     // 콜백 URL 검증과 Origin 검사가 이 목록을 쓴다. 별도 목록을 만들면 두 곳이 갈라진다.
     trustedOrigins: [...input.trustedOrigins],
-    // 로그인을 시작한 기록(state)이 만료됐거나 맞지 않으면 provider는 돌아갈 주소를 모른다. 기본값은 랜딩(`/`)이라 실패했다는 말도, 다시 누를
-    // 단추도 없다. 고정한 같은 origin의 로그인 화면으로 보내 화면이 실패를 말하게 한다.
-    onAPIError: { errorURL: LOGIN_SCREEN_PATH },
     advanced: {
       // http loopback dev에서 Secure를 강제하면 브라우저가 세션 쿠키를 버려 매 요청이 미로그인이 된다.
       // 값의 근거는 base URL의 scheme이며 환경 경계가 이미 판정했다.
