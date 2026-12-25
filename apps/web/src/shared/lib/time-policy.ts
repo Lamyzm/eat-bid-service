@@ -187,6 +187,24 @@ export const dotTravel = Object.freeze({
 });
 
 /**
+ * 개찰 하루 그림이 바뀌는 시간이다(PDR-0040 `크기와 움직임`). 처음에는 왼쪽 줄부터 나타나고(`appear`), 순서나 지역을 바꾸면 줄이 새 자리로 옮겨
+ * 가며(`move`), 공고가 아주 많은 날에는 두 장을 겹쳐 바꾼다(`fade`).
+ */
+export const dayPictureTime = Object.freeze({
+  appear: Object.freeze({
+    wait: elapsedSeconds(0.12),
+    lasts: elapsedSeconds(1.75),
+    boxes: elapsedSeconds(0.3),
+    lanes: elapsedSeconds(1),
+    lane: elapsedSeconds(0.6),
+    text: elapsedSeconds(0.9),
+    textLasts: elapsedSeconds(0.5)
+  }),
+  move: Object.freeze({ lasts: elapsedSeconds(0.95), travel: elapsedSeconds(0.9) }),
+  fade: Object.freeze({ lasts: elapsedSeconds(0.3) })
+});
+
+/**
  * 크게 보기 판을 닫으며 쌓은 주소 칸을 뒤로 가기로 지운 뒤 그 끝(popstate)을 기다리는 한도. 사건이 오지 않아도 닫기가 멈춰 서지 않게
  * 넘어간다. 뒤로 가기는 같은 화면 안이라 한 박자 안에 끝나므로 1초면 넉넉하다.
  */

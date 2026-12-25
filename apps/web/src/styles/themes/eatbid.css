@@ -190,6 +190,12 @@
   --eb-order-second-ink: #191f28;
   --eb-order-later: #ffc04a;
   --eb-order-later-ink: #191f28;
+  /* 개찰 하루 그림(PDR-0040). 다른 업체의 점은 하한 위와 아래를 다른 회색으로 그리고, 낙찰 표시는 글보다 밝은 호박색이다. */
+  --eb-day-above: #737f8d;
+  --eb-day-below: #a3adb8;
+  --eb-day-lane: #f4f6f8;
+  --eb-day-grid: #f0f1f2;
+  --eb-day-won: #d47300;
 }
 
 .dark {
@@ -330,6 +336,11 @@
   --eb-order-second-ink: #10151c;
   --eb-order-later: #e0a22f;
   --eb-order-later-ink: #10151c;
+  --eb-day-above: #8b96a5;
+  --eb-day-below: #56606e;
+  --eb-day-lane: #20242b;
+  --eb-day-grid: #262b33;
+  --eb-day-won: #ffb52e;
 }
 
 /* ── shadcn 별칭: 기존 부품이 읽는 이름을 위 원색에 묶는다. 새 값은 여기서 만들지 않는다. ─────────── */
@@ -478,6 +489,8 @@
   --color-order-second-ink: var(--eb-order-second-ink);
   --color-order-later: var(--eb-order-later);
   --color-order-later-ink: var(--eb-order-later-ink);
+  --color-day-above: var(--eb-day-above);
+  --color-day-won: var(--eb-day-won);
 
   /* 그림자는 떠 있는 판에만. 낮은 단계(xs·sm)는 판 구분에 쓰이던 자리라 비운다. */
   --shadow-2xs: 0 0 transparent;

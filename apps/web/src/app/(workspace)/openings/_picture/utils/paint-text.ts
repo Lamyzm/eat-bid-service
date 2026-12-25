@@ -1,0 +1,171 @@
+/** @module 책임: 하루 그림의 글 — 상자 제목, 눈금, 하한과 낙찰, 참여 업체 수, 줄 아래의 학교 이름과 내 공고 이름 — 을 그린다. */
+import { shortSchoolName } from '@/app/(workspace)/openings/_utils/school-name';
+import { formatCount } from '@/shared/lib/number-format';
+
+import { fitText, roundBox, writeText } from './brush';
+import { AWARD_FONT, TEXT_GAP, TICK_RIGHT, TITLE_FONT, type Captions } from './captions';
+import type { Box, Layout } from './layout';
+import { ticksOf } from './paint-boxes';
+import { heightAt, type Stage } from './stage';
+
+/** 줄 아래 내 공고 이름이 서는 높이다. 가리킨 자리를 찾을 때도 쓴다. */
+export const NAME_ROWS = [20, 37] as const;
+const FEW_ROWS = { school: 18, award: 35, gap: 52 };
+const COUNT_ROW = 15;
+/** 업체 적은 순에서 참여 업체 수를 적는 줄의 수다. */
+const COUNT_MARKS = 5;
+
+export function paintText(
+  stage: Stage,
+  captions: Captions,
+  alpha: number,
+  nearestGap: string | null
+): void {
+  if (alpha <= 0) return;
+  const { context, layout } = stage;
+  context.save();
+  context.globalAlpha = alpha;
+  layout.boxes.forEach((box, index) => {
+    paintScale(stage, box, captions.floors[index] ?? null);
+    if (layout.sort === 'bidders') paintBidders(stage, box);
+    else if (layout.few) paintFewNames(stage, box, nearestGap);
+  });
+  paintTitles(stage, captions);
+  paintAwards(stage, captions, alpha);
+  paintNames(stage, alpha);
+  context.restore();
+}
+
+function paintScale(stage: Stage, box: Box, floor: Captions['floors'][number]): void {
+  const { context, layout, colors, font } = stage;
+  const { unit } = layout;
+  const x = box.x + TICK_RIGHT * unit;
+  for (const { at, label } of ticksOf(box)) {
+    const y = heightAt(stage, at);
+    if (floor !== null && !floor.apart && Math.abs(y - floor.y) <= TEXT_GAP * unit) continue;
+    writeText(
+      context,
+      label,
+      { x, y },
+      { font: font(500, 13), color: colors.soft, align: 'right' }
+    );
+  }
+  if (floor !== null)
+    writeText(context, '하한', floor, { font: font(800, 16), color: colors.ink, align: 'right' });
+}
+
+function paintBidders({ context, layout, colors, font, xOf }: Stage, box: Box): void {
+  const { unit, bottom } = layout;
+  const { lanes, start } = box;
+  if (lanes.length === 0) return;
+  const y = bottom - COUNT_ROW * unit;
+  writeText(
+    context,
+    '참여 업체 수',
+    { x: box.x + (TICK_RIGHT + 4) * unit, y },
+    { font: font(600, 13), color: colors.soft, align: 'right' }
+  );
+  const marked = new Set(
+    Array.from({ length: COUNT_MARKS }, (_, turn) =>
+      Math.min(lanes.length - 1, Math.floor(((turn + 0.5) / COUNT_MARKS) * lanes.length))
+    )
+  );
+  for (const index of marked) {
+    const count = lanes[index]?.item.notice.bidderCount ?? null;
+    if (count === null) continue;
+    writeText(
+      context,
+      formatCount(count, '곳'),
+      { x: xOf(start + index), y },
+      { font: font(600, 14), color: colors.ink, align: 'center' }
+    );
+  }
+}
+
+function paintFewNames(stage: Stage, box: Box, nearestGap: string | null): void {
+  const { context, layout, colors, font, plotBottom, xOf } = stage;
+  const { unit, pitch, nearest } = layout;
+  box.lanes.forEach((lane, index) => {
+    const x = xOf(box.start + index);
+    const mine = lane.item.mine !== null;
+    const { school, award } = lane.item.notice;
+    const line = (text: string, row: number, color: string, weight: 600 | 700) => {
+      const face = font(weight, 13);
+      writeText(
+        context,
+        fitText(context, text, face, pitch - 4 * unit),
+        { x, y: plotBottom + row * unit },
+        { font: face, color, align: 'center' }
+      );
+    };
+    line(
+      shortSchoolName(school),
+      FEW_ROWS.school,
+      mine ? colors.mineText : colors.ink,
+      mine ? 700 : 600
+    );
+    line(award.rate.text, FEW_ROWS.award, colors.awardText, 700);
+    if (lane === nearest && nearestGap !== null)
+      line(nearestGap, FEW_ROWS.gap, colors.mineText, 700);
+  });
+}
+
+function paintTitles({ context, colors, font }: Stage, { titles }: Captions): void {
+  const style = { font: font(TITLE_FONT.weight, TITLE_FONT.size), color: colors.ink };
+  for (const { text, x, y } of titles) writeText(context, text, { x, y }, style);
+}
+
+function paintAwards(
+  { context, layout, colors, font }: Stage,
+  { awards }: Captions,
+  alpha: number
+): void {
+  const { unit } = layout;
+  for (const { x, y, width } of awards) {
+    context.globalAlpha = alpha * 0.86;
+    roundBox(context, {
+      x: x - width / 2 - 5 * unit,
+      y: y - 11 * unit,
+      width: width + 10 * unit,
+      height: 21 * unit,
+      radius: 7 * unit
+    });
+    context.fillStyle = colors.panel;
+    context.fill();
+    context.globalAlpha = alpha;
+    writeText(
+      context,
+      '낙찰',
+      { x, y },
+      { font: font(AWARD_FONT.weight, AWARD_FONT.size), color: colors.awardText, align: 'center' }
+    );
+  }
+}
+
+/** 줄에서 이름까지 선으로 잇는다. */
+function paintNames(stage: Stage, alpha: number): void {
+  const { context, layout, colors, font, plotBottom, xOf } = stage;
+  const { unit, names } = layout;
+  const inside = ({ x, width }: Layout['names'][number], at: number) =>
+    Math.min(x + width - 4 * unit, Math.max(x + 4 * unit, at));
+  for (const name of names) {
+    const laneX = xOf(name.index);
+    const target = name.stem ?? inside(name, laneX);
+    context.beginPath();
+    context.moveTo(laneX, plotBottom + 2 * unit);
+    context.lineTo(target, plotBottom + 11 * unit);
+    if (name.stem !== null) context.lineTo(inside(name, target), plotBottom + 28 * unit);
+    context.lineWidth = 1.4 * unit;
+    context.lineJoin = 'round';
+    context.strokeStyle = colors.mineText;
+    context.globalAlpha = alpha * 0.6;
+    context.stroke();
+    context.globalAlpha = alpha;
+    writeText(
+      context,
+      name.text,
+      { x: name.x, y: plotBottom + NAME_ROWS[name.level] * unit },
+      { font: font(700, 13), color: colors.mineText }
+    );
+  }
+}
