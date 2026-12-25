@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { fakeServerRequests, launchExtension, type ExtensionBrowser } from './extension';
+import { fakeServerRequests, frontTabId, launchExtension, tabIdOf, type ExtensionBrowser } from './extension';
 
 /** 사이트에서 누르면 eaT에서 그 공고가 열린다(#1437, ADR 0143). 가짜 공고 가는 900000000001, 나는 900000000002다. */
 const NOTICE = { id: '900000000001', bidNo: 'E261204-702470-0' };
@@ -28,9 +28,10 @@ const signIn = async (eat: Page) => {
 const press = async (name: string) => site.getByTestId(name).click();
 const replies = () => site.getByTestId('replies').locator('li');
 const eatPages = () => browser.context.pages().filter((page) => page.url().startsWith(eatOrigin));
-const activeUrl = async () => {
-  for (const page of browser.context.pages()) if (await page.evaluate(() => document.visibilityState === 'visible' && document.hasFocus())) return page.url();
-  return null;
+/** 확장이 그 탭을 앞으로 꺼냈는가다. 앞에 나온 탭을 먼저 읽는다. 그 탭의 id를 알아내는 도우미가 탭을 앞으로 꺼내기 때문이다. */
+const expectInFront = async (page: Page) => {
+  const front = await frontTabId(browser);
+  expect(front).toBe(await tabIdOf(browser, page));
 };
 
 /** 로그인하지 않은 eaT 첫 화면을 사용자가 직접 열어 둔 것이다. */
@@ -71,7 +72,7 @@ test('eaT 탭이 없고 로그인하지 않았으면 새 탭에서 공개 상세
   await expect(replies()).toHaveText(['{"ok":true}']);
   expect(await calls(eat)).toEqual([{ menu: PUBLIC_MENU, noticeId: NOTICE.id, reload: false }]);
   expect(new URL(eat.url()).pathname).toBe('/eat/start');
-  expect(await activeUrl()).toBe(eat.url());
+  await expectInFront(eat);
 });
 
 test('로그인 전에 연 공고는 로그인하면 내공고 상세로 한 번만 다시 열린다', async () => {
@@ -100,7 +101,7 @@ test('로그인한 eaT 탭이 있으면 그 탭을 앞으로 가져와 내공고
   await expect(eat.getByTestId('fake-amount-row')).toBeVisible();
   expect(await calls(eat)).toEqual([{ menu: BID_MENU, noticeId: NOTICE.id, reload: false }]);
   expect(eatPages()).toEqual([eat]);
-  expect(await activeUrl()).toBe(eat.url());
+  await expectInFront(eat);
 });
 
 test('다른 공고 화면이 열려 있으면 적어 둔 금액과 동의를 그대로 두고 새 탭에서 연다', async () => {
@@ -140,7 +141,7 @@ test('같은 공고가 이미 열려 있으면 적어 둔 금액을 두고 그 �
   const front = { menu: BID_MENU, noticeId: NOTICE.id, reload: false };
   expect(await calls(eat)).toEqual([front, front]);
   expect(eatPages()).toEqual([eat]);
-  expect(await activeUrl()).toBe(eat.url());
+  await expectInFront(eat);
 });
 
 test('연달아 눌러도 탭 하나에서 한 번만 열리고 누를 때마다 답이 온다', async () => {
@@ -176,21 +177,22 @@ test('다른 사이트에는 말을 걸 길이 없다', async () => {
 });
 
 test('service worker가 잠든 뒤에 눌러도 열린다', async () => {
-  await browser.serviceWorker.evaluate(() => void ((globalThis as { awakeSince?: string }).awakeSince = '잠들기 전'));
+  // 멈춘 worker를 Playwright는 닫혔다고 알리지 않는다. 크롬이 확장 페이지의 CDP에 알리는 상태로 본다.
   const extensionPage = await browser.context.newPage();
   await extensionPage.goto(`chrome-extension://${browser.extensionId}/practice.html`);
   const session = await browser.context.newCDPSession(extensionPage);
+  const states: string[] = [];
+  session.on('ServiceWorker.workerVersionUpdated', ({ versions }) => states.push(...versions.map(({ runningStatus }) => runningStatus)));
   await session.send('ServiceWorker.enable');
-  const stopped = browser.serviceWorker.waitForEvent('close');
   await session.send('ServiceWorker.stopAllWorkers');
-  await stopped;
-  await extensionPage.close();
+  await expect.poll(() => states.at(-1)).toBe('stopped');
+  states.length = 0;
 
-  const woke = browser.context.waitForEvent('serviceworker');
   const eat = await newEatTab('open-a');
   await expect(eat.getByTestId('fake-bid-number')).toHaveValue(NOTICE.bidNo);
   await expect(replies()).toHaveText(['{"ok":true}']);
-  expect(await (await woke).evaluate(() => (globalThis as { awakeSince?: string }).awakeSince ?? null)).toBeNull();
+  // 누르기 전까지 멈춰 있었고, 누른 뒤에 새로 켜졌다.
+  expect(states).toContain('running');
 });
 
 test('권한은 그대로이고 크롬이 사용자에게 다시 물을 것이 없다', async () => {
