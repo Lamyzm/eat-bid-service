@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import request from "supertest";
 import {
+  type auctionLedgerReplaySchema,
   auctionLedgerV1Operations,
   meV1Operations,
   myAuctionLedgerV1Operations,
@@ -16,6 +17,7 @@ import {
   myValueMethodWinsV1Operations,
 } from "@eatbid/contracts";
 import { fixedClock, Temporal } from "@eatbid/domain";
+import type { z } from "zod";
 
 import type { DisposableDatabase, TestSql } from "../../fixtures/disposable-database.fixture";
 import {
@@ -48,15 +50,17 @@ async function serve(database: DisposableDatabase, split: "on" | "off", work: (s
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyRow = any;
+/** 화면 읽기 하나다. 답의 자료형을 계약에서 가져와, 없는 칸을 읽으면 타입 검사에서 걸린다. */
+interface ReadOperation<Input, Schema extends z.ZodType> {
+  readonly buildPath: (input: Input) => string;
+  readonly successResponses: { readonly 200: { readonly schema: Schema } };
+}
 
-/** 응답의 모양은 서버가 계약으로 검사해 내보낸다. 여기서는 칸을 견주기만 한다. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function read(server: Server, path: string): Promise<any> {
+async function read<Input, Schema extends z.ZodType>(server: Server, operation: ReadOperation<Input, Schema>, input: Input): Promise<z.output<Schema>> {
+  const path = operation.buildPath(input);
   const response = await request(server).get(path);
   expect([path, response.status]).toEqual([path, 200]);
-  return response.body;
+  return operation.successResponses[200].schema.parse(response.body);
 }
 
 async function registerAll(server: Server): Promise<readonly string[]> {
@@ -113,35 +117,33 @@ const auctionIds = pastSplitNotices.map((notice) => String(notice.auction));
 const shownOf = (entries: readonly (readonly [string, string, { value: { rate: { value: string } }; won: boolean } | null])[]): Shown =>
   new Map(entries.flatMap(([auction, business, value]) => value === null ? [] : [[`${auction}:${business}`, `${value.value.rate.value} ${value.won}`] as const])
     .sort(([left], [right]) => left.localeCompare(right)));
-const valueOrNull = (replay: { state: string; value: { rate: { value: string } }; won: boolean }) => replay.state === "value" ? replay : null;
+const valueOrNull = (replay: z.output<typeof auctionLedgerReplaySchema> | undefined) => replay?.state === "value" ? replay : null;
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /** 지난 eatbid 값을 싣는 화면마다의 읽기다. 새 자리가 생기면 여기에 더한다. */
 const readers: Readonly<Record<string, (server: Server, ids: readonly string[]) => Promise<Shown>>> = {
   "사업장별 장부": async (server, ids) => shownOf((await Promise.all(ids.map(async (businessId) => {
-    const body = await read(server, auctionLedgerV1Operations.getBusinessAuctionLedger.buildPath({
+    const body = await read(server, auctionLedgerV1Operations.getBusinessAuctionLedger, {
       path: { businessId }, query: { fromMonth: "2026-09", throughMonth: "2026-09", include: ["replay"] },
-    }));
-    return body.rows.map((row: any) => [row.auctionId, businessId, valueOrNull(row.replay)] as const);
+    });
+    return body.rows.map((row) => [row.auctionId, businessId, valueOrNull(row.replay)] as const);
   }))).flat()),
-  "계정 장부": async (server) => shownOf((await read(server, myAuctionLedgerV1Operations.getMyAuctionLedger.buildPath({
+  "계정 장부": async (server) => shownOf((await read(server, myAuctionLedgerV1Operations.getMyAuctionLedger, {
     path: undefined, query: { month: "2026-09", include: ["replay"] },
-  }))).rows.map((row: any) => [row.auctionId, row.businessId, valueOrNull(row.replay)] as const)),
-  "결과 목록": async (server) => shownOf((await read(server, myResultAuctionsV1Operations.listMyResultAuctions.buildPath({
+  })).rows.map((row) => [row.auctionId, row.businessId, valueOrNull(row.replay)] as const)),
+  "결과 목록": async (server) => shownOf((await read(server, myResultAuctionsV1Operations.listMyResultAuctions, {
     path: undefined, query: { fromMonth: "2026-09", throughMonth: "2026-09" },
-  }))).rows.flatMap((row: any) => row.mine.map((mine: any) => [row.auctionId, mine.businessId, mine.methods.selected] as const))),
+  })).rows.flatMap((row) => row.mine.map((mine) => [row.auctionId, mine.businessId, mine.methods.selected] as const))),
   "공고 상세의 명단": async (server, ids) => shownOf((await Promise.all(ids.map(async (businessId) => {
-    const body = await read(server, myAuctionReplayValuesV1Operations.getMyAuctionReplayValues.buildPath({ path: undefined, query: { businessId, auctionId: auctionIds } }));
-    return body.values.map((entry: any) => [entry.auctionId, businessId, valueOrNull(entry.replay)] as const);
+    const body = await read(server, myAuctionReplayValuesV1Operations.getMyAuctionReplayValues, { path: undefined, query: { businessId, auctionId: auctionIds } });
+    return body.values.map((entry) => [entry.auctionId, businessId, valueOrNull(entry.replay)] as const);
   }))).flat()),
-  "공고 상세의 값 고르기": async (server, ids) => shownOf((await read(server, myAuctionModelValuesV1Operations.getMyAuctionModelValues.buildPath({
+  "공고 상세의 값 고르기": async (server, ids) => shownOf((await read(server, myAuctionModelValuesV1Operations.getMyAuctionModelValues, {
     path: undefined, query: { businessId: [...ids], auctionId: auctionIds },
-  }))).businesses.flatMap((business: any) => business.auctions.map((row: any) => [row.auctionId, business.businessId, valueOrNull(row.replay)] as const))),
+  })).businesses.flatMap((business) => business.rows.map((row) => [row.auctionId, business.businessId, valueOrNull(row.replay)] as const))),
   "개찰 하루": async (server) => shownOf((await Promise.all(pastSplitNotices.map(async (notice) => (await read(server,
-    myOpeningDayV1Operations.getMyOpeningDay.buildPath({ path: { day: notice.openedAt.slice(0, 10) } }))).rows
-    .map((row: any) => [row.auctionId, row.businessId, valueOrNull(row.replay)] as const)))).flat()),
+    myOpeningDayV1Operations.getMyOpeningDay, { path: { day: notice.openedAt.slice(0, 10) } })).rows
+    .map((row) => [row.auctionId, row.businessId, valueOrNull(row.replay)] as const)))).flat()),
 };
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** 모든 화면이 같은 값을 냈는지 보고 그 값을 돌려준다. */
 async function agreedValues(server: Server, ids: readonly string[]): Promise<Shown> {
@@ -155,18 +157,20 @@ const wonAuctions = (shown: Shown): readonly string[] =>
 
 /** 홈·결과 기간·값 방식 집계가 센 9월 숫자다. 셋이 같은 수를 내는지 함께 본다. */
 async function septemberOf(server: Server) {
-  const home = await read(server, myHomeV2Operations.getMyHome.buildPath({ path: undefined }));
-  const periods = await read(server, myResultPeriodsV1Operations.getMyResultPeriods.buildPath({ path: undefined }));
-  const wins = await read(server, myValueMethodWinsV1Operations.getMyValueMethodWins.buildPath({
+  const home = await read(server, myHomeV2Operations.getMyHome, { path: undefined });
+  const periods = await read(server, myResultPeriodsV1Operations.getMyResultPeriods, { path: undefined });
+  const wins = await read(server, myValueMethodWinsV1Operations.getMyValueMethodWins, {
     path: undefined, query: { fromMonth: "2026-09", throughMonth: "2026-09", include: ["selected-source"] },
-  }));
-  const selected = wins.methods.find((row: { method: string }) => row.method === "selected").figures;
-  const monthOf = (months: readonly { month: string; figures: { replayWonMissed: number; replay: { replayWonMissed: number } } }[]) => months.find((row) => row.month === "2026-09")!.figures;
-  expect(monthOf(home.replayWins.months).replayWonMissed).toBe(selected.replayWonMissed);
-  expect(monthOf(periods.months).replay.replayWonMissed).toBe(selected.replayWonMissed);
+  });
+  const methodOf = (method: "selected" | "k2") => wins.methods.find((row) => row.method === method)!.figures;
+  const selected = methodOf("selected");
+  const september = <Row extends { readonly month: string }>(months: readonly Row[]) => months.find((row) => row.month === "2026-09");
+  const { replayWins } = home;
+  expect(replayWins.kind === "counted" && september(replayWins.months)?.figures).toEqual(selected);
+  expect(september(periods.months)?.figures.replay).toMatchObject({ kind: "counted", compared: selected.compared, won: selected.replayWon });
   return {
-    selected, k2: wins.methods.find((row: { method: string }) => row.method === "k2").figures, selectedSource: wins.selectedSource,
-    versions: [home.basis.calculationVersion, periods.basis.calculationVersion, wins.basis.calculationVersion] as readonly string[],
+    selected, k2: methodOf("k2"), selectedSource: wins.selectedSource,
+    versions: [home.basis.calculationVersion, periods.meta.calculationVersion, wins.basis.calculationVersion],
   };
 }
 
@@ -206,10 +210,10 @@ describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
         expect(september.selectedSource).toEqual({ method: null, months: [{ month: "2026-09", method: null }] });
         expect(september.versions.every((version) => version.endsWith("+past-split-1"))).toBe(true);
         // 사업장 하나만 골라도 값은 계정 전부로 나눈 값이다.
-        const only = await read(server, myResultAuctionsV1Operations.listMyResultAuctions.buildPath({
+        const only = await read(server, myResultAuctionsV1Operations.listMyResultAuctions, {
           path: undefined, query: { businessId: [ids[0]!], fromMonth: "2026-09", throughMonth: "2026-09" },
-        }));
-        const alone = shownOf(only.rows.flatMap((row: AnyRow) => row.mine.map((mine: AnyRow) => [row.auctionId, mine.businessId, mine.methods.selected] as const)));
+        });
+        const alone = shownOf(only.rows.flatMap((row) => row.mine.map((mine) => [row.auctionId, mine.businessId, mine.methods.selected] as const)));
         expect(Object.fromEntries(alone)).toEqual(Object.fromEntries([...split].filter(([key]) => key.endsWith(`:${ids[0]}`))));
       });
 
