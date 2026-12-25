@@ -11,6 +11,8 @@ export const CODE_SCHEME_NAMES = {
   auctionLocationSigungu: "eat:auction-location-sigungu",
   /** eaT 참가제한지역. 라벨을 주는 유일한 eaT 지역 축이다. */
   eligibilityArea: "eat:eligibility-area",
+  /** eaT가 업체에 적어 주는 사업자번호. 등록한 사업장을 업체에 잇는 대조가 이 체계 안에서만 찾는다(ADR 0032 §7). */
+  businessNumber: "eat:business-number",
   /** eaT 명단의 철회 여부. 낙찰 상태와 별도로 해석한다. */
   withdrawalFlag: "eat:withdrawal-flag",
   /** eaT 낙찰방식. 월별 보고가 셈할 공고(최저가 낙찰 `003`)를 이 체계의 코드로 고른다(PDR-0018 결정 1). */
