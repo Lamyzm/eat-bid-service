@@ -120,6 +120,17 @@ async function answerStatus(
   });
 }
 
+/** 이 뒤로 읽는 수집 표지를 바꿔 답한다. */
+export async function rewriteMarks(
+  page: Page,
+  change: (marks: IntakeStatusV1Response) => IntakeStatusV1Response
+): Promise<void> {
+  await page.route('**/api/v1/intake/status*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: change(await response.json()) });
+  });
+}
+
 /**
  * 시험이 끝나면 답을 바꿔 쓰던 처리를 끊는다. 홈은 열려 있는 동안 수집 표지를 되풀이해 읽으므로, 끊지 않으면 처리 중이던 요청이 닫힌 응답을 읽어
  * 다 지나간 시험을 실패로 만든다.

@@ -1,11 +1,10 @@
-// 넣을 공고(W2) 표시 시험과 브라우저 검증이 함께 쓰는 표본이다. 기준 시각은 2026-12-14(월) 07:30 KST, 사업장은 긴 실명 10곳(entity
+// 업체 둘러보기의 표시 시험과 지역 분석의 브라우저 검증이 함께 쓰는 표본이다. 학교 이름은 지어낸 것이다. 기준 시각은 2026-12-14(월) 07:30 KST, 사업장은 긴 실명 10곳(entity
 // `bid-value-cell` 표본) 가운데 값이 나오는 곳 여덟과 넣을 지역이 미정인 곳 둘이다. 공고는 오늘 09:00·10:00 마감과 내일·모레 마감이다.
 import type {
   BidBoardBusinessAreaWire,
   BidBoardBusinessCellWire,
   BidBoardRowWire,
   BidBoardValueCellWire,
-  MyBidBoardFacetsV1Response,
   MyBidBoardV1Response,
   RegisteredBusiness
 } from '@eatbid/contracts/api/v1/me';
@@ -33,8 +32,8 @@ const area = (codeValueId: string, code: string, label: string) => ({
   label
 });
 
-export const GIMHAE = area('4901', '15653', '경남 김해시');
-export const YANGSAN = area('4903', '15655', '경남 양산시');
+const GIMHAE = area('4901', '15653', '경남 김해시');
+const YANGSAN = area('4903', '15655', '경남 양산시');
 
 /** 검증번호가 맞는 합성 사업자등록번호다. 실제 납품업체의 번호를 쓰지 않는다. */
 const BUSINESS_NUMBERS = [
@@ -176,23 +175,17 @@ function row(
 }
 
 export const WORK_ROWS: readonly BidBoardRowWire[] = [
-  row('501', kst('2026-12-14', '09:00'), '김해삼성초등학교', gimhaeCells(1)),
-  row('502', kst('2026-12-14', '09:00'), '김해삼성초등학교', gimhaeCells(2), {
+  row('501', kst('2026-12-14', '09:00'), '가온초등학교', gimhaeCells(1)),
+  row('502', kst('2026-12-14', '09:00'), '가온초등학교', gimhaeCells(2), {
     itemLabel: '육류 , 가금류'
   }),
-  row('503', kst('2026-12-14', '09:00'), '장유고등학교', yangsanCells()),
-  row('504', kst('2026-12-14', '10:00'), '양산물금고등학교', yangsanCells()),
-  row('505', kst('2026-12-14', '10:00'), '김해율하중학교', notOfferedCells(), {
+  row('503', kst('2026-12-14', '09:00'), '나래고등학교', yangsanCells()),
+  row('504', kst('2026-12-14', '10:00'), '다온고등학교', yangsanCells()),
+  row('505', kst('2026-12-14', '10:00'), '라온중학교', notOfferedCells(), {
     floorRate: { value: '88.000', unit: 'percentage-points' }
   }),
-  row('506', kst('2026-12-15', '10:00'), '김해분성여자고등학교', gimhaeCells(3)),
-  row('507', kst('2026-12-16', '09:00'), '진영대창초등학교', gimhaeCells(4))
-];
-
-/** 바뀐 줄로 들어오는 공고다. 508은 지금 조건(김해) 안, 509는 양산만이라 김해로 거르면 조건 밖이다. */
-export const ARRIVING_ROWS: readonly BidBoardRowWire[] = [
-  row('508', kst('2026-12-14', '09:30'), '김해대청초등학교', gimhaeCells(5)),
-  row('509', kst('2026-12-14', '10:30'), '양산웅상중학교', yangsanCells())
+  row('506', kst('2026-12-15', '10:00'), '마루여자고등학교', gimhaeCells(3)),
+  row('507', kst('2026-12-16', '09:00'), '보람초등학교', gimhaeCells(4))
 ];
 
 /** 공고마다 걸린 참가제한지역이다. 브라우저 검증의 fixture 서버가 지역 조건을 이것으로 거른다. */
@@ -203,9 +196,7 @@ export const WORK_ROW_AREAS: Readonly<Record<string, string>> = {
   '504': YANGSAN.codeValueId,
   '505': GIMHAE.codeValueId,
   '506': GIMHAE.codeValueId,
-  '507': GIMHAE.codeValueId,
-  '508': GIMHAE.codeValueId,
-  '509': YANGSAN.codeValueId
+  '507': GIMHAE.codeValueId
 };
 
 export function workBoardResponse(rows: readonly BidBoardRowWire[] = WORK_ROWS): ConfirmedBoard {
@@ -218,23 +209,3 @@ export function workBoardResponse(rows: readonly BidBoardRowWire[] = WORK_ROWS):
     truncated: false
   };
 }
-
-export const WORK_FACETS: MyBidBoardFacetsV1Response = {
-  asOf: WORK_AS_OF,
-  openAuctionBuildId: '10',
-  total: WORK_ROWS.length,
-  byBusiness: WORK_BUSINESSES.map((business, index) => ({
-    businessId: business.businessId,
-    count: index >= 8 ? 0 : index % 2 === 0 ? 7 : 5
-  })),
-  byArea: [
-    { eligibilityAreaId: GIMHAE.codeValueId, count: 5 },
-    { eligibilityAreaId: YANGSAN.codeValueId, count: 2 }
-  ],
-  byItem: [
-    { item: '육류', count: 7 },
-    { item: '가금류', count: 1 },
-    { item: '농산물', count: 0 }
-  ],
-  byDue: [{ due: 'today', count: 5 }]
-};

@@ -74,7 +74,7 @@ export class AuctionDetailController {
         principal,
         auctionAttemptId: BigInt(auctionId),
         includeValueModels: query?.include?.includes("value-models") ?? false,
-      })));
+      })), query?.include?.includes("not-opened") ?? false);
     } catch (error) {
       throw httpFailure(error);
     }

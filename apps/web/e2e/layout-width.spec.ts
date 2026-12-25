@@ -12,15 +12,14 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
-// 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시),
-// panels는 학교 상세·업체 상세다. 공고 상세와 홈은 창에 꼭 맞는 펼침판이라 이 틀을 쓰지 않는다(auction-detail-fit·home-screen이 잰다). 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
+// 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·성적·심화 분석(잠시),
+// panels는 학교 상세·업체 상세다. 공고 상세·홈·넣을 공고는 창에 꼭 맞는 펼침판이라 이 틀을 쓰지 않는다(auction-detail-fit·home-screen·work-tiles가 잰다). 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
 // 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
 // 결과(`/results`)는 홈처럼 펼침판 틀이라 여기에 없다. 창 크기마다의 넘침과 겹침은 `result-windows.spec.ts`가 잰다(#1180).
 const ROUTES = [
   '/terms',
   '/privacy',
   '/results/others',
-  '/work',
   '/review',
   `/organizations/${FIXTURE_SCHOOL_ID}`,
   // 업체 찾기(flow)·업체 상세(panels)다(#1005). 이 스위트의 web은 업체 화면 플래그를 연 web이다.
@@ -181,7 +180,7 @@ for (const [width, height] of SIZES) {
 
 // 화면 안에서 메뉴로 옮기면 Cache Components가 앞 화면을 숨긴 채 DOM에 보관한다. 머리가 화면 꼴을 따르면 숨은 사본이나 새 화면 뼈대가
 // 머리를 끌고 가 로고가 튄다(#971, #1171). 머리는 꼴과 상관없이 한 자리다.
-test('넓은 창에서 꽉 채움 화면과 가운데 화면을 메뉴로 오가도 머리 안쪽이 한 자리다', async ({
+test('넓은 창에서 가운데 화면과 꽉 채움 화면을 앱 안에서 오가도 머리 안쪽이 한 자리다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
@@ -189,14 +188,17 @@ test('넓은 창에서 꽉 채움 화면과 가운데 화면을 메뉴로 오가
     page
       .locator('[data-slot="workspace-header-inner"]')
       .evaluate((element) => Math.round(element.getBoundingClientRect().left));
-  await page.goto('/work');
+  // 위 메뉴의 화면은 모두 꽉 채움이거나 펼침판이다. 가운데 화면에서 메뉴로 나갔다가 뒤로 돌아와 앱 안 이동 두 방향을 모두 지난다.
+  await page.goto('/results/others');
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '가운데 화면의 머리').toBe(0);
-  await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
+  await page.getByRole('link', { name: '성적', exact: true }).click();
+  await expect(page).toHaveURL(/\/review/);
   await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
-  await page.getByRole('link', { name: '넣을 공고', exact: true }).click();
-  await expect(page).toHaveURL(/\/work/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results\/others/);
+  await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeHidden();
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   expect(await headerLeft(), '돌아온 가운데 화면의 머리').toBe(0);
 });

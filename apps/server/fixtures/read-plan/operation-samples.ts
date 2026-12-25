@@ -253,6 +253,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     path: { businessId: id(context.businessIds[0] ?? 0n) },
     query: { bidNo: context.openBidNo, include: ["business-value", "auction-context", "value-models"] },
   }),
+  // 열린 공고에 물으면 이 학교의 두 해 회차까지 읽는다. 마감 공고를 찾는 SQL은 읽기 시나리오가 잰다(#1389).
+  getMyPanelNotice: (context) => ({ path: { businessId: id(context.businessIds[0] ?? 0n) }, query: { bidNo: context.openBidNo } }),
   // 운영자 전용(`me` 경로 포함)
   getMyBidReview: (context) => ({ query: { month: context.month } }),
   findMyFloorBids: (context) => ({

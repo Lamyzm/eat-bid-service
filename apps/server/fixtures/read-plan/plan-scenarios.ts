@@ -16,6 +16,10 @@ import { DrizzleReadinessReader } from "../../src/modules/account/infrastructure
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
 import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
+import {
+  recentBiddersQuery,
+  valueSplitStateQuery,
+} from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -92,6 +96,7 @@ import { ENTERED_AUCTION_LIMIT, ENTERED_OBSERVATION_DAYS } from "../../src/modul
 import { recentBidAreasQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-recent-bid-area-reader";
 import { enteredAuctionsQuery } from "../../src/modules/procurement/notice-board/infrastructure/drizzle/drizzle-entered-auction-reader";
 import { bidHistoryTallyQuery } from "../../src/modules/procurement/bid-history-summary/infrastructure/drizzle/drizzle-bid-history-reader";
+import { closedNoticesQuery } from "../../src/modules/procurement/panel-notice/infrastructure/drizzle/drizzle-closed-notice-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
@@ -911,6 +916,16 @@ export const planScenarios: readonly PlanScenario[] = [
     },
   },
   {
+    reader: procurementFeature("shared/value-split", "drizzle-value-split-store.ts"),
+    name: "공고 상세·확장 — 값 나누기 배정",
+    // 배정 읽기와, 처음 배정할 때 번호 순서를 정하는 지난 1년 투찰 조회다(#1347).
+    run: async ({ database, samples }) => {
+      const auctionAttemptIds = [samples.auctionAttemptId];
+      await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, businessNumbers: ["0000000000"], auctionAttemptIds }));
+      await database.execute(recentBiddersQuery({ auctionAttemptIds, supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) }));
+    },
+  },
+  {
     reader: procurementFeature("notice-board", "drizzle-recent-bid-area-reader.ts"),
     name: "넣을 공고 — 최근 넣은 지역(석 달)",
     run: ({ database, samples }) =>
@@ -932,6 +947,17 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "새 넣을 공고 — 지난 1년 넣은 공고의 지역·품목",
     run: ({ database, samples }) =>
       database.execute(bidHistoryTallyQuery({ supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) })),
+  },
+  {
+    reader: procurementFeature("panel-notice", "drizzle-closed-notice-reader.ts"),
+    name: "확장 패널 — 공고번호로 마감 공고 찾기(1년)",
+    run: ({ database, samples }) => database.execute(closedNoticesQuery({
+      workspaceId: samples.workspaceId,
+      registeredBusinessId: 1n,
+      supplierPartyId: samples.supplierPartyId,
+      bidNo: "E260901-000001-0",
+      since: windowBefore(samples, 365).openedFrom,
+    })),
   },
   {
     reader: procurement("drizzle-bid-board-facet-reader.ts"),

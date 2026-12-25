@@ -81,11 +81,13 @@ export function BoardTile({
   const board = useBoard();
   const canExpand = full != null;
   const isOpen = canExpand && board.openId === id;
+  const isBase = board.baseId === id;
   const contentId = useId();
   const tile = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  useCoverFocus(isOpen, tile);
-  useFocusReturn(isOpen, toggle);
+  useCoverFocus(isOpen && !isBase, tile);
+  // 바탕 칸은 사용자가 닫는 것이 아니라 다른 칸이 열려 비켜난다. 초점은 새로 연 칸의 것이다.
+  useFocusReturn(isOpen && !isBase, toggle);
   return (
     <m.section
       ref={tile}
@@ -98,6 +100,7 @@ export function BoardTile({
       data-tile={id}
       data-tile-tone={tone}
       data-expanded={isOpen || undefined}
+      data-base={isBase || undefined}
       data-wide-sheet={wideSheet || undefined}
     >
       {dots === undefined ? null : <TileDots tile={tile} isOpen={isOpen} places={dots} />}
@@ -113,7 +116,7 @@ export function BoardTile({
           {isOpen ? <FlowText roll='digits'>{fullTitle}</FlowText> : title}
         </h2>
         {/* 단추가 내용보다 앞에 있어야 펼친 뒤 Tab이 펼친 내용으로 들어간다. */}
-        {canExpand ? (
+        {canExpand && !(isBase && isOpen) ? (
           <Button
             ref={toggle}
             variant='ghost'
