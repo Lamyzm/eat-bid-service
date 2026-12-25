@@ -51,6 +51,16 @@ describe('변경 전·후', () => {
         after: second.signupItems.map(([name, items, method]) => `${name}: ${items} (${method})`)
       },
       {
+        section: '12. 크롬 확장: eaT에서 하는 일',
+        before: ['(신규)'],
+        after: second.extensionNoticeOpening
+      },
+      {
+        section: '12. 크롬 확장: 확장이 쓰는 권한',
+        before: [first.extensionEatPermission],
+        after: [second.extensionEatPermission]
+      },
+      {
         section: '13. 방침 변경',
         before: [first.previousPolicies],
         after: [second.previousPolicies]

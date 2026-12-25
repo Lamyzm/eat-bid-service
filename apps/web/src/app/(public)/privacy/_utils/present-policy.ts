@@ -34,6 +34,14 @@ const EDITION_SECTIONS = {
     section: '2. 처리하는 개인정보 항목과 수집 방법',
     lines: ({ signupItems }) => signupItems.map(itemText)
   },
+  extensionNoticeOpening: {
+    section: '12. 크롬 확장: eaT에서 하는 일',
+    lines: ({ extensionNoticeOpening }) => extensionNoticeOpening
+  },
+  extensionEatPermission: {
+    section: '12. 크롬 확장: 확장이 쓰는 권한',
+    lines: ({ extensionEatPermission }) => [extensionEatPermission]
+  },
   previousPolicies: {
     section: '13. 방침 변경',
     lines: ({ previousPolicies }) => [previousPolicies]

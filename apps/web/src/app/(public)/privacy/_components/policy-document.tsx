@@ -24,7 +24,7 @@ export function PolicyDocument({ edition }: { readonly edition: PolicyEdition })
       </p>
 
       <SitePolicy edition={edition} />
-      <ExtensionPolicy />
+      <ExtensionPolicy edition={edition} />
 
       <LegalSection id='privacy-change' title='13. 방침 변경'>
         <p>
