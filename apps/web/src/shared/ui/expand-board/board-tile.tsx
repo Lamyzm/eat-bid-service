@@ -63,6 +63,8 @@ export interface BoardTileProps {
   readonly onIntent?: () => void;
   /** 기본 모습의 점이 펼친 내용의 자기 자리로 옮겨 가는 칸이 준다. 자료가 그대로인 동안 같은 값이어야 한다(`useMemo`). */
   readonly dots?: TileDotPlaces;
+  /** 기본 모습을 받는 동안의 뼈대다. 숫자 한 줄이 아닌 칸이 준다. 옆으로 밀려났을 때 기본 모습과 높이가 같아야 제목이 밀리지 않는다. */
+  readonly skeleton?: ReactElement;
   /** 기본 모습이다(`TileNumber`·`TileCaption`·`TileFigure`). */
   readonly children: ReactNode;
 }
@@ -76,6 +78,7 @@ export function BoardTile({
   full,
   onIntent,
   dots,
+  skeleton = <FaceSkeleton />,
   children
 }: BoardTileProps) {
   const board = useBoard();
@@ -150,7 +153,7 @@ export function BoardTile({
           </FullPlace>
         ) : (
           <div id={contentId} data-slot='tile-face'>
-            <SectionBoundary subject={SUBJECT} skeleton={<FaceSkeleton />}>
+            <SectionBoundary subject={SUBJECT} skeleton={skeleton}>
               {children}
             </SectionBoundary>
           </div>

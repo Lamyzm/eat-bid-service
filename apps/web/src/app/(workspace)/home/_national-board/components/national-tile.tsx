@@ -11,7 +11,7 @@ import { lastCollected } from '@/app/(workspace)/home/_utils/last-collected';
 import { usePrepareFeed } from '../hooks/use-feed';
 import { regionsBuilt, useRegions } from '../hooks/use-regions';
 import { NATIONAL_TILE } from '../utils/tile';
-import { NationalFace } from './national-face';
+import { NationalFace, NationalFaceSkeleton } from './national-face';
 import './national.css';
 // 아래 둘은 펼친 모습에만 쓴다. 펼친 내용의 파일에서 부르면 서버가 보낸 HTML에 실리지 않아, 펼친 채 새로고침할 때 화면이 한 번 밀린다.
 import './sigungu-tiles.css';
@@ -29,6 +29,7 @@ export function NationalTile() {
   return (
     <BoardTile
       {...NATIONAL_TILE}
+      skeleton={<NationalFaceSkeleton />}
       onIntent={() => {
         NationalFull.preload();
         prepareFeed();
@@ -39,7 +40,7 @@ export function NationalTile() {
         ) : null
       }
     >
-      <ReadFace state={state}>
+      <ReadFace state={state} skeleton={<NationalFaceSkeleton />}>
         {(regions) => (
           <NationalFace regions={regions} unreadLanes={unread.lanes} unreadSince={unreadSince} />
         )}

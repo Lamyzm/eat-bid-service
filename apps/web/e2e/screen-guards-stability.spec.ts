@@ -20,7 +20,9 @@ import {
 } from './support/screen-guard-baseline';
 import {
   MAIN_MENU,
+  countDelayedTiles,
   delayLateStyles,
+  delayTileContents,
   forwardApi,
   openGuardScreen,
   waitForScreenSettled
@@ -208,9 +210,11 @@ for (const { id, name } of HOME_TILES) {
         }
       }).observe({ type: 'layout-shift', buffered: true });
     });
+    await delayTileContents(page);
     await delayLateStyles(page, `/home?open=${id}`);
     await openGuardScreen(page, `/home?open=${id}`);
     await expect(page.locator(`[data-tile="${id}"]`)).toHaveAttribute('data-expanded');
+    expect(await countDelayedTiles(page), '뼈대부터 보인 칸').toBeGreaterThan(0);
     // 마지막 그림의 밀림은 그 다음 프레임에 알려 온다.
     const shifts = await page.evaluate(async () => {
       await new Promise((resolve) =>

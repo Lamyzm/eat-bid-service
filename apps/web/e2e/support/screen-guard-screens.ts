@@ -68,7 +68,7 @@ export async function waitForScreenSettled(page: Page): Promise<void> {
 }
 
 /** 화면을 이미 그린 뒤에 도착할 만큼이다. */
-const LATE_STYLE_MILLISECONDS = 500;
+const LATE_MILLISECONDS = 500;
 
 /**
  * 서버가 보낸 HTML에 없는 CSS를 늦게 보낸다. 이런 CSS는 화면을 그린 뒤에 도착하면 자리를 밀지만, 먼저 도착하는 날에는 밀지 않아 시험이 놓친다. 늘 늦게
@@ -82,9 +82,42 @@ export async function delayLateStyles(page: Page, path: string): Promise<void> {
   const html = await response.text();
   await page.route(/\.css(\?|$)/, async (route) => {
     if (!html.includes(new URL(route.request().url()).pathname))
-      await new Promise((resolve) => setTimeout(resolve, LATE_STYLE_MILLISECONDS));
+      await new Promise((resolve) => setTimeout(resolve, LATE_MILLISECONDS));
     await route.continue();
   });
+}
+
+type TileDelayWindow = {
+  $RC?: (place: string, content: string) => void;
+  eatbidDelayedTiles?: number;
+};
+
+/**
+ * 칸의 내용을 뼈대보다 늦게 보인다. React는 HTML이 크면 뒤쪽 칸을 뼈대로 먼저 보내고 내용을 이어 보내, `$RC`를 불러 갈아 끼운다. 빠른 PC는 그 사이를
+ * 그리지 않고 지나가므로, 갈아 끼우기를 늘 늦춰야 뼈대와 내용의 높이 차이가 실행마다 똑같이 드러난다. 화면을 열기 전에 부른다.
+ */
+export async function delayTileContents(page: Page): Promise<void> {
+  await page.addInitScript((late) => {
+    const target = window as unknown as TileDelayWindow;
+    let reveal: TileDelayWindow['$RC'];
+    const revealLate: TileDelayWindow['$RC'] = (place, content) => {
+      if (document.getElementById(place)?.closest('[data-slot="tile-face"]') == null)
+        return reveal?.(place, content);
+      target.eatbidDelayedTiles = (target.eatbidDelayedTiles ?? 0) + 1;
+      setTimeout(() => reveal?.(place, content), late);
+    };
+    Object.defineProperty(target, '$RC', {
+      get: () => (reveal === undefined ? undefined : revealLate),
+      set: (next: TileDelayWindow['$RC']) => {
+        reveal = next;
+      }
+    });
+  }, LATE_MILLISECONDS);
+}
+
+/** 늦게 보인 칸의 수다. 0이면 React가 칸을 나눠 보내지 않았거나 `$RC`의 이름이 바뀌어, 시험이 아무것도 늦추지 못했다. */
+export async function countDelayedTiles(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as TileDelayWindow).eatbidDelayedTiles ?? 0);
 }
 
 /**

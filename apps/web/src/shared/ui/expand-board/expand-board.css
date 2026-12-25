@@ -712,6 +712,8 @@
       [data-slot='tile-face']
       [data-slot='tile-number'][data-size='name'] {
       font-size: 1.5rem;
+      /* 숫자 줄(1.875rem × 1.1)과 같은 높이다. 뼈대가 이름으로, 남은 시간이 숫자에서 이름 크기로 바뀌어도 제목이 움직이지 않는다. */
+      line-height: 1.375;
     }
     [data-slot='expand-board']:has([data-expanded])
       [data-slot='tile-face']
