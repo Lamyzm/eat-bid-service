@@ -16,6 +16,7 @@ test('값 보기 링크를 미리 받아도 값이 정해지지 않고, 누르�
   });
   await openWork(page, { account: `3-split-${info.testId}x${info.retry}x${Date.now()}` });
   const links = rows(page).getByRole('link', { name: /^값 보기, / });
+  await expect(links.first()).toBeVisible();
   const before = await links.count();
   expect(before).toBeGreaterThan(1);
   const target = (await links.first().getAttribute('href'))!;

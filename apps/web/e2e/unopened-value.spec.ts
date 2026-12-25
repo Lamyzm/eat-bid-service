@@ -115,6 +115,7 @@ test('줄을 고르거나 값 보기를 가리키고 초점을 옮기는 것만�
   page
 }, info) => {
   await openWork(page, { account: `3-${nonce(info)}` });
+  await expect(openLinks(page).first()).toBeVisible();
   const before = await openLinks(page).count();
   await openLinks(page).first().hover();
   await openLinks(page).first().focus();
