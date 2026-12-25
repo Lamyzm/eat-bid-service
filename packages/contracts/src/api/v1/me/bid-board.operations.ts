@@ -17,11 +17,12 @@ import { myBidBoardV1ResponseSchema } from "./bid-board.response";
  * 열어야 정해지는 값의 칸을 `not-computed` 대신 `not-opened`로 받는다(ADR 0142). `business-values` 칸은 늘 `not-computed`다. `external-bid-id`는 확장이 eaT에서 그
  * 공고를 여는 데 쓰는 eaT 공고 id(`externalBidId`)다(#1446). 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
  */
+export const BID_BOARD_INCLUDES = [
+  "morning-habit", "learned-pick", "amount-access", "business-values", "business-cells", "firm-cell", "value-models", "not-opened", "external-bid-id",
+] as const;
 export const bidBoardIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-  z.array(z.enum([
-    "morning-habit", "learned-pick", "amount-access", "business-values", "business-cells", "firm-cell", "value-models", "not-opened", "external-bid-id",
-  ])).min(1).max(9),
+  z.array(z.enum(BID_BOARD_INCLUDES)).min(1).max(BID_BOARD_INCLUDES.length),
 );
 
 /** 바뀐 줄 다시 읽기에 한 번에 받는 공고 수의 상한이다. 바뀐 줄 읽기가 이보다 많으면 `reload`를 내므로 같은 수다. */

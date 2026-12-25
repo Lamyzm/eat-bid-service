@@ -97,7 +97,7 @@ function orgSummary(row: OpenAuctionRow, hasOrgBuild: boolean): OpenAuctionOrgSu
   };
 }
 
-/** 물은 조회는 원장의 not null 열을 조인하므로 값이 없으면 조인이 깨진 것이다. 빈 id를 내보내면 확장이 아무 공고도 열지 못한다. */
+/** 원장의 id는 not null이라, 물은 조회에 값이 없으면 질의와 여기에 준 스위치가 서로 다른 것이다. 빈 id를 내보내면 확장이 아무 공고도 열지 못한다. */
 function requiredExternalBidId(value: string | null | undefined): string {
   if (value === null || value === undefined) throw new TypeError("Database external bid id is required");
   return value;
