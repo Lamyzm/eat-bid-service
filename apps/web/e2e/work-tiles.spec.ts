@@ -102,6 +102,21 @@ test('거름을 바꾸고 새 자료가 들어와도 다른 칸이 밀리지 않
   }
 });
 
+test('건수가 가장 큰 수보다 넓게 그려져도 칩과 목록 제목의 폭은 그대로다', async ({ page }) => {
+  await openWork(page);
+  // CI의 리눅스는 `10`을 `52`보다 1px 넓게 그린다(#1420). 환경과 시각에 기대지 않으려고 적힌 수의 글자 사이를 벌려 넓힌다.
+  const held = page.locator('#main-content [data-slot="held-count"]');
+  await expect(held.first()).toBeVisible();
+  const widths = () =>
+    held.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
+  const before = await widths();
+  await held.locator('span').evaluateAll((nodes) => {
+    for (const node of nodes) node.style.letterSpacing = '0.2em';
+  });
+  expect(await held.locator('span').count()).toBe(before.length);
+  expect(await widths()).toEqual(before);
+});
+
 test('품목 칸에서 직접 고르면 그 품목의 공고만 나오고 막대의 수와 목록 수가 같다', async ({
   page
 }) => {
