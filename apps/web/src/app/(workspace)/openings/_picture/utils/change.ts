@@ -2,6 +2,7 @@
  * @module 책임: 하루 그림이 바뀌는 방법 — 처음 나타남, 줄이 옮겨 감, 겹쳐 바뀜, 점이 옆으로 펴짐 — 의 길이와 그 순간의 진행을 정한다. 시각을 받아 셈만 하고 그리지
  * 않는다.
  */
+import { easeInOut, share as clamp } from '@/app/(workspace)/openings/_utils/easing';
 import { dayPictureTime } from '@/shared/lib/time-policy';
 
 import { CROWDED_NOTICES, type Appearance } from './paint-marks';
@@ -20,9 +21,6 @@ export interface Progress {
 const { appear: APPEAR, move: MOVE, fade: FADE, fan: FAN } = dayPictureTime;
 /** 줄이 이만큼 옮겨 간 뒤부터 글이 다시 나타난다. */
 const TEXT_FROM = 0.6;
-
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
 /**
  * 공고가 많은 날에는 점을 하나씩 옮기지 않고 앞 그림을 새 그림 위에서 지운다.

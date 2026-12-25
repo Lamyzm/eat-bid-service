@@ -1,7 +1,7 @@
 /** @module 책임: 하루 그림의 바탕 — 상자, 눈금선, 공고마다의 줄 바탕 — 을 그린다. */
-import { roundBox, type Rect } from './brush';
+import { roundBox, type Rect } from '@/app/(workspace)/openings/_utils/brush';
 import { hasLanes } from './layout';
-import { ticksOf } from './scale';
+import { ticksOf } from '@/app/(workspace)/openings/_utils/scale';
 import { heightAt, type Stage } from './stage';
 
 const BOX_RADIUS = 16;

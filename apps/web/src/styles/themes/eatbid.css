@@ -196,6 +196,27 @@
   --eb-day-lane: #f4f6f8;
   --eb-day-grid: #f0f1f2;
   --eb-day-won: #d47300;
+  /* 개찰 다시 보기의 무대(PDR-0040). 밝게와 어둡게가 같아 여기 한 번만 둔다. 글자는 바탕과 칸 위에서 4.5:1을 넘는다. */
+  --eb-replay-ground: #0b1b3d;
+  --eb-replay-panel: #132852;
+  --eb-replay-ink: #ffffff;
+  --eb-replay-soft: #b9c4d9;
+  --eb-replay-grid: #ffffff16;
+  --eb-replay-above: #b3bccb;
+  --eb-replay-below: #59668a;
+  --eb-replay-below-ink: #93a0ba;
+  --eb-replay-sink: #050f26;
+  --eb-replay-won: #ffb52e;
+  --eb-replay-won-ink: #ffc04d;
+  --eb-replay-mine: #5aa5ff;
+  --eb-replay-mine-ink: #7db4ff;
+  --eb-replay-k2: #35e0c8;
+  --eb-replay-k2-ink: #4fe3cf;
+  --eb-replay-ball: #1f3a6e;
+  --eb-replay-ball-ink: #cfdcf7;
+  --eb-replay-bar: #6f7f9f;
+  --eb-replay-bar-lit: #dfe6f3;
+  --eb-replay-lead: #8fa3cc;
 }
 
 .dark {
@@ -490,6 +511,14 @@
   --color-order-later: var(--eb-order-later);
   --color-order-later-ink: var(--eb-order-later-ink);
   --color-day-above: var(--eb-day-above);
+  --color-replay-ground: var(--eb-replay-ground);
+  --color-replay-panel: var(--eb-replay-panel);
+  --color-replay-ink: var(--eb-replay-ink);
+  --color-replay-soft: var(--eb-replay-soft);
+  --color-replay-below-ink: var(--eb-replay-below-ink);
+  --color-replay-won-ink: var(--eb-replay-won-ink);
+  --color-replay-mine-ink: var(--eb-replay-mine-ink);
+  --color-replay-k2-ink: var(--eb-replay-k2-ink);
 
   /* 그림자는 떠 있는 판에만. 낮은 단계(xs·sm)는 판 구분에 쓰이던 자리라 비운다. */
   --shadow-2xs: 0 0 transparent;

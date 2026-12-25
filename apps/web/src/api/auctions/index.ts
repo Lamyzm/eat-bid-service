@@ -11,6 +11,7 @@ import { createNoticeQueries } from './notice-queries';
 import { createAuctionQueries } from './queries';
 
 export type {
+  AuctionRosterV1Response,
   AuctionV1Response,
   OpenAuction,
   OpenAuctionListV1Response

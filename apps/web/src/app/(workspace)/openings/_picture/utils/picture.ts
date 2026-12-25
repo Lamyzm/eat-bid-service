@@ -2,14 +2,16 @@
  * @module 책임: 하루 그림 한 장의 수명 — 장면을 받아 자리를 잡고, 바뀌는 동안 그리고, 다 바뀌면 멈추고, 고른 공고만 다시 얹는다. 점은 한 번 그려 두어 줄을
  * 훑는 동안 다시 그리지 않는다.
  */
+import type { Curtain } from '@/app/(workspace)/openings/_utils/curtain';
 import type { DaySort } from '@/app/(workspace)/openings/_utils/day-view';
 import { gapText } from '@/app/(workspace)/openings/_utils/gap-text';
 import { shortSchoolName } from '@/app/(workspace)/openings/_utils/school-name';
 import { fitCanvas, type Canvas } from '@/shared/ui/plot/canvas';
 
-import { textWidth } from './brush';
+import { textWidth, type FontOf } from '@/app/(workspace)/openings/_utils/brush';
 import { captionsOf, type Captions } from './captions';
 import { changeKind } from './change';
+import { curtainOf } from './curtain-of';
 import { noticeAt, type Spot } from './hit';
 import { isOrdered, type Lane, type LaneGroup } from './lanes';
 import { layoutOf, type Layout } from './layout';
@@ -18,7 +20,7 @@ import { paintBoxes, paintLane } from './paint-boxes';
 import { paintMarks } from './paint-marks';
 import { paintBand, paintTag } from './paint-picked';
 import { paintText } from './paint-text';
-import { dayColors, type DayColors, type FontOf, type Stage } from './stage';
+import { dayColors, type DayColors, type Stage } from './stage';
 
 export interface Scene {
   readonly sort: DaySort;
@@ -114,6 +116,18 @@ export class DayPicture {
     if (this.#motion.change?.kind === 'move') return null;
     const stage = this.#stage(STILL);
     return stage === null ? null : noticeAt(stage, this.#picked, spot);
+  }
+
+  /** 그 줄에서 다시 보기를 여닫을 자리와 그림이다. 아직 그린 적이 없으면 null이다. */
+  curtain(index: number): Curtain | null {
+    const stage = this.#stage(STILL);
+    const lane = stage?.layout.lanes[index];
+    if (stage === null || lane === undefined) return null;
+    this.#captions ??= this.#prepare(stage);
+    return curtainOf(stage, lane, stage.xOf(index), {
+      layers: [this.#layers.back, this.#layers.marks],
+      whole: this.#element
+    });
   }
 
   stop(): void {

@@ -1,4 +1,13 @@
-/** @module 책임: 하루 그림이 쓰는 붓 — 둥근 네모, 둥근 막대, 동그라미, 마름모, 글 — 를 canvas에 그린다. 무엇을 뜻하는 표시인지는 모른다. */
+/**
+ * @module 책임: 하루 그림과 다시 보기가 함께 쓰는 붓 — 둥근 네모, 둥근 막대, 동그라미, 마름모, 선, 글 — 를 canvas에 그린다. 무엇을 뜻하는 표시인지는 모른다.
+ */
+
+export type FontOf = (weight: 500 | 600 | 700 | 800, size: number) => string;
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
 
 export interface Ring {
   readonly width: number;
@@ -76,15 +85,52 @@ export function fillDiamond(
   diamond(radius, color);
 }
 
+/** 테두리만 있는 동그라미다. */
+export function strokeCircle(
+  context: CanvasRenderingContext2D,
+  { x, y, radius }: Point & { readonly radius: number },
+  { width, color }: Ring
+): void {
+  context.beginPath();
+  context.arc(x, y, radius, 0, 2 * Math.PI);
+  context.lineWidth = width;
+  context.strokeStyle = color;
+  context.stroke();
+}
+
+export function strokeLine(
+  context: CanvasRenderingContext2D,
+  from: Point,
+  to: Point,
+  { width, color }: Ring
+): void {
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(to.x, to.y);
+  context.lineWidth = width;
+  context.strokeStyle = color;
+  context.stroke();
+}
+
+/** 두 색의 사이다. */
+export const mixColor = (from: string, to: string, mix: number): string =>
+  mix <= 0 ? from : mix >= 1 ? to : `color-mix(in srgb, ${from}, ${to} ${mix * 100}%)`;
+
 export function writeText(
   context: CanvasRenderingContext2D,
   text: string,
-  { x, y }: { readonly x: number; readonly y: number },
-  { font, color, align = 'left' }: TextStyle
+  { x, y }: Point,
+  { font, color, align = 'left', halo }: TextStyle
 ): void {
   context.font = font;
   context.textAlign = align;
   context.textBaseline = 'middle';
+  if (halo !== undefined) {
+    context.lineJoin = 'round';
+    context.lineWidth = halo.width;
+    context.strokeStyle = halo.color;
+    context.strokeText(text, x, y);
+  }
   context.fillStyle = color;
   context.fillText(text, x, y);
 }
@@ -93,6 +139,8 @@ export interface TextStyle {
   readonly font: string;
   readonly color: string;
   readonly align?: CanvasTextAlign;
+  /** 점이나 선 위에 겹쳐도 읽히게 글 둘레를 바탕색으로 두른다. */
+  readonly halo?: Ring;
 }
 
 export function textWidth(context: CanvasRenderingContext2D, text: string, font: string): number {

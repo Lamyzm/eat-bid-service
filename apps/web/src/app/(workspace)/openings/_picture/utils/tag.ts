@@ -1,5 +1,5 @@
 /** @module 책임: 고른 공고의 학교 이름표가 설 자리를 정한다. 그리는 쪽과 누른 자리를 찾는 쪽이 같은 자리를 읽는다. */
-import { textWidth, type Rect } from './brush';
+import { textWidth, type Rect } from '@/app/(workspace)/openings/_utils/brush';
 import type { Stage } from './stage';
 
 export const TAG = { top: 24, height: 26, pad: 13, arrow: 12, margin: 14 } as const;

@@ -4,9 +4,9 @@
  */
 import { formatCount } from '@/shared/lib/number-format';
 
-import { textWidth } from './brush';
+import { textWidth } from '@/app/(workspace)/openings/_utils/brush';
 import { isSpread, type Box } from './layout';
-import { ticksOf } from './scale';
+import { ticksOf } from '@/app/(workspace)/openings/_utils/scale';
 import { heightAt, heightOf, type Stage } from './stage';
 
 export interface Captions {

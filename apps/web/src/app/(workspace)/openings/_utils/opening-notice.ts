@@ -51,6 +51,8 @@ interface NoticeFacts {
   readonly floorRate: string | null;
   readonly bidderCount: number | null;
   readonly belowFloorCount: number | null;
+  /** 원 단위로 셈할 때 쓰는 계약의 글이다. 화면에 그대로 쓰지 않는다. */
+  readonly source: { readonly baseAmount: string; readonly floorRate: string | null };
 }
 
 /** 그림에 줄 하나로 그리는 공고다. */
@@ -141,7 +143,11 @@ function factsOf(
     baseAmount: formatWonAmount(auction.baseAmount.amount),
     floorRate: auction.floorRate === null ? null : floorRateText(auction.floorRate.value),
     bidderCount: measured?.bidderCount ?? null,
-    belowFloorCount: measured?.belowFloorCount ?? null
+    belowFloorCount: measured?.belowFloorCount ?? null,
+    source: {
+      baseAmount: auction.baseAmount.amount,
+      floorRate: auction.floorRate?.value ?? null
+    }
   };
 }
 

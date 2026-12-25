@@ -17,7 +17,13 @@ export interface MyEntry {
   readonly belowFloor: boolean;
   readonly won: boolean;
   /** 이 사업장에 낸 eatbid 추천이다. 없는 공고가 많다. */
-  readonly recommended: BasePercent | null;
+  readonly recommended: Recommended | null;
+}
+
+export interface Recommended extends BasePercent {
+  readonly won: string;
+  /** 이 값을 넣었으면 낙찰이었다. 서버가 판정한다(PDR-0034). */
+  readonly wins: boolean;
 }
 
 export interface MyNotice {
@@ -71,7 +77,14 @@ function entryOf(row: Row, firmName: (businessId: string) => string): MyEntry | 
     awardedWon: awardedAmount?.amount ?? null,
     belowFloor: own.belowFloor === true,
     won: own.won,
-    recommended: replay.state === 'value' ? recommendedPercent(replay.value.rate.value) : null
+    recommended:
+      replay.state === 'value'
+        ? {
+            ...recommendedPercent(replay.value.rate.value),
+            won: replay.value.amount.amount,
+            wins: replay.won
+          }
+        : null
   };
 }
 

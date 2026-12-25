@@ -7,7 +7,7 @@ import { awarded, openingDay } from '@/app/(workspace)/openings/__fixtures__/ope
 import { captionsOf } from './captions';
 import { laneGroups } from './lanes';
 import { layoutOf, type Layout } from './layout';
-import { ticksOf } from './scale';
+import { ticksOf } from '@/app/(workspace)/openings/_utils/scale';
 import { heightAt, type Stage } from './stage';
 
 const points = (value: string) => ({ value, unit: 'percentage-points' as const });

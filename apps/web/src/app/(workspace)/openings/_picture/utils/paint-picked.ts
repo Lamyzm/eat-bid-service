@@ -1,5 +1,5 @@
 /** @module 책임: 고른 공고 하나를 두드러지게 한다: 점 아래의 테 두른 띠, 아주 좁은 줄의 세로선, 줄 위의 학교 이름표. */
-import { roundBox, writeText } from './brush';
+import { roundBox, writeText } from '@/app/(workspace)/openings/_utils/brush';
 import { hasBand, hasLanes } from './layout';
 import { laneRect } from './paint-boxes';
 import type { Stage } from './stage';
