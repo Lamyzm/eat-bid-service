@@ -9,6 +9,10 @@
 # - 열린 PR 수에 한도를 둔다(#529). 한도는 그 생태계에서 열린 version update PR 전체를 세고, 묶음 PR도 하나로
 #   센다. 그래서 "묶음 1 + major N"이다. 12-10 첫 실행에서 PR 13개가 한꺼번에 열려 Free runner 동시 20 job이 차고,
 #   다른 PR의 CI가 20~32분을 기다렸다. 한도에 걸린 major는 앞의 것이 병합되거나 닫힌 뒤 다음 주기에 열린다.
+# - 열린 PR을 스스로 다시 맞추지 않게 한다(rebase-strategy: disabled, #1432). 켜 두면 lockfile이나 workflow를 고친 병합마다
+#   그 파일을 고치는 PR이 모두 다시 맞춰지고 검사도 전부 다시 돈다. 12-22 밤부터 12-25 오후까지 84번 돌았다. 병합할 PR만
+#   사람이 `@dependabot rebase`로 다시 맞춘다. 끄기 전에 열린 PR은 연 날부터 30일 동안 계속 다시 맞춰진다.
+#   검사가 한 번에 하나만 도는 규칙은 .github/workflows/validate.yml의 concurrency가 갖는다.
 version: 2
 updates:
   # pnpm workspace 전체. Dependabot은 pnpm을 npm 생태계로 다루고 루트 lockfile 하나를 갱신한다.
@@ -19,6 +23,7 @@ updates:
       day: "monday"
       time: "07:00"
       timezone: "Asia/Seoul"
+    rebase-strategy: "disabled"
     cooldown:
       default-days: 3
     # 묶음 1 + major 2.
@@ -37,6 +42,7 @@ updates:
       day: "monday"
       time: "07:00"
       timezone: "Asia/Seoul"
+    rebase-strategy: "disabled"
     cooldown:
       default-days: 3
     # 묶음 1 + major 2.
@@ -55,6 +61,7 @@ updates:
       day: "monday"
       time: "07:00"
       timezone: "Asia/Seoul"
+    rebase-strategy: "disabled"
     cooldown:
       default-days: 3
     # 묶음 1 + major 1.
@@ -76,6 +83,7 @@ updates:
       day: "monday"
       time: "07:00"
       timezone: "Asia/Seoul"
+    rebase-strategy: "disabled"
     cooldown:
       default-days: 3
     # 묶음 1 + major 1.
