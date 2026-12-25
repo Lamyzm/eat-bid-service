@@ -35,7 +35,6 @@
     "src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-operator-recent-firm-store.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
-    "src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader.ts -> src/modules/account/infrastructure/drizzle/registered-business-queries.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-value-check-store.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/firm-detail-queries.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
