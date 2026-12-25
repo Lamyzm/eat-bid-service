@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { act, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -59,6 +59,25 @@ describe('앱 안의 브라우저에서 누를 때', () => {
     await user.click(screen.getByRole('button', { name: '주소 복사' }));
     expect(await screen.findByRole('button', { name: '복사했어요' })).toBeTruthy();
     expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/login`);
+  });
+
+  test('안내를 두고 다시 누르면 주소 복사로 데려가고, 복사가 모두 막히면 고를 수 있는 주소를 보인다', async () => {
+    openIn('Mozilla/5.0 (Linux; Android 15; wv) NAVER(inapp; search)');
+    const user = userEvent.setup();
+    const screen = show();
+    await user.click(google(screen));
+    await user.click(google(screen));
+    const copy = screen.getByRole('button', { name: '주소 복사' });
+    expect(document.activeElement).toBe(copy);
+
+    const clipboard = spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new Error('NotAllowedError')
+    );
+    await user.click(copy);
+    expect(await screen.findByText(`${window.location.origin}/login`)).toBeTruthy();
+    clipboard.mockRestore();
+
+    expect(screen.getByText(/^복사하지 못했어요/)).toBeTruthy();
   });
 
   test('로그인할 수 없다는 답이 뒤늦게 오면 다른 브라우저로 보내지 않는다', async () => {

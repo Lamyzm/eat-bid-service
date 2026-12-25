@@ -13,6 +13,12 @@
   color-scheme: light;
   word-break: keep-all;
 }
+/* 문서가 늘 비워 두는 스크롤 막대 자리(globals.css)는 이 화면에서 짙은 바탕 옆의 옅은 띠로 보인다. 이 화면은 창을 꽉 채우므로 자리를 비우지 않고,
+   낮은 창에서 막대가 생기면 그 뒤도 같은 바탕색이다. 떠난 화면의 숨은 사본은 고르지 않는다(review-screen.css와 같은 처리). */
+html:has(.login-stage:not([style*='display: none'], [style*='display: none'] *)) {
+  scrollbar-gutter: auto;
+  background: var(--eb-login-ground);
+}
 .login-stage-veiled {
   background: var(--eb-login-sheet);
 }

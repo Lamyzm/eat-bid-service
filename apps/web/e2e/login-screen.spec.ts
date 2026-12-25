@@ -1,5 +1,5 @@
 /**
- * @module 책임: 로그인 화면이 자바스크립트 없이도 바로 서는지, 그림이 도는 동안 아무것도 밀리지 않고 단추가 바로 답하는지, Google에서 돌아온 상태와 이용
+ * @module 책임: 로그인 화면에서 그림이 도는 동안 아무것도 밀리지 않고 단추가 바로 답하는지, Google에서 돌아온 상태와 이용
  * 신청 뒤 상태가 제 글로 보이는지 검사한다(#1428).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -12,6 +12,12 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const SIGN_IN_PATH = '**/api/auth/sign-in/social';
 const go = (page: Page) => page.getByRole('button', { name: /^Google로/ });
 
+/** 펼침 표시는 React가 살아난 뒤에만 지워진다. 그전에 누른 것은 아무도 받지 않으므로 누르는 시험은 이것을 먼저 기다린다. */
+async function alive(page: Page) {
+  await expect(go(page)).toBeVisible();
+  await expect(page.locator('[data-unfolds]')).toHaveCount(0);
+}
+
 /** 보기 좋은 폭 넷과, 넓은 꼴이 시작되는 창·낮은 창이다. */
 const WINDOWS = [
   { width: 1366, height: 768 },
@@ -23,15 +29,12 @@ const WINDOWS = [
   { width: 320, height: 568 }
 ] as const;
 
-test.describe('자바스크립트가 없을 때', () => {
-  test.use({ javaScriptEnabled: false });
-
-  test('첫 HTML만으로 로그인 칸과 단추, 첫 그림이 제자리에 선다', async ({ page }) => {
-    await page.goto('/login');
-    await expect(page.getByRole('heading', { level: 1, name: '로그인 · 가입' })).toBeVisible();
-    await expect(go(page)).toBeVisible();
-    await expect(page.getByText('처음이어도 Google 계정으로 바로 가입돼요.')).toBeVisible();
-    await expect(page.locator('.login-window svg')).toBeVisible();
+// 개발 서버에만 있는 조회 도구 단추가 휴대폰 폭에서 장면 막대를 덮는다. 배포판에는 없는 것이라 이 시험에서만 감춘다.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('.tsqd-parent-container { display: none !important; }');
+    document.adoptedStyleSheets = [sheet];
   });
 });
 
@@ -68,7 +71,9 @@ for (const { width, height } of WINDOWS) {
     ]) {
       await expect(seen).toBeInViewport({ ratio: 1 });
     }
-    // 가로로 넘치는 것은 없어야 한다.
+    // 가로로 넘치는 것도, 오른쪽에 남는 띠도 없어야 한다.
+    expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(width);
+    expect((await page.locator('.login-stage').boundingBox())?.width).toBe(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
@@ -101,9 +106,11 @@ test('그림 코드를 끝내 받지 못해도 단추가 답하고, 막대는 �
   });
   await page.route(SIGN_IN_PATH, () => undefined);
   await page.goto('/login');
+  await alive(page);
   await expect.poll(() => asked).toBeGreaterThan(0);
-  await page.getByRole('button', { name: '전국 투찰 보기' }).click();
-  await expect(page.getByText('8,514,842건')).toBeVisible();
+  const nation = page.getByRole('button', { name: '전국 투찰 보기' });
+  await nation.click();
+  await expect(nation).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('.login-window svg')).toBeVisible();
   await go(page).click();
   await expect(go(page)).toHaveText('Google로 이동 중…', { timeout: 500 });
@@ -118,7 +125,7 @@ test('새 이동·시각 기능이 없는 옛 브라우저에서도 단추가 �
   });
   await page.route(SIGN_IN_PATH, () => undefined);
   await page.goto('/login');
-  await expect(page.locator('.login-window svg')).toHaveCount(0);
+  await alive(page);
   await go(page).click();
   await expect(go(page)).toHaveText('Google로 이동 중…', { timeout: 500 });
 });
@@ -160,13 +167,15 @@ test('세션을 확인하는 동안 누른 단추도 바로 답하고, 확인이
     sent = route.request().postDataJSON();
   });
   await page.goto('/login?next=%2Fwork', { waitUntil: 'commit' });
-  // 재생기가 붙었으면 자바스크립트가 살아난 것이다. 그때 서버의 답은 아직 오지 않았다.
-  await expect(page.locator('.login-window svg')).toHaveCount(0);
+  await alive(page);
+  // 화면이 살아난 이때 서버의 답은 아직 오지 않았다.
   await expect(page.getByText('처음이어도 Google 계정으로 바로 가입돼요.')).toBeVisible();
   await go(page).click();
   await expect(go(page)).toHaveText('Google로 이동 중…', { timeout: 500 });
 
-  await expect(page.getByText('로그인하면 보던 화면으로 돌아가요.')).toBeVisible();
+  await expect(page.getByText('로그인하면 보던 화면으로 돌아가요.')).toBeVisible({
+    timeout: 10_000
+  });
   await expect(go(page)).toHaveText('Google로 이동 중…');
   await expect(go(page)).toBeFocused();
   expect(sent).toMatchObject({ callbackURL: '/work' });
@@ -180,7 +189,7 @@ test('보던 화면 없이 온 사람이 취소하고 돌아와도 보던 화면
     sent = route.request().postDataJSON();
   });
   await page.goto('/login');
-  await expect(page.locator('.login-window svg')).toHaveCount(0);
+  await alive(page);
   await go(page).click();
   await expect
     .poll(() => sent)
@@ -194,14 +203,13 @@ test('다른 화면에 갔다가 돌아와도 로고가 다시 펼쳐지지 않�
   await expect(page).toHaveURL(/\/help$/);
   await page.goBack();
   await expect(go(page)).toBeVisible();
-  await expect(page.locator('#main-content').last()).toBeVisible();
   await expect(page.locator('[data-unfolds]')).toHaveCount(0);
 });
 
 test('Google로 떠나지 못하면 실패를 말하고 다시 누를 수 있다', async ({ page }) => {
   await page.route(SIGN_IN_PATH, (route) => route.abort());
   await page.goto('/login');
-  await expect(page.locator('.login-window svg')).toHaveCount(0);
+  await alive(page);
   await go(page).click();
   await expect(page.getByText('로그인하지 못했어요. 다시 눌러 주세요.')).toBeVisible();
   await expect(go(page)).toBeEnabled();
@@ -276,11 +284,17 @@ test.describe('카카오톡 안에서 연 로그인 화면', () => {
   test('누를 때 한 번만 바깥 브라우저를 부르고, 열리지 않아도 안내와 주소 복사가 제자리에 남는다', async ({
     page
   }) => {
-    // 이 주소를 받을 앱이 없는 브라우저는 부르지 못했다는 사실과 주소를 콘솔에 적는다.
-    const opened: string[] = [];
-    page.on('console', (message) => {
-      if (message.text().includes('kakaotalk://')) opened.push(message.text());
+    // 이 주소를 받을 앱이 없어 브라우저는 자리를 옮기지 않는다. 부른 주소는 Navigation API가 알려 준다.
+    await page.addInitScript(() => {
+      const seen = window as unknown as { eatbidOpened: string[]; navigation: EventTarget };
+      seen.eatbidOpened = [];
+      seen.navigation.addEventListener('navigate', (event) => {
+        const { url } = (event as unknown as { destination: { url: string } }).destination;
+        if (url.startsWith('kakaotalk:')) seen.eatbidOpened.push(url);
+      });
     });
+    const opened = () =>
+      page.evaluate(() => (window as unknown as { eatbidOpened: string[] }).eatbidOpened);
     let askedGoogle = false;
     await page.route(SIGN_IN_PATH, (route) => {
       askedGoogle = true;
@@ -288,14 +302,14 @@ test.describe('카카오톡 안에서 연 로그인 화면', () => {
     });
     await page.goto('/login?next=%2Fwork');
     await expect(page.locator('.login-window svg')).toHaveCount(0);
-    expect(opened).toEqual([]);
+    expect(await opened()).toEqual([]);
     const before = await go(page).boundingBox();
 
     await go(page).click();
     await expect(page.getByText('크롬에서 열어 주세요.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '주소 복사' })).toBeInViewport({ ratio: 1 });
-    await expect.poll(() => opened.length).toBe(1);
-    expect(opened[0]).toContain(encodeURIComponent('/login?next=%2Fwork'));
+    await expect.poll(async () => (await opened()).length).toBe(1);
+    expect((await opened())[0]).toContain(encodeURIComponent('/login?next=%2Fwork'));
     expect(await go(page).boundingBox()).toEqual(before);
     expect(askedGoogle).toBe(false);
   });

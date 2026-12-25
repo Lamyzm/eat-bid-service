@@ -71,6 +71,7 @@
   justify-content: space-between;
   gap: calc(12 * var(--u));
   height: calc(44 * var(--u));
+  line-height: calc(20 * var(--u));
   /* 실패 글과 같은 자리를 차지한다. */
   margin-bottom: calc(18 * var(--u));
   font-weight: 600;
@@ -81,6 +82,16 @@
   padding: 0 calc(16 * var(--u));
   border-radius: calc(12 * var(--u));
   font-size: calc(16 * var(--u));
+}
+.login-address {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* 길게 누르면 보이지 않는 뒷부분까지 한 번에 골라진다. */
+  user-select: all;
 }
 .login-stage .login-switch {
   height: auto;

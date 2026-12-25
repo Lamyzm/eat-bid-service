@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
@@ -13,22 +13,23 @@ import { signInWithGoogle } from '@/shell/auth/auth-client';
 import { loginRoute, RETURN_PATH_PARAMETER } from '@/shell/auth/return-path';
 
 import { OpenOutside } from '../_in-app/components/open-outside';
-import { inAppBrowser, kakaoOpenOutside, phoneBrowserName } from '../_in-app/utils/in-app-browser';
+import {
+  IN_APP_BLOCKED,
+  inAppExit,
+  openInSentence,
+  type InAppExit
+} from '../_in-app/utils/in-app-browser';
 import { GoogleMark } from './google-mark';
 import './login-panel.css';
 
 const SIGN_IN = 'Google로 로그인';
 const LEAVING = 'Google로 이동 중…';
-const BLOCKED = '이 앱에서는 Google 로그인이 안 돼요.';
 
-/** 이 칸에서 누른 일이 어디까지 갔는지다. 서버가 알아낸 것은 여기 섞지 않고 따로 둔다 — 답이 풀리면 단추도 저절로 풀린다. */
-type Press = 'idle' | 'leaving' | 'failed' | Outside;
-
-/** 앱 안의 브라우저라 Google로 보내지 않았다. 누른 순간의 브라우저 이름과 옮겨 열 주소다. */
-interface Outside {
-  readonly browser: string;
-  readonly address: string;
-}
+/**
+ * 이 칸에서 누른 일이 어디까지 갔는지다. 서버가 알아낸 것은 여기 섞지 않고 따로 둔다 — 답이 풀리면 단추도 저절로 풀린다. 앱 안의 브라우저라 Google로
+ * 보내지 않았으면 나갈 길을 든다.
+ */
+type Press = 'idle' | 'leaving' | 'failed' | InAppExit;
 
 interface ServerAnswer {
   readonly unavailable: boolean;
@@ -75,10 +76,11 @@ export function LoginAnswer({
 export function LoginPanel({ children }: { readonly children: ReactNode }) {
   const [press, setPress] = useState<Press>('idle');
   const [answer, setAnswer] = useState(NO_ANSWER);
+  const exitNext = useRef<HTMLElement>(null);
   const { unavailable } = answer;
   const leaving = press === 'leaving';
   // 이미 누르고 떠나는 사람에게 앞서 일어난 실패를 말하지 않는다. 로그인할 수 없는 동안에는 다시 누르라고 하지 않는다.
-  const outside = !unavailable && typeof press === 'object' ? press : null;
+  const exit = !unavailable && typeof press === 'object' ? press : null;
   const failed = !unavailable && !leaving && (press === 'failed' || answer.failed);
 
   // Google 화면에서 뒤로 가기를 누르면 브라우저가 떠날 때의 이 화면을 되살린다. 그대로 두면 `이동 중…`에 멈춰 다시 누를 수 없다.
@@ -97,12 +99,14 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
   async function start() {
     // 돌아갈 곳은 누르는 순간 주소에서 읽는다. 서버의 답을 기다리지 않아도 되고, 같은 앱의 경로인지는 받는 쪽이 판정한다.
     const returnPath = new URLSearchParams(window.location.search).get(RETURN_PATH_PARAMETER);
-    const app = inAppBrowser(navigator.userAgent);
-    if (app !== null) {
-      const address = new URL(loginRoute(returnPath), window.location.origin).href;
+    const address = new URL(loginRoute(returnPath), window.location.origin).href;
+    const found = inAppExit(navigator.userAgent, address);
+    if (found !== null) {
       // 바깥이 열렸는지는 알 수 없다. 안내를 먼저 세워 두면 열리지 않아도 막다른 길이 되지 않고, 누를 때만 부르므로 되풀이해서 넘기지 않는다.
-      setPress({ browser: phoneBrowserName(navigator.userAgent), address });
-      if (app === 'kakaotalk') window.location.assign(kakaoOpenOutside(address));
+      setPress(found);
+      if (found.opens !== null) window.location.assign(found.opens);
+      // 안내를 두고 다시 눌렀으면 화면에서 바뀌는 것이 없다. 할 수 있는 다음 일로 데려간다.
+      else exitNext.current?.focus();
       return;
     }
     setPress('leaving');
@@ -120,10 +124,10 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
       <h1 className='login-title'>로그인 · 가입</h1>
       <p className='login-lead'>
         {/* 서버의 답은 늦게 올 수 있어, 자리를 넘기는 동안에도 지우지 않고 숨긴다. */}
-        <span hidden={outside !== null}>
+        <span hidden={exit !== null}>
           <AnswerContext value={setAnswer}>{children}</AnswerContext>
         </span>
-        {outside === null ? null : BLOCKED}
+        {exit === null ? null : IN_APP_BLOCKED}
       </p>
       <Button
         type='button'
@@ -138,14 +142,19 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
       </Button>
       <span role='status' className='sr-only'>
         {leaving ? LEAVING : ''}
-        {outside === null ? '' : `${BLOCKED} ${outside.browser}에서 열어 주세요.`}
+        {exit === null ? '' : `${IN_APP_BLOCKED} ${openInSentence(exit)}`}
       </span>
-      {outside === null ? (
+      {exit === null ? (
         <p role='alert' className='login-note login-fail'>
           {failed ? '로그인하지 못했어요. 다시 눌러 주세요.' : null}
         </p>
       ) : (
-        <OpenOutside {...outside} />
+        <OpenOutside
+          exit={exit}
+          nextRef={(element) => {
+            exitNext.current = element;
+          }}
+        />
       )}
     </div>
   );
