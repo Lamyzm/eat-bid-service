@@ -5,12 +5,18 @@
 import type { Rect } from '@/app/(workspace)/openings/_utils/brush';
 import { between, clampTo } from '@/app/(workspace)/openings/_utils/easing';
 
-export interface Anchor {
-  readonly key: string;
+interface Point {
   readonly x: number;
   readonly y: number;
-  /** 점의 반지름이다. 이름표는 이만큼 떨어져 선다. */
+}
+
+/** 이름표가 가리키는 점이다. 이름표는 반지름만큼 떨어져 선다. */
+export interface Pointed extends Point {
   readonly radius: number;
+}
+
+export interface Anchor extends Pointed {
+  readonly key: string;
   readonly width: number;
   readonly height: number;
   /** 되도록 점의 위나 아래에 선다. */
@@ -26,6 +32,8 @@ export interface Obstacle extends Rect {
   readonly pointOf?: string;
   /** 글이 아니라 선이다. 잇는 선이 지나가도 글을 읽을 수 있다. */
   readonly isLine?: true;
+  /** 먼저 선 이름표가 가리키는 점이다. 둘을 잇는 선 위에도 서지 않는다. */
+  readonly from?: Pointed;
 }
 
 export interface Spot {
@@ -66,7 +74,7 @@ export function spotFor(anchor: Anchor, ground: Ground): Spot {
   for (const { x, y, far } of candidatesOf(anchor, ground.unit)) {
     const rect = { x, y, width, height };
     if (!fits(rect, ground.bounds)) continue;
-    const cost = far + costOf(rect, far, anchor, ground);
+    const cost = far + costOf(rect, anchor, ground);
     if (best === null || cost < best.cost) best = { rect, cost };
   }
   if (best === null) return { rect: forced(anchor, ground.bounds), covers: true };
@@ -114,16 +122,19 @@ function isBeyond({ y, height }: Rect, { within }: Anchor): boolean {
   return 'above' in within ? y + height > within.above : y < within.below;
 }
 
-function costOf(rect: Rect, far: number, anchor: Anchor, { obstacles, dots, unit }: Ground) {
+function costOf(rect: Rect, anchor: Anchor, { obstacles, dots, unit }: Ground) {
   const middle = rect.y + rect.height / 2;
+  const lead = leadOf(rect, anchor, unit);
   let cost = isBeyond(rect, anchor) ? COST.beyondFloor : 0;
   if (anchor.prefers === 'above' && middle > anchor.y + 2) cost += COST.wrongSide;
   if (anchor.prefers === 'below' && middle < anchor.y - 2) cost += COST.wrongSide;
   for (const other of obstacles) {
     const near = other.pointOf !== undefined && other.pointOf !== anchor.key;
     if (overlaps(rect, other, (near ? MARGIN.point : MARGIN.box) * unit)) cost += COST.covers;
-    else if (far >= STEPS[1] && isCrossed(anchor, rect, other, unit))
+    else if (other.pointOf !== anchor.key && isOn(lead, other, near ? 1 : 2, unit))
       cost += near || other.isLine === true ? COST.crosses : COST.crossesText;
+    if (other.from !== undefined && isOn(leadOf(other, other.from, unit), rect, 2, unit))
+      cost += COST.crossesText;
   }
   for (const [x, y] of dots)
     if (
@@ -144,34 +155,46 @@ const overlaps = (left: Rect, right: Rect, margin: number): boolean =>
 
 const CROSS_CHECKS = 12;
 
-/** 점에서 이름표까지 잇는 선이 다른 주요 점이나 이름표를 지나는가다. */
-function isCrossed(anchor: Anchor, rect: Rect, other: Obstacle, unit: number): boolean {
-  if (other.pointOf === anchor.key) return false;
-  const margin = (other.pointOf === undefined ? 2 : 1) * unit;
-  const end = nearestEdge(anchor, rect);
-  for (let step = 1; step <= CROSS_CHECKS; step++) {
-    const x = between(anchor.x, end.x, step / CROSS_CHECKS);
-    const y = between(anchor.y, end.y, step / CROSS_CHECKS);
-    if (
-      x > other.x - margin &&
-      x < other.x + other.width + margin &&
-      y > other.y - margin &&
-      y < other.y + other.height + margin
-    )
-      return true;
-  }
-  return false;
+interface Lead {
+  readonly start: Point;
+  readonly end: Point;
 }
 
-/** 이름표에서 점에 가장 가까운 자리다. 잇는 선이 여기서 끝난다. */
-export function nearestEdge(
-  { x, y }: { readonly x: number; readonly y: number },
-  rect: Rect
-): { readonly x: number; readonly y: number } {
-  return {
-    x: clampTo(x, rect.x, rect.x + rect.width),
-    y: clampTo(y, rect.y, rect.y + rect.height)
+/** 선은 점과 이름표에서 조금 떨어져 시작하고 끝난다. 이보다 짧으면 긋지 않는다. */
+const LEAD = { least: 9, gap: 3 };
+
+/** 점에서 떨어져 선 이름표를 점과 잇는 선이다. 바로 곁에 있으면 없다. */
+export function leadOf(label: Rect, from: Pointed, unit: number): Lead | null {
+  const gap = LEAD.gap * unit;
+  const edge = {
+    x: clampTo(from.x, label.x, label.x + label.width),
+    y: clampTo(from.y, label.y + gap, label.y + label.height - gap)
   };
+  const far = Math.hypot(edge.x - from.x, edge.y - from.y);
+  if (far <= from.radius + LEAD.least * unit) return null;
+  const across = (edge.x - from.x) / far;
+  const down = (edge.y - from.y) / far;
+  return {
+    start: { x: from.x + across * from.radius, y: from.y + down * from.radius },
+    end: { x: edge.x - across * gap, y: edge.y - down * gap }
+  };
+}
+
+/** 잇는 선이 이 자리를 지난다. */
+function isOn(lead: Lead | null, box: Rect, margin: number, unit: number): boolean {
+  if (lead === null) return false;
+  const { start, end } = lead;
+  const around = margin * unit;
+  return Array.from({ length: CROSS_CHECKS + 1 }, (_, step) => step / CROSS_CHECKS).some((at) => {
+    const x = between(start.x, end.x, at);
+    const y = between(start.y, end.y, at);
+    return (
+      x > box.x - around &&
+      x < box.x + box.width + around &&
+      y > box.y - around &&
+      y < box.y + box.height + around
+    );
+  });
 }
 
 /** 어디에도 설 수 없으면 점 곁에서 그림 안으로만 밀어 넣는다. */

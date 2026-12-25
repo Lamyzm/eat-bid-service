@@ -7,6 +7,7 @@ import {
 } from '@/app/(workspace)/openings/__fixtures__/replay-notice';
 import { geometryOf } from './geometry';
 import type { Label } from './label-parts';
+import { leadOf } from './label-place';
 import { labelsOf, type LabelScene } from './labels';
 import { replayOf } from './replay-model';
 
@@ -105,6 +106,30 @@ const coveredIn = (scene: LabelScene) =>
     )
   );
 
+/** 공고와 창마다 다른 이름표의 글을 지나는 선이다. */
+const crossedIn = (scene: LabelScene) =>
+  NOTICES.flatMap((notice) =>
+    STAGES.flatMap((stage) =>
+      TURNS.flatMap((turns) => {
+        const labels = labelsAt(notice, stage, turns, scene);
+        return labels.flatMap((label) => {
+          const lead = leadOf(label, label.from, 1);
+          return labels
+            .filter((other) => lead !== null && other !== label && passes(lead, other))
+            .map((other) => ({ notice, stage, turns, pair: [label.key, other.key] }));
+        });
+      })
+    )
+  );
+
+type Lead = NonNullable<ReturnType<typeof leadOf>>;
+const passes = ({ start, end }: Lead, { x, y, width, height }: Label) =>
+  Array.from({ length: 101 }, (_, step) => step / 100).some((at) => {
+    const across = start.x + (end.x - start.x) * at;
+    const down = start.y + (end.y - start.y) * at;
+    return across > x && across < x + width && down > y && down < y + height;
+  });
+
 describe('이름표는 서로 덮지 않는다', () => {
   test('재생하는 동안', () => {
     expect(coveredIn('playing')).toEqual([]);
@@ -117,6 +142,11 @@ describe('이름표는 서로 덮지 않는다', () => {
   test('결과 장면', () => {
     expect(coveredIn('result')).toEqual([]);
   });
+});
+
+test('이름표를 점과 잇는 선이 다른 이름표의 글을 지나지 않는다', () => {
+  expect(crossedIn('zoomed')).toEqual([]);
+  expect(crossedIn('result')).toEqual([]);
 });
 
 test('결과 장면에는 낙찰과 내 값의 이름표가 늘 있다', () => {

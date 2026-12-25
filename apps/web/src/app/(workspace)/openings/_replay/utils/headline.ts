@@ -137,10 +137,10 @@ export function spokenResult(replay: Replay, school: string): string {
     draw === null ? null : drawnText(draw),
     `예정가격 ${wonText(planned)}`,
     `기초금액 대비 하한 ${floor.rate.text}`,
-    winner === null ? '결과 모름' : `${ownerOf(winner)} 낙찰 ${winner.rate.text}`,
+    winner === null ? null : `${ownerOf(winner)} 낙찰 ${winner.rate.text}`,
     // 차이는 바로 앞에 말한 업체의 것으로 들린다. 내 값을 견줄 때는 내 사업장을 먼저 말한다.
     lost === null ? null : `${ownerOf(lost)} ${lost.rate.text}`,
-    winner === null ? null : resultGap(replay, winner)
+    winner === null ? '결과 모름' : resultGap(replay, winner)
   ]
     .filter((fact) => fact !== null)
     .join(', ');

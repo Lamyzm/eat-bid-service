@@ -3,11 +3,12 @@
  * 적는다. 자리와 글은 `labels`가 정한다.
  */
 import { strokeLine, writeText } from '@/app/(workspace)/openings/_utils/brush';
-import { clampTo, share } from '@/app/(workspace)/openings/_utils/easing';
+import { share } from '@/app/(workspace)/openings/_utils/easing';
 
 import { acrossOf, dotsWidth, heightOf, type Frame, type ReplayColors } from './frame';
 import { dotRadius } from './geometry';
 import type { Label, LabelTone } from './label-parts';
+import { leadOf } from './label-place';
 import { pickedLabel, type GapLine } from './labels';
 import type { Scenes } from './scenes';
 import { bidAppears } from './timeline';
@@ -139,22 +140,9 @@ function paintLabel(frame: Frame, label: Label, alpha: number): void {
   }
 }
 
-/** 이름표가 점에서 떨어져 서면 가는 선으로 잇는다. */
 function paintLead({ context, unit }: Frame, label: Label, alpha: number, color: string): void {
-  const { from } = label;
-  const end = {
-    x: clampTo(from.x, label.x, label.x + label.width),
-    y: clampTo(from.y, label.y + 3 * unit, label.y + label.height - 3 * unit)
-  };
-  const far = Math.hypot(end.x - from.x, end.y - from.y);
-  if (far <= from.radius + 9 * unit) return;
-  const across = (end.x - from.x) / far;
-  const down = (end.y - from.y) / far;
+  const lead = leadOf(label, label.from, unit);
+  if (lead === null) return;
   context.globalAlpha = alpha;
-  strokeLine(
-    context,
-    { x: from.x + across * from.radius, y: from.y + down * from.radius },
-    { x: end.x - across * 3 * unit, y: end.y - down * 3 * unit },
-    { width: 1.2 * unit, color }
-  );
+  strokeLine(context, lead.start, lead.end, { width: 1.2 * unit, color });
 }
