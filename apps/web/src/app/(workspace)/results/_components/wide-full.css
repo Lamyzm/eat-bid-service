@@ -10,14 +10,14 @@
     margin: 0;
     border-radius: 18px;
   }
-  /* 휴대폰에서는 자리들이 한 화면에 다 서지 못한다. 펼친 칸이 통째로 스크롤한다. */
+  /* 휴대폰에서는 자리들이 한 화면에 다 서지 못한다. 펼친 칸이 통째로 스크롤한다. 카드 줄은 값 줄과 맨 아래 단추가 함께 보이는 높이다. */
   [data-slot='tile-full'][data-layout='duo'] {
     overflow-y: auto;
-    grid-template: minmax(36rem, 1fr) 24rem / minmax(0, 1fr);
+    grid-template: minmax(36rem, 1fr) 27.5rem / minmax(0, 1fr);
   }
   [data-slot='tile-full'][data-layout='trio'] {
     overflow-y: auto;
-    grid-template: max-content minmax(26rem, 70cqh) 24rem / minmax(0, 1fr);
+    grid-template: max-content minmax(26rem, 70cqh) 27.5rem / minmax(0, 1fr);
   }
   [data-slot='tile-full'][data-layout='trio'] [data-slot='tile-side'] {
     padding: 3.625rem 0.75rem 0.5rem 1rem;
@@ -47,6 +47,17 @@
     justify-content: space-between;
     gap: 0.5rem 0.75rem;
     padding: 0.875rem 1.125rem 0.625rem;
+  }
+  [data-slot='wide-title'] {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  [data-slot='wide-tools'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
   }
   [data-slot='wide-bar'] {
     display: flex;
