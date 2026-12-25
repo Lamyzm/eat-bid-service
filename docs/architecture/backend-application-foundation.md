@@ -49,7 +49,7 @@ foundation에서 하지 않는 것:
 | `nestjs-pino` | 4.6.1 | 현재 peer가 Nest 11까지; Nest 12 built-in JSON logger 사용 |
 | `@thallesp/nestjs-better-auth` | 2.7.0 | 현재 peer가 Nest 11만 허용; 자체 raw transport module 사용 |
 
-런타임은 Node `24.20.0` LTS patch를 repository/CI/container에 동일하게 고정한다. TypeScript는 이
+런타임은 Node `24.24.0` LTS patch를 repository/CI/container에 동일하게 고정한다. TypeScript는 이
 foundation에서 `5.9.3`에 고정하고, registry 최신 major인 TypeScript 7은 module resolution·decorator·
 Nest toolchain을 함께 검증하는 별도 compiler migration으로 보류한다. Nest 12 core가 ESM-only여도
 Node 24의 `require(esm)` 경로를 compiled bootstrap으로 검증하므로 application 전체의 ESM 전환을 이
@@ -319,6 +319,9 @@ production config validation 실패는 process start 실패다.
 
 - `GET /health/live`: event loop/process가 응답할 수 있는지만 확인
 - `GET /health/ready`: DB 연결과 exact expected migration version 확인
+- 두 probe는 60초 동안 답이 없어도 기다린다(`infra/base/app.yaml`). 서버의 실행 스레드가 하나라 긴 계산이 probe의 답까지 막고, 복제본도 하나라
+  다시 시작하거나 Service에서 빠지면 모든 고객의 화면이 끊긴다. 정말 멈춘 서버는 liveness가 60~70초에 알아챈다. 계산이 스레드를 오래 잡지 않게
+  고치는 일은 따로 한다(#1451).
 - termination: readiness false → listener가 신규 연결 수락 중단 → bounded inflight drain → Nest resource
   shutdown → DB close. Nest route와 raw auth route 모두 같은 inflight tracker에 등록한다. grace deadline을
   넘은 요청은 기록하고 강제 종료한다.
@@ -346,8 +349,8 @@ Python pytest의 `test_*` 함수명은 최소 한글 음절을 포함한다. HTT
 
 server foundation은 다음 증거 없이는 완료가 아니다.
 
-- Nest 12 runtime, TypeScript 5.9.3과 exact Node 24.20.0의 frozen install/`tsc` build
-- exact Node 24.20.0 container에서 compiled CommonJS bootstrap/close와 runtime version assertion
+- Nest 12 runtime, TypeScript 5.9.3과 exact Node 24.24.0의 frozen install/`tsc` build
+- exact Node 24.24.0 container에서 compiled CommonJS bootstrap/close와 runtime version assertion
 - environment schema의 missing/malformed/production-fallback rejection tests
 - resolved import graph architecture rule: controller→Drizzle/DB schema, domain→Nest/Effect/Drizzle/Zod/HTTP,
   application→infrastructure/presentation, cross-module internal import, direct Effect runner call, cycle 0건

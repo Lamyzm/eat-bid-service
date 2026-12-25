@@ -19094,7 +19094,7 @@
                 "$ref": "#/components/schemas/InstantText"
               },
               "calculationVersion": {
-                "maxLength": 32,
+                "maxLength": 64,
                 "minLength": 1,
                 "type": "string"
               },
@@ -19557,6 +19557,13 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ValueMethodMissed"
+              }
+            ]
+          },
+          "selectedSource": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ValueMethodSelectedSource"
               }
             ]
           },
@@ -27641,6 +27648,14 @@
         ],
         "type": "object"
       },
+      "SelectableValueMethod": {
+        "enum": [
+          "k2",
+          "b0",
+          "v6"
+        ],
+        "type": "string"
+      },
       "SidoShapeKey": {
         "pattern": "^[a-z][a-z-]{1,31}$",
         "type": "string"
@@ -28745,6 +28760,49 @@
         "required": [
           "method",
           "figures",
+          "months"
+        ],
+        "type": "object"
+      },
+      "ValueMethodSelectedSource": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SelectableValueMethod"
+              }
+            ],
+            "nullable": true
+          },
+          "months": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "method": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SelectableValueMethod"
+                    }
+                  ],
+                  "nullable": true
+                },
+                "month": {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              },
+              "required": [
+                "month",
+                "method"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "type": "array"
+          }
+        },
+        "required": [
+          "method",
           "months"
         ],
         "type": "object"
@@ -39616,11 +39674,12 @@
                 "enum": [
                   "businesses",
                   "years",
-                  "title"
+                  "title",
+                  "selected-source"
                 ],
                 "type": "string"
               },
-              "maxItems": 3,
+              "maxItems": 4,
               "minItems": 1,
               "type": "array"
             }

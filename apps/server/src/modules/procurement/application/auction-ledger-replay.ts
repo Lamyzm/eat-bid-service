@@ -9,7 +9,7 @@
 import type { Temporal } from "@eatbid/domain";
 
 import { positionBaseRelativeRate } from "../domain/bid-position-rule";
-import { kstMonthOf } from "../domain/kst-month";
+import { kstMonthOf, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { multipleText } from "../domain/market-position-pick";
 import { selectValueModel, type MonthModelWins, type SelectableValueModel } from "../domain/value-model-selection";
@@ -52,19 +52,18 @@ export type LedgerReplay =
   }
   | { readonly state: "none"; readonly reason: "not-offered" | "not-computed" };
 
-type ReplayFacts = Pick<AuctionLedgerFactRecord, "auctionAttemptId" | "floorRate" | "baseAmount" | "openedAt">;
+/** 다시 계산한 값을 고르는 데 필요한 회차 사실이다. */
+export type ReplayFacts = Pick<AuctionLedgerFactRecord, "auctionAttemptId" | "floorRate" | "baseAmount" | "openedAt">;
 
 /**
  * 줄 하나의 다시 계산한 값이다.
  * 1. 하한율을 관측했는데 90%가 아니면 드리지 않는 값이다(ADR 0089 결정 7). 88% 공고에 값을 주지 않는 정책은 지난 공고에도 같다.
  * 2. 그 개찰 달의 선정 모델 줄, 없으면 그 업체 B0 줄이다. 둘 다 없으면(성적 전, 기억 문턱 미달, 하한율 미관측) 계산 전이다.
  */
-export function replayOf(fact: ReplayFacts, firm: FirmReplayRecord | undefined, selected?: SelectableValueModel): LedgerReplay {
+export function replayOf(fact: ReplayFacts & { readonly supplierPartyId: bigint }, selected: SelectedRoundOf): LedgerReplay {
   if (fact.floorRate !== null && fact.floorRate !== LEARNED_PICK_FLOOR_RATE) return { state: "none", reason: "not-offered" };
-  const rounds = firm?.rounds.get(fact.auctionAttemptId);
-  if (fact.floorRate === null || firm === undefined || rounds === undefined) return { state: "none", reason: "not-computed" };
-  const modelId = selected ?? selectValueModel(firm.months, kstMonthOf(fact.openedAt)).modelId;
-  return replayValueOf(fact, rounds.get(modelId) ?? rounds.get("b0"));
+  if (fact.floorRate === null) return { state: "none", reason: "not-computed" };
+  return replayValueOf(fact, selected(fact.supplierPartyId, fact));
 }
 
 /**
@@ -89,30 +88,32 @@ function replayValueOf(fact: ReplayFacts, round: ReplayRoundRecord | undefined):
   };
 }
 
+/** 업체 하나가 공고 하나에서 받을 재생 줄이다. 줄이 없으면 undefined다. */
+export type SelectedRoundOf = (supplierPartyId: bigint, fact: Pick<ReplayFacts, "auctionAttemptId" | "openedAt">) => ReplayRoundRecord | undefined;
+
 /**
- * 줄 묶음의 다시 계산한 값을 업체·공고마다 낸다. 선정은 업체·달마다 한 번만 정한다 — 같은 달 공고 수백 줄이 사슬을 매번 다시 세지 않게
- * 한다. 열쇠는 `업체:공고`다.
+ * 재생 줄을 고르는 함수를 만든다. 선정은 업체·달마다, 개찰 달은 공고마다 한 번만 정한다. 줄이 없는 공고에서는 둘 다 계산하지 않는다 — 결과 화면은 2017-12부터 읽어
+ * 줄이 없는 공고가 대부분이다.
  */
-export function replayValues(
-  facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
-  read: ReplayValuesRecord,
-): ReadonlyMap<string, LedgerReplay> {
+export function selectedRoundsOf(read: ReplayValuesRecord): SelectedRoundOf {
+  const months = new Map<bigint, KstMonth>();
   const selections = new Map<string, SelectableValueModel>();
-  const out = new Map<string, LedgerReplay>();
-  for (const fact of facts) {
-    const firm = read.byParty.get(fact.supplierPartyId);
-    let selected: SelectableValueModel | undefined;
-    if (firm !== undefined) {
-      const key = `${fact.supplierPartyId}:${kstMonthOf(fact.openedAt)}`;
-      selected = selections.get(key);
-      if (selected === undefined) {
-        selected = selectValueModel(firm.months, kstMonthOf(fact.openedAt)).modelId;
-        selections.set(key, selected);
-      }
-    }
-    out.set(replayKey(fact.supplierPartyId, fact.auctionAttemptId), replayOf(fact, firm, selected));
-  }
-  return out;
+  return (supplierPartyId, { auctionAttemptId, openedAt }) => {
+    const firm = read.byParty.get(supplierPartyId);
+    const rounds = firm?.rounds.get(auctionAttemptId);
+    if (firm === undefined || rounds === undefined) return undefined;
+    const month = months.get(auctionAttemptId) ?? kstMonthOf(openedAt);
+    months.set(auctionAttemptId, month);
+    const key = `${supplierPartyId}:${month}`;
+    const selected = selections.get(key) ?? selectValueModel(firm.months, month).modelId;
+    selections.set(key, selected);
+    return rounds.get(selected) ?? rounds.get("b0");
+  };
+}
+
+/** 줄 묶음의 다시 계산한 값을 업체·공고마다 낸다. 열쇠는 `업체:공고`다. */
+function replayValues(facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[], selected: SelectedRoundOf): ReadonlyMap<string, LedgerReplay> {
+  return new Map(facts.map((fact) => [replayKey(fact.supplierPartyId, fact.auctionAttemptId), replayOf(fact, selected)]));
 }
 
 export function replayKey(supplierPartyId: bigint, auctionAttemptId: bigint): string {
@@ -122,21 +123,29 @@ export function replayKey(supplierPartyId: bigint, auctionAttemptId: bigint): st
 export const REPLAY_NOT_COMPUTED: LedgerReplay = { state: "none", reason: "not-computed" };
 
 /**
- * 장부 줄 묶음의 다시 계산한 값을 읽어 고른다. 사업장별·기관별·계정 장부가 이 한 길을 쓴다. 다시 계산한 값은 이용권과 상관없이 지난 줄에
- * 싣는다(12-14·12-19 사장님 결정) — 장부는 이미 개찰한 회차만 담으므로 이용권이 가리는 앞으로 넣을 값은 여기 오지 않는다. reader를 비운 채
- * 물었거나 읽기가 실패하면 503이다 — `계산 전`으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
+ * 줄 묶음의 다시 계산한 값을 읽어 고른다. 화면이 쓰는 값은 이 함수가 아니라 계정의 사업장끼리 나눈 `AccountReplayValues`에서 받는다. 다시 계산한 값은
+ * 이용권과 상관없이 지난 줄에 싣는다(12-14·12-19 사장님 결정) — 장부는 이미 개찰한 회차만 담으므로 이용권이 가리는 앞으로 넣을 값은 여기 오지 않는다.
+ * reader를 비운 채 물었거나 읽기가 실패하면 503이다 — `계산 전`으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
  */
 export async function readReplayValues(
   reader: ReplayValueReader | null,
   facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
-): Promise<{ readonly build: ReplayValuesRecord["build"]; readonly values: ReadonlyMap<string, LedgerReplay>; readonly read: ReplayValuesRecord }> {
+  /** 값을 묻지 않아도 줄과 달 성적을 함께 읽을 업체와 공고다. 하한 90%가 아닌 공고의 상세와, 같은 계정의 형제 업체가 쓴다. */
+  withMonths: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] } = { supplierPartyIds: [], auctionAttemptIds: [] },
+): Promise<{
+  readonly build: ReplayValuesRecord["build"];
+  readonly values: ReadonlyMap<string, LedgerReplay>;
+  readonly read: ReplayValuesRecord;
+  /** 값을 묻지 않은 업체의 줄도 같은 선정으로 고른다. 형제 업체의 칸만 필요한 계산이 금액까지 만들지 않게 한다. */
+  readonly selected: SelectedRoundOf;
+}> {
   if (reader === null) throw new ProcurementDependencyUnavailable(new Error("replay value reader is not wired"));
   const offered = facts.filter((fact) => fact.floorRate === LEARNED_PICK_FLOOR_RATE);
-  const read: ReplayValuesRecord = offered.length === 0
+  const supplierPartyIds = [...new Set([...withMonths.supplierPartyIds, ...offered.map((fact) => fact.supplierPartyId)])];
+  const auctionAttemptIds = [...new Set([...withMonths.auctionAttemptIds, ...offered.map((fact) => fact.auctionAttemptId)])];
+  const read: ReplayValuesRecord = supplierPartyIds.length === 0
     ? { build: null, byParty: new Map() }
-    : await reader.read({
-      supplierPartyIds: [...new Set(offered.map((fact) => fact.supplierPartyId))],
-      auctionAttemptIds: [...new Set(offered.map((fact) => fact.auctionAttemptId))],
-    });
-  return { build: read.build, values: replayValues(facts, read), read };
+    : await reader.read({ supplierPartyIds, auctionAttemptIds });
+  const selected = selectedRoundsOf(read);
+  return { build: read.build, values: replayValues(facts, selected), read, selected };
 }

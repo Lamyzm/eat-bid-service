@@ -1,0 +1,15 @@
+/* 새 결과가 들어온 순간을 알리는 표지의 움직임이다(#1289). 자리는 처음부터 차지하고 표지만 커지며 나타난다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='new-badge'] {
+    animation: new-badge var(--motion-duration-panel) var(--motion-easing-settle) backwards;
+  }
+}
+
+@keyframes new-badge {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}

@@ -24,6 +24,8 @@ import { resultPeriodsMaxYears } from "./result-periods.response";
  */
 export const VALUE_METHODS = ["selected", "k2", "b0", "v6"] as const;
 export const valueMethodSchema = z.enum(VALUE_METHODS).meta({ id: "ValueMethod" });
+/** 그 달 선정이 고를 수 있는 방식이다. */
+export const selectableValueMethodSchema = valueMethodSchema.exclude(["selected"]).meta({ id: "SelectableValueMethod" });
 
 /** 달마다 숫자가 싣는 달 수의 상한이다. 결과 화면 `연`(12달)과 홈(12달)보다 넉넉히 둔다 — 구간이 더 길면 마지막 24달만 싣는다. */
 export const maxValueMethodMonths = 24;
@@ -121,11 +123,23 @@ export const valueMethodMissedSchema = z.strictObject({
 }).meta({ id: "ValueMethodMissed" });
 
 /**
+ * 그 달 선정 값이 어느 방식의 값과 같은가다(`include=selected-source`, #1416). `method`가 있으면 그 구간의 모든 사업장·공고에서 선정 값과 그 방식 값이,
+ * 낙찰 여부까지 같다 — 두 줄의 숫자가 같으므로 화면이 한 줄로 합칠 수 있다.
+ *
+ * null이면 합치지 않는다. 달이나 사업장마다 고른 방식이 다르거나, 한 계정의 사업장끼리 나눈 값이라 어느 방식의 값과도 다르거나(ADR 0142), 견준 공고가 없는
+ * 구간이다. 방식의 이름이 아니라 값으로 판정한다. 달은 방식 줄의 `months`와 같은 달이다.
+ */
+export const valueMethodSelectedSourceSchema = z.strictObject({
+  method: selectableValueMethodSchema.nullable(),
+  months: z.array(z.strictObject({ month: kstMonthTextSchema, method: selectableValueMethodSchema.nullable() })).max(maxValueMethodMonths),
+}).meta({ id: "ValueMethodSelectedSource" });
+
+/**
  * 고른 사업장들(없으면 계정 전부)이 센 달 구간에 넣은 공고의 값 방식 집계다.
  *
  * - `methods`는 늘 `selected`·`k2`·`b0`·`v6` 순서다. `selected`는 홈 `놓쳤지만 eatbid면 낙찰`과 같은 숫자라 기본 칸과 펼친 표가 맞는다.
  *   방식마다 견준 공고가 다를 수 있다 — 그 방식 값이 없는 공고는 그 방식의 `compared`에 들지 않는다.
- * - `businesses`와 방식 줄의 `years`는 `include=`로 고른 요청에만 있다(#1244).
+ * - `businesses`·`selectedSource`와 방식 줄의 `years`는 `include=`로 고른 요청에만 있다(#1244·#1416).
  * - 근거(AGENTS 7): 산출 시각, 계산 판, 회차 요약 build, 재생 성적 build. 표본 수는 방식마다의 `compared`다.
  */
 export const myValueMethodWinsV1ResponseSchema = z.strictObject({
@@ -134,6 +148,7 @@ export const myValueMethodWinsV1ResponseSchema = z.strictObject({
   methods: z.array(valueMethodRowSchema).length(VALUE_METHODS.length),
   missed: valueMethodMissedSchema.optional(),
   businesses: z.array(valueMethodBusinessSchema).max(maxRegisteredBusinesses).optional(),
+  selectedSource: valueMethodSelectedSourceSchema.optional(),
   basis: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(64),
@@ -145,6 +160,8 @@ export const myValueMethodWinsV1ResponseSchema = z.strictObject({
 }).meta({ id: "MyValueMethodWinsV1Response" });
 
 export type ValueMethod = z.output<typeof valueMethodSchema>;
+export type SelectableValueMethod = z.output<typeof selectableValueMethodSchema>;
+export type ValueMethodSelectedSourceWire = z.output<typeof valueMethodSelectedSourceSchema>;
 export type ValueMethodFiguresWire = z.output<typeof valueMethodFiguresSchema>;
 export type ValueMethodRowWire = z.output<typeof valueMethodRowSchema>;
 export type ValueMethodBusinessWire = z.output<typeof valueMethodBusinessSchema>;
