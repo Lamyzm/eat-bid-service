@@ -1,4 +1,4 @@
-/** @module 책임: 펼친 칸의 표 — 판을 내려도 남는 머리 줄, 고르는 줄, 두 줄 칸 — 의 모양을 한 곳에서 정한다. 열 폭은 부르는 칸이 정한다. */
+/** @module 책임: 펼친 칸의 표 — 판을 내려도 남는 머리 줄, 고르는 줄과 그 안의 공고 상세 링크, 두 줄 칸 — 의 모양을 한 곳에서 정한다. 열 폭은 부르는 칸이 정한다. */
 'use client';
 
 import type { ComponentProps, ReactNode } from 'react';
@@ -6,6 +6,8 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Table, TableCell, TableHead, TableRow } from '@/shared/ui/table';
+
+import { NoticeLink } from './notice-link';
 
 export function BoardTable({ className, ...props }: ComponentProps<typeof Table>) {
   return (
@@ -23,7 +25,7 @@ export function BoardTable({ className, ...props }: ComponentProps<typeof Table>
   );
 }
 
-/** 고르는 줄이다. 줄 어디를 눌러도 첫 칸의 `RowPick`이 눌린다. */
+/** 고르는 줄이다. 학교 이름 링크(좁은 표에서는 그 바로 아래까지)만 빼고 줄 어디를 눌러도 `RowNotice`의 고르기 단추가 눌린다. */
 export function PickRow({
   picked,
   children
@@ -41,32 +43,44 @@ export function PickRow({
   );
 }
 
-export function RowPick({
-  id,
+/**
+ * 줄의 학교 이름과 고르기 단추다. 이름은 공고 상세로 가는 링크이고, 단추는 줄 전체에 깔려 옆 카드를 바꾼다. 링크가 단추보다 뒤에 있어 그 위에 놓인다.
+ * Tab은 고른 줄의 단추와 링크에만 가고, 다른 줄은 화살표로 옮긴 뒤에 간다.
+ */
+export function RowNotice({
+  auctionId,
+  name,
   picked,
-  reachable,
-  onPick,
-  children
+  onPick
 }: {
-  readonly id: string;
+  readonly auctionId: string;
+  readonly name: string;
   readonly picked: boolean;
-  /** Tab으로 닿는 줄이다. 표에서 한 줄만 그렇고 나머지는 화살표로 간다. */
-  readonly reachable: boolean;
-  readonly onPick: (id: string) => void;
-  readonly children: ReactNode;
+  readonly onPick: (auctionId: string) => void;
 }) {
+  const tabIndex = picked ? 0 : -1;
   return (
-    <Button
-      variant='ghost'
-      interaction='quiet'
-      data-row-pick={id}
-      aria-pressed={picked}
-      tabIndex={reachable ? 0 : -1}
-      className='static block h-auto max-w-full min-w-0 truncate rounded-focus p-0 text-left text-control font-bold text-ink-1 after:absolute after:inset-0 hover:bg-transparent focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand'
-      onClick={() => onPick(id)}
-    >
-      {children}
-    </Button>
+    <>
+      <Button
+        variant='ghost'
+        interaction='quiet'
+        data-row-pick={auctionId}
+        aria-label={`${name} 공고 값 보기`}
+        aria-pressed={picked}
+        tabIndex={tabIndex}
+        className='absolute inset-0 h-auto rounded-focus p-0 hover:bg-transparent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-brand'
+        onClick={() => onPick(auctionId)}
+      />
+      <NoticeLink
+        auctionId={auctionId}
+        name={name}
+        // 줄마다 상세를 미리 받으면 목록을 여는 것만으로 요청이 수십 번 나간다.
+        prefetch={false}
+        tabIndex={tabIndex}
+        // 화살표는 칸 오른쪽 여백으로 나가 이름의 폭을 줄이지 않는다. 좁은 표는 손가락으로 누르므로, 줄 높이와 글 자리는 그대로 두고 누르는 자리만 44px 넘게 넓힌다.
+        className='relative flex w-fit max-w-[calc(100%+1rem)] text-control text-ink-1 @max-xl/table:-mt-1.5 @max-xl/table:-mb-4.5 @max-xl/table:pt-1.5 @max-xl/table:pb-4.5'
+      />
+    </>
   );
 }
 

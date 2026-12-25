@@ -1,6 +1,7 @@
 /** @module 책임: 펼친 `넣은 공고` 칸 — 찾기와 칩, 날짜로 묶은 표, 고른 공고의 값, 표 대신 보는 점 그림 — 을 잇는다. */
 'use client';
 
+import type { MyResultFiguresWire } from '@eatbid/contracts/api/v1/me';
 import { useQueryState } from 'nuqs';
 import { useState } from 'react';
 
@@ -11,9 +12,11 @@ import { NoticeCard } from '@/app/(workspace)/results/_components/notice-card';
 import { EmptyNote, ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
 import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
+import { useMethodWins } from '@/app/(workspace)/results/_hooks/use-method-wins';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
 import { usePickedRow } from '@/app/(workspace)/results/_hooks/use-picked-row';
 import { boardSearchParsers } from '@/app/(workspace)/results/_utils/board-search';
+import { differingCount } from '@/app/(workspace)/results/_utils/differing';
 import { periodName } from '@/app/(workspace)/results/_utils/period';
 import { useMyList } from '../hooks/use-my-list';
 import { listChips } from '../utils/list-filters';
@@ -30,10 +33,10 @@ const LOOKS = [
 const UNCOUNTED = { counts: undefined, compare: undefined };
 
 export default function MylistFull({
-  entered
+  figures
 }: {
-  /** 새 기간의 수를 받는 동안 null이다. */
-  readonly entered: number | null;
+  /** 기간 전체의 수다. 새 기간의 수를 받는 동안 null이다. */
+  readonly figures: MyResultFiguresWire | null;
 }) {
   const { period } = usePeriod();
   const [look, setLook] = useQueryState('s', boardSearchParsers.s);
@@ -42,14 +45,24 @@ export default function MylistFull({
     useMyList(!dots);
   const { pickedId, pick, card } = usePickedRow(listed);
   const [isMine, setIsMine] = useState(true);
-  const chips = listChips(listed.kind === 'ready' ? listed.value : UNCOUNTED, method, filter);
+  const wins = useMethodWins();
+  const replay =
+    wins.kind === 'ready'
+      ? wins.value.methods.find((entry) => entry.method === method)?.figures
+      : undefined;
+  const chips = listChips(listed.kind === 'ready' ? listed.value : UNCOUNTED, {
+    period: figures,
+    periodDiffers: replay === undefined ? null : differingCount(replay),
+    method,
+    picked: filter
+  });
   return (
     <WideFull layout={dots ? 'solo' : 'duo'}>
       <WidePanel
         corner={dots ? 'always' : 'top'}
         title={
           <>
-            {periodName(period)} 넣은 공고 <CountText count={entered} />
+            {periodName(period)} 넣은 공고 <CountText count={figures?.entered ?? null} />
           </>
         }
         tools={
