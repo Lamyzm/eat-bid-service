@@ -13,7 +13,7 @@ import {
   DayRow,
   PairCell,
   PickRow,
-  RowPick
+  RowNotice
 } from '@/app/(workspace)/results/_components/board-table';
 import { MoreRows } from '@/app/(workspace)/results/_components/more-rows';
 import { ResultTag } from '@/app/(workspace)/results/_components/result-tag';
@@ -133,9 +133,12 @@ function NoticeRow({
       <PairCell
         className='text-left'
         value={
-          <RowPick id={auctionId} picked={picked} reachable={picked} onPick={onPick}>
-            {organization.label ?? '이름 없는 기관'}
-          </RowPick>
+          <RowNotice
+            auctionId={auctionId}
+            name={organization.label ?? '이름 없는 기관'}
+            picked={picked}
+            onPick={onPick}
+          />
         }
         sub={
           <SubjectLine text={subject} bidderCount={bidderCount}>
