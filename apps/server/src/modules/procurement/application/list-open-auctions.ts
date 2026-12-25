@@ -42,6 +42,8 @@ export interface ListOpenAuctionsInput extends OpenAuctionNarrowing {
   readonly organizationId?: bigint | null;
   /** 줄에 개찰 예정 시각을 싣는다(#1246 `include=opens-at`). */
   readonly includeOpensAt?: boolean;
+  /** 줄에 eaT 공고 id를 싣는다(#1446 `include=external-bid-id`). */
+  readonly includeExternalBidId?: boolean;
 }
 
 /**

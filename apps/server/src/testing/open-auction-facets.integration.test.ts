@@ -223,6 +223,13 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
       expect(withOpening.auctions.find((auction) => auction.auctionAttemptId === 8005n)?.opensAt).toBeNull();
       const plain = pageOf(await lists.listOpen(listBase));
       expect(plain.auctions.every((auction) => auction.opensAt === undefined)).toBe(true);
+      expect(plain.auctions.every((auction) => auction.externalBidId === undefined)).toBe(true);
+
+      // 원장 조인이 줄을 빼거나 늘리지 않고, 줄마다 자기 공고의 eaT id를 붙인다(#1446).
+      const withNoticeId = pageOf(await lists.listOpen({ ...listBase, includeExternalBidId: true }));
+      expect(withNoticeId.auctions.map((auction) => auction.auctionAttemptId)).toEqual(plain.auctions.map((auction) => auction.auctionAttemptId));
+      expect(withNoticeId.auctions.map((auction) => auction.externalBidId))
+        .toEqual(plain.auctions.map((auction) => `external-${auction.auctionAttemptId.toString(10)}`));
 
       // 이 표본의 build는 공고 글을 읽지 않았다. 배포한 뒤 새 build가 서기 전까지의 상태다(ADR 0138 결정 11).
       const unread = pageOf(await lists.listOpen({ ...listBase, withItemReadings: true }));

@@ -4,7 +4,7 @@
  * 표본은 넣을 공고 표시 테스트가 쓰는 것과 같다. 사업장 지역(`businessAreas`)은 서버처럼 `areaBasis=business`일 때만 싣는다(#419).
  * 운영자가 `firm`으로 업체 하나를 둘러보면 같은 공고에 그 업체의 `browse`를 실어 돌려주고, 모르는 업체는 404다(#251). `include=firm-cell`이면
  * 서버처럼 줄마다 업체 칸(`firmCell`)을 싣는다(#963) — 하한 90% 공고는 그 업체의 학습 값(이번 달 맞춤과 다른 값), 하한 88%는 드리지 않는
- * 값이다. 화면이 맞춤 칸이 아니라 이 칸을 그리는지 보려고 일부러 맞춤 값과 다르게 둔다.
+ * 값이다. 화면이 맞춤 칸이 아니라 이 칸을 그리는지 보려고 일부러 맞춤 값과 다르게 둔다. `include=external-bid-id`이면 줄마다 eaT 공고 id를 싣는다(#1446).
  */
 import {
   myBidBoardV1Operations,
@@ -81,8 +81,13 @@ export function myBidBoardResponse(request: Request): Response | undefined {
     });
     return Response.json(problem, { status: 404 });
   }
-  const rows = url.searchParams.getAll('include').includes('firm-cell')
-    ? withoutAreas.rows.map((row) => ({ ...row, firmCell: firmCellOf(row) }))
-    : withoutAreas.rows;
+  const include = url.searchParams.getAll('include');
+  const rows = withoutAreas.rows.map((row) => ({
+    ...row,
+    ...(include.includes('firm-cell') ? { firmCell: firmCellOf(row) } : {}),
+    ...(include.includes('external-bid-id')
+      ? { externalBidId: `9${row.auctionId.slice(-11).padStart(11, '0')}` }
+      : {})
+  }));
   return Response.json(myBidBoardV1ResponseSchema.parse({ ...withoutAreas, rows, browse }));
 }

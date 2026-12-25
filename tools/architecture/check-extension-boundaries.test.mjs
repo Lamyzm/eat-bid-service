@@ -22,13 +22,13 @@ function withExtension(files, inspect) {
 
 const rules = (report) => report.findings.map((item) => `${item.path.replace("apps/extension/src/", "")} ${item.rule}`);
 
-test("화면과 어댑터가 판단을 부르고 진입점이 자기 칸만 부르면 통과한다", () => {
+test("화면과 어댑터와 백그라운드가 판단을 부르고 진입점이 자기 칸만 부르면 통과한다", () => {
   withExtension(
     {
       "judge/match.ts": "export const same = (a: string, b: string) => a === b;",
       "panel/render.ts": "import { same } from '../judge/match';\nexport const render = same;",
       "eat-adapter/read.ts": "export { same } from '../judge/match';",
-      "background/side-panel.ts": "import type { X } from '@eatbid/contracts';\nexport const on = 1;",
+      "background/side-panel.ts": "import type { X } from '@eatbid/contracts';\nimport { same } from '../judge/match';\nexport const on = same;",
       "entrypoints/background.ts": "import { on } from '../background/side-panel';",
       "entrypoints/sidepanel/main.ts": "import { render } from '../../panel/render';",
       "entrypoints/eat.content.ts": "import { same } from '../eat-adapter/read';",
@@ -40,13 +40,13 @@ test("화면과 어댑터가 판단을 부르고 진입점이 자기 칸만 부�
   );
 });
 
-test("판단이 화면을, 화면이 어댑터를, 백그라운드가 판단을 부르면 방향 위반이다", () => {
+test("판단이 화면을, 화면이 어댑터를, 백그라운드가 어댑터를 부르면 방향 위반이다", () => {
   withExtension(
     {
       "judge/match.ts": "import { render } from '../panel/render';",
       "panel/render.ts": "const adapter = await import('../eat-adapter/read');",
       "eat-adapter/read.ts": "export * from '../panel/render';",
-      "background/side-panel.ts": "import { same } from '../judge/match';",
+      "background/side-panel.ts": "import { read } from '../eat-adapter/read';",
     },
     (report) =>
       assert.deepEqual(rules(report), [

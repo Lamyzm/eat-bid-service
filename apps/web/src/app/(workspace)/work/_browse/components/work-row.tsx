@@ -4,12 +4,12 @@
 import Link from 'next/link';
 
 import { ArrivedMark } from '@/capabilities/live-intake';
+import { OpenInEat } from '@/capabilities/open-in-eat';
 import { RowMark } from '@/entities/row-mark/components/row-mark';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 import type { WorkRowView } from '../utils/present-work-groups';
 import { BusinessValues } from './business-values';
-import { OpenInEat } from './open-in-eat';
 
 function School({ row }: { readonly row: WorkRowView }) {
   // 같은 학교가 이어지면 꺾은 선 하나만 두고 이름은 낭독에만 남긴다(확정 시안 work.html `.cont`). 회색 이름을 되풀이하면 학교 이름이
@@ -79,7 +79,7 @@ export function WorkRow({
         <BusinessValues values={row.values} />
       </div>
       <div role='cell' className='work-cell-open text-right'>
-        <OpenInEat label={`${row.school} ${row.item}`} />
+        <OpenInEat place='row' notice={row.eatNotice} name={`${row.school} ${row.item}`} />
       </div>
     </div>
   );

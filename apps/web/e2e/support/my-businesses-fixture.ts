@@ -1,8 +1,14 @@
 /**
- * @module 책임: 등록 사업자 목록 조회(listMyBusinesses) 하나만 재현하는 브라우저 검증 전용 fixture
- * 응답기다. 설정 화면이 첫 페인트에 목록을 갖는지 보려면 이 응답이 필요하다. 제품 코드는 import하지 않는다.
+ * @module 책임: 등록 사업자 목록 조회(listMyBusinesses)와 그 사업장들의 준비 상태(getMyReadiness)를 재현하는 브라우저 검증 전용 fixture
+ * 응답기다. 설정 화면이 첫 페인트에 목록을 갖는지 보려면 이 응답이 필요하다. 준비 상태는 확장으로 eaT에 연결한 적이 없다고 답한다.
+ * 제품 코드는 import하지 않는다.
  */
-import { meV1Operations, myBusinessesV1ResponseSchema } from '@eatbid/contracts/api/v1/me';
+import {
+  meV1Operations,
+  myBusinessesV1ResponseSchema,
+  myReadinessV1Operations,
+  myReadinessV1ResponseSchema
+} from '@eatbid/contracts/api/v1/me';
 
 import { WORK_BUSINESSES } from '../../src/app/(workspace)/work/__fixtures__/work-board';
 import { homeAccountOf, homeBusinesses } from './home/account';
@@ -71,6 +77,16 @@ export function businessesFor(request: Request) {
 
 export function myBusinessesResponse(request: Request): Response | undefined {
   const { pathname } = new URL(request.url);
+  if (pathname === myReadinessV1Operations.getMyReadiness.openApiPath)
+    return Response.json(
+      myReadinessV1ResponseSchema.parse({
+        businesses: businessesFor(request).businesses.map(({ businessId }) => ({
+          businessId,
+          firstEatObservedAt: null
+        })),
+        pass: { state: 'active', expiresOn: '2027-06-30', endingSoon: false }
+      })
+    );
   if (pathname !== operation.openApiPath) return undefined;
   return Response.json(businessesFor(request));
 }

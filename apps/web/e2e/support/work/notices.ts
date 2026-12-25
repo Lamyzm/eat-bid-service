@@ -13,7 +13,7 @@ import { HOUR, instantSecondsIso, kstDateOf } from '../open-auction-rows';
 import { WORK_SIDOS, workArea } from './areas';
 
 export interface WorkNotice {
-  readonly wire: OpenAuction & { readonly opensAt: string | null };
+  readonly wire: OpenAuction & { readonly opensAt: string | null; readonly externalBidId: string };
   readonly items: readonly AuctionItemAtom[];
   readonly closesOn: string;
   readonly closesHour: number;
@@ -153,6 +153,7 @@ function noticeOf(
     announcedOn: at(announced).date,
     wire: {
       auctionAttemptId: String(7_100_001 + index),
+      externalBidId: String(900_000_100_001 + index),
       title: `2027년 1월 학교급식 식재료(${items[0] ?? '축산물'}) 구매 소액수의 견적 제출`,
       organization: {
         organizationId: String(41_001 + (index % 700)),

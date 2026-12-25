@@ -2,7 +2,7 @@
 id: PRODUCT-DESIGN-SOURCES
 status: active
 canonical_for: confirmed-screen-design-sources
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 review_trigger: owner-confirms-or-retires-a-screen-design
 ---
 
@@ -92,6 +92,7 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 | 결과 | `/results`(#1180) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `results.html` — 칸 `#wins`·`#trend`·`#near`·`#model`·`#taker`·`#mylist` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1, #1180 | 확정 |
 | 공고 상세 | `/auctions/[auctionId]`(#1181) | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `detail.html` — 칸 `#roster`·`#past`·`#region`·`#rec`·`#firms` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1, #1181. 개찰 전·명단 나오기 전은 `?step=before|wait` | 확정 |
 | 넣을 공고 | `/work` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `notices.html` — 칸 `#list`(처음부터 펼침)·`#due`·`#area`·`#food`·`#value` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·4, PDR-0037 결정 2·3 | 확정 |
+| `eaT에서 열기` 단추 — 네 상태와 말풍선 | `/work`의 목록 줄·공고 칸, `/auctions/[auctionId]` 머리, 부품 미리 보기 | — | https://claude.ai/artifact/54Wsnaquj5ZuNT8yW8jL4g 버전 `1798186457-776c` — 자리(공고 칸·상세 머리·목록 줄·휴대폰)마다 확장 있음·없음·연결한 적 있음·추가함 | 2026-12-25 | 방향은 사장님, 시안은 총괄 승인(위임), PDR-0043, #1438. 단추 밖의 화면은 위 `넣을 공고`·`공고 상세` 줄 그대로다 | 확정 |
 | 업체 찾기 | `/firms` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `firms.html` — 칸 `#list`·`#area`·`#food`·`#last` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·3·4 | 확정 |
 | 업체 상세 | `/firms/[supplierPartyId]` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `firm.html?id=` — 칸 `#score`·`#bids`·`#area`·`#meet`·`#taker`·`#list`. 내 사업장과 다른 업체(`id=1976`)를 함께 본다 | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·3·4 | 확정 |
 | 내 계정 | `/account` | — | https://claude.ai/artifact/5Jq8PAAqapTXK5zUGnjsT2 버전 `1797985408-a36c` `account.html` — 칸 `#biz`·`#ext`·`#pass`·`#me`·`#help`. 확장 사진 안내는 `guide.js`·`guide/` | 2026-12-23 | 사장님 2026-12-23 펼침판 "구현 시작"(조정 세션 전달), PDR-0038 결정 1·4·6, #1202 | 확정 |

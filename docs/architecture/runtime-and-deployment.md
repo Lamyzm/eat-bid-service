@@ -794,6 +794,9 @@ Argo Workflows UI, PostgreSQL, metrics endpoint는 공용 인터넷에 직접 �
 GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로 스토어 zip을 제출한다. Argo CD·GHCR·WorkflowTemplate과 무관하며,
 확장이 부르는 곳은 eaT(사용자 세션, 조회만)와 Server public API뿐이다.
 
+사이트는 manifest `externally_connectable`로 확장에 말을 건다(ADR 0143). 확장이 있는지 묻기와 eaT에서 공고 열기 둘뿐이고, 이 PC의 크롬 안에서
+오가며 Server를 거치지 않는다. 받을 사이트 origin은 확장을 빌드할 때 정한다(`EATBID_EXTENSION_SITE_ORIGIN`, 기본 `https://eatbid.net`).
+
 확장이 Server에 상태를 바꾸는 요청(eaT 관측 남기기, #272)을 보내므로 Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin이
 있다. 확장 id는 manifest 공개 키로 고정돼(`apps/extension/scripts/extension-identity.mjs`) 운영·dev overlay가 같은
 `chrome-extension://…` 값 하나를 적는다. 키를 바꾸면 두 overlay와 `infra/tests`를 함께 바꾼다.

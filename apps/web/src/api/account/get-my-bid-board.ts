@@ -41,8 +41,11 @@ export async function getMyBidBoardWith(
     ...(input.firm === undefined ? { areaBasis: 'business' } : { firm: input.firm }),
     // 내 공고는 사업장마다 서버가 고른 값 칸을 받는다(#533) — 확장 패널과 같은 판정이라 두 화면이 같은 값을 보인다. 둘러보기는 그
     // 업체가 고객으로 받는 값 칸(`firm-cell`, #963)을 받는다 — 이번 달 맞춤을 따로 옮겨 그리면 운영자가 고객과 다른 값을 본다. 이 값을
-    // 모르는 옛 server는 400을 내므로 server 배포 뒤의 web만 보낸다.
-    include: input.firm === undefined ? ['morning-habit', 'business-values'] : 'firm-cell'
+    // 모르는 옛 server는 400을 내므로 server 배포 뒤의 web만 보낸다. 둘러보기의 줄은 `eaT에서 열기`가 있어 eaT 공고 id도 받는다(#1438).
+    include:
+      input.firm === undefined
+        ? ['morning-habit', 'business-values']
+        : ['firm-cell', 'external-bid-id']
   });
   try {
     return {

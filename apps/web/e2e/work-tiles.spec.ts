@@ -369,13 +369,6 @@ test('방향키로 줄을 옮기면 카드가 따라오고 Enter를 누르면 �
   await expect(title).toBeFocused();
 });
 
-test('eaT에서 열기는 새 창으로 eaT 첫 화면을 여는 링크다', async ({ page }) => {
-  await openWork(page);
-  const link = card(page).getByRole('link', { name: /^eaT에서 열기/ });
-  await expect(link).toHaveAttribute('target', '_blank');
-  await expect(link).toBeInViewport({ ratio: 1 });
-});
-
 test('eatbid 추천을 펼치면 방식 넷의 지난 1년 성적이 서고 고르는 단추는 없다', async ({ page }) => {
   await openWork(page, { search: '?open=value' });
   const value = tile(page, 'value');
@@ -397,7 +390,7 @@ test('휴대폰에서는 줄을 누르면 카드가 아래에서 올라오고 �
   const opener = rows(page).nth(1).locator('[data-notice]');
   await opener.click();
   const sheet = page.getByRole('dialog', { name: await opener.innerText() });
-  await expect(sheet.getByRole('link', { name: /^eaT에서 열기/ })).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole('button', { name: /^eaT에서 열기/ })).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(opener).toBeFocused();

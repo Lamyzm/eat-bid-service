@@ -75,13 +75,20 @@ async function openState(name) {
 
 const rows = (list) => list.map(({ name, label, step }) => `<li><button data-name="${name}">${name} ${label}</button>${step === undefined ? "" : `<small> 연 뒤 ${step}</small>`}</li>`).join("");
 await list.exposeFunction("openState", openState);
+// 사이트에서 누르면 eaT에서 그 공고가 열리는지 보는 자리다(ADR 0143). 크롬이 탭을 옆에 여는지까지 보려고 보통 창으로 연다.
+await list.exposeFunction("openSite", async () => {
+  const page = await context.newPage();
+  await page.goto(`${E2E_SITE_ORIGIN}/eat-open`);
+});
 await control("/login");
 await list.setContent(`<!doctype html><meta charset="utf-8"><title>패널 상태</title><body style="font:15px sans-serif;line-height:2">
+<h1 style="font-size:18px">사이트에서 공고 열기</h1><p><button data-site="open">eaT에서 열기를 눌러 보는 자리</button></p>
 <h1 style="font-size:18px">확정 시안의 19개 상태</h1><ol>${rows(CONFIRMED_STATES)}</ol>
 <h2 style="font-size:18px">시안에 그림이 없는 상태</h2><ol>${rows(states.slice(CONFIRMED_STATES.length))}</ol></body>`);
 await list.evaluate(() => document.addEventListener("click", (event) => {
   const name = event.target instanceof HTMLButtonElement ? event.target.dataset.name : undefined;
   if (name !== undefined) void window.openState(name);
+  else if (event.target instanceof HTMLButtonElement && event.target.dataset.site === "open") void window.openSite();
 }));
 console.log("상태 목록을 열었습니다. 목록 창을 닫으면 끝납니다.");
 if (process.env.EATBID_FAKE_HEADLESS === "1") {

@@ -1,10 +1,8 @@
-/** @module 책임: 고른 공고의 카드 — 학교, 공고의 사실, 사업장마다의 값, 이 학교의 지난 기록, eaT로 가는 단추 — 를 조립한다. 넓은 창의 옆 카드와 휴대폰의 아래 판이 함께 쓴다. */
+/** @module 책임: 고른 공고의 카드 — 학교, 공고의 사실, 사업장마다의 값, 이 학교의 지난 기록, eaT에서 여는 단추 — 를 조립한다. 넓은 창의 옆 카드와 휴대폰의 아래 판이 함께 쓴다. */
 'use client';
 
 import type { OpenAuction } from '@/api/auctions';
-import { EAT_SITE_URL } from '@/shared/lib/external-urls';
-import { cn } from '@/shared/lib/cn';
-import { buttonVariants } from '@/shared/ui/button';
+import { OpenInEat } from '@/capabilities/open-in-eat';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 
 import { useNoticeBusinesses } from '@/app/(workspace)/work/_hooks/use-businesses';
@@ -88,16 +86,14 @@ export function NoticeCard({
           <b>넣은 사업장</b> {enteredNames(enteredBy.map(nameOf))}
         </p>
       )}
-      <a
-        href={EAT_SITE_URL}
-        target='_blank'
-        rel='noopener noreferrer'
-        data-slot='card-eat'
-        aria-label={`eaT에서 열기, 첫 화면이 새 창으로 열림 (${schoolOf(notice)})`}
-        className={cn(buttonVariants({ size: 'cta' }))}
-      >
-        eaT에서 열기
-      </a>
+      <OpenInEat
+        place='card'
+        notice={{
+          externalBidId: notice.externalBidId ?? null,
+          displayBidNo: notice.displayBidNo,
+          school: schoolOf(notice)
+        }}
+      />
     </>
   );
 }

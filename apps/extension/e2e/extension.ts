@@ -42,13 +42,17 @@ export async function launchExtension(): Promise<ExtensionBrowser> {
   return { context, serviceWorker, outsideRequests, extensionId: new URL(serviceWorker.url()).host };
 }
 
+/** 지금 앞에 나와 있는 탭의 id다. Playwright는 모든 페이지에 보이고 초점이 있다고 흉내 내므로 페이지에 묻지 않고 크롬에 묻는다. */
+export const frontTabId = async (browser: ExtensionBrowser): Promise<number | undefined> =>
+  browser.serviceWorker.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id);
+
 /**
  * Chromium 탭 id다. 패널을 보통 탭으로 열 때 읽을 탭으로 넘긴다. 확장은 eaT에 host 권한이 없어 탭 주소를 볼 수 없으므로(그래서
  * 주소로 찾지 않는다) 그 페이지를 앞으로 꺼낸 뒤 지금 탭을 고른다.
  */
 export async function tabIdOf(browser: ExtensionBrowser, page: Page): Promise<number> {
   await page.bringToFront();
-  const id = await browser.serviceWorker.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id);
+  const id = await frontTabId(browser);
   if (id === undefined) throw new Error(`탭을 찾지 못했습니다: ${page.url()}`);
   return id;
 }

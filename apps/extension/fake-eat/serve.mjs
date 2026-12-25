@@ -19,7 +19,8 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end("ok");
     return;
   }
-  const relative = url.pathname === "/eat/detail" ? "practice.html" : url.pathname.slice(1);
+  // `/eat/start`는 확장이 쓸 eaT 탭이 없을 때 여는 첫 화면이다(ADR 0143). 같은 파일이 주소를 보고 첫 화면으로 뜬다.
+  const relative = url.pathname === "/eat/detail" || url.pathname === "/eat/start" ? "practice.html" : url.pathname.slice(1);
   const file = path.resolve(outputRoot, relative);
   const type = CONTENT_TYPES[path.extname(file)];
   if (!file.startsWith(outputRoot) || type === undefined) {

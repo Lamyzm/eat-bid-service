@@ -97,7 +97,7 @@
       minmax(8rem, 1.2fr) minmax(4.5rem, 1fr) 3.5rem 6.5rem minmax(15rem, 2fr)
       2.5rem;
   }
-  .work-open-text {
+  .work-cell-open [data-slot='open-in-eat-words'] {
     display: none;
   }
 }

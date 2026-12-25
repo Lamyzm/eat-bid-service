@@ -54,6 +54,24 @@ describe('넣을 공고 마감 묶음(present-work-groups)', () => {
     expect(first!.rows[1]!.itemFull).not.toBeNull();
   });
 
+  test('줄마다 eaT에서 열 공고의 id·공고번호·학교를 싣고, 응답에 id가 없으면 모른다고 둔다', () => {
+    const [wire] = WORK_ROWS;
+    const eatNoticeOf = (over: Partial<typeof wire>) =>
+      presentWorkGroups({
+        rows: [{ wire: { ...wire!, ...over }, arrivedAt: null }],
+        now: WORK_AS_OF,
+        businesses,
+        selectedBusinesses: []
+      })[0]!.rows[0]!.eatNotice;
+    const { displayBidNo } = wire!;
+    expect(eatNoticeOf({ externalBidId: '900000000001' })).toEqual({
+      externalBidId: '900000000001',
+      displayBidNo,
+      school: '가온초등학교'
+    });
+    expect(eatNoticeOf({}).externalBidId).toBeNull();
+  });
+
   test('마감 시각을 모르는 줄은 맨 끝 한 묶음이다', () => {
     const unknown: WorkRow = {
       wire: { ...WORK_ROWS[0]!, auctionId: '599', closesAt: null },
