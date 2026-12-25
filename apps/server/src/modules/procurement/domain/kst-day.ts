@@ -5,7 +5,7 @@
  * 일반 문자열로 나르면 마감이 몰린 날짜와 아무 문자열이 같은 타입이 된다(AGENTS 15).
  */
 import { Temporal } from "@eatbid/domain";
-import { KST_TIME_ZONE } from "./kst-month";
+import { KST_TIME_ZONE, kstCalendarDayOf } from "./kst-month";
 
 declare const kstDateBrand: unique symbol;
 
@@ -40,7 +40,8 @@ export function kstDayAfter(date: KstDate): Temporal.Instant {
 
 /** 시각이 속한 KST 달력일이다. 개찰 시각을 그날로 묶을 때 쓴다 — UTC 날짜로 묶으면 09시 앞 개찰이 전날로 간다. */
 export function kstDateOf(instant: Temporal.Instant): KstDate {
-  return kstDate(instant.toZonedDateTimeISO(KST_TIME_ZONE).toPlainDate().toString());
+  const { year, month, day } = kstCalendarDayOf(instant);
+  return kstDate(`${year.toString().padStart(4, "0")}-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`);
 }
 
 /** 달력에서 날 수만큼 옮긴 날이다. 음수면 지난 날이다. */
