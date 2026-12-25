@@ -26,6 +26,15 @@ export interface PolicyEdition {
   readonly previousPolicies: string;
 }
 
+/** 13절이 약속한, 시행 전에 알리는 기간이다. 회원 권리에 중요한 변경은 30일이라 그때는 이 값을 쓰지 않고 날짜 둘을 따로 적는다. */
+const NOTICE_DAYS = 7;
+
+/** 알리는 날 하나로 시행일까지 정한다. 둘을 따로 적으면 배포가 밀렸을 때 한쪽만 고쳐 알리는 기간이 짧아진다. */
+function announcedOn(announcedDate: string) {
+  const effectiveDate = Temporal.PlainDate.from(announcedDate).add({ days: NOTICE_DAYS });
+  return { announcedDate, effectiveDate: effectiveDate.toString() };
+}
+
 /** 시행일 순서다. 새 방침은 끝에 더한다. */
 export const POLICY_EDITIONS: readonly [PolicyEdition, ...PolicyEdition[]] = [
   {
@@ -39,8 +48,8 @@ export const POLICY_EDITIONS: readonly [PolicyEdition, ...PolicyEdition[]] = [
     previousPolicies: '이전 방침은 10절의 개인정보 보호책임자에게 요청하면 보내 드립니다.'
   },
   {
-    effectiveDate: '2027-01-02',
-    announcedDate: '2026-12-26',
+    // 병합하는 날(배포하는 날)로 맞춘다. 시행일은 여기서 나온다.
+    ...announcedOn('2026-12-26'),
     signupPurposes: [
       '회원 가입과 로그인',
       '회원 확인',
