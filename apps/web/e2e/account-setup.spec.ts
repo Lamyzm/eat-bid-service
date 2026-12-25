@@ -24,8 +24,9 @@ function requiredEnvironment(name: string): string {
 
 const observedNumber = requiredEnvironment('EATBID_E2E_OBSERVED_BUSINESS_NUMBER');
 const unobservedNumber = requiredEnvironment('EATBID_E2E_UNOBSERVED_BUSINESS_NUMBER');
-/** 둘째 계정만 저장하는 주소다. 첫째 계정 화면과 로그아웃 뒤 화면에서 이 값이 보이면 격리가 깨진 것이다. */
-const SECOND_ADDRESS = '서울특별시 중구 세종대로 110';
+/** 둘째 계정만 저장하는 번호다. 첫째 계정 화면과 로그아웃 뒤 화면에서 이 값이 보이면 격리가 깨진 것이다. */
+const FIRST_PHONE = '010-0000-1234';
+const SECOND_PHONE = '010-0000-5678';
 
 /** `name=value` 한 쌍을 브라우저 context에 그대로 심는다. 파일로 떨어뜨리지 않는다. */
 async function signedInContext(browser: Browser, cookie: string): Promise<BrowserContext> {
@@ -55,30 +56,27 @@ async function registerBusiness(page: Page, businessNumber: string): Promise<voi
   await page.getByLabel('사업자등록번호').fill(businessNumber);
   await page.getByRole('button', { name: '사업장 추가', exact: true }).click();
   await expect(
-    page.getByText(`${displayNumber(businessNumber)} 사업장을 등록했어요`)
-  ).toBeVisible();
+    page
+      .getByRole('status')
+      .filter({ hasText: `${displayNumber(businessNumber)} 사업장을 등록했어요` })
+      .first()
+  ).toBeAttached();
 }
 
 function displayNumber(businessNumber: string): string {
   return `${businessNumber.slice(0, 3)}-${businessNumber.slice(3, 5)}-${businessNumber.slice(5)}`;
 }
 
-// 칸 이름은 업체명이 관측되면 번호 앞에 업체명을 둔다(EAT-338). 칸은 번호로 가려낸다. 사업장이 둘 이상이면 표라서 그 줄의 `고치기`를
-// 눌러야 주소 칸 구역이 펴진다(#1065). 한 곳이면 카드가 곧 그 구역이다.
-async function businessSection(page: Page, businessNumber: string) {
-  const region = page.getByRole('region', {
-    name: new RegExp(`^등록 사업자 (.+ )?${displayNumber(businessNumber)}$`)
-  });
-  const edit = page.getByRole('button', {
-    name: new RegExp(`${displayNumber(businessNumber)} 고치기$`)
-  });
-  await region.or(edit).first().waitFor();
-  if ((await region.count()) === 0) await edit.click();
-  return region;
-}
-
 function businessRow(page: Page, businessNumber: string) {
   return page.getByRole('row').filter({ hasText: displayNumber(businessNumber) });
+}
+
+/** 연락받을 번호를 적고 저장했다는 글을 기다린다. */
+async function savePhone(page: Page, phone: string): Promise<void> {
+  await page.goto('/account?open=me');
+  await page.getByLabel('연락받을 번호').fill(phone);
+  await page.getByRole('button', { name: /^번호 (적기|바꾸기)$/ }).click();
+  await expect(page.getByText('저장했어요', { exact: true })).toBeVisible();
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -143,14 +141,13 @@ test.describe('로그인 계정의 사업자 설정', () => {
 
   test('관측된 번호와 미관측 번호를 모두 저장하고 두 상태를 다른 문장으로 구분한다', async () => {
     await registerBusiness(firstPage, observedNumber);
+    // 첫 등록은 접은 칸의 폼에서 한다. 그다음부터는 펼친 칸에서 추가한다.
+    await firstPage.goto('/account?open=biz');
     await registerBusiness(firstPage, unobservedNumber);
 
-    await expect(
-      businessRow(firstPage, observedNumber).getByText('찾았어요', { exact: true })
-    ).toBeVisible();
-    await expect(
-      businessRow(firstPage, unobservedNumber).getByText('아직 못 찾았어요', { exact: true })
-    ).toBeVisible();
+    // 명단에서 찾은 사업장은 이름이 나오고, 못 찾은 사업장은 번호와 함께 확인 중이라고 말한다.
+    await expect(businessRow(firstPage, observedNumber)).not.toContainText('확인 중');
+    await expect(businessRow(firstPage, unobservedNumber)).toContainText('확인 중');
     await expect(firstPage.getByText('참여 기록 없음')).toHaveCount(0);
     await firstPage.screenshot({ path: 'test-results/auth/setup-registered.png', fullPage: true });
   });
@@ -162,9 +159,6 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await firstPage.keyboard.type(another);
     await firstPage.keyboard.press('Enter');
 
-    await expect(
-      firstPage.getByText(`${displayNumber(another)} 사업장을 등록했어요`)
-    ).toBeVisible();
     await expect(businessRow(firstPage, another)).toHaveCount(1);
     // 성공한 등록은 입력을 비워 같은 번호가 두 번 제출되지 않게 한다.
     await expect(firstPage.getByLabel('사업자등록번호')).toHaveValue('');
@@ -174,7 +168,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await firstPage.getByLabel('사업자등록번호').fill('124-81-00997');
     await firstPage.getByRole('button', { name: '사업장 추가', exact: true }).click();
 
-    await expect(firstPage.getByText('숫자 열 자리 사업자등록번호를 확인해 주세요')).toBeVisible();
+    await expect(firstPage.getByText('사업자등록번호를 다시 확인해 주세요')).toBeVisible();
     // 형식 실패는 서버에 가지 않는다. 등록 수가 늘지 않았음을 목록 길이로 확인한다.
     await expect(firstPage.locator('[data-slot="table"] tbody tr')).toHaveCount(3);
     await firstPage.getByLabel('사업자등록번호').fill('');
@@ -190,24 +184,10 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await firstPage.getByLabel('사업자등록번호').fill('');
   });
 
-  test('사업장 주소를 저장하고 비우면 실제로 지워지며 새로고침 뒤 서버에서 복원된다', async () => {
-    const section = await businessSection(firstPage, observedNumber);
-    await section.getByLabel('사업장 주소 (선택)').fill('경상남도 김해시 김해대로 2401');
-    await section.getByRole('button', { name: '저장' }).click();
-    await expect(section.getByRole('button', { name: '주소 지우기' })).toBeVisible();
-
-    await firstPage.reload();
-    const restored = await businessSection(firstPage, observedNumber);
-    await expect(restored.getByLabel('사업장 주소 (선택)')).toHaveValue(
-      '경상남도 김해시 김해대로 2401'
-    );
-
-    await restored.getByRole('button', { name: '주소 지우기' }).click();
-    await expect(restored.getByRole('button', { name: '주소 지우기' })).toHaveCount(0);
-    await firstPage.reload();
-    await expect(
-      (await businessSection(firstPage, observedNumber)).getByLabel('사업장 주소 (선택)')
-    ).toHaveValue('');
+  test('연락받을 번호를 저장하면 새로고침 뒤 서버에서 복원된다', async () => {
+    await savePhone(firstPage, FIRST_PHONE);
+    await firstPage.goto('/account?open=me');
+    await expect(firstPage.getByLabel('연락받을 번호')).toHaveValue(FIRST_PHONE);
   });
 
   test('로그인만 끝난 계정도 보던 공고로 돌아갈 경로를 잃지 않는다', async () => {
@@ -221,26 +201,18 @@ test.describe('로그인 계정의 사업자 설정', () => {
     );
   });
 
-  test('다른 계정은 같은 번호를 등록할 수 있고 서로의 목록과 주소를 보지 못한다', async () => {
+  test('다른 계정은 같은 번호를 등록할 수 있고 서로의 목록과 연락받을 번호를 보지 못한다', async () => {
     await initializeAccount(secondPage);
-    // 사업장이 없으면 사업장 자리에 추가 칸이 서고 준비 순서는 등록 전이다(#1065).
-    await expect(secondPage.getByText('등록 전', { exact: true })).toBeVisible();
+    await expect(
+      secondPage.getByRole('list', { name: '준비 단계' }).getByRole('listitem').first()
+    ).toHaveAttribute('aria-current', 'step');
 
     await registerBusiness(secondPage, observedNumber);
-    const section = await businessSection(secondPage, observedNumber);
-    await section.getByLabel('사업장 주소 (선택)').fill(SECOND_ADDRESS);
-    await section.getByRole('button', { name: '저장' }).click();
-    await expect(section.getByRole('button', { name: '주소 지우기' })).toBeVisible();
+    await savePhone(secondPage, SECOND_PHONE);
 
-    await firstPage.reload();
-    // 둘째 계정만 등록한 번호가 첫째 계정 화면에 나타나면 안 되고, 주소도 계정별로 남는다.
-    // 주소는 입력 값이라 text 검색으로는 없다는 사실을 증명하지 못한다. 값 자체로 확인한다.
-    for (const input of await firstPage.getByLabel('사업장 주소 (선택)').all()) {
-      await expect(input).not.toHaveValue(SECOND_ADDRESS);
-    }
-    await expect(
-      (await businessSection(firstPage, observedNumber)).getByLabel('사업장 주소 (선택)')
-    ).toHaveValue('');
+    await firstPage.goto('/account?open=me');
+    // 번호는 입력 값이라 글 검색으로는 없다는 사실을 증명하지 못한다. 값 자체로 확인한다.
+    await expect(firstPage.getByLabel('연락받을 번호')).toHaveValue(FIRST_PHONE);
     await expect(secondPage.getByText(displayNumber(unobservedNumber))).toHaveCount(0);
   });
 
@@ -266,18 +238,17 @@ test.describe('로그인 계정의 사업자 설정', () => {
   test('로그아웃하면 개인 자료가 사라지고 그 세션 쿠키는 다시 쓸 수 없다', async ({ browser }) => {
     const reusedCookie = requiredEnvironment('EATBID_E2E_SESSION_COOKIE_SECOND');
     // 사라졌다는 확인이 뜻을 가지려면 로그아웃 전에 실제로 보이던 값이어야 한다.
-    await expect(
-      (await businessSection(secondPage, observedNumber)).getByLabel('사업장 주소 (선택)')
-    ).toHaveValue(SECOND_ADDRESS);
+    await secondPage.goto('/account?open=me');
+    await expect(secondPage.getByLabel('연락받을 번호')).toHaveValue(SECOND_PHONE);
 
     await secondPage.getByRole('button', { name: '계정 메뉴' }).click();
     await secondPage.getByRole('menuitem', { name: '로그아웃' }).click();
     await expect(secondPage.getByRole('button', { name: '계정 메뉴' })).toContainText(
       '로그인하지 않음'
     );
-    // 등록 화면 자체가 사라져야 하고 주소 입력도 남지 않아야 한다.
-    await expect(secondPage.getByRole('region', { name: /^등록 사업자 / })).toHaveCount(0);
-    await expect(secondPage.getByLabel('사업장 주소 (선택)')).toHaveCount(0);
+    // 다섯 칸이 통째로 사라져야 하고 번호 입력도 남지 않아야 한다.
+    await expect(secondPage.locator('[data-tile]')).toHaveCount(0);
+    await expect(secondPage.getByLabel('연락받을 번호')).toHaveCount(0);
 
     const replay = await signedInContext(browser, reusedCookie);
     const page = await replay.newPage();

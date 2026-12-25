@@ -1,7 +1,6 @@
 /** @module 책임: 등록한 사업장 표 — 이름(업체 상세 링크)·번호, 지난 1년 성적, 크롬 확장, 빼기 — 와 표 머리의 안내 한 줄을 그린다. */
 'use client';
 
-import { withJosa } from '@/shared/lib/josa';
 import { groupDigits } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -32,7 +31,6 @@ export function BusinessSheet({ board }: { readonly board: BusinessBoard }) {
   const { rows, retryFigures } = board;
   const { canWrite } = useAccountScope();
   const revoke = useRevoke();
-  const asking = rows.find((row) => row.businessId === revoke.askingId);
   if (rows.length === 0)
     return (
       <TileSheet title='등록한 사업장'>
@@ -42,7 +40,13 @@ export function BusinessSheet({ board }: { readonly board: BusinessBoard }) {
   return (
     <TileSheet
       title={`등록한 사업장 ${rows.length}곳`}
-      description={<SheetNote asking={asking} failed={revoke.failed} retryFigures={retryFigures} />}
+      description={
+        <SheetNote
+          asking={revoke.askingId !== null}
+          failed={revoke.failed}
+          retryFigures={retryFigures}
+        />
+      }
     >
       <SheetTable aria-label='등록한 사업장'>
         <TableHeader>
@@ -76,17 +80,12 @@ function SheetNote({
   failed,
   retryFigures
 }: {
-  readonly asking: BusinessRow | undefined;
+  readonly asking: boolean;
   readonly failed: boolean;
   readonly retryFigures: (() => void) | null;
 }) {
-  if (asking !== undefined)
-    return (
-      <p role='status'>
-        {withJosa(asking.name, '을/를')} 빼면 이 사업장의 값과 성적이 나오지 않아요. 나중에 다시
-        추가할 수 있어요
-      </p>
-    );
+  // 이름은 누른 줄이 색으로, 단추가 이름표로 말한다. 여기 적으면 긴 이름에서 두 줄이 되어 표가 내려간다.
+  if (asking) return <p role='status'>빼면 이 사업장의 값과 성적이 나오지 않아요</p>;
   if (failed)
     return (
       <p role='alert' className='text-danger'>
@@ -116,12 +115,20 @@ function BusinessTableRow({
   const asking = revoke?.askingId === row.businessId;
   return (
     <TableRow>
-      <TableHead scope='row' className='py-2'>
+      {/* 휴대폰에서 번호와 연결 글이 줄을 바꿔야 `빼기`가 창 안에 남는다. */}
+      <TableHead scope='row' className='py-2 whitespace-normal'>
         <FirmLink supplierPartyId={row.supplierPartyId} name={row.name} />
         <TableCellSub>
           <span className='whitespace-nowrap'>{row.number}</span>
-          {row.status === null ? null : <span className='whitespace-nowrap'> · {row.status}</span>}
-          <span className='whitespace-nowrap @[40rem]/tile:hidden'> · 확장 {row.connection}</span>
+          {row.status === null ? null : (
+            <>
+              {' · '}
+              <span className='whitespace-nowrap'>{row.status}</span>
+            </>
+          )}
+          <span className='block whitespace-nowrap @[40rem]/tile:hidden'>
+            확장 {row.connection}
+          </span>
         </TableCellSub>
       </TableHead>
       <TableCell>{row.figures === null ? '–' : groupDigits(row.figures.entered)}</TableCell>
@@ -137,7 +144,7 @@ function BusinessTableRow({
             type='button'
             variant={asking ? 'destructive' : 'neutral'}
             size='sm'
-            className='w-24 px-0'
+            className='w-20 px-0 @[40rem]/tile:w-24'
             loading={revoke.pendingId === row.businessId}
             loadingLabel='빼는 중…'
             aria-label={`${row.name} ${asking ? '정말 빼기' : '빼기'}`}

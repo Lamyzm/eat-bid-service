@@ -134,7 +134,10 @@ test.describe('새 업체 한 바퀴', () => {
       const businessNumber = page.locator('#main-content').getByLabel('사업자등록번호');
       await businessNumber.fill(journey.firms[firm]);
       await page.getByRole('button', { name: '사업장 추가', exact: true }).click();
-      await expect(businessNumber).toHaveValue('');
+      // 첫 사업장을 등록하면 폼 자리가 등록한 사업장 목록으로 바뀐다.
+      await expect(
+        page.locator('#main-content [data-tile="biz"] [data-slot="tile-number"]')
+      ).toHaveText('1곳');
     }
   });
 

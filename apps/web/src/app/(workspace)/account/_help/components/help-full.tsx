@@ -19,7 +19,8 @@ export default function HelpFull() {
           aria-label='도움말 주제'
           orientation='vertical'
           spacing={1.5}
-          className='min-h-0 w-full overflow-y-auto'
+          // 휴대폰은 왼쪽 자리가 낮다. 주제를 한 줄에 여럿 놓아 다섯이 스크롤 없이 다 보인다.
+          className='min-h-0 w-full overflow-y-auto max-sm:flex-row max-sm:flex-wrap'
           value={[topic.id]}
           // 켜진 것을 다시 누르면 빈 배열이 온다. 답은 늘 하나라 무시한다.
           onValueChange={([id]) => {
@@ -31,7 +32,7 @@ export default function HelpFull() {
             <ToggleGroupItem
               key={id}
               value={id}
-              className='h-12 justify-start rounded-control bg-tile-track px-4 text-control font-bold text-tile-ink hover:bg-tile-line hover:text-tile-ink focus-visible:ring-inset aria-pressed:bg-tile-ink aria-pressed:text-tile-ground'
+              className='h-12 justify-start rounded-control bg-tile-track px-4 max-sm:h-10 max-sm:w-auto max-sm:px-3 text-control font-bold text-tile-ink hover:bg-tile-line hover:text-tile-ink focus-visible:ring-inset aria-pressed:bg-tile-ink aria-pressed:text-tile-ground'
             >
               {title}
             </ToggleGroupItem>

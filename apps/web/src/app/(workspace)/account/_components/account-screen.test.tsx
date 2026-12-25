@@ -231,7 +231,7 @@ describe('등록한 사업장 표', () => {
 
     await user.click(screen.getByRole('button', { name: '가나푸드 빼기' }));
     expect(screen.getByRole('button', { name: '가나푸드 정말 빼기' })).toBeTruthy();
-    expect(screen.getByText(/가나푸드를 빼면/).getAttribute('role')).toBe('status');
+    expect(screen.getByText(/^빼면 이 사업장의 값과 성적이/).getAttribute('role')).toBe('status');
 
     await user.tab();
     expect(screen.getByRole('button', { name: '가나푸드 빼기' })).toBeTruthy();

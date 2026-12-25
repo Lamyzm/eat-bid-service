@@ -15,11 +15,12 @@ export function HelpAnswer({ id }: { readonly id: HelpTopic['id'] }) {
           </li>
           <li>엣지에서는 먼저 화면 위 알림에서 다른 스토어의 확장 프로그램을 허용해요.</li>
           <li>
-            <b>Chrome에 추가</b>를 누르고 확인 창에서 <b>확장 프로그램 추가</b>를 눌러요.
+            <b className='whitespace-nowrap'>Chrome에 추가</b>를 누르고 확인 창에서{' '}
+            <b className='whitespace-nowrap'>확장 프로그램 추가</b>를 눌러요.
           </li>
           <li>
-            주소창 오른쪽 <b>확장 프로그램</b> 아이콘(퍼즐 모양)을 누르고 eatbid 옆 고정 핀을
-            눌러요.
+            주소창 오른쪽 <b className='whitespace-nowrap'>확장 프로그램</b> 아이콘(퍼즐 모양)을
+            누르고 eatbid 옆 고정 핀을 눌러요.
           </li>
         </Steps>
       );
@@ -28,7 +29,7 @@ export function HelpAnswer({ id }: { readonly id: HelpTopic['id'] }) {
         <Steps>
           <li>
             eatbid 아이콘이 주소창 옆에 없으면 퍼즐 모양 단추, eatbid 옆 점 세 개,{' '}
-            <b>툴바에 고정</b>을 차례로 눌러요.
+            <b className='whitespace-nowrap'>툴바에 고정</b>을 차례로 눌러요.
           </li>
           <li>eaT에 로그인하고 투찰할 공고의 상세 화면을 열어요.</li>
           <li>주소창 옆 eatbid 단추를 누르면 패널이 열려요.</li>
