@@ -184,8 +184,8 @@ const BIDDERS = [
   '도담미트'
 ] as const;
 
-/** 학교 번호의 끝자리가 0이면 지난 기록이 없는 학교다. */
-const isNew = (organizationId: string) => organizationId.endsWith('0');
+/** 학교 번호의 끝자리가 5이면 지난 기록이 없는 학교다. 처음 연 카드의 학교에는 기록이 있어야 해서, 그 학교의 끝자리(0)를 피했다. */
+const isNew = (organizationId: string) => organizationId.endsWith('5');
 
 export function organizationRoundsResponse(organizationId: string, floorRate: string | undefined) {
   const count = isNew(organizationId) ? 0 : 6 + (Number(organizationId) % 9);

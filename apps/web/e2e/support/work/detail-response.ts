@@ -31,7 +31,7 @@ function rebased(base: number) {
 }
 
 /**
- * 상세가 이 공고를 묻는 조회다. 학교 기록과 지역 자료는 표본의 것을 그대로 쓴다. 공고 번호가 없는 요청에는 목록을 만들지 않는다. 1,240건을 만드는 데 0.1초가 걸려
+ * 상세가 이 공고를 묻는 조회다. 학교 기록과 지역 자료는 표본의 것을 그대로 쓴다. 공고 번호가 없는 요청에는 목록을 만들지 않는다. 공고 1,100건을 만드는 데 0.1초가 걸려
  * 이 계정의 다른 화면까지 느려진다.
  */
 function askedNotice(url: URL, notices: () => readonly WorkNotice[]): WorkNotice | undefined {
