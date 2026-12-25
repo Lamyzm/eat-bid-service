@@ -1,6 +1,7 @@
 /** @module 책임: 놓쳤지만 칸의 기본 모습 — 건수, 어디서 셌는지와 금액, 달마다 막대 — 을 그린다. */
 import { formatCount, formatEokWon, groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { missedMonthBars, type MissedView } from '../utils/present-missed';
@@ -24,10 +25,10 @@ export function MissedFace({ view }: { readonly view: MissedView }) {
             낙찰받지 못한{' '}
             <span className='whitespace-nowrap'>
               <span data-slot='missed-notice-word'>공고 </span>
-              {formatCount(figures.missed)} 중
+              <FlowText>{`${formatCount(figures.missed)} 중`}</FlowText>
             </span>
             <span data-slot='missed-amount'>
-              낙찰 금액 {formatEokWon(figures.replayAmountMissed.amount)}
+              <FlowText>{`낙찰 금액 ${formatEokWon(figures.replayAmountMissed.amount)}`}</FlowText>
             </span>
           </TileCaption>
           <TileFigure>
