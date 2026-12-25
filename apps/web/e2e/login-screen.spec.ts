@@ -172,7 +172,7 @@ test('세션을 확인하는 동안 누른 단추도 바로 답하고, 서버가
   await page.goto('/login?next=%2Fwork', { waitUntil: 'commit' });
   await alive(page);
   // 화면이 살아난 이때 서버의 답은 아직 오지 않았다.
-  await expect(page.getByText('처음이어도 Google 계정으로 바로 가입돼요.')).toBeVisible();
+  await expect(page.getByText('가입도 Google 계정으로 해요.')).toBeVisible();
   await go(page).click();
   await expect(go(page)).toHaveText('Google로 이동 중…', { timeout: 500 });
 

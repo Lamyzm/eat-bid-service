@@ -194,11 +194,6 @@ html:has(.login-stage:not([style*='display: none'], [style*='display: none'] *))
   top: 84px;
   max-width: 420px;
 }
-@container login-stage (max-width: 345px) {
-  .login-main {
-    top: 68px;
-  }
-}
 .login-foot {
   position: absolute;
   left: var(--pad);

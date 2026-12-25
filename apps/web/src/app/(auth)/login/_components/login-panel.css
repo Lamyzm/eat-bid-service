@@ -117,15 +117,6 @@
     margin-top: 8px;
   }
 }
-/* 가장 좁은 휴대폰에서는 설명이 두 줄이 된다. 두 줄 자리를 늘 비워 두고, 그만큼 칸을 위로 올린다(`login-stage.css`). */
-@container login-stage (max-width: 345px) {
-  .login-lead {
-    height: 52px;
-  }
-  .login-stage .login-go {
-    margin-top: 16px;
-  }
-}
 @container login-stage (min-width: 905px) or ((min-width: 760px) and (max-aspect-ratio: 5/6)) {
   .login-lead {
     white-space: nowrap;

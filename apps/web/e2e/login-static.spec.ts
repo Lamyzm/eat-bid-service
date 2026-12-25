@@ -10,7 +10,7 @@ test('첫 HTML만으로 로그인 칸과 단추, 첫 그림이 제자리에 선�
   await expect(page.getByRole('heading', { level: 1, name: '로그인 · 가입' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Google로 로그인' })).toBeVisible();
   await expect(
-    page.locator('#main-content').getByText('처음이어도 Google 계정으로 바로 가입돼요.')
+    page.locator('#main-content').getByText('가입도 Google 계정으로 해요.')
   ).toBeVisible();
   await expect(page.locator('.login-window svg')).toBeVisible();
 });
