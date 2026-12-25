@@ -80,7 +80,8 @@ export function ColumnScroller({
         // 가장자리 맞춤은 열이 바뀔 때마다 손잡이의 자리를 재느라 화면 전체의 배치를 다시 셈한다. 보이지 않는 손잡이라 맞출 것이 없다.
         thumbAlignment='center'
         onValueChange={(next) => step((typeof next === 'number' ? next : (next[0] ?? 1)) - 1)}
-        className='pointer-events-none absolute inset-x-0 top-0 w-auto opacity-0 data-horizontal:w-auto'
+        // 가운데 맞춤이면 끝 열의 손잡이가 밖으로 반쯤 나간다. 자르지 않으면 바깥 판에 가로 스크롤 막대가 생긴다.
+        className='pointer-events-none absolute inset-x-0 top-0 w-auto overflow-hidden opacity-0 data-horizontal:w-auto'
       />
       <span aria-live='polite' className='sr-only'>
         {spoken}
