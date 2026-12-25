@@ -11,7 +11,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { locateRepository, repositoryContext } from "../agent-workflow/runtime.mjs";
-import { HeavyLockTimeout, acquireHeavyLock, clockTime, createOwnerProbe, describeOwner, heavyLockPath, readHeavyLock } from "./heavy-lock.mjs";
+import { HeavyLockTimeout, acquireHeavyLock, clockTime, createOwnerProbe, describeOwner, describeTicket, heavyLockPath, readHeavyLock, readHeavyQueue } from "./heavy-lock.mjs";
 import { HEAVY_TOKEN_VARIABLE } from "./process-table.mjs";
 
 const DEFAULT_WAIT_MINUTES = 30;
@@ -20,8 +20,8 @@ const EXIT_LOCK_TIMEOUT = 75;
 const EXIT_USAGE = 64;
 
 const USAGE = `쓰는 법: pnpm heavy [--wait <분>] -- <명령> [인자...]
-  이 컴퓨터에서 무거운 명령을 한 번에 하나만, 낮은 우선순위로 돌립니다. 앞선 명령이 있으면 ${DEFAULT_WAIT_MINUTES}분까지 기다립니다.
-  pnpm heavy --status  지금 누가 쓰는지 보기
+  이 컴퓨터에서 무거운 명령을 한 번에 하나만, 낮은 우선순위로 돌립니다. 앞선 명령이 있으면 온 순서대로 ${DEFAULT_WAIT_MINUTES}분까지 기다립니다.
+  pnpm heavy --status  지금 누가 쓰고 누가 기다리는지 보기
   셸 문법(&&, |)이 필요하면 명령 전체를 따옴표 하나로 묶으세요: pnpm heavy -- "pnpm build && pnpm test"`;
 
 /** 인자를 읽는다. 옵션은 명령보다 앞에만 온다 — 뒤의 것은 전부 감싼 명령의 것이다. */
@@ -64,6 +64,9 @@ export function buildSpawn(command, platform = process.platform) {
 }
 
 const say = (message) => process.stderr.write(`[heavy] ${message}\n`);
+const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
+const exitCodeOf = (signal) => 128 + (os.constants.signals[signal] ?? 1);
+const describeAhead = (ahead) => (ahead > 0 ? `앞에서 ${ahead}개가 기다립니다. ` : "");
 
 function runChild(command, environment) {
   const plan = buildSpawn(command);
@@ -73,9 +76,9 @@ function runChild(command, environment) {
     const forward = (signal) => {
       if (process.platform !== "win32") child.kill(signal);
     };
-    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, forward);
+    for (const signal of SIGNALS) process.on(signal, forward);
     child.on("error", reject);
-    child.on("exit", (code, signal) => resolve(code ?? 128 + (os.constants.signals[signal] ?? 1)));
+    child.on("exit", (code, signal) => resolve(code ?? exitCodeOf(signal)));
   });
 }
 
@@ -100,6 +103,8 @@ async function main(args) {
   if (options.mode === "status") {
     const pids = current.state === "held" ? await createOwnerProbe()(current.owner) : [];
     process.stdout.write(`${pids.length > 0 ? describeOwner({ ...current.owner, pids }) : "무거운 명령을 쓰는 곳이 없습니다."}\n`);
+    const waiting = readHeavyQueue(file).filter(({ token }) => token !== current.owner?.token);
+    if (waiting.length > 0) process.stdout.write(`기다리는 명령 ${waiting.length}개(온 순서)\n${waiting.map((ticket, index) => `  ${index + 1}. ${describeTicket(ticket)}\n`).join("")}`);
     return;
   }
 
@@ -112,19 +117,23 @@ async function main(args) {
   const { branch, worktreeRoot } = repositoryContext(process.cwd());
   const deadline = Date.now() + options.waitMinutes * 60_000;
   let announced = null;
+  // 신호를 받고 그냥 죽으면 대기표가 남는다. `process.exit`를 거쳐야 잠금 쪽이 대기표를 지운다.
+  const quit = (signal) => process.exit(exitCodeOf(signal));
+  for (const signal of SIGNALS) process.on(signal, quit);
   const lock = await acquireHeavyLock({
     file,
     deadline,
     description: { branch, worktree: path.basename(worktreeRoot), command: options.command.join(" ").slice(0, 200) },
-    onWait(owner) {
-      const key = owner?.token ?? "unreadable";
+    onWait(owner, ahead) {
+      const key = `${owner?.token ?? "unreadable"} ${ahead}`;
       if (announced === key) return;
       announced = key;
-      say(`${describeOwner(owner)}. ${clockTime(deadline)}까지 기다립니다.`);
+      say(`${describeOwner(owner)}. ${describeAhead(ahead)}${clockTime(deadline)}까지 기다립니다.`);
     },
     onReclaim: (owner) => say(owner ? `주인 프로세스가 죽은 잠금을 넘겨받습니다(${owner.branch || owner.worktree}, PID ${owner.pid}).` : "쓰다 만 잠금을 치웁니다."),
   });
   process.on("exit", lock.release);
+  for (const signal of SIGNALS) process.off(signal, quit);
   say(`잠금을 잡고 낮은 우선순위로 실행합니다: ${options.command.join(" ")}`);
   process.exitCode = await runChild(options.command, { ...process.env, [HEAVY_TOKEN_VARIABLE]: lock.token });
   lock.release();
@@ -133,7 +142,7 @@ async function main(args) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch((error) => {
     if (error instanceof HeavyLockTimeout) {
-      say(`마감 시각이 지나 돌리지 않았습니다. ${describeOwner(error.owner)}. 끝난 뒤 다시 부르거나 --wait <분>을 늘리세요.`);
+      say(`마감 시각이 지나 돌리지 않았습니다. ${describeOwner(error.owner)}. ${describeAhead(error.ahead)}다시 부르면 맨 뒤에 섭니다. 처음부터 --wait <분>을 넉넉히 주세요.`);
       process.exitCode = EXIT_LOCK_TIMEOUT;
       return;
     }
