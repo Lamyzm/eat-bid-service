@@ -157,6 +157,11 @@ optional 필드는 같은 root에 **가산**할 수 있다. canonical 재직렬�
 호출하고 test clock은 고정 Instant를 반환한다. source adapter는 `Asia/Seoul` IANA zone으로 입력을
 해석한다. absolute timestamp를 표시할 때만 사용자의 zone으로 바꾸며 저장 의미를 바꾸지 않는다.
 
+`수동 +9h`를 금지하는 규칙에는 예외가 하나 있다. 서버에서 1989년부터의 시각이 속한 서울 달력일을 셀 때는 고정 시차 9시간을
+더해 정수로 센다. 시간대 변환을 수만 번 부르면 그동안 서버가 다른 요청에 답하지 못하기 때문이다(#1462). 서버에서는 procurement
+`domain/kst-month.ts`의 `kstCalendarDayOf` 한 곳만 이렇게 세고, 시험이 Temporal의 답과 견준다. 1989년보다 앞선 시각은
+Temporal이 센다.
+
 ## 4. 금액·비율·출처 코드
 
 ### 금액

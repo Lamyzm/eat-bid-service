@@ -17,7 +17,7 @@ const myOperatorContactV1ResponseSchema = z.strictObject({
   contact: operatorContactSchema,
 }).meta({ id: "MyOperatorContactV1Response" });
 
-/** 넣지 않았으면 null이다. 가입 때 받되 넣지 않아도 넘어간다(사용자 결정 Q1). */
+/** 비어 있으면 null이다. 가입 정보를 필수로 받기 전에 만든 계정(ADR 0144)과 번호를 지운 계정이 비어 있다. */
 const myContactPhoneV1ResponseSchema = z.strictObject({
   phoneNumber: phoneNumberTextSchema.nullable(),
 }).meta({ id: "MyContactPhoneV1Response" });

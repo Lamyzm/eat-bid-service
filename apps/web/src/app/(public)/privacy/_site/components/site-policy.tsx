@@ -4,7 +4,12 @@
  * 절 순서와 기재 항목은 개인정보보호위원회 「개인정보 처리방침 작성지침」(2025) 일반 편을 따른다. 항목은 `packages/db`의 `app`
  * 스키마(`auth_user`·`auth_session`·`registered_business` …)가 실제로 남기는 열과 맞아야 하며, 열을 더하거나 위탁처를 바꾸는
  * 변경은 이 화면을 같이 고친다. 법적 확정은 사장님 몫이라 판단이 필요한 자리는 #486 댓글에 질문으로 모았다.
+ *
+ * 시행일마다 다른 문장은 `_utils/policy-editions`에서 받는다. 여기 있는 문장은 모든 방침이 같다 — 고치면 이미 시행한 방침의 글도 바뀌므로,
+ * 바꿀 문장은 먼저 그 목록으로 옮기고 새 방침에서 바꾼다. 10절의 연락처는 `businessInfo`의 지금 값을 모든 방침이 함께 보인다.
+ * 방침마다 다르게 보여야 하면 그 목록으로 옮긴다.
  */
+import type { PolicyEdition } from '@/app/(public)/privacy/_utils/policy-editions';
 import { LegalList, LegalSection, LegalTable } from '@/shared/ui/legal-document';
 import { businessInfo } from '@/shell/site/business-info';
 import { MailLink } from '@/shell/site/mail-link';
@@ -28,12 +33,12 @@ const OFFICER_ROWS = filledRows([
   ['전화', businessInfo.contactPhone]
 ]);
 
-export function SitePolicy() {
+export function SitePolicy({ edition }: { readonly edition: PolicyEdition }) {
   return (
     <>
       <LegalSection id='privacy-purpose' title='1. 개인정보를 처리하는 목적'>
         <LegalList>
-          <li>회원 가입과 로그인, 회원 확인, 부정 이용 방지</li>
+          <li>{edition.signupPurposes.join(', ')}</li>
           <li>등록한 사업장별 eatbid 값과 입찰 결과를 보여 주는 서비스 제공</li>
           <li>이용권 계약과 요금 정산, 문의와 불만 처리</li>
           <li>서비스 장애 확인과 보안 사고 대응</li>
@@ -50,6 +55,7 @@ export function SitePolicy() {
               '이름, 이메일, 프로필 사진 주소, Google 계정 식별자',
               'Google 로그인 때 회원이 동의한 범위에서 Google로부터 받음'
             ],
+            ...edition.signupItems,
             ['사업장 등록', '사업자등록번호, 상호, 사업장 주소', '회원이 사이트에 직접 입력'],
             [
               '도입 문의',

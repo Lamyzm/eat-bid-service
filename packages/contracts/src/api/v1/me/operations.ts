@@ -6,6 +6,7 @@ import { instantTextSchema } from "../../../atoms/instant";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { workspaceSummarySchema } from "../../../resources/account/workspace";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
+import { accountInitializationCommandSchema, accountInitializationProblemSchema } from "./account-initialization.command";
 import { maxRegisteredBusinesses, registeredBusinessSchema } from "./business.resource";
 
 const businessPathSchema = z.strictObject({ businessId: positiveBigintTextSchema });
@@ -89,16 +90,23 @@ export const meV1Operations = {
     operationId: "initializeCurrentAccount",
     implementationOwner: "server",
     summary: "유효한 provider 세션으로 principal·identity·개인 워크스페이스를 멱등하게 만든다."
-      + " 이미 초기화된 계정에는 같은 관계를 그대로 돌려준다.",
+      + " 새로 만들 때 받은 약관 동의·이름·전화번호·사업자등록번호를 함께 저장하고, 하나라도 저장하지 못하면 계정도 만들지 않는다."
+      + " 이미 초기화된 계정에는 본문을 저장하지 않고 같은 관계를 그대로 돌려준다.",
     tags: ["내 계정과 조건"],
     pathSchema: z.undefined(),
     querySchema: z.undefined(),
-    bodySchema: z.undefined(),
+    // 옛 화면은 본문 없이 부른다. 계약은 본문을 선택으로 두고, 없는 요청을 받을지는 서버의 가입 정책 한 곳이 정한다(ADR 0144 결정 5).
+    bodySchema: accountInitializationCommandSchema.optional(),
     successResponses: {
       200: { description: "계정 초기화 완료", schema: accountInitializationV1ResponseSchema },
     },
     // principal 부재를 전제하지 않는 유일한 command이지만, 상태를 바꾸므로 Origin 거절 403은 여기도 있다.
-    problemResponses: { ...sessionProblems, ...forbiddenProblem },
+    problemResponses: {
+      400: { description: "가입 정보가 비었거나 꼴이 틀림. 틀린 칸 이름을 함께 준다", schema: accountInitializationProblemSchema },
+      ...sessionProblems,
+      ...forbiddenProblem,
+      409: { description: "동의한 약관이 지금 시행 중인 약관이 아님", schema: problemDetailsSchema },
+    },
   }),
   listMyBusinesses: defineOperation({
     method: "get",

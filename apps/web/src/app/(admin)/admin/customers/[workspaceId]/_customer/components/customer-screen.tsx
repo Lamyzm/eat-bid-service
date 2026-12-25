@@ -5,7 +5,11 @@
 import { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
 
-import type { OperatorAccountPass, OperatorCustomerV1Response } from '@/api/operator';
+import type {
+  OperatorAccountPass,
+  OperatorCustomerContact,
+  OperatorCustomerV1Response
+} from '@/api/operator';
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame } from '@/shared/ui/page-frame';
 
@@ -24,10 +28,10 @@ import { PassBoard } from './pass-board';
 interface CustomerScreenProps {
   readonly customer: OperatorCustomerV1Response;
   readonly board: OperatorAccountPass;
-  readonly contactPhone: string | null;
+  readonly contact: OperatorCustomerContact;
 }
 
-export function CustomerScreen({ customer, board, contactPhone }: CustomerScreenProps) {
+export function CustomerScreen({ customer, board, contact }: CustomerScreenProps) {
   const now = Temporal.Instant.from(customer.asOf);
   const today = kstDateOf(now);
   const name = customerNameText(customer.name, customer.createdAt, today);
@@ -71,7 +75,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
         {/* 열을 minmax(0,1fr) 하나로 못 박는다(grid-cols-1). 기본 auto 열은 가장 넓은 표의 최소 폭만큼 커져 판들이 이 고객 칸
             밑으로 깔리고 이용권 판의 해지 단추가 가려졌다(#885). */}
         <div className='grid min-w-0 grid-cols-1 content-start gap-4'>
-          <PassBoard customer={customer} board={board} name={name} contactPhone={contactPhone} />
+          <PassBoard customer={customer} board={board} name={name} contact={contact} />
           <BusinessTable
             workspaceId={customer.workspaceId}
             businesses={customer.businesses}

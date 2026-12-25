@@ -12,13 +12,13 @@ import {
   MY_AUCTION_LEDGER_READER,
   READ_SNAPSHOT,
   REGISTERED_BUSINESS_READER,
-  REPLAY_VALUE_READER,
 } from "../../../platform/database/database.tokens";
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import type { AuctionLedgerReader } from "../application/auction-ledger-reader";
-import type { ReplayValueReader } from "../application/auction-ledger-replay";
 import type { MyAuctionLedgerReader } from "../application/my-auction-ledger-reader";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
+import { PastValuesModule } from "../shared/value-split/past-values.module";
 import { GetMyOpeningDay } from "./application/get-my-opening-day";
 import { GetOpeningDay } from "./application/get-opening-day";
 import { ListMyOpeningDays } from "./application/list-my-opening-days";
@@ -30,6 +30,7 @@ import { MyOpeningDayController } from "./presentation/http/my-opening-day.contr
 import { OpeningDayController } from "./presentation/http/opening-day.controller";
 
 @Module({
+  imports: [PastValuesModule],
   controllers: [OpeningDayController, MyOpeningDayController],
   providers: [
     {
@@ -50,13 +51,13 @@ import { OpeningDayController } from "./presentation/http/opening-day.controller
     },
     {
       provide: GetMyOpeningDay,
-      inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, REPLAY_VALUE_READER, CLOCK],
+      inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, AccountReplayValues, CLOCK],
       useFactory: (
         snapshot: UnitOfWork,
         businesses: RegisteredBusinessReader,
         summary: AuctionLedgerReader,
         ledger: MyAuctionLedgerReader,
-        replay: ReplayValueReader,
+        replay: AccountReplayValues,
         clock: Clock,
       ) => new GetMyOpeningDay(snapshot, businesses, summary, ledger, new DrizzleOwnSubmissionReader(), replay, clock),
     },

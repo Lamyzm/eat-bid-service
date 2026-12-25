@@ -51,9 +51,11 @@ function memoryRepository(calls: string[]): ContactRepository {
       return phones.get(workspaceId) ?? null;
     },
     // 메모리 저장소에는 고객 7 하나만 있다. 다른 번호는 없는 고객이다.
-    readCustomerContactPhone: async (workspaceId) => {
-      calls.push(`readCustomerContactPhone:${workspaceId}`);
-      return workspaceId === 7n ? { phoneNumber: phones.get(workspaceId) ?? null } : null;
+    readCustomerContact: async (workspaceId) => {
+      calls.push(`readCustomerContact:${workspaceId}`);
+      if (workspaceId !== 7n) return null;
+      const phoneNumber = phones.get(workspaceId) ?? null;
+      return { phoneNumber, contactName: phoneNumber === null ? null : "홍길동" };
     },
     replaceWorkspaceContactPhone: async (input) => {
       calls.push(`replaceWorkspaceContactPhone:${input.workspaceId}:${input.actorPrincipalId}`);
@@ -201,6 +203,19 @@ describe("운영자가 읽는 고객 연락받을 번호 HTTP 경계(#682)", () 
 
       const after = await request(server).get(customerPhonePath("7"));
       expect([after.status, after.body]).toEqual([200, { phoneNumber: "010-2222-3333" }]);
+    });
+  });
+
+  test("이름은 요청했을 때만 싣는다. 옛 화면은 모르는 칸이 있는 응답을 통째로 버린다", async () => {
+    await withServer({ grants: granted, contactRepository: memoryRepository([]) }, async (server) => {
+      const withName = operatorCustomerV1Operations.getOperatorCustomerContactPhone
+        .buildPath({ path: { workspaceId: "7" }, query: { include: "contact-name" } });
+      expect((await request(server).get(withName)).body).toEqual({ phoneNumber: null, contactName: null });
+      await request(server).put(phonePath).set("origin", origin).send({ phoneNumber: "010-2222-3333" });
+
+      expect((await request(server).get(withName)).body).toEqual({ phoneNumber: "010-2222-3333", contactName: "홍길동" });
+      expect((await request(server).get(customerPhonePath("7"))).body).toEqual({ phoneNumber: "010-2222-3333" });
+      expect((await request(server).get(`${customerPhonePath("7")}?include=email`)).status).toBe(400);
     });
   });
 

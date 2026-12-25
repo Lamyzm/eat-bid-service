@@ -40,21 +40,21 @@ jobs:
           # 변경 범위 검사(한국어 책임 주석·Web legacy 규칙)가 origin/main과의 merge-base를 구하려면 main 이력이 필요하다.
           fetch-depth: 0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: Bun 설치
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.2.22'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.12.6'
+          version: '0.13.17'
           python-version: '3.12'
           enable-cache: true
       - name: TypeScript workspace 설치
@@ -94,13 +94,13 @@ jobs:
           # legacy route 목록 시험(tools/inventory-legacy-routes.test.ts)이 고정 커밋의 blob을 읽는다. shallow clone에는 그 커밋이 없다.
           fetch-depth: 0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: Bun 설치
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -130,21 +130,21 @@ jobs:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: Bun 설치
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.2.22'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.12.6'
+          version: '0.13.17'
           python-version: '3.12'
           enable-cache: true
       - name: TypeScript workspace 설치
@@ -174,9 +174,9 @@ jobs:
           # pull_request 회차는 base 위의 병합 커밋을 받는다. 첫 부모와의 diff가 곧 이 PR이 바꾼 경로다.
           fetch-depth: 2
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - id: judge
         name: 바뀐 경로로 판정
         env:
@@ -210,9 +210,9 @@ jobs:
         with:
           fetch-depth: 2
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: 바뀐 화면 파일과 본문으로 판정
         env:
           GH_TOKEN: ${{ github.token }}
@@ -255,13 +255,13 @@ jobs:
           # 첫 부모(base)와 병합 커밋 사이에 더한 마이그레이션을 보고, 첫 부모의 마이그레이션으로 제약 교체를 알아본다.
           fetch-depth: 2
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: 판정기 의존성 설치
         # release-on-merge.yml과 같다. 루트 패키지만 lockfile 그대로 받고 설치 스크립트는 돌리지 않는다.
         run: pnpm install --frozen-lockfile --ignore-scripts --filter eat-bid-service
@@ -278,17 +278,17 @@ jobs:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.12.6'
+          version: '0.13.17'
           python-version: '3.12'
           enable-cache: true
       - name: dataplane 설치
@@ -386,7 +386,7 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - id: build-local
         name: 이미지를 로컬에만 만든다
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -474,13 +474,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: k3d 설치
         # 버전을 박는다. 로컬(infra/k3d-smoke.yaml)과 같은 k3s를 같은 k3d로 띄워야 여기서 본 것이 거기서 본 것이다.
         run: curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.9.0 bash
@@ -497,38 +497,40 @@ jobs:
       fail-fast: false
       matrix:
         # 화면 묶음은 Playwright --shard로 셋으로 나눈다. Playwright는 시간이 아니라 시험 수로 나누고, 폭을 훑는
-        # layout-grammar·layout-width가 앞 조각에 몰려 1조각이 가장 길다. 그래서 1조각에는 다른 묶음을 싣지 않고,
-        # 나머지 묶음은 가벼운 2·3조각에 나눠 싣는다. 홈 시험은 따로 묶어 4조각이 돈다 — 화면 묶음에 넣으니 2조각이
-        # 25분 제한에 걸렸다(#1182 PR, 2026-12-24). 2조각이 돌던 화면 결함 묶음은 4조각으로, 공고 상세는 3조각으로 옮긴다.
+        # layout-grammar·layout-width가 앞 조각에 몰려 화면 묶음만 보면 1조각이 가장 길다. 나머지 묶음은 네 조각의 시간이
+        # 비슷해지게 싣는다. 홈 시험은 화면 묶음에 넣으니 2조각이 25분 제한에 걸려(#1182 PR, 2026-12-24) 4조각이 혼자 돈다.
+        # 화면 결함 묶음(약 4분)은 가장 짧은 1조각이 돈다. 4조각에 두니 홈 시험이 20분쯤 걸린 실행마다 25분 제한에
+        # 끊겼다(#1484, 2026-12-25).
         include:
           - shard: 1
-            extra: none
+            extra: guards
           - shard: 2
             extra: foundation
           - shard: 3
             extra: decision-cache-auth
           - shard: 4
-            extra: home-guards
+            extra: home
     # 한글 파일명·문구를 다루는 브라우저 시험이 러너 이미지의 locale 기본값에 기대지 않게 박는다. 자체 러너로 옮긴
     # 저장소에서 LANG이 비어 Chromium이 한글 파일명을 `download`로 바꿔 시험 9개가 깨졌다(가이드 test-dev-release A2).
     # 지금 ubuntu-latest 기본값도 C.UTF-8이라 동작은 같고, 이미지가 바뀌어도 그대로이게 하는 고정이다.
     # 시각대는 박지 않는다 — 운영 web·server 파드도 TZ 없이 UTC로 돌아 러너 UTC와 이미 같다.
     env:
       LANG: C.UTF-8
-    # 조각 실측(#1036 PR, 2026-12-17): 1조각 508초·2조각 344초·3조각 251초. 최장 8.5분 → 3배 반올림 25분.
-    # 화면 시험이 1조각에 몰리는 편이라(시험 수로 나눔) 여유를 3배로 둔다. 매달린 job이 병합을 360분 막지 않게 한다(EAT-292).
-    timeout-minutes: 25
+    # 조각 실측(#1484, 2026-12-25에 끝난 실행 12개): 1조각 12.3~16.4분·2조각 13.6~18.4분·3조각 18.1~24.6분·4조각 16.8~22.1분,
+    # 4조각은 여섯 번 25분에 끊겼다. 화면 결함 묶음을 1조각으로 옮기면 가장 긴 조각이 25분쯤이다. 3배(75분)로 두면 매달린
+    # job이 병합을 너무 오래 막으므로 1.6배인 40분으로 둔다. 25분은 가장 긴 조각이 8.5분이던 때의 3배였다(#1036, EAT-292).
+    timeout-minutes: 40
     steps:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: Bun 설치
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -547,23 +549,23 @@ jobs:
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'foundation' }}
         run: pnpm --filter @eatbid/web test:e2e:foundation
       - name: 홈 화면 검증
-        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'home-guards' }}
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'home' }}
         run: pnpm --filter @eatbid/web test:e2e:home
       - name: 공고 상세 화면 검증
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'decision-cache-auth' }}
         run: pnpm --filter @eatbid/web test:e2e:decision
-      - name: 화면 결함 막기(커서·hover·초점·흔들림·누를 때 멈춤)
-        # #1166: 사장님이 12-20 운영에서 찾은 결함(cursor:auto 분절 단추, 화면 이동 때 머리띠 x 123→691px, 시도 바꿀 때 문서 높이
-        # 1307→1453px, `전체 N곳` 열 때 345ms 멈춤)을 프로덕션 build와 운영 규모 fixture(사업장 12곳·긴 목록)에서 잰다. dev 모드는
-        # 즉석 컴파일과 React 개발 검사가 메인 스레드를 잡아 숫자가 배포와 다르다. 옛 위반은 e2e/support/screen-guard-baseline.json.
-        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'home-guards' }}
-        run: pnpm --filter @eatbid/web test:e2e:guards
       - name: 오늘 화면 폭별 밀림 검증
         # EAT-158: foundation·decision과 같은 dev 모드 fixture 서버라 비용이 같다(로컬 실측 8개 22.4초).
         # 화면 묶음 시험 파일에는 serial·beforeAll이 없어 시험 단위로 나눈다(--fully-parallel). 일꾼은 config대로 1이다.
         # Playwright는 시작할 때 자기 산출물 폴더를 비운다. 같은 폴더를 쓰면 앞 묶음이 실패하고 남긴 증거가 지워지므로 따로 둔다.
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.shard <= 3 }}
         run: pnpm --filter @eatbid/web test:e2e:today --fully-parallel --shard=${{ matrix.shard }}/3 --output=test-results/today
+      - name: 화면 결함 막기(커서·hover·초점·흔들림·누를 때 멈춤)
+        # #1166: 사장님이 12-20 운영에서 찾은 결함(cursor:auto 분절 단추, 화면 이동 때 머리띠 x 123→691px, 시도 바꿀 때 문서 높이
+        # 1307→1453px, `전체 N곳` 열 때 345ms 멈춤)을 프로덕션 build와 운영 규모 fixture(사업장 12곳·긴 목록)에서 잰다. dev 모드는
+        # 즉석 컴파일과 React 개발 검사가 메인 스레드를 잡아 숫자가 배포와 다르다. 옛 위반은 e2e/support/screen-guard-baseline.json.
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'guards' }}
+        run: pnpm --filter @eatbid/web test:e2e:guards
       - name: 프로덕션 build 캐시·무효화·서버 read 재사용 검증
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'decision-cache-auth' }}
         # EAT-158: next build && next start로 돈다(ADR 0036 §4 — dev는 `use cache` 수명이 달라 증거가
@@ -635,13 +637,13 @@ jobs:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: workspace 설치
         run: pnpm install --frozen-lockfile
       - name: Ubuntu apt 저장소 확인
