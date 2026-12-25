@@ -120,12 +120,20 @@ spec:
                 secretKeyRef: { name: eatbid-auth, key: GOOGLE_CLIENT_SECRET }
             - { name: BETTER_AUTH_URL, value: "https://eatbid.net" }
           ports: [{ containerPort: 4400 }]
+          # 서버는 실행 스레드가 하나라 긴 계산 하나가 상태 검사의 답까지 막는다(#1451). 기본값(1초 안에 답, 연달아 3번)이면 약 11~16초만
+          # 막혀도 살아 있는 서버를 다시 시작한다. 60초까지는 계산 중으로 보고 기다린다. 정말 멈춘 서버는 60~70초에 알아챈다.
           livenessProbe:
             httpGet: { path: /health/live, port: 4400 }
-            periodSeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          # 복제본이 하나라 준비 안 됨이 되면 대신 받을 파드가 없어 모든 요청이 바로 503이다. 그래서 여기도 같은 60초를 기다린다. 새 파드는 첫 성공에
+          # 준비됨이 되므로 배포는 느려지지 않는다.
           readinessProbe:
             httpGet: { path: /health/ready, port: 4400 }
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 12
 ---
 apiVersion: v1
 kind: Service

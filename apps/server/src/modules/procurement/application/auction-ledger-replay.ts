@@ -93,7 +93,7 @@ export type SelectedRoundOf = (supplierPartyId: bigint, fact: Pick<ReplayFacts, 
 
 /**
  * 재생 줄을 고르는 함수를 만든다. 선정은 업체·달마다, 개찰 달은 공고마다 한 번만 정한다. 줄이 없는 공고에서는 둘 다 계산하지 않는다 — 결과 화면은 2017-12부터 읽어
- * 줄이 없는 공고가 대부분이고, 시각을 달로 바꾸는 일이 이 계산에서 가장 오래 걸린다.
+ * 줄이 없는 공고가 대부분이다.
  */
 export function selectedRoundsOf(read: ReplayValuesRecord): SelectedRoundOf {
   const months = new Map<bigint, KstMonth>();
