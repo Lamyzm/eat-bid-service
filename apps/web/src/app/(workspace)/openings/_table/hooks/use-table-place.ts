@@ -36,6 +36,8 @@ function showTitle(box: HTMLElement, title: HTMLElement): void {
     title.scrollIntoView({ block: 'start' });
     return;
   }
-  const head = box.querySelector('thead')?.offsetHeight ?? 0;
-  box.scrollTop += title.getBoundingClientRect().top - box.getBoundingClientRect().top - head;
+  // 표 머리는 상자 위에 붙어 있다. 묶음 이름이 그 바로 아래에 서게 한다.
+  const head = box.querySelector('thead');
+  if (head !== null)
+    box.scrollTop += title.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
 }
