@@ -14,12 +14,18 @@
   }
   [data-slot='day-bar'] {
     position: absolute;
-    z-index: 1;
+    /* 다시 보기의 무대(2)가 넓어지는 동안 그 위에서 사라지고, 닫히면 무대가 줄로 다 돌아갈 때쯤 다시 나타난다. */
+    z-index: 3;
     inset: 0.4375rem 0.75rem auto;
     display: flex;
     height: 2.375rem;
     align-items: center;
     gap: 0.75rem;
+    transition: opacity 0.25s 0.46s;
+  }
+  [data-slot='day-layer'][inert] > [data-slot='day-bar'] {
+    opacity: 0;
+    transition: opacity 0.12s;
   }
   /* 불러오는 동안 canvas가 그리는 빈 상자와 같은 자리다. 서버가 그린 첫 화면에는 canvas가 없다. */
   [data-slot='day-blank'] {

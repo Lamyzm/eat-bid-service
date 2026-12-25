@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { memo } from 'react';
 
-import { buildAuctionRoute } from '@/routing/auction';
+import type { NoticeLinks } from '@/app/(workspace)/openings/_hooks/use-notice-links';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Icons } from '@/shared/ui/icons';
@@ -13,20 +13,32 @@ import type { TableLine } from '../utils/table-sections';
 
 const WITHOUT_RESULT = new Set<string>(['scheduled', 'roster-pending', 'failed']);
 
-export const NoticeRow = memo(function NoticeRow({ line }: { readonly line: TableLine }) {
+export const NoticeRow = memo(function NoticeRow({
+  line,
+  links
+}: {
+  readonly line: TableLine;
+  /** 붙들어 둔 것이어야 한다. 새로 만들면 모든 행을 다시 그린다. */
+  readonly links: NoticeLinks;
+}) {
   const { notice, mine } = line;
   const top = mine?.top ?? null;
   const waiting = WITHOUT_RESULT.has(notice.standing);
   return (
-    <TableRow data-auction={notice.auctionId} className='relative'>
+    <TableRow data-auction={notice.auctionId} className='relative scroll-mt-14'>
       <TableHead
         scope='row'
         className='truncate py-1 text-left font-bold focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-brand focus-within:outline-solid'
       >
         <Link
-          href={buildAuctionRoute({ auctionId: notice.auctionId })}
+          href={links.routeOf(notice)}
           // 줄마다 상세를 미리 받으면 표를 여는 것만으로 요청이 수십 번 나간다.
           prefetch={false}
+          onClick={(event) => {
+            // 새 탭이나 새 창으로 열려는 누르기는 브라우저에 맡긴다.
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            if (links.openHere(notice)) event.preventDefault();
+          }}
           className='outline-none after:absolute after:inset-0'
         >
           {notice.school}

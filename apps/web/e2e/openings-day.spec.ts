@@ -40,24 +40,6 @@ test('오늘 결과가 적으면 이전 개찰일이 열리고, 오늘 결과 �
   await expect(stage(page).getByRole('button', { name: '개찰 전 140건' })).toBeVisible();
 });
 
-test('방향키로 옮기면 학교와 낙찰값을 읽어 주고, 엔터로 연 공고에서 돌아오면 그 공고와 초점이 그대로다', async ({
-  page
-}) => {
-  await openOpenings(page, 'usual');
-  await slider(page).focus();
-  const before = await spoken(page);
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(() => spoken(page)).not.toBe(before);
-  const picked = await spoken(page);
-  expect(picked).toMatch(/^[^,]+, 낙찰 \d{2}\.\d{3}%$/);
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/auctions\/\d+$/);
-  await page.goBack();
-  await openingsReady(page);
-  expect(await spoken(page)).toBe(picked);
-  await expect(slider(page)).toBeFocused();
-});
-
 test('뒤로 가면 보던 날과 공고가 그대로고, 링크로 새로 들어오면 처음 열 때처럼 보인다', async ({
   page
 }) => {
@@ -84,19 +66,6 @@ test('뒤로 가면 보던 날과 공고가 그대로고, 링크로 새로 들�
   expect(await spoken(page)).toBe(first);
 });
 
-test('줄을 가리키면 아래 줄에 그 공고가 서고, 누르면 그 공고가 열린다', async ({ page }) => {
-  await openOpenings(page, 'usual');
-  const box = (await canvas(page).boundingBox())!;
-  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6);
-  const right = await spoken(page);
-  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6);
-  await expect.poll(() => spoken(page)).not.toBe(right);
-  const [school = ''] = (await spoken(page)).split(',');
-  await expect(page.locator('#main-content').getByText(school, { exact: true })).toBeVisible();
-  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
-  await expect(page).toHaveURL(/\/auctions\/\d+$/);
-});
-
 test('그림에 없는 공고 단추를 누르면 표의 그 묶음이 맨 위에 선다', async ({ page }) => {
   await openOpenings(page, 'usual');
   await stage(page)
@@ -110,54 +79,6 @@ test('그림에 없는 공고 단추를 누르면 표의 그 묶음이 맨 위�
     table(page).locator('thead').boundingBox()
   ]);
   expect(Math.abs(top!.y - (head!.y + head!.height))).toBeLessThanOrEqual(2);
-});
-
-test('Ctrl을 누른 채 줄을 누르면 새 탭에서 열리고 그림은 그대로 남는다', async ({
-  page,
-  context
-}) => {
-  await openOpenings(page, 'usual');
-  const box = (await canvas(page).boundingBox())!;
-  const opened = context.waitForEvent('page');
-  await canvas(page).click({
-    modifiers: ['ControlOrMeta'],
-    position: { x: box.width * 0.3, y: box.height * 0.6 }
-  });
-  const tab = await opened;
-  await expect(tab).toHaveURL(/\/auctions\/\d+$/);
-  await tab.close();
-  await expect(page).toHaveURL(/\/openings/);
-});
-
-test('표에서 엔터로 연 공고에서 돌아오면 보던 자리와 초점이 그대로고, 순서를 바꾸면 맨 위부터 보인다', async ({
-  page
-}) => {
-  await openOpenings(page, 'usual');
-  await stage(page)
-    .getByRole('button', { name: /^그림에 없는 \d+건$/ })
-    .click();
-  await expect(table(page).locator('[data-hidden-title]')).toBeFocused();
-  const reached = await table(page).evaluate((box) => {
-    box.scrollTo({ top: 400 });
-    return box.scrollTop;
-  });
-  const opened = await table(page).evaluate((box) => {
-    const { top } = box.getBoundingClientRect();
-    const link = [...box.querySelectorAll<HTMLElement>('tr[data-auction] a')].find(
-      (each) => each.getBoundingClientRect().top > top + 100
-    );
-    link?.focus({ preventScroll: true });
-    return link?.getAttribute('href') ?? '';
-  });
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`${opened}$`));
-  await page.goBack();
-  await expect(table(page)).toBeVisible();
-  await expect(table(page).locator(`a[href="${opened}"]`)).toBeFocused();
-  expect(await table(page).evaluate((box) => box.scrollTop)).toBe(reached);
-
-  await stage(page).getByRole('button', { name: '업체 적은 순' }).click();
-  await expect.poll(() => table(page).evaluate((box) => box.scrollTop)).toBe(0);
 });
 
 test('달력에서 방향키를 누르면 고른 지역에 공고가 있는 날에만 선다', async ({ page }) => {
@@ -235,4 +156,87 @@ test('2,000건이 넘는 날의 표는 내릴 때 이어 붙어 끝까지 간다
   expect(first).toBeLessThan(200);
   await table(page).evaluate((box) => box.scrollTo({ top: box.scrollHeight }));
   await expect.poll(() => rows(page).count()).toBeGreaterThan(first);
+});
+
+test.describe('다시 보기가 서지 못하는 폭 1000 창에서 공고 상세로 여는 일', () => {
+  test.use({ viewport: { width: 1000, height: 700 } });
+
+  test('방향키로 옮기면 학교와 낙찰값을 읽어 주고, 엔터로 연 공고에서 돌아오면 그 공고와 초점이 그대로다', async ({
+    page
+  }) => {
+    await openOpenings(page, 'usual');
+    await slider(page).focus();
+    const before = await spoken(page);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => spoken(page)).not.toBe(before);
+    const picked = await spoken(page);
+    expect(picked).toMatch(/^[^,]+, 낙찰 \d{2}\.\d{3}%$/);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/auctions\/\d+$/);
+    await page.goBack();
+    await openingsReady(page);
+    expect(await spoken(page)).toBe(picked);
+    await expect(slider(page)).toBeFocused();
+  });
+
+  test('줄을 가리키면 아래 줄에 그 공고가 서고, 누르면 그 공고가 열린다', async ({ page }) => {
+    await openOpenings(page, 'usual');
+    const box = (await canvas(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6);
+    const right = await spoken(page);
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6);
+    await expect.poll(() => spoken(page)).not.toBe(right);
+    const [school = ''] = (await spoken(page)).split(',');
+    await expect(page.locator('#main-content').getByText(school, { exact: true })).toBeVisible();
+    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
+    await expect(page).toHaveURL(/\/auctions\/\d+$/);
+  });
+
+  test('Ctrl을 누른 채 줄을 누르면 새 탭에서 열리고 그림은 그대로 남는다', async ({
+    page,
+    context
+  }) => {
+    await openOpenings(page, 'usual');
+    const box = (await canvas(page).boundingBox())!;
+    const opened = context.waitForEvent('page');
+    await canvas(page).click({
+      modifiers: ['ControlOrMeta'],
+      position: { x: box.width * 0.3, y: box.height * 0.6 }
+    });
+    const tab = await opened;
+    await expect(tab).toHaveURL(/\/auctions\/\d+$/);
+    await tab.close();
+    await expect(page).toHaveURL(/\/openings/);
+  });
+
+  test('표에서 엔터로 연 공고에서 돌아오면 보던 자리와 초점이 그대로고, 순서를 바꾸면 맨 위부터 보인다', async ({
+    page
+  }) => {
+    await openOpenings(page, 'usual');
+    await stage(page)
+      .getByRole('button', { name: /^그림에 없는 \d+건$/ })
+      .click();
+    await expect(table(page).locator('[data-hidden-title]')).toBeFocused();
+    const reached = await table(page).evaluate((box) => {
+      box.scrollTo({ top: 400 });
+      return box.scrollTop;
+    });
+    const opened = await table(page).evaluate((box) => {
+      const { top } = box.getBoundingClientRect();
+      const link = [...box.querySelectorAll<HTMLElement>('tr[data-auction] a')].find(
+        (each) => each.getBoundingClientRect().top > top + 100
+      );
+      link?.focus({ preventScroll: true });
+      return link?.getAttribute('href') ?? '';
+    });
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${opened}$`));
+    await page.goBack();
+    await expect(table(page)).toBeVisible();
+    await expect(table(page).locator(`a[href="${opened}"]`)).toBeFocused();
+    expect(await table(page).evaluate((box) => box.scrollTop)).toBe(reached);
+
+    await stage(page).getByRole('button', { name: '업체 적은 순' }).click();
+    await expect.poll(() => table(page).evaluate((box) => box.scrollTop)).toBe(0);
+  });
 });

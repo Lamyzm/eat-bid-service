@@ -69,9 +69,10 @@ export class ReplayPicture {
   show(film: Film | null): void {
     if (film === this.#film) return;
     this.#leave?.();
+    // 사업장을 바꿔 이름만 달라졌으면 보던 장면에서 바로 바뀐다.
+    if (film?.player !== this.#film?.player) this.#appeared = 0;
     this.#film = film;
     this.#placed = null;
-    this.#appeared = 0;
     this.#leave = film === null ? null : film.player.subscribe(() => this.#request());
     this.#request();
   }
@@ -121,18 +122,11 @@ export class ReplayPicture {
     this.#request();
   }
 
+  /** 화면이 숨는다. 여닫던 것은 그대로 두고, 다시 보이면 `refit`이 그 끝으로 옮긴다. */
   stop(): void {
     cancelAnimationFrame(this.#frame);
     this.#frame = 0;
     this.#last = null;
-    this.#endDoor();
-  }
-
-  destroy(): void {
-    this.stop();
-    this.#leave?.();
-    this.#leave = null;
-    this.#film = null;
   }
 
   #endDoor(): void {

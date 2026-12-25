@@ -6,6 +6,7 @@
 
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 
+import type { Curtain } from '@/app/(workspace)/openings/_utils/curtain';
 import { watchCanvas } from '@/shared/ui/plot/canvas';
 
 import type { Spot } from '../utils/hit';
@@ -18,6 +19,8 @@ export interface DrawnPicture {
     readonly clientX: number;
     readonly clientY: number;
   }) => number | null;
+  /** 그 공고의 줄이 선 자리다. 다시 보기가 여기서 넓어진다. */
+  readonly curtain: (index: number) => Curtain | null;
 }
 
 export function useDayPicture(scene: Scene, picked: number | null): DrawnPicture {
@@ -51,5 +54,7 @@ export function useDayPicture(scene: Scene, picked: number | null): DrawnPicture
     return picture.current?.at(spot) ?? null;
   }, []);
 
-  return { canvas, noticeAt };
+  const curtain = useCallback((index: number) => picture.current?.curtain(index) ?? null, []);
+
+  return { canvas, noticeAt, curtain };
 }

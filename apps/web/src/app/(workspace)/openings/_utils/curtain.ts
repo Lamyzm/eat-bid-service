@@ -18,3 +18,12 @@ export interface DayLane {
   /** 글까지 있는 지금 그림이다. */
   readonly whole: CanvasImageSource;
 }
+
+/** 하루 그림과 표가 다시 보기에 내주는 것이다. 그림은 그 공고의 줄, 표는 그 공고의 행이다. */
+export interface CurtainPlace {
+  /** 다시 보기가 넓어지기 시작하고, 닫으면 되돌아갈 자리다. 설 자리가 없으면 null이다. */
+  readonly curtain: (auctionId: string) => Curtain | null;
+  /** 그 공고가 보이게 옮긴다. 다시 보는 동안 다른 공고로 넘겼을 수 있다. */
+  readonly reveal: (auctionId: string) => void;
+  readonly focus: (auctionId: string) => void;
+}

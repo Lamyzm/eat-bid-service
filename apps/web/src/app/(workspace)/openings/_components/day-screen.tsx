@@ -19,6 +19,8 @@ import type { OpeningLists } from '../_hooks/use-opening-lists';
 import { useOpeningsScope } from '../_hooks/use-openings-scope';
 import { useOpeningsSearch } from '../_hooks/use-openings-search';
 import { usePane } from '../_hooks/use-pane';
+import { ReplayHeading } from '../_replay/components/replay-heading';
+import { useReplay } from '../_replay/hooks/use-replay';
 import { countIn } from '../_utils/area-rules';
 import { collectedAt, isDayUnread } from '../_utils/collected';
 import { awardedIn, isSameRead, pendingIn } from '../_utils/day-body';
@@ -26,11 +28,13 @@ import { areaCounts } from '../_utils/day-choice';
 import { dayMessage, type DayMessageAction } from '../_utils/day-message';
 import { bodyTotals, dayTotals } from '../_utils/day-totals';
 import { freshResults } from '../_utils/fresh-results';
+import type { MessageButton } from './board-message';
 import { CollectedAt } from './collected-at';
-import { DayBoard, type MessageButton } from './day-board';
+import { DayBoard } from './day-board';
 import { FreshButton } from './fresh-button';
 import { HeadingLayout } from './heading-layout';
 import { OpeningsFrame } from './openings-frame';
+import { Swap } from './swap';
 
 export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
   const { today } = useOpeningsScope();
@@ -46,6 +50,13 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
   const { read, reread } = useDayBody(choice);
   const body = read.kind === 'ready' ? read.body : null;
   const shown = useDayView(body, { who, sort: search.sort, businessIds: search.biz });
+  const replay = useReplay(shown?.view ?? null, {
+    settled: read.kind === 'ready' && !read.waiting,
+    day,
+    sido,
+    who,
+    businessIds: search.biz
+  });
 
   const { dates, myDays } = lists;
   const totals = dayTotals(day, dates.days, body);
@@ -73,62 +84,67 @@ export function DayScreen({ lists }: { readonly lists: OpeningLists }) {
   return (
     <OpeningsFrame
       heading={
-        <HeadingLayout
-          dates={
-            <DayHeading
-              choice={choice}
-              onDay={openDay}
-              calendar={
-                <DayCalendar
-                  day={day}
-                  days={dates.days.map((entry) => ({
-                    day: entry.day,
-                    count: countIn(entry, sido)
-                  }))}
-                  from={dates.from}
-                  today={today}
-                  onDay={openDay}
-                />
-              }
-            />
-          }
-          fresh={
-            fresh === null ? null : (
-              <FreshButton
-                fresh={fresh}
-                onClick={fresh.kind === 'redraw' ? () => void takeFresh() : () => openDay(today)}
+        <Swap
+          replaying={replay.target !== null}
+          replay={<ReplayHeading day={day} replay={replay} />}
+        >
+          <HeadingLayout
+            dates={
+              <DayHeading
+                choice={choice}
+                onDay={openDay}
+                calendar={
+                  <DayCalendar
+                    day={day}
+                    days={dates.days.map((entry) => ({
+                      day: entry.day,
+                      count: countIn(entry, sido)
+                    }))}
+                    from={dates.from}
+                    today={today}
+                    onDay={openDay}
+                  />
+                }
               />
-            )
-          }
-          collected={<CollectedAt at={collectedAt(marks, { day, today })} />}
-          area={
-            <AreaPicker
-              sido={sido}
-              homeSido={homeSido}
-              total={totals.total}
-              areas={areaCounts(dates.sidos, totals.bySido)}
-              onArea={(area) => void setSearch({ area })}
-            />
-          }
-          who={
-            <WhoPicker
-              who={who}
-              mineCount={mineCount}
-              registered={registered}
-              onWho={(next) => void setSearch({ who: next })}
-            />
-          }
-          picker={
-            <AccountBusinessPicker
-              businesses={businesses}
-              picked={search.biz}
-              onPick={(biz) => void setSearch({ biz: [...biz] })}
-            />
-          }
-        />
+            }
+            fresh={
+              fresh === null ? null : (
+                <FreshButton
+                  fresh={fresh}
+                  onClick={fresh.kind === 'redraw' ? () => void takeFresh() : () => openDay(today)}
+                />
+              )
+            }
+            collected={<CollectedAt at={collectedAt(marks, { day, today })} />}
+            area={
+              <AreaPicker
+                sido={sido}
+                homeSido={homeSido}
+                total={totals.total}
+                areas={areaCounts(dates.sidos, totals.bySido)}
+                onArea={(area) => void setSearch({ area })}
+              />
+            }
+            who={
+              <WhoPicker
+                who={who}
+                mineCount={mineCount}
+                registered={registered}
+                onWho={(next) => void setSearch({ who: next })}
+              />
+            }
+            picker={
+              <AccountBusinessPicker
+                businesses={businesses}
+                picked={search.biz}
+                onPick={(biz) => void setSearch({ biz: [...biz] })}
+              />
+            }
+          />
+        </Swap>
       }
     >
-      <DayBoard read={read} shown={shown} homeSido={homeSido} message={message()} />
+      <DayBoard read={read} shown={shown} homeSido={homeSido} empty={message()} replay={replay} />
     </OpeningsFrame>
   );
 

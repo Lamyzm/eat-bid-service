@@ -4,52 +4,20 @@
  */
 'use client';
 
-import type { ElapsedMilliseconds } from '@eatbid/domain';
 import { parseAsString, useQueryState } from 'nuqs';
 import { useState } from 'react';
 
-import { historyBackWait } from '@/shared/lib/time-policy';
 import { useCloseOnBack } from '@/shared/lib/use-close-on-back';
+import { historyBack, urlBehind } from '@/shared/lib/visit-history';
 
 import { OPEN_TILE_SEARCH_KEY, openTileInAddress } from './open-tile-address';
 import { createTileHistory, isClosedBehind } from './tile-history';
-
-const POP_STATE_WAIT: ElapsedMilliseconds = historyBackWait.popState;
-
-/** TypeScript 5.9의 DOM 타입에 Navigation API가 아직 없어 쓰는 만큼만 적는다. */
-interface NavigationWindow {
-  readonly navigation?: {
-    readonly currentEntry: { readonly index: number } | null;
-    readonly entries: () => readonly { readonly url: string | null }[];
-  };
-}
-
-/** 바로 앞 방문 기록의 주소다. 다른 사이트이거나 이 기능이 없는 브라우저면 없다 — 그때 닫기는 주소만 비운다. */
-function urlBehind(): string | null | undefined {
-  const { navigation } = window as NavigationWindow;
-  const index = navigation?.currentEntry?.index ?? 0;
-  return navigation?.entries()[index - 1]?.url;
-}
-
-/** 뒤로 가기가 끝나기를 기다린다. 사건이 오지 않아도 한도가 지나면 넘어간다 — 닫기가 멈춰 서지 않게. */
-function historyBack(): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('popstate', done);
-      resolve();
-    };
-    const timer = window.setTimeout(done, POP_STATE_WAIT);
-    window.addEventListener('popstate', done);
-    window.history.back();
-  });
-}
 
 export function useOpenTile() {
   const [openId, setOpenId] = useQueryState(OPEN_TILE_SEARCH_KEY, parseAsString);
   // `setOpenId`는 열쇠와 parser가 그대로면 바뀌지 않는다(nuqs). 판이 사는 동안 규칙 하나가 누른 차례를 세운다.
   const [history] = useState(() =>
-    createTileHistory({
+    createTileHistory<string>({
       write: (tileId, mode) => setOpenId(tileId, { history: mode }),
       back: historyBack,
       current: openTileInAddress,

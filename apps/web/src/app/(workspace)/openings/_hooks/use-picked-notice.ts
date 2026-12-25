@@ -1,4 +1,7 @@
-/** @module 책임: 그림과 표가 함께 가리키는 공고 하나를 기억한다. 날·지역·범위가 바뀌어 그 공고가 사라지면 처음 골라 둘 공고로 돌아간다. */
+/**
+ * @module 책임: 그림과 표가 함께 가리키는 공고 하나를 기억한다. 다시 보는 동안에는 그 공고를 따라간다. 날·지역·범위가 바뀌어 그
+ * 공고가 사라지면 처음 골라 둘 공고로 돌아간다.
+ */
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
@@ -13,7 +16,12 @@ export interface PickedNotice {
   readonly pick: (auctionId: string) => void;
 }
 
-export function usePickedNotice(items: readonly DayItem[], homeSido: string | null): PickedNotice {
+/** @param openId 다시 보는 공고다. 닫은 뒤에도 그 공고가 골라져 있다. */
+export function usePickedNotice(
+  items: readonly DayItem[],
+  homeSido: string | null,
+  openId: string | null
+): PickedNotice {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const places = useMemo(
     () => new Map(items.map(({ notice }, index) => [notice.auctionId, index])),
@@ -29,7 +37,8 @@ export function usePickedNotice(items: readonly DayItem[], homeSido: string | nu
     },
     [places]
   );
-  const index = (pickedId === null ? undefined : places.get(pickedId)) ?? first;
+  const placeOf = (id: string | null) => (id === null ? undefined : places.get(id));
+  const index = placeOf(openId) ?? placeOf(pickedId) ?? first;
   // 처음 골라 둔 공고도 기억한다. 기억하지 않으면 순서만 바꿔도 다른 공고로 넘어간다.
   const shownId = index === null ? null : (items[index]?.notice.auctionId ?? null);
   if (shownId !== null && shownId !== pickedId) setPickedId(shownId);

@@ -150,7 +150,7 @@ export function replayOf({ notice, roster, mine, businessOf }: ReplaySource): Re
       rate: basePercent(draw.floor.rate.value),
       won: floorWonOf(floorRate, planned),
       times: `${Number(floorRate)}%`,
-      axis: notice.standing === 'drawn' ? notice.group : Number(floorRate)
+      axis: notice.standing === 'drawn' ? notice.group : Math.round(Number(floorRate))
     },
     planned,
     draw: balls,

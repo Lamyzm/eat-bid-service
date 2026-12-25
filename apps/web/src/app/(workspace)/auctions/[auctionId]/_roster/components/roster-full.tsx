@@ -3,7 +3,10 @@
 
 import { useMemo } from 'react';
 
+import type { OpeningsRoute } from '@/routing/openings';
+import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
+import { SheetLink } from '@/shared/ui/expand-board/sheet-link';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { ReadFull } from '@/app/(workspace)/auctions/[auctionId]/_components/read-full';
@@ -22,7 +25,7 @@ import { NotBid } from './not-bid';
 import { RosterTable } from './roster-table';
 
 export default function RosterFull() {
-  const { roster, standing, floor, floorRate, values, notBid } = useNoticeRoster();
+  const { roster, standing, floor, floorRate, values, notBid, replayRoute } = useNoticeRoster();
   return (
     <ReadFull state={roster} title='명단'>
       {(rows) => (
@@ -34,6 +37,7 @@ export default function RosterFull() {
           floorRate={floorRate}
           values={values}
           notBid={notBid}
+          replayRoute={replayRoute}
         />
       )}
     </ReadFull>
@@ -46,7 +50,8 @@ function Board({
   floor,
   floorRate,
   values,
-  notBid
+  notBid,
+  replayRoute
 }: {
   readonly rows: readonly RosterRow[];
   readonly standingId: string | null;
@@ -54,6 +59,7 @@ function Board({
   readonly floorRate: number;
   readonly values: NoticeValues;
   readonly notBid: readonly OwnBusiness[];
+  readonly replayRoute: OpeningsRoute | null;
 }) {
   const reference = useMemo(() => referenceOf(values), [values]);
   const spots = useMemo(() => spotsOf(rows, standingId, reference), [rows, standingId, reference]);
@@ -77,7 +83,12 @@ function Board({
       </TileSide>
       <TileSheet
         title={
-          <span className='flex min-h-9 flex-wrap items-center gap-x-2.5 pr-12'>
+          <span
+            className={cn(
+              'flex min-h-9 flex-wrap items-center gap-x-2.5 pr-12',
+              replayRoute !== null && 'lg:pr-0'
+            )}
+          >
             명단 {formatCount(rows.length, '곳')}
             {below === 0 ? null : (
               <small className='text-label font-medium text-ink-3'>
@@ -86,6 +97,14 @@ function Board({
             )}
             <NotBid businesses={notBid} />
           </span>
+        }
+        link={
+          // 좁은 창에서는 다시 보기가 서지 못해 이 화면으로 되돌아온다.
+          replayRoute === null ? undefined : (
+            <span className='pr-12 max-lg:hidden'>
+              <SheetLink href={replayRoute}>다시 보기</SheetLink>
+            </span>
+          )
         }
         description='업체를 누르면 돋보기가 그 값으로 가요'
       >

@@ -43,7 +43,16 @@ export interface AreaBasis {
 }
 
 export function chooseDay(
-  { area: asked, who }: { readonly area: AreaChoice; readonly who: DayWho },
+  {
+    area: asked,
+    near,
+    who
+  }: {
+    readonly area: AreaChoice;
+    /** 링크로 연 공고의 시도다. 공고가 많은 날이면 내 시도 대신 이 시도로 연다. */
+    readonly near: string | null;
+    readonly who: DayWho;
+  },
   {
     day,
     today,
@@ -61,8 +70,9 @@ export function chooseDay(
   const total = basis.days.find((entry) => entry.day === day)?.total ?? 0;
   const home = homeSido(day, basis.days, basis.myDays);
   // 목록에 없는 id는 고르지 않은 것으로 본다.
-  const area = asked === 'all' || sidos.some(({ id }) => id === asked) ? asked : null;
-  const sido = shownSido(area, total, home);
+  const isListed = (sido: string | null) => sidos.some(({ id }) => id === sido);
+  const area = asked === 'all' || isListed(asked) ? asked : null;
+  const sido = shownSido(area, total, isListed(near) ? near : home);
   // 직접 고르지 않은 지역은 날마다 다시 정하므로, 옆 날은 전국에서 찾는다.
   const beside = { sido: area === null || area === 'all' ? null : area, today };
   const scope = who === 'mine' ? myDays : days;

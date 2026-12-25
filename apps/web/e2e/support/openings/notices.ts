@@ -7,13 +7,14 @@ import {
   sidoId,
   sigunguId
 } from '../../../src/app/(workspace)/home/__fixtures__/national-regions';
+import { REPLAY_SCENES, staged, type ReplayScene } from './replay-scenes';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
 const NOTICES_PER_DAY = 100_000;
 
-/** 개찰이 끝난 날, 이른 아침이라 결과가 몇 건뿐인 오늘, 유찰과 결과 모름만 있는 날이다. */
-type Mix = 'settled' | 'early' | 'nothing-drawn';
+/** 개찰이 끝난 날, 이른 아침이라 결과가 몇 건뿐인 오늘, 유찰과 결과 모름만 있는 날, 다시 보기의 상태를 하나씩 담은 날(#1294)이다. */
+type Mix = 'settled' | 'early' | 'nothing-drawn' | 'replays';
 
 /** 오늘에서 며칠 앞의 날인지로 고른다. 시험은 `openingDayAt`으로 같은 날을 찾는다. */
 export const OPENING_DAYS = {
@@ -26,7 +27,9 @@ export const OPENING_DAYS = {
   /** 줄마다 학교 이름과 낙찰값이 선다. */
   few: { ago: 5, count: 9, mix: 'settled' },
   single: { ago: 6, count: 1, mix: 'settled' },
-  nothingDrawn: { ago: 7, count: 6, mix: 'nothing-drawn' }
+  nothingDrawn: { ago: 7, count: 6, mix: 'nothing-drawn' },
+  /** 공고의 차례는 `REPLAY_SCENES`와 같다. */
+  replays: { ago: 9, count: REPLAY_SCENES.length, mix: 'replays' }
 } as const satisfies Readonly<
   Record<string, { readonly ago: number; readonly count: number; readonly mix: Mix }>
 >;
@@ -34,10 +37,12 @@ const OLDER_DAYS = 90;
 
 export interface OpeningBid {
   readonly supplierPartyId: string;
-  readonly name: string;
+  /** 이름을 내린 업체는 null이다. */
+  readonly name: string | null;
   readonly won: number;
   /** 개찰 며칠 앞에 넣은 시각이다. */
   readonly submittedAt: string;
+  readonly withdrawn?: true;
 }
 
 export interface OpeningNoticeSource {
@@ -57,6 +62,8 @@ export interface OpeningNoticeSource {
   /** 낮은 값부터다. 결과가 없는 공고는 비어 있다. */
   readonly bids: readonly OpeningBid[];
   readonly winner: OpeningBid | null;
+  /** 다시 보기의 상태를 담은 날에만 있다. */
+  readonly scene?: ReplayScene;
 }
 
 export interface MySupplier {
@@ -112,7 +119,7 @@ export interface PlannedDay {
 /** 이른 날부터다. 엿새마다 하루는 개찰이 없다. */
 export function plannedDays(today = kstToday()): readonly PlannedDay[] {
   const named = Object.values(OPENING_DAYS);
-  const older = Array.from({ length: OLDER_DAYS }, (_, index) => index + 9)
+  const older = Array.from({ length: OLDER_DAYS }, (_, index) => index + 10)
     .filter((ago) => ago % 6 !== 0)
     .map((ago) => ({ ago, count: 40 + ((ago * 37) % 190), mix: 'settled' as const }));
   return [...named, ...older]
@@ -137,7 +144,19 @@ export function noticesOn(
   if (known !== undefined) return known;
   const random = randomFrom(1_453 + ago);
   const notices = Array.from({ length: count }, (_, index) =>
-    noticeOf({ day, ago, index, mix, mine, random, ownEvery: Math.max(7, Math.floor(count / 12)) })
+    mix === 'replays'
+      ? staged(REPLAY_SCENES[index]!, (fixed) =>
+          noticeOf({ day, ago, index, mix, mine, random, ownEvery: 1, fixed })
+        )
+      : noticeOf({
+          day,
+          ago,
+          index,
+          mix,
+          mine,
+          random,
+          ownEvery: Math.max(7, Math.floor(count / 12))
+        })
   ).toSorted(
     (left, right) =>
       left.openedAt.localeCompare(right.openedAt) ||
@@ -157,8 +176,15 @@ function stateOf(mix: Mix, index: number, random: () => number): OpeningNoticeSo
   const roll = random();
   if (mix === 'early') return index < 8 ? 'awarded' : index < 13 ? 'roster-pending' : 'scheduled';
   if (mix === 'nothing-drawn') return index % 3 === 0 ? 'unknown' : 'failed';
+  if (mix === 'replays') return 'awarded';
   if (index < 2) return 'awarded';
   return roll < 0.05 ? 'failed' : roll < 0.065 ? 'unknown' : 'awarded';
+}
+
+/** 다시 보기의 상태마다 정해 두는 값이다. 없으면 씨앗이 고른다. */
+export interface Fixed {
+  readonly own?: boolean;
+  readonly floorRate?: string | null;
 }
 
 function noticeOf({
@@ -168,7 +194,8 @@ function noticeOf({
   mix,
   mine,
   random,
-  ownEvery
+  ownEvery,
+  fixed = {}
 }: {
   readonly day: string;
   readonly ago: number;
@@ -178,9 +205,10 @@ function noticeOf({
   readonly random: () => number;
   /** 이만큼에 하나를 내 사업장이 넣었다. 하루에 열두 건쯤이다. */
   readonly ownEvery: number;
+  readonly fixed?: Fixed;
 }): OpeningNoticeSource {
   const state = stateOf(mix, index, random);
-  const own = index % ownEvery === 1 || (index === 0 && mix === 'settled');
+  const own = fixed.own ?? (index % ownEvery === 1 || (index === 0 && mix === 'settled'));
   const sido = own ? HOME : pick(SIDO_WEIGHTS, random);
   const [sigungu] = pick(sido.sigungus, random);
   const hour = mix === 'early' ? (index < 13 ? 9 : 16) : pick(HOURS, random);
@@ -190,8 +218,9 @@ function noticeOf({
   const base = 600_000 + Math.round(random() ** 2 * 5_000) * 10_000;
   const planned = Math.round(base * (0.985 + random() * 0.03));
   const kind = random();
-  const floorRate =
+  const usual =
     index === 0 || kind < 0.72 ? '90.000' : kind < 0.97 ? '88.000' : kind < 0.99 ? '80.495' : null;
+  const floorRate = fixed.floorRate === undefined ? usual : fixed.floorRate;
   const floorWon = floorRate === null ? null : Math.ceil((planned * Number(floorRate)) / 100);
   const hasRoster = state === 'awarded' || state === 'unknown';
   const bids = hasRoster

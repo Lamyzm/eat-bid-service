@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 
 import type { DayItem } from '../_utils/day-view';
+import { noticeFacts } from '../_utils/notice-facts';
 import { cutName } from '../_utils/school-name';
 
 /** 칸 너비에 들어가는 업체 이름의 글자 수다. */
@@ -53,13 +54,6 @@ function bidderText(item: DayItem | null): string | undefined {
 }
 
 function NoticeFacts({ item: { notice } }: { readonly item: DayItem }) {
-  const facts = [
-    notice.place,
-    `${notice.openingTime} 개찰`,
-    notice.item,
-    `기초금액 ${notice.baseAmount}`,
-    notice.floorRate
-  ].filter((fact) => fact !== null);
   return (
     <>
       <p className='flex items-baseline gap-2.5 leading-6.5 whitespace-nowrap'>
@@ -69,7 +63,7 @@ function NoticeFacts({ item: { notice } }: { readonly item: DayItem }) {
         <span className='min-w-0 flex-1 truncate text-control text-ink-2'>{notice.title}</span>
       </p>
       <ul className='flex h-5.5 flex-wrap gap-x-3.5 overflow-hidden text-control leading-5.5 whitespace-nowrap text-ink-2 max-lg:text-label'>
-        {facts.map((fact) => (
+        {noticeFacts(notice).map((fact) => (
           <li key={fact}>{fact}</li>
         ))}
       </ul>

@@ -19,7 +19,7 @@ const FOOT = 0.955;
 /** 끝 눈금과 글자가 겹치는 자리의 1%p 눈금은 쓰지 않는다. */
 const TICK_ROOM = { above: 2.65, below: 2.8 };
 
-/** @param group 눈금의 기준이 되는 하한율이다. 다시 보기는 84.245% 같은 하한율로도 부른다. */
+/** @param group 눈금의 기준이 되는 하한율이다. 다시 보기는 84.245%처럼 다른 하한율을 정수로 반올림해 부른다. */
 export function floorScale(group: number, percent: number): number {
   const gap = percent - group;
   if (percent >= 100) return 0;
@@ -40,8 +40,7 @@ export function floorTicks(group: number): readonly Tick[] {
   ];
 }
 
-/** 84.245 + 3처럼 딱 떨어지지 않는 수에 붙는 끝자리를 뗀다. */
-const tickLabel = (percent: number): string => `${Number(percent.toFixed(3))}%`;
+const tickLabel = (percent: number): string => `${percent}%`;
 
 /** 하한과의 차이는 0.005%p부터 로그로 벌린다. 9%p를 넘으면 끝줄에 모은다. */
 const NEAREST = 0.005;

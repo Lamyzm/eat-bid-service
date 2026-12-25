@@ -11,6 +11,8 @@ import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-s
 import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
+import { replayRouteOf } from '../utils/replay-route';
+
 /** 하한율을 모르는 공고의 띠가 서는 자리다. 학교급식 공고의 대부분이 90%다. */
 const USUAL_FLOOR_RATE = 90;
 
@@ -38,6 +40,8 @@ export function useNoticeRoster() {
     /** 기준 사업장이 이 공고에 넣지 않은 것을 안다. 명단에 없다고 넣지 않은 것은 아니다. */
     absent: notBid.some(({ businessId }) => businessId === standing?.businessId),
     values: (values.kind === 'ready' ? values.value : NO_VALUES).of(notice.auctionId),
-    notBid
+    notBid,
+    /** 이 공고를 처음부터 다시 보는 주소다. 유찰처럼 다시 볼 장면이 없으면 null이다. */
+    replayRoute: opened === null || opened.outcome.state === 'failed' ? null : replayRouteOf(notice)
   };
 }

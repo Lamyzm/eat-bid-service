@@ -1,8 +1,9 @@
 /** @module 책임: 하루 그림의 canvas를 놓고 마우스·손가락·자판을 공고 고르기와 열기로 바꾼다. 낭독기에는 고른 공고의 학교와 낙찰값을 읽어 준다. */
 'use client';
 
-import { useRef, type PointerEvent } from 'react';
+import { useImperativeHandle, useRef, type PointerEvent, type Ref } from 'react';
 
+import type { CurtainPlace } from '@/app/(workspace)/openings/_utils/curtain';
 import type { DayItem } from '@/app/(workspace)/openings/_utils/day-view';
 import { cn } from '@/shared/lib/cn';
 
@@ -23,6 +24,7 @@ const DRAG = 8;
 const MIDDLE = 1;
 
 export function DayField({
+  ref,
   scene,
   items,
   picked,
@@ -31,6 +33,7 @@ export function DayField({
   onPick,
   onOpen
 }: {
+  readonly ref?: Ref<CurtainPlace>;
   readonly scene: Scene;
   /** 왼쪽 줄부터의 공고다. */
   readonly items: readonly DayItem[];
@@ -41,9 +44,23 @@ export function DayField({
   readonly onPick: (index: number) => void;
   readonly onOpen: (index: number, newTab: boolean) => void;
 }) {
-  const { canvas, noticeAt } = useDayPicture(scene, picked);
-  const { field, leave } = useReturnFocus();
+  const { canvas, noticeAt, curtain } = useDayPicture(scene, picked);
+  const { field, leave, focus } = useReturnFocus();
   const pressed = useRef<{ readonly x: number; readonly y: number } | null>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      curtain: (auctionId) => {
+        const index = items.findIndex(({ notice }) => notice.auctionId === auctionId);
+        return index < 0 ? null : curtain(index);
+      },
+      // 그림은 하루의 공고를 모두 보이고 있어 옮길 것이 없다.
+      reveal: () => undefined,
+      focus
+    }),
+    [items, curtain, focus]
+  );
 
   function follow(event: PointerEvent<HTMLCanvasElement>) {
     const index = noticeAt(event);

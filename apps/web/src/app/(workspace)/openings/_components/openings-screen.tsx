@@ -2,8 +2,8 @@
 'use client';
 
 import { useOpeningLists } from '../_hooks/use-opening-lists';
+import { ReadFailedMessage } from './board-message';
 import { DayScreen } from './day-screen';
-import { ReadFailedMessage } from './day-board';
 import { DayStage, OpeningsFrame } from './openings-frame';
 import { OpeningsSkeleton } from './openings-skeleton';
 import { PlainHeading } from './plain-heading';

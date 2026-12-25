@@ -168,6 +168,16 @@ export function openingDayResponse(
   };
 }
 
+/** 다시 보기의 보통 공고에서는 하한과 낙찰 사이에 두어, 추천값이면 낙찰이었던 공고를 본다. */
+function recommendedWon(
+  { scene, winner }: OpeningNoticeSource,
+  own: number,
+  floor: number
+): number {
+  if (scene === 'usual' && winner !== null) return Math.round((floor + winner.won) / 2);
+  return Math.round(floor + ((own * 7) % 900) * 9);
+}
+
 /** 내가 넣은 공고 하나의 내 줄들이다. 대표는 낙찰, 하한 위에서 낮은 값, 하한미달 가운데 높은 값 순서다. */
 function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
   const { bids, floorWon, winner, base } = source;
@@ -181,7 +191,7 @@ function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
     const { bid, businessId } = entry;
     const belowFloor = floorWon === null ? null : bid.won < floorWon;
     const won = bid === winner;
-    const replayed = floorWon === null ? null : Math.round(floorWon + ((bid.won * 7) % 900) * 9);
+    const replayed = floorWon === null ? null : recommendedWon(source, bid.won, floorWon);
     return {
       auctionId: source.auctionId,
       businessId,
@@ -202,7 +212,7 @@ function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
               state: 'value',
               value: { rate: baseRate(replayed, base), amount: money(replayed) },
               modelId: 'k2',
-              won: false,
+              won: winner !== null && replayed <= winner.won,
               inSample: false
             }
     };

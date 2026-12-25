@@ -10,16 +10,25 @@ export function useReturnFocus(): {
   readonly field: RefObject<HTMLDivElement | null>;
   /** 자판으로 이 화면을 떠나기 직전에 부른다. */
   readonly leave: () => void;
+  readonly focus: () => void;
 } {
   const field = useRef<HTMLDivElement>(null);
   const left = useRef(false);
   useEffect(() => {
-    if (!left.current) return;
+    if (left.current) focusIn(field.current);
     left.current = false;
-    field.current?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
   }, []);
   const leave = useCallback(() => {
     left.current = true;
   }, []);
-  return { field, leave };
+  const focus = useCallback(() => {
+    left.current = false;
+    focusIn(field.current);
+  }, []);
+  return { field, leave, focus };
+}
+
+/** 공고를 고르는 입력이다. 공고가 하나뿐이면 여는 단추다. */
+function focusIn(field: HTMLElement | null): void {
+  field?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
 }
