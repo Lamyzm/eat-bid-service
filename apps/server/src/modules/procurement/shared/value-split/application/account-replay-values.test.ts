@@ -63,7 +63,8 @@ describe("계정의 지난 eatbid 값", () => {
   test("스위치가 꺼졌으면 재생 성적의 값을 그대로 낸다", async () => {
     const { off, replay, june } = harness();
     const facts = [...all(june), factOf(june[0]!, 71n, { auctionAttemptId: 9n, floorRate: bidRate(canonicalDecimal("88.000", 3)) })];
-    expect(await off.read({ workspaceId: WORKSPACE, facts })).toEqual({ ...await readReplayValues(replay, facts), splitRule: null });
+    const { build, values, read } = await readReplayValues(replay, facts);
+    expect(await off.read({ workspaceId: WORKSPACE, facts })).toEqual({ build, values, unsplit: read, splitRule: null });
   });
 
   test("셋이 함께 넣은 공고마다 값이 모두 다르고 낙찰은 많아야 한 곳이다", async () => {
@@ -101,8 +102,22 @@ describe("계정의 지난 eatbid 값", () => {
     const facts = all(june.slice(0, 1));
     const read = await on.read({ workspaceId: WORKSPACE, facts });
     const plain = await replay.read({ supplierPartyIds: [71n, 72n, 73n], auctionAttemptIds: [june[0]!.id] });
-    expect(read.read.byParty.get(72n)!.rounds.get(june[0]!.id)).toEqual(plain.byParty.get(72n)!.rounds.get(june[0]!.id)!);
+    expect(read.unsplit.byParty.get(72n)!.rounds.get(june[0]!.id)).toEqual(plain.byParty.get(72n)!.rounds.get(june[0]!.id)!);
     expect(read.build).toEqual(BUILD);
+  });
+
+  test("해지한 사업장이 받은 칸은 남은 사업장에 다시 주지 않는다", async () => {
+    for (const remaining of [[THREE[1]!], THREE.slice(1)]) {
+      const { on, june, store } = harness({ businesses: remaining });
+      // 해지한 사업장(9000000011)이 모델 값과 같은 칸을 받아 두었다.
+      store.assignments.push(assignment(june[0]!, "9000000011", CELLS.k2, 1));
+      const parties = remaining.map((entry) => entry.supplier.kind === "linked" ? entry.supplier.supplierPartyId : 0n);
+      const { values, splitRule } = await on.read({ workspaceId: WORKSPACE, facts: all(june.slice(0, 1), parties) });
+      const shown = parties.map((party) => amountOf(values.get(replayKey(party, june[0]!.id))));
+      expect(splitRule).not.toBeNull();
+      expect(shown).not.toContain("8986500.00");
+      expect(new Set(shown).size).toBe(parties.length);
+    }
   });
 
   test("사업장이 하나인 계정은 공고 사실을 읽지 않고 재생 성적의 값 그대로다", async () => {

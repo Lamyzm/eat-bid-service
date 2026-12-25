@@ -16,6 +16,8 @@ import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
 import { ValueReads } from "./shared/value-reads/application/value-reads";
 import { DecideAccountValues } from "./shared/value-split/application/decide-account-values";
+import { WarmPastSplits } from "./past-split-warmup/application/warm-past-splits";
+import { DrizzleSplitWorkspaceReader } from "./past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
 import { DrizzleValueSplitStore } from "./shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
 import { isTransientDatabaseError } from "../../platform/database/transient-database-error";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
@@ -427,6 +429,17 @@ const warmSegmentParticipationProvider = {
   provide: WarmSegmentParticipation,
   inject: [READ_SNAPSHOT, SEGMENT_MARKET_READER, CLOCK],
   useFactory: (snapshot: UnitOfWork, segments: SegmentMarketReader, clock: Clock) => new WarmSegmentParticipation(snapshot, segments, clock),
+};
+
+// 나눈 지난 값은 process 안에만 보관한다. 서버가 뜰 때 값을 나누는 계정들을 미리 읽는다(ADR 0142 결정 12).
+const warmPastSplitsProvider = {
+  provide: WarmPastSplits,
+  inject: [READ_SNAPSHOT, MyResultTallyReader, CLOCK, RedactingJsonLogger, ENVIRONMENT],
+  useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, clock: Clock, logger: RedactingJsonLogger, environment: Environment) =>
+    new WarmPastSplits(
+      snapshot, environment.valueSplitEnabled ? new DrizzleSplitWorkspaceReader() : null, tallies, clock,
+      (error) => logger.sideEffectFailure("past_split_warm_failed", error),
+    ),
 };
 
 const decideLearnedPickProvider = {
@@ -895,7 +908,7 @@ const getMyPanelNoticeProvider = {
   provide: GetMyPanelNotice,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CheckAuctionAmountAccess, OPEN_AUCTION_READER, AUCTION_READER, AUCTION_LEDGER_READER,
-    GetMyAuctionOutcome, GetAuctionRoster, GetMyAuctionReplayValues, DecideBeforeOpeningValues, CLOCK,
+    GetMyAuctionOutcome, GetAuctionRoster, GetMyAuctionReplayValues, DecideBeforeOpeningValues, CLOCK, ENVIRONMENT,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -909,8 +922,10 @@ const getMyPanelNoticeProvider = {
     replay: GetMyAuctionReplayValues,
     given: DecideBeforeOpeningValues,
     clock: Clock,
+    environment: Environment,
   ) => new GetMyPanelNotice({
     snapshot, businesses, access, openAuctions, auctions, ledger, outcome, roster, replay, given, clock,
+    splitsValues: environment.valueSplitEnabled,
     closedNotices: new DrizzleClosedNoticeReader(),
   }),
 };
@@ -1029,6 +1044,7 @@ const findMyBidObservationsProvider = {
     decideMorningHabitPickProvider,
     decideFirmValueModelsProvider,
     warmSegmentParticipationProvider,
+    warmPastSplitsProvider,
     decideLearnedPickProvider,
     decideAccountValuesProvider,
     quietBidDisplayLedgerProvider,

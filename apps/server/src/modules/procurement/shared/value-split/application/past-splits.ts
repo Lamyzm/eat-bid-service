@@ -7,10 +7,8 @@ import { Temporal, type Money } from "@eatbid/domain";
 import type { TransactionHandle, UnitOfWork } from "../../../../../platform/database/unit-of-work";
 import { marketPickOpenedRange, marketPickWindowOf } from "../../../application/decide-market-pick";
 import { kstMonthOf, kstMonthStart, shiftKstMonth, type KstMonth } from "../../../domain/kst-month";
-import { MARKET_POSITION_PICK } from "../../../domain/market-position-pick-table";
-import { PLANNED_RATIO_DISTRIBUTION } from "../../../domain/planned-ratio-distribution-table";
 import { pastSplitOf, splitMonthOf, type PastNotice, type PastSplitFirm, type PastSplitValue, type PastSubmission } from "../domain/past-value-split";
-import { SplitGain } from "../domain/split-gain";
+import { splitGainOf, type SplitGain } from "../domain/split-gain";
 
 /** 나눈 값을 물을 공고 하나와, 이 공고에서 값이나 기록이 있는 계정 업체 전부다. */
 export interface PastSplitTarget {
@@ -18,6 +16,8 @@ export interface PastSplitTarget {
   readonly openedAt: Temporal.Instant;
   readonly baseAmount: Money;
   readonly firms: readonly PastSplitFirm[];
+  /** 지금은 이 계정의 활성 업체가 아닌 사업장이 이 공고에서 받은 칸이다. */
+  readonly reservedCells: readonly number[];
 }
 
 /** 업체마다의 나눈 값이다. 견줄 공고 사실이 core에 없으면 null이다. */
@@ -75,7 +75,9 @@ export class ComputedPastSplits implements PastSplits {
       const month = splitMonthOf(kstMonthOf(target.openedAt), entries);
       out.set(target.auctionAttemptId, notice === undefined
         ? null
-        : pastSplitOf({ notice, firms: target.firms, submissions: entries, gainOf: (party) => gains(party, month) }));
+        : pastSplitOf({
+          notice, firms: target.firms, submissions: entries, reservedCells: target.reservedCells, gainOf: (party) => gains(party, month),
+        }));
     }
     return out;
   }
@@ -90,23 +92,21 @@ function submissionsOf(target: PastSplitTarget, found: ReadonlyMap<bigint, reado
 const earlier = (left: KstMonth, right: KstMonth) => left <= right ? left : right;
 const later = (left: KstMonth, right: KstMonth) => left >= right ? left : right;
 
-/**
- * 업체와 기준 달마다의 다음 값 계산이다. 앞으로 넣을 공고와 같은 앞 석 달 창, 같은 최소 공고 수, 같은 덧셈 순서(개찰 달, 공고 번호)를 쓴다. 그 업체의
- * 투찰만 빼고 형제의 투찰은 경쟁으로 남긴다.
- */
+/** 업체와 기준 달마다의 다음 값 계산이다. 앞으로 넣을 공고와 같은 앞 석 달 창을 쓴다. 그 업체의 투찰만 빼고 형제의 투찰은 경쟁으로 남긴다. */
 function gainsIn(notices: readonly PastNotice[]): (supplierPartyId: bigint, month: KstMonth) => SplitGain | null {
-  const ordered = [...notices].sort((left, right) =>
-    left.openedMonth.localeCompare(right.openedMonth) || (left.auctionAttemptId < right.auctionAttemptId ? -1 : 1));
   const known = new Map<string, SplitGain | null>();
   return (supplierPartyId, month) => {
     const key = `${supplierPartyId}:${month}`;
     const existing = known.get(key);
     if (existing !== undefined) return existing;
     const window = marketPickWindowOf(month);
-    const rounds = ordered
+    const gain = splitGainOf(notices
       .filter((notice) => notice.openedMonth >= window.fromMonth && notice.openedMonth <= window.throughMonth && notice.accountParties.includes(supplierPartyId))
-      .map((notice) => ({ competitorRatios: notice.bids.flatMap((bid) => bid.supplierPartyId === supplierPartyId ? [] : [bid.ratio]) }));
-    const gain = rounds.length < MARKET_POSITION_PICK.minimumRounds ? null : new SplitGain(rounds, PLANNED_RATIO_DISTRIBUTION);
+      .map((notice) => ({
+        auctionAttemptId: notice.auctionAttemptId,
+        openedMonthKst: notice.openedMonth,
+        competitorRatios: notice.bids.flatMap((bid) => bid.supplierPartyId === supplierPartyId ? [] : [bid.ratio]),
+      })));
     known.set(key, gain);
     return gain;
   };

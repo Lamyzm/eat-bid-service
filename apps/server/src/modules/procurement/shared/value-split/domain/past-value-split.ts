@@ -81,12 +81,14 @@ export function submissionTurn(auctionAttemptId: bigint, firms: readonly PastSpl
 
 /**
  * 값을 정할 때 알 수 있던 회차의 기준 달이다. 값을 받는 업체가 처음 넣은 시각의 달이고, 시각을 모르면 개찰 달이다. 회차는 이 달보다 앞선 달에 개찰한 것만 쓴다 —
- * 개찰 달로 정하면 달을 넘겨 개찰한 공고가 투찰한 뒤에 나온 회차를 쓴다.
+ * 개찰 달로 정하면 달을 넘겨 개찰한 공고가 투찰한 뒤에 나온 회차를 쓴다. 원본의 투찰 시각이 개찰 뒤로 잘못 적혀 있어도 개찰 달을 넘지 않는다. 넘으면 이 공고의
+ * 결과까지 회차로 센다.
  */
 export function splitMonthOf(openedMonth: KstMonth, submissions: readonly PastSubmission[]): KstMonth {
   const times = submissions.flatMap((entry) => entry.submittedAt === null ? [] : [entry.submittedAt]);
   if (times.length === 0) return openedMonth;
-  return kstMonthOf(times.reduce((first, time) => Temporal.Instant.compare(time, first) < 0 ? time : first));
+  const submittedMonth = kstMonthOf(times.reduce((first, time) => Temporal.Instant.compare(time, first) < 0 ? time : first));
+  return submittedMonth < openedMonth ? submittedMonth : openedMonth;
 }
 
 /**
@@ -97,6 +99,8 @@ export function pastSplitOf(input: {
   readonly notice: PastNotice;
   readonly firms: readonly PastSplitFirm[];
   readonly submissions: readonly PastSubmission[];
+  /** 지금은 이 계정의 활성 업체가 아닌 사업장이 이 공고에서 받은 칸이다. 그 값으로 이미 넣었을 수 있어 다시 주지 않는다. */
+  readonly reservedCells: readonly number[];
   readonly gainOf: (supplierPartyId: bigint) => SplitGain | null;
 }): ReadonlyMap<bigint, PastSplitValue> {
   const { notice, firms, submissions } = input;
@@ -112,7 +116,13 @@ export function pastSplitOf(input: {
     unassigned: entered.flatMap((firm) => firm.recorded === null && (firm.ownCell !== null || firm.carriedCell !== null) ? [firm] : []),
     firstBusinessId: entered.find((firm) => firm.recorded?.sequence === 1)?.registeredBusinessId ?? null,
     // 넣지 않은 업체의 기록도 이 계정이 이미 받은 값이다. 앞으로 넣을 공고처럼 비워 둔다.
-    takenCells: firms.flatMap((firm) => firm.recorded === null ? [] : [firm.recorded.cell]),
+    takenCells: [
+      ...firms.flatMap((firm) => {
+        const cell = firm.recorded?.cell ?? (bidders.has(firm.supplierPartyId) ? null : firm.carriedCell);
+        return cell === null ? [] : [cell];
+      }),
+      ...input.reservedCells,
+    ],
     // 전국 규칙은 마감 전 참여 수로 정한다. 지난 공고에서는 그때 보인 참여 수를 알 수 없어 쓰지 않는다.
     ruleCells: [],
     amountOf,

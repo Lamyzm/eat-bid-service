@@ -72,12 +72,16 @@ describe("값을 정할 때 알 수 있던 회차의 기준 달", () => {
     expect(splitMonthOf(kstMonth("2026-04"), [submitted(71n, null)])).toBe(kstMonth("2026-04"));
     expect(splitMonthOf(kstMonth("2026-04"), [])).toBe(kstMonth("2026-04"));
   });
+
+  test("투찰 시각이 개찰 뒤로 잘못 적혀 있어도 개찰 달을 넘지 않는다", () => {
+    expect(splitMonthOf(kstMonth("2026-04"), [submitted(71n, "2026-05-20T01:00:00Z")])).toBe(kstMonth("2026-04"));
+  });
 });
 
 describe("지난 공고의 나눈 값", () => {
   const order = [submitted(71n, "2026-04-02T01:00:00Z"), submitted(72n, "2026-04-02T02:00:00Z"), submitted(73n, "2026-04-02T03:00:00Z")];
   const split = (overrides: Partial<Parameters<typeof pastSplitOf>[0]> = {}) => pastSplitOf({
-    notice: notice(), firms: [firm(71n), firm(72n), firm(73n)], submissions: order, gainOf: () => gain, ...overrides,
+    notice: notice(), firms: [firm(71n), firm(72n), firm(73n)], submissions: order, reservedCells: [], gainOf: () => gain, ...overrides,
   });
 
   test("셋이 같은 모델 값이면 처음 넣은 업체가 그 값을 받고 나머지는 다른 값을 받는다", () => {
@@ -125,6 +129,13 @@ describe("지난 공고의 나눈 값", () => {
     });
     expect(cells.has(73n)).toBe(false);
     expect(cells.get(71n)!.cell).not.toBe(9985);
+  });
+
+  test("넣지 않은 업체가 기초금액이 바뀌기 전에 받은 칸과 해지한 사업장이 받은 칸도 비워 둔다", () => {
+    const entered = notice({ accountParties: [71n, 72n] });
+    const carried = split({ notice: entered, firms: [firm(71n), firm(72n), firm(73n, { ownCell: null, carriedCell: 9985 })] });
+    const reserved = split({ notice: entered, firms: [firm(71n), firm(72n)], reservedCells: [9985] });
+    for (const cells of [carried, reserved]) expect([...cells.values()].map((value) => value.cell)).not.toContain(9985);
   });
 
   test("모델 값도 기록도 없는 업체는 값을 받지 않고 실제로 넣은 값이 경쟁으로 남는다", () => {

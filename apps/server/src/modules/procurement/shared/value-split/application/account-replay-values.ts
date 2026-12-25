@@ -22,9 +22,11 @@ import { METHOD_MODEL } from "../../../application/decide-business-value";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { PAST_SPLIT_RULE_VERSION, type PastSplitFirm, type PastSplitValue } from "../domain/past-value-split";
 import type { PastSplits } from "./past-splits";
-import { cellValueOf, receivedIn, type ReceivedIn } from "./received-cells";
+import { cellValueOf, receivedIn, reservedIn, type ReceivedIn } from "./received-cells";
 import type { StoredValueSplitAssignment, ValueSplitState, ValueSplitStore } from "./value-split-store";
 
+/** 업체마다 따로 본 재생 성적이다. */
+type OwnReplay = Awaited<ReturnType<typeof readReplayValues>>;
 export type PartyReplayFacts = ReplayFacts & { readonly supplierPartyId: bigint };
 
 export interface AccountReplayRecord {
@@ -32,8 +34,8 @@ export interface AccountReplayRecord {
   readonly build: ReplayValuesRecord["build"];
   /** 업체·공고마다의 지난 값이다. 열쇠는 `replayKey`다. */
   readonly values: ReadonlyMap<string, LedgerReplay>;
-  /** 방식 줄(K2·V6·B0)과 달 성적의 재료다. 나누지 않은 값이다. */
-  readonly read: ReplayValuesRecord;
+  /** 방식 줄(K2·V6·B0)과 달 성적의 재료다. 업체 하나를 따로 본 성적이라 나누지 않는다. */
+  readonly unsplit: ReplayValuesRecord;
   /** 나눈 공고가 하나라도 있으면 그 규칙의 판이다. 없으면 null이고 값은 재생 성적 그대로다. */
   readonly splitRule: string | null;
 }
@@ -72,17 +74,21 @@ export class AccountReplayValues {
   }): Promise<AccountReplayRecord> {
     const { workspaceId, facts, withMonths } = input;
     const offered = facts.filter((fact) => fact.floorRate === LEARNED_PICK_FLOOR_RATE);
-    if (this.split === null || offered.length === 0) return { ...await readReplayValues(this.replay, facts, withMonths), splitRule: null };
+    if (this.split === null || offered.length === 0) return unsplitRecord(await readReplayValues(this.replay, facts, withMonths));
     const byAuction = new Map(offered.map((fact) => [fact.auctionAttemptId, fact]));
     const { members, state } = await this.accountOf(this.split, workspaceId, [...byAuction.keys()]);
     const shared = offeredTo([...byAuction.values()], members);
     const own = await readReplayValues(this.replay, [...facts, ...shared], withMonths);
     const received = receivedIn(state);
+    const reserved = reservedIn(state, new Set(members.flatMap((member) => [...member.businessNumbers])));
     const targets = [...byAuction.values()].flatMap((fact) => {
       const firms = members.flatMap((member) => firmOf(member, fact, own, received));
-      return isSplit(firms) ? [{ auctionAttemptId: fact.auctionAttemptId, openedAt: fact.openedAt, baseAmount: fact.baseAmount, firms }] : [];
+      const reservedCells = reserved(fact.auctionAttemptId, fact.baseAmount);
+      return isSplit(firms, reservedCells)
+        ? [{ auctionAttemptId: fact.auctionAttemptId, openedAt: fact.openedAt, baseAmount: fact.baseAmount, firms, reservedCells }]
+        : [];
     });
-    if (targets.length === 0) return { ...own, splitRule: null };
+    if (targets.length === 0) return unsplitRecord(own);
     const splits = await this.split.past.resolve({ supplierPartyIds: members.map((member) => member.supplierPartyId), targets });
     const values = new Map(own.values);
     for (const target of targets) {
@@ -96,7 +102,7 @@ export class AccountReplayValues {
         values.set(key, splitValueOf(before, target.baseAmount, split?.get(member.supplierPartyId), recorded));
       }
     }
-    return { ...own, values, splitRule: PAST_SPLIT_RULE_VERSION };
+    return { build: own.build, values, unsplit: own.read, splitRule: PAST_SPLIT_RULE_VERSION };
   }
 
   private accountOf(split: PastSplitSources, workspaceId: bigint, auctionAttemptIds: readonly bigint[]): Promise<{ readonly members: readonly Member[]; readonly state: ValueSplitState }> {
@@ -123,13 +129,18 @@ export class AccountReplayValues {
   }
 }
 
+/** 재생 성적의 값을 그대로 낸다. */
+function unsplitRecord(read: OwnReplay): AccountReplayRecord {
+  return { build: read.build, values: read.values, unsplit: read.read, splitRule: null };
+}
+
 /** 하한 90% 공고 × 계정 업체다. 고르지 않은 형제의 모델 값도 있어야 나눈다. */
 function offeredTo(facts: readonly PartyReplayFacts[], members: readonly Member[]): readonly PartyReplayFacts[] {
   return facts.flatMap((fact) => members.map((member) => ({ ...fact, supplierPartyId: member.supplierPartyId })));
 }
 
 /** 이 공고에서 값이나 기록이 있는 업체다. 둘 다 없으면 나눌 것이 없어 빠지고, 실제로 넣었으면 그 투찰은 경쟁으로 남는다. */
-function firmOf(member: Member, fact: PartyReplayFacts, own: Omit<AccountReplayRecord, "splitRule">, received: ReceivedIn): readonly PastSplitFirm[] {
+function firmOf(member: Member, fact: PartyReplayFacts, own: OwnReplay, received: ReceivedIn): readonly PastSplitFirm[] {
   const { supplierPartyId, registeredBusinessId } = member;
   const { recorded, last, elsewhereCell } = received(member.businessNumbers, fact.auctionAttemptId, fact.baseAmount);
   const value = own.values.get(replayKey(supplierPartyId, fact.auctionAttemptId));
@@ -143,10 +154,10 @@ function firmOf(member: Member, fact: PartyReplayFacts, own: Omit<AccountReplayR
 }
 
 /** 재생 성적의 값과 달라질 수 있는 공고인가다. 혼자 넣었고 받은 기록도 그 값이면 재생 성적의 값과 낙찰을 그대로 쓴다. */
-function isSplit(firms: readonly PastSplitFirm[]): boolean {
+function isSplit(firms: readonly PastSplitFirm[], reservedCells: readonly number[]): boolean {
   if (firms.every((firm) => firm.ownCell === null)) return false;
   const [only] = firms;
-  return firms.length > 1 || (only!.recorded?.cell ?? only!.carriedCell ?? only!.elsewhereCell ?? only!.ownCell) !== only!.ownCell;
+  return firms.length + reservedCells.length > 1 || (only!.recorded?.cell ?? only!.carriedCell ?? only!.elsewhereCell ?? only!.ownCell) !== only!.ownCell;
 }
 
 function splitValueOf(

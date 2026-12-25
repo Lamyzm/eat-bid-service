@@ -11,7 +11,7 @@ const firm = (supplierPartyId: bigint, overrides: Partial<PastSplitFirm> = {}): 
   supplierPartyId, registeredBusinessId: supplierPartyId - 60n, ownCell: 9985, recorded: null, carriedCell: null, elsewhereCell: null, ...overrides,
 });
 const targetOf = (auction: PastAuction, firms: readonly PastSplitFirm[] = PARTIES.map((party) => firm(party))): PastSplitTarget =>
-  ({ auctionAttemptId: auction.id, openedAt: auction.openedAt, baseAmount: PAST_BASE, firms });
+  ({ auctionAttemptId: auction.id, openedAt: auction.openedAt, baseAmount: PAST_BASE, firms, reservedCells: [] });
 /** 2026-01부터 여섯 달, 달마다 30건이다. 석 달 창이면 90건이라 최소 공고 수(70)를 넘는다. */
 const history = () => [...pastAuctionsFrom("2026-01", 6, 30, PARTIES)];
 const inJune = (auctions: readonly PastAuction[]) => auctions.filter((auction) => auction.openedAt.toString().startsWith("2026-06"));
@@ -51,6 +51,20 @@ describe("지난 공고의 나눈 값 보관", () => {
     await ask(firm(71n), firm(72n, { recorded: { cell: 9970, sequence: 1 } }));
     await ask(firm(72n), firm(71n));
     expect(asked).toHaveLength(3);
+    await cached.resolve({ supplierPartyIds: PARTIES, targets: [{ ...targetOf(targets[0]!, [firm(71n), firm(72n)]), reservedCells: [9991] }] });
+    expect(asked).toHaveLength(4);
+  });
+
+  test("공고 사실을 아직 찾지 못한 답은 남기지 않아 수집된 뒤에 바로 보인다", async () => {
+    const auctions = history();
+    const [late] = inJune(auctions);
+    const cached = (known: readonly PastAuction[]) => counting(new MemoryPastNoticeReader([...known])).counted;
+    let source = cached(auctions.filter((auction) => auction !== late));
+    const splits = new CachedPastSplits({ resolve: (input) => source.resolve(input) }, fixedClock(NOW));
+    const input = { supplierPartyIds: PARTIES, targets: [targetOf(late!)] };
+    expect((await splits.resolve(input)).get(late!.id)).toBeNull();
+    source = cached(auctions);
+    expect((await splits.resolve(input)).get(late!.id)!.size).toBe(3);
   });
 
   test("실패한 계산은 남기지 않는다", async () => {

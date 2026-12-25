@@ -1,7 +1,8 @@
 /**
  * @module 책임: 지난 공고의 나눈 값을 공고마다 프로세스 안에서 재사용하는 port 장식자이며, 열쇠와 수명을 소유한다(ADR 0142, ADR 0113 결정 3).
  *
- * 열쇠에 공고와 그 공고의 업체·모델 값 칸·배정 기록 칸이 모두 들어 있어 답을 완전히 정한다. 새 재생 성적이나 새 배정으로 칸이 바뀌면 열쇠가 바뀐다. 답은
+ * 열쇠에 공고와 그 공고의 업체·모델 값 칸·배정 기록 칸이 모두 들어 있어, 새 재생 성적이나 새 배정으로 칸이 바뀌면 열쇠가 바뀐다. 열쇠에 없는 재료는 개찰 사실뿐이고
+ * 그 정정은 수명이 지나야 보인다. 개찰 사실을 아직 찾지 못한 공고는 보관하지 않아 수집되는 대로 보인다. 답은
  * 공개 개찰 사실에서 셈한 칸과 낙찰 여부뿐이고 계정 번호를 담지 않는다. 볼 수 있는 업체인지는 부르기 전에 use case가 판정한다.
  */
 import { hours, type Clock, type ElapsedMilliseconds } from "@eatbid/domain";
@@ -32,7 +33,7 @@ export class CachedPastSplits implements PastSplits {
       const split = computed!.then((splits) => splits.get(target.auctionAttemptId) ?? null);
       this.#known.set(key, split);
       // 실패한 계산을 남기면 수명 동안 같은 실패가 되풀이된다.
-      split.catch(() => this.#known.delete(key));
+      split.then((found) => { if (found === null) this.#known.delete(key); }, () => this.#known.delete(key));
       return [target.auctionAttemptId, split] as const;
     });
     const known = found.flatMap((entry) => entry.split === undefined ? [] : [[entry.target.auctionAttemptId, entry.split] as const]);
@@ -48,5 +49,5 @@ function keyOf(target: PastSplitTarget): string {
       firm.carriedCell ?? "", firm.elsewhereCell ?? "",
     ].join(","))
     .sort();
-  return `${target.auctionAttemptId}|${target.baseAmount.amount}|${firms.join(";")}`;
+  return `${target.auctionAttemptId}|${target.baseAmount.amount}|${firms.join(";")}|${[...target.reservedCells].sort().join(",")}`;
 }

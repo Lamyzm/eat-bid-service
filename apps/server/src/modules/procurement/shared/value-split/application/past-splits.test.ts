@@ -10,7 +10,7 @@ const firm = (supplierPartyId: bigint, overrides: Partial<PastSplitFirm> = {}): 
   supplierPartyId, registeredBusinessId: supplierPartyId - 60n, ownCell: 9985, recorded: null, carriedCell: null, elsewhereCell: null, ...overrides,
 });
 const targetOf = (auction: PastAuction, firms: readonly PastSplitFirm[] = PARTIES.map((party) => firm(party))): PastSplitTarget =>
-  ({ auctionAttemptId: auction.id, openedAt: auction.openedAt, baseAmount: PAST_BASE, firms });
+  ({ auctionAttemptId: auction.id, openedAt: auction.openedAt, baseAmount: PAST_BASE, firms, reservedCells: [] });
 /** 2026-01부터 여섯 달, 달마다 30건이다. 석 달 창이면 90건이라 최소 공고 수(70)를 넘는다. */
 const history = () => [...pastAuctionsFrom("2026-01", 6, 30, PARTIES)];
 const inJune = (auctions: readonly PastAuction[]) => auctions.filter((auction) => auction.openedAt.toString().startsWith("2026-06"));

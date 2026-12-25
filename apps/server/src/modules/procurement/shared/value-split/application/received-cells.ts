@@ -40,6 +40,19 @@ export function receivedIn(state: ValueSplitState): ReceivedIn {
   };
 }
 
+/**
+ * 계정의 지금 활성 업체(`activeNumbers`)가 아닌 사업장이 이 공고에서 받은 칸이다. 해지한 사업장이 받은 값으로 이미 넣었을 수 있어, 앞으로 넣을 공고처럼
+ * 남은 사업장에 다시 주지 않는다.
+ */
+export function reservedIn(state: ValueSplitState, activeNumbers: ReadonlySet<string>): (auctionAttemptId: bigint, baseAmount: Money) => readonly number[] {
+  const received = receivedIn({ ...state, elsewhere: [] });
+  const byAuction = byAuctionOf(state.assignments.filter((entry) => !activeNumbers.has(entry.businessNumber)));
+  return (auctionAttemptId, baseAmount) => [...new Set((byAuction.get(auctionAttemptId) ?? []).map((entry) => entry.businessNumber))].flatMap((number) => {
+    const { recorded, last } = received(new Set([number]), auctionAttemptId, baseAmount);
+    return (recorded ?? last) === null ? [] : [(recorded ?? last)!.cell];
+  });
+}
+
 /** 배수 하나가 이 공고에서 뜻하는 %와 원 금액이다. 나누는 공고는 하한 90%뿐이다. */
 export function cellValueOf(cell: number, baseAmount: Money): LedgerValue {
   const rate = positionBaseRelativeRate(LEARNED_PICK_FLOOR_RATE as BidRate, multipleText(cell));

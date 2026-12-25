@@ -57,6 +57,8 @@ export interface MyAuctionReplayValuesQuery {
 export interface MyAuctionReplayValuesRecord {
   readonly asOf: Temporal.Instant;
   readonly calculationVersion: string;
+  /** 나눈 공고가 들었으면 그 규칙의 판이다. 이 값을 받아 싣는 확장 패널이 자기 계산 판에도 붙인다. */
+  readonly splitRule: string | null;
   readonly registeredBusinessId: bigint;
   readonly roundSummaryBuildId: bigint | null;
   readonly replayBuild: ReplayValuesRecord["build"];
@@ -105,6 +107,7 @@ export class GetMyAuctionReplayValues {
     return {
       asOf,
       calculationVersion: splitCalculationVersion(AUCTION_LEDGER_CALCULATION_VERSION, replay.splitRule),
+      splitRule: replay.splitRule,
       registeredBusinessId: query.registeredBusinessId,
       roundSummaryBuildId: read.facts.roundSummaryBuildId,
       replayBuild: replay.build,

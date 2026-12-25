@@ -188,7 +188,7 @@ export class MyResultTallyReader {
         replay: valued ? replayOf(row, replay.values) : REPLAY_NOT_COMPUTED,
         wonAmount: row.wonAmount,
         winnerPartyId: row.winnerPartyId,
-        ...(options.withModels === true && row.partyFact !== null ? { models: valued ? modelsOf(row.partyFact, replay.read) : NO_MODELS } : {}),
+        ...(options.withModels === true && row.partyFact !== null ? { models: valued ? modelsOf(row.partyFact, replay.unsplit) : NO_MODELS } : {}),
       });
     }
     return { selected: read.selected, tallies, roundSummary: read.roundSummary, replayBuild: replay.build, splitRule: replay.splitRule };

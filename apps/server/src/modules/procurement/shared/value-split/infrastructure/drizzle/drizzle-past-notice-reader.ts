@@ -11,7 +11,7 @@ import { kstMonth } from "../../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../../domain/learned-pick-table";
 import { FLOOR_RELATIVE_RATIO_SCALE, floorRelativeRatio } from "../../../../domain/market-position-pick";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
-import { ownMarketRevisions } from "../../../../infrastructure/drizzle/drizzle-market-round-reader";
+import { COMPARABLE_BID, DRAWN_PLANNED_AMOUNT, FLOOR_RELATIVE_BID, ownMarketRevisions } from "../../../../infrastructure/drizzle/drizzle-market-round-reader";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
 import type { PastNoticeReader } from "../../application/past-splits";
 import type { PastNotice, PastSubmission } from "../../domain/past-value-split";
@@ -72,7 +72,7 @@ export function pastSubmissionsQuery(query: Parameters<PastNoticeReader["submiss
 /** 공고마다 투찰 배치를 한 번만 읽는다. 업체마다 따로 읽으면 함께 넣은 공고의 명단을 업체 수만큼 다시 읽는다. */
 export function pastNoticesQuery(query: Parameters<PastNoticeReader["notices"]>[1]): SQL {
   const parties = sql`${bigintArrayLiteral(query.supplierPartyIds)}::bigint[]`;
-  const comparable = sql`filter (where bid.bid_rate > 0 and bid.bid_rate < 200)`;
+  const comparable = sql`filter (where ${COMPARABLE_BID})`;
   const byRate = sql`order by bid.bid_rate, bid.roster_ordinal`;
   return sql`
     with ${ownMarketRevisions({ ...query, floorRate: LEARNED_PICK_FLOOR_RATE as BidRate }, parties)}
@@ -80,12 +80,11 @@ export function pastNoticesQuery(query: Parameters<PastNoticeReader["notices"]>[
            to_char(latest.opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as opened_month_kst,
            round(latest.base_amount, 2)::text as base_amount, round(latest.planned_amount, 2)::text as planned_amount,
            array_agg(distinct bid.supplier_party_id::text) filter (where bid.supplier_party_id = any(${parties})) as account_parties,
-           array_agg(round((bid.bid_rate / latest.floor_rate) * (latest.planned_amount / latest.base_amount),
-                           ${FLOOR_RELATIVE_RATIO_SCALE}::int)::text ${byRate}) ${comparable} as ratios,
+           array_agg(${FLOOR_RELATIVE_BID} ${byRate}) ${comparable} as ratios,
            array_agg(case when bid.supplier_party_id = any(${parties}) then bid.supplier_party_id::text else '' end ${byRate}) ${comparable} as owners
       from latest
       join core.bid_submission bid on bid.auction_revision_id = latest.auction_revision_id
-     where latest.planned_amount / latest.base_amount between 0.969 and 1.031
+     where ${DRAWN_PLANNED_AMOUNT}
      group by latest.auction_attempt_id, latest.auction_revision_id, latest.opened_at, latest.base_amount, latest.planned_amount
     having bool_or(bid.supplier_party_id = any(${parties}))`;
 }

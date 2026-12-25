@@ -124,7 +124,7 @@ export class GetMyAuctionModelValues {
     // 업체로 이어진 사업장의 업체만 재생 성적에 묻는다. 나누기가 켜져 있으면 같은 계정의 다른 사업장 값도 함께 읽고, 다른 계정의 업체는 묻지 않는다. 달 성적은
     // 하한 90% 회차가 없어도 읽는다 — 선정(상세가 처음 켜는 방식)의 재료다.
     const parties = partiesOf(read.businesses);
-    const { build, values: recommended, read: replay, splitRule } = await this.replay.read({
+    const { build, values: recommended, unsplit: replay, splitRule } = await this.replay.read({
       workspaceId,
       facts: parties.flatMap((supplierPartyId) => read.opened.map((fact) => ({ ...fact, supplierPartyId }))),
       withMonths: { supplierPartyIds: parties, auctionAttemptIds: query.auctionAttemptIds },

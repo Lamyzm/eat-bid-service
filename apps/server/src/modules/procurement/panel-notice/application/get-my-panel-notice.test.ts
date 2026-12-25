@@ -71,12 +71,18 @@ function harness(options: {
   readonly rounds?: readonly AuctionLedgerFactRecord[];
   readonly replay?: LedgerReplay;
   readonly given?: object;
+  /** 계정의 다른 사업장이 마감 전에 받은 값이다. 물은 사업장 순서대로다. */
+  readonly siblingsGiven?: readonly object[];
+  readonly splitsValues?: boolean;
+  /** 재생 성적의 값이 나눈 값이면 그 규칙의 판이다. */
+  readonly splitRule?: string | undefined;
   readonly businesses?: readonly ReturnType<typeof linked>[];
   readonly failLedger?: boolean;
 } = {}) {
   const calls: string[] = [];
   const windows: { openedFrom: string; openedBefore: string }[] = [];
   const outcomeInputs: object[] = [];
+  const givenTo: (bigint | null)[][] = [];
   const called = <Value>(name: string, value: Value): Value => { calls.push(name); return value; };
   const subject = new GetMyPanelNotice({
     snapshot: createUnitOfWork({ transaction: (work) => work({} as never) }),
@@ -111,14 +117,24 @@ function harness(options: {
     replay: {
       execute: () => Effect.succeed(called("replay", {
         replayBuild: { buildId: 5441n },
+        splitRule: options.splitRule ?? null,
         values: [{ auctionAttemptId: 900n, replay: options.replay ?? { state: "none", reason: "not-computed" } }],
       } as never)),
     },
-    given: { decide: async () => called("given", { rows: [{ eatbid: options.given ?? givenValue }] } as unknown as BeforeOpening) },
+    given: {
+      decide: async ({ businesses }) => {
+        givenTo.push(businesses.map((business) => business.supplierPartyId));
+        const cells = [options.given ?? givenValue, ...options.siblingsGiven ?? []];
+        return called("given", {
+          rows: businesses.map(({ registeredBusinessId }, index) => ({ registeredBusinessId, eatbid: cells[index] })),
+        } as unknown as BeforeOpening);
+      },
+    },
+    splitsValues: options.splitsValues ?? false,
     clock: fixedClock(Temporal.Instant.from(options.now ?? "2026-11-05T06:00:00Z")),
   });
   const run = () => new EffectRunner().run(subject.execute({ workspaceId: 4n, registeredBusinessId: BUSINESS.registeredBusinessId, bidNo: BID_NO }));
-  return { run, calls, windows, outcomeInputs };
+  return { run, calls, windows, outcomeInputs, givenTo };
 }
 
 async function openedRecord(options: Parameters<typeof harness>[0] = {}) {
@@ -223,6 +239,15 @@ describe("패널 공고 기록 — 마감 뒤", () => {
     expect(record.eatbid).toMatchObject({ verdict: "below-floor" });
   });
 
+  test("다시 계산한 값이 나눈 값이면 계산 판에 나누기 규칙의 판을 붙인다", async () => {
+    const replay = { state: "value", modelId: "k2", value: amountOf("90.0015", "900015.00"), won: true } as unknown as LedgerReplay;
+    const versionOf = async (splitRule?: string) => {
+      const response = toMyPanelNoticeResponse(await openedRecord({ replay, splitRule }));
+      return "meta" in response ? response.meta.calculationVersion : null;
+    };
+    expect([await versionOf(), await versionOf("past-split-1")]).toEqual(["panel-notice-1", "panel-notice-1+past-split-1"]);
+  });
+
   test("명단이 다른 판이면 다시 계산한 값의 하한미달을 회차 요약의 하한으로 가리고, 그것도 모르면 판정을 비운다", async () => {
     const replay = { state: "value", modelId: "k2", value: amountOf("89.9000", "899000.00"), won: false } as unknown as LedgerReplay;
     const outcome = opened({ bidderCount: 5 });
@@ -235,6 +260,36 @@ describe("패널 공고 기록 — 마감 뒤", () => {
     expect((await openedRecord()).eatbid).toMatchObject({ modelId: "v6", basis: "served-before-close", verdict: "won" });
     expect((await openedRecord({ given: { ...givenValue, basis: "at-close" } })).eatbid).toMatchObject({ basis: "at-close" });
     expect((await openedRecord({ given: { kind: "not-offered" } })).eatbid).toEqual({ state: "none", reason: "not-offered" });
+  });
+
+  test("값을 나누는 서버에서는 함께 넣은 내 다른 사업장도 받은 값으로 바꿔 견준다", async () => {
+    const sibling = linked(7701n);
+    const absent = linked(7799n);
+    const at = (rate: string, amount: string) => ({
+      ...givenValue, assigned: true, position: { baseRelativeRate: baseRelativeBidRate(canonicalDecimal(rate, 4)), amount: won(amount) },
+    });
+    const read = async (given: object, siblingGiven: object, splitsValues = true) => {
+      const { run, givenTo } = harness({ splitsValues, given, siblingsGiven: [siblingGiven], businesses: [BUSINESS, sibling, absent] });
+      const record = await run();
+      if (record.state !== "opened" || record.eatbid.state !== "value") throw new Error("값이 있어야 한다");
+      return { verdict: record.eatbid.verdict, version: toMyPanelNoticeResponse(record), givenTo };
+    };
+    const versionOf = ({ version }: Awaited<ReturnType<typeof read>>) => "meta" in version ? version.meta.calculationVersion : null;
+    // 형제(7701)는 실제로 900,020원을 넣어 낙찰했다. 받은 값이 900,500원이면 900,300원을 받은 이 사업장이 낙찰이고, 형제 쪽에서 보면 졌다.
+    const [mine, theirs] = [at("90.0300", "900300.00"), at("90.0500", "900500.00")];
+    const split = await read(mine, theirs);
+    expect(split).toMatchObject({ verdict: "won", givenTo: [[PARTY, 7701n]] });
+    expect(versionOf(split)).toBe("panel-notice-1+past-split-1");
+    expect((await read(theirs, mine)).verdict).toBe("lost");
+    // 열지 않고 넣어 배정받지 않은 사업장이 있으면 성적이 나올 때 값이 달라지므로 낙찰을 가리지 않는다. 하한미달은 형제와 상관없다.
+    const unopened = { ...theirs, assigned: undefined };
+    expect((await read(mine, unopened)).verdict).toBeNull();
+    expect((await read(unopened, mine)).verdict).toBeNull();
+    expect((await read(at("89.0000", "890000.00"), unopened)).verdict).toBe("below-floor");
+    // 꺼진 서버는 형제를 묻지 않고 실제 투찰과 견준다.
+    const off = await read(mine, theirs, false);
+    expect(off).toMatchObject({ verdict: "lost", givenTo: [[PARTY]] });
+    expect(versionOf(off)).toBe("panel-notice-1");
   });
 
   test("88% 공고에는 eatbid 값을 묻지 않는다", async () => {

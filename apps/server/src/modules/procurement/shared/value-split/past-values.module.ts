@@ -23,7 +23,7 @@ import { DrizzleValueSplitStore } from "./infrastructure/drizzle/drizzle-value-s
   providers: [{
     provide: AccountReplayValues,
     inject: [REPLAY_VALUE_READER, READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK, ENVIRONMENT],
-    // 스위치가 꺼져 있으면 배정 표도 공고 사실도 읽지 않는다(ADR 0142 결정 9).
+    // 스위치가 꺼져 있으면 배정 표도 공고 사실도 읽지 않는다(ADR 0142 결정 10).
     useFactory: (replay: ReplayValueReader, snapshot: UnitOfWork, businesses: RegisteredBusinessReader, clock: Clock, environment: Environment) =>
       new AccountReplayValues(replay, environment.valueSplitEnabled
         ? {
