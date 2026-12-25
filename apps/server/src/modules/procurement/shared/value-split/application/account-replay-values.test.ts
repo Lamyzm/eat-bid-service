@@ -63,7 +63,7 @@ describe("계정의 지난 eatbid 값", () => {
   test("스위치가 꺼졌으면 재생 성적의 값을 그대로 낸다", async () => {
     const { off, replay, june } = harness();
     const facts = [...all(june), factOf(june[0]!, 71n, { auctionAttemptId: 9n, floorRate: bidRate(canonicalDecimal("88.000", 3)) })];
-    expect(await off.read({ workspaceId: WORKSPACE, facts })).toEqual(await readReplayValues(replay, facts));
+    expect(await off.read({ workspaceId: WORKSPACE, facts })).toEqual({ ...await readReplayValues(replay, facts), splitRule: null });
   });
 
   test("셋이 함께 넣은 공고마다 값이 모두 다르고 낙찰은 많아야 한 곳이다", async () => {

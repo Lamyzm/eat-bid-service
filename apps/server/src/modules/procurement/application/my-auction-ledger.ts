@@ -15,7 +15,7 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { kstDayAfter, kstDayStart, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthsBetween, kstMonthStart, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
-import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
+import { AccountReplayValues, splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
 import { AUCTION_LEDGER_CALCULATION_VERSION, insidePass, type AuctionLedgerRowRecord } from "./auction-ledger-row";
 import { REPLAY_NOT_COMPUTED, replayKey } from "./auction-ledger-replay";
@@ -246,7 +246,7 @@ export class GetMyAuctionLedger {
       : undefined;
     return {
       asOf,
-      calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(AUCTION_LEDGER_CALCULATION_VERSION, replay?.splitRule ?? null),
       month,
       months: monthsOf(read, asOf),
       insidePass: insidePass(read.passPeriods, kstMonthStart(month)),

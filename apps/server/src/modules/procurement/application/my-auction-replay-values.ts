@@ -12,7 +12,7 @@ import type { TransactionHandle, UnitOfWork } from "../../../platform/database/u
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
-import type { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
+import { type AccountReplayValues, splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 import { AUCTION_LEDGER_CALCULATION_VERSION } from "./auction-ledger-row";
 import {
   REPLAY_NOT_COMPUTED,
@@ -104,7 +104,7 @@ export class GetMyAuctionReplayValues {
     const replay = await this.replay.read({ workspaceId, facts: replayable });
     return {
       asOf,
-      calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(AUCTION_LEDGER_CALCULATION_VERSION, replay.splitRule),
       registeredBusinessId: query.registeredBusinessId,
       roundSummaryBuildId: read.facts.roundSummaryBuildId,
       replayBuild: replay.build,

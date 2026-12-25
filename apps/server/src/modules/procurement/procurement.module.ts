@@ -123,6 +123,7 @@ import { DrizzleClosedNoticeReader } from "./panel-notice/infrastructure/drizzle
 import { PanelNoticeController } from "./panel-notice/presentation/http/panel-notice.controller";
 import { OpeningDayModule } from "./opening-day/opening-day.module";
 import { AccountReplayValues } from "./shared/value-split/application/account-replay-values";
+import { ReceivedValues } from "./shared/value-split/application/received-values";
 import { PastValuesModule } from "./shared/value-split/past-values.module";
 import { BidHistorySummaryModule } from "./bid-history-summary/bid-history-summary.module";
 import { FindMyFloorBids } from "./application/find-my-floor-bids";
@@ -841,7 +842,7 @@ const getMyAuctionOutcomeProvider = {
   provide: GetMyAuctionOutcome,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER,
-    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK, DecideBeforeOpeningValues,
+    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK, DecideBeforeOpeningValues, ReceivedValues,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -853,7 +854,8 @@ const getMyAuctionOutcomeProvider = {
     learned: LearnedPickReader,
     clock: Clock,
     beforeOpening: DecideBeforeOpeningValues,
-  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock, beforeOpening),
+    received: ReceivedValues,
+  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock, beforeOpening, received),
 };
 
 // 공고 상세 머리의 재공고다(#1245 D7). `open-auctions/` 기능 폴더는 옛 자리 공고 조회와 함께 옮기는 중이라 이 모듈에 둔다(ADR 0131 결정 5).

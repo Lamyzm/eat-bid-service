@@ -13,7 +13,7 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import type { ResultSeenCursorReader } from "../../account/application/result-seen-cursor-repository";
 import { kstDateOf, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthsBetween, kstMonthStart, shiftKstMonth, type KstMonth } from "../domain/kst-month";
-import type { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
+import { type AccountReplayValues, splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 import type { AuctionLedgerReader } from "./auction-ledger-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { RESULT_PERIODS_CALCULATION_VERSION } from "./get-my-result-periods";
@@ -154,7 +154,7 @@ export class GetMyHome {
       asOf,
       today,
       month,
-      calculationVersion: MY_HOME_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(MY_HOME_CALCULATION_VERSION, tally.splitRule ?? lines.splitRule),
       businesses: tally.selected.map((business) => ({
         registeredBusinessId: business.registeredBusinessId,
         linked: business.supplierPartyId !== null,
@@ -202,6 +202,7 @@ export class GetMyHome {
     readonly region: MyHomeRegionRecord | null;
     readonly roundSummary: RoundSummaryBasis | null;
     readonly replayBuild: MyHomeRecord["replayBuild"];
+    readonly splitRule: string | null;
   }> {
     const openedFrom = kstMonthStart(spans.rowsFrom);
     const read = await this.snapshot.run(async (handle) => {
@@ -236,6 +237,7 @@ export class GetMyHome {
       region: read.region,
       roundSummary: read.roundSummary,
       replayBuild: replay.build,
+      splitRule: replay.splitRule,
     };
   }
 

@@ -23,7 +23,7 @@ import type { MyAuctionLedgerReader } from "../../application/my-auction-ledger-
 import { myAuctionLedgerResultOf, type MyAuctionLedgerResult } from "../../application/my-auction-ledger-result";
 import type { KstDate } from "../../domain/kst-day";
 import { rosterPublished } from "../../shared/roster-publication/application/roster-publication";
-import type { AccountReplayValues } from "../../shared/value-split/application/account-replay-values";
+import { type AccountReplayValues, splitCalculationVersion } from "../../shared/value-split/application/account-replay-values";
 import { OpeningDayNotOnCalendar, openingDayWindow, type OpeningDayWindow } from "./opening-day-window";
 import type { OwnSubmissionReader, OwnSubmissionRecord } from "./own-submission-reader";
 
@@ -97,7 +97,7 @@ export class GetMyOpeningDay {
     const representatives = representativeRowsOf(rows);
     return {
       asOf,
-      calculationVersion: MY_OPENING_DAY_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(MY_OPENING_DAY_CALCULATION_VERSION, replay.splitRule),
       day: window.day,
       roundSummaryBuildId: read.roundSummaryBuildId,
       replayBuild: replay.build,

@@ -54,6 +54,8 @@ export interface MyResultTallyRecord {
   readonly roundSummary: RoundSummaryBasis | null;
   /** 다시 계산한 값을 읽은 재생 성적 활성 build다. 물을 공고가 없었거나 성적 build가 없으면 null이다. */
   readonly replayBuild: ReplayValuesRecord["build"];
+  /** 사업장끼리 나눈 값이 들었으면 그 규칙의 판이다(ADR 0142). 없으면 null이다. */
+  readonly splitRule: string | null;
 }
 
 /** 창은 구간 첫 달 시작부터 끝 달의 장부 달 창(`monthWindow`, 지금에서 자름) 끝까지다 — 결과 장부와 경계를 한 곳에서 정한다. */
@@ -189,7 +191,7 @@ export class MyResultTallyReader {
         ...(options.withModels === true && row.partyFact !== null ? { models: valued ? modelsOf(row.partyFact, replay.read) : NO_MODELS } : {}),
       });
     }
-    return { selected: read.selected, tallies, roundSummary: read.roundSummary, replayBuild: replay.build };
+    return { selected: read.selected, tallies, roundSummary: read.roundSummary, replayBuild: replay.build, splitRule: replay.splitRule };
   }
 
   private async readSnapshot(handle: TransactionHandle, input: MyResultTallyInput): Promise<SnapshotRead> {

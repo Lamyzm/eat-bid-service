@@ -14,7 +14,7 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { organizationId as toOrganizationId } from "../domain/organization-id";
-import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
+import { AccountReplayValues, splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import type { CodeReferenceRecord } from "./auction-reader";
 import {
@@ -158,7 +158,7 @@ export class GetAuctionLedger {
     });
     return {
       asOf,
-      calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(AUCTION_LEDGER_CALCULATION_VERSION, replay?.splitRule ?? null),
       window,
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,

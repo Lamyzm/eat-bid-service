@@ -8,8 +8,13 @@ import { positionAmount, scaled } from "../../../domain/bid-position-rule";
 import { kstMonthOf, type KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { FLOOR_RELATIVE_RATIO_SCALE, multipleText, type FloorRelativeRatio } from "../../../domain/market-position-pick";
-import { planValueSplit, turnOf } from "./plan-value-split";
+import { planValueSplit, turnOf, VALUE_SPLIT_RULE_VERSION } from "./plan-value-split";
 import type { SplitGain } from "./split-gain";
+
+/**
+ * 지난 공고를 나눈 규칙의 판이다. 배정 규칙이 바뀌면 함께 바뀌고, 순서나 낙찰 판정처럼 지난 공고에만 있는 규칙을 바꾸면 앞 이름을 올린다(AGENTS 7).
+ */
+export const PAST_SPLIT_RULE_VERSION = `past-${VALUE_SPLIT_RULE_VERSION}`;
 
 /** 계정의 업체 하나가 이 공고에서 값을 정할 때 쓰는 재료다. */
 export interface PastSplitFirm {
