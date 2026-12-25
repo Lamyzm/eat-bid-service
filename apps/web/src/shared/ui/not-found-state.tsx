@@ -10,7 +10,7 @@ import { StatePage } from './state-page';
 
 const CODE = 'page.not-found';
 
-/** 화면 머리 아래에 들어가면 `headingLevel={2}`다. 결과 화면은 누구나 여는 첫 화면이라 돌아갈 곳으로 둔다. */
+/** 화면 머리 아래에 들어가면 `headingLevel={2}`다. 돌아갈 곳은 단추 이름대로 결과 화면이다. */
 export function NotFoundState({ headingLevel = 1 }: { readonly headingLevel?: 1 | 2 }) {
   return (
     <StatePage

@@ -47,7 +47,7 @@ function MonthRow({
       <th scope='row' className='pl-4 text-start font-semibold'>
         {link ? (
           <Link
-            href={buildResultsRoute({ businessId: null, month: cell.month })}
+            href={buildResultsRoute({ businessIds: [], month: cell.month })}
             aria-label={`${cell.yearText ?? ''}${cell.yearText === null ? '' : ' '}${cell.monthText} 결과`}
             className='text-brand-strong hover:underline'
           >

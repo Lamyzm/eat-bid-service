@@ -1,13 +1,14 @@
 /**
- * @module 책임: 사이드 패널이 background에 보내는 요청(Server 여섯 부르기, 사이트 화면·도움말 열기)을 받고 확인해 처리하는 background 칸의
+ * @module 책임: 사이드 패널이 background에 보내는 요청(Server 일곱 부르기, 사이트 화면·도움말 열기)을 받고 확인해 처리하는 background 칸의
  * 메시지 경계를 소유한다.
  */
-import { myBusinessBidValueV1Operations, myBusinessEatObservationV1Operations } from '@eatbid/contracts/api/v1/me';
+import { myBusinessBidValueV1Operations, myBusinessEatObservationV1Operations, myPanelNoticeV1Operations } from '@eatbid/contracts/api/v1/me';
 import { z } from 'zod';
 
 import type { ServerClient, ServerResult } from './server-client';
 
 const bidValueOperation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
+const panelNoticeOperation = myPanelNoticeV1Operations.getMyPanelNotice;
 const observationOperation = myBusinessEatObservationV1Operations.recordMyBusinessEatObservation;
 
 /** 공고 id는 우리 양의 정수 id 글자다. 경로 한 칸에만 끼우므로 숫자 밖 글자(`/`·`..`)는 받지 않는다. */
@@ -26,6 +27,11 @@ const panelRequestSchema = z.discriminatedUnion('type', [
     type: z.literal('eatbid:bid-value'),
     businessId: bidValueOperation.pathSchema.shape.businessId,
     bidNo: bidValueOperation.querySchema.shape.bidNo,
+  }),
+  z.strictObject({
+    type: z.literal('eatbid:panel-notice'),
+    businessId: panelNoticeOperation.pathSchema.shape.businessId,
+    bidNo: panelNoticeOperation.querySchema.shape.bidNo,
   }),
   // 관측 본문은 계약 schema로 다시 확인한다. 꼴이 어긋난 본문(원문·사업자번호가 섞인 것)은 Server로 나가지 않는다.
   z.strictObject({
@@ -106,6 +112,7 @@ function serverCall(
     case 'eatbid:readiness': return client.readiness();
     case 'eatbid:eat-observation': return client.recordEatObservation(request.businessId, request.observation);
     case 'eatbid:bid-value': return client.bidValue(request.businessId, request.bidNo);
+    case 'eatbid:panel-notice': return client.panelNotice(request.businessId, request.bidNo);
   }
 }
 

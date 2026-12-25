@@ -92,7 +92,7 @@ async function registeredScreens(api: TestSql) {
   });
   const businesses = new DrizzleRegisteredBusinessReader();
   const ledgerFacts = new DrizzleAuctionLedgerReader();
-  const ledgerRows = new DrizzleMyAuctionLedgerReader(database);
+  const ledgerRows = new DrizzleMyAuctionLedgerReader();
   const replay = new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database));
   const tallies = new MyResultTallyReader(businesses, ledgerFacts, ledgerRows, new DrizzleResultPeriodReader(), replay);
   // 값은 이 시험이 보는 수가 아니다. 이용권이 없는 계정이라 읽을 값도 없다.

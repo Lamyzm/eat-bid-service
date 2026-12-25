@@ -1,4 +1,4 @@
-/** @module 책임: `내 지역 다른 공고`(`/results/others`)가 지난 30일 낙찰 총수와 낙찰 업체 실명을 보이고 줄을 더 펼치는지 확인한다. 이 화면을 걷는 일은 #1185가 맡는다. */
+/** @module 책임: `내 지역 최근 30일 낙찰`(`/results/others`)가 지난 30일 낙찰 총수와 낙찰 업체 실명을 보이고 줄을 더 펼치는지 확인한다. 이 화면을 걷는 일은 #1185가 맡는다. */
 import { expect, test } from '@playwright/test';
 
 import { expectOneAnswerNumber } from './support/screen-checks';
@@ -9,13 +9,13 @@ test.use({
   viewport: { width: 1366, height: 900 }
 });
 
-test('내 지역 다른 공고는 지난 30일 낙찰 총수와 낙찰 업체 실명을 보이고 30줄씩 더 펼친다', async ({
+test('내 지역 최근 30일 낙찰는 지난 30일 낙찰 총수와 낙찰 업체 실명을 보이고 30줄씩 더 펼친다', async ({
   page
 }) => {
   await page.goto('/results/others');
   await expect(page.getByText('지난 30일 낙찰')).toBeVisible();
   await expect(page.getByText(/개찰일 기준 지난 30일 · /)).toBeVisible();
-  const table = page.getByRole('table', { name: '내 지역 다른 공고 낙찰' });
+  const table = page.getByRole('table', { name: '내 지역 최근 30일 낙찰' });
   const rows = table.locator('[data-slot="award-row"]');
   await expect(rows).toHaveCount(30);
   await expect(table.getByText('가온축산(주)').first()).toBeVisible();

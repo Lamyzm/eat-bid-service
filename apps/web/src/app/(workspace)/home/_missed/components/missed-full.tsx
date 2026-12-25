@@ -3,6 +3,7 @@
 
 import Link from 'next/link';
 
+import { buildResultsRoute } from '@/routing/results';
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
@@ -12,6 +13,7 @@ import { Icons } from '@/shared/ui/icons';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
+import { usePickedBusinesses } from '@/app/(workspace)/home/_hooks/use-picked-businesses';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useMissedAuctions, type MissedAuctions } from '../hooks/use-missed-auctions';
 import { methodRows } from '../utils/present-methods';
@@ -71,8 +73,9 @@ function MissedSheet({ listed }: { readonly listed: ReadState<MissedAuctions> })
   }
 }
 
-/** 어디서 셌는지와, 방식마다의 성적까지 볼 화면으로 가는 단추다. 결과 화면(#1180)이 서면 그 안의 `eatbid 값이었다면 낙찰` 칸으로 잇는다. */
+/** 어디서 셌는지와, 방식마다의 성적까지 볼 결과의 `eatbid 값이었다면 낙찰` 칸을 고른 사업장 그대로 펼쳐 여는 단추다. */
 function Basis({ compared }: { readonly compared: number }) {
+  const { picked } = usePickedBusinesses();
   return (
     <div
       data-slot='missed-basis'
@@ -83,13 +86,13 @@ function Basis({ compared }: { readonly compared: number }) {
         <span className='whitespace-nowrap'>{formatCount(compared)} 기준</span>
       </p>
       <Link
-        href='/review'
+        href={buildResultsRoute({ businessIds: picked, open: 'model' })}
         className={cn(
           buttonVariants({ size: 'sm' }),
           'gap-0.5 bg-tile-ink pr-3 text-control text-tile-ground hover:bg-tile-ink/90 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tile-ink focus-visible:outline-solid'
         )}
       >
-        <span className='sr-only'>성적 </span>자세히 보기
+        <span className='sr-only'>결과 화면에서 </span>자세히 보기
         <Icons.chevronRight aria-hidden />
       </Link>
     </div>

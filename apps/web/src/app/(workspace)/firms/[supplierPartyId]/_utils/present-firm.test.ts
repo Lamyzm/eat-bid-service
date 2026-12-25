@@ -19,7 +19,7 @@ describe('업체 상세 머리·범위·요약(#1005)', () => {
     const heading = presentHeading(profile, none);
     expect(heading.name).toBe('가람축산');
     expect(heading.mine).toBeNull();
-    expect(heading.mainArea).toEqual({ text: '경남 양산시', href: '/analysis?r=7651' });
+    expect(heading.mainArea).toEqual({ text: '경남 양산시', href: '/work?area=7651' });
     expect(heading.facts).toEqual([
       { term: '마지막 투찰', detail: '11-25' },
       { term: '이전 이름', detail: '가람식품' }

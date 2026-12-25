@@ -68,6 +68,12 @@ test.describe('화면 숫자', () => {
     await expect(rank.getByRole('listitem').first()).toContainText(exactly(second!.count));
   });
 
+  test('놓쳤지만 칸의 자세히 보기는 고른 사업장 그대로 결과를 연다(#1403)', async ({ page }) => {
+    await openHome(page, { search: '?open=missed&biz=304,310' });
+    const link = frame(page, 'missed').getByRole('link', { name: '결과 화면에서 자세히 보기' });
+    await expect(link).toHaveAttribute('href', '/results?open=model&biz=304%2C310');
+  });
+
   test('놓쳤지만 칸을 펼치면 건수와 금액과 두 막대의 합이 원천과 같고, 달을 누르면 그달의 건수로 바뀐다', async ({
     page
   }) => {
@@ -80,9 +86,9 @@ test.describe('화면 숫자', () => {
     await expect(side).toContainText(`내 낙찰 ${items(year.mine)}`);
     await expect(side).toContainText(`eatbid 추천 ${items(year.won)}`);
     await expect(side).toContainText(`내가 넣은 공고 ${items(year.compared)} 기준`);
-    await expect(side.getByRole('link', { name: '성적 자세히 보기' })).toHaveAttribute(
+    await expect(side.getByRole('link', { name: '결과 화면에서 자세히 보기' })).toHaveAttribute(
       'href',
-      '/review'
+      '/results?open=model'
     );
 
     const october = recountMethod(

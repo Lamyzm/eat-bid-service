@@ -1,6 +1,6 @@
 /**
  * @module 책임: 계정 단위 공고 장부(결과 화면 `내 공고`)가 읽는 사실 — 업체들의 명단 투찰 회차 사실, 확장이 관측한 투찰의 회차 사실, 달 칩
- * 키, 회차 요약 build 사이 바뀐 줄 — 의 port와 record를 정의한다.
+ * 키 — 의 port와 record를 정의한다.
  *
  * 회차 하나의 사실은 사업장별·기관별 장부와 같은 SQL 조각(`ledgerRoundsCte`)이 센다 — 같은 공고가 화면마다 다른 값이 되지 않게(#307).
  */
@@ -41,16 +41,6 @@ export interface MyLedgerParties {
   readonly registeredBusinessIds: readonly bigint[];
 }
 
-export type MyLedgerArrivals =
-  | {
-    readonly kind: "rows";
-    readonly keys: readonly { readonly key: LedgerRowKey; readonly arrivedAt: Temporal.Instant | null }[];
-    readonly throughBuildId: bigint;
-  }
-  /** 보낸 build가 회수됐거나(행 없음) 회차 요약 build가 아니거나, 활성 build가 아직 없다. */
-  | { readonly kind: "unknown-build" }
-  | { readonly kind: "too-many" };
-
 /**
  * 회차는 모두 회차 요약(활성 build와 그 뒤 수집, ADR 0140)에서 고르고, 격리된 회차·개찰 시각 없는 회차는 읽지 않는다. 창은 회차 요약의 개찰
  * 시각으로 자른다. 한 읽기 스냅샷에서 부른다 — 달 칩과 표가 다른 시점을 보면 칩 수와 줄 수가 어긋난다.
@@ -72,12 +62,4 @@ export interface MyAuctionLedgerReader {
   }): Promise<readonly ObservedLedgerRoundRecord[]>;
   /** 달 칩을 셀 열쇠다. 위 두 읽기와 같은 회차 선택 규칙이다. */
   listMonthKeys(snapshot: TransactionHandle, input: AuctionLedgerWindow & MyLedgerParties): Promise<readonly LedgerMonthKeyRecord[]>;
-  /**
-   * 보낸 회차 요약 build와 지금 활성 build 사이에 회차 상태(요약 revision·명단 유무·낙찰 업체·결과가 보인 시각)가 바뀐 장부 줄 열쇠다.
-   * `limit`보다 많으면 `too-many`다.
-   */
-  listChangedKeys(input: AuctionLedgerWindow & MyLedgerParties & {
-    readonly sinceBuildId: bigint;
-    readonly limit: number;
-  }): Promise<MyLedgerArrivals>;
 }

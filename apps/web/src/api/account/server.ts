@@ -230,7 +230,7 @@ export async function getWorkBoardFromServer(
 
 export type { WorkBoardConditions, WorkBoardRead };
 
-/** 결과 화면 `내 지역 다른 공고` 첫 쪽이다. */
+/** 결과 화면 `내 지역 최근 30일 낙찰` 첫 쪽이다. */
 export async function listMyAreaAwardsFromServer(
   businessIds: readonly string[]
 ): Promise<MyAreaAwardsRead> {

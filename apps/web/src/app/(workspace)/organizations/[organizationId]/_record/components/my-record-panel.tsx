@@ -1,12 +1,13 @@
 /**
  * @module 책임: 이 학교에서 내 성적 판 — 사업장 고르기(사업장이 둘 이상일 때), 고른 사업장의 eatbid 값 낙찰과 내 값 낙찰을 분모와 함께,
- * `성적에서 보기` — 를 그린다. 사업장이 하나면 고르기 대신 그 이름 한 줄이다.
+ * `결과 화면에서 보기` — 를 그린다. 사업장이 하나면 고르기 대신 그 이름 한 줄이다.
  */
 'use client';
 
 import Link from 'next/link';
 
 import { BusinessPicker } from '@/entities/business-picker/components/business-picker';
+import { buildResultsRoute } from '@/routing/results';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { usePickedBusiness } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-picked-business';
@@ -118,10 +119,10 @@ export function MyRecordPanel({
         />
       </dl>
       <Link
-        href='/review'
+        href={buildResultsRoute({ businessIds: [picked.businessId], open: 'model' })}
         className='w-fit text-table font-semibold text-brand-strong hover:underline'
       >
-        성적에서 보기
+        결과 화면에서 보기
       </Link>
     </section>
   );

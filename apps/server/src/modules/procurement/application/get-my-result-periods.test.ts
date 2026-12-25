@@ -111,7 +111,6 @@ function harness(businesses: readonly RegisteredBusinessRecord[] = [business(3n,
     findObservedRounds: async (_snapshot, input) =>
       OBSERVED.filter((row) => input.registeredBusinessIds.includes(row.registeredBusinessId) && inWindow(row.round.openedAt, input)),
     listMonthKeys: async () => [],
-    listChangedKeys: async () => ({ kind: "unknown-build" }),
   };
   const windows: string[] = [];
   const results: ResultPeriodReader = {
@@ -159,7 +158,7 @@ describe("결과 기간 집계", () => {
         const ledger = await run(monthLedger.execute({
           workspaceId: WORKSPACE,
           query: {
-            month: kstMonth(month), businessIds: [business.registeredBusinessId], result: null, searchText: null, cursor: null, ids: null,
+            month: kstMonth(month), businessIds: [business.registeredBusinessId], result: null, searchText: null, cursor: null,
             includeBeforeOpening: false, includeBeforePass: false, includeOpeningDay: false,
           },
         }));

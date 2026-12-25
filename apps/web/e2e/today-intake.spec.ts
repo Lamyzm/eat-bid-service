@@ -312,7 +312,7 @@ test('시도를 누르면 두 칸이 그 시도로 걸러지고 다시 누르면
   await expect(school(notices(page), '동천유치원')).toBeVisible();
 });
 
-test('심화 분석 탭 줄은 오늘 수집이 맨 앞이고, 위 메뉴 심화 분석이 오늘 수집을 열며 켜져 있다', async ({
+test('심화 분석 탭 줄은 오늘 수집이 맨 앞이고, 위 메뉴에는 심화 분석이 없다(#1403)', async ({
   page
 }) => {
   await page.clock.install({ time: START });
@@ -322,11 +322,8 @@ test('심화 분석 탭 줄은 오늘 수집이 맨 앞이고, 위 메뉴 심화
   await expect(
     page.getByRole('navigation', { name: '심화 분석 보기' }).getByRole('link')
   ).toHaveText(['오늘 수집', '내 지역', '전국']);
-  const menu = page
-    .getByRole('navigation', { name: '주 메뉴' })
-    .getByRole('link', { name: '심화 분석' });
-  await expect(menu).toHaveAttribute('href', '/analysis/today');
-  await expect(menu).toHaveAttribute('aria-current', 'page');
+  const menu = page.getByRole('navigation', { name: '주 메뉴' });
+  await expect(menu.getByRole('link')).toHaveText(['홈', '결과', '넣을 공고']);
   await page.screenshot({ path: `${SHOTS}/today-first-tab-1366.png` });
 });
 

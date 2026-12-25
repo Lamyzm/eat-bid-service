@@ -1,5 +1,5 @@
 /**
- * @module 책임: 위 머리의 메뉴 넷과 내 계정 아래 탭을 같은 꼴(이름·지금 화면 표시)로 그린다. 지금 화면 판정은
+ * @module 책임: 위 머리의 메뉴와 내 계정 아래 탭을 같은 꼴(이름·지금 화면 표시)로 그린다. 지금 화면 판정은
  * 주소를 읽는 이 client leaf만 한다.
  */
 'use client';
@@ -15,8 +15,9 @@ import { isCurrentNavItem, type NavItem } from './nav-config';
 // 값·링크 몫이라 메뉴에 쓰지 않는다. 맨 위에서 투명한 머리는 바탕 위에 서서 회색 바탕만으로는 고른 칸이 옅게 보이므로 굵기가 색 말고도
 // 고른 칸을 말한다. 굵은 글자 폭은 보이지 않는 굵은 사본(`after:` 높이 0)이 미리 차지해, 고른 칸이 바뀌어도 메뉴 폭이 흔들리지 않는다.
 // 글자는 유리 머리 아래로 진한 판이 지나가도 읽히게 글자 2(시안 `--ink2`)다.
+// 켜진 칸도 가리키면 바탕이 한 단 진해진다 — 누를 수 있다는 표시다.
 const MENU_LINK =
-  'pressable inline-flex h-nav flex-col items-center justify-center rounded-nav px-nav text-label font-semibold whitespace-nowrap text-ink-2 after:invisible after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-label)] hover:bg-press hover:text-ink-1 aria-[current=page]:bg-press aria-[current=page]:font-bold aria-[current=page]:text-ink-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset';
+  'pressable inline-flex h-nav flex-col items-center justify-center rounded-nav px-nav text-label font-semibold whitespace-nowrap text-ink-2 after:invisible after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-label)] hover:bg-press hover:text-ink-1 aria-[current=page]:bg-press aria-[current=page]:font-bold aria-[current=page]:hover:bg-line aria-[current=page]:text-ink-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset';
 
 const TAB_LINK =
   'pressable block rounded-chip px-2.5 py-1.5 text-label font-semibold whitespace-nowrap text-ink-2 hover:bg-press hover:text-ink-1 aria-[current=page]:bg-line aria-[current=page]:font-bold aria-[current=page]:text-ink-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset';

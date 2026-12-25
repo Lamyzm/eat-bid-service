@@ -532,29 +532,32 @@ jobs:
         # 정상 runner에서는 아무것도 바꾸지 않는다.
         run: bash .github/scripts/ensure-ubuntu-apt-source.sh
       - name: Chromium 설치
+        id: chromium
         run: pnpm --filter @eatbid/web exec playwright install --with-deps chromium
+      # 앞 묶음이 실패해도 뒤 묶음을 돌린다. 한 번에 25분인 CI가 실패를 하나씩만 드러내면 고칠 때마다 한 회차가 더 든다. 설치가 실패하면 전처럼 시험을 돌리지 않는다.
       - name: 공통 shell·loading·오류 경계 검증
-        if: matrix.extra == 'foundation'
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'foundation' }}
         run: pnpm --filter @eatbid/web test:e2e:foundation
       - name: 홈 화면 검증
-        if: matrix.extra == 'home-guards'
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'home-guards' }}
         run: pnpm --filter @eatbid/web test:e2e:home
       - name: 공고 상세 화면 검증
-        if: matrix.extra == 'decision-cache-auth'
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'decision-cache-auth' }}
         run: pnpm --filter @eatbid/web test:e2e:decision
       - name: 화면 결함 막기(커서·hover·초점·흔들림·누를 때 멈춤)
         # #1166: 사장님이 12-20 운영에서 찾은 결함(cursor:auto 분절 단추, 화면 이동 때 머리띠 x 123→691px, 시도 바꿀 때 문서 높이
         # 1307→1453px, `전체 N곳` 열 때 345ms 멈춤)을 프로덕션 build와 운영 규모 fixture(사업장 12곳·긴 목록)에서 잰다. dev 모드는
         # 즉석 컴파일과 React 개발 검사가 메인 스레드를 잡아 숫자가 배포와 다르다. 옛 위반은 e2e/support/screen-guard-baseline.json.
-        if: matrix.extra == 'home-guards'
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'home-guards' }}
         run: pnpm --filter @eatbid/web test:e2e:guards
       - name: 오늘 화면 폭별 밀림 검증
         # EAT-158: foundation·decision과 같은 dev 모드 fixture 서버라 비용이 같다(로컬 실측 8개 22.4초).
         # 화면 묶음 시험 파일에는 serial·beforeAll이 없어 시험 단위로 나눈다(--fully-parallel). 일꾼은 config대로 1이다.
-        if: matrix.shard <= 3
-        run: pnpm --filter @eatbid/web test:e2e:today --fully-parallel --shard=${{ matrix.shard }}/3
+        # Playwright는 시작할 때 자기 산출물 폴더를 비운다. 같은 폴더를 쓰면 앞 묶음이 실패하고 남긴 증거가 지워지므로 따로 둔다.
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.shard <= 3 }}
+        run: pnpm --filter @eatbid/web test:e2e:today --fully-parallel --shard=${{ matrix.shard }}/3 --output=test-results/today
       - name: 프로덕션 build 캐시·무효화·서버 read 재사용 검증
-        if: matrix.extra == 'decision-cache-auth'
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'decision-cache-auth' }}
         # EAT-158: next build && next start로 돈다(ADR 0036 §4 — dev는 `use cache` 수명이 달라 증거가
         # 되지 않는다). server-read-reuse.spec.ts의 핵심 단언(서버가 세션을 정확히 한 번 읽는다, EAT-143의
         # 보장)은 이 config에서만 조건이 참이 된다. "next build가 필요해 비싸다"고 가정했지만 실측하니
@@ -567,13 +570,13 @@ jobs:
         # 붙일 필요가 없다. ubuntu-latest에 이미 있는 Docker만 있으면 된다.
         # #530: 같은 harness가 새 업체 한 바퀴(가입→운영자 지역·이용권→넣을 공고 값→확장 값)를 이어서 돈다. 확장을 이 Nest에 붙여
         # 다시 빌드해 가짜 eaT로 확인하므로 별도 job·컨테이너가 없다. 로컬 실측 +25초(55→80초).
-        if: matrix.extra == 'decision-cache-auth'
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'decision-cache-auth' }}
         run: pnpm --filter @eatbid/web test:e2e:auth
       - name: 첫 접속 속도 예산(합성 운영 규모 DB·갓 띄운 서버)
         # #1166: warm 측정은 증거가 아니다(#1162가 0.35초로 보고한 화면이 운영 첫 접속 8.8초). 일회용 PostgreSQL에 읽기 계획 검사와 같은
         # 합성 운영 규모 자료를 채우고 사업장 10곳 계정으로, 갓 띄운 Nest와 프로덕션 build web에서 화면마다 캐시 빈 첫 접속을 한 번씩 잰다.
         # 예산은 e2e/support/first-visit-budgets.ts가 소유한다. 위 인증 검증과 같은 Docker만 쓴다.
-        if: matrix.extra == 'decision-cache-auth'
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' && matrix.extra == 'decision-cache-auth' }}
         run: pnpm --filter @eatbid/web test:e2e:first-visit
       # 실패한 브라우저 검증은 locator 한 줄만 남기고 사라졌다. 2026-09-12에 같은 실패를 두고 로컬은
       # 초록이고 CI는 빨간 상태였는데, 화면이 그 순간 무엇이었는지 볼 방법이 없어 코드로 역추적해야 했다.

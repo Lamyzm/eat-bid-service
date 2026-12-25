@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 `내 지역 다른 공고` 표 틀(열 머리)과 개찰일 묶음 목록을 그린다. 넓은 창의 줄기 나눔은 `live-list`가 맡는다 — 이 목록은
+ * @module 책임: 결과 `내 지역 최근 30일 낙찰` 표 틀(열 머리)과 개찰일 묶음 목록을 그린다. 넓은 창의 줄기 나눔은 `live-list`가 맡는다 — 이 목록은
  * 즉시 반영이 없어 새 줄 강조·붙들기를 쓰지 않는다.
  */
 'use client';
@@ -114,7 +114,7 @@ export function AwardsList({ groups }: { readonly groups: readonly AwardGroupVie
   return (
     <div
       role='table'
-      aria-label='내 지역 다른 공고 낙찰'
+      aria-label='내 지역 최근 30일 낙찰'
       className='awards-streams mt-2'
       style={streamVars as CSSProperties}
     >

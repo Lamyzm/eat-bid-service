@@ -1,218 +1,214 @@
 /*
- * 사이드 패널 B안(#967 결정, #982 1단계)의 꼴이다. 겉모양은 웹 재설계의 최종 부품판(K1, 토스증권 PC 꼴 — 기획 §9)을 따른다: 판은 흰 면·반경 12·
- * 고리 그림자, 판 사이 12, 칸 제목 14/700, 보조 글 13, eatbid 값은 파랑 32/700(화면에 하나), 넣기 단추 48·반경 10·14/600, 줄 높이 40,
- * 확인표는 요약 상자(지면 회색·반경 16). 글자는 13 아래로 내리지 않고 굵기는 700까지다.
+ * 사이드 패널의 꼴이다(#1390 확정 시안). 화면 하나가 색 판(위)과 흰 면(아래) 둘로 나뉘고, 판의 색이 상태를 말한다: 청록은 eatbid 값, 파랑은 내 투찰,
+ * 회색은 값이 없는 상태다. 호박색은 다른 업체의 낙찰에만 쓴다. 판의 높이는 상태가 바뀌어도 같아 아래 줄이 밀리지 않는다. 초록은 쓰지 않는다.
  *
- * 색 토큰은 사이트 토큰 정본 apps/web/src/styles/themes/eatbid.css의 밝게(:root) 값을 같은 이름으로 그대로 쓴다. 확장은 사이트
- * CSS를 불러올 수 없는 별도 배포 단위라 값을 옮겨 적고, 같은지는 tokens.test.ts가 지킨다. 초록은 쓰지 않는다.
+ * 색 토큰은 사이트 토큰 정본 apps/web/src/styles/themes/eatbid.css의 밝게(:root) 값을 같은 이름으로 그대로 쓴다. 확장은 사이트 CSS를 불러올 수
+ * 없는 별도 배포 단위라 값을 옮겨 적고, 같은지는 tokens.test.ts가 지킨다. 글꼴 파일은 사이트가 쓰는 것을 확장 안에 함께 묶는다 — 바깥에서 불러오지
+ * 않는다(ADR 0077). 라이선스 글은 public/fonts에 있다.
  */
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../../web/src/styles/fonts/PretendardVariable.woff2') format('woff2-variations');
+}
+
 :root {
-  --eb-brand: #1f6fe5;
-  --eb-brand-strong: #1b64da;
-  --eb-brand-weak: #e8f3ff;
-  --eb-on-brand: #ffffff;
   --eb-ink-1: #191f28;
   --eb-ink-2: #4e5968;
   --eb-ink-3: #636f84;
+  --eb-ink-4: #8b95a1;
   --eb-line: #e2e7ef;
-  --eb-press: #eef2f8;
-  --eb-surface: #f4f6fa;
   --eb-panel: #ffffff;
-  --eb-caution-weak: #fff3df;
-  /* 부품판(K1) 치수 */
-  --gap: 12px;
-  --row: 40px;
-  --row-r: 8px;
-  --panel-r: 12px;
-  --sum-r: 16px;
-  --cta-h: 48px;
-  --cta-r: 10px;
-  --ring: 0 0 0 .75px rgb(7 25 76 / .04), 0 0 .5px 0 rgb(0 0 0 / .08), 0 1px 1px 0 rgb(0 0 0 / .04);
+  --eb-eatbid: #0b7570;
+  --eb-tile-blue: #1b64da;
+  --eb-tile-blue-ink: #ffffff;
+  --eb-tile-blue-sub: #e6eefd;
+  --eb-tile-teal: #bdeeeb;
+  --eb-tile-teal-ink: #063f3c;
+  --eb-tile-teal-sub: #2a5f5b;
+  --eb-tile-teal-mark: #07978d;
+  --eb-tile-teal-track: #9fe0dc;
+  --eb-tile-amber: #ffe2a3;
+  --eb-tile-amber-ink: #4a3100;
+  --eb-tile-amber-sub: #6b4a10;
+  --eb-tile-amber-track: #ffd685;
+  --eb-tile-grey: #f2f4f6;
+  --eb-tile-grey-ink: #191f28;
+  --eb-tile-grey-sub: #4e5968;
+  --eb-tile-won: #f5a300;
+  --eb-tile-on-won: #3d2600;
+  /* 흰 바탕 위 낙찰 값의 글자다. 호박색 그대로는 흰 바탕에서 읽히지 않는다. */
+  --won-text: #8a5300;
+  --settle: cubic-bezier(0, 0, .38, .9);
   color-scheme: light;
 }
 
+[data-tone='teal'], .t-teal { --g: var(--eb-tile-teal); --i: var(--eb-tile-teal-ink); --s: var(--eb-tile-teal-sub); --k: var(--eb-tile-teal-track); }
+[data-tone='blue'] { --g: var(--eb-tile-blue); --i: var(--eb-tile-blue-ink); --s: var(--eb-tile-blue-sub); }
+[data-tone='grey'] { --g: var(--eb-tile-grey); --i: var(--eb-tile-grey-ink); --s: var(--eb-tile-grey-sub); }
+.t-amber { --g: var(--eb-tile-amber); --i: var(--eb-tile-amber-ink); --s: var(--eb-tile-amber-sub); --k: var(--eb-tile-amber-track); }
+
 * { box-sizing: border-box; min-width: 0; }
+
+html { scrollbar-width: thin; }
 
 body {
   margin: 0;
-  background: var(--eb-surface);
-  color: var(--eb-ink-2);
-  font: 400 14px/1.43 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  background: var(--eb-panel);
+  color: var(--eb-ink-1);
+  font: 500 14px/1.45 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif;
   font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: antialiased;
+  letter-spacing: -.01em;
   word-break: keep-all;
 }
 
 p, h2, dl, dd { margin: 0; }
-
-/* 패널 폭을 끝까지 쓴다. 넓게 연 패널에서 판만 가운데 좁게 남지 않게 하고, 확인표는 폭을 보고 칸 수를 바꾼다. */
-#app {
-  min-height: 100vh;
-  padding: var(--gap);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-  container-type: inline-size;
-}
-
-main { display: flex; flex-direction: column; gap: var(--gap); }
-
-/* 판: 흰 면 + 고리 그림자. 판 안에 판을 두지 않는다. */
-.panel { background: var(--eb-panel); border-radius: var(--panel-r); box-shadow: var(--ring); padding: 16px; }
-
-.ttl2 { font-size: 14px; font-weight: 700; line-height: 20px; color: var(--eb-ink-1); overflow-wrap: anywhere; }
-.ttl { font-size: 17px; font-weight: 700; line-height: 24px; color: var(--eb-ink-1); letter-spacing: -.01em; text-wrap: balance; }
-.sub { font-size: 13px; line-height: 20px; color: var(--eb-ink-3); text-wrap: balance; }
-.vp .ttl2 + .ttl { margin-top: 8px; }
-.vp .sub { margin-top: 4px; }
-
-/* eatbid 값: 화면에 하나뿐인 파랑 32. %가 주 숫자, 원은 보조 줄(ADR 0074). */
-.big { display: flex; align-items: baseline; gap: 2px; margin: 12px 0 4px; color: var(--eb-brand-strong); font-weight: 700; letter-spacing: -.02em; }
-.big .n { font-size: 32px; line-height: 40px; }
-.big .u { font-size: 17px; font-weight: 600; }
-/* 이용권이 없을 때 값 자리의 흐린 고정 글이다(#1150). 서버가 값을 주지 않으므로 실제 값이 아니고, 낭독·고르기에서 빠진다. */
-.big.locked { filter: blur(8px); user-select: none; pointer-events: none; margin-bottom: 0; }
-@media print, (forced-colors: active) { .big.locked { visibility: hidden; } }
-.when { font-size: 13px; line-height: 20px; color: var(--eb-ink-3); }
-
-/* 넣기 결과의 자리: 누르기 전에도 비워 두어 결과가 떠도 단추와 확인표가 밀리지 않는다. 좁으면 두 줄(20 + 4 + 20)까지 담는다. */
-.note { min-height: 44px; margin-top: 12px; }
-@container (min-width: 420px) { .note { min-height: 20px; } }
-/* 넣은 뒤: eaT 칸을 다시 읽은 한 줄. 줄 앞 모양은 `넣음`(빈 원 + 화살촉, 회색)이다 — 파랑 체크는 사이트에서 `낙찰` 전용이다. */
-.cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 20px; color: var(--eb-ink-2); }
-.cmp b { font-weight: 600; color: var(--eb-ink-1); }
-.cmp .tag { font-weight: 600; }
-.cmp .amt { display: inline-flex; gap: 8px; white-space: nowrap; }
-.gl { flex: none; width: 16px; height: 16px; }
-
-/* 단추: 넣기는 48·반경 10·14/600. 넣은 뒤와 복사는 눌림 회색 면. */
-.acts { display: flex; gap: 8px; margin-top: 16px; }
-.acts.col { flex-direction: column; }
-.btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: var(--cta-h);
-  padding: 0 16px;
-  border: 0;
-  border-radius: var(--cta-r);
-  background: var(--eb-press);
-  color: var(--eb-ink-1);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.btn.pri { background: var(--eb-brand); color: var(--eb-on-brand); }
-.btn.grow { flex: 1; }
-/* 가장 긴 결과 글(`복사 실패`)이 글꼴이 달라도 들어가는 고정 폭이다. 글이 바뀌어도 옆 넣기 단추가 밀리지 않는다. */
-.btn.copy { width: 88px; padding: 0 4px; }
-.acts.col .btn, .btn.full { width: 100%; }
-/* 세로로 쌓으면 grow의 flex-basis 0이 높이를 먹는다. 쌓인 단추는 늘 48로 둔다. */
-.acts.col .btn { flex: none; }
-.btn .bn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.btn .bl { flex: none; white-space: nowrap; }
-/* 누른 뒤 기다리는 단추(업데이트 받는 중)다. 색을 빼 눌리지 않는 상태로 보이고 hover도 받지 않는다. */
-.btn:disabled { background: var(--eb-press); color: var(--eb-ink-3); cursor: default; }
-:focus-visible { outline: 2px solid var(--eb-brand); outline-offset: 2px; }
-@media (hover: hover) {
-  .btn:not(:disabled):hover { background: var(--eb-line); }
-  .btn.pri:not(:disabled):hover { background: var(--eb-brand-strong); }
-}
-.btn svg.out path, .lnk svg path, .lnk svg.out path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-
-/* 글 단추(도움말·사이트 이동·로그아웃): 13/600 회색, 누를 자리 40. */
-.lnk {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  align-self: flex-start;
-  min-height: var(--row);
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--row-r);
-  background: none;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--eb-ink-3);
-  white-space: nowrap;
-  cursor: pointer;
-}
-@media (hover: hover) { .lnk:hover { color: var(--eb-ink-1); background: var(--eb-press); } }
-/* 제목에 붙은 도움말은 누를 자리(40)는 두되 제목과 다음 줄 사이가 벌어지지 않게 위아래를 겹친다. */
-.vp .help { margin: -4px 0 -8px -4px; }
-.help { color: var(--eb-ink-2); text-decoration: underline; text-underline-offset: 3px; }
-.help svg.out { width: 14px; height: 14px; }
-
-/* 이용권 만료 7일 안 표지는 넣기 단추 아래에 붙는다. 색만이 아니라 `N일 뒤 만료` 글로 뜻을 전한다. */
-.ending { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 4px; border-radius: 5px; background: var(--eb-caution-weak); font-size: 13px; font-weight: 500; line-height: 1; color: var(--eb-ink-1); white-space: nowrap; }
-
-/* 이번 달 선정 상자: 큰 값 아래 지면 회색 상자 두 줄(사이트 공고 상세 값 판과 같은 꼴). */
-.sel { margin-top: 12px; padding: 8px 12px; border-radius: var(--cta-r); background: var(--eb-surface); font-size: 13px; line-height: 20px; color: var(--eb-ink-1); }
-.sel .k { color: var(--eb-ink-3); }
-.sel b { font-weight: 600; }
-.sel .why { color: var(--eb-ink-2); }
-
-/* 접힌 모델 목록: 여는 줄 40·hover 눌림 회색, 펼치면 계산 뜻 한 줄과 모델 줄. 줄에 단추는 없다(고르는 자리가 아님). */
-.mp { padding: 8px; }
-.mp summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: var(--row);
-  padding: 0 8px;
-  /* 판 반경 12 − 판 안쪽 여백 8 = 4. 안쪽 모서리를 판과 같은 중심으로 둔다. */
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--eb-ink-1);
-  list-style: none;
-  cursor: pointer;
-}
-.mp summary::-webkit-details-marker { display: none; }
-.mp summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border: solid var(--eb-ink-3); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-.mp details[open] summary::after { transform: translateY(2px) rotate(-135deg); }
-@media (hover: hover) { .mp summary:hover { background: var(--eb-press); } }
-.mp .basis { padding: 4px 8px 8px; font-size: 13px; line-height: 20px; color: var(--eb-ink-3); }
-.mp ul { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0 8px 8px; list-style: none; }
-.mp li p { font-size: 13px; line-height: 20px; color: var(--eb-ink-2); }
-.mp .hd { display: flex; align-items: baseline; gap: 8px; font-size: 14px; color: var(--eb-ink-1); }
-.mp .hd b { font-weight: 700; }
-.mp .hd .on { font-size: 13px; color: var(--eb-brand-strong); }
-.mp .pv { margin-left: auto; font-weight: 600; }
-.mp .pv.none { font-weight: 400; color: var(--eb-ink-3); }
+em { font-style: normal; }
+button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* 확인표: 학교·공고명 아래 요약 상자 네 칸. 좁으면 두 줄 두 칸(긴 칸인 기초금액·공고번호가 넓은 왼쪽 열), 넓으면 한 줄 네 칸. */
-.fp .sub { margin-top: 2px; }
-.sum { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); margin-top: 12px; background: var(--eb-surface); border-radius: var(--sum-r); }
-.sum > div { position: relative; padding: 12px 16px; }
-.sum > div + div::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--eb-line); }
-.sum > div:nth-child(3)::before { display: none; }
-.sum dt { font-size: 13px; font-weight: 500; line-height: 20px; color: var(--eb-ink-3); }
-.sum dd { font-size: 14px; font-weight: 700; line-height: 20px; color: var(--eb-ink-1); overflow-wrap: anywhere; }
-@container (min-width: 560px) {
-  .sum { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, .8fr); }
-  .sum > div:nth-child(3)::before { display: block; }
-}
+/* 판의 색을 화면 전체 바탕에 둔다. 흰 면의 둥근 위 모서리 뒤로 같은 색이 이어진다. */
+#app { min-height: 100vh; display: flex; flex-direction: column; background: var(--g, var(--eb-panel)); }
+main { flex: 1 0 auto; display: flex; flex-direction: column; }
 
-/* 바닥: 로그인한 eatbid 계정과 사이트에서 로그아웃. */
-.ft {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  border-top: 1px solid var(--eb-line);
-  font-size: 13px;
-  color: var(--eb-ink-3);
+/* ── 색 판 ── */
+.hero { flex: none; min-height: 276px; padding: 12px 20px; display: flex; flex-direction: column; color: var(--i); }
+.head { display: flex; align-items: center; gap: 8px; }
+.tt { font-size: 16px; line-height: 1.35; font-weight: 700; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { flex: none; margin-left: auto; padding: 3px 9px; border-radius: 8px; background: rgb(255 255 255 / .75); color: var(--eb-ink-1); font-size: 13px; line-height: 18px; font-weight: 700; white-space: nowrap; }
+.tag.won { background: var(--eb-tile-won); color: var(--eb-tile-on-won); }
+button.tag { display: inline-flex; align-items: center; gap: 4px; }
+button.tag:hover { background: var(--eb-panel); }
+.big { font-size: 60px; line-height: 1.12; font-weight: 800; letter-spacing: -.045em; white-space: nowrap; }
+.big small { margin-left: .05em; font-size: .5em; font-weight: 700; letter-spacing: -.02em; }
+/* 숫자가 아닌 말(`하한미달`)은 숫자보다 폭이 넓다. 숫자 줄과 같은 높이를 지켜 아래가 밀리지 않는다. */
+.big.word { font-size: 44px; line-height: 67px; }
+/* 이용권이 없을 때 값 자리의 흐린 고정 글이다(#1150). 서버가 값을 주지 않으므로 실제 값이 아니고, 낭독과 고르기에서 빠진다. */
+.big.blur { filter: blur(12px); user-select: none; pointer-events: none; }
+@media print, (forced-colors: active) { .big.blur { visibility: hidden; } }
+.cap { font-size: 14px; line-height: 1.5; color: var(--s); overflow-wrap: anywhere; }
+.msg { font-size: 24px; line-height: 1.3; font-weight: 800; letter-spacing: -.035em; text-wrap: balance; }
+.msg + .cap { margin-top: 4px; }
+
+/* 흰 칸: 넣기 전 선정, 넣은 뒤 대조, 개찰 뒤 세 값이 같은 자리를 쓴다. */
+/* 높이는 최소값이다. 크게 확대해 글이 세 줄이 되면 자르지 않고 늘린다. */
+.slot { min-height: 74px; margin-top: 8px; padding: 7px 12px; border-radius: 14px; background: var(--eb-panel); color: var(--eb-ink-1); font-size: 13px; line-height: 18px; overflow: hidden; }
+.slot b { font-weight: 700; }
+.slot.none { visibility: hidden; }
+.slot.low { display: grid; align-content: center; margin-top: auto; padding: 8px 14px; }
+.slot.low + .acts { margin-top: 0; }
+.last { position: relative; }
+.last p { max-width: calc(100% - 124px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.last strong { position: absolute; right: 2px; top: 50%; translate: 0 -50%; font-size: 32px; line-height: 38px; font-weight: 800; letter-spacing: -.04em; color: var(--won-text); }
+.last small { font-size: .55em; }
+
+/* 개찰 뒤 세 값: 가운데 값만 위에 적어 이름이 겹치지 않는다. */
+.vd { display: flex; align-items: center; gap: 8px; line-height: 17px; }
+.vd span { flex: none; margin-left: auto; color: var(--eb-ink-2); }
+.trk { position: relative; height: 44px; margin-bottom: -1px; }
+.trk .ax { position: absolute; left: 4px; right: 4px; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--eb-line); }
+.trk .fl { position: absolute; top: 50%; width: 2px; height: 18px; margin: -9px 0 0 -1px; background: var(--eb-ink-4); }
+.pt { position: absolute; top: 50%; width: 0; height: 0; }
+.pt::before { content: ''; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--eb-panel); }
+.pt.eatbid { --c: var(--eb-tile-teal-mark); --t: var(--eb-eatbid); }
+.pt.mine { --c: var(--eb-tile-blue); --t: var(--eb-tile-blue); }
+.pt.winner { --c: var(--eb-tile-won); --t: var(--won-text); }
+.pt.runner-up { --c: var(--eb-ink-4); --t: var(--eb-ink-2); }
+.lb { position: absolute; left: 0; display: flex; gap: 4px; font-size: 12.5px; line-height: 14px; white-space: nowrap; }
+.lb em { display: flex; gap: 3px; color: var(--eb-ink-2); font-weight: 600; }
+.lb .nm { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
+.lb b { color: var(--t); }
+/* 좁은 패널에서 선 아래 이름표 둘이 양 끝에 서면 겹친다. 짝의 폭 합이 선 안에 들도록 업체 이름만 더 줄인다. */
+@media (max-width: 439px) {
+  .trk:has(.eatbid.dn) .winner.dn .nm { max-width: 3.7em; }
+  .trk:has(.runner-up.dn) .winner.dn .nm { max-width: 3.5em; }
+  .runner-up.dn .nm { max-width: 5em; }
 }
-.ft > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ft .lnk { align-self: center; }
+.up .lb { bottom: 8px; }
+.dn .lb { top: 8px; }
+
+/* 단추: 주 단추는 검정, 파랑 판 위에서는 흰색이다. */
+.acts { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
+.btn { flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; height: 48px; padding: 0 14px; border-radius: 14px; background: rgb(255 255 255 / .7); color: var(--eb-ink-1); font-size: 15px; font-weight: 700; white-space: nowrap; transition: transform .07s, background-color .11s; }
+.btn:hover { background: var(--eb-panel); }
+/* 테두리는 단추가 아니라 판 위에 그려진다. 단추 글자색(검정 단추의 흰색)을 따르면 밝은 판에서 보이지 않는다. */
+.btn:focus-visible { outline-color: var(--i); }
+.btn:active { transform: scale(.985); }
+.btn.pri, .btn.grow { flex: 1; }
+.btn.pri { background: var(--eb-ink-1); color: var(--eb-panel); }
+.btn.pri:hover { background: #000000; }
+[data-tone='blue'] .btn.pri { background: var(--eb-panel); color: var(--eb-ink-1); }
+[data-tone='blue'] .btn.pri:hover { background: #e8f1ff; }
+/* 가장 긴 결과 글(`복사 실패`)이 들어가는 고정 폭이다. 글이 바뀌어도 옆 넣기 단추가 밀리지 않는다. */
+.btn.copy { width: 88px; padding: 0; }
+.btn span { overflow: hidden; text-overflow: ellipsis; }
+.btn b { flex: none; font-weight: 700; }
+.btn.two { flex-direction: column; gap: 0; line-height: 19px; }
+.btn.two span { max-width: 100%; font-size: 13px; font-weight: 600; }
+/* 누른 뒤 기다리는 단추(업데이트 받는 중)다. 색을 빼 눌리지 않는 상태로 보이고 hover도 받지 않는다. */
+.btn[aria-disabled='true'], .btn[aria-disabled='true']:hover { background: rgb(255 255 255 / .7); color: var(--s); cursor: default; transform: none; }
+.out { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── 흰 면 ── */
+.sheet { flex: 1 0 auto; display: flex; flex-direction: column; padding: 12px 20px 0; border-radius: 22px 22px 0 0; background: var(--eb-panel); color: var(--eb-ink-1); --s: var(--eb-ink-2); }
+.sch { font-size: 20px; line-height: 1.3; font-weight: 800; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.ls { margin-top: 6px; }
+.ls div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 30px; border-top: 1px solid var(--eb-line); }
+.ls dt { flex: none; color: var(--eb-ink-2); }
+.ls dd { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+
+/* 색 칸 둘: 누른 칸은 제자리에 있고 같은 색 면이 아래로 이어진다. */
+.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; padding: 8px 0; border-top: 1px solid var(--eb-line); }
+.pair.one { grid-template-columns: 1fr; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: stretch; height: 92px; padding: 7px 14px; border-radius: 20px; background: var(--g); color: var(--i); transition: border-radius .15s; }
+.tile.on { border-radius: 20px 20px 0 0; }
+.tile .tt { padding-right: 32px; font-size: 14.5px; line-height: 20px; }
+div.tile .tt { padding-right: 0; }
+.tile .cap { font-size: 13px; line-height: 18px; }
+.tile .cap.one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n { margin-top: 2px; font-size: 26px; line-height: 32px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; }
+.n small { font-size: .58em; font-weight: 700; }
+.pl { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgb(255 255 255 / .7); color: var(--eb-ink-1); transition: rotate .24s var(--settle); }
+.tile:hover .pl { background: var(--eb-panel); }
+.on > .pl { rotate: 45deg; }
+.pl svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.bx { display: flex; gap: 5px; margin-top: auto; }
+.bx span { flex: 1; padding: 3px 0; border-radius: 9px; background: var(--k); font-size: 12.5px; line-height: 15px; font-weight: 600; text-align: center; }
+.bx b { display: block; font-size: 15px; line-height: 19px; font-weight: 800; letter-spacing: -.03em; }
+.bx .me { background: var(--eb-eatbid); color: var(--eb-panel); }
+.ext { grid-column: 1 / -1; padding: 4px 14px 8px; background: var(--g); color: var(--i); }
+.at-models { border-radius: 0 20px 20px 20px; }
+.at-past { border-radius: 20px 0 20px 20px; }
+.at-one { border-radius: 0 0 20px 20px; }
+.basis { padding-bottom: 10px; font-size: 13px; line-height: 19px; color: var(--s); }
+.md { padding: 12px 0; border-top: 1px solid var(--k); }
+.md:first-child, .pw:first-child { border-top: 0; }
+.md p { font-size: 13px; line-height: 19px; color: var(--s); }
+.md .h { display: flex; align-items: center; justify-content: space-between; gap: 7px; font-size: 15px; line-height: 22px; font-weight: 700; color: var(--i); }
+.pw { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; min-height: 42px; border-top: 1px solid var(--k); }
+/* 다른 해의 날짜(`2025-12-18`)는 한 줄에 들어가게 첫 칸을 넓힌다. */
+.pw.year { grid-template-columns: 82px 1fr auto; }
+.pw b { font-weight: 700; }
+
+/* 글 단추: 사이트로 가는 줄과 로그아웃. */
+.txt { display: inline-flex; align-items: center; gap: 3px; min-height: 40px; font-weight: 600; color: var(--eb-ink-2); white-space: nowrap; }
+.txt:hover { color: var(--eb-ink-1); text-decoration: underline; text-underline-offset: 4px; }
+.txt.go { flex: none; width: 100%; min-height: 44px; justify-content: space-between; border-top: 1px solid var(--eb-line); color: var(--eb-ink-1); font-weight: 700; }
+.ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-top: auto; border-top: 1px solid var(--eb-line); font-size: 13px; color: var(--eb-ink-3); }
+.ft span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft .txt { flex: none; color: var(--eb-ink-3); }
+
+/* ── 움직임 ── */
+.sk { display: inline-block; border-radius: 8px; background: rgb(6 63 60 / .12); color: transparent; animation: wait 1.1s ease-in-out infinite alternate; }
+.sheet .sk { background: rgb(25 31 40 / .09); }
+.btn.sk { background: rgb(255 255 255 / .7); }
+.big .sk { line-height: .86; }
+.cap .sk { line-height: 1.2; }
+@keyframes wait { to { opacity: .45; } }
+.d { display: inline-block; animation: digit .24s var(--settle) both; }
+@keyframes digit { from { transform: translateY(.55em); opacity: 0; } }
+.fade > * { animation: appear .15s both; }
+@keyframes appear { from { opacity: 0; } }

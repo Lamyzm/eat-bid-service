@@ -28,12 +28,11 @@ export const GUARD_SCREENS: readonly GuardScreen[] = [
   { name: '홈', path: '/home' }
 ];
 
-/** 위 메뉴 넷의 이름과 주소다. 화면을 옮겨 갈 때의 흔들림은 이 메뉴를 눌러 잰다. */
+/** 위 메뉴의 이름과 주소다. 화면을 옮겨 갈 때의 흔들림은 이 메뉴를 눌러 잰다. */
 export const MAIN_MENU: readonly { readonly label: string; readonly path: RegExp }[] = [
   { label: '넣을 공고', path: /\/work$/ },
   { label: '결과', path: /\/results$/ },
-  { label: '심화 분석', path: /\/analysis(?:\/[^/]+)?$/ },
-  { label: '성적', path: /\/review$/ }
+  { label: '홈', path: /\/home$/ }
 ];
 
 /** 펼침판 화면의 자료는 공고 하나하나를 지어낸 그 화면 전용 계정(사업장 10곳)만 가지고 있다. */

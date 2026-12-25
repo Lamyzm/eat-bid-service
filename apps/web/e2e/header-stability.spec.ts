@@ -13,8 +13,8 @@ test.use({ storageState: signedInStorageState('127.0.0.1', `${WORK_SESSION_COOKI
 
 /** 머리 폭 결함은 넓은 창에서 크게 보였다(2560 넣을 공고 → 결과). PC 기본 폭과 넓은 폭 둘을 본다. */
 const WIDTHS = [1366, 2560] as const;
-/** 위 메뉴 넷을 한 바퀴 돈다. 이름은 화면의 메뉴 글자다. */
-const MENU = ['결과', '성적', '심화 분석', '넣을 공고'] as const;
+/** 위 메뉴를 한 바퀴 돈다. 이름은 화면의 메뉴 글자다. */
+const MENU = ['홈', '결과', '넣을 공고'] as const;
 
 type Frame = { readonly left: number; readonly width: number; readonly viewport: number };
 
