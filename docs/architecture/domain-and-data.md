@@ -589,18 +589,30 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   요청이 주입된 Clock의 지금보다 늦으면 지금으로 자르고 마이크로초 아래는 버린다. `updated_at`은 커서가 마지막으로 움직인 서버 시각이다.
 - 결과(회차)마다 줄을 두지 않는다. 판정에 쓰는 것은 마지막 확인 시각 하나다. 홈 집계는 읽기 port(`RESULT_SEEN_CURSOR_READER`)만 받는다.
 
-#### 운영자 연락처·고객 전화번호 (`app.operator_contact_setting`, `app.workspace_contact_phone`)
+#### 운영자 연락처·고객 이름과 전화번호 (`app.operator_contact_setting`, `app.workspace_contact_phone`)
 
-고객 화면의 `입금 확인 전`·만료·`연장 문의` 자리에 보일 운영자 전화번호와 입금 계좌, 그리고 계정마다 남긴 고객 전화번호다
-([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 7, #401).
+고객 화면의 `입금 확인 전`·만료·`연장 문의` 자리에 보일 운영자 전화번호와 입금 계좌, 그리고 계정마다 남긴 고객 이름과 전화번호다
+([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 7, [ADR 0144](../adr/0144-signup-requires-contact-and-business.md)).
 
 - **운영자 연락처는 서비스 전체에 한 줄이다.** 키 열 `singleton`이 언제나 참이라 두 번째 줄이 생기지 않는다. 줄이 없으면 운영자가
   아직 넣지 않은 것이고 고객 쪽은 연락처·계좌 줄을 그리지 않는다. 운영자 경로(`OperatorGuard`)만 쓰고, 바꾼 운영자와 시각을 남긴다.
 - **계좌는 은행·계좌번호·예금주 세 칸이 함께 있거나 함께 비어 있다**(check). 금액 칸은 두지 않는다 — 요금이 정해지지 않았다.
 - **번호와 계좌는 코드·환경 변수·시드에 넣지 않는다.** 운영자가 `/admin/settings`에서 넣는다.
-- **고객 전화번호는 워크스페이스마다 많아야 한 줄이다.** 가입 때 받되 넣지 않아도 된다(사용자 결정 Q1). 지우면 줄을 지운다 — 지운
+- **고객 전화번호는 워크스페이스마다 많아야 한 줄이다.** 가입 화면(#698)이 나간 뒤의 새 계정은 가입할 때 반드시 받는다(ADR 0144). 지우면 줄을 지운다 — 지운
   번호를 남길 업무 이유가 없다. owner만 바꾼다.
+- **이름(`contact_name`)은 그 번호로 전화해 찾을 사람이다.** 번호와 같은 행이라 번호를 지우면 함께 지워지고, 번호만 바꾸면 그대로다. 이름을 받기 전에
+  만든 계정은 비어 있다. Google 이름(`app.auth_user.name`)이나 운영자가 붙인 `app.workspace.operator_name`과 서로 채우지 않는다.
 - 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
+- 이름과 전화번호는 로그와 `app.operator_event`(텔레그램 알림의 원천)에 남기지 않는다.
+
+#### 약관 동의 (`app.terms_consent`)
+
+사람(`principal_id`)이 어느 약관에 언제 동의했는지의 기록이다(ADR 0144 결정 7).
+
+- **한 행은 (`principal_id`, `terms_effective_date`, `consented_at`)이고 키는 앞의 둘이다.** 약관은 시행일로 구분하고, 약관이 바뀌면 새 행이 생긴다. 행을
+  고치거나 지우지 않는다.
+- 지금 시행일은 `packages/contracts`의 `currentTermsEffectiveDate` 하나다. `/terms` 화면과 가입 명령이 함께 읽고, 다른 시행일의 동의는 저장하지 않는다.
+- 가입 정보를 필수로 받기 전에 만든 계정에는 이 기록이 없다. 동의한 것으로 채우지 않는다.
 
 #### 운영자 연락 기록과 다시 연락할 날 (`app.operator_note`, `app.operator_follow_up_change`)
 
@@ -646,13 +658,14 @@ DDL이 아니었고, 두 번째 Drizzle 권위를 없애기 위해 package째 �
 `identity_subject`만 `(provider, issuer, subject)`를 보존해 bigint `principal_id`에 연결한다.
 API role은 이 application-owned 테이블만 읽고 쓸 수 있으며 schema 생성 권한은 갖지 않는다.
 
-**워크스페이스는 첫 저장이 만든다.** 혼자 쓰는 사용자에게 조직 생성 화면을 먼저 보이지 않되 관계는
-그대로 둔다. `principal`과 `identity_subject`는 로그인 경로에서 만들고, `workspace`와 `owner` membership은
-사용자가 첫 사업자를 저장하는 command 안에서 같은 트랜잭션으로 만든다. 안전해야 할 세션 조회(GET)가
-행을 만들지 않게 하기 위한 것이다. 동시 첫 저장 두 건이 워크스페이스를 둘 만들지 않도록
-`workspace_membership`에 `(principal_id) where role = 'owner'` 부분 unique를 두고, `role`은 `owner|member`
-check로 좁힌다. 애플리케이션 선검사만으로는 서로의 미커밋 행을 보지 못해 막을 수 없다. 상세는
-[ADR 0032](../adr/0032-authentication-and-authorization-boundary.md) §3·§8을 따른다.
+**계정은 가입 command 하나가 만든다.** 혼자 쓰는 사용자에게 조직 생성 화면을 먼저 보이지 않되 관계는
+그대로 둔다. `initializeCurrentAccount`가 `principal`·`identity_subject`·`workspace`·`owner` membership·기본
+워크스페이스 관계와, 가입할 때 받은 약관 동의·연락처·첫 사업장을 같은 트랜잭션으로 만든다. 안전해야 할 세션
+조회(GET)가 행을 만들지 않게 하기 위한 것이다. 동시 요청 두 건이 워크스페이스를 둘 만들지 않는 것은
+`principal_default_workspace`의 키가 막는다. 애플리케이션 선검사만으로는 서로의 미커밋 행을 보지 못해 막을 수
+없다. `role`은 `owner|member` check로 좁힌다. 상세는
+[ADR 0032](../adr/0032-authentication-and-authorization-boundary.md) §3·§8과
+[ADR 0144](../adr/0144-signup-requires-contact-and-business.md)를 따른다.
 
 **운영자 권한은 `app.operator_grant`의 부여·회수 이력이다.** principal의 boolean 열이 아니라 행마다 대상
 `principal_id`, 부여자 `granted_by_principal_id`, `granted_at`, `reason`, 회수 시각 `revoked_at`을 남기고, 회수는 행을

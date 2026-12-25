@@ -133,7 +133,7 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 근거: 「개인정보 보호법」 제34조, 시행령 제39조(통지)·제40조(신고), 2026-09-11 시행본. 확인 2026-12-10, 국가법령정보센터와
 개인정보보호위원회 유출신고 안내. 법이 바뀌면 이 절을 다시 확인한다.
 
-우리가 가진 개인정보는 `app` 스키마의 계정(Google 로그인 이메일·이름), 연락처 전화번호, 등록 사업자번호와
+우리가 가진 개인정보는 `app` 스키마의 계정(Google 로그인 이메일·이름), 연락받을 사람의 이름과 전화번호, 등록 사업자번호와
 사업장 위치다. 쿠키·`DATABASE_URL`·덤프가 새는 것도 이 정보가 새는 길이다.
 
 ### 6.1 첫 시간
@@ -185,7 +185,7 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 
 | 무엇 | 어디 |
 |---|---|
-| 고객 전화번호 | 가입 때 받은 번호가 `app.workspace_contact_phone`에 있지만 운영자 화면에는 나오지 않고, 사이트가 죽으면 DB도 못 볼 수 있다. 사장님 휴대폰 연락처에 미리 저장해 둔다 |
+| 고객 이름과 전화번호 | 고객이 남긴 번호가 `app.workspace_contact_phone`에 있고 운영자 고객 화면에 나온다. 이름은 가입 화면(#698)이 나간 뒤에 가입한 고객만 있다. 사이트가 죽으면 둘 다 못 볼 수 있다. 사장님 휴대폰 연락처에 미리 저장해 둔다 |
 | 최근 배포 되돌리기 | 되돌리는 PR을 병합하면 그것이 다시 자동 릴리스가 된다(ADR 0081·0086). 마이그레이션은 되돌리지 않는다 |
 | 로그인 세션 모두 끊기 | §6.1 2번(`app.auth_session` 삭제, 즉시면 `BETTER_AUTH_SECRET` 회전 + server 재시작) |
 | 수집 멈추기 | git으로 예약 suspend([`collection-runbook.md`](collection-runbook.md) §4.3.3) |

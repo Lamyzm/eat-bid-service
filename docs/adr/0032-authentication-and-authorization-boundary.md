@@ -6,6 +6,8 @@
 - Status: Accepted
 - Date: 2026-09-04 (2026-09-09 개정·확정, 2026-09-10 로그인 게이트 개정, 2026-09-10 개발 전용 provider 보완 §13,
   2026-09-11 게이트 대상 `use cache` 정합 보완 §14)
+- Superseded-in-part-by: [0144](0144-signup-requires-contact-and-business.md) — §2·§8의 `initializeCurrentAccount`가 아무 정보 없이 계정만 만드는
+  부분을 대체한다(2026-12-25). 새 계정은 약관 동의·이름·전화번호·사업자등록번호를 함께 받고, 명시적 command·한 transaction·멱등은 그대로다.
 - Supersedes: 없음. 저장소에 없던 인증·인가 경계를 처음 도입하는 결정이며, 아래 관계 항목이 각 ADR과
   맞물리는 지점을 정한다.
 - 관계: `0018`(application identity와 bigint wire)의 `identity_subject → principal_id` 해소를 런타임
@@ -240,7 +242,7 @@ web에는 Better Auth 클라이언트(`apps/web/src/lib/auth-client.ts`, basePat
 | --- | --- | --- | --- |
 | (Better Auth 전송) | `/api/auth/*` | `public` | provider 계약, 미설정 배포는 503 |
 | `getCurrentSession` | `GET /api/v1/session` | `public` | 500·503 |
-| `initializeCurrentAccount` | `POST /api/v1/me/initialization` | `provider_session` | 401·403·500·503 |
+| `initializeCurrentAccount` | `POST /api/v1/me/initialization` | `provider_session` | 400·401·403·409·500·503(400·409는 ADR 0144) |
 | `listMyBusinesses` | `GET /api/v1/me/businesses` | `workspace_member` | 401·403·500·503 |
 | `registerMyBusiness` | `POST /api/v1/me/businesses` | `workspace_owner` | 400·401·403·409·500·503 |
 | `setMyBusinessLocation` | `PUT /api/v1/me/businesses/{businessId}/location` | `workspace_owner` + `registered_business` | 400·401·403·404·500·503 |
@@ -382,6 +384,8 @@ app.registered_business_location(
 
 - `initializeCurrentAccount`는 하나의 트랜잭션에서 principal·identity와 개인 워크스페이스·`owner`
   membership·기본 워크스페이스 관계를 만든다. 여러 번 불러도 같은 관계를 돌려준다.
+  가입할 때 받은 약관 동의·연락처·첫 사업장도 같은 트랜잭션에 쓴다(ADR 0144). 새 계정에 필수가 되는 때는 가입 화면(#698)이
+  나가는 날이다.
 - 새 워크스페이스의 `name`은 사용자에게 묻지 않고 서버가 정한 초기값을 넣는다. 이름 변경은 owner의
   나중 선택이지 가입 조건이 아니다.
 - **기본 워크스페이스 관계를 따로 둔다.**
