@@ -5,15 +5,16 @@ import { z } from "zod";
 
 import { bidRateWire, bigintText, instantText } from "../../../../../platform/http/wire";
 import { valueWire } from "../../../presentation/http/auction-ledger.presenter";
+import { splitCalculationVersion } from "../../../shared/value-split/application/account-replay-values";
 import { PANEL_NOTICE_CALCULATION_VERSION } from "../../application/get-my-panel-notice";
-import type { MyPanelNoticeRecord, PanelNoticeBase, PanelNoticeFirm } from "../../application/panel-notice-record";
+import type { MyPanelNoticeRecord, OpenedPanelNotice, PanelNoticeBase, PanelNoticeFirm } from "../../application/panel-notice-record";
 
 type NoticeWire = Pick<Extract<MyPanelNoticeV1Response, { state: "open" }>, "auction" | "pastAwards" | "meta">;
 
 const instantOrNull = (instant: Temporal.Instant | null) => (instant === null ? null : instantText(instant));
 const firmWire = (firm: PanelNoticeFirm | null) => (firm === null ? null : { name: firm.name, value: valueWire(firm.value) });
 
-function noticeWire(record: PanelNoticeBase, replayBuildId: bigint | null): NoticeWire {
+function noticeWire(record: PanelNoticeBase, opened: Pick<OpenedPanelNotice, "replayBuildId" | "splitRule"> | null): NoticeWire {
   const { auction, pastAwards } = record;
   return {
     auction: {
@@ -37,9 +38,9 @@ function noticeWire(record: PanelNoticeBase, replayBuildId: bigint | null): Noti
     },
     meta: {
       asOf: instantText(record.asOf),
-      calculationVersion: PANEL_NOTICE_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(PANEL_NOTICE_CALCULATION_VERSION, opened?.splitRule ?? null),
       roundSummaryBuildId: record.roundSummaryBuildId === null ? null : bigintText(record.roundSummaryBuildId),
-      replayBuildId: replayBuildId === null ? null : bigintText(replayBuildId),
+      replayBuildId: opened === null || opened.replayBuildId === null ? null : bigintText(opened.replayBuildId),
     },
   };
 }
@@ -63,7 +64,7 @@ export function toMyPanelNoticeResponse(record: MyPanelNoticeRecord): MyPanelNot
     case "opened":
       return {
         state: "opened",
-        ...noticeWire(record, record.replayBuildId),
+        ...noticeWire(record, record),
         outcome: record.outcome,
         floor: valueWire(record.floor),
         bidderCount: record.bidderCount,

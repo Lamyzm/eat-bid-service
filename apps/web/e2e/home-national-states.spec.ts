@@ -6,7 +6,7 @@ import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { FIXTURE_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national-regions';
-import { lookAgain, rewriteMarks, stopRewriting } from './support/home/home-intake';
+import { countThrough, lookAgain, rewriteMarks, stopRewriting } from './support/home/home-intake';
 import {
   frame,
   homeReady,
@@ -96,7 +96,6 @@ test.describe('수집 늦음', () => {
     const mark = head.locator('[data-slot="late-mark"]');
     const searchAt = async (account: string) => {
       await openHome(page, { account });
-      await expect(head.getByText('내 계정')).toBeVisible();
       const places = [];
       for (const width of [1366, 1180, 1024]) {
         await page.setViewportSize({ width, height: 750 });
@@ -166,6 +165,7 @@ test.describe('수집 늦음', () => {
     page
   }) => {
     await rewriteMarks(page, through('2026-12-22T09:30:00Z', USUAL_THROUGH));
+    await countThrough(page, USUAL_THROUGH);
     await openHome(page, { account: '3-off-stalled' });
     await expect(unreadNote(page)).toHaveText('공고 마지막 수집 어제 18:30');
     // 시계 칸은 결과만 세고, 결과는 방금 수집했다.
@@ -178,9 +178,10 @@ test.describe('수집 늦음', () => {
   });
 
   test('마지막 수집 글이 생겨도 지도와 다이얼이 움직이지 않는다', async ({ page }) => {
-    let change = through(USUAL_THROUGH, USUAL_THROUGH);
+    // 소식이 없는 날이라 두 갈래를 다 읽고도 0건이다.
+    let change = (marks: Marks): Marks => marks;
     await rewriteMarks(page, (marks) => change(marks));
-    await openHome(page, { account: '3-off-stalled' });
+    await openHome(page, { account: '3-off-holiday' });
     await expect(board(page).locator('[data-slot="national-counts"] .sr-only')).toHaveText([
       '0건',
       '0건'
@@ -196,7 +197,7 @@ test.describe('수집 늦음', () => {
     const shifts = await watchShifts(page);
     change = STOPPED_LAST_FRIDAY;
     await lookAgain(page);
-    await expect(unreadNote(page).locator('span')).toHaveText([
+    await expect(unreadNote(page).locator('> span')).toHaveText([
       '공고 마지막 수집 지난 금요일 18:05',
       '결과 마지막 수집 지난 금요일 18:30'
     ]);

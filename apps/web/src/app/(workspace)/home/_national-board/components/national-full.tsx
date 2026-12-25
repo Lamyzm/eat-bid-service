@@ -61,6 +61,7 @@ export default function NationalFull({
         <div data-slot='national-maps'>
           <SidoPicker
             sidos={sidos}
+            counted={kind}
             pick={pick}
             unknown={unplaced}
             onNation={() => setPick(pickNation(pick))}

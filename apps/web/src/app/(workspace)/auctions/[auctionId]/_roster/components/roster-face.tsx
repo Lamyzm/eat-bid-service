@@ -1,12 +1,11 @@
 /** @module 책임: 명단이 나온 공고 칸의 기본 모습 — 기준 사업장의 등수, 낙찰값과의 차이, 돋보기와 점 띠 — 을 그린다. */
 'use client';
 
-import { formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent, groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import { PlotMark } from '@/app/(workspace)/auctions/[auctionId]/_components/plot-mark';
-import { TileCount } from '@/app/(workspace)/auctions/[auctionId]/_components/tile-count';
 import type { NoticeValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
@@ -38,7 +37,7 @@ export function RosterFace({
     <>
       {words.number.kind === 'place' ? (
         <TileNumber size='hero' unit='등'>
-          <TileCount value={words.number.place} />
+          {groupDigits(words.number.place)}
         </TileNumber>
       ) : (
         <TileNumber size='lead'>{words.number.text}</TileNumber>

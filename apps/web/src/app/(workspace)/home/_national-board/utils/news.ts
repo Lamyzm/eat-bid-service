@@ -1,7 +1,7 @@
 /** @module 책임: 현황판이 보일 소식의 갈래(모두·새 공고·결과)와 그 이름, 갈래마다 셀 건수를 정한다. 단추·지도·타일·묶음이 같은 셈을 쓴다. */
 import type { IntakeRegionCounts } from '@/api/intake';
 import { isUnread, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
-import { formatCount } from '@/shared/lib/number-format';
+import { formatCount, groupDigits } from '@/shared/lib/number-format';
 
 export const NEWS_KINDS = ['all', 'notices', 'results'] as const;
 export type NewsKind = (typeof NEWS_KINDS)[number];
@@ -24,6 +24,15 @@ export function newsCount(
     case 'results':
       return results;
   }
+}
+
+/** 화면에 쓰는 건수의 숫자다. 아직 읽지 못한 갈래는 0 대신 `–`다. */
+export function newsDigits(
+  count: number,
+  kind: NewsKind,
+  unreadLanes: readonly IntakeLane[]
+): string {
+  return isUnread(count, kind, unreadLanes) ? '–' : groupDigits(count);
 }
 
 /** 읽어 줄 건수다. */

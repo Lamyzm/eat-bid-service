@@ -1,5 +1,5 @@
 /** @module 책임: 지난 낙찰 그림의 층 — 눈금선, 고른 공고의 띠, 넣었으면 낙찰인 자리, 선과 점, 세로축 글, 오른쪽 값표 — 을 그린다. 참여 업체의 점은 부르는 쪽이 넣는다. */
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
@@ -11,6 +11,7 @@ import type { PastTag } from '../utils/past-tags';
 
 type Ticks = PastScale['ticks'];
 
+/** 접힌 칸과 보고서의 그림이다. 펼친 칸은 아래 층들을 직접 세운다. */
 export function PastPlotLayers({
   plot,
   ticks,
@@ -18,36 +19,24 @@ export function PastPlotLayers({
   height,
   active,
   band,
-  zero = false,
-  under,
-  over
+  under
 }: {
   readonly plot: PastPlot;
   readonly ticks: Ticks;
   readonly width: number;
   readonly height: number;
   readonly active: number;
-  /** 고른 공고의 띠 색이다. 펼친 칸은 그림과 표를 한 띠로 덮으므로 여기서 그리지 않는다. */
-  readonly band: 'fill-plot-focus' | null;
-  /** 0이 하한인 축이면 그 눈금선을 진하게 긋는다. */
-  readonly zero?: boolean;
+  /** 고른 공고의 띠 색이다. */
+  readonly band: 'fill-plot-focus';
   /** 낙찰 자리 아래에 까는 층이다. */
-  readonly under?: ReactNode;
-  /** 낙찰 자리와 값의 점 사이에 서는 층이다. */
-  readonly over?: ReactNode;
+  readonly under: ReactNode;
 }) {
-  const { column, bar, columns } = plot;
-  const focus = columns[active];
+  const { column } = plot;
+  const focus = plot.columns[active];
   return (
     <>
-      {ticks.map(({ value, y }) => (
-        <path
-          key={value}
-          d={`M0 ${y}H${width}`}
-          className={zero && value === 0 ? 'stroke-plot-floor' : 'stroke-plot-grid'}
-        />
-      ))}
-      {focus === undefined || band === null ? null : (
+      <PastGrid ticks={ticks} width={width} zero={false} />
+      {focus === undefined ? null : (
         <rect
           x={focus.x - column / 2 + 1}
           y={0}
@@ -58,6 +47,38 @@ export function PastPlotLayers({
         />
       )}
       {under}
+      <PastRooms plot={plot} />
+      <PastJoins plot={plot} />
+      <PastLeads plot={plot} active={active} />
+      <PastMarks plot={plot} />
+    </>
+  );
+}
+
+export const PastGrid = memo(function PastGrid({
+  ticks,
+  width,
+  zero
+}: {
+  readonly ticks: Ticks;
+  readonly width: number;
+  /** 0이 하한인 축이면 그 눈금선을 진하게 긋는다. */
+  readonly zero: boolean;
+}) {
+  return ticks.map(({ value, y }) => (
+    <path
+      key={value}
+      d={`M0 ${y}H${width}`}
+      className={zero && value === 0 ? 'stroke-plot-floor' : 'stroke-plot-grid'}
+    />
+  ));
+});
+
+/** 공고마다 넣었으면 낙찰인 자리와 하한이다. */
+export const PastRooms = memo(function PastRooms({ plot }: { readonly plot: PastPlot }) {
+  const { bar, columns } = plot;
+  return (
+    <>
       {columns.map(({ round, x, room, floorY }) => (
         <g key={round.auctionId}>
           {room === null ? null : (
@@ -80,26 +101,41 @@ export function PastPlotLayers({
           )}
         </g>
       ))}
-      {over}
-      {plot.lines.map(({ key, look, d, gap }) => (
-        <path
-          key={key}
-          d={d}
-          className={cn('fill-none', look.stroke)}
-          strokeWidth={2.5}
-          strokeLinecap='round'
-          strokeDasharray={gap ? '1 7' : undefined}
-        />
-      ))}
-      {plot.leads.map(({ key, look, d }) => (
-        <path
-          key={key}
-          d={d}
-          className={cn('fill-none', look.stroke)}
-          strokeWidth={1.5}
-          strokeDasharray='3 4'
-        />
-      ))}
+    </>
+  );
+});
+
+export const PastJoins = memo(function PastJoins({ plot }: { readonly plot: PastPlot }) {
+  return plot.lines.map(({ key, look, d, gap }) => (
+    <path
+      key={key}
+      d={d}
+      className={cn('fill-none', look.stroke)}
+      strokeWidth={2.5}
+      strokeLinecap='round'
+      strokeDasharray={gap ? '1 7' : undefined}
+    />
+  ));
+});
+
+export function PastLeads({ plot, active }: { readonly plot: PastPlot; readonly active: number }) {
+  return plot
+    .leadsOf(active)
+    .map(({ key, look, d }) => (
+      <path
+        key={key}
+        d={d}
+        className={cn('fill-none', look.stroke)}
+        strokeWidth={1.5}
+        strokeDasharray='3 4'
+      />
+    ));
+}
+
+/** 값의 점과, 축 밖이면 그쪽을 가리키는 세모와 숫자다. */
+export const PastMarks = memo(function PastMarks({ plot }: { readonly plot: PastPlot }) {
+  return (
+    <>
       {plot.marks.map(({ key, look, x, y, low, beyond }) =>
         beyond === null ? (
           <PlotMark key={key} look={look} x={x} y={y} low={low} radius={plot.radius} />
@@ -124,7 +160,7 @@ export function PastPlotLayers({
       ))}
     </>
   );
-}
+});
 
 export function PastAxis({
   ticks,

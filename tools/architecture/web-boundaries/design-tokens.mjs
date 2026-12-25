@@ -88,9 +88,14 @@ const ARBITRARY_WIDTH = /(?:^|[\s:'"`!])(?:min-|max-)?w-\[\d+(?:\.\d+)?(?:px|rem
 const ARIA_CURRENT_SHORTHAND = /(?:^|[\s:'"`!(-])aria-current:/;
 // 사장님 결정(2026-12-12, #863): 화면은 OS 움직임 줄이기 설정과 상관없이 같은 움직임을 보인다. 설정을 읽는 길(미디어 질의,
 // Tailwind `motion-safe:`·`motion-reduce:` 변형과 `@variant motion-*`, `matchMedia`, motion 라이브러리의 `useReducedMotion`·`reducedMotion=`)이 다시 들어오면 사람마다 다른 화면이 생긴다. 예외 목록은 두지 않는다.
-const REDUCED_MOTION = /prefers-reduced-motion|(?:^|[\s:'"`!(])motion-(?:safe|reduce):|@variant\s+motion-(?:safe|reduce)\b/;
+const REDUCED_MOTION = /prefers-reduced-motion|(?:^|[\s:'"`!(])(?:not-)?motion-(?:safe|reduce):|@variant\s+motion-(?:safe|reduce)\b/;
 // motion 라이브러리의 설정 읽기는 글자값이 아니라 이름(hook·JSX 속성)이라 코드에서 찾는다.
-const REDUCED_MOTION_API = /\buseReducedMotion\b|\breducedMotion\s*=/;
+const REDUCED_MOTION_API = /\b(?:use(?:Prefers)?|prefers)ReducedMotion\b|\breducedMotion\s*[=:]|\bskipAnimations\b/;
+// NumberFlow는 기본값이 OS 설정을 따르는 쪽이라, 쓰는 자리마다 끄지 않으면 숫자만 조용히 멈춘다(#1289).
+const NUMBER_FLOW_TAG = /<NumberFlow\b/g;
+const NUMBER_FLOW_ALWAYS_MOVES = /\brespectMotionPreference=\{false\}/g;
+const countOf = (text, pattern) => text.match(pattern)?.length ?? 0;
+const followsMotionPreference = (code) => REDUCED_MOTION_API.test(code) || countOf(code, NUMBER_FLOW_TAG) > countOf(code, NUMBER_FLOW_ALWAYS_MOVES);
 const NUMBER_FORMAT = /\btoLocaleString\s*\(|\bIntl\.NumberFormat\b/;
 
 function walkFiles(root, directory, accept) {
@@ -176,7 +181,7 @@ export function designTokenFindings(root, sourceRoot) {
 
     if (scanned.strings.some((value) => GREEN_CLASS.test(value))) add(DESIGN_TOKEN_RULES.GREEN_CLASS, displayPath, "초록 계열 클래스(green·emerald·lime·teal)는 쓰지 않습니다. 성공·낙찰도 브랜드 파랑이고 의미색은 주의·위험 둘뿐입니다(#240).");
     if (!colorOwners.has(displayPath) && scanned.strings.some((value) => COLOR_LITERAL.test(value))) add(DESIGN_TOKEN_RULES.COLOR_LITERAL, displayPath, `색 글자값(#hex·rgb()·oklch() …)은 테마 파일(${THEME_DIRECTORY}) 밖에 둘 수 없습니다. 토큰 이름(bg-primary·text-ink-3 …)을 쓰십시오.`);
-    if (scanned.strings.some((value) => REDUCED_MOTION.test(value)) || (!isCss && REDUCED_MOTION_API.test(scanned.code))) add(DESIGN_TOKEN_RULES.REDUCED_MOTION, displayPath, "움직임 줄이기(prefers-reduced-motion·motion-safe:·motion-reduce:)로 화면을 가르지 않습니다. 움직임은 누구에게나 같습니다(사장님 결정 2026-12-12, #863). 계속 갱신되는 움직임에는 멈춤 수단을 둡니다(WCAG 2.2.2).");
+    if (scanned.strings.some((value) => REDUCED_MOTION.test(value)) || (!isCss && followsMotionPreference(scanned.code))) add(DESIGN_TOKEN_RULES.REDUCED_MOTION, displayPath, "움직임 줄이기(prefers-reduced-motion·motion-safe:·motion-reduce:)로 화면을 가르지 않습니다. 움직임은 누구에게나 같습니다(사장님 결정 2026-12-12, #863). NumberFlow에는 respectMotionPreference={false}를 적습니다. 계속 갱신되는 움직임에는 멈춤 수단을 둡니다(WCAG 2.2.2).");
     if (isCss) continue;
     if (scanned.strings.some((value) => TEXT_ARBITRARY_SIZE.test(value))) add(DESIGN_TOKEN_RULES.TEXT_ARBITRARY_SIZE, displayPath, "글자 크기는 네 단(text-label·text-body·text-title·text-value)만 씁니다. text-[Npx]로 크기를 손으로 고르지 않습니다.");
     if (scanned.strings.some((value) => ARBITRARY_WIDTH.test(value))) add(DESIGN_TOKEN_RULES.ARBITRARY_WIDTH, displayPath, "폭은 이름 붙은 폭(max-w-read·max-w-notice)이나 간격 단위로만 고릅니다. w-[Npx] 같은 임의 폭을 쓰지 않습니다.");

@@ -30,12 +30,17 @@ export type BidValueCellView =
       readonly national: NationalValueView | null;
     }
   | { readonly kind: 'not-computed'; readonly text: string }
+  /** 사업장마다 다른 값이라 공고를 열어야 정해진다(ADR 0142). */
+  | { readonly kind: 'not-opened'; readonly text: string }
   | { readonly kind: 'no-pass'; readonly text: string }
   | { readonly kind: 'not-offered'; readonly reason: string }
   | { readonly kind: 'not-receiving'; readonly reason: string }
   | { readonly kind: 'out-of-area'; readonly reason: string };
 
 export const NATIONAL_VALUE_LABEL = '전국 값';
+
+/** 값이 없는 까닭이 아니라 누르면 되는 일이라 상태 사전이 아닌 여기에 둔다. */
+export const OPEN_FOR_VALUE = '값 보기';
 
 /** 사전에서 사실을 받지 않는 고정 글을 꺼낸다. 이 글들이 사실을 받는 꼴로 바뀌면 빈 글이 되어 이 파일 시험이 깨진다. */
 function words(text: StateText<never> | undefined): string {
@@ -82,9 +87,9 @@ export function presentBidValue(cell: BidBoardValueCellWire): BidValueCellView {
       };
     }
     case 'not-computed':
-    // 화면이 아직 `include=not-opened`를 보내지 않아 서버는 이 칸을 `not-computed`로 준다. 요청을 켤 때 목록 안내 글로 바꾼다(#1347).
-    case 'not-opened':
       return { kind: 'not-computed', text: NOT_COMPUTED };
+    case 'not-opened':
+      return { kind: 'not-opened', text: OPEN_FOR_VALUE };
     case 'no-pass':
       return { kind: 'no-pass', text: NO_PASS };
     case 'not-offered':

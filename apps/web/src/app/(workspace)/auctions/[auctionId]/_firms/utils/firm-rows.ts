@@ -60,27 +60,24 @@ const ORDERS: Record<FirmSort, (left: SchoolBidder, right: SchoolBidder) => numb
   bids: (left, right) => right.bids - left.bids || right.wins - left.wins
 };
 
-/** 표에 설 업체다. 내 사업장은 몇 등이든 빠지지 않는다. */
-export function listedFirms(
+/** 업체마다의 줄이다. 순서와 따로 만들어, 순서를 바꿔도 같은 업체는 같은 줄로 남고 표가 그 줄을 다시 그리지 않는다. */
+export function firmRows(
   firms: readonly SchoolBidder[],
   businesses: readonly OwnBusiness[],
-  sort: FirmSort
-): readonly (SchoolBidder & { readonly mine: boolean })[] {
+  rounds: readonly Round[]
+): readonly FirmRow[] {
   const parties = new Set(businesses.map(({ supplierPartyId }) => supplierPartyId));
-  const all = firms
-    .map((firm) => ({ ...firm, mine: parties.has(firm.party) }))
-    .toSorted(ORDERS[sort]);
+  return firms.map((firm) => ({
+    ...firm,
+    mine: parties.has(firm.party),
+    places: rounds.map((round) => firmPlace(round, firm.party))
+  }));
+}
+
+/** 표에 설 업체다. 내 사업장은 몇 등이든 빠지지 않는다. */
+export function listedFirms(rows: readonly FirmRow[], sort: FirmSort): readonly FirmRow[] {
+  const all = rows.toSorted(ORDERS[sort]);
   const own = all.filter(({ mine }) => mine);
   const others = all.filter(({ mine }) => !mine).slice(0, OTHERS);
   return own.length > OWN_ON_TOP ? [...own, ...others].toSorted(ORDERS[sort]) : [...own, ...others];
-}
-
-export function firmRows(
-  firms: ReturnType<typeof listedFirms>,
-  rounds: readonly Round[]
-): readonly FirmRow[] {
-  return firms.map((firm) => ({
-    ...firm,
-    places: rounds.map((round) => firmPlace(round, firm.party))
-  }));
 }

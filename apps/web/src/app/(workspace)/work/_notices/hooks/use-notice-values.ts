@@ -39,13 +39,19 @@ export function useNoticeValues(notices: readonly OpenAuction[]): NoticeValues {
   });
   return useMemo(() => {
     const values = new Map<string, NoticeValueRead>();
-    // 목록이 한 건만 바뀌어도 100건의 경계가 밀려 새 물음이 된다. 답이 올 때까지 같은 사업장으로 이미 읽은 값을 그대로 보인다.
-    if (reads.some(({ data }) => data === undefined))
-      for (const [, read] of cache.getQueriesData<MyNoticeValuesRead>({
-        queryKey: myNoticeQueryKeys.valuesOf(scope, picked)
-      }))
+    // 목록이 한 건만 바뀌어도 100건의 경계가 밀려 새 물음이 된다. 답이 올 때까지 같은 사업장으로 이미 읽은 값을 그대로 보인다. 나중에 받은 답이 앞선 답을 덮어야
+    // 방금 정해진 값이 열기 전 상태로 돌아가지 않는다.
+    if (reads.some(({ data }) => data === undefined)) {
+      const known = cache
+        .getQueryCache()
+        .findAll({ queryKey: myNoticeQueryKeys.valuesOf(scope, picked) })
+        .toSorted((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
+      for (const { state } of known) {
+        const read = state.data as MyNoticeValuesRead | undefined;
         if (read?.kind === 'values')
           for (const row of read.response.rows) values.set(row.auctionId, { kind: 'row', row });
+      }
+    }
     pages.forEach((ids, index) => {
       const read = reads[index];
       if (read?.data?.kind === 'values') {

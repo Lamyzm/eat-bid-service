@@ -1,4 +1,6 @@
 /** @module 책임: 펼친 지난 낙찰 그림에서 값의 줄 아래에 서는 층 — 업체마다의 점, 달마다의 지역 낙찰 띠, 다른 내 사업장의 점 — 을 그린다. */
+import { memo } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 
 import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
@@ -16,25 +18,14 @@ export function Swarm({
 }) {
   return (
     <>
-      {swarm.dots.map((dot) => {
-        const picked = found?.party === dot.party && found.index === dot.index;
-        return (
-          <circle
-            key={`${dot.index}-${dot.party}`}
-            cx={dot.x}
-            cy={dot.y}
-            r={picked ? swarm.radius + 2.5 : swarm.radius}
-            strokeWidth={picked ? 2 : 1.6}
-            className={cn(
-              picked
-                ? 'fill-ink-1 stroke-panel'
-                : dot.low
-                  ? 'fill-panel stroke-plot-crowd'
-                  : 'fill-plot-crowd'
-            )}
-          />
-        );
-      })}
+      {swarm.dots.map((dot) => (
+        <SwarmDot
+          key={`${dot.index}-${dot.party}`}
+          dot={dot}
+          radius={swarm.radius}
+          picked={found?.party === dot.party && found.index === dot.index}
+        />
+      ))}
       {swarm.beyond.map(({ key, x, y, text }) => (
         <text
           key={key}
@@ -52,7 +43,34 @@ export function Swarm({
   );
 }
 
-export function RegionBands({
+/** 점이 수백 개라 짚은 점과 앞서 짚은 점 둘만 다시 그린다. */
+const SwarmDot = memo(function SwarmDot({
+  dot,
+  radius,
+  picked
+}: {
+  readonly dot: CrowdDot;
+  readonly radius: number;
+  readonly picked: boolean;
+}) {
+  return (
+    <circle
+      cx={dot.x}
+      cy={dot.y}
+      r={picked ? radius + 2.5 : radius}
+      strokeWidth={picked ? 2 : 1.6}
+      className={cn(
+        picked
+          ? 'fill-ink-1 stroke-panel'
+          : dot.low
+            ? 'fill-panel stroke-plot-crowd'
+            : 'fill-plot-crowd'
+      )}
+    />
+  );
+});
+
+export const RegionBands = memo(function RegionBands({
   rounds,
   line,
   column,
@@ -90,9 +108,9 @@ export function RegionBands({
       </g>
     );
   });
-}
+});
 
-export function GroupDots({
+export const GroupDots = memo(function GroupDots({
   rounds,
   parties,
   column,
@@ -122,4 +140,4 @@ export function GroupDots({
       );
     });
   });
-}
+});

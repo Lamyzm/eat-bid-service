@@ -45,6 +45,13 @@ export function presentRounds(response: RoundsResponse): readonly Round[] {
   return response.rounds.map(roundOf).toReversed();
 }
 
+export const NO_ROUNDS: readonly Round[] = [];
+
+/** 조회의 `select`에 그대로 준다. 부르는 자리에서 새 함수를 만들면 다시 그릴 때마다 회차를 모두 다시 바꾼다. */
+export function roundsIn(found: OrganizationRoundsRead): readonly Round[] {
+  return found.kind === 'rounds' ? presentRounds(found.response) : NO_ROUNDS;
+}
+
 function roundOf(round: RoundsResponse['rounds'][number]): Round {
   const { outcome, winner } = round;
   const winning = outcome.state === 'awarded' ? outcome.winning : null;

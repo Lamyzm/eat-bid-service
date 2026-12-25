@@ -5,6 +5,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { lookAgain, stopRewriting, watchBuild } from './support/home/home-intake';
+import { looksDuring } from './support/home/home-motion';
 import {
   frame,
   homeReady,
@@ -522,6 +523,79 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(notice(3)).toBeFocused();
     await expect(notice(3)).toHaveAttribute('aria-pressed', 'true');
     await expect(heading).toHaveText(schools[1]!);
+  });
+
+  test('옆으로 비킨 칸은 맨 아래 끝을 눌러도 판이 닫히지 않고 그 칸이 열린다', async ({ page }) => {
+    await openHome(page);
+    await toggle(page, 'results').click();
+    await settled(page);
+    const { x, y, width, height } = (await frame(page, 'missed').boundingBox())!;
+    // 마우스를 올리면 칸의 안쪽이 떠오르고 누름 단추는 제자리에 있다. 다 떠오른 뒤에 누른다.
+    const button = '[data-tile="missed"] [data-slot="tile-toggle"]';
+    const seen = await looksDuring(
+      page,
+      { '누름 단추': { selector: button, read: 'box' } },
+      async () => await page.mouse.move(x + width / 2, y + height / 2)
+    );
+    expect(seen).toEqual({ '누름 단추': 1 });
+    await expect(frame(page, 'missed').locator('[data-slot="tile-body"]')).toHaveCSS(
+      'translate',
+      '0px -2px'
+    );
+    await page.mouse.click(x + width / 2, y + height - 0.5);
+    await expect(toggle(page, 'missed')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('마우스를 둔 자리로 칸이 돌아오는 동안에는 떠오름 그림자가 먼저 뜨지 않는다', async ({
+    page
+  }) => {
+    await openHome(page);
+    const place = page.locator('[data-slot="board-cell"]:has(> [data-tile="national"])');
+    const { x, y, width, height } = (await place.boundingBox())!;
+    await toggle(page, 'rank').click();
+    await settled(page);
+    await page.mouse.move(x + width / 2, y + height / 2);
+    const frames = await place.evaluateHandle((node) => {
+      const seen: { readonly away: number; readonly shadow: number }[] = [];
+      const look = () => {
+        // 펼쳐 둔 동안에는 자리가 네모를 갖지 않아 잴 것이 없다.
+        if (!document.querySelector('[data-expanded]')) {
+          const [here, tile] = [node, node.firstElementChild!].map((it) =>
+            it.getBoundingClientRect()
+          );
+          seen.push({
+            away: Math.hypot(tile!.x - here!.x, tile!.y - here!.y),
+            shadow: Number(getComputedStyle(node, '::before').opacity)
+          });
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+      return seen;
+    });
+    await page.keyboard.press('Escape');
+    await expect.poll(() => frames.evaluate((seen) => seen.at(-1)?.shadow)).toBe(1);
+    const coming = (await frames.jsonValue()).filter(({ away }) => away > 10);
+    expect(coming.length).toBeGreaterThan(0);
+    expect(coming.filter(({ shadow }) => shadow > 0)).toEqual([]);
+  });
+
+  test('놓쳤지만 칸의 값 자에 적힌 값은 두 번 눌러 고르고 복사할 수 있다', async ({ page }) => {
+    await openHome(page, { search: '?open=missed' });
+    const values = sheet(page)
+      .locator('b')
+      .filter({ hasText: /^\d+\.\d+%$/ });
+    // 하한, 낙찰, eatbid, 내 값이다.
+    await expect(values).toHaveCount(4);
+    for (const value of await values.all()) {
+      await value.dblclick();
+      const [picked, written] = await Promise.all([
+        page.evaluate(() => getSelection()?.toString().trim() ?? ''),
+        value.innerText()
+      ]);
+      expect(picked).not.toBe('');
+      expect(written).toContain(picked);
+    }
   });
 
   test('순위 칸에서 달을 누르면 그달까지의 누적으로, 업체를 누르면 그 업체 단추로 바뀐다', async ({

@@ -12,7 +12,7 @@ import { RegisteredBusinessForbidden } from "../../../account/application/accoun
 import type { RegisteredBusinessReader } from "../../../account/application/registered-business-reader";
 import type { CheckAuctionAmountAccess } from "../../../entitlement/application/auction-amount-access";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "../../application/auction-ledger-reader";
-import { belowFloorAmount, roundOutcomeOf, roundWinnerOf } from "../../application/auction-ledger-row";
+import { roundOutcomeOf, roundWinnerOf } from "../../application/auction-ledger-row";
 import type { GetMyAuctionOutcome, MyAuctionOutcomeRecord } from "../../application/auction-outcome";
 import type { AuctionReader, AuctionRecord } from "../../application/auction-reader";
 import type { AuctionRosterIntegrityError } from "../../application/auction-roster-reader";
@@ -21,24 +21,14 @@ import { AuctionNotFound } from "../../application/find-auction";
 import { ledgerOpenedRange, organizationLedgerWindow } from "../../application/get-auction-ledger";
 import type { AuctionRosterView, GetAuctionRoster } from "../../application/get-auction-roster";
 import { selectMyLedgerBusinesses, type MyLedgerBusiness } from "../../application/my-auction-ledger";
-import type { GetMyAuctionReplayValues } from "../../application/my-auction-replay-values";
 import { findOpenAuctionByBidNo } from "../../application/open-auction-by-bid-number";
 import type { OpenAuctionReader } from "../../application/open-auction-reader";
 import { auctionId } from "../../domain/auction-id";
-import { LEARNED_PICK_FLOOR_RATE } from "../../domain/learned-pick-table";
 import { latestPublishedOpening } from "../../shared/roster-publication/application/roster-publication";
 import type { ClosedNoticeReader } from "./closed-notice-reader";
-import { belowFloorCountOf, ownBelowFloor, placeOf, runnerUpOf, verdictOf, type OpenedRoster } from "./opened-roster";
-import type {
-  BeforeOpening,
-  GivenEatbid,
-  MyPanelNoticeRecord,
-  OpenedOutcome,
-  OpenedPanelNotice,
-  PanelNoticeBase,
-  PanelNoticeEatbid,
-  PanelNoticeReplayedEatbid,
-} from "./panel-notice-record";
+import { canReadGiven, eatbidOf, openedEatbid, type OpenedEatbidPorts } from "./opened-eatbid";
+import { belowFloorCountOf, ownBelowFloor, placeOf, runnerUpOf, type OpenedRoster } from "./opened-roster";
+import type { MyPanelNoticeRecord, OpenedOutcome, OpenedPanelNotice, PanelNoticeBase } from "./panel-notice-record";
 import { pastAwardsOf } from "./past-awards";
 
 /** 지난 낙찰을 고르는 기간·순서, 등수·하한미달 셈, eatbid 값 판정 가운데 하나라도 바꾸면 올린다(AGENTS 7). */
@@ -49,16 +39,6 @@ const PAST_AWARD_MONTHS = 24;
 const CANCELLED_STATUS_NAME = "공고취소";
 /** 마감 공고를 찾아 거슬러 가는 길이다. 사장님이 eaT에서 다시 여는 공고는 대개 최근 것이라 한 해만 본다. */
 const CLOSED_NOTICE_LOOKBACK = Temporal.Duration.from({ hours: 24 * 365 });
-
-/** 마감 전에 준 값을 읽는 port다. 공고 상세 개찰 전 칸과 같은 구현을 받는다. 마감된 공고에만 물으므로 화면 장부에 쓰지 않는다. */
-export interface GivenValueReader {
-  decide(input: {
-    readonly workspaceId: bigint;
-    readonly auction: AuctionRecord;
-    readonly asOf: Temporal.Instant;
-    readonly businesses: readonly MyLedgerBusiness[];
-  }): Promise<BeforeOpening>;
-}
 
 export interface GetMyPanelNoticeInput {
   readonly workspaceId: bigint;
@@ -80,9 +60,7 @@ interface NoticeRead {
 }
 
 export class GetMyPanelNotice {
-  constructor(private readonly ports: {
-    readonly snapshot: UnitOfWork;
-    readonly businesses: RegisteredBusinessReader;
+  constructor(private readonly ports: OpenedEatbidPorts & {
     readonly access: Pick<CheckAuctionAmountAccess, "holdsPass">;
     readonly openAuctions: OpenAuctionReader;
     readonly closedNotices: ClosedNoticeReader;
@@ -90,8 +68,6 @@ export class GetMyPanelNotice {
     readonly ledger: Pick<AuctionLedgerReader, "findByOrganization" | "roundSummaryBasis">;
     readonly outcome: Pick<GetMyAuctionOutcome, "execute">;
     readonly roster: Pick<GetAuctionRoster, "execute">;
-    readonly replay: Pick<GetMyAuctionReplayValues, "execute">;
-    readonly given: GivenValueReader;
     readonly clock: Clock;
   }) {}
 
@@ -180,9 +156,11 @@ export class GetMyPanelNotice {
   private openedOf(read: NoticeRead, outcome: OpenedOutcome, view: AuctionRosterView) {
     const { input, business, base, round } = read;
     const roster = openedRosterOf(view, base.auction, outcome.bidderCount);
-    const self = this;
+    const { ports } = this;
     return Effect.gen(function* () {
-      const { eatbid, replayBuildId } = yield* self.replayedOf(read, roster);
+      const eatbid = yield* openedEatbid(ports, {
+        workspaceId: input.workspaceId, business, auction: base.auction, asOf: base.asOf, round, roster,
+      });
       const row = outcome.rows.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
       const winner = round === undefined ? null : roundWinnerOf(round, roundOutcomeOf(round)) ?? null;
       const winning = outcome.outcome.state === "awarded" ? outcome.outcome.winning : null;
@@ -194,51 +172,9 @@ export class GetMyPanelNotice {
         own: row === undefined ? null : ownOf(row, roster, business.supplierPartyId),
         winner: outcome.outcome.state === "awarded" ? { name: winner?.label ?? null, value: winning } : null,
         runnerUp: roster === null || winner === null ? null : runnerUpOf(roster, winner.supplierPartyId),
-        eatbid,
-        replayBuildId,
+        ...eatbid,
       };
       return opened;
-    });
-  }
-
-  /**
-   * 결과 화면과 같은 다시 계산한 값을 먼저 쓴다. 재생 성적은 하루 몇 번 만들어져 방금 개찰한 공고에는 아직 없다. 그때는 마감 전에 준 값을 실제 명단에
-   * 대본다.
-   */
-  private replayedOf(read: NoticeRead, roster: OpenedRoster | null) {
-    const { input, business, base, round } = read;
-    const { ports } = this;
-    const auctionAttemptId = BigInt(base.auction.auctionId);
-    const floorRate = base.auction.terms?.floorRate ?? null;
-    return Effect.gen(function* () {
-      if (floorRate !== null && floorRate !== LEARNED_PICK_FLOOR_RATE) {
-        return { eatbid: { state: "none", reason: "floor-rate-excluded" } as const, replayBuildId: null };
-      }
-      const replayed = yield* ports.replay.execute({
-        workspaceId: input.workspaceId,
-        query: { registeredBusinessId: input.registeredBusinessId, auctionAttemptIds: [auctionAttemptId] },
-      });
-      const replayBuildId = replayed.replayBuild?.buildId ?? null;
-      const replay = replayed.values[0]?.replay;
-      if (replay?.state === "value") {
-        // 명단이 다른 개정본이면 결과와 같은 회차 요약의 하한으로 가린다. 그것도 모르면 진 값인지 하한미달인지 말하지 않는다.
-        const facts = roster?.floorFacts ?? round;
-        const below = facts === undefined ? null : belowFloorAmount(replay.value.amount, facts);
-        const eatbid: PanelNoticeReplayedEatbid = {
-          state: "value", modelId: replay.modelId, value: replay.value, basis: "replay",
-          verdict: replay.won ? "won" : below === null ? null : below ? "below-floor" : "lost",
-        };
-        return { eatbid, replayBuildId };
-      }
-      if (!canReadGiven(base.auction)) return { eatbid: { state: "none", reason: "not-computed" } as const, replayBuildId };
-      const given = yield* fromPromise(() => ports.given.decide({
-        workspaceId: input.workspaceId, auction: base.auction, asOf: base.asOf, businesses: [business],
-      }));
-      const cell = eatbidOf(given.rows[0]?.eatbid);
-      const eatbid: PanelNoticeReplayedEatbid = cell.state === "none" ? cell : {
-        ...cell, verdict: roster === null ? null : verdictOf(roster, cell.value.amount, business.supplierPartyId),
-      };
-      return { eatbid, replayBuildId };
     });
   }
 }
@@ -261,22 +197,11 @@ function waitingOf({ input, base }: NoticeRead, outcome: Exclude<MyAuctionOutcom
   return { state: "waiting", ...base, rosterExpectedAt: outcome.rosterExpectedAt ?? null, bid: row?.bid ?? null, eatbid: eatbidOf(row?.eatbid) };
 }
 
-function eatbidOf(cell: GivenEatbid | undefined): PanelNoticeEatbid {
-  if (cell?.kind === "value" && cell.basis !== "live") {
-    return { state: "value", modelId: cell.modelId, basis: cell.basis, value: { rate: cell.position.baseRelativeRate, amount: cell.position.amount } };
-  }
-  // 이용권은 앞에서 확인했다. 그 사이에 끝났거나 줄이 없으면 값을 만들지 못한 것으로만 말한다.
-  return { state: "none", reason: cell === undefined || cell.kind === "no-pass" || cell.kind === "value" ? "not-computed" : cell.kind };
-}
-
 /** 마감했는가다. 마감 시각을 모르면 개찰 시각으로 본다. 둘 다 모르면 끝났다고 할 근거가 없다. */
 function closed({ deadlineAt, openedAt }: AuctionRecord, asOf: Temporal.Instant): boolean {
   const end = deadlineAt ?? openedAt;
   return end !== null && Temporal.Instant.compare(asOf, end) >= 0;
 }
-
-/** 마감 전에 준 값은 마감 시각을 알 때만 묻는다. 모르는 채 물으면 그 use case가 지금 값을 골라 화면 장부에 남긴다. */
-const canReadGiven = (auction: AuctionRecord) => auction.deadlineAt !== null;
 
 /**
  * 하한미달은 명단의 내 줄에서 읽는다. 결과 말은 유찰을 하한미달보다 먼저 내므로, 말에서 되짚으면 유찰 공고의 하한미달이 모름이 된다. 명단이 다른 개정본이면

@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import {
   BoardPlot,
@@ -13,11 +13,11 @@ import {
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { crowdPath, crowdSwarm, type CrowdDot } from '../utils/past-crowd';
 import type { PastLine } from '../utils/past-lines';
-import { pastPlot } from '../utils/past-plot';
+import { pastPlot, type PastPlot } from '../utils/past-plot';
 import { PAST_PLOT_HEIGHT, pastScale } from '../utils/past-scale';
 import { DotTip } from './dot-tip';
 import { GroupDots, RegionBands, Swarm } from './past-layers';
-import { PastPlotLayers } from './past-plot';
+import { PastGrid, PastJoins, PastLeads, PastMarks, PastRooms } from './past-plot';
 
 /** 짚은 자리에서 이 안의 가장 가까운 점을 고른다. */
 const REACH = 15;
@@ -100,20 +100,25 @@ function Drawing({
   const { rounds, lines, active, compare, offset, joined } = picture;
   const isOn = (key: string) => lines.some((line) => line.key === key && line.on);
   const crowd = isOn('crowd');
+  const floor = isOn('floor');
   const scale = useMemo(
     () => pastScale({ rounds, height, offset, wide: compare }),
     [rounds, height, offset, compare]
   );
-  const plot = pastPlot({
-    width,
-    scale,
-    rounds,
-    active,
-    joined,
-    wide: compare,
-    floor: isOn('floor'),
-    series: lines.filter(({ kind, on }) => kind === 'value' && on)
-  });
+  // 가리키는 공고(`active`)는 넣지 않는다. 마우스가 지날 때마다 바뀌는 것은 값표로 가는 줄뿐이다.
+  const plot = useMemo(
+    () =>
+      pastPlot({
+        width,
+        scale,
+        rounds,
+        joined,
+        wide: compare,
+        floor,
+        series: lines.filter(({ kind, on }) => kind === 'value' && on)
+      }),
+    [width, scale, rounds, joined, compare, floor, lines]
+  );
   const { column } = plot;
   const dots = useMemo(
     () => (crowd && compare ? crowdSwarm(rounds, column, scale) : null),
@@ -131,64 +136,61 @@ function Drawing({
   const pointed = found === null ? undefined : rounds[found.index];
   return (
     <>
-      <PastPlotLayers
-        plot={plot}
-        ticks={scale.ticks}
-        width={width}
-        height={height}
-        active={active}
-        band={null}
-        zero={offset}
-        under={
-          <>
-            {region === undefined ? null : (
-              <RegionBands rounds={rounds} line={region} column={column} scale={scale} />
-            )}
-            {haze === null ? null : (
-              <path
-                d={haze}
-                className='fill-none stroke-plot-haze'
-                strokeWidth={4}
-                strokeLinecap='round'
-              />
-            )}
-            {dots === null ? null : <Swarm swarm={dots} found={found} />}
-          </>
-        }
-        over={
-          group === undefined ? null : (
-            <GroupDots
-              rounds={rounds}
-              parties={group.parties ?? []}
-              column={column}
-              scale={scale}
-            />
-          )
-        }
-      />
-      {plot.columns.map(({ round, x, floorY, note }) =>
-        note === null ||
-        (floorY === null && !lines.some(({ key, on }) => key === 'floor' && on)) ? null : (
-          <text
-            key={round.auctionId}
-            x={x}
-            // 하한이 축 밖이면 아래 끝의 세모 위에 적는다.
-            y={floorY === null ? height - scale.bottom - 16 : floorY + 17}
-            textAnchor='middle'
-            paintOrder='stroke'
-            strokeWidth={3}
-            className='fill-ink-2 stroke-panel text-table font-semibold'
-          >
-            {column > 90 ? `하한율 ${note}` : note}
-          </text>
-        )
+      <PastGrid ticks={scale.ticks} width={width} zero={offset} />
+      {region === undefined ? null : (
+        <RegionBands rounds={rounds} line={region} column={column} scale={scale} />
       )}
+      {haze === null ? null : (
+        <path
+          d={haze}
+          className='fill-none stroke-plot-haze'
+          strokeWidth={4}
+          strokeLinecap='round'
+        />
+      )}
+      {dots === null ? null : <Swarm swarm={dots} found={found} />}
+      <PastRooms plot={plot} />
+      {group?.parties === undefined ? null : (
+        <GroupDots rounds={rounds} parties={group.parties} column={column} scale={scale} />
+      )}
+      <PastJoins plot={plot} />
+      <PastLeads plot={plot} active={active} />
+      <PastMarks plot={plot} />
+      <FloorNotes plot={plot} floor={floor} low={height - scale.bottom - 16} />
       {found === null || pointed === undefined ? null : (
         <DotTip dot={found} round={pointed} name={nameOf(pointed, found.party)} width={width} />
       )}
     </>
   );
 }
+
+/** 하한율이 다른 공고에 그 하한율을 적는다. */
+const FloorNotes = memo(function FloorNotes({
+  plot: { column, columns },
+  floor,
+  low
+}: {
+  readonly plot: PastPlot;
+  readonly floor: boolean;
+  /** 하한이 축 밖일 때 적는 자리다. 아래 끝의 세모 위다. */
+  readonly low: number;
+}) {
+  return columns.map(({ round, x, floorY, note }) =>
+    note === null || (floorY === null && !floor) ? null : (
+      <text
+        key={round.auctionId}
+        x={x}
+        y={floorY === null ? low : floorY + 17}
+        textAnchor='middle'
+        paintOrder='stroke'
+        strokeWidth={3}
+        className='fill-ink-2 stroke-panel text-table font-semibold'
+      >
+        {column > 90 ? `하한율 ${note}` : note}
+      </text>
+    )
+  );
+});
 
 function nearest(drawn: DrawnDots | null, x: number, y: number): CrowdDot | null {
   if (drawn === null) return null;

@@ -7,6 +7,7 @@ import { SidoMap } from '@/entities/sido-map/components/sido-map';
 import { SidoShape } from '@/entities/sido-map/components/sido-shape';
 import { drawableShapeKeys } from '@/entities/sido-map/utils/sido-shape-keys';
 
+import type { NewsKind } from '../utils/news';
 import type { SidoView } from '../utils/present-regions';
 import type { RegionPick } from '../utils/region-pick';
 import { MapHead, WholeButton } from './map-head';
@@ -14,12 +15,15 @@ import { SidoFrame, shapeFill } from './sido-frame';
 
 export function SidoPicker({
   sidos,
+  counted,
   pick: { look, scope },
   unknown,
   onNation,
   onSido
 }: {
   readonly sidos: readonly SidoView[];
+  /** 무엇을 센 건수인가다. */
+  readonly counted: NewsKind;
   readonly pick: RegionPick;
   /** 공고지역 시도를 읽지 못한 건수다. */
   readonly unknown: number;
@@ -36,7 +40,14 @@ export function SidoPicker({
           전국
         </WholeButton>
       </MapHead>
-      <SidoFrame sidos={sidos} look={look} picked={picked} focused={focused} onPress={onSido}>
+      <SidoFrame
+        sidos={sidos}
+        counted={counted}
+        look={look}
+        picked={picked}
+        focused={focused}
+        onPress={onSido}
+      >
         <SidoMap
           label='시도 고르기'
           selected={picked}

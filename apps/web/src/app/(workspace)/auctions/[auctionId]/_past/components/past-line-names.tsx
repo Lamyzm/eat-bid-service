@@ -1,6 +1,8 @@
 /** @module 책임: 값 표의 왼쪽 줄 이름이다. 누르면 그 줄이 그림에서 켜지고 꺼진다. 더한 업체의 줄은 뺄 수 있다. */
 'use client';
 
+import { memo } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
@@ -8,7 +10,7 @@ import { Icons } from '@/shared/ui/icons';
 import type { PastLine } from '../utils/past-lines';
 import { LineIcon } from './line-icon';
 
-export function PastLineNames({
+export const PastLineNames = memo(function PastLineNames({
   lines,
   onShow,
   onRemove
@@ -61,4 +63,4 @@ export function PastLineNames({
       })}
     </ul>
   );
-}
+});

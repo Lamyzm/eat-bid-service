@@ -5,7 +5,7 @@ import { kstDate } from "../domain/kst-day";
 import { kstMonth } from "../domain/kst-month";
 import type { SelectableValueModel } from "../domain/value-model-selection";
 import type { LedgerReplay } from "./auction-ledger-replay";
-import { comparisonsOf, replayComparisonOf } from "./replay-comparison";
+import { comparisonsOf, replayComparisonOf, selectedSourceOf } from "./replay-comparison";
 import type { ResultTallyAuction, ResultTallyEntry } from "./result-period-tally";
 
 const NOT_COMPUTED: LedgerReplay = { state: "none", reason: "not-computed" };
@@ -90,5 +90,30 @@ describe("견준 공고의 방식별 비교", () => {
     expect(counts.map((figures) => [figures?.compared, figures?.won, figures?.replayWon])).toEqual([[60, 30, 27], [60, 30, 31], [60, 30, 29]]);
     expect(counts.map((figures) => figures?.replayWonMissed)).toEqual([0, 1, 0]);
     expect(counts[0]?.replayAmount).toEqual(krw(canonicalDecimal("23760000.00", 2)));
+  });
+});
+
+describe("그 달 선정 값의 출처", () => {
+  const k2 = value(true, "882000.00") as Extract<LedgerReplay, { state: "value" }>;
+  const v6 = value(false, "885000.00", "v6");
+
+  test("모든 사업장·공고에서 선정 값이 한 방식의 값과 같으면 그 방식이다", () => {
+    expect(selectedSourceOf([
+      auction(1n, [entry(3n, "below-floor", k2, { k2, v6 })]),
+      auction(2n, [entry(3n, "won", k2, { k2 }), entry(5n, "failed", NOT_COMPUTED, {})]),
+    ])).toBe("k2");
+  });
+
+  test("달마다 방식이 다르거나 견준 값이 없으면 null이다", () => {
+    expect(selectedSourceOf([auction(1n, [entry(3n, "won", k2, { k2, v6 })]), auction(2n, [entry(3n, "won", v6, { k2, v6 })])])).toBeNull();
+    expect(selectedSourceOf([auction(1n, [entry(3n, "failed", NOT_COMPUTED)])])).toBeNull();
+    expect(selectedSourceOf([])).toBeNull();
+  });
+
+  test("방식 이름이 같아도 나눈 값이거나 낙찰 여부가 다르거나 한쪽에만 값이 있으면 null이다", () => {
+    const split: LedgerReplay = { ...k2, value: { ...k2.value, rate: "88.7000" as never } };
+    expect(selectedSourceOf([auction(1n, [entry(3n, "won", split, { k2 })])])).toBeNull();
+    expect(selectedSourceOf([auction(1n, [entry(3n, "won", value(false, "882000.00"), { k2 })])])).toBeNull();
+    expect(selectedSourceOf([auction(1n, [entry(3n, "won", k2, { k2 })]), auction(2n, [entry(3n, "won", NOT_COMPUTED, { k2 })])])).toBeNull();
   });
 });

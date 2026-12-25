@@ -50,8 +50,23 @@ export function firstView(items: readonly AuctionItemAtom[]): PastView {
   };
 }
 
-export function comparedOf(view: PastView, rounds: readonly Round[]): readonly string[] {
+export function comparedOf(
+  view: Pick<PastView, 'compared'>,
+  rounds: readonly Round[]
+): readonly string[] {
   return view.compared ?? rounds.slice(-COMPARE_START).map(({ auctionId }) => auctionId);
+}
+
+/** 비교에서는 고른 공고를, 날짜순에서는 낙찰이 나온 공고를 세운다. */
+export function shownRounds(
+  { mode, recent }: Pick<PastView, 'mode' | 'recent'>,
+  compared: readonly string[],
+  awarded: readonly Round[],
+  everyAwarded: readonly Round[]
+): readonly Round[] {
+  if (mode === 'compare')
+    return everyAwarded.filter(({ auctionId }) => compared.includes(auctionId));
+  return recent ? awarded.slice(-RECENT_COUNT) : awarded;
 }
 
 /** 날짜순에서 보던 공고를 비교에 넣어 데려간다. 자리가 없으면 가장 앞의 공고가 빠진다. */
@@ -76,6 +91,18 @@ export function toggleCompared(compared: readonly string[], auctionId: string): 
   if (!compared.includes(auctionId))
     return compared.length >= COMPARE_MAX ? compared : [...compared, auctionId];
   return compared.length === 1 ? compared : compared.filter((id) => id !== auctionId);
+}
+
+/** 고를 차례대로 찾아 처음 보이는 공고의 자리다. 하나도 보이지 않으면 가장 최근 공고다. */
+export function shownIndexOf(
+  rounds: readonly Round[],
+  ...wanted: readonly (string | null)[]
+): number {
+  for (const id of wanted) {
+    const index = rounds.findIndex(({ auctionId }) => auctionId === id);
+    if (index !== -1) return index;
+  }
+  return rounds.length - 1;
 }
 
 export function toggleAdded(

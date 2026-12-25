@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { myAuctionQueries } from '@/api/account';
@@ -24,15 +25,20 @@ export function useValuesOf(auctionIds: readonly string[] | null): ReadState<Eat
     }),
     placeholderData: keepPreviousData
   });
+  const response = query.data?.kind === 'values' ? query.data.response : null;
+  // 이 값을 받아 그리는 표와 그림은 값이 그대로면 다시 그리지 않는다. 부를 때마다 새로 만들면 마우스가 지날 때마다 모두 다시 그린다.
+  const values = useMemo(
+    () => (response === null ? NO_VALUES : presentEatbidValues(response, businessId)),
+    [response, businessId]
+  );
   if (auctionIds !== null && (businessId === null || auctionIds.length === 0))
     return { kind: 'ready', value: NO_VALUES, refreshing: false };
   const read = readOf(query);
   if (auctionIds === null || read.kind !== 'ready')
     return read.kind === 'failed' ? read : { kind: 'pending' };
-  if (read.value.kind !== 'values') return { ...read, value: NO_VALUES };
-  const { response } = read.value;
+  if (response === null) return { ...read, value: NO_VALUES };
   // 사업장을 바꾼 직후의 앞 답에는 새 사업장이 없다. 없는 것을 `넣은 공고가 없다`로 읽지 않게 기다린다.
   if (read.refreshing && !response.businesses.some((entry) => entry.businessId === businessId))
     return { kind: 'pending' };
-  return { ...read, value: presentEatbidValues(response, businessId) };
+  return { ...read, value: values };
 }

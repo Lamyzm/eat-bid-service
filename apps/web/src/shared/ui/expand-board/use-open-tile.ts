@@ -9,11 +9,10 @@ import { parseAsString, useQueryState } from 'nuqs';
 import { useState } from 'react';
 
 import { historyBackWait } from '@/shared/lib/time-policy';
+import { useCloseOnBack } from '@/shared/lib/use-close-on-back';
 
+import { OPEN_TILE_SEARCH_KEY, openTileInAddress } from './open-tile-address';
 import { createTileHistory, isClosedBehind } from './tile-history';
-
-/** 칸 id를 싣는 주소 값의 이름이다. 한 화면에 판은 하나다. */
-const OPEN_TILE_SEARCH_KEY = 'open';
 
 const POP_STATE_WAIT: ElapsedMilliseconds = historyBackWait.popState;
 
@@ -53,9 +52,12 @@ export function useOpenTile() {
     createTileHistory({
       write: (tileId, mode) => setOpenId(tileId, { history: mode }),
       back: historyBack,
-      current: () => new URLSearchParams(window.location.search).get(OPEN_TILE_SEARCH_KEY),
+      current: openTileInAddress,
       closedBehind: () => isClosedBehind(urlBehind(), window.location.href, OPEN_TILE_SEARCH_KEY)
     })
   );
+  useCloseOnBack(OPEN_TILE_SEARCH_KEY, openId !== null, () => {
+    void setOpenId(null, { history: 'replace' });
+  });
   return { openId, open: history.open, close: history.close };
 }

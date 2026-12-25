@@ -319,6 +319,9 @@ production config validation 실패는 process start 실패다.
 
 - `GET /health/live`: event loop/process가 응답할 수 있는지만 확인
 - `GET /health/ready`: DB 연결과 exact expected migration version 확인
+- 두 probe는 60초 동안 답이 없어도 기다린다(`infra/base/app.yaml`). 서버의 실행 스레드가 하나라 긴 계산이 probe의 답까지 막고, 복제본도 하나라
+  다시 시작하거나 Service에서 빠지면 모든 고객의 화면이 끊긴다. 정말 멈춘 서버는 liveness가 60~70초에 알아챈다. 계산이 스레드를 오래 잡지 않게
+  고치는 일은 따로 한다(#1451).
 - termination: readiness false → listener가 신규 연결 수락 중단 → bounded inflight drain → Nest resource
   shutdown → DB close. Nest route와 raw auth route 모두 같은 inflight tracker에 등록한다. grace deadline을
   넘은 요청은 기록하고 강제 종료한다.

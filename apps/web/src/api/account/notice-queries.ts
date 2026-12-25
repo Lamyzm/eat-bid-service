@@ -9,7 +9,12 @@ import {
   listMyEnteredAuctionsWith,
   summarizeMyBidHistoryWith
 } from './notices';
-import { accountQueryKeys, returnToWindowPolicy, type PrivateWorkspaceScope } from './queries';
+import {
+  accountQueryKeys,
+  returnToWindowPolicy,
+  unopenedValuePolicy,
+  type PrivateWorkspaceScope
+} from './queries';
 
 /** 개인 하위 트리 아래다 — 계정 전환·로그아웃의 폐기가 그대로 적용된다(ADR 0032 §9). */
 const root = (scope: PrivateWorkspaceScope) =>
@@ -46,7 +51,8 @@ export function createMyNoticeQueries(request: ContractRequest) {
         queryKey: myNoticeQueryKeys.values(scope, businessIds, auctionIds),
         queryFn: ({ signal }) =>
           getMyNoticeValuesWith(request, { businessIds, auctionIds, signal }),
-        enabled: auctionIds.length > 0
+        enabled: auctionIds.length > 0,
+        ...unopenedValuePolicy
       });
     },
     /** 사업장을 바꾸는 동안 앞 사업장의 표시를 남기지 않는다. */

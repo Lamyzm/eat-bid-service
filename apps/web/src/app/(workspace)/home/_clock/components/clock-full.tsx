@@ -6,9 +6,9 @@ import { useState } from 'react';
 import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
-import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
-import { useServerNow } from '@/app/(workspace)/home/_hooks/use-server-now';
+import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { useHourScroll } from '../hooks/use-hour-scroll';
+import { useServerNow } from '../hooks/use-server-now';
 import { dialHours, firstHour, hourOfNow, nextTime, type OpeningDay } from '../utils/opening-clock';
 import { openingList, timeOfHour } from '../utils/opening-list';
 import { DialLegend } from './dial-legend';
@@ -20,6 +20,8 @@ interface DayProps {
   /** 크롬 확장을 연결했는가다. 연결하지 않은 계정은 개찰한 공고만 안다. */
   readonly connected: boolean;
   readonly asOf: string;
+  /** 소식을 읽지 못한 갈래다. */
+  readonly unreadLanes: readonly IntakeLane[];
 }
 
 export default function ClockFull({
@@ -41,9 +43,8 @@ export default function ClockFull({
   );
 }
 
-function DayBoard({ openingDay, connected, asOf }: DayProps) {
+function DayBoard({ openingDay, connected, asOf, unreadLanes }: DayProps) {
   const now = useServerNow(asOf, 'minute');
-  const unreadLanes = useUnreadLanes();
   const [turned, setTurned] = useState<number | null>(null);
   const next = nextTime(openingDay, now);
   const { list, scrollToHour } = useHourScroll(next);

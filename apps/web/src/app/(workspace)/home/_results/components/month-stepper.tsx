@@ -2,6 +2,7 @@
 'use client';
 
 import { Button } from '@/shared/ui/button';
+import { FlowText } from '@/shared/ui/flow-number';
 import { Icons } from '@/shared/ui/icons';
 
 import { monthNumber, monthTitle, shiftMonth } from '@/app/(workspace)/home/_utils/kst-text';
@@ -41,7 +42,9 @@ export function MonthStepper({
         aria-live='polite'
         className='min-w-20 text-center text-title font-extrabold tracking-tight tabular-nums'
       >
-        <span aria-hidden>{monthNumber(month)}월</span>
+        <span aria-hidden>
+          <FlowText roll='digits'>{`${monthNumber(month)}월`}</FlowText>
+        </span>
         <span className='sr-only'>{monthTitle(month)}</span>
       </p>
       <Button

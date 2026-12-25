@@ -1,0 +1,96 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
+
+import type { NoticeValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
+import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+
+import { ownSheet } from './own-rows';
+
+const businesses = ['1', '2'].map((businessId) => ({
+  businessId,
+  name: `사업장 ${businessId}`
+})) as unknown as readonly OwnBusiness[];
+const outcomeOf = (value: unknown) => value as MyAuctionOutcomeV1Response;
+const bid = (rate: string, amount: string) => ({ rate: { value: rate }, amount: { amount } });
+const NONE: NoticeValues = { picked: null, models: [], national: null };
+const noValue = () => NONE;
+
+describe('보고서의 사업장 표', () => {
+  test('명단이 나오기 전에는 넣은 값과 금액, 그때의 eatbid 값을 싣는다', () => {
+    const sheet = ownSheet(
+      outcomeOf({
+        state: 'not-opened',
+        beforeOpening: {
+          rows: [
+            { businessId: '1', bid: null, eatbid: { state: 'no-pass' } },
+            {
+              businessId: '2',
+              bid: bid('88.5', '885000'),
+              eatbid: {
+                state: 'value',
+                modelId: 'k2',
+                position: { baseRelativeRate: { value: '88.4' }, amount: { amount: '884000' } }
+              }
+            }
+          ]
+        }
+      }),
+      businesses,
+      noValue,
+      null
+    );
+    expect(sheet.heads.slice(0, 2)).toEqual(['넣은 값', '금액']);
+    expect(sheet.heads).toHaveLength(3);
+    expect(sheet.rows.map(({ name }) => name)).toEqual(['사업장 2', '사업장 1']);
+    expect(sheet.rows[1]?.cells).toEqual(['–', '–', '이용권 없음']);
+  });
+
+  test('명단이 나온 공고는 등수가 앞선 사업장부터 낙찰과의 차이를 싣는다', () => {
+    const sheet = ownSheet(
+      outcomeOf({
+        state: 'opened',
+        outcome: { state: 'awarded' },
+        rows: [
+          { businessId: '1', bid: null, rank: null, result: 'not-bid', gapPp: null },
+          {
+            businessId: '2',
+            bid: bid('88.5', '885000'),
+            rank: { rank: 3 },
+            result: 'above-floor',
+            gapPp: { value: '0.1' }
+          }
+        ]
+      }),
+      businesses,
+      (businessId) => (businessId === '2' ? { ...NONE, national: rateOf('88.3') } : NONE),
+      null
+    );
+    expect(sheet.heads).toEqual(['등수', '넣은 값', '금액', '낙찰과의 차이', 'eatbid 값']);
+    expect(sheet.rows.map(({ cells }) => cells[0])).toEqual(['3등', '안 넣음']);
+    expect(sheet.rows[1]?.cells.slice(1)).toEqual(['–', '–', '–', '–']);
+  });
+
+  test('유찰된 공고는 등수 없이 넣은 사업장만 싣고 값이 없으면 그 열을 두지 않는다', () => {
+    const sheet = ownSheet(
+      outcomeOf({
+        state: 'opened',
+        outcome: { state: 'failed' },
+        rows: [
+          { businessId: '1', bid: null, shownValue: { state: 'none', reason: 'not-computed' } },
+          {
+            businessId: '2',
+            bid: bid('88.5', '885000'),
+            shownValue: { state: 'none', reason: 'not-computed' }
+          }
+        ]
+      }),
+      businesses,
+      noValue,
+      null
+    );
+    expect(sheet.heads).toEqual(['넣은 값', '금액']);
+    expect(sheet.rows.map(({ name }) => name)).toEqual(['사업장 2']);
+  });
+});

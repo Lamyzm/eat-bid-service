@@ -249,6 +249,24 @@ test.describe('펼친 칸 안에서 하는 일', () => {
 
   for (const size of [
     { width: 1366, height: 768 },
+    { width: 1280, height: 720 }
+  ])
+    test(`목록의 학교 이름은 여덟 글자까지 잘리지 않는다 (${size.width}px)`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openResults(page, { search: '?open=mylist' });
+      // 지어낸 자료의 이름은 여섯 글자까지라 첫 줄의 이름을 여덟 글자로 바꿔 잰다.
+      const cut = await tile(page, 'mylist')
+        .locator('tbody a[href^="/auctions/"] span')
+        .first()
+        .evaluate((name) => {
+          name.textContent = '가온나래고등학교';
+          return name.scrollWidth - name.clientWidth;
+        });
+      expect(cut).toBe(0);
+    });
+
+  for (const size of [
+    { width: 1366, height: 768 },
     { width: 390, height: 844 }
   ])
     test(`목록의 학교 이름 옆에 화살표가 보이고, 학교를 찾아도 첫 줄의 자리가 그대로다 (${size.width}px)`, async ({

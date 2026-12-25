@@ -1,19 +1,112 @@
 /**
  * @module 책임: 공고 상세(`/auctions/[auctionId]`, #1181·#1183)를 실제 창 크기 열한 가지에서 열어, 접힌 판과 펼친 칸 다섯에 가로 넘침, 글자 겹침, 잘린 글, 12px보다
- * 작은 글자가 없는지 잰다. 사업장이 열 곳인 계정이 기본이다.
+ * 작은 글자가 없는지 잰다. 펼친 칸의 누를 수 있는 것이 모두 손 모양 커서인지, 가만히 둔 칸이 다시 그려지지 않는지도 본다(#1405). 사업장이 열 곳인 계정이 기본이다.
  */
-import { test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   DETAIL_TILES,
+  type DetailTileId,
   NOTICE,
   openNotice,
   opened,
+  tile,
   toggle,
   toTop
 } from './support/auction-board/board-page';
 import { settled } from './support/home/home-page';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
+
+/** 손 모양이 아닌 커서로 남은 누를 것이다. 이름을 함께 돌려줘 어느 것인지 보인다. */
+const plainCursorsIn = (area: Locator) =>
+  area
+    .locator('button, select, a, [role="radio"], [role="switch"], [role="checkbox"]')
+    .evaluateAll((all) =>
+      all
+        .filter((element) => !element.matches(':disabled, [aria-disabled="true"], [data-disabled]'))
+        .map((element) => [
+          getComputedStyle(element).cursor,
+          element.getAttribute('aria-label') ?? element.textContent?.trim()
+        ])
+        .filter(([cursor]) => cursor !== 'pointer')
+    );
+const plainCursors = (page: Page, id: DetailTileId) => plainCursorsIn(tile(page, id));
+
+test('펼친 칸 다섯에서 누를 수 있는 것은 모두 손 모양 커서다', async ({ page }) => {
+  await openNotice(page, NOTICE.opened);
+  let popups = 0;
+  for (const id of DETAIL_TILES) {
+    await toggle(page, id).click();
+    await opened(page, id);
+    expect(await plainCursors(page, id), id).toEqual([]);
+    // 고르는 판은 칸 밖에 뜨고 열어야 문서에 생긴다.
+    const pickers = tile(page, id).locator('button[aria-haspopup="dialog"]');
+    for (const picker of await pickers.all()) {
+      await picker.click();
+      const popup = page.locator('[data-slot="popover-content"]');
+      await expect(popup).toBeVisible();
+      expect(await plainCursorsIn(popup), `${id}의 고르는 판`).toEqual([]);
+      popups += 1;
+      await page.keyboard.press('Escape');
+      await expect(popup).toHaveCount(0);
+    }
+    await page.keyboard.press('Escape');
+    await settled(page);
+  }
+  expect(popups).toBeGreaterThan(0);
+});
+
+test('지역 칸의 지역·품목·기간을 고르는 판에서도 누를 수 있는 것은 모두 손 모양 커서다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.opened);
+  await toggle(page, 'region').click();
+  await opened(page, 'region');
+  const area = tile(page, 'region');
+  const panel = area.locator('[data-slot="region-panel"]');
+  // 이 판들은 칸 안에서 조건 목록과 자리를 바꾼다. 같은 조건의 단추가 좁은 화면용으로도 있어 보이는 것을 누른다.
+  for (const key of ['area', 'items', 'period']) {
+    await area.locator(`[data-condition="${key}"]`).filter({ visible: true }).click();
+    await expect(panel).toBeVisible();
+    // 달 고르기는 기간 판에만 있다. 이것이 없으면 아래 검사가 브라우저 기본 고르기 칸을 보지 않은 것이다.
+    if (key === 'period') await expect(panel.locator('select')).toBeVisible();
+    expect(await plainCursorsIn(panel), `${key} 고르는 판`).toEqual([]);
+    await panel.getByRole('button', { name: /고르기 끝내고 돌아가기$/ }).click();
+    await expect(panel).toHaveCount(0);
+  }
+});
+
+test('달마다의 지역 낙찰률을 펼쳐 두면 아무것도 누르지 않는 동안 화면이 다시 그려지지 않는다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.opened);
+  await toggle(page, 'region').click();
+  await opened(page, 'region');
+  await page.getByRole('radio', { name: '월 평균선' }).click();
+  await expect(page.getByRole('table', { name: '월별 낙찰률과 낙찰 건수' })).toBeVisible();
+  await settled(page);
+  // 끝 달의 손잡이가 밖으로 나가면 자료 판에 가로 스크롤 막대가 생긴다.
+  expect(
+    await tile(page, 'region')
+      .locator('[data-slot="tile-sheet-scroll"]')
+      .evaluate((sheet) => sheet.scrollWidth - sheet.clientWidth)
+  ).toBe(0);
+  const changes = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let count = 0;
+        const watch = new MutationObserver((records) => (count += records.length));
+        watch.observe(document.querySelector('[data-tile="region"]')!, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          characterData: true
+        });
+        setTimeout(() => resolve(count), 1000);
+      })
+  );
+  expect(changes).toBe(0);
+});
 
 test('개찰 뒤 공고는 창 열한 가지에서 접힌 판과 펼친 칸 다섯이 모두 창에 맞는다', async ({
   page

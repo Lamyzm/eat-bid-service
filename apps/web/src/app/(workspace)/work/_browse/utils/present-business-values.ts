@@ -148,6 +148,7 @@ function foldedText(cell: BidValueCellView): string {
     case 'value':
       return `${cell.number}${cell.unit}${cell.national === null ? '' : ` ${cell.national.label}`}`;
     case 'not-computed':
+    case 'not-opened':
     case 'no-pass':
       return cell.text;
     case 'not-offered':

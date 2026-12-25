@@ -119,9 +119,8 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
   결과는 `/results`(`내 공고 | 내 지역 최근 30일 낙찰`)다(PDR-0032). 옛 주소 `/today`는 결과로 가는 영구 redirect다. 정본은 `apps/web/src/shell/layout/nav-config.ts`다.
   지도 화면(`/map`)은 두지 않는다.
 - 지금 화면은 `aria-current="page"`와 옅은 회색 바탕·굵은 글자로 표시한다. 파랑은 쓰지 않는다.
-- `내 계정`은 계정 메뉴(사업장·로그인·로그아웃)를 연다. 내 계정 화면들 위에는 `account/layout`이 머리(`내 계정` + `로그인 계정`)와
-  주소 탭 줄(`사업장`·`지난 리포트`·`연락·알림`)을 세우고, 주소가 생긴 탭만 그린다(지금은 사업장 `/account`, #317). 요금 탭은 요금 방식이
-  정해질 때까지 두지 않는다(#672 보류). 옛 `/setup`은 영구 redirect다.
+- `내 계정`은 계정 메뉴(사업장·로그인·로그아웃)를 연다. 내 계정(`/account`)은 탭 없는 펼침판 한 화면이고
+  머리에 제목과 준비 단계가 선다(#1250). 할 일(이용권 없음, 확장 연결 전)이 남은 계정은 계정 단추에 파란 점이 붙는다. 옛 `/setup`은 영구 redirect다.
 - 이용권이 없는 계정도 위 머리 메뉴와 찾기 칸이 그대로다(2026-12-19 사장님 결정, #1157 — ADR 0089 사용자 결정 F를 뒤집음). 앞으로 넣을
   공고의 값 칸만 흐리게 가린다(state-words 블러 규칙). 결과 첫 화면(달을 고르지 않은 `/results`)은 이용권과 상관없이 이번 달에 결과 줄도
   개찰 전 줄도 없으면 넣은 공고가 있는 가장 최근 지난달을 연다(#1157). 달 칩은 이번 달도 달을 실어 눌렀을 때 그 달에 머문다.
@@ -163,7 +162,7 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
   | 업체 찾기 | 흐름(왼쪽 곁 칸 = 검색 조건) | — | 1024부터 조건을 왼쪽 곁 칸에 |
   | 운영 화면 | 흐름(왼쪽 메뉴가 왼쪽 곁 칸) | `flow` | 넓은 창 줄기 |
   | 약관 | 흐름(읽는 글 672) | `narrow` | 바깥 여백 20% 기준의 예외(글을 넓히면 읽기 어렵다) |
-  | 내 계정 사업장(`/account`) | 판(줄기 = 준비 순서·사업장 판(머리에 추가 칸), 오른쪽 = 이용권 판) | `panels`(#1065, #317 와이어 내 계정 A안). 준비 순서는 줄기 전체 폭이고 줄마다 행동이 오른쪽 끝. 사업장이 여럿이면 표, 한 곳이면 카드. 판 폭 1700(창 1920)부터 오른쪽 이용권 판 520(상태·만료일·연장·문의) — 그보다 좁으면 준비 순서 이용권 줄이 같은 말을 한다 | 2400부터 줄기 최대 1920 + 이용권 판 640을 덩이째 가운데(3840에서 바깥 빈칸 20% 안). 와이어의 지난 리포트 셋째 칸은 리포트 화면(#1092)이 생길 때 더한다 |
+  | 내 계정(`/account`) | 펼침판 | 다섯 칸 — 윗줄 `사업장`·`크롬 확장`, 아랫줄 `이용권`·`로그인과 연락처`·`도움말`(PDR-0038 결정 1, #1250). 한 창에 다 서고 문서 높이는 펼쳐도 그대로다. 좁은 창에서는 칸이 세로로 쌓이고 펼친 칸이 화면을 덮는다 | 지난 리포트(#1092)가 생기면 여섯째 칸 |
 
 - **위 머리는 꼴을 따르지 않는다(#1171).** 한때(#971) 위 머리 안쪽도 보이는 틀의 꼴을 따라 흐름 화면과 판 화면 사이를 옮기면 넓은 창에서
   메뉴가 그 꼴의 자리로 옮겨 갔다. 새 화면 뼈대가 다 뜬 화면과 다른 꼴을 쥐는 동안 머리가 좁아졌다 늘어나 사장님이 흔들림으로 짚었고(불만
@@ -732,8 +731,8 @@ state로 표현하지 않는다.
 | 판 머리·날짜 머리 | `shared/ui/panel-heading`(판 제목 20/28·보조 글·`전체 ›`), `shared/ui/day-heading`(날짜 16/700·건수, 목록 위에 따라붙음, 뼈대 같은 높이) | — |
 | 사업장 고르기 | `entities/business-picker`의 `MultiBusinessPicker` — shadcn Popover + Command, 찾기 칸·체크 목록, 세 화면 모두 펼침 한 꼴(제목 줄·끝 동그라미 체크·`초기화 · 적용`, `shared/ui/pick-panel`). 홈·결과(`mode='account'`)는 맨 위 `전체 사업장` 줄, 공고 상세(`mode='auction'`)는 이 공고에 넣은 곳 먼저·안내 한 줄. 고른 값은 주소 `biz`(사업장 숫자 id를 고른 차례로 쉼표로 이음, `shared/lib/business-ids-search`)에 남긴다(PDR-0035 결정 2, PDR-0036 결정 3) | 1곳 계정은 그리지 않음 |
 | 툴팁 | `shared/ui/tooltip`의 기본 꼴이 재설계 어두운 말풍선 하나다(화살표 없음). 아직 다시 짓지 않은 화면은 흰 `kit` 꼴 | — |
-| 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent`, 굴러가는 숫자는 `shared/ui/flow-number`의 `FlowNumber`(표기 옵션 `flowNumberFormat`, 고정 폭·`ko-KR`·큰 숫자 자간 `tracking-number`) | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지, `@number-flow/react`는 `flow-number.tsx`만(`library-owner`) |
-| 움직임 | `shared/ui/motion`의 `MotionProvider`(`LazyMotion`+`m`, 기능 묶음 `animation`·`layout`은 첫 그림 뒤에 받음)·`m`·`AnimatePresence`. provider는 홈·결과·상세 layout이 올리고 셸·루트에는 올리지 않는다(ADR 0129 결정 5) | `motion`은 `motion.tsx`와 기능 묶음 파일만(`library-owner`), 움직임 줄이기 분기 금지 |
+| 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent`, 바뀌는 숫자는 `shared/ui/flow-number` 하나 — 글 속 숫자는 `FlowText`, 값 하나는 `FlowNumber`(고정 폭·큰 숫자 자간 `tracking-number`). 숫자와 단위를 나누는 일은 `flowRuns`가 한다. 기본은 숫자가 통째로 한 칸 밀리는 `step`이고, 칸과 판의 주인공 숫자만 자리마다 구르는 `roll='digits'`다. 처음 보일 때도 한 바퀴 구르는 `arrive`는 칸의 큰 숫자에만 준다. 서버가 숫자 띠까지 함께 그리고 CSS만으로 돌아, 화면 코드가 늦게 붙어도 숫자가 보이는 첫 프레임부터 구른다. 화면에 처음 들어올 때 한 번만 구르고, 뒤로 가기로 돌아오거나 칸을 닫을 때는 구르지 않는다. 브라우저가 뒤늦게 받은 숫자는 그 숫자가 처음 서는 때에 구르고, 칸을 한 번이라도 여닫은 뒤에는 구르지 않는다. 못 읽은 건수의 `–`처럼 숫자가 하나도 없는 글과 숫자 사이는 이어질 값이 없어 굴리지 않고 그대로 바꾼다. 이 첫 굴림을 끄는 자리는 `shared/ui/entry-roll.ts` 한 줄이다. 자리는 늘 새 값의 보통 글자가 정해 옆과 아래가 밀리지 않고, 읽기 도구는 구르는 동안에도 최종 값만 읽는다(#1289) | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지, `@number-flow/react`는 `flow-number.tsx`만(`library-owner`) |
+| 움직임 | `shared/ui/motion`의 `MotionProvider`(`LazyMotion`+`m`, 기능 묶음 `animation`·`layout`은 첫 그림 뒤에 받음)·`m`·`AnimatePresence`. provider는 홈·결과·상세 layout이 올리고 셸·루트에는 올리지 않는다(ADR 0129 결정 5). 자라는 막대는 `shared/ui/grow-bar`(`RowFill`·`ColumnBar`), 고른 것의 표시가 미끄러지는 것은 `shared/ui/picked-mark`(`PickedMark`·`useMarkTrail`), 보는 동안 순위가 바뀐 줄이 자리를 옮기고 바뀐 이름이 서서히 서는 것은 `shared/ui/moving-rows`(`MovingRows`·`ChangedText` — 새 줄이 덮을 때까지 앞 줄을 깔아 두어 빈 줄이 보이지 않는다), 보는 동안 맨 위에 새것이 붙는 목록은 `shared/ui/arriving-list`(`ArrivingList` — 여럿이 붙어도 목록 전체를 한 번만 민다), 칸을 여닫을 때 기본 모습의 점이 펼친 그림의 제자리로 옮겨 가는 것은 `BoardTile`의 `dots`(`expand-board/tile-dots`, 나는 동안만 canvas 한 장)다. 시간과 곡선은 `styles/tokens/motion.css`·`shared/lib/time-policy.ts`에서 고르고 한 동작은 0.2~0.5초다. 순위 판에서 달을 바꿀 때 줄이 자리를 옮기는 것만 0.62초다. 자리를 옮기고 크기를 바꾸는 움직임은 transform·opacity로만 하고, 시계 고리가 차는 것(`stroke-dashoffset`)과 색이 바뀌는 것처럼 자리를 건드리지 않고 다시 칠하기만 하는 것은 써도 된다. 켜 둔 화면에서는 자료나 시각이 바뀐 자리만 움직이고, 바뀐 것이 없으면 시계 말고는 멈춰 있다. 초를 세는 시계도 초는 굴리지 않고 글자만 바꾼다. 되풀이되는 움직임을 넣으려면 `움직임 멈춤` 단추부터 다시 정한다(PDR-0038). 창이 가려진 동안 바뀐 것은 돌아왔을 때 한 번만 움직인다. 칸은 마우스를 올리면 살짝 떠오르고 누르면 살짝 눌리며, 저절로 움직이거나 칸·줄이 차례로 떠오르는 장식은 넣지 않는다(#1289) | `motion`은 `motion.tsx`와 기능 묶음 파일만(`library-owner`), 움직임 줄이기 분기 금지(NumberFlow는 `respectMotionPreference={false}`가 있어야 통과, `reduced-motion-branch`). 켠 기기에서도 도는지는 `e2e/home-motion.spec.ts`·`home-dots.spec.ts`·`home-live.spec.ts`·`home-live-unread.spec.ts`·`home-national-motion.spec.ts`가 본다. 셸 CSS의 `:has()` 안에 `[style*=…]`를 쓰지 않는다 — 움직이는 동안 프레임마다 문서 전체를 다시 셈한다. 보이는 화면은 `data-shown`으로 가리고, 숨은 화면의 것은 셸 본문 자리(`shell/layout/workspace-page.tsx`)가 끈다 |
 | 이름 뒤 조사 | `shared/lib/josa.ts`의 `withJosa`·`pickJosa`(es-hangul) | 받침 손 판별 금지, `es-hangul`은 `josa.ts`만(`library-owner`) |
 | 아이콘 | `@/shared/ui/icons` registry 하나(tabler, 시안과 모양이 다른 그림만 Lucide 경로). 선 굵기 1.75는 `globals.css`의 `.tabler-icon` 한 줄. 3D 그림(Fluent)은 홈·상세 숫자 카드와 홈 빈 상태에만(`FIGURE_ART_FILES`) | `lucide-react` 금지(`library-owner`) |
 | 스크롤 막대 | 화면과 판 안이 한 가지 8px, 문서는 막대 자리를 늘 비움(`scrollbar-gutter: stable`) | — |

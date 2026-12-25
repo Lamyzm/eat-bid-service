@@ -351,7 +351,7 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | node-releases | 2.0.53 | MIT |
 | nprogress | 0.2.0 | MIT |
 | number-flow | 0.6.2 | MIT |
-| nuqs | 2.10.1 | MIT |
+| nuqs | 2.10.3 | MIT |
 | object-assign | 4.1.1 | MIT |
 | object-inspect | 1.13.4 | MIT |
 | on-finished | 2.4.1 | MIT |

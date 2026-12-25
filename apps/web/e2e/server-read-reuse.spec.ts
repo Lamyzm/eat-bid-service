@@ -50,7 +50,10 @@ async function counts(request: APIRequestContext): Promise<Counts> {
 }
 
 test.describe('서버가 읽은 답의 재사용', () => {
-  test('업무 화면 한 번 진입에 브라우저가 보내는 세션 계약 조회가 없다', async ({ page, request }) => {
+  test('업무 화면 한 번 진입에 브라우저가 보내는 세션 계약 조회가 없다', async ({
+    page,
+    request
+  }) => {
     await reset(request);
     const sessionFromBrowser = browserRequests(page, SESSION_PATH);
 
@@ -79,9 +82,8 @@ test.describe('서버가 읽은 답의 재사용', () => {
     const response = await page.goto('/account');
     // 목록이 서버 응답 안에 이미 실려 있어야 브라우저가 묻지 않고 그릴 수 있다.
     expect(await response!.text()).toContain('9000000035');
-    // 사업장이 둘 이상이면 표로 선다(#1065). 줄을 사업자번호로 찾는다.
-    await expect(page.getByRole('row').filter({ hasText: '900-00-00035' })).toBeVisible();
-    await expect(page.getByRole('row').filter({ hasText: '900-00-00049' })).toBeVisible();
+    const businesses = page.locator('#main-content [data-tile="biz"]').getByRole('listitem');
+    await expect(businesses).toHaveCount(2);
 
     const observed = await counts(request);
     console.log(

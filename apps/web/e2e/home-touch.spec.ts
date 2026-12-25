@@ -221,7 +221,10 @@ test.describe('그림', () => {
       (left, right) => Math.abs(left.rate - rival.rate) - Math.abs(right.rate - rival.rate)
     );
     // 이름은 표의 줄이 아니라 그림 위에서 읽혀야 한다. 표에는 값만 있고 이름이 없다.
-    const named = head.locator('span', { hasText: percent(near!.rate) });
+    const named = head
+      .locator('span', { hasText: percent(near!.rate) })
+      .filter({ hasText: /[가-힣]/ })
+      .last();
     await expect(named).toHaveText(new RegExp(`^[가-힣]{3,}${percent(near!.rate)}$`));
     await expect(head).not.toContainText(percent(far!.rate));
     await head.locator(`[data-tip$=" ${percent(far!.rate)}"]`).hover({ force: true });
@@ -270,12 +273,14 @@ test.describe('그림', () => {
     await openHome(page);
     const broken = await frame(page, 'missed')
       .getByRole('listitem')
-      .locator('span:not(.sr-only)')
+      .locator('[data-slot="month-count"], [data-slot="month-label"]')
       .evaluateAll((all) =>
         all.flatMap((part) => {
           const range = document.createRange();
           range.selectNodeContents(part);
-          return range.getClientRects().length > 1 ? [part.textContent] : [];
+          // 글을 감싼 상자도 네모 하나로 나오므로 네모가 아니라 줄의 자리를 센다.
+          const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
+          return new Set(tops).size > 1 ? [part.textContent] : [];
         })
       );
     expect(broken).toEqual([]);

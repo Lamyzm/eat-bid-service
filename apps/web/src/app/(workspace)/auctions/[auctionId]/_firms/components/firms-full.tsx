@@ -1,28 +1,26 @@
 /** @module 책임: 펼친 업체 기록 칸을 잇는다 — 고른 품목의 업체 횟수, 최근 공고의 명단, 왼쪽 업체 하나, 오른쪽 등수 표. */
 'use client';
 
-import { useMemo } from 'react';
+import { type ReactNode } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
-import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { BoardSegments } from '@/app/(workspace)/auctions/[auctionId]/_components/board-segments';
 import { ItemPicker } from '@/app/(workspace)/auctions/[auctionId]/_components/item-picker';
+import { NoMatch } from '@/app/(workspace)/auctions/[auctionId]/_components/no-match';
 import { ReadFull } from '@/app/(workspace)/auctions/[auctionId]/_components/read-full';
 import { useFirmRecords } from '../hooks/use-firm-records';
 import { useFirmsView } from '../hooks/use-firms-view';
-import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
+import { useRankedFirms } from '../hooks/use-ranked-firms';
 import type { SchoolBidders } from '@/app/(workspace)/auctions/[auctionId]/_utils/bidders';
 import { itemPicksText } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import { useRoundBook } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-round-book';
-import { withPoints } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 import { DRAWN_NOTICES, firmGaps } from '../utils/firm-gaps';
 import type { ItemCounts } from '../utils/item-counts';
-import { firmColumns, firmRows, listedFirms, RANKED_NOTICES } from '../utils/firm-rows';
+import { RANKED_NOTICES } from '../utils/firm-rows';
 import { FirmRecord } from './firm-record';
 import { RankTable } from './rank-table';
 import './firms-full.css';
@@ -48,7 +46,7 @@ export default function FirmsFull() {
 
 function FirmsBoard({
   view: { items, sort, party, changed, showItems, sortBy, showFirm, reset },
-  bidders: { notices, firms },
+  bidders,
   rounds,
   counts
 }: {
@@ -57,15 +55,12 @@ function FirmsBoard({
   readonly rounds: readonly Round[];
   readonly counts: ItemCounts;
 }) {
-  const { businesses } = useStanding();
-  const drawn = useMemo(() => rounds.slice(-DRAWN_NOTICES), [rounds]);
-  const { book, waiting, failed, retry } = useRoundBook(
-    drawn.toReversed().map(({ auctionId }) => auctionId)
-  );
-  const listed = useMemo(() => drawn.map((round) => withPoints(round, book)), [drawn, book]);
-  const ranked = listed.slice(-RANKED_NOTICES);
-  const rows = listedFirms(firms, businesses, sort);
-  const picked = rows.find((row) => row.party === party) ?? firms[0];
+  const { notices, firms } = bidders;
+  const { listed, table, waiting, failed, retry } = useRankedFirms(bidders, rounds, {
+    sort,
+    several: items.length !== 1
+  });
+  const picked = table.rows.find((row) => row.party === party) ?? firms[0];
   return (
     <TileFull>
       <TileSide
@@ -79,7 +74,7 @@ function FirmsBoard({
         {picked === undefined ? null : (
           <FirmRecord
             firm={picked}
-            mine={rows.some((row) => row.party === picked.party && row.mine)}
+            mine={table.rows.some((row) => row.party === picked.party && row.mine)}
             gaps={waiting || failed ? null : firmGaps(listed, picked.party)}
             recent={rounds.length > DRAWN_NOTICES}
           />
@@ -112,32 +107,38 @@ function FirmsBoard({
         }
       >
         {picked === undefined ? (
-          <div className='grid h-full place-content-center justify-items-center gap-2 text-control text-ink-3'>
-            {changed ? (
-              <>
-                <p>이 조건에 맞는 공고가 없어요</p>
-                <Button variant='neutral' size='md' onClick={reset}>
-                  초기화
-                </Button>
-              </>
-            ) : (
-              <p>이 학교에 넣은 업체가 아직 없어요</p>
-            )}
-          </div>
-        ) : failed ? (
-          <ReadFailure subject='명단' onRetry={retry} />
-        ) : waiting ? (
-          <Skeleton className='h-80 w-full' />
+          <NoFirms onReset={changed ? reset : null} />
         ) : (
-          <RankTable
-            columns={firmColumns(ranked, items.length !== 1)}
-            rows={firmRows(rows, ranked)}
-            notices={notices}
-            picked={picked.party}
-            onPick={showFirm}
-          />
+          <RankBody waiting={waiting} onRetry={failed ? retry : null}>
+            <RankTable {...table} picked={picked.party} onPick={showFirm} />
+          </RankBody>
         )}
       </TileSheet>
     </TileFull>
   );
+}
+
+/** 고른 품목에 넣은 업체가 없을 때다. 처음 품목 그대로면 되돌릴 것이 없어 null이다. */
+function NoFirms({ onReset }: { readonly onReset: (() => void) | null }) {
+  if (onReset !== null) return <NoMatch onReset={onReset} className='h-full' />;
+  return (
+    <p className='grid h-full place-content-center text-control text-ink-3'>
+      이 학교에 넣은 업체가 아직 없어요
+    </p>
+  );
+}
+
+function RankBody({
+  waiting,
+  onRetry,
+  children
+}: {
+  readonly waiting: boolean;
+  /** 명단을 읽지 못했을 때만 있다. */
+  readonly onRetry: (() => void) | null;
+  readonly children: ReactNode;
+}) {
+  if (onRetry !== null) return <ReadFailure subject='명단' onRetry={onRetry} />;
+  if (waiting) return <Skeleton className='h-80 w-full' />;
+  return children;
 }

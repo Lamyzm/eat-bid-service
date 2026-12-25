@@ -19,7 +19,8 @@ import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-
 import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import type { FoundFirm } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
-import type { NameRow } from '../utils/round-names';
+import type { NamePick } from '../utils/line-pick';
+import type { NameRow, NamesState } from '../utils/round-names';
 
 /** 찾은 업체를 이만큼까지만 세운다. 더 적으면 좁혀진다. */
 const FOUND_MAX = 40;
@@ -31,19 +32,6 @@ const INK: Record<NameRow['kind'], string> = {
   eatbid: 'text-plot-k2-ink',
   national: 'text-ink-2'
 };
-
-export interface NamePick {
-  /** 켜진 줄의 표지 색이다. 꺼졌으면 null이다. */
-  readonly swatchOf: (row: {
-    readonly party: string | null;
-    readonly line: string | null;
-  }) => string | null;
-  readonly flip: (row: {
-    readonly party: string | null;
-    readonly line: string | null;
-    readonly name: string;
-  }) => void;
-}
 
 export const PastNames = memo(function PastNames({
   round,
@@ -58,7 +46,7 @@ export const PastNames = memo(function PastNames({
   readonly firms: readonly FoundFirm[];
   readonly own: ReadonlySet<string>;
   readonly pick: NamePick;
-  readonly state: 'ready' | 'waiting' | 'failed';
+  readonly state: NamesState;
 }) {
   const [text, setText] = useState('');
   const key = text.trim();

@@ -5,12 +5,14 @@
  */
 import { expect, test } from '@playwright/test';
 
+import { hydrated } from './support/hydrated';
 import {
   collectConsoleErrors,
   expectNoComputedGreen,
   expectOneAnswerNumber
 } from './support/screen-checks';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+import { slowDevice } from './support/slow-device';
 
 const WIDTHS = [400, 1366, 1920, 3840] as const;
 
@@ -311,6 +313,24 @@ test.describe('고름과 이동', () => {
     ).toBeVisible();
   });
 
+  test('느린 기기에서 크게 보기를 열자마자 뒤로 가도 판이 닫히고, 다시 열 수 있다', async ({
+    page
+  }) => {
+    await slowDevice(page);
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis');
+    const enlarge = page.getByRole('button', { name: '크게 보기' });
+    await hydrated(enlarge);
+    await enlarge.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/analysis$/);
+    await enlarge.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).toHaveURL(/big=1/);
+  });
+
   test('지도는 탭 정지 하나이고 화살표로 시도를 옮겨 Enter로 고르면 시군구 표가 바뀐다', async ({
     page
   }) => {
@@ -335,9 +355,7 @@ test.describe('고름과 이동', () => {
     await expect(page.getByRole('heading', { name: '서울 시군구' })).toBeVisible();
     await page.goto('/analysis/national?sido=4900');
     await expect(page.getByRole('heading', { name: '경남 시군구' })).toBeVisible();
-    await expect(
-      page.getByText('시도 전체를 연 공고 · 위 숫자에는 포함되지 않아요')
-    ).toBeVisible();
+    await expect(page.getByText('시도 전체를 연 공고 · 위 숫자에는 포함되지 않아요')).toBeVisible();
   });
 
   test('옛 하한선 자리 주소는 심화 분석 내 지역 탭으로 영구 이동한다', async ({ page }) => {

@@ -127,8 +127,7 @@ function FacePlot({
     scale,
     rounds,
     basis: recent,
-    series,
-    active
+    series
   });
   const tags = pastTags({ scale, round: rounds[active], series, floor: true, room: height });
   return (

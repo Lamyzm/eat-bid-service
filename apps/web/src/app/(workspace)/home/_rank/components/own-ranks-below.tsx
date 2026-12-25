@@ -10,6 +10,7 @@ import { flushSync } from 'react-dom';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
+import { FlowText } from '@/shared/ui/flow-number';
 import { Icons } from '@/shared/ui/icons';
 
 import type { OwnRank, OwnRanks } from '../utils/present-race';
@@ -95,9 +96,13 @@ function OwnLine({ own: { name, rank, count } }: { readonly own: OwnRank }) {
     <li className='flex h-7 min-w-0 items-center gap-1.5'>
       <span className='truncate font-semibold text-brand-strong'>{name}</span>
       {rank === null ? null : (
-        <b className='text-subhead font-bold text-brand-strong tabular-nums'>{rank}위</b>
+        <b className='text-subhead font-bold text-brand-strong tabular-nums'>
+          <FlowText>{`${rank}위`}</FlowText>
+        </b>
       )}
-      <span className='text-ink-3 tabular-nums'>{formatCount(count)}</span>
+      <span className='text-ink-3 tabular-nums'>
+        <FlowText>{formatCount(count)}</FlowText>
+      </span>
     </li>
   );
 }

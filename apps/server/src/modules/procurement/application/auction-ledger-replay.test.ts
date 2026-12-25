@@ -5,14 +5,16 @@ import type { MonthModelWins, SelectableValueModel } from "../domain/value-model
 import {
   readReplayValues,
   replayKey,
-  replayOf,
+  replayOf as replayOfParty,
+  selectedRoundsOf,
   type FirmReplayRecord,
+  type ReplayFacts,
   type ReplayRoundRecord,
   type ReplayValueReader,
 } from "./auction-ledger-replay";
 import { ProcurementDependencyUnavailable } from "./failures";
 
-const fact = (overrides: Partial<Parameters<typeof replayOf>[0]> = {}) => ({
+const fact = (overrides: Partial<ReplayFacts> = {}) => ({
   auctionAttemptId: 11n,
   floorRate: bidRate(canonicalDecimal("90.000", 3)),
   baseAmount: krw(canonicalDecimal("10000000.00", 2)),
@@ -39,6 +41,10 @@ function months(leader: SelectableValueModel): MonthModelWins[] {
 function firm(leader: SelectableValueModel, rounds: readonly ReplayRoundRecord[]): FirmReplayRecord {
   return { months: months(leader), rounds: new Map([[11n, new Map(rounds.map((item) => [item.modelId, item]))]]) };
 }
+
+/** 업체 하나의 줄 하나만 본다. */
+const replayOf = (facts: ReplayFacts, record: FirmReplayRecord | undefined) =>
+  replayOfParty({ ...facts, supplierPartyId: 71n }, selectedRoundsOf({ build: null, byParty: new Map(record === undefined ? [] : [[71n, record]]) }));
 
 describe("장부 줄의 다시 계산한 값", () => {
   test("그 개찰 달의 선정 모델 줄을 내고 기초금액 대비 %와 올림 금액으로 옮긴다", () => {

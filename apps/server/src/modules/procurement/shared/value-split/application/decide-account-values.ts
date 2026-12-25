@@ -59,10 +59,10 @@ export class DecideAccountValues {
     const { before, recent } = await this.transactions.run(async (transaction) => {
       const state = await this.store.read(transaction, query);
       return { before: state, recent: await readRecentBidders(this.store, transaction, {
-        businesses: opened, asOf: input.asOf, auctionAttemptIds: unassignedAuctionIds(opened, targets, byAuctionOf(state)),
+        businesses: opened, asOf: input.asOf, auctionAttemptIds: unassignedAuctionIds(opened, targets, byAuctionOf(state.assignments)),
       }) };
     });
-    const beforeByAuction = byAuctionOf(before);
+    const beforeByAuction = byAuctionOf(before.assignments);
     const seen = new Map<bigint, PlannedAuction>();
     for (const target of targets) {
       // 처음 배정하는 공고가 수백 건이면 계산이 1초 안팎 걸린다. 공고마다 밀린 요청을 먼저 처리하게 한다. 잠근 뒤의 계산에서는 차례를 주지 않는다 —
@@ -77,7 +77,7 @@ export class DecideAccountValues {
       await this.store.lock(transaction, query);
       // 잠그기 전에 다른 요청이 배정했을 수 있어 다시 읽고 다시 정한다.
       const state = await this.store.read(transaction, { ...query, auctionAttemptIds: pending.map((target) => target.auctionAttemptId) });
-      const byAuction = byAuctionOf(state);
+      const byAuction = byAuctionOf(state.assignments);
       const plans = new Map(pending.flatMap((target) => {
         const plan = planFor(input, target, state, byAuction, gains, recent);
         return plan === null ? [] : [[target.auctionAttemptId, plan] as const];

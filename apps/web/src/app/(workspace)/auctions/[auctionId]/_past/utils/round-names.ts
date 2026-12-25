@@ -9,7 +9,7 @@ import {
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import type { BookRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
+import type { BookRow, RoundBook } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 
 export interface NameRow {
   readonly key: string;
@@ -76,4 +76,20 @@ export function nameRows(input: {
       left.rate.at - right.rate.at ||
       Number(left.kind === 'eatbid') - Number(right.kind === 'eatbid')
   );
+}
+
+export type NamesState = 'ready' | 'waiting' | 'failed';
+
+/** 고른 공고의 명단이 책에 있으면 다른 공고를 아직 읽고 있어도 세운다. */
+export function namesStateOf(
+  round: Round | undefined,
+  {
+    book,
+    waiting,
+    failed
+  }: { readonly book: RoundBook; readonly waiting: boolean; readonly failed: boolean }
+): NamesState {
+  if (round === undefined || book.has(round.auctionId)) return 'ready';
+  if (waiting) return 'waiting';
+  return failed ? 'failed' : 'ready';
 }

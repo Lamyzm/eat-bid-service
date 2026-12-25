@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { TILE_FOCUS } from '../utils/tile-focus';
 
@@ -42,7 +43,7 @@ function UnplacedCount({ count, noun }: { readonly count: number; readonly noun:
     >
       {/* 자리가 모자라면 이름을 줄이고 건수는 남긴다. */}
       <span className='min-w-0 truncate'>{noun} 미표시</span>{' '}
-      <span className='shrink-0'>{formatCount(count)}</span>
+      <FlowText className='shrink-0'>{formatCount(count)}</FlowText>
     </p>
   );
 }

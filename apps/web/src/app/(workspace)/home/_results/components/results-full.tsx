@@ -8,13 +8,13 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { Refreshing } from '@/app/(workspace)/home/_components/refreshing';
-import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
-import { UNREAD_RESULTS_TEXT } from '@/app/(workspace)/home/_utils/intake-mark';
+import { UNREAD_RESULTS_TEXT, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { useMonthDays } from '../hooks/use-month-days';
 import { useSeenResults } from '../hooks/use-seen-results';
 import { calendarMonth } from '../utils/calendar';
+import { dayGrid } from '../utils/dots';
 import { isMonthUnread, landingDay, type MonthDays } from '../utils/month-results';
 import type { NewResults } from '../utils/new-results';
 import { figuresOfDay, firstLanding, type Landing } from '../utils/result-days';
@@ -26,15 +26,16 @@ import { SheetRowsSkeleton } from './sheet-rows-skeleton';
 
 export default function ResultsFull({
   home,
+  unreadLanes,
   refreshing
 }: {
   readonly home: MyHomeV2Response;
+  readonly unreadLanes: readonly IntakeLane[];
   readonly refreshing: boolean;
 }) {
   const fresh = useSeenResults(home, refreshing);
   const [picked, setPicked] = useState(() => firstLanding(home, fresh));
   const { month } = picked;
-  const unreadLanes = useUnreadLanes();
   const unread = month === home.month && isMonthUnread(home, unreadLanes);
   const { state, prepare } = useMonthDays(home, month);
   const days = state.kind === 'ready' ? state.value : [];
@@ -55,6 +56,7 @@ export default function ResultsFull({
           </div>
           <MonthCalendar
             calendar={calendarMonth(month, days)}
+            grid={dayGrid(days)}
             read={state.kind}
             picked={day}
             fresh={fresh}
@@ -111,7 +113,7 @@ function ResultsSheet({
             {null}
           </TileSheet>
         );
-      return <DaySheet key={day} home={home} day={day} figures={figures} fresh={fresh} />;
+      return <DaySheet home={home} day={day} figures={figures} fresh={fresh} />;
     }
   }
 }

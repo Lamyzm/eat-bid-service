@@ -13,6 +13,12 @@ import type { AuthDatabaseBinding } from "./auth-database";
 export const AUTH_BASE_PATH = "/api/auth";
 
 /**
+ * 돌아갈 주소를 모르는 로그인 실패가 가는 화면이다. 로그인을 시작할 때 준 주소는 state에 들어 있어, state를 잃거나 오래 지나면
+ * provider가 그 주소를 모른다. 정하지 않으면 랜딩(`/`)으로 보내 실패한 사실이 보이지 않는다(#1450).
+ */
+export const SIGN_IN_FAILURE_PATH = "/login";
+
+/**
  * 서명된 세션 사본을 쿠키에 두고 그 수명 동안 세션 조회가 저장소를 읽지 않게 하는 창이다. 로그인
  * 게이트가 요청마다 세션을 보게 되므로 이 값이 없으면 게이트 자체가 요청당 DB 조회 하나가 된다.
  *
@@ -40,6 +46,7 @@ export function createAuthInstance(input: AuthInstanceInput) {
     database: database.adapter,
     // 기본 logger는 driver 예외를 원문 그대로 console에 쏟는다. 그 예외에는 세션 토큰이 들어 있다.
     logger: createAuthProviderLogger(input.logger),
+    onAPIError: { errorURL: SIGN_IN_FAILURE_PATH },
     ...database.schemaOptions,
     account: {
       ...database.schemaOptions.account,

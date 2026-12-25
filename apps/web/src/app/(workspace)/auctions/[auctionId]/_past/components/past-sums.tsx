@@ -1,10 +1,12 @@
 /** @module 책임: 값 표의 오른쪽 줄 끝 요약 — 가운데 값, 낙찰 건수 — 을 줄마다 하나씩 적는다. */
+import { memo } from 'react';
+
 import { formatCount } from '@/shared/lib/number-format';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { sumOf } from '../utils/past-cells';
 import type { PastLine } from '../utils/past-lines';
 
-export function PastSums({
+export const PastSums = memo(function PastSums({
   lines,
   rounds,
   offset,
@@ -40,4 +42,4 @@ export function PastSums({
       })}
     </ul>
   );
-}
+});

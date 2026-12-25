@@ -9,6 +9,8 @@ import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number
 
 import {
   valueSheet,
+  valuesAfter,
+  valuesBefore,
   type EatbidCell,
   type OwnValue
 } from '@/app/(workspace)/auctions/[auctionId]/_progress/utils/own-values';
@@ -20,6 +22,7 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
+import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 import { rankedPlace, resultTextOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/standing';
 import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 
@@ -52,7 +55,7 @@ function eatbidText(cell: EatbidCell, tagged: boolean): string {
 }
 
 /** 명단이 나오기 전이거나 유찰된 공고다. */
-export function valueRows(values: readonly OwnValue[]): OwnSheet {
+function valueRows(values: readonly OwnValue[]): OwnSheet {
   const { entered, showEatbid, eatbidHead, tagged } = valueSheet(values);
   const showBid = entered > 0;
   return {
@@ -87,7 +90,7 @@ function orderOf(row: Opened['rows'][number], roster: readonly RosterRow[] | nul
 }
 
 /** 명단이 나온 공고다. 등수가 앞선 사업장부터, 넣지 않은 사업장은 등록 차례로 뒤에 선다. */
-export function placeRows(
+function placeRows(
   outcome: Opened,
   businesses: readonly OwnBusiness[],
   valuesOf: (businessId: string) => NoticeValues,
@@ -127,4 +130,17 @@ export function placeRows(
         ];
       })
   };
+}
+
+/** 유찰된 공고에는 등수가 없어 넣은 값을 싣는다. */
+export function ownSheet(
+  outcome: MyAuctionOutcomeV1Response,
+  businesses: readonly OwnBusiness[],
+  valuesOf: (businessId: string) => NoticeValues,
+  roster: readonly RosterRow[] | null
+): OwnSheet {
+  if (outcome.state !== 'opened') return valueRows(valuesBefore(outcome.beforeOpening, businesses));
+  return stageOf(outcome) === 'opened'
+    ? placeRows(outcome, businesses, valuesOf, roster)
+    : valueRows(valuesAfter(outcome, businesses));
 }

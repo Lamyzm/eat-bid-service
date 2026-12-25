@@ -3,10 +3,6 @@
 
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
-import {
-  valuesAfter,
-  valuesBefore
-} from '@/app/(workspace)/auctions/[auctionId]/_progress/utils/own-values';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useEatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-eatbid-values';
 import { useNow } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-now';
@@ -17,7 +13,7 @@ import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-
 import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 import { useMarket } from '@/app/(workspace)/auctions/[auctionId]/_region/hooks/use-market';
 import { useReference } from '@/app/(workspace)/auctions/[auctionId]/_region/hooks/use-reference';
-import { placeRows, valueRows } from '../utils/own-rows';
+import { ownSheet } from '../utils/own-rows';
 import { useOwnValues } from './use-own-values';
 
 const NOBODY: readonly string[] = [];
@@ -48,12 +44,7 @@ export function useReport(outcome: MyAuctionOutcomeV1Response) {
     stage,
     standing,
     registered,
-    own:
-      outcome.state !== 'opened'
-        ? valueRows(valuesBefore(outcome.beforeOpening, businesses))
-        : placed
-          ? placeRows(outcome, businesses, own.of, roster.kind === 'ready' ? roster.value : null)
-          : valueRows(valuesAfter(outcome, businesses)),
+    own: ownSheet(outcome, businesses, own.of, roster.kind === 'ready' ? roster.value : null),
     rounds,
     values: values.kind === 'ready' ? values.value : NO_VALUES,
     /** 표나 그림에서 eatbid 값이 빠졌다. */

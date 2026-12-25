@@ -20,6 +20,11 @@ export interface SchoolBidders {
 
 export const NO_BIDDERS: SchoolBidders = { notices: 0, firms: [] };
 
+/** 조회의 `select`에 그대로 준다(`roundsIn`과 같은 까닭). */
+export function biddersIn(found: OrganizationBiddersRead): SchoolBidders {
+  return found.kind === 'bidders' ? presentBidders(found.response) : NO_BIDDERS;
+}
+
 export function presentBidders(
   response: Extract<OrganizationBiddersRead, { kind: 'bidders' }>['response']
 ): SchoolBidders {

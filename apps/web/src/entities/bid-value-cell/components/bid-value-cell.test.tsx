@@ -54,6 +54,11 @@ describe('값 칸(bid-value-cell)', () => {
     expect(screen.container.textContent).toContain('넣을 지역이 정해지면 값이 나와요');
   });
 
+  test('공고를 열면 값이 나오는 칸은 계산 전이 아니라 값 보기로 보인다', () => {
+    const screen = render(<BidValueCell cell={presentBidValue({ state: 'not-opened' })} />);
+    expect(screen.container.textContent).toBe('값 보기');
+  });
+
   test('계산 전은 회색 글로 둔다', () => {
     expect(render(<BidValueCell cell={view(6).cell} />).getByText('계산 전').className).toContain(
       'text-ink-3'

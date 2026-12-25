@@ -1,6 +1,6 @@
 /**
- * @module 책임: 공고 하나의 사업장마다 값 칸을 표의 값 칸 하나와 카드의 값 묶음으로 옮긴다. 값이 없는 까닭은 섞지 않는다 — 88% 공고(`–`), 이용권 없음, 계산
- * 전, 값을 내지 않는 공고는 다른 사실이다. 서버의 `summary`가 아니라 사업장마다의 칸으로 그린다.
+ * @module 책임: 공고 하나의 사업장마다 값 칸을 표의 값 칸 하나와 카드의 값 묶음으로 옮긴다. 값이 없는 까닭은 섞지 않는다 — 88% 공고(`–`), 이용권 없음, 공고를
+ * 열면 나오는 값, 계산 전, 값을 내지 않는 공고는 다른 사실이다. 서버의 `summary`가 아니라 사업장마다의 칸으로 그린다.
  */
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
@@ -9,13 +9,12 @@ import { formatBidValuePercent, formatWon } from '@/shared/lib/number-format';
 
 type Cell = NoticeValueRowWire['businesses'][number]['cell'];
 type Position = Extract<Cell, { state: 'value' }>['position'];
-type AbsentReason = Exclude<Cell['state'], 'value' | 'not-opened'>;
+type AbsentReason = Exclude<Cell['state'], 'value'>;
 
-/**
- * 이 화면은 아직 `include=not-opened`를 보내지 않아 서버가 열지 않은 공고를 `not-computed`로 준다. 요청을 켤 때 이 자리에서 안내 글을 가른다(#1399).
- */
-function reasonOf(state: Exclude<Cell['state'], 'value'>): AbsentReason {
-  return state === 'not-opened' ? 'not-computed' : state;
+/** 일부 사업장만 값이 있을 때 나머지 사업장이다. 값이 있는 사업장만 말없이 보이지 않는다. */
+export interface Rest {
+  readonly reason: 'not-opened' | 'not-computed';
+  readonly count: number;
 }
 
 interface Value {
@@ -32,14 +31,13 @@ export type ValueCell =
       readonly percent: string;
       readonly amount: string;
       readonly national: boolean;
-      /** 값을 아직 계산하지 않은 사업장 수다. 나머지 사업장의 값만 보이는 것을 말없이 넘기지 않는다. */
-      readonly waiting: number;
+      readonly rest: Rest | null;
     }
   | {
       readonly kind: 'range';
       readonly low: string;
       readonly high: string;
-      readonly waiting: number;
+      readonly rest: Rest | null;
     }
   | { readonly kind: 'absent'; readonly reason: AbsentReason };
 
@@ -98,6 +96,7 @@ function valuesOf(row: NoticeValueRowWire): readonly Value[] {
 const REASON_ORDER = [
   'floor-rate-excluded',
   'no-pass',
+  'not-opened',
   'not-computed',
   'not-offered'
 ] as const satisfies readonly AbsentReason[];
@@ -107,8 +106,17 @@ function absentReason(row: NoticeValueRowWire): AbsentReason {
     row.businesses.length === 0
       ? [row.national.state]
       : row.businesses.map(({ cell }) => cell.state);
-  const reasons = states.flatMap((state) => (state === 'value' ? [] : [reasonOf(state)]));
+  const reasons = states.flatMap((state) => (state === 'value' ? [] : [state]));
   return REASON_ORDER.find((reason) => reasons.includes(reason)) ?? 'not-computed';
+}
+
+/** 두 까닭이 함께 있으면 공고를 열어 볼 수 있는 쪽을 먼저 말한다. */
+function restOf(row: NoticeValueRowWire): Rest | null {
+  for (const reason of ['not-opened', 'not-computed'] as const) {
+    const count = row.businesses.filter(({ cell }) => cell.state === reason).length;
+    if (count > 0) return { reason, count };
+  }
+  return null;
 }
 
 export function presentValueCell(row: NoticeValueRowWire): ValueCell {
@@ -116,17 +124,15 @@ export function presentValueCell(row: NoticeValueRowWire): ValueCell {
   const [low] = values;
   const high = values.at(-1);
   if (low === undefined || high === undefined) return { kind: 'absent', reason: absentReason(row) };
-  const waiting = row.businesses.filter(
-    ({ cell }) => cell.state !== 'value' && reasonOf(cell.state) === 'not-computed'
-  ).length;
+  const rest = restOf(row);
   if (low.percent !== high.percent)
-    return { kind: 'range', low: low.percent, high: high.percent, waiting };
+    return { kind: 'range', low: low.percent, high: high.percent, rest };
   return {
     kind: 'value',
     percent: low.percent,
     amount: low.amount,
     national: values.every(({ national }) => national),
-    waiting
+    rest
   };
 }
 
@@ -150,9 +156,7 @@ export function presentCardValues(
     groups.set(key, group);
   }
   const without = row.businesses.flatMap(({ businessId, cell }) =>
-    cell.state === 'value'
-      ? []
-      : [{ businessId, name: nameOf(businessId), reason: reasonOf(cell.state) }]
+    cell.state === 'value' ? [] : [{ businessId, name: nameOf(businessId), reason: cell.state }]
   );
   return {
     kind: 'values',

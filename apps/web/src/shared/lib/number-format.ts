@@ -119,45 +119,91 @@ export function formatSharePercent(percent: string): string {
   return `${negative ? MINUS : ''}${groupDigits(digits)}%`;
 }
 
-/**
- * 숫자가 바뀔 때 자리마다 굴러가며 바뀌는 숫자 부품(`shared/ui/flow-number`)이 쓰는 표기다. 부품은 브라우저의 숫자 표기(Intl)로 자리를 나눠
- * 그리므로 옵션을 여기서 정해 위 글자 함수와 같은 글자가 나오게 한다 — 소수 셋 반올림은 `formatValuePercent`, 버림은 `formatBidValuePercent`,
- * 쉼표와 단위는 `formatCount`·`formatWon`과 같다. 같은 값이 굴러가는 숫자와 보통 글자로 따로 보여도 다르게 읽히지 않는다.
- */
+/** 굴러가는 숫자 부품(`shared/ui/flow-number`)에 값 하나를 넘길 때의 뜻이다. 글자는 위 표기 함수가 그대로 낸다. */
 export type FlowNumberKind =
   | { readonly kind: 'count'; readonly unit: string }
   | { readonly kind: 'won' }
   | { readonly kind: 'value-percent' }
   | { readonly kind: 'bid-value-percent' };
 
-export interface FlowNumberFormat {
-  readonly locales: 'ko-KR';
-  // 굴러가는 숫자 부품은 표기법(notation)을 받지 않는다 — 자리마다 굴리려면 자리가 그대로 있어야 한다.
-  readonly format: Omit<Intl.NumberFormatOptions, 'notation'>;
-  readonly suffix: string;
-}
-
-const THREE_DECIMALS = { minimumFractionDigits: 3, maximumFractionDigits: 3 } as const;
-
-export function flowNumberFormat(kind: FlowNumberKind): FlowNumberFormat {
+export function formatFlowNumber(value: `${number}` | number, kind: FlowNumberKind): string {
   switch (kind.kind) {
     case 'count':
-      return { locales: 'ko-KR', format: { maximumFractionDigits: 0 }, suffix: kind.unit };
+      return formatCount(Number(value), kind.unit);
     case 'won':
-      return { locales: 'ko-KR', format: { maximumFractionDigits: 0 }, suffix: '원' };
+      return formatWon(String(value));
     case 'value-percent':
-      return {
-        locales: 'ko-KR',
-        format: { ...THREE_DECIMALS, roundingMode: 'halfExpand' },
-        suffix: '%'
-      };
+      return formatValuePercent(String(value));
     case 'bid-value-percent':
-      return {
-        locales: 'ko-KR',
-        format: { ...THREE_DECIMALS, roundingMode: 'trunc' },
-        suffix: '%'
-      };
+      return formatBidValuePercent(String(value));
   }
+}
+
+/** 글 속의 숫자 하나다. 굴러가는 숫자 부품은 브라우저의 숫자 표기(Intl)로 자리를 나누므로, 이미 맞춘 글자와 같은 글자가 나오는 옵션을 함께 준다. */
+export interface NumberRun {
+  readonly kind: 'number';
+  /**
+   * 앞 글의 같은 숫자를 찾는 이름이다. 바로 앞말과 뒤에 붙은 단위로 정한다. `2시간 5분`이 `59분`이 되어도 분끼리 이어지고, `하한 위 7건`이 `낙찰 5건,
+   * 하한 위 22건`이 되면 7은 낙찰이 아니라 하한 위로 이어진다.
+   */
+  readonly key: string;
+  /** 부호와 단위까지 붙은 글자다(`8,319만`). `body`는 거기서 단위를 뺀 글자다(`8,319`). */
+  readonly text: string;
+  readonly body: string;
+  readonly value: `${number}`;
+  readonly prefix: string;
+  readonly suffix: string;
+  readonly format: {
+    readonly useGrouping: boolean;
+    readonly minimumIntegerDigits: number;
+    readonly minimumFractionDigits: number;
+    readonly maximumFractionDigits: number;
+  };
+}
+export type FlowRun = NumberRun | { readonly kind: 'text'; readonly text: string };
+
+/** 부호, 쉼표를 넣은 정수, 소수, 그리고 띄지 않고 이어진 단위다. 시각의 `:`과 문장부호는 단위가 아니다. */
+const NUMBER_RUN = /([+\u2212]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?([^\s\d,.:;()~/+\u2212-]*)/gu;
+
+/** 앞말의 앞뒤 빈칸과 문장부호다. */
+const LABEL_EDGE = /^[\s,.:;()~/]+|[\s,.:;()~/]+$/gu;
+
+/**
+ * 다 맞춘 글을 숫자와 그 사이 글로 나눈다: `1억 8,319만 원` → `1억`, ` `, `8,319만`, ` 원`. 순서대로 이으면 처음 글과 같다. 숫자의 꼴은 이미 위
+ * 함수들이 정했으므로 여기서는 다시 맞추지 않고 글자를 읽기만 한다.
+ */
+export function flowRuns(text: string): readonly FlowRun[] {
+  const runs: FlowRun[] = [];
+  const seen = new Map<string, number>();
+  let end = 0;
+  for (const match of text.matchAll(NUMBER_RUN)) {
+    const [run, prefix = '', whole = '', fraction = '', suffix = ''] = match;
+    const before = text.slice(end, match.index);
+    if (before !== '') runs.push({ kind: 'text', text: before });
+    end = match.index + run.length;
+    const name = `${before.replace(LABEL_EDGE, '')}/${suffix}`;
+    const nth = seen.get(name) ?? 0;
+    seen.set(name, nth + 1);
+    const digits = whole.replaceAll(',', '');
+    const decimals = Math.max(0, fraction.length - 1);
+    runs.push({
+      kind: 'number',
+      key: `${name}/${nth}`,
+      text: run,
+      body: run.slice(0, run.length - suffix.length),
+      value: `${digits}${fraction}` as `${number}`,
+      prefix,
+      suffix,
+      format: {
+        useGrouping: whole.includes(',') || digits.length <= 3,
+        minimumIntegerDigits: digits.startsWith('0') ? digits.length : 1,
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      }
+    });
+  }
+  if (end < text.length) runs.push({ kind: 'text', text: text.slice(end) });
+  return runs;
 }
 
 /** 남은 시간이 이보다 짧으면 호박색으로 보인다(부품판 `--soon`). 색은 화면이 고르고 경계는 여기 하나다. */

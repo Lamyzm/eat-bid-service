@@ -1,24 +1,28 @@
 /** @module 책임: 달마다 보기의 그림 — 중간 50% 띠와 평균 선, 또는 상자와 수염 — 과 그 위의 이 학교 낙찰 점을 그린다. */
+import { memo } from 'react';
+
 import type { MarketMonth } from '../utils/months';
 import {
   monthPlaces,
+  monthScale,
   pathOf,
   schoolDots,
   type MonthPlace,
   type MonthScale
 } from '../utils/month-plot';
 
-export function MonthLayers({
+export const MonthLayers = memo(function MonthLayers({
   months,
   chart,
   width,
-  scale
+  height
 }: {
   readonly months: readonly MarketMonth[];
   readonly chart: 'mean' | 'box';
   readonly width: number;
-  readonly scale: MonthScale;
+  readonly height: number;
 }) {
+  const scale = monthScale(months, chart, height);
   const column = width / months.length;
   const places = monthPlaces(months, column);
   const dots = schoolDots(months, column, scale);
@@ -53,7 +57,7 @@ export function MonthLayers({
       ))}
     </>
   );
-}
+});
 
 function MeanLine({
   places,

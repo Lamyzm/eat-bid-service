@@ -344,6 +344,26 @@ test("움직임 줄이기 분기(미디어 질의·motion-safe:·motion-reduce:�
   );
 });
 
+test("움직임 라이브러리의 설정으로 가르는 길도 잡는다: NumberFlow의 기본값, 객체로 넘긴 reducedMotion, skipAnimations, not- 변형", () => {
+  const flow = (props) => `import NumberFlow from '@number-flow/react';\nexport const N = () => <NumberFlow value={1} ${props}/>;\n`;
+  withTree(
+    {
+      [THEME]: themeFile,
+      "apps/web/src/shared/ui/default.tsx": flow(""),
+      "apps/web/src/shared/ui/asked.tsx": flow("respectMotionPreference "),
+      "apps/web/src/shared/ui/always.tsx": flow("respectMotionPreference={false} "),
+      "apps/web/src/shared/ui/hook.tsx": "import { usePrefersReducedMotion } from '@number-flow/react';\nexport const H = () => usePrefersReducedMotion();\n",
+      "apps/web/src/shared/ui/config.ts": "export const config = { reducedMotion: 'user' } as const;\n",
+      "apps/web/src/shared/ui/skip.ts": "import { MotionGlobalConfig } from 'motion/react';\nMotionGlobalConfig.skipAnimations = true;\n",
+      "apps/web/src/shared/ui/not.tsx": "export const N = 'not-motion-reduce:transition-transform';\n",
+    },
+    (root, sourceRoot) => {
+      const findings = designTokenFindings(root, sourceRoot).filter((item) => item.rule === DESIGN_TOKEN_RULES.REDUCED_MOTION);
+      assert.deepEqual(findings.map((item) => path.basename(item.path)).sort(), ["asked.tsx", "config.ts", "default.tsx", "hook.tsx", "not.tsx", "skip.ts"]);
+    },
+  );
+});
+
 test("옛 위반은 기준 목록으로 넘어가고, 목록에 없는 새 위반과 주인 규칙 위반은 보고한다", async () => {
   await withTree(
     {

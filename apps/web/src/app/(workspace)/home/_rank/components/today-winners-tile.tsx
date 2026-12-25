@@ -6,18 +6,22 @@
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
+import { ChangedText } from '@/shared/ui/changed-text';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
-import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
-import { useTodayWinners } from '../hooks/use-today-winners';
+import { useUnread } from '@/app/(workspace)/home/_hooks/use-unread';
+import { useTodayWinners, winnersBuilt } from '../hooks/use-today-winners';
 import { todayWinnersView, type TodayWinnersView } from '../utils/present-today-winners';
 import { RANK_TILE } from '../utils/tile';
-import { GhostRankBars, RankBar, RankLines } from './rank-bar';
+import { GhostRankBars, RankLines } from './rank-bar';
 
 export function TodayWinnersTile() {
   const state = useTodayWinners();
-  const unreadLanes = useUnreadLanes();
+  const { lanes: unreadLanes } = useUnread(
+    state.kind === 'ready' ? winnersBuilt(state.value) : null
+  );
   return (
     <BoardTile {...RANK_TILE} title='오늘 전국 낙찰 1위' full={null}>
       <ReadFace state={state}>
@@ -41,14 +45,14 @@ function TodayWinnersFace({ view }: { readonly view: TodayWinnersView }) {
     case 'ranked':
       return (
         <>
-          <TileNumber size='name'>{view.first}</TileNumber>
-          <TileCaption>{view.caption}</TileCaption>
+          <TileNumber size='name'>
+            <ChangedText>{view.first}</ChangedText>
+          </TileNumber>
+          <TileCaption>
+            <FlowText>{view.caption}</FlowText>
+          </TileCaption>
           <TileFigure>
-            <RankLines>
-              {view.rows.map((row) => (
-                <RankBar key={row.key} row={row} />
-              ))}
-            </RankLines>
+            <RankLines rows={view.rows} />
           </TileFigure>
         </>
       );

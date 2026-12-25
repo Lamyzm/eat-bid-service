@@ -4,15 +4,26 @@
  */
 import type { ReactNode } from 'react';
 
+import { cn } from '@/shared/lib/cn';
+
 export function Refreshing({
   active,
+  isArrival = false,
   children
 }: {
   readonly active: boolean;
+  /** 뼈대가 서 있던 자리에 처음 들어온 내용이다. 짧게 떠올라 뼈대가 내용으로 바뀐 것을 알린다. */
+  readonly isArrival?: boolean;
   readonly children: ReactNode;
 }) {
   return (
-    <div aria-busy={active} className='contents *:transition-opacity aria-busy:*:opacity-60'>
+    <div
+      aria-busy={active}
+      className={cn(
+        'contents *:transition-opacity aria-busy:*:opacity-60',
+        isArrival && '*:animate-[tile-appear_var(--motion-duration-panel)_ease-out]'
+      )}
+    >
       {children}
     </div>
   );

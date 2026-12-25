@@ -5,7 +5,6 @@ import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
-import { TileCount } from '@/app/(workspace)/auctions/[auctionId]/_components/tile-count';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
@@ -41,9 +40,7 @@ export function ReplayFace({
   if (count.notices === 0) return <NoRecord item={item} rounds={rounds} values={values} />;
   return (
     <>
-      <TileNumber unit='건'>
-        <TileCount value={count.picked} />
-      </TileNumber>
+      <TileNumber unit='건'>{groupDigits(count.picked)}</TileNumber>
       <TileCaption>
         eatbid 값이 있는 {item === null ? null : <span className='max-sm:hidden'>{item} </span>}
         공고 {groupDigits(count.notices)}건 중

@@ -8,21 +8,24 @@
 import { useEffect, useId, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { SETTLE_CURVE } from '@/shared/lib/settle-curve';
 import { Button } from '@/shared/ui/button';
+import { FlowText } from '@/shared/ui/flow-number';
 import { Icons } from '@/shared/ui/icons';
 import { m, type Transition } from '@/shared/ui/motion';
 import { SectionBoundary } from '@/shared/ui/section-boundary';
 
 import { useBoard } from './expand-board';
 import { FullPlace } from './full-place';
+import { TileDots, type TileDotPlaces } from './tile-dots';
 import { FaceSkeleton } from './tile-skeleton';
 import { useCoverFocus } from './use-cover-focus';
 
 /** 칸 바탕이다. 색의 뜻은 부르는 화면이 정한다 — 청록 eatbid, 호박 실제 낙찰, 파랑 내 사업장, 회색 그 밖(screen-system). */
 export type TileTone = 'blue' | 'sky' | 'teal' | 'amber' | 'grey';
 
-/** 자리와 크기가 함께 바뀌는 시간이다. 처음에 빠르고 끝에 천천히 선다(시안 곡선). */
-const MOVE: Transition = { layout: { type: 'tween', duration: 0.32, ease: [0.25, 0.95, 0.25, 1] } };
+/** 자리와 크기가 함께 바뀌는 시간이다. */
+const MOVE: Transition = { layout: { type: 'tween', duration: 0.32, ease: SETTLE_CURVE } };
 
 /**
  * 크기가 바뀌는 동안 Motion이 모서리를 되돌려 그리려면 반경을 px 숫자로 인라인 style에 줘야 한다. 클래스나 rem으로 주면 늘어난 모서리가 보인다. 그래서 이
@@ -32,12 +35,12 @@ const CORNER = { borderRadius: 24 } as const;
 
 /**
  * 누름 단추의 자리다. 기본 모습에서는 칸 전체를 덮고, 펼치면 오른쪽 위 `✕` 하나만 남는다. 같은 단추라 여닫아도 초점이 그대로다. 바탕은 표지(`+`·`✕`)만
- * 갖는다 — Button의 올림 색이 칸 전체에 깔리지 않게 되돌린다.
+ * 갖는다 — Button의 올림 색이 칸 전체에 깔리지 않게 되돌린다. 전환은 비킨 칸이 떠오를 때 단추를 제자리에 두는 데 쓴다(`expand-board.css`).
  */
 const TOGGLE =
   'absolute border-0 bg-transparent p-0 text-inherit hover:bg-transparent hover:text-inherit focus-visible:ring-0 focus-visible:outline-solid aria-expanded:bg-transparent aria-expanded:text-inherit';
 const TOGGLE_WHOLE =
-  'inset-0 z-1 block h-auto w-auto rounded-[inherit] focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-tile-ink';
+  'inset-0 z-1 block h-auto w-auto rounded-[inherit] transition-[translate] duration-(--motion-duration-enter) ease-(--motion-easing-standard) focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-tile-ink';
 const TOGGLE_CLOSE =
   'top-4.5 right-4.5 z-3 size-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tile-close-ring) lg:top-5.5 lg:right-5.5';
 
@@ -58,6 +61,8 @@ export interface BoardTileProps {
   readonly full?: ReactElement | null;
   /** 칸에 마우스를 올리거나 초점이 오면 부른다. 펼친 내용을 미리 받는 자리다. */
   readonly onIntent?: () => void;
+  /** 기본 모습의 점이 펼친 내용의 자기 자리로 옮겨 가는 칸이 준다. 자료가 그대로인 동안 같은 값이어야 한다(`useMemo`). */
+  readonly dots?: TileDotPlaces;
   /** 기본 모습이다(`TileNumber`·`TileCaption`·`TileFigure`). */
   readonly children: ReactNode;
 }
@@ -70,6 +75,7 @@ export function BoardTile({
   wideSheet = false,
   full,
   onIntent,
+  dots,
   children
 }: BoardTileProps) {
   const board = useBoard();
@@ -97,6 +103,7 @@ export function BoardTile({
       data-base={isBase || undefined}
       data-wide-sheet={wideSheet || undefined}
     >
+      {dots === undefined ? null : <TileDots tile={tile} isOpen={isOpen} places={dots} />}
       {/* 크기가 바뀌는 바탕 안에서 글자가 늘어나지 않게, 내용은 자리만 따라가는 층에 둔다. */}
       <m.div
         layout='position'
@@ -104,7 +111,10 @@ export function BoardTile({
         transition={MOVE}
         data-slot='tile-body'
       >
-        <h2 data-slot='tile-title'>{isOpen ? fullTitle : title}</h2>
+        {/* 접힌 제목은 사업장 이름일 수 있어 굴리지 않는다. */}
+        <h2 data-slot='tile-title'>
+          {isOpen ? <FlowText roll='digits'>{fullTitle}</FlowText> : title}
+        </h2>
         {/* 단추가 내용보다 앞에 있어야 펼친 뒤 Tab이 펼친 내용으로 들어간다. */}
         {canExpand && !(isBase && isOpen) ? (
           <Button

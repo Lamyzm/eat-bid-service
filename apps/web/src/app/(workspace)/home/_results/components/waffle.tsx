@@ -2,10 +2,13 @@
  * @module 책임: 이번 달 공고를 한 칸에 하나씩 채운 네모 그림을 그린다. 몇 열로 세울지는 자리의 가로세로 비에 맞춰 `results.css`가 고른다. 숫자는 칸의 글과
  * 범례가 말하므로 읽기 도구에서 숨긴다.
  */
+'use client';
+
 import type { CSSProperties } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
+import { useFreshPicture } from '../hooks/use-fresh-picture';
 import { WAFFLE_RATIOS, waffleGrid, type WaffleMark } from '../utils/waffle';
 import './results.css';
 
@@ -32,13 +35,37 @@ function gridVariables(count: number): CSSProperties {
   );
 }
 
-export function Waffle({ marks }: { readonly marks: readonly (WaffleMark | 'ghost')[] }) {
+interface WaffleProps {
+  readonly marks: readonly (WaffleMark | 'ghost')[];
+  /** 방금 늘어난 칸이다. 가운데서부터 제 색으로 채워진다. */
+  readonly filling?: ReadonlySet<number>;
+  readonly onFilled?: () => void;
+}
+
+export function Waffle({ marks, filling, onFilled }: WaffleProps) {
+  const isDense = marks.length > DENSE;
+  const variables = gridVariables(marks.length);
+  const grid = [isDense, ...Object.values(variables)].join();
+  const picture = useFreshPicture(grid);
   return (
     <div aria-hidden data-slot='waffle-area'>
-      <div data-slot='waffle' data-dense={marks.length > DENSE} style={gridVariables(marks.length)}>
+      {/* 줄이 다 차면 열 수가 바뀌어 네모가 모두 새 자리에 선다. 있던 네모를 옮기면 화면이 밀리므로 그림을 새로 세운다. */}
+      <div
+        key={grid}
+        ref={picture}
+        data-slot='waffle'
+        data-dots
+        data-dense={isDense}
+        style={variables}
+        onAnimationEnd={onFilled}
+      >
         {marks.map((mark, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- 칸은 몇 번째인지가 전부인 그림이다.
-          <span key={index} className={cn('rounded-[18%]', MARK[mark])} />
+          <span
+            key={index}
+            data-filling={filling?.has(index) || undefined}
+            className={cn('rounded-[18%]', MARK[mark])}
+          />
         ))}
       </div>
     </div>

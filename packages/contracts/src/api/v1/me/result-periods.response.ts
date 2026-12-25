@@ -229,7 +229,7 @@ export const myResultPeriodsV1ResponseSchema = myResultPeriodsSchema.safeExtend(
   points: myResultPointsSchema.optional(),
   meta: z.strictObject({
     asOf: instantTextSchema,
-    calculationVersion: z.string().min(1).max(32),
+    calculationVersion: z.string().min(1).max(64),
     /** 회차 요약 활성 build다. 없으면 null이고 숫자는 모두 0이다. */
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
     /** 다시 계산한 값을 읽은 재생 성적 활성 build다. 성적 build가 없거나 값을 물을 공고가 없으면 null이다. */

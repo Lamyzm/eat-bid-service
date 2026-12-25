@@ -8,8 +8,10 @@ import { memo, useDeferredValue, useLayoutEffect, useRef } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
+import { ArrivingList } from '@/shared/ui/arriving-list';
 import { Button } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
+import { FlowText } from '@/shared/ui/flow-number';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
@@ -117,7 +119,9 @@ function HeldFeed({
               scroll?.focus({ preventScroll: true });
             }}
           >
-            {waiting > 0 ? `새로 들어온 ${formatCount(waiting)} 보기` : '오늘 소식 보기'}
+            <FlowText>
+              {waiting > 0 ? `새로 들어온 ${formatCount(waiting)} 보기` : '오늘 소식 보기'}
+            </FlowText>
           </Button>
         </div>
       ) : null}
@@ -127,17 +131,19 @@ function HeldFeed({
           {dayTitle(listedDay)}
         </h4>
       ) : null}
-      {shown.length === 0 ? (
-        // 새 지역을 받는 동안에는 앞 지역이 비었다는 글을 숨긴다. 자리는 그대로 둔다.
-        <p className={cn('px-5 py-6 text-control text-ink-3', refreshing && 'invisible')}>
-          {emptyNewsText(asked.kind ?? 'all', isPast)}
-        </p>
-      ) : (
-        // `days`에 새 객체를 만들어 넘기면 이미 붙은 묶음까지 매번 다시 그린다.
-        grownGroups.map((group) => (
-          <FeedGroup key={groupKey(group)} group={group} asked={asked} days={drawn} />
-        ))
-      )}
+      <ArrivingList>
+        {shown.length === 0 ? (
+          // 새 지역을 받는 동안에는 앞 지역이 비었다는 글을 숨긴다. 자리는 그대로 둔다.
+          <p className={cn('px-5 py-6 text-control text-ink-3', refreshing && 'invisible')}>
+            {emptyNewsText(asked.kind ?? 'all', isPast)}
+          </p>
+        ) : (
+          // `days`에 새 객체를 만들어 넘기면 이미 붙은 묶음까지 매번 다시 그린다.
+          grownGroups.map((group) => (
+            <FeedGroup key={groupKey(group)} group={group} asked={asked} days={drawn} />
+          ))
+        )}
+      </ArrivingList>
       {/* 보던 날의 목록을 그대로 두는 동안에는 새 목록의 뒤를 잇지 않는다. 받은 묶음을 다 그리기 전에도 잇지 않는다. 짧게 그린 목록의 끝이 먼저 보여 다음 묶음까지 받아 버린다. */}
       {earlier !== null && !isTurned && isAllGrown ? <FeedEnd {...earlier} /> : null}
     </div>

@@ -1,6 +1,12 @@
 /** 홈을 보는 동안 새 결과가 들어오는 일을 시험이 만든다. 수집 표지와 홈 응답을 가로채 같은 build와 같은 결과 수집을 가리키게 한다. */
-import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
 import { expect, test, type Page } from '@playwright/test';
+
+import type {
+  IntakeRegionsV1Response,
+  IntakeStatusV1Response
+} from '@eatbid/contracts/api/v1/intake';
+import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
+import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { NATIONAL_ARRIVAL_PATH } from '../cache-observability';
 import { USUAL_THROUGH } from '../national/scene';
@@ -11,19 +17,13 @@ import { USUAL_THROUGH } from '../national/scene';
  */
 export async function watchBuild(page: Page) {
   const state = { buildId: '40', resultsThrough: USUAL_THROUGH, homeReads: 0, failing: false };
-  let statusReads = 0;
-  await page.route('**/api/v1/intake/status*', async (route) => {
-    const response = await route.fetch();
-    const status = await response.json();
-    const { buildId, resultsThrough } = state;
-    const visible = { ...status.visible, roundSummaryBuildId: buildId, resultsThrough };
-    // 실제 표지는 읽을 때마다 읽은 시각이 다르다.
-    statusReads += 1;
-    const asOf = new Date(Date.parse(status.asOf) + statusReads * 1_000)
-      .toISOString()
-      .replace('.000Z', 'Z');
-    await route.fulfill({ response, json: { ...status, visible, asOf } });
-  });
+  await answerStatus(page, ({ visible }) => ({
+    visible: {
+      ...visible,
+      roundSummaryBuildId: state.buildId,
+      resultsThrough: state.resultsThrough
+    }
+  }));
   await page.route('**/api/v2/me/home*', async (route) => {
     state.homeReads += 1;
     if (state.failing) return await route.fulfill({ status: 400 });
@@ -37,6 +37,96 @@ export async function watchBuild(page: Page) {
   return state;
 }
 
+interface Answers {
+  readonly home: (answer: MyHomeV2Response) => MyHomeV2Response;
+  readonly ranking: (answer: MyWinnerRankingV1Response) => MyWinnerRankingV1Response;
+  readonly regions: (answer: IntakeRegionsV1Response) => IntakeRegionsV1Response;
+  /** 결과 수집이 늦은가다. */
+  readonly late: boolean;
+  /** 표지와 건수가 함께 담은 마지막 결과 수집의 시각이다. */
+  readonly resultsThrough: string;
+}
+
+/** 켜 둔 홈에 들어올 다음 답을 시험이 고쳐 둔다. `arrive`를 부를 때마다 build가 하나 늘고 화면이 그 답을 읽는다. */
+export async function watchAnswers(page: Page) {
+  let buildId = 40;
+  let answers: Answers = {
+    home: (answer) => answer,
+    ranking: (answer) => answer,
+    regions: (answer) => answer,
+    late: false,
+    resultsThrough: USUAL_THROUGH
+  };
+  await answerStatus(page, ({ visible, results }) => ({
+    visible: {
+      ...visible,
+      roundSummaryBuildId: String(buildId),
+      resultsThrough: answers.resultsThrough
+    },
+    results: answers.late ? { ...results, state: 'late' } : results
+  }));
+  await page.route('**/api/v2/me/home*', async (route) => {
+    const response = await route.fetch();
+    const answer = answers.home(await response.json());
+    const collected = { ...answer.basis.collected!, resultsThrough: answers.resultsThrough };
+    const basis = { ...answer.basis, roundSummaryBuildId: String(buildId), collected };
+    await route.fulfill({ response, json: { ...answer, basis } });
+  });
+  await page.route('**/api/v1/me/winner-ranking*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: answers.ranking(await response.json()) });
+  });
+  await page.route('**/api/v1/intake/regions*', async (route) => {
+    const response = await route.fetch();
+    const answer = answers.regions(await response.json());
+    const { lineage } = answer.meta;
+    const results = { ...lineage.results, buildId: String(buildId) };
+    const collected = { ...answer.meta.collected!, resultsThrough: answers.resultsThrough };
+    const meta = { ...answer.meta, lineage: { ...lineage, results }, collected };
+    await route.fulfill({ response, json: { ...answer, meta } });
+  });
+  return {
+    async arrive(next: Partial<Answers> = {}): Promise<void> {
+      answers = { ...answers, ...next };
+      buildId += 1;
+      const read = page.waitForResponse('**/api/v2/me/home*');
+      await lookAgain(page);
+      await read;
+    }
+  };
+}
+
+/** 이번 달 낙찰이 `more`건 늘어난 답이다. */
+export const moreWon =
+  (more: number) =>
+  (home: MyHomeV2Response): MyHomeV2Response => {
+    if (home.thisMonth.kind !== 'rows') throw new Error('이번 달 숫자가 없다');
+    const { figures } = home.thisMonth;
+    return {
+      ...home,
+      thisMonth: {
+        ...home.thisMonth,
+        figures: { ...figures, entered: figures.entered + more, won: figures.won + more }
+      }
+    };
+  };
+
+/** 수집 표지에서 `next`가 준 것만 바꿔 답한다. */
+async function answerStatus(
+  page: Page,
+  next: (status: IntakeStatusV1Response) => Partial<IntakeStatusV1Response>
+): Promise<void> {
+  let reads = 0;
+  await rewriteMarks(page, (status) => {
+    // 실제 표지는 읽을 때마다 읽은 시각이 다르다.
+    reads += 1;
+    const asOf = new Date(Date.parse(status.asOf) + reads * 1_000)
+      .toISOString()
+      .replace('.000Z', 'Z');
+    return { ...status, ...next(status), asOf };
+  });
+}
+
 /** 이 뒤로 읽는 수집 표지를 바꿔 답한다. */
 export async function rewriteMarks(
   page: Page,
@@ -48,6 +138,22 @@ export async function rewriteMarks(
   });
 }
 
+/** 이 뒤로 읽는 홈과 전국의 건수가 이 시각까지의 결과를 담게 한다. 표지만 앞서면 화면은 새 건수를 계속 기다린다. */
+export async function countThrough(page: Page, resultsThrough: string): Promise<void> {
+  await page.route('**/api/v2/me/home*', async (route) => {
+    const response = await route.fetch();
+    const home = await response.json();
+    home.basis.collected.resultsThrough = resultsThrough;
+    await route.fulfill({ response, json: home });
+  });
+  await page.route('**/api/v1/intake/regions*', async (route) => {
+    const response = await route.fetch();
+    const regions = await response.json();
+    regions.meta.collected.resultsThrough = resultsThrough;
+    await route.fulfill({ response, json: regions });
+  });
+}
+
 /**
  * 시험이 끝나면 답을 바꿔 쓰던 처리를 끊는다. 홈은 열려 있는 동안 수집 표지를 되풀이해 읽으므로, 끊지 않으면 처리 중이던 요청이 닫힌 응답을 읽어
  * 다 지나간 시험을 실패로 만든다.
@@ -56,10 +162,15 @@ export async function stopRewriting({ page }: { readonly page: Page }): Promise<
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
-/** 로그인한 계정에 전국 결과 세 건이 새로 들어오게 하고, 수집 표지를 바로 다시 읽게 한다. */
-export async function resultsArrive(page: Page): Promise<void> {
+/** 로그인한 계정에 전국 결과 세 건이 새로 들어온다. 화면은 수집 표지를 다음에 읽을 때 안다. */
+export async function addResults(page: Page): Promise<void> {
   const { fixtureOrigin } = test.info().config.metadata;
   await expect(await page.request.post(`${fixtureOrigin}${NATIONAL_ARRIVAL_PATH}`)).toBeOK();
+}
+
+/** 전국 결과 세 건이 새로 들어오게 하고, 수집 표지를 바로 다시 읽게 한다. */
+export async function resultsArrive(page: Page): Promise<void> {
+  await addResults(page);
   await lookAgain(page);
 }
 
@@ -69,5 +180,20 @@ export async function lookAgain(page: Page): Promise<void> {
   await page.evaluate(() =>
     document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
   );
+  await status;
+}
+
+/**
+ * 창을 가리거나 다시 보인 것으로 만든다. 화면은 `hidden`을, TanStack Query는 `visibilityState`를 본다. 다시 보이면 화면이 수집 표지를 바로 읽으므로 그
+ * 답까지 기다린다.
+ */
+export async function hideTab(page: Page, hidden: boolean): Promise<void> {
+  const status = hidden ? null : page.waitForResponse('**/api/v1/intake/status*');
+  await page.evaluate((isHidden) => {
+    const states = { hidden: isHidden, visibilityState: isHidden ? 'hidden' : 'visible' };
+    for (const [name, value] of Object.entries(states))
+      Object.defineProperty(document, name, { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  }, hidden);
   await status;
 }

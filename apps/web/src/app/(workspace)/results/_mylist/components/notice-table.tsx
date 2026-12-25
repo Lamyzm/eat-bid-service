@@ -1,5 +1,6 @@
-/** @module 책임: 넣은 공고를 개찰일로 묶어 표로 그린다 — 시각, 학교, 하한, 고른 방식의 값, 낙찰값, 내 값, 결과. 좁은 판에서는 하한과 결과 열을 접어 결과를 내 값 아래에 적고, 더 좁으면
- * 낙찰값을 접고 시각을 학교 아래로 옮긴다. 접은 값은 고른 공고의 카드에 있다. 줄은 목록 끝이 가까워질 때 나눠 붙이고, 다 붙인 뒤에 다음 쪽을 읽는다. */
+/** @module 책임: 넣은 공고를 개찰일로 묶어 표로 그린다 — 시각, 학교, 하한, 고른 방식의 값, 낙찰값, 내 값, 결과. 좁은 판에서는 하한 열을 접어 학교 이름의 자리를
+ * 넓히고, 더 좁으면 결과 열도 접어 내 값 아래에 적고, 그보다 좁으면 낙찰값을 접고 시각을 학교 아래로 옮긴다. 접은 값은 고른 공고의 카드에 있다.
+ * 줄은 목록 끝이 가까워질 때 나눠 붙이고, 다 붙인 뒤에 다음 쪽을 읽는다. */
 'use client';
 
 import type { ResultAuctionRowWire, ValueMethod } from '@eatbid/contracts/api/v1/me';
@@ -30,7 +31,9 @@ import { floorRateText } from '@/app/(workspace)/results/_utils/rate-text';
 import { RESULT_NAME } from '@/app/(workspace)/results/_utils/results';
 import { MineValues } from './mine-values';
 
-const WIDE = '@max-xl/table:hidden';
+const RESULT_COLUMN = '@max-xl/table:hidden';
+/** 학교 열은 남는 폭만 쓴다. 하한까지 두면 창 폭 1280에서 이름이 두 글자만 보여 결과보다 먼저 접는다. */
+const FLOOR_COLUMN = '@max-2xl/table:hidden';
 /** 가장 좁은 표에도 남는 열 수다. 날짜 줄이 이보다 많은 열을 걸치면 숨긴 열이 빈자리로 되살아난다. */
 const COLUMNS = 3;
 
@@ -59,7 +62,7 @@ export function NoticeTable({
             <TableHead scope='col' className='text-left'>
               학교
             </TableHead>
-            <TableHead scope='col' className={`w-21 ${WIDE}`}>
+            <TableHead scope='col' className={`w-21 ${FLOOR_COLUMN}`}>
               하한
             </TableHead>
             <TableHead scope='col' className='w-20'>
@@ -71,7 +74,7 @@ export function NoticeTable({
             <TableHead scope='col' className='w-37 @3xl/table:w-48 @max-xl/table:w-24'>
               내 값
             </TableHead>
-            <TableHead scope='col' className={`w-27 ${WIDE}`}>
+            <TableHead scope='col' className={`w-27 ${RESULT_COLUMN}`}>
               결과
             </TableHead>
           </TableRow>
@@ -149,7 +152,7 @@ function NoticeRow({
         }
       />
       <PairCell
-        className={WIDE}
+        className={FLOOR_COLUMN}
         value={floor === null ? '–' : formatValuePercent(floor.rate.value)}
         sub={floorRate === null ? undefined : floorRateText(floorRate.value)}
       />
@@ -167,7 +170,7 @@ function NoticeRow({
         value={<MineValues mine={row.mine} />}
         sub={<span className='@xl/table:hidden'>{RESULT_NAME[row.result]}</span>}
       />
-      <PairCell className={WIDE} value={<ResultTag result={row.result} />} />
+      <PairCell className={RESULT_COLUMN} value={<ResultTag result={row.result} />} />
     </PickRow>
   );
 }

@@ -1,10 +1,13 @@
 import { expect, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
 
+import { queryFreshness } from '@/shared/lib/time-policy';
+
 import { HttpProblemError } from '../_transport/http-problem';
 import type { ContractRequest } from '../_transport/request-contract';
 import { createMyNoticeQueries, myNoticeQueryKeys } from './notice-queries';
 import { listMyEnteredAuctionsWith } from './notices';
+import { unopenedValuePolicy } from './queries';
 
 const scope = { principalId: '11', workspaceId: '21' };
 
@@ -19,6 +22,23 @@ test('이미 읽은 값은 같은 사업장으로 읽은 것만 찾는다. 전�
         .getQueriesData({ queryKey: myNoticeQueryKeys.valuesOf(scope, picked) })
         .map(([, read]) => read)
     ).toEqual([picked.join('+')]);
+});
+
+test('열지 않은 공고가 남은 답만 바로 낡고, 나머지는 1분 동안 다시 묻지 않는다', () => {
+  const staleFor = (state: string) =>
+    unopenedValuePolicy.staleTime({
+      state: {
+        data: {
+          kind: 'values',
+          response: { rows: [{ businesses: [{ cell: { state: 'value' } }, { cell: { state } }] }] }
+        } as never
+      }
+    });
+  expect(staleFor('not-opened')).toBe(queryFreshness.unopenedValue);
+  expect(staleFor('value')).toBe(queryFreshness.standard);
+  expect(unopenedValuePolicy.staleTime({ state: { data: undefined } })).toBe(
+    queryFreshness.standard
+  );
 });
 
 test('사업장을 고른 차례가 달라도 같은 물음이다', () => {

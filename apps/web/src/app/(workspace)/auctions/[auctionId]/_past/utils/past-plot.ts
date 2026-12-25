@@ -39,6 +39,12 @@ export interface PastColumn {
   readonly note: string | null;
 }
 
+export interface PastLead {
+  readonly key: string;
+  readonly look: PlotLook;
+  readonly d: string;
+}
+
 export interface PastPlot {
   readonly column: number;
   readonly bar: number;
@@ -51,7 +57,8 @@ export interface PastPlot {
     /** 사이에 값이 없는 공고가 있다. */
     readonly gap: boolean;
   }[];
-  readonly leads: readonly { readonly key: string; readonly look: PlotLook; readonly d: string }[];
+  /** 고른 공고의 값에서 값표로 가는 줄이다. 가리키는 공고가 바뀔 때마다 이것만 다시 놓는다. */
+  readonly leadsOf: (active: number) => readonly PastLead[];
   readonly marks: readonly PastMark[];
   readonly beyond: readonly PastBeyond[];
 }
@@ -68,13 +75,11 @@ export function pastPlot(input: {
   /** 흔한 하한율을 고를 공고다. 창이 좁아 공고를 덜 세워도 하한율 표지의 기준이 바뀌지 않는다. */
   readonly basis?: readonly Round[];
   readonly series: readonly PastSeries[];
-  /** 값표가 말하는 공고다. */
-  readonly active: number;
   readonly wide?: boolean;
   readonly joined?: boolean;
   readonly floor?: boolean;
 }): PastPlot {
-  const { width, scale, rounds, active, wide = false, joined = true, floor = true } = input;
+  const { width, scale, rounds, wide = false, joined = true, floor = true } = input;
   const series = input.series.toSorted((left, right) => orderOf(left.key) - orderOf(right.key));
   const column = width / Math.max(1, rounds.length);
   const bar = Math.min(column * 0.62, 46);
@@ -184,7 +189,9 @@ export function pastPlot(input: {
     });
   });
 
-  function leadsOf(round: Round): PastPlot['leads'] {
+  function leadsOf(active: number): readonly PastLead[] {
+    const round = rounds[active];
+    if (round === undefined) return [];
     const across = (from: number, y: number) => `M${xOf(active) + from} ${y}H${width}`;
     const floorY = columns[active]?.floorY ?? null;
     return [
@@ -199,7 +206,6 @@ export function pastPlot(input: {
     ];
   }
 
-  const focus = rounds[active];
   return {
     column,
     bar,
@@ -210,6 +216,6 @@ export function pastPlot(input: {
       : [],
     marks,
     beyond,
-    leads: focus === undefined ? [] : leadsOf(focus)
+    leadsOf
   };
 }

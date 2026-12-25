@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 import yaml
 
 MONOREPO_ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +36,18 @@ def test_server가_서로_다른_live와_ready_HTTP_probe를_사용한다() -> N
     container = _deployment_container("server")
     assert container["livenessProbe"]["httpGet"]["path"] == "/health/live"
     assert container["readinessProbe"]["httpGet"]["path"] == "/health/ready"
+
+
+@pytest.mark.parametrize("name", ["livenessProbe", "readinessProbe"])
+def test_server_probe는_긴_계산에_60초를_주고_90초_안에는_멈춤을_알아챈다(name: str) -> None:
+    # 서버는 실행 스레드가 하나라 긴 계산이 probe의 답까지 막는다(#1451). 복제본도 하나라 여기서 떨어지면 모든 고객의 화면이 끊긴다.
+    probe = _deployment_container("server")[name]
+    # 한 번의 제한이 주기보다 길면 실패를 세는 간격이 달라져 아래 셈이 맞지 않는다.
+    assert probe["timeoutSeconds"] <= probe["periodSeconds"]
+    shortest = (probe["failureThreshold"] - 1) * probe["periodSeconds"] + probe["timeoutSeconds"]
+    assert shortest >= 60
+    # 막힌 뒤 첫 probe까지 길면 한 주기를 더 기다린다.
+    assert shortest + probe["periodSeconds"] <= 90
 
 
 def test_web_readiness_probe는_실제_Next_page_라우트를_가리킨다() -> None:

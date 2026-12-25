@@ -6,6 +6,7 @@ import type { MyHomeOpeningDayWire, MyHomeV2Response } from '@eatbid/contracts/a
 
 import { instantMilliseconds, kstDateTextOf, kstTimeOf } from '@/shared/lib/instant-clock';
 import { formatCount } from '@/shared/lib/number-format';
+import { homeBeat } from '@/shared/lib/time-policy';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
 import { isUnread, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
@@ -160,6 +161,8 @@ export interface ClockFace {
   /** 아직 읽지 못한 건수면 null이다. */
   readonly main: string | null;
   readonly sub: string;
+  /** 곧 있을 개찰의 시각이다. 있으면 큰 글이 분 대신 초까지 센다. */
+  readonly countsTo: string | null;
 }
 
 /** `unreadLanes`는 소식을 읽지 못한 갈래다. */
@@ -170,23 +173,38 @@ export function clockFace(
 ): ClockFace {
   const resultedText = (count: number) =>
     isUnread(count, 'results', unreadLanes) ? null : formatCount(count);
-  if (view.kind === 'no-business') return { main: formatCount(0), sub: '넣은 공고' };
+  if (view.kind === 'no-business')
+    return { main: formatCount(0), sub: '넣은 공고', countsTo: null };
   if (view.kind === 'no-notices')
-    return { main: view.hasEntered ? resultedText(0) : formatCount(0), sub: '넣은 공고' };
+    return {
+      main: view.hasEntered ? resultedText(0) : formatCount(0),
+      sub: '넣은 공고',
+      countsTo: null
+    };
   if (view.kind === 'results-only')
-    return { main: resultedText(view.openingDay?.auctionCount ?? 0), sub: '오늘 나온 결과' };
+    return {
+      main: resultedText(view.openingDay?.auctionCount ?? 0),
+      sub: '오늘 나온 결과',
+      countsTo: null
+    };
   const { openingDay } = view;
   const next = nextOpening(openingDay, now);
   if (next === null)
-    return { main: '오늘은 끝', sub: `오늘 ${formatCount(openingDay.auctionCount)}` };
+    return {
+      main: '오늘은 끝',
+      sub: `오늘 ${formatCount(openingDay.auctionCount)}`,
+      countsTo: null
+    };
   const today = kstDateTextOf(now);
+  const left = instantMilliseconds(next.openedAt) - now;
   return {
     main:
       next.day === today
-        ? leftMinutesText(instantMilliseconds(next.openedAt) - now)
+        ? leftMinutesText(left)
         : `${relativeDay(next.day, today)} ${hourOf(next.openedAt)}시`,
     // 큰 글이 가리킨 그 시각의 공고만 센다. 그날 모두 몇 건인지는 펼친 제목이 말한다.
-    sub: `${timeText(next.openedAt)}에 ${formatCount(next.auctionCount)}`
+    sub: `${timeText(next.openedAt)}에 ${formatCount(next.auctionCount)}`,
+    countsTo: left <= homeBeat.bySecond ? next.openedAt : null
   };
 }
 

@@ -3,7 +3,11 @@
   --motion-duration-state: 110ms;
   --motion-duration-enter: 150ms;
   --motion-duration-panel: 240ms;
+  /* 막대와 시계 고리가 자라고 줄어드는 시간이다. 굴러가는 숫자(`flowNumberTime.roll`)와 함께 끝난다. */
+  --motion-duration-grow: 440ms;
   --motion-easing-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
   --motion-easing-enter: cubic-bezier(0, 0, 0.38, 0.9);
   --motion-easing-exit: cubic-bezier(0.2, 0, 1, 0.9);
+  /* 처음에 빠르고 끝에 천천히 선다. 펼침판이 자리를 옮기는 곡선과 같다. */
+  --motion-easing-settle: cubic-bezier(0.25, 0.95, 0.25, 1);
 }

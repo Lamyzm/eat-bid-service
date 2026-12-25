@@ -144,6 +144,9 @@ test('세션을 확인하는 동안 누른 단추도 바로 답하고, 서버가
   context,
   baseURL
 }) => {
+  // 웹 서버는 3초까지만 답을 기다린다. 처음 여는 화면은 그보다 늦게 살아날 수 있어 코드를 먼저 받아 둔다.
+  await page.goto('/login');
+  await alive(page);
   await context.addCookies([
     { name: SESSION_COOKIE_NAME, value: SLOW_SESSION_COOKIE_VALUE, url: baseURL! }
   ]);

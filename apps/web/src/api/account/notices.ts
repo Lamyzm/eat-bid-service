@@ -42,6 +42,8 @@ export async function getMyNoticeValuesWith(
   const operation = myNoticeValuesV1Operations.getMyNoticeValues;
   const query = operation.querySchema.parse({
     ids: [...input.auctionIds],
+    // 열어야 정해지는 값을 계산 전과 따로 받는다(ADR 0142).
+    include: ['not-opened'],
     ...businessQuery(input.businessIds)
   });
   try {

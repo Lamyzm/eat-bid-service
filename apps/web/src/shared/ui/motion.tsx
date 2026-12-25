@@ -1,12 +1,12 @@
 /**
- * @module 책임: Motion 움직임을 화면에 싣는 유일한 입구다. provider(`LazyMotion`)와 화면이 쓰는 `m`·`AnimatePresence`·`LayoutGroup`을 여기서만
- * 내보내고, 이 파일과 기능 묶음 두 파일 밖에서 `motion`을 import하면 `lint:web-boundaries`가 막는다(ADR 0129 결정 5).
+ * @module 책임: Motion 움직임을 화면에 싣는 유일한 입구다. provider(`LazyMotion`)와 화면이 쓰는 `m`·`AnimatePresence`·`LayoutGroup`, 같은
+ * 곡선과 차례로 canvas를 그릴 `cubicBezier`·`frame`을 여기서만 내보내고, 이 파일과 기능 묶음 두 파일 밖에서 `motion`을 import하면 `lint:web-boundaries`가 막는다(ADR 0129 결정 5).
  */
 'use client';
 
 import { LazyMotion } from 'motion/react';
 
-export { AnimatePresence, LayoutGroup, m } from 'motion/react';
+export { AnimatePresence, cancelFrame, cubicBezier, frame, LayoutGroup, m } from 'motion/react';
 export type { Transition, Variants } from 'motion/react';
 
 /**

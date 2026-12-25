@@ -14,6 +14,7 @@ import { GetMyValueMethodWins, ValueMethodCursorUnknown, type GetMyValueMethodWi
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { MyResultTallyReader } from "./my-result-tallies";
 import type { ResultPeriodReader } from "./result-period-reader";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
 /** 2026-12-03 12:00 KST다. 구간을 고르지 않으면 2026-01~2026-12다. */
@@ -124,7 +125,7 @@ function harness() {
     }),
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, replay);
+  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues(replay));
   return { useCase: new GetMyValueMethodWins(snapshot, tallies, ledgerRows, fixedClock(NOW)), reads };
 }
 
@@ -246,5 +247,20 @@ describe("값 방식 집계 getMyValueMethodWins", () => {
     const response = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record));
     expect(response.businesses?.map((row) => row.businessId)).toEqual(["3", "5"]);
     expect("businesses" in myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(only))).toBe(false);
+  });
+
+  test("그 달 선정 값이 어느 방식의 값인지는 고른 요청에만 싣고, 달마다 방식이 다르면 구간은 null이다(#1416)", async () => {
+    const record = await recordOf({ include: { businesses: false, years: false, selectedSource: true } });
+    expect(record.selectedSource?.method).toBeNull();
+    expect(record.selectedSource?.months.map(({ month }) => month)).toEqual(record.methods[0]!.months.map(({ month }) => month));
+    // 견준 공고가 없는 달은 null이고, 방식이 있는 달은 선정 줄의 숫자가 그 방식 줄의 숫자와 같다.
+    const monthOf = (method: string, month: string) => record.methods.find((row) => row.method === method)?.months.find((each) => each.month === month)?.comparison ?? null;
+    const named = record.selectedSource?.months.filter(({ method }) => method !== null) ?? [];
+    expect(named.length).toBeGreaterThan(0);
+    for (const { month, method } of named) expect(monthOf("selected", month)).toEqual(monthOf(method!, month));
+
+    const response = myValueMethodWinsV1ResponseSchema.parse(toMyValueMethodWinsResponse(record));
+    expect(response.selectedSource).toEqual({ method: null, months: record.selectedSource!.months.map((each) => ({ ...each })) });
+    expect("selectedSource" in toMyValueMethodWinsResponse(await recordOf())).toBe(false);
   });
 });

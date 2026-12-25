@@ -26,7 +26,7 @@ test.beforeEach(async ({ context }) => {
 
 /** 누를 수 있는 것의 선택자다. shadcn 부품은 모두 이 가운데 하나로 그려진다. */
 const PRESSABLE =
-  'button, a[href], summary, [role="button"], [role="link"], [role="radio"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="checkbox"], [role="switch"], [data-slot$="trigger"]';
+  'button, select, a[href], summary, [role="button"], [role="link"], [role="radio"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="checkbox"], [role="switch"], [data-slot$="trigger"]';
 /** 한 화면에서 hover·초점을 재는 꼴 수의 상한이다. 넘으면 앞에서부터 잰다(화면이 길어도 시험 시간이 묶인다). */
 const MAX_SHAPES = 48;
 const SETTLE_MILLISECONDS = 260;

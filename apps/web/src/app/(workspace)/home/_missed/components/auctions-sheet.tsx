@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { formatCount, formatWon } from '@/shared/lib/number-format';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { NoticeName } from '@/app/(workspace)/home/_components/notice-name';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
@@ -70,11 +71,17 @@ function PickedAuction({ auction }: { readonly auction: ValueMethodMissedAuction
   return (
     <div className='grid gap-3 tabular-nums'>
       <p data-slot='picked-facts' className='flex-wrap gap-x-3.5'>
-        <span>{dateText(kstDateTextOf(instantMilliseconds(auction.openedAt)))}</span>
+        <span>
+          <FlowText>{dateText(kstDateTextOf(instantMilliseconds(auction.openedAt)))}</FlowText>
+        </span>
         {auction.bidderCount === null ? null : (
-          <span>{formatCount(auction.bidderCount, '곳')} 참여</span>
+          <span>
+            <FlowText>{`${formatCount(auction.bidderCount, '곳')} 참여`}</FlowText>
+          </span>
         )}
-        <span>기초금액 {formatWon(wholeWon(auction.baseAmount.amount))}</span>
+        <span>
+          <FlowText>{`기초금액 ${formatWon(wholeWon(auction.baseAmount.amount))}`}</FlowText>
+        </span>
       </p>
       {/* 판 머리는 `✕` 자리만큼 오른쪽을 비운다. 자는 그 아래에 서므로 판 폭을 다 쓴다. */}
       <div className='lg:-mr-10.5'>

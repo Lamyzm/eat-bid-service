@@ -8,6 +8,11 @@ export type ItemCounts = ReadonlyMap<ItemPick | null, number>;
 
 export const NO_COUNTS: ItemCounts = new Map();
 
+/** 조회의 `select`에 그대로 준다. Map은 조회가 앞 답과 견줘 주지 않아, 새 함수를 주면 다시 그릴 때마다 새 Map이 된다. */
+export function countsIn(found: OrganizationRoundsRead): ItemCounts {
+  return found.kind === 'rounds' ? itemCounts(found.response) : NO_COUNTS;
+}
+
 export function itemCounts({
   facets,
   meta

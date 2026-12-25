@@ -4,6 +4,7 @@
  */
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import type { RaceLine } from '../utils/present-race';
 
@@ -87,7 +88,7 @@ function EndPoint({ line, x }: { readonly line: RaceLine; readonly x: number }) 
         )}
         style={place}
       >
-        {line.name} {formatCount(line.count)}
+        {line.name} <FlowText roll='digits'>{formatCount(line.count)}</FlowText>
       </span>
     </>
   );

@@ -1,5 +1,7 @@
 /** @module 책임: 칸의 기본 모습을 읽기 상태(받는 중·받음·실패)로 갈라 그린다. 칸 폴더는 받은 뒤의 모습만 쓴다. */
-import type { ReactNode } from 'react';
+'use client';
+
+import { useState, type ReactNode } from 'react';
 
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { FaceSkeleton } from '@/shared/ui/expand-board/tile-skeleton';
@@ -14,6 +16,8 @@ export function ReadFace<Value>({
   readonly state: ReadState<Value>;
   readonly children: (value: Value) => ReactNode;
 }) {
+  const [hasWaited, setWaited] = useState(state.kind === 'pending');
+  if (!hasWaited && state.kind === 'pending') setWaited(true);
   switch (state.kind) {
     case 'pending':
       return <FaceSkeleton />;
@@ -25,6 +29,10 @@ export function ReadFace<Value>({
         </div>
       );
     case 'ready':
-      return <Refreshing active={state.refreshing}>{children(state.value)}</Refreshing>;
+      return (
+        <Refreshing active={state.refreshing} isArrival={hasWaited}>
+          {children(state.value)}
+        </Refreshing>
+      );
   }
 }

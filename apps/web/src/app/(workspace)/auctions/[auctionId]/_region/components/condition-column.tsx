@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { Button } from '@/shared/ui/button';
 import { TileSide } from '@/shared/ui/expand-board/tile-full';
@@ -23,7 +23,7 @@ import { ItemPanel } from './item-panel';
 import { OptionPanel } from './option-panel';
 import { PeriodPanel } from './period-panel';
 
-export function ConditionColumn({
+export const ConditionColumn = memo(function ConditionColumn({
   first,
   condition,
   query,
@@ -71,7 +71,7 @@ export function ConditionColumn({
       )}
     </TileSide>
   );
-}
+});
 
 function Panel({
   name,
