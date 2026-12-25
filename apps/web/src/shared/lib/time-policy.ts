@@ -40,7 +40,11 @@ export const queryFreshness = Object.freeze({
    * 오늘 수집 줄·회차 쪽은 표지 시점(`mark`)·쪽 키가 key에 들어 있어 같은 key는 같은 사실이다. 스스로 다시 읽으면 보던 줄이 통째로 갈리므로
    * 다시 묻지 않고, 새 줄은 표지 시점이 바뀐 새 key로만 받는다(web redesign 05 §5.5).
    */
-  intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds
+  intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds,
+  /**
+   * 전국 개찰의 하루다. 스스로 다시 읽으면 보던 줄이 최대 110px 밀리므로 다시 묻지 않는다. 새 결과는 제목 옆 단추를 눌렀을 때만 받는다(PDR-0040 결정 7).
+   */
+  openingDay: Number.POSITIVE_INFINITY as ElapsedMilliseconds
 });
 
 /**
@@ -50,7 +54,9 @@ export const queryFreshness = Object.freeze({
 export const queryKeep = Object.freeze({
   intakeTodayList: elapsedSeconds(0),
   /** 홈에서 펼쳐 둔 칸의 자료다. 공고를 보러 간 사이 지워지면 돌아왔을 때 펼친 판과 고른 지역이 처음으로 돌아간다. */
-  openTile: elapsedMinutes(60)
+  openTile: elapsedMinutes(60),
+  /** 전국 개찰의 하루다. 공고를 보고 돌아왔을 때 보던 그림이 다시 읽히지 않을 만큼이고, 많은 날 하나가 몇 MB라 홈 칸만큼 오래 두지는 않는다. */
+  openingDay: elapsedMinutes(10)
 });
 
 /**

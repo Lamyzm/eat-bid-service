@@ -1,6 +1,6 @@
 /**
  * @module 책임: 학교 이름 옆에서 그 공고가 무엇인지 말하는 한마디를 정한다. 공고가 적은 품목이고, 품목이 없으면 공고 제목이다. 제목에서 품목을 추측하지 않는다.
- * 홈의 `notice-subject`와 같은 규칙이라 같은 공고가 두 화면에서 같은 말로 불린다(#1180).
+ * 결과와 전국 개찰이 함께 쓰고 홈의 `notice-subject`와 같은 규칙이라, 같은 공고가 어느 화면에서나 같은 말로 불린다(#1180).
  */
 export interface NoticeSubject {
   readonly kind: 'item' | 'title' | 'unknown';

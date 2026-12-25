@@ -4,6 +4,7 @@
  */
 import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
 
+import { scopeOfSession, type CurrentSessionRead } from '@/api/account';
 import type {
   MyValueMethodWinsRead,
   MyWinnerRankingRead,
@@ -13,11 +14,10 @@ import type {
   ResultScope,
   ResultSpan
 } from '@/api/account';
-import type { CurrentSessionRead, MyBusinessesRead } from '@/api/account/server';
+import type { MyBusinessesRead } from '@/api/account/server';
 import type { IntakeStatusV1Response } from '@/api/intake';
 
 import { recentSpan, spanOf, withinToday, type Period } from './_utils/period';
-import { scopeOfSession } from './_utils/results-scope';
 
 /** 한 기간의 접은 칸이 쓰는 답이다. 못 읽은 것은 null이고, 빈 답으로 메우지 않는다. */
 export interface SpanReads {

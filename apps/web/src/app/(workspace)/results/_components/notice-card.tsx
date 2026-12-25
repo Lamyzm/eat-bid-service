@@ -6,6 +6,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { buildAuctionRoute } from '@/routing/auction';
+import { noticeSubject } from '@/entities/notice/utils/notice-subject';
+import { floorRateText } from '@/entities/notice/utils/floor-rate-text';
 import { cn } from '@/shared/lib/cn';
 import { formatCount, formatWon } from '@/shared/lib/number-format';
 import { buttonVariants } from '@/shared/ui/button';
@@ -18,8 +20,6 @@ import { useMineName } from '../_hooks/use-mine-name';
 import type { CardState } from '../_utils/card-state';
 import { firmNameOf } from '../_utils/firm-name';
 import { dayInYear, openingDay, timeText } from '../_utils/kst-text';
-import { floorRateText } from '../_utils/rate-text';
-import { noticeSubject } from '../_utils/notice-subject';
 import { ladderLines } from '../_utils/value-ladder';
 import { FirmLink } from './firm-link';
 import { NoticeLink } from './notice-link';
