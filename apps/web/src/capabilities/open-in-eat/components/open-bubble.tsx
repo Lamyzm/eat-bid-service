@@ -66,11 +66,12 @@ export function OpenBubble({
       data-slot='open-bubble'
       className={cn(
         'max-h-none overflow-visible rounded-summary p-0',
-        added ? 'w-44' : 'w-80 max-sm:w-(--available-width)'
+        added ? 'w-max' : 'w-80 max-sm:w-(--available-width)'
       )}
     >
-      <PopoverArrow className='-z-1 size-4 rotate-45 rounded-badge bg-panel data-[side=bottom]:-top-1.5 data-[side=top]:-bottom-1.5' />
-      <div className='max-h-(--available-height) overflow-y-auto overscroll-contain rounded-summary bg-panel p-3.5'>
+      {/* 꼬리의 안쪽 절반과 그림자는 바로 뒤의 판이 덮는다. */}
+      <PopoverArrow className='size-4 rotate-45 rounded-badge bg-panel shadow-float data-[side=bottom]:-top-1.5 data-[side=top]:-bottom-1.5' />
+      <div className='relative max-h-(--available-height) overflow-y-auto overscroll-contain rounded-summary bg-panel p-3.5'>
         {bubble.kind === 'install' ? <ExtensionPicture school={notice.school} /> : null}
         <PopoverTitle
           className={cn(

@@ -94,7 +94,7 @@ export function BusinessPickerPreview() {
           )}
           <div className='grid grid-cols-2 gap-2'>
             <OpenInEat place='card' notice={PREVIEW_NOTICE} />
-            <Button variant='outline' size='sm' className='cursor-pointer rounded-cta text-control'>
+            <Button variant='neutral' size='cta'>
               <Icons.download aria-hidden />
               보고서 내려받기
             </Button>

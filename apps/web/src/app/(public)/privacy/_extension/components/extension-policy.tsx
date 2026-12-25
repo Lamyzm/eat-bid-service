@@ -71,6 +71,10 @@ export function ExtensionPolicy() {
             입찰서를 내거나 서명하지 않고 eaT 저장 주소를 부르지 않습니다. 입찰서 제출과 서명은
             사용자가 eaT에서 합니다.
           </p>
+          <p>
+            사용자가 eatbid.net에서 eaT에서 열기를 누르면 eaT 탭에서 그 공고 화면을 엽니다. 이때
+            사이트가 확장에 보내는 값은 공고를 가리키는 번호 하나입니다.
+          </p>
         </LegalSection>
 
         <LegalSection level={3} id='privacy-browser' title='브라우저에 남는 값'>
@@ -86,8 +90,8 @@ export function ExtensionPolicy() {
             <li>메뉴: 확장 단추의 오른쪽 클릭 메뉴에 연습 화면을 둡니다.</li>
             <li>eatbid.net 접근: 로그인한 계정으로 eatbid 값을 받고 위의 값을 남깁니다.</li>
             <li>
-              ns.eat.co.kr 화면 읽기: eaT 공고 화면에서 위의 값을 읽고, 누를 때 입찰금액 칸에
-              넣습니다.
+              ns.eat.co.kr 화면 읽기: eaT 공고 화면에서 위의 값을 읽고, 누를 때 입찰금액 칸에 넣거나
+              공고 화면을 엽니다.
             </li>
           </LegalList>
         </LegalSection>

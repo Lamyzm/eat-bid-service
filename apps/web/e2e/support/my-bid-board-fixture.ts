@@ -85,7 +85,9 @@ export function myBidBoardResponse(request: Request): Response | undefined {
   const rows = withoutAreas.rows.map((row) => ({
     ...row,
     ...(include.includes('firm-cell') ? { firmCell: firmCellOf(row) } : {}),
-    ...(include.includes('external-bid-id') ? { externalBidId: `9000000${row.auctionId}` } : {})
+    ...(include.includes('external-bid-id')
+      ? { externalBidId: `9${row.auctionId.slice(-11).padStart(11, '0')}` }
+      : {})
   }));
   return Response.json(myBidBoardV1ResponseSchema.parse({ ...withoutAreas, rows, browse }));
 }
