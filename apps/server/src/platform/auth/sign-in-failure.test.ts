@@ -49,7 +49,7 @@ beforeEach(async () => {
   const auth = createAuthInstance({
     environment: environment.auth!,
     database: {
-      adapter: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
+      adapter: memoryAdapter({ user: [], session: [], account: [], verification: [], rateLimit: [] }),
       schemaOptions: {},
     },
     trustedOrigins: [WEB_ORIGIN],
