@@ -179,13 +179,36 @@ test('빼기는 한 번 더 눌러야 하고, 확인하는 동안 표가 밀리�
     await page.keyboard.press('Escape');
     await expect(button).toHaveAccessibleName(`${name} 빼기`);
     await expect(rows).toHaveCount(4);
+    // 확인을 두 번 이어 눌러도 한 번만 빼고, 올라온 다음 줄은 묻지 않는다.
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'DELETE') sent.push(request.url());
+    });
     await button.click();
     await page.waitForTimeout(600);
-    await button.click();
+    await button.dblclick();
     await expect(rows).toHaveCount(3);
     await expect(rowOf(page, name)).toHaveCount(0);
     await expect(page.getByText(/^\d{3}-\d{2}-\d{5} 사업장을 뺐어요$/)).toBeFocused();
+    expect(sent, `${width} 빼기 명령`).toHaveLength(1);
   }
+});
+
+test('빼지 못하면 표에서 말하고, 이어서 등록하면 그 글을 거둔다', async ({ page }) => {
+  await openAccount(page, { account: '3-usual-outfail', search: '?open=biz' });
+  await page.route('**/api/**', (route) =>
+    route.request().method() === 'DELETE' ? route.abort() : route.fallback()
+  );
+  const button = businessTable(page).getByRole('row').nth(1).getByRole('button');
+  await button.click();
+  await page.waitForTimeout(600);
+  await button.click();
+  const failure = page.getByText('빼지 못했어요. 다시 시도해 주세요.');
+  await expect(failure).toBeVisible();
+  await businessNumber(page).fill('9000000035');
+  await businessNumber(page).press('Enter');
+  await expect(businessTable(page).getByRole('row')).toHaveCount(5);
+  await expect(failure).toHaveCount(0);
 });
 
 test('연락받을 번호를 적으면 접은 칸과 다시 연 화면에 남는다', async ({ page }) => {

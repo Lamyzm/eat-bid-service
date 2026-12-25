@@ -27,7 +27,7 @@ export function extensionView(businesses: readonly MyReadinessBusiness[]): Exten
       isConnected: true,
       name: '일부 연결',
       caption: `사업장 ${businesses.length}곳 중 ${connected}곳 연결`,
-      guide: '연결 전인 사업장으로 eaT에 로그인하고 공고에서 eatbid 패널을 열면 연결돼요'
+      guide: '연결할 사업장의 계정으로 eaT에 로그인한 뒤, 공고에서 eatbid 패널을 열면 연결돼요'
     };
   return {
     isConnected: true,

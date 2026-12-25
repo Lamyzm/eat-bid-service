@@ -36,7 +36,7 @@ export function HelpAnswer({ id }: { readonly id: HelpTopic['id'] }) {
         </Steps>
       );
     case 'extend':
-      return <p>입금을 확인하면 연장돼요. 이용권은 전화로 문의해 주세요.</p>;
+      return <p>입금이 확인되면 연장돼요. 이용권은 전화로 문의해 주세요.</p>;
     case 'unobserved':
       return (
         <p>

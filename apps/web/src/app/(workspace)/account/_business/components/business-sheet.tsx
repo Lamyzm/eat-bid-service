@@ -22,7 +22,7 @@ import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-sc
 import type { BusinessBoard } from '../hooks/use-business-rows';
 import { useRevoke } from '../hooks/use-revoke';
 import type { BusinessRow } from '../utils/business-rows';
-import { changeText, type AnnounceChange, type BusinessChange } from '../utils/business-change';
+import { doneText, type AnnounceChange, type BusinessChange } from '../utils/business-change';
 import { takeLostFocus } from '../utils/lost-focus';
 import { FirmLink } from './firm-link';
 
@@ -48,11 +48,11 @@ export function BusinessSheet({
   const { rows, retryFigures } = board;
   const { canWrite, firmPages } = useAccountScope();
   const revoke = useRevoke(announce);
-  const removedText = change?.kind === 'removed' ? changeText(change) : null;
+  const removedText = change?.kind === 'removed' ? doneText(change) : null;
   const note = (
     <SheetNote
       asking={revoke.askingId !== null}
-      failed={revoke.failed}
+      failed={change?.kind === 'remove-failed'}
       removedText={removedText}
       retryFigures={retryFigures}
       hasRecordLink={firmPages && rows.some((row) => row.supplierPartyId !== null)}

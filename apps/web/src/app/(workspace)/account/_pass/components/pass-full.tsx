@@ -59,7 +59,7 @@ function PassState({ pass }: { readonly pass: ReadState<MyReadinessPass> }) {
           <p className='text-body font-semibold'>{view.caption}</p>
           <p className='text-control text-tile-sub'>
             {pass.value.state === 'active'
-              ? '입금을 확인하면 연장돼요'
+              ? '입금이 확인되면 연장돼요'
               : '이용권은 전화로 문의해 주세요'}
           </p>
         </>

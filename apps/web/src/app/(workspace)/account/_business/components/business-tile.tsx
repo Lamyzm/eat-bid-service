@@ -10,7 +10,7 @@ import { TileActions } from '@/shared/ui/expand-board/tile-face';
 import { ReadFace } from '@/app/(workspace)/account/_components/read-face';
 import { useBusinessRows } from '../hooks/use-business-rows';
 import { useLinkedNumber } from '../hooks/use-linked-number';
-import { changeText, type BusinessChange } from '../utils/business-change';
+import { doneText, type BusinessChange } from '../utils/business-change';
 import { BUSINESS_TILE } from '../utils/tile';
 import { BusinessFace } from './business-face';
 import { RegisterForm } from './register-form';
@@ -22,7 +22,7 @@ export function BusinessTile() {
   const { linked, clearLinked } = useLinkedNumber();
   // 등록하면 폼이 표로 바뀌고, 칸을 접었다 펴도 알림이 남아야 해서 칸이 든다.
   const [change, setChange] = useState<BusinessChange | null>(null);
-  const notice = change === null ? null : changeText(change);
+  const notice = doneText(change);
   const announce = (next: BusinessChange | null) => {
     if (next?.kind === 'registered') clearLinked();
     setChange(next);

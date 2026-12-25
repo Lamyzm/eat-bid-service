@@ -23,7 +23,7 @@ export default function LoginFull() {
   const { signOut, pending } = useSignOut();
   return (
     <TileFull>
-      <TileSide description='이용권 입금과 개통 안내는 이 번호로 드릴게요'>
+      <TileSide description='입금 방법과 이용 시작 안내는 이 번호로 드릴게요'>
         <div className='mt-3'>
           <SavedPhone />
         </div>

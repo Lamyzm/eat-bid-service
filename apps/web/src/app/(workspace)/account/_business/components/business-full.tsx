@@ -7,7 +7,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import { useBusinessRows } from '../hooks/use-business-rows';
 import type { LinkedNumber } from '../hooks/use-linked-number';
-import { changeText, type AnnounceChange, type BusinessChange } from '../utils/business-change';
+import { doneText, type AnnounceChange, type BusinessChange } from '../utils/business-change';
 import { BusinessSheet } from './business-sheet';
 import { RegisterForm } from './register-form';
 
@@ -23,7 +23,7 @@ export default function BusinessFull({ linked, change, announce }: BusinessFullP
       <TileSide>
         <RegisterForm key={linked.turn} initialNumber={linked.number} announce={announce} />
         <p role='status' className='text-label font-semibold text-brand-strong'>
-          {change?.kind === 'registered' ? changeText(change) : null}
+          {change?.kind === 'registered' ? doneText(change) : null}
         </p>
       </TileSide>
       <RegisteredBusinesses change={change} announce={announce} />
