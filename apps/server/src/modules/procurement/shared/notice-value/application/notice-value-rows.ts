@@ -19,6 +19,8 @@ import { businessValueModelsFor, type BusinessValueModelsRecord } from "../../..
 import { positionBids, type BidPositionResult } from "../../../domain/bid-position-rule";
 import type { KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
+import type { AccountValuePurpose } from "../../value-split/application/account-value-request";
+import type { DecideAccountValues } from "../../value-split/application/decide-account-values";
 import {
   floorRateExcluded,
   nationalValueFor,
@@ -76,6 +78,8 @@ export interface NoticeValueRowsInput {
    * 기록이라 보이지 않은 값을 남기면 복기가 보이지 않은 값을 대조한다(ADR 0068). 사업장 칸이 전국 규칙으로 물러선 값은 그 칸이 보이므로 남는다.
    */
   readonly shownNational: boolean;
+  /** 값을 묻는 까닭이다. `open`이면 고른 사업장에 값을 배정해 기록한다(ADR 0142). */
+  readonly purpose: AccountValuePurpose["kind"];
 }
 
 export interface NoticeValueRows {
@@ -91,9 +95,12 @@ export class ComputeNoticeValueRows {
     private readonly decideLearnedPick: DecideLearnedPick,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
     private readonly itemHistory: BidBoardItemHistoryReader,
+    private readonly accountValues: DecideAccountValues,
   ) {}
 
   /**
+   * `purpose`가 `open`이면 읽기만 하지 않고 고른 사업장의 배정을 남긴다(ADR 0142).
+   *
    * 고른 사업장이 모두 이 계정의 것이 아니면 `RegisteredBusinessForbidden`을 던진다(`pickMyLedgerBusinesses`) — 남의 사업장 id가 있는지 응답으로 새지
    * 않는다.
    */
@@ -114,8 +121,17 @@ export class ComputeNoticeValueRows {
     ]);
     const targets = pickMyLedgerBusinesses(valued.businesses, input.businessIds);
     const accessOf = (auction: NoticeValueAuction) => access.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const };
+    const rules = new Map(auctions.map((auction) => [auction.auctionAttemptId, ruleOf(auction)]));
+    const ruleFor = (auction: NoticeValueAuction) => rules.get(auction.auctionAttemptId) ?? null;
+    const values = await this.accountValues.decide({
+      workspaceId,
+      asOf: input.asOf,
+      valued,
+      rows: auctions.map((auction) => ({ auction, access: accessOf(auction), rule: ruleFor(auction) })),
+      purpose: input.purpose === "open" ? { kind: "open", businessIds: targets.map((business) => business.registeredBusinessId) } : { kind: input.purpose },
+    });
     const base = auctions.map((auction) => {
-      const rule = ruleOf(auction);
+      const rule = ruleFor(auction);
       const excluded = floorRateExcluded(auction);
       return {
         auction,
@@ -127,7 +143,12 @@ export class ComputeNoticeValueRows {
         cells: excluded ? [] : targets.map((business) => ({
           registeredBusinessId: business.registeredBusinessId,
           supplierPartyId: business.supplierPartyId,
-          cell: noticeCellFor({ auction, business, access: accessOf(auction), learned: decisionForBusiness(valued, business), rule }),
+          cell: noticeCellFor({
+            business,
+            access: accessOf(auction),
+            learned: decisionForBusiness(valued, business),
+            value: values.of(auction.auctionAttemptId, business.registeredBusinessId),
+          }),
         })),
       };
     });
@@ -145,7 +166,7 @@ export class ComputeNoticeValueRows {
       };
       if (!input.includeValueModels) return record;
       if (row.excluded) return { ...record, valueModels: [] };
-      const models = businessValueModelsFor(valued, row.auction, accessOf(row.auction))
+      const models = businessValueModelsFor(valued, row.auction, accessOf(row.auction), values)
         .filter((entry) => targets.some((business) => business.registeredBusinessId === entry.registeredBusinessId));
       return { ...record, valueModels: models };
     });

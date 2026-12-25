@@ -21,13 +21,14 @@ const problems = {
 } as const;
 
 /**
- * 공고 상세 값 칸에 더 실을 것이다. `value-models`는 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다(ADR 0124). 보내지 않는
+ * 공고 상세 값 칸에 더 실을 것이다. `value-models`는 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다(ADR 0124). `not-opened`를 보내면 공고를
+ * 열어야 정해지는 값의 칸을 `not-computed` 대신 `not-opened`로 받는다(ADR 0142). 보내지 않는
  * 옛 web은 query 없이 그대로 받는다. 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
  */
 export const myAuctionBidValuesQuerySchema = z.strictObject({
   include: z.preprocess(
     (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-    z.array(z.enum(["value-models"])).min(1).max(1),
+    z.array(z.enum(["value-models", "not-opened"])).min(1).max(2),
   ).optional(),
 }).optional().meta({ id: "MyAuctionBidValuesQuery" });
 

@@ -18,15 +18,16 @@ import { businessValueModelsSchema } from "./value-models.response";
 export const maxNoticeValueIds = 100;
 
 /**
- * 값이 없는 까닭이다. 화면이 넷을 서로 다르게 그리도록 나눈다(#1246 필수 6).
+ * 값이 없는 까닭이다. 화면이 서로 다르게 그리도록 나눈다(#1246 필수 6).
  *
  * - `floor-rate-excluded`: 하한율이 값을 내는 하한율(90%)이 아닌 공고(지금은 88%)다. 공개 정책이라 이용권과 상관없이 같고 화면은 `–`다
  *   (ADR 0089 결정 7). 공고 전체의 사실이라 그 줄의 사업장 칸과 전국 값이 모두 이것이다.
  * - `no-pass`: 계정 이용권 없음(ADR 0089 결정 1). 이용권이 없으면 하한율 90% 공고는 값이 있든 없든 모두 이것이라 값 유무를 드러내지 않는다.
  * - `not-computed`: 기다리면 오는 값이다(기초금액·참여 수·하한율 미관측, 이용권 판정 실패).
  * - `not-offered`: 하한율 90% 공고인데 값 고르기가 서지 않는다(참여 수가 규칙 아래). 88%의 `–`와 다른 말이다.
+ * - `not-opened`: 한 계정의 사업장끼리 값을 나눠 공고를 열어야 정해지는 값이다(ADR 0142). `include=not-opened`를 보내지 않으면 `not-computed`로 낸다.
  */
-export const NOTICE_VALUE_ABSENT_REASONS = ["floor-rate-excluded", "no-pass", "not-computed", "not-offered"] as const;
+export const NOTICE_VALUE_ABSENT_REASONS = ["floor-rate-excluded", "no-pass", "not-computed", "not-offered", "not-opened"] as const;
 
 /**
  * 사업장 하나의 값 칸이다. 넣을 공고 `BidBoardValueCell`에서 지역 갈래(`out-of-area`·`not-receiving`)를 뺀 꼴이다 — 이 operation은 지역으로
@@ -43,6 +44,7 @@ export const noticeValueCellSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("no-pass") }),
   z.strictObject({ state: z.literal("not-computed") }),
   z.strictObject({ state: z.literal("not-offered") }),
+  z.strictObject({ state: z.literal("not-opened") }),
 ]).meta({ id: "NoticeValueCell" });
 
 /** 공고 하나의 전국 규칙 1순위 값(화면 `전국 값`)이다. 업체를 보지 않는 값이라 사업장 없는 계정도 받는다. */

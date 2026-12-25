@@ -22,4 +22,5 @@ export * from "./region-preferences.js";
 export * from "./registered-businesses.js";
 export * from "./result-seen-cursor.js";
 export * from "./value-check-targets.js";
+export * from "./value-split-assignments.js";
 export * from "./workspaces.js";
