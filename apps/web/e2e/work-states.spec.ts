@@ -309,6 +309,22 @@ test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히
   await expect(rows(page)).toHaveCount(0);
 });
 
+test('좁은 창에서도 읽지 못한 작은 칸의 다시 시도를 누르면 칸이 펼쳐지지 않고 다시 읽는다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await visit(page, '3-norecent');
+  const area = tile(page, 'area');
+  const retry = area.getByRole('button', RETRY);
+  await expect(retry).toBeVisible(GIVEN_UP);
+  await retry.hover();
+  await expect(area.locator('[data-slot="tile-body"]')).toHaveCSS('translate', '0px -2px');
+  const asked = page.waitForRequest('**/api/v1/me/bid-history-summary*');
+  await retry.click();
+  await asked;
+  await expect(area).not.toHaveAttribute('data-expanded');
+});
+
 test('다른 학교의 기록을 읽는 동안 앞 학교의 지난 낙찰값을 새 학교의 것처럼 남기지 않는다', async ({
   page
 }) => {

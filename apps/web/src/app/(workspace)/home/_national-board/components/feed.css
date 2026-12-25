@@ -50,6 +50,8 @@
   }
   [data-slot='feed-row'] {
     position: relative;
+    /* 새 묶음이 위에서 들어올 때 목록은 옮겨진 채로 제자리에서 출발한다. 크롬은 줄 안의 SVG에는 그 옮김을 셈하지 않아, 가두지 않으면 화면 밀림으로 센다. */
+    contain: paint;
     border-top: 1px solid var(--eb-line);
     padding: 0.625rem;
   }

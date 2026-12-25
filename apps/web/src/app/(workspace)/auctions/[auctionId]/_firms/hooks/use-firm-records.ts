@@ -17,24 +17,19 @@ import {
   readOf,
   type ReadState
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
-import { presentRounds, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import { itemCounts, NO_COUNTS, type ItemCounts } from '../utils/item-counts';
-
-const NO_ROUNDS: readonly Round[] = [];
+import {
+  NO_ROUNDS,
+  roundsIn,
+  type Round
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { countsIn, NO_COUNTS, type ItemCounts } from '../utils/item-counts';
 
 export function useFirmRecords(
   items: readonly ItemPick[]
 ): ReadState<readonly [SchoolBidders, readonly [readonly Round[], ItemCounts]]> {
   return joinReads(
     useItemBidders(items),
-    joinReads(
-      useRoundsToNow(items, NO_ROUNDS, (found) =>
-        found.kind === 'rounds' ? presentRounds(found.response) : NO_ROUNDS
-      ),
-      useRoundsToNow([], NO_COUNTS, (found) =>
-        found.kind === 'rounds' ? itemCounts(found.response) : NO_COUNTS
-      )
-    )
+    joinReads(useRoundsToNow(items, NO_ROUNDS, roundsIn), useRoundsToNow([], NO_COUNTS, countsIn))
   );
 }
 

@@ -5,6 +5,7 @@ import {
   dialAngle,
   dialPoint,
   dialRange,
+  dialShare,
   nearestHour,
   RING_RADIUS
 } from './dial-geometry';
@@ -17,6 +18,10 @@ describe('개찰 다이얼의 자리', () => {
     expect(dialAngle(15, day)).toBe(135);
     expect(dialAngle(11.5, day)).toBe(0);
     expect(dialPoint(0, RING_RADIUS)).toEqual({ x: 200, y: 22 });
+  });
+
+  test('고리의 채움은 처음 시각에서 0, 마지막 시각에서 1이다', () => {
+    expect([8, 11.5, 15].map((hour) => dialShare(hour, day))).toEqual([0, 0.5, 1]);
   });
 
   test('지금이 고리 밖의 시각이면 끝에 멈춘다', () => {

@@ -43,6 +43,7 @@ import {
   resetNationalArrivals
 } from './home-national-fixture';
 import { myWorkResponse } from './my-work-fixture';
+import { noteOpenedAuction } from './split-values';
 import { myResultsFixtureResponse } from './my-results-fixture';
 import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
@@ -304,6 +305,7 @@ Bun.serve({
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
+    noteOpenedAuction(request);
 
     // 운영자 업체 막대는 최근 본 업체를 서버에서, 검색 후보를 브라우저에서 읽고, 고른 업체를 PUT으로 남긴다(#251). 이 셋만
     // GET 문턱 앞에 둔다 — 뒤에 두면 남기기가 405로 돌아와 화면이 "남기지 못했어요"를 띄운 채로만 검증된다.

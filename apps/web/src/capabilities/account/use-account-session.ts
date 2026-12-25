@@ -5,7 +5,7 @@
 'use client';
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 import {
   accountQueries,
@@ -68,6 +68,47 @@ function plantServerSession(
   }
 }
 
+const neverChanges = () => () => undefined;
+
+/**
+ * 서버가 그린 화면을 브라우저가 이어받는 첫 그림인가. 화면의 자리들은 저마다 따로 이어받으므로(#1289), 늦은 자리가 이어받을 때는 앞자리가 받은 답이 이미
+ * 캐시에 있을 수 있다. 서버는 세션을 모르는 채로 그렸으니 이 그림에서는 그 답을 쓰지 않는다. 쓰면 서버가 그린 것과 달라 React가 그 자리를 버리고 새로 그린다.
+ *
+ * "주체를 아직 모른다"(`undefined`)로 가리지 않는다. 로그인하지 않은 사람이 창에 돌아오면 provider가 다시 묻는 동안 주체가 잠깐 `undefined`가 되는데,
+ * 그때마다 머리의 글이 "계정 확인 중"으로 바뀌었다 돌아온다.
+ */
+function useTakesOverServerRender(): boolean {
+  return useSyncExternalStore(
+    neverChanges,
+    () => false,
+    () => true
+  );
+}
+
+/** 세션 조회 하나를 화면이 읽는 모습으로 바꾼다. */
+function useSessionView(subject: ProviderSubject): AccountSessionView {
+  const session = useQuery(accountQueries.session(subject));
+  const refetch = () => void session.refetch();
+  if (useTakesOverServerRender())
+    return {
+      session: undefined,
+      isPending: true,
+      error: null,
+      principalId: null,
+      isObserved: false,
+      refetch
+    };
+  return {
+    session: session.data,
+    // provider 주체를 아직 모르는 동안 query는 idle이다. 화면에는 "확인 중"과 같은 사실이다.
+    isPending: session.isPending,
+    error: session.error,
+    principalId: session.data?.state === 'active' ? session.data.principalId : null,
+    isObserved: subject !== undefined,
+    refetch
+  };
+}
+
 /**
  * 두 소유자를 한 자리에서 조립하되 합치지는 않는다. provider hook은 세션 수명주기(갱신 POST와 다른 탭의
  * 로그인·로그아웃)를 소유하고, canonical union은 app principal과 워크스페이스 상태를 소유한다. provider가
@@ -84,7 +125,7 @@ export function useAccountSession(
   const client = useQueryClient();
   const subject = useProviderSubject();
   plantServerSession(client, subject, serverSession);
-  const session = useQuery(accountQueries.session(subject));
+  const view = useSessionView(subject);
 
   useEffect(() => {
     // 관측 전에는 버릴 기준이 없다. 여기서 지우면 아직 유효한 답을 이유 없이 다시 묻는다.
@@ -92,7 +133,7 @@ export function useAccountSession(
     void discardOtherSubjects(client, subject);
   }, [client, subject]);
 
-  const principalId = session.data?.state === 'active' ? session.data.principalId : null;
+  const { principalId } = view;
   useEffect(() => {
     // 여기서도 관측 전에는 버릴 기준이 없다. 아직 주체를 모르는 첫 렌더의 `null`을 전환으로 읽으면,
     // 서버가 같은 요청에서 읽어 넘긴 개인 자료가 화면에 닿기도 전에 사라진다.
@@ -102,15 +143,7 @@ export function useAccountSession(
     void discardOtherPrincipals(client, principalId);
   }, [client, principalId, subject]);
 
-  return {
-    session: session.data,
-    // provider 주체를 아직 모르는 동안 query는 idle이다. 화면에는 "확인 중"과 같은 사실이다.
-    isPending: session.isPending,
-    error: session.error,
-    principalId,
-    isObserved: subject !== undefined,
-    refetch: () => void session.refetch()
-  };
+  return view;
 }
 
 /**

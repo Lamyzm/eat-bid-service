@@ -1,7 +1,7 @@
 /** @module 책임: 펼친 지난 낙찰 머리의 고르는 줄 — 날짜순과 공고 비교, 볼 공고, 세로축, 선으로 잇기 — 을 잇는다. */
 'use client';
 
-import { useId } from 'react';
+import { memo, useId } from 'react';
 
 import { Switch } from '@/shared/ui/switch';
 
@@ -24,7 +24,7 @@ const AXES = [
   { value: 'offset', text: '하한과의 차이' }
 ] as const;
 
-export function PastTools({
+export const PastTools = memo(function PastTools({
   view,
   change,
   all,
@@ -96,4 +96,4 @@ export function PastTools({
       </label>
     </div>
   );
-}
+});

@@ -30,6 +30,7 @@ import {
 } from '../../src/entities/auction-ledger/__fixtures__/ledger';
 import { instantSecondsIso, lineage } from './open-auction-rows';
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
+import { waitsForOpening } from './split-values';
 
 /** 화면 검사가 여는 학교다. 공고 상세 표본의 학교(43~45)와 겹치지 않게 따로 둔다. */
 export const FIXTURE_SCHOOL_ID = '42';
@@ -393,10 +394,12 @@ function openAuctions(organization: string): Response {
 /** 값 칸이다. 첫 사업장은 학습 값, 둘째는 이용권이 없고, 셋째부터는 값·지역 미정이 번갈아 선다. */
 function bidValues(request: Request, auctionId: string): Response {
   const offset = auctionId === OPEN_AUCTION_IDS[0] ? 0 : 4;
+  const unopened = waitsForOpening(request, auctionId);
   const cells = sessionBusinesses(request).map(({ businessId }, index) => ({
     registeredBusinessId: businessId,
-    cell:
-      index === 1
+    cell: unopened
+      ? { state: 'not-opened' as const }
+      : index === 1
         ? { state: 'no-pass' as const }
         : index >= 8 || index % 3 === 2
           ? { state: 'not-receiving' as const, reason: 'area-unset' as const }

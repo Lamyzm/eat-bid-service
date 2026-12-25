@@ -54,7 +54,7 @@ describe('지난 낙찰의 세로축', () => {
     const missing = { ...mine, rateOf: () => rateOf('8.800') };
     for (const height of [20, 40, 60]) {
       const scale = pastScale({ rounds, height, told: [missing] });
-      const plot = pastPlot({ width: 600, scale, rounds, series: [missing], active: 6 });
+      const plot = pastPlot({ width: 600, scale, rounds, series: [missing] });
       expect(plot.beyond).toEqual([]);
       expect(plot.marks.every(({ beyond }) => beyond === 'down')).toBe(true);
       const yOf = (rate: string) => scale.place(rateOf(rate), usual[0]!)!.y;
@@ -64,7 +64,7 @@ describe('지난 낙찰의 세로축', () => {
 
   test('축 밖으로 나간 값은 그림 안에 숫자로 남는다', () => {
     const scale = pastScale({ rounds, height: 100, told: [mine] });
-    const plot = pastPlot({ width: 600, scale, rounds, series: [mine], active: 6 });
+    const plot = pastPlot({ width: 600, scale, rounds, series: [mine] });
     expect(plot.beyond.map(({ text }) => text)).toEqual(['86.765']);
     expect(plot.beyond[0]?.y).toBeLessThan(100);
     expect(plot.columns[3]?.floorY).toBeNull();
@@ -78,8 +78,7 @@ describe('지난 낙찰의 세로축', () => {
       scale,
       rounds: shown,
       basis: rounds,
-      series: [],
-      active: 3
+      series: []
     });
     expect(plot.columns.map(({ note }) => note)).toEqual(['88%', '88%', null, null]);
   });

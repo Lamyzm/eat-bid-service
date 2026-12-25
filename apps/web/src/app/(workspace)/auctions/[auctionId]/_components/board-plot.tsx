@@ -4,7 +4,7 @@
  */
 'use client';
 
-import type { CSSProperties, ReactNode, SVGProps } from 'react';
+import { useMemo, type CSSProperties, type ReactNode, type SVGProps } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
@@ -52,15 +52,32 @@ export function BoardPlot({
       svgProps={{ ...svgProps, className: cn(OUT_OF_FLOW, svgProps?.className) }}
       onFrame={onFrame}
     >
-      {(width, height) => {
-        // 폭을 잰 뒤에만 불리므로 서버에서는 돌지 않는다. 창 크기가 바뀌면 틀이 다시 재며 함께 읽힌다.
-        const unit = unitNow();
-        return (
-          <g transform={unit === 1 ? undefined : `scale(${unit})`} style={BASE_TEXT}>
-            {children({ width: width / unit, height: height / unit, unit })}
-          </g>
-        );
-      }}
+      {(width, height) => (
+        <Scaled width={width} height={height}>
+          {children}
+        </Scaled>
+      )}
     </PlotFrame>
+  );
+}
+
+function Scaled({
+  width,
+  height,
+  children
+}: {
+  readonly width: number;
+  readonly height: number;
+  readonly children: (box: PlotBox) => ReactNode;
+}) {
+  // 기준 글자를 읽으면 브라우저가 밀린 스타일을 그 자리에서 모두 셈한다. 틀의 크기가 바뀔 때만 읽는다. 폭을 잰 뒤에만 그려지므로 서버에서는 돌지 않는다.
+  const box = useMemo((): PlotBox => {
+    const unit = unitNow();
+    return { width: width / unit, height: height / unit, unit };
+  }, [width, height]);
+  return (
+    <g transform={box.unit === 1 ? undefined : `scale(${box.unit})`} style={BASE_TEXT}>
+      {children(box)}
+    </g>
   );
 }

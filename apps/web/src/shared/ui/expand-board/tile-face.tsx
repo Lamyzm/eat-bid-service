@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 
 import type { TileTone } from './board-tile';
+import { EntryNumber } from './entry-number';
 
 interface TileNumberProps {
   /**
@@ -18,6 +19,7 @@ interface TileNumberProps {
   readonly asideOnly?: boolean;
   /** 줄을 맞춰 견주지 않고 혼자 서는 수에 쓴다. 숫자 폭을 고정하지 않아 `1`로 시작하는 수도 제목과 왼쪽이 맞는다. */
   readonly still?: boolean;
+  /** 글자로 주면 숫자가 굴러 바뀐다. 요소로 주면 움직임은 부르는 쪽이 정한다. */
   readonly children: ReactNode;
 }
 
@@ -35,7 +37,12 @@ export function TileNumber({
       data-aside-only={asideOnly || undefined}
       className={still ? undefined : 'tabular-nums'}
     >
-      {children}
+      {/* 글자로 받은 숫자는 화면에 처음 들어올 때와 바뀔 때 굴러간다. 이름은 굴리지 않는다. */}
+      {typeof children === 'string' && size !== 'name' ? (
+        <EntryNumber followed={unit !== undefined}>{children}</EntryNumber>
+      ) : (
+        children
+      )}
       {unit === undefined ? null : <small>{unit}</small>}
     </p>
   );

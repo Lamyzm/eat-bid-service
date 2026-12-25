@@ -4,6 +4,8 @@
  */
 'use client';
 
+import { memo } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 
@@ -87,12 +89,7 @@ export function MonthStage({
           minHeight={PLOT_HEIGHT}
         >
           {({ width, height }) => (
-            <MonthLayers
-              months={months}
-              chart={chart}
-              width={width}
-              scale={monthScale(months, chart, height)}
-            />
+            <MonthLayers months={months} chart={chart} width={width} height={height} />
           )}
         </BoardPlot>
         <MonthTable months={months} rows={rows} />
@@ -101,7 +98,7 @@ export function MonthStage({
   );
 }
 
-function MonthTable({
+const MonthTable = memo(function MonthTable({
   months,
   rows
 }: {
@@ -153,7 +150,7 @@ function MonthTable({
       </tbody>
     </table>
   );
-}
+});
 
 function RowIcon({ icon }: { readonly icon: MonthRow['icon'] }) {
   return (

@@ -6,8 +6,11 @@ import Link from 'next/link';
 import { buildFirmRoute } from '@/routing/firm';
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
+import { SETTLE_CURVE } from '@/shared/lib/settle-curve';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
+import { RowFill } from '@/shared/ui/grow-bar';
 import { Icons } from '@/shared/ui/icons';
 import { m, type Transition } from '@/shared/ui/motion';
 
@@ -17,7 +20,7 @@ import type { OwnRanks, RaceBar } from '../utils/present-race';
 import { OwnRanksBelow } from './own-ranks-below';
 
 /** 달을 넘기면 앞지른 업체가 제자리로 올라간다. */
-const MOVE: Transition = { layout: { type: 'tween', duration: 0.62, ease: [0.25, 0.95, 0.25, 1] } };
+const MOVE: Transition = { layout: { type: 'tween', duration: 0.62, ease: SETTLE_CURVE } };
 
 export function RankSheet({
   month,
@@ -35,7 +38,7 @@ export function RankSheet({
   const chosen = bars.find((bar) => bar.supplierPartyId === picked);
   return (
     <TileSheet
-      title={`${monthTitle(month)}까지 누적`}
+      title={<FlowText roll='digits'>{`${monthTitle(month)}까지 누적`}</FlowText>}
       description={
         <div className='flex min-h-10 items-center gap-3'>
           <p className='min-w-28 text-balance short:hidden'>업체를 누르면 선이 굵게 표시돼요</p>
@@ -105,7 +108,7 @@ function RankLine({
       onClick={() => onPick(supplierPartyId)}
     >
       <span className='w-7 shrink-0 text-center font-semibold text-ink-3 tabular-nums'>
-        {rank}
+        <FlowText>{String(rank)}</FlowText>
         <span className='sr-only'>위</span>
       </span>
       <span
@@ -115,19 +118,15 @@ function RankLine({
           picked && 'outline-2 -outline-offset-2 outline-tile-ink'
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            'absolute inset-y-0 left-0 -z-1 rounded-row transition-[width] duration-(--motion-duration-panel)',
-            mine ? 'bg-tile-track' : 'bg-tile-mark'
-          )}
-          style={{ width: `${share * 100}%` }}
+        <RowFill
+          share={share}
+          className={cn('-z-1 rounded-row', mine ? 'bg-tile-track' : 'bg-tile-mark')}
         />
         <span className='truncate'>{name}</span>
         {mine ? <span className='shrink-0 font-medium'>내 사업장</span> : null}
       </span>
       <span className='w-9 shrink-0 text-right text-subhead tabular-nums'>
-        {groupDigits(count)}
+        <FlowText>{groupDigits(count)}</FlowText>
         <span className='sr-only'>건</span>
       </span>
     </Button>
