@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { publicHttpOperationRegistry } from "../../registry";
-import { myAuctionLedgerArrivalsV1ResponseSchema } from "./auction-ledger-arrivals.response";
-import {
-  myAuctionLedgerArrivalsQuerySchema,
-  myAuctionLedgerQuerySchema,
-  myAuctionLedgerV1Operations,
-} from "./auction-ledger-mine.operations";
+import { myAuctionLedgerQuerySchema, myAuctionLedgerV1Operations } from "./auction-ledger-mine.operations";
 import { myAuctionLedgerRowSchema, myAuctionLedgerV1ResponseSchema } from "./auction-ledger-mine.response";
 
 const value = { rate: { value: "88.1234", unit: "percentage-points" }, amount: { amount: "8812340.00", currency: "KRW" } };
@@ -30,10 +25,9 @@ const row = {
 };
 
 describe("계정 단위 장부 query(#924)", () => {
-  test("달·사업장·결과·찾기·쪽 키·다시 읽을 id를 받고, 한 값도 배열로 편다", () => {
+  test("달·사업장·결과·찾기·쪽 키를 받고, 한 값도 배열로 편다", () => {
     expect(myAuctionLedgerQuerySchema.parse({ month: "2026-11", businessId: "101", result: "roster-pending", q: "주촌", cursor: "7-101" }))
       .toEqual({ month: "2026-11", businessId: ["101"], result: "roster-pending", q: "주촌", cursor: "7-101" });
-    expect(myAuctionLedgerQuerySchema.parse({ ids: "7" })).toEqual({ ids: ["7"] });
   });
 
   test("결과 말은 여섯 갈래뿐이고 쪽 키는 공고-사업장 숫자 꼴만 받는다", () => {
@@ -41,7 +35,6 @@ describe("계정 단위 장부 query(#924)", () => {
     expect(myAuctionLedgerQuerySchema.safeParse({ cursor: "7" }).success).toBe(false);
     expect(myAuctionLedgerQuerySchema.safeParse({ cursor: "0-101" }).success).toBe(false);
     expect(myAuctionLedgerQuerySchema.safeParse({ month: "2026-13" }).success).toBe(false);
-    expect(myAuctionLedgerQuerySchema.safeParse({ ids: Array.from({ length: 101 }, (_, index) => String(index + 1)) }).success).toBe(false);
   });
 
   test("개찰 전 줄은 include=before-opening 하나로만 부르고 다른 덧붙임 값은 받지 않는다(#1113)", () => {
@@ -67,11 +60,6 @@ describe("계정 단위 장부 query(#924)", () => {
     expect(myAuctionLedgerQuerySchema.parse({ include: ["item", "collected"] })).toEqual({ include: ["item", "collected"] });
     expect(myAuctionLedgerV1Operations.getMyAuctionLedger.buildPath({ path: undefined, query: { day: "2026-11-05" } }))
       .toBe("/api/v1/me/auction-ledger?day=2026-11-05");
-  });
-
-  test("바뀐 줄은 보낸 회차 요약 build가 있어야 한다", () => {
-    expect(myAuctionLedgerArrivalsQuerySchema.safeParse({ month: "2026-11" }).success).toBe(false);
-    expect(myAuctionLedgerArrivalsQuerySchema.parse({ sinceBuildId: "40", businessId: "101" })).toEqual({ sinceBuildId: "40", businessId: ["101"] });
   });
 });
 
@@ -119,18 +107,9 @@ describe("계정 단위 장부 응답(#924)", () => {
     expect(myAuctionLedgerV1ResponseSchema.safeParse({ ...response, openingDay: mixed }).success).toBe(false);
   });
 
-  test("바뀐 줄은 공고·사업장 키만 싣거나 다시 읽기 하나다", () => {
-    const rows = { kind: "rows", ids: [{ auctionId: "7", businessId: "101", arrivedAt: null }], throughBuildId: "41", asOf: "2026-11-18T03:00:00Z" };
-    expect(myAuctionLedgerArrivalsV1ResponseSchema.parse(rows)).toEqual(rows);
-    expect(myAuctionLedgerArrivalsV1ResponseSchema.safeParse({ ...rows, ids: [{ auctionId: "7", arrivedAt: null }] }).success).toBe(false);
-    expect(myAuctionLedgerArrivalsV1ResponseSchema.parse({ kind: "reload", asOf: "2026-11-18T03:00:00Z" }).kind).toBe("reload");
-  });
-
-  test("두 operation은 공개 registry에 있고 path는 계약이 만든다", () => {
+  test("장부 operation은 공개 registry에 있고 path는 계약이 만든다", () => {
     const ids = publicHttpOperationRegistry.map((operation) => operation.operationId);
     expect(ids).toContain("getMyAuctionLedger");
-    expect(ids).toContain("listMyAuctionLedgerArrivals");
-    expect(myAuctionLedgerV1Operations.listMyAuctionLedgerArrivals.buildPath({ path: undefined, query: { sinceBuildId: "40" } }))
-      .toBe("/api/v1/me/auction-ledger/arrivals?sinceBuildId=40");
+    expect(myAuctionLedgerV1Operations.getMyAuctionLedger.buildPath({ path: undefined, query: {} })).toBe("/api/v1/me/auction-ledger");
   });
 });

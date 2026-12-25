@@ -12,7 +12,7 @@ export const RESULT_NAME: Readonly<Record<AuctionResult, string>> = {
   'roster-pending': '명단 나오기 전'
 };
 
-type ResultCounts = Pick<
+export type ResultCounts = Pick<
   MyResultFiguresWire,
   'won' | 'aboveFloor' | 'belowFloor' | 'failed' | 'unknown' | 'rosterPending'
 >;

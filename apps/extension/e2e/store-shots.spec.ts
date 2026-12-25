@@ -100,7 +100,7 @@ test('스토어 2: 금액 칸에 넣고 같게 들어갔는지 보여 준다', a
   const eat = await openPractice();
   const panel = await openPanelFor(browser, eat);
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
+  await expect(panel.getByTestId('panel-compare')).toContainText('eatbid 값과 같아요');
   await shoot(eat, panel, 'store-02-filled');
   await panel.close();
   await eat.close();

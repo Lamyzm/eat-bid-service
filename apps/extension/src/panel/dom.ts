@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사이드 패널이 쓰는 DOM 부품(요소·단추·바깥 열기 표지·꺾쇠)을 만든다. 패널 상태와 글은 모르고 꼴만 소유한다.
+ * @module 책임: 사이드 패널이 쓰는 DOM 부품(요소·단추·바깥 열기 표지·더하기)을 만든다. 패널 상태와 글은 모르고 꼴만 소유한다.
  */
 export type Children = (Node | string | null)[];
 
@@ -30,26 +30,24 @@ export function button(document: Document, children: Children, onClick: () => vo
 /** 패널을 떠나 사이트를 여는 단추의 바깥 열기 표지다. 그 자리에서 끝나는 동작으로 읽히지 않게 한다. */
 export function outIcon(document: Document): SVGElement {
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.setAttribute('width', '18');
-  icon.setAttribute('height', '18');
+  icon.setAttribute('viewBox', '0 0 16 16');
+  icon.setAttribute('width', '13');
+  icon.setAttribute('height', '13');
   icon.setAttribute('aria-hidden', 'true');
   icon.setAttribute('class', 'out');
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', 'M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4');
+  path.setAttribute('d', 'M6 3.5h6.5V10M12.5 3.5L4 12');
   icon.append(path);
   return icon;
 }
 
-/** 사이트로 옮겨 가는 글 단추의 꺾쇠다(부품판 `.lnk` 꼴). */
-export function chevron(document: Document): SVGElement {
+/** 펼치는 칸의 더하기다. 펼치면 45도 돌아 닫기 모양이 된다. */
+export function plusIcon(document: Document): SVGElement {
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   icon.setAttribute('viewBox', '0 0 16 16');
-  icon.setAttribute('width', '14');
-  icon.setAttribute('height', '14');
   icon.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', 'M6 4l4 4-4 4');
+  path.setAttribute('d', 'M8 3v10M3 8h10');
   icon.append(path);
   return icon;
 }

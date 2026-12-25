@@ -145,7 +145,7 @@ test.describe('새 업체 한 바퀴', () => {
       await page.goto('/work');
       await expect(page).toHaveURL(`${WEB_ORIGIN}/work`);
       const menu = page.getByRole('navigation', { name: '주 메뉴' });
-      await expect(menu.getByRole('link')).toHaveText(['결과', '넣을 공고', '성적', '심화 분석']);
+      await expect(menu.getByRole('link')).toHaveText(['홈', '결과', '넣을 공고']);
       // 서버가 나눠 보낸 조각은 본문에 옮겨지기 전후로 잠깐 `body` 아래 숨은 칸에 남는다. 본문 안에서만 찾되, 본문에 둘이면 실패해야 하므로
       // 안내는 `.first()`로 고르지 않는다(#1304).
       const main = page.locator('#main-content');

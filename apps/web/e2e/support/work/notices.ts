@@ -19,6 +19,8 @@ export interface WorkNotice {
 
 const DAY = 24 * HOUR;
 const COUNT = 1_240;
+/** `edgesOf`가 고치는 앞 네 공고 다음 자리다. */
+const LASTING_INDEX = 4;
 /** 날마다의 몫이다. 뒤 두 칸은 드물게 먼 마감이다. */
 const DAY_WEIGHTS = [30, 26, 5, 3, 16, 9, 6, 3, 0, 1, 1] as const;
 const CLOSING_HOURS = [10, 10, 10, 11, 11, 12, 13, 14, 14, 15, 16, 16, 17, 23] as const;
@@ -87,6 +89,19 @@ function weighted<T>(
   return entries.find((entry) => (left -= weightOf(entry)) < 0) ?? entries.at(-1)!;
 }
 
+/** 공고 1,240건의 마감과 올라온 때는 수백 가지뿐이라 같은 때를 거듭 옮기지 않는다. 달력 셈이 이 자료를 만드는 시간의 대부분이다. */
+function calendar() {
+  const seen = new Map<number, { readonly iso: string; readonly date: string }>();
+  return (milliseconds: number) => {
+    const known = seen.get(milliseconds);
+    if (known !== undefined) return known;
+    const iso = instantSecondsIso(milliseconds);
+    const at = { iso, date: kstDateOf(iso) };
+    seen.set(milliseconds, at);
+    return at;
+  };
+}
+
 const changeKind = (code: string, label: string) => ({
   codeValueId: `66${code}`,
   code,
@@ -94,7 +109,12 @@ const changeKind = (code: string, label: string) => ({
   label
 });
 
-function noticeOf(index: number, midnight: number, now: number, random: () => number): WorkNotice {
+function noticeOf(
+  index: number,
+  { midnight, now }: { readonly midnight: number; readonly now: number },
+  random: () => number,
+  at: ReturnType<typeof calendar>
+): WorkNotice {
   const one = <T>(entries: readonly T[]) => entries[Math.floor(random() * entries.length)]!;
   // 경남을 넉넉히 섞는다. 이 계정들이 최근 넣은 지역이다.
   const sido = weighted(
@@ -112,7 +132,7 @@ function noticeOf(index: number, midnight: number, now: number, random: () => nu
         : spread < 0.38
           ? null
           : [home];
-  const day = weighted([...DAY_WEIGHTS.keys()], (at) => DAY_WEIGHTS[at]!, random);
+  const day = weighted([...DAY_WEIGHTS.keys()], (days) => DAY_WEIGHTS[days]!, random);
   const hour = one(CLOSING_HOURS);
   const closes =
     midnight + day * DAY + hour * HOUR + (hour === 23 ? 59 : one([0, 0, 0, 30])) * 60_000;
@@ -125,9 +145,9 @@ function noticeOf(index: number, midnight: number, now: number, random: () => nu
   const base = Math.round(1_200 + random() ** 2 * 46_000) * 1_000 + one([0, 0, 500, 340]);
   return {
     items,
-    closesOn: kstDateOf(instantSecondsIso(closes)),
+    closesOn: at(closes).date,
     closesHour: hour,
-    announcedOn: kstDateOf(instantSecondsIso(announced)),
+    announcedOn: at(announced).date,
     wire: {
       auctionAttemptId: String(7_100_001 + index),
       title: `2027년 1월 학교급식 식재료(${items[0] ?? '축산물'}) 구매 소액수의 견적 제출`,
@@ -152,13 +172,13 @@ function noticeOf(index: number, midnight: number, now: number, random: () => nu
       region: null,
       eligibilityAreas: areas,
       termsRevisionId: String(8_100_001 + index),
-      closesAt: instantSecondsIso(closes),
+      closesAt: at(closes).iso,
       baseAmount: { amount: `${base}.00`, currency: 'KRW' },
       bidCount: Math.floor(random() * 40),
-      observedAt: instantSecondsIso(now - 6 * 60_000),
+      observedAt: at(now - 6 * 60_000).iso,
       sourceLastChangedAt: null,
       orgSummary: null,
-      opensAt: random() < 0.03 ? null : instantSecondsIso(closes + HOUR)
+      opensAt: random() < 0.03 ? null : at(closes + HOUR).iso
     }
   };
 }
@@ -182,13 +202,40 @@ function edgesOf(rows: readonly WorkNotice[]): readonly WorkNotice[] {
   return rows.map((row, index) => ({ ...row, wire: { ...row.wire, ...patches[index] } }));
 }
 
+/**
+ * 하루 어느 시각에 돌려도 처음 목록에 남는, 오늘 올라온 하한율 88% 재공고다. 다른 공고는 마감이 지나면 빠지고 `20분 전에 올라온` 공고는 자정 직후 어제 것이 되어,
+ * 이 공고가 없으면 오후에는 `88% + 오늘 올라온`이 0건이 되고 그 칩이 눌리지 않는다.
+ */
+function lastingOf(row: WorkNotice, today: string, midnight: number): WorkNotice {
+  const closes = instantSecondsIso(midnight + 2 * DAY + 10 * HOUR);
+  return {
+    items: ['육류'],
+    closesOn: kstDateOf(closes),
+    closesHour: 10,
+    announcedOn: today,
+    wire: {
+      ...row.wire,
+      itemLabel: '육류',
+      changeKind: changeKind('003', '재입찰'),
+      floorRate: { value: '88.000', unit: 'percentage-points' },
+      eligibilityAreas: [workArea('경남/김해시')],
+      closesAt: closes,
+      opensAt: instantSecondsIso(midnight + 2 * DAY + 11 * HOUR)
+    }
+  };
+}
+
 /** 지금 마감 전인 공고를 마감이 빠른 순으로 돌려준다. */
 export function openWorkNotices(now = Date.now()): readonly WorkNotice[] {
   const today = kstDateOf(instantSecondsIso(now));
   const midnight = Temporal.PlainDate.from(today).toZonedDateTime('Asia/Seoul').epochMilliseconds;
   const random = randomFrom(1_249);
-  const rows = Array.from({ length: COUNT }, (_, index) => noticeOf(index, midnight, now, random));
+  const at = calendar();
+  const rows = Array.from({ length: COUNT }, (_, index) =>
+    noticeOf(index, { midnight, now }, random, at)
+  );
   return edgesOf(rows)
+    .map((row, index) => (index === LASTING_INDEX ? lastingOf(row, today, midnight) : row))
     .filter(({ wire }) => Date.parse(wire.closesAt!) > now)
     .toSorted(
       (left, right) =>

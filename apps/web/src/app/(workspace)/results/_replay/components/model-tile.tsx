@@ -7,7 +7,7 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { ReadFace } from '@/app/(workspace)/results/_components/read-face';
 import { WideWait } from '@/app/(workspace)/results/_components/wide-full';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
-import { useMethodWins } from '../hooks/use-method-wins';
+import { useMethodWins } from '@/app/(workspace)/results/_hooks/use-method-wins';
 import { modelView } from '../utils/present-model';
 import { MODEL_TILE } from '../utils/tile';
 import { ModelFace } from './model-face';

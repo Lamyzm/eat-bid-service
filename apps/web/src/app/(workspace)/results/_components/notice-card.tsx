@@ -1,10 +1,14 @@
-/** @module 책임: 고른 공고 한 건의 카드 — 결과, 학교, 낙찰 업체와 개찰 시각 같은 사실, 값 사다리 — 를 그린다. 고른 공고가 없거나 읽는 중이면 같은 자리에 그 까닭을 보인다. */
+/** @module 책임: 고른 공고 한 건의 카드 — 결과, 학교, 낙찰 업체와 개찰 시각 같은 사실, 값 사다리, 공고 상세로 가는 버튼 — 를 그린다. 고른 공고가 없거나 읽는 중이면 같은 자리에 그 까닭을 보인다. */
 'use client';
 
 import type { ResultAuctionRowWire } from '@eatbid/contracts/api/v1/me';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { buildAuctionRoute } from '@/routing/auction';
+import { cn } from '@/shared/lib/cn';
 import { formatCount, formatWon } from '@/shared/lib/number-format';
+import { buttonVariants } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
@@ -35,7 +39,10 @@ export function NoticeCard({ state }: { readonly state: CardState }) {
       );
     case 'pending':
       return (
-        <CardFrame head={<Skeleton className='h-6 w-16' />}>
+        <CardFrame
+          head={<Skeleton className='h-6 w-16' />}
+          foot={<Skeleton className='h-10 w-full rounded-control' />}
+        >
           <Skeleton className='h-6 w-40' />
           <Skeleton className='mt-3 h-4 w-full' />
           <Skeleton className='mt-4 min-h-40 w-full flex-1' />
@@ -52,7 +59,16 @@ export function NoticeCard({ state }: { readonly state: CardState }) {
   }
 }
 
-function CardFrame({ head, children }: { readonly head: ReactNode; readonly children: ReactNode }) {
+function CardFrame({
+  head,
+  foot = null,
+  children
+}: {
+  readonly head: ReactNode;
+  /** 카드가 낮아 가운데가 스크롤되어도 늘 보이는 자리다. */
+  readonly foot?: ReactNode;
+  readonly children: ReactNode;
+}) {
   return (
     <section data-slot='tile-sheet' aria-label='고른 공고'>
       <div data-slot='wide-head' data-corner='side' className='min-h-11'>
@@ -61,6 +77,7 @@ function CardFrame({ head, children }: { readonly head: ReactNode; readonly chil
       <div className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4.5 pb-4'>
         {children}
       </div>
+      {foot === null ? null : <div className='shrink-0 px-4.5 pb-4'>{foot}</div>}
     </section>
   );
 }
@@ -75,7 +92,17 @@ function ReadyCard({
   const { method } = useMethod();
   const mineName = useMineName();
   return (
-    <CardFrame head={<ResultTag result={row.result} />}>
+    <CardFrame
+      head={<ResultTag result={row.result} />}
+      foot={
+        <Link
+          href={buildAuctionRoute({ auctionId: row.auctionId })}
+          className={cn(buttonVariants({ size: 'sm' }), 'w-full')}
+        >
+          공고 상세 보기
+        </Link>
+      }
+    >
       <Refreshing active={refreshing}>
         <h4 className='flex text-subhead leading-snug'>
           <NoticeLink auctionId={row.auctionId} name={row.organization.label ?? '이름 없는 기관'} />

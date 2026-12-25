@@ -10,10 +10,13 @@ import { settledAttempt, type FillAttempt } from '../judge/amount-fill';
 import { fillOutcomeOf } from '../judge/eat-page-messages';
 import { parseEatPageReading, sameReading } from '../judge/eat-page';
 import { eatObservationOrder } from '../judge/eat-observation';
-import { nextRequest, panelView, updateProgressOf, waitsForSite, type CopyAttempt, type FillOrder, type PanelFacts, type UpdateProgress } from '../judge/panel-view';
-import { bidValueFact, compatibilityFact, matchBusiness, passFact, sessionFact, type ServerResult } from '../judge/server-facts';
+import type { FillOrder } from '../judge/panel-body';
+import { nextRequest, updateProgressOf, type CopyAttempt, type PanelFacts, type UpdateProgress } from '../judge/panel-facts';
+import { panelView, waitsForSite } from '../judge/panel-view';
+import { bidValueFact, compatibilityFact, matchBusiness, panelNoticeFact, passFact, sessionFact, type ServerResult } from '../judge/server-facts';
 import { dropValueFocus, giveFocusBack } from './focus';
-import { renderPanel, type PanelActions } from './render';
+import type { PanelActions } from './panel-actions';
+import { renderPanel } from './render';
 
 export interface PanelPorts {
   /** 지금 창에서 보고 있는 탭의 eaT 읽기다. eaT 탭이 아니거나 답이 없으면 null이다. */
@@ -23,6 +26,8 @@ export interface PanelPorts {
   session(): Promise<ServerResult>;
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
+  /** 보는 공고의 지난 낙찰과 개찰 결과다(`getMyPanelNotice`). */
+  panelNotice(businessId: string, bidNo: string): Promise<ServerResult>;
   /** 계정 이용권의 기간이다(`getMyReadiness`). */
   readiness(): Promise<ServerResult>;
   /** 등록 사업장의 eaT 관측을 남긴다(#272). 결과는 화면에 그리지 않는다. */
@@ -60,17 +65,17 @@ export interface PanelPorts {
  * 모으기에서 다시 보낸다. 관측은 화면을 막지 않는다.
  */
 /** `복사됨`을 보이는 시간이다. 그 뒤에 다른 것을 복사할 수 있어 계속 두지 않는다. 실패는 다시 누를 때까지 남긴다. */
-const COPIED_SHOWN_MS = 2_000;
+const COPIED_SHOWN_MS = 1_400;
 
 /** 스토어에서 새 버전을 받는 데 기다리는 마감이다. 확장 zip은 작아 보통 몇 초면 끝난다. */
 const UPDATE_DEADLINE_MS = 60_000;
 
-/**
- * 패널의 오늘은 한국 날짜다. 만료일을 `12-15`로 줄일지 연도까지 쓸지만 정하므로 그리는 순간의 시계를 읽는다 — 시계는 domain의 한 곳에서만
- * 읽는다(AGENTS 17).
- */
-function today() {
-  return systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate();
+/** 마감까지 남은 시간을 다시 셈하는 간격이다. 화면의 가장 작은 단위가 분이다. */
+const CLOCK_TICK_MS = 60_000;
+
+/** 패널의 지금은 한국 시각이다. 만료일 표기와 마감까지 남은 시간에 쓴다. 시계는 domain의 한 곳에서만 읽는다(AGENTS 17). */
+function now() {
+  return systemClock.now().toZonedDateTimeISO('Asia/Seoul');
 }
 
 export function startPanel(root: Element, ports: PanelPorts): void {
@@ -161,7 +166,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     }
     if (moved || shownFor.firm === null) shownFor = { bidNo, firm };
     fillAttempt = settledAttempt(reading, fillAttempt);
-    let facts: PanelFacts = { reading, session: undefined, today: today() };
+    let facts: PanelFacts = { reading, session: undefined, now: now() };
     if (!quiet) draw(withPresses(facts));
     // 모으기가 마감을 넘기면 지금까지 모은 사실 위에 실패를 그린다. 늦게라도 답이 오면 아래 그리기가 그 답으로 덮는다.
     const giveUp = setTimeout(() => {
@@ -173,16 +178,31 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     for (;;) {
       const next = nextRequest(facts);
       if (next.kind === 'none') break;
+      if (next.kind === 'panel-notice' && panelView(facts).body.kind !== 'checking') {
+        // 공고 기록을 기다리지 않고 값부터 보인다. 기다리는 동안 사장님이 넣기를 누르거나 칸이 바뀌어도 이어진다.
+        clearTimeout(giveUp);
+        await settle(facts, quiet);
+        if (!current()) return;
+      }
       if (next.kind === 'session') facts = { ...facts, session: sessionFact(await ports.session()) };
       else if (next.kind === 'businesses') facts = { ...facts, match: matchBusiness(await ports.businesses(), next.businessNumber) };
       else if (next.kind === 'bid-value') facts = { ...facts, value: bidValueFact(await ports.bidValue(next.businessId, next.bidNo)) };
-      else facts = { ...facts, pass: passFact(await ports.readiness()) };
+      else if (next.kind === 'panel-notice') {
+        const record = panelNoticeFact(await ports.panelNotice(next.businessId, next.bidNo));
+        // 묻는 사이 금액 칸을 다시 읽었으면 그 읽기 위에 얹는다.
+        facts = { ...(current() ? complete ?? facts : facts), record };
+      } else facts = { ...facts, pass: passFact(await ports.readiness()) };
       if (!current()) {
         clearTimeout(giveUp);
         return;
       }
     }
     clearTimeout(giveUp);
+    await settle(facts, quiet || complete !== null);
+  }
+
+  /** 모은 사실을 확정해 그리고 관측을 남긴다. 모으는 사이 칸이 바뀌었다는 신호가 있었으면 한 번 다시 읽는다. */
+  async function settle(facts: PanelFacts, quiet: boolean): Promise<void> {
     complete = facts;
     if (!quiet || viewKey(withPresses(facts)) !== drawnView) draw(withPresses(facts));
     void record(facts);
@@ -259,6 +279,11 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     if (complete !== null && waitsForSite(complete)) void collect({ quiet: true });
   });
   ports.onAmountChange(() => void rereadAmount());
+  setInterval(() => {
+    if (complete === null) return;
+    complete = { ...complete, now: now() };
+    if (viewKey(withPresses(complete)) !== drawnView) draw(withPresses(complete));
+  }, CLOCK_TICK_MS);
   root.ownerDocument.defaultView?.addEventListener('focus', () => giveFocusBack(root));
   void collect();
 }

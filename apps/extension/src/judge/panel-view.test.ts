@@ -4,13 +4,15 @@ import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 import { canonicalDecimal, floorRate, Temporal } from '@eatbid/domain';
 
 import type { EatPageReading } from './eat-page';
-import { formatPercent, formatWon, nextRequest as ask, panelView as viewOf, updateProgressOf, type PanelFacts } from './panel-view';
+import { nextRequest as ask, updateProgressOf, type PanelFacts } from './panel-facts';
+import { panelView as viewOf } from './panel-view';
+import { formatPercent, formatWon } from './value-format';
 
-const TODAY = Temporal.PlainDate.from('2026-12-11');
-/** 오늘 날짜는 판정과 무관한 칸이라 시험마다 쓰지 않고 여기서 채운다. */
-type Facts = Omit<PanelFacts, 'today'>;
-const nextRequest = (facts: Facts) => ask({ ...facts, today: TODAY });
-const panelView = (facts: Facts) => viewOf({ ...facts, today: TODAY });
+const NOW = Temporal.ZonedDateTime.from('2026-12-06T10:00:00+09:00[Asia/Seoul]');
+/** 지금 시각은 판정과 무관한 칸이라 시험마다 쓰지 않고 여기서 채운다. */
+type Facts = Omit<PanelFacts, 'now'>;
+const nextRequest = (facts: Facts) => ask({ ...facts, now: NOW });
+const panelView = (facts: Facts) => viewOf({ ...facts, now: NOW });
 
 const FIRM = { businessNumber: '9000000016', name: '해들푸드' };
 const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null, submission: { kind: 'none' } } as const;
@@ -21,7 +23,7 @@ const MATCHED = { kind: 'matched', businessId: '41', label: '해들푸드' } as 
 const AUCTION = {
   auctionId: '2797346',
   displayBidNo: 'E261204-702470-0',
-  organizationLabel: '김해수남고등학교',
+  organizationLabel: '가온중학교',
   floorRate: { value: '90.000', unit: 'percentage-points' },
   closesAt: '2026-12-09T01:00:00Z',
 } as const;
@@ -42,7 +44,9 @@ describe('패널이 묻는 순서', () => {
     expect(nextRequest({ reading: READING, session: SIGNED_IN })).toEqual({ kind: 'businesses', businessNumber: '9000000016' });
     expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED }))
       .toEqual({ kind: 'bid-value', businessId: '41', bidNo: 'E261204-702470-0' });
-    expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) })).toEqual({ kind: 'none' });
+    expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) }))
+      .toEqual({ kind: 'panel-notice', businessId: '41', bidNo: 'E261204-702470-0' });
+    expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE), record: { kind: 'unsupported' } })).toEqual({ kind: 'none' });
   });
 
   test('로그아웃·첫 설정 전·eaT 로그인 안 함·등록 안 됨·공고번호 없음이면 값을 묻지 않는다', () => {
@@ -87,7 +91,7 @@ describe('패널 한 장', () => {
     const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) });
     expect(view).toEqual({
       firmName: '해들푸드',
-      today: TODAY,
+      today: NOW.toPlainDate(),
       eatSignedIn: true,
       eatbidSignedIn: true,
       account: 't***@example.com',
@@ -108,27 +112,31 @@ describe('패널 한 장', () => {
       // 기초금액은 eaT 화면에서 읽은 값이라 이 읽기(금액 쪽 없음)에서는 모른다. 마감은 한국 시각이다.
       notice: {
         auctionId: '2797346',
-        school: '김해수남고등학교',
+        school: '가온중학교',
         title: null,
         baseAmount: null,
-        closes: '12-09 10:00',
+        closes: '12-09 10:00, 3일 0시간 남음',
         bidNo: 'E261204-702470-0',
         floorRate: '90%',
+        bidders: null,
       },
+      // 공고 기록을 아직 묻는 중이라 칸의 자리만 지킨다.
+      past: { state: 'pending' },
     });
   });
 
-  test('확인표는 eaT 공고 상세에서만, 불러오는 중이 아닐 때만 두고 Server가 모르는 칸은 비운다', () => {
+  test('확인표는 eaT 공고 상세에서만 두고 Server가 모르는 칸은 비운다', () => {
     const withAmount = { ...READING, amount: { baseAmount: '3960000', field: null } } as const;
-    expect(panelView({ reading: withAmount, session: undefined }).notice).toBeNull();
+    // 불러오는 중에도 지금 화면에서 읽은 것은 바로 보인다.
+    expect(panelView({ reading: withAmount, session: undefined }).notice).toMatchObject({ baseAmount: '3,960,000원', school: null, closes: null });
     expect(panelView({ reading: LIST, session: SIGNED_IN }).notice).toBeNull();
     // 로그인 전에는 eaT에서 읽은 공고번호·기초금액만 안다.
     expect(panelView({ reading: withAmount, session: { kind: 'signed-out' } }).notice).toEqual({
-      auctionId: null, school: null, title: null, baseAmount: '3,960,000원', closes: null, bidNo: 'E261204-702470-0', floorRate: null,
+      auctionId: null, school: null, title: null, baseAmount: '3,960,000원', closes: null, bidNo: 'E261204-702470-0', floorRate: null, bidders: null,
     });
     const titled = { ...VALUE, auction: { ...AUCTION, title: '2027년 1월 육류 구매', closesAt: '2027-01-04T02:30:00Z' } } as BusinessBidValueV1Response;
     expect(panelView({ reading: withAmount, session: SIGNED_IN, match: MATCHED, value: answered(titled) }).notice).toMatchObject({
-      title: '2027년 1월 육류 구매', baseAmount: '3,960,000원', closes: '2027-01-04 11:30',
+      title: '2027년 1월 육류 구매', baseAmount: '3,960,000원', closes: '2027-01-04 11:30, 29일 1시간 남음',
     });
     // 열린 공고에 없는 번호면 다른 공고의 사실을 끼우지 않고 eaT에서 읽은 것만 둔다.
     expect(panelView({ reading: withAmount, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'auction-not-found' }) }).notice)
@@ -165,12 +173,18 @@ describe('패널 한 장', () => {
       return shown.body.kind === 'no-value' ? shown.body.state : shown.body.kind;
     };
     const cell = (value: object) => ({ state: 'valued', auction: AUCTION, value }) as BusinessBidValueV1Response;
-    expect(state(cell({ state: 'not-computed' }))).toEqual({ code: 'value.not-yet', schoolName: '김해수남고등학교' });
+    expect(state(cell({ state: 'not-computed' }))).toEqual({ code: 'value.not-yet', schoolName: '가온중학교' });
     expect(state({ state: 'evaluated', auction: AUCTION, value: null } as BusinessBidValueV1Response))
-      .toEqual({ code: 'value.not-yet', schoolName: '김해수남고등학교' });
-    expect(state({ state: 'auction-not-found' })).toEqual({ code: 'value.not-yet', schoolName: null });
+      .toEqual({ code: 'value.not-yet', schoolName: '가온중학교' });
+    // 못 찾은 공고는 마감된 공고일 수 있어 기록이 올 때까지 불러오는 중이고, 기록을 주지 않는 옛 서버면 계산 전이다.
+    expect(state({ state: 'auction-not-found' })).toBe('checking');
+    const unseen = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'auction-not-found' }), record: { kind: 'unsupported' } });
+    expect(unseen.body).toEqual({ kind: 'no-value', state: { code: 'value.not-yet', schoolName: null } });
+    // 기록을 읽다 실패했으면 계산 전이라고 말하지 않고 다시 부르게 한다.
+    const failed = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'auction-not-found' }), record: { kind: 'unavailable', referenceId: '3f9a-21c7' } });
+    expect(failed.body).toEqual({ kind: 'unavailable', referenceId: '3f9a-21c7' });
     expect(state(cell({ state: 'not-offered' })))
-      .toEqual({ code: 'value.not-offered', schoolName: '김해수남고등학교', floorRate: floorRate(canonicalDecimal('90.000', 3)) });
+      .toEqual({ code: 'value.not-offered', schoolName: '가온중학교', floorRate: floorRate(canonicalDecimal('90.000', 3)) });
   });
 
   test('이용권이 없으면 기간을 물어 받은 적 없음과 끝남을 가른다', () => {
@@ -209,13 +223,13 @@ describe('패널 한 장', () => {
     expect(ending({ state: 'active', expiresOn: '2026-12-15', endingSoon: true })).toEqual(Temporal.PlainDate.from('2026-12-15'));
     expect(ending({ state: 'active', expiresOn: '2027-01-10', endingSoon: false })).toBeNull();
     expect(ending({ state: 'unknown' })).toBeNull();
-    expect(nextRequest({ ...base, pass: { state: 'unknown' } })).toEqual({ kind: 'none' });
+    expect(nextRequest({ ...base, pass: { state: 'unknown' } }).kind).toBe('panel-notice');
   });
 
   test('계산 전·이 공고 값 없음이면 이용권 기간을 묻지 않는다', () => {
     for (const value of [{ state: 'not-computed' }, { state: 'not-offered' }]) {
       const response = { state: 'valued', auction: AUCTION, value } as BusinessBidValueV1Response;
-      expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response) })).toEqual({ kind: 'none' });
+      expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response) }).kind).toBe('panel-notice');
     }
   });
 
@@ -265,18 +279,19 @@ describe('패널 한 장', () => {
     expect(view.body.kind === 'value' ? view.body.models : null).toEqual({
       selectedName: 'K2',
       // 1등 V6 16건과 지난달 선정 K2 12건의 차이 4건, 변경 기준은 내림(1.5 × √16) + 1 = 7건이다.
-      reasonText: '1등과 지난달 선정이 4건 차이라 변경 기준 7건에 못\u00a0미쳐 유지',
-      summaryText: '모델 3개 · 최근 6개월(2026-06~11)',
-      basisText: '아래 낙찰 건수는 넣은 공고 44건에서 이 사업장 값만 모델 값으로 바꿔 다시 계산했어요(다른 업체 값과 예정가격은 그대로)',
+      reasonText: '지난달과 같아요. 1등 V6이 낙찰 4건 앞서지만, 7건 이상 앞서야 바꿔요',
+      title: '모델 3개',
+      noRecord: false,
+      basisText: '낙찰 건수는 넣은 공고 44건에서 이 사업장 값만 모델 값으로 바꿔 다시 계산했어요',
       lines: [
-        { modelId: 'k2', name: 'K2', description: '전국 공고로 배운 신경망이 공고마다 고른 값', percent: '89.217', winsText: '이 값을 넣었다면 낙찰 12건', selected: true },
+        { modelId: 'k2', name: 'K2', description: '전국 공고로 배운 신경망이 공고마다 고른 값', percent: '89.217', winsText: '12건', selected: true },
         {
           modelId: 'v6',
           name: 'V6',
           description: '이 사업장 지난 공고를 바탕으로, 공고마다 기초금액과 참여 업체 수에 맞춰 고른 값',
           // 넷째 자리는 큰 값처럼 버린다(반올림하면 88.586).
           percent: '88.585',
-          winsText: '이 값을 넣었다면 낙찰 16건',
+          winsText: '16건',
           selected: false,
         },
         {
@@ -284,7 +299,7 @@ describe('패널 한 장', () => {
           name: 'B0',
           description: '이 사업장 지난 석 달 공고를 바탕으로 정해, 이번 달 모든 공고에 똑같이 쓰는 값',
           percent: '89.4',
-          winsText: '이 값을 넣었다면 낙찰 12건',
+          winsText: '12건',
           selected: false,
         },
       ],

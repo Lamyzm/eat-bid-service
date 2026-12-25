@@ -216,7 +216,6 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
     tier: "analysis",
     exceeds: { estimatedRowsRead: estimatedRowCount(1_600_000), owner: "#1363", reason: "넣은 공고마다 단독입찰 처리 방법을 최신 상세 해석에서 찾는다. 회차 요약이 그 코드를 함께 실으면 사라진다" },
   },
-  listMyAuctionLedgerArrivals: tier("list"),
   getMyResultPeriods: tier("analysis"),
   getMyWinnerRanking: tier("analysis"),
   getMyValueMethodWins: tier("analysis"),

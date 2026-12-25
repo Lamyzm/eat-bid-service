@@ -115,7 +115,6 @@ function harness(options: { readonly businesses?: readonly RegisteredBusinessRec
     },
     findObservedRounds: async () => [],
     listMonthKeys: async () => [],
-    listChangedKeys: async () => ({ kind: "unknown-build" }),
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues({ read: async () => ({ build: null, byParty: new Map() }) }));

@@ -117,7 +117,6 @@ function harness() {
     },
     findObservedRounds: async () => [],
     listMonthKeys: async () => [],
-    listChangedKeys: async () => ({ kind: "unknown-build" }),
   };
   const replay: ReplayValueReader = {
     read: async (input) => ({

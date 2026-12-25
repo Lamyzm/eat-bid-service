@@ -110,7 +110,7 @@ test.describe('수집 늦음', () => {
       await page.setViewportSize({ width, height: 750 });
       await expect(mark).toContainText('수집 늦음');
       const [menu, late] = await Promise.all([
-        head.getByRole('link', { name: '심화 분석' }).boundingBox(),
+        head.getByRole('link', { name: '넣을 공고' }).boundingBox(),
         mark.boundingBox()
       ]);
       expect(late!.x).toBeGreaterThanOrEqual(menu!.x + menu!.width);

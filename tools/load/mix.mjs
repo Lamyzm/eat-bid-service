@@ -17,7 +17,7 @@ export const webScreens = Object.freeze([
     share: 0.2,
     calls: ["findAuction", "getAuctionRoster", "getAuctionItemCells", "getMyAuctionBidValues", "getMyAuctionOutcome", "listOrganizationAwardPoints"],
   },
-  { screen: "결과·장부", share: 0.15, calls: ["getMyAuctionLedger", "listMyAuctionLedgerArrivals", "listMyAreaAwards"] },
+  { screen: "결과·장부", share: 0.15, calls: ["getMyAuctionLedger", "listMyAreaAwards"] },
   { screen: "심화 분석·지역", share: 0.1, calls: ["getMyAreasOverview", "getAreaSummary", "getAreaDistribution", "listAreaWinners"] },
   { screen: "업체·학교", share: 0.1, calls: ["getOrganizationProfile", "listOrganizationBidders", "getMyOrganizationRecord"] },
   { screen: "계정·설정", share: 0.05, calls: ["getMyRegionPreference", "getMyReadiness"] },

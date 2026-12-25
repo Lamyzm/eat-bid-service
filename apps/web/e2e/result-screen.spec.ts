@@ -174,10 +174,10 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       .toBe(recountSpan(auctions).won);
     await rows.nth(1).click();
     await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
-    const school = await rows.nth(1).textContent();
-    await expect(list.getByRole('link', { name: school! })).toHaveAttribute(
+    const picked = await rows.nth(1).getAttribute('data-row-pick');
+    await expect(list.getByRole('link', { name: '공고 상세 보기' })).toHaveAttribute(
       'href',
-      /^\/auctions\/\d+/
+      `/auctions/${picked}`
     );
     // 고른 줄에서 화살표로 다음 공고에 간다.
     await page.keyboard.press('ArrowDown');
@@ -185,6 +185,157 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await list.getByRole('searchbox', { name: '학교 이름으로 찾기' }).fill('없는학교이름');
     await expect(list.getByText('이 조건에 맞는 공고가 없어요.')).toBeVisible();
   });
+
+  test('목록의 학교 이름은 옆 카드를 바꾸지 않고 바로 공고 상세로 가며, 돌아오면 고른 공고와 거름이 그대로다', async ({
+    page
+  }) => {
+    await openResults(page, { search: '?open=mylist&f=won' });
+    const list = tile(page, 'mylist');
+    const rows = list.locator('[data-row-pick]');
+    const names = list.locator('tbody a[href^="/auctions/"]');
+    // 줄의 이름 아닌 자리를 누르면 고르기만 한다.
+    await rows.nth(2).click({ position: { x: 5, y: 5 } });
+    await expect(rows.nth(2)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL(/open=mylist/);
+    const other = await rows.nth(1).getAttribute('data-row-pick');
+    await names.nth(1).hover();
+    await expect(names.nth(1)).toHaveCSS('text-decoration-line', 'underline');
+    await names.nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`/auctions/${other}$`), { timeout: 60_000 });
+    await page.goBack();
+    await expect(page).toHaveURL(/f=won/);
+    await expect(rows.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('자판으로도 공고 고르기와 공고 상세로 가기를 따로 한다', async ({ page }) => {
+    await openResults(page, { search: '?open=mylist' });
+    const list = tile(page, 'mylist');
+    const rows = list.locator('[data-row-pick]');
+    const names = list.locator('tbody a[href^="/auctions/"]');
+    await rows.first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(rows.nth(1)).toHaveCSS('outline-style', 'solid');
+    await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    // 고른 줄의 단추 다음은 그 줄의 학교 이름이다. 다른 줄의 이름은 Tab 길에 없다.
+    await page.keyboard.press('Tab');
+    await expect(names.nth(1)).toBeFocused();
+    await expect(names.first()).toHaveAttribute('tabindex', '-1');
+    // 이름에 초점이 있어도 화살표로 옆 공고로 간다.
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Tab');
+    const picked = await rows.nth(1).getAttribute('data-row-pick');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/auctions/${picked}$`), { timeout: 60_000 });
+  });
+
+  test('휴대폰에서 학교 이름은 손가락으로 누를 만큼 높고 옆 카드의 값이 단추에 가리지 않는다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openResults(page, { search: '?open=mylist' });
+    const list = tile(page, 'mylist');
+    const name = await list.locator('tbody a[href^="/auctions/"]').first().boundingBox();
+    expect(name!.height).toBeGreaterThanOrEqual(44);
+    const hidden = await list
+      .getByRole('region', { name: '고른 공고' })
+      .evaluate((card) =>
+        Math.max(...[...card.children].map((part) => part.scrollHeight - part.clientHeight))
+      );
+    expect(hidden).toBe(0);
+  });
+
+  for (const size of [
+    { width: 1366, height: 768 },
+    { width: 390, height: 844 }
+  ])
+    test(`목록의 학교 이름 옆에 화살표가 보이고, 학교를 찾아도 첫 줄의 자리가 그대로다 (${size.width}px)`, async ({
+      page
+    }) => {
+      const school = '가온중학교';
+      const found = inSpan(sourceOf(10), MONTH).filter(
+        (auction) => auction.school === school && auction.stage !== 'before-opening'
+      );
+      await page.setViewportSize(size);
+      await openResults(page, { search: '?open=mylist' });
+      const list = tile(page, 'mylist');
+      await expect(list.locator('tbody a[href^="/auctions/"] svg').first()).toBeVisible();
+      const top = async () => (await list.locator('[data-row-pick]').first().boundingBox())!.y;
+      const before = await top();
+      await list.getByRole('searchbox', { name: '학교 이름으로 찾기' }).fill(school);
+      // 찾은 수가 선 뒤에 잰다. 그 전에 재면 찾기 전 목록의 자리를 두 번 재게 된다.
+      await expect(
+        list.getByRole('group', { name: '결과' }).getByRole('button', { name: /^전체/ })
+      ).toHaveText(`전체${grouped(found.length)}`);
+      expect(await top()).toBe(before);
+    });
+
+  for (const size of [
+    { width: 1366, height: 633 },
+    { width: 2560, height: 1303 },
+    { width: 1024, height: 700 },
+    { width: 390, height: 664 }
+  ])
+    test(`찾기 칸은 누르면 넓어지고 글이 있으면 넓은 채로 남으며 다른 것은 움직이지 않는다 (${size.width}px)`, async ({
+      page
+    }) => {
+      await page.setViewportSize(size);
+      // 한 해를 고른 때의 제목이 가장 길다.
+      await openResults(page, { search: '?open=mylist&m=2026' });
+      const list = tile(page, 'mylist');
+      const search = list.getByRole('searchbox', { name: '학교 이름으로 찾기' });
+      const widthOf = async () => Math.round((await search.boundingBox())!.width);
+      const rest = () =>
+        list.evaluate((element) =>
+          [
+            ...element.querySelectorAll(
+              '[data-slot="wide-head"] button, [data-slot="wide-bar"], [data-slot="tile-sheet-scroll"], [data-row-pick]'
+            )
+          ].map((one) => {
+            const { x, y, width, height } = one.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round).join(',');
+          })
+        );
+      const narrow = await widthOf();
+      const before = await rest();
+      await search.click();
+      // 빈자리가 있는 창에서는 이름을 열두 자 넘게 적을 만큼 넓어진다. 태블릿과 휴대폰에서는 처음부터 남는 폭을 다 쓴다. 제목의 글꼴에 따라 몇 px 달라 여유를 둔다.
+      await expect.poll(widthOf).toBeGreaterThanOrEqual(size.width === 1024 ? 150 : 195);
+      if (size.width > 1024) expect(narrow).toBeLessThan(200);
+      // 넓어지는 동안의 폭이 아니라 다 넓어진 폭을 잰다.
+      let last = -1;
+      await expect
+        .poll(async () => {
+          const previous = last;
+          last = await widthOf();
+          return last === previous;
+        })
+        .toBe(true);
+      const wide = last;
+      expect(await rest()).toEqual(before);
+      // 넓어진 칸이 제목을 덮지 않고 판 안에 다 보인다.
+      const title = await list
+        .locator('[data-slot="wide-head"] h3')
+        .first()
+        .evaluate((h3) => {
+          const range = document.createRange();
+          range.selectNodeContents(h3);
+          const { right, bottom } = range.getBoundingClientRect();
+          return { right, bottom };
+        });
+      const box = (await search.boundingBox())!;
+      expect(box.x >= title.right + 8 || box.y > title.bottom).toBe(true);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      await search.blur();
+      await expect.poll(widthOf).toBe(narrow);
+      expect(await rest()).toEqual(before);
+      await search.fill('초');
+      await search.blur();
+      await expect.poll(widthOf).toBe(wide);
+    });
 
   test('다음 쪽을 펼치면 줄이 이어진다', async ({ page }) => {
     await openResults(page, { search: '?open=mylist' });
