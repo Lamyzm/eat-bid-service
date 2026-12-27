@@ -5,6 +5,7 @@ import type { MonthModelWins, SelectableValueModel } from "../domain/value-model
 import {
   readReplayValues,
   replayKey,
+  replayModelOf,
   replayOf as replayOfParty,
   selectedRoundsOf,
   type FirmReplayRecord,
@@ -63,6 +64,27 @@ describe("장부 줄의 다시 계산한 값", () => {
     const replay = replayOf(fact(), firm("v6", [round("k2", 9913), round("b0", 9940)]));
 
     expect(replay.state === "value" && replay.modelId).toBe("b0");
+  });
+
+  test("선정한 K2 줄이 없을 때 같은 업체의 B0는 추천에만 쓰고 K2의 성적은 비워 둔다", () => {
+    const record = firm("k2", [round("b0", 9940, true)]);
+
+    expect(replayOf(fact(), record)).toMatchObject({ state: "value", modelId: "b0", won: true });
+    expect(replayModelOf(fact(), record, "k2")).toEqual({ state: "none", reason: "not-computed" });
+  });
+
+  test("한국 시각으로 달이 바뀌면 같은 업체도 각 공고의 개찰 월에 맞는 모델을 쓴다", () => {
+    const record = firm("v6", [round("k2", 9931), round("v6", 10002, true)]);
+    const rounds = new Map(record.rounds);
+    rounds.set(12n, rounds.get(11n)!);
+    const select = selectedRoundsOf({ build: null, byParty: new Map([[71n, { ...record, rounds }]]) });
+    const october = { ...fact({ openedAt: Temporal.Instant.from("2026-10-31T14:59:59Z") }), supplierPartyId: 71n };
+    const november = { ...fact({ auctionAttemptId: 12n, openedAt: Temporal.Instant.from("2026-10-31T15:00:00Z") }), supplierPartyId: 71n };
+
+    // 5~10월 성적이 모두 집계에 들어가는 첫 달이 11월이다.
+    expect(replayOfParty(october, select)).toMatchObject({ state: "value", modelId: "k2", won: false });
+    expect(replayOfParty(november, select)).toMatchObject({ state: "value", modelId: "v6", won: true });
+    expect(replayOfParty(october, select)).toMatchObject({ state: "value", modelId: "k2", won: false });
   });
 
   test("하한 88% 공고는 지난 공고여도 드리지 않는 값이다", () => {

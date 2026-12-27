@@ -41,6 +41,13 @@ describe("이번 달 선정 규칙", () => {
     expect(close.windowWins).toEqual({ k2: 18, v6: 24, b0: 18 });
   });
 
+  test("선두가 16건이면 격차가 정확히 6건일 때는 유지하고 7건부터 바꾼다", () => {
+    const july = (k2: number) => selectValueModel(months([{}, {}, {}, {}, {}, { k2, v6: 16 }]), "2026-07");
+
+    expect(july(10)).toMatchObject({ modelId: "k2", reason: "kept" });
+    expect(july(9)).toMatchObject({ modelId: "v6", reason: "leader" });
+  });
+
   test("지난달 선정이 다음 달의 기준이 되어, 한 번 바꾼 모델은 작은 차이로 되돌아가지 않는다", () => {
     // 1~6월 V6가 크게 앞서 7월 V6. 8월 창(2~7월)은 K2 30 대 V6 28로 K2가 앞서지만 차이가 운 구간 안이라 V6를 유지한다.
     const rows = months([...Array(6).fill({ k2: 3, v6: 5, b0: 3 }), { k2: 15, v6: 3, b0: 3 }]);
