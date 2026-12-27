@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.13.17-python3.12-alpine3.23@sha256:40f3e3fbe13b7f3846575d40129a59b00239b632b2230d19f3aec0adf5bfe3d2 AS build
+FROM ghcr.io/astral-sh/uv:0.14.0-python3.12-alpine3.23@sha256:4a6eed739e4bd2b1a2f3a8103d8dc09c1132ae391f06f1368a8bfc7de1963943 AS build
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
