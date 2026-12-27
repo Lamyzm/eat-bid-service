@@ -124,7 +124,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "22.10.2",
+    "@types/node": "22.20.8",
     "typescript": "5.9.3"
   }
 }
