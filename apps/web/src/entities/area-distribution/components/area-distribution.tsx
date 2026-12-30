@@ -43,7 +43,7 @@ interface AreaDistributionProps {
   readonly marks: MarksToggle | null;
   /**
    * 그림 틀의 최소 높이(px)다. 범례 칸은 그 위에 따로 선다. 이 높이를 ECharts를 받기 전부터 차지해 아래 칸이 밀리지 않는다(CLS 0).
-   * 넓은 판에서는 누적 곡선과 같은 2:1 꼴(`growingPlotStyle`)로 커진다.
+   * 넓은 판에서는 2:1 꼴(`growingPlotStyle`)로 커진다.
    */
   readonly height?: number;
   /** 크게 보기 판에서 남은 세로 자리를 채운다. `height`는 그때 최소 높이다. */
@@ -94,7 +94,7 @@ export function AreaDistribution({
     return { ...source, axis: zoomAxis(from, to), marks: inside };
   }, [source, domain]);
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const entries = areaLegendEntries(view, 'bars', marks?.count ?? view.marks.length);
+  const entries = areaLegendEntries(view, marks?.count ?? view.marks.length);
   const { active, failed, onKeyDown, onBlur } = useDistributionChart(frame, view);
   const tip = tipOf(view, active);
   const pickedMark = active?.kind === 'mark' ? view.marks[active.index] : undefined;

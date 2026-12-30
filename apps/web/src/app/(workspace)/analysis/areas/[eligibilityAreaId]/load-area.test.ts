@@ -7,7 +7,7 @@ import {
   myAreaRecordFixture,
   nationalAreasFixture,
   YANGSAN_ID
-} from '@/app/(workspace)/analysis/(tabs)/__fixtures__/areas';
+} from './__fixtures__/areas';
 import {
   areaAwardPointsFixture,
   areaDistributionWithMonths,

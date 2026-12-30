@@ -133,9 +133,7 @@ test.describe('조건·이동·상태', () => {
     }
   });
 
-  test('같은 시도 다른 지역을 누르면 그 지역 상세로, 내 지역에서 보기는 내 지역 탭으로 간다', async ({
-    page
-  }) => {
+  test('같은 시도 다른 지역을 누르면 그 지역 상세로 간다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto(GIMHAE);
     await page.getByRole('link', { name: /양산시 제한/ }).click();
@@ -143,8 +141,6 @@ test.describe('조건·이동·상태', () => {
     await expect(
       page.getByRole('heading', { name: '경남 양산시 제한 공고', level: 2 })
     ).toBeVisible();
-    await page.getByRole('link', { name: '내 지역에서 보기 ›' }).click();
-    await expect(page).toHaveURL(/\/analysis\?r=4903$/, { timeout: 15_000 });
   });
 
   test('크게 보기 판을 열면 전국 낙찰 옅은 점이 켜지고 확대 단추가 선다', async ({ page }) => {
@@ -159,5 +155,38 @@ test.describe('조건·이동·상태', () => {
       'true'
     );
     await expect(dialog.getByRole('button', { name: '확대' })).toBeVisible();
+  });
+});
+
+test.describe('옛 심화 분석 주소(#1509)', () => {
+  test.use({ storageState: signedInStorageState(`${OWNER_SESSION_COOKIE_PREFIX}1`) });
+
+  const MOVED = [
+    ['/analysis?r=4901', '/analysis/areas/4901?r=4901'],
+    ['/analysis?r=4901&period=6m', '/analysis/areas/4901?r=4901&period=6m'],
+    ['/analysis', '/home'],
+    ['/analysis?r=gimhae', '/home?r=gimhae'],
+    ['/analysis/national?sido=4900', '/home?sido=4900'],
+    ['/analysis/today', '/home'],
+    ['/floor', '/home']
+  ] as const;
+
+  test('옛 주소는 한 번에 새 자리로 영구 이동한다', async ({ page }) => {
+    for (const [from, to] of MOVED) {
+      const response = await page.request.get(from, { maxRedirects: 0 });
+      expect(response.status(), from).toBe(308);
+      expect(response.headers()['location'], from).toBe(to);
+    }
+  });
+
+  test('로그인하지 않고 옛 주소로 오면 로그인 뒤 돌아갈 곳이 새 자리다', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await context.newPage();
+    await page.goto('/analysis?r=4901');
+    await expect(page).toHaveURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get('next')).toBe('/analysis/areas/4901?r=4901');
+    await page.goto('/analysis/today');
+    await expect(page).toHaveURL(/\/login\?next=%2Fhome$/);
+    await context.close();
   });
 });

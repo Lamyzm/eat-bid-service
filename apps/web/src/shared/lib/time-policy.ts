@@ -43,12 +43,8 @@ export const queryFreshness = Object.freeze({
   intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds
 });
 
-/**
- * 화면이 보지 않는 query를 cache에 남기는 시간. 오늘 수집 목록은 시도 거름을 바꿨다 돌아오면 남은 옛 쪽(그사이 들어온 줄이 빠진 쪽)이
- * 다시 보이므로 남기지 않는다 — 돌아오면 그때 다시 읽는다(web redesign 05 §5.5).
- */
+/** 화면이 보지 않는 query를 cache에 남기는 시간. */
 export const queryKeep = Object.freeze({
-  intakeTodayList: elapsedSeconds(0),
   /** 홈에서 펼쳐 둔 칸의 자료다. 공고를 보러 간 사이 지워지면 돌아왔을 때 펼친 판과 고른 지역이 처음으로 돌아간다. */
   openTile: elapsedMinutes(60)
 });
