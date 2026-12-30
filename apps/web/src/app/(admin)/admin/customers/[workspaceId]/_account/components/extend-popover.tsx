@@ -8,7 +8,7 @@ import type { Temporal } from '@eatbid/domain';
 import { useState } from 'react';
 
 import type { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
-import { rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { rejectedTextOf } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { Button } from '@/shared/ui/button';
 import {
   Popover,
@@ -47,6 +47,8 @@ export function ExtendPopover({ label, className, ...form }: ExtendPopoverProps)
     <Popover
       open={open}
       onOpenChange={(next) => {
+        // 보내는 동안은 닫지 않는다. 닫으면 거절한 까닭을 말할 자리가 없고, 명령을 비우면 곁의 단추가 풀려 한 번 더 연장할 수 있다.
+        if (form.command.isPending) return;
         form.command.reset();
         setOpen(next);
       }}
@@ -85,8 +87,7 @@ function ExtendForm({
       });
     }
   });
-  const rejected =
-    command.data?.kind === 'rejected' ? rejectionText(command.data.rejection, today) : null;
+  const rejected = rejectedTextOf(command.data, today);
   return (
     <form.AppForm>
       <form.FormFrame blocked={command.isPending} aria-label='연장' className='grid gap-3'>

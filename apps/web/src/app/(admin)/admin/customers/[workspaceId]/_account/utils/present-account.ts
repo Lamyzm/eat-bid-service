@@ -1,5 +1,6 @@
 /**
- * @module 책임: 고객 한 명 화면의 하늘색 띠가 말하는 계정 상태(이용 중·만료와 그 아래 날짜)와 계정을 끌 때 값이 끊기는 사업장 수를 센다.
+ * @module 책임: 고객 한 명 화면의 하늘색 띠가 말하는 계정 상태(이용 중·만료와 그 아래 날짜)와 계정을 끌 때 값이 끊기는 사업장 수,
+ * 다음 연장에 이을 입금자, 저장할 수 있는 칸 수를 정한다.
  */
 import { Temporal } from '@eatbid/domain';
 
@@ -67,6 +68,17 @@ export function accountStateOf(
     text: '만료',
     note: endsAt === null ? '' : `${expiryText(endsAt, today)} 만료`
   };
+}
+
+/** 비어 있지 않은 마지막 입금자다. 마지막 기간에 입금자를 적지 않았으면 그 앞에 적은 이름을 쓴다. */
+export function lastPayerNameOf(passes: readonly AccountPass[]): string | null {
+  const last = passes.findLast((pass) => pass.canceledAt === null && pass.payerName !== null);
+  return last?.payerName ?? null;
+}
+
+/** 비운 칸과 지금 그대로인 수는 저장하지 않는다. */
+export function canSaveSlots(next: number | null, current: number | null): next is number {
+  return next !== null && next !== current;
 }
 
 /** 지금 값을 받는 사업장 수다. 계정을 끄면 이만큼의 사업장에서 값이 끊긴다. */

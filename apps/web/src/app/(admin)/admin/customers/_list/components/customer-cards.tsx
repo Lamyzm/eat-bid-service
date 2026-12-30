@@ -10,9 +10,9 @@ import type { OperatorCustomerSummary } from '@/api/operator';
 import { buildCustomerRoute } from '@/routing/admin';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
-import { rowStateOf } from '../utils/present-row';
+import { rowStateOf, shownName } from '../utils/present-row';
 import { BusinessCells, BusinessGrid } from './business-cells';
-import { NoteMatchText, RowExpiryText, shownName, type CustomerRowView } from './customer-columns';
+import { NoteMatchText, RowExpiryText, type CustomerRowView } from './customer-columns';
 import { ExtendCell } from './extend-cell';
 import { SlotCell } from './slot-cell';
 

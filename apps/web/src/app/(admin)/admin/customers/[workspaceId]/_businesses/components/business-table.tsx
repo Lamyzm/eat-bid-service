@@ -11,7 +11,6 @@ import type { OperatorCustomerBusiness } from '@/api/operator';
 import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { useBusinessAreas } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/hooks/use-business-areas';
-import { BusinessDetail } from '@/app/(admin)/admin/customers/[workspaceId]/_components/business-detail';
 import { useSharedCustomers } from '@/app/(admin)/admin/customers/[workspaceId]/_shared-customers/hooks/use-shared-customers';
 import { sharedBusinessOf } from '@/app/(admin)/admin/customers/[workspaceId]/_shared-customers/utils/shared-business';
 import { businessFlagsOf } from '@/app/(admin)/admin/customers/_utils/present-business';
@@ -21,8 +20,9 @@ import { Icons } from '@/shared/ui/icons';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import { useAreaAnchor } from '../hooks/use-area-anchor';
+import { useAreaTarget } from '../hooks/use-area-target';
 import { areaCellOf, openRowOf, sharedCellOf, type RowCell } from '../utils/present-rows';
+import { BusinessDetail } from './business-detail';
 
 const HEADING_ID = 'business-title';
 /** 좁은 폭에서는 상호와 넣을 지역만 남긴다. 나머지 둘은 펼친 줄에 있다. */
@@ -41,9 +41,9 @@ export function BusinessTable({ workspaceId, businesses, asOf }: BusinessTablePr
   const today = kstDateOf(Temporal.Instant.from(asOf));
   const areas = useBusinessAreas(workspaceId);
   const shared = useSharedCustomers(workspaceId);
-  const forArea = useAreaAnchor();
+  const target = useAreaTarget(businesses, areas.kind === 'ready' ? areas.areas : null);
   const [picked, setPicked] = useState<string | null>();
-  const open = openRowOf(businesses, picked, forArea, areas.kind === 'ready' ? areas.areas : null);
+  const open = openRowOf(businesses, picked, target);
   return (
     <section
       aria-labelledby={HEADING_ID}

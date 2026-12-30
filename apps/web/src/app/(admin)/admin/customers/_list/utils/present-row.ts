@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고객 목록 한 줄의 상태 태그·만료일 두 줄·사업장마다 살펴볼 것을 화면 글로 옮긴다(admin-area §7 줄).
+ * @module 책임: 고객 목록 한 줄의 이름·상태 태그·만료일 두 줄·사업장마다 살펴볼 것과, 일괄 연장에 고를 수 있는지를 정한다(admin-area §7 줄).
  * 남은 날은 서버가 답한 시각의 한국 날짜로 센다.
  */
 import type { Temporal } from '@eatbid/domain';
@@ -10,6 +10,19 @@ import { expiresOnOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { businessFlagsOf } from '@/app/(admin)/admin/customers/_utils/present-business';
 import { daysLeftOf, expiryNoteText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import type { Tone } from '@/shared/ui/tone-tag';
+
+/** 일괄 연장은 이용 중인 계정만 받는다. 만료된 계정은 오늘부터 새로 켜는 것이라 자기 줄의 단추로 한 곳씩 한다(admin-area §7.2). */
+export function isSelectable(customer: OperatorCustomerSummary): boolean {
+  return customer.pass.state === 'active' || customer.pass.state === 'ending';
+}
+
+/** 가입 날짜는 옆 칸이 말한다. 이름 자리에 함께 적으면 세 줄이 되어 그 줄만 높아진다. */
+export function shownName(
+  customer: OperatorCustomerSummary,
+  nameOf: (customer: OperatorCustomerSummary) => string
+): string {
+  return customer.name.kind === 'unnamed' ? '이름 없음' : nameOf(customer);
+}
 
 export interface RowState {
   readonly text: string;

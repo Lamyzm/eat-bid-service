@@ -27,7 +27,8 @@ import {
 } from '@/shared/ui/popover';
 
 import type { SetSlotsCommand } from '../hooks/use-set-slots';
-import { canSaveSlots, useSlotsForm } from '../hooks/use-slots-form';
+import { useSlotsForm } from '../hooks/use-slots-form';
+import { canSaveSlots } from '../utils/present-account';
 
 /** 펼침에서 보일 기록 수다. 나머지는 아래 `이용권과 칸 이력`에 있다. */
 const SHOWN_CHANGES = 5;
@@ -47,6 +48,8 @@ export function SlotsPopover({ read, command, today, className }: SlotsPopoverPr
     <Popover
       open={open}
       onOpenChange={(next) => {
+        // 보내는 동안은 닫지 않는다. 닫으면 실패를 말할 자리가 없고, 명령을 비우면 곁의 `칸 늘리기`가 풀린다.
+        if (command.isPending) return;
         // 지난번 실패 글이 새로 펼친 창에 남지 않게 한다.
         command.reset();
         setOpen(next);

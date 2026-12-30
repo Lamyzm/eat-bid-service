@@ -1,13 +1,17 @@
 /**
- * @module 책임: 한 번 누름 연장 단추가 지금 할 일(지난번 기간·사유 그대로 연장, 오늘 연장한 것 취소)과, 일괄 연장에서 지난번 기간이 다른
- * 고객을 고른다. 목록 줄과 고객 한 명 화면이 같은 판정을 쓴다.
+ * @module 책임: 한 번 누름 연장 단추가 지금 할 일(지난번 기간·사유 그대로 연장, 오늘 연장한 것 취소)과 그때 보낼 명령을 정한다.
+ * 목록 줄과 고객 한 명 화면이 같은 판정을 쓴다.
  *
  * 규칙의 정본은 admin-area §7·§7.2다. 지난번이 `직접`(개월 수 없음)·`시범`·`무료`면 같은 것을 다시 주는 것이 맞는지 운영자가 골라야
  * 하므로 한 번 누름을 두지 않는다.
  */
 import type { Temporal } from '@eatbid/domain';
 
-import type { AccountPassGrantReason, OperatorCustomerSummary } from '@/api/operator';
+import type {
+  AccountPassGrantReason,
+  ExtendAccountPassCommand,
+  OperatorCustomerSummary
+} from '@/api/operator';
 
 import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 
@@ -69,15 +73,15 @@ export function extendActionOf(
   return plan === null ? null : { kind: 'extend', plan };
 }
 
-/** 일괄 연장 띠가 이름으로 짚는 고객이다: 지난번 기간이 고른 기간과 다르거나 개월 수로 받지 않은 곳. */
-export function differingLastPeriods(
-  customers: readonly OperatorCustomerSummary[],
-  months: number
-): readonly { readonly workspaceId: string; readonly months: number | null }[] {
-  return customers
-    .filter((customer) => customer.pass.lastPass?.months !== months)
-    .map((customer) => ({
-      workspaceId: customer.workspaceId,
-      months: customer.pass.lastPass?.months ?? null
-    }));
+/** 한 번 누름 연장이 보낼 명령이다. 입금자는 입금 사유일 때만 잇는다. 정정 연장에 지난 입금자를 붙이면 그 사람이 또 낸 것처럼 읽힌다. */
+export function extendCommandOfPlan({
+  months,
+  reason,
+  payerName
+}: ExtensionPlan): ExtendAccountPassCommand {
+  return {
+    length: { kind: 'months', months },
+    reason,
+    ...(payerName !== null && reason === 'payment' ? { payerName } : {})
+  };
 }

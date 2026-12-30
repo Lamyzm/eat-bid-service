@@ -12,12 +12,9 @@ import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { useBusinessAreas } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/hooks/use-business-areas';
 
-import {
-  BusinessDetail,
-  DetailRow
-} from '@/app/(admin)/admin/customers/[workspaceId]/_components/business-detail';
-import { useAreaAnchor } from '../hooks/use-area-anchor';
+import { useAreaTarget } from '../hooks/use-area-target';
 import { businessTilesOf, emptyCountOf, openBusinessOf } from '../utils/present-tiles';
+import { BusinessDetail, DetailRow } from './business-detail';
 import { BusinessTiles } from './business-tiles';
 
 const HEADING_ID = 'business-title';
@@ -40,10 +37,10 @@ export function BusinessBoard({
 }: BusinessBoardProps) {
   const today = kstDateOf(Temporal.Instant.from(asOf));
   const read = useBusinessAreas(workspaceId);
-  const forArea = useAreaAnchor();
   const [picked, setPicked] = useState<string | null>(null);
   const areas = read.kind === 'ready' ? read.areas : null;
-  const open = openBusinessOf(businesses, picked, forArea, areas);
+  const target = useAreaTarget(businesses, areas);
+  const open = openBusinessOf(businesses, picked, target);
   return (
     <div className='grid gap-x-7 gap-y-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(0,1fr)_26rem]'>
       <section aria-labelledby={HEADING_ID} className='grid min-w-0 content-start gap-3'>

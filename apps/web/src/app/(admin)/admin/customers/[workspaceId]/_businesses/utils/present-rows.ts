@@ -2,7 +2,7 @@
  * @module 책임: 새 고객 화면 사업장 표의 칸 글(넣을 지역, 함께 넣은 고객)과 펼친 줄을 정한다(admin-area §5). 두 칸은 늦게 오므로 읽는 중과 실패를 값과
  * 나눈다.
  */
-import type { OperatorBusinessArea, OperatorCustomerBusiness } from '@/api/operator';
+import type { OperatorCustomerBusiness } from '@/api/operator';
 import { UNCOUNTABLE_TARGET_TEXT } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 import type { BusinessAreasState } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/hooks/use-business-areas';
 import {
@@ -11,8 +11,6 @@ import {
 } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/utils/present-area';
 import { counterpartRowOf } from '@/app/(admin)/admin/customers/[workspaceId]/_shared-customers/utils/counterpart-row';
 import type { SharedBusinessState } from '@/app/(admin)/admin/customers/[workspaceId]/_shared-customers/utils/shared-business';
-
-import { areaUnset } from './present-tiles';
 
 export type RowCell =
   | { readonly kind: 'reading' }
@@ -69,18 +67,15 @@ export function sharedCellOf(shared: SharedBusinessState): RowCell {
 }
 
 /**
- * 펼친 줄이다. `picked`가 undefined면 아직 누르지 않은 것이고 null이면 접은 것이다. 할 일의 `넣을 지역` 링크로 왔으면 지역을 정하지 않은 첫
- * 사업장을 펼친다.
+ * 펼친 줄이다. `picked`가 undefined면 아직 누르지 않은 것이고 null이면 접은 것이다. 누르기 전에는 할 일 링크로 열 사업장(`target`)을 먼저 펼친다.
  */
 export function openRowOf(
   businesses: readonly OperatorCustomerBusiness[],
   picked: string | null | undefined,
-  forArea: boolean,
-  areas: ReadonlyMap<string, OperatorBusinessArea> | null
+  target: string | null
 ): string | null {
   if (picked !== undefined) return picked;
-  const unset = forArea ? businesses.find((business) => areaUnset(business, areas)) : undefined;
-  if (unset !== undefined) return unset.registeredBusinessId;
+  if (target !== null) return target;
   return businesses.length <= OPEN_FIRST_UNTIL
     ? (businesses[0]?.registeredBusinessId ?? null)
     : null;

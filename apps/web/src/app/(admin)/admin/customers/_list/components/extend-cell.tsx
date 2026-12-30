@@ -15,6 +15,9 @@ import { buildCustomerRoute } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 
+/** 목록 화면의 제목이다. 연장을 취소한 뒤 단추가 링크로 바뀌면 초점이 여기로 온다. */
+export const LIST_HEADING_ID = 'customers-title';
+
 interface ExtendCellProps {
   readonly customer: OperatorCustomerSummary;
   readonly name: string;
@@ -27,7 +30,9 @@ interface ExtendCellProps {
 export function ExtendCell({ customer, ...shared }: ExtendCellProps) {
   const action = extendActionOf(customer, shared.today);
   if (action === null) return <CustomerLink customer={customer} name={shared.name} />;
-  return <ExtendButton {...shared} target={customer} action={action} />;
+  return (
+    <ExtendButton {...shared} target={customer} action={action} fallbackFocusId={LIST_HEADING_ID} />
+  );
 }
 
 /** 켤 계정이거나, 지난번이 `직접`·시범·무료라 기간과 사유를 골라야 하는 고객이다. */

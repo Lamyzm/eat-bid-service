@@ -6,6 +6,8 @@
 
 import { useAppForm } from '@/shared/ui/form';
 
+import { canSaveSlots } from '../utils/present-account';
+
 export interface SlotsFormValues {
   readonly slots: number | null;
 }
@@ -23,9 +25,4 @@ export function useSlotsForm(input: {
       if (canSaveSlots(value.slots, input.slots)) input.onSubmit(value.slots);
     }
   });
-}
-
-/** 비운 칸과 지금 그대로인 수는 저장하지 않는다. */
-export function canSaveSlots(next: number | null, current: number | null): next is number {
-  return next !== null && next !== current;
 }

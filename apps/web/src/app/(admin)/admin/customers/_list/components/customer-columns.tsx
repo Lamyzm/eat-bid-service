@@ -16,7 +16,7 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
 import type { NoteSnippet } from '../utils/note-match';
-import { rowExpiryOf, rowStateOf } from '../utils/present-row';
+import { isSelectable, rowExpiryOf, rowStateOf, shownName } from '../utils/present-row';
 import { BusinessCells, type NameOfWorkspace } from './business-cells';
 import { ExtendCell } from './extend-cell';
 import { SlotCell } from './slot-cell';
@@ -53,19 +53,6 @@ function useRowView(): CustomerRowView {
   const view = use(CustomerRowContext);
   if (view === null) throw new Error('고객 표 칸은 CustomerRowContext 안에서만 그린다');
   return view;
-}
-
-/** 일괄 연장은 이용 중인 계정만 받는다. 만료된 계정은 오늘부터 새로 켜는 것이라 자기 줄의 단추로 한 곳씩 한다(admin-area §7.2). */
-export function isSelectable(customer: OperatorCustomerSummary): boolean {
-  return customer.pass.state === 'active' || customer.pass.state === 'ending';
-}
-
-/** 가입 날짜는 옆 칸이 말한다. 이름 자리에 함께 적으면 세 줄이 되어 그 줄만 높아진다. */
-export function shownName(
-  customer: OperatorCustomerSummary,
-  nameOf: CustomerRowView['nameOf']
-): string {
-  return customer.name.kind === 'unnamed' ? '이름 없음' : nameOf(customer);
 }
 
 type CustomerCell = { readonly customer: OperatorCustomerSummary };

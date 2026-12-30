@@ -16,7 +16,7 @@ import {
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
-import { rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { rejectedTextOf } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
@@ -67,14 +67,16 @@ export function AccountHistory({ workspaceId, board, slotChanges }: AccountHisto
           </Button>
         </p>
       )}
-      {!reading && !all && entries.length > FIRST_ROWS ? (
+      {!reading && entries.length > FIRST_ROWS ? (
+        // 펼친 뒤에도 같은 단추가 남아 초점이 화면 밖으로 떨어지지 않는다.
         <Button
           variant='outline'
           size='sm'
           className='justify-self-start'
-          onClick={() => setAll(true)}
+          aria-expanded={all}
+          onClick={() => setAll((shownAll) => !shownAll)}
         >
-          더 보기
+          {all ? '접기' : '더 보기'}
         </Button>
       ) : null}
     </section>
@@ -129,8 +131,7 @@ function CancelPass({
     () => cancelAccountPass(workspaceId, { accountPassId: cancel.accountPassId }),
     { onSaved: markSucceeded }
   );
-  const rejected =
-    command.data?.kind === 'rejected' ? rejectionText(command.data.rejection, today) : null;
+  const rejected = rejectedTextOf(command.data, today);
   return (
     <div className='col-span-2 col-start-2'>
       <span className='flex items-center gap-2 text-ink-3'>

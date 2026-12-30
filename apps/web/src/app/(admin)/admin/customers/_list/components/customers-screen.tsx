@@ -27,10 +27,12 @@ import { useCustomerList } from '../hooks/use-customer-list';
 import { usePinnedRows } from '../hooks/use-pinned-rows';
 import { noteMatchHead, noteSnippet } from '../utils/note-match';
 import { extendedSummary } from '../utils/pinned-rows';
+import { isSelectable } from '../utils/present-row';
 import { BulkBar } from './bulk-bar';
 import { CustomerCards } from './customer-cards';
-import { isSelectable, type CustomerRowView } from './customer-columns';
+import type { CustomerRowView } from './customer-columns';
 import { CustomerTable } from './customer-table';
+import { LIST_HEADING_ID } from './extend-cell';
 import { ListTools } from './list-tools';
 import { StateStrip } from './state-strip';
 
@@ -53,11 +55,11 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
   return (
     <PageFrame
       width='panels'
-      labelledBy='customers-title'
+      labelledBy={LIST_HEADING_ID}
       slot='admin-customers'
       className='gap-5 pt-6 lg:pt-6'
     >
-      <PageHeader id='customers-title' title='고객' />
+      <PageHeader id={LIST_HEADING_ID} title='고객' />
       {list.read.kind === 'forbidden' ? (
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       ) : (
@@ -108,7 +110,9 @@ function CustomerBoard({
   // 정렬 고르기와 표 머리글이 같은 주소 값을 바꾼다. 정렬이 바뀌면 첫 쪽부터 본다.
   const sortBy = (sort: CustomerSearch['sort']) =>
     void setSearch({ sort: sort === 'ends' ? null : sort, page: null });
-  const select = (customers: readonly OperatorCustomerSummary[], checked: boolean) =>
+  const select = (customers: readonly OperatorCustomerSummary[], checked: boolean) => {
+    // 일괄 연장 줄의 단추로 닫았을 때만 찾기 칸이 초점을 받는다. 고르기 칸을 풀어 줄이 닫히면 초점은 누른 칸에 남는다.
+    setLeftBulk(false);
     setSelected((previous) => {
       const next = new Map(previous);
       for (const customer of customers) {
@@ -117,6 +121,7 @@ function CustomerBoard({
       }
       return next;
     });
+  };
 
   const view: CustomerRowView = {
     items: rows,

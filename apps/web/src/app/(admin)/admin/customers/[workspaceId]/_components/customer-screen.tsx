@@ -15,6 +15,7 @@ import { customerNameText } from '@/app/(admin)/admin/customers/_utils/present-c
 import { PageFrame } from '@/shared/ui/page-frame';
 
 import { AccountBand } from '../_account/components/account-band';
+import { lastPayerNameOf } from '../_account/utils/present-account';
 import { BusinessBoard } from '../_businesses/components/business-board';
 import { CustomerRecords } from '../_customer/components/customer-records';
 import { CUSTOMER_HEADING_ID, CustomerHead } from './customer-head';
@@ -30,9 +31,7 @@ export function CustomerScreen({ customer, board, contact, slots }: CustomerScre
   const today = kstDateOf(Temporal.Instant.from(customer.asOf));
   const { workspaceId } = customer;
   const name = customerNameText(customer.name, customer.createdAt, today);
-  const payerName =
-    board.passes.findLast((pass) => pass.canceledAt === null && pass.payerName !== null)
-      ?.payerName ?? null;
+  const payerName = lastPayerNameOf(board.passes);
   return (
     <PageFrame
       width='flow'

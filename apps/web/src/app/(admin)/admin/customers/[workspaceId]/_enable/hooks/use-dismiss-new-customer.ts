@@ -10,20 +10,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { dismissOperatorNewCustomer, operatorQueryKeys } from '@/api/operator';
 import { notifyFailure } from '@/shared/ui/notify';
 
-export function useDismissNewCustomer(
-  workspaceId: string,
-  options: {
-    readonly onDismissed?: (dismissedAt: string) => void;
-  } = {}
-) {
+export function useDismissNewCustomer(workspaceId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => dismissOperatorNewCustomer(workspaceId),
-    onSuccess: async (result) => {
-      const state = result.kind === 'dismissed' ? result.response.newCustomer : null;
-      if (state?.state === 'dismissed') options.onDismissed?.(state.dismissedAt);
-      await client.invalidateQueries({ queryKey: operatorQueryKeys.customers() });
-    },
+    onSuccess: () => client.invalidateQueries({ queryKey: operatorQueryKeys.customers() }),
     onError: () =>
       notifyFailure('새 고객에서 빼지 못했어요. 잠시 후 다시 눌러 주세요.', {
         id: 'operator-dismiss-new-customer'

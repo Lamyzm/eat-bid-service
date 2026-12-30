@@ -20,7 +20,7 @@ import {
 } from '@/app/(admin)/admin/customers/[workspaceId]/_utils/pass-form';
 import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
-import { rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { rejectedTextOf } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { overCountOf, slotUseText } from '@/app/(admin)/admin/customers/_utils/present-slots';
 import { cn } from '@/shared/lib/cn';
 import { CountStepper } from '@/shared/ui/count-stepper';
@@ -53,11 +53,7 @@ export function EnableForm({ workspaceId, used, slots, headingId, asOf }: Enable
       if (next !== null) command.mutate(next);
     }
   });
-  const failure = command.isError
-    ? '계정을 켜지 못했어요'
-    : command.data?.kind === 'rejected'
-      ? rejectionText(command.data.rejection, today)
-      : null;
+  const failure = command.isError ? '계정을 켜지 못했어요' : rejectedTextOf(command.data, today);
   return (
     <form.AppForm>
       <form.FormFrame blocked={command.isPending} aria-label='계정 켜기' className='grid gap-4'>

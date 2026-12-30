@@ -195,6 +195,8 @@ describe("운영자 고객 조회", () => {
         ids.set(name, await customer(sql, { subject: `s-order-${ids.size}`, email: `order${ids.size}@example.com`, createdAt: `${createdAt}T00:00:00Z` }));
       }
       const id = (name: string) => ids.get(name)!;
+      // 새 고객은 사업장을 등록한 고객이다. 가입만 한 고객은 새 고객 줄에 들지 않는다.
+      for (const name of ["먼저 신청", "나중 신청", "확인한 고객"]) await register(sql, id(name), unobservedBusinessNumber);
       for (const [name, expiresOn] of [["끝이 먼 고객", "2027-06-01"], ["오래전 만료", "2026-12-03"], ["끝이 가까운 고객", "2026-12-20"], ["방금 만료", "2026-12-08"]] as const) {
         await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: id(name), length: { kind: "until", expiresOn: Temporal.PlainDate.from(expiresOn) }, reason: "payment", payerName: null, memo: null }));
       }

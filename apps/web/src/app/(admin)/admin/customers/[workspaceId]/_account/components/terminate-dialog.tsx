@@ -12,7 +12,7 @@ import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
 import {
   TERMINATION_REASON_TEXT,
-  rejectionText
+  rejectedTextOf
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import {
   AppDialog,
@@ -59,27 +59,30 @@ export function TerminateDialog({
     workspaceId,
     onSaved: () => {
       markSucceeded();
-      changeOpen(false);
+      close();
     }
   });
 
-  function changeOpen(next: boolean) {
-    setOpen(next);
-    if (next) return;
-    // 닫았다 다시 열면 처음부터 고른다. 적어 둔 고객 번호가 남으면 확인이 확인이 아니게 된다.
+  // 닫았다 다시 열면 처음부터 고른다. 적어 둔 고객 번호가 남으면 확인이 확인이 아니게 된다.
+  function close() {
+    setOpen(false);
     command.reset();
     form.reset();
   }
 
-  const rejected =
-    command.data?.kind === 'rejected' ? rejectionText(command.data.rejection, today) : null;
+  const rejected = rejectedTextOf(command.data, today);
 
   return (
     // 달력을 펴면 창이 화면보다 길어진다. 긴 내용 꼴이라 머리·바닥은 제자리에 두고 본문만 스크롤해 단추가 늘 보인다(#900).
     <AppDialog
       variant='long'
       open={open}
-      onOpenChange={changeOpen}
+      onOpenChange={(next) => {
+        // 보내는 동안은 닫지 않는다. 닫으면 거절한 까닭을 말할 자리가 없다.
+        if (command.isPending) return;
+        if (next) setOpen(true);
+        else close();
+      }}
       trigger={
         <Button variant='outline' size='sm' className={className}>
           계정 끄기

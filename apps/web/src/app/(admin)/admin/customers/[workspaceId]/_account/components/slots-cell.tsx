@@ -112,7 +112,7 @@ function WidenSlots({
         command.mutate(used, {
           onSuccess: markSucceeded,
           onError: () =>
-            notifyFailure('칸 수를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', {
+            notifyFailure('칸 수를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.', {
               id: 'operator-slots'
             })
         })

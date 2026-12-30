@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { OperatorBusinessArea, OperatorCustomerBusiness } from '@/api/operator';
 
-import { businessTilesOf, emptyCountOf, openBusinessOf } from './present-tiles';
+import { areaTargetOf, businessTilesOf, emptyCountOf, openBusinessOf } from './present-tiles';
 
 const business = (id: string, status: OperatorCustomerBusiness['status'] = 'learned') =>
   ({
@@ -39,16 +39,22 @@ describe('사업장 칸', () => {
 });
 
 describe('판에 펼칠 사업장', () => {
-  const openId = (picked: string | null, forArea: boolean) =>
-    openBusinessOf(three, picked, forArea, areas)?.registeredBusinessId;
+  const openId = (picked: string | null, target: string | null) =>
+    openBusinessOf(three, picked, target)?.registeredBusinessId;
 
   test('고른 사업장을 열고, 그 사업장이 빠졌으면 처음 사업장으로 돌아간다', () => {
-    expect(openId('3', false)).toBe('3');
-    expect(openId('9', false)).toBe('1');
+    expect(openId('3', null)).toBe('3');
+    expect(openId('9', null)).toBe('1');
   });
 
-  test('넣을 지역 링크로 왔으면 지역을 정하지 않은 사업장을 연다', () => {
-    expect(openId(null, true)).toBe('2');
-    expect(openId('3', true)).toBe('3');
+  test('할 일 링크로 열 사업장은 고른 사업장 다음이다', () => {
+    expect(openId(null, '2')).toBe('2');
+    expect(openId('3', '2')).toBe('3');
+  });
+
+  test('할 일 링크는 지역을 정하지 않은 첫 사업장을 연다. 모두 정했거나 아직 읽지 않았으면 없다', () => {
+    expect(areaTargetOf(three, areas)).toBe('2');
+    expect(areaTargetOf([business('1')], areas)).toBeNull();
+    expect(areaTargetOf(three, null)).toBeNull();
   });
 });

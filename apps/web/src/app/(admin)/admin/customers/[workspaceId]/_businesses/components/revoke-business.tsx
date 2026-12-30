@@ -5,11 +5,11 @@
 
 import type { KeyboardEvent } from 'react';
 
-import { useConfirmStep } from '@/app/(admin)/admin/customers/_hooks/use-confirm-step';
+import { useConfirmStep } from '@/app/(admin)/admin/customers/[workspaceId]/_hooks/use-confirm-step';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import { useRevokeBusiness } from '../_hooks/use-revoke-business';
+import { useRevokeBusiness } from '../hooks/use-revoke-business';
 
 interface RevokeBusinessProps {
   readonly workspaceId: string;

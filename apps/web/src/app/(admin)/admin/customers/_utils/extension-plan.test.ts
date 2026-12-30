@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
 import { customerRow } from '@/app/(admin)/admin/customers/__fixtures__/customers';
-import { differingLastPeriods, extendActionOf } from './extension-plan';
+import { extendActionOf, extendCommandOfPlan } from './extension-plan';
 
 const today = Temporal.PlainDate.from('2026-12-30');
 const lastPass = {
@@ -84,14 +84,16 @@ describe('오늘 연장한 줄', () => {
   });
 });
 
-test('일괄 연장은 지난번 기간이 고른 기간과 다른 고객만 짚는다', () => {
-  const customers = [
-    customerRow({ workspaceId: '1' }),
-    customerRow({ workspaceId: '2', pass: { lastPass: { ...lastPass, months: 12 } } }),
-    customerRow({ workspaceId: '3', pass: { lastPass: { ...lastPass, months: null } } })
-  ];
-  expect(differingLastPeriods(customers, 3)).toEqual([
-    { workspaceId: '2', months: 12 },
-    { workspaceId: '3', months: null }
-  ]);
+test('입금자는 입금 사유로 연장할 때만 잇고 정정이면 비운다', () => {
+  const plan = { months: 3, payerName: '홍길동' };
+  const length = { kind: 'months', months: 3 } as const;
+  expect(extendCommandOfPlan({ ...plan, reason: 'payment' })).toEqual({
+    length,
+    reason: 'payment',
+    payerName: '홍길동'
+  });
+  expect(extendCommandOfPlan({ ...plan, reason: 'correction' })).toEqual({
+    length,
+    reason: 'correction'
+  });
 });

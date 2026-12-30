@@ -15,8 +15,13 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { useFocusHeadingAfterVanish } from '../_hooks/use-focus-heading-after-vanish';
 import { usePassCommand } from '../_hooks/use-pass-command';
-import type { ExtendAction, ExtendTarget, ExtensionPlan } from '../_utils/extension-plan';
-import { GRANT_REASON_TEXT, rejectionText } from '../_utils/present-customer';
+import {
+  extendCommandOfPlan,
+  type ExtendAction,
+  type ExtendTarget,
+  type ExtensionPlan
+} from '../_utils/extension-plan';
+import { GRANT_REASON_TEXT, rejectedTextOf } from '../_utils/present-customer';
 
 /** 첫 줄은 할 일, 둘째 줄은 누르면 될 결과나 지난번 사유다. */
 export function TwoLines({
@@ -71,15 +76,7 @@ export function ExtendButton({
 }: ExtendButtonProps) {
   const markSucceeded = useFocusHeadingAfterVanish(fallbackFocusId);
   const extend = usePassCommand(
-    (input: ExtensionPlan) =>
-      extendAccountPass(target.workspaceId, {
-        length: { kind: 'months', months: input.months },
-        reason: input.reason,
-        // 입금자는 입금 사유일 때만 잇는다. 정정 연장에 지난 입금자를 붙이면 그 사람이 또 낸 것처럼 읽힌다.
-        ...(input.payerName !== null && input.reason === 'payment'
-          ? { payerName: input.payerName }
-          : {})
-      }),
+    (plan: ExtensionPlan) => extendAccountPass(target.workspaceId, extendCommandOfPlan(plan)),
     { onSaved: onExtended }
   );
   const cancel = usePassCommand(
@@ -87,8 +84,7 @@ export function ExtendButton({
     { onSaved: markSucceeded }
   );
   const command = action.kind === 'extend' ? extend : cancel;
-  const rejected =
-    command.data?.kind === 'rejected' ? rejectionText(command.data.rejection, today) : null;
+  const rejected = rejectedTextOf(command.data, today);
 
   const press = (event: MouseEvent) => {
     if (action.kind === 'extend') {

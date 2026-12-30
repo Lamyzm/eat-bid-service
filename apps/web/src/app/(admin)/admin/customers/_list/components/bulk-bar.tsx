@@ -7,13 +7,13 @@
 import type { Temporal } from '@eatbid/domain';
 
 import type { AccountPassGrantReason, OperatorCustomerSummary } from '@/api/operator';
-import { OptionSelect } from '@/app/(admin)/admin/customers/_components/option-select';
-import { differingLastPeriods } from '@/app/(admin)/admin/customers/_utils/extension-plan';
 import { GRANT_REASON_TEXT } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { Button } from '@/shared/ui/button';
 
 import { useBulkExtendForm } from '../hooks/use-bulk-extend-form';
+import { differingPeriodText } from '../utils/last-period';
 import { BulkResult } from './bulk-result';
+import { OptionSelect } from './option-select';
 
 const MONTH_OPTIONS = [1, 3, 6, 12].map((months) => ({
   value: String(months),
@@ -47,7 +47,6 @@ export function BulkBar({ selected, nameOf, today, onExtended, onClose }: BulkBa
     );
   }
 
-  const names = new Map(selected.map((customer) => [customer.workspaceId, nameOf(customer)]));
   return (
     <div
       role='region'
@@ -63,7 +62,7 @@ export function BulkBar({ selected, nameOf, today, onExtended, onClose }: BulkBa
             {(months) => (
               // 기간을 잘못 일괄 연장하지 않게 하는 유일한 안내다. 두 줄까지 줄 높이 안에서 보이고, 더 길면 아래로 늘어난다.
               <p className='min-w-48 flex-1 text-table leading-snug break-keep text-ink-2'>
-                {differingText(selected, Number(months), names)}
+                {differingPeriodText(selected, Number(months), nameOf)}
               </p>
             )}
           </form.Subscribe>
@@ -110,18 +109,4 @@ export function BulkBar({ selected, nameOf, today, onExtended, onClose }: BulkBa
       </form.AppForm>
     </div>
   );
-}
-
-function differingText(
-  selected: readonly OperatorCustomerSummary[],
-  months: number,
-  names: ReadonlyMap<string, string>
-): string {
-  const differing = differingLastPeriods(selected, months);
-  if (differing.length === 0) return '';
-  const each = differing.map(
-    (item) =>
-      `${names.get(item.workspaceId) ?? ''} ${item.months === null ? '직접' : `${item.months}달`}`
-  );
-  return `지난번 기간이 다른 곳 · ${each.join(', ')}`;
 }

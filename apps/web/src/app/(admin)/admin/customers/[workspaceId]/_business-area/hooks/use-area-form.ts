@@ -34,6 +34,10 @@ export function useAreaForm(input: {
       void client.invalidateQueries({
         queryKey: operatorQueryKeys.customerChanges(input.workspaceId)
       });
+      // 함께 넣은 고객은 두 사업장의 넣을 지역이 겹친 공고로 센다. 지역이 바뀌면 옛 수가 된다.
+      void client.invalidateQueries({
+        queryKey: operatorQueryKeys.customerShared(input.workspaceId)
+      });
       await client.invalidateQueries({ queryKey: operatorQueryKeys.businessAreas() });
       input.onSaved();
     }

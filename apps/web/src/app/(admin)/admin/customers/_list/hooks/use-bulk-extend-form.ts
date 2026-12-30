@@ -4,16 +4,15 @@
  */
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import {
   bulkExtendAccountPasses,
-  operatorQueryKeys,
   type AccountPassGrantReason,
   type OperatorCustomerSummary
 } from '@/api/operator';
+import { useCustomerRefresh } from '@/app/(admin)/admin/customers/_hooks/use-customer-refresh';
 import { useAppForm } from '@/shared/ui/form';
 import { notifyFailure } from '@/shared/ui/notify';
 
@@ -30,8 +29,7 @@ export function useBulkExtendForm(input: {
   /** 저장된 바로 뒤, 목록을 다시 읽기 전에 연장한 고객 번호를 알린다. */
   readonly onExtended?: (workspaceIds: readonly string[]) => void;
 }) {
-  const client = useQueryClient();
-  const router = useRouter();
+  const { refresh } = useCustomerRefresh();
   // 같은 고른 묶음을 다시 보내면 같은 id다 — 서버가 이미 늘린 고객을 건너뛰고 실패한 고객만 다시 한다. 묶음이 바뀌면 새 id다.
   const [request, setRequest] = useState<{ readonly key: string; readonly id: string } | null>(
     null
@@ -49,8 +47,7 @@ export function useBulkExtendForm(input: {
       input.onExtended?.(
         result.items.filter((item) => item.kind === 'extended').map((item) => item.workspaceId)
       );
-      await client.invalidateQueries({ queryKey: operatorQueryKeys.customers() });
-      router.refresh();
+      await refresh();
     },
     onError: () =>
       notifyFailure('연장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', { id: 'operator-bulk-extend' })

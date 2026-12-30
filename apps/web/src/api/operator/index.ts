@@ -73,6 +73,7 @@ export type {
   AccountPassLength,
   AccountPassRejection,
   AccountPassTerminationPoint,
+  ExtendAccountPassCommand,
   AccountPassTerminationReason,
   BulkAccountPassExtensionResult,
   OperatorAccountPass,

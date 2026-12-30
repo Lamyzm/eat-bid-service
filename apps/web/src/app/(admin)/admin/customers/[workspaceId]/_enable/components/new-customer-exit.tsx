@@ -8,7 +8,8 @@ import { Temporal } from '@eatbid/domain';
 
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { useCustomerChanges } from '@/app/(admin)/admin/customers/[workspaceId]/_hooks/use-customer-changes';
-import { DismissNewCustomer } from '@/app/(admin)/admin/customers/_components/dismiss-new-customer';
+
+import { DismissNewCustomer } from './dismiss-new-customer';
 
 export function NewCustomerExit({
   workspaceId,
@@ -26,7 +27,6 @@ export function NewCustomerExit({
         <DismissNewCustomer
           workspaceId={workspaceId}
           customerName={customerName}
-          align='center'
           dismissedAt={state.state === 'dismissed' ? state.dismissedAt : null}
           // 오늘은 그 읽기의 기준 시각에서 정한다. 서버 화면이 Temporal 값을 client로 넘기면 직렬화되지 않는다.
           today={kstDateOf(Temporal.Instant.from(read.changes.asOf))}

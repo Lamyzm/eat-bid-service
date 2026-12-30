@@ -6,12 +6,8 @@ import userEvent from '@testing-library/user-event';
 /** 서버 왕복은 여기서 증명하지 않는다. 명령의 상태에 따라 이 자리가 무엇을 보이고 초점을 어디로 보내는지만 본다. */
 let mutation: { isPending: boolean; data: unknown; mutate: () => void };
 let sent = 0;
-let dismissedCallback: ((at: string) => void) | undefined;
-mock.module('../_hooks/use-dismiss-new-customer', () => ({
-  useDismissNewCustomer: (_id: string, options: { onDismissed?: (at: string) => void }) => {
-    dismissedCallback = options.onDismissed;
-    return mutation;
-  }
+mock.module('../hooks/use-dismiss-new-customer', () => ({
+  useDismissNewCustomer: () => mutation
 }));
 
 const { DismissNewCustomer } = await import('./dismiss-new-customer');
@@ -20,7 +16,6 @@ const today = Temporal.PlainDate.from('2026-12-12');
 
 beforeEach(() => {
   sent = 0;
-  dismissedCallback = undefined;
   mutation = {
     isPending: false,
     data: undefined,
@@ -37,7 +32,6 @@ function renderDismiss(overrides: Partial<Parameters<typeof DismissNewCustomer>[
       customerName='해들푸드'
       dismissedAt={null}
       today={today}
-      align='end'
       {...overrides}
     />
   );
@@ -97,7 +91,6 @@ describe('새 고객에서 빼기 자리', () => {
         customerName='해들푸드'
         dismissedAt={null}
         today={today}
-        align='end'
       />
     );
     const told = screen.getByText('확인함 · 12-12');
@@ -109,32 +102,5 @@ describe('새 고객에서 빼기 자리', () => {
     const screen = renderDismiss();
 
     expect(screen.getByText('이미 새 고객에서 빠졌어요')).toBeTruthy();
-  });
-
-  test('뺀 뒤 이 자리가 사라져 초점을 잃으면 남는 제목으로 초점을 보낸다', async () => {
-    const heading = document.createElement('h2');
-    heading.id = 'customers-heading';
-    document.body.append(heading);
-    const screen = renderDismiss({ fallbackFocusId: 'customers-heading' });
-
-    dismissedCallback?.('2026-12-12T01:00:00Z');
-    screen.unmount();
-
-    await waitFor(() => expect(document.activeElement).toBe(heading));
-    expect(heading.getAttribute('tabindex')).toBe('-1');
-    heading.remove();
-  });
-
-  test('빼지 않고 사라지면 제목으로 초점을 끌어가지 않는다', async () => {
-    const heading = document.createElement('h2');
-    heading.id = 'customers-heading';
-    document.body.append(heading);
-    const screen = renderDismiss({ fallbackFocusId: 'customers-heading' });
-
-    screen.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-
-    expect(document.activeElement).not.toBe(heading);
-    heading.remove();
   });
 });

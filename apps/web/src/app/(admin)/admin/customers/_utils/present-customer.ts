@@ -6,6 +6,7 @@
 import { Temporal } from '@eatbid/domain';
 
 import type {
+  AccountPassCommandResult,
   AccountPassGrantReason,
   AccountPassRejection,
   AccountPassTerminationReason,
@@ -64,6 +65,14 @@ export const TERMINATION_REASON_TEXT: Readonly<Record<AccountPassTerminationReas
   other: '기타'
 };
 
+/** 명령 결과에서 누른 자리가 말할 거절 이유다. 저장했거나 아직 답이 없으면 null이다. */
+export function rejectedTextOf(
+  result: AccountPassCommandResult | undefined,
+  today: Temporal.PlainDate
+): string | null {
+  return result?.kind === 'rejected' ? rejectionText(result.rejection, today) : null;
+}
+
 /** 저장하지 못한 이유를 운영자 말로 옮긴다. 결과 union은 계약 그대로 두고 글만 바꾼다. */
 export function rejectionText(rejection: AccountPassRejection, today: Temporal.PlainDate): string {
   switch (rejection.reason) {
@@ -74,19 +83,19 @@ export function rejectionText(rejection: AccountPassRejection, today: Temporal.P
     case 'pass-ended':
       return '그사이 만료됐어요';
     case 'not-latest':
-      return '가장 나중 기간만 취소할 수 있어요';
+      return '마지막 기간부터 취소할 수 있어요';
     case 'cancel-deadline-passed':
       return '취소 기한이 지났어요';
     case 'not-cancelable':
       return '취소할 수 없는 기간이에요';
     case 'no-active-pass':
-      return '이미 만료된 계정이에요';
+      return '만료된 계정이에요';
     case 'confirmation-mismatch':
       return '고객 번호가 달라요';
     case 'termination-in-past':
       return '끄는 날은 오늘부터 고를 수 있어요';
     case 'termination-after-pass-end':
-      return `끄는 날이 만료일 ${expiryText(rejection.endsAt, today)}보다 늦어요`;
+      return `끄는 날은 만료일(${expiryText(rejection.endsAt, today)})까지 고를 수 있어요`;
     case 'memo-required':
       return '기타 사유는 메모를 적어 주세요';
   }

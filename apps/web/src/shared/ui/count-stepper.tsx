@@ -17,10 +17,6 @@ interface CountStepperProps {
   readonly min: number;
   readonly max: number;
   readonly onChange: (value: number | null) => void;
-  readonly id?: string;
-  readonly invalid?: boolean;
-  readonly describedBy?: string;
-  readonly disabled?: boolean;
   readonly className?: string;
 }
 
@@ -31,18 +27,7 @@ function countOfInput(text: string, min: number, max: number): number | null {
   return Math.min(max, Math.max(min, Number(digits)));
 }
 
-export function CountStepper({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-  id,
-  invalid = false,
-  describedBy,
-  disabled = false,
-  className
-}: CountStepperProps) {
+export function CountStepper({ label, value, min, max, onChange, className }: CountStepperProps) {
   // 비운 칸에서 `+`를 누르면 아래끝부터 센다.
   const current = value ?? min - 1;
   return (
@@ -55,20 +40,16 @@ export function CountStepper({
         aria-label={`${label} 줄이기`}
         // 끝에 닿은 단추도 초점을 지킨다. 꺼지면서 초점이 화면 밖으로 떨어지면 키보드로 이어서 고를 수 없다.
         focusableWhenDisabled
-        disabled={disabled || current <= min}
+        disabled={current <= min}
         onClick={() => onChange(current - 1)}
       >
         <Icons.minus aria-hidden />
       </Button>
       <Input
-        id={id}
         type='text'
         inputMode='numeric'
         autoComplete='off'
         aria-label={label}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        disabled={disabled}
         value={value === null ? '' : String(value)}
         onChange={(event) => onChange(countOfInput(event.target.value, min, max))}
         className='h-11 min-w-0 flex-1 text-center text-section font-extrabold tabular-nums'
@@ -80,7 +61,7 @@ export function CountStepper({
         className='size-11'
         aria-label={`${label} 늘리기`}
         focusableWhenDisabled
-        disabled={disabled || current >= max}
+        disabled={current >= max}
         onClick={() => onChange(current + 1)}
       >
         <Icons.add aria-hidden />
