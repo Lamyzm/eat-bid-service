@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "18c2070d-7b35-4847-b05d-50ffd004e77e",
+  "id": "4ed6f593-2dc2-47a9-aa4e-7096657bba35",
   "prevIds": [
-    "678a4f58-2329-464a-bf02-fdd8db95055b"
+    "f439afa4-6fef-4b50-a26b-f3f807e170c5"
   ],
   "ddl": [
     {
@@ -11173,6 +11173,32 @@
       "table": "learned_pick_value"
     },
     {
+      "type": "smallint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "ticket_multiples",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "learned_pick_value"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "computed_in_build_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "learned_pick_value"
+    },
+    {
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -21704,6 +21730,13 @@
     {
       "value": "\"memory_round_count\" >= 70",
       "name": "learned_pick_value_memory_at_least_minimum",
+      "entityType": "checks",
+      "schema": "mart",
+      "table": "learned_pick_value"
+    },
+    {
+      "value": "\"ticket_multiples\" is null or (\n        cardinality(\"ticket_multiples\") = 20\n        and \"ticket_multiples\"[1] = \"multiple_ten_thousandths\"\n        and 9800 <= all (\"ticket_multiples\")\n        and 10200 >= all (\"ticket_multiples\")\n        and array_position(\"ticket_multiples\", null) is null\n        and \"computed_in_build_id\" is not null\n      )",
+      "name": "learned_pick_value_tickets_shape",
       "entityType": "checks",
       "schema": "mart",
       "table": "learned_pick_value"

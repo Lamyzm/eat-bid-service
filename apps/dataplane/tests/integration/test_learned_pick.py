@@ -40,6 +40,8 @@ from .mart_support import fetch_all
 from .test_history_marts_schedule import _publish_latest
 
 BUILD_SHA = "f" * 40
+# 계산 단계를 바꿔 끼운 시험이 쓰는 값 목록이다. 첫 값은 그 시험들의 배수 9921과 같아야 DB가 받는다.
+FAKE_TICKETS = (9921, *range(10001, 10020))
 # 이 파일의 publication 활성 순서. 과거 기록 mart 시험(0~)보다 뒤라 이 파일의 발행이 최신 발행이 된다.
 _publication_order = itertools.count(100)
 _ticks = itertools.count()
@@ -356,7 +358,7 @@ def test_값_행을_쓰고_대상이_바뀌었다_돌아와도_새_build가_앞_
     _import_model(pipeline_services, store)
 
     def computed(
-        *_: Any, firms: tuple[int, ...], model_build_id: int, **__: Any
+        *_: Any, firms: tuple[int, ...], model_build_id: int, build_id: int, **__: Any
     ) -> ComputedValues:
         rows = tuple(
             LearnedPickValueRow(
@@ -367,6 +369,8 @@ def test_값_행을_쓰고_대상이_바뀌었다_돌아와도_새_build가_앞_
                 expected_position_wins=Decimal("0.123457"),
                 memory_round_count=276,
                 model_build_id=model_build_id,
+                ticket_multiples=FAKE_TICKETS,
+                computed_in_build_id=build_id,
             )
             for firm in firms
         )
@@ -377,6 +381,7 @@ def test_값_행을_쓰고_대상이_바뀌었다_돌아와도_새_build가_앞_
                 LearnedPickValueFirmRow(supplier_party_id=firm, outcome="computed")
                 for firm in firms
             ),
+            carried_count=0,
             target_count=1,
             narrow_margin_count=0,
             smallest_margin=0.01,
@@ -390,7 +395,7 @@ def test_값_행을_쓰고_대상이_바뀌었다_돌아와도_새_build가_앞_
         pipeline_services,
         """
         select supplier_party_id, auction_attempt_id, auction_revision_id, multiple_ten_thousandths,
-               expected_position_wins, memory_round_count, model_build_id
+               expected_position_wins, memory_round_count, model_build_id, ticket_multiples
           from mart.learned_pick_value where build_id = %s
         """,
         (first.build_id,),
@@ -404,6 +409,7 @@ def test_값_행을_쓰고_대상이_바뀌었다_돌아와도_새_build가_앞_
             Decimal("0.123457"),
             276,
             first.model_build_id,
+            list(FAKE_TICKETS),
         )
     ]
 

@@ -743,6 +743,10 @@ select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, 
   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-values
   ```
 
+- 다시 돌려도 이미 있는 값은 다시 계산하지 않는다(ADR 0148 결정 2). 활성 build가 같은 규칙과 같은 모형의 것이면 공고의 관측 입력이 바뀐 줄만 계산하고 나머지는 옮겨 적는다.
+  지난 회차의 원본이나 파서를 고쳐 그달 값을 모두 다시 만들어야 하면 `learned_pick/tickets.py`의 `TICKET_RULE_VERSION`을 올려 배포한다. 고른 배수의 규칙까지 바꿨으면
+  `values_job.py`의 `VALUE_RULE_VERSION`을 올린다. 모형이 바뀌면 저절로 모두 다시 계산한다. 줄을 어느 build가 계산했는지는 `mart.learned_pick_value.computed_in_build_id`에 있다.
+
 - 2026-12에는 운영 학습이 없다(ADR 0076 2026-12 한시 보완). 그달 모형은 이미지에 실린 연구 동결본을 운영자가 한 번 올린다.
   활성 모형이 없으면 값 회차는 `no-active-model`로 건너뛰고 이 기대도 울리지 않는다. 운영 DB 쓰기라 사람이 정한 뒤에만 부른다.
 

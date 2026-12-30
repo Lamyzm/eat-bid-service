@@ -143,6 +143,13 @@ select {_observable_select("l")}
  order by l.auction_attempt_id
 """
 
+# 앞 build가 값을 계산한 개정본들의 입력이다. 대상 공고와 같은 열을 같은 식으로 읽어야 "입력이 같다"가 뜻을 갖는다.
+_REVISION_INPUTS_SQL = f"""
+select {_observable_select("r")}
+  from core.auction_revision r
+ where r.auction_revision_id = any(%(revisions)s)
+"""
+
 # 값 계산 대상은 Drizzle이 소유하는 view 하나가 정한다 — 이용권이 살아 있는 계정에 등록된 업체 전부다(#827). 같은 업체가 두 계정에
 # 등록돼 있어도 값은 업체 단위라 한 번만 계산한다. 규칙을 여기서 다시 적지 않는다(`packages/db/src/schema/app/learned-pick-value-targets.ts`).
 _TARGET_FIRMS_SQL = """
@@ -281,21 +288,29 @@ def _read_targets(
     cursor: Any, as_of: datetime, award_month_index: int
 ) -> tuple[AuctionInput, ...]:
     cursor.execute(_TARGETS_SQL, {"as_of": as_of})
-    targets: list[AuctionInput] = []
-    for row in cursor.fetchall():
-        month_index = int(row[4])
-        if month_index != award_month_index:
-            # 모형은 개찰 달 하나의 것이다. 다른 달에 개찰하는 공고는 그 달 모형이 생길 때 계산한다.
-            continue
-        targets.append(
-            _auction(
-                row,
-                month_index=month_index,
-                floor=_floor_percent(row[2]),
-                revision_id=int(row[1]),
-            )
-        )
-    return tuple(targets)
+    # 모형은 개찰 달 하나의 것이다. 다른 달에 개찰하는 공고는 그 달 모형이 생길 때 계산한다.
+    return tuple(
+        _revision_input(row)
+        for row in cursor.fetchall()
+        if int(row[4]) == award_month_index
+    )
+
+
+def _revision_input(row: Sequence[Any]) -> AuctionInput:
+    return _auction(
+        row,
+        month_index=int(row[4]),
+        floor=_floor_percent(row[2]),
+        revision_id=int(row[1]),
+    )
+
+
+def read_revision_inputs(
+    cursor: Any, revision_ids: Sequence[int]
+) -> dict[int, AuctionInput]:
+    """개정본 번호마다의 관측 열이다. 대상 공고로 읽었을 때와 같은 꼴이라 그대로 견줄 수 있다."""
+    cursor.execute(_REVISION_INPUTS_SQL, {"revisions": list(revision_ids)})
+    return {int(row[1]): _revision_input(row) for row in cursor.fetchall()}
 
 
 @dataclass(frozen=True, slots=True)

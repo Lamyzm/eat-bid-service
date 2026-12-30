@@ -173,6 +173,7 @@ class _기록애플리케이션:
             model_build_id=None,
             award_month=None,
             row_count=0,
+            carried_count=0,
             enabled_firms=0,
             firms_below_memory_minimum=(),
             target_count=0,
