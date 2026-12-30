@@ -25,11 +25,16 @@
   }
   [data-slot='trend-table'] {
     --bar: clamp(0.75rem, 34cqw / var(--columns), 2.75rem);
+    --names: 7rem;
     width: 100%;
-    min-width: calc(7rem + var(--columns) * 2.875rem);
+    min-width: calc(var(--names) + var(--columns) * 2.875rem);
     table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
+  }
+  /* 합친 이름 `eatbid 추천 K2`가 옆 열로 넘어가지 않게 이름 열을 넓힌다. */
+  [data-slot='trend-table'][data-merged] {
+    --names: 7.75rem;
   }
   [data-slot='trend-table'] thead > tr {
     height: max(7.25rem, 100cqh - var(--rows) * var(--row) - 0.25rem);
@@ -42,7 +47,7 @@
     position: sticky;
     left: 0;
     z-index: 1;
-    width: 7rem;
+    width: var(--names);
     padding-left: 0.75rem;
     background-color: var(--eb-panel);
     text-align: left;
@@ -61,10 +66,12 @@
   }
   @container (width < 40rem) {
     [data-slot='trend-table'] {
-      min-width: calc(5.25rem + var(--columns) * 2.875rem);
+      --names: 5.25rem;
+    }
+    [data-slot='trend-table'][data-merged] {
+      --names: 6.75rem;
     }
     [data-slot='trend-table'] tr > :first-child {
-      width: 5.25rem;
       padding-left: 0.25rem;
     }
   }

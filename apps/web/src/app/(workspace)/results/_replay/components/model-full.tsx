@@ -14,6 +14,7 @@ import { MoreRows } from '@/app/(workspace)/results/_components/more-rows';
 import { NoticeCard } from '@/app/(workspace)/results/_components/notice-card';
 import { EmptyNote, ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
+import { useSelectedSource } from '@/app/(workspace)/results/_hooks/use-selected-source';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePickedPeriods } from '@/app/(workspace)/results/_hooks/use-periods';
 import { usePickedRow } from '@/app/(workspace)/results/_hooks/use-picked-row';
@@ -35,7 +36,8 @@ export default function ModelFull({
   /** 고른 방식의 숫자다. */
   readonly figures: Figures | null;
 }) {
-  const { method, pickMethod } = useMethod();
+  const { method, sole, pickMethod } = useMethod();
+  const source = useSelectedSource();
   const { chips, compare, pickCompare, listed } = useCompared(figures);
   const { pickedId, pick, card } = usePickedRow(listed);
   return (
@@ -47,7 +49,8 @@ export default function ModelFull({
           <>
             <TileNumber unit='건'>{groupDigits(figures.replayWon)}</TileNumber>
             <MethodTable
-              lines={methodLines(methods, figures)}
+              lines={methodLines(methods, figures, source)}
+              sole={sole}
               picked={method}
               onPick={pickMethod}
             />

@@ -78,6 +78,8 @@
   [data-slot='missed-methods'] {
     display: none;
     flex-shrink: 0;
+    /* 머리와 다섯 줄의 높이다. 방식을 읽고 나서 합친 방식의 줄이 빠져도 위의 막대가 움직이지 않는다. */
+    min-height: 15.29rem;
     margin-block: 0.75rem 0.375rem;
   }
   @container tile-side (height >= 44rem) and (width >= 28rem) {

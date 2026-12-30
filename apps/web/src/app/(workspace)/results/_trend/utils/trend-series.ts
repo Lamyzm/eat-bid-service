@@ -7,6 +7,11 @@ import type {
   ValueMethodFiguresWire
 } from '@eatbid/contracts/api/v1/me';
 
+import {
+  selectedSourceOf,
+  type SelectedSource
+} from '@/entities/value-method/utils/selected-source';
+
 import { monthNumber, monthTitle } from '@/app/(workspace)/results/_utils/kst-text';
 import type { Period } from '@/app/(workspace)/results/_utils/period';
 
@@ -36,6 +41,8 @@ export interface TrendSeries {
   readonly replay: TrendColumn['replay'];
   /** 확정 리포트가 나온 달이다. */
   readonly reported: ReadonlySet<string>;
+  /** 이 구간의 `eatbid 추천`이 어느 방식인가다. 고른 기간의 것과 다를 수 있다. */
+  readonly source: SelectedSource;
 }
 
 type Methods = MyValueMethodWinsV1Response['methods'];
@@ -58,8 +65,9 @@ function replayOf(
 export function trendSeries(
   unit: TrendUnit,
   counted: MyResultPeriodsV1Response,
-  { methods }: Pick<MyValueMethodWinsV1Response, 'methods'>
+  replayed: Pick<MyValueMethodWinsV1Response, 'methods' | 'selectedSource'>
 ): TrendSeries {
+  const { methods } = replayed;
   const columns: readonly TrendColumn[] =
     unit === 'month'
       ? counted.months.map(({ month, figures }) => ({
@@ -94,7 +102,8 @@ export function trendSeries(
     replay: replayOf(methods, ({ figures }) => figures),
     reported: new Set(
       counted.reports.flatMap(({ month, report }) => (report.kind === 'issued' ? [month] : []))
-    )
+    ),
+    source: selectedSourceOf(replayed)
   };
 }
 

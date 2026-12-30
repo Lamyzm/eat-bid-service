@@ -2,21 +2,20 @@
 'use client';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  MyValueMethodWinsV1Response,
-  ValueMethodMissedAuctionWire
-} from '@eatbid/contracts/api/v1/me';
+import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
 import { useCallback, useMemo } from 'react';
 
 import { myHomeQueries } from '@/api/account';
+import { selectedSourceOf } from '@/entities/value-method/utils/selected-source';
 
 import { useHomeScope } from '@/app/(workspace)/home/_hooks/use-home-scope';
 import { usePickedBusinesses } from '@/app/(workspace)/home/_hooks/use-picked-businesses';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
+import type { MethodComparison } from '../utils/present-methods';
 
 export interface MissedAuctions {
   /** 값 방식마다의 숫자다. 목록을 어디까지 읽었든 최근 1년 전체에서 센 것이다. */
-  readonly methods: MyValueMethodWinsV1Response['methods'];
+  readonly methods: MethodComparison;
   readonly total: number;
   readonly auctions: readonly ValueMethodMissedAuctionWire[];
   /** 다음 쪽이 없으면 null이다. */
@@ -45,7 +44,7 @@ export function useMissedAuctions(): ReadState<MissedAuctions> {
     const [first] = responses;
     if (first?.missed === undefined) return null;
     return {
-      methods: first.methods,
+      methods: { methods: first.methods, source: selectedSourceOf(first) },
       total: first.missed.total,
       auctions: responses.flatMap(({ missed }) => missed?.rows ?? [])
     };

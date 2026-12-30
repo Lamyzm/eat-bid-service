@@ -21,6 +21,7 @@ import {
   isOpened,
   rankingOf,
   resultOf,
+  selectedSourceOf,
   winnerParty,
   winningValue,
   type NameOf
@@ -255,7 +256,11 @@ export function rankingResponse(input: HomeInput & { readonly cumulative: boolea
 }
 
 export function methodsResponse(
-  input: HomeInput & { readonly method: ValueMethod | null; readonly cursor: string | null }
+  input: HomeInput & {
+    readonly method: ValueMethod | null;
+    readonly cursor: string | null;
+    readonly include: readonly string[];
+  }
 ) {
   const { method, nameOf } = input;
   const opened = inYear(input.auctions);
@@ -308,6 +313,9 @@ export function methodsResponse(
       months: monthly(input.auctions, entry)
     })),
     ...(method === null ? {} : { missed: missed(method) }),
+    ...(input.include.includes('selected-source')
+      ? { selectedSource: selectedSourceOf(opened, MONTHS) }
+      : {}),
     basis: {
       asOf: HOME_NOW,
       calculationVersion: 'value-method-wins-1',

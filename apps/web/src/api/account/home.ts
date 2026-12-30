@@ -104,8 +104,10 @@ export async function getMyValueMethodWinsWith(
   const query = operation.querySchema.parse({
     ...businessQuery(input.businessIds),
     missedMethod: input.missedMethod,
-    include: 'title',
-    ...(input.cursor === undefined ? {} : { cursor: input.cursor })
+    // 추천이 어느 방식인지는 1년에 하나라 첫 쪽에만 묻는다.
+    ...(input.cursor === undefined
+      ? { include: ['title', 'selected-source'] }
+      : { include: ['title'], cursor: input.cursor })
   });
   return await orForbidden(request, async () => ({
     kind: 'methods' as const,

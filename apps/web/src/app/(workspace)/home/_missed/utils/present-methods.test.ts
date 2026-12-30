@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 
 import type { MyValueMethodWinsV1Response } from '@eatbid/contracts/api/v1/me';
 
+import type { SelectedSource } from '@/entities/value-method/utils/selected-source';
+
 import { replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
 import { methodRows } from './present-methods';
 
@@ -13,8 +15,18 @@ const method = (name: Method['method'], counts: Parameters<typeof replayFigures>
   figures: replayFigures(counts),
   months: []
 });
-const texts = (methods: Parameters<typeof methodRows>[1]) =>
-  methodRows(figures, methods).map((row) => [row.name, row.figures?.won ?? null]);
+const MIXED: SelectedSource = {
+  sole: null,
+  months: [
+    { month: '2026-09', method: 'v6' },
+    { month: '2026-10', method: 'k2' },
+    { month: '2026-11', method: 'k2' }
+  ]
+};
+const texts = (methods: readonly Method[] | null, picked = MIXED) =>
+  methodRows(figures, methods === null ? null : { methods: [...methods], source: picked }).map(
+    (row) => [row.name, row.figures?.won ?? null]
+  );
 
 describe('값 방식 표', () => {
   test('내가 넣은 값과 eatbid 추천은 방식 숫자를 읽기 전에도 서고, 방식 셋은 자리만 있다', () => {
@@ -38,9 +50,28 @@ describe('값 방식 표', () => {
 
   test('강조하는 줄은 홈이 보이는 값을 낸 eatbid 추천 하나다', () => {
     expect(
-      methodRows(figures, [])
+      methodRows(figures, { methods: [], source: MIXED })
         .filter(({ shown }) => shown)
         .map(({ name }) => name)
     ).toEqual(['eatbid 추천']);
+  });
+
+  test('1년 내내 고른 방식이 하나면 그 방식 줄을 세우지 않고 이름을 eatbid 추천에 붙인다', () => {
+    const rows = methodRows(figures, {
+      methods: [method('k2', { compared: 12, replayWon: 9 })],
+      source: { sole: 'k2', months: [{ month: '2026-09', method: 'k2' }] }
+    });
+    expect(rows.map(({ name, sole, note }) => [name, sole, note])).toEqual([
+      ['내가 넣은 값', null, null],
+      ['eatbid 추천', 'k2', null],
+      ['eatbid B0', null, null],
+      ['eatbid V6', null, null]
+    ]);
+  });
+
+  test('고른 방식이 섞였으면 네 방식이 모두 서고 어느 달이 어느 방식인지 적는다', () => {
+    const rows = methodRows(figures, { methods: [], source: MIXED });
+    expect(rows).toHaveLength(5);
+    expect(rows[1]).toMatchObject({ sole: null, note: '9월 V6, 10~11월 K2' });
   });
 });

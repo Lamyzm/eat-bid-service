@@ -16,7 +16,7 @@ const ModelFull = lazyFull(() => import('./model-full'));
 
 export function ModelTile() {
   const state = useMethodWins();
-  const { method } = useMethod();
+  const { method, sole } = useMethod();
   const methods = state.kind === 'ready' ? state.value.methods : null;
   const figures = methods?.find((entry) => entry.method === method)?.figures;
   return (
@@ -32,7 +32,7 @@ export function ModelTile() {
       }
     >
       <ReadFace state={state}>
-        {(response) => <ModelFace view={modelView(response, method)} />}
+        {(response) => <ModelFace view={modelView(response, { method, sole })} />}
       </ReadFace>
     </BoardTile>
   );
