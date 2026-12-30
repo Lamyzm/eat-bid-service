@@ -2,12 +2,17 @@
  * @module 책임: 공고 한 건에 넣은 값, eatbid 값, 하한, 낙찰값을 큰 값부터 한 줄로 세운다. 같은 값은 한 줄로 묶고, 실제 간격대로 찍은 점과 겹치지 않게 벌린 이름표의 자리를
  * 함께 정한다.
  */
-import type { ResultAuctionRowWire, ValueMethod } from '@eatbid/contracts/api/v1/me';
+import type {
+  ResultAuctionRowWire,
+  SelectableValueMethod,
+  ValueMethod
+} from '@eatbid/contracts/api/v1/me';
 
+import { mergedMethod, shownMethods } from '@/entities/value-method/utils/selected-source';
 import { compareDecimals } from '@/shared/lib/decimal-sum';
 
 import { gapBetween } from './gap';
-import { METHOD_NAME, METHODS } from './methods';
+import { methodText } from './methods';
 
 export type LadderMark =
   | { readonly kind: 'winning' | 'floor' | 'mine' }
@@ -45,10 +50,21 @@ function byRate<Item>(
 const together = (first: string, count: number) =>
   count === 1 ? first : `${first} 외 ${count - 1}곳`;
 
-/** @param mineName 사업장 하나를 부르는 이름이다. 사업장이 한 곳인 계정은 `내 값`이다. */
+/**
+ * @param sole 이 공고가 개찰된 달의 `eatbid 추천`과 같은 방식이다. 섞였거나 모르면 null이다.
+ * @param mineName 사업장 하나를 부르는 이름이다. 사업장이 한 곳인 계정은 `내 값`이다.
+ */
 export function ladderLines(
   { floor, winning, mine, methods }: LadderRow,
-  { picked, mineName }: { picked: ValueMethod; mineName: (businessId: string) => string }
+  {
+    picked,
+    sole,
+    mineName
+  }: {
+    picked: ValueMethod;
+    sole: SelectableValueMethod | null;
+    mineName: (businessId: string) => string;
+  }
 ): readonly LadderLine[] {
   const winningRate = winning?.rate.value ?? null;
   const gapOf = (rate: string) => (winningRate === null ? null : gapBetween(rate, winningRate));
@@ -77,15 +93,15 @@ export function ladderLines(
       below: group[0].result === 'below-floor',
       picked: false
     });
-  const valued = METHODS.flatMap((method) => {
+  const valued = shownMethods(sole).flatMap((method) => {
     const found = methods[method];
     return found === null ? [] : [{ method, found }];
   });
   for (const [rate, group] of byRate(valued, ({ found }) => found.value.rate.value)) {
-    const own = group.find(({ method }) => method === picked);
+    const own = group.find(({ method }) => method === mergedMethod(picked, sole));
     lines.push({
       key: `method-${rate}`,
-      name: group.map(({ method }) => METHOD_NAME[method]).join(', '),
+      name: group.map(({ method }) => methodText(method, sole)).join(', '),
       rate,
       gap: gapOf(rate),
       mark: { kind: 'method', method: (own ?? group[0]).method },

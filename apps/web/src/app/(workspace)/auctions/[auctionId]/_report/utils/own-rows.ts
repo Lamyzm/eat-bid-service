@@ -5,6 +5,7 @@
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number-format';
 
 import {
@@ -17,7 +18,6 @@ import {
 import {
   modelNameOf,
   NATIONAL_NAME,
-  RECOMMENDED_NAME,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';

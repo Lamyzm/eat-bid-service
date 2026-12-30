@@ -18,6 +18,7 @@ import {
   comparisonOf,
   rankingOf,
   resultOf,
+  selectedSourceOf,
   valueOf,
   winnerParty,
   winningBid,
@@ -95,6 +96,9 @@ export function boardMethodsResponse(input: BoardInput & { readonly include: rea
             })
           }))
         }
+      : {}),
+    ...(include.includes('selected-source')
+      ? { selectedSource: selectedSourceOf(auctions, months.slice(-maxValueMethodMonths)) }
       : {}),
     basis: {
       asOf: HOME_NOW,

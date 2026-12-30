@@ -22,10 +22,10 @@ export function MonthBars({ bars }: { readonly bars: readonly MonthBar[] }) {
       data-digits={widestDigits(bars.map(({ count }) => count))}
       className={cn(BARS, 'font-bold tabular-nums')}
     >
-      {bars.map(({ month, label, count, share, everyOther, landmark }) => (
+      {bars.map(({ month, label, count, isCounted, share, everyOther, landmark }) => (
         <li key={month} className='flex min-w-0 flex-1 flex-col'>
           <span className='sr-only'>
-            {label}월 {count}
+            {label}월 {isCounted ? count : '비교한 공고 없음'}
           </span>
           {/* 막대 위 건수 한 줄과 아래 달 이름 한 줄을 뺀 높이에 막대가 선다. */}
           <ColumnBar

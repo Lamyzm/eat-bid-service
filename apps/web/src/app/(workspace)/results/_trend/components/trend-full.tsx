@@ -11,7 +11,7 @@ import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
-import { METHOD_NAME } from '@/app/(workspace)/results/_utils/methods';
+import { MethodLabel } from '@/app/(workspace)/results/_components/method-label';
 import { othersNote } from '@/app/(workspace)/results/_utils/results';
 import { useTrendSeries } from '../hooks/use-trend-series';
 import type { TrendUnit } from '../utils/trend-series';
@@ -41,7 +41,7 @@ export default function TrendFull() {
         tools={
           <>
             <Segments label='묶는 단위' options={UNITS} value={unit} onPick={setUnit} />
-            <MethodSegments />
+            <TrendMethods key={unit} unit={unit} />
           </>
         }
       >
@@ -49,6 +49,12 @@ export default function TrendFull() {
       </WidePanel>
     </WideFull>
   );
+}
+
+/** 이 구간의 `eatbid 추천`이 어느 방식인지 받기 전에는 고른 기간의 단추를 보인다. */
+function TrendMethods({ unit }: { readonly unit: TrendUnit }) {
+  const state = useTrendSeries(unit);
+  return <MethodSegments own={state.kind === 'ready' ? state.value.source.sole : undefined} />;
 }
 
 function TrendReport({ unit }: { readonly unit: TrendUnit }) {
@@ -65,8 +71,8 @@ function Sheet({ unit }: { readonly unit: TrendUnit }) {
 }
 
 function Facts({ unit }: { readonly unit: TrendUnit }) {
-  const { method } = useMethod();
   const state = useTrendSeries(unit);
+  const { method, sole } = useMethod(state.kind === 'ready' ? state.value.source.sole : null);
   // 받는 동안에도 한 줄 높이를 지켜 아래 그림이 밀리지 않는다.
   if (state.kind !== 'ready') return <span className='min-h-lh' />;
   const { won, replay, columns } = state.value;
@@ -78,8 +84,8 @@ function Facts({ unit }: { readonly unit: TrendUnit }) {
       </span>
       {replay === null ? null : (
         <span>
-          eatbid 값이 있는 {formatCount(replay.compared)}에서 {METHOD_NAME[method]}{' '}
-          <b>{formatCount(replay.won[method])}</b>
+          eatbid 값이 있는 {formatCount(replay.compared)}에서{' '}
+          <MethodLabel method={method} sole={sole} /> <b>{formatCount(replay.won[method])}</b>
         </span>
       )}
       {others === null ? null : <span>{others}</span>}

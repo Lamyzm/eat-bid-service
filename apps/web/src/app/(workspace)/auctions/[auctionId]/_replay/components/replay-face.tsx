@@ -4,15 +4,13 @@ import { customerStateCopy } from '@eatbid/state-words';
 import type { ReactNode } from 'react';
 
 import { MergedName } from '@/entities/value-method/components/merged-name';
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import { SOURCE_NAME } from '@/entities/value-method/utils/selected-source';
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
-import {
-  RECOMMENDED_NAME,
-  type EatbidValues
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
+import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { recentDay, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';

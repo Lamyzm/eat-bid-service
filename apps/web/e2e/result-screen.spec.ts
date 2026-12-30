@@ -51,9 +51,9 @@ test.describe('화면 숫자', () => {
     const auctions = inSpan(sourceOf(10), MONTH);
     await openResults(page, { search: '?open=model' });
     const model = tile(page, 'model');
+    // 이 달은 모든 사업장이 K2를 골라 K2 단추가 따로 서지 않는다(#1406).
     for (const [name, method] of [
-      ['eatbid 추천', 'selected'],
-      ['K2', 'k2'],
+      ['eatbid 추천 K2', 'selected'],
       ['B0', 'b0'],
       ['V6', 'v6']
     ] as const) {

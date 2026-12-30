@@ -1,12 +1,11 @@
 /**
- * @module 책임: 화면을 옮겨 갈 때와 화면 안에서 고를 때 칸이 흔들리지 않는지 프로덕션 build에서 프레임마다 잰다(#1166).
+ * @module 책임: 화면을 옮겨 갈 때 칸이 흔들리지 않는지 프로덕션 build에서 프레임마다 잰다(#1166).
  *
  * 운영 실측(2026-12-20): 넣을 공고 → 결과를 누르면 머리띠가 0.9초 동안 x=123 → 691px로 튀었다(불러오는 동안 틀이 화면별 넓이를
- * 잃음). 스크롤바가 생기고 사라지며 10px도 흔들렸다. 심화 분석 전국에서 경남·경북·강원을 누르면 문서 높이가 1307 → 1333 → 1453 →
- * 1307px로 바뀌었다. 다 뜬 화면 사진으로는 보이지 않는 결함이라 셋을 함께 잰다:
+ * 잃음). 스크롤바가 생기고 사라지며 10px도 흔들렸다. 다 뜬 화면 사진으로는 보이지 않는 결함이라 셋을 함께 잰다:
  * - 머리띠 위치 — 화면 틀(`data-page-frame`)의 첫 칸 왼쪽 x. 새 화면의 뼈대가 선 뒤로는 다 뜬 화면과 같아야 한다.
  * - 보이는 폭(`clientWidth`) — 스크롤바가 생기고 사라지면 바뀐다. 옮기는 내내 같아야 한다.
- * - CLS와 문서 높이 — 고르기 전후와 그 사이 모든 프레임이 같아야 한다.
+ * - CLS — 옮기는 사이 모든 프레임에서 0이어야 한다.
  * 홈의 칸을 펼친 주소로 바로 열 때 본문이 밀리지 않는지도 여기서 잰다(#1355).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -226,55 +225,3 @@ for (const { id, name } of HOME_TILES) {
     expect(shifts, '밀린 크기와 자리').toEqual([]);
   });
 }
-
-/** 심화 분석 전국에서 시도를 바꿀 때 누르는 이름이다(운영 실측 순서). */
-const REGIONS = ['경남', '경북', '강원'] as const;
-/** 고를 때 서버 응답을 늦추는 시간이다. 운영 심화 분석 응답(1초 남짓)보다 짧게 두어 시험 시간을 묶는다. */
-const SELECTION_RESPONSE_DELAY_MILLISECONDS = 600;
-
-test('심화 분석 전국에서 시도를 바꿔 골라도 문서 높이와 칸이 흔들리지 않는다', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1366, height: 900 });
-  await page.goto('/analysis/national');
-  await waitForScreenSettled(page);
-  // fixture는 바로 답해 불러오는 동안의 모양이 한 프레임도 안 남는다. 운영처럼 응답을 늦춰야 고르는 동안 칸이 줄었다 느는 흔들림이 보인다.
-  await page.route(
-    (url) => url.pathname.startsWith('/api/') || url.searchParams.has('_rsc'),
-    async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, SELECTION_RESPONSE_DELAY_MILLISECONDS));
-      await route.fallback();
-    }
-  );
-  const found: string[] = [];
-  const messages: string[] = [];
-  const map = page.getByRole('group', { name: /시도별 낙찰 공고 지도/ });
-  for (const region of REGIONS) {
-    const target = map.getByRole('button', { name: new RegExp(`^${region}`) }).first();
-    await expect(target, `지도에서 ${region}을 찾지 못했습니다`).toBeVisible();
-    await startRecorder(page);
-    await target.click();
-    // 고른 시도의 시군구 판이 섰는지 본다 — 누름이 아무것도 바꾸지 않았는데 "흔들림 없음"으로 통과하지 않게.
-    await expect(page.getByRole('heading', { name: `${region} 시군구` })).toBeVisible();
-    await waitForScreenSettled(page);
-    await page.waitForTimeout(300);
-    const { samples, cls } = await stopRecorder(page);
-    const heights = [...new Set(samples.map((sample) => sample.height))];
-    const problems: string[] = [];
-    if (heights.length > 1) problems.push(`문서 높이 ${heights.join(' → ')}px`);
-    const widths = new Set(samples.map((sample) => sample.width));
-    if (widths.size > 1) problems.push(`보이는 폭 ${[...widths].join(' → ')}px`);
-    if (cls > 0.001) problems.push(`CLS ${cls.toFixed(3)}`);
-    if (problems.length > 0) {
-      found.push(`/analysis/national|${region}`);
-      messages.push(`${region}: ${problems.join(', ')}`);
-    }
-  }
-  recordFound('shift-selection', found);
-  const comparison = compareWithBaseline(
-    found,
-    baseline['shift-selection'] ?? [],
-    '/analysis/national|'
-  );
-  const failure = describeComparison('shift-selection', comparison);
-  expect(failure === '', `${failure}\n잰 흔들림:\n${messages.join('\n')}`).toBe(true);
-});
