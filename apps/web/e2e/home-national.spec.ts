@@ -58,6 +58,7 @@ test.describe('건수', () => {
     await expect(counts.locator('.sr-only')).toHaveText([items(notices), items(results)]);
     // 접힌 지도는 색의 짙기만 보인다.
     await expect(sidoLabels(page)).toHaveCount(0);
+    await expect(board(page).getByRole('button', { name: '전국', exact: true })).toHaveCount(0);
     await toggle(page, 'national').click();
     await homeReady(page);
     for (const { name } of FIXTURE_SIDOS) {
@@ -66,7 +67,6 @@ test.describe('건수', () => {
         `${name}${inSido.notices + inSido.results}`
       );
     }
-    await expect(board(page).getByRole('button', { name: '전국', exact: true })).toHaveCount(0);
   });
 
   test('볼 소식마다 단추의 건수 = 지도의 합 + 지역 미표시 = 목록 묶음의 합이다', async ({

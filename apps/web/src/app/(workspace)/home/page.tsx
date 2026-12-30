@@ -85,7 +85,7 @@ function HomeTiles({
         <BoardCell share={71} phone='62.5rem' tile={missed} />
         <BoardColumn share={29}>
           <BoardCell share={1} phone='11.5rem' tile={results} />
-          <BoardCell share={1} phone='11rem' tile={rank} />
+          <BoardCell share={1} phone='13.25rem' tile={rank} />
           <BoardCell share={1} phone='11rem' tile={national} />
         </BoardColumn>
       </BoardRow>

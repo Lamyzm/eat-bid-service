@@ -55,6 +55,14 @@
     font-weight: 500;
     white-space: nowrap;
   }
+  /* 날짜와 건수는 결과가 들어오기 시작하면 생긴다. 켜 둔 홈에서 제목과 숫자가 밀리지 않게 없을 때도 그 한 줄을 비워 둔다. */
+  [data-slot='strip-next']:not(:has(> [data-slot='strip-sub']))::after {
+    height: calc(0.25rem + 0.875rem * 1.5);
+    content: '';
+    @variant max-lg {
+      content: none;
+    }
+  }
   [data-slot='strip-message'] {
     position: absolute;
     top: 0;

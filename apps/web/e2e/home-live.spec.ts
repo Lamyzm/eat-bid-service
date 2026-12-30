@@ -16,7 +16,14 @@ import {
   still,
   watchShifts
 } from './support/home/home-motion';
-import { homeReady, openHome, settled, toggle, pressTile } from './support/home/home-page';
+import {
+  homeReady,
+  openHome,
+  pressTile,
+  settled,
+  TILE_CORNER,
+  toggle
+} from './support/home/home-page';
 
 const ACCOUNT = '10-usual';
 const DIGITS = 'number-flow-react';
@@ -57,7 +64,8 @@ test('새 낙찰이 들어오면 그날의 막대와 낙찰 수만 이어 바뀌
   await openHome(page, { account: ACCOUNT });
   await still(page);
   const lastDay = page.locator('[data-slot="day-bars"] > li').last();
-  const wonThatDay = Number((await lastDay.locator('[data-slot="day-count"]').textContent()) ?? 0);
+  // 낙찰이 없던 날에는 막대 위에 수를 쓰지 않는다.
+  const [wonText = '0'] = await lastDay.locator('[data-slot="day-count"]').allTextContents();
   const seen = await movementOf(
     page,
     {
@@ -68,7 +76,7 @@ test('새 낙찰이 들어오면 그날의 막대와 낙찰 수만 이어 바뀌
   );
   expect(seen.막대).toBeGreaterThanOrEqual(MOVING);
   expect(seen.낙찰).toBeGreaterThanOrEqual(MOVING);
-  await expect(lastDay.locator('[data-slot="day-count"]')).toHaveText(String(wonThatDay + 1));
+  await expect(lastDay.locator('[data-slot="day-count"]')).toHaveText(String(Number(wonText) + 1));
   await expect(page.locator('[data-tile="missed"]').locator(DIGITS)).toHaveCount(0);
 });
 
@@ -297,7 +305,8 @@ test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와
   await still(page);
 
   // 마우스를 올려 미리 받은 내용은 칸이 열리는 것과 같은 때에 붙는다.
-  await toggle(page, 'clock').hover();
+  // 칸의 가운데에는 시각 구슬이 있다.
+  await toggle(page, 'clock').hover(TILE_CORNER);
   await page.waitForTimeout(SECOND);
   const clock = await movementOf(
     page,

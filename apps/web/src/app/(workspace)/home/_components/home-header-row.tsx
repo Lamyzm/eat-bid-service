@@ -24,7 +24,10 @@ export function HomeHeaderRow({
       {/* 등록한 사업장이 없어도 줄 높이는 같다. 판의 자리와 높이가 계정마다 다르지 않다. */}
       <div className='flex h-12 shrink-0 items-start lg:hidden'>
         <div className='flex h-10 min-w-0 flex-1 items-center justify-between gap-3'>
-          <div className='-mx-2 flex min-w-0'>{picker}</div>
+          {/* 글줄은 그대로 두고 누를 자리만 위아래로 4px씩 넓혀 44px로 만든다. */}
+          <div className='-mx-2 flex min-w-0 *:relative *:after:absolute *:after:inset-x-0 *:after:-inset-y-1'>
+            {picker}
+          </div>
           {late}
         </div>
       </div>

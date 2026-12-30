@@ -11,6 +11,7 @@ test.use({ viewport: { width: 1366, height: 700 } });
 
 /** 접은 칸의 달마다 막대가 서로 다른 폭을 갖는 창이다. */
 const FACE_WINDOWS = [
+  { width: 3440, height: 1305 },
   { width: 2560, height: 1305 },
   { width: 1920, height: 945 },
   { width: 1440, height: 810 },
@@ -77,7 +78,7 @@ test('접은 칸의 달마다 막대는 창이 좁아도 서고, 건수와 달 �
       expect(bars.inside, window).toBe(true);
       expect(bars.tallest, window).toBeGreaterThanOrEqual(24);
       expect(bars.font, window).toBeGreaterThanOrEqual(12);
-      if (size.width === 2560 && !hundred) expect(bars.counts, window).toBe(24);
+      if (size.width === 3440 && !hundred) expect(bars.counts, window).toBe(24);
     }
 });
 
@@ -127,7 +128,8 @@ test('휴대폰을 세워 들면 그림 아래에 자료 판이 선다', async (
     await openHome(page, { search: `?open=${id}` });
     const { side, data } = await halves(page);
     expect(data.y, id).toBeGreaterThanOrEqual(side.y + side.height - 0.5);
-    expect(data.width, id).toBeGreaterThanOrEqual(side.width - 0.5);
+    // 칸의 색이 판의 둘레에 10px씩 보인다.
+    expect(data.width, id).toBeGreaterThanOrEqual(side.width - 20.5);
   }
 });
 
@@ -288,5 +290,26 @@ test('칸 하나를 펼쳐 밀려난 칸의 제목은 폭 1024에서도 잘리�
           .map(({ textContent }) => textContent)
       );
     expect(cut, `${size.width}×${size.height}`).toEqual([]);
+  }
+});
+
+test('휴대폰의 접힌 파란 칸은 어느 날이나 마지막 줄까지 칸의 안쪽 여백 안에 든다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // 오늘 남은 마감이 없는 날에는 시각 줄 위에 글이 하나 더 선다.
+  for (const account of ['10-usual', '10-tomorrow', '10-done', '10-nopass', '0-usual']) {
+    await openHome(page, { account });
+    const left = await frame(page, 'clock').evaluate((tile) => {
+      const body = tile.querySelector('[data-slot="tile-body"]')!;
+      const inner =
+        body.getBoundingClientRect().bottom -
+        Number.parseFloat(getComputedStyle(body).paddingBottom);
+      const rows = [...tile.querySelectorAll('[data-slot="day-strip"] :is(p, dd, label, button)')]
+        .filter((row) => row.checkVisibility())
+        .map((row) => row.getBoundingClientRect().bottom);
+      return inner - Math.max(...rows);
+    });
+    expect(left, account).toBeGreaterThanOrEqual(-0.5);
   }
 });

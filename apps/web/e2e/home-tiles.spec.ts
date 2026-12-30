@@ -354,8 +354,10 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     const entered = waiting.flatMap(({ auctionId, bids }) =>
       bids.map(({ businessId, rate }) => ({ auctionId, businessId, rate }))
     );
+    // 나란히 서는 두 값은 셋째 자리에서 버린다.
+    const cut = (value: number) => (Math.floor(value * 1_000) / 1_000).toFixed(3);
     const recommended = (auctionId: string, businessId: string) =>
-      (Math.floor(noticePercent(auctionId, Number(businessId) - 301) * 1_000) / 1_000).toFixed(3);
+      cut(noticePercent(auctionId, Number(businessId) - 301));
     expect(entered.length).toBeGreaterThan(0);
     let differs = 0;
     for (const { auctionId, businessId, rate } of entered) {
@@ -363,9 +365,9 @@ test.describe('펼친 칸 안에서 하는 일', () => {
         .getByRole('listitem')
         .filter({ has: page.locator(`a[href="/auctions/${auctionId}"]`) });
       const cell = line.getByRole('listitem').nth(Number(businessId) - 301);
-      await expect(cell).toContainText(percent(rate).slice(0, -1));
+      const shown = cut(rate / 10_000);
+      await expect(cell).toContainText(shown);
       await expect(cell).toContainText('넣음');
-      const shown = percent(rate).slice(0, -1);
       const value = recommended(auctionId, businessId);
       if (shown === value) continue;
       differs += 1;
@@ -485,21 +487,6 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     page
   }) => {
     const untold = (row: Locator) => row.filter({ hasText: TITLE_REST });
-    const heights = (rows: Locator) =>
-      rows.evaluateAll((all) => [
-        ...new Set(all.map((row) => Math.round(row.getBoundingClientRect().height)))
-      ]);
-    await openHome(page, { search: '?open=missed' });
-    const missed = sheet(page)
-      .getByRole('row')
-      .filter({ has: page.getByRole('button') });
-    await expect(untold(missed)).not.toHaveCount(0);
-    const title = untold(missed).first().getByTitle(TITLE_REST);
-    const school = await untold(missed).first().getByRole('button').textContent();
-    await expect(title).toHaveText(TITLE_REST);
-    await expect(title).toHaveAttribute('title', `${school} ${TITLE_REST}`);
-    expect(await heights(missed)).toHaveLength(1);
-
     const notice = sourceOf(10).find(
       ({ day, stage, itemLabel }) =>
         day.startsWith('2026-12') && stage === 'awarded' && itemLabel === null
@@ -512,6 +499,11 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       .filter({ has: page.locator('[data-tip]') });
     const line = untold(lines).filter({ hasText: notice.school }).first();
     await expect(line.getByTitle(notice.title)).toHaveText(TITLE_REST);
+    const heights = await lines.evaluateAll((all) =>
+      all.map((row) => row.getBoundingClientRect().height)
+    );
+    // 줄 사이의 선 1px은 끝 줄에 없다. 품목이 두 줄이 되면 스무 px 가까이 벌어진다.
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   });
 
   test('eatbid 값이었다면 낙찰 칸에서 공고를 누르면 값 자가 그 공고로 바뀌고, 아래 방향키로 다음 공고로 간다', async ({

@@ -64,6 +64,13 @@
     }
   }
 
+  /* 노트북을 두 배로 확대한 창이다. 금액 줄이 두 줄로 꺾인 만큼 막대가 낮아지므로 위아래 여백을 막대에 준다. */
+  @media (height <= 400px) {
+    [data-tile='missed'] [data-slot='tile-side'] [data-slot='year-chart'] {
+      margin-block: 0.25rem;
+    }
+  }
+
   /* 아직 견줄 것이 없는 칸이다. 숫자 자리에 언제 나오는지 한 문장을 크게 쓴다. */
   [data-slot='missed-empty'] {
     display: flex;

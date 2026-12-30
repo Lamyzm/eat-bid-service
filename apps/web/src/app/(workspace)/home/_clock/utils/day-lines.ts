@@ -20,6 +20,8 @@ export interface DayLine {
   readonly label: string;
   readonly value: string;
   readonly isWon: boolean;
+  /** 이름과 값이 한 줄에 서기에는 긴 글이다. 큰 창에서는 값이 이름 아래에 선다. */
+  readonly isStacked: boolean;
 }
 
 export interface DayTotal {
@@ -33,7 +35,12 @@ const RECOMMEND = 'eatbid 추천';
 /** 칸이 가장 낮을 때도 잘리지 않는 줄 수다. */
 const MOST_LINES = 3;
 
-const line = (label: string, value: string, isWon = false): DayLine => ({ label, value, isWon });
+const line = (label: string, value: string, isWon = false): DayLine => ({
+  label,
+  value,
+  isWon,
+  isStacked: false
+});
 
 /**
  * 값이 있거나 공고를 열면 값이 나오는 공고는 `eatbid 추천`이다. 공고 하나는 한 줄에만 든다.
@@ -70,7 +77,12 @@ export type UnreadLanes = Readonly<Partial<Record<IntakeLane, LastCollected | nu
 const collectedLines = (since: LastCollected | null): readonly DayLine[] =>
   since === null
     ? []
-    : [line(since.noun === null ? '마지막 수집' : `${since.noun} 마지막 수집`, since.at)];
+    : [
+        {
+          ...line(since.noun === null ? '마지막 수집' : `${since.noun} 마지막 수집`, since.at),
+          isStacked: true
+        }
+      ];
 
 function resultCounts({ results, waiting }: DayOpenings) {
   const of = (wanted: NoticeResult) => results.filter((result) => result === wanted).length;

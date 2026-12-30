@@ -219,7 +219,7 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
   });
 });
 
-test('화면 코드가 늦게 붙어도 이미 다 자란 막대는 칸을 여닫을 때 다시 자라지 않는다', async ({
+test('화면 코드가 늦게 붙어도 이미 다 자란 시각 줄과 막대는 다른 칸을 여닫을 때 다시 자라지 않는다', async ({
   page
 }) => {
   // 자라는 움직임이 끝난 뒤에야 화면 코드를 받는다.
@@ -231,11 +231,8 @@ test('화면 코드가 늦게 붙어도 이미 다 자란 막대는 칸을 여�
   const seen = await looksDuring(
     page,
     {
-      '날짜 막대': {
-        selector: '[data-tile="results"] [data-slot="column-fill"]',
-        read: 'translate'
-      },
-      막대: { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
+      '시각 줄': { selector: '[data-tile="clock"] [data-slot="row-fill"]', read: 'translate' },
+      '순위 막대': { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
     },
     async () => {
       await pressTile(page, 'results');
@@ -245,7 +242,7 @@ test('화면 코드가 늦게 붙어도 이미 다 자란 막대는 칸을 여�
       await settled(page);
     }
   );
-  expect(seen).toEqual({ '날짜 막대': 1, 막대: 1 });
+  expect(seen).toEqual({ '시각 줄': 1, '순위 막대': 1 });
 });
 
 test('숫자가 구르는 동안에도 글자는 앞 값과 새 값뿐이고 칸과 둘레는 밀리지 않는다', async ({

@@ -24,6 +24,7 @@ import {
   listedCount,
   listTitle,
   newsButton,
+  numberIn,
   regionOf,
   rows,
   sidoLabels,
@@ -324,8 +325,8 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
         if (winner !== null)
           wins.set(winner.supplierPartyId, (wins.get(winner.supplierPartyId) ?? 0) + 1);
       await expect(frame(page, 'rank')).toContainText('오늘 전국 1위');
-      await expect(frame(page, 'rank')).toContainText(
-        `개찰 결과 ${items(RESULT_SOURCE.length)} 중 ${items(Math.max(...wins.values()))} 낙찰`
+      await expect(frame(page, 'rank').locator('[data-slot="tile-caption"]')).toHaveText(
+        items(Math.max(...wins.values()))
       );
 
       await toggle(page, 'national').click();
@@ -350,13 +351,13 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
       const today = await response.json();
       if (isCollected) {
         today.meta.asOf = '2026-12-23T02:30:01Z';
-        today.winners.results += 5;
+        today.winners.top[0].auctionCount += 5;
       }
       await route.fulfill({ response, json: today });
     });
-    const rank = frame(page, 'rank');
+    const first = frame(page, 'rank').locator('[data-slot="tile-caption"]');
     await openHome(page, { account: '3-zero' });
-    await expect(rank).toContainText(`개찰 결과 ${items(RESULT_SOURCE.length)} 중`);
+    const before = numberIn(await first.textContent());
     const reads = watchIntakeReads(page);
 
     await lookAgain(page);
@@ -365,7 +366,7 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
 
     isCollected = true;
     await lookAgain(page);
-    await expect(rank).toContainText(`개찰 결과 ${items(RESULT_SOURCE.length + 5)} 중`);
+    await expect(first).toHaveText(items(before + 5));
     await settled(page);
     expect(reads.sent.filter((read) => read.startsWith('today'))).toHaveLength(1);
   });

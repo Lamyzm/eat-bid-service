@@ -10,6 +10,8 @@ export interface StripLine {
   readonly value: string;
   /** 낙찰의 수인가다. */
   readonly isWon?: boolean;
+  /** 큰 창에서 값이 이름 아래에 서는가다. 긴 글이 이 자리를 넓혀 옆의 시각 줄을 밀지 않게 한다. */
+  readonly isStacked?: boolean;
 }
 
 export function StripCount({
@@ -37,8 +39,8 @@ export function StripCount({
         {count === null ? null : <small>건</small>}
       </p>
       <dl>
-        {lines.map(({ label, value, isWon = false }) => (
-          <div key={label}>
+        {lines.map(({ label, value, isWon = false, isStacked = false }) => (
+          <div key={label} data-stacked={isStacked || undefined}>
             <dt>{label}</dt>
             <dd data-won={isWon || undefined}>
               <FlowText>{value}</FlowText>
