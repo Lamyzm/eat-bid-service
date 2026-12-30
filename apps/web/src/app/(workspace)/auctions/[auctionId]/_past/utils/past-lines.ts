@@ -1,6 +1,6 @@
 /**
- * @module 책임: 펼친 지난 낙찰 칸의 줄 — 실제 낙찰, 하한, 내 사업장, eatbid 방식들, 전국 값, 더한 업체, 참여 업체 전체, 지역 낙찰 — 을 한 차례로 세우고, 줄마다 값과
- * 등수를 찾는 법과 켜짐을 정한다. 다른 내 사업장이 많으면 한 줄로 묶는다.
+ * @module 책임: 펼친 지난 낙찰 칸의 줄 — 실제 낙찰, 하한, 내 사업장, eatbid 추천과 방식들, 전국 값, 더한 업체, 참여 업체 전체, 지역 낙찰 — 을 한 차례로 세우고, 줄마다 값과
+ * 등수를 찾는 법과 켜짐을 정한다. 다른 내 사업장이 많으면 한 줄로 묶는다. 추천과 같은 방식은 추천 줄이 함께 말한다.
  */
 import {
   modelNameOf,
@@ -16,7 +16,7 @@ import {
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import type { PastSeries } from './past-series';
+import { recommendedSeries, type PastSeries } from './past-series';
 import type { PastView } from './past-view';
 
 /** 이보다 많으면 `다른 내 사업장` 한 줄로 묶는다. */
@@ -32,7 +32,6 @@ export interface PastLine extends PastSeries {
   readonly wonIn: (round: Round) => boolean;
   /** `낙찰 1/12건`을 세는 줄이다. */
   readonly counted: boolean;
-  readonly recommended?: boolean;
   /** 뺄 수 있는 줄의 업체다. */
   readonly added?: { readonly party: string; readonly name: string };
   /** 띠로 그리는 줄의 아래, 가운데, 위다. */
@@ -100,11 +99,8 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
   const national = (round: Round) =>
     pointOf(round, party) === null ? values.of(round.auctionId).national : null;
   const valued = rounds.some(({ auctionId }) => values.of(auctionId).models.length > 0);
-  // 방식은 달마다 다시 고른다. 보이는 공고 가운데 가장 최근 것이 지금의 추천이다.
-  const chosen = rounds
-    .toReversed()
-    .map(({ auctionId }) => values.of(auctionId).picked?.modelId)
-    .find((modelId) => modelId !== undefined);
+  const recommended = recommendedSeries(rounds, values);
+  const picked = ({ auctionId }: Round) => values.of(auctionId).picked;
 
   return [
     {
@@ -163,27 +159,44 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
           }
         ]
       : []),
-    ...(valued ? values.modelIds : []).map((modelId): PastLine => {
+    ...(rounds.some((round) => picked(round) !== null)
+      ? [
+          {
+            ...recommended,
+            kind: 'value' as const,
+            on: isOn(recommended.key, true),
+            counted: true,
+            placeOf: (round: Round) => {
+              const value = picked(round);
+              return value === null ? null : placeOf(value.rate, round, party);
+            },
+            wonIn: (round: Round) => picked(round)?.won === true
+          }
+        ]
+      : []),
+    ...(valued ? values.modelIds : []).flatMap((modelId): PastLine[] => {
+      if (modelId === recommended.method) return [];
       const found = (round: Round) =>
         values.of(round.auctionId).models.find((model) => model.modelId === modelId) ?? null;
       const name = `eatbid ${modelNameOf(modelId)}`;
-      return {
-        key: `model-${modelId}`,
-        kind: 'value',
-        name,
-        look: modelLook(modelId),
-        on: isOn(`model-${modelId}`, modelId === chosen),
-        joined: true,
-        counted: true,
-        recommended: modelId === chosen,
-        rateOf: (round) => found(round)?.rate ?? null,
-        tagOf: () => name,
-        placeOf: (round) => {
-          const value = found(round);
-          return value === null ? null : placeOf(value.rate, round, party);
-        },
-        wonIn: (round) => found(round)?.won === true
-      };
+      return [
+        {
+          key: `model-${modelId}`,
+          kind: 'value',
+          name,
+          look: modelLook(modelId),
+          on: isOn(`model-${modelId}`, false),
+          joined: true,
+          counted: true,
+          rateOf: (round) => found(round)?.rate ?? null,
+          tagOf: () => name,
+          placeOf: (round) => {
+            const value = found(round);
+            return value === null ? null : placeOf(value.rate, round, party);
+          },
+          wonIn: (round) => found(round)?.won === true
+        }
+      ];
     }),
     ...(rounds.some((round) => national(round) !== null)
       ? [

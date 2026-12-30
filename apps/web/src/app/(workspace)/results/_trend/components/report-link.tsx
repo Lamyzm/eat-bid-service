@@ -7,7 +7,7 @@ import { buildMonthlyReportRoute } from '@/routing/monthly-report';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 
-import { QUIET_LINK } from '@/app/(workspace)/results/_components/notice-link';
+import { QUIET_LINK } from '@/app/(workspace)/results/_utils/quiet-link';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
 import { monthNumber } from '@/app/(workspace)/results/_utils/kst-text';
 

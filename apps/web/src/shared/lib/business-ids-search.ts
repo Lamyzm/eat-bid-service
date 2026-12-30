@@ -25,7 +25,7 @@ export function parseBusinessIds(text: string): readonly string[] | null {
   return parsed.success && parsed.data !== undefined ? parsed.data : null;
 }
 
-/** 고른 차례를 지켜 잇는다. 차례가 곧 뜻이다 — 공고 상세는 처음 고른 사업장을 결론·숫자 카드의 기준으로 쓴다. */
+/** 고른 차례를 지켜 잇는다. */
 export function serializeBusinessIds(ids: readonly string[]): string {
   return ids.join(SEPARATOR);
 }

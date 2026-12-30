@@ -72,6 +72,27 @@ describe('보고서의 사업장 표', () => {
     expect(sheet.rows[1]?.cells.slice(1)).toEqual(['–', '–', '–', '–']);
   });
 
+  test('명단이 나온 공고의 추천 값은 서버가 추천으로 준 값이고 머리가 eatbid 추천이다', () => {
+    const picked = {
+      rate: rateOf('88.451'),
+      won: false,
+      amount: '884510',
+      same: null
+    };
+    const sheet = ownSheet(
+      outcomeOf({
+        state: 'opened',
+        outcome: { state: 'awarded' },
+        rows: [{ businessId: '1', bid: null, rank: null, result: 'not-bid', gapPp: null }]
+      }),
+      businesses,
+      () => ({ ...NONE, picked, models: [{ modelId: 'k2', rate: rateOf('88.4'), won: false }] }),
+      null
+    );
+    expect(sheet.heads.at(-1)).toBe('eatbid 추천');
+    expect(sheet.rows[0]?.cells.at(-1)).toBe('88.451%');
+  });
+
   test('유찰된 공고는 등수 없이 넣은 사업장만 싣고 값이 없으면 그 열을 두지 않는다', () => {
     const sheet = ownSheet(
       outcomeOf({
