@@ -31,7 +31,8 @@ test('사업장 칸을 고르면 오른쪽이 그 사업장으로 바뀌고 업�
 
   await linked.click();
   await link.click();
-  await expect(page).toHaveURL(/\/admin\/firms\/7701\/review$/u);
+  // 개발 서버는 성적 화면을 이 누름에서 처음 컴파일할 수 있어 이동만 오래 기다린다.
+  await expect(page).toHaveURL(/\/admin\/firms\/7701\/review$/u, { timeout: 30_000 });
   await expect(page.locator('[data-slot="review-firm"]')).toContainText('가나식품');
 });
 
