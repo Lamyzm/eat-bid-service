@@ -17,6 +17,7 @@ import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastruc
 import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
 import { DrizzleSplitWorkspaceReader } from "../../src/modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
+import { DrizzleNumberGroupReader } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-number-group-reader";
 import { pastNoticesQuery, pastSubmissionsQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
 import {
   recentBiddersQuery,
@@ -925,6 +926,12 @@ export const planScenarios: readonly PlanScenario[] = [
       await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, businessNumbers: ["0000000000"], auctionAttemptIds }));
       await database.execute(recentBiddersQuery({ auctionAttemptIds, supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) }));
     },
+  },
+  {
+    reader: procurementFeature("shared/value-split", "drizzle-number-group-reader.ts"),
+    name: "운영자 번호 연결 — 사업자번호의 묶음",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
+      new DrizzleNumberGroupReader().readFacts(snapshot, { businessNumbers: ["1000000037"], at: samples.anchor })),
   },
   {
     reader: procurementFeature("shared/value-split", "drizzle-past-notice-reader.ts"),

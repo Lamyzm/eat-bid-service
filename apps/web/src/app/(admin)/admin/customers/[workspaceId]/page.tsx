@@ -1,11 +1,12 @@
-/** @module 책임: 고객 한 명 route에서 주소의 고객 번호로 고객 요약과 이용권 판을 서버에서 읽고, Suspense 안에서 화면을 조립한다. */
+/** @module 책임: 고객 한 명 route에서 주소의 고객 번호로 고객 요약과 이용권·칸 수를 서버에서 읽고, 계정을 켠 적이 있는지로 화면을 고른다. */
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { getOperatorCustomerFromServer } from '@/api/operator/server';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
-import { CustomerScreen } from './_customer/components/customer-screen';
+import { CustomerScreen } from './_components/customer-screen';
 import { CustomerScreenSkeleton } from './_components/customer-screen-skeleton';
+import { NewCustomerScreen } from './_components/new-customer-screen';
 import { constructMetadata } from '@/shell/site/metadata';
 
 export const metadata = constructMetadata({ title: '고객' });
@@ -22,13 +23,16 @@ async function CustomerLoader({ params }: Props) {
   if (read.kind === 'not-found') notFound();
   if (read.kind === 'forbidden') {
     return (
-      <PageFrame width='flow' labelledBy='customer-title' slot='admin-customer'>
+      <PageFrame width='panels' labelledBy='customer-title' slot='admin-customer'>
         <PageHeader id='customer-title' title='고객' />
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       </PageFrame>
     );
   }
-  return <CustomerScreen customer={read.customer} board={read.pass} contact={read.contact} />;
+  const Screen = read.customer.pass.state === 'none' ? NewCustomerScreen : CustomerScreen;
+  return (
+    <Screen customer={read.customer} board={read.pass} contact={read.contact} slots={read.slots} />
+  );
 }
 
 export default function CustomerPage(props: Props) {

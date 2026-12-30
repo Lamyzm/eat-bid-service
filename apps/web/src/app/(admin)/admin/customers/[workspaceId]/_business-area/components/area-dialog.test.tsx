@@ -22,11 +22,13 @@ mock.module('next/navigation', () => ({
 }));
 const real = await import('@/api/operator');
 let saved: (readonly string[])[] = [];
+const refuse = () => Promise.reject(new Error('보내지 못함'));
+let answer: () => Promise<unknown> = refuse;
 mock.module('@/api/operator', () => ({
   ...real,
   setOperatorBusinessAreas: async (_w: string, _b: string, ids: readonly string[]) => {
     saved.push(ids);
-    throw new Error('보내지 못함');
+    return answer();
   }
 }));
 
@@ -35,6 +37,7 @@ const { AreaDialog } = await import('./area-dialog');
 afterEach(cleanup);
 beforeEach(() => {
   saved = [];
+  answer = refuse;
   catalog = { kind: 'ready', groups, index: new Map() };
 });
 
@@ -86,6 +89,28 @@ describe('넣을 지역 창', () => {
 
     await user.click(submit);
     await waitFor(() => expect(saved).toEqual([['15653']]));
+  });
+
+  test('저장하는 동안에는 지역이 바뀌지 않아, 보낸 것과 다른 지역이 저장된 것처럼 닫히지 않는다', async () => {
+    let refuseNow = () => {};
+    answer = () =>
+      new Promise((_resolve, reject) => {
+        refuseNow = () => reject(new Error('보내지 못함'));
+      });
+    const { user, screen } = await open();
+    const whole = () => screen.getByRole('checkbox', { name: '경남/전체' });
+    await user.click(screen.getByRole('checkbox', { name: '경남/김해시' }));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(saved).toEqual([['15653']]));
+    await user.click(whole());
+    expect(whole().getAttribute('aria-checked')).toBe('false');
+
+    refuseNow();
+    await screen.findByRole('alert');
+    await user.click(whole());
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(saved.length).toBe(2));
+    expect(saved[1]?.toSorted()).toEqual(['15000', '15653']);
   });
 
   test('찾는 말에 맞는 지역이 없으면 없다고 말하고, 지역 목록을 읽는 중·못 읽음을 목록 자리에서 말한다', async () => {

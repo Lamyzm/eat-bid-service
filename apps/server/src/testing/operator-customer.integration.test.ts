@@ -1,9 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
+import { maxSameNumberCustomers } from "@eatbid/contracts";
 import { Temporal, type Clock } from "@eatbid/domain";
 
-import { linkedSupplierPartyId, observedBusinessNumber, unobservedBusinessNumber, withAccountDatabase } from "../../fixtures/account.fixture";
+import {
+  linkedSupplierPartyId,
+  observedBusinessNumber,
+  observedBusinessNumberHyphenated,
+  rivalSupplierPartyId,
+  unobservedBusinessNumber,
+  withAccountDatabase,
+} from "../../fixtures/account.fixture";
 import { AdministerAccountPasses } from "../modules/entitlement/application/administer-account-passes";
 import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -75,6 +83,9 @@ function setup(api: Sql, clock: Clock) {
 
 const listing = { state: "all", changed: "all", sort: "number", page: 1 } as const;
 
+const sameNumberIds = (business: { readonly sameNumberCustomers: readonly { readonly workspaceId: bigint }[] }) =>
+  business.sameNumberCustomers.map((other) => other.workspaceId);
+
 describe("운영자 고객 조회", () => {
   test("검색·상태 칩·정렬·이름 규칙·사업장 상태를 서버에서 정한다", async () => {
     await withAccountDatabase(async ({ api }) => {
@@ -96,7 +107,7 @@ describe("운영자 고객 조회", () => {
 
       const all = await run(browse.list(listing));
       expect(all.total).toBe(3);
-      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1 });
+      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1, over: 0, unobserved: 2 });
       expect(all.items.map((item) => [item.workspaceId, item.pass.state, item.isNew])).toEqual([
         [household, "active", false],
         [ending, "ending", false],
@@ -128,9 +139,11 @@ describe("운영자 고객 조회", () => {
       expect(endingOnly.items.map((item) => item.workspaceId)).toEqual([ending]);
       expect(endingOnly.counts.all).toBe(3);
       expect((await run(browse.list({ ...listing, state: "no-value" }))).items.map((item) => item.workspaceId)).toEqual([ending]);
+      // 투찰 기록을 못 찾은 사업장은 이용권이 없는 새 고객에게도 있다.
+      expect((await run(browse.list({ ...listing, state: "unobserved" }))).items.map((item) => item.workspaceId)).toEqual([ending, fresh]);
 
-      // 만료일 가까운 순: 끝이 가까운 고객 → 먼 고객 → 이용권 없는 고객.
-      expect((await run(browse.list({ ...listing, sort: "ends" }))).items.map((item) => item.workspaceId)).toEqual([ending, household, fresh]);
+      // 만료일 가까운 순: 새 고객 → 끝이 가까운 고객 → 먼 고객.
+      expect((await run(browse.list({ ...listing, sort: "ends" }))).items.map((item) => item.workspaceId)).toEqual([fresh, ending, household]);
       expect((await run(browse.list({ ...listing, sort: "joined" }))).items.map((item) => item.workspaceId)).toEqual([fresh, ending, household]);
 
       // 최근 변경: 오늘 이용권 기록이 생긴 고객과 오늘 가입한 고객만.
@@ -147,7 +160,7 @@ describe("운영자 고객 조회", () => {
       // 고객 한 명: 같은 번호는 다른 고객 번호를 싣고 상태는 값 상태 그대로다, 이용권 없는 고객의 대조된 사업장은 이용권 상태가 원인이다.
       const freshView = await run(browse.get(fresh));
       expect(freshView.members.map((member) => member.email)).toEqual(["user-b@example.com"]);
-      expect(freshView.businesses.map((business) => [business.status, business.sameNumberWorkspaceIds])).toEqual([["unobserved", [ending]]]);
+      expect(freshView.businesses.map((business) => [business.status, sameNumberIds(business)])).toEqual([["unobserved", [ending]]]);
       const householdView = await run(browse.get(household));
       // 지정이 없으면 대표 사업장의 업체가 학습 업체다(ADR 0089 결정 4).
       expect(householdView.businesses.map((business) => [business.status, business.supplier.kind])).toEqual([["learned", "linked"]]);
@@ -160,7 +173,7 @@ describe("운영자 고객 조회", () => {
       expect(wrong).toContain("Operator customer was not found");
       const afterRevoke = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness, actorPrincipalId: operatorId }));
       expect(afterRevoke.businesses).toEqual([]);
-      expect((await run(browse.get(ending))).businesses.map((business) => business.sameNumberWorkspaceIds)).toEqual([[]]);
+      expect((await run(browse.get(ending))).businesses.map(sameNumberIds)).toEqual([[]]);
       const again = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness, actorPrincipalId: operatorId }))
         .then(() => null, (error: unknown) => String(error));
       expect(again).toContain("Operator customer was not found");
@@ -178,6 +191,98 @@ describe("운영자 고객 조회", () => {
       const beyond = await run(browse.list({ ...listing, page: 9 }));
       expect(beyond.items).toEqual([]);
       expect(beyond.total).toBe(3);
+    });
+  }, 180_000);
+
+  test("만료일 순은 신청이 늦은 새 고객, 최근에 만료된 고객, 만료일이 가까운 고객, 이용권 없는 나머지 차례다(#1445)", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const sql = api as unknown as Sql;
+      const clock = new MovableClock(Temporal.Instant.from("2026-12-01T01:00:00Z"));
+      const { browse, passes } = setup(sql, clock);
+      const operatorId = await operator(sql);
+      const ids = new Map<string, bigint>();
+      // 번호 차례가 답과 겹치지 않게 섞어 만든다.
+      for (const [name, createdAt] of [["끝이 먼 고객", "2026-10-01"], ["오래전 만료", "2026-10-02"], ["먼저 신청", "2026-12-05"], ["확인한 고객", "2026-12-06"],
+        ["끝이 가까운 고객", "2026-10-03"], ["방금 만료", "2026-10-04"], ["나중 신청", "2026-12-07"]] as const) {
+        ids.set(name, await customer(sql, { subject: `s-order-${ids.size}`, email: `order${ids.size}@example.com`, createdAt: `${createdAt}T00:00:00Z` }));
+      }
+      const id = (name: string) => ids.get(name)!;
+      // 새 고객은 사업장을 등록한 고객이다. 가입만 한 고객은 새 고객 줄에 들지 않는다.
+      for (const name of ["먼저 신청", "나중 신청", "확인한 고객"]) await register(sql, id(name), unobservedBusinessNumber);
+      for (const [name, expiresOn] of [["끝이 먼 고객", "2027-06-01"], ["오래전 만료", "2026-12-03"], ["끝이 가까운 고객", "2026-12-20"], ["방금 만료", "2026-12-08"]] as const) {
+        await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: id(name), length: { kind: "until", expiresOn: Temporal.PlainDate.from(expiresOn) }, reason: "payment", payerName: null, memo: null }));
+      }
+      await sql.unsafe(`update app.workspace set new_customer_dismissed_at = '2026-12-07T00:00:00Z', new_customer_dismissed_by_principal_id = ${operatorId} where workspace_id = ${id("확인한 고객")}`);
+
+      clock.set("2026-12-10T01:00:00Z");
+      const listed = (await run(browse.list({ ...listing, sort: "ends" }))).items.map((item) => [...ids].find(([, workspaceId]) => workspaceId === item.workspaceId)?.[0]);
+      expect(listed).toEqual(["나중 신청", "먼저 신청", "방금 만료", "오래전 만료", "끝이 가까운 고객", "끝이 먼 고객", "확인한 고객"]);
+    });
+  }, 180_000);
+
+  test("같은 번호를 상한보다 많은 고객이 등록해도 계약이 받는 수까지만 싣는다(#1445)", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const sql = api as unknown as Sql;
+      const { browse } = setup(sql, new MovableClock(Temporal.Instant.from("2026-12-25T04:00:00Z")));
+      const workspaceId = await customer(sql, { subject: "s-same", email: "same@example.com", createdAt: "2026-12-01T00:00:00Z" });
+      await register(sql, workspaceId, unobservedBusinessNumber);
+      for (let index = 0; index <= maxSameNumberCustomers; index += 1) {
+        const other = await customer(sql, { subject: `s-same-${index}`, email: `same${index}@example.com`, createdAt: "2026-12-02T00:00:00Z" });
+        await register(sql, other, unobservedBusinessNumber);
+      }
+      const [first] = (await run(browse.list(listing))).items;
+      expect(first!.workspaceId).toBe(workspaceId);
+      expect(first!.businesses[0]!.sameNumberCustomers).toHaveLength(maxSameNumberCustomers);
+      expect((await run(browse.get(workspaceId))).businesses[0]!.sameNumberCustomers).toHaveLength(maxSameNumberCustomers);
+    });
+  }, 180_000);
+
+  test("칸 초과는 정한 칸 수보다 많이 등록한 고객이고, 칸 수는 가장 나중에 정한 값이며, 정하지 않은 고객은 들지 않는다(#1445)", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const { browse } = setup(api as unknown as Sql, new MovableClock(Temporal.Instant.from("2026-12-25T04:00:00Z")));
+      const sql = api as unknown as Sql;
+      const operatorId = await operator(sql);
+      const customers: bigint[] = [];
+      for (const [index, numbers] of [[observedBusinessNumber, unobservedBusinessNumber], [observedBusinessNumber], [observedBusinessNumber, unobservedBusinessNumber]].entries()) {
+        const workspaceId = await customer(sql, { subject: `s-slots-${index}`, email: `slots${index}@example.com`, createdAt: "2026-12-01T00:00:00Z" });
+        for (const number of numbers) await register(sql, workspaceId, number);
+        customers.push(workspaceId);
+      }
+      const [over, full, undecided] = customers as [bigint, bigint, bigint];
+      await sql.unsafe(`
+        insert into app.account_business_slot_change (workspace_id, slots, changed_at, changed_by_principal_id)
+        values (${over}, 5, '2026-12-02T00:00:00Z', ${operatorId}), (${over}, 1, '2026-12-03T00:00:00Z', ${operatorId}),
+               (${full}, 1, '2026-12-02T00:00:00Z', ${operatorId});
+      `);
+
+      const all = await run(browse.list(listing));
+      expect(all.items.map((item) => [item.workspaceId, item.businessCount, item.businessSlots])).toEqual([[over, 2, 1], [full, 1, 1], [undecided, 2, null]]);
+      // 목록 줄의 사업장은 등록 차례이고, 같은 번호인 다른 고객과 명단에서 못 찾은 사업장이 함께 보인다.
+      expect(all.items.map((item) => item.businesses.map((business) => [business.businessNumber, business.supplier.kind, sameNumberIds(business)]))).toEqual([
+        [[observedBusinessNumber, "linked", [full, undecided]], [unobservedBusinessNumber, "unobserved", [undecided]]],
+        [[observedBusinessNumber, "linked", [over, undecided]]],
+        [[observedBusinessNumber, "linked", [over, full]], [unobservedBusinessNumber, "unobserved", [over]]],
+      ]);
+      expect(all.counts).toMatchObject({ all: 3, over: 1 });
+
+      // 같은 번호 고객은 운영자가 붙인 이름만 싣는다. 없으면 null이고 화면이 고객 번호로 부른다.
+      await run(browse.rename(full, "홍길동"));
+      for (const shown of [(await run(browse.list(listing))).items[0]!.businesses, (await run(browse.get(over))).businesses]) {
+        expect(shown[0]!.sameNumberCustomers).toEqual([{ workspaceId: full, operatorName: "홍길동" }, { workspaceId: undecided, operatorName: null }]);
+      }
+      const overOnly = await run(browse.list({ ...listing, state: "over" }));
+      expect([overOnly.total, overOnly.items.map((item) => item.workspaceId)]).toEqual([1, [over]]);
+
+      // 번호가 업체 둘로 갈리면 `eaT 업체가 둘`이지 투찰 기록을 못 찾은 것이 아니다. 갈린 번호만 등록한 고객은 그 칩에 들지 않는다.
+      await owner.unsafe(`
+        insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value
+        values (9007199254740998, 9007199254740993, '${observedBusinessNumberHyphenated}');
+        insert into core.supplier_party (supplier_party_id, type, business_number_code_value_id) overriding system value
+        values (${rivalSupplierPartyId}, 'company', 9007199254740998);
+      `);
+      const unobserved = await run(browse.list({ ...listing, state: "unobserved" }));
+      expect([unobserved.counts.unobserved, unobserved.items.map((item) => item.workspaceId)]).toEqual([2, [over, undecided]]);
+      expect((await run(browse.get(full))).businesses.map((business) => business.status)).toEqual(["conflict"]);
     });
   }, 180_000);
 

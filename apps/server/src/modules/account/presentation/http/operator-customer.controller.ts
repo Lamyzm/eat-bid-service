@@ -26,6 +26,7 @@ import {
   type OperatorCustomerContactPhoneQuery,
   type OperatorCustomerContactPhoneV1Response,
   type OperatorCustomerListQuery,
+  type OperatorCustomerQuery,
   type OperatorCustomerListV1Response,
   type OperatorCustomerV1Response,
   type RenameOperatorCustomerCommand,
@@ -104,7 +105,7 @@ export class OperatorCustomerController {
     @Query(new StandardSchemaPipe(list.querySchema)) query: OperatorCustomerListQuery,
   ): Promise<OperatorCustomerListV1Response> {
     try {
-      return toOperatorCustomerListResponse(await this.runner.run(this.browse.list(query)));
+      return toOperatorCustomerListResponse(await this.runner.run(this.browse.list(query)), query.include === "business-slots");
     } catch (error) {
       return translate(error);
     }
@@ -113,6 +114,7 @@ export class OperatorCustomerController {
   @Get(read.handlerPath)
   @ApiOperation({ operationId: read.operationId, summary: read.summary })
   @ApiResponse({ status: 200, description: read.successResponses[200].description })
+  @ApiResponse({ status: 400, description: read.problemResponses[400].description })
   @ApiResponse({ status: 401, description: read.problemResponses[401].description })
   @ApiResponse({ status: 403, description: read.problemResponses[403].description })
   @ApiResponse({ status: 404, description: read.problemResponses[404].description })
@@ -121,9 +123,10 @@ export class OperatorCustomerController {
   @ResponseSchema(read.successResponses[200].schema)
   async readCustomer(
     @Param("workspaceId", new StandardSchemaPipe(read.pathSchema.shape.workspaceId)) rawId: string,
+    @Query(new StandardSchemaPipe(read.querySchema)) query: OperatorCustomerQuery,
   ): Promise<OperatorCustomerV1Response> {
     try {
-      return toOperatorCustomerResponse(await this.runner.run(this.browse.get(identifier(rawId))));
+      return toOperatorCustomerResponse(await this.runner.run(this.browse.get(identifier(rawId))), query.include === "same-number-customers");
     } catch (error) {
       return translate(error);
     }

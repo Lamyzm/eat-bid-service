@@ -23,9 +23,11 @@ interface NoteFormOptions {
   readonly followUpClosed: boolean;
   readonly standing: FollowUpStanding;
   readonly today: Temporal.PlainDate;
+  /** 기록을 남기고 칸을 비운 뒤 부른다. */
+  readonly onAdded: () => void;
 }
 
-export function useNoteForm({ target, followUpClosed, standing, today }: NoteFormOptions) {
+export function useNoteForm({ target, followUpClosed, standing, today, onAdded }: NoteFormOptions) {
   // 한 번 누른 남기기를 그대로 다시 보내도(느린 망) 한 줄이다. 무엇이든 고치면 다른 기록이므로 새 번호를 쓴다 — 같은 번호로 고친 글을
   // 보내면 서버가 거절한다.
   const requestId = useRef(crypto.randomUUID());
@@ -58,7 +60,9 @@ export function useNoteForm({ target, followUpClosed, standing, today }: NoteFor
         {
           // 남겼을 때만 비운다. 연락 방법도 비운다 — 다음 기록이 앞 방법을 모르게 물려받지 않게, 늘 고르게 한다.
           onSuccess: (result) => {
-            if (result.kind === 'added') formApi.reset();
+            if (result.kind !== 'added') return;
+            formApi.reset();
+            onAdded();
           }
         }
       );

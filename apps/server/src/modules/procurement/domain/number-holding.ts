@@ -1,38 +1,17 @@
 /**
- * @module 책임: 같은 사업자번호가 여러 계정에 있을 때 그 번호의 값을 받는 계정(연결 계정)과, 계정의 학습 업체가 무엇인지를 가르는 순수 규칙을 소유한다.
+ * @module 책임: 계정의 학습 업체가 무엇인지와, 운영자가 정한 번호 연결을 언제까지 무를 수 있는지를 가르는 순수 규칙을 소유한다(ADR 0089 결정 3·4).
  *
- * 연결 계정 결정 쓰기, 학습 지정 쓰기, 결정 전에 다른 계정에 생길 일 미리 보기가 모두 이 규칙 하나로 계산해야 미리 본 결과와
- * 실제 결과가 어긋나지 않는다(ADR 0089 결정 3·4). 값 판정은 이 연결 규칙을 보지 않는다(#473 — 같은 번호는 막지 않고 운영자가 보고 조치한다).
+ * 번호가 어느 계정의 묶음에 드는지는 여기서 정하지 않는다. 그 규칙은 `shared/value-split/domain/number-group` 하나다(ADR 0148 결정 4). 학습 업체도
+ * 묶음을 보지 않는다 — 같은 번호가 여러 계정에 있어도 계정마다 자기 사업장의 값을 받는다(#473).
  */
 import { Temporal } from "@eatbid/domain";
 
 import { KST_TIME_ZONE } from "./kst-month";
 
-/** 한 번호의 활성 등록 하나다. 목록은 등록 시각, 같으면 등록 번호 순이다. */
-export interface NumberRegistration {
-  readonly workspaceId: bigint;
-  readonly registeredBusinessId: bigint;
-}
-
-/**
- * 번호의 값을 받는 계정이다. 운영자 결정이 있으면 그 계정이고(그 계정이 등록을 물렸어도 다른 계정으로 넘어가지 않는다 — 넘기는 일은
- * 운영자의 `연결 바꾸기`다), 없으면 가장 먼저 등록한 계정이다. 먼저 등록한 쪽은 결정 전부터 값을 받던 고객이라 그대로 둔다
- * (ADR 0089 결정 3 "기존 고객 회귀 없음"). 등록이 없으면 null이다.
- */
-export function numberHolder(
-  registrations: readonly NumberRegistration[],
-  decidedWorkspaceId: bigint | null,
-): bigint | null {
-  if (decidedWorkspaceId !== null) return decidedWorkspaceId;
-  return registrations[0]?.workspaceId ?? null;
-}
-
 /** 계정의 사업장 하나다. 등록 순서대로 온다. `supplierPartyId`는 서버 대조로 이어진 업체이고 없으면 null이다. */
 export interface AccountBusiness {
   readonly registeredBusinessId: bigint;
   readonly supplierPartyId: bigint | null;
-  /** 이 계정이 그 번호의 값을 받는가(`numberHolder`가 이 계정인가). */
-  readonly holds: boolean;
 }
 
 export type LearnedFirm =
@@ -40,18 +19,18 @@ export type LearnedFirm =
   | { readonly supplierPartyId: bigint; readonly source: "first-business" };
 
 /**
- * 계정의 학습 업체다. 명시 지정이 값을 받는 사업장의 업체로 이어지면 그 업체이고, 아니면(지정이 없거나 그 업체를 다른 계정에 넘겼으면)
- * 값을 받는 첫 등록 사업장의 업체다(ADR 0089 결정 4, 사용자 결정 A). 값을 받는 사업장이 없으면 null이다.
+ * 계정의 학습 업체다. 명시 지정이 이 계정 사업장의 업체로 이어지면 그 업체이고, 아니면(지정이 없거나 그 사업장을 뺐으면) 업체가 이어진 첫 등록
+ * 사업장의 업체다(ADR 0089 결정 4, 사용자 결정 A). 업체가 이어진 사업장이 없으면 null이다.
  */
 export function learnedFirmOf(
   businesses: readonly AccountBusiness[],
   designatedSupplierPartyId: bigint | null,
 ): LearnedFirm | null {
-  const held = businesses.filter((business) => business.holds && business.supplierPartyId !== null);
-  if (designatedSupplierPartyId !== null && held.some((business) => business.supplierPartyId === designatedSupplierPartyId)) {
+  const linked = businesses.filter((business) => business.supplierPartyId !== null);
+  if (designatedSupplierPartyId !== null && linked.some((business) => business.supplierPartyId === designatedSupplierPartyId)) {
     return { supplierPartyId: designatedSupplierPartyId, source: "designated" };
   }
-  const first = held[0]?.supplierPartyId;
+  const first = linked[0]?.supplierPartyId;
   return first === undefined || first === null ? null : { supplierPartyId: first, source: "first-business" };
 }
 

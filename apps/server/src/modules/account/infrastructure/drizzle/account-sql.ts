@@ -2,7 +2,7 @@
  * @module 책임: 계정 저장 질의가 공유하는 데이터베이스 handle 계약과 driver 값 해석 규칙을 소유한다.
  */
 import { Temporal } from "@eatbid/domain";
-import type { SQL } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 export interface AccountDatabase {
   execute(query: SQL): Promise<unknown>;
@@ -31,6 +31,26 @@ export function instantOf(value: string): Temporal.Instant {
   } catch {
     throw new TypeError("Database timestamp is invalid");
   }
+}
+
+export type Count = string | bigint | number;
+
+/** 세지 못한 값(음수·정수가 아닌 수)을 0으로 메우지 않는다. */
+export function count(value: Count | null | undefined): number {
+  const parsed = Number(value ?? 0);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) throw new TypeError("Database count is invalid");
+  return parsed;
+}
+
+export function at(instant: { toString(): string }): SQL {
+  return sql`${instant.toString()}::timestamptz`;
+}
+
+/** driver가 text[]를 배열로 주지 않고 리터럴 문자열로 줄 때가 있어 둘 다 받는다. 메일에는 `,`·`"`가 없다(공급자가 검증한 주소). */
+export function textArray(value: readonly string[] | string): readonly string[] {
+  if (Array.isArray(value)) return value;
+  const inner = String(value).replace(/^\{|\}$/g, "");
+  return inner === "" ? [] : inner.split(",").map((item) => item.replace(/^"|"$/g, ""));
 }
 
 /**

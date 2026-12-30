@@ -1,5 +1,5 @@
 /**
- * @module 책임: 연결 계정 port를 `app.registered_business`의 활성 등록 조회와 `app.business_number_link`의 결정 쌓기·취소 UPDATE로 구현하고, 업체 관측 이름을 붙인다(ADR 0089 결정 3).
+ * @module 책임: 연결 계정 port를 `app.business_number_link`의 결정 쌓기·취소 UPDATE와, 번호·계정 이름·업체 관측 이름 조회로 구현한다(ADR 0089 결정 3).
  *
  * 줄을 지우지 않는다. 지금 결정은 번호마다 취소되지 않은 가장 나중 줄이고, 같은 번호의 쓰기는 transaction 범위 advisory lock으로
  * 줄 세운다 — 결정이 쌓이는 표라 unique로 막을 수 없다.
@@ -7,29 +7,21 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Temporal } from "@eatbid/domain";
 
+import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
+import { supplierPartyOf } from "../../../../platform/database/supplier-party-of-number";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { instantOf, UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import type {
-  FirmDescriber,
   FirmDescription,
   NumberLinkCause,
   NumberLinkDecisionRecord,
   NumberLinkStore,
-  NumberRegistrationRecord,
-  NumberStandingRecord,
 } from "../../application/number-link-store";
+import { currentNumberLinkQuery } from "../../shared/value-split/infrastructure/drizzle/drizzle-number-group-reader";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
 import { observedBusinessNumber } from "./drizzle-operator-firm-reader";
 import { latestSupplierLabelLateral } from "./operator-firm-queries";
 import { bigintValue, observedLabel } from "./postgres-row-values";
-
-type RegistrationRow = Readonly<{
-  registered_business_id: string;
-  workspace_id: string;
-  business_number: string;
-  workspace_name: string;
-  registered_at: string;
-}>;
 
 type DecisionRow = Readonly<{
   business_number_link_id: string;
@@ -41,13 +33,6 @@ type DecisionRow = Readonly<{
   cancelled_at: string | null;
 }>;
 
-type StandingRow = Readonly<{
-  registered_business_id: string;
-  business_number: string;
-  decided_workspace_id: string | null;
-  registrations: readonly { workspace_id: string; registered_business_id: string }[];
-}>;
-
 function rows<Row>(result: unknown): readonly Row[] {
   return Array.isArray(result) ? result as Row[] : [];
 }
@@ -55,13 +40,6 @@ function rows<Row>(result: unknown): readonly Row[] {
 function execute(transaction: TransactionHandle, query: SQL): Promise<unknown> {
   return (transactionDatabase(transaction) as AuctionReadDatabase).execute(query);
 }
-
-const REGISTRATION_COLUMNS = sql`
-  registration.registered_business_id::text as registered_business_id,
-  registration.workspace_id::text as workspace_id,
-  registration.business_number,
-  workspace.name as workspace_name,
-  to_char(registration.registered_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as registered_at`;
 
 const DECISION_COLUMNS = sql`
   link.business_number_link_id::text as business_number_link_id,
@@ -72,16 +50,6 @@ const DECISION_COLUMNS = sql`
   link.cause,
   case when link.cancelled_at is null then null
        else to_char(link.cancelled_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) end as cancelled_at`;
-
-function registrationOf(row: RegistrationRow): NumberRegistrationRecord {
-  return {
-    registeredBusinessId: bigintValue(row.registered_business_id),
-    workspaceId: bigintValue(row.workspace_id),
-    businessNumber: row.business_number,
-    workspaceName: row.workspace_name,
-    registeredAt: instantOf(row.registered_at),
-  };
-}
 
 function decisionOf(row: DecisionRow): NumberLinkDecisionRecord {
   return {
@@ -95,75 +63,63 @@ function decisionOf(row: DecisionRow): NumberLinkDecisionRecord {
   };
 }
 
-/** 번호의 지금 결정(취소되지 않은 가장 나중 줄)을 고르는 조건이다. 목록 조회와 단건 조회가 같은 규칙을 쓴다. */
-function currentDecisionOf(number: SQL): SQL {
-  return sql`(
-    select current_link.workspace_id
-      from app.business_number_link current_link
-     where current_link.business_number = ${number} and current_link.cancelled_at is null
-     order by current_link.business_number_link_id desc
-     limit 1)`;
-}
-
-export class DrizzleNumberLinkStore implements NumberLinkStore, FirmDescriber {
+export class DrizzleNumberLinkStore implements NumberLinkStore {
   async lockNumber(transaction: TransactionHandle, businessNumber: string): Promise<void> {
     // 이름 공간 문자열을 섞어 다른 advisory lock과 키가 겹치지 않게 한다.
     await execute(transaction, sql`select pg_advisory_xact_lock(hashtextextended(${`business_number_link:${businessNumber}`}, 0))`);
   }
 
-  async findRegistration(transaction: TransactionHandle, registeredBusinessId: bigint): Promise<NumberRegistrationRecord | null> {
-    const [row] = rows<RegistrationRow>(await execute(transaction, sql`
-      select ${REGISTRATION_COLUMNS}
+  async findRegisteredNumber(transaction: TransactionHandle, registeredBusinessId: bigint): Promise<string | null> {
+    const [row] = rows<{ business_number: string }>(await execute(transaction, sql`
+      select registration.business_number
         from app.registered_business registration
-        join app.workspace workspace on workspace.workspace_id = registration.workspace_id
        where registration.registered_business_id = ${registeredBusinessId}::bigint and registration.revoked_at is null`));
-    return row === undefined ? null : registrationOf(row);
+    return row?.business_number ?? null;
   }
 
-  async listRegistrations(transaction: TransactionHandle, businessNumber: string): Promise<readonly NumberRegistrationRecord[]> {
-    return rows<RegistrationRow>(await execute(transaction, sql`
-      select ${REGISTRATION_COLUMNS}
-        from app.registered_business registration
-        join app.workspace workspace on workspace.workspace_id = registration.workspace_id
-       where registration.business_number = ${businessNumber} and registration.revoked_at is null
-       order by registration.registered_at, registration.registered_business_id`)).map(registrationOf);
-  }
-
-  async listStandings(transaction: TransactionHandle, workspaceId: bigint): Promise<readonly NumberStandingRecord[]> {
+  async workspaceNames(transaction: TransactionHandle, workspaceIds: readonly bigint[]): Promise<ReadonlyMap<bigint, string>> {
     const result = await execute(transaction, sql`
-      select mine.registered_business_id::text as registered_business_id,
-             mine.business_number,
-             ${currentDecisionOf(sql`mine.business_number`)}::text as decided_workspace_id,
-             (select json_agg(json_build_object(
-                       'workspace_id', other.workspace_id::text,
-                       'registered_business_id', other.registered_business_id::text)
-                     order by other.registered_at, other.registered_business_id)
-                from app.registered_business other
-               where other.business_number = mine.business_number and other.revoked_at is null) as registrations
-        from app.registered_business mine
-       where mine.workspace_id = ${workspaceId}::bigint and mine.revoked_at is null
-       order by mine.registered_at, mine.registered_business_id`);
-    return rows<StandingRow>(result).map((row) => ({
-      registeredBusinessId: bigintValue(row.registered_business_id),
-      businessNumber: row.business_number,
-      decidedWorkspaceId: row.decided_workspace_id === null ? null : bigintValue(row.decided_workspace_id),
-      registrations: row.registrations.map((entry) => ({
-        workspaceId: bigintValue(entry.workspace_id),
-        registeredBusinessId: bigintValue(entry.registered_business_id),
-      })),
-    }));
+      select workspace.workspace_id::text as workspace_id, workspace.name
+        from app.workspace workspace
+       where workspace.workspace_id = any(${bigintArrayLiteral(workspaceIds)}::bigint[])`);
+    return new Map(rows<{ workspace_id: string; name: string }>(result).map((row) => [bigintValue(row.workspace_id), row.name]));
+  }
+
+  async findFirm(transaction: TransactionHandle, businessNumber: string): Promise<FirmDescription | null> {
+    // 번호 하나가 업체 둘을 가리키면 고르지 않는다. 등록 사업장의 업체 대조와 같은 규칙이다(ADR 0033 §1).
+    const [row] = rows<{ supplier_party_id: string; supplier_label: string | null; business_number_code: string | null }>(
+      await execute(transaction, sql`
+        select party.supplier_party_id::text as supplier_party_id,
+               label.supplier_label,
+               number.code as business_number_code
+          from ${supplierPartyOf(sql`${businessNumber}::char(10)`)} matched
+          join core.supplier_party party on party.supplier_party_id = matched.supplier_party_id
+          left join core.code_value number on number.code_value_id = party.business_number_code_value_id
+          left join ${latestSupplierLabelLateral(sql`party.supplier_party_id`, null)} label on true
+         where matched.supplier_party_count = 1`));
+    return row === undefined ? null : {
+      supplierPartyId: bigintValue(row.supplier_party_id),
+      supplierLabel: observedLabel(row.supplier_label),
+      businessNumber: observedBusinessNumber(row.business_number_code),
+    };
   }
 
   async findLatestDecision(transaction: TransactionHandle, businessNumber: string): Promise<NumberLinkDecisionRecord | null> {
-    return this.oneDecision(transaction, sql`link.business_number = ${businessNumber}`);
+    return this.oneDecision(transaction, sql`
+        from app.business_number_link link
+       where link.business_number = ${businessNumber}
+       order by link.business_number_link_id desc
+       limit 1`);
   }
 
   async findCurrentDecision(transaction: TransactionHandle, businessNumber: string): Promise<NumberLinkDecisionRecord | null> {
-    return this.oneDecision(transaction, sql`link.business_number = ${businessNumber} and link.cancelled_at is null`);
+    return this.oneDecision(transaction, sql`from (${currentNumberLinkQuery(sql`${businessNumber}`)}) link`);
   }
 
   async findDecision(transaction: TransactionHandle, businessNumberLinkId: bigint): Promise<NumberLinkDecisionRecord | null> {
-    return this.oneDecision(transaction, sql`link.business_number_link_id = ${businessNumberLinkId}::bigint`);
+    return this.oneDecision(transaction, sql`
+        from app.business_number_link link
+       where link.business_number_link_id = ${businessNumberLinkId}::bigint`);
   }
 
   async insertDecision(transaction: TransactionHandle, input: {
@@ -194,36 +150,9 @@ export class DrizzleNumberLinkStore implements NumberLinkStore, FirmDescriber {
        where business_number_link_id = ${input.businessNumberLinkId}::bigint and cancelled_at is null`);
   }
 
-  async describe(transaction: TransactionHandle, supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, FirmDescription>> {
-    if (supplierPartyIds.length === 0) return new Map();
-    const ids = sql.join(supplierPartyIds.map((id) => sql`${id}::bigint`), sql`, `);
-    const result = await execute(transaction, sql`
-      select party.supplier_party_id::text as supplier_party_id,
-             label.supplier_label,
-             number.code as business_number_code
-        from core.supplier_party party
-        left join core.code_value number on number.code_value_id = party.business_number_code_value_id
-        left join ${latestSupplierLabelLateral(sql`party.supplier_party_id`, null)} label on true
-       where party.supplier_party_id in (${ids})`);
-    const described = new Map<bigint, FirmDescription>();
-    for (const row of rows<{ supplier_party_id: string; supplier_label: string | null; business_number_code: string | null }>(result)) {
-      const supplierPartyId = bigintValue(row.supplier_party_id);
-      described.set(supplierPartyId, {
-        supplierPartyId,
-        supplierLabel: observedLabel(row.supplier_label),
-        businessNumber: observedBusinessNumber(row.business_number_code),
-      });
-    }
-    return described;
-  }
-
-  private async oneDecision(transaction: TransactionHandle, where: SQL): Promise<NumberLinkDecisionRecord | null> {
-    const [row] = rows<DecisionRow>(await execute(transaction, sql`
-      select ${DECISION_COLUMNS}
-        from app.business_number_link link
-       where ${where}
-       order by link.business_number_link_id desc
-       limit 1`));
+  /** `from`은 결정 줄 하나를 `link`라는 이름으로 내는 절이다. */
+  private async oneDecision(transaction: TransactionHandle, from: SQL): Promise<NumberLinkDecisionRecord | null> {
+    const [row] = rows<DecisionRow>(await execute(transaction, sql`select ${DECISION_COLUMNS} ${from}`));
     return row === undefined ? null : decisionOf(row);
   }
 }

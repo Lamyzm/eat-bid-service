@@ -71,7 +71,7 @@ describe("monitoring.notification 스키마", () => {
     expect(checks).toContain("monitoring_notification_error_only_on_failure");
   });
 
-  test("운영 사건 번호는 새 고객 알림 행에만 붙는다", () => {
+  test("운영 사건 번호는 새 고객과 칸 초과 알림 행에만 붙는다", () => {
     const checks = checkNames(monitoringNotification);
 
     expect(checks).toContain("monitoring_notification_operator_event_only_on_new_customer");

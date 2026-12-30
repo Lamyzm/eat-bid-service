@@ -11,6 +11,7 @@ import type {
   OperatorSharedSummary,
   OperatorSharedUncountable
 } from '@/api/operator';
+import { formatCount } from '@/shared/lib/number-format';
 
 export const STANDING_TEXT: Readonly<Record<OperatorSharedStanding, string>> = {
   active: '이용 중',
@@ -19,7 +20,6 @@ export const STANDING_TEXT: Readonly<Record<OperatorSharedStanding, string>> = {
 };
 
 export const UNCOUNTABLE_TARGET_TEXT = '넣을 지역을 정하면 볼 수 있어요';
-export const SET_AREA_TEXT = '넣을 지역 정하기';
 export const NO_COUNTERPART_TEXT = '함께 넣은 고객이 없어요';
 export const BY_AREA_TEXT = '넣을 지역 기준';
 /** 공고 집합이 없는 상대다. `셀 수 없는`은 `셀 수 없이 많은`으로 들려 할 일을 말하는 꼴로 쓴다. */
@@ -91,7 +91,7 @@ export function sharedSummaryText(summary: OperatorSharedSummary): string | null
  */
 function topSummary(top: OperatorSharedCounterpart): string {
   const who = `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]})`;
-  const count = `${top.counterpartAttemptCount}건 중 ${top.sharedCount}건(${percentText(top.sharedCount, top.counterpartAttemptCount)})`;
+  const count = `${formatCount(top.counterpartAttemptCount)} 중 ${formatCount(top.sharedCount)}(${percentText(top.sharedCount, top.counterpartAttemptCount)})`;
   if (top.counterpartBasis === 'areas') {
     const theirs = `${who}이 넣을 지역의 공고 ${count}`;
     return top.ownBasis === 'areas'
@@ -104,8 +104,8 @@ function topSummary(top: OperatorSharedCounterpart): string {
 }
 
 /** `투찰 24건 중 21건(88%)`. 건수와 비율을 함께 쓴다 — `24건 중 88%`는 읽다가 멈춘다. */
-function shareCount(basis: OperatorSharedBasis, whole: number, part: number): string {
-  return `${basisNoun(basis)} ${whole}건 중 ${part}건(${percentText(part, whole)})`;
+export function shareCount(basis: OperatorSharedBasis, whole: number, part: number): string {
+  return `${basisNoun(basis)} ${formatCount(whole)} 중 ${formatCount(part)}(${percentText(part, whole)})`;
 }
 
 export interface CounterpartLine {
@@ -136,7 +136,7 @@ export function counterpartLine(
   return {
     name: counterpartName(counterpart),
     standing: STANDING_TEXT[counterpart.customer.standing],
-    shared: `${anyByArea(counterpart) ? '겹치는' : '함께 넣은'} 공고 ${counterpart.sharedCount}건`,
+    shared: `${anyByArea(counterpart) ? '겹치는' : '함께 넣은'} 공고 ${formatCount(counterpart.sharedCount)}`,
     theirShare: `${counterpartName(counterpart)} ${shareCount(counterpart.counterpartBasis, counterpart.counterpartAttemptCount, counterpart.sharedCount)}`,
     ownShare: `${businessName} ${shareCount(counterpart.ownBasis, counterpart.ownAttemptCount, counterpart.sharedCount)}`,
     last: `${anyByArea(counterpart) ? '최근 겹친 날' : '최근 함께 넣은 날'} ${dayText(counterpart.lastSharedOn, todayYear)}`,

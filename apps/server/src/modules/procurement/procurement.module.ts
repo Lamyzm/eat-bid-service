@@ -25,7 +25,6 @@ import type { ValueCheckScoreReader } from "./application/value-check-score-read
 import type { LearnedPickFirmsReader, LearnedPickReader } from "./application/learned-pick-reader";
 import { AccountLearnedFirmReader } from "./application/account-learned-firm";
 import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
-import type { NumberLinkStore } from "./application/number-link-store";
 import { LearnedPickModule } from "./learned-pick.module";
 import { BusinessAreaModule } from "./business-area.module";
 import { ValueCheckModule } from "./value-check.module";
@@ -225,7 +224,6 @@ import {
   SEGMENT_MARKET_READER,
   VALUE_CHECK_SCORE_READER,
   MORNING_HABIT_READER,
-  NUMBER_LINK_STORE,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
   REGISTERED_BUSINESS_READER,
@@ -445,19 +443,18 @@ const warmPastSplitsProvider = {
 const decideLearnedPickProvider = {
   provide: DecideLearnedPick,
   inject: [
-    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE, LEARNED_PICK_READER, DecideMarketPick,
-    ValueReads, DecideFirmValueModels,
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, LEARNED_PICK_DESIGNATION_STORE, LEARNED_PICK_READER, DecideMarketPick, ValueReads,
+    DecideFirmValueModels,
   ],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
-    links: NumberLinkStore,
     designations: LearnedPickDesignationStore,
     reader: LearnedPickFirmsReader,
     decideMarketPick: DecideMarketPick,
     reads: ValueReads,
     decideModels: DecideFirmValueModels,
-  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick, reads, decideModels),
+  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, designations), reader, decideMarketPick, reads, decideModels),
 };
 
 // 오늘 투찰은 관심 지역을 query가 아니라 저장소에서 읽고(조합 건수와 같은 이유), 맞춤 배수는 공고 상세와 같은 결정 하나를 쓴다.

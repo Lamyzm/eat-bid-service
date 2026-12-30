@@ -44,7 +44,7 @@ async function withServer(grants: OperatorGrantReader, run: (server: Server) => 
 const origin = "http://localhost:3000";
 const operations = operatorNumberLinkV1Operations;
 const designatePath = operations.designateLearnedFirm.buildPath({ path: undefined });
-const previewPath = operations.previewNumberLink.buildPath({ path: { registeredBusinessId: "10" } });
+const previewPath = operations.previewNumberLink.buildPath({ path: { registeredBusinessId: "10" }, query: { workspaceId: "5" } });
 const linkPath = operations.linkBusinessNumber.buildPath({ path: { registeredBusinessId: "10" } });
 const relinkPath = operations.relinkBusinessNumber.buildPath({ path: { registeredBusinessId: "10" } });
 const cancelPath = operations.cancelNumberLink.buildPath({ path: { businessNumberLinkId: "3" } });
@@ -57,7 +57,7 @@ describe("운영자 학습 업체·연결 계정 HTTP 경계", () => {
         .toBe(403);
       expect((await request(server).get(previewPath)).status).toBe(403);
       for (const path of [linkPath, relinkPath, cancelPath]) {
-        expect((await request(server).post(path).set("origin", origin).send()).status).toBe(403);
+        expect((await request(server).post(path).set("origin", origin).send({ workspaceId: "5" })).status).toBe(403);
       }
     });
   });
@@ -67,8 +67,14 @@ describe("운영자 학습 업체·연결 계정 HTTP 경계", () => {
       expect((await request(server).post(designatePath).set("origin", origin).send({ workspaceId: "1" })).status).toBe(400);
       expect((await request(server).post(designatePath).set("origin", origin)
         .send({ workspaceId: "1", supplierPartyId: "8001", actorPrincipalId: "11" })).status).toBe(400);
+      // 어느 계정의 묶음으로 옮길지 없이는 정하지 않는다. 사업자번호를 함께 실어도 받지 않는다.
+      for (const path of [linkPath, relinkPath]) {
+        expect((await request(server).post(path).set("origin", origin).send()).status).toBe(400);
+        expect((await request(server).post(path).set("origin", origin).send({ workspaceId: "5", businessNumber: "9000000016" })).status).toBe(400);
+      }
+      expect((await request(server).get("/api/v1/operator/registered-businesses/10/number-link-preview")).status).toBe(400);
       // 경로 빌더는 틀린 번호를 만들지 않으므로 손으로 쓴 경로로 보낸다. 사업자번호 모양도 경로 값이 되지 않는다.
-      expect((await request(server).get("/api/v1/operator/registered-businesses/0/number-link-preview")).status).toBe(400);
+      expect((await request(server).get("/api/v1/operator/registered-businesses/0/number-link-preview?workspaceId=5")).status).toBe(400);
       expect((await request(server).post("/api/v1/operator/number-links/abc/cancellation").set("origin", origin).send()).status)
         .toBe(400);
     });
@@ -79,8 +85,8 @@ describe("운영자 학습 업체·연결 계정 HTTP 경계", () => {
       for (const response of [
         await request(server).post(designatePath).set("origin", origin).send({ workspaceId: "1", supplierPartyId: "8001" }),
         await request(server).get(previewPath),
-        await request(server).post(linkPath).set("origin", origin).send(),
-        await request(server).post(relinkPath).set("origin", origin).send(),
+        await request(server).post(linkPath).set("origin", origin).send({ workspaceId: "5" }),
+        await request(server).post(relinkPath).set("origin", origin).send({ workspaceId: "5" }),
         await request(server).post(cancelPath).set("origin", origin).send(),
       ]) {
         expect(response.status).toBe(503);

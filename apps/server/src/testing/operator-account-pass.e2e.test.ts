@@ -8,7 +8,7 @@ import { operatorAccountPassV1Operations } from "@eatbid/contracts";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
 import type { AccountRepository } from "../modules/account/application/account-repository";
-import type { AccountPassStore } from "../modules/entitlement/application/account-pass-store";
+import type { AccountPassStore, LockedAccountPasses } from "../modules/entitlement/application/account-pass-store";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 
@@ -101,6 +101,27 @@ describe("운영자 계정 이용권 HTTP 경계", () => {
       })).status).toBe(400);
     });
     expect(calls).toEqual([]);
+  });
+
+  test("발급 요청의 사업장 칸 수가 이용권과 같은 거래로 넘어가고, 칸 수를 모르는 요청도 그대로 통한다", async () => {
+    const saved: number[] = [];
+    const locked = {
+      history: { workspaceId: 4n, passes: [], events: [] },
+      insert: async () => undefined,
+      businessSlots: async () => ({ slots: null, activeBusinessCount: 2 }),
+      setBusinessSlots: async (input: { readonly slots: number }) => void saved.push(input.slots),
+    } as unknown as LockedAccountPasses;
+    const store: AccountPassStore = { ...countingStore([]), change: async (_ids, work) => work(new Map([[4n, locked]])) };
+    await withServer({ grants: granted, store }, async (server) => {
+      const post = (body: object) => request(server).post(passPath("4")).set("origin", origin).send(body);
+      expect((await post({ ...grantBody, businessSlots: 6 })).status).toBe(200);
+      const old = await post(grantBody);
+      expect(old.status).toBe(200);
+      // 옛 화면이 모르는 key를 거절하므로 이용권 응답에는 칸 수를 싣지 않는다.
+      expect(JSON.stringify(old.body)).not.toContain("lots");
+      expect((await post({ ...grantBody, businessSlots: 51 })).status).toBe(400);
+      expect(saved).toEqual([6, 2]);
+    });
   });
 
   test("운영자는 계정 판을 읽고, 없는 계정은 404, 저장소 장애는 503이다", async () => {

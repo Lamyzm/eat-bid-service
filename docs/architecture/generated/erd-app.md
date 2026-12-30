@@ -1,12 +1,19 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261230103542_learned_pick_ticket_multiples/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261230161108_value_split_business_number/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261230103542_learned_pick_ticket_multiples`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 44개.
+Drizzle 마이그레이션 `20261230161108_value_split_business_number`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 45개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
 ```mermaid
 erDiagram
+    account_business_slot_change {
+        bigint account_business_slot_change_id PK
+        bigint workspace_id FK
+        integer slots
+        bigint changed_by_principal_id FK
+        timestamptz changed_at
+    }
     account_pass {
         bigint account_pass_id PK
         bigint workspace_id FK
@@ -210,6 +217,8 @@ erDiagram
         text eat_firm_name
         bigint_array same_number_workspace_ids
         timestamptz account_pass_ends_at
+        integer active_business_count
+        integer business_slots
     }
     operator_firm_phone {
         bigint supplier_party_id PK
@@ -331,9 +340,11 @@ erDiagram
         bigint value_split_assignment_id PK
         bigint workspace_id FK, UK
         bigint registered_business_id FK, UK
+        char_10 business_number UK
         bigint auction_attempt_id UK
         numeric_18_2 base_amount UK
         integer assignment_sequence UK
+        integer ordering_bid_count
         numeric_6_3 floor_rate
         integer multiple_ten_thousandths
         numeric_18_2 amount UK
@@ -413,6 +424,7 @@ erDiagram
     market_seat ||--o{ auction_amount_assignment : "market_seat_id"
     market_seat ||--o{ market_seat_event : "market_seat_id"
     operator_note ||--o{ operator_follow_up_change : "operator_note_id"
+    principal ||--o{ account_business_slot_change : "changed_by_principal_id"
     principal ||--o{ account_pass : "canceled_by_principal_id"
     principal ||--o{ account_pass : "created_by_principal_id"
     principal ||--o{ account_pass_event : "actor_principal_id"
@@ -454,6 +466,7 @@ erDiagram
     registered_business ||--o{ registered_business_eligibility_area : "registered_business_id"
     registered_business ||--o{ registered_business_location : "registered_business_id"
     registered_business ||--o{ value_split_assignment : "registered_business_id"
+    workspace ||--o{ account_business_slot_change : "workspace_id"
     workspace ||--o{ account_pass : "workspace_id"
     workspace ||--o{ account_pass_event : "workspace_id"
     workspace ||--o{ auction_amount_assignment : "workspace_id"

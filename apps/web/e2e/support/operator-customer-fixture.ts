@@ -1,13 +1,14 @@
 /**
- * @module 책임: 운영 고객 한 명 화면(고객 번호 7)이 서버에서 읽는 고객·이용권·연락처 세 operation을 재현하는 브라우저 검증 전용
- * fixture 응답기다(#1176). 사업장 표의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 업체와 이어진 사업장 하나와 이어지지 않은
- * 사업장 둘(업체를 못 찾음·같은 번호 고객 있음)을 둔다. 제품 코드는 import하지 않는다.
+ * @module 책임: 운영 고객 한 명 화면(고객 번호 7)이 서버에서 읽는 고객·이용권·연락처·사업장 칸 수 네 operation을 재현하는 브라우저 검증 전용
+ * fixture 응답기다(#1176). 고른 사업장의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 업체와 이어진 사업장 하나와 이어지지 않은
+ * 사업장 둘(업체를 못 찾음·같은 번호 고객 있음)을 둔다. 칸은 둘이라 나중에 등록한 셋째가 칸을 넘는다(#1445). 제품 코드는 import하지 않는다.
  *
  * 고객 번호 7만 답한다. 다른 번호는 읽기가 끊긴 경우를 검사하는 `operator-admin-failure-fixture.ts`가 계속 맡는다.
  * 업체와 번호는 합성이다. 실제 납품업체의 사업자등록번호를 쓰지 않는다.
  */
 import {
   operatorAccountPassV1Operations,
+  operatorBusinessSlotsV1Operations,
   operatorCustomerV1Operations
 } from '@eatbid/contracts/api/v1/operator';
 
@@ -21,6 +22,7 @@ const AS_OF = '2026-12-20T03:00:00Z';
 const customerOperation = operatorCustomerV1Operations.getOperatorCustomer;
 const contactPhoneOperation = operatorCustomerV1Operations.getOperatorCustomerContactPhone;
 const passOperation = operatorAccountPassV1Operations.getOperatorAccountPass;
+const slotsOperation = operatorBusinessSlotsV1Operations.getOperatorBusinessSlots;
 
 function pathOf(openApiPath: string): string {
   return openApiPath.replace('{workspaceId}', CUSTOMER_WORKSPACE_ID);
@@ -67,7 +69,7 @@ export function operatorCustomerResponse(request: Request): Response | undefined
             monthBidCount: 0,
             status: 'unobserved'
           },
-          // 가장 넓은 줄이다 — 긴 상호, 두 자리 공고 수, 같은 번호 고객과 빼기 조치가 한 줄에 겹쳐도 표가 판 안에 드는지 본다.
+          // 칸을 넘은 사업장이다. 긴 상호와 `초과`, 같은 번호 고객 둘이 겹쳐도 칸이 옆으로 넘치지 않는지 본다.
           {
             registeredBusinessId: '703',
             businessNumber: '9000000511',
@@ -76,6 +78,15 @@ export function operatorCustomerResponse(request: Request): Response | undefined
             supplierPartyId: null,
             learned: false,
             sameNumberWorkspaceIds: ['9', '12'],
+            // 서버는 물은 화면에만 이름을 싣는다. 화면이 묻지 않으면 번호로 보여 시험이 진다.
+            ...(searchParams.get('include') === 'same-number-customers'
+              ? {
+                  sameNumberCustomers: [
+                    { workspaceId: '9', operatorName: '김가온' },
+                    { workspaceId: '12', operatorName: null }
+                  ]
+                }
+              : {}),
             monthBidCount: 12,
             status: 'same-number'
           }
@@ -111,6 +122,23 @@ export function operatorCustomerResponse(request: Request): Response | undefined
           }
         ],
         events: [],
+        asOf: AS_OF
+      })
+    );
+  if (pathname === pathOf(slotsOperation.openApiPath))
+    return Response.json(
+      slotsOperation.successResponses[200].schema.parse({
+        workspaceId: CUSTOMER_WORKSPACE_ID,
+        slots: 2,
+        activeBusinessCount: 3,
+        changes: [
+          {
+            slots: 2,
+            previousSlots: null,
+            changedAt: '2026-12-20T03:00:00Z',
+            actorPrincipalId: '1'
+          }
+        ],
         asOf: AS_OF
       })
     );
