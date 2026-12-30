@@ -12,7 +12,7 @@ import type { NumberGroupReader } from "../../application/number-group-reader";
 import type { NumberGroupFacts, NumberRegistration } from "../../domain/number-group";
 
 /** 번호와 등록 기록의 짝마다 한 줄이다. 등록 기록이 없는 번호는 등록 열이 null인 한 줄이다. */
-type FactRow = Readonly<{
+export type NumberFactRow = Readonly<{
   business_number: string;
   decided_workspace_id: string | null;
   registered_business_id: string | null;
@@ -23,7 +23,7 @@ type FactRow = Readonly<{
 }>;
 
 // 시각을 UTC 글자로 좁혀 받는다. driver의 시간 표현을 다룰 수 있는 파일은 `drizzle-auction-reader.ts` 하나다(AGENTS 17).
-const UTC_INSTANT_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
+export const UTC_INSTANT_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
 
 export class DrizzleNumberGroupReader implements NumberGroupReader {
   async readFacts(
@@ -32,25 +32,30 @@ export class DrizzleNumberGroupReader implements NumberGroupReader {
   ): Promise<ReadonlyMap<string, NumberGroupFacts>> {
     if (query.businessNumbers.length === 0) return new Map();
     const result = await (transactionDatabase(transaction) as AuctionReadDatabase).execute(numberGroupFactsQuery(query));
-    const facts = new Map<string, { decidedWorkspaceId: bigint | null; registrations: NumberRegistration[] }>();
-    for (const row of Array.isArray(result) ? result as FactRow[] : []) {
-      const entry = facts.get(row.business_number) ?? {
-        decidedWorkspaceId: row.decided_workspace_id === null ? null : bigintValue(row.decided_workspace_id),
-        registrations: [],
-      };
-      if (row.registered_business_id !== null) {
-        entry.registrations.push({
-          registeredBusinessId: bigintValue(row.registered_business_id),
-          workspaceId: bigintValue(row.workspace_id),
-          registeredAt: Temporal.Instant.from(row.registered_at),
-          active: row.active,
-          accountHasPass: row.account_has_pass,
-        });
-      }
-      facts.set(row.business_number, entry);
-    }
-    return facts;
+    return numberGroupFactsOf(Array.isArray(result) ? result as NumberFactRow[] : []);
   }
+}
+
+/** 번호마다 줄을 모은다. 번호표도 같은 줄을 읽어 이것으로 모은다. */
+export function numberGroupFactsOf(rows: readonly NumberFactRow[]): ReadonlyMap<string, NumberGroupFacts> {
+  const facts = new Map<string, { decidedWorkspaceId: bigint | null; registrations: NumberRegistration[] }>();
+  for (const row of rows) {
+    const entry = facts.get(row.business_number) ?? {
+      decidedWorkspaceId: row.decided_workspace_id === null ? null : bigintValue(row.decided_workspace_id),
+      registrations: [],
+    };
+    if (row.registered_business_id !== null) {
+      entry.registrations.push({
+        registeredBusinessId: bigintValue(row.registered_business_id),
+        workspaceId: bigintValue(row.workspace_id),
+        registeredAt: Temporal.Instant.from(row.registered_at),
+        active: row.active,
+        accountHasPass: row.account_has_pass,
+      });
+    }
+    facts.set(row.business_number, entry);
+  }
+  return facts;
 }
 
 /**
@@ -67,14 +72,12 @@ export function currentNumberLinkQuery(businessNumber: SQL): SQL {
 }
 
 /**
- * 번호는 등록 표와 결정 표의 열과 같은 `char(10)`으로 견준다. 뺀 등록(`revoked_at`)도 읽는다 — 다시 등록하면 새 줄이 생기므로 처음 등록한 시각은
- * 뺀 줄에만 남아 있다. 이용권은 계정 이용권 판정(`holdsActivePass`)과 같은 반열림 `[시작, 끝)`이고 취소한 줄은 세지 않는다.
+ * 등록 줄(`registration`)에서 묶음을 정하는 열이다. 이용권은 계정 이용권 판정(`holdsActivePass`)과 같은 반열림 `[시작, 끝)`이고 취소한 줄은 세지 않는다.
+ * 번호표도 이 열로 묶음을 정한다. 둘이 다르면 운영자 화면이 말하는 묶음과 실제로 값을 나누는 묶음이 어긋난다.
  */
-export function numberGroupFactsQuery(query: Parameters<NumberGroupReader["readFacts"]>[1]): SQL {
-  const at = sql`${query.at.toString()}::timestamptz`;
+export function registrationFactColumns(at: Temporal.Instant): SQL {
+  const instant = sql`${at.toString()}::timestamptz`;
   return sql`
-    select asked.business_number,
-           decision.workspace_id::text as decided_workspace_id,
            registration.registered_business_id::text as registered_business_id,
            registration.workspace_id::text as workspace_id,
            to_char(registration.registered_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as registered_at,
@@ -82,8 +85,19 @@ export function numberGroupFactsQuery(query: Parameters<NumberGroupReader["readF
            exists (
              select 1 from app.account_pass pass
               where pass.workspace_id = registration.workspace_id and pass.canceled_at is null
-                and pass.starts_at <= ${at} and pass.ends_at > ${at}
-           ) as account_has_pass
+                and pass.starts_at <= ${instant} and pass.ends_at > ${instant}
+           ) as account_has_pass`;
+}
+
+/**
+ * 번호는 등록 표와 결정 표의 열과 같은 `char(10)`으로 견준다. 뺀 등록(`revoked_at`)도 읽는다 — 다시 등록하면 새 줄이 생기므로 처음 등록한 시각은
+ * 뺀 줄에만 남아 있다.
+ */
+export function numberGroupFactsQuery(query: Parameters<NumberGroupReader["readFacts"]>[1]): SQL {
+  return sql`
+    select asked.business_number,
+           decision.workspace_id::text as decided_workspace_id,
+           ${registrationFactColumns(query.at)}
       from unnest(${textArrayLiteral([...new Set(query.businessNumbers)])}::char(10)[]) as asked(business_number)
       left join lateral (${currentNumberLinkQuery(sql`asked.business_number`)}) decision on true
       left join app.registered_business registration on registration.business_number = asked.business_number

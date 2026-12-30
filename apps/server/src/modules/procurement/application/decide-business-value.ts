@@ -56,16 +56,28 @@ export type BusinessValueRecord =
   | { readonly kind: "value"; readonly method: "national-rule"; readonly position: Position; readonly source: { readonly kind: "rule" } }
   | {
     /**
-     * 한 계정의 사업장끼리 나눠 배정한 값이다(ADR 0142). `method`는 배정할 때 그 사업장이 받던 방법이고, 자기 기록이 부족한 사업장이 형제 사업장의
-     * 시장 기록으로 고른 값을 받았으면 `market-pick`이다. 근거와 장부 줄은 배정 기록에서 온다.
+     * 사업장끼리 나눠 배정한 값이다(ADR 0142·0148). `method`는 배정할 때 그 사업장이 받던 방법이고, 자기 기록이 부족한 사업장이 형제 사업장의
+     * 기록으로 고른 값을 받았으면 그 방법이다. 근거와 장부 줄은 배정 기록에서 온다.
      */
     readonly kind: "value";
     readonly method: AssignedValueMethod;
     readonly position: Position;
     readonly source: {
       readonly kind: "assigned";
+      /** 배정할 때의 모형이나 규칙 버전이다. 장부 줄을 남기지 않는 값도 옛 확장 칸에 버전을 말해야 한다. */
+      readonly methodVersion: string;
       readonly entry: BidDisplayEntry | null;
     };
+  }
+  | {
+    /**
+     * 배정하지 않고 낸 업체 값이다(ADR 0148 결정 10). 스위치를 켜기 전에 본 공고의 값과, 번호 없이 마감된 공고에서 그 업체가 원래 받을 값이다. 배정과
+     * 나눈 까닭은 화면이 배정을 "마감 전에 보인 값"으로 읽기 때문이다.
+     */
+    readonly kind: "value";
+    readonly method: Exclude<AssignedValueMethod, "national-rule">;
+    readonly position: Position;
+    readonly source: { readonly kind: "unassigned"; readonly methodVersion: string; readonly entry: BidDisplayEntry };
   }
   | { readonly kind: "no-pass" }
   /**
@@ -252,7 +264,7 @@ export function businessValueLedgerEntries(
   const entries: BidDisplayEntry[] = [];
   for (const value of values) {
     if (value.kind !== "value") continue;
-    if (value.source.kind === "assigned" && value.source.entry !== null) entries.push(value.source.entry);
+    if ((value.source.kind === "assigned" || value.source.kind === "unassigned") && value.source.entry !== null) entries.push(value.source.entry);
     if (value.source.kind === "learned-firm") {
       const entry = learnedDisplayEntry(auctionAttemptId, floorRate, value.source.decision, value.source.firm);
       if (entry !== null) entries.push(entry);
