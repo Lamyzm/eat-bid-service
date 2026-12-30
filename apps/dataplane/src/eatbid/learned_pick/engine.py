@@ -3,11 +3,14 @@
 흐름(연구 `scorectx`·`methods.make_attn_method`): 업체 기억 = 직전 석 달 자기 하한 90% 공고(70건 미만이면 값 없음, B0와 같은
 조건) → 기억 곡선·기억 특징 → 대상 특징 → 짝 특징(+겹침) → 주의 무게 → 예측 곡선 → B0 곡선과 λ로 섞은 곡선의 가장 높은 칸
 (같으면 낮은 배수). 공고마다 따로 정해지므로 대상 공고 묶음의 크기·순서가 값을 바꾸지 않는다(연구 2026-12-05 시험).
+
+고른 배수 뒤에 이어 줄 값의 목록(`pick_with_tickets`)은 같은 흐름이 매긴 회차 무게를 `tickets`에 넘겨 만든다. 재생 성적(`value_check`)은
+고른 배수만 쓰므로 `pick`을 부른다.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,8 +25,14 @@ from eatbid.learned_pick.grid import (
     WINDOW_MONTHS,
 )
 from eatbid.learned_pick.market import AuctionInput, PastMarket, observable_columns
-from eatbid.learned_pick.model import AttentionWeights, pair_features, predict_curves
+from eatbid.learned_pick.model import (
+    AttentionWeights,
+    attention_weights,
+    pair_features,
+    predict_curves,
+)
 from eatbid.learned_pick.overlap import OverlapIndex
+from eatbid.learned_pick.tickets import rivals_below, ticket_multiples
 
 # 대상 공고를 이만큼씩 나눠 짝 특징을 만든다. 공고마다 따로 정해지는 계산이라 값에는 영향이 없고 메모리만 줄인다.
 TARGET_CHUNK = 32
@@ -50,6 +59,14 @@ class LearnedPick:
     seat_value: float
     margin: float
     memory_rounds: int
+
+
+@dataclass(frozen=True, slots=True)
+class LearnedPickTickets:
+    """대상 공고 하나의 결과와 값 목록이다. 목록의 첫 값은 `pick.multiple`이다."""
+
+    pick: LearnedPick
+    multiples: tuple[int, ...]
 
 
 class LearnedPickEngine:
@@ -107,14 +124,45 @@ class LearnedPickEngine:
         memory = self.firm_memory(firm)
         if memory is None:
             return None
+        return [
+            pick for picks, _ in self._score(firm, memory, targets) for pick in picks
+        ]
+
+    def pick_with_tickets(
+        self, firm: int, targets: Sequence[AuctionInput]
+    ) -> list[LearnedPickTickets] | None:
+        """`pick`과 같은 결과에 공고마다 값 목록을 붙인다. 업체 기억이 70건 미만이면 None이다."""
+        memory = self.firm_memory(firm)
+        if memory is None:
+            return None
         if not targets:
             return []
+        below = rivals_below(self.market, firm, memory.rows)
+        mix = self.weights.mix
+        rounds = len(memory.rows)
+        return [
+            LearnedPickTickets(
+                pick=pick,
+                # 최종 곡선은 단순 평균과 주의 평균을 λ로 섞은 것이라, 회차 하나가 그 곡선에서 갖는 무게도 같은 식으로 섞인다.
+                multiples=ticket_multiples(
+                    below, mix * weight + (1.0 - mix) / rounds, pick.multiple
+                ),
+            )
+            for picks, attention in self._score(firm, memory, targets)
+            for pick, weight in zip(picks, attention, strict=True)
+        ]
+
+    def _score(
+        self, firm: int, memory: FirmMemory, targets: Sequence[AuctionInput]
+    ) -> Iterator[tuple[list[LearnedPick], npt.NDArray[np.float64]]]:
+        """대상 공고 묶음마다 (고른 결과, 그때의 (공고, 기억 회차) 주의 무게)를 낸다."""
+        if not targets:
+            return
         columns = observable_columns(targets)
         target = target_features(self.market, self.month_index, columns)
         overlap = self.overlap_index()
         base_curve = memory.curves.mean(0)
         mix = self.weights.mix
-        out: list[LearnedPick] = []
         for start in range(0, len(targets), TARGET_CHUNK):
             chunk = slice(start, min(len(targets), start + TARGET_CHUNK))
             sub = {k: v[chunk] for k, v in target.items()}
@@ -125,13 +173,13 @@ class LearnedPickEngine:
                 memory.rows,
             )
             pairs = pair_features(sub, memory.features, len(memory.curves), extra)
-            predicted = predict_curves(self.weights, pairs, memory.curves)
+            attention = attention_weights(self.weights, pairs)
+            predicted = predict_curves(attention, memory.curves)
             final = base_curve[None, :] + mix * (predicted - base_curve[None, :])
             best = np.argmax(final, axis=1)  # 같으면 낮은 배수
             ordered = np.sort(final, axis=1)
-            for i, g in enumerate(best.tolist()):
-                auction = targets[start + i]
-                out.append(
+            yield (
+                [
                     LearnedPick(
                         attempt_id=auction.attempt_id,
                         revision_id=auction.revision_id,
@@ -140,5 +188,9 @@ class LearnedPickEngine:
                         margin=float(ordered[i, -1] - ordered[i, -2]),
                         memory_rounds=len(memory.rows),
                     )
-                )
-        return out
+                    for i, (auction, g) in enumerate(
+                        zip(targets[chunk], best.tolist(), strict=True)
+                    )
+                ],
+                attention,
+            )
