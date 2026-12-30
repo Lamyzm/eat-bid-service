@@ -11,7 +11,14 @@ export function ApplicationLink() {
   const readiness = useReadiness();
   if (readiness.kind !== 'ready' || readiness.value.pass.state !== 'none') return null;
   return (
-    <Link href='/login/received' className={buttonVariants({ variant: 'neutral', size: 'sm' })}>
+    <Link
+      href='/login/received'
+      className={buttonVariants({
+        variant: 'neutral',
+        size: 'sm',
+        className: 'self-start'
+      })}
+    >
       신청 상태 보기
     </Link>
   );

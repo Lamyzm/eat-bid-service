@@ -57,7 +57,7 @@ describe("내 계정 operation 계약", () => {
   test("모든 개인 operation이 403 경로를 계약에 표현한다", () => {
     // 403이 나오는 경로는 넷이다. 신뢰하지 않는 Origin의 상태 변경, 초기화 미완료, 남의 워크스페이스,
     // owner 권한 부족. 계약이 이 status를 숨기면 소비자가 처리할 수 없는 실패가 된다.
-    expect(meV1Operations.initializeCurrentAccount.problemStatuses).toEqual([401, 403, 500, 503]);
+    expect(meV1Operations.initializeCurrentAccount.problemStatuses).toEqual([400, 401, 403, 409, 500, 503]);
     // 목록 조회는 업체명 opt-in query를 받으므로 query 형식 오류 400도 있다.
     expect(meV1Operations.listMyBusinesses.problemStatuses).toEqual([400, 401, 403, 500, 503]);
   });

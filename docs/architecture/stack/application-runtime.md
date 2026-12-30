@@ -14,9 +14,9 @@ gate가 통과하기 전에는 현재 상태로 기록하지 않는다.
 
 ## 현재 기준선
 
-root와 CI는 Node `24.20.0`, root는 pnpm `10.34.9`(`packageManager`), TypeScript `5.9.3`, Turborepo `2.10.12`를 exact로
+root와 CI는 Node `24.24.0`, root는 pnpm `10.34.10`(`packageManager`), TypeScript `5.9.3`, Turborepo `2.10.12`를 exact로
 고정한다. 현재 shell은 Node `24.2.0`이므로 이 환경의 engine warning이 있는 결과는 source 진단 증거이지
-release 증거가 아니다. CI는 Bun 1.2.22와 uv 0.12.6을 고정하고 Docker image는 digest로 고정한다. Python
+release 증거가 아니다. CI는 Bun 1.2.22와 uv 0.13.17을 고정하고 Docker image는 digest로 고정한다. Python
 setup action은 아직 3.12 계열만 선택하므로 exact patch binary 증거는 아니다.
 
 Server는 exact Nest 12 package(`12.0.0`/`12.0.1`), TypeScript `5.9.3`, `effect@4.0.0-rc.112`를 사용한다.
@@ -39,9 +39,9 @@ psycopg 3.3.4, pytest 9.1.1, Ruff 0.16.5, Pyright 1.1.411을 resolve한다.
 
 | 항목 | 저장소 선언 또는 resolve 상태 | 2026-09-01 확인 근거 | 결정 | 이유와 재검토 조건 |
 |---|---|---|---|---|
-| Node.js | root/CI exact `24.20.0`, 현재 shell 24.2.0 | [Node release policy](https://nodejs.org/en/about/previous-releases) | 출시 전 필수 | local 또는 CI의 exact patch에서 frozen install/test/typecheck/build/hard navigation을 다시 증명한다. Node 24 LTS 종료나 image patch 변경 시 재검토한다. |
+| Node.js | root/CI exact `24.24.0`, 현재 shell 24.2.0 | [Node release policy](https://nodejs.org/en/about/previous-releases) | 출시 전 필수 | local 또는 CI의 exact patch에서 frozen install/test/typecheck/build/hard navigation을 다시 증명한다. Node 24 LTS 종료나 image patch 변경 시 재검토한다. |
 | TypeScript | root/Server/Web exact `5.9.3` | [TypeScript 5.9 notes](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html) | 채택 | Next typegen 뒤 strict typecheck를 실행한다. compiler major 또는 strictness 변경 시 재검토한다. |
-| pnpm | `packageManager` exact `10.34.9`, engine `>=10.16.0 <11`(`minimumReleaseAge`가 동작하는 하한), frozen lock, `pnpm-workspace.yaml`의 `minimumReleaseAge` 4,320분 | [pnpm package manager field](https://pnpm.io/package_json#packagemanager), [minimumReleaseAge](https://pnpm.io/10.x/settings#minimumreleaseage) | 채택 | 유일한 workspace install/dependency 권위다. pnpm 설정은 `pnpm-workspace.yaml` 하나가 소유하고 workspace 패키지별 `.npmrc`는 두지 않는다(루트 설치에서 읽히지 않아 거짓 설정이 된다, #487). frozen install 결과가 lock과 달라지면 즉시 재검토한다. |
+| pnpm | `packageManager` exact `10.34.10`, engine `>=10.16.0 <11`(`minimumReleaseAge`가 동작하는 하한), frozen lock, `pnpm-workspace.yaml`의 `minimumReleaseAge` 4,320분 | [pnpm package manager field](https://pnpm.io/package_json#packagemanager), [minimumReleaseAge](https://pnpm.io/10.x/settings#minimumreleaseage) | 채택 | 유일한 workspace install/dependency 권위다. pnpm 설정은 `pnpm-workspace.yaml` 하나가 소유하고 workspace 패키지별 `.npmrc`는 두지 않는다(루트 설치에서 읽히지 않아 거짓 설정이 된다, #487). frozen install 결과가 lock과 달라지면 즉시 재검토한다. |
 | Turborepo | root exact `2.10.12` | [Turborepo releases](https://github.com/vercel/turbo/releases) | 채택 | task cache 정확성 실패 또는 major upgrade 시 재검토한다. |
 | Bun | root test가 사용하고 CI는 1.2.22 | [Bun releases](https://github.com/oven-sh/bun/releases) | 채택 | test runtime이며 workspace package manager가 아니다. Bun 변경이나 DOM 동작 차이 발생 시 재검토한다. |
 | Next.js | Web exact `16.4.6`(#487, 2026-12-10). 16.4.1은 medium 권고 7건 — GHSA-f3mh-rxg3-f5g2·GHSA-7qx7-33qx-rqx2·GHSA-pc58-hwjq-p385·GHSA-rhh4-g77r-r9qj·GHSA-vvgp-ww4w-46vf·GHSA-vc7v-qv4w-wrv8·GHSA-mfr8-8qww-v76h(모두 `<= 16.4.4`, 16.4.5에서 고침) — 에 걸렸고 16.4.6은 GitHub Advisory Database 조회에서 0건이다. 16.4.1은 production build 통과(2026-11-05). 16.3.8은 GHSA-2464-fhr4-w9xw(CRITICAL, Image 인증 없는 원격 코드 실행)·GHSA-673q-mjm6-r5xr·CVE-2026-94482(HIGH, DoS)로 release 이미지 스캔에서 거부됐다(EAT-373). 그 전 16.3.6은 CVE-2026-94483로 거부(EAT-334) | [GHSA-vcvr-r3jv-pc5j](https://github.com/advisories/GHSA-vcvr-r3jv-pc5j), CVE-2026-94483 | 채택 | Active LTS security release를 exact로 유지한다. 보안 release 또는 App Router major마다 재검토한다. |
@@ -63,7 +63,7 @@ psycopg 3.3.4, pytest 9.1.1, Ruff 0.16.5, Pyright 1.1.411을 resolve한다.
 | NestJS | exact runtime package 12.0.0/12.0.1, CLI 없음 | [Nest migration guide](https://docs.nestjs.com/migration-guide) | 채택 | runtime major와 TypeScript 5.9.3, compiled Node compatibility를 유지한다. CLI는 compatible lane에서만 재검토한다. |
 | Effect | exact `4.0.0-rc.112` | [Effect repository](https://github.com/Effect-TS/effect), [Effect runtime](https://effect.website/docs/runtime/) | 채택 | Nest 소유 `EffectRunner` 뒤에서 사용한다. request scoped runtime이나 두 번째 global Layer container를 만들지 않는다. |
 | Python | dataplane `>=3.12`, image digest pin, CI 3.12 계열 | [Python status](https://devguide.python.org/versions/) | 출시 전 필수 | production 전 exact CI interpreter 증거를 남긴다. Python support나 image digest 변경 시 재검토한다. |
-| uv | CI 0.12.6, digest-pinned builder, frozen lock | [uv releases](https://github.com/astral-sh/uv/releases) | 채택 | 실행 파일/action/image digest나 lock format 변경 시 재검토한다. |
+| uv | CI 0.13.17, digest-pinned builder, frozen lock | [uv releases](https://github.com/astral-sh/uv/releases) | 채택 | 실행 파일/action/image digest나 lock format 변경 시 재검토한다. |
 | Pydantic / defusedxml / httpx | lock 2.13.5 / 0.7.1 / 0.28.1 | [Pydantic releases](https://github.com/pydantic/pydantic/releases), [Python XML security](https://docs.python.org/3.12/library/xml.html#xml-vulnerabilities), [httpx releases](https://github.com/encode/httpx/releases) | 채택 | major/security advisory 또는 source contract/transport 변경 시 재검토한다. |
 | pytest / Ruff / Pyright | lock 9.1.1 / 0.16.5 / 1.1.411 | [pytest releases](https://github.com/pytest-dev/pytest/releases), [Ruff releases](https://github.com/astral-sh/ruff/releases), [Pyright releases](https://github.com/microsoft/pyright/releases) | 채택 | major upgrade, plugin incompatibility 또는 gate output 변경 시 재검토한다. |
 

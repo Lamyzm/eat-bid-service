@@ -30,6 +30,12 @@ export interface ReplaceOperatorContactInput {
   readonly actorPrincipalId: bigint;
 }
 
+/** 고객이 남긴 연락처다. 번호가 없으면 이름도 없다. 이름을 받기 전에 만든 계정은 번호만 있다(ADR 0144). */
+export interface CustomerContactRecord {
+  readonly phoneNumber: string | null;
+  readonly contactName: string | null;
+}
+
 export interface ReplaceWorkspaceContactPhoneInput {
   readonly workspaceId: bigint;
   /** null이면 줄을 지운다. */
@@ -42,10 +48,10 @@ export interface ContactRepository {
   replaceOperatorContact(input: ReplaceOperatorContactInput): Promise<OperatorContactSettingRecord>;
   readWorkspaceContactPhone(workspaceId: bigint): Promise<string | null>;
   /**
-   * 운영자가 고객 한 명의 연락받을 번호를 읽는다(#682). 고객이 없으면 `null`, 고객은 있는데 번호를 남기지 않았으면 `phoneNumber: null`이다 —
+   * 운영자가 고객 한 명의 연락받을 번호와 이름을 읽는다(#682). 고객이 없으면 `null`, 고객은 있는데 번호를 남기지 않았으면 `phoneNumber: null`이다 —
    * 둘을 가르지 않으면 없는 고객 주소가 404가 아니라 "번호 없음"으로 보인다.
    */
-  readCustomerContactPhone(workspaceId: bigint): Promise<{ readonly phoneNumber: string | null } | null>;
+  readCustomerContact(workspaceId: bigint): Promise<CustomerContactRecord | null>;
   replaceWorkspaceContactPhone(input: ReplaceWorkspaceContactPhoneInput): Promise<string | null>;
 }
 

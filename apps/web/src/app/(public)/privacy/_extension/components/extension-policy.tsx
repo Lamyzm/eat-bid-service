@@ -3,10 +3,14 @@
  *
  * 문장은 확장이 실제로 읽고 보내는 값과 한 줄씩 맞아야 한다(`apps/extension/README.md`의 #270·#272 절, ADR 0077). 확장이 읽거나
  * 보내는 값을 바꾸는 변경은 이 절과 `apps/extension/STORE.md`의 데이터 사용 공개를 같이 고친다.
+ *
+ * 시행일마다 다른 문장은 `_utils/policy-editions`에서 받는다. 여기 있는 문장을 고치면 이미 시행한 방침의 글도 바뀌므로, 바꿀 문장은 먼저
+ * 그 목록으로 옮기고 새 방침에서 바꾼다.
  */
+import type { PolicyEdition } from '@/app/(public)/privacy/_utils/policy-editions';
 import { LegalList, LegalSection } from '@/shared/ui/legal-document';
 
-export function ExtensionPolicy() {
+export function ExtensionPolicy({ edition }: { readonly edition: PolicyEdition }) {
   return (
     <LegalSection id='privacy-extension' title='12. 크롬 확장'>
       <p>
@@ -40,6 +44,9 @@ export function ExtensionPolicy() {
               eaT 화면을 읽은 뒤 한 번: 공고번호, eaT가 알려 준 넣을 수 있는지와 그 사유, eaT에 이미
               넣은 입찰금액(안 넣었으면 없음)
             </li>
+            {edition.extensionSentValues.map((value) => (
+              <li key={value}>{value}</li>
+            ))}
           </LegalList>
         </LegalSection>
 
@@ -71,6 +78,9 @@ export function ExtensionPolicy() {
             입찰서를 내거나 서명하지 않고 eaT 저장 주소를 부르지 않습니다. 입찰서 제출과 서명은
             사용자가 eaT에서 합니다.
           </p>
+          {edition.extensionOpenInEat.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
         </LegalSection>
 
         <LegalSection level={3} id='privacy-browser' title='브라우저에 남는 값'>
@@ -85,10 +95,7 @@ export function ExtensionPolicy() {
             <li>사이드 패널: eaT 화면 옆에 패널을 엽니다.</li>
             <li>메뉴: 확장 단추의 오른쪽 클릭 메뉴에 연습 화면을 둡니다.</li>
             <li>eatbid.net 접근: 로그인한 계정으로 eatbid 값을 받고 위의 값을 남깁니다.</li>
-            <li>
-              ns.eat.co.kr 화면 읽기: eaT 공고 화면에서 위의 값을 읽고, 누를 때 입찰금액 칸에
-              넣습니다.
-            </li>
+            <li>{edition.extensionEatPermission}</li>
           </LegalList>
         </LegalSection>
 

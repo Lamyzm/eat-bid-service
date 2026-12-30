@@ -31,6 +31,10 @@
     margin-top: 0;
     line-height: 1.5;
   }
+  /* 뼈대의 막대는 세 자리 건수의 폭이라, 좁은 칸에서도 실제 건수처럼 한 줄에 서거나 줄을 바꾼다. `ch`로 주면 웹 글꼴이 도착할 때 폭이 바뀌어 옆 이름이 밀린다. */
+  [data-slot='national-counts'] [data-slot='skeleton'] {
+    width: 1.9em;
+  }
   /* 휴대폰에서는 지역 미표시를 지도 옆 빈 바다에 두 줄로 놓는다. 한 줄을 따로 차지하면 지도가 작아져 시도마다의 건수가 사라진다. */
   @variant max-lg {
     [data-slot='national-counts'] {

@@ -1,10 +1,11 @@
+/** @module 책임: 빌드한 서버가 고정한 Node·Nest·Effect 버전에서 뜨고 닫히는지 실행 파일 하나로 확인한다. */
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AppModule } from "../app.module";
 
-export const expectedNodeVersion = "v24.20.0";
+export const expectedNodeVersion = "v24.24.0";
 
 // compatibility probe로 검증한 framework/runtime 조합만 허용해 지원되지 않은 조합의 암묵적 승격을 막는다.
 export function assertExactNodeVersion(actualVersion: string): string {
