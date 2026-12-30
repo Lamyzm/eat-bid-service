@@ -42,13 +42,13 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - name: Node 설치
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.20.0'
+          node-version: '24.24.0'
       - name: pnpm 설치
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.34.9'
+          version: '10.34.10'
       - name: 판정기 의존성 설치
         # 마이그레이션 판정기가 PostgreSQL 파서(libpg-query, WASM)를 쓴다. 루트 패키지만 lockfile 그대로 받고 설치 스크립트는 돌리지 않는다.
         run: pnpm install --frozen-lockfile --ignore-scripts --filter eat-bid-service

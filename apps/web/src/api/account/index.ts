@@ -71,6 +71,7 @@ export type {
 export { resultBoardQueryKeys, type ResultAuctionList } from './result-board-queries';
 export type { MyBidHistoryRead, MyEnteredAuctionsRead, MyNoticeValuesRead } from './notices';
 export { myNoticeQueryKeys } from './notice-queries';
+export { myResultsQueryKeys } from './my-results-queries';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type { MyAuctionModelValuesRead } from './my-auction-model-values';

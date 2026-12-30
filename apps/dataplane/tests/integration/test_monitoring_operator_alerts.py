@@ -89,13 +89,17 @@ def test_실제_스키마에서_새_고객은_한_번만_가고_아침_한_통�
     assert [row["kind"] for row in recorded] == ["new_customer", "new_customer", "operator_morning"]
     assert [row["has_event"] for row in recorded] == [True, True, False]
 
-    second_text = next(text for text in sent if f"고객 {second} ·" in text and text.startswith("새 고객"))
-    assert second_text == (
-        f"새 고객 · 고객 {second} · 900-** · 같은 사업자번호: 고객 {first}\n"
-        f"https://eatbid.net/admin/customers/{second}"
+    assert sorted(sent[:2]) == sorted(
+        f"새 고객이 가입했어요\nhttps://eatbid.net/admin/customers/{workspace_id}"
+        for workspace_id in (first, second)
     )
-    morning = sent[-1]
-    assert morning.startswith("만료 7일 전 1곳 · 부산 사하식품 12-12")
-    # 이용권을 받은 첫 고객은 처리됐고, 둘째 고객만 아침 묶음에 다시 든다.
-    assert f"고객 {second} · 900-**" in morning
-    assert f"고객 {first} · 해들푸드" not in morning
+    # 이용권을 받은 첫 고객은 처리됐고, 둘째 고객만 아침 묶음에 다시 센다.
+    assert sent[2] == (
+        "만료 7일 전 1곳 · 부산 사하식품 12-12\n"
+        "https://eatbid.net/admin/customers\n"
+        "\n"
+        "처리 안 한 새 고객 1곳\n"
+        "https://eatbid.net/admin/customers?state=new"
+    )
+    # 사건 줄에 있는 번호 앞자리와 상호도 새 고객 글에는 나가지 않는다.
+    assert all("900" not in text and "해들푸드" not in text for text in sent)

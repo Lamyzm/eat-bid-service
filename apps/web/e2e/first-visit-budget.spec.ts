@@ -154,6 +154,8 @@ async function visit(browser: Browser, url: string): Promise<Visit> {
     });
     return stuck === undefined ? measured : { ...measured, stuck };
   } finally {
+    // 본문이 선 뒤 시작한 요청이 아직 넘어가는 중일 수 있다. 먼저 놓아 주지 않으면 닫힌 문맥에 답하다가 시험이 실패한다.
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
     await context.close();
   }
 }

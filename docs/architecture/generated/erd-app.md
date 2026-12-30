@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261225132722_account_business_slots/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261230101021_account_business_slots/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261225132722_account_business_slots`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 45개.
+Drizzle 마이그레이션 `20261230101021_account_business_slots`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 46개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -327,6 +327,11 @@ erDiagram
         timestamptz ends_at
         timestamptz created_at
     }
+    terms_consent {
+        bigint principal_id PK, FK
+        date terms_effective_date PK
+        timestamptz consented_at
+    }
     value_check_target {
         bigint value_check_target_id PK
         char_10 business_number
@@ -373,6 +378,7 @@ erDiagram
     workspace_contact_phone {
         bigint workspace_id PK, FK
         text phone_number
+        text contact_name
         timestamptz updated_at
         bigint updated_by_principal_id FK
     }
@@ -453,6 +459,7 @@ erDiagram
     principal ||--o{ registered_business_eligibility_area : "set_by_principal_id"
     principal ||--o{ registered_business_location : "updated_by_principal_id"
     principal ||--o{ sales_decline_change : "changed_by_principal_id"
+    principal ||--o{ terms_consent : "principal_id"
     principal ||--o{ value_check_target : "added_by_principal_id"
     principal ||--o{ value_check_target : "removed_by_principal_id"
     principal ||--o{ workspace : "new_customer_dismissed_by_principal_id"

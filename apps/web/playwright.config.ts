@@ -23,6 +23,7 @@ export default defineConfig({
     // 링크를 미리 받는 프로덕션 build에서만 뜻이 있다(#1399).
     '**/unopened-prefetch.spec.ts',
     '**/landing-static.spec.ts',
+    '**/login-static.spec.ts',
     '**/landing-narrow.spec.ts',
     '**/firm-pages-closed.spec.ts',
     // 화면 결함 막기(#1166)는 프로덕션 build·운영 규모 fixture에서만 뜻이 있다(playwright.guards.config.ts·first-visit config).

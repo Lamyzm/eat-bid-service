@@ -16,6 +16,8 @@ import { DrizzleReadinessReader } from "../../src/modules/account/infrastructure
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
 import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
+import { DrizzleSplitWorkspaceReader } from "../../src/modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
+import { pastNoticesQuery, pastSubmissionsQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
 import {
   recentBiddersQuery,
   valueSplitStateQuery,
@@ -918,6 +920,21 @@ export const planScenarios: readonly PlanScenario[] = [
       await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, businessNumbers: ["0000000000"], auctionAttemptIds }));
       await database.execute(recentBiddersQuery({ auctionAttemptIds, supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) }));
     },
+  },
+  {
+    reader: procurementFeature("shared/value-split", "drizzle-past-notice-reader.ts"),
+    name: "지난 값 나누기 — 투찰 시각과 공고 사실",
+    // 지난 1년을 묻는 화면은 앞 석 달을 더한 열다섯 달의 공고 사실을 읽는다(#1416).
+    run: async ({ database, samples }) => {
+      const supplierPartyIds = [samples.supplierPartyId];
+      await database.execute(pastSubmissionsQuery({ supplierPartyIds, auctionAttemptIds: [samples.auctionAttemptId] }));
+      await database.execute(pastNoticesQuery({ supplierPartyIds, ...windowBefore(samples, 457) }));
+    },
+  },
+  {
+    reader: procurementFeature("past-split-warmup", "drizzle-split-workspace-reader.ts"),
+    name: "서버가 뜰 때 — 값을 나누는 계정",
+    run: ({ unitOfWork }) => unitOfWork.run((snapshot) => new DrizzleSplitWorkspaceReader().list(snapshot)),
   },
   {
     reader: procurementFeature("value-order", "drizzle-value-order-reader.ts"),

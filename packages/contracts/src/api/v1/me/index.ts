@@ -1,3 +1,4 @@
+export * from "./account-initialization.command";
 export * from "./area-analysis.operations";
 export * from "./area-analysis.response";
 export * from "./auction-ledger.operations";

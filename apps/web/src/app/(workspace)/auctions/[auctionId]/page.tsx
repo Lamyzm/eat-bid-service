@@ -13,9 +13,11 @@ import {
   getCurrentSessionFromServer,
   getMyAuctionModelValuesFromServer,
   getMyAuctionOutcomeFromServer,
+  getResultMethodsFromServer,
   listMyBusinessesFromServer,
   myAuctionQueryKeys,
-  myBusinessesCacheKey
+  myBusinessesCacheKey,
+  resultBoardQueryKeys
 } from '@/api/account/server';
 import { analysisQueryKeys, findAnalysisDistributionFromServer } from '@/api/analysis/server';
 import {
@@ -107,6 +109,7 @@ function hydrationOf({
   notice,
   reads,
   valued,
+  sourced,
   first
 }: Extract<AuctionLoad, { kind: 'ready' }>) {
   const { auctionId } = notice;
@@ -117,6 +120,14 @@ function hydrationOf({
       { queryKey: auctionQueryKeys.rosters([auctionId]), data: first.roster },
       { queryKey: analysisQueryKeys.distribution(reads.market), data: first.market },
       { queryKey: myAuctionQueryKeys.modelValues(scope, valued), data: first.values },
+      ...(sourced === null
+        ? []
+        : [
+            {
+              queryKey: resultBoardQueryKeys.methods(scope, sourced, 'span'),
+              data: first.source
+            }
+          ]),
       ...(reads.rounds === null
         ? []
         : [
@@ -160,7 +171,8 @@ async function AuctionLoader({ params, searchParams }: Props) {
     readBidders: listOrganizationBiddersFromServer,
     readMarket: findAnalysisDistributionFromServer,
     readRosters: listAuctionRostersFromServer,
-    readValues: getMyAuctionModelValuesFromServer
+    readValues: getMyAuctionModelValuesFromServer,
+    readSource: getResultMethodsFromServer
   });
   switch (load.kind) {
     case 'not-found':

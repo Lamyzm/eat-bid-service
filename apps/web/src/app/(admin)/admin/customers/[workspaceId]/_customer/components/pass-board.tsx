@@ -1,6 +1,6 @@
 /**
  * @module 책임: 고객 한 명의 이용권 판을 상태마다 그린다 — 이력 없음·만료는 발급 폼, 이용 중은 지금 기간과 뒤에 연장한 기간·`연장`(그
- * 자리에서 펼침)·떨어진 자리의 `해지`(admin-area §6.2). 발급 전후로 전화할 번호(고객이 남긴 연락받을 번호)를 판 머리 아래에 둔다(#682).
+ * 자리에서 펼침)·떨어진 자리의 `해지`(admin-area §6.2). 발급 전후로 전화할 사람과 번호(고객이 남긴 이름과 연락받을 번호)를 판 머리 아래에 둔다(#682·#1090).
  */
 'use client';
 
@@ -11,6 +11,7 @@ import {
   extendAccountPass,
   grantAccountPass,
   type OperatorAccountPass,
+  type OperatorCustomerContact,
   type OperatorCustomerV1Response
 } from '@/api/operator';
 import { Button } from '@/shared/ui/button';
@@ -27,10 +28,10 @@ interface PassBoardProps {
   readonly customer: OperatorCustomerV1Response;
   readonly board: OperatorAccountPass;
   readonly name: string;
-  readonly contactPhone: string | null;
+  readonly contact: OperatorCustomerContact;
 }
 
-export function PassBoard({ customer, board, name, contactPhone }: PassBoardProps) {
+export function PassBoard({ customer, board, name, contact }: PassBoardProps) {
   // 화면의 지금은 서버가 답한 시각이다. 컴포넌트 안에서 시계를 읽지 않는다.
   const now = Temporal.Instant.from(board.asOf);
   const today = kstDateOf(now);
@@ -89,8 +90,11 @@ export function PassBoard({ customer, board, name, contactPhone }: PassBoardProp
         ) : null}
       </div>
       <dl data-slot='contact-phone' className='flex gap-2 text-body'>
-        <dt className='text-ink-3'>연락받을 번호</dt>
-        <dd className='select-all tabular-nums'>{contactPhone ?? '없음'}</dd>
+        <dt className='shrink-0 text-ink-3'>연락받을 번호</dt>
+        <dd className='flex min-w-0 flex-wrap gap-x-2'>
+          {contact.name === null ? null : <span className='wrap-anywhere'>{contact.name}</span>}
+          <span className='select-all tabular-nums'>{contact.phoneNumber ?? '없음'}</span>
+        </dd>
       </dl>
       {noBusiness ? <p className='text-body text-ink-2'>사업장이 없어요</p> : null}
 

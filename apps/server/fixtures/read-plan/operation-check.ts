@@ -6,7 +6,6 @@
  * 두 값 모두 결정적이라 PR마다 흔들리지 않는다. 지연은 여기서 재지 않는다(부하 시험의 몫, ADR 0125 결정 5).
  */
 import { writeFileSync } from "node:fs";
-import type { Server } from "node:http";
 import { join } from "node:path";
 import request from "supertest";
 import {
@@ -22,7 +21,8 @@ import { createApp } from "../../src/bootstrap/create-app";
 import { parseEnvironment } from "../../src/platform/config/environment";
 import type { ObservedStatement } from "../../src/platform/database/managed-database";
 import type { DisposableDatabase } from "../disposable-database.fixture";
-import { signedInSessionAuthenticator } from "../session-authenticator.fixture";
+import { createBareAccount } from "../auth-session.fixture";
+import { signedInSessionAuthenticator, testSubject } from "../session-authenticator.fixture";
 import type { PlanCapture } from "./plan-capture";
 import { estimatedRowsRead } from "./plan-rows";
 import { readPlanSamples } from "./plan-samples";
@@ -67,10 +67,10 @@ export interface OperationCheckReport {
 }
 
 /**
- * 검사용 계정 하나를 만든다: 로그인 주체의 계정·작업공간은 서버의 첫 진입 명령으로 만들고, 운영자 권한·이용권·등록 사업장 10곳은
+ * 검사용 계정 하나를 만든다: 로그인 주체의 계정·작업공간은 저장소로 만들고, 운영자 권한·이용권·등록 사업장 10곳은
  * owner 연결로 넣는다. 사업장은 낙찰이 많은 업체부터라 장부·오늘 판이 가장 무거운 쪽을 탄다(업체 10곳 기준, 기획).
  */
-async function prepareAccount(server: Server, database: DisposableDatabase, now: Temporal.Instant, errors: readonly string[]): Promise<{
+async function prepareAccount(database: DisposableDatabase, now: Temporal.Instant): Promise<{
   readonly counterpartWorkspaceId: bigint;
   readonly principalId: bigint;
   readonly workspaceId: bigint;
@@ -88,8 +88,7 @@ async function prepareAccount(server: Server, database: DisposableDatabase, now:
                        c.nspname || '.' || c.relname, c.attname, c.attname, c.nspname, c.relname);
       end loop;
     end $$`);
-  const initialized = await request(server).post("/api/v1/me/initialization").set("origin", "http://localhost:3000");
-  if (initialized.status >= 300) throw new Error(`계정 첫 진입이 ${initialized.status}로 실패했다: ${JSON.stringify(initialized.body)} ${errors.join(" | ")}`);
+  await createBareAccount(database.api, testSubject.subject);
   const [account] = await owner<{ principal: string; workspace: string }[]>`
     select m.principal_id::text as principal, m.workspace_id::text as workspace
       from app.workspace_membership m order by m.workspace_id desc limit 1`;
@@ -246,7 +245,7 @@ export async function runOperationCheck(input: {
   const measurements: OperationMeasurement[] = [];
   const failures: string[] = [];
   try {
-    const account = await prepareAccount(server, input.database, input.now, errorLines);
+    const account = await prepareAccount(input.database, input.now);
     const context = await sampleContext(input.database, account, input.now);
     let sequence = 0;
     for (const operation of publicHttpOperationRegistry) {

@@ -16,6 +16,7 @@ import { fixedClock, Temporal } from "@eatbid/domain";
 import { ProblemDetailsFilter } from "./problem-details.filter";
 import { claimCompletionLog } from "./request-completion-log";
 import { ResponseSchemaViolation } from "./response-schema.interceptor";
+import { InvalidFieldsException } from "./standard-schema.pipe";
 
 /** filter가 읽고 지우는 응답 머리다. 이름은 Node처럼 대소문자를 가리지 않는다. */
 function responseHeaders(initial: Readonly<Record<string, string>> = {}) {
@@ -84,6 +85,35 @@ describe("Problem Details 상태 매핑", () => {
       expect(observed.body).toEqual(expect.objectContaining({ status: expectedStatus, code: expectedCode }));
     }
     expect(JSON.stringify(logger.records)).not.toContain("person@example.com");
+  });
+
+  test("칸 이름을 싣기로 한 400만 invalidFields를 내보내고, 다른 예외 본문과 로그에는 남기지 않는다", () => {
+    const logger = new RecordingJsonLogger({
+      buildSha: "a".repeat(40),
+      clock: fixedClock(Temporal.Instant.from("2026-08-30T09:00:00Z")),
+      write: () => undefined,
+    });
+    const filter = new ProblemDetailsFilter(logger);
+    const send = (exception: unknown): unknown => {
+      let body: unknown;
+      const response = {
+        ...responseHeaders(),
+        locals: {} as Record<string, unknown>,
+        status() { return this; },
+        type() { return this; },
+        send(value: unknown) { body = value; return this; },
+      };
+      filter.catch(exception, {
+        switchToHttp: () => ({
+          getRequest: () => ({ method: "POST", baseUrl: "", route: { path: "/api/v1/test" } }),
+          getResponse: () => response,
+        }),
+      } as unknown as ArgumentsHost);
+      return body;
+    };
+    expect(send(new InvalidFieldsException(["phoneNumber"]))).toMatchObject({ status: 400, code: "VALIDATION_ERROR", invalidFields: ["phoneNumber"] });
+    expect(send(new BadRequestException({ code: "VALIDATION_ERROR", invalidFields: ["누가 넣은 값"] }))).not.toHaveProperty("invalidFields");
+    expect(JSON.stringify(logger.records)).not.toContain("phoneNumber");
   });
 
   test("handler가 붙인 ETag와 재검증 정책을 실패 응답에 남기지 않고, 캐시 정책이 없던 응답에는 새로 붙이지 않는다", () => {

@@ -12,6 +12,7 @@ import {
   observedLineage,
   resetObservations
 } from './cache-observability';
+import { myAccountResponse, resetAccounts } from './my-account-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
 import {
@@ -20,6 +21,7 @@ import {
 } from './analysis-area-detail-fixture';
 import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
 import { auctionBoardResponse } from './auction-board/responses';
+import { valueSourceResponse } from './auction-board/value-source';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
@@ -300,6 +302,7 @@ Bun.serve({
       resetValueChecks();
       resetHomeSeen();
       resetNationalArrivals();
+      resetAccounts();
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
@@ -315,6 +318,10 @@ Bun.serve({
     const valueCheck = valueCheckResponse(request);
     if (valueCheck) return valueCheck;
 
+    // 공고 상세는 추천이 어느 방식의 값인지를 결과 화면과 같은 경로로 묻는다(#1510).
+    const valueSource = valueSourceResponse(request);
+    if (valueSource) return valueSource;
+
     // 결과 펼침판(#1180)은 새 홈과 같은 계정을 쓰고, 달 구간을 물은 요청에만 답한다.
     const resultBoard = await resultBoardResponse(request);
     if (resultBoard) return resultBoard;
@@ -326,6 +333,11 @@ Bun.serve({
     // 새 넣을 공고(#1249)는 `fixture-work-` 계정에만 답한다.
     const myWork = await myWorkResponse(request);
     if (myWork) return myWork;
+
+    // 내 계정(#1250)은 `fixture-account-` 계정에 답하고, 문의 연락처와 연락받을 번호는 로그인한 모든 계정에 답한다. 등록·빼기·번호 저장이 쓰기라
+    // GET 문턱 앞에 둔다.
+    const myAccount = await myAccountResponse(request);
+    if (myAccount) return myAccount;
 
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 

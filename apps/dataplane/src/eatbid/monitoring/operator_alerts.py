@@ -3,8 +3,11 @@
 왜 감시가 보내는가: 서버는 텔레그램 토큰도 스케줄러도 갖지 않는다(AGENTS 9, ADR 0089 결정 10). 15분 감시 CronWorkflow가 이미 토큰과 주기를 갖고
 있고, 보낸 통의 원장(`monitoring.notification`)도 거기 있다. 같은 사건을 두 번 보내지 않는 근거는 그 원장의 `operator_event_id`다.
 
-왜 사건 줄만 읽는가: dataplane 역할은 `app`에서 이 표 하나만 SELECT한다. 보낼 사실(번호 앞자리·eaT 상호·같은 사업자번호 계정·이용권 끝)은 서버가
-쓰는 순간 그 줄에 담았다. 사용자가 넣은 글·Google 이름·메일은 그 줄에 없으므로 이 모듈이 실수로 실을 길도 없다.
+왜 사건 줄만 읽는가: dataplane 역할은 `app`에서 이 표 하나만 SELECT한다. 사용자가 넣은 글·Google 이름·메일은 그 줄에 없으므로 이 모듈이 실수로
+실을 길도 없다.
+
+왜 새 고객 알림에는 링크만 있는가: 텔레그램은 국외 서비스다. 누구인지 알려 주는 값(이름·전화번호·사업자번호·상호)은 관리자 화면에서만 보고, 알림은
+가입했다는 사실과 볼 곳만 말한다(#1448). 그래서 새 고객 질의는 사건 줄에 있는 번호 앞자리와 상호를 읽지도 않는다.
 """
 
 from __future__ import annotations
@@ -39,9 +42,6 @@ class NewCustomer:
     operator_event_id: int
     workspace_id: int
     occurred_at: datetime
-    business_number_prefix: str
-    eat_firm_name: str | None
-    same_number_workspace_ids: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -68,8 +68,7 @@ class OperatorAlertResult:
 
 
 _NEW_CUSTOMERS = """
-    select event.operator_event_id, event.workspace_id, event.occurred_at, event.business_number_prefix,
-           event.eat_firm_name, event.same_number_workspace_ids
+    select event.operator_event_id, event.workspace_id, event.occurred_at
       from app.operator_event event
      where event.kind = 'customer_registered'
        and event.occurred_at >= %(since)s
@@ -84,8 +83,7 @@ _NEW_CUSTOMERS = """
 """
 
 _UNHANDLED = """
-    select event.operator_event_id, event.workspace_id, event.occurred_at, event.business_number_prefix,
-           event.eat_firm_name, event.same_number_workspace_ids
+    select event.operator_event_id, event.workspace_id, event.occurred_at
       from app.operator_event event
      where event.kind = 'customer_registered'
        and event.occurred_at <= %(registered_before)s
@@ -128,11 +126,6 @@ def _new_customer(row: Mapping[str, Any]) -> NewCustomer:
         operator_event_id=int(row["operator_event_id"]),
         workspace_id=int(row["workspace_id"]),
         occurred_at=row["occurred_at"],
-        business_number_prefix=str(row["business_number_prefix"]),
-        eat_firm_name=row["eat_firm_name"],
-        same_number_workspace_ids=tuple(
-            int(value) for value in row["same_number_workspace_ids"] or ()
-        ),
     )
 
 
@@ -167,28 +160,16 @@ def expiring_soon(passes: Sequence[PassEnd], *, now: datetime) -> tuple[Expiring
     )
 
 
-def _customer_link(origin: str | None, workspace_id: int) -> str | None:
-    return None if origin is None else f"{origin.rstrip('/')}/admin/customers/{workspace_id}"
-
-
-def _customer_line(customer: NewCustomer) -> str:
-    parts = [f"고객 {customer.workspace_id}"]
-    if customer.eat_firm_name:
-        parts.append(customer.eat_firm_name)
-    parts.append(f"{customer.business_number_prefix}-**")
-    if customer.same_number_workspace_ids:
-        parts.append(
-            "같은 사업자번호: "
-            + ", ".join(f"고객 {other}" for other in customer.same_number_workspace_ids)
-        )
-    return " · ".join(parts)
+def _with_customers_link(text: str, *, origin: str | None, to: str = "") -> str:
+    """글 아래에 운영 고객 화면 링크를 붙인다. `to`는 `/admin/customers` 뒤에 올 주소다. 공개 주소를 모르는 환경에서는 글만 보낸다."""
+    return text if origin is None else f"{text}\n{origin.rstrip('/')}/admin/customers{to}"
 
 
 def format_new_customer(customer: NewCustomer, *, origin: str | None) -> str:
-    """`새 고객 · 고객 12 · 해들푸드 · 900-** · 같은 사업자번호: 고객 1` 뒤에 고객 화면 링크(`docs/product/admin-area.md` §9.2)."""
-    text = f"새 고객 · {_customer_line(customer)}"
-    link = _customer_link(origin, customer.workspace_id)
-    return text if link is None else f"{text}\n{link}"
+    """가입했다는 한 줄과 그 고객 화면 링크. 누구인지는 싣지 않는다(`docs/product/admin-area.md` §9.2)."""
+    return _with_customers_link(
+        "새 고객이 가입했어요", origin=origin, to=f"/{customer.workspace_id}"
+    )
 
 
 def format_morning(
@@ -207,18 +188,16 @@ def format_morning(
             f"{item.eat_firm_name or f'고객 {item.workspace_id}'} {item.expires_on:%m-%d}"
             for item in expiring
         )
-        block = f"만료 7일 전 {len(expiring)}곳 · {names}"
-        if origin is not None:
-            block += f"\n{origin.rstrip('/')}/admin/customers"
-        blocks.append(block)
+        blocks.append(
+            _with_customers_link(f"만료 7일 전 {len(expiring)}곳 · {names}", origin=origin)
+        )
     if unhandled:
-        lines = [f"처리 안 한 새 고객 {len(unhandled)}곳"]
-        for customer in unhandled:
-            link = _customer_link(origin, customer.workspace_id)
-            lines.append(
-                _customer_line(customer) if link is None else f"{_customer_line(customer)}\n{link}"
+        # `state=new`는 고객 목록의 `새 고객` 칩이 쓰는 주소다(web `customer-search.ts`). 고객마다 링크를 늘어놓지 않고 그 칩을 눌러 둔 목록을 연다.
+        blocks.append(
+            _with_customers_link(
+                f"처리 안 한 새 고객 {len(unhandled)}곳", origin=origin, to="?state=new"
             )
-        blocks.append("\n".join(lines))
+        )
     return "\n\n".join(blocks)
 
 

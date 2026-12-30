@@ -9,6 +9,7 @@ import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-r
 import type { ReplayValueReader } from "../../application/auction-ledger-replay";
 import { AUCTION_LEDGER_CALCULATION_VERSION } from "../../application/auction-ledger-row";
 import type { MyAuctionLedgerReader } from "../../application/my-auction-ledger-reader";
+import { AccountReplayValues } from "../../shared/value-split/application/account-replay-values";
 import { GetMyOpeningDay } from "./get-my-opening-day";
 import type { OwnSubmissionReader } from "./own-submission-reader";
 
@@ -94,7 +95,7 @@ function harness(options: {
     { roundSummaryBasis: async () => options.buildId === null ? null : { buildId: options.buildId ?? 601n, publicationsAfterBuild: 0, resultsThrough: null } },
     ledger,
     submissions,
-    replay,
+    new AccountReplayValues(replay),
     fixedClock(options.now ?? OPENING.add({ minutes: 60 })),
   );
   return { calls, run: () => Effect.runPromise(useCase.execute({ workspaceId: 4n, day: "2026-02-24" })) };

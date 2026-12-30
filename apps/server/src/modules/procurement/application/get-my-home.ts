@@ -13,7 +13,7 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import type { ResultSeenCursorReader } from "../../account/application/result-seen-cursor-repository";
 import { kstDateOf, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthsBetween, kstMonthStart, shiftKstMonth, type KstMonth } from "../domain/kst-month";
-import { readReplayValues, type ReplayValueReader } from "./auction-ledger-replay";
+import { type AccountReplayValues, splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 import type { AuctionLedgerReader } from "./auction-ledger-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { RESULT_PERIODS_CALCULATION_VERSION } from "./get-my-result-periods";
@@ -110,7 +110,7 @@ export class GetMyHome {
     private readonly rows: MyHomeReader,
     private readonly ledgerRows: MyAuctionLedgerReader,
     /** 다시 계산한 값의 재료다. 비운 채 부르면 503이다 — 값이 있는 공고를 없다고 말하지 않는다. */
-    private readonly replay: ReplayValueReader | null,
+    private readonly replay: AccountReplayValues,
     private readonly cursors: ResultSeenCursorReader,
     /** 확장 연결(사업장별 첫 eaT 관측)을 읽는다. `내 계정` 준비 상태와 같은 사실이다(PDR-0017 결정 3). */
     private readonly readiness: ReadinessReader,
@@ -154,7 +154,7 @@ export class GetMyHome {
       asOf,
       today,
       month,
-      calculationVersion: MY_HOME_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(MY_HOME_CALCULATION_VERSION, tally.splitRule ?? lines.splitRule),
       businesses: tally.selected.map((business) => ({
         registeredBusinessId: business.registeredBusinessId,
         linked: business.supplierPartyId !== null,
@@ -202,6 +202,7 @@ export class GetMyHome {
     readonly region: MyHomeRegionRecord | null;
     readonly roundSummary: RoundSummaryBasis | null;
     readonly replayBuild: MyHomeRecord["replayBuild"];
+    readonly splitRule: string | null;
   }> {
     const openedFrom = kstMonthStart(spans.rowsFrom);
     const read = await this.snapshot.run(async (handle) => {
@@ -227,12 +228,16 @@ export class GetMyHome {
     const opened = read.observed.filter((record) => Temporal.Instant.compare(record.round.openedAt, asOf) < 0);
     const upcoming = read.observed.filter((record) => Temporal.Instant.compare(record.round.openedAt, asOf) >= 0);
     const candidates = openedCandidatesOf({ selected: read.all, roster: read.roster, observed: opened });
-    const replay = await readReplayValues(this.replay, candidates.flatMap((candidate) => candidate.partyFact === null ? [] : [candidate.partyFact]));
+    const replay = await this.replay.read({
+      workspaceId: input.workspaceId,
+      facts: candidates.flatMap((candidate) => candidate.partyFact === null ? [] : [candidate.partyFact]),
+    });
     return {
       rows: [...withReplay(candidates, replay.values), ...upcomingRowsOf(upcoming)],
       region: read.region,
       roundSummary: read.roundSummary,
       replayBuild: replay.build,
+      splitRule: replay.splitRule,
     };
   }
 

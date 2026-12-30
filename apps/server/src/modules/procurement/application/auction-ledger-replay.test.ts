@@ -5,14 +5,17 @@ import type { MonthModelWins, SelectableValueModel } from "../domain/value-model
 import {
   readReplayValues,
   replayKey,
-  replayOf,
+  replayModelOf,
+  replayOf as replayOfParty,
+  selectedRoundsOf,
   type FirmReplayRecord,
+  type ReplayFacts,
   type ReplayRoundRecord,
   type ReplayValueReader,
 } from "./auction-ledger-replay";
 import { ProcurementDependencyUnavailable } from "./failures";
 
-const fact = (overrides: Partial<Parameters<typeof replayOf>[0]> = {}) => ({
+const fact = (overrides: Partial<ReplayFacts> = {}) => ({
   auctionAttemptId: 11n,
   floorRate: bidRate(canonicalDecimal("90.000", 3)),
   baseAmount: krw(canonicalDecimal("10000000.00", 2)),
@@ -40,6 +43,10 @@ function firm(leader: SelectableValueModel, rounds: readonly ReplayRoundRecord[]
   return { months: months(leader), rounds: new Map([[11n, new Map(rounds.map((item) => [item.modelId, item]))]]) };
 }
 
+/** 업체 하나의 줄 하나만 본다. */
+const replayOf = (facts: ReplayFacts, record: FirmReplayRecord | undefined) =>
+  replayOfParty({ ...facts, supplierPartyId: 71n }, selectedRoundsOf({ build: null, byParty: new Map(record === undefined ? [] : [[71n, record]]) }));
+
 describe("장부 줄의 다시 계산한 값", () => {
   test("그 개찰 달의 선정 모델 줄을 내고 기초금액 대비 %와 올림 금액으로 옮긴다", () => {
     const replay = replayOf(fact(), firm("v6", [round("k2", 9913), round("v6", 9925, true), round("b0", 9940)]));
@@ -57,6 +64,27 @@ describe("장부 줄의 다시 계산한 값", () => {
     const replay = replayOf(fact(), firm("v6", [round("k2", 9913), round("b0", 9940)]));
 
     expect(replay.state === "value" && replay.modelId).toBe("b0");
+  });
+
+  test("선정한 K2 줄이 없을 때 같은 업체의 B0는 추천에만 쓰고 K2의 성적은 비워 둔다", () => {
+    const record = firm("k2", [round("b0", 9940, true)]);
+
+    expect(replayOf(fact(), record)).toMatchObject({ state: "value", modelId: "b0", won: true });
+    expect(replayModelOf(fact(), record, "k2")).toEqual({ state: "none", reason: "not-computed" });
+  });
+
+  test("한국 시각으로 달이 바뀌면 같은 업체도 각 공고의 개찰 월에 맞는 모델을 쓴다", () => {
+    const record = firm("v6", [round("k2", 9931), round("v6", 10002, true)]);
+    const rounds = new Map(record.rounds);
+    rounds.set(12n, rounds.get(11n)!);
+    const select = selectedRoundsOf({ build: null, byParty: new Map([[71n, { ...record, rounds }]]) });
+    const october = { ...fact({ openedAt: Temporal.Instant.from("2026-10-31T14:59:59Z") }), supplierPartyId: 71n };
+    const november = { ...fact({ auctionAttemptId: 12n, openedAt: Temporal.Instant.from("2026-10-31T15:00:00Z") }), supplierPartyId: 71n };
+
+    // 5~10월 성적이 모두 집계에 들어가는 첫 달이 11월이다.
+    expect(replayOfParty(october, select)).toMatchObject({ state: "value", modelId: "k2", won: false });
+    expect(replayOfParty(november, select)).toMatchObject({ state: "value", modelId: "v6", won: true });
+    expect(replayOfParty(october, select)).toMatchObject({ state: "value", modelId: "k2", won: false });
   });
 
   test("하한 88% 공고는 지난 공고여도 드리지 않는 값이다", () => {
