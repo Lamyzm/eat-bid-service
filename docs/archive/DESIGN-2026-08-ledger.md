@@ -1,3 +1,7 @@
+> **지금 디자인이 아니다.** 2026-08-27의 녹색 "원장" 디자인 기록이다. 지금 값은 `apps/web/src/styles/themes/eatbid.css`, 화면 문법은
+> [`screen-system.md`](../product/screen-system.md), 확정 디자인은 [PDR-0038](../product/decisions/0038-expand-board-screens.md)이 정한다.
+> `docs/DESIGN.md`에 있으면 외부 디자인 도구가 지금 디자인으로 읽어서 여기로 옮겼다(#1514).
+
 # DESIGN.md — eatbid 디자인 시스템 v1 (2026-08-27)
 
 기준: PC 우선(검증 뷰포트 1280 / 1920, 모바일은 후순위). 원장(ledger) 콘셉트 —
