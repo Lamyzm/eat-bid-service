@@ -2,12 +2,17 @@
  * @module 책임: 펼친 칸의 두 표를 만든다 — 실제로 넣은 값과 방식마다의 요약, 공고마다 값과 등수. 낙찰했을지는 서버가 센 것을 쓰고, 등수는 명단에서 그 사업장의 값만 바꿔
  * 센다.
  */
+import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 import { valueModelWords } from '@eatbid/state-words';
+
+import { sourceRuns } from '@/entities/value-method/utils/selected-source';
 
 import { dotDateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { medianOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import {
   modelNameOf,
+  RECOMMENDED_NAME,
+  sourceAmong,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
@@ -20,6 +25,8 @@ export interface ReplayCell {
   readonly low: boolean;
   /** `2등`, `낙찰`, `하한미달`이다. 명단을 못 읽었으면 null이다. */
   readonly place: string | null;
+  /** 추천이 달마다 다른 방식일 때 그 달의 방식이다. */
+  readonly method: SelectableValueMethod | null;
 }
 
 export interface ReplayRow {
@@ -35,6 +42,8 @@ export interface ReplayRow {
 export interface ReplayLine {
   readonly key: string;
   readonly name: string;
+  /** `eatbid 추천`과 합친 방식이다. */
+  readonly method: SelectableValueMethod | null;
   readonly note: string;
   readonly mine: boolean;
   readonly won: number;
@@ -55,14 +64,21 @@ export function replayedRounds(rounds: readonly Round[], values: EatbidValues): 
   return rounds.filter(({ auctionId }) => values.of(auctionId).picked !== null);
 }
 
-function cellOf(round: Round, rate: Rate, won: boolean, party: string | null): ReplayCell {
+function cellOf(
+  round: Round,
+  rate: Rate,
+  won: boolean,
+  party: string | null,
+  method: SelectableValueMethod | null = null
+): ReplayCell {
   const place = placeOf(rate, round, party);
   const low = round.floor !== null && rate.at < round.floor.at;
   return {
     rate,
     won,
     low,
-    place: won ? '낙찰' : low ? '하한미달' : place === null ? null : `${place}등`
+    place: won ? '낙찰' : low ? '하한미달' : place === null ? null : `${place}등`,
+    method
   };
 }
 
@@ -72,9 +88,12 @@ export function presentReplay(
   standing: OwnBusiness
 ): ReplaySheet {
   const party = standing.supplierPartyId;
+  const source = sourceAmong(values, rounds);
+  const { sole } = source;
+  const modelIds = values.modelIds.filter((modelId) => modelId !== sole);
   const rows = rounds.toReversed().map((round): ReplayRow => {
     const own = pointOf(round, party);
-    const { models } = values.of(round.auctionId);
+    const { picked, models } = values.of(round.auctionId);
     return {
       auctionId: round.auctionId,
       date: dotDateOf(round.openedAt),
@@ -85,7 +104,16 @@ export function presentReplay(
         own === null
           ? null
           : cellOf(round, own, party !== null && round.win?.party === party, party),
-        ...values.modelIds.map((modelId) => {
+        picked === null
+          ? null
+          : cellOf(
+              round,
+              picked.rate,
+              picked.won === true,
+              party,
+              sole === null ? picked.same : null
+            ),
+        ...modelIds.map((modelId) => {
           const found = models.find((model) => model.modelId === modelId);
           return found === undefined ? null : cellOf(round, found.rate, found.won === true, party);
         })
@@ -93,10 +121,21 @@ export function presentReplay(
     };
   });
   const names = [
-    { key: 'mine', name: standing.name, note: '실제로 넣은 값', mine: true },
-    ...values.modelIds.map((modelId) => ({
+    { key: 'mine', name: standing.name, method: null, note: '실제로 넣은 값', mine: true },
+    {
+      key: 'eatbid',
+      name: RECOMMENDED_NAME,
+      method: sole,
+      note:
+        sole === null
+          ? (sourceRuns(source) ?? '달마다 선정한 방식의 값')
+          : valueModelWords(sole).description,
+      mine: false
+    },
+    ...modelIds.map((modelId) => ({
       key: modelId,
       name: `eatbid ${modelNameOf(modelId)}`,
+      method: null,
       note: valueModelWords(modelId).description,
       mine: false
     }))

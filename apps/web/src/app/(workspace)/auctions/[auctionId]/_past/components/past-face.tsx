@@ -1,6 +1,8 @@
 /** @module 책임: 지난 낙찰 칸의 기본 모습 — 가장 최근 낙찰값과 하한과의 차이, 최근 공고들의 그림 — 을 그린다. 폭이 좁으면 보이는 공고 수와 값표의 이름을 줄인다. */
 'use client';
 
+import { MergedName } from '@/entities/value-method/components/merged-name';
+import { cn } from '@/shared/lib/cn';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import {
   LegendMark,
@@ -13,12 +15,13 @@ import {
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import { swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { gapOf, gapSize, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
 import { pastScale } from '../utils/past-scale';
-import { faceSeries } from '../utils/past-series';
+import { faceSeries, seenSeries, type PastSeries } from '../utils/past-series';
 import { pastTags } from '../utils/past-tags';
 import { PastAxis, PastPlotLayers, PastTags } from './past-plot';
 
@@ -54,7 +57,8 @@ export function PastFace({
     );
   const recent = awarded.slice(-MOST);
   // 옆으로 벌려 서는 차례와 달리 범례는 이 칸의 주인공인 낙찰이 먼저다.
-  const legend = faceSeries(recent, standing, values).toSorted(
+  const series = faceSeries(recent, standing, values);
+  const legend = series.toSorted(
     (left, right) => Number(right.key === 'won') - Number(left.key === 'won')
   );
   return (
@@ -67,14 +71,9 @@ export function PastFace({
           : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
       </TileCaption>
       <TileLegend place='head'>
-        {legend.map(({ key, name, look }) => (
-          <LegendMark
-            key={key}
-            className={
-              look.shape === 'diamond' ? `${look.swatch} rotate-45` : `${look.swatch} rounded-full`
-            }
-          >
-            {name}
+        {legend.map(({ key, name, method = null, look }) => (
+          <LegendMark key={key} className={cn(look.swatch, swatchShape(look))}>
+            <MergedName name={name} sole={method} />
           </LegendMark>
         ))}
         <LegendMark className='bg-plot-room'>넣었으면 낙찰인 자리</LegendMark>
@@ -85,13 +84,7 @@ export function PastFace({
       <TileFigure>
         <BoardPlot label='이 학교 최근 공고의 낙찰값, 하한, 참여 업체 값'>
           {({ width, height }) => (
-            <FacePlot
-              width={width}
-              height={height}
-              recent={recent}
-              standing={standing}
-              values={values}
-            />
+            <FacePlot width={width} height={height} recent={recent} told={series} />
           )}
         </BoardPlot>
       </TileFigure>
@@ -103,14 +96,13 @@ function FacePlot({
   width,
   height,
   recent,
-  standing,
-  values
+  told
 }: {
   readonly width: number;
   readonly height: number;
   readonly recent: readonly Round[];
-  readonly standing: OwnBusiness | null;
-  readonly values: EatbidValues;
+  /** 범례와 같은 줄이다. */
+  readonly told: readonly PastSeries[];
 }) {
   const narrow = width < NARROW;
   const left = narrow ? 0 : 46;
@@ -120,7 +112,7 @@ function FacePlot({
     -Math.max(3, Math.floor(inner.width / (narrow ? COLUMN_NARROW : COLUMN)))
   );
   const active = rounds.length - 1;
-  const series = faceSeries(rounds, standing, values);
+  const series = seenSeries(told, rounds);
   const scale = pastScale({ rounds, basis: recent, height: inner.height, told: series });
   const plot = pastPlot({
     width: inner.width,

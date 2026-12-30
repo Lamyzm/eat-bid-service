@@ -1,6 +1,6 @@
 /**
  * @module 책임: 공고 상세 시험의 계정 장면을 쿠키 꼬리에서 읽는다. `fixture-home-<사업장 수>-nopass`는 이용권이 없는 계정, `-unlinked`는 크롬 확장을 연결하지
- * 않은 계정이다. 제품 코드는 import하지 않는다.
+ * 않은 계정이다. `-mixed`의 뜻은 `value-source.ts`가 정한다. 제품 코드는 import하지 않는다.
  */
 import { myReadinessV1Operations } from '@eatbid/contracts/api/v1/me';
 
@@ -8,7 +8,7 @@ import { homeAccountOf } from '../home/account';
 import { businessesFor } from '../my-businesses-fixture';
 import { kstAt, minutesFromNow } from './world';
 
-function hasTail(request: Request, tail: string): boolean {
+export function hasTail(request: Request, tail: string): boolean {
   return homeAccountOf(request)?.key.endsWith(`-${tail}`) ?? false;
 }
 

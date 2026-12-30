@@ -20,6 +20,7 @@ import { businessesFor } from '../my-businesses-fixture';
 import { hasPass, isLinked, readinessResponse } from './account-scene';
 import { nearResponse } from './near-responses';
 import { SIDO, SIGUNGU, regionResponse } from './region-responses';
+import { chosenMethod, recommendedRate, valueVersion } from './value-source';
 import {
   BEFORE_ID,
   BOARD_ORGANIZATION_ID,
@@ -348,7 +349,7 @@ function modelValuesResponse(request: Request, url: URL) {
   const ids = url.searchParams.getAll('auctionId');
   return myAuctionModelValuesV1ResponseSchema.parse({
     asOf: minutesFromNow(0),
-    calculationVersion: 'model-values-v2',
+    calculationVersion: valueVersion(request),
     modelIds: MODELS,
     basis: {
       roundSummaryBuildId: '88',
@@ -366,13 +367,17 @@ function modelValuesResponse(request: Request, url: URL) {
       return {
         businessId,
         linked: party !== '',
-        selections: months.toSorted().map((month) => ({ month, modelId: 'k2', reason: 'leader' })),
+        selections: months.toSorted().map((month) => ({
+          month,
+          modelId: chosenMethod(request, businessId, month),
+          reason: 'leader'
+        })),
         replayedAuctions: ids.filter((id) => modelRate(roundOf(id)!, party, 'k2') !== null).length,
         rows: ids.map((auctionId) => {
           const round = roundOf(auctionId)!;
           const winner = winnerOf(round);
           const reason = round.floorRate === '90.000' ? 'not-computed' : 'not-offered';
-          const chosen = modelRate(round, party, 'k2');
+          const chosen = recommendedRate(request, round, { businessId, party });
           const chosenWins =
             chosen !== null && winner !== null && replayRank(round, party, chosen) === 1;
           return {
@@ -384,7 +389,7 @@ function modelValuesResponse(request: Request, url: URL) {
                 : {
                     state: 'value',
                     value: at(round, chosen),
-                    modelId: 'k2',
+                    modelId: chosenMethod(request, businessId, round.openedAt.slice(0, 7)),
                     won: chosenWins,
                     inSample: false
                   },
