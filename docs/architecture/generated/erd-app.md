@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261230145247_account_business_slots/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261230161108_value_split_business_number/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261230145247_account_business_slots`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 45개.
+Drizzle 마이그레이션 `20261230161108_value_split_business_number`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 45개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -340,9 +340,11 @@ erDiagram
         bigint value_split_assignment_id PK
         bigint workspace_id FK, UK
         bigint registered_business_id FK, UK
+        char_10 business_number UK
         bigint auction_attempt_id UK
         numeric_18_2 base_amount UK
         integer assignment_sequence UK
+        integer ordering_bid_count
         numeric_6_3 floor_rate
         integer multiple_ten_thousandths
         numeric_18_2 amount UK

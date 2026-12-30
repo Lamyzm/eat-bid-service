@@ -20543,21 +20543,6 @@
                   {
                     "additionalProperties": false,
                     "properties": {
-                      "reason": {
-                        "enum": [
-                          "number-not-shared"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "additionalProperties": false,
-                    "properties": {
                       "decidedWorkspaceId": {
                         "$ref": "#/components/schemas/PositiveBigintText"
                       },
@@ -20745,7 +20730,12 @@
             "nullable": true
           },
           "registeredBusinessId": {
-            "$ref": "#/components/schemas/PositiveBigintText"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
           },
           "workspace": {
             "additionalProperties": false,
@@ -20771,9 +20761,7 @@
           "registeredBusinessId",
           "firm",
           "holdsBefore",
-          "holdsAfter",
-          "learnedFirmBefore",
-          "learnedFirmAfter"
+          "holdsAfter"
         ],
         "type": "object"
       },
@@ -44135,7 +44123,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "그 사업자번호의 가장 나중 연결 계정 결정을 정한 날(KST) 안에 무른다. 결정이 닫은 학습 지정은 되살린다.",
+        "summary": "그 사업자번호의 가장 나중 연결 계정 결정을 정한 날(KST) 안에 무른다.",
         "tags": [
           "운영자 학습 업체·연결 계정"
         ]
@@ -44306,6 +44294,15 @@
             "schema": {
               "$ref": "#/components/schemas/PositiveBigintText"
             }
+          },
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "query",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
           }
         ],
         "responses": {
@@ -44380,7 +44377,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "이 등록의 계정을 그 사업자번호의 연결 계정으로 정하면 번호를 가진 계정마다 무엇이 바뀌는지 본다. 아무것도 쓰지 않는다.",
+        "summary": "이 등록의 사업자번호를 고른 계정에 연결하면 계정마다 그 번호의 묶음이 어떻게 바뀌는지 본다. 아무것도 쓰지 않는다.",
         "tags": [
           "운영자 학습 업체·연결 계정"
         ]
@@ -44472,7 +44469,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "연결 계정이 없는 사업자번호의 연결 계정을 이 등록의 계정으로 정한다. 다른 계정의 등록은 지우지 않고, 바뀐 일을 결과로 돌려준다.",
+        "summary": "연결 계정이 없는 사업자번호를 고른 계정에 연결한다. 그 번호를 등록하지 않은 계정도 고를 수 있고, 등록과 학습 업체는 바꾸지 않는다.",
         "tags": [
           "운영자 학습 업체·연결 계정"
         ]
@@ -44564,7 +44561,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "정해진 연결 계정을 이 등록의 계정으로 옮긴다. 새 결정 줄이 남고, 바뀐 일을 결과로 돌려준다.",
+        "summary": "정해진 연결 계정을 고른 계정으로 옮긴다. 새 결정 줄이 남고, 바뀐 일을 결과로 돌려준다.",
         "tags": [
           "운영자 학습 업체·연결 계정"
         ]

@@ -7,13 +7,15 @@ import { createOperationRegistry, defineOperation, pathParameter } from "../../o
 import {
   designateLearnedFirmCommandSchema,
   learnedFirmDesignationResultSchema,
+  linkBusinessNumberCommandSchema,
   numberLinkCommandResultSchema,
+  numberLinkPreviewQuerySchema,
   numberLinkSituationSchema,
 } from "./number-link.resource";
 
 /**
- * 운영자 권한(`app.operator_grant`)이 있어야 한다. 없으면 403이다. 학습 업체와 연결 계정은 어느 고객 사업장에 값이 나갈지를 정하므로
- * 고객 화면에 열지 않는다(ADR 0089 결정 9).
+ * 운영자 권한(`app.operator_grant`)이 있어야 한다. 없으면 403이다. 연결 계정은 번호가 한 공고에서 어느 번호들과
+ * 다른 값을 받을지를 정하므로 학습 업체와 함께 고객 화면에 열지 않는다(ADR 0089 결정 9, ADR 0148 결정 4).
  */
 const operatorProblems = {
   ...unauthenticatedProblemResponse,
@@ -55,10 +57,10 @@ export const operatorNumberLinkV1Operations = {
     route: { resource: "operator", segments: ["registered-businesses", pathParameter("registeredBusinessId"), "number-link-preview"] },
     operationId: "previewNumberLink",
     implementationOwner: "server",
-    summary: "이 등록의 계정을 그 사업자번호의 연결 계정으로 정하면 번호를 가진 계정마다 무엇이 바뀌는지 본다. 아무것도 쓰지 않는다.",
+    summary: "이 등록의 사업자번호를 고른 계정에 연결하면 계정마다 그 번호의 묶음이 어떻게 바뀌는지 본다. 아무것도 쓰지 않는다.",
     tags: ["운영자 학습 업체·연결 계정"],
     pathSchema: registeredBusinessPathSchema,
-    querySchema: z.undefined(),
+    querySchema: numberLinkPreviewQuerySchema,
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "연결 계정 미리 보기", schema: numberLinkSituationSchema },
@@ -71,11 +73,11 @@ export const operatorNumberLinkV1Operations = {
     route: { resource: "operator", segments: ["registered-businesses", pathParameter("registeredBusinessId"), "number-linking"] },
     operationId: "linkBusinessNumber",
     implementationOwner: "server",
-    summary: "연결 계정이 없는 사업자번호의 연결 계정을 이 등록의 계정으로 정한다. 다른 계정의 등록은 지우지 않고, 바뀐 일을 결과로 돌려준다.",
+    summary: "연결 계정이 없는 사업자번호를 고른 계정에 연결한다. 그 번호를 등록하지 않은 계정도 고를 수 있고, 등록과 학습 업체는 바꾸지 않는다.",
     tags: ["운영자 학습 업체·연결 계정"],
     pathSchema: registeredBusinessPathSchema,
     querySchema: z.undefined(),
-    bodySchema: z.undefined(),
+    bodySchema: linkBusinessNumberCommandSchema,
     successResponses: {
       200: { description: "정했거나 정하지 못한 이유", schema: numberLinkCommandResultSchema },
     },
@@ -87,11 +89,11 @@ export const operatorNumberLinkV1Operations = {
     route: { resource: "operator", segments: ["registered-businesses", pathParameter("registeredBusinessId"), "number-relinking"] },
     operationId: "relinkBusinessNumber",
     implementationOwner: "server",
-    summary: "정해진 연결 계정을 이 등록의 계정으로 옮긴다. 새 결정 줄이 남고, 바뀐 일을 결과로 돌려준다.",
+    summary: "정해진 연결 계정을 고른 계정으로 옮긴다. 새 결정 줄이 남고, 바뀐 일을 결과로 돌려준다.",
     tags: ["운영자 학습 업체·연결 계정"],
     pathSchema: registeredBusinessPathSchema,
     querySchema: z.undefined(),
-    bodySchema: z.undefined(),
+    bodySchema: linkBusinessNumberCommandSchema,
     successResponses: {
       200: { description: "옮겼거나 옮기지 못한 이유", schema: numberLinkCommandResultSchema },
     },
@@ -103,7 +105,7 @@ export const operatorNumberLinkV1Operations = {
     route: { resource: "operator", segments: ["number-links", pathParameter("businessNumberLinkId"), "cancellation"] },
     operationId: "cancelNumberLink",
     implementationOwner: "server",
-    summary: "그 사업자번호의 가장 나중 연결 계정 결정을 정한 날(KST) 안에 무른다. 결정이 닫은 학습 지정은 되살린다.",
+    summary: "그 사업자번호의 가장 나중 연결 계정 결정을 정한 날(KST) 안에 무른다.",
     tags: ["운영자 학습 업체·연결 계정"],
     pathSchema: numberLinkPathSchema,
     querySchema: z.undefined(),
