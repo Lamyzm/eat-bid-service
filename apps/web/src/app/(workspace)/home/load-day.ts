@@ -1,6 +1,7 @@
 /**
- * @module 책임: 시계 칸의 첫 읽기를 주입받아 차례로 실행한다. 최근 넣은 지역과 품목을 알아야 그날의 공고를 묻고, 공고를 알아야 값이 있는지를 묻는다. 오늘 남은 마감이
- * 없으면 다음 마감일도 읽는다. 못 읽은 것은 비워 두어 브라우저가 이어서 부르고, 그래도 실패하면 그 칸이 말한다(#1546).
+ * @module 책임: 시계 칸의 첫 읽기를 주입받아 차례로 실행한다. 최근 넣은 지역과 품목을 알아야 그날의 공고를 묻고, 공고를 알아야 값이 있는지를 묻는다. 오늘의 읽기는 홈
+ * 집계를 몰라도 되어 집계와 나란히 하고, 오늘 남은 마감이 없으면 집계를 받은 뒤 다음 마감일도 읽는다. 못 읽은 것은 비워 두어 브라우저가 이어서 부르고, 그래도 실패하면
+ * 그 칸이 말한다(#1546).
  */
 import { maxNoticeValueIds } from '@eatbid/contracts/api/v1/me';
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
@@ -47,7 +48,6 @@ export interface DayFirstReads {
 }
 
 export interface DayDependencies {
-  readonly home: MyHomeV2Response;
   /** 고른 사업장이다. 비면 계정의 모든 사업장이다. */
   readonly businessIds: readonly string[];
   readonly readHistory: (businessIds: readonly string[]) => Promise<MyBidHistoryRead>;
@@ -107,24 +107,42 @@ function dayAfter(home: MyHomeV2Response, { summary, list }: DayRead) {
   return need?.isShown === true ? { day: ahead.nextDay, withList: need.reads === 'notices' } : null;
 }
 
-export async function loadDay(dependencies: DayDependencies): Promise<DayFirstReads> {
-  const { home, businessIds } = dependencies;
-  const catalogInput = catalogInputOf(home.today);
+/** 오늘의 읽기다. 어느 공고를 셀지 모르면 묻지 않아 `day`가 null이다. */
+async function readToday(dependencies: DayDependencies, today: string) {
+  const { businessIds, readHistory, readEntered, readCatalog } = dependencies;
+  const catalogInput = catalogInputOf(today);
   const [history, entered, catalog] = await Promise.all([
-    dependencies.readHistory(businessIds).catch(() => null),
-    dependencies.readEntered(businessIds).catch(() => null),
-    dependencies.readCatalog(catalogInput).catch(() => null)
+    readHistory(businessIds).catch(() => null),
+    readEntered(businessIds).catch(() => null),
+    readCatalog(catalogInput).catch(() => null)
   ]);
   const shared = { history, entered, catalog: { input: catalogInput, data: catalog } };
-  if (history?.kind !== 'history' || catalog === null) return { ...shared, days: [] };
-  const filterOf = (day: string) => dayFilter(day, home.today, catalog, history.response);
-  const today = await readOneDay(dependencies, filterOf(home.today), true);
-  const next = dayAfter(home, today);
-  return {
-    ...shared,
-    days:
-      next === null
-        ? [today]
-        : [today, await readOneDay(dependencies, filterOf(next.day), next.withList)]
+  if (history?.kind !== 'history' || catalog === null) return { shared, day: null };
+  const filterOf = (day: string) => dayFilter(day, today, catalog, history.response);
+  return { shared, day: { read: await readOneDay(dependencies, filterOf(today), true), filterOf } };
+}
+
+/**
+ * 오늘의 읽기를 바로 시작하고, 홈 집계를 받아 마저 읽는 함수를 돌려준다. 집계를 받은 뒤에 시작하면 시계 칸이 왕복 세 번만큼 늦게 선다.
+ * @param today 집계가 돌아오기 전이라 서버 시계로 정한 오늘이다. 자정에 걸쳐 집계의 오늘과 다르면 집계의 오늘로 다시 읽는다.
+ */
+export function startDay(
+  dependencies: DayDependencies,
+  today: string
+): (home: MyHomeV2Response) => Promise<DayFirstReads> {
+  const started = readToday(dependencies, today);
+  return async (home) => {
+    const { shared, day } = await (home.today === today
+      ? started
+      : readToday(dependencies, home.today));
+    if (day === null) return { ...shared, days: [] };
+    const next = dayAfter(home, day.read);
+    return {
+      ...shared,
+      days:
+        next === null
+          ? [day.read]
+          : [day.read, await readOneDay(dependencies, day.filterOf(next.day), next.withList)]
+    };
   };
 }

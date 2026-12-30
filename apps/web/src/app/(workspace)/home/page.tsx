@@ -3,6 +3,7 @@
  * 이 파일에서 그 칸의 import, 자리(`HomeTiles`), 뼈대, 칸을 놓은 줄을 지운다. 첫 읽기에 제 자료를 함께 부르는 칸은 그 읽기와 `hydrationOf`의 줄도 지운다. 1위
  * 업체의 읽기는 `load-home.ts`에, 전국 현황판의 읽기는 `load-national.ts`에, 시계의 읽기는 `load-day.ts`에 있다(#1179, #1182, #1546).
  */
+import { systemClock } from '@eatbid/domain';
 import { HydrationBoundary } from '@tanstack/react-query';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { createLoader, parseAsString } from 'nuqs/server';
@@ -14,9 +15,19 @@ import {
   getMyHomeFromServer,
   getMyWinnerRankingFromServer,
   listMyBusinessesFromServer,
+  listMyEnteredAmountsFromServer,
+  listMyNoticeValueStatesFromServer,
   myBusinessesCacheKey,
-  myHomeQueryKeys
+  myHomeQueryKeys,
+  summarizeMyBidHistoryFromServer
 } from '@/api/account/server';
+import {
+  listOpenAuctionsFromServer,
+  NOTICE_DAY_INCLUDE,
+  NOTICE_SUMMARY_INCLUDE,
+  noticePageInput,
+  summarizeOpenAuctionsFromServer
+} from '@/api/auctions/server';
 import {
   getIntakeMarksFromServer,
   getIntakeRegionCountsFromServer,
@@ -58,6 +69,7 @@ import { RANK_TILE } from './_rank/utils/tile';
 import { ResultsTile } from './_results/components/results-tile';
 import { RESULTS_TILE } from './_results/utils/tile';
 import { homeSearchParsers } from './_utils/home-search';
+import { startDay } from './load-day';
 import { loadHome, type HomeFirstReads } from './load-home';
 import { loadNational, type NationalFirstReads } from './load-national';
 
@@ -131,6 +143,24 @@ function hydrationOf(
 
 async function HomeLoader({ searchParams }: Props) {
   const { biz, compare, open } = await loadSearch(searchParams);
+  // 여기서 기다리지 않는다. 시계 칸이 홈 집계를 받아 마저 읽는다.
+  const loadDay = startDay(
+    {
+      businessIds: biz,
+      readHistory: summarizeMyBidHistoryFromServer,
+      readEntered: listMyEnteredAmountsFromServer,
+      readCatalog: (input) =>
+        summarizeOpenAuctionsFromServer({ ...input, include: NOTICE_SUMMARY_INCLUDE }),
+      readDay: (input) =>
+        summarizeOpenAuctionsFromServer({ ...input, include: NOTICE_DAY_INCLUDE }),
+      readList: async (input) => {
+        const read = await listOpenAuctionsFromServer(noticePageInput(input, null));
+        return read.kind === 'page' ? read.response : null;
+      },
+      readStates: listMyNoticeValueStatesFromServer
+    },
+    systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString()
+  );
   const [load, national] = await Promise.all([
     loadHome({
       businessIds: biz,
@@ -161,7 +191,13 @@ async function HomeLoader({ searchParams }: Props) {
       const { scope, reads } = load;
       const home = reads.home?.kind === 'home' ? reads.home.response : null;
       const clock = (
-        <ClockLoader scope={scope} businessIds={biz} home={home} openings={<TodayOpenings />} />
+        <ClockLoader
+          scope={scope}
+          businessIds={biz}
+          home={home}
+          loadDay={loadDay}
+          openings={<TodayOpenings />}
+        />
       );
       return (
         <HydrationBoundary state={hydrationOf(scope, biz, reads, national)}>

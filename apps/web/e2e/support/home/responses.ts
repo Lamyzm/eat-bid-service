@@ -13,7 +13,6 @@ import {
   FIXTURE_SIDOS,
   sidoReference
 } from '../../../src/app/(workspace)/home/__fixtures__/national-regions';
-import { kstDateOf } from '../open-auction-rows';
 import { homeRow, ledgerRow, organizationOf, rateValue, winningRate } from './rows';
 import { HOME_MONTH, HOME_NOW, HOME_TODAY, type SourceAuction } from './source';
 import {
@@ -99,9 +98,17 @@ function openingDayOf({ auctions, nameOf }: HomeInput) {
 }
 
 /** 오늘 마감하는 공고에 내가 넣은 줄이다. 마감이 이른 차례다. */
+const TODAY_OPENS = Date.parse(`${HOME_TODAY}T00:00:00+09:00`);
+const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
+/** 한 해 치 공고를 모두 훑으므로 날짜로 바꾸지 않고 시각만 견준다. 바꾸면 홈 응답 하나가 0.15초 늦어 성능을 잴 때 서버 탓이 섞인다. */
+const closesToday = ({ closesAt }: SourceAuction) => {
+  const sinceMidnight = Date.parse(closesAt) - TODAY_OPENS;
+  return sinceMidnight >= 0 && sinceMidnight < DAY_MILLISECONDS;
+};
+
 const closingTodayOf = ({ auctions, nameOf }: HomeInput) =>
   auctions
-    .filter(({ closesAt }) => kstDateOf(closesAt) === HOME_TODAY)
+    .filter(closesToday)
     .toSorted(
       (left, right) => left.closesAt.localeCompare(right.closesAt) || earliestFirst(left, right)
     )

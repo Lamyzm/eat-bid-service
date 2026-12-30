@@ -1,26 +1,14 @@
-/** @module 책임: 시계 칸의 첫 읽기를 서버가 마쳐 브라우저 캐시로 넘긴다. 다른 칸을 기다리게 하지 않게 이 칸만 늦게 흘려보낸다(`page.tsx`의 `Suspense`). */
+/** @module 책임: 시계 칸의 첫 읽기를 서버가 마저 하고 브라우저 캐시로 넘긴다. 다른 칸을 기다리게 하지 않게 이 칸만 늦게 흘려보낸다(`page.tsx`의 `Suspense`). */
 import { HydrationBoundary } from '@tanstack/react-query';
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import type { ReactNode } from 'react';
 
 import type { PrivateWorkspaceScope } from '@/api/account';
-import {
-  listMyEnteredAmountsFromServer,
-  listMyNoticeValueStatesFromServer,
-  myNoticeQueryKeys,
-  summarizeMyBidHistoryFromServer
-} from '@/api/account/server';
-import {
-  listOpenAuctionsFromServer,
-  NOTICE_DAY_INCLUDE,
-  NOTICE_SUMMARY_INCLUDE,
-  noticePageInput,
-  noticeQueryKeys,
-  summarizeOpenAuctionsFromServer
-} from '@/api/auctions/server';
+import { myNoticeQueryKeys } from '@/api/account/server';
+import { noticeQueryKeys } from '@/api/auctions/server';
 import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 
-import { loadDay, type DayFirstReads } from '@/app/(workspace)/home/load-day';
+import type { DayFirstReads } from '@/app/(workspace)/home/load-day';
 import { ClockTile } from './clock-tile';
 
 function hydrationOf(
@@ -56,33 +44,19 @@ export async function ClockLoader({
   scope,
   businessIds,
   home,
+  loadDay,
   openings
 }: {
   readonly scope: PrivateWorkspaceScope;
   readonly businessIds: readonly string[];
   /** 홈 집계를 못 읽었으면 null이다. 칸이 그 실패를 말한다. */
   readonly home: MyHomeV2Response | null;
+  /** 홈 집계와 나란히 시작해 둔 읽기를 마저 한다. */
+  readonly loadDay: (home: MyHomeV2Response) => Promise<DayFirstReads>;
   readonly openings: ReactNode;
 }) {
   // 사업장이 없는 계정은 번호를 적는 칸이라 읽을 공고가 없다.
-  const reads =
-    home === null || home.businesses.length === 0
-      ? null
-      : await loadDay({
-          home,
-          businessIds,
-          readHistory: summarizeMyBidHistoryFromServer,
-          readEntered: listMyEnteredAmountsFromServer,
-          readCatalog: (input) =>
-            summarizeOpenAuctionsFromServer({ ...input, include: NOTICE_SUMMARY_INCLUDE }),
-          readDay: (input) =>
-            summarizeOpenAuctionsFromServer({ ...input, include: NOTICE_DAY_INCLUDE }),
-          readList: async (input) => {
-            const read = await listOpenAuctionsFromServer(noticePageInput(input, null));
-            return read.kind === 'page' ? read.response : null;
-          },
-          readStates: listMyNoticeValueStatesFromServer
-        });
+  const reads = home === null || home.businesses.length === 0 ? null : await loadDay(home);
   return (
     <HydrationBoundary state={reads === null ? undefined : hydrationOf(scope, businessIds, reads)}>
       <ClockTile openings={openings} />

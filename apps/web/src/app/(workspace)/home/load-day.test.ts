@@ -5,7 +5,7 @@ import type { OpenAuction, OpenAuctionListV1Response } from '@/api/auctions';
 
 import { homeResponse, openedRow } from './__fixtures__/home';
 import { daySummary, kst, openAuction } from './__fixtures__/notices';
-import { loadDay, type DayDependencies } from './load-day';
+import { startDay, type DayDependencies } from './load-day';
 
 const TODAY = '2026-11-23';
 const TOMORROW = '2026-11-24';
@@ -22,11 +22,13 @@ const history = {
 function dependencies(over: Partial<DayDependencies> = {}) {
   const asked: string[] = [];
   const input: DayDependencies = {
-    home: homeResponse(),
     businessIds: [],
     readHistory: () => (asked.push('history'), Promise.resolve(history)),
     readEntered: () => (asked.push('entered'), Promise.resolve({ kind: 'forbidden' })),
-    readCatalog: () => (asked.push('catalog'), Promise.resolve(daySummary({ total: 9 }))),
+    readCatalog: ({ calendarFrom }) => {
+      asked.push(`catalog ${calendarFrom}`);
+      return Promise.resolve(daySummary({ total: 9 }));
+    },
     readDay: ({ closesOn }) => {
       asked.push(`day ${closesOn}`);
       return Promise.resolve(daySummary({ total: 1, days: [{ day: TOMORROW, count: 1 }] }));
@@ -47,11 +49,11 @@ function dependencies(over: Partial<DayDependencies> = {}) {
 describe('시계 칸의 첫 읽기', () => {
   test('최근 넣은 지역을 안 뒤 오늘의 요약과 목록을, 목록을 안 뒤 값이 있는지를 묻는다', async () => {
     const { asked, input } = dependencies();
-    const { days } = await loadDay(input);
+    const { days } = await startDay(input, TODAY)(homeResponse());
     expect(asked).toEqual([
       'history',
       'entered',
-      'catalog',
+      `catalog ${TODAY}`,
       `day ${TODAY}`,
       `list ${TODAY}`,
       'states 1'
@@ -59,12 +61,33 @@ describe('시계 칸의 첫 읽기', () => {
     expect(days).toHaveLength(1);
   });
 
+  test('오늘의 읽기는 홈 집계를 받기 전에 모두 시작한다', async () => {
+    const { asked, input } = dependencies();
+    const loadDay = startDay(input, TODAY);
+    await Bun.sleep(0);
+    const before = [...asked];
+    await loadDay(homeResponse());
+    expect(before).toContain('states 1');
+    expect(asked).toEqual(before);
+  });
+
+  test('홈 집계의 오늘이 시작할 때의 오늘과 다르면 집계의 오늘로 다시 읽는다', async () => {
+    const { asked, input } = dependencies();
+    const { catalog, days } = await startDay(input, TOMORROW)(homeResponse());
+    expect(asked.filter((call) => call.startsWith('catalog'))).toEqual([
+      `catalog ${TOMORROW}`,
+      `catalog ${TODAY}`
+    ]);
+    expect(catalog.input.calendarFrom).toBe(TODAY);
+    expect(days[0]?.list?.input.closesOn).toBe(TODAY);
+  });
+
   test('오늘 넣을 공고도 내 공고도 없으면 다음 마감일의 공고까지 읽는다', async () => {
     const { asked, input } = dependencies({
       readList: ({ closesOn }) =>
         Promise.resolve(page(closesOn === TODAY ? [] : [openAuction('7', kst(11, 0, TOMORROW))]))
     });
-    const { days } = await loadDay(input);
+    const { days } = await startDay(input, TODAY)(homeResponse());
     expect(days.map(({ list }) => list?.data?.auctions.length)).toEqual([0, 1]);
     expect(asked.at(-1)).toBe('states 7');
   });
@@ -77,8 +100,8 @@ describe('시계 칸의 첫 읽기', () => {
         rows: [openedRow({ openedAt: kst(10) })]
       } as unknown as ReturnType<typeof homeResponse>['openingDay']
     });
-    const { input } = dependencies({ home, readList: () => Promise.resolve(page([])) });
-    const { days } = await loadDay(input);
+    const { input } = dependencies({ readList: () => Promise.resolve(page([])) });
+    const { days } = await startDay(input, TODAY)(home);
     expect(days).toHaveLength(2);
     expect(days[1]?.list).toBeNull();
   });
@@ -88,7 +111,7 @@ describe('시계 칸의 첫 읽기', () => {
       readEntered: () => Promise.reject(new Error('넣은 공고를 읽지 못했다')),
       readList: () => Promise.reject(new Error('목록을 읽지 못했다'))
     });
-    const reads = await loadDay(input);
+    const reads = await startDay(input, TODAY)(homeResponse());
     expect(reads.entered).toBeNull();
     expect(reads.days[0]?.summary.data?.totalCount).toBe(1);
     expect(reads.days[0]?.list?.data).toBeNull();
@@ -97,7 +120,7 @@ describe('시계 칸의 첫 읽기', () => {
 
   test('최근 넣은 지역을 못 읽으면 어느 공고를 셀지 몰라 하루를 묻지 않는다', async () => {
     const { asked, input } = dependencies({ readHistory: () => Promise.reject(new Error('끊김')) });
-    const reads = await loadDay(input);
+    const reads = await startDay(input, TODAY)(homeResponse());
     expect(reads.days).toEqual([]);
     expect(asked.some((call) => call.startsWith('day'))).toBe(false);
   });
