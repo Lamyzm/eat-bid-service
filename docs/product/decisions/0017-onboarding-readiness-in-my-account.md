@@ -5,8 +5,6 @@
 - Date: 2026-12-10
 - Supersedes: 없음
 - Superseded-by: [ADR 0144](../../adr/0144-signup-requires-contact-and-business.md)가 결정 1 중 "가입은 `약관에 동의하고 시작하기` 한 번"과 결정 5 중 "번호는 선택으로 둔다"를 대체한다(2026-12-25). 가입 화면(#698)이 나가면 새 계정은 약관 동의·이름·전화번호·사업자등록번호를 함께 넣는다. 나머지는 그대로다.
-- Superseded-in-part-by: [PDR-0044](0044-customer-is-an-account-with-business-slots.md) — 결정 1·9에서 이용권과 함께 자리를 잡고 값을 자리의 공고로 좁힌다는 부분(2026-12-25, #1445). 입금 안내 전에 운영자가 확인하는 것은
-  지역별 고객 사업장 수이고, 자리가 없어도 켤 수 있다. 입금 계좌를 전화로 알리는 결정 9의 나머지는 그대로다.
 - Issue: #560
 - 근거 아키텍처: [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(Accepted), [ADR 0089](../../adr/0089-account-pass-gates-values.md), [ADR 0078](../../adr/0078-browser-extension-as-fourth-deployable.md), [ADR 0079](../../adr/0079-extension-distributed-via-chrome-web-store-unlisted.md), [ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(Proposed, 자리)
 - 함께 읽는 제품 결정: [PDR-0029](0029-one-customer-per-seat-checked-at-pass.md)(자리 하나는 고객 하나, 이용권 발급 때 자리를 함께 잡는다). 이 문서는 #768에서 그 결정에 맞췄다.

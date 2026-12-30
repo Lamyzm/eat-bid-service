@@ -156,9 +156,6 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/account-passes/{workspaceId}/cancellation",
       "/api/v1/operator/account-passes/{workspaceId}/extension",
       "/api/v1/operator/account-passes/{workspaceId}/termination",
-      // 지역마다 받을 고객 사업장 수다(#1435). 막는 기준이 아니라 켜기 전에 운영자가 보는 수다.
-      "/api/v1/operator/area-capacities",
-      "/api/v1/operator/area-capacities/{codeValueId}",
       // 지역을 모르는 사업장 목록이다(#482). 고객 하나에 묶이지 않는 운영자 할 일이라 고객 경로 밖에 둔다.
       "/api/v1/operator/business-areas/unset",
       // 운영자 수집 관제(#574)다. 기준·실행·경보 원장을 판정 없이 읽는 보드와 모드 하나다.
@@ -345,7 +342,6 @@ describe("canonical OpenAPI 산출물", () => {
         "listNationalAwardPoints",
         "listOpenAuctions",
         "listOpeningDays",
-        "listOperatorAreaCapacities",
         "listOperatorCustomerChanges",
         "listOperatorCustomerNoteMatches",
         "listOperatorCustomerNotes",
@@ -387,7 +383,6 @@ describe("canonical OpenAPI 산출물", () => {
         "searchFirms",
         "searchOperatorFirms",
         "setMyBusinessLocation",
-        "setOperatorAreaCapacity",
         "setOperatorBusinessAreas",
         "setOperatorBusinessSlots",
         "setOperatorFirmDecline",

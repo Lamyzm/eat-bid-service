@@ -10,7 +10,7 @@ const operatorBusinessSlotsV1ResponseSchema = operatorBusinessSlotsSchema.meta({
 
 const workspacePathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema });
 
-/** 운영자 권한(`app.operator_grant`)이 있어야 한다. 칸 수는 고객 화면에 열지 않는다(PDR-0044 결정 5). */
+/** 운영자 권한(`app.operator_grant`)이 있어야 한다. 칸 수는 고객 화면에 열지 않는다(PDR-0044 결정 4). */
 const operatorProblems = {
   ...unauthenticatedProblemResponse,
   403: { description: "신뢰하지 않는 Origin 또는 운영자 권한 없음", schema: problemDetailsSchema },

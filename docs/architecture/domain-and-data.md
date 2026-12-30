@@ -457,7 +457,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 #### 계정의 사업장 칸 수 (`app.account_business_slot_change`)
 
-계정이 사업장을 몇 곳까지 쓰기로 했는지의 권위다([ADR 0146](../adr/0146-account-business-slots-and-area-capacity.md) 결정 1~4). 운영자 경로만 쓴다.
+계정이 사업장을 몇 곳까지 쓰기로 했는지의 권위다([ADR 0146](../adr/0146-account-business-slots.md) 결정 1~4). 운영자 경로만 쓴다.
 
 - **한 줄은 (계정, 칸 수 1~50, 바꾼 운영자, 때)이고 더하기만 한다.** 지금 값은 그 계정의 가장 나중 줄이다. 줄이 없으면 정한 적이 없는 계정이고 0칸이나
   무제한으로 읽지 않는다. 바꾸기 전 값은 앞 줄에서 읽고 따로 저장하지 않는다.
@@ -465,18 +465,9 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - 이용권을 새로 주는 줄과 같은 transaction에서 정한다. 이용 중인 계정의 연장, 취소, 해지는 칸 수를 바꾸지 않는다. 쓰는 쪽은 모두 계정 행을 `FOR UPDATE`로
   잠그므로 등록이 읽은 칸 수와 저장된 칸 수가 어긋나지 않는다.
 
-#### 지역마다 받을 고객 사업장 수 (`app.eligibility_area_capacity_change`)
-
-eaT 참가제한지역마다 고객 사업장을 몇 곳 받을지의 권위다([ADR 0146](../adr/0146-account-business-slots-and-area-capacity.md) 결정 6).
-
-- **한 줄은 (참가제한지역 code value, 받을 수 1~50, 바꾼 운영자, 때)이고 더하기만 한다.** 지금 값은 그 지역의 가장 나중 줄이고, 줄이 없으면 기본 5다.
-  기본값은 표가 아니라 서버의 `area-capacity` 기능이 갖는다.
-- 코드에는 화면 장부와 같은 이유로 FK를 걸지 않는다. `eat:eligibility-area` 체계의 값인지는 쓰는 문장이 같은 transaction에서 본다.
-- 이 수는 이용권 발급도 등록도 막지 않는다. 지금 고객이 몇 곳인지와 남은 자리는 저장하지 않고 읽을 때 센다.
-
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
-> 옛 설계다. 값을 받는 조건은 이용권 하나이고(ADR 0089 결정 3), 고객의 단위는 계정과 칸 수다(ADR 0146). 아래 표들은 지우지 않고 남긴다. 쓰는 API는 부르는 화면이 없다(걷어내기 #759).
+> 지금은 값 판정에 쓰지 않는다. 값을 받는 조건은 이용권 하나다(ADR 0089 결정 3). 아래 표에 쓰는 API는 부르는 화면이 없다(#759).
 
 추천 금액을 받을 권리는 시장 자리이고, 공고 하나의 금액은 워크스페이스 한 곳만 받는다([ADR 0071](../adr/0071-market-seat-and-auction-amount-assignment.md),
 [PDR-0010](../product/decisions/0010-market-seat-pilot-operation.md)).

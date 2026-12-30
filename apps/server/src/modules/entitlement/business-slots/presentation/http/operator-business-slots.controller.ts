@@ -49,7 +49,7 @@ function translate(error: unknown): never {
   throw error;
 }
 
-/** 운영자 전용이다. 칸 수는 고객용 응답에 싣지 않는다(PDR-0044 결정 5). 바꾼 사람은 guard가 해소한 principal이다. */
+/** 운영자 전용이다. 칸 수는 고객용 응답에 싣지 않는다(PDR-0044 결정 4). 바꾼 사람은 guard가 해소한 principal이다. */
 @UseGuards(OperatorGuard)
 @Controller({ path: read.controllerPath, version: read.version ?? VERSION_NEUTRAL })
 export class OperatorBusinessSlotsController {

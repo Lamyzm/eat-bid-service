@@ -25,7 +25,7 @@ export const businessSlotChangeSchema = z.strictObject({
 
 /**
  * 계정 하나의 사업장 칸 수다. `slots`가 null이면 운영자가 정한 적이 없는 계정이고, 칸을 넘었는지 묻지 않는다.
- * 고객용 응답에는 싣지 않는다(PDR-0044 결정 5).
+ * 고객용 응답에는 싣지 않는다(PDR-0044 결정 4).
  */
 export const operatorBusinessSlotsSchema = z.strictObject({
   workspaceId: positiveBigintTextSchema,
