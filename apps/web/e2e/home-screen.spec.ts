@@ -77,6 +77,16 @@ test.describe('화면 숫자', () => {
     await expect(link).toHaveAttribute('href', '/results?open=model&biz=304%2C310');
   });
 
+  test('놓쳤지만 칸의 자세히 보기로 간 결과에서 값마다의 표가 보인다(#1355)', async ({ page }) => {
+    await openHome(page, { search: '?open=missed' });
+    await frame(page, 'missed').getByRole('link', { name: '결과 화면에서 자세히 보기' }).click();
+    // 개발 서버는 결과 화면을 처음 열 때 화면을 짓느라 몇 초 걸린다.
+    await page.waitForURL(/\/results\?open=model/, { timeout: 30_000 });
+    // 홈에서 받은 CSS는 화면을 옮겨도 남는다. 홈의 규칙이 결과의 표를 숨기면 이 머리를 찾지 못한다.
+    const model = page.locator('#main-content [data-tile="model"]');
+    await expect(model.getByRole('columnheader', { name: '낙찰 금액' })).toBeVisible();
+  });
+
   test('놓쳤지만 칸을 펼치면 건수와 금액과 두 막대의 합이 원천과 같고, 달을 누르면 그달의 건수로 바뀐다', async ({
     page
   }) => {
