@@ -156,6 +156,7 @@ function PastBoard({
             onPick={(auctionId) => change({ picked: auctionId })}
             onShow={showLine}
             onFirm={onFirm}
+            onRemove={flipFirm}
           />
         )}
       </TileSide>
