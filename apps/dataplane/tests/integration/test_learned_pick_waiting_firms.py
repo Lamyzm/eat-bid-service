@@ -13,6 +13,7 @@ import pytest
 from eatbid.learned_pick import values_job
 from eatbid.learned_pick.store import PsycopgLearnedPickStore
 
+from . import conftest
 from . import test_learned_pick_tickets as tickets
 from .conftest import PipelineServices
 from .mart_support import fetch_all
@@ -29,6 +30,8 @@ from .test_learned_pick_tickets import (
 )
 from .test_learned_pick_train import FakeTrainer, _train
 
+# 활성 모형을 바꾸므로 다른 파일과 DB를 나눠 쓰지 않는다.
+migrated_db = conftest.fresh_db
 # 같은 계산 대역과 모형을 쓴다.
 store = tickets.store
 engine = tickets.engine

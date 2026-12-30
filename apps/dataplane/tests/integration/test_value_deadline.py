@@ -1,7 +1,7 @@
 """마감이 가까운데 K2 값이 없는 공고를 찾는 기대가 무엇에서 열리고 무엇에서 열리지 않는지 실제 PostgreSQL로 확인한다(#1535, ADR 0115 결정 9).
 
-공고·발행·열린 공고 스냅숏은 이 파일이 직접 심고, 값 build는 실제 값 작업이 만든다. 기준 시각을 다른 시험보다 뒤(2027-12)로 두어 다른 시험이
-남긴 공고가 "마감 12시간 안"에 들지 않게 한다.
+공고·발행·열린 공고 스냅숏은 이 파일이 직접 심고, 값 build는 실제 값 작업이 만든다. 기준 시각은 2027-12이고, 그 달 모형을 활성으로 바꾸므로
+다른 파일과 DB를 나눠 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from eatbid.monitoring.expectations import EXPECTATIONS
 from eatbid.monitoring.value_coverage import VALUE_COVERAGE
 from eatbid.monitoring.value_deadline import VALUE_PENDING_NEAR_DEADLINE
 
+from . import conftest
 from . import test_learned_pick_tickets as tickets
 from .conftest import PipelineServices
 from .mart_support import (
@@ -41,6 +42,7 @@ SLOT = datetime(2027, 12, 9, 23, 54, tzinfo=UTC)
 BEFORE_SLOT = SLOT - timedelta(minutes=5)
 DEADLINE = AT + timedelta(hours=3)
 
+migrated_db = conftest.fresh_db
 store = tickets.store
 engine = tickets.engine
 frozen = tickets.frozen
