@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { isPicked, tallest, trendBars, trendSeries } from './trend-series';
+import { isPicked, tallest, trendBars, trendCounts, trendSeries } from './trend-series';
 
 const krw = { amount: '0', currency: 'KRW' as const };
 const figures = (entered: number, won: number) => ({
@@ -51,6 +51,19 @@ const methods = (['selected', 'k2', 'b0', 'v6'] as const).map((method, index) =>
 }));
 
 const wins = (replay: number) => ({ compared: 5, actual: 1, replay });
+
+describe('펼친 월별 낙찰의 건수', () => {
+  test('넣은 공고 전체의 건수와, 보이는 열에 있는 갈래만 든 그 외의 글을 준다', () => {
+    const { total, months } = counted;
+    expect(trendCounts('month', counted)).toEqual({ entered: 10, won: 3, others: null });
+    const withFailed = {
+      ...counted,
+      total: { ...total, figures: { ...total.figures, failed: 1 } },
+      months: [{ ...months[0]!, figures: { ...figures(4, 1), failed: 1 } }, months[1]!]
+    };
+    expect(trendCounts('month', withFailed).others).toBe('‘그 외’에는 유찰 공고가 들어가요');
+  });
+});
 
 describe('펼친 월별 낙찰의 열', () => {
   test('비교한 공고가 없는 달은 비고, 있는 달은 방식마다 그 공고 안에서 센 두 낙찰이 있다', () => {

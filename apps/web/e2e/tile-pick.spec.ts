@@ -31,6 +31,9 @@ const WINDOWS = [
   { width: 390, height: 844 }
 ] as const;
 
+/** 누른 뒤 500ms 안의 밀림은 CLS에서 빠진다. 답을 그보다 오래 붙잡아야 답이 들어오며 밀린 것을 센다. */
+const PAST_INPUT_MS = 700;
+
 const picks = (board: Locator) => board.locator('[data-slot="tile-pick"]');
 /** 자리가 모자라 가려진 줄을 뺀, 실제로 눌리는 자리의 차례다. 휴대폰에서는 칸이 화면 아래에 있어 문서를 내려서 본다. 칸 안에 가려진 줄은 그대로 가려 둔다. */
 const pressable = (board: Locator) =>
@@ -99,6 +102,35 @@ for (const viewport of WINDOWS)
       await expect(picked).toHaveAccessibleName(/^2026년 12월 /);
     });
 
+    // 둘째 계정은 비교할 공고가 없어, 답이 와도 견준 건수의 글이 서지 않는다.
+    for (const account of ['10', '10-tomorrow'])
+      test(`월별 낙찰의 건수가 늦게 와도 그 아래의 단추와 표는 처음 자리에 그대로 있다 (${account})`, async ({
+        page
+      }) => {
+        const trend = tile(page, 'trend');
+        await openResults(page, { account });
+        const { promise: held, resolve: release } = Promise.withResolvers<void>();
+        await page.route('**/api/v1/me/value-method-wins*', async (route) => {
+          await held;
+          await route.fallback().catch(() => undefined);
+        });
+        const shifted = await pressAt(page, trend, 1);
+        const below = trend.locator('[data-slot="wide-tools"], [data-slot="tile-sheet-scroll"]');
+        await expect(below).toHaveCount(2);
+        await settled(page);
+        const topsOf = () =>
+          below.evaluateAll((all) =>
+            all.map((node) => Math.round(node.getBoundingClientRect().top))
+          );
+        const before = await topsOf();
+        await page.waitForTimeout(PAST_INPUT_MS);
+        release();
+        await resultsReady(page);
+        await expect(trend.locator('thead button[aria-pressed="true"]')).toHaveCount(1);
+        expect(await topsOf()).toEqual(before);
+        expect(await shifted()).toBeLessThan(0.001);
+      });
+
     test('막대를 두 번 이어 눌러도 둘째 누름이 펼친 표의 다른 달을 고르지 않는다', async ({
       page
     }) => {
@@ -138,6 +170,8 @@ for (const viewport of WINDOWS)
         const text = await textOfRow(mylist, index);
         const shifted = await pressAt(page, mylist, index);
         await resultsReady(page);
+        // 높은 창에서는 나머지 줄이 곧 붙는다. 그 사이에 단추가 보였다가 아래로 밀려나지 않는다.
+        await expect(mylist.getByRole('button', { name: '더 보기' })).toHaveCount(0);
         const picked = mylist.locator('tr[data-picked="true"]');
         await expect(picked).toHaveCount(1);
         await expect(rows.nth(index)).toHaveAttribute('data-picked', 'true');

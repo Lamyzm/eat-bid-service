@@ -17,6 +17,7 @@ import {
 
 import { monthNumber, monthTitle } from '@/app/(workspace)/results/_utils/kst-text';
 import type { Period } from '@/app/(workspace)/results/_utils/period';
+import { othersNote } from '@/app/(workspace)/results/_utils/results';
 
 export type TrendUnit = 'month' | 'year';
 
@@ -48,13 +49,26 @@ export interface TrendColumn {
 export interface TrendSeries {
   readonly unit: TrendUnit;
   readonly columns: readonly TrendColumn[];
-  readonly won: number;
   /** 구간 전체의 것이다. */
   readonly methods: MethodWins;
   /** 확정 리포트가 나온 달이다. */
   readonly reported: ReadonlySet<string>;
   /** 이 구간의 `eatbid 추천`이 어느 방식인가다. 고른 기간의 것과 다를 수 있다. */
   readonly source: SelectedSource;
+}
+
+/** 넣은 공고 전체의 건수다. 값 방식의 답이 없어도 안다. */
+export interface TrendCounts {
+  readonly entered: number;
+  readonly won: number;
+  /** `그 외`에 드는 갈래를 말하는 글이다. 그런 공고가 없으면 null이다. */
+  readonly others: string | null;
+}
+
+export function trendCounts(unit: TrendUnit, counted: MyResultPeriodsV1Response): TrendCounts {
+  const { entered, won } = counted.total.figures;
+  const columns = unit === 'month' ? counted.months : counted.years;
+  return { entered, won, others: othersNote(columns.map(({ figures }) => figures)) };
 }
 
 type Methods = MyValueMethodWinsV1Response['methods'];
@@ -114,7 +128,6 @@ export function trendSeries(
   return {
     unit,
     columns,
-    won: counted.total.figures.won,
     methods: winsOf(methods, ({ figures }) => figures),
     reported: new Set(
       counted.reports.flatMap(({ month, report }) => (report.kind === 'issued' ? [month] : []))
