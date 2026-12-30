@@ -212,6 +212,19 @@ export function openingProgress(
   );
 }
 
+/**
+ * 고른 지역의 하루 그림(`/openings`)이 받을 날과 시도다. 시군구는 이어받지 않는다. 그 지역에 오늘 개찰이 없으면 날을 비워, 결과가 나온 가장 최근 개찰일이
+ * 열린다(PDR-0040 결정 2). 전국은 지역을 비운다. 공고가 많은 날에 어느 지역부터 보일지는 그 화면이 정한다.
+ */
+export function dayPictureOf(
+  response: IntakeRegionsV1Response,
+  { look, scope }: RegionPick
+): { readonly day: string | null; readonly area: string | null } {
+  const area = scope === 'nation' ? null : look;
+  const counts = area === null ? response.totals : sidoOf(response, area)?.counts;
+  return { day: (counts?.openings ?? 0) > 0 ? response.meta.day : null, area };
+}
+
 function progressOf(
   counts: readonly IntakeRegionCounts[],
   unreadLanes: readonly IntakeLane[]
