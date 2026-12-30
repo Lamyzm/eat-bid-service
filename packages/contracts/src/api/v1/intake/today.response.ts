@@ -21,7 +21,7 @@ export const intakeTodayPageSize = 20;
 export const intakeTodayRunPreviewRows = 3;
 /** 최근 목록(`include=recent`)이 싣는 줄 수다. 홈 `방금 나온 결과`가 최근 60건을 보인다(#1243). */
 export const intakeTodayRecentRows = 60;
-/** 오늘 낙찰 업체 순위(`include=winners`)가 싣는 업체 수다. 홈 빈 상황의 `오늘 전국 낙찰 1위`가 여섯 곳을 보인다. */
+/** 오늘 낙찰 업체 순위(`include=winners`)가 싣는 업체 수다. 홈 빈 상황의 `오늘 전국 1위`가 네 곳까지 보인다. */
 export const maxIntakeTodayWinners = 10;
 /** 하루 회차 상한이다. 매일 24시간 도는 poll-open 144회 + poll-results 288회 + 정리 회차(결과 갈래 하루 433회차, ADR 0133)를 넉넉히 덮는다. */
 export const maxIntakeTodayRuns = 600;

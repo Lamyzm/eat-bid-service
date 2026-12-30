@@ -13,7 +13,7 @@ import { intakeRunIdSchema, intakeTodayKindSchema, intakeTodayV1ResponseSchema }
  * - `item` 줄마다 품목 라벨(`itemLabel`).
  * - `recent` 회차 묶음 없이 받은 시각 늦은 순 최근 줄(`recent`)과 거름을 모두 통과한 전체 수. 홈 `방금 나온 결과`·`오늘 올라온 공고` 펼침(#1243).
  *   `sido`·`items`·`itemUnknown`·`q` 거름이 걸린다.
- * - `winners` 오늘 나온 결과 전체의 낙찰 업체 순위(`winners`, 결과 갈래만). 홈 `오늘 전국 낙찰 1위`.
+ * - `winners` 오늘 나온 결과 전체의 낙찰 업체 순위(`winners`, 결과 갈래만). 홈 `오늘 전국 1위`.
  * - `item-counts` 오늘 새 공고의 품목 원자별 수(`itemCounts`, 새 공고 갈래만). 품목·이름·시도 거름과 상관없이 늘 오늘 전체로 센다.
  */
 export const INTAKE_TODAY_INCLUDES = ["item", "recent", "winners", "item-counts"] as const;
