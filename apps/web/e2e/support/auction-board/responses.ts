@@ -17,7 +17,7 @@ import {
 } from '@eatbid/contracts/api/v1/organizations';
 
 import { businessesFor } from '../my-businesses-fixture';
-import { hasEntered, hasPass, readinessResponse } from './account-scene';
+import { hasEntered, hasPass, isComputed, readinessResponse } from './account-scene';
 import { nearResponse } from './near-responses';
 import { SIDO, SIGUNGU, regionResponse } from './region-responses';
 import { chosenMethod, recommendedRate, valueVersion } from './value-source';
@@ -151,14 +151,16 @@ function beforeOpening(request: Request, round: Round) {
             ? { state: 'floor-rate-excluded' as const }
             : !hasPass(request)
               ? { state: 'no-pass' as const }
-              : {
-                  state: 'value' as const,
-                  modelId: own === null ? ('national' as const) : ('k2' as const),
-                  position: { amount: position.amount, baseRelativeRate: position.rate },
-                  nationalReason:
-                    own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
-                  basis: 'live' as const
-                }
+              : !isComputed(request, index)
+                ? { state: 'not-computed' as const }
+                : {
+                    state: 'value' as const,
+                    modelId: own === null ? ('national' as const) : ('k2' as const),
+                    position: { amount: position.amount, baseRelativeRate: position.rate },
+                    nationalReason:
+                      own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
+                    basis: 'live' as const
+                  }
       };
     })
   };

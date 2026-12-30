@@ -1,6 +1,7 @@
 /** @module 책임: 명단이 나오기 전 첫 칸의 기본 모습 — 시간, 예상 참여 업체 수, 고른 사업장의 이번 값, 단계, 내가 넣은 값 — 을 그린다. 값은 자리에 들어가는 만큼만 보인다. */
 import { customerStateCopy } from '@eatbid/state-words';
 
+import { cn } from '@/shared/lib/cn';
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileList } from '@/shared/ui/expand-board/tile-face';
 
@@ -48,7 +49,11 @@ export function ProgressFace({
             </p>
           ) : null}
           {values.length === 0 ? null : (
-            <OwnBids entered={entered} extensionMissing={extensionMissing} />
+            <OwnBids
+              entered={entered}
+              extensionMissing={extensionMissing}
+              belowValue={standing !== undefined}
+            />
           )}
         </div>
       </TileFigure>
@@ -58,13 +63,22 @@ export function ProgressFace({
 
 function OwnBids({
   entered,
-  extensionMissing
+  extensionMissing,
+  belowValue
 }: {
   readonly entered: readonly OwnValue[];
   readonly extensionMissing: boolean;
+  /** 고른 사업장의 값이 같은 칸 위쪽에 서 있다. */
+  readonly belowValue: boolean;
 }) {
   return (
-    <div className='flex min-h-0 shrink flex-col gap-1.5 border-t border-tile-line pt-3 text-label'>
+    <div
+      className={cn(
+        'flex min-h-0 shrink flex-col gap-1.5 border-t border-tile-line pt-3 text-label',
+        // 휴대폰에서 고른 사업장의 값까지 서면 목록이 한 줄도 안 들어간다. 제목만 남기지 않고 펼친 칸에 맡긴다.
+        belowValue && entered.length > 0 && '[@container_figure_(height<22.5rem)]:hidden'
+      )}
+    >
       <p className='shrink-0 font-semibold text-tile-sub'>
         {extensionMissing
           ? '내가 넣은 값은 크롬 확장을 연결하면 개찰 전에도 나와요'

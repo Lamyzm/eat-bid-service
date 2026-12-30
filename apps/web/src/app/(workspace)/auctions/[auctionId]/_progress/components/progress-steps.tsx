@@ -18,7 +18,7 @@ export function ProgressSteps({
   return (
     <ol
       data-slot='progress-steps'
-      className='flex max-h-57 min-h-25.5 flex-1 flex-col text-control'
+      className='flex max-h-80 min-h-21 flex-1 flex-col text-control'
     >
       {steps.map(({ name, note, state, auctionId }, index) => (
         <li

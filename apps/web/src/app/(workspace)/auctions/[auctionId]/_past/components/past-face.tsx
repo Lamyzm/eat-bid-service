@@ -35,6 +35,8 @@ const NARROW = 560;
 const FOOT = 46;
 /** 값표 위에 그 공고의 날짜를 적는 높이다. */
 const TAG_DATE = 20;
+/** 첫 값표의 가운데에서 날짜 글자 밑줄까지의 거리다. */
+const DATE_RISE = 17;
 
 export function PastFace({
   rounds,
@@ -132,6 +134,7 @@ function FacePlot({
     room: height,
     top: TAG_DATE
   });
+  const [first] = tags;
   return (
     <>
       {narrow ? null : <PastAxis ticks={scale.ticks} x={left - 8} ink='fill-tile-sub' />}
@@ -163,8 +166,13 @@ function FacePlot({
         ))}
       </g>
       <g transform={`translate(${width - right} 0)`}>
-        {last === undefined ? null : (
-          <text x={8} y={13} className='fill-tile-sub text-table font-semibold tabular-nums'>
+        {last === undefined || first === undefined ? null : (
+          <text
+            data-slot='past-tag-date'
+            x={8}
+            y={first.at - DATE_RISE}
+            className='fill-tile-sub text-table font-semibold tabular-nums'
+          >
             {last.monthDay}
           </text>
         )}
