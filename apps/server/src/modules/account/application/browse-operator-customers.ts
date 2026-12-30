@@ -18,6 +18,7 @@ import type {
   OperatorCustomerChangedFilterRecord,
   OperatorCustomerDetailRow,
   OperatorCustomerFilter,
+  OperatorCustomerListBusinessRow,
   OperatorCustomerNoteMatchRow,
   OperatorCustomerNameRecord,
   OperatorCustomerQueryRecord,
@@ -64,6 +65,10 @@ export interface OperatorPassSummary {
   readonly payerName: string | null;
 }
 
+export interface OperatorCustomerListBusinessView extends OperatorCustomerListBusinessRow {
+  readonly status: OperatorBusinessStatusRecord;
+}
+
 export interface OperatorCustomerSummaryView {
   readonly workspaceId: bigint;
   readonly name: OperatorCustomerNameRecord;
@@ -71,6 +76,7 @@ export interface OperatorCustomerSummaryView {
   readonly loginEmails: readonly string[];
   readonly businessCount: number;
   readonly businessSlots: number | null;
+  readonly businesses: readonly OperatorCustomerListBusinessView[];
   readonly sameNumberBusinessCount: number;
   readonly noValueBusinessCount: number;
   readonly isNew: boolean;
@@ -195,7 +201,7 @@ export function passSummary(history: AccountPassHistory, now: Temporal.Instant):
  * — 같은 번호여도 값을 막지 않으므로(#473) 값 상태를 그대로 보이고, 같은 번호인 다른 고객은 `sameNumberWorkspaceIds`가 따로 싣는다.
  * `same-number`는 계약에 남아 있지만(배포 중 옛 web 호환) 이 판정은 내지 않는다.
  */
-export function businessStatus(business: OperatorCustomerBusinessRow, pass: OperatorPassStateRecord): OperatorBusinessStatusRecord {
+export function businessStatus(business: OperatorCustomerListBusinessRow, pass: OperatorPassStateRecord): OperatorBusinessStatusRecord {
   if (business.supplier.kind === "conflict") return "conflict";
   if (business.supplier.kind === "unobserved") return "unobserved";
   if (pass === "none") return "no-pass";
@@ -319,6 +325,7 @@ function summary(row: OperatorCustomerRow, history: AccountPassHistory | undefin
     loginEmails: row.loginEmails,
     businessCount: row.businessCount,
     businessSlots: row.businessSlots,
+    businesses: row.businesses.map((business) => ({ ...business, status: businessStatus(business, pass.state) })),
     sameNumberBusinessCount: row.sameNumberBusinessCount,
     noValueBusinessCount: live ? row.blockedBusinessCount : 0,
     isNew: row.isNew,

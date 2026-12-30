@@ -201,6 +201,12 @@ describe("운영자 고객 조회", () => {
 
       const all = await run(browse.list(listing));
       expect(all.items.map((item) => [item.workspaceId, item.businessCount, item.businessSlots])).toEqual([[over, 2, 1], [full, 1, 1], [undecided, 2, null]]);
+      // 목록 줄의 사업장은 등록 차례이고, 같은 번호인 다른 고객과 명단에서 못 찾은 사업장이 함께 보인다.
+      expect(all.items.map((item) => item.businesses.map((business) => [business.businessNumber, business.supplier.kind, business.sameNumberWorkspaceIds]))).toEqual([
+        [[observedBusinessNumber, "linked", [full, undecided]], [unobservedBusinessNumber, "unobserved", [undecided]]],
+        [[observedBusinessNumber, "linked", [over, undecided]]],
+        [[observedBusinessNumber, "linked", [over, full]], [unobservedBusinessNumber, "unobserved", [over]]],
+      ]);
       expect(all.counts).toMatchObject({ all: 3, over: 1 });
       const overOnly = await run(browse.list({ ...listing, state: "over" }));
       expect([overOnly.total, overOnly.items.map((item) => item.workspaceId)]).toEqual([1, [over]]);

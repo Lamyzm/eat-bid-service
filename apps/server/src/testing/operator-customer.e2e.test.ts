@@ -154,19 +154,27 @@ describe("운영자 고객 조회 HTTP 경계", () => {
     expect(calls).toEqual(["page:all:ends:0:", "page:ending:name:50:해들"]);
   });
 
-  test("칸 수는 물은 요청의 줄과 칩 수에만 있고, 묻지 않은 응답의 key는 지금 화면이 아는 그대로다", async () => {
+  test("칸 수와 사업장 목록은 물은 요청의 줄과 칩 수에만 있고, 묻지 않은 응답의 key는 지금 화면이 아는 그대로다", async () => {
     const row: OperatorCustomerRow = {
       workspaceId: 4n, operatorName: null, representativeLabel: null, createdAt: Temporal.Instant.from("2026-12-08T00:00:00Z"), loginEmails: [],
       businessCount: 6, businessSlots: 5, sameNumberBusinessCount: 0, blockedBusinessCount: 0, isNew: false, monthBidCount: 0,
+      businesses: [{
+        registeredBusinessId: 31n, businessNumber: "9000000016", registeredAt: Temporal.Instant.from("2026-12-08T00:10:00Z"),
+        supplier: { kind: "linked", supplierPartyId: 77n, label: "가나푸드" }, learned: true, sameNumberWorkspaceIds: [9n],
+      }],
     };
     await withServer({ grants: granted, reader: countingReader([], { rows: [row, { ...row, workspaceId: 5n, businessSlots: null }] }) }, async (server) => {
       const plain = await request(server).get(listPath);
       expect(plain.status).toBe(200);
-      expect(plain.body.items.map((item: object) => "businessSlots" in item)).toEqual([false, false]);
+      expect(plain.body.items.map((item: object) => "businessSlots" in item || "businesses" in item)).toEqual([false, false]);
       expect("over" in plain.body.counts).toBe(false);
       const asked = await request(server).get(`${listPath}?include=business-slots&state=over`);
       expect(asked.status).toBe(200);
       expect(asked.body.items.map((item: { businessSlots: number | null }) => item.businessSlots)).toEqual([5, null]);
+      expect(asked.body.items[0].businesses).toEqual([{
+        registeredBusinessId: "31", businessNumber: "9000000016", registeredAt: "2026-12-08T00:10:00Z", label: "가나푸드",
+        sameNumberWorkspaceIds: ["9"], status: "no-pass",
+      }]);
       expect(asked.body.counts.over).toBe(0);
       expect((await request(server).get(`${listPath}?include=phone`)).status).toBe(400);
     });

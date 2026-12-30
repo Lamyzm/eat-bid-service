@@ -23042,6 +23042,44 @@
         ],
         "type": "object"
       },
+      "OperatorCustomerListBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "label": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "registeredAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "sameNumberWorkspaceIds": {
+            "items": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OperatorBusinessStatus"
+          }
+        },
+        "required": [
+          "registeredBusinessId",
+          "businessNumber",
+          "registeredAt",
+          "label",
+          "sameNumberWorkspaceIds",
+          "status"
+        ],
+        "type": "object"
+      },
       "OperatorCustomerListCounts": {
         "additionalProperties": false,
         "properties": {
@@ -23370,6 +23408,12 @@
         "properties": {
           "businessCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorCustomerListBusiness"
+            },
+            "type": "array"
           },
           "businessSlots": {
             "allOf": [

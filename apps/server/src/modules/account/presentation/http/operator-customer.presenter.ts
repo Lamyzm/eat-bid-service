@@ -2,6 +2,7 @@
 import {
   operatorCustomerPageSize,
   type OperatorCustomerChangesV1Response,
+  type OperatorCustomerListBusiness,
   type OperatorCustomerListV1Response,
   type OperatorCustomerV1Response,
 } from "@eatbid/contracts";
@@ -9,6 +10,7 @@ import type { Temporal } from "@eatbid/domain";
 
 import { bigintText, instantText } from "../../../../platform/http/wire";
 import type {
+  OperatorCustomerListBusinessView,
   OperatorCustomerPageView,
   OperatorCustomerSummaryView,
   OperatorCustomerView,
@@ -41,6 +43,17 @@ function pass(summary: OperatorPassSummary): OperatorCustomerV1Response["pass"] 
   };
 }
 
+function listBusiness(business: OperatorCustomerListBusinessView): OperatorCustomerListBusiness {
+  return {
+    registeredBusinessId: bigintText(business.registeredBusinessId),
+    businessNumber: business.businessNumber,
+    registeredAt: instantText(business.registeredAt),
+    label: business.supplier.kind === "linked" ? business.supplier.label : null,
+    sameNumberWorkspaceIds: business.sameNumberWorkspaceIds.map((id) => bigintText(id)),
+    status: business.status,
+  };
+}
+
 function item(view: OperatorCustomerSummaryView, withSlots: boolean): OperatorCustomerListV1Response["items"][number] {
   return {
     workspaceId: bigintText(view.workspaceId),
@@ -49,7 +62,7 @@ function item(view: OperatorCustomerSummaryView, withSlots: boolean): OperatorCu
     loginEmails: [...view.loginEmails],
     payerName: view.pass.payerName,
     businessCount: view.businessCount,
-    ...(withSlots ? { businessSlots: view.businessSlots } : {}),
+    ...(withSlots ? { businessSlots: view.businessSlots, businesses: view.businesses.map(listBusiness) } : {}),
     sameNumberBusinessCount: view.sameNumberBusinessCount,
     noValueBusinessCount: view.noValueBusinessCount,
     isNew: view.isNew,
@@ -58,7 +71,7 @@ function item(view: OperatorCustomerSummaryView, withSlots: boolean): OperatorCu
   };
 }
 
-/** 칸 수 칸은 물은 요청에만 싣는다. 배포 사이의 옛 화면은 모르는 key가 있는 응답을 거절한다. */
+/** 칸 수와 사업장 목록은 물은 요청에만 싣는다. 배포 사이의 옛 화면은 모르는 key가 있는 응답을 거절한다. */
 export function toOperatorCustomerListResponse(view: OperatorCustomerPageView, withSlots: boolean): OperatorCustomerListV1Response {
   const { over, ...counts } = view.counts;
   return {
@@ -79,15 +92,10 @@ export function toOperatorCustomerResponse(view: OperatorCustomerView): Operator
     createdAt: instantText(view.createdAt),
     members: view.members.map((member) => ({ email: member.email, joinedAt: instantText(member.joinedAt) })),
     businesses: view.businesses.map((business) => ({
-      registeredBusinessId: bigintText(business.registeredBusinessId),
-      businessNumber: business.businessNumber,
-      registeredAt: instantText(business.registeredAt),
-      label: business.supplier.kind === "linked" ? business.supplier.label : null,
+      ...listBusiness(business),
       supplierPartyId: business.supplier.kind === "linked" ? bigintText(business.supplier.supplierPartyId) : null,
       learned: business.learned,
-      sameNumberWorkspaceIds: business.sameNumberWorkspaceIds.map((id) => bigintText(id)),
       monthBidCount: business.monthBidCount,
-      status: business.status,
     })),
     pass: pass(view.pass),
     asOf: instantText(view.asOf),

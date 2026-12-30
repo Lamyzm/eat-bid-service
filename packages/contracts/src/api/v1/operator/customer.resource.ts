@@ -40,7 +40,7 @@ export const operatorCustomerListQuerySchema = z.strictObject({
   changed: operatorCustomerChangedFilterSchema.default("all"),
   sort: operatorCustomerSortSchema.default("ends"),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
-  /** `business-slots`면 줄마다 `businessSlots`, 칩 수에 `over`를 더 싣는다. 보내지 않은 요청의 응답은 그대로다 — 배포 사이의 옛 화면이 모르는 key를 거절한다. */
+  /** `business-slots`면 줄마다 `businessSlots`와 `businesses`, 칩 수에 `over`를 더 싣는다. 보내지 않은 요청의 응답은 그대로다 — 배포 사이의 옛 화면이 모르는 key를 거절한다. */
   include: z.literal("business-slots").optional(),
 }).meta({ id: "OperatorCustomerListQuery" });
 
@@ -91,45 +91,6 @@ export const operatorCustomerPassSummarySchema = z.strictObject({
   latestEvent: operatorCustomerLatestEventSchema.nullable(),
 }).meta({ id: "OperatorCustomerPassSummary" });
 
-/** 로그인 메일은 운영 응답에만 싣는다. 목록 가림 표기는 화면이 한다(#384). */
-export const maxOperatorCustomerMembers = 20;
-
-export const operatorCustomerSummarySchema = z.strictObject({
-  workspaceId: positiveBigintTextSchema,
-  name: operatorCustomerNameSchema,
-  createdAt: instantTextSchema,
-  loginEmails: z.array(z.string().min(1).max(320)).max(maxOperatorCustomerMembers),
-  // 가장 최근 이용권 줄의 입금자다. 비어 있으면 화면이 `입금자 적기`를 보인다.
-  payerName: z.string().max(100).nullable(),
-  businessCount: nonNegativeCountSchema,
-  // `include=business-slots`로 물은 요청에만 있다. null이면 칸 수를 정하지 않은 고객이다. `businessCount`가 더 크면 칸 초과다.
-  businessSlots: businessSlotCountSchema.nullable().optional(),
-  // 같은 사업자번호가 다른 고객에도 살아 있게 등록된 사업장 수다.
-  sameNumberBusinessCount: nonNegativeCountSchema,
-  // 이용권이 있는데 값을 못 받는 사업장 수다. 이용권이 없거나 끝난 고객은 0이다 — 그 원인은 이용권 상태가 말한다.
-  noValueBusinessCount: nonNegativeCountSchema,
-  // 새 고객이다: 사업장을 등록한 적이 있고(뺀 사업장 포함) 이용권 이력(취소되지 않은 기간 줄)이 없으며 운영자가 `새 고객에서 빼기`를 누르지 않았다(admin-area §5).
-  isNew: z.boolean(),
-  pass: operatorCustomerPassSummarySchema,
-  // 이번 달(KST) 개찰한 공고 가운데 이 고객 사업장이 실제로 넣은 공고 수다.
-  monthBidCount: nonNegativeCountSchema,
-}).meta({ id: "OperatorCustomerSummary" });
-
-/** 칩마다 고객 수다. 검색어와 최근 변경 거르기는 적용하고 상태 칩은 적용하지 않는다 — 칩을 바꿔도 다른 칩의 수가 그대로다. */
-export const operatorCustomerStateCountsSchema = z.strictObject({
-  all: nonNegativeCountSchema,
-  new: nonNegativeCountSchema,
-  active: nonNegativeCountSchema,
-  ending: nonNegativeCountSchema,
-  expired: nonNegativeCountSchema,
-  noValue: nonNegativeCountSchema,
-}).meta({ id: "OperatorCustomerStateCounts" });
-
-/** 목록 응답의 칩 수다. `over`는 `include=business-slots`로 물은 요청에만 있어, 늘 있는 칩 수와 자료형을 나눈다. */
-export const operatorCustomerListCountsSchema = operatorCustomerStateCountsSchema.safeExtend({
-  over: nonNegativeCountSchema.optional(),
-}).meta({ id: "OperatorCustomerListCounts" });
-
 /**
  * 사업장 한 줄의 지금 상태다(admin-area §6.4). 한 줄에 하나이고, 앞의 것이 이긴다.
  * - `same-number`: 같은 번호가 다른 고객에도 살아 있다(연결 계정을 정하기 전). 운영자가 정해야 풀리므로 맨 앞이다.
@@ -169,6 +130,60 @@ export const operatorCustomerBusinessSchema = z.strictObject({
   status: operatorBusinessStatusSchema,
 }).meta({ id: "OperatorCustomerBusiness" });
 
+/**
+ * 목록 줄의 사업장이다. 칸마다 누가 들어 있는지(상호·사업자번호)와 살펴볼 것(명단에 없음·같은 번호)만 싣는다. 공고 수와 업체 번호는 고객 한 명
+ * 응답에만 있다.
+ */
+export const operatorCustomerListBusinessSchema = operatorCustomerBusinessSchema.pick({
+  registeredBusinessId: true,
+  businessNumber: true,
+  registeredAt: true,
+  label: true,
+  sameNumberWorkspaceIds: true,
+  status: true,
+}).meta({ id: "OperatorCustomerListBusiness" });
+
+/** 로그인 메일은 운영 응답에만 싣는다. 목록 가림 표기는 화면이 한다(#384). */
+export const maxOperatorCustomerMembers = 20;
+
+export const operatorCustomerSummarySchema = z.strictObject({
+  workspaceId: positiveBigintTextSchema,
+  name: operatorCustomerNameSchema,
+  createdAt: instantTextSchema,
+  loginEmails: z.array(z.string().min(1).max(320)).max(maxOperatorCustomerMembers),
+  // 가장 최근 이용권 줄의 입금자다. 비어 있으면 화면이 `입금자 적기`를 보인다.
+  payerName: z.string().max(100).nullable(),
+  businessCount: nonNegativeCountSchema,
+  // `include=business-slots`로 물은 요청에만 있다. null이면 칸 수를 정하지 않은 고객이다. `businessCount`가 더 크면 칸 초과다.
+  businessSlots: businessSlotCountSchema.nullable().optional(),
+  // `include=business-slots`로 물은 요청에만 있다. 등록 차례이고 `businessCount`와 수가 같다.
+  businesses: z.array(operatorCustomerListBusinessSchema).optional(),
+  // 같은 사업자번호가 다른 고객에도 살아 있게 등록된 사업장 수다.
+  sameNumberBusinessCount: nonNegativeCountSchema,
+  // 이용권이 있는데 값을 못 받는 사업장 수다. 이용권이 없거나 끝난 고객은 0이다 — 그 원인은 이용권 상태가 말한다.
+  noValueBusinessCount: nonNegativeCountSchema,
+  // 새 고객이다: 사업장을 등록한 적이 있고(뺀 사업장 포함) 이용권 이력(취소되지 않은 기간 줄)이 없으며 운영자가 `새 고객에서 빼기`를 누르지 않았다(admin-area §5).
+  isNew: z.boolean(),
+  pass: operatorCustomerPassSummarySchema,
+  // 이번 달(KST) 개찰한 공고 가운데 이 고객 사업장이 실제로 넣은 공고 수다.
+  monthBidCount: nonNegativeCountSchema,
+}).meta({ id: "OperatorCustomerSummary" });
+
+/** 칩마다 고객 수다. 검색어와 최근 변경 거르기는 적용하고 상태 칩은 적용하지 않는다 — 칩을 바꿔도 다른 칩의 수가 그대로다. */
+export const operatorCustomerStateCountsSchema = z.strictObject({
+  all: nonNegativeCountSchema,
+  new: nonNegativeCountSchema,
+  active: nonNegativeCountSchema,
+  ending: nonNegativeCountSchema,
+  expired: nonNegativeCountSchema,
+  noValue: nonNegativeCountSchema,
+}).meta({ id: "OperatorCustomerStateCounts" });
+
+/** 목록 응답의 칩 수다. `over`는 `include=business-slots`로 물은 요청에만 있어, 늘 있는 칩 수와 자료형을 나눈다. */
+export const operatorCustomerListCountsSchema = operatorCustomerStateCountsSchema.safeExtend({
+  over: nonNegativeCountSchema.optional(),
+}).meta({ id: "OperatorCustomerListCounts" });
+
 export const operatorCustomerMemberSchema = z.strictObject({
   email: z.string().min(1).max(320),
   joinedAt: instantTextSchema,
@@ -190,5 +205,6 @@ export type OperatorCustomerSummary = z.infer<typeof operatorCustomerSummarySche
 export type OperatorCustomerStateCounts = z.infer<typeof operatorCustomerStateCountsSchema>;
 export type OperatorBusinessStatus = z.infer<typeof operatorBusinessStatusSchema>;
 export type OperatorCustomerBusiness = z.infer<typeof operatorCustomerBusinessSchema>;
+export type OperatorCustomerListBusiness = z.infer<typeof operatorCustomerListBusinessSchema>;
 export type OperatorCustomerMember = z.infer<typeof operatorCustomerMemberSchema>;
 export type RenameOperatorCustomerCommand = z.infer<typeof renameOperatorCustomerCommandSchema>;
