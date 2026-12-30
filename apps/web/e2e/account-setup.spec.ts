@@ -248,9 +248,9 @@ test.describe('로그인 계정의 사업자 설정', () => {
 
     await secondPage.getByRole('button', { name: '계정 메뉴' }).click();
     await secondPage.getByRole('menuitem', { name: '로그아웃' }).click();
-    await expect(secondPage.getByRole('button', { name: '계정 메뉴' })).toContainText(
-      '로그인하지 않음'
-    );
+    // 로그인 화면에는 계정 메뉴가 없다. 넘어가기 전에 잠깐 바뀌는 메뉴의 글이 아니라 도착한 화면을 본다.
+    await expect(secondPage).toHaveURL(new RegExp(`^${WEB_ORIGIN}/login\\?next=%2Faccount`));
+    await expect(secondPage.getByRole('button', { name: 'Google로 로그인' })).toBeEnabled();
     // 다섯 칸이 통째로 사라져야 하고 번호 입력도 남지 않아야 한다.
     await expect(secondPage.locator('[data-tile]')).toHaveCount(0);
     await expect(secondPage.getByLabel('연락받을 번호')).toHaveCount(0);
