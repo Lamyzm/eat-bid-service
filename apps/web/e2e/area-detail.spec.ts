@@ -41,7 +41,7 @@ for (const owner of [1, 3] as const) {
           '/home?open=national'
         );
         // 시도 이름은 갈 곳이 없어 글자다.
-        await expect(crumbs.getByRole('link')).toHaveCount(1);
+        await expect(crumbs.locator('a')).toHaveCount(1);
         await expect(crumbs.getByText('경남', { exact: true })).toBeVisible();
         // 첫 그림은 낙찰 값 분포 막대이고(core9), 점 그림은 보기 분절로 고른다.
         await expect(page.getByRole('group', { name: /^낙찰 값 분포 그래프예요/ })).toBeVisible();
