@@ -31,15 +31,7 @@ const baseConfig: NextConfig = {
     { source: '/seats', destination: '/admin/customers', permanent: true },
     // 옛 결과(`/today`)는 걷고 새 결과(`/results`)로 옮겼다(#925). 옛 즐겨찾기와 메뉴(N1이 바꾸기 전)를 살린다.
     { source: '/today', destination: '/results', permanent: true },
-    // 옛 심화 분석 탭은 걷었다(#1509, PDR-0035). 지역을 고른 주소(`/analysis?r=<id>`)만 지역 상세로 가고 나머지는 홈이다. 위의 줄이 먼저
-    // 맞으므로 순서를 바꾸지 않는다. query는 Next가 그대로 넘겨 기간(`period`)이 이어진다.
-    {
-      source: '/analysis',
-      has: [{ type: 'query', key: 'r', value: '(?<areaId>[1-9]\\d{0,19})' }],
-      destination: '/analysis/areas/:areaId',
-      permanent: true
-    },
-    { source: '/analysis', destination: '/home', permanent: true },
+    // 옛 심화 분석 탭은 걷었다(#1509, PDR-0035). 첫 주소 `/analysis`는 질의의 `r`을 떼야 해서 `src/proxy.ts`가 보낸다.
     { source: '/analysis/national', destination: '/home', permanent: true },
     { source: '/analysis/today', destination: '/home', permanent: true },
     // 옛 하한선 자리(#928)가 가던 심화 분석이 없어져 곧장 홈으로 보낸다.

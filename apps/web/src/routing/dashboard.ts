@@ -4,3 +4,6 @@
  * 바꾸는 변경은 이 값만 바꾼다.
  */
 export const DASHBOARD_HOME_PATH = '/home';
+
+/** 홈의 전국 현황판 칸을 펼친 주소다. 칸 이름은 `home/_national-board/utils/tile.ts`의 id다. */
+export const NATIONAL_BOARD_PATH = '/home?open=national';

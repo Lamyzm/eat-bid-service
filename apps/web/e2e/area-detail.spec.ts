@@ -183,10 +183,10 @@ test.describe('옛 심화 분석 주소(#1509)', () => {
   test.use({ storageState: signedInStorageState(`${OWNER_SESSION_COOKIE_PREFIX}1`) });
 
   const MOVED = [
-    ['/analysis?r=4901', '/analysis/areas/4901?r=4901'],
-    ['/analysis?r=4901&period=6m', '/analysis/areas/4901?r=4901&period=6m'],
+    ['/analysis?r=4901', '/analysis/areas/4901'],
+    ['/analysis?r=4901&period=6m', '/analysis/areas/4901?period=6m'],
     ['/analysis', '/home'],
-    ['/analysis?r=gimhae', '/home?r=gimhae'],
+    ['/analysis?r=abc', '/home'],
     ['/analysis/national?sido=4900', '/home?sido=4900'],
     ['/analysis/today', '/home'],
     ['/floor', '/home']
@@ -200,12 +200,26 @@ test.describe('옛 심화 분석 주소(#1509)', () => {
     }
   });
 
+  test('지역 상세의 링크는 옛 주소를 가리키지 않고 전국은 홈의 전국 현황판을 연다', async ({
+    page
+  }) => {
+    await page.goto('/analysis/areas/4901');
+    const main = page.locator('#main-content');
+    await expect(main.getByRole('link', { name: '전국', exact: true })).toBeVisible();
+    const hrefs = await main
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+    expect(hrefs.filter((href) => /^\/(?:floor|analysis(?!\/areas\/))/u.test(href))).toEqual([]);
+    await main.getByRole('link', { name: '전국에서 다른 지역 보기 ›' }).click();
+    await expect(page).toHaveURL(/\/home\?open=national$/);
+  });
+
   test('로그인하지 않고 옛 주소로 오면 로그인 뒤 돌아갈 곳이 새 자리다', async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     await page.goto('/analysis?r=4901');
     await expect(page).toHaveURL(/\/login\?next=/);
-    expect(new URL(page.url()).searchParams.get('next')).toBe('/analysis/areas/4901?r=4901');
+    expect(new URL(page.url()).searchParams.get('next')).toBe('/analysis/areas/4901');
     await page.goto('/analysis/today');
     await expect(page).toHaveURL(/\/login\?next=%2Fhome$/);
     await context.close();
