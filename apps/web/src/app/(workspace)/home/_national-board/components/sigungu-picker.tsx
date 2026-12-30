@@ -10,7 +10,6 @@ import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 import type { SigunguBoard, SigunguTile } from '../utils/present-regions';
 import type { RegionPick } from '../utils/region-pick';
 import { MapHead, WholeButton } from './map-head';
-import './sigungu-tiles.css';
 
 export function SigunguPicker({
   board: { sidoName, columns, rows, tiles, unknown },
