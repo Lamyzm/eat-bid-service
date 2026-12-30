@@ -331,6 +331,25 @@ test.describe('결과의 달마다 막대', () => {
     expect(await rows('?open=model&m=2026-12&biz=302')).toEqual([1, 2, 1, 2, 2]);
   });
 
+  test('통째로 스크롤하는 좁은 칸은 마지막 판에서 끝난다', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await openResults(page, { search: '?open=model&m=2026' });
+    await expect(tile(page, 'model').getByRole('button', { name: '더 보기' })).toBeAttached();
+    const beyond = () =>
+      tile(page, 'model')
+        .locator('[data-slot="tile-full"]')
+        .evaluate((full) => {
+          full.scrollTop = full.scrollHeight;
+          const last = Math.max(
+            ...[...full.querySelectorAll('[data-slot="tile-sheet"]')].map(
+              (sheet) => sheet.getBoundingClientRect().bottom
+            )
+          );
+          return Math.round(full.getBoundingClientRect().bottom - last);
+        });
+    expect(await beyond()).toBeLessThan(24);
+  });
+
   test('비교한 공고가 없는 달은 막대가 없고 0건이라고 말하지 않는다', async ({ page }) => {
     await openResults(page, { account: '10-away', search: '?open=model&m=2026' });
     const cells = strip(page).locator('tbody td:last-child');

@@ -36,7 +36,8 @@ export function MoreRows({
   }, [waiting, growingFrom]);
   if (more === null) return null;
   return (
-    <div ref={end} className='grid justify-items-center gap-2 py-3'>
+    // `relative`는 단추 곁의 숨은 글을 이 안에 둔다. 없으면 통째로 스크롤하는 좁은 칸이 목록의 길이만큼 빈 바탕을 만든다.
+    <div ref={end} className='relative grid justify-items-center gap-2 py-3'>
       {more.state === 'failed' ? (
         <p role='alert' className='text-label text-ink-2'>
           공고를 더 불러오지 못했어요
