@@ -8,7 +8,7 @@ import { formatValuePercent } from '@/shared/lib/number-format';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { NoticeName } from '@/app/(workspace)/home/_components/notice-name';
-import { SheetTable } from '@/app/(workspace)/home/_components/sheet-table';
+import { SheetTable } from '@/shared/ui/expand-board/sheet-table';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { WaitingNotice } from '@/app/(workspace)/home/_utils/notices';
 import type { TimeGroup } from '../utils/opening-list';

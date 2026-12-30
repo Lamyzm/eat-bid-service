@@ -24,6 +24,7 @@ frozen install gate가 거짓이 된다. Nest application runtime은 CLI 없이 
   실제 실행해 Nest 12 ESM-only package consumption을 증명한다.
 - local Node가 exact version이 아니어도 host 출력만으로 gate를 통과시키지 않는다. repository declaration,
   CI, builder/runtime container와 executable compatibility probe가 모두 `24.20.0`이어야 한다.
+  **갱신(2026-12-25, #1432):** 고정하는 patch 버전은 이제 `24.24.0`이다. 넷이 같은 버전이어야 한다는 결정은 그대로다.
 - TypeScript 7과 Nest CLI/schematics는 전체 monorepo compiler compatibility가 증명되는 별도 ADR/change에서
   함께 재평가한다. peer override는 사용하지 않는다.
 

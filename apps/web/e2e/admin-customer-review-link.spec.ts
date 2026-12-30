@@ -1,7 +1,7 @@
 /**
  * @module 책임: 운영 고객 한 명 화면(`/admin/customers/7`)의 사업장 표에서 `성적 보기`가 옛 성적 화면(`/review?firm=`)이 아니라 운영 업체
- * 성적 자리(`/admin/firms/[업체번호]/review`)로 가는지, 업체와 이어지지 않은 사업장 줄에는 그 링크가 없는지 검사한다(#1176). 고객과
- * 이용권은 fixture 서버의 합성 표본이다.
+ * 성적 자리(`/admin/firms/[업체번호]/review`)로 가는지, 업체와 이어지지 않은 사업장 줄에는 그 링크가 없는지, 연락받을 번호 옆에
+ * 고객이 남긴 이름이 보이는지 검사한다(#1176, #1090). 고객과 이용권은 fixture 서버의 합성 표본이다.
  */
 import { expect, test } from '@playwright/test';
 
@@ -52,4 +52,12 @@ test('1366과 1920 폭에서 고객 사업장 표가 판 안에 들어와 성적
       panel.x + panel.width
     );
   }
+});
+
+test('운영자는 연락받을 번호 옆에서 전화할 사람의 이름을 본다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/admin/customers/7');
+  const contact = page.locator('dl', { hasText: '연락받을 번호' });
+  await expect(contact.getByText('홍길동', { exact: true })).toBeVisible();
+  await expect(contact.getByText('010-0000-0000', { exact: true })).toBeVisible();
 });

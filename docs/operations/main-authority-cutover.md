@@ -85,9 +85,9 @@ local SHA, default branch가 `main`, `refs/heads/master`가 원래 SHA로 그대
 발행 전에 전체 gate를 로컬에서 통과시킨다. 하나라도 실패하면 승인 요청도 tag 생성도 하지 않는다.
 
 ```powershell
-fnm exec --using=24.20.0 pnpm architecture:check
-fnm exec --using=24.20.0 pnpm test
-fnm exec --using=24.20.0 pnpm build
+fnm exec --using=24.24.0 pnpm architecture:check
+fnm exec --using=24.24.0 pnpm test
+fnm exec --using=24.24.0 pnpm build
 uv run --project apps/dataplane pytest infra/tests -q
 ```
 

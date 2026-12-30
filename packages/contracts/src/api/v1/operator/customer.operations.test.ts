@@ -43,6 +43,17 @@ describe("운영자 고객 공개 계약", () => {
     }
   });
 
+  test("고객 이름은 요청했을 때만 연락받을 번호와 함께 온다", () => {
+    const operation = operatorCustomerV1Operations.getOperatorCustomerContactPhone;
+    expect(operation.querySchema.parse(undefined)).toEqual({});
+    expect(operation.querySchema.parse({ include: "contact-name" })).toEqual({ include: "contact-name" });
+    expect(operation.querySchema.safeParse({ include: "everything" }).success).toBe(false);
+    const schema = operation.successResponses[200].schema;
+    expect(schema.parse({ phoneNumber: "010-1234-5678", contactName: "홍길동" }).contactName).toBe("홍길동");
+    expect(schema.parse({ phoneNumber: "010-1234-5678", contactName: null }).contactName).toBeNull();
+    expect(schema.safeParse({ phoneNumber: null, contactName: "" }).success).toBe(false);
+  });
+
   test("고객 연락받을 번호 응답은 번호 하나이고 남기지 않았으면 null이다", () => {
     const schema = operatorCustomerV1Operations.getOperatorCustomerContactPhone.successResponses[200].schema;
     expect(schema.parse({ phoneNumber: null })).toEqual({ phoneNumber: null });

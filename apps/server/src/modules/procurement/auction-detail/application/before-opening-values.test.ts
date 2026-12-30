@@ -39,6 +39,12 @@ function valueCell(method: "learned" | "segment-pick" | "national-rule", text: s
   return { kind: "value", value, nationalReason: method === "national-rule" ? { kind: "few-bids", bidCount: 3 } : null } as NoticeValueCellRecord;
 }
 
+/** 공고를 열 때 배정해 기록한 값의 칸이다. */
+function assignedCell(method: Parameters<typeof valueCell>[0], text: string): NoticeValueCellRecord {
+  const cell = valueCell(method, text) as Extract<NoticeValueCellRecord, { kind: "value" }>;
+  return { ...cell, value: { ...cell.value, source: { kind: "assigned", entry: null } } } as NoticeValueCellRecord;
+}
+
 function harness(options: {
   readonly now: string;
   readonly open?: boolean;
@@ -169,16 +175,27 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     const served: ServedValueRecord[] = [
       { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
-    const assigned = (text: string) => {
-      const cell = valueCell("national-rule", text) as Extract<NoticeValueCellRecord, { kind: "value" }>;
-      return { ...cell, value: { ...cell.value, source: { kind: "assigned", entry: null } } } as NoticeValueCellRecord;
-    };
-    const cells = { 1: valueCell("learned", "88.1000"), 2: valueCell("national-rule", "88.4400"), 3: assigned("88.5500") };
+    const cells = { 1: valueCell("learned", "88.1000"), 2: valueCell("national-rule", "88.4400"), 3: assignedCell("national-rule", "88.5500") };
     const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", served, cells, splitsValues: true });
     const rows = await read();
     expect(rows.map((row) => row.eatbid.kind === "value" ? String(row.eatbid.position.baseRelativeRate) : row.eatbid.kind))
       .toEqual(["88.1000", "88.0500", "88.5500"]);
     expect(computeCalls[0]).toMatchObject({ purpose: "closed", businessIds: [1n, 2n, 3n] });
+  });
+
+  test("값을 나누는 서버에서는 장부에 업체 줄이 있어도 배정해 기록한 값을 먼저 내고 배정한 값임을 알린다(#1416)", async () => {
+    // 1은 열면서 배정한 값이 장부에도 남았다. 2는 나누기를 켜기 전에 본 값이라 배정 기록이 없다.
+    const served: ServedValueRecord[] = [
+      { supplierPartyId: 7701n, method: "learned", baseRelativeRate: rate("88.5500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+      { supplierPartyId: 7702n, method: "segment-pick", baseRelativeRate: rate("88.3000"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+    ];
+    const cells: Record<string, NoticeValueCellRecord> = {
+      "1": assignedCell("learned", "88.5500"), "2": valueCell("segment-pick", "88.2000"), "3": { kind: "not-computed", readFailed: true },
+    };
+    const read = async (splitsValues: boolean) => (await harness({ now: "2026-12-01T01:00:00Z", served, cells, splitsValues }).read()).map((row) =>
+      row.eatbid.kind === "value" ? [String(row.eatbid.position.baseRelativeRate), row.eatbid.basis, row.eatbid.assigned === true] : row.eatbid.kind);
+    expect(await read(true)).toEqual([["88.5500", "served-before-close", true], ["88.3000", "served-before-close", false], "not-computed"]);
+    expect((await read(false)).slice(0, 2)).toEqual([["88.5500", "served-before-close", false], ["88.3000", "served-before-close", false]]);
   });
 
   test("마감 뒤 재료를 읽지 못한 사업장은 전국 줄이 있어도 전국 값으로 메우지 않는다(#1308)", async () => {

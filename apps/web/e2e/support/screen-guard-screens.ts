@@ -4,6 +4,7 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
+import { ACCOUNT_SESSION_COOKIE_PREFIX } from './account/account';
 import { FIXTURE_FIRM_ID } from './firm-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './home/account';
 import { FIXTURE_SCHOOL_ID } from './organization-ledger-fixture';
@@ -25,7 +26,8 @@ export const GUARD_SCREENS: readonly GuardScreen[] = [
   { name: '심화 분석', path: '/analysis' },
   { name: '심화 분석 전국', path: '/analysis/national' },
   { name: '성적', path: '/review' },
-  { name: '홈', path: '/home' }
+  { name: '홈', path: '/home' },
+  { name: '내 계정', path: '/account' }
 ];
 
 /** 위 메뉴의 이름과 주소다. 화면을 옮겨 갈 때의 흔들림은 이 메뉴를 눌러 잰다. */
@@ -40,7 +42,8 @@ const BOARD_ACCOUNTS: Readonly<Record<string, string>> = {
   '/home': `${HOME_SESSION_COOKIE_PREFIX}10`,
   // 결과의 숫자도 홈 전용 계정의 공고에서 센다.
   '/results': `${HOME_SESSION_COOKIE_PREFIX}10`,
-  '/work': `${WORK_SESSION_COOKIE_PREFIX}10`
+  '/work': `${WORK_SESSION_COOKIE_PREFIX}10`,
+  '/account': `${ACCOUNT_SESSION_COOKIE_PREFIX}10`
 };
 
 /** 화면을 연다. 펼침판 화면을 열 때만 계정을 바꾼다. */

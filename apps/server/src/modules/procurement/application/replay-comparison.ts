@@ -38,6 +38,23 @@ export function pickedReplay(entry: ResultTallyEntry, pick: ReplayPick): LedgerR
   return pick === "selected" ? entry.replay : entry.models?.get(pick) ?? REPLAY_NOT_COMPUTED;
 }
 
+/**
+ * 그 달 선정 값이 모두 한 방식의 값과 같으면 그 방식이다. 달이나 사업장마다 방식이 다르거나, 사업장끼리 나눈 값이거나(ADR 0142), 선정 값이 하나도 없으면
+ * null이다. 낙찰 여부까지 견준다 — 같은 값이라도 형제 사업장이 나눈 값을 넣은 것으로 세면 낙찰이 달라져 두 줄의 숫자가 갈린다. 한쪽에만 값이 있는 줄도
+ * 다른 것이다.
+ */
+export function selectedSourceOf(auctions: Iterable<ResultTallyAuction>): SelectableValueModel | null {
+  const entries = [...auctions].flatMap((auction) => auction.entries);
+  const source = entries.flatMap(({ replay }) => replay.state === "value" ? [replay.modelId] : [])[0];
+  if (source === undefined) return null;
+  return entries.every((entry) => sameReplay(entry.replay, pickedReplay(entry, source))) ? source : null;
+}
+
+function sameReplay(left: LedgerReplay, right: LedgerReplay): boolean {
+  if (left.state !== "value" || right.state !== "value") return left.state === right.state;
+  return left.value.rate === right.value.rate && left.won === right.won;
+}
+
 /** 공고 하나를 견준 결과다. 견준 공고(고른 값이 하나라도 있는 공고)만 낸다. */
 export interface AuctionComparison {
   readonly month: KstMonth;

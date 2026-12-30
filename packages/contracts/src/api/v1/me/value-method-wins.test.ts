@@ -86,4 +86,11 @@ describe("값 방식 집계 operation 계약(#1241)", () => {
     const short = { ...response, businesses: [{ ...businesses[0], methods: businesses[0]!.methods.slice(0, 3) }] };
     expect(myValueMethodWinsV1ResponseSchema.safeParse(short).success).toBe(false);
   });
+
+  test("선정 값이 어느 방식의 값인지는 include로 고른 요청에만 있고 방식 이름에 선정은 없다(#1416)", () => {
+    expect(parse({ include: "selected-source" })).toMatchObject({ success: true, data: { include: ["selected-source"] } });
+    const selectedSource = { method: null, months: [{ month: "2026-10", method: "v6" }, { month: "2026-11", method: "k2" }] };
+    expect(myValueMethodWinsV1ResponseSchema.parse({ ...response, selectedSource })).toEqual({ ...response, selectedSource });
+    expect(myValueMethodWinsV1ResponseSchema.safeParse({ ...response, selectedSource: { ...selectedSource, method: "selected" } }).success).toBe(false);
+  });
 });

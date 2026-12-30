@@ -127,7 +127,7 @@ review_trigger: pass-rule-or-eat-observation-or-help-structure-change
 ### 2.2 그대로 쓰는 것
 
 - 연락처·입금 계좌: `getMyOperatorContact`(고객용 운영자 연락처). 바꾸지 않는다.
-- 고객 전화번호: `getMyContactPhone`·`putMyContactPhone`(사용자 결정 Q1, 선택). 운영자가 자리를 확인한 뒤 입금 안내, 이용권을 연 뒤 개통 알림으로 전화할 번호다(PDR-0017 결정 5). 없으면 고객이 `문의`로 건다.
+- 고객 전화번호: `getMyContactPhone`·`putMyContactPhone`. 가입 화면(#698)이 나가면 새 계정은 가입할 때 이름과 함께 반드시 받는다(ADR 0144, 사용자 결정 Q1의 "선택"을 대체). `내 계정`의 `연락받을 번호 (선택)` 칸은 그 전에 만든 계정이 쓴다. 운영자가 자리를 확인한 뒤 입금 안내, 이용권을 연 뒤 개통 알림으로 전화할 번호다(PDR-0017 결정 5). 없으면 고객이 `문의`로 건다.
 - 사업장 목록·등록: 지금 operation 그대로다.
 
 ## 3. 데이터

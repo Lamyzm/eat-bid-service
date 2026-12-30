@@ -19,7 +19,11 @@ export class HttpProblemError extends Error {
   readonly requestId: string;
   readonly status: number;
 
-  constructor(readonly problem: ProblemDetails) {
+  constructor(
+    readonly problem: ProblemDetails,
+    /** 서버가 틀렸다고 짚은 요청 칸 이름이다. 칸을 알려 주지 않는 operation과 칸으로 짚을 수 없는 오류면 비어 있다. */
+    readonly invalidFields: readonly string[] = []
+  ) {
     super(`HTTP ${problem.status}: ${problem.code}`);
     this.code = problem.code;
     this.requestId = problem.requestId;
@@ -48,7 +52,8 @@ export class HttpStatusError extends Error {
  */
 export function isUpstreamUnavailable(error: unknown): boolean {
   // 예산을 넘겨 transport가 끊은 경우다. 시간 제한과 취소는 이름으로만 구분되는 오류로 온다.
-  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) return true;
+  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+    return true;
   if (error instanceof HttpProblemError || error instanceof HttpStatusError) {
     // 재시도 대상과 같은 집합이다. 여기까지 왔다는 것은 그 재시도를 다 쓰고도 같은 답을 받았다는 뜻이다.
     return error.status >= 500 || error.status === 408 || error.status === 429;

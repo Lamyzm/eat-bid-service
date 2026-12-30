@@ -1,6 +1,6 @@
 /**
- * @module 책임: 고객 화면에 보일 운영자 연락처·입금 계좌 한 줄과 계정(워크스페이스)마다 남긴 고객 전화번호를 사용자 작성 상태로 소유한다
- * (ADR 0089 결정 7, #401).
+ * @module 책임: 고객 화면에 보일 운영자 연락처·입금 계좌 한 줄과 계정(워크스페이스)마다 남긴 고객 전화번호·이름을 사용자 작성 상태로 소유한다
+ * (ADR 0089 결정 7, ADR 0144, #401·#1090).
  *
  * 둘을 한 파일에 두는 이유는 같은 이유로 바뀌기 때문이다. 운영자와 고객이 서로 연락하는 길의 모양이 바뀌면 두 표가 함께 바뀐다.
  * 번호와 계좌는 코드·환경 변수·시드에 넣지 않는다 — 운영자가 화면에서 넣는 값이라, 코드에 두면 바꿀 때마다 배포가 필요하고
@@ -53,14 +53,19 @@ export const operatorContactSetting = appSchema.table(
 );
 
 /**
- * 고객 전화번호는 계정(워크스페이스)마다 하나이고 넣지 않아도 된다(사용자 결정 Q1). 줄이 없으면 넣지 않은 것이고, 지우면 줄을 지운다 —
- * 지운 번호를 남길 업무 이유가 없고 남기면 개인정보만 늘어난다.
+ * 고객 전화번호와 그 번호로 찾을 사람의 이름이다. 계정(워크스페이스)마다 하나이고 가입할 때 함께 받는다(ADR 0144). 행이
+ * 없으면 넣지 않은 것이고, 번호를 지우면 행을 지운다 — 지운 번호와 이름을 남길 업무 이유가 없고 남기면 개인정보만 늘어난다.
+ *
+ * 이름을 `principal`이나 `workspace`에 두지 않는 이유는 쓰임이 번호와 같기 때문이다. 운영자가 이 번호로 전화해 찾을 사람이라 함께 읽고 함께
+ * 지운다. `workspace.operator_name`은 운영자가 붙이는 고객 이름이고 `auth_user.name`은 Google 별명일 수 있어 둘 다 이 이름이 아니다.
  */
 export const workspaceContactPhone = appSchema.table(
   "workspace_contact_phone",
   {
     workspaceId: bigint("workspace_id", { mode: "bigint" }).primaryKey(),
     phoneNumber: text("phone_number").notNull(),
+    // 이름을 받기 전에 만든 계정은 null이다. Google 이름으로 채우지 않는다.
+    contactName: text("contact_name"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
     updatedByPrincipalId: bigint("updated_by_principal_id", { mode: "bigint" }).notNull(),
   },
@@ -77,5 +82,6 @@ export const workspaceContactPhone = appSchema.table(
       foreignColumns: [principal.principalId],
     }),
     check("workspace_contact_phone_present", sql`length(btrim(${table.phoneNumber})) > 0`),
+    check("workspace_contact_phone_name_present", sql`${table.contactName} is null or length(btrim(${table.contactName})) > 0`),
   ],
 );

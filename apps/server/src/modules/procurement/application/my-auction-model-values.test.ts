@@ -14,6 +14,7 @@ import { replayModelValueOf, type NationalRuleRoundReader, type NationalRuleRoun
 import { ProcurementDependencyUnavailable } from "./failures";
 import { GetMyAuctionModelValues } from "./my-auction-model-values";
 import { GetMyAuctionReplayValues, type ReplayAuctionFactReader, type ReplayAuctionFactRecord } from "./my-auction-replay-values";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
 const NOW = Temporal.Instant.from("2026-12-08T03:00:00Z");
@@ -115,7 +116,7 @@ function harness(options: {
     }
     : options.replay;
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const useCase = new GetMyAuctionModelValues(snapshot, businesses, factReader, ruleReader, replay, fixedClock(NOW));
+  const useCase = new GetMyAuctionModelValues(snapshot, businesses, factReader, ruleReader, new AccountReplayValues(replay), fixedClock(NOW));
   const run = (registeredBusinessIds: readonly bigint[], auctionAttemptIds: readonly bigint[], modelIds: readonly string[] | null = null) =>
     Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, query: { registeredBusinessIds, auctionAttemptIds, modelIds } }), {
       onFailure: (left) => ({ _tag: "Left" as const, left }),
@@ -194,7 +195,7 @@ describe("고른 사업장들의 방식별 지난 값", () => {
   test("eatbid 추천 값은 사업장마다 getMyAuctionReplayValues와 같은 값이다", async () => {
     const { run, businesses, factReader, replay } = harness();
     const ids = [1n, 2n, 3n, 4n, 5n, 99n];
-    const single = new GetMyAuctionReplayValues(createUnitOfWork({ transaction: (work) => work({} as never) }), businesses, factReader, replay!, fixedClock(NOW));
+    const single = new GetMyAuctionReplayValues(createUnitOfWork({ transaction: (work) => work({} as never) }), businesses, factReader, new AccountReplayValues(replay!), fixedClock(NOW));
 
     const result = await success(await run([3n, 5n], ids));
 
