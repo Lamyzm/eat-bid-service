@@ -107,7 +107,7 @@ function dayAfter(home: MyHomeV2Response, { summary, list }: DayRead) {
   return need?.isShown === true ? { day: ahead.nextDay, withList: need.reads === 'notices' } : null;
 }
 
-/** 오늘의 읽기다. 어느 공고를 셀지 모르면 묻지 않아 `day`가 null이다. */
+/** 오늘의 읽기다. 어느 공고를 셀지 모르거나 사업장이 없는 계정이면 묻지 않아 `day`가 null이다. */
 async function readToday(dependencies: DayDependencies, today: string) {
   const { businessIds, readHistory, readEntered, readCatalog } = dependencies;
   const catalogInput = catalogInputOf(today);
@@ -117,7 +117,8 @@ async function readToday(dependencies: DayDependencies, today: string) {
     readCatalog(catalogInput).catch(() => null)
   ]);
   const shared = { history, entered, catalog: { input: catalogInput, data: catalog } };
-  if (history?.kind !== 'history' || catalog === null) return { shared, day: null };
+  if (history?.kind !== 'history' || history.response.businesses.length === 0 || catalog === null)
+    return { shared, day: null };
   const filterOf = (day: string) => dayFilter(day, today, catalog, history.response);
   return { shared, day: { read: await readOneDay(dependencies, filterOf(today), true), filterOf } };
 }

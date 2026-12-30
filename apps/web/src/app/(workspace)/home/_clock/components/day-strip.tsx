@@ -80,8 +80,7 @@ export function DayStripSkeleton() {
           <div data-slot='strip-count'>
             <Skeleton className='h-5 w-24 bg-tile-line' />
             <Skeleton className='mt-3 h-9 w-16 bg-tile-line' />
-            {/* 이름 붙은 세 줄의 높이다(`strip-count.css`). */}
-            <div className='mt-1 h-17.75'>
+            <div data-slot='strip-lines'>
               <Skeleton className='mt-1 h-4 w-28 bg-tile-line' />
             </div>
           </div>

@@ -97,7 +97,6 @@ function openingDayOf({ auctions, nameOf }: HomeInput) {
   };
 }
 
-/** 오늘 마감하는 공고에 내가 넣은 줄이다. 마감이 이른 차례다. */
 const TODAY_OPENS = Date.parse(`${HOME_TODAY}T00:00:00+09:00`);
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 /** 한 해 치 공고를 모두 훑으므로 날짜로 바꾸지 않고 시각만 견준다. 바꾸면 홈 응답 하나가 0.15초 늦어 성능을 잴 때 서버 탓이 섞인다. */
@@ -106,6 +105,7 @@ const closesToday = ({ closesAt }: SourceAuction) => {
   return sinceMidnight >= 0 && sinceMidnight < DAY_MILLISECONDS;
 };
 
+/** 오늘 마감하는 공고에 내가 넣은 줄이다. 마감이 이른 차례다. */
 const closingTodayOf = ({ auctions, nameOf }: HomeInput) =>
   auctions
     .filter(closesToday)

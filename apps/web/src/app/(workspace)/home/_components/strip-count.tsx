@@ -38,7 +38,7 @@ export function StripCount({
         </ReadCount>
         {count === null ? null : <small>건</small>}
       </p>
-      <dl>
+      <dl data-slot='strip-lines'>
         {lines.map(({ label, value, isWon = false, isStacked = false }) => (
           <div key={label} data-stacked={isStacked || undefined}>
             <dt>{label}</dt>

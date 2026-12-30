@@ -40,7 +40,7 @@
       font-size: clamp(2.125rem, 25cqh, 3.75rem);
     }
     /* 이름 붙은 줄은 세 줄까지다. 결과가 들어와 줄 수가 달라져도 위의 숫자가 움직이지 않게 늘 세 줄만큼 자리를 둔다. */
-    dl {
+    [data-slot='strip-lines'] {
       display: grid;
       min-height: calc(3 * 0.875rem * 1.5 + 2 * 0.25rem);
       align-content: start;
@@ -68,7 +68,7 @@
     }
   }
   @variant lg {
-    [data-slot='strip-count'] dl > [data-stacked] {
+    [data-slot='strip-lines'] > [data-stacked] {
       display: block;
     }
   }

@@ -29,7 +29,7 @@ const ACCOUNT = '10-usual';
 const DIGITS = 'number-flow-react';
 const SECOND = 1_000;
 const BIG_DIGITS = `[data-slot="tile-number"] ${DIGITS}`;
-const LINES = '[data-tile="rank"] [data-slot="rank-lines"]';
+const LINES = '[data-tile="rank"] [data-slot="home-rank-lines"]';
 /** 결과 화면의 숫자도 같은 방식으로 구르므로 홈의 판 안에서만 본다. */
 const HOME_ROLL = {
   ...FIRST_ROLL,
@@ -113,7 +113,7 @@ test('순위가 바뀌면 두 줄이 자리를 바꾸고 나머지 줄은 그대
     {
       '바뀐 줄': {
         selector:
-          '[data-tile="rank"] [data-slot="rank-lines"] > li:nth-child(-n + 2) > :last-child',
+          '[data-tile="rank"] [data-slot="home-rank-lines"] > li:nth-child(-n + 2) > :last-child',
         read: 'translate'
       }
     },

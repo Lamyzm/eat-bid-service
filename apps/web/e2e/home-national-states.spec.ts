@@ -213,6 +213,20 @@ test.describe('수집 늦음', () => {
       await expectWindowFit(page, at);
     }
   });
+
+  test('큰 창에서 다른 칸을 펼치면 좁아진 칸에는 건수만 남고 마지막 수집 글이 덮지 않는다', async ({
+    page
+  }) => {
+    await rewriteMarks(page, STOPPED_LAST_FRIDAY);
+    await openHome(page, { account: '3-off-stalled', search: '?open=results' });
+    await expect(board(page).locator('[data-slot="national-counts"]')).toBeVisible();
+    for (const size of WINDOW_SIZES.filter(({ width }) => width >= 1024)) {
+      await page.setViewportSize(size);
+      await settled(page);
+      await expect(unreadNote(page)).toBeHidden();
+      await expectWindowFit(page, `${size.width}×${size.height}`);
+    }
+  });
 });
 
 test('공고와 결과를 반영한 시각이 다르면 따로 말하고, 휴대폰에서도 그 글이 시군구 줄에 닿지 않는다', async ({

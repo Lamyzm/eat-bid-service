@@ -21,7 +21,7 @@ export function RankLines({
   readonly onPick?: (firmId: string) => void;
 }) {
   return (
-    <MovingRows slot='rank-lines'>
+    <MovingRows slot='home-rank-lines'>
       {rows.map((row) => (
         <RankBar key={row.key} row={row} onPick={onPick} />
       ))}
@@ -64,7 +64,7 @@ function RankBar({
 
 export function GhostRankBars() {
   return (
-    <ul data-slot='rank-lines'>
+    <ul data-slot='home-rank-lines'>
       {GHOST.map((share) => (
         <li key={share} aria-hidden>
           <span

@@ -11,19 +11,21 @@ const TODAY = '2026-11-23';
 const TOMORROW = '2026-11-24';
 const page = (auctions: readonly OpenAuction[], nextCursor: string | null = null) =>
   ({ auctions, nextCursor }) as unknown as OpenAuctionListV1Response;
-const history = {
+const NOT_LINKED = { state: 'not-linked', noticeCount: 0, areas: [], items: [] };
+/** 사업장마다 한 줄이라 줄이 없으면 사업장이 없는 계정이다. */
+const historyOf = (businessIds: readonly string[]) => ({
   kind: 'history' as const,
   response: {
-    total: { state: 'not-linked', noticeCount: 0, areas: [], items: [] },
-    businesses: []
+    total: NOT_LINKED,
+    businesses: businessIds.map((businessId) => ({ ...NOT_LINKED, businessId }))
   } as unknown as MyBidHistorySummaryV1Response
-};
+});
 
 function dependencies(over: Partial<DayDependencies> = {}) {
   const asked: string[] = [];
   const input: DayDependencies = {
     businessIds: [],
-    readHistory: () => (asked.push('history'), Promise.resolve(history)),
+    readHistory: () => (asked.push('history'), Promise.resolve(historyOf(['11']))),
     readEntered: () => (asked.push('entered'), Promise.resolve({ kind: 'forbidden' })),
     readCatalog: ({ calendarFrom }) => {
       asked.push(`catalog ${calendarFrom}`);
@@ -61,6 +63,7 @@ describe('시계 칸의 첫 읽기', () => {
     expect(days).toHaveLength(1);
   });
 
+  // 브라우저 시험은 서버가 실제 시계로 돌아 표본의 오늘과 날이 다르다. 늘 집계의 오늘로 다시 읽는 길을 타므로 나란히 읽는지는 여기서만 본다.
   test('오늘의 읽기는 홈 집계를 받기 전에 모두 시작한다', async () => {
     const { asked, input } = dependencies();
     const loadDay = startDay(input, TODAY);
@@ -116,6 +119,12 @@ describe('시계 칸의 첫 읽기', () => {
     expect(reads.days[0]?.summary.data?.totalCount).toBe(1);
     expect(reads.days[0]?.list?.data).toBeNull();
     expect(reads.days[0]?.states).toEqual([]);
+  });
+
+  test('사업장이 없는 계정은 오늘의 공고를 묻지 않는다', async () => {
+    const { asked, input } = dependencies({ readHistory: () => Promise.resolve(historyOf([])) });
+    await startDay(input, TODAY)(homeResponse());
+    expect(asked).toEqual(['entered', `catalog ${TODAY}`]);
   });
 
   test('최근 넣은 지역을 못 읽으면 어느 공고를 셀지 몰라 하루를 묻지 않는다', async () => {
