@@ -68,7 +68,9 @@ export function LoginAnswer({
   }, [announce, authUnavailable, returnedWithFailure]);
 
   if (authUnavailable) return '지금은 로그인할 수 없어요.';
-  return hasReturnScreen ? '로그인하면 보던 화면으로 돌아가요.' : '가입도 Google 계정으로 해요.';
+  return hasReturnScreen
+    ? '로그인하면 보던 화면으로 돌아가요.'
+    : '가입도 Google 계정으로 해요.';
 }
 
 export function LoginPanel({ children }: { readonly children: ReactNode }) {

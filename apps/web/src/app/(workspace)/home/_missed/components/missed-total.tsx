@@ -19,7 +19,7 @@ export function MissedTotal({
     <div
       data-slot='missed-total'
       className='flex shrink-0 items-end'
-      style={{ '--digits': groupDigits(widest.replayWonMissed).length } as CSSProperties}
+      style={{ '--widest': `"${groupDigits(widest.replayWonMissed)}"` } as CSSProperties}
     >
       <TileNumber unit='건'>{groupDigits(figures.replayWonMissed)}</TileNumber>
       <p className='tabular-nums'>
