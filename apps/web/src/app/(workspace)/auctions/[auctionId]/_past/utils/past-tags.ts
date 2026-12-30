@@ -36,8 +36,10 @@ export function pastTags(input: {
   readonly floor: boolean;
   /** 값표가 쓸 수 있는 높이다. 그림 아래가 비어 있으면 거기까지 내려간다. */
   readonly room?: number;
+  /** 값표 위에 비워 둘 높이다. 접힌 칸이 그 자리에 공고 날짜를 적는다. */
+  readonly top?: number;
 }): readonly PastTag[] {
-  const { scale, round, series, floor, room = scale.height } = input;
+  const { scale, round, series, floor, room = scale.height, top = 0 } = input;
   if (round === undefined) return [];
   const told = series.map((line) => ({
     key: line.key,
@@ -60,18 +62,22 @@ export function pastTags(input: {
       ? []
       : [{ key, look, name, text: valueText(rate, round, offset), from: place.y }];
   });
-  const most = Math.max(1, Math.floor((room - EDGE * 2) / TAG_STEP) + 1);
-  return stackTags(read.slice(0, most), room);
+  const most = Math.max(1, Math.floor((room - top - EDGE * 2) / TAG_STEP) + 1);
+  return stackTags(read.slice(0, most), room, top);
 }
 
-function stackTags(tags: readonly Omit<PastTag, 'at'>[], height: number): readonly PastTag[] {
+function stackTags(
+  tags: readonly Omit<PastTag, 'at'>[],
+  height: number,
+  top: number
+): readonly PastTag[] {
   const sorted = tags.toSorted((left, right) => left.from - right.from);
   const places: number[] = [];
   for (const { from } of sorted)
-    places.push(Math.max(from, (places.at(-1) ?? -TAG_STEP) + TAG_STEP));
+    places.push(Math.max(from, (places.at(-1) ?? top + EDGE - TAG_STEP) + TAG_STEP));
   let limit = height - EDGE;
   for (let index = places.length - 1; index >= 0; index -= 1) {
-    const place = Math.max(EDGE, Math.min(places[index] ?? 0, limit));
+    const place = Math.max(top + EDGE, Math.min(places[index] ?? 0, limit));
     places[index] = place;
     limit = place - TAG_STEP;
   }

@@ -16,8 +16,8 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_progress/utils/own-values';
 import {
   modelNameOf,
-  NATIONAL_MODEL,
   NATIONAL_NAME,
+  RECOMMENDED_NAME,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
@@ -75,11 +75,9 @@ function valueRows(values: readonly OwnValue[]): OwnSheet {
   };
 }
 
-function replayText({ picked, national }: NoticeValues, tagged: boolean): string {
-  if (picked !== null) {
-    const value = formatValuePercent(picked.rate.text);
-    return tagged ? `${modelNameOf(picked.modelId)} ${value}` : value;
-  }
+/** 추천은 나눈 값일 수 있어 방식의 이름으로 부르지 않는다. */
+function replayText({ picked, national }: NoticeValues): string {
+  if (picked !== null) return formatValuePercent(picked.rate.text);
   return national === null ? EMPTY : `${NATIONAL_NAME} ${formatValuePercent(national.text)}`;
 }
 
@@ -96,11 +94,7 @@ function placeRows(
   valuesOf: (businessId: string) => NoticeValues,
   roster: readonly RosterRow[] | null
 ): OwnSheet {
-  const models = new Set(
-    outcome.rows.flatMap(({ businessId }) => valuesOf(businessId).picked?.modelId ?? [])
-  );
-  const [only] = models;
-  const single = models.size === 1 && only !== undefined && only !== NATIONAL_MODEL ? only : null;
+  const recommended = outcome.rows.some(({ businessId }) => valuesOf(businessId).picked !== null);
   const names = new Map(businesses.map(({ businessId, name }) => [businessId, name]));
   return {
     heads: [
@@ -108,7 +102,7 @@ function placeRows(
       '넣은 값',
       '금액',
       '낙찰과의 차이',
-      single === null ? 'eatbid 값' : `eatbid ${modelNameOf(single)}`
+      recommended ? RECOMMENDED_NAME : 'eatbid 값'
     ],
     rows: outcome.rows
       .toSorted((left, right) => orderOf(left, roster) - orderOf(right, roster))
@@ -124,7 +118,7 @@ function placeRows(
               bid === null ? EMPTY : formatValuePercent(bid.rate.value),
               bid === null ? EMPTY : wonText(bid.amount.amount),
               gapPp === null ? EMPTY : formatPercentPointDelta(gapPp.value),
-              replayText(valuesOf(businessId), single === null)
+              replayText(valuesOf(businessId))
             ]
           }
         ];

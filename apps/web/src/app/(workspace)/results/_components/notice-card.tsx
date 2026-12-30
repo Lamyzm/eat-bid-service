@@ -15,6 +15,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { useBoardScope } from '../_hooks/use-board-scope';
 import { useMethod } from '../_hooks/use-method';
 import { useMineName } from '../_hooks/use-mine-name';
+import { usePickedBusinesses } from '../_hooks/use-picked-businesses';
 import type { CardState } from '../_utils/card-state';
 import { firmNameOf } from '../_utils/firm-name';
 import { dayInYear, openingDay, timeText } from '../_utils/kst-text';
@@ -91,12 +92,13 @@ function ReadyCard({
 }) {
   const { method } = useMethod();
   const mineName = useMineName();
+  const { picked } = usePickedBusinesses();
   return (
     <CardFrame
       head={<ResultTag result={row.result} />}
       foot={
         <Link
-          href={buildAuctionRoute({ auctionId: row.auctionId })}
+          href={buildAuctionRoute({ auctionId: row.auctionId, businessIds: picked })}
           className={cn(buttonVariants({ size: 'sm' }), 'w-full')}
         >
           공고 상세 보기
