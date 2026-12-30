@@ -12,6 +12,7 @@ import { useBusinessRows } from '../hooks/use-business-rows';
 import { useLinkedNumber } from '../hooks/use-linked-number';
 import { doneText, type BusinessChange } from '../utils/business-change';
 import { BUSINESS_TILE } from '../utils/tile';
+import { ApplicationLink } from './application-link';
 import { BusinessFace } from './business-face';
 import { RegisterForm } from './register-form';
 
@@ -44,7 +45,17 @@ export function BusinessTile() {
               <RegisterForm key={linked.turn} initialNumber={linked.number} announce={announce} />
             </TileActions>
           ) : (
-            <BusinessFace rows={rows} notice={notice} />
+            <BusinessFace
+              rows={rows}
+              notice={notice}
+              action={
+                change?.kind === 'registered' ? (
+                  <TileActions>
+                    <ApplicationLink />
+                  </TileActions>
+                ) : null
+              }
+            />
           )
         }
       </ReadFace>

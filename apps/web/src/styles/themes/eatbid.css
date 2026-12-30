@@ -779,6 +779,47 @@
   );
 }
 
+/* ── 로그인 무대 색(#1428): 로고가 화면이 되는 로그인 화면만 쓴다. 로고 색 한 벌이라 어둡게 값이 없다. 아래 묶음은 그림(canvas)이 이름으로 읽어 섞으므로
+   `#rrggbb`로만 적는다(`login/_replay/utils/replay-paint.ts`). 투찰 상태의 뜻은 다른 화면과 같다: 호박 = 낙찰, 회색 = 하한 아래. ── */
+:root {
+  --eb-login-ground: #0f47a8; /* 로고 타일 밖의 바탕 */
+  --eb-login-tile: #1f6fe5; /* 로고 타일 */
+  --eb-login-sheet: #ffffff; /* 로그인 칸과 그림 창 */
+  --eb-login-ink-2: #4e5968;
+  --eb-login-ink-3: #636f84;
+  --eb-login-go: #1f6fe5;
+  --eb-login-go-hover: #1b64da;
+  --eb-login-off: #e4e9f1; /* 로그인할 수 없을 때의 단추 */
+  --eb-login-link: #1450b8;
+  --eb-login-danger: #c8202d;
+  --eb-login-step: #dbe8ff; /* 아직 남은 단계 */
+  --eb-login-track: rgb(255 255 255 / 0.32); /* 장면 막대의 빈 자리 */
+  --eb-login-track-hover: rgb(255 255 255 / 0.55);
+  --eb-login-track-press: rgb(255 255 255 / 0.65);
+  --eb-login-shadow: 0 14px 40px rgb(10 47 112 / 0.32), 0 2px 6px rgb(10 47 112 / 0.15);
+  /* 그림 */
+  --eb-login-ink: #191f28;
+  --eb-login-face: #edf3fd;
+  --eb-login-hand: #5b7fb8;
+  --eb-login-ray: #c3d9fb;
+  --eb-login-ray-mid: #8bb8f7;
+  --eb-login-ray-top: #1f6fe5;
+  --eb-login-map: #5a9bf2;
+  --eb-login-map-near: #2a74e6;
+  --eb-login-bid: #8094af;
+  --eb-login-below: #b9c4d3;
+  --eb-login-floor: #191f28;
+  --eb-login-below-floor: #eef2f8;
+  --eb-login-won: #f5a300;
+  --eb-login-on-won: #3a2500;
+  --eb-login-note: #4e5968;
+  /* Google 로고의 네 색이다. Google 상표 지침대로 바꾸지 않는다. */
+  --eb-google-blue: #4285f4;
+  --eb-google-green: #34a853;
+  --eb-google-yellow: #fbbc05;
+  --eb-google-red: #ea4335;
+}
+
 /* ── 랜딩 그림 색: 사장님이 확정한 랜딩 고해상도 L1(#897, 2026-12-13)의 그림·바탕 색이다(#1099). 랜딩(`(landing)/_components/landing.css`)만
    쓰고, 이름은 시안의 색값을 그대로 단다 — 역할 이름을 새로 지으면 시안과 대조할 길이 끊긴다. 랜딩은 밝은 판 하나라 어둡게 값이 없다. ── */
 :root {
