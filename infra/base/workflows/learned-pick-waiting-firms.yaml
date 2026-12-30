@@ -23,8 +23,8 @@ spec:
   workflowSpec:
     workflowTemplateRef:
       name: eatbid-dataplane
-    # 실행 시간 상한이다(ADR 0069). 자물쇠 대기도 이 시간에 든다. 정규 값 회차와 같다 — 과거 기록 mart(약 19분)나 월 학습(약
-    # 한 시간)을 한 번 기다리고 계산할 시간이다.
+    # 실행 시간 상한이다(ADR 0069). 자물쇠 대기도 이 시간에 든다. 정규 값 회차와 같다 — 과거 기록 mart(약 19분)나 월
+    # 학습을 한 번 기다리고 계산할 시간이다. 학습이 이보다 길면 이 회차는 실패로 끝나고 다음 회차가 이어받는다.
     activeDeadlineSeconds: 7200
     entrypoint: learned-pick-waiting-firms
     # 정규 값 회차(30)와 같다. 과거 기록 mart(40)보다 낮고 업체 과거 기록 mart(25)·확인 대상 재생(15)보다 높다 — 등록한 고객이
