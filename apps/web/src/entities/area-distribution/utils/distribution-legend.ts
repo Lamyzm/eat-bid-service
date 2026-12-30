@@ -1,11 +1,10 @@
 /**
- * @module 책임: 지역 낙찰 값 그림(분포 막대·누적 곡선)의 그림 위 범례 글 — 줄(낙찰 값·내 값·낙찰 값 가운데)의 기본 값과, 짚은 막대·마디·내 점의
- * 값 — 을 표시 모델에서 낸다. 두 보기는 같은 범례 칸 높이 단계를 써서 보기를 바꿔도 그림이 흔들리지 않는다(screen-system §9.6).
+ * @module 책임: 지역 낙찰 값 분포 막대의 그림 위 범례 글 — 줄(낙찰 값·내 값·낙찰 값 가운데)의 기본 값과, 짚은 막대·내 점의
+ * 값 — 을 표시 모델에서 낸다(screen-system §9.6).
  */
 import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format';
 import type { PlotLegendEntry, PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 
-import { type CumulativeStep, shareText } from './cumulative-view';
 import { stackMarks } from './distribution-option';
 import type { DistributionMark, DistributionView } from './distribution-view';
 
@@ -15,25 +14,20 @@ export interface AreaLegendEntry extends PlotLegendEntry {
   readonly id: AreaLegendId;
 }
 
-/**
- * 두 보기(분포 막대·누적 곡선) 범례 칸이 한 줄 높이가 되는 칸 폭 단계다. 두 보기가 같은 단계라 보기를 바꿔도 범례 칸 높이가 같다. 글이 더 긴
- * 누적 곡선(축 이름 `이 값 이상 낙찰 비율`)이 한 줄에 드는 단계로 정한다(§9.6).
- */
+/** 범례 칸이 한 줄 높이가 되는 칸 폭 단계다(§9.6). */
 export const AREA_LEGEND_ONE_LINE_FROM = '2xl';
 
 /**
  * 범례 줄이다. `marksCount`는 점을 껐어도 원래 내 점 수다 — 끈 계열 줄도 남아 다시 켤 수 있어야 하고, 줄 수가 같아야 그림 높이가 그대로다.
- * 첫 줄 표지는 보기 따라 막대·선이고 이름은 둘 다 `낙찰 값`이다.
  */
 export function areaLegendEntries(
   view: DistributionView,
-  mode: 'bars' | 'curve',
   marksCount: number
 ): readonly AreaLegendEntry[] {
   const rows: AreaLegendEntry[] = [
     {
       id: 'award',
-      swatch: mode === 'bars' ? 'bar' : 'line',
+      swatch: 'bar',
       name: '낙찰 값',
       value: formatCount(view.total)
     }
@@ -67,14 +61,6 @@ export function binPicked(
     award: formatCount(bin.count),
     ...(view.marks.length === 0 ? {} : { own: formatCount(mine) })
   };
-}
-
-/** 짚은 누적 마디의 값: 그 자리 이상에서 낙찰된 공고의 몫이다. */
-export function stepPicked(
-  step: CumulativeStep,
-  total: number
-): Partial<Record<AreaLegendId, string>> {
-  return { award: shareText(step.count, total) };
 }
 
 /** 짚은 내 점의 값: 하한선과의 차(그림 축과 같은 %p)다. */

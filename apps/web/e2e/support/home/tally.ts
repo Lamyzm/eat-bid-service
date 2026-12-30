@@ -2,19 +2,14 @@
 import type {
   MyAuctionLedgerResult,
   ValueMethod,
-  ValueMethodFiguresWire
+  ValueMethodFiguresWire,
+  ValueMethodSelectedSourceWire
 } from '@eatbid/contracts/api/v1/me';
 import type { MyHomeMonthWire } from '@eatbid/contracts/api/v2/me';
 
 import type { Method, Rate, SourceAuction, SourceBid } from './source';
 
 type Figures = Extract<MyHomeMonthWire, { kind: 'rows' }>['figures'];
-
-/** 달마다 고른 방식이다. 고른 방식의 값이 없으면 B0 값을 쓴다. */
-export function selectedMethod(month: string): Method {
-  if (month <= '2026-05') return 'b0';
-  return month <= '2026-09' ? 'v6' : 'k2';
-}
 
 export const amountOf = (auction: SourceAuction, rate: Rate): number =>
   Math.ceil((auction.base * rate) / 1_000_000);
@@ -41,10 +36,8 @@ export function valueOf(
   method: ValueMethod
 ): { readonly rate: Rate; readonly modelId: Method; readonly won: boolean } | null {
   if (auction.stage !== 'awarded') return null;
-  const chosen = method === 'selected' ? selectedMethod(auction.day.slice(0, 7)) : method;
-  const own = bid.values[chosen];
-  const modelId = own === null && method === 'selected' ? 'b0' : chosen;
-  const rate = own ?? (method === 'selected' ? bid.values.b0 : null);
+  const modelId = method === 'selected' ? bid.chosen : method;
+  const rate = bid.values[modelId];
   if (rate === null) return null;
   return { rate, modelId, won: rate >= auction.floor && rate < auction.rival.rate };
 }
@@ -90,6 +83,30 @@ export function figuresOf(auctions: readonly SourceAuction[]): Figures {
             won: valued.filter(Boolean).length,
             inSample: 0
           }
+  };
+}
+
+/** 이 공고들의 추천 값이 모두 한 방식의 값과 같으면 그 방식이다. 서버(`selectedSourceOf`)처럼 한쪽에만 값이 있는 줄도 다른 것으로 본다. */
+function sourceOf(auctions: readonly SourceAuction[]): Method | null {
+  const lines = auctions.flatMap((auction) =>
+    auction.bids.map((bid) => (method: ValueMethod) => valueOf(auction, bid, method))
+  );
+  const method = lines.flatMap((line) => line('selected')?.modelId ?? [])[0];
+  if (method === undefined) return null;
+  return lines.every((line) => line('selected')?.rate === line(method)?.rate) ? method : null;
+}
+
+/** @param months 방식 줄의 달과 같은 달이다. */
+export function selectedSourceOf(
+  auctions: readonly SourceAuction[],
+  months: readonly string[]
+): ValueMethodSelectedSourceWire {
+  return {
+    method: sourceOf(auctions),
+    months: months.map((month) => ({
+      month,
+      method: sourceOf(auctions.filter(({ day }) => day.startsWith(month)))
+    }))
   };
 }
 

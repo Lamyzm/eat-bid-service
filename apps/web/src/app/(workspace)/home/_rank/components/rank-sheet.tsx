@@ -35,18 +35,21 @@ export function RankSheet({
   readonly onPick: (supplierPartyId: string) => void;
   readonly own: OwnRanks;
 }) {
-  const chosen = bars.find((bar) => bar.supplierPartyId === picked);
+  // 열 곳 아래의 내 사업장도 접은 칸에서 골라 올 수 있다.
+  const chosen = [...bars, ...own.first, ...own.rest].find(
+    ({ supplierPartyId }) => supplierPartyId === picked
+  );
   return (
     <TileSheet
       title={<FlowText roll='digits'>{`${monthTitle(month)}까지 누적`}</FlowText>}
       description={
         <div className='flex min-h-10 items-center gap-3'>
           <p className='min-w-28 text-balance short:hidden'>업체를 누르면 선이 굵게 표시돼요</p>
-          <FirmLink chosen={chosen} />
+          {chosen === undefined ? null : <FirmLink supplierPartyId={picked} name={chosen.name} />}
         </div>
       }
     >
-      <OwnRanksBelow own={own}>
+      <OwnRanksBelow own={own} picked={picked}>
         {bars.length === 0 ? (
           <p className='py-6 text-control text-ink-3'>아직 낙찰된 공고가 없어요</p>
         ) : (
@@ -72,17 +75,23 @@ export function RankSheet({
   );
 }
 
-/** 고른 업체의 상세로 가는 단추다. 업체 화면이 닫혀 있거나 그 달 상위에 없으면 나오지 않고, 설명 줄은 단추 높이를 지켜 아래 줄이 뛰지 않는다. */
-function FirmLink({ chosen }: { readonly chosen: RaceBar | undefined }) {
+/** 고른 업체의 상세로 가는 단추다. 업체 화면이 닫혀 있거나 그 달의 순위 판에 없으면 나오지 않고, 설명 줄은 단추 높이를 지켜 아래 줄이 뛰지 않는다. */
+function FirmLink({
+  supplierPartyId,
+  name
+}: {
+  readonly supplierPartyId: string | null;
+  readonly name: string;
+}) {
   const { firmPages } = useHomeScope();
-  if (!firmPages || chosen === undefined) return null;
+  if (!firmPages || supplierPartyId === null) return null;
   return (
     <Link
-      href={buildFirmRoute({ supplierPartyId: chosen.supplierPartyId })}
+      href={buildFirmRoute({ supplierPartyId })}
       className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'min-w-0')}
     >
       <span className='flex min-w-0 whitespace-pre'>
-        <span className='max-w-40 truncate'>{chosen.name}</span> 보기
+        <span className='max-w-40 truncate'>{name}</span> 보기
       </span>
       <Icons.chevronRight aria-hidden />
     </Link>

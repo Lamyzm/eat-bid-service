@@ -168,6 +168,34 @@ test.describe('여닫기', () => {
     await expect(page).toHaveURL(new RegExp(`${DETAIL}$`));
   });
 
+  test('여닫고 나면 떠오르는 움직임이 하나도 남지 않는다', async ({ page }) => {
+    await openBoard(page, HOME);
+    await page.evaluate(() => {
+      const seen = { started: 0 };
+      Object.assign(window, { appearances: seen });
+      document.addEventListener('animationstart', ({ animationName }) => {
+        if (animationName === 'tile-appear') seen.started += 1;
+      });
+    });
+    // 끝난 뒤에도 쥐고 있으면 그 자리가 따로 떼어 그린 층으로 남고, 드물게 투명한 채 굳어 펼친 칸이 비어 보인다.
+    const appearances = () =>
+      page.evaluate(() => ({
+        hasStarted:
+          (window as unknown as { appearances: { started: number } }).appearances.started > 0,
+        left: document
+          .getAnimations()
+          .filter(
+            (motion) => motion instanceof CSSAnimation && motion.animationName === 'tile-appear'
+          ).length
+      }));
+    await tile(page, '이번 달 낙찰').click();
+    await expect.poll(appearances).toEqual({ hasStarted: true, left: 0 });
+    await page.keyboard.press('Escape');
+    await expect(expanded(page)).toHaveCount(0);
+    await settled(page);
+    await expect.poll(appearances).toEqual({ hasStarted: true, left: 0 });
+  });
+
   test('여닫는 동안 옆 칸의 숫자는 사라지지 않고 자리만 옮긴다', async ({ page }) => {
     await openBoard(page, HOME);
     for (const act of ['연다', '닫는다'])

@@ -1,7 +1,7 @@
 /**
  * 지역 상세의 합성 표본이다. 김해시 제한(시안 core9 region, 2026-11-24 되감기)의 규모를 따른다 — 지난 12달 낙찰 공고 수백 건이 하한선 바로
  * 위에 몰리고, 하한율은 90%와 88% 둘, 학교 서른 곳, 낙찰 업체 스무 곳. 지역 요약·분포·내 성적은 심화 분석 세 탭 표본
- * (`(tabs)/__fixtures__/areas.ts`)을 그대로 쓰고, 여기는 지역 상세만 읽는 넷(낙찰 점·학교 표·낙찰 업체 표·조건 칸·달마다)을 더한다.
+ * (`areas.ts`)을 그대로 쓰고, 여기는 지역 상세만 읽는 넷(낙찰 점·학교 표·낙찰 업체 표·조건 칸·달마다)을 더한다.
  * 업체 이름은 시안의 합성 실명 꼴이다.
  */
 import type {
@@ -13,12 +13,7 @@ import type {
 } from '@eatbid/contracts/api/v1/analysis';
 import { Temporal } from '@eatbid/domain';
 
-import {
-  areaDistributionFixture,
-  areaMeta,
-  areaSummaryFixture,
-  GIMHAE_ID
-} from '@/app/(workspace)/analysis/(tabs)/__fixtures__/areas';
+import { areaDistributionFixture, areaMeta, areaSummaryFixture, GIMHAE_ID } from './areas';
 
 type Period = '12m' | '6m';
 

@@ -22,7 +22,6 @@ import { emptyNewsText } from '../utils/news';
 import { groupKey } from '../utils/present-feed';
 import { FeedEnd } from './feed-end';
 import { FeedGroup } from './feed-group';
-import './feed.css';
 
 const SCROLL = '[data-slot=tile-sheet-scroll]';
 

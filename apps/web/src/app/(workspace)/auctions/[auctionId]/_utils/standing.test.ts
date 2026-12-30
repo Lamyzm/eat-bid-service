@@ -36,6 +36,12 @@ describe('기준 사업장', () => {
     expect(standingOf(businesses, ['404'], opened)?.businessId).toBe('3');
   });
 
+  test('여러 곳을 골라 왔으면 그 안에서 등수가 앞선 곳이 서고, 고르지 않은 곳은 서지 않는다', () => {
+    expect(standingOf(businesses, ['1', '2'], opened)?.businessId).toBe('2');
+    expect(standingOf(businesses, ['404', '1'], opened)?.businessId).toBe('1');
+    expect(standingOf(businesses, ['3', '1'], waiting)?.businessId).toBe('1');
+  });
+
   test('명단이 나오기 전에는 넣은 사업장이 먼저 서고 그 곁에만 넣음이 붙는다', () => {
     expect(standingOf(businesses, [], waiting)?.businessId).toBe('2');
     expect(resultTextOf(waiting, '2', null)?.text).toBe('넣음');

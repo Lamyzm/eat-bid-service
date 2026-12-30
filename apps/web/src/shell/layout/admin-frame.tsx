@@ -15,6 +15,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
 import { AdminNav, AdminNavLink } from './admin-nav';
 import SearchInput from './command-palette/search-input';
 import { adminMenu, ownerHome } from './nav-config';
+import { SkipLink } from './skip-link';
 
 function SidebarBody({
   collapsed,
@@ -64,12 +65,7 @@ export function AdminFrame({ children, account }: AdminFrameProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   return (
     <div data-admin-shell className='flex min-h-dvh bg-background'>
-      <a
-        href='#main-content'
-        className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
-      >
-        본문으로 건너뛰기
-      </a>
+      <SkipLink />
       <div
         id='admin-sidebar'
         className={cn(

@@ -167,12 +167,16 @@ function privateResponse(
     );
     return Response.json(
       methodsResponse({
-        auctions: linked.length === 0 ? [] : homeSource(linked, 'usual'),
+        auctions:
+          linked.length === 0
+            ? []
+            : homeSource(linked, scene === 'solo' || scene === 'varied' ? scene : 'usual'),
         businesses: linked,
         linked: scene !== 'zero',
         nameOf: () => ({ name: '가나푸드', businessId: null }),
         method: null,
-        cursor: null
+        cursor: null,
+        include: params.getAll('include')
       })
     );
   }

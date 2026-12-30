@@ -56,6 +56,8 @@ export function ColumnScroller({
   };
   const step = (next: number) => {
     const index = clamp(next);
+    // 마우스가 그림 위에 멈춰 있어도 짚은 열을 놓아야 방향키로 고른 열이 보이고, 다음 방향키가 거기서 이어진다.
+    onHover(null);
     onPick(index);
     const view = scroller.current;
     if (view === null) return;

@@ -21,12 +21,7 @@ import {
   type BusinessAuctionLedgerInput,
   type BusinessAuctionLedgerRead
 } from './get-business-auction-ledger';
-import {
-  getMyAreaRecordWith,
-  getMyAreasOverviewWith,
-  type MyAreaRecordRead,
-  type MyAreasOverviewRead
-} from './my-areas';
+import { getMyAreaRecordWith, type MyAreaRecordRead } from './my-areas';
 import {
   getOrganizationAuctionLedgerWith,
   type OrganizationAuctionLedgerInput
@@ -178,20 +173,13 @@ export async function getBusinessAuctionLedgerFromServer(
 }
 export type { BusinessAuctionLedgerRead };
 
-/** 심화 분석 내 지역 목록이다. 계정 사업장의 참가제한지역 합집합마다 미리 센 요약 한 줄이라 가볍다. */
-export async function getMyAreasOverviewFromServer(input: {
-  readonly period: AwardPointPeriod;
-}): Promise<MyAreasOverviewRead> {
-  return await getMyAreasOverviewWith(privateServerRequest, input);
-}
-
 /** 지역 하나의 내 사업장 성적이다. 넣은 공고마다 한 줄을 실어 와 분포 그림의 넣은 자리 점이 된다. */
 export async function getMyAreaRecordFromServer(
   input: Omit<Parameters<typeof getMyAreaRecordWith>[1], 'signal'>
 ): Promise<MyAreaRecordRead> {
   return await getMyAreaRecordWith(privateServerRequest, input);
 }
-export type { MyAreaRecordRead, MyAreasOverviewRead };
+export type { MyAreaRecordRead };
 
 /**
  * 기관 하나의 지난 12달 장부다. 공고 상세가 사업장마다 결과 화면과 같은 줄을 읽는다(#314). 사업장 수만큼 줄이 곱해져 무거운 조회 예산을 쓴다.

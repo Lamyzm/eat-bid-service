@@ -125,6 +125,18 @@ select mart_name, status, count(*), min(retain_until) filter (where retain_until
 
 기대 `value-coverage`(사업장마다 `gap`·빠진 공고 수)와 `value-target-drift`(등록 표와 값 대상 view의 사업장 차이)가 같은 질의를 쓴다. 둘 다 view를 믿지 않고 `app.registered_business`에서 다시 센다(ADR 0119 결정 2). 질의 본문은 `apps/dataplane/src/eatbid/monitoring/value_coverage.py`의 `VALUE_COVERAGE_SQL`·`VALUE_TARGET_DRIFT_SQL`이며 `%(at)s`는 `NULL`, `%(grace)s`는 `'30 minutes'`, `%(business_number_scheme)s`는 `'eat:business-number'`로 바꿔 읽기 전용 거래에서 친다. `not-in-build`는 값 build가 그 업체를 대상으로 받지 않았다는 뜻이라 먼저 drift와 view 정의를, `missing-values`는 값 계산 로그를 본다.
 
+이 질의는 업체끼리 견주므로 어느 업체에도 값이 없는 공고는 보이지 않는다. 그 공고는 기대 `value-pending-near-deadline`이 센다(runbook §4.18).
+막 등록한 업체는 5분 회차 `eatbid-learned-pick-waiting-firms`가 계산하고, 그 회차가 못 하면 다음 정규 회차가 받는다. 지금 기다리는 업체는 이렇게 본다.
+
+```sql
+select t.supplier_party_id, min(t.target_since) as waiting_since
+  from app.learned_pick_value_target t
+ where not exists (
+         select 1 from mart.learned_pick_value_firm f join mart.build b using (build_id)
+          where b.mart_name = 'learned_pick_value' and b.status = 'active' and f.supplier_party_id = t.supplier_party_id)
+ group by t.supplier_party_id order by waiting_since;
+```
+
 ### "이 run의 로그"
 
 `ingest.run.workflow_name`이 Argo Workflow 이름이다. OpenObserve `k8s` 스트림에서

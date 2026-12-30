@@ -95,16 +95,25 @@ export async function getMyWinnerRankingWith(
   }));
 }
 
-/** `missedMethod`는 어느 방식의 목록을 볼지일 뿐이다. 투찰에 쓸 방식을 고르는 값이 아니다. */
+/**
+ * `missedMethod`는 어느 방식의 목록을 볼지일 뿐이다. 투찰에 쓸 방식을 고르는 값이 아니다. `month`를 주면 그달의 목록만 읽는다. 구간을 빼면 최근 1년이다.
+ */
 export async function getMyValueMethodWinsWith(
   request: ContractRequest,
-  input: HomeReadInput & { readonly missedMethod: ValueMethod; readonly cursor?: string }
+  input: HomeReadInput & {
+    readonly missedMethod: ValueMethod;
+    readonly month: string | null;
+    readonly cursor?: string;
+  }
 ): Promise<MyValueMethodWinsRead> {
   const operation = myValueMethodWinsV1Operations.getMyValueMethodWins;
   const query = operation.querySchema.parse({
     ...businessQuery(input.businessIds),
     missedMethod: input.missedMethod,
-    include: 'title',
+    ...(input.month === null ? {} : { fromMonth: input.month, throughMonth: input.month }),
+    // 추천이 어느 방식인지는 1년의 첫 쪽이 달마다 준다.
+    include:
+      input.month === null && input.cursor === undefined ? ['title', 'selected-source'] : ['title'],
     ...(input.cursor === undefined ? {} : { cursor: input.cursor })
   });
   return await orForbidden(request, async () => ({

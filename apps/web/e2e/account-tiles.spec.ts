@@ -106,6 +106,14 @@ test('사업장이 없으면 접은 칸에서 바로 추가하고 준비 단계�
     `${NEW_NUMBER_TEXT} 사업장을 등록했어요`
   );
   await expect(tileToggle(page, 'biz')).toBeFocused();
+  // 이용권이 없는 동안에는 신청이 어디까지 갔는지 볼 길이 접은 칸과 펼친 칸에 모두 있다(#1428).
+  const application = tile(page, 'biz').getByRole('link', { name: '신청 상태 보기' });
+  await expect(application).toHaveAttribute('href', '/login/received');
+  await tileToggle(page, 'biz').click();
+  await expect(tile(page, 'biz')).toHaveAttribute('data-expanded');
+  await expect(application).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tile(page, 'biz')).not.toHaveAttribute('data-expanded');
   await expect(steps).toHaveText([/사업장, 끝남/, /이용권, 지금 할 일/, /크롬 확장, 아직/]);
   await steps.nth(1).getByRole('button').click();
   await expect(tile(page, 'pass')).toHaveAttribute('data-expanded');

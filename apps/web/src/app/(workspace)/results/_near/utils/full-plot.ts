@@ -2,13 +2,13 @@
  * @module 책임: 펼친 점 그림의 줄 — 공고마다 하한, 내 값, 방식마다의 값이 낙찰값에서 떨어진 만큼 — 과 정렬, 배율, 세로 눈금을 정한다. 좌표와 그리는 일은
  * 맡지 않는다.
  */
-import type {
-  MyResultPointsWire,
-  MyResultPointWire,
-  ValueMethod
+import {
+  VALUE_METHODS,
+  type MyResultPointsWire,
+  type MyResultPointWire,
+  type ValueMethod
 } from '@eatbid/contracts/api/v1/me';
 
-import { METHODS } from '@/app/(workspace)/results/_utils/methods';
 import { plotRows, type PlotRange, type PlotRow } from './scatter';
 
 export interface MethodMark {
@@ -44,7 +44,9 @@ export function fullRows({ rows }: Pick<MyResultPointsWire, 'rows'>): readonly F
     const [row] = plotRows({ rows: [point] });
     if (row === undefined || point.winning === null) return [];
     const winning = Number(point.winning.value);
-    const marks = METHODS.map((method) => [method, methodMarks(point, winning, method)] as const);
+    const marks = VALUE_METHODS.map(
+      (method) => [method, methodMarks(point, winning, method)] as const
+    );
     return [{ ...row, methods: Object.fromEntries(marks) as FullRow['methods'] }];
   });
 }

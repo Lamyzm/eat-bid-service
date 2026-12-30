@@ -1,8 +1,10 @@
-/** @module 책임: 목록 끝에 가까워지면 받은 줄을 이어 붙이거나 다음 쪽을 스스로 읽는다. 단추도 남겨 키보드로 닿고, 읽지 못했을 때 다시 읽는 길이 된다. */
+/** @module 책임: 목록 끝에 가까워지면 받은 줄을 이어 붙이거나 다음 쪽을 스스로 읽는다. 다음 쪽을 읽는 단추는 남겨 두어 키보드로도 누르고,
+ * 읽지 못했을 때 다시 읽는다. */
 'use client';
 
 import { useEffect, useRef } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import type { MoreRead } from '../_hooks/use-result-auctions';
@@ -36,7 +38,16 @@ export function MoreRows({
   }, [waiting, growingFrom]);
   if (more === null) return null;
   return (
-    <div ref={end} className='grid justify-items-center gap-2 py-3'>
+    // `relative`는 단추 곁의 숨은 글을 이 안에 둔다. 없으면 통째로 스크롤하는 좁은 칸이 목록의 길이만큼 빈 바탕을 만든다.
+    <div
+      ref={end}
+      className={cn(
+        'relative grid justify-items-center gap-2 py-3',
+        // 받은 줄은 끝이 보이면 곧바로 붙는다. 높은 창에서 단추가 잠깐 보였다가 아래로 밀려나지 않게 자리만 둔다. 초점이 있는 단추를 숨기면
+        // 초점이 사라지므로 그때는 그대로 둔다.
+        growingFrom !== undefined && 'not-focus-within:invisible'
+      )}
+    >
       {more.state === 'failed' ? (
         <p role='alert' className='text-label text-ink-2'>
           공고를 더 불러오지 못했어요

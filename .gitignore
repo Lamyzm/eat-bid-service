@@ -28,3 +28,8 @@ tools/m1/*.npy
 # .codex/hooks.example.json만 둔다.
 .codex/hooks.json
 .load-results/
+
+# Impeccable 엔진이 남기는 비평 보고서·화면 사진·live 세션이다. 시험 화면의 이름이 섞일 수 있어 올리지 않는다.
+# 사용 정보와 갱신 확인을 끄는 설정 파일 하나만 저장소가 갖는다(ext-impeccable, #1514).
+**/.impeccable/*
+!/.impeccable/config.json

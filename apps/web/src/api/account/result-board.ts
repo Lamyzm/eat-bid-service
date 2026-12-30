@@ -57,6 +57,13 @@ const PERIODS_INCLUDE = {
   points: ['points', 'point-methods']
 } as const satisfies Record<ResultPeriodsDetail, readonly string[]>;
 
+/** 추천이 어느 방식인지는 방식을 고르거나 견주는 칸만 묻는다. 사업장별 표는 화면이 고른 방식을 따른다. */
+const METHODS_INCLUDE = {
+  span: ['selected-source'],
+  businesses: ['businesses'],
+  years: ['years', 'selected-source']
+} as const satisfies Record<ResultMethodsDetail, readonly string[]>;
+
 function scopeQuery({ businessIds, fromMonth, throughMonth }: ResultScope) {
   return {
     ...(businessIds.length === 0 ? {} : { businessId: [...businessIds] }),
@@ -103,7 +110,7 @@ export async function getResultMethodsWith(
   const operation = myValueMethodWinsV1Operations.getMyValueMethodWins;
   const query = operation.querySchema.parse({
     ...scopeQuery(scope),
-    ...included(detail === 'span' ? [] : [detail])
+    ...included(METHODS_INCLUDE[detail])
   });
   return await orForbidden(request, async () => ({
     kind: 'methods' as const,

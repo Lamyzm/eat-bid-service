@@ -12,7 +12,7 @@ const replay = (rate: string, belowFloor = false) => ({
   belowFloor
 });
 const none = { selected: null, k2: null, b0: null, v6: null };
-const options = { picked: 'k2' as const, mineName: (id: string) => `사업장${id}` };
+const options = { picked: 'k2' as const, sole: null, mineName: (id: string) => `사업장${id}` };
 
 describe('값 사다리의 줄', () => {
   test('큰 값부터 서고, 같은 값의 사업장과 방식은 한 줄로 묶는다', () => {
@@ -44,6 +44,23 @@ describe('값 사다리의 줄', () => {
     ]);
     expect(lines.filter(({ picked }) => picked).map(({ mark }) => mark)).toEqual([
       { kind: 'method', method: 'k2' }
+    ]);
+  });
+
+  test('그 달의 eatbid 추천이 K2면 K2 줄을 따로 세우지 않고, K2를 골라 보고 있어도 추천 줄을 짚는다', () => {
+    const lines = ladderLines(
+      {
+        floor: null,
+        winning: value('88.5000'),
+        mine: [{ businessId: '1', value: value('89.0000'), result: 'above-floor', methods: none }],
+        methods: { ...none, selected: replay('88.2000'), k2: replay('88.2000') }
+      },
+      { ...options, sole: 'k2' }
+    );
+    expect(lines.map(({ name, picked }) => [name, picked])).toEqual([
+      ['사업장1', false],
+      ['실제 낙찰', false],
+      ['eatbid 추천 K2', true]
     ]);
   });
 

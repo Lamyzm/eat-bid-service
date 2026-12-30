@@ -1,8 +1,8 @@
 """모듈 책임: 학습 맞춤 값 지연 기대가 지난 예약 회차의 입력을 놓친 경우에만 울리는지 실제 PostgreSQL로 고정한다.
 
-통합 시험은 세션 DB 하나를 나눠 쓰고, 다른 시험들이 2027년의 고정 시각으로 발행·build를 남긴다. 그래서 기준 시각
-`at`을 그보다 뒤인 2027-06-01 22:00 KST로 넣는다. 그 시각에 지난 회차는 그날 17:10 KST이고 이 파일이 만드는
-발행·모형·이용권·값 build는 모두 그 전이다.
+기준 시각 `at`은 2027-06-01 22:00 KST다. 그 시각에 지난 회차는 그날 17:10 KST이고 이 파일이 만드는
+발행·모형·이용권·값 build는 모두 그 전이다. 발행 하나를 그 회차 직전 시각으로 옮겨 최신 발행으로 남기므로 다른 파일과
+DB를 나눠 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import pytest
 from eatbid.learned_pick.store import PsycopgLearnedPickStore
 from eatbid.monitoring.expectations import EXPECTATIONS
 
+from . import conftest
 from .conftest import MigratedDatabase, PipelineServices
 from .mart_support import fetch_all
 from .test_learned_pick import (
@@ -31,6 +32,8 @@ from .test_learned_pick import (
 
 # 2027-06-01 22:00 KST. 회차 여유 2시간을 빼면 20:00이라 그날 17:10 회차가 "가장 최근에 지난 회차"다.
 AT = datetime(2027, 6, 1, 13, 0, tzinfo=UTC)
+
+migrated_db = conftest.fresh_db
 
 
 def _lag(services: PipelineServices) -> list[tuple[Any, ...]]:

@@ -4,12 +4,15 @@
  */
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
 export interface SegmentOption<Value extends string> {
   readonly value: Value;
-  readonly label: string;
+  /** 글 하나나, 좁으면 줄여 쓰는 이름처럼 꾸민 글이다. */
+  readonly label: ReactNode;
   /** 이름 옆에 쓰는 건수 글이다(`전국 74`의 `74`). */
   readonly count?: string;
   readonly disabled?: boolean;

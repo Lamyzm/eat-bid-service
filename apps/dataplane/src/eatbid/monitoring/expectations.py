@@ -20,6 +20,7 @@ from eatbid.pipeline.replay_target import (
 
 from .explanation import Explanation, check_failed_explanation, urgency_for
 from .value_coverage import value_coverage_expectations
+from .value_deadline import value_deadline_expectation
 
 AUCTION_E2E_SLO = "auction-e2e-slo"
 """끝에서 끝까지 지연 SLO 기대의 이름이다. ADR 0115와 runbook §4.14가 이 이름으로 부른다."""
@@ -867,6 +868,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         parameters={"at": None, "window": "1 hour", "target": "10 minutes"},
     ),
     *value_coverage_expectations(),
+    value_deadline_expectation(),
 )
 
 
