@@ -15,7 +15,7 @@ const COPY =
   'pressable inline-flex h-10 cursor-pointer items-center gap-2 rounded-focus max-lg:h-11 [&_[data-slot=copy-chip]]:rounded-badge [&_[data-slot=copy-chip]]:bg-tile-ink [&_[data-slot=copy-chip]]:px-2.5 [&_[data-slot=copy-chip]]:py-1.5 [&_[data-slot=copy-chip]]:text-table [&_[data-slot=copy-chip]]:text-tile-ground hover:[&_[data-slot=copy-chip]]:bg-tile-ink/85';
 
 export function StandingValue({
-  value: { businessId, name, bid, eatbid },
+  value: { name, bid, eatbid },
   copyable,
   roomForBid
 }: {
@@ -40,9 +40,9 @@ export function StandingValue({
       <div className='flex h-10 items-center text-heading font-bold max-lg:h-11'>
         {offer.amount === null ? null : copyable ? (
           <TileActions>
-            {/* 사업장을 바꾸면 `복사됨`을 지운다. 남기면 클립보드에 든 앞 사업장의 금액을 새 금액으로 읽는다. */}
+            {/* 금액이 바뀌면(사업장을 바꾸거나 값을 다시 읽으면) `복사됨`을 지운다. 남기면 클립보드에 든 앞 금액을 새 금액으로 읽는다. */}
             <CopyValue
-              key={businessId}
+              key={offer.amount}
               value={wonDigits(offer.amount)}
               label={`${offer.name} 금액`}
               className={COPY}
