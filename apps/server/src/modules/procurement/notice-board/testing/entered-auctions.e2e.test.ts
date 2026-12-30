@@ -5,7 +5,7 @@ import type { Server } from "node:http";
 import { ForbiddenException } from "@nestjs/common";
 import { Effect } from "effect";
 import request from "supertest";
-import { myEnteredAuctionsV1Operations } from "@eatbid/contracts";
+import { myEnteredAuctionsV1Operations, myNoticeValueStatesV1Operations } from "@eatbid/contracts";
 import { fixedClock, Temporal } from "@eatbid/domain";
 
 import { anonymousSessionAuthenticator, signedInSessionAuthenticator } from "../../../../../fixtures/session-authenticator.fixture";
@@ -22,6 +22,7 @@ import { NoticeBoardController } from "../presentation/http/notice-board.control
 
 const principal = { principalId: 11n, workspace: { workspaceId: 7n, name: "내 워크스페이스", role: "owner" as const } };
 const path = myEnteredAuctionsV1Operations.listMyEnteredAuctions.buildPath({ path: undefined, query: {} });
+const statesPath = myNoticeValueStatesV1Operations.listMyNoticeValueStates.buildPath({ path: undefined, query: { ids: ["8101"] } });
 
 async function withServer(session: SessionAuthenticator, run: (server: Server) => Promise<void>): Promise<void> {
   const runtime = await createApp({
@@ -48,6 +49,7 @@ describe("개찰 전 넣은 공고 HTTP 경계(#1334)", () => {
   test("세션이 없으면 401이다", async () => {
     await withServer(anonymousSessionAuthenticator, async (server) => {
       expect((await request(server).get(path)).status).toBe(401);
+      expect((await request(server).get(statesPath)).status).toBe(401);
     });
   });
 
@@ -55,10 +57,20 @@ describe("개찰 전 넣은 공고 HTTP 경계(#1334)", () => {
     await withServer(signedInSessionAuthenticator, async (server) => {
       expect((await request(server).get(path).query({ businessId: "0" })).status).toBe(400);
       expect((await request(server).get(path).query({ ids: "8101" })).status).toBe(400);
+      expect((await request(server).get(path).query({ include: "values" })).status).toBe(400);
       const unavailable = await request(server).get(path).query({ businessId: ["3", "4"] });
       expect(unavailable.status).toBe(503);
       expect(unavailable.headers["content-type"]).toContain("application/problem+json");
       expect(JSON.stringify(unavailable.body)).not.toContain("127.0.0.1");
+    });
+  });
+
+  test("값이 있는지 묻는 조회도 id 없이는 400이고, 저장소가 없으면 503 Problem이다(#1546)", async () => {
+    await withServer(signedInSessionAuthenticator, async (server) => {
+      expect((await request(server).get(statesPath.split("?")[0]!)).status).toBe(400);
+      const unavailable = await request(server).get(statesPath);
+      expect(unavailable.status).toBe(503);
+      expect(unavailable.headers["content-type"]).toContain("application/problem+json");
     });
   });
 

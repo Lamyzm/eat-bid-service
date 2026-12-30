@@ -19,6 +19,8 @@ export * from "./value-method-wins.operations";
 export * from "./value-method-wins.response";
 export * from "./notice-values.operations";
 export * from "./notice-values.response";
+export * from "./notice-value-states.operations";
+export * from "./notice-value-states.response";
 export * from "./recent-bid-areas.operations";
 export * from "./recent-bid-areas.response";
 export * from "./entered-auctions.operations";

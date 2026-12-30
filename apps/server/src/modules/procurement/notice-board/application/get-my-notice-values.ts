@@ -1,6 +1,7 @@
 /**
  * @module 책임: 넣을 공고 보이는 쪽 값 — 요청 계정의 고른 사업장들이 보이는 쪽 공고(최대 100건)마다 받을 사업장 값 칸·전국 규칙 값·표 한 칸 값을
- * 이용권을 먼저 보는 문과 확장과 같은 값 고르기로 정하고, 낸 값을 화면 장부에 남기는 use case를 소유한다(PDR-0038 결정 4, #1246).
+ * 이용권을 먼저 보는 문과 확장과 같은 값 고르기로 정하고, 낸 값을 화면 장부에 남기는 use case를 소유한다(PDR-0038 결정 4, #1246). 값이 있는지만
+ * 묻는 홈도 같은 판정을 쓰고 장부에는 남기지 않는다(#1546).
  *
  * 보이는 쪽만 계산한다 — 마감 전 공고 전부의 값을 미리 계산하지 않는다(#1246 값 칸 범위). 목록(공개 사실)과 값(계정 응답)을 나눈 까닭은 ADR 0129
  * 결정 1이다.
@@ -50,6 +51,10 @@ export interface GetMyNoticeValuesInput {
   /** null이면 계정의 활성 등록 사업장 전부다. */
   readonly businessIds: readonly bigint[] | null;
   readonly includeValueModels: boolean;
+  /**
+   * 응답이 싣는 것이다. `states`는 값이 있는지만 싣는다. 장부는 보인 값의 기록이라, 싣지 않은 값을 남기면 복기가 보이지 않은 값을 견준다(ADR 0068).
+   */
+  readonly shown: "values" | "states";
 }
 
 export class GetMyNoticeValues {
@@ -91,7 +96,7 @@ export class GetMyNoticeValues {
       purpose: "list",
     });
     // 응답에 실은 금액은 모두 장부에 남긴다(ADR 0068). 장부는 던지지 않는다.
-    await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });
+    if (input.shown === "values") await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });
     return {
       asOf,
       calculationVersion: NOTICE_VALUES_CALCULATION_VERSION,

@@ -1,15 +1,18 @@
 /**
- * @module 책임: 넣을 공고의 계정 응답 세 operation — 보이는 쪽 값(`getMyNoticeValues`), 최근 넣은 지역(`listMyRecentBidAreas`), 개찰 전 넣은 공고
- * (`listMyEnteredAuctions`) — 의 세션 인가·입력·응답과 application 실패(남의 사업장 403·의존성 503)를 HTTP로 잇는다(#1246·#1334).
+ * @module 책임: 넣을 공고의 계정 응답 네 operation — 보이는 쪽 값(`getMyNoticeValues`), 값이 있는지(`listMyNoticeValueStates`), 최근 넣은
+ * 지역(`listMyRecentBidAreas`), 개찰 전 넣은 공고(`listMyEnteredAuctions`) — 의 세션 인가·입력·응답과 application 실패(남의 사업장 403·의존성 503)를 HTTP로 잇는다(#1246·#1334).
  */
 import { Controller, ForbiddenException, Get, Query, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   myEnteredAuctionsV1Operations,
+  myNoticeValueStatesV1Operations,
   myNoticeValuesV1Operations,
   myRecentBidAreasV1Operations,
   type MyEnteredAuctionsQuery,
   type MyEnteredAuctionsV1Response,
+  type MyNoticeValueStatesQuery,
+  type MyNoticeValueStatesV1Response,
   type MyNoticeValuesQuery,
   type MyNoticeValuesV1Response,
   type MyRecentBidAreasQuery,
@@ -28,9 +31,10 @@ import { GetMyNoticeValues } from "../../application/get-my-notice-values";
 import { ListMyEnteredAuctions } from "../../application/list-my-entered-auctions";
 import { ListMyRecentBidAreas } from "../../application/list-my-recent-bid-areas";
 import { toMyEnteredAuctionsResponse } from "./entered-auctions.presenter";
-import { toMyNoticeValuesResponse, toMyRecentBidAreasResponse } from "./notice-values.presenter";
+import { toMyNoticeValuesResponse, toMyNoticeValueStatesResponse, toMyRecentBidAreasResponse } from "./notice-values.presenter";
 
 const values = myNoticeValuesV1Operations.getMyNoticeValues;
+const states = myNoticeValueStatesV1Operations.listMyNoticeValueStates;
 const areas = myRecentBidAreasV1Operations.listMyRecentBidAreas;
 const entered = myEnteredAuctionsV1Operations.listMyEnteredAuctions;
 
@@ -47,7 +51,7 @@ function ids(values: readonly string[] | undefined): bigint[] | null {
 }
 
 /**
- * 값은 이용권에 걸리지만 그 판정은 use case가 공고마다 하므로 guard는 app 계정(principal)까지만 묻는다 — 넣을 공고·장부와 같다. 세 operation은
+ * 값은 이용권에 걸리지만 그 판정은 use case가 공고마다 하므로 guard는 app 계정(principal)까지만 묻는다 — 넣을 공고·장부와 같다. 네 operation은
  * 같은 resource(`me`)라 한 class에 둔다: guard를 한쪽만 바꾸는 일이 생기지 않는다.
  */
 @UseGuards(PrincipalGuard)
@@ -79,7 +83,34 @@ export class NoticeBoardController {
         auctionAttemptIds: ids(query.ids) ?? [],
         businessIds: ids(query.businessId),
         includeValueModels: query.include?.includes("value-models") === true,
+        shown: "values",
       })), query.include?.includes("not-opened") === true);
+    } catch (error) {
+      throw httpFailure(error);
+    }
+  }
+
+  @Get(states.handlerPath)
+  @ApiOperation({ operationId: states.operationId, summary: states.summary })
+  @ApiResponse({ status: 200, description: states.successResponses[200].description })
+  @ApiResponse({ status: 400, description: states.problemResponses[400].description })
+  @ApiResponse({ status: 401, description: states.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: states.problemResponses[403].description })
+  @ApiResponse({ status: 500, description: states.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: states.problemResponses[503].description })
+  @ResponseSchema(states.successResponses[200].schema)
+  async valueStates(
+    @CurrentPrincipal() principal: ResolvedPrincipal,
+    @Query(new StandardSchemaPipe(states.querySchema)) query: MyNoticeValueStatesQuery,
+  ): Promise<MyNoticeValueStatesV1Response> {
+    try {
+      return toMyNoticeValueStatesResponse(await this.runner.run(this.getValues.execute({
+        principal,
+        auctionAttemptIds: ids(query.ids) ?? [],
+        businessIds: ids(query.businessId),
+        includeValueModels: false,
+        shown: "states",
+      })));
     } catch (error) {
       throw httpFailure(error);
     }
@@ -125,7 +156,7 @@ export class NoticeBoardController {
       return toMyEnteredAuctionsResponse(await this.runner.run(this.listEntered.execute({
         workspaceId: principal.workspace.workspaceId,
         businessIds: ids(query.businessId),
-      })));
+      })), query.include?.includes("amounts") === true);
     } catch (error) {
       throw httpFailure(error);
     }

@@ -86,7 +86,7 @@ function surfaces(accountValues: DecideAccountValues, ledger: BidDisplayLedger =
       return shown;
     },
     "넣을 공고 보이는 쪽": async () => {
-      const record = await runner.run(notices.execute({ principal, auctionAttemptIds: [1n], businessIds: null, includeValueModels: false }));
+      const record = await runner.run(notices.execute({ principal, auctionAttemptIds: [1n], businessIds: null, includeValueModels: false, shown: "values" }));
       return new Map(record.rows[0]!.businesses.map((entry) =>
         [entry.registeredBusinessId, entry.cell.kind === "value" ? amountOf(entry.cell.value) : entry.cell.kind]));
     },

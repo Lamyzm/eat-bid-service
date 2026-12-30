@@ -1,16 +1,17 @@
 /**
- * @module 책임: 개찰 전 넣은 공고 — 요청 계정의 고른 사업장들이 넣은 것을 확인한 공고 — 를 소유 판정과 함께 읽는 use case를 소유한다(#1334). 넣을
- * 공고 목록의 `넣음` 표시가 쓴다.
+ * @module 책임: 개찰 전 넣은 공고 — 요청 계정의 고른 사업장들이 넣은 것을 확인한 공고와 넣은 금액 — 를 소유 판정과 함께 읽는 use case를 소유한다(#1334). 넣을
+ * 공고 목록의 `넣음` 표시와 홈의 오늘 공고 목록이 쓴다(#1546).
  */
-import type { Clock, Temporal } from "@eatbid/domain";
+import type { BaseRelativeBidRate, Clock, Money, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../../account/application/registered-business-reader";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { submittedValueOf } from "../../application/auction-ledger-row";
 import { selectMyLedgerBusinesses } from "../../application/my-auction-ledger";
-import type { EnteredAuctionReader, EnteredAuctionRecord } from "./entered-auction-reader";
+import type { EnteredAuctionReader, EnteredAuctionRecord as EnteredAuctionFact } from "./entered-auction-reader";
 
 /** 싣는 공고 수의 상한이다. 공개 계약 `maxEnteredAuctions`와 같다. */
 export const ENTERED_AUCTION_LIMIT = 1_000;
@@ -20,9 +21,16 @@ export const ENTERED_AUCTION_LIMIT = 1_000;
  */
 export const ENTERED_OBSERVATION_DAYS = 45;
 
+export interface MyEnteredAuctionRecord {
+  readonly auctionAttemptId: bigint;
+  readonly observedAt: Temporal.Instant;
+  /** 넣은 사업장이고 등록 순서다. `rate`는 기초금액 대비 %이고 기초금액을 모르면 null이다. */
+  readonly bids: readonly { readonly registeredBusinessId: bigint; readonly amount: Money; readonly rate: BaseRelativeBidRate | null }[];
+}
+
 export interface MyEnteredAuctionsRecord {
   readonly asOf: Temporal.Instant;
-  readonly auctions: readonly EnteredAuctionRecord[];
+  readonly auctions: readonly MyEnteredAuctionRecord[];
   readonly truncated: boolean;
 }
 
@@ -60,12 +68,23 @@ export class ListMyEnteredAuctions {
       });
       return {
         asOf,
-        auctions: found.slice(0, ENTERED_AUCTION_LIMIT).map((auction) => ({
-          ...auction,
-          registeredBusinessIds: selected.filter((id) => auction.registeredBusinessIds.includes(id)),
-        })),
+        auctions: found.slice(0, ENTERED_AUCTION_LIMIT).map((auction) => enteredRecordOf(auction, selected)),
         truncated: found.length > ENTERED_AUCTION_LIMIT,
       };
     });
   }
+}
+
+/** 넣은 사업장을 등록 순서로 세우고, 금액을 홈·결과 장부와 같은 식(`submittedValueOf`)으로 기초금액 대비 %로 옮긴다. */
+function enteredRecordOf(auction: EnteredAuctionFact, selected: readonly bigint[]): MyEnteredAuctionRecord {
+  const { auctionAttemptId, baseAmount, observedAt } = auction;
+  return {
+    auctionAttemptId,
+    observedAt,
+    bids: selected.flatMap((registeredBusinessId) => {
+      const bid = auction.bids.find((entry) => entry.registeredBusinessId === registeredBusinessId);
+      if (bid === undefined) return [];
+      return [{ ...bid, rate: baseAmount === null ? null : submittedValueOf(bid.amount, baseAmount)?.rate ?? null }];
+    }),
+  };
 }

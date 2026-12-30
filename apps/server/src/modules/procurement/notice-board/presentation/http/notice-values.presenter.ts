@@ -1,5 +1,6 @@
 /** @module 책임: 넣을 공고 보이는 쪽 값·최근 넣은 지역 application record를 공개 V1 wire로 옮기는 순수 presenter다(#1246). */
 import type {
+  MyNoticeValueStatesV1Response,
   MyNoticeValuesV1Response,
   MyRecentBidAreasV1Response,
   NoticeNationalValueWire,
@@ -59,6 +60,21 @@ export function toMyNoticeValuesResponse(record: MyNoticeValuesRecord, showsNotO
   return {
     rows: record.rows.map((row) => rowWire(row, showsNotOpened)),
     businesses: record.businesses.map(businessWire),
+    meta: {
+      asOf: instantText(record.asOf),
+      calculationVersion: record.calculationVersion,
+      openAuctionSnapshotBuild: martBuildLineageWire(record.snapshotLineage),
+    },
+  };
+}
+
+/** 공고마다 표 한 칸과 같은 판정만 옮긴다. 금액은 싣지 않는다(#1546). 이 operation은 처음부터 `not-opened`를 알아 다른 말로 바꾸지 않는다. */
+export function toMyNoticeValueStatesResponse(record: MyNoticeValuesRecord): MyNoticeValueStatesV1Response {
+  return {
+    rows: record.rows.map((row) => ({
+      auctionId: bigintText(row.auctionAttemptId),
+      state: row.summary.kind === "none" ? row.summary.reason : "value",
+    })),
     meta: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,

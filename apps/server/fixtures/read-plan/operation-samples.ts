@@ -209,8 +209,12 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   getMyNoticeValues: (context) => ({
     query: { ids: [id(context.openAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 100) },
   }),
+  // 보이는 쪽 값과 같은 읽기다. 장부 쓰기만 없다(#1546).
+  listMyNoticeValueStates: (context) => ({
+    query: { ids: [id(context.openAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 100) },
+  }),
   listMyRecentBidAreas: () => ({ query: {} }),
-  listMyEnteredAuctions: () => ({ query: {} }),
+  listMyEnteredAuctions: () => ({ query: { include: ["amounts"] } }),
   // 사업장을 고르지 않은 꼴이 계정의 사업장 전부다. 합성 자료에 업체 회차·참가제한지역 회차 build가 없어 계보 셋만 읽고 끝나며, 세는 SQL은
   // 읽기 시나리오(plan-scenarios)가 업체 하나로 본다(#1325).
   summarizeMyBidHistory: () => ({ query: {} }),
