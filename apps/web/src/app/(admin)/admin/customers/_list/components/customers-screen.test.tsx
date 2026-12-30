@@ -289,7 +289,7 @@ describe('고객 목록의 일괄 연장', () => {
     expect(serverReads).toBe(0);
   });
 
-  test('결과를 닫은 뒤 마지막으로 고른 고객을 줄에서 연장해도 초점이 찾기 칸으로 옮겨 가지 않는다', async () => {
+  test('결과를 닫은 뒤 마지막으로 고른 고객을 줄에서 연장해도 초점은 누른 단추에 남는다', async () => {
     const { user, screen, pick, send, finish, rowExtend } = show();
     await pick('이나래');
     await send();
@@ -298,8 +298,8 @@ describe('고객 목록의 일괄 연장', () => {
     await pick('김가온');
     await user.click(screen.getByRole('button', { name: '닫기' }));
     await user.click(rowExtend('김가온'));
-    const search = (await screen.findAllByRole('searchbox', { name: '고객 찾기' }))[0]!;
-    expect(document.activeElement === search).toBe(false);
+    await screen.findAllByRole('searchbox', { name: '고객 찾기' });
+    expect(document.activeElement?.getAttribute('aria-label')).toContain('김가온');
   });
 
   test('줄에서 연장한 고객은 고른 것에서 빠져 일괄 연장이 한 번 더 연장하지 않는다', async () => {
