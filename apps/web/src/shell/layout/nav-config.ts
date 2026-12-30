@@ -96,6 +96,7 @@ export const resultsTabs: readonly NavItem[] = [
  * 플래그가 켜진 배포에서만 보인다(`HeadSearchGate`, #1005).
  */
 const searchOnlyMenu: readonly NavItem[] = [
+  { title: '전국 개찰', url: '/openings', icon: 'calendar' },
   { title: '업체 찾기', url: '/firms', icon: 'store' },
   { title: '도움말', url: '/help', icon: 'help' }
 ];

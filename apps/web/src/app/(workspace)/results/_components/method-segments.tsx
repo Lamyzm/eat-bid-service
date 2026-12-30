@@ -4,10 +4,10 @@
 import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 
 import { shownMethods } from '@/entities/value-method/utils/selected-source';
+import { Segments } from '@/shared/ui/segments';
 
 import { useMethod } from '../_hooks/use-method';
 import { MethodLabel } from './method-label';
-import { Segments } from './segments';
 
 export function MethodSegments({
   own

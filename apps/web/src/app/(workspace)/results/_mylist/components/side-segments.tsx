@@ -3,8 +3,9 @@
 
 import type { ReactNode } from 'react';
 
+import { Segments } from '@/shared/ui/segments';
+
 import { MethodLabel } from '@/app/(workspace)/results/_components/method-label';
-import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { shownMethods } from '@/entities/value-method/utils/selected-source';
 import type { ValueSide } from '../utils/value-dots';
