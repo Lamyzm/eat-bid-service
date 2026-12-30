@@ -14,6 +14,7 @@ import type { NextRequest } from 'next/server';
 import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
 import { LANDING_PATH, SIGNED_IN_LANDING_PATH } from '@/routing/landing';
 import { RETURN_PATH_HEADER, loginRouteWithReturn } from '@/shell/auth/return-path';
+import { signInErrorRoute } from '@/shell/auth/sign-in-error';
 import { hasProviderSessionCookie } from '@/shell/auth/session-cookie';
 import { INDEXABLE_SCREEN_PATHS } from '@/shell/site/public-paths';
 
@@ -82,6 +83,11 @@ export function proxy(request: NextRequest) {
   // 랜딩은 로그인 여부와 상관없이 누구에게나 열린다(#478·#1269). 접두사로 열면 모든 주소가 공개되므로 정확히 `/` 하나만 연다. 쿠키가 있는
   // 사람에게 보일 정적 화면은 이 뒤에 `next.config`의 rewrite가 고른다.
   if (pathname === LANDING_PATH) {
+    // 서버가 로그인 실패를 첫 화면으로 돌려보내던 옛 주소(`/?error=`)다. 첫 화면은 이 값을 읽지 않으므로 안내가 있는 로그인 화면으로 옮긴다(#1450).
+    const signInError = signInErrorRoute(request.nextUrl.searchParams);
+    if (signInError !== null) {
+      return screenResponse(pathname, NextResponse.redirect(new URL(signInError, request.url)));
+    }
     const response = NextResponse.next();
     // 같은 주소가 쿠키에 따라 두 화면으로 나가는데 Next는 정적 화면에 공유 캐시용 `s-maxage`를 붙인다. 중간 캐시가 로그인한 사람의 화면을
     // 보관했다가 처음 온 사람에게 내지 않게 한다.

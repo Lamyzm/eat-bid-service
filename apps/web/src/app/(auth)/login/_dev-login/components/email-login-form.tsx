@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useAppForm } from '@/shared/ui/form';
 import { signInWithEmail } from '@/shell/auth/auth-client';
 
-import { DEV_LOGIN_ACCOUNT } from '../_model/dev-login';
+import { DEV_LOGIN_ACCOUNT } from '../utils/dev-login';
 
 interface EmailLoginFormProps {
   /** 서버가 이미 같은 앱 상대 경로로 좁힌 값이다. 화면은 이 값을 그대로 provider에 넘긴다. */
