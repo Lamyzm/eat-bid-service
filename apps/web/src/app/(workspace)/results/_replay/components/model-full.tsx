@@ -55,13 +55,15 @@ export default function ModelFull({
         </>
       }
       bar={
-        <FilterChips
-          label='결과'
-          chips={chips}
-          value={compare}
-          onPick={pickCompare}
-          isCounting={figures === null}
-        />
+        <div data-slot='compared-chips'>
+          <FilterChips
+            label='결과'
+            chips={chips}
+            value={compare}
+            onPick={pickCompare}
+            isCounting={figures === null}
+          />
+        </div>
       }
       scrollKey={`${method}-${compare}`}
     >

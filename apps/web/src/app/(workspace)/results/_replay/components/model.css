@@ -102,3 +102,32 @@
     }
   }
 }
+
+/* 결과를 고르는 칩 셋이 서는 줄 수는 판의 폭만 따른다. 건수의 자릿수를 따르면 사업장이나 방식을 바꿀 때 줄이 하나 사라지며 아래 목록이 튄다(#1508). */
+@layer utilities {
+  [data-slot='compared-chips'] {
+    container: chips / inline-size;
+    width: 100%;
+  }
+  /* 휴대폰처럼 좁으면 한 자리 건수여도 두 줄이다. */
+  [data-slot='compared-chips'] > [data-slot='toggle-group'] {
+    max-width: 20.5rem;
+  }
+  @container chips (width >= 24rem) {
+    [data-slot='compared-chips'] > [data-slot='toggle-group'] {
+      max-width: none;
+      flex-wrap: nowrap;
+    }
+  }
+  /* 네 자리 건수까지 한 줄에 서도록 남는 폭을 칩의 좌우 여백으로 나눈다. */
+  @container chips (24rem <= width < 28rem) {
+    [data-slot='compared-chips'] > [data-slot='toggle-group'] {
+      width: 100%;
+      gap: 0.25rem;
+    }
+    [data-slot='compared-chips'] [data-slot='toggle-group-item'] {
+      flex: 1 1 auto;
+      padding-inline: 0;
+    }
+  }
+}

@@ -311,6 +311,26 @@ test.describe('결과의 달마다 막대', () => {
     }
   });
 
+  test('결과를 고르는 칩의 줄 수는 건수의 자릿수가 아니라 창의 폭만 따른다', async ({ page }) => {
+    const chips = tile(page, 'model').getByRole('group', { name: '결과' }).getByRole('button');
+    const rows = async (search: string) => {
+      await openResults(page, { search });
+      const counted: number[] = [];
+      for (const width of [1366, 1280, 1024, 430, 390]) {
+        await page.setViewportSize({ width, height: 768 });
+        counted.push(
+          await chips.evaluateAll(
+            (all) => new Set(all.map((chip) => Math.round(chip.getBoundingClientRect().y))).size
+          )
+        );
+      }
+      return counted;
+    };
+    // 세 자리 건수가 서는 한 해와, 한두 자리 건수뿐인 한 사업장의 한 달이다.
+    expect(await rows('?open=model&m=2026')).toEqual([1, 2, 1, 2, 2]);
+    expect(await rows('?open=model&m=2026-12&biz=302')).toEqual([1, 2, 1, 2, 2]);
+  });
+
   test('비교한 공고가 없는 달은 막대가 없고 0건이라고 말하지 않는다', async ({ page }) => {
     await openResults(page, { account: '10-away', search: '?open=model&m=2026' });
     const cells = strip(page).locator('tbody td:last-child');
