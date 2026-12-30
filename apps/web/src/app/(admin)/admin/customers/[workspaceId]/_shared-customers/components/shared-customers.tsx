@@ -132,12 +132,14 @@ function Counterparts({
           const row = counterpartRowOf(counterpart);
           return (
             <li key={counterpart.registeredBusinessId} className={ROW}>
-              {/* 상호는 앞말이 같은 곳이 많다. 두 줄까지 보여 뒷말로 구별되게 한다. */}
+              {/* 한 줄로 두어 늦게 와도 아래 단추가 밀리지 않는다. 온 이름은 올리거나 낭독기로 읽는다. */}
               <Link
                 href={buildCustomerRoute(row.workspaceId)}
-                className={`line-clamp-2 leading-snug break-keep ${LINK}`}
+                title={row.name}
+                aria-label={row.name}
+                className={`truncate ${LINK}`}
               >
-                {row.name}
+                {row.shortName}
               </Link>
               <span aria-hidden className='h-2.5 overflow-hidden rounded-full bg-line-2'>
                 <span

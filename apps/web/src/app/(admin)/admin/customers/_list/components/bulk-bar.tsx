@@ -25,6 +25,8 @@ const REASON_OPTIONS = (Object.keys(GRANT_REASON_TEXT) as AccountPassGrantReason
 
 interface BulkBarProps {
   readonly customers: readonly OperatorCustomerSummary[];
+  /** 고르기 칸으로는 보이지 않는 고객이다. 다시 보내기 전에 이름으로 말한다. */
+  readonly unseen: readonly OperatorCustomerSummary[];
   readonly nameOf: (customer: OperatorCustomerSummary) => string;
   readonly pending: boolean;
   /** 보내지 못했다. 이 줄이 그대로 남아 다시 보낸다. */
@@ -36,6 +38,7 @@ interface BulkBarProps {
 
 export function BulkBar({
   customers,
+  unseen,
   nameOf,
   pending,
   failed,
@@ -44,6 +47,7 @@ export function BulkBar({
   onCancel
 }: BulkBarProps) {
   const form = useBulkExtendForm(onSend);
+  const unseenNames = unseen.map(nameOf).join(', ');
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeFocus) bar.current?.focus();
@@ -68,7 +72,9 @@ export function BulkBar({
               <p className='min-w-48 flex-1 text-table leading-snug break-keep text-ink-2'>
                 {failed ? (
                   <span role='alert' className='me-2 font-semibold text-danger'>
-                    연장하지 못했어요
+                    {unseenNames === ''
+                      ? '연장하지 못했어요'
+                      : `연장하지 못했어요 · ${unseenNames}`}
                   </span>
                 ) : null}
                 {differingPeriodText(customers, Number(months), nameOf)}

@@ -28,7 +28,10 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
   useEffect(() => told.current?.focus(), []);
   const names = new Map(customers.map((customer) => [customer.workspaceId, nameOf(customer)]));
   const nameById = (workspaceId: string) => names.get(workspaceId) ?? `고객 ${workspaceId}`;
-  const { extended, failures } = bulkOutcomeOf(result, today);
+  const { extended, already, failures } = bulkOutcomeOf(result, today);
+  const alreadyText = already
+    .map(({ workspaceId, expiry }) => `${nameById(workspaceId)} 만료일 ${expiry}`)
+    .join(', ');
   return (
     <section aria-labelledby='bulk-result-title' data-slot='bulk-result' className='grid gap-2'>
       <div className='flex min-h-11 items-center gap-3'>
@@ -38,14 +41,19 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
           tabIndex={-1}
           className='shrink-0 rounded-chip text-control font-bold'
         >
-          {extended.length > 0 ? `${extended.length}곳 연장했어요` : '연장하지 못했어요'}
+          {titleOf({ extended: extended.length, already: already.length })}
         </h2>
         {extended.length === 0 ? null : (
           <p className='min-w-0 text-table leading-snug break-keep text-ink-2'>
             {extended.map(nameById).join(', ')}
           </p>
         )}
-        {failures.length > 0 && extended.length > 0 ? (
+        {already.length === 0 ? null : (
+          <p className='min-w-0 text-table leading-snug break-keep text-ink-2'>
+            {extended.length === 0 ? alreadyText : `이미 연장한 곳 · ${alreadyText}`}
+          </p>
+        )}
+        {failures.length > 0 && extended.length + already.length > 0 ? (
           <span className='shrink-0 text-label font-semibold text-danger'>
             {failures.length}곳은 연장하지 못했어요
           </span>
@@ -71,4 +79,9 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
       )}
     </section>
   );
+}
+
+function titleOf({ extended, already }: { readonly extended: number; readonly already: number }) {
+  if (extended > 0) return `${extended}곳 연장했어요`;
+  return already > 0 ? '이미 연장했어요' : '연장하지 못했어요';
 }

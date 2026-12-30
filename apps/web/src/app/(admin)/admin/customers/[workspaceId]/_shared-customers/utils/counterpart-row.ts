@@ -11,10 +11,13 @@ import {
   shareCount
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 import { formatCount } from '@/shared/lib/number-format';
+import { shortFirmName } from '@/shared/lib/short-firm-name';
 
 export interface CounterpartRow {
   readonly workspaceId: string;
   readonly name: string;
+  /** 좁은 칸에 보일 이름이다. 상호는 `주식회사` 같은 앞말이 같아 잘리면 어느 곳인지 가릴 수 없다. */
+  readonly shortName: string;
   /** 막대 길이다. 0에서 1 사이다. */
   readonly ownRatio: number;
   readonly ownPercent: string;
@@ -26,9 +29,11 @@ export interface CounterpartRow {
 
 export function counterpartRowOf(counterpart: OperatorSharedCounterpart): CounterpartRow {
   const { sharedCount, ownAttemptCount, counterpartAttemptCount, counterpartBasis } = counterpart;
+  const name = counterpartName(counterpart);
   return {
     workspaceId: counterpart.customer.workspaceId,
-    name: counterpartName(counterpart),
+    name,
+    shortName: shortFirmName(name),
     ownRatio: ownAttemptCount === 0 ? 0 : sharedCount / ownAttemptCount,
     ownPercent: ownAttemptCount === 0 ? '0%' : percentText(sharedCount, ownAttemptCount),
     count: formatCount(sharedCount),

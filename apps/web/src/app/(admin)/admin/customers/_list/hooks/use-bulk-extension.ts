@@ -34,7 +34,7 @@ interface BulkExtensionInput {
 export type BulkExtension = ReturnType<typeof useBulkExtension>;
 
 export function useBulkExtension({ viewKey, rows, onExtended }: BulkExtensionInput) {
-  const { refresh } = useCustomerRefresh();
+  const { refresh, reread } = useCustomerRefresh();
   const { selected, select } = useSelectedCustomers(viewKey, rows);
   const [returned, setReturned] = useViewState(viewKey, false);
   // 보낸 순간의 고객이다. 목록이 다시 읽히거나 조건이 바뀌어도 이름으로 말한다.
@@ -53,18 +53,21 @@ export function useBulkExtension({ viewKey, rows, onExtended }: BulkExtensionInp
       await refresh();
     },
     // 답만 잃었으면 이미 연장된 고객이 있다. 다시 읽어 새 만료일을 보인다. 단추는 기다리지 않고 풀어 준다.
-    onError: () => void refresh()
+    onError: () => void reread()
   });
 
   const failed = command.isError && sent.length > 0;
   // 보내는 동안과 보내지 못했을 때는 보낸 고객이다. 그사이 조건을 바꿔 고른 것이 비어도 줄이 사라지지 않는다.
   const customers = command.isPending || failed ? sent : selected;
+  const picked = new Set(selected.map((customer) => customer.workspaceId));
 
   return {
     /** 이번에 연장할 고객이다. */
     customers,
     /** 고르기 칸이 켜진 고객이다. */
-    picked: new Set(selected.map((customer) => customer.workspaceId)),
+    picked,
+    /** 연장할 고객인데 고르기 칸으로는 보이지 않는다. 보낸 뒤 조건을 바꾼 경우이고, 줄이 이름으로 말해야 누구를 다시 보내는지 안다. */
+    unseen: customers.filter((customer) => !picked.has(customer.workspaceId)),
     pending: command.isPending,
     /** 보내지 못했다. 다시 보내거나 닫을 때까지 남는다. */
     failed,
@@ -81,8 +84,9 @@ export function useBulkExtension({ viewKey, rows, onExtended }: BulkExtensionInp
       if (failed) command.reset();
       select(workspaceIds, checked);
     },
-    /** 자기 줄에서 연장한 고객을 뺀다. */
+    /** 자기 줄에서 연장이나 취소를 누른 고객을 뺀다. 초점은 누른 단추에 남는다. */
     drop: (workspaceId: string) => {
+      setReturned(() => false);
       select([workspaceId], false);
       if (failed) setSent((previous) => previous.filter((row) => row.workspaceId !== workspaceId));
     },

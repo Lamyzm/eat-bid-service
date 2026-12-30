@@ -35,6 +35,8 @@ interface ExtendButtonProps {
   /** 곁의 `다른 기간`으로 연장하는 중이다. 그동안 옛 만료일을 든 이 단추가 한 번 더 연장하지 않게 막는다. */
   readonly blocked?: boolean;
   readonly className?: string;
+  /** 연장이나 취소를 보내는 순간, 답을 기다리기 전에 부른다. 목록은 이때 이 고객을 일괄 연장에서 뺀다. */
+  readonly onStart?: () => void;
   /** 연장이 저장된 바로 뒤, 화면을 다시 읽기 전에 부른다. 목록은 이때 이 줄의 자리를 지킨다. */
   readonly onExtended?: (accountPass: OperatorAccountPass) => void;
   /** 취소한 뒤 이 단추가 사라지면(지난번 기간을 이을 수 없는 계정) 초점을 보낼 제목의 id다. */
@@ -51,6 +53,7 @@ export function ExtendButton({
   primary = false,
   blocked = false,
   className,
+  onStart,
   onExtended,
   fallbackFocusId
 }: ExtendButtonProps) {
@@ -68,11 +71,13 @@ export function ExtendButton({
 
   const press = (event: MouseEvent) => {
     if (action.kind === 'extend') {
+      onStart?.();
       extend.mutate(action.plan);
       return;
     }
     // 연장을 두 번 눌러도 둘째 누름이 취소가 되지 않게 한다. 저장이 빠르면 두 누름 사이에 단추가 취소로 바뀐다.
     if (event.detail > 1) return;
+    onStart?.();
     cancel.mutate(action.extension.accountPassId);
   };
   const shown = textOf(target, action, today, now);

@@ -134,8 +134,10 @@ function CustomerBoard({
       ),
     openId,
     onToggle: (workspaceId) => setOpenId(openId === workspaceId ? null : workspaceId),
+    onStart: bulk.drop,
     onExtended: (customer, accountPass) => {
       pin([{ workspaceId: customer.workspaceId, held: extendedSummary(customer, accountPass) }]);
+      // 답을 기다리는 동안 고르기 칸을 다시 켰으면 한 번 더 뺀다.
       bulk.drop(customer.workspaceId);
     },
     isSending: bulk.isSending,

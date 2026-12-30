@@ -36,6 +36,7 @@ function renderTable(
           onSelectPage: () => {},
           openId: null,
           onToggle: () => {},
+          onStart: () => {},
           onExtended: () => {},
           isSending: () => false,
           today: Temporal.PlainDate.from('2026-12-12'),

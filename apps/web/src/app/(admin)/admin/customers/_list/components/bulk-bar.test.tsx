@@ -15,12 +15,14 @@ function show(
     readonly pending?: boolean;
     readonly failed?: boolean;
     readonly takeFocus?: boolean;
+    readonly unseen?: readonly ReturnType<typeof customerRow>[];
   } = {}
 ) {
   const sent: BulkTerm[] = [];
   const screen = render(
     <BulkBar
       customers={[customerRow()]}
+      unseen={change.unseen ?? []}
       nameOf={() => '해들푸드'}
       pending={change.pending ?? false}
       failed={change.failed ?? false}
@@ -59,6 +61,11 @@ describe('일괄 연장 줄', () => {
     const { screen } = show({ failed: true });
     expect(screen.getByRole('alert').textContent).toBe('연장하지 못했어요');
     expect(screen.getByRole('button', { name: '다시 시도 선택한 1곳' })).toBeTruthy();
+  });
+
+  test('보내지 못한 고객이 지금 목록에서 고른 줄로 보이지 않으면 이름을 함께 적는다', () => {
+    const { screen } = show({ failed: true, unseen: [customerRow()] });
+    expect(screen.getByRole('alert').textContent).toBe('연장하지 못했어요 · 해들푸드');
   });
 
   test('결과를 닫고 돌아온 줄은 초점을 이어받는다', () => {

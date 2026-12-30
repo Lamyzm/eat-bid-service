@@ -28,6 +28,7 @@ export function BulkRow({ bulk, nameOf, today, children }: BulkRowProps) {
       {bulk.done === null ? (
         <BulkBar
           customers={bulk.customers}
+          unseen={bulk.unseen}
           nameOf={nameOf}
           pending={bulk.pending}
           failed={bulk.failed}

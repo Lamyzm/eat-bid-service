@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 
 import type {
+  AccountPassCommandResult,
   bulkExtendAccountPasses,
   BulkAccountPassExtensionResult,
   OperatorCustomerListRead,
@@ -22,6 +23,14 @@ const real = await import('@/api/operator');
 let lists: Record<string, (read: OperatorCustomerListRead) => void> = {};
 let sent: Command[] = [];
 let settle: { resolve: (result: BulkAccountPassExtensionResult) => void; reject: () => void };
+/** 줄 연장의 답이다. 보통은 바로 저장된다. */
+const savedRow = async (): Promise<AccountPassCommandResult> => ({
+  kind: 'saved',
+  accountPass: accountPassAfter()
+});
+let answerRow = savedRow;
+/** 서버가 그린 화면을 다시 받은 횟수다. */
+let serverReads = 0;
 mock.module('@/api/operator', () => ({
   ...real,
   operatorQueries: {
@@ -35,7 +44,7 @@ mock.module('@/api/operator', () => ({
       staleTime: Number.POSITIVE_INFINITY
     })
   },
-  extendAccountPass: async () => ({ kind: 'saved', accountPass: accountPassAfter() }),
+  extendAccountPass: () => answerRow(),
   bulkExtendAccountPasses: (command: Command) => {
     sent.push(command);
     return new Promise((resolve, reject) => {
@@ -46,7 +55,7 @@ mock.module('@/api/operator', () => ({
 const navigation = await import('next/navigation');
 mock.module('next/navigation', () => ({
   ...navigation,
-  useRouter: () => ({ refresh: () => {} })
+  useRouter: () => ({ refresh: () => (serverReads += 1) })
 }));
 
 const { CustomersScreen } = await import('./customers-screen');
@@ -55,6 +64,8 @@ afterEach(cleanup);
 beforeEach(() => {
   lists = {};
   sent = [];
+  answerRow = savedRow;
+  serverReads = 0;
 });
 
 const named = (workspaceId: string, text: string) =>
@@ -170,12 +181,13 @@ describe('고객 목록의 일괄 연장', () => {
     expect(sent[1]?.requestId).not.toBe(sent[0]?.requestId);
   });
 
-  test('보내지 못한 묶음은 조건을 바꿔도 남아 있고, 다시 보내면 같은 요청 id를 쓴다', async () => {
+  test('보내지 못한 묶음은 조건을 바꿔도 이름과 함께 남아 있고, 다시 보내면 같은 요청 id를 쓴다', async () => {
     const { user, screen, pick, send, showEnding, fail } = show();
     await pick('이나래');
     await send();
     await fail();
     await showEnding();
+    expect(screen.getByRole('alert').textContent).toBe('연장하지 못했어요 · 이나래');
     await user.click(screen.getByRole('button', { name: /^다시 시도 선택한 1곳/u }));
     await waitFor(() => expect(sent.length).toBe(2));
     expect(sent[1]?.workspaceIds).toEqual(['7']);
@@ -220,12 +232,14 @@ describe('고객 목록의 일괄 연장', () => {
     expect(rowExtend('김가온').getAttribute('aria-disabled')).not.toBe('true');
   });
 
-  test('보내지 못하면 목록을 다시 읽어, 답만 잃고 연장된 고객이 새 만료일로 보이게 한다', async () => {
-    const { pick, send, fail } = show();
+  test('보내지 못하면 목록 자료만 다시 읽어, 답만 잃고 연장된 고객은 새 만료일로 보이고 다시 보낼 줄은 남는다', async () => {
+    const { pick, send, fail, reread, bar } = show();
     await pick('이나래');
     await send();
     await fail();
-    await waitFor(() => expect(lists.all).toBeDefined());
+    await reread();
+    expect(serverReads).toBe(0);
+    expect(bar()).toContain('다시 시도');
   });
 
   test('결과를 닫은 뒤 다른 조건을 눌러도 초점이 찾기 칸으로 옮겨 가지 않는다', async () => {
@@ -253,6 +267,39 @@ describe('고객 목록의 일괄 연장', () => {
     const cards = screen.getByRole('list', { name: '고객' });
     const order = [...cards.children].map((card) => card.querySelector('a')?.textContent);
     expect(order).toEqual(['강찬솔', '도하준', '이나래']);
+  });
+
+  test('줄에서 연장을 누른 고객은 그 답을 기다리는 동안에도 일괄 연장에 들어가지 않는다', async () => {
+    const { user, pick, send, rowExtend } = show();
+    answerRow = () => new Promise(() => {});
+    await pick('이나래');
+    await pick('김가온');
+    await user.click(rowExtend('이나래'));
+    await send();
+    expect(sent[0]?.workspaceIds).toEqual(['8']);
+  });
+
+  test('줄의 연장이 실패하면 목록을 다시 읽어, 답만 잃고 연장된 고객이 새 만료일로 보이게 한다', async () => {
+    const { user, rowExtend } = show();
+    answerRow = async () => {
+      throw new Error('답을 받지 못함');
+    };
+    await user.click(rowExtend('이나래'));
+    await waitFor(() => expect(lists.all).toBeDefined());
+    expect(serverReads).toBe(0);
+  });
+
+  test('결과를 닫은 뒤 마지막으로 고른 고객을 줄에서 연장해도 초점이 찾기 칸으로 옮겨 가지 않는다', async () => {
+    const { user, screen, pick, send, finish, rowExtend } = show();
+    await pick('이나래');
+    await send();
+    await finish([extended('7')]);
+    await screen.findByRole('button', { name: '닫기' });
+    await pick('김가온');
+    await user.click(screen.getByRole('button', { name: '닫기' }));
+    await user.click(rowExtend('김가온'));
+    const search = (await screen.findAllByRole('searchbox', { name: '고객 찾기' }))[0]!;
+    expect(document.activeElement === search).toBe(false);
   });
 
   test('줄에서 연장한 고객은 고른 것에서 빠져 일괄 연장이 한 번 더 연장하지 않는다', async () => {

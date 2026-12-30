@@ -22,7 +22,7 @@ export function usePassCommand<Input>(
     readonly quiet?: boolean;
   } = {}
 ) {
-  const { refresh, refreshing } = useCustomerRefresh();
+  const { refresh, reread, refreshing } = useCustomerRefresh();
   const command = useMutation({
     mutationFn: send,
     onSuccess: async (result) => {
@@ -31,6 +31,8 @@ export function usePassCommand<Input>(
       await refresh();
     },
     onError: () => {
+      // 답만 잃고 저장됐을 수 있다. 목록을 다시 읽어 새 만료일을 보여, 다시 누른 단추가 한 번 더 연장하지 않게 한다.
+      void reread();
       if (options.quiet === true) return;
       notifyFailure('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', {
         id: 'operator-pass-command'

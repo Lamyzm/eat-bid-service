@@ -27,6 +27,8 @@ interface ExtendCellProps {
   readonly now: Temporal.Instant;
   /** 일괄 연장을 보내는 중이라 이 줄에서 또 연장하지 못하게 막는다. */
   readonly blocked: boolean;
+  /** 이 줄에서 연장이나 취소를 보내는 순간 부른다. */
+  readonly onStart: () => void;
   /** 연장이 저장된 바로 뒤, 목록을 다시 읽기 전에 부른다. 부르는 쪽이 이 줄의 자리를 지킨다. */
   readonly onExtended: (accountPass: OperatorAccountPass) => void;
 }
