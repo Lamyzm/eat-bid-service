@@ -84,7 +84,6 @@ function StripTable({
   ];
   return (
     <table
-      ref={showLatest}
       aria-label={title}
       data-slot='strip-table'
       className='tabular-nums'
@@ -134,9 +133,3 @@ function StripTable({
 }
 
 type Counted = NonNullable<MonthPair['counted']>;
-
-/** 표가 옆으로 넘치면 마지막 달이 보이는 자리에서 연다. */
-function showLatest(table: HTMLTableElement | null) {
-  const room = table?.closest('[data-slot="tile-sheet-scroll"]');
-  if (room) room.scrollLeft = room.scrollWidth;
-}

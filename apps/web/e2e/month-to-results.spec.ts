@@ -26,12 +26,6 @@ async function holdWins(page: Page, isHeld: (request: Request) => boolean) {
   });
   return release;
 }
-/** 응답의 글을 고쳐 보낸다. */
-const rewriteWins = (page: Page, change: (body: string) => string) =>
-  page.route(WINS, async (route: Route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, body: change(await response.text()) });
-  });
 const monthOfRequest = (request: Request) => new URL(request.url()).searchParams.get('fromMonth');
 const inMonth = (auctions: ReturnType<typeof sourceOf>, month: string) =>
   recountMethod(
@@ -117,7 +111,7 @@ test.describe('홈에서 고른 달', () => {
     const release = await holdWins(page, (request) => monthOfRequest(request) !== null);
     await openHome(page, { search: '?open=missed' });
     const shifted = await watchShifts(page);
-    const amount = side(page).locator('[data-slot="missed-total"] > p');
+    const amount = side(page).locator('[data-slot="missed-total"] > p').last();
     const before = await amount.boundingBox();
     const rows = await listed(page).count();
     await monthButton(page, 2).click();
@@ -201,6 +195,17 @@ const intoNewYear = (body: string) =>
       ? `"${Number(year) + 1}-01"`
       : `"${year}-${String(Number(month) + 1).padStart(2, '0')}"`
   );
+/** 응답의 글을 고쳐 받은 `전체`를 연다. 첫 화면은 서버가 읽어 오므로 한 해를 연 뒤 기간을 바꿔 브라우저가 묻게 한다. */
+async function openChangedAll(page: Page, change: (body: string) => string) {
+  await openResults(page, { search: '?open=model&m=2026' });
+  await page.route(WINS, async (route: Route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: change(await response.text()) });
+  });
+  await page.getByRole('button', { name: '전체', exact: true }).click();
+  await expect(strip(page).locator('[data-slot="strip-year"]').first()).toBeVisible();
+  await resultsReady(page);
+}
 const stripSums = (page: Page) =>
   strip(page)
     .locator('tbody tr')
@@ -217,16 +222,26 @@ const stripSums = (page: Page) =>
     );
 
 test.describe('결과의 달마다 막대', () => {
-  for (const { name, period, change } of [
-    { name: '한 해', period: '2026', change: null },
-    { name: '전체', period: 'all', change: null },
-    { name: '해가 막 바뀐 전체', period: 'all', change: intoNewYear }
+  for (const { name, open, lastYear } of [
+    { name: '한 해', open: (page: Page) => openResults(page, { search: '?open=model&m=2026' }) },
+    {
+      name: '전체',
+      open: (page: Page) => openResults(page, { search: '?open=model&m=all' }),
+      lastYear: '12'
+    },
+    {
+      name: '해가 막 바뀐 전체',
+      open: (page: Page) => openChangedAll(page, intoNewYear),
+      lastYear: '1'
+    }
   ])
     test(`${name}의 달을 모두 더하면 합계 표와 같고, 방식과 사업장을 바꿔도 같은 자리에서 함께 바뀐다`, async ({
       page
     }) => {
-      if (change !== null) await rewriteWins(page, change);
-      await openResults(page, { search: `?open=model&m=${period}` });
+      await open(page);
+      const years = strip(page).locator('[data-slot="strip-year"]');
+      if (lastYear === undefined) await expect(years).toHaveCount(0);
+      else await expect(years.last()).toHaveAttribute('colspan', lastYear);
       const shifted = await watchShifts(page);
       const seen = [await stripSums(page)];
       expect(seen[0]).toEqual(await totals(page));
@@ -258,16 +273,42 @@ test.describe('결과의 달마다 막대', () => {
   test('응답에 앞쪽 달이 빠진 긴 기간이면 몇 달의 막대인지 제목과 표 이름이 말한다', async ({
     page
   }) => {
-    await rewriteWins(page, (body) => {
+    await openChangedAll(page, (body) => {
       const response = JSON.parse(body);
       for (const { figures } of response.methods) figures.compared += 500;
       return JSON.stringify(response);
     });
-    await openResults(page, { search: '?open=model&m=all' });
     const months = await strip(page).locator('thead tr:last-child th').count();
     const title = `최근 ${months - 1}달 낙찰 건수`;
     await expect(tile(page, 'model').getByRole('heading', { name: title })).toBeVisible();
     await expect(strip(page)).toHaveAccessibleName(title);
+  });
+
+  test('달이 넘치면 마지막 달까지 온전한 열만 보이고, 창의 폭이 바뀌어도 그대로다', async ({
+    page
+  }) => {
+    await openResults(page, { search: '?open=model&m=all' });
+    for (const [width, height, shown] of [
+      [1366, 633, 12],
+      [820, 1180, 12],
+      [390, 844, 8]
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const spans = () =>
+        strip(page).evaluate((table) => {
+          const room = table.parentElement!.getBoundingClientRect();
+          const [name, ...months] = [...table.querySelectorAll('thead tr:last-child th')].map(
+            (cell) => cell.getBoundingClientRect()
+          );
+          const seen = months.filter(({ right }) => right > name!.right + 1);
+          return {
+            shown: seen.length,
+            cut: Math.round(name!.right - seen[0]!.left),
+            past: Math.round(seen.at(-1)!.right - room.right)
+          };
+        });
+      await expect.poll(spans, `${width}`).toEqual({ shown, cut: 0, past: 0 });
+    }
   });
 
   test('비교한 공고가 없는 달은 막대가 없고 0건이라고 말하지 않는다', async ({ page }) => {
