@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
+import { maxSameNumberCustomers } from "@eatbid/contracts";
 import { Temporal, type Clock } from "@eatbid/domain";
 
 import { linkedSupplierPartyId, observedBusinessNumber, unobservedBusinessNumber, withAccountDatabase } from "../../fixtures/account.fixture";
@@ -178,6 +179,47 @@ describe("운영자 고객 조회", () => {
       const beyond = await run(browse.list({ ...listing, page: 9 }));
       expect(beyond.items).toEqual([]);
       expect(beyond.total).toBe(3);
+    });
+  }, 180_000);
+
+  test("만료일 순은 신청이 늦은 새 고객, 최근에 만료된 고객, 만료일이 가까운 고객, 이용권 없는 나머지 차례다(#1445)", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const sql = api as unknown as Sql;
+      const clock = new MovableClock(Temporal.Instant.from("2026-12-01T01:00:00Z"));
+      const { browse, passes } = setup(sql, clock);
+      const operatorId = await operator(sql);
+      const ids = new Map<string, bigint>();
+      // 번호 차례가 답과 겹치지 않게 섞어 만든다.
+      for (const [name, createdAt] of [["끝이 먼 고객", "2026-10-01"], ["오래전 만료", "2026-10-02"], ["먼저 신청", "2026-12-05"], ["확인한 고객", "2026-12-06"],
+        ["끝이 가까운 고객", "2026-10-03"], ["방금 만료", "2026-10-04"], ["나중 신청", "2026-12-07"]] as const) {
+        ids.set(name, await customer(sql, { subject: `s-order-${ids.size}`, email: `order${ids.size}@example.com`, createdAt: `${createdAt}T00:00:00Z` }));
+      }
+      const id = (name: string) => ids.get(name)!;
+      for (const [name, expiresOn] of [["끝이 먼 고객", "2027-06-01"], ["오래전 만료", "2026-12-03"], ["끝이 가까운 고객", "2026-12-20"], ["방금 만료", "2026-12-08"]] as const) {
+        await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: id(name), length: { kind: "until", expiresOn: Temporal.PlainDate.from(expiresOn) }, reason: "payment", payerName: null, memo: null }));
+      }
+      await sql.unsafe(`update app.workspace set new_customer_dismissed_at = '2026-12-07T00:00:00Z', new_customer_dismissed_by_principal_id = ${operatorId} where workspace_id = ${id("확인한 고객")}`);
+
+      clock.set("2026-12-10T01:00:00Z");
+      const listed = (await run(browse.list({ ...listing, sort: "ends" }))).items.map((item) => [...ids].find(([, workspaceId]) => workspaceId === item.workspaceId)?.[0]);
+      expect(listed).toEqual(["나중 신청", "먼저 신청", "방금 만료", "오래전 만료", "끝이 가까운 고객", "끝이 먼 고객", "확인한 고객"]);
+    });
+  }, 180_000);
+
+  test("같은 번호를 상한보다 많은 고객이 등록해도 계약이 받는 수까지만 싣는다(#1445)", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const sql = api as unknown as Sql;
+      const { browse } = setup(sql, new MovableClock(Temporal.Instant.from("2026-12-25T04:00:00Z")));
+      const workspaceId = await customer(sql, { subject: "s-same", email: "same@example.com", createdAt: "2026-12-01T00:00:00Z" });
+      await register(sql, workspaceId, unobservedBusinessNumber);
+      for (let index = 0; index <= maxSameNumberCustomers; index += 1) {
+        const other = await customer(sql, { subject: `s-same-${index}`, email: `same${index}@example.com`, createdAt: "2026-12-02T00:00:00Z" });
+        await register(sql, other, unobservedBusinessNumber);
+      }
+      const [first] = (await run(browse.list(listing))).items;
+      expect(first!.workspaceId).toBe(workspaceId);
+      expect(first!.businesses[0]!.sameNumberWorkspaceIds).toHaveLength(maxSameNumberCustomers);
+      expect((await run(browse.get(workspaceId))).businesses[0]!.sameNumberWorkspaceIds).toHaveLength(maxSameNumberCustomers);
     });
   }, 180_000);
 

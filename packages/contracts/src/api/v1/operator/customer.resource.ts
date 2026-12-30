@@ -110,6 +110,9 @@ export const operatorBusinessStatusSchema = z.enum([
   "formula",
 ]).meta({ id: "OperatorBusinessStatus" });
 
+/** 사업장 하나에 싣는 같은 번호 고객의 상한이다. 서버가 이 수에서 자른다 — 자르지 않으면 번호 하나 때문에 목록 한 쪽이 응답 검증에서 통째로 실패한다. */
+export const maxSameNumberCustomers = 50;
+
 export const operatorCustomerBusinessSchema = z.strictObject({
   registeredBusinessId: positiveBigintTextSchema,
   // 운영 화면은 고객 사업장을 대조하려고 번호 전체를 받는다. 가림 표기는 화면이 한다.
@@ -125,7 +128,7 @@ export const operatorCustomerBusinessSchema = z.strictObject({
    */
   learned: z.boolean(),
   // 같은 번호가 살아 있게 등록된 다른 고객 번호다. 오름차순이다.
-  sameNumberWorkspaceIds: z.array(positiveBigintTextSchema).max(50),
+  sameNumberWorkspaceIds: z.array(positiveBigintTextSchema).max(maxSameNumberCustomers),
   monthBidCount: nonNegativeCountSchema,
   status: operatorBusinessStatusSchema,
 }).meta({ id: "OperatorCustomerBusiness" });

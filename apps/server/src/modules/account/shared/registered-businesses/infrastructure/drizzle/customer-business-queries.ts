@@ -6,6 +6,7 @@
  * (`registered-business-queries.ts`)와 같은 정확 대조다.
  */
 import { sql, type SQL } from "drizzle-orm";
+import { maxSameNumberCustomers } from "@eatbid/contracts";
 
 import { bigintArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { BUSINESS_NUMBER_SCHEME } from "../../../../../../platform/database/supplier-party-of-number";
@@ -94,6 +95,7 @@ const listBusinessColumns: SQL = sql`
        and other.revoked_at is null
        and other.workspace_id <> labeled.workspace_id
      order by other.workspace_id
+     limit ${maxSameNumberCustomers}
   ) as same_number_workspace_ids`;
 
 function listBusiness(row: ListBusinessRowShape): OperatorCustomerListBusinessRow {

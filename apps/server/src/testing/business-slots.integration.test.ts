@@ -229,6 +229,25 @@ describe("계정 사업장 칸 수 PostgreSQL 저장", () => {
     });
   }, 120_000);
 
+  // 이 줄은 텔레그램으로 나간다. 서버가 실수로 상호나 번호를 실어도 DB가 막는지 본다.
+  test("칸 초과 사건에 상호나 번호가 실리거나 두 수가 빠지거나 넘지 않은 수면 DB가 거절한다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      const { accounts } = setup(api, "2026-12-25T04:00:00Z");
+      const { workspaceId } = await customer(accounts, "slots-event");
+      const refusedBy = (columns: string, values: string) => owner.unsafe(`
+        insert into app.operator_event (workspace_id, kind, occurred_at, ${columns}) values (${workspaceId}, 'business_slots_exceeded', now(), ${values})`)
+        .then(() => "저장함", (error: { readonly constraint_name?: string }) => error.constraint_name);
+      const noBusiness = "operator_event_slots_exceeded_has_no_business";
+      const counts = "operator_event_slot_counts_only_on_exceeded";
+      expect(await refusedBy("active_business_count, business_slots, eat_firm_name", "3, 2, '가나푸드'")).toBe(noBusiness);
+      expect(await refusedBy("active_business_count, business_slots, business_number_prefix", "3, 2, '220'")).toBe(noBusiness);
+      expect(await refusedBy("active_business_count, business_slots, same_number_workspace_ids", "3, 2, '{1}'")).toBe(noBusiness);
+      expect(await refusedBy("active_business_count", "3")).toBe(counts);
+      expect(await refusedBy("active_business_count, business_slots", "2, 2")).toBe(counts);
+      expect(await refusedBy("active_business_count, business_slots", "3, 2")).toBe("저장함");
+    });
+  }, 120_000);
+
   // 계약의 상한과 DB check가 같은 수를 따로 적는다. 한쪽만 바꾸면 여기서 드러난다.
   test("계약이 정한 가장 큰 칸 수는 저장되고 하나 더 큰 수는 DB가 거절한다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
