@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 
+import { hydrated } from './support/hydrated';
 import {
   collectConsoleErrors,
   expectNoComputedGreen,
@@ -211,8 +212,11 @@ test.describe('옛 심화 분석 주소(#1509)', () => {
       .getByRole('link')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
     expect(hrefs.filter((href) => /^\/(?:floor|analysis(?!\/areas\/))/u.test(href))).toEqual([]);
-    await main.getByRole('link', { name: '전국에서 다른 지역 보기 ›' }).click();
-    await expect(page).toHaveURL(/\/home\?open=national$/);
+    const other = main.getByRole('link', { name: '전국에서 다른 지역 보기 ›' });
+    await hydrated(other);
+    await other.click();
+    // 개발 서버는 홈을 처음 열 때 그 자리에서 컴파일하므로 주소가 바뀌기까지 기본 대기보다 오래 걸릴 수 있다.
+    await expect(page).toHaveURL(/\/home\?open=national$/, { timeout: 30_000 });
   });
 
   test('로그인하지 않고 옛 주소로 오면 로그인 뒤 돌아갈 곳이 새 자리다', async ({ browser }) => {
