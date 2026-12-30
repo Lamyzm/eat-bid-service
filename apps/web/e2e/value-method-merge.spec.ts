@@ -85,9 +85,10 @@ test.describe('결과', () => {
     test(`접은 칸의 막대 이름은 폭 ${width}에서 한 줄에 선다`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await openResults(page, { account: '10-solo', search: '?m=2026-12' });
-      const names = tile(page, 'model').locator(
-        '[data-slot="method-bars"] > li > span:first-child'
-      );
+      // 좁은 폭의 접은 칸은 막대를 둘만 보인다.
+      const names = tile(page, 'model')
+        .locator('[data-slot="method-bars"] > li > span:first-child')
+        .filter({ visible: true });
       await expect(names.nth(1)).toHaveText('eatbid 추천 K2');
       const lines = await names.evaluateAll((all) =>
         all.map((name) => {
@@ -114,7 +115,8 @@ test.describe('결과', () => {
       await held;
       await route.continue();
     });
-    await openResults(page, { search: '?open=mylist&m=2026-10' });
+    // 결과가 달라진 공고에는 늘 값이 있다.
+    await openResults(page, { search: '?open=mylist&m=2026-10&f=differs' });
     const card = tile(page, 'mylist').getByRole('region', { name: '고른 공고' });
     const recommended = card.locator('li > span[title^="eatbid 추천"]');
     await expect(recommended).toHaveAttribute('title', /^eatbid 추천 K2/);
