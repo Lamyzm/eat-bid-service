@@ -6,7 +6,7 @@
 
 import { useCallback, useRef, type RefCallback } from 'react';
 
-const PICKED = '[data-picked="true"], [aria-pressed="true"]';
+const PICKED = '[data-picked="true"], [aria-pressed="true"], [aria-current="true"]';
 const SCROLLER = '[data-slot="tile-sheet-scroll"]';
 
 /** 줄의 가운데가 목록의 가운데보다 얼마나 아래에 보이는지다. */

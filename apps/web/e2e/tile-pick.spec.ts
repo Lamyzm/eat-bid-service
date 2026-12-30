@@ -106,6 +106,22 @@ for (const viewport of WINDOWS)
       await expect(page).toHaveURL(/m=2026-02/);
     });
 
+    test('막대를 누른 채 밖으로 나가 놓으면 칸이 열리지 않고, 읽기 도구에 없는 자리에 초점이 남지 않는다', async ({
+      page
+    }) => {
+      const trend = tile(page, 'trend');
+      await openResults(page);
+      const spot = (await picks(trend).nth(1).boundingBox())!;
+      await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(spot.x + spot.width / 2, 4);
+      await page.mouse.up();
+      await expect(page.locator('[data-expanded]')).toHaveCount(0);
+      expect(
+        await page.evaluate(() => document.activeElement?.getAttribute('data-slot') ?? null)
+      ).not.toBe('tile-pick');
+    });
+
     test('넣은 공고의 줄을 누르면 그 공고가 골라진 채 보이는 자리에서 펼쳐진다', async ({
       page
     }) => {
@@ -178,6 +194,7 @@ for (const viewport of WINDOWS)
         const name = (await picked.locator('.truncate').first().textContent())!.trim();
         expect(row).toContain(name);
         await expect(rank.getByRole('link', { name: `${name} 보기` })).toBeVisible();
+        expect(await isInRoom(picked)).toBe(true);
         expect(await shifted()).toBeLessThan(0.001);
         await page.keyboard.press('Escape');
         await settled(page);

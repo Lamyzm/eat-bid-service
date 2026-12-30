@@ -10,6 +10,7 @@ import { flushSync } from 'react-dom';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
+import { useRevealPick } from '@/shared/ui/expand-board/use-reveal-pick';
 import { FlowText } from '@/shared/ui/flow-number';
 import { Icons } from '@/shared/ui/icons';
 
@@ -32,6 +33,8 @@ export function OwnRanksBelow({
   const [opened, setOpened] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
   const fold = useRef<HTMLButtonElement>(null);
+  // 1위는 늘 보이는 자리라, 접은 칸에서 아래쪽 줄을 골라 온 때만 옮겨진다.
+  const reveal = useRevealPick(picked !== null);
   const isPicked = ({ supplierPartyId }: OwnRank) =>
     supplierPartyId !== null && supplierPartyId === picked;
 
@@ -47,10 +50,10 @@ export function OwnRanksBelow({
   return (
     <>
       {/* 열 줄과 내 사업장 줄이 판 하나에 함께 들어온다. 줄이 누를 높이(32px)보다 낮아질 만큼 낮은 판에서만 스크롤한다. */}
-      <div className='flex min-h-full flex-col gap-1.5 px-2.5'>
+      <div ref={reveal} className='flex min-h-full flex-col gap-1.5 px-2.5'>
         {children}
         {own.first.length === 0 ? null : (
-          <ul aria-label='내 사업장 순위' className={cn(LIST, 'border-t border-line pt-0.5')}>
+          <ul aria-label='내 사업장 순위' className={cn(LIST, 'border-t border-line pt-1.5')}>
             {own.first.map((each) => (
               <OwnLine key={each.businessId} own={each} picked={isPicked(each)} />
             ))}
