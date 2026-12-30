@@ -26,6 +26,9 @@
     /* 달이 많으면 옆으로 넘긴다. 막대 자리를 늘 두어야 표가 넘치거나 받는 동안에도 높이가 같아 아래 공고 판이 움직이지 않는다. 안쪽 여백이 있으면 옆으로
        넘긴 숫자가 붙박이 이름 열의 왼쪽으로 비친다. */
     [data-slot='tile-sheet-scroll'] {
+      container: strip / inline-size;
+      /* 마지막 달이 보이는 자리에서 열고, 창의 폭이 바뀌어도 그 자리를 지킨다. */
+      direction: rtl;
       overflow: scroll hidden;
       margin-inline: 0.75rem;
       padding: 0 0 0.125rem;
@@ -37,8 +40,13 @@
   }
   [data-slot='strip-table'] {
     --names: 3rem;
+    /* 넘칠 때 한 번에 보이는 달의 수다. 그만큼으로 나눠떨어져야 숫자가 이름 열에 반쯤 가려 다른 수로 읽히지 않는다. */
+    --shown: 12;
+    direction: ltr;
     width: 100%;
-    min-width: calc(var(--names) + var(--columns) * 1.75rem);
+    min-width: calc(
+      var(--names) + var(--columns) * max(1.75rem, (100cqi - var(--names)) / var(--shown))
+    );
     table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
@@ -70,6 +78,16 @@
     }
     tbody :is(th, td) {
       border-top: 1px solid var(--eb-line);
+    }
+  }
+  @container strip (width < 24rem) {
+    [data-slot='strip-table'] {
+      --shown: 8;
+    }
+  }
+  @container strip (width >= 45rem) {
+    [data-slot='strip-table'] {
+      --shown: 24;
     }
   }
   [data-slot='strip-bars'] {
