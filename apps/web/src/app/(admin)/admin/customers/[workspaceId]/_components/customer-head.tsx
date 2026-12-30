@@ -3,7 +3,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import type { OperatorCustomerContact } from '@/api/operator';
-import { Button } from '@/shared/ui/button';
+import { cn } from '@/shared/lib/cn';
+import { buttonVariants } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
 /** 화면이 바뀌어 누른 단추가 사라지면 초점이 이 제목으로 온다. */
@@ -54,20 +55,15 @@ function ContactPhone({ contact }: { readonly contact: OperatorCustomerContact }
     return <span className='text-label text-ink-3'>연락받을 번호 없음</span>;
   }
   return (
-    <Button
-      variant='outline'
-      className='bg-panel tabular-nums hover:bg-press'
-      nativeButton={false}
-      render={
-        <a
-          href={`tel:${phoneNumber}`}
-          aria-label={`${name === null ? '' : `${name} `}${phoneNumber} 전화 걸기`}
-        />
-      }
+    // 전화 앱으로 가는 이동이라 단추 모양만 입힌 링크다.
+    <a
+      href={`tel:${phoneNumber}`}
+      aria-label={`${name === null ? '' : `${name} `}${phoneNumber} 전화 걸기`}
+      className={cn(buttonVariants({ variant: 'outline' }), 'bg-panel tabular-nums hover:bg-press')}
     >
       <Icons.phone aria-hidden />
       {name === null ? null : <span className='font-medium'>{name}</span>}
       {phoneNumber}
-    </Button>
+    </a>
   );
 }

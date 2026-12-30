@@ -12,7 +12,7 @@ import type { OperatorCustomerBusiness } from '@/api/operator';
 import { businessNumberText, dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 import { buildCustomerRoute, buildFirmBrowseRoute, buildFirmReviewRoute } from '@/routing/admin';
-import { Button } from '@/shared/ui/button';
+import { buttonVariants } from '@/shared/ui/button';
 
 import { BusinessAreaLine } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/components/business-area-line';
 import { SharedCustomers } from '@/app/(admin)/admin/customers/[workspaceId]/_shared-customers/components/shared-customers';
@@ -116,24 +116,20 @@ function FirmLinks({
   if (supplierPartyId === null || status === 'conflict') return null;
   return (
     <div className='grid grid-cols-2 gap-2'>
-      <Button
-        variant='outline'
-        nativeButton={false}
-        render={
-          <Link href={buildFirmBrowseRoute(supplierPartyId)} aria-label={`값 보기, ${name}`} />
-        }
+      <Link
+        href={buildFirmBrowseRoute(supplierPartyId)}
+        aria-label={`값 보기, ${name}`}
+        className={buttonVariants({ variant: 'outline' })}
       >
         값 보기
-      </Button>
-      <Button
-        variant='outline'
-        nativeButton={false}
-        render={
-          <Link href={buildFirmReviewRoute(supplierPartyId)} aria-label={`성적 보기, ${name}`} />
-        }
+      </Link>
+      <Link
+        href={buildFirmReviewRoute(supplierPartyId)}
+        aria-label={`성적 보기, ${name}`}
+        className={buttonVariants({ variant: 'outline' })}
       >
         성적 보기
-      </Button>
+      </Link>
     </div>
   );
 }

@@ -151,8 +151,8 @@ interface StateEntry {
 
 | 원인 코드 | 운영자 글 | 고객에게 | 운영자 할 일 |
 |---|---|---|---|
-| `pass.waiting` | 이용권 없음(이력 없음) | `value.pass-waiting` | 이용권 발급 |
-| `pass.ended` | 이용권 만료 · 만료일 | `value.pass-ended` | 연장 또는 이용권 발급 |
+| `pass.waiting` | 이용권 없음(이력 없음) | `value.pass-waiting` | 계정 켜기 |
+| `pass.ended` | 이용권 만료 · 만료일 | `value.pass-ended` | 연장 |
 | `pass.ending` | 만료 7일 전 · 만료일 | 값 + `value.pass-ending` 칩 | 연장 |
 | `firm.unobserved` | 투찰 기록에서 아직 못 찾음(명단에 한 번도 없는 번호) | `firm.unobserved` | 번호 확인 |
 | `area.unset` | 지역 정하지 않음(지난 12달 투찰도 운영자가 정한 지역도 없음) | `business.checking`(모든 사업장) · `business.checking-some`(일부) | 지역 정하기 |
