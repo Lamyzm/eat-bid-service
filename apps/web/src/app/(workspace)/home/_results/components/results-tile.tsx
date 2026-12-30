@@ -23,6 +23,7 @@ export function ResultsTile() {
   return (
     <BoardTile
       {...RESULTS_TILE}
+      phoneFlow
       fullTitle='날짜별 내 결과'
       onIntent={ResultsFull.preload}
       full={

@@ -131,6 +131,9 @@ export function recountDay(count: number, scene: HomeAccountScene = 'usual', day
     nextHour,
     atNext: at(nextHour),
     at,
+    /** 어제까지 마감해 이날 개찰하는 공고 수다. */
+    carried: auctions.filter((auction) => auction.day === day && !auction.closesAt.startsWith(day))
+      .length,
     rosterPending: of(['roster-pending']),
     resulted: of(['awarded', 'failed', 'unknown'])
   };

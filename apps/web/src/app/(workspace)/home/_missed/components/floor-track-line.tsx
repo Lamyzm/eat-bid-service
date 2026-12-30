@@ -10,6 +10,13 @@ const TONE: Readonly<Record<TrackDot['tone'], { readonly dot: string; readonly r
   eatbid: { dot: 'bg-(--eb-tile-teal-mark)', ring: 'border-(--eb-tile-teal-mark)' }
 };
 
+/** 자 안의 값은 점이고, 자를 넘은 값은 바깥을 가리키는 세모다. 점으로 두면 끝에 선 값이 실제 자리로 읽힌다. */
+function markOf({ tone, isBelowFloor, beyond }: TrackDot): string {
+  const { dot, ring } = TONE[tone];
+  if (beyond !== null) return dot;
+  return cn('rounded-full border-2', isBelowFloor ? cn('bg-panel', ring) : cn('border-panel', dot));
+}
+
 export function FloorTrackLine({
   auction,
   placeOf
@@ -38,14 +45,12 @@ export function FloorTrackLine({
             className='absolute top-1/2 h-5.5 w-0.5 -translate-1/2 bg-ink-3'
             style={{ left: placeOf(FLOOR_PLACE) }}
           />
-          {track.dots.map(({ tone, place, isBelowFloor }) => (
+          {track.dots.map((dot) => (
             <span
-              key={tone}
-              className={cn(
-                'absolute top-1/2 size-3.25 -translate-1/2 rounded-full border-2',
-                isBelowFloor ? cn('bg-panel', TONE[tone].ring) : cn('border-panel', TONE[tone].dot)
-              )}
-              style={{ left: placeOf(place) }}
+              key={dot.tone}
+              data-beyond={dot.beyond ?? undefined}
+              className={cn('absolute top-1/2 size-3.25 -translate-1/2', markOf(dot))}
+              style={{ left: placeOf(dot.place) }}
             />
           ))}
         </>

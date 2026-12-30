@@ -1,4 +1,4 @@
-/** @module 책임: 공고가 아주 많은 날, 시계 칸이 읽지 않은 나머지 공고로 가는 줄을 그린다. 누르면 넣을 공고 화면이 그날을 고른 채 열린다. */
+/** @module 책임: 공고가 아주 많은 날, 시계 칸이 읽지 않은 나머지 공고로 가는 줄을 그린다. 누르면 넣을 공고 화면이 보던 사업장과 그 시각을 고른 채 열린다. */
 import Link from 'next/link';
 
 import { buildWorkRoute } from '@/routing/work';
@@ -8,17 +8,20 @@ import { Icons } from '@/shared/ui/icons';
 import type { HourSlot } from '../utils/day-board';
 
 export function MoreNotices({
-  slot: { count, notices },
-  day
+  slot: { hour, count, notices },
+  day,
+  picked
 }: {
-  readonly slot: Pick<HourSlot, 'count' | 'notices'>;
+  readonly slot: HourSlot;
   readonly day: string;
+  /** 고른 사업장이다. 비면 모든 사업장이다. */
+  readonly picked: readonly string[];
 }) {
   const left = count - notices.length;
   return left <= 0 ? null : (
     <li>
       <Link
-        href={buildWorkRoute({ day })}
+        href={buildWorkRoute({ day, hour, businessIds: picked })}
         className='flex min-h-11 items-center gap-2 rounded-cta px-3 py-1 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid'
       >
         <span className='flex-1 text-label font-semibold text-ink-2'>{formatCount(left)} 더</span>

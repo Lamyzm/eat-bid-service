@@ -20,7 +20,7 @@ import {
 } from './day-board';
 import type { DaySummary, TodayCount } from './day-count';
 import { dayTotal, type DayTotal, type UnreadLanes } from './day-lines';
-import type { DayNotice } from './day-notices';
+import type { DayNotice, LineNotice } from './day-notices';
 
 export interface ClockBoard {
   readonly phase: DayPhase;
@@ -35,6 +35,8 @@ export interface ClockBoard {
   readonly day: string;
   readonly slots: readonly HourSlot[];
   readonly notices: readonly DayNotice[];
+  /** 어제까지 마감해 오늘 개찰하는 내 공고다. 다음 마감일을 보일 때는 비어 있다. */
+  readonly carried: readonly LineNotice[];
   readonly next: NextStop | null;
   readonly total: DayTotal;
   /** 오늘 개찰한 내 공고 수다. */
@@ -45,7 +47,7 @@ export interface ClockBoard {
 
 const OFF_MESSAGE = '오늘 남은 마감이 없어요';
 /** 개찰 전에 넣은 공고는 확장이 알려 준다. */
-const CONNECT_MESSAGE = '넣은 공고는 크롬 확장을 연결하면 나와요';
+const CONNECT_MESSAGE = '넣은 공고는 크롬 확장을 연결하면 개찰 전에도 나와요';
 
 function needsExtension(home: MyHomeV2Response): boolean {
   return (
@@ -69,7 +71,7 @@ export function clockBoard({
   picked,
   now,
   unread,
-  today: { count, openings, phase },
+  today: { count, openings, carried, phase },
   nextDay
 }: ClockBoardInput): ClockBoard {
   const { today } = home;
@@ -86,6 +88,7 @@ export function clockBoard({
     day: shown.day,
     slots,
     notices: shown.notices,
+    carried: shown === count ? carried : [],
     next: nextStopOf(count, openings) ?? following,
     total: dayTotal({ ...shown, phase, today, unread, openings }),
     opened: openings.results.length,

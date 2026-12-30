@@ -9,7 +9,7 @@
     gap: 0.1875rem;
     /* 달 초에는 하루 이틀뿐이다. 막대가 칸을 채우도록 넓어지지 않게 날마다의 폭을 묶고 오른쪽 끝에 세운다. */
     justify-content: flex-end;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     line-height: 1.25rem;
     > li {
       position: relative;

@@ -79,7 +79,7 @@ test('eatbid 값이었다면 낙찰 칸의 공고 목록을 못 읽어도 왼쪽
   const theirs = recountMethod(enteredBy(sourceOf(10), ['304']), 'selected');
   const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
   await expect(side.locator(WINS)).toHaveText([items(theirs.mine), items(theirs.won)]);
-  await expect(side).toContainText(`내가 넣은 공고 ${items(theirs.compared)} 기준`);
+  await expect(side).toContainText(`비교한 공고 ${items(theirs.compared)} 기준`);
 
   restore();
   await sheet(page).getByRole('button', RETRY).click();

@@ -19,11 +19,16 @@
         calc(var(--hour-inset) + 1rem),
         30cqh
       );
-      /* 누를 자리다. 작은 구슬도 큰 창 38px, 그 아래 44px로 눌린다. 공용 단추의 크기 클래스가 이 층보다 앞서므로 값만 두고 단추가 가져다 쓴다. */
+      /* 누를 자리다. 작은 구슬도 큰 창 38px, 그 아래 44px로 눌린다. 옆 시각에도 공고가 있으면 두 구슬의 가운데까지만 넓힌다 — 겹치면 뒤에 그린 구슬이 앞 구슬의
+         자리를 가져간다. 공용 단추의 크기 클래스가 이 층보다 앞서므로 값만 두고 단추가 가져다 쓴다. */
       --hour-hit: max(calc(2 * var(--hour-radius)), 2.75rem);
       @variant lg {
         --hour-hit: max(calc(2 * var(--hour-radius)), 2.375rem);
       }
+      --hour-hit-wide: min(
+        var(--hour-hit),
+        calc((100cqw - 2 * var(--hour-inset)) / var(--hour-steps) * var(--hour-gap, 1))
+      );
     }
   }
   [data-slot='hour-track'] {

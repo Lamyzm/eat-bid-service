@@ -57,17 +57,32 @@ describe('시각 줄의 구슬', () => {
     expect(awaitedHour(slots)).toBe(13);
   });
 
-  test('마감한 시각 아래에는 낙찰 건수, 개찰 전, 명단 나오기 전, 낙찰 없음 가운데 하나가 선다', () => {
+  describe('마감한 시각 아래의 한마디', () => {
     const noteOf = (...rows: DayNoticesInput['rows']) =>
       hourSlots({ notices: read({ rows }), hourCounts: null })[0]?.note?.text;
     const at = { openedAt: kst(10) };
     const won = closingRow(openedRow({ auctionId: '5', ...at, state: { result: 'won' } }));
     const pending = closingRow(waitingRow({ auctionId: '6', ...at }));
     const later = closingRow(waitingRow({ auctionId: '7', openedAt: kst(11) }), kst(9));
-    expect(noteOf(won, opened, pending)).toBe('낙찰 1건');
-    expect(noteOf(opened, pending, later)).toBe('개찰 전');
-    expect(noteOf(opened, pending)).toBe('명단 나오기 전');
-    expect(noteOf(opened)).toBe('낙찰 없음');
+    const unknown = closingRow(openedRow({ auctionId: '8', ...at, state: { result: 'unknown' } }));
+
+    test('모든 공고가 같은 상태면 그 상태를, 낙찰이 있으면 그 건수를 말한다', () => {
+      expect(noteOf(later)).toBe('개찰 전');
+      expect(noteOf(pending)).toBe('명단 나오기 전');
+      expect(noteOf(opened)).toBe('낙찰 없음');
+      expect(noteOf(won, opened, pending)).toBe('낙찰 1건');
+    });
+
+    test('결과가 나온 공고와 기다리는 공고가 섞였으면 나온 수를 말한다', () => {
+      expect(noteOf(opened, pending)).toBe('결과 나옴 1건');
+      expect(noteOf(opened, pending, later)).toBe('결과 나옴 1건');
+    });
+
+    test('낙찰 표시가 없는 공고가 있으면 낙찰 없음이라고 하지 않는다', () => {
+      expect(noteOf(unknown)).toBe('결과 모름');
+      expect(noteOf(unknown, opened)).toBe('결과 모름 1건');
+      expect(noteOf(unknown, pending)).toBe('명단 나오기 전');
+    });
   });
 
   test('아직 마감하지 않은 시각에는 한마디가 없다', () => {

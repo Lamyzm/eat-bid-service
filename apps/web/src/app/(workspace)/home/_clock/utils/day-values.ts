@@ -1,12 +1,12 @@
 /**
  * @module 책임: 펼친 목록에서 공고 하나의 사업장마다 보일 값을 정한다. 넣은 사업장은 실제로 넣은 값이고, 추천과 다르게 넣었을 때만 추천을 곁에 둔다. 넣지 않은
- * 사업장은 추천이다.
+ * 사업장은 추천이다. 결과가 나온 공고에는 넣은 값만 둔다(PDR-0046 `넣은 값과 추천`).
  */
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
 import { formatBidValuePercent } from '@/shared/lib/number-format';
 
-import type { DayNotice } from './day-notices';
+import type { LineNotice } from './day-notices';
 import { absentWord, noticeWord, type NoticeWord } from './notice-word';
 
 export interface BusinessValue {
@@ -43,7 +43,7 @@ function suggestedValue(row: NoticeValueRowWire | null, businessId: string) {
 
 function businessValue(
   businessId: string,
-  { bids }: DayNotice,
+  { bids }: LineNotice,
   row: NoticeValueRowWire | null
 ): BusinessValue | null {
   const bid = bids.find((candidate) => candidate.businessId === businessId);
@@ -79,15 +79,17 @@ export function inRegisteredOrder(
 
 /** @param businessIds 화면에 세울 사업장의 차례다. */
 export function noticeValues(
-  notice: DayNotice,
-  row: NoticeValueRowWire | null,
+  notice: LineNotice,
+  suggestions: NoticeValueRowWire | null,
   businessIds: readonly string[]
 ): NoticeValues {
-  // 결과가 나온 공고는 결과 한마디로 끝난다. 값은 공고를 열면 나온다.
-  if (notice.result !== null) return { kind: 'none' };
-  const values = businessIds
-    .map((businessId) => businessValue(businessId, notice, row))
-    .filter((value) => value !== null);
+  // 결과가 나온 공고의 추천은 공고를 열어 명단과 함께 본다. 여기서는 넣은 값과 결과만 말하고, 값을 모르면 결과만 남긴다.
+  const isOver = notice.result !== null;
+  const row = isOver ? null : suggestions;
+  const values = businessIds.flatMap((businessId) => {
+    const value = businessValue(businessId, notice, row);
+    return value === null || (isOver && value.percent === null) ? [] : [value];
+  });
   const shown = new Set(values.map(({ businessId }) => businessId));
   const unopened =
     row?.businesses.filter(
@@ -104,13 +106,14 @@ const RECOMMENDED: NoticeWord = { text: 'eatbid 추천', tone: 'eatbid' };
 
 /** 학교 이름 줄의 오른쪽 끝에 설 말들이다. 사업장마다의 값이 아래에 서면 그 값이 무엇인지를 말하고, 값이 없는 까닭이 있으면 그 앞에 둔다. */
 export function lineWords(
-  notice: DayNotice,
+  notice: LineNotice,
   { kind }: NoticeValues,
   isMany: boolean
 ): readonly NoticeWord[] {
   const word = noticeWord(notice, isMany);
   if (kind !== 'grid') return word === null ? [] : [word];
   if (word === null) return [RECOMMENDED];
-  const absent = notice.bids.length > 0 ? absentWord(notice.valueState) : null;
+  const absent =
+    notice.result === null && notice.bids.length > 0 ? absentWord(notice.valueState) : null;
   return absent === null ? [word] : [{ text: absent, tone: 'quiet' }, word];
 }

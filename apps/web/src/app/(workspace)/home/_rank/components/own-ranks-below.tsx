@@ -17,7 +17,7 @@ import { Icons } from '@/shared/ui/icons';
 import type { OwnRank, OwnRanks } from '../utils/present-race';
 
 const LIST = 'flex flex-wrap items-center gap-x-7 text-label';
-const TOGGLE = '-ml-2 gap-1 px-2 text-ink-2';
+const TOGGLE = '-ml-2 gap-1 px-2 text-ink-2 max-lg:h-11';
 
 export function OwnRanksBelow({
   own,

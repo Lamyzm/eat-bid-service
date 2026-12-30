@@ -49,6 +49,12 @@
     position: relative;
     height: 100%;
     margin-left: 0.5rem;
+    > [data-beyond='below'] {
+      clip-path: polygon(0 50%, 90% 0, 90% 100%);
+    }
+    > [data-beyond='above'] {
+      clip-path: polygon(100% 50%, 10% 0, 10% 100%);
+    }
   }
   @variant lg {
     :is([data-slot='compare-head'], [data-slot='compare-row']) {

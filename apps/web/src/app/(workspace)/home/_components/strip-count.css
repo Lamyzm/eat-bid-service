@@ -34,7 +34,7 @@
   }
   /* 오른쪽 위의 `+`를 비킨다. 폭은 `명단 나오기 전 25건`이 드는 만큼이라 건수가 바뀌거나 결과 줄로 바뀌어도 옆의 시각 줄이 밀리지 않는다. */
   [data-slot='strip-count'] {
-    min-width: 10.5rem;
+    min-width: 12.25rem;
     padding-right: 2.5rem;
     [data-slot='strip-number'] {
       font-size: clamp(2.125rem, 25cqh, 3.75rem);
@@ -68,7 +68,7 @@
     }
   }
   @variant lg {
-    [data-slot='strip-lines'] > [data-stacked] {
+    [data-slot='strip-count'] [data-slot='strip-lines'] > div[data-stacked] {
       display: block;
     }
   }

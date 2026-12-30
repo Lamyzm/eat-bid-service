@@ -5,6 +5,7 @@
 import { instantMilliseconds } from '@/shared/lib/instant-clock';
 import { formatCount } from '@/shared/lib/number-format';
 
+import { RESULT_LABEL, type NoticeResult } from '@/app/(workspace)/home/_utils/notices';
 import { hourOf, type DayNotice } from './day-notices';
 import type { DayOpenings } from './day-openings';
 
@@ -13,7 +14,7 @@ export type HourState = 'past' | 'next' | 'ahead';
 
 /** 마감이 지난 시각에 내가 넣은 공고의 지금이다. */
 export interface HourNote {
-  readonly kind: 'won' | 'waiting' | 'roster-pending' | 'no-win';
+  readonly kind: 'won' | 'waiting' | 'roster-pending' | 'unknown' | 'no-win';
   readonly text: string;
 }
 
@@ -38,14 +39,25 @@ export interface DayCount {
   readonly floor88Count: number | null;
 }
 
-/** 낙찰이 있으면 그 수부터 말한다. 개찰하지 않았거나 명단이 덜 나온 공고가 하나라도 있으면 아직 `낙찰 없음`이라고 하지 않는다. */
+/**
+ * 낙찰이 있으면 그 수부터 말한다. 시각 전체를 한마디로 말하는 것은 모든 공고가 그럴 때뿐이다. 개찰이나 명단을 기다리는 공고와 결과가 나온 공고가 섞였으면 나온 수를 말하고,
+ * 낙찰 표시가 없는 공고가 있으면 `낙찰 없음`이라고 하지 않는다.
+ */
 function noteOf(notices: readonly DayNotice[]): HourNote {
   const results = notices.map(({ result }) => result?.result ?? null);
-  const won = results.filter((result) => result === 'won').length;
+  const countOf = (wanted: NoticeResult | null) =>
+    results.filter((result) => result === wanted).length;
+  const won = countOf('won');
   if (won > 0) return { kind: 'won', text: `낙찰 ${formatCount(won)}` };
-  if (results.includes(null)) return { kind: 'waiting', text: '개찰 전' };
-  if (results.includes('roster-pending')) return { kind: 'roster-pending', text: '명단 나오기 전' };
-  return { kind: 'no-win', text: '낙찰 없음' };
+  const unknown = countOf('unknown');
+  const left = countOf(null) + countOf('roster-pending');
+  const settled = results.length - left - unknown;
+  const some = settled > 0 ? `결과 나옴 ${formatCount(settled)}` : null;
+  if (results.includes(null)) return { kind: 'waiting', text: some ?? '개찰 전' };
+  if (left > 0) return { kind: 'roster-pending', text: some ?? RESULT_LABEL['roster-pending'] };
+  if (unknown === 0) return { kind: 'no-win', text: '낙찰 없음' };
+  const name = RESULT_LABEL.unknown;
+  return { kind: 'unknown', text: settled > 0 ? `${name} ${formatCount(unknown)}` : name };
 }
 
 /** 공고가 있는 시각만 이른 차례로 준다. */

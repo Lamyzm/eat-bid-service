@@ -125,6 +125,31 @@ describe('시계 칸의 판', () => {
     expect(shown.total).toMatchObject({ title: '오늘 결과', count: 1 });
   });
 
+  test('오늘 개찰한 공고 수는 지난 시각의 공고와 어제까지 마감한 공고를 더한 것이다', () => {
+    const today = openedRow({ auctionId: '8', openedAt: kst(10) });
+    const shown = board({
+      listed: [openAuction('1', kst(14))],
+      rows: [
+        openedRow({ auctionId: '7', openedAt: kst(9) }),
+        today,
+        waitingRow({ auctionId: '6', openedAt: kst(10) })
+      ],
+      closing: [today]
+    });
+    const past = shown.slots
+      .filter(({ state }) => state === 'past')
+      .flatMap((slot) => slot.notices);
+    expect(shown.carried.map(({ auctionId }) => auctionId)).toEqual(['7', '6']);
+    expect(past.length + shown.carried.length).toBe(shown.opened);
+  });
+
+  test('다음 마감일을 보일 때는 어제까지 마감한 공고를 섞지 않는다', () => {
+    const day = summary(TOMORROW, { 10: 1 });
+    const listed = [openAuction('5', kst(11, 0, TOMORROW))];
+    const next = { summary: day, count: countDay(homeResponse(), day, whole(listed), NOW) };
+    expect(board({ next }).carried).toEqual([]);
+  });
+
   test('앞으로 마감하는 공고가 하나도 없으면 다음 마감을 지어내지 않는다', () => {
     expect(nextText(board({}))).toEqual({ title: '다음 마감', main: '–', sub: null });
   });

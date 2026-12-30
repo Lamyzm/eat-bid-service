@@ -36,12 +36,11 @@ export interface DayBid extends NoticeBid {
   readonly amount: string | null;
 }
 
-export interface DayNotice {
+/** 목록 한 줄에 드는 공고다. */
+export interface LineNotice {
   readonly auctionId: string;
   readonly organization: string;
   readonly subject: NoticeSubject;
-  /** 마감 시각이다. 시각 줄은 이 시각으로 공고를 묶는다. */
-  readonly closesAt: string;
   /** 개찰 예정 시각이다. 모르면 null이다. */
   readonly opensAt: string | null;
   readonly baseAmount: string | null;
@@ -53,6 +52,12 @@ export interface DayNotice {
   readonly bids: readonly DayBid[];
   /** eatbid 값이 있는지다. 아직 모르면 null이다. */
   readonly valueState: ValueState | null;
+}
+
+/** 그날 마감하는 공고다. */
+export interface DayNotice extends LineNotice {
+  /** 마감 시각이다. 시각 줄은 이 시각으로 공고를 묶는다. */
+  readonly closesAt: string;
 }
 
 const hasClosed = (closesAt: string, now: number) => instantMilliseconds(closesAt) <= now;
@@ -96,40 +101,39 @@ function bestRank(rows: readonly MyHomeRowWire[], auctionId: string): number | n
 const withoutAmount = (bids: readonly NoticeBid[]): readonly DayBid[] =>
   bids.map(({ businessId, rate }) => ({ businessId, rate, amount: null }));
 
-/** 내가 넣은 공고다. 개찰 시각이 지났는데 명단이 없으면 명단을 기다리는 공고다. */
-function myNotices(rows: readonly MyHomeClosingRowWire[], now: number): readonly DayNotice[] {
-  const closings = new Map(rows.map(({ auctionId, closesAt }) => [auctionId, closesAt]));
+/** 내가 넣고 마감한 공고다. 개찰 시각이 지났는데 명단이 없으면 명단을 기다리는 공고다. */
+function myNotices(
+  rows: readonly MyHomeRowWire[],
+  now: number
+): readonly (LineNotice & { readonly opensAt: string })[] {
   const mine = (
-    notice: Pick<
+    {
+      auctionId,
+      openedAt,
+      organization,
+      subject,
+      bids
+    }: Pick<
       ReturnType<typeof waitingNoticesOfHome>[number],
       'auctionId' | 'openedAt' | 'organization' | 'subject' | 'bids'
     >,
     result: DayResult | null
-  ): readonly DayNotice[] => {
-    const { auctionId, openedAt, organization, subject, bids } = notice;
-    const closesAt = closings.get(auctionId);
-    return closesAt === undefined
-      ? []
-      : [
-          {
-            auctionId,
-            organization,
-            subject,
-            closesAt,
-            opensAt: openedAt,
-            baseAmount: null,
-            isOpen: false,
-            result,
-            bids: withoutAmount(bids),
-            valueState: null
-          }
-        ];
-  };
+  ) => ({
+    auctionId,
+    organization,
+    subject,
+    opensAt: openedAt,
+    baseAmount: null,
+    isOpen: false,
+    result,
+    bids: withoutAmount(bids),
+    valueState: null
+  });
   return [
-    ...openedNoticesOfHome(rows).flatMap((notice) =>
+    ...openedNoticesOfHome(rows).map((notice) =>
       mine(notice, { result: notice.result, rank: bestRank(rows, notice.auctionId) })
     ),
-    ...waitingNoticesOfHome(rows).flatMap((notice) =>
+    ...waitingNoticesOfHome(rows).map((notice) =>
       mine(
         notice,
         instantMilliseconds(notice.openedAt) <= now
@@ -186,12 +190,13 @@ export function dayNotices({
       .flatMap((notice) => listedNotice(notice, input))
       .map((notice) => [notice.auctionId, notice])
   );
+  const closings = new Map(rows.map(({ auctionId, closesAt }) => [auctionId, closesAt]));
   for (const mine of myNotices(rows, input.now)) {
     const listedOne = notices.get(mine.auctionId);
-    notices.set(
-      mine.auctionId,
-      listedOne === undefined ? mine : { ...listedOne, bids: mine.bids, result: mine.result }
-    );
+    const closesAt = closings.get(mine.auctionId);
+    if (listedOne !== undefined)
+      notices.set(mine.auctionId, { ...listedOne, bids: mine.bids, result: mine.result });
+    else if (closesAt !== undefined) notices.set(mine.auctionId, { ...mine, closesAt });
   }
   const all = [...notices.values()].map((notice) => {
     const known = entered?.get(notice.auctionId);
@@ -211,6 +216,19 @@ export function dayNotices({
   return [...open, ...closed].toSorted((left, right) =>
     compareInstants(left.closesAt, right.closesAt)
   );
+}
+
+/** 어제까지 마감해 오늘 개찰하는 내 공고다. 개찰이 이른 것부터다. 마감 시각으로 묶는 시각 줄에는 설 자리가 없다. */
+export function carriedNotices(
+  opening: readonly MyHomeRowWire[],
+  closingToday: readonly MyHomeClosingRowWire[],
+  now: number
+): readonly LineNotice[] {
+  const closing = new Set(closingToday.map(({ auctionId }) => auctionId));
+  return myNotices(
+    opening.filter(({ auctionId }) => !closing.has(auctionId)),
+    now
+  ).toSorted((left, right) => compareInstants(left.opensAt, right.opensAt));
 }
 
 export function hourOf(instant: string): number {

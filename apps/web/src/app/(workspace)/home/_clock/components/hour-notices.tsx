@@ -8,20 +8,20 @@ import { Icons } from '@/shared/ui/icons';
 import type { HourSlot } from '../utils/day-board';
 import type { DayNotice } from '../utils/day-notices';
 import { noticeWord } from '../utils/notice-word';
-import { MoreNotices } from './more-notices';
 import { NoticeStatus } from './notice-status';
 
 export function HourNotices({
   slot,
   note,
-  day,
+  more,
   isMany,
   title
 }: {
   readonly slot: HourSlot;
   /** 제목 오른쪽의 한마디다. 할 말이 없으면 null이다. */
   readonly note: string | null;
-  readonly day: string;
+  /** 목록 끝에 설, 읽지 않은 나머지 공고로 가는 줄이다. */
+  readonly more: ReactNode;
   /** 사업장이 여럿인가다. */
   readonly isMany: boolean;
   /** 시각과 건수다. 판의 종류마다 읽기 도구에 이름을 주는 방법이 달라 부르는 쪽이 감싸서 준다. */
@@ -41,7 +41,7 @@ export function HourNotices({
             <NoticeLink notice={notice} isMany={isMany} />
           </li>
         ))}
-        <MoreNotices slot={slot} day={day} />
+        {more}
       </ul>
     </>
   );
@@ -54,7 +54,7 @@ function NoticeLink({ notice, isMany }: { readonly notice: DayNotice; readonly i
       className='flex min-h-11 items-center gap-2 rounded-cta px-3 py-1 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid'
     >
       <span className='min-w-0 flex-1 truncate text-label text-ink-2' title={notice.subject.full}>
-        <b className='mr-2 text-control font-bold text-ink-1'>{notice.organization}</b>
+        <b className='mr-1 text-control font-bold text-ink-1'>{notice.organization}</b>{' '}
         {notice.subject.text}
       </span>
       <NoticeStatus word={noticeWord(notice, isMany)} />

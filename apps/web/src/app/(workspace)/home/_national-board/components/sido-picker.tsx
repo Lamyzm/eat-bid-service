@@ -59,10 +59,10 @@ export function SidoPicker({
           selected={picked}
           onSelect={onSido}
           onKeyboardFocus={setFocused}
-          items={sidos.map(({ id, name, countText, shapeKeys, heat }) => ({
+          items={sidos.map(({ id, name, countText, shapeKeys, step }) => ({
             id,
             shapeKeys,
-            ...shapeFill({ heat }),
+            ...shapeFill({ step }),
             label: `${name} ${countText}`
           }))}
         >

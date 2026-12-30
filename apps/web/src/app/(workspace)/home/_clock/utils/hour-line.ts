@@ -15,6 +15,11 @@ export function hourShare(hour: number, { from, to }: HourRange): number {
   return (Math.min(to, Math.max(from, hour)) - from) / (to - from);
 }
 
+/** 공고가 있는 가장 가까운 다른 시각까지의 시간 수다. 다른 시각이 없으면 줄이 넓어도 두 시간이면 넉넉하다. */
+export function hourGap(hour: number, taken: readonly number[]): number {
+  return Math.min(2, ...taken.flatMap((other) => (other === hour ? [] : [Math.abs(other - hour)])));
+}
+
 /** 줄에 이름이 서는 시각이다. */
 export function hoursIn({ from, to }: HourRange): readonly number[] {
   return Array.from({ length: to - from + 1 }, (_, index) => from + index);

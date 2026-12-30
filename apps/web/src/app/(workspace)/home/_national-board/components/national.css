@@ -65,8 +65,14 @@
       display: block;
     }
   }
-  /* 큰 창에서 다른 칸을 펼치면 좁은 칸에 건수만 남는다. 그림이 접혀 글이 설 자리가 건수 위뿐이라 함께 접는다. */
+  /* 큰 창에서 다른 칸을 펼치면 좁은 칸에 건수만 남는다. 그림이 접혀 글이 설 자리가 건수 위뿐이라 함께 접는다. 이름과 건수 사이는 옆의 청록 칸과 같게 벌린다. */
   @variant lg {
+    [data-slot='expand-board']:has([data-expanded])
+      [data-tile='national']:not([data-expanded])
+      [data-slot='national-counts']
+      dd {
+      margin-top: 0;
+    }
     [data-slot='expand-board']:has([data-expanded])
       [data-tile='national']:not([data-expanded])
       [data-slot='national-unread'] {

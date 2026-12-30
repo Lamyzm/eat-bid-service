@@ -4,7 +4,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { buildAuctionRoute } from '@/routing/auction';
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
@@ -19,21 +19,22 @@ import { noticeWord } from '../utils/notice-word';
 import { slotName } from '../utils/slot-note';
 import { HourNotices } from './hour-notices';
 
-/** 보이는 동그라미는 안쪽 글이 그린다. 단추는 누를 자리(`--hour-hit`)만 낸다. */
+/** 보이는 동그라미는 안쪽 글이 그린다. 단추는 누를 자리(`hour-line.css`)만 낸다. */
 const BEAD =
-  'grid size-(--hour-hit) place-items-center rounded-full border-0 p-0 outline-none hover:bg-transparent focus-visible:ring-0 aria-expanded:bg-transparent';
+  'grid h-(--hour-hit) w-(--hour-hit-wide) place-items-center rounded-full border-0 p-0 outline-none hover:bg-transparent focus-visible:ring-0 aria-expanded:bg-transparent';
 const PANEL = 'max-h-[min(30rem,var(--available-height))] w-84 rounded-summary p-2';
 
 export function HourBead({
   slot,
   note,
-  day,
+  more,
   isMany,
   style
 }: {
   readonly slot: HourSlot;
   readonly note: string | null;
-  readonly day: string;
+  /** 목록 끝에 설, 읽지 않은 나머지 공고로 가는 줄이다. */
+  readonly more: ReactNode;
   readonly isMany: boolean;
   readonly style: CSSProperties;
 }) {
@@ -71,7 +72,7 @@ export function HourBead({
           <HourNotices
             slot={slot}
             note={note}
-            day={day}
+            more={more}
             isMany={isMany}
             title={<p className='text-subhead font-bold text-ink-1'>{name}</p>}
           />
@@ -94,7 +95,7 @@ export function HourBead({
         <HourNotices
           slot={slot}
           note={note}
-          day={day}
+          more={more}
           isMany={isMany}
           title={<PopoverTitle className='text-subhead font-bold text-ink-1'>{name}</PopoverTitle>}
         />

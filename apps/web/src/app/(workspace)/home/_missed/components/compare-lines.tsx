@@ -82,7 +82,9 @@ function AuctionLine({
   auction,
   nameOf
 }: { readonly auction: ComparedAuction } & Pick<CompareLinesProps, 'nameOf'>) {
-  const { mine, eatbid, winning, isMineWinning } = auction;
+  const { mine, eatbid, winning, isMineWinning, organization, subject } = auction;
+  const business = nameOf === null ? '' : `${nameOf(auction.businessId)} `;
+  const day = shortDay(auction.openedOn);
   return (
     <Link
       href={buildAuctionRoute({ auctionId: auction.auctionId })}
@@ -91,11 +93,19 @@ function AuctionLine({
       data-slot='compare-row'
     >
       <span className='min-w-0'>
-        <b className='block truncate text-control leading-snug font-bold'>{auction.organization}</b>
-        <span className='block truncate text-table leading-snug text-ink-3'>
-          {nameOf === null ? '' : `${nameOf(auction.businessId)} `}
-          {shortDay(auction.openedOn)}
-          <span className='max-sm:hidden'> {auction.subject.text}</span>
+        <b className='block truncate text-control leading-snug font-bold' title={organization}>
+          {organization}
+        </b>
+        {/* 날짜는 자르지 않는다. `12.18`이 `12.1…`이 되면 다른 날로 읽힌다. 품목은 세 글자도 못 설 자리면 다음 줄로 밀려 보이지 않는다. */}
+        <span
+          className='flex h-lh flex-wrap gap-x-1 overflow-hidden text-table leading-snug text-ink-3'
+          title={`${business}${day} ${subject.full}`}
+        >
+          <span className='flex max-w-full min-w-0 gap-1'>
+            {business === '' ? null : <span className='truncate'>{business}</span>}
+            <span className='shrink-0'>{day}</span>
+          </span>
+          <span className='min-w-0 grow basis-10 truncate max-sm:hidden'> {subject.text}</span>
         </span>
       </span>
       <span aria-hidden data-slot='compare-track'>

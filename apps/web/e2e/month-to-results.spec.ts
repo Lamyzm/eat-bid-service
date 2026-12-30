@@ -53,7 +53,7 @@ const monthButton = (page: Page, month: number) =>
 /** `eatbid 값만 낙찰` 묶음의 단추다. 목록도 이 묶음이다. */
 const eatbidOnly = (page: Page) =>
   frame(page, 'missed')
-    .getByRole('group', { name: '결과가 달라진 공고' })
+    .getByRole('group', { name: '내 값과 eatbid 값 비교' })
     .getByRole('button')
     .first();
 const eatbidOnlyText = (count: number) => `eatbid 값만 낙찰${grouped(count)}`;
@@ -73,7 +73,7 @@ test.describe('홈에서 고른 달', () => {
     await expect(listed(page)).toHaveCount(october.missedWon);
     expect(await listedDays(page)).toEqual(['10']);
     await expect(eatbidOnly(page)).toHaveText(eatbidOnlyText(october.missedWon));
-    await expect(side(page)).toContainText(`10월, 내가 넣은 공고 ${items(october.compared)} 기준`);
+    await expect(side(page)).toContainText(`10월, 비교한 공고 ${items(october.compared)} 기준`);
 
     await side(page).getByRole('link', { name: '결과 화면에서 자세히 보기' }).click();
     await expect(page).toHaveURL(/\/results\?m=2026-10&open=model&biz=304(,|%2C)310$/);
@@ -148,7 +148,7 @@ test.describe('홈에서 고른 달', () => {
     const own = inMonth(enteredBy(sourceOf(10), ['302']), '2026-10');
     await openHome(page, { search: '?open=missed&m=2026-10' });
     await pickBusiness(page, /들꽃축산/);
-    await expect(side(page)).toContainText(`10월, 내가 넣은 공고 ${items(own.compared)} 기준`);
+    await expect(side(page)).toContainText(`10월, 비교한 공고 ${items(own.compared)} 기준`);
     await homeReady(page);
     await expect(eatbidOnly(page)).toHaveText(eatbidOnlyText(own.missedWon));
     await expect(listed(page)).toHaveCount(own.missedWon);
@@ -161,11 +161,11 @@ test.describe('홈에서 고른 달', () => {
     await expect(december).toBeDisabled();
     await expect(december).toHaveText('12월');
     // 그런 달을 적은 주소는 1년으로 읽는다.
-    await expect(side(page)).toContainText('최근 1년, 내가 넣은 공고');
+    await expect(side(page)).toContainText('최근 1년, 비교한 공고');
     await monthButton(page, 11).hover();
-    await expect(side(page)).toContainText('11월, 내가 넣은 공고');
+    await expect(side(page)).toContainText('11월, 비교한 공고');
     await december.hover();
-    await expect(side(page)).toContainText('최근 1년, 내가 넣은 공고');
+    await expect(side(page)).toContainText('최근 1년, 비교한 공고');
   });
 });
 

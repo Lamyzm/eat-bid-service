@@ -37,6 +37,7 @@ function MyRankTile({ state }: { readonly state: ReadState<RankedView> }) {
   return (
     <BoardTile
       {...RANK_TILE}
+      phoneFlow
       fullTitle='가장 많이 낙찰받은 업체'
       onIntent={() => {
         RankFull.preload();

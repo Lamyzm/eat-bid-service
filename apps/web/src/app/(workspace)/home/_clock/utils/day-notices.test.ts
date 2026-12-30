@@ -2,7 +2,12 @@ import { describe, expect, test } from 'bun:test';
 
 import { openedRow, value, waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import { closingRow, kst, openAuction } from '@/app/(workspace)/home/__fixtures__/notices';
-import { dayNotices, type DayNoticesInput, type EnteredAuction } from './day-notices';
+import {
+  carriedNotices,
+  dayNotices,
+  type DayNoticesInput,
+  type EnteredAuction
+} from './day-notices';
 import { noticeWord } from './notice-word';
 
 const NOW = Date.parse(kst(10, 42));
@@ -157,5 +162,27 @@ describe('시계 칸의 하루 공고', () => {
       null
     ]);
     expect(noticeWord(notices[0]!, false)?.text).toBe('넣음');
+  });
+});
+
+describe('어제까지 마감해 오늘 개찰하는 공고', () => {
+  test('오늘 마감한 공고를 빼고 개찰이 이른 차례로 준다', () => {
+    const rows = [
+      waitingRow({ auctionId: '3', businessId: '1', openedAt: kst(15) }),
+      waitingRow({ auctionId: '2', businessId: '1', openedAt: kst(10) }),
+      openedRow({ auctionId: '1', businessId: '1', openedAt: kst(9) }),
+      openedRow({ auctionId: '9', businessId: '1', openedAt: kst(9) })
+    ];
+    const closing = [closingRow(waitingRow({ auctionId: '9', businessId: '1', openedAt: kst(9) }))];
+    expect(
+      carriedNotices(rows, closing, NOW).map(({ auctionId, result }) => [
+        auctionId,
+        result?.result ?? null
+      ])
+    ).toEqual([
+      ['1', 'above-floor'],
+      ['2', 'roster-pending'],
+      ['3', null]
+    ]);
   });
 });

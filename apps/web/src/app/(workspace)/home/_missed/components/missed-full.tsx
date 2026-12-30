@@ -106,14 +106,15 @@ function ComparedSheet({
         </TileSheet>
       );
     case 'ready': {
-      const total = compareGroups(figures).find(({ key }) => key === group)?.count ?? 0;
+      const picked = compareGroups(figures).find(({ key }) => key === group);
       return (
         <Refreshing active={listed.refreshing}>
           <AuctionsSheet
             tabs={tabs}
+            groupName={picked?.name ?? ''}
             listed={listed.value}
             listKey={`${group} ${month ?? 'year'}`}
-            rest={Math.max(0, total - listed.value.auctions.length)}
+            rest={Math.max(0, (picked?.count ?? 0) - listed.value.auctions.length)}
           />
         </Refreshing>
       );

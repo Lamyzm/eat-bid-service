@@ -30,6 +30,20 @@ describe('하루의 넣을 공고 수', () => {
     expect([part.openCount, part.hourCounts?.[9], part.hourCounts?.[13]]).toEqual([340, 0, 340]);
   });
 
+  test('다 읽지 못한 날에도 읽은 공고가 마감하면 그 시각이 끝나기 전에 수에서 빠진다', () => {
+    // 개찰 시각이라 마감은 한 시간 앞이다. 10시에 둘은 마감했고 하나가 남았으며, 읽은 목록은 13시에서 끊겼다.
+    const notices = [kst(11), kst(11, 30), kst(11, 50), kst(14)].map((opensAt, index) =>
+      openAuction(String(index), opensAt)
+    );
+    const day = summary({ 10: 3, 13: 340 });
+    const hours = (now: number) =>
+      countDay(homeResponse(), day, list(notices, false), now).hourCounts;
+    expect([hours(NOW)?.[10], hours(NOW)?.[13]]).toEqual([1, 340]);
+    expect(countDay(homeResponse(), day, list(notices, false), NOW).openCount).toBe(341);
+    // 끊긴 시각은 서버의 수에서 읽은 공고 가운데 마감한 것만 뺀다.
+    expect(hours(Date.parse(kst(13, 5)))?.[13]).toBe(339);
+  });
+
   test('화면을 켜 둔 채 자정을 넘기면 어제의 공고는 모두 마감한 것으로 센다', () => {
     const day = summary({ 13: 340, 23: 2 });
     const midnight = Date.parse(kst(0, 0, '2026-11-24'));

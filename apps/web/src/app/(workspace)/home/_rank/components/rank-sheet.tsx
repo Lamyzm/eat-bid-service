@@ -55,7 +55,7 @@ export function RankSheet({
         ) : (
           <ol
             data-tile-tone='amber'
-            className='grid flex-1 grid-rows-[repeat(10,minmax(2rem,1fr))]'
+            className='grid flex-1 grid-rows-[repeat(10,minmax(2rem,1fr))] max-lg:grid-rows-[repeat(10,minmax(2.75rem,1fr))]'
           >
             {bars.map((bar) => (
               <m.li
@@ -88,7 +88,7 @@ function FirmLink({
   return (
     <Link
       href={buildFirmRoute({ supplierPartyId })}
-      className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'min-w-0')}
+      className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'min-w-0 max-lg:h-11')}
     >
       <span className='flex min-w-0 whitespace-pre'>
         <span className='max-w-40 truncate'>{name}</span> 보기

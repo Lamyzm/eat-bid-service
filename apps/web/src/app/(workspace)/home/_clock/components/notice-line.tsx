@@ -3,11 +3,13 @@ import Link from 'next/link';
 
 import { OpenValueMark } from '@/entities/bid-value-cell/components/open-value-mark';
 import { buildAuctionRoute } from '@/routing/auction';
+import { cn } from '@/shared/lib/cn';
 import { formatWonAmount } from '@/shared/lib/number-format';
 import { Icons } from '@/shared/ui/icons';
 
-import type { DayNotice } from '../utils/day-notices';
+import type { LineNotice } from '../utils/day-notices';
 import { lineWords, type NoticeValues } from '../utils/day-values';
+import { resultWord } from '../utils/notice-word';
 import { NoticeStatus } from './notice-status';
 import { OwnValue, ValueGrid } from './value-grid';
 
@@ -17,12 +19,13 @@ export function NoticeLine({
   isMany,
   nameOf
 }: {
-  readonly notice: DayNotice;
+  readonly notice: LineNotice;
   readonly values: NoticeValues;
   readonly isMany: boolean;
   readonly nameOf: (businessId: string) => string;
 }) {
   const { auctionId, organization, subject, baseAmount } = notice;
+  const base = baseAmount === null ? null : formatWonAmount(baseAmount);
   return (
     <li className='border-t border-line pt-1.5 pb-2 first:border-t-0'>
       <Link
@@ -31,15 +34,25 @@ export function NoticeLine({
         prefetch={false}
         className='flex min-h-11 items-center gap-2 rounded-row px-2 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid lg:min-h-10'
       >
-        <span className='min-w-0 flex-1 truncate text-label text-ink-2' title={subject.full}>
-          <b className='mr-2.5 text-subhead font-bold tracking-tight text-ink-1'>{organization}</b>
-          {subject.text}
-          {baseAmount === null ? null : (
-            <>
-              , <span className='max-sm:hidden'>기초금액 </span>
-              {formatWonAmount(baseAmount)}
-            </>
-          )}
+        {/* 자리가 모자라면 품목부터 줄이고 그다음이 이름이다. 금액은 끝자리까지 보인다. 자료 판이 좁은 창에서는 이름 아래로 내려간다. */}
+        <span
+          className='flex min-w-0 flex-1 items-baseline gap-x-2.5 text-label text-ink-2 max-lg:flex-wrap'
+          title={[organization, subject.full, base === null ? null : `기초금액 ${base}`]
+            .filter(Boolean)
+            .join(', ')}
+        >
+          <b className='max-w-full min-w-0 truncate text-subhead font-bold tracking-tight text-ink-1'>
+            {organization}
+          </b>{' '}
+          <span className={cn('flex min-w-0 shrink-99', base !== null && 'lg:min-w-44')}>
+            <span className='truncate'>{subject.text}</span>
+            {base === null ? null : (
+              <span className='shrink-0 whitespace-pre'>
+                , <span className='max-lg:hidden'>기초금액 </span>
+                {base}
+              </span>
+            )}
+          </span>
         </span>
         <LineEnd notice={notice} values={values} isMany={isMany} />
         <Icons.chevronRight aria-hidden className='size-4 shrink-0 text-ink-3' />
@@ -54,7 +67,7 @@ function LineEnd({
   values,
   isMany
 }: {
-  readonly notice: DayNotice;
+  readonly notice: LineNotice;
   readonly values: NoticeValues;
   readonly isMany: boolean;
 }) {
@@ -62,7 +75,12 @@ function LineEnd({
     case 'unopened':
       return <OpenValueMark />;
     case 'one':
-      return <OwnValue value={values.value} />;
+      return (
+        <>
+          <OwnValue value={values.value} />
+          {notice.result === null ? null : <NoticeStatus word={resultWord(notice.result)} />}
+        </>
+      );
     case 'grid':
     case 'none':
       return lineWords(notice, values, isMany).map((word) => (

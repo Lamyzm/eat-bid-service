@@ -32,9 +32,9 @@ export function missedView(home: MyHomeV2Response): MissedView {
   return { kind: hasEntered(home) ? 'no-values' : 'no-entries' };
 }
 
-/** 두 숫자를 어디서 셌는지다. @param month 보고 있는 달(`2026-03`)이다. 한 해를 보면 null이다. */
+/** 두 숫자를 어디서 셌는지다. 넣은 공고 가운데 eatbid 값이 있던 공고만 견주므로 `비교한 공고`라 부른다. @param month 보고 있는 달(`2026-03`)이다. 한 해를 보면 null이다. */
 export function periodText(month: string | null, { compared }: ReplayFigures): string {
-  return `${month === null ? '최근 1년' : monthTitle(month)}, 내가 넣은 공고 ${formatCount(compared)} 기준`;
+  return `${month === null ? '최근 1년' : monthTitle(month)}, 비교한 공고 ${formatCount(compared)} 기준`;
 }
 
 /** 막대 한 쌍을 읽기 도구가 읽을 말이다. */

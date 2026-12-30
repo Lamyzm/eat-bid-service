@@ -18,9 +18,9 @@ const wins = {
 
 describe('eatbid 값이었다면 낙찰 칸', () => {
   test('숫자의 기준은 한 해와 고른 달이 다르고 견준 공고 수를 함께 말한다', () => {
-    expect(periodText(null, wins.figures)).toBe('최근 1년, 내가 넣은 공고 30건 기준');
+    expect(periodText(null, wins.figures)).toBe('최근 1년, 비교한 공고 30건 기준');
     expect(periodText('2026-10', wins.months[0]!.figures)).toBe(
-      '2026년 10월, 내가 넣은 공고 20건 기준'
+      '2026년 10월, 비교한 공고 20건 기준'
     );
   });
 

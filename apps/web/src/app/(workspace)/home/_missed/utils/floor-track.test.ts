@@ -23,14 +23,19 @@ describe('접은 칸 한 줄의 짧은 자', () => {
     expect(floorTrack(auction)?.room).toBeCloseTo(0.1);
   });
 
-  test('자를 넘는 값은 끝에 서고 하한보다 낮은 값은 따로 표시한다', () => {
+  test('자를 넘는 값은 끝에 서서 넘은 쪽을 말하고, 하한보다 낮은 값은 따로 표시한다', () => {
     const track = floorTrack({ ...auction, mine: '8.8000' });
     expect(track?.dots.find(({ tone }) => tone === 'mine')).toEqual({
       tone: 'mine',
       place: 0,
-      isBelowFloor: true
+      isBelowFloor: true,
+      beyond: 'below'
     });
+    const beyond = (mine: string) =>
+      floorTrack({ ...auction, mine })?.dots.find(({ tone }) => tone === 'mine')?.beyond;
     expect(placeOf({ mine: '99.0000' })['mine']).toBe(1);
+    expect(beyond('99.0000')).toBe('above');
+    expect(beyond('89.0000')).toBeNull();
   });
 
   test('내 값이 낙찰값이면 낙찰 점 하나가 둘을 말한다', () => {

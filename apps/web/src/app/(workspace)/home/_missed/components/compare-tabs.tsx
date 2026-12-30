@@ -1,4 +1,4 @@
-/** @module 책임: 결과가 달라진 공고의 세 묶음을 건수와 함께 고르는 단추 줄을 그린다. 접은 칸의 흰 판과 펼친 칸의 자료 판이 같은 것을 쓴다. */
+/** @module 책임: 내 값과 eatbid 값을 견준 세 묶음을 건수와 함께 고르는 단추 줄을 그린다. 접은 칸의 흰 판과 펼친 칸의 자료 판이 같은 것을 쓴다. */
 'use client';
 
 import { cn } from '@/shared/lib/cn';
@@ -25,7 +25,7 @@ export function CompareTabs({
   const prepare = usePrepareGroup(wins, month);
   return (
     <ToggleGroup
-      aria-label='결과가 달라진 공고'
+      aria-label='내 값과 eatbid 값 비교'
       data-slot='compare-tabs'
       spacing={1}
       className='w-full flex-none flex-wrap'

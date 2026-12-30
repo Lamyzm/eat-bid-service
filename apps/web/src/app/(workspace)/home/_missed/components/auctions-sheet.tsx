@@ -22,11 +22,14 @@ import { ValueGauge } from './value-gauge';
 
 export function AuctionsSheet({
   tabs,
+  groupName,
   listed,
   listKey,
   rest
 }: {
   readonly tabs: ReactNode;
+  /** 고른 묶음의 이름이다. */
+  readonly groupName: string;
   readonly listed: ComparedAuctions;
   /** 고른 묶음과 달이다. 바뀌면 표가 맨 위부터 다시 보인다. */
   readonly listKey: string;
@@ -56,6 +59,7 @@ export function AuctionsSheet({
       description={<PickedAuction auction={picked} />}
     >
       <AuctionsTable
+        label={`${groupName}한 공고`}
         auctions={listed.auctions}
         picked={picked.auctionId}
         onPick={setPickedId}

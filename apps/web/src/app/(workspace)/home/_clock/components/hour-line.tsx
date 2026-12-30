@@ -10,19 +10,21 @@ import { RowFill } from '@/shared/ui/grow-bar';
 
 import type { ClockBoard } from '../utils/clock-board';
 import { slotNote } from '../utils/slot-note';
-import { hourOfNow, hourRange, hourShare, hoursIn } from '../utils/hour-line';
+import { hourGap, hourOfNow, hourRange, hourShare, hoursIn } from '../utils/hour-line';
 import { HourBead } from './hour-bead';
+import { MoreNotices } from './more-notices';
 import './hour-line.css';
 
 export function HourLine({
-  board: { day, today, now, slots, businessIds }
+  board: { day, today, now, slots, picked, businessIds }
 }: {
-  readonly board: Pick<ClockBoard, 'day' | 'today' | 'now' | 'slots' | 'businessIds'>;
+  readonly board: Pick<ClockBoard, 'day' | 'today' | 'now' | 'slots' | 'picked' | 'businessIds'>;
 }) {
   const range = hourRange(slots.map(({ hour }) => hour));
   const nowHour = hourOfNow(day, now);
   const hours = hoursIn(range);
   const slotOf = new Map(slots.map((slot) => [slot.hour, slot]));
+  const taken = [...slotOf.keys()];
   return (
     <div
       role='group'
@@ -41,7 +43,8 @@ export function HourLine({
         const slot = slotOf.get(hour);
         const place = {
           '--hour-share': hourShare(hour, range).toFixed(4),
-          '--hour-count': slot?.count ?? 0
+          '--hour-count': slot?.count ?? 0,
+          '--hour-gap': hourGap(hour, taken)
         } as CSSProperties;
         if (slot === undefined)
           return (
@@ -57,7 +60,7 @@ export function HourLine({
             <HourBead
               slot={slot}
               note={slotNote(slot, { day, today, now })}
-              day={day}
+              more={<MoreNotices slot={slot} day={day} picked={picked} />}
               isMany={businessIds.length > 1}
               style={place}
             />

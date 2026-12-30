@@ -6,7 +6,7 @@ import type { ComparedAuction } from './compared-auction';
 
 /** 하한 아래로 이만큼부터 보인다(%p). */
 const BELOW = 0.75;
-/** 자 전체의 폭이다(%p). 대부분의 투찰이 이 안에 들고, 넘는 값은 끝에 선다. */
+/** 자 전체의 폭이다(%p). 확정 시안의 폭이고, 넘는 값은 끝에 바깥을 가리키는 세모로 선다. */
 const SPAN = 2.2;
 
 /** 하한의 자리(0~1)다. 열 머리의 `하한`도 여기에 선다. */
@@ -17,6 +17,8 @@ export interface TrackDot {
   readonly place: number;
   /** 하한보다 낮아 속을 비워 그린다. */
   readonly isBelowFloor: boolean;
+  /** 자를 넘은 쪽이다. 자 안이면 null이다. */
+  readonly beyond: 'below' | 'above' | null;
 }
 
 export interface FloorTrack {
@@ -39,16 +41,18 @@ export function floorTrack({
 >): FloorTrack | null {
   if (floor === null) return null;
   const from = Number(floor);
-  const dot = (tone: TrackDot['tone'], rate: string | null): readonly TrackDot[] =>
-    rate === null
-      ? []
-      : [
-          {
-            tone,
-            place: Math.min(1, Math.max(0, FLOOR_PLACE + (Number(rate) - from) / SPAN)),
-            isBelowFloor: Number(rate) < from
-          }
-        ];
+  const dot = (tone: TrackDot['tone'], rate: string | null): readonly TrackDot[] => {
+    if (rate === null) return [];
+    const place = FLOOR_PLACE + (Number(rate) - from) / SPAN;
+    return [
+      {
+        tone,
+        place: Math.min(1, Math.max(0, place)),
+        isBelowFloor: Number(rate) < from,
+        beyond: place < 0 ? 'below' : place > 1 ? 'above' : null
+      }
+    ];
+  };
   const won = dot('winning', winning);
   return {
     room: won[0] === undefined ? null : Math.max(0, won[0].place - FLOOR_PLACE),

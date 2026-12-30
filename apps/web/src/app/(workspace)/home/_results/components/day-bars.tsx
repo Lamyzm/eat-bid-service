@@ -17,17 +17,21 @@ export function DayBars({
   const text = dayBarsText(bars);
   return (
     <>
-      {text === null ? null : <p className='sr-only'>낙찰한 날은 {text}</p>}
+      {text === null ? null : <p className='sr-only'>날짜별 낙찰: {text}</p>}
       <ol aria-hidden data-slot='day-bars'>
         {bars.map(({ day, date, won, share }) => (
           <li key={day}>
-            <ColumnBar share={share} barClassName={won === 0 ? 'bg-tile-track' : 'bg-tile-won'}>
-              {won === 0 ? null : (
-                <span data-slot='day-count'>
-                  <FlowText>{String(won)}</FlowText>
-                </span>
-              )}
-            </ColumnBar>
+            {won === null ? (
+              <span className='flex-1' />
+            ) : (
+              <ColumnBar share={share} barClassName={won === 0 ? 'bg-tile-track' : 'bg-tile-won'}>
+                {won === 0 ? null : (
+                  <span data-slot='day-count'>
+                    <FlowText>{String(won)}</FlowText>
+                  </span>
+                )}
+              </ColumnBar>
+            )}
             <span data-slot='day-label'>{date}일</span>
             <TilePick onPick={() => onPick(day)} />
           </li>

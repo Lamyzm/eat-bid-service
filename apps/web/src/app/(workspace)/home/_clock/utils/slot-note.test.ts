@@ -44,6 +44,7 @@ describe('시각 제목 옆의 한마디', () => {
       '명단 나오기 전'
     );
     expect(slotNote(slot({ kind: 'no-win', text: '낙찰 없음' }), at)).toBe('결과가 나왔어요');
+    expect(slotNote(slot({ kind: 'unknown', text: '결과 모름' }), at)).toBe('결과 모름');
   });
 
   test('다음 마감일이면 날짜를 말한다', () => {

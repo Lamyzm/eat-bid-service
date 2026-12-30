@@ -3,7 +3,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { customerStateCopy } from '@eatbid/state-words';
 
 import { RESULT_LABEL } from '@/app/(workspace)/home/_utils/notices';
-import type { DayNotice, DayResult, ValueState } from './day-notices';
+import type { DayResult, LineNotice, ValueState } from './day-notices';
 
 export const NOT_YET = customerStateCopy('value.not-yet', { schoolName: '' }).label ?? '';
 export const NO_PASS = customerStateCopy('value.pass-waiting').label ?? '';
@@ -17,7 +17,7 @@ export interface NoticeWord {
 }
 
 /** 결과의 이름이다. 낙찰하지 못했어도 하한 위면 순위로 말한다. */
-function resultWord({ result, rank }: DayResult): NoticeWord {
+export function resultWord({ result, rank }: DayResult): NoticeWord {
   const text = result === 'above-floor' && rank !== null ? `${rank}등` : RESULT_LABEL[result];
   return { text, tone: result === 'won' ? 'won' : 'quiet' };
 }
@@ -37,7 +37,7 @@ export function absentWord(state: ValueState | null): string | null {
 }
 
 /** 공고 하나에 지금 할 말이다: 결과, 넣은 사업장 수, 값이 없는 까닭 차례다. 할 말이 없으면 null이다. */
-export function noticeWord(notice: DayNotice, isMany: boolean): NoticeWord | null {
+export function noticeWord(notice: LineNotice, isMany: boolean): NoticeWord | null {
   if (notice.result !== null) return resultWord(notice.result);
   if (notice.bids.length > 0)
     return {

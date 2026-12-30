@@ -57,12 +57,13 @@
     font-weight: 700;
     white-space: nowrap;
   }
-  /* 숫자는 제 막대와 같은 색 계열이다. 두 자리 숫자 둘이 나란히 서도 어느 막대의 것인지 보인다. */
+  /* 숫자는 제 막대와 같은 색 계열이다. 두 자리 숫자 둘이 나란히 서도 어느 막대의 것인지 보인다. 흰 판의 eatbid 색은 청록 바탕에서 대비가 4.38이라 더 짙은
+     색을 쓴다. */
   [data-slot='column-lane']:first-child > * > * > [data-slot='pair-over'] {
     color: var(--eb-tile-amber-sub);
   }
   [data-slot='column-lane']:last-child > * > * > [data-slot='pair-over'] {
-    color: var(--eb-eatbid);
+    color: var(--eb-tile-teal-eatbid);
   }
 
   /* 휴대폰의 막대는 손가락으로 고르기에 너무 좁다. 달을 고르지 않고 칸만 연다. */

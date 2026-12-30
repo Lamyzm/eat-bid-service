@@ -2,14 +2,20 @@
  * @module 책임: 하루를 읽은 답에서 넣을 공고를 세고, 오늘이 어느 때인지와 다음 마감일을 어디까지 읽을지 정한다. 서버의 첫 읽기와 브라우저가 이 함수로 같은 날을 묻는다.
  */
 import type { OpenAuction } from '@/api/auctions';
-import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
+import type { MyHomeRowWire, MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 import { homeBeat } from '@/shared/lib/time-policy';
 
 import type { BuiltRead } from '@/app/(workspace)/home/_utils/intake-mark';
 import { dayPhase, type DayCount, type DayPhase } from './day-board';
-import { dayNotices, type DayNoticesInput } from './day-notices';
+import {
+  carriedNotices,
+  dayNotices,
+  hourOf,
+  type DayNoticesInput,
+  type LineNotice
+} from './day-notices';
 import { dayOpenings, type DayOpenings } from './day-openings';
 import { hourOfNow } from './hour-line';
 
@@ -48,12 +54,27 @@ export interface DayReads {
   readonly listed: (DayListRead & Facts) | null;
 }
 
-/** 오늘 개찰하는 내 공고다. 오늘 개찰이 없는 응답은 앞으로의 개찰을 실으므로 날을 견준다. */
-function openingsOf({ openingDay, today }: MyHomeV2Response, now: number): DayOpenings {
-  return dayOpenings(
-    openingDay.kind === 'rows' && openingDay.day === today ? openingDay.rows : [],
-    now
-  );
+/** 오늘 개찰하는 내 줄이다. 오늘 개찰이 없는 응답은 앞으로의 개찰을 실으므로 날을 견준다. */
+function openingRowsOf({ openingDay, today }: MyHomeV2Response): readonly MyHomeRowWire[] {
+  return openingDay.kind === 'rows' && openingDay.day === today ? openingDay.rows : [];
+}
+
+/**
+ * 다 읽지 못한 날, 아직 마감하지 않은 공고를 시각마다 센다. 목록은 마감이 이른 차례라 마지막 공고보다 앞선 시각은 모두 읽은 것이고, 그 시각은 읽은 공고로 센다. 뒤의
+ * 시각은 서버가 센 수에서 읽은 공고 가운데 마감한 것을 뺀다. 서버의 수만 쓰면 마감한 공고가 그 시각이 끝날 때까지 넣을 공고로 남는다.
+ */
+function openHourCounts(
+  closingHours: readonly number[],
+  listed: readonly OpenAuction[],
+  now: number
+): readonly number[] {
+  const instants = listed.flatMap(({ closesAt }) => (closesAt === null ? [] : [closesAt]));
+  const last = Math.max(-1, ...instants.map(hourOf));
+  return closingHours.map((count, hour) => {
+    const inHour = instants.filter((closesAt) => hourOf(closesAt) === hour);
+    const open = inHour.filter((closesAt) => instantMilliseconds(closesAt) > now).length;
+    return hour < last ? open : Math.max(open, count - (inHour.length - open));
+  });
 }
 
 /** 하루를 센다. 내가 넣고 마감한 공고는 오늘만 있다. */
@@ -67,7 +88,7 @@ export function countDay(
   const nowHour = day < kstDateTextOf(now) ? 24 : Math.floor(hourOfNow(day, now) ?? 0);
   const hourCounts = isComplete
     ? null
-    : closingHours.map((count, hour) => (hour < nowHour ? 0 : count));
+    : openHourCounts(closingHours, listed, now).map((count, hour) => (hour < nowHour ? 0 : count));
   const notices = dayNotices({
     now,
     entered,
@@ -91,6 +112,8 @@ export function countDay(
 export interface TodayCount {
   readonly count: DayCount;
   readonly openings: DayOpenings;
+  /** 어제까지 마감해 오늘 개찰하는 내 공고다. */
+  readonly carried: readonly LineNotice[];
   readonly phase: DayPhase;
 }
 
@@ -101,8 +124,12 @@ export function countToday(
   now: number
 ): TodayCount {
   const count = countDay(home, summary, listed, now);
-  const openings = openingsOf(home, now);
-  return { count, openings, phase: dayPhase(count, openings) };
+  const rows = openingRowsOf(home);
+  const openings = dayOpenings(rows, now);
+  // 오늘 마감한 내 공고를 모르면(#1546 전의 서버) 어느 공고가 어제 것인지 가를 수 없다.
+  const carried =
+    home.closingToday === undefined ? [] : carriedNotices(rows, home.closingToday, now);
+  return { count, openings, carried, phase: dayPhase(count, openings) };
 }
 
 /** 하루가 곧 끝나는가다. 남은 마감과 내 공고의 개찰이 모두 곧 지난다. */

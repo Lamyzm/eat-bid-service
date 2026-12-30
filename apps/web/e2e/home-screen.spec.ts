@@ -2,6 +2,7 @@
  * @module 책임: 새 홈(`/home`, #1179)의 내 칸 넷을 실제 브라우저에서 열어, 화면 숫자가 원천 줄과 맞는지와 여닫기·사업장 고르기·머리 자리·빈 상황·실제 창
  * 열한 가지에서의 넘침을 확인한다. 펼친 칸 안에서 하는 일은 `home-tiles.spec.ts`가 본다. 숫자는 가짜 응답을 만든 함수가 아니라 따로 적은 규칙(`support/home/recount.ts`)으로 다시 센다.
  */
+import { resultAuctionsPageSize } from '@eatbid/contracts/api/v1/me';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -79,7 +80,7 @@ test.describe('화면 숫자', () => {
     const missed = frame(page, 'missed');
     const wins = missed.locator('[data-slot="tile-facts"] dd');
     await expect(wins).toHaveText([items(year.mine), items(year.won)]);
-    await expect(missed).toContainText(`최근 1년, 내가 넣은 공고 ${items(year.compared)} 기준`);
+    await expect(missed).toContainText(`최근 1년, 비교한 공고 ${items(year.compared)} 기준`);
 
     const [first, second] = recountWinners(auctions);
     const rank = frame(page, 'rank');
@@ -94,7 +95,9 @@ test.describe('화면 숫자', () => {
     const both = year.won - year.missedWon;
     await openHome(page);
     const missed = frame(page, 'missed');
-    const groups = missed.getByRole('group', { name: '결과가 달라진 공고' }).getByRole('button');
+    const groups = missed
+      .getByRole('group', { name: '내 값과 eatbid 값 비교' })
+      .getByRole('button');
     await expect(groups).toHaveText([
       `eatbid 값만 낙찰${grouped(year.missedWon)}`,
       `내 값만 낙찰${grouped(year.mine - both)}`,
@@ -108,6 +111,21 @@ test.describe('화면 숫자', () => {
     await expect(first).not.toHaveAttribute('href', before!);
     await expect(page.locator('[data-expanded]')).toHaveCount(0);
     expect(await tileBoxes(page)).toEqual(boxes);
+  });
+
+  test('시계를 펼치면 어제까지 마감해 오늘 개찰하는 공고도 목록 끝에 있어, 오늘 개찰한 공고를 모두 찾을 수 있다', async ({
+    page
+  }) => {
+    const { carried } = recountDay(10);
+    expect(carried).toBeGreaterThan(0);
+    await openHome(page);
+    await pressTile(page, 'clock');
+    const last = frame(page, 'clock').getByRole('region').last();
+    await expect(last).toHaveAccessibleName('어제까지 마감한 공고');
+    await expect(last.getByRole('heading')).toContainText(
+      `어제까지 마감한 공고 ${items(carried)}오늘 개찰`
+    );
+    await expect(last.getByRole('link')).toHaveCount(carried);
   });
 
   for (const account of ['10', '3', '1'])
@@ -150,14 +168,14 @@ test.describe('화면 숫자', () => {
     await openHome(page, { search: '?open=missed' });
     const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
     const wins = side.locator('[data-slot="tile-facts"] dd');
-    const groups = sheet(page).getByRole('group', { name: '결과가 달라진 공고' });
+    const groups = sheet(page).getByRole('group', { name: '내 값과 eatbid 값 비교' });
     const detail = side.getByRole('link', { name: '결과 화면에서 자세히 보기' });
     const year = recountMethod(auctions, 'selected');
     await expect(wins).toHaveText([items(year.mine), items(year.won)]);
     await expect(side).toContainText(
       `eatbid 값만 낙찰한 ${items(year.missedWon)}의 낙찰 금액${roughWon(year.missedAmount)}`
     );
-    await expect(side).toContainText(`최근 1년, 내가 넣은 공고 ${items(year.compared)} 기준`);
+    await expect(side).toContainText(`최근 1년, 비교한 공고 ${items(year.compared)} 기준`);
     await expect(detail).toHaveAttribute('href', '/results?open=model');
 
     const october = recountMethod(
@@ -171,7 +189,7 @@ test.describe('화면 숫자', () => {
     await page.mouse.move(0, 0);
     await expect(month).toHaveAttribute('aria-pressed', 'true');
     await expect(wins).toHaveText([items(october.mine), items(october.won)]);
-    await expect(side).toContainText(`10월, 내가 넣은 공고 ${items(october.compared)} 기준`);
+    await expect(side).toContainText(`10월, 비교한 공고 ${items(october.compared)} 기준`);
     await expect(groups.getByRole('button').first()).toHaveText(
       `eatbid 값만 낙찰${grouped(october.missedWon)}`
     );
@@ -179,6 +197,25 @@ test.describe('화면 숫자', () => {
     await month.click();
     await page.mouse.move(0, 0);
     await expect(wins).toHaveText([items(year.mine), items(year.won)]);
+  });
+
+  test('eatbid 값이었다면 낙찰 표를 자판으로 끝까지 불러오면 초점이 새로 나온 첫 줄로 간다', async ({
+    page
+  }) => {
+    const { missedWon } = recountMethod(sourceOf(10), 'selected');
+    await openHome(page, { search: '?open=missed' });
+    const rows = sheet(page).getByRole('row');
+    const more = sheet(page).getByRole('button', { name: /건 더 보기$/ });
+    let read = resultAuctionsPageSize;
+    for (; read + resultAuctionsPageSize < missedWon; read += resultAuctionsPageSize) {
+      await expect(rows).toHaveCount(1 + read);
+      await more.press('Enter');
+    }
+    await expect(rows).toHaveCount(1 + read);
+    await more.press('Enter');
+    await expect(rows).toHaveCount(1 + missedWon);
+    await expect(more).toHaveCount(0);
+    await expect(rows.nth(1 + read).getByRole('button')).toBeFocused();
   });
 
   test('한 곳만 고르면 네 칸이 모두 그 사업장의 숫자로 바뀐다', async ({ page }) => {
@@ -408,14 +445,14 @@ test.describe('빈 상황', () => {
     const { open, resulted } = recountDay(10, 'off');
     await openHome(page, { account: '10-off' });
     const clock = frame(page, 'clock');
-    await expect(clock).toContainText('넣은 공고는 크롬 확장을 연결하면 나와요');
+    await expect(clock).toContainText('넣은 공고는 크롬 확장을 연결하면 개찰 전에도 나와요');
     await expect(clock.locator('[data-slot="strip-number"]').last()).toHaveText(items(open));
     await expect(clock).toContainText(`결과 나옴${items(resulted)}`);
     await pressTile(page, 'clock');
     await expect(clock.getByRole('heading', { level: 2 })).toHaveText(
       `오늘 넣을 공고 ${items(open)}`
     );
-    await expect(clock).toContainText('넣은 공고는 크롬 확장을 연결하면 나와요');
+    await expect(clock).toContainText('넣은 공고는 크롬 확장을 연결하면 개찰 전에도 나와요');
   });
 });
 

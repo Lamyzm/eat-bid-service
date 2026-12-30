@@ -147,16 +147,28 @@ test.describe('휴대폰에서 공고 줄 펴기', () => {
   });
 });
 
-test('휴대폰의 접힌 판에서 시각과 묶음과 공고 줄과 순위 줄은 누를 자리가 44px 이상이고, 시각을 누르면 그 시각의 학교가 나온다', async ({
+test('휴대폰의 접힌 판에서 묶음과 공고 줄과 순위 줄은 누를 자리가 44px 이상이고, 시각은 높이가 44px 이상이며 누르면 그 시각의 학교가 나온다', async ({
   page
 }) => {
   await page.setViewportSize(PHONE);
   await openHome(page);
   const hours = frame(page, 'clock').getByRole('group', { name: '마감 시각마다 공고 수' });
   const missed = frame(page, 'missed');
+  // 한 시간의 간격이 44px보다 좁아 구슬의 폭은 이웃 시각까지다. 이웃과 겹치면 옆 시각이 눌린다.
+  const beads = await hours.locator('[data-slot="hour-bead"]').evaluateAll((all) =>
+    all.map((bead) => {
+      const { left, right, height } = bead.getBoundingClientRect();
+      return { left, right, height };
+    })
+  );
+  expect(beads.length).toBeGreaterThan(1);
+  for (const [index, { left, right, height }] of beads.entries()) {
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(right - left).toBeGreaterThanOrEqual(TOUCH);
+    expect(left).toBeGreaterThanOrEqual((beads[index - 1]?.right ?? 0) - 0.5);
+  }
   const targets = [
-    hours.locator('[data-slot="hour-bead"]'),
-    missed.getByRole('group', { name: '결과가 달라진 공고' }).getByRole('button'),
+    missed.getByRole('group', { name: '내 값과 eatbid 값 비교' }).getByRole('button'),
     missed.locator('[data-slot="compare-row"]'),
     frame(page, 'rank').locator('[data-slot="tile-pick"]')
   ];

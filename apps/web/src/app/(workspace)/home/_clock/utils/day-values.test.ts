@@ -100,18 +100,24 @@ describe('펼친 목록의 사업장마다 값', () => {
     ).toMatchObject({ kind: 'grid', unopened: 1 });
   });
 
-  test('값이 없는 공고와 결과가 나온 공고에는 값을 세우지 않는다', () => {
+  test('값이 없는 공고에는 값을 세우지 않는다', () => {
     expect(noticeValues(notice(), null, ['1', '2'])).toEqual({ kind: 'none' });
-    expect(
+  });
+
+  test('결과가 나온 공고에는 추천을 빼고 넣은 값만 두며, 넣은 값을 모르면 결과만 남긴다', () => {
+    const over = (rate: string | null, businessIds: readonly string[]) =>
       noticeValues(
         notice({
-          result: { result: 'won', rank: null },
-          bids: [{ businessId: '1', rate: '90.0311', amount: null }]
+          result: { result: 'above-floor', rank: 2 },
+          bids: [{ businessId: '1', rate, amount: null }]
         }),
-        row({ '1': '90.0311' }),
-        ['1']
-      )
-    ).toEqual({ kind: 'none' });
+        row({ '1': '90.0525', '2': '90.0525' }),
+        businessIds
+      );
+    const mine = { businessId: '1', isEntered: true, percent: '90.031%', suggested: null };
+    expect(over('90.0311', ['1'])).toEqual({ kind: 'one', value: mine });
+    expect(over('90.0311', ['1', '2'])).toEqual({ kind: 'grid', values: [mine], unopened: 0 });
+    expect(over(null, ['1', '2'])).toEqual({ kind: 'none' });
   });
 
   test('이름 줄의 말은 격자가 무엇인지, 넣은 곳 수, 값이 없는 까닭을 말한다', () => {
