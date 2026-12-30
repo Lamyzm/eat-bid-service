@@ -14,6 +14,9 @@ build마다 (업체, 공고) 줄을 모두 새로 쓰지만 모두 계산하지�
 
 값을 만들지 않고 성공하는 경우가 셋 있다: 활성 모형이 없다, 계산 대상 업체가 없다, 발행이 하나도 없다. 셋 다 "할 일이 없음"이고 실패가
 아니다 — 서버는 활성 값 build가 없으면 지금 계산식으로 물러서고 그 까닭을 응답에 싣는다(결정 6).
+
+5분 회차는 같은 작업을 `only_if_firm_waiting`으로 부른다. 대상인데 활성 값 build에 없는 업체가 있을 때만 이어서 돌고, 없으면 지난 시장을 읽기
+전에 끝난다(ADR 0148 결정 2).
 """
 
 from __future__ import annotations
@@ -159,6 +162,16 @@ def model_weights(model: ActiveModel) -> AttentionWeights:
     return load_weights(model.weights)
 
 
+def has_waiting_firm(
+    active: ActiveValueBuild | None, target_firms: tuple[int, ...]
+) -> bool:
+    """활성 값 build가 다루지 않은 대상 업체가 있는가. 활성 값 build가 없으면 모두 기다리는 것이다.
+
+    기억이 모자라 값을 만들지 못한 업체도 build의 업체 기록에 있으므로 한 번 다룬 뒤에는 기다리지 않는다.
+    """
+    return active is None or not set(target_firms) <= set(active.target_firms)
+
+
 class LearnedPickComputeError(RuntimeError):
     """계산 결과가 값으로 낼 수 없는 꼴이다(유한하지 않은 곡선). 추측으로 메우지 않고 멈춘다."""
 
@@ -261,6 +274,7 @@ def build_learned_pick_values(
     as_of: datetime,
     built_at: datetime,
     build_sha: str,
+    only_if_firm_waiting: bool = False,
     failure_category: str = "CONFIGURATION",
 ) -> LearnedPickValuesResult:
     targets = read_value_targets(connection)
@@ -269,12 +283,14 @@ def build_learned_pick_values(
         return _skipped("no-active-model", enabled_firms=len(firms))
     if not firms:
         return _skipped("no-target-firm")
+    active = store.read_active_value_build()
+    if only_if_firm_waiting and not has_waiting_firm(active, firms):
+        return _skipped("no-waiting-firm", enabled_firms=len(firms))
     latest = read_history_schedule(connection).latest
     if latest is None:
         return _skipped("no-publication", enabled_firms=len(firms))
     model = targets.model
     weights = model_weights(model)
-    active = store.read_active_value_build()
     if active is not None and is_same_value_build(
         active,
         source_release_id=latest.source_release_id,

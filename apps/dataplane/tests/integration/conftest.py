@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -29,6 +32,8 @@ from .container_reaper import (
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 FIXTURE_ROOT = Path(__file__).parents[1] / "fixtures"
+# 이관만 끝난 빈 DB다. `fresh_db`가 여기서 복사하므로 어떤 시험도 여기에 쓰지 않는다.
+EMPTY_DATABASE = "eatbid_empty"
 
 
 @dataclass(frozen=True)
@@ -52,7 +57,7 @@ class PipelineServices:
 
 
 @pytest.fixture(scope="session")
-def migrated_db() -> MigratedDatabase:
+def session_db() -> Iterator[MigratedDatabase]:
     # 강제 종료된 앞 실행의 container를 먼저 치운다. Ryuk만으로는 이 PC에서 남는 일이 있었다(#857).
     reap_orphan_test_containers()
     container_name = owned_container_name("dataplane-test")
@@ -95,11 +100,44 @@ def migrated_db() -> MigratedDatabase:
                 text=True,
                 encoding="utf-8",
             )
-        yield MigratedDatabase(dsn=dsn, container_name=container_name)
+        database = MigratedDatabase(dsn=dsn, container_name=container_name)
+        _run_admin_sql(database, f"create database {EMPTY_DATABASE} template eatbid")
+        yield database
     finally:
         container.stop()
         with pytest.raises(NotFound):
             wrapped.reload()
+
+
+def _run_admin_sql(database: MigratedDatabase, statement: str) -> None:
+    # DB를 만들고 지우는 문장은 거래 안에서 돌지 않는다. 복사 원본에는 접속이 없어야 하므로 관리용 DB로 붙는다.
+    admin = urlsplit(database.dsn)._replace(path="/postgres").geturl()
+    with psycopg.connect(admin, autocommit=True) as connection:
+        connection.execute(statement.encode())
+
+
+@pytest.fixture(scope="session")
+def migrated_db(session_db: MigratedDatabase) -> MigratedDatabase:
+    """모든 파일이 나눠 쓰는 DB다. 앞 파일이 남긴 발행과 build가 그대로 보인다."""
+    return session_db
+
+
+@pytest.fixture(scope="module")
+def fresh_db(session_db: MigratedDatabase) -> Iterator[MigratedDatabase]:
+    """이관만 끝난 빈 DB를 파일 하나에 따로 준다. 파일에서 `migrated_db = conftest.fresh_db`로 덮어 쓴다.
+
+    DB에 하나뿐인 최신 발행이나 활성 모형 build를 바꾸는 파일이 쓴다. 다시 만들기 금지와 활성 전환의 시각 순서는 운영 규칙이라 시험이
+    되돌릴 수 없고, 나눠 쓰는 DB에서는 앞 파일이 늦은 시각으로 남긴 발행이나 build가 뒤 파일의 준비를 막는다.
+    """
+    name = f"eatbid_{uuid4().hex}"
+    _run_admin_sql(session_db, f"create database {name} template {EMPTY_DATABASE}")
+    try:
+        yield MigratedDatabase(
+            dsn=urlsplit(session_db.dsn)._replace(path=f"/{name}").geturl(),
+            container_name=session_db.container_name,
+        )
+    finally:
+        _run_admin_sql(session_db, f"drop database {name} with (force)")
 
 
 @pytest.fixture
