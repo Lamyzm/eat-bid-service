@@ -1,28 +1,12 @@
 /**
- * @module 책임: 심화 분석 내 지역 탭과 지역 상세로 가는 주소(고른 참가제한지역·기간·사업장)를 만든다. 레일의 지역 줄과 전국 탭의 지역 링크가 같은
- * 주소를 쓴다.
+ * @module 책임: 지역 상세 주소를 만들고, 없어진 심화 분석 첫 주소(`/analysis`)가 갈 곳을 정한다.
  *
- * 주소의 지역은 참가제한지역 code value의 숫자 id다(AGENTS 2). 기본값(지난 12달·사업장 전체)은 주소에서 빼 같은 화면이 주소 둘을 갖지
- * 않게 한다. 이름은 읽는 쪽 parser(`shared/lib/analysis-search.ts`)와 같다.
+ * 주소의 지역은 참가제한지역 code value의 숫자 id다(AGENTS 2). 기본값(지난 12달)은 주소에서 빼 같은 화면이 주소 둘을 갖지 않게 한다.
+ * 이름은 읽는 쪽 parser(`shared/lib/analysis-search.ts`)와 같다.
  */
-export type AnalysisRoute = '/analysis' | `/analysis?${string}`;
+import { DASHBOARD_HOME_PATH } from './dashboard';
 
-export interface AnalysisRouteInput {
-  readonly areaId: string | null;
-  readonly period: '12m' | '6m';
-  readonly businessId: string | null;
-}
-
-export function buildAnalysisRoute(input: AnalysisRouteInput): AnalysisRoute {
-  const params = new URLSearchParams();
-  if (input.areaId !== null) params.set('r', input.areaId);
-  if (input.period !== '12m') params.set('period', input.period);
-  if (input.businessId !== null) params.set('biz', input.businessId);
-  const query = params.toString();
-  return query === '' ? '/analysis' : `/analysis?${query}`;
-}
-
-/** 지역 상세 주소다. 기간이 기본(지난 12달)이면 싣지 않는다 — 탭에서 고른 기간이 지역 상세로 이어진다. */
+/** 지역 상세 주소다. 기간이 기본(지난 12달)이면 싣지 않는다 — 고른 기간이 지역 상세로 이어진다. */
 export type AreaDetailRoute = `/analysis/areas/${string}` | `/analysis/areas/${string}?${string}`;
 
 export function buildAreaDetailRoute(input: {
@@ -33,10 +17,21 @@ export function buildAreaDetailRoute(input: {
   return input.period === '12m' ? base : `${base}?period=${input.period}`;
 }
 
-/** 전국 탭 주소다. 시도(시도 전체 코드의 code value id)를 주면 그 시도를 펼친 채로 연다 — 지역 상세 빵부스러기의 시도 조각이 쓴다. */
-export type NationalRoute = '/analysis/national' | `/analysis/national?${string}`;
+/** 없어진 `내 지역` 화면의 주소다(#1509). */
+export const RETIRED_ANALYSIS_PATH = '/analysis';
 
-export function buildNationalRoute(input: { readonly sidoId: string | null }): NationalRoute {
-  if (input.sidoId === null) return '/analysis/national';
-  return `/analysis/national?${new URLSearchParams({ sido: input.sidoId }).toString()}`;
+const AREA_ID = /^[1-9]\d{0,19}$/u;
+
+/**
+ * 옛 `내 지역` 주소가 갈 곳이다. 지역을 고른 주소(`r=<id>`)만 그 지역 상세로 가고 나머지는 홈이다. `next.config`의 redirect는 질의를
+ * 떼지 못해 새 주소에 쓰이지 않는 `r`이 남으므로 proxy가 이 함수로 보낸다.
+ */
+export function movedAnalysisPath(search: URLSearchParams): string {
+  const rest = new URLSearchParams(search);
+  const areaId = rest.get('r');
+  rest.delete('r');
+  const base =
+    areaId !== null && AREA_ID.test(areaId) ? `/analysis/areas/${areaId}` : DASHBOARD_HOME_PATH;
+  const query = rest.toString();
+  return query === '' ? base : `${base}?${query}`;
 }

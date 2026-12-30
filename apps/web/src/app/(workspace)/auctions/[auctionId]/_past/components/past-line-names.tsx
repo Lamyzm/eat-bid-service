@@ -7,7 +7,9 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
+import { RecommendedName } from '@/app/(workspace)/auctions/[auctionId]/_components/recommended-name';
 import type { PastLine } from '../utils/past-lines';
+import { seriesTitle } from '../utils/past-series';
 import { LineIcon } from './line-icon';
 
 /** 빼면 그 줄이 사라진다. 자판으로 뺀 사람이 자리를 잃지 않게 바로 옆 줄로 초점을 먼저 옮긴다. */
@@ -34,7 +36,7 @@ export const PastLineNames = memo(function PastLineNames({
   return (
     <ul aria-label='차트에 표시할 값' className='pt-(--past-head) text-table'>
       {lines.map((line) => {
-        const { key, name, on, added, recommended } = line;
+        const { key, name, method, on, added } = line;
         const remove =
           added === undefined
             ? null
@@ -48,7 +50,7 @@ export const PastLineNames = memo(function PastLineNames({
               variant='ghost'
               interaction='quiet'
               aria-pressed={on}
-              title={name}
+              title={seriesTitle(line)}
               onClick={remove ?? (() => onShow(key, !on))}
               onKeyDown={skipHeld}
               className={cn(
@@ -57,15 +59,13 @@ export const PastLineNames = memo(function PastLineNames({
               )}
             >
               <LineIcon line={line} />
-              <span className='truncate'>{name}</span>
-              {recommended === true ? (
-                <span
-                  data-tile-tone='teal'
-                  className='shrink-0 rounded-badge bg-tile-ground px-1 text-table leading-4.5 font-bold text-tile-ink max-md:hidden'
-                >
-                  추천
-                </span>
-              ) : null}
+              <span className='truncate'>
+                {method === undefined ? (
+                  name
+                ) : (
+                  <RecommendedName sole={method} brandClassName='max-lg:hidden' />
+                )}
+              </span>
             </Button>
             {remove === null ? null : (
               <Button

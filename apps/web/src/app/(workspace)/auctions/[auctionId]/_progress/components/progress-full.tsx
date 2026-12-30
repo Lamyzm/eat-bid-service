@@ -57,7 +57,9 @@ export default function ProgressFull({
           </dl>
         )}
         <div className='flex min-h-0 flex-1 flex-col justify-end'>
-          <ProgressSteps steps={steps} failed={failed} linked />
+          <div className='flex max-h-57 min-h-25.5 flex-1 flex-col'>
+            <ProgressSteps steps={steps} failed={failed} linked />
+          </div>
         </div>
         {failed ? null : (
           <p className='text-label text-tile-sub'>명단은 낙찰이 정해진 뒤에 나와요.</p>

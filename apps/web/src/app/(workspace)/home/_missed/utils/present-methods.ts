@@ -4,6 +4,7 @@
  */
 import type { SelectableValueMethod, ValueMethodRowWire } from '@eatbid/contracts/api/v1/me';
 
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import {
   monthSource,
   SOURCE_NAME,
@@ -13,7 +14,7 @@ import {
 } from '@/entities/value-method/utils/selected-source';
 import { formatCount, formatEokWon } from '@/shared/lib/number-format';
 
-import { EATBID_NAME, type ReplayFigures } from './present-missed';
+import type { ReplayFigures } from './present-missed';
 
 /** 값 방식마다의 1년과 달마다 숫자, 그리고 `eatbid 추천`이 어느 방식인가다. */
 export interface MethodComparison {
@@ -66,7 +67,7 @@ export function methodRows(
       figures: { won: formatCount(figures.won), amount: formatEokWon(figures.wonAmount.amount) }
     },
     {
-      name: EATBID_NAME,
+      name: RECOMMENDED_NAME,
       sole,
       note: comparison === null ? null : sourceRuns(comparison.source),
       shown: true,

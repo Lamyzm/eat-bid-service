@@ -12,6 +12,11 @@ const opened = new Map<string, Set<string>>();
 const accountOf = (request: Request): string | undefined =>
   SPLIT.exec(request.headers.get('cookie') ?? '')?.[1];
 
+/** 사업장끼리 값을 나누는 계정인가다. 지난 공고의 추천도 나눈 값이다. */
+export function splitsValues(request: Request): boolean {
+  return accountOf(request) !== undefined;
+}
+
 /** 공고 상세가 내 값을 읽으면 그 공고를 열었다고 적는다. */
 export function noteOpenedAuction(request: Request): void {
   const account = accountOf(request);

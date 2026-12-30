@@ -8,12 +8,13 @@ import { useState } from 'react';
 
 import { PairLanes } from '@/entities/value-method/components/pair-lanes';
 import { monthPairs, type MonthPair } from '@/entities/value-method/utils/month-pairs';
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import { formatCount } from '@/shared/lib/number-format';
 import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
 import { FlowText } from '@/shared/ui/flow-number';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
-import { EATBID_NAME, pairDigits, type ReplayWins } from '../utils/present-missed';
+import { pairDigits, type ReplayWins } from '../utils/present-missed';
 
 const MARKS = ['bg-tile-won', 'bg-tile-mark'] as const;
 
@@ -42,7 +43,7 @@ export function PairBars({
           </b>
         </LegendMark>
         <LegendMark className={MARKS[1]}>
-          {EATBID_NAME}{' '}
+          {RECOMMENDED_NAME}{' '}
           <b>
             <FlowText>{formatCount(shown?.counted?.replay.count ?? figures.replayWon)}</FlowText>
           </b>
@@ -89,7 +90,7 @@ function Month({
       aria-label={
         counted === null
           ? `${label} 비교한 공고 없음`
-          : `${label} 내 낙찰 ${formatCount(counted.actual.count)}, ${EATBID_NAME} ${formatCount(counted.replay.count)}`
+          : `${label} 내 낙찰 ${formatCount(counted.actual.count)}, ${RECOMMENDED_NAME} ${formatCount(counted.replay.count)}`
       }
       // 손가락은 누르면 고른 달이 남는다. 짚은 달은 마우스만 만든다 — 손을 뗀 뒤에도 남지 않게.
       onPointerEnter={({ pointerType }) => {

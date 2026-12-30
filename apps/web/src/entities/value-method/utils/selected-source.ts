@@ -19,6 +19,9 @@ export interface SelectedSource {
   }[];
 }
 
+/** 어느 방식과 같은지 모른다. 이때는 어느 것도 합치지 않는다. */
+export const UNKNOWN_SOURCE: SelectedSource = { sole: null, months: [] };
+
 /** 단추와 표가 방식을 부르는 이름이다. */
 export const SOURCE_NAME: Readonly<Record<SelectableValueMethod, string>> = {
   k2: 'K2',

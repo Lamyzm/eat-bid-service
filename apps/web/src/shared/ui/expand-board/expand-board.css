@@ -195,7 +195,7 @@
     height: 0.625rem;
     border-radius: 0.1875rem;
   }
-  @container tile (width >= 40rem) {
+  @container tile (width >= 48rem) {
     [data-slot='tile-legend'][data-place='head'] {
       position: absolute;
       top: 1.125rem;

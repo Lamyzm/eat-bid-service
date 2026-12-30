@@ -7,13 +7,11 @@ import { useMemo } from 'react';
 import { resultBoardQueries } from '@/api/account';
 import {
   selectedSourceOf,
+  UNKNOWN_SOURCE,
   type SelectedSource
 } from '@/entities/value-method/utils/selected-source';
 
 import { useResultScope } from './use-result-scope';
-
-/** 받기 전에는 어느 방식인지 모르므로 합치지 않는다. */
-const UNREAD = { methods: [] };
 
 function useSourceRead() {
   const { owner, scope } = useResultScope();
@@ -21,8 +19,11 @@ function useSourceRead() {
     ...resultBoardQueries.methods(owner, scope, 'span'),
     placeholderData: keepPreviousData
   });
-  const response = data?.kind === 'methods' ? data.response : UNREAD;
-  const source = useMemo(() => selectedSourceOf(response), [response]);
+  const response = data?.kind === 'methods' ? data.response : null;
+  const source = useMemo(
+    () => (response === null ? UNKNOWN_SOURCE : selectedSourceOf(response)),
+    [response]
+  );
   return { source, isReceived: !isPending && !isPlaceholderData };
 }
 

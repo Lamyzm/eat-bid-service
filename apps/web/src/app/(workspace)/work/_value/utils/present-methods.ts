@@ -4,13 +4,14 @@ import type {
   SelectableValueMethod
 } from '@eatbid/contracts/api/v1/me';
 
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
+
 export type MethodWire = MyValueMethodWinsV1Response['methods'][number];
 
 export const SELECTED = 'selected';
 
-/** 공고 상세 `eatbid 추천`에서 쓰는 이름과 같다. */
 const NAMES = {
-  selected: 'eatbid 추천',
+  selected: RECOMMENDED_NAME,
   k2: 'eatbid K2',
   b0: 'eatbid B0',
   v6: 'eatbid V6'

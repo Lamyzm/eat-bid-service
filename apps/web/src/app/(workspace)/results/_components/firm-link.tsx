@@ -8,7 +8,7 @@ import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 
 import { useBoardScope } from '../_hooks/use-board-scope';
-import { QUIET_LINK } from './notice-link';
+import { QUIET_LINK } from '../_utils/quiet-link';
 
 export function FirmLink({
   supplierPartyId,
